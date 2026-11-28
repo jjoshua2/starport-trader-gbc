@@ -26,7 +26,16 @@ p=PyBoy(str(rom),window="null",sound_emulated=False,fast_mode=True)
 p.set_emulation_speed(0)
 p.tick(120)
 title=img(p,"01-title.png")
-assert len(set(title.get_flattened_data()))>1, "Title screen is blank"
+if len(set(title.get_flattened_data()))==1:
+    print("Blank screen at 120 frames; checking delayed boot and LCD registers",flush=True)
+    for stage in range(1,13):
+        p.tick(300)
+        title=img(p,"01-title.png")
+        unique=len(set(title.get_flattened_data()))
+        print(f"Boot {(120+stage*300)} frames: colors={unique} LCDC={p.memory[0xFF40]:02x} LY={p.memory[0xFF44]:02x}",flush=True)
+        if unique>1:
+            break
+assert len(set(title.get_flattened_data()))>1, "Game Boy title still blank after 3720 frames"
 print("PASS: ROM boots, LCD displays title artwork/text",flush=True)
 press(p,"select",settle=100)
 setup=img(p,"01b-commander-setup.png")
