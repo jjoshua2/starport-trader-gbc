@@ -2,6 +2,9 @@
  * Pieter Spronck, copyright (C) 2000-2005, GPL-2.0-or-later.
  * This module is a source-derived backend, not yet wired to player encounters.
  */
+#ifdef __SDCC
+#pragma bank 4
+#endif
 #include "opponent.h"
 #include <string.h>
 
@@ -16,7 +19,7 @@ static uint8_t has_gadget(const STOpponent *p,uint8_t item){
 /* Keep original while(k < sum) rather than replacing with normal weighted
  * lottery semantics: this unusual direction is present in Palm 1.2.2.
  */
-static uint8_t chance_select_gadget(STEncounterRoll roll,void *rng){
+static uint8_t chance_select_gadget(STEncounterRoll roll,void *rng) ST_OPP_BANKED {
     uint16_t k=rnd(roll,rng,100),sum=st_gadgets[0].chance;
     uint8_t j=0;
     while(k<sum && j<ST_BUYABLE_GADGETS-1u){
@@ -242,7 +245,7 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
     out->ship.engineer=adjust_skill(out->ship.engineer,p->difficulty);
     return 1;
 }
-uint16_t st_enc_opponent_bounty(const STOpponent *p){
+uint16_t st_enc_opponent_bounty(const STOpponent *p) ST_OPP_BANKED {
     uint8_t i;
     uint32_t price=st_shiptypes[p->ship.ship_type].price;
     for(i=0;i<ST_SLOTS;i++){

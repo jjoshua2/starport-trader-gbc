@@ -37,8 +37,16 @@ jobs:
           LCC_PATH="$(find "$RUNNER_TEMP/gbdk" -type f -name lcc -print -quit)"
           test -n "$LCC_PATH" && test -x "$LCC_PATH"
           echo "GBDK_HOME=$(dirname "$(dirname "$LCC_PATH")")" >> "$GITHUB_ENV"
-      - name: Compile .gbc market preview
-        run: make
+      - name: Compile .gbc market preview (bank-overlap is fatal)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make 2>&1 | tee build/gbdk-link.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/gbdk-link.log; then
+            echo 'ROM bank overlap detected: refusing to publish broken ROM'
+            exit 1
+          fi
       - name: Validate GBC header and checksum
         run: python3 scripts/validate_gbc_header.py build/starport-trader-preview.gbc
       - uses: actions/upload-artifact@v4

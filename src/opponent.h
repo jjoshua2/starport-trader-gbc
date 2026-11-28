@@ -7,6 +7,11 @@
 #include "encounter_rules.h"
 #include "original_market.h"
 #include "ship_catalog.h"
+#if defined(__SDCC)
+#define ST_OPP_BANKED __banked
+#else
+#define ST_OPP_BANKED
+#endif
 
 typedef struct {
     uint8_t kind, difficulty, politics;
@@ -29,8 +34,8 @@ typedef struct {
  * callback substituted for SysRandom().
  */
 uint8_t st_enc_generate_opponent(STOpponent *out, const STOpponentParams *input,
-                                 STEncounterRoll roll, void *rng);
+                                 STEncounterRoll roll, void *rng) ST_OPP_BANKED;
 /* EnemyShipPrice followed by original GetBounty. Gear/pilot/fighter/engineer
  * use primary opponent pilot and gadgets; hired crew skill effects TBD. */
-uint16_t st_enc_opponent_bounty(const STOpponent *out);
+uint16_t st_enc_opponent_bounty(const STOpponent *out) ST_OPP_BANKED;
 #endif

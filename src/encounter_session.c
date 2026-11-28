@@ -6,7 +6,6 @@
  */
 #ifdef __SDCC
 #pragma bank 3
-#include "encounter_bridge.h"
 #endif
 #include "encounter_session.h"
 #include <string.h>
@@ -29,11 +28,7 @@ uint8_t st_enc_session_start(STEncounterSession *session,
     if(params->difficulty>ST_ENC_IMPOSSIBLE || params->kind==ST_ENC_NONE)
        return 0;
     memset(session,0,sizeof(*session));
-#ifdef __SDCC
-    if(!st_enc_generate_opponent_cross(&session->opponent,params,roll,rng))return 0;
-#else
     if(!st_enc_generate_opponent(&session->opponent,params,roll,rng))return 0;
-#endif
     session->player=*player;
     session->phase=ST_ENC_ACTIVE;
     session->difficulty=params->difficulty;
@@ -96,11 +91,7 @@ void st_enc_session_step(STEncounterSession *s,uint8_t action,STEncounterTurn *o
         s->reputation_gain=(int16_t)(s->reputation_gain+
                          1+(s->opponent.ship.ship_type>>1));
         if(s->opponent.kind==ST_ENC_PIRATE){
-            #ifdef __SDCC
-            s->reward_credits=st_enc_opponent_bounty_cross(&s->opponent);
-#else
-            s->reward_credits=st_enc_opponent_bounty(&s->opponent);
-#endif
+                        s->reward_credits=st_enc_opponent_bounty(&s->opponent);
             s->police_record+=1;
         }else if(s->opponent.kind==ST_ENC_TRADER)s->police_record-=4;
         else if(s->opponent.kind==ST_ENC_POLICE)s->police_record-=6;
