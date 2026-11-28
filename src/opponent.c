@@ -98,7 +98,7 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
     if(choose_tries<1)choose_tries=1;
     if(choose_tries>2000)choose_tries=2000; /* bounded long-run safety */
     for(t=0;t<(uint16_t)choose_tries;t++){
-        uint8_t selected,found=0;
+        uint8_t selected=0,found=0;
         while(!found){
             if(++rejections>30000u)return 0; /* reject impossible options */
             selected=select_ship(roll,rng);

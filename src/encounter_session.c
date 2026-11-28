@@ -46,7 +46,11 @@ STEncounterTurn st_enc_session_step(STEncounterSession *s,uint8_t action,
     STEncounterTurn result;
     STAttackResult a;
     uint8_t difficulty;
-    if(!s || !roll)return (STEncounterTurn){0,ST_ENC_ACTIVE,0,0,0,0,0};
+    if(!s || !roll){
+        memset(&result,0,sizeof(result));
+        result.phase=ST_ENC_ACTIVE;
+        return result;
+    }
     result=report(s,0);
     if(s->phase!=ST_ENC_ACTIVE || action>ST_ENC_ACTION_ATTACK)return result;
     if(action==ST_ENC_ACTION_IGNORE){
