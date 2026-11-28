@@ -25,6 +25,8 @@ test:
 	./build/test_shipyard
 	$(CC) $(CFLAGS) src/original_market.c src/galaxy.c src/ship_catalog.c src/shipyard.c src/game.c tests/test_trader_spread.c -o build/test_trader_spread
 	./build/test_trader_spread
+	$(CC) $(CFLAGS) src/original_market.c src/galaxy.c src/game.c src/ship_catalog.c src/shipyard.c src/save_codec.c tests/test_commander.c -o build/test_commander
+	./build/test_commander
 reference-check:
 	python3 scripts/verify_upstream_tables.py original/spacetrader
 clean:

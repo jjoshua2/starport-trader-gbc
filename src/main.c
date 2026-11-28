@@ -12,10 +12,19 @@
 #include "game.h"
 #include "sram_gb.h"
 
-enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM };
+enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP };
 static STGame game;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1,last_keys=0;
 static uint32_t ticks=1UL;
+static uint8_t setup_difficulty=2u,setup_selection=0u;
+static uint8_t setup_skills[4]={5u,5u,5u,5u};
+static const char *const skill_names[5]={"PILOT","FIGHTER","TRADER","ENGINEER","DIFFICULTY"};
+static const char *const level_names[5]={"BEGINNER","EASY","NORMAL","HARD","IMPOSSIBLE"};
+static uint8_t setup_points_remaining(void){
+    uint8_t i,sum=0;
+    for(i=0;i<4;i++)sum=(uint8_t)(sum+setup_skills[i]);
+    return (uint8_t)(20u-sum);
+}
 static uint8_t saved_game_available=0;
 static uint8_t ship_menu=0,chosen_ship=2,gear_category=0,gear_item=0,gear_slot=0,ship_feedback=255;
 static const char *const menu_names[3]={"MARKET","GALAXY MAP","SHIPYARD"};
@@ -138,8 +147,23 @@ static void draw(void){
         gotoxy(0,8);printf("120-system galaxy");
         gotoxy(0,11);printf("START: New galaxy");
         if(saved_game_available){gotoxy(0,12);printf("A: Continue saved");}
+        gotoxy(0,13);printf("SELECT: Set skills");
         gotoxy(0,14);printf("Still in development");
         gotoxy(0,16);printf("No combat/quests yet");
+        return;
+    }
+    if(page==PAGE_SETUP){
+        gotoxy(0,0);printf("NEW COMMANDER");
+        gotoxy(0,2);printf("Allocate 20 points");
+        gotoxy(0,3);printf("Left: %u",(unsigned)setup_points_remaining());
+        for(i=0;i<5;i++){
+            gotoxy(0,(uint8_t)(5u+i*2u));
+            printf("%c%s: ",i==setup_selection?'>':' ',skill_names[i]);
+            if(i<4u)printf("%u",(unsigned)setup_skills[i]);
+            else printf("%s",level_names[setup_difficulty]);
+        }
+        gotoxy(0,16);printf("LR CHANGE  UD SELECT");
+        gotoxy(0,17);printf("A/START OK  B BACK");
         return;
     }
     header();
@@ -266,7 +290,8 @@ static void draw(void){
 static void start_new(void){
     cls();
     gotoxy(0,5);printf("Creating galaxy...");
-    if(st_game_new(&game,ticks ^ 0xBEEF1234UL,2)){
+    if(st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
+          setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
         target=game.current;choose_target(1);
         page=PAGE_HUB;
@@ -281,11 +306,29 @@ static void press(uint8_t key){
     uint8_t limit;
     if(page==PAGE_TITLE){
         if(key & J_START)start_new();
+        else if(key & J_SELECT){page=PAGE_SETUP;draw();}
         else if((key & J_A) && st_sram_load(&game)){
             page=PAGE_HUB;good=0;menu_item=0;tab_sell=0;
             target=game.current;choose_target(1);draw();
         }
         return;
+    }
+    if(page==PAGE_SETUP){
+        if(key & J_B){page=PAGE_TITLE;draw();return;}
+        if(key & J_UP)setup_selection=setup_selection?setup_selection-1u:4u;
+        if(key & J_DOWN)setup_selection=(uint8_t)((setup_selection+1u)%5u);
+        if(setup_selection<4u){
+            if((key & J_LEFT) && setup_skills[setup_selection]>1u)setup_skills[setup_selection]--;
+            if((key & J_RIGHT) && setup_skills[setup_selection]<10u &&
+                setup_points_remaining()>0u)setup_skills[setup_selection]++;
+        }else{
+            if((key & J_LEFT) && setup_difficulty>0u)setup_difficulty--;
+            if((key & J_RIGHT) && setup_difficulty<4u)setup_difficulty++;
+        }
+        if((key & (J_A|J_START)) && setup_points_remaining()==0u){
+            start_new();return;
+        }
+        draw();return;
     }
     if(key & J_START){st_sram_save(&game);saved_game_available=1;
         page=PAGE_HUB;draw();return;
