@@ -49,9 +49,9 @@ int main(void){
                 assert(x.ship.pilot<=16 && x.ship.engineer<=14 && x.ship.fighter<=14);
                 assert(st_enc_opponent_bounty(&x)>=25 && st_enc_opponent_bounty(&x)<=2500);
                 for(i=0;i<ST_SLOTS;i++){
-                    assert((uint8_t)x.gadget[i]<ST_BUYABLE_GADGETS);
-                    assert((uint8_t)x.ship.weapon[i]<ST_BUYABLE_WEAPONS);
-                    assert((uint8_t)x.ship.shield[i]<ST_BUYABLE_SHIELDS);
+                    assert(x.gadget[i]<0 || (uint8_t)x.gadget[i]<ST_BUYABLE_GADGETS);
+                    assert(x.ship.weapon[i]<0 || (uint8_t)x.ship.weapon[i]<ST_BUYABLE_WEAPONS);
+                    assert(x.ship.shield[i]<0 || (uint8_t)x.ship.shield[i]<ST_BUYABLE_SHIELDS);
                     if(x.ship.shield[i]>=0)
                         assert(x.ship.shield_strength[i]>0 &&
                                x.ship.shield_strength[i]<=st_shields[(uint8_t)x.ship.shield[i]].power);
