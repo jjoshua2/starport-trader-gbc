@@ -11,6 +11,8 @@
 #include <string.h>
 #include "game.h"
 #include "sram_gb.h"
+#include "galaxy_render.h"
+#include "map_projection.h"
 
 enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP };
 static STGame game;
@@ -100,11 +102,8 @@ static void header(void){
     gotoxy(0,1);printf("%s",st_system_names[game.current]);
 }
 static uint8_t route_target(uint8_t from,uint8_t to){
-    uint8_t dist;
-    if(from==to)return 0;
-    if(st_is_wormhole_route(&game.galaxy,from,to))return 1;
-    dist=st_rounded_distance(&game.galaxy.systems[from],&game.galaxy.systems[to]);
-    return dist>0 && dist<=st_game_fuel_tanks(&game);
+    (void)from;
+    return st_map_is_reachable(&game,to);
 }
 static void choose_target(uint8_t direction){
     uint8_t n=0,idx=target;
@@ -205,7 +204,21 @@ static void draw(void){
         gotoxy(0,14);printf("UP/DN +/-1");
         gotoxy(0,15);printf("LEFT/RIGHT +/-5");
         gotoxy(0,17);printf("A: OK  B: Cancel");
-    }else if(page==PAGE_MAP || page==PAGE_WARP){
+    }else if(page==PAGE_MAP){
+        uint8_t wormhole=st_is_wormhole_route(&game.galaxy,game.current,target);
+        uint8_t dist=st_rounded_distance(&game.galaxy.systems[game.current],
+                                          &game.galaxy.systems[target]);
+        gotoxy(0,2);printf("GALAXY NAVIGATOR");
+        st_draw_galaxy_map(&game,target);
+        gotoxy(0,13);printf("Destination:");
+        gotoxy(0,14);printf("%s",st_system_names[target]);
+        gotoxy(0,15);
+        if(!route_target(game.current,target))printf("NO FUEL / ROUTE");
+        else if(wormhole)printf("Wormhole: %u cr",(unsigned)(25u*st_game_fuel_cost(&game)));
+        else printf("%u parsecs  Fuel:%u",(unsigned)dist,(unsigned)game.fuel);
+        gotoxy(0,16);printf("A: WARP  B: BACK");
+        gotoxy(0,17);printf("UP/DN: NEXT PLANET");
+    }else if(page==PAGE_WARP){
         STSystem *world=&game.galaxy.systems[target];
         uint8_t wormhole=st_is_wormhole_route(&game.galaxy,game.current,target);
         uint8_t dist=st_rounded_distance(&game.galaxy.systems[game.current],world);
@@ -218,13 +231,8 @@ static void draw(void){
         gotoxy(0,10);printf("Fuel: %u/%u",(unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game));
         if(wormhole){gotoxy(0,11);printf("Wormhole: %u cr",(unsigned)(25u*st_game_fuel_cost(&game)));}
         else {gotoxy(0,11);printf("Fuel cost: %u",(unsigned)dist);}
-        if(page==PAGE_MAP){
-            gotoxy(0,14);printf("UP/DOWN: Nearby");
-            gotoxy(0,16);printf("A: WARP? B: BACK");
-        }else{
-            gotoxy(0,14);printf("Confirm voyage?");
-            gotoxy(0,16);printf("A: WARP B: BACK");
-        }
+        gotoxy(0,14);printf("Confirm voyage?");
+        gotoxy(0,16);printf("A: WARP B: BACK");
     }else if(page==PAGE_SHIP){
         const STShipType *ship=&st_shiptypes[game.ship_type];
         gotoxy(0,2);printf("%s SHIPYARD",ship->name);
@@ -367,7 +375,7 @@ static void press(uint8_t key){
         if(key & J_UP)choose_target(0);
         if(key & J_DOWN)choose_target(1);
         if(key & J_B)page=PAGE_HUB;
-        if(key & J_A)page=PAGE_WARP;
+        if((key & J_A) && route_target(game.current,target))page=PAGE_WARP;
     }else if(page==PAGE_WARP){
         if(key & J_B)page=PAGE_MAP;
         if(key & J_A){
