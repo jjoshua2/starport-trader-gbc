@@ -15,7 +15,11 @@ Current implementation now includes the feature set added in **PR #3**: https://
 - **No pirate/police/trader combat or encounters yet.**
 - The original quests, special missions/characters, encounter tables, commander setup, mercenary skills, realistic trader skill progression, ship/equipment transfer exceptions, loans/bank/insurance, high scores, endings and news remain incomplete.
 - Galaxy RNG uses a seeded xorshift rather than Palm SysRandom, so exact seed-by-seed behavior is not claimed.
-- Hybrid visual style is currently only simple native palettes + console text; finished 160×144 tile/sprite/ship/planet artwork is still outstanding.
+- Hybrid visual style now has simple native palettes, text, **and an original 2bpp galaxy star-chart tilemap** with 120 worlds and selected destination. Full illustrated 160×144 ship/planet backgrounds and UI tile/sprite assets remain outstanding.
 - Physical ModRetro Chromatic cartridge testing has not been performed.
 
 The active tracking issue #1 stays open. A green CI build demonstrates the tested alpha, **not** full original game parity.
+
+## Navigator visual milestone — PR #5
+
+GitHub PR #5 adds an original four-symbol 8×8 2bpp Game Boy Color tile set for distant planets, fuel-reachable planets, the player's current planet and the selected destination, projected from original galaxy coordinates onto a 160×144 screen. Reachability uses actual remaining fuel, not full-tank range. GCC/Clang host projection tests and a PyBoy ROM test verify the star-chart region renders and changes when choosing another destination. This is a first game-native graphic, not completed Hybrid artwork.

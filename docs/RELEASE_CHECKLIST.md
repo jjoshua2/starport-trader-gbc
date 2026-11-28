@@ -10,7 +10,8 @@
 - [ ] Original complete cargo/equipment/crew/rare transfers, banking and insurance
 - [ ] Pirates, police, traders, combat and encounters
 - [ ] All missions, news, special events, scoring and endings
-- [ ] Native Game Boy Color Hybrid tile/sprite art and full original screen set (controller-driven alpha menus and screen palettes now compile)
+- [x] Native GBC 2bpp star-chart tiles for 120 planets and fuel-range selector, tested in emulator
+- [ ] Finished Hybrid art/screens, including ship sprites, planets, encounters and remaining UI
 - [x] Basic versioned dual-slot CRC SRAM saves; tested emulator Continue after restart (alpha-specific game state)
 - [ ] Final complete game save schema, corruption recovery and real cartridge power-cycle check
 - [x] Headless emulator smoke: boot, new galaxy, market, purchase, SRAM resume (alpha only)
