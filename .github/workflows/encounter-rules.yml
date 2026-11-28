@@ -1,0 +1,43 @@
+name: Encounter rules — host and GBC compile
+on:
+  push:
+    branches: [feature/encounter-rules, main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  encounter-unit:
+    name: Original encounter rules (${{ matrix.compiler }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and test deterministic encounter rules
+        run: |
+          mkdir -p build
+          ${{ matrix.compiler }} -std=c99 -O2 -Wall -Wextra -Werror -Isrc src/encounter_rules.c tests/test_encounter_rules.c -o build/test_encounter_rules
+          ./build/test_encounter_rules
+  encounter-gbdk:
+    name: SDCC / GBDK encounter compilation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download GBDK v4.6.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/gbdk"
+          curl -fsSL --retry 3 https://github.com/gbdk-2020/gbdk-2020/releases/download/4.6.0/gbdk-linux64.tar.gz -o "$RUNNER_TEMP/gbdk.tgz"
+          tar -xzf "$RUNNER_TEMP/gbdk.tgz" -C "$RUNNER_TEMP/gbdk"
+          LCC_PATH="$(find "$RUNNER_TEMP/gbdk" -type f -name lcc -print -quit)"
+          test -x "$LCC_PATH"
+          echo "LCC_PATH=$LCC_PATH" >> "$GITHUB_ENV"
+      - name: Compile encounter rules object with LR35902 SDCC
+        run: |
+          mkdir -p build
+          "$LCC_PATH" -c -o build/encounter_rules.rel src/encounter_rules.c
+          test -s build/encounter_rules.rel

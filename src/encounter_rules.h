@@ -1,0 +1,48 @@
+/* Pure Space Trader 1.2.2 encounter/combat formulas.
+ * Copyright (C) 2000-2005 Pieter Spronck (original algorithms).
+ * Adaptation Copyright (C) 2026 Starport Trader contributors.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ *
+ * This library is independent of Palm UI and the evolving shipyard branch.
+ * It is not yet wired into the game loop.
+ */
+#ifndef STARPORT_ENCOUNTER_RULES_H
+#define STARPORT_ENCOUNTER_RULES_H
+#include <stdint.h>
+#define ST_ENC_SLOTS 3
+#define ST_ENC_MAX_WEAPONS 4
+#define ST_ENC_SCARAB_TYPE 13
+#define ST_ENC_BEGINNER 0
+#define ST_ENC_NORMAL 2
+#define ST_ENC_IMPOSSIBLE 4
+enum {
+    ST_ENC_NONE=0, ST_ENC_PIRATE=1, ST_ENC_POLICE=2, ST_ENC_TRADER=3
+};
+typedef uint16_t (*STEncounterRoll)(void *state,uint16_t max_exclusive);
+typedef struct {
+    uint8_t ship_type,ship_size,fighter,pilot,engineer;
+    uint16_t max_hull,hull;
+    int8_t weapon[ST_ENC_SLOTS];
+    int8_t shield[ST_ENC_SLOTS];
+    uint16_t shield_strength[ST_ENC_SLOTS];
+} STEncounterShip;
+typedef struct {
+    uint8_t difficulty,defender_fleeing,defender_is_player;
+    uint8_t player_reactor_active,player_scarab_upgrade;
+} STAttackRules;
+typedef struct {
+    uint8_t hit,destroyed;
+    uint16_t shield_damage,hull_damage;
+} STAttackResult;
+uint16_t st_enc_total_weapons(const int8_t ids[ST_ENC_SLOTS],int8_t min_id,int8_t max_id);
+uint8_t st_enc_roll_kind(uint8_t die,uint8_t difficulty,uint8_t is_flea,uint8_t raided,
+                         uint8_t pirate_strength,uint8_t police_strength,uint8_t trader_strength,
+                         int16_t police_record);
+STAttackResult st_enc_attack(const STEncounterShip *attacker, STEncounterShip *defender,
+                            STAttackRules rules, STEncounterRoll random_roll,void *rng_state);
+uint8_t st_enc_player_escapes(uint8_t difficulty,uint8_t player_pilot,uint8_t opponent_pilot,
+                             uint16_t die7,uint16_t die_opponent);
+uint8_t st_enc_opponent_escapes(uint8_t player_pilot,uint8_t opponent_pilot,
+                               uint16_t die_player,uint16_t die_opponent);
+uint16_t st_enc_bounty(uint32_t adjusted_enemy_ship_value);
+#endif
