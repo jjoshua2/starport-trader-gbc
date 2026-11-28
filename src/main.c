@@ -1,3 +1,6 @@
+#ifdef __SDCC
+#pragma bank 5
+#endif
 /* Starport Trader: controller-first GBC trading/travel ALPHA.
  * Contains real 120-system galaxy; combat, quests, saves still TODO.
  * Space Trader 1.2.2 Copyright (C) 2000-2005 Pieter Spronck.
@@ -10,6 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "game.h"
+#include "main_game.h"
 #include "sram_gb.h"
 #include "galaxy_render.h"
 #include "map_projection.h"
@@ -504,7 +508,7 @@ static void press(uint8_t key){
     }
     draw();
 }
-void main(void){
+void st_main_loop(void) ST_MAIN_BANKED {
     DISPLAY_ON;
     saved_game_available=st_sram_has_save();
     draw();

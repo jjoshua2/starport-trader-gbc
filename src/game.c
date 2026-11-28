@@ -1,3 +1,6 @@
+#ifdef __SDCC
+#pragma bank 6
+#endif
 /* Starport Trader Gnat trading, fuel and warp gameplay slice.
  * Space Trader original: Pieter Spronck (C) 2000-2005, GPL-2.0-or-later.
  * Port diverges until full ship/skill/quest/pirate systems have been added.
@@ -5,13 +8,13 @@
 #include "game.h"
 #include <string.h>
 
-uint16_t st_game_hold(const STGame *g){
+uint16_t st_game_hold(const STGame *g) ST_GAME_BANKED {
     uint8_t i;
     uint16_t used=0;
     for(i=0;i<ST_GOODS;i++)used+=g->cargo[i];
     return used;
 }
-void st_game_quotes(STGame *g){
+void st_game_quotes(STGame *g) ST_GAME_BANKED {
     uint8_t i;
     STWorldMarket market=g->galaxy.systems[g->current].market;
     for(i=0;i<ST_GOODS;i++){
@@ -40,7 +43,7 @@ void st_game_quotes(STGame *g){
         }
     }
 }
-uint8_t st_game_effective_skill(const STGame *g,uint8_t skill){
+uint8_t st_game_effective_skill(const STGame *g,uint8_t skill) ST_GAME_BANKED {
     uint8_t base=1u;
     if(!g)return 1u;
     if(skill==ST_SKILL_PILOT)base=g->commander_pilot;
@@ -55,11 +58,11 @@ uint8_t st_game_effective_skill(const STGame *g,uint8_t skill){
     if(g->difficulty==4u)return base>1u?(uint8_t)(base-1u):1u;
     return base;
 }
-uint8_t st_game_new(STGame *g,uint32_t seed,uint8_t difficulty){
+uint8_t st_game_new(STGame *g,uint32_t seed,uint8_t difficulty) ST_GAME_BANKED {
     return st_game_new_commander(g,seed,difficulty,5u,5u,5u,5u);
 }
 uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
-                              uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer){
+                              uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer) ST_GAME_BANKED {
     uint8_t start;
     if(!g || difficulty>=ST_DIFFICULTIES)return 0;
     if(pilot<1u || pilot>10u || fighter<1u || fighter>10u ||
@@ -89,7 +92,7 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
     st_game_quotes(g);
     return 1;
 }
-uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount){
+uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     STSystem *sys;
     uint16_t space,avail,qty,price;
     if(good>=ST_GOODS || !amount)return ST_TRADE_NONE;
@@ -111,7 +114,7 @@ uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount){
     sys->stock[good]-=qty;
     return ST_TRADE_OK;
 }
-uint8_t st_game_sell(STGame *g,uint8_t good,uint16_t amount){
+uint8_t st_game_sell(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     uint16_t qty,price,old;
     if(good>=ST_GOODS || !amount)return ST_TRADE_NONE;
     price=g->sell_price[good];old=g->cargo[good];
@@ -125,7 +128,7 @@ uint8_t st_game_sell(STGame *g,uint8_t good,uint16_t amount){
     /* Original SellCargo does not immediately return goods to local stock. */
     return ST_TRADE_OK;
 }
-uint8_t st_game_refuel(STGame *g,uint8_t parsecs){
+uint8_t st_game_refuel(STGame *g,uint8_t parsecs) ST_GAME_BANKED {
     uint8_t space;
     if(!parsecs)return ST_TRADE_NONE;
     space=(uint8_t)(st_game_fuel_tanks(g)-g->fuel);
@@ -137,7 +140,7 @@ uint8_t st_game_refuel(STGame *g,uint8_t parsecs){
     g->fuel+=parsecs;g->credits-=(uint32_t)parsecs*st_game_fuel_cost(g);
     return ST_TRADE_OK;
 }
-uint8_t st_game_travel(STGame *g,uint8_t destination){
+uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
     uint8_t wormhole,dist;
     if(destination>=ST_SYSTEMS || destination==g->current)return ST_TRAVEL_INVALID;
     wormhole=st_is_wormhole_route(&g->galaxy,g->current,destination);

@@ -1,3 +1,6 @@
+#ifdef __SDCC
+#pragma bank 7
+#endif
 /* Two-slot SRAM save encoding and CRC-16/CCITT.
  * The unmodified second slot survives interrupted writes to the first.
  * Space Trader adaptation under GPL-2.0-or-later.
@@ -37,7 +40,7 @@ static uint16_t slot_checksum(const volatile uint8_t *s){
         crc=crc_byte(crc,s[(uint16_t)(ST_SAVE_HEADER_BYTES+i)]);
     return crc;
 }
-uint8_t st_save_slot_valid(const volatile uint8_t *s,uint32_t *seq){
+uint8_t st_save_slot_valid(const volatile uint8_t *s,uint32_t *seq) ST_SAVE_BANKED {
     if(s[0]!='S' || s[1]!='T' || s[2]!='G' || s[3]!='B')return 0;
     if(read16(s,4u)!=ST_SAVE_VERSION || read16(s,6u)!=sizeof(STGame))return 0;
     if(slot_checksum(s)!=read16(s,12u))return 0;
@@ -49,7 +52,7 @@ static uint8_t newer_is_slot1(uint8_t valid0,uint32_t n0,uint8_t valid1,uint32_t
     if(!valid1)return 0;
     return (int32_t)(n1-n0)>0;
 }
-uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram){
+uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED {
     uint32_t seq0=0,seq1=0;
     uint8_t valid0=st_save_slot_valid(ram,&seq0);
     uint8_t valid1=st_save_slot_valid(ram+ST_SAVE_SLOT_BYTES,&seq1);
@@ -103,7 +106,7 @@ static void slot_write(volatile uint8_t *s,const STGame *g,uint32_t seq){
     write16(s,12u,checksum);
     s[0]='S';s[1]='T';s[2]='G';s[3]='B';
 }
-void st_save_store_slots(volatile uint8_t *ram,const STGame *g){
+void st_save_store_slots(volatile uint8_t *ram,const STGame *g) ST_SAVE_BANKED {
     uint32_t n0=0,n1=0,last;
     uint8_t v0=st_save_slot_valid(ram,&n0);
     uint8_t v1=st_save_slot_valid(ram+ST_SAVE_SLOT_BYTES,&n1);
