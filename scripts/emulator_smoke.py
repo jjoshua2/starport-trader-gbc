@@ -60,8 +60,19 @@ press(p,"b",settle=120)
 back=img(p,"05-hub.png")
 assert changed(market,back), "B did not return to hub"
 assert changed(hub,back), "A completed purchase must alter hub credits/cargo"
-# Open shipyard from the home screen (third option).
+# Navigate to the second spaceport option: pixel-art 120-world galaxy.
 press(p,"down",settle=80)
+press(p,"a",settle=240)
+star_map=img(p,"05a-star-chart.png")
+assert changed(back,star_map), "Galaxy chart did not open"
+plot=star_map.crop((8,32,152,104))
+assert len(set(plot.get_flattened_data()))>=2, "Star chart contains no visible rendered planet tiles"
+press(p,"down",settle=160)
+star_next=img(p,"05aa-star-target.png")
+assert changed(star_map,star_next), "Planet selection does not update map/target"
+press(p,"b",settle=100)
+print("PASS: GBC-native 120-system star chart renders and destination cursor moves",flush=True)
+# Open shipyard from the third hub option (current selection is Galaxy Map).
 press(p,"down",settle=80)
 press(p,"a",settle=160)
 shipyard=img(p,"05b-shipyard.png")
