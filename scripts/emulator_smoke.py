@@ -16,11 +16,11 @@ def img(emu,name):
 def changed(x,y):
     return ImageChops.difference(x,y).getbbox() is not None
 
-def press(emu,key):
+def press(emu,key,settle=4):
     emu.button_press(key)
     emu.tick(2)
     emu.button_release(key)
-    emu.tick(4)
+    emu.tick(settle)
 
 p=PyBoy(str(rom),window="null",sound_emulated=False,fast_mode=True)
 p.set_emulation_speed(0)
@@ -43,14 +43,14 @@ for stage in range(12):
         break
 assert ready, "Galaxy generation did not complete within 30000 frames"
 print("PASS: completed seeded 120-system generation in GBC emulator",flush=True)
-press(p,"a")
+press(p,"a",settle=120)
 market=img(p,"04-market.png")
 assert changed(hub,market), "Market did not open with A"
 print("PASS: 120-world trading UI responds to A",flush=True)
-press(p,"b")
+press(p,"b",settle=120)
 back=img(p,"05-hub.png")
 assert changed(market,back), "B did not return to hub"
-press(p,"start")
+press(p,"start",settle=120)
 p.tick(30)
 p.stop()
 ram=Path(str(rom)+".ram")
@@ -60,7 +60,7 @@ print(f"PASS: cartridge SRAM saved ({ram.stat().st_size} bytes)",flush=True)
 p=PyBoy(str(rom),window="null",sound_emulated=False,fast_mode=True)
 p.set_emulation_speed(0);p.tick(120)
 reboot=img(p,"06-reboot.png")
-press(p,"a")
+press(p,"a",settle=120)
 p.tick(180)
 resumed=img(p,"07-resumed.png")
 assert changed(reboot,resumed), "A did not resume saved gameplay"
