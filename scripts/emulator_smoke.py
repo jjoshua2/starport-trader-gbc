@@ -28,6 +28,17 @@ p.tick(120)
 title=img(p,"01-title.png")
 assert len(set(title.get_flattened_data()))>1, "Title screen is blank"
 print("PASS: ROM boots, LCD displays title artwork/text",flush=True)
+press(p,"select",settle=100)
+setup=img(p,"01b-commander-setup.png")
+assert changed(title,setup), "SELECT did not open original commander skill allocation"
+press(p,"left",settle=80)
+changed_skills=img(p,"01c-skill-adjust.png")
+assert changed(setup,changed_skills), "LEFT did not decrement the selected Pilot skill"
+press(p,"right",settle=80)
+press(p,"b",settle=100)
+returned_title=img(p,"01d-return-title.png")
+assert not changed(title,returned_title), "B did not cancel and return to title"
+print("PASS: controller skill allocation opens, edits and cancels",flush=True)
 press(p,"start")
 generating=img(p,"02-generating.png")
 assert changed(title,generating), "START did not trigger galaxy generation"
