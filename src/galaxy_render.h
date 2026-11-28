@@ -7,4 +7,5 @@
 #define ST_RENDER_BANKED
 #endif
 void st_draw_galaxy_map(const STGame *game,uint8_t destination) ST_RENDER_BANKED;
+void st_draw_ship_gauges(const STGame *game) ST_RENDER_BANKED;
 #endif

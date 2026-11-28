@@ -3,10 +3,16 @@
 from pathlib import Path
 from PIL import ImageChops
 from pyboy import PyBoy
+import shutil
 import sys
+from tempfile import TemporaryDirectory
 
-rom=Path(sys.argv[1]).resolve()
+build_rom=Path(sys.argv[1]).resolve()
+scratch=TemporaryDirectory(prefix="starport-emulator-")
+rom=Path(scratch.name)/build_rom.name
+shutil.copyfile(build_rom,rom)
 out=Path("build/smoke");out.mkdir(parents=True,exist_ok=True)
+SAVE_SETTLE=520
 
 def img(emu,name):
     screenshot=emu.screen.image.convert("RGB").copy()
@@ -36,6 +42,9 @@ if len(set(title.get_flattened_data()))==1:
         if unique>1:
             break
 assert len(set(title.get_flattened_data()))>1, "Game Boy title still blank after 3720 frames"
+assert len(set(title.crop((0,0,160,96)).get_flattened_data()))>12, (
+    "Game Boy title did not render the full Game Boy Color mural"
+)
 print("PASS: ROM boots, LCD displays title artwork/text",flush=True)
 press(p,"select",settle=100)
 setup=img(p,"01b-commander-setup.png")
@@ -46,7 +55,12 @@ assert changed(setup,changed_skills), "LEFT did not decrement the selected Pilot
 press(p,"right",settle=80)
 press(p,"b",settle=100)
 returned_title=img(p,"01d-return-title.png")
-assert not changed(title,returned_title), "B did not cancel and return to title"
+assert not changed(title.crop((0,0,160,48)),returned_title.crop((0,0,160,48))), (
+    "B did not return to the title mural"
+)
+assert not changed(title.crop((0,96,160,144)),returned_title.crop((0,96,160,144))), (
+    "B did not restore the title controls"
+)
 print("PASS: controller skill allocation opens, edits and cancels",flush=True)
 p.button_press("start")
 p.tick(1)
@@ -79,7 +93,7 @@ print("PASS: 120-world trading UI responds to A",flush=True)
 press(p,"a",settle=120)
 buy=img(p,"04b-quantity.png")
 assert changed(market,buy), "A did not open trade quantity confirmation"
-press(p,"a",settle=120)
+press(p,"a",settle=SAVE_SETTLE)
 bought=img(p,"04c-after-buy.png")
 assert changed(market,bought), "Water purchase did not alter market display/credits"
 print("PASS: item quantity confirmation and buy changes credits",flush=True)
@@ -87,16 +101,18 @@ press(p,"b",settle=120)
 back=img(p,"05-hub.png")
 assert changed(market,back), "B did not return to hub"
 assert changed(hub,back), "A completed purchase must alter hub credits/cargo"
-# Visit bank via UP wrapping from Market (first option) to Bank (fourth).
+# Wrap from Market past Career to Bank.
+press(p,"up",settle=80)
 press(p,"up",settle=80)
 press(p,"a",settle=160)
 bank=img(p,"05bank-before.png")
 assert changed(back,bank), "The spaceport bank screen did not open"
-press(p,"a",settle=200)
+press(p,"a",settle=SAVE_SETTLE)
 borrowed=img(p,"05bank-borrowed.png")
 assert changed(bank,borrowed), "Borrowing 500 credits did not update cash/debt"
 press(p,"b",settle=100)
-press(p,"down",settle=100)  # Bank -> Market wraps to first option
+press(p,"down",settle=100)  # Bank -> Career
+press(p,"down",settle=100)  # Career -> Market
 back=img(p,"05-hub.png")
 print("PASS: controller bank borrows credits and updates debt",flush=True)
 # Navigate to the second spaceport option: pixel-art 120-world galaxy.
@@ -116,6 +132,9 @@ press(p,"down",settle=80)
 press(p,"a",settle=160)
 shipyard=img(p,"05b-shipyard.png")
 assert changed(back,shipyard), "A did not open shipyard"
+empty_gauge=shipyard.crop((96,32,160,40))
+full_gauge=shipyard.crop((96,40,160,48))
+assert changed(empty_gauge,full_gauge), "Partly filled cargo and full fuel gauges looked identical"
 print("PASS: Game Boy controller opens shipyard and shows ship stats",flush=True)
 # Shipyard: third option opens buyable ship catalog; B backs out safely.
 press(p,"down",settle=50)
@@ -139,7 +158,7 @@ press(p,"up",settle=100)
 press(p,"up",settle=100)
 back=img(p,"05f-hub-after-shipyard.png")
 print("PASS: ship catalog and equipment menus navigate with A/B and D-pad",flush=True)
-press(p,"start",settle=120)
+press(p,"start",settle=SAVE_SETTLE)
 p.tick(30)
 p.stop()
 ram=Path(str(rom)+".ram")
@@ -159,15 +178,17 @@ assert changed(reboot,resumed), "A did not move away from title"
 assert not changed(back,resumed), "Continue did not restore identical saved hub screen"
 print("PASS: cartridge save survives emulator restart and A=Continue restores exact hub",flush=True)
 # Reopen the Bank after power-cycle and verify the same loan/debt values.
-press(p,"up",settle=100)  # Spaceport Market -> Bank
+press(p,"up",settle=100)  # Market -> Career
+press(p,"up",settle=100)  # Career -> Bank
 press(p,"a",settle=150)
 bank_after_restart=img(p,"07b-bank-after-restart.png")
 assert not changed(borrowed.crop((0,0,160,96)),
                    bank_after_restart.crop((0,0,160,96))), (
-    "Borrowed cash/debt was not restored in SRAM v5"
+    "Borrowed cash/debt was not restored in SRAM"
 )
 print("PASS: borrowed funds and debt survive cartridge power cycle",flush=True)
 press(p,"b",settle=100)
+press(p,"down",settle=100)
 press(p,"down",settle=100)  # Back to Market before mapping
 # The actual route-confirm flow must also remain interactive, not just build.
 press(p,"down",settle=80)
@@ -177,7 +198,21 @@ assert changed(resumed,map_before), "Galaxy Map did not open"
 press(p,"a",settle=100)
 confirm=img(p,"09-warp-confirmation.png")
 assert changed(map_before,confirm), "Selected route did not present warp confirmation"
-press(p,"a",settle=520)
+press(p,"a")
+for _ in range(130):
+    p.tick(4)
+    approach=p.screen.image.convert("RGB")
+    if len(set(approach.get_flattened_data()))>12:
+        approach.save(out/"09a-planet-approach.png")
+        break
+else:
+    raise AssertionError("Confirmed warp did not render the planet approach mural")
+p.tick(12)
+approach_next=img(p,"09b-planet-approach-motion.png")
+assert changed(approach.crop((0,40,160,96)),approach_next.crop((0,40,160,96))), (
+    "The freighter did not move during the planet approach"
+)
+p.tick(520)
 arrival=img(p,"10-post-warp-or-contact.png")
 assert changed(confirm,arrival), "WARP did not advance to new system or encounter"
 # The world name is on row 1 in both WARP and all successful-arrival screens.
@@ -188,7 +223,22 @@ assert changed(confirm.crop((0,8,160,17)),
 )
 print("PASS: galaxy warp actually reaches a different system",flush=True)
 
-# With the fixed run seed this voyage generates a normal orbital encounter.
+# Flight rolls can legitimately produce no contact. Use the shipyard and
+# another reachable route when necessary, just as a player would.
+for _ in range(6):
+    if p.memory[0xFF40] & 0x02:  # Encounter ships use the sprite layer.
+        break
+    press(p,"down",settle=100)  # Galaxy Map -> Shipyard
+    press(p,"a",settle=140)
+    press(p,"a",settle=SAVE_SETTLE)  # Fill fuel
+    press(p,"b",settle=100)
+    press(p,"up",settle=100)
+    press(p,"a",settle=240)  # Galaxy Map
+    press(p,"a",settle=120)  # Route confirmation
+    press(p,"a",settle=800)
+    arrival=img(p,"10-post-warp-or-contact.png")
+assert p.memory[0xFF40] & 0x02, "No encounter after traveling seven reachable routes"
+
 # SELECT initiates a combat round even against a non-hostile trader/patrol.
 # This exercises real ROM-bank 2/3/4 calls rather than only the host tests.
 press(p,"select",settle=1500)
@@ -197,7 +247,7 @@ assert changed(arrival,combat), "SELECT did not perform an encounter combat acti
 print("PASS: Game Boy input executes a live ship-combat round",flush=True)
 
 # START explicitly saves an encounter while it remains unresolved.
-press(p,"start",settle=220)
+press(p,"start",settle=SAVE_SETTLE)
 battle_saved=img(p,"12-mid-battle-save.png")
 p.stop()
 p=PyBoy(str(rom),window="null",sound_emulated=False,fast_mode=True)
@@ -212,3 +262,69 @@ assert not changed(battle_saved,battle_resumed), (
 )
 print("PASS: active encounter, ship hull and battle round survive SRAM power cycle",flush=True)
 p.stop()
+
+# Return to the title of a fresh cartridge copy and retire through the
+# menus. Keep the combat scenario above independent of career completion.
+career_rom=Path(scratch.name)/"career.gbc"
+shutil.copyfile(build_rom,career_rom)
+p=PyBoy(str(career_rom),window="null",sound_emulated=False,fast_mode=True)
+p.set_emulation_speed(0)
+p.tick(420)
+press(p,"down",settle=80)
+empty_scores=img(p,"15-rankings-empty.png")
+press(p,"b",settle=80)
+press(p,"start",settle=2500)
+press(p,"up",settle=100)
+press(p,"a",settle=100)
+career=img(p,"16-career.png")
+press(p,"a",settle=100)
+confirmation=img(p,"17-retire-confirm.png")
+assert changed(career,confirmation), "Retirement must require confirmation"
+press(p,"b",settle=100)
+assert not changed(career,p.screen.image.convert("RGB")), "B must cancel retirement"
+press(p,"a",settle=100)
+press(p,"a",settle=240)
+ending=img(p,"18-career-complete.png")
+assert changed(confirmation,ending), "Retirement did not present an ending"
+press(p,"a",settle=120)
+rankings=img(p,"19-rankings.png")
+assert changed(empty_scores,rankings), "Retirement did not record a rank"
+p.stop()
+
+p=PyBoy(str(career_rom),window="null",sound_emulated=False,fast_mode=True)
+p.set_emulation_speed(0)
+p.tick(420)
+press(p,"a",settle=520)
+assert not changed(ending,p.screen.image.convert("RGB")), (
+    "Continue did not restore the completed career"
+)
+press(p,"a",settle=120)
+assert not changed(rankings,p.screen.image.convert("RGB")), (
+    "Exactly one retirement should remain ranked after power cycling"
+)
+print("PASS: retirement confirmation, career results and rankings persist across reset",flush=True)
+press(p,"b",settle=120)
+press(p,"start",settle=120)
+replacement=img(p,"20-replace-career.png")
+assert changed(rankings,replacement), "Replacing a saved career did not open confirmation"
+press(p,"b",settle=120)
+press(p,"a",settle=520)
+assert not changed(ending,p.screen.image.convert("RGB")), (
+    "Canceling a new career replaced the saved career"
+)
+press(p,"b",settle=120)
+press(p,"start",settle=120)
+assert not changed(replacement,p.screen.image.convert("RGB")), "New career confirmation did not reopen"
+press(p,"a",settle=2500)
+p.stop()
+
+p=PyBoy(str(career_rom),window="null",sound_emulated=False,fast_mode=True)
+p.set_emulation_speed(0)
+p.tick(420)
+press(p,"down",settle=120)
+assert not changed(rankings,p.screen.image.convert("RGB")), (
+    "Starting a new career should preserve the rankings"
+)
+print("PASS: save replacement requires confirmation and preserves career rankings",flush=True)
+p.stop()
+scratch.cleanup()

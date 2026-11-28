@@ -80,6 +80,11 @@ jobs:
       - name: Boot ROM, operate menus and test battery-SRAM restart
         timeout-minutes: 8
         run: python scripts/emulator_smoke.py build/starport-trader-preview.gbc
+      - name: Play into defeat and verify saved ranking in emulator
+        timeout-minutes: 4
+        run: python scripts/emulator_defeat_test.py build/starport-trader-preview.gbc
+      - name: Verify Game Boy sound and title mute in emulator
+        run: python scripts/emulator_audio_test.py build/starport-trader-preview.gbc
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -3,9 +3,12 @@
  * GPL-2.0-or-later. Uses source-derived opponent.c + encounter_session.c
  * rather than inventing a duplicate opponent generator.
  *
- * ALPHA departures: original special/quest encounters, police inspections,
- * surrender, plunder, ongoing repair and orbital trade not implemented.
+ * Patrol and cargo interactions are original Starport Trader implementations.
+ * Special encounters and boarding remain unimplemented.
  */
+#ifdef __SDCC
+#pragma bank 1
+#endif
 #include "game.h"
 #include <string.h>
 #ifdef __SDCC
@@ -48,16 +51,125 @@ static void sync_player(STGame *g){
         g->shield_strength[i]=s->player.shield_strength[i];
     g->police_score=s->police_record;
 }
-uint8_t st_game_encounter_next(STGame *g){
-    STEncounterState *e=&g->encounter;
+static const STPolitics *current_politics(const STGame *g){
+    return &st_politics[g->galaxy.systems[g->current].market.politics];
+}
+static uint8_t restricted(const STPolitics *p,uint8_t good){
+    return (good==ST_GOOD_BLASTERS && !p->blasters_ok) ||
+           (good==ST_GOOD_CRYSTALS && !p->crystals_ok);
+}
+static uint32_t inspection_fine(const STGame *g){
+    const STPolitics *p=current_politics(g);
+    uint32_t fine=0u;
+    if(restricted(p,ST_GOOD_BLASTERS))
+        fine+=(uint32_t)g->cargo[ST_GOOD_BLASTERS]*st_goods[ST_GOOD_BLASTERS].orbit_min;
+    if(restricted(p,ST_GOOD_CRYSTALS))
+        fine+=(uint32_t)g->cargo[ST_GOOD_CRYSTALS]*st_goods[ST_GOOD_CRYSTALS].orbit_min;
+    return fine*(10u+p->reaction_illegal*5u)/100u;
+}
+uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED {
+    uint32_t fine,quote;
+    const STPolitics *p;
+    if(!g || g->game_over || !g->encounter.active || g->encounter.kind!=ST_ENC_POLICE ||
+       g->encounter.session.hostile)return 0u;
+    p=current_politics(g);
+    if(!p->bribe)return 0u;
+    fine=inspection_fine(g);
+    if(!fine)return 0u;
+    quote=40u+fine/(2u+p->bribe);
+    return quote>UINT16_MAX ? UINT16_MAX : (uint16_t)quote;
+}
+static uint8_t inspect(STGame *g){
+    const STPolitics *p=current_politics(g);
+    uint32_t fine=inspection_fine(g);
+    uint8_t i;
+    if(!fine)return ST_ENC_OUTCOME_CLEARED;
+    for(i=0;i<ST_GOODS;i++){
+        if(!restricted(p,i))continue;
+        g->cargo[i]=0u;
+        g->cost_basis[i]=0u;
+    }
+    g->credits=fine>g->credits ? 0u : g->credits-fine;
+    g->police_score=g->police_score<INT16_MIN+8+(int16_t)p->reaction_illegal ? INT16_MIN :
+                    (int16_t)(g->police_score-8-(int16_t)p->reaction_illegal);
+    return ST_ENC_OUTCOME_SEIZED;
+}
+static uint8_t trader_has_room(const STOpponent *trader){
+    uint16_t used=0u;
+    uint8_t i,bays=st_shiptypes[trader->ship.ship_type].cargo_bays;
+    for(i=0;i<ST_SLOTS;i++)if(trader->gadget[i]==ST_GADGET_EXTRA_BAYS)bays+=5u;
+    for(i=0;i<ST_GOODS;i++)used+=trader->cargo[i];
+    return used<bays;
+}
+uint16_t st_game_encounter_quote(const STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED {
+    const STOpponent *trader;
+    const STGood *item;
+    uint16_t value,range;
+    if(!g || g->game_over || !g->encounter.active || g->encounter.kind!=ST_ENC_TRADER ||
+       g->encounter.session.hostile || good>=ST_GOODS || restricted(current_politics(g),good))return 0u;
+    trader=&g->encounter.session.opponent;
+    if(action==ST_ENC_ACTION_BUY){
+        if(!trader->cargo[good])return 0u;
+    }else if(action==ST_ENC_ACTION_SELL){
+        if(!g->cargo[good] || !trader_has_room(trader))return 0u;
+    }else return 0u;
+    item=&st_goods[good];
+    range=(uint16_t)(item->orbit_max-item->orbit_min);
+    /* Both sides share a fixed reference price so reversing a trade costs money. */
+    value=action==ST_ENC_ACTION_BUY ? (uint16_t)(3u*range/4u) : (uint16_t)(range/4u);
+    value=(uint16_t)(value+item->orbit_min);
+    return (uint16_t)(value-(value % (uint16_t)item->orbit_round));
+}
+uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED {
+    STOpponent *trader;
+    uint16_t price=st_game_encounter_quote(g,action,good);
+    if(!price)return ST_ENC_OUTCOME_INVALID;
+    trader=&g->encounter.session.opponent;
+    if(action==ST_ENC_ACTION_BUY){
+        if(g->credits<price || st_game_hold(g)>=st_game_cargo_bays(g))return ST_ENC_OUTCOME_INVALID;
+        --trader->cargo[good];
+        ++g->cargo[good];
+        g->cost_basis[good]+=price;
+        g->credits-=price;
+    }else{
+        ++trader->cargo[good];
+        g->cost_basis[good]=(g->cost_basis[good]*(g->cargo[good]-1u))/g->cargo[good];
+        --g->cargo[good];
+        g->credits+=price;
+        if(g->credits>ST_MAX_CREDITS)g->credits=ST_MAX_CREDITS;
+    }
+    return ST_ENC_OUTCOME_TRADED;
+}
+static uint16_t take_salvage(STGame *g,uint8_t commit){
+    const STPolitics *p=current_politics(g);
+    const STOpponent *opponent=&g->encounter.session.opponent;
+    uint16_t free_bays=st_game_cargo_bays(g),used=st_game_hold(g),recovered=0u;
+    uint8_t i;
+    if(g->encounter.kind==ST_ENC_POLICE || used>=free_bays)return 0u;
+    free_bays-=used;
+    for(i=0u;i<ST_GOODS && free_bays;i++){
+        uint16_t quantity=opponent->cargo[i];
+        if(!quantity || restricted(p,i))continue;
+        if(!commit)return 1u;
+        if(quantity>free_bays)quantity=free_bays;
+        /* Recovered goods add no acquisition cost to the existing lot. */
+        g->cargo[i]+=quantity;
+        recovered+=quantity;
+        free_bays-=quantity;
+    }
+    return recovered;
+}
+uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
+    STEncounterState *e;
     const STPolitics *p;
     STOpponentParams params;
     STEncounterShip player;
     uint8_t die,kind;
     if(!g || g->game_over)return 0u;
+    e=&g->encounter;
     e->active=0u;
     e->kind=ST_ENC_NONE;
-    p=&st_politics[g->galaxy.systems[g->current].market.politics];
+    p=current_politics(g);
     while(e->ticks_left){
         --e->ticks_left;
         die=(uint8_t)st_random(&g->galaxy,(uint16_t)(44u-2u*g->difficulty));
@@ -79,16 +191,53 @@ uint8_t st_game_encounter_next(STGame *g){
     }
     return 0u;
 }
-void st_game_begin_encounter_route(STGame *g){
+void st_game_begin_encounter_route(STGame *g) ST_ENC_GAME_BANKED {
     memset(&g->encounter,0,sizeof(g->encounter));
     g->encounter.ticks_left=ST_ROUTE_ROLLS;
     (void)st_game_encounter_next(g);
 }
-uint8_t st_game_encounter_action(STGame *g,uint8_t action){
-    STEncounterState *e=&g->encounter;
+uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
+    uint16_t quote;
+    STEncounterState *e;
     STEncounterTurn t;
-    uint8_t phase;
-    if(!e->active || g->game_over)return ST_ENC_OUTCOME_INVALID;
+    uint8_t phase,result;
+    if(!g || !g->encounter.active || g->game_over)return ST_ENC_OUTCOME_INVALID;
+    e=&g->encounter;
+    if(e->session.phase==ST_ENC_WON){
+        if(action==ST_ENC_ACTION_IGNORE){
+            (void)st_game_encounter_next(g);
+            return ST_ENC_OUTCOME_ADVANCED;
+        }
+        if(action!=ST_ENC_ACTION_SALVAGE || !take_salvage(g,1u))return ST_ENC_OUTCOME_INVALID;
+        (void)st_game_encounter_next(g);
+        return ST_ENC_OUTCOME_SALVAGED;
+    }
+    if(e->kind==ST_ENC_POLICE && !e->session.hostile){
+        if(action==ST_ENC_ACTION_INSPECT || action==ST_ENC_ACTION_IGNORE){
+            result=inspect(g);
+            (void)st_game_encounter_next(g);
+            if(action==ST_ENC_ACTION_IGNORE && result==ST_ENC_OUTCOME_CLEARED)
+                return ST_ENC_OUTCOME_ADVANCED;
+            return result;
+        }
+        if(action==ST_ENC_ACTION_BRIBE){
+            quote=st_game_encounter_bribe(g);
+            if(!quote || g->credits<quote)return ST_ENC_OUTCOME_INVALID;
+            g->credits-=quote;
+            (void)st_game_encounter_next(g);
+            return ST_ENC_OUTCOME_BRIBED;
+        }
+        if(action==ST_ENC_ACTION_FLEE && inspection_fine(g))e->session.hostile=1u;
+    }
+    if(action==ST_ENC_ACTION_SURRENDER){
+        if(e->kind!=ST_ENC_PIRATE || e->session.opponent_fleeing ||
+           !st_game_hold(g))return ST_ENC_OUTCOME_INVALID;
+        memset(g->cargo,0,sizeof(g->cargo));
+        memset(g->cost_basis,0,sizeof(g->cost_basis));
+        e->raided=1u;
+        (void)st_game_encounter_next(g);
+        return ST_ENC_OUTCOME_SURRENDERED;
+    }
     st_enc_session_step(&e->session,action,&t,groll,g);
     if(!t.accepted)return ST_ENC_OUTCOME_INVALID;
     sync_player(g);
@@ -102,7 +251,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action){
         if(t.reward_credits>ST_MAX_CREDITS-g->credits)g->credits=ST_MAX_CREDITS;
         else g->credits+=(uint32_t)t.reward_credits;
         g->reputation=(uint16_t)(g->reputation+e->session.reputation_gain);
-        (void)st_game_encounter_next(g);
+        if(!take_salvage(g,0u))(void)st_game_encounter_next(g);
         return ST_ENC_OUTCOME_WON;
     }
     if(phase==ST_ENC_IGNORED || phase==ST_ENC_ESCAPED ||

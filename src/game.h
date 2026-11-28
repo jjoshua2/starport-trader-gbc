@@ -53,9 +53,12 @@ uint8_t st_game_effective_skill(const STGame *g,uint8_t skill) ST_GAME_BANKED;
 uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
                               uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer) ST_GAME_BANKED;
 uint8_t st_game_new(STGame *g, uint32_t seed, uint8_t difficulty) ST_GAME_BANKED;
-void st_game_begin_encounter_route(STGame *g);
-uint8_t st_game_encounter_next(STGame *g);
-uint8_t st_game_encounter_action(STGame *g,uint8_t action);
+void st_game_begin_encounter_route(STGame *g) ST_ENC_GAME_BANKED;
+uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED;
+uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
+uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED;
+uint16_t st_game_encounter_quote(const STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED;
+uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED;
 void st_game_quotes(STGame *g) ST_GAME_BANKED;
 uint8_t st_game_buy(STGame *g, uint8_t good, uint16_t amount) ST_GAME_BANKED;
 uint8_t st_game_sell(STGame *g, uint8_t good, uint16_t amount) ST_GAME_BANKED;

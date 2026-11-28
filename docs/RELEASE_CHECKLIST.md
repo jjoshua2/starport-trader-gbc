@@ -10,9 +10,12 @@
 - [x] Basic original loan/repayment/debt-interest game flow and Bank screen, host and emulator tested
 - [ ] Full cargo/equipment/crew/rare transfers, escape-pod insurance and mercenary finance systems
 - [x] Alpha live pirate/police/trader contact and attack/flee/pass with deterministic host tests and emulator battle round
+- [x] Controller patrol inspections and bribes, cargo surrender, neutral orbital trade and eligible wreck salvage
 - [ ] Complete original pirates, police, trader inspections, surrender, plunder, boarding and special encounters
+- [x] Retirement and defeat results, top-three rankings, and confirmation before replacing saved careers
 - [ ] All missions, news, special events, scoring and endings
 - [x] Native GBC 2bpp star-chart tiles for 120 planets and fuel-range selector, tested in emulator
+- [x] Native title and warp animations, encounter sprites, shipyard gauges and sound cues with mute
 - [ ] Finished Hybrid art/screens, including ship sprites, planets, encounters and remaining UI
 - [x] Basic versioned dual-slot CRC SRAM saves; tested emulator Continue after restart (alpha-specific game state)
 - [ ] Final complete game save schema, corruption recovery and real cartridge power-cycle check
@@ -20,4 +23,4 @@
 - [ ] End-to-end full-game emulator tests and real Chromatic verification
 - [ ] GPL credits and first baseline release tag
 
-Current ROM is incomplete. The alpha's SRAM format is now v5, and v1–v4 saves are not compatible. Bank-0 ROM usage and linker overlap are checked by CI.
+The alpha uses SRAM v6 and migrates v5 on the next save. CI checks bank-0 usage and linker overlap.

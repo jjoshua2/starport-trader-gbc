@@ -39,6 +39,6 @@ int main(void){
     assert(st_save_load_slots(&loaded,ram));
     ram[ST_SAVE_HEADER_BYTES+sizeof(STGame)/2u]^=1u;
     assert(!st_save_slot_valid(ram,0));
-    printf("PASS: original 20 commander points, 5 difficulties, price skill and SRAM v3\n");
+    printf("PASS: original 20 commander points, 5 difficulties, price skill and SRAM\n");
     return 0;
 }

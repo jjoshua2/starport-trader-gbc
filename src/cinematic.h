@@ -1,0 +1,14 @@
+#ifndef STARPORT_CINEMATIC_H
+#define STARPORT_CINEMATIC_H
+
+#include <stdint.h>
+
+#define ST_CINEMATIC_DURATION 48u
+
+void st_cinematic_clear(void) __banked;
+void st_cinematic_title(void) __banked;
+void st_cinematic_arrival(uint8_t world) __banked;
+void st_cinematic_contact(uint8_t kind, uint8_t fire) __banked;
+void st_cinematic_tick(void) __banked;
+
+#endif
