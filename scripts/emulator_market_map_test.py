@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
@@ -62,7 +63,43 @@ def check_map(emulator, out):
     assert f"Fuel cost: {cost}" in screen_lines(emulator), "Navigator differs from warp fuel cost"
 
 
-def main(build_rom):
+def check_unquoted_sale(build_rom, planner, directory):
+    rom = directory / "unquoted-sale.gbc"
+    shutil.copyfile(build_rom, rom)
+    rom.with_suffix(".gbc.ram").write_bytes(
+        subprocess.check_output([planner.resolve(), "--market-unquoted-good"])
+    )
+    emulator = boot(rom)
+    try:
+        press(emulator, "a", settle=520)
+        open_hub_option(emulator, "MARKET")
+        press(emulator, "right")
+        press(emulator, "up")
+        before = screen_lines(emulator)
+        assert before[2].startswith("SELL") and before[13].startswith(">"), before
+        assert re.search(r"Robots +-- +1$", before[13]), before
+        press(emulator, "a")
+        after = screen_lines(emulator)
+        assert after == before, "A opened a quantity screen for unquoted Robots"
+        assert after[16] == "No local quote", after
+
+        press(emulator, "down")
+        rows = screen_lines(emulator)
+        credits = int(rows[2].split(":")[-1])
+        price, owned = map(int, rows[4].split()[-2:])
+        assert price > 0 and owned == 1, rows
+        press(emulator, "a")
+        assert screen_lines(emulator)[3] == "Sell: Water"
+        press(emulator, "a", settle=520)
+        rows = screen_lines(emulator)
+        assert int(rows[2].split(":")[-1]) == credits + price, rows
+        assert int(rows[4].split()[-1]) == 0, rows
+    finally:
+        emulator.stop(save=False)
+    print("PASS: unquoted Robots stay in the hold and a quoted good can still be sold")
+
+
+def main(build_rom, planner=None):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="starport-instruments-") as temp:
@@ -75,8 +112,10 @@ def main(build_rom):
             check_map(emulator, out)
         finally:
             emulator.stop(save=False)
+        if planner is not None:
+            check_unquoted_sale(build_rom, planner, Path(temp))
     print("PASS: ten native market icons, stock and inventory columns, and Navigator fuel telemetry")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]) if len(sys.argv) > 2 else None)
