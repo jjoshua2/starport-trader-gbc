@@ -1,0 +1,48 @@
+name: Build & test Starport Trader
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host-unit-tests:
+    name: C unit tests / ${{ matrix.compiler }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile market logic and run regression tests
+        run: make test CC=${{ matrix.compiler }}
+      - name: Retrieve original Palm C source for parity checking
+        run: git clone --depth 1 https://github.com/videogamepreservation/spacetrader.git original/spacetrader
+      - name: Verify original economic data values
+        run: make reference-check
+  gbc-build:
+    name: GBDK-2020 v4.6.0 preview ROM build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Game Boy Color compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/gbdk"
+          curl -fsSL --retry 3 https://github.com/gbdk-2020/gbdk-2020/releases/download/4.6.0/gbdk-linux64.tar.gz -o "$RUNNER_TEMP/gbdk.tgz"
+          tar -xzf "$RUNNER_TEMP/gbdk.tgz" -C "$RUNNER_TEMP/gbdk"
+          LCC_PATH="$(find "$RUNNER_TEMP/gbdk" -type f -name lcc -print -quit)"
+          test -n "$LCC_PATH" && test -x "$LCC_PATH"
+          echo "GBDK_HOME=$(dirname "$(dirname "$LCC_PATH")")" >> "$GITHUB_ENV"
+      - name: Compile .gbc market preview
+        run: make
+      - name: Validate GBC header and checksum
+        run: python3 scripts/validate_gbc_header.py build/starport-trader-preview.gbc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starport-trader-incomplete-preview-gbc
+          path: build/starport-trader-preview.gbc
+          if-no-files-found: error

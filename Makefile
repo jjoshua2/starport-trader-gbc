@@ -1,0 +1,19 @@
+# GBDK-2020 for .gbc build; GCC/Clang for market unit tests
+CC = cc
+CFLAGS = -std=c99 -O2 -Wall -Wextra -Werror -Isrc
+GBDK_HOME ?= $(HOME)/gbdk
+LCC = $(GBDK_HOME)/bin/lcc
+ROM = build/starport-trader-preview.gbc
+.PHONY: all test clean reference-check
+all: $(ROM)
+$(ROM): src/main.c src/original_market.c src/original_market.h
+	mkdir -p build
+	$(LCC) -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo4 -Wm-ya4 -o $(ROM) src/main.c src/original_market.c
+test:
+	mkdir -p build
+	$(CC) $(CFLAGS) src/original_market.c tests/test_original_market.c -o build/test_original_market
+	./build/test_original_market
+reference-check:
+	python3 scripts/verify_upstream_tables.py original/spacetrader
+clean:
+	rm -rf build
