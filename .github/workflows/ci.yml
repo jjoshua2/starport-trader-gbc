@@ -47,8 +47,26 @@ jobs:
             echo 'ROM bank overlap detected: refusing to publish broken ROM'
             exit 1
           fi
+      - name: Inspect linker section and WRAM footprint
+        shell: bash
+        run: |
+          find build -maxdepth 1 -type f \( -name '*.map' -o -name '*.noi' \) -printf '%f %s bytes\n' || true
+          if test -f build/starport-trader-preview.map; then
+            "$GBDK_HOME/bin/romusage" build/starport-trader-preview.map -sC -B || true
+            grep -Ein '(_DATA|_BSS|_STACK|_HOME|_CODE|_INITIALIZER)' build/starport-trader-preview.map | tail -45 || true
+          fi
       - name: Validate GBC header and checksum
         run: python3 scripts/validate_gbc_header.py build/starport-trader-preview.gbc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: starport-gbc-linker-debug
+          path: |
+            build/*.map
+            build/*.noi
+            build/*.sym
+            build/gbdk-link.log
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: starport-trader-incomplete-preview-gbc

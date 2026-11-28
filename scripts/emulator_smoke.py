@@ -61,7 +61,7 @@ def on_bad_vector(emu):
     print(f"FIRST RST $38: SP={sp:04x} return={return_addr:04x} "
           f"A={emu.register_file.A:02x} HL={emu.register_file.HL:04x}",
           flush=True)
-    emu.hook_deregister(0,0x38)
+    # The emulator removes one-shot hooks before invoking their callbacks.
 p.hook_register(0,0x38,on_bad_vector,p)
 p.button_press("start")
 p.tick(1)
@@ -75,6 +75,8 @@ for micro in range(2,1602):
     if rst38["seen"] or p.register_file.PC==0x0038:
         raise AssertionError(f"Detected bad RST 38 at or before game frame {micro}")
 p.tick(1)
+if rst38["seen"]:
+    raise AssertionError("CPU jumped through null/RST38 during new-game initialization")
 generating=img(p,"02-generating.png")
 assert changed(title,generating), "START did not trigger galaxy generation"
 # Do not mistake a 'Creating galaxy' progress screen for the finished hub.
