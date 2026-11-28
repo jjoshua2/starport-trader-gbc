@@ -38,7 +38,6 @@ uint8_t st_enc_session_start(STEncounterSession *session,
                              const STEncounterShip *player,
                              const STOpponentParams *params,
                              STEncounterRoll roll, void *rng);
-STEncounterTurn st_enc_session_step(STEncounterSession *session,
-                                   uint8_t action, STEncounterRoll roll,
-                                   void *rng);
+void st_enc_session_step(STEncounterSession *session, uint8_t action,
+                         STEncounterTurn *out, STEncounterRoll roll, void *rng);
 #endif

@@ -31,14 +31,14 @@ int main(void){
     assert(st_enc_session_start(&s,&p,&params,roll,&r));
     assert(s.difficulty==2 && s.hostile && s.phase==ST_ENC_ACTIVE);
     assert(s.opponent.kind==ST_ENC_PIRATE);
-    assert(st_enc_session_step(&s,ST_ENC_ACTION_IGNORE,roll,&r).accepted==0);
+    assert((st_enc_session_step(&s,ST_ENC_ACTION_IGNORE,&t,roll,&r), !t.accepted));
     assert(s.phase==ST_ENC_ACTIVE);
     /* On Beginner, fleeing is guaranteed and the opponent's volley is skipped. */
     params.difficulty=0;p=player();
     assert(st_enc_session_start(&s,&p,&params,roll,&r));
-    t=st_enc_session_step(&s,ST_ENC_ACTION_FLEE,roll,&r);
+    st_enc_session_step(&s,ST_ENC_ACTION_FLEE,&t,roll,&r);
     assert(t.accepted && t.phase==ST_ENC_ESCAPED && s.player.hull==100);
-    assert(!st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,roll,&r).accepted);
+    assert((st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,roll,&r), !t.accepted));
     /* Original fight order: hostile enemy attacks before player; a guaranteed
      * surviving player with enough lasers can destroy a 1-HP pirate.
      */
@@ -47,26 +47,26 @@ int main(void){
     s.opponent.ship.hull=1;s.opponent.ship.engineer=1;
     s.opponent.ship.weapon[0]=-1;
     for(i=0;i<ST_SLOTS;i++){s.opponent.ship.shield[i]=-1;s.opponent.ship.shield_strength[i]=0;}
-    t=st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,high,0);
+    st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,high,0);
     assert(t.accepted && t.phase==ST_ENC_WON);
     assert(t.reward_credits>=25 && t.reward_credits<=2500);
     assert(s.police_record==1);
     assert(s.reputation_gain==1+(s.opponent.ship.ship_type>>1));
-    assert(!st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,high,0).accepted);
+    assert((st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,high,0), !t.accepted));
     /* Police encounter: ignoring is permissible; attacking has original
      * -3 record cost and kill has additional -6.
      */
     params.kind=ST_ENC_POLICE;params.politics=2;p=player();
     assert(st_enc_session_start(&s,&p,&params,roll,&r));
     assert(!s.hostile);
-    t=st_enc_session_step(&s,ST_ENC_ACTION_IGNORE,roll,&r);
+    st_enc_session_step(&s,ST_ENC_ACTION_IGNORE,&t,roll,&r);
     assert(t.accepted && t.phase==ST_ENC_IGNORED);
     assert(s.police_record==0 && !t.reward_credits);
     assert(st_enc_session_start(&s,&p,&params,roll,&r));
     s.opponent.ship.hull=1;s.opponent.ship.engineer=1;
     s.opponent.ship.weapon[0]=-1;
     for(i=0;i<ST_SLOTS;i++){s.opponent.ship.shield[i]=-1;s.opponent.ship.shield_strength[i]=0;}
-    t=st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,high,0);
+    st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,high,0);
     assert(t.phase==ST_ENC_WON && s.police_record==-9 && !t.reward_credits);
     /* Trader attacks make an otherwise clean player dubious then punish
      * aggression again. */
@@ -75,12 +75,12 @@ int main(void){
     s.opponent.ship.hull=1;s.opponent.ship.engineer=1;
     s.opponent.ship.weapon[0]=-1;
     for(i=0;i<ST_SLOTS;i++){s.opponent.ship.shield[i]=-1;s.opponent.ship.shield_strength[i]=0;}
-    t=st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,high,0);
+    st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,high,0);
     assert(t.phase==ST_ENC_WON && s.police_record==-11 && !t.reward_credits);
     /* No weapons: cannot initiate combat against a passive target. */
     params.kind=ST_ENC_POLICE;assert(st_enc_session_start(&s,&p,&params,roll,&r));
     s.player.weapon[0]=-1;
-    t=st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,roll,&r);
+    st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,roll,&r);
     assert(!t.accepted && !s.hostile && s.police_record==0);
     puts("PASS: pirate, police, trader combat; flee, attack, ignore, original bounty and reputation");
     return 0;

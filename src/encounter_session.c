@@ -33,33 +33,24 @@ uint8_t st_enc_session_start(STEncounterSession *session,
     session->hostile=params->kind==ST_ENC_PIRATE;
     return 1;
 }
-static STEncounterTurn report(STEncounterSession *s,uint8_t accepted){
-    STEncounterTurn out;
-    memset(&out,0,sizeof(out));
-    out.accepted=accepted;
-    out.phase=s->phase;
-    return out;
-}
-STEncounterTurn st_enc_session_step(STEncounterSession *s,uint8_t action,
+void st_enc_session_step(STEncounterSession *s,uint8_t action,STEncounterTurn *out,
                                     STEncounterRoll roll,void *rng){
     uint16_t hull_before,opponent_before;
-    STEncounterTurn result;
     STAttackResult a;
     uint8_t difficulty;
-    if(!s || !roll){
-        memset(&result,0,sizeof(result));
-        result.phase=ST_ENC_ACTIVE;
-        return result;
-    }
-    result=report(s,0);
-    if(s->phase!=ST_ENC_ACTIVE || action>ST_ENC_ACTION_ATTACK)return result;
+    if(!out)return;
+    memset(out,0,sizeof(*out));
+    if(!s || !roll){out->phase=ST_ENC_ACTIVE;return;}
+    out->phase=s->phase;
+    if(s->phase!=ST_ENC_ACTIVE || action>ST_ENC_ACTION_ATTACK)return;
     if(action==ST_ENC_ACTION_IGNORE){
-        if(s->hostile)return result;
+        if(s->hostile)return;
         s->phase=ST_ENC_IGNORED;
-        return report(s,1);
+        out->accepted=1;out->phase=s->phase;
+        return;
     }
     if(action==ST_ENC_ACTION_ATTACK &&
-        st_enc_total_weapons(s->player.weapon,-1,-1)==0)return result;
+        st_enc_total_weapons(s->player.weapon,-1,-1)==0)return;
 
     if(action==ST_ENC_ACTION_ATTACK && !s->provoked){
         /* Palm attack-event side effects: antagonizing police/traders
@@ -73,7 +64,7 @@ STEncounterTurn st_enc_session_step(STEncounterSession *s,uint8_t action,
         }
         s->hostile=1;
     }
-    result.accepted=1;
+    out->accepted=1;
     difficulty=s->difficulty;
     hull_before=s->player.hull;
     opponent_before=s->opponent.ship.hull;
@@ -81,15 +72,15 @@ STEncounterTurn st_enc_session_step(STEncounterSession *s,uint8_t action,
         a=st_enc_attack(&s->opponent.ship,&s->player,
                          attack_rule(difficulty,1u,action==ST_ENC_ACTION_FLEE),
                          roll,rng);
-        result.player_shield_damage=a.shield_damage;
-        result.player_hull_damage=a.hull_damage;
+        out->player_shield_damage=a.shield_damage;
+        out->player_hull_damage=a.hull_damage;
     }
     /* Palm ExecuteAction fires both volleys before checking destruction. */
     if(action==ST_ENC_ACTION_ATTACK){
         a=st_enc_attack(&s->player,&s->opponent.ship,
                         attack_rule(difficulty,0u,s->opponent_fleeing),roll,rng);
-        result.enemy_shield_damage=a.shield_damage;
-        result.enemy_hull_damage=a.hull_damage;
+        out->enemy_shield_damage=a.shield_damage;
+        out->enemy_hull_damage=a.hull_damage;
     }
     if(!s->player.hull && !s->opponent.ship.hull)s->phase=ST_ENC_BOTH_LOST;
     else if(!s->opponent.ship.hull){
@@ -125,7 +116,7 @@ STEncounterTurn st_enc_session_step(STEncounterSession *s,uint8_t action,
             s->opponent_fleeing=1u;
     }
     if(s->rounds<255u)++s->rounds;
-    result.phase=s->phase;
-    result.reward_credits=s->phase==ST_ENC_WON ? s->reward_credits : 0;
-    return result;
+    out->phase=s->phase;
+    out->reward_credits=s->phase==ST_ENC_WON ? s->reward_credits : 0;
+    return;
 }
