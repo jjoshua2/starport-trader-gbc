@@ -58,11 +58,15 @@ assert ram.exists() and ram.stat().st_size>0, "No battery-backed SRAM file produ
 print(f"PASS: cartridge SRAM saved ({ram.stat().st_size} bytes)",flush=True)
 
 p=PyBoy(str(rom),window="null",sound_emulated=False,fast_mode=True)
-p.set_emulation_speed(0);p.tick(120)
+p.set_emulation_speed(0)
+p.tick(420)  # Ensure Game Boy boot ROM has reached the game title menu
 reboot=img(p,"06-reboot.png")
-press(p,"a",settle=120)
-p.tick(180)
+assert len(set(reboot.get_flattened_data()))>1, "Still at blank boot frame"
+assert changed(back,reboot), "Reboot should show title, not already be at hub"
+press(p,"a",settle=240)
+p.tick(240)
 resumed=img(p,"07-resumed.png")
-assert changed(reboot,resumed), "A did not resume saved gameplay"
-print("PASS: cartridge save survives emulator restart and A=Continue",flush=True)
+assert changed(reboot,resumed), "A did not move away from title"
+assert not changed(back,resumed), "Continue did not restore identical saved hub screen"
+print("PASS: cartridge save survives emulator restart and A=Continue restores exact hub",flush=True)
 p.stop()
