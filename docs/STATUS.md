@@ -1,7 +1,9 @@
-# Verified status — November 28, 2026
+# Port status — November 28, 2026
 
-**First full CI run passed:** https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46164089647
+Current draft PR #2 extends the original four-world market preview with a generated **120-system** galaxy, original world names, six one-way wormholes, Gnat cargo/trading/fuel, and a controller-driven spaceport / market / route selection screen.
 
-GCC and Clang host C tests, 7,840 original market invariant cases, numeric parity against the original Palm code, GBDK-2020 4.6.0 GBC preview compilation, ROM header/checksum validation and ROM artifact upload passed.
+**Verified in GitHub Actions:** C market tests, a 24-seed galaxy test (120 worlds each), gameplay transaction/fuel/warp tests, original market numeric table matching, and a compiled GBDK-2020 Game Boy Color ROM with valid cartridge header.
 
-The preview covers only four demo markets. It is NOT a faithful 120-world game, nor an emulator-tested or Chromatic-tested full release. Galaxy, travel, equipment, piracy, combat, quests, saves and native Hybrid art remain unfinished.
+**Not yet implemented or verified:** a Palm-identical RNG, special event/quest placement, all original ships/equipment, advanced banking/debt, pirate/police encounters, combat, complete news and endings, versioned cartridge saves, native Hybrid tile/sprite art, emulator runtime testing, and physical Chromatic testing. The current preview remains **not a complete port**.
+
+See docs/RELEASE_CHECKLIST.md for the completion definition.
