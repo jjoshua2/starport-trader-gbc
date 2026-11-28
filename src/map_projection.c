@@ -1,3 +1,6 @@
+#ifdef __SDCC
+#pragma bank 3
+#endif
 #include "map_projection.h"
 uint8_t st_map_column(const STSystem *system){
     uint8_t tile=(uint8_t)(ST_MAP_X0+((uint16_t)system->x*ST_MAP_COLUMNS)/ST_GALAXY_WIDTH);
