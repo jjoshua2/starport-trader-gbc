@@ -27,7 +27,7 @@ static uint8_t chance_select_gadget(STEncounterRoll roll,void *rng) ST_OPP_BANKE
     }
     return j;
 }
-static uint8_t chance_select_weapon(STEncounterRoll roll,void *rng){
+static uint8_t chance_select_weapon(STEncounterRoll roll,void *rng) ST_OPP_BANKED {
     uint16_t k=rnd(roll,rng,100),sum=st_weapons[0].chance;
     uint8_t j=0;
     while(k<sum && j<ST_BUYABLE_WEAPONS-1u){
