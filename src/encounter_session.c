@@ -4,6 +4,10 @@
  * Incomplete: no surrender, plunder, inspections, diplomacy, escape pods,
  * reputation-driven preflight AI or legendary/quest ships yet.
  */
+#ifdef __SDCC
+#pragma bank 3
+#include "encounter_bridge.h"
+#endif
 #include "encounter_session.h"
 #include <string.h>
 
@@ -20,12 +24,16 @@ static STAttackRules attack_rule(uint8_t difficulty,uint8_t is_player,
 uint8_t st_enc_session_start(STEncounterSession *session,
                             const STEncounterShip *player,
                             const STOpponentParams *params,
-                            STEncounterRoll roll,void *rng){
+                            STEncounterRoll roll,void *rng) ST_SESSION_BANKED {
     if(!session || !player || !params || !roll)return 0;
     if(params->difficulty>ST_ENC_IMPOSSIBLE || params->kind==ST_ENC_NONE)
        return 0;
     memset(session,0,sizeof(*session));
+#ifdef __SDCC
+    if(!st_enc_generate_opponent_cross(&session->opponent,params,roll,rng))return 0;
+#else
     if(!st_enc_generate_opponent(&session->opponent,params,roll,rng))return 0;
+#endif
     session->player=*player;
     session->phase=ST_ENC_ACTIVE;
     session->difficulty=params->difficulty;
@@ -34,7 +42,7 @@ uint8_t st_enc_session_start(STEncounterSession *session,
     return 1;
 }
 void st_enc_session_step(STEncounterSession *s,uint8_t action,STEncounterTurn *out,
-                                    STEncounterRoll roll,void *rng){
+                                    STEncounterRoll roll,void *rng) ST_SESSION_BANKED {
     uint16_t hull_before,opponent_before;
     STAttackResult a;
     uint8_t difficulty;
@@ -88,7 +96,11 @@ void st_enc_session_step(STEncounterSession *s,uint8_t action,STEncounterTurn *o
         s->reputation_gain=(int16_t)(s->reputation_gain+
                          1+(s->opponent.ship.ship_type>>1));
         if(s->opponent.kind==ST_ENC_PIRATE){
+            #ifdef __SDCC
+            s->reward_credits=st_enc_opponent_bounty_cross(&s->opponent);
+#else
             s->reward_credits=st_enc_opponent_bounty(&s->opponent);
+#endif
             s->police_record+=1;
         }else if(s->opponent.kind==ST_ENC_TRADER)s->police_record-=4;
         else if(s->opponent.kind==ST_ENC_POLICE)s->police_record-=6;
