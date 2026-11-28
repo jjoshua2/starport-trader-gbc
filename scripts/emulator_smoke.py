@@ -221,7 +221,7 @@ assert changed(confirm.crop((0,8,160,17)),
                arrival.crop((0,8,160,17))), (
     "Warp did not change current star system; likely attempted an unreachable route"
 )
-print("PASS: galaxy warp actually reaches a different system",flush=True)
+print("PASS: animated planet approach and arrival at a different system",flush=True)
 
 # Flight rolls can legitimately produce no contact. Use the shipyard and
 # another reachable route when necessary, just as a player would.
@@ -241,10 +241,19 @@ assert p.memory[0xFF40] & 0x02, "No encounter after traveling seven reachable ro
 
 # SELECT initiates a combat round even against a non-hostile trader/patrol.
 # This exercises real ROM-bank 2/3/4 calls rather than only the host tests.
-press(p,"select",settle=1500)
+press(p,"select")
+for _ in range(130):
+    p.tick(4)
+    strike=p.screen.image.convert("RGB")
+    if len(set(strike.crop((112,45,128,53)).get_flattened_data()))>1:
+        strike.save(out/"11a-laser-strike.png")
+        break
+else:
+    raise AssertionError("The Game Boy did not render the combat beam")
+p.tick(520)
 combat=img(p,"11-first-combat-round.png")
 assert changed(arrival,combat), "SELECT did not perform an encounter combat action"
-print("PASS: Game Boy input executes a live ship-combat round",flush=True)
+print("PASS: Game Boy input executes a live ship-combat round and shows its beam",flush=True)
 
 # START explicitly saves an encounter while it remains unresolved.
 press(p,"start",settle=SAVE_SETTLE)
