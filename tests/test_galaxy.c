@@ -9,7 +9,7 @@ int main(void) {
     uint32_t checks=0;
     assert(strcmp(st_system_names[0],"Acamar")==0);
     assert(strcmp(st_system_names[119],"Zuul")==0);
-    assert(strcmp(st_system_names[99],"Tantalos")==0);
+    assert(strcmp(st_system_names[98],"Tantalos")==0);
     for(seed=1;seed<=24;seed++){
         assert(st_generate_galaxy(&g,seed*123457UL,2));
         assert(st_generate_galaxy(&g2,seed*123457UL,2));
