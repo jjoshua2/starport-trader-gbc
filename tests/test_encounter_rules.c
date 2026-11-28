@@ -49,7 +49,7 @@ int main(void){
             n++;
         }
         assert(pirates==3 && police==4 && traders==5);
-        assert((uint16_t)pirates+police+traders+none==44u-2u*d);
+        assert((uint16_t)pirates+police+traders+none==(uint16_t)(44u-2u*d));
     }
     assert(st_enc_roll_kind(0,2,0,1,3,4,5,0)==ST_ENC_NONE);
     assert(st_enc_roll_kind(3,2,0,1,3,4,5,0)==ST_ENC_POLICE);
