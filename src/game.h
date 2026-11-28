@@ -27,6 +27,12 @@
 #define ST_EQUIP_SHIELD 1u
 #define ST_EQUIP_GADGET 2u
 typedef struct {
+    uint32_t fees_paid; /* Lifetime crew wages and insurance premiums. */
+    uint16_t no_claim;
+    uint8_t crew_roles,escape_pod,insurance;
+} STShipServices;
+
+typedef struct {
     STGalaxy galaxy;
     uint16_t cargo[ST_GOODS];
     uint16_t buy_price[ST_GOODS], sell_price[ST_GOODS];
@@ -44,6 +50,8 @@ typedef struct {
     STEncounterState encounter;
     uint16_t reputation;
     uint8_t game_over;
+    /* Keep the v5/v6 prefix at the same ABI alignment for migration. */
+    STShipServices services;
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u
@@ -53,25 +61,33 @@ uint8_t st_game_effective_skill(const STGame *g,uint8_t skill) ST_GAME_BANKED;
 uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
                               uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer) ST_GAME_BANKED;
 uint8_t st_game_new(STGame *g, uint32_t seed, uint8_t difficulty) ST_GAME_BANKED;
-void st_game_begin_encounter_route(STGame *g);
-uint8_t st_game_encounter_next(STGame *g);
-uint8_t st_game_encounter_action(STGame *g,uint8_t action);
+void st_game_begin_encounter_route(STGame *g) ST_ENC_GAME_BANKED;
+uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED;
+uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
+uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED;
+uint16_t st_game_encounter_boarding_yield(const STGame *g) ST_ENC_GAME_BANKED;
+uint8_t st_game_encounter_trade_direction(const STGame *g) ST_ENC_GAME_BANKED;
+uint16_t st_game_encounter_quote(const STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED;
+uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED;
 void st_game_quotes(STGame *g) ST_GAME_BANKED;
 uint8_t st_game_buy(STGame *g, uint8_t good, uint16_t amount) ST_GAME_BANKED;
 uint8_t st_game_sell(STGame *g, uint8_t good, uint16_t amount) ST_GAME_BANKED;
 uint16_t st_game_hold(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_refuel(STGame *g, uint8_t parsecs) ST_GAME_BANKED;
 uint8_t st_game_travel(STGame *g, uint8_t destination) ST_GAME_BANKED;
+uint32_t st_game_next_service_cost(const STGame *g) ST_GAME_BANKED;
 #define ST_TRAVEL_DEBT_LIMIT 10u
 uint32_t st_game_available_loan(const STGame *g) ST_GAME_BANKED;
 uint32_t st_game_borrow(STGame *g,uint32_t requested) ST_GAME_BANKED;
 uint32_t st_game_repay(STGame *g,uint32_t requested) ST_GAME_BANKED;
 uint8_t st_game_cargo_bays(const STGame *g) ST_GAME_BANKED;
+uint8_t st_game_has_gadget(const STGame *g,uint8_t item) ST_GAME_BANKED;
 uint8_t st_game_fuel_tanks(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_fuel_cost(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_repair(STGame *g, uint16_t points) ST_GAME_BANKED;
 int32_t st_game_ship_tradein(const STGame *g) ST_GAME_BANKED;
 int32_t st_game_ship_delta(const STGame *g, uint8_t ship_type) ST_GAME_BANKED;
+uint8_t st_game_ship_gear_fits(const STGame *g,uint8_t ship_type) ST_GAME_BANKED;
 uint8_t st_game_purchase_ship(STGame *g, uint8_t ship_type) ST_GAME_BANKED;
 uint8_t st_game_buy_equipment(STGame *g, uint8_t category, uint8_t item) ST_GAME_BANKED;
 uint8_t st_game_sell_equipment(STGame *g, uint8_t category, uint8_t slot) ST_GAME_BANKED;

@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Check native commodity art, market quantities and Navigator route telemetry."""
+from pathlib import Path
+import re
+import shutil
+import sys
+from tempfile import TemporaryDirectory
+
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+
+
+def check_market(emulator, out):
+    open_hub_option(emulator, "MARKET")
+    rows = screen_lines(emulator)
+    assert rows[3].split() == ["GOODS", "PRICE", "STOCK"] and rows[4].startswith(">"), rows
+    assert all(re.search(rf"{label} +(?:\d+|--) +\d+$", rows[row])
+               for row, label in ((9, "Blasters"), (10, "Medicine"), (11, "Machines"))), rows
+    price, stock = map(int, rows[4].split()[-2:])
+    assert 0 < price <= 1000 and stock > 0, rows
+    image = emulator.screen.image.convert("RGB")
+    icons = [image.crop((8, row * 8, 16, (row + 1) * 8)) for row in range(4, 14)]
+    assert all(len(icon.getcolors()) >= 3 for icon in icons), "Commodity art has missing palette pixels"
+    assert len({icon.tobytes() for icon in icons}) == 10, "Commodity icons were missing or reused"
+    assert len({frozenset(color for _, color in icon.getcolors()) for icon in icons}) >= 5
+    image.save(out / "market-commodity-icons.png")
+
+    press(emulator, "a")
+    quantity = screen_lines(emulator)
+    quote = re.match(r"Price: (\d+)", quantity[5])
+    assert quote is not None and int(quote[1]) == price, quantity
+    press(emulator, "a", settle=520)
+    assert int(screen_lines(emulator)[4].split()[-1]) == stock - 1, "Buy did not update market stock"
+    press(emulator, "right")
+    rows = screen_lines(emulator)
+    assert rows[2].startswith("SELL") and rows[3].split() == ["GOODS", "PRICE", "OWNED"], rows
+    assert int(rows[4].split()[-1]) == 1, "Purchased cargo did not appear in the Owned column"
+    press(emulator, "b")
+
+
+def check_map(emulator, out):
+    open_hub_option(emulator, "GALAXY MAP")
+    rows = screen_lines(emulator)
+    assert rows[2] == "GALAXY NAVIGATOR" and all(
+        label in rows[3] for label in ("Here", "Range", "Target")
+    ), rows
+    metrics = re.fullmatch(r"Routes:(\d+)  F:(\d+)/(\d+)", rows[13])
+    assert metrics is not None, rows
+    routes, fuel, tank = map(int, metrics.groups())
+    assert routes > 0 and 0 < fuel <= tank, rows
+    for _ in range(routes):
+        rows = screen_lines(emulator)
+        if rows[15].startswith("Fuel:"):
+            cost, remaining = map(int, re.findall(r"\d+", rows[15]))
+            assert 0 < cost <= fuel and remaining == fuel - cost, rows
+            break
+        assert re.fullmatch(r"Wormhole: \d+ cr", rows[15]), rows
+        press(emulator, "down")
+    else:
+        raise AssertionError("Fresh galaxy had no direct route to exercise fuel telemetry")
+    emulator.screen.image.save(out / "navigator-route-instrument.png")
+    press(emulator, "a")
+    assert f"Fuel cost: {cost}" in screen_lines(emulator), "Navigator differs from warp fuel cost"
+
+
+def main(build_rom):
+    out = Path("build/smoke")
+    out.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="starport-instruments-") as temp:
+        rom = Path(temp) / "instruments.gbc"
+        shutil.copyfile(build_rom, rom)
+        emulator = boot(rom)
+        try:
+            press(emulator, "start", settle=6000)
+            check_market(emulator, out)
+            check_map(emulator, out)
+        finally:
+            emulator.stop(save=False)
+    print("PASS: ten native market icons, stock and inventory columns, and Navigator fuel telemetry")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))

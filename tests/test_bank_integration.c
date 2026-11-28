@@ -11,7 +11,7 @@ static uint8_t near_world(void){
     uint8_t i;
     for(i=0;i<ST_SYSTEMS;i++)
         if(i!=g.current &&
-           st_rounded_distance(&g.galaxy.systems[g.current],&g.galaxy.systems[i])<=g.fuel)
+           st_travel_distance(&g.galaxy.systems[g.current],&g.galaxy.systems[i])<=g.fuel)
             return i;
     return g.current;
 }
@@ -53,6 +53,6 @@ int main(void){
     assert(st_game_travel(&g,dest)==ST_TRADE_OK);
     assert(g.debt==100u && g.credits==940u);
     /* Gnat wormhole: 25*2=50 credits, plus 10% of 100 debt. */
-    puts("PASS: loan limit, borrow/repay, 10% warp interest, no-funds interest, debt block, SRAM v5");
+    puts("PASS: loan limit, borrow/repay, 10% warp interest, no-funds interest, debt block, SRAM");
     return 0;
 }

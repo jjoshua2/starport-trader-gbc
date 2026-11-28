@@ -80,6 +80,26 @@ jobs:
       - name: Boot ROM, operate menus and test battery-SRAM restart
         timeout-minutes: 8
         run: python scripts/emulator_smoke.py build/starport-trader-preview.gbc
+      - name: Play into defeat and verify saved ranking in emulator
+        timeout-minutes: 4
+        run: python scripts/emulator_defeat_test.py build/starport-trader-preview.gbc
+      - name: Restore a completed charter from the expanded preview
+        timeout-minutes: 4
+        run: make test-preview-career
+      - name: Trade from a fresh career, retire, and restore rankings in PyBoy
+        timeout-minutes: 4
+        run: make test-career-replay
+      - name: Verify Game Boy sound and title mute in emulator
+        run: python scripts/emulator_audio_test.py build/starport-trader-preview.gbc
+      - name: Verify purchased ship sprites and legacy crew dismissal
+        timeout-minutes: 3
+        run: python scripts/emulator_crew_test.py build/starport-trader-preview.gbc build/career-replay-planner
+      - name: Verify escape pod and insurance persistence in emulator
+        run: python scripts/emulator_recovery_test.py build/starport-trader-preview.gbc
+      - name: Verify port report and reduced motion in emulator
+        run: python scripts/emulator_port_test.py build/starport-trader-preview.gbc
+      - name: Verify native market and Navigator instruments in emulator
+        run: python scripts/emulator_market_map_test.py build/starport-trader-preview.gbc
       - uses: actions/upload-artifact@v4
         if: always()
         with:

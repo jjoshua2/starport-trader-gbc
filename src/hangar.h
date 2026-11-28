@@ -1,0 +1,12 @@
+#ifndef STARPORT_HANGAR_H
+#define STARPORT_HANGAR_H
+
+#include <stdint.h>
+
+#define ST_FLIGHT_SHIP_TILES 6u
+
+void st_clear_ship_portrait(void) __banked;
+void st_draw_ship_portrait(uint8_t ship_type) __banked;
+void st_upload_ship_sprite(uint8_t ship_type, uint8_t tile, uint8_t palette) __banked;
+
+#endif

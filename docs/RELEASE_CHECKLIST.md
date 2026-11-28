@@ -8,16 +8,21 @@
 - [x] Original 15 ship and 13 weapon/shield/gadget numeric records checked against Palm source
 - [x] Alpha shipyard: 10 purchasable ships, original fuel price and capacity, cargo/equipment slots, repairs, trade-ins, gear shop
 - [x] Basic original loan/repayment/debt-interest game flow and Bank screen, host and emulator tested
-- [ ] Full cargo/equipment/crew/rare transfers, escape-pod insurance and mercenary finance systems
+- [x] Per-warp premiums, escape-pod rescue, specialty gear transfer and compatibility with crew contracts from the expanded preview
+- [ ] Full parity with original cargo, passenger, mercenary and rare-item story rules
 - [x] Alpha live pirate/police/trader contact and attack/flee/pass with deterministic host tests and emulator battle round
+- [x] Controller patrol inspections and bribes, cargo surrender, orbital trade, eligible wreck salvage and boarding
 - [ ] Complete original pirates, police, trader inspections, surrender, plunder, boarding and special encounters
+- [x] Retirement and defeat, readback of preview charter results, top-three rankings, and save replacement confirmation
 - [ ] All missions, news, special events, scoring and endings
 - [x] Native GBC 2bpp star-chart tiles for 120 planets and fuel-range selector, tested in emulator
-- [ ] Finished Hybrid art/screens, including ship sprites, planets, encounters and remaining UI
-- [x] Basic versioned dual-slot CRC SRAM saves; tested emulator Continue after restart (alpha-specific game state)
-- [ ] Final complete game save schema, corruption recovery and real cartridge power-cycle check
-- [x] Headless emulator: boot, trade, native chart, actual warp, combat round, SRAM resume of hub and unfinished fight (alpha only)
+- [x] Native title and warp animations, encounter sprites, shipyard gauges, sound cues with mute, reduced motion and controller help
+- [x] Classic market icons and inventory columns, Navigator route instruments, 10 native hull portraits and original GBC soundtrack
+- [ ] Artwork and UI for remaining campaign screens
+- [x] Dual-slot CRC SRAM, v5/v6 migration, v7 state and rankings persistence, stress tests across 120 careers and corruption rollback
+- [ ] Final release schema and real cartridge power-cycle check
+- [x] Emulator boot, trade, warp, live combat and rescue, mid-battle resume, preview save compatibility, and full career replay through retirement
 - [ ] End-to-end full-game emulator tests and real Chromatic verification
 - [ ] GPL credits and first baseline release tag
 
-Current ROM is incomplete. The alpha's SRAM format is now v5, and v1–v4 saves are not compatible. Bank-0 ROM usage and linker overlap are checked by CI.
+The alpha uses SRAM v7 and migrates v5 and v6 on the next save. CI checks bank-0 usage and linker overlap. [ModRetro Chromatic cartridge checklist](CHROMATIC_TEST.md).

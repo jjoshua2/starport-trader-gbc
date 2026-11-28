@@ -3,10 +3,55 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-static STGame game;
+static STGame game, clean;
+
+static void test_warp_effects(void){
+    uint8_t difficulty,day,exit;
+    for(difficulty=0u;difficulty<ST_DIFFICULTIES;difficulty++){
+        int16_t expected=-7;
+        assert(st_game_new(&game,384109UL,difficulty));
+        game.current=game.galaxy.wormholes[0];
+        game.police_score=expected;
+        for(day=1u;day<=9u;day++){
+            if(expected< -5 && (difficulty<=2u || day%difficulty==0u))++expected;
+            assert(st_game_travel(&game,game.galaxy.wormholes[day%ST_WORMHOLES])==ST_TRADE_OK);
+            assert(game.police_score==expected);
+        }
+    }
+
+    assert(st_game_new(&game,384109UL,2u));
+    game.galaxy.systems[game.current].market.tech=7u;
+    game.credits=200000UL;
+    assert(st_game_purchase_ship(&game,4u)==ST_TRADE_OK);
+    assert(st_game_buy_equipment(&game,ST_EQUIP_SHIELD,0u)==ST_TRADE_OK);
+    assert(st_game_buy_equipment(&game,ST_EQUIP_SHIELD,1u)==ST_TRADE_OK);
+    game.current=game.galaxy.wormholes[0];
+    exit=game.galaxy.wormholes[1];
+    game.days=2u;
+    game.police_score=1;
+    game.shield_strength[0]=0u;
+    game.shield_strength[1]=21u;
+    game.credits=0u;
+    assert(st_game_travel(&game,exit)==ST_TRAVEL_NO_FUNDS);
+    assert(game.police_score==1 && game.days==2u);
+    assert(!game.shield_strength[0] && game.shield_strength[1]==21u);
+    game.credits=1000u;
+    assert(st_game_travel(&game,exit)==ST_TRADE_OK && game.police_score==2);
+    assert(game.shield_strength[0]==st_shields[0].power);
+    assert(game.shield_strength[1]==st_shields[1].power);
+    assert(!game.shield_strength[2]);
+
+    game.police_score=-6;
+    clean=game;
+    clean.police_score=-5;
+    exit=game.galaxy.wormholes[2];
+    assert(st_game_travel(&game,exit)==ST_TRADE_OK && game.police_score==-5);
+    assert(st_game_travel(&clean,exit)==ST_TRADE_OK);
+    assert(memcmp(clean.sell_price,game.sell_price,sizeof(game.sell_price))==0);
+}
 int main(void){
     uint8_t i,j,destination=ST_SYSTEMS,good=ST_GOODS;
-    uint8_t oldfuel;
+    uint8_t oldfuel,distance=0u;
     uint16_t previous_stock,oldcargo,oldprice;
     uint32_t previous_cash;
     assert(!st_game_new(&game,1UL,ST_DIFFICULTIES));
@@ -33,9 +78,14 @@ int main(void){
     assert(st_game_sell(&game,good,1)==ST_TRADE_NONE);
     assert(st_game_refuel(&game,1)==ST_TRADE_NONE);
     for(j=0;j<ST_SYSTEMS;j++){
-       uint8_t d=st_rounded_distance(&game.galaxy.systems[game.current],
+       uint8_t d=st_travel_distance(&game.galaxy.systems[game.current],
                                     &game.galaxy.systems[j]);
-       if(j!=game.current && d>0 && d<=game.fuel){destination=j;break;}
+       if(j!=game.current && d>0 && d<=game.fuel &&
+          !st_is_wormhole_route(&game.galaxy,game.current,j)){
+           destination=j;
+           distance=d;
+           break;
+       }
     }
     assert(destination<ST_SYSTEMS);
     previous_cash=game.credits;
@@ -43,12 +93,10 @@ int main(void){
     assert(st_game_travel(&game,destination)==ST_TRADE_OK);
     assert(game.days==1 && game.current==destination);
     assert(game.credits==previous_cash);
-    assert(game.fuel<oldfuel);
+    assert(game.fuel==oldfuel-distance);
     assert(game.galaxy.systems[destination].market.tech<8);
     assert(st_game_refuel(&game,1)==ST_TRADE_OK);
-    assert(game.fuel==oldfuel-st_rounded_distance(
-       &game.galaxy.systems[game.current],
-       &game.galaxy.systems[game.current]) + 1 || game.fuel<=14);
+    assert(game.fuel==oldfuel-distance+1u);
     /* Original one-way Gnat wormhole fee is 25 * 2 = 50 credits. */
     game.current=game.galaxy.wormholes[0];
     destination=game.galaxy.wormholes[1];
@@ -63,6 +111,7 @@ int main(void){
     assert(st_game_refuel(&game,1)==ST_TRADE_NO_FUNDS);
     oldcargo=(uint16_t)st_game_hold(&game);
     assert(oldcargo==0);
-    puts("PASS: Gnat buy/sell, stock, fuel, credits, 120-world travel and wormhole taxes");
+    test_warp_effects();
+    puts("PASS: trading, fuel, wormhole taxes, warp police recovery and shield recharge");
     return 0;
 }

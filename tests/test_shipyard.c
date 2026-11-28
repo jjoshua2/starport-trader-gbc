@@ -85,6 +85,24 @@ int main(void){
     assert(st_game_ship_tradein(&g)==9064);
     assert(st_game_purchase_ship(&g,2)==ST_TRADE_OK);
     assert(g.cargo[0]==0 && g.cost_basis[0]==0);
+    fresh();
+    g.weapon[0]=ST_BUYABLE_WEAPONS;
+    g.gadget[0]=ST_GADGET_FUEL_COMPACTOR;
+    g.fuel=st_game_fuel_tanks(&g);
+    assert(!st_game_ship_gear_fits(&g,0u));
+    assert(st_game_purchase_ship(&g,0u)==ST_TRADE_NO_SLOT);
+    assert(g.credits==500000UL && g.ship_type==ST_SHIP_GNAT &&
+           g.weapon[0]==ST_BUYABLE_WEAPONS && g.gadget[0]==ST_GADGET_FUEL_COMPACTOR);
+    /* Retention gives no trade-in credit for the special items. */
+    assert(st_game_ship_delta(&g,2u)==16750L);
+    assert(st_game_purchase_ship(&g,2u)==ST_TRADE_OK);
+    assert(g.credits==483250UL && g.weapon[0]==ST_BUYABLE_WEAPONS &&
+           g.gadget[0]==ST_GADGET_FUEL_COMPACTOR && g.fuel==18u);
+    g.shield[0]=ST_BUYABLE_SHIELDS;
+    g.shield_strength[0]=123u;
+    assert(st_game_ship_gear_fits(&g,3u));
+    assert(st_game_purchase_ship(&g,3u)==ST_TRADE_OK);
+    assert(g.shield[0]==ST_BUYABLE_SHIELDS && g.shield_strength[0]==123u);
     puts("PASS: 10 purchasable ships, prices, restrictions, 3 equipment categories, repairs, fuel, trade-in and cargo reset");
     return 0;
 }

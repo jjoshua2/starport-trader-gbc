@@ -12,6 +12,28 @@
 #define ST_ENC_OUTCOME_WON 3u
 #define ST_ENC_OUTCOME_DESTROYED 4u
 #define ST_ENC_OUTCOME_INVALID 5u
+#define ST_ENC_OUTCOME_CLEARED 6u
+#define ST_ENC_OUTCOME_SEIZED 7u
+#define ST_ENC_OUTCOME_BRIBED 8u
+#define ST_ENC_OUTCOME_SURRENDERED 9u
+#define ST_ENC_OUTCOME_TRADED 10u
+#define ST_ENC_OUTCOME_SALVAGED 11u
+#define ST_ENC_OUTCOME_BOARDED 12u
+#define ST_ENC_OUTCOME_RESCUED 13u
+#define ST_ENC_ACTION_INSPECT 3u
+#define ST_ENC_ACTION_BRIBE 4u
+#define ST_ENC_ACTION_SURRENDER 5u
+#define ST_ENC_ACTION_BUY 6u
+#define ST_ENC_ACTION_SELL 7u
+#define ST_ENC_ACTION_SALVAGE 8u
+#define ST_ENC_ACTION_BOARD 9u
+#ifdef __SDCC
+#define ST_ENC_GAME_BANKED __banked
+#else
+#define ST_ENC_GAME_BANKED
+#endif
+/* Direction uses the player's point of view. The quote roll is 0 through 99. */
+uint16_t st_enc_orbit_price(uint8_t action,uint8_t good,uint16_t base,uint8_t roll) ST_ENC_GAME_BANKED;
 typedef struct {
     STEncounterSession session;
     uint8_t active,ticks_left,raided,kind;

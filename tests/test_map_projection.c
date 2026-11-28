@@ -23,6 +23,17 @@ int main(void){
     assert(st_map_is_reachable(&game,game.galaxy.wormholes[1]));
     assert(!st_map_is_reachable(&game,game.galaxy.wormholes[0]));
     game.current=old;
-    printf("PASS: all 120 planet map coordinates and fuel-limited / wormhole navigation\n");
+    /* sqrt(212) is above 14.5 parsecs but costs 14. A true 15 does not fit. */
+    game.current=0u;
+    game.fuel=14u;
+    for(i=0;i<ST_WORMHOLES;i++)game.galaxy.wormholes[i]=(uint8_t)(10u+i);
+    game.galaxy.systems[0].x=0u;game.galaxy.systems[0].y=0u;
+    game.galaxy.systems[1].x=14u;game.galaxy.systems[1].y=4u;
+    game.galaxy.systems[2].x=15u;game.galaxy.systems[2].y=0u;
+    assert(st_travel_distance(&game.galaxy.systems[0],&game.galaxy.systems[1])==14u);
+    assert(st_map_is_reachable(&game,1u) && !st_map_is_reachable(&game,2u));
+    assert(st_game_travel(&game,2u)==ST_TRAVEL_TOO_FAR);
+    assert(st_game_travel(&game,1u)==ST_TRADE_OK && game.fuel==0u);
+    printf("PASS: all 120 planet coordinates, truncated route distances, fuel boundary and wormhole navigation\n");
     return 0;
 }

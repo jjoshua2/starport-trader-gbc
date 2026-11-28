@@ -1,0 +1,199 @@
+/* Original Game Boy Color art and motion, copyright (C) 2026 contributors.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+#pragma bank 8
+
+#include <gb/gb.h>
+#include <gb/cgb.h>
+#include "cinematic.h"
+#include "cinematic_tiles.h"
+#include "encounter_rules.h"
+#include "hangar.h"
+
+#define SHIP_TILES ST_FLIGHT_SHIP_TILES
+#define OBJECT_TILE 224u
+#define PLAYER_TILES OBJECT_TILE
+#define RAIDER_TILES (OBJECT_TILE + SHIP_TILES)
+#define PATROL_TILES (RAIDER_TILES + SHIP_TILES)
+#define HAULER_TILES (PATROL_TILES + SHIP_TILES)
+#define EXHAUST_TILE (HAULER_TILES + SHIP_TILES)
+#define BEAM_TILE (EXHAUST_TILE + 2u)
+
+#define FIRST_SHIP 0u
+#define SECOND_SHIP 6u
+#define EXHAUST_SPRITE 12u
+#define BEAM_SPRITE 13u
+
+#define SPACE RGB(2,4,10)
+
+enum { CINE_NONE, CINE_TITLE, CINE_ARRIVAL, CINE_CONTACT };
+enum { PAL_PLAYER, PAL_RAIDER, PAL_PATROL, PAL_HAULER, PAL_PLASMA };
+
+static uint8_t scene;
+static uint8_t frame;
+static uint8_t mural_rows;
+static uint8_t fire_beam;
+static uint8_t reduced_motion;
+
+static const palette_color_t mural_palettes[6][4] = {
+    {SPACE, RGB(5,10,20), RGB(13,20,28), RGB(26,28,31)},
+    {SPACE, RGB(13,10,22), RGB(25,18,10), RGB(31,28,18)},
+    {SPACE, RGB(3,10,16), RGB(5,20,23), RGB(16,29,28)},
+    {SPACE, RGB(9,7,19), RGB(17,12,26), RGB(29,20,30)},
+    {SPACE, RGB(7,10,18), RGB(13,16,24), RGB(25,23,19)},
+    {SPACE, RGB(6,9,18), RGB(11,18,24), RGB(28,22,13)},
+};
+static const palette_color_t arrival_palettes[3][4] = {
+    {SPACE, RGB(4,12,16), RGB(5,21,23), RGB(17,30,27)},
+    {SPACE, RGB(15,8,12), RGB(23,13,15), RGB(31,24,16)},
+    {SPACE, RGB(10,8,19), RGB(16,14,26), RGB(25,21,31)},
+};
+static const palette_color_t object_palettes[5][4] = {
+    {SPACE, RGB(10,14,20), RGB(17,24,27), RGB(30,31,28)},
+    {SPACE, RGB(13,4,14), RGB(25,8,16), RGB(31,22,19)},
+    {SPACE, RGB(6,10,22), RGB(10,19,29), RGB(20,29,31)},
+    {SPACE, RGB(12,9,6), RGB(24,17,8), RGB(31,28,16)},
+    {SPACE, RGB(18,8,13), RGB(31,16,9), RGB(31,29,16)},
+};
+
+static void paint_mural(uint8_t rows, const uint8_t *tiles, const uint8_t *attrs,
+                        const uint8_t *patterns, uint8_t tile_count) {
+    set_bkg_palette(1, 6, mural_palettes[0]);
+    set_bkg_tiles(0, 0, 20, rows, tiles);
+    VBK_REG = VBK_ATTRIBUTES;
+    set_bkg_data(0, tile_count, patterns);
+    set_bkg_tiles(0, 0, 20, rows, attrs);
+    VBK_REG = VBK_TILES;
+    mural_rows = rows;
+}
+
+static void prepare_objects(void) {
+    uint8_t sprite;
+    set_sprite_palette(0, 5, object_palettes[0]);
+    VBK_REG = VBK_ATTRIBUTES;
+    set_sprite_data(OBJECT_TILE, sizeof(object_patterns) / 16u, object_patterns);
+    VBK_REG = VBK_TILES;
+    SPRITES_8x8;
+    for (sprite = 0; sprite < BEAM_SPRITE + 2u; ++sprite) hide_sprite(sprite);
+}
+
+static void ship_tiles(uint8_t first, uint8_t tile, uint8_t palette, uint8_t flip) {
+    uint8_t row, col;
+    for (row = 0; row < 2u; ++row) {
+        for (col = 0; col < 3u; ++col) {
+            uint8_t sprite = first + row * 3u + col;
+            set_sprite_tile(sprite, tile + row * 3u + (flip ? 2u - col : col));
+            set_sprite_prop(sprite, S_BANK | palette | (flip ? S_FLIPX : 0u));
+        }
+    }
+}
+
+static void move_ship(uint8_t first, uint8_t x, uint8_t y) {
+    uint8_t row, col;
+    for (row = 0; row < 2u; ++row) {
+        for (col = 0; col < 3u; ++col) {
+            move_sprite(first + row * 3u + col, x + 8u + col * 8u, y + 16u + row * 8u);
+        }
+    }
+}
+
+static void draw_freighter(uint8_t x, uint8_t y) {
+    move_ship(FIRST_SHIP, x, y);
+    set_sprite_tile(EXHAUST_SPRITE, EXHAUST_TILE + ((frame >> 2u) & 1u));
+    set_sprite_prop(EXHAUST_SPRITE, S_BANK | PAL_PLASMA);
+    move_sprite(EXHAUST_SPRITE, x + 1u, y + 20u);
+}
+
+static void draw_contact(void) {
+    uint8_t approach = frame < 16u ? (16u - frame) / 2u : 0u;
+    move_ship(FIRST_SHIP, 88, 41);
+    move_ship(SECOND_SHIP, 128u + approach, 41);
+    if (fire_beam && frame < 8u) {
+        move_sprite(BEAM_SPRITE, 120, 61);
+        move_sprite(BEAM_SPRITE + 1u, 128, 61);
+    } else {
+        hide_sprite(BEAM_SPRITE);
+        hide_sprite(BEAM_SPRITE + 1u);
+    }
+}
+
+void st_cinematic_clear(void) __banked {
+    if (scene == CINE_NONE) return;
+    HIDE_SPRITES;
+    if (mural_rows) {
+        fill_bkg_rect_attributes(0, 0, 20, mural_rows, 0);
+        mural_rows = 0;
+    }
+    scene = CINE_NONE;
+}
+
+void st_cinematic_title(void) __banked {
+    frame = 0;
+    scene = CINE_TITLE;
+    paint_mural(12, title_tiles, title_attrs, title_patterns, sizeof(title_patterns) / 16u);
+    prepare_objects();
+    ship_tiles(FIRST_SHIP, PLAYER_TILES, PAL_PLAYER, 0);
+    draw_freighter(35, 61);
+    SHOW_SPRITES;
+}
+
+void st_cinematic_arrival(uint8_t world, uint8_t player_ship) __banked {
+    frame = 0;
+    scene = CINE_ARRIVAL;
+    paint_mural(14, arrival_tiles, arrival_attrs, arrival_patterns, sizeof(arrival_patterns) / 16u);
+    set_bkg_palette(3, 1, arrival_palettes[world % 3u]);
+    prepare_objects();
+    st_upload_ship_sprite(player_ship, PLAYER_TILES, PAL_PLAYER);
+    ship_tiles(FIRST_SHIP, PLAYER_TILES, PAL_PLAYER, 0);
+    draw_freighter(13, 76);
+    SHOW_SPRITES;
+}
+
+void st_cinematic_contact(uint8_t kind, uint8_t fire, uint8_t player_ship) __banked {
+    uint8_t tile = HAULER_TILES, palette = PAL_HAULER;
+    frame = fire && !reduced_motion ? 0u : 16u;
+    scene = CINE_CONTACT;
+    fire_beam = fire;
+    if (kind == ST_ENC_PIRATE) {
+        tile = RAIDER_TILES;
+        palette = PAL_RAIDER;
+    } else if (kind == ST_ENC_POLICE) {
+        tile = PATROL_TILES;
+        palette = PAL_PATROL;
+    }
+    prepare_objects();
+    st_upload_ship_sprite(player_ship, PLAYER_TILES, PAL_PLAYER);
+    ship_tiles(FIRST_SHIP, PLAYER_TILES, PAL_PLAYER, 0);
+    ship_tiles(SECOND_SHIP, tile, palette, 1);
+    set_sprite_tile(BEAM_SPRITE, BEAM_TILE);
+    set_sprite_tile(BEAM_SPRITE + 1u, BEAM_TILE + 1u);
+    set_sprite_prop(BEAM_SPRITE, S_BANK | PAL_PLASMA);
+    set_sprite_prop(BEAM_SPRITE + 1u, S_BANK | PAL_PLASMA);
+    draw_contact();
+    SHOW_SPRITES;
+}
+
+void st_cinematic_tick(void) __banked {
+    uint8_t drift;
+    if (reduced_motion || scene == CINE_NONE || (scene == CINE_CONTACT && frame >= 16u))
+        return;
+    ++frame;
+    if ((frame & 3u) != 0u) return;
+    if (scene == CINE_TITLE) {
+        drift = (frame >> 4u) & 7u;
+        if (drift > 4u) drift = 8u - drift;
+        draw_freighter(35u + drift * 2u, 61u - drift);
+    } else if (scene == CINE_ARRIVAL) {
+        draw_freighter(13u + frame * 2u, 76u - frame / 3u);
+    } else {
+        draw_contact();
+    }
+}
+
+uint8_t st_cinematic_reduced_motion(void) __banked {
+    return reduced_motion;
+}
+
+void st_cinematic_toggle_motion(void) __banked {
+    reduced_motion ^= 1u;
+}

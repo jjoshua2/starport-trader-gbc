@@ -1,0 +1,70 @@
+/* Emergency recovery and insurance for Starport Trader.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+#ifdef __SDCC
+#pragma bank 9
+#endif
+
+#include "recovery.h"
+#include "bank_rules.h"
+#include "crew.h"
+#include <string.h>
+
+int32_t st_recovery_ship_value(const STGame *game) ST_GAME_BANKED {
+    return (int32_t)st_shiptypes[game->ship_type].price;
+}
+
+uint32_t st_recovery_premium(const STGame *game) ST_GAME_BANKED {
+    STBank bank={0};
+    bank.insurance=game->services.insurance;
+    bank.no_claim=game->services.no_claim;
+    return st_bank_insurance_daily(&bank,st_recovery_ship_value(game));
+}
+
+uint8_t st_recovery_buy_pod(STGame *game) ST_GAME_BANKED {
+    if(game->encounter.active || game->game_over || game->services.escape_pod)
+        return ST_TRADE_UNAVAILABLE;
+    if(game->credits<ST_ESCAPE_POD_COST)return ST_TRADE_NO_FUNDS;
+    game->credits-=ST_ESCAPE_POD_COST;
+    game->services.escape_pod=1u;
+    return ST_TRADE_OK;
+}
+
+uint8_t st_recovery_toggle_insurance(STGame *game) ST_GAME_BANKED {
+    STBank bank={0};
+    if(game->encounter.active || game->game_over)return ST_TRADE_UNAVAILABLE;
+    bank.escape_pod=game->services.escape_pod;
+    bank.insurance=game->services.insurance;
+    bank.no_claim=game->services.no_claim;
+    if(st_bank_set_insurance(&bank,(uint8_t)!bank.insurance)!=ST_BANK_OK)
+        return ST_TRADE_UNAVAILABLE;
+    game->services.insurance=bank.insurance;
+    game->services.no_claim=bank.no_claim;
+    return ST_TRADE_OK;
+}
+
+uint8_t st_recovery_on_loss(STGame *game) ST_GAME_BANKED {
+    uint8_t i;
+    if(!game->services.escape_pod || game->hull || game->game_over)return 0u;
+    if(!game->services.insurance && game->ship_type>ST_SHIP_GNAT)
+        game->ship_type=ST_SHIP_GNAT;
+
+    /* A recovered pilot receives a usable bare hull. There is no cash payout. */
+    game->hull=st_shiptypes[game->ship_type].hull_strength;
+    game->fuel=st_shiptypes[game->ship_type].fuel_tanks;
+    memset(game->cargo,0,sizeof(game->cargo));
+    memset(game->cost_basis,0,sizeof(game->cost_basis));
+    for(i=0u;i<ST_SLOTS;i++){
+        game->weapon[i]=-1;
+        game->shield[i]=-1;
+        game->shield_strength[i]=0u;
+        game->gadget[i]=-1;
+    }
+    memset(&game->encounter,0,sizeof(game->encounter));
+    game->services.escape_pod=0u;
+    game->services.insurance=0u;
+    game->services.no_claim=0u;
+    game->services.crew_roles=0u;
+    st_crew_refresh(game);
+    return 1u;
+}

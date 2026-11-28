@@ -1,21 +1,21 @@
 # Starport Trader development status — November 28, 2026
 
-**Current scope:** functioning Game Boy Color / ModRetro Chromatic *alpha*, not a complete Space Trader 1.2.2 port.
+**Current scope.** Playable Game Boy Color alpha targeting ModRetro Chromatic. The release checklist tracks the remaining campaign and hardware work.
 
 ## Verified and implemented
 - 120 named procedurally generated worlds, original-style prices/stocks, five difficulty levels, four allocated commander skills, six one-way wormholes and fuel-limited travel.
 - 10 commodities (two approved player-facing renames), 17 governments, original 15 ships (10 purchasable), weapons/shields/gadgets, shipyard repairs, upgrades and trade-in pricing.
-- Native Game Boy Color 2bpp star chart, controller-first trading/shipyard/galaxy UI, basic Classic/Navigator/Cinematic palette differentiation.
-- Source-derived pirate, police and trader encounter probabilities, generated opponent ships, weapon power, hit/shield/hull damage, flee and pirate bounty calculations. Controller combat screen supports Attack, Flee and Pass. It is not yet the complete Palm encounter simulation.
-- Two redundant CRC-16 SRAM save slots in one 8 KiB MBC5 battery-backed RAM bank, autosave and Continue. **Save format v5** supports active encounters, ship state and current bank debt. Older v1–v4 alpha saves are deliberately incompatible.
-- GCC and Clang unit tests covering original economic tables, 24 full galaxy seeds, ship/equipment, commander creation, regular encounters, combat rounds, SRAM recovery and mid-battle saves.
-- Original bank loan ceiling, borrowing, repayment and 10% per-warp debt interest wired into a controller Spaceport BANK screen. Over-100,000 debt blocks travel, no-cash interest adds to debt. Insurance and mercenary charges require features not yet present.
-- GBDK-2020 v4.6.0 eight-bank ROM build. The nonbanked ROM uses ~14.3 KiB of 16 KiB and is checked using romusage `-R`; linker overlap warnings fail CI. UI bank 5; game/shipyard bank 6; SRAM codec bank 7; map and encounter logic in other banks.
-- PyBoy emulator test: actual ROM title, commander setup, galaxy generation, market purchase, shipyard, star map, *successful* warp to a different system, live combat round, battery-SRAM power-cycle into hub and into an unfinished battle.
-
-Bank UI and v5 save CI: https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46185369163
+- Native GBC 2bpp chart with route instruments, Classic markets with commodity icons, shipyard gauges and hull portraits, animated title and planetary approach, and encounter sprites. Original dock and encounter music plays through the GBC APU. Controller help includes reduced motion and a music toggle.
+- Source-derived encounter probabilities, combat formulas and orbital price adjustments. A contact's offer direction and price rolls are stable across reloads. Playable contact actions include inspections, bribes, cargo surrender, orbital trade, salvage and boarding.
+- The Bank sells escape pods and hull coverage. A pod can keep a career alive after ship loss. Warps charge operating costs and loan interest. Specialty equipment can transfer to a compatible hull. Crew contracts imported from the expanded preview remain active and dismissible.
+- Retirement and ship loss have playable results and top-three rankings. Completed settlement charter results from the expanded preview remain readable. Replacing a saved career preserves rankings and requires confirmation.
+- Two redundant CRC-16 SRAM slots in 8 KiB of MBC5 battery-backed RAM. **Save format v7** preserves crew, hull coverage and the fees ledger alongside game state and rankings. Existing v5 and v6 data migrate on the next write.
+- Defect fixes cover police-record recovery, shield recharge, matching truncated map and warp distances, a starting-port fallback, equipment modifiers and purchase constraints, over-capacity fuel recovery, unarmed attacks, raided encounter selection and finished-save navigation.
+- GCC and Clang tests cover economy and ship tables, galaxy generation, encounters, service compatibility, recovery, boarding and scoring. The stress test replays 120 seeded careers and corrupts game, ranking and service records to check rollback.
+- GBDK-2020 v4.6.0 uses a 16-bank ROM with dedicated banks for UI, game/shipyard, SRAM codec and cinematic assets. CI checks bank sizes and overlaps, the GBC header and 8 KiB cartridge SRAM configuration.
+- PyBoy exercises controller setup, markets, warps, combat, rescue, imported crew, active endings, SRAM restart, sound and reduced motion. A full replay earns at least 500,000 credits from a fresh 1,000-credit career before retiring and checks its ranking after restart.
 
 ## Still missing for full v1
-Original special encounters and missions, police inspections, surrender, plunder, boarding, mercenary/crew details, quest opponents, complete insurance/crew finances and other banking UI, original news and full endings/score presentation, first-rate graphical planet/ship sprites and audio. The original game uses Palm SysRandom while this build uses seeded xorshift32; seed-exact layouts and some economic/encounter details are not parity-certified. Physical ModRetro Chromatic flash-cartridge tests have not been performed.
+The Palm campaign, original mercenary recruitment and victory conditions, scripted news and special encounters, and seed parity remain open. The alpha uses seeded xorshift32. Physical ModRetro Chromatic flash-cartridge testing is pending. [Hardware verification checklist](CHROMATIC_TEST.md).
 
-Full-game completion remains tracked by issue #1. A passing CI is a quality gate for the *alpha*, not proof of feature completeness or hardware certification.
+Full-game completion remains tracked by issue #1.

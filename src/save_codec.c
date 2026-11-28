@@ -6,16 +6,27 @@
  * Space Trader adaptation under GPL-2.0-or-later.
  */
 #include "save_codec.h"
+#include "career.h"
+#include "crew.h"
 #include <stdint.h>
+#include <string.h>
+
+#define ST_SAVE_NO_SLOT 2u
+#define ST_SCORE_ENDING_OFFSET (ST_SCORE_MAX_NAME+1u)
+#define ST_SCORE_DIFFICULTY_OFFSET (ST_SCORE_ENDING_OFFSET+1u)
+#define ST_SCORE_DAYS_OFFSET (ST_SCORE_DIFFICULTY_OFFSET+1u)
+#define ST_SCORE_WORTH_OFFSET (ST_SCORE_DAYS_OFFSET+2u)
+#define ST_SERVICE_FEES_OFFSET 0u
+#define ST_SERVICE_CLAIMS_OFFSET 4u
+#define ST_SERVICE_CREW_OFFSET 6u
+#define ST_SERVICE_POD_OFFSET 7u
+#define ST_SERVICE_INSURANCE_OFFSET 8u
 static uint16_t crc_byte(uint16_t crc, uint8_t b){
-    uint8_t bit;
-    crc^=(uint16_t)b<<8;
-    for(bit=0;bit<8;bit++) {
-        uint8_t carry=(uint8_t)(crc&0x8000u ? 1u : 0u);
-        crc=(uint16_t)(crc<<1);
-        if(carry)crc^=0x1021u;
-    }
-    return crc;
+    /* Fold a byte against the CCITT polynomial without eight bit steps.
+     * A cartridge autosave can checksum three full game payloads. */
+    uint8_t mix=(uint8_t)((crc>>8)^b);
+    mix^=(uint8_t)(mix>>4);
+    return (uint16_t)((crc<<8)^((uint16_t)mix<<12)^((uint16_t)mix<<5)^mix);
 }
 static uint16_t read16(const volatile uint8_t *buf,uint16_t off){
     return (uint16_t)((uint16_t)buf[off] | ((uint16_t)buf[off+1u]<<8));
@@ -36,33 +47,92 @@ static void write32(volatile uint8_t *buf,uint16_t off,uint32_t v){
 static uint16_t slot_checksum(const volatile uint8_t *s){
     uint16_t i,crc=0xffffu;
     for(i=4u;i<12u;i++)crc=crc_byte(crc,s[i]);
-    for(i=0;i<sizeof(STGame);i++)
+    for(i=0;i<ST_SAVE_CORE_BYTES;i++)
         crc=crc_byte(crc,s[(uint16_t)(ST_SAVE_HEADER_BYTES+i)]);
     return crc;
 }
 uint8_t st_save_slot_valid(const volatile uint8_t *s,uint32_t *seq) ST_SAVE_BANKED {
     if(s[0]!='S' || s[1]!='T' || s[2]!='G' || s[3]!='B')return 0;
-    if(read16(s,4u)!=ST_SAVE_VERSION || read16(s,6u)!=sizeof(STGame))return 0;
+    if(read16(s,4u)<ST_SAVE_LEGACY_VERSION || read16(s,4u)>ST_SAVE_VERSION ||
+       read16(s,6u)!=ST_SAVE_CORE_BYTES)return 0;
     if(slot_checksum(s)!=read16(s,12u))return 0;
     if(seq)*seq=read32(s,8u);
     return 1;
 }
-static uint8_t newer_is_slot1(uint8_t valid0,uint32_t n0,uint8_t valid1,uint32_t n1){
-    if(!valid0)return valid1;
-    if(!valid1)return 0;
-    return (int32_t)(n1-n0)>0;
+static uint16_t score_offset(uint8_t slot_index){
+    return (uint16_t)(2u*ST_SAVE_SLOT_BYTES+slot_index*ST_SAVE_SCORE_BYTES);
+}
+static uint16_t service_offset(uint8_t slot_index){
+    return (uint16_t)(ST_SAVE_SERVICES_OFFSET+slot_index*ST_SAVE_SERVICE_BYTES);
+}
+static uint16_t profile_checksum(const volatile uint8_t *ram,uint8_t index,uint16_t version){
+    const volatile uint8_t *src=ram+score_offset(index);
+    uint8_t i;
+    uint16_t crc=0xffffu;
+    for(i=0;i<ST_SAVE_SCORE_BYTES;i++)crc=crc_byte(crc,src[i]);
+    if(version==ST_SAVE_VERSION){
+        src=ram+service_offset(index);
+        for(i=0;i<ST_SAVE_SERVICE_BYTES;i++)crc=crc_byte(crc,src[i]);
+    }
+    return crc;
+}
+static uint8_t profile_slot_valid(const volatile uint8_t *ram,uint8_t index,uint32_t *seq){
+    const volatile uint8_t *slot=ram+index*ST_SAVE_SLOT_BYTES;
+    uint16_t version;
+    if(!st_save_slot_valid(slot,seq))return 0;
+    version=read16(slot,4u);
+    return version==ST_SAVE_LEGACY_VERSION ||
+           profile_checksum(ram,index,version)==read16(slot,14u);
+}
+static uint8_t newest_slot(const volatile uint8_t *ram,uint32_t *seq){
+    uint32_t n0=0,n1=0;
+    uint8_t valid0=profile_slot_valid(ram,0u,&n0);
+    uint8_t valid1=profile_slot_valid(ram,1u,&n1);
+    if(!valid0 && !valid1)return ST_SAVE_NO_SLOT;
+    if(valid1 && (!valid0 || (int32_t)(n1-n0)>0)){
+        if(seq)*seq=n1;
+        return 1u;
+    }
+    if(seq)*seq=n0;
+    return 0u;
+}
+uint8_t st_save_has_slots(const volatile uint8_t *ram) ST_SAVE_BANKED {
+    return newest_slot(ram,0)!=ST_SAVE_NO_SLOT;
+}
+uint8_t st_save_status_slots(const volatile uint8_t *ram) ST_SAVE_BANKED {
+    uint8_t index=newest_slot(ram,0);
+    uint16_t offset;
+    if(index==ST_SAVE_NO_SLOT)return ST_SAVE_EMPTY;
+    offset=(uint16_t)(index*ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES+offsetof(STGame,game_over));
+    return ram[offset] ? ST_SAVE_RESULT : ST_SAVE_ACTIVE;
+}
+static void load_services(STShipServices *services,const volatile uint8_t *src){
+    services->fees_paid=read32(src,ST_SERVICE_FEES_OFFSET);
+    services->no_claim=read16(src,ST_SERVICE_CLAIMS_OFFSET);
+    services->crew_roles=src[ST_SERVICE_CREW_OFFSET];
+    services->escape_pod=src[ST_SERVICE_POD_OFFSET];
+    services->insurance=src[ST_SERVICE_INSURANCE_OFFSET];
+}
+static void store_services(volatile uint8_t *dst,const STShipServices *services){
+    write32(dst,ST_SERVICE_FEES_OFFSET,services->fees_paid);
+    write16(dst,ST_SERVICE_CLAIMS_OFFSET,services->no_claim);
+    dst[ST_SERVICE_CREW_OFFSET]=services->crew_roles;
+    dst[ST_SERVICE_POD_OFFSET]=services->escape_pod;
+    dst[ST_SERVICE_INSURANCE_OFFSET]=services->insurance;
 }
 uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED {
-    uint32_t seq0=0,seq1=0;
-    uint8_t valid0=st_save_slot_valid(ram,&seq0);
-    uint8_t valid1=st_save_slot_valid(ram+ST_SAVE_SLOT_BYTES,&seq1);
-    uint16_t i;
+    uint8_t index=newest_slot(ram,0),tanks;
+    uint16_t i,version;
     const volatile uint8_t *slot;
     uint8_t *dst=(uint8_t*)g;
-    if(!valid0 && !valid1)return 0;
-    slot=ram+(newer_is_slot1(valid0,seq0,valid1,seq1)?ST_SAVE_SLOT_BYTES:0u);
-    for(i=0;i<sizeof(STGame);i++)
+    if(index==ST_SAVE_NO_SLOT)return 0;
+    slot=ram+index*ST_SAVE_SLOT_BYTES;
+    version=read16(slot,4u);
+    for(i=0;i<ST_SAVE_CORE_BYTES;i++)
         dst[i]=slot[(uint16_t)(ST_SAVE_HEADER_BYTES+i)];
+    memset(&g->services,0,sizeof(g->services));
+    if(version==ST_SAVE_VERSION)
+        load_services(&g->services,ram+service_offset(index));
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
        g->trader_skill<1u || g->trader_skill>12u ||
@@ -72,10 +142,15 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
        g->commander_engineer<1u || g->commander_engineer>10u ||
        (uint16_t)g->commander_pilot+g->commander_fighter+
            g->commander_trader+g->commander_engineer!=20u ||
+       !st_crew_valid(g) ||
        g->trader_skill!=st_game_effective_skill(g,ST_SKILL_TRADER) ||
-       g->fuel>st_game_fuel_tanks(g) ||
+       g->services.escape_pod>1u || g->services.insurance>g->services.escape_pod ||
+       (!g->services.insurance && g->services.no_claim) ||
        g->hull>st_shiptypes[g->ship_type].hull_strength ||
-       g->game_over>1u || g->encounter.active>1u ||
+       g->game_over>ST_CAREER_CHARTERED ||
+       (version==ST_SAVE_LEGACY_VERSION && g->game_over>ST_CAREER_PENDING_DEFEAT) ||
+       (version==ST_SAVE_RANKINGS_VERSION && g->game_over>ST_CAREER_DEFEAT) ||
+       g->encounter.active>1u || (g->game_over && g->encounter.active) ||
        g->encounter.ticks_left>ST_ROUTE_ROLLS ||
        (g->encounter.active && (g->encounter.kind<ST_ENC_PIRATE ||
                                 g->encounter.kind>ST_ENC_TRADER ||
@@ -89,31 +164,72 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
             g->gadget[i]<-1 || g->gadget[i]>=(int)ST_GADGETS)return 0;
      }
     }
+    /* Older ROMs could leave over-capacity fuel after a compactor sale. */
+    tanks=st_game_fuel_tanks(g);
+    if(g->fuel>tanks)g->fuel=tanks;
     return 1;
 }
-static void slot_write(volatile uint8_t *s,const STGame *g,uint32_t seq){
+uint8_t st_save_load_scores_slots(STHighScores *scores,const volatile uint8_t *ram) ST_SAVE_BANKED {
+    uint8_t index=newest_slot(ram,0),i,j;
+    const volatile uint8_t *src;
+    memset(scores,0,sizeof(*scores));
+    if(index==ST_SAVE_NO_SLOT || read16(ram+index*ST_SAVE_SLOT_BYTES,4u)==ST_SAVE_LEGACY_VERSION)
+        return 0;
+    src=ram+score_offset(index);
+    for(i=0;i<ST_SCORE_HIGHSCORES;i++){
+        STHighScore *entry=&scores->entries[i];
+        uint8_t ending=src[ST_SCORE_ENDING_OFFSET],difficulty=src[ST_SCORE_DIFFICULTY_OFFSET];
+        if(src[0] && ending<=ST_SCORE_MOON && difficulty<ST_DIFFICULTIES){
+            for(j=0;j<ST_SCORE_MAX_NAME;j++)entry->name[j]=(char)src[j];
+            entry->ending=ending;
+            entry->difficulty=difficulty;
+            entry->days=read16(src,ST_SCORE_DAYS_OFFSET);
+            entry->worth=(int32_t)read32(src,ST_SCORE_WORTH_OFFSET);
+        }
+        src+=ST_SAVE_SCORE_ENTRY_BYTES;
+    }
+    return 1;
+}
+static void write_scores(volatile uint8_t *dst,const STHighScores *scores){
+    uint8_t i,j;
+    for(i=0;i<ST_SCORE_HIGHSCORES;i++){
+        const STHighScore *entry=&scores->entries[i];
+        for(j=0;j<ST_SCORE_MAX_NAME;j++)dst[j]=(uint8_t)entry->name[j];
+        dst[ST_SCORE_MAX_NAME]=0;
+        dst[ST_SCORE_ENDING_OFFSET]=entry->ending;
+        dst[ST_SCORE_DIFFICULTY_OFFSET]=entry->difficulty;
+        write16(dst,ST_SCORE_DAYS_OFFSET,entry->days);
+        write32(dst,ST_SCORE_WORTH_OFFSET,(uint32_t)entry->worth);
+        dst+=ST_SAVE_SCORE_ENTRY_BYTES;
+    }
+}
+void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
+                                 const STHighScores *scores) ST_SAVE_BANKED {
+    uint32_t last=0;
+    uint8_t previous=newest_slot(ram,&last);
+    uint8_t next=previous==0u?1u:0u;
     const uint8_t *src=(const uint8_t*)g;
-    uint16_t i,checksum;
-    /* Clear commit marker first, and publish it only after writing all bytes. */
-    for(i=0;i<4;i++)s[i]=0;
-    for(i=0;i<sizeof(STGame);i++)
-        s[(uint16_t)(ST_SAVE_HEADER_BYTES+i)]=src[i];
-    write16(s,4u,ST_SAVE_VERSION);
-    write16(s,6u,(uint16_t)sizeof(STGame));
-    write32(s,8u,seq);
-    s[14]=0;s[15]=0;
-    checksum=slot_checksum(s);
-    write16(s,12u,checksum);
-    s[0]='S';s[1]='T';s[2]='G';s[3]='B';
+    volatile uint8_t *slot=ram+next*ST_SAVE_SLOT_BYTES;
+    volatile uint8_t *trailer=ram+score_offset(next);
+    uint16_t i;
+    /* Publish the core, rankings and services with one commit marker. */
+    for(i=0;i<4u;i++)slot[i]=0;
+    for(i=0;i<ST_SAVE_CORE_BYTES;i++)slot[ST_SAVE_HEADER_BYTES+i]=src[i];
+    if(scores)write_scores(trailer,scores);
+    else if(previous!=ST_SAVE_NO_SLOT && read16(ram+previous*ST_SAVE_SLOT_BYTES,4u)>=ST_SAVE_RANKINGS_VERSION){
+        const volatile uint8_t *prev_trailer=ram+score_offset(previous);
+        for(i=0;i<ST_SAVE_SCORE_BYTES;i++)trailer[i]=prev_trailer[i];
+    }else{
+        for(i=0;i<ST_SAVE_SCORE_BYTES;i++)trailer[i]=0;
+    }
+    store_services(ram+service_offset(next),&g->services);
+    write16(slot,4u,ST_SAVE_VERSION);
+    write16(slot,6u,(uint16_t)ST_SAVE_CORE_BYTES);
+    write32(slot,8u,last+1u);
+    write16(slot,12u,slot_checksum(slot));
+    write16(slot,14u,profile_checksum(ram,next,ST_SAVE_VERSION));
+    slot[0]='S';slot[1]='T';slot[2]='G';slot[3]='B';
 }
 void st_save_store_slots(volatile uint8_t *ram,const STGame *g) ST_SAVE_BANKED {
-    uint32_t n0=0,n1=0,last;
-    uint8_t v0=st_save_slot_valid(ram,&n0);
-    uint8_t v1=st_save_slot_valid(ram+ST_SAVE_SLOT_BYTES,&n1);
-    uint8_t latest1=newer_is_slot1(v0,n0,v1,n1);
-    uint8_t next_slot;
-    if(!v0 && !v1){next_slot=0;last=0;}
-    else if(latest1){next_slot=0;last=n1;}
-    else {next_slot=1;last=n0;}
-    slot_write(ram+(next_slot?ST_SAVE_SLOT_BYTES:0u),g,last+1u);
+    st_save_store_profile_slots(ram,g,0);
 }

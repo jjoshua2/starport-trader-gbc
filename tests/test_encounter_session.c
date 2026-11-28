@@ -77,11 +77,22 @@ int main(void){
     for(i=0;i<ST_SLOTS;i++){s.opponent.ship.shield[i]=-1;s.opponent.ship.shield_strength[i]=0;}
     st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,high,0);
     assert(t.phase==ST_ENC_WON && s.police_record==-11 && !t.reward_credits);
-    /* No weapons: cannot initiate combat against a passive target. */
-    params.kind=ST_ENC_POLICE;assert(st_enc_session_start(&s,&p,&params,roll,&r));
-    s.player.weapon[0]=-1;
-    st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,roll,&r);
-    assert(!t.accepted && !s.hostile && s.police_record==0);
+    /* A weaponless attack still provokes the target and takes return fire. */
+    p=player();
+    p.weapon[0]=-1;
+    for(i=ST_ENC_POLICE;i<=ST_ENC_TRADER;i++){
+        int16_t penalty=i==ST_ENC_POLICE ? -3 : -7;
+        params.kind=i;
+        assert(st_enc_session_start(&s,&p,&params,roll,&r));
+        s.opponent.ship=player();
+        st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,high,0);
+        assert(t.accepted && s.hostile && s.provoked && s.rounds==1u);
+        assert(s.police_record==penalty && t.player_hull_damage>0u);
+        assert(s.player.hull<100u && s.opponent.ship.hull==100u && !t.enemy_hull_damage);
+        st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,high,0);
+        assert(t.accepted && s.rounds==2u && s.police_record==penalty);
+        assert(t.player_hull_damage>0u && !t.enemy_hull_damage);
+    }
     puts("PASS: pirate, police, trader combat; flee, attack, ignore, original bounty and reputation");
     return 0;
 }

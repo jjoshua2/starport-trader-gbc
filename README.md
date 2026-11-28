@@ -4,7 +4,7 @@
 
 Work-in-progress Game Boy Color / ModRetro Chromatic adaptation of Pieter Spronck's Palm OS **Space Trader 1.2.2**.
 
-**Current status:** incomplete **120-system trading/travel/shipyard/encounter/banking alpha** ROM, not a complete port. CI compiles it with GBDK-2020 v4.6.0, verifies the ROM header, runs GCC/Clang host C unit tests with 7,840 market-rule cases plus galaxy, cargo, shipyard, equipment, trader-spread, opponent, battle, and save tests, compares source numeric market data, and boots the ROM in a Game Boy Color emulator (including save/restart). [CI runs](https://github.com/jjoshua2/starport-trader-gbc/actions).
+**Current status.** The 120-system alpha supports trading and travel, ship services, orbital encounters, retirement and defeat. CI builds the GBC ROM with GBDK-2020 v4.6.0, checks the ROM header and bank sizes, runs GCC and Clang tests, verifies existing source-derived tables, and exercises controller input and cartridge saves in PyBoy. The [expanded preview branch](https://github.com/jjoshua2/starport-trader-gbc/tree/preview/expanded-alpha) preserves the earlier crew hiring and settlement charter experiments. [CI runs](https://github.com/jjoshua2/starport-trader-gbc/actions).
 
 **V1 direction:** preserve the 120-system galaxy, original economy, five difficulties, pirates, police, ships, missions, news, combat and endings. Rename only Firearms to Blasters and Narcotics to Alien Crystals; Furs stays. No new goods or market hints until playtesting. Choose Hybrid graphics: Classic markets, Navigator maps, Cinematic spaceports. The Navigator now has an original native 2bpp star chart (not yet full artwork).
 
@@ -17,30 +17,34 @@ See [v1 scope](docs/SPEC_V1.md), [release checklist](docs/RELEASE_CHECKLIST.md),
 
 ## In-progress alpha controls
 
-START creates a seeded galaxy. D-pad selects a hub option, commodity or reachable destination. A confirms and B goes back. In the market use LEFT/RIGHT to switch buying/selling, then A to set a quantity. In Galaxy Map, UP/DOWN cycle through fuel-range worlds and A confirms a warp. Ship menu A buys fuel. **Basic pirate/police/trader encounters and an Attack/Flee/Pass screen now work.** Original surrender/plunder/inspections, all quests, special ship transfers, full insurance/crew financial mechanics and finished Hybrid art remain incomplete. Versioned redundant battery-backed SRAM saves, autosave and Continue are available in this alpha, with emulator restart tests.
+From the title, START starts a new galaxy. A continues a live career or opens the last result for a finished one. SELECT sets commander skills, DOWN opens rankings, and B toggles sound. RIGHT opens Flight Controls, where you can disable music or reduce motion for the session. The game asks for confirmation before replacing a career. At the spaceport, SELECT opens the Port Report. In the market, LEFT/RIGHT switch buy and sell lists with prices, stock and inventory. In Galaxy Map, UP/DOWN select fuel-range worlds and A opens warp confirmation.
 
 ## Alpha shipyard controls
 
-Open **SHIPYARD** from the spaceport. D-pad UP/DOWN chooses fuel, repairs, ship buying, equipment buying and equipment selling; A enters, B backs out. A two-stage confirmation protects ship purchases and equipment changes. The catalog contains all original 15 ships (10 purchasable), four lasers (three normally purchasable), three shields (two normally purchasable), and six gadgets (five normally purchasable). Planet technology, original ship-specific cargo bays/fuel cost/tanks and slot limits are enforced. Trade-in pricing reflects ship condition, fuel, equipment and purchased cargo cost basis. Commander creation now allows the original 20 skill points and five difficulties; rare equipment transfer, crew and passenger rules are still pending.
+Open **SHIPYARD** from the spaceport. D-pad UP/DOWN chooses fuel, repairs, ships and equipment. A enters and B backs out. Purchases of ships or equipment require confirmation. The shipyard offers 10 ships from the 15-model catalog. Local technology limits what the shipyard sells. Trade-in pricing includes ordinary installed equipment and cargo cost basis. Specialty gear already installed stays with you when the new ship has compatible slots. The Crew menu appears for careers with a contract from the expanded preview. Its wages and skill effects carry forward until dismissal.
 
-**Save compatibility:** The current alpha uses **SRAM version 5** to persist active encounters, commander skills and ship state. **Older alpha saves (v1–v4) cannot be loaded** by this build. Do not distribute this as a final stable save format. The original Gnat fuel cost is **2 credits per unit**; the 28 in the original ship table is its occurrence frequency (a previous alpha had confused these). Its wormhole tax is therefore 50 credits.
+**Save compatibility.** SRAM v7 stores the career, rankings, crew and insurance in redundant CRC-checked slots. It loads v5 and v6 cartridge saves and upgrades them on the next write. If an older save has excess fuel after a compactor sale, the loader clamps fuel to the installed tank capacity.
 
-## Navigator star chart (new)
+## Hybrid graphics and sound
 
 The **Galaxy Map** now displays all 120 generated planets as native Game Boy Color background tiles inside the 160×144 screen, with different shapes for distant worlds, reachable worlds, the current ship and the destination cursor. D-pad UP/DOWN cycles destinations within your **actual remaining fuel range** or along a directional wormhole; A confirms a warp and B cancels. The star-chart tiles are original GPL-licensed pixel art, not reused Palm illustrations. Projection and fuel reachability have host tests; CI includes a PyBoy screenshot and target-movement check.
 
-This is a legible first graphical map. Polished planet art, ship sprites, animated encounters and the rest of the Hybrid interface remain to be created.
+The title, warp and encounter scenes use original Game Boy Color tiles, sprites and palettes. The ship catalog has 10 original hull portraits, the shipyard displays cargo, fuel and hull gauges, and the market uses native commodity icons. The Navigator provides a symbol key, route marks and remaining fuel or wormhole fees. Original dock and encounter music plays on the Game Boy sound hardware alongside the menu and battle cues.
 
 
 ## Live orbital encounters (alpha)
 
-After traveling, normal pirate, police and trader ships may appear using original category probabilities. The screen shows both hulls, a battle-round counter and encounter choices: **A** attacks a hostile opponent or passes a neutral ship, **B** attempts to flee, and **SELECT** attacks a neutral ship. **START** saves without exiting combat. The original weapon, shield, damage-cap, escape and bounty formulas are used. This feature has a real Game Boy emulator combat-round test and an SRAM power-cycle test that restores the same unfinished encounter. Full original opponent behavior, police inspections, surrender, boarding, looting, quest foes, and specialized combat gadgets are still pending.
+After traveling, pirates, police or traders may appear. UP/DOWN select context actions and A confirms. B attempts to flee and SELECT attacks. A neutral patrol can inspect the ship, and some governments permit bribes. Cargo surrender can end a pirate fight. Neutral traders can offer one direction of trade per contact. LEFT/RIGHT choose an eligible commodity and A trades a unit at the displayed quote. When the option appears, you can board a damaged, retreating ship or salvage eligible wreck cargo. START saves the encounter.
 
-## Game Boy Color ROM banking
+Successful warps recharge fitted shields and let the police record improve over time. Fitted navigation, cloak, targeting and auto-repair gadgets raise their respective combat skills. Picking a fight without weapons exposes the ship to return fire and the same provocation penalties.
 
-The alpha now explicitly assigns the controller UI to ROM bank 5, gameplay and shipyard to bank 6, and CRC save code to bank 7. The pure combat and map modules are in other switchable banks; base callbacks and shared data remain fixed. **CI fails on linker overlap or nonbanked bank-0 overflow**, checks the 8 KiB MBC5 battery-RAM header, and runs PyBoy. This layout resolves a previous blank-screen crash caused by more than 16 KiB of nonbanked code.
+## Career and rankings
+
+Open **CAREER** in the spaceport to see net worth, reputation and police record. Press A to review retirement. Retirement and ship loss each show a final score and can enter the top three. Completed charter results from the expanded preview remain readable, and rankings stay on the cartridge when you start another career.
 
 
 ## Galactic Bank (alpha)
 
-The fourth Spaceport menu item is **BANK**. Press **A** to borrow up to 500 credits, **SELECT** to repay up to 500 credits, and **B** to return; START saves. Available loans use original Space Trader clean-record/ship-worth ceilings (500 credits for a bad police record, otherwise 1,000–25,000 total based on worth). An outstanding loan accrues original interest of **10% of debt for each completed warp**, with at least 1 credit interest; when cash is insufficient, the shortage is added to debt. The original debt limit over 100,000 credits prevents further travel. Borrowing, repayment, and interest are persisted in cartridge **SRAM v5**. Ship insurance and mercenary fees need escape pods/crew support, so they remain unavailable rather than inventing replacement mechanics.
+Open **BANK** to borrow up to 500 credits per press of A or repay up to 500 per press of SELECT. B returns to the spaceport and START saves. Loan limits depend on ship worth and police record. Each completed warp charges 10% interest, with a minimum of 1 credit. If cash runs short, the difference is added to debt. Debt over 100,000 credits blocks travel.
+
+Press RIGHT in the Bank to install an escape pod or set up hull coverage. A pod is single-use. Insurance provides a replacement of the same hull class after rescue. The warp screen shows crew and coverage charges before departure. [Chromatic cartridge verification checklist](docs/CHROMATIC_TEST.md).

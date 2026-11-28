@@ -4,14 +4,14 @@
 /* Original Shiptype and equipment rules adapted from:
  * Space Trader 1.2.2 Src/ShipPrice.c, Src/BuyShipEvent.c, Src/Cargo.c,
  * Src/Shipyard.c. (C) Pieter Spronck 2000-2005; GPL-2.0-or-later.
- * Alpha limitations: full crew, passenger, debt, rare-gear transfer and
- * special story restrictions not yet modeled; purchase is atomic.
+ * Ship purchases settle cargo and ordinary equipment in the trade-in.
  */
 #include "game.h"
+#include "crew.h"
 #include <string.h>
 
-static uint8_t slot_capacity(const STGame *g, uint8_t category){
-    const STShipType *ship=&st_shiptypes[g->ship_type];
+static uint8_t slot_capacity(uint8_t ship_type, uint8_t category){
+    const STShipType *ship=&st_shiptypes[ship_type];
     if(category==ST_EQUIP_WEAPON)return ship->weapon_slots;
     if(category==ST_EQUIP_SHIELD)return ship->shield_slots;
     if(category==ST_EQUIP_GADGET)return ship->gadget_slots;
@@ -42,11 +42,15 @@ uint8_t st_game_cargo_bays(const STGame *g) ST_GAME_BANKED {
         if(g->gadget[i]==ST_GADGET_EXTRA_BAYS)bays+=5u;
     return bays;
 }
-uint8_t st_game_fuel_tanks(const STGame *g) ST_GAME_BANKED {
+uint8_t st_game_has_gadget(const STGame *g,uint8_t item) ST_GAME_BANKED {
     uint8_t i;
+    if(item>=ST_GADGETS)return 0u;
     for(i=0;i<ST_SLOTS;i++)
-        if(g->gadget[i]==ST_GADGET_FUEL_COMPACTOR)return 18u;
-    return st_shiptypes[g->ship_type].fuel_tanks;
+        if(g->gadget[i]==(int8_t)item)return 1u;
+    return 0u;
+}
+uint8_t st_game_fuel_tanks(const STGame *g) ST_GAME_BANKED {
+    return st_game_has_gadget(g,ST_GADGET_FUEL_COMPACTOR) ? 18u : st_shiptypes[g->ship_type].fuel_tanks;
 }
 uint8_t st_game_fuel_cost(const STGame *g) ST_GAME_BANKED {
     return st_shiptypes[g->ship_type].fuel_cost;
@@ -72,7 +76,7 @@ int32_t st_game_ship_tradein(const STGame *g) ST_GAME_BANKED {
     const STShipType *ship=&st_shiptypes[g->ship_type];
     int32_t value=(int32_t)(ship->price*3UL/4UL);
     value-=(int32_t)(ship->hull_strength-g->hull)*ship->repair_cost;
-    value-=(int32_t)(ship->fuel_tanks-g->fuel)*ship->fuel_cost;
+    value-=(int32_t)(st_game_fuel_tanks(g)-g->fuel)*ship->fuel_cost;
     for(i=0;i<ST_SLOTS;i++){
         if(g->weapon[i]>=0)value+=(int32_t)(st_weapons[(uint8_t)g->weapon[i]].price*3UL/4UL);
         if(g->shield[i]>=0)value+=(int32_t)(st_shields[(uint8_t)g->shield[i]].price*3UL/4UL);
@@ -81,37 +85,74 @@ int32_t st_game_ship_tradein(const STGame *g) ST_GAME_BANKED {
     for(i=0;i<ST_GOODS;i++)value+=(int32_t)g->cost_basis[i];
     return value;
 }
+typedef struct {
+    int8_t gear[3][ST_SLOTS];
+    uint16_t shield_strength[ST_SLOTS];
+    int32_t value;
+} STGearTransfer;
+
+static uint8_t plan_gear_transfer(const STGame *g,uint8_t next,STGearTransfer *transfer){
+    const int8_t *const current[]={g->weapon,g->shield,g->gadget};
+    static const uint8_t first_special[]={ST_BUYABLE_WEAPONS,ST_BUYABLE_SHIELDS,ST_BUYABLE_GADGETS};
+    uint8_t category,i;
+    memset(transfer->gear,-1,sizeof(transfer->gear));
+    memset(transfer->shield_strength,0,sizeof(transfer->shield_strength));
+    transfer->value=0;
+    for(category=0;category<3u;category++){
+        uint8_t slot=0,capacity=slot_capacity(next,category);
+        for(i=0;i<ST_SLOTS;i++){
+            int8_t item=current[category][i];
+            if(item<(int8_t)first_special[category])continue;
+            if(slot>=capacity)return 0;
+            transfer->gear[category][slot]=item;
+            transfer->value+=(int32_t)(gear_price(category,(uint8_t)item)*3UL/4UL);
+            if(category==ST_EQUIP_SHIELD)transfer->shield_strength[slot]=g->shield_strength[i];
+            ++slot;
+        }
+    }
+    return 1;
+}
+
+uint8_t st_game_ship_gear_fits(const STGame *g,uint8_t ship_type) ST_GAME_BANKED {
+    STGearTransfer transfer;
+    return ship_type<ST_BUYABLE_SHIPS && plan_gear_transfer(g,ship_type,&transfer);
+}
+
+static int32_t ship_delta(const STGame *g,uint8_t ship_type,int32_t retained){
+    uint32_t base=(st_shiptypes[ship_type].price*(uint32_t)(100u-g->trader_skill))/100u;
+    return (int32_t)base-st_game_ship_tradein(g)+retained;
+}
+
 int32_t st_game_ship_delta(const STGame *g,uint8_t ship_type) ST_GAME_BANKED {
-    uint32_t base;
+    STGearTransfer transfer;
     if(ship_type>=ST_BUYABLE_SHIPS || ship_type==g->ship_type)return 0;
     if(st_shiptypes[ship_type].min_tech>g->galaxy.systems[g->current].market.tech)return 0;
-    base=(st_shiptypes[ship_type].price*(uint32_t)(100u-g->trader_skill))/100u;
-    return (int32_t)base-st_game_ship_tradein(g);
+    if(!plan_gear_transfer(g,ship_type,&transfer))return 0;
+    return ship_delta(g,ship_type,transfer.value);
 }
 uint8_t st_game_purchase_ship(STGame *g,uint8_t next) ST_GAME_BANKED {
     int32_t delta;
-    uint8_t i;
+    STGearTransfer transfer;
     if(next>=ST_BUYABLE_SHIPS || next==g->ship_type)return ST_TRADE_UNAVAILABLE;
     if(st_shiptypes[next].min_tech>g->galaxy.systems[g->current].market.tech)
         return ST_TRADE_UNAVAILABLE;
-    delta=st_game_ship_delta(g,next);
+    if(st_crew_count(g)>st_crew_capacity(next))return ST_TRADE_NO_SLOT;
+    if(!plan_gear_transfer(g,next,&transfer))return ST_TRADE_NO_SLOT;
+    delta=ship_delta(g,next,transfer.value);
     if(delta>0 && g->credits<(uint32_t)delta)return ST_TRADE_NO_FUNDS;
     if(delta>0)g->credits-=(uint32_t)delta;
     else {
         g->credits+=(uint32_t)(-delta);
         if(g->credits>ST_MAX_CREDITS)g->credits=ST_MAX_CREDITS;
     }
-    /* Original CreateShip resets cargo, equipment and fills fuel/hull. */
     g->ship_type=next;
     g->hull=st_shiptypes[next].hull_strength;
-    for(i=0;i<ST_GOODS;i++){
-        g->cargo[i]=0;
-        g->cost_basis[i]=0;
-    }
-    for(i=0;i<ST_SLOTS;i++){
-        g->weapon[i]=-1;g->shield[i]=-1;g->gadget[i]=-1;
-        g->shield_strength[i]=0;
-    }
+    memset(g->cargo,0,sizeof(g->cargo));
+    memset(g->cost_basis,0,sizeof(g->cost_basis));
+    memcpy(g->weapon,transfer.gear[ST_EQUIP_WEAPON],sizeof(g->weapon));
+    memcpy(g->shield,transfer.gear[ST_EQUIP_SHIELD],sizeof(g->shield));
+    memcpy(g->gadget,transfer.gear[ST_EQUIP_GADGET],sizeof(g->gadget));
+    memcpy(g->shield_strength,transfer.shield_strength,sizeof(g->shield_strength));
     g->fuel=st_game_fuel_tanks(g);
     return ST_TRADE_OK;
 }
@@ -123,10 +164,12 @@ uint8_t st_game_buy_equipment(STGame *g,uint8_t cat,uint8_t item) ST_GAME_BANKED
        (cat==ST_EQUIP_SHIELD && item>=ST_BUYABLE_SHIELDS) ||
        (cat==ST_EQUIP_GADGET && item>=ST_BUYABLE_GADGETS) ||
        cat>ST_EQUIP_GADGET)return ST_TRADE_UNAVAILABLE;
+    if(cat==ST_EQUIP_GADGET && item!=ST_GADGET_EXTRA_BAYS && st_game_has_gadget(g,item))
+        return ST_TRADE_UNAVAILABLE;
     if(gear_tech(cat,item)>g->galaxy.systems[g->current].market.tech)
         return ST_TRADE_UNAVAILABLE;
     slots=slot_array(g,cat);
-    limit=slot_capacity(g,cat);
+    limit=slot_capacity(g->ship_type,cat);
     for(i=0;i<limit;i++)if(slots[i]<0)break;
     if(i>=limit)return ST_TRADE_NO_SLOT;
     price=gear_price(cat,item)*(uint32_t)(100u-g->trader_skill)/100u;
@@ -142,7 +185,7 @@ uint8_t st_game_sell_equipment(STGame *g,uint8_t cat,uint8_t slot) ST_GAME_BANKE
     uint32_t price;
     if(cat>ST_EQUIP_GADGET || slot>=ST_SLOTS)return ST_TRADE_UNAVAILABLE;
     items=slot_array(g,cat);
-    limit=slot_capacity(g,cat);
+    limit=slot_capacity(g->ship_type,cat);
     if(slot>=limit || items[slot]<0)return ST_TRADE_UNAVAILABLE;
     if(cat==ST_EQUIP_GADGET && items[slot]==ST_GADGET_EXTRA_BAYS &&
        st_game_hold(g)>(uint16_t)(st_game_cargo_bays(g)-5u))
@@ -156,5 +199,9 @@ uint8_t st_game_sell_equipment(STGame *g,uint8_t cat,uint8_t slot) ST_GAME_BANKE
     }
     items[limit-1u]=-1;
     if(cat==ST_EQUIP_SHIELD)g->shield_strength[limit-1u]=0;
+    if(cat==ST_EQUIP_GADGET){
+        uint8_t capacity=st_game_fuel_tanks(g);
+        if(g->fuel>capacity)g->fuel=capacity;
+    }
     return ST_TRADE_OK;
 }

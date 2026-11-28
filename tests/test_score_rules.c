@@ -28,6 +28,7 @@ int main(void){
     assert(st_score_points(ST_SCORE_MOON,300,100000,2)==600);
     assert(st_score_points(ST_SCORE_RETIRED,0,1000000,0)==1900);
     assert(st_score_points(ST_SCORE_RETIRED,0,2000000,0)==2090);
+    assert(st_score_points(ST_SCORE_RETIRED,0,-99999999L,4)==-949995L);
     assert(st_score_points(3,10,1000,0)==-1);
     assert(st_score_points(ST_SCORE_MOON,0,1000,5)==-1);
 

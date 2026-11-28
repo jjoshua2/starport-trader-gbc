@@ -12,17 +12,25 @@ uint8_t st_sram_load(STGame *g){
     DISABLE_RAM;
     return success;
 }
-uint8_t st_sram_has_save(void){
-    uint32_t seq;
+uint8_t st_sram_save_status(void){
     uint8_t valid;
     ENABLE_RAM;SWITCH_RAM(0);
-    valid=st_save_slot_valid(ST_SRAM_BASE,&seq) ||
-          st_save_slot_valid(ST_SRAM_BASE+ST_SAVE_SLOT_BYTES,&seq);
+    valid=st_save_status_slots(ST_SRAM_BASE);
     DISABLE_RAM;
     return valid;
 }
-void st_sram_save(const STGame *g){
-    ENABLE_RAM;SWITCH_RAM(0);
-    st_save_store_slots(ST_SRAM_BASE,g);
+uint8_t st_sram_load_scores(STHighScores *scores){
+    uint8_t success;
+    ENABLE_RAM; SWITCH_RAM(0);
+    success=st_save_load_scores_slots(scores,ST_SRAM_BASE);
     DISABLE_RAM;
+    return success;
+}
+void st_sram_save_profile(const STGame *g,const STHighScores *scores){
+    ENABLE_RAM;SWITCH_RAM(0);
+    st_save_store_profile_slots(ST_SRAM_BASE,g,scores);
+    DISABLE_RAM;
+}
+void st_sram_save(const STGame *g){
+    st_sram_save_profile(g,0);
 }

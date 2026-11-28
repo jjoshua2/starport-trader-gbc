@@ -1,0 +1,9 @@
+#ifndef STARPORT_PORT_UI_H
+#define STARPORT_PORT_UI_H
+
+#include "game.h"
+
+void st_draw_port_report(const STGame *game) __banked;
+void st_draw_flight_help(void) __banked;
+
+#endif

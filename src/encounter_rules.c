@@ -31,7 +31,7 @@ uint8_t st_enc_roll_kind(uint8_t die,uint8_t difficulty,uint8_t is_flea,uint8_t 
     roll=is_flea?(uint16_t)die*2u:die;
     police_multiplier= police_record < -70 ? 3u:(police_record < -30 ? 2u:1u);
     total=pirate_strength;
-    if(roll<total)return raided ? ST_ENC_NONE : ST_ENC_PIRATE;
+    if(!raided && roll<total)return ST_ENC_PIRATE;
     total=(uint16_t)(total+(uint16_t)police_strength*police_multiplier);
     if(roll<total)return ST_ENC_POLICE;
     total=(uint16_t)(total+trader_strength);
