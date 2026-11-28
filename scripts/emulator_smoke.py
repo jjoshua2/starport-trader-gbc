@@ -26,21 +26,29 @@ p=PyBoy(str(rom),window="null",sound_emulated=False,fast_mode=True)
 p.set_emulation_speed(0)
 p.tick(120)
 title=img(p,"01-title.png")
-assert len(set(title.getdata()))>1, "Title screen is blank"
+assert len(set(title.get_flattened_data()))>1, "Title screen is blank"
 print("PASS: ROM boots, LCD displays title artwork/text",flush=True)
 press(p,"start")
-# GBDK's 120-world galaxy and stock initialization runs on the GBC CPU.
-# A generous frame budget catches hangs, not just valid cartridge headers.
-p.tick(3200)
-hub=img(p,"02-arrival.png")
-assert changed(title,hub), "Title was not replaced after START"
-print("PASS: START changed screen after seeded galaxy generation",flush=True)
+generating=img(p,"02-generating.png")
+assert changed(title,generating), "START did not trigger galaxy generation"
+# Do not mistake a 'Creating galaxy' progress screen for the finished hub.
+# Every 2500 frames is ~42 seconds of emulated GBC time.
+ready=False
+for stage in range(12):
+    p.tick(2500)
+    hub=img(p,"03-arrival.png")
+    if changed(generating,hub):
+        print(f"Generated 120 systems after <= {(stage+1)*2500} frames",flush=True)
+        ready=True
+        break
+assert ready, "Galaxy generation did not complete within 30000 frames"
+print("PASS: completed seeded 120-system generation in GBC emulator",flush=True)
 press(p,"a")
-market=img(p,"03-market.png")
-assert changed(hub,market), "Market did not open with A (possible galaxy-generation hang)"
+market=img(p,"04-market.png")
+assert changed(hub,market), "Market did not open with A"
 print("PASS: 120-world trading UI responds to A",flush=True)
 press(p,"b")
-back=img(p,"04-hub.png")
+back=img(p,"05-hub.png")
 assert changed(market,back), "B did not return to hub"
 press(p,"start")
 p.tick(30)
@@ -51,10 +59,10 @@ print(f"PASS: cartridge SRAM saved ({ram.stat().st_size} bytes)",flush=True)
 
 p=PyBoy(str(rom),window="null",sound_emulated=False,fast_mode=True)
 p.set_emulation_speed(0);p.tick(120)
-reboot=img(p,"05-reboot.png")
+reboot=img(p,"06-reboot.png")
 press(p,"a")
 p.tick(180)
-resumed=img(p,"06-resumed.png")
+resumed=img(p,"07-resumed.png")
 assert changed(reboot,resumed), "A did not resume saved gameplay"
 print("PASS: cartridge save survives emulator restart and A=Continue",flush=True)
 p.stop()
