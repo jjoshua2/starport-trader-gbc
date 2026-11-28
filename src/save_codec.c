@@ -69,9 +69,9 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram){
        st_game_hold(g)>st_game_cargo_bays(g))return 0;
     {uint8_t i;
      for(i=0;i<ST_SLOTS;i++){
-         if(g->weapon[i]<-1 || g->weapon[i]>=ST_WEAPONS ||
-            g->shield[i]<-1 || g->shield[i]>=ST_SHIELDS ||
-            g->gadget[i]<-1 || g->gadget[i]>=ST_GADGETS)return 0;
+         if(g->weapon[i]<-1 || g->weapon[i]>=(int)ST_WEAPONS ||
+            g->shield[i]<-1 || g->shield[i]>=(int)ST_SHIELDS ||
+            g->gadget[i]<-1 || g->gadget[i]>=(int)ST_GADGETS)return 0;
      }
     }
     return 1;
