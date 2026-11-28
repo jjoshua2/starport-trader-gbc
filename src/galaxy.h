@@ -18,7 +18,7 @@
 #define ST_WORMHOLE_TAX (25u * ST_GNAT_FUEL_PRICE)
 typedef struct {
     STWorldMarket market;
-    uint8_t x,y;
+    uint8_t x,y,countdown;
     uint16_t stock[ST_GOODS];
 } STSystem;
 typedef struct {
@@ -33,5 +33,6 @@ uint8_t st_rounded_distance(const STSystem *a, const STSystem *b);
 uint8_t st_generate_galaxy(STGalaxy *galaxy, uint32_t seed, uint8_t difficulty);
 uint8_t st_find_start(STGalaxy *galaxy);
 uint8_t st_is_wormhole_route(const STGalaxy *galaxy, uint8_t origin, uint8_t destination);
+void st_advance_worlds(STGalaxy *galaxy, uint8_t difficulty);
 uint8_t st_reachable_count(const STGalaxy *galaxy, uint8_t world, uint8_t tank);
 #endif

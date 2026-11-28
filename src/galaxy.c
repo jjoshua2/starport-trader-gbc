@@ -285,3 +285,36 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
     }
     return 1;
 }
+
+/* Original 1.2.2 Arrival: ShuffleStatus; ChangeQuantities.
+ * Only worlds with nonzero countdown gradually change their stock.
+ */
+void st_advance_worlds(STGalaxy *g, uint8_t difficulty){
+    uint8_t i,j;
+    for(i=0;i<ST_SYSTEMS;i++){
+        STSystem *s=&g->systems[i];
+        if(s->market.status){
+            if(st_random(g,100)<15u)s->market.status=0;
+        } else if(st_random(g,100)<15u) {
+            s->market.status=(uint8_t)(1u+st_random(g,7));
+        }
+    }
+    for(i=0;i<ST_SYSTEMS;i++){
+        STSystem *s=&g->systems[i];
+        if(!s->countdown)continue;
+        --s->countdown;
+        if(s->countdown>(uint8_t)(3u+difficulty))
+            s->countdown=(uint8_t)(3u+difficulty);
+        else if(!s->countdown) {
+            init_stock(g,i,difficulty);
+        } else {
+            for(j=0;j<ST_GOODS;j++){
+                int16_t newqty;
+                if(!allowed(g,i,j)){s->stock[j]=0;continue;}
+                newqty=(int16_t)s->stock[j]+
+                    (int16_t)st_random(g,5)-(int16_t)st_random(g,5);
+                s->stock[j]=(uint16_t)(newqty<0?0:newqty);
+            }
+        }
+    }
+}
