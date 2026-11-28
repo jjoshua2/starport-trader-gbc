@@ -5,6 +5,7 @@
 #ifndef STARPORT_GAME_H
 #define STARPORT_GAME_H
 #include "galaxy.h"
+#include "ship_catalog.h"
 #define ST_MAX_CREDITS 99999999UL
 #define ST_TRADE_OK 0
 #define ST_TRADE_NONE 1
@@ -14,6 +15,11 @@
 #define ST_TRAVEL_NO_FUEL 5
 #define ST_TRAVEL_NO_FUNDS 6
 #define ST_TRAVEL_INVALID 7
+#define ST_TRADE_UNAVAILABLE 8
+#define ST_TRADE_NO_SLOT 9
+#define ST_EQUIP_WEAPON 0u
+#define ST_EQUIP_SHIELD 1u
+#define ST_EQUIP_GADGET 2u
 typedef struct {
     STGalaxy galaxy;
     uint16_t cargo[ST_GOODS];
@@ -22,6 +28,10 @@ typedef struct {
     uint32_t cost_basis[ST_GOODS];
     uint16_t days;
     uint8_t current, fuel, difficulty;
+    uint8_t ship_type, trader_skill;
+    uint16_t hull;
+    int8_t weapon[ST_SLOTS], shield[ST_SLOTS], gadget[ST_SLOTS];
+    uint16_t shield_strength[ST_SLOTS];
     int16_t police_score;
 } STGame;
 uint8_t st_game_new(STGame *g, uint32_t seed, uint8_t difficulty);
@@ -31,4 +41,13 @@ uint8_t st_game_sell(STGame *g, uint8_t good, uint16_t amount);
 uint16_t st_game_hold(const STGame *g);
 uint8_t st_game_refuel(STGame *g, uint8_t parsecs);
 uint8_t st_game_travel(STGame *g, uint8_t destination);
+uint8_t st_game_cargo_bays(const STGame *g);
+uint8_t st_game_fuel_tanks(const STGame *g);
+uint8_t st_game_fuel_cost(const STGame *g);
+uint8_t st_game_repair(STGame *g, uint16_t points);
+int32_t st_game_ship_tradein(const STGame *g);
+int32_t st_game_ship_delta(const STGame *g, uint8_t ship_type);
+uint8_t st_game_purchase_ship(STGame *g, uint8_t ship_type);
+uint8_t st_game_buy_equipment(STGame *g, uint8_t category, uint8_t item);
+uint8_t st_game_sell_equipment(STGame *g, uint8_t category, uint8_t slot);
 #endif

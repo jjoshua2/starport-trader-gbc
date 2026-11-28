@@ -14,7 +14,7 @@
 #define ST_CLOSE_DIST 13
 #define ST_GNAT_FUEL_TANK 14
 #define ST_GNAT_CARGO_BAYS 15
-#define ST_GNAT_FUEL_PRICE 28
+#define ST_GNAT_FUEL_PRICE 2
 #define ST_WORMHOLE_TAX (25u * ST_GNAT_FUEL_PRICE)
 typedef struct {
     STWorldMarket market;

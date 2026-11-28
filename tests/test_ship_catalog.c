@@ -10,7 +10,8 @@ int main(void){
     assert(strcmp(st_shiptypes[14].name,"Bottle")==0);
     assert(st_shiptypes[1].cargo_bays==15);
     assert(st_shiptypes[1].fuel_tanks==14);
-    assert(st_shiptypes[1].fuel_cost==28);
+    assert(st_shiptypes[1].fuel_cost==2);
+    assert(st_shiptypes[1].occurrence==28);
     assert(st_shiptypes[1].hull_strength==100);
     assert(st_shiptypes[0].fuel_tanks==20);
     assert(st_shiptypes[5].cargo_bays==50);

@@ -4,7 +4,7 @@
 #ifndef STARPORT_SAVE_CODEC_H
 #define STARPORT_SAVE_CODEC_H
 #include "game.h"
-#define ST_SAVE_VERSION 1u
+#define ST_SAVE_VERSION 2u
 #define ST_SAVE_HEADER_BYTES 16u
 #define ST_SAVE_SLOT_BYTES (ST_SAVE_HEADER_BYTES + sizeof(STGame))
 #define ST_SAVE_RAM_BANK_BYTES 8192u
