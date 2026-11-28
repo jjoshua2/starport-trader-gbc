@@ -235,10 +235,10 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
     out->crew_count=count;
     for(i=1;i<count;i++) (void)rnd(roll,rng,31);
     /* Gadgets are boosts for the owner of the corresponding skill. */
-    if(has_gadget(out,3))out->ship.fighter=(uint8_t)(out->ship.fighter+3u);
-    if(has_gadget(out,2))out->ship.pilot=(uint8_t)(out->ship.pilot+3u);
-    if(has_gadget(out,4))out->ship.pilot=(uint8_t)(out->ship.pilot+2u);
-    if(has_gadget(out,1))out->ship.engineer=(uint8_t)(out->ship.engineer+3u);
+    if(has_gadget(out,ST_GADGET_TARGETING))out->ship.fighter+=ST_GADGET_SKILL_BONUS;
+    if(has_gadget(out,ST_GADGET_NAVIGATING))out->ship.pilot+=ST_GADGET_SKILL_BONUS;
+    if(has_gadget(out,ST_GADGET_CLOAKING))out->ship.pilot+=ST_GADGET_CLOAK_PILOT_BONUS;
+    if(has_gadget(out,ST_GADGET_AUTO_REPAIR))out->ship.engineer+=ST_GADGET_SKILL_BONUS;
     out->ship.pilot=adjust_skill(out->ship.pilot,p->difficulty);
     out->ship.fighter=adjust_skill(out->ship.fighter,p->difficulty);
     out->trader=adjust_skill(out->trader,p->difficulty);

@@ -12,10 +12,10 @@ uint8_t st_sram_load(STGame *g){
     DISABLE_RAM;
     return success;
 }
-uint8_t st_sram_has_save(void){
+uint8_t st_sram_save_status(void){
     uint8_t valid;
     ENABLE_RAM;SWITCH_RAM(0);
-    valid=st_save_has_slots(ST_SRAM_BASE);
+    valid=st_save_status_slots(ST_SRAM_BASE);
     DISABLE_RAM;
     return valid;
 }

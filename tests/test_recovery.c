@@ -12,7 +12,7 @@ static uint8_t adjacent_world(void){
     uint8_t i;
     for(i=0u;i<ST_SYSTEMS;i++){
         if(i!=game.current && !st_is_wormhole_route(&game.galaxy,game.current,i) &&
-            st_rounded_distance(&game.galaxy.systems[game.current],&game.galaxy.systems[i])<=game.fuel)
+            st_travel_distance(&game.galaxy.systems[game.current],&game.galaxy.systems[i])<=game.fuel)
             return i;
     }
     return game.current;

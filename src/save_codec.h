@@ -25,9 +25,11 @@
 #define ST_SAVE_SERVICE_BYTES 9u
 #define ST_SAVE_SERVICES_OFFSET (2u*(ST_SAVE_SLOT_BYTES+ST_SAVE_SCORE_BYTES))
 typedef char st_save_two_slots_fit[(ST_SAVE_SERVICES_OFFSET+2u*ST_SAVE_SERVICE_BYTES <= ST_SAVE_RAM_BANK_BYTES) ? 1 : -1];
+enum { ST_SAVE_EMPTY, ST_SAVE_ACTIVE, ST_SAVE_RESULT };
 /* Validates the core of any supported format. */
 uint8_t st_save_slot_valid(const volatile uint8_t *slot, uint32_t *sequence) ST_SAVE_BANKED;
 uint8_t st_save_has_slots(const volatile uint8_t *ram) ST_SAVE_BANKED;
+uint8_t st_save_status_slots(const volatile uint8_t *ram) ST_SAVE_BANKED;
 uint8_t st_save_load_slots(STGame *g, const volatile uint8_t *ram) ST_SAVE_BANKED;
 uint8_t st_save_load_scores_slots(STHighScores *scores, const volatile uint8_t *ram) ST_SAVE_BANKED;
 /* With no scores argument, retain the latest committed rankings. */

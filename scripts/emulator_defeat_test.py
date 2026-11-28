@@ -87,8 +87,14 @@ def main(build_rom):
         saved_result = ram.read_bytes()
 
         emulator = boot(rom)
+        assert "A: LAST RESULT" in screen_lines(emulator)
+        assert "A: CONTINUE" not in screen_lines(emulator)
         press(emulator, "a", settle=900)
-        assert screen_lines(emulator) == ending, "Continue did not restore the exact defeat result"
+        assert screen_lines(emulator) == ending, "Last Result did not restore the exact defeat result"
+        press(emulator, "start")
+        assert "START A NEW CAREER" in screen_lines(emulator)
+        press(emulator, "b")
+        assert screen_lines(emulator) == ending, "Canceling a new career did not restore the result"
         press(emulator, "a")
         assert screen_lines(emulator) == rankings, "Continuing changed the recorded defeat rankings"
         emulator.stop()

@@ -80,6 +80,7 @@ uint32_t st_game_available_loan(const STGame *g) ST_GAME_BANKED;
 uint32_t st_game_borrow(STGame *g,uint32_t requested) ST_GAME_BANKED;
 uint32_t st_game_repay(STGame *g,uint32_t requested) ST_GAME_BANKED;
 uint8_t st_game_cargo_bays(const STGame *g) ST_GAME_BANKED;
+uint8_t st_game_has_gadget(const STGame *g,uint8_t item) ST_GAME_BANKED;
 uint8_t st_game_fuel_tanks(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_fuel_cost(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_repair(STGame *g, uint16_t points) ST_GAME_BANKED;

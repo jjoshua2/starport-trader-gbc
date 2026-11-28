@@ -1,0 +1,14 @@
+#ifndef STARPORT_TRADE_RENDER_H
+#define STARPORT_TRADE_RENDER_H
+#include "game.h"
+
+#ifdef __SDCC
+#define ST_TRADE_RENDER_BANKED __banked
+#else
+#define ST_TRADE_RENDER_BANKED
+#endif
+
+void st_draw_market_prices(const STGame *game,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED;
+void st_draw_trade_icon(uint8_t commodity) ST_TRADE_RENDER_BANKED;
+void st_trade_render_clear(void) ST_TRADE_RENDER_BANKED;
+#endif

@@ -8,8 +8,9 @@
 #include "cinematic.h"
 #include "cinematic_tiles.h"
 #include "encounter_rules.h"
+#include "hangar.h"
 
-#define SHIP_TILES 6u
+#define SHIP_TILES ST_FLIGHT_SHIP_TILES
 #define OBJECT_TILE 224u
 #define PLAYER_TILES OBJECT_TILE
 #define RAIDER_TILES (OBJECT_TILE + SHIP_TILES)
@@ -136,18 +137,19 @@ void st_cinematic_title(void) __banked {
     SHOW_SPRITES;
 }
 
-void st_cinematic_arrival(uint8_t world) __banked {
+void st_cinematic_arrival(uint8_t world, uint8_t player_ship) __banked {
     frame = 0;
     scene = CINE_ARRIVAL;
     paint_mural(14, arrival_tiles, arrival_attrs, arrival_patterns, sizeof(arrival_patterns) / 16u);
     set_bkg_palette(3, 1, arrival_palettes[world % 3u]);
     prepare_objects();
+    st_upload_ship_sprite(player_ship, PLAYER_TILES, PAL_PLAYER);
     ship_tiles(FIRST_SHIP, PLAYER_TILES, PAL_PLAYER, 0);
     draw_freighter(13, 76);
     SHOW_SPRITES;
 }
 
-void st_cinematic_contact(uint8_t kind, uint8_t fire) __banked {
+void st_cinematic_contact(uint8_t kind, uint8_t fire, uint8_t player_ship) __banked {
     uint8_t tile = HAULER_TILES, palette = PAL_HAULER;
     frame = fire && !reduced_motion ? 0u : 16u;
     scene = CINE_CONTACT;
@@ -160,6 +162,7 @@ void st_cinematic_contact(uint8_t kind, uint8_t fire) __banked {
         palette = PAL_PATROL;
     }
     prepare_objects();
+    st_upload_ship_sprite(player_ship, PLAYER_TILES, PAL_PLAYER);
     ship_tiles(FIRST_SHIP, PLAYER_TILES, PAL_PLAYER, 0);
     ship_tiles(SECOND_SHIP, tile, palette, 1);
     set_sprite_tile(BEAM_SPRITE, BEAM_TILE);

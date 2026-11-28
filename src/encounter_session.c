@@ -52,9 +52,6 @@ void st_enc_session_step(STEncounterSession *s,uint8_t action,STEncounterTurn *o
         out->accepted=1;out->phase=s->phase;
         return;
     }
-    if(action==ST_ENC_ACTION_ATTACK &&
-        st_enc_total_weapons(s->player.weapon,-1,-1)==0)return;
-
     if(action==ST_ENC_ACTION_ATTACK && !s->provoked){
         /* Palm attack-event side effects: antagonizing police/traders
          * reduces record even before one side is destroyed.

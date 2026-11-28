@@ -145,7 +145,34 @@ assert changed(shipyard,catalog), "Ship list did not open"
 press(p,"down",settle=160)
 next_ship=img(p,"05d-next-ship.png")
 assert changed(catalog,next_ship), "Ship selection does not scroll"
+portrait_box=(96,32,160,88)
+portraits=[catalog.crop(portrait_box),next_ship.crop(portrait_box)]
+for _ in range(8):
+    press(p,"down",settle=160)
+    portraits.append(p.screen.image.convert("RGB").crop(portrait_box))
+assert all(len(set(portrait.get_flattened_data()))==4 for portrait in portraits), (
+    "A catalog portrait failed to use its native four-color panel"
+)
+silhouettes=set()
+for portrait in portraits:
+    background=portrait.getpixel((0,0))
+    silhouettes.add(bytes(pixel != background for pixel in portrait.get_flattened_data()))
+assert len(silhouettes)==10, (
+    "Two ship models shared the same catalog silhouette"
+)
+press(p,"down",settle=160)  # Wrap to the first selected model.
+press(p,"a",settle=160)
+confirmation=img(p,"05dd-confirm-ship.png")
+assert changed(catalog,confirmation), "A did not open ship purchase confirmation"
+assert not changed(portraits[0],confirmation.crop(portrait_box)), (
+    "The confirmation screen did not preserve the selected portrait"
+)
 press(p,"b",settle=120)
+press(p,"b",settle=120)
+assert not changed(shipyard.crop((96,32,160,56)),
+                   p.screen.image.convert("RGB").crop((96,32,160,56))), (
+    "Returning from the catalog left portrait attributes behind in the shipyard"
+)
 # Fourth option browses equipment, without purchasing anything.
 press(p,"down",settle=60)
 press(p,"a",settle=140)
@@ -157,7 +184,7 @@ press(p,"b",settle=120)
 press(p,"up",settle=100)
 press(p,"up",settle=100)
 back=img(p,"05f-hub-after-shipyard.png")
-print("PASS: ship catalog and equipment menus navigate with A/B and D-pad",flush=True)
+print("PASS: ten catalog portraits, confirmation, and equipment menus use A/B and D-pad",flush=True)
 press(p,"start",settle=SAVE_SETTLE)
 p.tick(30)
 p.stop()

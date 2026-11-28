@@ -11,14 +11,7 @@ uint8_t st_map_row(const STSystem *system){
     return tile>=ST_MAP_Y0+ST_MAP_ROWS ? (uint8_t)(ST_MAP_Y0+ST_MAP_ROWS-1u) : tile;
 }
 uint8_t st_map_is_reachable(const STGame *g,uint8_t next) ST_MAP_BANKED {
-    const STSystem *from,*to;
-    uint16_t sq;
-    uint8_t fuel;
     if(next>=ST_SYSTEMS || next==g->current)return 0;
     if(st_is_wormhole_route(&g->galaxy,g->current,next))return 1;
-    from=&g->galaxy.systems[g->current];
-    to=&g->galaxy.systems[next];
-    fuel=g->fuel;
-    sq=st_squared_distance(from,to);
-    return (sq>0u && sq<=(uint16_t)fuel*fuel);
+    return st_within_travel_range(&g->galaxy.systems[g->current],&g->galaxy.systems[next],g->fuel);
 }

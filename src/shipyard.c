@@ -42,11 +42,15 @@ uint8_t st_game_cargo_bays(const STGame *g) ST_GAME_BANKED {
         if(g->gadget[i]==ST_GADGET_EXTRA_BAYS)bays+=5u;
     return bays;
 }
-uint8_t st_game_fuel_tanks(const STGame *g) ST_GAME_BANKED {
+uint8_t st_game_has_gadget(const STGame *g,uint8_t item) ST_GAME_BANKED {
     uint8_t i;
+    if(item>=ST_GADGETS)return 0u;
     for(i=0;i<ST_SLOTS;i++)
-        if(g->gadget[i]==ST_GADGET_FUEL_COMPACTOR)return 18u;
-    return st_shiptypes[g->ship_type].fuel_tanks;
+        if(g->gadget[i]==(int8_t)item)return 1u;
+    return 0u;
+}
+uint8_t st_game_fuel_tanks(const STGame *g) ST_GAME_BANKED {
+    return st_game_has_gadget(g,ST_GADGET_FUEL_COMPACTOR) ? 18u : st_shiptypes[g->ship_type].fuel_tanks;
 }
 uint8_t st_game_fuel_cost(const STGame *g) ST_GAME_BANKED {
     return st_shiptypes[g->ship_type].fuel_cost;
@@ -160,6 +164,8 @@ uint8_t st_game_buy_equipment(STGame *g,uint8_t cat,uint8_t item) ST_GAME_BANKED
        (cat==ST_EQUIP_SHIELD && item>=ST_BUYABLE_SHIELDS) ||
        (cat==ST_EQUIP_GADGET && item>=ST_BUYABLE_GADGETS) ||
        cat>ST_EQUIP_GADGET)return ST_TRADE_UNAVAILABLE;
+    if(cat==ST_EQUIP_GADGET && item!=ST_GADGET_EXTRA_BAYS && st_game_has_gadget(g,item))
+        return ST_TRADE_UNAVAILABLE;
     if(gear_tech(cat,item)>g->galaxy.systems[g->current].market.tech)
         return ST_TRADE_UNAVAILABLE;
     slots=slot_array(g,cat);
@@ -193,5 +199,9 @@ uint8_t st_game_sell_equipment(STGame *g,uint8_t cat,uint8_t slot) ST_GAME_BANKE
     }
     items[limit-1u]=-1;
     if(cat==ST_EQUIP_SHIELD)g->shield_strength[limit-1u]=0;
+    if(cat==ST_EQUIP_GADGET){
+        uint8_t capacity=st_game_fuel_tanks(g);
+        if(g->fuel>capacity)g->fuel=capacity;
+    }
     return ST_TRADE_OK;
 }

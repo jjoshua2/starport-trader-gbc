@@ -11,7 +11,7 @@ static uint8_t near_world(void){
     uint8_t i;
     for(i=0;i<ST_SYSTEMS;i++)
         if(i!=g.current &&
-           st_rounded_distance(&g.galaxy.systems[g.current],&g.galaxy.systems[i])<=g.fuel)
+           st_travel_distance(&g.galaxy.systems[g.current],&g.galaxy.systems[i])<=g.fuel)
             return i;
     return g.current;
 }

@@ -184,6 +184,25 @@ static void update_trader_tactics(STEncounterState *e,const STEncounterTurn *tur
         (ship->fighter<session->player.fighter || ship->hull<=ship->max_hull/2u)))
         session->opponent_fleeing=1u;
 }
+static void step_with_gadgets(STGame *g,uint8_t action,STEncounterTurn *turn){
+    STEncounterSession *session=&g->encounter.session;
+    uint8_t pilot=session->player.pilot,fighter=session->player.fighter,
+            engineer=session->player.engineer;
+    /* Older saves carry player skill snapshots from before gear bonuses
+     * applied. Recompute affected roles without adding the same bonus twice. */
+    if(st_game_has_gadget(g,ST_GADGET_NAVIGATING) || st_game_has_gadget(g,ST_GADGET_CLOAKING))
+        session->player.pilot=st_game_effective_skill(g,ST_SKILL_PILOT);
+    if(st_game_has_gadget(g,ST_GADGET_TARGETING))
+        session->player.fighter=st_game_effective_skill(g,ST_SKILL_FIGHTER);
+    if(st_game_has_gadget(g,ST_GADGET_AUTO_REPAIR))
+        session->player.engineer=st_game_effective_skill(g,ST_SKILL_ENGINEER);
+    st_enc_session_step(session,action,turn,groll,g);
+    if(!turn->accepted){
+        session->player.pilot=pilot;
+        session->player.fighter=fighter;
+        session->player.engineer=engineer;
+    }
+}
 uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
     STEncounterState *e;
     const STPolitics *p;
@@ -271,7 +290,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
         (void)st_game_encounter_next(g);
         return ST_ENC_OUTCOME_SURRENDERED;
     }
-    st_enc_session_step(&e->session,action,&t,groll,g);
+    step_with_gadgets(g,action,&t);
     if(!t.accepted)return ST_ENC_OUTCOME_INVALID;
     sync_player(g);
     phase=t.phase;

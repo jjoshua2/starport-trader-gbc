@@ -57,7 +57,22 @@ int main(void) {
     }
     assert(st_generate_galaxy(&g,12345UL,2));
     assert(st_random(&g,0)==0);
-    assert(st_rounded_distance(&g.systems[5],&g.systems[5])==0);
+    assert(st_travel_distance(&g.systems[5],&g.systems[5])==0);
+    /* A connected port outside the normal starting tech band is usable. */
+    for(i=0;i<ST_SYSTEMS;i++)g.systems[i].market.tech=7u;
+    start=st_find_start(&g);
+    assert(start<ST_SYSTEMS && st_reachable_count(&g,start,ST_GNAT_FUEL_TANK)>=3u);
+    /* Synthetic isolated systems still give a valid deterministic start. */
+    memset(&g,0,sizeof(g));
+    for(i=0;i<ST_SYSTEMS;i++){
+        g.systems[i].x=(uint8_t)((i%15u)*16u);
+        g.systems[i].y=(uint8_t)((i/15u)*16u);
+        g.systems[i].market.tech=7u;
+    }
+    g2=g;
+    start=st_find_start(&g);
+    assert(start<ST_SYSTEMS && st_reachable_count(&g,start,ST_GNAT_FUEL_TANK)==0u);
+    assert(st_find_start(&g2)==start);
     assert(!st_generate_galaxy(&g,1234UL,ST_DIFFICULTIES));
     printf("PASS: %lu galaxy world/start invariants, 24 seeds, 120 worlds, wormhole ring\n",(unsigned long)checks);
     return 0;

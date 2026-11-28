@@ -5,6 +5,7 @@
 
 #include <gbdk/console.h>
 #include <stdio.h>
+#include "audio.h"
 #include "cinematic.h"
 #include "port_ui.h"
 
@@ -51,6 +52,7 @@ void st_draw_flight_help(void) __banked {
     gotoxy(0, 13); printf("Reduced motion: %s",
                           st_cinematic_reduced_motion() ? "ON" : "OFF");
     gotoxy(0, 14); printf("A: TOGGLE MOTION");
-    gotoxy(0, 15); printf("Until power off");
+    gotoxy(0, 15); printf("SEL: MUSIC %s", st_audio_music_enabled() ? "ON" : "OFF");
+    gotoxy(0, 16); printf("Until power off");
     gotoxy(0, 17); printf("B: TITLE");
 }

@@ -52,7 +52,7 @@ static uint8_t choose_destination(void){
         uint8_t to=(uint8_t)((start+step)%ST_SYSTEMS);
         if(to==game.current)continue;
         if(st_is_wormhole_route(&game.galaxy,game.current,to) ||
-           st_rounded_distance(&game.galaxy.systems[game.current],
+           st_travel_distance(&game.galaxy.systems[game.current],
                                &game.galaxy.systems[to])<=game.fuel)return to;
     }
     return start;

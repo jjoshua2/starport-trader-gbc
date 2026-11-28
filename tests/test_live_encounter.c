@@ -7,7 +7,7 @@ static STGame g;
 static uint8_t near_world(const STGame *s){
     uint8_t i;
     for(i=0;i<ST_SYSTEMS;i++)if(i!=s->current &&
-        st_rounded_distance(&s->galaxy.systems[s->current],&s->galaxy.systems[i])<=s->fuel)
+        st_travel_distance(&s->galaxy.systems[s->current],&s->galaxy.systems[i])<=s->fuel)
         return i;
     return s->current;
 }
@@ -226,7 +226,8 @@ int main(void){
     g.encounter.session.player.fighter=5u;
     g.encounter.session.player.pilot=5u;
     g.encounter.session.player.engineer=5u;
-    g.encounter.session.player.weapon[0]=0;
+    memcpy(g.encounter.session.player.weapon,g.weapon,sizeof(g.weapon));
+    assert(st_enc_total_weapons(g.encounter.session.player.weapon,-1,-1)==15u);
     g.encounter.session.player.shield[0]=-1;
     g.encounter.session.police_record=g.police_score;
     {

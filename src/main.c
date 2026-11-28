@@ -18,8 +18,10 @@
 #include "main_game.h"
 #include "audio.h"
 #include "cinematic.h"
+#include "hangar.h"
 #include "sram_gb.h"
 #include "galaxy_render.h"
+#include "trade_render.h"
 #include "map_projection.h"
 #include "port_ui.h"
 
@@ -38,7 +40,7 @@ static uint8_t setup_points_remaining(void){
     for(i=0;i<4;i++)sum=(uint8_t)(sum+setup_skills[i]);
     return (uint8_t)(20u-sum);
 }
-static uint8_t saved_game_available=0;
+static uint8_t saved_game_status=ST_SAVE_EMPTY;
 static uint8_t restart_origin;
 static uint8_t arrival_frames;
 static uint16_t drawn_encounter_round;
@@ -58,6 +60,9 @@ static const uint8_t menu_pages[]={PAGE_MARKET,PAGE_MAP,PAGE_SHIP,PAGE_BANK,PAGE
 static const char *const ship_actions[]={"FILL FUEL","REPAIR HULL","BUY SHIP","BUY EQUIPMENT","SELL EQUIPMENT","CREW"};
 #define SHIP_ITEMS ((uint8_t)(sizeof(ship_actions)/sizeof(ship_actions[0])))
 static const char *const gear_categories[3]={"LASERS","SHIELDS","GADGETS"};
+static const char *const gadget_effects[ST_GADGETS]={
+    "+5 cargo bays","Engineer +3","Pilot +3","Fighter +3","Pilot +2","18 fuel capacity"
+};
 static uint8_t item_count(void){
     if(gear_category==ST_EQUIP_WEAPON)return ST_BUYABLE_WEAPONS;
     if(gear_category==ST_EQUIP_SHIELD)return ST_BUYABLE_SHIELDS;
@@ -79,6 +84,10 @@ static int8_t gear_owned(uint8_t slot){
     if(gear_category==ST_EQUIP_WEAPON)return game.weapon[slot];
     if(gear_category==ST_EQUIP_SHIELD)return game.shield[slot];
     return game.gadget[slot];
+}
+static uint8_t gear_already_installed(void){
+    return gear_category==ST_EQUIP_GADGET && gear_item!=ST_GADGET_EXTRA_BAYS &&
+           st_game_has_gadget(&game,gear_item);
 }
 static void feedback_line(void){
     gotoxy(0,15);
@@ -241,19 +250,27 @@ static const char *encounter_notice(void){
 }
 static void draw(void){
     uint8_t i;
+    if(arrival_frames || page==PAGE_TITLE || page==PAGE_SETUP || page==PAGE_ENDING ||
+       page==PAGE_FLIGHT_HELP || page==PAGE_RANKINGS || page==PAGE_RESTART)
+        st_audio_set_scene(ST_MUSIC_NONE);
+    else st_audio_set_scene(page==PAGE_ENCOUNTER ? ST_MUSIC_ENCOUNTER : ST_MUSIC_DOCK);
     st_cinematic_clear();
+    st_trade_render_clear();
+    st_clear_ship_portrait();
     apply_palette();
     cls();
     if(arrival_frames){
         gotoxy(1,14);printf("ARRIVING AT");
         gotoxy(1,15);printf("%s",st_system_names[game.current]);
         gotoxy(1,17);printf("A/B: SKIP");
-        st_cinematic_arrival(game.current);
+        st_cinematic_arrival(game.current,game.ship_type);
         return;
     }
     if(page==PAGE_TITLE){
         gotoxy(1,12);printf("START: NEW GAME");
-        if(saved_game_available){gotoxy(1,13);printf("A: CONTINUE");}
+        if(saved_game_status){
+            gotoxy(1,13);printf("%s",saved_game_status==ST_SAVE_RESULT ? "A: LAST RESULT" : "A: CONTINUE");
+        }
         gotoxy(1,14);printf("SELECT: COMMANDER");
         gotoxy(1,15);printf("DOWN: RANKINGS");
         gotoxy(1,16);printf("B: SOUND %s",st_audio_enabled() ? "ON" : "OFF");
@@ -293,7 +310,7 @@ static void draw(void){
         const char *notice=encounter_notice();
         uint8_t actions[4],count=encounter_options(actions),action;
         st_cinematic_contact(game.encounter.kind,enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING &&
-                             enc->rounds>drawn_encounter_round);
+                             enc->rounds>drawn_encounter_round,game.ship_type);
         drawn_encounter_round=enc->rounds;
         if(enc_choice>=count)enc_choice=0u;
         action=actions[enc_choice];
@@ -342,6 +359,7 @@ static void draw(void){
             gotoxy(0,10);printf("Credits: ");print_credits(game.credits);
         }
         gotoxy(0,15);printf("A: RANKINGS");
+        gotoxy(0,16);printf("START: NEW GAME");
         gotoxy(0,17);printf("B: TITLE");
         return;
     }
@@ -429,16 +447,8 @@ static void draw(void){
         gotoxy(0,17);printf("START: SAVE");
     }else if(page==PAGE_MARKET){
         gotoxy(0,2);printf("%s  Cr:",tab_sell?"SELL":"BUY");print_credits(game.credits);
-        for(i=0;i<ST_GOODS;i++){
-            char short_name[11];
-            uint16_t price=tab_sell?game.sell_price[i]:game.buy_price[i];
-            strncpy(short_name,st_goods[i].name,10);
-            short_name[10]='\0';
-            gotoxy(0,(uint8_t)(3+i));
-            printf("%c%s",i==good?'>':' ',short_name);
-            gotoxy(13,(uint8_t)(3+i));printf("%u",(unsigned)price);
-        }
-        gotoxy(0,13);printf("%s",st_goods[good].name);
+        st_draw_market_prices(&game,good,tab_sell);
+        gotoxy(0,14);printf("%s",st_goods[good].name);
         gotoxy(0,15);printf("LEFT/RIGHT Buy/Sell");
         gotoxy(0,16);printf("A: Quantity");
         gotoxy(0,17);printf("B: Back");
@@ -447,6 +457,7 @@ static void draw(void){
         uint16_t price=tab_sell?game.sell_price[good]:game.buy_price[good];
         gotoxy(0,3);printf("%s: %s",tab_sell?"Sell":"Buy",st_goods[good].name);
         gotoxy(0,5);printf("Price: %u",(unsigned)price);
+        st_draw_trade_icon(good);
         gotoxy(0,6);printf("Owned: %u",(unsigned)game.cargo[good]);
         gotoxy(0,7);printf("Available: %u",(unsigned)game.galaxy.systems[game.current].stock[good]);
         gotoxy(0,8);printf("Free bays: %u",(unsigned)(st_game_cargo_bays(&game)-st_game_hold(&game)));
@@ -456,24 +467,12 @@ static void draw(void){
         gotoxy(0,15);printf("LEFT/RIGHT +/-5");
         gotoxy(0,17);printf("A: OK  B: Cancel");
     }else if(page==PAGE_MAP){
-        uint8_t wormhole=st_is_wormhole_route(&game.galaxy,game.current,target);
-        uint8_t dist=st_rounded_distance(&game.galaxy.systems[game.current],
-                                          &game.galaxy.systems[target]);
-        gotoxy(0,2);printf("GALAXY NAVIGATOR");
         st_draw_galaxy_map(&game,target);
-        gotoxy(0,13);printf("Destination:");
-        gotoxy(0,14);printf("%s",st_system_names[target]);
-        gotoxy(0,15);
-        if(!route_target(game.current,target))printf("NO FUEL / ROUTE");
-        else if(wormhole)printf("Wormhole: %u cr",(unsigned)(25u*st_game_fuel_cost(&game)));
-        else printf("%u parsecs  Fuel:%u",(unsigned)dist,(unsigned)game.fuel);
-        gotoxy(0,16);printf("A: WARP  B: BACK");
-        gotoxy(0,17);printf("UP/DN: NEXT PLANET");
     }else if(page==PAGE_WARP){
         STSystem *world=&game.galaxy.systems[target];
         uint32_t services=st_game_next_service_cost(&game);
         uint8_t wormhole=st_is_wormhole_route(&game.galaxy,game.current,target);
-        uint8_t dist=st_rounded_distance(&game.galaxy.systems[game.current],world);
+        uint8_t dist=st_travel_distance(&game.galaxy.systems[game.current],world);
         gotoxy(0,3);printf("Target: %s",st_system_names[target]);
         gotoxy(0,5);printf("World %u / 120",(unsigned)(target+1u));
         gotoxy(0,6);printf("Tech %u  Govt %u",(unsigned)world->market.tech,
@@ -528,12 +527,12 @@ static void draw(void){
         int32_t delta=st_game_ship_delta(&game,chosen_ship);
         gotoxy(0,3);printf("SHIP %u / 10",(unsigned)(chosen_ship+1u));
         gotoxy(0,4);printf("%s",ship->name);
-        gotoxy(0,6);printf("Cargo %u  Fuel %u",(unsigned)ship->cargo_bays,(unsigned)ship->fuel_tanks);
-        gotoxy(0,7);printf("Hull %u  Fuel/cr %u",(unsigned)ship->hull_strength,(unsigned)ship->fuel_cost);
-        gotoxy(0,8);printf("W:%u S:%u G:%u",(unsigned)ship->weapon_slots,
+        gotoxy(0,6);printf("Cargo %u",(unsigned)ship->cargo_bays);
+        gotoxy(0,7);printf("Fuel %u",(unsigned)ship->fuel_tanks);
+        gotoxy(0,8);printf("Hull %u",(unsigned)ship->hull_strength);
+        gotoxy(0,9);printf("Cr/fuel %u",(unsigned)ship->fuel_cost);
+        gotoxy(0,10);printf("W:%u S:%u G:%u",(unsigned)ship->weapon_slots,
           (unsigned)ship->shield_slots,(unsigned)ship->gadget_slots);
-        gotoxy(0,9);printf("Needs tech %u",(unsigned)ship->min_tech);
-        gotoxy(0,10);printf("Crew berths: %u",(unsigned)st_crew_capacity(chosen_ship));
         gotoxy(0,11);
         if(chosen_ship==game.ship_type)printf("CURRENT SHIP");
         else if(game.galaxy.systems[game.current].market.tech<ship->min_tech)
@@ -542,24 +541,30 @@ static void draw(void){
         else if(!st_game_ship_gear_fits(&game,chosen_ship))printf("RARE GEAR WONT FIT");
         else if(delta<0){printf("Refund: ");print_credits((uint32_t)(-delta));}
         else {printf("Cost: ");print_credits((uint32_t)delta);}
+        gotoxy(0,12);printf("Needs tech %u",(unsigned)ship->min_tech);
+        gotoxy(0,13);printf("Crew berths: %u",(unsigned)st_crew_capacity(chosen_ship));
         gotoxy(0,14);printf("Cr: ");print_credits(game.credits);
         gotoxy(0,16);
         if(page==PAGE_SHIP_CONFIRM)printf("A: CONFIRM TRADE");
         else printf("UP/DN: NEXT SHIP");
         gotoxy(0,17);printf("A: OK   B: BACK");
+        st_draw_ship_portrait(chosen_ship);
     }else if(page==PAGE_GEAR_LIST || page==PAGE_GEAR_CONFIRM){
+        uint8_t installed=gear_already_installed();
         gotoxy(0,3);printf("EQUIPMENT BUY");
         gotoxy(0,4);printf("%s %u/%u",gear_categories[gear_category],
             (unsigned)(gear_item+1u),(unsigned)item_count());
         gotoxy(0,6);printf("%s",gear_name(gear_item));
+        if(gear_category==ST_EQUIP_GADGET){gotoxy(0,7);printf("%s",gadget_effects[gear_item]);}
         gotoxy(0,8);printf("Cost: ");print_credits(gear_cost(gear_item));
         gotoxy(0,9);printf("Credits: ");print_credits(game.credits);
         gotoxy(0,11);printf("Tech level: %u",(unsigned)game.galaxy.systems[game.current].market.tech);
-        feedback_line();
+        if(installed){gotoxy(0,15);printf("ALREADY INSTALLED");}
+        else feedback_line();
         gotoxy(0,16);
         if(page==PAGE_GEAR_CONFIRM)printf("A: CONFIRM BUY");
         else printf("LR: TYPE UP/DN: ITEM");
-        gotoxy(0,17);printf("A: OK   B: BACK");
+        gotoxy(0,17);printf("%s",installed ? "B: BACK" : "A: OK   B: BACK");
     }else if(page==PAGE_GEAR_SELL || page==PAGE_GEAR_SELL_CONFIRM){
         int8_t owned=gear_owned(gear_slot);
         gotoxy(0,3);printf("EQUIPMENT SELL");
@@ -586,14 +591,14 @@ static void start_new(void){
         target=game.current;choose_target(1);
         page=PAGE_HUB;
         st_sram_save(&game);
-        saved_game_available=1;
+        saved_game_status=ST_SAVE_ACTIVE;
     }else{
         page=PAGE_TITLE;
     }
     draw();
 }
 static void request_new(void){
-    if(!saved_game_available){start_new();return;}
+    if(!saved_game_status){start_new();return;}
     restart_origin=page;
     page=PAGE_RESTART;
     draw();
@@ -629,6 +634,7 @@ static void press(uint8_t key){
     if(page==PAGE_FLIGHT_HELP){
         if(key & J_B){page=PAGE_TITLE;draw();}
         else if(key & J_A){st_cinematic_toggle_motion();draw();}
+        else if(key & J_SELECT){st_audio_set_music(!st_audio_music_enabled());draw();}
         return;
     }
     if(page==PAGE_RESTART){
@@ -654,6 +660,10 @@ static void press(uint8_t key){
         draw();return;
     }
     if(page==PAGE_ENDING || page==PAGE_RANKINGS){
+        if(page==PAGE_ENDING && (key & J_START)){
+            request_new();
+            return;
+        }
         if(key & (J_A|J_B|J_START)){
             page=page==PAGE_ENDING && (key & J_A) ? PAGE_RANKINGS : PAGE_TITLE;
             draw();
@@ -668,7 +678,7 @@ static void press(uint8_t key){
             else if(st_career_finish(&game,&scores,
                        page==PAGE_CHARTER ? ST_CAREER_CHARTERED : ST_CAREER_RETIRED)){
                 st_sram_save_profile(&game,&scores);
-                saved_game_available=1;
+                saved_game_status=ST_SAVE_RESULT;
                 page=PAGE_ENDING;
             }
         }
@@ -678,7 +688,7 @@ static void press(uint8_t key){
     if(page==PAGE_ENCOUNTER){
         uint8_t actions[4],count,act;
         if(key & J_START){
-            st_sram_save(&game);saved_game_available=1;
+            st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
             draw();return;
         }
         count=encounter_options(actions);
@@ -703,17 +713,18 @@ static void press(uint8_t key){
                 if(game.game_over){
                     (void)st_career_finish(&game,&scores,ST_CAREER_DEFEAT);
                     st_sram_save_profile(&game,&scores);
+                    saved_game_status=ST_SAVE_RESULT;
                     page=PAGE_ENDING;
                 }else{
                     st_sram_save(&game);
+                    saved_game_status=ST_SAVE_ACTIVE;
                     page=game.encounter.active ? PAGE_ENCOUNTER : PAGE_HUB;
                 }
-                saved_game_available=1;
             }else st_audio_play(ST_AUDIO_CANCEL);
         }
         draw();return;
     }
-    if(key & J_START){st_sram_save(&game);saved_game_available=1;
+    if(key & J_START){st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
         page=PAGE_HUB;draw();return;
     }
     if(page==PAGE_HUB){
@@ -735,14 +746,14 @@ static void press(uint8_t key){
             if(key & J_A)amount=st_game_borrow(&game,500u);
             else amount=st_game_repay(&game,500u);
             bank_feedback=amount ? (key & J_A ? 1u : 2u) : 3u;
-            if(amount){st_sram_save(&game);saved_game_available=1;}
+            if(amount){st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;}
         }
     }else if(page==PAGE_COVERAGE){
         if(key & J_B)page=PAGE_BANK;
         else if(key & J_A){
             if(game.services.escape_pod)coverage_feedback=st_recovery_toggle_insurance(&game);
             else coverage_feedback=st_recovery_buy_pod(&game);
-            if(coverage_feedback==ST_TRADE_OK){st_sram_save(&game);saved_game_available=1;}
+            if(coverage_feedback==ST_TRADE_OK){st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;}
         }
     }else if(page==PAGE_MARKET){
         if(key & J_UP)good=good?good-1:ST_GOODS-1;
@@ -759,7 +770,7 @@ static void press(uint8_t key){
            if(limit && quantity>0){
               if(tab_sell)st_game_sell(&game,good,quantity);
               else st_game_buy(&game,good,quantity);
-              st_sram_save(&game);saved_game_available=1;
+              st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
            }
            page=PAGE_MARKET;
         }
@@ -781,7 +792,7 @@ static void press(uint8_t key){
             if(rc==ST_TRADE_OK){
                 page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
                 enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;good=0;
-                st_sram_save(&game);saved_game_available=1;
+                st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
                 drawn_encounter_round=0;
                 st_audio_play(ST_AUDIO_WARP);
                 arrival_frames=st_cinematic_reduced_motion() ? 0u : ST_CINEMATIC_DURATION;
@@ -801,7 +812,7 @@ static void press(uint8_t key){
             else if(ship_menu==3u){gear_category=0u;gear_item=0u;page=PAGE_GEAR_LIST;}
             else if(ship_menu==4u){gear_category=0u;gear_slot=0u;page=PAGE_GEAR_SELL;}
             else {crew_role=0u;page=PAGE_CREW;}
-            if(ship_feedback==ST_TRADE_OK){st_sram_save(&game);saved_game_available=1;}
+            if(ship_feedback==ST_TRADE_OK){st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;}
         }
     }else if(page==PAGE_CREW){
         if(key & (J_UP|J_DOWN))ship_feedback=255;
@@ -811,7 +822,7 @@ static void press(uint8_t key){
         else if(key & J_A){
             ship_feedback=st_crew_has_role(&game,crew_role)
                 ? st_crew_dismiss(&game,crew_role) : st_crew_hire(&game,crew_role);
-            if(ship_feedback==ST_TRADE_OK){st_sram_save(&game);saved_game_available=1;}
+            if(ship_feedback==ST_TRADE_OK){st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;}
         }
     }else if(page==PAGE_SHIP_LIST){
         if(key & J_UP)chosen_ship=chosen_ship?chosen_ship-1u:ST_BUYABLE_SHIPS-1u;
@@ -823,7 +834,7 @@ static void press(uint8_t key){
         else if(key & J_A){
             ship_feedback=st_game_purchase_ship(&game,chosen_ship);
             if(ship_feedback==ST_TRADE_OK){
-                st_sram_save(&game);saved_game_available=1;
+                st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
                 target=game.current;choose_target(1);
                 page=PAGE_SHIP;
             }else page=PAGE_SHIP_LIST;
@@ -834,12 +845,12 @@ static void press(uint8_t key){
         if(key & J_UP)gear_item=gear_item?gear_item-1u:(uint8_t)(item_count()-1u);
         if(key & J_DOWN)gear_item=(uint8_t)((gear_item+1u)%item_count());
         if(key & J_B)page=PAGE_SHIP;
-        else if(key & J_A)page=PAGE_GEAR_CONFIRM;
+        else if((key & J_A) && !gear_already_installed())page=PAGE_GEAR_CONFIRM;
     }else if(page==PAGE_GEAR_CONFIRM){
         if(key & J_B)page=PAGE_GEAR_LIST;
         else if(key & J_A){
             ship_feedback=st_game_buy_equipment(&game,gear_category,gear_item);
-            if(ship_feedback==ST_TRADE_OK){st_sram_save(&game);saved_game_available=1;}
+            if(ship_feedback==ST_TRADE_OK){st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;}
             page=PAGE_GEAR_LIST;
         }
     }else if(page==PAGE_GEAR_SELL){
@@ -853,7 +864,7 @@ static void press(uint8_t key){
         if(key & J_B)page=PAGE_GEAR_SELL;
         else if(key & J_A){
             ship_feedback=st_game_sell_equipment(&game,gear_category,gear_slot);
-            if(ship_feedback==ST_TRADE_OK){st_sram_save(&game);saved_game_available=1;}
+            if(ship_feedback==ST_TRADE_OK){st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;}
             page=PAGE_GEAR_SELL;
         }
     }
@@ -862,7 +873,7 @@ static void press(uint8_t key){
 void st_main_loop(void) ST_MAIN_BANKED {
     DISPLAY_ON;
     st_audio_init();
-    saved_game_available=st_sram_has_save();
+    saved_game_status=st_sram_save_status();
     st_sram_load_scores(&scores);
     draw();
     st_audio_play(ST_AUDIO_TITLE);

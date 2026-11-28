@@ -99,6 +99,13 @@ static uint8_t newest_slot(const volatile uint8_t *ram,uint32_t *seq){
 uint8_t st_save_has_slots(const volatile uint8_t *ram) ST_SAVE_BANKED {
     return newest_slot(ram,0)!=ST_SAVE_NO_SLOT;
 }
+uint8_t st_save_status_slots(const volatile uint8_t *ram) ST_SAVE_BANKED {
+    uint8_t index=newest_slot(ram,0);
+    uint16_t offset;
+    if(index==ST_SAVE_NO_SLOT)return ST_SAVE_EMPTY;
+    offset=(uint16_t)(index*ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES+offsetof(STGame,game_over));
+    return ram[offset] ? ST_SAVE_RESULT : ST_SAVE_ACTIVE;
+}
 static void load_services(STShipServices *services,const volatile uint8_t *src){
     services->fees_paid=read32(src,ST_SERVICE_FEES_OFFSET);
     services->no_claim=read16(src,ST_SERVICE_CLAIMS_OFFSET);
@@ -114,7 +121,7 @@ static void store_services(volatile uint8_t *dst,const STShipServices *services)
     dst[ST_SERVICE_INSURANCE_OFFSET]=services->insurance;
 }
 uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED {
-    uint8_t index=newest_slot(ram,0);
+    uint8_t index=newest_slot(ram,0),tanks;
     uint16_t i,version;
     const volatile uint8_t *slot;
     uint8_t *dst=(uint8_t*)g;
@@ -139,7 +146,6 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
        g->trader_skill!=st_game_effective_skill(g,ST_SKILL_TRADER) ||
        g->services.escape_pod>1u || g->services.insurance>g->services.escape_pod ||
        (!g->services.insurance && g->services.no_claim) ||
-       g->fuel>st_game_fuel_tanks(g) ||
        g->hull>st_shiptypes[g->ship_type].hull_strength ||
        g->game_over>ST_CAREER_CHARTERED ||
        (version==ST_SAVE_LEGACY_VERSION && g->game_over>ST_CAREER_PENDING_DEFEAT) ||
@@ -158,6 +164,9 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
             g->gadget[i]<-1 || g->gadget[i]>=(int)ST_GADGETS)return 0;
      }
     }
+    /* Older ROMs could leave over-capacity fuel after a compactor sale. */
+    tanks=st_game_fuel_tanks(g);
+    if(g->fuel>tanks)g->fuel=tanks;
     return 1;
 }
 uint8_t st_save_load_scores_slots(STHighScores *scores,const volatile uint8_t *ram) ST_SAVE_BANKED {

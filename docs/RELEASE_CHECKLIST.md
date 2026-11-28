@@ -17,10 +17,11 @@
 - [ ] All missions, news, special events, scoring and endings
 - [x] Native GBC 2bpp star-chart tiles for 120 planets and fuel-range selector, tested in emulator
 - [x] Native title and warp animations, encounter sprites, shipyard gauges, sound cues with mute, reduced motion and controller help
-- [ ] Finished Hybrid art/screens, including ship sprites, planets, encounters and remaining UI
+- [x] Classic market icons and inventory columns, Navigator route instruments, 10 native hull portraits and original GBC soundtrack
+- [ ] Artwork and UI for remaining campaign screens
 - [x] Dual-slot CRC SRAM, v5/v6 migration, v7 state and rankings persistence, stress tests across 120 careers and corruption rollback
 - [ ] Final release schema and real cartridge power-cycle check
-- [x] Emulator boot, trade, warp, live combat and rescue, mid-battle resume, crew and three GBC ending screens
+- [x] Emulator boot, trade, warp, live combat and rescue, mid-battle resume, crew and three GBC endings, including a full charter career
 - [ ] End-to-end full-game emulator tests and real Chromatic verification
 - [ ] GPL credits and first baseline release tag
 

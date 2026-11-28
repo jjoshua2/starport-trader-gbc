@@ -13,7 +13,7 @@ static uint8_t reachable_world(const STGame *g){
     for(destination=0u;destination<ST_SYSTEMS;destination++){
         if(destination!=g->current &&
            !st_is_wormhole_route(&g->galaxy,g->current,destination) &&
-           st_rounded_distance(&g->galaxy.systems[g->current],&g->galaxy.systems[destination])<=g->fuel)
+           st_travel_distance(&g->galaxy.systems[g->current],&g->galaxy.systems[destination])<=g->fuel)
             return destination;
     }
     return ST_SYSTEMS;

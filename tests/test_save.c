@@ -1,4 +1,5 @@
 #include "save_codec.h"
+#include "career.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -9,10 +10,12 @@ int main(void){
     uint32_t seq0=0,seq1=0;
     assert(2u*ST_SAVE_SLOT_BYTES <= ST_SAVE_RAM_BANK_BYTES);
     assert(st_game_new(&g,123123UL,2));
+    assert(st_save_status_slots(save_ram)==ST_SAVE_EMPTY);
     assert(!st_save_load_slots(&restored,save_ram));
     st_save_store_slots(save_ram,&g);
     assert(st_save_slot_valid(save_ram,&seq0));
     assert(seq0==1);
+    assert(st_save_status_slots(save_ram)==ST_SAVE_ACTIVE);
     assert(st_save_load_slots(&restored,save_ram));
     assert(restored.current==g.current);
     assert(restored.credits==1000UL);
@@ -47,6 +50,17 @@ int main(void){
     for(i=0;i<2;i++)
         save_ram[(uint16_t)(i*ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES+1)] ^= 0x7fu;
     assert(!st_save_load_slots(&restored,save_ram));
-    puts("PASS: versioned dual-slot GBC SRAM state, CRC, torn-write recovery, corruption rejection");
+    assert(st_save_status_slots(save_ram)==ST_SAVE_EMPTY);
+    assert(st_game_new(&g,17UL,2u));
+    g.fuel=18u; /* A real older ROM could save overfull fuel after a compactor sale. */
+    st_save_store_slots(save_ram,&g);
+    assert(st_save_status_slots(save_ram)==ST_SAVE_ACTIVE);
+    assert(st_save_load_slots(&restored,save_ram) && restored.fuel==14u);
+    g.game_over=ST_CAREER_DEFEAT;
+    g.hull=0u;
+    st_save_store_slots(save_ram,&g);
+    assert(st_save_status_slots(save_ram)==ST_SAVE_RESULT);
+    assert(st_save_load_slots(&restored,save_ram) && restored.game_over==ST_CAREER_DEFEAT);
+    puts("PASS: save CRC, rollback, overfull fuel repair, and active/finished slot status");
     return 0;
 }

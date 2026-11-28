@@ -58,20 +58,28 @@ void st_game_quotes(STGame *g) ST_GAME_BANKED {
     }
 }
 uint8_t st_game_effective_skill(const STGame *g,uint8_t skill) ST_GAME_BANKED {
-    uint8_t base=1u;
+    uint8_t base,bonus=0u;
     if(!g)return 1u;
-    if(skill==ST_SKILL_PILOT)base=g->commander_pilot;
-    else if(skill==ST_SKILL_FIGHTER)base=g->commander_fighter;
-    else if(skill==ST_SKILL_TRADER)base=g->commander_trader;
-    else if(skill==ST_SKILL_ENGINEER)base=g->commander_engineer;
-    else return 1u;
+    if(skill==ST_SKILL_PILOT){
+        base=g->commander_pilot;
+        if(st_game_has_gadget(g,ST_GADGET_NAVIGATING))bonus+=ST_GADGET_SKILL_BONUS;
+        if(st_game_has_gadget(g,ST_GADGET_CLOAKING))bonus+=ST_GADGET_CLOAK_PILOT_BONUS;
+    }else if(skill==ST_SKILL_FIGHTER){
+        base=g->commander_fighter;
+        if(st_game_has_gadget(g,ST_GADGET_TARGETING))bonus=ST_GADGET_SKILL_BONUS;
+    }else if(skill==ST_SKILL_TRADER)base=g->commander_trader;
+    else if(skill==ST_SKILL_ENGINEER){
+        base=g->commander_engineer;
+        if(st_game_has_gadget(g,ST_GADGET_AUTO_REPAIR))bonus=ST_GADGET_SKILL_BONUS;
+    }else return 1u;
+    base+=bonus;
     /* Space Trader 1.2.2 Skill.c AdaptDifficulty: +1 on Beginner/Easy,
      * -1 (but minimum 1) on Impossible, unchanged on Normal/Hard.
      */
     if(g->difficulty<=1u)++base;
     else if(g->difficulty==4u && base>1u)--base;
     if(st_crew_has_role(g,skill))base+=ST_CREW_SKILL_BONUS;
-    return base>12u ? 12u : base;
+    return base>12u+bonus ? 12u+bonus : base;
 }
 uint8_t st_game_new(STGame *g,uint32_t seed,uint8_t difficulty) ST_GAME_BANKED {
     return st_game_new_commander(g,seed,difficulty,5u,5u,5u,5u);
@@ -144,11 +152,13 @@ uint8_t st_game_sell(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     return ST_TRADE_OK;
 }
 uint8_t st_game_refuel(STGame *g,uint8_t parsecs) ST_GAME_BANKED {
-    uint8_t space;
+    uint8_t capacity;
+    uint16_t space;
     if(!parsecs)return ST_TRADE_NONE;
-    space=(uint8_t)(st_game_fuel_tanks(g)-g->fuel);
-    if(!space)return ST_TRADE_NONE;
-    if(parsecs>space)parsecs=space;
+    capacity=st_game_fuel_tanks(g);
+    if(g->fuel>=capacity)return ST_TRADE_NONE;
+    space=(uint16_t)capacity-g->fuel;
+    if(parsecs>space)parsecs=(uint8_t)space;
     if(parsecs>g->credits/st_game_fuel_cost(g))
         parsecs=(uint8_t)(g->credits/st_game_fuel_cost(g));
     if(!parsecs)return ST_TRADE_NO_FUNDS;
@@ -192,14 +202,14 @@ uint32_t st_game_next_service_cost(const STGame *g) ST_GAME_BANKED {
     return st_crew_wages(g)+st_recovery_premium(g);
 }
 uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
-    uint8_t wormhole,dist,bank_status;
+    uint8_t wormhole,dist,bank_status,slot;
     STBank bank;
     uint32_t fee,services;
     uint16_t wages;
     int32_t ship_value;
     if(g->game_over || destination>=ST_SYSTEMS || destination==g->current)return ST_TRAVEL_INVALID;
     wormhole=st_is_wormhole_route(&g->galaxy,g->current,destination);
-    dist=st_rounded_distance(&g->galaxy.systems[g->current],
+    dist=st_travel_distance(&g->galaxy.systems[g->current],
                               &g->galaxy.systems[destination]);
     if(!wormhole){
         if(dist>st_game_fuel_tanks(g))return ST_TRAVEL_TOO_FAR;
@@ -221,6 +231,14 @@ uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
     if(!wormhole)g->fuel-=dist;
     g->galaxy.systems[g->current].countdown=(uint8_t)(3u+g->difficulty);
     ++g->days;
+    if((g->police_score>0 && g->police_score<INT16_MAX && g->days%3u==0u) ||
+       (g->police_score< -5 && (g->difficulty<=2u || g->days%g->difficulty==0u)))
+        ++g->police_score;
+    for(slot=0;slot<ST_SLOTS;slot++){
+        int8_t shield=g->shield[slot];
+        g->shield_strength[slot]=shield>=0 && (uint8_t)shield<ST_SHIELDS
+            ? st_shields[(uint8_t)shield].power : 0u;
+    }
     g->current=destination;
     st_advance_worlds(&g->galaxy,g->difficulty);
     st_game_quotes(g);

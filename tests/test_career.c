@@ -1,6 +1,6 @@
 /* Gameplay, v5 migration, and atomic v6 career/ranking saves. */
 #include "career.h"
-#include "map_projection.h"
+#include "charter_route.h"
 #include "save_codec.h"
 #include <assert.h>
 #include <stdio.h>
@@ -67,25 +67,6 @@ static void test_settlement_charter(void){
     assert(st_career_points(&restored)==st_career_entry_points(&rankings.entries[0]));
 }
 
-static uint8_t trade_route(STGame *g,uint8_t destination,uint8_t good){
-    unsigned turn;
-    if(good<ST_GOODS && st_game_buy(g,good,UINT16_MAX)!=ST_TRADE_OK)return 0;
-    if(st_game_travel(g,destination)!=ST_TRADE_OK)return 0;
-    for(turn=0u;g->encounter.active && turn<200u;turn++){
-        const STEncounterState *contact=&g->encounter;
-        uint8_t action=ST_ENC_ACTION_IGNORE;
-        if(contact->session.hostile || contact->kind==ST_ENC_PIRATE)
-            action=ST_ENC_ACTION_FLEE;
-        else if(contact->kind==ST_ENC_POLICE)action=ST_ENC_ACTION_INSPECT;
-        if(st_game_encounter_action(g,action)==ST_ENC_OUTCOME_INVALID)return 0;
-    }
-    if(g->game_over || g->encounter.active)return 0;
-    if(good<ST_GOODS && st_game_sell(g,good,UINT16_MAX)!=ST_TRADE_OK)return 0;
-    st_game_refuel(g,UINT8_MAX);
-    st_game_repair(g,UINT16_MAX);
-    return 1;
-}
-
 static void test_fund_charter_through_trade(void){
     unsigned voyage;
     st_scores_clear(&scores);
@@ -94,23 +75,9 @@ static void test_fund_charter_through_trade(void){
     /* Probe real routes on discarded copies to choose each trade. No quote or
      * balance changes bypass gameplay APIs in the career that signs the charter. */
     for(voyage=0u;voyage<500u && !st_career_can_charter(&game);voyage++){
-        uint8_t destination,good,selected=ST_SYSTEMS,commodity=ST_GOODS;
-        uint32_t cash=0u;
-        for(destination=0u;destination<ST_SYSTEMS;destination++){
-            if(!st_map_is_reachable(&game,destination))continue;
-            for(good=0u;good<=ST_GOODS;good++){
-                if(good==ST_GOOD_CRYSTALS || good==ST_GOOD_BLASTERS)continue;
-                restored=game;
-                if(trade_route(&restored,destination,good) &&
-                   (selected==ST_SYSTEMS || restored.credits>cash)){
-                    cash=restored.credits;
-                    selected=destination;
-                    commodity=good;
-                }
-            }
-        }
-        assert(selected<ST_SYSTEMS);
-        assert(trade_route(&game,selected,commodity));
+        STTestTradeRoute route;
+        assert(st_test_plan_trade(&game,&route));
+        assert(st_test_trade_route(&game,&route));
     }
     assert(st_career_finish(&game,&scores,ST_CAREER_CHARTERED));
     printf("PASS: funded the settlement charter through %u trading voyages\n",voyage);

@@ -163,7 +163,7 @@ uint16_t st_squared_distance(const STSystem *a, const STSystem *b) ST_GALAXY_HOM
      */
     return (uint16_t)(x*x+y*y);
 }
-uint8_t st_rounded_distance(const STSystem *a, const STSystem *b) {
+uint8_t st_travel_distance(const STSystem *a, const STSystem *b) {
     uint16_t sq=st_squared_distance(a,b);
     uint16_t lo=0,hi=187u,mid,square;
     /* 8 iterations vs up to 186 linear sqrt iterations on Game Boy. */
@@ -172,11 +172,14 @@ uint8_t st_rounded_distance(const STSystem *a, const STSystem *b) {
         square=(uint16_t)(mid*mid);
         if(square==sq)return (uint8_t)mid;
         if(square<sq)lo=(uint16_t)(mid+1u);
-        else {if(!mid)break; hi=(uint16_t)(mid-1u);}
+        else hi=(uint16_t)(mid-1u);
     }
-    if(lo==0)return 0;
-    if((uint16_t)(lo*lo-sq) > (uint16_t)(sq-hi*hi))return (uint8_t)hi;
-    return (uint8_t)lo;
+    return (uint8_t)hi;
+}
+uint8_t st_within_travel_range(const STSystem *a,const STSystem *b,uint8_t fuel){
+    uint16_t next=(uint16_t)fuel+1u;
+    /* floor(sqrt(squared)) <= fuel exactly when the next square is larger. */
+    return fuel==UINT8_MAX || st_squared_distance(a,b)<next*next;
 }
 static uint8_t allowed(const STGalaxy *g, uint8_t index, uint8_t good){
     const STWorldMarket *w=&g->systems[index].market;
@@ -217,7 +220,7 @@ uint8_t st_reachable_count(const STGalaxy *g, uint8_t index, uint8_t tank){
     for(i=0;i<ST_SYSTEMS;i++){
         if(i==index)continue;
         if(st_is_wormhole_route(g,index,i) ||
-           st_squared_distance(&g->systems[index],&g->systems[i]) <= (uint16_t)tank*tank)
+           st_within_travel_range(&g->systems[index],&g->systems[i],tank))
            ++count;
     }
     return count;
@@ -232,6 +235,16 @@ uint8_t st_find_start(STGalaxy *g){
         if(st_reachable_count(g,i,ST_GNAT_FUEL_TANK)<3)continue;
         ++possibilities;
         if(st_random(g,possibilities)==0)chosen=i;
+    }
+    if(chosen==ST_SYSTEMS){
+        /* Prefer a connected port of any tech level before accepting an
+         * isolated world. Only consume a fallback draw when needed. */
+        uint8_t candidate=(uint8_t)st_random(g,ST_SYSTEMS);
+        chosen=candidate;
+        for(i=0;i<ST_SYSTEMS;i++){
+            if(st_reachable_count(g,candidate,ST_GNAT_FUEL_TANK)>=3)return candidate;
+            candidate=(uint8_t)((candidate+1u)%ST_SYSTEMS);
+        }
     }
     return chosen;
 }

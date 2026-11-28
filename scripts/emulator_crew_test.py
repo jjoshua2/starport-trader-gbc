@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 
 from emulator_charter_test import fund_career
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from generate_hangar_tiles import HULLS, flight_sprite, tile_rows
 
 
 def select_shipyard(emulator, action):
@@ -23,7 +24,8 @@ def browse_bumblebee(emulator):
     press(emulator, "down")
     press(emulator, "down")
     rows = screen_lines(emulator)
-    assert "Bumblebee" in rows and "Crew berths: 1" in rows, rows
+    # The tilemap also contains the portrait to the right of the name.
+    assert rows[4][:12].strip() == "Bumblebee" and "Crew berths: 1" in rows, rows
     return "NOT SOLD HERE" not in rows
 
 
@@ -44,6 +46,29 @@ def assert_hired(emulator):
     rows = screen_lines(emulator)
     assert "Berths: 1/1" in rows and "Wages: 22 cr/warp" in rows, rows
     assert ">TRADER    ABOARD" in rows and "Current skill: 7" in rows, rows
+
+
+def verify_flight_sprite(emulator, out):
+    hull = next(model for model in HULLS if model.name == "Bumblebee")
+    expected = bytes(byte for tile in tile_rows(flight_sprite(hull)) for byte in tile)
+    tile = 224
+    start = 0x8000 + 16 * tile
+    press(emulator, "b")
+    open_hub_option(emulator, "GALAXY MAP")
+    press(emulator, "a")
+    press(emulator, "a", settle=1)
+    for _ in range(125):
+        emulator.tick(4)
+        if (
+            emulator.memory[0xFF40] & 2
+            and emulator.memory[0xFE02] == tile
+            and emulator.memory[0xFE03] & 8
+            and bytes(emulator.memory[1, start : start + len(expected)]) == expected
+            and "ARRIVING AT" in screen_lines(emulator)
+        ):
+            emulator.screen.image.save(out / "bumblebee-in-flight.png")
+            return
+    raise AssertionError("Purchased Bumblebee sprite did not appear in the arrival scene")
 
 
 def main(build_rom):
@@ -95,8 +120,9 @@ def main(build_rom):
         assert "Current skill: 5" in rows, rows
         press(emulator, "b")
         assert f"Credits: {cash - 22}" in screen_lines(emulator)
+        verify_flight_sprite(emulator, out)
         emulator.stop()
-    print("PASS: shipyard berth limits, crew contracts, wages, skill and cartridge restart")
+    print("PASS: shipyard berths, crew contracts, restart and purchased ship sprite in flight")
 
 
 if __name__ == "__main__":
