@@ -187,5 +187,11 @@ assert changed(map_before,confirm), "Selected route did not present warp confirm
 press(p,"a",settle=520)
 arrival=img(p,"10-post-warp-or-contact.png")
 assert changed(confirm,arrival), "WARP did not advance to new system or encounter"
-print("PASS: player selects a galaxy route and completes a warp command",flush=True)
+# The world name is on row 1 in both WARP and all successful-arrival screens.
+# If travel is rejected and UI returns to the map, row 1 is unchanged.
+assert changed(confirm.crop((0,8,160,17)),
+               arrival.crop((0,8,160,17))), (
+    "Warp did not change current star system; likely attempted an unreachable route"
+)
+print("PASS: galaxy warp actually reaches a different system",flush=True)
 p.stop()
