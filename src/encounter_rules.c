@@ -5,11 +5,14 @@
  *
  * RNG is injected. Screens, missions and opponents are deliberately separate.
  */
+#ifdef __SDCC
+#pragma bank 2
+#endif
 #include "encounter_rules.h"
 
 static const uint8_t weapon_power[ST_ENC_MAX_WEAPONS]={15,25,35,85};
 
-uint16_t st_enc_total_weapons(const int8_t ids[ST_ENC_SLOTS],int8_t minimum,int8_t maximum){
+uint16_t st_enc_total_weapons(const int8_t ids[ST_ENC_SLOTS],int8_t minimum,int8_t maximum) ST_ENC_BANKED {
     uint8_t i;uint16_t strength=0;
     for(i=0;i<ST_ENC_SLOTS;i++){
         int8_t id=ids[i];
@@ -22,7 +25,7 @@ uint16_t st_enc_total_weapons(const int8_t ids[ST_ENC_SLOTS],int8_t minimum,int8
 }
 uint8_t st_enc_roll_kind(uint8_t die,uint8_t difficulty,uint8_t is_flea,uint8_t raided,
                          uint8_t pirate_strength,uint8_t police_strength,uint8_t trader_strength,
-                         int16_t police_record){
+                         int16_t police_record) ST_ENC_BANKED {
     uint16_t roll,police_multiplier,total;
     if(difficulty>ST_ENC_IMPOSSIBLE || die >= (uint8_t)(44-2*difficulty))return ST_ENC_NONE;
     roll=is_flea?(uint16_t)die*2u:die;
@@ -36,7 +39,7 @@ uint8_t st_enc_roll_kind(uint8_t die,uint8_t difficulty,uint8_t is_flea,uint8_t 
     return ST_ENC_NONE;
 }
 uint8_t st_enc_player_escapes(uint8_t difficulty,uint8_t player_pilot,uint8_t opponent_pilot,
-                             uint16_t die7,uint16_t die_opponent){
+                             uint16_t die7,uint16_t die_opponent) ST_ENC_BANKED {
     if(difficulty==ST_ENC_BEGINNER)return 1;
     if(difficulty>ST_ENC_IMPOSSIBLE || die7>=7u || !opponent_pilot ||
        die_opponent>=opponent_pilot)return 0;
@@ -44,19 +47,19 @@ uint8_t st_enc_player_escapes(uint8_t difficulty,uint8_t player_pilot,uint8_t op
            (die_opponent*(2u+difficulty));
 }
 uint8_t st_enc_opponent_escapes(uint8_t player_pilot,uint8_t opponent_pilot,
-                               uint16_t die_player,uint16_t die_opponent){
+                               uint16_t die_player,uint16_t die_opponent) ST_ENC_BANKED {
     if(!player_pilot || die_player>=player_pilot ||
        die_opponent>=(7u+opponent_pilot/3u))return 0;
     return die_player*4u <= die_opponent*2u;
 }
-uint16_t st_enc_bounty(uint32_t ship_value){
+uint16_t st_enc_bounty(uint32_t ship_value) ST_ENC_BANKED {
     uint32_t bounty=((ship_value/200u)/25u)*25u;
     if(bounty<25u)bounty=25u;
     if(bounty>2500u)bounty=2500u;
     return (uint16_t)bounty;
 }
 STAttackResult st_enc_attack(const STEncounterShip *attacker,STEncounterShip *defender,
-                            STAttackRules rules,STEncounterRoll roll,void *state){
+                            STAttackRules rules,STEncounterRoll roll,void *state) ST_ENC_BANKED {
     STAttackResult out={0,0,0,0};
     uint16_t strength,range,shield_hit,defending_max;
     uint32_t damage;

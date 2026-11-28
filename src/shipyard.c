@@ -1,3 +1,6 @@
+#ifdef __SDCC
+#pragma bank 6
+#endif
 /* Original Shiptype and equipment rules adapted from:
  * Space Trader 1.2.2 Src/ShipPrice.c, Src/BuyShipEvent.c, Src/Cargo.c,
  * Src/Shipyard.c. (C) Pieter Spronck 2000-2005; GPL-2.0-or-later.
@@ -32,23 +35,23 @@ static uint8_t gear_tech(uint8_t category,uint8_t item){
     if(category==ST_EQUIP_GADGET && item<ST_GADGETS)return st_gadgets[item].min_tech;
     return 255;
 }
-uint8_t st_game_cargo_bays(const STGame *g){
+uint8_t st_game_cargo_bays(const STGame *g) ST_GAME_BANKED {
     uint8_t i;
     uint8_t bays=st_shiptypes[g->ship_type].cargo_bays;
     for(i=0;i<ST_SLOTS;i++)
         if(g->gadget[i]==ST_GADGET_EXTRA_BAYS)bays+=5u;
     return bays;
 }
-uint8_t st_game_fuel_tanks(const STGame *g){
+uint8_t st_game_fuel_tanks(const STGame *g) ST_GAME_BANKED {
     uint8_t i;
     for(i=0;i<ST_SLOTS;i++)
         if(g->gadget[i]==ST_GADGET_FUEL_COMPACTOR)return 18u;
     return st_shiptypes[g->ship_type].fuel_tanks;
 }
-uint8_t st_game_fuel_cost(const STGame *g){
+uint8_t st_game_fuel_cost(const STGame *g) ST_GAME_BANKED {
     return st_shiptypes[g->ship_type].fuel_cost;
 }
-uint8_t st_game_repair(STGame *g,uint16_t points){
+uint8_t st_game_repair(STGame *g,uint16_t points) ST_GAME_BANKED {
     uint16_t missing,max_hull,price;
     if(!points)return ST_TRADE_NONE;
     max_hull=st_shiptypes[g->ship_type].hull_strength;
@@ -64,7 +67,7 @@ uint8_t st_game_repair(STGame *g,uint16_t points){
     g->credits-=(uint32_t)points*price;
     return ST_TRADE_OK;
 }
-int32_t st_game_ship_tradein(const STGame *g){
+int32_t st_game_ship_tradein(const STGame *g) ST_GAME_BANKED {
     uint8_t i;
     const STShipType *ship=&st_shiptypes[g->ship_type];
     int32_t value=(int32_t)(ship->price*3UL/4UL);
@@ -78,14 +81,14 @@ int32_t st_game_ship_tradein(const STGame *g){
     for(i=0;i<ST_GOODS;i++)value+=(int32_t)g->cost_basis[i];
     return value;
 }
-int32_t st_game_ship_delta(const STGame *g,uint8_t ship_type){
+int32_t st_game_ship_delta(const STGame *g,uint8_t ship_type) ST_GAME_BANKED {
     uint32_t base;
     if(ship_type>=ST_BUYABLE_SHIPS || ship_type==g->ship_type)return 0;
     if(st_shiptypes[ship_type].min_tech>g->galaxy.systems[g->current].market.tech)return 0;
     base=(st_shiptypes[ship_type].price*(uint32_t)(100u-g->trader_skill))/100u;
     return (int32_t)base-st_game_ship_tradein(g);
 }
-uint8_t st_game_purchase_ship(STGame *g,uint8_t next){
+uint8_t st_game_purchase_ship(STGame *g,uint8_t next) ST_GAME_BANKED {
     int32_t delta;
     uint8_t i;
     if(next>=ST_BUYABLE_SHIPS || next==g->ship_type)return ST_TRADE_UNAVAILABLE;
@@ -112,7 +115,7 @@ uint8_t st_game_purchase_ship(STGame *g,uint8_t next){
     g->fuel=st_game_fuel_tanks(g);
     return ST_TRADE_OK;
 }
-uint8_t st_game_buy_equipment(STGame *g,uint8_t cat,uint8_t item){
+uint8_t st_game_buy_equipment(STGame *g,uint8_t cat,uint8_t item) ST_GAME_BANKED {
     uint8_t i,limit;
     uint32_t price;
     int8_t *slots;
@@ -133,7 +136,7 @@ uint8_t st_game_buy_equipment(STGame *g,uint8_t cat,uint8_t item){
     if(cat==ST_EQUIP_SHIELD)g->shield_strength[i]=st_shields[item].power;
     return ST_TRADE_OK;
 }
-uint8_t st_game_sell_equipment(STGame *g,uint8_t cat,uint8_t slot){
+uint8_t st_game_sell_equipment(STGame *g,uint8_t cat,uint8_t slot) ST_GAME_BANKED {
     uint8_t i,limit;
     int8_t *items;
     uint32_t price;

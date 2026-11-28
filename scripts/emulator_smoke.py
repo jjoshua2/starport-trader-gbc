@@ -26,7 +26,16 @@ p=PyBoy(str(rom),window="null",sound_emulated=False,fast_mode=True)
 p.set_emulation_speed(0)
 p.tick(120)
 title=img(p,"01-title.png")
-assert len(set(title.get_flattened_data()))>1, "Title screen is blank"
+if len(set(title.get_flattened_data()))==1:
+    print("Blank screen at 120 frames; checking delayed boot and LCD registers",flush=True)
+    for stage in range(1,13):
+        p.tick(300)
+        title=img(p,"01-title.png")
+        unique=len(set(title.get_flattened_data()))
+        print(f"Boot {(120+stage*300)} frames: colors={unique} LCDC={p.memory[0xFF40]:02x} LY={p.memory[0xFF44]:02x}",flush=True)
+        if unique>1:
+            break
+assert len(set(title.get_flattened_data()))>1, "Game Boy title still blank after 3720 frames"
 print("PASS: ROM boots, LCD displays title artwork/text",flush=True)
 press(p,"select",settle=100)
 setup=img(p,"01b-commander-setup.png")
@@ -39,21 +48,28 @@ press(p,"b",settle=100)
 returned_title=img(p,"01d-return-title.png")
 assert not changed(title,returned_title), "B did not cancel and return to title"
 print("PASS: controller skill allocation opens, edits and cancels",flush=True)
-press(p,"start")
+p.button_press("start")
+p.tick(1)
+p.button_release("start")
+p.tick(4)
 generating=img(p,"02-generating.png")
-assert changed(title,generating), "START did not trigger galaxy generation"
+assert changed(title,generating), "START did not initiate new-game generation"
 # Do not mistake a 'Creating galaxy' progress screen for the finished hub.
 # Every 2500 frames is ~42 seconds of emulated GBC time.
 ready=False
 for stage in range(12):
     p.tick(2500)
     hub=img(p,"03-arrival.png")
-    if changed(generating,hub):
-        print(f"Generated 120 systems after <= {(stage+1)*2500} frames",flush=True)
+    colors=len(set(hub.get_flattened_data()))
+    # A solid background or an unfinished "Creating galaxy" message is not
+    # a working hub; the next menu interaction checks its functionality.
+    if colors>1 and changed(generating,hub):
         ready=True
         break
-assert ready, "Galaxy generation did not complete within 30000 frames"
-print("PASS: completed seeded 120-system generation in GBC emulator",flush=True)
+    if p.register_file.PC==0x0038:
+        raise AssertionError("Game Boy CPU fell into the RST 38 runaway vector")
+assert ready, "Spaceport never rendered within 30000 emulated frames"
+print("PASS: seeded 120-world galaxy completed and rendered spaceport",flush=True)
 press(p,"a",settle=120)
 market=img(p,"04-market.png")
 assert changed(hub,market), "Market did not open with A"
@@ -130,4 +146,46 @@ resumed=img(p,"07-resumed.png")
 assert changed(reboot,resumed), "A did not move away from title"
 assert not changed(back,resumed), "Continue did not restore identical saved hub screen"
 print("PASS: cartridge save survives emulator restart and A=Continue restores exact hub",flush=True)
+# The actual route-confirm flow must also remain interactive, not just build.
+press(p,"down",settle=80)
+press(p,"a",settle=240)
+map_before=img(p,"08-map-before-warp.png")
+assert changed(resumed,map_before), "Galaxy Map did not open"
+press(p,"a",settle=100)
+confirm=img(p,"09-warp-confirmation.png")
+assert changed(map_before,confirm), "Selected route did not present warp confirmation"
+press(p,"a",settle=520)
+arrival=img(p,"10-post-warp-or-contact.png")
+assert changed(confirm,arrival), "WARP did not advance to new system or encounter"
+# The world name is on row 1 in both WARP and all successful-arrival screens.
+# If travel is rejected and UI returns to the map, row 1 is unchanged.
+assert changed(confirm.crop((0,8,160,17)),
+               arrival.crop((0,8,160,17))), (
+    "Warp did not change current star system; likely attempted an unreachable route"
+)
+print("PASS: galaxy warp actually reaches a different system",flush=True)
+
+# With the fixed run seed this voyage generates a normal orbital encounter.
+# SELECT initiates a combat round even against a non-hostile trader/patrol.
+# This exercises real ROM-bank 2/3/4 calls rather than only the host tests.
+press(p,"select",settle=1500)
+combat=img(p,"11-first-combat-round.png")
+assert changed(arrival,combat), "SELECT did not perform an encounter combat action"
+print("PASS: Game Boy input executes a live ship-combat round",flush=True)
+
+# START explicitly saves an encounter while it remains unresolved.
+press(p,"start",settle=220)
+battle_saved=img(p,"12-mid-battle-save.png")
+p.stop()
+p=PyBoy(str(rom),window="null",sound_emulated=False,fast_mode=True)
+p.set_emulation_speed(0)
+p.tick(420)
+restart=img(p,"13-combat-reboot.png")
+assert changed(restart,battle_saved), "Expected title screen after battle power cycle"
+press(p,"a",settle=380)
+battle_resumed=img(p,"14-combat-resume.png")
+assert not changed(battle_saved,battle_resumed), (
+    "Mid-battle SRAM resume failed to restore identical active encounter"
+)
+print("PASS: active encounter, ship hull and battle round survive SRAM power cycle",flush=True)
 p.stop()

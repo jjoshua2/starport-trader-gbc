@@ -1,3 +1,6 @@
+#ifdef __SDCC
+#pragma bank 5
+#endif
 /* Starport Trader: controller-first GBC trading/travel ALPHA.
  * Contains real 120-system galaxy; combat, quests, saves still TODO.
  * Space Trader 1.2.2 Copyright (C) 2000-2005 Pieter Spronck.
@@ -10,11 +13,12 @@
 #include <stdio.h>
 #include <string.h>
 #include "game.h"
+#include "main_game.h"
 #include "sram_gb.h"
 #include "galaxy_render.h"
 #include "map_projection.h"
 
-enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP };
+enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP, PAGE_ENCOUNTER, PAGE_DESTROYED };
 static STGame game;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1,last_keys=0;
 static uint32_t ticks=1UL;
@@ -28,6 +32,7 @@ static uint8_t setup_points_remaining(void){
     return (uint8_t)(20u-sum);
 }
 static uint8_t saved_game_available=0;
+static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t ship_menu=0,chosen_ship=2,gear_category=0,gear_item=0,gear_slot=0,ship_feedback=255;
 static const char *const menu_names[3]={"MARKET","GALAXY MAP","SHIPYARD"};
 static const char *const ship_actions[5]={"FILL FUEL","REPAIR HULL","BUY SHIP","BUY EQUIPMENT","SELL EQUIPMENT"};
@@ -129,7 +134,7 @@ static const palette_color_t palette_cinematic[4] = {
 static void apply_palette(void) {
     if(page==PAGE_MAP || (page>=PAGE_SHIP && page<=PAGE_GEAR_SELL_CONFIRM))
         set_bkg_palette(0,1,palette_navigator);
-    else if(page==PAGE_TITLE || page==PAGE_WARP)
+    else if(page==PAGE_TITLE || page==PAGE_WARP || page==PAGE_ENCOUNTER || page==PAGE_DESTROYED)
         set_bkg_palette(0,1,palette_cinematic);
     else set_bkg_palette(0,1,palette_classic);
 }
@@ -148,7 +153,7 @@ static void draw(void){
         if(saved_game_available){gotoxy(0,12);printf("A: Continue saved");}
         gotoxy(0,13);printf("SELECT: Set skills");
         gotoxy(0,14);printf("Still in development");
-        gotoxy(0,16);printf("No combat/quests yet");
+        gotoxy(0,16);printf("Combat alpha; quests TBD");
         return;
     }
     if(page==PAGE_SETUP){
@@ -166,6 +171,37 @@ static void draw(void){
         return;
     }
     header();
+    if(page==PAGE_ENCOUNTER){
+        const STEncounterSession *enc=&game.encounter.session;
+        uint8_t hostile=enc->hostile;
+        gotoxy(0,3);printf("SPACE ENCOUNTER");
+        gotoxy(0,4);
+        if(game.encounter.kind==ST_ENC_PIRATE)printf("PIRATE SHIP");
+        else if(game.encounter.kind==ST_ENC_POLICE)printf("POLICE PATROL");
+        else printf("TRADING VESSEL");
+        gotoxy(0,5);printf("%s",st_shiptypes[enc->opponent.ship.ship_type].name);
+        gotoxy(0,7);printf("Your hull: %u",(unsigned)game.hull);
+        gotoxy(0,8);printf("Enemy hull: %u",(unsigned)enc->opponent.ship.hull);
+        gotoxy(0,9);printf("Battle round: %u",(unsigned)enc->rounds);
+        gotoxy(0,11);printf("%s",enc->opponent_fleeing?"Opponent fleeing":(hostile?"Hostile contact":"Contact is neutral"));
+        if(enc_feedback==ST_ENC_OUTCOME_INVALID){
+            gotoxy(0,12);printf("ACTION UNAVAILABLE");
+        }
+        gotoxy(0,14);printf("A: %s",hostile?"ATTACK":"PASS");
+        gotoxy(0,15);printf("B: FLEE");
+        if(!hostile){gotoxy(0,16);printf("SELECT: ATTACK");}
+        gotoxy(0,17);printf("START: SAVE");
+        return;
+    }
+    if(page==PAGE_DESTROYED){
+        gotoxy(0,4);printf("SHIP DESTROYED");
+        gotoxy(0,6);printf("Day %u",(unsigned)game.days);
+        gotoxy(0,8);printf("A/B: TITLE");
+        gotoxy(0,10);printf("START: TITLE");
+        gotoxy(0,14);printf("New game? Use START");
+        gotoxy(0,15);printf("on the title screen.");
+        return;
+    }
     if(page==PAGE_HUB){
         gotoxy(0,3);printf("Credits: ");print_credits(game.credits);
         gotoxy(0,4);printf("Day %u Fuel %u/%u",(unsigned)game.days,(unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game));
@@ -316,7 +352,9 @@ static void press(uint8_t key){
         if(key & J_START)start_new();
         else if(key & J_SELECT){page=PAGE_SETUP;draw();}
         else if((key & J_A) && st_sram_load(&game)){
-            page=PAGE_HUB;good=0;menu_item=0;tab_sell=0;
+            page=game.game_over ? PAGE_DESTROYED :
+                (game.encounter.active ? PAGE_ENCOUNTER : PAGE_HUB);
+            good=0;menu_item=0;tab_sell=0;
             target=game.current;choose_target(1);draw();
         }
         return;
@@ -335,6 +373,28 @@ static void press(uint8_t key){
         }
         if((key & (J_A|J_START)) && setup_points_remaining()==0u){
             start_new();return;
+        }
+        draw();return;
+    }
+    if(page==PAGE_DESTROYED){
+        if(key & (J_A|J_B|J_START))page=PAGE_TITLE;
+        draw();return;
+    }
+    if(page==PAGE_ENCOUNTER){
+        if(key & J_START){
+            st_sram_save(&game);saved_game_available=1;
+            draw();return;
+        }
+        if(key & (J_A|J_B|J_SELECT)){
+            uint8_t act=(key & J_B) ? ST_ENC_ACTION_FLEE :
+                (key & J_SELECT) ? ST_ENC_ACTION_ATTACK :
+                (game.encounter.session.hostile ? ST_ENC_ACTION_ATTACK : ST_ENC_ACTION_IGNORE);
+            enc_feedback=st_game_encounter_action(&game,act);
+            if(enc_feedback!=ST_ENC_OUTCOME_INVALID){
+                st_sram_save(&game);saved_game_available=1;
+                if(game.game_over)page=PAGE_DESTROYED;
+                else page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
+            }
         }
         draw();return;
     }
@@ -380,8 +440,11 @@ static void press(uint8_t key){
         if(key & J_B)page=PAGE_MAP;
         if(key & J_A){
             uint8_t rc=st_game_travel(&game,target);
-            if(rc==ST_TRADE_OK){page=PAGE_HUB;good=0;
-                st_sram_save(&game);saved_game_available=1;}
+            if(rc==ST_TRADE_OK){
+                page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
+                enc_feedback=ST_ENC_OUTCOME_ADVANCED;good=0;
+                st_sram_save(&game);saved_game_available=1;
+            }
             else page=PAGE_MAP; /* failed travel leaves all state intact */
         }
     }else if(page==PAGE_SHIP){
@@ -443,7 +506,7 @@ static void press(uint8_t key){
     }
     draw();
 }
-void main(void){
+void st_main_loop(void) ST_MAIN_BANKED {
     DISPLAY_ON;
     saved_game_available=st_sram_has_save();
     draw();

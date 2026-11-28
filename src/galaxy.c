@@ -143,7 +143,7 @@ const char *const st_system_names[ST_SYSTEMS] = {
     "Zuul"
 };
 
-uint16_t st_random(STGalaxy *g, uint16_t max_exclusive) {
+uint16_t st_random(STGalaxy *g, uint16_t max_exclusive) ST_GALAXY_HOME {
     uint32_t x;
     if(!max_exclusive) return 0;
     x = g->rng_state;
@@ -154,7 +154,7 @@ uint16_t st_random(STGalaxy *g, uint16_t max_exclusive) {
     g->rng_state = x;
     return (uint16_t)((uint16_t)x % max_exclusive);
 }
-uint16_t st_squared_distance(const STSystem *a, const STSystem *b) {
+uint16_t st_squared_distance(const STSystem *a, const STSystem *b) ST_GALAXY_HOME {
     int16_t dx=(int16_t)a->x-(int16_t)b->x;
     int16_t dy=(int16_t)a->y-(int16_t)b->y;
     uint16_t x=(uint16_t)(dx<0?-dx:dx),y=(uint16_t)(dy<0?-dy:dy);
@@ -202,7 +202,7 @@ static void init_stock(STGalaxy *g, uint8_t index, uint8_t difficulty) {
         }
     }
 }
-uint8_t st_is_wormhole_route(const STGalaxy *g, uint8_t from, uint8_t to) {
+uint8_t st_is_wormhole_route(const STGalaxy *g, uint8_t from, uint8_t to) ST_GALAXY_HOME {
     uint8_t i;
     if(from>=ST_SYSTEMS || to>=ST_SYSTEMS) return 0;
     for(i=0;i<ST_WORMHOLES;i++){

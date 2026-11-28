@@ -37,10 +37,36 @@ jobs:
           LCC_PATH="$(find "$RUNNER_TEMP/gbdk" -type f -name lcc -print -quit)"
           test -n "$LCC_PATH" && test -x "$LCC_PATH"
           echo "GBDK_HOME=$(dirname "$(dirname "$LCC_PATH")")" >> "$GITHUB_ENV"
-      - name: Compile .gbc market preview
-        run: make
+      - name: Compile .gbc market preview (bank-overlap is fatal)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make 2>&1 | tee build/gbdk-link.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/gbdk-link.log; then
+            echo 'ROM bank overlap detected: refusing to publish broken ROM'
+            exit 1
+          fi
+      - name: Inspect linker section and WRAM footprint
+        shell: bash
+        run: |
+          find build -maxdepth 1 -type f \( -name '*.map' -o -name '*.noi' \) -printf '%f %s bytes\n' || true
+          if test -f build/starport-trader-preview.map; then
+            "$GBDK_HOME/bin/romusage" build/starport-trader-preview.map -sC -B -R
+            grep -Ein '(_DATA|_BSS|_STACK|_HOME|_CODE|_INITIALIZER)' build/starport-trader-preview.map | tail -45 || true
+          fi
       - name: Validate GBC header and checksum
         run: python3 scripts/validate_gbc_header.py build/starport-trader-preview.gbc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: starport-gbc-linker-debug
+          path: |
+            build/*.map
+            build/*.noi
+            build/*.sym
+            build/gbdk-link.log
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: starport-trader-incomplete-preview-gbc

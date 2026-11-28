@@ -9,6 +9,12 @@
 #ifndef STARPORT_ENCOUNTER_RULES_H
 #define STARPORT_ENCOUNTER_RULES_H
 #include <stdint.h>
+/* Banked LR35902 combat routines; empty annotation on native host tests. */
+#ifdef __SDCC
+#define ST_ENC_BANKED __banked
+#else
+#define ST_ENC_BANKED
+#endif
 #define ST_ENC_SLOTS 3
 #define ST_ENC_MAX_WEAPONS 4
 #define ST_ENC_SCARAB_TYPE 13
@@ -34,15 +40,15 @@ typedef struct {
     uint8_t hit,destroyed;
     uint16_t shield_damage,hull_damage;
 } STAttackResult;
-uint16_t st_enc_total_weapons(const int8_t ids[ST_ENC_SLOTS],int8_t min_id,int8_t max_id);
+uint16_t st_enc_total_weapons(const int8_t ids[ST_ENC_SLOTS],int8_t min_id,int8_t max_id) ST_ENC_BANKED;
 uint8_t st_enc_roll_kind(uint8_t die,uint8_t difficulty,uint8_t is_flea,uint8_t raided,
                          uint8_t pirate_strength,uint8_t police_strength,uint8_t trader_strength,
-                         int16_t police_record);
+                         int16_t police_record) ST_ENC_BANKED;
 STAttackResult st_enc_attack(const STEncounterShip *attacker, STEncounterShip *defender,
-                            STAttackRules rules, STEncounterRoll random_roll,void *rng_state);
+                            STAttackRules rules, STEncounterRoll random_roll,void *rng_state) ST_ENC_BANKED;
 uint8_t st_enc_player_escapes(uint8_t difficulty,uint8_t player_pilot,uint8_t opponent_pilot,
-                             uint16_t die7,uint16_t die_opponent);
+                             uint16_t die7,uint16_t die_opponent) ST_ENC_BANKED;
 uint8_t st_enc_opponent_escapes(uint8_t player_pilot,uint8_t opponent_pilot,
-                               uint16_t die_player,uint16_t die_opponent);
-uint16_t st_enc_bounty(uint32_t adjusted_enemy_ship_value);
+                               uint16_t die_player,uint16_t die_opponent) ST_ENC_BANKED;
+uint16_t st_enc_bounty(uint32_t adjusted_enemy_ship_value) ST_ENC_BANKED;
 #endif

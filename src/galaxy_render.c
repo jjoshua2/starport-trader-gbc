@@ -2,6 +2,9 @@
  * Tile art copyright (C) 2026 Starport Trader contributors.
  * Released under GPL-2.0-or-later with the game.
  */
+#ifdef __SDCC
+#pragma bank 3
+#endif
 #include <gb/gb.h>
 #include "galaxy_render.h"
 #include "map_projection.h"
@@ -24,7 +27,7 @@ static const uint8_t map_tiles[64]={
 static void mark(const STSystem *system,uint8_t tile){
     set_bkg_tile_xy(st_map_column(system),st_map_row(system),tile);
 }
-void st_draw_galaxy_map(const STGame *g,uint8_t selected){
+void st_draw_galaxy_map(const STGame *g,uint8_t selected) ST_RENDER_BANKED {
     uint8_t i;
     set_bkg_data(TILE_STAR_FAR,4u,map_tiles);
     /* Render distant stars first. Give reachable planets priority when

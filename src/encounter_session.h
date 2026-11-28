@@ -5,6 +5,11 @@
 #ifndef ST_ENCOUNTER_SESSION_H
 #define ST_ENCOUNTER_SESSION_H
 #include "opponent.h"
+#ifdef __SDCC
+#define ST_SESSION_BANKED __banked
+#else
+#define ST_SESSION_BANKED
+#endif
 
 #define ST_ENC_ACTION_IGNORE 0u
 #define ST_ENC_ACTION_FLEE 1u
@@ -37,7 +42,7 @@ typedef struct {
 uint8_t st_enc_session_start(STEncounterSession *session,
                              const STEncounterShip *player,
                              const STOpponentParams *params,
-                             STEncounterRoll roll, void *rng);
+                             STEncounterRoll roll, void *rng) ST_SESSION_BANKED;
 void st_enc_session_step(STEncounterSession *session, uint8_t action,
-                         STEncounterTurn *out, STEncounterRoll roll, void *rng);
+                         STEncounterTurn *out, STEncounterRoll roll, void *rng) ST_SESSION_BANKED;
 #endif

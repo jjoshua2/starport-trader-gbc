@@ -1,4 +1,4 @@
-/* Portable end-to-end tests for current Gnat-only economy/travel module. */
+/* Portable core trading/travel regression tests for the current alpha. */
 #include "game.h"
 #include <assert.h>
 #include <stdio.h>
@@ -49,7 +49,7 @@ int main(void){
     assert(game.fuel==oldfuel-st_rounded_distance(
        &game.galaxy.systems[game.current],
        &game.galaxy.systems[game.current]) + 1 || game.fuel<=14);
-    /* Original one-way ring: valid even with empty fuel, subject to 700 credit tax. */
+    /* Original one-way Gnat wormhole fee is 25 * 2 = 50 credits. */
     game.current=game.galaxy.wormholes[0];
     destination=game.galaxy.wormholes[1];
     oldfuel=0;game.fuel=oldfuel;game.credits=1000;
