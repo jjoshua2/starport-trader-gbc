@@ -1,24 +1,21 @@
 # Development status — November 28, 2026
 
-**Draft PR:** https://github.com/jjoshua2/starport-trader-gbc/pull/2
+Current implementation now includes the feature set added in **PR #3**: https://github.com/jjoshua2/starport-trader-gbc/pull/3. This is a developmental alpha, not the finished game.
 
-**Platform:** GBDK-2020 v4.6.0, Game Boy Color / ModRetro Chromatic target.
+## Working and verified in CI
+- Original 120 named systems, procedural galactic coordinates, six directional wormholes, system government/technology/resource conditions and market stocks.
+- Original 10 commodities and 17 governments with precisely two approved display renames, plus original **15 ship types**, **4 weapons**, **3 shields** and **6 gadgets**. GitHub Actions checks each numerical table against the Palm source.
+- Initial Gnat with original pulse laser, 1,000 credits, variable ship cargo holds/tank capacities/fuel costs, original initial ship type statistics and price spread adjusted by assumed commander trader skill.
+- Controller-operated spaceport, market/quantity dialog, route/warp, **shipyard with original ship prices/trade-ins**, refueling, hull repairs and equipment purchase/sale with technology and slot checks.
+- Redundant CRC-protected battery-backed 8 KB MBC5 SRAM, autosave, continue. Save format advanced to **v2** due changed ship state; older alpha saves are not migrated.
+- GCC and Clang tests for original numeric table parity, markets, 24 seeded 120-world galaxy generation, travel/fuel, 10 purchasable ship tiers, equipment limits, repair, cargo/credit economy, and v2 SRAM validation.
+- GBDK-2020 v4.6.0 ROM compilation and cartridge header validation, PyBoy emulator smoke tests for starting a galaxy, purchasing cargo, browsing shipyard and equipment, and restarting/loading a saved state.
 
-## Implemented in current alpha
-- Original 120 star-system names; procedure-based galaxy placement, six directional wormholes and system government/tech/resources.
-- Original 10 commodity types with the 2 authorized display renames and original numeric market values; stock generation and shifting planet statuses.
-- Gnat starting ship, 1,000 credits, basic trading and quantity dialog, fuel refills, galaxy travel and wormhole tax.
-- D-pad/A/B/START controller-first console screens for hub, market, quantity, map, warp and ship/fuel.
-- Two CRC-protected, versioned 8 KB MBC5 battery-backed cartridge SRAM save slots; autosave, title-screen Continue, fallback to previous intact slot after torn/corrupted write.
-- Initial palette differentiation: Classic markets, Navigator map/ship, Cinematic title/travel (NOT finished native Hybrid tiles/sprites).
-- CI: GCC/Clang market, galaxy (24 seeded full maps), cargo/travel and SRAM unit tests; source numeric comparison; GBDK ROM compilation and header checks; headless PyBoy ROM boot, menu navigation, purchase and SRAM-restart test.
+## Known gaps before v1 release
+- **No pirate/police/trader combat or encounters yet.**
+- The original quests, special missions/characters, encounter tables, commander setup, mercenary skills, realistic trader skill progression, ship/equipment transfer exceptions, loans/bank/insurance, high scores, endings and news remain incomplete.
+- Galaxy RNG uses a seeded xorshift rather than Palm SysRandom, so exact seed-by-seed behavior is not claimed.
+- Hybrid visual style is currently only simple native palettes + console text; finished 160×144 tile/sprite/ship/planet artwork is still outstanding.
+- Physical ModRetro Chromatic cartridge testing has not been performed.
 
-## Important compatibility limits
-- Procedural RNG deliberately uses xorshift32 in place of Palm SysRandom; seed-for-seed parity with Palm is **not** established.
-- Original quest/event placement, encounter rolls, combat, ships/gear, crew/skills, financial features, high scores, endings and special news are **not implemented**.
-- Full GBC pixel art and real hardware testing are **not implemented/verified**.
-- The original market calculation is mostly preserved; buy/sell skill modifiers, original news, and encounters require porting.
-- SRAM format is alpha-only; version must be bumped and migration considered when the game state structure changes.
-- Passing CI confirms specified cases, not complete full-game parity.
-
-Keep #1 open until the release checklist is satisfied.
+The active tracking issue #1 stays open. A green CI build demonstrates the tested alpha, **not** full original game parity.
