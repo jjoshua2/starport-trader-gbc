@@ -156,16 +156,26 @@ uint16_t st_random(STGalaxy *g, uint16_t max_exclusive) {
 uint16_t st_squared_distance(const STSystem *a, const STSystem *b) {
     int16_t dx=(int16_t)a->x-(int16_t)b->x;
     int16_t dy=(int16_t)a->y-(int16_t)b->y;
-    return (uint16_t)((uint32_t)(dx * (int32_t)dx) + (uint32_t)(dy * (int32_t)dy));
+    uint16_t x=(uint16_t)(dx<0?-dx:dx),y=(uint16_t)(dy<0?-dy:dy);
+    /* 150^2 + 110^2 = 34600: an unsigned 16-bit square/sum is sufficient.
+     * Avoid painfully slow 32-bit multiplies on LR35902.
+     */
+    return (uint16_t)(x*x+y*y);
 }
 uint8_t st_rounded_distance(const STSystem *a, const STSystem *b) {
     uint16_t sq=st_squared_distance(a,b);
-    uint16_t hi=0,lo;
-    while((uint32_t)hi*hi < sq) ++hi;
-    if(hi==0) return 0;
-    lo=hi-1u;
-    if((uint32_t)hi*hi - sq > sq - (uint32_t)lo*lo) return (uint8_t)lo;
-    return (uint8_t)hi;
+    uint16_t lo=0,hi=187u,mid,square;
+    /* 8 iterations vs up to 186 linear sqrt iterations on Game Boy. */
+    while(lo<=hi) {
+        mid=(uint16_t)((lo+hi)>>1);
+        square=(uint16_t)(mid*mid);
+        if(square==sq)return (uint8_t)mid;
+        if(square<sq)lo=(uint16_t)(mid+1u);
+        else {if(!mid)break; hi=(uint16_t)(mid-1u);}
+    }
+    if(lo==0)return 0;
+    if((uint16_t)(lo*lo-sq) > (uint16_t)(sq-hi*hi))return (uint8_t)hi;
+    return (uint8_t)lo;
 }
 static uint8_t allowed(const STGalaxy *g, uint8_t index, uint8_t good){
     const STWorldMarket *w=&g->systems[index].market;
@@ -206,7 +216,7 @@ uint8_t st_reachable_count(const STGalaxy *g, uint8_t index, uint8_t tank){
     for(i=0;i<ST_SYSTEMS;i++){
         if(i==index)continue;
         if(st_is_wormhole_route(g,index,i) ||
-           st_rounded_distance(&g->systems[index],&g->systems[i])<=tank)
+           st_squared_distance(&g->systems[index],&g->systems[i]) <= (uint16_t)tank*tank)
            ++count;
     }
     return count;
