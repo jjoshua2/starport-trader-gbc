@@ -19,7 +19,7 @@ typedef struct {
     STEncounterShip ship;
     int8_t gadget[ST_SLOTS];
     uint16_t cargo[ST_GOODS];
-    uint8_t fuel, crew_count, trader;
+    uint8_t kind, fuel, crew_count, trader;
 } STOpponent;
 
 /* Returns 0 for invalid parameters/impossible ship selection, 1 on success.

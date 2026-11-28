@@ -246,9 +246,9 @@ uint16_t st_enc_opponent_bounty(const STOpponent *p){
     uint8_t i;
     uint32_t price=st_shiptypes[p->ship.ship_type].price;
     for(i=0;i<ST_SLOTS;i++){
-        if(p->ship.weapon[i]>=0 && p->ship.weapon[i]<ST_WEAPONS)
+        if(p->ship.weapon[i]>=0 && (uint8_t)p->ship.weapon[i]<ST_WEAPONS)
             price+=st_weapons[(uint8_t)p->ship.weapon[i]].price;
-        if(p->ship.shield[i]>=0 && p->ship.shield[i]<ST_SHIELDS)
+        if(p->ship.shield[i]>=0 && (uint8_t)p->ship.shield[i]<ST_SHIELDS)
             price+=st_shields[(uint8_t)p->ship.shield[i]].price;
     }
     /* Original EnemyShipPrice multiplies by 2*pilot+engineer+3*fighter / 60. */
