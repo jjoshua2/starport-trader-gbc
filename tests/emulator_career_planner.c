@@ -11,7 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 
-static int write_preview_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES]) {
+static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES]) {
     STGame game;
     STHighScores scores;
     if (!st_game_new(&game, 83837UL, 2u)) {
@@ -35,6 +35,14 @@ static int write_preview_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK
         }
         game.services.crew_roles = (uint8_t)(1u << ST_SKILL_PILOT);
         st_crew_refresh(&game);
+    } else if (!strcmp(type, "--market-unquoted-good")) {
+        /* Arrive at a low-tech port carrying one quoted and one unquoted good. */
+        game.galaxy.systems[game.current].market.tech = st_goods[ST_GOOD_ROBOTS].tech_usage - 1u;
+        st_game_quotes(&game);
+        game.cargo[ST_GOOD_WATER] = 1u;
+        game.cargo[ST_GOOD_ROBOTS] = 1u;
+        game.cost_basis[ST_GOOD_WATER] = st_goods[ST_GOOD_WATER].low_tech_price;
+        game.cost_basis[ST_GOOD_ROBOTS] = st_goods[ST_GOOD_ROBOTS].low_tech_price;
     } else {
         fputs("Unknown career fixture\n", stderr);
         return 1;
@@ -55,7 +63,7 @@ int main(int argc, char *argv[]) {
         return 1;
     }
     if (argc == 2)
-        return write_preview_fixture(argv[1], sram);
+        return write_fixture(argv[1], sram);
     if (argc != 1 || fread(sram, 1, sizeof(sram), stdin) != sizeof(sram) ||
         !st_save_load_slots(&game, sram)) {
         fputs("Could not load the cartridge snapshot with the packed Game Boy layout\n", stderr);

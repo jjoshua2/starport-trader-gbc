@@ -144,15 +144,15 @@ static void draw_rankings(void){
 }
 
 static uint8_t max_trade_quantity(void){
+    uint16_t price=tab_sell ? game.sell_price[good] : game.buy_price[good];
     uint16_t n;
+    if(!price)return 0;
     if(tab_sell){
         n=game.cargo[good];
     }else{
-        uint16_t price=game.buy_price[good];
         n=game.galaxy.systems[game.current].stock[good];
         if(n>st_game_cargo_bays(&game)-st_game_hold(&game))
            n=st_game_cargo_bays(&game)-st_game_hold(&game);
-        if(!price)return 0;
         if(n>game.credits/price)n=(uint16_t)(game.credits/price);
     }
     return (uint8_t)(n>75u?75u:n);
@@ -434,11 +434,12 @@ static void draw(void){
         gotoxy(0,16);printf("A: OPEN SEL: REPORT");
         gotoxy(0,17);printf("START: SAVE");
     }else if(page==PAGE_MARKET){
+        uint16_t price=tab_sell ? game.sell_price[good] : game.buy_price[good];
         gotoxy(0,2);printf("%s  Cr:",tab_sell?"SELL":"BUY");print_credits(game.credits);
         st_draw_market_prices(&game,good,tab_sell);
         gotoxy(0,14);printf("%s",st_goods[good].name);
         gotoxy(0,15);printf("LEFT/RIGHT Buy/Sell");
-        gotoxy(0,16);printf("A: Quantity");
+        gotoxy(0,16);printf("%s",price ? "A: Quantity" : "No local quote");
         gotoxy(0,17);printf("B: Back");
     }else if(page==PAGE_TRADE){
         uint8_t maxq=max_trade_quantity();
