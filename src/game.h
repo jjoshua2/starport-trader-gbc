@@ -29,11 +29,19 @@ typedef struct {
     uint16_t days;
     uint8_t current, fuel, difficulty;
     uint8_t ship_type, trader_skill;
+    uint8_t commander_pilot,commander_fighter,commander_trader,commander_engineer;
     uint16_t hull;
     int8_t weapon[ST_SLOTS], shield[ST_SLOTS], gadget[ST_SLOTS];
     uint16_t shield_strength[ST_SLOTS];
     int16_t police_score;
 } STGame;
+#define ST_SKILL_PILOT 0u
+#define ST_SKILL_FIGHTER 1u
+#define ST_SKILL_TRADER 2u
+#define ST_SKILL_ENGINEER 3u
+uint8_t st_game_effective_skill(const STGame *g,uint8_t skill);
+uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
+                              uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer);
 uint8_t st_game_new(STGame *g, uint32_t seed, uint8_t difficulty);
 void st_game_quotes(STGame *g);
 uint8_t st_game_buy(STGame *g, uint8_t good, uint16_t amount);

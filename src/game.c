@@ -40,16 +40,43 @@ void st_game_quotes(STGame *g){
         }
     }
 }
+uint8_t st_game_effective_skill(const STGame *g,uint8_t skill){
+    uint8_t base=1u;
+    if(!g)return 1u;
+    if(skill==ST_SKILL_PILOT)base=g->commander_pilot;
+    else if(skill==ST_SKILL_FIGHTER)base=g->commander_fighter;
+    else if(skill==ST_SKILL_TRADER)base=g->commander_trader;
+    else if(skill==ST_SKILL_ENGINEER)base=g->commander_engineer;
+    else return 1u;
+    /* Space Trader 1.2.2 Skill.c AdaptDifficulty: +1 on Beginner/Easy,
+     * -1 (but minimum 1) on Impossible, unchanged on Normal/Hard.
+     */
+    if(g->difficulty<=1u)return (uint8_t)(base+1u);
+    if(g->difficulty==4u)return base>1u?(uint8_t)(base-1u):1u;
+    return base;
+}
 uint8_t st_game_new(STGame *g,uint32_t seed,uint8_t difficulty){
+    return st_game_new_commander(g,seed,difficulty,5u,5u,5u,5u);
+}
+uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
+                              uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer){
     uint8_t start;
     if(!g || difficulty>=ST_DIFFICULTIES)return 0;
+    if(pilot<1u || pilot>10u || fighter<1u || fighter>10u ||
+       trader<1u || trader>10u || engineer<1u || engineer>10u ||
+       (uint16_t)pilot+fighter+trader+engineer!=20u)return 0;
     memset(g,0,sizeof(*g));
     if(!st_generate_galaxy(&g->galaxy,seed,difficulty))return 0;
     start=st_find_start(&g->galaxy);
     if(start>=ST_SYSTEMS)return 0;
     g->current=start;g->credits=1000UL;
     g->ship_type=ST_SHIP_GNAT;
-    g->trader_skill=(difficulty<2u?4u:(difficulty==4u?2u:3u));
+    g->difficulty=difficulty;
+    g->commander_pilot=pilot;
+    g->commander_fighter=fighter;
+    g->commander_trader=trader;
+    g->commander_engineer=engineer;
+    g->trader_skill=st_game_effective_skill(g,ST_SKILL_TRADER);
     g->fuel=st_game_fuel_tanks(g);
     g->hull=st_shiptypes[g->ship_type].hull_strength;
     {uint8_t k;
