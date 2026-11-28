@@ -46,3 +46,18 @@ jobs:
           name: starport-trader-incomplete-preview-gbc
           path: build/starport-trader-preview.gbc
           if-no-files-found: error
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install headless Game Boy Color emulator
+        run: python -m pip install 'pyboy==2.9.0' pillow
+      - name: Boot ROM, operate menus and test battery-SRAM restart
+        timeout-minutes: 8
+        run: python scripts/emulator_smoke.py build/starport-trader-preview.gbc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: starport-trader-emulator-screenshots
+          path: build/smoke/*.png
+          if-no-files-found: ignore
+
