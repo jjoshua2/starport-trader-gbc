@@ -20,12 +20,24 @@ void st_game_quotes(STGame *g){
         price=st_price_after_event(i,market,
               st_random(&g->galaxy,(uint16_t)st_goods[i].variance),
               st_random(&g->galaxy,(uint16_t)st_goods[i].variance));
-        /* Port preview: original st_RecalculateBuyPrices/trader skill not yet applied.
-         * Buy and sell use this same market quote unless criminal reputation
-         * imposes the original 10% selling penalty.
+        /* Port of original RecalculateBuyPrices: sellers receive the raw
+         * quote (minus the criminal penalty), while purchasing costs
+         * 1..12% more depending on the trader skill and production tech.
          */
-        g->buy_price[i]=(uint16_t)price;
-        g->sell_price[i]=(uint16_t)st_sell_price(price,g->police_score < -5);
+        {
+            int32_t sell=st_sell_price(price,g->police_score < -5);
+            int32_t buy=g->police_score < -5 ? (sell*100L)/90L : sell;
+            g->sell_price[i]=(uint16_t)sell;
+            if(market.tech<st_goods[i].tech_production ||
+               (i==ST_GOOD_CRYSTALS && !st_politics[market.politics].crystals_ok) ||
+               (i==ST_GOOD_BLASTERS && !st_politics[market.politics].blasters_ok)){
+                g->buy_price[i]=0;
+            }else{
+                buy=(buy*(int32_t)(113u-g->trader_skill))/100L;
+                if(buy<=sell)buy=sell+1L;
+                g->buy_price[i]=(uint16_t)buy;
+            }
+        }
     }
 }
 uint8_t st_game_new(STGame *g,uint32_t seed,uint8_t difficulty){
@@ -52,7 +64,7 @@ uint8_t st_game_new(STGame *g,uint32_t seed,uint8_t difficulty){
 }
 uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount){
     STSystem *sys;
-    uint16_t space,avail,possible,qty,price;
+    uint16_t space,avail,qty,price;
     if(good>=ST_GOODS || !amount)return ST_TRADE_NONE;
     sys=&g->galaxy.systems[g->current];price=g->buy_price[good];
     if(!price || !sys->stock[good])return ST_TRADE_NONE;
@@ -60,11 +72,11 @@ uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount){
     if(!space)return ST_TRADE_NO_SPACE;
     if(g->credits<(uint32_t)price)return ST_TRADE_NO_FUNDS;
     avail=sys->stock[good];
-    possible=(uint16_t)(g->credits / price);
     qty=amount;
     if(qty>avail)qty=avail;
     if(qty>space)qty=space;
-    if(qty>possible)qty=possible;
+    /* Never narrow the huge-credit quotient to 16 bits before clamping. */
+    if(g->credits/price < qty)qty=(uint16_t)(g->credits/price);
     if(!qty)return ST_TRADE_NO_FUNDS;
     g->credits-=(uint32_t)qty*price;
     g->cost_basis[good]+=(uint32_t)qty*price;
