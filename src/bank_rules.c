@@ -4,11 +4,14 @@
  * Pieter Spronck (C) 2000-2005, GPL-2.0-or-later.
  * This is pure backend logic, not yet connected to game state/UI.
  */
+#ifdef __SDCC
+#pragma bank 1
+#endif
 #include "bank_rules.h"
 #include <stdint.h>
 
 static uint32_t min_u32(uint32_t a,uint32_t b){return a<b?a:b;}
-uint32_t st_bank_max_loan(int32_t worth,int16_t police_record){
+uint32_t st_bank_max_loan(int32_t worth,int16_t police_record) ST_BANK_BANKED {
     int32_t loan;
     if(police_record<ST_BANK_CLEAN_RECORD)return 500u;
     /* Original exactly: ((worth / 10) / 500) * 500, min 1k, max 25k. */
@@ -17,13 +20,13 @@ uint32_t st_bank_max_loan(int32_t worth,int16_t police_record){
     if(loan>25000L)loan=25000L;
     return (uint32_t)loan;
 }
-uint32_t st_bank_available_loan(const STBank *b,int32_t worth){
+uint32_t st_bank_available_loan(const STBank *b,int32_t worth) ST_BANK_BANKED {
     uint32_t max;
     if(!b)return 0;
     max=st_bank_max_loan(worth,b->police_record);
     return b->debt<max?max-b->debt:0;
 }
-uint32_t st_bank_borrow(STBank *b,int32_t worth,uint32_t requested){
+uint32_t st_bank_borrow(STBank *b,int32_t worth,uint32_t requested) ST_BANK_BANKED {
     uint32_t amount;
     if(!b || !requested)return 0;
     amount=min_u32(requested,st_bank_available_loan(b,worth));
@@ -32,7 +35,7 @@ uint32_t st_bank_borrow(STBank *b,int32_t worth,uint32_t requested){
     b->credits+=amount;b->debt+=amount;
     return amount;
 }
-uint32_t st_bank_repay(STBank *b,uint32_t requested){
+uint32_t st_bank_repay(STBank *b,uint32_t requested) ST_BANK_BANKED {
     uint32_t amount;
     if(!b || !requested)return 0;
     amount=min_u32(requested,b->debt);
@@ -40,7 +43,7 @@ uint32_t st_bank_repay(STBank *b,uint32_t requested){
     b->credits-=amount;b->debt-=amount;
     return amount;
 }
-uint32_t st_bank_interest(STBank *b){
+uint32_t st_bank_interest(STBank *b) ST_BANK_BANKED {
     uint32_t interest;
     if(!b || !b->debt)return 0;
     interest=b->debt/10u;
@@ -53,7 +56,7 @@ uint32_t st_bank_interest(STBank *b){
     }
     return interest;
 }
-uint32_t st_bank_insurance_daily(const STBank *b,int32_t ship_value){
+uint32_t st_bank_insurance_daily(const STBank *b,int32_t ship_value) ST_BANK_BANKED {
     int32_t premium;
     uint16_t discount;
     if(!b || !b->insurance)return 0u;
@@ -66,7 +69,7 @@ uint32_t st_bank_insurance_daily(const STBank *b,int32_t ship_value){
     premium=(premium*(100L-(int32_t)discount))/100L;
     return premium<1 ? 1u:(uint32_t)premium;
 }
-uint8_t st_bank_set_insurance(STBank *b,uint8_t enable){
+uint8_t st_bank_set_insurance(STBank *b,uint8_t enable) ST_BANK_BANKED {
     if(!b)return ST_BANK_NOT_ALLOWED;
     if(enable){
         if(!b->escape_pod)return ST_BANK_NOT_ALLOWED;
@@ -78,7 +81,7 @@ uint8_t st_bank_set_insurance(STBank *b,uint8_t enable){
     return ST_BANK_OK;
 }
 uint8_t st_bank_charge_travel(STBank *b,int32_t ship_value,
-                              uint32_t mercenary_fee,uint32_t wormhole_tax){
+                              uint32_t mercenary_fee,uint32_t wormhole_tax) ST_BANK_BANKED {
     uint32_t premium,cost;
     if(!b)return ST_BANK_NOT_ALLOWED;
     if(b->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL)return ST_BANK_NOT_ALLOWED;
@@ -94,7 +97,7 @@ uint8_t st_bank_charge_travel(STBank *b,int32_t ship_value,
     return ST_BANK_OK;
 }
 uint32_t st_bank_to_spend(const STBank *b,uint8_t reserve_money,
-                           uint32_t mercenary_fee,int32_t ship_value){
+                           uint32_t mercenary_fee,int32_t ship_value) ST_BANK_BANKED {
     uint32_t hold;
     if(!b)return 0;
     if(!reserve_money)return b->credits;
@@ -103,9 +106,9 @@ uint32_t st_bank_to_spend(const STBank *b,uint8_t reserve_money,
     hold+=mercenary_fee;
     return b->credits>hold?b->credits-hold:0;
 }
-uint8_t st_bank_warn_debt(const STBank *b){
+uint8_t st_bank_warn_debt(const STBank *b) ST_BANK_BANKED {
     return b && b->debt>=ST_BANK_DEBT_WARNING;
 }
-uint8_t st_bank_remind_loan(const STBank *b,uint16_t days,uint8_t reminders_on){
+uint8_t st_bank_remind_loan(const STBank *b,uint16_t days,uint8_t reminders_on) ST_BANK_BANKED {
     return b && reminders_on && b->debt>0 && days%5u==0;
 }

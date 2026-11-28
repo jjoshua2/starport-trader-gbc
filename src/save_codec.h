@@ -9,7 +9,7 @@
 #else
 #define ST_SAVE_BANKED
 #endif
-#define ST_SAVE_VERSION 4u
+#define ST_SAVE_VERSION 5u
 #define ST_SAVE_HEADER_BYTES 16u
 #define ST_SAVE_SLOT_BYTES (ST_SAVE_HEADER_BYTES + sizeof(STGame))
 #define ST_SAVE_RAM_BANK_BYTES 8192u

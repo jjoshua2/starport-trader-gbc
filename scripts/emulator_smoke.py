@@ -87,6 +87,18 @@ press(p,"b",settle=120)
 back=img(p,"05-hub.png")
 assert changed(market,back), "B did not return to hub"
 assert changed(hub,back), "A completed purchase must alter hub credits/cargo"
+# Visit bank via UP wrapping from Market (first option) to Bank (fourth).
+press(p,"up",settle=80)
+press(p,"a",settle=160)
+bank=img(p,"05bank-before.png")
+assert changed(back,bank), "The spaceport bank screen did not open"
+press(p,"a",settle=200)
+borrowed=img(p,"05bank-borrowed.png")
+assert changed(bank,borrowed), "Borrowing 500 credits did not update cash/debt"
+press(p,"b",settle=100)
+press(p,"down",settle=100)  # Bank -> Market wraps to first option
+back=img(p,"05-hub.png")
+print("PASS: controller bank borrows credits and updates debt",flush=True)
 # Navigate to the second spaceport option: pixel-art 120-world galaxy.
 press(p,"down",settle=80)
 press(p,"a",settle=240)

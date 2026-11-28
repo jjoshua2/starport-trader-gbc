@@ -18,7 +18,7 @@
 #include "galaxy_render.h"
 #include "map_projection.h"
 
-enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP, PAGE_ENCOUNTER, PAGE_DESTROYED };
+enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP, PAGE_ENCOUNTER, PAGE_DESTROYED, PAGE_BANK };
 static STGame game;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1,last_keys=0;
 static uint32_t ticks=1UL;
@@ -33,8 +33,9 @@ static uint8_t setup_points_remaining(void){
 }
 static uint8_t saved_game_available=0;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
+static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static uint8_t ship_menu=0,chosen_ship=2,gear_category=0,gear_item=0,gear_slot=0,ship_feedback=255;
-static const char *const menu_names[3]={"MARKET","GALAXY MAP","SHIPYARD"};
+static const char *const menu_names[4]={"MARKET","GALAXY MAP","SHIPYARD","BANK"};
 static const char *const ship_actions[5]={"FILL FUEL","REPAIR HULL","BUY SHIP","BUY EQUIPMENT","SELL EQUIPMENT"};
 static const char *const gear_categories[3]={"LASERS","SHIELDS","GADGETS"};
 static uint8_t item_count(void){
@@ -202,12 +203,27 @@ static void draw(void){
         gotoxy(0,15);printf("on the title screen.");
         return;
     }
-    if(page==PAGE_HUB){
+    if(page==PAGE_BANK){
+        gotoxy(0,3);printf("GALACTIC BANK");
+        gotoxy(0,5);printf("Credits: ");print_credits(game.credits);
+        gotoxy(0,6);printf("Debt: ");print_credits(game.debt);
+        gotoxy(0,8);printf("Loan available:");
+        gotoxy(0,9);print_credits(st_game_available_loan(&game));
+        gotoxy(0,11);printf("Debt: 10%% / warp");
+        gotoxy(0,12);
+        if(bank_feedback==1u)printf("Loan received");
+        if(bank_feedback==2u)printf("Debt repaid");
+        if(bank_feedback==3u)printf("NO FUNDS / LIMIT");
+        gotoxy(0,14);printf("A: BORROW 500");
+        gotoxy(0,15);printf("SELECT: PAY 500");
+        gotoxy(0,16);printf("B: BACK");
+        gotoxy(0,17);printf("START: SAVE");
+    }else if(page==PAGE_HUB){
         gotoxy(0,3);printf("Credits: ");print_credits(game.credits);
         gotoxy(0,4);printf("Day %u Fuel %u/%u",(unsigned)game.days,(unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game));
         gotoxy(0,5);printf("%s %u/%u bays",st_shiptypes[game.ship_type].name,(unsigned)st_game_hold(&game),(unsigned)st_game_cargo_bays(&game));
-        for(i=0;i<3;i++){
-           gotoxy(0,(uint8_t)(8+i*2));
+        for(i=0;i<4;i++){
+           gotoxy(0,(uint8_t)(7+i*2));
            printf("%c %s",i==menu_item?'>':' ',menu_names[i]);
         }
         gotoxy(0,16);printf("A: SELECT");
@@ -267,6 +283,9 @@ static void draw(void){
         gotoxy(0,10);printf("Fuel: %u/%u",(unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game));
         if(wormhole){gotoxy(0,11);printf("Wormhole: %u cr",(unsigned)(25u*st_game_fuel_cost(&game)));}
         else {gotoxy(0,11);printf("Fuel cost: %u",(unsigned)dist);}
+        gotoxy(0,13);
+        if(warp_error==ST_TRAVEL_DEBT_LIMIT)printf("DEBT LIMIT: NO WARP");
+        else if(warp_error!=ST_TRADE_OK)printf("TRAVEL UNAVAILABLE");
         gotoxy(0,14);printf("Confirm voyage?");
         gotoxy(0,16);printf("A: WARP B: BACK");
     }else if(page==PAGE_SHIP){
@@ -402,11 +421,22 @@ static void press(uint8_t key){
         page=PAGE_HUB;draw();return;
     }
     if(page==PAGE_HUB){
-        if(key & J_UP)menu_item=menu_item?menu_item-1:2;
-        if(key & J_DOWN)menu_item=(uint8_t)((menu_item+1u)%3u);
+        if(key & J_UP)menu_item=menu_item?menu_item-1:3;
+        if(key & J_DOWN)menu_item=(uint8_t)((menu_item+1u)%4u);
         if(key & J_A){
-            page=menu_item==0?PAGE_MARKET:(menu_item==1?PAGE_MAP:PAGE_SHIP);
+            page=menu_item==0?PAGE_MARKET:
+                 (menu_item==1?PAGE_MAP:(menu_item==2?PAGE_SHIP:PAGE_BANK));
             if(page==PAGE_MAP){target=game.current;choose_target(1);}
+            if(page==PAGE_BANK)bank_feedback=0u;
+        }
+    }else if(page==PAGE_BANK){
+        if(key & J_B)page=PAGE_HUB;
+        else if(key & (J_A|J_SELECT)){
+            uint32_t amount=0;
+            if(key & J_A)amount=st_game_borrow(&game,500u);
+            else amount=st_game_repay(&game,500u);
+            bank_feedback=amount ? (key & J_A ? 1u : 2u) : 3u;
+            if(amount){st_sram_save(&game);saved_game_available=1;}
         }
     }else if(page==PAGE_MARKET){
         if(key & J_UP)good=good?good-1:ST_GOODS-1;
@@ -435,7 +465,9 @@ static void press(uint8_t key){
         if(key & J_UP)choose_target(0);
         if(key & J_DOWN)choose_target(1);
         if(key & J_B)page=PAGE_HUB;
-        if((key & J_A) && route_target(game.current,target))page=PAGE_WARP;
+        if((key & J_A) && route_target(game.current,target)){
+            warp_error=ST_TRADE_OK;page=PAGE_WARP;
+        }
     }else if(page==PAGE_WARP){
         if(key & J_B)page=PAGE_MAP;
         if(key & J_A){
@@ -445,6 +477,7 @@ static void press(uint8_t key){
                 enc_feedback=ST_ENC_OUTCOME_ADVANCED;good=0;
                 st_sram_save(&game);saved_game_available=1;
             }
+            else if(rc==ST_TRAVEL_DEBT_LIMIT){warp_error=rc;page=PAGE_WARP;}
             else page=PAGE_MAP; /* failed travel leaves all state intact */
         }
     }else if(page==PAGE_SHIP){
