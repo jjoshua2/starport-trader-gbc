@@ -4,7 +4,7 @@
 
 Work-in-progress Game Boy Color / ModRetro Chromatic adaptation of Pieter Spronck's Palm OS **Space Trader 1.2.2**.
 
-**Current status:** incomplete **120-system Gnat trading/travel alpha** ROM, not a complete port. CI compiles it with GBDK-2020 v4.6.0, verifies the ROM header, runs GCC/Clang host C unit tests with 7,840 market-rule cases plus galaxy, cargo, travel and save tests, compares source numeric market data, and boots the ROM in a Game Boy Color emulator (including save/restart). [CI runs](https://github.com/jjoshua2/starport-trader-gbc/actions).
+**Current status:** incomplete **120-system trading/travel/shipyard alpha** ROM, not a complete port. CI compiles it with GBDK-2020 v4.6.0, verifies the ROM header, runs GCC/Clang host C unit tests with 7,840 market-rule cases plus galaxy, cargo, shipyard, equipment, trader-spread and save tests, compares source numeric market data, and boots the ROM in a Game Boy Color emulator (including save/restart). [CI runs](https://github.com/jjoshua2/starport-trader-gbc/actions).
 
 **V1 direction:** preserve the 120-system galaxy, original economy, five difficulties, pirates, police, ships, missions, news, combat and endings. Rename only Firearms to Blasters and Narcotics to Alien Crystals; Furs stays. No new goods or market hints until playtesting. Choose Hybrid graphics: Classic markets, Navigator maps, Cinematic spaceports.
 
@@ -17,4 +17,10 @@ See [v1 scope](docs/SPEC_V1.md), [release checklist](docs/RELEASE_CHECKLIST.md),
 
 ## In-progress alpha controls
 
-START creates a seeded galaxy. D-pad selects a hub option, commodity or reachable destination. A confirms and B goes back. In the market use LEFT/RIGHT to switch buying/selling, then A to set a quantity. In Galaxy Map, UP/DOWN cycle through fuel-range worlds and A confirms a warp. Ship menu A buys fuel. **Combat, quests, full shipyard, and actual Hybrid art are not implemented yet.** Versioned redundant battery-backed SRAM saves, autosave and Continue are available in this alpha, with emulator restart tests.
+START creates a seeded galaxy. D-pad selects a hub option, commodity or reachable destination. A confirms and B goes back. In the market use LEFT/RIGHT to switch buying/selling, then A to set a quantity. In Galaxy Map, UP/DOWN cycle through fuel-range worlds and A confirms a warp. Ship menu A buys fuel. **Combat, quests, special ship transfers, advanced financial systems and actual Hybrid art are not implemented yet.** Versioned redundant battery-backed SRAM saves, autosave and Continue are available in this alpha, with emulator restart tests.
+
+## Alpha shipyard controls
+
+Open **SHIPYARD** from the spaceport. D-pad UP/DOWN chooses fuel, repairs, ship buying, equipment buying and equipment selling; A enters, B backs out. A two-stage confirmation protects ship purchases and equipment changes. The catalog contains all original 15 ships (10 purchasable), four lasers (three normally purchasable), three shields (two normally purchasable), and six gadgets (five normally purchasable). Planet technology, original ship-specific cargo bays/fuel cost/tanks and slot limits are enforced. Trade-in pricing reflects ship condition, fuel, equipment and purchased cargo cost basis. Commander skill selection, rare equipment transfer, crew and passenger rules are still pending.
+
+**Save compatibility:** This alpha expands the saved game state and increments its SRAM save format from version 1 to version 2. **Old alpha saves cannot be loaded** by this build. Do not distribute this as a final stable save format. The original Gnat fuel cost is **2 credits per unit**; the 28 in the original ship table is its occurrence frequency (a previous alpha had confused these). Its wormhole tax is therefore 50 credits.

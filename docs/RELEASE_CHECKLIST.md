@@ -5,7 +5,9 @@
 - [x] Extracted market arithmetic and 7,840-case regression checks
 - [x] GCC, Clang, source-data comparison and GBDK preview build CI
 - [ ] Full original 120-system galaxy, encounter-based travel, fuel, wormholes (basic galaxy/fuel/wormhole navigation now works; full parity pending)
-- [ ] Original full cargo, ship, equipment, banking and insurance
+- [x] Original 15 ship and 13 weapon/shield/gadget numeric records checked against Palm source
+- [x] Alpha shipyard: 10 purchasable ships, original fuel price and capacity, cargo/equipment slots, repairs, trade-ins, gear shop
+- [ ] Original complete cargo/equipment/crew/rare transfers, banking and insurance
 - [ ] Pirates, police, traders, combat and encounters
 - [ ] All missions, news, special events, scoring and endings
 - [ ] Native Game Boy Color Hybrid tile/sprite art and full original screen set (controller-driven alpha menus and screen palettes now compile)
@@ -15,4 +17,4 @@
 - [ ] End-to-end full-game emulator tests and real Chromatic verification
 - [ ] GPL credits and first baseline release tag
 
-Current ROM is incomplete.
+Current ROM is incomplete. PR #3 expands shipyard mechanics and bumps SRAM saves to v2 (older alpha saves cannot be read).

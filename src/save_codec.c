@@ -61,8 +61,19 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram){
     for(i=0;i<sizeof(STGame);i++)
         dst[i]=slot[(uint16_t)(ST_SAVE_HEADER_BYTES+i)];
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
-       g->fuel>ST_GNAT_FUEL_TANK || g->credits>ST_MAX_CREDITS ||
-       st_game_hold(g)>ST_GNAT_CARGO_BAYS)return 0;
+       g->ship_type>=ST_BUYABLE_SHIPS ||
+       g->trader_skill<1u || g->trader_skill>12u ||
+       g->fuel>st_game_fuel_tanks(g) ||
+       g->hull>st_shiptypes[g->ship_type].hull_strength ||
+       g->credits>ST_MAX_CREDITS ||
+       st_game_hold(g)>st_game_cargo_bays(g))return 0;
+    {uint8_t i;
+     for(i=0;i<ST_SLOTS;i++){
+         if(g->weapon[i]<-1 || g->weapon[i]>=(int)ST_WEAPONS ||
+            g->shield[i]<-1 || g->shield[i]>=(int)ST_SHIELDS ||
+            g->gadget[i]<-1 || g->gadget[i]>=(int)ST_GADGETS)return 0;
+     }
+    }
     return 1;
 }
 static void slot_write(volatile uint8_t *s,const STGame *g,uint32_t seq){

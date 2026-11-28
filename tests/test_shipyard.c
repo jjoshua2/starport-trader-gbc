@@ -1,0 +1,89 @@
+/* Original Space Trader shipyard / equipment regression tests.
+ * Original economic constants (C) Pieter Spronck, GPL-2.0-or-later.
+ */
+#include "game.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+static STGame g;
+
+static void fresh(void){
+    assert(st_game_new(&g,0x22446688UL,2));
+    g.galaxy.systems[g.current].market.tech=7;
+    g.credits=500000UL;
+}
+int main(void){
+    uint8_t i;
+    int32_t delta;
+    fresh();
+    assert(g.ship_type==ST_SHIP_GNAT);
+    assert(g.trader_skill==3);
+    assert(g.fuel==14 && g.hull==100);
+    assert(st_game_cargo_bays(&g)==15);
+    assert(st_game_fuel_cost(&g)==2);
+    assert(g.weapon[0]==0 && g.weapon[1]==-1);
+    assert(st_game_ship_tradein(&g)==9000);
+    assert(st_game_ship_delta(&g,2)==15250);
+    assert(st_game_ship_delta(&g,1)==0);
+    assert(st_game_purchase_ship(&g,15)==ST_TRADE_UNAVAILABLE);
+    assert(st_game_purchase_ship(&g,1)==ST_TRADE_UNAVAILABLE);
+    g.galaxy.systems[g.current].market.tech=4;
+    assert(st_game_purchase_ship(&g,2)==ST_TRADE_UNAVAILABLE);
+    g.galaxy.systems[g.current].market.tech=7;
+    g.credits=15000;
+    assert(st_game_purchase_ship(&g,2)==ST_TRADE_NO_FUNDS);
+    assert(g.ship_type==1 && g.credits==15000);
+    g.credits=500000;
+    delta=st_game_ship_delta(&g,2);
+    assert(st_game_purchase_ship(&g,2)==ST_TRADE_OK);
+    assert(g.ship_type==2 && g.credits==500000UL-(uint32_t)delta);
+    assert(st_game_cargo_bays(&g)==20 && st_game_fuel_tanks(&g)==17);
+    assert(st_game_fuel_cost(&g)==3);
+    assert(g.hull==100 && g.fuel==17);
+    for(i=0;i<ST_SLOTS;i++){
+        assert(g.weapon[i]==-1 && g.shield[i]==-1 && g.gadget[i]==-1);
+    }
+    assert(st_game_buy_equipment(&g,ST_EQUIP_WEAPON,1)==ST_TRADE_OK);
+    assert(g.weapon[0]==1);
+    assert(st_game_buy_equipment(&g,ST_EQUIP_WEAPON,0)==ST_TRADE_NO_SLOT);
+    assert(st_game_buy_equipment(&g,ST_EQUIP_WEAPON,3)==ST_TRADE_UNAVAILABLE);
+    assert(st_game_sell_equipment(&g,ST_EQUIP_WEAPON,0)==ST_TRADE_OK);
+    assert(g.weapon[0]==-1);
+    assert(st_game_buy_equipment(&g,ST_EQUIP_SHIELD,0)==ST_TRADE_OK);
+    assert(g.shield[0]==0 && g.shield_strength[0]==100);
+    assert(st_game_sell_equipment(&g,ST_EQUIP_SHIELD,0)==ST_TRADE_OK);
+    assert(g.shield[0]==-1 && g.shield_strength[0]==0);
+    assert(st_game_buy_equipment(&g,ST_EQUIP_GADGET,ST_GADGET_EXTRA_BAYS)==ST_TRADE_OK);
+    assert(st_game_cargo_bays(&g)==25);
+    g.cargo[0]=23;
+    assert(st_game_sell_equipment(&g,ST_EQUIP_GADGET,0)==ST_TRADE_NO_SPACE);
+    assert(g.gadget[0]==0);
+    g.cargo[0]=0;
+    assert(st_game_sell_equipment(&g,ST_EQUIP_GADGET,0)==ST_TRADE_OK);
+    assert(st_game_cargo_bays(&g)==20);
+    assert(st_game_buy_equipment(&g,ST_EQUIP_GADGET,5)==ST_TRADE_UNAVAILABLE);
+    assert(st_game_buy_equipment(&g,ST_EQUIP_GADGET,99)==ST_TRADE_UNAVAILABLE);
+    g.hull=50;
+    g.credits=10;
+    assert(st_game_repair(&g,50)==ST_TRADE_OK);
+    assert(g.hull==60 && g.credits==0);
+    assert(st_game_repair(&g,1)==ST_TRADE_NO_FUNDS);
+    g.credits=1000;
+    assert(st_game_repair(&g,1000)==ST_TRADE_OK);
+    assert(g.hull==100);
+    assert(st_game_repair(&g,1)==ST_TRADE_NONE);
+    fresh();
+    assert(st_game_purchase_ship(&g,0)==ST_TRADE_OK);
+    assert(g.ship_type==0 && st_game_cargo_bays(&g)==10);
+    assert(st_game_fuel_tanks(&g)==20 && st_game_fuel_cost(&g)==1);
+    assert(st_game_buy_equipment(&g,ST_EQUIP_WEAPON,0)==ST_TRADE_NO_SLOT);
+    assert(st_game_buy_equipment(&g,ST_EQUIP_GADGET,0)==ST_TRADE_NO_SLOT);
+    fresh();
+    /* Original ship trade-in includes purchase cost basis, then clears cargo. */
+    g.cargo[0]=2;g.cost_basis[0]=64;
+    assert(st_game_ship_tradein(&g)==9064);
+    assert(st_game_purchase_ship(&g,2)==ST_TRADE_OK);
+    assert(g.cargo[0]==0 && g.cost_basis[0]==0);
+    puts("PASS: 10 purchasable ships, prices, restrictions, 3 equipment categories, repairs, fuel, trade-in and cargo reset");
+    return 0;
+}
