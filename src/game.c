@@ -7,6 +7,8 @@
  */
 #include "game.h"
 #include "bank_rules.h"
+#include "crew.h"
+#include "recovery.h"
 #include <string.h>
 
 uint16_t st_game_hold(const STGame *g) ST_GAME_BANKED {
@@ -15,6 +17,20 @@ uint16_t st_game_hold(const STGame *g) ST_GAME_BANKED {
     for(i=0;i<ST_GOODS;i++)used+=g->cargo[i];
     return used;
 }
+static uint16_t buy_quote(const STGame *g,int32_t sell){
+    int32_t buy=g->police_score < -5 ? (sell*100L)/90L : sell;
+    buy=(buy*(int32_t)(113u-g->trader_skill))/100L;
+    if(buy<=sell)buy=sell+1L;
+    return (uint16_t)buy;
+}
+
+void st_game_refresh_buy_quotes(STGame *g) ST_GAME_BANKED {
+    uint8_t good;
+    /* Reapply the spread to existing quotes without refreshing stock or RNG. */
+    for(good=0u;good<ST_GOODS;good++)
+        if(g->buy_price[good])g->buy_price[good]=buy_quote(g,g->sell_price[good]);
+}
+
 void st_game_quotes(STGame *g) ST_GAME_BANKED {
     uint8_t i;
     STWorldMarket market=g->galaxy.systems[g->current].market;
@@ -30,16 +46,13 @@ void st_game_quotes(STGame *g) ST_GAME_BANKED {
          */
         {
             int32_t sell=st_sell_price(price,g->police_score < -5);
-            int32_t buy=g->police_score < -5 ? (sell*100L)/90L : sell;
             g->sell_price[i]=(uint16_t)sell;
             if(market.tech<st_goods[i].tech_production ||
                (i==ST_GOOD_CRYSTALS && !st_politics[market.politics].crystals_ok) ||
                (i==ST_GOOD_BLASTERS && !st_politics[market.politics].blasters_ok)){
                 g->buy_price[i]=0;
             }else{
-                buy=(buy*(int32_t)(113u-g->trader_skill))/100L;
-                if(buy<=sell)buy=sell+1L;
-                g->buy_price[i]=(uint16_t)buy;
+                g->buy_price[i]=buy_quote(g,sell);
             }
         }
     }
@@ -55,9 +68,10 @@ uint8_t st_game_effective_skill(const STGame *g,uint8_t skill) ST_GAME_BANKED {
     /* Space Trader 1.2.2 Skill.c AdaptDifficulty: +1 on Beginner/Easy,
      * -1 (but minimum 1) on Impossible, unchanged on Normal/Hard.
      */
-    if(g->difficulty<=1u)return (uint8_t)(base+1u);
-    if(g->difficulty==4u)return base>1u?(uint8_t)(base-1u):1u;
-    return base;
+    if(g->difficulty<=1u)++base;
+    else if(g->difficulty==4u && base>1u)--base;
+    if(st_crew_has_role(g,skill))base+=ST_CREW_SKILL_BONUS;
+    return base>12u ? 12u : base;
 }
 uint8_t st_game_new(STGame *g,uint32_t seed,uint8_t difficulty) ST_GAME_BANKED {
     return st_game_new_commander(g,seed,difficulty,5u,5u,5u,5u);
@@ -141,21 +155,17 @@ uint8_t st_game_refuel(STGame *g,uint8_t parsecs) ST_GAME_BANKED {
     g->fuel+=parsecs;g->credits-=(uint32_t)parsecs*st_game_fuel_cost(g);
     return ST_TRADE_OK;
 }
-/* Original credit/debt accounting; insurance requires an escape pod and
- * remains disabled in this alpha until escape-pod ownership is implemented.
- */
 static STBank bank_snapshot(const STGame *g){
     STBank b;
     b.credits=g->credits;
     b.debt=g->debt;
     b.police_record=g->police_score;
-    b.escape_pod=0u;b.insurance=0u;b.no_claim=0u;
+    b.escape_pod=g->services.escape_pod;
+    b.insurance=g->services.insurance;
+    b.no_claim=g->services.no_claim;
     return b;
 }
 static int32_t bank_net_worth(const STGame *g){
-    /* Matches the original net-worth components available in this alpha.
-     * Moon ownership, rare quest items, and mercenary effects are pending.
-     */
     return st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt;
 }
 uint32_t st_game_available_loan(const STGame *g) ST_GAME_BANKED {
@@ -178,11 +188,16 @@ uint32_t st_game_repay(STGame *g,uint32_t requested) ST_GAME_BANKED {
     return amount;
 }
 
+uint32_t st_game_next_service_cost(const STGame *g) ST_GAME_BANKED {
+    return st_crew_wages(g)+st_recovery_premium(g);
+}
 uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
     uint8_t wormhole,dist,bank_status;
     STBank bank;
-    uint32_t fee;
-    if(destination>=ST_SYSTEMS || destination==g->current)return ST_TRAVEL_INVALID;
+    uint32_t fee,services;
+    uint16_t wages;
+    int32_t ship_value;
+    if(g->game_over || destination>=ST_SYSTEMS || destination==g->current)return ST_TRAVEL_INVALID;
     wormhole=st_is_wormhole_route(&g->galaxy,g->current,destination);
     dist=st_rounded_distance(&g->galaxy.systems[g->current],
                               &g->galaxy.systems[destination]);
@@ -193,10 +208,16 @@ uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
     fee=wormhole?(uint32_t)st_game_fuel_cost(g)*25u:0u;
     /* Atomic preflight: failed travel must not change credits/fuel/debt. */
     bank=bank_snapshot(g);
-    bank_status=st_bank_charge_travel(&bank,bank_net_worth(g),0u,fee);
+    wages=st_crew_wages(g);
+    ship_value=st_recovery_ship_value(g);
+    services=wages+st_bank_insurance_daily(&bank,ship_value);
+    bank_status=st_bank_charge_travel(&bank,ship_value,wages,fee);
     if(bank_status==ST_BANK_NOT_ALLOWED)return ST_TRAVEL_DEBT_LIMIT;
     if(bank_status!=ST_BANK_OK)return ST_TRAVEL_NO_FUNDS;
     g->credits=bank.credits;g->debt=bank.debt;
+    g->services.no_claim=bank.no_claim;
+    if(services>UINT32_MAX-g->services.fees_paid)g->services.fees_paid=UINT32_MAX;
+    else g->services.fees_paid+=services;
     if(!wormhole)g->fuel-=dist;
     g->galaxy.systems[g->current].countdown=(uint8_t)(3u+g->difficulty);
     ++g->days;

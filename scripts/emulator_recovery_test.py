@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Verify coverage, battle rescue, and cartridge restart on Game Boy Color."""
+from pathlib import Path
+import shutil
+import sys
+from tempfile import TemporaryDirectory
+
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+
+
+def open_coverage(emulator):
+    open_hub_option(emulator, "BANK")
+    press(emulator, "right")
+    assert "SHIP COVERAGE" in screen_lines(emulator)
+
+
+def play_into_rescue(emulator):
+    press(emulator, "select")
+    press(emulator, "up")
+    press(emulator, "right")
+    press(emulator, "right")
+    press(emulator, "down")
+    for _ in range(4):
+        press(emulator, "left")  # Allocate fewer points to the pilot.
+    press(emulator, "down")
+    for _ in range(4):
+        press(emulator, "right")
+    press(emulator, "a", settle=4000)
+
+    # Fund the pod by selling the starting laser. Leave the recovered
+    # pilot with cash for insurance and fuel, then flee hostile contacts.
+    open_hub_option(emulator, "SHIPYARD")
+    for _ in range(4):
+        press(emulator, "down")
+    press(emulator, "a")
+    assert "EQUIPMENT SELL" in screen_lines(emulator)
+    press(emulator, "a")
+    press(emulator, "a")
+    press(emulator, "b")
+    press(emulator, "b")
+    open_coverage(emulator)
+    press(emulator, "a")
+    press(emulator, "a")
+    assert "Policy: ACTIVE" in screen_lines(emulator)
+    press(emulator, "b")
+    press(emulator, "b")
+
+    for voyage in range(1, 20):
+        open_hub_option(emulator, "SHIPYARD")
+        for _ in range(6):
+            if ">FILL FUEL" in screen_lines(emulator):
+                break
+            press(emulator, "up")
+        else:
+            raise AssertionError("Shipyard refuel option missing")
+        press(emulator, "a")
+        press(emulator, "b")
+        open_hub_option(emulator, "GALAXY MAP")
+        press(emulator, "a")
+        press(emulator, "a", settle=900)
+        for _ in range(130):
+            rows = screen_lines(emulator)
+            if "Escape pod recovered" in rows:
+                return voyage
+            if "SPACE ENCOUNTER" not in rows:
+                break
+            press(emulator, "b" if "PIRATE SHIP" in rows or "Hostile contact" in rows else "a")
+        else:
+            raise AssertionError("Encounter never ended while testing rescue")
+    raise AssertionError("Ship was never rescued in nineteen voyages")
+
+
+def main(build_rom):
+    out = Path("build/smoke")
+    out.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="starport-coverage-") as temp:
+        rom = Path(temp) / "coverage.gbc"
+        shutil.copyfile(build_rom, rom)
+        emulator = boot(rom)
+        press(emulator, "start", settle=6000)
+        open_coverage(emulator)
+        press(emulator, "a")
+        assert "NOT ENOUGH CREDITS" in screen_lines(emulator)
+        press(emulator, "b")
+        press(emulator, "a")
+        press(emulator, "a")
+        press(emulator, "right")
+        press(emulator, "a")
+        assert "Escape pod: READY" in screen_lines(emulator)
+        press(emulator, "a")
+        coverage = screen_lines(emulator)
+        assert "Policy: ACTIVE" in coverage and "Premium: 25 cr" in coverage
+        emulator.screen.image.save(out / "ship-coverage.png")
+        emulator.stop()
+
+        emulator = boot(rom)
+        press(emulator, "a", settle=900)
+        open_coverage(emulator)
+        assert screen_lines(emulator) == coverage
+        press(emulator, "a")
+        assert "Policy: OFF" in screen_lines(emulator)
+        assert "Escape pod: READY" in screen_lines(emulator)
+        emulator.stop()
+        print("PASS: escape pod purchase, premium display, policy persistence and cancellation")
+
+        rescue_rom = Path(temp) / "rescue.gbc"
+        shutil.copyfile(build_rom, rescue_rom)
+        emulator = boot(rescue_rom)
+        voyage = play_into_rescue(emulator)
+        emulator.screen.image.save(out / "escape-pod-rescue.png")
+        emulator.stop()
+
+        emulator = boot(rescue_rom)
+        press(emulator, "a", settle=900)
+        open_coverage(emulator)
+        rows = screen_lines(emulator)
+        assert "Policy: OFF" in rows and "Escape pod: NONE" in rows
+        assert any(row.startswith("Fees paid ") and int(row[10:]) > 0 for row in rows)
+        emulator.stop()
+    print(f"PASS: controller escape pod rescue on voyage {voyage} and consumed policy after restart")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))

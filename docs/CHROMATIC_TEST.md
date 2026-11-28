@@ -1,0 +1,28 @@
+# Chromatic cartridge verification
+
+**Hardware result pending.** The emulator checks establish ROM behavior in PyBoy. Record the checks below on the target handheld and writable cartridge before tagging a hardware-verified release.
+
+| Record | Result |
+| --- | --- |
+| ROM filename, source commit and SHA-256 | |
+| Chromatic model and firmware | |
+| Flash cartridge model, programmer and firmware | |
+| Tester and date | |
+
+Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB ROM and 8 KiB battery-backed SRAM. Follow the cartridge maker’s programming instructions and back up existing SRAM before replacing either the ROM or a saved career. Keep the checked ROM and a copy of its SRAM together.
+
+| Check | Pass condition | Result |
+| --- | --- | --- |
+| Cold boot | The title art and animation display. Title SELECT opens commander setup, Down opens rankings, and B toggles audible sound. | |
+| Start and trade | Allocate commander points and start a career. Buy water, confirm that the credits and cargo change, then sell it through the market’s Sell tab. | |
+| Port save | Record current system, credits, day, fuel and cargo. Press START at the spaceport, wait for the screen to settle, then turn the handheld off and back on. Continue restores the recorded values. | |
+| Warp | Confirm a reachable route. Observe the planetary approach, skip it with A or B on another trip, and verify the destination and fuel. | |
+| Encounter save | Start a combat round. Record the opponent and both hull values. Save without finishing combat, then power cycle. Continue restores the same contact and hull values. | |
+| Services | On a ship with a spare berth, hire a specialist under Shipyard → Crew. Open Bank → Coverage with Right and install a pod, then enable the policy. Save and power cycle. Verify that both services persist and a completed warp increases Fees paid. | |
+| Pod recovery | Lose the hull of a ship with a pod fitted. Verify that the career continues with a replacement hull and that the pod, policy, cargo and equipment are removed. | |
+| Career save | Confirm retirement on a disposable career, record the score, then power cycle. Continue restores the ending and the rankings show the score once. | |
+| Settlement | In a career with at least 500,000 credits and no debt, open Career and press SELECT for the charter. Cancel once, then sign. Verify the victory screen, final balance and ranking after power cycling. | |
+| Replace career | Start a new career with a saved one present. Cancel the first confirmation, then confirm on a second attempt. Power cycle and verify the new career and the prior rankings. | |
+| Upgrade | On a backed-up v5 or v6 career, program the candidate ROM while preserving the SRAM. Continue, save and power cycle. Verify that the migrated career and any pre-existing rankings remain available. | |
+
+Link the recorded result from the release issue. Include the failing step, observed behavior and affected ROM or SRAM if a check fails.

@@ -32,6 +32,7 @@ static uint8_t scene;
 static uint8_t frame;
 static uint8_t mural_rows;
 static uint8_t fire_beam;
+static uint8_t reduced_motion;
 
 static const palette_color_t mural_palettes[6][4] = {
     {SPACE, RGB(5,10,20), RGB(13,20,28), RGB(26,28,31)},
@@ -148,7 +149,7 @@ void st_cinematic_arrival(uint8_t world) __banked {
 
 void st_cinematic_contact(uint8_t kind, uint8_t fire) __banked {
     uint8_t tile = HAULER_TILES, palette = PAL_HAULER;
-    frame = fire ? 0u : 16u;
+    frame = fire && !reduced_motion ? 0u : 16u;
     scene = CINE_CONTACT;
     fire_beam = fire;
     if (kind == ST_ENC_PIRATE) {
@@ -171,7 +172,8 @@ void st_cinematic_contact(uint8_t kind, uint8_t fire) __banked {
 
 void st_cinematic_tick(void) __banked {
     uint8_t drift;
-    if (scene == CINE_NONE || (scene == CINE_CONTACT && frame >= 16u)) return;
+    if (reduced_motion || scene == CINE_NONE || (scene == CINE_CONTACT && frame >= 16u))
+        return;
     ++frame;
     if ((frame & 3u) != 0u) return;
     if (scene == CINE_TITLE) {
@@ -183,4 +185,12 @@ void st_cinematic_tick(void) __banked {
     } else {
         draw_contact();
     }
+}
+
+uint8_t st_cinematic_reduced_motion(void) __banked {
+    return reduced_motion;
+}
+
+void st_cinematic_toggle_motion(void) __banked {
+    reduced_motion ^= 1u;
 }

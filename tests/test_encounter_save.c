@@ -62,6 +62,31 @@ static void test_salvage_resume(void){
     assert(!after.encounter.active && !after.cargo[ST_GOOD_WATER] && after.cargo[ST_GOOD_FURS]==2u);
     assert(after.credits==rewarded && after.reputation==reputation);
 }
+static void test_boarding_resume(void){
+    STEncounterSession *s;
+    assert(st_game_new(&before,7654321u,2u));
+    before.encounter.active=1u;
+    before.encounter.kind=ST_ENC_TRADER;
+    before.police_score=-7;
+    s=&before.encounter.session;
+    s->hostile=1u;
+    s->opponent_fleeing=1u;
+    s->police_record=before.police_score;
+    s->opponent.kind=ST_ENC_TRADER;
+    s->opponent.ship.ship_type=ST_SHIP_GNAT;
+    s->opponent.ship.max_hull=100u;
+    s->opponent.ship.hull=30u;
+    s->opponent.cargo[ST_GOOD_WATER]=2u;
+    st_save_store_slots(ram,&before);
+    assert(st_save_load_slots(&after,ram));
+    assert(st_game_encounter_boarding_yield(&after)==2u);
+    assert(st_game_encounter_action(&after,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_BOARDED);
+    st_save_store_slots(ram,&after);
+    assert(st_save_load_slots(&before,ram));
+    assert(!before.encounter.active && before.cargo[ST_GOOD_WATER]==2u);
+    assert(before.police_score==-9 && before.credits==1000u);
+    assert(st_game_encounter_action(&before,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_INVALID);
+}
 int main(void){
     uint32_t seq;
     assert(st_game_new(&before,71822u,2u));
@@ -100,6 +125,7 @@ int main(void){
     assert(st_save_load_slots(&after,ram));
     assert(after.encounter.session.opponent.ship.hull==27u);
     test_salvage_resume();
-    printf("PASS: active pirate encounter, round, hull, credits and salvage persist in dual-slot SRAM\n");
+    test_boarding_resume();
+    printf("PASS: active encounter, round, hull, salvage and boarding persist in dual-slot SRAM\n");
     return 0;
 }

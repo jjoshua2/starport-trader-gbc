@@ -98,6 +98,65 @@ static void test_orbital_trade(void){
     assert(st_game_encounter_trade(&g,ST_ENC_ACTION_SELL,ST_GOOD_WATER)==ST_ENC_OUTCOME_INVALID);
     assert(g.cargo[ST_GOOD_WATER]==1u && trader->cargo[ST_GOOD_WATER]==2u);
 }
+static void test_boarding(void){
+    STEncounterSession *s;
+    STEncounterShip *ship;
+    prepare_contact(ST_ENC_PIRATE,12u);
+    s=&g.encounter.session;
+    ship=&s->opponent.ship;
+    ship->max_hull=100u;
+    ship->hull=50u;
+    s->opponent.cargo[ST_GOOD_WATER]=4u;
+    s->opponent.cargo[ST_GOOD_BLASTERS]=2u;
+    g.cargo[ST_GOOD_WATER]=1u;
+    g.cost_basis[ST_GOOD_WATER]=50u;
+    g.cargo[ST_GOOD_FURS]=st_game_cargo_bays(&g)-3u;
+    assert(!st_game_encounter_boarding_yield(&g));
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_INVALID);
+    s->opponent_fleeing=1u;
+    ship->hull=51u;
+    assert(!st_game_encounter_boarding_yield(&g));
+    ship->hull=50u;
+    ship->shield[0]=0;
+    ship->shield_strength[0]=1u;
+    assert(!st_game_encounter_boarding_yield(&g));
+    ship->shield_strength[0]=0u;
+    assert(st_game_encounter_boarding_yield(&g)==2u);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_BOARDED);
+    assert(!g.encounter.active && g.cargo[ST_GOOD_WATER]==3u);
+    assert(!g.cargo[ST_GOOD_BLASTERS] && g.cost_basis[ST_GOOD_WATER]==50u);
+    assert(g.credits==1000u && !g.reputation && !g.police_score);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_INVALID);
+}
+static void test_trader_flight(void){
+    STEncounterSession *s;
+    int16_t record;
+    prepare_contact(ST_ENC_TRADER,5u);
+    s=&g.encounter.session;
+    s->opponent.ship.max_hull=100u;
+    s->opponent.ship.hull=100u;
+    s->opponent.ship.pilot=1u;
+    s->opponent.ship.fighter=1u;
+    s->opponent.ship.engineer=1u;
+    s->opponent.ship.ship_size=1u;
+    memset(s->opponent.ship.shield,-1,sizeof(s->opponent.ship.shield));
+    s->player=s->opponent.ship;
+    s->player.hull=g.hull;
+    s->player.fighter=5u;
+    s->player.weapon[0]=0;
+    memset(s->opponent.ship.weapon,-1,sizeof(s->opponent.ship.weapon));
+    s->opponent.cargo[ST_GOOD_FURS]=1u;
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_STILL_FIGHTING);
+    assert(s->hostile && s->opponent_fleeing && g.police_score<0);
+    assert(g.encounter.active && g.hull==s->player.max_hull);
+    assert(!st_game_encounter_boarding_yield(&g));
+    s->opponent.ship.hull=50u;
+    record=g.police_score;
+    assert(st_game_encounter_boarding_yield(&g)==1u);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_BOARDED);
+    assert(!g.encounter.active && g.cargo[ST_GOOD_FURS]==1u);
+    assert(g.police_score==record-2 && g.credits==1000u && !g.reputation);
+}
 int main(void){
     uint16_t contacts=0;
     uint8_t seed;
@@ -181,6 +240,8 @@ int main(void){
     test_patrol();
     test_pirate_surrender();
     test_orbital_trade();
-    printf("PASS: %u generated contacts, escape, bounty, inspections, surrender and orbital trade\n",contacts);
+    test_boarding();
+    test_trader_flight();
+    printf("PASS: %u contacts, escape, bounty, inspections, surrender, trade and boarding\n",contacts);
     return 0;
 }

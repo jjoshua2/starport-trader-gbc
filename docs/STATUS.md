@@ -5,16 +5,16 @@
 ## Verified and implemented
 - 120 named procedurally generated worlds, original-style prices/stocks, five difficulty levels, four allocated commander skills, six one-way wormholes and fuel-limited travel.
 - 10 commodities (two approved player-facing renames), 17 governments, original 15 ships (10 purchasable), weapons/shields/gadgets, shipyard repairs, upgrades and trade-in pricing.
-- Native GBC 2bpp star chart, Classic market menus, shipyard gauges, animated title and planetary approach, and encounter ship sprites. Original GBC sound cues with title-screen mute.
-- Source-derived encounter probabilities and combat formulas. Starport Trader interactions include patrol inspection and bribery, pirate cargo surrender, orbital buying and selling, and limited wreck salvage.
-- Retirement and ship loss calculate a final score and record eligible results in the top-three rankings. Replacing a saved career requires confirmation and keeps rankings.
-- Two redundant CRC-16 SRAM save slots in one 8 KiB MBC5 battery-backed RAM bank. **Save format v6** preserves active encounters, ship state, bank debt, final career state and rankings. Version 5 saves can be loaded and migrate on the next write.
-- GCC and Clang unit tests covering original economic tables, 24 full galaxy seeds, ship/equipment, commander creation, regular encounters, combat rounds, SRAM recovery and mid-battle saves.
-- Original bank loan ceiling, borrowing, repayment and 10% per-warp debt interest wired into a controller Spaceport BANK screen. Over-100,000 debt blocks travel, no-cash interest adds to debt. Insurance and mercenary charges require features not yet present.
+- Native GBC 2bpp chart, Classic markets, shipyard gauges, animated title and planetary approach, encounter ship sprites and sound cues. Controller help includes reduced motion, and the local Port Report shows current laws and market conditions.
+- Source-derived encounter probabilities and combat formulas. Playable Starport Trader contact actions include inspections, bribes, cargo surrender, orbital trade, salvage and boarding.
+- Crew contracts use spare berths, raise skills and charge wages. The Bank sells escape pods and hull coverage. An escape pod can keep a career alive after ship loss. Warps charge operating costs and loan interest. Existing specialty equipment can transfer to a compatible hull during a trade-in.
+- Retirement, ship loss and the settlement charter have playable results and top-three rankings. The charter uses the third existing score mode. Replacing a saved career preserves rankings and requires confirmation.
+- Two redundant CRC-16 SRAM slots in 8 KiB of MBC5 battery-backed RAM. **Save format v7** preserves crew, hull coverage and the fees ledger alongside game state and rankings. Existing v5 and v6 data migrate on the next write.
+- GCC and Clang tests cover economy and ship tables, galaxy generation, encounters, crew, recovery, boarding and all three endings. The stress test replays 120 seeded careers and corrupts game, ranking and service records to check rollback.
 - GBDK-2020 v4.6.0 uses a 16-bank ROM with dedicated banks for UI, game/shipyard, SRAM codec and cinematic assets. CI checks bank sizes and overlaps, the GBC header and 8 KiB cartridge SRAM configuration.
-- PyBoy exercises controller setup, galaxy generation, market and bank transactions, shipyard, map, warp, combat, cartridge restart, career results, rankings and sound mute.
+- PyBoy exercises controller setup, markets, warps, combat, rescue, crew, all three ending screens, SRAM restart, sound and reduced motion. The charter controller test starts from a funded fixture. A separate host run earns the full fee from the standard starting credits.
 
 ## Still missing for full v1
-Special encounters, campaign missions, boarding, crew, insurance, the third ending and release hardware verification remain open. The alpha uses seeded xorshift32, so Palm SysRandom seed parity is pending. The v6 migration test uses SRAM written by the previous GBC ROM in PyBoy. Physical ModRetro Chromatic flash-cartridge testing is pending.
+The Palm campaign, scripted missions and news, source-exact opponent behavior, and seed parity remain open. The alpha uses seeded xorshift32. Physical ModRetro Chromatic flash-cartridge testing is pending. [Hardware verification checklist](CHROMATIC_TEST.md).
 
 Full-game completion remains tracked by issue #1.

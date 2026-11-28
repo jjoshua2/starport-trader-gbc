@@ -83,8 +83,18 @@ jobs:
       - name: Play into defeat and verify saved ranking in emulator
         timeout-minutes: 4
         run: python scripts/emulator_defeat_test.py build/starport-trader-preview.gbc
+      - name: Complete the settlement charter and restore its ranking
+        timeout-minutes: 4
+        run: python scripts/emulator_charter_test.py build/starport-trader-preview.gbc
       - name: Verify Game Boy sound and title mute in emulator
         run: python scripts/emulator_audio_test.py build/starport-trader-preview.gbc
+      - name: Buy a ship, hire a crew specialist and verify cartridge persistence
+        timeout-minutes: 3
+        run: python scripts/emulator_crew_test.py build/starport-trader-preview.gbc
+      - name: Verify escape pod and insurance persistence in emulator
+        run: python scripts/emulator_recovery_test.py build/starport-trader-preview.gbc
+      - name: Verify port report and reduced motion in emulator
+        run: python scripts/emulator_port_test.py build/starport-trader-preview.gbc
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -10,5 +10,7 @@ void st_cinematic_title(void) __banked;
 void st_cinematic_arrival(uint8_t world) __banked;
 void st_cinematic_contact(uint8_t kind, uint8_t fire) __banked;
 void st_cinematic_tick(void) __banked;
+uint8_t st_cinematic_reduced_motion(void) __banked;
+void st_cinematic_toggle_motion(void) __banked;
 
 #endif

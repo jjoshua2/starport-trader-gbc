@@ -4,12 +4,13 @@
  * rather than inventing a duplicate opponent generator.
  *
  * Patrol and cargo interactions are original Starport Trader implementations.
- * Special encounters and boarding remain unimplemented.
+ * Special encounters remain unimplemented.
  */
 #ifdef __SDCC
 #pragma bank 1
 #endif
 #include "game.h"
+#include "recovery.h"
 #include <string.h>
 #ifdef __SDCC
 #define ST_ENC_CALLBACK_HOME __nonbanked
@@ -140,7 +141,9 @@ uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GA
     }
     return ST_ENC_OUTCOME_TRADED;
 }
-static uint16_t take_salvage(STGame *g,uint8_t commit){
+/* Recover cargo by commodity order. A null destination only measures the
+ * recoverable amount. Both callers close the contact after taking it. */
+static uint16_t contact_cargo(const STGame *g,uint16_t *destination){
     const STPolitics *p=current_politics(g);
     const STOpponent *opponent=&g->encounter.session.opponent;
     uint16_t free_bays=st_game_cargo_bays(g),used=st_game_hold(g),recovered=0u;
@@ -150,14 +153,36 @@ static uint16_t take_salvage(STGame *g,uint8_t commit){
     for(i=0u;i<ST_GOODS && free_bays;i++){
         uint16_t quantity=opponent->cargo[i];
         if(!quantity || restricted(p,i))continue;
-        if(!commit)return 1u;
         if(quantity>free_bays)quantity=free_bays;
-        /* Recovered goods add no acquisition cost to the existing lot. */
-        g->cargo[i]+=quantity;
+        if(destination)destination[i]+=quantity;
         recovered+=quantity;
         free_bays-=quantity;
     }
     return recovered;
+}
+uint16_t st_game_encounter_boarding_yield(const STGame *g) ST_ENC_GAME_BANKED {
+    const STEncounterSession *session;
+    const STEncounterShip *opponent;
+    uint8_t i;
+    if(!g || g->game_over || !g->encounter.active ||
+       (g->encounter.kind!=ST_ENC_PIRATE && g->encounter.kind!=ST_ENC_TRADER))return 0u;
+    session=&g->encounter.session;
+    opponent=&session->opponent.ship;
+    if(session->phase!=ST_ENC_ACTIVE || !session->hostile || !session->opponent_fleeing ||
+       !opponent->hull || opponent->hull>opponent->max_hull/2u)return 0u;
+    for(i=0u;i<ST_SLOTS;i++){
+        if(opponent->shield[i]>=0 && opponent->shield_strength[i])return 0u;
+    }
+    return contact_cargo(g,0);
+}
+static void update_trader_tactics(STEncounterState *e,const STEncounterTurn *turn){
+    STEncounterSession *session=&e->session;
+    const STEncounterShip *ship=&session->opponent.ship;
+    if(e->kind!=ST_ENC_TRADER || !session->hostile || session->opponent_fleeing)return;
+    if(st_enc_total_weapons(ship->weapon,-1,-1)==0u ||
+       (turn->enemy_hull_damage &&
+        (ship->fighter<session->player.fighter || ship->hull<=ship->max_hull/2u)))
+        session->opponent_fleeing=1u;
 }
 uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
     STEncounterState *e;
@@ -208,9 +233,17 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
             (void)st_game_encounter_next(g);
             return ST_ENC_OUTCOME_ADVANCED;
         }
-        if(action!=ST_ENC_ACTION_SALVAGE || !take_salvage(g,1u))return ST_ENC_OUTCOME_INVALID;
+        if(action!=ST_ENC_ACTION_SALVAGE || !contact_cargo(g,g->cargo))return ST_ENC_OUTCOME_INVALID;
         (void)st_game_encounter_next(g);
         return ST_ENC_OUTCOME_SALVAGED;
+    }
+    if(action==ST_ENC_ACTION_BOARD){
+        if(!st_game_encounter_boarding_yield(g))return ST_ENC_OUTCOME_INVALID;
+        (void)contact_cargo(g,g->cargo);
+        if(e->kind==ST_ENC_TRADER)
+            g->police_score=g->police_score>=INT16_MIN+2 ? (int16_t)(g->police_score-2) : INT16_MIN;
+        (void)st_game_encounter_next(g);
+        return ST_ENC_OUTCOME_BOARDED;
     }
     if(e->kind==ST_ENC_POLICE && !e->session.hostile){
         if(action==ST_ENC_ACTION_INSPECT || action==ST_ENC_ACTION_IGNORE){
@@ -242,8 +275,12 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     if(!t.accepted)return ST_ENC_OUTCOME_INVALID;
     sync_player(g);
     phase=t.phase;
-    if(phase==ST_ENC_ACTIVE)return ST_ENC_OUTCOME_STILL_FIGHTING;
+    if(phase==ST_ENC_ACTIVE){
+        update_trader_tactics(e,&t);
+        return ST_ENC_OUTCOME_STILL_FIGHTING;
+    }
     if(phase==ST_ENC_LOST || phase==ST_ENC_BOTH_LOST){
+        if(st_recovery_on_loss(g))return ST_ENC_OUTCOME_RESCUED;
         g->game_over=1u;e->active=0u;e->ticks_left=0u;
         return ST_ENC_OUTCOME_DESTROYED;
     }
@@ -251,7 +288,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
         if(t.reward_credits>ST_MAX_CREDITS-g->credits)g->credits=ST_MAX_CREDITS;
         else g->credits+=(uint32_t)t.reward_credits;
         g->reputation=(uint16_t)(g->reputation+e->session.reputation_gain);
-        if(!take_salvage(g,0u))(void)st_game_encounter_next(g);
+        if(!contact_cargo(g,0))(void)st_game_encounter_next(g);
         return ST_ENC_OUTCOME_WON;
     }
     if(phase==ST_ENC_IGNORED || phase==ST_ENC_ESCAPED ||
