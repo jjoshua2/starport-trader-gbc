@@ -8,14 +8,15 @@
 - [x] Original 15 ship and 13 weapon/shield/gadget numeric records checked against Palm source
 - [x] Alpha shipyard: 10 purchasable ships, original fuel price and capacity, cargo/equipment slots, repairs, trade-ins, gear shop
 - [ ] Original complete cargo/equipment/crew/rare transfers, banking and insurance
-- [ ] Pirates, police, traders, combat and encounters
+- [x] Alpha live pirate/police/trader contact and attack/flee/pass with deterministic host tests and emulator battle round
+- [ ] Complete original pirates, police, trader inspections, surrender, plunder, boarding and special encounters
 - [ ] All missions, news, special events, scoring and endings
 - [x] Native GBC 2bpp star-chart tiles for 120 planets and fuel-range selector, tested in emulator
 - [ ] Finished Hybrid art/screens, including ship sprites, planets, encounters and remaining UI
 - [x] Basic versioned dual-slot CRC SRAM saves; tested emulator Continue after restart (alpha-specific game state)
 - [ ] Final complete game save schema, corruption recovery and real cartridge power-cycle check
-- [x] Headless emulator smoke: boot, new galaxy, market, purchase, SRAM resume (alpha only)
+- [x] Headless emulator: boot, trade, native chart, actual warp, combat round, SRAM resume of hub and unfinished fight (alpha only)
 - [ ] End-to-end full-game emulator tests and real Chromatic verification
 - [ ] GPL credits and first baseline release tag
 
-Current ROM is incomplete. PR #3 expands shipyard mechanics and bumps SRAM saves to v2 (older alpha saves cannot be read).
+Current ROM is incomplete. The alpha's SRAM format is now v4, and v1–v3 saves are not compatible. Bank-0 ROM usage and linker overlap are checked by CI.

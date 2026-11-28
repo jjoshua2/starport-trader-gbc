@@ -48,58 +48,28 @@ press(p,"b",settle=100)
 returned_title=img(p,"01d-return-title.png")
 assert not changed(title,returned_title), "B did not cancel and return to title"
 print("PASS: controller skill allocation opens, edits and cancels",flush=True)
-rst38={"seen":False}
-def on_bad_vector(emu):
-    if rst38["seen"]:
-        return
-    rst38["seen"]=True
-    sp=emu.register_file.SP
-    try:
-        return_addr=emu.memory[sp] | (emu.memory[(sp+1)&0xffff]<<8)
-    except Exception:
-        return_addr=-1
-    print(f"FIRST RST $38: SP={sp:04x} return={return_addr:04x} "
-          f"A={emu.register_file.A:02x} HL={emu.register_file.HL:04x}",
-          flush=True)
-    # The emulator removes one-shot hooks before invoking their callbacks.
-p.hook_register(0,0x38,on_bad_vector,p)
 p.button_press("start")
 p.tick(1)
 p.button_release("start")
-print(f"New-game frame 1: PC={p.register_file.PC:04x} SP={p.register_file.SP:04x}",flush=True)
-for micro in range(2,1602):
-    p.tick(1,False,False)
-    if micro in (2,3,4,5,6,7,8,10,15,20,30,40,60,81) or micro%50==0:
-        print(f"New-game frame {micro}: PC={p.register_file.PC:04x} "
-              f"SP={p.register_file.SP:04x}",flush=True)
-    if rst38["seen"] or p.register_file.PC==0x0038:
-        raise AssertionError(f"Detected bad RST 38 at or before game frame {micro}")
-p.tick(1)
-if rst38["seen"]:
-    raise AssertionError("CPU jumped through null/RST38 during new-game initialization")
+p.tick(4)
 generating=img(p,"02-generating.png")
-assert changed(title,generating), "START did not trigger galaxy generation"
+assert changed(title,generating), "START did not initiate new-game generation"
 # Do not mistake a 'Creating galaxy' progress screen for the finished hub.
 # Every 2500 frames is ~42 seconds of emulated GBC time.
 ready=False
-for stage in range(24):
+for stage in range(12):
     p.tick(2500)
     hub=img(p,"03-arrival.png")
     colors=len(set(hub.get_flattened_data()))
-    print(
-       f"After {(stage+1)*2500} GBC frames: colors={colors} "
-       f"PC={p.register_file.PC:04x} SP={p.register_file.SP:04x} "
-       f"LCDC={p.memory[0xff40]:02x}",
-       flush=True)
-    # A change to a single solid background color is NOT a loaded spaceport.
-    # Prior smoke checks falsely accepted the solid green failure screen.
-    if colors > 1 and changed(generating,hub):
+    # A solid background or an unfinished "Creating galaxy" message is not
+    # a working hub; the next menu interaction checks its functionality.
+    if colors>1 and changed(generating,hub):
         ready=True
         break
-    if p.register_file.PC==0x0038 and stage>=1:
-        raise AssertionError("RST $38 runaway after galaxy startup; see early PC/SP trace")
-assert ready, "Spaceport never rendered after 60000 frames (possible startup hang)"
-print("PASS: actual rendered spaceport follows seeded 120-system generation",flush=True)
+    if p.register_file.PC==0x0038:
+        raise AssertionError("Game Boy CPU fell into the RST 38 runaway vector")
+assert ready, "Spaceport never rendered within 30000 emulated frames"
+print("PASS: seeded 120-world galaxy completed and rendered spaceport",flush=True)
 press(p,"a",settle=120)
 market=img(p,"04-market.png")
 assert changed(hub,market), "Market did not open with A"

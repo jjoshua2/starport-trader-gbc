@@ -1,29 +1,20 @@
-# Development status — November 28, 2026
+# Starport Trader development status — November 28, 2026
 
-Current implementation now includes the feature set added in **PR #3**: https://github.com/jjoshua2/starport-trader-gbc/pull/3. This is a developmental alpha, not the finished game.
+**Current scope:** functioning Game Boy Color / ModRetro Chromatic *alpha*, not a complete Space Trader 1.2.2 port.
 
-## Working and verified in CI
-- Original 120 named systems, procedural galactic coordinates, six directional wormholes, system government/technology/resource conditions and market stocks.
-- Original 10 commodities and 17 governments with precisely two approved display renames, plus original **15 ship types**, **4 weapons**, **3 shields** and **6 gadgets**. GitHub Actions checks each numerical table against the Palm source.
-- Initial Gnat with original pulse laser, 1,000 credits, variable ship cargo holds/tank capacities/fuel costs, original initial ship type statistics and price spread adjusted by assumed commander trader skill.
-- Controller-operated spaceport, market/quantity dialog, route/warp, **shipyard with original ship prices/trade-ins**, refueling, hull repairs and equipment purchase/sale with technology and slot checks.
-- Redundant CRC-protected battery-backed 8 KB MBC5 SRAM, autosave, continue. Save format advanced to **v2** due changed ship state; older alpha saves are not migrated.
-- GCC and Clang tests for original numeric table parity, markets, 24 seeded 120-world galaxy generation, travel/fuel, 10 purchasable ship tiers, equipment limits, repair, cargo/credit economy, and v2 SRAM validation.
-- GBDK-2020 v4.6.0 ROM compilation and cartridge header validation, PyBoy emulator smoke tests for starting a galaxy, purchasing cargo, browsing shipyard and equipment, and restarting/loading a saved state.
+## Verified and implemented
+- 120 named procedurally generated worlds, original-style prices/stocks, five difficulty levels, four allocated commander skills, six one-way wormholes and fuel-limited travel.
+- 10 commodities (two approved player-facing renames), 17 governments, original 15 ships (10 purchasable), weapons/shields/gadgets, shipyard repairs, upgrades and trade-in pricing.
+- Native Game Boy Color 2bpp star chart, controller-first trading/shipyard/galaxy UI, basic Classic/Navigator/Cinematic palette differentiation.
+- Source-derived pirate, police and trader encounter probabilities, generated opponent ships, weapon power, hit/shield/hull damage, flee and pirate bounty calculations. Controller combat screen supports Attack, Flee and Pass. It is not yet the complete Palm encounter simulation.
+- Two redundant CRC-16 SRAM save slots in one 8 KiB MBC5 battery-backed RAM bank, autosave and Continue. **Save format v4** supports active encounters and restores an unfinished battle. Older v1–v3 alpha saves are deliberately incompatible.
+- GCC and Clang unit tests covering original economic tables, 24 full galaxy seeds, ship/equipment, commander creation, regular encounters, combat rounds, SRAM recovery and mid-battle saves.
+- GBDK-2020 v4.6.0 eight-bank ROM build. The nonbanked ROM uses ~14.3 KiB of 16 KiB and is checked using romusage `-R`; linker overlap warnings fail CI. UI bank 5; game/shipyard bank 6; SRAM codec bank 7; map and encounter logic in other banks.
+- PyBoy emulator test: actual ROM title, commander setup, galaxy generation, market purchase, shipyard, star map, *successful* warp to a different system, live combat round, battery-SRAM power-cycle into hub and into an unfinished battle.
 
-## Known gaps before v1 release
-- **No pirate/police/trader combat or encounters yet.**
-- The original quests, special missions/characters, encounter tables, commander setup, mercenary skills, realistic trader skill progression, ship/equipment transfer exceptions, loans/bank/insurance, high scores, endings and news remain incomplete.
-- Galaxy RNG uses a seeded xorshift rather than Palm SysRandom, so exact seed-by-seed behavior is not claimed.
-- Hybrid visual style now has native palettes, console text and original 2bpp star-chart background tiles for all 120 worlds. Full illustrated 160×144 ship/planet/encounter sprites remain outstanding.
-- Physical ModRetro Chromatic cartridge testing has not been performed.
+Latest passing CI for this branch: https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46184673089
 
-The active tracking issue #1 stays open. A green CI build demonstrates the tested alpha, **not** full original game parity.
+## Still missing for full v1
+Original special encounters and missions, police inspections, surrender, plunder, boarding, mercenary/crew details, quest opponents, complete finance/bank UI, original news and full endings/score presentation, first-rate graphical planet/ship sprites and audio. The original game uses Palm SysRandom while this build uses seeded xorshift32; seed-exact layouts and some economic/encounter details are not parity-certified. Physical ModRetro Chromatic flash-cartridge tests have not been performed.
 
-
-## Commander skill work (in progress)
-Original 20-point Pilot/Fighter/Trader/Engineer allocation, five difficulty settings, original AdaptDifficulty skill values, and SRAM v3. Current alpha default is 5 in each skill, with an optional customize screen. These are foundational for the next combat integration.
-
-## Navigator visual milestone — PR #5
-
-GitHub PR #5 adds an original four-symbol 8×8 2bpp Game Boy Color tile set for distant planets, fuel-reachable planets, the player's current planet and the selected destination, projected from original galaxy coordinates onto a 160×144 screen. Reachability uses actual remaining fuel, not full-tank range. GCC/Clang host projection tests and a PyBoy ROM test verify the star-chart region renders and changes when choosing another destination. This is a first game-native graphic, not completed Hybrid artwork.
+Full-game completion remains tracked by issue #1. A passing CI is a quality gate for the *alpha*, not proof of feature completeness or hardware certification.

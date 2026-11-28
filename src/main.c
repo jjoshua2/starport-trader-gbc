@@ -338,10 +338,8 @@ static void start_new(void){
           setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
         target=game.current;choose_target(1);
-        gotoxy(0,7);printf("Map made, saving...");
         page=PAGE_HUB;
         st_sram_save(&game);
-        gotoxy(0,8);printf("Saved. Drawing...");
         saved_game_available=1;
     }else{
         page=PAGE_TITLE;
