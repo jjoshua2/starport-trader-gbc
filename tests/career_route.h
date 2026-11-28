@@ -1,7 +1,9 @@
-#ifndef STARPORT_TEST_CHARTER_ROUTE_H
-#define STARPORT_TEST_CHARTER_ROUTE_H
+#ifndef STARPORT_TEST_CAREER_ROUTE_H
+#define STARPORT_TEST_CAREER_ROUTE_H
 
 #include "game.h"
+
+#define ST_TEST_RETIREMENT_TARGET 500000UL
 
 typedef struct {
     uint8_t destination, good;

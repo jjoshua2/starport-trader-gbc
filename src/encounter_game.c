@@ -102,24 +102,71 @@ static uint8_t trader_has_room(const STOpponent *trader){
     for(i=0;i<ST_GOODS;i++)used+=trader->cargo[i];
     return used<bays;
 }
+static uint8_t controlled_good(uint8_t good){
+    return good==ST_GOOD_BLASTERS || good==ST_GOOD_CRYSTALS;
+}
+uint16_t st_enc_orbit_price(uint8_t action,uint8_t good,uint16_t base,uint8_t roll) ST_ENC_GAME_BANKED {
+    const STGood *item;
+    uint8_t factor,controlled,threshold;
+    uint32_t steps,price;
+    if(good>=ST_GOODS || !base || roll>=100u ||
+       (action!=ST_ENC_ACTION_BUY && action!=ST_ENC_ACTION_SELL))return 0u;
+    item=&st_goods[good];
+    controlled=controlled_good(good);
+    threshold=controlled ? 45u : 10u;
+    /* Orbital quote arithmetic from Space Trader 1.2.2, Src/Encounter.c.
+     * Player buys are rounded down. Player sales advance to the next step
+     * even if the adjusted price already lands on a step. */
+    if(action==ST_ENC_ACTION_BUY)
+        factor=roll<=threshold ? 110u : (controlled ? 80u : 90u);
+    else
+        factor=roll<=threshold ? (controlled ? 80u : 90u) : 110u;
+    steps=((uint32_t)base*factor/100u)/(uint16_t)item->orbit_round;
+    if(action==ST_ENC_ACTION_SELL)++steps;
+    price=steps*(uint16_t)item->orbit_round;
+    if(price<(uint16_t)item->orbit_min)return (uint16_t)item->orbit_min;
+    if(price>(uint16_t)item->orbit_max)return (uint16_t)item->orbit_max;
+    return (uint16_t)price;
+}
+static uint16_t contact_roll(const STGame *g,uint8_t salt){
+    const STSystem *world=&g->galaxy.systems[g->current];
+    const STEncounterShip *ship=&g->encounter.session.opponent.ship;
+    uint32_t seed=((uint32_t)g->days<<16)|((uint16_t)world->x<<8)|world->y;
+    /* Only use fields that stay fixed throughout a contact. Changing
+     * cargo, trying to flee or reloading must never reroll an offer. */
+    seed^=(uint32_t)(1u+g->encounter.ticks_left)*0x9e3779b9UL;
+    seed^=(uint32_t)(1u+ship->ship_type)*0x85ebca6bUL;
+    seed^=(uint32_t)salt*0xc2b2ae35UL;
+    seed^=seed<<13;
+    seed^=seed>>17;
+    seed^=seed<<5;
+    return (uint16_t)seed;
+}
+uint8_t st_game_encounter_trade_direction(const STGame *g) ST_ENC_GAME_BANKED {
+    uint16_t offer;
+    if(!g || g->game_over || !g->encounter.active || g->encounter.kind!=ST_ENC_TRADER ||
+       g->encounter.session.hostile || g->encounter.session.phase!=ST_ENC_ACTIVE)return ST_ENC_ACTION_IGNORE;
+    /* Use the source's default 100 offers per 1000 trader rolls. The
+     * port selects a single direction from the stable contact roll. */
+    offer=contact_roll(g,0u)%1000u;
+    if(offer>=100u)return ST_ENC_ACTION_IGNORE;
+    return (offer&1u) ? ST_ENC_ACTION_BUY : ST_ENC_ACTION_SELL;
+}
 uint16_t st_game_encounter_quote(const STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED {
     const STOpponent *trader;
-    const STGood *item;
-    uint16_t value,range;
-    if(!g || g->game_over || !g->encounter.active || g->encounter.kind!=ST_ENC_TRADER ||
-       g->encounter.session.hostile || good>=ST_GOODS || restricted(current_politics(g),good))return 0u;
+    uint16_t base;
+    if((action!=ST_ENC_ACTION_BUY && action!=ST_ENC_ACTION_SELL) ||
+       action!=st_game_encounter_trade_direction(g) || good>=ST_GOODS ||
+       restricted(current_politics(g),good) || controlled_good(good)!=(g->police_score< -5))return 0u;
     trader=&g->encounter.session.opponent;
     if(action==ST_ENC_ACTION_BUY){
         if(!trader->cargo[good])return 0u;
-    }else if(action==ST_ENC_ACTION_SELL){
+        base=g->buy_price[good];
+    }else{
         if(!g->cargo[good] || !trader_has_room(trader))return 0u;
-    }else return 0u;
-    item=&st_goods[good];
-    range=(uint16_t)(item->orbit_max-item->orbit_min);
-    /* Both sides share a fixed reference price so reversing a trade costs money. */
-    value=action==ST_ENC_ACTION_BUY ? (uint16_t)(3u*range/4u) : (uint16_t)(range/4u);
-    value=(uint16_t)(value+item->orbit_min);
-    return (uint16_t)(value-(value % (uint16_t)item->orbit_round));
+        base=g->sell_price[good];
+    }
+    return st_enc_orbit_price(action,good,base,(uint8_t)(contact_roll(g,(uint8_t)(good+1u))%100u));
 }
 uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED {
     STOpponent *trader;

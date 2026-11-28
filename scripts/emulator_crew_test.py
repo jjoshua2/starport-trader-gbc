@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Buy a ship, hire a specialist, and verify the crew after power cycling."""
+"""Verify ship sprites and dismissal of a contract loaded from a v7 preview save."""
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_charter_test import fund_career
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines
 from generate_hangar_tiles import HULLS, flight_sprite, tile_rows
 
@@ -42,10 +42,23 @@ def start_at_crew_shipyard(rom):
     raise AssertionError("No tested starting galaxy had a Bumblebee for sale")
 
 
-def assert_hired(emulator):
+def fund_career(emulator):
+    # Find the fresh balance followed by empty debt, cost basis and day count.
+    # Change only fixture cash. The ROM writes SRAM through its usual save path.
+    wram_base = 0xC000
+    wram = bytes(emulator.memory[wram_base:0xD000])
+    opening_balance = (1000).to_bytes(4, "little") + bytes(4 + 10 * 4 + 2)
+    offset = wram.find(opening_balance)
+    assert offset >= 0 and wram.find(opening_balance, offset + 1) == -1
+    address = wram_base + offset
+    emulator.memory[address:address + 4] = list((200000).to_bytes(4, "little"))
+    press(emulator, "start", settle=450)
+
+
+def assert_no_crew_menu(emulator):
     rows = screen_lines(emulator)
-    assert "Berths: 1/1" in rows and "Wages: 22 cr/warp" in rows, rows
-    assert ">TRADER    ABOARD" in rows and "Current skill: 7" in rows, rows
+    assert rows[2].endswith("SHIPYARD"), rows
+    assert not any(row.lstrip(">") == "CREW" for row in rows), rows
 
 
 def verify_flight_sprite(emulator, out):
@@ -71,59 +84,60 @@ def verify_flight_sprite(emulator, out):
     raise AssertionError("Purchased Bumblebee sprite did not appear in the arrival scene")
 
 
-def main(build_rom):
+def main(build_rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="starport-crew-") as temp:
         rom = Path(temp) / "crew.gbc"
         shutil.copyfile(build_rom, rom)
         emulator = start_at_crew_shipyard(rom)
-        select_shipyard(emulator, "CREW")
-        press(emulator, "a")
-        rows = screen_lines(emulator)
-        assert "Berths: 0/0" in rows and "NO FREE CREW BERTH" in rows, rows
-        press(emulator, "b")
+        assert_no_crew_menu(emulator)
         press(emulator, "b")
         fund_career(emulator)
         open_hub_option(emulator, "SHIPYARD")
         assert browse_bumblebee(emulator)
         press(emulator, "a")
         press(emulator, "a", settle=500)
+        assert "Bumblebee SHIPYARD" in screen_lines(emulator)
+        assert_no_crew_menu(emulator)
+        verify_flight_sprite(emulator, out)
+        emulator.stop()
+
+        ram_file = rom.with_suffix(".gbc.ram")
+        saved_contract = subprocess.check_output([str(planner.resolve()), "--preview-crew"])
+        assert len(saved_contract) == 8192
+        ram_file.write_bytes(saved_contract)
+        emulator = boot(rom)
+        press(emulator, "a", settle=900)
+        open_hub_option(emulator, "SHIPYARD")
         shipyard = screen_lines(emulator)
         assert "Bumblebee SHIPYARD" in shipyard, shipyard
-        cash = int(shipyard[3].removeprefix("Credits: "))
+        cash_line = shipyard[3]
         select_shipyard(emulator, "CREW")
+        rows = screen_lines(emulator)
+        assert "Berths: 1/1" in rows and "Wages: 24 cr/warp" in rows, rows
+        assert ">PILOT     ABOARD" in rows and "Current skill: 7" in rows, rows
+        assert "A DISMISS  B BACK" in rows, rows
+        emulator.screen.image.save(out / "legacy-crew-contract.png")
         press(emulator, "down")
-        press(emulator, "down")
-        assert "Sign-on: 22 cr" in screen_lines(emulator)
-        press(emulator, "a", settle=450)
-        assert_hired(emulator)
-        emulator.screen.image.save(out / "crew-contract.png")
-        press(emulator, "b")
-        assert f"Credits: {cash - 22}" in screen_lines(emulator)
-        press(emulator, "b")
-        open_hub_option(emulator, "GALAXY MAP")
+        vacant_role = screen_lines(emulator)
+        assert vacant_role[17] == "B BACK", vacant_role
         press(emulator, "a")
-        assert "Crew/cover: 22" in screen_lines(emulator)
+        assert screen_lines(emulator) == vacant_role, "A on a vacant role must do nothing"
+        press(emulator, "up")
+        press(emulator, "a", settle=450)
+        assert_no_crew_menu(emulator)
+        assert cash_line in screen_lines(emulator)
         emulator.stop()
 
         emulator = boot(rom)
         press(emulator, "a", settle=900)
         open_hub_option(emulator, "SHIPYARD")
-        select_shipyard(emulator, "CREW")
-        press(emulator, "down")
-        press(emulator, "down")
-        assert_hired(emulator)
-        press(emulator, "a", settle=450)
-        rows = screen_lines(emulator)
-        assert "Berths: 0/1" in rows and "Wages: 0 cr/warp" in rows, rows
-        assert "Current skill: 5" in rows, rows
-        press(emulator, "b")
-        assert f"Credits: {cash - 22}" in screen_lines(emulator)
-        verify_flight_sprite(emulator, out)
+        assert_no_crew_menu(emulator)
+        assert cash_line in screen_lines(emulator)
         emulator.stop()
-    print("PASS: shipyard berths, crew contracts, restart and purchased ship sprite in flight")
+    print("PASS: purchased ship sprites, preview crew restoration and persistent dismissal")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]))

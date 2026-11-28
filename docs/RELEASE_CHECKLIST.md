@@ -8,12 +8,12 @@
 - [x] Original 15 ship and 13 weapon/shield/gadget numeric records checked against Palm source
 - [x] Alpha shipyard: 10 purchasable ships, original fuel price and capacity, cargo/equipment slots, repairs, trade-ins, gear shop
 - [x] Basic original loan/repayment/debt-interest game flow and Bank screen, host and emulator tested
-- [x] Crew contracts, per-warp wages and premiums, escape-pod rescue, and specialty gear transfer in the GBC rules
+- [x] Per-warp premiums, escape-pod rescue, specialty gear transfer and compatibility with crew contracts from the expanded preview
 - [ ] Full parity with original cargo, passenger, mercenary and rare-item story rules
 - [x] Alpha live pirate/police/trader contact and attack/flee/pass with deterministic host tests and emulator battle round
 - [x] Controller patrol inspections and bribes, cargo surrender, orbital trade, eligible wreck salvage and boarding
 - [ ] Complete original pirates, police, trader inspections, surrender, plunder, boarding and special encounters
-- [x] Retirement, defeat and Starport Trader settlement-charter results, top-three rankings, and save replacement confirmation
+- [x] Retirement and defeat, readback of preview charter results, top-three rankings, and save replacement confirmation
 - [ ] All missions, news, special events, scoring and endings
 - [x] Native GBC 2bpp star-chart tiles for 120 planets and fuel-range selector, tested in emulator
 - [x] Native title and warp animations, encounter sprites, shipyard gauges, sound cues with mute, reduced motion and controller help
@@ -21,7 +21,7 @@
 - [ ] Artwork and UI for remaining campaign screens
 - [x] Dual-slot CRC SRAM, v5/v6 migration, v7 state and rankings persistence, stress tests across 120 careers and corruption rollback
 - [ ] Final release schema and real cartridge power-cycle check
-- [x] Emulator boot, trade, warp, live combat and rescue, mid-battle resume, crew and three GBC endings, including a full charter career
+- [x] Emulator boot, trade, warp, live combat and rescue, mid-battle resume, preview save compatibility, and full career replay through retirement
 - [ ] End-to-end full-game emulator tests and real Chromatic verification
 - [ ] GPL credits and first baseline release tag
 

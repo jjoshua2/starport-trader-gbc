@@ -27,7 +27,7 @@ static STHighScores scores, previous_scores, restored_scores;
 static uint8_t ram[ST_SAVE_RAM_BANK_BYTES];
 static uint32_t seed, random_state;
 static unsigned turn, total_turns, warps, contacts, saves, rollbacks, refusals;
-static unsigned hires, policies, paid_warps;
+static unsigned policies, paid_warps;
 static Command current;
 
 static void require(int condition, const char *description){
@@ -182,8 +182,7 @@ static void check_transaction(uint32_t result){
         require(game.credits+result==before.credits && game.debt+result==before.debt,
                 "repayment did not update cash and debt equally");
     }else if(current.action==HIRE){
-        require(st_crew_count(&game)==st_crew_count(&before)+1u,"hiring did not fill a berth");
-        hires++;
+        require(0,"hiring created a new preview contract");
     }else if(current.action==DISMISS){
         require(st_crew_count(&game)+1u==st_crew_count(&before),"dismissing did not free a berth");
     }else if(current.action==POD){
@@ -274,12 +273,12 @@ int main(void){
         }
     }
     require(total_turns>=12000u && warps>=400u && contacts>=200u && saves>=500u &&
-            rollbacks>=400u && refusals>=2000u && hires && policies && paid_warps,
+            rollbacks>=400u && refusals>=2000u && policies && paid_warps,
             "stress run did not reach its coverage minimums");
     printf("PASS: %u deterministic careers, %u commands (%u rejected), %u warps, "
            "%u encounters, %u SRAM restarts and %u rollbacks\n",
            SEEDS,total_turns,refusals,warps,contacts,saves,rollbacks);
-    printf("PASS: %u crew hires, %u insurance activations and %u warps charging service fees\n",
-           hires,policies,paid_warps);
+    printf("PASS: %u insurance activations and %u warps charging service fees\n",
+           policies,paid_warps);
     return 0;
 }

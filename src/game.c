@@ -78,6 +78,7 @@ uint8_t st_game_effective_skill(const STGame *g,uint8_t skill) ST_GAME_BANKED {
      */
     if(g->difficulty<=1u)++base;
     else if(g->difficulty==4u && base>1u)--base;
+    /* Carry forward the effect of a contract saved by the expanded v7 preview. */
     if(st_crew_has_role(g,skill))base+=ST_CREW_SKILL_BONUS;
     return base>12u+bonus ? 12u+bonus : base;
 }

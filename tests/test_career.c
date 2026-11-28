@@ -1,6 +1,6 @@
-/* Gameplay, v5 migration, and atomic v6 career/ranking saves. */
+/* Career endings, v5 migration, and expanded-preview v7 result compatibility. */
 #include "career.h"
-#include "charter_route.h"
+#include "career_route.h"
 #include "save_codec.h"
 #include <assert.h>
 #include <stdio.h>
@@ -32,55 +32,54 @@ static void emulate_v5_header(uint8_t slot_index){
     slot[15]=0u;
 }
 
-static void test_settlement_charter(void){
+static void test_preview_charter(void){
     int32_t worth;
+    STHighScore entry={"COMMANDER",ST_SCORE_MOON,2u,173u,0};
     memset(ram,0,sizeof(ram));
     st_scores_clear(&scores);
     assert(st_game_new(&game,83837UL,2u));
-    game.credits=ST_CAREER_CHARTER_COST-1u;
-    assert(!st_career_can_charter(&game));
+    game.credits=ST_TEST_RETIREMENT_TARGET+1234u;
     assert(!st_career_finish(&game,&scores,ST_CAREER_CHARTERED));
-    assert(game.credits==ST_CAREER_CHARTER_COST-1u && !game.game_over);
+    assert(game.credits==ST_TEST_RETIREMENT_TARGET+1234u && !game.game_over);
+    assert(!scores.entries[0].name[0]);
 
-    game.credits++;
-    game.debt=1u;
-    assert(!st_career_can_charter(&game));
-    assert(!st_career_finish(&game,&scores,ST_CAREER_CHARTERED));
-    game.debt=0u;
-    game.encounter.active=1u;
-    assert(!st_career_finish(&game,&scores,ST_CAREER_CHARTERED));
-    game.encounter.active=0u;
+    /* Simulate a charter completed in the expanded preview. */
     worth=st_career_worth(&game);
-    assert(st_career_can_charter(&game));
-    assert(st_career_finish(&game,&scores,ST_CAREER_CHARTERED));
-    assert(game.credits==0u && game.game_over==ST_CAREER_CHARTERED);
-    assert(st_career_worth(&game)==worth); /* Credits became property value. */
+    game.days=entry.days;
+    game.credits=1234u;
+    game.game_over=ST_CAREER_CHARTERED;
+    assert(st_career_worth(&game)==worth);
+    entry.worth=worth;
+    assert(st_scores_insert(&scores,&entry)==0);
     assert(!st_career_finish(&game,&scores,ST_CAREER_CHARTERED));
+    assert(!st_career_finish(&game,&scores,ST_CAREER_RETIRED));
     assert(scores.entries[0].ending==ST_SCORE_MOON && !scores.entries[1].name[0]);
     assert(st_career_points(&game)==st_career_entry_points(&scores.entries[0]));
 
     st_save_store_profile_slots(ram,&game,&scores);
     assert(st_save_load_slots(&restored,ram));
-    assert(restored.game_over==ST_CAREER_CHARTERED && restored.credits==0u);
+    assert(restored.game_over==ST_CAREER_CHARTERED && restored.credits==1234u);
     assert(st_save_load_scores_slots(&rankings,ram));
     assert(rankings.entries[0].ending==ST_SCORE_MOON && rankings.entries[0].worth==worth);
     assert(st_career_points(&restored)==st_career_entry_points(&rankings.entries[0]));
 }
 
-static void test_fund_charter_through_trade(void){
+static void test_trade_and_retire(void){
     unsigned voyage;
     st_scores_clear(&scores);
     assert(st_game_new(&game,83837UL,0u));
     assert(game.credits==1000u);
     /* Probe real routes on discarded copies to choose each trade. No quote or
-     * balance changes bypass gameplay APIs in the career that signs the charter. */
-    for(voyage=0u;voyage<500u && !st_career_can_charter(&game);voyage++){
+     * balance changes bypass gameplay APIs in the career that retires. */
+    for(voyage=0u;voyage<500u && game.credits<ST_TEST_RETIREMENT_TARGET;voyage++){
         STTestTradeRoute route;
         assert(st_test_plan_trade(&game,&route));
         assert(st_test_trade_route(&game,&route));
     }
-    assert(st_career_finish(&game,&scores,ST_CAREER_CHARTERED));
-    printf("PASS: funded the settlement charter through %u trading voyages\n",voyage);
+    assert(game.credits>=ST_TEST_RETIREMENT_TARGET);
+    assert(st_career_finish(&game,&scores,ST_CAREER_RETIRED));
+    assert(scores.entries[0].ending==ST_SCORE_RETIRED);
+    printf("PASS: earned at least 500,000 credits through %u trading voyages and retired\n",voyage);
 }
 
 int main(void){
@@ -158,8 +157,8 @@ int main(void){
     st_save_store_profile_slots(ram,&game,&rankings);
     assert(st_save_load_scores_slots(&scores,ram));
     assert(!scores.entries[0].name[0] && !scores.entries[1].name[0]);
-    test_settlement_charter();
-    test_fund_charter_through_trade();
-    puts("PASS: retire, charter and defeat once, preserve rankings across careers, recover interrupted saves");
+    test_preview_charter();
+    test_trade_and_retire();
+    puts("PASS: retire and record defeats once, preserve preview results, recover interrupted saves");
     return 0;
 }

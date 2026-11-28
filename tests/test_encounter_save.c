@@ -87,6 +87,34 @@ static void test_boarding_resume(void){
     assert(before.police_score==-9 && before.credits==1000u);
     assert(st_game_encounter_action(&before,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_INVALID);
 }
+static void test_orbital_offer_resume(void){
+    uint16_t day,price;
+    assert(st_game_new(&before,71822u,2u));
+    before.encounter.active=1u;
+    before.encounter.kind=ST_ENC_TRADER;
+    before.encounter.ticks_left=8u;
+    before.encounter.session.opponent.kind=ST_ENC_TRADER;
+    before.encounter.session.opponent.ship.ship_type=ST_SHIP_GNAT;
+    before.encounter.session.opponent.cargo[ST_GOOD_WATER]=1u;
+    before.buy_price[ST_GOOD_WATER]=40u;
+    for(day=0u;day<1000u;day++){
+        before.days=day;
+        if(st_game_encounter_trade_direction(&before)==ST_ENC_ACTION_BUY)break;
+    }
+    assert(day<1000u);
+    price=st_game_encounter_quote(&before,ST_ENC_ACTION_BUY,ST_GOOD_WATER);
+    assert(price);
+    st_save_store_slots(ram,&before);
+    assert(st_save_load_slots(&after,ram));
+    assert(st_game_encounter_quote(&after,ST_ENC_ACTION_BUY,ST_GOOD_WATER)==price);
+    assert(st_game_encounter_trade(&after,ST_ENC_ACTION_BUY,ST_GOOD_WATER)==ST_ENC_OUTCOME_TRADED);
+    st_save_store_slots(ram,&after);
+    assert(st_save_load_slots(&before,ram));
+    assert(before.cargo[ST_GOOD_WATER]==1u && before.credits==1000u-price);
+    assert(st_game_encounter_trade_direction(&before)==ST_ENC_ACTION_BUY);
+    assert(!st_game_encounter_quote(&before,ST_ENC_ACTION_BUY,ST_GOOD_WATER));
+    assert(!st_game_encounter_quote(&before,ST_ENC_ACTION_SELL,ST_GOOD_WATER));
+}
 int main(void){
     uint32_t seq;
     assert(st_game_new(&before,71822u,2u));
@@ -126,6 +154,7 @@ int main(void){
     assert(after.encounter.session.opponent.ship.hull==27u);
     test_salvage_resume();
     test_boarding_resume();
-    printf("PASS: active encounter, round, hull, salvage and boarding persist in dual-slot SRAM\n");
+    test_orbital_offer_resume();
+    printf("PASS: combat, salvage, boarding and orbital offers persist in dual-slot SRAM\n");
     return 0;
 }

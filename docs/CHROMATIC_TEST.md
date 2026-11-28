@@ -18,10 +18,11 @@ Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB R
 | Port save | Record current system, credits, day, fuel and cargo. Press START at the spaceport, wait for the screen to settle, then turn the handheld off and back on. Continue restores the recorded values. | |
 | Warp | Confirm a reachable route. Observe the planetary approach, skip it with A or B on another trip, and verify the destination and fuel. | |
 | Encounter save | Start a combat round. Record the opponent and both hull values. Save without finishing combat, then power cycle. Continue restores the same contact and hull values. | |
-| Services | On a ship with a spare berth, hire a specialist under Shipyard → Crew. Open Bank → Coverage with Right and install a pod, then enable the policy. Save and power cycle. Verify that both services persist and a completed warp increases Fees paid. | |
+| Services | Open Bank → Coverage with Right and install a pod, then enable the policy. Save and power cycle. Verify that both services persist and a completed warp increases Fees paid. | |
+| Legacy crew | With a separate v7 expanded-preview SRAM backup containing an active contract, open Shipyard → Crew. Check the active role, skill and wages. Dismiss the last crew member, then power cycle and verify that the Crew entry is gone. | |
 | Pod recovery | Lose the hull of a ship with a pod fitted. Verify that the career continues with a replacement hull and that the pod, policy, cargo and equipment are removed. | |
-| Career save | Confirm retirement on a disposable career, record the score, then power cycle. Continue restores the ending and the rankings show the score once. | |
-| Settlement | In a career with at least 500,000 credits and no debt, open Career and press SELECT for the charter. Cancel once, then sign. Verify the victory screen, final balance and ranking after power cycling. | |
+| Career save | Confirm retirement on a disposable career, record the score, then power cycle. The title offers **A: LAST RESULT**. Open it and verify the ending and score, then check that the rankings show the score once. | |
+| Archived settlement | With a separate v7 expanded-preview SRAM backup containing a completed charter, select **A: LAST RESULT** and verify that the archived result, balance and ranking survive a cold boot. | |
 | Replace career | Start a new career with a saved one present. Cancel the first confirmation, then confirm on a second attempt. Power cycle and verify the new career and the prior rankings. | |
 | Upgrade | On a backed-up v5 or v6 career, program the candidate ROM while preserving the SRAM. Continue, save and power cycle. Verify that the migrated career and any pre-existing rankings remain available. | |
 

@@ -66,7 +66,8 @@ int main(void){
     game.credits=100000UL;
     game.galaxy.systems[game.current].market.tech=7u;
     assert(st_game_purchase_ship(&game,4u)==ST_TRADE_OK); /* Bumblebee with a spare berth. */
-    assert(st_crew_hire(&game,ST_SKILL_PILOT)==ST_TRADE_OK);
+    /* Include a pilot contract from the expanded preview in the v7 fixture. */
+    game.services.crew_roles=1u<<ST_SKILL_PILOT;
     assert(st_recovery_buy_pod(&game)==ST_TRADE_OK);
     assert(st_recovery_toggle_insurance(&game)==ST_TRADE_OK);
     prior_fees=game.services.fees_paid;

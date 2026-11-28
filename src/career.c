@@ -22,10 +22,6 @@ int32_t st_career_points(const STGame *g) ST_SCORE_BANKED {
 int32_t st_career_entry_points(const STHighScore *entry) ST_SCORE_BANKED {
     return st_score_points(entry->ending,entry->days,entry->worth,entry->difficulty);
 }
-uint8_t st_career_can_charter(const STGame *g) ST_SCORE_BANKED {
-    return g && !g->game_over && !g->encounter.active && g->hull &&
-           !g->debt && g->credits>=ST_CAREER_CHARTER_COST;
-}
 uint8_t st_career_finish(STGame *g,STHighScores *scores,uint8_t ending) ST_SCORE_BANKED {
     STHighScore result;
     if(!g || !scores || g->encounter.active)return 0;
@@ -33,9 +29,6 @@ uint8_t st_career_finish(STGame *g,STHighScores *scores,uint8_t ending) ST_SCORE
         if(g->game_over || !g->hull)return 0;
     }else if(ending==ST_CAREER_DEFEAT){
         if(g->game_over!=ST_CAREER_PENDING_DEFEAT)return 0;
-    }else if(ending==ST_CAREER_CHARTERED){
-        if(!st_career_can_charter(g))return 0;
-        g->credits-=ST_CAREER_CHARTER_COST;
     }else return 0;
 
     g->game_over=ending;

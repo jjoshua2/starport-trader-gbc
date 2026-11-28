@@ -8,10 +8,10 @@ GAME_SOURCES = src/original_market.c src/galaxy.c src/game.c src/bank_rules.c \
     src/encounter_game.c src/encounter_rules.c src/opponent.c src/encounter_session.c \
     src/ship_catalog.c src/shipyard.c src/crew.c src/recovery.c
 PROFILE_SOURCES = $(GAME_SOURCES) src/save_codec.c src/score_rules.c src/career.c
-CHARTER_ROUTE_SOURCES = src/map_projection.c tests/charter_route.c
-CHARTER_REPLAY_PLANNER = build/charter-replay-planner
+CAREER_ROUTE_SOURCES = src/map_projection.c tests/career_route.c
+CAREER_REPLAY_PLANNER = build/career-replay-planner
 PYTHON ?= python3
-.PHONY: all test test-charter-replay clean reference-check
+.PHONY: all test test-career-replay test-preview-career clean reference-check
 all: $(ROM)
 $(ROM): src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
@@ -54,7 +54,7 @@ test:
 	./build/test_gadget_integration
 	$(CC) $(CFLAGS) src/score_rules.c tests/test_score_rules.c -o build/test_score_rules
 	./build/test_score_rules
-	$(CC) $(CFLAGS) $(PROFILE_SOURCES) $(CHARTER_ROUTE_SOURCES) tests/test_career.c -o build/test_career
+	$(CC) $(CFLAGS) $(PROFILE_SOURCES) $(CAREER_ROUTE_SOURCES) tests/test_career.c -o build/test_career
 	./build/test_career
 	$(CC) $(CFLAGS) $(PROFILE_SOURCES) tests/test_recovery.c -o build/test_recovery
 	./build/test_recovery
@@ -66,10 +66,12 @@ test:
 	./build/test_service_save
 reference-check:
 	python3 scripts/verify_upstream_tables.py original/spacetrader
-$(CHARTER_REPLAY_PLANNER): $(PROFILE_SOURCES) $(CHARTER_ROUTE_SOURCES) tests/emulator_charter_planner.c tests/charter_route.h $(wildcard src/*.h)
+$(CAREER_REPLAY_PLANNER): $(PROFILE_SOURCES) $(CAREER_ROUTE_SOURCES) tests/emulator_career_planner.c tests/career_route.h $(wildcard src/*.h)
 	mkdir -p build
 	$(CC) $(CFLAGS) -fpack-struct=1 $(filter %.c,$^) -o $@
-test-charter-replay: $(ROM) $(CHARTER_REPLAY_PLANNER)
-	$(PYTHON) scripts/emulator_charter_replay.py $(ROM) $(CHARTER_REPLAY_PLANNER)
+test-career-replay: $(ROM) $(CAREER_REPLAY_PLANNER)
+	$(PYTHON) scripts/emulator_career_replay.py $(ROM) $(CAREER_REPLAY_PLANNER)
+test-preview-career: $(ROM) $(CAREER_REPLAY_PLANNER)
+	$(PYTHON) scripts/emulator_preview_career_test.py $(ROM) $(CAREER_REPLAY_PLANNER)
 clean:
 	rm -rf build

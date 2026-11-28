@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fund and sign a charter from a fresh career using only controller input."""
+"""Fund a retirement from a fresh career using only controller input."""
 from pathlib import Path
 import re
 import shutil
@@ -54,9 +54,9 @@ class Playthrough:
         result = subprocess.run([self.planner], input=sram, capture_output=True, check=False)
         assert result.returncode == 0, result.stderr.decode()
         lines = result.stdout.decode().splitlines()
-        credits, day, cost, goods = map(int, lines[0].split())
+        credits, day, goods = map(int, lines[0].split())
         assert lines[1] == self.rows()[1], "Latest cartridge snapshot is from a different world"
-        return credits, day, cost, goods, lines[2:]
+        return credits, day, goods, lines[2:]
 
     def choose(self, number, current, target, settle=24):
         forward = (target - current) % number
@@ -155,16 +155,17 @@ class Playthrough:
         self.press("a", settle=3500)
         assert "Credits: 1000" in self.wait_until(self.is_hub), self.rows()
 
-    def earn_charter(self):
+    def earn_retirement(self):
         expected = 1000
         for voyage in range(501):
-            credits, day, cost, goods, route = self.plan()
+            credits, day, goods, route = self.plan()
             assert (day, credits) == (voyage, expected), (
                 f"Voyage {voyage} ended on day {day} with {credits} credits, expected {expected}"
             )
             assert f"Credits: {credits}" in self.wait_until(self.is_hub), self.rows()
             if not route:
-                return voyage, credits, cost
+                assert credits >= 500_000
+                return voyage, credits
             if voyage == 500:
                 break
             good, index, count, expected = map(int, route[0].split())
@@ -175,20 +176,24 @@ class Playthrough:
             if good < goods:
                 self.trade("SELL", good, goods)
             self.service_ship()
-        raise AssertionError("Trade income did not fund the charter after 500 voyages")
+        raise AssertionError("Trade income did not reach 500,000 credits after 500 voyages")
 
-    def sign_and_resume(self, remaining, out):
+    def retire_and_resume(self, voyage, out):
         self.hub_option("CAREER")
+        career = self.rows()
+        assert "A: RETIRE" in career, career
         self.press("select", 40)
-        assert "A: SIGN CHARTER" in self.rows(), self.rows()
+        assert self.rows() == career, "A funded career exposed another ending"
+        self.press("a", settle=120)
+        assert "CONFIRM RETIREMENT" in self.rows(), self.rows()
         self.press("a", settle=450)
         ending = self.rows()
-        assert "SETTLEMENT FOUNDED" in ending and f"Credits: {remaining}" in ending, ending
+        assert "CAREER COMPLETE" in ending and f"Day {voyage}" in ending, ending
         self.emulator.tick(1, render=True)
-        self.emulator.screen.image.save(out / "charter-full-ending.png")
+        self.emulator.screen.image.save(out / "career-full-retirement.png")
         self.press("a")
         ranking = self.rows()
-        assert "1. CHARTERED" in ranking and "2. EMPTY" in ranking, ranking
+        assert "1. RETIRED" in ranking and "2. EMPTY" in ranking, ranking
 
         self.emulator.stop()
         ram = self.rom.with_suffix(".gbc.ram")
@@ -199,23 +204,23 @@ class Playthrough:
         self.press("a")
         assert self.rows() == ranking, self.rows()
         self.emulator.stop()
-        assert ram.read_bytes() == final_save, "Viewing the charter result changed cartridge data"
+        assert ram.read_bytes() == final_save, "Viewing the retirement result changed cartridge data"
 
 
 def main(build_rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix="starport-full-charter-") as temp:
-        rom = Path(temp) / "charter.gbc"
+    with TemporaryDirectory(prefix="starport-full-career-") as temp:
+        rom = Path(temp) / "career.gbc"
         shutil.copyfile(build_rom, rom)
         replay = Playthrough(rom, Path(planner).resolve())
         try:
             replay.start_career()
-            voyage, credits, cost = replay.earn_charter()
-            replay.sign_and_resume(credits - cost, out)
+            voyage, credits = replay.earn_retirement()
+            replay.retire_and_resume(voyage, out)
         finally:
             replay.emulator.stop(save=False)
-    print(f"PASS: earned {credits:,} credits over {voyage} controller voyages and restored the charter rank "
+    print(f"PASS: earned {credits:,} credits over {voyage} controller voyages and restored the retirement rank "
           f"after reboot ({replay.buttons:,} button presses)")
 
 

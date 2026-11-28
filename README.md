@@ -4,7 +4,7 @@
 
 Work-in-progress Game Boy Color / ModRetro Chromatic adaptation of Pieter Spronck's Palm OS **Space Trader 1.2.2**.
 
-**Current status.** The 120-system alpha supports trading and travel, crew and ship services, orbital encounters, and three playable career endings. CI builds the GBC ROM with GBDK-2020 v4.6.0, checks the ROM header and bank sizes, runs GCC and Clang tests, verifies existing source-derived tables, and exercises controller input and cartridge saves in PyBoy. [CI runs](https://github.com/jjoshua2/starport-trader-gbc/actions).
+**Current status.** The 120-system alpha supports trading and travel, ship services, orbital encounters, retirement and defeat. CI builds the GBC ROM with GBDK-2020 v4.6.0, checks the ROM header and bank sizes, runs GCC and Clang tests, verifies existing source-derived tables, and exercises controller input and cartridge saves in PyBoy. The [expanded preview branch](https://github.com/jjoshua2/starport-trader-gbc/tree/preview/expanded-alpha) preserves the earlier crew hiring and settlement charter experiments. [CI runs](https://github.com/jjoshua2/starport-trader-gbc/actions).
 
 **V1 direction:** preserve the 120-system galaxy, original economy, five difficulties, pirates, police, ships, missions, news, combat and endings. Rename only Firearms to Blasters and Narcotics to Alien Crystals; Furs stays. No new goods or market hints until playtesting. Choose Hybrid graphics: Classic markets, Navigator maps, Cinematic spaceports. The Navigator now has an original native 2bpp star chart (not yet full artwork).
 
@@ -21,7 +21,7 @@ From the title, START starts a new galaxy. A continues a live career or opens th
 
 ## Alpha shipyard controls
 
-Open **SHIPYARD** from the spaceport. D-pad UP/DOWN chooses fuel, repairs, ships, equipment and crew. A enters and B backs out. Purchases of ships or equipment require confirmation. The shipyard offers 10 ships from the 15-model catalog. Local technology limits what the shipyard sells. Trade-in pricing includes ordinary installed equipment and cargo cost basis. Specialty gear already installed stays with you when the new ship has compatible slots. Crew contracts have a signing cost, raise the selected skill and charge wages per warp. You need a spare berth for each contract.
+Open **SHIPYARD** from the spaceport. D-pad UP/DOWN chooses fuel, repairs, ships and equipment. A enters and B backs out. Purchases of ships or equipment require confirmation. The shipyard offers 10 ships from the 15-model catalog. Local technology limits what the shipyard sells. Trade-in pricing includes ordinary installed equipment and cargo cost basis. Specialty gear already installed stays with you when the new ship has compatible slots. The Crew menu appears for careers with a contract from the expanded preview. Its wages and skill effects carry forward until dismissal.
 
 **Save compatibility.** SRAM v7 stores the career, rankings, crew and insurance in redundant CRC-checked slots. It loads v5 and v6 cartridge saves and upgrades them on the next write. If an older save has excess fuel after a compactor sale, the loader clamps fuel to the installed tank capacity.
 
@@ -34,13 +34,13 @@ The title, warp and encounter scenes use original Game Boy Color tiles, sprites 
 
 ## Live orbital encounters (alpha)
 
-After traveling, pirates, police or traders may appear. UP/DOWN select context actions and A confirms. B attempts to flee and SELECT attacks. A neutral patrol can inspect the ship, and some governments permit bribes. Cargo surrender can end a pirate fight. With a neutral trader, LEFT/RIGHT choose a commodity and A trades a unit at the displayed quote. When the option appears, you can board a damaged, retreating ship or salvage eligible wreck cargo. START saves the encounter.
+After traveling, pirates, police or traders may appear. UP/DOWN select context actions and A confirms. B attempts to flee and SELECT attacks. A neutral patrol can inspect the ship, and some governments permit bribes. Cargo surrender can end a pirate fight. Neutral traders can offer one direction of trade per contact. LEFT/RIGHT choose an eligible commodity and A trades a unit at the displayed quote. When the option appears, you can board a damaged, retreating ship or salvage eligible wreck cargo. START saves the encounter.
 
 Successful warps recharge fitted shields and let the police record improve over time. Fitted navigation, cloak, targeting and auto-repair gadgets raise their respective combat skills. Picking a fight without weapons exposes the ship to return fire and the same provocation penalties.
 
 ## Career and rankings
 
-Open **CAREER** in the spaceport to see net worth, reputation and police record. Press A to consider retirement or SELECT to consider a settlement charter. The charter requires 500,000 credits on hand and a paid-off bank balance. Retirement, the charter and ship loss each show a final score and can enter the top three. Rankings stay on the cartridge when you start another career.
+Open **CAREER** in the spaceport to see net worth, reputation and police record. Press A to review retirement. Retirement and ship loss each show a final score and can enter the top three. Completed charter results from the expanded preview remain readable, and rankings stay on the cartridge when you start another career.
 
 
 ## Galactic Bank (alpha)

@@ -4,7 +4,7 @@
 #include "game.h"
 
 #define ST_CREW_ROLES 4u
-#define ST_CREW_SKILL_BONUS 2u
+#define ST_CREW_SKILL_BONUS 2u /* Skill bonus of an existing v7 preview contract. */
 
 uint8_t st_crew_capacity(uint8_t ship_type) ST_GAME_BANKED;
 uint8_t st_crew_count(const STGame *game) ST_GAME_BANKED;

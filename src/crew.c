@@ -1,4 +1,4 @@
-/* Crew contracts for Starport Trader.
+/* Compatibility with crew contracts from the expanded v7 preview.
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 #ifdef __SDCC
@@ -54,21 +54,11 @@ void st_crew_refresh(STGame *game) ST_GAME_BANKED {
 }
 
 uint8_t st_crew_hire(STGame *game,uint8_t role) ST_GAME_BANKED {
-    uint8_t wage;
-    if(game->game_over || game->encounter.active || role>=ST_CREW_ROLES)
-        return ST_TRADE_UNAVAILABLE;
-    if(st_crew_has_role(game,role))return ST_TRADE_NONE;
-    if(st_crew_count(game)>=st_crew_capacity(game->ship_type))return ST_TRADE_NO_SLOT;
-    wage=role_wages[role];
-    if(game->credits<wage)return ST_TRADE_NO_FUNDS;
-
-    /* A sign-on payment covers work at this port, even if later dismissed. */
-    game->credits-=wage;
-    if(wage>UINT32_MAX-game->services.fees_paid)game->services.fees_paid=UINT32_MAX;
-    else game->services.fees_paid+=wage;
-    game->services.crew_roles|=(uint8_t)(1u<<role);
-    st_crew_refresh(game);
-    return ST_TRADE_OK;
+    /* The saved preview roles remain valid. New hiring needs a mercenary
+     * roster with individual skill ratings. */
+    (void)game;
+    (void)role;
+    return ST_TRADE_UNAVAILABLE;
 }
 
 uint8_t st_crew_dismiss(STGame *game,uint8_t role) ST_GAME_BANKED {
