@@ -1,0 +1,110 @@
+/* Ported arithmetic and constants from:
+ * Space Trader 1.2.2, Src/Global.c and Src/Traveler.c.
+ * Original Copyright (C) 2000-2005 Pieter Spronck.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ * This is an extracted market slice, NOT the complete Palm game.
+ */
+#include "original_market.h"
+
+const STGood st_goods[ST_GOODS] = {
+    { "Water", 0, 0, 2, 30, 3, 4, 3, 4, 3, 30, 50, 1 },
+    { "Furs", 0, 0, 0, 250, 10, 10, 5, 7, 8, 230, 280, 5 },
+    { "Food", 1, 0, 1, 100, 5, 5, 6, 5, 6, 90, 160, 5 },
+    { "Ore", 2, 2, 3, 350, 20, 10, 1, 1, 2, 350, 420, 10 },
+    { "Games", 3, 1, 6, 250, -10, 5, 4, 11, -1, 160, 270, 5 },
+    { "Blasters", 3, 1, 5, 1250, -75, 100, 1, 12, -1, 600, 1100, 25 },
+    { "Medicine", 4, 1, 6, 650, -20, 10, 2, 10, -1, 400, 700, 25 },
+    { "Machines", 4, 3, 5, 900, -30, 5, 7, -1, -1, 600, 800, 25 },
+    { "Alien Crystals", 5, 0, 5, 3500, -125, 150, 4, 9, -1, 2000, 3000, 50 },
+    { "Robots", 6, 4, 7, 5000, -150, 100, 7, -1, -1, 3500, 5000, 100 }
+};
+
+const STPolitics st_politics[ST_POLITICS] = {
+    { "Anarchy", 0, 0, 7, 1, 0, 5, 7, 1, 1, 2 },
+    { "Capitalist State", 2, 3, 2, 7, 4, 7, 1, 1, 1, 3 },
+    { "Communist State", 6, 6, 4, 4, 1, 5, 5, 1, 1, -1 },
+    { "Confederacy", 5, 4, 3, 5, 1, 6, 3, 1, 1, 4 },
+    { "Corporate State", 2, 6, 2, 7, 4, 7, 2, 1, 1, 9 },
+    { "Cybernetic State", 0, 7, 7, 5, 6, 7, 0, 0, 0, 3 },
+    { "Democracy", 4, 3, 2, 5, 3, 7, 2, 1, 1, 4 },
+    { "Dictatorship", 3, 4, 5, 3, 0, 7, 2, 1, 1, -1 },
+    { "Fascist State", 7, 7, 7, 1, 4, 7, 0, 0, 1, 7 },
+    { "Feudal State", 1, 1, 6, 2, 0, 3, 6, 1, 1, 5 },
+    { "Military State", 7, 7, 0, 6, 2, 7, 0, 0, 1, 9 },
+    { "Monarchy", 3, 4, 3, 4, 0, 5, 4, 1, 1, 6 },
+    { "Pacifist State", 7, 2, 1, 5, 0, 3, 1, 1, 0, -1 },
+    { "Socialist State", 4, 2, 5, 3, 0, 5, 6, 1, 1, -1 },
+    { "State of Satori", 0, 1, 1, 1, 0, 1, 0, 0, 0, -1 },
+    { "Technocracy", 1, 6, 3, 6, 4, 7, 2, 1, 1, 0 },
+    { "Theocracy", 5, 6, 1, 4, 0, 4, 0, 1, 1, 8 }
+};
+
+int32_t st_standard_price(uint8_t good, STWorldMarket w) {
+    const STGood *g;
+    const STPolitics *p;
+    int32_t price;
+    if(good >= ST_GOODS || w.politics >= ST_POLITICS ||
+       w.tech >= ST_TECH_LEVELS || w.size >= 5 || w.resource >= 13)
+        return 0;
+    g = &st_goods[good]; p = &st_politics[w.politics];
+    if((good == ST_GOOD_CRYSTALS && !p->crystals_ok) ||
+       (good == ST_GOOD_BLASTERS && !p->blasters_ok)) return 0;
+    price = (int32_t)g->low_tech_price + (int32_t)w.tech * g->price_inc;
+    if(p->wanted_good == good) price = price * 4 / 3;
+    price = price * (100 - (2 * p->traders)) / 100;
+    price = price * (100 - w.size) / 100;
+    if(w.resource > 0) {
+        if(g->cheap_resource >= 0 && w.resource == g->cheap_resource) price = price * 3 / 4;
+        if(g->expensive_resource >= 0 && w.resource == g->expensive_resource) price = price * 4 / 3;
+    }
+    if(w.tech < g->tech_usage || price < 0) return 0;
+    return price;
+}
+int32_t st_price_after_event(uint8_t good, STWorldMarket w,
+                             uint16_t first_roll, uint16_t second_roll) {
+    int32_t price;
+    if(good >= ST_GOODS || first_roll >= (uint16_t)st_goods[good].variance ||
+       second_roll >= (uint16_t)st_goods[good].variance) return 0;
+    price = st_standard_price(good,w);
+    if(price <= 0) return 0;
+    if(st_goods[good].double_price_status >= 0 && w.status == st_goods[good].double_price_status)
+        price = (price * 3) >> 1;
+    price += (int32_t)first_roll - second_roll;
+    return price > 0 ? price : 0;
+}
+int32_t st_sell_price(int32_t price, uint8_t criminal_below_dubious) {
+    if(price <= 0) return 0;
+    return criminal_below_dubious ? price * 90 / 100 : price;
+}
+int16_t st_initial_stock(uint8_t good, STWorldMarket w, uint8_t difficulty,
+                         uint8_t size_of_system_named_by_good_index,
+                         uint8_t random0_to_4, uint8_t random1_to_9,
+                         uint8_t random2_to_9) {
+    const STGood *g;
+    const STPolitics *p;
+    int32_t qty, diff;
+    if(good >= ST_GOODS || w.politics >= ST_POLITICS ||
+       w.tech >= ST_TECH_LEVELS || w.resource >= 13 ||
+       difficulty >= ST_DIFFICULTIES || size_of_system_named_by_good_index >= 5 ||
+       random0_to_4 >= 5 || random1_to_9 >= 10 || random2_to_9 >= 10)
+       return 0;
+    g=&st_goods[good]; p=&st_politics[w.politics];
+    if((good == ST_GOOD_CRYSTALS && !p->crystals_ok) ||
+       (good == ST_GOOD_BLASTERS && !p->blasters_ok) || w.tech < g->tech_production)
+        return 0;
+    diff = g->tech_top_production - (int32_t)w.tech;
+    if(diff < 0) diff = -diff;
+    /* Deliberately preserve original 1.2.2's use of SolarSystem[good].Size. */
+    qty = (9 + random0_to_4 - diff) * (1 + size_of_system_named_by_good_index);
+    if(good == ST_GOOD_CRYSTALS || good == ST_GOOD_ROBOTS)
+        qty = qty * (5 - difficulty) / (6 - difficulty) + 1;
+    if(g->cheap_resource >= 0 && w.resource == g->cheap_resource)
+        qty = qty * 4 / 3;
+    if(g->expensive_resource >= 0 && w.resource == g->expensive_resource)
+        qty = (qty * 3) >> 2;
+    if(g->double_price_status >= 0 && w.status == g->double_price_status)
+        qty = qty / 5;
+    qty = qty - random1_to_9 + random2_to_9;
+    if(qty < 0) qty = 0;
+    return (int16_t)qty;
+}
