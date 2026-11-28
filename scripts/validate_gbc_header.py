@@ -9,7 +9,8 @@ logo=bytes.fromhex("ce ed 66 66 cc 0d 00 0b 03 73 00 83 00 0c 00 0d 00 08 11 1f 
 assert data[0x104:0x134]==logo, "Bad Nintendo logo"
 assert data[0x143] in (0x80,0xC0), "Not GBC-compatible"
 assert data[0x147]==0x1B, "Not MBC5+RAM+battery"
+assert data[0x149]==0x02, "Expected 8 KiB cart SRAM (one -Wm-ya1 bank)"
 check=0
 for byte in data[0x134:0x14D]:check=(check-byte-1)&255
 assert data[0x14D]==check, "Header checksum"
-print("PASS: GBC ROM, logo, checksum and MBC5 type. Gameplay not tested.")
+print("PASS: GBC ROM, logo, checksum, MBC5 and 8 KiB cart SRAM. Gameplay not tested.")
