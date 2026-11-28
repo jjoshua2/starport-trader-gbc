@@ -1,0 +1,43 @@
+/* Turn-based encounter lifecycle around original Space Trader attack formulas.
+ * Pieter Spronck (C) 2000-2005; GPL-2.0-or-later adaptation.
+ * Not yet connected to a Game Boy UI or persistent STGame state.
+ */
+#ifndef ST_ENCOUNTER_SESSION_H
+#define ST_ENCOUNTER_SESSION_H
+#include "opponent.h"
+
+#define ST_ENC_ACTION_IGNORE 0u
+#define ST_ENC_ACTION_FLEE 1u
+#define ST_ENC_ACTION_ATTACK 2u
+
+#define ST_ENC_ACTIVE 0u
+#define ST_ENC_IGNORED 1u
+#define ST_ENC_ESCAPED 2u
+#define ST_ENC_WON 3u
+#define ST_ENC_LOST 4u
+#define ST_ENC_BOTH_LOST 5u
+#define ST_ENC_OPPONENT_ESCAPED 6u
+
+typedef struct {
+    STEncounterShip player;
+    STOpponent opponent;
+    uint8_t phase, difficulty, hostile, opponent_fleeing, provoked, rounds;
+    int16_t police_record;
+    uint16_t reward_credits;
+    int16_t reputation_gain;
+} STEncounterSession;
+
+typedef struct {
+    uint8_t accepted, phase;
+    uint16_t player_shield_damage, player_hull_damage;
+    uint16_t enemy_shield_damage, enemy_hull_damage;
+    uint16_t reward_credits;
+} STEncounterTurn;
+
+uint8_t st_enc_session_start(STEncounterSession *session,
+                             const STEncounterShip *player,
+                             const STOpponentParams *params,
+                             STEncounterRoll roll, void *rng);
+void st_enc_session_step(STEncounterSession *session, uint8_t action,
+                         STEncounterTurn *out, STEncounterRoll roll, void *rng);
+#endif

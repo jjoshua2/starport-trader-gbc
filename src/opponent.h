@@ -1,0 +1,36 @@
+/* Original Space Trader 1.2.2 non-special opponent generator.
+ * Copyright (C) 2000-2005 Pieter Spronck; adapted GPL-2.0-or-later.
+ * Uses injected RNG so it can be tested on a host and compiled for GBC.
+ */
+#ifndef ST_OPPONENT_H
+#define ST_OPPONENT_H
+#include "encounter_rules.h"
+#include "original_market.h"
+#include "ship_catalog.h"
+
+typedef struct {
+    uint8_t kind, difficulty, politics;
+    uint32_t player_worth;
+    int16_t police_record;
+    uint8_t wild_aboard;
+} STOpponentParams;
+
+typedef struct {
+    STEncounterShip ship;
+    int8_t gadget[ST_SLOTS];
+    uint16_t cargo[ST_GOODS];
+    uint8_t kind, fuel, crew_count, trader;
+} STOpponent;
+
+/* Returns 0 for invalid parameters/impossible ship selection, 1 on success.
+ * This ports ordinary pirates, traders and police, not special named captains,
+ * Mantis, space monster, quest/event overrides, or extra mercenary skills.
+ * Some RNG-dependent details are PALM-original rules, with a deterministic
+ * callback substituted for SysRandom().
+ */
+uint8_t st_enc_generate_opponent(STOpponent *out, const STOpponentParams *input,
+                                 STEncounterRoll roll, void *rng);
+/* EnemyShipPrice followed by original GetBounty. Gear/pilot/fighter/engineer
+ * use primary opponent pilot and gadgets; hired crew skill effects TBD. */
+uint16_t st_enc_opponent_bounty(const STOpponent *out);
+#endif
