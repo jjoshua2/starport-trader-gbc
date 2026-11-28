@@ -104,7 +104,7 @@ int main(void){
     for(d=0;d<5;d++){
         uint16_t maxd;
         b=example(1,100,1);b.engineer=1;
-        rng=(StubRoll){{1,0,200,0},{6,7,255,1},4,0,0};
+        rng=(StubRoll){{1,0,200,0},{6,7,260,1},4,0,0};
         out=st_enc_attack(&a,&b,context(d,0,1),stub,&rng);
         maxd=100u/(d<4u?4u-d:1u);
         assert(out.hull_damage==maxd && b.hull==100-maxd && !rng.wrong);
