@@ -8,7 +8,12 @@
  */
 #include "game.h"
 #include <string.h>
-static uint16_t groll(void *ctx,uint16_t max){
+#ifdef __SDCC
+#define ST_ENC_CALLBACK_HOME __nonbanked
+#else
+#define ST_ENC_CALLBACK_HOME
+#endif
+static uint16_t groll(void *ctx,uint16_t max) ST_ENC_CALLBACK_HOME {
     STGame *g=(STGame *)ctx;
     return st_random(&g->galaxy,max);
 }

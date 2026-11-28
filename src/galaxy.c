@@ -143,7 +143,7 @@ const char *const st_system_names[ST_SYSTEMS] = {
     "Zuul"
 };
 
-uint16_t st_random(STGalaxy *g, uint16_t max_exclusive) {
+uint16_t st_random(STGalaxy *g, uint16_t max_exclusive) ST_GALAXY_HOME {
     uint32_t x;
     if(!max_exclusive) return 0;
     x = g->rng_state;
