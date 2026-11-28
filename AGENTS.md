@@ -4,9 +4,9 @@ Goal: ship a **complete, playable** Game Boy Color / ModRetro Chromatic game cal
 
 ## Priorities
 1. Read `README.md`, `docs/SPEC_V1.md`, and `docs/IMPLEMENTATION_HANDOFF.md`.
-2. Use original GPL source (`./fetch-original.sh`) as the authoritative reference. The included eight-world demo is **not** a gameplay specification; replace it, don't build additional fictional mechanics on it.
+2. Use original GPL source (`./fetch-original.sh`) as the authoritative reference. The currently committed four-world market preview is **not** a gameplay specification; replace it, don't build additional fictional mechanics on it.
 3. Preserve ten commodity prices, production modifiers and indices; five original difficulties; 120 worlds; space travel; combat and patrols; ships and gear; quests; reputation; banking; news; endings. **Only** rename Firearms → Blasters and Narcotics → Alien Crystals in player-facing content; Furs stays. Preserve economics/legal restrictions behind the labels.
-4. Build the **Hybrid** GBC interface: Classic trading/shipyard, Navigator galaxy/map, Cinematic arrivals/encounters. Make actual GBC-native tile/sprite/palette assets; the PNGs are only mockups.
+4. Build the **Hybrid** GBC interface: Classic trading/shipyard, Navigator galaxy/map, Cinematic arrivals/encounters. Make actual GBC-native tile/sprite/palette assets; the previously prepared mockup PNGs are design references, not yet uploaded or ROM-ready.
 5. Map D-pad to navigation, A confirm, B cancel/back, START pause/options, SELECT context. Never make B sell an item as the demo does.
 6. Do not add mechanics, items, profitable-route predictions, quests or rebalances in v1. Keep original news/hints only.
 7. Preserve GPL-2.0-or-later notices in derivative code and provide corresponding source with releases. Original in-game art is separately copyrighted; replace, do not copy it.
