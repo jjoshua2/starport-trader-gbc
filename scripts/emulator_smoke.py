@@ -54,15 +54,22 @@ assert changed(title,generating), "START did not trigger galaxy generation"
 # Do not mistake a 'Creating galaxy' progress screen for the finished hub.
 # Every 2500 frames is ~42 seconds of emulated GBC time.
 ready=False
-for stage in range(12):
+for stage in range(24):
     p.tick(2500)
     hub=img(p,"03-arrival.png")
-    if changed(generating,hub):
-        print(f"Generated 120 systems after <= {(stage+1)*2500} frames",flush=True)
+    colors=len(set(hub.get_flattened_data()))
+    print(
+       f"After {(stage+1)*2500} GBC frames: colors={colors} "
+       f"PC={p.register_file.PC:04x} SP={p.register_file.SP:04x} "
+       f"LCDC={p.memory[0xff40]:02x}",
+       flush=True)
+    # A change to a single solid background color is NOT a loaded spaceport.
+    # Prior smoke checks falsely accepted the solid green failure screen.
+    if colors > 1 and changed(generating,hub):
         ready=True
         break
-assert ready, "Galaxy generation did not complete within 30000 frames"
-print("PASS: completed seeded 120-system generation in GBC emulator",flush=True)
+assert ready, "Spaceport never rendered after 60000 frames (possible startup hang)"
+print("PASS: actual rendered spaceport follows seeded 120-system generation",flush=True)
 press(p,"a",settle=120)
 market=img(p,"04-market.png")
 assert changed(hub,market), "Market did not open with A"
