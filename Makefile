@@ -6,19 +6,21 @@ LCC = $(GBDK_HOME)/bin/lcc
 ROM = build/starport-trader-preview.gbc
 .PHONY: all test clean reference-check
 all: $(ROM)
-$(ROM): src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h
+$(ROM): src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/ship_catalog.c src/ship_catalog.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h
 	mkdir -p build
-	$(LCC) -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo4 -Wm-ya3 -o $(ROM) src/main.c src/original_market.c src/galaxy.c src/game.c src/save_codec.c src/sram_gb.c
+	$(LCC) -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo4 -Wm-ya3 -o $(ROM) src/main.c src/original_market.c src/galaxy.c src/game.c src/ship_catalog.c src/save_codec.c src/sram_gb.c
 test:
 	mkdir -p build
 	$(CC) $(CFLAGS) src/original_market.c tests/test_original_market.c -o build/test_original_market
 	./build/test_original_market
 	$(CC) $(CFLAGS) src/original_market.c src/galaxy.c tests/test_galaxy.c -o build/test_galaxy
 	./build/test_galaxy
-	$(CC) $(CFLAGS) src/original_market.c src/galaxy.c src/game.c tests/test_game.c -o build/test_game
+	$(CC) $(CFLAGS) src/original_market.c src/galaxy.c src/game.c src/ship_catalog.c tests/test_game.c -o build/test_game
 	./build/test_game
-	$(CC) $(CFLAGS) src/original_market.c src/galaxy.c src/game.c src/save_codec.c tests/test_save.c -o build/test_save
+	$(CC) $(CFLAGS) src/original_market.c src/galaxy.c src/game.c src/ship_catalog.c src/save_codec.c tests/test_save.c -o build/test_save
 	./build/test_save
+	$(CC) $(CFLAGS) src/ship_catalog.c tests/test_ship_catalog.c -o build/test_ship_catalog
+	./build/test_ship_catalog
 reference-check:
 	python3 scripts/verify_upstream_tables.py original/spacetrader
 clean:
