@@ -31,6 +31,7 @@ typedef struct {
     uint16_t cargo[ST_GOODS];
     uint16_t buy_price[ST_GOODS], sell_price[ST_GOODS];
     uint32_t credits;
+    uint32_t debt;
     uint32_t cost_basis[ST_GOODS];
     uint16_t days;
     uint8_t current, fuel, difficulty;
@@ -61,6 +62,10 @@ uint8_t st_game_sell(STGame *g, uint8_t good, uint16_t amount) ST_GAME_BANKED;
 uint16_t st_game_hold(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_refuel(STGame *g, uint8_t parsecs) ST_GAME_BANKED;
 uint8_t st_game_travel(STGame *g, uint8_t destination) ST_GAME_BANKED;
+#define ST_TRAVEL_DEBT_LIMIT 10u
+uint32_t st_game_available_loan(const STGame *g) ST_GAME_BANKED;
+uint32_t st_game_borrow(STGame *g,uint32_t requested) ST_GAME_BANKED;
+uint32_t st_game_repay(STGame *g,uint32_t requested) ST_GAME_BANKED;
 uint8_t st_game_cargo_bays(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_fuel_tanks(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_fuel_cost(const STGame *g) ST_GAME_BANKED;

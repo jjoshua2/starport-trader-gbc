@@ -87,6 +87,18 @@ press(p,"b",settle=120)
 back=img(p,"05-hub.png")
 assert changed(market,back), "B did not return to hub"
 assert changed(hub,back), "A completed purchase must alter hub credits/cargo"
+# Visit bank via UP wrapping from Market (first option) to Bank (fourth).
+press(p,"up",settle=80)
+press(p,"a",settle=160)
+bank=img(p,"05bank-before.png")
+assert changed(back,bank), "The spaceport bank screen did not open"
+press(p,"a",settle=200)
+borrowed=img(p,"05bank-borrowed.png")
+assert changed(bank,borrowed), "Borrowing 500 credits did not update cash/debt"
+press(p,"b",settle=100)
+press(p,"down",settle=100)  # Bank -> Market wraps to first option
+back=img(p,"05-hub.png")
+print("PASS: controller bank borrows credits and updates debt",flush=True)
 # Navigate to the second spaceport option: pixel-art 120-world galaxy.
 press(p,"down",settle=80)
 press(p,"a",settle=240)
@@ -146,6 +158,17 @@ resumed=img(p,"07-resumed.png")
 assert changed(reboot,resumed), "A did not move away from title"
 assert not changed(back,resumed), "Continue did not restore identical saved hub screen"
 print("PASS: cartridge save survives emulator restart and A=Continue restores exact hub",flush=True)
+# Reopen the Bank after power-cycle and verify the same loan/debt values.
+press(p,"up",settle=100)  # Spaceport Market -> Bank
+press(p,"a",settle=150)
+bank_after_restart=img(p,"07b-bank-after-restart.png")
+assert not changed(borrowed.crop((0,0,160,96)),
+                   bank_after_restart.crop((0,0,160,96))), (
+    "Borrowed cash/debt was not restored in SRAM v5"
+)
+print("PASS: borrowed funds and debt survive cartridge power cycle",flush=True)
+press(p,"b",settle=100)
+press(p,"down",settle=100)  # Back to Market before mapping
 # The actual route-confirm flow must also remain interactive, not just build.
 press(p,"down",settle=80)
 press(p,"a",settle=240)

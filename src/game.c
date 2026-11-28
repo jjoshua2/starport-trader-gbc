@@ -6,6 +6,7 @@
  * Port diverges until full ship/skill/quest/pirate systems have been added.
  */
 #include "game.h"
+#include "bank_rules.h"
 #include <string.h>
 
 uint16_t st_game_hold(const STGame *g) ST_GAME_BANKED {
@@ -140,8 +141,47 @@ uint8_t st_game_refuel(STGame *g,uint8_t parsecs) ST_GAME_BANKED {
     g->fuel+=parsecs;g->credits-=(uint32_t)parsecs*st_game_fuel_cost(g);
     return ST_TRADE_OK;
 }
+/* Original credit/debt accounting; insurance requires an escape pod and
+ * remains disabled in this alpha until escape-pod ownership is implemented.
+ */
+static STBank bank_snapshot(const STGame *g){
+    STBank b;
+    b.credits=g->credits;
+    b.debt=g->debt;
+    b.police_record=g->police_score;
+    b.escape_pod=0u;b.insurance=0u;b.no_claim=0u;
+    return b;
+}
+static int32_t bank_net_worth(const STGame *g){
+    /* Matches the original net-worth components available in this alpha.
+     * Moon ownership, rare quest items, and mercenary effects are pending.
+     */
+    return st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt;
+}
+uint32_t st_game_available_loan(const STGame *g) ST_GAME_BANKED {
+    STBank bank=bank_snapshot(g);
+    return st_bank_available_loan(&bank,bank_net_worth(g));
+}
+uint32_t st_game_borrow(STGame *g,uint32_t requested) ST_GAME_BANKED {
+    STBank bank=bank_snapshot(g);
+    uint32_t amount;
+    if(g->credits>=ST_MAX_CREDITS)return 0;
+    if(requested>ST_MAX_CREDITS-g->credits)requested=ST_MAX_CREDITS-g->credits;
+    amount=st_bank_borrow(&bank,bank_net_worth(g),requested);
+    g->credits=bank.credits;g->debt=bank.debt;
+    return amount;
+}
+uint32_t st_game_repay(STGame *g,uint32_t requested) ST_GAME_BANKED {
+    STBank bank=bank_snapshot(g);
+    uint32_t amount=st_bank_repay(&bank,requested);
+    g->credits=bank.credits;g->debt=bank.debt;
+    return amount;
+}
+
 uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
-    uint8_t wormhole,dist;
+    uint8_t wormhole,dist,bank_status;
+    STBank bank;
+    uint32_t fee;
     if(destination>=ST_SYSTEMS || destination==g->current)return ST_TRAVEL_INVALID;
     wormhole=st_is_wormhole_route(&g->galaxy,g->current,destination);
     dist=st_rounded_distance(&g->galaxy.systems[g->current],
@@ -149,12 +189,15 @@ uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
     if(!wormhole){
         if(dist>st_game_fuel_tanks(g))return ST_TRAVEL_TOO_FAR;
         if(dist>g->fuel)return ST_TRAVEL_NO_FUEL;
-        g->fuel-=dist;
-    } else {
-        uint32_t fee=(uint32_t)st_game_fuel_cost(g)*25u;
-        if(g->credits<fee)return ST_TRAVEL_NO_FUNDS;
-        g->credits-=fee;
     }
+    fee=wormhole?(uint32_t)st_game_fuel_cost(g)*25u:0u;
+    /* Atomic preflight: failed travel must not change credits/fuel/debt. */
+    bank=bank_snapshot(g);
+    bank_status=st_bank_charge_travel(&bank,bank_net_worth(g),0u,fee);
+    if(bank_status==ST_BANK_NOT_ALLOWED)return ST_TRAVEL_DEBT_LIMIT;
+    if(bank_status!=ST_BANK_OK)return ST_TRAVEL_NO_FUNDS;
+    g->credits=bank.credits;g->debt=bank.debt;
+    if(!wormhole)g->fuel-=dist;
     g->galaxy.systems[g->current].countdown=(uint8_t)(3u+g->difficulty);
     ++g->days;
     g->current=destination;
