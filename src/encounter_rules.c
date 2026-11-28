@@ -58,7 +58,7 @@ uint16_t st_enc_bounty(uint32_t ship_value){
 STAttackResult st_enc_attack(const STEncounterShip *attacker,STEncounterShip *defender,
                             STAttackRules rules,STEncounterRoll roll,void *state){
     STAttackResult out={0,0,0,0};
-    uint16_t strength,range,raw,shield_hit,defending_max;
+    uint16_t strength,range,shield_hit,defending_max;
     uint32_t damage;
     uint8_t i,cap_divisor;
     if(!attacker || !defender || !roll || rules.difficulty>ST_ENC_IMPOSSIBLE)
