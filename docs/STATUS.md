@@ -1,7 +1,7 @@
-# Development status
+# Verified status — November 28, 2026
 
-**Work in progress: not a full port.** A baseline C trading-economy engine, unit tests and an incomplete Game Boy Color preview are being integrated. The following remain to implement and test: original 120-system generated galaxy, all ships/gear, full original market/cargo/debt/reputation system, piracy/police combat, quests/news/endings, saves, Hybrid pixel-art UI, hardware compatibility.
+**First full CI run passed:** https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46164089647
 
-The three earlier prototype C suites passed locally in November 2026. A GitHub Actions green check verifies the committed source at that commit; it does NOT verify completeness, runtime correctness in an emulator, or working on a real Chromatic.
+GCC and Clang host C tests, 7,840 original market invariant cases, numeric parity against the original Palm code, GBDK-2020 4.6.0 GBC preview compilation, ROM header/checksum validation and ROM artifact upload passed.
 
-Original authored source: https://github.com/videogamepreservation/spacetrader
+The preview covers only four demo markets. It is NOT a faithful 120-world game, nor an emulator-tested or Chromatic-tested full release. Galaxy, travel, equipment, piracy, combat, quests, saves and native Hybrid art remain unfinished.

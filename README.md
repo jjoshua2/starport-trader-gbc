@@ -1,32 +1,15 @@
-# Starport Trader (Game Boy Color / ModRetro Chromatic)
+# Starport Trader
 
-Work-in-progress adaptation of Pieter Spronck's Palm OS **Space Trader 1.2.2**.
-**Not a completed port.** The initial milestones are a portable C market-rules engine,
-host unit tests, a GBDK-2020 buildable **preview** ROM, and continuous integration.
+[![CI](https://github.com/jjoshua2/starport-trader-gbc/actions/workflows/ci.yml/badge.svg)](https://github.com/jjoshua2/starport-trader-gbc/actions/workflows/ci.yml)
 
-## Locked v1 direction
-- Gameplay balance and mechanics should follow Space Trader 1.2.2.
-- Preserve the 120-system galaxy, original five difficulties, trading, ship upgrades,
-  police, pirates, missions, endings, and market/news mechanics for the eventual release.
-- Rename **Firearms** to **Blasters** and **Narcotics** to **Alien Crystals**;
-  **Furs** stays. Preserve their original numerical values and legality rules.
-- **Hybrid** visual style: clean Classic trading menus, Cinematic planets and
-  encounters, and Navigator-style galaxy maps. Use D-pad, A, B, Start and Select.
-- No new content or balance modifications until the baseline has been playtested.
-- Original game mechanics/source: https://github.com/videogamepreservation/spacetrader
+Work-in-progress Game Boy Color / ModRetro Chromatic adaptation of Pieter Spronck's Palm OS **Space Trader 1.2.2**.
 
-## Build and test
-```sh
-make test        # native host unit tests; no Game Boy SDK required
-make             # GBDK-2020 Game Boy Color preview ROM, requires GBDK_HOME
-```
-CI builds the preview with GBDK-2020 and checks the ROM header; it does not
-certify the game is feature-complete or hardware-tested.
+**Current status:** incomplete, four-world market preview ROM, not a complete port. CI compiles it with GBDK-2020 v4.6.0, verifies the ROM header, runs GCC/Clang host C unit tests with 7,840 market-rule cases, and compares original numeric data with upstream source. [CI runs](https://github.com/jjoshua2/starport-trader-gbc/actions).
 
-## License
-Original Space Trader source by **Pieter Spronck**, copyright 2000–2005;
-GNU GPL version 2 or later (GPL-2.0-or-later). Adapted source retains that
-license and relevant notices. Original in-game art is separately copyrighted
-by Alexander Lawrence and is not included; new artwork will be needed.
+**V1 direction:** preserve the 120-system galaxy, original economy, five difficulties, pirates, police, ships, missions, news, combat and endings. Rename only Firearms to Blasters and Narcotics to Alien Crystals; Furs stays. No new goods or market hints until playtesting. Choose Hybrid graphics: Classic markets, Navigator maps, Cinematic spaceports.
 
-This repository starts with a technical preview, **not** the full game.
+Build locally with GBDK-2020: make GBDK_HOME=/path/to/gbdk. Run host tests: make test. Check data parity: ./fetch-original.sh then make reference-check.
+
+See [v1 scope](docs/SPEC_V1.md), [release checklist](docs/RELEASE_CHECKLIST.md), [status](docs/STATUS.md), and [agent guidance](AGENTS.md).
+
+**License:** GPL-2.0-or-later; original Space Trader copyright (C) 2000-2005 Pieter Spronck. Original in-game illustrations are separately copyrighted by Alexander Lawrence; they are not included. [Original source](https://github.com/videogamepreservation/spacetrader).
