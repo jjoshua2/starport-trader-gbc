@@ -47,9 +47,19 @@ press(p,"a",settle=120)
 market=img(p,"04-market.png")
 assert changed(hub,market), "Market did not open with A"
 print("PASS: 120-world trading UI responds to A",flush=True)
+# First item is Water, which the original market rules make available on
+# normal starting worlds. Buying must change the player's credits in RAM.
+press(p,"a",settle=120)
+buy=img(p,"04b-quantity.png")
+assert changed(market,buy), "A did not open trade quantity confirmation"
+press(p,"a",settle=120)
+bought=img(p,"04c-after-buy.png")
+assert changed(market,bought), "Water purchase did not alter market display/credits"
+print("PASS: item quantity confirmation and buy changes credits",flush=True)
 press(p,"b",settle=120)
 back=img(p,"05-hub.png")
 assert changed(market,back), "B did not return to hub"
+assert changed(hub,back), "A completed purchase must alter hub credits/cargo"
 press(p,"start",settle=120)
 p.tick(30)
 p.stop()
