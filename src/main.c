@@ -19,6 +19,25 @@ static uint32_t ticks=1UL;
 static uint8_t saved_game_available=0;
 static const char *const menu_names[3]={"MARKET","GALAXY MAP","SHIP / FUEL"};
 
+/* GBDK's compact console printf does not reliably implement %lu.
+ * Render full 32-bit credit totals ourselves rather than showing literal "lu".
+ */
+static void print_credits(uint32_t value) {
+    char digits[11];
+    uint8_t n=0,i;
+    do {
+        digits[n++]=(char)('0'+(uint8_t)(value%10UL));
+        value/=10UL;
+    }while(value && n<10);
+    for(i=0;i<n/2u;i++){
+        char swap=digits[i];
+        digits[i]=digits[n-1u-i];
+        digits[n-1u-i]=swap;
+    }
+    digits[n]='\0';
+    printf("%s",digits);
+}
+
 static uint8_t max_trade_quantity(void){
     uint16_t n;
     if(tab_sell){
@@ -86,12 +105,12 @@ static void draw(void){
         gotoxy(0,11);printf("START: New galaxy");
         if(saved_game_available){gotoxy(0,12);printf("A: Continue saved");}
         gotoxy(0,14);printf("Still in development");
-        gotoxy(0,16);printf("No saves/combat yet");
+        gotoxy(0,16);printf("No combat/quests yet");
         return;
     }
     header();
     if(page==PAGE_HUB){
-        gotoxy(0,3);printf("Credits: %lu",(unsigned long)game.credits);
+        gotoxy(0,3);printf("Credits: ");print_credits(game.credits);
         gotoxy(0,4);printf("Day %u  Fuel %u/14",(unsigned)game.days,(unsigned)game.fuel);
         gotoxy(0,5);printf("Gnat cargo %u/15",(unsigned)st_game_hold(&game));
         for(i=0;i<3;i++){
@@ -101,7 +120,7 @@ static void draw(void){
         gotoxy(0,16);printf("A: SELECT");
         gotoxy(0,17);printf("START: SAVE");
     }else if(page==PAGE_MARKET){
-        gotoxy(0,2);printf("%s  Cr:%lu",tab_sell?"SELL":"BUY",(unsigned long)game.credits);
+        gotoxy(0,2);printf("%s  Cr:",tab_sell?"SELL":"BUY");print_credits(game.credits);
         for(i=0;i<ST_GOODS;i++){
             char short_name[11];
             uint16_t price=tab_sell?game.sell_price[i]:game.buy_price[i];
@@ -124,7 +143,7 @@ static void draw(void){
         gotoxy(0,7);printf("Available: %u",(unsigned)game.galaxy.systems[game.current].stock[good]);
         gotoxy(0,8);printf("Free bays: %u",(unsigned)(ST_GNAT_CARGO_BAYS-st_game_hold(&game)));
         gotoxy(0,10);printf("Quantity: %u / %u",(unsigned)quantity,(unsigned)maxq);
-        gotoxy(0,11);printf("Total: %lu",(unsigned long)quantity*price);
+        gotoxy(0,11);printf("Total: ");print_credits((uint32_t)quantity*price);
         gotoxy(0,14);printf("UP/DN +/-1");
         gotoxy(0,15);printf("LEFT/RIGHT +/-5");
         gotoxy(0,17);printf("A: OK  B: Cancel");
@@ -153,7 +172,7 @@ static void draw(void){
         gotoxy(0,5);printf("Cargo: %u/15",(unsigned)st_game_hold(&game));
         gotoxy(0,6);printf("Fuel: %u / 14",(unsigned)game.fuel);
         gotoxy(0,8);printf("Fuel cost: %u cr",ST_GNAT_FUEL_PRICE);
-        gotoxy(0,9);printf("Credits: %lu",(unsigned long)game.credits);
+        gotoxy(0,9);printf("Credits: ");print_credits(game.credits);
         gotoxy(0,12);printf("A: Fill tanks");
         gotoxy(0,15);printf("B: Back");
         gotoxy(0,16);printf("START: SAVE");
