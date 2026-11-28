@@ -4,6 +4,7 @@
  * GPL-2.0-or-later.
  */
 #include <gb/gb.h>
+#include <gb/cgb.h>
 #include <gbdk/console.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -51,8 +52,30 @@ static void choose_target(uint8_t direction){
         if(route_target(game.current,idx)){target=idx;return;}
     }
 }
+/* GBC-native four-color palettes: Classic markets, Navigator routes,
+ * Cinematic title/warp, without importing copyrighted Palm artwork.
+ * Placeholder palettes ahead of the full Hybrid tile-art implementation.
+ */
+static const palette_color_t palette_classic[4] = {
+    RGB(31,30,25), RGB(23,26,25), RGB(10,18,22), RGB(2,6,13)
+};
+static const palette_color_t palette_navigator[4] = {
+    RGB(1,4,9), RGB(3,14,17), RGB(8,22,23), RGB(27,31,28)
+};
+static const palette_color_t palette_cinematic[4] = {
+    RGB(3,4,13), RGB(13,9,23), RGB(23,18,28), RGB(31,27,17)
+};
+static void apply_palette(void) {
+    if(page==PAGE_MAP || page==PAGE_SHIP)
+        set_bkg_palette(0,1,palette_navigator);
+    else if(page==PAGE_TITLE || page==PAGE_WARP)
+        set_bkg_palette(0,1,palette_cinematic);
+    else set_bkg_palette(0,1,palette_classic);
+}
+
 static void draw(void){
     uint8_t i;
+    apply_palette();
     cls();
     if(page==PAGE_TITLE){
         gotoxy(0,1);printf("STARPORT TRADER");
