@@ -1,0 +1,257 @@
+/* Space Trader 1.2.2 opponent generation from Src/Traveler.c GenerateOpponent.
+ * Pieter Spronck, copyright (C) 2000-2005, GPL-2.0-or-later.
+ * This module is a source-derived backend, not yet wired to player encounters.
+ */
+#include "opponent.h"
+#include <string.h>
+
+static uint16_t rnd(STEncounterRoll roll,void *rng,uint16_t n){
+    return n ? roll(rng,n) : 0;
+}
+static uint8_t has_gadget(const STOpponent *p,uint8_t item){
+    uint8_t i;
+    for(i=0;i<ST_SLOTS;i++)if(p->gadget[i]==(int8_t)item)return 1;
+    return 0;
+}
+/* Keep original while(k < sum) rather than replacing with normal weighted
+ * lottery semantics: this unusual direction is present in Palm 1.2.2.
+ */
+static uint8_t chance_select_gadget(STEncounterRoll roll,void *rng){
+    uint16_t k=rnd(roll,rng,100),sum=st_gadgets[0].chance;
+    uint8_t j=0;
+    while(k<sum && j<ST_BUYABLE_GADGETS-1u){
+        ++j;sum+=st_gadgets[j].chance;
+    }
+    return j;
+}
+static uint8_t chance_select_weapon(STEncounterRoll roll,void *rng){
+    uint16_t k=rnd(roll,rng,100),sum=st_weapons[0].chance;
+    uint8_t j=0;
+    while(k<sum && j<ST_BUYABLE_WEAPONS-1u){
+        ++j;sum+=st_weapons[j].chance;
+    }
+    return j;
+}
+static uint8_t chance_select_shield(STEncounterRoll roll,void *rng){
+    uint16_t k=rnd(roll,rng,100),sum=st_shields[0].chance;
+    uint8_t j=0;
+    while(k<sum && j<ST_BUYABLE_SHIELDS-1u){
+        ++j;sum+=st_shields[j].chance;
+    }
+    return j;
+}
+static uint8_t permitted_ship(uint8_t type,const STOpponentParams *p,
+                              uint8_t extra_strength){
+    const STShipType *sh=&st_shiptypes[type];
+    const STPolitics *gov=&st_politics[p->politics];
+    if(p->kind==ST_ENC_PIRATE)
+        return sh->pirates>=0 &&
+           (uint16_t)gov->pirates+extra_strength >= (uint8_t)sh->pirates;
+    if(p->kind==ST_ENC_POLICE)
+        return sh->police>=0 &&
+           (uint16_t)gov->police+extra_strength >= (uint8_t)sh->police;
+    return sh->traders>=0 &&
+           (uint16_t)gov->traders+extra_strength >= (uint8_t)sh->traders;
+}
+static uint8_t select_ship(STEncounterRoll roll,void *rng){
+    uint8_t index=0;
+    uint16_t value=rnd(roll,rng,100);
+    uint16_t sum=(uint16_t)st_shiptypes[0].occurrence;
+    while(sum<value && index<ST_BUYABLE_SHIPS-1u){
+        ++index;sum=(uint16_t)(sum+st_shiptypes[index].occurrence);
+    }
+    return index;
+}
+static uint8_t adjust_skill(uint8_t original,uint8_t difficulty){
+    if(difficulty<=1u)return (uint8_t)(original+1u);
+    if(difficulty==4u)return original<=1u?1u:(uint8_t)(original-1u);
+    return original;
+}
+
+uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
+                                 STEncounterRoll roll,void *rng){
+    int32_t choose_tries,gear_tries;
+    uint16_t t,rejections=0;
+    uint8_t type=0,i,j,count,bonus;
+    const STShipType *type_def;
+    uint16_t bays,stock_total;
+    if(!out || !p || !roll || p->difficulty>4u || p->politics>=ST_POLITICS ||
+       p->kind<ST_ENC_PIRATE || p->kind>ST_ENC_TRADER)return 0;
+
+    memset(out,0,sizeof(*out));
+    for(i=0;i<ST_SLOTS;i++){
+        out->ship.weapon[i]=-1;out->ship.shield[i]=-1;
+        out->gadget[i]=-1;
+    }
+    out->kind=p->kind;
+    /* The original starts at Flea for traders, Gnat for police/pirates. */
+    type=(p->kind==ST_ENC_TRADER)?0u:ST_SHIP_GNAT;
+    bonus=p->difficulty>=2u ? (uint8_t)(p->difficulty-2u) : 0u;
+    choose_tries=1;
+    if(p->kind==ST_ENC_PIRATE)choose_tries=1+(int32_t)(p->player_worth/100000UL);
+    if(p->kind==ST_ENC_POLICE){
+        /* Preserve original 1.2.2 if/else-if ordering for record thresholds. */
+        if(p->police_record < -30 && !p->wild_aboard)choose_tries=3;
+        else if(p->police_record < -70 || p->wild_aboard)choose_tries=5;
+    }
+    choose_tries+=(int32_t)p->difficulty-2;
+    if(choose_tries<1)choose_tries=1;
+    if(choose_tries>2000)choose_tries=2000; /* bounded long-run safety */
+    for(t=0;t<(uint16_t)choose_tries;t++){
+        uint8_t selected,found=0;
+        while(!found){
+            if(++rejections>30000u)return 0; /* reject impossible options */
+            selected=select_ship(roll,rng);
+            if(permitted_ship(selected,p,bonus))found=1;
+        }
+        if(selected>type)type=selected;
+    }
+    out->ship.ship_type=type;
+    type_def=&st_shiptypes[type];
+    out->ship.ship_size=type_def->size;
+    out->ship.max_hull=type_def->hull_strength;
+    gear_tries=(int32_t)(p->player_worth/150000UL)+(int32_t)p->difficulty-2;
+    if(gear_tries<1)gear_tries=1;
+    if(gear_tries>2000)gear_tries=2000;
+
+    /* Original gadget count favors richer/harder opponents. */
+    if(type_def->gadget_slots==0u)count=0;
+    else if(p->difficulty<=3u){
+        count=(uint8_t)rnd(roll,rng,(uint16_t)type_def->gadget_slots+1u);
+        if(count<type_def->gadget_slots){
+            if(gear_tries>4)++count;
+            else if(gear_tries>2)count+=(uint8_t)rnd(roll,rng,2);
+        }
+    }else count=type_def->gadget_slots;
+    if(count>ST_SLOTS)return 0;
+    for(i=0;i<count;i++){
+        uint8_t strongest=0;
+        int32_t k;
+        for(k=0;k<gear_tries;k++){
+            j=chance_select_gadget(roll,rng);
+            if(!has_gadget(out,j) && j>strongest)strongest=j;
+        }
+        out->gadget[i]=(int8_t)strongest;
+    }
+
+    /* The original simulates cargo carried by pirates, police and traders. */
+    bays=type_def->cargo_bays;
+    for(i=0;i<ST_SLOTS;i++)if(out->gadget[i]==ST_GADGET_EXTRA_BAYS)bays+=5u;
+    stock_total=0;
+    if(bays>5u){
+        if(p->difficulty>=2u){
+            stock_total=(uint16_t)(3u+rnd(roll,rng,(uint16_t)(bays-5u)));
+            if(stock_total>15u)stock_total=15u;
+        }else stock_total=bays;
+        if(p->kind==ST_ENC_POLICE)stock_total=0;
+        if(p->kind==ST_ENC_PIRATE){
+            if(p->difficulty<2u)stock_total=(uint16_t)(stock_total*4u/5u);
+            else stock_total=(uint16_t)(stock_total/p->difficulty);
+        }
+        if(stock_total<1u)stock_total=1u; /* Palm original keeps one */
+        t=0;
+        while(t<stock_total){
+            uint16_t qty;
+            j=(uint8_t)rnd(roll,rng,ST_GOODS);
+            qty=(uint16_t)(1u+rnd(roll,rng,(uint16_t)(ST_GOODS-j)));
+            if(qty>stock_total-t)qty=(uint16_t)(stock_total-t);
+            out->cargo[j]=(uint16_t)(out->cargo[j]+qty);
+            t=(uint16_t)(t+qty);
+        }
+    }
+    out->fuel=type_def->fuel_tanks;
+
+    if(!type_def->weapon_slots)count=0;
+    else if(type_def->weapon_slots==1u)count=1;
+    else if(p->difficulty<=3u){
+        count=(uint8_t)(1u+rnd(roll,rng,type_def->weapon_slots));
+        if(count<type_def->weapon_slots){
+            if(gear_tries>4 && p->difficulty>=3u)++count;
+            else if(gear_tries>3 || p->difficulty>=3u)
+                count+=(uint8_t)rnd(roll,rng,2);
+        }
+    }else count=type_def->weapon_slots;
+    if(count>ST_SLOTS)return 0;
+    for(i=0;i<count;i++){
+        uint8_t strongest=0;int32_t k;
+        for(k=0;k<gear_tries;k++){
+            j=chance_select_weapon(roll,rng);
+            if(j>strongest)strongest=j;
+        }
+        out->ship.weapon[i]=(int8_t)strongest;
+    }
+
+    if(!type_def->shield_slots)count=0;
+    else if(p->difficulty<=3u){
+        count=(uint8_t)rnd(roll,rng,(uint16_t)type_def->shield_slots+1u);
+        if(count<type_def->shield_slots){
+            if(gear_tries>3)++count;
+            else if(gear_tries>1)count+=(uint8_t)rnd(roll,rng,2);
+        }
+    }else count=type_def->shield_slots;
+    if(count>ST_SLOTS)return 0;
+    for(i=0;i<count;i++){
+        uint8_t strongest=0;int32_t k;uint16_t maxstrength=0;
+        for(k=0;k<gear_tries;k++){
+            j=chance_select_shield(roll,rng);
+            if(j>strongest)strongest=j;
+        }
+        out->ship.shield[i]=(int8_t)strongest;
+        for(j=0;j<5u;j++){
+            uint16_t strength=(uint16_t)(1u+rnd(roll,rng,st_shields[strongest].power));
+            if(strength>maxstrength)maxstrength=strength;
+        }
+        out->ship.shield_strength[i]=maxstrength;
+    }
+
+    /* Original hull: if shielded, 80% chance of full health;
+     * otherwise maximum of five rolls in [1,max_hull].
+     */
+    if(out->ship.shield[0]>=0 && rnd(roll,rng,10)<=7u)
+        out->ship.hull=type_def->hull_strength;
+    else{
+        uint16_t hmax=0;
+        for(i=0;i<5;i++){
+            uint16_t candidate=(uint16_t)(1u+rnd(roll,rng,type_def->hull_strength));
+            if(candidate>hmax)hmax=candidate;
+        }
+        out->ship.hull=hmax;
+    }
+
+    /* Original assigns 1..10 skill stats to temporary opponent pilot;
+     * further random mercenaries need the persistent original crew table.
+     */
+    out->ship.pilot=(uint8_t)(1u+rnd(roll,rng,10));
+    out->ship.fighter=(uint8_t)(1u+rnd(roll,rng,10));
+    out->trader=(uint8_t)(1u+rnd(roll,rng,10));
+    out->ship.engineer=(uint8_t)(1u+rnd(roll,rng,10));
+    if(p->difficulty<=3u){
+        count=(uint8_t)(1u+rnd(roll,rng,type_def->crew_quarters));
+        if(p->difficulty>=3u && count<type_def->crew_quarters)++count;
+    }else count=type_def->crew_quarters;
+    out->crew_count=count;
+    for(i=1;i<count;i++) (void)rnd(roll,rng,31);
+    /* Gadgets are boosts for the owner of the corresponding skill. */
+    if(has_gadget(out,3))out->ship.fighter=(uint8_t)(out->ship.fighter+3u);
+    if(has_gadget(out,2))out->ship.pilot=(uint8_t)(out->ship.pilot+3u);
+    if(has_gadget(out,4))out->ship.pilot=(uint8_t)(out->ship.pilot+2u);
+    if(has_gadget(out,1))out->ship.engineer=(uint8_t)(out->ship.engineer+3u);
+    out->ship.pilot=adjust_skill(out->ship.pilot,p->difficulty);
+    out->ship.fighter=adjust_skill(out->ship.fighter,p->difficulty);
+    out->trader=adjust_skill(out->trader,p->difficulty);
+    out->ship.engineer=adjust_skill(out->ship.engineer,p->difficulty);
+    return 1;
+}
+uint16_t st_enc_opponent_bounty(const STOpponent *p){
+    uint8_t i;
+    uint32_t price=st_shiptypes[p->ship.ship_type].price;
+    for(i=0;i<ST_SLOTS;i++){
+        if(p->ship.weapon[i]>=0 && p->ship.weapon[i]<ST_WEAPONS)
+            price+=st_weapons[(uint8_t)p->ship.weapon[i]].price;
+        if(p->ship.shield[i]>=0 && p->ship.shield[i]<ST_SHIELDS)
+            price+=st_shields[(uint8_t)p->ship.shield[i]].price;
+    }
+    /* Original EnemyShipPrice multiplies by 2*pilot+engineer+3*fighter / 60. */
+    price=price*(2u*p->ship.pilot+p->ship.engineer+3u*p->ship.fighter)/60u;
+    return st_enc_bounty(price);
+}

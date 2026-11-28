@@ -1,7 +1,7 @@
 name: Encounter rules — host and GBC compile
 on:
   push:
-    branches: [feature/encounter-rules, main]
+    branches: [feature/encounter-rules, feature/opponent-generation, main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -21,6 +21,8 @@ jobs:
           mkdir -p build
           ${{ matrix.compiler }} -std=c99 -O2 -Wall -Wextra -Werror -Isrc src/encounter_rules.c tests/test_encounter_rules.c -o build/test_encounter_rules
           ./build/test_encounter_rules
+          ${{ matrix.compiler }} -std=c99 -O2 -Wall -Wextra -Werror -Isrc src/encounter_rules.c src/ship_catalog.c src/original_market.c src/opponent.c tests/test_opponent.c -o build/test_opponent
+          ./build/test_opponent
   encounter-gbdk:
     name: SDCC / GBDK encounter compilation
     runs-on: ubuntu-latest
@@ -41,3 +43,5 @@ jobs:
           mkdir -p build
           "$LCC_PATH" -c -o build/encounter_rules.rel src/encounter_rules.c
           test -s build/encounter_rules.rel
+          "$LCC_PATH" -c -o build/opponent.rel src/opponent.c
+          test -s build/opponent.rel
