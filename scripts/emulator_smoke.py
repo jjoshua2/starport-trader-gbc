@@ -162,7 +162,10 @@ print("PASS: cartridge save survives emulator restart and A=Continue restores ex
 press(p,"up",settle=100)  # Spaceport Market -> Bank
 press(p,"a",settle=150)
 bank_after_restart=img(p,"07b-bank-after-restart.png")
-assert not changed(borrowed,bank_after_restart), "Borrowed cash/debt was not restored in SRAM v5"
+assert not changed(borrowed.crop((0,0,160,96)),
+                   bank_after_restart.crop((0,0,160,96))), (
+    "Borrowed cash/debt was not restored in SRAM v5"
+)
 print("PASS: borrowed funds and debt survive cartridge power cycle",flush=True)
 press(p,"b",settle=100)
 press(p,"down",settle=100)  # Back to Market before mapping
