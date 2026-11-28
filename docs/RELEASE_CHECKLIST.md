@@ -7,7 +7,8 @@
 - [ ] Full original 120-system galaxy, encounter-based travel, fuel, wormholes (basic galaxy/fuel/wormhole navigation now works; full parity pending)
 - [x] Original 15 ship and 13 weapon/shield/gadget numeric records checked against Palm source
 - [x] Alpha shipyard: 10 purchasable ships, original fuel price and capacity, cargo/equipment slots, repairs, trade-ins, gear shop
-- [ ] Original complete cargo/equipment/crew/rare transfers, banking and insurance
+- [x] Basic original loan/repayment/debt-interest game flow and Bank screen, host and emulator tested
+- [ ] Full cargo/equipment/crew/rare transfers, escape-pod insurance and mercenary finance systems
 - [x] Alpha live pirate/police/trader contact and attack/flee/pass with deterministic host tests and emulator battle round
 - [ ] Complete original pirates, police, trader inspections, surrender, plunder, boarding and special encounters
 - [ ] All missions, news, special events, scoring and endings
@@ -19,4 +20,4 @@
 - [ ] End-to-end full-game emulator tests and real Chromatic verification
 - [ ] GPL credits and first baseline release tag
 
-Current ROM is incomplete. The alpha's SRAM format is now v4, and v1–v3 saves are not compatible. Bank-0 ROM usage and linker overlap are checked by CI.
+Current ROM is incomplete. The alpha's SRAM format is now v5, and v1–v4 saves are not compatible. Bank-0 ROM usage and linker overlap are checked by CI.

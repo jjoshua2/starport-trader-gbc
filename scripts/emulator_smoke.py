@@ -158,6 +158,14 @@ resumed=img(p,"07-resumed.png")
 assert changed(reboot,resumed), "A did not move away from title"
 assert not changed(back,resumed), "Continue did not restore identical saved hub screen"
 print("PASS: cartridge save survives emulator restart and A=Continue restores exact hub",flush=True)
+# Reopen the Bank after power-cycle and verify the same loan/debt values.
+press(p,"up",settle=100)  # Spaceport Market -> Bank
+press(p,"a",settle=150)
+bank_after_restart=img(p,"07b-bank-after-restart.png")
+assert not changed(borrowed,bank_after_restart), "Borrowed cash/debt was not restored in SRAM v5"
+print("PASS: borrowed funds and debt survive cartridge power cycle",flush=True)
+press(p,"b",settle=100)
+press(p,"down",settle=100)  # Back to Market before mapping
 # The actual route-confirm flow must also remain interactive, not just build.
 press(p,"down",settle=80)
 press(p,"a",settle=240)
