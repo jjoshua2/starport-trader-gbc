@@ -6,13 +6,15 @@ LCC = $(GBDK_HOME)/bin/lcc
 ROM = build/starport-trader-preview.gbc
 .PHONY: all test clean reference-check
 all: $(ROM)
-$(ROM): src/main.c src/original_market.c src/original_market.h
+$(ROM): src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h
 	mkdir -p build
-	$(LCC) -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo4 -Wm-ya4 -o $(ROM) src/main.c src/original_market.c
+	$(LCC) -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo4 -Wm-ya4 -o $(ROM) src/main.c src/original_market.c src/galaxy.c
 test:
 	mkdir -p build
 	$(CC) $(CFLAGS) src/original_market.c tests/test_original_market.c -o build/test_original_market
 	./build/test_original_market
+	$(CC) $(CFLAGS) src/original_market.c src/galaxy.c tests/test_galaxy.c -o build/test_galaxy
+	./build/test_galaxy
 reference-check:
 	python3 scripts/verify_upstream_tables.py original/spacetrader
 clean:

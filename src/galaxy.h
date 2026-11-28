@@ -1,0 +1,37 @@
+/* Space Trader 1.2.2 procedural galaxy extraction, GPL-2.0-or-later.
+ * Original algorithms and system names: Pieter Spronck (C) 2000-2005.
+ * Palm SysRandom is replaced by an explicit reproducible seed stream.
+ */
+#ifndef STARPORT_GALAXY_H
+#define STARPORT_GALAXY_H
+#include <stdint.h>
+#include "original_market.h"
+#define ST_SYSTEMS 120
+#define ST_WORMHOLES 6
+#define ST_GALAXY_WIDTH 150
+#define ST_GALAXY_HEIGHT 110
+#define ST_MIN_DIST 6
+#define ST_CLOSE_DIST 13
+#define ST_GNAT_FUEL_TANK 14
+#define ST_GNAT_CARGO_BAYS 15
+#define ST_GNAT_FUEL_PRICE 28
+#define ST_WORMHOLE_TAX (25u * ST_GNAT_FUEL_PRICE)
+typedef struct {
+    STWorldMarket market;
+    uint8_t x,y;
+    uint16_t stock[ST_GOODS];
+} STSystem;
+typedef struct {
+    STSystem systems[ST_SYSTEMS];
+    uint8_t wormholes[ST_WORMHOLES];
+    uint32_t rng_state;
+} STGalaxy;
+extern const char *const st_system_names[ST_SYSTEMS];
+uint16_t st_random(STGalaxy *galaxy, uint16_t max_exclusive);
+uint16_t st_squared_distance(const STSystem *a, const STSystem *b);
+uint8_t st_rounded_distance(const STSystem *a, const STSystem *b);
+uint8_t st_generate_galaxy(STGalaxy *galaxy, uint32_t seed, uint8_t difficulty);
+uint8_t st_find_start(STGalaxy *galaxy);
+uint8_t st_is_wormhole_route(const STGalaxy *galaxy, uint8_t origin, uint8_t destination);
+uint8_t st_reachable_count(const STGalaxy *galaxy, uint8_t world, uint8_t tank);
+#endif
