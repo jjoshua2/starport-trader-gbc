@@ -157,5 +157,6 @@ uint8_t st_game_travel(STGame *g,uint8_t destination){
     g->current=destination;
     st_advance_worlds(&g->galaxy,g->difficulty);
     st_game_quotes(g);
+    st_game_begin_encounter_route(g);
     return ST_TRADE_OK;
 }

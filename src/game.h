@@ -6,6 +6,7 @@
 #define STARPORT_GAME_H
 #include "galaxy.h"
 #include "ship_catalog.h"
+#include "encounter_game.h"
 #define ST_MAX_CREDITS 99999999UL
 #define ST_TRADE_OK 0
 #define ST_TRADE_NONE 1
@@ -34,6 +35,9 @@ typedef struct {
     int8_t weapon[ST_SLOTS], shield[ST_SLOTS], gadget[ST_SLOTS];
     uint16_t shield_strength[ST_SLOTS];
     int16_t police_score;
+    STEncounterState encounter;
+    uint16_t reputation;
+    uint8_t game_over;
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u
@@ -43,6 +47,9 @@ uint8_t st_game_effective_skill(const STGame *g,uint8_t skill);
 uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
                               uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer);
 uint8_t st_game_new(STGame *g, uint32_t seed, uint8_t difficulty);
+void st_game_begin_encounter_route(STGame *g);
+uint8_t st_game_encounter_next(STGame *g);
+uint8_t st_game_encounter_action(STGame *g,uint8_t action);
 void st_game_quotes(STGame *g);
 uint8_t st_game_buy(STGame *g, uint8_t good, uint16_t amount);
 uint8_t st_game_sell(STGame *g, uint8_t good, uint16_t amount);

@@ -72,6 +72,11 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram){
        g->trader_skill!=st_game_effective_skill(g,ST_SKILL_TRADER) ||
        g->fuel>st_game_fuel_tanks(g) ||
        g->hull>st_shiptypes[g->ship_type].hull_strength ||
+       g->game_over>1u || g->encounter.active>1u ||
+       g->encounter.ticks_left>ST_ROUTE_ROLLS ||
+       (g->encounter.active && (g->encounter.kind<ST_ENC_PIRATE ||
+                                g->encounter.kind>ST_ENC_TRADER ||
+                                g->encounter.session.opponent.ship.ship_type>=ST_SHIPS)) ||
        g->credits>ST_MAX_CREDITS ||
        st_game_hold(g)>st_game_cargo_bays(g))return 0;
     {uint8_t i;
