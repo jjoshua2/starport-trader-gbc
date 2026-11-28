@@ -31,6 +31,8 @@ test:
 	./build/test_map_projection
 	$(CC) $(CFLAGS) src/original_market.c src/galaxy.c src/game.c src/ship_catalog.c src/shipyard.c src/encounter_game.c src/encounter_rules.c src/opponent.c src/encounter_session.c tests/test_live_encounter.c -o build/test_live_encounter
 	./build/test_live_encounter
+	$(CC) $(CFLAGS) src/original_market.c src/galaxy.c src/game.c src/ship_catalog.c src/shipyard.c src/encounter_game.c src/encounter_rules.c src/opponent.c src/encounter_session.c src/save_codec.c tests/test_encounter_save.c -o build/test_encounter_save
+	./build/test_encounter_save
 reference-check:
 	python3 scripts/verify_upstream_tables.py original/spacetrader
 clean:

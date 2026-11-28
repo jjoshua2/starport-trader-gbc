@@ -130,4 +130,16 @@ resumed=img(p,"07-resumed.png")
 assert changed(reboot,resumed), "A did not move away from title"
 assert not changed(back,resumed), "Continue did not restore identical saved hub screen"
 print("PASS: cartridge save survives emulator restart and A=Continue restores exact hub",flush=True)
+# The actual route-confirm flow must also remain interactive, not just build.
+press(p,"down",settle=80)
+press(p,"a",settle=240)
+map_before=img(p,"08-map-before-warp.png")
+assert changed(resumed,map_before), "Galaxy Map did not open"
+press(p,"a",settle=100)
+confirm=img(p,"09-warp-confirmation.png")
+assert changed(map_before,confirm), "Selected route did not present warp confirmation"
+press(p,"a",settle=520)
+arrival=img(p,"10-post-warp-or-contact.png")
+assert changed(confirm,arrival), "WARP did not advance to new system or encounter"
+print("PASS: player selects a galaxy route and completes a warp command",flush=True)
 p.stop()
