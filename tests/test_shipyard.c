@@ -8,7 +8,8 @@
 static STGame g;
 
 static void fresh(void){
-    assert(st_game_new(&g,0x22446688UL,2));
+    /* Retain the original test's Trader=3 by making a valid 20-point commander. */
+    assert(st_game_new_commander(&g,0x22446688UL,2,6,6,3,5));
     g.galaxy.systems[g.current].market.tech=7;
     g.credits=500000UL;
 }

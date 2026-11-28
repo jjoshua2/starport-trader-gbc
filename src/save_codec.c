@@ -63,6 +63,13 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram){
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
        g->trader_skill<1u || g->trader_skill>12u ||
+       g->commander_pilot<1u || g->commander_pilot>10u ||
+       g->commander_fighter<1u || g->commander_fighter>10u ||
+       g->commander_trader<1u || g->commander_trader>10u ||
+       g->commander_engineer<1u || g->commander_engineer>10u ||
+       (uint16_t)g->commander_pilot+g->commander_fighter+
+           g->commander_trader+g->commander_engineer!=20u ||
+       g->trader_skill!=st_game_effective_skill(g,ST_SKILL_TRADER) ||
        g->fuel>st_game_fuel_tanks(g) ||
        g->hull>st_shiptypes[g->ship_type].hull_strength ||
        g->credits>ST_MAX_CREDITS ||

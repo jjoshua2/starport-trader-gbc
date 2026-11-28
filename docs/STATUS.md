@@ -19,3 +19,7 @@ Current implementation now includes the feature set added in **PR #3**: https://
 - Physical ModRetro Chromatic cartridge testing has not been performed.
 
 The active tracking issue #1 stays open. A green CI build demonstrates the tested alpha, **not** full original game parity.
+
+
+## Commander skill work (in progress)
+Original 20-point Pilot/Fighter/Trader/Engineer allocation, five difficulty settings, original AdaptDifficulty skill values, and SRAM v3. Current alpha default is 5 in each skill, with an optional customize screen. These are foundational for the next combat integration.
