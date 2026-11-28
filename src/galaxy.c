@@ -9,6 +9,15 @@
  */
 #include "galaxy.h"
 #include <string.h>
+#ifdef __SDCC
+#include <gbdk/console.h>
+static void galaxy_progress(uint8_t done,uint32_t attempts){
+    gotoxy(0,7);printf("Systems: %u/120",(unsigned)done);
+    gotoxy(0,8);printf("Attempts: %lu",(unsigned long)attempts);
+}
+#else
+static void galaxy_progress(uint8_t done,uint32_t attempts){(void)done;(void)attempts;}
+#endif
 
 const char *const st_system_names[ST_SYSTEMS] = {
     "Acamar",
@@ -226,6 +235,7 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
         uint8_t close=0,reject=0;
         ++tries;
         if(tries>250000UL)return 0;
+        if((tries & 0x1fffUL)==0u)galaxy_progress(index,tries);
         if(index<ST_WORMHOLES) {
             int16_t x=((ST_CLOSE_DIST>>1)-(int16_t)st_random(g,ST_CLOSE_DIST)) +
                 ((ST_GALAXY_WIDTH*(1+2*(index%3)))/6);
@@ -255,6 +265,7 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
              ? (uint8_t)(1+st_random(g,7)) : 0;
         init_stock(g,index,difficulty);
         ++index;
+        if((index % 10u)==0u)galaxy_progress(index,tries);
     }
     /* Shuffle only locations (not the fixed names/data), avoiding wormhole
      * endpoints as partner worlds, just like StartNewGame in 1.2.2. */
