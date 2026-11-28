@@ -1,0 +1,127 @@
+/* Gameplay stages around Pieter Spronck's Space Trader 1.2.2 combat.
+ * Original fight order and scoring: Src/Encounter.c ExecuteAction,
+ * original fighter/pilot formulas in encounter_rules.c; GPL-2.0-or-later.
+ * Incomplete: no surrender, plunder, inspections, diplomacy, escape pods,
+ * reputation-driven preflight AI or legendary/quest ships yet.
+ */
+#include "encounter_session.h"
+#include <string.h>
+
+static STAttackRules attack_rule(uint8_t difficulty,uint8_t is_player,
+                                 uint8_t fleeing){
+    STAttackRules rule;
+    rule.difficulty=difficulty;
+    rule.defender_is_player=is_player;
+    rule.defender_fleeing=fleeing;
+    rule.player_reactor_active=0;
+    rule.player_scarab_upgrade=0;
+    return rule;
+}
+uint8_t st_enc_session_start(STEncounterSession *session,
+                            const STEncounterShip *player,
+                            const STOpponentParams *params,
+                            STEncounterRoll roll,void *rng){
+    if(!session || !player || !params || !roll)return 0;
+    if(params->difficulty>ST_ENC_IMPOSSIBLE || params->kind==ST_ENC_NONE)
+       return 0;
+    memset(session,0,sizeof(*session));
+    if(!st_enc_generate_opponent(&session->opponent,params,roll,rng))return 0;
+    session->player=*player;
+    session->phase=ST_ENC_ACTIVE;
+    session->difficulty=params->difficulty;
+    session->police_record=params->police_record;
+    session->hostile=params->kind==ST_ENC_PIRATE;
+    return 1;
+}
+static STEncounterTurn report(STEncounterSession *s,uint8_t accepted){
+    STEncounterTurn out;
+    memset(&out,0,sizeof(out));
+    out.accepted=accepted;
+    out.phase=s->phase;
+    return out;
+}
+STEncounterTurn st_enc_session_step(STEncounterSession *s,uint8_t action,
+                                    STEncounterRoll roll,void *rng){
+    uint16_t hull_before,opponent_before;
+    STEncounterTurn result;
+    STAttackResult a;
+    uint8_t difficulty;
+    if(!s || !roll)return (STEncounterTurn){0,ST_ENC_ACTIVE,0,0,0,0,0};
+    result=report(s,0);
+    if(s->phase!=ST_ENC_ACTIVE || action>ST_ENC_ACTION_ATTACK)return result;
+    if(action==ST_ENC_ACTION_IGNORE){
+        if(s->hostile)return result;
+        s->phase=ST_ENC_IGNORED;
+        return report(s,1);
+    }
+    if(action==ST_ENC_ACTION_ATTACK &&
+        st_enc_total_weapons(s->player.weapon,-1,-1)==0)return result;
+
+    if(action==ST_ENC_ACTION_ATTACK && !s->provoked){
+        /* Palm attack-event side effects: antagonizing police/traders
+         * reduces record even before one side is destroyed.
+         */
+        s->provoked=1;
+        if(s->opponent.kind==ST_ENC_POLICE)s->police_record-=3;
+        else if(s->opponent.kind==ST_ENC_TRADER){
+            if(s->police_record>=0)s->police_record=-5;
+            s->police_record-=2;
+        }
+        s->hostile=1;
+    }
+    result.accepted=1;
+    difficulty=s->difficulty;
+    hull_before=s->player.hull;
+    opponent_before=s->opponent.ship.hull;
+    if(s->hostile && !s->opponent_fleeing){
+        a=st_enc_attack(&s->opponent.ship,&s->player,
+                         attack_rule(difficulty,1u,action==ST_ENC_ACTION_FLEE),
+                         roll,rng);
+        result.player_shield_damage=a.shield_damage;
+        result.player_hull_damage=a.hull_damage;
+    }
+    /* Palm ExecuteAction fires both volleys before checking destruction. */
+    if(action==ST_ENC_ACTION_ATTACK){
+        a=st_enc_attack(&s->player,&s->opponent.ship,
+                        attack_rule(difficulty,0u,s->opponent_fleeing),roll,rng);
+        result.enemy_shield_damage=a.shield_damage;
+        result.enemy_hull_damage=a.hull_damage;
+    }
+    if(!s->player.hull && !s->opponent.ship.hull)s->phase=ST_ENC_BOTH_LOST;
+    else if(!s->opponent.ship.hull){
+        s->phase=ST_ENC_WON;
+        s->reputation_gain=(int16_t)(s->reputation_gain+
+                         1+(s->opponent.ship.ship_type>>1));
+        if(s->opponent.kind==ST_ENC_PIRATE){
+            s->reward_credits=st_enc_opponent_bounty(&s->opponent);
+            s->police_record+=1;
+        }else if(s->opponent.kind==ST_ENC_TRADER)s->police_record-=4;
+        else if(s->opponent.kind==ST_ENC_POLICE)s->police_record-=6;
+    }else if(!s->player.hull)s->phase=ST_ENC_LOST;
+    else if(action==ST_ENC_ACTION_FLEE){
+        if(difficulty==0 || st_enc_player_escapes(
+            difficulty,s->player.pilot,s->opponent.ship.pilot,
+            roll(rng,7u),
+            roll(rng,s->opponent.ship.pilot ? s->opponent.ship.pilot : 1u)))
+            s->phase=ST_ENC_ESCAPED;
+    }else if(s->opponent_fleeing){
+        if(st_enc_opponent_escapes(
+            s->player.pilot,s->opponent.ship.pilot,
+            roll(rng,s->player.pilot ? s->player.pilot : 1u),
+            roll(rng,(uint16_t)(7u+s->opponent.ship.pilot/3u))))
+            s->phase=ST_ENC_OPPONENT_ESCAPED;
+    }
+
+    /* Original pirate AI may switch to flight when hurt; no surrender yet. */
+    if(s->phase==ST_ENC_ACTIVE && s->opponent.kind==ST_ENC_PIRATE &&
+       !s->opponent_fleeing && s->opponent.ship.hull<opponent_before &&
+       s->opponent.ship.hull<(uint16_t)(opponent_before*2u/3u)){
+        if(s->player.hull>=(uint16_t)(hull_before*2u/3u) ||
+           roll(rng,10u)>3u)
+            s->opponent_fleeing=1u;
+    }
+    if(s->rounds<255u)++s->rounds;
+    result.phase=s->phase;
+    result.reward_credits=s->phase==ST_ENC_WON ? s->reward_credits : 0;
+    return result;
+}

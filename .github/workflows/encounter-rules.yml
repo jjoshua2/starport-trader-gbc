@@ -23,6 +23,8 @@ jobs:
           ./build/test_encounter_rules
           ${{ matrix.compiler }} -std=c99 -O2 -Wall -Wextra -Werror -Isrc src/encounter_rules.c src/ship_catalog.c src/original_market.c src/opponent.c tests/test_opponent.c -o build/test_opponent
           ./build/test_opponent
+          ${{ matrix.compiler }} -std=c99 -O2 -Wall -Wextra -Werror -Isrc src/encounter_rules.c src/ship_catalog.c src/original_market.c src/opponent.c src/encounter_session.c tests/test_encounter_session.c -o build/test_encounter_session
+          ./build/test_encounter_session
   encounter-gbdk:
     name: SDCC / GBDK encounter compilation
     runs-on: ubuntu-latest
@@ -45,3 +47,5 @@ jobs:
           test -s build/encounter_rules.rel
           "$LCC_PATH" -c -o build/opponent.rel src/opponent.c
           test -s build/opponent.rel
+          "$LCC_PATH" -c -o build/encounter_session.rel src/encounter_session.c
+          test -s build/encounter_session.rel
