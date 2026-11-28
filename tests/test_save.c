@@ -32,6 +32,17 @@ int main(void){
     st_save_store_slots(save_ram,&g);
     assert(st_save_load_slots(&restored,save_ram));
     assert(restored.credits==4200UL);
+    /* New ship state must survive serializing the larger version-2 game. */
+    g.galaxy.systems[g.current].market.tech=7;
+    g.credits=50000UL;
+    assert(st_game_purchase_ship(&g,2)==ST_TRADE_OK);
+    assert(g.ship_type==2 && g.fuel==17 && g.hull==100);
+    assert(st_game_cargo_bays(&g)==20);
+    st_save_store_slots(save_ram,&g);
+    assert(st_save_load_slots(&restored,save_ram));
+    assert(restored.ship_type==2 && restored.fuel==17);
+    assert(st_game_cargo_bays(&restored)==20);
+    assert(restored.credits==g.credits);
     /* Corrupt both copies; game must refuse rather than return bogus state. */
     for(i=0;i<2;i++)
         save_ram[(uint16_t)(i*ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES+1)] ^= 0x7fu;
