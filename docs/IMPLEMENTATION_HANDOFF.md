@@ -1,0 +1,15 @@
+# Complete Space Trader 1.2.2 Chromatic port — implementation brief
+
+This is an implementation handoff for an agent operating **on a development computer with GBDK-2020 and Game Boy Color emulation**, e.g. Codex in WSL. It is not a report of finished work. Work from the **upstream original** as authoritative source, using the extracted original market C module here as tested starting data.
+
+**Goal**: Finish a fully playable and validated original-mechanics Game Boy Color port for ModRetro Chromatic. Do not substitute a simplified clone, eight-world demo, web app, or an untested `.gbc` binary for completion. Port all major original activities and endings, not just commodity trading.
+
+**Visual approach**: Default hybrid (Classic trading and management panels, illustrated Cinematic arrivals/combat, Navigator map), unless user chooses A/B/C. Translate the supplied 160x144 mockups into genuine GBC tile/sprite assets and palettes. Preserve functionality and legibility over screenshot fidelity.
+
+**Constraints**: Keep the 10 original goods, prices, scarcity, ship stats, 17 governments, original five difficulty modes, 120 solar systems, rumors/news as originally written, hostile encounter and law systems, all original quests and finish conditions, high scores. Restrict content edits to `Firearms->Blasters` and `Narcotics->Alien Crystals` text and their related descriptions, plus removal/reworking of adult material if actually present. Keep Furs. Replace copyrighted Palm in-game artwork with new art; credit authors and comply with GPL.
+
+**Toolchain/verification**: Install GBDK-2020 4.6.0 Linux release on WSL, add SameBoy/BGB/Emulicious for emulator testing. Build `MBC5` ROM with battery-backed SRAM, validate actual saved state, and reserve ROM/WRAM bank allocations. Record builds and emulator logs. Run `make test` first and extend source-level tests for original world generation, RNG, trade transactions, events, ship purchase/upgrade, encounter outcomes, player death and victory, save/load roundtrips. Do not assume C `int`/`long` widths match the Palm 68K original. **The old market module alone is not the complete engine.**
+
+**Interfaces to implement**: Title/load/new-game/commander skills, primary spaceport hub, local system info and original news, buy cargo, sell cargo, discard/jettison/plunder, navigation map and destination view, warp confirmation, encounter action/combat outcomes, shipyard and ship-type comparison, buying/selling equipment, fuel, bank/loans/insurance, commander status and reputation, mercenary management, special event and quest views, high scores, win/retire/defeat endings, configuration/help, save/load. Use D-pad, A, B, START, SELECT ergonomically.
+
+**Acceptance**: Do not mark "finished" until the generated `.gbc` has been built, run through representative full gameplay and endgame test cases in emulator and on a real Chromatic with compatible writable cartridge, and source is distributable. When tests are blocked, report the exact blocker rather than claiming completion.

@@ -1,0 +1,13 @@
+build/
+*.gb
+*.gbc
+*.rel
+*.o
+*.map
+*.noi
+*.sym
+*.lst
+original/
+__pycache__/
+*.pyc
+.DS_Store
