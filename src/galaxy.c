@@ -1,0 +1,342 @@
+/* Original layout, world generation, and commodity production are adapted
+ * from Pieter Spronck, Space Trader 1.2.2 Src/Traveler.c / Src/Global.c.
+ * (C) 2000-2005 Pieter Spronck; GPL-2.0-or-later.
+ *
+ * Intended numerical fidelity: coordinates, placement, tech/government
+ * constraints, resources, events, item stock and one-way wormhole ring.
+ * Intentional divergence: seeded xorshift32 instead of Palm SysRandom(0),
+ * generation attempt cap for robustness, and quest placements not yet ported.
+ */
+#include "galaxy.h"
+#include <string.h>
+#ifdef __SDCC
+#include <gbdk/console.h>
+#include <stdio.h>
+static void galaxy_progress(uint8_t done,uint32_t attempts){
+    (void)attempts;
+    gotoxy(0,7);printf("Systems: %u/120",(unsigned)done);
+}
+#else
+static void galaxy_progress(uint8_t done,uint32_t attempts){(void)done;(void)attempts;}
+#endif
+
+const char *const st_system_names[ST_SYSTEMS] = {
+    "Acamar",
+    "Adahn",
+    "Aldea",
+    "Andevian",
+    "Antedi",
+    "Balosnee",
+    "Baratas",
+    "Brax",
+    "Bretel",
+    "Calondia",
+    "Campor",
+    "Capelle",
+    "Carzon",
+    "Castor",
+    "Cestus",
+    "Cheron",
+    "Courteney",
+    "Daled",
+    "Damast",
+    "Davlos",
+    "Deneb",
+    "Deneva",
+    "Devidia",
+    "Draylon",
+    "Drema",
+    "Endor",
+    "Esmee",
+    "Exo",
+    "Ferris",
+    "Festen",
+    "Fourmi",
+    "Frolix",
+    "Gemulon",
+    "Guinifer",
+    "Hades",
+    "Hamlet",
+    "Helena",
+    "Hulst",
+    "Iodine",
+    "Iralius",
+    "Janus",
+    "Japori",
+    "Jarada",
+    "Jason",
+    "Kaylon",
+    "Khefka",
+    "Kira",
+    "Klaatu",
+    "Klaestron",
+    "Korma",
+    "Kravat",
+    "Krios",
+    "Laertes",
+    "Largo",
+    "Lave",
+    "Ligon",
+    "Lowry",
+    "Magrat",
+    "Malcoria",
+    "Melina",
+    "Mentar",
+    "Merik",
+    "Mintaka",
+    "Montor",
+    "Mordan",
+    "Myrthe",
+    "Nelvana",
+    "Nix",
+    "Nyle",
+    "Odet",
+    "Og",
+    "Omega",
+    "Omphalos",
+    "Orias",
+    "Othello",
+    "Parade",
+    "Penthara",
+    "Picard",
+    "Pollux",
+    "Quator",
+    "Rakhar",
+    "Ran",
+    "Regulas",
+    "Relva",
+    "Rhymus",
+    "Rochani",
+    "Rubicum",
+    "Rutia",
+    "Sarpeidon",
+    "Sefalla",
+    "Seltrice",
+    "Sigma",
+    "Sol",
+    "Somari",
+    "Stakoron",
+    "Styris",
+    "Talani",
+    "Tamus",
+    "Tantalos",
+    "Tanuga",
+    "Tarchannen",
+    "Terosa",
+    "Thera",
+    "Titan",
+    "Torin",
+    "Triacus",
+    "Turkana",
+    "Tyrus",
+    "Umberlee",
+    "Utopia",
+    "Vadera",
+    "Vagra",
+    "Vandor",
+    "Ventax",
+    "Xenon",
+    "Xerxes",
+    "Yew",
+    "Yojimbo",
+    "Zalkon",
+    "Zuul"
+};
+
+uint16_t st_random(STGalaxy *g, uint16_t max_exclusive) {
+    uint32_t x;
+    if(!max_exclusive) return 0;
+    x = g->rng_state;
+    if(!x) x = 0x6d2b79f5UL;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    g->rng_state = x;
+    return (uint16_t)((uint16_t)x % max_exclusive);
+}
+uint16_t st_squared_distance(const STSystem *a, const STSystem *b) {
+    int16_t dx=(int16_t)a->x-(int16_t)b->x;
+    int16_t dy=(int16_t)a->y-(int16_t)b->y;
+    uint16_t x=(uint16_t)(dx<0?-dx:dx),y=(uint16_t)(dy<0?-dy:dy);
+    /* 150^2 + 110^2 = 34600: an unsigned 16-bit square/sum is sufficient.
+     * Avoid painfully slow 32-bit multiplies on LR35902.
+     */
+    return (uint16_t)(x*x+y*y);
+}
+uint8_t st_rounded_distance(const STSystem *a, const STSystem *b) {
+    uint16_t sq=st_squared_distance(a,b);
+    uint16_t lo=0,hi=187u,mid,square;
+    /* 8 iterations vs up to 186 linear sqrt iterations on Game Boy. */
+    while(lo<=hi) {
+        mid=(uint16_t)((lo+hi)>>1);
+        square=(uint16_t)(mid*mid);
+        if(square==sq)return (uint8_t)mid;
+        if(square<sq)lo=(uint16_t)(mid+1u);
+        else {if(!mid)break; hi=(uint16_t)(mid-1u);}
+    }
+    if(lo==0)return 0;
+    if((uint16_t)(lo*lo-sq) > (uint16_t)(sq-hi*hi))return (uint8_t)hi;
+    return (uint8_t)lo;
+}
+static uint8_t allowed(const STGalaxy *g, uint8_t index, uint8_t good){
+    const STWorldMarket *w=&g->systems[index].market;
+    if(w->tech < st_goods[good].tech_production) return 0;
+    if(good==ST_GOOD_CRYSTALS && !st_politics[w->politics].crystals_ok) return 0;
+    if(good==ST_GOOD_BLASTERS && !st_politics[w->politics].blasters_ok) return 0;
+    return 1;
+}
+static void init_stock(STGalaxy *g, uint8_t index, uint8_t difficulty) {
+    uint8_t good;
+    STSystem *s=&g->systems[index];
+    for(good=0;good<ST_GOODS;good++){
+        if(!allowed(g,index,good)){
+            s->stock[good]=0;
+        }else{
+            /* Preserve 1.2.2 bug/quirk: quantity uses SolarSystem[good].Size
+             * (not SolarSystem[index].Size). Not-yet-generated worlds are zero.
+             */
+            s->stock[good]=(uint16_t)st_initial_stock(
+              good,s->market,difficulty,g->systems[good].market.size,
+              (uint8_t)st_random(g,5),(uint8_t)st_random(g,10),
+              (uint8_t)st_random(g,10));
+        }
+    }
+}
+uint8_t st_is_wormhole_route(const STGalaxy *g, uint8_t from, uint8_t to) {
+    uint8_t i;
+    if(from>=ST_SYSTEMS || to>=ST_SYSTEMS) return 0;
+    for(i=0;i<ST_WORMHOLES;i++){
+        if(g->wormholes[i]==from)
+            return g->wormholes[(uint8_t)((i+1u)%ST_WORMHOLES)]==to;
+    }
+    return 0;
+}
+uint8_t st_reachable_count(const STGalaxy *g, uint8_t index, uint8_t tank){
+    uint8_t i,count=0;
+    if(index>=ST_SYSTEMS)return 0;
+    for(i=0;i<ST_SYSTEMS;i++){
+        if(i==index)continue;
+        if(st_is_wormhole_route(g,index,i) ||
+           st_squared_distance(&g->systems[index],&g->systems[i]) <= (uint16_t)tank*tank)
+           ++count;
+    }
+    return count;
+}
+uint8_t st_find_start(STGalaxy *g){
+    uint8_t i,chosen=ST_SYSTEMS;
+    uint16_t possibilities=0;
+    for(i=0;i<ST_SYSTEMS;i++){
+        const STWorldMarket *w=&g->systems[i].market;
+        if(w->tech<1 || w->tech>=6)continue;
+        /* Exact original starting ship range is Gnat fuel tank size 14. */
+        if(st_reachable_count(g,i,ST_GNAT_FUEL_TANK)<3)continue;
+        ++possibilities;
+        if(st_random(g,possibilities)==0)chosen=i;
+    }
+    return chosen;
+}
+uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
+    uint8_t index=0,i,j;
+    uint32_t tries=0;
+    if(difficulty>=ST_DIFFICULTIES)return 0;
+    memset(g,0,sizeof(*g));
+    g->rng_state=seed ? seed : 0x6d2b79f5UL;
+    while(index<ST_SYSTEMS) {
+        STSystem *w=&g->systems[index];
+        uint8_t close=0,reject=0;
+        ++tries;
+        if(tries>250000UL)return 0;
+        if((tries & 0x1fffUL)==0u)galaxy_progress(index,tries);
+        if(index<ST_WORMHOLES) {
+            int16_t x=((ST_CLOSE_DIST>>1)-(int16_t)st_random(g,ST_CLOSE_DIST)) +
+                ((ST_GALAXY_WIDTH*(1+2*(index%3)))/6);
+            int16_t y=((ST_CLOSE_DIST>>1)-(int16_t)st_random(g,ST_CLOSE_DIST)) +
+                ((ST_GALAXY_HEIGHT*(index<3?1:3))/4);
+            w->x=(uint8_t)x;w->y=(uint8_t)y;
+            g->wormholes[index]=index;
+        }else{
+            w->x=(uint8_t)(1+st_random(g,ST_GALAXY_WIDTH-2));
+            w->y=(uint8_t)(1+st_random(g,ST_GALAXY_HEIGHT-2));
+            for(j=0;j<index;j++){
+                uint16_t sq=st_squared_distance(&g->systems[j],w);
+                if(sq<=(ST_MIN_DIST+1)*(ST_MIN_DIST+1)){reject=1;break;}
+                if(sq<ST_CLOSE_DIST*ST_CLOSE_DIST)close=1;
+            }
+            if(reject || !close)continue;
+        }
+        w->market.tech=(uint8_t)st_random(g,ST_TECH_LEVELS);
+        w->market.politics=(uint8_t)st_random(g,ST_POLITICS);
+        if(w->market.tech<st_politics[w->market.politics].min_tech ||
+           w->market.tech>st_politics[w->market.politics].max_tech)
+            continue;
+        w->market.resource=(st_random(g,5)>=3u)
+             ? (uint8_t)(1+st_random(g,12)) : 0;
+        w->market.size=(uint8_t)st_random(g,5);
+        w->market.status=(st_random(g,100)<15u)
+             ? (uint8_t)(1+st_random(g,7)) : 0;
+        init_stock(g,index,difficulty);
+        ++index;
+        if((index % 10u)==0u)galaxy_progress(index,tries);
+    }
+    /* Shuffle only locations (not the fixed names/data), avoiding wormhole
+     * endpoints as partner worlds, just like StartNewGame in 1.2.2. */
+    for(i=0;i<ST_SYSTEMS;i++){
+        uint8_t wormhole_i=0;
+        uint8_t wx,wy;
+        for(j=0;j<ST_WORMHOLES;j++) if(g->wormholes[j]==i)wormhole_i=1;
+        j=(uint8_t)st_random(g,ST_SYSTEMS);
+        {
+            uint8_t k,skip=0;
+            for(k=0;k<ST_WORMHOLES;k++) if(g->wormholes[k]==j)skip=1;
+            if(skip)continue;
+        }
+        wx=g->systems[i].x;wy=g->systems[i].y;
+        g->systems[i].x=g->systems[j].x;
+        g->systems[i].y=g->systems[j].y;
+        g->systems[j].x=wx;g->systems[j].y=wy;
+        if(wormhole_i){
+            uint8_t k;
+            for(k=0;k<ST_WORMHOLES;k++)
+                if(g->wormholes[k]==i){g->wormholes[k]=j;break;}
+        }
+    }
+    for(i=0;i<ST_WORMHOLES;i++){
+        uint8_t other=(uint8_t)st_random(g,ST_WORMHOLES);
+        j=g->wormholes[i];g->wormholes[i]=g->wormholes[other];
+        g->wormholes[other]=j;
+    }
+    return 1;
+}
+
+/* Original 1.2.2 Arrival: ShuffleStatus; ChangeQuantities.
+ * Only worlds with nonzero countdown gradually change their stock.
+ */
+void st_advance_worlds(STGalaxy *g, uint8_t difficulty){
+    uint8_t i,j;
+    for(i=0;i<ST_SYSTEMS;i++){
+        STSystem *s=&g->systems[i];
+        if(s->market.status){
+            if(st_random(g,100)<15u)s->market.status=0;
+        } else if(st_random(g,100)<15u) {
+            s->market.status=(uint8_t)(1u+st_random(g,7));
+        }
+    }
+    for(i=0;i<ST_SYSTEMS;i++){
+        STSystem *s=&g->systems[i];
+        if(!s->countdown)continue;
+        --s->countdown;
+        if(s->countdown>(uint8_t)(3u+difficulty))
+            s->countdown=(uint8_t)(3u+difficulty);
+        else if(!s->countdown) {
+            init_stock(g,i,difficulty);
+        } else {
+            for(j=0;j<ST_GOODS;j++){
+                int16_t newqty;
+                if(!allowed(g,i,j)){s->stock[j]=0;continue;}
+                newqty=(int16_t)s->stock[j]+
+                    (int16_t)st_random(g,5)-(int16_t)st_random(g,5);
+                s->stock[j]=(uint16_t)(newqty<0?0:newqty);
+            }
+        }
+    }
+}

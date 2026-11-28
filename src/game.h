@@ -1,0 +1,34 @@
+/* Controller-neutral gameplay state. Copyright 2026 Starport Trader contributors.
+ * Original Space Trader rules by Pieter Spronck, GPL-2.0-or-later.
+ * PREVIEW: Gnat trading/fuel/galaxy only. Quests/combat/loans not yet ported.
+ */
+#ifndef STARPORT_GAME_H
+#define STARPORT_GAME_H
+#include "galaxy.h"
+#define ST_MAX_CREDITS 99999999UL
+#define ST_TRADE_OK 0
+#define ST_TRADE_NONE 1
+#define ST_TRADE_NO_FUNDS 2
+#define ST_TRADE_NO_SPACE 3
+#define ST_TRAVEL_TOO_FAR 4
+#define ST_TRAVEL_NO_FUEL 5
+#define ST_TRAVEL_NO_FUNDS 6
+#define ST_TRAVEL_INVALID 7
+typedef struct {
+    STGalaxy galaxy;
+    uint16_t cargo[ST_GOODS];
+    uint16_t buy_price[ST_GOODS], sell_price[ST_GOODS];
+    uint32_t credits;
+    uint32_t cost_basis[ST_GOODS];
+    uint16_t days;
+    uint8_t current, fuel, difficulty;
+    int16_t police_score;
+} STGame;
+uint8_t st_game_new(STGame *g, uint32_t seed, uint8_t difficulty);
+void st_game_quotes(STGame *g);
+uint8_t st_game_buy(STGame *g, uint8_t good, uint16_t amount);
+uint8_t st_game_sell(STGame *g, uint8_t good, uint16_t amount);
+uint16_t st_game_hold(const STGame *g);
+uint8_t st_game_refuel(STGame *g, uint8_t parsecs);
+uint8_t st_game_travel(STGame *g, uint8_t destination);
+#endif
