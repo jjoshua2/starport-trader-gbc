@@ -13,8 +13,8 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 static void galaxy_progress(uint8_t done,uint32_t attempts){
+    (void)attempts;
     gotoxy(0,7);printf("Systems: %u/120",(unsigned)done);
-    gotoxy(0,8);printf("Attempts: %lu",(unsigned long)attempts);
 }
 #else
 static void galaxy_progress(uint8_t done,uint32_t attempts){(void)done;(void)attempts;}
