@@ -60,6 +60,35 @@ press(p,"b",settle=120)
 back=img(p,"05-hub.png")
 assert changed(market,back), "B did not return to hub"
 assert changed(hub,back), "A completed purchase must alter hub credits/cargo"
+# Open shipyard from the home screen (third option).
+press(p,"down",settle=80)
+press(p,"down",settle=80)
+press(p,"a",settle=160)
+shipyard=img(p,"05b-shipyard.png")
+assert changed(back,shipyard), "A did not open shipyard"
+print("PASS: Game Boy controller opens shipyard and shows ship stats",flush=True)
+# Shipyard: third option opens buyable ship catalog; B backs out safely.
+press(p,"down",settle=50)
+press(p,"down",settle=50)
+press(p,"a",settle=160)
+catalog=img(p,"05c-ships.png")
+assert changed(shipyard,catalog), "Ship list did not open"
+press(p,"down",settle=160)
+next_ship=img(p,"05d-next-ship.png")
+assert changed(catalog,next_ship), "Ship selection does not scroll"
+press(p,"b",settle=120)
+# Fourth option browses equipment, without purchasing anything.
+press(p,"down",settle=60)
+press(p,"a",settle=140)
+gear=img(p,"05e-gear.png")
+assert changed(catalog,gear), "Equipment shop did not open"
+press(p,"b",settle=100)
+press(p,"b",settle=120)
+# Return to the same hub selection so image comparison after restart is fair.
+press(p,"up",settle=100)
+press(p,"up",settle=100)
+back=img(p,"05f-hub-after-shipyard.png")
+print("PASS: ship catalog and equipment menus navigate with A/B and D-pad",flush=True)
 press(p,"start",settle=120)
 p.tick(30)
 p.stop()
