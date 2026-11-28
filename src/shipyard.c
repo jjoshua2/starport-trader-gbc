@@ -100,7 +100,6 @@ uint8_t st_game_purchase_ship(STGame *g,uint8_t next){
     }
     /* Original CreateShip resets cargo, equipment and fills fuel/hull. */
     g->ship_type=next;
-    g->fuel=st_game_fuel_tanks(g);
     g->hull=st_shiptypes[next].hull_strength;
     for(i=0;i<ST_GOODS;i++){
         g->cargo[i]=0;
@@ -110,6 +109,7 @@ uint8_t st_game_purchase_ship(STGame *g,uint8_t next){
         g->weapon[i]=-1;g->shield[i]=-1;g->gadget[i]=-1;
         g->shield_strength[i]=0;
     }
+    g->fuel=st_game_fuel_tanks(g);
     return ST_TRADE_OK;
 }
 uint8_t st_game_buy_equipment(STGame *g,uint8_t cat,uint8_t item){
