@@ -9,11 +9,13 @@
 #include <stdio.h>
 #include <string.h>
 #include "game.h"
+#include "sram_gb.h"
 
 enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP };
 static STGame game;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1,last_keys=0;
 static uint32_t ticks=1UL;
+static uint8_t saved_game_available=0;
 static const char *const menu_names[3]={"MARKET","GALAXY MAP","SHIP / FUEL"};
 
 static uint8_t max_trade_quantity(void){
@@ -59,6 +61,7 @@ static void draw(void){
         gotoxy(0,7);printf("Original economy");
         gotoxy(0,8);printf("120-system galaxy");
         gotoxy(0,11);printf("START: New galaxy");
+        if(saved_game_available){gotoxy(0,12);printf("A: Continue saved");}
         gotoxy(0,14);printf("Still in development");
         gotoxy(0,16);printf("No saves/combat yet");
         return;
@@ -73,6 +76,7 @@ static void draw(void){
            printf("%c %s",i==menu_item?'>':' ',menu_names[i]);
         }
         gotoxy(0,16);printf("A: SELECT");
+        gotoxy(0,17);printf("START: SAVE");
     }else if(page==PAGE_MARKET){
         gotoxy(0,2);printf("%s  Cr:%lu",tab_sell?"SELL":"BUY",(unsigned long)game.credits);
         for(i=0;i<ST_GOODS;i++){
@@ -129,6 +133,7 @@ static void draw(void){
         gotoxy(0,9);printf("Credits: %lu",(unsigned long)game.credits);
         gotoxy(0,12);printf("A: Fill tanks");
         gotoxy(0,15);printf("B: Back");
+        gotoxy(0,16);printf("START: SAVE");
         gotoxy(0,17);printf("Full shipyard: TODO");
     }
 }
@@ -139,6 +144,8 @@ static void start_new(void){
         good=0;menu_item=0;tab_sell=0;
         target=game.current;choose_target(1);
         page=PAGE_HUB;
+        st_sram_save(&game);
+        saved_game_available=1;
     }else{
         page=PAGE_TITLE;
     }
@@ -146,7 +153,17 @@ static void start_new(void){
 }
 static void press(uint8_t key){
     uint8_t limit;
-    if(page==PAGE_TITLE){if(key & (J_START|J_A))start_new();return;}
+    if(page==PAGE_TITLE){
+        if(key & J_START)start_new();
+        else if((key & J_A) && st_sram_load(&game)){
+            page=PAGE_HUB;good=0;menu_item=0;tab_sell=0;
+            target=game.current;choose_target(1);draw();
+        }
+        return;
+    }
+    if(key & J_START){st_sram_save(&game);saved_game_available=1;
+        page=PAGE_HUB;draw();return;
+    }
     if(page==PAGE_HUB){
         if(key & J_UP)menu_item=menu_item?menu_item-1:2;
         if(key & J_DOWN)menu_item=(uint8_t)((menu_item+1u)%3u);
@@ -169,6 +186,7 @@ static void press(uint8_t key){
            if(limit && quantity>0){
               if(tab_sell)st_game_sell(&game,good,quantity);
               else st_game_buy(&game,good,quantity);
+              st_sram_save(&game);saved_game_available=1;
            }
            page=PAGE_MARKET;
         }
@@ -185,17 +203,23 @@ static void press(uint8_t key){
         if(key & J_B)page=PAGE_MAP;
         if(key & J_A){
             uint8_t rc=st_game_travel(&game,target);
-            if(rc==ST_TRADE_OK){page=PAGE_HUB;good=0;}
+            if(rc==ST_TRADE_OK){page=PAGE_HUB;good=0;
+                st_sram_save(&game);saved_game_available=1;}
             else page=PAGE_MAP; /* failed travel leaves all state intact */
         }
     }else if(page==PAGE_SHIP){
         if(key & J_B)page=PAGE_HUB;
-        if(key & J_A)st_game_refuel(&game,ST_GNAT_FUEL_TANK);
+        if(key & J_A){
+            if(st_game_refuel(&game,ST_GNAT_FUEL_TANK)==ST_TRADE_OK){
+                st_sram_save(&game);saved_game_available=1;
+            }
+        }
     }
     draw();
 }
 void main(void){
     DISPLAY_ON;
+    saved_game_available=st_sram_has_save();
     draw();
     while(1){
         uint8_t keys,hit;
