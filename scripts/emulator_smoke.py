@@ -48,7 +48,14 @@ press(p,"b",settle=100)
 returned_title=img(p,"01d-return-title.png")
 assert not changed(title,returned_title), "B did not cancel and return to title"
 print("PASS: controller skill allocation opens, edits and cancels",flush=True)
-press(p,"start")
+p.button_press("start")
+p.tick(1)
+p.button_release("start")
+print(f"New-game frame 1: PC={p.register_file.PC:04x} SP={p.register_file.SP:04x}",flush=True)
+for micro in range(2,82):
+    p.tick(1,False,False)
+    if micro in (2,3,4,5,6,7,8,10,15,20,30,40,60,81):
+        print(f"New-game frame {micro}: PC={p.register_file.PC:04x} SP={p.register_file.SP:04x}",flush=True)
 generating=img(p,"02-generating.png")
 assert changed(title,generating), "START did not trigger galaxy generation"
 # Do not mistake a 'Creating galaxy' progress screen for the finished hub.
@@ -68,6 +75,8 @@ for stage in range(24):
     if colors > 1 and changed(generating,hub):
         ready=True
         break
+    if p.register_file.PC==0x0038 and stage>=1:
+        raise AssertionError("RST $38 runaway after galaxy startup; see early PC/SP trace")
 assert ready, "Spaceport never rendered after 60000 frames (possible startup hang)"
 print("PASS: actual rendered spaceport follows seeded 120-system generation",flush=True)
 press(p,"a",settle=120)
