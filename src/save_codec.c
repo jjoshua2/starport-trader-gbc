@@ -7,8 +7,11 @@
 static uint16_t crc_byte(uint16_t crc, uint8_t b){
     uint8_t bit;
     crc^=(uint16_t)b<<8;
-    for(bit=0;bit<8;bit++)
-        crc=(uint16_t)((crc&0x8000u)?(crc<<1)^0x1021u:(crc<<1));
+    for(bit=0;bit<8;bit++) {
+        uint8_t carry=(uint8_t)(crc&0x8000u ? 1u : 0u);
+        crc=(uint16_t)(crc<<1);
+        if(carry)crc^=0x1021u;
+    }
     return crc;
 }
 static uint16_t read16(const volatile uint8_t *buf,uint16_t off){
