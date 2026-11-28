@@ -194,4 +194,28 @@ assert changed(confirm.crop((0,8,160,17)),
     "Warp did not change current star system; likely attempted an unreachable route"
 )
 print("PASS: galaxy warp actually reaches a different system",flush=True)
+
+# With the fixed run seed this voyage generates a normal orbital encounter.
+# SELECT initiates a combat round even against a non-hostile trader/patrol.
+# This exercises real ROM-bank 2/3/4 calls rather than only the host tests.
+press(p,"select",settle=1500)
+combat=img(p,"11-first-combat-round.png")
+assert changed(arrival,combat), "SELECT did not perform an encounter combat action"
+print("PASS: Game Boy input executes a live ship-combat round",flush=True)
+
+# START explicitly saves an encounter while it remains unresolved.
+press(p,"start",settle=220)
+battle_saved=img(p,"12-mid-battle-save.png")
+p.stop()
+p=PyBoy(str(rom),window="null",sound_emulated=False,fast_mode=True)
+p.set_emulation_speed(0)
+p.tick(420)
+restart=img(p,"13-combat-reboot.png")
+assert changed(restart,battle_saved), "Expected title screen after battle power cycle"
+press(p,"a",settle=380)
+battle_resumed=img(p,"14-combat-resume.png")
+assert not changed(battle_saved,battle_resumed), (
+    "Mid-battle SRAM resume failed to restore identical active encounter"
+)
+print("PASS: active encounter, ship hull and battle round survive SRAM power cycle",flush=True)
 p.stop()
