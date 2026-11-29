@@ -166,15 +166,9 @@ def check_boarding(build_rom, planner, directory):
         assert "Jettison: Furs" in screen_lines(emulator)
         press(emulator, "up")
         press(emulator, "a", settle=1200)
-        # Take one of the controlled commodities and then the other unit of cargo.
+        # When the hold gains room, the plunder action appears above jettison.
         rows = screen_lines(emulator)
-        assert any("TAKE CARGO" in x for x in rows), rows
-        press(emulator, "up")
-        assert "> TAKE CARGO" in screen_lines(emulator)
-        press(emulator, "right")
-        press(emulator, "a")
-        assert "Take: Blasters" in screen_lines(emulator), screen_lines(emulator)
-        press(emulator, "a", settle=1200)
+        assert "> TAKE CARGO" in rows, rows
         press(emulator, "a")
         assert "Take: Blasters" in screen_lines(emulator), screen_lines(emulator)
         press(emulator, "right")
