@@ -8,8 +8,6 @@
 #define ST_SHIPS 15u
 #define ST_BUYABLE_SHIPS 10u
 #define ST_SHIP_GNAT 1u
-#define ST_SHIP_MONSTER 10u
-#define ST_SHIP_DRAGONFLY 11u
 #define ST_SHIP_MANTIS 12u
 #define ST_WEAPONS 4u
 #define ST_BUYABLE_WEAPONS 3u

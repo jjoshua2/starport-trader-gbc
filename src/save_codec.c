@@ -9,9 +9,9 @@
 #include "career.h"
 #include "crew.h"
 #include "campaign.h"
+#include "boss_quests.h"
 #include "mercenary.h"
 #include "cargo_quests.h"
-#include "boss_quests.h"
 #include <stdint.h>
 #include <string.h>
 
@@ -199,7 +199,9 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
     g->lottery_location=version>=ST_SAVE_LOTTERY_VERSION ? ram[ST_SAVE_LOTTERY_OFFSET+index] : ST_EVENT_NO_LOCATION;
     if(version>=ST_SAVE_VERSION){
         const volatile uint8_t *boss=ram+ST_SAVE_BOSS_OFFSET+index*ST_SAVE_BOSS_BYTES;
-        for(i=0u;i<ST_SAVE_BOSS_BYTES;i++)((uint8_t*)&g->bosses)[i]=boss[i];
+        g->monster_offer=boss[0];g->dragonfly_offer=boss[1];
+        g->monster_status=boss[2];g->dragonfly_status=boss[3];
+        g->monster_hull_bytes[0]=boss[4];g->monster_hull_bytes[1]=boss[5];
     }else st_boss_init(g);
     if(g->criminal_quote_bits>>ST_GOODS)return 0;
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
@@ -213,7 +215,7 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
            g->commander_trader+g->commander_engineer!=20u) ||
         (version>=ST_SAVE_CAMPAIGN_VERSION && (uint16_t)g->commander_pilot+g->commander_fighter+
            g->commander_trader+g->commander_engineer<20)) ||
-       !st_campaign_valid(g) || !st_campaign_wild_valid(g) || !st_cargo_quests_valid(g) || !st_boss_valid(g) || g->news_paid>1u ||
+       !st_boss_valid(g) || !st_campaign_valid(g) || !st_campaign_wild_valid(g) || !st_cargo_quests_valid(g) || g->news_paid>1u ||
        !st_crew_valid(g) ||
        g->trader_skill!=st_game_effective_skill(g,ST_SKILL_TRADER) ||
        g->services.escape_pod>1u || g->services.insurance>g->services.escape_pod ||
@@ -311,7 +313,10 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
         ram[ST_SAVE_CARGO_QUEST_OFFSET+next*ST_SAVE_CARGO_QUEST_BYTES+i]=((const uint8_t*)&g->cargo_quests)[i];
     write16(ram,ST_SAVE_QUOTE_BITS_OFFSET+next*ST_SAVE_QUOTE_BITS_BYTES,g->criminal_quote_bits);
     ram[ST_SAVE_LOTTERY_OFFSET+next]=g->lottery_location;
-    for(i=0u;i<ST_SAVE_BOSS_BYTES;i++)ram[ST_SAVE_BOSS_OFFSET+next*ST_SAVE_BOSS_BYTES+i]=((const uint8_t*)&g->bosses)[i];
+    {volatile uint8_t *boss=ram+ST_SAVE_BOSS_OFFSET+next*ST_SAVE_BOSS_BYTES;
+     boss[0]=g->monster_offer;boss[1]=g->dragonfly_offer;
+     boss[2]=g->monster_status;boss[3]=g->dragonfly_status;
+     boss[4]=g->monster_hull_bytes[0];boss[5]=g->monster_hull_bytes[1];}
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_CORE_BYTES);
     write32(slot,8u,last+1u);

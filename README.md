@@ -65,4 +65,4 @@ To dispose of cargo at a port, select a good on the market's SELL tab and press 
 
 After defeating an enemy with recoverable cargo, choose JETTISON CARGO, select a commodity with LEFT/RIGHT, and confirm the amount. This is free but carries the original chance of being caught littering. It lets you make space before salvaging the wreck.
 
-Space Monster and Dragonfly missions are playable: hunt the monster at Acamar for 15,000 credits, or follow the stolen ship through Baratas, Melina, and Regulas to Zalkon and earn the Lightning Shield. Combat quests use the existing encounter controller; their progress and the monster's remaining hull survive power cycles.
+The original Space Monster mission at Acamar and Dragonfly investigation through Baratas, Melina, Regulas and Zalkon are playable. Defeat the monster for 15,000 credits; defeat the Dragonfly and claim its Lightning Shield with a free shield slot. The current generic encounter sprite is temporary.

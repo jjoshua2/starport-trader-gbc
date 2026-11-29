@@ -24,6 +24,18 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         return;
     }
     switch(event){
+        case ST_EVENT_MONSTER_OFFER:
+            line(5,"SPACE MONSTER");line(7,"Defend Acamar from");line(8,"the space monster.");line(10,"Reward: 15000 cr");break;
+        case ST_EVENT_MONSTER_REWARD:
+            line(5,"MONSTER DEFEATED");line(7,"Acamar thanks you.");line(10,"Reward: 15000 cr");break;
+        case ST_EVENT_DRAGONFLY_OFFER:
+            line(5,"STOLEN DRAGONFLY");line(7,"Follow the ship to");line(8,"Baratas.");break;
+        case ST_EVENT_DRAGONFLY_CLUE:
+            line(5,"DRAGONFLY SIGHTING");line(7,"Follow it to:");line(8,st_system_names[st_boss_dragonfly_target(g->dragonfly_status+1u)]);break;
+        case ST_EVENT_DRAGONFLY_REWARD:
+            line(5,"DRAGONFLY DESTROYED");line(7,"Claim the reward.");break;
+        case ST_EVENT_LIGHTNING_SHIELD:
+            line(5,"LIGHTNING SHIELD");line(7,"Install the shield.");line(10,"Needs a shield slot");break;
         case ST_EVENT_LOTTERY:
             line(5,"LOTTERY WINNER");line(7,"Claim your prize.");
             line(10,"Reward: 1000 cr");break;
@@ -95,29 +107,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         case ST_EVENT_TRIBBLE_SELL:
             line(5,"TRIBBLE BUYER");line(7,"Sell all tribbles.");
             gotoxy(0,10);printf("Reward: ");amount(st_tribbles(g)>>1);printf(" cr");break;
-        case ST_EVENT_MONSTER_OFFER:
-            line(5,"SPACE MONSTER");line(7,"Destroy the monster");
-            line(8,"orbiting Acamar.");line(10,"Reward: 15000 cr");break;
-        case ST_EVENT_MONSTER_REWARD:
-            line(5,"MONSTER KILLED");line(7,"Acamar thanks you.");
-            line(10,"Reward: 15000 cr");break;
-        case ST_EVENT_DRAGONFLY_OFFER:
-            line(5,"STOLEN DRAGONFLY");line(7,"Track the stolen");
-            line(8,"ship to Baratas.");break;
-        case ST_EVENT_DRAGONFLY_BARATAS:
-            line(5,"WEIRD SHIP");line(7,"The Dragonfly fled");
-            line(8,"toward Melina.");break;
-        case ST_EVENT_DRAGONFLY_MELINA:
-            line(5,"LIGHTNING SHIP");line(7,"The Dragonfly fled");
-            line(8,"toward Regulas.");break;
-        case ST_EVENT_DRAGONFLY_REGULAS:
-            line(5,"STRANGE SHIP");line(7,"The Dragonfly fled");
-            line(8,"toward Zalkon.");break;
-        case ST_EVENT_DRAGONFLY_KILLED:
-            line(5,"DRAGONFLY DESTROYED");line(7,"Claim your reward.");break;
-        case ST_EVENT_LIGHTNING_SHIELD:
-            line(5,"LIGHTNING SHIELD");line(7,"Install the reward.");
-            line(10,"Needs a shield slot");break;
         default:line(6,"No event available");line(17,"B: PORT REPORT");return;
     }
     if(feedback==ST_TRADE_NO_FUNDS)line(13,"Not enough credits");
@@ -128,7 +117,7 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     line(17,"B: PORT REPORT");
 }
 void st_draw_campaign_log(const STGame *g) ST_GAME_BANKED {
-    uint8_t y=5u,compact=st_campaign_open_quests(g)>4u || st_boss_open(g)>0u;
+    uint8_t y=5u,compact=st_campaign_open_quests(g)>4u || st_boss_open_quests(g)>0u;
     line(3,"QUEST LOG");
     if(g->campaign.moon_bought)line(y++,"Claim moon at Utopia");
     if(g->campaign.medicine==1u){line(y++,"Antidote to Japori");if(!compact)line(y++,"10 bays reserved");}
@@ -147,17 +136,11 @@ void st_draw_campaign_log(const STGame *g) ST_GAME_BANKED {
     if(st_tribbles(g)){
         gotoxy(0,y++);printf("Tribbles: ");amount(st_tribbles(g));
     }
-    if(y<17u && g->bosses.monster==1u)line(y++,"Monster at Acamar");
-    else if(y<17u && g->bosses.monster==ST_MONSTER_KILLED)line(y++,"Acamar: get reward");
-    if(y<17u){
-        switch(g->bosses.dragonfly){
-            case 1u:line(y++,"Dragonfly: Baratas");break;
-            case 2u:line(y++,"Dragonfly: Melina");break;
-            case 3u:line(y++,"Dragonfly: Regulas");break;
-            case 4u:line(y++,"Dragonfly: Zalkon");break;
-            case ST_DRAGONFLY_KILLED:case ST_DRAGONFLY_REWARD:line(y++,"Zalkon: get shield");break;
-        }
-    }
+    if(g->monster_status==1u && y<17u)line(y++,"Monster at Acamar");
+    if(g->monster_status==2u && y<17u)line(y++,"Acamar: get reward");
+    if(g->dragonfly_status>=1u && g->dragonfly_status<=4u && y<17u){
+        gotoxy(0,y++);printf("Fly: %s",st_system_names[st_boss_dragonfly_target(g->dragonfly_status)]);
+    }else if((g->dragonfly_status==5u || g->dragonfly_status==6u) && y<17u)line(y++,"Zalkon: get shield");
     if(y==5u)line(y,"No open quests");
     line(17,"B: BACK");
 }

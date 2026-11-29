@@ -169,9 +169,10 @@ build/test_wild: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_wild.o
 build/test_cargo_quests: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_cargo_quests.o
 	$(CC) $(CFLAGS) $^ -o $@
 
-build/test_quote_refresh: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quote_refresh.o
-	$(CC) $(CFLAGS) $^ -o $@
 build/test_boss_quests: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_boss_quests.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_quote_refresh: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quote_refresh.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 # PyBoy emulator tests, 4 at a time. The scripts write distinct screenshot

@@ -54,7 +54,6 @@ typedef char st_save_cargo_quest_size[(sizeof(STCargoQuests)==ST_SAVE_CARGO_QUES
 #define ST_SAVE_LOTTERY_OFFSET (ST_SAVE_QUOTE_BITS_OFFSET+2u*ST_SAVE_QUOTE_BITS_BYTES)
 #define ST_SAVE_BOSS_OFFSET (ST_SAVE_LOTTERY_OFFSET+2u)
 #define ST_SAVE_BOSS_BYTES 6u
-typedef char st_save_boss_size[(sizeof(STBossQuests)==ST_SAVE_BOSS_BYTES)?1:-1];
 typedef char st_save_two_slots_fit[(ST_SAVE_BOSS_OFFSET+2u*ST_SAVE_BOSS_BYTES <= ST_SAVE_RAM_BANK_BYTES) ? 1 : -1];
 enum { ST_SAVE_EMPTY, ST_SAVE_ACTIVE, ST_SAVE_RESULT };
 /* Validates the core of any supported format. */

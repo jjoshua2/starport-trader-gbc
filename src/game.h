@@ -64,11 +64,6 @@ typedef struct {
     uint8_t reactor,tribbles[3],arrival_pending,notice;
 } STCargoQuests;
 
-/* Byte-only quest trailer (old encounter/core ABI remains unchanged). */
-typedef struct {
-    uint8_t monster_offer,dragonfly_offer,monster,dragonfly,monster_hull[2];
-} STBossQuests;
-
 typedef struct {
     STGalaxy galaxy;
     uint16_t cargo[ST_GOODS];
@@ -98,7 +93,8 @@ typedef struct {
     /* One bit per commodity recovers the ambiguous inverse of floor(0.9*p). */
     uint16_t criminal_quote_bits;
     uint8_t lottery_location; /* Original starting-port reward; 255 = absent/claimed. */
-    STBossQuests bosses;
+    /* Stable, separately CRC-covered six-byte campaign trailer. */
+    uint8_t monster_offer,dragonfly_offer,monster_status,dragonfly_status,monster_hull_bytes[2];
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u

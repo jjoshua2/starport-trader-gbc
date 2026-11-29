@@ -286,7 +286,7 @@ uint8_t st_campaign_open_quests(const STGame *g) ST_GAME_BANKED {
         ((g->campaign_extra.invasion>=1u && g->campaign_extra.invasion<7u) ||
          g->campaign_extra.invasion==ST_INVASION_REWARD)+(g->wild.status==1u)+
         (st_reactor_active(g) || g->cargo_quests.reactor==ST_REACTOR_REWARD)+
-        (st_tribbles(g)!=0u)+st_boss_open(g));
+        (st_tribbles(g)!=0u)+st_boss_open_quests(g));
 }
 uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED {
     uint8_t i;
@@ -305,15 +305,14 @@ uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED {
         if(i==ST_INVASION_REWARD)return ST_EVENT_COMPACTOR;
     }
     if(g->current==g->lottery_location && g->difficulty<2u)return ST_EVENT_LOTTERY;
+    i=st_boss_event(g);
+    if(i)return i;
     if(g->current==g->campaign_extra.jarek_location && !g->campaign_extra.jarek && g->police_score>=-5 && st_campaign_open_quests(g)<=3u)
         return ST_EVENT_JAREK_PICKUP;
     if(g->current==g->campaign_extra.invasion_location && !g->campaign_extra.invasion && st_campaign_open_quests(g)<=3u)
         return ST_EVENT_INVASION_WARNING;
     i=local_index(g);
-    if(i==ST_EVENT_NO_LOCATION){
-        i=st_boss_event(g);
-        return i ? i : st_cargo_quest_event(g);
-    }
+    if(i==ST_EVENT_NO_LOCATION)return st_cargo_quest_event(g);
     if(i<FIRST_SKILL){
         int32_t worth=st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt;
         return !g->campaign.moon_bought && worth>=400000L ? ST_EVENT_MOON_SALE : ST_EVENT_NONE;
@@ -437,7 +436,8 @@ static void restore_medicine_offer(STGame *g){
     if(g->campaign.locations[MEDICINE_PICKUP]!=ST_EVENT_NO_LOCATION)return;
     for(w=1u;w<ST_SYSTEMS;w++){
         if(occupied(g,w) || w==g->campaign_extra.jarek_location ||
-           w==g->campaign_extra.invasion_location || w==g->wild.location || st_boss_reserved(g,w))continue;
+           w==g->campaign_extra.invasion_location || w==g->wild.location ||
+           w==g->lottery_location || w==g->monster_offer || w==g->dragonfly_offer)continue;
         for(i=0u;i<ST_CARGO_QUEST_LOCATIONS;i++)
             if(g->cargo_quests.locations[i]==w)break;
         if(i<ST_CARGO_QUEST_LOCATIONS)continue;

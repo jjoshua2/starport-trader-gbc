@@ -95,6 +95,7 @@ void st_enc_session_step_reactor(STEncounterSession *s,uint8_t action,STEncounte
                 s->reward_credits=st_enc_opponent_bounty(&s->opponent);
             if(s->police_record<INT16_MAX)++s->police_record;
         }else if(s->opponent.kind==ST_ENC_MONSTER || s->opponent.kind==ST_ENC_DRAGONFLY){
+            /* Quest reward is claimed at port, not an ordinary pirate bounty. */
             if(s->police_record<INT16_MAX)++s->police_record;
         }else if(s->opponent.kind==ST_ENC_TRADER)s->police_record-=4;
         else if(s->opponent.kind==ST_ENC_POLICE)s->police_record-=6;
