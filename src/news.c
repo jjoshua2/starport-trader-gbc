@@ -8,6 +8,7 @@
 #pragma bank 11
 #endif
 #include "news.h"
+#include "cargo_quests.h"
 
 /* Original Rand() returns UInt16, so only the low SeedY word survives.
  * Keep this entirely independent of galaxy/trade randomness. */
@@ -50,6 +51,10 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
               &g->galaxy.systems[i],st_shiptypes[g->ship_type].fuel_tanks))continue;
         if(is_moon_sale(g,i)){
             if(emit(&index,out,i,ST_NEWS_MOON,0u))return 1u;
+            shown=1u;
+        }
+        if(st_tribble_buyer_at(g,i)){
+            if(emit(&index,out,i,ST_NEWS_TRIBBLE_BUYER,0u))return 1u;
             shown=1u;
         }
         if(roll(&seed,100u)<=threshold){

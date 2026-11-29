@@ -7,6 +7,7 @@
 #endif
 #include "campaign.h"
 #include "crew.h"
+#include "cargo_quests.h"
 #include "bank_rules.h"
 #include "mercenary.h"
 #include <string.h>
@@ -147,7 +148,7 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
     uint32_t fine,w,share,prison,days;
     int32_t net=(st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt+(g->campaign.moon_bought?500000L:0L)),record=g->police_score;
     uint8_t i,refresh_market=0u;
-    if(g->wild.status!=1u)return;
+    if(g->wild.status!=1u && !st_reactor_active(g))return;
     if(g->current==ST_EVENT_GEMULON && g->campaign_extra.invasion>=1u &&
        g->campaign_extra.invasion<ST_INVASION_FAILED &&
        (g->galaxy.systems[g->current].market.tech || g->galaxy.systems[g->current].market.politics))
@@ -156,7 +157,7 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
     share=record<0 ? (uint32_t)(-record) : 0UL;
     if(share>80u)share=80u;
     fine=(1UL+(((w/100UL)*share+(w%100UL)*share/100UL)/500UL))*500UL;
-    fine+=fine/20UL;
+    if(g->wild.status==1u)fine+=fine/20UL;
     prison=record<-30 ? (uint32_t)(-record) : 30UL;
     g->cargo[ST_GOOD_BLASTERS]=g->cargo[ST_GOOD_CRYSTALS]=0u;
     g->cost_basis[ST_GOOD_BLASTERS]=g->cost_basis[ST_GOOD_CRYSTALS]=0u;
@@ -165,13 +166,17 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
     g->mercenaries.aboard[0]=g->mercenaries.aboard[1]=0u;
     if(g->campaign.medicine==1u)g->campaign.medicine=2u;
     if(g->campaign_extra.jarek==1u)g->campaign_extra.jarek=0u;
-    g->wild.status=0u;
+    /* A reactor-only arrest must not undo completed Wild/Zeethibal progress. */
+    if(g->wild.status==1u)g->wild.status=0u;
+    if(st_reactor_active(g))g->cargo_quests.reactor=0u;
+    g->cargo_quests.arrival_pending=0u;
     if(g->credits<fine){
         int32_t value=st_game_ship_tradein(g);
         if(value>0){
             w=(uint32_t)value;
             g->credits=w>ST_MAX_CREDITS-g->credits ? ST_MAX_CREDITS : g->credits+w;
         }
+        st_tribbles_set(g,0u);
         g->ship_type=0u;g->hull=st_shiptypes[0].hull_strength;g->fuel=st_shiptypes[0].fuel_tanks;
         memset(g->cargo,0,sizeof(g->cargo));memset(g->cost_basis,0,sizeof(g->cost_basis));
         for(i=0u;i<ST_SLOTS;i++){
@@ -186,11 +191,7 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
     days=(uint32_t)g->days+prison;g->days=(uint16_t)(days>65535UL?65535UL:days);
     /* Other original timed quests advance while imprisoned. */
     for(i=0u;i<7u;i++)st_campaign_advance(g);
-    /* Unlike a warp, arrest returns directly to port. If the invasion
-     * destroyed the local market, regenerate its quotes for the new tech
-     * and government; otherwise keep the existing market RNG and prices. */
-    if(refresh_market && g->campaign_extra.invasion==ST_INVASION_FAILED)
-        st_game_quotes(g);
+    if(refresh_market && g->campaign_extra.invasion==ST_INVASION_FAILED)st_game_quotes(g);
     bank.credits=g->credits;bank.debt=g->debt;
     (void)st_bank_repay(&bank,bank.credits);
     for(days=0u;days<prison && bank.debt;days++){
@@ -266,12 +267,20 @@ static uint8_t local_index(const STGame *g){
         if(g->campaign.locations[i]==g->current)return i;
     return ST_EVENT_NO_LOCATION;
 }
+uint8_t st_campaign_open_quests(const STGame *g) ST_GAME_BANKED {
+    return (uint8_t)((g->campaign.moon_bought!=0u)+(g->campaign.medicine==1u)+
+        (g->campaign.artifact!=0u)+(g->campaign_extra.jarek==1u)+
+        ((g->campaign_extra.invasion>=1u && g->campaign_extra.invasion<7u) ||
+         g->campaign_extra.invasion==ST_INVASION_REWARD)+(g->wild.status==1u)+
+        (st_reactor_active(g) || g->cargo_quests.reactor==ST_REACTOR_REWARD)+
+        (st_tribbles(g)!=0u));
+}
 uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED {
     uint8_t i;
     if(g->game_over || g->encounter.active || g->current>=ST_SYSTEMS)return ST_EVENT_NONE;
     if(g->current==ST_EVENT_KRAVAT && g->wild.status==1u)return ST_EVENT_WILD_DELIVERY;
     if(g->wild.status==1u && !st_campaign_wild_armed(g))return ST_EVENT_WILD_LEAVE;
-    if(g->current==g->wild.location && !g->wild.status && g->police_score< -5)
+    if(g->current==g->wild.location && !g->wild.status && g->police_score< -5 && st_campaign_open_quests(g)<=3u)
         return ST_EVENT_WILD_PICKUP;
     if(g->current==ST_EVENT_UTOPIA && g->campaign.moon_bought)return ST_EVENT_MOON_CLAIM;
     if(g->current==ST_EVENT_JAPORI && g->campaign.medicine==1u)return ST_EVENT_MEDICINE_DELIVERY;
@@ -282,12 +291,12 @@ uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED {
         if(i==ST_INVASION_FAILED)return ST_EVENT_INVASION_FAILED;
         if(i==ST_INVASION_REWARD)return ST_EVENT_COMPACTOR;
     }
-    if(g->current==g->campaign_extra.jarek_location && !g->campaign_extra.jarek && g->police_score>=-5)
+    if(g->current==g->campaign_extra.jarek_location && !g->campaign_extra.jarek && g->police_score>=-5 && st_campaign_open_quests(g)<=3u)
         return ST_EVENT_JAREK_PICKUP;
-    if(g->current==g->campaign_extra.invasion_location && !g->campaign_extra.invasion)
+    if(g->current==g->campaign_extra.invasion_location && !g->campaign_extra.invasion && st_campaign_open_quests(g)<=3u)
         return ST_EVENT_INVASION_WARNING;
     i=local_index(g);
-    if(i==ST_EVENT_NO_LOCATION)return ST_EVENT_NONE;
+    if(i==ST_EVENT_NO_LOCATION)return st_cargo_quest_event(g);
     if(i<FIRST_SKILL){
         int32_t worth=st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt;
         return !g->campaign.moon_bought && worth>=400000L ? ST_EVENT_MOON_SALE : ST_EVENT_NONE;
@@ -297,9 +306,9 @@ uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED {
     if(i<MEDICINE_PICKUP)
         return st_game_cargo_bays(g)>=st_game_hold(g)+3u ? ST_EVENT_CARGO : ST_EVENT_NONE;
     if(i==MEDICINE_PICKUP)
-        return !g->campaign.medicine && g->police_score>=-5 ? ST_EVENT_MEDICINE_PICKUP : ST_EVENT_NONE;
+        return !g->campaign.medicine && g->police_score>=-5 && st_campaign_open_quests(g)<=3u ? ST_EVENT_MEDICINE_PICKUP : ST_EVENT_NONE;
     if(i==ARTIFACT_PICKUP)
-        return !g->campaign.artifact && g->police_score>=-5 ? ST_EVENT_ARTIFACT_PICKUP : ST_EVENT_NONE;
+        return !g->campaign.artifact && g->police_score>=-5 && st_campaign_open_quests(g)<=3u ? ST_EVENT_ARTIFACT_PICKUP : ST_EVENT_NONE;
     return g->campaign.artifact ? ST_EVENT_ARTIFACT_DELIVERY : ST_EVENT_NONE;
 }
 static void increase_skill(STGame *g){
@@ -314,10 +323,11 @@ static void increase_skill(STGame *g){
 uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
     uint8_t event=st_campaign_event(g),i,good,slot=ST_SLOTS;
     uint32_t price=0u,services;
+    if(event>=ST_EVENT_REACTOR_PICKUP)return st_cargo_quest_accept(g,event);
     switch(event){
         case ST_EVENT_WILD_PICKUP:
             if(st_crew_occupied_berths(g)>=st_crew_capacity(g->ship_type))return ST_TRADE_NO_SLOT;
-            if(!st_campaign_wild_armed(g))return ST_TRADE_UNAVAILABLE;
+            if(!st_campaign_wild_armed(g) || st_reactor_active(g))return ST_TRADE_UNAVAILABLE;
             g->wild.location=ST_EVENT_NO_LOCATION;g->wild.status=1u;
             return ST_TRADE_OK;
         case ST_EVENT_WILD_DELIVERY:
@@ -394,6 +404,7 @@ void st_campaign_lost_cargo(STGame *g) ST_GAME_BANKED {
     if(g->campaign.medicine==1u)g->campaign.medicine=0u;
     g->campaign.artifact=0u;
     if(g->campaign_extra.jarek==1u)g->campaign_extra.jarek=0u;
+    st_cargo_quests_lost(g);
     if(g->wild.status==1u){
         g->wild.status=0u;
         st_game_set_police_score(g,g->police_score<INT16_MIN+4 ? INT16_MIN : (int16_t)(g->police_score-4));
