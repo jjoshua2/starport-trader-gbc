@@ -34,6 +34,8 @@
 #define ST_EVENT_MORGAN_LASER 21u
 #define ST_EVENT_TRIBBLE_BUY 22u
 #define ST_EVENT_TRIBBLE_SELL 23u
+#define ST_EVENT_LOTTERY 24u
+#define ST_EVENT_LOTTERY_REWARD 1000UL
 #define ST_EVENT_KRAVAT 50u
 #define ST_EVENT_NO_LOCATION 255u
 #define ST_EVENT_JAPORI 41u
@@ -46,6 +48,7 @@
 #define ST_EVENT_MEDICINE_BAYS 10u
 
 void st_campaign_init(STGame *g) ST_GAME_BANKED;
+void st_campaign_lottery_init(STGame *g) ST_GAME_BANKED;
 void st_campaign_expand(STGame *g) ST_GAME_BANKED;
 void st_campaign_advance(STGame *g) ST_GAME_BANKED;
 void st_campaign_wild_init(STGame *g) ST_GAME_BANKED;

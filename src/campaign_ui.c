@@ -23,6 +23,9 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         return;
     }
     switch(event){
+        case ST_EVENT_LOTTERY:
+            line(5,"LOTTERY WINNER");line(7,"Claim your prize.");
+            line(10,"Reward: 1000 cr");break;
         case ST_EVENT_MOON_SALE:
             line(5,"MOON FOR SALE");line(7,"Buy a private moon");line(8,"near Utopia.");
             line(10,"Price: 500000 cr");break;
