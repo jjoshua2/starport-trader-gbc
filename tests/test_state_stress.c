@@ -5,6 +5,7 @@
 #include "crew.h"
 #include "recovery.h"
 #include "save_codec.h"
+#include "rare_encounters.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -69,6 +70,10 @@ static void choose_command(void){
         ST_ENC_ACTION_BOARD,
         255u
     };
+    static const uint8_t rare_choices[]={
+        ST_ENC_ACTION_MEET, ST_ENC_ACTION_DRINK, ST_ENC_ACTION_LOOT, ST_ENC_ACTION_YIELD,
+        ST_ENC_ACTION_ATTACK, ST_ENC_ACTION_FLEE, ST_ENC_ACTION_IGNORE, 255u
+    };
     if(game.encounter.active){
         if(draw(5u)==0u){
             current.action=ORBIT_TRADE;
@@ -76,7 +81,8 @@ static void choose_command(void){
             current.extra=(uint8_t)draw(ST_GOODS+1u);
         }else{
             current.action=ORBIT_ACTION;
-            current.item=contacts_choices[draw(sizeof(contacts_choices))];
+            current.item=game.encounter.kind>=ST_ENC_MARIE ?
+                rare_choices[draw(sizeof(rare_choices))] : contacts_choices[draw(sizeof(contacts_choices))];
         }
         return;
     }
@@ -132,7 +138,7 @@ static void check_invariants(void){
     require(game.ship_type<ST_BUYABLE_SHIPS,"invalid player ship");
     require(game.credits<=ST_MAX_CREDITS && game.debt<=ST_MAX_CREDITS,"credit or debt overflow");
     require(game.fuel<=st_game_fuel_tanks(&game),"fuel above tank capacity");
-    require(game.hull<=st_shiptypes[game.ship_type].hull_strength,"hull above capacity");
+    require(game.hull<=st_game_hull_max(&game),"hull above capacity");
     require(game.hull>0u || game.game_over,"live commander has destroyed ship");
     require(st_game_hold(&game)<=st_game_cargo_bays(&game),"cargo above hold capacity");
     require(st_crew_valid(&game),"crew outgrew ship berths");
@@ -144,10 +150,11 @@ static void check_invariants(void){
         require(!game.buy_price[item] || game.buy_price[item]>game.sell_price[item],
                 "market bid at or above ask");
     }
+    require(st_rare_valid(&game),"invalid rare encounter state");
     if(game.encounter.active){
         const STEncounterState *encounter=&game.encounter;
         require(!game.game_over && encounter->ticks_left<=ST_ROUTE_ROLLS,"invalid active encounter");
-        require(encounter->kind>=ST_ENC_PIRATE && encounter->kind<=ST_ENC_TRADER,"unknown opponent kind");
+        require(encounter->kind>=ST_ENC_PIRATE && encounter->kind<=ST_ENC_CUSTOMS,"unknown opponent kind");
         require(encounter->session.player.hull==game.hull,"encounter and ship hulls diverged");
     }
 }
