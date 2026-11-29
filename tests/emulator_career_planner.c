@@ -86,6 +86,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         }
         game.services.crew_roles = (uint8_t)(1u << ST_SKILL_PILOT);
         st_crew_refresh(&game);
+    } else if (!strcmp(type, "--named-crew")) {
+        game.current=game.mercenaries.home[0];
+        game.credits=200000UL;
+        game.galaxy.systems[game.current].market.tech=7u;
+        st_game_quotes(&game);
+        if(st_game_purchase_ship(&game,4u)!=ST_TRADE_OK)return 1;
     } else if (!strcmp(type, "--campaign-moon")) {
         if (!moon_fixture(&game)) {
             fputs("Could not generate reachable moon fixture\n", stderr);
