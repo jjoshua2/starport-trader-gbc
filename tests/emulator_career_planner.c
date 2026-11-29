@@ -124,6 +124,18 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.current=ST_BOSS_BARATAS;
         game.dragonfly_offer=ST_EVENT_NO_LOCATION;
         game.dragonfly_status=1u;st_game_quotes(&game);
+    } else if (!strcmp(type, "--campaign-tonic-good") || !strcmp(type, "--campaign-tonic-old")) {
+        uint32_t seed;
+        uint8_t kind=!strcmp(type,"--campaign-tonic-good")?ST_ENC_BOTTLE_GOOD:ST_ENC_BOTTLE_OLD;
+        if(!st_game_new(&game,1234567UL,3u))return 1;
+        game.days=11u;
+        for(seed=1u;seed<=50000UL;seed++){
+            game.galaxy.rng_state=seed;game.rare_seen=0u;
+            memset(&game.encounter,0,sizeof(game.encounter));
+            game.encounter.ticks_left=1u;
+            if(st_game_encounter_next(&game) && game.encounter.kind==kind)break;
+        }
+        if(seed>50000UL || !st_rare_valid(&game))return 1;
     } else if (!strcmp(type,"--campaign-tonic") || !strcmp(type,"--campaign-ahab") || !strcmp(type,"--campaign-marie")){
         STEncounterSession *s=&game.encounter.session;
         uint8_t kind=!strcmp(type,"--campaign-tonic")?ST_ENC_BOTTLE_GOOD:

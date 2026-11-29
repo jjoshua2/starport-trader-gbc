@@ -53,7 +53,7 @@ uint8_t st_rare_valid(const STGame *g) ST_GAME_BANKED {
     if(kind>ST_ENC_BOTTLE_GOOD || !(g->rare_seen&bit(kind)) ||
        g->encounter.session.opponent.kind!=kind)return 0u;
     if(captain(kind))return type==9u;
-    if(bottle(kind))return type==14u && !g->encounter.session.hostile;
+    if(bottle(kind))return g->days>10u && type==14u && !g->encounter.session.hostile && g->encounter.session.phase==ST_ENC_ACTIVE;
     return type<ST_BUYABLE_SHIPS && !g->encounter.session.hostile;
 }
 static uint8_t adapt(uint8_t n,uint8_t d){
@@ -70,13 +70,20 @@ uint8_t st_rare_start(STGame *g,const STEncounterShip *player,const STOpponentPa
     memset(s,0,sizeof(*s));
     s->player=*player;s->difficulty=d;s->police_record=g->police_score;
     s->phase=ST_ENC_ACTIVE;
-    if(kind==ST_ENC_MARIE || kind==ST_ENC_CUSTOMS){
-        ordinary=*params;ordinary.kind=kind==ST_ENC_MARIE?ST_ENC_TRADER:ST_ENC_POLICE;
+    if(kind==ST_ENC_MARIE || kind==ST_ENC_CUSTOMS || bottle(kind)){
+        ordinary=*params;ordinary.kind=kind==ST_ENC_CUSTOMS?ST_ENC_POLICE:ST_ENC_TRADER;
         if(!st_enc_generate_opponent(o,&ordinary,roll,g))return 0u;
         if(kind==ST_ENC_MARIE){
             memset(o->cargo,0,sizeof(o->cargo));
             o->cargo[ST_GOOD_CRYSTALS]=st_shiptypes[o->ship.ship_type].cargo_bays<5u?
                 st_shiptypes[o->ship.ship_type].cargo_bays:5u;
+        }
+        if(bottle(kind)){
+            /* Keep the original trader-generation RNG consumption. */
+            memset(o,0,sizeof(*o));
+            for(i=0u;i<ST_SLOTS;i++)o->ship.weapon[i]=o->ship.shield[i]=o->gadget[i]=-1;
+            o->ship.ship_type=14u;o->ship.ship_size=st_shiptypes[14u].size;
+            o->ship.hull=o->ship.max_hull=10u;
         }
     }else{
         for(i=0u;i<ST_SLOTS;i++)o->ship.weapon[i]=o->ship.shield[i]=o->gadget[i]=-1;
@@ -107,40 +114,37 @@ static uint8_t *skill_at(STGame *g,uint8_t i){
         default:return &g->commander_engineer;
     }
 }
-static void increase(STGame *g){
-    uint8_t i,eligible=0u;
-    for(i=0u;i<4u;i++)if(*skill_at(g,i)<10u)++eligible;
-    if(!eligible)return;
-    do{i=(uint8_t)st_random(&g->galaxy,4u);}while(*skill_at(g,i)>=10u);
-    ++*skill_at(g,i);
+static uint8_t capped(const uint8_t *s){
+    return s[0]==10u && s[1]==10u && s[2]==10u && s[3]==10u;
 }
-static void decrease(STGame *g,uint8_t amount){
-    uint8_t i,eligible=0u;
-    for(i=0u;i<4u;i++)if(*skill_at(g,i)>amount)++eligible;
-    if(!eligible)return;
-    do{i=(uint8_t)st_random(&g->galaxy,4u);}while(*skill_at(g,i)<=amount);
-    *skill_at(g,i)-=amount;
+static void increase(STGame *g,uint8_t *s){
+    uint8_t i;
+    if(capped(s))return;
+    do{i=(uint8_t)st_random(&g->galaxy,4u);}while(s[i]>=10u);
+    ++s[i];
+}
+static void decrease(STGame *g,uint8_t *s,uint8_t n){
+    uint8_t i;
+    /* Original does not decrease an entirely maxed commander. Guard
+     * against an impossible selection rather than spinning forever. */
+    if(capped(s) || (s[0]<=n && s[1]<=n && s[2]<=n && s[3]<=n))return;
+    do{i=(uint8_t)st_random(&g->galaxy,4u);}while(s[i]<=n);
+    s[i]-=n;
 }
 static void tonic(STGame *g,uint8_t kind){
+    uint8_t s[4],before[4];
+    s[0]=g->commander_pilot;s[1]=g->commander_fighter;s[2]=g->commander_trader;s[3]=g->commander_engineer;
     if(kind==ST_ENC_BOTTLE_GOOD){
-        increase(g);if(g->difficulty<3u)increase(g);
-    }else if(g->difficulty>=3u){
-        increase(g);increase(g);decrease(g,3u);
-    }else{
-        /* Intended redistribution. Choose distinct eligible skills; the
-         * Palm retry loop could never terminate when all four were maxed. */
-        uint8_t i,j,n=0u,chosen;
-        for(i=0u;i<4u;i++)for(j=0u;j<4u;j++)
-            if(i!=j && *skill_at(g,i)<10u && *skill_at(g,j)>1u)++n;
-        if(n){
-            chosen=(uint8_t)st_random(&g->galaxy,n);
-            for(i=0u;i<4u;i++)for(j=0u;j<4u;j++)
-                if(i!=j && *skill_at(g,i)<10u && *skill_at(g,j)>1u){
-                    if(!chosen){++*skill_at(g,i);--*skill_at(g,j);st_crew_refresh(g);return;}
-                    --chosen;
-                }
+        increase(g,s);if(g->difficulty<3u)increase(g,s);
+    }else if(g->difficulty<3u){
+        if(!capped(s)){
+            memcpy(before,s,sizeof(s));
+            do{increase(g,s);decrease(g,s,1u);}while(!memcmp(s,before,sizeof(s)));
         }
+    }else{
+        increase(g,s);increase(g,s);decrease(g,s,3u);
     }
+    g->commander_pilot=s[0];g->commander_fighter=s[1];g->commander_trader=s[2];g->commander_engineer=s[3];
     st_crew_refresh(g);
 }
 static uint8_t train(STGame *g,uint8_t kind){
@@ -217,7 +221,7 @@ uint8_t st_rare_action(STGame *g,uint8_t action) ST_GAME_BANKED {
             (void)st_game_encounter_next(g);return ST_ENC_OUTCOME_TRAINED;
         }
     }else if(bottle(kind) && action==ST_ENC_ACTION_DRINK){
-        tonic(g,kind);(void)st_game_encounter_next(g);return ST_ENC_OUTCOME_TONIC;
+        tonic(g,kind);(void)st_game_encounter_next(g);return kind==ST_ENC_BOTTLE_GOOD?ST_ENC_OUTCOME_TONIC_GOOD:ST_ENC_OUTCOME_TONIC_OLD;
     }else if(kind==ST_ENC_MARIE && action==ST_ENC_ACTION_LOOT){
         if(!e->session.opponent.cargo[ST_GOOD_CRYSTALS] ||
            st_game_hold(g)>=st_game_cargo_bays(g))return ST_ENC_OUTCOME_INVALID;

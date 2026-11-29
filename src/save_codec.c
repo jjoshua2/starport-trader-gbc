@@ -121,6 +121,7 @@ static uint16_t profile_checksum(const volatile uint8_t *ram,uint8_t index,uint1
         src=ram+ST_SAVE_EXPERIMENT_OFFSET+index*ST_SAVE_EXPERIMENT_BYTES;
         for(i=0u;i<ST_SAVE_EXPERIMENT_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
+    if(version==ST_SAVE_TONIC_VERSION)crc=crc_byte(crc,ram[ST_SAVE_RARE_OFFSET+index]);
     if(version>=ST_SAVE_VERSION){
         src=ram+ST_SAVE_RARE_OFFSET+index*ST_SAVE_RARE_BYTES;
         for(i=0u;i<ST_SAVE_RARE_BYTES;i++)crc=crc_byte(crc,src[i]);
@@ -226,6 +227,15 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
         g->experiment_offer=experiment[0];g->experiment_status=experiment[1];
         g->rip_probability=experiment[2];g->experiment_news=experiment[3];
     }else st_experiment_init(g);
+    if(version==ST_SAVE_TONIC_VERSION){
+        g->rare_seen=ram[ST_SAVE_RARE_OFFSET+index];
+        /* v19 assigned kinds 8 and 9 to bottles. v20 restores the
+         * original six-way ordering; translate both saved kind fields. */
+        if(g->encounter.kind==8u || g->encounter.kind==9u)
+            g->encounter.kind=(uint8_t)(ST_ENC_BOTTLE_OLD+g->encounter.kind-8u);
+        if(g->encounter.session.opponent.kind==8u || g->encounter.session.opponent.kind==9u)
+            g->encounter.session.opponent.kind=(uint8_t)(ST_ENC_BOTTLE_OLD+g->encounter.session.opponent.kind-8u);
+    }
     if(version>=ST_SAVE_VERSION){
         const volatile uint8_t *rare=ram+ST_SAVE_RARE_OFFSET+index*ST_SAVE_RARE_BYTES;
         g->rare_seen=rare[0];g->marie_pending=rare[1];g->rare_news=rare[2];
@@ -241,7 +251,7 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
        ((version<ST_SAVE_CAMPAIGN_VERSION && (uint16_t)g->commander_pilot+g->commander_fighter+
            g->commander_trader+g->commander_engineer!=20u) ||
         (version>=ST_SAVE_CAMPAIGN_VERSION && (uint16_t)g->commander_pilot+g->commander_fighter+
-           g->commander_trader+g->commander_engineer<(int)((g->rare_seen&ST_RARE_OLD_SEEN)?19u:20u))) ||
+           g->commander_trader+g->commander_engineer<(int)((g->difficulty>=3u && (g->rare_seen&ST_RARE_OLD_SEEN))?19u:20u))) ||
        !st_boss_valid(g) || !st_scarab_valid(g) || !st_experiment_valid(g) || !st_rare_valid(g) || !st_campaign_valid(g) || !st_campaign_wild_valid(g) || !st_cargo_quests_valid(g) || g->news_paid>1u ||
        !st_crew_valid(g) ||
        g->trader_skill!=st_game_effective_skill(g,ST_SKILL_TRADER) ||

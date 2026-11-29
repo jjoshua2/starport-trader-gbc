@@ -56,6 +56,7 @@ static void downgrade(uint8_t version){
     if(version>=ST_SAVE_BOSS_VERSION)check=crc(check,ram+ST_SAVE_BOSS_OFFSET,ST_SAVE_BOSS_BYTES);
     if(version>=ST_SAVE_SCARAB_VERSION)check=crc(check,ram+ST_SAVE_SCARAB_OFFSET,ST_SAVE_SCARAB_BYTES);
     if(version>=ST_SAVE_EXPERIMENT_VERSION)check=crc(check,ram+ST_SAVE_EXPERIMENT_OFFSET,ST_SAVE_EXPERIMENT_BYTES);
+    if(version>=ST_SAVE_TONIC_VERSION)check=crc(check,ram+ST_SAVE_RARE_OFFSET,1u);
     ram[14]=(uint8_t)check;ram[15]=(uint8_t)(check>>8);
 }
 
@@ -65,6 +66,25 @@ static void test_migration(void){
     downgrade(ST_SAVE_EXPERIMENT_VERSION);
     memset(ram+ST_SAVE_RARE_OFFSET,255u,2u*ST_SAVE_RARE_BYTES);
     assert(st_save_load_slots(&loaded,ram) && !loaded.rare_seen && st_rare_valid(&loaded));
+}
+static void test_v19_migration(void){
+    uint8_t kind;
+    for(kind=ST_ENC_BOTTLE_OLD;kind<=ST_ENC_BOTTLE_GOOD;kind++){
+        fresh(3u);encounter(kind);
+        /* Reconstruct the serialized v19 enum and one-byte profile. */
+        g.encounter.kind=g.encounter.session.opponent.kind=(uint8_t)(8u+kind-ST_ENC_BOTTLE_OLD);
+        memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+        downgrade(ST_SAVE_TONIC_VERSION);
+        assert(st_save_load_slots(&loaded,ram) && loaded.encounter.kind==kind);
+        assert(loaded.encounter.session.opponent.kind==kind && loaded.rare_seen==g.rare_seen);
+        assert(!loaded.marie_pending && !loaded.rare_news && st_rare_valid(&loaded));
+        assert(st_game_encounter_action(&loaded,ST_ENC_ACTION_DRINK)==
+            (kind==ST_ENC_BOTTLE_GOOD?ST_ENC_OUTCOME_TONIC_GOOD:ST_ENC_OUTCOME_TONIC_OLD));
+        st_save_store_slots(ram,&loaded);
+        assert(st_save_load_slots(&g,ram) && g.rare_seen==loaded.rare_seen);
+        ram[ST_SAVE_RARE_OFFSET+ST_SAVE_RARE_BYTES]^=1u;
+        assert(st_save_load_slots(&g,ram) && g.encounter.active && g.encounter.kind==kind);
+    }
 }
 static void test_captains(void){
     uint8_t d,kind,actions[4],selected=0u,oldskill;
@@ -109,7 +129,7 @@ static void test_tonic(void){
         fresh(d);old=g;encounter(kind);
         assert(g.encounter.session.opponent.ship.ship_type==14u);
         assert(st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_INVALID);
-        assert(st_game_encounter_action(&g,ST_ENC_ACTION_DRINK)==ST_ENC_OUTCOME_TONIC);
+        assert(st_game_encounter_action(&g,ST_ENC_ACTION_DRINK)==(kind==ST_ENC_BOTTLE_GOOD?ST_ENC_OUTCOME_TONIC_GOOD:ST_ENC_OUTCOME_TONIC_OLD));
         assert(sum(&g)==(kind==ST_ENC_BOTTLE_GOOD?(d<3u?22u:21u):(d<3u?20u:19u)));
         if(kind==ST_ENC_BOTTLE_OLD && d<3u)assert(g.commander_pilot!=old.commander_pilot ||
             g.commander_fighter!=old.commander_fighter || g.commander_trader!=old.commander_trader ||
@@ -119,7 +139,7 @@ static void test_tonic(void){
     }
     fresh(2u);g.commander_pilot=g.commander_fighter=g.commander_trader=g.commander_engineer=10u;
     st_crew_refresh(&g);encounter(ST_ENC_BOTTLE_OLD);
-    assert(st_game_encounter_action(&g,ST_ENC_ACTION_DRINK)==ST_ENC_OUTCOME_TONIC && sum(&g)==40u);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_DRINK)==ST_ENC_OUTCOME_TONIC_OLD && sum(&g)==40u);
 }
 static void test_marie(void){
     uint8_t i;
@@ -154,7 +174,7 @@ static void test_selection(void){
     for(i=0u;i<10000u;i++)assert(st_rare_pick(&g)==ST_ENC_NONE);
 }
 int main(void){
-    test_migration();test_captains();test_tonic();test_marie();test_selection();
+    test_migration();test_v19_migration();test_captains();test_tonic();test_marie();test_selection();
     puts("PASS: six rare encounters, one-time offers, equipment exchange, skill tonic limits, Marie loot/customs and SRAM");
     return 0;
 }

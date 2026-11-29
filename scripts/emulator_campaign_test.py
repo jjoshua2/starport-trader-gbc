@@ -367,10 +367,37 @@ def check_experiment(build_rom, planner, out):
         assert "SEL: SINGULARITY" not in screen_lines(emulator)
         emulator.stop()
 
+def check_tonic(build_rom, planner, out):
+    with TemporaryDirectory(prefix="starport-tonic-") as temp:
+        initial = None
+        for variant, message in (("good", "Skill tonic taken"), ("old", "Strange tonic taken")):
+            rom = fixture(build_rom, planner, temp, "tonic-" + variant)
+            emulator = boot(rom)
+            press(emulator, "a", settle=1200)
+            rows = screen_lines(emulator)
+            assert "FLOATING BOTTLE" in rows and "Marmoset's tonic" in rows, rows
+            assert "> PASS" in rows and any("DRINK TONIC" in row for row in rows), rows
+            if initial is None:
+                initial = rows
+            else:
+                assert rows == initial, rows
+            emulator.screen.image.save(out / ("tonic-" + variant + ".png"))
+            press(emulator, "down")
+            assert "> DRINK TONIC" in screen_lines(emulator), screen_lines(emulator)
+            press(emulator, "a", settle=1200)
+            assert message in screen_lines(emulator), screen_lines(emulator)
+            emulator.stop()
+            emulator = boot(rom)
+            press(emulator, "a", settle=1200)
+            rows = screen_lines(emulator)
+            assert "Credits: 1000" in rows and "START: SAVE" in rows, rows
+            emulator.stop()
+    print("PASS: indistinguishable tonics, drink controls, and cold resume after a hard-mode skill loss")
+
+
 def check_rare(build_rom, planner, out):
     with TemporaryDirectory(prefix="starport-rare-") as temp:
         for name, title, action in (
-            ("tonic", "MARMOSET'S TONIC", "DRINK TONIC"),
             ("ahab", "CAPTAIN AHAB", "MEET CAPTAIN"),
             ("marie", "MARIE CELESTE", "TAKE ONE CRYSTAL"),
         ):
@@ -478,6 +505,7 @@ def main(build_rom, planner):
     check_lottery(build_rom, planner)
     check_scarab(build_rom, planner, out)
     check_experiment(build_rom, planner, out)
+    check_tonic(build_rom, planner, out)
     check_rare(build_rom, planner, out)
     check_boss_quests(build_rom, planner, out)
     print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")

@@ -212,7 +212,8 @@ static const char *encounter_notice(void){
     case ST_ENC_OUTCOME_JETTISONED:return "Cargo jettisoned";
     case ST_ENC_OUTCOME_LITTERING:return "Caught littering";
     case ST_ENC_OUTCOME_TRAINED:return "Training complete";
-    case ST_ENC_OUTCOME_TONIC:return "Skills changed";
+    case ST_ENC_OUTCOME_TONIC_GOOD:return "Skill tonic taken";
+    case ST_ENC_OUTCOME_TONIC_OLD:return "Strange tonic taken";
     case ST_ENC_OUTCOME_BOARDED:return "Boarding complete";
     case ST_ENC_OUTCOME_ESCAPED:return "Escaped";
     case ST_ENC_OUTCOME_WON:return "Opponent defeated";

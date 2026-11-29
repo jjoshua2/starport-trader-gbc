@@ -12,7 +12,7 @@ void st_draw_rare_contact(const STGame *g,uint8_t action) ST_GAME_BANKED {
         case ST_ENC_CONRAD:printf("CAPTAIN CONRAD");break;
         case ST_ENC_HUIE:printf("CAPTAIN HUIE");break;
         case ST_ENC_CUSTOMS:printf("CUSTOMS POLICE");break;
-        default:printf("MARMOSET'S TONIC");break;
+        default:printf("FLOATING BOTTLE");break;
     }
     if(kind==ST_ENC_MARIE && action!=ST_ENC_ACTION_JETTISON){
         gotoxy(0,10);printf("Abandoned ship");
@@ -20,8 +20,8 @@ void st_draw_rare_contact(const STGame *g,uint8_t action) ST_GAME_BANKED {
     }else if(action==ST_ENC_ACTION_MEET){
         gotoxy(0,10);printf(kind==ST_ENC_AHAB?"Reflective shield":"Military laser");
         gotoxy(0,11);printf("For %s +%u ",kind==ST_ENC_AHAB?"Pilot":kind==ST_ENC_CONRAD?"Repair":"Trade",(unsigned)bonus);
-    }else if(action==ST_ENC_ACTION_DRINK){
-        gotoxy(0,10);printf("Rare skill tonic");
+    }else if(kind==ST_ENC_BOTTLE_OLD || kind==ST_ENC_BOTTLE_GOOD){
+        gotoxy(0,11);printf("Marmoset's tonic   ");
     }else if(kind==ST_ENC_CUSTOMS && !g->encounter.session.hostile){
         gotoxy(0,10);printf("Surrender crystals");
         gotoxy(0,11);printf("Cannot bribe        ");
