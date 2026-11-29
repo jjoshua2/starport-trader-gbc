@@ -14,6 +14,7 @@
 #include "cargo_quests.h"
 #include "campaign.h"
 #include "boss_quests.h"
+#include "rare_encounters.h"
 #include <string.h>
 #ifdef __SDCC
 #define ST_ENC_CALLBACK_HOME __nonbanked
@@ -216,8 +217,9 @@ static uint8_t recoverable_wreck(const STGame *g){
 }
 uint8_t st_game_encounter_can_jettison(const STGame *g) ST_ENC_GAME_BANKED {
     return g && !g->game_over && g->encounter.active &&
-           g->encounter.session.phase==ST_ENC_WON &&
-           st_game_hold(g) && recoverable_wreck(g);
+           st_game_hold(g) &&
+           ((g->encounter.session.phase==ST_ENC_WON && recoverable_wreck(g)) ||
+            (g->encounter.kind==ST_ENC_MARIE && g->encounter.session.opponent.cargo[ST_GOOD_CRYSTALS]));
 }
 uint8_t st_game_encounter_jettison(STGame *g,uint8_t good,uint16_t amount) ST_ENC_GAME_BANKED {
     uint16_t old;
@@ -227,6 +229,7 @@ uint8_t st_game_encounter_jettison(STGame *g,uint8_t good,uint16_t amount) ST_EN
     if(amount>old)amount=old;
     g->cost_basis[good]=g->cost_basis[good]*(old-amount)/old;
     g->cargo[good]-=amount;
+    if(!g->cargo[ST_GOOD_CRYSTALS])g->marie_pending=0u;
     /* Original Cargo.c: one detection roll per confirmed disposal. */
     if(st_random(&g->galaxy,10u)<g->difficulty+1u){
         if(g->police_score>-5)st_game_set_police_score(g,-5);
@@ -330,6 +333,7 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
             if(kind==ST_ENC_NONE && g->campaign.artifact &&
                st_random(&g->galaxy,20u)<=3u)kind=ST_ENC_MANTIS;
         }
+        if(kind==ST_ENC_NONE)kind=st_rare_pick(g);
         if(kind==ST_ENC_NONE)continue;
         params.kind=kind;
         params.difficulty=g->difficulty;
@@ -338,6 +342,10 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
         params.police_record=g->police_score;
         params.wild_aboard=g->wild.status==1u;
         player=player_ship(g);
+        if(kind>=ST_ENC_MARIE){
+            if(st_rare_start(g,&player,&params,kind,groll))return 1u;
+            continue;
+        }
         if(st_enc_session_start(&e->session,&player,&params,groll,g)){
             if(kind==ST_ENC_POLICE && g->wild.status==1u && g->current==ST_EVENT_KRAVAT &&
                st_random(&g->galaxy,10u)<g->difficulty+1u)e->session.opponent.ship.engineer=10u;
@@ -345,6 +353,16 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
             e->kind=kind;
             return 1u;
         }
+    }
+    if(g->marie_pending){
+        if(g->cargo[ST_GOOD_CRYSTALS]){
+            params.kind=ST_ENC_POLICE;params.difficulty=g->difficulty;
+            params.politics=g->galaxy.systems[g->current].market.politics;
+            params.player_worth=worth(g);params.police_record=g->police_score;
+            params.wild_aboard=g->wild.status==1u;player=player_ship(g);
+            if(st_rare_start(g,&player,&params,ST_ENC_CUSTOMS,groll))return 1u;
+        }
+        g->marie_pending=0u;
     }
     st_cargo_quests_arrive(g);
     return 0u;
@@ -383,6 +401,10 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     uint8_t phase,result;
     if(!g || !g->encounter.active || g->game_over)return ST_ENC_OUTCOME_INVALID;
     e=&g->encounter;
+    if(e->kind>=ST_ENC_MARIE){
+        result=st_rare_action(g,action);
+        if(result!=ST_RARE_CONTINUE)return result;
+    }
     if(e->session.phase==ST_ENC_WON){
         if(action==ST_ENC_ACTION_IGNORE){
             (void)st_game_encounter_next(g);
@@ -451,9 +473,11 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     }
     if(phase==ST_ENC_WON){
         st_boss_won(g,e->kind);
+        st_rare_victory(g);
         if(t.reward_credits>ST_MAX_CREDITS-g->credits)g->credits=ST_MAX_CREDITS;
         else g->credits+=(uint32_t)t.reward_credits;
-        g->reputation=(uint16_t)(g->reputation+e->session.reputation_gain);
+        g->reputation=(uint32_t)g->reputation+e->session.reputation_gain>UINT16_MAX ? UINT16_MAX :
+            (uint16_t)(g->reputation+e->session.reputation_gain);
         if(!recoverable_wreck(g))(void)st_game_encounter_next(g);
         return ST_ENC_OUTCOME_WON;
     }
@@ -479,6 +503,7 @@ uint8_t st_game_encounter_select_good(const STGame *game,uint8_t action,uint8_t 
 uint8_t st_game_encounter_options(const STGame *g,uint8_t actions[4],uint8_t *selected) ST_ENC_GAME_BANKED {
     const STEncounterState *e=&g->encounter;
     uint8_t offer;
+    if(e->kind>=ST_ENC_MARIE){offer=st_rare_options(g,actions);if(offer)return offer;}
     if(e->session.phase==ST_ENC_WON){
         actions[0]=ST_ENC_ACTION_IGNORE;
         actions[1]=ST_ENC_ACTION_SALVAGE;

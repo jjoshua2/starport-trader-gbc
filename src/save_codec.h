@@ -11,7 +11,8 @@
 #else
 #define ST_SAVE_BANKED
 #endif
-#define ST_SAVE_VERSION 18u
+#define ST_SAVE_VERSION 19u
+#define ST_SAVE_EXPERIMENT_VERSION 18u
 #define ST_SAVE_SCARAB_VERSION 17u
 #define ST_SAVE_BOSS_VERSION 16u
 #define ST_SAVE_LOTTERY_VERSION 15u
@@ -60,7 +61,9 @@ typedef char st_save_cargo_quest_size[(sizeof(STCargoQuests)==ST_SAVE_CARGO_QUES
 #define ST_SAVE_SCARAB_BYTES 3u
 #define ST_SAVE_EXPERIMENT_OFFSET (ST_SAVE_SCARAB_OFFSET+2u*ST_SAVE_SCARAB_BYTES)
 #define ST_SAVE_EXPERIMENT_BYTES 4u
-typedef char st_save_two_slots_fit[(ST_SAVE_EXPERIMENT_OFFSET+2u*ST_SAVE_EXPERIMENT_BYTES <= ST_SAVE_RAM_BANK_BYTES) ? 1 : -1];
+#define ST_SAVE_RARE_OFFSET (ST_SAVE_EXPERIMENT_OFFSET+2u*ST_SAVE_EXPERIMENT_BYTES)
+#define ST_SAVE_RARE_BYTES 3u
+typedef char st_save_two_slots_fit[(ST_SAVE_RARE_OFFSET+2u*ST_SAVE_RARE_BYTES <= ST_SAVE_RAM_BANK_BYTES) ? 1 : -1];
 enum { ST_SAVE_EMPTY, ST_SAVE_ACTIVE, ST_SAVE_RESULT };
 /* Validates the core of any supported format. */
 uint8_t st_save_slot_valid(const volatile uint8_t *slot, uint32_t *sequence) ST_SAVE_BANKED;
