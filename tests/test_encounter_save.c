@@ -152,6 +152,18 @@ int main(void){
     ram[ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES+2u]^=0x1u;
     assert(st_save_load_slots(&after,ram));
     assert(after.encounter.session.opponent.ship.hull==27u);
+    /* New encounter type uses the unchanged core layout. */
+    assert(st_game_new(&before,71822u,2u));
+    before.encounter.active=1u;
+    before.encounter.kind=ST_ENC_MANTIS;
+    before.encounter.session.hostile=1u;
+    before.encounter.session.opponent.kind=ST_ENC_MANTIS;
+    before.encounter.session.opponent.ship.ship_type=ST_SHIP_MANTIS;
+    before.encounter.session.opponent.ship.hull=275u;
+    st_save_store_slots(ram,&before);
+    assert(st_save_load_slots(&after,ram));
+    assert(after.encounter.kind==ST_ENC_MANTIS && after.encounter.session.hostile);
+    assert(after.encounter.session.opponent.ship.hull==275u);
     test_salvage_resume();
     test_boarding_resume();
     test_orbital_offer_resume();

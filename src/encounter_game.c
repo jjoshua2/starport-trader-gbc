@@ -206,7 +206,7 @@ static uint16_t contact_cargo(const STGame *g,uint16_t *destination){
     const STOpponent *opponent=&g->encounter.session.opponent;
     uint16_t free_bays=st_game_cargo_bays(g),used=st_game_hold(g),recovered=0u;
     uint8_t i;
-    if(g->encounter.kind==ST_ENC_POLICE || used>=free_bays)return 0u;
+    if(g->encounter.kind==ST_ENC_POLICE || g->encounter.kind==ST_ENC_MANTIS || used>=free_bays)return 0u;
     free_bays-=used;
     for(i=0u;i<ST_GOODS && free_bays;i++){
         uint16_t quantity=opponent->cargo[i];
@@ -274,12 +274,22 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
     p=current_politics(g);
     while(e->ticks_left){
         --e->ticks_left;
-        die=(uint8_t)st_random(&g->galaxy,(uint16_t)(44u-2u*g->difficulty));
-        kind=st_enc_roll_kind(die,g->difficulty,g->ship_type==0u,
-                              e->raided,p->pirates,p->police,p->traders,g->police_score);
-        if(kind==ST_ENC_NONE && g->wild.status==1u && g->current==ST_EVENT_KRAVAT &&
-           st_random(&g->galaxy,100u)<(g->difficulty<=1u ? 25u : (g->difficulty==2u ? 33u : 50u)))
-            kind=ST_ENC_POLICE;
+        /* Traveler.c: conquered Gemulon replaces ordinary contacts; elsewhere
+         * the artifact attracts aliens only on an otherwise empty tick. */
+        if(g->current==ST_EVENT_GEMULON &&
+           (g->campaign_extra.invasion==ST_INVASION_FAILED ||
+            g->campaign_extra.invasion==ST_INVASION_ACKNOWLEDGED)){
+            kind=st_random(&g->galaxy,10u)>4u ? ST_ENC_MANTIS : ST_ENC_NONE;
+        }else{
+            die=(uint8_t)st_random(&g->galaxy,(uint16_t)(44u-2u*g->difficulty));
+            kind=st_enc_roll_kind(die,g->difficulty,g->ship_type==0u,
+                                  e->raided,p->pirates,p->police,p->traders,g->police_score);
+            if(kind==ST_ENC_NONE && g->wild.status==1u && g->current==ST_EVENT_KRAVAT &&
+               st_random(&g->galaxy,100u)<(g->difficulty<=1u ? 25u : (g->difficulty==2u ? 33u : 50u)))
+                kind=ST_ENC_POLICE;
+            if(kind==ST_ENC_NONE && g->campaign.artifact &&
+               st_random(&g->galaxy,20u)<=3u)kind=ST_ENC_MANTIS;
+        }
         if(kind==ST_ENC_NONE)continue;
         params.kind=kind;
         params.difficulty=g->difficulty;
@@ -359,6 +369,12 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     if(action==ST_ENC_ACTION_YIELD){
         if(e->kind!=ST_ENC_POLICE || g->wild.status!=1u)return ST_ENC_OUTCOME_INVALID;
         st_campaign_wild_arrest(g);return ST_ENC_OUTCOME_ARRESTED;
+    }
+    if(action==ST_ENC_ACTION_GIVE_ARTIFACT){
+        if(e->kind!=ST_ENC_MANTIS || !g->campaign.artifact)return ST_ENC_OUTCOME_INVALID;
+        g->campaign.artifact=0u;
+        (void)st_game_encounter_next(g);
+        return ST_ENC_OUTCOME_ARTIFACT_LOST;
     }
     if(action==ST_ENC_ACTION_SURRENDER){
         if(!st_game_encounter_can_surrender(g))return ST_ENC_OUTCOME_INVALID;

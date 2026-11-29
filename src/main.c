@@ -52,7 +52,7 @@ static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u;
 static const char *const enc_action_names[]={
     "PASS","FLEE","ATTACK","ALLOW INSPECTION","OFFER BRIBE","SURRENDER CARGO","BUY CARGO","SELL CARGO",
-    "SALVAGE HOLD","BOARD FOR CARGO","SURRENDER TO LAW"
+    "SALVAGE HOLD","BOARD FOR CARGO","SURRENDER TO LAW","GIVE ARTIFACT"
 };
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
@@ -204,6 +204,7 @@ static uint8_t encounter_options(uint8_t actions[4]){
             actions[2]=ST_ENC_ACTION_BOARD;
             return 3u;
         }
+        if(e->kind==ST_ENC_MANTIS && game.campaign.artifact){actions[2]=ST_ENC_ACTION_GIVE_ARTIFACT;return 3u;}
         if(e->kind==ST_ENC_POLICE && game.wild.status==1u){actions[2]=ST_ENC_ACTION_YIELD;return 3u;}
         if(st_game_encounter_can_surrender(&game)){
             actions[2]=ST_ENC_ACTION_SURRENDER;
@@ -246,6 +247,7 @@ static const char *encounter_notice(void){
     case ST_ENC_OUTCOME_SALVAGED:return "Cargo recovered";
     case ST_ENC_OUTCOME_RESCUED:return "Escape pod recovered";
     case ST_ENC_OUTCOME_ARRESTED:return "Arrested: Wild lost";
+    case ST_ENC_OUTCOME_ARTIFACT_LOST:return "Artifact lost";
     case ST_ENC_OUTCOME_BOARDED:return "Boarding complete";
     case ST_ENC_OUTCOME_ESCAPED:return "Escaped";
     case ST_ENC_OUTCOME_WON:return "Opponent defeated";
@@ -326,6 +328,7 @@ static void draw(void){
         gotoxy(0,4);
         if(game.encounter.kind==ST_ENC_PIRATE)printf("PIRATE SHIP");
         else if(game.encounter.kind==ST_ENC_POLICE)printf("POLICE PATROL");
+        else if(game.encounter.kind==ST_ENC_MANTIS)printf("ALIEN MANTIS");
         else printf("TRADING VESSEL");
         gotoxy(0,5);
         for(i=0;i<11u && st_shiptypes[enc->opponent.ship.ship_type].name[i];++i)
