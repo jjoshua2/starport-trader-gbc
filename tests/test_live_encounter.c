@@ -293,6 +293,7 @@ static void test_trader_flight(void){
     s->player=s->opponent.ship;
     s->player.hull=g.hull;
     s->player.fighter=5u;
+    s->player.pilot=10u; /* A pilot of 1 always loses the original escape roll. */
     s->player.weapon[0]=0;
     memset(s->opponent.ship.weapon,-1,sizeof(s->opponent.ship.weapon));
     s->opponent.cargo[ST_GOOD_FURS]=1u;
