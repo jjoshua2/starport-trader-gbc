@@ -27,9 +27,10 @@ static uint16_t groll(void *ctx,uint16_t max) ST_ENC_CALLBACK_HOME {
     return st_random(&g->galaxy,max);
 }
 static uint32_t worth(const STGame *g){
-    int32_t price=st_game_ship_tradein(g);
-    uint32_t ship=price>0?(uint32_t)price:0u;
-    return ship>ST_MAX_CREDITS-g->credits?ST_MAX_CREDITS:ship+g->credits;
+    /* Original CurrentWorth includes debt and a purchased moon. */
+    int32_t value=st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt+
+        (g->campaign.moon_bought?500000L:0L);
+    return value>0?(uint32_t)value:0u;
 }
 static STEncounterShip player_ship(const STGame *g){
     STEncounterShip p;
@@ -355,7 +356,7 @@ static void step_with_gadgets(STGame *g,uint8_t action,STEncounterTurn *turn){
 uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
     STEncounterState *e;
     const STPolitics *p;
-    STOpponentParams params;
+    STOpponentParams params={0};
     STEncounterShip player;
     uint8_t die,kind;
     if(!g || g->game_over)return 0u;
@@ -363,6 +364,13 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
     e->active=0u;
     e->kind=ST_ENC_NONE;e->orbit_offer=ST_ENC_ACTION_IGNORE;
     p=current_politics(g);
+    params.mercenary_skills=g->mercenaries.skills;
+    params.commander_skills[0]=(uint8_t)(g->commander_pilot|(g->commander_fighter<<4));
+    params.commander_skills[1]=(uint8_t)(g->commander_trader|(g->commander_engineer<<4));
+    {const uint8_t *zeethibal=g->wild.status==2u?g->wild.zeethibal:g->mercenaries.skills[ST_MERCENARIES];
+     params.zeethibal_skills[0]=zeethibal[0];params.zeethibal_skills[1]=zeethibal[1];}
+    params.jarek_bonus=(uint8_t)(g->campaign_extra.jarek==2u);
+    params.wild_at_kravat=(uint8_t)(g->wild.status==1u && g->current==ST_EVENT_KRAVAT);
     while(e->ticks_left){
         --e->ticks_left;
         if(!e->ticks_left && st_boss_due(g)){
@@ -400,8 +408,6 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
             continue;
         }
         if(st_enc_session_start(&e->session,&player,&params,groll,g)){
-            if(kind==ST_ENC_POLICE && g->wild.status==1u && g->current==ST_EVENT_KRAVAT &&
-               st_random(&g->galaxy,10u)<g->difficulty+1u)e->session.opponent.ship.engineer=10u;
             if(kind==ST_ENC_POLICE && !st_enc_session_patrol(&e->session,g->reputation,
                st_game_has_gadget(g,ST_GADGET_CLOAKING),&e->inspected,groll,g))continue;
             if((kind==ST_ENC_PIRATE || kind==ST_ENC_TRADER || kind==ST_ENC_MANTIS) &&

@@ -134,7 +134,7 @@ int main(void){
     Rng r={0x12098234UL};
     STEncounterSession s;
     STEncounterShip p=player();
-    STOpponentParams params={ST_ENC_PIRATE,2,0,15000UL,0,0};
+    STOpponentParams params={.kind=ST_ENC_PIRATE,.difficulty=2,.politics=0,.player_worth=15000UL};
     STEncounterTurn t;
     uint8_t i;
     assert(!st_enc_session_start(0,&p,&params,roll,&r));

@@ -16,6 +16,7 @@ int main(void){
         assert(st_game_new(&g,(uint32_t)i*123457UL,2u));
         assert(st_mercenary_valid(&g) && !st_mercenary_count(&g));
         rng=g.galaxy.rng_state;old=g;st_mercenary_init(&g);
+        assert(g.mercenaries.skills[ST_MERCENARIES][0] && g.mercenaries.skills[ST_MERCENARIES][1]);
         assert(g.galaxy.rng_state==rng && !memcmp(&g,&old,sizeof(g)));
         for(j=1u;j<=ST_MERCENARIES;j++){
             assert(g.mercenaries.home[j-1u]<ST_SYSTEMS && g.mercenaries.home[j-1u]!=50u);
