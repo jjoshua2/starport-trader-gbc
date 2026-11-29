@@ -270,7 +270,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.encounter.active=1u;game.encounter.kind=ST_ENC_PIRATE;
         s->opponent.kind=ST_ENC_PIRATE;s->opponent.ship.ship_type=ST_SHIP_GNAT;
         s->opponent.ship.max_hull=100u;s->opponent.ship.hull=30u;
-        s->hostile=s->opponent_fleeing=1u;s->player.hull=game.hull;
+        s->hostile=s->opponent_fleeing=s->opponent_surrendered=1u;s->player.hull=game.hull;
         s->opponent.cargo[ST_GOOD_WATER]=4u;
         s->opponent.cargo[ST_GOOD_BLASTERS]=2u;
         memset(s->opponent.ship.shield,-1,sizeof(s->opponent.ship.shield));
