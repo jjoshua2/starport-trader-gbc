@@ -16,32 +16,41 @@ static uint8_t has_gadget(const STOpponent *p,uint8_t item){
     for(i=0;i<ST_SLOTS;i++)if(p->gadget[i]==(int8_t)item)return 1;
     return 0;
 }
-/* Keep original while(k < sum) rather than replacing with normal weighted
- * lottery semantics: this unusual direction is present in Palm 1.2.2.
- */
-static uint8_t chance_select_gadget(STEncounterRoll roll,void *rng) {
-    uint16_t k=rnd(roll,rng,100),sum=st_gadgets[0].chance;
-    uint8_t j=0;
-    while(k<sum && j<ST_BUYABLE_GADGETS-1u){
-        ++j;sum+=st_gadgets[j].chance;
+/* Original chance tables are percentage weights summing to 100.
+ * The Palm loops advanced when the die was BELOW the cumulative weight,
+ * so intermediate items were never drawn. Select the first upper bound
+ * strictly above a 0..99 roll. No tables or strength rolls are changed. */
+uint8_t st_enc_catalog_roll(uint8_t category,uint8_t die) ST_OPP_BANKED {
+    uint8_t i,limit,weight;
+    uint16_t sum=0u;
+    if(die>=100u)return 255u;
+    switch(category){
+        case ST_OPP_ROLL_SHIP:limit=ST_BUYABLE_SHIPS;break;
+        case ST_OPP_ROLL_WEAPON:limit=ST_BUYABLE_WEAPONS;break;
+        case ST_OPP_ROLL_SHIELD:limit=ST_BUYABLE_SHIELDS;break;
+        case ST_OPP_ROLL_GADGET:limit=ST_BUYABLE_GADGETS;break;
+        default:return 255u;
     }
-    return j;
+    for(i=0u;i<limit;i++){
+        switch(category){
+            case ST_OPP_ROLL_SHIP:weight=st_shiptypes[i].occurrence;break;
+            case ST_OPP_ROLL_WEAPON:weight=st_weapons[i].chance;break;
+            case ST_OPP_ROLL_SHIELD:weight=st_shields[i].chance;break;
+            default:weight=st_gadgets[i].chance;break;
+        }
+        sum+=weight;
+        if(die<sum)return i;
+    }
+    return 255u; /* Invalid table; exhaustive regression prevents this. */
 }
-static uint8_t chance_select_weapon(STEncounterRoll roll,void *rng) {
-    uint16_t k=rnd(roll,rng,100),sum=st_weapons[0].chance;
-    uint8_t j=0;
-    while(k<sum && j<ST_BUYABLE_WEAPONS-1u){
-        ++j;sum+=st_weapons[j].chance;
-    }
-    return j;
+static uint8_t chance_select_gadget(STEncounterRoll roll,void *rng){
+    return st_enc_catalog_roll(ST_OPP_ROLL_GADGET,(uint8_t)rnd(roll,rng,100u));
+}
+static uint8_t chance_select_weapon(STEncounterRoll roll,void *rng){
+    return st_enc_catalog_roll(ST_OPP_ROLL_WEAPON,(uint8_t)rnd(roll,rng,100u));
 }
 static uint8_t chance_select_shield(STEncounterRoll roll,void *rng){
-    uint16_t k=rnd(roll,rng,100),sum=st_shields[0].chance;
-    uint8_t j=0;
-    while(k<sum && j<ST_BUYABLE_SHIELDS-1u){
-        ++j;sum+=st_shields[j].chance;
-    }
-    return j;
+    return st_enc_catalog_roll(ST_OPP_ROLL_SHIELD,(uint8_t)rnd(roll,rng,100u));
 }
 static uint8_t permitted_ship(uint8_t type,const STOpponentParams *p,
                               uint8_t extra_strength){
@@ -57,13 +66,7 @@ static uint8_t permitted_ship(uint8_t type,const STOpponentParams *p,
            (uint16_t)gov->traders+extra_strength >= (uint8_t)sh->traders;
 }
 static uint8_t select_ship(STEncounterRoll roll,void *rng){
-    uint8_t index=0;
-    uint16_t value=rnd(roll,rng,100);
-    uint16_t sum=(uint16_t)st_shiptypes[0].occurrence;
-    while(sum<value && index<ST_BUYABLE_SHIPS-1u){
-        ++index;sum=(uint16_t)(sum+st_shiptypes[index].occurrence);
-    }
-    return index;
+    return st_enc_catalog_roll(ST_OPP_ROLL_SHIP,(uint8_t)rnd(roll,rng,100u));
 }
 static uint8_t adjust_skill(uint8_t original,uint8_t difficulty){
     if(difficulty<=1u)return (uint8_t)(original+1u);

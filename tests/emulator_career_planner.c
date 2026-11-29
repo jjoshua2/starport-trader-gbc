@@ -162,6 +162,50 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.current=ST_REACTOR_NIX;
         game.weapon[0]=-1;
         st_game_quotes(&game);
+    } else if (!strncmp(type, "--enc-action-", 13u)) {
+        STEncounterSession *s=&game.encounter.session;
+        const char *action=type+13u;
+        uint8_t kind,direction=ST_ENC_ACTION_IGNORE;
+        uint16_t day;
+        game.galaxy.systems[game.current].market.politics=12u; /* Blasters illegal, bribe permitted. */
+        game.encounter.active=1u;
+        if(!strcmp(action,"inspect") || !strcmp(action,"bribe") || !strcmp(action,"bribe-poor")){
+            kind=ST_ENC_POLICE;
+            if(strcmp(action,"inspect")){
+                game.cargo[ST_GOOD_BLASTERS]=1u;
+                game.cost_basis[ST_GOOD_BLASTERS]=675u;
+                if(!strcmp(action,"bribe-poor"))game.credits=129u;
+            }
+        }else if(!strcmp(action,"surrender")){
+            kind=ST_ENC_PIRATE;
+            game.cargo[ST_GOOD_WATER]=3u;
+            game.cost_basis[ST_GOOD_WATER]=90u;
+        }else if(!strcmp(action,"buy") || !strcmp(action,"sell")){
+            kind=ST_ENC_TRADER;
+            direction=!strcmp(action,"buy") ? ST_ENC_ACTION_BUY : ST_ENC_ACTION_SELL;
+            /* Both possible orbital factors clamp these Water quotes to the
+             * original 30-credit minimum, independent of the contact hash. */
+            game.buy_price[ST_GOOD_WATER]=25u;
+            game.sell_price[ST_GOOD_WATER]=25u;
+            if(direction==ST_ENC_ACTION_BUY)s->opponent.cargo[ST_GOOD_WATER]=2u;
+            else {game.cargo[ST_GOOD_WATER]=2u;game.cost_basis[ST_GOOD_WATER]=50u;}
+        }else return 1;
+        game.encounter.kind=s->opponent.kind=kind;
+        s->hostile=kind==ST_ENC_PIRATE;
+        s->difficulty=game.difficulty;
+        s->opponent.ship.ship_type=ST_SHIP_GNAT;
+        s->opponent.ship.hull=s->opponent.ship.max_hull=100u;
+        s->player.hull=s->player.max_hull=game.hull;
+        memset(s->opponent.gadget,-1,sizeof(s->opponent.gadget));
+        memset(s->opponent.ship.weapon,-1,sizeof(s->opponent.ship.weapon));
+        memset(s->opponent.ship.shield,-1,sizeof(s->opponent.ship.shield));
+        if(direction!=ST_ENC_ACTION_IGNORE){
+            for(day=0u;day<1000u;day++){
+                game.days=day;
+                if(st_game_encounter_trade_direction(&game)==direction)break;
+            }
+            if(day==1000u || st_game_encounter_quote(&game,direction,ST_GOOD_WATER)!=30u)return 1;
+        }
     } else if (!strcmp(type, "--market-unquoted-good")) {
         /* Arrive at a low-tech port carrying one quoted and one unquoted good. */
         game.galaxy.systems[game.current].market.tech = st_goods[ST_GOOD_ROBOTS].tech_usage - 1u;

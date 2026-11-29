@@ -88,8 +88,12 @@ void st_enc_session_step_reactor(STEncounterSession *s,uint8_t action,STEncounte
         s->reputation_gain=(int16_t)(s->reputation_gain+
                          1+(s->opponent.ship.ship_type>>1));
         if(s->opponent.kind==ST_ENC_PIRATE){
-                        s->reward_credits=st_enc_opponent_bounty(&s->opponent);
-            s->police_record+=1;
+            /* Palm's bounty dialog already requires a non-criminal record.
+             * Apply that same eligibility to the actual payment. The kill
+             * still improves the record even when no bounty is awarded. */
+            if(s->police_record>=-5)
+                s->reward_credits=st_enc_opponent_bounty(&s->opponent);
+            if(s->police_record<INT16_MAX)++s->police_record;
         }else if(s->opponent.kind==ST_ENC_TRADER)s->police_record-=4;
         else if(s->opponent.kind==ST_ENC_POLICE)s->police_record-=6;
     }else if(!s->player.hull)s->phase=ST_ENC_LOST;
