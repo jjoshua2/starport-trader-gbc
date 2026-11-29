@@ -35,7 +35,7 @@ static STEncounterShip player_ship(const STGame *g){
     memset(&p,0,sizeof(p));
     p.ship_type=g->ship_type;
     p.ship_size=st_shiptypes[g->ship_type].size;
-    p.max_hull=st_shiptypes[g->ship_type].hull_strength;
+    p.max_hull=st_game_max_hull(g);
     p.hull=g->hull;
     p.fighter=st_game_effective_skill(g,ST_SKILL_FIGHTER);
     p.pilot=st_game_effective_skill(g,ST_SKILL_PILOT);
@@ -309,9 +309,9 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
     p=current_politics(g);
     while(e->ticks_left){
         --e->ticks_left;
-        if(!e->ticks_left && st_boss_due(g)){
+        if(!e->ticks_left && (kind=st_boss_due(g))){
             player=player_ship(g);
-            st_boss_start(g,&player);
+            st_boss_start(g,&player,kind);
             return 1u;
         }
         /* Traveler.c: conquered Gemulon replaces ordinary contacts; elsewhere
@@ -350,8 +350,18 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
     return 0u;
 }
 void st_game_begin_encounter_route(STGame *g) ST_ENC_GAME_BANKED {
+    st_game_begin_encounter_route_via(g,0u);
+}
+void st_game_begin_encounter_route_via(STGame *g,uint8_t wormhole) ST_ENC_GAME_BANKED {
     memset(&g->encounter,0,sizeof(g->encounter));
     g->encounter.ticks_left=ST_ROUTE_ROLLS;
+    /* Scarab intercepts on the first tick, only on the wormhole route. */
+    if(wormhole && g->scarab_status==ST_SCARAB_ACTIVE && g->current==g->scarab_destination){
+        STEncounterShip p=player_ship(g);
+        --g->encounter.ticks_left;
+        st_boss_start(g,&p,ST_ENC_SCARAB);
+        return;
+    }
     (void)st_game_encounter_next(g);
 }
 /* An empty hold can only be surrendered if the pirate can take Wild. */

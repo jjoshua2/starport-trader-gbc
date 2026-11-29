@@ -24,6 +24,12 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         return;
     }
     switch(event){
+        case ST_EVENT_SCARAB_OFFER:
+            line(5,"STOLEN SCARAB");line(7,"Find the stolen ship");line(8,"at a wormhole exit.");break;
+        case ST_EVENT_SCARAB_REWARD:
+            line(5,"SCARAB DESTROYED");line(7,"Claim the reward.");break;
+        case ST_EVENT_HULL_UPGRADE:
+            line(5,"HULL UPGRADE");line(7,"Reinforce your hull");line(10,"+50 hull strength");break;
         case ST_EVENT_MONSTER_OFFER:
             line(5,"SPACE MONSTER");line(7,"Defend Acamar from");line(8,"the space monster.");line(10,"Reward: 15000 cr");break;
         case ST_EVENT_MONSTER_REWARD:
@@ -141,6 +147,8 @@ void st_draw_campaign_log(const STGame *g) ST_GAME_BANKED {
     if(g->dragonfly_status>=1u && g->dragonfly_status<=4u && y<17u){
         gotoxy(0,y++);printf("Fly: %s",st_system_names[st_boss_dragonfly_target(g->dragonfly_status)]);
     }else if((g->dragonfly_status==5u || g->dragonfly_status==6u) && y<17u)line(y++,"Zalkon: get shield");
+    if(g->scarab_status==ST_SCARAB_ACTIVE && y<17u)line(y++,"Find Scarab exit");
+    if((g->scarab_status==ST_SCARAB_KILLED || g->scarab_status==ST_SCARAB_REWARD) && y<17u)line(y++,"Scarab: hull reward");
     if(y==5u)line(y,"No open quests");
     line(17,"B: BACK");
 }

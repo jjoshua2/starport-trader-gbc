@@ -158,5 +158,5 @@ void st_draw_ship_gauges(const STGame *g) ST_RENDER_BANKED {
     set_bkg_data(TILE_GAUGE_EMPTY,5u,gauge_tiles);
     draw_gauge(4u,st_game_hold(g),st_game_cargo_bays(g));
     draw_gauge(5u,g->fuel,st_game_fuel_tanks(g));
-    draw_gauge(6u,g->hull,st_shiptypes[g->ship_type].hull_strength);
+    draw_gauge(6u,g->hull,st_game_max_hull(g));
 }
