@@ -54,7 +54,7 @@ static uint8_t restart_origin;
 static uint8_t arrival_frames;
 static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
-static uint8_t enc_choice=0u,enc_good=0u,rare_confirm=0u;
+static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
 static const char *const enc_action_names[]={
     "PASS","FLEE","ATTACK","ALLOW INSPECTION","OFFER BRIBE","SURRENDER CARGO","BUY CARGO","SELL CARGO",
     "SALVAGE HOLD","BOARD FOR CARGO","SURRENDER TO LAW","GIVE ARTIFACT","JETTISON CARGO",
@@ -330,7 +330,9 @@ static void draw(void){
                             "Inspection requested" : "Contact is neutral")));
         }
         if(game.encounter.kind>=ST_ENC_MARIE)st_draw_rare_contact(&game,action);
-        if(rare_confirm){gotoxy(0,12);printf("A ATTACK? B CANCEL");}
+        if(enc_confirm){gotoxy(0,12);printf("%s",enc_confirm==ST_ENC_ACTION_ATTACK+1u ?
+            "A ATTACK? B CANCEL" : enc_confirm==ST_ENC_ACTION_FLEE+1u ?
+            "A FLEE? B CANCEL" : "A BRIBE? B CANCEL");}
         else if(notice){gotoxy(0,12);printf("%s",notice);}
         for(i=0;i<count;i++){
             gotoxy(0,(uint8_t)(13u+i));printf("%c %s",i==enc_choice?'>':' ',
@@ -544,7 +546,7 @@ static void start_new(void){
     if(st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
           setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
-        rare_confirm=0u;enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
+        enc_confirm=0u;enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         jump_mode=0u;target=game.current;choose_target(1);
         page=PAGE_HUB;
         st_sram_save(&game);
@@ -643,13 +645,13 @@ static void press(uint8_t key){
         return;
     }
     if(page==PAGE_ENCOUNTER){
-        uint8_t actions[4],count,act;
+        uint8_t actions[4],count,act,i;
         if(key & J_START){
             st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
             draw();return;
         }
-        if(rare_confirm && (key & J_B)){rare_confirm=0u;draw();return;}
-        if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT))rare_confirm=0u;
+        if(enc_confirm && (key & J_B)){enc_confirm=0u;draw();return;}
+        if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT))enc_confirm=0u;
         count=st_game_encounter_options(&game,actions,&enc_good);
         if(enc_choice>=count)enc_choice=0u;
         if(key & J_UP)enc_choice=enc_choice ? enc_choice-1u : count-1u;
@@ -659,12 +661,19 @@ static void press(uint8_t key){
         if((act==ST_ENC_ACTION_BUY || act==ST_ENC_ACTION_SELL || act==ST_ENC_ACTION_JETTISON || act==ST_ENC_ACTION_PLUNDER) && (key & (J_LEFT|J_RIGHT)))
             (void)st_game_encounter_select_good(&game,act,(key & J_RIGHT)!=0u,1u,&enc_good);
         if(key & (J_A|J_B|J_SELECT)){
-            if(key & J_B)act=(game.encounter.session.phase==ST_ENC_WON || game.encounter.session.phase==ST_ENC_BOARDING) ? ST_ENC_ACTION_IGNORE : ST_ENC_ACTION_FLEE;
-            else if(key & J_SELECT)act=ST_ENC_ACTION_ATTACK;
-            if(act==ST_ENC_ACTION_ATTACK && game.encounter.kind>=ST_ENC_AHAB && game.encounter.kind<=ST_ENC_HUIE && !game.encounter.session.hostile && !rare_confirm){
-                rare_confirm=1u;enc_choice=2u;draw();return;
+            if(enc_confirm){
+                if(!(key & J_A)){draw();return;}
+                act=enc_confirm-1u;
+            }else{
+                if(key & J_B)act=(game.encounter.session.phase==ST_ENC_WON || game.encounter.session.phase==ST_ENC_BOARDING) ? ST_ENC_ACTION_IGNORE : ST_ENC_ACTION_FLEE;
+                else if(key & J_SELECT)act=ST_ENC_ACTION_ATTACK;
+                if(st_game_encounter_needs_confirmation(&game,act)){
+                    enc_confirm=act+1u;
+                    for(i=0u;i<count;i++)if(actions[i]==act){enc_choice=i;break;}
+                    draw();return;
+                }
             }
-            rare_confirm=0u;
+            enc_confirm=0u;
             if((act==ST_ENC_ACTION_JETTISON || act==ST_ENC_ACTION_PLUNDER) && st_game_encounter_select_good(&game,act,1u,0u,&enc_good)){
                 dumping=act==ST_ENC_ACTION_PLUNDER?3u:2u;good=enc_good;quantity=1u;page=PAGE_TRADE;
                 draw();return;

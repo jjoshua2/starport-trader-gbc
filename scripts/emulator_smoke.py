@@ -3,6 +3,7 @@
 from pathlib import Path
 from PIL import ImageChops
 from pyboy import PyBoy
+from emulator_defeat_test import screen_lines
 import shutil
 import sys
 from tempfile import TemporaryDirectory
@@ -269,6 +270,9 @@ assert p.memory[0xFF40] & 0x02, "No encounter after traveling seven reachable ro
 # SELECT initiates a combat round even against a non-hostile trader/patrol.
 # This exercises real ROM-bank 2/3/4 calls rather than only the host tests.
 press(p,"select")
+# Confirm if the first contact is a neutral trader/patrol.
+if "A ATTACK? B CANCEL" in screen_lines(p):
+    press(p,"a")
 for _ in range(130):
     p.tick(4)
     strike=p.screen.image.convert("RGB")
