@@ -115,7 +115,7 @@ static uint8_t inspect(STGame *g){
         if(g->police_score>INT16_MIN)st_game_set_police_score(g,(int16_t)(g->police_score-1));
     }else if(g->wild.status!=1u && g->police_score<INT16_MAX)
         st_game_set_police_score(g,(int16_t)(g->police_score+1));
-    if(g->wild.status==1u || (g->cargo_quests.reactor>1u && st_reactor_active(g))){
+    if(g->wild.status==1u){
         st_campaign_wild_arrest(g);return ST_ENC_OUTCOME_ARRESTED;
     }
     if(st_reactor_active(g)){
