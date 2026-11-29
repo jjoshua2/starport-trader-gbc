@@ -504,7 +504,7 @@ static void draw(void){
         gotoxy(0,17);printf("A SELECT  B BACK");
     }else if(page==PAGE_CREW){
         gotoxy(0,3);printf("CREW CONTRACTS");
-        gotoxy(0,5);printf("Berths: %u/%u",(unsigned)st_crew_count(&game),
+        gotoxy(0,5);printf("Berths: %u/%u",(unsigned)st_crew_occupied_berths(&game),
                           (unsigned)st_crew_capacity(game.ship_type));
         gotoxy(0,6);printf("Wages: %u cr/warp",(unsigned)st_crew_wages(&game));
         for(i=0;i<ST_CREW_ROLES;i++){
@@ -530,7 +530,7 @@ static void draw(void){
         if(chosen_ship==game.ship_type)printf("CURRENT SHIP");
         else if(game.galaxy.systems[game.current].market.tech<ship->min_tech)
              printf("NOT SOLD HERE");
-        else if(st_crew_count(&game)>st_crew_capacity(chosen_ship))printf("TOO FEW CREW BERTHS");
+        else if(st_crew_occupied_berths(&game)>st_crew_capacity(chosen_ship))printf("TOO FEW CREW BERTHS");
         else if(!st_game_ship_gear_fits(&game,chosen_ship))printf("RARE GEAR WONT FIT");
         else if(delta<0){printf("Refund: ");print_credits((uint32_t)(-delta));}
         else {printf("Cost: ");print_credits((uint32_t)delta);}

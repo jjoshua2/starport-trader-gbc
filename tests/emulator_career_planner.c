@@ -91,6 +91,31 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             fputs("Could not generate reachable moon fixture\n", stderr);
             return 1;
         }
+    } else if (!strcmp(type, "--campaign-jarek") || !strcmp(type, "--campaign-jarek-delivery")) {
+        game.current=game.campaign_extra.jarek_location;
+        if(game.current>=ST_SYSTEMS)return 1;
+        game.credits=200000UL;
+        game.galaxy.systems[game.current].market.tech=7u;
+        st_game_quotes(&game);
+        if(st_game_purchase_ship(&game,4u)!=ST_TRADE_OK)return 1;
+        if(!strcmp(type,"--campaign-jarek-delivery")){
+            if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+            game.current=ST_EVENT_DEVIDIA;
+            st_game_quotes(&game);
+        }
+    } else if (!strcmp(type, "--campaign-gemulon")) {
+        uint32_t seed;
+        uint8_t i;
+        for(seed=1u;seed<=128u;seed++){
+            if(st_game_new(&game,seed,2u) && game.campaign_extra.invasion_location<ST_SYSTEMS)break;
+        }
+        if(seed>128u)return 1;
+        game.current=game.campaign_extra.invasion_location;
+        st_game_quotes(&game);
+        if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+        for(i=0u;i<6u;i++)st_campaign_advance(&game);
+        game.current=ST_EVENT_GEMULON;
+        st_game_quotes(&game);
     } else if (!strcmp(type, "--market-unquoted-good")) {
         /* Arrive at a low-tech port carrying one quoted and one unquoted good. */
         game.galaxy.systems[game.current].market.tech = st_goods[ST_GOOD_ROBOTS].tech_usage - 1u;
