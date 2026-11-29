@@ -78,10 +78,11 @@ static uint16_t profile_checksum(const volatile uint8_t *ram,uint8_t index,uint1
         src=ram+service_offset(index);
         for(i=0;i<ST_SAVE_SERVICE_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
-    if(version>=ST_SAVE_VERSION){
+    if(version>=ST_SAVE_CAMPAIGN_VERSION){
         src=ram+campaign_offset(index);
         for(i=0;i<ST_SAVE_CAMPAIGN_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
+    if(version>=ST_SAVE_VERSION)crc=crc_byte(crc,ram[ST_SAVE_NEWS_OFFSET+index]);
     return crc;
 }
 static uint8_t profile_slot_valid(const volatile uint8_t *ram,uint8_t index,uint32_t *seq){
@@ -141,10 +142,11 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
         dst[i]=slot[(uint16_t)(ST_SAVE_HEADER_BYTES+i)];
     if(version>=ST_SAVE_SERVICES_VERSION)
         load_services(&g->services,ram+service_offset(index));
-    if(version>=ST_SAVE_VERSION){
+    if(version>=ST_SAVE_CAMPAIGN_VERSION){
         const volatile uint8_t *campaign=ram+campaign_offset(index);
         for(i=0;i<ST_SAVE_CAMPAIGN_BYTES;i++)((uint8_t*)&g->campaign)[i]=campaign[i];
     }else st_campaign_init(g);
+    if(version>=ST_SAVE_VERSION)g->news_paid=ram[ST_SAVE_NEWS_OFFSET+index];
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
        g->trader_skill<1u || g->trader_skill>12u ||
@@ -152,11 +154,11 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
        g->commander_fighter<1u || g->commander_fighter>10u ||
        g->commander_trader<1u || g->commander_trader>10u ||
        g->commander_engineer<1u || g->commander_engineer>10u ||
-       ((version<ST_SAVE_VERSION && (uint16_t)g->commander_pilot+g->commander_fighter+
+       ((version<ST_SAVE_CAMPAIGN_VERSION && (uint16_t)g->commander_pilot+g->commander_fighter+
            g->commander_trader+g->commander_engineer!=20u) ||
-        (version>=ST_SAVE_VERSION && (uint16_t)g->commander_pilot+g->commander_fighter+
+        (version>=ST_SAVE_CAMPAIGN_VERSION && (uint16_t)g->commander_pilot+g->commander_fighter+
            g->commander_trader+g->commander_engineer<20)) ||
-       !st_campaign_valid(g) ||
+       !st_campaign_valid(g) || g->news_paid>1u ||
        !st_crew_valid(g) ||
        g->trader_skill!=st_game_effective_skill(g,ST_SKILL_TRADER) ||
        g->services.escape_pod>1u || g->services.insurance>g->services.escape_pod ||
@@ -240,6 +242,7 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     store_services(ram+service_offset(next),&g->services);
     for(i=0;i<ST_SAVE_CAMPAIGN_BYTES;i++)
         ram[campaign_offset(next)+i]=((const uint8_t*)&g->campaign)[i];
+    ram[ST_SAVE_NEWS_OFFSET+next]=g->news_paid;
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_CORE_BYTES);
     write32(slot,8u,last+1u);
