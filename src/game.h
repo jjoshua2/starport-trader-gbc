@@ -54,6 +54,12 @@ typedef struct {
     uint8_t aboard[ST_MERC_SLOTS];
 } STMercenaryRoster;
 
+#define ST_CARGO_QUEST_LOCATIONS 5u
+typedef struct {
+    uint8_t locations[ST_CARGO_QUEST_LOCATIONS];
+    uint8_t reactor,tribbles[3],arrival_pending,notice;
+} STCargoQuests;
+
 typedef struct {
     STGalaxy galaxy;
     uint16_t cargo[ST_GOODS];
@@ -78,6 +84,7 @@ typedef struct {
     uint8_t news_paid; /* Newspaper purchased during this port visit. */
     STCampaignExtra campaign_extra;
     STMercenaryRoster mercenaries;
+    STCargoQuests cargo_quests;
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u

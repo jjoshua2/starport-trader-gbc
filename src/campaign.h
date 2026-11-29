@@ -20,6 +20,11 @@
 #define ST_EVENT_INVASION_RESCUED 13u
 #define ST_EVENT_INVASION_FAILED 14u
 #define ST_EVENT_COMPACTOR 15u
+#define ST_EVENT_REACTOR_PICKUP 16u
+#define ST_EVENT_REACTOR_DELIVER 17u
+#define ST_EVENT_MORGAN_LASER 18u
+#define ST_EVENT_TRIBBLE_BUY 19u
+#define ST_EVENT_TRIBBLE_SELL 20u
 #define ST_INVASION_FAILED 8u
 #define ST_INVASION_REWARD 9u
 #define ST_INVASION_COMPLETE 10u
@@ -41,6 +46,7 @@ void st_campaign_expand(STGame *g) ST_GAME_BANKED;
 void st_campaign_advance(STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_valid(const STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED;
+uint8_t st_campaign_open_quests(const STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED;
 void st_campaign_lost_cargo(STGame *g) ST_GAME_BANKED;
 #endif

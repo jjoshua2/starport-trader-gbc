@@ -7,6 +7,7 @@
 #endif
 #include "campaign.h"
 #include "crew.h"
+#include "cargo_quests.h"
 #include <string.h>
 
 enum { FIRST_MOON=0, FIRST_SKILL=4, FIRST_RECORD=7, FIRST_CARGO=10,
@@ -146,6 +147,14 @@ static uint8_t local_index(const STGame *g){
         if(g->campaign.locations[i]==g->current)return i;
     return ST_EVENT_NO_LOCATION;
 }
+uint8_t st_campaign_open_quests(const STGame *g) ST_GAME_BANKED {
+    return (uint8_t)((g->campaign.moon_bought!=0u)+(g->campaign.medicine==1u)+
+        (g->campaign.artifact!=0u)+(g->campaign_extra.jarek==1u)+
+        ((g->campaign_extra.invasion>=1u && g->campaign_extra.invasion<7u) ||
+         g->campaign_extra.invasion==ST_INVASION_REWARD)+
+        (st_reactor_active(g) || g->cargo_quests.reactor==ST_REACTOR_REWARD)+
+        (st_tribbles(g)!=0u));
+}
 uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED {
     uint8_t i;
     if(g->game_over || g->encounter.active || g->current>=ST_SYSTEMS)return ST_EVENT_NONE;
@@ -158,12 +167,12 @@ uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED {
         if(i==ST_INVASION_FAILED)return ST_EVENT_INVASION_FAILED;
         if(i==ST_INVASION_REWARD)return ST_EVENT_COMPACTOR;
     }
-    if(g->current==g->campaign_extra.jarek_location && !g->campaign_extra.jarek && g->police_score>=-5)
+    if(g->current==g->campaign_extra.jarek_location && !g->campaign_extra.jarek && g->police_score>=-5 && st_campaign_open_quests(g)<=3u)
         return ST_EVENT_JAREK_PICKUP;
-    if(g->current==g->campaign_extra.invasion_location && !g->campaign_extra.invasion)
+    if(g->current==g->campaign_extra.invasion_location && !g->campaign_extra.invasion && st_campaign_open_quests(g)<=3u)
         return ST_EVENT_INVASION_WARNING;
     i=local_index(g);
-    if(i==ST_EVENT_NO_LOCATION)return ST_EVENT_NONE;
+    if(i==ST_EVENT_NO_LOCATION)return st_cargo_quest_event(g);
     if(i<FIRST_SKILL){
         int32_t worth=st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt;
         return !g->campaign.moon_bought && worth>=400000L ? ST_EVENT_MOON_SALE : ST_EVENT_NONE;
@@ -173,9 +182,9 @@ uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED {
     if(i<MEDICINE_PICKUP)
         return st_game_cargo_bays(g)>=st_game_hold(g)+3u ? ST_EVENT_CARGO : ST_EVENT_NONE;
     if(i==MEDICINE_PICKUP)
-        return !g->campaign.medicine && g->police_score>=-5 ? ST_EVENT_MEDICINE_PICKUP : ST_EVENT_NONE;
+        return !g->campaign.medicine && g->police_score>=-5 && st_campaign_open_quests(g)<=3u ? ST_EVENT_MEDICINE_PICKUP : ST_EVENT_NONE;
     if(i==ARTIFACT_PICKUP)
-        return !g->campaign.artifact && g->police_score>=-5 ? ST_EVENT_ARTIFACT_PICKUP : ST_EVENT_NONE;
+        return !g->campaign.artifact && g->police_score>=-5 && st_campaign_open_quests(g)<=3u ? ST_EVENT_ARTIFACT_PICKUP : ST_EVENT_NONE;
     return g->campaign.artifact ? ST_EVENT_ARTIFACT_DELIVERY : ST_EVENT_NONE;
 }
 static void increase_skill(STGame *g){
@@ -190,6 +199,7 @@ static void increase_skill(STGame *g){
 uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
     uint8_t event=st_campaign_event(g),i,good,slot=ST_SLOTS;
     uint32_t price=0u,services;
+    if(event>=ST_EVENT_REACTOR_PICKUP)return st_cargo_quest_accept(g,event);
     switch(event){
         case ST_EVENT_MOON_SALE:price=ST_EVENT_MOON_PRICE;break;
         case ST_EVENT_SKILL:price=ST_EVENT_SKILL_PRICE;break;
@@ -260,4 +270,5 @@ void st_campaign_lost_cargo(STGame *g) ST_GAME_BANKED {
     if(g->campaign.medicine==1u)g->campaign.medicine=0u;
     g->campaign.artifact=0u;
     if(g->campaign_extra.jarek==1u)g->campaign_extra.jarek=0u;
+    st_cargo_quests_lost(g);
 }

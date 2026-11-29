@@ -10,6 +10,7 @@
 #include "crew.h"
 #include "recovery.h"
 #include "campaign.h"
+#include "cargo_quests.h"
 #include "mercenary.h"
 #include <string.h>
 
@@ -134,6 +135,7 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
     st_game_quotes(g);
     st_campaign_init(g);
     st_mercenary_init(g);
+    st_cargo_quests_init(g);
     return 1;
 }
 uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
@@ -255,6 +257,7 @@ uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
     ++g->days;
     g->news_paid=0u;
     st_campaign_advance(g);
+    st_cargo_quests_depart(g);
     if((g->police_score>0 && g->police_score<INT16_MAX && g->days%3u==0u) ||
        (g->police_score< -5 && (g->difficulty<=2u || g->days%g->difficulty==0u)))
         ++g->police_score;

@@ -11,6 +11,7 @@
 #endif
 #include "game.h"
 #include "recovery.h"
+#include "cargo_quests.h"
 #include <string.h>
 #ifdef __SDCC
 #define ST_ENC_CALLBACK_HOME __nonbanked
@@ -243,7 +244,7 @@ static void step_with_gadgets(STGame *g,uint8_t action,STEncounterTurn *turn){
         session->player.fighter=st_game_effective_skill(g,ST_SKILL_FIGHTER);
     if(st_game_has_gadget(g,ST_GADGET_AUTO_REPAIR))
         session->player.engineer=st_game_effective_skill(g,ST_SKILL_ENGINEER);
-    st_enc_session_step(session,action,turn,groll,g);
+    st_enc_session_step_reactor(session,action,turn,groll,g,st_reactor_active(g));
     if(!turn->accepted){
         session->player.pilot=pilot;
         session->player.fighter=fighter;
@@ -280,6 +281,7 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
             return 1u;
         }
     }
+    st_cargo_quests_arrive(g);
     return 0u;
 }
 void st_game_begin_encounter_route(STGame *g) ST_ENC_GAME_BANKED {
