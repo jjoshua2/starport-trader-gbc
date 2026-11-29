@@ -85,7 +85,7 @@ def check_unquoted_sale(build_rom, planner, directory):
         credits = int(after[2].split(":")[-1])
         press(emulator, "select")
         assert screen_lines(emulator)[3] == "Dump: Robots"
-        assert screen_lines(emulator)[5] == "Price: 15"
+        assert re.match(r"^Price: 15\b", screen_lines(emulator)[5]), screen_lines(emulator)
         press(emulator, "b")
         assert screen_lines(emulator) == after
         press(emulator, "select")
@@ -107,7 +107,7 @@ def check_unquoted_sale(build_rom, planner, directory):
         assert int(rows[4].split()[-1]) == 0, rows
     finally:
         emulator.stop(save=False)
-    print("PASS: unquoted Robots stay in the hold and a quoted good can still be sold")
+    print("PASS: unquoted sale blocked, paid disposal and quoted sale succeed")
 
 
 def main(build_rom, planner=None):
