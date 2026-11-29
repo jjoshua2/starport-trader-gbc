@@ -13,6 +13,7 @@
 #include "recovery.h"
 #include "cargo_quests.h"
 #include "campaign.h"
+#include "boss_quests.h"
 #include <string.h>
 #ifdef __SDCC
 #define ST_ENC_CALLBACK_HOME __nonbanked
@@ -308,6 +309,10 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
     p=current_politics(g);
     while(e->ticks_left){
         --e->ticks_left;
+        if(!e->ticks_left){
+            player=player_ship(g);
+            if(st_boss_contact(g,&player))return 1u;
+        }
         /* Traveler.c: conquered Gemulon replaces ordinary contacts; elsewhere
          * the artifact attracts aliens only on an otherwise empty tick. */
         if(g->current==ST_EVENT_GEMULON &&
@@ -424,6 +429,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     if(!t.accepted)return ST_ENC_OUTCOME_INVALID;
     sync_player(g);
     phase=t.phase;
+    if(e->kind>=ST_ENC_MONSTER)st_boss_resolve(g,e->kind,phase);
     if(phase==ST_ENC_ACTIVE){
         update_trader_tactics(e,&t);
         return ST_ENC_OUTCOME_STILL_FIGHTING;
