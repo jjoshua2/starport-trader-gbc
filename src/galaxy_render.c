@@ -206,7 +206,7 @@ void st_draw_average_prices(const STGame *g,uint8_t target,uint8_t difference) S
     int32_t value;
     gotoxy(0,2);printf("AVG: %s",st_system_names[target]);
     gotoxy(0,3);printf(st_game_visited(g,target)?"Known resources":"Resources unknown");
-    gotoxy(0,4);printf(difference?"Vs local buy (est.)":"Standard price (est.)");
+    gotoxy(0,4);printf(difference?"Vs local buy (est.)":"Average price (est.)");
     for(good=0u;good<ST_GOODS;good++){
         price=st_game_average_price(g,target,good);
         gotoxy(0,(uint8_t)(5u+good));
@@ -222,7 +222,7 @@ void st_draw_average_prices(const STGame *g,uint8_t target,uint8_t difference) S
             amount((uint32_t)value);
         }
     }
-    gotoxy(0,15);printf("* Local buy below avg");
+    gotoxy(0,15);printf("* Buy below average");
     gotoxy(0,16);printf("A: PRICE / DIFF");
     gotoxy(0,17);printf("B: BACK");
 }
