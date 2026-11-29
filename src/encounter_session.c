@@ -36,15 +36,35 @@ uint8_t st_enc_session_start(STEncounterSession *session,
     session->hostile=params->kind==ST_ENC_PIRATE || params->kind==ST_ENC_MANTIS;
     return 1;
 }
+static uint8_t opponent_cloaked(const STEncounterSession *s){
+    uint8_t i;
+    for(i=0;i<ST_SLOTS;i++)
+        if(s->opponent.gadget[i]==ST_GADGET_CLOAKING &&
+           s->opponent.ship.engineer>s->player.engineer)return 1u;
+    return 0u;
+}
+uint8_t st_enc_session_civilian(STEncounterSession *s,uint16_t reputation,
+    uint8_t player_cloak,STEncounterRoll roll,void *rng) ST_SESSION_BANKED {
+    uint8_t type=s->opponent.ship.ship_type,hidden=opponent_cloaked(s);
+    s->hostile=0u;s->opponent_fleeing=0u;
+    if(s->opponent.kind==ST_ENC_MANTIS){s->hostile=1u;return 1u;}
+    if(!(player_cloak && s->player.engineer>s->opponent.ship.engineer)){
+        if(s->opponent.kind==ST_ENC_PIRATE){
+            if(type>=7u || roll(rng,1500u)>(uint32_t)reputation*4UL/(1u+type) ||
+               type>s->player.ship_type)s->hostile=1u;
+            else s->opponent_fleeing=1u;
+        }else if(s->opponent.kind==ST_ENC_TRADER && s->police_record<=-10 &&
+                 roll(rng,1500u)<=(uint32_t)reputation*10UL/(1u+type) && !hidden)
+            s->opponent_fleeing=1u;
+    }
+    return (uint8_t)(s->hostile || !hidden);
+}
 uint8_t st_enc_session_patrol(STEncounterSession *s,uint16_t reputation,
     uint8_t player_cloak,uint8_t *inspected,STEncounterRoll roll,void *rng) ST_SESSION_BANKED {
-    uint8_t i,enemy_cloak=0u;
+    uint8_t enemy_cloak=opponent_cloaked(s);
     /* Traveler.c: a cloak works only against a weaker engineer.
      * An unarmed patrol's tentative disposition in Palm is overwritten by
      * the subsequent reputation check, so use the effective final posture. */
-    for(i=0;i<ST_SLOTS;i++)
-        if(s->opponent.gadget[i]==ST_GADGET_CLOAKING &&
-           s->opponent.ship.engineer>s->player.engineer)enemy_cloak=1u;
     s->hostile=0u;s->opponent_fleeing=0u;s->police_pass=1u;
     if(!(player_cloak && s->player.engineer>s->opponent.ship.engineer)){
         if(s->police_record< -5){

@@ -60,10 +60,6 @@ static void sync_player(STGame *g){
 static const STPolitics *current_politics(const STGame *g){
     return &st_politics[g->galaxy.systems[g->current].market.politics];
 }
-static uint8_t restricted(const STPolitics *p,uint8_t good){
-    return (good==ST_GOOD_BLASTERS && !p->blasters_ok) ||
-           (good==ST_GOOD_CRYSTALS && !p->crystals_ok);
-}
 /* Palm's inspections cover both controlled goods everywhere, even in
  * governments where the goods may be traded. Market restrictions are
  * independent of the orbital patrol's enforcement rules. */
@@ -173,30 +169,37 @@ static uint16_t contact_roll(const STGame *g,uint8_t salt){
     seed^=seed<<5;
     return (uint16_t)seed;
 }
+/* Cargo.c HasTradeableItems: use the destination's quoted prices, and
+ * restrict criminal contacts to controlled goods. The trader offers to sell
+ * first; when that isn't possible it may buy from the commander instead.
+ * Unlike Palm, require actual free opponent capacity (documented fix). */
+static uint8_t orbit_eligible(const STGame *g,uint8_t action,uint8_t good){
+    const STOpponent *trader=&g->encounter.session.opponent;
+    if(controlled_good(good)!=(g->police_score< -5))return 0u;
+    if(action==ST_ENC_ACTION_BUY)return trader->cargo[good] && g->buy_price[good];
+    return g->cargo[good] && g->sell_price[good] && opponent_free_bays(trader);
+}
+uint8_t st_game_choose_orbit_offer(const STGame *g,uint16_t die) ST_ENC_GAME_BANKED {
+    uint8_t i;
+    if(die>=100u || g->encounter.session.hostile || g->encounter.session.opponent_fleeing)
+        return ST_ENC_ACTION_IGNORE;
+    if(st_game_hold(g)<st_game_cargo_bays(g))
+        for(i=0u;i<ST_GOODS;i++)if(orbit_eligible(g,ST_ENC_ACTION_BUY,i))return ST_ENC_ACTION_BUY;
+    for(i=0u;i<ST_GOODS;i++)if(orbit_eligible(g,ST_ENC_ACTION_SELL,i))return ST_ENC_ACTION_SELL;
+    return ST_ENC_ACTION_IGNORE;
+}
 uint8_t st_game_encounter_trade_direction(const STGame *g) ST_ENC_GAME_BANKED {
-    uint16_t offer;
     if(!g || g->game_over || !g->encounter.active || g->encounter.kind!=ST_ENC_TRADER ||
-       g->encounter.session.hostile || g->encounter.session.phase!=ST_ENC_ACTIVE)return ST_ENC_ACTION_IGNORE;
-    /* Use the source's default 100 offers per 1000 trader rolls. The
-     * port selects a single direction from the stable contact roll. */
-    offer=contact_roll(g,0u)%1000u;
-    if(offer>=100u)return ST_ENC_ACTION_IGNORE;
-    return (offer&1u) ? ST_ENC_ACTION_BUY : ST_ENC_ACTION_SELL;
+       g->encounter.session.hostile || g->encounter.session.opponent_fleeing ||
+       g->encounter.session.phase!=ST_ENC_ACTIVE)return ST_ENC_ACTION_IGNORE;
+    return g->encounter.orbit_offer;
 }
 uint16_t st_game_encounter_quote(const STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED {
-    const STOpponent *trader;
     uint16_t base;
     if((action!=ST_ENC_ACTION_BUY && action!=ST_ENC_ACTION_SELL) ||
        action!=st_game_encounter_trade_direction(g) || good>=ST_GOODS ||
-       restricted(current_politics(g),good) || controlled_good(good)!=(g->police_score< -5))return 0u;
-    trader=&g->encounter.session.opponent;
-    if(action==ST_ENC_ACTION_BUY){
-        if(!trader->cargo[good])return 0u;
-        base=g->buy_price[good];
-    }else{
-        if(!g->cargo[good] || !opponent_free_bays(trader))return 0u;
-        base=g->sell_price[good];
-    }
+       !orbit_eligible(g,action,good))return 0u;
+    base=action==ST_ENC_ACTION_BUY ? g->buy_price[good] : g->sell_price[good];
     return st_enc_orbit_price(action,good,base,(uint8_t)(contact_roll(g,(uint8_t)(good+1u))%100u));
 }
 uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED {
@@ -364,7 +367,7 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
     if(!g || g->game_over)return 0u;
     e=&g->encounter;
     e->active=0u;
-    e->kind=ST_ENC_NONE;
+    e->kind=ST_ENC_NONE;e->orbit_offer=ST_ENC_ACTION_IGNORE;
     p=current_politics(g);
     while(e->ticks_left){
         --e->ticks_left;
@@ -407,8 +410,13 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
                st_random(&g->galaxy,10u)<g->difficulty+1u)e->session.opponent.ship.engineer=10u;
             if(kind==ST_ENC_POLICE && !st_enc_session_patrol(&e->session,g->reputation,
                st_game_has_gadget(g,ST_GADGET_CLOAKING),&e->inspected,groll,g))continue;
+            if((kind==ST_ENC_PIRATE || kind==ST_ENC_TRADER || kind==ST_ENC_MANTIS) &&
+               !st_enc_session_civilian(&e->session,g->reputation,
+                   st_game_has_gadget(g,ST_GADGET_CLOAKING),groll,g))continue;
             e->active=1u;
             e->kind=kind;
+            if(kind==ST_ENC_TRADER && !e->session.opponent_fleeing)
+                e->orbit_offer=st_game_choose_orbit_offer(g,st_random(&g->galaxy,1000u));
             return 1u;
         }
     }
