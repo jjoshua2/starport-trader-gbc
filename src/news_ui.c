@@ -28,6 +28,8 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
     line(7,st_system_names[story.world]);
     if(story.kind==ST_NEWS_MOON){
         line(9,"Seller offers a moon");line(10,"near Utopia.");
+    }else if(story.kind==ST_NEWS_TRIBBLE_BUYER){
+        line(9,"Collector seeks");line(10,"to buy tribbles.");
     }else if(story.kind==ST_NEWS_VILLAIN){
         line(9,"Police warning:");line(10,"Notorious commander");
         line(11,"docks at this port.");

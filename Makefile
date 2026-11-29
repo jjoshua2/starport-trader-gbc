@@ -55,7 +55,8 @@ TEST_BINARIES := \
 	build/test_campaign \
 	build/test_news \
 	build/test_advance_worlds \
-	build/test_mercenary
+	build/test_mercenary \
+	build/test_cargo_quests
 
 TEST_HEADERS := $(wildcard src/*.h)
 TEST_OBJDIR := build/obj
@@ -158,6 +159,8 @@ build/test_campaign: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_campaign.o
 build/test_news: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_news.o
 	$(CC) $(CFLAGS) $^ -o $@
 build/test_mercenary: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_mercenary.o
+	$(CC) $(CFLAGS) $^ -o $@
+build/test_cargo_quests: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_cargo_quests.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 # PyBoy emulator tests, 4 at a time. The scripts write distinct screenshot

@@ -5,6 +5,7 @@
  */
 #include "career.h"
 #include "campaign.h"
+#include "cargo_quests.h"
 #include "career_route.h"
 #include "crew.h"
 #include "map_projection.h"
@@ -121,6 +122,30 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
         for(i=0u;i<6u;i++)st_campaign_advance(&game);
         game.current=ST_EVENT_GEMULON;
+        st_game_quotes(&game);
+    } else if (!strcmp(type, "--campaign-tribbles")) {
+        game.current=game.cargo_quests.locations[ST_TRIBBLE_OFFER];
+        game.credits=2000u;
+        st_game_quotes(&game);
+    } else if (!strcmp(type, "--campaign-tribble-sale")) {
+        game.current=game.cargo_quests.locations[ST_TRIBBLE_FIRST_BUYER];
+        game.cargo_quests.locations[ST_TRIBBLE_OFFER]=ST_EVENT_NO_LOCATION;
+        st_tribbles_set(&game,100000UL);
+        st_game_quotes(&game);
+    } else if (!strcmp(type, "--campaign-reactor")) {
+        uint32_t seed;
+        for(seed=1u;seed<=128u;seed++){
+            if(st_game_new(&game,seed,2u) && game.cargo_quests.locations[ST_REACTOR_OFFER]<ST_SYSTEMS)break;
+        }
+        if(seed>128u)return 1;
+        game.current=game.cargo_quests.locations[ST_REACTOR_OFFER];
+        game.police_score=-6;game.reputation=40u;
+        st_game_quotes(&game);
+    } else if (!strcmp(type, "--campaign-reactor-delivery")) {
+        game.cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
+        game.cargo_quests.reactor=5u;
+        game.current=ST_REACTOR_NIX;
+        game.weapon[0]=-1;
         st_game_quotes(&game);
     } else if (!strcmp(type, "--market-unquoted-good")) {
         /* Arrive at a low-tech port carrying one quoted and one unquoted good. */
