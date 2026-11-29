@@ -78,6 +78,51 @@ def check_passenger_and_invasion(build_rom, planner, out):
         emulator.stop()
 
 
+def check_wild(build_rom, planner, out):
+    with TemporaryDirectory(prefix="starport-wild-") as temp:
+        rom = fixture(build_rom, planner, temp, "wild")
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_event(emulator, "JONATHAN WILD")
+        assert "Beam laser or better" in screen_lines(emulator)
+        press(emulator, "a", settle=1200)
+        assert "Event completed" in screen_lines(emulator)
+        press(emulator, "b")
+        press(emulator, "right")
+        assert "Wild to Kravat" in screen_lines(emulator)
+        emulator.stop()
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        press(emulator, "select")
+        press(emulator, "right")
+        assert "Wild to Kravat" in screen_lines(emulator)
+        emulator.stop()
+
+        rom = fixture(build_rom, planner, temp, "wild-delivery")
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_event(emulator, "WILD ARRIVES")
+        press(emulator, "a", settle=1200)
+        assert "Event completed" in screen_lines(emulator)
+        press(emulator, "b")
+        press(emulator, "left")
+        rows = screen_lines(emulator)
+        assert ">Hire: Zeethibal" in rows and "Daily pay: 84 cr" in rows, rows
+        assert "Pilot 10 Fighter 8" in rows, rows
+        emulator.screen.image.save(out / "campaign-zeethibal.png")
+        press(emulator, "a", settle=1200)
+        assert "Crew: Zeethibal" in screen_lines(emulator)
+        emulator.stop()
+
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        press(emulator, "select")
+        press(emulator, "left")
+        rows = screen_lines(emulator)
+        assert "Crew: Zeethibal" in rows and "Wages: 84 cr/warp" in rows, rows
+        emulator.stop()
+
+
 def main(build_rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -156,7 +201,8 @@ def main(build_rom, planner):
         assert screen_lines(emulator) == rankings
         emulator.stop()
     check_passenger_and_invasion(build_rom, planner, out)
-    print("PASS: moon victory and ranked restart, Jarek transport and delivery, Gemulon reward and persistent fuel upgrade")
+    check_wild(build_rom, planner, out)
+    print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")
 
 
 if __name__ == "__main__":

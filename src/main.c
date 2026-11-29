@@ -51,7 +51,7 @@ static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u;
 static const char *const enc_action_names[]={
     "PASS","FLEE","ATTACK","ALLOW INSPECTION","OFFER BRIBE","SURRENDER CARGO","BUY CARGO","SELL CARGO",
-    "SALVAGE HOLD","BOARD FOR CARGO"
+    "SALVAGE HOLD","BOARD FOR CARGO","SURRENDER TO LAW"
 };
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
@@ -214,7 +214,8 @@ static uint8_t encounter_options(uint8_t actions[4]){
             actions[2]=ST_ENC_ACTION_BOARD;
             return 3u;
         }
-        if(e->kind==ST_ENC_PIRATE && !e->session.opponent_fleeing && st_game_hold(&game)){
+        if(e->kind==ST_ENC_POLICE && game.wild.status==1u){actions[2]=ST_ENC_ACTION_YIELD;return 3u;}
+        if(e->kind==ST_ENC_PIRATE && !e->session.opponent_fleeing && (st_game_hold(&game) || game.wild.status==1u)){
             actions[2]=ST_ENC_ACTION_SURRENDER;
             return 3u;
         }
@@ -254,6 +255,7 @@ static const char *encounter_notice(void){
     case ST_ENC_OUTCOME_TRADED:return "Cargo transferred";
     case ST_ENC_OUTCOME_SALVAGED:return "Cargo recovered";
     case ST_ENC_OUTCOME_RESCUED:return "Escape pod recovered";
+    case ST_ENC_OUTCOME_ARRESTED:return "Arrested: Wild lost";
     case ST_ENC_OUTCOME_BOARDED:return "Boarding complete";
     case ST_ENC_OUTCOME_ESCAPED:return "Escaped";
     case ST_ENC_OUTCOME_WON:return "Opponent defeated";
@@ -486,6 +488,7 @@ static void draw(void){
         gotoxy(0,13);
         if(warp_error==ST_TRAVEL_DEBT_LIMIT)printf("DEBT LIMIT: NO WARP");
         else if(warp_error==ST_TRAVEL_NO_FUNDS)printf("CANT PAY TRIP COSTS");
+        else if(warp_error==ST_TRAVEL_WILD_UNARMED)printf("WILD NEEDS BEAM");
         else if(warp_error!=ST_TRADE_OK)printf("TRAVEL UNAVAILABLE");
         gotoxy(0,14);printf("Confirm voyage?");
         gotoxy(0,16);printf("A: WARP B: BACK");
@@ -843,7 +846,7 @@ static void press(uint8_t key){
                 st_audio_play(ST_AUDIO_WARP);
                 arrival_frames=st_cinematic_reduced_motion() ? 0u : ST_CINEMATIC_DURATION;
             }
-            else if(rc==ST_TRAVEL_DEBT_LIMIT || rc==ST_TRAVEL_NO_FUNDS){warp_error=rc;page=PAGE_WARP;}
+            else if(rc==ST_TRAVEL_DEBT_LIMIT || rc==ST_TRAVEL_NO_FUNDS || rc==ST_TRAVEL_WILD_UNARMED){warp_error=rc;page=PAGE_WARP;}
             else page=PAGE_MAP; /* failed travel leaves all state intact */
         }
     }else if(page==PAGE_SHIP){

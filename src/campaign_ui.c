@@ -60,12 +60,21 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         case ST_EVENT_COMPACTOR:
             line(5,"FUEL COMPACTOR");line(7,"Install the reward.");
             line(8,"Fuel capacity: 18");line(10,"Needs a gadget slot");break;
+        case ST_EVENT_WILD_PICKUP:
+            line(5,"JONATHAN WILD");line(7,"Smuggle Wild to");line(8,"Kravat. Beware police!");
+            line(10,"One berth required");line(11,"Beam laser or better");break;
+        case ST_EVENT_WILD_DELIVERY:
+            line(5,"WILD ARRIVES");line(7,"Your record is clear.");
+            line(9,"Zeethibal is now");line(10,"available for hire.");break;
+        case ST_EVENT_WILD_LEAVE:
+            line(5,"WILD REFUSES WARP");line(7,"Buy a beam laser");line(8,"or let Wild leave.");
+            line(10,"Accept to dismiss.");break;
         default:line(6,"No event available");line(17,"B: PORT REPORT");return;
     }
     if(feedback==ST_TRADE_NO_FUNDS)line(13,"Not enough credits");
     else if(feedback==ST_TRADE_NO_SPACE)line(13,"Not enough free bays");
-    else if(feedback==ST_TRADE_NO_SLOT)line(13,event==ST_EVENT_JAREK_PICKUP ? "No free berth" : "No free gadget slot");
-    else if(feedback==ST_TRADE_UNAVAILABLE)line(13,"Unavailable");
+    else if(feedback==ST_TRADE_NO_SLOT)line(13,(event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_WILD_PICKUP) ? "No free berth" : "No free gadget slot");
+    else if(feedback==ST_TRADE_UNAVAILABLE)line(13,event==ST_EVENT_WILD_PICKUP ? "Needs beam laser" : "Unavailable");
     line(15,"A: ACCEPT");
     line(17,"B: PORT REPORT");
 }
@@ -81,6 +90,7 @@ void st_draw_campaign_log(const STGame *g) ST_GAME_BANKED {
         gotoxy(0,y++);printf("%u safe warps left",(unsigned)(7u-g->campaign_extra.invasion));
     }else if(g->campaign_extra.invasion==ST_INVASION_REWARD)line(y++,"Gemulon: get reward");
     else if(g->campaign_extra.invasion==ST_INVASION_FAILED)line(y++,"Gemulon invaded");
+    if(g->wild.status==1u){line(y++,"Wild to Kravat");line(y++,"One berth reserved");}
     if(y==5u)line(y,"No open quests");
     line(17,"B: BACK");
 }

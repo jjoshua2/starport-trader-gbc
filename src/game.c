@@ -230,6 +230,7 @@ uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
     uint16_t wages;
     int32_t ship_value;
     if(g->game_over || destination>=ST_SYSTEMS || destination==g->current)return ST_TRAVEL_INVALID;
+    if(g->wild.status==1u && !st_campaign_wild_armed(g))return ST_TRAVEL_WILD_UNARMED;
     wormhole=st_is_wormhole_route(&g->galaxy,g->current,destination);
     dist=st_travel_distance(&g->galaxy.systems[g->current],
                               &g->galaxy.systems[destination]);

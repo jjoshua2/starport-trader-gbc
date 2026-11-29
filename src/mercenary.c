@@ -42,8 +42,11 @@ void st_mercenary_init(STGame *g) ST_GAME_BANKED {
 }
 uint8_t st_mercenary_skill(const STGame *g,uint8_t id,uint8_t skill) ST_GAME_BANKED {
     uint8_t packed;
-    if(!id || id>ST_MERCENARIES || skill>=4u)return 0u;
-    packed=g->mercenaries.skills[id-1u][skill>>1];
+    if(!id || id>ST_MERC_ZEETHIBAL || skill>=4u)return 0u;
+    if(id==ST_MERC_ZEETHIBAL){
+        if(g->wild.status!=2u)return 0u;
+        packed=g->wild.zeethibal[skill>>1];
+    }else packed=g->mercenaries.skills[id-1u][skill>>1];
     return (skill&1u) ? (uint8_t)(packed>>4) : (uint8_t)(packed&15u);
 }
 uint8_t st_mercenary_valid(const STGame *g) ST_GAME_BANKED {
@@ -58,13 +61,16 @@ uint8_t st_mercenary_valid(const STGame *g) ST_GAME_BANKED {
         }
     }
     a=g->mercenaries.aboard[0];b=g->mercenaries.aboard[1];
-    return a<=ST_MERCENARIES && b<=ST_MERCENARIES && (!b || (a && a!=b));
+    i=g->wild.status==2u ? ST_MERC_ZEETHIBAL : ST_MERCENARIES;
+    return a<=i && b<=i && (!b || (a && a!=b));
 }
 uint8_t st_mercenary_count(const STGame *g) ST_GAME_BANKED {
     return (uint8_t)((g->mercenaries.aboard[0]!=0u)+(g->mercenaries.aboard[1]!=0u));
 }
 uint8_t st_mercenary_offer(const STGame *g) ST_GAME_BANKED {
     uint8_t id;
+    if(g->wild.status==2u && g->current==50u && g->mercenaries.aboard[0]!=ST_MERC_ZEETHIBAL &&
+       g->mercenaries.aboard[1]!=ST_MERC_ZEETHIBAL)return ST_MERC_ZEETHIBAL;
     for(id=1u;id<=ST_MERCENARIES;id++)
         if(g->mercenaries.home[id-1u]==g->current &&
            g->mercenaries.aboard[0]!=id && g->mercenaries.aboard[1]!=id)return id;
