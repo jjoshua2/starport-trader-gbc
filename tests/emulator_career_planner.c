@@ -38,10 +38,11 @@ static int moon_fixture(STGame *game){
     STGame trial;
     uint32_t seed;
     uint8_t i;
-    /* Find a real generated moon offer with a safe, reachable Utopia warp.
-     * Only the fixture's credits and current location are supplied. */
-    for(seed=1;seed<=512;seed++){
-        if(!st_game_new(game,seed,2u))continue;
+    uint16_t turns;
+    /* Find a generated moon offer with a survivable, reachable Utopia warp.
+     * Replay the normal ignore/flee policy; do not require zero encounters. */
+    for(seed=1;seed<=2048;seed++){
+        if(!st_game_new(game,seed,0u))continue;
         game->credits=600000UL;
         for(i=0;i<4u;i++){
             game->current=game->campaign.locations[i];
@@ -49,9 +50,14 @@ static int moon_fixture(STGame *game){
                !st_map_is_reachable(game,ST_EVENT_UTOPIA))continue;
             st_game_quotes(game);
             trial=*game;
-            if(st_campaign_accept(&trial)==ST_TRADE_OK &&
-               st_game_travel(&trial,ST_EVENT_UTOPIA)==ST_TRADE_OK &&
-               !trial.encounter.active)return 1;
+            if(st_campaign_accept(&trial)!=ST_TRADE_OK ||
+               st_game_travel(&trial,ST_EVENT_UTOPIA)!=ST_TRADE_OK)continue;
+            for(turns=0;turns<200u && trial.encounter.active && !trial.game_over;turns++){
+                uint8_t action=(trial.encounter.kind==ST_ENC_PIRATE ||
+                    trial.encounter.session.hostile) ? ST_ENC_ACTION_FLEE : ST_ENC_ACTION_IGNORE;
+                (void)st_game_encounter_action(&trial,action);
+            }
+            if(!trial.encounter.active && !trial.game_over)return 1;
         }
     }
     return 0;

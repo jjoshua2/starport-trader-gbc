@@ -55,8 +55,18 @@ def main(build_rom, planner):
         press(emulator, "a")
         assert "Target: Utopia" in screen_lines(emulator)
         press(emulator, "a", settle=1500)
-        assert screen_lines(emulator)[1] == "Utopia", screen_lines(emulator)
-        assert "START: SAVE" in screen_lines(emulator), screen_lines(emulator)
+        for _ in range(200):
+            rows = screen_lines(emulator)
+            assert rows[1] == "Utopia", rows
+            if "START: SAVE" in rows:
+                break
+            assert rows[3] == "SPACE ENCOUNTER", rows
+            hostile = rows[4] == "PIRATE SHIP" or any(
+                line.startswith("> ATTACK") for line in rows[13:17]
+            )
+            press(emulator, "b" if hostile else "a", settle=150)
+        else:
+            raise AssertionError("Encounter did not resolve at Utopia")
         press(emulator, "select")
         press(emulator, "a")
         assert "YOUR MOON" in screen_lines(emulator)

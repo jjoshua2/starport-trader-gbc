@@ -183,7 +183,9 @@ class Playthrough:
         career = self.rows()
         assert "A: RETIRE" in career, career
         self.press("select", 40)
-        assert self.rows() == career, "A funded career exposed another ending"
+        assert "QUEST LOG" in self.rows() and "No open quests" in self.rows(), self.rows()
+        self.press("b", 40)
+        assert self.rows() == career, "Quest log did not return to the unchanged career"
         self.press("a", settle=120)
         assert "CONFIRM RETIREMENT" in self.rows(), self.rows()
         self.press("a", settle=450)
