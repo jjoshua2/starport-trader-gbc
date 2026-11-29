@@ -18,6 +18,7 @@ printf '%s\n' \
   "defeat:$PYTHON scripts/emulator_defeat_test.py $ROM" \
   "preview-career:$PYTHON scripts/emulator_preview_career_test.py $ROM $PLANNER" \
   "career-replay:$PYTHON scripts/emulator_career_replay.py $ROM $PLANNER" \
+  "moon-replay:$PYTHON scripts/emulator_career_replay.py $ROM $PLANNER --moon" \
   "audio:$PYTHON scripts/emulator_audio_test.py $ROM" \
   "crew:$PYTHON scripts/emulator_crew_test.py $ROM $PLANNER" \
   "recovery:$PYTHON scripts/emulator_recovery_test.py $ROM" \
