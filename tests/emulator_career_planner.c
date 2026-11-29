@@ -4,6 +4,7 @@
  * size, CRC, and key state fields before the planner uses the snapshot.
  */
 #include "career.h"
+#include "campaign.h"
 #include "career_route.h"
 #include "crew.h"
 #include "map_projection.h"
@@ -11,6 +12,50 @@
 #include <stdio.h>
 #include <string.h>
 
+/* Construct actual v7 bytes for preview migration tests, rather than a
+ * v8 save with legacy-looking fields. Preserve the original trailer offsets. */
+static uint16_t crc16(uint16_t crc,const uint8_t *p,size_t n){
+    while(n--){
+        uint8_t bit;
+        crc^=(uint16_t)*p++<<8;
+        for(bit=0;bit<8u;bit++)
+            crc=(uint16_t)((crc<<1)^((crc&0x8000u)?0x1021u:0u));
+    }
+    return crc;
+}
+static void downgrade_v7(uint8_t *ram){
+    uint16_t crc;
+    ram[4]=ST_SAVE_SERVICES_VERSION;
+    crc=crc16(0xffffu,ram+4u,8u);
+    crc=crc16(crc,ram+ST_SAVE_HEADER_BYTES,ST_SAVE_CORE_BYTES);
+    ram[12]=(uint8_t)crc;ram[13]=(uint8_t)(crc>>8);
+    crc=crc16(0xffffu,ram+2u*ST_SAVE_SLOT_BYTES,ST_SAVE_SCORE_BYTES);
+    crc=crc16(crc,ram+ST_SAVE_SERVICES_OFFSET,ST_SAVE_SERVICE_BYTES);
+    ram[14]=(uint8_t)crc;ram[15]=(uint8_t)(crc>>8);
+    memset(ram+ST_SAVE_CAMPAIGN_OFFSET,0,2u*ST_SAVE_CAMPAIGN_BYTES);
+}
+static int moon_fixture(STGame *game){
+    STGame trial;
+    uint32_t seed;
+    uint8_t i;
+    /* Find a real generated moon offer with a safe, reachable Utopia warp.
+     * Only the fixture's credits and current location are supplied. */
+    for(seed=1;seed<=512;seed++){
+        if(!st_game_new(game,seed,2u))continue;
+        game->credits=600000UL;
+        for(i=0;i<4u;i++){
+            game->current=game->campaign.locations[i];
+            if(game->current>=ST_SYSTEMS ||
+               !st_map_is_reachable(game,ST_EVENT_UTOPIA))continue;
+            st_game_quotes(game);
+            trial=*game;
+            if(st_campaign_accept(&trial)==ST_TRADE_OK &&
+               st_game_travel(&trial,ST_EVENT_UTOPIA)==ST_TRADE_OK &&
+               !trial.encounter.active)return 1;
+        }
+    }
+    return 0;
+}
 static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES]) {
     STGame game;
     STHighScores scores;
@@ -35,6 +80,11 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         }
         game.services.crew_roles = (uint8_t)(1u << ST_SKILL_PILOT);
         st_crew_refresh(&game);
+    } else if (!strcmp(type, "--campaign-moon")) {
+        if (!moon_fixture(&game)) {
+            fputs("Could not generate reachable moon fixture\n", stderr);
+            return 1;
+        }
     } else if (!strcmp(type, "--market-unquoted-good")) {
         /* Arrive at a low-tech port carrying one quoted and one unquoted good. */
         game.galaxy.systems[game.current].market.tech = st_goods[ST_GOOD_ROBOTS].tech_usage - 1u;
@@ -49,6 +99,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
     }
     memset(sram, 0, ST_SAVE_RAM_BANK_BYTES);
     st_save_store_profile_slots(sram, &game, &scores);
+    if (!strcmp(type,"--preview-charter") || !strcmp(type,"--preview-crew"))
+        downgrade_v7(sram);
     return fwrite(sram, 1, ST_SAVE_RAM_BANK_BYTES, stdout) != ST_SAVE_RAM_BANK_BYTES;
 }
 
