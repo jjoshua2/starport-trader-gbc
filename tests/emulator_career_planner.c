@@ -5,6 +5,7 @@
  */
 #include "career.h"
 #include "campaign.h"
+#include "boss_quests.h"
 #include "cargo_quests.h"
 #include "career_route.h"
 #include "crew.h"
@@ -93,6 +94,34 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.galaxy.systems[game.current].market.tech=7u;
         st_game_quotes(&game);
         if(st_game_purchase_ship(&game,4u)!=ST_TRADE_OK)return 1;
+    } else if (!strcmp(type,"--campaign-monster-offer")) {
+        game.current=game.monster_offer;
+        st_game_quotes(&game);
+    } else if (!strcmp(type,"--campaign-monster-fight") || !strcmp(type,"--campaign-dragonfly-fight")) {
+        uint8_t i;
+        uint32_t seed;
+        STGame trial;
+        uint8_t monster=!strcmp(type,"--campaign-monster-fight");
+        if(!st_game_new_commander(&game,83837UL,0u,4u,10u,3u,3u))return 1;
+        game.current=monster?ST_BOSS_ACAMAR:ST_BOSS_ZALKON;
+        game.monster_offer=game.dragonfly_offer=ST_EVENT_NO_LOCATION;
+        game.monster_status=monster?1u:0u;game.dragonfly_status=monster?0u:4u;
+        game.ship_type=2u;game.fuel=17u;game.weapon[0]=2;
+        st_game_quotes(&game);
+        game.encounter.ticks_left=1u;
+        if(!st_game_encounter_next(&game))return 1;
+        /* Exercise a legal finishing volley after earlier combat damaged the boss. */
+        game.encounter.session.opponent.ship.hull=1u;
+        for(i=0u;i<ST_SLOTS;i++)game.encounter.session.opponent.ship.shield_strength[i]=0u;
+        for(seed=1u;seed<=256u;seed++){
+            game.galaxy.rng_state=seed;trial=game;
+            if(st_game_encounter_action(&trial,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_WON)break;
+        }
+        if(seed>256u)return 1;
+    } else if (!strcmp(type,"--campaign-dragonfly-clue")) {
+        game.current=ST_BOSS_BARATAS;
+        game.dragonfly_offer=ST_EVENT_NO_LOCATION;
+        game.dragonfly_status=1u;st_game_quotes(&game);
     } else if (!strcmp(type, "--campaign-lottery")) {
         uint32_t seed;
         for(seed=1;seed<=128u;seed++){

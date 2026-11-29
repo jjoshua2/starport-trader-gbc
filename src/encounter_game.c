@@ -13,6 +13,7 @@
 #include "recovery.h"
 #include "cargo_quests.h"
 #include "campaign.h"
+#include "boss_quests.h"
 #include <string.h>
 #ifdef __SDCC
 #define ST_ENC_CALLBACK_HOME __nonbanked
@@ -308,6 +309,11 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
     p=current_politics(g);
     while(e->ticks_left){
         --e->ticks_left;
+        if(!e->ticks_left && st_boss_due(g)){
+            player=player_ship(g);
+            st_boss_start(g,&player);
+            return 1u;
+        }
         /* Traveler.c: conquered Gemulon replaces ordinary contacts; elsewhere
          * the artifact attracts aliens only on an otherwise empty tick. */
         if(g->current==ST_EVENT_GEMULON &&
@@ -434,6 +440,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
         return ST_ENC_OUTCOME_DESTROYED;
     }
     if(phase==ST_ENC_WON){
+        st_boss_won(g,e->kind);
         if(t.reward_credits>ST_MAX_CREDITS-g->credits)g->credits=ST_MAX_CREDITS;
         else g->credits+=(uint32_t)t.reward_credits;
         g->reputation=(uint16_t)(g->reputation+e->session.reputation_gain);
@@ -442,6 +449,8 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     }
     if(phase==ST_ENC_IGNORED || phase==ST_ENC_ESCAPED ||
        phase==ST_ENC_OPPONENT_ESCAPED){
+        if(phase==ST_ENC_ESCAPED && e->kind==ST_ENC_MONSTER)
+            st_boss_set_monster_hull(g,e->session.opponent.ship.hull);
         (void)st_game_encounter_next(g);
         return phase==ST_ENC_ESCAPED?ST_ENC_OUTCOME_ESCAPED:ST_ENC_OUTCOME_ADVANCED;
     }
