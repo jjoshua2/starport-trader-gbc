@@ -38,6 +38,10 @@ typedef struct {
     uint8_t locations[ST_CAMPAIGN_LOCATIONS]; /* 255 = absent or consumed */
     uint8_t moon_bought,medicine,artifact;
 } STCampaign;
+/* Additional quests are a separate extension to retain v8 save offsets. */
+typedef struct {
+    uint8_t jarek_location,invasion_location,jarek,invasion;
+} STCampaignExtra;
 
 typedef struct {
     STGalaxy galaxy;
@@ -61,6 +65,7 @@ typedef struct {
     STShipServices services;
     STCampaign campaign;
     uint8_t news_paid; /* Newspaper purchased during this port visit. */
+    STCampaignExtra campaign_extra;
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u

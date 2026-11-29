@@ -14,6 +14,18 @@
 #define ST_EVENT_MEDICINE_DELIVERY 7u
 #define ST_EVENT_ARTIFACT_PICKUP 8u
 #define ST_EVENT_ARTIFACT_DELIVERY 9u
+#define ST_EVENT_JAREK_PICKUP 10u
+#define ST_EVENT_JAREK_DELIVERY 11u
+#define ST_EVENT_INVASION_WARNING 12u
+#define ST_EVENT_INVASION_RESCUED 13u
+#define ST_EVENT_INVASION_FAILED 14u
+#define ST_EVENT_COMPACTOR 15u
+#define ST_INVASION_FAILED 8u
+#define ST_INVASION_REWARD 9u
+#define ST_INVASION_COMPLETE 10u
+#define ST_INVASION_ACKNOWLEDGED 11u
+#define ST_EVENT_DEVIDIA 22u
+#define ST_EVENT_GEMULON 32u
 #define ST_EVENT_NO_LOCATION 255u
 #define ST_EVENT_JAPORI 41u
 #define ST_EVENT_UTOPIA 109u
@@ -25,6 +37,8 @@
 #define ST_EVENT_MEDICINE_BAYS 10u
 
 void st_campaign_init(STGame *g) ST_GAME_BANKED;
+void st_campaign_expand(STGame *g) ST_GAME_BANKED;
+void st_campaign_advance(STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_valid(const STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED;

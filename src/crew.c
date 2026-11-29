@@ -29,9 +29,12 @@ uint8_t st_crew_count(const STGame *game) ST_GAME_BANKED {
     return count;
 }
 
+uint8_t st_crew_occupied_berths(const STGame *game) ST_GAME_BANKED {
+    return (uint8_t)(st_crew_count(game)+(game->campaign_extra.jarek==1u));
+}
 uint8_t st_crew_valid(const STGame *game) ST_GAME_BANKED {
     return !(game->services.crew_roles>>ST_CREW_ROLES) &&
-           st_crew_count(game)<=st_crew_capacity(game->ship_type);
+           st_crew_occupied_berths(game)<=st_crew_capacity(game->ship_type);
 }
 
 uint8_t st_crew_role_wage(uint8_t role) ST_GAME_BANKED {

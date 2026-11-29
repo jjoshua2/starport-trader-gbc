@@ -9,6 +9,75 @@ from tempfile import TemporaryDirectory
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines
 
 
+def fixture(build_rom, planner, directory, name):
+    rom = Path(directory) / (name + ".gbc")
+    shutil.copyfile(build_rom, rom)
+    saved = subprocess.check_output([Path(planner).resolve(), "--campaign-" + name])
+    assert len(saved) == 8192
+    rom.with_suffix(".gbc.ram").write_bytes(saved)
+    return rom
+
+
+def open_event(emulator, title):
+    press(emulator, "select")
+    press(emulator, "a")
+    assert title in screen_lines(emulator), screen_lines(emulator)
+
+
+def check_passenger_and_invasion(build_rom, planner, out):
+    with TemporaryDirectory(prefix="starport-quests-") as temp:
+        rom = fixture(build_rom, planner, temp, "jarek")
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_event(emulator, "AMBASSADOR JAREK")
+        assert "Needs one free berth" in screen_lines(emulator)
+        press(emulator, "a", settle=1200)
+        assert "Event completed" in screen_lines(emulator)
+        press(emulator, "b")
+        press(emulator, "right")
+        assert "Jarek to Devidia" in screen_lines(emulator)
+        assert "One berth reserved" in screen_lines(emulator)
+        emulator.screen.image.save(out / "campaign-jarek.png")
+        emulator.stop()
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        press(emulator, "select")
+        press(emulator, "right")
+        assert "Jarek to Devidia" in screen_lines(emulator)
+        emulator.stop()
+
+        rom = fixture(build_rom, planner, temp, "jarek-delivery")
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_event(emulator, "JAREK ARRIVES")
+        assert "Trader skill +1" in screen_lines(emulator)
+        press(emulator, "a", settle=1200)
+        assert "Event completed" in screen_lines(emulator)
+        press(emulator, "b")
+        press(emulator, "right")
+        assert "No open quests" in screen_lines(emulator)
+        emulator.stop()
+
+        rom = fixture(build_rom, planner, temp, "gemulon")
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_event(emulator, "GEMULON RESCUED")
+        press(emulator, "a", settle=1200)
+        assert "Event completed" in screen_lines(emulator)
+        press(emulator, "b")
+        press(emulator, "a")
+        assert "FUEL COMPACTOR" in screen_lines(emulator)
+        emulator.screen.image.save(out / "campaign-compactor.png")
+        press(emulator, "a", settle=1200)
+        assert "Event completed" in screen_lines(emulator)
+        emulator.stop()
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_hub_option(emulator, "SHIPYARD")
+        assert screen_lines(emulator)[5].startswith("Fuel  18/18 "), screen_lines(emulator)
+        emulator.stop()
+
+
 def main(build_rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -86,7 +155,8 @@ def main(build_rom, planner):
         press(emulator, "a")
         assert screen_lines(emulator) == rankings
         emulator.stop()
-    print("PASS: original moon offer, quest persistence, controller warp, Utopia victory and ranked restart")
+    check_passenger_and_invasion(build_rom, planner, out)
+    print("PASS: moon victory and ranked restart, Jarek transport and delivery, Gemulon reward and persistent fuel upgrade")
 
 
 if __name__ == "__main__":
