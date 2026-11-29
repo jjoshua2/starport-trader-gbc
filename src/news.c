@@ -9,6 +9,7 @@
 #endif
 #include "news.h"
 #include "cargo_quests.h"
+#include "campaign.h"
 
 /* Original Rand() returns UInt16, so only the low SeedY word survives.
  * Keep this entirely independent of galaxy/trade randomness. */
@@ -31,6 +32,17 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
     uint8_t i,kind,prefix,original=index,shown=0u;
     uint8_t threshold=(uint8_t)((50u/ST_TECH_LEVELS)*g->galaxy.systems[g->current].market.tech+
         10u*(5u-g->difficulty));
+    /* Original scripted local reports only when the quest can be opened
+     * (Brucelet corrected the hidden Dragonfly headline). */
+    kind=st_campaign_event(g);
+    if(kind==ST_EVENT_MONSTER_OFFER || kind==ST_EVENT_DRAGONFLY_OFFER ||
+       (kind>=ST_EVENT_DRAGONFLY_BARATAS && kind<=ST_EVENT_DRAGONFLY_REGULAS) ||
+       kind==ST_EVENT_MONSTER_REWARD || kind==ST_EVENT_DRAGONFLY_KILLED){
+        uint8_t story=kind==ST_EVENT_MONSTER_OFFER ? ST_NEWS_MONSTER :
+            (kind==ST_EVENT_MONSTER_REWARD || kind==ST_EVENT_DRAGONFLY_KILLED) ? ST_NEWS_BOSS_WIN : ST_NEWS_DRAGONFLY;
+        if(emit(&index,out,g->current,story,kind))return 1u;
+        shown=1u;
+    }
     kind=g->galaxy.systems[g->current].market.status;
     if(kind && kind<=7u){
         if(emit(&index,out,g->current,kind,0u))return 1u;

@@ -3,6 +3,7 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "news_ui.h"
+#include "campaign.h"
 static const char *const status_headlines[]={
     "", "War intensifies", "Plague spreads", "Severe drought",
     "Boredom strikes", "Cold weather", "Crop failures", "Labor shortages"
@@ -35,6 +36,15 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
         line(11,"docks at this port.");
     }else if(story.kind==ST_NEWS_HERO){
         line(9,"Locals welcome");line(10,"visiting hero!");
+    }else if(story.kind==ST_NEWS_MONSTER){
+        line(9,"Monster threatens");line(10,"ships near Acamar.");
+    }else if(story.kind==ST_NEWS_DRAGONFLY){
+        line(9,"Stolen Dragonfly");
+        line(10,story.prefix==ST_EVENT_DRAGONFLY_OFFER ? "headed for Baratas" :
+                 story.prefix==ST_EVENT_DRAGONFLY_BARATAS ? "seen near Melina" :
+                 story.prefix==ST_EVENT_DRAGONFLY_MELINA ? "seen near Regulas" : "seen near Zalkon");
+    }else if(story.kind==ST_NEWS_BOSS_WIN){
+        line(9,story.prefix==ST_EVENT_MONSTER_REWARD ? "Monster defeated!" : "Dragonfly destroyed!");
     }else if(story.kind==ST_NEWS_QUIET){
         line(9,"No major reports.");
     }else{

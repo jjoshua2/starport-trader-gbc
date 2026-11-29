@@ -216,6 +216,47 @@ def check_lottery(build_rom, planner):
         emulator.stop()
 
 
+def check_boss_quests(build_rom, planner, out):
+    with TemporaryDirectory(prefix="starport-boss-") as temp:
+        rom = fixture(build_rom, planner, temp, "monster")
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_event(emulator, "SPACE MONSTER")
+        press(emulator, "a", settle=1200)
+        press(emulator, "b")
+        press(emulator, "right")
+        assert "Monster at Acamar" in screen_lines(emulator)
+        emulator.stop()
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        press(emulator, "select")
+        press(emulator, "right")
+        assert "Monster at Acamar" in screen_lines(emulator)
+        emulator.stop()
+
+        rom = fixture(build_rom, planner, temp, "monster-reward")
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_event(emulator, "MONSTER KILLED")
+        press(emulator, "a", settle=1200)
+        press(emulator, "b")
+        press(emulator, "b")
+        assert "Credits: 16000" in screen_lines(emulator), screen_lines(emulator)
+        emulator.stop()
+
+        rom = fixture(build_rom, planner, temp, "dragonfly-reward")
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_event(emulator, "DRAGONFLY DESTROYED")
+        press(emulator, "a", settle=1200)
+        press(emulator, "b")
+        press(emulator, "a")
+        assert "LIGHTNING SHIELD" in screen_lines(emulator)
+        press(emulator, "a", settle=1200)
+        assert "Event completed" in screen_lines(emulator)
+        emulator.screen.image.save(out / "campaign-lightning-shield.png")
+        emulator.stop()
+
 def main(build_rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -297,6 +338,7 @@ def main(build_rom, planner):
     check_cargo_quests(build_rom, planner, out)
     check_wild(build_rom, planner, out)
     check_lottery(build_rom, planner)
+    check_boss_quests(build_rom, planner, out)
     print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")
 
 

@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include "campaign_ui.h"
 #include "cargo_quests.h"
+#include "boss_quests.h"
 
 static void amount(uint32_t n){
     uint32_t div=100000UL;
@@ -94,17 +95,40 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         case ST_EVENT_TRIBBLE_SELL:
             line(5,"TRIBBLE BUYER");line(7,"Sell all tribbles.");
             gotoxy(0,10);printf("Reward: ");amount(st_tribbles(g)>>1);printf(" cr");break;
+        case ST_EVENT_MONSTER_OFFER:
+            line(5,"SPACE MONSTER");line(7,"Destroy the monster");
+            line(8,"orbiting Acamar.");line(10,"Reward: 15000 cr");break;
+        case ST_EVENT_MONSTER_REWARD:
+            line(5,"MONSTER KILLED");line(7,"Acamar thanks you.");
+            line(10,"Reward: 15000 cr");break;
+        case ST_EVENT_DRAGONFLY_OFFER:
+            line(5,"STOLEN DRAGONFLY");line(7,"Track the stolen");
+            line(8,"ship to Baratas.");break;
+        case ST_EVENT_DRAGONFLY_BARATAS:
+            line(5,"WEIRD SHIP");line(7,"The Dragonfly fled");
+            line(8,"toward Melina.");break;
+        case ST_EVENT_DRAGONFLY_MELINA:
+            line(5,"LIGHTNING SHIP");line(7,"The Dragonfly fled");
+            line(8,"toward Regulas.");break;
+        case ST_EVENT_DRAGONFLY_REGULAS:
+            line(5,"STRANGE SHIP");line(7,"The Dragonfly fled");
+            line(8,"toward Zalkon.");break;
+        case ST_EVENT_DRAGONFLY_KILLED:
+            line(5,"DRAGONFLY DESTROYED");line(7,"Claim your reward.");break;
+        case ST_EVENT_LIGHTNING_SHIELD:
+            line(5,"LIGHTNING SHIELD");line(7,"Install the reward.");
+            line(10,"Needs a shield slot");break;
         default:line(6,"No event available");line(17,"B: PORT REPORT");return;
     }
     if(feedback==ST_TRADE_NO_FUNDS)line(13,"Not enough credits");
     else if(feedback==ST_TRADE_NO_SPACE)line(13,"Not enough free bays");
-    else if(feedback==ST_TRADE_NO_SLOT)line(13,(event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_WILD_PICKUP) ? "No free berth" : event==ST_EVENT_MORGAN_LASER ? "No free weapon slot" : "No free gadget slot");
+    else if(feedback==ST_TRADE_NO_SLOT)line(13,(event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_WILD_PICKUP) ? "No free berth" : event==ST_EVENT_MORGAN_LASER ? "No free weapon slot" : event==ST_EVENT_LIGHTNING_SHIELD ? "No free shield slot" : "No free gadget slot");
     else if(feedback==ST_TRADE_UNAVAILABLE)line(13,event==ST_EVENT_WILD_PICKUP ? (st_reactor_active(g) ? "Reactor aboard" : "Needs beam laser") : "Unavailable");
     line(15,"A: ACCEPT");
     line(17,"B: PORT REPORT");
 }
 void st_draw_campaign_log(const STGame *g) ST_GAME_BANKED {
-    uint8_t y=5u,compact=st_campaign_open_quests(g)>5u;
+    uint8_t y=5u,compact=st_campaign_open_quests(g)>4u || st_boss_open(g)>0u;
     line(3,"QUEST LOG");
     if(g->campaign.moon_bought)line(y++,"Claim moon at Utopia");
     if(g->campaign.medicine==1u){line(y++,"Antidote to Japori");if(!compact)line(y++,"10 bays reserved");}
@@ -122,6 +146,17 @@ void st_draw_campaign_log(const STGame *g) ST_GAME_BANKED {
     }else if(g->cargo_quests.reactor==ST_REACTOR_REWARD)line(y++,"Nix: claim laser");
     if(st_tribbles(g)){
         gotoxy(0,y++);printf("Tribbles: ");amount(st_tribbles(g));
+    }
+    if(y<17u && g->bosses.monster==1u)line(y++,"Monster at Acamar");
+    else if(y<17u && g->bosses.monster==ST_MONSTER_KILLED)line(y++,"Acamar: get reward");
+    if(y<17u){
+        switch(g->bosses.dragonfly){
+            case 1u:line(y++,"Dragonfly: Baratas");break;
+            case 2u:line(y++,"Dragonfly: Melina");break;
+            case 3u:line(y++,"Dragonfly: Regulas");break;
+            case 4u:line(y++,"Dragonfly: Zalkon");break;
+            case ST_DRAGONFLY_KILLED:case ST_DRAGONFLY_REWARD:line(y++,"Zalkon: get shield");break;
+        }
     }
     if(y==5u)line(y,"No open quests");
     line(17,"B: BACK");

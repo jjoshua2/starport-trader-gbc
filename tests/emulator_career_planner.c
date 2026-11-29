@@ -5,6 +5,7 @@
  */
 #include "career.h"
 #include "campaign.h"
+#include "boss_quests.h"
 #include "cargo_quests.h"
 #include "career_route.h"
 #include "crew.h"
@@ -93,6 +94,23 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.galaxy.systems[game.current].market.tech=7u;
         st_game_quotes(&game);
         if(st_game_purchase_ship(&game,4u)!=ST_TRADE_OK)return 1;
+    } else if (!strcmp(type, "--campaign-monster")) {
+        game.current=game.bosses.monster_offer;
+        st_game_quotes(&game);
+    } else if (!strcmp(type, "--campaign-monster-reward")) {
+        game.bosses.monster_offer=ST_EVENT_NO_LOCATION;
+        game.bosses.monster=ST_MONSTER_KILLED;
+        game.bosses.monster_hull[0]=game.bosses.monster_hull[1]=0u;
+        game.current=ST_BOSS_ACAMAR;
+        st_game_quotes(&game);
+    } else if (!strcmp(type, "--campaign-dragonfly-reward")) {
+        game.bosses.dragonfly_offer=ST_EVENT_NO_LOCATION;
+        game.bosses.dragonfly=ST_DRAGONFLY_KILLED;
+        game.current=ST_BOSS_ZALKON;
+        game.credits=100000UL;
+        game.galaxy.systems[game.current].market.tech=7u;
+        if(st_game_purchase_ship(&game,2u)!=ST_TRADE_OK)return 1;
+        st_game_quotes(&game);
     } else if (!strcmp(type, "--campaign-lottery")) {
         uint32_t seed;
         for(seed=1;seed<=128u;seed++){
