@@ -98,7 +98,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         for(seed=1;seed<=128u;seed++){
             if(st_game_new(&game,seed,1u) && st_campaign_event(&game)==ST_EVENT_LOTTERY)break;
         }
-        if(seed>128u)return 0;
+        if(seed>128u){fputs("Could not generate lottery fixture\n", stderr);return 1;}
     } else if (!strcmp(type, "--campaign-moon")) {
         if (!moon_fixture(&game)) {
             fputs("Could not generate reachable moon fixture\n", stderr);
