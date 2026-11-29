@@ -87,7 +87,7 @@ int main(void){
     assert(st_campaign_accept(&g)==ST_TRADE_OK && g.credits==16000UL);
     assert(st_campaign_event(&g)!=ST_EVENT_MONSTER_REWARD && st_boss_valid(&g));
     st_save_store_slots(ram,&g);assert(st_save_load_slots(&h,ram) && h.monster_status==3u);
-    ram[ST_SAVE_BOSS_OFFSET+ST_SAVE_BOSS_BYTES]^=1u;
+    ram[ST_SAVE_FIELD_OFFSET(1u,monster_offer)]^=1u;
     assert(st_save_load_slots(&h,ram) && h.monster_status==1u);
     start();g.current=g.dragonfly_offer;g.police_score=-6;
     assert(st_campaign_event(&g)==ST_EVENT_NONE);

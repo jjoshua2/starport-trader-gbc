@@ -27,31 +27,6 @@ static void pickup_reactor(void){
     assert(st_campaign_event(&g)==ST_EVENT_REACTOR_PICKUP);
     assert(st_campaign_accept(&g)==ST_TRADE_OK);
 }
-static uint16_t crc(uint16_t c,const uint8_t *data,size_t n){
-    while(n--){
-        uint8_t i;c^=(uint16_t)*data++<<8;
-        for(i=0;i<8u;i++)c=(uint16_t)((c<<1)^((c&0x8000u)?0x1021u:0u));
-    }
-    return c;
-}
-static void downgrade(uint8_t version){
-    uint16_t check;
-    ram[4]=version;
-    check=crc(0xffffu,ram+4u,8u);
-    check=crc(check,ram+ST_SAVE_HEADER_BYTES,ST_SAVE_CORE_BYTES);
-    ram[12]=(uint8_t)check;ram[13]=(uint8_t)(check>>8);
-    check=crc(0xffffu,ram+2u*ST_SAVE_SLOT_BYTES,ST_SAVE_SCORE_BYTES);
-    check=crc(check,ram+ST_SAVE_SERVICES_OFFSET,ST_SAVE_SERVICE_BYTES);
-    check=crc(check,ram+ST_SAVE_CAMPAIGN_OFFSET,ST_SAVE_CAMPAIGN_BYTES);
-    check=crc(check,ram+ST_SAVE_NEWS_OFFSET,1u);
-    check=crc(check,ram+ST_SAVE_QUEST_EXTRA_OFFSET,ST_SAVE_QUEST_EXTRA_BYTES);
-    check=crc(check,ram+ST_SAVE_MERC_OFFSET,ST_SAVE_MERC_BYTES);
-    if(version>=ST_SAVE_WILD_VERSION)check=crc(check,ram+ST_SAVE_WILD_OFFSET,ST_SAVE_WILD_BYTES);
-    if(version>=ST_SAVE_CARGO_QUEST_VERSION)check=crc(check,ram+ST_SAVE_CARGO_QUEST_OFFSET,ST_SAVE_CARGO_QUEST_BYTES);
-    if(version>=ST_SAVE_QUOTE_BITS_VERSION)check=crc(check,ram+ST_SAVE_QUOTE_BITS_OFFSET,ST_SAVE_QUOTE_BITS_BYTES);
-    if(version>=ST_SAVE_LOTTERY_VERSION)check=crc(check,ram+ST_SAVE_LOTTERY_OFFSET,1u);
-    ram[14]=(uint8_t)check;ram[15]=(uint8_t)(check>>8);
-}
 static void test_quote_save(void){
     uint8_t i;
     uint32_t rng;
@@ -67,30 +42,8 @@ static void test_quote_save(void){
     for(i=0u;i<ST_GOODS;i++)assert(loaded.sell_price[i]==101u+i);
     assert(loaded.galaxy.rng_state==rng);
     st_save_store_slots(ram,&loaded);
-    ram[ST_SAVE_QUOTE_BITS_OFFSET+ST_SAVE_QUOTE_BITS_BYTES]^=1u;
+    ram[ST_SAVE_FIELD_OFFSET(1u,criminal_quote_bits)]^=1u;
     assert(st_save_load_slots(&loaded,ram) && loaded.criminal_quote_bits==1u);
-    /* v14 includes quote bits but not the starting-port prize. */
-    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
-    downgrade(ST_SAVE_QUOTE_BITS_VERSION);
-    ram[ST_SAVE_LOTTERY_OFFSET]=g.current;
-    assert(st_save_load_slots(&loaded,ram));
-    assert(loaded.criminal_quote_bits==1u && loaded.lottery_location==ST_EVENT_NO_LOCATION);
-    /* A v15 profile must retain its lottery and quote bits, while boss
-     * placement ignores arbitrary bytes beyond that format's last trailer. */
-    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);downgrade(ST_SAVE_LOTTERY_VERSION);
-    memset(ram+ST_SAVE_BOSS_OFFSET,255u,2u*ST_SAVE_BOSS_BYTES);
-    assert(st_save_load_slots(&loaded,ram) && st_boss_valid(&loaded));
-    assert(loaded.lottery_location==g.lottery_location && loaded.criminal_quote_bits==g.criminal_quote_bits);
-    assert(!loaded.monster_status && !loaded.dragonfly_status && loaded.galaxy.rng_state==rng);
-    /* Legacy v13 saved only the discounted quote. Its original ambiguity
-     * cannot be recovered; select the lower compatible price, no reroll. */
-    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
-    downgrade(ST_SAVE_CARGO_QUEST_VERSION);
-    memset(ram+ST_SAVE_QUOTE_BITS_OFFSET,255u,2u*ST_SAVE_QUOTE_BITS_BYTES);
-    assert(st_save_load_slots(&loaded,ram) && !loaded.criminal_quote_bits);
-    assert(!memcmp(loaded.sell_price,g.sell_price,sizeof(g.sell_price)));
-    st_game_set_police_score(&loaded,0);
-    assert(loaded.sell_price[0]==100u && loaded.galaxy.rng_state==rng);
 }
 int main(void){
     unsigned i;
@@ -99,8 +52,7 @@ int main(void){
     uint8_t dest;
     test_quote_save();
     start();
-    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);downgrade(ST_SAVE_MERC_VERSION);
-    memset(ram+ST_SAVE_CARGO_QUEST_OFFSET,255u,2u*ST_SAVE_CARGO_QUEST_BYTES);
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
     assert(st_save_load_slots(&loaded,ram) && st_cargo_quests_valid(&loaded));
     assert(!memcmp(&g.cargo_quests,&loaded.cargo_quests,sizeof(g.cargo_quests)));
     g.current=g.cargo_quests.locations[ST_TRIBBLE_OFFER];
@@ -155,7 +107,7 @@ int main(void){
     assert(st_campaign_accept(&g)==ST_TRADE_OK && g.weapon[0]==3);
     assert(st_campaign_event(&g)==ST_EVENT_NONE);
     st_save_store_slots(ram,&g);
-    ram[ST_SAVE_CARGO_QUEST_OFFSET+ST_SAVE_CARGO_QUEST_BYTES]^=1u;
+    ram[ST_SAVE_FIELD_OFFSET(1u,cargo_quests)]^=1u;
     assert(st_save_load_slots(&loaded,ram) && loaded.cargo_quests.reactor==4u);
 
     start();pickup_reactor();g.cargo_quests.reactor=19u;
@@ -166,12 +118,11 @@ int main(void){
     st_cargo_quests_depart(&g);st_cargo_quests_arrive(&g);
     assert(g.hull && !g.game_over && !g.services.escape_pod && !st_reactor_active(&g));
 
-    /* Wild v12 must survive migration to the new v13 trailer. */
+    /* Wild and special cargo state must survive together. */
     start();
     g.wild.status=2u;g.wild.location=ST_EVENT_NO_LOCATION;
     g.wild.zeethibal[0]=0x8au;g.wild.zeethibal[1]=0x55u;
-    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);downgrade(ST_SAVE_WILD_VERSION);
-    memset(ram+ST_SAVE_CARGO_QUEST_OFFSET,255u,2u*ST_SAVE_CARGO_QUEST_BYTES);
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
     assert(st_save_load_slots(&loaded,ram) && loaded.wild.status==2u);
     assert(!memcmp(&g.wild,&loaded.wild,sizeof(g.wild)) && st_cargo_quests_valid(&loaded));
 
@@ -211,6 +162,6 @@ int main(void){
     pop=st_tribbles(&g);assert(pop>=101u && pop<=150u);
     (void)st_game_encounter_next(&g);
     assert(st_tribbles(&g)==pop);
-    puts("PASS: tribble food/crystal conversion, trade-in, reactor deadline and cargo, laser, rescue, arrival persistence and v11/v12 migration");
+    puts("PASS: tribble food/crystal conversion, trade-in, reactor deadline and cargo, laser, rescue, arrival persistence");
     return 0;
 }

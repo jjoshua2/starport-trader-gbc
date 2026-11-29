@@ -27,3 +27,7 @@ Do not claim the first incomplete ROM is release-ready. Avoid making users repla
 ## Corrected-edition policy
 
 The owner approved fixing demonstrable original 1.2.2 logic bugs, exploits, broken quests and usability defects rather than preserving mistakes for exact bug parity. Document every intentional gameplay deviation in `docs/ORIGINAL_BUG_FIXES.md` with evidence and a regression test. Retain original difficulty, quest rewards, economy constants and the two approved commodity renames; no subjective rebalance or new content before playtesting. Use Brucelet's recovered Android source as corroboration, not as GPLv3 implementation code copied into our GPL-2.0-or-later port.
+
+## Pre-v1 save policy
+
+The owner is not starting playtesting until original gameplay parity. Do not preserve or migrate incompatible pre-v1 saves. Keep exactly one current schema, two CRC-protected slots and rankings persistence. Store the entire game state so new fields need no codec or migration branches. Change the single format marker for incompatible ABI/layout changes (including same-size changes) and reject old saves safely. Freeze the first compatibility baseline at the full v1 release; introduce migrations only for later released formats if needed. Keep current round-trip, corruption rollback, power-cycle, and unsupported-format tests.

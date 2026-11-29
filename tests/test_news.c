@@ -1,4 +1,4 @@
-/* Newspaper cost, original visibility gates, RNG isolation and save migration. */
+/* Newspaper cost, original visibility gates, RNG isolation and save persistence. */
 #include "news.h"
 #include "campaign.h"
 #include "cargo_quests.h"
@@ -8,25 +8,6 @@
 #include <string.h>
 static STGame g,backup,restored;
 static uint8_t ram[ST_SAVE_RAM_BANK_BYTES];
-static uint16_t crc(uint16_t c,const uint8_t *data,size_t n){
-    while(n--){
-        uint8_t i;c^=(uint16_t)*data++<<8;
-        for(i=0;i<8u;i++)c=(uint16_t)((c<<1)^((c&0x8000u)?0x1021u:0u));
-    }
-    return c;
-}
-static void legacy_fixture(uint8_t version){
-    uint16_t check;
-    ram[4]=version;
-    check=crc(0xffffu,ram+4u,8u);
-    check=crc(check,ram+ST_SAVE_HEADER_BYTES,ST_SAVE_CORE_BYTES);
-    ram[12]=(uint8_t)check;ram[13]=(uint8_t)(check>>8);
-    check=crc(0xffffu,ram+2u*ST_SAVE_SLOT_BYTES,ST_SAVE_SCORE_BYTES);
-    check=crc(check,ram+ST_SAVE_SERVICES_OFFSET,ST_SAVE_SERVICE_BYTES);
-    check=crc(check,ram+ST_SAVE_CAMPAIGN_OFFSET,ST_SAVE_CAMPAIGN_BYTES);
-    if(version>=ST_SAVE_NEWS_VERSION)check=crc(check,ram+ST_SAVE_NEWS_OFFSET,1u);
-    ram[14]=(uint8_t)check;ram[15]=(uint8_t)(check>>8);
-}
 int main(void){
     uint8_t d,i,moon,buyer,world;
     uint32_t rng;
@@ -85,12 +66,6 @@ int main(void){
     assert(st_news_buy(&g)==ST_TRADE_OK);
     st_save_store_slots(ram,&g);
     assert(st_save_load_slots(&restored,ram) && restored.news_paid && restored.credits==g.credits);
-    legacy_fixture(ST_SAVE_NEWS_VERSION);
-    memset(ram+ST_SAVE_QUEST_EXTRA_OFFSET,255u,ST_SAVE_QUEST_EXTRA_BYTES);
-    assert(st_save_load_slots(&restored,ram) && restored.news_paid && st_campaign_valid(&restored));
-    legacy_fixture(ST_SAVE_CAMPAIGN_VERSION);ram[ST_SAVE_NEWS_OFFSET]=255u;
-    assert(st_save_load_slots(&restored,ram) && !restored.news_paid &&
-           !memcmp(&restored.campaign,&g.campaign,sizeof(g.campaign)));
     /* Successful arrival renews payment; failed warp doesn't. */
     assert(st_game_travel(&g,g.current)==ST_TRAVEL_INVALID && g.news_paid);
     g.fuel=st_game_fuel_tanks(&g);
@@ -98,6 +73,6 @@ int main(void){
         if(world!=g.current && st_within_travel_range(&g.galaxy.systems[g.current],
            &g.galaxy.systems[world],g.fuel))break;
     assert(world<ST_SYSTEMS && st_game_travel(&g,world)==ST_TRADE_OK && !g.news_paid);
-    puts("PASS: original paid newspaper, hero threshold, peaceful-world quest ads, deterministic headlines and v8 migration");
+    puts("PASS: original paid newspaper, hero threshold, peaceful-world quest ads, deterministic headlines and save persistence");
     return 0;
 }

@@ -124,7 +124,7 @@ int main(void){
     st_save_store_slots(ram,&g);
     assert(st_save_load_slots(&restored,ram) && restored.wild.status==2u &&
            restored.mercenaries.aboard[0]==ST_MERC_ZEETHIBAL && !st_crew_wages(&restored));
-    ram[ST_SAVE_WILD_OFFSET+ST_SAVE_WILD_BYTES]^=1u;
+    ram[ST_SAVE_FIELD_OFFSET(1u,wild)]^=1u;
     assert(st_save_load_slots(&restored,ram) && restored.wild.status==1u);
 
     take_wild();
