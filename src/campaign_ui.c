@@ -43,10 +43,28 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         case ST_EVENT_ARTIFACT_DELIVERY:
             line(5,"PROFESSOR BERGER");line(7,"Deliver the artifact.");
             line(10,"Reward: 20000 cr");break;
+        case ST_EVENT_JAREK_PICKUP:
+            line(5,"AMBASSADOR JAREK");line(7,"Escort him safely");line(8,"to Devidia.");
+            line(10,"Needs one free berth");break;
+        case ST_EVENT_JAREK_DELIVERY:
+            line(5,"JAREK ARRIVES");line(7,"Return Jarek home.");
+            line(10,"Trader skill +1");break;
+        case ST_EVENT_INVASION_WARNING:
+            line(5,"ALIEN INVASION");line(7,"Warn Gemulon before");line(8,"the invasion begins.");
+            line(10,"Deadline: 7 days");break;
+        case ST_EVENT_INVASION_RESCUED:
+            line(5,"GEMULON RESCUED");line(7,"The warning arrived");line(8,"in time!");
+            line(10,"Claim your reward.");break;
+        case ST_EVENT_INVASION_FAILED:
+            line(5,"GEMULON INVADED");line(7,"The warning came");line(8,"too late.");break;
+        case ST_EVENT_COMPACTOR:
+            line(5,"FUEL COMPACTOR");line(7,"Install the reward.");
+            line(8,"Fuel capacity: 18");line(10,"Needs a gadget slot");break;
         default:line(6,"No event available");line(17,"B: PORT REPORT");return;
     }
     if(feedback==ST_TRADE_NO_FUNDS)line(13,"Not enough credits");
     else if(feedback==ST_TRADE_NO_SPACE)line(13,"Not enough free bays");
+    else if(feedback==ST_TRADE_NO_SLOT)line(13,event==ST_EVENT_JAREK_PICKUP ? "No free berth" : "No free gadget slot");
     else if(feedback==ST_TRADE_UNAVAILABLE)line(13,"Unavailable");
     line(15,"A: ACCEPT");
     line(17,"B: PORT REPORT");
@@ -54,9 +72,15 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
 void st_draw_campaign_log(const STGame *g) ST_GAME_BANKED {
     uint8_t y=5u;
     line(3,"QUEST LOG");
-    if(g->campaign.moon_bought){line(y++,"Claim moon at Utopia");++y;}
-    if(g->campaign.medicine==1u){line(y++,"Antidote to Japori");line(y++,"10 bays reserved");++y;}
-    if(g->campaign.artifact){line(y++,"Find Prof. Berger");line(y++,"on a hi-tech world");++y;}
+    if(g->campaign.moon_bought)line(y++,"Claim moon at Utopia");
+    if(g->campaign.medicine==1u){line(y++,"Antidote to Japori");line(y++,"10 bays reserved");}
+    if(g->campaign.artifact){line(y++,"Find Prof. Berger");line(y++,"on a hi-tech world");}
+    if(g->campaign_extra.jarek==1u){line(y++,"Jarek to Devidia");line(y++,"One berth reserved");}
+    if(g->campaign_extra.invasion>=1u && g->campaign_extra.invasion<ST_INVASION_FAILED){
+        line(y++,"Warn Gemulon");
+        gotoxy(0,y++);printf("%u safe warps left",(unsigned)(7u-g->campaign_extra.invasion));
+    }else if(g->campaign_extra.invasion==ST_INVASION_REWARD)line(y++,"Gemulon: get reward");
+    else if(g->campaign_extra.invasion==ST_INVASION_FAILED)line(y++,"Gemulon invaded");
     if(y==5u)line(y,"No open quests");
     line(17,"B: BACK");
 }

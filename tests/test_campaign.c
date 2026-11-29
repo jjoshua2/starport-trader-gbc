@@ -122,6 +122,69 @@ int main(void){
         assert(st_campaign_accept(&g)==ST_TRADE_OK && !g.campaign.artifact);
         assert(g.credits==old_credits+20000UL && st_campaign_event(&g)==ST_EVENT_NONE);
     }
-    puts("PASS: original port-event placement, prices, skills, quest cargo, moon ending and campaign save rollback");
+    /* Jarek is not a paid crewmember, but must have a berth. */
+    reset();
+    g.current=g.campaign_extra.jarek_location;
+    assert(g.current<ST_SYSTEMS);
+    g.police_score=-6;
+    assert(st_campaign_event(&g)==ST_EVENT_NONE);
+    g.police_score=0;
+    assert(st_campaign_event(&g)==ST_EVENT_JAREK_PICKUP);
+    backup=g;
+    assert(st_campaign_accept(&g)==ST_TRADE_NO_SLOT && !memcmp(&g,&backup,sizeof(g)));
+    g.galaxy.systems[g.current].market.tech=7u;
+    assert(st_game_purchase_ship(&g,4u)==ST_TRADE_OK);
+    g.services.crew_roles=1u<<ST_SKILL_PILOT;
+    assert(st_campaign_accept(&g)==ST_TRADE_NO_SLOT);
+    g.services.crew_roles=0u;
+    assert(st_campaign_accept(&g)==ST_TRADE_OK && g.campaign_extra.jarek==1u);
+    assert(st_crew_count(&g)==0u && st_crew_wages(&g)==0u && st_crew_occupied_berths(&g)==1u);
+    assert(st_game_purchase_ship(&g,ST_SHIP_GNAT)==ST_TRADE_NO_SLOT);
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+    assert(st_save_load_slots(&restored,ram) && restored.campaign_extra.jarek==1u);
+    g.current=ST_EVENT_DEVIDIA;
+    assert(st_campaign_event(&g)==ST_EVENT_JAREK_DELIVERY && g.trader_skill==5u);
+    assert(st_campaign_accept(&g)==ST_TRADE_OK && g.trader_skill==6u);
+    assert(st_crew_occupied_berths(&g)==0u && g.campaign_extra.jarek==2u);
+    st_save_store_slots(ram,&g);
+    assert(st_save_load_slots(&restored,ram) && restored.trader_skill==6u);
+    ram[ST_SAVE_QUEST_EXTRA_OFFSET+ST_SAVE_QUEST_EXTRA_BYTES]^=1u;
+    assert(st_save_load_slots(&restored,ram) && restored.campaign_extra.jarek==1u);
+
+    /* Gemulon warning has six safe warp days; the seventh is too late. */
+    for(seed=1;seed<=128;seed++){
+        assert(st_game_new(&g,seed,2u));
+        if(g.campaign_extra.invasion_location<ST_SYSTEMS)break;
+    }
+    assert(seed<=128u);
+    g.current=g.campaign_extra.invasion_location;
+    assert(st_travel_distance(&g.galaxy.systems[g.current],&g.galaxy.systems[ST_EVENT_GEMULON])>=70u);
+    assert(st_campaign_event(&g)==ST_EVENT_INVASION_WARNING);
+    assert(st_campaign_accept(&g)==ST_TRADE_OK && g.campaign_extra.invasion==1u);
+    backup=g;
+    assert(st_game_travel(&g,g.current)==ST_TRAVEL_INVALID && !memcmp(&g,&backup,sizeof(g)));
+    for(i=0u;i<6u;i++)st_campaign_advance(&g);
+    assert(g.campaign_extra.invasion==7u);
+    backup=g;
+    g.current=ST_EVENT_GEMULON;
+    assert(st_campaign_event(&g)==ST_EVENT_INVASION_RESCUED);
+    assert(st_campaign_accept(&g)==ST_TRADE_OK && g.campaign_extra.invasion==ST_INVASION_REWARD);
+    assert(st_campaign_event(&g)==ST_EVENT_COMPACTOR);
+    g.gadget[0]=ST_GADGET_EXTRA_BAYS;
+    assert(st_campaign_accept(&g)==ST_TRADE_NO_SLOT && g.campaign_extra.invasion==ST_INVASION_REWARD);
+    g.gadget[0]=-1;
+    assert(st_campaign_accept(&g)==ST_TRADE_OK && g.campaign_extra.invasion==ST_INVASION_COMPLETE);
+    assert(g.gadget[0]==ST_GADGET_FUEL_COMPACTOR && g.fuel==18u);
+    assert(st_campaign_event(&g)==ST_EVENT_NONE);
+    g=backup;
+    st_campaign_advance(&g);
+    assert(g.campaign_extra.invasion==ST_INVASION_FAILED);
+    assert(g.galaxy.systems[ST_EVENT_GEMULON].market.tech==0u &&
+           g.galaxy.systems[ST_EVENT_GEMULON].market.politics==0u);
+    g.current=ST_EVENT_GEMULON;
+    assert(st_campaign_event(&g)==ST_EVENT_INVASION_FAILED);
+    assert(st_campaign_accept(&g)==ST_TRADE_OK && g.campaign_extra.invasion==ST_INVASION_ACKNOWLEDGED);
+    assert(st_campaign_event(&g)==ST_EVENT_NONE);
+    puts("PASS: original port events, moon ending, Jarek berths and trader reward, invasion deadline and fuel compactor, save rollback");
     return 0;
 }

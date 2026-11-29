@@ -52,6 +52,45 @@ static uint8_t place(const STGame *g,uint32_t *rng,uint8_t high_tech){
     }
     return ST_EVENT_NO_LOCATION;
 }
+/* Original placement: choose the closest unused system at least 70
+ * parsecs from Gemulon; do not move any already-persisted event. */
+void st_campaign_expand(STGame *g) ST_GAME_BANKED {
+    uint8_t world,best=ST_EVENT_NO_LOCATION,dist,nearest=255u;
+    uint32_t rng=0x85ebca6bUL;
+    memset(&g->campaign_extra,0,sizeof(g->campaign_extra));
+    g->campaign_extra.jarek_location=ST_EVENT_NO_LOCATION;
+    for(world=1u;world<ST_SYSTEMS;world++){
+        rng=(rng^g->galaxy.systems[world].x^((uint32_t)g->galaxy.systems[world].y<<8))*16777619UL;
+        if(occupied(g,world))continue;
+        dist=st_travel_distance(&g->galaxy.systems[world],&g->galaxy.systems[ST_EVENT_GEMULON]);
+        if(dist>=70u && dist<nearest){nearest=dist;best=world;}
+    }
+    g->campaign_extra.invasion_location=best;
+    if(!rng)rng=1u;
+    /* Jarek has one original random offer, distinct from the timed warning. */
+    for(world=0u;world<ST_SYSTEMS;world++){
+        uint8_t choice=placement_roll(&rng);
+        if(choice!=best && !occupied(g,choice)){
+            g->campaign_extra.jarek_location=choice;
+            return;
+        }
+    }
+    for(world=1u;world<ST_SYSTEMS;world++)
+        if(world!=best && !occupied(g,world)){
+            g->campaign_extra.jarek_location=world;
+            return;
+        }
+}
+void st_campaign_advance(STGame *g) ST_GAME_BANKED {
+    uint8_t *invasion=&g->campaign_extra.invasion;
+    if(*invasion>=1u && *invasion<ST_INVASION_FAILED){
+        ++*invasion;
+        if(*invasion==ST_INVASION_FAILED){
+            g->galaxy.systems[ST_EVENT_GEMULON].market.tech=0u;
+            g->galaxy.systems[ST_EVENT_GEMULON].market.politics=0u; /* Anarchy */
+        }
+    }
+}
 void st_campaign_init(STGame *g) ST_GAME_BANKED {
     uint8_t i;
     uint32_t rng=0x9e3779b9UL;
@@ -68,6 +107,7 @@ void st_campaign_init(STGame *g) ST_GAME_BANKED {
             continue;
         g->campaign.locations[i]=place(g,&rng,0u);
     }
+    st_campaign_expand(g);
 }
 uint8_t st_campaign_valid(const STGame *g) ST_GAME_BANKED {
     uint8_t i,j,w;
@@ -78,6 +118,20 @@ uint8_t st_campaign_valid(const STGame *g) ST_GAME_BANKED {
         if(w==ST_EVENT_NO_LOCATION)continue;
         if(w>=ST_SYSTEMS || fixed_world(w))return 0u;
         for(j=0;j<i;j++)if(g->campaign.locations[j]==w)return 0u;
+    }
+    if(g->campaign_extra.jarek>2u || g->campaign_extra.invasion>ST_INVASION_ACKNOWLEDGED)return 0u;
+    if((g->campaign_extra.jarek && g->campaign_extra.jarek_location!=ST_EVENT_NO_LOCATION) ||
+       (g->campaign_extra.invasion && g->campaign_extra.invasion_location!=ST_EVENT_NO_LOCATION))return 0u;
+    w=g->campaign_extra.jarek_location;
+    if(w!=ST_EVENT_NO_LOCATION){
+        if(w>=ST_SYSTEMS || fixed_world(w) || w==g->campaign_extra.invasion_location)return 0u;
+        for(i=0;i<ST_CAMPAIGN_LOCATIONS;i++)if(g->campaign.locations[i]==w)return 0u;
+    }
+    w=g->campaign_extra.invasion_location;
+    if(w!=ST_EVENT_NO_LOCATION){
+        if(w>=ST_SYSTEMS || fixed_world(w) ||
+           st_travel_distance(&g->galaxy.systems[w],&g->galaxy.systems[ST_EVENT_GEMULON])<70u)return 0u;
+        for(i=0;i<ST_CAMPAIGN_LOCATIONS;i++)if(g->campaign.locations[i]==w)return 0u;
     }
     if(g->campaign.medicine && g->campaign.locations[MEDICINE_PICKUP]!=ST_EVENT_NO_LOCATION)
         return 0u;
@@ -97,6 +151,17 @@ uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED {
     if(g->game_over || g->encounter.active || g->current>=ST_SYSTEMS)return ST_EVENT_NONE;
     if(g->current==ST_EVENT_UTOPIA && g->campaign.moon_bought)return ST_EVENT_MOON_CLAIM;
     if(g->current==ST_EVENT_JAPORI && g->campaign.medicine==1u)return ST_EVENT_MEDICINE_DELIVERY;
+    if(g->current==ST_EVENT_DEVIDIA && g->campaign_extra.jarek==1u)return ST_EVENT_JAREK_DELIVERY;
+    if(g->current==ST_EVENT_GEMULON){
+        i=g->campaign_extra.invasion;
+        if(i>=1u && i<ST_INVASION_FAILED)return ST_EVENT_INVASION_RESCUED;
+        if(i==ST_INVASION_FAILED)return ST_EVENT_INVASION_FAILED;
+        if(i==ST_INVASION_REWARD)return ST_EVENT_COMPACTOR;
+    }
+    if(g->current==g->campaign_extra.jarek_location && !g->campaign_extra.jarek && g->police_score>=-5)
+        return ST_EVENT_JAREK_PICKUP;
+    if(g->current==g->campaign_extra.invasion_location && !g->campaign_extra.invasion)
+        return ST_EVENT_INVASION_WARNING;
     i=local_index(g);
     if(i==ST_EVENT_NO_LOCATION)return ST_EVENT_NONE;
     if(i<FIRST_SKILL){
@@ -123,7 +188,7 @@ static void increase_skill(STGame *g){
     st_crew_refresh(g);
 }
 uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
-    uint8_t event=st_campaign_event(g),i,good;
+    uint8_t event=st_campaign_event(g),i,good,slot=ST_SLOTS;
     uint32_t price=0u,services;
     switch(event){
         case ST_EVENT_MOON_SALE:price=ST_EVENT_MOON_PRICE;break;
@@ -133,8 +198,17 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
         case ST_EVENT_MEDICINE_PICKUP:
             if(st_game_cargo_bays(g)<st_game_hold(g)+ST_EVENT_MEDICINE_BAYS)return ST_TRADE_NO_SPACE;
             break;
+        case ST_EVENT_JAREK_PICKUP:
+            if(st_crew_occupied_berths(g)>=st_crew_capacity(g->ship_type))return ST_TRADE_NO_SLOT;
+            break;
+        case ST_EVENT_COMPACTOR:
+            for(slot=0u;slot<st_shiptypes[g->ship_type].gadget_slots;slot++)if(g->gadget[slot]<0)break;
+            if(slot>=st_shiptypes[g->ship_type].gadget_slots)return ST_TRADE_NO_SLOT;
+            break;
         case ST_EVENT_MEDICINE_DELIVERY:case ST_EVENT_ARTIFACT_PICKUP:
-        case ST_EVENT_ARTIFACT_DELIVERY:break;
+        case ST_EVENT_ARTIFACT_DELIVERY:case ST_EVENT_JAREK_DELIVERY:
+        case ST_EVENT_INVASION_WARNING:case ST_EVENT_INVASION_RESCUED:
+        case ST_EVENT_INVASION_FAILED:break;
         default:return ST_TRADE_UNAVAILABLE; /* Moon claim is a ranked ending. */
     }
     if(price){
@@ -158,6 +232,20 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
             g->campaign.medicine=2u;
             increase_skill(g);increase_skill(g);break;
         case ST_EVENT_ARTIFACT_PICKUP:g->campaign.artifact=1u;break;
+        case ST_EVENT_JAREK_PICKUP:
+            g->campaign_extra.jarek=1u;
+            g->campaign_extra.jarek_location=ST_EVENT_NO_LOCATION;break;
+        case ST_EVENT_JAREK_DELIVERY:
+            g->campaign_extra.jarek=2u;st_crew_refresh(g);break;
+        case ST_EVENT_INVASION_WARNING:
+            g->campaign_extra.invasion=1u;
+            g->campaign_extra.invasion_location=ST_EVENT_NO_LOCATION;break;
+        case ST_EVENT_INVASION_RESCUED:g->campaign_extra.invasion=ST_INVASION_REWARD;break;
+        case ST_EVENT_INVASION_FAILED:g->campaign_extra.invasion=ST_INVASION_ACKNOWLEDGED;break;
+        case ST_EVENT_COMPACTOR:
+            g->gadget[slot]=ST_GADGET_FUEL_COMPACTOR;
+            g->fuel=st_game_fuel_tanks(g);
+            g->campaign_extra.invasion=ST_INVASION_COMPLETE;break;
         case ST_EVENT_ARTIFACT_DELIVERY:
             g->campaign.artifact=0u;
             if(g->credits>ST_MAX_CREDITS-ST_EVENT_ARTIFACT_REWARD)g->credits=ST_MAX_CREDITS;
@@ -171,4 +259,5 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
 void st_campaign_lost_cargo(STGame *g) ST_GAME_BANKED {
     if(g->campaign.medicine==1u)g->campaign.medicine=0u;
     g->campaign.artifact=0u;
+    if(g->campaign_extra.jarek==1u)g->campaign_extra.jarek=0u;
 }
