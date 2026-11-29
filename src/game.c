@@ -12,6 +12,7 @@
 #include "campaign.h"
 #include "cargo_quests.h"
 #include "boss_quests.h"
+#include "experiment.h"
 #include "mercenary.h"
 #include <string.h>
 
@@ -158,6 +159,7 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
     st_campaign_lottery_init(g);
     st_boss_init(g);
     st_scarab_init(g);
+    st_experiment_init(g);
     return 1;
 }
 uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
@@ -247,18 +249,19 @@ uint32_t st_game_repay(STGame *g,uint32_t requested) ST_GAME_BANKED {
 uint32_t st_game_next_service_cost(const STGame *g) ST_GAME_BANKED {
     return st_crew_wages(g)+st_recovery_premium(g);
 }
-uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
-    uint8_t wormhole,dist,bank_status,slot;
+static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump){
+    uint8_t wormhole,dist,bank_status,slot,requested=destination;
     STBank bank;
     uint32_t fee,services;
     uint16_t wages;
     int32_t ship_value;
     if(g->game_over || destination>=ST_SYSTEMS || destination==g->current)return ST_TRAVEL_INVALID;
+    if(jump && g->experiment_status!=ST_EX_READY)return ST_TRAVEL_INVALID;
     if(g->wild.status==1u && !st_campaign_wild_armed(g))return ST_TRAVEL_WILD_UNARMED;
     wormhole=st_is_wormhole_route(&g->galaxy,g->current,destination);
     dist=st_travel_distance(&g->galaxy.systems[g->current],
                               &g->galaxy.systems[destination]);
-    if(!wormhole){
+    if(!wormhole && !jump){
         if(dist>st_game_fuel_tanks(g))return ST_TRAVEL_TOO_FAR;
         if(dist>g->fuel)return ST_TRAVEL_NO_FUEL;
     }
@@ -271,17 +274,26 @@ uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
     bank_status=st_bank_charge_travel(&bank,ship_value,wages,fee);
     if(bank_status==ST_BANK_NOT_ALLOWED)return ST_TRAVEL_DEBT_LIMIT;
     if(bank_status!=ST_BANK_OK)return ST_TRAVEL_NO_FUNDS;
-    g->credits=bank.credits;g->debt=bank.debt;
-    g->services.no_claim=bank.no_claim;
-    if(services>UINT32_MAX-g->services.fees_paid)g->services.fees_paid=UINT32_MAX;
-    else g->services.fees_paid+=services;
-    if(!wormhole)g->fuel-=dist;
+    g->news_paid=0u;g->experiment_news=0u;
     g->galaxy.systems[g->current].countdown=(uint8_t)(3u+g->difficulty);
-    ++g->days;
-    g->news_paid=0u;
-    st_campaign_advance(g);
+    if(!jump){
+        g->credits=bank.credits;g->debt=bank.debt;
+        g->services.no_claim=bank.no_claim;
+        if(services>UINT32_MAX-g->services.fees_paid)g->services.fees_paid=UINT32_MAX;
+        else g->services.fees_paid+=services;
+        if(!wormhole)g->fuel-=dist;
+        ++g->days;
+        st_campaign_advance(g);
+        st_experiment_advance(g,1u);
+    }else{
+        /* Same original debt/service preflight, but no actual day, fuel,
+         * tax, interest, wages or insurance charge. Consume only on success. */
+        g->experiment_status=ST_EX_USED;
+        g->experiment_news=ST_EX_NEWS_JUMP;
+    }
     st_boss_advance(g);
-    st_cargo_quests_depart(g);
+    st_cargo_quests_depart_elapsed(g,(uint8_t)!jump);
+    destination=st_experiment_redirect(g,destination);
     /* Traveler.c: good standing fades toward clean every third day;
      * criminal standing improves on the original difficulty cadence.
      * Quotes are regenerated for the destination below. */
@@ -296,6 +308,8 @@ uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
     g->current=destination;
     st_advance_worlds(&g->galaxy,g->difficulty);
     st_game_quotes(g);
-    st_game_begin_encounter_route_via(g,wormhole);
+    st_game_begin_encounter_route_via(g,(uint8_t)((wormhole || jump) && destination==requested));
     return ST_TRADE_OK;
 }
+uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {return travel(g,destination,0u);}
+uint8_t st_game_singularity(STGame *g,uint8_t destination) ST_GAME_BANKED {return travel(g,destination,1u);}

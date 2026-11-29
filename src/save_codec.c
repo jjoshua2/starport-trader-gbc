@@ -10,6 +10,7 @@
 #include "crew.h"
 #include "campaign.h"
 #include "boss_quests.h"
+#include "experiment.h"
 #include "mercenary.h"
 #include "cargo_quests.h"
 #include <stdint.h>
@@ -111,9 +112,13 @@ static uint16_t profile_checksum(const volatile uint8_t *ram,uint8_t index,uint1
         src=ram+ST_SAVE_BOSS_OFFSET+index*ST_SAVE_BOSS_BYTES;
         for(i=0u;i<ST_SAVE_BOSS_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
-    if(version>=ST_SAVE_VERSION){
+    if(version>=ST_SAVE_SCARAB_VERSION){
         src=ram+ST_SAVE_SCARAB_OFFSET+index*ST_SAVE_SCARAB_BYTES;
         for(i=0u;i<ST_SAVE_SCARAB_BYTES;i++)crc=crc_byte(crc,src[i]);
+    }
+    if(version>=ST_SAVE_VERSION){
+        src=ram+ST_SAVE_EXPERIMENT_OFFSET+index*ST_SAVE_EXPERIMENT_BYTES;
+        for(i=0u;i<ST_SAVE_EXPERIMENT_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
     return crc;
 }
@@ -207,10 +212,15 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
         g->monster_status=boss[2];g->dragonfly_status=boss[3];
         g->monster_hull_bytes[0]=boss[4];g->monster_hull_bytes[1]=boss[5];
     }else st_boss_init(g);
-    if(version>=ST_SAVE_VERSION){
+    if(version>=ST_SAVE_SCARAB_VERSION){
         const volatile uint8_t *scarab=ram+ST_SAVE_SCARAB_OFFSET+index*ST_SAVE_SCARAB_BYTES;
         g->scarab_offer=scarab[0];g->scarab_exit=scarab[1];g->scarab_status=scarab[2];
     }else st_scarab_init(g);
+    if(version>=ST_SAVE_VERSION){
+        const volatile uint8_t *experiment=ram+ST_SAVE_EXPERIMENT_OFFSET+index*ST_SAVE_EXPERIMENT_BYTES;
+        g->experiment_offer=experiment[0];g->experiment_status=experiment[1];
+        g->rip_probability=experiment[2];g->experiment_news=experiment[3];
+    }else st_experiment_init(g);
     if(g->criminal_quote_bits>>ST_GOODS)return 0;
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
@@ -223,7 +233,7 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
            g->commander_trader+g->commander_engineer!=20u) ||
         (version>=ST_SAVE_CAMPAIGN_VERSION && (uint16_t)g->commander_pilot+g->commander_fighter+
            g->commander_trader+g->commander_engineer<20)) ||
-       !st_boss_valid(g) || !st_scarab_valid(g) || !st_campaign_valid(g) || !st_campaign_wild_valid(g) || !st_cargo_quests_valid(g) || g->news_paid>1u ||
+       !st_boss_valid(g) || !st_scarab_valid(g) || !st_experiment_valid(g) || !st_campaign_valid(g) || !st_campaign_wild_valid(g) || !st_cargo_quests_valid(g) || g->news_paid>1u ||
        !st_crew_valid(g) ||
        g->trader_skill!=st_game_effective_skill(g,ST_SKILL_TRADER) ||
        g->services.escape_pod>1u || g->services.insurance>g->services.escape_pod ||
@@ -327,6 +337,9 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
      boss[4]=g->monster_hull_bytes[0];boss[5]=g->monster_hull_bytes[1];}
     {volatile uint8_t *scarab=ram+ST_SAVE_SCARAB_OFFSET+next*ST_SAVE_SCARAB_BYTES;
      scarab[0]=g->scarab_offer;scarab[1]=g->scarab_exit;scarab[2]=g->scarab_status;}
+    {volatile uint8_t *experiment=ram+ST_SAVE_EXPERIMENT_OFFSET+next*ST_SAVE_EXPERIMENT_BYTES;
+     experiment[0]=g->experiment_offer;experiment[1]=g->experiment_status;
+     experiment[2]=g->rip_probability;experiment[3]=g->experiment_news;}
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_CORE_BYTES);
     write32(slot,8u,last+1u);

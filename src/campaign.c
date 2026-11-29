@@ -9,6 +9,7 @@
 #include "crew.h"
 #include "cargo_quests.h"
 #include "boss_quests.h"
+#include "experiment.h"
 #include "bank_rules.h"
 #include "mercenary.h"
 #include <string.h>
@@ -196,6 +197,8 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
     days=(uint32_t)g->days+prison;g->days=(uint16_t)(days>65535UL?65535UL:days);
     /* Other original timed quests advance while imprisoned. */
     for(i=0u;i<7u;i++)st_campaign_advance(g);
+    g->experiment_news=0u;
+    st_experiment_advance(g,(uint16_t)(prison>65535UL?65535UL:prison));
     if(refresh_market && g->campaign_extra.invasion==ST_INVASION_FAILED)st_game_quotes(g);
     bank.credits=g->credits;bank.debt=g->debt;
     (void)st_bank_repay(&bank,bank.credits);
@@ -287,7 +290,7 @@ uint8_t st_campaign_open_quests(const STGame *g) ST_GAME_BANKED {
         ((g->campaign_extra.invasion>=1u && g->campaign_extra.invasion<7u) ||
          g->campaign_extra.invasion==ST_INVASION_REWARD)+(g->wild.status==1u)+
         (st_reactor_active(g) || g->cargo_quests.reactor==ST_REACTOR_REWARD)+
-        (st_tribbles(g)!=0u)+st_boss_open_quests(g));
+        (st_tribbles(g)!=0u)+st_boss_open_quests(g)+st_experiment_open(g));
 }
 uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED {
     uint8_t i;
@@ -307,6 +310,8 @@ uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED {
     }
     if(g->current==g->lottery_location && g->difficulty<2u)return ST_EVENT_LOTTERY;
     i=st_boss_event(g);
+    if(i)return i;
+    i=st_experiment_event(g);
     if(i)return i;
     if(g->current==g->campaign_extra.jarek_location && !g->campaign_extra.jarek && g->police_score>=-5 && st_campaign_open_quests(g)<=3u)
         return ST_EVENT_JAREK_PICKUP;
@@ -347,6 +352,7 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
         g->lottery_location=ST_EVENT_NO_LOCATION;
         return ST_TRADE_OK;
     }
+    if(event>=ST_EVENT_EXPERIMENT_OFFER)return st_experiment_accept(g,event);
     if(event>=ST_EVENT_MONSTER_OFFER)return st_boss_accept(g,event);
     if(event>=ST_EVENT_REACTOR_PICKUP)return st_cargo_quest_accept(g,event);
     switch(event){
@@ -439,7 +445,7 @@ static void restore_medicine_offer(STGame *g){
         if(occupied(g,w) || w==g->campaign_extra.jarek_location ||
            w==g->campaign_extra.invasion_location || w==g->wild.location ||
            w==g->lottery_location || w==g->monster_offer || w==g->dragonfly_offer ||
-           w==g->scarab_offer || w==g->scarab_exit)continue;
+           w==g->scarab_offer || w==g->scarab_exit || w==g->experiment_offer)continue;
         for(i=0u;i<ST_CARGO_QUEST_LOCATIONS;i++)
             if(g->cargo_quests.locations[i]==w)break;
         if(i<ST_CARGO_QUEST_LOCATIONS)continue;
