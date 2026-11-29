@@ -338,10 +338,13 @@ static void step_with_gadgets(STGame *g,uint8_t action,STEncounterTurn *turn){
     /* Original attack button: unarmed traders flee immediately. Armed
      * traders reconsider their posture against the player's reputation. */
     if(action==ST_ENC_ACTION_ATTACK && g->encounter.kind==ST_ENC_TRADER &&
-       !session->opponent_fleeing &&
-       (!st_enc_total_weapons(session->opponent.ship.weapon,-1,-1) ||
-        st_random(&g->galaxy,1500u)<=(uint32_t)g->reputation*10UL/(1u+session->opponent.ship.ship_type)))
-        session->opponent_fleeing=1u;
+       session->phase==ST_ENC_ACTIVE){
+        st_enc_session_note_attack(session);
+        if(!session->opponent_fleeing &&
+           (!st_enc_total_weapons(session->opponent.ship.weapon,-1,-1) ||
+            st_random(&g->galaxy,1500u)<=(uint32_t)g->reputation*10UL/(1u+session->opponent.ship.ship_type)))
+            session->opponent_fleeing=1u;
+    }
     st_enc_session_step_reactor(session,action,turn,groll,g,st_reactor_active(g));
     if(!turn->accepted){
         session->player.pilot=pilot;

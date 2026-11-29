@@ -57,6 +57,8 @@ uint8_t st_enc_session_civilian(STEncounterSession *session,uint16_t reputation,
  * round (not the catalog hull) controls retreat and surrender. */
 void st_enc_session_react(STEncounterSession *session,uint16_t player_before,
     uint16_t opponent_before,STEncounterRoll roll,void *rng) ST_SESSION_BANKED;
+/* Apply source attack-event penalties before a trader changes posture. */
+void st_enc_session_note_attack(STEncounterSession *session) ST_SESSION_BANKED;
 /* Runtime quest flag keeps the persistent encounter ABI unchanged. */
 void st_enc_session_step_reactor(STEncounterSession *session,uint8_t action,
     STEncounterTurn *out,STEncounterRoll roll,void *rng,uint8_t reactor_active) ST_SESSION_BANKED;

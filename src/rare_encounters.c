@@ -194,13 +194,11 @@ uint8_t st_rare_action(STGame *g,uint8_t action) ST_GAME_BANKED {
             g->cost_basis[ST_GOOD_BLASTERS]=g->cost_basis[ST_GOOD_CRYSTALS]=0u;
             (void)st_game_encounter_next(g);return ST_ENC_OUTCOME_SEIZED;
         }
-        if(action==ST_ENC_ACTION_ATTACK || action==ST_ENC_ACTION_FLEE){
+        if(action==ST_ENC_ACTION_ATTACK)return ST_RARE_CONTINUE; /* Police session applies the attack penalty. */
+        if(action==ST_ENC_ACTION_FLEE){
             if(!e->session.hostile){
                 score=g->police_score;
-                if(action==ST_ENC_ACTION_ATTACK){
-                    if(score> -10)score=-10;
-                    score=score<INT16_MIN+3?INT16_MIN:(int16_t)(score-3);
-                }else score=score>=-10?-10:score<INT16_MIN+3?INT16_MIN:(int16_t)(score-3);
+                score=score>=-10?-10:score<INT16_MIN+3?INT16_MIN:(int16_t)(score-3);
                 e->session.police_record=score;e->session.hostile=1u;e->session.provoked=1u;
             }
             return ST_RARE_CONTINUE;

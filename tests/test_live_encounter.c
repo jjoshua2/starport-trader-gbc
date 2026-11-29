@@ -308,9 +308,8 @@ static void test_trader_flight(void){
      }
      assert(seed<=512u);
     }
-    assert(s->hostile && s->opponent_fleeing && g.police_score< -5);
-    assert(g.sell_price[ST_GOOD_WATER]==(uint32_t)sell*90u/100u);
-    sell=g.sell_price[ST_GOOD_WATER];
+    assert(s->hostile && s->opponent_fleeing && g.police_score==-5);
+    assert(g.sell_price[ST_GOOD_WATER]==sell);
     assert(g.encounter.active && g.hull==s->player.max_hull);
     assert(!st_game_encounter_boarding_yield(&g));
     s->opponent.ship.hull=65u;s->opponent_surrendered=1u;
@@ -321,7 +320,7 @@ static void test_trader_flight(void){
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_ADVANCED);
     assert(!g.encounter.active && g.cargo[ST_GOOD_FURS]==1u);
     assert(g.police_score==record-2 && g.credits==1000u && !g.reputation);
-    assert(g.sell_price[ST_GOOD_WATER]==sell); /* Already criminal: no second deduction. */
+    assert(g.sell_price[ST_GOOD_WATER]==(uint32_t)sell*90u/100u); /* Plunder crosses the criminal threshold. */
 }
 static void test_mantis(void){
     uint8_t d,i;
