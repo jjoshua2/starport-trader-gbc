@@ -1,5 +1,6 @@
 /* Live travel encounter integration tests; SPDX-License-Identifier: GPL-2.0-or-later */
 #include "game.h"
+#include "campaign.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -223,6 +224,55 @@ static void test_trader_flight(void){
     assert(g.police_score==record-2 && g.credits==1000u && !g.reputation);
     assert(g.sell_price[ST_GOOD_WATER]==sell); /* Already criminal: no second deduction. */
 }
+static void test_mantis(void){
+    uint8_t d,i;
+    uint16_t seed;
+    for(d=0u;d<5u;d++){
+        uint8_t found=0u;
+        for(seed=1u;seed<32u && !found;seed++){
+            assert(st_game_new(&g,seed,d));
+            g.current=ST_EVENT_GEMULON;
+            g.campaign_extra.invasion=ST_INVASION_FAILED;
+            st_game_begin_encounter_route(&g);
+            found=g.encounter.active;
+        }
+        assert(found && g.encounter.kind==ST_ENC_MANTIS);
+        assert(g.encounter.session.hostile);
+        assert(g.encounter.session.opponent.ship.ship_type==ST_SHIP_MANTIS);
+        assert(g.encounter.session.opponent.ship.hull==300u);
+        for(i=0u;i<ST_GOODS;i++)assert(!g.encounter.session.opponent.cargo[i]);
+        g.encounter.ticks_left=0u;
+        assert(st_game_encounter_action(&g,ST_ENC_ACTION_GIVE_ARTIFACT)==ST_ENC_OUTCOME_INVALID);
+        assert(st_game_encounter_action(&g,ST_ENC_ACTION_SURRENDER)==ST_ENC_OUTCOME_INVALID);
+        assert(st_game_encounter_action(&g,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_INVALID);
+        g.campaign.artifact=1u;
+        g.cargo[ST_GOOD_FURS]=2u;
+        g.cost_basis[ST_GOOD_FURS]=420u;
+        assert(st_game_encounter_action(&g,ST_ENC_ACTION_GIVE_ARTIFACT)==ST_ENC_OUTCOME_ARTIFACT_LOST);
+        assert(!g.encounter.active && !g.campaign.artifact);
+        assert(g.cargo[ST_GOOD_FURS]==2u && g.cost_basis[ST_GOOD_FURS]==420u);
+        assert(g.credits==1000u && !g.police_score);
+    }
+    /* A destroyed Mantis awards reputation, not a pirate bounty or police score. */
+    prepare_contact(ST_ENC_MANTIS,0u);
+    g.encounter.session.hostile=1u;
+    g.encounter.session.opponent.ship.ship_type=ST_SHIP_MANTIS;
+    g.encounter.session.opponent.ship.hull=1u;
+    g.encounter.session.opponent.ship.max_hull=300u;
+    memset(g.encounter.session.opponent.ship.weapon,-1,sizeof(g.encounter.session.opponent.ship.weapon));
+    memset(g.encounter.session.opponent.ship.shield,-1,sizeof(g.encounter.session.opponent.ship.shield));
+    g.encounter.session.player.hull=g.hull;
+    g.encounter.session.player.max_hull=g.hull;
+    g.encounter.session.player.fighter=10u;
+    g.encounter.session.player.engineer=10u;
+    g.encounter.session.player.pilot=10u;
+    memset(g.encounter.session.player.weapon,-1,sizeof(g.encounter.session.player.weapon));
+    memset(g.encounter.session.player.shield,-1,sizeof(g.encounter.session.player.shield));
+    g.encounter.session.player.weapon[0]=0;
+    for(i=0u;i<100u && g.encounter.active;i++)
+        (void)st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK);
+    assert(!g.encounter.active && g.reputation==7u && g.credits==1000u && !g.police_score);
+}
 int main(void){
     uint16_t contacts=0;
     uint8_t seed;
@@ -304,6 +354,7 @@ int main(void){
         assert(!g.encounter.active && !g.game_over);
         assert(g.credits>prior && g.reputation>0u && g.police_score>0);
     }
+    test_mantis();
     test_patrol();
     test_pirate_surrender();
     test_orbital_price();

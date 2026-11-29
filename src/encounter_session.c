@@ -33,7 +33,7 @@ uint8_t st_enc_session_start(STEncounterSession *session,
     session->phase=ST_ENC_ACTIVE;
     session->difficulty=params->difficulty;
     session->police_record=params->police_record;
-    session->hostile=params->kind==ST_ENC_PIRATE;
+    session->hostile=params->kind==ST_ENC_PIRATE || params->kind==ST_ENC_MANTIS;
     return 1;
 }
 void st_enc_session_step_reactor(STEncounterSession *s,uint8_t action,STEncounterTurn *out,

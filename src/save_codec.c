@@ -204,7 +204,10 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
        g->encounter.active>1u || (g->game_over && g->encounter.active) ||
        g->encounter.ticks_left>ST_ROUTE_ROLLS ||
        (g->encounter.active && (g->encounter.kind<ST_ENC_PIRATE ||
-                                g->encounter.kind>ST_ENC_TRADER ||
+                                g->encounter.kind>ST_ENC_MANTIS ||
+                                (g->encounter.kind==ST_ENC_MANTIS &&
+                                 (g->encounter.session.opponent.kind!=ST_ENC_MANTIS ||
+                                  g->encounter.session.opponent.ship.ship_type!=ST_SHIP_MANTIS)) ||
                                 g->encounter.session.opponent.ship.ship_type>=ST_SHIPS)) ||
        g->credits>ST_MAX_CREDITS || g->debt>ST_MAX_CREDITS ||
        st_game_hold(g)>st_game_cargo_bays(g))return 0;

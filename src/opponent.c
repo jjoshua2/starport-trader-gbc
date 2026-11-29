@@ -79,7 +79,7 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
     const STShipType *type_def;
     uint16_t bays,stock_total;
     if(!out || !p || !roll || p->difficulty>4u || p->politics>=ST_POLITICS ||
-       p->kind<ST_ENC_PIRATE || p->kind>ST_ENC_TRADER)return 0;
+       p->kind<ST_ENC_PIRATE || p->kind>ST_ENC_MANTIS)return 0;
 
     memset(out,0,sizeof(*out));
     for(i=0;i<ST_SLOTS;i++){
@@ -98,6 +98,7 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
         else if(p->police_record < -70 || p->wild_aboard)choose_tries=5;
     }
     choose_tries+=(int32_t)p->difficulty-2;
+    if(p->kind==ST_ENC_MANTIS)choose_tries=1+p->difficulty;
     if(choose_tries<1)choose_tries=1;
     if(choose_tries>2000)choose_tries=2000; /* bounded long-run safety */
     for(t=0;t<(uint16_t)choose_tries;t++){
@@ -105,15 +106,17 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
         while(!found){
             if(++rejections>30000u)return 0; /* reject impossible options */
             selected=select_ship(roll,rng);
-            if(permitted_ship(selected,p,bonus))found=1;
+            if(p->kind==ST_ENC_MANTIS || permitted_ship(selected,p,bonus))found=1;
         }
         if(selected>type)type=selected;
     }
+    if(p->kind==ST_ENC_MANTIS)type=ST_SHIP_MANTIS;
     out->ship.ship_type=type;
     type_def=&st_shiptypes[type];
     out->ship.ship_size=type_def->size;
     out->ship.max_hull=type_def->hull_strength;
     gear_tries=(int32_t)(p->player_worth/150000UL)+(int32_t)p->difficulty-2;
+    if(p->kind==ST_ENC_MANTIS)gear_tries=1+p->difficulty;
     if(gear_tries<1)gear_tries=1;
     if(gear_tries>2000)gear_tries=2000;
 
@@ -141,7 +144,7 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
     bays=type_def->cargo_bays;
     for(i=0;i<ST_SLOTS;i++)if(out->gadget[i]==ST_GADGET_EXTRA_BAYS)bays+=5u;
     stock_total=0;
-    if(bays>5u){
+    if(bays>5u && p->kind!=ST_ENC_MANTIS){
         if(p->difficulty>=2u){
             stock_total=(uint16_t)(3u+rnd(roll,rng,(uint16_t)(bays-5u)));
             if(stock_total>15u)stock_total=15u;
@@ -220,6 +223,8 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
         }
         out->ship.hull=hmax;
     }
+
+    if(p->kind==ST_ENC_MANTIS)out->ship.hull=type_def->hull_strength;
 
     /* Original assigns 1..10 skill stats to temporary opponent pilot;
      * further random mercenaries need the persistent original crew table.
