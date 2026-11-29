@@ -7,6 +7,7 @@
 #include "campaign.h"
 #include "boss_quests.h"
 #include "experiment.h"
+#include "rare_encounters.h"
 #include "cargo_quests.h"
 #include "career_route.h"
 #include "crew.h"
@@ -123,6 +124,18 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.current=ST_BOSS_BARATAS;
         game.dragonfly_offer=ST_EVENT_NO_LOCATION;
         game.dragonfly_status=1u;st_game_quotes(&game);
+    } else if (!strcmp(type,"--campaign-tonic") || !strcmp(type,"--campaign-ahab") || !strcmp(type,"--campaign-marie")){
+        STEncounterSession *s=&game.encounter.session;
+        uint8_t kind=!strcmp(type,"--campaign-tonic")?ST_ENC_BOTTLE_GOOD:
+                     !strcmp(type,"--campaign-ahab")?ST_ENC_AHAB:ST_ENC_MARIE;
+        game.days=11u;game.ship_type=9u;game.hull=200u;game.fuel=14u;
+        game.shield[0]=1;game.shield_strength[0]=200u;
+        game.rare_seen=(uint8_t)(1u<<(kind-ST_ENC_MARIE));
+        game.encounter.active=1u;game.encounter.kind=kind;
+        s->opponent.kind=kind;s->opponent.ship.ship_type=kind==ST_ENC_BOTTLE_GOOD?14u:9u;
+        s->opponent.ship.hull=s->opponent.ship.max_hull=kind==ST_ENC_BOTTLE_GOOD?10u:200u;
+        s->player.hull=s->player.max_hull=game.hull;s->player.ship_type=game.ship_type;
+        if(kind==ST_ENC_MARIE)s->opponent.cargo[ST_GOOD_CRYSTALS]=5u;
     } else if (!strcmp(type, "--campaign-experiment") || !strcmp(type, "--campaign-experiment-reward")) {
         uint32_t seed;
         for(seed=1u;seed<=128u;seed++){

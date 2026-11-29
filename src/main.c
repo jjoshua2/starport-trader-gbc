@@ -28,6 +28,7 @@
 #include "campaign_ui.h"
 #include "cargo_quests.h"
 #include "experiment.h"
+#include "rare_ui.h"
 #include "news_ui.h"
 #include "mercenary_ui.h"
 
@@ -53,10 +54,11 @@ static uint8_t restart_origin;
 static uint8_t arrival_frames;
 static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
-static uint8_t enc_choice=0u,enc_good=0u;
+static uint8_t enc_choice=0u,enc_good=0u,rare_confirm=0u;
 static const char *const enc_action_names[]={
     "PASS","FLEE","ATTACK","ALLOW INSPECTION","OFFER BRIBE","SURRENDER CARGO","BUY CARGO","SELL CARGO",
-    "SALVAGE HOLD","BOARD FOR CARGO","SURRENDER TO LAW","GIVE ARTIFACT","JETTISON CARGO"
+    "SALVAGE HOLD","BOARD FOR CARGO","SURRENDER TO LAW","GIVE ARTIFACT","JETTISON CARGO",
+    "MEET CAPTAIN","DRINK TONIC","TAKE ONE CRYSTAL"
 };
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
@@ -209,6 +211,8 @@ static const char *encounter_notice(void){
     case ST_ENC_OUTCOME_ARTIFACT_LOST:return "Artifact lost";
     case ST_ENC_OUTCOME_JETTISONED:return "Cargo jettisoned";
     case ST_ENC_OUTCOME_LITTERING:return "Caught littering";
+    case ST_ENC_OUTCOME_TRAINED:return "Training complete";
+    case ST_ENC_OUTCOME_TONIC:return "Skills changed";
     case ST_ENC_OUTCOME_BOARDED:return "Boarding complete";
     case ST_ENC_OUTCOME_ESCAPED:return "Escaped";
     case ST_ENC_OUTCOME_WON:return "Opponent defeated";
@@ -290,7 +294,8 @@ static void draw(void){
         if(game.encounter.kind==ST_ENC_PIRATE)printf("PIRATE SHIP");
         else if(game.encounter.kind==ST_ENC_POLICE)printf("POLICE PATROL");
         else if(game.encounter.kind==ST_ENC_MANTIS)printf("ALIEN MANTIS");
-        else if(game.encounter.kind>=ST_ENC_MONSTER)printf("QUEST ENCOUNTER");
+        else if(game.encounter.kind>=ST_ENC_MONSTER && game.encounter.kind<ST_ENC_MARIE)printf("QUEST ENCOUNTER");
+        else if(game.encounter.kind>=ST_ENC_MARIE){}
         else printf("TRADING VESSEL");
         gotoxy(0,5);
         for(i=0;i<11u && st_shiptypes[enc->opponent.ship.ship_type].name[i];++i)
@@ -316,7 +321,9 @@ static void draw(void){
             printf("%s",enc->opponent_fleeing ? "Opponent fleeing" :
                           (enc->hostile ? "Hostile contact" : "Contact is neutral"));
         }
-        if(notice){gotoxy(0,12);printf("%s",notice);}
+        if(game.encounter.kind>=ST_ENC_MARIE)st_draw_rare_contact(&game,action);
+        if(rare_confirm){gotoxy(0,12);printf("A ATTACK? B CANCEL");}
+        else if(notice){gotoxy(0,12);printf("%s",notice);}
         for(i=0;i<count;i++){
             gotoxy(0,(uint8_t)(13u+i));printf("%c %s",i==enc_choice?'>':' ',enc_action_names[actions[i]]);
         }
@@ -526,7 +533,7 @@ static void start_new(void){
     if(st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
           setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
-        enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
+        rare_confirm=0u;enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         jump_mode=0u;target=game.current;choose_target(1);
         page=PAGE_HUB;
         st_sram_save(&game);
@@ -630,6 +637,8 @@ static void press(uint8_t key){
             st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
             draw();return;
         }
+        if(rare_confirm && (key & J_B)){rare_confirm=0u;draw();return;}
+        if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT))rare_confirm=0u;
         count=st_game_encounter_options(&game,actions,&enc_good);
         if(enc_choice>=count)enc_choice=0u;
         if(key & J_UP)enc_choice=enc_choice ? enc_choice-1u : count-1u;
@@ -641,6 +650,10 @@ static void press(uint8_t key){
         if(key & (J_A|J_B|J_SELECT)){
             if(key & J_B)act=game.encounter.session.phase==ST_ENC_WON ? ST_ENC_ACTION_IGNORE : ST_ENC_ACTION_FLEE;
             else if(key & J_SELECT)act=ST_ENC_ACTION_ATTACK;
+            if(act==ST_ENC_ACTION_ATTACK && game.encounter.kind>=ST_ENC_AHAB && game.encounter.kind<=ST_ENC_HUIE && !game.encounter.session.hostile && !rare_confirm){
+                rare_confirm=1u;enc_choice=2u;draw();return;
+            }
+            rare_confirm=0u;
             if(act==ST_ENC_ACTION_JETTISON && st_game_encounter_select_good(&game,act,1u,0u,&enc_good)){
                 dumping=2u;good=enc_good;quantity=1u;page=PAGE_TRADE;
                 draw();return;

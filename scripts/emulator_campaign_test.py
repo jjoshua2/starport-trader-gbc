@@ -367,6 +367,34 @@ def check_experiment(build_rom, planner, out):
         assert "SEL: SINGULARITY" not in screen_lines(emulator)
         emulator.stop()
 
+def check_rare(build_rom, planner, out):
+    with TemporaryDirectory(prefix="starport-rare-") as temp:
+        for name, title, action in (
+            ("tonic", "MARMOSET'S TONIC", "DRINK TONIC"),
+            ("ahab", "CAPTAIN AHAB", "MEET CAPTAIN"),
+            ("marie", "MARIE CELESTE", "TAKE ONE CRYSTAL"),
+        ):
+            rom = fixture(build_rom, planner, temp, name)
+            emulator = boot(rom)
+            press(emulator, "a", settle=1200)
+            rows = screen_lines(emulator)
+            assert title in rows and any(action in row for row in rows), rows
+            press(emulator, "down")
+            if name == "ahab":
+                emulator.screen.image.save(out / "campaign-ahab.png")
+            press(emulator, "a", settle=1200)
+            if name == "marie":
+                assert any("Alien Crystals: 4" in row for row in screen_lines(emulator))
+                press(emulator, "a", settle=1200)  # PASS (selection resets after loot)
+                assert "CUSTOMS POLICE" in screen_lines(emulator)
+                press(emulator, "a", settle=1200)  # surrender
+            assert "SPACE ENCOUNTER" not in screen_lines(emulator), screen_lines(emulator)
+            emulator.stop()
+            emulator = boot(rom)
+            press(emulator, "a", settle=1200)
+            assert "SPACE ENCOUNTER" not in screen_lines(emulator)
+            emulator.stop()
+
 def main(build_rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -450,6 +478,7 @@ def main(build_rom, planner):
     check_lottery(build_rom, planner)
     check_scarab(build_rom, planner, out)
     check_experiment(build_rom, planner, out)
+    check_rare(build_rom, planner, out)
     check_boss_quests(build_rom, planner, out)
     print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")
 

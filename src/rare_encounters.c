@@ -161,6 +161,7 @@ static uint8_t train(STGame *g,uint8_t kind){
 uint8_t st_rare_options(const STGame *g,uint8_t actions[4]) ST_GAME_BANKED {
     uint8_t kind=g->encounter.kind,n=0u;
     if(kind==ST_ENC_CUSTOMS){
+        if(g->encounter.session.hostile){actions[0]=ST_ENC_ACTION_ATTACK;actions[1]=ST_ENC_ACTION_FLEE;return 2u;}
         actions[0]=ST_ENC_ACTION_YIELD;actions[1]=ST_ENC_ACTION_FLEE;actions[2]=ST_ENC_ACTION_ATTACK;
         return 3u;
     }
@@ -172,7 +173,7 @@ uint8_t st_rare_options(const STGame *g,uint8_t actions[4]) ST_GAME_BANKED {
     else{
         if(g->encounter.session.opponent.cargo[ST_GOOD_CRYSTALS] &&
            st_game_hold(g)<st_game_cargo_bays(g))actions[n++]=ST_ENC_ACTION_LOOT;
-        if(g->encounter.session.opponent.cargo[ST_GOOD_CRYSTALS] && st_game_hold(g))actions[n++]=ST_ENC_ACTION_JETTISON;
+        if((g->marie_pending || g->encounter.session.opponent.cargo[ST_GOOD_CRYSTALS]) && st_game_hold(g))actions[n++]=ST_ENC_ACTION_JETTISON;
     }
     return n;
 }
@@ -182,7 +183,7 @@ uint8_t st_rare_action(STGame *g,uint8_t action) ST_GAME_BANKED {
     int16_t score;
     if(kind<ST_ENC_MARIE)return ST_RARE_CONTINUE;
     if(kind==ST_ENC_CUSTOMS){
-        if(action==ST_ENC_ACTION_YIELD){
+        if(action==ST_ENC_ACTION_YIELD && !e->session.hostile){
             if(g->wild.status==1u || st_reactor_active(g)){st_campaign_wild_arrest(g);return ST_ENC_OUTCOME_ARRESTED;}
             if(g->police_score> -5)st_game_set_police_score(g,-5);
             g->cargo[ST_GOOD_BLASTERS]=g->cargo[ST_GOOD_CRYSTALS]=0u;

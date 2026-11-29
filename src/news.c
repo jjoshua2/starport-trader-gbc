@@ -73,6 +73,10 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
         if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,3u))return 1u;
         shown=1u;
     }
+    for(i=0u;i<6u;i++)if(g->rare_news&(1u<<i)){
+        if(emit(&index,out,g->current,ST_NEWS_CAPTAIN,i))return 1u;
+        shown=1u;
+    }
     kind=g->galaxy.systems[g->current].market.status;
     if(kind && kind<=7u){
         if(emit(&index,out,g->current,kind,0u))return 1u;

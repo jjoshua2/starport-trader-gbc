@@ -219,7 +219,7 @@ uint8_t st_game_encounter_can_jettison(const STGame *g) ST_ENC_GAME_BANKED {
     return g && !g->game_over && g->encounter.active &&
            st_game_hold(g) &&
            ((g->encounter.session.phase==ST_ENC_WON && recoverable_wreck(g)) ||
-            (g->encounter.kind==ST_ENC_MARIE && g->encounter.session.opponent.cargo[ST_GOOD_CRYSTALS]));
+            (g->encounter.kind==ST_ENC_MARIE && (g->marie_pending || g->encounter.session.opponent.cargo[ST_GOOD_CRYSTALS])));
 }
 uint8_t st_game_encounter_jettison(STGame *g,uint8_t good,uint16_t amount) ST_ENC_GAME_BANKED {
     uint16_t old;
