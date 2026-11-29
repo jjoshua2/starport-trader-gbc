@@ -1,0 +1,105 @@
+/* Space Trader 1.2.2 Src/Traveler.c, Skill.c, SystemInfoEvent.c.
+ * Original copyright (C) 2000-2005 Pieter Spronck, GPL-2.0-or-later.
+ * Unique home worlds, triangular 1..10 skills, highest skill per role,
+ * and daily wages of three times the four-skill sum.
+ * Port placement uses a separate seeded stream to preserve market/encounter
+ * RNG parity with earlier Starport saves; Palm seed identity is not claimed.
+ */
+#ifdef __SDCC
+#pragma bank 13
+#endif
+#include "mercenary.h"
+#include "crew.h"
+#include <string.h>
+
+static uint8_t roll(uint32_t *state,uint8_t bound){
+    uint32_t x=*state;
+    x^=x<<13;x^=x>>17;x^=x<<5;*state=x;
+    return (uint8_t)((uint16_t)x%bound);
+}
+static uint8_t random_skill(uint32_t *state){
+    uint8_t a=roll(state,5u);
+    return (uint8_t)(1u+a+roll(state,6u));
+}
+void st_mercenary_init(STGame *g) ST_GAME_BANKED {
+    uint32_t seed=0x27d4eb2dUL;
+    uint8_t i,j,home,a,b;
+    memset(&g->mercenaries,0,sizeof(g->mercenaries));
+    for(i=0;i<ST_SYSTEMS;i++)
+        seed=(seed^g->galaxy.systems[i].x^((uint32_t)g->galaxy.systems[i].y<<8))*16777619UL;
+    if(!seed)seed=1u;
+    for(i=0;i<ST_MERCENARIES;i++){
+        do{
+            home=roll(&seed,ST_SYSTEMS);
+            for(j=0;j<i;j++)if(g->mercenaries.home[j]==home)break;
+        }while(home==50u || j<i); /* Kravat reserved for Zeethibal. */
+        g->mercenaries.home[i]=home;
+        for(j=0;j<2u;j++){
+            a=random_skill(&seed);b=random_skill(&seed);
+            g->mercenaries.skills[i][j]=(uint8_t)(a|(b<<4));
+        }
+    }
+}
+uint8_t st_mercenary_skill(const STGame *g,uint8_t id,uint8_t skill) ST_GAME_BANKED {
+    uint8_t packed;
+    if(!id || id>ST_MERCENARIES || skill>=4u)return 0u;
+    packed=g->mercenaries.skills[id-1u][skill>>1];
+    return (skill&1u) ? (uint8_t)(packed>>4) : (uint8_t)(packed&15u);
+}
+uint8_t st_mercenary_valid(const STGame *g) ST_GAME_BANKED {
+    uint8_t i,j,k,home,packed,a,b;
+    for(i=0;i<ST_MERCENARIES;i++){
+        home=g->mercenaries.home[i];
+        if(home>=ST_SYSTEMS || home==50u)return 0u;
+        for(j=0;j<i;j++)if(g->mercenaries.home[j]==home)return 0u;
+        for(k=0;k<2u;k++){
+            packed=g->mercenaries.skills[i][k];a=(uint8_t)(packed&15u);b=(uint8_t)(packed>>4);
+            if(!a || a>10u || !b || b>10u)return 0u;
+        }
+    }
+    a=g->mercenaries.aboard[0];b=g->mercenaries.aboard[1];
+    return a<=ST_MERCENARIES && b<=ST_MERCENARIES && (!b || (a && a!=b));
+}
+uint8_t st_mercenary_count(const STGame *g) ST_GAME_BANKED {
+    return (uint8_t)((g->mercenaries.aboard[0]!=0u)+(g->mercenaries.aboard[1]!=0u));
+}
+uint8_t st_mercenary_offer(const STGame *g) ST_GAME_BANKED {
+    uint8_t id;
+    for(id=1u;id<=ST_MERCENARIES;id++)
+        if(g->mercenaries.home[id-1u]==g->current &&
+           g->mercenaries.aboard[0]!=id && g->mercenaries.aboard[1]!=id)return id;
+    return 0u;
+}
+uint8_t st_mercenary_best(const STGame *g,uint8_t skill,uint8_t base) ST_GAME_BANKED {
+    uint8_t i,v;
+    for(i=0;i<ST_MERC_SLOTS;i++){
+        v=st_mercenary_skill(g,g->mercenaries.aboard[i],skill);
+        if(v>base)base=v;
+    }
+    return base;
+}
+uint8_t st_mercenary_wage(const STGame *g,uint8_t id) ST_GAME_BANKED {
+    uint8_t k,sum=0u;
+    for(k=0;k<4u;k++)sum+=st_mercenary_skill(g,id,k);
+    return (uint8_t)(3u*sum);
+}
+uint8_t st_mercenary_hire(STGame *g,uint8_t id) ST_GAME_BANKED {
+    uint8_t i;
+    if(g->game_over || g->encounter.active || !id || st_mercenary_offer(g)!=id)
+        return ST_TRADE_UNAVAILABLE;
+    if(st_crew_occupied_berths(g)>=st_crew_capacity(g->ship_type))return ST_TRADE_NO_SLOT;
+    for(i=0;i<ST_MERC_SLOTS;i++)if(!g->mercenaries.aboard[i]){
+        g->mercenaries.aboard[i]=id;
+        st_crew_refresh(g);
+        return ST_TRADE_OK;
+    }
+    return ST_TRADE_NO_SLOT;
+}
+uint8_t st_mercenary_dismiss(STGame *g,uint8_t slot) ST_GAME_BANKED {
+    if(g->game_over || g->encounter.active || slot>=ST_MERC_SLOTS)return ST_TRADE_UNAVAILABLE;
+    if(!g->mercenaries.aboard[slot])return ST_TRADE_NONE;
+    if(slot==0u)g->mercenaries.aboard[0]=g->mercenaries.aboard[1];
+    g->mercenaries.aboard[1]=0u;
+    st_crew_refresh(g);
+    return ST_TRADE_OK;
+}

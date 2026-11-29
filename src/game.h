@@ -43,6 +43,17 @@ typedef struct {
     uint8_t jarek_location,invasion_location,jarek,invasion;
 } STCampaignExtra;
 
+/* 29 ordinary named Palm mercenaries; Zeethibal is reserved for Wild's quest.
+ * Store only immutable home worlds and a packed pair of skill bytes per
+ * member, plus the two hired IDs. Zero denotes an empty berth. */
+#define ST_MERCENARIES 29u
+#define ST_MERC_SLOTS 2u
+typedef struct {
+    uint8_t home[ST_MERCENARIES];
+    uint8_t skills[ST_MERCENARIES][2];
+    uint8_t aboard[ST_MERC_SLOTS];
+} STMercenaryRoster;
+
 typedef struct {
     STGalaxy galaxy;
     uint16_t cargo[ST_GOODS];
@@ -66,6 +77,7 @@ typedef struct {
     STCampaign campaign;
     uint8_t news_paid; /* Newspaper purchased during this port visit. */
     STCampaignExtra campaign_extra;
+    STMercenaryRoster mercenaries;
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u

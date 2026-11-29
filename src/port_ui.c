@@ -30,6 +30,7 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0, 5); printf("%s", government->name);
     gotoxy(0, 6); printf("Tech level: %u/%u", (unsigned)market->tech,
                         (unsigned)(ST_TECH_LEVELS - 1u));
+    gotoxy(0, 7); printf("LEFT: CREW ROSTER");
     gotoxy(0, 8); printf("Market: %s", condition);
     gotoxy(0, 9); printf("Goods in stock: %u", (unsigned)stocked);
     gotoxy(0, 11); printf("Police patrols: %u/7", (unsigned)government->police);
