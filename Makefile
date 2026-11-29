@@ -6,7 +6,7 @@ LCC = $(GBDK_HOME)/bin/lcc
 ROM = build/starport-trader-preview.gbc
 GAME_SOURCES = src/original_market.c src/galaxy.c src/game.c src/bank_rules.c \
     src/encounter_game.c src/encounter_rules.c src/opponent.c src/encounter_session.c \
-    src/ship_catalog.c src/shipyard.c src/crew.c src/recovery.c
+    src/ship_catalog.c src/shipyard.c src/crew.c src/recovery.c src/campaign.c src/news.c
 PROFILE_SOURCES = $(GAME_SOURCES) src/save_codec.c src/score_rules.c src/career.c
 CAREER_ROUTE_SOURCES = src/map_projection.c tests/career_route.c
 CAREER_REPLAY_PLANNER = build/career-replay-planner
@@ -24,6 +24,8 @@ $(ROM): src/port_ui.c src/port_ui.h
 $(ROM): src/trade_render.c src/trade_render.h
 $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
 $(ROM): src/recovery.c src/recovery.h
+$(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h
+$(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h
 TEST_BINARIES := \
 	build/test_original_market \
 	build/test_galaxy \
@@ -48,6 +50,8 @@ TEST_BINARIES := \
 	build/test_encounter_rules \
 	build/test_encounter_session \
 	build/test_opponent \
+	build/test_campaign \
+	build/test_news \
 	build/test_advance_worlds
 
 TEST_HEADERS := $(wildcard src/*.h)
@@ -145,6 +149,10 @@ build/test_encounter_session: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_encounte
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_opponent: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_opponent.o
+	$(CC) $(CFLAGS) $^ -o $@
+build/test_campaign: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_campaign.o
+	$(CC) $(CFLAGS) $^ -o $@
+build/test_news: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_news.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 # PyBoy emulator tests, 4 at a time. The scripts write distinct screenshot

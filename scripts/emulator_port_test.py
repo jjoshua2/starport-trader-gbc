@@ -26,6 +26,27 @@ def check_port_report(emulator):
     press(emulator, "b")
     assert screen_lines(emulator) == hub, "Port Report changed the active hub"
 
+    # Purchase the normal-difficulty edition, return to port, and reread
+    # without paying a second time. Opening it must not leave the hub menu.
+    credits = int(next(x for x in hub if x.startswith("Credits: ")).split()[1])
+    press(emulator, "select")
+    press(emulator, "select")
+    rows = screen_lines(emulator)
+    assert "PORT NEWSPAPER" in rows and "Price: 3 cr" in rows, rows
+    press(emulator, "a", settle=1200)
+    first = screen_lines(emulator)
+    assert "HEADLINE 1" in first, first
+    emulator.screen.image.save("build/smoke/port-newspaper.png")
+    press(emulator, "b")
+    press(emulator, "b")
+    assert f"Credits: {credits-3}" in screen_lines(emulator), screen_lines(emulator)
+    press(emulator, "select")
+    press(emulator, "select")
+    assert screen_lines(emulator) == first, screen_lines(emulator)
+    press(emulator, "b")
+    press(emulator, "b")
+    assert f"Credits: {credits-3}" in screen_lines(emulator), screen_lines(emulator)
+
 
 def check_reduced_warp(emulator):
     open_hub_option(emulator, "GALAXY MAP")
@@ -66,7 +87,7 @@ def main(build_rom):
             check_reduced_warp(emulator)
         finally:
             emulator.stop(save=False)
-    print("PASS: Flight Controls, local Port Report, static title and skippable motion")
+    print("PASS: Flight Controls, local Port Report, newspaper purchase/reread, static title and skippable motion")
 
 
 if __name__ == "__main__":

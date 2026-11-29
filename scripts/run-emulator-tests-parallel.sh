@@ -23,6 +23,7 @@ printf '%s\n' \
   "recovery:$PYTHON scripts/emulator_recovery_test.py $ROM" \
   "port:$PYTHON scripts/emulator_port_test.py $ROM" \
   "market-map:$PYTHON scripts/emulator_market_map_test.py $ROM $PLANNER" \
+  "campaign:$PYTHON scripts/emulator_campaign_test.py $ROM $PLANNER" \
   "encounter-actions:$PYTHON scripts/emulator_encounter_actions.py $ROM" \
 | xargs -P "$JOBS" -I{} bash -c '
     name="${1%%:*}"; cmd="${1#*:}"

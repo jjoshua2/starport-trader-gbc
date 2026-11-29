@@ -1,0 +1,119 @@
+/* Original special-event prices, gates, cargo, skills, and v8 persistence. */
+#include "campaign.h"
+#include "career.h"
+#include "crew.h"
+#include "save_codec.h"
+#include "recovery.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static STGame g,backup,restored;
+static uint8_t ram[ST_SAVE_RAM_BANK_BYTES];
+static unsigned skills(const STGame *game){
+    return game->commander_pilot+game->commander_fighter+
+        game->commander_trader+game->commander_engineer;
+}
+static void reset(void){
+    assert(st_game_new(&g,44199UL,2u));
+    assert(st_campaign_valid(&g));
+    g.credits=1000000UL;
+}
+static void go(unsigned index){
+    assert(g.campaign.locations[index]<ST_SYSTEMS);
+    g.current=g.campaign.locations[index];
+}
+int main(void){
+    uint32_t seed,old_credits;
+    int32_t worth;
+    unsigned i;
+    STHighScores scores,loaded;
+    for(seed=1;seed<=32;seed++){
+        assert(st_game_new(&g,seed,2u));
+        assert(st_campaign_valid(&g));
+        for(i=0;i<14u;i++){
+            assert(g.campaign.locations[i]<ST_SYSTEMS);
+            assert(g.campaign.locations[i]!=g.current);
+        }
+        backup=g;st_campaign_init(&g);
+        assert(memcmp(&g,&backup,sizeof(g))==0);
+    }
+    reset();go(0);
+    g.credits=1000u;
+    assert(st_campaign_event(&g)==ST_EVENT_NONE);
+    g.credits=400000UL;
+    assert(st_campaign_event(&g)==ST_EVENT_MOON_SALE);
+    backup=g;
+    assert(st_campaign_accept(&g)==ST_TRADE_NO_FUNDS);
+    assert(memcmp(&g,&backup,sizeof(g))==0);
+    g.credits=600000UL;
+    worth=st_career_worth(&g);
+    assert(st_campaign_accept(&g)==ST_TRADE_OK);
+    assert(g.campaign.moon_bought && g.credits==100000UL && st_career_worth(&g)==worth);
+    go(1);assert(st_campaign_event(&g)==ST_EVENT_NONE);
+    st_scores_clear(&scores);
+    assert(!st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
+    st_save_store_slots(ram,&g);
+    assert(st_save_load_slots(&restored,ram));
+    assert(restored.campaign.moon_bought && restored.credits==g.credits);
+    restored.current=ST_EVENT_UTOPIA;
+    assert(st_campaign_event(&restored)==ST_EVENT_MOON_CLAIM);
+    assert(st_career_finish(&restored,&scores,ST_CAREER_CHARTERED));
+    assert(scores.entries[0].ending==ST_SCORE_MOON && scores.entries[0].worth==worth);
+    st_save_store_profile_slots(ram,&restored,&scores);
+    assert(st_save_load_scores_slots(&loaded,ram) && loaded.entries[0].ending==ST_SCORE_MOON);
+    ram[ST_SAVE_CAMPAIGN_OFFSET+ST_SAVE_CAMPAIGN_BYTES]^=1u;
+    assert(st_save_load_slots(&restored,ram) && !restored.game_over && restored.campaign.moon_bought);
+
+    reset();go(4);
+    assert(st_campaign_event(&g)==ST_EVENT_SKILL);
+    assert(st_campaign_accept(&g)==ST_TRADE_OK && skills(&g)==21u && g.credits==997000UL);
+    assert(st_campaign_accept(&g)==ST_TRADE_UNAVAILABLE);
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+    assert(st_save_load_slots(&restored,ram) && skills(&restored)==21u);
+
+    reset();go(7);
+    assert(st_campaign_event(&g)==ST_EVENT_NONE);
+    g.police_score=-6;st_game_quotes(&g);
+    g.sell_price[0]=90u;
+    assert(st_campaign_accept(&g)==ST_TRADE_OK && g.police_score==0 && g.sell_price[0]==100u);
+    assert(g.credits==995000UL);
+
+    reset();go(10);
+    g.cargo[0]=13u;
+    assert(st_campaign_event(&g)==ST_EVENT_NONE);
+    g.cargo[0]=12u;
+    assert(st_campaign_accept(&g)==ST_TRADE_OK && st_game_hold(&g)==15u);
+    old_credits=0;
+    for(i=0;i<ST_GOODS;i++)old_credits+=g.cost_basis[i];
+    assert(g.credits==999000UL && old_credits==1000UL);
+
+    reset();go(13);
+    g.cargo[0]=6u;
+    assert(st_campaign_event(&g)==ST_EVENT_MEDICINE_PICKUP);
+    backup=g;
+    assert(st_campaign_accept(&g)==ST_TRADE_NO_SPACE && memcmp(&g,&backup,sizeof(g))==0);
+    g.cargo[0]=5u;
+    assert(st_campaign_accept(&g)==ST_TRADE_OK && st_game_cargo_bays(&g)==5u);
+    g.current=ST_EVENT_JAPORI;
+    assert(st_campaign_accept(&g)==ST_TRADE_OK && skills(&g)==22u && st_game_cargo_bays(&g)==15u);
+    assert(st_campaign_accept(&g)==ST_TRADE_UNAVAILABLE);
+
+    reset();go(13);assert(st_campaign_accept(&g)==ST_TRADE_OK);
+    g.services.escape_pod=1u;g.hull=0u;
+    assert(st_recovery_on_loss(&g) && !g.campaign.medicine && st_game_cargo_bays(&g)==15u);
+
+    reset();
+    if(g.campaign.locations[14]<ST_SYSTEMS){
+        go(14);g.police_score=-6;
+        assert(st_campaign_event(&g)==ST_EVENT_NONE);
+        g.police_score=0;
+        assert(st_campaign_accept(&g)==ST_TRADE_OK && g.campaign.artifact);
+        go(15);assert(g.galaxy.systems[g.current].market.tech==ST_TECH_LEVELS-1u);
+        old_credits=g.credits;
+        assert(st_campaign_accept(&g)==ST_TRADE_OK && !g.campaign.artifact);
+        assert(g.credits==old_credits+20000UL && st_campaign_event(&g)==ST_EVENT_NONE);
+    }
+    puts("PASS: original port-event placement, prices, skills, quest cargo, moon ending and campaign save rollback");
+    return 0;
+}

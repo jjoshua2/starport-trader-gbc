@@ -32,6 +32,13 @@ typedef struct {
     uint8_t crew_roles,escape_pod,insurance;
 } STShipServices;
 
+/* Sparse one-time event locations, plus persistent quest flags. */
+#define ST_CAMPAIGN_LOCATIONS 16u
+typedef struct {
+    uint8_t locations[ST_CAMPAIGN_LOCATIONS]; /* 255 = absent or consumed */
+    uint8_t moon_bought,medicine,artifact;
+} STCampaign;
+
 typedef struct {
     STGalaxy galaxy;
     uint16_t cargo[ST_GOODS];
@@ -52,6 +59,8 @@ typedef struct {
     uint8_t game_over;
     /* Keep the v5/v6 prefix at the same ABI alignment for migration. */
     STShipServices services;
+    STCampaign campaign;
+    uint8_t news_paid; /* Newspaper purchased during this port visit. */
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u

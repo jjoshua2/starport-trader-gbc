@@ -1,0 +1,32 @@
+/* First original Space Trader 1.2.2 port events. GPL-2.0-or-later.
+ * Original rules: Pieter Spronck (C) 2000-2005.
+ */
+#ifndef ST_CAMPAIGN_H
+#define ST_CAMPAIGN_H
+#include "game.h"
+#define ST_EVENT_NONE 0u
+#define ST_EVENT_MOON_SALE 1u
+#define ST_EVENT_MOON_CLAIM 2u
+#define ST_EVENT_SKILL 3u
+#define ST_EVENT_ERASE_RECORD 4u
+#define ST_EVENT_CARGO 5u
+#define ST_EVENT_MEDICINE_PICKUP 6u
+#define ST_EVENT_MEDICINE_DELIVERY 7u
+#define ST_EVENT_ARTIFACT_PICKUP 8u
+#define ST_EVENT_ARTIFACT_DELIVERY 9u
+#define ST_EVENT_NO_LOCATION 255u
+#define ST_EVENT_JAPORI 41u
+#define ST_EVENT_UTOPIA 109u
+#define ST_EVENT_MOON_PRICE 500000UL
+#define ST_EVENT_SKILL_PRICE 3000UL
+#define ST_EVENT_RECORD_PRICE 5000UL
+#define ST_EVENT_CARGO_PRICE 1000UL
+#define ST_EVENT_ARTIFACT_REWARD 20000UL
+#define ST_EVENT_MEDICINE_BAYS 10u
+
+void st_campaign_init(STGame *g) ST_GAME_BANKED;
+uint8_t st_campaign_valid(const STGame *g) ST_GAME_BANKED;
+uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED;
+uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED;
+void st_campaign_lost_cargo(STGame *g) ST_GAME_BANKED;
+#endif
