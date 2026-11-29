@@ -61,6 +61,15 @@ def check_map(emulator, out):
     emulator.screen.image.save(out / "navigator-route-instrument.png")
     press(emulator, "a")
     assert f"Fuel cost: {cost}" in screen_lines(emulator), "Navigator differs from warp fuel cost"
+    press(emulator, "select")
+    rows = screen_lines(emulator)
+    assert rows[2].startswith("AVG: ") and rows[3] == "Resources unknown" and rows[4] == "Standard price (est.)", rows
+    assert "Water" in rows[5] and "Robots" in rows[14], rows
+    emulator.screen.image.save(out / "destination-average-prices.png")
+    press(emulator, "a")
+    assert "Vs local buy (est.)" in screen_lines(emulator)
+    press(emulator, "b")
+    assert f"Fuel cost: {cost}" in screen_lines(emulator)
 
 
 def check_unquoted_sale(build_rom, planner, directory):

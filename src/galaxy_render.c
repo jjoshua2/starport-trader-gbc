@@ -11,6 +11,7 @@
 #include "galaxy_render.h"
 #include "map_projection.h"
 #include "experiment.h"
+#include "trade_screen.h"
 #define TILE_STAR_FAR 208u
 #define TILE_STAR_REACHABLE 209u
 #define TILE_STAR_TARGET 210u
@@ -173,6 +174,7 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
     else if(error==ST_TRAVEL_WILD_UNARMED)printf("WILD NEEDS BEAM");
     else if(error!=ST_TRADE_OK)printf("TRAVEL UNAVAILABLE");
     gotoxy(0,14);printf(jump?"Use singularity?":"Confirm voyage?");
+    gotoxy(0,15);printf("SELECT: AVG PRICES");
     gotoxy(0,16);printf(jump?"A: JUMP B: BACK":"A: WARP B: BACK");
 }
 
@@ -196,4 +198,31 @@ void st_draw_ship_gauges(const STGame *g) ST_RENDER_BANKED {
     draw_gauge(4u,st_game_hold(g),st_game_cargo_bays(g));
     draw_gauge(5u,g->fuel,st_game_fuel_tanks(g));
     draw_gauge(6u,g->hull,st_game_hull_max(g));
+}
+
+void st_draw_average_prices(const STGame *g,uint8_t target,uint8_t difference) ST_RENDER_BANKED {
+    uint8_t good;
+    uint16_t price;
+    int32_t value;
+    gotoxy(0,2);printf("AVG: %s",st_system_names[target]);
+    gotoxy(0,3);printf(st_game_visited(g,target)?"Known resources":"Resources unknown");
+    gotoxy(0,4);printf(difference?"Vs local buy (est.)":"Standard price (est.)");
+    for(good=0u;good<ST_GOODS;good++){
+        price=st_game_average_price(g,target,good);
+        gotoxy(0,(uint8_t)(5u+good));
+        putchar(price>g->buy_price[good] && g->buy_price[good] &&
+            g->galaxy.systems[g->current].stock[good] ? '*' : ' ');
+        printf("%s",good==ST_GOOD_CRYSTALS?"Crystals":st_goods[good].name);
+        gotoxy(12,(uint8_t)(5u+good));
+        if(!price || (difference && !g->buy_price[good]))printf("---");
+        else {
+            value=(int32_t)price-(difference?g->buy_price[good]:0u);
+            if(value<0){putchar('-');value=-value;}
+            else if(difference && value)putchar('+');
+            amount((uint32_t)value);
+        }
+    }
+    gotoxy(0,15);printf("* Local buy below avg");
+    gotoxy(0,16);printf("A: PRICE / DIFF");
+    gotoxy(0,17);printf("B: BACK");
 }

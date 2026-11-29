@@ -66,6 +66,12 @@ void st_game_set_police_score(STGame *g,int16_t score) ST_GAME_BANKED {
     if(was_criminal!=criminal)st_game_refresh_buy_quotes(g);
 }
 
+uint8_t st_game_visited(const STGame *g,uint8_t world) ST_GAME_BANKED {
+    return g && world<ST_SYSTEMS && (g->visited[world>>3]&(1u<<(world&7u)));
+}
+void st_game_mark_visited(STGame *g,uint8_t world) ST_GAME_BANKED {
+    if(g && world<ST_SYSTEMS)g->visited[world>>3]|=(uint8_t)(1u<<(world&7u));
+}
 void st_game_quotes(STGame *g) ST_GAME_BANKED {
     uint8_t i;
     STWorldMarket market=g->galaxy.systems[g->current].market;
@@ -135,7 +141,7 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
     if(!st_generate_galaxy(&g->galaxy,seed,difficulty))return 0;
     start=st_find_start(&g->galaxy);
     if(start>=ST_SYSTEMS)return 0;
-    g->current=start;g->credits=1000UL;
+    g->current=start;g->credits=1000UL;st_game_mark_visited(g,start);
     g->ship_type=ST_SHIP_GNAT;
     g->difficulty=difficulty;
     g->commander_pilot=pilot;
@@ -305,7 +311,7 @@ static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump){
         g->shield_strength[slot]=shield>=0 && (uint8_t)shield<ST_SHIELDS
             ? st_shields[(uint8_t)shield].power : 0u;
     }
-    g->current=destination;
+    g->current=destination;st_game_mark_visited(g,destination);
     st_advance_worlds(&g->galaxy,g->difficulty);
     st_game_quotes(g);
     st_game_begin_encounter_route_via(g,(uint8_t)((wormhole || jump) && destination==requested));

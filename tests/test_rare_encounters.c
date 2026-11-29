@@ -58,6 +58,7 @@ static void downgrade_slot(uint8_t index,uint8_t version){
     if(version>=ST_SAVE_SCARAB_VERSION)check=crc(check,ram+ST_SAVE_SCARAB_OFFSET+index*ST_SAVE_SCARAB_BYTES,ST_SAVE_SCARAB_BYTES);
     if(version>=ST_SAVE_EXPERIMENT_VERSION)check=crc(check,ram+ST_SAVE_EXPERIMENT_OFFSET+index*ST_SAVE_EXPERIMENT_BYTES,ST_SAVE_EXPERIMENT_BYTES);
     if(version>=ST_SAVE_TONIC_VERSION)check=crc(check,ram+ST_SAVE_RARE_OFFSET+index,1u);
+    if(version>=ST_SAVE_RARE_VERSION)check=crc(check,ram+ST_SAVE_RARE_EXTRA_OFFSET+index*ST_SAVE_RARE_EXTRA_BYTES,ST_SAVE_RARE_EXTRA_BYTES);
     slot[14]=(uint8_t)check;slot[15]=(uint8_t)(check>>8);
 }
 
@@ -69,6 +70,22 @@ static void test_migration(void){
     downgrade(ST_SAVE_EXPERIMENT_VERSION);
     memset(ram+ST_SAVE_RARE_OFFSET,255u,2u+2u*ST_SAVE_RARE_EXTRA_BYTES);
     assert(st_save_load_slots(&loaded,ram) && !loaded.rare_seen && st_rare_valid(&loaded));
+}
+static void test_visited_save(void){
+    uint8_t a,b,c;
+    fresh(2u);a=g.current;b=(uint8_t)((a+1u)%ST_SYSTEMS);c=(uint8_t)((a+2u)%ST_SYSTEMS);
+    g.rare_seen=ST_RARE_OLD_SEEN;g.rare_news=1u;
+    st_game_mark_visited(&g,b);g.galaxy.systems[b].countdown=1u;
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+    assert(st_save_load_slots(&loaded,ram) && st_game_visited(&loaded,a) && st_game_visited(&loaded,b) && !st_game_visited(&loaded,c));
+    st_game_mark_visited(&g,c);st_save_store_slots(ram,&g);
+    assert(st_save_load_slots(&loaded,ram) && st_game_visited(&loaded,c));
+    ram[ST_SAVE_VISITED_OFFSET+ST_SAVE_VISITED_BYTES]^=1u;
+    assert(st_save_load_slots(&loaded,ram) && !st_game_visited(&loaded,c));
+    downgrade(ST_SAVE_RARE_VERSION);
+    memset(ram+ST_SAVE_VISITED_OFFSET,255u,2u*ST_SAVE_VISITED_BYTES);
+    assert(st_save_load_slots(&loaded,ram) && st_game_visited(&loaded,a) && st_game_visited(&loaded,b));
+    assert(!st_game_visited(&loaded,c) && loaded.rare_news==1u && loaded.rare_seen==ST_RARE_OLD_SEEN);
 }
 static void test_v19_migration(void){
     uint8_t kind,index;
@@ -178,7 +195,7 @@ static void test_selection(void){
     for(i=0u;i<10000u;i++)assert(st_rare_pick(&g)==ST_ENC_NONE);
 }
 int main(void){
-    test_migration();test_v19_migration();test_captains();test_tonic();test_marie();test_selection();
+    test_migration();test_v19_migration();test_visited_save();test_captains();test_tonic();test_marie();test_selection();
     puts("PASS: six rare encounters, one-time offers, equipment exchange, skill tonic limits, Marie loot/customs and SRAM");
     return 0;
 }

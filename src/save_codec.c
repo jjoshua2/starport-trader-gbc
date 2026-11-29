@@ -122,9 +122,13 @@ static uint16_t profile_checksum(const volatile uint8_t *ram,uint8_t index,uint1
         for(i=0u;i<ST_SAVE_EXPERIMENT_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
     if(version>=ST_SAVE_TONIC_VERSION)crc=crc_byte(crc,ram[ST_SAVE_RARE_OFFSET+index]);
-    if(version>=ST_SAVE_VERSION){
+    if(version>=ST_SAVE_RARE_VERSION){
         src=ram+ST_SAVE_RARE_EXTRA_OFFSET+index*ST_SAVE_RARE_EXTRA_BYTES;
         for(i=0u;i<ST_SAVE_RARE_EXTRA_BYTES;i++)crc=crc_byte(crc,src[i]);
+    }
+    if(version>=ST_SAVE_VERSION){
+        src=ram+ST_SAVE_VISITED_OFFSET+index*ST_SAVE_VISITED_BYTES;
+        for(i=0u;i<ST_SAVE_VISITED_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
     return crc;
 }
@@ -236,9 +240,20 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
         if(g->encounter.session.opponent.kind==8u || g->encounter.session.opponent.kind==9u)
             g->encounter.session.opponent.kind=(uint8_t)(ST_ENC_BOTTLE_OLD+g->encounter.session.opponent.kind-8u);
     }
-    if(version>=ST_SAVE_VERSION){
+    if(version>=ST_SAVE_RARE_VERSION){
         const volatile uint8_t *rare=ram+ST_SAVE_RARE_EXTRA_OFFSET+index*ST_SAVE_RARE_EXTRA_BYTES;
         g->marie_pending=rare[0];g->rare_news=rare[1];
+    }
+    if(version>=ST_SAVE_VERSION){
+        const volatile uint8_t *v=ram+ST_SAVE_VISITED_OFFSET+index*ST_SAVE_VISITED_BYTES;
+        uint8_t i;
+        for(i=0u;i<ST_SAVE_VISITED_BYTES;i++)g->visited[i]=v[i];
+    }else{
+        /* v20 and earlier did not retain full visit history. Recover
+         * the current port and recent departures from stock countdowns. */
+        uint8_t i;
+        st_game_mark_visited(g,g->current);
+        for(i=0u;i<ST_SYSTEMS;i++)if(g->galaxy.systems[i].countdown)st_game_mark_visited(g,i);
     }
     if(g->criminal_quote_bits>>ST_GOODS)return 0;
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
@@ -363,6 +378,8 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     ram[ST_SAVE_RARE_OFFSET+next]=g->rare_seen;
     {volatile uint8_t *rare=ram+ST_SAVE_RARE_EXTRA_OFFSET+next*ST_SAVE_RARE_EXTRA_BYTES;
      rare[0]=g->marie_pending;rare[1]=g->rare_news;}
+    {volatile uint8_t *v=ram+ST_SAVE_VISITED_OFFSET+next*ST_SAVE_VISITED_BYTES;
+     uint8_t i;for(i=0u;i<ST_SAVE_VISITED_BYTES;i++)v[i]=g->visited[i];}
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_CORE_BYTES);
     write32(slot,8u,last+1u);

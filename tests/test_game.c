@@ -6,6 +6,34 @@
 #include <string.h>
 static STGame game, clean;
 
+static void test_average_prices(void){
+    uint8_t dest,i;
+    STWorldMarket market;
+    assert(st_game_new(&game,384109UL,2u));
+    assert(st_game_visited(&game,game.current));
+    for(dest=0u;dest<ST_SYSTEMS;dest++)if(dest!=game.current)break;
+    assert(!st_game_visited(&game,dest));
+    game.galaxy.systems[dest].market=(STWorldMarket){3u,0u,ST_STATUS_DROUGHT,4u,1u};
+    market=game.galaxy.systems[dest].market;market.resource=0u;
+    clean=game;
+    for(i=0u;i<ST_GOODS;i++)assert(st_game_average_price(&game,dest,i)==st_standard_price(i,market));
+    assert(!memcmp(&game,&clean,sizeof(game)));
+    st_game_mark_visited(&game,dest);
+    assert(st_game_visited(&game,dest));
+    assert(st_game_average_price(&game,dest,ST_GOOD_WATER)<
+           st_standard_price(ST_GOOD_WATER,market));
+    market.resource=4u;
+    clean=game;
+    for(i=0u;i<ST_GOODS;i++)assert(st_game_average_price(&game,dest,i)==st_standard_price(i,market));
+    game.galaxy.systems[dest].market.status=0u;
+    for(i=0u;i<ST_GOODS;i++)assert(st_game_average_price(&game,dest,i)==st_game_average_price(&clean,dest,i));
+    assert(game.galaxy.rng_state==clean.galaxy.rng_state);
+    assert(!st_game_average_price(&game,ST_SYSTEMS,0u) && !st_game_average_price(&game,dest,ST_GOODS));
+    assert(!st_game_visited(&game,ST_SYSTEMS));
+    dest=game.galaxy.wormholes[1];
+    game.current=game.galaxy.wormholes[0];game.credits=1000u;
+    assert(st_game_travel(&game,dest)==ST_TRADE_OK && st_game_visited(&game,game.current));
+}
 static void test_warp_effects(void){
     uint8_t difficulty,day,exit;
     for(difficulty=0u;difficulty<ST_DIFFICULTIES;difficulty++){
@@ -196,6 +224,7 @@ int main(void){
     oldcargo=(uint16_t)st_game_hold(&game);
     assert(oldcargo==0);
     test_warp_effects();
+    test_average_prices();
     test_market_quantity_limits();
     test_port_disposal();
     puts("PASS: trading, market quantity limits, fuel, wormhole taxes, warp police recovery and shield recharge");

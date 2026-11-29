@@ -33,11 +33,11 @@
 #include "mercenary_ui.h"
 
 enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP, PAGE_ENCOUNTER, PAGE_ENDING, PAGE_BANK, PAGE_CAREER, PAGE_RETIRE, PAGE_RANKINGS, PAGE_RESTART, PAGE_COVERAGE };
-enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QUEST_LOG, PAGE_NEWS, PAGE_ROSTER };
+enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QUEST_LOG, PAGE_NEWS, PAGE_ROSTER, PAGE_AVERAGE };
 static STGame game;
 static STHighScores scores;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1,last_keys=0;
-static uint8_t jump_mode;
+static uint8_t jump_mode,average_difference;
 static uint8_t dumping; /* 0 ordinary trade, 1 port dump, 2 wreck jettison */
 static uint32_t ticks=1UL;
 static uint8_t setup_difficulty=2u,setup_selection=0u;
@@ -444,6 +444,8 @@ static void draw(void){
         st_draw_galaxy_map_mode(&game,target,jump_mode);
     }else if(page==PAGE_WARP){
         st_draw_warp_confirm(&game,target,jump_mode,warp_error);
+    }else if(page==PAGE_AVERAGE){
+        st_draw_average_prices(&game,target,average_difference);
     }else if(page==PAGE_SHIP){
         const STShipType *ship=&st_shiptypes[game.ship_type];
         uint8_t item_total=ship_item_count();
@@ -807,8 +809,12 @@ static void press(uint8_t key){
         else if((key & J_A) && route_target(game.current,target)){
             warp_error=ST_TRADE_OK;page=PAGE_WARP;
         }
+    }else if(page==PAGE_AVERAGE){
+        if(key & J_B)page=PAGE_WARP;
+        else if(key & (J_A|J_LEFT|J_RIGHT))average_difference^=1u;
     }else if(page==PAGE_WARP){
         if(key & J_B)page=PAGE_MAP;
+        else if(key & J_SELECT){average_difference=0u;page=PAGE_AVERAGE;}
         else if(key & J_A){
             uint8_t rc=jump_mode ? st_game_singularity(&game,target) : st_game_travel(&game,target);
             if(rc==ST_TRADE_OK){
