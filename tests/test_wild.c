@@ -3,6 +3,7 @@
 #include "crew.h"
 #include "mercenary.h"
 #include "save_codec.h"
+#include "news.h"
 #include "recovery.h"
 #include <assert.h>
 #include <stdio.h>
@@ -82,6 +83,7 @@ static void test_arrest_market(void){
     take_wild();g.campaign_extra.invasion=1u;
     assert(g.current!=ST_EVENT_GEMULON);
     backup=g;st_campaign_wild_arrest(&g);
+    assert(g.port_news&ST_PORT_NEWS_BIT(ST_PORT_WILD_ARREST));
     assert(g.campaign_extra.invasion==ST_INVASION_FAILED);
     assert(g.galaxy.rng_state==backup.galaxy.rng_state);
 }
@@ -114,6 +116,7 @@ int main(void){
     g.current=ST_EVENT_KRAVAT;
     assert(st_campaign_event(&g)==ST_EVENT_WILD_DELIVERY);
     assert(st_campaign_accept(&g)==ST_TRADE_OK && g.wild.status==2u && g.police_score==0);
+    assert(g.port_news&ST_PORT_NEWS_BIT(ST_PORT_WILD));
     assert(st_mercenary_offer(&g)==ST_MERC_ZEETHIBAL);
     assert(st_mercenary_skill(&g,ST_MERC_ZEETHIBAL,ST_SKILL_PILOT)==10u);
     assert(st_mercenary_skill(&g,ST_MERC_ZEETHIBAL,ST_SKILL_FIGHTER)==8u);

@@ -85,6 +85,7 @@ typedef struct {
     STShipServices services;
     STCampaign campaign;
     uint8_t news_paid; /* Newspaper purchased during this port visit. */
+    uint32_t port_news; /* Persistent scripted events for the current edition. */
     STCampaignExtra campaign_extra;
     STMercenaryRoster mercenaries;
     STWildQuest wild;

@@ -8,6 +8,44 @@
 #include <string.h>
 static STGame g,backup,restored;
 static uint8_t ram[ST_SAVE_RAM_BANK_BYTES];
+static uint8_t has_story(const STGame *game,uint8_t prefix){
+    STNewsStory story;
+    uint8_t i;
+    for(i=0u;i<240u && st_news_story(game,i,&story);i++)
+        if(story.kind==ST_NEWS_EVENT && story.prefix==prefix)return 1u;
+    return 0u;
+}
+static void test_scripted(void){
+    uint8_t world,i;
+    uint32_t rng;
+    assert(st_game_new(&g,44199UL,2u));
+    g.current=ST_EVENT_JAPORI;g.campaign.medicine=1u;
+    assert(has_story(&g,ST_PORT_MEDICINE_DELIVERY));
+    assert(st_campaign_accept(&g)==ST_TRADE_OK);
+    assert(g.campaign.medicine==2u && has_story(&g,ST_PORT_MEDICINE_DELIVERY));
+    for(i=0u;i<=ST_PORT_LITTER;i++)g.port_news|=ST_PORT_NEWS_BIT(i);
+    rng=g.galaxy.rng_state;
+    for(i=0u;i<=ST_PORT_LITTER;i++)assert(has_story(&g,i));
+    assert(g.galaxy.rng_state==rng);
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+    assert(st_save_load_slots(&restored,ram) && restored.port_news==g.port_news);
+    assert(has_story(&restored,ST_PORT_LITTER));
+    assert(st_game_travel(&g,g.current)==ST_TRAVEL_INVALID && g.port_news==restored.port_news);
+    for(world=0u;world<ST_SYSTEMS;world++)
+        if(world!=g.current && st_within_travel_range(&g.galaxy.systems[g.current],
+            &g.galaxy.systems[world],g.fuel))break;
+    assert(world<ST_SYSTEMS && st_game_travel(&g,world)==ST_TRADE_OK && !g.port_news);
+}
+static void check_canned(uint8_t start){
+    uint8_t i,seen=0u;
+    STNewsStory story;
+    assert(st_news_story(&g,start,&story) && story.kind==ST_NEWS_CANNED);
+    for(i=start;i<start+5u && st_news_story(&g,i,&story);i++){
+        assert(story.kind==ST_NEWS_CANNED && story.prefix<4u);
+        assert(!(seen&(1u<<story.prefix)));seen|=(uint8_t)(1u<<story.prefix);
+    }
+    assert(seen && i<=start+4u);
+}
 int main(void){
     uint8_t d,i,moon,buyer,world;
     uint32_t rng;
@@ -30,10 +68,10 @@ int main(void){
     for(i=0u;i<4u;i++)g.campaign.locations[i]=ST_EVENT_NO_LOCATION;
     for(i=ST_TRIBBLE_FIRST_BUYER;i<ST_CARGO_QUEST_LOCATIONS;i++)
         g.cargo_quests.locations[i]=ST_EVENT_NO_LOCATION;
-    assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_QUIET);
-    assert(!st_news_story(&g,1u,&story));
+    assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_CANNED);
+    check_canned(0u);
     g.police_score=74;
-    assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_QUIET);
+    assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_CANNED);
     g.police_score=75;
     assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_HERO);
     g.police_score=76;
@@ -55,14 +93,14 @@ int main(void){
     assert(g.galaxy.rng_state==rng);
     g.galaxy.systems[moon].market.status=0u;
     assert(st_news_story(&g,1u,&story) && story.kind==ST_NEWS_MOON && story.world==moon);
-    assert(!st_news_story(&g,2u,&story));
+    check_canned(2u);
     assert(buyer!=moon && buyer!=g.current && buyer<ST_SYSTEMS);
     g.cargo_quests.locations[ST_TRIBBLE_FIRST_BUYER]=buyer;
     g.galaxy.systems[buyer].x=g.galaxy.systems[g.current].x;
     g.galaxy.systems[buyer].y=g.galaxy.systems[g.current].y;
     assert(st_news_story(&g,buyer<moon?1u:2u,&story) &&
            story.kind==ST_NEWS_TRIBBLE_BUYER && story.world==buyer);
-    assert(!st_news_story(&g,3u,&story) && g.galaxy.rng_state==rng);
+    check_canned(3u);assert(g.galaxy.rng_state==rng);
     assert(st_news_buy(&g)==ST_TRADE_OK);
     st_save_store_slots(ram,&g);
     assert(st_save_load_slots(&restored,ram) && restored.news_paid && restored.credits==g.credits);
@@ -73,6 +111,7 @@ int main(void){
         if(world!=g.current && st_within_travel_range(&g.galaxy.systems[g.current],
            &g.galaxy.systems[world],g.fuel))break;
     assert(world<ST_SYSTEMS && st_game_travel(&g,world)==ST_TRADE_OK && !g.news_paid);
+    test_scripted();
     puts("PASS: original paid newspaper, hero threshold, peaceful-world quest ads, deterministic headlines and save persistence");
     return 0;
 }

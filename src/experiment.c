@@ -5,6 +5,7 @@
 #pragma bank 14
 #endif
 #include "experiment.h"
+#include "news.h"
 #include "campaign.h"
 
 static uint8_t reserved(const STGame *g,uint8_t w){
@@ -58,6 +59,7 @@ uint8_t st_experiment_event(const STGame *g) ST_GAME_BANKED {
 }
 uint8_t st_experiment_accept(STGame *g,uint8_t event) ST_GAME_BANKED {
     if(st_experiment_event(g)!=event)return ST_TRADE_UNAVAILABLE;
+    st_news_note_local(g,event);
     switch(event){
         case ST_EVENT_EXPERIMENT_OFFER:
             g->experiment_offer=ST_EVENT_NO_LOCATION;g->experiment_status=1u;break;

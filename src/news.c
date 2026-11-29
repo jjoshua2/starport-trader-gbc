@@ -1,8 +1,8 @@
 /* Adapted from Space Trader 1.2.2 Src/SystemInfoEvent.c and Src/Math.c.
  * Copyright (C) 2000-2005 Pieter Spronck. GPL-2.0-or-later.
  * The regional story probability and paid-per-arrival rule are unchanged.
- * Original scripted quest/rare-encounter articles and canned headlines remain
- * to be ported. No trading price predictions are generated.
+ * Scripted event history and canned headline selection follow the Palm
+ * newspaper. No trading price predictions are generated.
  */
 #ifdef __SDCC
 #pragma bank 12
@@ -29,65 +29,89 @@ static uint8_t emit(uint8_t *index,STNewsStory *out,uint8_t world,uint8_t kind,u
     out->world=world;out->kind=kind;out->prefix=prefix;
     return 1u;
 }
+static uint32_t local_flags(const STGame *g,uint8_t event){
+    switch(event){
+        case ST_EVENT_MEDICINE_DELIVERY:return ST_PORT_NEWS_BIT(ST_PORT_MEDICINE_DELIVERY);
+        case ST_EVENT_MEDICINE_PICKUP:return ST_PORT_NEWS_BIT(ST_PORT_JAPORI);
+        case ST_EVENT_ARTIFACT_DELIVERY:return ST_PORT_NEWS_BIT(ST_PORT_ARTIFACT);
+        case ST_EVENT_JAREK_DELIVERY:return ST_PORT_NEWS_BIT(ST_PORT_JAREK);
+        case ST_EVENT_WILD_DELIVERY:return ST_PORT_NEWS_BIT(ST_PORT_WILD);
+        case ST_EVENT_INVASION_RESCUED:return ST_PORT_NEWS_BIT(ST_PORT_GEMULON_RESCUED);
+        case ST_EVENT_INVASION_FAILED:return ST_PORT_NEWS_BIT(ST_PORT_GEMULON_FAILED);
+        case ST_EVENT_INVASION_WARNING:return ST_PORT_NEWS_BIT(ST_PORT_INVASION);
+        case ST_EVENT_DRAGONFLY_OFFER:return ST_PORT_NEWS_BIT(ST_PORT_DRAGONFLY_OFFER);
+        case ST_EVENT_DRAGONFLY_CLUE:
+            if(g->dragonfly_status>=1u && g->dragonfly_status<=3u)
+                return ST_PORT_NEWS_BIT(ST_PORT_DRAGONFLY_OFFER+g->dragonfly_status);
+            return 0u;
+        case ST_EVENT_MONSTER_REWARD:return ST_PORT_NEWS_BIT(ST_PORT_MONSTER_REWARD);
+        case ST_EVENT_DRAGONFLY_REWARD:return ST_PORT_NEWS_BIT(ST_PORT_DRAGONFLY_REWARD);
+        case ST_EVENT_SCARAB_OFFER:return ST_PORT_NEWS_BIT(ST_PORT_SCARAB_OFFER);
+        case ST_EVENT_SCARAB_DESTROYED:return ST_PORT_NEWS_BIT(ST_PORT_SCARAB_DESTROYED);
+        case ST_EVENT_EXPERIMENT_STOP:return ST_PORT_NEWS_BIT(ST_PORT_EXPERIMENT_STOP);
+        case ST_EVENT_EXPERIMENT_FAILED:return ST_PORT_NEWS_BIT(ST_PORT_EXPERIMENT_FAILED);
+        default:return 0u;
+    }
+}
+void st_news_note_local(STGame *g,uint8_t event) ST_GAME_BANKED {
+    g->port_news|=local_flags(g,event);
+}
 uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BANKED {
     uint16_t seed=g->days ? g->days : (uint16_t)362436069UL;
-    uint8_t i,kind,prefix,original=index,shown=0u;
+    uint8_t i,kind,prefix,real_news=0u,seen=0u;
+    uint32_t flags;
     uint8_t threshold=(uint8_t)((50u/ST_TECH_LEVELS)*g->galaxy.systems[g->current].market.tech+
         10u*(5u-g->difficulty));
     /* Local scripted headlines from SystemInfoEvent.c, derived from the
      * current quest state. Hide the stolen-ship offer when the player
      * cannot accept it (the documented Android correction). */
     kind=st_campaign_event(g);
-    if(kind==ST_EVENT_DRAGONFLY_OFFER || kind==ST_EVENT_DRAGONFLY_CLUE ||
-       (g->current==ST_BOSS_ZALKON && g->dragonfly_status==4u)){
-        prefix=kind==ST_EVENT_DRAGONFLY_OFFER?0u:g->dragonfly_status;
-        if(emit(&index,out,g->current,ST_NEWS_DRAGONFLY,prefix))return 1u;
-        shown=1u;
+    flags=g->port_news|local_flags(g,kind);
+    for(i=0u;i<4u;i++)if(flags&ST_PORT_NEWS_BIT(ST_PORT_DRAGONFLY_OFFER+i)){
+        if(emit(&index,out,g->current,ST_NEWS_DRAGONFLY,i))return 1u;
     }
-    if(g->current==ST_BOSS_ACAMAR && g->monster_status==1u){
+    if(g->current==ST_BOSS_ZALKON && g->dragonfly_status==4u)
+        if(emit(&index,out,g->current,ST_NEWS_DRAGONFLY,4u))return 1u;
+    if(g->current==ST_BOSS_ACAMAR && g->monster_status==1u)
         if(emit(&index,out,g->current,ST_NEWS_MONSTER,0u))return 1u;
-        shown=1u;
-    }
-    if(kind==ST_EVENT_MONSTER_REWARD || kind==ST_EVENT_DRAGONFLY_REWARD){
-        if(emit(&index,out,g->current,ST_NEWS_BOSS_WIN,kind==ST_EVENT_MONSTER_REWARD?0u:1u))return 1u;
-        shown=1u;
-    }
-    if(kind==ST_EVENT_SCARAB_OFFER ||
-       (g->current==g->scarab_exit && g->scarab_status==ST_SCARAB_HUNT) ||
-       kind==ST_EVENT_SCARAB_DESTROYED){
-        prefix=kind==ST_EVENT_SCARAB_OFFER?0u:kind==ST_EVENT_SCARAB_DESTROYED?2u:1u;
-        if(emit(&index,out,g->current,ST_NEWS_SCARAB,prefix))return 1u;
-        shown=1u;
-    }
-    if(kind==ST_EVENT_EXPERIMENT_STOP ||
-       kind==ST_EVENT_EXPERIMENT_FAILED || (g->experiment_news&ST_EX_NEWS_FAILURE)){
-        prefix=kind==ST_EVENT_EXPERIMENT_STOP?0u:1u;
-        if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,prefix))return 1u;
-        shown=1u;
-    }
+    if(flags&ST_PORT_NEWS_BIT(ST_PORT_MONSTER_REWARD))
+        if(emit(&index,out,g->current,ST_NEWS_BOSS_WIN,0u))return 1u;
+    if(flags&ST_PORT_NEWS_BIT(ST_PORT_DRAGONFLY_REWARD))
+        if(emit(&index,out,g->current,ST_NEWS_BOSS_WIN,1u))return 1u;
+    if(flags&ST_PORT_NEWS_BIT(ST_PORT_SCARAB_OFFER))
+        if(emit(&index,out,g->current,ST_NEWS_SCARAB,0u))return 1u;
+    if(g->current==g->scarab_exit && g->scarab_status==ST_SCARAB_HUNT)
+        if(emit(&index,out,g->current,ST_NEWS_SCARAB,1u))return 1u;
+    if(flags&ST_PORT_NEWS_BIT(ST_PORT_SCARAB_DESTROYED))
+        if(emit(&index,out,g->current,ST_NEWS_SCARAB,2u))return 1u;
+    if(flags&ST_PORT_NEWS_BIT(ST_PORT_EXPERIMENT_STOP))
+        if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,0u))return 1u;
+    if((flags&ST_PORT_NEWS_BIT(ST_PORT_EXPERIMENT_FAILED)) || (g->experiment_news&ST_EX_NEWS_FAILURE))
+        if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,1u))return 1u;
     if(g->experiment_news&ST_EX_NEWS_JUMP){
         if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,2u))return 1u;
-        shown=1u;
     }
     if(g->experiment_news&ST_EX_NEWS_RIP){
         if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,3u))return 1u;
-        shown=1u;
     }
     for(i=0u;i<6u;i++)if(g->rare_news&(1u<<i)){
         if(emit(&index,out,g->current,ST_NEWS_CAPTAIN,i))return 1u;
-        shown=1u;
     }
+    if(g->current==ST_EVENT_GEMULON && g->campaign_extra.invasion==ST_INVASION_ACKNOWLEDGED)
+        flags|=ST_PORT_NEWS_BIT(ST_PORT_GEMULON_FAILED);
+    for(i=0u;i<ST_PORT_LITTER;i++)if(flags&ST_PORT_NEWS_BIT(i))
+        if(emit(&index,out,g->current,ST_NEWS_EVENT,i))return 1u;
     kind=g->galaxy.systems[g->current].market.status;
     if(kind && kind<=7u){
         if(emit(&index,out,g->current,kind,0u))return 1u;
-        shown=1u;
     }
     if(g->police_score<=-30 || g->police_score>=75){
         kind=g->police_score<=-30 ? ST_NEWS_VILLAIN : ST_NEWS_HERO;
         prefix=(uint8_t)roll(&seed,kind==ST_NEWS_VILLAIN ? 4u : 3u);
         if(emit(&index,out,g->current,kind,prefix))return 1u;
-        shown=1u;
     }
+    if(flags&ST_PORT_NEWS_BIT(ST_PORT_LITTER))
+        if(emit(&index,out,g->current,ST_NEWS_EVENT,ST_PORT_LITTER))return 1u;
     for(i=0u;i<ST_SYSTEMS;i++){
         if(i==g->current)continue;
         kind=g->galaxy.systems[i].market.status;
@@ -96,21 +120,25 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
               &g->galaxy.systems[i],st_shiptypes[g->ship_type].fuel_tanks))continue;
         if(is_moon_sale(g,i)){
             if(emit(&index,out,i,ST_NEWS_MOON,0u))return 1u;
-            shown=1u;
         }
         if(st_tribble_buyer_at(g,i)){
             if(emit(&index,out,i,ST_NEWS_TRIBBLE_BUYER,0u))return 1u;
-            shown=1u;
         }
         if(kind && kind<=7u && roll(&seed,100u)<=threshold){
             prefix=(uint8_t)roll(&seed,6u);
             if(emit(&index,out,i,kind,prefix))return 1u;
-            shown=1u;
+            real_news=1u;
         }
     }
-    if(!shown && !original){
-        out->world=g->current;out->kind=ST_NEWS_QUIET;out->prefix=0u;
-        return 1u;
+    /* The Palm fallback draws a fresh loop bound each iteration and a
+     * separate story roll. Skip duplicates; paginate instead of clipping. */
+    if(!real_news){
+        for(i=0u;i<=roll(&seed,4u);i++){
+            prefix=(uint8_t)roll(&seed,4u);
+            if(seen&(1u<<prefix))continue;
+            seen|=(uint8_t)(1u<<prefix);
+            if(emit(&index,out,g->current,ST_NEWS_CANNED,prefix))return 1u;
+        }
     }
     return 0u;
 }
@@ -120,6 +148,7 @@ uint8_t st_news_buy(STGame *g) ST_GAME_BANKED {
     if(g->news_paid)return ST_TRADE_OK;
     if(g->credits<cost || g->credits-cost<st_game_next_service_cost(g))
         return ST_TRADE_NO_FUNDS;
+    st_news_note_local(g,st_campaign_event(g));
     g->credits-=cost;g->news_paid=1u;
     return ST_TRADE_OK;
 }

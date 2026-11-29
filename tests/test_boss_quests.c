@@ -43,11 +43,13 @@ static void test_boss_news(void){
     st_game_set_police_score(&g,0);
     assert(st_campaign_accept(&g)==ST_TRADE_OK);
     for(i=1u;i<=3u;i++){
+        g.port_news=0u; /* Synthetic arrival bypasses travel(). */
         g.current=st_boss_dragonfly_target(i);
         assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_DRAGONFLY && story.prefix==i);
         assert(st_campaign_accept(&g)==ST_TRADE_OK);
+        assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_DRAGONFLY && story.prefix==i);
     }
-    g.current=ST_BOSS_ZALKON;
+    g.port_news=0u;g.current=ST_BOSS_ZALKON;
     assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_DRAGONFLY && story.prefix==4u);
     g.dragonfly_status=5u;
     assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_BOSS_WIN && story.prefix==1u);
