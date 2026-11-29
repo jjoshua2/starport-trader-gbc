@@ -24,3 +24,6 @@ make GBDK_HOME="$HOME/gbdk"  # builds the incomplete preview, until replaced
 ```
 
 Do not claim the first incomplete ROM is release-ready. Avoid making users replay the same request or selecting unnecessary features. The target is the full game.
+## Corrected-edition policy
+
+The owner approved fixing demonstrable original 1.2.2 logic bugs, exploits, broken quests and usability defects rather than preserving them for exact bug parity. Document every intentional gameplay deviation in `docs/ORIGINAL_BUG_FIXES.md` with evidence and a regression test. Retain original difficulty, quest rewards, economy constants and the two approved commodity renames; no subjective rebalance or new content before playtesting. Use Brucelet's archived Android source as an independent reference, not as a source of GPLv3 code copied into the GPL-2.0-or-later implementation.

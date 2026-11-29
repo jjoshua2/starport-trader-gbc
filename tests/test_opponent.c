@@ -17,6 +17,12 @@ int main(void){
     STOpponent x,y;
     Rng r,r2;
     STOpponentParams p;
+    assert(st_enc_police_ship_tries(-30,0u)==1u);
+    assert(st_enc_police_ship_tries(-31,0u)==3u);
+    assert(st_enc_police_ship_tries(-70,0u)==3u);
+    assert(st_enc_police_ship_tries(-71,0u)==5u);
+    assert(st_enc_police_ship_tries(INT16_MIN,0u)==5u);
+    assert(st_enc_police_ship_tries(0,1u)==5u);
     memset(&p,0,sizeof(p));
     assert(!st_enc_generate_opponent(&x,&p,roll,&r));
     p.kind=ST_ENC_PIRATE;p.politics=0;

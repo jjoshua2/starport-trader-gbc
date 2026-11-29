@@ -33,6 +33,8 @@ typedef struct {
  * Some RNG-dependent details are PALM-original rules, with a deterministic
  * callback substituted for SysRandom().
  */
+/* Base ship-selection draws before the existing difficulty adjustment. */
+uint8_t st_enc_police_ship_tries(int16_t record,uint8_t wild) ST_OPP_BANKED;
 uint8_t st_enc_generate_opponent(STOpponent *out, const STOpponentParams *input,
                                  STEncounterRoll roll, void *rng) ST_OPP_BANKED;
 /* EnemyShipPrice followed by original GetBounty. Gear/pilot/fighter/engineer

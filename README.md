@@ -56,3 +56,7 @@ Open the Port Report with SELECT at the spaceport. A opens a local special event
 From Port Report, LEFT opens the personnel roster. Hire one of 29 named mercenaries at their home system if your ship has a spare berth. Skills use the best commander/crew value in each category, and wages are charged per voyage. A dismisses an aboard mercenary after confirmation. Transport Jonathan Wild to Kravat with an appropriate ship and beam-or-better laser to unlock Zeethibal, who specializes in your two weakest commander skills.
 
 The Merchant Prince offer introduces tribbles: they multiply on arrival, eat food or Alien Crystals, reduce hull trade-in value, and can be sold to collector events. Morgan's reactor is offered to sufficiently notorious, experienced commanders; deliver the unstable cargo to Nix before its meltdown to earn Morgan's laser. The quest log shows remaining safe warps. Patrols can confiscate the reactor. Rare contacts and full original encounter parity remain pending.
+
+## Original bug fixes
+
+V1 is a faithful corrected edition of Space Trader 1.2.2. Fix reproducible logic errors, not subjective balance quirks. The original economy formulas, equipment, rewards and difficulty remain the reference. See [original bug audit and deliberate corrections](docs/ORIGINAL_BUG_FIXES.md).

@@ -71,6 +71,12 @@ static uint8_t adjust_skill(uint8_t original,uint8_t difficulty){
     return original;
 }
 
+/* The more severe threshold must precede the less severe one. */
+uint8_t st_enc_police_ship_tries(int16_t record,uint8_t wild) ST_OPP_BANKED {
+    if(wild || record< -70)return 5u;
+    return record< -30 ? 3u : 1u;
+}
+
 uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
                                  STEncounterRoll roll,void *rng) ST_OPP_BANKED {
     int32_t choose_tries,gear_tries;
@@ -92,11 +98,8 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
     bonus=p->difficulty>=2u ? (uint8_t)(p->difficulty-2u) : 0u;
     choose_tries=1;
     if(p->kind==ST_ENC_PIRATE)choose_tries=1+(int32_t)(p->player_worth/100000UL);
-    if(p->kind==ST_ENC_POLICE){
-        /* Preserve original 1.2.2 if/else-if ordering for record thresholds. */
-        if(p->police_record < -30 && !p->wild_aboard)choose_tries=3;
-        else if(p->police_record < -70 || p->wild_aboard)choose_tries=5;
-    }
+    if(p->kind==ST_ENC_POLICE)
+        choose_tries=st_enc_police_ship_tries(p->police_record,p->wild_aboard);
     choose_tries+=(int32_t)p->difficulty-2;
     if(p->kind==ST_ENC_MANTIS)choose_tries=1+p->difficulty;
     if(choose_tries<1)choose_tries=1;

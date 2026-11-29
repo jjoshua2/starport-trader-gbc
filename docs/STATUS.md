@@ -30,3 +30,6 @@
 The rest of the Palm campaign, scripted news and special encounters, and seed parity remain open. The alpha uses seeded xorshift32. Physical ModRetro Chromatic flash-cartridge testing is pending. [Hardware verification checklist](CHROMATIC_TEST.md).
 
 Full-game completion remains tracked by issue #1.
+
+## Corrected-edition rules
+See [original bug audit](ORIGINAL_BUG_FIXES.md) for verified source defects and regression tests. New galaxies and stock replenishment now use the producing planet's size. Newspapers recognize heroes above the threshold and include reachable quest ads on peaceful planets. Police ship-selection uses the intended stronger tier for psychopaths. No retroactive reroll of existing saved stock.

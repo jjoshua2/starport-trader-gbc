@@ -195,11 +195,10 @@ static void init_stock(STGalaxy *g, uint8_t index, uint8_t difficulty) {
         if(!allowed(g,index,good)){
             s->stock[good]=0;
         }else{
-            /* Preserve 1.2.2 bug/quirk: quantity uses SolarSystem[good].Size
-             * (not SolarSystem[index].Size). Not-yet-generated worlds are zero.
-             */
+            /* Correct the original commodity-index/planet-index mixup.
+             * Every good is stocked according to this planet's size. */
             s->stock[good]=(uint16_t)st_initial_stock(
-              good,s->market,difficulty,g->systems[good].market.size,
+              good,s->market,difficulty,s->market.size,
               (uint8_t)st_random(g,5),(uint8_t)st_random(g,10),
               (uint8_t)st_random(g,10));
         }

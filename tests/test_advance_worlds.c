@@ -143,6 +143,30 @@ static void test_synthetic(uint8_t difficulty){
     assert(g.systems[4].stock[ST_GOOD_CRYSTALS]==0u);
 }
 
+/* A commodity index must not select an unrelated world's size. Two
+ * otherwise identical markets get the same random draws when restocking. */
+static void test_restock_local_size(void){
+    uint8_t good;
+    synthetic(&g,0x15a4c812UL);
+    g2=g;
+    g.systems[23].countdown=g2.systems[23].countdown=1u;
+    g.systems[23].market.size=0u;
+    g2.systems[23].market.size=4u;
+    st_advance_worlds(&g,2u);
+    st_advance_worlds(&g2,2u);
+    assert(g.rng_state==g2.rng_state);
+    for(good=0u;good<ST_GOODS;good++)
+        assert(g2.systems[23].stock[good]>=g.systems[23].stock[good]);
+    assert(g2.systems[23].stock[ST_GOOD_WATER]>g.systems[23].stock[ST_GOOD_WATER]);
+    /* Keep the target world fixed, vary unrelated commodity-index worlds. */
+    synthetic(&g,0x15a4c812UL);g2=g;
+    g.systems[23].countdown=g2.systems[23].countdown=1u;
+    for(good=0u;good<ST_GOODS;good++){
+        g.systems[good].market.size=0u;g2.systems[good].market.size=4u;
+    }
+    st_advance_worlds(&g,2u);st_advance_worlds(&g2,2u);
+    assert(!memcmp(g.systems[23].stock,g2.systems[23].stock,sizeof(g.systems[23].stock)));
+}
 static void test_clamp_all_difficulties(void){
     uint8_t difficulty;
     for(difficulty=0u;difficulty<ST_DIFFICULTIES;difficulty++){
@@ -190,6 +214,7 @@ static void test_generated_sweep(void){
 
 int main(void){
     test_synthetic(2u);
+    test_restock_local_size();
     test_clamp_all_difficulties();
     test_generated_sweep();
     return 0;
