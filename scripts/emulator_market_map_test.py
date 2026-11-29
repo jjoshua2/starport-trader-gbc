@@ -147,6 +147,54 @@ def check_wreck_jettison(build_rom, planner, directory):
     print("PASS: full-hold wreck jettison, cancel, salvage and cargo counts")
 
 
+def check_boarding(build_rom, planner, directory):
+    rom = directory / "boarding-full.gbc"
+    shutil.copyfile(build_rom, rom)
+    rom.with_suffix(".gbc.ram").write_bytes(
+        subprocess.check_output([planner.resolve(), "--boarding-full"])
+    )
+    emulator = boot(rom)
+    try:
+        press(emulator, "a", settle=1200)
+        press(emulator, "down")
+        press(emulator, "down")
+        assert "> BOARD FOR CARGO" in screen_lines(emulator)
+        press(emulator, "a")
+        assert any("JETTISON CARGO" in x for x in screen_lines(emulator))
+        press(emulator, "down")
+        press(emulator, "a")
+        assert "Jettison: Furs" in screen_lines(emulator)
+        press(emulator, "up")
+        press(emulator, "a", settle=1200)
+        # Take one of the controlled commodities and then the other unit of cargo.
+        rows = screen_lines(emulator)
+        assert any("TAKE CARGO" in x for x in rows), rows
+        press(emulator, "up")
+        assert "> TAKE CARGO" in screen_lines(emulator)
+        press(emulator, "right")
+        press(emulator, "a")
+        assert "Take: Blasters" in screen_lines(emulator), screen_lines(emulator)
+        press(emulator, "a", settle=1200)
+        press(emulator, "a")
+        assert "Take: Blasters" in screen_lines(emulator), screen_lines(emulator)
+        press(emulator, "right")
+        press(emulator, "a", settle=1200)
+        # Board state, remaining manifest, cost basis and chosen cargo survive restart.
+        emulator.stop(save=True)
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        press(emulator, "b", settle=1200)
+        rows = screen_lines(emulator)
+        assert "Gnat 15/15 bays" in rows and "Credits: 1000" in rows, rows
+        open_hub_option(emulator, "MARKET")
+        press(emulator, "right")
+        rows = screen_lines(emulator)
+        assert int(rows[9].split()[-1]) == 2 and int(rows[5].split()[-1]) == 13, rows
+    finally:
+        emulator.stop(save=False)
+    print("PASS: full-hold boarding, jettison, selected plunder, and cold resume")
+
+
 def main(build_rom, planner=None):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -163,6 +211,7 @@ def main(build_rom, planner=None):
         if planner is not None:
             check_unquoted_sale(build_rom, planner, Path(temp))
             check_wreck_jettison(build_rom, planner, Path(temp))
+            check_boarding(build_rom, planner, Path(temp))
     print("PASS: ten native market icons, stock and inventory columns, and Navigator fuel telemetry")
 
 
