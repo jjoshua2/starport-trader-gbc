@@ -180,7 +180,7 @@ int main(void){
     /* Simulate a partially resolved attack awaiting controller input. */
     before.encounter.active=1u;
     before.encounter.kind=ST_ENC_PIRATE;
-    before.encounter.ticks_left=7u;
+    before.encounter.ticks_left=7u;before.encounter.arrival_pending=1u;
     before.encounter.session.phase=ST_ENC_ACTIVE;
     before.encounter.session.hostile=1u;
     before.encounter.session.difficulty=2u;
@@ -197,7 +197,7 @@ int main(void){
     assert(st_save_slot_valid(ram,&seq) && seq==1u);
     assert(st_save_load_slots(&after,ram));
     assert(after.encounter.active && after.encounter.kind==ST_ENC_PIRATE);
-    assert(after.encounter.ticks_left==7u);
+    assert(after.encounter.ticks_left==7u && after.encounter.arrival_pending);
     assert(after.encounter.session.rounds==4u);
     assert(after.encounter.session.opponent.ship.hull==27u);
     assert(after.hull==before.hull);

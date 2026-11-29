@@ -17,6 +17,7 @@
 #define ST_CARGO_NOTICE_CRYSTALS 4u
 #define ST_CARGO_NOTICE_RADIATION 5u
 #define ST_CARGO_NOTICE_MELTDOWN 6u
+#define ST_CARGO_NOTICE_OG 7u
 void st_cargo_quests_init(STGame *g) ST_GAME_BANKED;
 uint8_t st_cargo_quests_valid(const STGame *g) ST_GAME_BANKED;
 uint8_t st_cargo_quest_event(const STGame *g) ST_GAME_BANKED;

@@ -46,6 +46,7 @@ void st_draw_port_report(const STGame *game) __banked {
         case ST_CARGO_NOTICE_FOOD:printf("Tribbles ate food");break;
         case ST_CARGO_NOTICE_CRYSTALS:printf("Tribbles ate crystal");break;
         case ST_CARGO_NOTICE_RADIATION:printf("Tribbles irradiated");break;
+        case ST_CARGO_NOTICE_OG:printf("Og: Lightning Shield");break;
     }
     gotoxy(0, 11); printf("Police patrols: %u/7", (unsigned)government->police);
     gotoxy(0, 12); printf("Pirate activity: %u/7", (unsigned)government->pirates);
