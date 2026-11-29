@@ -183,7 +183,7 @@ int main(void){
     g.encounter.session.hostile=0u;g.encounter.ticks_left=0u;
     credits=g.credits;worth=st_game_ship_tradein(&g)+(int32_t)credits;
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_ARRESTED);
-    assert(g.credits==credits-(1UL+((uint32_t)worth*6UL/100UL)/500UL)*500UL);
+    assert(g.credits==credits-(1UL+((uint32_t)worth*5UL/100UL)/500UL)*500UL);
     assert(!st_reactor_active(&g) && !g.encounter.active && g.days==30u && g.police_score==-5);
     assert(g.wild.status==2u && st_campaign_wild_valid(&g));
     memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
