@@ -11,12 +11,27 @@ static uint16_t roll(void *ctx,uint16_t max){
     rng->state=x;rng->rolls++;
     return max ? (uint16_t)((uint16_t)x%max) : 0u;
 }
+static void test_police_tiers(void){
+    STOpponentParams p={0};
+    p.kind=ST_ENC_POLICE;p.difficulty=2u;
+    p.police_record=-30;assert(st_enc_ship_trials(&p)==1u);
+    p.police_record=-31;assert(st_enc_ship_trials(&p)==3u);
+    p.police_record=-70;assert(st_enc_ship_trials(&p)==3u);
+    p.police_record=-71;assert(st_enc_ship_trials(&p)==5u);
+    p.police_record=-300;assert(st_enc_ship_trials(&p)==5u);
+    p.difficulty=4u;assert(st_enc_ship_trials(&p)==7u);
+    p.difficulty=0u;assert(st_enc_ship_trials(&p)==3u);
+    p.police_record=0;p.wild_aboard=1u;
+    assert(st_enc_ship_trials(&p)==3u);
+    p.difficulty=2u;assert(st_enc_ship_trials(&p)==5u);
+}
 int main(void){
     uint8_t politics,difficulty,kind,i,j;
     uint32_t cases=0;
     STOpponent x,y;
     Rng r,r2;
     STOpponentParams p;
+    test_police_tiers();
     memset(&p,0,sizeof(p));
     assert(!st_enc_generate_opponent(&x,&p,roll,&r));
     p.kind=ST_ENC_PIRATE;p.politics=0;

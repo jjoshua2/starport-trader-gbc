@@ -20,55 +20,54 @@ uint16_t st_game_hold(const STGame *g) ST_GAME_BANKED {
     for(i=0;i<ST_GOODS;i++)used+=g->cargo[i];
     return used;
 }
-/* The 90% floor maps both 10n and 10n+1 to 9n. One bit per
- * commodity disambiguates those two preimages, saving 18 bytes of
- * WRAM/SRAM versus storing ten duplicate 16-bit base quotes.
- * For legacy saves the bit is zero: choose the lowest possible preimage
- * without changing the stored quote or rolling a new market. */
-static uint16_t quote_base(const STGame *g,uint8_t good,uint8_t criminal){
-    uint16_t sell=g->sell_price[good];
-    uint32_t base;
-    if(!criminal)return sell;
-    base=((uint32_t)sell*10UL+8UL)/9UL;
-    if(sell%9u==0u && (g->quote_rounding[good>>3] & (1u<<(good&7u))))++base;
-    return (uint16_t)(base>UINT16_MAX ? UINT16_MAX : base);
-}
-static void remember_rounding(STGame *g,uint8_t good,uint16_t base){
-    if(base%10u==1u)g->quote_rounding[good>>3]|=(uint8_t)(1u<<(good&7u));
-    else g->quote_rounding[good>>3]&=(uint8_t)~(1u<<(good&7u));
+/* For q=floor(9*p/10), ceil(10*q/9) is the lower possible p.
+ * Only p=10*n+1 shares a discounted quote with its predecessor.
+ * A single bit per commodity records that lost information, avoiding
+ * ten full price copies and preserving the exact current market RNG. */
+static uint16_t clean_quote(const STGame *g,uint8_t good){
+    uint32_t sell=g->sell_price[good];
+    if(g->police_score>=-5)return (uint16_t)sell;
+    return (uint16_t)((sell*100UL+89UL)/90UL+
+                      ((g->criminal_quote_bits>>good)&1u));
 }
 static uint16_t buy_quote(const STGame *g,int32_t base,int32_t sell){
     int32_t buy=(base*(int32_t)(113u-g->trader_skill))/100L;
     if(buy<=sell)buy=sell+1L;
     return (uint16_t)buy;
 }
-
+static void record_rounding(STGame *g,uint8_t good,uint16_t base){
+    if(base%10u==1u)g->criminal_quote_bits|=(uint16_t)(1u<<good);
+}
 void st_game_refresh_buy_quotes(STGame *g) ST_GAME_BANKED {
     uint8_t good;
-    /* Preserve the unrounded base and eligibility, stock and RNG. */
+    /* Reapply the spread to existing quotes without refreshing stock or RNG. */
     for(good=0u;good<ST_GOODS;good++)
-        if(g->buy_price[good])g->buy_price[good]=buy_quote(g,
-            quote_base(g,good,g->police_score< -5),g->sell_price[good]);
+        if(g->buy_price[good])g->buy_price[good]=buy_quote(g,clean_quote(g,good),g->sell_price[good]);
 }
 
 void st_game_set_police_score(STGame *g,int16_t score) ST_GAME_BANKED {
-    uint8_t good,was_criminal=g->police_score< -5,criminal=score< -5;
-    g->police_score=score;
-    if(was_criminal==criminal)return;
-    /* Apply the original 10% penalty to the same base quote every time. */
-    for(good=0u;good<ST_GOODS;good++){
-        uint16_t base=quote_base(g,good,was_criminal);
-        g->sell_price[good]=(uint16_t)st_sell_price(base,criminal);
-        if(criminal)remember_rounding(g,good,base);
-        else remember_rounding(g,good,0u);
+    uint8_t good,was_criminal=g->police_score < -5,criminal=score < -5;
+    if(was_criminal!=criminal){
+        if(criminal){
+            g->criminal_quote_bits=0u;
+            for(good=0u;good<ST_GOODS;good++){
+                uint16_t sell=g->sell_price[good];
+                record_rounding(g,good,sell);
+                g->sell_price[good]=(uint16_t)((uint32_t)sell*90UL/100UL);
+            }
+        }else{
+            for(good=0u;good<ST_GOODS;good++)g->sell_price[good]=clean_quote(g,good);
+            g->criminal_quote_bits=0u;
+        }
     }
-    st_game_refresh_buy_quotes(g);
+    g->police_score=score;
+    if(was_criminal!=criminal)st_game_refresh_buy_quotes(g);
 }
 
 void st_game_quotes(STGame *g) ST_GAME_BANKED {
     uint8_t i;
     STWorldMarket market=g->galaxy.systems[g->current].market;
-    g->quote_rounding[0]=g->quote_rounding[1]=0u;
+    g->criminal_quote_bits=0u;
     for(i=0;i<ST_GOODS;i++){
         int32_t raw=st_standard_price(i,market),price;
         if(raw<=0){g->buy_price[i]=0;g->sell_price[i]=0;continue;}
@@ -82,7 +81,7 @@ void st_game_quotes(STGame *g) ST_GAME_BANKED {
         {
             int32_t sell=st_sell_price(price,g->police_score < -5);
             g->sell_price[i]=(uint16_t)sell;
-            if(g->police_score< -5)remember_rounding(g,i,(uint16_t)price);
+            if(g->police_score < -5)record_rounding(g,i,(uint16_t)price);
             if(market.tech<st_goods[i].tech_production ||
                (i==ST_GOOD_CRYSTALS && !st_politics[market.politics].crystals_ok) ||
                (i==ST_GOOD_BLASTERS && !st_politics[market.politics].blasters_ok)){

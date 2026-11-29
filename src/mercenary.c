@@ -86,6 +86,8 @@ uint8_t st_mercenary_best(const STGame *g,uint8_t skill,uint8_t base) ST_GAME_BA
 }
 uint8_t st_mercenary_wage(const STGame *g,uint8_t id) ST_GAME_BANKED {
     uint8_t k,sum=0u;
+    /* Zeethibal's free services are the reward for delivering Wild. */
+    if(id==ST_MERC_ZEETHIBAL && g->wild.status==2u)return 0u;
     for(k=0;k<4u;k++)sum+=st_mercenary_skill(g,id,k);
     return (uint8_t)(3u*sum);
 }

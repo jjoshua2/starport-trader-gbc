@@ -74,12 +74,11 @@ int main(void){
 
     reset();go(7);
     assert(st_campaign_event(&g)==ST_EVENT_NONE);
-    restored=g;
-    st_game_set_police_score(&g,-6);
     backup=g;
+    st_game_set_police_score(&g,-6);
     assert(st_campaign_accept(&g)==ST_TRADE_OK && g.police_score==0);
     for(i=0;i<ST_GOODS;i++){
-        uint32_t base=restored.sell_price[i];
+        uint32_t base=backup.sell_price[i];
         uint32_t buy=base*(113u-g.trader_skill)/100u;
         if(buy<=base)buy=base+1u;
         assert(g.sell_price[i]==base);
@@ -129,6 +128,7 @@ int main(void){
     g.services.escape_pod=1u;g.hull=0u;
     assert(st_recovery_on_loss(&g) && !g.campaign.medicine && st_campaign_valid(&g));
     go(13);assert(st_campaign_event(&g)==ST_EVENT_MEDICINE_PICKUP);
+
 
     reset();
     if(g.campaign.locations[14]<ST_SYSTEMS){

@@ -49,11 +49,39 @@ static void downgrade(uint8_t version){
     if(version>=ST_SAVE_CARGO_QUEST_VERSION)check=crc(check,ram+ST_SAVE_CARGO_QUEST_OFFSET,ST_SAVE_CARGO_QUEST_BYTES);
     ram[14]=(uint8_t)check;ram[15]=(uint8_t)(check>>8);
 }
+static void test_quote_save(void){
+    uint8_t i;
+    uint32_t rng;
+    start();
+    for(i=0u;i<ST_GOODS;i++)g.sell_price[i]=(uint16_t)(101u+i);
+    st_game_set_police_score(&g,-6);
+    assert(g.criminal_quote_bits==1u);
+    rng=g.galaxy.rng_state;
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+    assert(st_save_load_slots(&loaded,ram));
+    assert(loaded.criminal_quote_bits==1u && loaded.galaxy.rng_state==rng);
+    st_game_set_police_score(&loaded,0);
+    for(i=0u;i<ST_GOODS;i++)assert(loaded.sell_price[i]==101u+i);
+    assert(loaded.galaxy.rng_state==rng);
+    st_save_store_slots(ram,&loaded);
+    ram[ST_SAVE_QUOTE_BITS_OFFSET+ST_SAVE_QUOTE_BITS_BYTES]^=1u;
+    assert(st_save_load_slots(&loaded,ram) && loaded.criminal_quote_bits==1u);
+    /* Legacy v13 saved only the discounted quote. Its original ambiguity
+     * cannot be recovered; select the lower compatible price, no reroll. */
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+    downgrade(ST_SAVE_CARGO_QUEST_VERSION);
+    memset(ram+ST_SAVE_QUOTE_BITS_OFFSET,255u,2u*ST_SAVE_QUOTE_BITS_BYTES);
+    assert(st_save_load_slots(&loaded,ram) && !loaded.criminal_quote_bits);
+    assert(!memcmp(loaded.sell_price,g.sell_price,sizeof(g.sell_price)));
+    st_game_set_police_score(&loaded,0);
+    assert(loaded.sell_price[0]==100u && loaded.galaxy.rng_state==rng);
+}
 int main(void){
     unsigned i;
     uint32_t credits,pop;
     int32_t worth;
     uint8_t dest;
+    test_quote_save();
     start();
     memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);downgrade(ST_SAVE_MERC_VERSION);
     memset(ram+ST_SAVE_CARGO_QUEST_OFFSET,255u,2u*ST_SAVE_CARGO_QUEST_BYTES);
@@ -144,37 +172,6 @@ int main(void){
     assert(g.wild.status==2u && st_campaign_wild_valid(&g));
     memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
     assert(st_save_load_slots(&loaded,ram) && loaded.wild.status==2u);
-
-    /* Exact criminal quotes survive cartridge restart. Include both
-     * ambiguous preimages (100 and 101 -> 90) and both bitmap bytes. */
-    start();
-    for(i=0u;i<ST_GOODS;i++){
-        g.sell_price[i]=(uint16_t)(100u+i*10u+(i%2u));
-        g.buy_price[i]=g.sell_price[i]+10u;
-    }
-    old=g;
-    st_game_set_police_score(&g,-6);
-    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
-    assert(st_save_load_slots(&loaded,ram));
-    assert(!memcmp(g.quote_rounding,loaded.quote_rounding,sizeof(g.quote_rounding)));
-    st_game_set_police_score(&loaded,-5);
-    assert(!memcmp(old.sell_price,loaded.sell_price,sizeof(old.sell_price)));
-    st_save_store_slots(ram,&loaded);
-    ram[ST_SAVE_QUOTE_OFFSET+ST_SAVE_QUOTE_BYTES]^=1u;
-    assert(st_save_load_slots(&loaded,ram) && loaded.police_score==-6);
-    st_game_set_police_score(&loaded,-5);
-    assert(!memcmp(old.sell_price,loaded.sell_price,sizeof(old.sell_price)));
-    /* True v13 CRC fixture: old criminal prices are preserved; the
-     * unknown rounding bit is chosen once (lower preimage). */
-    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
-    downgrade(ST_SAVE_CARGO_QUEST_VERSION);
-    memset(ram+ST_SAVE_QUOTE_OFFSET,255u,2u*ST_SAVE_QUOTE_BYTES);
-    assert(st_save_load_slots(&loaded,ram) && loaded.police_score==-6);
-    assert(!memcmp(g.sell_price,loaded.sell_price,sizeof(g.sell_price)));
-    st_game_set_police_score(&loaded,-5);old=loaded;
-    st_game_set_police_score(&loaded,-6);
-    st_game_set_police_score(&loaded,-5);
-    assert(!memcmp(old.sell_price,loaded.sell_price,sizeof(old.sell_price)));
 
     /* Real travel starts a pending arrival, then its last contact resolves
      * the infestation exactly once even across a save/reload. */

@@ -77,7 +77,7 @@ int32_t st_sell_price(int32_t price, uint8_t criminal_below_dubious) {
     return criminal_below_dubious ? price * 90 / 100 : price;
 }
 int16_t st_initial_stock(uint8_t good, STWorldMarket w, uint8_t difficulty,
-                         uint8_t size_of_system_named_by_good_index,
+                         uint8_t world_size,
                          uint8_t random0_to_4, uint8_t random1_to_9,
                          uint8_t random2_to_9) {
     const STGood *g;
@@ -85,7 +85,7 @@ int16_t st_initial_stock(uint8_t good, STWorldMarket w, uint8_t difficulty,
     int32_t qty, diff;
     if(good >= ST_GOODS || w.politics >= ST_POLITICS ||
        w.tech >= ST_TECH_LEVELS || w.resource >= 13 ||
-       difficulty >= ST_DIFFICULTIES || size_of_system_named_by_good_index >= 5 ||
+       difficulty >= ST_DIFFICULTIES || world_size >= 5 ||
        random0_to_4 >= 5 || random1_to_9 >= 10 || random2_to_9 >= 10)
        return 0;
     g=&st_goods[good]; p=&st_politics[w.politics];
@@ -94,8 +94,8 @@ int16_t st_initial_stock(uint8_t good, STWorldMarket w, uint8_t difficulty,
         return 0;
     diff = g->tech_top_production - (int32_t)w.tech;
     if(diff < 0) diff = -diff;
-    /* Deliberately preserve original 1.2.2's use of SolarSystem[good].Size. */
-    qty = (9 + random0_to_4 - diff) * (1 + size_of_system_named_by_good_index);
+    /* The size multiplier belongs to the market being stocked. */
+    qty = (9 + random0_to_4 - diff) * (1 + world_size);
     if(good == ST_GOOD_CRYSTALS || good == ST_GOOD_ROBOTS)
         qty = qty * (5 - difficulty) / (6 - difficulty) + 1;
     if(g->cheap_resource >= 0 && w.resource == g->cheap_resource)

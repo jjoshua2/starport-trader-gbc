@@ -102,8 +102,8 @@ static uint16_t profile_checksum(const volatile uint8_t *ram,uint8_t index,uint1
         for(i=0u;i<ST_SAVE_CARGO_QUEST_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
     if(version>=ST_SAVE_VERSION){
-        src=ram+ST_SAVE_QUOTE_OFFSET+index*ST_SAVE_QUOTE_BYTES;
-        for(i=0u;i<ST_SAVE_QUOTE_BYTES;i++)crc=crc_byte(crc,src[i]);
+        src=ram+ST_SAVE_QUOTE_BITS_OFFSET+index*ST_SAVE_QUOTE_BITS_BYTES;
+        for(i=0u;i<ST_SAVE_QUOTE_BITS_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
     return crc;
 }
@@ -185,10 +185,11 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
         const volatile uint8_t *quests=ram+ST_SAVE_CARGO_QUEST_OFFSET+index*ST_SAVE_CARGO_QUEST_BYTES;
         for(i=0u;i<ST_SAVE_CARGO_QUEST_BYTES;i++)((uint8_t*)&g->cargo_quests)[i]=quests[i];
     }else st_cargo_quests_init(g);
-    if(version>=ST_SAVE_VERSION){
-        const volatile uint8_t *quote=ram+ST_SAVE_QUOTE_OFFSET+index*ST_SAVE_QUOTE_BYTES;
-        for(i=0u;i<ST_SAVE_QUOTE_BYTES;i++)g->quote_rounding[i]=quote[i];
-    } /* Older slots are zeroed before loading; the lower preimage is stable. */
+    /* Older saves lack the ambiguity bits. Zero chooses the lower
+     * compatible clean quote; keep their cached quotes until repricing. */
+    if(version>=ST_SAVE_VERSION)
+        g->criminal_quote_bits=read16(ram,ST_SAVE_QUOTE_BITS_OFFSET+index*ST_SAVE_QUOTE_BITS_BYTES);
+    if(g->criminal_quote_bits>>ST_GOODS)return 0;
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
        g->trader_skill<1u || g->trader_skill>12u ||
@@ -200,7 +201,7 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
            g->commander_trader+g->commander_engineer!=20u) ||
         (version>=ST_SAVE_CAMPAIGN_VERSION && (uint16_t)g->commander_pilot+g->commander_fighter+
            g->commander_trader+g->commander_engineer<20)) ||
-       !st_campaign_valid(g) || !st_campaign_wild_valid(g) || !st_cargo_quests_valid(g) || g->news_paid>1u || (g->quote_rounding[1]&0xfcu) ||
+       !st_campaign_valid(g) || !st_campaign_wild_valid(g) || !st_cargo_quests_valid(g) || g->news_paid>1u ||
        !st_crew_valid(g) ||
        g->trader_skill!=st_game_effective_skill(g,ST_SKILL_TRADER) ||
        g->services.escape_pod>1u || g->services.insurance>g->services.escape_pod ||
@@ -296,8 +297,7 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
         ram[ST_SAVE_WILD_OFFSET+next*ST_SAVE_WILD_BYTES+i]=((const uint8_t*)&g->wild)[i];
     for(i=0u;i<ST_SAVE_CARGO_QUEST_BYTES;i++)
         ram[ST_SAVE_CARGO_QUEST_OFFSET+next*ST_SAVE_CARGO_QUEST_BYTES+i]=((const uint8_t*)&g->cargo_quests)[i];
-    for(i=0u;i<ST_SAVE_QUOTE_BYTES;i++)
-        ram[ST_SAVE_QUOTE_OFFSET+next*ST_SAVE_QUOTE_BYTES+i]=g->quote_rounding[i];
+    write16(ram,ST_SAVE_QUOTE_BITS_OFFSET+next*ST_SAVE_QUOTE_BITS_BYTES,g->criminal_quote_bits);
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_CORE_BYTES);
     write32(slot,8u,last+1u);

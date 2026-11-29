@@ -1,0 +1,72 @@
+# Original Space Trader 1.2.2 bug corrections
+
+Starport Trader aims for the original game design, not identical reproduction of
+mistakes in the Palm implementation. Keep prices, rewards, deadlines, ship
+statistics and the difficulty model unless a specific defect requires a change.
+Every correction should name its source and have a regression test. New balance
+changes and optional content are deferred until playtesting.
+
+## Recovered Android reference
+
+Russell Wolf (Brucelet)'s original Java source and public commit history survive
+in [this archive](https://github.com/inferno986return/Brucelet-Space-Trader-archive).
+Its [1.3.5 commit](https://github.com/inferno986return/Brucelet-Space-Trader-archive/commit/31fa4ad4c44583c1044a848c580e0c9823b161af)
+matches the [F-Droid build metadata](https://gitlab.com/fdroid/fdroiddata/-/blob/master/metadata/com.brucelet.spacetrader.yml).
+The Java sources explicitly annotate many original bugs. Use them as corroboration
+of independently implemented corrections to the GPL-2.0-or-later Palm rules,
+not as code to transplant from the GPL-3.0-or-later Android implementation.
+
+Palm source: [archived C source](https://github.com/videogamepreservation/spacetrader/tree/master/Src).
+Android source links below refer to 1.3.5's
+[GameState.java](https://github.com/inferno986return/Brucelet-Space-Trader-archive/blob/31fa4ad4c44583c1044a848c580e0c9823b161af/app/src/main/java/com/brucelet/spacetrader/datatypes/GameState.java)
+and its neighboring classes.
+
+## Implemented corrections
+
+| ID | Original defect | Corrected behavior / regression |
+|---|---|---|
+| OB-01 | SystemInfoEvent.c:654 recognizes heroes only at exactly 75, contrary to the 1.2.2 release notes. Also fixed in Android GameState.java:7777. | Hero stories at 75 and above; test_news. |
+| OB-02 | SystemInfoEvent.c:698 gates moon/tribble buyer ads on regional disruptions; Android GameState.java:7813 explicitly corrects it. | Nearby peaceful markets can advertise quests; no change to disruption probability or price predictions. test_news. |
+| OB-03 | Traveler.c:400 indexes a solar system using the commodity index when scaling stocks; Android SolarSystem.java:152 confirms. | The local system's size controls initial stocks and restocks. test_advance_worlds. No change to price or production tables; saved stocks are not retroactively changed. |
+| OB-04 | Android CrewMember.java:105 documents a missed last-mercenary check that charged Zeethibal despite the intended free reward. | Zeethibal costs zero per voyage after Wild's delivery. Ordinary wages are unchanged. test_wild and ROM roster replay. |
+| OB-05 | Traveler.c:890 tests villain before psychopath, making the five-candidate tier unreachable for ordinary psychopaths. The original preceding comment specifies stronger ships for psychopaths. Android retained the defect. | Check the stricter tier first; unchanged original roll counts and difficulty adjustments. test_opponent. |
+
+| OB-06 | Traveler.c:468 / Skill.c:373 repeatedly truncate criminal record price transitions. | Preserve the exact pre-penalty price using ten bits (two SRAM bytes per slot). The 10% penalty and trader premium are unchanged; 100 cycles, save/reload, CRC rollback and v13 migration tested. |
+
+## Already protected in Starport Trader
+
+- Event placement excludes occupied worlds and reserves fixed quest destinations
+  (Palm Traveler.c:1500–1555 contains several incorrect conditions/indices).
+  Scarab still needs its own dedicated placement regression when ported.
+- Total ship berth validation counts both passengers and hired crew, preventing
+  the invalid downgrade described by Android GameState.java:1602 and :1623.
+- Ship purchases account for retained rare equipment in the final price and
+  reject unaffordable purchases atomically (GameState.java:1742).
+- Insurance discount calculations are capped at 90 percent, including when the
+  no-claim count exceeds 90 (GameState.java:1184 describes the original UI bug).
+
+## Next verified candidates
+
+- Pirate bounty only when police record is at least dubious (Android
+  GameState.java:5739); ensure Mantis and quest combat retain separate rules.
+- Equipment selection loops in Palm Traveler.c use reversed cumulative-weight
+  comparisons. This eliminates intermediate equipment from selection. Verify
+  intended probabilities and assess combat balance before changing.
+- Suppress hidden Dragonfly/Scarab quest headlines (GameState.java:7553–7555)
+  and implement the attack-fleeing option using its actual option state
+  (GameState.java:5957) when those features are ported.
+- Marie Celeste follow-up customs should be canceled when illicit cargo has been
+  discarded; see GameState.java:3475, :3661, :4635. Implement with that quest.
+
+## Intentional unchanged mechanics
+
+Moon advertisements are allowed before the commander can afford a moon (400k
+net worth gate, 500k purchase), tribbles eat cargo, and reactor/invasion deadlines
+remain consequential. These are gameplay, not bugs. Do not add sure-profit
+price predictions to the newspaper.
+
+## Antidote retry correction
+
+The Palm code consumed the Japori pickup event when accepting the quest, even though escape-pod rescue resets the medicine status and tells the player the antidote can be collected again. Android `GameState.java:7261` documents this fix; the arrest path intentionally cancels the mission instead. Preserve the pickup while active (hidden until a rescue resets status), consume it only after delivery or arrest, and allow one successful delivery reward. If an old v8–v13 active save has already forgotten the location, rescue deterministically chooses a free non-reserved port without moving other quest events or changing market RNG. Tested in `test_campaign` including active SRAM reload, rescue, retry and no double reward.
+
+Additional confirmed Android annotations: Ship.java:341 (fuel compactor valuation: already uses effective tank capacity here); GameState.java:7695/7713 (newspaper masthead should reflect current port: already true); GameState.java:5381/10016 (orbital trader free space: current bridge checks this; verify future plunder/boarding paths). These are not claims that every advertised Android bug has been recovered.
