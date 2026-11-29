@@ -31,3 +31,5 @@ The owner approved fixing demonstrable original 1.2.2 logic bugs, exploits, brok
 ## Pre-v1 save policy
 
 The owner is not starting playtesting until original gameplay parity. Do not preserve or migrate incompatible pre-v1 saves. Keep exactly one current schema, two CRC-protected slots and rankings persistence. Store the entire game state so new fields need no codec or migration branches. Change the single format marker for incompatible ABI/layout changes (including same-size changes) and reject old saves safely. Freeze the first compatibility baseline at the full v1 release; introduce migrations only for later released formats if needed. Keep current round-trip, corruption rollback, power-cycle, and unsupported-format tests.
+
+Reserve the profile's unlock bytes and the 16-byte career extension for later content; record completed endings independently of the top-three rankings and never count a result twice. Preserve this data across career replacement. Post-v1 features should reuse reserved bytes when practical; an incompatible released layout needs a real migration, never a reset. Do not implement issue #64's gameplay or choose its unlock rule in v1.

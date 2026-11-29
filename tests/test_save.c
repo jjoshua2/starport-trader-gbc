@@ -66,7 +66,8 @@ int main(void){
     st_save_store_slots(save_ram,&g);
     {
         uint16_t version;
-        for(version=2u;version<=21u;version++){
+        for(version=1u;version<=21u;version++){
+            if(version==ST_SAVE_VERSION)continue;
             uint16_t crc=0xffffu,j;
             uint8_t bit;
             save_ram[4]=(uint8_t)version;

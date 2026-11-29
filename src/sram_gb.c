@@ -26,6 +26,13 @@ uint8_t st_sram_load_scores(STHighScores *scores){
     DISABLE_RAM;
     return success;
 }
+uint8_t st_sram_load_progress(STProfileProgress *progress){
+    uint8_t success;
+    ENABLE_RAM; SWITCH_RAM(0);
+    success=st_save_load_progress_slots(progress,ST_SRAM_BASE);
+    DISABLE_RAM;
+    return success;
+}
 void st_sram_save_profile(const STGame *g,const STHighScores *scores){
     ENABLE_RAM;SWITCH_RAM(0);
     st_save_store_profile_slots(ST_SRAM_BASE,g,scores);
