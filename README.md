@@ -23,7 +23,7 @@ From the title, START starts a new galaxy. A continues a live career or opens th
 
 Open **SHIPYARD** from the spaceport. D-pad UP/DOWN chooses fuel, repairs, ships and equipment. A enters and B backs out. Purchases of ships or equipment require confirmation. The shipyard offers 10 ships from the 15-model catalog. Local technology limits what the shipyard sells. Trade-in pricing includes ordinary installed equipment and cargo cost basis. Specialty gear already installed stays with you when the new ship has compatible slots. The Crew menu appears for careers with a contract from the expanded preview. Its wages and skill effects carry forward until dismissal.
 
-**Save compatibility.** SRAM v20 stores the campaign, career, rankings, crew and insurance in redundant CRC-checked slots. It loads v5–v19 cartridge saves and upgrades them on the next write. If an older save has excess fuel after a compactor sale, the loader clamps fuel to the installed tank capacity.
+**Save compatibility.** SRAM v21 stores the campaign, career, rankings, crew and insurance in redundant CRC-checked slots. It loads v5–v20 cartridge saves and upgrades them on the next write. If an older save has excess fuel after a compactor sale, the loader clamps fuel to the installed tank capacity.
 
 ## Hybrid graphics and sound
 
@@ -74,3 +74,5 @@ Dr. Fehler's experiment offers a one-use Portable Singularity if stopped at Dale
 All six original very rare encounter types are available after day ten. Captains can exchange specific equipment for skills; mysterious tonic bottles affect skills; the Marie Celeste may be looted at the risk of customs. These encounters happen at most once per career and survive power cycling.
 
 Surrendering to pirates with an empty hold incurs a ransom of 5% of net worth (500–25,000 credits); an unpaid balance becomes debt. Otherwise pirates steal cargo only up to their available hold capacity.
+
+On the warp confirmation screen, SELECT opens destination standard-price estimates; A toggles estimated differences versus current buy prices and B returns. These are the original average prices, not guaranteed future sale quotes. Unvisited planets' special resources are hidden.

@@ -10,4 +10,5 @@ void st_draw_galaxy_map(const STGame *game,uint8_t destination) ST_RENDER_BANKED
 void st_draw_galaxy_map_mode(const STGame *game,uint8_t destination,uint8_t jump) ST_RENDER_BANKED;
 void st_draw_warp_confirm(const STGame *game,uint8_t destination,uint8_t jump,uint8_t error) ST_RENDER_BANKED;
 void st_draw_ship_gauges(const STGame *game) ST_RENDER_BANKED;
+void st_draw_average_prices(const STGame *game,uint8_t target,uint8_t difference) ST_RENDER_BANKED;
 #endif

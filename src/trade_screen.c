@@ -49,3 +49,12 @@ uint8_t st_game_dump(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     g->credits-=(uint32_t)amount*5u*(g->difficulty+1u);
     return ST_TRADE_OK;
 }
+
+/* Palm Traveler.c ShowAveragePrices: an estimate, NOT a future quote. */
+uint16_t st_game_average_price(const STGame *g,uint8_t target,uint8_t good) ST_GAME_BANKED {
+    STWorldMarket market;
+    if(!g || target>=ST_SYSTEMS || good>=ST_GOODS)return 0u;
+    market=g->galaxy.systems[target].market;
+    if(!st_game_visited(g,target))market.resource=0u;
+    return (uint16_t)st_standard_price(good,market);
+}

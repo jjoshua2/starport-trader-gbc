@@ -99,6 +99,7 @@ typedef struct {
     uint8_t scarab_offer,scarab_exit,scarab_status;
     uint8_t experiment_offer,experiment_status,rip_probability,experiment_news;
     uint8_t rare_seen,marie_pending,rare_news;
+    uint8_t visited[(ST_SYSTEMS+7u)/8u];
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u
@@ -127,6 +128,8 @@ uint8_t st_game_encounter_trade_direction(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_quote(const STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED;
 void st_game_quotes(STGame *g) ST_GAME_BANKED;
+uint8_t st_game_visited(const STGame *g,uint8_t world) ST_GAME_BANKED;
+void st_game_mark_visited(STGame *g,uint8_t world) ST_GAME_BANKED;
 /* Set the police record and update current quotes when its price band changes. */
 void st_game_set_police_score(STGame *g,int16_t score) ST_GAME_BANKED;
 uint8_t st_game_buy(STGame *g, uint8_t good, uint16_t amount) ST_GAME_BANKED;
