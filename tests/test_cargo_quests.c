@@ -46,6 +46,7 @@ static void downgrade(uint8_t version){
     check=crc(check,ram+ST_SAVE_QUEST_EXTRA_OFFSET,ST_SAVE_QUEST_EXTRA_BYTES);
     check=crc(check,ram+ST_SAVE_MERC_OFFSET,ST_SAVE_MERC_BYTES);
     if(version>=ST_SAVE_WILD_VERSION)check=crc(check,ram+ST_SAVE_WILD_OFFSET,ST_SAVE_WILD_BYTES);
+    if(version>=ST_SAVE_CARGO_QUEST_VERSION)check=crc(check,ram+ST_SAVE_CARGO_QUEST_OFFSET,ST_SAVE_CARGO_QUEST_BYTES);
     ram[14]=(uint8_t)check;ram[15]=(uint8_t)(check>>8);
 }
 int main(void){
@@ -143,6 +144,37 @@ int main(void){
     assert(g.wild.status==2u && st_campaign_wild_valid(&g));
     memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
     assert(st_save_load_slots(&loaded,ram) && loaded.wild.status==2u);
+
+    /* Exact criminal quotes survive cartridge restart. Include both
+     * ambiguous preimages (100 and 101 -> 90) and both bitmap bytes. */
+    start();
+    for(i=0u;i<ST_GOODS;i++){
+        g.sell_price[i]=(uint16_t)(100u+i*10u+(i%2u));
+        g.buy_price[i]=g.sell_price[i]+10u;
+    }
+    old=g;
+    st_game_set_police_score(&g,-6);
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+    assert(st_save_load_slots(&loaded,ram));
+    assert(!memcmp(g.quote_rounding,loaded.quote_rounding,sizeof(g.quote_rounding)));
+    st_game_set_police_score(&loaded,-5);
+    assert(!memcmp(old.sell_price,loaded.sell_price,sizeof(old.sell_price)));
+    st_save_store_slots(ram,&loaded);
+    ram[ST_SAVE_QUOTE_OFFSET+ST_SAVE_QUOTE_BYTES]^=1u;
+    assert(st_save_load_slots(&loaded,ram) && loaded.police_score==-6);
+    st_game_set_police_score(&loaded,-5);
+    assert(!memcmp(old.sell_price,loaded.sell_price,sizeof(old.sell_price)));
+    /* True v13 CRC fixture: old criminal prices are preserved; the
+     * unknown rounding bit is chosen once (lower preimage). */
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+    downgrade(ST_SAVE_CARGO_QUEST_VERSION);
+    memset(ram+ST_SAVE_QUOTE_OFFSET,255u,2u*ST_SAVE_QUOTE_BYTES);
+    assert(st_save_load_slots(&loaded,ram) && loaded.police_score==-6);
+    assert(!memcmp(g.sell_price,loaded.sell_price,sizeof(g.sell_price)));
+    st_game_set_police_score(&loaded,-5);old=loaded;
+    st_game_set_police_score(&loaded,-6);
+    st_game_set_police_score(&loaded,-5);
+    assert(!memcmp(old.sell_price,loaded.sell_price,sizeof(old.sell_price)));
 
     /* Real travel starts a pending arrival, then its last contact resolves
      * the infestation exactly once even across a save/reload. */

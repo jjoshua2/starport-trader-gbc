@@ -21,7 +21,7 @@ static void test_record_quotes(void){
     for(i=0;i<ST_GOODS;i++){
         penalized[i]=(uint16_t)((uint32_t)original[i]*90u/100u);
         assert(g.sell_price[i]==penalized[i]);
-        base=(int32_t)penalized[i]*100L/90L;
+        base=original[i];
         expected=base*(113-g.trader_skill)/100L;
         if(expected<=penalized[i])expected=penalized[i]+1L;
         assert(g.buy_price[i]==(buy[i]?(uint16_t)expected:0u));
@@ -31,15 +31,35 @@ static void test_record_quotes(void){
     st_game_set_police_score(&g,-5);
     assert(g.police_score==-5);
     for(i=0;i<ST_GOODS;i++){
-        /* Original Skill.c restores via integer division, not a new roll. */
-        base=(int32_t)penalized[i]*100L/90L;
+        /* Corrected inverse restores the original base, not a rounded approximation. */
+        base=original[i];
         assert(g.sell_price[i]==base);
         expected=base*(113-g.trader_skill)/100L;
         if(expected<=base)expected=base+1L;
         assert(g.buy_price[i]==(buy[i]?(uint16_t)expected:0u));
     }
+    assert(!memcmp(original,g.sell_price,sizeof(original)));
+    assert(!memcmp(buy,g.buy_price,sizeof(buy)));
     assert(g.galaxy.rng_state==rng);
     assert(!memcmp(stock,g.galaxy.systems[g.current].stock,sizeof(stock)));
+}
+static void test_all_quote_roundings(void){
+    uint16_t base;
+    uint8_t i,cycle;
+    assert(st_game_new(&g,0x55667788UL,2u));
+    for(base=0u;base<10000u;base+=10u){
+        for(i=0u;i<ST_GOODS;i++){
+            g.sell_price[i]=(uint16_t)(base+i);
+            g.buy_price[i]=(uint16_t)(base+i+1u);
+        }
+        for(cycle=0u;cycle<3u;cycle++){
+            st_game_set_police_score(&g,-6);
+            for(i=0u;i<ST_GOODS;i++)
+                assert(g.sell_price[i]==((uint32_t)(base+i)*9UL)/10UL);
+            st_game_set_police_score(&g,-5);
+            for(i=0u;i<ST_GOODS;i++)assert(g.sell_price[i]==base+i);
+        }
+    }
 }
 int main(void){
     uint8_t i;
@@ -65,6 +85,7 @@ int main(void){
     assert(g.cargo[ST_GOOD_WATER]==15);
     assert(st_game_hold(&g)==15);
     test_record_quotes();
+    test_all_quote_roundings();
     puts("PASS: original trader-skill buy premium, tech restrictions, large-credit cargo and record quote refresh");
     return 0;
 }

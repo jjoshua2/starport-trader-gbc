@@ -164,7 +164,10 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
     g->services.insurance=0u;g->services.no_claim=0u;
     g->services.crew_roles=0u;
     g->mercenaries.aboard[0]=g->mercenaries.aboard[1]=0u;
-    if(g->campaign.medicine==1u)g->campaign.medicine=2u;
+    if(g->campaign.medicine==1u){
+        g->campaign.medicine=2u;
+        g->campaign.locations[MEDICINE_PICKUP]=ST_EVENT_NO_LOCATION;
+    }
     if(g->campaign_extra.jarek==1u)g->campaign_extra.jarek=0u;
     /* A reactor-only arrest must not undo completed Wild/Zeethibal progress. */
     if(g->wild.status==1u)g->wild.status=0u;
@@ -254,7 +257,7 @@ uint8_t st_campaign_valid(const STGame *g) ST_GAME_BANKED {
            st_travel_distance(&g->galaxy.systems[w],&g->galaxy.systems[ST_EVENT_GEMULON])<70u)return 0u;
         for(i=0;i<ST_CAMPAIGN_LOCATIONS;i++)if(g->campaign.locations[i]==w)return 0u;
     }
-    if(g->campaign.medicine && g->campaign.locations[MEDICINE_PICKUP]!=ST_EVENT_NO_LOCATION)
+    if(g->campaign.medicine==2u && g->campaign.locations[MEDICINE_PICKUP]!=ST_EVENT_NO_LOCATION)
         return 0u;
     if(g->campaign.artifact &&
        (g->campaign.locations[ARTIFACT_PICKUP]!=ST_EVENT_NO_LOCATION ||
@@ -371,9 +374,13 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
             g->cargo[good]+=3u;
             g->cost_basis[good]+=price;
             break;
-        case ST_EVENT_MEDICINE_PICKUP:g->campaign.medicine=1u;break;
+        case ST_EVENT_MEDICINE_PICKUP:
+            /* Hide the offer while carrying the antidote, but remember it
+             * for a retry if the cargo is lost in an escape-pod rescue. */
+            g->campaign.medicine=1u;return ST_TRADE_OK;
         case ST_EVENT_MEDICINE_DELIVERY:
             g->campaign.medicine=2u;
+            g->campaign.locations[MEDICINE_PICKUP]=ST_EVENT_NO_LOCATION;
             increase_skill(g);increase_skill(g);break;
         case ST_EVENT_ARTIFACT_PICKUP:g->campaign.artifact=1u;break;
         case ST_EVENT_JAREK_PICKUP:
@@ -400,8 +407,27 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
     if(i!=ST_EVENT_NO_LOCATION)g->campaign.locations[i]=ST_EVENT_NO_LOCATION;
     return ST_TRADE_OK;
 }
+/* v8-v13 consumed the pickup location. For an old in-flight save,
+ * deterministically choose an unused replacement only if rescued.
+ * Do not reroll any world, other quest or the market PRNG. */
+static void restore_medicine_offer(STGame *g){
+    uint8_t w,i;
+    if(g->campaign.locations[MEDICINE_PICKUP]!=ST_EVENT_NO_LOCATION)return;
+    for(w=1u;w<ST_SYSTEMS;w++){
+        if(occupied(g,w) || w==g->campaign_extra.jarek_location ||
+           w==g->campaign_extra.invasion_location || w==g->wild.location)continue;
+        for(i=0u;i<ST_CARGO_QUEST_LOCATIONS;i++)
+            if(g->cargo_quests.locations[i]==w)break;
+        if(i<ST_CARGO_QUEST_LOCATIONS)continue;
+        g->campaign.locations[MEDICINE_PICKUP]=w;
+        return;
+    }
+}
 void st_campaign_lost_cargo(STGame *g) ST_GAME_BANKED {
-    if(g->campaign.medicine==1u)g->campaign.medicine=0u;
+    if(g->campaign.medicine==1u){
+        g->campaign.medicine=0u;
+        restore_medicine_offer(g);
+    }
     g->campaign.artifact=0u;
     if(g->campaign_extra.jarek==1u)g->campaign_extra.jarek=0u;
     st_cargo_quests_lost(g);

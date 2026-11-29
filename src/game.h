@@ -90,6 +90,8 @@ typedef struct {
     STMercenaryRoster mercenaries;
     STWildQuest wild;
     STCargoQuests cargo_quests;
+    /* One ambiguity bit per good preserves the pre-penalty quote exactly. */
+    uint8_t quote_rounding[2];
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u

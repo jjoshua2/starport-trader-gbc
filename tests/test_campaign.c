@@ -74,11 +74,12 @@ int main(void){
 
     reset();go(7);
     assert(st_campaign_event(&g)==ST_EVENT_NONE);
+    restored=g;
     st_game_set_police_score(&g,-6);
     backup=g;
     assert(st_campaign_accept(&g)==ST_TRADE_OK && g.police_score==0);
     for(i=0;i<ST_GOODS;i++){
-        uint32_t base=(uint32_t)backup.sell_price[i]*100u/90u;
+        uint32_t base=restored.sell_price[i];
         uint32_t buy=base*(113u-g.trader_skill)/100u;
         if(buy<=base)buy=base+1u;
         assert(g.sell_price[i]==base);
@@ -108,8 +109,26 @@ int main(void){
     assert(st_campaign_accept(&g)==ST_TRADE_UNAVAILABLE);
 
     reset();go(13);assert(st_campaign_accept(&g)==ST_TRADE_OK);
-    g.services.escape_pod=1u;g.hull=0u;
+    assert(g.campaign.locations[13]==g.current && st_campaign_event(&g)==ST_EVENT_NONE);
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+    assert(st_save_load_slots(&restored,ram) && restored.campaign.medicine==1u &&
+           restored.campaign.locations[13]==g.campaign.locations[13]);
+    g=restored;g.services.escape_pod=1u;g.hull=0u;
     assert(st_recovery_on_loss(&g) && !g.campaign.medicine && st_game_cargo_bays(&g)==15u);
+    go(13);assert(st_campaign_event(&g)==ST_EVENT_MEDICINE_PICKUP);
+    assert(st_campaign_accept(&g)==ST_TRADE_OK);
+    g.current=ST_EVENT_JAPORI;
+    assert(st_campaign_accept(&g)==ST_TRADE_OK && skills(&g)==22u);
+    assert(g.campaign.locations[13]==ST_EVENT_NO_LOCATION);
+    assert(st_campaign_accept(&g)==ST_TRADE_UNAVAILABLE);
+
+    /* Migrated active save may have forgotten its pickup; rescue restores
+     * an unused location and cannot grant a second completed reward. */
+    reset();go(13);assert(st_campaign_accept(&g)==ST_TRADE_OK);
+    g.campaign.locations[13]=ST_EVENT_NO_LOCATION;
+    g.services.escape_pod=1u;g.hull=0u;
+    assert(st_recovery_on_loss(&g) && !g.campaign.medicine && st_campaign_valid(&g));
+    go(13);assert(st_campaign_event(&g)==ST_EVENT_MEDICINE_PICKUP);
 
     reset();
     if(g.campaign.locations[14]<ST_SYSTEMS){
