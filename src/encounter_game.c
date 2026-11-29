@@ -204,6 +204,37 @@ uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GA
 }
 /* Recover cargo by commodity order. A null destination only measures the
  * recoverable amount. Both callers close the contact after taking it. */
+/* Keep a wreck available even if the player must discard cargo first. */
+static uint8_t recoverable_wreck(const STGame *g){
+    uint8_t i;
+    const STPolitics *p=current_politics(g);
+    if(g->encounter.kind!=ST_ENC_PIRATE && g->encounter.kind!=ST_ENC_TRADER)return 0u;
+    for(i=0u;i<ST_GOODS;i++)
+        if(g->encounter.session.opponent.cargo[i] && !restricted(p,i))return 1u;
+    return 0u;
+}
+uint8_t st_game_encounter_can_jettison(const STGame *g) ST_ENC_GAME_BANKED {
+    return g && !g->game_over && g->encounter.active &&
+           g->encounter.session.phase==ST_ENC_WON &&
+           st_game_hold(g) && recoverable_wreck(g);
+}
+uint8_t st_game_encounter_jettison(STGame *g,uint8_t good,uint16_t amount) ST_ENC_GAME_BANKED {
+    uint16_t old;
+    if(!st_game_encounter_can_jettison(g) || good>=ST_GOODS || !amount || !g->cargo[good])
+        return ST_ENC_OUTCOME_INVALID;
+    old=g->cargo[good];
+    if(amount>old)amount=old;
+    g->cost_basis[good]=g->cost_basis[good]*(old-amount)/old;
+    g->cargo[good]-=amount;
+    /* Original Cargo.c: one detection roll per confirmed disposal. */
+    if(st_random(&g->galaxy,10u)<g->difficulty+1u){
+        if(g->police_score>-5)st_game_set_police_score(g,-5);
+        else if(g->police_score>INT16_MIN)st_game_set_police_score(g,(int16_t)(g->police_score-1));
+        g->encounter.session.police_record=g->police_score;
+        return ST_ENC_OUTCOME_LITTERING;
+    }
+    return ST_ENC_OUTCOME_JETTISONED;
+}
 static uint16_t contact_cargo(const STGame *g,uint16_t *destination){
     const STPolitics *p=current_politics(g);
     const STOpponent *opponent=&g->encounter.session.opponent;
@@ -406,7 +437,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
         if(t.reward_credits>ST_MAX_CREDITS-g->credits)g->credits=ST_MAX_CREDITS;
         else g->credits+=(uint32_t)t.reward_credits;
         g->reputation=(uint16_t)(g->reputation+e->session.reputation_gain);
-        if(!contact_cargo(g,0))(void)st_game_encounter_next(g);
+        if(!recoverable_wreck(g))(void)st_game_encounter_next(g);
         return ST_ENC_OUTCOME_WON;
     }
     if(phase==ST_ENC_IGNORED || phase==ST_ENC_ESCAPED ||

@@ -162,6 +162,14 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.current=ST_REACTOR_NIX;
         game.weapon[0]=-1;
         st_game_quotes(&game);
+    } else if (!strcmp(type, "--wreck-jettison")) {
+        game.cargo[ST_GOOD_FURS]=15u;
+        game.cost_basis[ST_GOOD_FURS]=1500u;
+        game.encounter.active=1u;game.encounter.kind=ST_ENC_PIRATE;
+        game.encounter.session.phase=ST_ENC_WON;
+        game.encounter.session.opponent.kind=ST_ENC_PIRATE;
+        game.encounter.session.opponent.ship.ship_type=ST_SHIP_GNAT;
+        game.encounter.session.opponent.cargo[ST_GOOD_WATER]=2u;
     } else if (!strcmp(type, "--market-unquoted-good")) {
         /* Arrive at a low-tech port carrying one quoted and one unquoted good. */
         game.galaxy.systems[game.current].market.tech = st_goods[ST_GOOD_ROBOTS].tech_usage - 1u;

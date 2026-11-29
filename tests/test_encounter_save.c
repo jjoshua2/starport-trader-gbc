@@ -62,6 +62,49 @@ static void test_salvage_resume(void){
     assert(!after.encounter.active && !after.cargo[ST_GOOD_WATER] && after.cargo[ST_GOOD_FURS]==2u);
     assert(after.credits==rewarded && after.reputation==reputation);
 }
+static void test_jettison_resume(void){
+    uint8_t d,seen;
+    uint32_t seed,rng;
+    uint16_t quote;
+    int16_t expected;
+    for(d=0u;d<ST_DIFFICULTIES;d++){
+        seen=0u;
+        for(seed=1u;seed<=100u && seen!=3u;seed++){
+            assert(st_game_new(&before,7654321UL,d));
+            before.encounter.active=1u;before.encounter.kind=ST_ENC_PIRATE;
+            before.encounter.session.phase=ST_ENC_WON;
+            before.encounter.session.opponent.kind=ST_ENC_PIRATE;
+            before.encounter.session.opponent.ship.ship_type=ST_SHIP_GNAT;
+            before.encounter.session.opponent.cargo[ST_GOOD_WATER]=2u;
+            before.cargo[ST_GOOD_FURS]=15u;before.cost_basis[ST_GOOD_FURS]=1500u;
+            st_game_set_police_score(&before,-5);
+            before.encounter.session.police_record=-5;
+            before.galaxy.rng_state=seed;
+            quote=before.sell_price[ST_GOOD_WATER];
+            assert(st_game_encounter_can_jettison(&before));
+            assert(st_game_encounter_action(&before,ST_ENC_ACTION_SALVAGE)==ST_ENC_OUTCOME_INVALID);
+            after=before;
+            expected=st_random(&after.galaxy,10u)<d+1u ? -6 : -5;
+            rng=after.galaxy.rng_state;
+            assert(st_game_encounter_jettison(&before,ST_GOODS,2u)==ST_ENC_OUTCOME_INVALID);
+            assert(st_game_encounter_jettison(&before,ST_GOOD_FURS,0u)==ST_ENC_OUTCOME_INVALID);
+            assert(before.galaxy.rng_state==seed);
+            assert(st_game_encounter_jettison(&before,ST_GOOD_FURS,2u)==
+                   (expected==-6 ? ST_ENC_OUTCOME_LITTERING : ST_ENC_OUTCOME_JETTISONED));
+            seen|=expected==-6 ? 1u : 2u;
+            assert(before.police_score==expected && before.encounter.session.police_record==expected);
+            assert(before.sell_price[ST_GOOD_WATER]==(expected==-6 ? (uint32_t)quote*90u/100u : quote));
+            assert(before.galaxy.rng_state==rng && before.credits==1000u);
+            assert(before.cargo[ST_GOOD_FURS]==13u && before.cost_basis[ST_GOOD_FURS]==1300u);
+            memset((void *)ram,0,sizeof(ram));st_save_store_slots(ram,&before);
+            assert(st_save_load_slots(&after,ram) && after.encounter.active);
+            assert(st_game_encounter_action(&after,ST_ENC_ACTION_SALVAGE)==ST_ENC_OUTCOME_SALVAGED);
+            assert(after.cargo[ST_GOOD_WATER]==2u && st_game_hold(&after)==15u);
+            assert(!after.encounter.active && !st_game_encounter_can_jettison(&after));
+        }
+        assert(seen==3u);
+    }
+}
 static void test_boarding_resume(void){
     STEncounterSession *s;
     assert(st_game_new(&before,7654321u,2u));
@@ -165,6 +208,7 @@ int main(void){
     assert(after.encounter.kind==ST_ENC_MANTIS && after.encounter.session.hostile);
     assert(after.encounter.session.opponent.ship.hull==275u);
     test_salvage_resume();
+    test_jettison_resume();
     test_boarding_resume();
     test_orbital_offer_resume();
     printf("PASS: combat, salvage, boarding and orbital offers persist in dual-slot SRAM\n");
