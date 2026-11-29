@@ -38,7 +38,7 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0, 14); printf("%s Blasters", government->blasters_ok ? "OK:" : "Ban:");
     gotoxy(0, 15); printf("%s Alien Crystals", government->crystals_ok ? "OK:" : "Ban:");
     gotoxy(0, 16); printf("%s",st_campaign_event(game) ? "A SPECIAL R QUESTS" : "RIGHT: QUEST LOG");
-    gotoxy(0, 17); printf("B: BACK");
+    gotoxy(0, 17); printf("SEL NEWS  B BACK");
 }
 
 void st_draw_flight_help(void) __banked {

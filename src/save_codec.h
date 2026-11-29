@@ -11,7 +11,8 @@
 #else
 #define ST_SAVE_BANKED
 #endif
-#define ST_SAVE_VERSION 8u
+#define ST_SAVE_VERSION 9u
+#define ST_SAVE_CAMPAIGN_VERSION 8u
 #define ST_SAVE_SERVICES_VERSION 7u
 #define ST_SAVE_RANKINGS_VERSION 6u
 #define ST_SAVE_LEGACY_VERSION 5u
@@ -28,7 +29,8 @@
 #define ST_SAVE_CAMPAIGN_OFFSET (ST_SAVE_SERVICES_OFFSET+2u*ST_SAVE_SERVICE_BYTES)
 #define ST_SAVE_CAMPAIGN_BYTES (ST_CAMPAIGN_LOCATIONS+3u)
 typedef char st_save_campaign_size[(sizeof(STCampaign)==ST_SAVE_CAMPAIGN_BYTES) ? 1 : -1];
-typedef char st_save_two_slots_fit[(ST_SAVE_CAMPAIGN_OFFSET+2u*ST_SAVE_CAMPAIGN_BYTES <= ST_SAVE_RAM_BANK_BYTES) ? 1 : -1];
+#define ST_SAVE_NEWS_OFFSET (ST_SAVE_CAMPAIGN_OFFSET+2u*ST_SAVE_CAMPAIGN_BYTES)
+typedef char st_save_two_slots_fit[(ST_SAVE_NEWS_OFFSET+2u <= ST_SAVE_RAM_BANK_BYTES) ? 1 : -1];
 enum { ST_SAVE_EMPTY, ST_SAVE_ACTIVE, ST_SAVE_RESULT };
 /* Validates the core of any supported format. */
 uint8_t st_save_slot_valid(const volatile uint8_t *slot, uint32_t *sequence) ST_SAVE_BANKED;
