@@ -132,12 +132,17 @@ int main(void){
 
     /* Illegal reactor inspection uses the original arrest, with no Wild surcharge. */
     start();pickup_reactor();g.cargo_quests.reactor=2u;
+    g.wild.status=2u;g.wild.location=ST_EVENT_NO_LOCATION;
+    g.wild.zeethibal[0]=0x8au;g.wild.zeethibal[1]=0x55u;
     g.encounter.active=1u;g.encounter.kind=ST_ENC_POLICE;
     g.encounter.session.hostile=0u;g.encounter.ticks_left=0u;
     credits=g.credits;worth=st_game_ship_tradein(&g)+(int32_t)credits;
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_ARRESTED);
     assert(g.credits==credits-(1UL+((uint32_t)worth*6UL/100UL)/500UL)*500UL);
     assert(!st_reactor_active(&g) && !g.encounter.active && g.days==30u && g.police_score==-5);
+    assert(g.wild.status==2u && st_campaign_wild_valid(&g));
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+    assert(st_save_load_slots(&loaded,ram) && loaded.wild.status==2u);
 
     /* Real travel starts a pending arrival, then its last contact resolves
      * the infestation exactly once even across a save/reload. */
@@ -156,6 +161,6 @@ int main(void){
     pop=st_tribbles(&g);assert(pop>=101u && pop<=150u);
     (void)st_game_encounter_next(&g);
     assert(st_tribbles(&g)==pop);
-    puts("PASS: tribble food/crystal conversion, trade-in, reactor deadline and cargo, laser, rescue, arrival persistence and v11 migration");
+    puts("PASS: tribble food/crystal conversion, trade-in, reactor deadline and cargo, laser, rescue, arrival persistence and v11/v12 migration");
     return 0;
 }

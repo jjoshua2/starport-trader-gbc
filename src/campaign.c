@@ -166,7 +166,8 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
     g->mercenaries.aboard[0]=g->mercenaries.aboard[1]=0u;
     if(g->campaign.medicine==1u)g->campaign.medicine=2u;
     if(g->campaign_extra.jarek==1u)g->campaign_extra.jarek=0u;
-    g->wild.status=0u;
+    /* A reactor-only arrest must not undo completed Wild/Zeethibal progress. */
+    if(g->wild.status==1u)g->wild.status=0u;
     if(st_reactor_active(g))g->cargo_quests.reactor=0u;
     g->cargo_quests.arrival_pending=0u;
     if(g->credits<fine){
