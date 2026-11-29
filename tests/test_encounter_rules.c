@@ -28,11 +28,35 @@ static STEncounterShip example(uint8_t type,uint8_t hull,uint8_t size){
 static STAttackRules context(uint8_t difficulty,uint8_t flee,uint8_t player){
     STAttackRules r={difficulty,flee,player,0,0};return r;
 }
+static void test_scoop(void){
+    StubRoll rng;
+    uint8_t d,a,b,j,good;
+    uint16_t counts[10];
+    for(d=0;d<=4;d++){
+        memset(counts,0,sizeof(counts));
+        if(d>=2)for(j=0;j<d;j++)if(j!=1){
+            rng=(StubRoll){{j},{d},1,0,0};
+            assert(st_enc_scoop_good(d,stub,&rng)==ST_ENC_NO_SCOOP);
+            assert(!rng.wrong && rng.pos==rng.len);
+        }
+        for(a=0;a<10;a++)for(b=0;b<10;b++){
+            rng=(StubRoll){{0},{0},0,0,0};
+            if(d>=2){rng.values[rng.len]=1;rng.maxima[rng.len++]=d;}
+            rng.values[rng.len]=a;rng.maxima[rng.len++]=10;
+            if(a>=5){rng.values[rng.len]=b;rng.maxima[rng.len++]=10;}
+            good=st_enc_scoop_good(d,stub,&rng);
+            assert(good==(a<5?a:b) && !rng.wrong && rng.pos==rng.len);
+            counts[good]++;
+        }
+        for(j=0;j<10;j++)assert(counts[j]==(j<5?15:5));
+    }
+}
 int main(void){
     STEncounterShip a,b;STAttackResult out;
     StubRoll rng;uint8_t d,i;
     uint32_t n=0;
     const int8_t guns[3]={0,1,3},empty[3]={-1,3,0},hole[3]={1,-1,3};
+    test_scoop();
     assert(st_enc_total_weapons(guns,-1,-1)==125);
     assert(st_enc_total_weapons(guns,0,0)==15);
     assert(st_enc_total_weapons(guns,3,3)==85);

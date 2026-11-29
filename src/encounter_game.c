@@ -209,11 +209,29 @@ uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GA
 /* Keep a wreck available even if the player must discard cargo first. */
 static uint8_t recoverable_wreck(const STGame *g){
     uint8_t i;
-    const STPolitics *p=current_politics(g);
     if(g->encounter.kind!=ST_ENC_PIRATE && g->encounter.kind!=ST_ENC_TRADER)return 0u;
     for(i=0u;i<ST_GOODS;i++)
-        if(g->encounter.session.opponent.cargo[i] && !restricted(p,i))return 1u;
+        if(g->encounter.session.opponent.cargo[i])return 1u;
     return 0u;
+}
+static void roll_wreck(STGame *g){
+    uint8_t good;
+    if(g->encounter.kind!=ST_ENC_PIRATE && g->encounter.kind!=ST_ENC_TRADER)return;
+    /* A destroyed ship yields a chance at one drifting canister, not its hold.
+     * Store the result in the existing saved cargo array: no reload rerolls. */
+    good=st_enc_scoop_good(g->difficulty,groll,g);
+    memset(g->encounter.session.opponent.cargo,0,sizeof(g->encounter.session.opponent.cargo));
+    if(good<ST_GOODS)g->encounter.session.opponent.cargo[good]=1u;
+}
+uint8_t st_game_encounter_wreck_good(const STGame *g) ST_ENC_GAME_BANKED {
+    uint8_t i,good=ST_GOODS;
+    if(!g || !g->encounter.active || g->encounter.session.phase!=ST_ENC_WON || !recoverable_wreck(g))return ST_GOODS;
+    for(i=0u;i<ST_GOODS;i++)if(g->encounter.session.opponent.cargo[i]){
+        /* Keep legacy saved multi-unit wreck offers intact. */
+        if(good<ST_GOODS || g->encounter.session.opponent.cargo[i]!=1u)return ST_GOODS;
+        good=i;
+    }
+    return good;
 }
 uint8_t st_game_encounter_can_jettison(const STGame *g) ST_ENC_GAME_BANKED {
     return g && !g->game_over && g->encounter.active &&
@@ -248,7 +266,7 @@ static uint16_t contact_cargo(const STGame *g,uint16_t *destination){
     free_bays-=used;
     for(i=0u;i<ST_GOODS && free_bays;i++){
         uint16_t quantity=opponent->cargo[i];
-        if(!quantity || restricted(p,i))continue;
+        if(!quantity || (g->encounter.session.phase!=ST_ENC_WON && restricted(p,i)))continue;
         if(quantity>free_bays)quantity=free_bays;
         if(destination)destination[i]+=quantity;
         recovered+=quantity;
@@ -513,6 +531,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
         else g->credits+=(uint32_t)t.reward_credits;
         g->reputation=(uint32_t)g->reputation+e->session.reputation_gain>UINT16_MAX ? UINT16_MAX :
             (uint16_t)(g->reputation+e->session.reputation_gain);
+        roll_wreck(g);
         if(!recoverable_wreck(g))(void)st_game_encounter_next(g);
         return ST_ENC_OUTCOME_WON;
     }

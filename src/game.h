@@ -114,6 +114,7 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_boarding_yield(const STGame *g) ST_ENC_GAME_BANKED;
+uint8_t st_game_encounter_wreck_good(const STGame *g) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_can_surrender(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_blackmail(const STGame *g) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_can_jettison(const STGame *g) ST_ENC_GAME_BANKED;

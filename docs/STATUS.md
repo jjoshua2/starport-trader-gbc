@@ -44,3 +44,5 @@ Full-game completion remains tracked by issue #1.
 Save v20 migrates the merged v19 tonic-only format, including active bottle encounter enums and once-per-career bits; the two additional bytes per slot track customs and captain news. Both original bottle variants retain identical pre-drink presentation and original RNG consumption.
 
 - Pirate surrender restores original empty-hold blackmail (5% of net worth, 500–25,000 credits), converts unpaid ransom to debt, and limits cargo plunder to the pirate's available bays. Wild only transfers during the cargo-plunder branch; no save-format change.
+
+- Post-combat recovery follows Palm `Scoop`: one canister, guaranteed on Beginner/Easy, 1/difficulty on Normal/Hard/Impossible; the first five commodities are each three times as likely as the last five. Ordinary pirate/trader kills only; illegal goods remain possible. The saved offer never rerolls, older pending multi-unit wrecks are honored, and full holds can jettison cargo before accepting.

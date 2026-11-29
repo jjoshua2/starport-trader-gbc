@@ -58,6 +58,14 @@ uint16_t st_enc_bounty(uint32_t ship_value) ST_ENC_BANKED {
     if(bounty>2500u)bounty=2500u;
     return (uint16_t)bounty;
 }
+uint8_t st_enc_scoop_good(uint8_t difficulty,STEncounterRoll roll,void *state) ST_ENC_BANKED {
+    uint8_t good;
+    if(!roll || difficulty>ST_ENC_IMPOSSIBLE)return ST_ENC_NO_SCOOP;
+    if(difficulty>=ST_ENC_NORMAL && roll(state,difficulty)!=1u)return ST_ENC_NO_SCOOP;
+    good=(uint8_t)roll(state,10u);
+    if(good>=5u)good=(uint8_t)roll(state,10u);
+    return good;
+}
 STAttackResult st_enc_attack(const STEncounterShip *attacker,STEncounterShip *defender,
                             STAttackRules rules,STEncounterRoll roll,void *state) ST_ENC_BANKED {
     STAttackResult out={0,0,0,0};

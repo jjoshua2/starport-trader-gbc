@@ -53,4 +53,7 @@ uint8_t st_enc_player_escapes(uint8_t difficulty,uint8_t player_pilot,uint8_t op
 uint8_t st_enc_opponent_escapes(uint8_t player_pilot,uint8_t opponent_pilot,
                                uint16_t die_player,uint16_t die_opponent) ST_ENC_BANKED;
 uint16_t st_enc_bounty(uint32_t adjusted_enemy_ship_value) ST_ENC_BANKED;
+/* Original Palm Scoop: one biased commodity roll, or no canister. */
+#define ST_ENC_NO_SCOOP 255u
+uint8_t st_enc_scoop_good(uint8_t difficulty,STEncounterRoll roll,void *state) ST_ENC_BANKED;
 #endif

@@ -10,10 +10,10 @@ static STGame before,after;
 static volatile uint8_t ram[ST_SAVE_RAM_BANK_BYTES];
 static void test_salvage_resume(void){
     STEncounterSession *s;
-    uint8_t i,result=ST_ENC_OUTCOME_STILL_FIGHTING;
+    uint8_t i,good,result=ST_ENC_OUTCOME_STILL_FIGHTING;
     uint32_t rewarded;
     uint16_t reputation;
-    assert(st_game_new(&before,7654321u,2u));
+    assert(st_game_new(&before,7654321u,0u));
     before.galaxy.systems[before.current].market.politics=12u; /* No blasters. */
     before.encounter.active=1u;
     before.encounter.kind=ST_ENC_PIRATE;
@@ -21,7 +21,7 @@ static void test_salvage_resume(void){
     before.cost_basis[ST_GOOD_FURS]=420u;
     s=&before.encounter.session;
     s->hostile=1u;
-    s->difficulty=2u;
+    s->difficulty=0u;
     s->opponent.kind=ST_ENC_PIRATE;
     s->opponent.ship.ship_type=ST_SHIP_GNAT;
     s->opponent.ship.ship_size=1u;
@@ -44,6 +44,9 @@ static void test_salvage_resume(void){
     assert(result==ST_ENC_OUTCOME_WON && before.encounter.active);
     assert(before.encounter.session.phase==ST_ENC_WON);
     assert(before.credits>1000u && before.reputation>0u);
+    good=st_game_encounter_wreck_good(&before);
+    assert(good<ST_GOODS);
+    for(i=0u;i<ST_GOODS;i++)assert(s->opponent.cargo[i]==(i==good?1u:0u));
     rewarded=before.credits;
     reputation=before.reputation;
     st_save_store_slots(ram,&before);
@@ -52,14 +55,15 @@ static void test_salvage_resume(void){
     assert(after.encounter.active && after.encounter.session.phase==ST_ENC_WON);
     assert(st_game_encounter_action(&after,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_INVALID);
     assert(st_game_encounter_action(&after,ST_ENC_ACTION_SALVAGE)==ST_ENC_OUTCOME_SALVAGED);
-    assert(!after.encounter.active && after.cargo[ST_GOOD_WATER]==1u && after.cargo[ST_GOOD_FURS]==4u);
-    assert(!after.cargo[ST_GOOD_BLASTERS] && after.cost_basis[ST_GOOD_FURS]==420u);
+    assert(!after.encounter.active);
+    for(i=0u;i<ST_GOODS;i++)assert(after.cargo[i]==before.cargo[i]+(i==good?1u:0u));
+    assert(!memcmp(after.cost_basis,before.cost_basis,sizeof(before.cost_basis)));
     assert(after.credits==rewarded && after.reputation==reputation);
     assert(st_game_encounter_action(&after,ST_ENC_ACTION_SALVAGE)==ST_ENC_OUTCOME_INVALID);
 
     assert(st_save_load_slots(&after,ram));
     assert(st_game_encounter_action(&after,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_ADVANCED);
-    assert(!after.encounter.active && !after.cargo[ST_GOOD_WATER] && after.cargo[ST_GOOD_FURS]==2u);
+    assert(!after.encounter.active && !memcmp(after.cargo,before.cargo,sizeof(before.cargo)));
     assert(after.credits==rewarded && after.reputation==reputation);
 }
 static void test_jettison_resume(void){

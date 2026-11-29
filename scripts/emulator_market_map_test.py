@@ -129,19 +129,19 @@ def check_wreck_jettison(build_rom, planner, directory):
         assert "> JETTISON CARGO" in screen_lines(emulator)
         press(emulator, "a")
         assert "Owned: 15" in screen_lines(emulator)
-        press(emulator, "up")
         press(emulator, "a", settle=1200)
         rows = screen_lines(emulator)
         assert any(x in rows for x in ("Cargo jettisoned", "Caught littering")), rows
         press(emulator, "up")
         assert "> SALVAGE HOLD" in screen_lines(emulator)
+        assert "Water" in screen_lines(emulator)
         press(emulator, "a", settle=1200)
         rows = screen_lines(emulator)
         assert "Gnat 15/15 bays" in rows and "Credits: 1000" in rows, rows
         open_hub_option(emulator, "MARKET")
         press(emulator, "right")
         rows = screen_lines(emulator)
-        assert int(rows[4].split()[-1]) == 2 and int(rows[5].split()[-1]) == 13, rows
+        assert int(rows[4].split()[-1]) == 1 and int(rows[5].split()[-1]) == 14, rows
     finally:
         emulator.stop(save=False)
     print("PASS: full-hold wreck jettison, cancel, salvage and cargo counts")
