@@ -11,6 +11,7 @@
 #endif
 #include "game.h"
 #include "recovery.h"
+#include "cargo_quests.h"
 #include "campaign.h"
 #include <string.h>
 #ifdef __SDCC
@@ -76,7 +77,7 @@ uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED {
        g->encounter.session.hostile)return 0u;
     p=current_politics(g);
     if(!p->bribe)return 0u;
-    if(g->wild.status==1u){
+    if(g->wild.status==1u || st_reactor_active(g)){
         int32_t net=(st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt+(g->campaign.moon_bought?500000L:0L));
         quote=net>0 ? (uint32_t)net/((10UL+5UL*(4u-g->difficulty))*p->bribe) : 0UL;
         quote=((quote+99UL)/100UL)*100UL;
@@ -94,7 +95,9 @@ static uint8_t inspect(STGame *g){
     const STPolitics *p=current_politics(g);
     uint32_t fine=inspection_fine(g);
     uint8_t i;
-    if(g->wild.status==1u){st_campaign_wild_arrest(g);return ST_ENC_OUTCOME_ARRESTED;}
+    if(g->wild.status==1u || (g->cargo_quests.reactor>1u && st_reactor_active(g))){
+        st_campaign_wild_arrest(g);return ST_ENC_OUTCOME_ARRESTED;
+    }
     if(!fine)return ST_ENC_OUTCOME_CLEARED;
     for(i=0;i<ST_GOODS;i++){
         if(!restricted(p,i))continue;
@@ -254,7 +257,7 @@ static void step_with_gadgets(STGame *g,uint8_t action,STEncounterTurn *turn){
         session->player.fighter=st_game_effective_skill(g,ST_SKILL_FIGHTER);
     if(st_game_has_gadget(g,ST_GADGET_AUTO_REPAIR))
         session->player.engineer=st_game_effective_skill(g,ST_SKILL_ENGINEER);
-    st_enc_session_step(session,action,turn,groll,g);
+    st_enc_session_step_reactor(session,action,turn,groll,g,st_reactor_active(g));
     if(!turn->accepted){
         session->player.pilot=pilot;
         session->player.fighter=fighter;
@@ -306,6 +309,7 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
             return 1u;
         }
     }
+    st_cargo_quests_arrive(g);
     return 0u;
 }
 void st_game_begin_encounter_route(STGame *g) ST_ENC_GAME_BANKED {
@@ -364,10 +368,10 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
             (void)st_game_encounter_next(g);
             return ST_ENC_OUTCOME_BRIBED;
         }
-        if(action==ST_ENC_ACTION_FLEE && (inspection_fine(g) || g->wild.status==1u))e->session.hostile=1u;
+        if(action==ST_ENC_ACTION_FLEE && (inspection_fine(g) || g->wild.status==1u || st_reactor_active(g)))e->session.hostile=1u;
     }
     if(action==ST_ENC_ACTION_YIELD){
-        if(e->kind!=ST_ENC_POLICE || g->wild.status!=1u)return ST_ENC_OUTCOME_INVALID;
+        if(e->kind!=ST_ENC_POLICE || (g->wild.status!=1u && !st_reactor_active(g)))return ST_ENC_OUTCOME_INVALID;
         st_campaign_wild_arrest(g);return ST_ENC_OUTCOME_ARRESTED;
     }
     if(action==ST_ENC_ACTION_GIVE_ARTIFACT){

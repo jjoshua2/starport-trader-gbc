@@ -26,6 +26,7 @@
 #include "map_projection.h"
 #include "port_ui.h"
 #include "campaign_ui.h"
+#include "cargo_quests.h"
 #include "news_ui.h"
 #include "mercenary_ui.h"
 
@@ -205,7 +206,7 @@ static uint8_t encounter_options(uint8_t actions[4]){
             return 3u;
         }
         if(e->kind==ST_ENC_MANTIS && game.campaign.artifact){actions[2]=ST_ENC_ACTION_GIVE_ARTIFACT;return 3u;}
-        if(e->kind==ST_ENC_POLICE && game.wild.status==1u){actions[2]=ST_ENC_ACTION_YIELD;return 3u;}
+        if(e->kind==ST_ENC_POLICE && (game.wild.status==1u || st_reactor_active(&game))){actions[2]=ST_ENC_ACTION_YIELD;return 3u;}
         if(st_game_encounter_can_surrender(&game)){
             actions[2]=ST_ENC_ACTION_SURRENDER;
             return 3u;
@@ -246,7 +247,7 @@ static const char *encounter_notice(void){
     case ST_ENC_OUTCOME_TRADED:return "Cargo transferred";
     case ST_ENC_OUTCOME_SALVAGED:return "Cargo recovered";
     case ST_ENC_OUTCOME_RESCUED:return "Escape pod recovered";
-    case ST_ENC_OUTCOME_ARRESTED:return "Arrested: Wild lost";
+    case ST_ENC_OUTCOME_ARRESTED:return "Arrested by police";
     case ST_ENC_OUTCOME_ARTIFACT_LOST:return "Artifact lost";
     case ST_ENC_OUTCOME_BOARDED:return "Boarding complete";
     case ST_ENC_OUTCOME_ESCAPED:return "Escaped";
@@ -529,6 +530,7 @@ static void draw(void){
         if(chosen_ship==game.ship_type)printf("CURRENT SHIP");
         else if(game.galaxy.systems[game.current].market.tech<ship->min_tech)
              printf("NOT SOLD HERE");
+        else if(st_reactor_active(&game))printf("REACTOR ABOARD");
         else if(st_crew_occupied_berths(&game)>st_crew_capacity(chosen_ship))printf("TOO FEW CREW BERTHS");
         else if(!st_game_ship_gear_fits(&game,chosen_ship))printf("RARE GEAR WONT FIT");
         else if(delta<0){printf("Refund: ");print_credits((uint32_t)(-delta));}
@@ -832,6 +834,11 @@ static void press(uint8_t key){
         if(key & J_A){
             uint8_t rc=st_game_travel(&game,target);
             if(rc==ST_TRADE_OK){
+                if(game.game_over){
+                    (void)st_career_finish(&game,&scores,ST_CAREER_DEFEAT);
+                    st_sram_save_profile(&game,&scores);saved_game_status=ST_SAVE_RESULT;
+                    page=PAGE_ENDING;draw();return;
+                }
                 page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
                 enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;good=0;
                 st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;

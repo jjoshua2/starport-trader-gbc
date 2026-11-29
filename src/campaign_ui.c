@@ -3,7 +3,13 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "campaign_ui.h"
+#include "cargo_quests.h"
 
+static void amount(uint32_t n){
+    uint32_t div=100000UL;
+    while(div>1UL && n<div)div/=10UL;
+    while(div){putchar((char)('0'+n/div));n%=div;div/=10UL;}
+}
 static void line(uint8_t y,const char *s){
     gotoxy(0,y);printf("%s",s);
 }
@@ -69,28 +75,51 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         case ST_EVENT_WILD_LEAVE:
             line(5,"WILD REFUSES WARP");line(7,"Buy a beam laser");line(8,"or let Wild leave.");
             line(10,"Accept to dismiss.");break;
+        case ST_EVENT_REACTOR_PICKUP:
+            line(5,"MORGAN'S REACTOR");line(7,"Deliver to Nix.");
+            line(8,"Needs 15 cargo bays");line(10,"Dangerous cargo.");
+            if(g->wild.status==1u)line(11,"Wild will leave");break;
+        case ST_EVENT_REACTOR_DELIVER:
+            line(5,"REACTOR DELIVERED");line(7,"Morgan thanks you.");
+            line(9,"Claim special laser");break;
+        case ST_EVENT_MORGAN_LASER:
+            line(5,"MORGAN'S LASER");line(7,"Install the reward.");
+            line(9,"Needs a weapon slot");break;
+        case ST_EVENT_TRIBBLE_BUY:
+            line(5,"MERCHANT PRINCE");line(7,"A mysterious gift.");
+            line(10,"Price: 1000 cr");break;
+        case ST_EVENT_TRIBBLE_SELL:
+            line(5,"TRIBBLE BUYER");line(7,"Sell all tribbles.");
+            gotoxy(0,10);printf("Reward: ");amount(st_tribbles(g)>>1);printf(" cr");break;
         default:line(6,"No event available");line(17,"B: PORT REPORT");return;
     }
     if(feedback==ST_TRADE_NO_FUNDS)line(13,"Not enough credits");
     else if(feedback==ST_TRADE_NO_SPACE)line(13,"Not enough free bays");
-    else if(feedback==ST_TRADE_NO_SLOT)line(13,(event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_WILD_PICKUP) ? "No free berth" : "No free gadget slot");
-    else if(feedback==ST_TRADE_UNAVAILABLE)line(13,event==ST_EVENT_WILD_PICKUP ? "Needs beam laser" : "Unavailable");
+    else if(feedback==ST_TRADE_NO_SLOT)line(13,(event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_WILD_PICKUP) ? "No free berth" : event==ST_EVENT_MORGAN_LASER ? "No free weapon slot" : "No free gadget slot");
+    else if(feedback==ST_TRADE_UNAVAILABLE)line(13,event==ST_EVENT_WILD_PICKUP ? (st_reactor_active(g) ? "Reactor aboard" : "Needs beam laser") : "Unavailable");
     line(15,"A: ACCEPT");
     line(17,"B: PORT REPORT");
 }
 void st_draw_campaign_log(const STGame *g) ST_GAME_BANKED {
-    uint8_t y=5u;
+    uint8_t y=5u,compact=st_campaign_open_quests(g)>5u;
     line(3,"QUEST LOG");
     if(g->campaign.moon_bought)line(y++,"Claim moon at Utopia");
-    if(g->campaign.medicine==1u){line(y++,"Antidote to Japori");line(y++,"10 bays reserved");}
-    if(g->campaign.artifact){line(y++,"Find Prof. Berger");line(y++,"on a hi-tech world");}
-    if(g->campaign_extra.jarek==1u){line(y++,"Jarek to Devidia");line(y++,"One berth reserved");}
+    if(g->campaign.medicine==1u){line(y++,"Antidote to Japori");if(!compact)line(y++,"10 bays reserved");}
+    if(g->campaign.artifact){line(y++,"Find Prof. Berger");if(!compact)line(y++,"on a hi-tech world");}
+    if(g->campaign_extra.jarek==1u){line(y++,"Jarek to Devidia");if(!compact)line(y++,"One berth reserved");}
     if(g->campaign_extra.invasion>=1u && g->campaign_extra.invasion<ST_INVASION_FAILED){
         line(y++,"Warn Gemulon");
         gotoxy(0,y++);printf("%u safe warps left",(unsigned)(7u-g->campaign_extra.invasion));
     }else if(g->campaign_extra.invasion==ST_INVASION_REWARD)line(y++,"Gemulon: get reward");
     else if(g->campaign_extra.invasion==ST_INVASION_FAILED)line(y++,"Gemulon invaded");
-    if(g->wild.status==1u){line(y++,"Wild to Kravat");line(y++,"One berth reserved");}
+    if(g->wild.status==1u){line(y++,"Wild to Kravat");if(!compact)line(y++,"One berth reserved");}
+    if(st_reactor_active(g)){
+        line(y++,"Reactor to Nix");
+        gotoxy(0,y++);printf("%u safe warps left",(unsigned)(19u-g->cargo_quests.reactor));
+    }else if(g->cargo_quests.reactor==ST_REACTOR_REWARD)line(y++,"Nix: claim laser");
+    if(st_tribbles(g)){
+        gotoxy(0,y++);printf("Tribbles: ");amount(st_tribbles(g));
+    }
     if(y==5u)line(y,"No open quests");
     line(17,"B: BACK");
 }
