@@ -7,6 +7,16 @@ import sys
 from tempfile import TemporaryDirectory
 
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from generate_encounter_tiles import SPECIALS, pack
+
+
+def verify_contact_art(emulator, name):
+    expected = pack(SPECIALS[name])
+    start = 0x8000 + 16 * 230  # Existing six raider tiles, VRAM bank 1.
+    assert emulator.memory[0xFF40] & 2, "Encounter sprites hidden"
+    assert emulator.memory[0xFE1A] == 232, "Enemy sprite uses wrong tile range"
+    assert emulator.memory[0xFE1B] & 8, "Enemy sprite uses wrong VRAM bank"
+    assert bytes(emulator.memory[1, start:start + len(expected)]) == expected, name
 
 
 def fixture(build_rom, planner, directory, name):
@@ -235,6 +245,7 @@ def check_boss_quests(build_rom, planner, out):
         press(emulator, "a", settle=1200)
         assert "QUEST ENCOUNTER" in screen_lines(emulator)
         assert "Space monst" in screen_lines(emulator)
+        verify_contact_art(emulator, "monster")
         emulator.screen.image.save(out / "campaign-monster.png")
         press(emulator, "a", settle=1200)
         assert "Credits: 1000" in screen_lines(emulator)
@@ -277,6 +288,8 @@ def check_boss_quests(build_rom, planner, out):
         press(emulator, "a", settle=1200)
         assert "QUEST ENCOUNTER" in screen_lines(emulator)
         assert "Dragonfly" in screen_lines(emulator)
+        verify_contact_art(emulator, "dragonfly")
+        emulator.screen.image.save(out / "campaign-dragonfly.png")
         press(emulator, "a", settle=1200)
         open_event(emulator, "DRAGONFLY DESTROYED")
         press(emulator, "a", settle=1200)
@@ -377,6 +390,7 @@ def check_tonic(build_rom, planner, out):
             rows = screen_lines(emulator)
             assert "FLOATING BOTTLE" in rows and "Marmoset's tonic" in rows, rows
             assert "> PASS" in rows and any("DRINK TONIC" in row for row in rows), rows
+            verify_contact_art(emulator, "bottle")
             if initial is None:
                 initial = rows
             else:
@@ -406,6 +420,7 @@ def check_rare(build_rom, planner, out):
             press(emulator, "a", settle=1200)
             rows = screen_lines(emulator)
             assert title in rows and any(action in row for row in rows), rows
+            verify_contact_art(emulator, "captain" if name == "ahab" else "marie")
             press(emulator, "down")
             if name == "ahab":
                 emulator.screen.image.save(out / "campaign-ahab.png")

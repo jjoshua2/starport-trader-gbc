@@ -7,6 +7,7 @@
 #include <gb/cgb.h>
 #include "cinematic.h"
 #include "cinematic_tiles.h"
+#include "encounter_tiles.h"
 #include "encounter_rules.h"
 #include "hangar.h"
 
@@ -27,7 +28,7 @@
 #define SPACE RGB(2,4,10)
 
 enum { CINE_NONE, CINE_TITLE, CINE_ARRIVAL, CINE_CONTACT };
-enum { PAL_PLAYER, PAL_RAIDER, PAL_PATROL, PAL_HAULER, PAL_PLASMA };
+enum { PAL_PLAYER, PAL_RAIDER, PAL_PATROL, PAL_HAULER, PAL_PLASMA, PAL_ALIEN, PAL_LEGEND, PAL_DERELICT };
 
 static uint8_t scene;
 static uint8_t frame;
@@ -48,12 +49,15 @@ static const palette_color_t arrival_palettes[3][4] = {
     {SPACE, RGB(15,8,12), RGB(23,13,15), RGB(31,24,16)},
     {SPACE, RGB(10,8,19), RGB(16,14,26), RGB(25,21,31)},
 };
-static const palette_color_t object_palettes[5][4] = {
+static const palette_color_t object_palettes[8][4] = {
     {SPACE, RGB(10,14,20), RGB(17,24,27), RGB(30,31,28)},
     {SPACE, RGB(13,4,14), RGB(25,8,16), RGB(31,22,19)},
     {SPACE, RGB(6,10,22), RGB(10,19,29), RGB(20,29,31)},
     {SPACE, RGB(12,9,6), RGB(24,17,8), RGB(31,28,16)},
     {SPACE, RGB(18,8,13), RGB(31,16,9), RGB(31,29,16)},
+    {SPACE, RGB(5,11,10), RGB(10,22,15), RGB(25,31,18)},
+    {SPACE, RGB(14,8,8), RGB(25,18,9), RGB(31,29,20)},
+    {SPACE, RGB(7,8,13), RGB(14,17,22), RGB(25,28,29)},
 };
 
 static void paint_mural(uint8_t rows, const uint8_t *tiles, const uint8_t *attrs,
@@ -69,7 +73,7 @@ static void paint_mural(uint8_t rows, const uint8_t *tiles, const uint8_t *attrs
 
 static void prepare_objects(void) {
     uint8_t sprite;
-    set_sprite_palette(0, 5, object_palettes[0]);
+    set_sprite_palette(0, 8, object_palettes[0]);
     VBK_REG = VBK_ATTRIBUTES;
     set_sprite_data(OBJECT_TILE, sizeof(object_patterns) / 16u, object_patterns);
     VBK_REG = VBK_TILES;
@@ -150,18 +154,33 @@ void st_cinematic_arrival(uint8_t world, uint8_t player_ship) __banked {
 }
 
 void st_cinematic_contact(uint8_t kind, uint8_t fire, uint8_t player_ship) __banked {
-    uint8_t tile = HAULER_TILES, palette = PAL_HAULER;
+    uint8_t tile = HAULER_TILES, palette = PAL_HAULER, art = 255u;
     frame = fire && !reduced_motion ? 0u : 16u;
     scene = CINE_CONTACT;
     fire_beam = fire;
-    if (kind == ST_ENC_PIRATE || kind >= ST_ENC_MANTIS) {
-        tile = RAIDER_TILES;
-        palette = PAL_RAIDER;
-    } else if (kind == ST_ENC_POLICE) {
-        tile = PATROL_TILES;
-        palette = PAL_PATROL;
+    switch (kind) {
+        case ST_ENC_MANTIS: art=ART_MANTIS; palette=PAL_ALIEN; break;
+        case ST_ENC_MONSTER: art=ART_MONSTER; palette=PAL_ALIEN; break;
+        case ST_ENC_DRAGONFLY: art=ART_DRAGONFLY; palette=PAL_RAIDER; break;
+        case ST_ENC_SCARAB: art=ART_SCARAB; palette=PAL_LEGEND; break;
+        case ST_ENC_MARIE: art=ART_MARIE; palette=PAL_DERELICT; break;
+        case ST_ENC_AHAB: art=ART_CAPTAIN; palette=PAL_PATROL; break;
+        case ST_ENC_CONRAD: art=ART_CAPTAIN; palette=PAL_LEGEND; break;
+        case ST_ENC_HUIE: art=ART_CAPTAIN; palette=PAL_RAIDER; break;
+        case ST_ENC_BOTTLE_OLD: case ST_ENC_BOTTLE_GOOD:
+            art=ART_BOTTLE; palette=PAL_ALIEN; break;
+        case ST_ENC_PIRATE: tile=RAIDER_TILES; palette=PAL_RAIDER; break;
+        case ST_ENC_POLICE: case ST_ENC_CUSTOMS:
+            tile=PATROL_TILES; palette=PAL_PATROL; break;
     }
     prepare_objects();
+    /* Replace the existing six enemy tiles; no additional VRAM allocation. */
+    if(art!=255u){
+        tile=RAIDER_TILES;
+        VBK_REG=VBK_ATTRIBUTES;
+        set_sprite_data(tile,SHIP_TILES,encounter_art[art]);
+        VBK_REG=VBK_TILES;
+    }
     st_upload_ship_sprite(player_ship, PLAYER_TILES, PAL_PLAYER);
     ship_tiles(FIRST_SHIP, PLAYER_TILES, PAL_PLAYER, 0);
     ship_tiles(SECOND_SHIP, tile, palette, 1);

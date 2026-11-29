@@ -17,7 +17,7 @@ $(ROM): src/main_entry.c src/main_game.h src/main.c src/original_market.c src/or
 	mkdir -p build
 	$(LCC) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo16 -Wm-ya1 -o $(ROM) $(filter %.c,$^)
 $(ROM): src/audio.c src/audio.h
-$(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h
+$(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h src/encounter_tiles.h
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h
 $(ROM): src/crew.c src/crew.h
 $(ROM): src/port_ui.c src/port_ui.h
@@ -25,7 +25,7 @@ $(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_scree
 $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
 $(ROM): src/recovery.c src/recovery.h
 $(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h
-$(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h
+$(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h src/news_text.h
 $(ROM): src/mercenary.c src/mercenary.h src/mercenary_ui.c src/mercenary_ui.h
 $(ROM): src/cargo_quests.c src/cargo_quests.h
 $(ROM): src/boss_quests.c src/boss_quests.h src/experiment.c src/experiment.h src/rare_encounters.c src/rare_encounters.h src/rare_ui.c src/rare_ui.h
