@@ -1,0 +1,67 @@
+/* Regression test for the stale market quotes bug (Codex PR #8 review).
+ * Attacking a neutral trader drops the police record 0 -> -7, which must
+ * refresh the cached market quotes: below -5 the criminal discount cuts
+ * sell prices to 90%. The quotes are read immediately after the attack,
+ * before any travel (travel recomputes quotes and would mask the bug).
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+#include "game.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+static STGame g;
+
+static uint8_t pick_good(void){
+    uint8_t i;
+    for(i=0;i<ST_GOODS;i++)
+        if(g.sell_price[i]>=10u)return i;
+    return ST_GOODS;
+}
+
+static void attack_neutral_trader(void){
+    STEncounterSession *s;
+    g.encounter.active=1u;
+    g.encounter.kind=ST_ENC_TRADER;
+    g.encounter.session.opponent.kind=ST_ENC_TRADER;
+    g.encounter.session.opponent.ship.ship_type=ST_SHIP_GNAT;
+    memset(g.encounter.session.opponent.gadget,-1,sizeof(g.encounter.session.opponent.gadget));
+    g.encounter.session.hostile=0u;
+    s=&g.encounter.session;
+    s->opponent.ship.max_hull=100u;
+    s->opponent.ship.hull=100u;
+    s->opponent.ship.pilot=1u;
+    s->opponent.ship.fighter=1u;
+    s->opponent.ship.engineer=1u;
+    s->opponent.ship.ship_size=1u;
+    memset(s->opponent.ship.shield,-1,sizeof(s->opponent.ship.shield));
+    s->player=s->opponent.ship;
+    s->player.hull=g.hull;
+    s->player.fighter=5u;
+    s->player.weapon[0]=0;
+    memset(s->opponent.ship.weapon,-1,sizeof(s->opponent.ship.weapon));
+    s->opponent.cargo[ST_GOOD_FURS]=1u;
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_STILL_FIGHTING);
+    assert(g.police_score==-7);
+}
+
+int main(void){
+    uint8_t good;
+    uint16_t clean, discounted;
+    uint32_t credits;
+    assert(st_game_new(&g,7654321u,2u));
+    assert(g.police_score==0);
+    good=pick_good();
+    assert(good<ST_GOODS);
+    clean=g.sell_price[good];
+    /* Criminal discount: st_sell_price cuts the raw quote to 90%. */
+    discounted=(uint16_t)((int32_t)clean*90/100);
+    assert(discounted>0u && discounted<clean);
+    attack_neutral_trader();
+    assert(g.sell_price[good]==discounted);
+    g.cargo[good]=1u;
+    g.cost_basis[good]=clean;
+    credits=g.credits;
+    assert(st_game_sell(&g,good,1)==ST_TRADE_OK);
+    assert(g.credits==credits+discounted);
+    puts("PASS: attacking a neutral trader refreshes market quotes to the criminal discount");
+    return 0;
+}
