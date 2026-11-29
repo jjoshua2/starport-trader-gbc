@@ -22,7 +22,7 @@ static void prepare_contact(uint8_t kind,uint8_t politics){
     g.encounter.session.hostile=kind==ST_ENC_PIRATE;
 }
 static void test_patrol(void){
-    uint16_t bribe;
+    uint16_t bribe,sell;
     prepare_contact(ST_ENC_POLICE,5u); /* Cybernetic State forbids both controlled goods. */
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_CLEARED);
     assert(!g.encounter.active && g.credits==1000u && g.police_score==0);
@@ -36,8 +36,11 @@ static void test_patrol(void){
     g.cost_basis[ST_GOOD_FURS]=200u;
     assert(!st_game_encounter_bribe(&g));
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_BRIBE)==ST_ENC_OUTCOME_INVALID);
+    sell=g.sell_price[ST_GOOD_WATER];
+    assert(sell>0u);
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_SEIZED);
-    assert(!g.encounter.active && g.credits<1000u && g.police_score<0);
+    assert(!g.encounter.active && g.credits<1000u && g.police_score< -5);
+    assert(g.sell_price[ST_GOOD_WATER]==(uint32_t)sell*90u/100u);
     assert(!g.cargo[ST_GOOD_BLASTERS] && !g.cost_basis[ST_GOOD_BLASTERS]);
     assert(!g.cargo[ST_GOOD_CRYSTALS] && !g.cost_basis[ST_GOOD_CRYSTALS]);
     assert(g.cargo[ST_GOOD_FURS]==1u && g.cost_basis[ST_GOOD_FURS]==200u);
@@ -188,6 +191,7 @@ static void test_boarding(void){
 static void test_trader_flight(void){
     STEncounterSession *s;
     int16_t record;
+    uint16_t sell;
     prepare_contact(ST_ENC_TRADER,5u);
     s=&g.encounter.session;
     s->opponent.ship.max_hull=100u;
@@ -203,8 +207,12 @@ static void test_trader_flight(void){
     s->player.weapon[0]=0;
     memset(s->opponent.ship.weapon,-1,sizeof(s->opponent.ship.weapon));
     s->opponent.cargo[ST_GOOD_FURS]=1u;
+    sell=g.sell_price[ST_GOOD_WATER];
+    assert(sell>0u);
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_STILL_FIGHTING);
-    assert(s->hostile && s->opponent_fleeing && g.police_score<0);
+    assert(s->hostile && s->opponent_fleeing && g.police_score< -5);
+    assert(g.sell_price[ST_GOOD_WATER]==(uint32_t)sell*90u/100u);
+    sell=g.sell_price[ST_GOOD_WATER];
     assert(g.encounter.active && g.hull==s->player.max_hull);
     assert(!st_game_encounter_boarding_yield(&g));
     s->opponent.ship.hull=50u;
@@ -213,6 +221,7 @@ static void test_trader_flight(void){
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_BOARDED);
     assert(!g.encounter.active && g.cargo[ST_GOOD_FURS]==1u);
     assert(g.police_score==record-2 && g.credits==1000u && !g.reputation);
+    assert(g.sell_price[ST_GOOD_WATER]==sell); /* Already criminal: no second deduction. */
 }
 int main(void){
     uint16_t contacts=0;

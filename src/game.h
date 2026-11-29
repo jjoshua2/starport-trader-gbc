@@ -78,6 +78,8 @@ uint8_t st_game_encounter_trade_direction(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_quote(const STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED;
 void st_game_quotes(STGame *g) ST_GAME_BANKED;
+/* Set the police record and update current quotes when its price band changes. */
+void st_game_set_police_score(STGame *g,int16_t score) ST_GAME_BANKED;
 uint8_t st_game_buy(STGame *g, uint8_t good, uint16_t amount) ST_GAME_BANKED;
 uint8_t st_game_sell(STGame *g, uint8_t good, uint16_t amount) ST_GAME_BANKED;
 uint16_t st_game_hold(const STGame *g) ST_GAME_BANKED;

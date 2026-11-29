@@ -18,6 +18,7 @@
 ## Campaign implementation (v8)
 - Original moon offers (four placements, 400,000-credit net-worth gate, 500,000-credit purchase), Utopia victory and ranking, three paid skill increases, three police-record erasures, three sealed-cargo offers, Japori antidote delivery (10 bays and two skill increases), and the alien artifact delivery (20,000 credits).
 - Port Report opens local special events and the quest log. Events retain their original availability restrictions and costs. Sparse event locations and quest flags are checksummed in v8 SRAM, with migration from v5-v7 without moving existing worlds or changing the market RNG stream.
+- Police-record changes from encounters and record erasure refresh current market quotes at the criminal threshold using the original integer deduction/restoration formulas, without rerolling stock or prices.
 - Artifact-related special encounters, news that advertises moon offers, remaining quest placement/encounters, and exact Palm seed parity are not yet implemented. This is not a full campaign.
 
 ## Still missing for full v1

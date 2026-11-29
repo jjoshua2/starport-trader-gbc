@@ -32,6 +32,20 @@ void st_game_refresh_buy_quotes(STGame *g) ST_GAME_BANKED {
         if(g->buy_price[good])g->buy_price[good]=buy_quote(g,g->sell_price[good]);
 }
 
+void st_game_set_police_score(STGame *g,int16_t score) ST_GAME_BANKED {
+    uint8_t good,was_criminal=g->police_score < -5,criminal=score < -5;
+    g->police_score=score;
+    if(was_criminal==criminal)return;
+    /* Match Traveler.c's intermediary deduction and Skill.c's
+     * RecalculateSellPrices inverse. Integer rounding is intentional.
+     * No new market roll: preserve stock, event prices and the RNG stream. */
+    for(good=0u;good<ST_GOODS;good++){
+        uint32_t sell=g->sell_price[good];
+        g->sell_price[good]=(uint16_t)(criminal ? sell*90u/100u : sell*100u/90u);
+    }
+    st_game_refresh_buy_quotes(g);
+}
+
 void st_game_quotes(STGame *g) ST_GAME_BANKED {
     uint8_t i;
     STWorldMarket market=g->galaxy.systems[g->current].market;

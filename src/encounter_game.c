@@ -50,7 +50,7 @@ static void sync_player(STGame *g){
     g->hull=s->player.hull;
     for(i=0;i<ST_SLOTS;i++)
         g->shield_strength[i]=s->player.shield_strength[i];
-    g->police_score=s->police_record;
+    st_game_set_police_score(g,s->police_record);
 }
 static const STPolitics *current_politics(const STGame *g){
     return &st_politics[g->galaxy.systems[g->current].market.politics];
@@ -91,8 +91,8 @@ static uint8_t inspect(STGame *g){
         g->cost_basis[i]=0u;
     }
     g->credits=fine>g->credits ? 0u : g->credits-fine;
-    g->police_score=g->police_score<INT16_MIN+8+(int16_t)p->reaction_illegal ? INT16_MIN :
-                    (int16_t)(g->police_score-8-(int16_t)p->reaction_illegal);
+    st_game_set_police_score(g,g->police_score<INT16_MIN+8+(int16_t)p->reaction_illegal ? INT16_MIN :
+                            (int16_t)(g->police_score-8-(int16_t)p->reaction_illegal));
     return ST_ENC_OUTCOME_SEIZED;
 }
 static uint8_t trader_has_room(const STOpponent *trader){
@@ -307,7 +307,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
         if(!st_game_encounter_boarding_yield(g))return ST_ENC_OUTCOME_INVALID;
         (void)contact_cargo(g,g->cargo);
         if(e->kind==ST_ENC_TRADER)
-            g->police_score=g->police_score>=INT16_MIN+2 ? (int16_t)(g->police_score-2) : INT16_MIN;
+            st_game_set_police_score(g,g->police_score>=INT16_MIN+2 ? (int16_t)(g->police_score-2) : INT16_MIN);
         (void)st_game_encounter_next(g);
         return ST_ENC_OUTCOME_BOARDED;
     }
