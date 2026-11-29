@@ -61,12 +61,59 @@ static void test_patrol(void){
 }
 static void test_pirate_surrender(void){
     prepare_contact(ST_ENC_PIRATE,0u);
-    assert(st_game_encounter_action(&g,ST_ENC_ACTION_SURRENDER)==ST_ENC_OUTCOME_INVALID);
+    assert(st_game_encounter_blackmail(&g)==500u);
     g.cargo[ST_GOOD_FURS]=2u;
     g.cost_basis[ST_GOOD_FURS]=500u;
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_SURRENDER)==ST_ENC_OUTCOME_SURRENDERED);
     assert(!g.encounter.active && g.encounter.raided);
     assert(!st_game_hold(&g) && !g.cost_basis[ST_GOOD_FURS] && g.credits==1000u);
+}
+static void test_blackmail_and_limited_plunder(void){
+    static const uint32_t balances[]={1000UL,100UL,100000UL,1000000UL,0UL};
+    uint8_t i,actions[4],selected=0u;
+    uint16_t quote;
+    int32_t net;
+    uint32_t debt,rng;
+    STGame old;
+    for(i=0u;i<5u;i++){
+        prepare_contact(ST_ENC_PIRATE,0u);
+        g.credits=balances[i];g.debt=i==4u?ST_MAX_CREDITS-100u:0u;
+        if(i==2u){g.campaign.moon_bought=1u;g.debt=20000UL;}
+        debt=g.debt;
+        net=(st_game_ship_tradein(&g)+(int32_t)g.credits-(int32_t)g.debt+
+             (g.campaign.moon_bought?500000L:0L))/20L;
+        quote=net<500L?500u:net>25000L?25000u:(uint16_t)net;
+        assert(st_game_encounter_blackmail(&g)==quote);
+        assert(st_game_encounter_options(&g,actions,&selected)==3u && actions[2]==ST_ENC_ACTION_SURRENDER);
+        rng=g.galaxy.rng_state;
+        assert(st_game_encounter_action(&g,ST_ENC_ACTION_SURRENDER)==ST_ENC_OUTCOME_BLACKMAIL);
+        assert(!g.encounter.active && g.encounter.raided && g.galaxy.rng_state==rng);
+        assert(g.credits==(balances[i]>=quote?balances[i]-quote:0u));
+        if(balances[i]<quote)debt+=quote-balances[i];
+        if(debt>ST_MAX_CREDITS)debt=ST_MAX_CREDITS;
+        assert(g.debt==debt);
+    }
+    prepare_contact(ST_ENC_PIRATE,0u);
+    g.encounter.session.opponent.cargo[ST_GOOD_FOOD]=13u; /* Two free bays. */
+    g.cargo[ST_GOOD_WATER]=5u;g.cost_basis[ST_GOOD_WATER]=500u;
+    g.cargo[ST_GOOD_FURS]=5u;g.cost_basis[ST_GOOD_FURS]=1500u;
+    old=g;
+    assert(!st_game_encounter_blackmail(&g));
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_SURRENDER)==ST_ENC_OUTCOME_SURRENDERED);
+    assert(st_game_hold(&g)==8u && g.credits==1000u && g.encounter.raided);
+    assert(g.cost_basis[ST_GOOD_WATER]==100UL*g.cargo[ST_GOOD_WATER]);
+    assert(g.cost_basis[ST_GOOD_FURS]==300UL*g.cargo[ST_GOOD_FURS]);
+    /* Extra cargo gadget means all five units are stolen without RNG. */
+    g=old;g.encounter.session.opponent.gadget[0]=ST_GADGET_EXTRA_BAYS;
+    g.cargo[ST_GOOD_FURS]=0u;g.cost_basis[ST_GOOD_FURS]=0u;
+    rng=g.galaxy.rng_state;
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_SURRENDER)==ST_ENC_OUTCOME_SURRENDERED);
+    assert(!st_game_hold(&g) && !g.cost_basis[ST_GOOD_WATER] && g.galaxy.rng_state==rng);
+    g=old;g.encounter.session.opponent_fleeing=1u;
+    old=g;
+    assert(!st_game_encounter_can_surrender(&g));
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_SURRENDER)==ST_ENC_OUTCOME_INVALID);
+    assert(!memcmp(&old,&g,sizeof(g)));
 }
 static void prepare_orbital_trade(uint8_t direction){
     uint16_t day;
@@ -357,6 +404,7 @@ int main(void){
     test_mantis();
     test_patrol();
     test_pirate_surrender();
+    test_blackmail_and_limited_plunder();
     test_orbital_price();
     test_orbital_trade();
     test_boarding();

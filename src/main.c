@@ -204,6 +204,7 @@ static const char *encounter_notice(void){
     case ST_ENC_OUTCOME_SEIZED:return "Cargo seized / fine";
     case ST_ENC_OUTCOME_BRIBED:return "Patrol let you pass";
     case ST_ENC_OUTCOME_SURRENDERED:return "Cargo surrendered";
+    case ST_ENC_OUTCOME_BLACKMAIL:return "Ransom paid/owed";
     case ST_ENC_OUTCOME_TRADED:return "Cargo transferred";
     case ST_ENC_OUTCOME_SALVAGED:return "Cargo recovered";
     case ST_ENC_OUTCOME_RESCUED:return "Escape pod recovered";
@@ -314,6 +315,8 @@ static void draw(void){
             }else printf("No cargo offered");
         }else if(action==ST_ENC_ACTION_BRIBE){
             printf("Cost: %u cr",(unsigned)st_game_encounter_bribe(&game));
+        }else if(action==ST_ENC_ACTION_SURRENDER && !st_game_hold(&game)){
+            printf("Ransom: %u cr",(unsigned)st_game_encounter_blackmail(&game));
         }else if(action==ST_ENC_ACTION_BOARD){
             printf("Recover %u units",(unsigned)st_game_encounter_boarding_yield(&game));
         }else if(enc->phase==ST_ENC_WON){
@@ -326,7 +329,8 @@ static void draw(void){
         if(rare_confirm){gotoxy(0,12);printf("A ATTACK? B CANCEL");}
         else if(notice){gotoxy(0,12);printf("%s",notice);}
         for(i=0;i<count;i++){
-            gotoxy(0,(uint8_t)(13u+i));printf("%c %s",i==enc_choice?'>':' ',enc_action_names[actions[i]]);
+            gotoxy(0,(uint8_t)(13u+i));printf("%c %s",i==enc_choice?'>':' ',
+                actions[i]==ST_ENC_ACTION_SURRENDER && !st_game_hold(&game)?"PAY RANSOM":enc_action_names[actions[i]]);
         }
         gotoxy(0,17);printf("%s",enc->phase==ST_ENC_WON ? "A OK B PASS ST SAVE" : "A OK B FLEE ST SAVE");
         return;

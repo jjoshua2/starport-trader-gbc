@@ -111,12 +111,12 @@ static uint8_t inspect(STGame *g){
                             (int16_t)(g->police_score-8-(int16_t)p->reaction_illegal));
     return ST_ENC_OUTCOME_SEIZED;
 }
-static uint8_t trader_has_room(const STOpponent *trader){
-    uint16_t used=0u;
-    uint8_t i,bays=st_shiptypes[trader->ship.ship_type].cargo_bays;
-    for(i=0;i<ST_SLOTS;i++)if(trader->gadget[i]==ST_GADGET_EXTRA_BAYS)bays+=5u;
-    for(i=0;i<ST_GOODS;i++)used+=trader->cargo[i];
-    return used<bays;
+static uint16_t opponent_free_bays(const STOpponent *ship){
+    uint16_t used=0u,bays=st_shiptypes[ship->ship.ship_type].cargo_bays;
+    uint8_t i;
+    for(i=0;i<ST_SLOTS;i++)if(ship->gadget[i]==ST_GADGET_EXTRA_BAYS)bays+=5u;
+    for(i=0;i<ST_GOODS;i++)used+=ship->cargo[i];
+    return used<bays?(uint16_t)(bays-used):0u;
 }
 static uint8_t controlled_good(uint8_t good){
     return good==ST_GOOD_BLASTERS || good==ST_GOOD_CRYSTALS;
@@ -179,7 +179,7 @@ uint16_t st_game_encounter_quote(const STGame *g,uint8_t action,uint8_t good) ST
         if(!trader->cargo[good])return 0u;
         base=g->buy_price[good];
     }else{
-        if(!g->cargo[good] || !trader_has_room(trader))return 0u;
+        if(!g->cargo[good] || !opponent_free_bays(trader))return 0u;
         base=g->sell_price[good];
     }
     return st_enc_orbit_price(action,good,base,(uint8_t)(contact_roll(g,(uint8_t)(good+1u))%100u));
@@ -382,7 +382,7 @@ void st_game_begin_encounter_route_via(STGame *g,uint8_t wormhole) ST_ENC_GAME_B
 void st_game_begin_encounter_route(STGame *g) ST_ENC_GAME_BANKED {
     st_game_begin_encounter_route_via(g,0u);
 }
-/* An empty hold can only be surrendered if the pirate can take Wild. */
+/* Original Encounter.c: empty holds incur a net-worth-based ransom. */
 static uint8_t can_transfer_wild(const STGame *g){
     uint8_t ship=g->encounter.session.opponent.ship.ship_type;
     return g->wild.status==1u && ship<ST_SHIPS && st_shiptypes[ship].crew_quarters>1u;
@@ -391,8 +391,48 @@ uint8_t st_game_encounter_can_surrender(const STGame *g) ST_ENC_GAME_BANKED {
     return g && !g->game_over && g->encounter.active &&
            g->encounter.kind==ST_ENC_PIRATE &&
            g->encounter.session.phase==ST_ENC_ACTIVE &&
-           !g->encounter.session.opponent_fleeing &&
-           (st_game_hold(g) || can_transfer_wild(g));
+           g->encounter.session.hostile && !g->encounter.session.opponent_fleeing;
+}
+uint16_t st_game_encounter_blackmail(const STGame *g) ST_ENC_GAME_BANKED {
+    int32_t amount;
+    if(!st_game_encounter_can_surrender(g) || st_game_hold(g))return 0u;
+    amount=(st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt+
+            (g->campaign.moon_bought?500000L:0L))/20L;
+    return amount<500L?500u:amount>25000L?25000u:(uint16_t)amount;
+}
+/* Encounter.c surrender: steal at most the pirate's remaining hold
+ * capacity, choosing random nonempty commodities when capacity is limited. */
+static uint8_t surrender_to_pirate(STGame *g){
+    uint16_t total=st_game_hold(g),bays,amount,old;
+    uint8_t i,outcome=ST_ENC_OUTCOME_SURRENDERED;
+    if(!total){
+        amount=st_game_encounter_blackmail(g);
+        if(g->credits>=amount)g->credits-=amount;
+        else{
+            uint32_t shortage=(uint32_t)amount-g->credits;
+            g->debt=shortage>ST_MAX_CREDITS-g->debt?ST_MAX_CREDITS:g->debt+shortage;
+            g->credits=0u;
+        }
+        /* Wild only transfers during cargo plunder in the Palm source. */
+        outcome=ST_ENC_OUTCOME_BLACKMAIL;
+    }else{
+        bays=opponent_free_bays(&g->encounter.session.opponent);
+        if(bays>=total){
+            memset(g->cargo,0,sizeof(g->cargo));
+            memset(g->cost_basis,0,sizeof(g->cost_basis));
+        }else while(bays){
+            i=(uint8_t)st_random(&g->galaxy,ST_GOODS);
+            old=g->cargo[i];
+            if(!old)continue;
+            g->cost_basis[i]=g->cost_basis[i]*(old-1u)/old;
+            --g->cargo[i];--bays;
+        }
+        if(can_transfer_wild(g))g->wild.status=0u;
+        if(!g->cargo[ST_GOOD_CRYSTALS])g->marie_pending=0u;
+    }
+    g->encounter.raided=1u;
+    (void)st_game_encounter_next(g);
+    return outcome;
 }
 uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     uint16_t quote;
@@ -451,12 +491,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     }
     if(action==ST_ENC_ACTION_SURRENDER){
         if(!st_game_encounter_can_surrender(g))return ST_ENC_OUTCOME_INVALID;
-        if(can_transfer_wild(g))g->wild.status=0u;
-        memset(g->cargo,0,sizeof(g->cargo));
-        memset(g->cost_basis,0,sizeof(g->cost_basis));
-        e->raided=1u;
-        (void)st_game_encounter_next(g);
-        return ST_ENC_OUTCOME_SURRENDERED;
+        return surrender_to_pirate(g);
     }
     step_with_gadgets(g,action,&t);
     if(!t.accepted)return ST_ENC_OUTCOME_INVALID;

@@ -36,9 +36,11 @@ static void test_surrender(void){
     take_wild();pirate(ST_SHIP_GNAT);
     assert(st_shiptypes[ST_SHIP_GNAT].crew_quarters<=1u);
     backup=g;
-    assert(!st_game_encounter_can_surrender(&g));
-    assert(st_game_encounter_action(&g,ST_ENC_ACTION_SURRENDER)==ST_ENC_OUTCOME_INVALID);
-    assert(!memcmp(&g,&backup,sizeof(g)));
+    assert(st_game_encounter_can_surrender(&g));
+    assert(st_game_encounter_blackmail(&g)==25000u);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_SURRENDER)==ST_ENC_OUTCOME_BLACKMAIL);
+    assert(g.credits==backup.credits-25000u && g.wild.status==1u && g.encounter.raided);
+    g=backup;
     g.cargo[ST_GOOD_WATER]=1u;
     g.cost_basis[ST_GOOD_WATER]=10u;
     assert(st_game_encounter_can_surrender(&g));
@@ -49,7 +51,11 @@ static void test_surrender(void){
     g.encounter.session.opponent_fleeing=1u;
     assert(!st_game_encounter_can_surrender(&g));
     g.encounter.session.opponent_fleeing=0u;
+    backup=g;
     assert(st_game_encounter_can_surrender(&g));
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_SURRENDER)==ST_ENC_OUTCOME_BLACKMAIL);
+    assert(g.wild.status==1u && g.encounter.raided);
+    g=backup;g.cargo[ST_GOOD_WATER]=1u;g.cost_basis[ST_GOOD_WATER]=10u;
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_SURRENDER)==ST_ENC_OUTCOME_SURRENDERED);
     assert(!g.wild.status && g.encounter.raided);
 }

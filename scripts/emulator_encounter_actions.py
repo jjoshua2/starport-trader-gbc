@@ -807,7 +807,7 @@ def fixture_matrix(build_rom, planner):
     travel remains covered by the independent smoke/career replay suites.
     """
     OUT.mkdir(parents=True, exist_ok=True)
-    for case in ("inspect", "bribe", "bribe-poor", "surrender", "buy", "sell"):
+    for case in ("inspect", "bribe", "bribe-poor", "surrender", "blackmail", "blackmail-poor", "buy", "sell"):
         with TemporaryDirectory(prefix=f"starport-action-{case}-") as temp:
             rom = Path(temp) / "action.gbc"
             shutil.copyfile(build_rom, rom)
@@ -835,6 +835,10 @@ def fixture_matrix(build_rom, planner):
                 elif case == "surrender":
                     do_surrender(emulator)
                     expected = (1000, 0)
+                elif case in ("blackmail", "blackmail-poor"):
+                    rows = select_option(emulator, "PAY RANSOM", notice="Ransom paid/owed")
+                    assert "Ransom paid/owed" in rows, rows
+                    expected = (500, 0) if case == "blackmail" else (0, 0)
                 else:
                     direction, price, good = do_trade(emulator)
                     assert (direction.lower(), price, good) == (case, 30, "Water")
