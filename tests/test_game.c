@@ -94,6 +94,31 @@ static void test_market_quantity_limits(void){
     assert(st_trade_screen_max_quantity(&game,water,0u)==14u);
     assert(!memcmp(&game,&clean,sizeof(game)));
 }
+static void test_port_disposal(void){
+    uint8_t d;
+    uint16_t fee,stock;
+    uint32_t rng,reserve;
+    for(d=0u;d<ST_DIFFICULTIES;d++){
+        assert(st_game_new(&game,7654321UL,d));
+        fee=(uint16_t)(5u*(d+1u));
+        game.cargo[ST_GOOD_ROBOTS]=5u;game.cost_basis[ST_GOOD_ROBOTS]=500u;
+        game.sell_price[ST_GOOD_ROBOTS]=0u;
+        stock=game.galaxy.systems[game.current].stock[ST_GOOD_ROBOTS];
+        rng=game.galaxy.rng_state;
+        reserve=st_game_next_service_cost(&game);
+        game.credits=reserve+fee*2u+fee-1u;
+        assert(st_game_dump_limit(&game,ST_GOOD_ROBOTS)==2u);
+        assert(st_game_dump(&game,ST_GOOD_ROBOTS,99u)==ST_TRADE_OK);
+        assert(game.credits==reserve+fee-1u && game.cargo[ST_GOOD_ROBOTS]==3u);
+        assert(game.cost_basis[ST_GOOD_ROBOTS]==300u && !game.police_score);
+        assert(game.galaxy.rng_state==rng && game.galaxy.systems[game.current].stock[ST_GOOD_ROBOTS]==stock);
+        clean=game;
+        assert(st_game_dump(&game,ST_GOOD_ROBOTS,1u)==ST_TRADE_NO_FUNDS);
+        assert(st_game_dump(&game,ST_GOODS,1u)==ST_TRADE_NONE);
+        assert(st_game_dump(&game,ST_GOOD_ROBOTS,0u)==ST_TRADE_NONE);
+        assert(!memcmp(&clean,&game,sizeof(game)));
+    }
+}
 int main(void){
     uint8_t i,j,destination=ST_SYSTEMS,good=ST_GOODS;
     uint8_t oldfuel,distance=0u;
@@ -158,6 +183,7 @@ int main(void){
     assert(oldcargo==0);
     test_warp_effects();
     test_market_quantity_limits();
+    test_port_disposal();
     puts("PASS: trading, market quantity limits, fuel, wormhole taxes, warp police recovery and shield recharge");
     return 0;
 }
