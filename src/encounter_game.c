@@ -295,18 +295,11 @@ static uint16_t contact_cargo(const STGame *g,uint16_t *destination){
 }
 static uint8_t can_board(const STGame *g){
     const STEncounterSession *session;
-    const STEncounterShip *opponent;
-    uint8_t i;
     if(!g || g->game_over || !g->encounter.active ||
        (g->encounter.kind!=ST_ENC_PIRATE && g->encounter.kind!=ST_ENC_TRADER))return 0u;
     session=&g->encounter.session;
-    opponent=&session->opponent.ship;
-    if(session->phase!=ST_ENC_ACTIVE || !session->hostile || !session->opponent_fleeing ||
-       !opponent->hull || opponent->hull>opponent->max_hull/2u)return 0u;
-    for(i=0u;i<ST_SLOTS;i++){
-        if(opponent->shield[i]>=0 && opponent->shield_strength[i])return 0u;
-    }
-    return 1u;
+    return (uint8_t)(session->phase==ST_ENC_ACTIVE && session->opponent_surrendered &&
+        session->opponent_fleeing && session->opponent.ship.hull!=0u);
 }
 uint16_t st_game_encounter_boarding_yield(const STGame *g) ST_ENC_GAME_BANKED {
     return (can_board(g) || (g && g->encounter.active && g->encounter.session.phase==ST_ENC_BOARDING)) ?
@@ -330,15 +323,6 @@ uint8_t st_game_encounter_plunder(STGame *g,uint8_t good,uint16_t amount) ST_ENC
     g->encounter.session.opponent.cargo[good]-=amount;
     return ST_ENC_OUTCOME_SALVAGED;
 }
-static void update_trader_tactics(STEncounterState *e,const STEncounterTurn *turn){
-    STEncounterSession *session=&e->session;
-    const STEncounterShip *ship=&session->opponent.ship;
-    if(e->kind!=ST_ENC_TRADER || !session->hostile || session->opponent_fleeing)return;
-    if(st_enc_total_weapons(ship->weapon,-1,-1)==0u ||
-       (turn->enemy_hull_damage &&
-        (ship->fighter<session->player.fighter || ship->hull<=ship->max_hull/2u)))
-        session->opponent_fleeing=1u;
-}
 static void step_with_gadgets(STGame *g,uint8_t action,STEncounterTurn *turn){
     STEncounterSession *session=&g->encounter.session;
     uint8_t pilot=session->player.pilot,fighter=session->player.fighter,
@@ -351,6 +335,13 @@ static void step_with_gadgets(STGame *g,uint8_t action,STEncounterTurn *turn){
         session->player.fighter=st_game_effective_skill(g,ST_SKILL_FIGHTER);
     if(st_game_has_gadget(g,ST_GADGET_AUTO_REPAIR))
         session->player.engineer=st_game_effective_skill(g,ST_SKILL_ENGINEER);
+    /* Original attack button: unarmed traders flee immediately. Armed
+     * traders reconsider their posture against the player's reputation. */
+    if(action==ST_ENC_ACTION_ATTACK && g->encounter.kind==ST_ENC_TRADER &&
+       !session->opponent_fleeing &&
+       (!st_enc_total_weapons(session->opponent.ship.weapon,-1,-1) ||
+        st_random(&g->galaxy,1500u)<=(uint32_t)g->reputation*10UL/(1u+session->opponent.ship.ship_type)))
+        session->opponent_fleeing=1u;
     st_enc_session_step_reactor(session,action,turn,groll,g,st_reactor_active(g));
     if(!turn->accepted){
         session->player.pilot=pilot;
@@ -572,10 +563,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     if(!t.accepted)return ST_ENC_OUTCOME_INVALID;
     sync_player(g);
     phase=t.phase;
-    if(phase==ST_ENC_ACTIVE){
-        update_trader_tactics(e,&t);
-        return ST_ENC_OUTCOME_STILL_FIGHTING;
-    }
+    if(phase==ST_ENC_ACTIVE)return ST_ENC_OUTCOME_STILL_FIGHTING;
     if(phase==ST_ENC_LOST || phase==ST_ENC_BOTH_LOST){
         if(st_recovery_on_loss(g))return ST_ENC_OUTCOME_RESCUED;
         g->game_over=1u;e->active=0u;e->ticks_left=0u;
@@ -630,13 +618,17 @@ uint8_t st_game_encounter_options(const STGame *g,uint8_t actions[4],uint8_t *se
         if(st_game_encounter_can_jettison(g)){actions[2]=ST_ENC_ACTION_JETTISON;return 3u;}
         return 2u;
     }
+    if(can_board(g)){
+        actions[0]=ST_ENC_ACTION_BOARD;actions[1]=ST_ENC_ACTION_ATTACK;
+        return 2u;
+    }
+    if(e->session.opponent_fleeing){
+        actions[0]=ST_ENC_ACTION_IGNORE;actions[1]=ST_ENC_ACTION_ATTACK;
+        return 2u;
+    }
     if(e->session.hostile){
         actions[0]=ST_ENC_ACTION_ATTACK;
         actions[1]=ST_ENC_ACTION_FLEE;
-        if(can_board(g)){
-            actions[2]=ST_ENC_ACTION_BOARD;
-            return 3u;
-        }
         if(e->kind==ST_ENC_MANTIS && g->campaign.artifact){actions[2]=ST_ENC_ACTION_GIVE_ARTIFACT;return 3u;}
         if(e->kind==ST_ENC_POLICE && !e->session.opponent_fleeing){
             uint8_t n=2u;

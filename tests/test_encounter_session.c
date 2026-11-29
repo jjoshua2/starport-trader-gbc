@@ -92,7 +92,43 @@ static void test_opening_tactics(void){
     assert(!st_enc_session_civilian(&s,1000u,0u,fixed_roll,&value));
     assert(st_enc_session_civilian(&s,0u,0u,fixed_roll,&value) && s.hostile);
 }
+static void test_combat_reactions(void){
+    STEncounterSession s;
+    uint16_t value=9u;
+    memset(&s,0,sizeof(s));
+    s.player=player();s.opponent.ship=player();s.hostile=1u;
+    s.opponent.kind=ST_ENC_POLICE;s.opponent.ship.hull=49u;
+    st_enc_session_react(&s,100u,100u,fixed_roll,&value);
+    assert(s.opponent_fleeing && !s.opponent_surrendered);
+    s.opponent_fleeing=0u;s.player.hull=49u;value=5u;
+    st_enc_session_react(&s,100u,100u,fixed_roll,&value);
+    assert(!s.opponent_fleeing);
+    value=6u;st_enc_session_react(&s,100u,100u,fixed_roll,&value);
+    assert(s.opponent_fleeing);
+    s.opponent.kind=ST_ENC_PIRATE;s.player.hull=100u;
+    s.opponent.ship.hull=65u;s.opponent_fleeing=0u;value=9u;
+    st_enc_session_react(&s,100u,100u,fixed_roll,&value);
+    assert(s.opponent_fleeing && s.opponent_surrendered);
+    s.opponent_surrendered=s.opponent_fleeing=0u;value=8u;
+    st_enc_session_react(&s,100u,100u,fixed_roll,&value);
+    assert(s.opponent_fleeing && !s.opponent_surrendered);
+    s.opponent.kind=ST_ENC_TRADER;s.opponent_fleeing=0u;value=4u;
+    st_enc_session_react(&s,100u,100u,fixed_roll,&value);
+    assert(s.opponent_surrendered);
+    s.opponent_fleeing=s.opponent_surrendered=0u;value=3u;
+    st_enc_session_react(&s,100u,100u,fixed_roll,&value);
+    assert(s.opponent_fleeing && !s.opponent_surrendered);
+    s.opponent_fleeing=0u;s.opponent.ship.hull=89u;s.player.hull=65u;value=7u;
+    st_enc_session_react(&s,100u,100u,fixed_roll,&value);
+    assert(!s.opponent_fleeing);
+    value=8u;st_enc_session_react(&s,100u,100u,fixed_roll,&value);
+    assert(s.opponent_fleeing && !s.opponent_surrendered);
+    s.opponent.kind=ST_ENC_MANTIS;s.opponent_fleeing=0u;s.opponent.ship.hull=1u;
+    st_enc_session_react(&s,100u,100u,fixed_roll,&value);
+    assert(!s.opponent_fleeing);
+}
 int main(void){
+    test_combat_reactions();
     test_patrol();
     test_opening_tactics();
     Rng r={0x12098234UL};
