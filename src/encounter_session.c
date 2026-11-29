@@ -113,6 +113,21 @@ void st_enc_session_react(STEncounterSession *s,uint16_t player_before,
     }
     if(flee){s->opponent_fleeing=1u;s->opponent_surrendered=surrender;}
 }
+/* Palm Encounter.c attack control: each shot at police costs record,
+ * but a neutral trader's first provocation alone incurs the attack penalty.
+ * Call before a trader decides whether to flee, so an unarmed trader
+ * does not evade the first-attack penalty by immediately changing posture. */
+void st_enc_session_note_attack(STEncounterSession *s) ST_SESSION_BANKED {
+    if(s->phase!=ST_ENC_ACTIVE)return;
+    if(s->opponent.kind==ST_ENC_POLICE){
+        if(s->police_record> -10)s->police_record=-10;
+        s->police_record=s->police_record<INT16_MIN+3?INT16_MIN:(int16_t)(s->police_record-3);
+    }else if(s->opponent.kind==ST_ENC_TRADER && !s->hostile && !s->opponent_fleeing){
+        if(s->police_record>=0)s->police_record=-5;
+        else s->police_record=s->police_record<INT16_MIN+2?INT16_MIN:(int16_t)(s->police_record-2);
+    }
+    s->provoked=1u;s->hostile=1u;
+}
 void st_enc_session_step_reactor(STEncounterSession *s,uint8_t action,STEncounterTurn *out,
                          STEncounterRoll roll,void *rng,uint8_t reactor_active) ST_SESSION_BANKED {
     uint16_t hull_before,opponent_before;
@@ -129,21 +144,7 @@ void st_enc_session_step_reactor(STEncounterSession *s,uint8_t action,STEncounte
         out->accepted=1;out->phase=s->phase;
         return;
     }
-    if(action==ST_ENC_ACTION_ATTACK && !s->provoked){
-        /* Palm attack-event side effects: antagonizing police/traders
-         * reduces record even before one side is destroyed.
-         */
-        s->provoked=1;
-        if(s->opponent.kind==ST_ENC_POLICE){
-            if(s->police_record> -10)s->police_record=-10;
-            s->police_record=s->police_record<INT16_MIN+3?INT16_MIN:(int16_t)(s->police_record-3);
-        }
-        else if(s->opponent.kind==ST_ENC_TRADER){
-            if(s->police_record>=0)s->police_record=-5;
-            s->police_record-=2;
-        }
-        s->hostile=1;
-    }
+    if(action==ST_ENC_ACTION_ATTACK)st_enc_session_note_attack(s);
     out->accepted=1;
     difficulty=s->difficulty;
     hull_before=s->player.hull;
@@ -177,8 +178,10 @@ void st_enc_session_step_reactor(STEncounterSession *s,uint8_t action,STEncounte
         }else if(s->opponent.kind==ST_ENC_MONSTER || s->opponent.kind==ST_ENC_DRAGONFLY || s->opponent.kind==ST_ENC_SCARAB){
             /* Quest reward is claimed at port, not an ordinary pirate bounty. */
             if(s->police_record<INT16_MAX)++s->police_record;
-        }else if(s->opponent.kind==ST_ENC_TRADER)s->police_record-=4;
-        else if(s->opponent.kind==ST_ENC_POLICE)s->police_record-=6;
+        }else if(s->opponent.kind==ST_ENC_TRADER)
+            s->police_record=s->police_record<INT16_MIN+4?INT16_MIN:(int16_t)(s->police_record-4);
+        else if(s->opponent.kind==ST_ENC_POLICE)
+            s->police_record=s->police_record<INT16_MIN+6?INT16_MIN:(int16_t)(s->police_record-6);
     }else if(!s->player.hull)s->phase=ST_ENC_LOST;
     else if(action==ST_ENC_ACTION_FLEE){
         if(difficulty==0)s->phase=ST_ENC_ESCAPED;

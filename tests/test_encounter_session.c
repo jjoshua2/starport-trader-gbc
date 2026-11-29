@@ -195,20 +195,20 @@ int main(void){
     for(i=0;i<ST_SLOTS;i++){s.opponent.ship.shield[i]=-1;s.opponent.ship.shield_strength[i]=0;}
     st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,high,0);
     assert(t.phase==ST_ENC_WON && s.police_record==-19 && !t.reward_credits);
-    /* Trader attacks make an otherwise clean player dubious then punish
-     * aggression again. */
+    /* A neutral trader attack makes a clean player dubious; the kill
+     * imposes the distinct -4 penalty. */
     params.kind=ST_ENC_TRADER;params.politics=1;p=player();
     assert(st_enc_session_start(&s,&p,&params,roll,&r));
     s.opponent.ship.hull=1;s.opponent.ship.engineer=1;
     s.opponent.ship.weapon[0]=-1;
     for(i=0;i<ST_SLOTS;i++){s.opponent.ship.shield[i]=-1;s.opponent.ship.shield_strength[i]=0;}
     st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,high,0);
-    assert(t.phase==ST_ENC_WON && s.police_record==-11 && !t.reward_credits);
+    assert(t.phase==ST_ENC_WON && s.police_record==-9 && !t.reward_credits);
     /* A weaponless attack still provokes the target and takes return fire. */
     p=player();
     p.weapon[0]=-1;
     for(i=ST_ENC_POLICE;i<=ST_ENC_TRADER;i++){
-        int16_t penalty=i==ST_ENC_POLICE ? -13 : -7;
+        int16_t penalty=i==ST_ENC_POLICE ? -13 : -5;
         params.kind=i;
         assert(st_enc_session_start(&s,&p,&params,roll,&r));
         s.opponent.ship=player();
@@ -217,9 +217,21 @@ int main(void){
         assert(s.police_record==penalty && t.player_hull_damage>0u);
         assert(s.player.hull<100u && s.opponent.ship.hull==100u && !t.enemy_hull_damage);
         st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,high,0);
-        assert(t.accepted && s.rounds==2u && s.police_record==penalty);
+        assert(t.accepted && s.rounds==2u && s.police_record==(i==ST_ENC_POLICE ? -16 : -5));
         assert(t.player_hull_damage>0u && !t.enemy_hull_damage);
     }
+    /* Attack a dubious neutral trader, or a trader already fleeing.
+     * Only a neutral provocation costs record; neither can underflow. */
+    params.kind=ST_ENC_TRADER;params.police_record=-5;
+    assert(st_enc_session_start(&s,&p,&params,roll,&r));
+    st_enc_session_note_attack(&s);assert(s.police_record==-7);
+    st_enc_session_note_attack(&s);assert(s.police_record==-7);
+    assert(st_enc_session_start(&s,&p,&params,roll,&r));
+    s.opponent_fleeing=1u;st_enc_session_note_attack(&s);assert(s.police_record==-5);
+    s.hostile=0u;s.opponent_fleeing=0u;s.police_record=INT16_MIN;
+    st_enc_session_note_attack(&s);assert(s.police_record==INT16_MIN);
+    s.opponent.kind=ST_ENC_POLICE;st_enc_session_note_attack(&s);
+    assert(s.police_record==INT16_MIN);
     puts("PASS: pirate, police, trader combat; flee, attack, ignore, original bounty and reputation");
     return 0;
 }
