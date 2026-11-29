@@ -1,5 +1,6 @@
 /* Live travel encounter integration tests; SPDX-License-Identifier: GPL-2.0-or-later */
 #include "game.h"
+#include "campaign_rules.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -214,6 +215,58 @@ static void test_trader_flight(void){
     assert(!g.encounter.active && g.cargo[ST_GOOD_FURS]==1u);
     assert(g.police_score==record-2 && g.credits==1000u && !g.reputation);
 }
+static void test_campaign_contacts(void){
+    uint32_t rng;
+    uint8_t turns, outcome;
+    uint16_t full_hold;
+
+    assert(st_game_new(&g,7654321u,ST_ENC_BEGINNER));
+    assert(!st_game_encounter_special(&g,ST_ENC_NONE));
+    assert(st_campaign_advance(&g,ST_CAMPAIGN_COURIER)==ST_TRADE_OK);
+    assert(!st_game_encounter_special(&g,ST_ENC_DISTRESS));
+    g.current=g.campaign.sites[ST_CAMPAIGN_COURIER];
+    full_hold=st_game_cargo_bays(&g);
+    g.cargo[ST_GOOD_WATER]=full_hold;
+    rng=g.galaxy.rng_state;
+    assert(!st_game_encounter_special(&g,ST_ENC_CORSAIR));
+    assert(st_game_encounter_special(&g,ST_ENC_DISTRESS));
+    assert(!st_game_encounter_special(&g,ST_ENC_DISTRESS));
+    assert(g.encounter.active && g.encounter.kind==ST_ENC_DISTRESS);
+    assert(!g.encounter.ticks_left && !g.encounter.session.hostile && g.galaxy.rng_state==rng);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_INVALID);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_ADVANCED);
+    assert(g.campaign.phases[ST_CAMPAIGN_COURIER]==ST_CAMPAIGN_ACTIVE);
+    assert(g.encounter.kind!=ST_ENC_DISTRESS);
+
+    assert(st_game_encounter_special(&g,ST_ENC_DISTRESS));
+    assert(g.encounter.active && g.encounter.kind==ST_ENC_DISTRESS);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_RECOVER)==ST_ENC_OUTCOME_BEACON);
+    assert(g.campaign.phases[ST_CAMPAIGN_COURIER]==ST_CAMPAIGN_REPORT);
+    assert(st_game_hold(&g)==full_hold && g.credits==1000u && g.police_score==0);
+    assert(!st_game_encounter_special(&g,ST_ENC_DISTRESS));
+
+    assert(st_game_new(&g,7654321u,ST_ENC_BEGINNER));
+    assert(st_campaign_advance(&g,ST_CAMPAIGN_CORSAIR)==ST_TRADE_OK);
+    assert(st_game_travel(&g,g.campaign.sites[ST_CAMPAIGN_CORSAIR])==ST_TRADE_OK);
+    assert(g.encounter.active && g.encounter.kind==ST_ENC_CORSAIR);
+    assert(g.encounter.session.hostile && g.encounter.session.opponent.ship.hull>0u);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_FLEE)==ST_ENC_OUTCOME_ESCAPED);
+    assert(g.campaign.phases[ST_CAMPAIGN_CORSAIR]==ST_CAMPAIGN_ACTIVE);
+
+    while(g.encounter.active)(void)st_game_encounter_next(&g);
+    assert(st_game_encounter_special(&g,ST_ENC_CORSAIR));
+    assert(g.encounter.kind==ST_ENC_CORSAIR);
+    /* Reach the last duel turn without dice having to favor an entire duel. */
+    g.encounter.session.opponent.ship.hull=1u;
+    g.encounter.session.opponent.ship.weapon[0]=-1;
+    outcome=ST_ENC_OUTCOME_STILL_FIGHTING;
+    for(turns=0u;turns<100u && outcome==ST_ENC_OUTCOME_STILL_FIGHTING;++turns)
+        outcome=st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK);
+    assert(outcome==ST_ENC_OUTCOME_WON);
+    assert(g.campaign.phases[ST_CAMPAIGN_CORSAIR]==ST_CAMPAIGN_REPORT);
+    assert(g.credits==1000u && g.police_score==0 && g.reputation>0u);
+    assert(g.encounter.kind!=ST_ENC_CORSAIR);
+}
 int main(void){
     uint16_t contacts=0;
     uint8_t seed;
@@ -301,6 +354,7 @@ int main(void){
     test_orbital_trade();
     test_boarding();
     test_trader_flight();
-    printf("PASS: %u contacts, escape, bounty, inspections, surrender, trade and boarding\n",contacts);
+    test_campaign_contacts();
+    printf("PASS: %u contacts, escape, bounty, inspections, surrender, trade, boarding and campaign contacts\n",contacts);
     return 0;
 }

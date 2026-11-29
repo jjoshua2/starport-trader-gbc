@@ -67,25 +67,23 @@ void st_trade_render_clear(void) ST_TRADE_RENDER_BANKED {
     icons_active=ICONS_CLEAR;
 }
 
-void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED {
-    const uint16_t *prices=selling ? g->sell_price : g->buy_price;
-    const uint16_t *counts=selling ? g->cargo : g->galaxy.systems[g->current].stock;
+static void draw_inventory_rows(const uint16_t *counts,const uint16_t *prices,uint8_t selected){
     uint8_t i;
     set_bkg_data(TILE_COMMODITY,ST_GOODS,commodity_tiles);
     set_bkg_palette(ICON_PALETTE_START,5u,icon_palettes[0]);
     gotoxy(2,3);printf("GOODS");
-    gotoxy(9,3);printf("PRICE");
-    gotoxy(15,3);printf("%s",selling ? "OWNED" : "STOCK");
     for(i=0;i<ST_GOODS;i++){
         uint8_t row=(uint8_t)(MARKET_FIRST_ROW+i);
-        const char *name=i==ST_GOOD_CRYSTALS ? "Crystals" : st_goods[i].name;
+        const char *name=prices && i==ST_GOOD_CRYSTALS ? "Crystals" : st_goods[i].name;
         gotoxy(0,row);putchar(i==selected ? '>' : ' ');
         set_bkg_tile_xy(1,row,(uint8_t)(TILE_COMMODITY+i));
         set_bkg_attribute_xy(1,row,palette_for_good[i]);
         gotoxy(2,row);printf("%s",name);
-        gotoxy(10,row);
-        if(prices[i])print_count(prices[i],5u);
-        else printf("   --");
+        if(prices){
+            gotoxy(10,row);
+            if(prices[i])print_count(prices[i],5u);
+            else printf("   --");
+        }
         gotoxy(16,row);
         if(counts[i]>=10000u){
             print_count((uint16_t)(counts[i]/1000u),3u);
@@ -95,6 +93,14 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
     icons_active=ICONS_MARKET;
 }
 
+void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED {
+    const uint16_t *prices=selling ? g->sell_price : g->buy_price;
+    const uint16_t *counts=selling ? g->cargo : g->galaxy.systems[g->current].stock;
+    gotoxy(9,3);printf("PRICE");
+    gotoxy(15,3);printf("%s",selling ? "OWNED" : "STOCK");
+    draw_inventory_rows(counts,prices,selected);
+}
+
 void st_draw_trade_icon(uint8_t commodity) ST_TRADE_RENDER_BANKED {
     uint8_t palette=palette_for_good[commodity];
     set_bkg_data(TILE_COMMODITY,1u,commodity_tiles+commodity*16u);
@@ -102,4 +108,23 @@ void st_draw_trade_icon(uint8_t commodity) ST_TRADE_RENDER_BANKED {
     set_bkg_tile_xy(19,5,TILE_COMMODITY);
     set_bkg_attribute_xy(19,5,palette);
     icons_active=ICONS_CONFIRM;
+}
+
+void st_draw_cargo_recycle(const STGame *g,uint8_t selected,uint8_t quantity,uint8_t limit) ST_TRADE_RENDER_BANKED {
+    gotoxy(0,2);printf("CARGO RECYCLE");
+    if(!quantity){
+        gotoxy(15,3);printf("OWNED");
+        draw_inventory_rows(g->cargo,0,selected);
+        gotoxy(0,15);printf("Used bays: %u/%u",(unsigned)st_game_hold(g),(unsigned)st_game_cargo_bays(g));
+        if(limit){gotoxy(0,16);printf("A: QUANTITY");}
+        gotoxy(0,17);printf("B: BACK");
+    }else{
+        gotoxy(0,4);printf("%s",st_goods[selected].name);
+        st_draw_trade_icon(selected);
+        gotoxy(0,7);printf("Quantity: %u / %u",(unsigned)quantity,(unsigned)limit);
+        gotoxy(0,9);printf("No payment received");
+        gotoxy(0,14);printf("UP/DN +/-1");
+        gotoxy(0,15);printf("LEFT/RIGHT +/-5");
+        gotoxy(0,17);printf("A: RECYCLE  B: BACK");
+    }
 }

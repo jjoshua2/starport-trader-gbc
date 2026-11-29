@@ -7,6 +7,7 @@
  */
 #include "save_codec.h"
 #include "career.h"
+#include "campaign_rules.h"
 #include "crew.h"
 #include <stdint.h>
 #include <string.h>
@@ -21,6 +22,12 @@
 #define ST_SERVICE_CREW_OFFSET 6u
 #define ST_SERVICE_POD_OFFSET 7u
 #define ST_SERVICE_INSURANCE_OFFSET 8u
+#define ST_CAMPAIGN_HOME_OFFSET 0u
+#define ST_CAMPAIGN_SITES_OFFSET 1u
+#define ST_CAMPAIGN_PHASES_OFFSET (ST_CAMPAIGN_SITES_OFFSET+ST_CAMPAIGN_CONTRACTS)
+#define ST_CAMPAIGN_CREW_OFFSET (ST_CAMPAIGN_PHASES_OFFSET+ST_CAMPAIGN_CONTRACTS)
+#define ST_CAMPAIGN_TRACKED_OFFSET (ST_CAMPAIGN_CREW_OFFSET+1u)
+#define ST_CAMPAIGN_ARRIVAL_OFFSET (ST_CAMPAIGN_TRACKED_OFFSET+1u)
 static uint16_t crc_byte(uint16_t crc, uint8_t b){
     /* Fold a byte against the CCITT polynomial without eight bit steps.
      * A cartridge autosave can checksum three full game payloads. */
@@ -65,14 +72,21 @@ static uint16_t score_offset(uint8_t slot_index){
 static uint16_t service_offset(uint8_t slot_index){
     return (uint16_t)(ST_SAVE_SERVICES_OFFSET+slot_index*ST_SAVE_SERVICE_BYTES);
 }
+static uint16_t campaign_offset(uint8_t slot_index){
+    return (uint16_t)(ST_SAVE_CAMPAIGNS_OFFSET+slot_index*ST_SAVE_CAMPAIGN_BYTES);
+}
 static uint16_t profile_checksum(const volatile uint8_t *ram,uint8_t index,uint16_t version){
     const volatile uint8_t *src=ram+score_offset(index);
     uint8_t i;
     uint16_t crc=0xffffu;
     for(i=0;i<ST_SAVE_SCORE_BYTES;i++)crc=crc_byte(crc,src[i]);
-    if(version==ST_SAVE_VERSION){
+    if(version>=ST_SAVE_SERVICES_VERSION){
         src=ram+service_offset(index);
         for(i=0;i<ST_SAVE_SERVICE_BYTES;i++)crc=crc_byte(crc,src[i]);
+    }
+    if(version>=ST_SAVE_VERSION){
+        src=ram+campaign_offset(index);
+        for(i=0;i<ST_SAVE_CAMPAIGN_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
     return crc;
 }
@@ -120,6 +134,36 @@ static void store_services(volatile uint8_t *dst,const STShipServices *services)
     dst[ST_SERVICE_POD_OFFSET]=services->escape_pod;
     dst[ST_SERVICE_INSURANCE_OFFSET]=services->insurance;
 }
+static void load_campaign(STGame *g,const volatile uint8_t *src){
+    uint8_t i;
+    g->campaign.home=src[ST_CAMPAIGN_HOME_OFFSET];
+    for(i=0;i<ST_CAMPAIGN_CONTRACTS;i++){
+        g->campaign.sites[i]=src[ST_CAMPAIGN_SITES_OFFSET+i];
+        g->campaign.phases[i]=src[ST_CAMPAIGN_PHASES_OFFSET+i];
+    }
+    g->services.crew_specialists=src[ST_CAMPAIGN_CREW_OFFSET];
+    g->tracked_system=src[ST_CAMPAIGN_TRACKED_OFFSET];
+    g->beacon_arrival=src[ST_CAMPAIGN_ARRIVAL_OFFSET];
+}
+static void store_campaign(volatile uint8_t *dst,const STGame *g){
+    uint8_t i;
+    dst[ST_CAMPAIGN_HOME_OFFSET]=g->campaign.home;
+    for(i=0;i<ST_CAMPAIGN_CONTRACTS;i++){
+        dst[ST_CAMPAIGN_SITES_OFFSET+i]=g->campaign.sites[i];
+        dst[ST_CAMPAIGN_PHASES_OFFSET+i]=g->campaign.phases[i];
+    }
+    dst[ST_CAMPAIGN_CREW_OFFSET]=g->services.crew_specialists;
+    dst[ST_CAMPAIGN_TRACKED_OFFSET]=g->tracked_system;
+    dst[ST_CAMPAIGN_ARRIVAL_OFFSET]=g->beacon_arrival;
+}
+static uint8_t valid_special_contact(const STGame *g){
+    uint8_t kind=g->encounter.kind,contract;
+    if(!g->encounter.active || kind<=ST_ENC_TRADER)return 1u;
+    contract=kind==ST_ENC_DISTRESS ? ST_CAMPAIGN_COURIER : ST_CAMPAIGN_CORSAIR;
+    return g->encounter.session.opponent.kind==kind &&
+           g->campaign.phases[contract]==ST_CAMPAIGN_ACTIVE &&
+           g->campaign.sites[contract]==g->current;
+}
 uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED {
     uint8_t index=newest_slot(ram,0),tanks;
     uint16_t i,version;
@@ -130,10 +174,18 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
     version=read16(slot,4u);
     for(i=0;i<ST_SAVE_CORE_BYTES;i++)
         dst[i]=slot[(uint16_t)(ST_SAVE_HEADER_BYTES+i)];
-    memset(&g->services,0,sizeof(g->services));
-    if(version==ST_SAVE_VERSION)
+    memset(dst+ST_SAVE_CORE_BYTES,0,sizeof(*g)-ST_SAVE_CORE_BYTES);
+    if(version>=ST_SAVE_SERVICES_VERSION)
         load_services(&g->services,ram+service_offset(index));
-    if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
+    if(g->current>=ST_SYSTEMS)return 0;
+    if(version>=ST_SAVE_VERSION)load_campaign(g,ram+campaign_offset(index));
+    else{
+        g->tracked_system=0u;
+        g->beacon_arrival=0u;
+        st_campaign_init(g);
+    }
+    if(!st_campaign_valid(g) || g->tracked_system>ST_SYSTEMS || g->beacon_arrival>1u ||
+       g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
        g->trader_skill<1u || g->trader_skill>12u ||
        g->commander_pilot<1u || g->commander_pilot>10u ||
@@ -153,8 +205,9 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
        g->encounter.active>1u || (g->game_over && g->encounter.active) ||
        g->encounter.ticks_left>ST_ROUTE_ROLLS ||
        (g->encounter.active && (g->encounter.kind<ST_ENC_PIRATE ||
-                                g->encounter.kind>ST_ENC_TRADER ||
+                                g->encounter.kind>(version>=ST_SAVE_VERSION ? ST_ENC_CORSAIR : ST_ENC_TRADER) ||
                                 g->encounter.session.opponent.ship.ship_type>=ST_SHIPS)) ||
+       !valid_special_contact(g) ||
        g->credits>ST_MAX_CREDITS || g->debt>ST_MAX_CREDITS ||
        st_game_hold(g)>st_game_cargo_bays(g))return 0;
     {uint8_t i;
@@ -212,7 +265,7 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     volatile uint8_t *slot=ram+next*ST_SAVE_SLOT_BYTES;
     volatile uint8_t *trailer=ram+score_offset(next);
     uint16_t i;
-    /* Publish the core, rankings and services with one commit marker. */
+    /* Publish the core, rankings, services and campaign with one commit marker. */
     for(i=0;i<4u;i++)slot[i]=0;
     for(i=0;i<ST_SAVE_CORE_BYTES;i++)slot[ST_SAVE_HEADER_BYTES+i]=src[i];
     if(scores)write_scores(trailer,scores);
@@ -223,6 +276,7 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
         for(i=0;i<ST_SAVE_SCORE_BYTES;i++)trailer[i]=0;
     }
     store_services(ram+service_offset(next),&g->services);
+    store_campaign(ram+campaign_offset(next),g);
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_CORE_BYTES);
     write32(slot,8u,last+1u);

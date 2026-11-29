@@ -6,7 +6,7 @@ LCC = $(GBDK_HOME)/bin/lcc
 ROM = build/starport-trader-preview.gbc
 GAME_SOURCES = src/original_market.c src/galaxy.c src/game.c src/bank_rules.c \
     src/encounter_game.c src/encounter_rules.c src/opponent.c src/encounter_session.c \
-    src/ship_catalog.c src/shipyard.c src/crew.c src/recovery.c
+    src/ship_catalog.c src/shipyard.c src/crew.c src/recovery.c src/campaign.c
 PROFILE_SOURCES = $(GAME_SOURCES) src/save_codec.c src/score_rules.c src/career.c
 CAREER_ROUTE_SOURCES = src/map_projection.c tests/career_route.c
 CAREER_REPLAY_PLANNER = build/career-replay-planner
@@ -24,6 +24,7 @@ $(ROM): src/port_ui.c src/port_ui.h
 $(ROM): src/trade_render.c src/trade_render.h
 $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
 $(ROM): src/recovery.c src/recovery.h
+$(ROM): src/campaign.c src/campaign.h src/campaign_rules.h src/campaign_ui.c src/campaign_ui.h
 test:
 	mkdir -p build
 	$(CC) $(CFLAGS) src/original_market.c tests/test_original_market.c -o build/test_original_market
@@ -64,6 +65,8 @@ test:
 	./build/test_state_stress
 	$(CC) $(CFLAGS) $(PROFILE_SOURCES) tests/test_service_save.c -o build/test_service_save
 	./build/test_service_save
+	$(CC) $(CFLAGS) $(GAME_SOURCES) tests/test_campaign.c -o build/test_campaign
+	./build/test_campaign
 reference-check:
 	python3 scripts/verify_upstream_tables.py original/spacetrader
 $(CAREER_REPLAY_PLANNER): $(PROFILE_SOURCES) $(CAREER_ROUTE_SOURCES) tests/emulator_career_planner.c tests/career_route.h $(wildcard src/*.h)

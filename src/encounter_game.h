@@ -1,6 +1,5 @@
 /* Controller-independent bridge between 120-system travel and original encounter
  * generation/session rules. GPL-2.0-or-later; original rules (C) Pieter Spronck.
- * Other special/quest encounters remain unimplemented.
  */
 #ifndef STARPORT_ENCOUNTER_GAME_H
 #define STARPORT_ENCOUNTER_GAME_H
@@ -20,6 +19,7 @@
 #define ST_ENC_OUTCOME_SALVAGED 11u
 #define ST_ENC_OUTCOME_BOARDED 12u
 #define ST_ENC_OUTCOME_RESCUED 13u
+#define ST_ENC_OUTCOME_BEACON 14u
 #define ST_ENC_ACTION_INSPECT 3u
 #define ST_ENC_ACTION_BRIBE 4u
 #define ST_ENC_ACTION_SURRENDER 5u
@@ -27,6 +27,7 @@
 #define ST_ENC_ACTION_SELL 7u
 #define ST_ENC_ACTION_SALVAGE 8u
 #define ST_ENC_ACTION_BOARD 9u
+#define ST_ENC_ACTION_RECOVER 10u
 #ifdef __SDCC
 #define ST_ENC_GAME_BANKED __banked
 #else

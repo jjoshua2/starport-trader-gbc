@@ -82,6 +82,28 @@ static void test_trade_and_retire(void){
     printf("PASS: earned at least 500,000 credits through %u trading voyages and retired\n",voyage);
 }
 
+static void test_habitat_deed(void){
+    int32_t worth;
+    memset(ram,0,sizeof(ram));
+    st_scores_clear(&scores);
+    assert(st_game_new(&game,83837UL,2u));
+    game.credits=ST_HABITAT_COST-1u;
+    assert(!st_career_buy_habitat(&game,&scores));
+    game.debt=1u;
+    game.credits=ST_HABITAT_COST;
+    assert(!st_career_buy_habitat(&game,&scores));
+    assert(game.credits==ST_HABITAT_COST && !game.game_over && !scores.entries[0].name[0]);
+    game.debt=0u;
+    worth=st_career_worth(&game);
+    assert(st_career_buy_habitat(&game,&scores));
+    assert(!game.credits && game.game_over==ST_CAREER_CHARTERED);
+    assert(st_career_worth(&game)==worth && scores.entries[0].ending==ST_SCORE_MOON);
+    assert(!st_career_buy_habitat(&game,&scores) && !scores.entries[1].name[0]);
+    st_save_store_profile_slots(ram,&game,&scores);
+    assert(st_save_load_slots(&restored,ram) && restored.game_over==ST_CAREER_CHARTERED);
+    assert(st_save_load_scores_slots(&rankings,ram) && rankings.entries[0].worth==worth);
+}
+
 int main(void){
     int32_t estate,points;
     assert(!st_save_has_slots(ram));
@@ -159,6 +181,7 @@ int main(void){
     assert(!scores.entries[0].name[0] && !scores.entries[1].name[0]);
     test_preview_charter();
     test_trade_and_retire();
+    test_habitat_deed();
     puts("PASS: retire and record defeats once, preserve preview results, recover interrupted saves");
     return 0;
 }

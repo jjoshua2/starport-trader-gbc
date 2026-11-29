@@ -7,6 +7,7 @@
  */
 #include "game.h"
 #include "bank_rules.h"
+#include "campaign_rules.h"
 #include "crew.h"
 #include "recovery.h"
 #include <string.h>
@@ -78,8 +79,7 @@ uint8_t st_game_effective_skill(const STGame *g,uint8_t skill) ST_GAME_BANKED {
      */
     if(g->difficulty<=1u)++base;
     else if(g->difficulty==4u && base>1u)--base;
-    /* Carry forward the effect of a contract saved by the expanded v7 preview. */
-    if(st_crew_has_role(g,skill))base+=ST_CREW_SKILL_BONUS;
+    base+=st_crew_skill_bonus(g,skill);
     return base>12u+bonus ? 12u+bonus : base;
 }
 uint8_t st_game_new(STGame *g,uint32_t seed,uint8_t difficulty) ST_GAME_BANKED {
@@ -113,6 +113,7 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
      g->weapon[0]=0; /* original starting Gnat has Pulse Laser */
     }
     g->difficulty=difficulty;
+    st_campaign_init(g);
     st_game_quotes(g);
     return 1;
 }
@@ -138,18 +139,31 @@ uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     sys->stock[good]-=qty;
     return ST_TRADE_OK;
 }
+static uint16_t remove_cargo(STGame *g,uint8_t good,uint16_t amount){
+    uint16_t old=g->cargo[good];
+    uint16_t quantity=amount<old ? amount : old;
+    uint16_t remaining=old-quantity;
+    uint32_t basis=g->cost_basis[good];
+    /* Divide first to preserve the proportional basis without overflowing. */
+    g->cost_basis[good]=(basis/old)*remaining+((basis%old)*remaining)/old;
+    g->cargo[good]=remaining;
+    return quantity;
+}
 uint8_t st_game_sell(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
-    uint16_t qty,price,old;
+    uint16_t qty,price;
     if(good>=ST_GOODS || !amount)return ST_TRADE_NONE;
-    price=g->sell_price[good];old=g->cargo[good];
-    if(!price || !old)return ST_TRADE_NONE;
-    qty=amount;
-    if(qty>old)qty=old;
-    g->cost_basis[good]=(g->cost_basis[good]*(old-qty))/old;
-    g->cargo[good]-=qty;
+    price=g->sell_price[good];
+    if(!price || !g->cargo[good])return ST_TRADE_NONE;
+    qty=remove_cargo(g,good,amount);
     g->credits+=(uint32_t)qty*price;
     if(g->credits>ST_MAX_CREDITS)g->credits=ST_MAX_CREDITS;
     /* Original SellCargo does not immediately return goods to local stock. */
+    return ST_TRADE_OK;
+}
+uint8_t st_game_recycle_cargo(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
+    if(!g || g->game_over || g->encounter.active || good>=ST_GOODS ||
+       !amount || !g->cargo[good])return ST_TRADE_NONE;
+    remove_cargo(g,good,amount);
     return ST_TRADE_OK;
 }
 uint8_t st_game_refuel(STGame *g,uint8_t parsecs) ST_GAME_BANKED {
@@ -202,21 +216,22 @@ uint32_t st_game_repay(STGame *g,uint32_t requested) ST_GAME_BANKED {
 uint32_t st_game_next_service_cost(const STGame *g) ST_GAME_BANKED {
     return st_crew_wages(g)+st_recovery_premium(g);
 }
-uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
-    uint8_t wormhole,dist,bank_status,slot;
+static uint8_t travel(STGame *g,uint8_t destination,uint8_t beacon){
+    uint8_t wormhole,dist=0u,bank_status,slot;
     STBank bank;
     uint32_t fee,services;
     uint16_t wages;
     int32_t ship_value;
-    if(g->game_over || destination>=ST_SYSTEMS || destination==g->current)return ST_TRAVEL_INVALID;
-    wormhole=st_is_wormhole_route(&g->galaxy,g->current,destination);
-    dist=st_travel_distance(&g->galaxy.systems[g->current],
-                              &g->galaxy.systems[destination]);
-    if(!wormhole){
+    if(!g || g->game_over || destination>=ST_SYSTEMS || destination==g->current)
+        return ST_TRAVEL_INVALID;
+    wormhole=!beacon && st_is_wormhole_route(&g->galaxy,g->current,destination);
+    if(!wormhole && !beacon){
+        dist=st_travel_distance(&g->galaxy.systems[g->current],
+                                &g->galaxy.systems[destination]);
         if(dist>st_game_fuel_tanks(g))return ST_TRAVEL_TOO_FAR;
         if(dist>g->fuel)return ST_TRAVEL_NO_FUEL;
     }
-    fee=wormhole?(uint32_t)st_game_fuel_cost(g)*25u:0u;
+    fee=beacon ? ST_BEACON_FEE : (wormhole ? (uint32_t)st_game_fuel_cost(g)*25u : 0u);
     /* Atomic preflight: failed travel must not change credits/fuel/debt. */
     bank=bank_snapshot(g);
     wages=st_crew_wages(g);
@@ -229,7 +244,9 @@ uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
     g->services.no_claim=bank.no_claim;
     if(services>UINT32_MAX-g->services.fees_paid)g->services.fees_paid=UINT32_MAX;
     else g->services.fees_paid+=services;
-    if(!wormhole)g->fuel-=dist;
+    g->fuel-=dist;
+    g->beacon_arrival=beacon;
+    if(beacon)g->tracked_system=0u;
     g->galaxy.systems[g->current].countdown=(uint8_t)(3u+g->difficulty);
     ++g->days;
     if((g->police_score>0 && g->police_score<INT16_MAX && g->days%3u==0u) ||
@@ -245,4 +262,21 @@ uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
     st_game_quotes(g);
     st_game_begin_encounter_route(g);
     return ST_TRADE_OK;
+}
+uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
+    return travel(g,destination,0u);
+}
+uint8_t st_game_beacon_destination(const STGame *g) ST_GAME_BANKED {
+    if(!g || !g->tracked_system || g->tracked_system>ST_SYSTEMS)return ST_SYSTEMS;
+    return (uint8_t)(g->tracked_system-1u);
+}
+uint8_t st_game_track_port(STGame *g) ST_GAME_BANKED {
+    if(!g || g->game_over || g->encounter.active || g->current>=ST_SYSTEMS ||
+       g->tracked_system==g->current+1u)return 0u;
+    g->tracked_system=(uint8_t)(g->current+1u);
+    return 1u;
+}
+uint8_t st_game_beacon_jump(STGame *g) ST_GAME_BANKED {
+    if(!g || g->encounter.active)return ST_TRAVEL_INVALID;
+    return travel(g,st_game_beacon_destination(g),1u);
 }

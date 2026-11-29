@@ -14,6 +14,8 @@
 #include "game.h"
 #include "recovery.h"
 #include "career.h"
+#include "campaign_rules.h"
+#include "campaign_ui.h"
 #include "crew.h"
 #include "main_game.h"
 #include "audio.h"
@@ -27,6 +29,9 @@
 
 enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP, PAGE_ENCOUNTER, PAGE_ENDING, PAGE_BANK, PAGE_CAREER, PAGE_RETIRE, PAGE_RANKINGS, PAGE_RESTART, PAGE_COVERAGE };
 enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW };
+enum { PAGE_SERVICES = 33, PAGE_CONTRACTS, PAGE_NEWS };
+enum { PAGE_BEACON = 36, PAGE_HABITAT };
+enum { PAGE_CARGO_RECYCLE = 40, PAGE_RECYCLE_QUANTITY };
 static STGame game;
 static STHighScores scores;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1,last_keys=0;
@@ -48,19 +53,22 @@ static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u;
 static const char *const enc_action_names[]={
     "PASS","FLEE","ATTACK","ALLOW INSPECTION","OFFER BRIBE","SURRENDER CARGO","BUY CARGO","SELL CARGO",
-    "SALVAGE HOLD","BOARD FOR CARGO"
+    "SALVAGE HOLD","BOARD FOR CARGO","RECOVER RECORDER"
 };
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
+static uint8_t beacon_feedback=ST_TRADE_NONE;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
 static uint8_t ship_menu=0,chosen_ship=2,gear_category=0,gear_item=0,gear_slot=0,ship_feedback=255;
 static uint8_t crew_role;
+static uint8_t service_selection,contract_selection,contract_feedback;
+static uint8_t cargo_good,cargo_return_page;
 static const char *const menu_names[]={"MARKET","GALAXY MAP","SHIPYARD","BANK","CAREER"};
 static const uint8_t menu_pages[]={PAGE_MARKET,PAGE_MAP,PAGE_SHIP,PAGE_BANK,PAGE_CAREER};
 #define HUB_ITEMS ((uint8_t)(sizeof(menu_pages)/sizeof(menu_pages[0])))
 static const char *const ship_actions[]={"FILL FUEL","REPAIR HULL","BUY SHIP","BUY EQUIPMENT","SELL EQUIPMENT","CREW"};
 #define SHIP_ITEMS ((uint8_t)(sizeof(ship_actions)/sizeof(ship_actions[0])))
 static uint8_t ship_item_count(void){
-    return game.services.crew_roles ? SHIP_ITEMS : SHIP_ITEMS-1u;
+    return st_crew_capacity(game.ship_type) ? SHIP_ITEMS : SHIP_ITEMS-1u;
 }
 static const char *const gear_categories[3]={"LASERS","SHIELDS","GADGETS"};
 static const char *const gadget_effects[ST_GADGETS]={
@@ -157,6 +165,24 @@ static uint8_t max_trade_quantity(void){
     }
     return (uint8_t)(n>75u?75u:n);
 }
+static uint8_t max_recycle_quantity(void){
+    uint16_t held=game.cargo[cargo_good];
+    return (uint8_t)(held>75u ? 75u : held);
+}
+static void open_cargo_recycle(uint8_t return_page){
+    for(cargo_good=0u;cargo_good<ST_GOODS;cargo_good++){
+        if(game.cargo[cargo_good])break;
+    }
+    if(cargo_good==ST_GOODS)cargo_good=0u;
+    cargo_return_page=return_page;
+    page=PAGE_CARGO_RECYCLE;
+}
+static void adjust_quantity(uint8_t key,uint8_t limit){
+    if(key & J_UP && quantity<limit)quantity++;
+    if(key & J_DOWN && quantity>1u)quantity--;
+    if(key & J_RIGHT)quantity=(uint8_t)(quantity+5u>limit ? limit : quantity+5u);
+    if(key & J_LEFT)quantity=quantity>5u ? (uint8_t)(quantity-5u) : 1u;
+}
 static void header(void){
     gotoxy(0,0);printf("STARPORT TRADER");
     gotoxy(0,1);printf("%s",st_system_names[game.current]);
@@ -196,6 +222,11 @@ static uint8_t encounter_good(uint8_t action,uint8_t direction,uint8_t next);
 static uint8_t encounter_options(uint8_t actions[4]){
     const STEncounterState *e=&game.encounter;
     uint8_t offer;
+    if(e->kind==ST_ENC_DISTRESS){
+        actions[0]=ST_ENC_ACTION_RECOVER;
+        actions[1]=ST_ENC_ACTION_IGNORE;
+        return 2u;
+    }
     if(e->session.phase==ST_ENC_WON){
         actions[0]=ST_ENC_ACTION_IGNORE;
         actions[1]=ST_ENC_ACTION_SALVAGE;
@@ -249,6 +280,7 @@ static const char *encounter_notice(void){
     case ST_ENC_OUTCOME_SALVAGED:return "Cargo recovered";
     case ST_ENC_OUTCOME_RESCUED:return "Escape pod recovered";
     case ST_ENC_OUTCOME_BOARDED:return "Boarding complete";
+    case ST_ENC_OUTCOME_BEACON:return "Recorder recovered";
     case ST_ENC_OUTCOME_ESCAPED:return "Escaped";
     case ST_ENC_OUTCOME_WON:return "Opponent defeated";
     default:return 0;
@@ -311,6 +343,11 @@ static void draw(void){
     }
     header();
     if(page==PAGE_PORT_REPORT){st_draw_port_report(&game);return;}
+    if(page==PAGE_SERVICES){st_draw_services(service_selection);return;}
+    if(page==PAGE_CONTRACTS){st_draw_contracts(&game,contract_selection,contract_feedback);return;}
+    if(page==PAGE_NEWS){st_draw_port_news(&game);return;}
+    if(page==PAGE_BEACON){st_draw_beacon(&game,beacon_feedback);return;}
+    if(page==PAGE_HABITAT){st_draw_habitat(&game);return;}
     if(page==PAGE_ENCOUNTER){
         const STEncounterSession *enc=&game.encounter.session;
         const char *notice=encounter_notice();
@@ -322,17 +359,25 @@ static void draw(void){
         action=actions[enc_choice];
         gotoxy(0,3);printf("SPACE ENCOUNTER");
         gotoxy(0,4);
-        if(game.encounter.kind==ST_ENC_PIRATE)printf("PIRATE SHIP");
+        if(game.encounter.kind==ST_ENC_DISTRESS)printf("DISTRESS BEACON");
+        else if(game.encounter.kind==ST_ENC_CORSAIR)printf("RUST CORSAIR");
+        else if(game.encounter.kind==ST_ENC_PIRATE)printf("PIRATE SHIP");
         else if(game.encounter.kind==ST_ENC_POLICE)printf("POLICE PATROL");
         else printf("TRADING VESSEL");
         gotoxy(0,5);
-        for(i=0;i<11u && st_shiptypes[enc->opponent.ship.ship_type].name[i];++i)
+        if(game.encounter.kind==ST_ENC_DISTRESS)printf("MORNING TERN");
+        else for(i=0;i<11u && st_shiptypes[enc->opponent.ship.ship_type].name[i];++i)
             putchar(st_shiptypes[enc->opponent.ship.ship_type].name[i]);
         gotoxy(0,7);printf("Your hull: %u",(unsigned)game.hull);
-        gotoxy(0,8);printf("Enemy hull: %u",(unsigned)enc->opponent.ship.hull);
-        gotoxy(0,9);printf("Battle round: %u",(unsigned)enc->rounds);
+        if(game.encounter.kind==ST_ENC_DISTRESS){
+            gotoxy(0,9);printf("No crew on board");
+        }else{
+            gotoxy(0,8);printf("Enemy hull: %u",(unsigned)enc->opponent.ship.hull);
+            gotoxy(0,9);printf("Battle round: %u",(unsigned)enc->rounds);
+        }
         gotoxy(0,11);
-        if(action==ST_ENC_ACTION_BUY || action==ST_ENC_ACTION_SELL){
+        if(game.encounter.kind==ST_ENC_DISTRESS)printf("Recorder located");
+        else if(action==ST_ENC_ACTION_BUY || action==ST_ENC_ACTION_SELL){
             if(encounter_good(action,1u,0u)){
                 printf("%s < >",st_goods[enc_good].name);
                 gotoxy(0,10);printf("%u cr / unit",(unsigned)st_game_encounter_quote(&game,action,enc_good));
@@ -351,7 +396,8 @@ static void draw(void){
         for(i=0;i<count;i++){
             gotoxy(0,(uint8_t)(13u+i));printf("%c %s",i==enc_choice?'>':' ',enc_action_names[actions[i]]);
         }
-        gotoxy(0,17);printf("%s",enc->phase==ST_ENC_WON ? "A OK B PASS ST SAVE" : "A OK B FLEE ST SAVE");
+        gotoxy(0,17);printf("%s",enc->phase==ST_ENC_WON || game.encounter.kind==ST_ENC_DISTRESS ?
+                          "A OK B PASS ST SAVE" : "A OK B FLEE ST SAVE");
         return;
     }
     if(page==PAGE_ENDING){
@@ -377,6 +423,7 @@ static void draw(void){
         gotoxy(0,11);printf("Reputation: %u",(unsigned)game.reputation);
         if(page==PAGE_RETIRE){gotoxy(0,13);printf("End this career?");}
         gotoxy(0,15);printf("%s",page==PAGE_RETIRE ? "A: END CAREER" : "A: RETIRE");
+        if(page==PAGE_CAREER){gotoxy(0,16);printf("RIGHT: HABITAT");}
         gotoxy(0,17);printf("B: BACK");
         return;
     }
@@ -455,6 +502,9 @@ static void draw(void){
         gotoxy(0,14);printf("UP/DN +/-1");
         gotoxy(0,15);printf("LEFT/RIGHT +/-5");
         gotoxy(0,17);printf("A: OK  B: Cancel");
+    }else if(page==PAGE_CARGO_RECYCLE || page==PAGE_RECYCLE_QUANTITY){
+        st_draw_cargo_recycle(&game,cargo_good,page==PAGE_RECYCLE_QUANTITY ? quantity : 0u,
+                              max_recycle_quantity());
     }else if(page==PAGE_MAP){
         st_draw_galaxy_map(&game,target);
     }else if(page==PAGE_WARP){
@@ -495,18 +545,7 @@ static void draw(void){
         feedback_line();
         gotoxy(0,17);printf("A SELECT  B BACK");
     }else if(page==PAGE_CREW){
-        gotoxy(0,3);printf("CREW CONTRACTS");
-        gotoxy(0,5);printf("Berths: %u/%u",(unsigned)st_crew_count(&game),
-                          (unsigned)st_crew_capacity(game.ship_type));
-        gotoxy(0,6);printf("Wages: %u cr/warp",(unsigned)st_crew_wages(&game));
-        for(i=0;i<ST_CREW_ROLES;i++){
-            gotoxy(0,(uint8_t)(8u+i));printf("%c%s",i==crew_role?'>':' ',skill_names[i]);
-            gotoxy(11,(uint8_t)(8u+i));
-            if(st_crew_has_role(&game,i))printf("ABOARD");
-        }
-        gotoxy(0,13);printf("Current skill: %u",(unsigned)st_game_effective_skill(&game,crew_role));
-        feedback_line();
-        gotoxy(0,17);printf("%s",st_crew_has_role(&game,crew_role) ? "A DISMISS  B BACK" : "B BACK");
+        st_draw_crew(&game,crew_role,ship_feedback);
     }else if(page==PAGE_SHIP_LIST || page==PAGE_SHIP_CONFIRM){
         const STShipType *ship=&st_shiptypes[chosen_ship];
         int32_t delta=st_game_ship_delta(&game,chosen_ship);
@@ -564,6 +603,14 @@ static void draw(void){
         else printf("LR: TYPE UP/DN: SLOT");
         gotoxy(0,17);printf("A: OK   B: BACK");
     }
+}
+static void finish_warp(void){
+    page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
+    enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;good=0u;
+    st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
+    drawn_encounter_round=0u;
+    st_audio_play(ST_AUDIO_WARP);
+    arrival_frames=st_cinematic_reduced_motion() ? 0u : ST_CINEMATIC_DURATION;
 }
 static void start_new(void){
     st_cinematic_clear();
@@ -655,11 +702,13 @@ static void press(uint8_t key){
         }
         return;
     }
-    if(page==PAGE_CAREER || page==PAGE_RETIRE){
+    if(page==PAGE_CAREER || page==PAGE_RETIRE || page==PAGE_HABITAT){
         if(key & J_B)page=page==PAGE_CAREER ? PAGE_HUB : PAGE_CAREER;
+        else if(page==PAGE_CAREER && (key & J_RIGHT))page=PAGE_HABITAT;
         else if(key & J_A){
             if(page==PAGE_CAREER)page=PAGE_RETIRE;
-            else if(st_career_finish(&game,&scores,ST_CAREER_RETIRED)){
+            else if(page==PAGE_HABITAT ? st_career_buy_habitat(&game,&scores) :
+                    st_career_finish(&game,&scores,ST_CAREER_RETIRED)){
                 st_sram_save_profile(&game,&scores);
                 saved_game_status=ST_SAVE_RESULT;
                 page=PAGE_ENDING;
@@ -682,8 +731,9 @@ static void press(uint8_t key){
         act=actions[enc_choice];
         if((act==ST_ENC_ACTION_BUY || act==ST_ENC_ACTION_SELL) && (key & (J_LEFT|J_RIGHT)))
             (void)encounter_good(act,(key & J_RIGHT)!=0u,1u);
-        if(key & (J_A|J_B|J_SELECT)){
-            if(key & J_B)act=game.encounter.session.phase==ST_ENC_WON ? ST_ENC_ACTION_IGNORE : ST_ENC_ACTION_FLEE;
+        if((key & (J_A|J_B)) || ((key & J_SELECT) && game.encounter.kind!=ST_ENC_DISTRESS)){
+            if(key & J_B)act=game.encounter.session.phase==ST_ENC_WON || game.encounter.kind==ST_ENC_DISTRESS ?
+                            ST_ENC_ACTION_IGNORE : ST_ENC_ACTION_FLEE;
             else if(key & J_SELECT)act=ST_ENC_ACTION_ATTACK;
             if(act==ST_ENC_ACTION_BUY || act==ST_ENC_ACTION_SELL){
                 enc_feedback=st_game_encounter_trade(&game,act,enc_good);
@@ -721,6 +771,43 @@ static void press(uint8_t key){
         }else if(key & J_SELECT)page=PAGE_PORT_REPORT;
     }else if(page==PAGE_PORT_REPORT){
         if(key & J_B)page=PAGE_HUB;
+        else if(key & J_A){service_selection=0u;page=PAGE_SERVICES;}
+    }else if(page==PAGE_SERVICES){
+        if(key & J_B)page=PAGE_PORT_REPORT;
+        else if(key & J_UP)service_selection=service_selection ? service_selection-1u : ST_SERVICE_COUNT-1u;
+        else if(key & J_DOWN)service_selection=(uint8_t)((service_selection+1u)%ST_SERVICE_COUNT);
+        else if(key & J_A){
+            if(service_selection==ST_SERVICE_CONTRACTS){
+                contract_selection=0u;contract_feedback=ST_TRADE_NONE;page=PAGE_CONTRACTS;
+            }else if(service_selection==ST_SERVICE_NEWS)page=PAGE_NEWS;
+            else if(service_selection==ST_SERVICE_CARGO)open_cargo_recycle(PAGE_SERVICES);
+            else if(service_selection==ST_SERVICE_BEACON){beacon_feedback=ST_TRADE_NONE;page=PAGE_BEACON;}
+        }
+    }else if(page==PAGE_CONTRACTS){
+        if(key & J_B)page=PAGE_SERVICES;
+        else if(key & (J_UP|J_DOWN)){
+            if(key & J_UP)contract_selection=contract_selection ? contract_selection-1u : ST_CAMPAIGN_CONTRACTS-1u;
+            else contract_selection=(uint8_t)((contract_selection+1u)%ST_CAMPAIGN_CONTRACTS);
+            contract_feedback=ST_TRADE_NONE;
+        }else if(key & J_A){
+            uint8_t contact=ST_ENC_NONE;
+            if(contract_selection!=ST_CAMPAIGN_SURVEY &&
+               game.campaign.phases[contract_selection]==ST_CAMPAIGN_ACTIVE &&
+               st_campaign_world(&game,contract_selection)==game.current)
+                contact=st_campaign_orbital_contact(&game);
+            if(contact!=ST_ENC_NONE && st_game_encounter_special(&game,contact)){
+                enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
+                drawn_encounter_round=0u;
+                page=PAGE_ENCOUNTER;
+                contract_feedback=ST_TRADE_OK;
+            }else contract_feedback=st_campaign_advance(&game,contract_selection);
+            if(contract_feedback==ST_TRADE_OK){
+                st_sram_save(&game);
+                saved_game_status=ST_SAVE_ACTIVE;
+            }
+        }
+    }else if(page==PAGE_NEWS){
+        if(key & J_B)page=PAGE_SERVICES;
     }else if(page==PAGE_BANK){
         if(key & J_B)page=PAGE_HUB;
         else if(key & J_RIGHT){coverage_feedback=ST_TRADE_NONE;page=PAGE_COVERAGE;}
@@ -757,10 +844,21 @@ static void press(uint8_t key){
            }
            page=PAGE_MARKET;
         }
-        if(key & J_UP && quantity<limit)quantity++;
-        if(key & J_DOWN && quantity>1)quantity--;
-        if(key & J_RIGHT)quantity=(uint8_t)(quantity+5u>limit?limit:quantity+5u);
-        if(key & J_LEFT)quantity=quantity>5u?(uint8_t)(quantity-5u):1;
+        adjust_quantity(key,limit);
+    }else if(page==PAGE_CARGO_RECYCLE){
+        if(key & J_B)page=cargo_return_page;
+        else if(key & J_A){
+            if(max_recycle_quantity()){quantity=1u;page=PAGE_RECYCLE_QUANTITY;}
+        }else if(key & J_UP)cargo_good=cargo_good ? cargo_good-1u : ST_GOODS-1u;
+        else if(key & J_DOWN)cargo_good=(uint8_t)((cargo_good+1u)%ST_GOODS);
+    }else if(page==PAGE_RECYCLE_QUANTITY){
+        if(key & J_B)page=PAGE_CARGO_RECYCLE;
+        else if(key & J_A){
+            if(st_game_recycle_cargo(&game,cargo_good,quantity)==ST_TRADE_OK){
+                st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
+            }
+            page=PAGE_CARGO_RECYCLE;
+        }else adjust_quantity(key,max_recycle_quantity());
     }else if(page==PAGE_MAP){
         if(key & J_UP)choose_target(0);
         if(key & J_DOWN)choose_target(1);
@@ -772,16 +870,21 @@ static void press(uint8_t key){
         if(key & J_B)page=PAGE_MAP;
         if(key & J_A){
             uint8_t rc=st_game_travel(&game,target);
-            if(rc==ST_TRADE_OK){
-                page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
-                enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;good=0;
-                st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
-                drawn_encounter_round=0;
-                st_audio_play(ST_AUDIO_WARP);
-                arrival_frames=st_cinematic_reduced_motion() ? 0u : ST_CINEMATIC_DURATION;
-            }
+            if(rc==ST_TRADE_OK)finish_warp();
             else if(rc==ST_TRAVEL_DEBT_LIMIT || rc==ST_TRAVEL_NO_FUNDS){warp_error=rc;page=PAGE_WARP;}
             else page=PAGE_MAP; /* failed travel leaves all state intact */
+        }
+    }else if(page==PAGE_BEACON){
+        uint8_t destination=st_game_beacon_destination(&game);
+        if(key & J_B){beacon_feedback=ST_TRADE_NONE;page=PAGE_SERVICES;}
+        else if((key & J_SELECT) || ((key & J_A) && destination>=ST_SYSTEMS)){
+            if(st_game_track_port(&game)){
+                beacon_feedback=ST_TRADE_NONE;
+                st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
+            }
+        }else if((key & J_A) && destination!=game.current){
+            beacon_feedback=st_game_beacon_jump(&game);
+            if(beacon_feedback==ST_TRADE_OK)finish_warp();
         }
     }else if(page==PAGE_SHIP){
         if(key & J_UP)ship_menu=ship_menu?ship_menu-1u:ship_item_count()-1u;
@@ -797,6 +900,10 @@ static void press(uint8_t key){
             else{
                 for(crew_role=0u;crew_role<ST_CREW_ROLES;crew_role++)
                     if(st_crew_has_role(&game,crew_role))break;
+                if(crew_role==ST_CREW_ROLES){
+                    for(crew_role=0u;crew_role<ST_CREW_ROLES;crew_role++)
+                        if(st_crew_candidate_at_port(&game,crew_role))break;
+                }
                 if(crew_role<ST_CREW_ROLES)page=PAGE_CREW;
             }
             if(ship_feedback==ST_TRADE_OK){st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;}
@@ -807,10 +914,10 @@ static void press(uint8_t key){
         if(key & J_DOWN)crew_role=(uint8_t)((crew_role+1u)%ST_CREW_ROLES);
         if(key & J_B){page=PAGE_SHIP;ship_feedback=255;}
         else if(key & J_A){
-            ship_feedback=st_crew_dismiss(&game,crew_role);
+            if(st_crew_has_role(&game,crew_role))ship_feedback=st_crew_dismiss(&game,crew_role);
+            else if(st_crew_candidate_at_port(&game,crew_role))ship_feedback=st_crew_hire(&game,crew_role);
             if(ship_feedback==ST_TRADE_OK){
                 st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
-                if(!game.services.crew_roles){ship_menu=0u;page=PAGE_SHIP;}
             }
         }
     }else if(page==PAGE_SHIP_LIST){

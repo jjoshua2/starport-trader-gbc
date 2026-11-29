@@ -182,7 +182,10 @@ static void check_transaction(uint32_t result){
         require(game.credits+result==before.credits && game.debt+result==before.debt,
                 "repayment did not update cash and debt equally");
     }else if(current.action==HIRE){
-        require(0,"hiring created a new preview contract");
+        require(st_crew_count(&game)==st_crew_count(&before)+1u &&
+                st_crew_has_role(&game,current.item),"hiring did not occupy a berth");
+        require(game.credits==before.credits && st_crew_wages(&game)>st_crew_wages(&before),
+                "hiring did not add a warp wage without changing cash");
     }else if(current.action==DISMISS){
         require(st_crew_count(&game)+1u==st_crew_count(&before),"dismissing did not free a berth");
     }else if(current.action==POD){

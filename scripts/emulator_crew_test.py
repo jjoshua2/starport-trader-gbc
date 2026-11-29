@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify ship sprites and dismissal of a contract loaded from a v7 preview save."""
+"""Verify ship sprites, named crew hiring, and reserve crew dismissal."""
 from pathlib import Path
 import shutil
 import subprocess
@@ -61,6 +61,32 @@ def assert_no_crew_menu(emulator):
     assert not any(row.lstrip(">") == "CREW" for row in rows), rows
 
 
+def recruit_named_crew(emulator):
+    select_shipyard(emulator, "CREW")
+    rows = screen_lines(emulator)
+    assert "Berths: 0/1" in rows and "Wages: 0 cr/warp" in rows, rows
+    name = rows[12]
+    wages_and_bonuses = {
+        "Sable Osei": (32, 3),
+        "Niko Vale": (42, 4),
+        "Mara Quill": (25, 2),
+        "Tess Hadi": (30, 3),
+    }
+    assert name in wages_and_bonuses and "A HIRE    B BACK" in rows, rows
+    wage, bonus = wages_and_bonuses[name]
+    assert f"+{bonus} skill, {wage} cr/warp" in rows, rows
+    press(emulator, "a", settle=450)
+    assert_hired(emulator, name, wage, bonus)
+    return name, wage, bonus
+
+
+def assert_hired(emulator, name, wage, bonus):
+    rows = screen_lines(emulator)
+    assert "Berths: 1/1" in rows and f"Wages: {wage} cr/warp" in rows, rows
+    assert name in rows and f"Current skill: {5 + bonus}" in rows, rows
+    assert "A DISMISS  B BACK" in rows, rows
+
+
 def verify_flight_sprite(emulator, out):
     hull = next(model for model in HULLS if model.name == "Bumblebee")
     expected = bytes(byte for tile in tile_rows(flight_sprite(hull)) for byte in tile)
@@ -99,7 +125,18 @@ def main(build_rom, planner):
         press(emulator, "a")
         press(emulator, "a", settle=500)
         assert "Bumblebee SHIPYARD" in screen_lines(emulator)
-        assert_no_crew_menu(emulator)
+        hired = recruit_named_crew(emulator)
+        emulator.screen.image.save(out / "named-crew-contract.png")
+        emulator.stop()
+
+        emulator = boot(rom)
+        press(emulator, "a", settle=900)
+        open_hub_option(emulator, "SHIPYARD")
+        select_shipyard(emulator, "CREW")
+        assert_hired(emulator, *hired)
+        press(emulator, "a", settle=450)
+        assert "Berths: 0/1" in screen_lines(emulator), screen_lines(emulator)
+        press(emulator, "b")
         verify_flight_sprite(emulator, out)
         emulator.stop()
 
@@ -117,26 +154,27 @@ def main(build_rom, planner):
         rows = screen_lines(emulator)
         assert "Berths: 1/1" in rows and "Wages: 24 cr/warp" in rows, rows
         assert ">PILOT     ABOARD" in rows and "Current skill: 7" in rows, rows
+        assert "Reserve contract" in rows, rows
         assert "A DISMISS  B BACK" in rows, rows
         emulator.screen.image.save(out / "legacy-crew-contract.png")
         press(emulator, "down")
-        vacant_role = screen_lines(emulator)
-        assert vacant_role[17] == "B BACK", vacant_role
         press(emulator, "a")
-        assert screen_lines(emulator) == vacant_role, "A on a vacant role must do nothing"
+        assert "NO FREE BERTH" in screen_lines(emulator), screen_lines(emulator)
         press(emulator, "up")
         press(emulator, "a", settle=450)
-        assert_no_crew_menu(emulator)
+        assert "Berths: 0/1" in screen_lines(emulator), screen_lines(emulator)
+        press(emulator, "b")
         assert cash_line in screen_lines(emulator)
         emulator.stop()
 
         emulator = boot(rom)
         press(emulator, "a", settle=900)
         open_hub_option(emulator, "SHIPYARD")
-        assert_no_crew_menu(emulator)
         assert cash_line in screen_lines(emulator)
+        select_shipyard(emulator, "CREW")
+        assert "Berths: 0/1" in screen_lines(emulator), screen_lines(emulator)
         emulator.stop()
-    print("PASS: purchased ship sprites, preview crew restoration and persistent dismissal")
+    print("PASS: purchased sprites, named crew after restart and persistent reserve dismissal")
 
 
 if __name__ == "__main__":

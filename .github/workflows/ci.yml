@@ -1,7 +1,7 @@
 name: Build & test Starport Trader
 on:
   push:
-    branches: [main]
+    branches: [main, preview/campaign]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -91,7 +91,7 @@ jobs:
         run: make test-career-replay
       - name: Verify Game Boy sound and title mute in emulator
         run: python scripts/emulator_audio_test.py build/starport-trader-preview.gbc
-      - name: Verify purchased ship sprites and legacy crew dismissal
+      - name: Verify ship sprites, crew recruitment and dismissal
         timeout-minutes: 3
         run: python scripts/emulator_crew_test.py build/starport-trader-preview.gbc build/career-replay-planner
       - name: Verify escape pod and insurance persistence in emulator
@@ -100,6 +100,14 @@ jobs:
         run: python scripts/emulator_port_test.py build/starport-trader-preview.gbc
       - name: Verify market quotes and Navigator instruments in emulator
         run: python scripts/emulator_market_map_test.py build/starport-trader-preview.gbc build/career-replay-planner
+      - name: Verify port cargo recycling and battery save
+        run: python scripts/emulator_cargo_recycle_test.py build/starport-trader-preview.gbc
+      - name: Play the survey contract and restore campaign progress
+        timeout-minutes: 4
+        run: python scripts/emulator_campaign_test.py build/starport-trader-preview.gbc
+      - name: Replay a return beacon jump and an earned habitat deed
+        timeout-minutes: 4
+        run: python scripts/emulator_navend_test.py build/starport-trader-preview.gbc build/career-replay-planner
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,4 +1,5 @@
-/* Ship operating costs, version 6 migration and interrupted service writes. */
+/* Ship operating costs, v6/v7 migration and interrupted profile writes. */
+#include "campaign_rules.h"
 #include "career.h"
 #include "crew.h"
 #include "recovery.h"
@@ -23,16 +24,19 @@ static uint16_t reference_crc(uint16_t crc,const uint8_t *data,size_t size){
     return crc;
 }
 
-static void convert_first_slot_to_v6(void){
+static void convert_slot_to_legacy(uint8_t index,uint8_t version){
     uint16_t crc;
-    ram[4]=ST_SAVE_RANKINGS_VERSION;
-    crc=reference_crc(0xffffu,ram+4u,8u);
-    crc=reference_crc(crc,ram+ST_SAVE_HEADER_BYTES,ST_SAVE_CORE_BYTES);
-    ram[12]=(uint8_t)crc;
-    ram[13]=(uint8_t)(crc>>8);
-    crc=reference_crc(0xffffu,ram+2u*ST_SAVE_SLOT_BYTES,ST_SAVE_SCORE_BYTES);
-    ram[14]=(uint8_t)crc;
-    ram[15]=(uint8_t)(crc>>8);
+    uint8_t *slot=ram+index*ST_SAVE_SLOT_BYTES;
+    slot[4]=version;
+    crc=reference_crc(0xffffu,slot+4u,8u);
+    crc=reference_crc(crc,slot+ST_SAVE_HEADER_BYTES,ST_SAVE_CORE_BYTES);
+    slot[12]=(uint8_t)crc;
+    slot[13]=(uint8_t)(crc>>8);
+    crc=reference_crc(0xffffu,ram+2u*ST_SAVE_SLOT_BYTES+index*ST_SAVE_SCORE_BYTES,ST_SAVE_SCORE_BYTES);
+    if(version==ST_SAVE_SERVICES_VERSION)
+        crc=reference_crc(crc,ram+ST_SAVE_SERVICES_OFFSET+index*ST_SAVE_SERVICE_BYTES,ST_SAVE_SERVICE_BYTES);
+    slot[14]=(uint8_t)crc;
+    slot[15]=(uint8_t)(crc>>8);
 }
 
 static uint8_t reachable_world(void){
@@ -56,7 +60,7 @@ int main(void){
     st_scores_clear(&scores);
     assert(st_scores_insert(&scores,&prior)==0);
     st_save_store_profile_slots(ram,&game,&scores);
-    convert_first_slot_to_v6();
+    convert_slot_to_legacy(0u,ST_SAVE_RANKINGS_VERSION);
     memset(ram+ST_SAVE_SERVICES_OFFSET,0xff,ST_SAVE_SERVICE_BYTES);
     assert(st_save_load_slots(&restored,ram) && restored.credits==game.credits);
     assert(!restored.services.crew_roles && !restored.services.escape_pod &&
@@ -86,16 +90,32 @@ int main(void){
     assert(game.credits==0u && game.debt==101u);
     assert(game.services.fees_paid==prior_fees+charges && game.services.no_claim==1u);
 
+    game.campaign.phases[ST_CAMPAIGN_SURVEY]=ST_CAMPAIGN_ACTIVE;
+    game.tracked_system=(uint8_t)(game.campaign.home+1u);
+    game.beacon_arrival=1u;
     st_save_store_slots(ram,&game);
     assert(st_save_load_slots(&restored,ram));
     assert(restored.services.crew_roles==game.services.crew_roles &&
            restored.services.escape_pod && restored.services.insurance &&
            restored.services.no_claim==1u && restored.services.fees_paid==prior_fees+charges);
     assert(st_save_load_scores_slots(&rankings,ram) && rankings.entries[0].worth==prior.worth);
+    assert(memcmp(&restored.campaign,&game.campaign,sizeof(game.campaign))==0);
+    assert(restored.tracked_system==game.tracked_system && restored.beacon_arrival==1u);
+
+    /* Damaging only the v8 extension invalidates the full slot. */
+    ram[ST_SAVE_CAMPAIGNS_OFFSET+ST_SAVE_CAMPAIGN_BYTES]^=1u;
+    assert(st_save_load_slots(&restored,ram) && restored.credits==1000u);
+    ram[ST_SAVE_CAMPAIGNS_OFFSET+ST_SAVE_CAMPAIGN_BYTES]^=1u;
+
+    convert_slot_to_legacy(1u,ST_SAVE_SERVICES_VERSION);
+    assert(st_save_load_slots(&restored,ram) && st_campaign_valid(&restored));
+    assert(restored.campaign.home==game.current && restored.campaign.phases[ST_CAMPAIGN_SURVEY]==ST_CAMPAIGN_OFFER);
+    assert(!restored.tracked_system && !restored.beacon_arrival && !restored.services.crew_specialists);
+    assert(restored.services.crew_roles==game.services.crew_roles && restored.services.fees_paid==game.services.fees_paid);
 
     ram[ST_SAVE_SERVICES_OFFSET+ST_SAVE_SERVICE_BYTES]^=1u;
     assert(st_save_load_slots(&restored,ram) && restored.credits==1000u && !restored.services.escape_pod);
     assert(st_save_load_scores_slots(&rankings,ram) && rankings.entries[0].worth==prior.worth);
-    puts("PASS: v6 ranking migration, atomic warp fees, v7 service round-trip and torn service recovery");
+    puts("PASS: v6/v7 migration, atomic warp fees, v8 campaign round-trip and torn profile recovery");
     return 0;
 }

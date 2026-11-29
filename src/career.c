@@ -22,15 +22,8 @@ int32_t st_career_points(const STGame *g) ST_SCORE_BANKED {
 int32_t st_career_entry_points(const STHighScore *entry) ST_SCORE_BANKED {
     return st_score_points(entry->ending,entry->days,entry->worth,entry->difficulty);
 }
-uint8_t st_career_finish(STGame *g,STHighScores *scores,uint8_t ending) ST_SCORE_BANKED {
+static void complete_career(STGame *g,STHighScores *scores,uint8_t ending){
     STHighScore result;
-    if(!g || !scores || g->encounter.active)return 0;
-    if(ending==ST_CAREER_RETIRED){
-        if(g->game_over || !g->hull)return 0;
-    }else if(ending==ST_CAREER_DEFEAT){
-        if(g->game_over!=ST_CAREER_PENDING_DEFEAT)return 0;
-    }else return 0;
-
     g->game_over=ending;
     memset(&result,0,sizeof(result));
     strcpy(result.name,"COMMANDER");
@@ -39,5 +32,21 @@ uint8_t st_career_finish(STGame *g,STHighScores *scores,uint8_t ending) ST_SCORE
     result.days=g->days;
     result.worth=st_career_worth(g);
     (void)st_scores_insert(scores,&result);
+}
+uint8_t st_career_finish(STGame *g,STHighScores *scores,uint8_t ending) ST_SCORE_BANKED {
+    if(!g || !scores || g->encounter.active)return 0;
+    if(ending==ST_CAREER_RETIRED){
+        if(g->game_over || !g->hull)return 0;
+    }else if(ending==ST_CAREER_DEFEAT){
+        if(g->game_over!=ST_CAREER_PENDING_DEFEAT)return 0;
+    }else return 0;
+    complete_career(g,scores,ending);
+    return 1;
+}
+uint8_t st_career_buy_habitat(STGame *g,STHighScores *scores) ST_SCORE_BANKED {
+    if(!g || !scores || g->encounter.active || g->game_over || !g->hull ||
+       g->debt || g->credits<ST_HABITAT_COST)return 0;
+    g->credits-=ST_HABITAT_COST;
+    complete_career(g,scores,ST_CAREER_CHARTERED);
     return 1;
 }

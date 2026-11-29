@@ -4,6 +4,8 @@
 
 Work-in-progress Game Boy Color / ModRetro Chromatic adaptation of Pieter Spronck's Palm OS **Space Trader 1.2.2**.
 
+**Campaign preview.** This branch adds original contracts, new orbital encounters, and more port services. See the [campaign preview guide](docs/CAMPAIGN_PREVIEW.md) for controls and save migration. The status below describes the baseline alpha on `main`.
+
 **Current status.** The 120-system alpha supports trading and travel, ship services, orbital encounters, retirement and defeat. CI builds the GBC ROM with GBDK-2020 v4.6.0, checks the ROM header and bank sizes, runs GCC and Clang tests, verifies existing source-derived tables, and exercises controller input and cartridge saves in PyBoy. The [expanded preview branch](https://github.com/jjoshua2/starport-trader-gbc/tree/preview/expanded-alpha) preserves the earlier crew hiring and settlement charter experiments. [CI runs](https://github.com/jjoshua2/starport-trader-gbc/actions).
 
 **V1 direction:** preserve the 120-system galaxy, original economy, five difficulties, pirates, police, ships, missions, news, combat and endings. Rename only Firearms to Blasters and Narcotics to Alien Crystals; Furs stays. No new goods or market hints until playtesting. Choose Hybrid graphics: Classic markets, Navigator maps, Cinematic spaceports. The Navigator now has an original native 2bpp star chart (not yet full artwork).

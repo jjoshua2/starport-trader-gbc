@@ -9,6 +9,7 @@
 #endif
 
 void st_draw_market_prices(const STGame *game,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED;
+void st_draw_cargo_recycle(const STGame *game,uint8_t selected,uint8_t quantity,uint8_t limit) ST_TRADE_RENDER_BANKED;
 void st_draw_trade_icon(uint8_t commodity) ST_TRADE_RENDER_BANKED;
 void st_trade_render_clear(void) ST_TRADE_RENDER_BANKED;
 #endif

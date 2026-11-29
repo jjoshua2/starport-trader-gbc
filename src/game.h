@@ -6,6 +6,7 @@
 #define STARPORT_GAME_H
 #include "galaxy.h"
 #include "ship_catalog.h"
+#include "campaign.h"
 #ifdef __SDCC
 #define ST_GAME_BANKED __banked
 #else
@@ -30,6 +31,7 @@ typedef struct {
     uint32_t fees_paid; /* Lifetime crew wages and insurance premiums. */
     uint16_t no_claim;
     uint8_t crew_roles,escape_pod,insurance;
+    uint8_t crew_specialists; /* Subset of crew_roles, identifying named hires. */
 } STShipServices;
 
 typedef struct {
@@ -52,6 +54,9 @@ typedef struct {
     uint8_t game_over;
     /* Keep the v5/v6 prefix at the same ABI alignment for migration. */
     STShipServices services;
+    STCampaign campaign;
+    uint8_t tracked_system;
+    uint8_t beacon_arrival;
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u
@@ -62,6 +67,8 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
                               uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer) ST_GAME_BANKED;
 uint8_t st_game_new(STGame *g, uint32_t seed, uint8_t difficulty) ST_GAME_BANKED;
 void st_game_begin_encounter_route(STGame *g) ST_ENC_GAME_BANKED;
+/* Reopen an unresolved campaign contact from its port, without a travel roll. */
+uint8_t st_game_encounter_special(STGame *g,uint8_t kind) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED;
@@ -72,9 +79,15 @@ uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GA
 void st_game_quotes(STGame *g) ST_GAME_BANKED;
 uint8_t st_game_buy(STGame *g, uint8_t good, uint16_t amount) ST_GAME_BANKED;
 uint8_t st_game_sell(STGame *g, uint8_t good, uint16_t amount) ST_GAME_BANKED;
+uint8_t st_game_recycle_cargo(STGame *g, uint8_t good, uint16_t amount) ST_GAME_BANKED;
 uint16_t st_game_hold(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_refuel(STGame *g, uint8_t parsecs) ST_GAME_BANKED;
 uint8_t st_game_travel(STGame *g, uint8_t destination) ST_GAME_BANKED;
+#define ST_BEACON_FEE 750u
+/* No destination is represented by ST_SYSTEMS. */
+uint8_t st_game_beacon_destination(const STGame *g) ST_GAME_BANKED;
+uint8_t st_game_track_port(STGame *g) ST_GAME_BANKED;
+uint8_t st_game_beacon_jump(STGame *g) ST_GAME_BANKED;
 uint32_t st_game_next_service_cost(const STGame *g) ST_GAME_BANKED;
 #define ST_TRAVEL_DEBT_LIMIT 10u
 uint32_t st_game_available_loan(const STGame *g) ST_GAME_BANKED;

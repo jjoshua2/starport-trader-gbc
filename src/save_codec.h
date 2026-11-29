@@ -11,7 +11,8 @@
 #else
 #define ST_SAVE_BANKED
 #endif
-#define ST_SAVE_VERSION 7u
+#define ST_SAVE_VERSION 8u
+#define ST_SAVE_SERVICES_VERSION 7u
 #define ST_SAVE_RANKINGS_VERSION 6u
 #define ST_SAVE_LEGACY_VERSION 5u
 #define ST_SAVE_HEADER_BYTES 16u
@@ -24,7 +25,9 @@
 #define ST_SAVE_SCORE_BYTES (ST_SCORE_HIGHSCORES * ST_SAVE_SCORE_ENTRY_BYTES)
 #define ST_SAVE_SERVICE_BYTES 9u
 #define ST_SAVE_SERVICES_OFFSET (2u*(ST_SAVE_SLOT_BYTES+ST_SAVE_SCORE_BYTES))
-typedef char st_save_two_slots_fit[(ST_SAVE_SERVICES_OFFSET+2u*ST_SAVE_SERVICE_BYTES <= ST_SAVE_RAM_BANK_BYTES) ? 1 : -1];
+#define ST_SAVE_CAMPAIGN_BYTES (4u+2u*ST_CAMPAIGN_CONTRACTS)
+#define ST_SAVE_CAMPAIGNS_OFFSET (ST_SAVE_SERVICES_OFFSET+2u*ST_SAVE_SERVICE_BYTES)
+typedef char st_save_two_slots_fit[(ST_SAVE_CAMPAIGNS_OFFSET+2u*ST_SAVE_CAMPAIGN_BYTES <= ST_SAVE_RAM_BANK_BYTES) ? 1 : -1];
 enum { ST_SAVE_EMPTY, ST_SAVE_ACTIVE, ST_SAVE_RESULT };
 /* Validates the core of any supported format. */
 uint8_t st_save_slot_valid(const volatile uint8_t *slot, uint32_t *sequence) ST_SAVE_BANKED;

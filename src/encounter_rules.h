@@ -22,7 +22,8 @@
 #define ST_ENC_NORMAL 2
 #define ST_ENC_IMPOSSIBLE 4
 enum {
-    ST_ENC_NONE=0, ST_ENC_PIRATE=1, ST_ENC_POLICE=2, ST_ENC_TRADER=3
+    ST_ENC_NONE=0, ST_ENC_PIRATE=1, ST_ENC_POLICE=2, ST_ENC_TRADER=3,
+    ST_ENC_DISTRESS=4, ST_ENC_CORSAIR=5
 };
 typedef uint16_t (*STEncounterRoll)(void *state,uint16_t max_exclusive);
 typedef struct {

@@ -3,13 +3,14 @@
  * GPL-2.0-or-later. Uses source-derived opponent.c + encounter_session.c
  * rather than inventing a duplicate opponent generator.
  *
- * Patrol and cargo interactions are original Starport Trader implementations.
- * Special encounters remain unimplemented.
+ * Patrol, cargo and expedition contacts are original Starport Trader
+ * implementations.
  */
 #ifdef __SDCC
 #pragma bank 1
 #endif
 #include "game.h"
+#include "campaign_rules.h"
 #include "recovery.h"
 #include <string.h>
 #ifdef __SDCC
@@ -43,6 +44,37 @@ static STEncounterShip player_ship(const STGame *g){
         p.shield_strength[i]=g->shield_strength[i];
     }
     return p;
+}
+static void begin_special_contact(STGame *g,uint8_t kind){
+    STEncounterState *e=&g->encounter;
+    STEncounterSession *s=&e->session;
+    STOpponent *opponent=&s->opponent;
+    STEncounterShip *ship=&opponent->ship;
+
+    e->active=1u;
+    e->kind=kind;
+    s->player=player_ship(g);
+    s->difficulty=g->difficulty;
+    s->police_record=g->police_score;
+    s->hostile=kind==ST_ENC_CORSAIR;
+    opponent->kind=kind;
+    memset(opponent->gadget,-1,sizeof(opponent->gadget));
+    memset(ship->weapon,-1,sizeof(ship->weapon));
+    memset(ship->shield,-1,sizeof(ship->shield));
+    if(s->hostile){
+        ship->ship_type=ST_SHIP_MOSQUITO;
+        ship->ship_size=st_shiptypes[ship->ship_type].size;
+        ship->max_hull=st_shiptypes[ship->ship_type].hull_strength;
+        ship->hull=70u;
+        ship->pilot=4u;
+        ship->fighter=4u;
+        ship->engineer=3u;
+        ship->weapon[0]=0;
+    }else{
+        ship->ship_type=ST_SHIP_GNAT;
+        ship->ship_size=st_shiptypes[ship->ship_type].size;
+        ship->max_hull=st_shiptypes[ship->ship_type].hull_strength;
+    }
 }
 static void sync_player(STGame *g){
     uint8_t i;
@@ -283,9 +315,18 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
     return 0u;
 }
 void st_game_begin_encounter_route(STGame *g) ST_ENC_GAME_BANKED {
+    uint8_t special;
     memset(&g->encounter,0,sizeof(g->encounter));
     g->encounter.ticks_left=ST_ROUTE_ROLLS;
-    (void)st_game_encounter_next(g);
+    special=st_campaign_orbital_contact(g);
+    if(special!=ST_ENC_NONE)begin_special_contact(g,special);
+    else (void)st_game_encounter_next(g);
+}
+uint8_t st_game_encounter_special(STGame *g,uint8_t kind) ST_ENC_GAME_BANKED {
+    if(!g || kind==ST_ENC_NONE || kind!=st_campaign_orbital_contact(g))return 0u;
+    memset(&g->encounter,0,sizeof(g->encounter));
+    begin_special_contact(g,kind);
+    return 1u;
 }
 uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     uint16_t quote;
@@ -294,6 +335,13 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     uint8_t phase,result;
     if(!g || !g->encounter.active || g->game_over)return ST_ENC_OUTCOME_INVALID;
     e=&g->encounter;
+    if(e->kind==ST_ENC_DISTRESS){
+        if(action!=ST_ENC_ACTION_IGNORE && action!=ST_ENC_ACTION_RECOVER)
+            return ST_ENC_OUTCOME_INVALID;
+        if(action==ST_ENC_ACTION_RECOVER)st_campaign_resolve_contact(g,e->kind);
+        (void)st_game_encounter_next(g);
+        return action==ST_ENC_ACTION_RECOVER ? ST_ENC_OUTCOME_BEACON : ST_ENC_OUTCOME_ADVANCED;
+    }
     if(e->session.phase==ST_ENC_WON){
         if(action==ST_ENC_ACTION_IGNORE){
             (void)st_game_encounter_next(g);
@@ -354,6 +402,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
         if(t.reward_credits>ST_MAX_CREDITS-g->credits)g->credits=ST_MAX_CREDITS;
         else g->credits+=(uint32_t)t.reward_credits;
         g->reputation=(uint16_t)(g->reputation+e->session.reputation_gain);
+        if(e->kind==ST_ENC_CORSAIR)st_campaign_resolve_contact(g,e->kind);
         if(!contact_cargo(g,0))(void)st_game_encounter_next(g);
         return ST_ENC_OUTCOME_WON;
     }
