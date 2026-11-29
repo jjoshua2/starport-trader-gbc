@@ -70,3 +70,7 @@ The Palm code consumed the Japori pickup event when accepting the quest, even th
 Additional confirmed Android annotations: Ship.java:341 (fuel compactor valuation: already uses effective tank capacity here); GameState.java:7695/7713 (newspaper masthead should reflect current port: already true); GameState.java:5381/10016 (orbital trader free space: current bridge checks this; verify future plunder/boarding paths). These are not claims that every advertised Android bug has been recovered.
 
 - Cargo.c `SellCargo` uses `ToSpend()/5*(Difficulty+1)` when dumping, inconsistent with the dialog's `ToSpend()/(5*(Difficulty+1))` and actual per-unit fee. The port uses the dialog's affordable-quantity formula for both UI and execution, with regression coverage at all five difficulties.
+
+## Port regression: good standing decay
+
+Palm `Traveler.c:581–585` decreases a positive police record toward clean every third voyage day. The port erroneously increased it, allowing a player to become a hero simply by repeatedly warping. Restore the original decrement, without changing the negative-record recovery cadence or market generation. `test_game` checks all five difficulties, the zero floor, and a rejected voyage's atomicity. This is a port parity repair, not an original Palm defect.

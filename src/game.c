@@ -281,8 +281,11 @@ uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
     st_campaign_advance(g);
     st_boss_advance(g);
     st_cargo_quests_depart(g);
-    if((g->police_score>0 && g->police_score<INT16_MAX && g->days%3u==0u) ||
-       (g->police_score< -5 && (g->difficulty<=2u || g->days%g->difficulty==0u)))
+    /* Traveler.c: good standing fades toward clean every third day;
+     * criminal standing improves on the original difficulty cadence.
+     * Quotes are regenerated for the destination below. */
+    if(g->police_score>0 && g->days%3u==0u)--g->police_score;
+    else if(g->police_score< -5 && (g->difficulty<=2u || g->days%g->difficulty==0u))
         ++g->police_score;
     for(slot=0;slot<ST_SLOTS;slot++){
         int8_t shield=g->shield[slot];

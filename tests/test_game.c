@@ -20,6 +20,20 @@ static void test_warp_effects(void){
         }
     }
 
+    /* Good standing fades rather than accumulating for free. Check both
+     * exact boundaries and the floor at clean on every difficulty. */
+    for(difficulty=0u;difficulty<ST_DIFFICULTIES;difficulty++){
+        int16_t expected=2;
+        assert(st_game_new(&game,384109UL,difficulty));
+        game.current=game.galaxy.wormholes[0];
+        game.police_score=expected;
+        for(day=1u;day<=9u;day++){
+            if(expected>0 && day%3u==0u)--expected;
+            assert(st_game_travel(&game,game.galaxy.wormholes[day%ST_WORMHOLES])==ST_TRADE_OK);
+            assert(game.police_score==expected);
+        }
+    }
+
     assert(st_game_new(&game,384109UL,2u));
     game.galaxy.systems[game.current].market.tech=7u;
     game.credits=200000UL;
@@ -37,7 +51,7 @@ static void test_warp_effects(void){
     assert(game.police_score==1 && game.days==2u);
     assert(!game.shield_strength[0] && game.shield_strength[1]==21u);
     game.credits=1000u;
-    assert(st_game_travel(&game,exit)==ST_TRADE_OK && game.police_score==2);
+    assert(st_game_travel(&game,exit)==ST_TRADE_OK && game.police_score==0);
     assert(game.shield_strength[0]==st_shields[0].power);
     assert(game.shield_strength[1]==st_shields[1].power);
     assert(!game.shield_strength[2]);
