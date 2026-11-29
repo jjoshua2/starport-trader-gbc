@@ -36,6 +36,32 @@ uint8_t st_enc_session_start(STEncounterSession *session,
     session->hostile=params->kind==ST_ENC_PIRATE || params->kind==ST_ENC_MANTIS;
     return 1;
 }
+uint8_t st_enc_session_patrol(STEncounterSession *s,uint16_t reputation,
+    uint8_t player_cloak,uint8_t *inspected,STEncounterRoll roll,void *rng) ST_SESSION_BANKED {
+    uint8_t i,enemy_cloak=0u;
+    /* Traveler.c: a cloak works only against a weaker engineer.
+     * An unarmed patrol's tentative disposition in Palm is overwritten by
+     * the subsequent reputation check, so use the effective final posture. */
+    for(i=0;i<ST_SLOTS;i++)
+        if(s->opponent.gadget[i]==ST_GADGET_CLOAKING &&
+           s->opponent.ship.engineer>s->player.engineer)enemy_cloak=1u;
+    s->hostile=0u;s->opponent_fleeing=0u;s->police_pass=1u;
+    if(!(player_cloak && s->player.engineer>s->opponent.ship.engineer)){
+        if(s->police_record< -5){
+            if(reputation<40u || roll(rng,1500u)>reputation/(1u+s->opponent.ship.ship_type))
+                s->hostile=1u;
+            else if(!enemy_cloak){
+                if(s->opponent.ship.ship_type>s->player.ship_type)s->hostile=1u;
+                else s->opponent_fleeing=1u;
+            }
+        }else if((s->police_record<0 && !*inspected) ||
+                 (s->police_record<5 && roll(rng,(uint16_t)(12u-s->difficulty))==0u && !*inspected) ||
+                 (s->police_record>=5 && roll(rng,40u)==1u && !*inspected)){
+            s->police_pass=0u;*inspected=1u;
+        }
+    }
+    return (uint8_t)(s->hostile || s->opponent_fleeing || !s->police_pass || !enemy_cloak);
+}
 void st_enc_session_step_reactor(STEncounterSession *s,uint8_t action,STEncounterTurn *out,
                          STEncounterRoll roll,void *rng,uint8_t reactor_active) ST_SESSION_BANKED {
     uint16_t hull_before,opponent_before;

@@ -20,7 +20,52 @@ static STEncounterShip player(void){
     p.weapon[0]=0;
     return p;
 }
+static uint16_t fixed_roll(void *ctx,uint16_t n){
+    uint16_t v=*(uint16_t*)ctx;
+    assert(v<n);
+    return v;
+}
+static void test_patrol(void){
+    STEncounterSession s;
+    uint8_t inspected=0u,i;
+    uint16_t value=0u;
+    memset(&s,0,sizeof(s));
+    s.player=player();s.opponent.ship=player();s.opponent.kind=ST_ENC_POLICE;
+    for(i=0;i<ST_SLOTS;i++)s.opponent.gadget[i]=-1;
+    s.difficulty=2u;
+    s.police_record=-5;
+    assert(st_enc_session_patrol(&s,0,0,&inspected,fixed_roll,&value));
+    assert(inspected && !s.police_pass && !s.hostile);
+    assert(st_enc_session_patrol(&s,0,0,&inspected,fixed_roll,&value));
+    assert(s.police_pass && !s.hostile);
+    inspected=0u;s.police_record=0;value=1u;
+    assert(st_enc_session_patrol(&s,0,0,&inspected,fixed_roll,&value));
+    assert(s.police_pass && !inspected);
+    value=0u;
+    assert(st_enc_session_patrol(&s,0,0,&inspected,fixed_roll,&value));
+    assert(!s.police_pass && inspected);
+    inspected=0u;s.police_record=5;
+    assert(st_enc_session_patrol(&s,0,0,&inspected,fixed_roll,&value));
+    assert(s.police_pass && !inspected);
+    value=1u;
+    assert(st_enc_session_patrol(&s,0,0,&inspected,fixed_roll,&value));
+    assert(!s.police_pass && inspected);
+    s.police_record=-6;value=0u;
+    assert(st_enc_session_patrol(&s,39u,0,&inspected,fixed_roll,&value) && s.hostile);
+    assert(st_enc_session_patrol(&s,40u,0,&inspected,fixed_roll,&value) && s.opponent_fleeing && !s.hostile);
+    s.opponent.ship.ship_type=(uint8_t)(s.player.ship_type+1u);
+    assert(st_enc_session_patrol(&s,40u,0,&inspected,fixed_roll,&value) && s.hostile);
+    s.player.engineer=6u;
+    assert(st_enc_session_patrol(&s,0,1,&inspected,fixed_roll,&value) && s.police_pass && !s.hostile);
+    s.opponent.gadget[0]=ST_GADGET_CLOAKING;s.opponent.ship.engineer=7u;
+    assert(!st_enc_session_patrol(&s,40u,0,&inspected,fixed_roll,&value));
+    s.police_record=0;inspected=0u;value=1u;
+    assert(!st_enc_session_patrol(&s,0,0,&inspected,fixed_roll,&value));
+    value=0u;
+    assert(st_enc_session_patrol(&s,0,0,&inspected,fixed_roll,&value) && inspected);
+}
 int main(void){
+    test_patrol();
     Rng r={0x12098234UL};
     STEncounterSession s;
     STEncounterShip p=player();

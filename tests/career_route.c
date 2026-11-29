@@ -13,7 +13,8 @@ uint8_t st_test_trade_route(STGame *game, const STTestTradeRoute *route) {
         uint8_t action = ST_ENC_ACTION_IGNORE;
         if (contact->session.hostile || contact->kind == ST_ENC_PIRATE)
             action = ST_ENC_ACTION_FLEE;
-        else if (contact->kind == ST_ENC_POLICE)
+        else if (contact->kind == ST_ENC_POLICE && !contact->session.police_pass &&
+                 !contact->session.opponent_fleeing)
             action = ST_ENC_ACTION_INSPECT;
         if (st_game_encounter_action(game, action) == ST_ENC_OUTCOME_INVALID)
             return 0;

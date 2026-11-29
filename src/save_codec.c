@@ -110,7 +110,8 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
        g->hull>st_game_hull_max(g) ||
        g->game_over>ST_CAREER_CHARTERED ||
        g->encounter.active>1u || (g->game_over && g->encounter.active) ||
-       g->encounter.ticks_left>ST_ROUTE_ROLLS ||
+       g->encounter.ticks_left>ST_ROUTE_ROLLS || g->encounter.inspected>1u ||
+       g->encounter.session.police_pass>1u ||
        (g->encounter.active && g->encounter.session.phase>ST_ENC_BOARDING) ||
        (g->encounter.active && g->encounter.session.phase==ST_ENC_BOARDING &&
         g->encounter.kind!=ST_ENC_PIRATE && g->encounter.kind!=ST_ENC_TRADER) ||
