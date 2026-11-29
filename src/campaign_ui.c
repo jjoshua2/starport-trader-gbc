@@ -5,6 +5,7 @@
 #include "campaign_ui.h"
 #include "cargo_quests.h"
 #include "boss_quests.h"
+#include "experiment.h"
 
 static void amount(uint32_t n){
     uint32_t div=100000UL;
@@ -116,6 +117,15 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         case ST_EVENT_HULL_UPGRADE:
             line(5,"UPGRADE HULL");line(7,"Strengthen this hull");
             line(10,"Hull strength +50");break;
+        case ST_EVENT_EXPERIMENT_OFFER:
+            line(5,"DANGEROUS EXPERIMENT");line(7,"Stop Dr. Fehler's");
+            line(8,"experiment at Daled.");line(10,"Deadline: 10 warps");break;
+        case ST_EVENT_EXPERIMENT_STOP:
+            line(5,"EXPERIMENT STOPPED");line(7,"Claim a portable");
+            line(8,"singularity.");line(10,"One free warp");break;
+        case ST_EVENT_EXPERIMENT_FAILED:
+            line(5,"EXPERIMENT FAILED");line(7,"Space-time is torn.");
+            line(8,"Warps may redirect.");break;
         default:line(6,"No event available");line(17,"B: PORT REPORT");return;
     }
     if(feedback==ST_TRADE_NO_FUNDS)line(13,"Not enough credits");
@@ -153,6 +163,10 @@ void st_draw_campaign_log(const STGame *g) ST_GAME_BANKED {
     if(y<17u && g->scarab_status==ST_SCARAB_HUNT)line(y++,"Scarab: wormholes");
     else if(y<17u && (g->scarab_status==ST_SCARAB_KILLED || g->scarab_status==ST_SCARAB_REWARD))
         line(y++,"Scarab: claim hull");
+    if(y<17u && st_experiment_open(g)){
+        gotoxy(0,y++);printf("Daled: %u warps left",(unsigned)(11u-g->experiment_status));
+    }else if(y<17u && g->experiment_status==ST_EX_READY)line(y++,"Singularity ready");
+    else if(y<17u && g->rip_probability)line(y++,"Space-time unstable");
     if(y==5u)line(y,"No open quests");
     line(17,"B: BACK");
 }

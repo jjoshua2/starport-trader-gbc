@@ -149,11 +149,12 @@ uint8_t st_cargo_quest_accept(STGame *g,uint8_t event) ST_GAME_BANKED {
         default:return ST_TRADE_UNAVAILABLE;
     }
 }
-void st_cargo_quests_depart(STGame *g) ST_GAME_BANKED {
+void st_cargo_quests_depart_elapsed(STGame *g,uint8_t elapsed) ST_GAME_BANKED {
     g->cargo_quests.notice=ST_CARGO_NOTICE_NONE;
-    if(st_reactor_active(g) && g->cargo_quests.reactor<ST_REACTOR_MELTDOWN)++g->cargo_quests.reactor;
+    if(elapsed && st_reactor_active(g) && g->cargo_quests.reactor<ST_REACTOR_MELTDOWN)++g->cargo_quests.reactor;
     g->cargo_quests.arrival_pending=(uint8_t)(st_reactor_active(g) || st_tribbles(g)!=0u);
 }
+void st_cargo_quests_depart(STGame *g) ST_GAME_BANKED {st_cargo_quests_depart_elapsed(g,1u);}
 static uint32_t population_roll(STGame *g,uint32_t limit){
     if(limit<=65535UL)return st_random(&g->galaxy,(uint16_t)limit);
     (void)st_random(&g->galaxy,65535u);

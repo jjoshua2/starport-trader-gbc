@@ -27,6 +27,7 @@
 #include "port_ui.h"
 #include "campaign_ui.h"
 #include "cargo_quests.h"
+#include "experiment.h"
 #include "news_ui.h"
 #include "mercenary_ui.h"
 
@@ -35,6 +36,7 @@ enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QU
 static STGame game;
 static STHighScores scores;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1,last_keys=0;
+static uint8_t jump_mode;
 static uint8_t dumping; /* 0 ordinary trade, 1 port dump, 2 wreck jettison */
 static uint32_t ticks=1UL;
 static uint8_t setup_difficulty=2u,setup_selection=0u;
@@ -164,7 +166,7 @@ static void header(void){
 }
 static uint8_t route_target(uint8_t from,uint8_t to){
     (void)from;
-    return st_map_is_reachable(&game,to);
+    return jump_mode ? to<ST_SYSTEMS && to!=game.current : st_map_is_reachable(&game,to);
 }
 static void choose_target(uint8_t direction){
     uint8_t n=0,idx=target;
@@ -426,29 +428,9 @@ static void draw(void){
         gotoxy(0,15);printf("LEFT/RIGHT +/-5");
         gotoxy(0,17);printf("A: OK  B: Cancel");
     }else if(page==PAGE_MAP){
-        st_draw_galaxy_map(&game,target);
+        st_draw_galaxy_map_mode(&game,target,jump_mode);
     }else if(page==PAGE_WARP){
-        STSystem *world=&game.galaxy.systems[target];
-        uint32_t services=st_game_next_service_cost(&game);
-        uint8_t wormhole=st_is_wormhole_route(&game.galaxy,game.current,target);
-        uint8_t dist=st_travel_distance(&game.galaxy.systems[game.current],world);
-        gotoxy(0,3);printf("Target: %s",st_system_names[target]);
-        gotoxy(0,5);printf("World %u / 120",(unsigned)(target+1u));
-        gotoxy(0,6);printf("Tech %u  Govt %u",(unsigned)world->market.tech,
-                            (unsigned)world->market.politics);
-        gotoxy(0,7);printf("%s",st_politics[world->market.politics].name);
-        gotoxy(0,9);printf("Distance: %u",(unsigned)dist);
-        gotoxy(0,10);printf("Fuel: %u/%u",(unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game));
-        if(wormhole){gotoxy(0,11);printf("Wormhole: %u cr",(unsigned)(25u*st_game_fuel_cost(&game)));}
-        else {gotoxy(0,11);printf("Fuel cost: %u",(unsigned)dist);}
-        if(services){gotoxy(0,12);printf("Crew/cover: ");print_credits(services);}
-        gotoxy(0,13);
-        if(warp_error==ST_TRAVEL_DEBT_LIMIT)printf("DEBT LIMIT: NO WARP");
-        else if(warp_error==ST_TRAVEL_NO_FUNDS)printf("CANT PAY TRIP COSTS");
-        else if(warp_error==ST_TRAVEL_WILD_UNARMED)printf("WILD NEEDS BEAM");
-        else if(warp_error!=ST_TRADE_OK)printf("TRAVEL UNAVAILABLE");
-        gotoxy(0,14);printf("Confirm voyage?");
-        gotoxy(0,16);printf("A: WARP B: BACK");
+        st_draw_warp_confirm(&game,target,jump_mode,warp_error);
     }else if(page==PAGE_SHIP){
         const STShipType *ship=&st_shiptypes[game.ship_type];
         uint8_t item_total=ship_item_count();
@@ -545,7 +527,7 @@ static void start_new(void){
           setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
         enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
-        target=game.current;choose_target(1);
+        jump_mode=0u;target=game.current;choose_target(1);
         page=PAGE_HUB;
         st_sram_save(&game);
         saved_game_status=ST_SAVE_ACTIVE;
@@ -583,6 +565,7 @@ static void press(uint8_t key){
                 (game.encounter.active ? PAGE_ENCOUNTER : PAGE_HUB);
             good=0;menu_item=0;tab_sell=0;
             enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
+            jump_mode=0u;
             if(!game.game_over){target=game.current;choose_target(1);}
             draw();
         }
@@ -693,7 +676,7 @@ static void press(uint8_t key){
         if(key & J_DOWN)menu_item=(uint8_t)((menu_item+1u)%HUB_ITEMS);
         if(key & J_A){
             page=menu_pages[menu_item];
-            if(page==PAGE_MAP){target=game.current;choose_target(1);}
+            if(page==PAGE_MAP){jump_mode=0u;target=game.current;choose_target(1);}
             if(page==PAGE_BANK)bank_feedback=0u;
         }else if(key & J_SELECT)page=PAGE_PORT_REPORT;
     }else if(page==PAGE_PORT_REPORT){
@@ -795,22 +778,27 @@ static void press(uint8_t key){
         if(key & J_RIGHT)quantity=(uint8_t)(quantity+5u>limit?limit:quantity+5u);
         if(key & J_LEFT)quantity=quantity>5u?(uint8_t)(quantity-5u):1;
     }else if(page==PAGE_MAP){
-        if(key & J_UP)choose_target(0);
-        if(key & J_DOWN)choose_target(1);
-        if(key & J_B)page=PAGE_HUB;
-        if((key & J_A) && route_target(game.current,target)){
+        if(key & J_B){page=PAGE_HUB;jump_mode=0u;}
+        else if((key & J_SELECT) && game.experiment_status==ST_EX_READY){
+            jump_mode^=1u;
+            if(!route_target(game.current,target)){target=game.current;choose_target(1);}
+        }
+        else if(key & J_UP)choose_target(0);
+        else if(key & J_DOWN)choose_target(1);
+        else if((key & J_A) && route_target(game.current,target)){
             warp_error=ST_TRADE_OK;page=PAGE_WARP;
         }
     }else if(page==PAGE_WARP){
         if(key & J_B)page=PAGE_MAP;
-        if(key & J_A){
-            uint8_t rc=st_game_travel(&game,target);
+        else if(key & J_A){
+            uint8_t rc=jump_mode ? st_game_singularity(&game,target) : st_game_travel(&game,target);
             if(rc==ST_TRADE_OK){
                 if(game.game_over){
                     (void)st_career_finish(&game,&scores,ST_CAREER_DEFEAT);
                     st_sram_save_profile(&game,&scores);saved_game_status=ST_SAVE_RESULT;
                     page=PAGE_ENDING;draw();return;
                 }
+                jump_mode=0u;
                 page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
                 enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;good=0;
                 st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;

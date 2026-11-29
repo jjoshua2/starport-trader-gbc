@@ -97,6 +97,7 @@ typedef struct {
     uint8_t monster_offer,dragonfly_offer,monster_status,dragonfly_status,monster_hull_bytes[2];
     /* Scarab trailer: safe wormhole exit, recruitment port and mission state. */
     uint8_t scarab_offer,scarab_exit,scarab_status;
+    uint8_t experiment_offer,experiment_status,rip_probability,experiment_news;
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u
@@ -128,6 +129,7 @@ uint8_t st_game_sell(STGame *g, uint8_t good, uint16_t amount) ST_GAME_BANKED;
 uint16_t st_game_hold(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_refuel(STGame *g, uint8_t parsecs) ST_GAME_BANKED;
 uint8_t st_game_travel(STGame *g, uint8_t destination) ST_GAME_BANKED;
+uint8_t st_game_singularity(STGame *g,uint8_t destination) ST_GAME_BANKED;
 uint32_t st_game_next_service_cost(const STGame *g) ST_GAME_BANKED;
 #define ST_TRAVEL_DEBT_LIMIT 10u
 #define ST_TRAVEL_WILD_UNARMED 11u

@@ -6,6 +6,7 @@
 #include "career.h"
 #include "campaign.h"
 #include "boss_quests.h"
+#include "experiment.h"
 #include "cargo_quests.h"
 #include "career_route.h"
 #include "crew.h"
@@ -122,6 +123,18 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.current=ST_BOSS_BARATAS;
         game.dragonfly_offer=ST_EVENT_NO_LOCATION;
         game.dragonfly_status=1u;st_game_quotes(&game);
+    } else if (!strcmp(type, "--campaign-experiment") || !strcmp(type, "--campaign-experiment-reward")) {
+        uint32_t seed;
+        for(seed=1u;seed<=128u;seed++){
+            if(st_game_new(&game,seed,0u) && game.experiment_offer<ST_SYSTEMS)break;
+        }
+        if(seed>128u)return 1;
+        game.current=game.experiment_offer;
+        if(!strcmp(type,"--campaign-experiment-reward")){
+            if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+            game.current=ST_EX_DALED;game.fuel=0u;
+        }
+        st_game_quotes(&game);
     } else if (!strcmp(type, "--campaign-scarab-reward")) {
         uint32_t seed;
         for(seed=1u;seed<=128u;seed++){

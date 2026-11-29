@@ -27,6 +27,7 @@ uint32_t st_tribbles(const STGame *g) ST_GAME_BANKED;
 void st_tribbles_set(STGame *g,uint32_t count) ST_GAME_BANKED;
 uint8_t st_tribble_buyer_at(const STGame *g,uint8_t world) ST_GAME_BANKED;
 void st_cargo_quests_depart(STGame *g) ST_GAME_BANKED;
+void st_cargo_quests_depart_elapsed(STGame *g,uint8_t elapsed) ST_GAME_BANKED;
 void st_cargo_quests_arrive(STGame *g) ST_GAME_BANKED;
 void st_cargo_quests_lost(STGame *g) ST_GAME_BANKED;
 #endif

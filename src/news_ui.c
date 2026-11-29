@@ -52,6 +52,11 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
         if(!story.prefix){line(9,"Security scandal:");line(10,"test craft stolen!");}
         else if(story.prefix==1u){line(9,"Wormhole travelers");line(10,"harassed by craft!");}
         else {line(9,"Stolen craft down!");line(10,"Traffic delayed.");}
+    }else if(story.kind==ST_NEWS_EXPERIMENT){
+        if(!story.prefix){line(9,"Scientists cancel");line(10,"high-profile test!");}
+        else if(story.prefix==1u){line(9,"Huge explosion at");line(10,"research facility!");}
+        else if(story.prefix==2u){line(9,"Ship materializes");line(10,"in orbit!");}
+        else {line(9,"Space-time rip");line(10,"redirects a vessel.");}
     }else if(story.kind==ST_NEWS_QUIET){
         line(9,"No major reports.");
     }else{

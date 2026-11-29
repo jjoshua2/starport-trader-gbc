@@ -10,6 +10,7 @@
 #include "port_ui.h"
 #include "campaign.h"
 #include "cargo_quests.h"
+#include "experiment.h"
 
 void st_draw_port_report(const STGame *game) __banked {
     const STSystem *system = &game->galaxy.systems[game->current];
@@ -35,7 +36,10 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0, 8); printf("Market: %s", condition);
     gotoxy(0, 9); printf("Goods in stock: %u", (unsigned)stocked);
     gotoxy(0, 10);
-    switch(game->cargo_quests.notice){
+    if(game->experiment_news & ST_EX_NEWS_RIP)printf("Warp redirected!");
+    else if(game->experiment_news & ST_EX_NEWS_FAILURE)printf("Experiment failed!");
+    else if(game->experiment_news & ST_EX_NEWS_JUMP)printf("Singularity used");
+    else switch(game->cargo_quests.notice){
         case ST_CARGO_NOTICE_REACTOR:printf("Reactor uses fuel");break;
         case ST_CARGO_NOTICE_DANGER:printf("REACTOR DANGER!");break;
         case ST_CARGO_NOTICE_MELTDOWN:printf("Reactor melted down");break;
