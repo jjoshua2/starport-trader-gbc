@@ -258,10 +258,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                 game.cost_basis[ST_GOOD_BLASTERS]=675u;
                 if(!strcmp(action,"bribe-poor"))game.credits=129u;
             }
-        }else if(!strcmp(action,"surrender")){
+        }else if(!strcmp(action,"surrender") || !strcmp(action,"blackmail") || !strcmp(action,"blackmail-poor")){
             kind=ST_ENC_PIRATE;
-            game.cargo[ST_GOOD_WATER]=3u;
-            game.cost_basis[ST_GOOD_WATER]=90u;
+            if(!strcmp(action,"surrender")){
+                game.cargo[ST_GOOD_WATER]=3u;
+                game.cost_basis[ST_GOOD_WATER]=90u;
+            }else if(!strcmp(action,"blackmail-poor"))game.credits=100u;
         }else if(!strcmp(action,"buy") || !strcmp(action,"sell")){
             kind=ST_ENC_TRADER;
             direction=!strcmp(action,"buy") ? ST_ENC_ACTION_BUY : ST_ENC_ACTION_SELL;
