@@ -24,6 +24,61 @@ static void take_wild(void){
     assert(st_game_buy_equipment(&g,ST_EQUIP_WEAPON,1u)==ST_TRADE_OK);
     assert(st_campaign_accept(&g)==ST_TRADE_OK && g.wild.status==1u);
 }
+static void pirate(uint8_t ship){
+    memset(&g.encounter,0,sizeof(g.encounter));
+    g.encounter.active=1u;
+    g.encounter.kind=ST_ENC_PIRATE;
+    g.encounter.session.phase=ST_ENC_ACTIVE;
+    g.encounter.session.hostile=1u;
+    g.encounter.session.opponent.ship.ship_type=ship;
+}
+static void test_surrender(void){
+    take_wild();pirate(ST_SHIP_GNAT);
+    assert(st_shiptypes[ST_SHIP_GNAT].crew_quarters<=1u);
+    backup=g;
+    assert(!st_game_encounter_can_surrender(&g));
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_SURRENDER)==ST_ENC_OUTCOME_INVALID);
+    assert(!memcmp(&g,&backup,sizeof(g)));
+    g.cargo[ST_GOOD_WATER]=1u;
+    g.cost_basis[ST_GOOD_WATER]=10u;
+    assert(st_game_encounter_can_surrender(&g));
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_SURRENDER)==ST_ENC_OUTCOME_SURRENDERED);
+    assert(!st_game_hold(&g) && !g.cost_basis[ST_GOOD_WATER] && g.wild.status==1u);
+    take_wild();pirate(4u);
+    assert(st_shiptypes[4u].crew_quarters>1u);
+    g.encounter.session.opponent_fleeing=1u;
+    assert(!st_game_encounter_can_surrender(&g));
+    g.encounter.session.opponent_fleeing=0u;
+    assert(st_game_encounter_can_surrender(&g));
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_SURRENDER)==ST_ENC_OUTCOME_SURRENDERED);
+    assert(!g.wild.status && g.encounter.raided);
+}
+static void test_arrest_market(void){
+    uint8_t i;
+    take_wild();
+    g.current=ST_EVENT_GEMULON;
+    g.campaign_extra.invasion=1u;
+    g.galaxy.systems[g.current].market.tech=7u;
+    g.galaxy.systems[g.current].market.politics=0u;
+    st_game_quotes(&g);
+    g.galaxy.systems[g.current].stock[ST_GOOD_ROBOTS]=10u;
+    assert(g.buy_price[ST_GOOD_ROBOTS] && g.sell_price[ST_GOOD_ROBOTS]);
+    st_campaign_wild_arrest(&g);
+    assert(g.campaign_extra.invasion==ST_INVASION_FAILED);
+    assert(!g.galaxy.systems[g.current].market.tech && !g.galaxy.systems[g.current].market.politics);
+    for(i=0u;i<ST_GOODS;i++){
+        if(st_goods[i].tech_production>0u)assert(!g.buy_price[i]);
+        if(st_goods[i].tech_usage>0u)assert(!g.sell_price[i]);
+    }
+    assert(st_game_buy(&g,ST_GOOD_ROBOTS,1u)==ST_TRADE_NONE);
+    assert(!g.cargo[ST_GOOD_ROBOTS]);
+    /* Imprisonment elsewhere must not reroll a still-valid market. */
+    take_wild();g.campaign_extra.invasion=1u;
+    assert(g.current!=ST_EVENT_GEMULON);
+    backup=g;st_campaign_wild_arrest(&g);
+    assert(g.campaign_extra.invasion==ST_INVASION_FAILED);
+    assert(g.galaxy.rng_state==backup.galaxy.rng_state);
+}
 int main(void){
     uint8_t i,world;
     uint16_t bribe;
@@ -93,6 +148,8 @@ int main(void){
     assert(g.credits==credits-expected);
     take_wild();g.services.escape_pod=1u;g.hull=0u;
     assert(st_recovery_on_loss(&g) && !g.wild.status && g.police_score==-10);
-    puts("PASS: Wild transport, berth/weapon gates, original Zeethibal skills, patrol bribe and arrest, save/recovery");
+    test_surrender();
+    test_arrest_market();
+    puts("PASS: Wild transport, berth/weapon gates, original Zeethibal skills, patrol bribe and arrest, surrender and invasion market, save/recovery");
     return 0;
 }

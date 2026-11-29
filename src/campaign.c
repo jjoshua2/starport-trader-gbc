@@ -146,8 +146,12 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
     STBank bank={0};
     uint32_t fine,w,share,prison,days;
     int32_t net=(st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt+(g->campaign.moon_bought?500000L:0L)),record=g->police_score;
-    uint8_t i;
+    uint8_t i,refresh_market=0u;
     if(g->wild.status!=1u)return;
+    if(g->current==ST_EVENT_GEMULON && g->campaign_extra.invasion>=1u &&
+       g->campaign_extra.invasion<ST_INVASION_FAILED &&
+       (g->galaxy.systems[g->current].market.tech || g->galaxy.systems[g->current].market.politics))
+        refresh_market=1u;
     w=net>0 ? (uint32_t)net : 0UL;
     share=record<0 ? (uint32_t)(-record) : 0UL;
     if(share>80u)share=80u;
@@ -182,6 +186,11 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
     days=(uint32_t)g->days+prison;g->days=(uint16_t)(days>65535UL?65535UL:days);
     /* Other original timed quests advance while imprisoned. */
     for(i=0u;i<7u;i++)st_campaign_advance(g);
+    /* Unlike a warp, arrest returns directly to port. If the invasion
+     * destroyed the local market, regenerate its quotes for the new tech
+     * and government; otherwise keep the existing market RNG and prices. */
+    if(refresh_market && g->campaign_extra.invasion==ST_INVASION_FAILED)
+        st_game_quotes(g);
     bank.credits=g->credits;bank.debt=g->debt;
     (void)st_bank_repay(&bank,bank.credits);
     for(days=0u;days<prison && bank.debt;days++){
