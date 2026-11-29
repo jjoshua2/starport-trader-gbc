@@ -8,7 +8,6 @@
 #include "campaign.h"
 #include "crew.h"
 #include "bank_rules.h"
-#include "career.h"
 #include "mercenary.h"
 #include <string.h>
 
@@ -146,7 +145,7 @@ static void unlock_zeethibal(STGame *g){
 void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
     STBank bank={0};
     uint32_t fine,w,share,prison,days;
-    int32_t net=st_career_worth(g),record=g->police_score;
+    int32_t net=(st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt+(g->campaign.moon_bought?500000L:0L)),record=g->police_score;
     uint8_t i;
     if(g->wild.status!=1u)return;
     w=net>0 ? (uint32_t)net : 0UL;

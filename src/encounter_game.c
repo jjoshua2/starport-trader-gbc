@@ -12,7 +12,6 @@
 #include "game.h"
 #include "recovery.h"
 #include "campaign.h"
-#include "career.h"
 #include <string.h>
 #ifdef __SDCC
 #define ST_ENC_CALLBACK_HOME __nonbanked
@@ -78,7 +77,7 @@ uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED {
     p=current_politics(g);
     if(!p->bribe)return 0u;
     if(g->wild.status==1u){
-        int32_t net=st_career_worth(g);
+        int32_t net=(st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt+(g->campaign.moon_bought?500000L:0L));
         quote=net>0 ? (uint32_t)net/((10UL+5UL*(4u-g->difficulty))*p->bribe) : 0UL;
         quote=((quote+99UL)/100UL)*100UL;
         quote*=g->difficulty<=2u ? 2u : 3u;
@@ -290,7 +289,7 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
         params.wild_aboard=g->wild.status==1u;
         player=player_ship(g);
         if(st_enc_session_start(&e->session,&player,&params,groll,g)){
-            if(g->wild.status==1u && g->current==ST_EVENT_KRAVAT &&
+            if(kind==ST_ENC_POLICE && g->wild.status==1u && g->current==ST_EVENT_KRAVAT &&
                st_random(&g->galaxy,10u)<g->difficulty+1u)e->session.opponent.ship.engineer=10u;
             e->active=1u;
             e->kind=kind;
