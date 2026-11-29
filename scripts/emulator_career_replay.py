@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fund a retirement from a fresh career using only controller input."""
+"""Fund retirement or a moon victory from a fresh career using controller input."""
 from pathlib import Path
 import re
 import shutil
@@ -45,15 +45,25 @@ class Playthrough:
             self.tick(12)
         raise AssertionError(f"Expected screen did not appear: {self.rows()}")
 
-    def plan(self):
+    def snapshot(self):
         # PyBoy's banked read exposes cartridge RAM without enabling it in-game.
         # Let the production decoder validate the packed GBC state and CRC.
         # The banked slice rejects 0xC000 as an exclusive end in PyBoy 2.9.
         sram = bytes(self.emulator.memory[0, 0xA000:0xBFFF])
         sram += bytes([self.emulator.memory[0, 0xBFFF]])
-        result = subprocess.run([self.planner], input=sram, capture_output=True, check=False)
+        return sram
+
+    def planner_output(self, mode=None):
+        args = [self.planner] + ([mode] if mode else [])
+        result = subprocess.run(args, input=self.snapshot(), capture_output=True, check=False)
         assert result.returncode == 0, result.stderr.decode()
-        lines = result.stdout.decode().splitlines()
+        return result.stdout.decode().splitlines()
+
+    def progress(self):
+        return tuple(map(int, self.planner_output("--profile-progress")[0].split()))
+
+    def plan(self, mode=None):
+        lines = self.planner_output(mode)
         credits, day, goods = map(int, lines[0].split())
         assert lines[1] == self.rows()[1], "Latest cartridge snapshot is from a different world"
         return credits, day, goods, lines[2:]
@@ -155,16 +165,17 @@ class Playthrough:
         self.press("a", settle=3500)
         assert "Credits: 1000" in self.wait_until(self.is_hub), self.rows()
 
-    def earn_retirement(self):
+    def earn_retirement(self, moon=False):
         expected = 1000
+        target = 550_000 if moon else 500_000
         for voyage in range(501):
-            credits, day, goods, route = self.plan()
+            credits, day, goods, route = self.plan("--earn-moon" if moon else None)
             assert (day, credits) == (voyage, expected), (
                 f"Voyage {voyage} ended on day {day} with {credits} credits, expected {expected}"
             )
             assert f"Credits: {credits}" in self.wait_until(self.is_hub), self.rows()
             if not route:
-                assert credits >= 500_000
+                assert credits >= target
                 return voyage, credits
             if voyage == 500:
                 break
@@ -176,7 +187,71 @@ class Playthrough:
             if good < goods:
                 self.trade("SELL", good, goods)
             self.service_ship()
-        raise AssertionError("Trade income did not reach 500,000 credits after 500 voyages")
+        raise AssertionError(f"Trade income did not reach {target:,} credits after 500 voyages")
+
+    def moon_and_resume(self, out):
+        bought = False
+        for _ in range(2 * 120 + 2):
+            credits, day, goods, route = self.plan("--moon-route")
+            if route == ["BUY MOON"]:
+                assert not bought and credits >= 500_000
+                self.press("select")
+                self.press("a")
+                assert "MOON FOR SALE" in self.rows(), self.rows()
+                self.press("a", settle=1200)
+                assert "Event completed" in self.rows(), self.rows()
+                self.press("b")
+                self.press("right")
+                assert "Claim moon at Utopia" in self.rows(), self.rows()
+                self.emulator.tick(1, render=True)
+                self.emulator.screen.image.save(out / "career-full-moon-purchase.png")
+                self.emulator.stop()
+                self.boot()
+                self.press("a", settle=1200)
+                assert f"Credits: {credits - 500_000}" in self.wait_until(self.is_hub)
+                assert self.progress() == (0, 0, 0)
+                bought = True
+            elif route == ["CLAIM MOON"]:
+                assert bought
+                self.press("select")
+                self.press("a")
+                assert "YOUR MOON" in self.rows(), self.rows()
+                self.press("a", settle=1200)
+                ending = self.rows()
+                assert "MOON CLAIMED" in ending, ending
+                self.emulator.tick(1, render=True)
+                self.emulator.screen.image.save(out / "career-full-moon-ending.png")
+                self.press("a")
+                ranking = self.rows()
+                assert "1. CHARTERED" in ranking and "2. EMPTY" in ranking, ranking
+                progress = self.progress()
+                assert progress[0] == 1 and progress[1] != 0 and progress[2] == 0
+                self.emulator.stop()
+                self.boot()
+                self.press("a", settle=1200)
+                assert self.rows() == ending
+                assert self.progress() == progress
+                self.press("start")
+                assert "START A NEW CAREER" in self.rows()
+                self.press("b")
+                assert self.rows() == ending
+                self.press("start")
+                self.press("a", settle=3500)
+                assert "Credits: 1000" in self.wait_until(self.is_hub)
+                assert self.progress() == progress
+                self.emulator.stop()
+                self.boot()
+                self.press("down")
+                assert self.rows() == ranking, self.rows()
+                assert self.progress() == progress
+                self.emulator.stop()
+                return day
+            else:
+                good, index, count, _ = map(int, route[0].split())
+                assert good == goods
+                self.warp(route[1], index, count)
+                self.service_ship()
+        raise AssertionError("Moon purchase/claim route exceeded the finite galaxy hop bound")
 
     def retire_and_resume(self, voyage, out):
         self.hub_option("CAREER")
@@ -209,7 +284,8 @@ class Playthrough:
         assert ram.read_bytes() == final_save, "Viewing the retirement result changed cartridge data"
 
 
-def main(build_rom, planner):
+def main(build_rom, planner, mode=None):
+    moon = mode == "--moon"
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="starport-full-career-") as temp:
@@ -218,12 +294,17 @@ def main(build_rom, planner):
         replay = Playthrough(rom, Path(planner).resolve())
         try:
             replay.start_career()
-            voyage, credits = replay.earn_retirement()
-            replay.retire_and_resume(voyage, out)
+            voyage, credits = replay.earn_retirement(moon=moon)
+            if moon:
+                day = replay.moon_and_resume(out)
+            else:
+                replay.retire_and_resume(voyage, out)
+                day = voyage
         finally:
             replay.emulator.stop(save=False)
-    print(f"PASS: earned {credits:,} credits over {voyage} controller voyages and restored the retirement rank "
-          f"after reboot ({replay.buttons:,} button presses)")
+    print(f"PASS: earned {credits:,} credits over {voyage} controller voyages; "
+          f"{'claimed moon' if moon else 'retired'} on day {day}, restored ranking after reboot "
+          f"({replay.buttons:,} button presses)")
 
 
 if __name__ == "__main__":

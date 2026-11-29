@@ -299,6 +299,52 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
     return fwrite(sram, 1, ST_SAVE_RAM_BANK_BYTES, stdout) != ST_SAVE_RAM_BANK_BYTES;
 }
 
+/* Test-only route search. Read the real generated galaxy, not fixture
+ * coordinates. Each later hop assumes refueling via the real shipyard. */
+static uint8_t reachable_from(const STGame *g,uint8_t from,uint8_t to){
+    return from!=to && (st_is_wormhole_route(&g->galaxy,from,to) ||
+        st_within_travel_range(&g->galaxy.systems[from],&g->galaxy.systems[to],
+            from==g->current?g->fuel:st_game_fuel_tanks(g)));
+}
+static uint8_t moon_route(const STGame *g,STTestTradeRoute *route){
+    uint8_t queue[ST_SYSTEMS],first[ST_SYSTEMS],target[ST_SYSTEMS]={0};
+    uint8_t head=0u,tail=0u,i,j,changed;
+    /* Find all worlds from which the one-way travel graph reaches Utopia.
+     * Do not buy a moon on an island that cannot reach the ending. */
+    target[ST_EVENT_UTOPIA]=1u;
+    do{
+        changed=0u;
+        for(i=0u;i<ST_SYSTEMS;i++)if(!target[i])
+            for(j=0u;j<ST_SYSTEMS;j++)if(target[j] && reachable_from(g,i,j)){
+                target[i]=changed=1u;break;
+            }
+    }while(changed);
+    if(!g->campaign.moon_bought){
+        uint8_t goals[ST_SYSTEMS]={0};
+        for(i=0u;i<4u;i++){
+            j=g->campaign.locations[i];
+            if(j<ST_SYSTEMS && target[j])goals[j]=1u;
+        }
+        memcpy(target,goals,sizeof(target));
+    }else{
+        memset(target,0,sizeof(target));target[ST_EVENT_UTOPIA]=1u;
+    }
+    memset(first,ST_SYSTEMS,sizeof(first));
+    first[g->current]=g->current;queue[tail++]=g->current;
+    while(head<tail){
+        i=queue[head++];
+        if(target[i]){
+            route->destination=first[i];
+            route->good=ST_GOODS;
+            route->credits=g->credits;
+            return 1u;
+        }
+        for(j=0u;j<ST_SYSTEMS;j++)if(first[j]==ST_SYSTEMS && reachable_from(g,i,j)){
+            first[j]=i==g->current?j:first[i];queue[tail++]=j;
+        }
+    }
+    return 0u;
+}
 int main(int argc, char *argv[]) {
     uint8_t sram[ST_SAVE_RAM_BANK_BYTES];
     STGame game;
@@ -309,20 +355,41 @@ int main(int argc, char *argv[]) {
         fputs("Career planner requires a little-endian host\n", stderr);
         return 1;
     }
-    if (argc == 2)
+    uint8_t earn_moon=(uint8_t)(argc==2 && !strcmp(argv[1],"--earn-moon"));
+    uint8_t navigate_moon=(uint8_t)(argc==2 && !strcmp(argv[1],"--moon-route"));
+    uint8_t read_progress=(uint8_t)(argc==2 && !strcmp(argv[1],"--profile-progress"));
+    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress)
         return write_fixture(argv[1], sram);
-    if (argc != 1 || fread(sram, 1, sizeof(sram), stdin) != sizeof(sram) ||
+    if ((argc != 1 && argc != 2) || fread(sram, 1, sizeof(sram), stdin) != sizeof(sram) ||
         !st_save_load_slots(&game, sram)) {
         fputs("Could not load the cartridge snapshot with the packed Game Boy layout\n", stderr);
         return 1;
     }
+    if(read_progress){
+        STProfileProgress progress;
+        if(!st_save_load_progress_slots(&progress,sram))return 1;
+        printf("%u %u %u\n",(unsigned)progress.completed,(unsigned)progress.endings,
+            (unsigned)progress.unlock_flags);
+        return 0;
+    }
     printf("%lu %u %u\n%s\n", (unsigned long)game.credits, (unsigned)game.days,
            (unsigned)ST_GOODS, st_system_names[game.current]);
-    if (game.credits >= ST_TEST_RETIREMENT_TARGET)
-        return 0;
-    if (!st_test_plan_trade(&game, &route)) {
-        fputs("No viable trading route from the saved game\n", stderr);
-        return 1;
+    if(navigate_moon){
+        if(!moon_route(&game,&route)){
+            fputs("No reachable moon offer and Utopia route\n",stderr);return 1;
+        }
+        if(route.destination==game.current){
+            uint8_t event=st_campaign_event(&game);
+            if(event==ST_EVENT_MOON_SALE)puts("BUY MOON");
+            else if(event==ST_EVENT_MOON_CLAIM)puts("CLAIM MOON");
+            else return 1;
+            return 0;
+        }
+    }else{
+        if(game.credits>=(earn_moon?550000UL:ST_TEST_RETIREMENT_TARGET))return 0;
+        if(!st_test_plan_trade(&game,&route)){
+            fputs("No viable trading route from the saved game\n",stderr);return 1;
+        }
     }
     /* The map orders reachable worlds after the current world, then wraps. */
     for (offset = 1; offset < ST_SYSTEMS; offset++) {
