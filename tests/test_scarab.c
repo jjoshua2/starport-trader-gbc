@@ -66,6 +66,9 @@ static void take(void){
 static uint16_t high(void *ctx,uint16_t n){(void)ctx;return n?(uint16_t)(n-1u):0u;}
 int main(void){
     uint32_t seed,rng,credits;
+    int32_t tradein;
+    int16_t police;
+    uint16_t reputation;
     uint8_t i,source,dest;
     STEncounterShip player,boss;
     STAttackRules rules={2u,0u,0u,0u,0u};
@@ -111,14 +114,17 @@ int main(void){
     g.encounter.session.opponent.ship.weapon[0]=g.encounter.session.opponent.ship.weapon[1]=-1;
     g.encounter.session.player.fighter=100u;
     g.encounter.ticks_left=0u;credits=g.credits;
+    police=g.police_score;reputation=g.reputation;
     for(i=0u;i<100u && g.encounter.active;i++)
         (void)st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK);
     assert(!g.encounter.active && g.scarab_status==ST_SCARAB_KILLED && g.credits==credits);
+    assert(g.police_score==police+1 && g.reputation>reputation);
     assert(st_campaign_event(&g)==ST_EVENT_SCARAB_DESTROYED);
     assert(st_campaign_accept(&g)==ST_TRADE_OK && g.scarab_status==ST_SCARAB_REWARD);
-    g.hull=80u;
+    g.hull=80u;tradein=st_game_ship_tradein(&g);
     assert(st_campaign_event(&g)==ST_EVENT_HULL_UPGRADE);
     assert(st_campaign_accept(&g)==ST_TRADE_OK && g.hull==130u && st_game_hull_max(&g)==150u);
+    assert(st_game_ship_tradein(&g)==tradein);
     assert(st_campaign_event(&g)==ST_EVENT_NONE && st_scarab_valid(&g));
     credits=g.credits;
     assert(st_game_repair(&g,65535u)==ST_TRADE_OK && g.hull==150u);
