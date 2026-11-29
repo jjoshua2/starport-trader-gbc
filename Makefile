@@ -6,7 +6,7 @@ LCC = $(GBDK_HOME)/bin/lcc
 ROM = build/starport-trader-preview.gbc
 GAME_SOURCES = src/original_market.c src/galaxy.c src/game.c src/bank_rules.c \
     src/encounter_game.c src/encounter_rules.c src/opponent.c src/encounter_session.c \
-    src/ship_catalog.c src/shipyard.c src/crew.c src/recovery.c src/campaign.c src/news.c
+    src/ship_catalog.c src/shipyard.c src/crew.c src/recovery.c src/campaign.c src/news.c src/trade_screen.c
 PROFILE_SOURCES = $(GAME_SOURCES) src/save_codec.c src/score_rules.c src/career.c
 CAREER_ROUTE_SOURCES = src/map_projection.c tests/career_route.c
 CAREER_REPLAY_PLANNER = build/career-replay-planner
@@ -21,7 +21,7 @@ $(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h
 $(ROM): src/crew.c src/crew.h
 $(ROM): src/port_ui.c src/port_ui.h
-$(ROM): src/trade_render.c src/trade_render.h
+$(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h
 $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
 $(ROM): src/recovery.c src/recovery.h
 $(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h
