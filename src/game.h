@@ -47,12 +47,16 @@ typedef struct {
  * Store only immutable home worlds and a packed pair of skill bytes per
  * member, plus the two hired IDs. Zero denotes an empty berth. */
 #define ST_MERCENARIES 29u
+#define ST_MERC_ZEETHIBAL 30u
 #define ST_MERC_SLOTS 2u
 typedef struct {
     uint8_t home[ST_MERCENARIES];
     uint8_t skills[ST_MERCENARIES][2];
     uint8_t aboard[ST_MERC_SLOTS];
 } STMercenaryRoster;
+typedef struct {
+    uint8_t location,status,zeethibal[2];
+} STWildQuest;
 
 typedef struct {
     STGalaxy galaxy;
@@ -78,6 +82,7 @@ typedef struct {
     uint8_t news_paid; /* Newspaper purchased during this port visit. */
     STCampaignExtra campaign_extra;
     STMercenaryRoster mercenaries;
+    STWildQuest wild;
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u
@@ -105,6 +110,7 @@ uint8_t st_game_refuel(STGame *g, uint8_t parsecs) ST_GAME_BANKED;
 uint8_t st_game_travel(STGame *g, uint8_t destination) ST_GAME_BANKED;
 uint32_t st_game_next_service_cost(const STGame *g) ST_GAME_BANKED;
 #define ST_TRAVEL_DEBT_LIMIT 10u
+#define ST_TRAVEL_WILD_UNARMED 11u
 uint32_t st_game_available_loan(const STGame *g) ST_GAME_BANKED;
 uint32_t st_game_borrow(STGame *g,uint32_t requested) ST_GAME_BANKED;
 uint32_t st_game_repay(STGame *g,uint32_t requested) ST_GAME_BANKED;

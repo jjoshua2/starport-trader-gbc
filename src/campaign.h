@@ -26,6 +26,10 @@
 #define ST_INVASION_ACKNOWLEDGED 11u
 #define ST_EVENT_DEVIDIA 22u
 #define ST_EVENT_GEMULON 32u
+#define ST_EVENT_WILD_PICKUP 16u
+#define ST_EVENT_WILD_DELIVERY 17u
+#define ST_EVENT_WILD_LEAVE 18u
+#define ST_EVENT_KRAVAT 50u
 #define ST_EVENT_NO_LOCATION 255u
 #define ST_EVENT_JAPORI 41u
 #define ST_EVENT_UTOPIA 109u
@@ -39,6 +43,10 @@
 void st_campaign_init(STGame *g) ST_GAME_BANKED;
 void st_campaign_expand(STGame *g) ST_GAME_BANKED;
 void st_campaign_advance(STGame *g) ST_GAME_BANKED;
+void st_campaign_wild_init(STGame *g) ST_GAME_BANKED;
+uint8_t st_campaign_wild_valid(const STGame *g) ST_GAME_BANKED;
+uint8_t st_campaign_wild_armed(const STGame *g) ST_GAME_BANKED;
+void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_valid(const STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED;

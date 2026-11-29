@@ -7,6 +7,9 @@
 #endif
 #include "campaign.h"
 #include "crew.h"
+#include "bank_rules.h"
+#include "career.h"
+#include "mercenary.h"
 #include <string.h>
 
 enum { FIRST_MOON=0, FIRST_SKILL=4, FIRST_RECORD=7, FIRST_CARGO=10,
@@ -81,6 +84,114 @@ void st_campaign_expand(STGame *g) ST_GAME_BANKED {
             return;
         }
 }
+void st_campaign_wild_init(STGame *g) ST_GAME_BANKED {
+    uint8_t w,attempt;
+    uint32_t rng=0xc2b2ae35UL;
+    memset(&g->wild,0,sizeof(g->wild));
+    g->wild.location=ST_EVENT_NO_LOCATION;
+    for(w=0u;w<ST_SYSTEMS;w++)
+        rng=(rng^g->galaxy.systems[w].x^((uint32_t)g->galaxy.systems[w].y<<8))*16777619UL;
+    if(!rng)rng=1u;
+    for(attempt=0u;attempt<ST_SYSTEMS;attempt++){
+        w=placement_roll(&rng);
+        if(!occupied(g,w) && w!=g->campaign_extra.jarek_location && w!=g->campaign_extra.invasion_location){
+            g->wild.location=w;return;
+        }
+    }
+    for(w=1u;w<ST_SYSTEMS;w++)
+        if(!occupied(g,w) && w!=g->campaign_extra.jarek_location && w!=g->campaign_extra.invasion_location){
+            g->wild.location=w;return;
+        }
+}
+uint8_t st_campaign_wild_valid(const STGame *g) ST_GAME_BANKED {
+    uint8_t w=g->wild.location,i,skill,fives=0,eights=0,tens=0;
+    if(g->wild.status>2u)return 0u;
+    if(g->wild.status && w!=ST_EVENT_NO_LOCATION)return 0u;
+    if(w!=ST_EVENT_NO_LOCATION){
+        if(w>=ST_SYSTEMS || fixed_world(w) || w==g->campaign_extra.jarek_location ||
+           w==g->campaign_extra.invasion_location)return 0u;
+        for(i=0u;i<ST_CAMPAIGN_LOCATIONS;i++)if(g->campaign.locations[i]==w)return 0u;
+    }
+    if(g->wild.status!=2u)return !g->wild.zeethibal[0] && !g->wild.zeethibal[1];
+    for(i=0u;i<4u;i++){
+        skill=st_mercenary_skill(g,ST_MERC_ZEETHIBAL,i);
+        if(skill==5u)++fives;
+        else if(skill==8u)++eights;
+        else if(skill==10u)++tens;
+    }
+    return fives==2u && eights==1u && tens==1u;
+}
+uint8_t st_campaign_wild_armed(const STGame *g) ST_GAME_BANKED {
+    uint8_t i;
+    for(i=0u;i<ST_SLOTS;i++)if(g->weapon[i]>=1)return 1u; /* Beam laser or better. */
+    return 0u;
+}
+static void unlock_zeethibal(STGame *g){
+    uint8_t skills[4],i,first=0u,second;
+    skills[0]=g->commander_pilot;skills[1]=g->commander_fighter;
+    skills[2]=g->commander_trader;skills[3]=g->commander_engineer;
+    for(i=1u;i<4u;i++)if(skills[i]<skills[first])first=i;
+    second=first==0u ? 1u : 0u;
+    for(i=0u;i<4u;i++)if(i!=first && skills[i]<skills[second])second=i;
+    g->wild.zeethibal[0]=g->wild.zeethibal[1]=0x55u;
+    /* Replace one nibble at a time, preserving the other skill. */
+    if(first&1u)g->wild.zeethibal[first>>1]=(uint8_t)((g->wild.zeethibal[first>>1]&15u)|0xa0u);
+    else g->wild.zeethibal[first>>1]=(uint8_t)((g->wild.zeethibal[first>>1]&0xf0u)|10u);
+    if(second&1u)g->wild.zeethibal[second>>1]=(uint8_t)((g->wild.zeethibal[second>>1]&15u)|0x80u);
+    else g->wild.zeethibal[second>>1]=(uint8_t)((g->wild.zeethibal[second>>1]&0xf0u)|8u);
+}
+/* Wild's original arrest formula: fine in 500-credit bands, +5% for Wild,
+ * minimum 30 days, confiscation, forced ship sale when unable to pay.
+ * The existing port's ship valuation and capped debt are used. */
+void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
+    STBank bank={0};
+    uint32_t fine,w,share,prison,days;
+    int32_t net=st_career_worth(g),record=g->police_score;
+    uint8_t i;
+    if(g->wild.status!=1u)return;
+    w=net>0 ? (uint32_t)net : 0UL;
+    share=record<0 ? (uint32_t)(-record) : 0UL;
+    if(share>80u)share=80u;
+    fine=(1UL+(((w/100UL)*share+(w%100UL)*share/100UL)/500UL))*500UL;
+    fine+=fine/20UL;
+    prison=record<-30 ? (uint32_t)(-record) : 30UL;
+    g->cargo[ST_GOOD_BLASTERS]=g->cargo[ST_GOOD_CRYSTALS]=0u;
+    g->cost_basis[ST_GOOD_BLASTERS]=g->cost_basis[ST_GOOD_CRYSTALS]=0u;
+    g->services.insurance=0u;g->services.no_claim=0u;
+    g->services.crew_roles=0u;
+    g->mercenaries.aboard[0]=g->mercenaries.aboard[1]=0u;
+    if(g->campaign.medicine==1u)g->campaign.medicine=2u;
+    if(g->campaign_extra.jarek==1u)g->campaign_extra.jarek=0u;
+    g->wild.status=0u;
+    if(g->credits<fine){
+        int32_t value=st_game_ship_tradein(g);
+        if(value>0){
+            w=(uint32_t)value;
+            g->credits=w>ST_MAX_CREDITS-g->credits ? ST_MAX_CREDITS : g->credits+w;
+        }
+        g->ship_type=0u;g->hull=st_shiptypes[0].hull_strength;g->fuel=st_shiptypes[0].fuel_tanks;
+        memset(g->cargo,0,sizeof(g->cargo));memset(g->cost_basis,0,sizeof(g->cost_basis));
+        for(i=0u;i<ST_SLOTS;i++){
+            g->weapon[i]=g->shield[i]=g->gadget[i]=-1;
+            g->shield_strength[i]=0u;
+        }
+        g->services.escape_pod=0u;
+    }
+    g->credits=g->credits>=fine ? g->credits-fine : 0UL;
+    st_game_set_police_score(g,-5);
+    st_crew_refresh(g);
+    days=(uint32_t)g->days+prison;g->days=(uint16_t)(days>65535UL?65535UL:days);
+    /* Other original timed quests advance while imprisoned. */
+    for(i=0u;i<7u;i++)st_campaign_advance(g);
+    bank.credits=g->credits;bank.debt=g->debt;
+    (void)st_bank_repay(&bank,bank.credits);
+    for(days=0u;days<prison && bank.debt;days++){
+        (void)st_bank_interest(&bank);
+        if(bank.debt>=ST_MAX_CREDITS){bank.debt=ST_MAX_CREDITS;break;}
+    }
+    g->credits=bank.credits;g->debt=bank.debt;g->news_paid=0u;
+    memset(&g->encounter,0,sizeof(g->encounter));
+}
 void st_campaign_advance(STGame *g) ST_GAME_BANKED {
     uint8_t *invasion=&g->campaign_extra.invasion;
     if(*invasion>=1u && *invasion<ST_INVASION_FAILED){
@@ -108,6 +219,7 @@ void st_campaign_init(STGame *g) ST_GAME_BANKED {
         g->campaign.locations[i]=place(g,&rng,0u);
     }
     st_campaign_expand(g);
+    st_campaign_wild_init(g);
 }
 uint8_t st_campaign_valid(const STGame *g) ST_GAME_BANKED {
     uint8_t i,j,w;
@@ -149,6 +261,10 @@ static uint8_t local_index(const STGame *g){
 uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED {
     uint8_t i;
     if(g->game_over || g->encounter.active || g->current>=ST_SYSTEMS)return ST_EVENT_NONE;
+    if(g->current==ST_EVENT_KRAVAT && g->wild.status==1u)return ST_EVENT_WILD_DELIVERY;
+    if(g->wild.status==1u && !st_campaign_wild_armed(g))return ST_EVENT_WILD_LEAVE;
+    if(g->current==g->wild.location && !g->wild.status && g->police_score< -5)
+        return ST_EVENT_WILD_PICKUP;
     if(g->current==ST_EVENT_UTOPIA && g->campaign.moon_bought)return ST_EVENT_MOON_CLAIM;
     if(g->current==ST_EVENT_JAPORI && g->campaign.medicine==1u)return ST_EVENT_MEDICINE_DELIVERY;
     if(g->current==ST_EVENT_DEVIDIA && g->campaign_extra.jarek==1u)return ST_EVENT_JAREK_DELIVERY;
@@ -191,6 +307,16 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
     uint8_t event=st_campaign_event(g),i,good,slot=ST_SLOTS;
     uint32_t price=0u,services;
     switch(event){
+        case ST_EVENT_WILD_PICKUP:
+            if(st_crew_occupied_berths(g)>=st_crew_capacity(g->ship_type))return ST_TRADE_NO_SLOT;
+            if(!st_campaign_wild_armed(g))return ST_TRADE_UNAVAILABLE;
+            g->wild.location=ST_EVENT_NO_LOCATION;g->wild.status=1u;
+            return ST_TRADE_OK;
+        case ST_EVENT_WILD_DELIVERY:
+            g->wild.status=2u;unlock_zeethibal(g);
+            if(g->police_score<0)st_game_set_police_score(g,0);
+            return ST_TRADE_OK;
+        case ST_EVENT_WILD_LEAVE:g->wild.status=0u;return ST_TRADE_OK;
         case ST_EVENT_MOON_SALE:price=ST_EVENT_MOON_PRICE;break;
         case ST_EVENT_SKILL:price=ST_EVENT_SKILL_PRICE;break;
         case ST_EVENT_ERASE_RECORD:price=ST_EVENT_RECORD_PRICE;break;
@@ -260,4 +386,8 @@ void st_campaign_lost_cargo(STGame *g) ST_GAME_BANKED {
     if(g->campaign.medicine==1u)g->campaign.medicine=0u;
     g->campaign.artifact=0u;
     if(g->campaign_extra.jarek==1u)g->campaign_extra.jarek=0u;
+    if(g->wild.status==1u){
+        g->wild.status=0u;
+        st_game_set_police_score(g,g->police_score<INT16_MIN+4 ? INT16_MIN : (int16_t)(g->police_score-4));
+    }
 }

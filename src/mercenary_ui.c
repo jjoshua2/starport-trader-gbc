@@ -7,11 +7,11 @@
 #include <stdio.h>
 #include "crew.h"
 #include "mercenary_ui.h"
-static const char *const names[ST_MERCENARIES]={
+static const char *const names[ST_MERC_ZEETHIBAL]={
     "Alyssa","Armatur","Bentos","C2U2","Chi'Ti","Crystal","Dane","Deirdre",
     "Doc","Draco","Iranda","Jeremiah","Jujubal","Krydon","Luis","Mercedez",
     "Milete","Muri-L","Mystyc","Nandi","Orestes","Pancho","PS37","Quarck",
-    "Sosumi","Uma","Wesley","Wonton","Yorvick"
+    "Sosumi","Uma","Wesley","Wonton","Yorvick","Zeethibal"
 };
 static void line(uint8_t y,const char *s){gotoxy(0,y);printf("%s",s);}
 void st_draw_mercenary_roster(const STGame *g,uint8_t selected,uint8_t confirm,uint8_t feedback) ST_GAME_BANKED {

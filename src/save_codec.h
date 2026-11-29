@@ -11,7 +11,8 @@
 #else
 #define ST_SAVE_BANKED
 #endif
-#define ST_SAVE_VERSION 11u
+#define ST_SAVE_VERSION 12u
+#define ST_SAVE_MERC_VERSION 11u
 #define ST_SAVE_QUEST_EXTRA_VERSION 10u
 #define ST_SAVE_NEWS_VERSION 9u
 #define ST_SAVE_CAMPAIGN_VERSION 8u
@@ -38,7 +39,10 @@ typedef char st_save_extra_size[(sizeof(STCampaignExtra)==ST_SAVE_QUEST_EXTRA_BY
 #define ST_SAVE_MERC_OFFSET (ST_SAVE_QUEST_EXTRA_OFFSET+2u*ST_SAVE_QUEST_EXTRA_BYTES)
 #define ST_SAVE_MERC_BYTES (ST_MERCENARIES*3u+ST_MERC_SLOTS)
 typedef char st_save_merc_size[(sizeof(STMercenaryRoster)==ST_SAVE_MERC_BYTES) ? 1 : -1];
-typedef char st_save_two_slots_fit[(ST_SAVE_MERC_OFFSET+2u*ST_SAVE_MERC_BYTES <= ST_SAVE_RAM_BANK_BYTES) ? 1 : -1];
+#define ST_SAVE_WILD_OFFSET (ST_SAVE_MERC_OFFSET+2u*ST_SAVE_MERC_BYTES)
+#define ST_SAVE_WILD_BYTES 4u
+typedef char st_save_wild_size[(sizeof(STWildQuest)==ST_SAVE_WILD_BYTES)?1:-1];
+typedef char st_save_two_slots_fit[(ST_SAVE_WILD_OFFSET+2u*ST_SAVE_WILD_BYTES <= ST_SAVE_RAM_BANK_BYTES) ? 1 : -1];
 enum { ST_SAVE_EMPTY, ST_SAVE_ACTIVE, ST_SAVE_RESULT };
 /* Validates the core of any supported format. */
 uint8_t st_save_slot_valid(const volatile uint8_t *slot, uint32_t *sequence) ST_SAVE_BANKED;
