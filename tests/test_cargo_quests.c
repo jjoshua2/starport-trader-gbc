@@ -1,6 +1,7 @@
 /* Verify special cargo rules, once-per-arrival effects and save trailers. */
 #include "campaign.h"
 #include "cargo_quests.h"
+#include "boss_quests.h"
 #include "career.h"
 #include "save_codec.h"
 #include <assert.h>
@@ -74,6 +75,13 @@ static void test_quote_save(void){
     ram[ST_SAVE_LOTTERY_OFFSET]=g.current;
     assert(st_save_load_slots(&loaded,ram));
     assert(loaded.criminal_quote_bits==1u && loaded.lottery_location==ST_EVENT_NO_LOCATION);
+    /* A v15 profile must retain its lottery and quote bits, while boss
+     * placement ignores arbitrary bytes beyond that format's last trailer. */
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);downgrade(ST_SAVE_LOTTERY_VERSION);
+    memset(ram+ST_SAVE_BOSS_OFFSET,255u,2u*ST_SAVE_BOSS_BYTES);
+    assert(st_save_load_slots(&loaded,ram) && st_boss_valid(&loaded));
+    assert(loaded.lottery_location==g.lottery_location && loaded.criminal_quote_bits==g.criminal_quote_bits);
+    assert(!loaded.monster_status && !loaded.dragonfly_status && loaded.galaxy.rng_state==rng);
     /* Legacy v13 saved only the discounted quote. Its original ambiguity
      * cannot be recovered; select the lower compatible price, no reroll. */
     memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
