@@ -317,6 +317,56 @@ def check_scarab(build_rom, planner, out):
         emulator.screen.image.save(out / "campaign-scarab-hull.png")
         emulator.stop()
 
+def check_experiment(build_rom, planner, out):
+    with TemporaryDirectory(prefix="starport-experiment-") as temp:
+        rom = fixture(build_rom, planner, temp, "experiment")
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_event(emulator, "DANGEROUS EXPERIMENT")
+        press(emulator, "a", settle=1200)
+        press(emulator, "b")
+        press(emulator, "right")
+        assert "Daled: 10 warps left" in screen_lines(emulator), screen_lines(emulator)
+        emulator.stop()
+
+        rom = fixture(build_rom, planner, temp, "experiment-reward")
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_event(emulator, "EXPERIMENT STOPPED")
+        press(emulator, "a", settle=1200)
+        assert "Event completed" in screen_lines(emulator)
+        emulator.stop()
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_hub_option(emulator, "GALAXY MAP")
+        assert "SEL: SINGULARITY" in screen_lines(emulator)
+        press(emulator, "select")
+        assert "SEL: NORMAL WARP" in screen_lines(emulator)
+        press(emulator, "down")
+        press(emulator, "a")
+        assert "Use singularity?" in screen_lines(emulator)
+        assert "No fuel or time cost" in screen_lines(emulator)
+        emulator.screen.image.save(out / "campaign-singularity.png")
+        press(emulator, "b")
+        assert "SEL: NORMAL WARP" in screen_lines(emulator)
+        press(emulator, "a")
+        press(emulator, "a", settle=1200)
+        for _ in range(100):
+            rows = screen_lines(emulator)
+            if "SPACE ENCOUNTER" not in rows:
+                break
+            hostile = any(line.startswith("> ATTACK") for line in rows[13:17])
+            press(emulator, "b" if hostile else "a", settle=150)
+        else:
+            raise AssertionError("Singularity voyage did not resolve")
+        assert any(line.startswith("Day 0 Fuel 0/14") for line in screen_lines(emulator)), screen_lines(emulator)
+        emulator.stop()
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_hub_option(emulator, "GALAXY MAP")
+        assert "SEL: SINGULARITY" not in screen_lines(emulator)
+        emulator.stop()
+
 def main(build_rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -399,6 +449,7 @@ def main(build_rom, planner):
     check_wild(build_rom, planner, out)
     check_lottery(build_rom, planner)
     check_scarab(build_rom, planner, out)
+    check_experiment(build_rom, planner, out)
     check_boss_quests(build_rom, planner, out)
     print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")
 
