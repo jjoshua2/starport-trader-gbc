@@ -121,10 +121,10 @@ static uint16_t profile_checksum(const volatile uint8_t *ram,uint8_t index,uint1
         src=ram+ST_SAVE_EXPERIMENT_OFFSET+index*ST_SAVE_EXPERIMENT_BYTES;
         for(i=0u;i<ST_SAVE_EXPERIMENT_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
-    if(version==ST_SAVE_TONIC_VERSION)crc=crc_byte(crc,ram[ST_SAVE_RARE_OFFSET+index]);
+    if(version>=ST_SAVE_TONIC_VERSION)crc=crc_byte(crc,ram[ST_SAVE_RARE_OFFSET+index]);
     if(version>=ST_SAVE_VERSION){
-        src=ram+ST_SAVE_RARE_OFFSET+index*ST_SAVE_RARE_BYTES;
-        for(i=0u;i<ST_SAVE_RARE_BYTES;i++)crc=crc_byte(crc,src[i]);
+        src=ram+ST_SAVE_RARE_EXTRA_OFFSET+index*ST_SAVE_RARE_EXTRA_BYTES;
+        for(i=0u;i<ST_SAVE_RARE_EXTRA_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
     return crc;
 }
@@ -227,8 +227,8 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
         g->experiment_offer=experiment[0];g->experiment_status=experiment[1];
         g->rip_probability=experiment[2];g->experiment_news=experiment[3];
     }else st_experiment_init(g);
+    if(version>=ST_SAVE_TONIC_VERSION)g->rare_seen=ram[ST_SAVE_RARE_OFFSET+index];
     if(version==ST_SAVE_TONIC_VERSION){
-        g->rare_seen=ram[ST_SAVE_RARE_OFFSET+index];
         /* v19 assigned kinds 8 and 9 to bottles. v20 restores the
          * original six-way ordering; translate both saved kind fields. */
         if(g->encounter.kind==8u || g->encounter.kind==9u)
@@ -237,8 +237,8 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
             g->encounter.session.opponent.kind=(uint8_t)(ST_ENC_BOTTLE_OLD+g->encounter.session.opponent.kind-8u);
     }
     if(version>=ST_SAVE_VERSION){
-        const volatile uint8_t *rare=ram+ST_SAVE_RARE_OFFSET+index*ST_SAVE_RARE_BYTES;
-        g->rare_seen=rare[0];g->marie_pending=rare[1];g->rare_news=rare[2];
+        const volatile uint8_t *rare=ram+ST_SAVE_RARE_EXTRA_OFFSET+index*ST_SAVE_RARE_EXTRA_BYTES;
+        g->marie_pending=rare[0];g->rare_news=rare[1];
     }
     if(g->criminal_quote_bits>>ST_GOODS)return 0;
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
@@ -359,8 +359,10 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     {volatile uint8_t *experiment=ram+ST_SAVE_EXPERIMENT_OFFSET+next*ST_SAVE_EXPERIMENT_BYTES;
      experiment[0]=g->experiment_offer;experiment[1]=g->experiment_status;
      experiment[2]=g->rip_probability;experiment[3]=g->experiment_news;}
-    {volatile uint8_t *rare=ram+ST_SAVE_RARE_OFFSET+next*ST_SAVE_RARE_BYTES;
-     rare[0]=g->rare_seen;rare[1]=g->marie_pending;rare[2]=g->rare_news;}
+    /* Never overwrite the other slot's v19 occurrence byte during migration. */
+    ram[ST_SAVE_RARE_OFFSET+next]=g->rare_seen;
+    {volatile uint8_t *rare=ram+ST_SAVE_RARE_EXTRA_OFFSET+next*ST_SAVE_RARE_EXTRA_BYTES;
+     rare[0]=g->marie_pending;rare[1]=g->rare_news;}
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_CORE_BYTES);
     write32(slot,8u,last+1u);
