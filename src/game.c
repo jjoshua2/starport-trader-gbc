@@ -10,6 +10,7 @@
 #include "crew.h"
 #include "recovery.h"
 #include "campaign.h"
+#include "mercenary.h"
 #include <string.h>
 
 uint16_t st_game_hold(const STGame *g) ST_GAME_BANKED {
@@ -30,6 +31,20 @@ void st_game_refresh_buy_quotes(STGame *g) ST_GAME_BANKED {
     /* Reapply the spread to existing quotes without refreshing stock or RNG. */
     for(good=0u;good<ST_GOODS;good++)
         if(g->buy_price[good])g->buy_price[good]=buy_quote(g,g->sell_price[good]);
+}
+
+void st_game_set_police_score(STGame *g,int16_t score) ST_GAME_BANKED {
+    uint8_t good,was_criminal=g->police_score < -5,criminal=score < -5;
+    g->police_score=score;
+    if(was_criminal==criminal)return;
+    /* Match Traveler.c's intermediary deduction and Skill.c's
+     * RecalculateSellPrices inverse. Integer rounding is intentional.
+     * No new market roll: preserve stock, event prices and the RNG stream. */
+    for(good=0u;good<ST_GOODS;good++){
+        uint32_t sell=g->sell_price[good];
+        g->sell_price[good]=(uint16_t)(criminal ? sell*90u/100u : sell*100u/90u);
+    }
+    st_game_refresh_buy_quotes(g);
 }
 
 void st_game_quotes(STGame *g) ST_GAME_BANKED {
@@ -73,6 +88,8 @@ uint8_t st_game_effective_skill(const STGame *g,uint8_t skill) ST_GAME_BANKED {
         base=g->commander_engineer;
         if(st_game_has_gadget(g,ST_GADGET_AUTO_REPAIR))bonus=ST_GADGET_SKILL_BONUS;
     }else return 1u;
+    base=st_mercenary_best(g,skill,base);
+    if(skill==ST_SKILL_TRADER && g->campaign_extra.jarek==2u)++base;
     base+=bonus;
     /* Space Trader 1.2.2 Skill.c AdaptDifficulty: +1 on Beginner/Easy,
      * -1 (but minimum 1) on Impossible, unchanged on Normal/Hard.
@@ -116,6 +133,7 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
     g->difficulty=difficulty;
     st_game_quotes(g);
     st_campaign_init(g);
+    st_mercenary_init(g);
     return 1;
 }
 uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
@@ -212,6 +230,7 @@ uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
     uint16_t wages;
     int32_t ship_value;
     if(g->game_over || destination>=ST_SYSTEMS || destination==g->current)return ST_TRAVEL_INVALID;
+    if(g->wild.status==1u && !st_campaign_wild_armed(g))return ST_TRAVEL_WILD_UNARMED;
     wormhole=st_is_wormhole_route(&g->galaxy,g->current,destination);
     dist=st_travel_distance(&g->galaxy.systems[g->current],
                               &g->galaxy.systems[destination]);
@@ -236,6 +255,7 @@ uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
     g->galaxy.systems[g->current].countdown=(uint8_t)(3u+g->difficulty);
     ++g->days;
     g->news_paid=0u;
+    st_campaign_advance(g);
     if((g->police_score>0 && g->police_score<INT16_MAX && g->days%3u==0u) ||
        (g->police_score< -5 && (g->difficulty<=2u || g->days%g->difficulty==0u)))
         ++g->police_score;

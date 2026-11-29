@@ -9,6 +9,7 @@
 #include "career.h"
 #include "crew.h"
 #include "campaign.h"
+#include "mercenary.h"
 #include <stdint.h>
 #include <string.h>
 
@@ -82,7 +83,19 @@ static uint16_t profile_checksum(const volatile uint8_t *ram,uint8_t index,uint1
         src=ram+campaign_offset(index);
         for(i=0;i<ST_SAVE_CAMPAIGN_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
-    if(version>=ST_SAVE_VERSION)crc=crc_byte(crc,ram[ST_SAVE_NEWS_OFFSET+index]);
+    if(version>=ST_SAVE_NEWS_VERSION)crc=crc_byte(crc,ram[ST_SAVE_NEWS_OFFSET+index]);
+    if(version>=ST_SAVE_QUEST_EXTRA_VERSION){
+        src=ram+ST_SAVE_QUEST_EXTRA_OFFSET+index*ST_SAVE_QUEST_EXTRA_BYTES;
+        for(i=0;i<ST_SAVE_QUEST_EXTRA_BYTES;i++)crc=crc_byte(crc,src[i]);
+    }
+    if(version>=ST_SAVE_MERC_VERSION){
+        src=ram+ST_SAVE_MERC_OFFSET+index*ST_SAVE_MERC_BYTES;
+        for(i=0;i<ST_SAVE_MERC_BYTES;i++)crc=crc_byte(crc,src[i]);
+    }
+    if(version>=ST_SAVE_VERSION){
+        src=ram+ST_SAVE_WILD_OFFSET+index*ST_SAVE_WILD_BYTES;
+        for(i=0;i<ST_SAVE_WILD_BYTES;i++)crc=crc_byte(crc,src[i]);
+    }
     return crc;
 }
 static uint8_t profile_slot_valid(const volatile uint8_t *ram,uint8_t index,uint32_t *seq){
@@ -146,7 +159,19 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
         const volatile uint8_t *campaign=ram+campaign_offset(index);
         for(i=0;i<ST_SAVE_CAMPAIGN_BYTES;i++)((uint8_t*)&g->campaign)[i]=campaign[i];
     }else st_campaign_init(g);
-    if(version>=ST_SAVE_VERSION)g->news_paid=ram[ST_SAVE_NEWS_OFFSET+index];
+    if(version>=ST_SAVE_NEWS_VERSION)g->news_paid=ram[ST_SAVE_NEWS_OFFSET+index];
+    if(version>=ST_SAVE_QUEST_EXTRA_VERSION){
+        const volatile uint8_t *extra=ram+ST_SAVE_QUEST_EXTRA_OFFSET+index*ST_SAVE_QUEST_EXTRA_BYTES;
+        for(i=0;i<ST_SAVE_QUEST_EXTRA_BYTES;i++)((uint8_t*)&g->campaign_extra)[i]=extra[i];
+    }else if(version>=ST_SAVE_CAMPAIGN_VERSION)st_campaign_expand(g);
+    if(version>=ST_SAVE_MERC_VERSION){
+        const volatile uint8_t *merc=ram+ST_SAVE_MERC_OFFSET+index*ST_SAVE_MERC_BYTES;
+        for(i=0;i<ST_SAVE_MERC_BYTES;i++)((uint8_t*)&g->mercenaries)[i]=merc[i];
+    }else st_mercenary_init(g);
+    if(version>=ST_SAVE_VERSION){
+        const volatile uint8_t *wild=ram+ST_SAVE_WILD_OFFSET+index*ST_SAVE_WILD_BYTES;
+        for(i=0;i<ST_SAVE_WILD_BYTES;i++)((uint8_t*)&g->wild)[i]=wild[i];
+    }else st_campaign_wild_init(g);
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
        g->trader_skill<1u || g->trader_skill>12u ||
@@ -158,7 +183,7 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
            g->commander_trader+g->commander_engineer!=20u) ||
         (version>=ST_SAVE_CAMPAIGN_VERSION && (uint16_t)g->commander_pilot+g->commander_fighter+
            g->commander_trader+g->commander_engineer<20)) ||
-       !st_campaign_valid(g) || g->news_paid>1u ||
+       !st_campaign_valid(g) || !st_campaign_wild_valid(g) || g->news_paid>1u ||
        !st_crew_valid(g) ||
        g->trader_skill!=st_game_effective_skill(g,ST_SKILL_TRADER) ||
        g->services.escape_pod>1u || g->services.insurance>g->services.escape_pod ||
@@ -243,6 +268,12 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     for(i=0;i<ST_SAVE_CAMPAIGN_BYTES;i++)
         ram[campaign_offset(next)+i]=((const uint8_t*)&g->campaign)[i];
     ram[ST_SAVE_NEWS_OFFSET+next]=g->news_paid;
+    for(i=0;i<ST_SAVE_QUEST_EXTRA_BYTES;i++)
+        ram[ST_SAVE_QUEST_EXTRA_OFFSET+next*ST_SAVE_QUEST_EXTRA_BYTES+i]=((const uint8_t*)&g->campaign_extra)[i];
+    for(i=0;i<ST_SAVE_MERC_BYTES;i++)
+        ram[ST_SAVE_MERC_OFFSET+next*ST_SAVE_MERC_BYTES+i]=((const uint8_t*)&g->mercenaries)[i];
+    for(i=0;i<ST_SAVE_WILD_BYTES;i++)
+        ram[ST_SAVE_WILD_OFFSET+next*ST_SAVE_WILD_BYTES+i]=((const uint8_t*)&g->wild)[i];
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_CORE_BYTES);
     write32(slot,8u,last+1u);

@@ -8,6 +8,7 @@
 
 uint8_t st_crew_capacity(uint8_t ship_type) ST_GAME_BANKED;
 uint8_t st_crew_count(const STGame *game) ST_GAME_BANKED;
+uint8_t st_crew_occupied_berths(const STGame *game) ST_GAME_BANKED;
 uint8_t st_crew_has_role(const STGame *game,uint8_t role) ST_GAME_BANKED;
 uint8_t st_crew_valid(const STGame *game) ST_GAME_BANKED;
 uint8_t st_crew_role_wage(uint8_t role) ST_GAME_BANKED;

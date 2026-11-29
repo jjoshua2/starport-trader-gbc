@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify ship sprites and dismissal of a contract loaded from a v7 preview save."""
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -84,6 +85,62 @@ def verify_flight_sprite(emulator, out):
     raise AssertionError("Purchased Bumblebee sprite did not appear in the arrival scene")
 
 
+def open_roster(emulator):
+    press(emulator, "select")
+    press(emulator, "left")
+    assert "PERSONNEL ROSTER" in screen_lines(emulator), screen_lines(emulator)
+
+
+def verify_named_crew(build_rom, planner, out):
+    with TemporaryDirectory(prefix="starport-named-crew-") as temp:
+        rom = Path(temp) / "named-crew.gbc"
+        shutil.copyfile(build_rom, rom)
+        ram = subprocess.check_output([str(planner.resolve()), "--named-crew"])
+        assert len(ram) == 8192
+        rom.with_suffix(".gbc.ram").write_bytes(ram)
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        cash = screen_lines(emulator)[3]
+        open_roster(emulator)
+        rows = screen_lines(emulator)
+        assert ">Hire: Alyssa" in rows and "Berths: 0/1" in rows, rows
+        skills = [int(v) for row in rows[11:13] for v in re.findall(r"\d+", row)]
+        assert len(skills) == 4 and all(1 <= s <= 10 for s in skills), rows
+        wage = 3 * sum(skills)
+        assert f"Daily pay: {wage} cr" in rows, rows
+        emulator.screen.image.save(out / "mercenary-hire.png")
+        press(emulator, "a", settle=1200)
+        rows = screen_lines(emulator)
+        assert "Crew: Alyssa" in rows and "Berths: 1/1" in rows, rows
+        assert f"Wages: {wage} cr/warp" in rows, rows
+        press(emulator, "b")
+        press(emulator, "b")
+        assert screen_lines(emulator)[3] == cash, screen_lines(emulator)
+        emulator.stop()
+
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_roster(emulator)
+        assert "Crew: Alyssa" in screen_lines(emulator)
+        press(emulator, "down")
+        press(emulator, "a")
+        assert "Confirm dismissal?" in screen_lines(emulator)
+        press(emulator, "b")
+        assert ">Crew: Alyssa" in screen_lines(emulator)
+        press(emulator, "a")
+        press(emulator, "a", settle=1200)
+        rows = screen_lines(emulator)
+        assert "Hire: Alyssa" in rows and "Berths: 0/1" in rows, rows
+        assert "Wages: 0 cr/warp" in rows, rows
+        emulator.stop()
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_roster(emulator)
+        assert ">Hire: Alyssa" in screen_lines(emulator)
+        assert "Berths: 0/1" in screen_lines(emulator)
+        emulator.stop()
+
+
 def main(build_rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -136,7 +193,8 @@ def main(build_rom, planner):
         assert_no_crew_menu(emulator)
         assert cash_line in screen_lines(emulator)
         emulator.stop()
-    print("PASS: purchased ship sprites, preview crew restoration and persistent dismissal")
+    verify_named_crew(build_rom, planner, out)
+    print("PASS: ship sprites, preview crew migration, named hiring and persistent dismissal")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,800 @@
+#!/usr/bin/env python3
+"""ROM encounter action matrix: inspect, bribe, surrender, orbital trade.
+
+The host tests cover these contact actions, but only the ROM proves the
+menu wiring: the options offered, the prices shown, and the resulting
+credits/cargo changes after real controller input. Encounters are rolled
+per warp, so the script voyages until each action has been performed once
+(police inspect on a clean ship, pirate surrender with cargo aboard, one
+orbital trade, and a police bribe with contraband aboard in a system that
+bans it). State is read from screen text.
+
+Two facts about the ROM shape the script. First, a warp can produce
+several contacts in a row: after one contact ends, `st_game_encounter_next`
+rolls the route's remaining ticks and may open another contact before the
+hub appears. So after every action the script settles the whole route
+(`settle_route`) instead of assuming the hub is next. Second, each route
+is accounted exactly: the expected (credits, hold) is tracked through
+every action on the route and asserted against the hub state when the
+route settles, so a wrong price, a seized cargo, or a stray fine fails
+the run instead of passing silently.
+"""
+from pathlib import Path
+import re
+import shutil
+import sys
+from tempfile import TemporaryDirectory
+
+from pyboy import PyBoy
+
+SAVE_SETTLE = 520
+OUT = Path("build/smoke")
+
+# Encounter screen layout (src/main.c, PAGE_ENCOUNTER draw).
+NOTICE_ROW = 12
+OPTIONS_START = 13
+OPTIONS_END = 17  # exclusive; up to 4 options on rows 13-16
+
+
+def boot(rom):
+    emulator = PyBoy(str(rom), window="null", sound_emulated=False, fast_mode=True)
+    emulator.set_emulation_speed(0)
+    emulator.tick(420)
+    return emulator
+
+
+def press(emulator, button, settle=80):
+    emulator.button_press(button)
+    emulator.tick(2)
+    emulator.button_release(button)
+    emulator.tick(settle)
+
+
+def screen_lines(emulator):
+    # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
+    rows = []
+    for row in range(18):
+        first_tile = 0x9800 + row * 32
+        tiles = emulator.memory[first_tile : first_tile + 20]
+        rows.append("".join(chr(tile + 0x20) for tile in tiles).strip())
+    return rows
+
+
+def shot(emulator, name):
+    emulator.screen.image.save(OUT / name)
+
+
+def open_hub_option(emulator, label):
+    for _ in range(5):
+        if f"> {label}" in screen_lines(emulator):
+            press(emulator, "a", 240)
+            return
+        press(emulator, "down", 80)
+    raise AssertionError(f"Spaceport menu selection {label!r} missing: {screen_lines(emulator)}")
+
+
+def hub_state(emulator):
+    """(credits, hold_used) from the hub screen, or None if not on the hub."""
+    rows = screen_lines(emulator)
+    credits = hold = None
+    for row in rows:
+        match = re.search(r"Credits: (\d+)", row)
+        if match:
+            credits = int(match.group(1))
+        match = re.search(r"(\d+)/(\d+) bays", row)
+        if match:
+            hold = int(match.group(1))
+    if credits is None or hold is None:
+        return None
+    return credits, hold
+
+
+def wait_hub(emulator, tries=40):
+    for _ in range(tries):
+        state = hub_state(emulator)
+        if state is not None:
+            return state
+        emulator.tick(500)
+    raise AssertionError(f"Hub never rendered: {screen_lines(emulator)}")
+
+
+def back_to_hub(emulator, presses=3):
+    """Press B until the hub is showing. Only from market/trade/bank screens."""
+    for _ in range(presses):
+        if hub_state(emulator) is not None:
+            return wait_hub(emulator)
+        press(emulator, "b", 120)
+    return wait_hub(emulator)
+
+
+def wait_encounter_or_hub(emulator, tries=40):
+    """After a warp: return ("encounter", kind), ("hub", state) or ("ending", None)."""
+    for _ in range(tries):
+        rows = screen_lines(emulator)
+        if "SPACE ENCOUNTER" in rows:
+            if "PIRATE SHIP" in rows:
+                return "encounter", "PIRATE"
+            if "POLICE PATROL" in rows:
+                return "encounter", "POLICE"
+            if "TRADING VESSEL" in rows:
+                return "encounter", "TRADER"
+            raise AssertionError(f"Encounter with unknown kind: {rows}")
+        if "SHIP DESTROYED" in rows:
+            return "ending", None
+        state = hub_state(emulator)
+        if state is not None:
+            return "hub", state
+        emulator.tick(500)
+    raise AssertionError(f"Warp never resolved: {screen_lines(emulator)}")
+
+
+def encounter_options(emulator):
+    """[(name, selected)] for the options on rows 13-16 of the encounter screen."""
+    rows = screen_lines(emulator)
+    options = []
+    for row in rows[OPTIONS_START:OPTIONS_END]:
+        text = row.strip()
+        if not text:
+            continue
+        if text.startswith("> "):
+            options.append((text[2:], True))
+        else:
+            options.append((text, False))
+    return options
+
+
+def notice_in(rows):
+    for row in rows:
+        for notice in (
+            "Inspection cleared",
+            "Cargo seized / fine",
+            "Patrol let you pass",
+            "Cargo surrendered",
+            "Cargo transferred",
+        ):
+            if notice in row:
+                return notice
+    return None
+
+
+def press_a_confirm(emulator, notice=None, tries=3):
+    """Press A on the encounter screen and confirm it registered.
+
+    If `notice` is given, poll for that text anywhere on screen (it shows on
+    the encounter screen's row 12, and on the hub's row 6 once the route
+    ends). Otherwise confirm by the encounter screen going away or the rows
+    changing. Retries the press if nothing confirms it, so a lost press
+    cannot silently skip an action. Returns the rows after a confirmed press.
+    """
+    before = screen_lines(emulator)
+    for _ in range(tries):
+        press(emulator, "a", 180)
+        for _ in range(10):
+            rows = screen_lines(emulator)
+            if notice and any(notice in row for row in rows):
+                return rows
+            if "SPACE ENCOUNTER" not in rows:
+                return rows
+            if rows != before:
+                return rows
+            emulator.tick(60)
+    raise AssertionError(f"A press did not register (notice {notice!r}): {before}")
+
+
+def select_option(emulator, name, notice=None):
+    """Move the encounter cursor onto `name` and press A. Returns the rows
+    after the press.
+
+    If `notice` is given, the press is confirmed against that notice text
+    (retried if it did not register). Without a notice, the press is fired
+    once and the caller re-polls: a lost press just means the same encounter
+    is handled again, and requiring a screen change here would false-fail
+    when the next contact looks identical (e.g. another PASS-only trader).
+    """
+    for _ in range(5):
+        options = encounter_options(emulator)
+        names = [option[0] for option in options]
+        if name not in names:
+            raise AssertionError(f"Option {name!r} not offered (have {names}): {screen_lines(emulator)}")
+        selected = [option[1] for option in options].index(True)
+        target = names.index(name)
+        if selected == target:
+            if notice is not None:
+                return press_a_confirm(emulator, notice=notice)
+            press(emulator, "a", SAVE_SETTLE)
+            return screen_lines(emulator)
+        press(emulator, "down" if target > selected else "up", 80)
+    raise AssertionError(f"Could not select {name!r}: {screen_lines(emulator)}")
+
+
+def market_credits(rows):
+    """Credits from the market screen (row 2: 'BUY  Cr:1000' -- print_credits
+    appends the number with no space after 'Cr:')."""
+    match = re.search(r"Cr:\s*(\d+)", rows[2])
+    assert match, f"Market credits missing: {rows}"
+    return int(match.group(1))
+
+
+def buy_units(emulator, good_name, count):
+    """Buy up to `count` units of a good at the market, one at a time.
+
+    Returns (bought, hub_state). Stops early if the good is unquotable or
+    out of stock here (the caller retries elsewhere). Asserts the per-unit
+    price is charged exactly for every unit actually bought.
+    """
+    open_hub_option(emulator, "MARKET")
+    set_market_tab(emulator, sell=False)
+    bought = 0
+    for _ in range(count):
+        for _ in range(10):
+            if screen_lines(emulator)[14] == good_name:
+                break
+            press(emulator, "down", 80)
+        else:
+            raise AssertionError(f"Market selection never reached {good_name!r}: {screen_lines(emulator)}")
+        rows = screen_lines(emulator)
+        if "No local quote" in rows[16]:
+            break
+        before = market_credits(rows)
+        press(emulator, "a", 120)  # Quantity screen.
+        rows = screen_lines(emulator)
+        if not rows[3].startswith(f"Buy: {good_name}"):
+            break  # No stock: A did nothing, still on the market.
+        match = re.match(r"^Price: (\d+)", rows[5])
+        assert match, f"Buy price missing: {rows}"
+        price = int(match.group(1))
+        match = re.match(r"^Available: (\d+)", rows[7])
+        assert match, f"Buy availability missing: {rows}"
+        assert int(match.group(1)) > 0, f"{good_name} shows Available 0: {rows}"
+        press(emulator, "a", 120)  # Confirm one unit.
+        bought += 1
+        after_rows = screen_lines(emulator)
+        assert "BUY" in after_rows[2], f"Not back on the market: {after_rows}"
+        after = market_credits(after_rows)
+        assert after == before - price, f"Market buy mis-charged: {before} - {price} != {after}"
+    return bought, back_to_hub(emulator)
+
+
+def set_market_tab(emulator, sell):
+    """Set the market to the BUY (sell=False) or SELL (sell=True) tab.
+    LEFT/RIGHT toggles the tab; the tab persists, so always set it
+    explicitly before a buy or a sell."""
+    for _ in range(2):
+        if screen_lines(emulator)[2].startswith("SELL" if sell else "BUY"):
+            return
+        press(emulator, "left", 80)
+    raise AssertionError(
+        f"Could not set market tab to {'SELL' if sell else 'BUY'}: {screen_lines(emulator)}"
+    )
+
+
+def sell_units(emulator, good_name, count):
+    """Sell up to `count` units of a good at the market, in one trade.
+    Returns (sold, hub_state). Leaves the market on the BUY tab."""
+    open_hub_option(emulator, "MARKET")
+    set_market_tab(emulator, sell=True)
+    for _ in range(10):
+        if screen_lines(emulator)[14] == good_name:
+            break
+        press(emulator, "down", 80)
+    else:
+        raise AssertionError(f"Market selection never reached {good_name!r}: {screen_lines(emulator)}")
+    rows = screen_lines(emulator)
+    if "No local quote" in rows[16]:
+        set_market_tab(emulator, sell=False)
+        return 0, back_to_hub(emulator)
+    before = market_credits(rows)
+    press(emulator, "a", 120)  # Quantity screen.
+    rows = screen_lines(emulator)
+    if not rows[3].startswith(f"Sell: {good_name}"):
+        set_market_tab(emulator, sell=False)
+        return 0, back_to_hub(emulator)
+    match = re.match(r"^Price: (\d+)", rows[5])
+    assert match, f"Sell price missing: {rows}"
+    price = int(match.group(1))
+    match = re.match(r"^Owned: (\d+)", rows[6])
+    assert match, f"Sell owned missing: {rows}"
+    owned = int(match.group(1))
+    match = re.match(r"^Quantity: (\d+) / (\d+)", rows[10])
+    assert match, f"Sell quantity missing: {rows}"
+    maxq = int(match.group(2))
+    target = min(count, owned, maxq)
+    if target <= 0:
+        press(emulator, "b", 120)
+        set_market_tab(emulator, sell=False)
+        return 0, back_to_hub(emulator)
+    for _ in range(target - 1):
+        press(emulator, "up", 80)
+    rows = screen_lines(emulator)
+    match = re.match(r"^Quantity: (\d+) / (\d+)", rows[10])
+    assert match and int(match.group(1)) == target, f"Quantity not set to {target}: {rows}"
+    press(emulator, "a", SAVE_SETTLE)  # Confirm the sale.
+    after_rows = screen_lines(emulator)
+    assert "SELL" in after_rows[2], f"Not back on the market: {after_rows}"
+    after = market_credits(after_rows)
+    assert after == before + target * price, (
+        f"Market sell mis-credited: {before} + {target}*{price} != {after}"
+    )
+    print(f"PASS: sold {target}x {good_name} at {price} cr (credits {before} -> {after})", flush=True)
+    set_market_tab(emulator, sell=False)
+    return target, back_to_hub(emulator)
+
+
+def select_shipyard_action(emulator, label):
+    """Move the shipyard cursor onto `label` and press A.
+
+    The shipyard cursor (`ship_menu`) persists between visits, so the
+    cursor is never assumed to start on FILL FUEL; navigate to the label
+    explicitly. Items are listed at rows 8+ as ">ITEM" (no space).
+    """
+    for _ in range(6):
+        for row in screen_lines(emulator)[8:14]:
+            if row == f">{label}":
+                press(emulator, "a", 120)
+                return
+        press(emulator, "down", 80)
+    raise AssertionError(f"Shipyard action {label} not found: {screen_lines(emulator)}")
+
+
+def refuel(emulator):
+    open_hub_option(emulator, "SHIPYARD")
+    select_shipyard_action(emulator, "FILL FUEL")
+    select_shipyard_action(emulator, "REPAIR HULL")
+    press(emulator, "b", 120)
+    state = wait_hub(emulator)
+    assert "Fuel 14/14" in screen_lines(emulator)[4], screen_lines(emulator)
+    return state
+
+
+def warp(emulator, want=None, max_targets=40, skip=0):
+    """Confirm one voyage. `want(tech, govt)` picks the destination; None
+    takes the first non-wormhole target. `skip` moves that many targets
+    forward on the map before choosing (used for random hops that explore
+    the galaxy instead of always taking the same nearest system). Returns
+    True if a voyage was confirmed, False if no matching target is in range
+    (the screen is left on the warp screen; the caller backs out). The
+    target list wraps, so scanning covers every reachable system: False
+    means genuinely none matches from here, and the caller must hop
+    elsewhere first."""
+    open_hub_option(emulator, "GALAXY MAP")
+    for _ in range(skip):
+        press(emulator, "down", 80)
+    press(emulator, "a", 240)  # Warp confirmation for the current target.
+    for _ in range(max_targets):
+        rows = screen_lines(emulator)
+        match = re.match(r"Tech (\d+)  Govt (\d+)", rows[6])
+        assert match, f"Warp screen did not show tech/govt: {rows}"
+        tech = int(match.group(1))
+        govt = rows[7].strip()
+        wormhole = rows[11].startswith("Wormhole:")
+        if (want is None or want(tech, govt)) and not wormhole:
+            break
+        press(emulator, "b", 80)  # Back to the map.
+        press(emulator, "down", 80)  # Next reachable target.
+        press(emulator, "a", 240)
+    else:
+        return False
+    press(emulator, "a", 900)  # Confirm the voyage.
+    for _ in range(20):
+        if not screen_lines(emulator)[3].startswith("Target:"):
+            return True  # Left the warp screen: travel started.
+        emulator.tick(60)
+    raise AssertionError(f"Travel did not start (debt limit / no funds?): {screen_lines(emulator)}")
+
+
+def warp_to_display(emulator, disp, allow_wormhole=False):
+    """Confirm one voyage to the system shown as "World <disp> / 120".
+
+    The ROM's galaxy is deterministic for a fixed input timing (the new-game
+    seed is `ticks ^ 0xBEEF1234` and this script's boot is fixed), so a
+    display number names one exact world every run. Scans the reachable
+    targets on the map until the warp screen shows it, then confirms.
+    Returns (True, wormhole_fee) on success, (False, 0) when the world is
+    not reachable from here (the screen is left on the warp screen; the
+    caller backs out). The wormhole fee is read off the warp screen
+    ("Wormhole: N cr") instead of assumed.
+    """
+    open_hub_option(emulator, "GALAXY MAP")
+    visited = set()
+    for _ in range(40):
+        press(emulator, "a", 240)  # Warp screen for the current target.
+        rows = screen_lines(emulator)
+        world_match = re.match(r"World (\d+) / 120", rows[5])
+        assert world_match, f"Warp screen incomplete: {rows}"
+        world = int(world_match.group(1))
+        if world in visited:
+            press(emulator, "b", 80)  # Back to the map; full cycle done.
+            return False, 0
+        visited.add(world)
+        wormhole = rows[11].startswith("Wormhole:")
+        if world == disp and (allow_wormhole or not wormhole):
+            fee = 0
+            if wormhole:
+                fee_match = re.match(r"Wormhole: (\d+) cr", rows[11])
+                assert fee_match, f"Wormhole fee missing: {rows}"
+                fee = int(fee_match.group(1))
+            press(emulator, "a", 900)  # Confirm the voyage.
+            for _ in range(20):
+                if not screen_lines(emulator)[3].startswith("Target:"):
+                    return True, fee  # Left the warp screen: travel started.
+                emulator.tick(60)
+            raise AssertionError(
+                f"Travel did not start (debt limit / no funds?): {screen_lines(emulator)}"
+            )
+        press(emulator, "b", 80)  # Back to the map.
+        press(emulator, "down", 80)  # Next reachable target.
+    return False, 0
+
+
+def voyage_to_display(emulator, disp, handle, exp, ledger, allow_wormhole=False):
+    """Refuel, warp to a named world, and settle the route.
+
+    Like `voyage`, but the destination is a display number (see
+    `warp_to_display`). Accounts the debt interest and, for a wormhole leg,
+    the wormhole fee read off the warp screen.
+    """
+    state = refuel(emulator)
+    exp["credits"] = state[0]
+    exp["hold"] = state[1]
+    ok, fee = warp_to_display(emulator, disp, allow_wormhole=allow_wormhole)
+    if not ok:
+        raise AssertionError(f"World {disp} not reachable from here")
+    if fee:
+        assert exp["credits"] >= fee, (
+            f"Cannot pay wormhole fee {fee} with {exp['credits']} credits"
+        )
+        exp["credits"] -= fee
+    debt = ledger["debt"]
+    if debt:
+        interest = max(debt // 10, 1)
+        if exp["credits"] > interest:
+            exp["credits"] -= interest
+        else:
+            ledger["debt"] += interest - exp["credits"]
+            exp["credits"] = 0
+    state = settle_route(emulator, handle)
+    assert state == (exp["credits"], exp["hold"]), (
+        f"Route changed state unexpectedly: expected "
+        f"({exp['credits']}, {exp['hold']}), got {state}"
+    )
+    return state
+
+
+def settle_route(emulator, handle, max_contacts=25):
+    """Resolve contacts until the hub appears.
+
+    `handle(kind)` performs one action on the open encounter. A route can
+    produce several contacts in a row, so this loops until the hub (or the
+    ship is destroyed). Returns the hub state.
+    """
+    for _ in range(max_contacts):
+        kind, outcome = wait_encounter_or_hub(emulator)
+        if kind == "hub":
+            return outcome
+        if kind == "ending":
+            raise AssertionError("Ship destroyed during the action matrix")
+        handle(outcome)
+    raise AssertionError("Route did not settle after many contacts")
+
+
+def voyage(emulator, want, handle, exp, ledger, skip=0):
+    """Refuel, warp (optionally to a matching system), and settle the route.
+
+    `exp` is a dict the handler updates with the expected (credits, hold)
+    as actions are performed; it is seeded here from the post-refuel hub
+    state and asserted against the hub state when the route settles.
+    `ledger` tracks the outstanding debt: every successful warp charges
+    debt interest (debt/10, minimum 1 when debt > 0; see st_bank_interest),
+    deducted from credits here, with any shortfall added to the debt.
+    Returns the hub state.
+    """
+    state = refuel(emulator)
+    exp["credits"] = state[0]
+    exp["hold"] = state[1]
+    ok = warp(emulator, want, skip=skip)
+    if not ok:
+        raise AssertionError("No matching warp target found")
+    debt = ledger["debt"]
+    if debt:
+        interest = max(debt // 10, 1)
+        if exp["credits"] > interest:
+            exp["credits"] -= interest
+        else:
+            ledger["debt"] += interest - exp["credits"]
+            exp["credits"] = 0
+    state = settle_route(emulator, handle)
+    assert state == (exp["credits"], exp["hold"]), (
+        f"Route changed state unexpectedly: expected "
+        f"({exp['credits']}, {exp['hold']}), got {state}"
+    )
+    return state
+
+
+def end_encounter_flee(emulator):
+    """Press B once to attempt a flee. Returns nothing; the caller re-polls
+    to see what comes next. A failed flee leaves the same encounter open
+    (flee again); a successful flee ends the contact -- and the route may
+    immediately open another contact, which the caller dispatches normally
+    instead of this function waiting for the hub."""
+    press(emulator, "b", SAVE_SETTLE)
+
+
+def safe_handle(emulator, kind):
+    """Resolve any encounter without changing credits/cargo. Only valid on a
+    clean ship with no contraband aboard (police inspect clears it)."""
+    if kind == "POLICE":
+        select_option(emulator, "ALLOW INSPECTION", notice="Inspection cleared")
+    elif kind == "PIRATE":
+        end_encounter_flee(emulator)
+    else:
+        select_option(emulator, "PASS")
+
+
+def do_inspect(emulator):
+    """Police inspect on a clean ship: the notice confirms it cleared."""
+    select_option(emulator, "ALLOW INSPECTION", notice="Inspection cleared")
+    shot(emulator, "enc-inspect.png")
+    print("PASS: police inspection cleared", flush=True)
+
+
+def do_surrender(emulator):
+    """Pirate surrender: the notice confirms the cargo was surrendered."""
+    rows = select_option(emulator, "SURRENDER CARGO", notice="Cargo surrendered")
+    assert notice_in(rows) == "Cargo surrendered", rows
+    shot(emulator, "enc-surrender.png")
+    print("PASS: pirate surrender (cargo surrendered)", flush=True)
+
+
+def do_trade(emulator):
+    """Orbital trade: BUY or SELL one unit at the quoted price.
+
+    Returns (direction, price, good). The caller accounts the exact
+    credits/hold delta against the hub state when the route settles.
+    """
+    options = encounter_options(emulator)
+    names = [option[0] for option in options]
+    trade = next((name for name in ("BUY CARGO", "SELL CARGO") if name in names), None)
+    assert trade is not None, f"No orbital trade offered: {names}"
+    # Navigate onto the trade option without confirming, to read the offer.
+    for _ in range(5):
+        options = encounter_options(emulator)
+        names = [option[0] for option in options]
+        selected = [option[1] for option in options].index(True)
+        if names[selected] == trade:
+            break
+        press(emulator, "down", 80)
+    else:
+        raise AssertionError(f"Could not select {trade}: {screen_lines(emulator)}")
+    rows = screen_lines(emulator)
+    match = re.match(r"(\d+) cr / unit", rows[10])
+    assert match, f"Trade option did not show a price: {rows}"
+    price = int(match.group(1))
+    good = rows[11].split(" < >")[0].strip()
+    assert good, rows
+    assert price > 0, f"Trade offered at price 0 for {good}: {rows}"
+    direction = "BUY" if trade == "BUY CARGO" else "SELL"
+    rows = press_a_confirm(emulator, notice="Cargo transferred")
+    assert notice_in(rows) == "Cargo transferred", rows
+    shot(emulator, "enc-trade.png")
+    print(f"PASS: orbital trade {direction.lower()} of {good} at {price} cr/unit", flush=True)
+    # The contact stays open after a trade; PASS ends it.
+    select_option(emulator, "PASS")
+    return direction, price, good
+
+
+def do_bribe(emulator):
+    """Police bribe with contraband aboard. Returns the exact bribe cost."""
+    options = encounter_options(emulator)
+    names = [option[0] for option in options]
+    assert "OFFER BRIBE" in names, f"Bribe not offered: {names} {screen_lines(emulator)}"
+    for _ in range(5):
+        options = encounter_options(emulator)
+        names = [option[0] for option in options]
+        selected = [option[1] for option in options].index(True)
+        if names[selected] == "OFFER BRIBE":
+            break
+        press(emulator, "down", 80)
+    else:
+        raise AssertionError(f"Could not select OFFER BRIBE: {screen_lines(emulator)}")
+    rows = screen_lines(emulator)
+    match = re.match(r"^Cost: (\d+) cr", rows[11])
+    assert match, f"Bribe option did not show a cost: {rows}"
+    cost = int(match.group(1))
+    assert cost > 0, f"Bribe cost is 0: {rows}"
+    rows = press_a_confirm(emulator, notice="Patrol let you pass")
+    assert notice_in(rows) == "Patrol let you pass", rows
+    shot(emulator, "enc-bribe.png")
+    print(f"PASS: police bribe cost exactly {cost} credits", flush=True)
+    return cost
+
+
+def ensure_cargo(emulator, state, ledger, good_name, count, attempts=4):
+    """Buy `count` units of a good, warping to other worlds if needed.
+    Returns the hub state. Raises if it cannot be bought anywhere."""
+    total = 0
+    for _ in range(attempts):
+        bought, state = buy_units(emulator, good_name, count - total)
+        total += bought
+        if total >= count:
+            return state
+        exp = {}
+        state = voyage(emulator, None, lambda kind: safe_handle(emulator, kind), exp, ledger)
+    raise AssertionError(f"Could not buy {count}x {good_name} in {attempts} attempts")
+
+
+def try_buy_blaster(emulator, state):
+    """Try to buy one blaster at this world's market.
+
+    Returns ("bought", state), ("unavailable", state) if no blasters are
+    quotable/stocked here, or ("unaffordable", state) if the price exceeds
+    the current credits. Always ends back on the hub.
+    """
+    open_hub_option(emulator, "MARKET")
+    set_market_tab(emulator, sell=False)
+    for _ in range(10):
+        if screen_lines(emulator)[14] == "Blasters":
+            break
+        press(emulator, "down", 80)
+    else:
+        raise AssertionError("Blasters not found on the market")
+    rows = screen_lines(emulator)
+    if "No local quote" in rows[16]:
+        return "unavailable", back_to_hub(emulator)
+    press(emulator, "a", 120)
+    rows = screen_lines(emulator)
+    if not rows[3].startswith("Buy: Blasters"):
+        return "unavailable", back_to_hub(emulator)
+    match = re.match(r"^Price: (\d+)", rows[5])
+    assert match, f"Blaster price missing: {rows}"
+    price = int(match.group(1))
+    match = re.match(r"^Available: (\d+)", rows[7])
+    assert match, f"Blaster availability missing: {rows}"
+    if price == 0 or int(match.group(1)) == 0:
+        return "unavailable", back_to_hub(emulator)
+    if state[0] < price:
+        return "unaffordable", back_to_hub(emulator)
+    press(emulator, "a", SAVE_SETTLE)  # Buy one blaster.
+    after = back_to_hub(emulator)
+    assert after[0] == state[0] - price, \
+        f"Blaster buy mis-charged: {state[0]} - {price} != {after[0]}"
+    print(f"PASS: bought a blaster at {price} cr (credits {state[0]} -> {after[0]})", flush=True)
+    return "bought", after
+
+
+def main(build_rom):
+    OUT.mkdir(parents=True, exist_ok=True)
+    done = {"inspect": False, "surrender": False, "trade": False, "bribe": False}
+    exp = {"credits": 0, "hold": 0}
+    ledger = {"debt": 0}
+    cargo = {}  # good -> units owned, tracked alongside exp
+    with TemporaryDirectory(prefix="starport-encounter-actions-") as temp:
+        rom = Path(temp) / "encounter-actions.gbc"
+        shutil.copyfile(build_rom, rom)
+        emulator = boot(rom)
+        # New game with default difficulty (Normal). No save exists in the
+        # fresh temp dir, so START goes straight to a new career.
+        press(emulator, "start", 240)
+        state = wait_hub(emulator, tries=80)
+        assert state == (1000, 0), f"New game did not start at 1000 credits, empty hold: {state}"
+        print("PASS: new game started at Relva, 1000 credits", flush=True)
+
+        # Bribe run FIRST, on the deterministic route from Relva. The ROM's
+        # galaxy is fixed for this script's boot (new-game seed
+        # `ticks ^ 0xBEEF1234`, ticks=330): start world Relva (display 84),
+        # nearest Pacifist system Umberlee (display 109), reached via
+        # Mintaka (63) - wormhole - Endor (26) - Draylon (24). The blaster
+        # is bought at Iralius (40), the cheapest blaster on the route
+        # (std 578), reached from Endor. No borrowing: debt interest is
+        # charged per warp, so the run is funded from the starting 1000.
+        def bribe_handle(kind):
+            if kind == "POLICE":
+                names = [option[0] for option in encounter_options(emulator)]
+                if "OFFER BRIBE" not in names:
+                    # With a blaster aboard in a banning system a bribe is
+                    # always offered; inspecting here would seize the blaster.
+                    raise AssertionError(
+                        f"Police contact did not offer a bribe: {names} "
+                        f"{screen_lines(emulator)}"
+                    )
+                cost = do_bribe(emulator)
+                done["bribe"] = True
+                exp["credits"] -= cost
+            elif kind == "PIRATE":
+                end_encounter_flee(emulator)
+            else:
+                select_option(emulator, "PASS")
+
+        def leg(disp, handle, allow_wormhole=False):
+            return voyage_to_display(emulator, disp, handle, exp, ledger,
+                                     allow_wormhole=allow_wormhole)
+
+        # Clean ship to Iralius: police inspect is safe (no contraband).
+        state = leg(63, lambda kind: safe_handle(emulator, kind))  # Mintaka
+        state = leg(26, lambda kind: safe_handle(emulator, kind),
+                    allow_wormhole=True)  # Endor, via wormhole
+        state = leg(40, lambda kind: safe_handle(emulator, kind))  # Iralius
+        status, state = try_buy_blaster(emulator, state)
+        assert status == "bought", f"Blaster not bought at Iralius: {status}"
+        cargo["Blasters"] = 1
+        # Blaster aboard, but legal at every destination on the way to
+        # Umberlee, so police inspect is still safe there.
+        state = leg(26, lambda kind: safe_handle(emulator, kind))  # Endor
+        state = leg(24, lambda kind: safe_handle(emulator, kind))  # Draylon
+        # Into Umberlee (Pacifist: bans blasters, takes bribes). A police
+        # contact here must offer a bribe; shuttle to Yojimbo and back
+        # until one appears.
+        for _shuttle in range(12):
+            if done["bribe"]:
+                break
+            state = leg(109, bribe_handle)  # Umberlee
+            if done["bribe"]:
+                break
+            state = leg(118, lambda kind: safe_handle(emulator, kind))  # Yojimbo
+        assert done["bribe"], "No police bribe was offered at Umberlee"
+        print("PASS: bribe run complete (blaster bought at Iralius, "
+              "police bribed at Umberlee)", flush=True)
+
+        # Sell the blaster back (it is contraband only in Pacifist systems)
+        # to fund phase 1, then stock water for the surrender.
+        state = leg(24, lambda kind: safe_handle(emulator, kind))  # Draylon
+        sold, state = sell_units(emulator, "Blasters", 1)
+        assert sold == 1, f"Blaster did not sell at Draylon: {state}"
+        del cargo["Blasters"]
+        state = ensure_cargo(emulator, state, ledger, "Water", 3)
+        assert state[1] == 3, f"Water purchase did not fill the hold: {state}"
+        cargo["Water"] = 3
+        print("PASS: blaster sold, bought water", flush=True)
+
+        # Phase 1: inspect, surrender, orbital trade on a clean ship.
+        def phase1_handle(kind):
+            if kind == "POLICE":
+                # Clean ship: inspect is always safe and ends the encounter
+                # deterministically (fleeing risks a hull hit for no gain).
+                do_inspect(emulator)
+                done["inspect"] = True
+            elif kind == "PIRATE":
+                names = [option[0] for option in encounter_options(emulator)]
+                if not done["surrender"] and "SURRENDER CARGO" in names:
+                    do_surrender(emulator)
+                    done["surrender"] = True
+                    exp["hold"] = 0
+                    cargo.clear()
+                else:
+                    end_encounter_flee(emulator)
+            elif kind == "TRADER":
+                names = [option[0] for option in encounter_options(emulator)]
+                if not done["trade"] and any(
+                    name in names for name in ("BUY CARGO", "SELL CARGO")
+                ):
+                    direction, price, good = do_trade(emulator)
+                    done["trade"] = True
+                    if direction == "BUY":
+                        exp["credits"] -= price
+                        exp["hold"] += 1
+                        cargo[good] = cargo.get(good, 0) + 1
+                    else:
+                        exp["credits"] += price
+                        exp["hold"] -= 1
+                        cargo[good] -= 1
+                        if cargo[good] <= 0:
+                            del cargo[good]
+                else:
+                    select_option(emulator, "PASS")
+
+        for _voyage in range(60):
+            if all((done["inspect"], done["surrender"], done["trade"])):
+                break
+            state = voyage(emulator, None, phase1_handle, exp, ledger)
+            if state[1] == 0:
+                state = ensure_cargo(emulator, state, ledger, "Water", 3)
+                cargo["Water"] = 3
+        else:
+            raise AssertionError(f"Phase 1 did not finish the matrix: {done}")
+        assert all((done["inspect"], done["surrender"], done["trade"])), done
+        print("PASS: phase 1 complete (inspect, surrender, orbital trade)", flush=True)
+        emulator.stop()
+    print("PASS: encounter action matrix (inspect, surrender, orbital trade, bribe) on the ROM")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))

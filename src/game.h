@@ -38,6 +38,25 @@ typedef struct {
     uint8_t locations[ST_CAMPAIGN_LOCATIONS]; /* 255 = absent or consumed */
     uint8_t moon_bought,medicine,artifact;
 } STCampaign;
+/* Additional quests are a separate extension to retain v8 save offsets. */
+typedef struct {
+    uint8_t jarek_location,invasion_location,jarek,invasion;
+} STCampaignExtra;
+
+/* 29 ordinary named Palm mercenaries; Zeethibal is reserved for Wild's quest.
+ * Store only immutable home worlds and a packed pair of skill bytes per
+ * member, plus the two hired IDs. Zero denotes an empty berth. */
+#define ST_MERCENARIES 29u
+#define ST_MERC_ZEETHIBAL 30u
+#define ST_MERC_SLOTS 2u
+typedef struct {
+    uint8_t home[ST_MERCENARIES];
+    uint8_t skills[ST_MERCENARIES][2];
+    uint8_t aboard[ST_MERC_SLOTS];
+} STMercenaryRoster;
+typedef struct {
+    uint8_t location,status,zeethibal[2];
+} STWildQuest;
 
 typedef struct {
     STGalaxy galaxy;
@@ -61,6 +80,9 @@ typedef struct {
     STShipServices services;
     STCampaign campaign;
     uint8_t news_paid; /* Newspaper purchased during this port visit. */
+    STCampaignExtra campaign_extra;
+    STMercenaryRoster mercenaries;
+    STWildQuest wild;
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u
@@ -79,6 +101,8 @@ uint8_t st_game_encounter_trade_direction(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_quote(const STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED;
 void st_game_quotes(STGame *g) ST_GAME_BANKED;
+/* Set the police record and update current quotes when its price band changes. */
+void st_game_set_police_score(STGame *g,int16_t score) ST_GAME_BANKED;
 uint8_t st_game_buy(STGame *g, uint8_t good, uint16_t amount) ST_GAME_BANKED;
 uint8_t st_game_sell(STGame *g, uint8_t good, uint16_t amount) ST_GAME_BANKED;
 uint16_t st_game_hold(const STGame *g) ST_GAME_BANKED;
@@ -86,6 +110,7 @@ uint8_t st_game_refuel(STGame *g, uint8_t parsecs) ST_GAME_BANKED;
 uint8_t st_game_travel(STGame *g, uint8_t destination) ST_GAME_BANKED;
 uint32_t st_game_next_service_cost(const STGame *g) ST_GAME_BANKED;
 #define ST_TRAVEL_DEBT_LIMIT 10u
+#define ST_TRAVEL_WILD_UNARMED 11u
 uint32_t st_game_available_loan(const STGame *g) ST_GAME_BANKED;
 uint32_t st_game_borrow(STGame *g,uint32_t requested) ST_GAME_BANKED;
 uint32_t st_game_repay(STGame *g,uint32_t requested) ST_GAME_BANKED;

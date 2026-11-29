@@ -14,15 +14,16 @@ static uint16_t crc(uint16_t c,const uint8_t *data,size_t n){
     }
     return c;
 }
-static void v8_fixture(void){
+static void legacy_fixture(uint8_t version){
     uint16_t check;
-    ram[4]=ST_SAVE_CAMPAIGN_VERSION;
+    ram[4]=version;
     check=crc(0xffffu,ram+4u,8u);
     check=crc(check,ram+ST_SAVE_HEADER_BYTES,ST_SAVE_CORE_BYTES);
     ram[12]=(uint8_t)check;ram[13]=(uint8_t)(check>>8);
     check=crc(0xffffu,ram+2u*ST_SAVE_SLOT_BYTES,ST_SAVE_SCORE_BYTES);
     check=crc(check,ram+ST_SAVE_SERVICES_OFFSET,ST_SAVE_SERVICE_BYTES);
     check=crc(check,ram+ST_SAVE_CAMPAIGN_OFFSET,ST_SAVE_CAMPAIGN_BYTES);
+    if(version>=ST_SAVE_NEWS_VERSION)check=crc(check,ram+ST_SAVE_NEWS_OFFSET,1u);
     ram[14]=(uint8_t)check;ram[15]=(uint8_t)(check>>8);
 }
 int main(void){
@@ -60,7 +61,10 @@ int main(void){
     assert(st_news_buy(&g)==ST_TRADE_OK);
     st_save_store_slots(ram,&g);
     assert(st_save_load_slots(&restored,ram) && restored.news_paid && restored.credits==g.credits);
-    v8_fixture();ram[ST_SAVE_NEWS_OFFSET]=255u;
+    legacy_fixture(ST_SAVE_NEWS_VERSION);
+    memset(ram+ST_SAVE_QUEST_EXTRA_OFFSET,255u,ST_SAVE_QUEST_EXTRA_BYTES);
+    assert(st_save_load_slots(&restored,ram) && restored.news_paid && st_campaign_valid(&restored));
+    legacy_fixture(ST_SAVE_CAMPAIGN_VERSION);ram[ST_SAVE_NEWS_OFFSET]=255u;
     assert(st_save_load_slots(&restored,ram) && !restored.news_paid &&
            !memcmp(&restored.campaign,&g.campaign,sizeof(g.campaign)));
     /* Successful arrival renews payment; failed warp doesn't. */
