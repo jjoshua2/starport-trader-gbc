@@ -6,7 +6,7 @@ LCC = $(GBDK_HOME)/bin/lcc
 ROM = build/starport-trader-preview.gbc
 GAME_SOURCES = src/original_market.c src/galaxy.c src/game.c src/bank_rules.c \
     src/encounter_game.c src/encounter_rules.c src/opponent.c src/encounter_session.c \
-    src/ship_catalog.c src/shipyard.c src/crew.c src/recovery.c src/campaign.c src/news.c src/mercenary.c src/cargo_quests.c src/trade_screen.c src/boss_quests.c src/experiment.c
+    src/ship_catalog.c src/shipyard.c src/crew.c src/recovery.c src/campaign.c src/news.c src/mercenary.c src/cargo_quests.c src/trade_screen.c src/boss_quests.c src/experiment.c src/rare_encounters.c
 PROFILE_SOURCES = $(GAME_SOURCES) src/save_codec.c src/score_rules.c src/career.c
 CAREER_ROUTE_SOURCES = src/map_projection.c tests/career_route.c
 CAREER_REPLAY_PLANNER = build/career-replay-planner
@@ -28,7 +28,7 @@ $(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h
 $(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h
 $(ROM): src/mercenary.c src/mercenary.h src/mercenary_ui.c src/mercenary_ui.h
 $(ROM): src/cargo_quests.c src/cargo_quests.h
-$(ROM): src/boss_quests.c src/boss_quests.h src/experiment.c src/experiment.h
+$(ROM): src/boss_quests.c src/boss_quests.h src/experiment.c src/experiment.h src/rare_encounters.c src/rare_encounters.h
 TEST_BINARIES := \
 	build/test_original_market \
 	build/test_galaxy \
@@ -62,7 +62,8 @@ TEST_BINARIES := \
 	build/test_quote_refresh \
 	build/test_boss_quests \
 	build/test_scarab \
-	build/test_experiment
+	build/test_experiment \
+	build/test_rare_encounters
 
 TEST_HEADERS := $(wildcard src/*.h)
 TEST_OBJDIR := build/obj
@@ -176,6 +177,9 @@ build/test_boss_quests: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_boss_quests
 build/test_scarab: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_scarab.o
 	$(CC) $(CFLAGS) $^ -o $@
 build/test_experiment: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_experiment.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_rare_encounters: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_rare_encounters.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_quote_refresh: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quote_refresh.o

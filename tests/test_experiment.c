@@ -55,6 +55,7 @@ static void downgrade(uint8_t version){
     if(version>=ST_SAVE_LOTTERY_VERSION)check=crc(check,ram+ST_SAVE_LOTTERY_OFFSET,1u);
     if(version>=ST_SAVE_BOSS_VERSION)check=crc(check,ram+ST_SAVE_BOSS_OFFSET,ST_SAVE_BOSS_BYTES);
     if(version>=ST_SAVE_SCARAB_VERSION)check=crc(check,ram+ST_SAVE_SCARAB_OFFSET,ST_SAVE_SCARAB_BYTES);
+    if(version>=ST_SAVE_EXPERIMENT_VERSION)check=crc(check,ram+ST_SAVE_EXPERIMENT_OFFSET,ST_SAVE_EXPERIMENT_BYTES);
     ram[14]=(uint8_t)check;ram[15]=(uint8_t)(check>>8);
 }
 
@@ -67,6 +68,12 @@ static void test_migration(void){
     assert(st_save_load_slots(&loaded,ram) && loaded.monster_status==1u);
     assert(st_experiment_valid(&loaded) && !loaded.experiment_status);
     assert(loaded.galaxy.rng_state==g.galaxy.rng_state);
+    g.experiment_offer=ST_EVENT_NO_LOCATION;g.experiment_status=ST_EX_READY;
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+    downgrade(ST_SAVE_EXPERIMENT_VERSION);
+    memset(ram+ST_SAVE_RARE_OFFSET,255u,2u);
+    assert(st_save_load_slots(&loaded,ram) && loaded.experiment_status==ST_EX_READY);
+    assert(!loaded.rare_seen && loaded.galaxy.rng_state==g.galaxy.rng_state);
 }
 static void test_success(void){
     uint8_t i,dest=ST_EVENT_NO_LOCATION;

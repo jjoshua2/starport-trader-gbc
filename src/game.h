@@ -98,6 +98,7 @@ typedef struct {
     /* Scarab trailer: safe wormhole exit, recruitment port and mission state. */
     uint8_t scarab_offer,scarab_exit,scarab_status;
     uint8_t experiment_offer,experiment_status,rip_probability,experiment_news;
+    uint8_t rare_seen; /* Original once-per-career rare contact bitmap. */
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u
