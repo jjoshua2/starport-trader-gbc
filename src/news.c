@@ -5,10 +5,12 @@
  * to be ported. No trading price predictions are generated.
  */
 #ifdef __SDCC
-#pragma bank 11
+#pragma bank 12
 #endif
 #include "news.h"
 #include "cargo_quests.h"
+#include "boss_quests.h"
+#include "campaign.h"
 
 /* Original Rand() returns UInt16, so only the low SeedY word survives.
  * Keep this entirely independent of galaxy/trade randomness. */
@@ -31,6 +33,24 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
     uint8_t i,kind,prefix,original=index,shown=0u;
     uint8_t threshold=(uint8_t)((50u/ST_TECH_LEVELS)*g->galaxy.systems[g->current].market.tech+
         10u*(5u-g->difficulty));
+    /* Local scripted headlines from SystemInfoEvent.c, derived from the
+     * current quest state. Hide the stolen-ship offer when the player
+     * cannot accept it (the documented Android correction). */
+    kind=st_campaign_event(g);
+    if(kind==ST_EVENT_DRAGONFLY_OFFER || kind==ST_EVENT_DRAGONFLY_CLUE ||
+       (g->current==ST_BOSS_ZALKON && g->dragonfly_status==4u)){
+        prefix=kind==ST_EVENT_DRAGONFLY_OFFER?0u:g->dragonfly_status;
+        if(emit(&index,out,g->current,ST_NEWS_DRAGONFLY,prefix))return 1u;
+        shown=1u;
+    }
+    if(g->current==ST_BOSS_ACAMAR && g->monster_status==1u){
+        if(emit(&index,out,g->current,ST_NEWS_MONSTER,0u))return 1u;
+        shown=1u;
+    }
+    if(kind==ST_EVENT_MONSTER_REWARD || kind==ST_EVENT_DRAGONFLY_REWARD){
+        if(emit(&index,out,g->current,ST_NEWS_BOSS_WIN,kind==ST_EVENT_MONSTER_REWARD?0u:1u))return 1u;
+        shown=1u;
+    }
     kind=g->galaxy.systems[g->current].market.status;
     if(kind && kind<=7u){
         if(emit(&index,out,g->current,kind,0u))return 1u;

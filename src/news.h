@@ -7,6 +7,9 @@
 #define ST_NEWS_HERO 10u
 #define ST_NEWS_QUIET 11u
 #define ST_NEWS_TRIBBLE_BUYER 12u
+#define ST_NEWS_MONSTER 13u
+#define ST_NEWS_DRAGONFLY 14u
+#define ST_NEWS_BOSS_WIN 15u
 typedef struct {
     uint8_t world,kind,prefix;
 } STNewsStory;

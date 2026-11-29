@@ -262,6 +262,16 @@ def check_boss_quests(build_rom, planner, out):
         assert "Fly: Melina" in screen_lines(emulator)
         emulator.stop()
 
+        # Open the original Baratas newspaper before following the clue.
+        rom = fixture(build_rom, planner, temp, "dragonfly-clue")
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        press(emulator, "select")
+        press(emulator, "select")
+        press(emulator, "a", settle=1200)
+        assert "Investigators spot" in screen_lines(emulator), screen_lines(emulator)
+        emulator.stop()
+
         rom = fixture(build_rom, planner, temp, "dragonfly-fight")
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
