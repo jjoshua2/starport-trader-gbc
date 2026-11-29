@@ -58,6 +58,12 @@ typedef struct {
     uint8_t location,status,zeethibal[2];
 } STWildQuest;
 
+#define ST_CARGO_QUEST_LOCATIONS 5u
+typedef struct {
+    uint8_t locations[ST_CARGO_QUEST_LOCATIONS];
+    uint8_t reactor,tribbles[3],arrival_pending,notice;
+} STCargoQuests;
+
 typedef struct {
     STGalaxy galaxy;
     uint16_t cargo[ST_GOODS];
@@ -83,6 +89,7 @@ typedef struct {
     STCampaignExtra campaign_extra;
     STMercenaryRoster mercenaries;
     STWildQuest wild;
+    STCargoQuests cargo_quests;
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u

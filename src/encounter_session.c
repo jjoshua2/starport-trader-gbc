@@ -11,12 +11,12 @@
 #include <string.h>
 
 static STAttackRules attack_rule(uint8_t difficulty,uint8_t is_player,
-                                 uint8_t fleeing){
+                                 uint8_t fleeing,uint8_t reactor_active){
     STAttackRules rule;
     rule.difficulty=difficulty;
     rule.defender_is_player=is_player;
     rule.defender_fleeing=fleeing;
-    rule.player_reactor_active=0;
+    rule.player_reactor_active=reactor_active;
     rule.player_scarab_upgrade=0;
     return rule;
 }
@@ -36,8 +36,8 @@ uint8_t st_enc_session_start(STEncounterSession *session,
     session->hostile=params->kind==ST_ENC_PIRATE;
     return 1;
 }
-void st_enc_session_step(STEncounterSession *s,uint8_t action,STEncounterTurn *out,
-                                    STEncounterRoll roll,void *rng) ST_SESSION_BANKED {
+void st_enc_session_step_reactor(STEncounterSession *s,uint8_t action,STEncounterTurn *out,
+                         STEncounterRoll roll,void *rng,uint8_t reactor_active) ST_SESSION_BANKED {
     uint16_t hull_before,opponent_before;
     STAttackResult a;
     uint8_t difficulty;
@@ -70,7 +70,7 @@ void st_enc_session_step(STEncounterSession *s,uint8_t action,STEncounterTurn *o
     opponent_before=s->opponent.ship.hull;
     if(s->hostile && !s->opponent_fleeing){
         a=st_enc_attack(&s->opponent.ship,&s->player,
-                         attack_rule(difficulty,1u,action==ST_ENC_ACTION_FLEE),
+                         attack_rule(difficulty,1u,action==ST_ENC_ACTION_FLEE,reactor_active),
                          roll,rng);
         out->player_shield_damage=a.shield_damage;
         out->player_hull_damage=a.hull_damage;
@@ -78,7 +78,7 @@ void st_enc_session_step(STEncounterSession *s,uint8_t action,STEncounterTurn *o
     /* Palm ExecuteAction fires both volleys before checking destruction. */
     if(action==ST_ENC_ACTION_ATTACK){
         a=st_enc_attack(&s->player,&s->opponent.ship,
-                        attack_rule(difficulty,0u,s->opponent_fleeing),roll,rng);
+                        attack_rule(difficulty,0u,s->opponent_fleeing,0u),roll,rng);
         out->enemy_shield_damage=a.shield_damage;
         out->enemy_hull_damage=a.hull_damage;
     }
@@ -119,4 +119,9 @@ void st_enc_session_step(STEncounterSession *s,uint8_t action,STEncounterTurn *o
     out->phase=s->phase;
     out->reward_credits=s->phase==ST_ENC_WON ? s->reward_credits : 0;
     return;
+}
+
+void st_enc_session_step(STEncounterSession *s,uint8_t action,STEncounterTurn *out,
+                         STEncounterRoll roll,void *rng) ST_SESSION_BANKED {
+    st_enc_session_step_reactor(s,action,out,roll,rng,0u);
 }

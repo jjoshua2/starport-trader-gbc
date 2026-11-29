@@ -29,6 +29,11 @@
 #define ST_EVENT_WILD_PICKUP 16u
 #define ST_EVENT_WILD_DELIVERY 17u
 #define ST_EVENT_WILD_LEAVE 18u
+#define ST_EVENT_REACTOR_PICKUP 19u
+#define ST_EVENT_REACTOR_DELIVER 20u
+#define ST_EVENT_MORGAN_LASER 21u
+#define ST_EVENT_TRIBBLE_BUY 22u
+#define ST_EVENT_TRIBBLE_SELL 23u
 #define ST_EVENT_KRAVAT 50u
 #define ST_EVENT_NO_LOCATION 255u
 #define ST_EVENT_JAPORI 41u
@@ -49,6 +54,7 @@ uint8_t st_campaign_wild_armed(const STGame *g) ST_GAME_BANKED;
 void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_valid(const STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED;
+uint8_t st_campaign_open_quests(const STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED;
 void st_campaign_lost_cargo(STGame *g) ST_GAME_BANKED;
 #endif

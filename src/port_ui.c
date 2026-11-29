@@ -9,6 +9,7 @@
 #include "cinematic.h"
 #include "port_ui.h"
 #include "campaign.h"
+#include "cargo_quests.h"
 
 void st_draw_port_report(const STGame *game) __banked {
     const STSystem *system = &game->galaxy.systems[game->current];
@@ -33,6 +34,15 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0, 7); printf("LEFT: CREW ROSTER");
     gotoxy(0, 8); printf("Market: %s", condition);
     gotoxy(0, 9); printf("Goods in stock: %u", (unsigned)stocked);
+    gotoxy(0, 10);
+    switch(game->cargo_quests.notice){
+        case ST_CARGO_NOTICE_REACTOR:printf("Reactor uses fuel");break;
+        case ST_CARGO_NOTICE_DANGER:printf("REACTOR DANGER!");break;
+        case ST_CARGO_NOTICE_MELTDOWN:printf("Reactor melted down");break;
+        case ST_CARGO_NOTICE_FOOD:printf("Tribbles ate food");break;
+        case ST_CARGO_NOTICE_CRYSTALS:printf("Tribbles ate crystal");break;
+        case ST_CARGO_NOTICE_RADIATION:printf("Tribbles irradiated");break;
+    }
     gotoxy(0, 11); printf("Police patrols: %u/7", (unsigned)government->police);
     gotoxy(0, 12); printf("Pirate activity: %u/7", (unsigned)government->pirates);
     gotoxy(0, 13); printf("Cargo rules");

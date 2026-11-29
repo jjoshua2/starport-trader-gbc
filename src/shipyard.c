@@ -9,6 +9,7 @@
 #include "game.h"
 #include "crew.h"
 #include "campaign.h"
+#include "cargo_quests.h"
 #include <string.h>
 
 static uint8_t slot_capacity(uint8_t ship_type, uint8_t category){
@@ -43,7 +44,8 @@ uint8_t st_game_cargo_bays(const STGame *g) ST_GAME_BANKED {
         if(g->gadget[i]==ST_GADGET_EXTRA_BAYS)bays+=5u;
     if(g->campaign.medicine==1u)
         bays=(uint8_t)(bays>=ST_EVENT_MEDICINE_BAYS ? bays-ST_EVENT_MEDICINE_BAYS : 0u);
-    return bays;
+    i=st_reactor_bays(g);
+    return bays>=i ? (uint8_t)(bays-i) : 0u;
 }
 uint8_t st_game_has_gadget(const STGame *g,uint8_t item) ST_GAME_BANKED {
     uint8_t i;
@@ -77,7 +79,7 @@ uint8_t st_game_repair(STGame *g,uint16_t points) ST_GAME_BANKED {
 int32_t st_game_ship_tradein(const STGame *g) ST_GAME_BANKED {
     uint8_t i;
     const STShipType *ship=&st_shiptypes[g->ship_type];
-    int32_t value=(int32_t)(ship->price*3UL/4UL);
+    int32_t value=(int32_t)(ship->price*(st_tribbles(g) ? 1UL : 3UL)/4UL);
     value-=(int32_t)(ship->hull_strength-g->hull)*ship->repair_cost;
     value-=(int32_t)(st_game_fuel_tanks(g)-g->fuel)*ship->fuel_cost;
     for(i=0;i<ST_SLOTS;i++){
@@ -136,7 +138,7 @@ int32_t st_game_ship_delta(const STGame *g,uint8_t ship_type) ST_GAME_BANKED {
 uint8_t st_game_purchase_ship(STGame *g,uint8_t next) ST_GAME_BANKED {
     int32_t delta;
     STGearTransfer transfer;
-    if(next>=ST_BUYABLE_SHIPS || next==g->ship_type)return ST_TRADE_UNAVAILABLE;
+    if(next>=ST_BUYABLE_SHIPS || next==g->ship_type || st_reactor_active(g))return ST_TRADE_UNAVAILABLE;
     if(st_shiptypes[next].min_tech>g->galaxy.systems[g->current].market.tech)
         return ST_TRADE_UNAVAILABLE;
     if(st_crew_occupied_berths(g)>st_crew_capacity(next))return ST_TRADE_NO_SLOT;
@@ -148,6 +150,7 @@ uint8_t st_game_purchase_ship(STGame *g,uint8_t next) ST_GAME_BANKED {
         g->credits+=(uint32_t)(-delta);
         if(g->credits>ST_MAX_CREDITS)g->credits=ST_MAX_CREDITS;
     }
+    st_tribbles_set(g,0u);
     g->ship_type=next;
     g->hull=st_shiptypes[next].hull_strength;
     memset(g->cargo,0,sizeof(g->cargo));
