@@ -95,7 +95,8 @@ typedef struct {
     uint8_t lottery_location; /* Original starting-port reward; 255 = absent/claimed. */
     /* Stable, separately CRC-covered six-byte campaign trailer. */
     uint8_t monster_offer,dragonfly_offer,monster_status,dragonfly_status,monster_hull_bytes[2];
-    uint8_t scarab_offer,scarab_destination,scarab_status;
+    /* Scarab trailer: safe wormhole exit, recruitment port and mission state. */
+    uint8_t scarab_offer,scarab_exit,scarab_status;
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u
@@ -136,8 +137,8 @@ uint32_t st_game_repay(STGame *g,uint32_t requested) ST_GAME_BANKED;
 uint8_t st_game_cargo_bays(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_has_gadget(const STGame *g,uint8_t item) ST_GAME_BANKED;
 uint8_t st_game_fuel_tanks(const STGame *g) ST_GAME_BANKED;
+uint16_t st_game_hull_max(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_fuel_cost(const STGame *g) ST_GAME_BANKED;
-uint16_t st_game_max_hull(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_repair(STGame *g, uint16_t points) ST_GAME_BANKED;
 int32_t st_game_ship_tradein(const STGame *g) ST_GAME_BANKED;
 int32_t st_game_ship_delta(const STGame *g, uint8_t ship_type) ST_GAME_BANKED;

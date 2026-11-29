@@ -48,6 +48,10 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
     }else if(story.kind==ST_NEWS_BOSS_WIN){
         line(9,story.prefix?"Stolen ship down!":"Hero slays monster!");
         line(10,story.prefix?"Dragonfly destroyed.":"Parade planned.");
+    }else if(story.kind==ST_NEWS_SCARAB){
+        if(!story.prefix){line(9,"Security scandal:");line(10,"test craft stolen!");}
+        else if(story.prefix==1u){line(9,"Wormhole travelers");line(10,"harassed by craft!");}
+        else {line(9,"Stolen craft down!");line(10,"Traffic delayed.");}
     }else if(story.kind==ST_NEWS_QUIET){
         line(9,"No major reports.");
     }else{

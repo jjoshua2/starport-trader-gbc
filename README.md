@@ -65,4 +65,6 @@ To dispose of cargo at a port, select a good on the market's SELL tab and press 
 
 After defeating an enemy with recoverable cargo, choose JETTISON CARGO, select a commodity with LEFT/RIGHT, and confirm the amount. This is free but carries the original chance of being caught littering. It lets you make space before salvaging the wreck.
 
-The original Space Monster mission at Acamar and Dragonfly investigation through Baratas, Melina, Regulas and Zalkon are playable. Defeat the monster for 15,000 credits; defeat the Dragonfly and claim its Lightning Shield with a free shield slot. The Scarab mission starts at reputation 40, intercepts the commander on a designated wormhole exit and rewards +50 hull on the current ship. The current generic encounter sprite is temporary.
+The original Space Monster mission at Acamar and Dragonfly investigation through Baratas, Melina, Regulas and Zalkon are playable. Defeat the monster for 15,000 credits; defeat the Dragonfly and claim its Lightning Shield with a free shield slot. The current generic encounter sprite is temporary.
+
+The Scarab mission appears for experienced commanders, and its stolen ship attacks when emerging from a reserved wormhole. Only Pulse and Morgan's lasers can damage it. Destroy it and claim a +50 hull-strength upgrade for your current ship; selling or losing the hull removes the upgrade.

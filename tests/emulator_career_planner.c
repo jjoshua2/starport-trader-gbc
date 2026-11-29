@@ -122,6 +122,15 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.current=ST_BOSS_BARATAS;
         game.dragonfly_offer=ST_EVENT_NO_LOCATION;
         game.dragonfly_status=1u;st_game_quotes(&game);
+    } else if (!strcmp(type, "--campaign-scarab-reward")) {
+        uint32_t seed;
+        for(seed=1u;seed<=128u;seed++){
+            if(st_game_new(&game,seed,2u) && game.scarab_exit<ST_SYSTEMS)break;
+        }
+        if(seed>128u)return 1;
+        game.current=game.scarab_exit;game.scarab_offer=ST_EVENT_NO_LOCATION;
+        game.scarab_status=ST_SCARAB_KILLED;
+        st_game_quotes(&game);
     } else if (!strcmp(type, "--campaign-lottery")) {
         uint32_t seed;
         for(seed=1;seed<=128u;seed++){

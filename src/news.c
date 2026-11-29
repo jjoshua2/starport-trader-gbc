@@ -51,6 +51,13 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
         if(emit(&index,out,g->current,ST_NEWS_BOSS_WIN,kind==ST_EVENT_MONSTER_REWARD?0u:1u))return 1u;
         shown=1u;
     }
+    if(kind==ST_EVENT_SCARAB_OFFER ||
+       (g->current==g->scarab_exit && g->scarab_status==ST_SCARAB_HUNT) ||
+       kind==ST_EVENT_SCARAB_DESTROYED){
+        prefix=kind==ST_EVENT_SCARAB_OFFER?0u:kind==ST_EVENT_SCARAB_DESTROYED?2u:1u;
+        if(emit(&index,out,g->current,ST_NEWS_SCARAB,prefix))return 1u;
+        shown=1u;
+    }
     kind=g->galaxy.systems[g->current].market.status;
     if(kind && kind<=7u){
         if(emit(&index,out,g->current,kind,0u))return 1u;

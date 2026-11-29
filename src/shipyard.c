@@ -1,4 +1,3 @@
-#include "boss_quests.h"
 #ifdef __SDCC
 #pragma bank 6
 #endif
@@ -11,6 +10,7 @@
 #include "crew.h"
 #include "campaign.h"
 #include "cargo_quests.h"
+#include "boss_quests.h"
 #include <string.h>
 
 static uint8_t slot_capacity(uint8_t ship_type, uint8_t category){
@@ -61,13 +61,14 @@ uint8_t st_game_fuel_tanks(const STGame *g) ST_GAME_BANKED {
 uint8_t st_game_fuel_cost(const STGame *g) ST_GAME_BANKED {
     return st_shiptypes[g->ship_type].fuel_cost;
 }
-uint16_t st_game_max_hull(const STGame *g) ST_GAME_BANKED {
-    return (uint16_t)(st_shiptypes[g->ship_type].hull_strength+(g->scarab_status==ST_SCARAB_UPGRADED?ST_SCARAB_HULL_BONUS:0u));
+uint16_t st_game_hull_max(const STGame *g) ST_GAME_BANKED {
+    return (uint16_t)(st_shiptypes[g->ship_type].hull_strength+
+        (g->scarab_status==ST_SCARAB_UPGRADED ? ST_SCARAB_HULL_BONUS : 0u));
 }
 uint8_t st_game_repair(STGame *g,uint16_t points) ST_GAME_BANKED {
     uint16_t missing,max_hull,price;
     if(!points)return ST_TRADE_NONE;
-    max_hull=st_game_max_hull(g);
+    max_hull=st_game_hull_max(g);
     if(g->hull>=max_hull)return ST_TRADE_NONE;
     price=st_shiptypes[g->ship_type].repair_cost;
     missing=(uint16_t)(max_hull-g->hull);
@@ -84,7 +85,7 @@ int32_t st_game_ship_tradein(const STGame *g) ST_GAME_BANKED {
     uint8_t i;
     const STShipType *ship=&st_shiptypes[g->ship_type];
     int32_t value=(int32_t)(ship->price*(st_tribbles(g) ? 1UL : 3UL)/4UL);
-    value-=(int32_t)(st_game_max_hull(g)-g->hull)*ship->repair_cost;
+    value-=(int32_t)(st_game_hull_max(g)-g->hull)*ship->repair_cost;
     value-=(int32_t)(st_game_fuel_tanks(g)-g->fuel)*ship->fuel_cost;
     for(i=0;i<ST_SLOTS;i++){
         if(g->weapon[i]>=0)value+=(int32_t)(st_weapons[(uint8_t)g->weapon[i]].price*3UL/4UL);
@@ -155,7 +156,7 @@ uint8_t st_game_purchase_ship(STGame *g,uint8_t next) ST_GAME_BANKED {
         if(g->credits>ST_MAX_CREDITS)g->credits=ST_MAX_CREDITS;
     }
     st_tribbles_set(g,0u);
-    st_scarab_ship_lost(g);
+    st_scarab_ship_replaced(g);
     g->ship_type=next;
     g->hull=st_shiptypes[next].hull_strength;
     memset(g->cargo,0,sizeof(g->cargo));

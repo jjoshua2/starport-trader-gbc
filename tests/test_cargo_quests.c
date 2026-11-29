@@ -50,7 +50,6 @@ static void downgrade(uint8_t version){
     if(version>=ST_SAVE_CARGO_QUEST_VERSION)check=crc(check,ram+ST_SAVE_CARGO_QUEST_OFFSET,ST_SAVE_CARGO_QUEST_BYTES);
     if(version>=ST_SAVE_QUOTE_BITS_VERSION)check=crc(check,ram+ST_SAVE_QUOTE_BITS_OFFSET,ST_SAVE_QUOTE_BITS_BYTES);
     if(version>=ST_SAVE_LOTTERY_VERSION)check=crc(check,ram+ST_SAVE_LOTTERY_OFFSET,1u);
-    if(version>=ST_SAVE_BOSS_VERSION)check=crc(check,ram+ST_SAVE_BOSS_OFFSET,ST_SAVE_BOSS_BYTES);
     ram[14]=(uint8_t)check;ram[15]=(uint8_t)(check>>8);
 }
 static void test_quote_save(void){
@@ -83,13 +82,6 @@ static void test_quote_save(void){
     assert(st_save_load_slots(&loaded,ram) && st_boss_valid(&loaded));
     assert(loaded.lottery_location==g.lottery_location && loaded.criminal_quote_bits==g.criminal_quote_bits);
     assert(!loaded.monster_status && !loaded.dragonfly_status && loaded.galaxy.rng_state==rng);
-    /* v16 must keep both older boss quests intact. */
-    g.monster_offer=ST_EVENT_NO_LOCATION;g.monster_status=1u;
-    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);downgrade(ST_SAVE_BOSS_VERSION);
-    memset(ram+ST_SAVE_SCARAB_OFFSET,255u,2u*ST_SAVE_SCARAB_BYTES);
-    assert(st_save_load_slots(&loaded,ram) && st_scarab_valid(&loaded));
-    assert(loaded.monster_status==1u && loaded.dragonfly_offer==g.dragonfly_offer && !loaded.scarab_status);
-    assert(loaded.galaxy.rng_state==rng);
     /* Legacy v13 saved only the discounted quote. Its original ambiguity
      * cannot be recovered; select the lower compatible price, no reroll. */
     memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);

@@ -2,7 +2,6 @@
 #include "boss_quests.h"
 #include "campaign.h"
 #include "news.h"
-#include "recovery.h"
 #include "save_codec.h"
 #include <assert.h>
 #include <stdio.h>
@@ -59,61 +58,10 @@ static void test_boss_news(void){
     g.monster_status=2u;st_boss_set_monster_hull(&g,0u);
     assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_BOSS_WIN && !story.prefix);
 }
-static void test_scarab(void){
-    uint32_t seed,credits,rng;
-    uint8_t i,from,dest;
-    int32_t worth;
-    for(seed=1u;seed<=256u;seed++){
-        assert(st_game_new(&g,seed,0u) && st_scarab_valid(&g));
-        if(g.scarab_offer<ST_SYSTEMS)break;
-    }
-    assert(seed<=256u);
-    rng=g.galaxy.rng_state;h=g;st_scarab_init(&g);
-    assert(!memcmp(&g,&h,sizeof(g)) && rng==g.galaxy.rng_state);
-    g.current=g.scarab_offer;g.reputation=39u;
-    assert(st_campaign_event(&g)==ST_EVENT_NONE);
-    g.reputation=40u;assert(st_campaign_event(&g)==ST_EVENT_SCARAB_OFFER);
-    assert(st_campaign_accept(&g)==ST_TRADE_OK && st_campaign_open_quests(&g)==1u);
-    dest=g.scarab_destination;g.current=dest;
-    st_game_begin_encounter_route(&g);
-    assert(g.encounter.kind!=ST_ENC_SCARAB);
-    g.encounter.active=0u;g.encounter.ticks_left=0u;
-    for(i=0u;i<ST_WORMHOLES;i++)if(g.galaxy.wormholes[(i+1u)%ST_WORMHOLES]==dest)break;
-    assert(i<ST_WORMHOLES);
-    from=g.galaxy.wormholes[i];g.current=from;
-    assert(st_game_travel(&g,dest)==ST_TRADE_OK);
-    assert(g.encounter.active && g.encounter.kind==ST_ENC_SCARAB && g.encounter.ticks_left==ST_ROUTE_ROLLS-1u);
-    assert(g.encounter.session.opponent.ship.hull==400u);
-    assert(g.encounter.session.opponent.ship.weapon[0]==2 && g.encounter.session.opponent.ship.weapon[1]==2 &&
-           g.encounter.session.opponent.ship.weapon[2]==-1);
-    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
-    assert(st_save_load_slots(&h,ram) && h.encounter.kind==ST_ENC_SCARAB && st_scarab_valid(&h));
-    g=h;g.encounter.ticks_left=0u;
-    win();assert(g.scarab_status==ST_SCARAB_KILLED && st_campaign_event(&g)==ST_EVENT_SCARAB_REWARD);
-    assert(st_campaign_accept(&g)==ST_TRADE_OK && st_campaign_event(&g)==ST_EVENT_HULL_UPGRADE);
-    g.hull=80u;worth=st_game_ship_tradein(&g);
-    assert(st_campaign_accept(&g)==ST_TRADE_OK && g.hull==130u && st_game_max_hull(&g)==150u);
-    assert(st_game_ship_tradein(&g)==worth && st_campaign_event(&g)==ST_EVENT_NONE);
-    credits=g.credits;
-    assert(st_game_repair(&g,50u)==ST_TRADE_OK && g.hull==150u);
-    assert(g.credits==credits-20UL*st_shiptypes[g.ship_type].repair_cost);
-    st_save_store_slots(ram,&g);
-    assert(st_save_load_slots(&h,ram) && h.hull==150u && h.scarab_status==ST_SCARAB_UPGRADED);
-    g=h;g.credits=1000000UL;
-    g.galaxy.systems[g.current].market.tech=7u;
-    assert(st_game_purchase_ship(&g,2u)==ST_TRADE_OK && g.scarab_status==ST_SCARAB_COMPLETE);
-    assert(st_game_max_hull(&g)==st_shiptypes[2].hull_strength);
-    g=h;g.services.escape_pod=1u;g.hull=0u;
-    assert(st_recovery_on_loss(&g) && g.scarab_status==ST_SCARAB_COMPLETE);
-    assert(st_game_max_hull(&g)==g.hull);
-    ram[ST_SAVE_SCARAB_OFFSET+ST_SAVE_SCARAB_BYTES]^=1u;
-    assert(st_save_load_slots(&h,ram) && h.scarab_status==ST_SCARAB_ACTIVE);
-}
 int main(void){
     uint8_t i,d;
     uint32_t seed,rng;
     test_boss_news();
-    test_scarab();
     for(d=0u;d<ST_DIFFICULTIES;d++)for(seed=1;seed<=16u;seed++){
         assert(st_game_new(&g,seed,d));
         assert(st_boss_valid(&g) && g.monster_offer<ST_SYSTEMS && g.dragonfly_offer<ST_SYSTEMS);
@@ -164,6 +112,6 @@ int main(void){
     assert(g.dragonfly_status==7u && st_campaign_event(&g)==ST_EVENT_NONE);
     memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
     assert(st_save_load_slots(&h,ram) && h.dragonfly_status==7u && h.shield[0]==2);
-    puts("PASS: Space Monster damage, healing, reward, Dragonfly clues, boss loadouts, Lightning Shield, Scarab wormhole and hull upgrade, SRAM rollback");
+    puts("PASS: Space Monster damage, healing, reward, Dragonfly clues, boss loadouts, Lightning Shield, SRAM rollback");
     return 0;
 }

@@ -208,8 +208,8 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
         g->monster_hull_bytes[0]=boss[4];g->monster_hull_bytes[1]=boss[5];
     }else st_boss_init(g);
     if(version>=ST_SAVE_VERSION){
-        const volatile uint8_t *s=ram+ST_SAVE_SCARAB_OFFSET+index*ST_SAVE_SCARAB_BYTES;
-        g->scarab_offer=s[0];g->scarab_destination=s[1];g->scarab_status=s[2];
+        const volatile uint8_t *scarab=ram+ST_SAVE_SCARAB_OFFSET+index*ST_SAVE_SCARAB_BYTES;
+        g->scarab_offer=scarab[0];g->scarab_exit=scarab[1];g->scarab_status=scarab[2];
     }else st_scarab_init(g);
     if(g->criminal_quote_bits>>ST_GOODS)return 0;
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
@@ -228,7 +228,7 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
        g->trader_skill!=st_game_effective_skill(g,ST_SKILL_TRADER) ||
        g->services.escape_pod>1u || g->services.insurance>g->services.escape_pod ||
        (!g->services.insurance && g->services.no_claim) ||
-       g->hull>st_game_max_hull(g) ||
+       g->hull>st_game_hull_max(g) ||
        g->game_over>ST_CAREER_CHARTERED ||
        (version==ST_SAVE_LEGACY_VERSION && g->game_over>ST_CAREER_PENDING_DEFEAT) ||
        (version==ST_SAVE_RANKINGS_VERSION && g->game_over>ST_CAREER_DEFEAT) ||
@@ -325,8 +325,8 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
      boss[0]=g->monster_offer;boss[1]=g->dragonfly_offer;
      boss[2]=g->monster_status;boss[3]=g->dragonfly_status;
      boss[4]=g->monster_hull_bytes[0];boss[5]=g->monster_hull_bytes[1];}
-    {volatile uint8_t *s=ram+ST_SAVE_SCARAB_OFFSET+next*ST_SAVE_SCARAB_BYTES;
-     s[0]=g->scarab_offer;s[1]=g->scarab_destination;s[2]=g->scarab_status;}
+    {volatile uint8_t *scarab=ram+ST_SAVE_SCARAB_OFFSET+next*ST_SAVE_SCARAB_BYTES;
+     scarab[0]=g->scarab_offer;scarab[1]=g->scarab_exit;scarab[2]=g->scarab_status;}
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_CORE_BYTES);
     write32(slot,8u,last+1u);

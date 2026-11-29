@@ -181,7 +181,7 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
             g->credits=w>ST_MAX_CREDITS-g->credits ? ST_MAX_CREDITS : g->credits+w;
         }
         st_tribbles_set(g,0u);
-        st_scarab_ship_lost(g);
+        st_scarab_ship_replaced(g);
         g->ship_type=0u;g->hull=st_shiptypes[0].hull_strength;g->fuel=st_shiptypes[0].fuel_tanks;
         memset(g->cargo,0,sizeof(g->cargo));memset(g->cost_basis,0,sizeof(g->cost_basis));
         for(i=0u;i<ST_SLOTS;i++){
@@ -438,7 +438,8 @@ static void restore_medicine_offer(STGame *g){
     for(w=1u;w<ST_SYSTEMS;w++){
         if(occupied(g,w) || w==g->campaign_extra.jarek_location ||
            w==g->campaign_extra.invasion_location || w==g->wild.location ||
-           w==g->lottery_location || w==g->monster_offer || w==g->dragonfly_offer || w==g->scarab_offer || w==g->scarab_destination)continue;
+           w==g->lottery_location || w==g->monster_offer || w==g->dragonfly_offer ||
+           w==g->scarab_offer || w==g->scarab_exit)continue;
         for(i=0u;i<ST_CARGO_QUEST_LOCATIONS;i++)
             if(g->cargo_quests.locations[i]==w)break;
         if(i<ST_CARGO_QUEST_LOCATIONS)continue;

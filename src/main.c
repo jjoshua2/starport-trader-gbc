@@ -457,7 +457,7 @@ static void draw(void){
         gotoxy(0,3);printf("Credits: ");print_credits(game.credits);
         gotoxy(0,4);printf("Cargo %u/%u",(unsigned)st_game_hold(&game),(unsigned)st_game_cargo_bays(&game));
         gotoxy(0,5);printf("Fuel  %u/%u",(unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game));
-        gotoxy(0,6);printf("Hull %u/%u",(unsigned)game.hull,(unsigned)st_game_max_hull(&game));
+        gotoxy(0,6);printf("Hull %u/%u",(unsigned)game.hull,(unsigned)st_game_hull_max(&game));
         st_draw_ship_gauges(&game);
         for(i=0;i<item_total;i++){
             gotoxy(0,(uint8_t)(8u+i));

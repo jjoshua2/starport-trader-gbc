@@ -1,4 +1,3 @@
-#include "boss_quests.h"
 /* Emergency recovery and insurance for Starport Trader.
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
@@ -10,6 +9,7 @@
 #include "bank_rules.h"
 #include "crew.h"
 #include "campaign.h"
+#include "boss_quests.h"
 #include <string.h>
 
 int32_t st_recovery_ship_value(const STGame *game) ST_GAME_BANKED {
@@ -51,9 +51,9 @@ uint8_t st_recovery_on_loss(STGame *game) ST_GAME_BANKED {
     if(!game->services.insurance && game->ship_type>ST_SHIP_GNAT)
         game->ship_type=ST_SHIP_GNAT;
 
+    st_scarab_ship_replaced(game);
     /* A recovered pilot receives a usable bare hull. There is no cash payout. */
-    st_scarab_ship_lost(game);
-    game->hull=st_game_max_hull(game);
+    game->hull=st_shiptypes[game->ship_type].hull_strength;
     game->fuel=st_shiptypes[game->ship_type].fuel_tanks;
     memset(game->cargo,0,sizeof(game->cargo));
     memset(game->cost_basis,0,sizeof(game->cost_basis));
