@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Compile market logic and run regression tests
-        run: make test CC=${{ matrix.compiler }}
+        run: make -j4 test CC=${{ matrix.compiler }}
       - name: Retrieve original Palm C source for parity checking
         run: git clone --depth 1 https://github.com/videogamepreservation/spacetrader.git original/spacetrader
       - name: Verify original economic data values
@@ -77,29 +77,15 @@ jobs:
           python-version: '3.12'
       - name: Install headless Game Boy Color emulator
         run: python -m pip install 'pyboy==2.9.0' pillow
-      - name: Boot ROM, operate menus and test battery-SRAM restart
+      - name: Run emulator tests in parallel (4 workers)
         timeout-minutes: 8
-        run: python scripts/emulator_smoke.py build/starport-trader-preview.gbc
-      - name: Play into defeat and verify saved ranking in emulator
-        timeout-minutes: 4
-        run: python scripts/emulator_defeat_test.py build/starport-trader-preview.gbc
-      - name: Restore a completed charter from the expanded preview
-        timeout-minutes: 4
-        run: make test-preview-career
-      - name: Trade from a fresh career, retire, and restore rankings in PyBoy
-        timeout-minutes: 4
-        run: make test-career-replay
-      - name: Verify Game Boy sound and title mute in emulator
-        run: python scripts/emulator_audio_test.py build/starport-trader-preview.gbc
-      - name: Verify purchased ship sprites and legacy crew dismissal
-        timeout-minutes: 3
-        run: python scripts/emulator_crew_test.py build/starport-trader-preview.gbc build/career-replay-planner
-      - name: Verify escape pod and insurance persistence in emulator
-        run: python scripts/emulator_recovery_test.py build/starport-trader-preview.gbc
-      - name: Verify port report and reduced motion in emulator
-        run: python scripts/emulator_port_test.py build/starport-trader-preview.gbc
-      - name: Verify market quotes and Navigator instruments in emulator
-        run: python scripts/emulator_market_map_test.py build/starport-trader-preview.gbc build/career-replay-planner
+        run: make test-emulator-parallel
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: starport-trader-emulator-logs
+          path: build/emu-logs/*.log
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
         with:
