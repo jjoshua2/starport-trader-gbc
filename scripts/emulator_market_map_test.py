@@ -82,6 +82,17 @@ def check_unquoted_sale(build_rom, planner, directory):
         after = screen_lines(emulator)
         assert after == before, "A opened a quantity screen for unquoted Robots"
         assert after[16] == "No local quote", after
+        credits = int(after[2].split(":")[-1])
+        press(emulator, "select")
+        assert screen_lines(emulator)[3] == "Dump: Robots"
+        assert screen_lines(emulator)[5] == "Price: 15"
+        press(emulator, "b")
+        assert screen_lines(emulator) == after
+        press(emulator, "select")
+        press(emulator, "a", settle=520)
+        rows = screen_lines(emulator)
+        assert int(rows[2].split(":")[-1]) == credits - 15, rows
+        assert re.search(r"Robots +-- +0$", rows[13]), rows
 
         press(emulator, "down")
         rows = screen_lines(emulator)
