@@ -235,7 +235,7 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
        ((version<ST_SAVE_CAMPAIGN_VERSION && (uint16_t)g->commander_pilot+g->commander_fighter+
            g->commander_trader+g->commander_engineer!=20u) ||
         (version>=ST_SAVE_CAMPAIGN_VERSION && (uint16_t)g->commander_pilot+g->commander_fighter+
-           g->commander_trader+g->commander_engineer<((g->difficulty>=3u && (g->rare_seen&ST_RARE_OLD))?19u:20u))) ||
+           g->commander_trader+g->commander_engineer<((g->difficulty>=3u && (g->rare_seen&ST_RARE_OLD))?19:20))) ||
        !st_boss_valid(g) || !st_scarab_valid(g) || !st_experiment_valid(g) || !st_rare_valid(g) || !st_campaign_valid(g) || !st_campaign_wild_valid(g) || !st_cargo_quests_valid(g) || g->news_paid>1u ||
        !st_crew_valid(g) ||
        g->trader_skill!=st_game_effective_skill(g,ST_SKILL_TRADER) ||
