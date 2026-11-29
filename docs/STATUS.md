@@ -39,7 +39,7 @@ Full-game completion remains tracked by issue #1.
 
 - Japori's pickup location is retained during the active mission so the antidote may be collected again after escape-pod rescue, without repeating completed skill rewards. Older active saves that consumed the original offer receive an unused replacement upon rescue. See [original bug audit](ORIGINAL_BUG_FIXES.md).
 
-- Port cargo dumping (including unquoted goods) charges the original difficulty-based fee and reserves voyage service costs. Wreck encounters allow confirmed jettison before salvage, including a full hold, with the original littering detection and police-record consequences. Boarding-specific disposal and scripted littering news remain pending.
+- Port cargo dumping (including unquoted goods) charges the original difficulty-based fee and reserves voyage service costs. Wreck encounters allow confirmed jettison before salvage, including a full hold, with the original littering detection and police-record consequences. Boarding opens a persistent plunder phase with per-good quantities, optional jettison, and original one-time record penalties (-1 pirate, -2 trader). Controlled goods may be taken even when locally prohibited. Scripted littering news remains pending.
 
 Save v20 migrates the merged v19 tonic-only format, including active bottle encounter enums and once-per-career bits; the two additional bytes per slot track customs and captain news. Both original bottle variants retain identical pre-drink presentation and original RNG consumption.
 

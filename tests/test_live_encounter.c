@@ -246,10 +246,16 @@ static void test_boarding(void){
     ship->shield_strength[0]=0u;
     assert(st_game_encounter_boarding_yield(&g)==2u);
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_BOARDED);
-    assert(!g.encounter.active && g.cargo[ST_GOOD_WATER]==3u);
-    assert(!g.cargo[ST_GOOD_BLASTERS] && g.cost_basis[ST_GOOD_WATER]==50u);
-    assert(g.credits==1000u && !g.reputation && !g.police_score);
+    assert(g.encounter.active && g.encounter.session.phase==ST_ENC_BOARDING);
+    assert(g.police_score==-1 && st_game_encounter_plunder_limit(&g,ST_GOOD_BLASTERS)==2u);
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_INVALID);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_INVALID);
+    assert(st_game_encounter_plunder(&g,ST_GOOD_BLASTERS,1u)==ST_ENC_OUTCOME_SALVAGED);
+    assert(st_game_encounter_plunder(&g,ST_GOOD_WATER,9u)==ST_ENC_OUTCOME_SALVAGED);
+    assert(g.cargo[ST_GOOD_BLASTERS]==1u && g.cargo[ST_GOOD_WATER]==2u && g.cost_basis[ST_GOOD_WATER]==50u);
+    assert(g.credits==1000u && !g.reputation && g.police_score==-1);
+    assert(!st_game_encounter_plunder_limit(&g,ST_GOOD_WATER));
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_ADVANCED && !g.encounter.active);
 }
 static void test_trader_flight(void){
     STEncounterSession *s;
@@ -282,6 +288,8 @@ static void test_trader_flight(void){
     record=g.police_score;
     assert(st_game_encounter_boarding_yield(&g)==1u);
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_BOARDED);
+    assert(st_game_encounter_plunder(&g,ST_GOOD_FURS,1u)==ST_ENC_OUTCOME_SALVAGED);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_ADVANCED);
     assert(!g.encounter.active && g.cargo[ST_GOOD_FURS]==1u);
     assert(g.police_score==record-2 && g.credits==1000u && !g.reputation);
     assert(g.sell_price[ST_GOOD_WATER]==sell); /* Already criminal: no second deduction. */
