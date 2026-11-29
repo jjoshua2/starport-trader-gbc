@@ -68,6 +68,24 @@ static void test_all_rounding_residues(void){
     st_game_set_police_score(&g,0);
     assert(g.sell_price[0]==1u && !g.sell_price[1] && !g.buy_price[1]);
 }
+static void test_all_quote_roundings(void){
+    uint16_t base;
+    uint8_t i,cycle;
+    assert(st_game_new(&g,0x55667788UL,2u));
+    for(base=0u;base<10000u;base+=10u){
+        for(i=0u;i<ST_GOODS;i++){
+            g.sell_price[i]=(uint16_t)(base+i);
+            g.buy_price[i]=(uint16_t)(base+i+1u);
+        }
+        for(cycle=0u;cycle<3u;cycle++){
+            st_game_set_police_score(&g,-6);
+            for(i=0u;i<ST_GOODS;i++)
+                assert(g.sell_price[i]==((uint32_t)(base+i)*9UL)/10UL);
+            st_game_set_police_score(&g,-5);
+            for(i=0u;i<ST_GOODS;i++)assert(g.sell_price[i]==base+i);
+        }
+    }
+}
 int main(void){
     uint8_t i;
     uint16_t p;
@@ -93,6 +111,7 @@ int main(void){
     assert(st_game_hold(&g)==15);
     test_record_quotes();
     test_all_rounding_residues();
+    test_all_quote_roundings();
     puts("PASS: original trader-skill buy premium, tech restrictions, large-credit cargo and record quote refresh");
     return 0;
 }
