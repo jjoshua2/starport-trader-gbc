@@ -256,7 +256,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(strcmp(action,"inspect")){
                 game.cargo[ST_GOOD_BLASTERS]=1u;
                 game.cost_basis[ST_GOOD_BLASTERS]=675u;
-                if(!strcmp(action,"bribe-poor"))game.credits=129u;
+                if(!strcmp(action,"bribe-poor"))game.credits=99u;
             }
         }else if(!strcmp(action,"surrender") || !strcmp(action,"blackmail") || !strcmp(action,"blackmail-poor")){
             kind=ST_ENC_PIRATE;
