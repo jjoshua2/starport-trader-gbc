@@ -35,7 +35,7 @@ int main(void){
     st_save_store_slots(save_ram,&g);
     assert(st_save_load_slots(&restored,save_ram));
     assert(restored.credits==4200UL);
-    /* New ship state must survive serializing the larger version-2 game. */
+    /* New ship state must survive a save and restore. */
     g.galaxy.systems[g.current].market.tech=7;
     g.credits=50000UL;
     assert(st_game_purchase_ship(&g,2)==ST_TRADE_OK);
@@ -52,7 +52,7 @@ int main(void){
     assert(!st_save_load_slots(&restored,save_ram));
     assert(st_save_status_slots(save_ram)==ST_SAVE_EMPTY);
     assert(st_game_new(&g,17UL,2u));
-    g.fuel=18u; /* A real older ROM could save overfull fuel after a compactor sale. */
+    g.fuel=18u; /* Defensive normalization of an overfull tank. */
     st_save_store_slots(save_ram,&g);
     assert(st_save_status_slots(save_ram)==ST_SAVE_ACTIVE);
     assert(st_save_load_slots(&restored,save_ram) && restored.fuel==14u);
@@ -61,6 +61,31 @@ int main(void){
     st_save_store_slots(save_ram,&g);
     assert(st_save_status_slots(save_ram)==ST_SAVE_RESULT);
     assert(st_save_load_slots(&restored,save_ram) && restored.game_over==ST_CAREER_DEFEAT);
+    /* Even a correctly checksummed unsupported format must be rejected. */
+    memset((void *)save_ram,0,sizeof(save_ram));
+    st_save_store_slots(save_ram,&g);
+    {
+        uint16_t version;
+        for(version=2u;version<=21u;version++){
+            uint16_t crc=0xffffu,j;
+            uint8_t bit;
+            save_ram[4]=(uint8_t)version;
+            for(j=4u;j<ST_SAVE_SLOT_BYTES;j++){
+                if(j==12u || j==13u)continue;
+                crc^=(uint16_t)save_ram[j]<<8;
+                for(bit=0;bit<8u;bit++)crc=(uint16_t)((crc<<1)^((crc&0x8000u)?0x1021u:0u));
+            }
+            save_ram[12]=(uint8_t)crc;save_ram[13]=(uint8_t)(crc>>8);
+            assert(!st_save_has_slots(save_ram) && !st_save_load_slots(&restored,save_ram));
+        }
+    }
+    /* Historical magic is rejected even if the rest is a valid new slot. */
+    memset((void *)save_ram,0,sizeof(save_ram));
+    st_save_store_slots(save_ram,&g);
+    save_ram[3]='B';
+    assert(st_save_status_slots(save_ram)==ST_SAVE_EMPTY);
+    st_save_store_slots(save_ram,&g);
+    assert(st_save_load_slots(&restored,save_ram));
     puts("PASS: save CRC, rollback, overfull fuel repair, and active/finished slot status");
     return 0;
 }

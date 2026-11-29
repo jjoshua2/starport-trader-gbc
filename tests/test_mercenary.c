@@ -1,4 +1,4 @@
-/* Original named roster, skills, wages and migration. */
+/* Original named roster, skills, wages and persistence. */
 #include "mercenary.h"
 #include "crew.h"
 #include "save_codec.h"
@@ -8,26 +8,6 @@
 #include <string.h>
 static STGame g,old,loaded;
 static uint8_t ram[ST_SAVE_RAM_BANK_BYTES];
-static uint16_t crc(uint16_t c,const uint8_t *data,size_t n){
-    while(n--){
-        uint8_t i;c^=(uint16_t)*data++<<8;
-        for(i=0;i<8u;i++)c=(uint16_t)((c<<1)^((c&0x8000u)?0x1021u:0u));
-    }
-    return c;
-}
-static void downgrade_v10(void){
-    uint16_t c;
-    ram[4]=ST_SAVE_QUEST_EXTRA_VERSION;
-    c=crc(0xffffu,ram+4u,8u);
-    c=crc(c,ram+ST_SAVE_HEADER_BYTES,ST_SAVE_CORE_BYTES);
-    ram[12]=(uint8_t)c;ram[13]=(uint8_t)(c>>8);
-    c=crc(0xffffu,ram+2u*ST_SAVE_SLOT_BYTES,ST_SAVE_SCORE_BYTES);
-    c=crc(c,ram+ST_SAVE_SERVICES_OFFSET,ST_SAVE_SERVICE_BYTES);
-    c=crc(c,ram+ST_SAVE_CAMPAIGN_OFFSET,ST_SAVE_CAMPAIGN_BYTES);
-    c=crc(c,ram+ST_SAVE_NEWS_OFFSET,1u);
-    c=crc(c,ram+ST_SAVE_QUEST_EXTRA_OFFSET,ST_SAVE_QUEST_EXTRA_BYTES);
-    ram[14]=(uint8_t)c;ram[15]=(uint8_t)(c>>8);
-}
 int main(void){
     uint8_t i,j,k,id=1u,id2=2u,destination,skill,max;
     uint16_t wage;
@@ -72,7 +52,7 @@ int main(void){
     assert(!memcmp(&g.mercenaries,&loaded.mercenaries,sizeof(g.mercenaries)));
     assert(st_mercenary_dismiss(&g,0u)==ST_TRADE_OK && g.mercenaries.aboard[0]==id2 && !g.mercenaries.aboard[1]);
     st_save_store_slots(ram,&g);
-    ram[ST_SAVE_MERC_OFFSET+ST_SAVE_MERC_BYTES]^=1u;
+    ram[ST_SAVE_FIELD_OFFSET(1u,mercenaries)]^=1u;
     assert(st_save_load_slots(&loaded,ram) && st_mercenary_count(&loaded)==2u);
     g=loaded;
     wage=st_crew_wages(&g);
@@ -87,10 +67,9 @@ int main(void){
     g.services.escape_pod=1u;g.hull=0u;
     assert(st_recovery_on_loss(&g) && !st_mercenary_count(&g));
     assert(st_game_new(&g,44199UL,2u));
-    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);downgrade_v10();
-    memset(ram+ST_SAVE_MERC_OFFSET,0xff,2u*ST_SAVE_MERC_BYTES);
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
     assert(st_save_load_slots(&loaded,ram) && st_mercenary_valid(&loaded));
     assert(!memcmp(&g.mercenaries,&loaded.mercenaries,sizeof(g.mercenaries)));
-    puts("PASS: named mercenary locations, original skill and wage rules, hiring, dismissal, recovery and v10 migration");
+    puts("PASS: named mercenary locations, original skill and wage rules, hiring, dismissal, recovery and persistence");
     return 0;
 }

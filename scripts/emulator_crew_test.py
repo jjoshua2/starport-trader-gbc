@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify ship sprites and dismissal of a contract loaded from a v7 preview save."""
+"""Verify ship sprites and dismissal of a contract loaded from a current-format save."""
 from pathlib import Path
 import re
 import shutil
@@ -175,7 +175,7 @@ def main(build_rom, planner):
         assert "Berths: 1/1" in rows and "Wages: 24 cr/warp" in rows, rows
         assert ">PILOT     ABOARD" in rows and "Current skill: 7" in rows, rows
         assert "A DISMISS  B BACK" in rows, rows
-        emulator.screen.image.save(out / "legacy-crew-contract.png")
+        emulator.screen.image.save(out / "saved-crew-contract.png")
         press(emulator, "down")
         vacant_role = screen_lines(emulator)
         assert vacant_role[17] == "B BACK", vacant_role
@@ -194,7 +194,7 @@ def main(build_rom, planner):
         assert cash_line in screen_lines(emulator)
         emulator.stop()
     verify_named_crew(build_rom, planner, out)
-    print("PASS: ship sprites, preview crew migration, named hiring and persistent dismissal")
+    print("PASS: ship sprites, saved crew restoration, named hiring and persistent dismissal")
 
 
 if __name__ == "__main__":

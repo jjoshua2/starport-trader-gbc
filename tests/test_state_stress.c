@@ -214,9 +214,9 @@ static void checkpoint(unsigned index){
     uint16_t offset;
     uint8_t bit=(uint8_t)(1u<<draw(8u));
     if(index%3u==0u)
-        offset=(uint16_t)(2u*ST_SAVE_SLOT_BYTES+slot*ST_SAVE_SCORE_BYTES+draw(ST_SAVE_SCORE_BYTES));
+        offset=(uint16_t)(ST_SAVE_SCORE_OFFSET(slot)+draw(ST_SAVE_SCORE_BYTES));
     else if(index%3u==1u)
-        offset=(uint16_t)(ST_SAVE_SERVICES_OFFSET+slot*ST_SAVE_SERVICE_BYTES+draw(ST_SAVE_SERVICE_BYTES));
+        offset=(uint16_t)(ST_SAVE_FIELD_OFFSET(slot,services)+draw(sizeof(STShipServices)));
     else
         offset=(uint16_t)(slot*ST_SAVE_SLOT_BYTES+draw(ST_SAVE_SLOT_BYTES));
     memset(&scores,0,sizeof(scores));

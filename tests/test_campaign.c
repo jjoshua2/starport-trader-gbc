@@ -1,4 +1,4 @@
-/* Original special-event prices, gates, cargo, skills, and v8 persistence. */
+/* Original special-event prices, gates, cargo, skills, and save persistence. */
 #include "campaign.h"
 #include "career.h"
 #include "crew.h"
@@ -51,7 +51,7 @@ static void test_lottery(void){
             st_save_store_slots(ram,&restored);
             assert(st_save_load_slots(&g,ram) && g.credits==2000UL);
             assert(st_campaign_event(&g)!=ST_EVENT_LOTTERY);
-            ram[ST_SAVE_LOTTERY_OFFSET+1u]^=1u;
+            ram[ST_SAVE_FIELD_OFFSET(1u,lottery_location)]^=1u;
             assert(st_save_load_slots(&g,ram) && g.credits==1000UL);
             assert(st_campaign_event(&g)==ST_EVENT_LOTTERY);
             g.credits=ST_MAX_CREDITS-1u;
@@ -102,7 +102,7 @@ int main(void){
     assert(scores.entries[0].ending==ST_SCORE_MOON && scores.entries[0].worth==worth);
     st_save_store_profile_slots(ram,&restored,&scores);
     assert(st_save_load_scores_slots(&loaded,ram) && loaded.entries[0].ending==ST_SCORE_MOON);
-    ram[ST_SAVE_CAMPAIGN_OFFSET+ST_SAVE_CAMPAIGN_BYTES]^=1u;
+    ram[ST_SAVE_FIELD_OFFSET(1u,campaign)]^=1u;
     assert(st_save_load_slots(&restored,ram) && !restored.game_over && restored.campaign.moon_bought);
 
     reset();go(4);
@@ -161,7 +161,7 @@ int main(void){
     assert(g.campaign.locations[13]==ST_EVENT_NO_LOCATION);
     assert(st_campaign_accept(&g)==ST_TRADE_UNAVAILABLE);
 
-    /* Migrated active save may have forgotten its pickup; rescue restores
+    /* An active quest with a missing pickup must recover safely; rescue restores
      * an unused location and cannot grant a second completed reward. */
     reset();go(13);assert(st_campaign_accept(&g)==ST_TRADE_OK);
     g.campaign.locations[13]=ST_EVENT_NO_LOCATION;
@@ -207,7 +207,7 @@ int main(void){
     assert(st_crew_occupied_berths(&g)==0u && g.campaign_extra.jarek==2u);
     st_save_store_slots(ram,&g);
     assert(st_save_load_slots(&restored,ram) && restored.trader_skill==6u);
-    ram[ST_SAVE_QUEST_EXTRA_OFFSET+ST_SAVE_QUEST_EXTRA_BYTES]^=1u;
+    ram[ST_SAVE_FIELD_OFFSET(1u,campaign_extra)]^=1u;
     assert(st_save_load_slots(&restored,ram) && restored.campaign_extra.jarek==1u);
 
     /* Gemulon warning has six safe warp days; the seventh is too late. */

@@ -16,28 +16,6 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Construct actual v7 bytes for preview migration tests, rather than a
- * v8 save with legacy-looking fields. Preserve the original trailer offsets. */
-static uint16_t crc16(uint16_t crc,const uint8_t *p,size_t n){
-    while(n--){
-        uint8_t bit;
-        crc^=(uint16_t)*p++<<8;
-        for(bit=0;bit<8u;bit++)
-            crc=(uint16_t)((crc<<1)^((crc&0x8000u)?0x1021u:0u));
-    }
-    return crc;
-}
-static void downgrade_v7(uint8_t *ram){
-    uint16_t crc;
-    ram[4]=ST_SAVE_SERVICES_VERSION;
-    crc=crc16(0xffffu,ram+4u,8u);
-    crc=crc16(crc,ram+ST_SAVE_HEADER_BYTES,ST_SAVE_CORE_BYTES);
-    ram[12]=(uint8_t)crc;ram[13]=(uint8_t)(crc>>8);
-    crc=crc16(0xffffu,ram+2u*ST_SAVE_SLOT_BYTES,ST_SAVE_SCORE_BYTES);
-    crc=crc16(crc,ram+ST_SAVE_SERVICES_OFFSET,ST_SAVE_SERVICE_BYTES);
-    ram[14]=(uint8_t)crc;ram[15]=(uint8_t)(crc>>8);
-    memset(ram+ST_SAVE_CAMPAIGN_OFFSET,0,2u*ST_SAVE_CAMPAIGN_BYTES);
-}
 static int moon_fixture(STGame *game){
     STGame trial;
     uint32_t seed;
@@ -322,8 +300,6 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
     }
     memset(sram, 0, ST_SAVE_RAM_BANK_BYTES);
     st_save_store_profile_slots(sram, &game, &scores);
-    if (!strcmp(type,"--preview-charter") || !strcmp(type,"--preview-crew"))
-        downgrade_v7(sram);
     return fwrite(sram, 1, ST_SAVE_RAM_BANK_BYTES, stdout) != ST_SAVE_RAM_BANK_BYTES;
 }
 

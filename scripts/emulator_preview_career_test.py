@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify expanded-preview v7 charter results remain readable."""
+"""Verify current-format charter results and rankings survive restart."""
 from pathlib import Path
 import shutil
 import subprocess

@@ -38,7 +38,7 @@ typedef struct {
     uint8_t locations[ST_CAMPAIGN_LOCATIONS]; /* 255 = absent or consumed */
     uint8_t moon_bought,medicine,artifact;
 } STCampaign;
-/* Additional quests are a separate extension to retain v8 save offsets. */
+/* Jarek and Gemulon quest state. */
 typedef struct {
     uint8_t jarek_location,invasion_location,jarek,invasion;
 } STCampaignExtra;
@@ -82,7 +82,6 @@ typedef struct {
     STEncounterState encounter;
     uint16_t reputation;
     uint8_t game_over;
-    /* Keep the v5/v6 prefix at the same ABI alignment for migration. */
     STShipServices services;
     STCampaign campaign;
     uint8_t news_paid; /* Newspaper purchased during this port visit. */
@@ -93,9 +92,9 @@ typedef struct {
     /* One bit per commodity recovers the ambiguous inverse of floor(0.9*p). */
     uint16_t criminal_quote_bits;
     uint8_t lottery_location; /* Original starting-port reward; 255 = absent/claimed. */
-    /* Stable, separately CRC-covered six-byte campaign trailer. */
+    /* Space Monster and Dragonfly quest state. */
     uint8_t monster_offer,dragonfly_offer,monster_status,dragonfly_status,monster_hull_bytes[2];
-    /* Scarab trailer: safe wormhole exit, recruitment port and mission state. */
+    /* Scarab: safe wormhole exit, recruitment port and mission state. */
     uint8_t scarab_offer,scarab_exit,scarab_status;
     uint8_t experiment_offer,experiment_status,rip_probability,experiment_news;
     uint8_t rare_seen,marie_pending,rare_news;
