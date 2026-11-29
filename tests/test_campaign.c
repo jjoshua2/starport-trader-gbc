@@ -74,11 +74,11 @@ int main(void){
 
     reset();go(7);
     assert(st_campaign_event(&g)==ST_EVENT_NONE);
-    st_game_set_police_score(&g,-6);
     backup=g;
+    st_game_set_police_score(&g,-6);
     assert(st_campaign_accept(&g)==ST_TRADE_OK && g.police_score==0);
     for(i=0;i<ST_GOODS;i++){
-        uint32_t base=(uint32_t)backup.sell_price[i]*100u/90u;
+        uint32_t base=backup.sell_price[i];
         uint32_t buy=base*(113u-g.trader_skill)/100u;
         if(buy<=base)buy=base+1u;
         assert(g.sell_price[i]==base);

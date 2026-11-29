@@ -90,6 +90,8 @@ typedef struct {
     STMercenaryRoster mercenaries;
     STWildQuest wild;
     STCargoQuests cargo_quests;
+    /* One bit per commodity recovers the ambiguous inverse of floor(0.9*p). */
+    uint16_t criminal_quote_bits;
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u

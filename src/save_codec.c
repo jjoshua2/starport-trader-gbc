@@ -97,9 +97,13 @@ static uint16_t profile_checksum(const volatile uint8_t *ram,uint8_t index,uint1
         src=ram+ST_SAVE_WILD_OFFSET+index*ST_SAVE_WILD_BYTES;
         for(i=0;i<ST_SAVE_WILD_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
-    if(version>=ST_SAVE_VERSION){
+    if(version>=ST_SAVE_CARGO_QUEST_VERSION){
         src=ram+ST_SAVE_CARGO_QUEST_OFFSET+index*ST_SAVE_CARGO_QUEST_BYTES;
         for(i=0u;i<ST_SAVE_CARGO_QUEST_BYTES;i++)crc=crc_byte(crc,src[i]);
+    }
+    if(version>=ST_SAVE_VERSION){
+        src=ram+ST_SAVE_QUOTE_BITS_OFFSET+index*ST_SAVE_QUOTE_BITS_BYTES;
+        for(i=0u;i<ST_SAVE_QUOTE_BITS_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
     return crc;
 }
@@ -177,10 +181,15 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
         const volatile uint8_t *wild=ram+ST_SAVE_WILD_OFFSET+index*ST_SAVE_WILD_BYTES;
         for(i=0;i<ST_SAVE_WILD_BYTES;i++)((uint8_t*)&g->wild)[i]=wild[i];
     }else st_campaign_wild_init(g);
-    if(version>=ST_SAVE_VERSION){
+    if(version>=ST_SAVE_CARGO_QUEST_VERSION){
         const volatile uint8_t *quests=ram+ST_SAVE_CARGO_QUEST_OFFSET+index*ST_SAVE_CARGO_QUEST_BYTES;
         for(i=0u;i<ST_SAVE_CARGO_QUEST_BYTES;i++)((uint8_t*)&g->cargo_quests)[i]=quests[i];
     }else st_cargo_quests_init(g);
+    /* Older saves lack the ambiguity bits. Zero chooses the lower
+     * compatible clean quote; keep their cached quotes until repricing. */
+    if(version>=ST_SAVE_VERSION)
+        g->criminal_quote_bits=read16(ram,ST_SAVE_QUOTE_BITS_OFFSET+index*ST_SAVE_QUOTE_BITS_BYTES);
+    if(g->criminal_quote_bits>>ST_GOODS)return 0;
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
        g->trader_skill<1u || g->trader_skill>12u ||
@@ -288,6 +297,7 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
         ram[ST_SAVE_WILD_OFFSET+next*ST_SAVE_WILD_BYTES+i]=((const uint8_t*)&g->wild)[i];
     for(i=0u;i<ST_SAVE_CARGO_QUEST_BYTES;i++)
         ram[ST_SAVE_CARGO_QUEST_OFFSET+next*ST_SAVE_CARGO_QUEST_BYTES+i]=((const uint8_t*)&g->cargo_quests)[i];
+    write16(ram,ST_SAVE_QUOTE_BITS_OFFSET+next*ST_SAVE_QUOTE_BITS_BYTES,g->criminal_quote_bits);
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_CORE_BYTES);
     write32(slot,8u,last+1u);
