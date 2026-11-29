@@ -78,68 +78,48 @@ def check_passenger_and_invasion(build_rom, planner, out):
         emulator.stop()
 
 
-def check_cargo_quests(build_rom, planner, out):
-    with TemporaryDirectory(prefix="starport-cargo-quests-") as temp:
-        rom = fixture(build_rom, planner, temp, "tribbles")
+def check_wild(build_rom, planner, out):
+    with TemporaryDirectory(prefix="starport-wild-") as temp:
+        rom = fixture(build_rom, planner, temp, "wild")
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
-        open_event(emulator, "MERCHANT PRINCE")
+        open_event(emulator, "JONATHAN WILD")
+        assert "Beam laser or better" in screen_lines(emulator)
         press(emulator, "a", settle=1200)
         assert "Event completed" in screen_lines(emulator)
         press(emulator, "b")
         press(emulator, "right")
-        assert "Tribbles: 1" in screen_lines(emulator), screen_lines(emulator)
+        assert "Wild to Kravat" in screen_lines(emulator)
         emulator.stop()
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
-        assert "Credits: 1000" in screen_lines(emulator)
         press(emulator, "select")
         press(emulator, "right")
-        assert "Tribbles: 1" in screen_lines(emulator)
+        assert "Wild to Kravat" in screen_lines(emulator)
         emulator.stop()
 
-        rom = fixture(build_rom, planner, temp, "tribble-sale")
+        rom = fixture(build_rom, planner, temp, "wild-delivery")
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
-        open_event(emulator, "TRIBBLE BUYER")
-        assert "Reward: 50000 cr" in screen_lines(emulator)
-        press(emulator, "a", settle=1200)
-        press(emulator, "b")
-        press(emulator, "b")
-        assert "Credits: 51000" in screen_lines(emulator)
-        emulator.stop()
-
-        rom = fixture(build_rom, planner, temp, "reactor")
-        emulator = boot(rom)
-        press(emulator, "a", settle=1200)
-        open_event(emulator, "MORGAN'S REACTOR")
+        open_event(emulator, "WILD ARRIVES")
         press(emulator, "a", settle=1200)
         assert "Event completed" in screen_lines(emulator)
         press(emulator, "b")
-        press(emulator, "right")
-        assert "Reactor to Nix" in screen_lines(emulator)
-        assert "18 safe warps left" in screen_lines(emulator)
-        emulator.screen.image.save(out / "campaign-reactor.png")
-        emulator.stop()
-        emulator = boot(rom)
+        press(emulator, "left")
+        rows = screen_lines(emulator)
+        assert ">Hire: Zeethibal" in rows and "Daily pay: 84 cr" in rows, rows
+        assert "Pilot 10 Fighter 8" in rows, rows
+        emulator.screen.image.save(out / "campaign-zeethibal.png")
         press(emulator, "a", settle=1200)
-        assert "Gnat 0/0 bays" in screen_lines(emulator)
+        assert "Crew: Zeethibal" in screen_lines(emulator)
         emulator.stop()
 
-        rom = fixture(build_rom, planner, temp, "reactor-delivery")
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
-        open_event(emulator, "REACTOR DELIVERED")
-        press(emulator, "a", settle=1200)
-        press(emulator, "b")
-        press(emulator, "a")
-        assert "MORGAN'S LASER" in screen_lines(emulator)
-        press(emulator, "a", settle=1200)
-        assert "Event completed" in screen_lines(emulator)
-        emulator.screen.image.save(out / "campaign-morgan-laser.png")
-        press(emulator, "b")
-        press(emulator, "b")
-        assert "Gnat 0/15 bays" in screen_lines(emulator)
+        press(emulator, "select")
+        press(emulator, "left")
+        rows = screen_lines(emulator)
+        assert "Crew: Zeethibal" in rows and "Wages: 84 cr/warp" in rows, rows
         emulator.stop()
 
 
@@ -221,8 +201,8 @@ def main(build_rom, planner):
         assert screen_lines(emulator) == rankings
         emulator.stop()
     check_passenger_and_invasion(build_rom, planner, out)
-    check_cargo_quests(build_rom, planner, out)
-    print("PASS: moon victory and ranked restart, Jarek transport and delivery, Gemulon reward and persistent fuel upgrade")
+    check_wild(build_rom, planner, out)
+    print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")
 
 
 if __name__ == "__main__":

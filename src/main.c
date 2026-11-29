@@ -22,6 +22,7 @@
 #include "sram_gb.h"
 #include "galaxy_render.h"
 #include "trade_render.h"
+#include "trade_screen.h"
 #include "map_projection.h"
 #include "port_ui.h"
 #include "campaign_ui.h"
@@ -52,7 +53,7 @@ static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u;
 static const char *const enc_action_names[]={
     "PASS","FLEE","ATTACK","ALLOW INSPECTION","OFFER BRIBE","SURRENDER CARGO","BUY CARGO","SELL CARGO",
-    "SALVAGE HOLD","BOARD FOR CARGO"
+    "SALVAGE HOLD","BOARD FOR CARGO","SURRENDER TO LAW"
 };
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
@@ -151,18 +152,7 @@ static void draw_rankings(void){
 }
 
 static uint8_t max_trade_quantity(void){
-    uint16_t price=tab_sell ? game.sell_price[good] : game.buy_price[good];
-    uint16_t n;
-    if(!price)return 0;
-    if(tab_sell){
-        n=game.cargo[good];
-    }else{
-        n=game.galaxy.systems[game.current].stock[good];
-        if(n>st_game_cargo_bays(&game)-st_game_hold(&game))
-           n=st_game_cargo_bays(&game)-st_game_hold(&game);
-        if(n>game.credits/price)n=(uint16_t)(game.credits/price);
-    }
-    return (uint8_t)(n>75u?75u:n);
+    return st_trade_screen_max_quantity(&game,good,tab_sell);
 }
 static void header(void){
     gotoxy(0,0);printf("STARPORT TRADER");
@@ -215,7 +205,8 @@ static uint8_t encounter_options(uint8_t actions[4]){
             actions[2]=ST_ENC_ACTION_BOARD;
             return 3u;
         }
-        if(e->kind==ST_ENC_PIRATE && !e->session.opponent_fleeing && st_game_hold(&game)){
+        if(e->kind==ST_ENC_POLICE && (game.wild.status==1u || st_reactor_active(&game))){actions[2]=ST_ENC_ACTION_YIELD;return 3u;}
+        if(e->kind==ST_ENC_PIRATE && !e->session.opponent_fleeing && (st_game_hold(&game) || game.wild.status==1u)){
             actions[2]=ST_ENC_ACTION_SURRENDER;
             return 3u;
         }
@@ -255,6 +246,7 @@ static const char *encounter_notice(void){
     case ST_ENC_OUTCOME_TRADED:return "Cargo transferred";
     case ST_ENC_OUTCOME_SALVAGED:return "Cargo recovered";
     case ST_ENC_OUTCOME_RESCUED:return "Escape pod recovered";
+    case ST_ENC_OUTCOME_ARRESTED:return "Arrested by police";
     case ST_ENC_OUTCOME_BOARDED:return "Boarding complete";
     case ST_ENC_OUTCOME_ESCAPED:return "Escaped";
     case ST_ENC_OUTCOME_WON:return "Opponent defeated";
@@ -487,6 +479,7 @@ static void draw(void){
         gotoxy(0,13);
         if(warp_error==ST_TRAVEL_DEBT_LIMIT)printf("DEBT LIMIT: NO WARP");
         else if(warp_error==ST_TRAVEL_NO_FUNDS)printf("CANT PAY TRIP COSTS");
+        else if(warp_error==ST_TRAVEL_WILD_UNARMED)printf("WILD NEEDS BEAM");
         else if(warp_error!=ST_TRADE_OK)printf("TRAVEL UNAVAILABLE");
         gotoxy(0,14);printf("Confirm voyage?");
         gotoxy(0,16);printf("A: WARP B: BACK");
@@ -850,7 +843,7 @@ static void press(uint8_t key){
                 st_audio_play(ST_AUDIO_WARP);
                 arrival_frames=st_cinematic_reduced_motion() ? 0u : ST_CINEMATIC_DURATION;
             }
-            else if(rc==ST_TRAVEL_DEBT_LIMIT || rc==ST_TRAVEL_NO_FUNDS){warp_error=rc;page=PAGE_WARP;}
+            else if(rc==ST_TRAVEL_DEBT_LIMIT || rc==ST_TRAVEL_NO_FUNDS || rc==ST_TRAVEL_WILD_UNARMED){warp_error=rc;page=PAGE_WARP;}
             else page=PAGE_MAP; /* failed travel leaves all state intact */
         }
     }else if(page==PAGE_SHIP){

@@ -12,6 +12,7 @@
 #include "game.h"
 #include "recovery.h"
 #include "cargo_quests.h"
+#include "campaign.h"
 #include <string.h>
 #ifdef __SDCC
 #define ST_ENC_CALLBACK_HOME __nonbanked
@@ -76,6 +77,15 @@ uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED {
        g->encounter.session.hostile)return 0u;
     p=current_politics(g);
     if(!p->bribe)return 0u;
+    if(g->wild.status==1u || st_reactor_active(g)){
+        int32_t net=(st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt+(g->campaign.moon_bought?500000L:0L));
+        quote=net>0 ? (uint32_t)net/((10UL+5UL*(4u-g->difficulty))*p->bribe) : 0UL;
+        quote=((quote+99UL)/100UL)*100UL;
+        quote*=g->difficulty<=2u ? 2u : 3u;
+        if(quote<100UL)quote=100UL;
+        if(quote>10000UL)quote=10000UL;
+        return (uint16_t)quote;
+    }
     fine=inspection_fine(g);
     if(!fine)return 0u;
     quote=40u+fine/(2u+p->bribe);
@@ -85,6 +95,9 @@ static uint8_t inspect(STGame *g){
     const STPolitics *p=current_politics(g);
     uint32_t fine=inspection_fine(g);
     uint8_t i;
+    if(g->wild.status==1u || (g->cargo_quests.reactor>1u && st_reactor_active(g))){
+        st_campaign_wild_arrest(g);return ST_ENC_OUTCOME_ARRESTED;
+    }
     if(!fine)return ST_ENC_OUTCOME_CLEARED;
     for(i=0;i<ST_GOODS;i++){
         if(!restricted(p,i))continue;
@@ -267,15 +280,20 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
         die=(uint8_t)st_random(&g->galaxy,(uint16_t)(44u-2u*g->difficulty));
         kind=st_enc_roll_kind(die,g->difficulty,g->ship_type==0u,
                               e->raided,p->pirates,p->police,p->traders,g->police_score);
+        if(kind==ST_ENC_NONE && g->wild.status==1u && g->current==ST_EVENT_KRAVAT &&
+           st_random(&g->galaxy,100u)<(g->difficulty<=1u ? 25u : (g->difficulty==2u ? 33u : 50u)))
+            kind=ST_ENC_POLICE;
         if(kind==ST_ENC_NONE)continue;
         params.kind=kind;
         params.difficulty=g->difficulty;
         params.politics=g->galaxy.systems[g->current].market.politics;
         params.player_worth=worth(g);
         params.police_record=g->police_score;
-        params.wild_aboard=0u; /* Quest passenger not yet in port */
+        params.wild_aboard=g->wild.status==1u;
         player=player_ship(g);
         if(st_enc_session_start(&e->session,&player,&params,groll,g)){
+            if(kind==ST_ENC_POLICE && g->wild.status==1u && g->current==ST_EVENT_KRAVAT &&
+               st_random(&g->galaxy,10u)<g->difficulty+1u)e->session.opponent.ship.engineer=10u;
             e->active=1u;
             e->kind=kind;
             return 1u;
@@ -328,11 +346,16 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
             (void)st_game_encounter_next(g);
             return ST_ENC_OUTCOME_BRIBED;
         }
-        if(action==ST_ENC_ACTION_FLEE && inspection_fine(g))e->session.hostile=1u;
+        if(action==ST_ENC_ACTION_FLEE && (inspection_fine(g) || g->wild.status==1u || st_reactor_active(g)))e->session.hostile=1u;
+    }
+    if(action==ST_ENC_ACTION_YIELD){
+        if(e->kind!=ST_ENC_POLICE || (g->wild.status!=1u && !st_reactor_active(g)))return ST_ENC_OUTCOME_INVALID;
+        st_campaign_wild_arrest(g);return ST_ENC_OUTCOME_ARRESTED;
     }
     if(action==ST_ENC_ACTION_SURRENDER){
         if(e->kind!=ST_ENC_PIRATE || e->session.opponent_fleeing ||
-           !st_game_hold(g))return ST_ENC_OUTCOME_INVALID;
+           (!st_game_hold(g) && g->wild.status!=1u))return ST_ENC_OUTCOME_INVALID;
+        if(g->wild.status==1u && st_shiptypes[e->session.opponent.ship.ship_type].crew_quarters>1u)g->wild.status=0u;
         memset(g->cargo,0,sizeof(g->cargo));
         memset(g->cost_basis,0,sizeof(g->cost_basis));
         e->raided=1u;

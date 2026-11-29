@@ -18,7 +18,8 @@ static uint8_t old_event_at(const STGame *g,uint8_t w){
         case 0:case 6:case 17:case 22:case 32:case 41:case 50:
         case 59:case 67:case 82:case 109:case 118:return 1u;
     }
-    if(w==g->campaign_extra.jarek_location || w==g->campaign_extra.invasion_location)return 1u;
+    if(w==g->campaign_extra.jarek_location || w==g->campaign_extra.invasion_location ||
+       w==g->wild.location)return 1u;
     for(i=0u;i<ST_CAMPAIGN_LOCATIONS;i++)if(g->campaign.locations[i]==w)return 1u;
     return 0u;
 }
@@ -117,6 +118,8 @@ uint8_t st_cargo_quest_accept(STGame *g,uint8_t event) ST_GAME_BANKED {
     switch(event){
         case ST_EVENT_REACTOR_PICKUP:
             if(st_game_cargo_bays(g)<st_game_hold(g)+15u)return ST_TRADE_NO_SPACE;
+            /* The offer screen explicitly warns that Wild will disembark. */
+            if(g->wild.status==1u)g->wild.status=0u;
             g->cargo_quests.reactor=1u;
             g->cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
             return ST_TRADE_OK;

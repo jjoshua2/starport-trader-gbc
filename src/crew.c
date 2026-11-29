@@ -31,7 +31,7 @@ uint8_t st_crew_count(const STGame *game) ST_GAME_BANKED {
 }
 
 uint8_t st_crew_occupied_berths(const STGame *game) ST_GAME_BANKED {
-    return (uint8_t)(st_crew_count(game)+(game->campaign_extra.jarek==1u));
+    return (uint8_t)(st_crew_count(game)+(game->campaign_extra.jarek==1u)+(game->wild.status==1u));
 }
 uint8_t st_crew_valid(const STGame *game) ST_GAME_BANKED {
     return st_mercenary_valid(game) && !(game->services.crew_roles>>ST_CREW_ROLES) &&

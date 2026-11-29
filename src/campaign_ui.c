@@ -5,7 +5,6 @@
 #include "campaign_ui.h"
 #include "cargo_quests.h"
 
-/* Print up to 100000 without GBDK long printf support. */
 static void amount(uint32_t n){
     uint32_t div=100000UL;
     while(div>1UL && n<div)div/=10UL;
@@ -67,9 +66,19 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         case ST_EVENT_COMPACTOR:
             line(5,"FUEL COMPACTOR");line(7,"Install the reward.");
             line(8,"Fuel capacity: 18");line(10,"Needs a gadget slot");break;
+        case ST_EVENT_WILD_PICKUP:
+            line(5,"JONATHAN WILD");line(7,"Smuggle Wild to");line(8,"Kravat. Beware police!");
+            line(10,"One berth required");line(11,"Beam laser or better");break;
+        case ST_EVENT_WILD_DELIVERY:
+            line(5,"WILD ARRIVES");line(7,"Your record is clear.");
+            line(9,"Zeethibal is now");line(10,"available for hire.");break;
+        case ST_EVENT_WILD_LEAVE:
+            line(5,"WILD REFUSES WARP");line(7,"Buy a beam laser");line(8,"or let Wild leave.");
+            line(10,"Accept to dismiss.");break;
         case ST_EVENT_REACTOR_PICKUP:
             line(5,"MORGAN'S REACTOR");line(7,"Deliver to Nix.");
-            line(8,"Needs 15 cargo bays");line(10,"Dangerous cargo.");break;
+            line(8,"Needs 15 cargo bays");line(10,"Dangerous cargo.");
+            if(g->wild.status==1u)line(11,"Wild will leave");break;
         case ST_EVENT_REACTOR_DELIVER:
             line(5,"REACTOR DELIVERED");line(7,"Morgan thanks you.");
             line(9,"Claim special laser");break;
@@ -86,23 +95,24 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     }
     if(feedback==ST_TRADE_NO_FUNDS)line(13,"Not enough credits");
     else if(feedback==ST_TRADE_NO_SPACE)line(13,"Not enough free bays");
-    else if(feedback==ST_TRADE_NO_SLOT)line(13,event==ST_EVENT_JAREK_PICKUP ? "No free berth" : event==ST_EVENT_MORGAN_LASER ? "No free weapon slot" : "No free gadget slot");
-    else if(feedback==ST_TRADE_UNAVAILABLE)line(13,"Unavailable");
+    else if(feedback==ST_TRADE_NO_SLOT)line(13,(event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_WILD_PICKUP) ? "No free berth" : event==ST_EVENT_MORGAN_LASER ? "No free weapon slot" : "No free gadget slot");
+    else if(feedback==ST_TRADE_UNAVAILABLE)line(13,event==ST_EVENT_WILD_PICKUP ? (st_reactor_active(g) ? "Reactor aboard" : "Needs beam laser") : "Unavailable");
     line(15,"A: ACCEPT");
     line(17,"B: PORT REPORT");
 }
 void st_draw_campaign_log(const STGame *g) ST_GAME_BANKED {
-    uint8_t y=5u;
+    uint8_t y=5u,compact=st_campaign_open_quests(g)>5u;
     line(3,"QUEST LOG");
     if(g->campaign.moon_bought)line(y++,"Claim moon at Utopia");
-    if(g->campaign.medicine==1u){line(y++,"Antidote to Japori");line(y++,"10 bays reserved");}
-    if(g->campaign.artifact){line(y++,"Find Prof. Berger");line(y++,"on a hi-tech world");}
-    if(g->campaign_extra.jarek==1u){line(y++,"Jarek to Devidia");line(y++,"One berth reserved");}
+    if(g->campaign.medicine==1u){line(y++,"Antidote to Japori");if(!compact)line(y++,"10 bays reserved");}
+    if(g->campaign.artifact){line(y++,"Find Prof. Berger");if(!compact)line(y++,"on a hi-tech world");}
+    if(g->campaign_extra.jarek==1u){line(y++,"Jarek to Devidia");if(!compact)line(y++,"One berth reserved");}
     if(g->campaign_extra.invasion>=1u && g->campaign_extra.invasion<ST_INVASION_FAILED){
         line(y++,"Warn Gemulon");
         gotoxy(0,y++);printf("%u safe warps left",(unsigned)(7u-g->campaign_extra.invasion));
     }else if(g->campaign_extra.invasion==ST_INVASION_REWARD)line(y++,"Gemulon: get reward");
     else if(g->campaign_extra.invasion==ST_INVASION_FAILED)line(y++,"Gemulon invaded");
+    if(g->wild.status==1u){line(y++,"Wild to Kravat");if(!compact)line(y++,"One berth reserved");}
     if(st_reactor_active(g)){
         line(y++,"Reactor to Nix");
         gotoxy(0,y++);printf("%u safe warps left",(unsigned)(19u-g->cargo_quests.reactor));

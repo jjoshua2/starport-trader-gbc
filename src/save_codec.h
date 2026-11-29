@@ -11,7 +11,8 @@
 #else
 #define ST_SAVE_BANKED
 #endif
-#define ST_SAVE_VERSION 12u
+#define ST_SAVE_VERSION 13u
+#define ST_SAVE_WILD_VERSION 12u
 #define ST_SAVE_MERC_VERSION 11u
 #define ST_SAVE_QUEST_EXTRA_VERSION 10u
 #define ST_SAVE_NEWS_VERSION 9u
@@ -39,7 +40,10 @@ typedef char st_save_extra_size[(sizeof(STCampaignExtra)==ST_SAVE_QUEST_EXTRA_BY
 #define ST_SAVE_MERC_OFFSET (ST_SAVE_QUEST_EXTRA_OFFSET+2u*ST_SAVE_QUEST_EXTRA_BYTES)
 #define ST_SAVE_MERC_BYTES (ST_MERCENARIES*3u+ST_MERC_SLOTS)
 typedef char st_save_merc_size[(sizeof(STMercenaryRoster)==ST_SAVE_MERC_BYTES) ? 1 : -1];
-#define ST_SAVE_CARGO_QUEST_OFFSET (ST_SAVE_MERC_OFFSET+2u*ST_SAVE_MERC_BYTES)
+#define ST_SAVE_WILD_OFFSET (ST_SAVE_MERC_OFFSET+2u*ST_SAVE_MERC_BYTES)
+#define ST_SAVE_WILD_BYTES 4u
+typedef char st_save_wild_size[(sizeof(STWildQuest)==ST_SAVE_WILD_BYTES)?1:-1];
+#define ST_SAVE_CARGO_QUEST_OFFSET (ST_SAVE_WILD_OFFSET+2u*ST_SAVE_WILD_BYTES)
 #define ST_SAVE_CARGO_QUEST_BYTES 11u
 typedef char st_save_cargo_quest_size[(sizeof(STCargoQuests)==ST_SAVE_CARGO_QUEST_BYTES) ? 1 : -1];
 typedef char st_save_two_slots_fit[(ST_SAVE_CARGO_QUEST_OFFSET+2u*ST_SAVE_CARGO_QUEST_BYTES <= ST_SAVE_RAM_BANK_BYTES) ? 1 : -1];

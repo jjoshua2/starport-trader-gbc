@@ -93,6 +93,10 @@ static uint16_t profile_checksum(const volatile uint8_t *ram,uint8_t index,uint1
         src=ram+ST_SAVE_MERC_OFFSET+index*ST_SAVE_MERC_BYTES;
         for(i=0;i<ST_SAVE_MERC_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
+    if(version>=ST_SAVE_WILD_VERSION){
+        src=ram+ST_SAVE_WILD_OFFSET+index*ST_SAVE_WILD_BYTES;
+        for(i=0;i<ST_SAVE_WILD_BYTES;i++)crc=crc_byte(crc,src[i]);
+    }
     if(version>=ST_SAVE_VERSION){
         src=ram+ST_SAVE_CARGO_QUEST_OFFSET+index*ST_SAVE_CARGO_QUEST_BYTES;
         for(i=0u;i<ST_SAVE_CARGO_QUEST_BYTES;i++)crc=crc_byte(crc,src[i]);
@@ -169,6 +173,10 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
         const volatile uint8_t *merc=ram+ST_SAVE_MERC_OFFSET+index*ST_SAVE_MERC_BYTES;
         for(i=0;i<ST_SAVE_MERC_BYTES;i++)((uint8_t*)&g->mercenaries)[i]=merc[i];
     }else st_mercenary_init(g);
+    if(version>=ST_SAVE_WILD_VERSION){
+        const volatile uint8_t *wild=ram+ST_SAVE_WILD_OFFSET+index*ST_SAVE_WILD_BYTES;
+        for(i=0;i<ST_SAVE_WILD_BYTES;i++)((uint8_t*)&g->wild)[i]=wild[i];
+    }else st_campaign_wild_init(g);
     if(version>=ST_SAVE_VERSION){
         const volatile uint8_t *quests=ram+ST_SAVE_CARGO_QUEST_OFFSET+index*ST_SAVE_CARGO_QUEST_BYTES;
         for(i=0u;i<ST_SAVE_CARGO_QUEST_BYTES;i++)((uint8_t*)&g->cargo_quests)[i]=quests[i];
@@ -184,7 +192,7 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
            g->commander_trader+g->commander_engineer!=20u) ||
         (version>=ST_SAVE_CAMPAIGN_VERSION && (uint16_t)g->commander_pilot+g->commander_fighter+
            g->commander_trader+g->commander_engineer<20)) ||
-       !st_campaign_valid(g) || !st_cargo_quests_valid(g) || g->news_paid>1u ||
+       !st_campaign_valid(g) || !st_campaign_wild_valid(g) || !st_cargo_quests_valid(g) || g->news_paid>1u ||
        !st_crew_valid(g) ||
        g->trader_skill!=st_game_effective_skill(g,ST_SKILL_TRADER) ||
        g->services.escape_pod>1u || g->services.insurance>g->services.escape_pod ||
@@ -273,6 +281,8 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
         ram[ST_SAVE_QUEST_EXTRA_OFFSET+next*ST_SAVE_QUEST_EXTRA_BYTES+i]=((const uint8_t*)&g->campaign_extra)[i];
     for(i=0;i<ST_SAVE_MERC_BYTES;i++)
         ram[ST_SAVE_MERC_OFFSET+next*ST_SAVE_MERC_BYTES+i]=((const uint8_t*)&g->mercenaries)[i];
+    for(i=0;i<ST_SAVE_WILD_BYTES;i++)
+        ram[ST_SAVE_WILD_OFFSET+next*ST_SAVE_WILD_BYTES+i]=((const uint8_t*)&g->wild)[i];
     for(i=0u;i<ST_SAVE_CARGO_QUEST_BYTES;i++)
         ram[ST_SAVE_CARGO_QUEST_OFFSET+next*ST_SAVE_CARGO_QUEST_BYTES+i]=((const uint8_t*)&g->cargo_quests)[i];
     write16(slot,4u,ST_SAVE_VERSION);
