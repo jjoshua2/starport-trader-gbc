@@ -111,13 +111,13 @@ int main(void){
     assert(st_mercenary_offer(&g)==ST_MERC_ZEETHIBAL);
     assert(st_mercenary_skill(&g,ST_MERC_ZEETHIBAL,ST_SKILL_PILOT)==10u);
     assert(st_mercenary_skill(&g,ST_MERC_ZEETHIBAL,ST_SKILL_FIGHTER)==8u);
-    assert(st_mercenary_wage(&g,ST_MERC_ZEETHIBAL)==84u);
+    assert(st_mercenary_wage(&g,ST_MERC_ZEETHIBAL)==0u);
     assert(st_mercenary_hire(&g,ST_MERC_ZEETHIBAL)==ST_TRADE_OK);
-    assert(st_game_effective_skill(&g,ST_SKILL_PILOT)==10u && st_crew_wages(&g)==84u);
+    assert(st_game_effective_skill(&g,ST_SKILL_PILOT)==10u && st_crew_wages(&g)==0u);
     assert(st_campaign_wild_valid(&g) && st_crew_valid(&g));
     st_save_store_slots(ram,&g);
     assert(st_save_load_slots(&restored,ram) && restored.wild.status==2u &&
-           restored.mercenaries.aboard[0]==ST_MERC_ZEETHIBAL);
+           restored.mercenaries.aboard[0]==ST_MERC_ZEETHIBAL && !st_crew_wages(&restored));
     ram[ST_SAVE_WILD_OFFSET+ST_SAVE_WILD_BYTES]^=1u;
     assert(st_save_load_slots(&restored,ram) && restored.wild.status==1u);
 

@@ -188,7 +188,27 @@ static void test_generated_sweep(void){
            clears,appearances,checks);
 }
 
+static void test_local_market_size(void){
+    uint8_t i;
+    synthetic(&g,0x12345678UL);
+    g.systems[40].countdown=1u;
+    g.systems[40].market.size=0u;
+    g2=g;
+    /* Unrelated planets (including every commodity-index planet) do
+     * not influence this market's stocks. */
+    for(i=0u;i<ST_GOODS;i++)g2.systems[i].market.size=4u;
+    st_advance_worlds(&g,2u);st_advance_worlds(&g2,2u);
+    assert(!memcmp(g.systems[40].stock,g2.systems[40].stock,sizeof(g.systems[40].stock)));
+    assert(g.rng_state==g2.rng_state);
+    synthetic(&g,0x12345678UL);
+    g.systems[40].countdown=1u;g.systems[40].market.size=0u;
+    g2=g;g2.systems[40].market.size=4u;
+    st_advance_worlds(&g,2u);st_advance_worlds(&g2,2u);
+    assert(g2.systems[40].stock[ST_GOOD_WATER]>g.systems[40].stock[ST_GOOD_WATER]);
+    assert(g.rng_state==g2.rng_state);
+}
 int main(void){
+    test_local_market_size();
     test_synthetic(2u);
     test_clamp_all_difficulties();
     test_generated_sweep();
