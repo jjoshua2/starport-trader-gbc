@@ -109,6 +109,21 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             game.current=ST_EVENT_DEVIDIA;
             st_game_quotes(&game);
         }
+    } else if (!strcmp(type, "--campaign-wild") || !strcmp(type, "--campaign-wild-delivery")) {
+        if(!st_game_new_commander(&game,83837UL,2u,2u,3u,8u,7u))return 1;
+        game.current=game.wild.location;
+        if(game.current>=ST_SYSTEMS)return 1;
+        game.credits=200000UL;
+        game.galaxy.systems[game.current].market.tech=7u;
+        st_game_quotes(&game);
+        if(st_game_purchase_ship(&game,4u)!=ST_TRADE_OK ||
+           st_game_buy_equipment(&game,ST_EQUIP_WEAPON,1u)!=ST_TRADE_OK)return 1;
+        st_game_set_police_score(&game,-6);
+        if(!strcmp(type,"--campaign-wild-delivery")){
+            if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+            game.current=ST_EVENT_KRAVAT;
+            st_game_quotes(&game);
+        }
     } else if (!strcmp(type, "--campaign-gemulon")) {
         uint32_t seed;
         uint8_t i;
