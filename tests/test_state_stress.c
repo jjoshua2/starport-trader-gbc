@@ -67,8 +67,12 @@ static void choose_command(void){
     static const uint8_t contacts_choices[]={
         ST_ENC_ACTION_ATTACK, ST_ENC_ACTION_FLEE, ST_ENC_ACTION_FLEE, ST_ENC_ACTION_IGNORE,
         ST_ENC_ACTION_INSPECT, ST_ENC_ACTION_BRIBE, ST_ENC_ACTION_SURRENDER, ST_ENC_ACTION_SALVAGE,
-        ST_ENC_ACTION_BOARD, ST_ENC_ACTION_DRINK,
+        ST_ENC_ACTION_BOARD,
         255u
+    };
+    static const uint8_t rare_choices[]={
+        ST_ENC_ACTION_MEET, ST_ENC_ACTION_DRINK, ST_ENC_ACTION_LOOT, ST_ENC_ACTION_YIELD,
+        ST_ENC_ACTION_ATTACK, ST_ENC_ACTION_FLEE, ST_ENC_ACTION_IGNORE, 255u
     };
     if(game.encounter.active){
         if(draw(5u)==0u){
@@ -77,7 +81,8 @@ static void choose_command(void){
             current.extra=(uint8_t)draw(ST_GOODS+1u);
         }else{
             current.action=ORBIT_ACTION;
-            current.item=contacts_choices[draw(sizeof(contacts_choices))];
+            current.item=game.encounter.kind>=ST_ENC_MARIE ?
+                rare_choices[draw(sizeof(rare_choices))] : contacts_choices[draw(sizeof(contacts_choices))];
         }
         return;
     }
@@ -145,11 +150,11 @@ static void check_invariants(void){
         require(!game.buy_price[item] || game.buy_price[item]>game.sell_price[item],
                 "market bid at or above ask");
     }
+    require(st_rare_valid(&game),"invalid rare encounter state");
     if(game.encounter.active){
         const STEncounterState *encounter=&game.encounter;
         require(!game.game_over && encounter->ticks_left<=ST_ROUTE_ROLLS,"invalid active encounter");
-        require(encounter->kind>=ST_ENC_PIRATE && encounter->kind<=ST_ENC_BOTTLE_GOOD,"unknown opponent kind");
-        require(st_rare_valid(&game),"invalid rare encounter state");
+        require(encounter->kind>=ST_ENC_PIRATE && encounter->kind<=ST_ENC_CUSTOMS,"unknown opponent kind");
         require(encounter->session.player.hull==game.hull,"encounter and ship hulls diverged");
     }
 }

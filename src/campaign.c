@@ -197,7 +197,7 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
     days=(uint32_t)g->days+prison;g->days=(uint16_t)(days>65535UL?65535UL:days);
     /* Other original timed quests advance while imprisoned. */
     for(i=0u;i<7u;i++)st_campaign_advance(g);
-    g->experiment_news=0u;
+    g->experiment_news=0u;g->marie_pending=0u;
     st_experiment_advance(g,(uint16_t)(prison>65535UL?65535UL:prison));
     if(refresh_market && g->campaign_extra.invasion==ST_INVASION_FAILED)st_game_quotes(g);
     bank.credits=g->credits;bank.debt=g->debt;
@@ -454,6 +454,7 @@ static void restore_medicine_offer(STGame *g){
     }
 }
 void st_campaign_lost_cargo(STGame *g) ST_GAME_BANKED {
+    g->marie_pending=0u;
     if(g->campaign.medicine==1u){
         g->campaign.medicine=0u;
         restore_medicine_offer(g);

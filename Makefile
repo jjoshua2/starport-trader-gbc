@@ -28,7 +28,7 @@ $(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h
 $(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h
 $(ROM): src/mercenary.c src/mercenary.h src/mercenary_ui.c src/mercenary_ui.h
 $(ROM): src/cargo_quests.c src/cargo_quests.h
-$(ROM): src/boss_quests.c src/boss_quests.h src/experiment.c src/experiment.h src/rare_encounters.c src/rare_encounters.h
+$(ROM): src/boss_quests.c src/boss_quests.h src/experiment.c src/experiment.h src/rare_encounters.c src/rare_encounters.h src/rare_ui.c src/rare_ui.h
 TEST_BINARIES := \
 	build/test_original_market \
 	build/test_galaxy \
@@ -178,7 +178,6 @@ build/test_scarab: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_scarab.o
 	$(CC) $(CFLAGS) $^ -o $@
 build/test_experiment: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_experiment.o
 	$(CC) $(CFLAGS) $^ -o $@
-
 build/test_rare_encounters: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_rare_encounters.o
 	$(CC) $(CFLAGS) $^ -o $@
 

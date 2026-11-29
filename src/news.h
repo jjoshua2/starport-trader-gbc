@@ -12,6 +12,7 @@
 #define ST_NEWS_BOSS_WIN 15u
 #define ST_NEWS_SCARAB 16u
 #define ST_NEWS_EXPERIMENT 17u
+#define ST_NEWS_CAPTAIN 18u
 typedef struct {
     uint8_t world,kind,prefix;
 } STNewsStory;
