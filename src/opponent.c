@@ -71,10 +71,25 @@ static uint8_t adjust_skill(uint8_t original,uint8_t difficulty){
     return original;
 }
 
+uint16_t st_enc_ship_trials(const STOpponentParams *p) ST_OPP_BANKED {
+    int32_t tries=1;
+    if(p->kind==ST_ENC_PIRATE)tries=1+(int32_t)(p->player_worth/100000UL);
+    if(p->kind==ST_ENC_POLICE){
+        /* Check the stricter tier first; otherwise the five-roll branch
+         * is unreachable for psychopaths not carrying Wild. */
+        if(p->police_record < -70 || p->wild_aboard)tries=5;
+        else if(p->police_record < -30)tries=3;
+    }
+    tries+=(int32_t)p->difficulty-2;
+    if(tries<1)tries=1;
+    if(tries>2000)tries=2000;
+    return (uint16_t)tries;
+}
+
 uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
                                  STEncounterRoll roll,void *rng) ST_OPP_BANKED {
-    int32_t choose_tries,gear_tries;
-    uint16_t t,rejections=0;
+    int32_t gear_tries;
+    uint16_t choose_tries,t,rejections=0;
     uint8_t type=0,i,j,count,bonus;
     const STShipType *type_def;
     uint16_t bays,stock_total;
@@ -90,16 +105,7 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
     /* The original starts at Flea for traders, Gnat for police/pirates. */
     type=(p->kind==ST_ENC_TRADER)?0u:ST_SHIP_GNAT;
     bonus=p->difficulty>=2u ? (uint8_t)(p->difficulty-2u) : 0u;
-    choose_tries=1;
-    if(p->kind==ST_ENC_PIRATE)choose_tries=1+(int32_t)(p->player_worth/100000UL);
-    if(p->kind==ST_ENC_POLICE){
-        /* Preserve original 1.2.2 if/else-if ordering for record thresholds. */
-        if(p->police_record < -30 && !p->wild_aboard)choose_tries=3;
-        else if(p->police_record < -70 || p->wild_aboard)choose_tries=5;
-    }
-    choose_tries+=(int32_t)p->difficulty-2;
-    if(choose_tries<1)choose_tries=1;
-    if(choose_tries>2000)choose_tries=2000; /* bounded long-run safety */
+    choose_tries=st_enc_ship_trials(p);
     for(t=0;t<(uint16_t)choose_tries;t++){
         uint8_t selected=0,found=0;
         while(!found){

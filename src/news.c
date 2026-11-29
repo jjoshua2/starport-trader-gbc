@@ -36,7 +36,7 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
         if(emit(&index,out,g->current,kind,0u))return 1u;
         shown=1u;
     }
-    if(g->police_score<=-30 || g->police_score==75){
+    if(g->police_score<=-30 || g->police_score>=75){
         kind=g->police_score<=-30 ? ST_NEWS_VILLAIN : ST_NEWS_HERO;
         prefix=(uint8_t)roll(&seed,kind==ST_NEWS_VILLAIN ? 4u : 3u);
         if(emit(&index,out,g->current,kind,prefix))return 1u;
@@ -45,7 +45,6 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
     for(i=0u;i<ST_SYSTEMS;i++){
         if(i==g->current)continue;
         kind=g->galaxy.systems[i].market.status;
-        if(!kind || kind>7u)continue;
         if(!st_is_wormhole_route(&g->galaxy,g->current,i) &&
            !st_within_travel_range(&g->galaxy.systems[g->current],
               &g->galaxy.systems[i],st_shiptypes[g->ship_type].fuel_tanks))continue;
@@ -57,7 +56,7 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
             if(emit(&index,out,i,ST_NEWS_TRIBBLE_BUYER,0u))return 1u;
             shown=1u;
         }
-        if(roll(&seed,100u)<=threshold){
+        if(kind && kind<=7u && roll(&seed,100u)<=threshold){
             prefix=(uint8_t)roll(&seed,6u);
             if(emit(&index,out,i,kind,prefix))return 1u;
             shown=1u;

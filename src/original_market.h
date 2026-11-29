@@ -48,7 +48,7 @@ int32_t st_price_after_event(uint8_t good, STWorldMarket w,
                              uint16_t first_roll, uint16_t second_roll);
 int32_t st_sell_price(int32_t raw_price, uint8_t criminal_below_dubious);
 int16_t st_initial_stock(uint8_t good, STWorldMarket w, uint8_t difficulty,
-                         uint8_t size_of_system_named_by_good_index,
+                         uint8_t world_size,
                          uint8_t random0_to_4, uint8_t random1_to_9,
                          uint8_t random2_to_9);
 #endif

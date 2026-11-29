@@ -27,6 +27,9 @@ typedef struct {
     uint8_t kind, fuel, crew_count, trader;
 } STOpponent;
 
+/* Number of candidate ship rolls, including police escalation and difficulty. */
+uint16_t st_enc_ship_trials(const STOpponentParams *input) ST_OPP_BANKED;
+
 /* Returns 0 for invalid parameters/impossible ship selection, 1 on success.
  * This ports ordinary pirates, traders and police, not special named captains,
  * Mantis, space monster, quest/event overrides, or extra mercenary skills.
