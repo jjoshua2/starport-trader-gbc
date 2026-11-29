@@ -33,9 +33,9 @@ static uint16_t crc(uint16_t c,const uint8_t *data,size_t n){
     }
     return c;
 }
-static void downgrade_v11(void){
+static void downgrade(uint8_t version){
     uint16_t check;
-    ram[4]=ST_SAVE_MERC_VERSION;
+    ram[4]=version;
     check=crc(0xffffu,ram+4u,8u);
     check=crc(check,ram+ST_SAVE_HEADER_BYTES,ST_SAVE_CORE_BYTES);
     ram[12]=(uint8_t)check;ram[13]=(uint8_t)(check>>8);
@@ -45,6 +45,7 @@ static void downgrade_v11(void){
     check=crc(check,ram+ST_SAVE_NEWS_OFFSET,1u);
     check=crc(check,ram+ST_SAVE_QUEST_EXTRA_OFFSET,ST_SAVE_QUEST_EXTRA_BYTES);
     check=crc(check,ram+ST_SAVE_MERC_OFFSET,ST_SAVE_MERC_BYTES);
+    if(version>=ST_SAVE_WILD_VERSION)check=crc(check,ram+ST_SAVE_WILD_OFFSET,ST_SAVE_WILD_BYTES);
     ram[14]=(uint8_t)check;ram[15]=(uint8_t)(check>>8);
 }
 int main(void){
@@ -53,7 +54,7 @@ int main(void){
     int32_t worth;
     uint8_t dest;
     start();
-    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);downgrade_v11();
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);downgrade(ST_SAVE_MERC_VERSION);
     memset(ram+ST_SAVE_CARGO_QUEST_OFFSET,255u,2u*ST_SAVE_CARGO_QUEST_BYTES);
     assert(st_save_load_slots(&loaded,ram) && st_cargo_quests_valid(&loaded));
     assert(!memcmp(&g.cargo_quests,&loaded.cargo_quests,sizeof(g.cargo_quests)));
@@ -119,6 +120,24 @@ int main(void){
     start();pickup_reactor();g.cargo_quests.reactor=19u;g.services.escape_pod=1u;
     st_cargo_quests_depart(&g);st_cargo_quests_arrive(&g);
     assert(g.hull && !g.game_over && !g.services.escape_pod && !st_reactor_active(&g));
+
+    /* Wild v12 must survive migration to the new v13 trailer. */
+    start();
+    g.wild.status=2u;g.wild.location=ST_EVENT_NO_LOCATION;
+    g.wild.zeethibal[0]=0x8au;g.wild.zeethibal[1]=0x55u;
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);downgrade(ST_SAVE_WILD_VERSION);
+    memset(ram+ST_SAVE_CARGO_QUEST_OFFSET,255u,2u*ST_SAVE_CARGO_QUEST_BYTES);
+    assert(st_save_load_slots(&loaded,ram) && loaded.wild.status==2u);
+    assert(!memcmp(&g.wild,&loaded.wild,sizeof(g.wild)) && st_cargo_quests_valid(&loaded));
+
+    /* Illegal reactor inspection uses the original arrest, with no Wild surcharge. */
+    start();pickup_reactor();g.cargo_quests.reactor=2u;
+    g.encounter.active=1u;g.encounter.kind=ST_ENC_POLICE;
+    g.encounter.session.hostile=0u;g.encounter.ticks_left=0u;
+    credits=g.credits;worth=st_game_ship_tradein(&g)+(int32_t)credits;
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_ARRESTED);
+    assert(g.credits==credits-(1UL+((uint32_t)worth*6UL/100UL)/500UL)*500UL);
+    assert(!st_reactor_active(&g) && !g.encounter.active && g.days==30u && g.police_score==-5);
 
     /* Real travel starts a pending arrival, then its last contact resolves
      * the infestation exactly once even across a save/reload. */

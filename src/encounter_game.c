@@ -307,6 +307,18 @@ void st_game_begin_encounter_route(STGame *g) ST_ENC_GAME_BANKED {
     g->encounter.ticks_left=ST_ROUTE_ROLLS;
     (void)st_game_encounter_next(g);
 }
+/* An empty hold can only be surrendered if the pirate can take Wild. */
+static uint8_t can_transfer_wild(const STGame *g){
+    uint8_t ship=g->encounter.session.opponent.ship.ship_type;
+    return g->wild.status==1u && ship<ST_SHIPS && st_shiptypes[ship].crew_quarters>1u;
+}
+uint8_t st_game_encounter_can_surrender(const STGame *g) ST_ENC_GAME_BANKED {
+    return g && !g->game_over && g->encounter.active &&
+           g->encounter.kind==ST_ENC_PIRATE &&
+           g->encounter.session.phase==ST_ENC_ACTIVE &&
+           !g->encounter.session.opponent_fleeing &&
+           (st_game_hold(g) || can_transfer_wild(g));
+}
 uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     uint16_t quote;
     STEncounterState *e;
@@ -353,9 +365,8 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
         st_campaign_wild_arrest(g);return ST_ENC_OUTCOME_ARRESTED;
     }
     if(action==ST_ENC_ACTION_SURRENDER){
-        if(e->kind!=ST_ENC_PIRATE || e->session.opponent_fleeing ||
-           (!st_game_hold(g) && g->wild.status!=1u))return ST_ENC_OUTCOME_INVALID;
-        if(g->wild.status==1u && st_shiptypes[e->session.opponent.ship.ship_type].crew_quarters>1u)g->wild.status=0u;
+        if(!st_game_encounter_can_surrender(g))return ST_ENC_OUTCOME_INVALID;
+        if(can_transfer_wild(g))g->wild.status=0u;
         memset(g->cargo,0,sizeof(g->cargo));
         memset(g->cost_basis,0,sizeof(g->cost_basis));
         e->raided=1u;

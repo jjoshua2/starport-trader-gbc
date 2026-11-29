@@ -206,7 +206,7 @@ static uint8_t encounter_options(uint8_t actions[4]){
             return 3u;
         }
         if(e->kind==ST_ENC_POLICE && (game.wild.status==1u || st_reactor_active(&game))){actions[2]=ST_ENC_ACTION_YIELD;return 3u;}
-        if(e->kind==ST_ENC_PIRATE && !e->session.opponent_fleeing && (st_game_hold(&game) || game.wild.status==1u)){
+        if(st_game_encounter_can_surrender(&game)){
             actions[2]=ST_ENC_ACTION_SURRENDER;
             return 3u;
         }

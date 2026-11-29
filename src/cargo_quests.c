@@ -1,7 +1,7 @@
 /* Space Trader 1.2.2 Traveler.c, SpecialEvent.c, Cargo.c, ShipPrice.c,
  * BuyShipEvent.c. Original copyright (C) 2000-2005 Pieter Spronck.
- * GPL-2.0-or-later. Full criminal arrest/blackmail and rare reactor
- * contacts are still pending; cargo, countdown and combat risk are live.
+ * GPL-2.0-or-later. Police inspection/arrest and bribes use the port's existing law bridge;
+ * special blackmail/rare contact behavior is still pending.
  */
 #ifdef __SDCC
 #pragma bank 14
