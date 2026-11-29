@@ -8,6 +8,7 @@
  */
 #include "game.h"
 #include "crew.h"
+#include "campaign.h"
 #include <string.h>
 
 static uint8_t slot_capacity(uint8_t ship_type, uint8_t category){
@@ -40,6 +41,8 @@ uint8_t st_game_cargo_bays(const STGame *g) ST_GAME_BANKED {
     uint8_t bays=st_shiptypes[g->ship_type].cargo_bays;
     for(i=0;i<ST_SLOTS;i++)
         if(g->gadget[i]==ST_GADGET_EXTRA_BAYS)bays+=5u;
+    if(g->campaign.medicine==1u)
+        bays=(uint8_t)(bays>=ST_EVENT_MEDICINE_BAYS ? bays-ST_EVENT_MEDICINE_BAYS : 0u);
     return bays;
 }
 uint8_t st_game_has_gadget(const STGame *g,uint8_t item) ST_GAME_BANKED {
@@ -188,7 +191,7 @@ uint8_t st_game_sell_equipment(STGame *g,uint8_t cat,uint8_t slot) ST_GAME_BANKE
     limit=slot_capacity(g->ship_type,cat);
     if(slot>=limit || items[slot]<0)return ST_TRADE_UNAVAILABLE;
     if(cat==ST_EQUIP_GADGET && items[slot]==ST_GADGET_EXTRA_BAYS &&
-       st_game_hold(g)>(uint16_t)(st_game_cargo_bays(g)-5u))
+       (st_game_cargo_bays(g)<5u || st_game_hold(g)>(uint16_t)(st_game_cargo_bays(g)-5u)))
        return ST_TRADE_NO_SPACE;
     price=gear_price(cat,(uint8_t)items[slot])*3UL/4UL;
     g->credits+=price;

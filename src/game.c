@@ -9,6 +9,7 @@
 #include "bank_rules.h"
 #include "crew.h"
 #include "recovery.h"
+#include "campaign.h"
 #include <string.h>
 
 uint16_t st_game_hold(const STGame *g) ST_GAME_BANKED {
@@ -114,6 +115,7 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
     }
     g->difficulty=difficulty;
     st_game_quotes(g);
+    st_campaign_init(g);
     return 1;
 }
 uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
@@ -177,7 +179,8 @@ static STBank bank_snapshot(const STGame *g){
     return b;
 }
 static int32_t bank_net_worth(const STGame *g){
-    return st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt;
+    return st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt+
+           (g->campaign.moon_bought ? (int32_t)ST_EVENT_MOON_PRICE : 0L);
 }
 uint32_t st_game_available_loan(const STGame *g) ST_GAME_BANKED {
     STBank bank=bank_snapshot(g);

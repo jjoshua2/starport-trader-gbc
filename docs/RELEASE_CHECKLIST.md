@@ -25,4 +25,4 @@
 - [ ] End-to-end full-game emulator tests and real Chromatic verification
 - [ ] GPL credits and first baseline release tag
 
-The alpha uses SRAM v7 and migrates v5 and v6 on the next save. CI checks bank-0 usage and linker overlap. [ModRetro Chromatic cartridge checklist](CHROMATIC_TEST.md).
+The alpha uses SRAM v8 and migrates v5, v6 and v7 on the next save. Moon purchase/claim, skill training, sealed cargo, record erasure, Japori medicine and artifact delivery are implemented; full campaign parity and hardware verification remain open. CI checks bank-0 usage and linker overlap. [ModRetro Chromatic cartridge checklist](CHROMATIC_TEST.md).

@@ -9,13 +9,18 @@
 - Source-derived encounter probabilities, combat formulas and orbital price adjustments. A contact's offer direction and price rolls are stable across reloads. Playable contact actions include inspections, bribes, cargo surrender, orbital trade, salvage and boarding.
 - The Bank sells escape pods and hull coverage. A pod can keep a career alive after ship loss. Warps charge operating costs and loan interest. Specialty equipment can transfer to a compatible hull. Crew contracts imported from the expanded preview remain active and dismissible.
 - Retirement and ship loss have playable results and top-three rankings. Completed settlement charter results from the expanded preview remain readable. Replacing a saved career preserves rankings and requires confirmation.
-- Two redundant CRC-16 SRAM slots in 8 KiB of MBC5 battery-backed RAM. **Save format v7** preserves crew, hull coverage and the fees ledger alongside game state and rankings. Existing v5 and v6 data migrate on the next write.
+- Two redundant CRC-16 SRAM slots in 8 KiB of MBC5 battery-backed RAM. **Save format v8** adds campaign state to the v7 crew, hull coverage, fees ledger, game state and rankings. Existing v5, v6 and v7 data migrate on the next write.
 - Defect fixes cover police-record recovery, shield recharge, matching truncated map and warp distances, a starting-port fallback, equipment modifiers and purchase constraints, over-capacity fuel recovery, unarmed attacks, raided encounter selection, finished-save navigation and checkout for goods without a local quote.
 - GCC and Clang tests cover economy and ship tables, galaxy generation, encounters, service compatibility, recovery, boarding and scoring. The stress test replays 120 seeded careers and corrupts game, ranking and service records to check rollback.
 - GBDK-2020 v4.6.0 uses a 16-bank ROM with dedicated banks for UI, game/shipyard, SRAM codec and cinematic assets. CI checks bank sizes and overlaps, the GBC header and 8 KiB cartridge SRAM configuration.
 - PyBoy exercises controller setup, markets, warps, combat, rescue, imported crew, active endings, SRAM restart, sound and reduced motion. A full replay earns at least 500,000 credits from a fresh 1,000-credit career before retiring and checks its ranking after restart.
 
+## Campaign implementation (v8)
+- Original moon offers (four placements, 400,000-credit net-worth gate, 500,000-credit purchase), Utopia victory and ranking, three paid skill increases, three police-record erasures, three sealed-cargo offers, Japori antidote delivery (10 bays and two skill increases), and the alien artifact delivery (20,000 credits).
+- Port Report opens local special events and the quest log. Events retain their original availability restrictions and costs. Sparse event locations and quest flags are checksummed in v8 SRAM, with migration from v5-v7 without moving existing worlds or changing the market RNG stream.
+- Artifact-related special encounters, news that advertises moon offers, remaining quest placement/encounters, and exact Palm seed parity are not yet implemented. This is not a full campaign.
+
 ## Still missing for full v1
-The Palm campaign, original mercenary recruitment and victory conditions, scripted news and special encounters, and seed parity remain open. The alpha uses seeded xorshift32. Physical ModRetro Chromatic flash-cartridge testing is pending. [Hardware verification checklist](CHROMATIC_TEST.md).
+The rest of the Palm campaign, original mercenary recruitment, scripted news and special encounters, and seed parity remain open. The alpha uses seeded xorshift32. Physical ModRetro Chromatic flash-cartridge testing is pending. [Hardware verification checklist](CHROMATIC_TEST.md).
 
 Full-game completion remains tracked by issue #1.
