@@ -13,7 +13,8 @@ uint8_t st_test_trade_route(STGame *game, const STTestTradeRoute *route) {
         uint8_t action = ST_ENC_ACTION_IGNORE;
         if (contact->session.hostile || contact->kind == ST_ENC_PIRATE)
             action = ST_ENC_ACTION_FLEE;
-        else if (contact->kind == ST_ENC_POLICE)
+        else if (contact->kind == ST_ENC_POLICE && !contact->session.police_pass &&
+                 !contact->session.opponent_fleeing)
             action = ST_ENC_ACTION_INSPECT;
         if (st_game_encounter_action(game, action) == ST_ENC_OUTCOME_INVALID)
             return 0;
@@ -27,7 +28,7 @@ uint8_t st_test_trade_route(STGame *game, const STTestTradeRoute *route) {
     return 1;
 }
 
-uint8_t st_test_plan_trade(const STGame *game, STTestTradeRoute *route) {
+static uint8_t plan_greedy(const STGame *game, STTestTradeRoute *route) {
     STGame trial;
     STTestTradeRoute candidate;
     route->destination = ST_SYSTEMS;
@@ -47,4 +48,35 @@ uint8_t st_test_plan_trade(const STGame *game, STTestTradeRoute *route) {
         }
     }
     return route->destination < ST_SYSTEMS;
+}
+
+/* A one-leg greedy player can get stuck shuttling around a poor market.
+ * When its best immediate gain is small, search two-leg routes using only
+ * real, affordable gameplay operations on copies. Keep the actual replay
+ * on the same controller-only path and return the first leg's cash. */
+uint8_t st_test_plan_trade(const STGame *game, STTestTradeRoute *route) {
+    STTestTradeRoute first, second;
+    STGame trial;
+    uint32_t best_total=0;
+    if(!plan_greedy(game,route))return 0;
+    if(route->credits>=ST_TEST_RETIREMENT_TARGET ||
+       (route->credits>game->credits && route->credits-game->credits>=1000u))
+        return 1;
+    for(first.destination=0;first.destination<ST_SYSTEMS;first.destination++){
+        if(!st_map_is_reachable(game,first.destination))continue;
+        for(first.good=0;first.good<=ST_GOODS;first.good++){
+            uint32_t total;
+            if(first.good==ST_GOOD_CRYSTALS || first.good==ST_GOOD_BLASTERS)continue;
+            trial=*game;
+            if(!st_test_trade_route(&trial,&first))continue;
+            first.credits=trial.credits;
+            total=first.credits;
+            if(plan_greedy(&trial,&second) && second.credits>total)total=second.credits;
+            if(total>best_total || (total==best_total && first.credits>route->credits)){
+                best_total=total;
+                *route=first;
+            }
+        }
+    }
+    return 1;
 }

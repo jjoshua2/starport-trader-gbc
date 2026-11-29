@@ -324,7 +324,9 @@ static void draw(void){
             printf("%s",i<ST_GOODS?st_goods[i].name:"Drifting cargo");
         }else{
             printf("%s",enc->opponent_fleeing ? "Opponent fleeing" :
-                          (enc->hostile ? "Hostile contact" : "Contact is neutral"));
+                          (enc->hostile ? "Hostile contact" :
+                           (game.encounter.kind==ST_ENC_POLICE && !enc->police_pass ?
+                            "Inspection requested" : "Contact is neutral")));
         }
         if(game.encounter.kind>=ST_ENC_MARIE)st_draw_rare_contact(&game,action);
         if(rare_confirm){gotoxy(0,12);printf("A ATTACK? B CANCEL");}

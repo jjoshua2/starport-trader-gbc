@@ -87,7 +87,8 @@ uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED {
     int32_t net;
     const STPolitics *p;
     if(!g || g->game_over || !g->encounter.active || g->encounter.kind!=ST_ENC_POLICE ||
-       g->encounter.session.phase!=ST_ENC_ACTIVE || g->encounter.session.opponent_fleeing)return 0u;
+       g->encounter.session.phase!=ST_ENC_ACTIVE || g->encounter.session.opponent_fleeing ||
+       (!g->encounter.session.hostile && g->encounter.session.police_pass))return 0u;
     p=current_politics(g);
     if(!p->bribe)return 0u;
     net=net_worth(g);
@@ -404,6 +405,8 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
         if(st_enc_session_start(&e->session,&player,&params,groll,g)){
             if(kind==ST_ENC_POLICE && g->wild.status==1u && g->current==ST_EVENT_KRAVAT &&
                st_random(&g->galaxy,10u)<g->difficulty+1u)e->session.opponent.ship.engineer=10u;
+            if(kind==ST_ENC_POLICE && !st_enc_session_patrol(&e->session,g->reputation,
+               st_game_has_gadget(g,ST_GADGET_CLOAKING),&e->inspected,groll,g))continue;
             e->active=1u;
             e->kind=kind;
             return 1u;
@@ -525,7 +528,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
             (void)st_game_encounter_next(g);
             return ST_ENC_OUTCOME_BRIBED;
         }
-        if(!e->session.hostile && !e->session.opponent_fleeing){
+        if(!e->session.hostile && !e->session.opponent_fleeing && !e->session.police_pass){
             if(action==ST_ENC_ACTION_INSPECT || action==ST_ENC_ACTION_IGNORE){
                 result=inspect(g);
                 if(result!=ST_ENC_OUTCOME_ARRESTED)(void)st_game_encounter_next(g);
@@ -641,6 +644,7 @@ uint8_t st_game_encounter_options(const STGame *g,uint8_t actions[4],uint8_t *se
     }
     actions[1]=ST_ENC_ACTION_ATTACK;
     if(e->kind==ST_ENC_POLICE){
+        if(e->session.police_pass || e->session.opponent_fleeing){actions[0]=ST_ENC_ACTION_IGNORE;return 2u;}
         actions[0]=ST_ENC_ACTION_INSPECT;
         actions[2]=ST_ENC_ACTION_FLEE;
         if(st_game_encounter_bribe(g)){

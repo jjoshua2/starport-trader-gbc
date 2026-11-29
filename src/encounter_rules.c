@@ -69,7 +69,7 @@ uint8_t st_enc_scoop_good(uint8_t difficulty,STEncounterRoll roll,void *state) S
 STAttackResult st_enc_attack(const STEncounterShip *attacker,STEncounterShip *defender,
                             STAttackRules rules,STEncounterRoll roll,void *state) ST_ENC_BANKED {
     STAttackResult out={0,0,0,0};
-    uint16_t strength,range,shield_hit,defending_max;
+    uint16_t strength,range,shield_hit,defending_max,attack_roll,defense_roll;
     uint32_t damage;
     uint8_t i,cap_divisor;
     if(!attacker || !defender || !roll || rules.difficulty>ST_ENC_IMPOSSIBLE)
@@ -79,9 +79,9 @@ STAttackResult st_enc_attack(const STEncounterShip *attacker,STEncounterShip *de
     range=(uint16_t)attacker->fighter + defender->ship_size;
     if(!range)return out;
     /* Original attack hit check calls both RNG draws, even with zero weapons. */
-    if(roll(state,range)<
-       (uint16_t)(rules.defender_fleeing?2u:1u)*
-         roll(state,(uint16_t)(5u+(defender->pilot>>1u))))
+    attack_roll=roll(state,range);
+    defense_roll=roll(state,(uint16_t)(5u+(defender->pilot>>1u)));
+    if(attack_roll<(uint16_t)(rules.defender_fleeing?2u:1u)*defense_roll)
         return out;
     strength=st_enc_total_weapons(attacker->weapon,-1,-1);
     if(defender->ship_type==ST_ENC_SCARAB_TYPE){

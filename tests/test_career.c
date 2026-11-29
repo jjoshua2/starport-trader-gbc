@@ -55,6 +55,9 @@ static void test_trade_and_retire(void){
         assert(st_test_plan_trade(&game,&route));
         assert(st_test_trade_route(&game,&route));
     }
+    if(game.credits<ST_TEST_RETIREMENT_TARGET)
+        fprintf(stderr,"Retirement replay ended with %lu credits after %u voyages at %u\n",
+                (unsigned long)game.credits,voyage,(unsigned)game.current);
     assert(game.credits>=ST_TEST_RETIREMENT_TARGET);
     assert(st_career_finish(&game,&scores,ST_CAREER_RETIRED));
     assert(scores.entries[0].ending==ST_SCORE_RETIRED);

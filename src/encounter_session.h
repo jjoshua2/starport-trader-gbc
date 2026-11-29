@@ -28,6 +28,7 @@ typedef struct {
     STEncounterShip player;
     STOpponent opponent;
     uint8_t phase, difficulty, hostile, opponent_fleeing, provoked, rounds;
+    uint8_t police_pass; /* Neutral patrol not requesting an inspection. */
     int16_t police_record;
     uint16_t reward_credits;
     int16_t reputation_gain;
@@ -44,6 +45,10 @@ uint8_t st_enc_session_start(STEncounterSession *session,
                              const STEncounterShip *player,
                              const STOpponentParams *params,
                              STEncounterRoll roll, void *rng) ST_SESSION_BANKED;
+/* Palm Traveler.c: choose police posture once when a route contact begins.
+ * Return zero only for an undetected, non-hostile patrol. */
+uint8_t st_enc_session_patrol(STEncounterSession *session,uint16_t reputation,
+    uint8_t player_cloak,uint8_t *inspected,STEncounterRoll roll,void *rng) ST_SESSION_BANKED;
 /* Runtime quest flag keeps the persistent encounter ABI unchanged. */
 void st_enc_session_step_reactor(STEncounterSession *session,uint8_t action,
     STEncounterTurn *out,STEncounterRoll roll,void *rng,uint8_t reactor_active) ST_SESSION_BANKED;
