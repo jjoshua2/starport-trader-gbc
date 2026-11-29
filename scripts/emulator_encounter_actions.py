@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """ROM encounter action matrix: inspect, bribe, surrender, orbital trade.
 
+Default CI uses six independent production-SRAM fixtures; the old seeded
+long route is available via --route-stress for diagnostics.
+
 The host tests cover these contact actions, but only the ROM proves the
 menu wiring: the options offered, the prices shown, and the resulting
 credits/cargo changes after real controller input. Encounters are rolled
@@ -22,6 +25,7 @@ the run instead of passing silently.
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
@@ -661,7 +665,7 @@ def try_buy_blaster(emulator, state):
     return "bought", after
 
 
-def main(build_rom):
+def route_stress(build_rom):
     OUT.mkdir(parents=True, exist_ok=True)
     done = {"inspect": False, "surrender": False, "trade": False, "bribe": False}
     exp = {"credits": 0, "hold": 0}
@@ -796,5 +800,65 @@ def main(build_rom):
     print("PASS: encounter action matrix (inspect, surrender, orbital trade, bribe) on the ROM")
 
 
+def fixture_matrix(build_rom, planner):
+    """Controller-level transaction checks, isolated from random route length.
+
+    Each fixture uses the production SRAM writer and real ROM loader. Real
+    travel remains covered by the independent smoke/career replay suites.
+    """
+    OUT.mkdir(parents=True, exist_ok=True)
+    for case in ("inspect", "bribe", "bribe-poor", "surrender", "buy", "sell"):
+        with TemporaryDirectory(prefix=f"starport-action-{case}-") as temp:
+            rom = Path(temp) / "action.gbc"
+            shutil.copyfile(build_rom, rom)
+            ram = rom.with_suffix(".gbc.ram")
+            payload = subprocess.check_output([planner.resolve(), "--enc-action-" + case])
+            assert len(payload) == 8192
+            ram.write_bytes(payload)
+            emulator = boot(rom)
+            try:
+                press(emulator, "a", 1200)
+                assert "SPACE ENCOUNTER" in screen_lines(emulator), (case, screen_lines(emulator))
+                if case == "inspect":
+                    do_inspect(emulator)
+                    expected = (1000, 0)
+                elif case == "bribe":
+                    assert do_bribe(emulator) == 130
+                    expected = (870, 1)
+                elif case == "bribe-poor":
+                    rows = select_option(emulator, "OFFER BRIBE", notice="Action unavailable")
+                    assert "Action unavailable" in rows and "Cost: 130 cr" in rows, rows
+                    # An unaffordable bribe must leave the contraband intact.
+                    rows = select_option(emulator, "ALLOW INSPECTION", notice="Cargo seized / fine")
+                    assert "Cargo seized / fine" in rows, rows
+                    expected = (0, 0)
+                elif case == "surrender":
+                    do_surrender(emulator)
+                    expected = (1000, 0)
+                else:
+                    direction, price, good = do_trade(emulator)
+                    assert (direction.lower(), price, good) == (case, 30, "Water")
+                    expected = (970, 1) if case == "buy" else (1030, 1)
+                assert wait_hub(emulator) == expected, (case, screen_lines(emulator))
+                if case in ("bribe", "buy", "sell"):
+                    open_hub_option(emulator, "MARKET")
+                    set_market_tab(emulator, sell=True)
+                    inventory_row = 9 if case == "bribe" else 4
+                    rows = screen_lines(emulator)
+                    assert int(rows[inventory_row].split()[-1]) == 1, (case, rows)
+                # Successful actions autosave. Restart and verify cash/cargo.
+                emulator.stop(save=True)
+                emulator = boot(rom)
+                press(emulator, "a", 1200)
+                assert wait_hub(emulator) == expected, (case, screen_lines(emulator))
+                print(f"PASS: {case} exact credits/cargo and cold resume {expected}", flush=True)
+            finally:
+                emulator.stop(save=False)
+    print("PASS: deterministic ROM encounter action matrix")
+
+
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    if len(sys.argv) > 2 and sys.argv[2] == "--route-stress":
+        route_stress(Path(sys.argv[1]))
+    else:
+        fixture_matrix(Path(sys.argv[1]), Path(sys.argv[2]) if len(sys.argv) > 2 else Path("build/career-replay-planner"))

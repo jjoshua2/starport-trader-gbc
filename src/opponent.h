@@ -27,6 +27,10 @@ typedef struct {
     uint8_t kind, fuel, crew_count, trader;
 } STOpponent;
 
+enum { ST_OPP_ROLL_SHIP, ST_OPP_ROLL_WEAPON, ST_OPP_ROLL_SHIELD, ST_OPP_ROLL_GADGET };
+/* Exact original percentage tables for one unbiased 0..99 draw. */
+uint8_t st_enc_catalog_roll(uint8_t category,uint8_t die) ST_OPP_BANKED;
+
 /* Number of candidate ship rolls, including police escalation and difficulty. */
 uint16_t st_enc_ship_trials(const STOpponentParams *input) ST_OPP_BANKED;
 
