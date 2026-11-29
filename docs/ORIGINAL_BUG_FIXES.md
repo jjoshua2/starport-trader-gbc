@@ -49,8 +49,6 @@ and its neighboring classes.
 
 - Pirate bounty only when police record is at least dubious (Android
   GameState.java:5739); ensure Mantis and quest combat retain separate rules.
-- Japori antidote offer should remain available if cargo is lost (Android
-  GameState.java:7261), but never award repeated skill increases.
 - Equipment selection loops in Palm Traveler.c use reversed cumulative-weight
   comparisons. This eliminates intermediate equipment from selection. Verify
   intended probabilities and assess combat balance before changing.
@@ -66,3 +64,9 @@ Moon advertisements are allowed before the commander can afford a moon (400k
 net worth gate, 500k purchase), tribbles eat cargo, and reactor/invasion deadlines
 remain consequential. These are gameplay, not bugs. Do not add sure-profit
 price predictions to the newspaper.
+
+## Antidote retry correction
+
+The Palm code consumed the Japori pickup event when accepting the quest, even though escape-pod rescue resets the medicine status and tells the player the antidote can be collected again. Android `GameState.java:7261` documents this fix; the arrest path intentionally cancels the mission instead. Preserve the pickup while active (hidden until a rescue resets status), consume it only after delivery or arrest, and allow one successful delivery reward. If an old v8–v13 active save has already forgotten the location, rescue deterministically chooses a free non-reserved port without moving other quest events or changing market RNG. Tested in `test_campaign` including active SRAM reload, rescue, retry and no double reward.
+
+Additional confirmed Android annotations: Ship.java:341 (fuel compactor valuation: already uses effective tank capacity here); GameState.java:7695/7713 (newspaper masthead should reflect current port: already true); GameState.java:5381/10016 (orbital trader free space: current bridge checks this; verify future plunder/boarding paths). These are not claims that every advertised Android bug has been recovered.
