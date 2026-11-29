@@ -84,7 +84,7 @@ int main(void){
     s.opponent.ship.weapon[0]=-1;
     for(i=0;i<ST_SLOTS;i++){s.opponent.ship.shield[i]=-1;s.opponent.ship.shield_strength[i]=0;}
     st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,high,0);
-    assert(t.phase==ST_ENC_WON && s.police_record==-9 && !t.reward_credits);
+    assert(t.phase==ST_ENC_WON && s.police_record==-19 && !t.reward_credits);
     /* Trader attacks make an otherwise clean player dubious then punish
      * aggression again. */
     params.kind=ST_ENC_TRADER;params.politics=1;p=player();
@@ -98,7 +98,7 @@ int main(void){
     p=player();
     p.weapon[0]=-1;
     for(i=ST_ENC_POLICE;i<=ST_ENC_TRADER;i++){
-        int16_t penalty=i==ST_ENC_POLICE ? -3 : -7;
+        int16_t penalty=i==ST_ENC_POLICE ? -13 : -7;
         params.kind=i;
         assert(st_enc_session_start(&s,&p,&params,roll,&r));
         s.opponent.ship=player();

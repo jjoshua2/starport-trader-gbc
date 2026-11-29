@@ -58,7 +58,7 @@ static uint8_t enc_choice=0u,enc_good=0u,rare_confirm=0u;
 static const char *const enc_action_names[]={
     "PASS","FLEE","ATTACK","ALLOW INSPECTION","OFFER BRIBE","SURRENDER CARGO","BUY CARGO","SELL CARGO",
     "SALVAGE HOLD","BOARD FOR CARGO","SURRENDER TO LAW","GIVE ARTIFACT","JETTISON CARGO",
-    "MEET CAPTAIN","DRINK TONIC","TAKE ONE CRYSTAL"
+    "MEET CAPTAIN","DRINK TONIC","TAKE ONE CRYSTAL","TAKE CARGO"
 };
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
@@ -159,7 +159,7 @@ static void draw_rankings(void){
 static uint8_t max_trade_quantity(void){
     uint16_t n;
     if(!dumping)return st_trade_screen_max_quantity(&game,good,tab_sell);
-    n=dumping==1u ? st_game_dump_limit(&game,good) : game.cargo[good];
+    n=dumping==1u ? st_game_dump_limit(&game,good) : dumping==3u ? st_game_encounter_plunder_limit(&game,good) : game.cargo[good];
     return (uint8_t)(n>75u?75u:n);
 }
 static void header(void){
@@ -306,7 +306,7 @@ static void draw(void){
         gotoxy(0,8);printf("Enemy hull: %u",(unsigned)enc->opponent.ship.hull);
         gotoxy(0,9);printf("Battle round: %u",(unsigned)enc->rounds);
         gotoxy(0,11);
-        if(action==ST_ENC_ACTION_JETTISON){
+        if(action==ST_ENC_ACTION_JETTISON || action==ST_ENC_ACTION_PLUNDER){
             if(st_game_encounter_select_good(&game,action,1u,0u,&enc_good))printf("%s < >",st_goods[enc_good].name);
         }else if(action==ST_ENC_ACTION_BUY || action==ST_ENC_ACTION_SELL){
             if(st_game_encounter_select_good(&game,action,1u,0u,&enc_good)){
@@ -318,7 +318,7 @@ static void draw(void){
         }else if(action==ST_ENC_ACTION_SURRENDER && !st_game_hold(&game)){
             printf("Ransom: %u cr",(unsigned)st_game_encounter_blackmail(&game));
         }else if(action==ST_ENC_ACTION_BOARD){
-            printf("Recover %u units",(unsigned)st_game_encounter_boarding_yield(&game));
+            printf("Board and choose loot");
         }else if(enc->phase==ST_ENC_WON){
             i=st_game_encounter_wreck_good(&game);
             printf("%s",i<ST_GOODS?st_goods[i].name:"Drifting cargo");
@@ -333,7 +333,7 @@ static void draw(void){
             gotoxy(0,(uint8_t)(13u+i));printf("%c %s",i==enc_choice?'>':' ',
                 actions[i]==ST_ENC_ACTION_SURRENDER && !st_game_hold(&game)?"PAY RANSOM":enc_action_names[actions[i]]);
         }
-        gotoxy(0,17);printf("%s",enc->phase==ST_ENC_WON ? "A OK B PASS ST SAVE" : "A OK B FLEE ST SAVE");
+        gotoxy(0,17);printf("%s",(enc->phase==ST_ENC_WON || enc->phase==ST_ENC_BOARDING) ? "A OK B PASS ST SAVE" : "A OK B FLEE ST SAVE");
         return;
     }
     if(page==PAGE_ENDING){
@@ -427,13 +427,13 @@ static void draw(void){
     }else if(page==PAGE_TRADE){
         uint8_t maxq=max_trade_quantity();
         uint16_t price=dumping==1u ? 5u*(game.difficulty+1u) :
-                       dumping==2u ? 0u : tab_sell?game.sell_price[good]:game.buy_price[good];
-        gotoxy(0,3);printf("%s: %s",dumping==1u?"Dump":dumping==2u?"Jettison":tab_sell?"Sell":"Buy",st_goods[good].name);
+                       dumping>=2u ? 0u : tab_sell?game.sell_price[good]:game.buy_price[good];
+        gotoxy(0,3);printf("%s: %s",dumping==1u?"Dump":dumping==2u?"Jettison":dumping==3u?"Take":tab_sell?"Sell":"Buy",st_goods[good].name);
         gotoxy(0,5);printf("Price: %u",(unsigned)price);
         st_draw_trade_icon(good);
         gotoxy(0,6);printf("Owned: %u",(unsigned)game.cargo[good]);
         gotoxy(0,7);if(dumping==2u)printf("Risk: police record");
-        else printf("Available: %u",(unsigned)game.galaxy.systems[game.current].stock[good]);
+        else printf("Available: %u",(unsigned)(dumping==3u?game.encounter.session.opponent.cargo[good]:game.galaxy.systems[game.current].stock[good]));
         gotoxy(0,8);printf("Free bays: %u",(unsigned)(st_game_cargo_bays(&game)-st_game_hold(&game)));
         gotoxy(0,10);printf("Quantity: %u / %u",(unsigned)quantity,(unsigned)maxq);
         gotoxy(0,11);printf("Total: ");print_credits((uint32_t)quantity*price);
@@ -653,17 +653,17 @@ static void press(uint8_t key){
         if(key & J_DOWN)enc_choice=(uint8_t)((enc_choice+1u)%count);
         if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT))enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         act=actions[enc_choice];
-        if((act==ST_ENC_ACTION_BUY || act==ST_ENC_ACTION_SELL || act==ST_ENC_ACTION_JETTISON) && (key & (J_LEFT|J_RIGHT)))
+        if((act==ST_ENC_ACTION_BUY || act==ST_ENC_ACTION_SELL || act==ST_ENC_ACTION_JETTISON || act==ST_ENC_ACTION_PLUNDER) && (key & (J_LEFT|J_RIGHT)))
             (void)st_game_encounter_select_good(&game,act,(key & J_RIGHT)!=0u,1u,&enc_good);
         if(key & (J_A|J_B|J_SELECT)){
-            if(key & J_B)act=game.encounter.session.phase==ST_ENC_WON ? ST_ENC_ACTION_IGNORE : ST_ENC_ACTION_FLEE;
+            if(key & J_B)act=(game.encounter.session.phase==ST_ENC_WON || game.encounter.session.phase==ST_ENC_BOARDING) ? ST_ENC_ACTION_IGNORE : ST_ENC_ACTION_FLEE;
             else if(key & J_SELECT)act=ST_ENC_ACTION_ATTACK;
             if(act==ST_ENC_ACTION_ATTACK && game.encounter.kind>=ST_ENC_AHAB && game.encounter.kind<=ST_ENC_HUIE && !game.encounter.session.hostile && !rare_confirm){
                 rare_confirm=1u;enc_choice=2u;draw();return;
             }
             rare_confirm=0u;
-            if(act==ST_ENC_ACTION_JETTISON && st_game_encounter_select_good(&game,act,1u,0u,&enc_good)){
-                dumping=2u;good=enc_good;quantity=1u;page=PAGE_TRADE;
+            if((act==ST_ENC_ACTION_JETTISON || act==ST_ENC_ACTION_PLUNDER) && st_game_encounter_select_good(&game,act,1u,0u,&enc_good)){
+                dumping=act==ST_ENC_ACTION_PLUNDER?3u:2u;good=enc_good;quantity=1u;page=PAGE_TRADE;
                 draw();return;
             }
             if(act==ST_ENC_ACTION_BUY || act==ST_ENC_ACTION_SELL){
@@ -788,11 +788,12 @@ static void press(uint8_t key){
            if((key & J_A) && !(key & J_B) && limit && quantity>0){
               if(dumping==1u)st_game_dump(&game,good,quantity);
               else if(dumping==2u)enc_feedback=st_game_encounter_jettison(&game,good,quantity);
+              else if(dumping==3u)enc_feedback=st_game_encounter_plunder(&game,good,quantity);
               else if(tab_sell)st_game_sell(&game,good,quantity);
               else st_game_buy(&game,good,quantity);
               st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
            }
-           page=dumping==2u?PAGE_ENCOUNTER:PAGE_MARKET;dumping=0u;
+           page=dumping>=2u?PAGE_ENCOUNTER:PAGE_MARKET;dumping=0u;
         }
         if(key & J_UP && quantity<limit)quantity++;
         if(key & J_DOWN && quantity>1)quantity--;

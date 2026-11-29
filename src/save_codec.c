@@ -278,6 +278,9 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
        (version==ST_SAVE_RANKINGS_VERSION && g->game_over>ST_CAREER_DEFEAT) ||
        g->encounter.active>1u || (g->game_over && g->encounter.active) ||
        g->encounter.ticks_left>ST_ROUTE_ROLLS ||
+       (g->encounter.active && g->encounter.session.phase>ST_ENC_BOARDING) ||
+       (g->encounter.active && g->encounter.session.phase==ST_ENC_BOARDING &&
+        g->encounter.kind!=ST_ENC_PIRATE && g->encounter.kind!=ST_ENC_TRADER) ||
        (g->encounter.active && (g->encounter.kind<ST_ENC_PIRATE ||
                                 g->encounter.kind>ST_ENC_CUSTOMS ||
                                 (g->encounter.kind==ST_ENC_MANTIS &&

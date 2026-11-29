@@ -290,6 +290,16 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             }
             if(day==1000u || st_game_encounter_quote(&game,direction,ST_GOOD_WATER)!=30u)return 1;
         }
+    } else if (!strcmp(type, "--boarding-full")) {
+        STEncounterSession *s=&game.encounter.session;
+        game.cargo[ST_GOOD_FURS]=15u;game.cost_basis[ST_GOOD_FURS]=1500u;
+        game.encounter.active=1u;game.encounter.kind=ST_ENC_PIRATE;
+        s->opponent.kind=ST_ENC_PIRATE;s->opponent.ship.ship_type=ST_SHIP_GNAT;
+        s->opponent.ship.max_hull=100u;s->opponent.ship.hull=30u;
+        s->hostile=s->opponent_fleeing=1u;s->player.hull=game.hull;
+        s->opponent.cargo[ST_GOOD_WATER]=4u;
+        s->opponent.cargo[ST_GOOD_BLASTERS]=2u;
+        memset(s->opponent.ship.shield,-1,sizeof(s->opponent.ship.shield));
     } else if (!strcmp(type, "--wreck-jettison")) {
         game.cargo[ST_GOOD_FURS]=15u;
         game.cost_basis[ST_GOOD_FURS]=1500u;
