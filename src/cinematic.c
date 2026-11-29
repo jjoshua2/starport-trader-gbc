@@ -154,7 +154,7 @@ void st_cinematic_contact(uint8_t kind, uint8_t fire, uint8_t player_ship) __ban
     frame = fire && !reduced_motion ? 0u : 16u;
     scene = CINE_CONTACT;
     fire_beam = fire;
-    if (kind == ST_ENC_PIRATE || kind == ST_ENC_MANTIS) {
+    if (kind == ST_ENC_PIRATE || kind >= ST_ENC_MANTIS) {
         tile = RAIDER_TILES;
         palette = PAL_RAIDER;
     } else if (kind == ST_ENC_POLICE) {

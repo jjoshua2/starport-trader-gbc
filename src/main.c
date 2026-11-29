@@ -288,6 +288,7 @@ static void draw(void){
         if(game.encounter.kind==ST_ENC_PIRATE)printf("PIRATE SHIP");
         else if(game.encounter.kind==ST_ENC_POLICE)printf("POLICE PATROL");
         else if(game.encounter.kind==ST_ENC_MANTIS)printf("ALIEN MANTIS");
+        else if(game.encounter.kind>=ST_ENC_MONSTER)printf("QUEST ENCOUNTER");
         else printf("TRADING VESSEL");
         gotoxy(0,5);
         for(i=0;i<11u && st_shiptypes[enc->opponent.ship.ship_type].name[i];++i)
