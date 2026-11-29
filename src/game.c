@@ -68,7 +68,7 @@ uint8_t st_game_effective_skill(const STGame *g,uint8_t skill) ST_GAME_BANKED {
     }else if(skill==ST_SKILL_FIGHTER){
         base=g->commander_fighter;
         if(st_game_has_gadget(g,ST_GADGET_TARGETING))bonus=ST_GADGET_SKILL_BONUS;
-    }else if(skill==ST_SKILL_TRADER)base=g->commander_trader;
+    }else if(skill==ST_SKILL_TRADER)base=(uint8_t)(g->commander_trader+(g->campaign_extra.jarek==2u));
     else if(skill==ST_SKILL_ENGINEER){
         base=g->commander_engineer;
         if(st_game_has_gadget(g,ST_GADGET_AUTO_REPAIR))bonus=ST_GADGET_SKILL_BONUS;
@@ -236,6 +236,7 @@ uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
     g->galaxy.systems[g->current].countdown=(uint8_t)(3u+g->difficulty);
     ++g->days;
     g->news_paid=0u;
+    st_campaign_advance(g);
     if((g->police_score>0 && g->police_score<INT16_MAX && g->days%3u==0u) ||
        (g->police_score< -5 && (g->difficulty<=2u || g->days%g->difficulty==0u)))
         ++g->police_score;

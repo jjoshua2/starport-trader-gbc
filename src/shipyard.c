@@ -139,7 +139,7 @@ uint8_t st_game_purchase_ship(STGame *g,uint8_t next) ST_GAME_BANKED {
     if(next>=ST_BUYABLE_SHIPS || next==g->ship_type)return ST_TRADE_UNAVAILABLE;
     if(st_shiptypes[next].min_tech>g->galaxy.systems[g->current].market.tech)
         return ST_TRADE_UNAVAILABLE;
-    if(st_crew_count(g)>st_crew_capacity(next))return ST_TRADE_NO_SLOT;
+    if(st_crew_occupied_berths(g)>st_crew_capacity(next))return ST_TRADE_NO_SLOT;
     if(!plan_gear_transfer(g,next,&transfer))return ST_TRADE_NO_SLOT;
     delta=ship_delta(g,next,transfer.value);
     if(delta>0 && g->credits<(uint32_t)delta)return ST_TRADE_NO_FUNDS;
