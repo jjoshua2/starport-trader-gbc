@@ -320,7 +320,8 @@ static void draw(void){
         }else if(action==ST_ENC_ACTION_BOARD){
             printf("Recover %u units",(unsigned)st_game_encounter_boarding_yield(&game));
         }else if(enc->phase==ST_ENC_WON){
-            printf("Drifting cargo");
+            i=st_game_encounter_wreck_good(&game);
+            printf("%s",i<ST_GOODS?st_goods[i].name:"Drifting cargo");
         }else{
             printf("%s",enc->opponent_fleeing ? "Opponent fleeing" :
                           (enc->hostile ? "Hostile contact" : "Contact is neutral"));
