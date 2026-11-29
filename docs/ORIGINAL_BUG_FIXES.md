@@ -40,7 +40,7 @@ and its neighboring classes.
 
 - Event placement excludes occupied worlds and reserves fixed quest destinations
   (Palm Traveler.c:1500–1555 contains several incorrect conditions/indices).
-  Scarab still needs its own dedicated placement regression when ported.
+  Scarab uses a deterministic free-endpoint search; it never overwrites a previously reserved offer, and leaves the mission unavailable if all endpoints are occupied.
 - Total ship berth validation counts both passengers and hired crew, preventing
   the invalid downgrade described by Android GameState.java:1602 and :1623.
 - Ship purchases account for retained rare equipment in the final price and
