@@ -33,6 +33,9 @@ and its neighboring classes.
 
 | OB-06 | Traveler.c:468 / Skill.c:373 repeatedly truncate criminal record price transitions. | Preserve the exact pre-penalty price using ten bits (two SRAM bytes per slot). The 10% penalty and trader premium are unchanged; 100 cycles, save/reload, CRC rollback and v13 migration tested. |
 
+| OB-07 | Palm Encounter.c:964 hides pirate bounty dialog for criminals but :1005 still pays them; Android GameState.java:5739 fixes the mismatch. | Only records >= -5 earn the ordinary pirate bounty; kills still improve the record. Test boundary before kill. Mantis unchanged. |
+| OB-08 | Palm Traveler.c's gear selection advances while the roll is below the cumulative weight; ship selection uses an inclusive boundary for a zero-based roll. | Draw each original percentage bucket exactly. Single-draw weapon chances become 50/35/15 rather than 50/0/50; ship, shield and gadget draws match their source tables. Better-of-many progression, equipment strengths and all constants unchanged. Exhaustively test 400 draws. |
+
 ## Already protected in Starport Trader
 
 - Event placement excludes occupied worlds and reserves fixed quest destinations
@@ -47,13 +50,8 @@ and its neighboring classes.
 
 ## Next verified candidates
 
-- Pirate bounty only when police record is at least dubious (Android
-  GameState.java:5739); ensure Mantis and quest combat retain separate rules.
 - Japori antidote offer should remain available if cargo is lost (Android
   GameState.java:7261), but never award repeated skill increases.
-- Equipment selection loops in Palm Traveler.c use reversed cumulative-weight
-  comparisons. This eliminates intermediate equipment from selection. Verify
-  intended probabilities and assess combat balance before changing.
 - Suppress hidden Dragonfly/Scarab quest headlines (GameState.java:7553–7555)
   and implement the attack-fleeing option using its actual option state
   (GameState.java:5957) when those features are ported.

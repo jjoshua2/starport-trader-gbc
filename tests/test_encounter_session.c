@@ -53,6 +53,23 @@ int main(void){
     assert(s.police_record==1);
     assert(s.reputation_gain==1+(s.opponent.ship.ship_type>>1));
     assert((st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,high,0), !t.accepted));
+    /* Criminals do not receive the bounty advertised only to lawful pilots.
+     * The boundary is evaluated before the kill improves the record. */
+    params.police_record=-6;
+    assert(st_enc_session_start(&s,&p,&params,roll,&r));
+    s.opponent.ship.hull=1;s.opponent.ship.engineer=1;
+    s.opponent.ship.weapon[0]=-1;
+    for(i=0;i<ST_SLOTS;i++){s.opponent.ship.shield[i]=-1;s.opponent.ship.shield_strength[i]=0;}
+    st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,high,0);
+    assert(t.phase==ST_ENC_WON && !t.reward_credits && s.police_record==-5);
+    params.police_record=-5;
+    assert(st_enc_session_start(&s,&p,&params,roll,&r));
+    s.opponent.ship.hull=1;s.opponent.ship.engineer=1;
+    s.opponent.ship.weapon[0]=-1;
+    for(i=0;i<ST_SLOTS;i++){s.opponent.ship.shield[i]=-1;s.opponent.ship.shield_strength[i]=0;}
+    st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,high,0);
+    assert(t.phase==ST_ENC_WON && t.reward_credits>=25u && s.police_record==-4);
+    params.police_record=0;
     /* Police encounter: ignoring is permissible; attacking has original
      * -3 record cost and kill has additional -6.
      */

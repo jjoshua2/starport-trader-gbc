@@ -25,6 +25,27 @@ static void test_police_tiers(void){
     assert(st_enc_ship_trials(&p)==3u);
     p.difficulty=2u;assert(st_enc_ship_trials(&p)==5u);
 }
+static void test_catalog_weights(void){
+    uint8_t category,die,i,limit,counts[ST_SHIPS],expected;
+    for(category=ST_OPP_ROLL_SHIP;category<=ST_OPP_ROLL_GADGET;category++){
+        memset(counts,0,sizeof(counts));
+        limit=category==ST_OPP_ROLL_SHIP ? ST_BUYABLE_SHIPS :
+              category==ST_OPP_ROLL_WEAPON ? ST_BUYABLE_WEAPONS :
+              category==ST_OPP_ROLL_SHIELD ? ST_BUYABLE_SHIELDS : ST_BUYABLE_GADGETS;
+        for(die=0u;die<100u;die++){
+            i=st_enc_catalog_roll(category,die);
+            assert(i<limit);++counts[i];
+        }
+        for(i=0u;i<limit;i++){
+            expected=category==ST_OPP_ROLL_SHIP ? st_shiptypes[i].occurrence :
+                     category==ST_OPP_ROLL_WEAPON ? st_weapons[i].chance :
+                     category==ST_OPP_ROLL_SHIELD ? st_shields[i].chance : st_gadgets[i].chance;
+            assert(counts[i]==expected);
+        }
+        assert(st_enc_catalog_roll(category,100u)==255u);
+    }
+    assert(st_enc_catalog_roll(255u,0u)==255u);
+}
 int main(void){
     uint8_t politics,difficulty,kind,i,j;
     uint32_t cases=0;
@@ -32,6 +53,7 @@ int main(void){
     Rng r,r2;
     STOpponentParams p;
     test_police_tiers();
+    test_catalog_weights();
     memset(&p,0,sizeof(p));
     assert(!st_enc_generate_opponent(&x,&p,roll,&r));
     p.kind=ST_ENC_PIRATE;p.politics=0;
