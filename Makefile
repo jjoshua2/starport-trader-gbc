@@ -11,7 +11,7 @@ PROFILE_SOURCES = $(GAME_SOURCES) src/save_codec.c src/score_rules.c src/career.
 CAREER_ROUTE_SOURCES = src/map_projection.c tests/career_route.c
 CAREER_REPLAY_PLANNER = build/career-replay-planner
 PYTHON ?= python3
-.PHONY: all test test-career-replay test-preview-career clean reference-check
+.PHONY: all test test-emulator-parallel test-career-replay test-preview-career clean reference-check
 all: $(ROM)
 $(ROM): src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
@@ -24,46 +24,130 @@ $(ROM): src/port_ui.c src/port_ui.h
 $(ROM): src/trade_render.c src/trade_render.h
 $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
 $(ROM): src/recovery.c src/recovery.h
-test:
-	mkdir -p build
-	$(CC) $(CFLAGS) src/original_market.c tests/test_original_market.c -o build/test_original_market
-	./build/test_original_market
-	$(CC) $(CFLAGS) src/original_market.c src/galaxy.c tests/test_galaxy.c -o build/test_galaxy
-	./build/test_galaxy
-	$(CC) $(CFLAGS) $(GAME_SOURCES) tests/test_game.c -o build/test_game
-	./build/test_game
-	$(CC) $(CFLAGS) $(PROFILE_SOURCES) tests/test_save.c -o build/test_save
-	./build/test_save
-	$(CC) $(CFLAGS) src/ship_catalog.c tests/test_ship_catalog.c -o build/test_ship_catalog
-	./build/test_ship_catalog
-	$(CC) $(CFLAGS) $(GAME_SOURCES) tests/test_shipyard.c -o build/test_shipyard
-	./build/test_shipyard
-	$(CC) $(CFLAGS) $(GAME_SOURCES) tests/test_trader_spread.c -o build/test_trader_spread
-	./build/test_trader_spread
-	$(CC) $(CFLAGS) $(PROFILE_SOURCES) tests/test_commander.c -o build/test_commander
-	./build/test_commander
-	$(CC) $(CFLAGS) $(GAME_SOURCES) src/map_projection.c tests/test_map_projection.c -o build/test_map_projection
-	./build/test_map_projection
-	$(CC) $(CFLAGS) $(GAME_SOURCES) tests/test_live_encounter.c -o build/test_live_encounter
-	./build/test_live_encounter
-	$(CC) $(CFLAGS) $(PROFILE_SOURCES) tests/test_bank_integration.c -o build/test_bank_integration
-	./build/test_bank_integration
-	$(CC) $(CFLAGS) $(PROFILE_SOURCES) tests/test_encounter_save.c -o build/test_encounter_save
-	./build/test_encounter_save
-	$(CC) $(CFLAGS) $(PROFILE_SOURCES) tests/test_gadget_integration.c -o build/test_gadget_integration
-	./build/test_gadget_integration
-	$(CC) $(CFLAGS) src/score_rules.c tests/test_score_rules.c -o build/test_score_rules
-	./build/test_score_rules
-	$(CC) $(CFLAGS) $(PROFILE_SOURCES) $(CAREER_ROUTE_SOURCES) tests/test_career.c -o build/test_career
-	./build/test_career
-	$(CC) $(CFLAGS) $(PROFILE_SOURCES) tests/test_recovery.c -o build/test_recovery
-	./build/test_recovery
-	$(CC) $(CFLAGS) $(PROFILE_SOURCES) tests/test_crew.c -o build/test_crew
-	./build/test_crew
-	$(CC) $(CFLAGS) $(PROFILE_SOURCES) tests/test_state_stress.c -o build/test_state_stress
-	./build/test_state_stress
-	$(CC) $(CFLAGS) $(PROFILE_SOURCES) tests/test_service_save.c -o build/test_service_save
-	./build/test_service_save
+TEST_BINARIES := \
+	build/test_original_market \
+	build/test_galaxy \
+	build/test_game \
+	build/test_save \
+	build/test_ship_catalog \
+	build/test_shipyard \
+	build/test_trader_spread \
+	build/test_commander \
+	build/test_map_projection \
+	build/test_live_encounter \
+	build/test_bank_integration \
+	build/test_encounter_save \
+	build/test_gadget_integration \
+	build/test_score_rules \
+	build/test_career \
+	build/test_recovery \
+	build/test_crew \
+	build/test_state_stress \
+	build/test_service_save \
+	build/test_bank_rules \
+	build/test_encounter_rules \
+	build/test_encounter_session \
+	build/test_opponent
+
+TEST_HEADERS := $(wildcard src/*.h)
+TEST_OBJDIR := build/obj
+
+# Each test binary is its own target, so `make -j4 test` builds in parallel.
+# Sources are compiled once to shared objects: the old single-recipe target
+# recompiled the same ~14 files into every binary (~28s serial, ~23s with
+# -j4 on a 1.5-CPU box). With shared objects it is ~5s. Runs stay sequential
+# in the recipe below; the tests are in-memory and take milliseconds, so
+# parallel runs would gain nothing and failures stay cleanly attributed.
+test: $(TEST_BINARIES)
+	@set -e; for t in $(TEST_BINARIES); do ./$$t; done
+
+$(TEST_OBJDIR)/%.o: src/%.c $(TEST_HEADERS)
+	mkdir -p $(TEST_OBJDIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(TEST_OBJDIR)/tests/%.o: tests/%.c $(TEST_HEADERS)
+	mkdir -p $(TEST_OBJDIR)/tests
+	$(CC) $(CFLAGS) -c $< -o $@
+
+GAME_OBJECTS := $(GAME_SOURCES:src/%.c=$(TEST_OBJDIR)/%.o)
+PROFILE_OBJECTS := $(PROFILE_SOURCES:src/%.c=$(TEST_OBJDIR)/%.o)
+
+build/test_original_market: $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/tests/test_original_market.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_galaxy: $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/tests/test_galaxy.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_game: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_game.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_save: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_save.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_ship_catalog: $(TEST_OBJDIR)/ship_catalog.o $(TEST_OBJDIR)/tests/test_ship_catalog.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_shipyard: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_shipyard.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_trader_spread: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_trader_spread.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_commander: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_commander.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_map_projection: $(GAME_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/tests/test_map_projection.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_live_encounter: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_live_encounter.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_bank_integration: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_bank_integration.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_encounter_save: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_encounter_save.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_gadget_integration: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_gadget_integration.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_score_rules: $(TEST_OBJDIR)/score_rules.o $(TEST_OBJDIR)/tests/test_score_rules.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_career: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/tests/career_route.o $(TEST_OBJDIR)/tests/test_career.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_recovery: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_recovery.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_crew: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_crew.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_state_stress: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_state_stress.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_service_save: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_service_save.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+# These four suites existed in tests/ with their own mains but were never
+# wired into `make test`, so CI never ran them (found by audit 2026-11-28).
+build/test_bank_rules: $(TEST_OBJDIR)/bank_rules.o $(TEST_OBJDIR)/tests/test_bank_rules.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_encounter_rules: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_encounter_rules.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_encounter_session: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_encounter_session.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_opponent: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_opponent.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+# PyBoy emulator tests, 4 at a time. The scripts write distinct screenshot
+# names into build/smoke/, so parallel runs do not clobber each other.
+# Logs land in build/emu-logs/; the run fails if any script fails.
+test-emulator-parallel: $(ROM) $(CAREER_REPLAY_PLANNER)
+	scripts/run-emulator-tests-parallel.sh 4
 reference-check:
 	python3 scripts/verify_upstream_tables.py original/spacetrader
 $(CAREER_REPLAY_PLANNER): $(PROFILE_SOURCES) $(CAREER_ROUTE_SOURCES) tests/emulator_career_planner.c tests/career_route.h $(wildcard src/*.h)

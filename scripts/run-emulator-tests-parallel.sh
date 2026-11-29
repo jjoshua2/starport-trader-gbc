@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Run the PyBoy emulator tests in parallel (default 4 workers).
+# Usage: run-emulator-tests-parallel.sh [jobs]
+# Env: ROM (default build/starport-trader-preview.gbc),
+#      PLANNER (default build/career-replay-planner), PYTHON (default python3).
+# Each script logs to build/emu-logs/<name>.log; the run exits non-zero if
+# any script fails, and the failed logs are printed. The scripts write
+# distinct screenshot names into build/smoke/, so parallel runs are safe.
+set -u
+JOBS=${1:-4}
+ROM=${ROM:-build/starport-trader-preview.gbc}
+PLANNER=${PLANNER:-build/career-replay-planner}
+PYTHON=${PYTHON:-python3}
+mkdir -p build/emu-logs
+rm -f build/emu-logs/*.failed
+printf '%s\n' \
+  "smoke:$PYTHON scripts/emulator_smoke.py $ROM" \
+  "defeat:$PYTHON scripts/emulator_defeat_test.py $ROM" \
+  "preview-career:$PYTHON scripts/emulator_preview_career_test.py $ROM $PLANNER" \
+  "career-replay:$PYTHON scripts/emulator_career_replay.py $ROM $PLANNER" \
+  "audio:$PYTHON scripts/emulator_audio_test.py $ROM" \
+  "crew:$PYTHON scripts/emulator_crew_test.py $ROM $PLANNER" \
+  "recovery:$PYTHON scripts/emulator_recovery_test.py $ROM" \
+  "port:$PYTHON scripts/emulator_port_test.py $ROM" \
+  "market-map:$PYTHON scripts/emulator_market_map_test.py $ROM $PLANNER" \
+| xargs -P "$JOBS" -I{} bash -c '
+    name="${1%%:*}"; cmd="${1#*:}"
+    if eval "$cmd" > "build/emu-logs/$name.log" 2>&1; then
+      echo "PASS $name"
+    else
+      echo "FAIL $name (see build/emu-logs/$name.log)"
+      touch "build/emu-logs/$name.failed"
+    fi
+  ' _ {}
+if ls build/emu-logs/*.failed >/dev/null 2>&1; then
+  echo "--- failed logs ---"
+  for f in build/emu-logs/*.failed; do
+    echo "=== ${f%.failed}.log ==="
+    cat "${f%.failed}.log"
+  done
+  exit 1
+fi
+echo "All emulator tests passed."
