@@ -14,6 +14,7 @@
 #include "cargo_quests.h"
 #include "campaign.h"
 #include "boss_quests.h"
+#include "rare_encounters.h"
 #include <string.h>
 #ifdef __SDCC
 #define ST_ENC_CALLBACK_HOME __nonbanked
@@ -330,8 +331,9 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
             if(kind==ST_ENC_NONE && g->campaign.artifact &&
                st_random(&g->galaxy,20u)<=3u)kind=ST_ENC_MANTIS;
         }
+        if(kind==ST_ENC_NONE)kind=st_rare_roll(g);
         if(kind==ST_ENC_NONE)continue;
-        params.kind=kind;
+        params.kind=st_rare_is_bottle(kind)?ST_ENC_TRADER:kind;
         params.difficulty=g->difficulty;
         params.politics=g->galaxy.systems[g->current].market.politics;
         params.player_worth=worth(g);
@@ -343,6 +345,7 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
                st_random(&g->galaxy,10u)<g->difficulty+1u)e->session.opponent.ship.engineer=10u;
             e->active=1u;
             e->kind=kind;
+            if(st_rare_is_bottle(kind))st_rare_bottle_start(g,kind);
             return 1u;
         }
     }
@@ -383,6 +386,13 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     uint8_t phase,result;
     if(!g || !g->encounter.active || g->game_over)return ST_ENC_OUTCOME_INVALID;
     e=&g->encounter;
+    if(st_rare_is_bottle(e->kind)){
+        if(action==ST_ENC_ACTION_IGNORE)result=ST_ENC_OUTCOME_ADVANCED;
+        else if(action==ST_ENC_ACTION_DRINK)result=st_rare_bottle_drink(g);
+        else return ST_ENC_OUTCOME_INVALID;
+        if(result!=ST_ENC_OUTCOME_INVALID)(void)st_game_encounter_next(g);
+        return result;
+    }
     if(e->session.phase==ST_ENC_WON){
         if(action==ST_ENC_ACTION_IGNORE){
             (void)st_game_encounter_next(g);
@@ -479,6 +489,9 @@ uint8_t st_game_encounter_select_good(const STGame *game,uint8_t action,uint8_t 
 uint8_t st_game_encounter_options(const STGame *g,uint8_t actions[4],uint8_t *selected) ST_ENC_GAME_BANKED {
     const STEncounterState *e=&g->encounter;
     uint8_t offer;
+    if(st_rare_is_bottle(e->kind)){
+        actions[0]=ST_ENC_ACTION_IGNORE;actions[1]=ST_ENC_ACTION_DRINK;return 2u;
+    }
     if(e->session.phase==ST_ENC_WON){
         actions[0]=ST_ENC_ACTION_IGNORE;
         actions[1]=ST_ENC_ACTION_SALVAGE;

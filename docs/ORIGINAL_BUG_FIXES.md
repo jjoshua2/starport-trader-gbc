@@ -77,3 +77,5 @@ Palm `Traveler.c:581–585` decreases a positive police record toward clean ever
 ## Experiment/singularity safeguards
 
 Palm WarpFormEvent.c consumes the singularity before DoWarp's debt/crew/insurance/tax checks. The port consumes it only once preflight succeeds. Traveler.c decrements a byte-valued rip probability by the entire imprisonment term without clamping, and calculates the intended destination's prices before a rip redirects the ship. Clamp the probability to zero, and calculate market quotes for the actual destination. Keep the original 25% initial probability (first rip forced), one percentage point decay per day, and one-use free warp. The final legal experiment day (status 11) remains visible in the quest log. `test_experiment` covers these boundaries, migration, CRC and the exact no-charge/no-day rule.
+
+- Skill.c `TonicTweakRandomSkill` loops forever on Beginner–Normal when all four commander skills are 10. The expired tonic leaves a capped commander unchanged; host regression covers all difficulties.

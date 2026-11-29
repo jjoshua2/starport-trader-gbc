@@ -28,6 +28,7 @@
 #include "campaign_ui.h"
 #include "cargo_quests.h"
 #include "experiment.h"
+#include "rare_encounters.h"
 #include "news_ui.h"
 #include "mercenary_ui.h"
 
@@ -56,7 +57,7 @@ static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u;
 static const char *const enc_action_names[]={
     "PASS","FLEE","ATTACK","ALLOW INSPECTION","OFFER BRIBE","SURRENDER CARGO","BUY CARGO","SELL CARGO",
-    "SALVAGE HOLD","BOARD FOR CARGO","SURRENDER TO LAW","GIVE ARTIFACT","JETTISON CARGO"
+    "SALVAGE HOLD","BOARD FOR CARGO","SURRENDER TO LAW","GIVE ARTIFACT","JETTISON CARGO","DRINK TONIC"
 };
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
@@ -209,6 +210,8 @@ static const char *encounter_notice(void){
     case ST_ENC_OUTCOME_ARTIFACT_LOST:return "Artifact lost";
     case ST_ENC_OUTCOME_JETTISONED:return "Cargo jettisoned";
     case ST_ENC_OUTCOME_LITTERING:return "Caught littering";
+    case ST_ENC_OUTCOME_TONIC_GOOD:return "Skill tonic taken";
+    case ST_ENC_OUTCOME_TONIC_OLD:return "Strange tonic taken";
     case ST_ENC_OUTCOME_BOARDED:return "Boarding complete";
     case ST_ENC_OUTCOME_ESCAPED:return "Escaped";
     case ST_ENC_OUTCOME_WON:return "Opponent defeated";
@@ -290,6 +293,7 @@ static void draw(void){
         if(game.encounter.kind==ST_ENC_PIRATE)printf("PIRATE SHIP");
         else if(game.encounter.kind==ST_ENC_POLICE)printf("POLICE PATROL");
         else if(game.encounter.kind==ST_ENC_MANTIS)printf("ALIEN MANTIS");
+        else if(st_rare_is_bottle(game.encounter.kind))printf("FLOATING BOTTLE");
         else if(game.encounter.kind>=ST_ENC_MONSTER)printf("QUEST ENCOUNTER");
         else printf("TRADING VESSEL");
         gotoxy(0,5);
@@ -310,6 +314,8 @@ static void draw(void){
             printf("Cost: %u cr",(unsigned)st_game_encounter_bribe(&game));
         }else if(action==ST_ENC_ACTION_BOARD){
             printf("Recover %u units",(unsigned)st_game_encounter_boarding_yield(&game));
+        }else if(st_rare_is_bottle(game.encounter.kind)){
+            printf("Marmoset's tonic");
         }else if(enc->phase==ST_ENC_WON){
             printf("Drifting cargo");
         }else{
@@ -320,7 +326,7 @@ static void draw(void){
         for(i=0;i<count;i++){
             gotoxy(0,(uint8_t)(13u+i));printf("%c %s",i==enc_choice?'>':' ',enc_action_names[actions[i]]);
         }
-        gotoxy(0,17);printf("%s",enc->phase==ST_ENC_WON ? "A OK B PASS ST SAVE" : "A OK B FLEE ST SAVE");
+        gotoxy(0,17);printf("%s",(enc->phase==ST_ENC_WON || st_rare_is_bottle(game.encounter.kind)) ? "A OK B PASS ST SAVE" : "A OK B FLEE ST SAVE");
         return;
     }
     if(page==PAGE_ENDING){
@@ -639,7 +645,7 @@ static void press(uint8_t key){
         if((act==ST_ENC_ACTION_BUY || act==ST_ENC_ACTION_SELL || act==ST_ENC_ACTION_JETTISON) && (key & (J_LEFT|J_RIGHT)))
             (void)st_game_encounter_select_good(&game,act,(key & J_RIGHT)!=0u,1u,&enc_good);
         if(key & (J_A|J_B|J_SELECT)){
-            if(key & J_B)act=game.encounter.session.phase==ST_ENC_WON ? ST_ENC_ACTION_IGNORE : ST_ENC_ACTION_FLEE;
+            if(key & J_B)act=(game.encounter.session.phase==ST_ENC_WON || st_rare_is_bottle(game.encounter.kind)) ? ST_ENC_ACTION_IGNORE : ST_ENC_ACTION_FLEE;
             else if(key & J_SELECT)act=ST_ENC_ACTION_ATTACK;
             if(act==ST_ENC_ACTION_JETTISON && st_game_encounter_select_good(&game,act,1u,0u,&enc_good)){
                 dumping=2u;good=enc_good;quantity=1u;page=PAGE_TRADE;
