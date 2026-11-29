@@ -64,8 +64,37 @@ static void test_patrol(void){
     value=0u;
     assert(st_enc_session_patrol(&s,0,0,&inspected,fixed_roll,&value) && inspected);
 }
+static void test_opening_tactics(void){
+    STEncounterSession s;
+    uint16_t value=100u;
+    uint8_t i;
+    memset(&s,0,sizeof(s));
+    s.player=player();s.opponent.ship=player();s.opponent.kind=ST_ENC_PIRATE;
+    for(i=0u;i<ST_SLOTS;i++)s.opponent.gadget[i]=-1;
+    assert(st_enc_session_civilian(&s,0u,0u,fixed_roll,&value) && s.hostile);
+    assert(st_enc_session_civilian(&s,1000u,0u,fixed_roll,&value) && s.opponent_fleeing && !s.hostile);
+    s.opponent.ship.ship_type=s.player.ship_type+1u;
+    assert(st_enc_session_civilian(&s,1000u,0u,fixed_roll,&value) && s.hostile);
+    s.opponent.ship.ship_type=7u;s.player.ship_type=9u;
+    assert(st_enc_session_civilian(&s,1000u,0u,fixed_roll,&value) && s.hostile);
+    s.player.engineer=6u;
+    assert(st_enc_session_civilian(&s,0u,1u,fixed_roll,&value) && !s.hostile && !s.opponent_fleeing);
+    s.opponent.kind=ST_ENC_MANTIS;
+    assert(st_enc_session_civilian(&s,1000u,1u,fixed_roll,&value) && s.hostile);
+    s.opponent.kind=ST_ENC_TRADER;s.opponent.ship.ship_type=1u;
+    s.police_record=-9;
+    assert(st_enc_session_civilian(&s,1000u,0u,fixed_roll,&value) && !s.opponent_fleeing);
+    s.police_record=-10;
+    assert(st_enc_session_civilian(&s,1000u,0u,fixed_roll,&value) && s.opponent_fleeing);
+    s.opponent.gadget[0]=ST_GADGET_CLOAKING;s.opponent.ship.engineer=7u;
+    assert(!st_enc_session_civilian(&s,1000u,0u,fixed_roll,&value));
+    s.opponent.kind=ST_ENC_PIRATE;
+    assert(!st_enc_session_civilian(&s,1000u,0u,fixed_roll,&value));
+    assert(st_enc_session_civilian(&s,0u,0u,fixed_roll,&value) && s.hostile);
+}
 int main(void){
     test_patrol();
+    test_opening_tactics();
     Rng r={0x12098234UL};
     STEncounterSession s;
     STEncounterShip p=player();

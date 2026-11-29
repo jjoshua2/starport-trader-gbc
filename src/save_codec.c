@@ -112,6 +112,8 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
        g->encounter.active>1u || (g->game_over && g->encounter.active) ||
        g->encounter.ticks_left>ST_ROUTE_ROLLS || g->encounter.inspected>1u ||
        g->encounter.session.police_pass>1u ||
+       (g->encounter.orbit_offer!=ST_ENC_ACTION_IGNORE && g->encounter.orbit_offer!=ST_ENC_ACTION_BUY &&
+        g->encounter.orbit_offer!=ST_ENC_ACTION_SELL) ||
        (g->encounter.active && g->encounter.session.phase>ST_ENC_BOARDING) ||
        (g->encounter.active && g->encounter.session.phase==ST_ENC_BOARDING &&
         g->encounter.kind!=ST_ENC_PIRATE && g->encounter.kind!=ST_ENC_TRADER) ||

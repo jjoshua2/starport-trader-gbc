@@ -226,7 +226,6 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         STEncounterSession *s=&game.encounter.session;
         const char *action=type+13u;
         uint8_t kind,direction=ST_ENC_ACTION_IGNORE;
-        uint16_t day;
         game.galaxy.systems[game.current].market.politics=12u; /* Blasters illegal, bribe permitted. */
         game.encounter.active=1u;
         if(!strcmp(action,"inspect") || !strcmp(action,"bribe") || !strcmp(action,"bribe-poor")){
@@ -262,11 +261,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         memset(s->opponent.ship.weapon,-1,sizeof(s->opponent.ship.weapon));
         memset(s->opponent.ship.shield,-1,sizeof(s->opponent.ship.shield));
         if(direction!=ST_ENC_ACTION_IGNORE){
-            for(day=0u;day<1000u;day++){
-                game.days=day;
-                if(st_game_encounter_trade_direction(&game)==direction)break;
-            }
-            if(day==1000u || st_game_encounter_quote(&game,direction,ST_GOOD_WATER)!=30u)return 1;
+            game.encounter.orbit_offer=st_game_choose_orbit_offer(&game,0u);
+            if(game.encounter.orbit_offer!=direction || st_game_encounter_quote(&game,direction,ST_GOOD_WATER)!=30u)return 1;
         }
     } else if (!strcmp(type, "--boarding-full")) {
         STEncounterSession *s=&game.encounter.session;

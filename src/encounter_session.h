@@ -49,6 +49,9 @@ uint8_t st_enc_session_start(STEncounterSession *session,
  * Return zero only for an undetected, non-hostile patrol. */
 uint8_t st_enc_session_patrol(STEncounterSession *session,uint16_t reputation,
     uint8_t player_cloak,uint8_t *inspected,STEncounterRoll roll,void *rng) ST_SESSION_BANKED;
+/* Initial pirate/trader reaction (Traveler.c); zero means an unseen contact. */
+uint8_t st_enc_session_civilian(STEncounterSession *session,uint16_t reputation,
+    uint8_t player_cloak,STEncounterRoll roll,void *rng) ST_SESSION_BANKED;
 /* Runtime quest flag keeps the persistent encounter ABI unchanged. */
 void st_enc_session_step_reactor(STEncounterSession *session,uint8_t action,
     STEncounterTurn *out,STEncounterRoll roll,void *rng,uint8_t reactor_active) ST_SESSION_BANKED;

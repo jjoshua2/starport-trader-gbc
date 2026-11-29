@@ -131,13 +131,9 @@ static void test_blackmail_and_limited_plunder(void){
     assert(!memcmp(&old,&g,sizeof(g)));
 }
 static void prepare_orbital_trade(uint8_t direction){
-    uint16_t day;
     prepare_contact(ST_ENC_TRADER,12u);
-    for(day=0u;day<1000u;day++){
-        g.days=day;
-        if(st_game_encounter_trade_direction(&g)==direction)return;
-    }
-    assert(!"no matching deterministic trade contact");
+    g.encounter.orbit_offer=direction;
+    assert(st_game_encounter_trade_direction(&g)==direction);
 }
 static void test_orbital_price(void){
     assert(st_enc_orbit_price(ST_ENC_ACTION_BUY,ST_GOOD_FOOD,120u,10u)==130u);
@@ -154,6 +150,30 @@ static void test_orbital_price(void){
     assert(st_enc_orbit_price(ST_ENC_ACTION_SELL,ST_GOOD_FOOD,65535u,11u)==160u);
     assert(!st_enc_orbit_price(ST_ENC_ACTION_SELL,ST_GOOD_FOOD,0u,10u));
     assert(!st_enc_orbit_price(ST_ENC_ACTION_IGNORE,ST_GOOD_FOOD,120u,10u));
+}
+static void test_offer_selection(void){
+    uint16_t die;
+    prepare_contact(ST_ENC_TRADER,12u);
+    memset(g.buy_price,0,sizeof(g.buy_price));
+    memset(g.sell_price,0,sizeof(g.sell_price));
+    memset(g.encounter.session.opponent.cargo,0,sizeof(g.encounter.session.opponent.cargo));
+    g.buy_price[ST_GOOD_WATER]=40u;g.sell_price[ST_GOOD_WATER]=38u;
+    assert(st_game_choose_orbit_offer(&g,0u)==ST_ENC_ACTION_IGNORE);
+    g.encounter.session.opponent.cargo[ST_GOOD_WATER]=1u;
+    g.cargo[ST_GOOD_WATER]=1u;
+    for(die=0u;die<1000u;die++)assert(st_game_choose_orbit_offer(&g,die)==
+        (die<100u?ST_ENC_ACTION_BUY:ST_ENC_ACTION_IGNORE));
+    g.cargo[ST_GOOD_WATER]=st_game_cargo_bays(&g);
+    assert(st_game_choose_orbit_offer(&g,0u)==ST_ENC_ACTION_SELL);
+    g.encounter.session.opponent_fleeing=1u;
+    assert(st_game_choose_orbit_offer(&g,0u)==ST_ENC_ACTION_IGNORE);
+    g.encounter.session.opponent_fleeing=0u;
+    g.police_score=-6;
+    assert(st_game_choose_orbit_offer(&g,0u)==ST_ENC_ACTION_IGNORE);
+    g.cargo[ST_GOOD_WATER]--;
+    g.cargo[ST_GOOD_BLASTERS]=1u;
+    g.sell_price[ST_GOOD_BLASTERS]=900u;
+    assert(st_game_choose_orbit_offer(&g,0u)==ST_ENC_ACTION_SELL);
 }
 static void test_orbital_trade(void){
     uint16_t buy,sell,initial_stock;
@@ -429,6 +449,7 @@ int main(void){
     test_pirate_surrender();
     test_blackmail_and_limited_plunder();
     test_orbital_price();
+    test_offer_selection();
     test_orbital_trade();
     test_boarding();
     test_trader_flight();
