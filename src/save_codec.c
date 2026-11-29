@@ -8,6 +8,7 @@
 #include "save_codec.h"
 #include "career.h"
 #include "crew.h"
+#include "campaign.h"
 #include <stdint.h>
 #include <string.h>
 
@@ -65,14 +66,21 @@ static uint16_t score_offset(uint8_t slot_index){
 static uint16_t service_offset(uint8_t slot_index){
     return (uint16_t)(ST_SAVE_SERVICES_OFFSET+slot_index*ST_SAVE_SERVICE_BYTES);
 }
+static uint16_t campaign_offset(uint8_t index){
+    return (uint16_t)(ST_SAVE_CAMPAIGN_OFFSET+index*ST_SAVE_CAMPAIGN_BYTES);
+}
 static uint16_t profile_checksum(const volatile uint8_t *ram,uint8_t index,uint16_t version){
     const volatile uint8_t *src=ram+score_offset(index);
     uint8_t i;
     uint16_t crc=0xffffu;
     for(i=0;i<ST_SAVE_SCORE_BYTES;i++)crc=crc_byte(crc,src[i]);
-    if(version==ST_SAVE_VERSION){
+    if(version>=ST_SAVE_SERVICES_VERSION){
         src=ram+service_offset(index);
         for(i=0;i<ST_SAVE_SERVICE_BYTES;i++)crc=crc_byte(crc,src[i]);
+    }
+    if(version>=ST_SAVE_VERSION){
+        src=ram+campaign_offset(index);
+        for(i=0;i<ST_SAVE_CAMPAIGN_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
     return crc;
 }
@@ -128,11 +136,15 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
     if(index==ST_SAVE_NO_SLOT)return 0;
     slot=ram+index*ST_SAVE_SLOT_BYTES;
     version=read16(slot,4u);
+    memset(g,0,sizeof(*g));
     for(i=0;i<ST_SAVE_CORE_BYTES;i++)
         dst[i]=slot[(uint16_t)(ST_SAVE_HEADER_BYTES+i)];
-    memset(&g->services,0,sizeof(g->services));
-    if(version==ST_SAVE_VERSION)
+    if(version>=ST_SAVE_SERVICES_VERSION)
         load_services(&g->services,ram+service_offset(index));
+    if(version>=ST_SAVE_VERSION){
+        const volatile uint8_t *campaign=ram+campaign_offset(index);
+        for(i=0;i<ST_SAVE_CAMPAIGN_BYTES;i++)((uint8_t*)&g->campaign)[i]=campaign[i];
+    }else st_campaign_init(g);
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
        g->trader_skill<1u || g->trader_skill>12u ||
@@ -140,8 +152,11 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
        g->commander_fighter<1u || g->commander_fighter>10u ||
        g->commander_trader<1u || g->commander_trader>10u ||
        g->commander_engineer<1u || g->commander_engineer>10u ||
-       (uint16_t)g->commander_pilot+g->commander_fighter+
-           g->commander_trader+g->commander_engineer!=20u ||
+       ((version<ST_SAVE_VERSION && (uint16_t)g->commander_pilot+g->commander_fighter+
+           g->commander_trader+g->commander_engineer!=20u) ||
+        (version>=ST_SAVE_VERSION && (uint16_t)g->commander_pilot+g->commander_fighter+
+           g->commander_trader+g->commander_engineer<20)) ||
+       !st_campaign_valid(g) ||
        !st_crew_valid(g) ||
        g->trader_skill!=st_game_effective_skill(g,ST_SKILL_TRADER) ||
        g->services.escape_pod>1u || g->services.insurance>g->services.escape_pod ||
@@ -223,6 +238,8 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
         for(i=0;i<ST_SAVE_SCORE_BYTES;i++)trailer[i]=0;
     }
     store_services(ram+service_offset(next),&g->services);
+    for(i=0;i<ST_SAVE_CAMPAIGN_BYTES;i++)
+        ram[campaign_offset(next)+i]=((const uint8_t*)&g->campaign)[i];
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_CORE_BYTES);
     write32(slot,8u,last+1u);

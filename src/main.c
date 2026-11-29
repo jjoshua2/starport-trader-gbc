@@ -24,9 +24,10 @@
 #include "trade_render.h"
 #include "map_projection.h"
 #include "port_ui.h"
+#include "campaign_ui.h"
 
 enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP, PAGE_ENCOUNTER, PAGE_ENDING, PAGE_BANK, PAGE_CAREER, PAGE_RETIRE, PAGE_RANKINGS, PAGE_RESTART, PAGE_COVERAGE };
-enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW };
+enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QUEST_LOG };
 static STGame game;
 static STHighScores scores;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1,last_keys=0;
@@ -54,6 +55,7 @@ static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
 static uint8_t ship_menu=0,chosen_ship=2,gear_category=0,gear_item=0,gear_slot=0,ship_feedback=255;
 static uint8_t crew_role;
+static uint8_t campaign_feedback=255u,quest_return;
 static const char *const menu_names[]={"MARKET","GALAXY MAP","SHIPYARD","BANK","CAREER"};
 static const uint8_t menu_pages[]={PAGE_MARKET,PAGE_MAP,PAGE_SHIP,PAGE_BANK,PAGE_CAREER};
 #define HUB_ITEMS ((uint8_t)(sizeof(menu_pages)/sizeof(menu_pages[0])))
@@ -311,6 +313,8 @@ static void draw(void){
     }
     header();
     if(page==PAGE_PORT_REPORT){st_draw_port_report(&game);return;}
+    if(page==PAGE_SPECIAL){st_draw_campaign_event(&game,campaign_feedback);return;}
+    if(page==PAGE_QUEST_LOG){st_draw_campaign_log(&game);return;}
     if(page==PAGE_ENCOUNTER){
         const STEncounterSession *enc=&game.encounter.session;
         const char *notice=encounter_notice();
@@ -356,7 +360,7 @@ static void draw(void){
     }
     if(page==PAGE_ENDING){
         gotoxy(0,4);
-        if(game.game_over==ST_CAREER_CHARTERED)printf("SETTLEMENT FOUNDED");
+        if(game.game_over==ST_CAREER_CHARTERED)printf("%s",game.campaign.moon_bought ? "MOON CLAIMED" : "SETTLEMENT FOUNDED");
         else if(game.game_over==ST_CAREER_RETIRED)printf("CAREER COMPLETE");
         else printf("SHIP DESTROYED");
         gotoxy(0,6);printf("Day %u",(unsigned)game.days);
@@ -377,6 +381,7 @@ static void draw(void){
         gotoxy(0,11);printf("Reputation: %u",(unsigned)game.reputation);
         if(page==PAGE_RETIRE){gotoxy(0,13);printf("End this career?");}
         gotoxy(0,15);printf("%s",page==PAGE_RETIRE ? "A: END CAREER" : "A: RETIRE");
+        if(page==PAGE_CAREER){gotoxy(0,16);printf("SEL: QUEST LOG");}
         gotoxy(0,17);printf("B: BACK");
         return;
     }
@@ -657,6 +662,7 @@ static void press(uint8_t key){
     }
     if(page==PAGE_CAREER || page==PAGE_RETIRE){
         if(key & J_B)page=page==PAGE_CAREER ? PAGE_HUB : PAGE_CAREER;
+        else if(page==PAGE_CAREER && (key & J_SELECT)){quest_return=page;page=PAGE_QUEST_LOG;}
         else if(key & J_A){
             if(page==PAGE_CAREER)page=PAGE_RETIRE;
             else if(st_career_finish(&game,&scores,ST_CAREER_RETIRED)){
@@ -721,6 +727,26 @@ static void press(uint8_t key){
         }else if(key & J_SELECT)page=PAGE_PORT_REPORT;
     }else if(page==PAGE_PORT_REPORT){
         if(key & J_B)page=PAGE_HUB;
+        else if(key & J_RIGHT){quest_return=page;page=PAGE_QUEST_LOG;}
+        else if((key & J_A) && st_campaign_event(&game)!=ST_EVENT_NONE){
+            campaign_feedback=255u;page=PAGE_SPECIAL;
+        }
+    }else if(page==PAGE_QUEST_LOG){
+        if(key & J_B)page=quest_return;
+    }else if(page==PAGE_SPECIAL){
+        if(key & J_B)page=PAGE_PORT_REPORT;
+        else if((key & J_A) && campaign_feedback!=ST_TRADE_OK){
+            if(st_campaign_event(&game)==ST_EVENT_MOON_CLAIM &&
+               st_career_finish(&game,&scores,ST_CAREER_CHARTERED)){
+                st_sram_save_profile(&game,&scores);
+                saved_game_status=ST_SAVE_RESULT;page=PAGE_ENDING;
+            }else{
+                campaign_feedback=st_campaign_accept(&game);
+                if(campaign_feedback==ST_TRADE_OK){
+                    st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
+                }
+            }
+        }
     }else if(page==PAGE_BANK){
         if(key & J_B)page=PAGE_HUB;
         else if(key & J_RIGHT){coverage_feedback=ST_TRADE_NONE;page=PAGE_COVERAGE;}

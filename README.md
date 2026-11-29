@@ -23,7 +23,7 @@ From the title, START starts a new galaxy. A continues a live career or opens th
 
 Open **SHIPYARD** from the spaceport. D-pad UP/DOWN chooses fuel, repairs, ships and equipment. A enters and B backs out. Purchases of ships or equipment require confirmation. The shipyard offers 10 ships from the 15-model catalog. Local technology limits what the shipyard sells. Trade-in pricing includes ordinary installed equipment and cargo cost basis. Specialty gear already installed stays with you when the new ship has compatible slots. The Crew menu appears for careers with a contract from the expanded preview. Its wages and skill effects carry forward until dismissal.
 
-**Save compatibility.** SRAM v7 stores the career, rankings, crew and insurance in redundant CRC-checked slots. It loads v5 and v6 cartridge saves and upgrades them on the next write. If an older save has excess fuel after a compactor sale, the loader clamps fuel to the installed tank capacity.
+**Save compatibility.** SRAM v8 stores the campaign, career, rankings, crew and insurance in redundant CRC-checked slots. It loads v5, v6 and v7 cartridge saves and upgrades them on the next write. If an older save has excess fuel after a compactor sale, the loader clamps fuel to the installed tank capacity.
 
 ## Hybrid graphics and sound
 
@@ -48,3 +48,7 @@ Open **CAREER** in the spaceport to see net worth, reputation and police record.
 Open **BANK** to borrow up to 500 credits per press of A or repay up to 500 per press of SELECT. B returns to the spaceport and START saves. Loan limits depend on ship worth and police record. Each completed warp charges 10% interest, with a minimum of 1 credit. If cash runs short, the difference is added to debt. Debt over 100,000 credits blocks travel.
 
 Press RIGHT in the Bank to install an escape pod or set up hull coverage. A pod is single-use. Insurance provides a replacement of the same hull class after rescue. The warp screen shows crew and coverage charges before departure. [Chromatic cartridge verification checklist](docs/CHROMATIC_TEST.md).
+
+## Campaign events (partial)
+
+Open the Port Report with SELECT at the spaceport. A opens a local special event when available; RIGHT opens the quest log (also available via SELECT on Career). The original moon-for-sale offers appear at four generated worlds once net worth reaches 400,000 credits. Buy the moon for 500,000 credits and claim it at Utopia to win. Paid skill improvements, sealed cargo, police-record erasure, Japori medicine delivery and alien artifact delivery are playable. The remaining quest chains, artifact-specific encounters and original news are still outstanding.

@@ -8,6 +8,7 @@
 #include "audio.h"
 #include "cinematic.h"
 #include "port_ui.h"
+#include "campaign.h"
 
 void st_draw_port_report(const STGame *game) __banked {
     const STSystem *system = &game->galaxy.systems[game->current];
@@ -36,6 +37,7 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0, 13); printf("Cargo rules");
     gotoxy(0, 14); printf("%s Blasters", government->blasters_ok ? "OK:" : "Ban:");
     gotoxy(0, 15); printf("%s Alien Crystals", government->crystals_ok ? "OK:" : "Ban:");
+    gotoxy(0, 16); printf("%s",st_campaign_event(game) ? "A SPECIAL R QUESTS" : "RIGHT: QUEST LOG");
     gotoxy(0, 17); printf("B: BACK");
 }
 
