@@ -10,6 +10,7 @@
 #pragma bank 1
 #endif
 #include "game.h"
+#include "news.h"
 #include "recovery.h"
 #include "cargo_quests.h"
 #include "campaign.h"
@@ -267,6 +268,7 @@ uint8_t st_game_encounter_jettison(STGame *g,uint8_t good,uint16_t amount) ST_EN
         if(g->police_score>-5)st_game_set_police_score(g,-5);
         else if(g->police_score>INT16_MIN)st_game_set_police_score(g,(int16_t)(g->police_score-1));
         g->encounter.session.police_record=g->police_score;
+        g->port_news|=ST_PORT_NEWS_BIT(ST_PORT_LITTER);
         return ST_ENC_OUTCOME_LITTERING;
     }
     return ST_ENC_OUTCOME_JETTISONED;

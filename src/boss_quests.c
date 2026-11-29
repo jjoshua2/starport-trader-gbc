@@ -6,6 +6,7 @@
 #pragma bank 15
 #endif
 #include "boss_quests.h"
+#include "news.h"
 #include "campaign.h"
 #include <string.h>
 
@@ -154,6 +155,7 @@ uint8_t st_boss_event(const STGame *g) ST_GAME_BANKED {
 uint8_t st_boss_accept(STGame *g,uint8_t event) ST_GAME_BANKED {
     uint8_t i;
     if(st_boss_event(g)!=event)return ST_TRADE_UNAVAILABLE;
+    st_news_note_local(g,event); /* Only mapped events are guaranteed to succeed. */
     switch(event){
         case ST_EVENT_SCARAB_OFFER:g->scarab_offer=ST_EVENT_NO_LOCATION;g->scarab_status=ST_SCARAB_HUNT;break;
         case ST_EVENT_SCARAB_DESTROYED:g->scarab_status=ST_SCARAB_REWARD;break;

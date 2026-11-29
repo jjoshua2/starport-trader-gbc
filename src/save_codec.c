@@ -7,6 +7,7 @@
  */
 #include "save_codec.h"
 #include "career.h"
+#include "news.h"
 #include "crew.h"
 #include "campaign.h"
 #include "boss_quests.h"
@@ -101,7 +102,7 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
        g->commander_engineer<1u || g->commander_engineer>10u ||
        (uint16_t)g->commander_pilot+g->commander_fighter+
            g->commander_trader+g->commander_engineer<((g->difficulty>=3u && (g->rare_seen&ST_RARE_OLD_SEEN))?19:20) ||
-       !st_boss_valid(g) || !st_scarab_valid(g) || !st_experiment_valid(g) || !st_rare_valid(g) || !st_campaign_valid(g) || !st_campaign_wild_valid(g) || !st_cargo_quests_valid(g) || g->news_paid>1u ||
+       !st_boss_valid(g) || !st_scarab_valid(g) || !st_experiment_valid(g) || !st_rare_valid(g) || !st_campaign_valid(g) || !st_campaign_wild_valid(g) || !st_cargo_quests_valid(g) || g->news_paid>1u || (g->port_news & ~ST_PORT_NEWS_MASK) ||
        !st_crew_valid(g) ||
        g->trader_skill!=st_game_effective_skill(g,ST_SKILL_TRADER) ||
        g->services.escape_pod>1u || g->services.insurance>g->services.escape_pod ||

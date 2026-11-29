@@ -280,7 +280,7 @@ static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump){
     bank_status=st_bank_charge_travel(&bank,ship_value,wages,fee);
     if(bank_status==ST_BANK_NOT_ALLOWED)return ST_TRAVEL_DEBT_LIMIT;
     if(bank_status!=ST_BANK_OK)return ST_TRAVEL_NO_FUNDS;
-    g->news_paid=0u;g->experiment_news=0u;g->rare_news=0u;g->marie_pending=0u;
+    g->news_paid=0u;g->port_news=0u;g->experiment_news=0u;g->rare_news=0u;g->marie_pending=0u;
     g->galaxy.systems[g->current].countdown=(uint8_t)(3u+g->difficulty);
     if(!jump){
         g->credits=bank.credits;g->debt=bank.debt;

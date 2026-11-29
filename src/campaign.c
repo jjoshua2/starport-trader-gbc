@@ -6,6 +6,7 @@
 #pragma bank 11
 #endif
 #include "campaign.h"
+#include "news.h"
 #include "crew.h"
 #include "cargo_quests.h"
 #include "boss_quests.h"
@@ -172,7 +173,7 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
     }
     if(g->campaign_extra.jarek==1u)g->campaign_extra.jarek=0u;
     /* A reactor-only arrest must not undo completed Wild/Zeethibal progress. */
-    if(g->wild.status==1u)g->wild.status=0u;
+    if(g->wild.status==1u){g->wild.status=0u;g->port_news|=ST_PORT_NEWS_BIT(ST_PORT_WILD_ARREST);}
     if(st_reactor_active(g))g->cargo_quests.reactor=0u;
     g->cargo_quests.arrival_pending=0u;
     g->marie_pending=0u;
@@ -363,6 +364,7 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
             g->wild.location=ST_EVENT_NO_LOCATION;g->wild.status=1u;
             return ST_TRADE_OK;
         case ST_EVENT_WILD_DELIVERY:
+            st_news_note_local(g,event);
             g->wild.status=2u;unlock_zeethibal(g);
             if(g->police_score<0)st_game_set_police_score(g,0);
             return ST_TRADE_OK;
@@ -392,6 +394,7 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
         if(g->credits<price || g->credits-price<services)return ST_TRADE_NO_FUNDS;
     }
     g->credits-=price;
+    st_news_note_local(g,event);
     switch(event){
         case ST_EVENT_MOON_SALE:g->campaign.moon_bought=1u;break;
         case ST_EVENT_SKILL:increase_skill(g);break;

@@ -3,6 +3,8 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "news_ui.h"
+#include "news_text.h"
+#include <string.h>
 static const char *const status_headlines[]={
     "", "War intensifies", "Plague spreads", "Severe drought",
     "Boredom strikes", "Cold weather", "Crop failures", "Labor shortages"
@@ -12,10 +14,31 @@ static const char *const prefixes[]={
     "Notice:", "Evidence suggests:"
 };
 static void line(uint8_t y,const char *s){gotoxy(0,y);printf("%s",s);}
+/* Wrap at whole words within the original 20-column text area. */
+static void wrapped(uint8_t y,const char *s,uint8_t rows){
+    while(*s && rows--){
+        uint8_t len=0u,space=0u,i;
+        while(len<20u && s[len]){if(s[len]==' ')space=len;len++;}
+        if(s[len] && s[len]!=' ' && space)len=space;
+        gotoxy(0,y++);
+        for(i=0u;i<len;i++)printf("%c",s[i]);
+        s+=len;while(*s==' ')s++;
+    }
+}
+static void draw_masthead(const STGame *g){
+    const char *name=mastheads[g->galaxy.systems[g->current].market.politics][g->current%3u];
+    char buf[48];
+    if(*name=='*' || *name=='+'){
+        buf[0]=0;
+        if(*name=='*')strcpy(buf,"The ");
+        strcat(buf,st_system_names[g->current]);strcat(buf,name+1);
+        wrapped(3u,buf,2u);
+    }else wrapped(3u,name,2u);
+}
 void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED {
     STNewsStory story;
-    line(3,"PORT NEWSPAPER");
     if(!g->news_paid){
+        line(3,"PORT NEWSPAPER");
         line(6,"Buy today's edition?");
         gotoxy(0,8);printf("Price: %u cr",(unsigned)(g->difficulty+1u));
         line(10,"Free to reread until");
@@ -23,6 +46,7 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
         if(feedback==ST_TRADE_NO_FUNDS)line(13,"Not enough credits");
         line(15,"A: BUY");line(17,"B: PORT REPORT");return;
     }
+    draw_masthead(g);
     if(!st_news_story(g,index,&story))return;
     gotoxy(0,5);printf("HEADLINE %u",(unsigned)index+1u);
     line(7,st_system_names[story.world]);
@@ -61,6 +85,21 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
         uint8_t captain=(uint8_t)(story.prefix%3u);
         line(9,captain==0u?"Captain Ahab":captain==1u?"Captain Conrad":"Captain Huie");
         line(10,story.prefix<3u?"attacked by villain!":"ship destroyed!");
+    }else if(story.kind==ST_NEWS_EVENT){
+        switch(story.prefix){
+            case ST_PORT_WILD_ARREST:wrapped(9u,"Notorious Criminal Jonathan Wild Arrested!",5u);break;
+            case ST_PORT_MEDICINE_DELIVERY:wrapped(9u,"Disease Antidotes Arrive! Health Officials Optimistic.",5u);break;
+            case ST_PORT_JAPORI:wrapped(9u,"Editorial: We Must Help Japori!",5u);break;
+            case ST_PORT_ARTIFACT:wrapped(9u,"Scientist Adds Alien Artifact to Museum Collection.",5u);break;
+            case ST_PORT_JAREK:wrapped(9u,"Ambassador Jarek Returns from Crisis.",5u);break;
+            case ST_PORT_WILD:wrapped(9u,"Rumors Suggest Known Criminal J. Wild May Come to Kravat!",5u);break;
+            case ST_PORT_GEMULON_RESCUED:wrapped(9u,"Invasion Imminent! Plans in Place to Repel Hostile Invaders.",5u);break;
+            case ST_PORT_GEMULON_FAILED:wrapped(9u,"Alien Invasion Devastates Planet!",5u);break;
+            case ST_PORT_INVASION:wrapped(9u,"Editorial: Who Will Warn Gemulon?",5u);break;
+            case ST_PORT_LITTER:wrapped(9u,"Police Trace Orbiting Space Litter to Commander.",5u);break;
+        }
+    }else if(story.kind==ST_NEWS_CANNED){
+        wrapped(9u,canned_headlines[g->galaxy.systems[g->current].market.politics][story.prefix],5u);
     }else if(story.kind==ST_NEWS_QUIET){
         line(9,"No major reports.");
     }else{

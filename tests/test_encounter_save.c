@@ -3,6 +3,7 @@
  */
 #include "game.h"
 #include "save_codec.h"
+#include "news.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -100,6 +101,7 @@ static void test_jettison_resume(void){
             assert(before.galaxy.rng_state==seed);
             assert(st_game_encounter_jettison(&before,ST_GOOD_FURS,2u)==
                    (expected==-6 ? ST_ENC_OUTCOME_LITTERING : ST_ENC_OUTCOME_JETTISONED));
+            assert(!!(before.port_news&ST_PORT_NEWS_BIT(ST_PORT_LITTER))==(expected==-6));
             seen|=expected==-6 ? 1u : 2u;
             assert(before.police_score==expected && before.encounter.session.police_record==expected);
             assert(before.sell_price[ST_GOOD_WATER]==(expected==-6 ? (uint32_t)quote*90u/100u : quote));
@@ -107,6 +109,7 @@ static void test_jettison_resume(void){
             assert(before.cargo[ST_GOOD_FURS]==13u && before.cost_basis[ST_GOOD_FURS]==1300u);
             memset((void *)ram,0,sizeof(ram));st_save_store_slots(ram,&before);
             assert(st_save_load_slots(&after,ram) && after.encounter.active);
+            assert(after.port_news==before.port_news);
             assert(st_game_encounter_action(&after,ST_ENC_ACTION_SALVAGE)==ST_ENC_OUTCOME_SALVAGED);
             assert(after.cargo[ST_GOOD_WATER]==2u && st_game_hold(&after)==15u);
             assert(!after.encounter.active && !st_game_encounter_can_jettison(&after));

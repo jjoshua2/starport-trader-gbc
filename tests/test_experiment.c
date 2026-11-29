@@ -55,6 +55,7 @@ static void test_success(void){
     assert(st_campaign_event(&g)==ST_EVENT_EXPERIMENT_STOP);
     assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_EXPERIMENT && !story.prefix);
     assert(st_campaign_accept(&g)==ST_TRADE_OK && g.experiment_status==ST_EX_READY);
+    assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_EXPERIMENT && !story.prefix);
     assert(st_campaign_event(&g)==ST_EVENT_NONE);
     g.fuel=0u;g.debt=100u;g.days=100u;
     g.services.escape_pod=g.services.insurance=1u;g.services.no_claim=42u;
