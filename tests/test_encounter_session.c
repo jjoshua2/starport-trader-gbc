@@ -53,6 +53,25 @@ int main(void){
     assert(s.police_record==1);
     assert(s.reputation_gain==1+(s.opponent.ship.ship_type>>1));
     assert((st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,high,0), !t.accepted));
+    /* Bounty gate uses the record before the kill. The kill still improves
+     * both reputation and legal standing; criminals can earn eligibility. */
+    for(i=0u;i<3u;i++){
+        uint8_t slot;
+        params.police_record=(int16_t)(-7+(int16_t)i);
+        assert(st_enc_session_start(&s,&p,&params,roll,&r));
+        s.opponent.ship.hull=1u;s.opponent.ship.engineer=1u;
+        s.opponent.ship.weapon[0]=-1;
+        for(slot=0u;slot<ST_SLOTS;slot++){
+            s.opponent.ship.shield[slot]=-1;
+            s.opponent.ship.shield_strength[slot]=0u;
+        }
+        st_enc_session_step(&s,ST_ENC_ACTION_ATTACK,&t,high,0);
+        assert(t.phase==ST_ENC_WON && s.police_record==params.police_record+1);
+        assert(s.reputation_gain>0);
+        if(i<2u)assert(!t.reward_credits);
+        else assert(t.reward_credits>=25u);
+    }
+    params.police_record=0;
     /* Police encounter: ignoring is permissible; attacking has original
      * -3 record cost and kill has additional -6.
      */

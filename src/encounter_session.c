@@ -88,7 +88,11 @@ void st_enc_session_step_reactor(STEncounterSession *s,uint8_t action,STEncounte
         s->reputation_gain=(int16_t)(s->reputation_gain+
                          1+(s->opponent.ship.ship_type>>1));
         if(s->opponent.kind==ST_ENC_PIRATE){
-                        s->reward_credits=st_enc_opponent_bounty(&s->opponent);
+            /* Match the original bounty eligibility notification. Palm
+             * awarded cash to criminals despite suppressing this notice.
+             * Use the pre-kill record: the kill itself may cross -5. */
+            if(s->police_record>=-5)
+                s->reward_credits=st_enc_opponent_bounty(&s->opponent);
             s->police_record+=1;
         }else if(s->opponent.kind==ST_ENC_TRADER)s->police_record-=4;
         else if(s->opponent.kind==ST_ENC_POLICE)s->police_record-=6;

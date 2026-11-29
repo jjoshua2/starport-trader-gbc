@@ -16,32 +16,30 @@ static uint8_t has_gadget(const STOpponent *p,uint8_t item){
     for(i=0;i<ST_SLOTS;i++)if(p->gadget[i]==(int8_t)item)return 1;
     return 0;
 }
-/* Keep original while(k < sum) rather than replacing with normal weighted
- * lottery semantics: this unusual direction is present in Palm 1.2.2.
- */
-static uint8_t chance_select_gadget(STEncounterRoll roll,void *rng) {
-    uint16_t k=rnd(roll,rng,100),sum=st_gadgets[0].chance;
-    uint8_t j=0;
-    while(k<sum && j<ST_BUYABLE_GADGETS-1u){
-        ++j;sum+=st_gadgets[j].chance;
+/* Palm Traveler.c uses a reversed cumulative comparison for all three
+ * gear lotteries. That sent the initial range to the final item, and the
+ * rest to item zero. Walk forward only when the roll is outside the
+ * current cumulative interval. Retain the original 0..99 draw, weights,
+ * strongest-of-N selection, buyable limits and duplicate-gadget checks. */
+uint8_t st_enc_gear_for_roll(uint8_t category,uint8_t k) ST_OPP_BANKED {
+    uint8_t j=0u,n;
+    uint16_t sum;
+    if(k>=100u)return 255u;
+    switch(category){
+        case ST_OPP_WEAPON:
+            n=ST_BUYABLE_WEAPONS;sum=st_weapons[0].chance;
+            while(k>=sum && j<n-1u){++j;sum+=st_weapons[j].chance;}
+            return j;
+        case ST_OPP_SHIELD:
+            n=ST_BUYABLE_SHIELDS;sum=st_shields[0].chance;
+            while(k>=sum && j<n-1u){++j;sum+=st_shields[j].chance;}
+            return j;
+        case ST_OPP_GADGET:
+            n=ST_BUYABLE_GADGETS;sum=st_gadgets[0].chance;
+            while(k>=sum && j<n-1u){++j;sum+=st_gadgets[j].chance;}
+            return j;
+        default:return 255u;
     }
-    return j;
-}
-static uint8_t chance_select_weapon(STEncounterRoll roll,void *rng) {
-    uint16_t k=rnd(roll,rng,100),sum=st_weapons[0].chance;
-    uint8_t j=0;
-    while(k<sum && j<ST_BUYABLE_WEAPONS-1u){
-        ++j;sum+=st_weapons[j].chance;
-    }
-    return j;
-}
-static uint8_t chance_select_shield(STEncounterRoll roll,void *rng){
-    uint16_t k=rnd(roll,rng,100),sum=st_shields[0].chance;
-    uint8_t j=0;
-    while(k<sum && j<ST_BUYABLE_SHIELDS-1u){
-        ++j;sum+=st_shields[j].chance;
-    }
-    return j;
 }
 static uint8_t permitted_ship(uint8_t type,const STOpponentParams *p,
                               uint8_t extra_strength){
@@ -139,7 +137,7 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
         uint8_t strongest=0;
         int32_t k;
         for(k=0;k<gear_tries;k++){
-            j=chance_select_gadget(roll,rng);
+            j=st_enc_gear_for_roll(ST_OPP_GADGET,(uint8_t)rnd(roll,rng,100u));
             if(!has_gadget(out,j) && j>strongest)strongest=j;
         }
         out->gadget[i]=(int8_t)strongest;
@@ -186,7 +184,7 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
     for(i=0;i<count;i++){
         uint8_t strongest=0;int32_t k;
         for(k=0;k<gear_tries;k++){
-            j=chance_select_weapon(roll,rng);
+            j=st_enc_gear_for_roll(ST_OPP_WEAPON,(uint8_t)rnd(roll,rng,100u));
             if(j>strongest)strongest=j;
         }
         out->ship.weapon[i]=(int8_t)strongest;
@@ -204,7 +202,7 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
     for(i=0;i<count;i++){
         uint8_t strongest=0;int32_t k;uint16_t maxstrength=0;
         for(k=0;k<gear_tries;k++){
-            j=chance_select_shield(roll,rng);
+            j=st_enc_gear_for_roll(ST_OPP_SHIELD,(uint8_t)rnd(roll,rng,100u));
             if(j>strongest)strongest=j;
         }
         out->ship.shield[i]=(int8_t)strongest;

@@ -27,6 +27,11 @@ typedef struct {
     uint8_t kind, fuel, crew_count, trader;
 } STOpponent;
 
+/* Pure cumulative lottery for ordinary equipment, using the original
+ * catalog weights. Invalid category/roll returns 255. */
+enum { ST_OPP_WEAPON, ST_OPP_SHIELD, ST_OPP_GADGET };
+uint8_t st_enc_gear_for_roll(uint8_t category,uint8_t roll) ST_OPP_BANKED;
+
 /* Number of candidate ship rolls, including police escalation and difficulty. */
 uint16_t st_enc_ship_trials(const STOpponentParams *input) ST_OPP_BANKED;
 
