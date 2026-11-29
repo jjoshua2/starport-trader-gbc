@@ -204,6 +204,37 @@ uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GA
 }
 /* Recover cargo by commodity order. A null destination only measures the
  * recoverable amount. Both callers close the contact after taking it. */
+/* Keep a wreck available even if the player must discard cargo first. */
+static uint8_t recoverable_wreck(const STGame *g){
+    uint8_t i;
+    const STPolitics *p=current_politics(g);
+    if(g->encounter.kind!=ST_ENC_PIRATE && g->encounter.kind!=ST_ENC_TRADER)return 0u;
+    for(i=0u;i<ST_GOODS;i++)
+        if(g->encounter.session.opponent.cargo[i] && !restricted(p,i))return 1u;
+    return 0u;
+}
+uint8_t st_game_encounter_can_jettison(const STGame *g) ST_ENC_GAME_BANKED {
+    return g && !g->game_over && g->encounter.active &&
+           g->encounter.session.phase==ST_ENC_WON &&
+           st_game_hold(g) && recoverable_wreck(g);
+}
+uint8_t st_game_encounter_jettison(STGame *g,uint8_t good,uint16_t amount) ST_ENC_GAME_BANKED {
+    uint16_t old;
+    if(!st_game_encounter_can_jettison(g) || good>=ST_GOODS || !amount || !g->cargo[good])
+        return ST_ENC_OUTCOME_INVALID;
+    old=g->cargo[good];
+    if(amount>old)amount=old;
+    g->cost_basis[good]=g->cost_basis[good]*(old-amount)/old;
+    g->cargo[good]-=amount;
+    /* Original Cargo.c: one detection roll per confirmed disposal. */
+    if(st_random(&g->galaxy,10u)<g->difficulty+1u){
+        if(g->police_score>-5)st_game_set_police_score(g,-5);
+        else if(g->police_score>INT16_MIN)st_game_set_police_score(g,(int16_t)(g->police_score-1));
+        g->encounter.session.police_record=g->police_score;
+        return ST_ENC_OUTCOME_LITTERING;
+    }
+    return ST_ENC_OUTCOME_JETTISONED;
+}
 static uint16_t contact_cargo(const STGame *g,uint16_t *destination){
     const STPolitics *p=current_politics(g);
     const STOpponent *opponent=&g->encounter.session.opponent;
@@ -406,7 +437,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
         if(t.reward_credits>ST_MAX_CREDITS-g->credits)g->credits=ST_MAX_CREDITS;
         else g->credits+=(uint32_t)t.reward_credits;
         g->reputation=(uint16_t)(g->reputation+e->session.reputation_gain);
-        if(!contact_cargo(g,0))(void)st_game_encounter_next(g);
+        if(!recoverable_wreck(g))(void)st_game_encounter_next(g);
         return ST_ENC_OUTCOME_WON;
     }
     if(phase==ST_ENC_IGNORED || phase==ST_ENC_ESCAPED ||
@@ -415,4 +446,54 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
         return phase==ST_ENC_ESCAPED?ST_ENC_OUTCOME_ESCAPED:ST_ENC_OUTCOME_ADVANCED;
     }
     return ST_ENC_OUTCOME_INVALID;
+}
+
+/* Shared host-testable encounter menu; keep this out of the nearly full UI bank. */
+uint8_t st_game_encounter_select_good(const STGame *game,uint8_t action,uint8_t direction,uint8_t next,uint8_t *selected) ST_ENC_GAME_BANKED {
+    uint8_t i,g=*selected;
+    for(i=0u;i<ST_GOODS;i++){
+        if(i || next)g=direction ? (uint8_t)((g+1u)%ST_GOODS) : (g ? g-1u : ST_GOODS-1u);
+        if(action==ST_ENC_ACTION_JETTISON ? game->cargo[g]!=0u : st_game_encounter_quote(game,action,g)!=0u){*selected=g;return 1u;}
+    }
+    return 0u;
+}
+uint8_t st_game_encounter_options(const STGame *g,uint8_t actions[4],uint8_t *selected) ST_ENC_GAME_BANKED {
+    const STEncounterState *e=&g->encounter;
+    uint8_t offer;
+    if(e->session.phase==ST_ENC_WON){
+        actions[0]=ST_ENC_ACTION_IGNORE;
+        actions[1]=ST_ENC_ACTION_SALVAGE;
+        if(st_game_encounter_can_jettison(g)){actions[2]=ST_ENC_ACTION_JETTISON;return 3u;}
+        return 2u;
+    }
+    if(e->session.hostile){
+        actions[0]=ST_ENC_ACTION_ATTACK;
+        actions[1]=ST_ENC_ACTION_FLEE;
+        if(st_game_encounter_boarding_yield(g)){
+            actions[2]=ST_ENC_ACTION_BOARD;
+            return 3u;
+        }
+        if(e->kind==ST_ENC_MANTIS && g->campaign.artifact){actions[2]=ST_ENC_ACTION_GIVE_ARTIFACT;return 3u;}
+        if(e->kind==ST_ENC_POLICE && (g->wild.status==1u || st_reactor_active(g))){actions[2]=ST_ENC_ACTION_YIELD;return 3u;}
+        if(st_game_encounter_can_surrender(g)){
+            actions[2]=ST_ENC_ACTION_SURRENDER;
+            return 3u;
+        }
+        return 2u;
+    }
+    actions[1]=ST_ENC_ACTION_ATTACK;
+    if(e->kind==ST_ENC_POLICE){
+        actions[0]=ST_ENC_ACTION_INSPECT;
+        actions[2]=ST_ENC_ACTION_FLEE;
+        if(st_game_encounter_bribe(g)){
+            actions[3]=ST_ENC_ACTION_BRIBE;
+            return 4u;
+        }
+        return 3u;
+    }
+    actions[0]=ST_ENC_ACTION_IGNORE;
+    offer=st_game_encounter_trade_direction(g);
+    if(offer==ST_ENC_ACTION_IGNORE || !st_game_encounter_select_good(g,offer,1u,0u,selected))return 2u;
+    actions[2]=offer;
+    return 3u;
 }

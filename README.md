@@ -62,3 +62,5 @@ The Merchant Prince offer introduces tribbles: they multiply on arrival, eat foo
 V1 is a faithful corrected edition of Space Trader 1.2.2. Fix reproducible logic errors, not subjective balance quirks. Original economy formulas, equipment, rewards and difficulty remain the reference. See [original bug audit and deliberate corrections](docs/ORIGINAL_BUG_FIXES.md).
 
 To dispose of cargo at a port, select a good on the market's SELL tab and press SELECT; choose the amount and confirm with A. Disposal costs 5 × (difficulty + 1) credits per unit, even when no local sale quote exists. B cancels without discarding.
+
+After defeating an enemy with recoverable cargo, choose JETTISON CARGO, select a commodity with LEFT/RIGHT, and confirm the amount. This is free but carries the original chance of being caught littering. It lets you make space before salvaging the wreck.
