@@ -1,5 +1,6 @@
 /* Portable core trading/travel regression tests for the current alpha. */
 #include "game.h"
+#include "trade_screen.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -48,6 +49,50 @@ static void test_warp_effects(void){
     assert(st_game_travel(&game,exit)==ST_TRADE_OK && game.police_score==-5);
     assert(st_game_travel(&clean,exit)==ST_TRADE_OK);
     assert(memcmp(clean.sell_price,game.sell_price,sizeof(game.sell_price))==0);
+}
+static void test_market_quantity_limits(void){
+    uint8_t water=ST_GOOD_WATER;
+    uint16_t *stock;
+    assert(st_game_new(&game,384109UL,2u));
+    stock=&game.galaxy.systems[game.current].stock[water];
+    game.buy_price[water]=10u;
+    game.sell_price[water]=9u;
+    *stock=100u;
+    game.credits=1000u;
+    assert(st_trade_screen_max_quantity(&game,water,0u)==15u);
+    assert(!st_trade_screen_max_quantity(&game,water,1u));
+    *stock=3u;
+    assert(st_trade_screen_max_quantity(&game,water,0u)==3u);
+    *stock=100u;
+    game.credits=29u;
+    assert(st_trade_screen_max_quantity(&game,water,0u)==2u);
+    game.credits=9u;
+    assert(!st_trade_screen_max_quantity(&game,water,0u));
+    game.credits=10UL*65536UL; /* Quotient must be clamped before narrowing. */
+    assert(st_trade_screen_max_quantity(&game,water,0u)==15u);
+    game.cargo[water]=14u;
+    assert(st_trade_screen_max_quantity(&game,water,0u)==1u);
+    game.cargo[water]=15u;
+    assert(!st_trade_screen_max_quantity(&game,water,0u));
+    assert(st_trade_screen_max_quantity(&game,water,1u)==15u);
+    game.cargo[water]=16u; /* Defensive: no unsigned underflow in free space. */
+    assert(!st_trade_screen_max_quantity(&game,water,0u));
+    game.cargo[water]=100u;
+    assert(st_trade_screen_max_quantity(&game,water,1u)==75u);
+    game.cargo[water]=1u;
+    game.sell_price[water]=0u;
+    assert(!st_trade_screen_max_quantity(&game,water,1u));
+    game.buy_price[water]=0u;
+    assert(!st_trade_screen_max_quantity(&game,water,0u));
+    assert(!st_trade_screen_max_quantity(&game,ST_GOODS,0u));
+    assert(!st_trade_screen_max_quantity(&game,ST_GOODS,1u));
+    game.buy_price[water]=10u;
+    *stock=0u;
+    assert(!st_trade_screen_max_quantity(&game,water,0u));
+    *stock=100u;
+    clean=game;
+    assert(st_trade_screen_max_quantity(&game,water,0u)==14u);
+    assert(!memcmp(&game,&clean,sizeof(game)));
 }
 int main(void){
     uint8_t i,j,destination=ST_SYSTEMS,good=ST_GOODS;
@@ -112,6 +157,7 @@ int main(void){
     oldcargo=(uint16_t)st_game_hold(&game);
     assert(oldcargo==0);
     test_warp_effects();
-    puts("PASS: trading, fuel, wormhole taxes, warp police recovery and shield recharge");
+    test_market_quantity_limits();
+    puts("PASS: trading, market quantity limits, fuel, wormhole taxes, warp police recovery and shield recharge");
     return 0;
 }

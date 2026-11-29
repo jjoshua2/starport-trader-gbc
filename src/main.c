@@ -22,6 +22,7 @@
 #include "sram_gb.h"
 #include "galaxy_render.h"
 #include "trade_render.h"
+#include "trade_screen.h"
 #include "map_projection.h"
 #include "port_ui.h"
 #include "campaign_ui.h"
@@ -150,18 +151,7 @@ static void draw_rankings(void){
 }
 
 static uint8_t max_trade_quantity(void){
-    uint16_t price=tab_sell ? game.sell_price[good] : game.buy_price[good];
-    uint16_t n;
-    if(!price)return 0;
-    if(tab_sell){
-        n=game.cargo[good];
-    }else{
-        n=game.galaxy.systems[game.current].stock[good];
-        if(n>st_game_cargo_bays(&game)-st_game_hold(&game))
-           n=st_game_cargo_bays(&game)-st_game_hold(&game);
-        if(n>game.credits/price)n=(uint16_t)(game.credits/price);
-    }
-    return (uint8_t)(n>75u?75u:n);
+    return st_trade_screen_max_quantity(&game,good,tab_sell);
 }
 static void header(void){
     gotoxy(0,0);printf("STARPORT TRADER");
