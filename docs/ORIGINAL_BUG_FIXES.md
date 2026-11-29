@@ -31,6 +31,8 @@ and its neighboring classes.
 | OB-04 | Android CrewMember.java:105 documents a missed last-mercenary check that charged Zeethibal despite the intended free reward. | Zeethibal costs zero per voyage after Wild's delivery. Ordinary wages are unchanged. test_wild and ROM roster replay. |
 | OB-05 | Traveler.c:890 tests villain before psychopath, making the five-candidate tier unreachable for ordinary psychopaths. The original preceding comment specifies stronger ships for psychopaths. Android retained the defect. | Check the stricter tier first; unchanged original roll counts and difficulty adjustments. test_opponent. |
 
+| OB-06 | Traveler.c:468 / Skill.c:373 repeatedly truncate criminal record price transitions. | Preserve the exact pre-penalty price using ten bits (two SRAM bytes per slot). The 10% penalty and trader premium are unchanged; 100 cycles, save/reload, CRC rollback and v13 migration tested. |
+
 ## Already protected in Starport Trader
 
 - Event placement excludes occupied worlds and reserves fixed quest destinations
@@ -45,9 +47,6 @@ and its neighboring classes.
 
 ## Next verified candidates
 
-- Preserve pre-penalty market quotes (Traveler.c:468 / Skill.c:373): do not let
-  repeated criminal/clean record transitions accumulate rounding losses.
-  This requires saved quote information to survive a reboot without rerolling.
 - Pirate bounty only when police record is at least dubious (Android
   GameState.java:5739); ensure Mantis and quest combat retain separate rules.
 - Japori antidote offer should remain available if cargo is lost (Android
