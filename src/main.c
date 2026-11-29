@@ -193,55 +193,6 @@ static void apply_palette(void) {
     else set_bkg_palette(0,1,palette_classic);
 }
 
-static uint8_t encounter_good(uint8_t action,uint8_t direction,uint8_t next);
-static uint8_t encounter_options(uint8_t actions[4]){
-    const STEncounterState *e=&game.encounter;
-    uint8_t offer;
-    if(e->session.phase==ST_ENC_WON){
-        actions[0]=ST_ENC_ACTION_IGNORE;
-        actions[1]=ST_ENC_ACTION_SALVAGE;
-        if(st_game_encounter_can_jettison(&game)){actions[2]=ST_ENC_ACTION_JETTISON;return 3u;}
-        return 2u;
-    }
-    if(e->session.hostile){
-        actions[0]=ST_ENC_ACTION_ATTACK;
-        actions[1]=ST_ENC_ACTION_FLEE;
-        if(st_game_encounter_boarding_yield(&game)){
-            actions[2]=ST_ENC_ACTION_BOARD;
-            return 3u;
-        }
-        if(e->kind==ST_ENC_MANTIS && game.campaign.artifact){actions[2]=ST_ENC_ACTION_GIVE_ARTIFACT;return 3u;}
-        if(e->kind==ST_ENC_POLICE && (game.wild.status==1u || st_reactor_active(&game))){actions[2]=ST_ENC_ACTION_YIELD;return 3u;}
-        if(st_game_encounter_can_surrender(&game)){
-            actions[2]=ST_ENC_ACTION_SURRENDER;
-            return 3u;
-        }
-        return 2u;
-    }
-    actions[1]=ST_ENC_ACTION_ATTACK;
-    if(e->kind==ST_ENC_POLICE){
-        actions[0]=ST_ENC_ACTION_INSPECT;
-        actions[2]=ST_ENC_ACTION_FLEE;
-        if(st_game_encounter_bribe(&game)){
-            actions[3]=ST_ENC_ACTION_BRIBE;
-            return 4u;
-        }
-        return 3u;
-    }
-    actions[0]=ST_ENC_ACTION_IGNORE;
-    offer=st_game_encounter_trade_direction(&game);
-    if(offer==ST_ENC_ACTION_IGNORE || !encounter_good(offer,1u,0u))return 2u;
-    actions[2]=offer;
-    return 3u;
-}
-static uint8_t encounter_good(uint8_t action,uint8_t direction,uint8_t next){
-    uint8_t i,g=enc_good;
-    for(i=0u;i<ST_GOODS;i++){
-        if(i || next)g=direction ? (uint8_t)((g+1u)%ST_GOODS) : (g ? g-1u : ST_GOODS-1u);
-        if(action==ST_ENC_ACTION_JETTISON ? game.cargo[g]!=0u : st_game_encounter_quote(&game,action,g)!=0u){enc_good=g;return 1u;}
-    }
-    return 0u;
-}
 static const char *encounter_notice(void){
     switch(enc_feedback){
     case ST_ENC_OUTCOME_INVALID:return "Action unavailable";
@@ -326,7 +277,7 @@ static void draw(void){
     if(page==PAGE_ENCOUNTER){
         const STEncounterSession *enc=&game.encounter.session;
         const char *notice=encounter_notice();
-        uint8_t actions[4],count=encounter_options(actions),action;
+        uint8_t actions[4],count=st_game_encounter_options(&game,actions,&enc_good),action;
         st_cinematic_contact(game.encounter.kind,enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING &&
                              enc->rounds>drawn_encounter_round,game.ship_type);
         drawn_encounter_round=enc->rounds;
@@ -346,9 +297,9 @@ static void draw(void){
         gotoxy(0,9);printf("Battle round: %u",(unsigned)enc->rounds);
         gotoxy(0,11);
         if(action==ST_ENC_ACTION_JETTISON){
-            if(encounter_good(action,1u,0u))printf("%s < >",st_goods[enc_good].name);
+            if(st_game_encounter_select_good(&game,action,1u,0u,&enc_good))printf("%s < >",st_goods[enc_good].name);
         }else if(action==ST_ENC_ACTION_BUY || action==ST_ENC_ACTION_SELL){
-            if(encounter_good(action,1u,0u)){
+            if(st_game_encounter_select_good(&game,action,1u,0u,&enc_good)){
                 printf("%s < >",st_goods[enc_good].name);
                 gotoxy(0,10);printf("%u cr / unit",(unsigned)st_game_encounter_quote(&game,action,enc_good));
             }else printf("No cargo offered");
@@ -695,18 +646,18 @@ static void press(uint8_t key){
             st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
             draw();return;
         }
-        count=encounter_options(actions);
+        count=st_game_encounter_options(&game,actions,&enc_good);
         if(enc_choice>=count)enc_choice=0u;
         if(key & J_UP)enc_choice=enc_choice ? enc_choice-1u : count-1u;
         if(key & J_DOWN)enc_choice=(uint8_t)((enc_choice+1u)%count);
         if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT))enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         act=actions[enc_choice];
         if((act==ST_ENC_ACTION_BUY || act==ST_ENC_ACTION_SELL || act==ST_ENC_ACTION_JETTISON) && (key & (J_LEFT|J_RIGHT)))
-            (void)encounter_good(act,(key & J_RIGHT)!=0u,1u);
+            (void)st_game_encounter_select_good(&game,act,(key & J_RIGHT)!=0u,1u,&enc_good);
         if(key & (J_A|J_B|J_SELECT)){
             if(key & J_B)act=game.encounter.session.phase==ST_ENC_WON ? ST_ENC_ACTION_IGNORE : ST_ENC_ACTION_FLEE;
             else if(key & J_SELECT)act=ST_ENC_ACTION_ATTACK;
-            if(act==ST_ENC_ACTION_JETTISON && encounter_good(act,1u,0u)){
+            if(act==ST_ENC_ACTION_JETTISON && st_game_encounter_select_good(&game,act,1u,0u,&enc_good)){
                 dumping=2u;good=enc_good;quantity=1u;page=PAGE_TRADE;
                 draw();return;
             }

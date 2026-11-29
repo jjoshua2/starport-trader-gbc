@@ -447,3 +447,53 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     }
     return ST_ENC_OUTCOME_INVALID;
 }
+
+/* Shared host-testable encounter menu; keep this out of the nearly full UI bank. */
+uint8_t st_game_encounter_select_good(const STGame *game,uint8_t action,uint8_t direction,uint8_t next,uint8_t *selected) ST_ENC_GAME_BANKED {
+    uint8_t i,g=*selected;
+    for(i=0u;i<ST_GOODS;i++){
+        if(i || next)g=direction ? (uint8_t)((g+1u)%ST_GOODS) : (g ? g-1u : ST_GOODS-1u);
+        if(action==ST_ENC_ACTION_JETTISON ? game->cargo[g]!=0u : st_game_encounter_quote(game,action,g)!=0u){*selected=g;return 1u;}
+    }
+    return 0u;
+}
+uint8_t st_game_encounter_options(const STGame *g,uint8_t actions[4],uint8_t *selected) ST_ENC_GAME_BANKED {
+    const STEncounterState *e=&g->encounter;
+    uint8_t offer;
+    if(e->session.phase==ST_ENC_WON){
+        actions[0]=ST_ENC_ACTION_IGNORE;
+        actions[1]=ST_ENC_ACTION_SALVAGE;
+        if(st_game_encounter_can_jettison(g)){actions[2]=ST_ENC_ACTION_JETTISON;return 3u;}
+        return 2u;
+    }
+    if(e->session.hostile){
+        actions[0]=ST_ENC_ACTION_ATTACK;
+        actions[1]=ST_ENC_ACTION_FLEE;
+        if(st_game_encounter_boarding_yield(g)){
+            actions[2]=ST_ENC_ACTION_BOARD;
+            return 3u;
+        }
+        if(e->kind==ST_ENC_MANTIS && g->campaign.artifact){actions[2]=ST_ENC_ACTION_GIVE_ARTIFACT;return 3u;}
+        if(e->kind==ST_ENC_POLICE && (g->wild.status==1u || st_reactor_active(g))){actions[2]=ST_ENC_ACTION_YIELD;return 3u;}
+        if(st_game_encounter_can_surrender(g)){
+            actions[2]=ST_ENC_ACTION_SURRENDER;
+            return 3u;
+        }
+        return 2u;
+    }
+    actions[1]=ST_ENC_ACTION_ATTACK;
+    if(e->kind==ST_ENC_POLICE){
+        actions[0]=ST_ENC_ACTION_INSPECT;
+        actions[2]=ST_ENC_ACTION_FLEE;
+        if(st_game_encounter_bribe(g)){
+            actions[3]=ST_ENC_ACTION_BRIBE;
+            return 4u;
+        }
+        return 3u;
+    }
+    actions[0]=ST_ENC_ACTION_IGNORE;
+    offer=st_game_encounter_trade_direction(g);
+    if(offer==ST_ENC_ACTION_IGNORE || !st_game_encounter_select_good(g,offer,1u,0u,selected))return 2u;
+    actions[2]=offer;
+    return 3u;
+}

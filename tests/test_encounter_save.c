@@ -63,7 +63,7 @@ static void test_salvage_resume(void){
     assert(after.credits==rewarded && after.reputation==reputation);
 }
 static void test_jettison_resume(void){
-    uint8_t d,seen;
+    uint8_t d,seen,actions[4],selected;
     uint32_t seed,rng;
     uint16_t quote;
     int16_t expected;
@@ -82,6 +82,11 @@ static void test_jettison_resume(void){
             before.galaxy.rng_state=seed;
             quote=before.sell_price[ST_GOOD_WATER];
             assert(st_game_encounter_can_jettison(&before));
+            selected=0u;
+            assert(st_game_encounter_options(&before,actions,&selected)==3u);
+            assert(actions[2]==ST_ENC_ACTION_JETTISON);
+            assert(st_game_encounter_select_good(&before,actions[2],1u,0u,&selected));
+            assert(selected==ST_GOOD_FURS);
             assert(st_game_encounter_action(&before,ST_ENC_ACTION_SALVAGE)==ST_ENC_OUTCOME_INVALID);
             after=before;
             expected=st_random(&after.galaxy,10u)<d+1u ? -6 : -5;
