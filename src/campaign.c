@@ -150,7 +150,7 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
     uint32_t fine,w,share,prison,days;
     int32_t net=(st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt+(g->campaign.moon_bought?500000L:0L)),record=g->police_score;
     uint8_t i,refresh_market=0u;
-    if(g->wild.status!=1u && !st_reactor_active(g))return;
+    /* Also used when an ordinary criminal surrenders to an attacking patrol. */
     if(g->current==ST_EVENT_GEMULON && g->campaign_extra.invasion>=1u &&
        g->campaign_extra.invasion<ST_INVASION_FAILED &&
        (g->galaxy.systems[g->current].market.tech || g->galaxy.systems[g->current].market.politics))
@@ -175,6 +175,7 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
     if(g->wild.status==1u)g->wild.status=0u;
     if(st_reactor_active(g))g->cargo_quests.reactor=0u;
     g->cargo_quests.arrival_pending=0u;
+    g->marie_pending=0u;
     if(g->credits<fine){
         int32_t value=st_game_ship_tradein(g);
         if(value>0){

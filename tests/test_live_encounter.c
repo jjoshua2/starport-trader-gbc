@@ -24,40 +24,55 @@ static void prepare_contact(uint8_t kind,uint8_t politics){
 }
 static void test_patrol(void){
     uint16_t bribe,sell;
-    prepare_contact(ST_ENC_POLICE,5u); /* Cybernetic State forbids both controlled goods. */
-    assert(st_game_encounter_action(&g,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_CLEARED);
-    assert(!g.encounter.active && g.credits==1000u && g.police_score==0);
-
+    uint32_t fine,credits,debt;
+    int32_t net;
+    uint8_t d,gov,actions[4],selected=0u;
     prepare_contact(ST_ENC_POLICE,5u);
-    g.cargo[ST_GOOD_BLASTERS]=1u;
-    g.cargo[ST_GOOD_CRYSTALS]=1u;
-    g.cargo[ST_GOOD_FURS]=1u;
-    g.cost_basis[ST_GOOD_BLASTERS]=500u;
-    g.cost_basis[ST_GOOD_CRYSTALS]=2000u;
-    g.cost_basis[ST_GOOD_FURS]=200u;
-    assert(!st_game_encounter_bribe(&g));
-    assert(st_game_encounter_action(&g,ST_ENC_ACTION_BRIBE)==ST_ENC_OUTCOME_INVALID);
-    sell=g.sell_price[ST_GOOD_WATER];
-    assert(sell>0u);
-    assert(st_game_encounter_action(&g,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_SEIZED);
-    assert(!g.encounter.active && g.credits<1000u && g.police_score< -5);
-    assert(g.sell_price[ST_GOOD_WATER]==(uint32_t)sell*90u/100u);
-    assert(!g.cargo[ST_GOOD_BLASTERS] && !g.cost_basis[ST_GOOD_BLASTERS]);
-    assert(!g.cargo[ST_GOOD_CRYSTALS] && !g.cost_basis[ST_GOOD_CRYSTALS]);
-    assert(g.cargo[ST_GOOD_FURS]==1u && g.cost_basis[ST_GOOD_FURS]==200u);
-
-    prepare_contact(ST_ENC_POLICE,12u); /* Pacifist State bans blasters. */
-    g.cargo[ST_GOOD_BLASTERS]=2u;
-    g.cargo[ST_GOOD_CRYSTALS]=1u;
-    bribe=st_game_encounter_bribe(&g);
-    assert(bribe>0u && bribe<1000u);
-    g.credits=bribe-1u;
-    assert(st_game_encounter_action(&g,ST_ENC_ACTION_BRIBE)==ST_ENC_OUTCOME_INVALID);
-    assert(g.encounter.active && g.credits==bribe-1u);
-    g.credits=bribe;
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_CLEARED);
+    assert(!g.encounter.active && g.credits==1000u && g.police_score==1);
+    for(d=0u;d<ST_DIFFICULTIES;d++)for(gov=0u;gov<ST_POLITICS;gov++){
+        prepare_contact(ST_ENC_POLICE,gov);
+        g.difficulty=d;
+        g.cargo[ST_GOOD_BLASTERS]=1u;g.cost_basis[ST_GOOD_BLASTERS]=500u;
+        g.cargo[ST_GOOD_CRYSTALS]=1u;g.cost_basis[ST_GOOD_CRYSTALS]=2000u;
+        g.cargo[ST_GOOD_FURS]=1u;g.cost_basis[ST_GOOD_FURS]=200u;
+        g.credits=50u;g.debt=123u;
+        st_game_set_police_score(&g,-5);
+        sell=g.sell_price[ST_GOOD_WATER];credits=g.credits;debt=g.debt;
+        net=st_game_ship_tradein(&g)+(int32_t)credits-(int32_t)debt;
+        if(st_politics[gov].bribe){
+            uint32_t q=(uint32_t)net/((10UL+5UL*(4u-d))*st_politics[gov].bribe);
+            q=((q+99UL)/100UL)*100UL;if(q<100u)q=100u;if(q>10000u)q=10000u;
+            assert(st_game_encounter_bribe(&g)==q);
+        }else assert(!st_game_encounter_bribe(&g));
+        net-=2500L;fine=(uint32_t)net/((6UL-d)*10UL);
+        fine=((fine+49UL)/50UL)*50UL;if(fine<100UL)fine=100UL;
+        assert(st_game_encounter_action(&g,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_SEIZED);
+        assert(!g.encounter.active && g.credits==0u && g.debt==debt+fine-credits);
+        assert(g.police_score==-6 && g.sell_price[ST_GOOD_WATER]==(uint32_t)sell*90u/100u);
+        assert(!g.cargo[ST_GOOD_BLASTERS] && !g.cost_basis[ST_GOOD_BLASTERS]);
+        assert(!g.cargo[ST_GOOD_CRYSTALS] && !g.cost_basis[ST_GOOD_CRYSTALS]);
+        assert(g.cargo[ST_GOOD_FURS]==1u && g.cost_basis[ST_GOOD_FURS]==200u);
+    }
+    prepare_contact(ST_ENC_POLICE,12u);
+    g.cargo[ST_GOOD_BLASTERS]=2u;g.cargo[ST_GOOD_CRYSTALS]=1u;
+    bribe=st_game_encounter_bribe(&g);assert(bribe>=100u && bribe<=1000u);
+    g.credits=1u;assert(st_game_encounter_action(&g,ST_ENC_ACTION_BRIBE)==ST_ENC_OUTCOME_INVALID);
+    assert(g.encounter.active && g.credits==1u);
+    g.credits=1000u;bribe=st_game_encounter_bribe(&g);
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_BRIBE)==ST_ENC_OUTCOME_BRIBED);
-    assert(!g.encounter.active && !g.credits && g.police_score==0);
+    assert(!g.encounter.active && g.credits==1000u-bribe && g.police_score==0);
     assert(g.cargo[ST_GOOD_BLASTERS]==2u && g.cargo[ST_GOOD_CRYSTALS]==1u);
+    prepare_contact(ST_ENC_POLICE,12u);
+    g.encounter.session.hostile=1u;st_game_set_police_score(&g,-10);g.credits=100000UL;
+    assert(st_game_encounter_options(&g,actions,&selected)==4u && actions[2]==ST_ENC_ACTION_YIELD && actions[3]==ST_ENC_ACTION_BRIBE);
+    st_game_set_police_score(&g,-70);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_YIELD)==ST_ENC_OUTCOME_INVALID);
+    st_game_set_police_score(&g,-10);
+    net=st_game_ship_tradein(&g)+(int32_t)g.credits;
+    fine=(1UL+((uint32_t)net/10UL)/500UL)*500UL;
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_YIELD)==ST_ENC_OUTCOME_ARRESTED);
+    assert(g.days==30u && g.police_score==-5 && !g.encounter.active && g.credits==100000UL-fine);
 }
 static void test_pirate_surrender(void){
     prepare_contact(ST_ENC_PIRATE,0u);
