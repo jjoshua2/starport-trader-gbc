@@ -60,6 +60,7 @@ typedef struct {
     /* Keep the v5/v6 prefix at the same ABI alignment for migration. */
     STShipServices services;
     STCampaign campaign;
+    uint8_t news_paid; /* Newspaper purchased during this port visit. */
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u

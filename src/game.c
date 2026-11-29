@@ -249,6 +249,7 @@ uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
     if(!wormhole)g->fuel-=dist;
     g->galaxy.systems[g->current].countdown=(uint8_t)(3u+g->difficulty);
     ++g->days;
+    g->news_paid=0u;
     if((g->police_score>0 && g->police_score<INT16_MAX && g->days%3u==0u) ||
        (g->police_score< -5 && (g->difficulty<=2u || g->days%g->difficulty==0u)))
         ++g->police_score;
