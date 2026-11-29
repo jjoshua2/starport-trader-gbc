@@ -297,6 +297,26 @@ def check_boss_quests(build_rom, planner, out):
     print("PASS: monster and Dragonfly controller combat, reward and cold resume")
 
 
+def check_scarab(build_rom, planner, out):
+    with TemporaryDirectory(prefix="starport-scarab-") as temp:
+        rom = fixture(build_rom, planner, temp, "scarab-reward")
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_event(emulator, "SCARAB DESTROYED")
+        press(emulator, "a", settle=1200)
+        press(emulator, "b")
+        press(emulator, "a")
+        assert "UPGRADE HULL" in screen_lines(emulator)
+        press(emulator, "a", settle=1200)
+        assert "Event completed" in screen_lines(emulator)
+        emulator.stop()
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_hub_option(emulator, "SHIPYARD")
+        assert any(row.startswith("Hull 150/150") for row in screen_lines(emulator)), screen_lines(emulator)
+        emulator.screen.image.save(out / "campaign-scarab-hull.png")
+        emulator.stop()
+
 def main(build_rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -378,6 +398,7 @@ def main(build_rom, planner):
     check_cargo_quests(build_rom, planner, out)
     check_wild(build_rom, planner, out)
     check_lottery(build_rom, planner)
+    check_scarab(build_rom, planner, out)
     check_boss_quests(build_rom, planner, out)
     print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")
 

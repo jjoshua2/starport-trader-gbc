@@ -10,6 +10,7 @@
 #define ST_NEWS_MONSTER 13u
 #define ST_NEWS_DRAGONFLY 14u
 #define ST_NEWS_BOSS_WIN 15u
+#define ST_NEWS_SCARAB 16u
 typedef struct {
     uint8_t world,kind,prefix;
 } STNewsStory;

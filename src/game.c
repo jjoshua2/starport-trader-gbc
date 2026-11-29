@@ -157,6 +157,7 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
     st_cargo_quests_init(g);
     st_campaign_lottery_init(g);
     st_boss_init(g);
+    st_scarab_init(g);
     return 1;
 }
 uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
@@ -295,6 +296,6 @@ uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {
     g->current=destination;
     st_advance_worlds(&g->galaxy,g->difficulty);
     st_game_quotes(g);
-    st_game_begin_encounter_route(g);
+    st_game_begin_encounter_route_via(g,wormhole);
     return ST_TRADE_OK;
 }

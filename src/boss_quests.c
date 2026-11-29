@@ -52,6 +52,57 @@ void st_boss_init(STGame *g) ST_GAME_BANKED {
     g->monster_offer=place(g,&seed);
     g->dragonfly_offer=place(g,&seed);
 }
+/* The Palm placement loop used AND for independent exclusion rules.
+ * Reserve an actually unused wormhole destination or omit the quest,
+ * as the original intended when all six are occupied. Existing events,
+ * including imported lottery and boss offers, never move. */
+static uint8_t scarab_occupied(const STGame *g,uint8_t w){
+    return occupied(g,w) || w==g->monster_offer || w==g->dragonfly_offer;
+}
+void st_scarab_init(STGame *g) ST_GAME_BANKED {
+    uint32_t seed=0x7f4a7c15UL;
+    uint8_t i,w,start;
+    g->scarab_offer=g->scarab_exit=ST_EVENT_NO_LOCATION;
+    g->scarab_status=0u;
+    for(i=0u;i<ST_SYSTEMS;i++)
+        seed=(seed^g->galaxy.systems[i].x^((uint32_t)g->galaxy.systems[i].y<<8))*16777619UL;
+    start=(uint8_t)(seed%ST_WORMHOLES);
+    for(i=0u;i<ST_WORMHOLES;i++){
+        w=g->galaxy.wormholes[(uint8_t)((start+i)%ST_WORMHOLES)];
+        if(w<ST_SYSTEMS && w!=g->current && !scarab_occupied(g,w)){
+            g->scarab_exit=w;break;
+        }
+    }
+    if(g->scarab_exit==ST_EVENT_NO_LOCATION)return;
+    start=(uint8_t)((seed>>8)%ST_SYSTEMS);
+    for(i=0u;i<ST_SYSTEMS;i++){
+        w=(uint8_t)(((uint16_t)start+i)%ST_SYSTEMS);
+        if(w!=g->current && w!=g->scarab_exit && !scarab_occupied(g,w)){
+            g->scarab_offer=w;return;
+        }
+    }
+    g->scarab_exit=ST_EVENT_NO_LOCATION;
+}
+uint8_t st_scarab_valid(const STGame *g) ST_GAME_BANKED {
+    uint8_t i,w=g->scarab_exit,offer=g->scarab_offer;
+    if(g->scarab_status>ST_SCARAB_SPENT)return 0u;
+    if(w==ST_EVENT_NO_LOCATION)return !g->scarab_status && offer==ST_EVENT_NO_LOCATION &&
+        !(g->encounter.active && g->encounter.kind==ST_ENC_SCARAB);
+    if(w>=ST_SYSTEMS || scarab_occupied(g,w))return 0u;
+    for(i=0u;i<ST_WORMHOLES;i++)if(g->galaxy.wormholes[i]==w)break;
+    if(i==ST_WORMHOLES)return 0u;
+    if(g->scarab_status){
+        if(offer!=ST_EVENT_NO_LOCATION)return 0u;
+    }else if(offer>=ST_SYSTEMS || offer==w || scarab_occupied(g,offer))return 0u;
+    if(g->encounter.active && g->encounter.kind==ST_ENC_SCARAB)
+        return g->scarab_status==ST_SCARAB_HUNT && g->current==w &&
+            g->encounter.session.opponent.kind==ST_ENC_SCARAB &&
+            g->encounter.session.opponent.ship.ship_type==ST_BOSS_SCARAB_SHIP;
+    return 1u;
+}
+void st_scarab_ship_replaced(STGame *g) ST_GAME_BANKED {
+    if(g->scarab_status==ST_SCARAB_UPGRADED)g->scarab_status=ST_SCARAB_SPENT;
+}
 uint8_t st_boss_valid(const STGame *g) ST_GAME_BANKED {
     uint16_t hull=st_boss_monster_hull(g);
     uint8_t m=g->monster_offer,d=g->dragonfly_offer;
@@ -80,7 +131,8 @@ uint8_t st_boss_dragonfly_target(uint8_t status) ST_GAME_BANKED {
 }
 uint8_t st_boss_open_quests(const STGame *g) ST_GAME_BANKED {
     return (uint8_t)((g->monster_status==1u)+
-        ((g->dragonfly_status>=1u && g->dragonfly_status<=4u) || g->dragonfly_status==6u));
+        ((g->dragonfly_status>=1u && g->dragonfly_status<=4u) || g->dragonfly_status==6u)+
+        (g->scarab_status==ST_SCARAB_HUNT));
 }
 uint8_t st_boss_event(const STGame *g) ST_GAME_BANKED {
     uint8_t d=g->dragonfly_status;
@@ -89,6 +141,12 @@ uint8_t st_boss_event(const STGame *g) ST_GAME_BANKED {
     if(d>=1u && d<=3u && g->current==st_boss_dragonfly_target(d))return ST_EVENT_DRAGONFLY_CLUE;
     if(g->current==ST_BOSS_ZALKON && d==5u)return ST_EVENT_DRAGONFLY_REWARD;
     if(g->current==ST_BOSS_ZALKON && d==6u)return ST_EVENT_LIGHTNING_SHIELD;
+    if(g->current==g->scarab_exit){
+        if(g->scarab_status==ST_SCARAB_KILLED)return ST_EVENT_SCARAB_DESTROYED;
+        if(g->scarab_status==ST_SCARAB_REWARD)return ST_EVENT_HULL_UPGRADE;
+    }
+    if(g->current==g->scarab_offer && !g->scarab_status && g->reputation>=40u &&
+       st_campaign_open_quests(g)<=3u)return ST_EVENT_SCARAB_OFFER;
     if(g->current==g->monster_offer && !g->monster_status && st_campaign_open_quests(g)<=3u)return ST_EVENT_MONSTER_OFFER;
     if(g->current==g->dragonfly_offer && !d && g->police_score>=-5 && st_campaign_open_quests(g)<=3u)return ST_EVENT_DRAGONFLY_OFFER;
     return ST_EVENT_NONE;
@@ -97,6 +155,9 @@ uint8_t st_boss_accept(STGame *g,uint8_t event) ST_GAME_BANKED {
     uint8_t i;
     if(st_boss_event(g)!=event)return ST_TRADE_UNAVAILABLE;
     switch(event){
+        case ST_EVENT_SCARAB_OFFER:g->scarab_offer=ST_EVENT_NO_LOCATION;g->scarab_status=ST_SCARAB_HUNT;break;
+        case ST_EVENT_SCARAB_DESTROYED:g->scarab_status=ST_SCARAB_REWARD;break;
+        case ST_EVENT_HULL_UPGRADE:g->scarab_status=ST_SCARAB_UPGRADED;g->hull+=ST_SCARAB_HULL_BONUS;break;
         case ST_EVENT_MONSTER_OFFER:g->monster_offer=ST_EVENT_NO_LOCATION;g->monster_status=1u;break;
         case ST_EVENT_MONSTER_REWARD:
             g->credits=g->credits>ST_MAX_CREDITS-15000UL?ST_MAX_CREDITS:g->credits+15000UL;
@@ -128,17 +189,18 @@ static uint8_t adapt(uint8_t skill,uint8_t d){
     if(d==4u && skill>1u)return skill-1u;
     return skill;
 }
-void st_boss_start(STGame *g,const STEncounterShip *player) ST_GAME_BANKED {
+void st_boss_start(STGame *g,const STEncounterShip *player,uint8_t kind) ST_GAME_BANKED {
     STEncounterState *e=&g->encounter;
     STEncounterSession *s=&e->session;
     STOpponent *opp=&s->opponent;
-    uint8_t kind=st_boss_due(g),d=g->difficulty,i;
+    uint8_t d=g->difficulty,i;
     if(!kind)return;
     memset(s,0,sizeof(*s));
     s->player=*player;s->difficulty=d;s->police_record=g->police_score;
     s->phase=ST_ENC_ACTIVE;
     e->kind=opp->kind=kind;e->active=1u;
-    opp->ship.ship_type=kind==ST_ENC_MONSTER?ST_BOSS_MONSTER_SHIP:ST_BOSS_DRAGONFLY_SHIP;
+    opp->ship.ship_type=kind==ST_ENC_MONSTER?ST_BOSS_MONSTER_SHIP:
+        kind==ST_ENC_SCARAB?ST_BOSS_SCARAB_SHIP:ST_BOSS_DRAGONFLY_SHIP;
     opp->ship.ship_size=st_shiptypes[opp->ship.ship_type].size;
     opp->ship.max_hull=st_shiptypes[opp->ship.ship_type].hull_strength;
     opp->ship.hull=kind==ST_ENC_MONSTER?st_boss_monster_hull(g):opp->ship.max_hull;
@@ -150,6 +212,10 @@ void st_boss_start(STGame *g,const STEncounterShip *player) ST_GAME_BANKED {
         opp->ship.pilot=opp->ship.fighter=adapt((uint8_t)(8u+d),d);
         opp->ship.engineer=adapt((uint8_t)(1u+d),d);
         for(i=0u;i<ST_SLOTS;i++)opp->ship.weapon[i]=2;
+    }else if(kind==ST_ENC_SCARAB){
+        opp->ship.pilot=adapt((uint8_t)(5u+d),d);
+        opp->ship.fighter=opp->ship.engineer=adapt((uint8_t)(6u+d),d);
+        opp->ship.weapon[0]=opp->ship.weapon[1]=2;
     }else{
         opp->ship.pilot=adapt((uint8_t)(4u+d),d);
         opp->ship.fighter=opp->ship.engineer=adapt((uint8_t)(6u+d+ST_GADGET_SKILL_BONUS),d);
@@ -163,4 +229,5 @@ void st_boss_won(STGame *g,uint8_t kind) ST_GAME_BANKED {
     if(kind==ST_ENC_MONSTER && g->monster_status==1u){
         g->monster_status=2u;st_boss_set_monster_hull(g,0u);
     }else if(kind==ST_ENC_DRAGONFLY && g->dragonfly_status==4u)g->dragonfly_status=5u;
+    else if(kind==ST_ENC_SCARAB && g->scarab_status==ST_SCARAB_HUNT)g->scarab_status=ST_SCARAB_KILLED;
 }
