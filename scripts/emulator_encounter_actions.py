@@ -823,11 +823,11 @@ def fixture_matrix(build_rom, planner):
                     do_inspect(emulator)
                     expected = (1000, 0)
                 elif case == "bribe":
-                    assert do_bribe(emulator) == 130
-                    expected = (870, 1)
+                    assert do_bribe(emulator) == 600
+                    expected = (400, 1)
                 elif case == "bribe-poor":
                     rows = select_option(emulator, "OFFER BRIBE", notice="Action unavailable")
-                    assert "Action unavailable" in rows and "Cost: 130 cr" in rows, rows
+                    assert "Action unavailable" in rows and "Cost: 500 cr" in rows, rows
                     # An unaffordable bribe must leave the contraband intact.
                     rows = select_option(emulator, "ALLOW INSPECTION", notice="Cargo seized / fine")
                     assert "Cargo seized / fine" in rows, rows

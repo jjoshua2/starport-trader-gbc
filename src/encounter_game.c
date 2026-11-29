@@ -63,53 +63,64 @@ static uint8_t restricted(const STPolitics *p,uint8_t good){
     return (good==ST_GOOD_BLASTERS && !p->blasters_ok) ||
            (good==ST_GOOD_CRYSTALS && !p->crystals_ok);
 }
-static uint32_t inspection_fine(const STGame *g){
-    const STPolitics *p=current_politics(g);
-    uint32_t fine=0u;
-    if(restricted(p,ST_GOOD_BLASTERS))
-        fine+=(uint32_t)g->cargo[ST_GOOD_BLASTERS]*st_goods[ST_GOOD_BLASTERS].orbit_min;
-    if(restricted(p,ST_GOOD_CRYSTALS))
-        fine+=(uint32_t)g->cargo[ST_GOOD_CRYSTALS]*st_goods[ST_GOOD_CRYSTALS].orbit_min;
-    return fine*(10u+p->reaction_illegal*5u)/100u;
+/* Palm Encounter.c: controlled goods are illegal aboard ship during
+ * inspection even when the destination permits them in its local market. */
+static uint8_t contraband(const STGame *g){
+    return g->cargo[ST_GOOD_BLASTERS] || g->cargo[ST_GOOD_CRYSTALS];
+}
+static uint32_t current_worth_nonnegative(const STGame *g){
+    int32_t net=st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt+
+        (g->campaign.moon_bought?500000L:0L);
+    return net>0?(uint32_t)net:0UL;
+}
+static void charge_or_owe(STGame *g,uint32_t charge){
+    if(g->credits>=charge)g->credits-=charge;
+    else{
+        uint32_t shortage=charge-g->credits;
+        g->debt=shortage>ST_MAX_CREDITS-g->debt?ST_MAX_CREDITS:g->debt+shortage;
+        g->credits=0u;
+    }
 }
 uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED {
-    uint32_t fine,quote;
+    uint32_t quote;
     const STPolitics *p;
     if(!g || g->game_over || !g->encounter.active || g->encounter.kind!=ST_ENC_POLICE ||
-       g->encounter.session.hostile)return 0u;
+       g->encounter.session.phase!=ST_ENC_ACTIVE || g->encounter.session.opponent_fleeing)return 0u;
     p=current_politics(g);
     if(!p->bribe)return 0u;
-    if(g->wild.status==1u || st_reactor_active(g)){
-        int32_t net=(st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt+(g->campaign.moon_bought?500000L:0L));
-        quote=net>0 ? (uint32_t)net/((10UL+5UL*(4u-g->difficulty))*p->bribe) : 0UL;
-        quote=((quote+99UL)/100UL)*100UL;
-        quote*=g->difficulty<=2u ? 2u : 3u;
-        if(quote<100UL)quote=100UL;
-        if(quote>10000UL)quote=10000UL;
-        return (uint16_t)quote;
-    }
-    fine=inspection_fine(g);
-    if(!fine)return 0u;
-    quote=40u+fine/(2u+p->bribe);
-    return quote>UINT16_MAX ? UINT16_MAX : (uint16_t)quote;
+    /* Don't present a pointless bribe to a clean, non-hostile pilot. */
+    if(!g->encounter.session.hostile && !contraband(g) && g->wild.status!=1u && !st_reactor_active(g))return 0u;
+    quote=current_worth_nonnegative(g)/((10UL+5UL*(4u-g->difficulty))*p->bribe);
+    quote=((quote+99UL)/100UL)*100UL;
+    if(g->wild.status==1u || st_reactor_active(g))quote*=g->difficulty<=2u?2u:3u;
+    if(quote<100UL)quote=100UL;
+    if(quote>10000UL)quote=10000UL;
+    return (uint16_t)quote;
 }
 static uint8_t inspect(STGame *g){
-    const STPolitics *p=current_politics(g);
-    uint32_t fine=inspection_fine(g);
-    uint8_t i;
-    if(g->wild.status==1u || (g->cargo_quests.reactor>1u && st_reactor_active(g))){
+    uint32_t fine;
+    uint8_t seized=contraband(g);
+    if(seized){
+        /* Confiscate before assessing CurrentWorth(), exactly as Palm does. */
+        g->cargo[ST_GOOD_BLASTERS]=g->cargo[ST_GOOD_CRYSTALS]=0u;
+        g->cost_basis[ST_GOOD_BLASTERS]=g->cost_basis[ST_GOOD_CRYSTALS]=0u;
+        g->marie_pending=0u;
+        fine=current_worth_nonnegative(g)/((6UL-g->difficulty)*10UL);
+        fine=((fine+49UL)/50UL)*50UL;
+        if(fine<100UL)fine=100UL;
+        if(fine>10000UL)fine=10000UL;
+        charge_or_owe(g,fine);
+        if(g->police_score>INT16_MIN)st_game_set_police_score(g,(int16_t)(g->police_score-1));
+    }else if(g->wild.status!=1u && g->police_score<INT16_MAX){
+        st_game_set_police_score(g,(int16_t)(g->police_score+1));
+    }
+    if(g->wild.status==1u){
         st_campaign_wild_arrest(g);return ST_ENC_OUTCOME_ARRESTED;
     }
-    if(!fine)return ST_ENC_OUTCOME_CLEARED;
-    for(i=0;i<ST_GOODS;i++){
-        if(!restricted(p,i))continue;
-        g->cargo[i]=0u;
-        g->cost_basis[i]=0u;
-    }
-    g->credits=fine>g->credits ? 0u : g->credits-fine;
-    st_game_set_police_score(g,g->police_score<INT16_MIN+8+(int16_t)p->reaction_illegal ? INT16_MIN :
-                            (int16_t)(g->police_score-8-(int16_t)p->reaction_illegal));
-    return ST_ENC_OUTCOME_SEIZED;
+    /* A normal inspection confiscates the reactor; actual surrender to
+     * a hostile patrol follows the separate prison path. */
+    if(st_reactor_active(g)){g->cargo_quests.reactor=0u;seized=1u;}
+    return seized?ST_ENC_OUTCOME_SEIZED:ST_ENC_OUTCOME_CLEARED;
 }
 static uint16_t opponent_free_bays(const STOpponent *ship){
     uint16_t used=0u,bays=st_shiptypes[ship->ship.ship_type].cargo_bays;
@@ -425,12 +436,7 @@ static uint8_t surrender_to_pirate(STGame *g){
     uint8_t i,outcome=ST_ENC_OUTCOME_SURRENDERED;
     if(!total){
         amount=st_game_encounter_blackmail(g);
-        if(g->credits>=amount)g->credits-=amount;
-        else{
-            uint32_t shortage=(uint32_t)amount-g->credits;
-            g->debt=shortage>ST_MAX_CREDITS-g->debt?ST_MAX_CREDITS:g->debt+shortage;
-            g->credits=0u;
-        }
+        charge_or_owe(g,amount);
         /* Wild only transfers during cargo plunder in the Palm source. */
         outcome=ST_ENC_OUTCOME_BLACKMAIL;
     }else{
@@ -480,25 +486,29 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
         (void)st_game_encounter_next(g);
         return ST_ENC_OUTCOME_BOARDED;
     }
+    if(e->kind==ST_ENC_POLICE && action==ST_ENC_ACTION_BRIBE){
+        quote=st_game_encounter_bribe(g);
+        if(!quote || g->credits<quote)return ST_ENC_OUTCOME_INVALID;
+        g->credits-=quote;
+        (void)st_game_encounter_next(g);
+        return ST_ENC_OUTCOME_BRIBED;
+    }
     if(e->kind==ST_ENC_POLICE && !e->session.hostile){
         if(action==ST_ENC_ACTION_INSPECT || action==ST_ENC_ACTION_IGNORE){
             result=inspect(g);
-            (void)st_game_encounter_next(g);
+            if(result!=ST_ENC_OUTCOME_ARRESTED)(void)st_game_encounter_next(g);
             if(action==ST_ENC_ACTION_IGNORE && result==ST_ENC_OUTCOME_CLEARED)
                 return ST_ENC_OUTCOME_ADVANCED;
             return result;
         }
-        if(action==ST_ENC_ACTION_BRIBE){
-            quote=st_game_encounter_bribe(g);
-            if(!quote || g->credits<quote)return ST_ENC_OUTCOME_INVALID;
-            g->credits-=quote;
-            (void)st_game_encounter_next(g);
-            return ST_ENC_OUTCOME_BRIBED;
+        if(action==ST_ENC_ACTION_FLEE && (contraband(g) || g->wild.status==1u || st_reactor_active(g))){
+            e->session.hostile=1u;
+            e->session.police_record=g->police_score>=-10?-10:
+                g->police_score<INT16_MIN+3?INT16_MIN:(int16_t)(g->police_score-3);
         }
-        if(action==ST_ENC_ACTION_FLEE && (inspection_fine(g) || g->wild.status==1u || st_reactor_active(g)))e->session.hostile=1u;
     }
     if(action==ST_ENC_ACTION_YIELD){
-        if(e->kind!=ST_ENC_POLICE || (g->wild.status!=1u && !st_reactor_active(g)))return ST_ENC_OUTCOME_INVALID;
+        if(e->kind!=ST_ENC_POLICE || !e->session.hostile || e->session.opponent_fleeing || g->police_score<=-70)return ST_ENC_OUTCOME_INVALID;
         st_campaign_wild_arrest(g);return ST_ENC_OUTCOME_ARRESTED;
     }
     if(action==ST_ENC_ACTION_GIVE_ARTIFACT){
@@ -572,7 +582,12 @@ uint8_t st_game_encounter_options(const STGame *g,uint8_t actions[4],uint8_t *se
             return 3u;
         }
         if(e->kind==ST_ENC_MANTIS && g->campaign.artifact){actions[2]=ST_ENC_ACTION_GIVE_ARTIFACT;return 3u;}
-        if(e->kind==ST_ENC_POLICE && (g->wild.status==1u || st_reactor_active(g))){actions[2]=ST_ENC_ACTION_YIELD;return 3u;}
+        if(e->kind==ST_ENC_POLICE){
+            uint8_t n=2u;
+            if(!e->session.opponent_fleeing && g->police_score> -70)actions[n++]=ST_ENC_ACTION_YIELD;
+            if(st_game_encounter_bribe(g))actions[n++]=ST_ENC_ACTION_BRIBE;
+            return n;
+        }
         if(st_game_encounter_can_surrender(g)){
             actions[2]=ST_ENC_ACTION_SURRENDER;
             return 3u;

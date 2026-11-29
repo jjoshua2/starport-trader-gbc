@@ -57,7 +57,10 @@ void st_enc_session_step_reactor(STEncounterSession *s,uint8_t action,STEncounte
          * reduces record even before one side is destroyed.
          */
         s->provoked=1;
-        if(s->opponent.kind==ST_ENC_POLICE)s->police_record-=3;
+        if(s->opponent.kind==ST_ENC_POLICE){
+            if(s->police_record> -10)s->police_record=-10;
+            s->police_record=s->police_record<INT16_MIN+3?INT16_MIN:(int16_t)(s->police_record-3);
+        }
         else if(s->opponent.kind==ST_ENC_TRADER){
             if(s->police_record>=0)s->police_record=-5;
             s->police_record-=2;

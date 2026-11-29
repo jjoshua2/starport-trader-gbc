@@ -175,14 +175,15 @@ int main(void){
     assert(st_save_load_slots(&loaded,ram) && loaded.wild.status==2u);
     assert(!memcmp(&g.wild,&loaded.wild,sizeof(g.wild)) && st_cargo_quests_valid(&loaded));
 
-    /* Illegal reactor inspection uses the original arrest, with no Wild surcharge. */
+    /* Hostile police surrender uses the original arrest, with no Wild surcharge. */
     start();pickup_reactor();g.cargo_quests.reactor=2u;
     g.wild.status=2u;g.wild.location=ST_EVENT_NO_LOCATION;
     g.wild.zeethibal[0]=0x8au;g.wild.zeethibal[1]=0x55u;
     g.encounter.active=1u;g.encounter.kind=ST_ENC_POLICE;
     g.encounter.session.hostile=0u;g.encounter.ticks_left=0u;
+    g.encounter.session.hostile=1u;
     credits=g.credits;worth=st_game_ship_tradein(&g)+(int32_t)credits;
-    assert(st_game_encounter_action(&g,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_ARRESTED);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_YIELD)==ST_ENC_OUTCOME_ARRESTED);
     assert(g.credits==credits-(1UL+((uint32_t)worth*6UL/100UL)/500UL)*500UL);
     assert(!st_reactor_active(&g) && !g.encounter.active && g.days==30u && g.police_score==-5);
     assert(g.wild.status==2u && st_campaign_wild_valid(&g));
