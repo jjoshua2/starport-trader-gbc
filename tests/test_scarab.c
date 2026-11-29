@@ -122,7 +122,7 @@ int main(void){
     assert(st_campaign_event(&g)==ST_EVENT_NONE && st_scarab_valid(&g));
     credits=g.credits;
     assert(st_game_repair(&g,65535u)==ST_TRADE_OK && g.hull==150u);
-    assert(g.credits==credits-40u);
+    assert(g.credits==credits-20UL*st_shiptypes[g.ship_type].repair_cost);
     memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
     assert(st_save_load_slots(&loaded,ram) && loaded.hull==150u && st_game_hull_max(&loaded)==150u);
     /* A normal encounter must use the upgraded cap, not the base hull. */
