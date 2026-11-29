@@ -92,6 +92,7 @@ typedef struct {
     STCargoQuests cargo_quests;
     /* One bit per commodity recovers the ambiguous inverse of floor(0.9*p). */
     uint16_t criminal_quote_bits;
+    uint8_t lottery_location; /* Original starting-port reward; 255 = absent/claimed. */
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u

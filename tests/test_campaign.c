@@ -23,11 +23,51 @@ static void go(unsigned index){
     assert(g.campaign.locations[index]<ST_SYSTEMS);
     g.current=g.campaign.locations[index];
 }
+static void test_lottery(void){
+    uint8_t d,world;
+    uint32_t seed,rng;
+    for(d=0u;d<ST_DIFFICULTIES;d++){
+        uint8_t offered=0u;
+        for(seed=1u;seed<=32u;seed++){
+            assert(st_game_new(&g,seed,d));
+            assert(g.credits==1000UL && st_campaign_valid(&g));
+            if(g.lottery_location==ST_EVENT_NO_LOCATION){
+                assert(st_campaign_event(&g)!=ST_EVENT_LOTTERY);continue;
+            }
+            assert(d<2u && g.lottery_location==g.current);
+            assert(st_campaign_event(&g)==ST_EVENT_LOTTERY);
+            offered=1u;
+            world=g.current; rng=g.galaxy.rng_state;
+            g.current=(uint8_t)((world+1u)%ST_SYSTEMS);
+            assert(st_campaign_event(&g)!=ST_EVENT_LOTTERY);
+            g.current=world;
+            memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+            assert(st_save_load_slots(&restored,ram));
+            assert(st_campaign_event(&restored)==ST_EVENT_LOTTERY);
+            assert(st_campaign_accept(&restored)==ST_TRADE_OK);
+            assert(restored.credits==2000UL && restored.galaxy.rng_state==rng);
+            assert(restored.lottery_location==ST_EVENT_NO_LOCATION);
+            assert(st_campaign_accept(&restored)==ST_TRADE_UNAVAILABLE);
+            st_save_store_slots(ram,&restored);
+            assert(st_save_load_slots(&g,ram) && g.credits==2000UL);
+            assert(st_campaign_event(&g)!=ST_EVENT_LOTTERY);
+            ram[ST_SAVE_LOTTERY_OFFSET+1u]^=1u;
+            assert(st_save_load_slots(&g,ram) && g.credits==1000UL);
+            assert(st_campaign_event(&g)==ST_EVENT_LOTTERY);
+            g.credits=ST_MAX_CREDITS-1u;
+            assert(st_campaign_accept(&g)==ST_TRADE_OK && g.credits==ST_MAX_CREDITS);
+            break;
+        }
+        assert(offered==(d<2u));
+    }
+}
 int main(void){
     uint32_t seed,old_credits;
     int32_t worth;
     unsigned i;
     STHighScores scores,loaded;
+    test_lottery();
+    memset(ram,0,sizeof(ram));
     for(seed=1;seed<=32;seed++){
         assert(st_game_new(&g,seed,2u));
         assert(st_campaign_valid(&g));

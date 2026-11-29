@@ -47,6 +47,7 @@ static void downgrade(uint8_t version){
     check=crc(check,ram+ST_SAVE_MERC_OFFSET,ST_SAVE_MERC_BYTES);
     if(version>=ST_SAVE_WILD_VERSION)check=crc(check,ram+ST_SAVE_WILD_OFFSET,ST_SAVE_WILD_BYTES);
     if(version>=ST_SAVE_CARGO_QUEST_VERSION)check=crc(check,ram+ST_SAVE_CARGO_QUEST_OFFSET,ST_SAVE_CARGO_QUEST_BYTES);
+    if(version>=ST_SAVE_QUOTE_BITS_VERSION)check=crc(check,ram+ST_SAVE_QUOTE_BITS_OFFSET,ST_SAVE_QUOTE_BITS_BYTES);
     ram[14]=(uint8_t)check;ram[15]=(uint8_t)(check>>8);
 }
 static void test_quote_save(void){
@@ -66,6 +67,12 @@ static void test_quote_save(void){
     st_save_store_slots(ram,&loaded);
     ram[ST_SAVE_QUOTE_BITS_OFFSET+ST_SAVE_QUOTE_BITS_BYTES]^=1u;
     assert(st_save_load_slots(&loaded,ram) && loaded.criminal_quote_bits==1u);
+    /* v14 includes quote bits but not the starting-port prize. */
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+    downgrade(ST_SAVE_QUOTE_BITS_VERSION);
+    ram[ST_SAVE_LOTTERY_OFFSET]=g.current;
+    assert(st_save_load_slots(&loaded,ram));
+    assert(loaded.criminal_quote_bits==1u && loaded.lottery_location==ST_EVENT_NO_LOCATION);
     /* Legacy v13 saved only the discounted quote. Its original ambiguity
      * cannot be recovered; select the lower compatible price, no reroll. */
     memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);

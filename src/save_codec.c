@@ -101,10 +101,11 @@ static uint16_t profile_checksum(const volatile uint8_t *ram,uint8_t index,uint1
         src=ram+ST_SAVE_CARGO_QUEST_OFFSET+index*ST_SAVE_CARGO_QUEST_BYTES;
         for(i=0u;i<ST_SAVE_CARGO_QUEST_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
-    if(version>=ST_SAVE_VERSION){
+    if(version>=ST_SAVE_QUOTE_BITS_VERSION){
         src=ram+ST_SAVE_QUOTE_BITS_OFFSET+index*ST_SAVE_QUOTE_BITS_BYTES;
         for(i=0u;i<ST_SAVE_QUOTE_BITS_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
+    if(version>=ST_SAVE_VERSION)crc=crc_byte(crc,ram[ST_SAVE_LOTTERY_OFFSET+index]);
     return crc;
 }
 static uint8_t profile_slot_valid(const volatile uint8_t *ram,uint8_t index,uint32_t *seq){
@@ -187,8 +188,10 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
     }else st_cargo_quests_init(g);
     /* Older saves lack the ambiguity bits. Zero chooses the lower
      * compatible clean quote; keep their cached quotes until repricing. */
-    if(version>=ST_SAVE_VERSION)
+    if(version>=ST_SAVE_QUOTE_BITS_VERSION)
         g->criminal_quote_bits=read16(ram,ST_SAVE_QUOTE_BITS_OFFSET+index*ST_SAVE_QUOTE_BITS_BYTES);
+    /* An imported career is not a new commander. Never create a second prize. */
+    g->lottery_location=version>=ST_SAVE_VERSION ? ram[ST_SAVE_LOTTERY_OFFSET+index] : ST_EVENT_NO_LOCATION;
     if(g->criminal_quote_bits>>ST_GOODS)return 0;
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
@@ -298,6 +301,7 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     for(i=0u;i<ST_SAVE_CARGO_QUEST_BYTES;i++)
         ram[ST_SAVE_CARGO_QUEST_OFFSET+next*ST_SAVE_CARGO_QUEST_BYTES+i]=((const uint8_t*)&g->cargo_quests)[i];
     write16(ram,ST_SAVE_QUOTE_BITS_OFFSET+next*ST_SAVE_QUOTE_BITS_BYTES,g->criminal_quote_bits);
+    ram[ST_SAVE_LOTTERY_OFFSET+next]=g->lottery_location;
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_CORE_BYTES);
     write32(slot,8u,last+1u);

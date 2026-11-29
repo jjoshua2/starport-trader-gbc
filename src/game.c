@@ -154,6 +154,7 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
     st_campaign_init(g);
     st_mercenary_init(g);
     st_cargo_quests_init(g);
+    st_campaign_lottery_init(g);
     return 1;
 }
 uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {

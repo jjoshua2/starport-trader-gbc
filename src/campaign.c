@@ -233,8 +233,17 @@ void st_campaign_init(STGame *g) ST_GAME_BANKED {
     st_campaign_expand(g);
     st_campaign_wild_init(g);
 }
+/* Traveler.c: award only below Normal, at a starting world without a
+ * special event. The port reserves fixed quest destinations up front and
+ * its random event placement already excludes the starting world. */
+void st_campaign_lottery_init(STGame *g) ST_GAME_BANKED {
+    g->lottery_location=g->difficulty<2u && !fixed_world(g->current) ?
+        g->current : ST_EVENT_NO_LOCATION;
+}
 uint8_t st_campaign_valid(const STGame *g) ST_GAME_BANKED {
     uint8_t i,j,w;
+    if(g->lottery_location!=ST_EVENT_NO_LOCATION &&
+       (g->lottery_location>=ST_SYSTEMS || fixed_world(g->lottery_location)))return 0u;
     if(g->campaign.moon_bought>1u || g->campaign.medicine>2u || g->campaign.artifact>1u)
         return 0u;
     for(i=0;i<ST_CAMPAIGN_LOCATIONS;i++){
@@ -294,6 +303,7 @@ uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED {
         if(i==ST_INVASION_FAILED)return ST_EVENT_INVASION_FAILED;
         if(i==ST_INVASION_REWARD)return ST_EVENT_COMPACTOR;
     }
+    if(g->current==g->lottery_location && g->difficulty<2u)return ST_EVENT_LOTTERY;
     if(g->current==g->campaign_extra.jarek_location && !g->campaign_extra.jarek && g->police_score>=-5 && st_campaign_open_quests(g)<=3u)
         return ST_EVENT_JAREK_PICKUP;
     if(g->current==g->campaign_extra.invasion_location && !g->campaign_extra.invasion && st_campaign_open_quests(g)<=3u)
@@ -326,6 +336,13 @@ static void increase_skill(STGame *g){
 uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
     uint8_t event=st_campaign_event(g),i,good,slot=ST_SLOTS;
     uint32_t price=0u,services;
+    if(event==ST_EVENT_LOTTERY){
+        /* Global.c: LOTTERYWINNER has a price of -1000. No wager or RNG. */
+        if(g->credits>ST_MAX_CREDITS-ST_EVENT_LOTTERY_REWARD)g->credits=ST_MAX_CREDITS;
+        else g->credits+=ST_EVENT_LOTTERY_REWARD;
+        g->lottery_location=ST_EVENT_NO_LOCATION;
+        return ST_TRADE_OK;
+    }
     if(event>=ST_EVENT_REACTOR_PICKUP)return st_cargo_quest_accept(g,event);
     switch(event){
         case ST_EVENT_WILD_PICKUP:

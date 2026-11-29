@@ -93,6 +93,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.galaxy.systems[game.current].market.tech=7u;
         st_game_quotes(&game);
         if(st_game_purchase_ship(&game,4u)!=ST_TRADE_OK)return 1;
+    } else if (!strcmp(type, "--campaign-lottery")) {
+        uint32_t seed;
+        for(seed=1;seed<=128u;seed++){
+            if(st_game_new(&game,seed,1u) && st_campaign_event(&game)==ST_EVENT_LOTTERY)break;
+        }
+        if(seed>128u)return 0;
     } else if (!strcmp(type, "--campaign-moon")) {
         if (!moon_fixture(&game)) {
             fputs("Could not generate reachable moon fixture\n", stderr);

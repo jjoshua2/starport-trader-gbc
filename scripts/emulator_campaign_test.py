@@ -188,6 +188,34 @@ def check_cargo_quests(build_rom, planner, out):
         emulator.stop()
 
 
+def check_lottery(build_rom, planner):
+    with TemporaryDirectory(prefix="starport-lottery-") as temp:
+        rom = fixture(build_rom, planner, temp, "lottery")
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        assert "Credits: 1000" in screen_lines(emulator)
+        open_event(emulator, "LOTTERY WINNER")
+        assert "Reward: 1000 cr" in screen_lines(emulator)
+        press(emulator, "b")  # Cancel does not claim the prize.
+        press(emulator, "b")
+        assert "Credits: 1000" in screen_lines(emulator)
+        open_event(emulator, "LOTTERY WINNER")
+        press(emulator, "a", settle=1200)
+        assert "Event completed" in screen_lines(emulator)
+        press(emulator, "a")  # Repeated A must not pay again.
+        press(emulator, "b")
+        press(emulator, "b")
+        assert "Credits: 2000" in screen_lines(emulator)
+        emulator.stop()
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        assert "Credits: 2000" in screen_lines(emulator)
+        press(emulator, "select")
+        press(emulator, "a")
+        assert "LOTTERY WINNER" not in screen_lines(emulator)
+        emulator.stop()
+
+
 def main(build_rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -268,6 +296,7 @@ def main(build_rom, planner):
     check_passenger_and_invasion(build_rom, planner, out)
     check_cargo_quests(build_rom, planner, out)
     check_wild(build_rom, planner, out)
+    check_lottery(build_rom, planner)
     print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")
 
 
