@@ -78,10 +78,12 @@ void st_game_quotes(STGame *g) ST_GAME_BANKED {
     g->criminal_quote_bits=0u;
     for(i=0;i<ST_GOODS;i++){
         int32_t raw=st_standard_price(i,market),price;
+        uint16_t plus,minus;
         if(raw<=0){g->buy_price[i]=0;g->sell_price[i]=0;continue;}
-        price=st_price_after_event(i,market,
-              st_random(&g->galaxy,(uint16_t)st_goods[i].variance),
-              st_random(&g->galaxy,(uint16_t)st_goods[i].variance));
+        /* Same draw assignment as the existing GCC/GBDK ROM. */
+        minus=st_random(&g->galaxy,(uint16_t)st_goods[i].variance);
+        plus=st_random(&g->galaxy,(uint16_t)st_goods[i].variance);
+        price=st_price_after_event(i,market,plus,minus);
         /* Port of original RecalculateBuyPrices: sellers receive the raw
          * quote (minus the criminal penalty), while purchasing costs
          * 1..12% more depending on the trader skill and production tech.

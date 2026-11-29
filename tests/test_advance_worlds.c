@@ -2,13 +2,8 @@
  * ShuffleStatus + ChangeQuantities): status shuffle, countdown expiry
  * restock, stock drift bounds, and the 3+difficulty countdown clamp.
  *
- * NOTE on exactness: restock/drift values are NOT asserted exactly.
- * init_stock() and the drift both pass st_random() results as function
- * arguments, and C leaves argument evaluation order unspecified, so the
- * exact draw assignment varies by compiler (gcc evaluates the restock
- * arguments right-to-left here). The test therefore pins everything
- * that is order-independent: countdowns, clamps, disallowed goods,
- * drift/restock bounds, status values, and determinism. */
+ * The shadow RNG now checks the exact order of stock draws, including
+ * the previously unspecified function argument evaluation order. */
 #include "galaxy.h"
 #include <assert.h>
 #include <stdio.h>
@@ -114,6 +109,25 @@ static void test_synthetic(uint8_t difficulty){
         }
     }
     assert(restocked);
+    /* Replay the explicit restock and drift draws against the shadow RNG. */
+    for(j=0;j<ST_GOODS;j++)if(allowed_good(0,j)){
+        uint8_t minus=(uint8_t)st_random(&rng,10u);
+        uint8_t plus=(uint8_t)st_random(&rng,10u);
+        uint8_t qty=(uint8_t)st_random(&rng,5u);
+        assert(g.systems[0].stock[j]==(uint16_t)st_initial_stock(
+            j,g.systems[0].market,difficulty,g.systems[0].market.size,qty,plus,minus));
+    }
+    for(j=0;j<ST_GOODS;j++)if(allowed_good(1,j)){
+        int16_t plus=(int16_t)st_random(&rng,5u),minus;
+        minus=(int16_t)st_random(&rng,5u);
+        assert(g.systems[1].stock[j]==20+plus-minus);
+    }
+    for(j=0;j<ST_GOODS;j++)if(allowed_good(4,j)){
+        int16_t plus=(int16_t)st_random(&rng,5u),minus;
+        minus=(int16_t)st_random(&rng,5u);
+        assert(g.systems[4].stock[j]==50+plus-minus);
+    }
+    assert(g.rng_state==rng.rng_state);
     /* Drift: countdown drops by exactly 1, each allowed stock moves at
      * most rand(5)-rand(5) = +/-4, disallowed goods are zeroed. */
     assert(g.systems[1].countdown==1u);

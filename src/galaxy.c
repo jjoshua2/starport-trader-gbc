@@ -197,10 +197,14 @@ static void init_stock(STGalaxy *g, uint8_t index, uint8_t difficulty) {
         }else{
             /* Fix Palm's commodity-index/system-index mix-up: restock
              * using this world's size, not an unrelated planet's size. */
+            /* Preserve the existing GCC/GBDK draw order explicitly.
+             * C does not specify function argument evaluation order. */
+            uint8_t drift_minus=(uint8_t)st_random(g,10);
+            uint8_t drift_plus=(uint8_t)st_random(g,10);
+            uint8_t quantity=(uint8_t)st_random(g,5);
             s->stock[good]=(uint16_t)st_initial_stock(
               good,s->market,difficulty,s->market.size,
-              (uint8_t)st_random(g,5),(uint8_t)st_random(g,10),
-              (uint8_t)st_random(g,10));
+              quantity,drift_plus,drift_minus);
         }
     }
 }
@@ -343,10 +347,11 @@ void st_advance_worlds(STGalaxy *g, uint8_t difficulty){
             init_stock(g,i,difficulty);
         } else {
             for(j=0;j<ST_GOODS;j++){
-                int16_t newqty;
+                int16_t newqty,plus,minus;
                 if(!allowed(g,i,j)){s->stock[j]=0;continue;}
-                newqty=(int16_t)s->stock[j]+
-                    (int16_t)st_random(g,5)-(int16_t)st_random(g,5);
+                plus=(int16_t)st_random(g,5);
+                minus=(int16_t)st_random(g,5);
+                newqty=(int16_t)s->stock[j]+plus-minus;
                 s->stock[j]=(uint16_t)(newqty<0?0:newqty);
             }
         }

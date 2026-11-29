@@ -130,16 +130,17 @@ void st_enc_session_step_reactor(STEncounterSession *s,uint8_t action,STEncounte
         else if(s->opponent.kind==ST_ENC_POLICE)s->police_record-=6;
     }else if(!s->player.hull)s->phase=ST_ENC_LOST;
     else if(action==ST_ENC_ACTION_FLEE){
-        if(difficulty==0 || st_enc_player_escapes(
-            difficulty,s->player.pilot,s->opponent.ship.pilot,
-            roll(rng,7u),
-            roll(rng,s->opponent.ship.pilot ? s->opponent.ship.pilot : 1u)))
-            s->phase=ST_ENC_ESCAPED;
+        if(difficulty==0)s->phase=ST_ENC_ESCAPED;
+        else{
+            uint16_t enemy=roll(rng,s->opponent.ship.pilot ? s->opponent.ship.pilot : 1u);
+            uint16_t player=roll(rng,7u);
+            if(st_enc_player_escapes(difficulty,s->player.pilot,s->opponent.ship.pilot,player,enemy))
+                s->phase=ST_ENC_ESCAPED;
+        }
     }else if(s->opponent_fleeing){
-        if(st_enc_opponent_escapes(
-            s->player.pilot,s->opponent.ship.pilot,
-            roll(rng,s->player.pilot ? s->player.pilot : 1u),
-            roll(rng,(uint16_t)(7u+s->opponent.ship.pilot/3u))))
+        uint16_t enemy=roll(rng,(uint16_t)(7u+s->opponent.ship.pilot/3u));
+        uint16_t player=roll(rng,s->player.pilot ? s->player.pilot : 1u);
+        if(st_enc_opponent_escapes(s->player.pilot,s->opponent.ship.pilot,player,enemy))
             s->phase=ST_ENC_OPPONENT_ESCAPED;
     }
 
