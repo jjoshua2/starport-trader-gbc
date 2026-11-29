@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include "galaxy_render.h"
 #include "map_projection.h"
+#include "experiment.h"
 #define TILE_STAR_FAR 208u
 #define TILE_STAR_REACHABLE 209u
 #define TILE_STAR_TARGET 210u
@@ -87,10 +88,10 @@ static void draw_route(const STSystem *from,const STSystem *to){
     }
 }
 
-void st_draw_galaxy_map(const STGame *g,uint8_t selected) ST_RENDER_BANKED {
+void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_RENDER_BANKED {
     const STSystem *home=&g->galaxy.systems[g->current];
     uint8_t i,routes=0;
-    uint8_t valid=st_map_is_reachable(g,selected);
+    uint8_t valid=jump ? selected<ST_SYSTEMS && selected!=g->current : st_map_is_reachable(g,selected);
     set_bkg_data(TILE_STAR_FAR,4u,map_tiles);
     set_bkg_data(TILE_ROUTE_HORIZONTAL,8u,chart_tiles);
     gotoxy(0,2);printf("GALAXY NAVIGATOR");
@@ -116,7 +117,9 @@ void st_draw_galaxy_map(const STGame *g,uint8_t selected) ST_RENDER_BANKED {
         if(i!=selected)mark(&g->galaxy.systems[i],TILE_STAR_REACHABLE);
     }
     mark(home,TILE_STAR_HOME);
-    gotoxy(0,13);printf("Routes:%u  F:%u/%u",(unsigned)routes,
+    gotoxy(0,13);
+    if(g->experiment_status==ST_EX_READY)printf(jump?"SEL: NORMAL WARP":"SEL: SINGULARITY");
+    else printf("Routes:%u  F:%u/%u",(unsigned)routes,
                         (unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
     if(valid){
         const STSystem *dest=&g->galaxy.systems[selected];
@@ -126,17 +129,51 @@ void st_draw_galaxy_map(const STGame *g,uint8_t selected) ST_RENDER_BANKED {
         mark(dest,overlap ? TILE_STAR_BOTH : (wormhole ? TILE_STAR_WORMHOLE : TILE_STAR_TARGET));
         gotoxy(0,14);printf("%s",st_system_names[selected]);
         gotoxy(0,15);
-        if(wormhole)printf("Wormhole: %u cr",(unsigned)(25u*st_game_fuel_cost(g)));
+        if(jump)printf("Free single-use jump");
+        else if(wormhole)printf("Wormhole: %u cr",(unsigned)(25u*st_game_fuel_cost(g)));
         else{
             uint8_t fuel_cost=st_travel_distance(home,dest);
             printf("Fuel:%u  Left:%u",(unsigned)fuel_cost,(unsigned)(g->fuel-fuel_cost));
         }
-        gotoxy(0,16);printf("A: WARP  B: BACK");
+        gotoxy(0,16);printf(jump?"A: JUMP  B: BACK":"A: WARP  B: BACK");
         gotoxy(0,17);printf("UP/DN: NEXT PLANET");
     }else{
         gotoxy(0,14);printf("NO ROUTES IN RANGE");
         gotoxy(0,17);printf("B: BACK");
     }
+}
+
+void st_draw_galaxy_map(const STGame *g,uint8_t selected) ST_RENDER_BANKED {
+    st_draw_galaxy_map_mode(g,selected,0u);
+}
+static void amount(uint32_t n){
+    uint32_t div=100000000UL;
+    while(div>1UL && n<div)div/=10UL;
+    while(div){putchar((char)('0'+n/div));n%=div;div/=10UL;}
+}
+void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t error) ST_RENDER_BANKED {
+    const STSystem *world=&g->galaxy.systems[target];
+    uint32_t services=st_game_next_service_cost(g);
+    uint8_t wormhole=st_is_wormhole_route(&g->galaxy,g->current,target);
+    uint8_t dist=st_travel_distance(&g->galaxy.systems[g->current],world);
+    gotoxy(0,3);printf("Target: %s",st_system_names[target]);
+    gotoxy(0,5);printf("World %u / 120",(unsigned)(target+1u));
+    gotoxy(0,6);printf("Tech %u  Govt %u",(unsigned)world->market.tech,
+                        (unsigned)world->market.politics);
+    gotoxy(0,7);printf("%s",st_politics[world->market.politics].name);
+    gotoxy(0,9);printf("Distance: %u",(unsigned)dist);
+    gotoxy(0,10);printf("Fuel: %u/%u",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
+    if(jump){gotoxy(0,11);printf("No fuel or time cost");}
+    else if(wormhole){gotoxy(0,11);printf("Wormhole: %u cr",(unsigned)(25u*st_game_fuel_cost(g)));}
+    else {gotoxy(0,11);printf("Fuel cost: %u",(unsigned)dist);}
+    if(services){gotoxy(0,12);printf(jump?"Reserve: ":"Crew/cover: ");amount(services);}
+    gotoxy(0,13);
+    if(error==ST_TRAVEL_DEBT_LIMIT)printf("DEBT LIMIT: NO WARP");
+    else if(error==ST_TRAVEL_NO_FUNDS)printf("CANT PAY TRIP COSTS");
+    else if(error==ST_TRAVEL_WILD_UNARMED)printf("WILD NEEDS BEAM");
+    else if(error!=ST_TRADE_OK)printf("TRAVEL UNAVAILABLE");
+    gotoxy(0,14);printf(jump?"Use singularity?":"Confirm voyage?");
+    gotoxy(0,16);printf(jump?"A: JUMP B: BACK":"A: WARP B: BACK");
 }
 
 static void draw_gauge(uint8_t row,uint16_t value,uint16_t capacity){

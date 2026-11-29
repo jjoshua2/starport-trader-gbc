@@ -23,7 +23,7 @@ From the title, START starts a new galaxy. A continues a live career or opens th
 
 Open **SHIPYARD** from the spaceport. D-pad UP/DOWN chooses fuel, repairs, ships and equipment. A enters and B backs out. Purchases of ships or equipment require confirmation. The shipyard offers 10 ships from the 15-model catalog. Local technology limits what the shipyard sells. Trade-in pricing includes ordinary installed equipment and cargo cost basis. Specialty gear already installed stays with you when the new ship has compatible slots. The Crew menu appears for careers with a contract from the expanded preview. Its wages and skill effects carry forward until dismissal.
 
-**Save compatibility.** SRAM v17 stores the campaign, career, rankings, crew and insurance in redundant CRC-checked slots. It loads v5–v16 cartridge saves and upgrades them on the next write. If an older save has excess fuel after a compactor sale, the loader clamps fuel to the installed tank capacity.
+**Save compatibility.** SRAM v18 stores the campaign, career, rankings, crew and insurance in redundant CRC-checked slots. It loads v5–v17 cartridge saves and upgrades them on the next write. If an older save has excess fuel after a compactor sale, the loader clamps fuel to the installed tank capacity.
 
 ## Hybrid graphics and sound
 
@@ -68,3 +68,5 @@ After defeating an enemy with recoverable cargo, choose JETTISON CARGO, select a
 The original Space Monster mission at Acamar and Dragonfly investigation through Baratas, Melina, Regulas and Zalkon are playable. Defeat the monster for 15,000 credits; defeat the Dragonfly and claim its Lightning Shield with a free shield slot. The current generic encounter sprite is temporary.
 
 The Scarab mission appears for experienced commanders, and its stolen ship attacks when emerging from a reserved wormhole. Only Pulse and Morgan's lasers can damage it. Destroy it and claim a +50 hull-strength upgrade for your current ship; selling or losing the hull removes the upgrade.
+
+Dr. Fehler's experiment offers a one-use Portable Singularity if stopped at Daled before the deadline. In the Galaxy Map, SELECT toggles singularity mode when available; UP/DOWN select any other world, A confirms the free jump and B cancels. Failure causes temporary space-time disruptions.

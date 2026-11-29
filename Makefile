@@ -61,7 +61,8 @@ TEST_BINARIES := \
 	build/test_cargo_quests \
 	build/test_quote_refresh \
 	build/test_boss_quests \
-	build/test_scarab
+	build/test_scarab \
+	build/test_experiment
 
 TEST_HEADERS := $(wildcard src/*.h)
 TEST_OBJDIR := build/obj
@@ -173,6 +174,8 @@ build/test_cargo_quests: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_cargo_ques
 build/test_boss_quests: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_boss_quests.o
 	$(CC) $(CFLAGS) $^ -o $@
 build/test_scarab: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_scarab.o
+	$(CC) $(CFLAGS) $^ -o $@
+build/test_experiment: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_experiment.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_quote_refresh: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quote_refresh.o

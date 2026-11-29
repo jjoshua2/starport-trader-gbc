@@ -11,6 +11,7 @@
 #include "cargo_quests.h"
 #include "boss_quests.h"
 #include "campaign.h"
+#include "experiment.h"
 
 /* Original Rand() returns UInt16, so only the low SeedY word survives.
  * Keep this entirely independent of galaxy/trade randomness. */
@@ -56,6 +57,20 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
        kind==ST_EVENT_SCARAB_DESTROYED){
         prefix=kind==ST_EVENT_SCARAB_OFFER?0u:kind==ST_EVENT_SCARAB_DESTROYED?2u:1u;
         if(emit(&index,out,g->current,ST_NEWS_SCARAB,prefix))return 1u;
+        shown=1u;
+    }
+    if(kind==ST_EVENT_EXPERIMENT_STOP ||
+       kind==ST_EVENT_EXPERIMENT_FAILED || (g->experiment_news&ST_EX_NEWS_FAILURE)){
+        prefix=kind==ST_EVENT_EXPERIMENT_STOP?0u:1u;
+        if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,prefix))return 1u;
+        shown=1u;
+    }
+    if(g->experiment_news&ST_EX_NEWS_JUMP){
+        if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,2u))return 1u;
+        shown=1u;
+    }
+    if(g->experiment_news&ST_EX_NEWS_RIP){
+        if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,3u))return 1u;
         shown=1u;
     }
     kind=g->galaxy.systems[g->current].market.status;
