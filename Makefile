@@ -47,7 +47,8 @@ TEST_BINARIES := \
 	build/test_bank_rules \
 	build/test_encounter_rules \
 	build/test_encounter_session \
-	build/test_opponent
+	build/test_opponent \
+	build/test_advance_worlds
 
 TEST_HEADERS := $(wildcard src/*.h)
 TEST_OBJDIR := build/obj
@@ -76,6 +77,9 @@ build/test_original_market: $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/test
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_galaxy: $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/tests/test_galaxy.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_advance_worlds: $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/tests/test_advance_worlds.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_game: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_game.o
