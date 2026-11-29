@@ -141,7 +141,7 @@ def check_wreck_jettison(build_rom, planner, directory):
         open_hub_option(emulator, "MARKET")
         press(emulator, "right")
         rows = screen_lines(emulator)
-        assert int(rows[4].split()[-1]) == 2 and int(rows[7].split()[-1]) == 13, rows
+        assert int(rows[4].split()[-1]) == 2 and int(rows[5].split()[-1]) == 13, rows
     finally:
         emulator.stop(save=False)
     print("PASS: full-hold wreck jettison, cancel, salvage and cargo counts")
