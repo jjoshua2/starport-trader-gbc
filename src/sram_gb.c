@@ -34,3 +34,15 @@ void st_sram_save_profile(const STGame *g,const STHighScores *scores){
 void st_sram_save(const STGame *g){
     st_sram_save_profile(g,0);
 }
+uint8_t st_sram_load_preferences(void){
+    uint8_t flags;
+    ENABLE_RAM; SWITCH_RAM(0);
+    flags=st_save_load_preferences(ST_SRAM_BASE);
+    DISABLE_RAM;
+    return flags;
+}
+void st_sram_save_preferences(uint8_t flags){
+    ENABLE_RAM; SWITCH_RAM(0);
+    st_save_store_preferences(ST_SRAM_BASE,flags);
+    DISABLE_RAM;
+}

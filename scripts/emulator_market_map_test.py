@@ -10,6 +10,15 @@ from tempfile import TemporaryDirectory
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines
 
 
+def press_cancel_chord(emulator):
+    emulator.button_press("a")
+    emulator.button_press("b")
+    emulator.tick(2)
+    emulator.button_release("a")
+    emulator.button_release("b")
+    emulator.tick(520)
+
+
 def check_market(emulator, out):
     open_hub_option(emulator, "MARKET")
     rows = screen_lines(emulator)
@@ -29,6 +38,14 @@ def check_market(emulator, out):
     quantity = screen_lines(emulator)
     quote = re.match(r"Price: (\d+)", quantity[5])
     assert quote is not None and int(quote[1]) == price, quantity
+    press_cancel_chord(emulator)
+    assert screen_lines(emulator) == rows, "Cancel chord committed a purchase"
+    press_cancel_chord(emulator)
+    assert screen_lines(emulator)[0] == "STARPORT TRADER" and "> MARKET" in screen_lines(emulator), (
+        "Cancel chord opened market checkout"
+    )
+    open_hub_option(emulator, "MARKET")
+    press(emulator, "a")
     press(emulator, "a", settle=520)
     assert int(screen_lines(emulator)[4].split()[-1]) == stock - 1, "Buy did not update market stock"
     press(emulator, "right")
@@ -61,6 +78,10 @@ def check_map(emulator, out):
     emulator.screen.image.save(out / "navigator-route-instrument.png")
     press(emulator, "a")
     assert f"Fuel cost: {cost}" in screen_lines(emulator), "Navigator differs from warp fuel cost"
+    press_cancel_chord(emulator)
+    assert screen_lines(emulator) == rows, "Cancel chord launched a voyage"
+    press_cancel_chord(emulator)
+    assert "> GALAXY MAP" in screen_lines(emulator), "Cancel chord opened warp confirmation"
 
 
 def check_unquoted_sale(build_rom, planner, directory):
@@ -90,6 +111,9 @@ def check_unquoted_sale(build_rom, planner, directory):
         assert price > 0 and owned == 1, rows
         press(emulator, "a")
         assert screen_lines(emulator)[3] == "Sell: Water"
+        press_cancel_chord(emulator)
+        assert screen_lines(emulator) == rows, "Cancel chord committed a sale"
+        press(emulator, "a")
         press(emulator, "a", settle=520)
         rows = screen_lines(emulator)
         assert int(rows[2].split(":")[-1]) == credits + price, rows

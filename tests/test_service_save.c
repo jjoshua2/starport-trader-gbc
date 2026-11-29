@@ -1,4 +1,4 @@
-/* Ship operating costs, v6/v7 migration and interrupted profile writes. */
+/* Ship operating costs, v6-v8 migration and interrupted cartridge writes. */
 #include "campaign_rules.h"
 #include "career.h"
 #include "crew.h"
@@ -33,10 +33,32 @@ static void convert_slot_to_legacy(uint8_t index,uint8_t version){
     slot[12]=(uint8_t)crc;
     slot[13]=(uint8_t)(crc>>8);
     crc=reference_crc(0xffffu,ram+2u*ST_SAVE_SLOT_BYTES+index*ST_SAVE_SCORE_BYTES,ST_SAVE_SCORE_BYTES);
-    if(version==ST_SAVE_SERVICES_VERSION)
+    if(version>=ST_SAVE_SERVICES_VERSION)
         crc=reference_crc(crc,ram+ST_SAVE_SERVICES_OFFSET+index*ST_SAVE_SERVICE_BYTES,ST_SAVE_SERVICE_BYTES);
+    if(version>=ST_SAVE_CAMPAIGN_VERSION)
+        crc=reference_crc(crc,ram+ST_SAVE_CAMPAIGNS_OFFSET+index*ST_SAVE_CAMPAIGN_BYTES,ST_SAVE_CAMPAIGN_BYTES);
     slot[14]=(uint8_t)crc;
     slot[15]=(uint8_t)(crc>>8);
+}
+
+static void test_preferences(void){
+    uint16_t i;
+    memset(ram,0xff,sizeof(ram));
+    assert(st_save_load_preferences(ram)==0u);
+    assert(!st_save_has_slots(ram));
+    st_save_store_preferences(ram,ST_PREF_NO_MUSIC);
+    st_save_store_preferences(ram,ST_PREF_REDUCED_MOTION|ST_PREF_MUTE);
+    assert(st_save_load_preferences(ram)==(ST_PREF_REDUCED_MOTION|ST_PREF_MUTE));
+    ram[ST_SAVE_PREFERENCES_OFFSET+ST_SAVE_PREFERENCES_BYTES+3u]^=1u;
+    assert(st_save_load_preferences(ram)==ST_PREF_NO_MUSIC);
+    for(i=0u;i<260u;i++){
+        uint8_t flags=(i%2u) ? ST_PREF_MUTE : 0u;
+        st_save_store_preferences(ram,flags);
+        assert(st_save_load_preferences(ram)==flags);
+    }
+    st_save_store_slots(ram,&game);
+    assert(st_save_load_slots(&restored,ram));
+    assert(st_save_load_preferences(ram)==ST_PREF_MUTE);
 }
 
 static uint8_t reachable_world(void){
@@ -91,6 +113,7 @@ int main(void){
     assert(game.services.fees_paid==prior_fees+charges && game.services.no_claim==1u);
 
     game.campaign.phases[ST_CAMPAIGN_SURVEY]=ST_CAMPAIGN_ACTIVE;
+    game.campaign.phases[ST_CAMPAIGN_BASE_CONTRACTS]=ST_CAMPAIGN_ACTIVE;
     game.tracked_system=(uint8_t)(game.campaign.home+1u);
     game.beacon_arrival=1u;
     st_save_store_slots(ram,&game);
@@ -102,10 +125,20 @@ int main(void){
     assert(memcmp(&restored.campaign,&game.campaign,sizeof(game.campaign))==0);
     assert(restored.tracked_system==game.tracked_system && restored.beacon_arrival==1u);
 
-    /* Damaging only the v8 extension invalidates the full slot. */
+    /* Either extension checksum participates in the same commit. */
     ram[ST_SAVE_CAMPAIGNS_OFFSET+ST_SAVE_CAMPAIGN_BYTES]^=1u;
     assert(st_save_load_slots(&restored,ram) && restored.credits==1000u);
     ram[ST_SAVE_CAMPAIGNS_OFFSET+ST_SAVE_CAMPAIGN_BYTES]^=1u;
+
+    ram[ST_SAVE_EXPANSIONS_OFFSET+ST_SAVE_EXPANSION_BYTES]^=1u;
+    assert(st_save_load_slots(&restored,ram) && restored.credits==1000u);
+    ram[ST_SAVE_EXPANSIONS_OFFSET+ST_SAVE_EXPANSION_BYTES]^=1u;
+
+    convert_slot_to_legacy(1u,ST_SAVE_CAMPAIGN_VERSION);
+    assert(st_save_load_slots(&restored,ram) && st_campaign_valid(&restored));
+    assert(restored.campaign.home==game.campaign.home && restored.campaign.phases[ST_CAMPAIGN_SURVEY]==ST_CAMPAIGN_ACTIVE);
+    assert(restored.campaign.phases[ST_CAMPAIGN_BASE_CONTRACTS]==ST_CAMPAIGN_OFFER);
+    assert(restored.tracked_system==game.tracked_system && restored.beacon_arrival==1u);
 
     convert_slot_to_legacy(1u,ST_SAVE_SERVICES_VERSION);
     assert(st_save_load_slots(&restored,ram) && st_campaign_valid(&restored));
@@ -116,6 +149,7 @@ int main(void){
     ram[ST_SAVE_SERVICES_OFFSET+ST_SAVE_SERVICE_BYTES]^=1u;
     assert(st_save_load_slots(&restored,ram) && restored.credits==1000u && !restored.services.escape_pod);
     assert(st_save_load_scores_slots(&rankings,ram) && rankings.entries[0].worth==prior.worth);
-    puts("PASS: v6/v7 migration, atomic warp fees, v8 campaign round-trip and torn profile recovery");
+    test_preferences();
+    puts("PASS: v6-v8 migration, v9 campaign rollback, and independent cartridge preferences");
     return 0;
 }

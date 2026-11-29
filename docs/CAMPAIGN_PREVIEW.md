@@ -4,15 +4,20 @@ This preview adds original contracts and port activity to the Starport Trader Ga
 
 ## Contracts and port news
 
-From the spaceport, press **SELECT** to open Port Report, then **A** for Services. Choose **Contracts** with the D-pad and **A**. The board lists each contract's current stage and next port. Accept at the starting port and travel to the listed destination. Check in at the board for a survey, or respond to the orbital contact for a courier or corsair contract. If you passed or fled the contact, you can reopen it from the board at the destination. Return to the starting port to collect the reward.
+From the spaceport, press **SELECT** to open Port Report, then **A** for Services. Choose **Contracts** with the D-pad and **A**. **UP/DOWN** moves across both board pages. The selected contract shows its objective, progress, next stop and reward. **SELECT** plots that stop on the Galaxy Map. Check the displayed fuel range before departure. **B** returns to the same contract.
 
-| Contract | Assignment | Equipment reward |
+Accept at the starting port and travel to the listed destination. Check in at the board for a survey, or respond to the orbital contact for a courier or corsair contract. If you passed or fled the contact, you can reopen it from the board at the destination. Return to the starting port to collect the reward.
+
+| Contract | Assignment | Reward |
 | --- | --- | --- |
 | Relay Survey | Log a relay survey at a nearby port | Fuel Compactor |
 | Cold Courier | Recover a flight recorder from a distress contact | Lightning Shield |
 | Rust Corsair | Challenge a corsair at its patrol site | Special laser |
+| Glasswater Convoy | Deliver four Water at each of two stops | 550 credits |
+| Echo Relay Array | Check in at three linked relay ports | 400 credits |
+| Lantern Dispatch | Launch an evacuation within five voyages, then deliver the evacuees | 650 credits |
 
-Make room in a compatible equipment slot before claiming a reward. The board keeps completed assignments visible. Select **News** under Services for local conditions and contract developments.
+Make room in a compatible equipment slot before claiming a gear reward. The board keeps completed assignments visible. If a Lantern dispatch expires, return to the starting port to retry it. Select **News** under Services for local conditions and contract developments. **LEFT/RIGHT** changes editions.
 
 ## Ship and port services
 
@@ -23,6 +28,6 @@ Make room in a compatible equipment slot before claiming a reward. The board kee
 
 ## Cartridge saves
 
-The campaign preview writes SRAM v8 and reads v5 through v7. Back up the cartridge SRAM before you try the preview. Update a copy of a career if you plan to load the same career again in the main alpha.
+The campaign preview writes SRAM v9 and reads v5 through v8. Mute, music and reduced-motion settings save on the cartridge even before you start a career. Back up the cartridge SRAM before updating if you want to return to an older build with the same career.
 
 The GBC hardware verification procedure is in [Chromatic cartridge verification](CHROMATIC_TEST.md).

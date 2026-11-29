@@ -249,6 +249,7 @@ static uint8_t travel(STGame *g,uint8_t destination,uint8_t beacon){
     if(beacon)g->tracked_system=0u;
     g->galaxy.systems[g->current].countdown=(uint8_t)(3u+g->difficulty);
     ++g->days;
+    st_campaign_tick(g);
     if((g->police_score>0 && g->police_score<INT16_MAX && g->days%3u==0u) ||
        (g->police_score< -5 && (g->difficulty<=2u || g->days%g->difficulty==0u)))
         ++g->police_score;

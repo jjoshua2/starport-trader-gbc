@@ -27,12 +27,13 @@
 #define SPACE RGB(2,4,10)
 
 enum { CINE_NONE, CINE_TITLE, CINE_ARRIVAL, CINE_CONTACT };
-enum { PAL_PLAYER, PAL_RAIDER, PAL_PATROL, PAL_HAULER, PAL_PLASMA };
+enum { PAL_PLAYER, PAL_RAIDER, PAL_PATROL, PAL_HAULER, PAL_PLASMA, PAL_CONTACT, PAL_BEACON };
 
 static uint8_t scene;
 static uint8_t frame;
 static uint8_t mural_rows;
 static uint8_t fire_beam;
+static uint8_t contact_beacon;
 static uint8_t reduced_motion;
 
 static const palette_color_t mural_palettes[6][4] = {
@@ -54,6 +55,15 @@ static const palette_color_t object_palettes[5][4] = {
     {SPACE, RGB(6,10,22), RGB(10,19,29), RGB(20,29,31)},
     {SPACE, RGB(12,9,6), RGB(24,17,8), RGB(31,28,16)},
     {SPACE, RGB(18,8,13), RGB(31,16,9), RGB(31,29,16)},
+};
+static const palette_color_t courier_palette[4] = {
+    SPACE, RGB(5,11,16), RGB(10,20,20), RGB(23,29,27)
+};
+static const palette_color_t corsair_palette[4] = {
+    SPACE, RGB(16,8,7), RGB(26,14,8), RGB(31,24,10)
+};
+static const palette_color_t beacon_palette[4] = {
+    SPACE, RGB(18,12,4), RGB(28,22,6), RGB(31,31,18)
 };
 
 static void paint_mural(uint8_t rows, const uint8_t *tiles, const uint8_t *attrs,
@@ -105,9 +115,13 @@ static void draw_freighter(uint8_t x, uint8_t y) {
 }
 
 static void draw_contact(void) {
-    uint8_t approach = frame < 16u ? (16u - frame) / 2u : 0u;
+    uint8_t approach = !contact_beacon && frame < 16u ? (16u - frame) / 2u : 0u;
     move_ship(FIRST_SHIP, 88, 41);
     move_ship(SECOND_SHIP, 128u + approach, 41);
+    if (contact_beacon) {
+        set_sprite_tile(EXHAUST_SPRITE, EXHAUST_TILE + ((frame >> 3u) & 1u));
+        move_sprite(EXHAUST_SPRITE, 153, 55);
+    }
     if (fire_beam && frame < 8u) {
         move_sprite(BEAM_SPRITE, 120, 61);
         move_sprite(BEAM_SPRITE + 1u, 128, 61);
@@ -151,10 +165,11 @@ void st_cinematic_arrival(uint8_t world, uint8_t player_ship) __banked {
 
 void st_cinematic_contact(uint8_t kind, uint8_t fire, uint8_t player_ship) __banked {
     uint8_t tile = HAULER_TILES, palette = PAL_HAULER;
-    frame = fire && !reduced_motion ? 0u : 16u;
+    contact_beacon = kind == ST_ENC_DISTRESS;
+    frame = (fire || contact_beacon) && !reduced_motion ? 0u : 16u;
     scene = CINE_CONTACT;
     fire_beam = fire;
-    if (kind == ST_ENC_PIRATE || kind == ST_ENC_CORSAIR) {
+    if (kind == ST_ENC_PIRATE) {
         tile = RAIDER_TILES;
         palette = PAL_RAIDER;
     } else if (kind == ST_ENC_POLICE) {
@@ -162,6 +177,19 @@ void st_cinematic_contact(uint8_t kind, uint8_t fire, uint8_t player_ship) __ban
         palette = PAL_PATROL;
     }
     prepare_objects();
+    if (contact_beacon || kind == ST_ENC_CORSAIR) {
+        /* These two contacts reuse the encounter freighter's tile indices. */
+        palette = PAL_CONTACT;
+        set_sprite_palette(PAL_CONTACT, 1, contact_beacon ? courier_palette : corsair_palette);
+        VBK_REG = VBK_ATTRIBUTES;
+        set_sprite_data(HAULER_TILES, SHIP_TILES, contact_beacon ? courier_patterns : corsair_patterns);
+        if (contact_beacon) set_sprite_data(EXHAUST_TILE, 2, transponder_patterns);
+        VBK_REG = VBK_TILES;
+        if (contact_beacon) {
+            set_sprite_palette(PAL_BEACON, 1, beacon_palette);
+            set_sprite_prop(EXHAUST_SPRITE, S_BANK | PAL_BEACON);
+        }
+    }
     st_upload_ship_sprite(player_ship, PLAYER_TILES, PAL_PLAYER);
     ship_tiles(FIRST_SHIP, PLAYER_TILES, PAL_PLAYER, 0);
     ship_tiles(SECOND_SHIP, tile, palette, 1);
@@ -175,7 +203,8 @@ void st_cinematic_contact(uint8_t kind, uint8_t fire, uint8_t player_ship) __ban
 
 void st_cinematic_tick(void) __banked {
     uint8_t drift;
-    if (reduced_motion || scene == CINE_NONE || (scene == CINE_CONTACT && frame >= 16u))
+    if (reduced_motion || scene == CINE_NONE ||
+        (scene == CINE_CONTACT && !contact_beacon && frame >= 16u))
         return;
     ++frame;
     if ((frame & 3u) != 0u) return;

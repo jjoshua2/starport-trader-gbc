@@ -44,6 +44,28 @@ def check_reduced_warp(emulator):
     raise AssertionError("Warp did not reach a new system with reduced motion")
 
 
+def check_saved_preferences(rom):
+    emulator = boot(rom)
+    try:
+        press(emulator, "right")
+        press(emulator, "a")
+        press(emulator, "select")
+        press(emulator, "b")
+        press(emulator, "b")
+    finally:
+        emulator.stop()
+
+    emulator = boot(rom)
+    try:
+        title = screen_lines(emulator)
+        assert "B: SOUND OFF" in title and "A: CONTINUE" not in title, title
+        press(emulator, "right")
+        rows = screen_lines(emulator)
+        assert "Reduced motion: ON" in rows and "SEL: MUSIC OFF" in rows, rows
+    finally:
+        emulator.stop(save=False)
+
+
 def main(build_rom):
     Path("build/smoke").mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="starport-port-") as temp:
@@ -66,7 +88,10 @@ def main(build_rom):
             check_reduced_warp(emulator)
         finally:
             emulator.stop(save=False)
-    print("PASS: Flight Controls, local Port Report, static title and skippable motion")
+        preferences_rom = Path(temp) / "preferences.gbc"
+        shutil.copyfile(build_rom, preferences_rom)
+        check_saved_preferences(preferences_rom)
+    print("PASS: Flight Controls, local Port Report, reduced motion and cartridge preferences")
 
 
 if __name__ == "__main__":

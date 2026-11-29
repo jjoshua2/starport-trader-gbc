@@ -60,7 +60,7 @@ static uint8_t beacon_feedback=ST_TRADE_NONE;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
 static uint8_t ship_menu=0,chosen_ship=2,gear_category=0,gear_item=0,gear_slot=0,ship_feedback=255;
 static uint8_t crew_role;
-static uint8_t service_selection,contract_selection,contract_feedback;
+static uint8_t service_selection,contract_selection,contract_feedback,news_edition,map_return;
 static uint8_t cargo_good,cargo_return_page;
 static const char *const menu_names[]={"MARKET","GALAXY MAP","SHIPYARD","BANK","CAREER"};
 static const uint8_t menu_pages[]={PAGE_MARKET,PAGE_MAP,PAGE_SHIP,PAGE_BANK,PAGE_CAREER};
@@ -187,16 +187,12 @@ static void header(void){
     gotoxy(0,0);printf("STARPORT TRADER");
     gotoxy(0,1);printf("%s",st_system_names[game.current]);
 }
-static uint8_t route_target(uint8_t from,uint8_t to){
-    (void)from;
-    return st_map_is_reachable(&game,to);
-}
 static void choose_target(uint8_t direction){
     uint8_t n=0,idx=target;
     while(n++ < ST_SYSTEMS) {
         if(direction)idx=(uint8_t)((idx+1u)%ST_SYSTEMS);
         else idx=(idx==0)?ST_SYSTEMS-1:idx-1;
-        if(route_target(game.current,idx)){target=idx;return;}
+        if(st_map_is_reachable(&game,idx)){target=idx;return;}
     }
 }
 /* Palette zero is reserved for console characters. */
@@ -345,7 +341,7 @@ static void draw(void){
     if(page==PAGE_PORT_REPORT){st_draw_port_report(&game);return;}
     if(page==PAGE_SERVICES){st_draw_services(service_selection);return;}
     if(page==PAGE_CONTRACTS){st_draw_contracts(&game,contract_selection,contract_feedback);return;}
-    if(page==PAGE_NEWS){st_draw_port_news(&game);return;}
+    if(page==PAGE_NEWS){st_draw_port_news(&game,news_edition);return;}
     if(page==PAGE_BEACON){st_draw_beacon(&game,beacon_feedback);return;}
     if(page==PAGE_HABITAT){st_draw_habitat(&game);return;}
     if(page==PAGE_ENCOUNTER){
@@ -635,10 +631,18 @@ static void request_new(void){
     page=PAGE_RESTART;
     draw();
 }
+static void save_preferences(void){
+    uint8_t flags=0u;
+    if(!st_audio_enabled())flags|=ST_PREF_MUTE;
+    if(!st_audio_music_enabled())flags|=ST_PREF_NO_MUSIC;
+    if(st_cinematic_reduced_motion())flags|=ST_PREF_REDUCED_MOTION;
+    st_sram_save_preferences(flags);
+}
 static void press(uint8_t key){
     uint8_t limit;
     if(page==PAGE_TITLE && (key & J_B)){
         st_audio_toggle();
+        save_preferences();
         draw();return;
     }
     if(key & J_B)st_audio_play(ST_AUDIO_CANCEL);
@@ -665,8 +669,8 @@ static void press(uint8_t key){
     }
     if(page==PAGE_FLIGHT_HELP){
         if(key & J_B){page=PAGE_TITLE;draw();}
-        else if(key & J_A){st_cinematic_toggle_motion();draw();}
-        else if(key & J_SELECT){st_audio_set_music(!st_audio_music_enabled());draw();}
+        else if(key & J_A){st_cinematic_toggle_motion();save_preferences();draw();}
+        else if(key & J_SELECT){st_audio_set_music(!st_audio_music_enabled());save_preferences();draw();}
         return;
     }
     if(page==PAGE_RESTART){
@@ -766,7 +770,7 @@ static void press(uint8_t key){
         if(key & J_DOWN)menu_item=(uint8_t)((menu_item+1u)%HUB_ITEMS);
         if(key & J_A){
             page=menu_pages[menu_item];
-            if(page==PAGE_MAP){target=game.current;choose_target(1);}
+            if(page==PAGE_MAP){map_return=PAGE_HUB;target=game.current;choose_target(1);}
             if(page==PAGE_BANK)bank_feedback=0u;
         }else if(key & J_SELECT)page=PAGE_PORT_REPORT;
     }else if(page==PAGE_PORT_REPORT){
@@ -779,7 +783,7 @@ static void press(uint8_t key){
         else if(key & J_A){
             if(service_selection==ST_SERVICE_CONTRACTS){
                 contract_selection=0u;contract_feedback=ST_TRADE_NONE;page=PAGE_CONTRACTS;
-            }else if(service_selection==ST_SERVICE_NEWS)page=PAGE_NEWS;
+            }else if(service_selection==ST_SERVICE_NEWS){news_edition=0u;page=PAGE_NEWS;}
             else if(service_selection==ST_SERVICE_CARGO)open_cargo_recycle(PAGE_SERVICES);
             else if(service_selection==ST_SERVICE_BEACON){beacon_feedback=ST_TRADE_NONE;page=PAGE_BEACON;}
         }
@@ -789,9 +793,14 @@ static void press(uint8_t key){
             if(key & J_UP)contract_selection=contract_selection ? contract_selection-1u : ST_CAMPAIGN_CONTRACTS-1u;
             else contract_selection=(uint8_t)((contract_selection+1u)%ST_CAMPAIGN_CONTRACTS);
             contract_feedback=ST_TRADE_NONE;
+        }else if(key & J_SELECT){
+            uint8_t destination=st_campaign_world(&game,contract_selection);
+            if(destination<ST_SYSTEMS && destination!=game.current){
+                target=destination;map_return=PAGE_CONTRACTS;page=PAGE_MAP;
+            }
         }else if(key & J_A){
             uint8_t contact=ST_ENC_NONE;
-            if(contract_selection!=ST_CAMPAIGN_SURVEY &&
+            if((contract_selection==ST_CAMPAIGN_COURIER || contract_selection==ST_CAMPAIGN_CORSAIR) &&
                game.campaign.phases[contract_selection]==ST_CAMPAIGN_ACTIVE &&
                st_campaign_world(&game,contract_selection)==game.current)
                 contact=st_campaign_orbital_contact(&game);
@@ -808,6 +817,8 @@ static void press(uint8_t key){
         }
     }else if(page==PAGE_NEWS){
         if(key & J_B)page=PAGE_SERVICES;
+        else if(key & J_LEFT)news_edition=news_edition ? news_edition-1u : ST_NEWS_PAGE_COUNT-1u;
+        else if(key & J_RIGHT)news_edition=(uint8_t)((news_edition+1u)%ST_NEWS_PAGE_COUNT);
     }else if(page==PAGE_BANK){
         if(key & J_B)page=PAGE_HUB;
         else if(key & J_RIGHT){coverage_feedback=ST_TRADE_NONE;page=PAGE_COVERAGE;}
@@ -830,21 +841,20 @@ static void press(uint8_t key){
         if(key & J_DOWN)good=(uint8_t)((good+1u)%ST_GOODS);
         if(key & (J_LEFT|J_RIGHT|J_SELECT))tab_sell^=1u;
         if(key & J_B)page=PAGE_HUB;
-        if(key & J_A){
+        else if(key & J_A){
            if(max_trade_quantity()>0){quantity=1;page=PAGE_TRADE;}
         }
     }else if(page==PAGE_TRADE){
         limit=max_trade_quantity();
         if(key & J_B)page=PAGE_MARKET;
-        if(key & J_A){
+        else if(key & J_A){
            if(limit && quantity>0){
               if(tab_sell)st_game_sell(&game,good,quantity);
               else st_game_buy(&game,good,quantity);
               st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
            }
            page=PAGE_MARKET;
-        }
-        adjust_quantity(key,limit);
+        }else adjust_quantity(key,limit);
     }else if(page==PAGE_CARGO_RECYCLE){
         if(key & J_B)page=cargo_return_page;
         else if(key & J_A){
@@ -860,15 +870,15 @@ static void press(uint8_t key){
             page=PAGE_CARGO_RECYCLE;
         }else adjust_quantity(key,max_recycle_quantity());
     }else if(page==PAGE_MAP){
-        if(key & J_UP)choose_target(0);
-        if(key & J_DOWN)choose_target(1);
-        if(key & J_B)page=PAGE_HUB;
-        if((key & J_A) && route_target(game.current,target)){
+        if(key & J_B)page=map_return;
+        else if(key & J_UP)choose_target(0);
+        else if(key & J_DOWN)choose_target(1);
+        else if((key & J_A) && st_map_is_reachable(&game,target)){
             warp_error=ST_TRADE_OK;page=PAGE_WARP;
         }
     }else if(page==PAGE_WARP){
         if(key & J_B)page=PAGE_MAP;
-        if(key & J_A){
+        else if(key & J_A){
             uint8_t rc=st_game_travel(&game,target);
             if(rc==ST_TRADE_OK)finish_warp();
             else if(rc==ST_TRAVEL_DEBT_LIMIT || rc==ST_TRAVEL_NO_FUNDS){warp_error=rc;page=PAGE_WARP;}
@@ -967,8 +977,12 @@ static void press(uint8_t key){
     draw();
 }
 void st_main_loop(void) ST_MAIN_BANKED {
+    uint8_t flags=st_sram_load_preferences();
     DISPLAY_ON;
     st_audio_init();
+    if(flags&ST_PREF_MUTE)st_audio_set_enabled(0u);
+    if(flags&ST_PREF_NO_MUSIC)st_audio_set_music(0u);
+    if(flags&ST_PREF_REDUCED_MOTION)st_cinematic_toggle_motion();
     saved_game_status=st_sram_save_status();
     st_sram_load_scores(&scores);
     draw();

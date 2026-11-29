@@ -69,7 +69,7 @@ jobs:
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
-          name: starport-trader-incomplete-preview-gbc
+          name: starport-trader-campaign-preview-gbc
           path: build/starport-trader-preview.gbc
           if-no-files-found: error
       - uses: actions/setup-python@v5
@@ -96,15 +96,20 @@ jobs:
         run: python scripts/emulator_crew_test.py build/starport-trader-preview.gbc build/career-replay-planner
       - name: Verify escape pod and insurance persistence in emulator
         run: python scripts/emulator_recovery_test.py build/starport-trader-preview.gbc
-      - name: Verify port report and reduced motion in emulator
+      - name: Verify port report and persistent flight controls
         run: python scripts/emulator_port_test.py build/starport-trader-preview.gbc
       - name: Verify market quotes and Navigator instruments in emulator
         run: python scripts/emulator_market_map_test.py build/starport-trader-preview.gbc build/career-replay-planner
       - name: Verify port cargo recycling and battery save
         run: python scripts/emulator_cargo_recycle_test.py build/starport-trader-preview.gbc
-      - name: Play the survey contract and restore campaign progress
+      - name: Play the original preview contracts and verify their equipment rewards
         timeout-minutes: 4
-        run: python scripts/emulator_campaign_test.py build/starport-trader-preview.gbc
+        run: python scripts/emulator_campaign_test.py build/starport-trader-preview.gbc build/career-replay-planner
+      - name: Complete all frontier routes and verify retry, cargo and payouts
+        timeout-minutes: 4
+        run: python scripts/emulator_frontier_test.py build/starport-trader-preview.gbc
+      - name: Verify the native contact artwork and reduced-motion beacon
+        run: python scripts/emulator_contact_art_test.py build/starport-trader-preview.gbc
       - name: Replay a return beacon jump and an earned habitat deed
         timeout-minutes: 4
         run: python scripts/emulator_navend_test.py build/starport-trader-preview.gbc build/career-replay-planner

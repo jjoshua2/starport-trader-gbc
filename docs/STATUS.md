@@ -2,6 +2,8 @@
 
 **Current scope.** Playable Game Boy Color alpha targeting ModRetro Chromatic. The release checklist tracks the remaining campaign and hardware work.
 
+The [`preview/campaign` branch](https://github.com/jjoshua2/starport-trader-gbc/tree/preview/campaign) also has six original contracts, a paginated contract board and chart destination plotting, named crew, two special-contact scenes, local news, a return beacon, and a playable habitat ending. SRAM v9 loads v5–v8 careers and keeps flight preferences across cold boots. See the [campaign preview guide](CAMPAIGN_PREVIEW.md). The baseline below describes `main`.
+
 ## Verified and implemented
 - 120 named procedurally generated worlds, original-style prices/stocks, five difficulty levels, four allocated commander skills, six one-way wormholes and fuel-limited travel.
 - 10 commodities (two approved player-facing renames), 17 governments, original 15 ships (10 purchasable), weapons/shields/gadgets, shipyard repairs, upgrades and trade-in pricing.

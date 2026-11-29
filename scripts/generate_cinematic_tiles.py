@@ -213,6 +213,57 @@ def beam():
     return image
 
 
+def courier_wreck():
+    image = Image.new("L", (24, 16))
+    draw = ImageDraw.Draw(image)
+    # Twin cargo pods, a detached nose panel, and a buckled drive housing.
+    draw.polygon(((1, 5), (5, 4), (8, 1), (12, 1), (12, 3), (16, 3),
+                  (17, 6), (20, 6), (19, 8), (21, 9), (16, 12),
+                  (11, 12), (9, 14), (6, 13), (5, 10), (1, 10)), 1)
+    draw.polygon(((3, 6), (7, 5), (9, 2), (11, 2), (11, 4), (15, 4),
+                  (16, 7), (18, 7), (17, 9), (15, 10), (11, 10),
+                  (8, 12), (6, 11), (6, 9), (3, 9)), 2)
+    draw.line((3, 7, 8, 7, 11, 5, 14, 5), 3)
+    draw.line((6, 11, 8, 12, 11, 10), 3)
+    draw.line((14, 10, 14, 8, 12, 8, 13, 6), 0)
+    draw.line((3, 4, 3, 2), 2)
+    draw.point((3, 2), 3)
+    draw.point((22, 5), 1)
+    draw.line((22, 11, 23, 12), 2)
+    return image
+
+
+def corsair_flagship():
+    image = Image.new("L", (24, 16))
+    draw = ImageDraw.Draw(image)
+    # Wide swept armor with two forward outriggers and a recessed bridge.
+    draw.polygon(((0, 6), (4, 4), (7, 5), (12, 0), (21, 1), (17, 4),
+                  (23, 7), (23, 8), (17, 11), (21, 14), (12, 15),
+                  (7, 10), (4, 11), (0, 9)), 1)
+    draw.polygon(((2, 6), (7, 6), (13, 2), (18, 2), (15, 5),
+                  (22, 7), (22, 8), (14, 10), (17, 13), (13, 13),
+                  (8, 9), (2, 9)), 2)
+    draw.line((4, 7, 11, 7, 15, 6, 19, 7), 3)
+    draw.line((11, 7, 13, 8, 18, 8), 3)
+    draw.point((19, 2), 3)
+    draw.point((19, 13), 3)
+    draw.line((1, 7, 2, 7), 3)
+    draw.line((1, 9, 2, 9), 2)
+    return image
+
+
+def transponder(extended):
+    image = Image.new("L", (8, 8))
+    draw = ImageDraw.Draw(image)
+    draw.line((3, 2, 3, 4), 2)
+    draw.line((2, 3, 4, 3), 2)
+    draw.point((3, 3), 3)
+    if extended:
+        draw.point(((0, 3), (3, 0), (6, 3), (3, 6)), 2)
+        draw.point(((1, 1), (5, 1), (1, 5), (5, 5)), 1)
+    return image
+
+
 def sprite_images():
     return [make_object(shape) for shape in ("freighter", "raider", "patrol", "hauler")] + [
         exhaust(4), exhaust(7), beam()
@@ -229,6 +280,15 @@ def pack_tile(tile):
             high = high * 2 + (pixel >> 1)
         result.extend((low, high))
     return tuple(result)
+
+
+def pack_sprites(images):
+    packed = []
+    for image in images:
+        for y in range(0, image.height, TILE):
+            for x in range(0, image.width, TILE):
+                packed.extend(pack_tile(image.crop((x, y, x + TILE, y + TILE))))
+    return packed
 
 
 def pack_scene(image, palette):
@@ -274,12 +334,10 @@ def main():
         ))
         if args.preview_dir:
             preview(image, palette, args.preview_dir / f"{name}.png")
-    sprite_data = []
-    for image in sprite_images():
-        for y in range(0, image.height, TILE):
-            for x in range(0, image.width, TILE):
-                sprite_data.extend(pack_tile(image.crop((x, y, x + TILE, y + TILE))))
-    output.append(c_array("object_patterns", sprite_data))
+    output.append(c_array("object_patterns", pack_sprites(sprite_images())))
+    output.append(c_array("courier_patterns", pack_sprites([courier_wreck()])))
+    output.append(c_array("corsair_patterns", pack_sprites([corsair_flagship()])))
+    output.append(c_array("transponder_patterns", pack_sprites([transponder(False), transponder(True)])))
     (Path(__file__).resolve().parents[1] / "src/cinematic_tiles.h").write_text("\n".join(output))
 
 

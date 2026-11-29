@@ -90,6 +90,7 @@ static void draw_route(const STSystem *from,const STSystem *to){
 void st_draw_galaxy_map(const STGame *g,uint8_t selected) ST_RENDER_BANKED {
     const STSystem *home=&g->galaxy.systems[g->current];
     uint8_t i,routes=0;
+    uint8_t show_target=selected<ST_SYSTEMS && selected!=g->current;
     uint8_t valid=st_map_is_reachable(g,selected);
     set_bkg_data(TILE_STAR_FAR,4u,map_tiles);
     set_bkg_data(TILE_ROUTE_HORIZONTAL,8u,chart_tiles);
@@ -106,7 +107,7 @@ void st_draw_galaxy_map(const STGame *g,uint8_t selected) ST_RENDER_BANKED {
      * multiple systems fall in the same 8x8 coarse projection cell.
      */
     for(i=0;i<ST_SYSTEMS;i++){
-        if(i==g->current || (valid && i==selected))continue;
+        if(i==g->current || (show_target && i==selected))continue;
         mark(&g->galaxy.systems[i],TILE_STAR_FAR);
     }
     if(valid)draw_route(home,&g->galaxy.systems[selected]);
@@ -118,7 +119,7 @@ void st_draw_galaxy_map(const STGame *g,uint8_t selected) ST_RENDER_BANKED {
     mark(home,TILE_STAR_HOME);
     gotoxy(0,13);printf("Routes:%u  F:%u/%u",(unsigned)routes,
                         (unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
-    if(valid){
+    if(show_target){
         const STSystem *dest=&g->galaxy.systems[selected];
         uint8_t wormhole=st_is_wormhole_route(&g->galaxy,g->current,selected);
         uint8_t overlap=st_map_column(home)==st_map_column(dest) &&
@@ -126,13 +127,17 @@ void st_draw_galaxy_map(const STGame *g,uint8_t selected) ST_RENDER_BANKED {
         mark(dest,overlap ? TILE_STAR_BOTH : (wormhole ? TILE_STAR_WORMHOLE : TILE_STAR_TARGET));
         gotoxy(0,14);printf("%s",st_system_names[selected]);
         gotoxy(0,15);
-        if(wormhole)printf("Wormhole: %u cr",(unsigned)(25u*st_game_fuel_cost(g)));
+        if(!valid){
+            printf("Fuel needed:%u",(unsigned)st_travel_distance(home,dest));
+            gotoxy(0,16);printf("OUT OF RANGE");
+        }else if(wormhole)printf("Wormhole: %u cr",(unsigned)(25u*st_game_fuel_cost(g)));
         else{
             uint8_t fuel_cost=st_travel_distance(home,dest);
             printf("Fuel:%u  Left:%u",(unsigned)fuel_cost,(unsigned)(g->fuel-fuel_cost));
         }
-        gotoxy(0,16);printf("A: WARP  B: BACK");
-        gotoxy(0,17);printf("UP/DN: NEXT PLANET");
+        if(valid){gotoxy(0,16);printf("A: WARP  B: BACK");}
+        gotoxy(0,17);printf("%s",valid ? "UP/DN: NEXT PLANET" :
+                                   (routes ? "UP/DN MOVE  B BACK" : "B: BACK"));
     }else{
         gotoxy(0,14);printf("NO ROUTES IN RANGE");
         gotoxy(0,17);printf("B: BACK");

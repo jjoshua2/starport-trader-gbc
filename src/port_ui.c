@@ -55,7 +55,7 @@ void st_draw_flight_help(void) __banked {
                           st_cinematic_reduced_motion() ? "ON" : "OFF");
     gotoxy(0, 14); printf("A: TOGGLE MOTION");
     gotoxy(0, 15); printf("SEL: MUSIC %s", st_audio_music_enabled() ? "ON" : "OFF");
-    gotoxy(0, 16); printf("Until power off");
+    gotoxy(0, 16); printf("Saved on cartridge");
     gotoxy(0, 17); printf("B: TITLE");
 }
 
