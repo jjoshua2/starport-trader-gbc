@@ -220,9 +220,7 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
         case ST_EVENT_MOON_SALE:g->campaign.moon_bought=1u;break;
         case ST_EVENT_SKILL:increase_skill(g);break;
         case ST_EVENT_ERASE_RECORD:
-            g->police_score=0;
-            for(i=0;i<ST_GOODS;i++)
-                g->sell_price[i]=(uint16_t)((uint32_t)g->sell_price[i]*100u/90u);
+            st_game_set_police_score(g,0);
             break;
         case ST_EVENT_CARGO:
             good=(uint8_t)st_random(&g->galaxy,ST_GOODS);

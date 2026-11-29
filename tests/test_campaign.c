@@ -74,9 +74,17 @@ int main(void){
 
     reset();go(7);
     assert(st_campaign_event(&g)==ST_EVENT_NONE);
-    g.police_score=-6;st_game_quotes(&g);
-    g.sell_price[0]=90u;
-    assert(st_campaign_accept(&g)==ST_TRADE_OK && g.police_score==0 && g.sell_price[0]==100u);
+    st_game_set_police_score(&g,-6);
+    backup=g;
+    assert(st_campaign_accept(&g)==ST_TRADE_OK && g.police_score==0);
+    for(i=0;i<ST_GOODS;i++){
+        uint32_t base=(uint32_t)backup.sell_price[i]*100u/90u;
+        uint32_t buy=base*(113u-g.trader_skill)/100u;
+        if(buy<=base)buy=base+1u;
+        assert(g.sell_price[i]==base);
+        assert(g.buy_price[i]==(backup.buy_price[i]?buy:0u));
+    }
+    assert(g.galaxy.rng_state==backup.galaxy.rng_state);
     assert(g.credits==995000UL);
 
     reset();go(10);

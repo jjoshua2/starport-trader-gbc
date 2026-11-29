@@ -20,6 +20,7 @@
 - Port Report opens local special events and the quest log. Events retain their original availability restrictions and costs. Sparse event locations and quest flags are checksummed in v8 SRAM, with migration from v5-v7 without moving existing worlds or changing the market RNG stream.
 - Port Report SELECT opens the paid newspaper. It uses the original difficulty-based fee, local and nearby disruption stories, moon advertisements, and separate deterministic headline RNG. Buying an issue persists through restart; a successful voyage starts a new edition.
 - Ambassador Jarek needs a free berth and grants a permanent +1 trader skill on delivery at Devidia. The timed Gemulon warning starts at a world at least 70 parsecs away; successful arrival earns a fuel compactor, while failure changes Gemulon to anarchy and pre-agricultural technology.
+- Police-record changes from encounters and record erasure refresh current market quotes at the criminal threshold using the original integer deduction/restoration formulas, without rerolling stock or prices.
 - Artifact-related special encounters, Mantis encounters after the invasion, remaining scripted quest news, canned government headlines, quest placement/encounters, and exact Palm seed parity are not yet implemented. This is not a full campaign.
 
 ## Still missing for full v1
