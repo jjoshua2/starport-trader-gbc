@@ -66,6 +66,7 @@ uint8_t st_recovery_on_loss(STGame *game) ST_GAME_BANKED {
     game->services.insurance=0u;
     game->services.no_claim=0u;
     game->services.crew_roles=0u;
+    game->mercenaries.aboard[0]=game->mercenaries.aboard[1]=0u;
     st_campaign_lost_cargo(game);
     st_crew_refresh(game);
     return 1u;

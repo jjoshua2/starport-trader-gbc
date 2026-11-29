@@ -10,6 +10,7 @@
 #include "crew.h"
 #include "recovery.h"
 #include "campaign.h"
+#include "mercenary.h"
 #include <string.h>
 
 uint16_t st_game_hold(const STGame *g) ST_GAME_BANKED {
@@ -82,11 +83,13 @@ uint8_t st_game_effective_skill(const STGame *g,uint8_t skill) ST_GAME_BANKED {
     }else if(skill==ST_SKILL_FIGHTER){
         base=g->commander_fighter;
         if(st_game_has_gadget(g,ST_GADGET_TARGETING))bonus=ST_GADGET_SKILL_BONUS;
-    }else if(skill==ST_SKILL_TRADER)base=(uint8_t)(g->commander_trader+(g->campaign_extra.jarek==2u));
+    }else if(skill==ST_SKILL_TRADER)base=g->commander_trader;
     else if(skill==ST_SKILL_ENGINEER){
         base=g->commander_engineer;
         if(st_game_has_gadget(g,ST_GADGET_AUTO_REPAIR))bonus=ST_GADGET_SKILL_BONUS;
     }else return 1u;
+    base=st_mercenary_best(g,skill,base);
+    if(skill==ST_SKILL_TRADER && g->campaign_extra.jarek==2u)++base;
     base+=bonus;
     /* Space Trader 1.2.2 Skill.c AdaptDifficulty: +1 on Beginner/Easy,
      * -1 (but minimum 1) on Impossible, unchanged on Normal/Hard.
@@ -130,6 +133,7 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
     g->difficulty=difficulty;
     st_game_quotes(g);
     st_campaign_init(g);
+    st_mercenary_init(g);
     return 1;
 }
 uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {

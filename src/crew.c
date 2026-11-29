@@ -5,6 +5,7 @@
 #pragma bank 9
 #endif
 #include "crew.h"
+#include "mercenary.h"
 
 static const uint8_t role_wages[ST_CREW_ROLES]={24u,28u,22u,20u};
 
@@ -26,14 +27,14 @@ uint8_t st_crew_count(const STGame *game) ST_GAME_BANKED {
         count+=(uint8_t)(roles&1u);
         roles>>=1u;
     }
-    return count;
+    return (uint8_t)(count+st_mercenary_count(game));
 }
 
 uint8_t st_crew_occupied_berths(const STGame *game) ST_GAME_BANKED {
     return (uint8_t)(st_crew_count(game)+(game->campaign_extra.jarek==1u));
 }
 uint8_t st_crew_valid(const STGame *game) ST_GAME_BANKED {
-    return !(game->services.crew_roles>>ST_CREW_ROLES) &&
+    return st_mercenary_valid(game) && !(game->services.crew_roles>>ST_CREW_ROLES) &&
            st_crew_occupied_berths(game)<=st_crew_capacity(game->ship_type);
 }
 
@@ -46,6 +47,7 @@ uint16_t st_crew_wages(const STGame *game) ST_GAME_BANKED {
     uint16_t wages=0u;
     for(role=0u;role<ST_CREW_ROLES;role++)
         if(st_crew_has_role(game,role))wages+=role_wages[role];
+    for(role=0u;role<ST_MERC_SLOTS;role++)wages+=st_mercenary_wage(game,game->mercenaries.aboard[role]);
     return wages;
 }
 
