@@ -250,6 +250,7 @@ uint8_t st_game_encounter_can_jettison(const STGame *g) ST_ENC_GAME_BANKED {
     return g && !g->game_over && g->encounter.active &&
            st_game_hold(g) &&
            ((g->encounter.session.phase==ST_ENC_WON && recoverable_wreck(g)) ||
+            g->encounter.session.phase==ST_ENC_BOARDING ||
             (g->encounter.kind==ST_ENC_MARIE && (g->marie_pending || g->encounter.session.opponent.cargo[ST_GOOD_CRYSTALS])));
 }
 uint8_t st_game_encounter_jettison(STGame *g,uint8_t good,uint16_t amount) ST_ENC_GAME_BANKED {
@@ -271,7 +272,6 @@ uint8_t st_game_encounter_jettison(STGame *g,uint8_t good,uint16_t amount) ST_EN
     return ST_ENC_OUTCOME_JETTISONED;
 }
 static uint16_t contact_cargo(const STGame *g,uint16_t *destination){
-    const STPolitics *p=current_politics(g);
     const STOpponent *opponent=&g->encounter.session.opponent;
     uint16_t free_bays=st_game_cargo_bays(g),used=st_game_hold(g),recovered=0u;
     uint8_t i;
@@ -279,7 +279,7 @@ static uint16_t contact_cargo(const STGame *g,uint16_t *destination){
     free_bays-=used;
     for(i=0u;i<ST_GOODS && free_bays;i++){
         uint16_t quantity=opponent->cargo[i];
-        if(!quantity || (g->encounter.session.phase!=ST_ENC_WON && restricted(p,i)))continue;
+        if(!quantity)continue;
         if(quantity>free_bays)quantity=free_bays;
         if(destination)destination[i]+=quantity;
         recovered+=quantity;
@@ -287,7 +287,7 @@ static uint16_t contact_cargo(const STGame *g,uint16_t *destination){
     }
     return recovered;
 }
-uint16_t st_game_encounter_boarding_yield(const STGame *g) ST_ENC_GAME_BANKED {
+static uint8_t can_board(const STGame *g){
     const STEncounterSession *session;
     const STEncounterShip *opponent;
     uint8_t i;
@@ -300,7 +300,29 @@ uint16_t st_game_encounter_boarding_yield(const STGame *g) ST_ENC_GAME_BANKED {
     for(i=0u;i<ST_SLOTS;i++){
         if(opponent->shield[i]>=0 && opponent->shield_strength[i])return 0u;
     }
-    return contact_cargo(g,0);
+    return 1u;
+}
+uint16_t st_game_encounter_boarding_yield(const STGame *g) ST_ENC_GAME_BANKED {
+    return (can_board(g) || (g && g->encounter.active && g->encounter.session.phase==ST_ENC_BOARDING)) ?
+        contact_cargo(g,0):0u;
+}
+uint16_t st_game_encounter_plunder_limit(const STGame *g,uint8_t good) ST_ENC_GAME_BANKED {
+    uint16_t used,bays,n;
+    if(!g || g->game_over || !g->encounter.active || good>=ST_GOODS ||
+       g->encounter.session.phase!=ST_ENC_BOARDING ||
+       (g->encounter.kind!=ST_ENC_TRADER && g->encounter.kind!=ST_ENC_PIRATE))return 0u;
+    used=st_game_hold(g);bays=st_game_cargo_bays(g);
+    if(used>=bays)return 0u;
+    n=g->encounter.session.opponent.cargo[good];bays-=used;
+    return n<bays?n:bays;
+}
+uint8_t st_game_encounter_plunder(STGame *g,uint8_t good,uint16_t amount) ST_ENC_GAME_BANKED {
+    uint16_t n=st_game_encounter_plunder_limit(g,good);
+    if(!n || !amount)return ST_ENC_OUTCOME_INVALID;
+    if(amount>n)amount=n;
+    g->cargo[good]+=amount;
+    g->encounter.session.opponent.cargo[good]-=amount;
+    return ST_ENC_OUTCOME_SALVAGED;
 }
 static void update_trader_tactics(STEncounterState *e,const STEncounterTurn *turn){
     STEncounterSession *session=&e->session;
@@ -479,12 +501,18 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
         (void)st_game_encounter_next(g);
         return ST_ENC_OUTCOME_SALVAGED;
     }
-    if(action==ST_ENC_ACTION_BOARD){
-        if(!st_game_encounter_boarding_yield(g))return ST_ENC_OUTCOME_INVALID;
-        (void)contact_cargo(g,g->cargo);
-        if(e->kind==ST_ENC_TRADER)
-            st_game_set_police_score(g,g->police_score>=INT16_MIN+2 ? (int16_t)(g->police_score-2) : INT16_MIN);
+    if(e->session.phase==ST_ENC_BOARDING){
+        if(action!=ST_ENC_ACTION_IGNORE)return ST_ENC_OUTCOME_INVALID;
         (void)st_game_encounter_next(g);
+        return ST_ENC_OUTCOME_ADVANCED;
+    }
+    if(action==ST_ENC_ACTION_BOARD){
+        int16_t penalty=e->kind==ST_ENC_TRADER?2:1;
+        if(!can_board(g))return ST_ENC_OUTCOME_INVALID;
+        st_game_set_police_score(g,g->police_score>=INT16_MIN+penalty ?
+            (int16_t)(g->police_score-penalty):INT16_MIN);
+        e->session.police_record=g->police_score;
+        e->session.phase=ST_ENC_BOARDING;
         return ST_ENC_OUTCOME_BOARDED;
     }
     if(e->kind==ST_ENC_POLICE){
@@ -566,7 +594,9 @@ uint8_t st_game_encounter_select_good(const STGame *game,uint8_t action,uint8_t 
     uint8_t i,g=*selected;
     for(i=0u;i<ST_GOODS;i++){
         if(i || next)g=direction ? (uint8_t)((g+1u)%ST_GOODS) : (g ? g-1u : ST_GOODS-1u);
-        if(action==ST_ENC_ACTION_JETTISON ? game->cargo[g]!=0u : st_game_encounter_quote(game,action,g)!=0u){*selected=g;return 1u;}
+        if(action==ST_ENC_ACTION_JETTISON ? game->cargo[g]!=0u :
+           action==ST_ENC_ACTION_PLUNDER ? st_game_encounter_plunder_limit(game,g)!=0u :
+           st_game_encounter_quote(game,action,g)!=0u){*selected=g;return 1u;}
     }
     return 0u;
 }
@@ -574,6 +604,13 @@ uint8_t st_game_encounter_options(const STGame *g,uint8_t actions[4],uint8_t *se
     const STEncounterState *e=&g->encounter;
     uint8_t offer;
     if(e->kind>=ST_ENC_MARIE){offer=st_rare_options(g,actions);if(offer)return offer;}
+    if(e->session.phase==ST_ENC_BOARDING){
+        uint8_t n=1u;
+        actions[0]=ST_ENC_ACTION_IGNORE;
+        if(st_game_encounter_select_good(g,ST_ENC_ACTION_PLUNDER,1u,0u,selected))actions[n++]=ST_ENC_ACTION_PLUNDER;
+        if(st_game_encounter_can_jettison(g))actions[n++]=ST_ENC_ACTION_JETTISON;
+        return n;
+    }
     if(e->session.phase==ST_ENC_WON){
         actions[0]=ST_ENC_ACTION_IGNORE;
         actions[1]=ST_ENC_ACTION_SALVAGE;
@@ -583,7 +620,7 @@ uint8_t st_game_encounter_options(const STGame *g,uint8_t actions[4],uint8_t *se
     if(e->session.hostile){
         actions[0]=ST_ENC_ACTION_ATTACK;
         actions[1]=ST_ENC_ACTION_FLEE;
-        if(st_game_encounter_boarding_yield(g)){
+        if(can_board(g)){
             actions[2]=ST_ENC_ACTION_BOARD;
             return 3u;
         }

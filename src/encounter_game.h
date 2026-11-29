@@ -41,6 +41,7 @@
 #define ST_ENC_ACTION_MEET 13u
 #define ST_ENC_ACTION_DRINK 14u
 #define ST_ENC_ACTION_LOOT 15u
+#define ST_ENC_ACTION_PLUNDER 16u
 #ifdef __SDCC
 #define ST_ENC_GAME_BANKED __banked
 #else

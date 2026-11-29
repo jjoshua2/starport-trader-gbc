@@ -133,8 +133,15 @@ static void test_boarding_resume(void){
     assert(st_save_load_slots(&after,ram));
     assert(st_game_encounter_boarding_yield(&after)==2u);
     assert(st_game_encounter_action(&after,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_BOARDED);
+    assert(after.police_score==-9 && after.encounter.session.phase==ST_ENC_BOARDING);
+    assert(st_game_encounter_plunder(&after,ST_GOOD_WATER,1u)==ST_ENC_OUTCOME_SALVAGED);
     st_save_store_slots(ram,&after);
     assert(st_save_load_slots(&before,ram));
+    assert(before.encounter.active && before.encounter.session.phase==ST_ENC_BOARDING);
+    assert(before.cargo[ST_GOOD_WATER]==1u && before.encounter.session.opponent.cargo[ST_GOOD_WATER]==1u);
+    assert(st_game_encounter_action(&before,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_INVALID);
+    assert(st_game_encounter_plunder(&before,ST_GOOD_WATER,1u)==ST_ENC_OUTCOME_SALVAGED);
+    assert(st_game_encounter_action(&before,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_ADVANCED);
     assert(!before.encounter.active && before.cargo[ST_GOOD_WATER]==2u);
     assert(before.police_score==-9 && before.credits==1000u);
     assert(st_game_encounter_action(&before,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_INVALID);

@@ -22,6 +22,7 @@
 #define ST_ENC_LOST 4u
 #define ST_ENC_BOTH_LOST 5u
 #define ST_ENC_OPPONENT_ESCAPED 6u
+#define ST_ENC_BOARDING 7u /* Plunder dialog, penalty already applied. */
 
 typedef struct {
     STEncounterShip player;
