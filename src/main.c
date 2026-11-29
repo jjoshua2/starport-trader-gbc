@@ -323,7 +323,8 @@ static void draw(void){
             i=st_game_encounter_wreck_good(&game);
             printf("%s",i<ST_GOODS?st_goods[i].name:"Drifting cargo");
         }else{
-            printf("%s",enc->opponent_fleeing ? "Opponent fleeing" :
+            printf("%s",enc->opponent_surrendered ? "Opponent surrenders" :
+                          enc->opponent_fleeing ? "Opponent fleeing" :
                           (enc->hostile ? "Hostile contact" :
                            (game.encounter.kind==ST_ENC_POLICE && !enc->police_pass ?
                             "Inspection requested" : "Contact is neutral")));

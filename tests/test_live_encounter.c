@@ -260,10 +260,10 @@ static void test_boarding(void){
     ship->hull=51u;
     assert(!st_game_encounter_boarding_yield(&g));
     ship->hull=50u;
-    ship->shield[0]=0;
-    ship->shield_strength[0]=1u;
-    assert(!st_game_encounter_boarding_yield(&g));
-    ship->shield_strength[0]=0u;
+    assert(!st_game_encounter_boarding_yield(&g)); /* Flight isn't surrender. */
+    s->opponent_surrendered=1u;
+    ship->hull=65u; /* Relative damage, not half catalog hull. */
+    ship->shield[0]=0;ship->shield_strength[0]=1u;
     assert(st_game_encounter_boarding_yield(&g)==2u);
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_BOARDED);
     assert(g.encounter.active && g.encounter.session.phase==ST_ENC_BOARDING);
@@ -293,18 +293,27 @@ static void test_trader_flight(void){
     s->player=s->opponent.ship;
     s->player.hull=g.hull;
     s->player.fighter=5u;
+    s->player.pilot=10u; /* A pilot of 1 always loses the original escape roll. */
     s->player.weapon[0]=0;
     memset(s->opponent.ship.weapon,-1,sizeof(s->opponent.ship.weapon));
     s->opponent.cargo[ST_GOOD_FURS]=1u;
     sell=g.sell_price[ST_GOOD_WATER];
     assert(sell>0u);
-    assert(st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_STILL_FIGHTING);
+    /* Choose a deterministic roll sequence that does not let the fleeing
+     * trader immediately escape, without changing production probabilities. */
+    {STGame initial=g;uint32_t seed;
+     for(seed=1u;seed<=512u;seed++){
+        g=initial;g.galaxy.rng_state=seed;
+        if(st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_STILL_FIGHTING)break;
+     }
+     assert(seed<=512u);
+    }
     assert(s->hostile && s->opponent_fleeing && g.police_score< -5);
     assert(g.sell_price[ST_GOOD_WATER]==(uint32_t)sell*90u/100u);
     sell=g.sell_price[ST_GOOD_WATER];
     assert(g.encounter.active && g.hull==s->player.max_hull);
     assert(!st_game_encounter_boarding_yield(&g));
-    s->opponent.ship.hull=50u;
+    s->opponent.ship.hull=65u;s->opponent_surrendered=1u;
     record=g.police_score;
     assert(st_game_encounter_boarding_yield(&g)==1u);
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_BOARDED);

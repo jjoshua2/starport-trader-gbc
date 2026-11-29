@@ -39,7 +39,10 @@ static void attack_neutral_trader(void){
     s->player.weapon[0]=0;
     memset(s->opponent.ship.weapon,-1,sizeof(s->opponent.ship.weapon));
     s->opponent.cargo[ST_GOOD_FURS]=1u;
-    assert(st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_STILL_FIGHTING);
+    /* Unarmed traders now flee before firing; whether they escape must
+     * not affect the market quote refresh. */
+    {uint8_t result=st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK);
+     assert(result==ST_ENC_OUTCOME_STILL_FIGHTING || result==ST_ENC_OUTCOME_ADVANCED);}
     assert(g.police_score==-7);
 }
 

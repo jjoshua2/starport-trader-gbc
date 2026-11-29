@@ -82,6 +82,37 @@ uint8_t st_enc_session_patrol(STEncounterSession *s,uint16_t reputation,
     }
     return (uint8_t)(s->hostile || s->opponent_fleeing || !s->police_pass || !enemy_cloak);
 }
+static uint8_t below_fraction(uint16_t hull,uint16_t before,uint8_t num,uint8_t den){
+    return hull<(uint16_t)((uint32_t)before*num/den);
+}
+void st_enc_session_react(STEncounterSession *s,uint16_t player_before,
+    uint16_t opponent_before,STEncounterRoll roll,void *rng) ST_SESSION_BANKED {
+    uint8_t flee=0u,surrender=0u,kind=s->opponent.kind;
+    uint16_t hull=s->opponent.ship.hull,player=s->player.hull;
+    if(s->phase!=ST_ENC_ACTIVE || hull>=opponent_before)return;
+    if(kind==ST_ENC_POLICE){
+        if(below_fraction(hull,opponent_before,1u,2u) &&
+           (!below_fraction(player,player_before,1u,2u) || roll(rng,10u)>5u))flee=1u;
+    }else if(kind==ST_ENC_PIRATE){
+        if(below_fraction(hull,opponent_before,2u,3u)){
+            if(below_fraction(player,player_before,2u,3u)){
+                if(roll(rng,10u)>3u)flee=1u;
+            }else{
+                flee=1u;
+                if(roll(rng,10u)>8u && s->opponent.ship.ship_type<ST_BUYABLE_SHIPS)surrender=1u;
+            }
+        }
+    }else if(kind==ST_ENC_TRADER){
+        if(below_fraction(hull,opponent_before,2u,3u)){
+            flee=1u;surrender=(uint8_t)(roll(rng,10u)>3u);
+        }else if(below_fraction(hull,opponent_before,9u,10u)){
+            if(below_fraction(player,player_before,2u,3u))flee=(uint8_t)(roll(rng,10u)>7u);
+            else if(below_fraction(player,player_before,9u,10u))flee=(uint8_t)(roll(rng,10u)>3u);
+            else flee=1u;
+        }
+    }
+    if(flee){s->opponent_fleeing=1u;s->opponent_surrendered=surrender;}
+}
 void st_enc_session_step_reactor(STEncounterSession *s,uint8_t action,STEncounterTurn *out,
                          STEncounterRoll roll,void *rng,uint8_t reactor_active) ST_SESSION_BANKED {
     uint16_t hull_before,opponent_before;
@@ -93,7 +124,7 @@ void st_enc_session_step_reactor(STEncounterSession *s,uint8_t action,STEncounte
     out->phase=s->phase;
     if(s->phase!=ST_ENC_ACTIVE || action>ST_ENC_ACTION_ATTACK)return;
     if(action==ST_ENC_ACTION_IGNORE){
-        if(s->hostile)return;
+        if(s->opponent_surrendered || (s->hostile && !s->opponent_fleeing))return;
         s->phase=ST_ENC_IGNORED;
         out->accepted=1;out->phase=s->phase;
         return;
@@ -164,14 +195,7 @@ void st_enc_session_step_reactor(STEncounterSession *s,uint8_t action,STEncounte
             s->phase=ST_ENC_OPPONENT_ESCAPED;
     }
 
-    /* Original pirate AI may switch to flight when hurt; no surrender yet. */
-    if(s->phase==ST_ENC_ACTIVE && s->opponent.kind==ST_ENC_PIRATE &&
-       !s->opponent_fleeing && s->opponent.ship.hull<opponent_before &&
-       s->opponent.ship.hull<(uint16_t)(opponent_before*2u/3u)){
-        if(s->player.hull>=(uint16_t)(hull_before*2u/3u) ||
-           roll(rng,10u)>3u)
-            s->opponent_fleeing=1u;
-    }
+    st_enc_session_react(s,hull_before,opponent_before,roll,rng);
     if(s->rounds<255u)++s->rounds;
     out->phase=s->phase;
     out->reward_credits=s->phase==ST_ENC_WON ? s->reward_credits : 0;

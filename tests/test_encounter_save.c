@@ -125,7 +125,7 @@ static void test_boarding_resume(void){
     before.police_score=-7;
     s=&before.encounter.session;
     s->hostile=1u;
-    s->opponent_fleeing=1u;
+    s->opponent_fleeing=s->opponent_surrendered=1u;
     s->police_record=before.police_score;
     s->opponent.kind=ST_ENC_TRADER;
     s->opponent.ship.ship_type=ST_SHIP_GNAT;
@@ -134,7 +134,7 @@ static void test_boarding_resume(void){
     s->opponent.cargo[ST_GOOD_WATER]=2u;
     st_save_store_slots(ram,&before);
     assert(st_save_load_slots(&after,ram));
-    assert(st_game_encounter_boarding_yield(&after)==2u);
+    assert(after.encounter.session.opponent_surrendered && st_game_encounter_boarding_yield(&after)==2u);
     assert(st_game_encounter_action(&after,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_BOARDED);
     assert(after.police_score==-9 && after.encounter.session.phase==ST_ENC_BOARDING);
     assert(st_game_encounter_plunder(&after,ST_GOOD_WATER,1u)==ST_ENC_OUTCOME_SALVAGED);
