@@ -20,7 +20,7 @@
 - [x] Classic market icons and inventory columns, Navigator route instruments, 10 native hull portraits and original GBC soundtrack
 - [ ] Artwork and UI for remaining campaign screens
 - [x] Dual-slot CRC SRAM, current game and rankings persistence, stress tests across 120 careers and corruption rollback
-- [ ] Final release schema and real cartridge power-cycle check
+- [ ] Final release schema (including permanent profile/NG+ reserve and schema freeze) and real cartridge power-cycle check
 - [x] Emulator boot, trade, warp, live combat and rescue, mid-battle resume, preview save compatibility, and full career replay through retirement
 - [ ] End-to-end full-game emulator tests and real Chromatic verification
 - [ ] GPL credits and first baseline release tag

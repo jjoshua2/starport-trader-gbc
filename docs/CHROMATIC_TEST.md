@@ -22,7 +22,7 @@ Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB R
 | Saved crew | With a current-format save containing an active contract, open Shipyard → Crew. Check the active role, skill and wages. Dismiss the last crew member, then power cycle and verify that the Crew entry is gone. | |
 | Pod recovery | Lose the hull of a ship with a pod fitted. Verify that the career continues with a replacement hull and that the pod, policy, cargo and equipment are removed. | |
 | Career save | Confirm retirement on a disposable career, record the score, then power cycle. The title offers **A: LAST RESULT**. Open it and verify the ending and score, then check that the rankings show the score once. | |
-| Archived settlement | With a separate v7 expanded-preview SRAM backup containing a completed charter, select **A: LAST RESULT** and verify that the archived result, balance and ranking survive a cold boot. | |
+| Moon result | With a current-format completed moon career, select **A: LAST RESULT** and verify that the result, balance and ranking survive a cold boot. | |
 | Replace career | Start a new career with a saved one present. Cancel the first confirmation, then confirm on a second attempt. Power cycle and verify the new career and the prior rankings. | |
 | Unsupported preview SRAM | On a backed-up older preview save, program the candidate ROM while preserving SRAM. Verify that Continue is not offered, then start a new career, save and power cycle. Verify the current-format career restores. | |
 

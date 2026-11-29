@@ -99,6 +99,9 @@ typedef struct {
     uint8_t experiment_offer,experiment_status,rip_probability,experiment_news;
     uint8_t rare_seen,marie_pending,rare_news;
     uint8_t visited[(ST_SYSTEMS+7u)/8u];
+    /* Zero in v1; reserved for future career-specific unlockable mechanics.
+     * Reuse byte offsets without changing the released save ABI. */
+    uint8_t career_extension[16];
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u

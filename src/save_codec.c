@@ -154,6 +154,42 @@ uint8_t st_save_load_scores_slots(STHighScores *scores,const volatile uint8_t *r
     }
     return 1;
 }
+uint8_t st_save_load_progress_slots(STProfileProgress *progress,const volatile uint8_t *ram) ST_SAVE_BANKED {
+    uint8_t index=newest_slot(ram,0),i;
+    const volatile uint8_t *src;
+    memset(progress,0,sizeof(*progress));
+    if(index==ST_SAVE_NO_SLOT)return 0;
+    src=ram+ST_SAVE_PROGRESS_OFFSET(index);
+    progress->completed=read16(src,0u);
+    progress->endings=src[2];
+    progress->unlock_flags=src[3];
+    for(i=0u;i<sizeof(progress->reserved);i++)progress->reserved[i]=src[4u+i];
+    return 1;
+}
+static uint8_t completed_ending(uint8_t state){
+    if(state==ST_CAREER_RETIRED)return ST_PROFILE_RETIRED;
+    if(state==ST_CAREER_DEFEAT)return ST_PROFILE_DEFEAT;
+    if(state==ST_CAREER_CHARTERED)return ST_PROFILE_MOON;
+    return 0u;
+}
+static void write_progress(volatile uint8_t *ram,uint8_t next,uint8_t previous,uint8_t state){
+    volatile uint8_t *dst=ram+ST_SAVE_PROGRESS_OFFSET(next);
+    uint8_t i,prior_ending=0u,ending=completed_ending(state);
+    if(previous!=ST_SAVE_NO_SLOT){
+        const volatile uint8_t *src=ram+ST_SAVE_PROGRESS_OFFSET(previous);
+        for(i=0u;i<ST_SAVE_PROGRESS_BYTES;i++)dst[i]=src[i];
+        prior_ending=completed_ending(ram[ST_SAVE_FIELD_OFFSET(previous,game_over)]);
+    }else{
+        for(i=0u;i<ST_SAVE_PROGRESS_BYTES;i++)dst[i]=0u;
+    }
+    /* A final result is counted on its first committed save, regardless of
+     * ranking. Re-saving the result is idempotent; pending defeat isn't final. */
+    if(ending && !prior_ending){
+        uint16_t count=read16(dst,0u);
+        if(count!=65535u)write16(dst,0u,(uint16_t)(count+1u));
+        dst[2]|=ending;
+    }
+}
 static void write_scores(volatile uint8_t *dst,const STHighScores *scores){
     uint8_t i,j;
     for(i=0;i<ST_SCORE_HIGHSCORES;i++){
@@ -176,7 +212,7 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     volatile uint8_t *slot=ram+next*ST_SAVE_SLOT_BYTES;
     volatile uint8_t *trailer=ram+ST_SAVE_SCORE_OFFSET(next);
     uint16_t i;
-    /* Publish the entire game and rankings with one commit marker. */
+    /* Publish the entire game, rankings and permanent progress with one commit marker. */
     for(i=0;i<4u;i++)slot[i]=0;
     for(i=0;i<ST_SAVE_GAME_BYTES;i++)slot[ST_SAVE_HEADER_BYTES+i]=src[i];
     if(scores)write_scores(trailer,scores);
@@ -186,6 +222,7 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     }else{
         for(i=0;i<ST_SAVE_SCORE_BYTES;i++)trailer[i]=0;
     }
+    write_progress(ram,next,previous,g->game_over);
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_PAYLOAD_BYTES);
     write32(slot,8u,last+1u);

@@ -61,6 +61,61 @@ static void test_trade_and_retire(void){
     printf("PASS: earned at least 500,000 credits through %u trading voyages and retired\n",voyage);
 }
 
+static void test_permanent_progress(void){
+    STProfileProgress progress;
+    uint8_t i;
+    memset(ram,0,sizeof(ram));
+    assert(!st_save_load_progress_slots(&progress,ram));
+    assert(!progress.completed && !progress.endings && !progress.unlock_flags);
+    assert(st_game_new(&game,117UL,2u));
+    st_scores_clear(&scores);
+    st_save_store_slots(ram,&game);
+    assert(st_save_load_progress_slots(&progress,ram) && !progress.completed);
+    for(i=0u;i<4u;i++){
+        assert(st_career_finish(&game,&scores,ST_CAREER_RETIRED));
+        st_save_store_profile_slots(ram,&game,&scores);
+        assert(st_save_load_progress_slots(&progress,ram) &&
+               progress.completed==i+1u && progress.endings==ST_PROFILE_RETIRED);
+        st_save_store_profile_slots(ram,&game,&scores);
+        assert(st_save_load_progress_slots(&progress,ram) && progress.completed==i+1u);
+        assert(st_game_new(&game,118UL+i,2u));
+        st_save_store_slots(ram,&game);
+        assert(st_save_load_progress_slots(&progress,ram) && progress.completed==i+1u);
+    }
+    /* The fourth retirement counts even if the top-three ranking is full. */
+    game.hull=0u;game.game_over=ST_CAREER_PENDING_DEFEAT;
+    st_save_store_slots(ram,&game);
+    assert(st_save_load_progress_slots(&progress,ram) && progress.completed==4u);
+    assert(st_career_finish(&game,&scores,ST_CAREER_DEFEAT));
+    st_save_store_profile_slots(ram,&game,&scores);
+    assert(st_save_load_progress_slots(&progress,ram) && progress.completed==5u &&
+           progress.endings==(ST_PROFILE_RETIRED|ST_PROFILE_DEFEAT));
+    /* Last committed slot is 0: corrupt progress and roll back the result too. */
+    {uint32_t a=0,b=0;uint8_t latest;
+     assert(st_save_slot_valid(ram,&a) && st_save_slot_valid(ram+ST_SAVE_SLOT_BYTES,&b));
+     latest=(uint8_t)(b>a);
+     ram[ST_SAVE_PROGRESS_OFFSET(latest)]^=1u;
+     assert(st_save_load_progress_slots(&progress,ram) && progress.completed==4u);
+     assert(st_save_load_slots(&restored,ram) && restored.game_over==ST_CAREER_PENDING_DEFEAT);
+    }
+    st_save_store_profile_slots(ram,&game,&scores);
+    assert(st_save_load_progress_slots(&progress,ram) && progress.completed==5u);
+    assert(st_game_new(&game,155UL,2u));
+    st_save_store_slots(ram,&game);
+    /* Synthetic finished moon state, as in the result UI fixture. */
+    game.game_over=ST_CAREER_CHARTERED;
+    st_save_store_profile_slots(ram,&game,&scores);
+    assert(st_save_load_progress_slots(&progress,ram) && progress.completed==6u &&
+           progress.endings==(ST_PROFILE_RETIRED|ST_PROFILE_DEFEAT|ST_PROFILE_MOON));
+    assert(!progress.unlock_flags);
+    for(i=0u;i<sizeof(progress.reserved);i++)assert(!progress.reserved[i]);
+    assert(st_game_new(&game,156UL,2u));
+    for(i=0u;i<sizeof(game.career_extension);i++)assert(!game.career_extension[i]);
+    game.career_extension[15]=0x42u;
+    st_save_store_slots(ram,&game);
+    assert(st_save_load_slots(&restored,ram) && restored.career_extension[15]==0x42u);
+    assert(st_save_load_progress_slots(&progress,ram) && progress.completed==6u);
+}
 int main(void){
     int32_t estate,points;
     assert(!st_save_has_slots(ram));
@@ -136,6 +191,7 @@ int main(void){
     assert(!scores.entries[0].name[0] && !scores.entries[1].name[0]);
     test_preview_charter();
     test_trade_and_retire();
-    puts("PASS: retire and record defeats once, preserve preview results, recover interrupted saves");
+    test_permanent_progress();
+    puts("PASS: retire and record defeats once, preserve results, permanent progression, recover interrupted saves");
     return 0;
 }
