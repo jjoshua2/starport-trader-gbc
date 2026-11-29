@@ -51,7 +51,7 @@ typedef struct {
 #define ST_MERC_SLOTS 2u
 typedef struct {
     uint8_t home[ST_MERCENARIES];
-    uint8_t skills[ST_MERCENARIES][2];
+    uint8_t skills[ST_MERC_ZEETHIBAL][2]; /* Includes the initially hidden Zeethibal. */
     uint8_t aboard[ST_MERC_SLOTS];
 } STMercenaryRoster;
 typedef struct {
