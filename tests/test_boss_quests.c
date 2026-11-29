@@ -1,6 +1,7 @@
 /* Host and cartridge-state regressions for the original bosses. GPL-2.0-or-later. */
 #include "boss_quests.h"
 #include "campaign.h"
+#include "news.h"
 #include "save_codec.h"
 #include <assert.h>
 #include <stdio.h>
@@ -30,9 +31,37 @@ static void win(void){
     assert(!g.encounter.active && !g.game_over);
     assert(g.credits==credits && g.police_score==record+1 && g.reputation>rep);
 }
+static void test_boss_news(void){
+    STNewsStory story;
+    uint32_t rng;
+    uint8_t i;
+    start();g.current=g.dragonfly_offer;rng=g.galaxy.rng_state;
+    assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_DRAGONFLY && !story.prefix);
+    st_game_set_police_score(&g,-6);
+    for(i=0u;st_news_story(&g,i,&story) && i<240u;i++)assert(story.kind!=ST_NEWS_DRAGONFLY);
+    assert(g.galaxy.rng_state==rng);
+    st_game_set_police_score(&g,0);
+    assert(st_campaign_accept(&g)==ST_TRADE_OK);
+    for(i=1u;i<=3u;i++){
+        g.current=st_boss_dragonfly_target(i);
+        assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_DRAGONFLY && story.prefix==i);
+        assert(st_campaign_accept(&g)==ST_TRADE_OK);
+    }
+    g.current=ST_BOSS_ZALKON;
+    assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_DRAGONFLY && story.prefix==4u);
+    g.dragonfly_status=5u;
+    assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_BOSS_WIN && story.prefix==1u);
+    start();g.current=g.monster_offer;
+    assert(st_campaign_accept(&g)==ST_TRADE_OK);
+    g.current=ST_BOSS_ACAMAR;
+    assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_MONSTER);
+    g.monster_status=2u;st_boss_set_monster_hull(&g,0u);
+    assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_BOSS_WIN && !story.prefix);
+}
 int main(void){
     uint8_t i,d;
     uint32_t seed,rng;
+    test_boss_news();
     for(d=0u;d<ST_DIFFICULTIES;d++)for(seed=1;seed<=16u;seed++){
         assert(st_game_new(&g,seed,d));
         assert(st_boss_valid(&g) && g.monster_offer<ST_SYSTEMS && g.dragonfly_offer<ST_SYSTEMS);

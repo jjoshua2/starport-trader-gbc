@@ -114,7 +114,7 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         case ST_EVENT_SCARAB_DESTROYED:
             line(5,"SCARAB DESTROYED");line(7,"Claim your reward.");break;
         case ST_EVENT_HULL_UPGRADE:
-            line(5,"UPGRADE HULL");line(7,"Strengthen this ship.");
+            line(5,"UPGRADE HULL");line(7,"Strengthen this hull");
             line(10,"Hull strength +50");break;
         default:line(6,"No event available");line(17,"B: PORT REPORT");return;
     }
@@ -126,7 +126,7 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     line(17,"B: PORT REPORT");
 }
 void st_draw_campaign_log(const STGame *g) ST_GAME_BANKED {
-    uint8_t y=5u,compact=st_campaign_open_quests(g)>5u;
+    uint8_t y=5u,compact=st_campaign_open_quests(g)>4u || st_boss_open_quests(g)>0u;
     line(3,"QUEST LOG");
     if(g->campaign.moon_bought)line(y++,"Claim moon at Utopia");
     if(g->campaign.medicine==1u){line(y++,"Antidote to Japori");if(!compact)line(y++,"10 bays reserved");}

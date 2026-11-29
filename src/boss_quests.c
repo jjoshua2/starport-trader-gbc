@@ -86,7 +86,8 @@ void st_scarab_init(STGame *g) ST_GAME_BANKED {
 uint8_t st_scarab_valid(const STGame *g) ST_GAME_BANKED {
     uint8_t i,w=g->scarab_exit,offer=g->scarab_offer;
     if(g->scarab_status>ST_SCARAB_SPENT)return 0u;
-    if(w==ST_EVENT_NO_LOCATION)return !g->scarab_status && offer==ST_EVENT_NO_LOCATION;
+    if(w==ST_EVENT_NO_LOCATION)return !g->scarab_status && offer==ST_EVENT_NO_LOCATION &&
+        !(g->encounter.active && g->encounter.kind==ST_ENC_SCARAB);
     if(w>=ST_SYSTEMS || scarab_occupied(g,w))return 0u;
     for(i=0u;i<ST_WORMHOLES;i++)if(g->galaxy.wormholes[i]==w)break;
     if(i==ST_WORMHOLES)return 0u;

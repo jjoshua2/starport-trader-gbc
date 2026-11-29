@@ -40,7 +40,7 @@ and its neighboring classes.
 
 - Event placement excludes occupied worlds and reserves fixed quest destinations
   (Palm Traveler.c:1500–1555 contains several incorrect conditions/indices).
-  Scarab still needs its own dedicated placement regression when ported.
+  Scarab chooses an unoccupied wormhole exit or omits the quest when none is available; test_scarab covers collision exhaustion and routing.
 - Total ship berth validation counts both passengers and hired crew, preventing
   the invalid downgrade described by Android GameState.java:1602 and :1623.
 - Ship purchases account for retained rare equipment in the final price and
@@ -50,9 +50,8 @@ and its neighboring classes.
 
 ## Next verified candidates
 
-- Suppress hidden Dragonfly/Scarab quest headlines (GameState.java:7553–7555)
-  and implement the attack-fleeing option using its actual option state
-  (GameState.java:5957) when those features are ported.
+- Dragonfly/Scarab headlines are now hidden when the quest offer is ineligible (GameState.java:7553–7555); test_boss_quests and test_scarab cover the gates.
+- Implement the attack-fleeing option using its actual option state (GameState.java:5957) when that feature is ported.
 - Marie Celeste follow-up customs should be canceled when illicit cargo has been
   discarded; see GameState.java:3475, :3661, :4635. Implement with that quest.
 

@@ -1,5 +1,5 @@
 /* 20-column newspaper, one headline at a time. GPL-2.0-or-later. */
-#pragma bank 11
+#pragma bank 12
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "news_ui.h"
@@ -35,6 +35,23 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
         line(11,"docks at this port.");
     }else if(story.kind==ST_NEWS_HERO){
         line(9,"Locals welcome");line(10,"visiting hero!");
+    }else if(story.kind==ST_NEWS_MONSTER){
+        line(9,"Space monster");line(10,"threatens Acamar!");
+    }else if(story.kind==ST_NEWS_DRAGONFLY){
+        switch(story.prefix){
+            case 0u:line(9,"Experimental craft");line(10,"stolen!");break;
+            case 1u:line(9,"Investigators spot");line(10,"strange craft.");break;
+            case 2u:line(9,"Odd craft sighted");line(10,"in Melina orbit.");break;
+            case 3u:line(9,"Strange ship seen");line(10,"in Regulas orbit.");break;
+            default:line(9,"Unidentified ship:");line(10,"threat to Zalkon?");break;
+        }
+    }else if(story.kind==ST_NEWS_BOSS_WIN){
+        line(9,story.prefix?"Stolen ship down!":"Hero slays monster!");
+        line(10,story.prefix?"Dragonfly destroyed.":"Parade planned.");
+    }else if(story.kind==ST_NEWS_SCARAB){
+        if(!story.prefix){line(9,"Security scandal:");line(10,"test craft stolen!");}
+        else if(story.prefix==1u){line(9,"Wormhole travelers");line(10,"harassed by craft!");}
+        else {line(9,"Stolen craft down!");line(10,"Traffic delayed.");}
     }else if(story.kind==ST_NEWS_QUIET){
         line(9,"No major reports.");
     }else{
