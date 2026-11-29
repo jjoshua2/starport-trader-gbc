@@ -107,9 +107,13 @@ static uint16_t profile_checksum(const volatile uint8_t *ram,uint8_t index,uint1
         for(i=0u;i<ST_SAVE_QUOTE_BITS_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
     if(version>=ST_SAVE_LOTTERY_VERSION)crc=crc_byte(crc,ram[ST_SAVE_LOTTERY_OFFSET+index]);
-    if(version>=ST_SAVE_VERSION){
+    if(version>=ST_SAVE_BOSS_VERSION){
         src=ram+ST_SAVE_BOSS_OFFSET+index*ST_SAVE_BOSS_BYTES;
         for(i=0u;i<ST_SAVE_BOSS_BYTES;i++)crc=crc_byte(crc,src[i]);
+    }
+    if(version>=ST_SAVE_VERSION){
+        src=ram+ST_SAVE_SCARAB_OFFSET+index*ST_SAVE_SCARAB_BYTES;
+        for(i=0u;i<ST_SAVE_SCARAB_BYTES;i++)crc=crc_byte(crc,src[i]);
     }
     return crc;
 }
@@ -197,12 +201,16 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
         g->criminal_quote_bits=read16(ram,ST_SAVE_QUOTE_BITS_OFFSET+index*ST_SAVE_QUOTE_BITS_BYTES);
     /* An imported career is not a new commander. Never create a second prize. */
     g->lottery_location=version>=ST_SAVE_LOTTERY_VERSION ? ram[ST_SAVE_LOTTERY_OFFSET+index] : ST_EVENT_NO_LOCATION;
-    if(version>=ST_SAVE_VERSION){
+    if(version>=ST_SAVE_BOSS_VERSION){
         const volatile uint8_t *boss=ram+ST_SAVE_BOSS_OFFSET+index*ST_SAVE_BOSS_BYTES;
         g->monster_offer=boss[0];g->dragonfly_offer=boss[1];
         g->monster_status=boss[2];g->dragonfly_status=boss[3];
         g->monster_hull_bytes[0]=boss[4];g->monster_hull_bytes[1]=boss[5];
     }else st_boss_init(g);
+    if(version>=ST_SAVE_VERSION){
+        const volatile uint8_t *scarab=ram+ST_SAVE_SCARAB_OFFSET+index*ST_SAVE_SCARAB_BYTES;
+        g->scarab_offer=scarab[0];g->scarab_exit=scarab[1];g->scarab_status=scarab[2];
+    }else st_scarab_init(g);
     if(g->criminal_quote_bits>>ST_GOODS)return 0;
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
@@ -215,19 +223,19 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
            g->commander_trader+g->commander_engineer!=20u) ||
         (version>=ST_SAVE_CAMPAIGN_VERSION && (uint16_t)g->commander_pilot+g->commander_fighter+
            g->commander_trader+g->commander_engineer<20)) ||
-       !st_boss_valid(g) || !st_campaign_valid(g) || !st_campaign_wild_valid(g) || !st_cargo_quests_valid(g) || g->news_paid>1u ||
+       !st_boss_valid(g) || !st_scarab_valid(g) || !st_campaign_valid(g) || !st_campaign_wild_valid(g) || !st_cargo_quests_valid(g) || g->news_paid>1u ||
        !st_crew_valid(g) ||
        g->trader_skill!=st_game_effective_skill(g,ST_SKILL_TRADER) ||
        g->services.escape_pod>1u || g->services.insurance>g->services.escape_pod ||
        (!g->services.insurance && g->services.no_claim) ||
-       g->hull>st_shiptypes[g->ship_type].hull_strength ||
+       g->hull>st_game_hull_max(g) ||
        g->game_over>ST_CAREER_CHARTERED ||
        (version==ST_SAVE_LEGACY_VERSION && g->game_over>ST_CAREER_PENDING_DEFEAT) ||
        (version==ST_SAVE_RANKINGS_VERSION && g->game_over>ST_CAREER_DEFEAT) ||
        g->encounter.active>1u || (g->game_over && g->encounter.active) ||
        g->encounter.ticks_left>ST_ROUTE_ROLLS ||
        (g->encounter.active && (g->encounter.kind<ST_ENC_PIRATE ||
-                                g->encounter.kind>ST_ENC_DRAGONFLY ||
+                                g->encounter.kind>ST_ENC_SCARAB ||
                                 (g->encounter.kind==ST_ENC_MANTIS &&
                                  (g->encounter.session.opponent.kind!=ST_ENC_MANTIS ||
                                   g->encounter.session.opponent.ship.ship_type!=ST_SHIP_MANTIS)) ||
@@ -317,6 +325,8 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
      boss[0]=g->monster_offer;boss[1]=g->dragonfly_offer;
      boss[2]=g->monster_status;boss[3]=g->dragonfly_status;
      boss[4]=g->monster_hull_bytes[0];boss[5]=g->monster_hull_bytes[1];}
+    {volatile uint8_t *scarab=ram+ST_SAVE_SCARAB_OFFSET+next*ST_SAVE_SCARAB_BYTES;
+     scarab[0]=g->scarab_offer;scarab[1]=g->scarab_exit;scarab[2]=g->scarab_status;}
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_CORE_BYTES);
     write32(slot,8u,last+1u);
