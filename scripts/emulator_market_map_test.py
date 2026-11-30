@@ -213,6 +213,49 @@ def check_boarding(build_rom, planner, directory):
     print("PASS: full-hold boarding, jettison, selected plunder, and cold resume")
 
 
+def check_singularity_skip(build_rom, planner, directory):
+    rom = directory / "singularity-skip.gbc"
+    shutil.copyfile(build_rom, rom)
+    rom.with_suffix(".gbc.ram").write_bytes(
+        subprocess.check_output([planner.resolve(), "--campaign-experiment-reward"])
+    )
+    emulator = boot(rom)
+    try:
+        press(emulator, "a", settle=1200)
+        press(emulator, "select")
+        press(emulator, "a")
+        assert "EXPERIMENT STOPPED" in screen_lines(emulator)
+        press(emulator, "a", settle=1200)
+        assert "Event completed" in screen_lines(emulator)
+        press(emulator, "b")
+        press(emulator, "b")
+        open_hub_option(emulator, "GALAXY MAP")
+        press(emulator, "select")
+        first = screen_lines(emulator)
+        assert first[17] == "U/D:1  L/R:10", first
+        press(emulator, "right")
+        tenth = screen_lines(emulator)
+        assert tenth[14] != first[14]
+        press(emulator, "left")
+        assert screen_lines(emulator) == first
+        for _ in range(10):
+            press(emulator, "down")
+        assert screen_lines(emulator) == tenth
+        # Reversibility also holds after many skips across the world-index wrap.
+        for _ in range(12):
+            press(emulator, "right")
+        for _ in range(12):
+            press(emulator, "left")
+        assert screen_lines(emulator) == tenth
+        press(emulator, "a")
+        assert "Use singularity?" in screen_lines(emulator)
+        press(emulator, "b")
+        assert screen_lines(emulator) == tenth
+    finally:
+        emulator.stop(save=False)
+    print("PASS: singularity skips ten legal destinations without committing travel")
+
+
 def main(build_rom, planner=None):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -230,6 +273,7 @@ def main(build_rom, planner=None):
             check_unquoted_sale(build_rom, planner, Path(temp))
             check_wreck_jettison(build_rom, planner, Path(temp))
             check_boarding(build_rom, planner, Path(temp))
+            check_singularity_skip(build_rom, planner, Path(temp))
     print("PASS: ten native market icons, stock and inventory columns, and Navigator fuel telemetry")
 
 
