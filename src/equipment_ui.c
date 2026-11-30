@@ -1,5 +1,7 @@
 /* Native equipment shop and read-only comparisons. GPL-2.0-or-later. */
 #pragma bank 4
+#include <gb/gb.h>
+#include <gb/cgb.h>
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "equipment_ui.h"
@@ -52,43 +54,76 @@ static void begin(uint8_t confirm,const char *title){
     st_ui_color_row(3u,ST_UI_HEADING);
     st_ui_color_row(17u,ST_UI_HEADING);
 }
-void st_draw_equipment_buy(const STGame *g,uint8_t cat,uint8_t item,uint8_t confirm,uint8_t feedback) ST_GAME_BANKED {
+/* partial=1 item-only, partial=2 category change. Static title, credits,
+ * controls and unchanged fitted totals remain on screen. */
+static void clear_feedback(void){
+    fill_bkg_rect(0u,14u,20u,2u,0u);
+    fill_bkg_rect_attributes(0u,14u,20u,2u,0u);
+    VBK_REG=VBK_TILES;
+}
+void st_draw_equipment_buy(const STGame *g,uint8_t cat,uint8_t item,uint8_t confirm,uint8_t feedback,uint8_t partial) ST_GAME_BANKED {
     uint8_t i,cap=capacity(g,cat),free=0u,status=st_game_equipment_buy_status(g,cat,item);
     uint16_t total=0u;
     const int8_t *slots=items(g,cat);
-    begin(confirm,"EQUIPMENT BUY");
+    if(!partial)begin(confirm,"EQUIPMENT BUY");
+    else{
+        fill_bkg_rect(0u,4u,20u,1u,0u);
+        fill_bkg_rect(0u,6u,20u,3u,0u);
+        fill_bkg_rect(0u,12u,20u,1u,0u);
+        if(partial==2u){
+            fill_bkg_rect(0u,10u,20u,1u,0u);
+            fill_bkg_rect(0u,13u,20u,1u,0u);
+        }
+        clear_feedback();
+        fill_bkg_rect(0u,17u,20u,1u,0u);
+    }
     gotoxy(0,4);printf("%s %u/%u",categories[cat],(unsigned)(item+1u),
         (unsigned)(cat==ST_EQUIP_WEAPON?ST_BUYABLE_WEAPONS:cat==ST_EQUIP_SHIELD?ST_BUYABLE_SHIELDS:ST_BUYABLE_GADGETS));
     gotoxy(0,6);printf("%s",name(cat,item));
     gotoxy(0,7);effect(cat,item);
     gotoxy(0,8);printf("Cost: ");amount(price(cat,item)*(uint32_t)(100u-g->trader_skill)/100u);
-    gotoxy(0,9);printf("Credits: ");amount(g->credits);
-    for(i=0u;i<cap;i++){
-        if(slots[i]<0)free++;
-        else if(cat==ST_EQUIP_WEAPON)total+=st_weapons[(uint8_t)slots[i]].power;
-        else if(cat==ST_EQUIP_SHIELD)total+=st_shields[(uint8_t)slots[i]].power;
+    if(!partial){
+        gotoxy(0,9);printf("Credits: ");amount(g->credits);
+        gotoxy(0,11);printf("Tech level: %u",(unsigned)g->galaxy.systems[g->current].market.tech);
     }
-    gotoxy(0,10);printf("Free slots: %u/%u",(unsigned)free,(unsigned)cap);
-    gotoxy(0,11);printf("Tech level: %u",(unsigned)g->galaxy.systems[g->current].market.tech);
+    if(partial!=1u){
+        for(i=0u;i<cap;i++){
+            if(slots[i]<0)free++;
+            else if(cat==ST_EQUIP_WEAPON)total+=st_weapons[(uint8_t)slots[i]].power;
+            else if(cat==ST_EQUIP_SHIELD)total+=st_shields[(uint8_t)slots[i]].power;
+        }
+        gotoxy(0,10);printf("Free slots: %u/%u",(unsigned)free,(unsigned)cap);
+        st_ui_color_row(10u,free?ST_UI_GOOD:ST_UI_CAUTION);
+        gotoxy(0,13);
+        if(cat==ST_EQUIP_WEAPON)printf("Fitted power: %u",(unsigned)total);
+        else if(cat==ST_EQUIP_SHIELD)printf("Fitted max: %u",(unsigned)total);
+    }
     gotoxy(0,12);printf("Needs tech: %u",(unsigned)tech(cat,item));
-    gotoxy(0,13);
-    if(cat==ST_EQUIP_WEAPON)printf("Fitted power: %u",(unsigned)total);
-    else if(cat==ST_EQUIP_SHIELD)printf("Fitted max: %u",(unsigned)total);
     if(feedback==ST_TRADE_OK){gotoxy(0,14);printf("DONE");st_ui_color_row(14u,ST_UI_GOOD);}
     if(cat==ST_EQUIP_GADGET && item!=ST_GADGET_EXTRA_BAYS && st_game_has_gadget(g,item)){
         gotoxy(0,15);printf("ALREADY INSTALLED");st_ui_color_row(15u,ST_UI_CAUTION);
     }else if(status!=ST_TRADE_OK)issue(status);
-    gotoxy(0,16);printf(confirm?"A: CONFIRM BUY":"LR: TYPE UP/DN: ITEM");
+    if(!partial){
+        gotoxy(0,16);printf(confirm?"A: CONFIRM BUY":"LR: TYPE UP/DN: ITEM");
+        st_ui_color_row(8u,ST_UI_INFO);
+    }
     gotoxy(0,17);printf(status==ST_TRADE_OK?"A: OK   B: BACK":"B: BACK");
-    st_ui_color_row(8u,ST_UI_INFO);
-    st_ui_color_row(10u,free?ST_UI_GOOD:ST_UI_CAUTION);
 }
-void st_draw_equipment_sell(const STGame *g,uint8_t cat,uint8_t slot,uint8_t confirm,uint8_t feedback) ST_GAME_BANKED {
+void st_draw_equipment_sell(const STGame *g,uint8_t cat,uint8_t slot,uint8_t confirm,uint8_t feedback,uint8_t partial) ST_GAME_BANKED {
     uint8_t cap=capacity(g,cat);
     int8_t owned=items(g,cat)[slot];
     uint32_t refund;
     uint8_t status=st_game_equipment_sell_quote(g,cat,slot,&refund);
-    begin(confirm,"EQUIPMENT SELL");
+    if(!partial)begin(confirm,"EQUIPMENT SELL");
+    else{
+        fill_bkg_rect(0u,4u,20u,1u,0u);
+        fill_bkg_rect(0u,6u,20u,2u,0u);
+        fill_bkg_rect(0u,9u,20u,3u,0u);
+        fill_bkg_rect_attributes(0u,9u,20u,2u,0u);
+        VBK_REG=VBK_TILES;
+        clear_feedback();
+        fill_bkg_rect(0u,17u,20u,1u,0u);
+    }
     gotoxy(0,4);printf("%s SLOT %u",categories[cat],(unsigned)(slot+1u));
     gotoxy(0,6);
     if(slot>=cap)printf("(not available)");
@@ -97,7 +132,7 @@ void st_draw_equipment_sell(const STGame *g,uint8_t cat,uint8_t slot,uint8_t con
         printf("%s",name(cat,(uint8_t)owned));
         gotoxy(0,7);effect(cat,(uint8_t)owned);
     }
-    gotoxy(0,8);printf("Cr: ");amount(g->credits);
+    if(!partial){gotoxy(0,8);printf("Cr: ");amount(g->credits);}
     if(status==ST_TRADE_OK){
         gotoxy(0,9);printf("Refund: ");amount(refund);
         gotoxy(0,10);printf("After: ");amount(g->credits+refund);
@@ -111,6 +146,6 @@ void st_draw_equipment_sell(const STGame *g,uint8_t cat,uint8_t slot,uint8_t con
     }
     if(feedback==ST_TRADE_OK){gotoxy(0,14);printf("DONE");st_ui_color_row(14u,ST_UI_GOOD);}
     if(status==ST_TRADE_NO_SPACE)issue(status);
-    gotoxy(0,16);printf(confirm?"A: CONFIRM SELL":"LR: TYPE UP/DN: SLOT");
+    if(!partial){gotoxy(0,16);printf(confirm?"A: CONFIRM SELL":"LR: TYPE UP/DN: SLOT");}
     gotoxy(0,17);printf(status==ST_TRADE_OK?"A: OK   B: BACK":"B: BACK");
 }

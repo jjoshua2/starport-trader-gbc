@@ -297,9 +297,9 @@ static void draw(void){
     }else if(page==PAGE_SHIP_LIST || page==PAGE_SHIP_CONFIRM){
         st_draw_ship_offer(&game,chosen_ship,page==PAGE_SHIP_CONFIRM,ship_keep);
     }else if(page==PAGE_GEAR_LIST || page==PAGE_GEAR_CONFIRM){
-        st_draw_equipment_buy(&game,gear_category,gear_item,page==PAGE_GEAR_CONFIRM,ship_feedback);
+        st_draw_equipment_buy(&game,gear_category,gear_item,page==PAGE_GEAR_CONFIRM,ship_feedback,0u);
     }else if(page==PAGE_GEAR_SELL || page==PAGE_GEAR_SELL_CONFIRM){
-        st_draw_equipment_sell(&game,sell_category,gear_slot,page==PAGE_GEAR_SELL_CONFIRM,ship_feedback);
+        st_draw_equipment_sell(&game,sell_category,gear_slot,page==PAGE_GEAR_SELL_CONFIRM,ship_feedback,0u);
     }
 }
 /* Native speed switch, following the documented KEY1/STOP protocol.
@@ -980,6 +980,10 @@ static void press(uint8_t key){
         if(key & J_B)page=PAGE_SHIP;
         else if(key & J_SELECT){gear_return=page;page=PAGE_EQUIPMENT_OVERVIEW;}
         else if((key & J_A) && st_game_equipment_buy_status(&game,gear_category,gear_item)==ST_TRADE_OK)page=PAGE_GEAR_CONFIRM;
+        else if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT)){
+            st_draw_equipment_buy(&game,gear_category,gear_item,0u,ship_feedback,
+                (key & (J_LEFT|J_RIGHT))?2u:1u);return;
+        }
     }else if(page==PAGE_GEAR_CONFIRM){
         if(key & J_B)page=PAGE_GEAR_LIST;
         else if(key & J_A){
@@ -999,6 +1003,8 @@ static void press(uint8_t key){
             uint32_t refund;
             if(st_game_equipment_sell_quote(&game,sell_category,gear_slot,&refund)==ST_TRADE_OK)
                 page=PAGE_GEAR_SELL_CONFIRM;
+        }else if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT)){
+            st_draw_equipment_sell(&game,sell_category,gear_slot,0u,ship_feedback,1u);return;
         }
     }else if(page==PAGE_GEAR_SELL_CONFIRM){
         if(key & J_B)page=PAGE_GEAR_SELL;
