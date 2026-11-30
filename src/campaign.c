@@ -61,15 +61,16 @@ static uint8_t place(const STGame *g,uint32_t *rng,uint8_t high_tech){
 /* Original placement: choose the closest unused system at least 70
  * parsecs from Gemulon; do not move any already-persisted event. */
 void st_campaign_expand(STGame *g) ST_GAME_BANKED {
-    uint8_t world,best=ST_EVENT_NO_LOCATION,dist,nearest=255u;
+    uint8_t world,best=ST_EVENT_NO_LOCATION;
+    uint16_t upper=0u;
     uint32_t rng=0x85ebca6bUL;
     memset(&g->campaign_extra,0,sizeof(g->campaign_extra));
     g->campaign_extra.jarek_location=ST_EVENT_NO_LOCATION;
     for(world=1u;world<ST_SYSTEMS;world++){
         rng=(rng^g->galaxy.systems[world].x^((uint32_t)g->galaxy.systems[world].y<<8))*16777619UL;
         if(occupied(g,world))continue;
-        dist=st_travel_distance(&g->galaxy.systems[world],&g->galaxy.systems[ST_EVENT_GEMULON]);
-        if(dist>=70u && dist<nearest){nearest=dist;best=world;}
+        if(st_quest_distance_improves(st_squared_distance(&g->galaxy.systems[world],
+                                     &g->galaxy.systems[ST_EVENT_GEMULON]),&upper))best=world;
     }
     g->campaign_extra.invasion_location=best;
     if(!rng)rng=1u;

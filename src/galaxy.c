@@ -221,8 +221,7 @@ uint16_t st_squared_distance(const STSystem *a, const STSystem *b) ST_GALAXY_HOM
      */
     return (uint16_t)(x*x+y*y);
 }
-uint8_t st_travel_distance(const STSystem *a, const STSystem *b) {
-    uint16_t sq=st_squared_distance(a,b);
+static uint8_t distance_from_square(uint16_t sq){
     uint16_t lo=0,hi=187u,mid,square;
     /* 8 iterations vs up to 186 linear sqrt iterations on Game Boy. */
     while(lo<=hi) {
@@ -233,6 +232,26 @@ uint8_t st_travel_distance(const STSystem *a, const STSystem *b) {
         else hi=(uint16_t)(mid-1u);
     }
     return (uint8_t)hi;
+}
+uint8_t st_travel_distance(const STSystem *a,const STSystem *b){
+    return distance_from_square(st_squared_distance(a,b));
+}
+/* Find the first nearest quest port at least 70 parsecs away, using the
+ * same truncated distance and strict comparison as the original search.
+ * A squared upper bound excludes ties even if their actual squared
+ * distances differ. Only a newly improving candidate needs a square root.
+ * Zero is the sentinel for no candidate yet. */
+uint8_t st_quest_distance_improves(uint16_t squared,uint16_t *upper){
+    uint16_t distance;
+#ifdef ST_QUEST_DISTANCE_LEGACY
+    distance=distance_from_square(squared);
+    if(distance<70u || (*upper && distance*distance>=*upper))return 0u;
+#else
+    if(squared<4900u || (*upper && squared>=*upper))return 0u;
+    distance=distance_from_square(squared);
+#endif
+    *upper=distance*distance;
+    return 1u;
 }
 uint8_t st_within_travel_range(const STSystem *a,const STSystem *b,uint8_t fuel){
     uint16_t next=(uint16_t)fuel+1u;

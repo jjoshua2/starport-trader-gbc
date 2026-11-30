@@ -22,15 +22,16 @@ static uint8_t reserved(const STGame *g,uint8_t w){
     return 0u;
 }
 void st_experiment_init(STGame *g) ST_GAME_BANKED {
-    uint8_t w,dist,best=ST_EVENT_NO_LOCATION,nearest=255u;
+    uint8_t w,best=ST_EVENT_NO_LOCATION;
+    uint16_t upper=0u;
     g->experiment_offer=ST_EVENT_NO_LOCATION;g->experiment_status=0u;
     g->rip_probability=g->experiment_news=0u;
     /* Original closest unused port >=70 parsecs from Daled, but also
      * honor existing saved quest locations and fixed destinations. */
     for(w=0u;w<ST_SYSTEMS;w++){
         if(w==g->current || reserved(g,w))continue;
-        dist=st_travel_distance(&g->galaxy.systems[w],&g->galaxy.systems[ST_EX_DALED]);
-        if(dist>=70u && dist<nearest){nearest=dist;best=w;}
+        if(st_quest_distance_improves(st_squared_distance(&g->galaxy.systems[w],
+                                     &g->galaxy.systems[ST_EX_DALED]),&upper))best=w;
     }
     g->experiment_offer=best;
 }

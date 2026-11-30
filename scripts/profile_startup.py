@@ -22,7 +22,13 @@ STAGES = {
     "st_find_start": "galaxy placement, stock and shuffle",
     "st_game_quotes": "select starting port and initialize ship",
     "st_campaign_init": "initial market quotes",
-    "st_sram_save": "quest setup and loading housekeeping",
+    "st_mercenary_init": "campaign, invasion and Wild placement",
+    "st_cargo_quests_init": "mercenary initialization",
+    "st_campaign_lottery_init": "cargo quest placement",
+    "st_boss_init": "lottery placement",
+    "st_scarab_init": "boss placement",
+    "st_experiment_init": "Scarab placement",
+    "st_sram_save": "experiment and loading housekeeping",
 }
 DETAIL = ("st_random", "st_initial_stock")
 

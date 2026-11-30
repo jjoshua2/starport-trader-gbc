@@ -115,11 +115,32 @@ static uint8_t start_reference(STGalaxy *g){
     }
     return chosen;
 }
+/* Exhaustive reference over every squared uint16 distance and possible
+ * previous truncated best (including the initial no-candidate sentinel).
+ * Incremental floor computation is independent of the ROM binary search. */
+static void test_quest_distance_filter(void){
+    unsigned best;
+    for(best=70u;best<=188u;best++){
+        uint32_t squared;
+        unsigned distance=0u;
+        for(squared=0u;squared<=65535UL;squared++){
+            uint16_t upper=best==188u?0u:(uint16_t)(best*best);
+            uint16_t before=upper;
+            uint8_t expected;
+            while(distance<187u && (uint32_t)(distance+1u)*(distance+1u)<=squared)++distance;
+            expected=(uint8_t)(distance>=70u && distance<best);
+            assert(st_quest_distance_improves((uint16_t)squared,&upper)==expected);
+            assert(upper==(expected?(uint16_t)(distance*distance):before));
+        }
+    }
+    puts("PASS: exhaustive nearest-quest distance and tie parity");
+}
 int main(void) {
     uint32_t seed;
     uint8_t start,i,j,reachable;
     uint32_t checks=0;
     assert(st_test_placement_limits());
+    test_quest_distance_filter();
 #ifndef ST_RNG_LEGACY
     test_byte_rng();
 #endif
