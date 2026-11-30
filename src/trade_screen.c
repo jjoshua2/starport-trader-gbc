@@ -45,6 +45,21 @@ uint8_t st_trade_screen_max_quantity(const STGame *g,uint8_t good,uint8_t sellin
     return (uint8_t)(n>75u?75u:n);
 }
 
+void st_trade_sale_preview(const STGame *g,uint8_t good,uint16_t quantity,
+    uint16_t price,uint32_t *basis,uint32_t *proceeds) ST_GAME_BANKED {
+    uint16_t owned;
+    *basis=*proceeds=0UL;
+    if(!g || good>=ST_GOODS || !quantity || !price)return;
+    owned=g->cargo[good];
+    if(!owned)return;
+    if(quantity>owned)quantity=owned;
+    /* SellCargo and TradeInOrbit leave floor(basis * remaining / owned).
+     * Subtract that exact remaining amount rather than rounding each unit. */
+    *basis=g->cost_basis[good]-(g->cost_basis[good]*(owned-quantity))/owned;
+    *proceeds=(uint32_t)quantity*price;
+    if(*proceeds>ST_MAX_CREDITS-g->credits)*proceeds=ST_MAX_CREDITS-g->credits;
+}
+
 /* Palm Cargo.c's quantity dialog reserves the next voyage's service costs
  * and charges 5*(difficulty+1) credits per unit. Match that affordability
  * formula, rather than the inconsistent multiplication in SellCargo. */

@@ -9,6 +9,10 @@ enum { ST_MARKET_READY, ST_MARKET_NO_QUOTE, ST_MARKET_NOT_OWNED,
        ST_MARKET_RESERVED, ST_MARKET_NO_FUNDS };
 uint8_t st_trade_screen_status(const STGame *game,uint8_t good,uint8_t selling) ST_GAME_BANKED;
 uint8_t st_trade_screen_max_quantity(const STGame *game,uint8_t good,uint8_t selling) ST_GAME_BANKED;
+/* Actual allocated historical cost and credited proceeds for a proposed sale.
+ * No mutation, no random draws, no prediction of another world's quote. */
+void st_trade_sale_preview(const STGame *g,uint8_t good,uint16_t quantity,
+    uint16_t price,uint32_t *basis,uint32_t *proceeds) ST_GAME_BANKED;
 /* Paid disposal at a port is independent of whether it buys the good. */
 uint16_t st_game_dump_limit(const STGame *g,uint8_t good) ST_GAME_BANKED;
 uint8_t st_game_dump(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED;

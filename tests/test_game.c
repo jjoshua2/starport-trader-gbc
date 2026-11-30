@@ -204,6 +204,29 @@ static void test_market_status(void){
     game.credits=st_game_next_service_cost(&game)+9u;
     assert(st_trade_screen_status(&game,good,0u)==ST_MARKET_NO_FUNDS);
 }
+static void test_sale_preview(void){
+    uint32_t basis,proceeds;
+    uint16_t n;
+    const uint8_t good=ST_GOOD_WATER;
+    assert(st_game_new(&game,384109UL,2u));
+    game.cargo[good]=7u;game.cost_basis[good]=103u;game.sell_price[good]=21u;
+    for(n=1u;n<=8u;n++){
+        clean=game;
+        st_trade_sale_preview(&game,good,n,game.sell_price[good],&basis,&proceeds);
+        assert(!memcmp(&game,&clean,sizeof(game)));
+        assert(st_game_sell(&game,good,n)==ST_TRADE_OK);
+        assert(basis==clean.cost_basis[good]-game.cost_basis[good]);
+        assert(proceeds==game.credits-clean.credits);
+        game=clean;
+    }
+    game.credits=ST_MAX_CREDITS-3u;clean=game;
+    st_trade_sale_preview(&game,good,7u,21u,&basis,&proceeds);
+    assert(basis==103u && proceeds==3u);
+    assert(st_game_sell(&game,good,7u)==ST_TRADE_OK);
+    assert(proceeds==game.credits-clean.credits && !game.cost_basis[good]);
+    st_trade_sale_preview(&game,good,7u,21u,&basis,&proceeds);
+    assert(!basis && !proceeds);
+}
 static void test_market_debt_limit(void){
     uint8_t water=ST_GOOD_WATER;
     assert(st_game_new(&game,384109UL,2u));
@@ -384,6 +407,7 @@ int main(void){
     test_average_prices();
     test_market_quantity_limits();
     test_market_status();
+    test_sale_preview();
     test_market_debt_limit();
     test_port_disposal();
     test_flight_preferences();

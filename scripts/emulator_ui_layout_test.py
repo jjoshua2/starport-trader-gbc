@@ -221,6 +221,38 @@ def check_impossible_width(p):
     print("PASS: full-width Impossible difficulty and maximum day counter",flush=True)
 
 
+def check_sale_preview(p):
+    press(p,"a",settle=1200)
+    open_hub_option(p,"MARKET")
+    press(p,"right")
+    original=bank(p)
+    press(p,"a")
+    rows=screen_lines(p)
+    assert rows[10:14]==["Quantity: 1 / 7","Total: 21","Basis: 15","Profit: 6"],rows
+    assert rows[7]=="Can sell: 7",rows
+    initial=tilemap(p)
+    press(p,"select")
+    rows=screen_lines(p)
+    assert rows[10:14]==["Quantity: 7 / 7","Total: 147","Basis: 103","Profit: 44"],rows
+    expanded=tilemap(p)
+    assert all(initial[y]==expanded[y] for y in range(18) if y not in (10,11,12,13))
+    press(p,"select")
+    assert tilemap(p)==initial
+    press(p,"b")
+    assert bank(p)==original
+    press(p,"down")
+    press(p,"a")
+    rows=screen_lines(p)
+    assert rows[10:14]==["Quantity: 1 / 2","Total: 40","Basis: 101","Loss: 61"],rows
+    press(p,"a",settle=520)
+    rows=screen_lines(p)
+    assert rows[2]=="SELL  Cr:1040" and rows[5].split()[-1]=="1",rows
+    press(p,"a")
+    rows=screen_lines(p)
+    assert rows[10:14]==["Quantity: 1 / 1","Total: 40","Basis: 100","Loss: 60"],rows
+    print("PASS: actual sale basis, proportional rounding, profit/loss, max toggle and no-op cancel",flush=True)
+
+
 def main(rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -244,6 +276,15 @@ def main(rom, planner):
         p = boot(restricted)
         try:
             check_market_restrictions(p)
+        finally:
+            p.stop(save=False)
+        sale = Path(temp) / "sale-preview.gbc"
+        shutil.copyfile(rom, sale)
+        sale.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()), "--sale-preview"]))
+        p=boot(sale)
+        try:
+            check_sale_preview(p)
         finally:
             p.stop(save=False)
         extreme = Path(temp) / "impossible-width.gbc"
