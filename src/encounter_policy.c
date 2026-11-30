@@ -55,7 +55,7 @@ uint8_t st_game_encounter_can_repeat(const STGame *g,uint8_t action) ST_ENC_GAME
 /* RAM-only combat: four, two or 1.33 rounds per second at nominal 60Hz. */
 uint8_t st_game_auto_period(const STGame *g) ST_ENC_GAME_BANKED {
     uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;
-    return speed==ST_PREF_SPEED_FAST?14u:speed==ST_PREF_SPEED_SLOW?45u:30u;
+    return speed==ST_PREF_SPEED_FAST?ST_AUTO_FAST_FRAMES:speed==ST_PREF_SPEED_SLOW?45u:30u;
 }
 void st_game_cycle_auto_speed(STGame *g,uint8_t forward) ST_ENC_GAME_BANKED {
     uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;

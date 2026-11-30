@@ -328,7 +328,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         }
     } else if (!strcmp(type, "--continuous-attack") || !strcmp(type, "--continuous-flee") ||
                !strcmp(type, "--continuous-low-hull") ||
-               !strcmp(type,"--continuous-fast") || !strcmp(type,"--continuous-slow")) {
+               !strcmp(type,"--continuous-fast") || !strcmp(type,"--continuous-slow") ||
+               !strcmp(type,"--continuous-expected")) {
         STGame trial;
         STEncounterSession *s=&game.encounter.session;
         uint8_t act=!strcmp(type,"--continuous-flee")?ST_ENC_ACTION_FLEE:ST_ENC_ACTION_ATTACK;
@@ -356,18 +357,20 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         s->player.pilot=1u;s->player.fighter=5u;s->player.engineer=1u;
         memcpy(s->player.weapon,game.weapon,sizeof(game.weapon));
         memcpy(s->player.shield,game.shield,sizeof(game.shield));
-        /* Find an actual RNG state where at least three requested actions
+        /* Find an actual RNG state where at least six requested actions
          * remain in the same contact. No mocked combat outcome or ROM hook. */
         for(seed=1u;seed<10000u;seed++){
             uint8_t j;
             game.galaxy.rng_state=seed;trial=game;
-            for(j=0u;j<3u;j++){
+            for(j=0u;j<6u;j++){
                 if(st_game_encounter_action(&trial,act)!=ST_ENC_OUTCOME_STILL_FIGHTING)break;
                 if(st_game_encounter_can_repeat(&trial,act)==low)break;
             }
-            if(j==3u)break;
+            if(j==6u)break;
         }
         if(seed==10000u)return 1;
+        if(!strcmp(type,"--continuous-expected") &&
+           st_game_encounter_action(&game,act)!=ST_ENC_OUTCOME_STILL_FIGHTING)return 1;
     } else if (!strcmp(type, "--boarding-full")) {
         STEncounterSession *s=&game.encounter.session;
         game.cargo[ST_GOOD_FURS]=15u;game.cost_basis[ST_GOOD_FURS]=1500u;

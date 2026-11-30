@@ -66,7 +66,7 @@ static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
 /* Only active in the current contact, never serialized. */
-static uint8_t enc_auto,enc_delay,enc_started;
+static uint8_t enc_auto;
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static STBankAmount bank_edit;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
@@ -260,14 +260,14 @@ static void draw(void){
             fill_bkg_rect(0,12,20,1,0u);
             gotoxy(0,12);printf(enc_auto==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
             fill_bkg_rect(0,17,20,1,0u);
-            gotoxy(0,17);printf("ANY BUTTON: STOP");
+            gotoxy(0,17);printf("OTHER KEYS: STOP");
             /* Keep the auto screen stable; update only its three numeric
              * rows for another continuing round. No cartridge write. */
             fill_bkg_rect(0,10,20,2,0u);
             gotoxy(0,11);printf("Hostile contact");
             fill_bkg_rect(0,13,20,4,0u);
-            enc_delay=st_game_auto_period(&game);
-            enc_started=(uint8_t)sys_time;
+            gotoxy(0,15);printf("HOLD RIGHT: FAST");
+            st_auto_begin(&game);
         }
         return;
     }
@@ -483,7 +483,7 @@ static void start_new(void){
         (void)st_career_copy_name(game.commander_name,setup_name);
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
         gear_category=gear_item=sell_category=gear_slot=0u;
-        enc_auto=0u;enc_delay=0u;
+        enc_auto=0u;
         enc_confirm=0u;enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         jump_mode=0u;target=game.current;
         page=PAGE_HUB;
@@ -509,11 +509,10 @@ static void move_cursor(uint8_t old_row,uint8_t new_row){
 }
 /* Ordinary encounter progress stays in the live WRAM game. Checkpoint
  * the voyage when it finishes (including arrest/rescue), or at a durable
- * career ending. No speculative action or save to roll back. */
-static void resolve_encounter_action(uint8_t act){
-    enc_started=(uint8_t)sys_time;
-        enc_feedback=st_game_encounter_action(&game,act);
-        if(enc_feedback!=ST_ENC_OUTCOME_INVALID)enc_choice=0u;
+ * career ending. Automatic turns are privately prepared in WRAM and
+ * accepted only at their reveal boundary. */
+static void accept_encounter_action(uint8_t act){
+    if(enc_feedback!=ST_ENC_OUTCOME_INVALID)enc_choice=0u;
     if(enc_feedback!=ST_ENC_OUTCOME_INVALID){
         if(act==ST_ENC_ACTION_ATTACK || act==ST_ENC_ACTION_FLEE)st_audio_play(ST_AUDIO_COMBAT);
         if(game.game_over){
@@ -530,6 +529,10 @@ static void resolve_encounter_action(uint8_t act){
        st_game_encounter_can_repeat(&game,act)){
         enc_auto=act;
     }
+}
+static void resolve_encounter_action(uint8_t act){
+    enc_feedback=st_game_encounter_action(&game,act);
+    accept_encounter_action(act);
 }
 static void press(uint8_t key){
     uint8_t limit;
@@ -1096,23 +1099,16 @@ void st_main_loop(void) ST_MAIN_BANKED {
                 draw();
             }
         }else if(page==PAGE_ENCOUNTER && enc_auto){
-            /* The interrupt wins over a scheduled action and is consumed.
-             * No action repeats until the player explicitly chooses one. */
-            if(hit){
-                enc_auto=0u;st_ui_disarm(&ui_input);draw();
-            }else if(!keys && (uint8_t)((uint8_t)sys_time-enc_started)>=enc_delay){
-                /* Input is checked before the next real action. Its RNG and
-                 * consequences advance exactly once; nothing is pre-rolled.
-                 * A full redraw is needed only when automation stops. */
-                resolve_encounter_action(enc_auto);
+            uint8_t decision=st_auto_poll(&game,enc_auto,keys,hit,&enc_feedback);
+            if(decision==ST_AUTO_STOP){
+                enc_auto=0u;draw();
+                ui_input.last_keys=joypad();st_ui_disarm(&ui_input);
+            }else if(decision==ST_AUTO_REVEAL){
+                accept_encounter_action(enc_auto);
                 if(enc_auto){
-                    st_draw_auto_hud(&game);
                     drawn_encounter_round=game.encounter.session.rounds;
                     st_cinematic_round();
-                    /* Usually calculation + HUD take one or two frames.
-                     * Never execute a burst after a pathological overrun. */
-                    if((uint8_t)((uint8_t)sys_time-enc_started)>=enc_delay)
-                        enc_started=(uint8_t)sys_time;
+                    st_auto_begin(&game);
                 }else draw();
                 st_ui_disarm(&ui_input);
             }
@@ -1121,7 +1117,8 @@ void st_main_loop(void) ST_MAIN_BANKED {
             press(hit);
             if(page!=previous_page || arrival_frames)st_ui_disarm(&ui_input);
         }
-        idle_autosave(keys);
+        /* The live buffer is private while automation is pending. */
+        if(!enc_auto)idle_autosave(keys);
         st_cinematic_tick();
     }
 }

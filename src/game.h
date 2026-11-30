@@ -150,6 +150,7 @@ uint8_t st_game_encounter_needs_confirmation(const STGame *g,uint8_t action) ST_
 uint8_t st_game_encounter_back_action(const uint8_t actions[4],uint8_t count) ST_ENC_GAME_BANKED;
 /* UI continuation only: no mutation, RNG draw, or new encounter decision. */
 uint8_t st_game_encounter_can_repeat(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
+#define ST_AUTO_FAST_FRAMES 14u
 uint8_t st_game_auto_period(const STGame *g) ST_ENC_GAME_BANKED;
 void st_game_cycle_auto_speed(STGame *g,uint8_t forward) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED;
