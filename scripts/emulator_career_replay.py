@@ -59,8 +59,17 @@ class Playthrough:
         assert result.returncode == 0, result.stderr.decode()
         return result.stdout.decode().splitlines()
 
+    def rankings(self, key="a"):
+        self.press(key)
+        # A global top-three scan validates three independent banks before
+        # drawing. Wait for the complete screen, not an arbitrary frame delay.
+        return self.wait_until(lambda rows: rows[1] == "CAREER RANKINGS" and rows[17] == "A/B: TITLE")
+
     def progress(self):
         return tuple(map(int, self.planner_output("--profile-progress")[0].split()))
+
+    def legacy_head(self):
+        return self.planner_output("--profile-progress")[1:]
 
     def plan(self, mode=None):
         lines = self.planner_output(mode)
@@ -77,7 +86,7 @@ class Playthrough:
 
     @staticmethod
     def is_hub(lines):
-        return lines[16].startswith("A: OPEN") and lines[17] == "START: SAVE"
+        return lines[16].startswith("A: OPEN") and lines[17] == "START:SAVE SEL:INFO"
 
     def hub_option(self, label, settle=32):
         lines = self.wait_until(self.is_hub)
@@ -212,7 +221,8 @@ class Playthrough:
                 self.boot()
                 self.press("a", settle=1200)
                 assert f"Credits: {credits - 500_000}" in self.wait_until(self.is_hub)
-                assert self.progress() == (0, 0, 0)
+                assert self.progress() == (0, 0, 0, 0, 0)
+                assert self.legacy_head() == ["EMPTY"]
                 bought = True
             elif route == ["CLAIM MOON"]:
                 assert bought
@@ -224,16 +234,18 @@ class Playthrough:
                 assert "MOON CLAIMED" in ending, ending
                 self.emulator.tick(1, render=True)
                 self.emulator.screen.image.save(out / "career-full-moon-ending.png")
-                self.press("a")
-                ranking = self.rows()
+                ranking = self.rankings()
                 assert "1. CHARTERED" in ranking and "2. EMPTY" in ranking, ranking
                 progress = self.progress()
-                assert progress[0] == 1 and progress[1] != 0 and progress[2] == 0
+                assert progress == (1, 4, 0, 1, 1), progress
+                legacy = self.legacy_head()
+                assert legacy == [f"2 109 {day} 1 0", "COMMANDER"], legacy
                 self.emulator.stop()
                 self.boot()
                 self.press("a", settle=1200)
                 assert self.rows() == ending
                 assert self.progress() == progress
+                assert self.legacy_head() == legacy
                 self.press("start")
                 assert "START A NEW CAREER" in self.rows()
                 self.press("b")
@@ -242,11 +254,12 @@ class Playthrough:
                 self.press("a", settle=3500)
                 assert "Credits: 1000" in self.wait_until(self.is_hub)
                 assert self.progress() == progress
+                assert self.legacy_head() == legacy
                 self.emulator.stop()
                 self.boot()
-                self.press("down")
-                assert self.rows() == ranking, self.rows()
+                assert self.rankings("down") == ranking, self.rows()
                 assert self.progress() == progress
+                assert self.legacy_head() == legacy
                 self.emulator.stop()
                 return day
             else:
@@ -271,8 +284,7 @@ class Playthrough:
         assert "CAREER COMPLETE" in ending and f"Day {voyage}" in ending, ending
         self.emulator.tick(1, render=True)
         self.emulator.screen.image.save(out / "career-full-retirement.png")
-        self.press("a")
-        ranking = self.rows()
+        ranking = self.rankings()
         assert "1. RETIRED" in ranking and "2. EMPTY" in ranking, ranking
 
         self.emulator.stop()
@@ -281,8 +293,7 @@ class Playthrough:
         self.boot()
         self.press("a", settle=900)
         assert self.rows() == ending, self.rows()
-        self.press("a")
-        assert self.rows() == ranking, self.rows()
+        assert self.rankings() == ranking, self.rows()
         self.emulator.stop()
         assert ram.read_bytes() == final_save, "Viewing the retirement result changed cartridge data"
 

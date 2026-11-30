@@ -263,7 +263,7 @@ static void draw(void){
         gotoxy(0,14);printf("A: BORROW 500");
         gotoxy(0,15);printf("SELECT: PAY 500");
         gotoxy(0,16);printf("B: BACK");
-        gotoxy(0,17);printf("ST:SAVE  B:TITLE");
+        gotoxy(0,17);printf("START: SAVE");
     }else if(page==PAGE_COVERAGE){
         gotoxy(0,3);printf("SHIP COVERAGE");
         gotoxy(0,5);printf("Escape pod: %s",game.services.escape_pod ? "READY" : "NONE");
@@ -300,8 +300,8 @@ static void draw(void){
            gotoxy(0,(uint8_t)(7+i*2));
            printf("%c %s",i==menu_item?'>':' ',menu_names[i]);
         }
-        gotoxy(0,16);printf("A: OPEN SEL: REPORT");
-        gotoxy(0,17);printf("START: SAVE");
+        gotoxy(0,16);printf("A: OPEN B:TITLE");
+        gotoxy(0,17);printf("START:SAVE SEL:INFO");
     }else if(page==PAGE_MARKET){
         uint16_t price=tab_sell ? game.sell_price[good] : game.buy_price[good];
         gotoxy(0,2);printf("%s  Cr:",tab_sell?"SELL":"BUY");print_credits(game.credits);
