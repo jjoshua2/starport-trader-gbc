@@ -1,6 +1,9 @@
 /* 20-column newspaper, one headline at a time. GPL-2.0-or-later. */
 #pragma bank 12
+#include <gb/gb.h>
+#include <gb/cgb.h>
 #include <gbdk/console.h>
+#include "ui_colors.h"
 #include <stdio.h>
 #include "news_ui.h"
 #include "news_text.h"
@@ -14,6 +17,40 @@ static const char *const prefixes[]={
     "Notice:", "Evidence suggests:"
 };
 static void line(uint8_t y,const char *s){gotoxy(0,y);printf("%s",s);}
+
+/* Original sci-fi newsprint: four purely decorative masthead inks and
+ * an authored two-plane ornament, no economic or government ranking.
+ * Uses slots 1 (banner) and 6 (rule), with shared cleanup ownership.
+ * Tile 236 is local to this page, outside the console font. */
+#define NEWS_RULE_TILE 236u
+#define NEWS_PAPER RGB(31,30,25)
+static const palette_color_t masthead_ink[4][4]={
+    {RGB(3,8,15),RGB(9,17,25),RGB(21,27,31),NEWS_PAPER},
+    {RGB(5,12,10),RGB(10,21,17),RGB(21,29,25),NEWS_PAPER},
+    {RGB(13,5,16),RGB(22,12,24),RGB(27,22,29),NEWS_PAPER},
+    {RGB(15,8,3),RGB(23,16,7),RGB(29,25,17),NEWS_PAPER}
+};
+static const palette_color_t rule_ink[4]={NEWS_PAPER,RGB(26,22,12),RGB(13,18,21),RGB(4,10,15)};
+static const uint8_t rule_tiles[3u*16u]={
+    /* left cap, repeating fine double rule, right cap */
+    0,0,0,0,0x18,0x18,0x3f,0x20,0x3f,0x20,0x18,0x18,0,0,0,0,
+    0,0,0,0,0,0,0xff,0,0,0xff,0,0,0,0,0,0,
+    0,0,0,0,0x18,0x18,0xfc,0x04,0xfc,0x04,0x18,0x18,0,0,0,0
+};
+static void paper_header(const STGame *g,uint8_t paid){
+    uint8_t row=paid?6u:5u;
+    st_ui_colors_begin(0u);
+    set_bkg_palette(1u,1u,masthead_ink[g->current&3u]);
+    set_bkg_palette(6u,1u,rule_ink);
+    set_bkg_data(NEWS_RULE_TILE,3u,rule_tiles);
+    st_ui_color_row(3u,ST_UI_HEADING);
+    st_ui_color_row(4u,ST_UI_HEADING);
+    set_bkg_tile_xy(0u,row,NEWS_RULE_TILE);
+    fill_bkg_rect(1u,row,18u,1u,NEWS_RULE_TILE+1u);
+    set_bkg_tile_xy(19u,row,NEWS_RULE_TILE+2u);
+    fill_bkg_rect_attributes(0u,row,20u,1u,6u);
+    VBK_REG=VBK_TILES;
+}
 /* Wrap at whole words within the original 20-column text area. */
 static void wrapped(uint8_t y,const char *s,uint8_t rows){
     while(*s && rows--){
@@ -38,19 +75,35 @@ static void draw_masthead(const STGame *g){
 void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED {
     STNewsStory story;
     char detail[ST_NEWS_DETAIL_BYTES];
+    paper_header(g,g->news_paid);
     if(!g->news_paid){
         line(3,"PORT NEWSPAPER");
         line(6,"Buy today's edition?");
         gotoxy(0,8);printf("Price: %u cr",(unsigned)(g->difficulty+1u));
         line(10,"Free to reread until");
         line(11,"your next voyage.");
-        if(feedback==ST_TRADE_NO_FUNDS)line(13,"Not enough credits");
+        st_ui_color_row(8u,ST_UI_INFO);
+        if(feedback==ST_TRADE_NO_FUNDS){
+            line(13,"Not enough credits");st_ui_color_row(13u,ST_UI_DANGER);
+        }
         line(15,"A: BUY");line(17,"B: PORT REPORT");return;
     }
     draw_masthead(g);
     if(!st_news_story(g,index,&story))return;
     gotoxy(0,5);printf("HEADLINE %u",(unsigned)index+1u);
     line(7,st_system_names[story.world]);
+    st_ui_color_row(5u,ST_UI_INFO);
+    st_ui_color_row(7u,ST_UI_INFO);
+    /* Only style explicit, already-displayed stories. No quote/price or
+     * remote world fields are consulted; economic events stay neutral. */
+    if(story.kind==ST_NEWS_BOSS_WIN ||
+       (story.kind==ST_NEWS_EVENT && story.prefix==ST_PORT_MEDICINE_DELIVERY)){
+        st_ui_color_row(9u,ST_UI_GOOD);st_ui_color_row(10u,ST_UI_GOOD);
+    }else if(story.kind==ST_NEWS_MONSTER ||
+       (story.kind==ST_NEWS_EVENT && (story.prefix==ST_PORT_JAPORI ||
+        story.prefix==ST_PORT_INVASION || story.prefix==ST_PORT_GEMULON_FAILED))){
+        st_ui_color_row(9u,ST_UI_CAUTION);st_ui_color_row(10u,ST_UI_CAUTION);
+    }
     if(st_news_detail_text(g,&story,detail)){
         wrapped(9u,detail,5u);
     }else if(story.kind==ST_NEWS_MOON){
