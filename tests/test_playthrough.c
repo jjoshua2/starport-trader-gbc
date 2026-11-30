@@ -22,7 +22,7 @@
 
 enum { MERCHANT, PIRATE, NAVY, EXPLORER, POLICIES };
 static const char *const names[]={"merchant","pirate","navy","explorer"};
-static const uint8_t skills[POLICIES][4]={{7,2,8,3},{6,8,3,3},{5,8,2,5},{7,4,4,5}};
+static const uint8_t skills[POLICIES][4]={{7,2,8,3},{7,7,3,3},{7,7,2,4},{7,4,4,5}};
 enum { BUY, SELL, FUEL, REPAIR, BORROW, REPAY, SHIP, EQUIP, HIRE, DISMISS,
        POD, INSURANCE, NEWS, QUEST, WARP, JUMP, ACT, ORBIT, PLUNDER, JETTISON,
        FINISH, COMMANDS };
@@ -35,7 +35,7 @@ static const char *const commands[]={"buy","sell","fuel","repair","borrow","repa
 #define OUTCOMES (ST_ENC_OUTCOME_BLACKMAIL+1u)
 typedef struct { unsigned op,a,b; uint32_t qty; } Command;
 typedef struct {
-    unsigned attempted,accepted,rejected,voyages,contacts,saves,rollbacks,headlines;
+    unsigned attempted,accepted,rejected,voyages,contacts,saves,rollbacks,torn_writes,headlines;
     unsigned ops[COMMANDS],refused[COMMANDS],offers[EVENTS],quests[EVENTS];
     unsigned kinds[KINDS],actions[ACTIONS],outcomes[OUTCOMES],worlds;
 } Stats;
@@ -46,7 +46,8 @@ typedef struct {
 static Config cfg={83837u,1u,100u,200u,12000u,53u,3u,POLICIES,ST_DIFFICULTIES,0u,0u,0u};
 static STGame g,twin,before,prior,loaded;
 static STHighScores scores,twin_scores,prior_scores,loaded_scores;
-static uint8_t ram[ST_SAVE_RAM_BYTES],ram_before[ST_SAVE_RAM_BYTES];
+static uint8_t ram[ST_SAVE_RAM_BYTES],ram_before[ST_SAVE_RAM_BYTES],torn[ST_SAVE_RAM_BANK_BYTES];
+static unsigned moon_hint;
 static uint16_t visits[ST_SYSTEMS],remembered[ST_SYSTEMS][ST_GOODS];
 static Stats stats;
 static uint32_t seed,policy_rng;
@@ -107,10 +108,13 @@ static void checkpoint(void){
     uint8_t *bank=ram+policy*ST_SAVE_RAM_BANK_BYTES;
     uint32_t a=0,b=0;
     unsigned i,latest,have_prior,valid_a,valid_b;
-    STProfileProgress progress;
+    STProfileProgress progress,prior_progress,rollback_progress;
     memcpy(ram_before,ram,sizeof(ram));
     have_prior=st_save_load_slots(&prior,bank);
-    if(have_prior)require(st_save_load_scores_slots(&prior_scores,bank),"prior rankings lost");
+    if(have_prior){
+        require(st_save_load_scores_slots(&prior_scores,bank),"prior rankings lost");
+        require(st_save_load_progress_slots(&prior_progress,bank),"prior progress lost");
+    }
     st_save_store_profile_slots(bank,&g,&scores);
     /* This codec deliberately serializes the ABI-specific bytes, including
      * padding. Exact byte equality is within one executable, not across GCC,
@@ -141,6 +145,36 @@ static void checkpoint(void){
                 "rollback changed prior rankings");
         }else require(!st_save_load_slots(&loaded,bank),"accepted corrupt sole save");
         bank[offset]^=1u;
+        if(have_prior){
+            /* Reconstruct three interruption points: invalidated marker,
+             * mid-payload, and complete payload with partial commit magic. */
+            size_t start=latest*ST_SAVE_SLOT_BYTES;
+            unsigned stage=stats.rollbacks%3u;
+            memcpy(torn,ram_before+policy*ST_SAVE_RAM_BANK_BYTES,sizeof(torn));
+            memset(torn+start,0,4);
+            if(stage==1u)memcpy(torn+start+4u,bank+start+4u,ST_SAVE_SLOT_BYTES/2u-4u);
+            if(stage==2u){
+                memcpy(torn+start+4u,bank+start+4u,ST_SAVE_SLOT_BYTES-4u);
+                memcpy(torn+start,bank+start,3u);
+            }
+            require(st_save_load_slots(&loaded,torn) && !memcmp(&loaded,&prior,sizeof(prior)),
+                "interrupted commit hid previous career");
+            require(st_save_load_scores_slots(&loaded_scores,torn) && scores_equal(&loaded_scores,&prior_scores),
+                "interrupted commit changed rankings");
+            require(st_save_load_progress_slots(&rollback_progress,torn) &&
+                rollback_progress.completed==prior_progress.completed &&
+                rollback_progress.endings==prior_progress.endings &&
+                rollback_progress.moon_victories==prior_progress.moon_victories &&
+                rollback_progress.legacy_count==prior_progress.legacy_count,
+                "interrupted commit changed career history");
+            ++stats.torn_writes;
+            /* Corrupt the older copy as well: latest must still restore. */
+            offset=(1u-latest)*ST_SAVE_SLOT_BYTES;
+            bank[offset]^=1u;
+            require(st_save_load_slots(&loaded,bank) && !memcmp(&loaded,&g,sizeof(g)),
+                "older copy corruption hid current career");
+            bank[offset]^=1u;
+        }
         ++stats.rollbacks;
     }
     for(i=0;i<ST_SAVE_RAM_BANKS;i++)if(i!=policy)
@@ -212,6 +246,7 @@ static int run(unsigned op,unsigned a,unsigned b,uint32_t qty){
         if(op>=ACT && op<=JETTISON && r<OUTCOMES)++stats.outcomes[r];
         if(g.encounter.active && (!before.encounter.active ||
             g.encounter.ticks_left!=before.encounter.ticks_left || g.encounter.kind!=before.encounter.kind)){
+            require(g.encounter.kind<KINDS,"unknown new encounter");
             ++stats.contacts;++stats.kinds[g.encounter.kind];
         }
     }else{
@@ -266,10 +301,24 @@ static unsigned target_world(void){
     if(g.campaign.artifact)return g.campaign.locations[ST_CAMPAIGN_LOCATIONS-1u];
     if(g.monster_status==1u || g.monster_status==2u)return ST_BOSS_ACAMAR;
     if(g.dragonfly_status>=1u && g.dragonfly_status<=6u)return st_boss_dragonfly_target(g.dragonfly_status);
-    if(g.scarab_status==ST_SCARAB_HUNT || g.scarab_status==ST_SCARAB_KILLED ||
-        g.scarab_status==ST_SCARAB_REWARD)return g.scarab_exit;
+    if(g.scarab_status==ST_SCARAB_HUNT){
+        for(i=0;i<ST_WORMHOLES;i++)
+            if(st_is_wormhole_route(&g.galaxy,g.galaxy.wormholes[i],g.scarab_exit))
+                return g.current==g.galaxy.wormholes[i]?g.scarab_exit:g.galaxy.wormholes[i];
+    }
+    if(g.scarab_status==ST_SCARAB_KILLED || g.scarab_status==ST_SCARAB_REWARD)return g.scarab_exit;
     if(st_tribbles(&g)){
         for(i=0;i<ST_SYSTEMS;i++)if(st_tribble_buyer_at(&g,(uint8_t)i))return i;
+    }
+    if(g.credits>=ST_EVENT_MOON_PRICE && !g.campaign.moon_bought){
+        unsigned best=ST_SYSTEMS;
+        if(moon_hint<ST_SYSTEMS && moon_hint!=g.current && first_hop(moon_hint)<ST_SYSTEMS)return moon_hint;
+        /* A wealthy captain should leave its profitable local loop and look
+         * for sale advertisements/ports instead of accumulating idle cash. */
+        for(i=0;i<ST_SYSTEMS;i++)if(i!=g.current && !visits[i] && first_hop(i)<ST_SYSTEMS &&
+            (best==ST_SYSTEMS || st_travel_distance(&g.galaxy.systems[g.current],&g.galaxy.systems[i])<
+            st_travel_distance(&g.galaxy.systems[g.current],&g.galaxy.systems[best])))best=i;
+        if(best<ST_SYSTEMS)return best;
     }
     if(policy==EXPLORER){
         /* Do not execute or preview the RNG. Probe only offer eligibility on
@@ -301,11 +350,16 @@ static void maintain(void){
     int32_t best_delta=0;
     const STShipType *ship=&st_shiptypes[g.ship_type];
     const unsigned combat=policy==PIRATE || policy==NAVY;
-    if(g.fuel<st_game_fuel_tanks(&g))run(FUEL,0,0,UINT8_MAX);
-    if(g.hull<st_game_hull_max(&g))run(REPAIR,0,0,UINT16_MAX);
+    uint32_t reserve;
     if(g.debt && g.credits>g.debt+1200u)run(REPAY,0,0,g.debt);
-    if(g.credits<400u && st_game_available_loan(&g))run(BORROW,0,0,1000u);
-    if(!g.debt && g.credits>4000u && !st_game_hold(&g)){
+    if(g.credits<400u && !g.debt && st_game_available_loan(&g))run(BORROW,0,0,600u);
+    if(g.fuel<st_game_fuel_tanks(&g))run(FUEL,0,0,UINT8_MAX);
+    reserve=180u+2u*st_game_next_service_cost(&g)+g.debt/10u+st_game_fuel_tanks(&g)*st_game_fuel_cost(&g);
+    if(g.hull<st_game_hull_max(&g) && g.credits>reserve){
+        uint32_t points=ship->repair_cost?(g.credits-reserve)/ship->repair_cost:UINT16_MAX;
+        if(points)run(REPAIR,0,0,min32(points,UINT16_MAX));
+    }
+    if(!g.debt && g.credits>4000u && (g.credits<400000u || g.campaign.moon_bought) && !st_game_hold(&g)){
         unsigned old_value=ship->cargo_bays+(combat?30u*ship->weapon_slots+15u*ship->shield_slots:0u);
         for(i=0;i<ST_BUYABLE_SHIPS;i++){
             const STShipType *next=&st_shiptypes[i];
@@ -321,7 +375,7 @@ static void maintain(void){
         if(best<ST_BUYABLE_SHIPS && best_delta>0)run(SHIP,best,0,0);
     }
     ship=&st_shiptypes[g.ship_type];
-    if(combat && !g.debt){
+    if(combat && !g.debt && g.credits<400000u){
         for(i=0;i<ship->weapon_slots;i++)if(g.weapon[i]<0){
             for(j=ST_BUYABLE_WEAPONS;j>0;j--)if(st_weapons[j-1u].price<g.credits/3u &&
                 st_weapons[j-1u].min_tech<=g.galaxy.systems[g.current].market.tech){
@@ -372,10 +426,13 @@ static int port(void){
         if(event==ST_EVENT_MOON_CLAIM)return run(FINISH,ST_CAREER_CHARTERED,0,0);
         if(!run(QUEST,event,0,0))break;
     }
-    if(!g.news_paid && g.credits>500u && (policy==EXPLORER || draw(8u)==0u) && run(NEWS,0,0,0)){
+    if(!g.news_paid && g.credits>500u && (policy==EXPLORER || g.credits>=400000u || draw(8u)==0u) && run(NEWS,0,0,0)){
         STNewsStory story;
         memcpy(&before,&g,sizeof(g));
-        for(i=0;i<64u && st_news_story(&g,(uint8_t)i,&story);i++)++stats.headlines;
+        for(i=0;i<64u && st_news_story(&g,(uint8_t)i,&story);i++){
+            ++stats.headlines;
+            if(story.kind==ST_NEWS_MOON && story.world<ST_SYSTEMS)moon_hint=story.world;
+        }
         require(!memcmp(&before,&g,sizeof(g)),"reading newspaper mutated state");
     }
     if(g.game_over)return 1;
@@ -383,13 +440,17 @@ static int port(void){
     if(preferred<ST_SYSTEMS && preferred!=g.current && g.experiment_status==ST_EX_READY)
         if(run(JUMP,preferred,0,0))return 1;
     preferred=first_hop(preferred);
-    reserve=100u+2u*st_game_next_service_cost(&g);
+    reserve=180u+2u*st_game_next_service_cost(&g)+g.debt/10u;
     available=st_game_spendable(&g);
     for(to=0;to<ST_SYSTEMS;to++)if(can_warp(g.current,to,g.fuel) &&
         (preferred>=ST_SYSTEMS || to==preferred)){
         uint32_t travel_cost=route_cost(to);
         int64_t score=(int64_t)draw(7u)-travel_cost-(int64_t)visits[to]*6;
         if(!visits[to])score+=policy==EXPLORER?60:15;
+        /* Avoid poorly armed early careers burning all their working capital
+         * on repairs. The local government danger profile is visible. */
+        if(g.credits<10000u)
+            score-=(int64_t)st_politics[g.galaxy.systems[to].market.politics].pirates*(10u+10u*difficulty);
         if(available<travel_cost+st_game_next_service_cost(&g))continue;
         if(score>best){best=score;dest=to;good=ST_GOODS;qty=0;}
         if(available<=reserve+travel_cost)continue;
@@ -429,8 +490,15 @@ static int contact(void){
     int combat=(policy==PIRATE && (kind==ST_ENC_TRADER || kind==ST_ENC_PIRATE)) ||
         (policy==NAVY && kind>=ST_ENC_PIRATE && (kind==ST_ENC_PIRATE || (kind>=ST_ENC_MANTIS && kind<=ST_ENC_SCARAB)));
     if(policy==EXPLORER && kind>=ST_ENC_MONSTER && kind<=ST_ENC_SCARAB)combat=1;
-    combat=combat && st_enc_total_weapons(g.weapon,-1,-1) && g.hull>st_game_hull_max(&g)/2u &&
-        (s->opponent.ship.hull<=g.hull*2u || kind==ST_ENC_MONSTER);
+    {
+        uint32_t ours=st_enc_total_weapons(g.weapon,-1,-1),theirs=st_enc_total_weapons(s->opponent.ship.weapon,-1,-1);
+        combat=combat && ours && g.hull>st_game_hull_max(&g)/2u &&
+            (s->opponent_fleeing || (g.credits>1500u || !theirs)) &&
+            ((uint32_t)g.hull*ours >= (uint32_t)s->opponent.ship.hull*theirs || kind==ST_ENC_MONSTER);
+        /* Do not chase retreating opponents indefinitely or spend the last
+         * repair budget on a fight that is no longer necessary. */
+        if(s->opponent_fleeing && s->rounds>=12u)combat=0;
+    }
     require(n>0u && n<=4u,"empty/oversize encounter menu");
     for(i=0;i<n;i++){
         require(options[i]<ACTIONS,"unknown offered encounter action");
@@ -481,11 +549,11 @@ static void array(const char *label,const unsigned *values,unsigned count){
     putchar(']');
 }
 static void play(void){
-    unsigned orbit_steps=0,was_orbit,base_completed,ended;
+    unsigned orbit_steps=0,was_orbit,base_completed,base_moons,ended;
     const char *reason="budget";
     uint8_t *bank=ram+policy*ST_SAVE_RAM_BANK_BYTES;
     STProfileProgress progress;
-    memset(&stats,0,sizeof(stats));memset(visits,0,sizeof(visits));memset(remembered,0,sizeof(remembered));
+    memset(&stats,0,sizeof(stats));memset(visits,0,sizeof(visits));memset(remembered,0,sizeof(remembered));moon_hint=ST_SYSTEMS;
     last=(Command){WARP,0,0,0};
     policy_rng=seed^UINT32_C(0x9e3779b9)^(policy*UINT32_C(0x85ebca6b))^(difficulty*UINT32_C(0xc2b2ae35));
     if(!policy_rng)policy_rng=1;
@@ -493,7 +561,7 @@ static void play(void){
         skills[policy][2],skills[policy][3]),"new commander failed");
     require(g.credits==1000u,"not a genuine fresh career");
     if(!st_save_load_scores_slots(&scores,bank))st_scores_clear(&scores);
-    (void)st_save_load_progress_slots(&progress,bank);base_completed=progress.completed;
+    (void)st_save_load_progress_slots(&progress,bank);base_completed=progress.completed;base_moons=progress.moon_victories;
     memcpy(&twin,&g,sizeof(twin));twin_scores=scores;
     invariants();checkpoint();
     while(!g.game_over && stats.attempted<cfg.max_commands){
@@ -517,7 +585,10 @@ static void play(void){
     checkpoint();
     require(st_save_load_progress_slots(&progress,bank),"missing career progress");
     require(progress.completed==min32(UINT16_MAX,base_completed+ended),"career completion counted incorrectly");
+    require(progress.moon_victories==min32(UINT16_MAX,base_moons+(g.game_over==ST_CAREER_CHARTERED)),
+        "moon victory count did not match real ending");
     if(ended){
+        require(!run(FINISH,g.game_over,0,0),"completed career finalized twice");
         checkpoint();
         require(st_save_load_progress_slots(&progress,bank) &&
             progress.completed==min32(UINT16_MAX,base_completed+1u),"duplicate completion on resave");
@@ -525,11 +596,11 @@ static void play(void){
     printf("{\"seed\":%" PRIu32 ",\"policy\":\"%s\",\"difficulty\":%u,\"skills\":[%u,%u,%u,%u],"
         "\"stop\":\"%s\",\"ending\":%u,\"commands\":%u,\"accepted\":%u,\"rejected\":%u,"
         "\"voyages\":%u,\"days\":%u,\"worlds\":%u,\"contacts\":%u,\"saves\":%u,\"rollbacks\":%u,"
-        "\"headlines\":%u,\"cash\":%" PRIu32 ",\"debt\":%" PRIu32 ",\"worth\":%" PRId32
+        "\"torn_writes\":%u,\"headlines\":%u,\"cash\":%" PRIu32 ",\"debt\":%" PRIu32 ",\"worth\":%" PRId32
         ",\"ship\":%u,\"record\":%d,\"reputation\":%u,\"kills\":%" PRIu32,
         seed,names[policy],difficulty,skills[policy][0],skills[policy][1],skills[policy][2],skills[policy][3],
         reason,g.game_over,stats.attempted,stats.accepted,stats.rejected,stats.voyages,g.days,stats.worlds,
-        stats.contacts,stats.saves,stats.rollbacks,stats.headlines,g.credits,g.debt,st_career_worth(&g),
+        stats.contacts,stats.saves,stats.rollbacks,stats.torn_writes,stats.headlines,g.credits,g.debt,st_career_worth(&g),
         g.ship_type,g.police_score,g.reputation,g.kills);
     array("operations",stats.ops,COMMANDS);array("refusals",stats.refused,COMMANDS);
     array("encounters",stats.kinds,KINDS);array("actions",stats.actions,ACTIONS);
@@ -584,10 +655,10 @@ int main(int argc,char **argv){
                 for(k=1;k<EVENTS;k++)all_events+=stats.offers[k];
             }
     }
-    fprintf(stderr,"PASS: %u careers; %u voyages, %u contacts, %u purchases, %u saves, %u rollbacks, %u quest offers\n",
-        career_number,all_voyages,all_contacts,all_buys,all_saves,all_rollbacks,all_events);
     if(cfg.smoke && (all_voyages<20u || !all_contacts || !all_buys || !all_rollbacks || !all_events)){
         fputs("FAIL: smoke coverage did not exercise travel, trade, encounters, quests and rollback\n",stderr);return 1;
     }
+    fprintf(stderr,"PASS: %u careers; %u voyages, %u contacts, %u purchases, %u saves, %u rollbacks, %u quest offers\n",
+        career_number,all_voyages,all_contacts,all_buys,all_saves,all_rollbacks,all_events);
     return 0;
 }
