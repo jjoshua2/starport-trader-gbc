@@ -19,7 +19,7 @@ jobs:
       - name: Compile market logic and run regression tests
         run: make -j4 test CC=${{ matrix.compiler }}
       - name: Retrieve original Palm C source for parity checking
-        run: git clone --depth 1 https://github.com/videogamepreservation/spacetrader.git original/spacetrader
+        run: bash fetch-original.sh
       - name: Verify original economic data values
         run: make reference-check
   gbc-build:
@@ -27,16 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install pinned Game Boy Color compiler
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/gbdk"
-          curl -fsSL --retry 3 https://github.com/gbdk-2020/gbdk-2020/releases/download/4.6.0/gbdk-linux64.tar.gz -o "$RUNNER_TEMP/gbdk.tgz"
-          tar -xzf "$RUNNER_TEMP/gbdk.tgz" -C "$RUNNER_TEMP/gbdk"
-          LCC_PATH="$(find "$RUNNER_TEMP/gbdk" -type f -name lcc -print -quit)"
-          test -n "$LCC_PATH" && test -x "$LCC_PATH"
-          echo "GBDK_HOME=$(dirname "$(dirname "$LCC_PATH")")" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/setup-gbdk
       - name: Compile .gbc (bank-overlap is fatal)
         shell: bash
         run: |
@@ -93,6 +84,8 @@ jobs:
           git rev-parse HEAD > build/distribution/source-commit.txt
           printf '%s\n' 'Pre-v1 tested build; physical Chromatic verification and v1 acceptance pending.' > build/distribution/STATUS.txt
           (cd build/distribution && sha256sum starport-trader.gbc source.zip > SHA256SUMS)
+      - name: Independently verify tested release bundle
+        run: python3 scripts/verify_release_package.py build/distribution --rom build/starport-trader-preview.gbc --commit HEAD
       - uses: actions/upload-artifact@v4
         with:
           name: starport-trader-tested-gbc
