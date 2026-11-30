@@ -1,0 +1,69 @@
+# Experimental NG+ difficulty lab
+
+Related: #135 (difficulty), #137 (bot calibration), #79 (legacy), #1 (v1 release).
+
+Keep all five original modes and IDs forever. Original Impossible stays
+Impossible in v1; "(Im)possible" is a possible later display alias only.
+The candidate post-v1 order is Hard, Veteran, Elite, Impossible,
+Impossible+. These names and ordering are provisional, not commitments.
+
+## Initial knobs
+
+| Profile | Base | Exact ship weights | Extra ship trials | Extra gear trials | Chance of filling one extra slot per gear category | Enemy pilot/fighter/engineer bonus |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Classic Hard | 3 | No | 0 | 0 | 0% | 0 |
+| Fleet-only diagnostic | 3 | Yes | 0 | 0 | 0% | 0 |
+| Veteran | 3 | No | 0 | 1 | 0% | 0 |
+| Elite | 3 | Yes | 1 | 1 | 25% | 0 |
+| Classic Impossible | 4 | No | 0 | 0 | 0% | 0 |
+| Impossible+ | 4 | Yes | 1 | 1 | 0% (already full) | 1 |
+
+"Exact" changes only the candidate ship draw from the Palm inclusive
+boundary (Flea 3%, Wasp 1%) to exclusive (Flea 2%, Wasp 2%).
+Ship eligibility remains in force. Extra draws are added before the
+existing clamp; slot fill is bounded by the ship catalog. The lab changes
+ordinary pirate/police generation, including customs that reuse it, but
+not traders, the Mantis or fixed quest ships. A bonus also changes bounty
+and enemy skill comparisons; stronger does not guarantee lower player win
+rates. The fleet-only row isolates the original #134 distribution choice.
+No added economic penalty or arbitrary HP inflation yet. Veteran and Elite
+are deliberately provisional and may cross in actual win rate.
+
+## Host-only isolation
+
+The separate target compiles the actual engine with ST_CHALLENGE_LAB
+and links tests/challenge_lab.c. That macro is never used by the ROM,
+and its header rejects SDCC. No new difficulty ID, UI menu entry,
+rank category, save format or unlock flag is created. Ordinary classic
+builds use the unchanged 20-point validation and formulas. Lab classic
+with 20 points must produce identical gameplay telemetry on matched seeds.
+The lab reuses the existing harness's private in-memory CRC save/rank
+checks; **never treat these as persistent NG+ careers or import them into
+a cartridge.** Configuration is fixed for the process and not serialized.
+Scores are classic test bookkeeping, not valid cross-profile leaderboards.
+
+```sh
+make -j4 test-challenge-lab build/test_playthrough-lab
+build/test_playthrough-lab --competitive --policy merchant --challenge impossible-plus --skill-budget 25 --skills 10,1,10,4 --seed 94000 --seeds 200 --max-voyages 1000 --max-days 1500 --max-commands 100000 --save-every 0 --corrupt-every 0 > plus.jsonl
+```
+
+Every starting skill is 1..10 and the total must match the explicit
+budget (20..25). The player still gets a Gnat, pulse laser and 1,000
+credits. Extra skills are an experimental surrogate for future #79
+progression, not an actual moon-unlock implementation. `--flea-start`
+is the legal initial shipyard purchase from revision 2, recorded both
+as a requested strategy and whether it actually executed.
+
+## First exploration
+
+CI compares six profiles on the same 200 new seeds (94000–94199),
+1000-voyage budget, fixed policy and skill build per job. Twelve jobs
+cover merchant 20/21/23/25 points, matched Gnat/Flea at 20 and 25, and
+navy/pirate/explorer at 20 and 25 (14,400 total careers). The summarizer
+rejects differing seed sets or incorrect skill budgets and separates
+wins, deaths, stalls and time limits. These are exploration seeds,
+not a final holdout. Reserve disjoint seeds after tuning. Compare
+within a build; 20 vs 25 also changes the allocation intentionally.
+The current bots still struggle with financial recovery and piracy.
+A profile that wins less is not automatically fair or appropriately
+balanced. Validate on several policy families and human playtests.

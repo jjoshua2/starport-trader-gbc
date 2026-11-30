@@ -1,0 +1,79 @@
+name: Experimental difficulty lab
+on:
+  pull_request:
+    paths:
+      - 'src/challenge_lab.h'
+      - 'tests/challenge_lab.c'
+      - 'tests/test_challenge_lab.c'
+      - 'tests/test_playthrough.c'
+      - 'src/opponent.c'
+      - 'src/game.c'
+      - 'scripts/summarize_challenge_lab.py'
+      - '.github/workflows/challenge-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify lab mechanics and compile both binaries
+        run: make -j4 CC=${{ matrix.compiler }} test-challenge-lab build/test_playthrough build/test_playthrough-lab
+      - name: Prove default lab has identical classic gameplay
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(--competitive --seed 94000 --seeds 3 --max-voyages 150 --max-days 300)
+          build/test_playthrough "${args[@]}" > build/classic.jsonl
+          build/test_playthrough-lab "${args[@]}" --challenge classic --skill-budget 20 > build/lab-classic.jsonl
+          python3 scripts/summarize_playthrough.py build/lab-classic.jsonl --compare build/classic.jsonl
+          if build/test_playthrough --challenge elite; then exit 1; fi
+          if build/test_playthrough --skills 10,1,10,4; then exit 1; fi
+          if build/test_playthrough-lab --competitive --challenge elite --difficulty 4; then exit 1; fi
+          if build/test_playthrough-lab --competitive --skill-budget 25 --skills 10,1,5,4; then exit 1; fi
+  profiles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: merchant20, policy: merchant, skills: '10,1,5,4', budget: 20, flea: ''}
+          - {name: merchant21, policy: merchant, skills: '10,1,6,4', budget: 21, flea: ''}
+          - {name: merchant23, policy: merchant, skills: '10,1,8,4', budget: 23, flea: ''}
+          - {name: merchant25, policy: merchant, skills: '10,1,10,4', budget: 25, flea: ''}
+          - {name: flea20, policy: merchant, skills: '10,1,5,4', budget: 20, flea: '--flea-start'}
+          - {name: flea25, policy: merchant, skills: '10,1,10,4', budget: 25, flea: '--flea-start'}
+          - {name: navy20, policy: navy, skills: '7,7,2,4', budget: 20, flea: ''}
+          - {name: navy25, policy: navy, skills: '9,8,3,5', budget: 25, flea: ''}
+          - {name: pirate20, policy: pirate, skills: '7,7,3,3', budget: 20, flea: ''}
+          - {name: pirate25, policy: pirate, skills: '9,8,4,4', budget: 25, flea: ''}
+          - {name: explorer20, policy: explorer, skills: '7,4,4,5', budget: 20, flea: ''}
+          - {name: explorer25, policy: explorer, skills: '9,5,5,6', budget: 25, flea: ''}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build isolated lab
+        run: make -j4 CC=gcc build/test_playthrough-lab
+      - name: Matched exploratory matrix (1200 careers per build)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/challenge
+          git rev-parse HEAD > build/challenge/commit.txt
+          args=(--competitive --policy ${{ matrix.policy }} --skills "${{ matrix.skills }}" --skill-budget ${{ matrix.budget }} ${{ matrix.flea }} --seed 94000 --seeds 200 --max-voyages 1000 --max-days 1500 --max-commands 100000 --save-every 0 --corrupt-every 0)
+          build/test_playthrough-lab "${args[@]}" --difficulty 3 > build/challenge/hard.jsonl
+          for mode in fleet-only veteran elite impossible-plus; do
+            build/test_playthrough-lab "${args[@]}" --challenge "$mode" > "build/challenge/$mode.jsonl"
+          done
+          build/test_playthrough-lab "${args[@]}" --difficulty 4 > build/challenge/impossible.jsonl
+          python3 scripts/summarize_challenge_lab.py build/challenge/*.jsonl | tee build/challenge/summary.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: challenge-${{ matrix.name }}
+          path: build/challenge/
