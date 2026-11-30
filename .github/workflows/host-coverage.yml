@@ -1,0 +1,36 @@
+name: Host source coverage
+on:
+  pull_request:
+    paths:
+      - 'scripts/report_host_coverage.py'
+      - '.github/workflows/host-coverage.yml'
+      - 'tests/test_quest_interactions.c'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run instrumented ordinary host regression suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/coverage
+          git rev-parse HEAD > build/coverage/commit.txt
+          gcc --version > build/coverage/compiler.txt
+          make -j4 test CC=gcc CFLAGS='-std=c99 -O0 -g -Wall -Wextra -Werror -Isrc --coverage' > build/coverage/unit.log 2>&1 || { tail -100 build/coverage/unit.log; exit 1; }
+          python3 scripts/report_host_coverage.py build/coverage/baseline | tee build/coverage/baseline.txt
+      - name: Extend the same counters with 1000 genuine careers
+        shell: bash
+        run: |
+          set -euo pipefail
+          time build/test_playthrough --seed 90500 --seeds 50 --max-voyages 300 --max-days 500 --coverage --retire-at-budget > build/coverage/careers.jsonl 2> build/coverage/stress.log || { tail -100 build/coverage/stress.log; exit 1; }
+          python3 scripts/report_host_coverage.py build/coverage/combined --baseline build/coverage/baseline/coverage.json | tee build/coverage/combined.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: host-source-coverage
+          path: build/coverage/
