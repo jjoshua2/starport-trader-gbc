@@ -263,7 +263,7 @@ class Playthrough:
                 progress = self.progress()
                 assert progress == (1, 4, 0, 1, 1), progress
                 legacy = self.legacy_head()
-                assert legacy == [f"2 109 {day} 1 0", "COMMANDER"], legacy
+                assert legacy == [f"2 109 {day} 1 0", ending[12]], legacy
                 self.emulator.stop()
                 self.boot()
                 self.press("a", settle=1200)

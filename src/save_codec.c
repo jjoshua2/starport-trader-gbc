@@ -962,6 +962,31 @@ uint8_t st_save_summary_slots(const volatile uint8_t *ram,char name[ST_SCORE_MAX
     *days=read16(ram,(uint16_t)ST_SAVE_FIELD_OFFSET(index,days));
     return ram[ST_SAVE_FIELD_OFFSET(index,game_over)] ? ST_SAVE_RESULT : ST_SAVE_ACTIVE;
 }
+/* Bounded, case-insensitive comparison with the name bytes in the newest
+ * CRC-valid record. Do not mutate SRAM or load a full game for naming. */
+static uint8_t same_saved_name(const volatile uint8_t *src,const char *name){
+    uint8_t i,a,b;
+    for(i=0u;i<ST_SCORE_MAX_NAME;i++){
+        a=src[i];b=(uint8_t)name[i];
+        if(a>='a' && a<='z')a-=32u;
+        if(b>='a' && b<='z')b-=32u;
+        if(a!=b)return 0u;
+        if(!a)return 1u;
+    }
+    return name[ST_SCORE_MAX_NAME]==0;
+}
+uint8_t st_save_name_used_slots(const volatile uint8_t *ram,const char *name) ST_SAVE_BANKED {
+    uint8_t index=newest_slot(ram,0),i,count;
+    if(index==ST_SAVE_NO_SLOT || !name || !name[0])return 0u;
+    if(same_saved_name(ram+ST_SAVE_FIELD_OFFSET(index,commander_name),name))return 1u;
+    for(i=0u;i<ST_SCORE_HIGHSCORES;i++)
+        if(same_saved_name(ram+ST_SAVE_SCORE_OFFSET(index)+(uint16_t)i*ST_SAVE_SCORE_ENTRY_BYTES,name))return 1u;
+    count=ram[ST_SAVE_PROGRESS_OFFSET(index)+6u];
+    if(count>ST_LEGACY_ENTRIES)count=ST_LEGACY_ENTRIES;
+    for(i=0u;i<count;i++)
+        if(same_saved_name(ram+ST_SAVE_LEGACY_OFFSET(index)+(uint16_t)i*ST_LEGACY_ENTRY_BYTES,name))return 1u;
+    return 0u;
+}
 /* The caller has verified the candidate header and CRC. Decode directly
  * into the existing game buffer, including on a fallback; no second STGame. */
 static uint8_t load_record(STGame *g,const volatile uint8_t *slot){

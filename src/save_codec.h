@@ -95,6 +95,8 @@ typedef char st_save_two_slots_fit[(2u*ST_SAVE_SLOT_BYTES <= ST_SAVE_RAM_BANK_BY
 enum { ST_SAVE_EMPTY, ST_SAVE_ACTIVE, ST_SAVE_RESULT };
 /* Lightweight title-menu summary; no full STGame allocation or restore. */
 uint8_t st_save_summary_slots(const volatile uint8_t *ram,char name[ST_SCORE_MAX_NAME+1u],uint16_t *days) ST_SAVE_BANKED;
+/* Read-only retained full-name collision check, case-insensitive. */
+uint8_t st_save_name_used_slots(const volatile uint8_t *ram,const char *name) ST_SAVE_BANKED;
 /* Validates the complete current slot, including its rankings. */
 uint8_t st_save_slot_valid(const volatile uint8_t *slot, uint32_t *sequence) ST_SAVE_BANKED;
 uint8_t st_save_has_slots(const volatile uint8_t *ram) ST_SAVE_BANKED;
