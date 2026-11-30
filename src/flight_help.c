@@ -21,7 +21,7 @@ static const char *const guide_title[ST_GUIDE_LAST]={
 };
 static const char *const guide_text[ST_GUIDE_LAST][12]={
     {"Start at a port.","Use D-pad and A.","LEFT opens market.","RIGHT opens map.","SELECT: port report","Pick a nearby world","within fuel range.","A: inspect route","A again to warp.","Keep fuel and cash","for the next trip.",""},
-    {"Buy low, sell high.","L/R: buy or sell","A: choose quantity","SELECT: max or one","Check cash and bays.","Profit: paid cost.","Shipyard: fuel/gear.","Bank: buy escape pod","Debt costs interest.","Law seizes Blasters","and Alien Crystals."},
+    {"Buy low, sell high.","L/R: buy or sell","A: choose quantity","SELECT: max or one","Check cash and bays.","Profit = sale - cost","Shipyard: fuel/gear.","Bank: buy escape pod","Debt costs interest.","Keep cash for fees.","Law seizes Blasters","and Alien Crystals."},
     {"UP/DOWN pick action","A: confirm action","SELECT: attack","B: pass or flee","if offered.","Check hull and gear.","Dangerous choices","may ask to confirm.","A hit can destroy","a weak ship at once.","Retreat is not sure.",""},
     {"At port: SELECT, UP","Auto combat option","A: toggle ON / OFF","SEL: safety options","Fast 0.25s/round","Medium 0.50s/round","Slow 0.75s/round","Hold RIGHT: Fast","Release: set speed","B / other key: stop","A: one round only","No undo after reveal"},
     {"START saves now.","Arrival auto-saves.","Port trades save","after idle time.","Power off in flight","may lose progress.","Death is permanent","unless a pod saves.","Port report and news","Quest log / map Q","Aim to buy a moon","then reach Utopia."}

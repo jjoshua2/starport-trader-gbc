@@ -5,8 +5,8 @@ from tempfile import TemporaryDirectory
 import shutil
 import sys
 
-from emulator_defeat_test import boot, press, screen_lines
-from emulator_interrupted_save import cartridge, select_bank
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option
+from emulator_interrupted_save import cartridge, select_bank, newest, stride, HEADER, BANK
 
 
 def expect(p, *labels):
@@ -150,8 +150,18 @@ def main(build_rom):
             press(p,"down")
             press(p,"b")
             expect(p,"FLIGHT CONTROLS")
-            press(p,"b")
-            assert cartridge(p)==blank, "Skipping training touched blank cartridge"
+            press(p,"right")
+            for lesson,label in enumerate(("1. FIRST VOYAGE","2. TRADE & EQUIP","3. COMBAT BASICS","4. AUTO COMBAT","5. SAVE & EXPLORE"),1):
+                expect(p,f"FLIGHT ACADEMY {lesson}/5",label,"DOWN: PRACTICE")
+                if lesson==2:
+                    expect(p,"Profit = sale - cost","and Alien Crystals.")
+                    press(p,"left")
+                    expect(p,"FLIGHT ACADEMY 1/5")
+                    press(p,"right")
+                    expect(p,"FLIGHT ACADEMY 2/5")
+                snap(p,f"guide-{lesson}")
+                press(p,"a")
+            assert cartridge(p)==blank, "Skipping/reading training touched blank cartridge"
             # Four distinct actual saves (seeds and names can be default).
             for slot in range(4):
                 if slot:select_bank(p,slot-1,slot)
@@ -173,6 +183,7 @@ def main(build_rom):
             press(p,"b")
             press(p,"a",settle=1000)
             expect(p,"Credits: 1000")
+            press(p,"start",settle=1000)
             press(p,"select")
             press(p,"up")
             press(p,"select")
@@ -185,12 +196,43 @@ def main(build_rom):
             for _ in range(4):press(p,"b")
             expect(p,"Credits: 1000")
             assert cartridge(p)==before_live,"Live career or cartridge metadata changed"
+            # Serialize the live game again: compare complete payload, not
+            # merely unchanged SRAM or displayed credits. CRC/sequence differ.
+            def payload(raw):
+                bank=raw[3*BANK:4*BANK]
+                size=stride(bank)
+                slot,_=newest(bank,size)
+                return bank[slot*size+HEADER:(slot+1)*size]
+            press(p,"start",settle=1000)
+            before_pending=cartridge(p)
+            assert payload(before_pending)==payload(before_live),"Live career state or RNG changed during practice"
+            assert before_pending[:3*BANK]==before_live[:3*BANK]
+            # An actual pending transaction must neither be committed by
+            # practice nor discarded; normal idle saving resumes on exit.
+            open_hub_option(p,"BANK")
+            press(p,"a",settle=24)
+            press(p,"b",settle=24)
+            expect(p,"Credits: 1500")
+            for button in ("select","up","select","select","down"):
+                press(p,button,settle=24)
+            expect(p,"SIMULATION - NO SAVE")
+            assert cartridge(p)==before_pending
+            p.tick(600,render=False)
+            assert cartridge(p)==before_pending,"Existing pending transaction committed during drill"
+            press(p,"b",settle=24)
+            expect(p,"FLIGHT ACADEMY 4/5")
+            p.tick(450,render=False)
+            after_pending=cartridge(p)
+            assert payload(after_pending)!=payload(before_pending),"Pending port save did not resume"
+            assert after_pending[:3*BANK]==before_pending[:3*BANK]
+            for _ in range(4):press(p,"b")
+            expect(p,"Credits: 1500")
             press(p,"b",settle=1000)
             p.stop()
             p=boot(rom)
             expect(p,"A: CONTINUE")
             press(p,"a",settle=1000)
-            expect(p,"Credits: 1000")
+            expect(p,"Credits: 1500")
         finally:
             p.stop(save=False)
     print("PASS: skip/replay, four-bank isolation, live-career return, reduced motion, cold resume")
