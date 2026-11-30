@@ -11,9 +11,7 @@
  * An invalid byte resets only its own setting, never a career record.
  * The previous pre-v1 C0..C3 selector is intentionally not accepted. */
 #define ST_SRAM_SELECTOR_OFFSET (ST_SAVE_RAM_BANK_BYTES-1u)
-#define ST_SRAM_SETTINGS_OFFSET (ST_SAVE_RAM_BANK_BYTES-2u)
 #define ST_SRAM_SELECTOR(slot) (uint8_t)(0xA0u|(slot)|(((slot)^3u)<<2))
-#define ST_SRAM_SETTINGS(flags) (uint8_t)(0x80u|(flags)|(((flags)^7u)<<3))
 typedef char st_sram_metadata_fits[(2u*ST_SAVE_SLOT_BYTES<=ST_SRAM_SETTINGS_OFFSET)?1:-1];
 typedef char st_sram_selector_capacity[(ST_SAVE_CAREERS==4u)?1:-1];
 static uint8_t selected_slot;
@@ -36,21 +34,6 @@ uint8_t st_sram_select_slot(uint8_t slot){
     return 1u;
 }
 uint8_t st_sram_selected_slot(void){return selected_slot;}
-uint8_t st_sram_load_settings(void){
-    uint8_t marker,flags;
-    ENABLE_RAM; SWITCH_RAM(0u);
-    marker=ST_SRAM_BASE[ST_SRAM_SETTINGS_OFFSET];
-    SWITCH_RAM(selected_slot); DISABLE_RAM;
-    flags=(uint8_t)(marker&7u);
-    return marker==ST_SRAM_SETTINGS(flags)?flags:ST_SETTINGS_DEFAULT;
-}
-void st_sram_save_settings(uint8_t flags){
-    uint8_t marker=ST_SRAM_SETTINGS(flags&7u);
-    ENABLE_RAM; SWITCH_RAM(0u);
-    if(ST_SRAM_BASE[ST_SRAM_SETTINGS_OFFSET]!=marker)
-        ST_SRAM_BASE[ST_SRAM_SETTINGS_OFFSET]=marker;
-    SWITCH_RAM(selected_slot); DISABLE_RAM;
-}
 uint8_t st_sram_slot_summary(uint8_t slot,char name[ST_SCORE_MAX_NAME+1u],uint16_t *days){
     uint8_t status;
     if(slot>=ST_SAVE_CAREERS){name[0]=0;*days=0;return ST_SAVE_EMPTY;}
