@@ -20,6 +20,15 @@ uint8_t st_map_row(const STSystem *system);
 uint8_t st_map_is_reachable(const STGame *game, uint8_t destination) ST_MAP_BANKED;
 /* Fill a scratch bitset, LSB-first by world index, and return its population. */
 uint8_t st_map_reachable_set(const STGame *game,uint8_t bits[ST_MAP_REACHABLE_BYTES]) ST_MAP_BANKED;
+/* Public galactic-chart metadata: the Palm original displays technology
+ * even for unvisited/out-of-range systems (WarpFormEvent.c DrawGalaxy).
+ * No resource, current market event, stock, prices or quest data is read. */
+enum { ST_MAP_VIEW_ROUTE, ST_MAP_VIEW_TECH };
+#define ST_MAP_TECH_MIXED 9u
+static inline uint8_t st_map_tech_code(const STGame *g,uint8_t world){
+    return g && world<ST_SYSTEMS && g->galaxy.systems[world].market.tech<ST_TECH_LEVELS?
+        (uint8_t)(1u+g->galaxy.systems[world].market.tech):ST_MAP_TECH_MIXED;
+}
 /* Destinations explicitly revealed by the existing quest log. */
 #define ST_MAP_QUEST_MAX 9u
 uint8_t st_map_quest_targets(const STGame *g,uint8_t worlds[ST_MAP_QUEST_MAX]) ST_MAP_BANKED;

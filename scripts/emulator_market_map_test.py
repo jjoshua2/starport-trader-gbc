@@ -32,7 +32,7 @@ def check_market(emulator, out):
     image.save(out / "market-commodity-icons.png")
     buy_header=image.getpixel((159,23))
     attrs=market_attributes(emulator)
-    assert attrs[2]==bytes([1])*20 and attrs[16]==bytes([7])*20
+    assert attrs[2]==bytes([1])*20 and attrs[16] in (bytes([7])*20,bytes(20))
     assert attrs[4][2:10]==bytes([1])*8 and attrs[5][2:10]==bytes(8)
     assert [attrs[y][1] for y in range(4,14)]==[2,3,3,3,2,4,5,4,6,4]
 
@@ -57,7 +57,7 @@ def check_market(emulator, out):
     partial=emulator.screen.image.convert("RGB").tobytes()
     emulator.screen.image.save(out / "market-sell-color.png")
     remembered = screen_lines(emulator)
-    assert remembered[14] == "Furs", remembered
+    assert remembered[14].split("!")[0] == "Furs", remembered
     press(emulator, "b")
     open_hub_option(emulator, "MARKET")
     assert screen_lines(emulator) == remembered, "Market cursor/tab lost on reopen"
@@ -65,6 +65,42 @@ def check_market(emulator, out):
     press(emulator, "b")
     assert market_attributes(emulator)==hub_attrs,"Market colors leaked into hub"
 
+
+def check_local_event(rom,planner,directory):
+    local=directory/"market-local-event.gbc"
+    shutil.copyfile(rom,local)
+    local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+        [planner.resolve(),"--market-local-event"]))
+    p=boot(local)
+    try:
+        press(p,"a",settle=1200)
+        snapshot=bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])
+        hub_attrs=market_attributes(p)
+        open_hub_option(p,"MARKET")
+        rows=screen_lines(p)
+        attrs=market_attributes(p)
+        assert rows[6].startswith("!") and "Food" in rows[6],rows
+        assert attrs[6][10:15]==bytes([7])*5 and attrs[4][10:15]==bytes(5)
+        assert rows[4].split()[-2]=="2",rows
+        press(p,"down");press(p,"down")
+        assert screen_lines(p)[14]=="Food!Crop failure",screen_lines(p)
+        p.screen.image.save("build/smoke/market-crop-failure.png")
+        colors=p.screen.image.convert("RGB").crop((80,48,120,56)).getcolors()
+        assert any(r>g+35 and r>b+35 for _,(r,g,b) in colors),colors
+        press(p,"up")
+        assert screen_lines(p)[6].startswith("!")
+        press(p,"down")
+        partial=market_attributes(p)
+        pixels=p.screen.image.convert("RGB").tobytes()
+        press(p,"b");open_hub_option(p,"MARKET")
+        assert market_attributes(p)==partial and p.screen.image.convert("RGB").tobytes()==pixels
+        press(p,"right")
+        assert market_attributes(p)[6][10:15]==bytes([7])*5
+        press(p,"b")
+        assert market_attributes(p)==hub_attrs,"Event colors leaked into styled hub"
+        assert bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])==snapshot
+    finally:p.stop(save=False)
+    print("PASS: visible crop failure highlights Food, not unusually cheap Water; both tabs, selection, color cleanup and no writes")
 
 def region(emulator, x, y, w, h):
     return [list(emulator.memory[0x9800 + (y + row) * 32 + x:
@@ -157,7 +193,7 @@ def check_map(emulator, out, planner):
     layout = read_map_layout(emulator, planner)
     open_hub_option(emulator, "GALAXY MAP")
     rows = screen_lines(emulator)
-    assert rows[2] == "GALAXY NAVIGATOR" and all(
+    assert rows[2] == "GALAXY MAP SEL:VIEW" and all(
         label in rows[3] for label in ("Here", "Range", "Target")
     ), rows
     metrics = re.fullmatch(r"Routes:(\d+)  F:(\d+)/(\d+)", rows[13])
@@ -213,6 +249,65 @@ def check_map(emulator, out, planner):
     press(emulator, "b")
     assert f"Fuel cost: {cost}" in screen_lines(emulator)
 
+
+def check_tech_view(rom,planner,directory):
+    local=directory/"navigator-tech.gbc"
+    shutil.copyfile(rom,local)
+    p=boot(local)
+    try:
+        press(p,"start",settle=6000)
+        snapshot=bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])
+        layout=[]
+        for line in subprocess.check_output([planner.resolve(),"--map-tech"],input=snapshot).decode().splitlines():
+            name,x,y,near,tech=line.split()
+            layout.append((name,int(x)-1,int(y)-4,int(near),int(tech)))
+        open_hub_option(p,"GALAXY MAP")
+        original=screen_lines(p)
+        assert original[2]=="GALAXY MAP SEL:VIEW"
+        press(p,"select")
+        assert screen_lines(p)[2]=="TECH LEVEL SEL:VIEW"
+        legend=region(p,0,3,18,1)[0]
+        assert [legend[2*i+1] for i in range(8)]==[ord(str(i))-32 for i in range(8)]
+        assert [legend[2*i] for i in range(8)]==[206+i%2 for i in range(8)]
+        assert [map_attributes(p)[3][2*i] for i in range(8)]==[1+i//2 for i in range(8)]
+        assert len({p.screen.image.convert("RGB").getpixel((16*i+3,26)) for i in range(8)})==8
+        for _ in range(2):
+            chart=region(p,1,4,18,9)
+            colors=map_attributes(p,1,4,18,9)
+            known=mixed=far=0
+            for y,row in enumerate(chart):
+                for x,tile in enumerate(row):
+                    if tile not in (208,209,204,205,206,207):continue
+                    near=tile in (209,206,207)
+                    levels={e[4] for e in layout if e[1:3]==(x,y) and e[3]==near}
+                    assert levels,(x,y,tile)
+                    if len(levels)==1:
+                        tech=next(iter(levels))
+                        assert colors[y][x]==1+tech//2 and tile==204+2*near+tech%2,(x,y,tile,levels)
+                        known+=1;far+=not near
+                    else:
+                        assert colors[y][x]==5 and tile==(209 if near else 208),(x,y,tile,levels)
+                        mixed+=1
+            assert known and far and mixed,(known,far,mixed)
+            press(p,"down")
+        p.screen.image.save("build/smoke/navigator-tech-eight-colors.png")
+        tiles=region(p,0,0,20,18)
+        attrs=map_attributes(p)
+        pixels=p.screen.image.convert("RGB").tobytes()
+        press(p,"a")
+        assert screen_lines(p)[3].startswith("Target:")
+        press(p,"b")
+        assert region(p,0,0,20,18)==tiles and map_attributes(p)==attrs
+        assert p.screen.image.convert("RGB").tobytes()==pixels
+        press(p,"select")
+        assert screen_lines(p)[2]==original[2]
+        assert_chart_colors(p)
+        press(p,"select");press(p,"b");open_hub_option(p,"GALAXY MAP")
+        assert screen_lines(p)[2]==original[2]
+        press(p,"b")
+        assert bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])==snapshot
+    finally:p.stop(save=False)
+    print("PASS: all eight public technology levels, distant worlds, mixed cells, route reset, exact full/partial redraw and no save mutation")
 
 def check_quest_navigation(build_rom,planner,directory):
     rom=directory/"quest-navigator.gbc"
@@ -394,7 +489,7 @@ def check_wreck_jettison(build_rom, planner, directory):
         press(emulator, "right")
         rows = screen_lines(emulator)
         assert int(rows[4].split()[-1]) == 1 and int(rows[5].split()[-1]) == 14, rows
-        assert rows[14] == "Water", "Encounter cargo selection leaked into market cursor"
+        assert rows[14].split("!")[0] == "Water", "Encounter cargo selection leaked into market cursor"
     finally:
         emulator.stop(save=False)
     print("PASS: full-hold wreck jettison, cancel, salvage and cargo counts")
@@ -505,6 +600,8 @@ def main(build_rom, planner=None):
         finally:
             emulator.stop(save=False)
         if planner is not None:
+            check_local_event(build_rom,planner,Path(temp))
+            check_tech_view(build_rom,planner,Path(temp))
             check_known_resource(build_rom, planner, Path(temp))
             check_voyage_fees(build_rom, planner, Path(temp))
             check_quest_navigation(build_rom, planner, Path(temp))

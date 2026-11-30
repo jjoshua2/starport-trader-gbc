@@ -40,7 +40,7 @@ def check(p):
     press(p, "start", 6000)
     press(p, "right")
     rows = screen_lines(p)
-    assert rows[2] == "GALAXY NAVIGATOR", rows
+    assert rows[2] == "GALAXY MAP SEL:VIEW", rows
     dest = rows[14]
     press(p, "b")
     press(p, "left")
