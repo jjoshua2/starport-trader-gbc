@@ -66,8 +66,9 @@ static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
 /* Only active in the current contact, never serialized. */
-static uint8_t enc_auto,enc_delay;
-#define ENC_AUTO_DELAY 30u
+static uint8_t enc_auto,enc_delay,enc_started;
+#define ENC_AUTO_PERIOD 30u /* about 0.50s per round, including save/redraw */
+#define ENC_AUTO_VISIBLE_MIN 12u /* at least 0.20s with the result visible */
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static STBankAmount bank_edit;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
@@ -262,6 +263,12 @@ static void draw(void){
             gotoxy(0,12);printf(enc_auto==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
             fill_bkg_rect(0,17,20,1,0u);
             gotoxy(0,17);printf("ANY BUTTON: STOP");
+            /* sys_time advances in GBDK\'s VBlank ISR even while saving.
+             * Use the low byte (atomic on SM83). Wraparound only extends
+             * a pathological >4-second round, never skips the visible wait. */
+            {uint8_t elapsed=(uint8_t)((uint8_t)sys_time-enc_started);
+             enc_delay=elapsed<ENC_AUTO_PERIOD-ENC_AUTO_VISIBLE_MIN ?
+                 (uint8_t)(ENC_AUTO_PERIOD-elapsed):ENC_AUTO_VISIBLE_MIN;}
         }
         return;
     }
@@ -456,7 +463,6 @@ static void idle_autosave(uint8_t keys){
     }
     if(--pending_save==0u)save_active();
 }
-
 static void start_new(void){
     uint16_t preferences=ST_PREF_DEFAULT;
     uint8_t leave_empty=0u;
@@ -498,10 +504,10 @@ static void move_cursor(uint8_t old_row,uint8_t new_row){
     gotoxy(0,old_row);putchar(' ');
     gotoxy(0,new_row);putchar('>');
 }
-/* Share the action, durable combat checkpoint, audio and ending path.
- * Persist committed consequences before displaying them or scheduling the
- * next automatic round. Resetting must not offer an in-game retry. */
+/* Persist committed consequences before displaying them. Capture actual
+ * elapsed VBlanks (including synchronous save and draw), not loop ticks. */
 static void resolve_encounter_action(uint8_t act){
+    enc_started=(uint8_t)sys_time;
         enc_feedback=st_game_encounter_action(&game,act);
         if(enc_feedback!=ST_ENC_OUTCOME_INVALID)enc_choice=0u;
     if(enc_feedback!=ST_ENC_OUTCOME_INVALID){
@@ -518,7 +524,7 @@ static void resolve_encounter_action(uint8_t act){
     enc_auto=0u;
     if(enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING && page==PAGE_ENCOUNTER &&
        st_game_encounter_can_repeat(&game,act)){
-        enc_auto=act;enc_delay=ENC_AUTO_DELAY;
+        enc_auto=act; /* draw() schedules the remaining time after displaying this round */
     }
 }
 static void press(uint8_t key){

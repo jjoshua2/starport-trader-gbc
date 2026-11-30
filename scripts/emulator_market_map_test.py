@@ -286,8 +286,7 @@ def check_boarding(build_rom, planner, directory):
         assert "Take: Blasters" in screen_lines(emulator), screen_lines(emulator)
         press(emulator, "right")
         press(emulator, "a", settle=1200)
-        # Reboot without START: the boarding decision, jettison and
-        # plunder must already be durable, not rolled back by power-off.
+        # Reboot without START: boarding, jettison and plunder are durable.
         emulator.stop(save=True)
         emulator = boot(rom)
         press(emulator, "a", settle=1200)

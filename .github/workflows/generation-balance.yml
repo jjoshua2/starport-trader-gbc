@@ -1,0 +1,24 @@
+name: Galaxy generation balance
+on:
+  pull_request:
+    paths:
+      - 'src/galaxy.c'
+      - 'tests/test_quest_routes.c'
+      - 'scripts/compare_generation_balance.py'
+      - '.github/workflows/generation-balance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  balance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare 2,500 galaxies per generator
+        run: make -j4 test-generation-balance CC=gcc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: galaxy-generation-balance
+          path: build/generation-*.txt

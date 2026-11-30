@@ -20,6 +20,11 @@ static STGame g;
 static uint8_t edge[ST_SYSTEMS][ST_SYSTEMS],distance[ST_SYSTEMS];
 static uint32_t seed;
 static unsigned difficulty;
+/* Count undirected physical links once; wormholes are tracked separately. */
+static uint32_t bands[4],hop_sum[4],market_pairs[ST_POLITICS][ST_TECH_LEVELS];
+static uint32_t start_direct_sum,start_route_sum;
+static unsigned min_start_direct=ST_SYSTEMS,isolated_worlds,short_range_isolated;
+static const uint8_t tanks[]={14u,17u,18u,20u};
 typedef struct {
     unsigned placed,absent,within_gnat,within_upgrade,within_compactor;
     unsigned late_even_upgrade,longest_gnat,longest_upgrade,example_set;
@@ -44,7 +49,12 @@ static uint8_t wormhole(unsigned from,unsigned to){
 static void build_graph(void){
     unsigned a,b;
     for(a=0;a<ST_SYSTEMS;a++){
-        unsigned direct=0;
+        unsigned direct=0,physical=0;
+        const STSystem *world=&g.galaxy.systems[a];
+        require(world->market.politics<ST_POLITICS && world->market.tech<ST_TECH_LEVELS,"market bounds",a,0);
+        require(world->market.tech>=st_politics[world->market.politics].min_tech &&
+                world->market.tech<=st_politics[world->market.politics].max_tech,"incompatible market pair",a,world->market.politics);
+        ++market_pairs[world->market.politics][world->market.tech];
         for(b=0;b<ST_SYSTEMS;b++){
             int dx=(int)g.galaxy.systems[a].x-g.galaxy.systems[b].x;
             int dy=(int)g.galaxy.systems[a].y-g.galaxy.systems[b].y;
@@ -58,9 +68,24 @@ static void build_graph(void){
                 "starting tank reachability",a,b);
             edge[a][b]=a==b?UNREACHABLE:wh?0u:(uint8_t)n;
             if(edge[a][b]<=ST_GNAT_FUEL_TANK)++direct;
+            if(a!=b && n<=ST_GNAT_FUEL_TANK)++physical;
+            if(b<a){
+                require(sq>49u,"planets too close",a,b);
+                if(n<=12u)++bands[0];
+                else if(n<=14u)++bands[1];
+                else if(n<=17u)++bands[2];
+                else if(n<=20u)++bands[3];
+            }
         }
         require(direct==st_reachable_count(&g.galaxy,(uint8_t)a,ST_GNAT_FUEL_TANK),
             "direct neighbor count",a,direct);
+        if(!physical)++isolated_worlds;
+        if(physical<=1u)++short_range_isolated;
+        if(a==g.current){
+            require(direct>=3u && physical>=2u,"starting port lacks trading choices",physical,direct);
+            start_direct_sum+=physical;start_route_sum+=direct;
+            if(physical<min_start_direct)min_start_direct=physical;
+        }
     }
 }
 /* Every warp takes one normal game day, including wormholes. Breadth-first
@@ -144,7 +169,17 @@ int main(int argc,char **argv){
                 "world unreachable in starting Gnat",g.current,ST_GNAT_FUEL_TANK);
             require(bfs(g.current,ST_GNAT_FUEL_TANK,1)==ST_SYSTEMS,
                 "no return route in starting Gnat",g.current,ST_GNAT_FUEL_TANK);
+            /* Every new ordinary world touches an earlier world within
+             * 12 parsecs; the six initial anchors form a directed ring.
+             * Preserve this stronger existing connectivity guarantee. */
+            require(bfs(g.current,12u,0)==ST_SYSTEMS && bfs(g.current,12u,1)==ST_SYSTEMS,
+                "12-parsec connected backbone missing",g.current,12);
             if(bfs(g.current,13u,0)<ST_SYSTEMS)++short_range_disconnected;
+            for(i=0;i<sizeof(tanks);i++){
+                unsigned w;
+                require(bfs(g.current,tanks[i],0)==ST_SYSTEMS,"upgrade graph disconnected",tanks[i],0);
+                for(w=0;w<ST_SYSTEMS;w++)hop_sum[i]+=distance[w];
+            }
             /* Initial status is 1. Arriving on the failure status is already
              * too late. This excludes random rips, imprisonment and rescue. */
             timed(0,g.campaign_extra.invasion_location,ST_EVENT_GEMULON,ST_INVASION_FAILED-2u,0);
@@ -163,5 +198,20 @@ int main(int argc,char **argv){
         if(a->example_set)printf("  example geometry-only missed deadline: seed=%" PRIu32 " difficulty=%u gnat_hops=%u catalog_hops=%u\n",
             a->example_seed,a->example_difficulty,a->example_gnat,a->example_upgrade);
     }
+    /* Machine-readable aggregate for A/B balance review, not seed identity. */
+    printf("GALAXY_STATS {\"graphs\":%u,\"worlds\":%lu,\"bands\":[",graphs,(unsigned long)graphs*ST_SYSTEMS);
+    for(i=0;i<4u;i++)printf("%s%" PRIu32,i?",":"",bands[i]);
+    printf("],\"hop_sum\":[");
+    for(i=0;i<4u;i++)printf("%s%" PRIu32,i?",":"",hop_sum[i]);
+    printf("],\"start_direct_sum\":%" PRIu32 ",\"start_route_sum\":%" PRIu32
+           ",\"min_start_direct\":%u,\"isolated_worlds\":%u,\"degree_one_or_less\":%u,\"market_pairs\":[",
+           start_direct_sum,start_route_sum,min_start_direct,isolated_worlds,short_range_isolated);
+    for(i=0;i<ST_POLITICS*ST_TECH_LEVELS;i++)
+        printf("%s%" PRIu32,i?",":"",market_pairs[i/ST_TECH_LEVELS][i%ST_TECH_LEVELS]);
+    printf("],\"timed\":[");
+    for(i=0;i<TIMED;i++)
+        printf("%s{\"placed\":%u,\"within_gnat\":%u,\"within_catalog\":%u,\"within_compactor\":%u,\"late_even_upgrade\":%u}",i?",":"",
+            results[i].placed,results[i].within_gnat,results[i].within_upgrade,results[i].within_compactor,results[i].late_even_upgrade);
+    puts("]}");
     return 0;
 }

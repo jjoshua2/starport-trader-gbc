@@ -26,9 +26,13 @@ static uint8_t occupied(const STGame *g,uint8_t w){
 static uint8_t place(const STGame *g,uint32_t *seed){
     uint8_t w,i;
     for(i=0u;i<ST_SYSTEMS;i++){
+#if defined(ST_SUB2_REFERENCE) || defined(ST_RNG_LEGACY) || defined(ST_GENERATION_REFERENCE)
         uint32_t x=*seed;
         x^=x<<13;x^=x>>17;x^=x<<5;*seed=x;
         w=(uint8_t)(1u+x%(ST_SYSTEMS-1u));
+#else
+        w=(uint8_t)(1u+st_seed_roll(seed,ST_SYSTEMS-1u));
+#endif
         if(w!=g->current && w!=g->monster_offer && !occupied(g,w))return w;
     }
     for(w=1u;w<ST_SYSTEMS;w++)

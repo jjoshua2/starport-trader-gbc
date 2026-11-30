@@ -34,7 +34,7 @@ and its neighboring classes.
 | OB-06 | Traveler.c:468 / Skill.c:373 repeatedly truncate criminal record price transitions. | Preserve the exact pre-penalty price using ten bits (two SRAM bytes per slot). The 10% penalty and trader premium are unchanged; 100 cycles, save/reload, CRC rollback and v13 migration tested. |
 
 | OB-07 | Palm Encounter.c:964 hides pirate bounty dialog for criminals but :1005 still pays them; Android GameState.java:5739 fixes the mismatch. | Only records >= -5 earn the ordinary pirate bounty; kills still improve the record. Test boundary before kill. Mantis unchanged. |
-| OB-08 | Palm Traveler.c's gear selection advances while the roll is below the cumulative weight; ship selection uses an inclusive boundary for a zero-based roll. | Draw each original percentage bucket exactly. Single-draw weapon chances become 50/35/15 rather than 50/0/50; ship, shield and gadget draws match their source tables. Better-of-many progression, equipment strengths and all constants unchanged. Exhaustively test 400 draws. |
+| OB-08 | Palm Traveler.c's gear selection advances while the roll is below the cumulative weight, skipping intermediate equipment. | Correct equipment draws to match their source tables: single-draw weapon chances become 50/35/15 rather than 50/0/50. Retain Palm/Android inclusive ship boundaries (Flea 3%, Wasp 1%, other ships unchanged) on all five v1 difficulties; #134 restores this balance after the shared-helper refactor. Better-of-many progression, equipment strengths and all constants unchanged. Exhaustively test 400 draws, including each ship roll against the original loop. Optional harder ship weights are deferred to NG+ (#135). |
 
 ## Rare-equipment transfer arbitrage
 

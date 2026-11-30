@@ -27,6 +27,16 @@ static void test_police_tiers(void){
     p.kind=ST_ENC_TRADER;
     for(p.difficulty=0;p.difficulty<5u;p.difficulty++)assert(st_enc_ship_trials(&p)==1u);
 }
+/* Independent reference: the original Traveler.c ship selection loop. */
+static uint8_t palm_ship_roll(uint8_t die){
+    uint8_t i=0u;
+    uint16_t sum=(uint16_t)st_shiptypes[0].occurrence;
+    while(sum<die && i<ST_BUYABLE_SHIPS-1u){
+        ++i;
+        sum+=(uint16_t)st_shiptypes[i].occurrence;
+    }
+    return i;
+}
 static void test_catalog_weights(void){
     uint8_t category,die,i,limit,counts[ST_SHIPS],expected;
     for(category=ST_OPP_ROLL_SHIP;category<=ST_OPP_ROLL_GADGET;category++){
@@ -36,16 +46,25 @@ static void test_catalog_weights(void){
               category==ST_OPP_ROLL_SHIELD ? ST_BUYABLE_SHIELDS : ST_BUYABLE_GADGETS;
         for(die=0u;die<100u;die++){
             i=st_enc_catalog_roll(category,die);
-            assert(i<limit);++counts[i];
+            assert(i<limit);
+            if(category==ST_OPP_ROLL_SHIP)assert(i==palm_ship_roll(die));
+            ++counts[i];
         }
         for(i=0u;i<limit;i++){
             expected=category==ST_OPP_ROLL_SHIP ? st_shiptypes[i].occurrence :
                      category==ST_OPP_ROLL_WEAPON ? st_weapons[i].chance :
                      category==ST_OPP_ROLL_SHIELD ? st_shields[i].chance : st_gadgets[i].chance;
+            if(category==ST_OPP_ROLL_SHIP){
+                if(i==0u)++expected;
+                else if(i==limit-1u)--expected;
+            }
             assert(counts[i]==expected);
         }
         assert(st_enc_catalog_roll(category,100u)==255u);
     }
+    assert(st_enc_catalog_roll(ST_OPP_ROLL_SHIP,2u)==0u);
+    assert(st_enc_catalog_roll(ST_OPP_ROLL_SHIP,98u)==ST_BUYABLE_SHIPS-2u);
+    assert(st_enc_catalog_roll(ST_OPP_ROLL_SHIP,99u)==ST_BUYABLE_SHIPS-1u);
     assert(st_enc_catalog_roll(255u,0u)==255u);
 }
 static uint8_t gadget(const STOpponent *o,uint8_t id){

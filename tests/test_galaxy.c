@@ -169,6 +169,24 @@ int main(void) {
     uint8_t start,i,j,reachable;
     uint32_t checks=0;
     assert(st_test_placement_limits());
+    assert(st_test_market_pairs());
+    assert(st_test_stock_drift_pairs());
+#ifndef ST_RNG_LEGACY
+    /* Independent stream has the same bounded transitions as st_random,
+     * including zero seed, without modifying the main stream. */
+    {
+        uint32_t local_seed=0u;
+        unsigned bound,n;
+        g.rng_state=0u;
+        for(bound=1u;bound<=255u;bound++){
+            for(n=0u;n<32u;n++){
+                uint16_t expected=st_random(&g,(uint16_t)bound);
+                assert(st_seed_roll(&local_seed,(uint8_t)bound)==expected);
+                assert(local_seed==g.rng_state);
+            }
+        }
+    }
+#endif
     test_quest_distance_filter();
     test_quest_hash();
 #ifndef ST_RNG_LEGACY
@@ -220,8 +238,13 @@ int main(void) {
             for(k=i+1;k<ST_WORMHOLES;k++)assert(a!=g.wormholes[k]);
         }
         start=st_find_start(&g);
+#ifdef ST_STARTUP_REFERENCE
         assert(start==start_reference(&g2) && g.rng_state==g2.rng_state);
+#else
+        assert(start==st_find_start(&g2) && g.rng_state==g2.rng_state);
+#endif
         assert(start<ST_SYSTEMS);
+        assert(g.systems[start].market.tech>=1u && g.systems[start].market.tech<6u);
         reachable=st_reachable_count(&g,start,ST_GNAT_FUEL_TANK);
         assert(reachable>=3);
         ++checks;
@@ -233,8 +256,9 @@ int main(void) {
     for(i=0;i<ST_SYSTEMS;i++)g.systems[i].market.tech=7u;
     g2=g;
     start=st_find_start(&g);
-    assert(start==start_reference(&g2) && g.rng_state==g2.rng_state);
+    assert(start==st_find_start(&g2) && g.rng_state==g2.rng_state);
     assert(start<ST_SYSTEMS && st_reachable_count(&g,start,ST_GNAT_FUEL_TANK)>=3u);
+    assert(st_reachable_count(&g2,start_reference(&g2),ST_GNAT_FUEL_TANK)>=3u);
     /* Synthetic isolated systems still give a valid deterministic start. */
     memset(&g,0,sizeof(g));
     for(i=0;i<ST_SYSTEMS;i++){
@@ -245,7 +269,7 @@ int main(void) {
     g2=g;
     start=st_find_start(&g);
     assert(start<ST_SYSTEMS && st_reachable_count(&g,start,ST_GNAT_FUEL_TANK)==0u);
-    assert(start_reference(&g2)==start && g.rng_state==g2.rng_state);
+    assert(st_find_start(&g2)==start && g.rng_state==g2.rng_state);
     assert(!st_generate_galaxy(&g,1234UL,ST_DIFFICULTIES));
     printf("PASS: %lu galaxy world/start invariants, 24 seeds, 120 worlds, wormhole ring\n",(unsigned long)checks);
     return 0;

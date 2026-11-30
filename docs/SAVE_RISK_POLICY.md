@@ -17,3 +17,8 @@ The archived Space Trader 1.2.2 source (commit 64aec5d376679c0a9d1ca50f19af2951d
 ## Verification
 
 The existing controller autosave test now powers off after a committed round without START, checking the exact latest CRC sequence, both hulls and round. The continuous-combat suite checks both manual and automatic round commits, interruption without extra writes, and reboot without restarting automation. Boarding/plunder tests reboot without explicit save. Existing full defeat, moon and four-career replay/corruption/interrupted-save tests must still pass. Measure ordinary port transaction latency separately from encounter commit time. Physical Chromatic verification remains outstanding.
+
+
+## Round pacing
+
+Use GBDK's VBlank ISR frame counter (`sys_time`) to time the entire accepted round including save and drawing, not just foreground loop ticks. Aim for 30 frames (502 ms) from action start to the next action, with a minimum 12 sampled frames (201 ms) after the complete result and stop prompt are drawn. Never skip an observation window to catch up. The frame counter's low byte is atomic on SM83. Keep normal CGB speed and check input every available frame; a button already released during synchronous work may not be seen, so the post-draw pause is mandatory. The current round is committed before its result, and stopping only prevents the following round. Adjustable speed and observable hull/shield/damage pauses are a separate workstream; no hidden enemy calculations or lookahead.

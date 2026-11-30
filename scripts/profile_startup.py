@@ -73,6 +73,8 @@ class Profile:
         self.active = {}
         self.rng_expected = None
         self.rng_verified = 0
+        self.direct_rng_calls = 0
+        self.extra_rng_verified = 0
         self.return_hooks = set()
         self.finished = False
         self.next_stage = 0
@@ -117,7 +119,9 @@ class Profile:
     def enter(self, name):
         # Only profile these fixed-bank routines during galaxy creation.
         # Their direct callers in that phase also live in fixed ROM.
-        if self.finished or not self.last or self.last[0] != "st_generate_galaxy":
+        if self.finished or not self.last:
+            return
+        if self.last[0] != "st_generate_galaxy" and name != FAST_RNG:
             return
         sp = self.p.register_file.SP
         ret = self.p.memory[sp] | self.p.memory[sp + 1] << 8
@@ -147,7 +151,13 @@ class Profile:
                     actual = (self.p.register_file.D << 8) | self.p.register_file.E
                     assert actual == value, (actual, value)
                     self.rng_expected = None
-                    self.rng_verified += 1
+                    if self.last[0] == "st_generate_galaxy":
+                        self.rng_verified += 1
+                        if "st_random" not in self.active:
+                            self.detail_cycles["st_random"] += self.p._cycles() - start
+                            self.direct_rng_calls += 1
+                    else:
+                        self.extra_rng_verified += 1
                 else:
                     self.detail_cycles[name] += self.p._cycles() - start
                 self.exits[name] += 1
@@ -176,11 +186,12 @@ def run(rom, names, delay):
             else:
                 raise AssertionError("Startup profiling never reached initial save")
             assert not profile.active, profile.active
-            assert all(profile.calls[name] for name in DETAIL), profile.calls
+            assert profile.calls["st_initial_stock"], profile.calls
             assert profile.calls == profile.exits, (profile.calls, profile.exits)
             if FAST_RNG in names:
-                assert profile.rng_verified == profile.calls[FAST_RNG] == profile.calls['st_random']
-                print(f'PASS: {profile.rng_verified} ROM fast RNG draws match independent state/result reference')
+                assert profile.rng_verified == profile.calls["st_random"] + profile.direct_rng_calls
+                assert profile.rng_verified + profile.extra_rng_verified == profile.calls[FAST_RNG]
+                print(f'PASS: {profile.rng_verified} generation and {profile.extra_rng_verified} other startup ROM fast RNG draws match independent state/result reference')
             assert len(profile.stage_cycles) == len(STAGES) - 1, profile.stage_cycles
             total = sum(profile.stage_cycles.values())
             # Detail counters are inclusive within the generation stage,
@@ -192,7 +203,8 @@ def run(rom, names, delay):
             for name in DETAIL:
                 cycles = profile.detail_cycles[name]
                 assert 0 < cycles <= generation, (name, cycles, generation)
-                print(f"    {name:29s} {profile.calls[name]:6d} calls {cycles / CLOCK * 1000:8.2f} ms {cycles / generation * 100:5.1f}% of generation")
+                calls=profile.calls[name]+(profile.direct_rng_calls if name=="st_random" else 0)
+                print(f"    {name:29s} {calls:6d} calls {cycles / CLOCK * 1000:8.2f} ms {cycles / generation * 100:5.1f}% of generation")
             remaining = generation - sum(profile.detail_cycles.values())
             assert remaining >= 0, remaining
             print(f"    remaining generation work     {remaining / CLOCK * 1000:8.2f} ms {remaining / generation * 100:5.1f}%")

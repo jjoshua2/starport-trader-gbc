@@ -37,6 +37,9 @@ extern const char *const st_system_names[ST_SYSTEMS];
 /* Independent quest seed stream; exact original coordinate fold. */
 uint32_t st_quest_coordinate_hash(const STGalaxy *galaxy,uint32_t seed,uint8_t first) ST_GALAXY_HASH_BANKED;
 uint16_t st_random(STGalaxy *galaxy, uint16_t max_exclusive) ST_GALAXY_HOME;
+#ifndef ST_RNG_LEGACY
+uint8_t st_seed_roll(uint32_t *seed,uint8_t bound) ST_GALAXY_HOME;
+#endif
 uint16_t st_squared_distance(const STSystem *a, const STSystem *b) ST_GALAXY_HOME;
 uint8_t st_travel_distance(const STSystem *a, const STSystem *b);
 /* upper=0 initially; then square of the best truncated distance. */
@@ -49,5 +52,7 @@ void st_advance_worlds(STGalaxy *galaxy, uint8_t difficulty);
 uint8_t st_reachable_count(const STGalaxy *galaxy, uint8_t world, uint8_t tank);
 #ifndef __SDCC
 uint8_t st_test_placement_limits(void);
+uint8_t st_test_market_pairs(void);
+uint8_t st_test_stock_drift_pairs(void);
 #endif
 #endif

@@ -24,17 +24,33 @@ def sequence(data):
             seq.append(int.from_bytes(h[8:12],"little"))
     return max(seq)
 
-def buy_water(p):
+def buy_available(p):
+    # Galaxy seeds need not reproduce old maps. Test real purchases rather
+    # than assuming the starting market has four units of Water.
     before=screen_lines(p)
-    price,stock=map(int,before[4].split()[-2:])
+    assert before[2].startswith("BUY"),before
     credits=int(before[2].split(":")[-1])
-    assert before[4].startswith(">") and stock and credits>=price,before
+    selected=next(i for i in range(4,14) if before[i].startswith(">"))
+    offers=[]
+    for i in range(4,14):
+        price,stock=before[i].split()[-2:]
+        if price.isdecimal() and stock.isdecimal() and int(stock)>0 and 0<int(price)<=credits:
+            offers.append((int(price),i,int(stock)))
+    assert offers,("No affordable cargo at starting port",before)
+    price,row,stock=min(offers)
+    down=(row-selected)%10
+    up=(selected-row)%10
+    for _ in range(min(down,up)):
+        press(p,"down" if down<=up else "up",settle=12)
+    before=screen_lines(p)
+    assert before[row].startswith(">") and tuple(map(int,before[row].split()[-2:]))==(price,stock),before
     press(p,"a",settle=30)
-    assert screen_lines(p)[3]=="Buy: Water",screen_lines(p)
+    dialog=screen_lines(p)
+    assert dialog[3].startswith("Buy: ") and int(dialog[5].split()[1])==price,dialog
     press(p,"a",settle=30)
     rows=screen_lines(p)
     assert int(rows[2].split(":")[-1])==credits-price,rows
-    assert int(rows[4].split()[-1])==stock-1,rows
+    assert int(rows[row].split()[-1])==stock-1,rows
     return credits-price
 
 def check_port(rom):
@@ -46,8 +62,8 @@ def check_port(rom):
     assert raw(p)==initial,"Clean idle rewrote SRAM"
     open_hub_option(p,"MARKET")
     assert raw(p)==initial,"Read-only navigation saved"
-    buy_water(p)
-    credits=buy_water(p)
+    buy_available(p)
+    credits=buy_available(p)
     assert raw(p)==initial,"Ordinary purchases committed immediately"
     p.tick(150,render=False)
     assert raw(p)==initial,"Idle save fired early"
@@ -68,7 +84,7 @@ def check_port(rom):
     press(p,"a",settle=80)
     assert f"Credits: {credits}" in screen_lines(p),screen_lines(p)
     open_hub_option(p,"MARKET")
-    credits=buy_water(p)
+    credits=buy_available(p)
     assert raw(p)==committed
     press(p,"start",settle=80)
     manual=raw(p)
@@ -76,7 +92,7 @@ def check_port(rom):
     p.tick(400,render=False)
     assert raw(p)==manual,"Manual save didn't clear pending timer"
     open_hub_option(p,"MARKET")
-    credits=buy_water(p)
+    credits=buy_available(p)
     press(p,"b",settle=20)
     assert raw(p)==manual
     press(p,"b",settle=100)
@@ -122,12 +138,11 @@ def check_battle(rom,planner):
     assert "Battle round: 1" in rows,rows
     hulls=rows[7:10]
     committed=raw(p)
-    assert sequence(committed)==sequence(before)+1,"Combat result was displayed without a durable commit"
-    # Waiting at a contact does not mutate game state or produce another save.
+    assert sequence(committed)==sequence(before)+1,"Combat result displayed without a durable commit"
     p.tick(600,render=False)
     assert raw(p)==committed,"Idle combat rewrote SRAM"
     other=[raw(p,i) for i in range(1,4)]
-    # No START: a completed round cannot be erased by an ordinary reboot.
+    # No START: reboot directly after a committed round.
     p.stop()
     p=boot(rom)
     press(p,"a",settle=100)
