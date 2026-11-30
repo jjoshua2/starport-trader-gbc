@@ -17,7 +17,7 @@ def main(build_rom, planner):
         shutil.copyfile(build_rom, rom)
         ram = rom.with_suffix(".gbc.ram")
         saved_result = subprocess.check_output([Path(planner).resolve(), "--preview-charter"])
-        assert len(saved_result) == 8192
+        assert len(saved_result) == 32768
         ram.write_bytes(saved_result)
 
         emulator = boot(rom)

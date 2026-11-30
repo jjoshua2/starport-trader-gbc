@@ -14,7 +14,7 @@ def wait_hub(p,button,max_frames):
         p.tick(1,render=False)
         if frame==2:p.button_release(button)
         rows=screen_lines(p)
-        if "Credits: 1000" in rows and any("MARKET" in row for row in rows) and any("Day " in row for row in rows):
+        if "Credits: 1000" in rows and any("MARKET" in row for row in rows) and rows[17] == "START:SAVE SEL:INFO":
             return frame
     raise AssertionError(f"Hub did not appear in {max_frames} frames: {rows}")
 

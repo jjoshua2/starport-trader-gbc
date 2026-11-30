@@ -296,7 +296,13 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
     }
     memset(sram, 0, ST_SAVE_RAM_BANK_BYTES);
     st_save_store_profile_slots(sram, &game, &scores);
-    return fwrite(sram, 1, ST_SAVE_RAM_BANK_BYTES, stdout) != ST_SAVE_RAM_BANK_BYTES;
+    /* Fixtures populate career 1 and emit a full cartridge image.
+     * The planner's input remains a single bank from the live emulator. */
+    if(fwrite(sram,1,ST_SAVE_RAM_BANK_BYTES,stdout)!=ST_SAVE_RAM_BANK_BYTES)return 1;
+    memset(sram,0,ST_SAVE_RAM_BANK_BYTES);
+    for(unsigned bank=1u;bank<ST_SAVE_RAM_BANKS;bank++)
+        if(fwrite(sram,1,ST_SAVE_RAM_BANK_BYTES,stdout)!=ST_SAVE_RAM_BANK_BYTES)return 1;
+    return 0;
 }
 
 /* Test-only route search. Read the real generated galaxy, not fixture

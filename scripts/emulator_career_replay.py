@@ -59,6 +59,12 @@ class Playthrough:
         assert result.returncode == 0, result.stderr.decode()
         return result.stdout.decode().splitlines()
 
+    def rankings(self, key="a"):
+        self.press(key)
+        # A global top-three scan validates three independent banks before
+        # drawing. Wait for the complete screen, not an arbitrary frame delay.
+        return self.wait_until(lambda rows: rows[1] == "CAREER RANKINGS" and rows[17] == "A/B: TITLE")
+
     def progress(self):
         return tuple(map(int, self.planner_output("--profile-progress")[0].split()))
 
@@ -80,7 +86,7 @@ class Playthrough:
 
     @staticmethod
     def is_hub(lines):
-        return lines[16].startswith("A: OPEN") and lines[17] == "START: SAVE"
+        return lines[16].startswith("A: OPEN") and lines[17] == "START:SAVE SEL:INFO"
 
     def hub_option(self, label, settle=32):
         lines = self.wait_until(self.is_hub)
@@ -228,8 +234,7 @@ class Playthrough:
                 assert "MOON CLAIMED" in ending, ending
                 self.emulator.tick(1, render=True)
                 self.emulator.screen.image.save(out / "career-full-moon-ending.png")
-                self.press("a")
-                ranking = self.rows()
+                ranking = self.rankings()
                 assert "1. CHARTERED" in ranking and "2. EMPTY" in ranking, ranking
                 progress = self.progress()
                 assert progress == (1, 4, 0, 1, 1), progress
@@ -252,8 +257,7 @@ class Playthrough:
                 assert self.legacy_head() == legacy
                 self.emulator.stop()
                 self.boot()
-                self.press("down")
-                assert self.rows() == ranking, self.rows()
+                assert self.rankings("down") == ranking, self.rows()
                 assert self.progress() == progress
                 assert self.legacy_head() == legacy
                 self.emulator.stop()
@@ -280,8 +284,7 @@ class Playthrough:
         assert "CAREER COMPLETE" in ending and f"Day {voyage}" in ending, ending
         self.emulator.tick(1, render=True)
         self.emulator.screen.image.save(out / "career-full-retirement.png")
-        self.press("a")
-        ranking = self.rows()
+        ranking = self.rankings()
         assert "1. RETIRED" in ranking and "2. EMPTY" in ranking, ranking
 
         self.emulator.stop()
@@ -290,8 +293,7 @@ class Playthrough:
         self.boot()
         self.press("a", settle=900)
         assert self.rows() == ending, self.rows()
-        self.press("a")
-        assert self.rows() == ranking, self.rows()
+        assert self.rankings() == ranking, self.rows()
         self.emulator.stop()
         assert ram.read_bytes() == final_save, "Viewing the retirement result changed cartridge data"
 

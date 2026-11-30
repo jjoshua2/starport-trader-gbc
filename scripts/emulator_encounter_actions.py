@@ -816,7 +816,7 @@ def fixture_matrix(build_rom, planner):
             shutil.copyfile(build_rom, rom)
             ram = rom.with_suffix(".gbc.ram")
             payload = subprocess.check_output([planner.resolve(), "--enc-action-" + case])
-            assert len(payload) == 8192
+            assert len(payload) == 32768
             ram.write_bytes(payload)
             emulator = boot(rom)
             try:
