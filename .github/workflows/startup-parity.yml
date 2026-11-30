@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'src/quest_seed.c'
+      - 'src/galaxy.c'
+      - 'src/original_market.c'
+      - 'src/game.c'
       - 'scripts/emulator_startup_parity.py'
       - '.github/workflows/startup-parity.yml'
   workflow_dispatch:
@@ -28,12 +31,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install 'pyboy==2.9.0' pillow
-      - name: Compare optimized and reference quest hash ROMs
+      - name: Compare optimized and reference startup ROMs
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build
-          make test-quest-hash-parity 2>&1 | tee build/startup-parity.log
+          make test-startup-headroom 2>&1 | tee build/startup-parity.log
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/startup-parity.log; then
             echo 'ROM bank overlap detected'
             exit 1

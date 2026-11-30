@@ -44,6 +44,8 @@ typedef struct {
 extern const STGood st_goods[ST_GOODS];
 extern const STPolitics st_politics[ST_POLITICS];
 int32_t st_standard_price(uint8_t good, STWorldMarket w);
+int32_t st_price_from_standard(uint8_t good,uint8_t status,int32_t standard_price,
+                              uint16_t first_roll,uint16_t second_roll);
 int32_t st_price_after_event(uint8_t good, STWorldMarket w,
                              uint16_t first_roll, uint16_t second_roll);
 int32_t st_sell_price(int32_t raw_price, uint8_t criminal_below_dubious);
