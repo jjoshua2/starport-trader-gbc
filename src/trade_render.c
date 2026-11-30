@@ -95,6 +95,19 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
     icons_active=ICONS_MARKET;
 }
 
+/* Arrow-only input does not change quotes, stock, art or the market tab.
+ * Keep all existing tiles and attributes; update just the cursor and footer.
+ */
+void st_move_market_cursor(const STGame *g,uint8_t previous,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED {
+    uint16_t price=selling?g->sell_price[selected]:g->buy_price[selected];
+    if(previous==selected)return;
+    gotoxy(0,MARKET_FIRST_ROW+previous);putchar(' ');
+    gotoxy(0,MARKET_FIRST_ROW+selected);putchar('>');
+    fill_bkg_rect(0,14,20,1,0u);
+    gotoxy(0,14);printf("%s",st_goods[selected].name);
+    fill_bkg_rect(0,16,20,1,0u);
+    gotoxy(0,16);printf("%s",price?"A: Quantity":"No local quote");
+}
 void st_draw_trade_icon(uint8_t commodity) ST_TRADE_RENDER_BANKED {
     uint8_t palette=palette_for_good[commodity];
     set_bkg_data(TILE_COMMODITY,1u,commodity_tiles+commodity*16u);
