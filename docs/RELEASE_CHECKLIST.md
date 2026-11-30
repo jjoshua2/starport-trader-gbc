@@ -1,28 +1,23 @@
-# Full game release gate
+# V1 release acceptance
 
-- [x] Original Space Trader 1.2.2 source/attribution identified
-- [x] Original 10 goods and 17 governments retained, with two display name changes
-- [x] Extracted market arithmetic and 7,840-case regression checks
-- [x] GCC, Clang, source-data comparison and GBDK preview build CI
-- [ ] Full original 120-system galaxy, encounter-based travel, fuel, wormholes (basic galaxy/fuel/wormhole navigation now works; full parity pending)
-- [x] Original 15 ship and 13 weapon/shield/gadget numeric records checked against Palm source
-- [x] Alpha shipyard: 10 purchasable ships, original fuel price and capacity, cargo/equipment slots, repairs, trade-ins, gear shop
-- [x] Basic original loan/repayment/debt-interest game flow and Bank screen, host and emulator tested
-- [x] Per-warp premiums, escape-pod rescue, specialty gear transfer and compatibility with crew contracts from the expanded preview
-- [ ] Full parity with original cargo, passenger, mercenary and rare-item story rules
-- [x] Alpha live pirate/police/trader contact and attack/flee/pass with deterministic host tests and emulator battle round
-- [x] Controller patrol inspections and bribes, cargo surrender, orbital trade, eligible wreck salvage and boarding
-- [ ] Complete original pirates, police, trader inspections, surrender, plunder, boarding and special encounters
-- [x] Retirement and defeat, readback of preview charter results, top-three rankings, and save replacement confirmation
-- [ ] All missions, news, special events, scoring and endings
-- [x] Native GBC 2bpp star-chart tiles for 120 planets and fuel-range selector, tested in emulator
-- [x] Native title and warp animations, encounter sprites, shipyard gauges, sound cues with mute, reduced motion and controller help
-- [x] Classic market icons and inventory columns, Navigator route instruments, 10 native hull portraits and original GBC soundtrack
-- [ ] Artwork and UI for remaining campaign screens
-- [x] Dual-slot CRC SRAM, current game and rankings persistence, stress tests across 120 careers and corruption rollback
-- [ ] Final release schema (including permanent profile/NG+ reserve and schema freeze) and real cartridge power-cycle check
-- [x] Emulator boot, trade, warp, live combat and rescue, mid-battle resume, preview save compatibility, and full career replay through retirement
-- [ ] End-to-end full-game emulator tests and real Chromatic verification
-- [ ] GPL credits and first baseline release tag
+This checklist reflects the verified merged baseline through #77. Use issue #1 for the current head and any further PRs. The game is a faithful corrected edition, not a Palm emulator or a bit-identical RNG clone.
 
-The alpha supports only the current save schema, intentionally rejects all earlier preview saves, and does not promise compatibility before the full v1 release. Ordinary named mercenary recruitment, wages, skills, dismissal and berth constraints are implemented; Jonathan Wild's mission and Zeethibal recruitment are implemented; other special patrol behavior still needs parity. Jarek's transport, trader reward, and Gemulon's timed warning, invasion failure and fuel compactor are implemented; Mantis encounters are implemented. The paid port newspaper includes regional disruption reports and original moon-offer advertisements. Starting-port lottery, moon purchase/claim, skill training, sealed cargo, record erasure, Japori medicine and artifact delivery are implemented; full campaign parity and hardware verification remain open. CI checks bank-0 usage and linker overlap. [ModRetro Chromatic cartridge checklist](CHROMATIC_TEST.md).
+## Software evidence
+- [x] Original GPL source/attribution and two approved commodity display renames.
+- [x] Original 120-system galaxy, 17 governments, 10 commodities, six directional wormholes and five difficulty levels.
+- [x] Source market/ship/equipment data comparison; host arithmetic, travel, bank, stock, cargo and crew regression tests.
+- [x] Original quest chains and rare contacts: moon/Utopia, skill and police-record events, sealed cargo, Japori medicine, artifact, Jarek, Gemulon, Wild/Zeethibal, tribbles, reactor, Monster, Dragonfly, Scarab, experiment, Marie Celeste, captains and tonics; original secret Og reward.
+- [x] Scripted/local newspaper history, government-specific headlines and mastheads, current-edition persistence and original average-price estimates.
+- [x] Patrol, trader and pirate selection, inspections, combat, retreat/surrender, boarding/plunder, bribes, salvage and jettison, confirmations; opponent roster and worth scaling; rescue and arrival repair restoration.
+- [x] GBC-native Hybrid presentation, original-to-this-port assets, controller navigation, sound/music, reduced motion and ship/quest encounter art.
+- [x] GCC, Clang, GBDK compile, bank-overlap and cartridge-header validation, headless PyBoy.
+- [x] Controller-only fresh-career retirement, defeat and moon victory, and cold-boot result/ranking restoration (#73).
+- [x] CRC dual-slot SRAM, current-format save/reload, corrupt-slot recovery and permanent profile/NG+ reserves (no NG+ enabled).
+- [ ] Verify final pending UI/preferences and original-rule audit changes together; run complete suite on the actual candidate commit.
+- [ ] Final source and asset attribution review; publish matching source and ROM with SHA-256.
+- [ ] Physical Chromatic flash-cartridge verification, including mid-flight and completed-career power cycles: [CHROMATIC_TEST.md](CHROMATIC_TEST.md).
+- [ ] Freeze first released save ABI and tag v1.0.0 only after acceptance.
+
+Pre-v1 saves remain deliberately disposable: no migration branches, one current format, two redundant slots. Historical preview versions are incompatible. The final compatibility baseline starts at actual v1. Exact Palm random-number sequences are not a release gate. Document deliberate behavior corrections in [ORIGINAL_BUG_FIXES.md](ORIGINAL_BUG_FIXES.md); keep original constants and defer post-v1 content.
+
+A green emulator build is software evidence, not a physical cartridge pass. Never mark that item complete without a recorded tester, hardware, ROM commit and checksum.

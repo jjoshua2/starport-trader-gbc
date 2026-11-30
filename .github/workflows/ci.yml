@@ -23,7 +23,7 @@ jobs:
       - name: Verify original economic data values
         run: make reference-check
   gbc-build:
-    name: GBDK-2020 v4.6.0 preview ROM build
+    name: GBDK-2020 v4.6.0 ROM build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +37,7 @@ jobs:
           LCC_PATH="$(find "$RUNNER_TEMP/gbdk" -type f -name lcc -print -quit)"
           test -n "$LCC_PATH" && test -x "$LCC_PATH"
           echo "GBDK_HOME=$(dirname "$(dirname "$LCC_PATH")")" >> "$GITHUB_ENV"
-      - name: Compile .gbc market preview (bank-overlap is fatal)
+      - name: Compile .gbc (bank-overlap is fatal)
         shell: bash
         run: |
           set -euo pipefail
@@ -67,11 +67,6 @@ jobs:
             build/*.sym
             build/gbdk-link.log
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
-        with:
-          name: starport-trader-incomplete-preview-gbc
-          path: build/starport-trader-preview.gbc
-          if-no-files-found: error
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -80,6 +75,22 @@ jobs:
       - name: Run emulator tests in parallel (4 workers)
         timeout-minutes: 8
         run: make test-emulator-parallel
+      - name: Package tested ROM and matching GPL source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/distribution
+          cp build/starport-trader-preview.gbc build/distribution/starport-trader.gbc
+          git archive --format=zip --prefix=starport-trader-source/ --output=build/distribution/source.zip HEAD
+          cp LICENSE build/distribution/LICENSE
+          git rev-parse HEAD > build/distribution/source-commit.txt
+          printf '%s\n' 'Pre-v1 tested build; physical Chromatic verification and v1 acceptance pending.' > build/distribution/STATUS.txt
+          (cd build/distribution && sha256sum starport-trader.gbc source.zip > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starport-trader-tested-gbc
+          path: build/distribution/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
