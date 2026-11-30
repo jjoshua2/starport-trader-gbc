@@ -1,0 +1,58 @@
+name: Extended gameplay stress
+on:
+  pull_request:
+    paths:
+      - 'tests/test_playthrough.c'
+      - 'scripts/summarize_playthrough.py'
+      - '.github/workflows/playthrough-stress.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  careers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [83837, 83847, 83857, 83867, 83877]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile actual production engine
+        run: make -j4 build/test_playthrough CC=gcc
+      - name: Run 200 fresh careers per partition
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p build/playthrough
+          git rev-parse HEAD > build/playthrough/commit.txt
+          time build/test_playthrough --seed ${{ matrix.seed }} --seeds 10 --max-voyages 300 --max-days 500 --retire-at-budget > build/playthrough/careers.jsonl 2> >(tee build/playthrough/run.log >&2)
+      - name: Summarize actual coverage
+        if: always()
+        run: python3 scripts/summarize_playthrough.py build/playthrough/careers.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playthrough-${{ matrix.seed }}
+          path: build/playthrough/
+  sanitized-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build separate sanitized binary
+        run: make build/test_playthrough-sanitize CC=clang
+      - name: Run 100 careers with and without periodic persistence
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p build/playthrough
+          git rev-parse HEAD > build/playthrough/commit.txt
+          time build/test_playthrough-sanitize --seeds 5 --max-voyages 200 --max-days 400 --retire-at-budget > build/playthrough/saved.jsonl 2> >(tee build/playthrough/saved.log >&2)
+          time build/test_playthrough-sanitize --seeds 5 --max-voyages 200 --max-days 400 --retire-at-budget --save-every 0 --corrupt-every 0 > build/playthrough/control.jsonl 2> >(tee build/playthrough/control.log >&2)
+          python3 scripts/summarize_playthrough.py build/playthrough/saved.jsonl --compare build/playthrough/control.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sanitized-playthrough
+          path: build/playthrough/
