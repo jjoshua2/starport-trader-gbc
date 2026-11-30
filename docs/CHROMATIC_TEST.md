@@ -20,7 +20,7 @@ Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB R
 | Encounter save | Start a combat round. Record the opponent and both hull values. Save without finishing combat, then power cycle. Continue restores the same contact and hull values. | |
 | Services | Open Bank → Coverage with Right and install a pod, then enable the policy. Save and power cycle. Verify that both services persist and a completed warp increases Fees paid. | |
 | Saved crew | With a current-format save containing an active contract, open Shipyard → Crew. Check the active role, skill and wages. Dismiss the last crew member, then power cycle and verify that the Crew entry is gone. | |
-| Pod recovery | Lose the hull of a ship with a pod fitted. Verify that the career continues with a replacement hull and that the pod, policy, cargo and equipment are removed. | |
+| Pod recovery | Lose the hull of a ship with a pod fitted. Verify that the career continues three days later with a bare Flea, insurance payout if applicable, a 500-credit charge (or debt), and the pod, policy, cargo and equipment removed. | |
 | Career save | Confirm retirement on a disposable career, record the score, then power cycle. The title offers **A: LAST RESULT**. Open it and verify the ending and score, then check that the rankings show the score once. | |
 | Moon result | With a current-format completed moon career, select **A: LAST RESULT** and verify that the result, balance and ranking survive a cold boot. | |
 | Replace career | Start a new career with a saved one present. Cancel the first confirmation, then confirm on a second attempt. Power cycle and verify the new career and the prior rankings. | |

@@ -10,10 +10,11 @@
 #include "crew.h"
 #include "campaign.h"
 #include "boss_quests.h"
+#include "experiment.h"
 #include <string.h>
 
 int32_t st_recovery_ship_value(const STGame *game) ST_GAME_BANKED {
-    return (int32_t)st_shiptypes[game->ship_type].price;
+    return st_game_ship_without_cargo(game,1u);
 }
 
 uint32_t st_recovery_premium(const STGame *game) ST_GAME_BANKED {
@@ -47,12 +48,27 @@ uint8_t st_recovery_toggle_insurance(STGame *game) ST_GAME_BANKED {
 
 uint8_t st_recovery_on_loss(STGame *game) ST_GAME_BANKED {
     uint8_t i;
+    int32_t payout;
+    uint32_t shortage;
     if(!game->services.escape_pod || game->hull || game->game_over)return 0u;
-    if(!game->services.insurance && game->ship_type>ST_SHIP_GNAT)
-        game->ship_type=ST_SHIP_GNAT;
-
+    /* Encounter.c EscapeWithPod: lose the old hull, receive its insurance
+     * valuation without cargo, pay 500 for a new Flea, and lose three days. */
     st_scarab_ship_replaced(game);
-    /* A recovered pilot receives a usable bare hull. There is no cash payout. */
+    if(game->services.insurance){
+        payout=st_recovery_ship_value(game);
+        if(payout>0)game->credits=(uint32_t)payout>ST_MAX_CREDITS-game->credits ?
+            ST_MAX_CREDITS:game->credits+(uint32_t)payout;
+    }
+    if(game->credits>=500u)game->credits-=500u;
+    else{
+        shortage=500u-game->credits;
+        game->debt=shortage>ST_MAX_CREDITS-game->debt?ST_MAX_CREDITS:game->debt+shortage;
+        game->credits=0u;
+    }
+    game->days=game->days>65532u?65535u:(uint16_t)(game->days+3u);
+    for(i=0u;i<3u;i++)st_campaign_advance(game);
+    st_experiment_advance(game,3u);
+    game->ship_type=0u;
     game->hull=st_shiptypes[game->ship_type].hull_strength;
     game->fuel=st_shiptypes[game->ship_type].fuel_tanks;
     memset(game->cargo,0,sizeof(game->cargo));
