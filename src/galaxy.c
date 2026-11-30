@@ -9,6 +9,9 @@
  */
 #include "galaxy.h"
 #include <string.h>
+#ifndef __SDCC
+#include <assert.h>
+#endif
 #ifdef __SDCC
 #include <gbdk/console.h>
 #include <stdio.h>
@@ -217,16 +220,34 @@ uint8_t st_is_wormhole_route(const STGalaxy *g, uint8_t from, uint8_t to) ST_GAL
     }
     return 0;
 }
-uint8_t st_reachable_count(const STGalaxy *g, uint8_t index, uint8_t tank){
-    uint8_t i,count=0;
+/* Cheap axis prefilter; keep unsigned differences exact on the 8-bit CPU. */
+static inline uint8_t coord_delta(uint8_t a,uint8_t b){
+    return a>=b ? (uint8_t)(a-b) : (uint8_t)(b-a);
+}
+static uint8_t reachable_count_limit(const STGalaxy *g,uint8_t index,uint8_t tank,uint8_t limit){
+    uint8_t i,count=0,dest=ST_SYSTEMS;
+    const STSystem *a,*b=g->systems;
+    uint16_t next=(uint16_t)tank+1u,limit_sq=(uint16_t)(next*next);
     if(index>=ST_SYSTEMS)return 0;
-    for(i=0;i<ST_SYSTEMS;i++){
+    a=&g->systems[index];
+    for(i=0;i<ST_WORMHOLES;i++){
+        if(g->wormholes[i]==index){
+            dest=g->wormholes[i+1u==ST_WORMHOLES?0u:i+1u];
+            break;
+        }
+    }
+    for(i=0;i<ST_SYSTEMS;i++,b++){
         if(i==index)continue;
-        if(st_is_wormhole_route(g,index,i) ||
-           st_within_travel_range(&g->systems[index],&g->systems[i],tank))
-           ++count;
+        if(i==dest || tank==UINT8_MAX ||
+           (coord_delta(a->x,b->x)<=tank && coord_delta(a->y,b->y)<=tank &&
+            st_squared_distance(a,b)<limit_sq)){
+            if(++count>=limit)break;
+        }
     }
     return count;
+}
+uint8_t st_reachable_count(const STGalaxy *g,uint8_t index,uint8_t tank){
+    return reachable_count_limit(g,index,tank,ST_SYSTEMS);
 }
 uint8_t st_find_start(STGalaxy *g){
     uint8_t i,chosen=ST_SYSTEMS;
@@ -235,7 +256,7 @@ uint8_t st_find_start(STGalaxy *g){
         const STWorldMarket *w=&g->systems[i].market;
         if(w->tech<1 || w->tech>=6)continue;
         /* Exact original starting ship range is Gnat fuel tank size 14. */
-        if(st_reachable_count(g,i,ST_GNAT_FUEL_TANK)<3)continue;
+        if(reachable_count_limit(g,i,ST_GNAT_FUEL_TANK,3u)<3)continue;
         ++possibilities;
         if(st_random(g,possibilities)==0)chosen=i;
     }
@@ -245,21 +266,103 @@ uint8_t st_find_start(STGalaxy *g){
         uint8_t candidate=(uint8_t)st_random(g,ST_SYSTEMS);
         chosen=candidate;
         for(i=0;i<ST_SYSTEMS;i++){
-            if(st_reachable_count(g,candidate,ST_GNAT_FUEL_TANK)>=3)return candidate;
+            if(reachable_count_limit(g,candidate,ST_GNAT_FUEL_TANK,3u)>=3)return candidate;
             candidate=(uint8_t)((candidate+1u)%ST_SYSTEMS);
         }
     }
     return chosen;
 }
+/* For integer dx, these are the maximum dy satisfying the original
+ * squared-distance comparisons. Far-away worlds cost only an X check.
+ * Tables replace two software multiplications per attempted pair. */
+#if ST_CLOSE_DIST != 13 || ST_MIN_DIST != 6
+#error Regenerate exact placement radius tables when changing distances
+#endif
+static const uint8_t close_y[ST_CLOSE_DIST]={12,12,12,12,12,11,11,10,10,9,8,6,4};
+static const uint8_t reject_y[ST_MIN_DIST+2]={7,6,6,6,5,4,3,0};
+#ifndef __SDCC
+/* Exhaustive reference verification of the tables, excluded from the ROM. */
+uint8_t st_test_placement_limits(void){
+    uint16_t dx,dy;
+    for(dx=0;dx<ST_GALAXY_WIDTH;dx++){
+        for(dy=0;dy<ST_GALAXY_HEIGHT;dy++){
+            uint16_t sq=(uint16_t)(dx*dx+dy*dy);
+            if((dx<ST_CLOSE_DIST && dy<=close_y[dx])!=(sq<ST_CLOSE_DIST*ST_CLOSE_DIST))return 0;
+            if((dx<=ST_MIN_DIST+1 && dy<=reject_y[dx])!=(sq<=(ST_MIN_DIST+1)*(ST_MIN_DIST+1)))return 0;
+        }
+    }
+    return 1;
+}
+#endif
+/* Placement-only spatial index, not part of STGalaxy or the save schema.
+ * A cell is 16x16; all worlds closer than 13 lie in the candidate's
+ * intersecting cells. Use 8-bit indices and a sentinel, not pointers.
+ * 70 heads + 120 links = 190 bytes of temporary stack, no persistent WRAM.
+ * Accepted planets are inserted once; failed tech/placement rolls never are.
+ */
+#define ST_CELL_COLS ((ST_GALAXY_WIDTH+15u)/16u)
+#define ST_CELL_ROWS ((ST_GALAXY_HEIGHT+15u)/16u)
+#define ST_CELL_COUNT (ST_CELL_COLS*ST_CELL_ROWS)
+#define ST_PLACEMENT_CLOSE 1u
+#define ST_PLACEMENT_REJECT 2u
+typedef struct {
+    uint8_t head[ST_CELL_COUNT],next[ST_SYSTEMS];
+} STPlacementGrid;
+static uint8_t placement_cell(const STSystem *w){
+    return (uint8_t)((w->y>>4)*ST_CELL_COLS+(w->x>>4));
+}
+static uint8_t placement_check(const STGalaxy *g,const STPlacementGrid *grid,const STSystem *w){
+    uint8_t x,y,row,close=0u;
+    uint8_t minx=w->x>=12u?(uint8_t)((w->x-12u)>>4):0u;
+    uint8_t miny=w->y>=12u?(uint8_t)((w->y-12u)>>4):0u;
+    uint8_t maxx=(uint8_t)((w->x+12u)>>4);
+    uint8_t maxy=(uint8_t)((w->y+12u)>>4);
+    if(maxx>=ST_CELL_COLS)maxx=ST_CELL_COLS-1u;
+    if(maxy>=ST_CELL_ROWS)maxy=ST_CELL_ROWS-1u;
+    row=(uint8_t)(miny*ST_CELL_COLS);
+    for(y=miny;y<=maxy;y++,row+=ST_CELL_COLS){
+        for(x=minx;x<=maxx;x++){
+            uint8_t j=grid->head[row+x];
+            while(j<ST_SYSTEMS){
+                const STSystem *previous=&g->systems[j];
+                uint8_t dx=coord_delta(previous->x,w->x),dy;
+                if(dx<ST_CLOSE_DIST){
+                    dy=coord_delta(previous->y,w->y);
+                    if(dx<=ST_MIN_DIST+1 && dy<=reject_y[dx])return ST_PLACEMENT_REJECT;
+                    if(dy<=close_y[dx])close=ST_PLACEMENT_CLOSE;
+                }
+                j=grid->next[j];
+            }
+        }
+    }
+    return close;
+}
+#ifndef __SDCC
+/* Independent old all-planets scan, checked on every generated candidate
+ * in host tests, including rejected candidates, all difficulties and seeds.
+ * Iteration order cannot change the verdict: a collision dominates close.
+ */
+static uint8_t placement_reference(const STGalaxy *g,const STSystem *w,uint8_t index){
+    uint8_t j,close=0u;
+    for(j=0u;j<index;j++){
+        uint16_t sq=st_squared_distance(&g->systems[j],w);
+        if(sq<=(ST_MIN_DIST+1)*(ST_MIN_DIST+1))return ST_PLACEMENT_REJECT;
+        if(sq<ST_CLOSE_DIST*ST_CLOSE_DIST)close=ST_PLACEMENT_CLOSE;
+    }
+    return close;
+}
+#endif
 uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
     uint8_t index=0,i,j;
     uint32_t tries=0;
+    STPlacementGrid grid;
     if(difficulty>=ST_DIFFICULTIES)return 0;
     memset(g,0,sizeof(*g));
+    memset(grid.head,ST_SYSTEMS,sizeof(grid.head));
     g->rng_state=seed ? seed : 0x6d2b79f5UL;
     while(index<ST_SYSTEMS) {
         STSystem *w=&g->systems[index];
-        uint8_t close=0,reject=0;
+        uint8_t cell;
         ++tries;
         if(tries>250000UL)return 0;
         if((tries & 0x1fffUL)==0u)galaxy_progress(index,tries);
@@ -273,12 +376,13 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
         }else{
             w->x=(uint8_t)(1+st_random(g,ST_GALAXY_WIDTH-2));
             w->y=(uint8_t)(1+st_random(g,ST_GALAXY_HEIGHT-2));
-            for(j=0;j<index;j++){
-                uint16_t sq=st_squared_distance(&g->systems[j],w);
-                if(sq<=(ST_MIN_DIST+1)*(ST_MIN_DIST+1)){reject=1;break;}
-                if(sq<ST_CLOSE_DIST*ST_CLOSE_DIST)close=1;
+            {
+                uint8_t verdict=placement_check(g,&grid,w);
+#ifndef __SDCC
+                assert(verdict==placement_reference(g,w,index));
+#endif
+                if(verdict!=ST_PLACEMENT_CLOSE)continue;
             }
-            if(reject || !close)continue;
         }
         w->market.tech=(uint8_t)st_random(g,ST_TECH_LEVELS);
         w->market.politics=(uint8_t)st_random(g,ST_POLITICS);
@@ -291,6 +395,9 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
         w->market.status=(st_random(g,100)<15u)
              ? (uint8_t)(1+st_random(g,7)) : 0;
         init_stock(g,index,difficulty);
+        cell=placement_cell(w);
+        grid.next[index]=grid.head[cell];
+        grid.head[cell]=index;
         ++index;
         if((index % 10u)==0u)galaxy_progress(index,tries);
     }

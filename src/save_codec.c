@@ -53,25 +53,42 @@ static uint16_t slot_checksum(const volatile uint8_t *s){
         crc=crc_byte(crc,s[(uint16_t)(ST_SAVE_HEADER_BYTES+i)]);
     return crc;
 }
+/* Header checks only identify candidates. Never trust their contents until CRC
+ * passes, including the sequence number which is covered by that CRC. */
+static uint8_t slot_header(const volatile uint8_t *s){
+    return s[0]=='S' && s[1]=='T' && s[2]=='G' && s[3]=='1' &&
+           read16(s,4u)==ST_SAVE_VERSION &&
+           read16(s,6u)==ST_SAVE_PAYLOAD_BYTES;
+}
 uint8_t st_save_slot_valid(const volatile uint8_t *s,uint32_t *seq) ST_SAVE_BANKED {
-    if(s[0]!='S' || s[1]!='T' || s[2]!='G' || s[3]!='1')return 0;
-    if(read16(s,4u)!=ST_SAVE_VERSION ||
-       read16(s,6u)!=ST_SAVE_PAYLOAD_BYTES)return 0;
-    if(slot_checksum(s)!=read16(s,12u))return 0;
+    if(!slot_header(s) || slot_checksum(s)!=read16(s,12u))return 0;
     if(seq)*seq=read32(s,8u);
     return 1;
 }
 static uint8_t newest_slot(const volatile uint8_t *ram,uint32_t *seq){
-    uint32_t n0=0,n1=0;
-    uint8_t valid0=st_save_slot_valid(ram,&n0);
-    uint8_t valid1=st_save_slot_valid(ram+ST_SAVE_SLOT_BYTES,&n1);
-    if(!valid0 && !valid1)return ST_SAVE_NO_SLOT;
-    if(valid1 && (!valid0 || (int32_t)(n1-n0)>0)){
+    const volatile uint8_t *other=ram+ST_SAVE_SLOT_BYTES;
+    uint8_t h0=slot_header(ram),h1=slot_header(other);
+    uint32_t n0=h0?read32(ram,8u):0u,n1=h1?read32(other,8u):0u;
+    /* Usually both records are present and only the latest needs a CRC.
+     * If its CRC fails, validate the older record before using it. This
+     * preserves wraparound/tie ordering and never overwrites the sole valid
+     * record, even if a corrupted sequence made a bad record look newer. */
+    if(h1 && (!h0 || (int32_t)(n1-n0)>0)){
+        if(slot_checksum(other)==read16(other,12u)){
+            if(seq)*seq=n1;
+            return 1u;
+        }
+        h1=0u;
+    }
+    if(h0 && slot_checksum(ram)==read16(ram,12u)){
+        if(seq)*seq=n0;
+        return 0u;
+    }
+    if(h1 && slot_checksum(other)==read16(other,12u)){
         if(seq)*seq=n1;
         return 1u;
     }
-    if(seq)*seq=n0;
-    return 0u;
+    return ST_SAVE_NO_SLOT;
 }
 uint8_t st_save_has_slots(const volatile uint8_t *ram) ST_SAVE_BANKED {
     return newest_slot(ram,0)!=ST_SAVE_NO_SLOT;

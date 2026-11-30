@@ -7,6 +7,7 @@ int main(void) {
     uint32_t seed;
     uint8_t start,i,j,reachable;
     uint32_t checks=0;
+    assert(st_test_placement_limits());
     assert(strcmp(st_system_names[0],"Acamar")==0);
     assert(strcmp(st_system_names[119],"Zuul")==0);
     assert(strcmp(st_system_names[98],"Tantalos")==0);
@@ -17,7 +18,7 @@ int main(void) {
         assert(g.systems[0].market.tech<ST_TECH_LEVELS);
         for(i=0;i<ST_SYSTEMS;i++){
             const STSystem *w=&g.systems[i];
-            uint8_t nearby=0;
+            uint8_t nearby=0,reference_reachable=0;
             assert(w->x<ST_GALAXY_WIDTH && w->y<ST_GALAXY_HEIGHT);
             assert(w->market.tech<ST_TECH_LEVELS);
             assert(w->market.politics<ST_POLITICS);
@@ -36,10 +37,13 @@ int main(void) {
             }
             for(j=0;j<ST_SYSTEMS;j++){
                 if(i==j)continue;
+                if(st_is_wormhole_route(&g,i,j) || st_within_travel_range(w,&g.systems[j],ST_GNAT_FUEL_TANK))
+                    ++reference_reachable;
                 if(st_squared_distance(w,&g.systems[j]) < ST_CLOSE_DIST*ST_CLOSE_DIST)
                     ++nearby;
             }
             assert(nearby>0);
+            assert(st_reachable_count(&g,i,ST_GNAT_FUEL_TANK)==reference_reachable);
             ++checks;
         }
         for(i=0;i<ST_WORMHOLES;i++){

@@ -13,6 +13,7 @@ Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB R
 
 | Check | Pass condition | Result |
 | --- | --- | --- |
+| CGB speed | Confirm the title, sound, menu transitions, save/load and new-galaxy latency work on the physical cartridge in native CGB double-speed mode; record any battery/runtime or timing concerns. | |
 | Cold boot | The title art and animation display. Title SELECT opens commander setup, Up opens the three-career selector, Down opens shared rankings, and B toggles audible sound. | |
 | Start and trade | Allocate commander points and start a career. Buy water, confirm that the credits and cargo change, then sell it through the market’s Sell tab. | |
 | Port save | Record current system, credits, day, fuel and cargo. Press START at the spaceport, wait for the screen to settle, then turn the handheld off and back on. Continue restores the recorded values. | |
@@ -28,3 +29,15 @@ Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB R
 | Unsupported preview SRAM | On a backed-up older preview save, program the candidate ROM while preserving SRAM. Verify that Continue is not offered, then start a new career, save and power cycle. Verify the current-format career restores. | |
 
 Link the recorded result from the release issue. Include the failing step, observed behavior and affected ROM or SRAM if a check fails.
+
+## Optional double-speed A/B power measurement
+
+The production ROM uses native CGB double-speed mode once at boot, not a firmware overclock. LCD and audio timing remain normal. Avoid frequent speed switches until needed: original CGB hardware can briefly disrupt video during a switch. For a diagnostic normal-speed ROM from the **same commit and save schema**, use:
+
+```sh
+make ROM=build/starport-normal.gbc GBC_CPPFLAGS=-DST_FORCE_NORMAL_SPEED
+make ROM=build/starport-fast.gbc
+python3 scripts/emulator_latency_test.py build/starport-fast.gbc build/starport-normal.gbc
+```
+
+On a Chromatic, compare the same cartridge/firmware, brightness, volume, and starting state. Use a USB power meter with batteries removed and direct USB-C power (supported by ModRetro), so battery charging does not confound the measurement. Record average watts over a stable title, idle spaceport and repeatable trading/warp sequence; separately record new-game and resume wall time and energy per operation. USB input power is a proxy, not a direct battery-runtime measurement. Do not infer a Chromatic power delta from original GBC silicon. If full-time native double speed materially reduces play time, consider switching only during coarse loading intervals, or offering an optional normal-speed build. Retest audio, display, input and SRAM on the physical device.
