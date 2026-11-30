@@ -42,4 +42,55 @@ def check(rom,planner):
             assert screen_lines(p)[2].endswith("SHIPYARD")
             print("PASS: exact and affordable service quotes, cancellation, one confirmed payment, idle save, shipyard shortcut")
         finally:p.stop(save=False)
-if __name__=="__main__":check(Path(sys.argv[1]),Path(sys.argv[2]))
+def check_tips(rom,planner):
+    with TemporaryDirectory(prefix="starport-service-tips-") as tmp:
+        local=Path(tmp)/"tips.gbc";shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()),"--service-tips"]))
+        p=boot(local)
+        try:
+            press(p,"a",settle=1200)
+            open_hub_option(p,"SERVICE SHIP")
+            before=raw(p)
+            press(p,"b")
+            assert raw(p)==before
+            open_hub_option(p,"SERVICE SHIP")
+            p.button_press("a");p.tick(120,render=False);p.button_release("a")
+            p.tick(30,render=False)
+            rows=screen_lines(p)
+            assert rows[3]=="FLIGHT TIP" and rows[5]=="You refueled 3 times" and rows[11]=="> NO",rows
+            assert raw(p)==before,"Unexpected immediate service save"
+            p.tick(520,render=False)
+            assert raw(p)!=before
+            # Pending offer survives the normal port checkpoint and reboot.
+            p.stop();p=boot(local)
+            press(p,"a",settle=1200)
+            assert screen_lines(p)[5]=="You refueled 3 times"
+            press(p,"b")
+            rows=screen_lines(p)
+            assert rows[5]=="You repaired 3 times" and rows[11]=="> NO",rows
+            press(p,"down")
+            assert screen_lines(p)[12]=="> YES"
+            press(p,"a")
+            rows=screen_lines(p)
+            assert rows[3]=="Credits: 970" and "Fuel 14/14" in rows[4],rows
+            press(p,"select");press(p,"up")
+            rows=screen_lines(p)
+            assert rows[4].endswith("OFF") and rows[5].endswith("ON"),rows
+            # Manual settings remain available without further prompts.
+            press(p,"a");press(p,"a")
+            assert screen_lines(p)[4].endswith("OFF")
+            press(p,"b");press(p,"b")
+            press(p,"start",settle=120)
+            p.stop();p=boot(local);press(p,"a",settle=1200)
+            assert screen_lines(p)[3]=="Credits: 970"
+            open_hub_option(p,"SERVICE SHIP")
+            press(p,"a")
+            assert screen_lines(p)[3]=="SERVICE SHIP","A no-op repeated a tutorial"
+            print("PASS: third manual uses, no held-A opt-in, pending save, default decline, explicit yes, no extra charge, no repeat")
+        finally:p.stop(save=False)
+
+if __name__=="__main__":
+    rom,planner=map(Path,sys.argv[1:3])
+    check(rom,planner)
+    check_tips(rom,planner)

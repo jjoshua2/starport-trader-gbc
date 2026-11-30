@@ -45,6 +45,10 @@
 #define ST_COMBAT_OPTIONS_MASK 15u
 enum { ST_AUTO_PAUSE_NONE,ST_AUTO_PAUSE_HULL,ST_AUTO_PAUSE_SHIELD,ST_AUTO_PAUSE_HEAVY };
 #define ST_PREF_DEFAULT (ST_PREF_IGNORE_POLICE|ST_PREF_LOAN_REMIND)
+#define ST_SERVICE_TIP_BYTE 0u
+/* Two 3-bit counters: 0..2 uses, 3 offer pending, 4 answered/known. */
+#define ST_SERVICE_TIP_PENDING 3u
+#define ST_SERVICE_TIP_KNOWN 4u
 #define ST_MAX_CREDITS 99999999UL
 #define ST_TRADE_OK 0
 #define ST_TRADE_NONE 1
@@ -136,8 +140,8 @@ typedef struct {
     uint8_t experiment_offer,experiment_status,rip_probability,experiment_news;
     uint8_t rare_seen,marie_pending,rare_news;
     uint8_t visited[(ST_SYSTEMS+7u)/8u];
-    /* Zero in v1; reserved for future career-specific unlockable mechanics.
-     * Reuse byte offsets without changing the released save ABI. */
+    /* Byte 0 is contextual service onboarding; bytes 1..15 are reserved.
+     * Reuse existing offsets without changing the save ABI. */
     uint8_t career_extension[16];
     uint16_t preferences; /* User-selected flight options. */
     uint8_t leave_empty; /* Palm LeaveEmpty: ordinary market buys only. */

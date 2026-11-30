@@ -228,6 +228,41 @@ static void test_sale_preview(void){
     st_trade_sale_preview(&game,good,7u,21u,&basis,&proceeds);
     assert(!basis && !proceeds);
 }
+static void test_service_tips(void){
+    uint8_t i;
+    assert(st_game_new(&game,384109UL,2u));
+    assert(!st_service_tip_pending(&game));
+    for(i=0u;i<3u;i++){
+        game.credits=1000u;game.fuel=9u;game.hull=80u;
+        assert(st_game_service_apply(&game,ST_SERVICE_BOTH));
+        assert(st_service_tip_pending(&game)==(i==2u?ST_SERVICE_FUEL:0u));
+    }
+    assert(!(game.preferences&(ST_PREF_AUTO_FUEL|ST_PREF_AUTO_REPAIR)));
+    clean=game;
+    assert(!st_game_service_apply(&game,ST_SERVICE_BOTH));
+    assert(!memcmp(&clean,&game,sizeof(game)));
+    st_service_tip_answer(&game,ST_SERVICE_FUEL,0u);
+    assert(st_service_tip_pending(&game)==ST_SERVICE_REPAIR);
+    st_service_tip_answer(&game,ST_SERVICE_REPAIR,1u);
+    assert((game.preferences&ST_PREF_AUTO_REPAIR) && !(game.preferences&ST_PREF_AUTO_FUEL));
+    assert(game.credits==clean.credits && game.fuel==clean.fuel && game.hull==clean.hull);
+    assert(!st_service_tip_pending(&game));
+    game.fuel=9u;game.hull=80u;
+    assert(st_game_service_apply(&game,ST_SERVICE_BOTH));
+    assert(!st_service_tip_pending(&game));
+    assert(st_game_new(&game,384109UL,2u));
+    game.fuel=9u;game.hull=80u;game.credits=0u;
+    assert(!st_game_service_apply(&game,ST_SERVICE_BOTH));
+    assert(!game.career_extension[ST_SERVICE_TIP_BYTE]);
+    game.credits=1000u;
+    assert(st_game_refuel(&game,255u)==ST_TRADE_OK);
+    assert(st_game_repair(&game,65535u)==ST_TRADE_OK);
+    assert(!game.career_extension[ST_SERVICE_TIP_BYTE]); /* Arrival backend is uncounted. */
+    st_service_tip_answer(&game,ST_SERVICE_FUEL,1u); /* Settings already discovered. */
+    game.preferences&=(uint16_t)~ST_PREF_AUTO_FUEL;
+    for(i=0u;i<4u;i++)st_service_tip_note_manual(&game,ST_SERVICE_FUEL);
+    assert(!st_service_tip_pending(&game));
+}
 static void test_service_quote(void){
     STServiceQuote q;
     uint8_t mode;
@@ -432,6 +467,7 @@ int main(void){
     test_market_quantity_limits();
     test_market_status();
     test_service_quote();
+    test_service_tips();
     test_sale_preview();
     test_market_debt_limit();
     test_port_disposal();

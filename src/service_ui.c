@@ -66,3 +66,16 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANK
     gotoxy(0,16);printf("A: OPEN B:TITLE");
     gotoxy(0,17);printf("START:SAVE SEL:INFO");
 }
+
+void st_draw_service_tip(const STGame *g,uint8_t yes) ST_GAME_BANKED {
+    uint8_t fuel=st_service_tip_pending(g)==ST_SERVICE_FUEL;
+    gotoxy(0,3);printf("FLIGHT TIP");
+    gotoxy(0,5);printf(fuel?"You refueled 3 times":"You repaired 3 times");
+    gotoxy(0,7);printf(fuel?"Auto fuel on arrival":"Auto repair on land?");
+    gotoxy(0,8);printf("Uses normal credits.");
+    gotoxy(0,9);printf("Change in Options.");
+    gotoxy(0,11);printf("%c NO",yes?' ':'>');
+    gotoxy(0,12);printf("%c YES",yes?'>':' ');
+    gotoxy(0,16);printf("U/D: SELECT");
+    gotoxy(0,17);printf("A: OK   B: NO");
+}

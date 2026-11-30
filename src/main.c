@@ -39,7 +39,7 @@
 #include "service_ui.h"
 
 enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP, PAGE_ENCOUNTER, PAGE_ENDING, PAGE_BANK, PAGE_CAREER, PAGE_RETIRE, PAGE_RANKINGS, PAGE_RESTART, PAGE_COVERAGE };
-enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QUEST_LOG, PAGE_NEWS, PAGE_ROSTER, PAGE_AVERAGE, PAGE_FLIGHT_OPTIONS, PAGE_NAME, PAGE_STATS, PAGE_SLOT_SELECT, PAGE_EQUIPMENT_OVERVIEW, PAGE_BANK_AMOUNT, PAGE_SERVICE };
+enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QUEST_LOG, PAGE_NEWS, PAGE_ROSTER, PAGE_AVERAGE, PAGE_FLIGHT_OPTIONS, PAGE_NAME, PAGE_STATS, PAGE_SLOT_SELECT, PAGE_EQUIPMENT_OVERVIEW, PAGE_BANK_AMOUNT, PAGE_SERVICE, PAGE_SERVICE_TIP };
 static STGame game;
 static STHighScores scores;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1;
@@ -73,7 +73,7 @@ static STBankAmount bank_edit;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
 static uint8_t ship_menu=0,chosen_ship=2,gear_category=0,gear_item=0,gear_slot=0,ship_feedback=255;
 static uint8_t ship_keep;
-static uint8_t service_choice,service_return,service_done;
+static uint8_t service_choice,service_return,service_done,tip_return,tip_yes;
 static uint8_t sell_category;
 static uint8_t crew_role;
 static const char *const skill_names[4]={"PILOT","FIGHTER","TRADER","ENGINEER"};
@@ -250,6 +250,7 @@ static void draw(void){
         return;
     }
     header();
+    if(page==PAGE_SERVICE_TIP){st_draw_service_tip(&game,tip_yes);return;}
     if(page==PAGE_SERVICE){st_draw_service(&game,service_choice,service_done);return;}
     if(page==PAGE_PORT_REPORT){st_draw_port_report(&game);return;}
     if(page==PAGE_FLIGHT_OPTIONS){st_draw_flight_options(&game,flight_option);return;}
@@ -404,9 +405,14 @@ static void idle_autosave(uint8_t keys){
     }
     if(--pending_save==0u)save_active();
 }
+static void maybe_service_tip(void){
+    if(st_service_tip_pending(&game)){
+        tip_return=page;tip_yes=0u;page=PAGE_SERVICE_TIP;
+    }
+}
 static void start_new(void){
     uint16_t preferences=ST_PREF_DEFAULT;
-    uint8_t leave_empty=0u,combat_options=0u;
+    uint8_t leave_empty=0u,combat_options=0u,service_tips=0u;
     pending_save=0u;
     st_cinematic_clear();
     cls();
@@ -416,13 +422,15 @@ static void start_new(void){
         uint8_t restored=st_sram_load(&game);
         if(restored){
             preferences=game.preferences;leave_empty=game.leave_empty;combat_options=game.combat_options;
+            service_tips=game.career_extension[ST_SERVICE_TIP_BYTE];
             if(restored==ST_RESTORE_RECOVERED)st_sram_load_scores(&scores);
         }
     }
     st_name_picker_prepare(setup_name,ticks,saved_game_status);
     if(st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
           setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
-        game.preferences=preferences;game.leave_empty=leave_empty;game.combat_options=combat_options;resume_failed=0u;
+        game.preferences=preferences;game.leave_empty=leave_empty;game.combat_options=combat_options;
+        game.career_extension[ST_SERVICE_TIP_BYTE]=service_tips;resume_failed=0u;
         (void)st_career_copy_name(game.commander_name,setup_name);
         setup_name[0]=0;
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
@@ -431,7 +439,7 @@ static void start_new(void){
         enc_confirm=0u;enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         jump_mode=0u;target=game.current;
         page=PAGE_HUB;
-        save_active();
+        save_active();maybe_service_tip();
     }else{
         page=PAGE_TITLE;
     }
@@ -562,6 +570,7 @@ static void press(uint8_t key){
             enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
             jump_mode=0u;
             if(!game.game_over)target=game.current;
+            if(page==PAGE_HUB)maybe_service_tip();
             loading_speed(0u);
             draw();
         }
@@ -702,6 +711,15 @@ static void press(uint8_t key){
         }
         draw();return;
     }
+    if(page==PAGE_SERVICE_TIP){
+        /* Default No; B always declines. Only a new explicit A can opt in. */
+        if(key & (J_A|J_B)){
+            st_service_tip_answer(&game,st_service_tip_pending(&game),(uint8_t)(!(key&J_B)&&tip_yes));
+            mark_dirty();tip_yes=0u;
+            if(!st_service_tip_pending(&game))page=tip_return;
+        }else if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT))tip_yes^=1u;
+        draw();return;
+    }
     if(key & J_START){save_active();
         page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;dumping=0u;draw();return;
     }
@@ -759,6 +777,8 @@ static void press(uint8_t key){
             mark_dirty();st_update_flight_option(&game,flight_option);return;
         }else if(key & J_A){
             game.preferences^=(uint16_t)(1u<<flight_option);mark_dirty();
+            if(flight_option<2u && (game.preferences&(1u<<flight_option)))
+                st_service_tip_answer(&game,flight_option+1u,1u);
             st_update_flight_option(&game,flight_option);return;
         }
     }else if(page==PAGE_ROSTER){
@@ -957,14 +977,17 @@ static void press(uint8_t key){
                     if(st_crew_has_role(&game,crew_role))break;
                 if(crew_role<ST_CREW_ROLES)page=PAGE_CREW;
             }
-            if(ship_feedback==ST_TRADE_OK)mark_dirty();
+            if(ship_feedback==ST_TRADE_OK){
+                mark_dirty();
+                if(ship_menu<2u){st_service_tip_note_manual(&game,ship_menu+1u);maybe_service_tip();}
+            }
         }
     }else if(page==PAGE_SERVICE){
         if(key & J_B)page=service_return;
         else if(key & J_UP){service_choice=service_choice?service_choice-1u:2u;service_done=0u;}
         else if(key & J_DOWN){service_choice=(uint8_t)((service_choice+1u)%3u);service_done=0u;}
         else if(key & J_A){
-            if(st_game_service_apply(&game,service_choice+1u)){mark_dirty();service_done=1u;}
+            if(st_game_service_apply(&game,service_choice+1u)){mark_dirty();service_done=1u;maybe_service_tip();}
         }
     }else if(page==PAGE_EQUIPMENT_OVERVIEW){
         if(key & J_B)page=PAGE_SHIP;

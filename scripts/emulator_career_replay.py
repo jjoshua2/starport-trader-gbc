@@ -177,11 +177,13 @@ class Playthrough:
                 assert lines[9].startswith(">"), lines
                 self.press("up")
             self.press("a", settle=100)
+            while self.rows()[3]=="FLIGHT TIP":self.press("b",settle=100)
         if self.needs_service(self.rows()[6]):
             if not self.rows()[9].startswith(">"):
                 self.press("down")
             assert self.rows()[9].startswith(">"), self.rows()
             self.press("a", settle=100)
+            while self.rows()[3]=="FLIGHT TIP":self.press("b",settle=100)
         self.press("b")
 
     @staticmethod

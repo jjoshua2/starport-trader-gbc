@@ -12,4 +12,9 @@ typedef struct {
  * When both are explicitly selected, refuel first, then repair from cash left. */
 void st_game_service_quote(const STGame *g,uint8_t mode,STServiceQuote *quote) ST_GAME_BANKED;
 uint8_t st_game_service_apply(STGame *g,uint8_t mode) ST_GAME_BANKED;
+/* Controller-only onboarding. Automatic arrival maintenance uses the
+ * ordinary backend directly and therefore never increments these counts. */
+void st_service_tip_note_manual(STGame *g,uint8_t mode) ST_GAME_BANKED;
+uint8_t st_service_tip_pending(const STGame *g) ST_GAME_BANKED;
+void st_service_tip_answer(STGame *g,uint8_t mode,uint8_t yes) ST_GAME_BANKED;
 #endif

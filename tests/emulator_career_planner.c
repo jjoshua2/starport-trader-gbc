@@ -454,6 +454,10 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             }
         }
         if(!found)return 1;
+    } else if (!strcmp(type, "--service-tips")) {
+        game.credits=1000u;game.fuel=9u;game.hull=80u;
+        /* Two prior successful manual services of each type. */
+        game.career_extension[ST_SERVICE_TIP_BYTE]=2u|(2u<<3);
     } else if (!strcmp(type, "--quick-service")) {
         game.credits=25u;game.fuel=9u;game.hull=80u;
     } else if (!strcmp(type, "--sale-preview")) {
