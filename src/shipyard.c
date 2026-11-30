@@ -155,7 +155,7 @@ uint8_t st_game_purchase_ship(STGame *g,uint8_t next) ST_GAME_BANKED {
     if(!plan_gear_transfer(g,next,&transfer))return ST_TRADE_NO_SLOT;
     delta=ship_delta(g,next,transfer.value);
     if(delta>0 && g->debt)return ST_TRADE_DEBT;
-    if(delta>0 && g->credits<(uint32_t)delta)return ST_TRADE_NO_FUNDS;
+    if(delta>0 && st_game_spendable(g)<(uint32_t)delta)return ST_TRADE_NO_FUNDS;
     if(delta>0)g->credits-=(uint32_t)delta;
     else {
         g->credits+=(uint32_t)(-delta);
@@ -192,7 +192,7 @@ uint8_t st_game_buy_equipment(STGame *g,uint8_t cat,uint8_t item) ST_GAME_BANKED
     if(i>=limit)return ST_TRADE_NO_SLOT;
     price=gear_price(cat,item)*(uint32_t)(100u-g->trader_skill)/100u;
     if(g->debt)return ST_TRADE_DEBT;
-    if(g->credits<price)return ST_TRADE_NO_FUNDS;
+    if(st_game_spendable(g)<price)return ST_TRADE_NO_FUNDS;
     g->credits-=price;
     slots[i]=(int8_t)item;
     if(cat==ST_EQUIP_SHIELD)g->shield_strength[i]=st_shields[item].power;

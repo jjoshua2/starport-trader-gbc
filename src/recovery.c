@@ -29,7 +29,7 @@ uint8_t st_recovery_buy_pod(STGame *game) ST_GAME_BANKED {
         return ST_TRADE_UNAVAILABLE;
     if(game->galaxy.systems[game->current].market.tech<st_shiptypes[0].min_tech)
         return ST_TRADE_UNAVAILABLE;
-    if(game->credits<ST_ESCAPE_POD_COST)return ST_TRADE_NO_FUNDS;
+    if(st_game_spendable(game)<ST_ESCAPE_POD_COST)return ST_TRADE_NO_FUNDS;
     game->credits-=ST_ESCAPE_POD_COST;
     game->services.escape_pod=1u;
     return ST_TRADE_OK;

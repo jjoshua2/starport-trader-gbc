@@ -346,7 +346,7 @@ static void increase_skill(STGame *g){
 }
 uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
     uint8_t event=st_campaign_event(g),i,good,slot=ST_SLOTS;
-    uint32_t price=0u,services;
+    uint32_t price=0u;
     if(event==ST_EVENT_LOTTERY){
         /* Global.c: LOTTERYWINNER has a price of -1000. No wager or RNG. */
         if(g->credits>ST_MAX_CREDITS-ST_EVENT_LOTTERY_REWARD)g->credits=ST_MAX_CREDITS;
@@ -389,10 +389,7 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
         case ST_EVENT_INVASION_FAILED:break;
         default:return ST_TRADE_UNAVAILABLE; /* Moon claim is a ranked ending. */
     }
-    if(price){
-        services=st_game_next_service_cost(g);
-        if(g->credits<price || g->credits-price<services)return ST_TRADE_NO_FUNDS;
-    }
+    if(price && st_game_spendable(g)<price)return ST_TRADE_NO_FUNDS;
     g->credits-=price;
     st_news_note_local(g,event);
     switch(event){

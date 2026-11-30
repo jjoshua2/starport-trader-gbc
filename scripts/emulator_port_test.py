@@ -23,6 +23,15 @@ def check_port_report(emulator):
     assert report[14] in {"OK: Blasters", "Ban: Blasters"}, report
     assert report[15] in {"OK: Alien Crystals", "Ban: Alien Crystals"}, report
     emulator.screen.image.save("build/smoke/port-report.png")
+    press(emulator, "up")
+    options = screen_lines(emulator)
+    assert "FLIGHT OPTIONS" in options and options[4].endswith("OFF"), options
+    press(emulator, "a", settle=1200)
+    assert screen_lines(emulator)[4].endswith("ON")
+    press(emulator, "a", settle=1200)  # Keep the original default for the warp test.
+    assert screen_lines(emulator)[4].endswith("OFF")
+    press(emulator, "b")
+    assert screen_lines(emulator) == report
     press(emulator, "b")
     assert screen_lines(emulator) == hub, "Port Report changed the active hub"
 

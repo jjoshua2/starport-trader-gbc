@@ -12,6 +12,20 @@
 #define ST_GAME_BANKED
 #endif
 #include "encounter_game.h"
+/* Original flight preferences; bit order also drives the options screen. */
+#define ST_PREF_AUTO_FUEL       (1u<<0)
+#define ST_PREF_AUTO_REPAIR     (1u<<1)
+#define ST_PREF_IGNORE_POLICE   (1u<<2)
+#define ST_PREF_IGNORE_PIRATES  (1u<<3)
+#define ST_PREF_IGNORE_TRADERS  (1u<<4)
+#define ST_PREF_IGNORE_ORBIT    (1u<<5)
+#define ST_PREF_RESERVE         (1u<<6)
+#define ST_PREF_NEWS_AUTO       (1u<<7)
+#define ST_PREF_PRICE_DIFF      (1u<<8)
+#define ST_PREF_LOAN_REMIND     (1u<<9)
+#define ST_PREF_COUNT 10u
+#define ST_PREF_MASK 0x03ffu
+#define ST_PREF_DEFAULT (ST_PREF_IGNORE_POLICE|ST_PREF_LOAN_REMIND)
 #define ST_MAX_CREDITS 99999999UL
 #define ST_TRADE_OK 0
 #define ST_TRADE_NONE 1
@@ -104,6 +118,7 @@ typedef struct {
     /* Zero in v1; reserved for future career-specific unlockable mechanics.
      * Reuse byte offsets without changing the released save ABI. */
     uint8_t career_extension[16];
+    uint16_t preferences; /* User-selected flight options. */
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u
@@ -148,6 +163,8 @@ uint8_t st_game_refuel(STGame *g, uint8_t parsecs) ST_GAME_BANKED;
 uint8_t st_game_travel(STGame *g, uint8_t destination) ST_GAME_BANKED;
 uint8_t st_game_singularity(STGame *g,uint8_t destination) ST_GAME_BANKED;
 uint32_t st_game_next_service_cost(const STGame *g) ST_GAME_BANKED;
+uint32_t st_game_spendable(const STGame *g) ST_GAME_BANKED;
+uint8_t st_game_should_skip_contact(const STGame *g) ST_GAME_BANKED;
 #define ST_TRAVEL_DEBT_LIMIT 10u
 #define ST_TRAVEL_WILD_UNARMED 11u
 uint32_t st_game_available_loan(const STGame *g) ST_GAME_BANKED;
