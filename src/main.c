@@ -535,6 +535,7 @@ static void press(uint8_t key){
     uint8_t limit;
     if(page==PAGE_TITLE && (key & J_B)){
         st_audio_toggle();
+        st_save_cartridge_options();
         draw();return;
     }
     if(key & J_B)st_audio_play(ST_AUDIO_CANCEL);
@@ -635,8 +636,8 @@ static void press(uint8_t key){
     }
     if(page==PAGE_FLIGHT_HELP){
         if(key & J_B){page=PAGE_TITLE;draw();}
-        else if(key & J_A){st_cinematic_toggle_motion();draw();}
-        else if(key & J_SELECT){st_audio_set_music(!st_audio_music_enabled());draw();}
+        else if(key & J_A){st_cinematic_toggle_motion();st_save_cartridge_options();draw();}
+        else if(key & J_SELECT){st_audio_set_music(!st_audio_music_enabled());st_save_cartridge_options();draw();}
         return;
     }
     if(page==PAGE_RESTART){
@@ -1073,6 +1074,7 @@ void st_main_loop(void) ST_MAIN_BANKED {
     DISPLAY_ON;
     st_audio_init();
     st_sram_restore_selected_slot();
+    st_restore_cartridge_options();
     saved_game_status=st_sram_save_status();
     st_sram_load_scores(&scores);
     draw();
