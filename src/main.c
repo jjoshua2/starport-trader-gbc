@@ -306,12 +306,12 @@ static void draw(void){
             if(game.services.insurance){
                 printf("Premium: ");print_credits(st_recovery_premium(&game));printf(" cr");
                 gotoxy(0,9);printf("Charged per warp");
-                gotoxy(0,10);printf("Cover: same model");
+                gotoxy(0,10);printf("Cover: ship value");
             }else{
-                printf("Backup hull only");
-                gotoxy(0,9);printf("Policy covers hull");
+                printf("Flea costs 500 cr");
+                gotoxy(0,9);printf("Policy pays value");
             }
-            gotoxy(0,11);printf("Cargo and gear lost");
+            gotoxy(0,11);printf("New Flea; cargo lost");
         }else{
             printf("Pod cost: ");print_credits(ST_ESCAPE_POD_COST);printf(" cr");
             gotoxy(0,10);printf("Policy requires pod");

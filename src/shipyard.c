@@ -81,10 +81,10 @@ uint8_t st_game_repair(STGame *g,uint16_t points) ST_GAME_BANKED {
     g->credits-=(uint32_t)points*price;
     return ST_TRADE_OK;
 }
-int32_t st_game_ship_tradein(const STGame *g) ST_GAME_BANKED {
+int32_t st_game_ship_without_cargo(const STGame *g,uint8_t insured) ST_GAME_BANKED {
     uint8_t i;
     const STShipType *ship=&st_shiptypes[g->ship_type];
-    int32_t value=(int32_t)(ship->price*(st_tribbles(g) ? 1UL : 3UL)/4UL);
+    int32_t value=(int32_t)(ship->price*((!insured && st_tribbles(g)) ? 1UL : 3UL)/4UL);
     value-=(int32_t)(st_game_hull_max(g)-g->hull)*ship->repair_cost;
     value-=(int32_t)(st_game_fuel_tanks(g)-g->fuel)*ship->fuel_cost;
     for(i=0;i<ST_SLOTS;i++){
@@ -92,6 +92,11 @@ int32_t st_game_ship_tradein(const STGame *g) ST_GAME_BANKED {
         if(g->shield[i]>=0)value+=(int32_t)(st_shields[(uint8_t)g->shield[i]].price*3UL/4UL);
         if(g->gadget[i]>=0)value+=(int32_t)(st_gadgets[(uint8_t)g->gadget[i]].price*3UL/4UL);
     }
+    return value;
+}
+int32_t st_game_ship_tradein(const STGame *g) ST_GAME_BANKED {
+    uint8_t i;
+    int32_t value=st_game_ship_without_cargo(g,0u);
     for(i=0;i<ST_GOODS;i++)value+=(int32_t)g->cost_basis[i];
     return value;
 }
