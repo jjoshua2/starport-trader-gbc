@@ -74,6 +74,8 @@ def measure_interaction(p):
     market_back=wait_screen(p,"up",lambda rows:rows[14]=="Water" and rows[4].startswith(">") and not rows[5].startswith(">"))
     quantity=wait_screen(p,"a",lambda rows:rows[17]=="A: OK  B: Cancel" and rows[3]=="Buy: Water")
     buy=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[2].startswith("BUY") and "Cr:1000" not in rows[2])
+    # The buy latency ends at the usable market; persistence is measured
+    # independently by the save-commit test and deferred-autosave suite.
     check_record(p,0xA000)
     check_record(p,0xA000+check_record(p,0xA000))
     wait_screen(p,"b",lambda rows:rows[7]=="> MARKET" and rows[17]=="START:SAVE SEL:INFO")
@@ -108,7 +110,7 @@ def measure(rom, require_fast):
             hub_cursor,market_open,market_cursor,quantity_open,buy,map_open,map_cursor,map_warp=measure_interaction(p)
             p.stop()
             results.append((new,load,save,hub_cursor,market_open,market_cursor,quantity_open,buy,map_open,map_cursor,map_warp))
-            print(f"  hub cursor {hub_cursor}f, market open {market_open}f, market cursor {market_cursor}f, quantity open {quantity_open}f, buy+save+redraw {buy}f, map open {map_open}f, map cursor {map_cursor}f, warp confirm {map_warp}f",flush=True)
+            print(f"  hub cursor {hub_cursor}f, market open {market_open}f, market cursor {market_cursor}f, quantity open {quantity_open}f, buy+redraw {buy}f, map open {map_open}f, map cursor {map_cursor}f, warp confirm {map_warp}f",flush=True)
             print(f"seed delay {delay:3d}: new {new} frames ({new/FPS:.2f}s), continue {load} frames ({load/FPS:.2f}s), save commit {save} frames ({save/FPS:.2f}s), turbo new/load {new_turbo}/{load_turbo} frames",flush=True)
     return results
 

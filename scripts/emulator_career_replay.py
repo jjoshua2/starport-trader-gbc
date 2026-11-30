@@ -73,6 +73,9 @@ class Playthrough:
         return self.planner_output("--profile-progress")[1:]
 
     def plan(self, mode=None):
+        # Let the real five-second port autosave commit after the last sale
+        # or service. No START press, injected state or stale planner input.
+        self.tick(360)
         lines = self.planner_output(mode)
         credits, day, goods = map(int, lines[0].split())
         assert lines[1] == self.rows()[1], "Latest cartridge snapshot is from a different world"

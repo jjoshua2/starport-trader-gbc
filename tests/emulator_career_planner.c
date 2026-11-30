@@ -310,6 +310,35 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.encounter.session.opponent.kind=ST_ENC_PIRATE;
         game.encounter.session.opponent.ship.ship_type=ST_SHIP_GNAT;
         game.encounter.session.opponent.cargo[ST_GOOD_WATER]=1u;
+    } else if (!strcmp(type,"--autosave-quiet-voyage") || !strcmp(type,"--autosave-battle")) {
+        /* Choose an actual seeded legal route. Validate its outcome in a
+         * host twin, then save either the starting port or pending battle. */
+        uint8_t battle=!strcmp(type,"--autosave-battle"),found=0u;
+        uint32_t seed;
+        STGame trial;
+        for(seed=1u;seed<=128u && !found;seed++){
+            unsigned off;
+            if(!st_game_new(&game,seed,2u))continue;
+            for(off=1u;off<ST_SYSTEMS;off++){
+                uint8_t target=(uint8_t)((game.current+off)%ST_SYSTEMS);
+                if(!st_map_is_reachable(&game,target))continue;
+                trial=game;
+                if(st_game_travel(&trial,target)!=ST_TRADE_OK || trial.game_over)continue;
+                if(!battle){
+                    /* First reachable destination only; controller presses A. */
+                    if(!trial.encounter.active){found=1u;break;}
+                    break;
+                }
+                if(trial.encounter.active && trial.encounter.kind==ST_ENC_PIRATE &&
+                   trial.encounter.session.hostile && !trial.encounter.session.opponent_fleeing){
+                    STGame step=trial;
+                    if(st_game_encounter_action(&step,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_STILL_FIGHTING){
+                        game=trial;found=1u;break;
+                    }
+                }
+            }
+        }
+        if(!found)return 1;
     } else if (!strcmp(type, "--market-unquoted-good")) {
         /* Arrive at a low-tech port carrying one quoted and one unquoted good. */
         game.galaxy.systems[game.current].market.tech = st_goods[ST_GOOD_ROBOTS].tech_usage - 1u;
