@@ -34,6 +34,7 @@ def check(rom,planner,mode,button,label,target):
             if mode=="low-hull":
                 p.tick(300,render=False)
                 assert "Battle round: 1" in screen_lines(p) and "OTHER KEYS: STOP" not in screen_lines(p)
+                assert "PAUSED: LOW HULL" in screen_lines(p),screen_lines(p)
                 assert raw(p)==initial
                 return
             wait_for(p,lambda: label in screen_lines(p) and "HOLD RIGHT: FAST" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
@@ -169,6 +170,54 @@ def check_art(rom,planner,mode,button,label):
             print(f"{mode}: actual Termite silhouette, distinct revealed motion",flush=True)
         finally:p.stop(save=False)
 
+def check_one_round(rom,planner):
+    with TemporaryDirectory(prefix="starport-one-round-") as tmp:
+        local=Path(tmp)/"once.gbc";shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()),"--continuous-attack"]))
+        p=boot(local)
+        try:
+            press(p,"a",1200)
+            assert "> ATTACK" in screen_lines(p),screen_lines(p)
+            initial=raw(p)
+            press(p,"a",180)
+            assert screen_lines(p)[9]=="Battle round: 1"
+            assert "OTHER KEYS: STOP" not in screen_lines(p)
+            assert "S 0/0 H-0" in screen_lines(p),screen_lines(p)
+            assert raw(p)==initial
+            # Own hull & shield bars are native CGB tiles, not characters.
+            assert p.memory[1,0x9800+2*32+1]==0x09
+            assert p.memory[1,0x9800+2*32+11]==0x0a
+            assert p.memory[0,0x9800+2*32+1]==8
+            assert p.memory[0,0x9800+2*32+11]==0
+            p.screen.image.save("build/smoke/combat-gauges.png")
+            print("PASS: A performs one round despite enabled automation; native gauges and observed shield/damage HUD")
+        finally:p.stop(save=False)
+
+def check_safety_while_boosting(rom,planner,kind,reason):
+    with TemporaryDirectory(prefix="starport-boost-safety-") as tmp:
+        local=Path(tmp)/"safety.gbc";shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()),"--continuous-"+kind+"-stop"]))
+        p=boot(local)
+        try:
+            press(p,"a",1200)
+            initial=raw(p)
+            p.button_press("select");p.tick(2,render=False);p.button_release("select")
+            wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+            assert screen_lines(p)[9]=="Battle round: 1",screen_lines(p)
+            p.button_press("right");p.tick(120,render=False)
+            rows=screen_lines(p)
+            assert rows[9]=="Battle round: 2" and reason in rows and "OTHER KEYS: STOP" not in rows,rows
+            if kind=="shield":
+                assert rows[10].startswith("S 0/100 H-"),rows
+                assert p.memory[0,0x9800+2*32+11]==0
+            p.button_release("right");p.tick(120,render=False)
+            assert screen_lines(p)==rows and raw(p)==initial
+            p.screen.image.save(f"build/smoke/combat-{kind}-pause.png")
+            print(f"PASS: real {kind} damage pauses after reveal despite held Right",flush=True)
+        finally:p.stop(save=False)
+
 if __name__=="__main__":
     rom,planner=map(Path,sys.argv[1:3])
     for mode,button,label,target in (
@@ -181,6 +230,9 @@ if __name__=="__main__":
     check_boost(rom,planner,"flee","b","AUTO RETREAT",30)
     check_art(rom,planner,"attack","select","AUTO ATTACK")
     check_art(rom,planner,"flee","b","AUTO RETREAT")
+    check_one_round(rom,planner)
+    check_safety_while_boosting(rom,planner,"shield","PAUSED: SHIELDS DOWN")
+    check_safety_while_boosting(rom,planner,"heavy","PAUSED: HEAVY HIT")
     for when in (2,16,28):
         check_cancel(rom,planner,when)
     print("PASS: RAM-only combat, hold-fast/release, cancel during preparation and near reveal, exact rollback, timed speeds, save/resume and bank isolation")

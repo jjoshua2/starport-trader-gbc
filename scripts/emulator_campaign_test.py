@@ -462,7 +462,7 @@ def check_quest_pagination(build_rom, planner, out):
         second = screen_lines(emulator)
         assert "Page 2/2" in second, second
         assert "Acamar: get reward" in second
-        assert "Zalkon: get shield" in second
+        assert "Zalkon: get reward" in second  # status 5: reward, not installed shield
         assert "Singularity ready" in second
         assert second[17] == first[17]
         emulator.screen.image.save(out / "campaign-quest-page-2.png")
@@ -543,7 +543,7 @@ def main(build_rom, planner):
         emulator.screen.image.save(out / "campaign-moon-ending.png")
         press(emulator, "a")
         rankings = screen_lines(emulator)
-        assert "1. CHARTERED" in rankings, rankings
+        assert "1. MOON VICTORY" in rankings, rankings
         assert next(x for x in ending if x.startswith("Score: ")) in rankings
         emulator.stop()
 

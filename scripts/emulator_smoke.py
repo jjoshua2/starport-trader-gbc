@@ -298,7 +298,9 @@ print("PASS: Game Boy input executes a live ship-combat round and shows its beam
 # START explicitly saves an encounter while it remains unresolved.
 press(p,"start",settle=SAVE_SETTLE)
 battle_saved=img(p,"12-mid-battle-save.png")
+battle_rows=screen_lines(p)
 p.stop()
+saved_bytes=Path(str(rom)+".ram").read_bytes()
 p=PyBoy(str(rom),window="null",sound_emulated=False,fast_mode=True)
 p.set_emulation_speed(0)
 p.tick(420)
@@ -306,9 +308,23 @@ restart=img(p,"13-combat-reboot.png")
 assert changed(restart,battle_saved), "Expected title screen after battle power cycle"
 press(p,"a",settle=380)
 battle_resumed=img(p,"14-combat-resume.png")
-assert not changed(battle_saved,battle_resumed), (
-    "Mid-battle SRAM resume failed to restore identical active encounter"
-)
+resumed_rows=screen_lines(p)
+# Last-hit damage is transient UI feedback, not part of the saved career.
+# Verify exact shield status separately; all other screen pixels and rows
+# (including the native gauges, hulls and round) must remain identical.
+assert resumed_rows[10].split(" H-")[0]==battle_rows[10].split(" H-")[0]
+if " H-" in battle_rows[10]:
+    assert resumed_rows[10].endswith(" H--"),resumed_rows
+    for box in ((0,0,160,80),(0,88,160,144)):
+        assert not changed(battle_saved.crop(box),battle_resumed.crop(box)), (box,battle_rows,resumed_rows)
+else:
+    assert not changed(battle_saved,battle_resumed),(battle_rows,resumed_rows)
+# Continue itself must not modify the durable record.
+p.stop(save=True)
+assert Path(str(rom)+".ram").read_bytes()==saved_bytes
+p=PyBoy(str(rom),window="null",sound_emulated=False,fast_mode=True)
+p.set_emulation_speed(0)
+p.tick(420)
 print("PASS: active encounter, ship hull and battle round survive SRAM power cycle",flush=True)
 p.stop()
 

@@ -89,9 +89,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         case ST_EVENT_WILD_DELIVERY:
             line(5,"WILD ARRIVES");line(7,"Your record is clear.");
             line(9,"Zeethibal is now");line(10,"available for hire.");break;
-        case ST_EVENT_WILD_LEAVE:
-            line(5,"WILD REFUSES WARP");line(7,"Buy a beam laser");line(8,"or let Wild leave.");
-            line(10,"Accept to dismiss.");break;
         case ST_EVENT_REACTOR_PICKUP:
             line(5,"MORGAN'S REACTOR");line(7,"Deliver to Nix.");
             line(8,"Needs 15 cargo bays");line(10,"Dangerous cargo.");
@@ -181,7 +178,8 @@ uint8_t st_draw_campaign_log(const STGame *g,uint8_t page) ST_GAME_BANKED {
     if(g->dragonfly_status>=1u && g->dragonfly_status<=4u){
         y=quest_row(&entry,page);
         if(y){gotoxy(0,y);printf("Fly: %s",st_system_names[st_boss_dragonfly_target(g->dragonfly_status)]);}
-    }else if(g->dragonfly_status==5u || g->dragonfly_status==6u)quest_line(&entry,page,"Zalkon: get shield");
+    }else if(g->dragonfly_status==5u)quest_line(&entry,page,"Zalkon: get reward");
+    else if(g->dragonfly_status==6u)quest_line(&entry,page,"Zalkon: get shield");
     if(g->scarab_status==ST_SCARAB_HUNT)quest_line(&entry,page,"Scarab: wormholes");
     else if(g->scarab_status==ST_SCARAB_KILLED || g->scarab_status==ST_SCARAB_REWARD)
         quest_line(&entry,page,"Scarab: claim hull");

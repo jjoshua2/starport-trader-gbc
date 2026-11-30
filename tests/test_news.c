@@ -19,6 +19,17 @@ static void test_scripted(void){
     uint8_t world,i;
     uint32_t rng;
     assert(st_game_new(&g,44199UL,2u));
+    /* A devastation report must describe an actual failed invasion, not
+     * a peaceful pre-warning visit or a successful rescue. */
+    g.current=ST_EVENT_GEMULON;
+    assert(!has_story(&g,ST_PORT_GEMULON_FAILED));
+    g.campaign_extra.invasion=ST_INVASION_FAILED;
+    assert(has_story(&g,ST_PORT_GEMULON_FAILED));
+    g.campaign_extra.invasion=ST_INVASION_ACKNOWLEDGED;
+    assert(has_story(&g,ST_PORT_GEMULON_FAILED));
+    g.campaign_extra.invasion=ST_INVASION_REWARD;
+    assert(!has_story(&g,ST_PORT_GEMULON_FAILED));
+    g.campaign_extra.invasion=0u;
     g.current=ST_EVENT_JAPORI;g.campaign.medicine=1u;
     assert(has_story(&g,ST_PORT_MEDICINE_DELIVERY));
     assert(st_campaign_accept(&g)==ST_TRADE_OK);

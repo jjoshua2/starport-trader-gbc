@@ -18,7 +18,7 @@ def port_tech(emulator):
     press(emulator, "select")
     report = screen_lines(emulator)
     assert "PORT REPORT" in report, report
-    tech = int(report[6].split()[2].split("/")[0])
+    tech = int(report[6].split()[1].rstrip(":"))
     press(emulator, "b")
     return tech
 
