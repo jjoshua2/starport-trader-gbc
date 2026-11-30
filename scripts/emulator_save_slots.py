@@ -147,7 +147,7 @@ def main(build_rom):
         save_to_title(p)
         p.stop()
         final=ram.read_bytes()
-        # Only explicit selection changes the shared UI marker, never slot 1's records.
+        # Only explicit selection changes the shared selector marker, never slot 1's records.
         assert final[:BANK-1]==repaired[:BANK-1],"Replacement changed slot 1"
         assert final[2*BANK:]==repaired[2*BANK:],"Replacement changed slot 3 or 4"
         # Reboot and verify every balance, then retire slots 1 and 4. A

@@ -15,6 +15,7 @@ Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB R
 | --- | --- | --- |
 | CGB speed | Confirm title, ordinary play, audio, menu transitions and autosaves run normally. Create, replace and resume careers; verify both native double-speed transitions for flicker, freezes or lost input on Chromatic and original GBC if available. | |
 | Cold boot | The title art and animation display. Title SELECT opens commander setup, Up opens the four-career selector, Down opens shared rankings, and B toggles audible sound. | |
+| Cartridge preferences | Disable sound, disable music, enable reduced motion (Right on title), select another career, and power cycle without START. Verify all three presentation preferences and selected career restore; re-enable sound without re-enabling music. Career records must remain unchanged by these global UI settings. | |
 | Start and trade | Allocate commander points and start a career. Buy water, confirm that the credits and cargo change, then sell it through the market’s Sell tab. | |
 | Deferred autosave | Buy or sell twice quickly at a port; leave the controls untouched for at least six seconds. Power cycle without pressing START; verify both trades. Repeat with a manual save or B to title immediately after trading. Hold a direction during a pending save and check navigation remains responsive. | |
 | Port save | Record current system, credits, day, fuel and cargo. Press START at the spaceport, wait for the screen to settle, then turn the handheld off and back on. Continue restores the recorded values. | |
