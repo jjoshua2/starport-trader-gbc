@@ -6,6 +6,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from pyboy import PyBoy
+from emulator_ending_art_test import check_ending_art
 
 
 def boot(rom):
@@ -81,6 +82,8 @@ def main(build_rom):
         emulator = boot(rom)
         voyage = fight_until_defeat(emulator)
         ending = screen_lines(emulator)
+        assert ending[11].startswith("Worth: ") and ending[14]=="Level: IMPOSSIBLE",ending
+        art=check_ending_art(emulator,"defeat")
         emulator.screen.image.save(out / "defeat-ending.png")
         press(emulator, "a")
         rankings = screen_lines(emulator)
@@ -95,6 +98,7 @@ def main(build_rom):
         assert "A: CONTINUE" not in screen_lines(emulator)
         press(emulator, "a", settle=900)
         assert screen_lines(emulator) == ending, "Last Result did not restore the exact defeat result"
+        assert check_ending_art(emulator,"defeat")==art
         press(emulator, "start")
         assert "START A NEW CAREER" in screen_lines(emulator)
         press(emulator, "b")

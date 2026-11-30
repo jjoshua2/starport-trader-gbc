@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from pyboy import PyBoy
 
 from emulator_defeat_test import screen_lines
+from emulator_ending_art_test import check_ending_art
 
 
 class Playthrough:
@@ -260,6 +261,8 @@ class Playthrough:
                 ending = self.rows()
                 assert "MOON CLAIMED" in ending, ending
                 self.emulator.tick(1, render=True)
+                assert ending[11].startswith("Worth: ") and ending[14].startswith("Level: "),ending
+                check_ending_art(self.emulator,"moon")
                 self.emulator.screen.image.save(out / "career-full-moon-ending.png")
                 ranking = self.rankings()
                 assert "1. MOON VICTORY" in ranking and "2. EMPTY" in ranking, ranking
@@ -310,6 +313,8 @@ class Playthrough:
         ending = self.rows()
         assert "CAREER COMPLETE" in ending and f"Day {voyage}" in ending, ending
         self.emulator.tick(1, render=True)
+        assert ending[11].startswith("Worth: ") and ending[14].startswith("Level: "),ending
+        check_ending_art(self.emulator,"retire")
         self.emulator.screen.image.save(out / "career-full-retirement.png")
         ranking = self.rankings()
         assert "1. RETIRED" in ranking and "2. EMPTY" in ranking, ranking

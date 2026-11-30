@@ -217,7 +217,7 @@ uint8_t st_draw_campaign_log(const STGame *g,uint8_t page) ST_GAME_BANKED {
     }else if(g->experiment_status==ST_EX_READY)quest_line(&entry,page,"Singularity ready");
     else if(g->rip_probability)quest_line(&entry,page,"Space-time unstable");
     pages=entry?(uint8_t)((entry+ST_QUESTS_PER_PAGE-1u)/ST_QUESTS_PER_PAGE):1u;
-    if(!entry)line(6,"No open quests");
+    if(!entry)line(5,"No open quests");
     gotoxy(0,4);printf("Page %u/%u",(unsigned)(page+1u),(unsigned)pages);
     st_ui_color_row(4u,ST_UI_INFO);
     line(17,pages>1u?"U/D: PAGE  B: BACK":"B: BACK");
