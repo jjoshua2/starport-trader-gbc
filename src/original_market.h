@@ -47,6 +47,12 @@ int32_t st_standard_price(uint8_t good, STWorldMarket w);
 int32_t st_price_after_event(uint8_t good, STWorldMarket w,
                              uint16_t first_roll, uint16_t second_roll);
 int32_t st_sell_price(int32_t raw_price, uint8_t criminal_below_dubious);
+#ifndef ST_STOCK_KERNEL_REFERENCE
+/* Preconditions: valid market/difficulty/roll and legal commodity. */
+uint8_t st_stock_for_allowed(const STGood *good,const STWorldMarket *world,
+                             uint8_t difficulty,uint8_t size,uint8_t roll,
+                             int8_t drift,uint8_t rare);
+#endif
 int16_t st_initial_stock(uint8_t good, STWorldMarket w, uint8_t difficulty,
                          uint8_t world_size,
                          uint8_t random0_to_4, uint8_t random1_to_9,

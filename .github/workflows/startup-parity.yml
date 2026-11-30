@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'src/quest_seed.c'
+      - 'src/original_market.c'
+      - 'src/original_market.h'
       - 'scripts/emulator_startup_parity.py'
       - '.github/workflows/startup-parity.yml'
   workflow_dispatch:
@@ -34,6 +36,7 @@ jobs:
           set -euo pipefail
           mkdir -p build
           make test-quest-hash-parity 2>&1 | tee build/startup-parity.log
+          make test-stock-kernel-parity 2>&1 | tee -a build/startup-parity.log
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/startup-parity.log; then
             echo 'ROM bank overlap detected'
             exit 1

@@ -3,6 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
+import statistics
 import sys
 from emulator_defeat_test import boot, screen_lines
 from emulator_latency_test import wait_hub, check_record, FPS
@@ -22,7 +23,19 @@ def run(rom, delay):
             p.stop(save=False)
 
 def main():
-    candidate,reference=map(Path,sys.argv[1:3])
+    candidate=Path(sys.argv[1])
+    if len(sys.argv)==3 and sys.argv[2]=="--sweep":
+        delays=tuple(range(0,32*17,17))
+        samples=[]
+        for delay in delays:
+            frames,_=run(candidate,delay)
+            samples.append(frames/FPS)
+            print(f"STARTUP sweep delay {delay}: {frames} frames ({frames/FPS:.3f}s)")
+        print(f"STARTUP sweep: n={len(samples)} mean={statistics.mean(samples):.3f}s "
+              f"median={statistics.median(samples):.3f}s max={max(samples):.3f}s "
+              f"under_2s={sum(s<2 for s in samples)}/{len(samples)}")
+        return
+    reference=Path(sys.argv[2])
     current,old=[],[]
     for delay in (0,17,59,103):
         a,snapshot=run(candidate,delay)

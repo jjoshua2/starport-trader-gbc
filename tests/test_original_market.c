@@ -94,7 +94,15 @@ int main(void) {
                                         for(drift=0;drift<19u;drift++){
                                             uint8_t plus=drift<9u?(uint8_t)(9u-drift):0u;
                                             uint8_t minus=drift>9u?(uint8_t)(drift-9u):0u;
-                                            assert(st_initial_stock(good,m,difficulty,size,roll,plus,minus)==stock_reference(good,m,difficulty,size,roll,plus,minus));
+                                            int16_t expected=stock_reference(good,m,difficulty,size,roll,plus,minus);
+                                            assert(st_initial_stock(good,m,difficulty,size,roll,plus,minus)==expected);
+#ifndef ST_STOCK_KERNEL_REFERENCE
+                                            if(tech>=st_goods[good].tech_production &&
+                                               (good!=ST_GOOD_CRYSTALS || st_politics[gov].crystals_ok) &&
+                                               (good!=ST_GOOD_BLASTERS || st_politics[gov].blasters_ok))
+                                                assert(st_stock_for_allowed(&st_goods[good],&m,difficulty,size,roll,
+                                                    (int8_t)((int16_t)minus-plus),good==ST_GOOD_CRYSTALS || good==ST_GOOD_ROBOTS)==expected);
+#endif
                                             checked++;
                                         }
                                     }
