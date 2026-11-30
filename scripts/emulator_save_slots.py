@@ -39,7 +39,8 @@ def buy_one_good(p):
         raise AssertionError(f"No affordable stocked commodity: {rows}")
     press(p,"a",settle=SETTLE)
     rows=screen_lines(p)
-    assert f"Price: {price}" in rows and rows[10].startswith("Quantity: 1 /"),rows
+    # The price row includes native icon tiles at the right edge.
+    assert rows[5].split()[:2]==["Price:",price] and rows[10].startswith("Quantity: 1 /") and rows[11]==f"Total: {price}",rows
     press(p,"a",settle=SETTLE)
     press(p,"b",settle=SETTLE)
     return 1000-int(price)
