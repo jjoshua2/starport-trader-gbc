@@ -27,6 +27,7 @@ printf '%s\n' \
   "career-replay:$PYTHON scripts/emulator_career_replay.py $ROM $PLANNER" \
   "moon-replay:$PYTHON scripts/emulator_career_replay.py $ROM $PLANNER --moon" \
   "audio:$PYTHON scripts/emulator_audio_test.py $ROM" \
+  "flight-practice:$PYTHON scripts/emulator_flight_practice.py $ROM" \
   "crew:$PYTHON scripts/emulator_crew_test.py $ROM $PLANNER" \
   "recovery:$PYTHON scripts/emulator_recovery_test.py $ROM" \
   "port:$PYTHON scripts/emulator_port_test.py $ROM" \

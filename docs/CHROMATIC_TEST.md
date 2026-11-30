@@ -81,3 +81,7 @@ On a Chromatic, compare the same cartridge/firmware, brightness, volume, and sta
 
 ### Docking dashboard
 - [ ] Verify the owned hull silhouette on the hub and Service Ship, fuel/hull bar fill and readability on the Chromatic LCD. Scroll through all six hub actions and the three service modes; no flashing, stale selection or art bleeding into the market, map, shipyard or encounter.
+
+### Optional Flight Drill (pending physical)
+
+From title RIGHT, DOWN enters the simulation; it is also available from any Flight Academy lesson. Try a canceled purchase, held quantity, route selection/confirmation, partial sale, service/equipment, one-round A, auto SELECT/hold RIGHT/release/B stop, retreat and simulated START. B exits. Confirm all four saved careers, rankings and cartridge preferences are unchanged; repeat with reduced motion and from the live port's combat lesson. The physical test is not yet recorded.
