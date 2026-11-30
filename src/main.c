@@ -64,7 +64,7 @@ static uint8_t ship_menu=0,chosen_ship=2,gear_category=0,gear_item=0,gear_slot=0
 static uint8_t sell_category;
 static uint8_t crew_role;
 static const char *const skill_names[4]={"PILOT","FIGHTER","TRADER","ENGINEER"};
-static uint8_t campaign_feedback=255u,quest_return;
+static uint8_t campaign_feedback=255u,quest_return,quest_page,quest_pages;
 static uint8_t news_index,news_feedback,flight_option;
 static uint8_t roster_selected,roster_confirm,roster_feedback;
 static const char *const menu_names[]={"MARKET","GALAXY MAP","SHIPYARD","BANK","CAREER"};
@@ -229,7 +229,7 @@ static void draw(void){
     if(page==PAGE_PORT_REPORT){st_draw_port_report(&game);return;}
     if(page==PAGE_FLIGHT_OPTIONS){st_draw_flight_options(&game,flight_option);return;}
     if(page==PAGE_SPECIAL){st_draw_campaign_event(&game,campaign_feedback);return;}
-    if(page==PAGE_QUEST_LOG){st_draw_campaign_log(&game);return;}
+    if(page==PAGE_QUEST_LOG){quest_pages=st_draw_campaign_log(&game,quest_page);return;}
     if(page==PAGE_NEWS){st_draw_news(&game,news_index,news_feedback);return;}
     if(page==PAGE_ROSTER){st_draw_mercenary_roster(&game,roster_selected,roster_confirm,roster_feedback);return;}
     if(page==PAGE_ENCOUNTER){st_draw_encounter(&game,enc_feedback,&enc_choice,&enc_good,&drawn_encounter_round,enc_confirm);return;}
@@ -614,7 +614,7 @@ static void press(uint8_t key){
     if(page==PAGE_CAREER || page==PAGE_RETIRE){
         if(page==PAGE_CAREER && (key & J_RIGHT)){page=PAGE_STATS;draw();return;}
         if(key & J_B)page=page==PAGE_CAREER ? PAGE_HUB : PAGE_CAREER;
-        else if(page==PAGE_CAREER && (key & J_SELECT)){quest_return=page;page=PAGE_QUEST_LOG;}
+        else if(page==PAGE_CAREER && (key & J_SELECT)){quest_return=page;quest_page=0u;page=PAGE_QUEST_LOG;}
         else if(key & J_A){
             if(page==PAGE_CAREER)page=PAGE_RETIRE;
             else if(st_career_finish(&game,&scores,ST_CAREER_RETIRED)){
@@ -705,7 +705,7 @@ static void press(uint8_t key){
         }else if(key & J_SELECT)page=PAGE_PORT_REPORT;
     }else if(page==PAGE_PORT_REPORT){
         if(key & J_B)page=PAGE_HUB;
-        else if(key & J_RIGHT){quest_return=page;page=PAGE_QUEST_LOG;}
+        else if(key & J_RIGHT){quest_return=page;quest_page=0u;page=PAGE_QUEST_LOG;}
         else if(key & J_UP){flight_option=0u;page=PAGE_FLIGHT_OPTIONS;}
         else if(key & J_SELECT){
             news_index=0u;news_feedback=ST_TRADE_NONE;page=PAGE_NEWS;
@@ -754,6 +754,8 @@ static void press(uint8_t key){
         }
     }else if(page==PAGE_QUEST_LOG){
         if(key & J_B)page=quest_return;
+        else if((key & J_UP) && quest_page)quest_page--;
+        else if((key & J_DOWN) && quest_page+1u<quest_pages)quest_page++;
     }else if(page==PAGE_SPECIAL){
         if(key & J_B)page=PAGE_PORT_REPORT;
         else if((key & J_A) && campaign_feedback!=ST_TRADE_OK){
@@ -941,7 +943,7 @@ static uint8_t repeat_mask(void){
         return J_UP|J_DOWN|J_LEFT|J_RIGHT;
     if(page==PAGE_HUB || page==PAGE_MARKET || page==PAGE_MAP ||
        page==PAGE_SHIP || page==PAGE_SHIP_LIST || page==PAGE_SLOT_SELECT ||
-       page==PAGE_CREW || page==PAGE_FLIGHT_OPTIONS ||
+       page==PAGE_CREW || page==PAGE_FLIGHT_OPTIONS || page==PAGE_QUEST_LOG ||
        (page==PAGE_ROSTER && !roster_confirm) || (page==PAGE_NEWS && game.news_paid))
         return J_UP|J_DOWN;
     return 0u;

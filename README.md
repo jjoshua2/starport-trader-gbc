@@ -84,3 +84,5 @@ Surrendering to pirates with an empty hold incurs a ransom of 5% of net worth (5
 On the warp confirmation screen, SELECT opens destination standard-price estimates; A toggles estimated differences versus current buy prices and B returns. These are the original average prices, not guaranteed future sale quotes. Unvisited planets' special resources are hidden.
 
 See also the [source parity and acceptance evidence](docs/V1_PARITY_AUDIT.md).
+
+The quest log shows six missions per page, preserving their details, deadlines and pending rewards. UP/DOWN change pages, B returns to the previous menu, and reopening starts at page one.
