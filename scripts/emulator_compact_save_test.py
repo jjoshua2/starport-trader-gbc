@@ -106,7 +106,16 @@ def main(rom, planner):
         assert int(screen_lines(p)[4].split()[-1])==511,screen_lines(p)
         p.stop(save=False)
         check_semantic_recovery(rom,planner,Path(tmp))
+    # Reserve the two cartridge metadata bytes in bank zero for every
+    # player's layout, even though only bank zero actually uses them.
+    # Each new CRC-covered payload byte needs space in BOTH records.
+    metadata = 2
+    headroom = BANK - metadata - 2 * stride
+    assert headroom >= 0, "Redundant records overlap cartridge metadata"
     print(f"PASS: full 16-bit stock snapshot, purchase and cold reload; record {stride} bytes, {BANK-2*stride} bytes free per player")
+    print(f"SRAM BUDGET schema={SCHEMA}: bank={BANK}, record={stride}, "
+          f"two_records={2*stride}, reserved_metadata={metadata}, "
+          f"unallocated={headroom}, max_additional_bytes_per_record={headroom//2}")
 
 if __name__=="__main__":
     main(Path(sys.argv[1]),Path(sys.argv[2]))
