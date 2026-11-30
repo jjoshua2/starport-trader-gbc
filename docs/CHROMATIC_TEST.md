@@ -45,3 +45,7 @@ On a Chromatic, compare the same cartridge/firmware, brightness, volume, and sta
 ### Controller repeat and quantity shortcut (pending physical verification)
 - [ ] Check tap vs held D-pad in the market, map, catalogs and name editor; release and reverse without overshoot. Verify market tabs toggle once per hold.
 - [ ] Hold A/B/START/SELECT across screens; actions must remain single-shot. Verify SELECT max/one in quantity dialogs, B cancellation and confirmed quantities within available stock, credits and cargo space.
+
+### Fitted equipment (pending physical verification)
+- [ ] Shipyard SELECT shows all nine positions without clipping; check empty/unavailable slots, partial shield strength and special equipment. A does not modify equipment. B returns to the shipyard.
+- [ ] Check buy catalog selection survives closing and sell browsing, and ship browsing starts at the current hull.

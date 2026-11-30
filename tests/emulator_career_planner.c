@@ -68,6 +68,15 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         }
         game.services.crew_roles = (uint8_t)(1u << ST_SKILL_PILOT);
         st_crew_refresh(&game);
+    } else if (!strcmp(type, "--equipment-overview")) {
+        /* UI fixture: a legal hull with special gear and partially depleted shields. */
+        game.credits=500000UL;
+        game.galaxy.systems[game.current].market.tech=7u;
+        if(st_game_purchase_ship(&game,7u)!=ST_TRADE_OK)return 1;
+        game.weapon[0]=3;game.weapon[1]=2;
+        game.shield[0]=2;game.shield[1]=1;
+        game.shield_strength[0]=275u;game.shield_strength[1]=100u;
+        game.gadget[0]=0;game.gadget[1]=1;game.gadget[2]=5;
     } else if (!strcmp(type, "--named-crew")) {
         game.current=game.mercenaries.home[0];
         game.credits=200000UL;
