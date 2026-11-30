@@ -14,9 +14,30 @@
 /* Only the current ABI-specific layout is supported. No preview migrations.
  * Keep one format marker; change it on incompatible layout changes, including
  * same-size changes. The final v1 release is the first compatibility baseline. */
-#define ST_SAVE_VERSION 14u /* Fourth bank uses the identical existing record format. */
+#define ST_SAVE_VERSION 16u /* Lossless stock snapshot and saved cargo reserve. */
 #define ST_SAVE_HEADER_BYTES 14u
-#define ST_SAVE_GAME_BYTES sizeof(STGame)
+/* Full world snapshots: preserve all non-stock fields and all 16-bit
+ * quantities. Every world has ten low bytes. A sparse, fixed high-byte
+ * extension stores seven (world index, ten high bytes) records.
+ * Normal play can have at most six nonzero restocking countdowns after
+ * a voyage: one departure resets to 3+difficulty (max 7), then all
+ * countdowns tick. Initial/restocked quantities <=95, buying only lowers
+ * them, selling does not replenish stock, so only active worlds can
+ * exceed 255. Seven records allow one extra row defensively. */
+#define ST_SAVE_WORLD_PREFIX_BYTES offsetof(STSystem,stock)
+#define ST_SAVE_WORLD_BYTES (ST_SAVE_WORLD_PREFIX_BYTES+ST_GOODS)
+#define ST_SAVE_WORLD_RAW_BYTES (ST_SYSTEMS*sizeof(STSystem))
+#define ST_SAVE_WORLD_BLOCK_BYTES (ST_SYSTEMS*ST_SAVE_WORLD_BYTES)
+#define ST_SAVE_STOCK_OVERFLOW_ROWS (3u+ST_DIFFICULTIES-1u)
+#define ST_SAVE_STOCK_OVERFLOW_ROW_BYTES (1u+ST_GOODS)
+#define ST_SAVE_STOCK_OVERFLOW_BYTES (ST_SAVE_STOCK_OVERFLOW_ROWS*ST_SAVE_STOCK_OVERFLOW_ROW_BYTES)
+#define ST_SAVE_STOCK_SAVINGS (ST_SAVE_WORLD_RAW_BYTES-ST_SAVE_WORLD_BLOCK_BYTES-ST_SAVE_STOCK_OVERFLOW_BYTES)
+#define ST_SAVE_GAME_BYTES (sizeof(STGame)-ST_SAVE_STOCK_SAVINGS)
+/* The raw tail starts immediately after the system array, including any
+ * ABI padding, wormholes, RNG and all remaining game fields. */
+typedef char st_save_world_prefix_layout[(offsetof(STGame,galaxy)==0u && offsetof(STGalaxy,systems)==0u &&
+    sizeof(STSystem)==ST_SAVE_WORLD_PREFIX_BYTES+2u*ST_GOODS)?1:-1];
+typedef char st_save_stock_savings_check[(ST_SAVE_STOCK_SAVINGS==1123u)?1:-1];
 #define ST_SAVE_SCORE_ENTRY_BYTES (ST_SCORE_MAX_NAME + 1u + 1u + 1u + 2u + 4u)
 #define ST_SAVE_SCORE_BYTES (ST_SCORE_HIGHSCORES * ST_SAVE_SCORE_ENTRY_BYTES)
 /* Stable little-endian profile: original completion statistics, reserved
@@ -65,7 +86,8 @@ typedef struct {
 /* Every physical SRAM bank is one independent player career. */
 #define ST_SAVE_CAREERS ST_SAVE_RAM_BANKS
 #define ST_SAVE_RAM_BYTES (ST_SAVE_RAM_BANKS*ST_SAVE_RAM_BANK_BYTES)
-#define ST_SAVE_FIELD_OFFSET(index,field) ((index)*ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES+offsetof(STGame,field))
+/* Use only for fields in the raw tail (after the systems array). */
+#define ST_SAVE_FIELD_OFFSET(index,field) ((index)*ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES+offsetof(STGame,field)-ST_SAVE_STOCK_SAVINGS)
 #define ST_SAVE_SCORE_OFFSET(index) ((index)*ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES+ST_SAVE_GAME_BYTES)
 #define ST_SAVE_PROGRESS_OFFSET(index) (ST_SAVE_SCORE_OFFSET(index)+ST_SAVE_SCORE_BYTES)
 #define ST_SAVE_LEGACY_OFFSET(index) (ST_SAVE_PROGRESS_OFFSET(index)+ST_SAVE_PROGRESS_BYTES)

@@ -21,10 +21,56 @@ static void resequence(volatile uint8_t *slot,uint32_t seq){
     slot[12]=(uint8_t)crc;slot[13]=(uint8_t)(crc>>8);
 }
 
+/* Codec-only boundary fixtures: deliberately exercise every overflow
+ * row and all 16-bit values, not just naturally generated small markets. */
+static void test_compact_stock(void){
+    uint8_t i,j;
+    uint16_t offset=ST_SAVE_HEADER_BYTES+ST_SAVE_WORLD_BLOCK_BYTES;
+    memset((void *)save_ram,0,sizeof(save_ram));
+    assert(st_game_new(&g,123123UL,2u));
+    for(i=0u;i<ST_SYSTEMS;i++)for(j=0u;j<ST_GOODS;j++)
+        g.galaxy.systems[i].stock[j]=(uint8_t)(i*17u+j*29u);
+    for(i=0u;i<ST_SAVE_STOCK_OVERFLOW_ROWS;i++)
+        for(j=0u;j<ST_GOODS;j++)
+            g.galaxy.systems[i*17u].stock[j]=(uint16_t)(256u+i*512u+j*257u);
+    g.galaxy.systems[0].stock[0]=UINT16_MAX;
+    st_save_store_slots(save_ram,&g);
+    assert(st_save_slot_valid(save_ram,0));
+    for(i=0u;i<ST_SAVE_STOCK_OVERFLOW_ROWS;i++){
+        assert(save_ram[offset+i*ST_SAVE_STOCK_OVERFLOW_ROW_BYTES]==i*17u);
+        for(j=0u;j<ST_GOODS;j++)
+            assert(save_ram[offset+i*ST_SAVE_STOCK_OVERFLOW_ROW_BYTES+1u+j]==
+                (uint8_t)(g.galaxy.systems[i*17u].stock[j]>>8));
+    }
+    assert(st_save_load_slots(&restored,save_ram) && !memcmp(&g,&restored,sizeof(g)));
+    g.galaxy.systems[0].stock[0]=256u;
+    st_save_store_slots(save_ram,&g);
+    assert(st_save_load_slots(&restored,save_ram) && !memcmp(&g,&restored,sizeof(g)));
+    /* A bad high byte is covered by the same CRC and restores the prior
+     * complete snapshot rather than silently substituting a low byte. */
+    save_ram[ST_SAVE_SLOT_BYTES+offset+1u]^=1u;
+    assert(st_save_load_slots(&restored,save_ram) && restored.galaxy.systems[0].stock[0]==UINT16_MAX);
+    /* An eighth overflowing world is outside the proven gameplay bound.
+     * Never publish a truncated save or destroy the newest valid record. */
+    g.galaxy.systems[1].stock[0]=256u;
+    st_save_store_slots(save_ram,&g);
+    assert(!st_save_slot_valid(save_ram+ST_SAVE_SLOT_BYTES,0));
+    assert(st_save_load_slots(&restored,save_ram) && restored.galaxy.systems[0].stock[0]==UINT16_MAX);
+    /* Even a structurally malformed row with a recalculated CRC must not
+     * index beyond the galaxy array. */
+    save_ram[offset]=ST_SYSTEMS+1u;
+    resequence(save_ram,1u);
+    assert(st_save_slot_valid(save_ram,0) && !st_save_load_slots(&restored,save_ram));
+    memset((void *)save_ram,0,sizeof(save_ram));
+    printf("PASS: compact stock, seven overflow worlds, exact 16-bit round trip, invalid-row rejection, rollback; record %u bytes, saved %u bytes\n",
+           (unsigned)ST_SAVE_SLOT_BYTES,(unsigned)ST_SAVE_STOCK_SAVINGS);
+}
+
 int main(void){
     uint16_t i;
     uint32_t seq0=0,seq1=0;
     assert(2u*ST_SAVE_SLOT_BYTES <= ST_SAVE_RAM_BANK_BYTES);
+    test_compact_stock();
     assert(st_game_new(&g,123123UL,2));
     assert(st_save_status_slots(save_ram)==ST_SAVE_EMPTY);
     assert(!st_save_load_slots(&restored,save_ram));
@@ -37,16 +83,17 @@ int main(void){
     assert(restored.credits==1000UL);
     assert(restored.galaxy.systems[98].market.politics==g.galaxy.systems[98].market.politics);
     g.credits=4200UL;
+    g.leave_empty=7u;
     st_save_store_slots(save_ram,&g);
     assert(st_save_slot_valid(save_ram+ST_SAVE_SLOT_BYTES,&seq1));
     assert(seq1==2);
     assert(st_save_load_slots(&restored,save_ram));
-    assert(restored.credits==4200UL);
+    assert(restored.credits==4200UL && restored.leave_empty==7u);
     /* Simulate torn second-slot write: first copy must still restore. */
     save_ram[ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES+100] ^= 0x80u;
     assert(!st_save_slot_valid(save_ram+ST_SAVE_SLOT_BYTES,0));
     assert(st_save_load_slots(&restored,save_ram));
-    assert(restored.credits==1000UL);
+    assert(restored.credits==1000UL && !restored.leave_empty);
     /* Saving repairs damaged slot while preserving first valid copy. */
     st_save_store_slots(save_ram,&g);
     assert(st_save_load_slots(&restored,save_ram));
@@ -190,7 +237,7 @@ int main(void){
                 assert(restored.credits==1000UL+bank+(bank==1u?0UL:100UL));
             }
         }
-        /* Neither redundant write may touch the four unused trailing bytes
+        /* Neither redundant write may touch the unused trailing bytes
          * in the fourth bank (or spill past the end of cartridge SRAM). */
         for(i=2u*ST_SAVE_SLOT_BYTES;i<ST_SAVE_RAM_BANK_BYTES;i++)
             assert(cartridge[3u*ST_SAVE_RAM_BANK_BYTES+i]==0xa5u);

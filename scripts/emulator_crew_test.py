@@ -192,6 +192,28 @@ def check_equipment_overview(build_rom, planner, out):
         press(emulator, "b")
         after = bytes(emulator.memory[0, 0xA000:0xBFFF]) + bytes([emulator.memory[0, 0xBFFF]])
         assert before == after, "Viewing equipment wrote SRAM"
+        select_shipyard(emulator, "BUY EQUIPMENT")
+        full_lasers = screen_lines(emulator)
+        assert "NO EQUIPMENT SLOTS" in full_lasers and full_lasers[17] == "B: BACK", full_lasers
+        press(emulator, "a")
+        assert screen_lines(emulator) == full_lasers, "Impossible purchase opened confirmation"
+        press(emulator, "right")
+        assert "NO EQUIPMENT SLOTS" in screen_lines(emulator)
+        press(emulator, "right")
+        assert "NO EQUIPMENT SLOTS" in screen_lines(emulator)
+        press(emulator, "down")
+        duplicate = screen_lines(emulator)
+        assert "ALREADY INSTALLED" in duplicate and "NO EQUIPMENT SLOTS" not in duplicate, duplicate
+        press(emulator, "b")
+        select_shipyard(emulator, "SELL EQUIPMENT")
+        press(emulator, "down")
+        press(emulator, "down")
+        unavailable = screen_lines(emulator)
+        assert "(not available)" in unavailable and unavailable[17] == "B: BACK", unavailable
+        press(emulator, "a")
+        assert screen_lines(emulator) == unavailable
+        after = bytes(emulator.memory[0, 0xA000:0xBFFF]) + bytes([emulator.memory[0, 0xBFFF]])
+        assert before == after, "Browsing blocked equipment actions changed SRAM"
         emulator.stop(save=False)
     print("PASS: fitted gear, shield strength, special gear, unavailable slots, and catalog memory")
 

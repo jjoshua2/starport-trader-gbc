@@ -72,7 +72,7 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
         if(st_game_encounter_select_good(g,action,1u,0u,good))printf("%s < >",st_goods[(*good)].name);
     }else if(action==ST_ENC_ACTION_BUY || action==ST_ENC_ACTION_SELL){
         if(st_game_encounter_select_good(g,action,1u,0u,good)){
-            printf("%s < >",st_goods[(*good)].name);
+            printf("%s",st_goods[(*good)].name);
             gotoxy(0,10);printf("%u cr / unit",(unsigned)st_game_encounter_quote(g,action,(*good)));
         }else printf("No cargo offered");
     }else if(action==ST_ENC_ACTION_BRIBE){

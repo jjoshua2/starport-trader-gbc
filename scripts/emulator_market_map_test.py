@@ -44,7 +44,83 @@ def check_market(emulator, out):
     press(emulator, "b")
 
 
-def check_map(emulator, out):
+def region(emulator, x, y, w, h):
+    return [list(emulator.memory[0x9800 + (y + row) * 32 + x:
+                                 0x9800 + (y + row) * 32 + x + w])
+            for row in range(h)]
+
+
+def read_map_layout(emulator, planner):
+    if planner is None:
+        return None
+    snapshot = bytes(emulator.memory[0, 0xA000:0xBFFF]) + bytes([emulator.memory[0, 0xBFFF]])
+    lines = subprocess.check_output([planner.resolve(), "--map-layout"], input=snapshot).decode().splitlines()
+    layout = {}
+    for line in lines:
+        name, col, row, reachable, wormhole = line.split()
+        layout[name] = (int(col) - 1, int(row) - 4, int(reachable), int(wormhole))
+    assert len(layout) == 120
+    return layout
+
+
+def assert_route_overlay(emulator, layout):
+    """Reconstruct the original full-render ordering from the saved galaxy."""
+    if layout is None:
+        return
+    assert emulator.memory[0xFF42] == emulator.memory[0xFF43] == 0, "Map must be stationary"
+    rows = screen_lines(emulator)
+    actual = region(emulator, 1, 4, 18, 9)
+    base = [[0] * 18 for _ in range(9)]
+    home = layout[rows[1]][:2]
+    tx, ty, reachable, wormhole = layout[rows[14]]
+    target = tx, ty
+    for name, (x, y, _, _) in layout.items():
+        if name != rows[1] and name != rows[14]:
+            base[y][x] = 208
+    x, y = home
+    dx, dy = abs(tx - x), abs(ty - y)
+    sx, sy = (1 if tx >= x else -1), (1 if ty >= y else -1)
+    error = dx - dy
+    while (x, y) != target:
+        twice = 2 * error
+        horizontal, vertical = twice > -dy, twice < dx
+        if horizontal:
+            x += sx
+            error -= dy
+        if vertical:
+            y += sy
+            error += dx
+        if (x, y) == target:
+            break
+        base[y][x] = (219 if sx == sy else 220) if horizontal and vertical else (217 if horizontal else 218)
+    for name, (x, y, reachable, _) in layout.items():
+        if reachable and name != rows[14]:
+            base[y][x] = 209
+    base[home[1]][home[0]] = 211
+    base[ty][tx] = 224 if home == target else 223 if wormhole else 210
+    assert actual == base, (rows[14], home, target,
+        [(x, y, actual[y][x], base[y][x]) for y in range(9) for x in range(18)
+         if actual[y][x] != base[y][x]])
+
+
+def measure_map_move(emulator, expected):
+    """Measure the whole completed 20x18 tilemap, not the first changed row."""
+    emulator.button_press("down")
+    for frame in range(1, 31):
+        emulator.tick(1, render=False)
+        if frame == 2:
+            emulator.button_release("down")
+        assert not emulator.memory[0xFF4D] & 0x80, "Map movement entered turbo"
+        if region(emulator, 0, 0, 20, 18) == expected:
+            emulator.button_release("down")
+            emulator.tick(3, render=False)
+            return frame
+    emulator.button_release("down")
+    raise AssertionError("Complete map cursor redraw exceeded 30 frames")
+
+
+def check_map(emulator, out, planner):
+    layout = read_map_layout(emulator, planner)
     open_hub_option(emulator, "GALAXY MAP")
     rows = screen_lines(emulator)
     assert rows[2] == "GALAXY NAVIGATOR" and all(
@@ -54,14 +130,27 @@ def check_map(emulator, out):
     assert metrics is not None, rows
     routes, fuel, tank = map(int, metrics.groups())
     assert routes > 0 and 0 < fuel <= tank, rows
+    assert_route_overlay(emulator, layout)
     if routes > 1:
-        first = rows[14]
+        first = region(emulator, 0, 0, 20, 18)
         press(emulator, "down")
         remembered = screen_lines(emulator)
-        assert remembered[14] != first, remembered
+        assert remembered[14] != rows[14], remembered
+        assert_route_overlay(emulator, layout)
+        expected = region(emulator, 0, 0, 20, 18)
+        partial_pixels = emulator.screen.image.convert("RGB").tobytes()
         press(emulator, "b")
         open_hub_option(emulator, "GALAXY MAP")
-        assert screen_lines(emulator) == remembered, "Map target/route lost on reopen"
+        assert region(emulator, 0, 0, 20, 18) == expected, "Partial/full tile maps differ"
+        assert emulator.screen.image.convert("RGB").tobytes() == partial_pixels, "Partial/full pixels differ"
+        press(emulator, "up")
+        assert region(emulator, 0, 0, 20, 18) == first
+        frames = measure_map_move(emulator, expected)
+        print(f"Complete normal-speed map cursor redraw: {frames} frames", flush=True)
+        assert frames <= 12, frames
+        for _ in range(min(routes, 8)):
+            assert_route_overlay(emulator, layout)
+            press(emulator, "down")
     for _ in range(routes):
         rows = screen_lines(emulator)
         if rows[15].startswith("Fuel:"):
@@ -215,6 +304,54 @@ def check_boarding(build_rom, planner, directory):
     print("PASS: full-hold boarding, jettison, selected plunder, and cold resume")
 
 
+def check_singularity_skip(build_rom, planner, directory):
+    rom = directory / "singularity-skip.gbc"
+    shutil.copyfile(build_rom, rom)
+    rom.with_suffix(".gbc.ram").write_bytes(
+        subprocess.check_output([planner.resolve(), "--campaign-experiment-reward"])
+    )
+    emulator = boot(rom)
+    try:
+        press(emulator, "a", settle=1200)
+        press(emulator, "select")
+        press(emulator, "a")
+        assert "EXPERIMENT STOPPED" in screen_lines(emulator)
+        press(emulator, "a", settle=1200)
+        assert "Event completed" in screen_lines(emulator)
+        press(emulator, "b")
+        press(emulator, "b")
+        open_hub_option(emulator, "GALAXY MAP")
+        press(emulator, "select")
+        first = screen_lines(emulator)
+        layout = read_map_layout(emulator, planner)
+        assert first[17] == "U/D:1  L/R:10", first
+        assert_route_overlay(emulator, layout)
+        press(emulator, "right")
+        tenth = screen_lines(emulator)
+        assert_route_overlay(emulator, layout)
+        assert tenth[14] != first[14]
+        press(emulator, "left")
+        assert screen_lines(emulator) == first
+        for _ in range(10):
+            press(emulator, "down")
+        assert screen_lines(emulator) == tenth
+        # Reversibility also holds after many skips across the world-index wrap.
+        for _ in range(12):
+            press(emulator, "right")
+            assert_route_overlay(emulator, layout)
+        for _ in range(12):
+            press(emulator, "left")
+            assert_route_overlay(emulator, layout)
+        assert screen_lines(emulator) == tenth
+        press(emulator, "a")
+        assert "Use singularity?" in screen_lines(emulator)
+        press(emulator, "b")
+        assert screen_lines(emulator) == tenth
+    finally:
+        emulator.stop(save=False)
+    print("PASS: singularity skips ten legal destinations without committing travel")
+
+
 def main(build_rom, planner=None):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -225,13 +362,14 @@ def main(build_rom, planner=None):
         try:
             press(emulator, "start", settle=6000)
             check_market(emulator, out)
-            check_map(emulator, out)
+            check_map(emulator, out, planner)
         finally:
             emulator.stop(save=False)
         if planner is not None:
             check_unquoted_sale(build_rom, planner, Path(temp))
             check_wreck_jettison(build_rom, planner, Path(temp))
             check_boarding(build_rom, planner, Path(temp))
+            check_singularity_skip(build_rom, planner, Path(temp))
     print("PASS: ten native market icons, stock and inventory columns, and Navigator fuel telemetry")
 
 

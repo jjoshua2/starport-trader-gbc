@@ -76,10 +76,19 @@ def check(p):
     hold(p, "a", 120)
     q, maximum = quantity(p)
     assert q == 1 and maximum >= 1, (q, maximum)
+    initial = screen_lines(p)
+    p.tick(1,render=True)
+    initial_pixels = p.screen.image.convert("RGB").tobytes()
     hold(p, "select", 120)
     assert quantity(p) == (maximum, maximum)
+    expanded = screen_lines(p)
+    assert all(initial[i] == expanded[i] for i in range(18) if i not in (10, 11))
+    assert expanded[11] == f"Total: {maximum * price}"
     press(p, "select")
     assert quantity(p) == (1, maximum)
+    assert screen_lines(p) == initial
+    p.tick(1,render=True)
+    assert p.screen.image.convert("RGB").tobytes() == initial_pixels, "Partial redraw did not restore original dialog"
     press(p, "left")
     assert quantity(p) == (1, maximum)
     hold(p, "right", 180)
