@@ -27,6 +27,7 @@ $(ROM): src/crew.c src/crew.h
 $(ROM): src/port_ui.c src/port_ui.h src/bank_ui.c src/bank_ui.h
 $(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h src/trade_dialog_ui.c src/trade_dialog_ui.h
 $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
+$(ROM): src/captain_names.c src/captain_names.h src/captain_name_ui.c
 $(ROM): src/recovery.c src/recovery.h
 $(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h
 $(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h src/news_text.h src/news_personal.c
@@ -42,6 +43,7 @@ TEST_BINARIES := \
 	build/test_shipyard \
 	build/test_trader_spread \
 	build/test_commander \
+	build/test_captain_names \
 	build/test_map_projection \
 	build/test_live_encounter \
 	build/test_bank_integration \
@@ -122,6 +124,9 @@ build/test_trader_spread: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_trader_sprea
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_commander: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_commander.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_captain_names: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/captain_names.o $(TEST_OBJDIR)/tests/test_captain_names.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_map_projection: $(GAME_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/tests/test_map_projection.o
