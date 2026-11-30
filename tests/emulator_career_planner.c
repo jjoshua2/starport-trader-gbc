@@ -330,6 +330,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         }
     } else if (!strcmp(type, "--continuous-attack") || !strcmp(type, "--continuous-flee") ||
                !strcmp(type, "--continuous-low-hull") ||
+               !strcmp(type, "--continuous-amber-hull") ||
                !strcmp(type,"--continuous-fast") || !strcmp(type,"--continuous-slow") ||
                !strcmp(type,"--continuous-expected") ||
                !strcmp(type,"--continuous-shield-stop") || !strcmp(type,"--continuous-heavy-stop")) {
@@ -366,6 +367,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         s->player.ship_size=st_shiptypes[game.ship_type].size;
         s->player.max_hull=st_game_hull_max(&game);
         if(low)game.hull=(uint16_t)(s->player.max_hull/4u);
+        if(!strcmp(type,"--continuous-amber-hull"))
+            game.hull=(uint16_t)(s->player.max_hull*2u/5u);
         s->player.hull=game.hull;
         s->player.pilot=1u;s->player.fighter=5u;s->player.engineer=1u;
         memcpy(s->player.weapon,game.weapon,sizeof(game.weapon));

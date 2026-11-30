@@ -16,6 +16,16 @@ def wait_for(p,predicate,budget=180):
         if predicate():return frame
     raise AssertionError(screen_lines(p))
 
+def gauge_colors(p,x,expected):
+    # The top line uses palette index 1 even for a drained gauge.
+    # A fully rendered frame provides real RGB evidence of the hue.
+    r,g,b=p.screen.image.convert("RGB").getpixel((x,16))
+    if expected=="green":assert g>r+30 and g>b+30,(r,g,b)
+    elif expected=="amber":assert r>g+30 and g>b+30,(r,g,b)
+    elif expected=="red":assert r>g+50 and r>b+50,(r,g,b)
+    elif expected=="cyan":assert b>g+30 and g>r+30,(r,g,b)
+    else:assert max(r,g,b)-min(r,g,b)<40,(r,g,b)
+
 def check(rom,planner,mode,button,label,target):
     with TemporaryDirectory(prefix="starport-ram-combat-") as tmp:
         local=Path(tmp)/"combat.gbc"
@@ -35,6 +45,9 @@ def check(rom,planner,mode,button,label,target):
                 p.tick(300,render=False)
                 assert "Battle round: 1" in screen_lines(p) and "OTHER KEYS: STOP" not in screen_lines(p)
                 assert "PAUSED: LOW HULL" in screen_lines(p),screen_lines(p)
+                p.tick(1,render=True)
+                gauge_colors(p,8,"red")
+                p.screen.image.save("build/smoke/combat-low-hull-color.png")
                 assert raw(p)==initial
                 return
             wait_for(p,lambda: label in screen_lines(p) and "HOLD RIGHT: FAST" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
@@ -190,8 +203,25 @@ def check_one_round(rom,planner):
             assert p.memory[1,0x9800+2*32+11]==0x0a
             assert p.memory[0,0x9800+2*32+1]==8
             assert p.memory[0,0x9800+2*32+11]==0
+            gauge_colors(p,8,"green")
+            gauge_colors(p,88,"neutral")
             p.screen.image.save("build/smoke/combat-gauges.png")
             print("PASS: A performs one round despite enabled automation; native gauges and observed shield/damage HUD")
+        finally:p.stop(save=False)
+
+def check_amber_hull(rom,planner):
+    with TemporaryDirectory(prefix="starport-amber-hull-") as tmp:
+        local=Path(tmp)/"amber.gbc";shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()),"--continuous-amber-hull"]))
+        p=boot(local)
+        try:
+            before=raw(p)
+            press(p,"a",1200)
+            assert "Battle round: 0" in screen_lines(p)
+            gauge_colors(p,8,"amber")
+            p.screen.image.save("build/smoke/combat-amber-hull-color.png")
+            assert raw(p)==before
         finally:p.stop(save=False)
 
 def check_manual_retreat(rom,planner):
@@ -243,6 +273,9 @@ def check_safety_while_boosting(rom,planner,kind,reason):
                 assert p.memory[0,0x9800+2*32+11]==0
             p.button_release("right");p.tick(120,render=False)
             assert screen_lines(p)==rows and raw(p)==initial
+            if kind=="shield":
+                p.tick(1,render=True)
+                gauge_colors(p,88,"amber")
             p.screen.image.save(f"build/smoke/combat-{kind}-pause.png")
             print(f"PASS: real {kind} damage pauses after reveal despite held Right",flush=True)
         finally:p.stop(save=False)
@@ -260,6 +293,7 @@ if __name__=="__main__":
     check_art(rom,planner,"attack","select","AUTO ATTACK")
     check_art(rom,planner,"flee","b","AUTO RETREAT")
     check_one_round(rom,planner)
+    check_amber_hull(rom,planner)
     check_manual_retreat(rom,planner)
     check_safety_while_boosting(rom,planner,"shield","PAUSED: SHIELDS DOWN")
     check_safety_while_boosting(rom,planner,"heavy","PAUSED: HEAVY HIT")

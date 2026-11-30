@@ -247,7 +247,8 @@ void st_cinematic_toggle_motion(void) __banked {
 }
 
 /* Native 8-pixel fill steps in CGB background bank 1, separate from
- * console font and sprite artwork. No palette/VRAM setup on each round. */
+ * console font and sprite artwork. Upload palettes only on entry or a
+ * revealed band change; never during private speculative preparation. */
 static const uint8_t gauge_patterns[9u*16u]={
     0xff,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0xff,0x00,
     0xff,0x00,0x80,0x80,0x80,0x80,0x80,0x80,0x80,0x80,0x80,0x80,0x80,0x80,0xff,0x00,
@@ -259,18 +260,36 @@ static const uint8_t gauge_patterns[9u*16u]={
     0xff,0x00,0xfe,0xfe,0xfe,0xfe,0xfe,0xfe,0xfe,0xfe,0xfe,0xfe,0xfe,0xfe,0xff,0x00,
     0xff,0x00,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0x00
 };
-static const palette_color_t gauge_palettes[2][4]={
-    {SPACE,RGB(9,15,13),RGB(8,23,12),RGB(14,31,17)},
-    {SPACE,RGB(8,12,18),RGB(8,19,27),RGB(13,28,31)}
+static const palette_color_t hull_palettes[3][4]={
+    {SPACE,RGB(9,20,12),RGB(8,23,12),RGB(14,31,17)},  /* >50% */
+    {SPACE,RGB(24,15,4),RGB(26,19,6),RGB(31,25,8)},  /* >25%, <=50% */
+    {SPACE,RGB(23,6,7),RGB(26,9,9),RGB(31,13,12)}    /* <=25% */
 };
+static const palette_color_t shield_palettes[3][4]={
+    {SPACE,RGB(8,16,23),RGB(8,19,27),RGB(13,28,31)},  /* charged */
+    {SPACE,RGB(24,15,4),RGB(26,19,6),RGB(31,25,8)},  /* installed, drained */
+    {SPACE,RGB(12,13,15),RGB(17,19,22),RGB(22,24,27)} /* none installed */
+};
+static uint8_t hull_band,shield_band;
 static void gauge_bar(uint8_t x,uint16_t value,uint16_t max){
     uint8_t tiles[8],i,fill=max?(uint8_t)((uint32_t)(value>max?max:value)*64u/max):0u;
     for(i=0u;i<8u;i++){tiles[i]=fill>=8u?8u:fill;fill=fill>=8u?fill-8u:0u;}
     set_bkg_tiles(x,2u,8u,1u,tiles);
 }
 void st_cinematic_gauges(uint16_t hull,uint16_t maximum,uint16_t shield,uint16_t capacity,uint8_t init) __banked {
+    /* These bands describe actual condition, not the configurable auto
+     * stop threshold, survival odds, or the next enemy attack. */
+    uint8_t h=hull<=maximum/4u?2u:hull<=maximum/2u?1u:0u;
+    uint8_t s=!capacity?2u:!shield?1u:0u;
+    if(init || h!=hull_band){
+        set_bkg_palette(1u,1u,hull_palettes[h]);
+        hull_band=h;
+    }
+    if(init || s!=shield_band){
+        set_bkg_palette(2u,1u,shield_palettes[s]);
+        shield_band=s;
+    }
     if(init){
-        set_bkg_palette(1u,2u,gauge_palettes[0]);
         VBK_REG=VBK_ATTRIBUTES;
         set_bkg_data(0u,9u,gauge_patterns);
         VBK_REG=VBK_TILES;
