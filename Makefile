@@ -67,7 +67,8 @@ TEST_BINARIES := \
 	build/test_boss_quests \
 	build/test_scarab \
 	build/test_experiment \
-	build/test_rare_encounters
+	build/test_rare_encounters \
+	build/test_ui_input
 
 TEST_HEADERS := $(wildcard src/*.h)
 TEST_OBJDIR := build/obj
@@ -185,6 +186,9 @@ build/test_experiment: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_experiment.o
 build/test_rare_encounters: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_rare_encounters.o
 	$(CC) $(CFLAGS) $^ -o $@
 
+build/test_ui_input: $(TEST_OBJDIR)/tests/test_ui_input.o
+	$(CC) $(CFLAGS) $^ -o $@
+
 build/test_quote_refresh: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quote_refresh.o
 	$(CC) $(CFLAGS) $^ -o $@
 
@@ -205,4 +209,4 @@ test-preview-career: $(ROM) $(CAREER_REPLAY_PLANNER)
 clean:
 	rm -rf build
 
-$(ROM): src/career_ui.c src/career_ui.h
+$(ROM): src/career_ui.c src/career_ui.h src/ui_input.h

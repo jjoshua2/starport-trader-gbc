@@ -15,6 +15,9 @@
 - GBDK-2020 v4.6.0 uses a 16-bank ROM with dedicated banks for UI, game/shipyard, SRAM codec and cinematic assets. CI checks bank sizes and overlaps, the GBC header and 32 KiB cartridge SRAM configuration.
 - PyBoy exercises controller setup, markets, warps, combat, rescue, named crew, all endings, SRAM restart, sound and reduced motion. Full replays start with 1,000 credits and reach retirement, defeat and moon victory; the moon replay uses ordinary trading, buys the moon, claims Utopia and checks the permanent profile and rankings across career replacement and cold boots (#73).
 
+## Controller usability candidate
+- Context-aware directional repeat starts after 18 sampled display frames, repeats every six, then every three after 60 sampled frames. Slow redraws never generate queued repeats. Confirmation buttons and market tab toggles remain edge-triggered. Quantity SELECT toggles between the current legal maximum and one; no rules or save layout change. Host and controller regression tests are included; physical testing and measured redraw latency remain outstanding.
+
 ## Original campaign implementation
 - Original lottery: on Beginner/Easy, a new commander starting at an unreserved world can claim the fixed 1,000-credit prize once. The original checks whether the starting world has a special event; this port also reserves destinations for not-yet-ported quests. No paid wager or market RNG draw.
 - Original moon offers (four placements, 400,000-credit net-worth gate, 500,000-credit purchase), Utopia victory and ranking, three paid skill increases, three police-record erasures, three sealed-cargo offers, Japori antidote delivery (10 bays and two skill increases), and the alien artifact delivery (20,000 credits).
