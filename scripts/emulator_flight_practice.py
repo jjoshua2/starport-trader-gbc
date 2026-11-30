@@ -86,13 +86,19 @@ def check(p, before):
     press(p, "a")
     press(p, "a")
     expect(p, "PRACTICE CONTACT")
+    press(p, "down")
+    expect(p, "> Retreat")
+    press(p, "up")
+    expect(p, "> Attack")
     snap(p, "06-manual")
     press(p, "a")
-    expect(p, "AUTO PAUSED", "Round: 1")
+    expect(p, "AUTO PAUSED", "Round: 01")
     press(p, "select", settle=8)
     # Observe actual revealed rounds, not a fixed screenshot delay.
     def current():
-        return int(next(row for row in screen_lines(p) if row.startswith("Round: ")).split()[1])
+        field = screen_lines(p)[4]
+        assert field.startswith("Round: ") and len(field)==9 and field[-2:].isdigit(), field
+        return int(field[-2:])
     def next_round():
         old = current()
         for frame in range(1, 61):
@@ -120,7 +126,7 @@ def check(p, before):
     p.button_release("b")
     p.button_release("right")
     p.tick(120)
-    expect(p, "AUTO PAUSED", f"Round: {before_stop}")
+    expect(p, "AUTO PAUSED", f"Round: {before_stop:02d}")
     snap(p, "08-paused")
     press(p, "b")
     expect(p, "SAFE AT PORT", "Credits: 1035")

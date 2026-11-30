@@ -62,12 +62,16 @@ static void qty_values(void){
     gotoxy(0,9);printf("Total: %u cr",(unsigned)quantity*price);
     if(stage==SELL_QTY){gotoxy(0,10);printf("Profit: +%u cr",(unsigned)quantity*(SELL_PRICE-BUY_PRICE));}
 }
-static void auto_values(void){
-    fill_bkg_rect(0,4u,20u,1u,0u);
-    gotoxy(0,4);printf("Round: %u",(unsigned)rounds);
-    fill_bkg_rect(0,10u,20u,2u,0u);
-    gotoxy(0,10);printf("Boost: %s",flags&BOOST_SEEN?"DONE":"TRY");
-    gotoxy(0,11);printf("Release: %s",flags&RELEASE_SEEN?"DONE":"TRY");
+/* Update just two numeric tiles; never blank a visible revealed result.
+ * A fixed two-digit field also avoids leftover glyphs at 9 -> 10. */
+static void auto_round(void){
+    gotoxy(7u,4u);
+    putchar('0'+rounds/10u);
+    putchar('0'+rounds%10u);
+}
+static void auto_status(void){
+    line(10u,flags&BOOST_SEEN?"Boost: DONE":"Boost: TRY ");
+    line(11u,flags&RELEASE_SEEN?"Release: DONE":"Release: TRY ");
 }
 uint8_t st_practice_draw(void) __banked {
     uint8_t title;
@@ -188,16 +192,19 @@ uint8_t st_practice_draw(void) __banked {
         line(2u,"PRACTICE CONTACT");
         line(4u,"Pulse laser fitted");
         line(6u,"Training drone");
-        line(8u,"> Attack");
-        line(9u,"  Retreat");
+        gotoxy(0,8);printf("%c Attack",choice?' ':'>');
+        gotoxy(0,9);printf("%c Retreat",choice?'>':' ');
+        line(10u,"UP/DOWN: ACTION");
+        st_ui_color_row(8u+choice,ST_UI_INFO);
         line(11u,"A: ONE ROUND");
         line(12u,"B: RETREAT");
         line(14u,"No real damage.");
-        line(17u,"SELECT: AUTO AFTER A");
+        line(16u,"SELECT: AUTO ATTACK");
+        line(17u,"Auto enabled here.");
         return 1u;
     case AUTO_READY: case AUTO_RUN:
         line(2u,stage==AUTO_RUN?"AUTO ATTACK":"AUTO PAUSED");
-        auto_values();
+        line(4u,"Round: 00");auto_round();auto_status();
         line(6u,"HOLD RIGHT: FAST");
         line(7u,"RELEASE: MEDIUM");
         line(8u,"OTHER KEYS: STOP");
@@ -249,9 +256,11 @@ uint8_t st_practice_poll(uint8_t keys,uint8_t hit) __banked {
         if((uint8_t)((uint8_t)sys_time-started)<((keys&J_RIGHT)?ST_AUTO_FAST_FRAMES:30u))return 1u;
         if(rounds>=99u)return move_to(AUTO_READY);
         ++rounds;started=(uint8_t)sys_time;
+        limit=flags;
         if(keys&J_RIGHT)flags|=BOOST_SEEN;
         else if(flags&BOOST_SEEN)flags|=RELEASE_SEEN;
-        auto_values();
+        auto_round();
+        if(limit!=flags)auto_status();
         return 1u;
     }
     if(!hit)return 1u;
@@ -308,11 +317,14 @@ uint8_t st_practice_poll(uint8_t keys,uint8_t hit) __banked {
         if(hit&J_UP){choice=choice?choice-1u:2u;return 2u;}
         if(hit&J_DOWN){choice=(choice+1u)%3u;return 2u;}break;
     case EQUIP:if(hit&J_A)return move_to(FIT);break;
-    case FIT:if(hit&J_A){credits-=LASER_PRICE;return move_to(COMBAT);}break;
-    case COMBAT:if(hit&J_A){rounds=1u;return move_to(AUTO_READY);}break;
+    case FIT:if(hit&J_A){credits-=LASER_PRICE;choice=0u;return move_to(COMBAT);}break;
+    case COMBAT:
+        if(hit&J_A){if(choice)return move_to(SAVE);rounds=1u;return move_to(AUTO_READY);}
+        if(hit&J_SELECT){rounds=1u;started=(uint8_t)sys_time;return move_to(AUTO_RUN);}
+        if(hit&(J_UP|J_DOWN)){choice^=1u;return 2u;}break;
     case AUTO_READY:
         if(hit&J_SELECT){started=(uint8_t)sys_time;return move_to(AUTO_RUN);}
-        if(hit&J_A){if(rounds<99u)++rounds;auto_values();}break;
+        if(hit&J_A){if(rounds<99u)++rounds;auto_round();}break;
     case SAVE:if(hit&J_START)return move_to(DONE);break;
     case DONE:if(hit&J_A)return move_to(OFF);break;
     default:break;
