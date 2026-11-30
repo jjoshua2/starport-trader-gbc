@@ -185,18 +185,28 @@ static void checkpoint(void){
     uint32_t a=0,b=0,prior_seq=0,new_seq=0;
     unsigned i,latest,have_prior,valid_a,valid_b,previous,target;
     STProfileProgress progress,prior_progress,rollback_progress;
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+    STAchievementState prior_ach,restored_ach;
+#endif
     memcpy(ram_before,ram,sizeof(ram));
     have_prior=st_save_load_slots(&prior,bank);
     if(have_prior){
         require(st_save_load_scores_slots(&prior_scores,bank),"prior rankings lost");
         require(st_save_load_progress_slots(&prior_progress,bank),"prior progress lost");
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+        require(st_save_load_achievements(&prior_ach,bank),"prior achievement data lost");
+#endif
     }
     valid_a=st_save_slot_valid(bank,&a);
     valid_b=st_save_slot_valid(bank+ST_SAVE_SLOT_BYTES,&b);
     previous=valid_b && (!valid_a || (int32_t)(b-a)>0);
     if(valid_a || valid_b)prior_seq=previous?b:a;
     target=(valid_a || valid_b)?1u-previous:0u;
+ #ifdef ST_ACHIEVEMENT_SAVE_LAB
+    st_save_store_achievement_slots(bank,&g,&scores,&achievement[policy]);
+ #else
     st_save_store_profile_slots(bank,&g,&scores);
+ #endif
     require(st_save_slot_valid(bank+target*ST_SAVE_SLOT_BYTES,&new_seq) && new_seq==prior_seq+1u,
         "save silently failed to publish next record");
     if(valid_a || valid_b)
@@ -211,6 +221,10 @@ static void checkpoint(void){
     require(st_save_load_scores_slots(&loaded_scores,bank) && scores_equal(&loaded_scores,&scores),
         "SRAM changed rankings");
     require(st_save_load_progress_slots(&progress,bank),"fresh profile progress rejected");
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+    require(st_save_load_achievements(&restored_ach,bank) && st_ach_equal(&restored_ach,&achievement[policy]),"achievement round trip changed evidence");
+    achievement[policy]=restored_ach;
+#endif
     memcpy(&twin,&loaded,sizeof(twin));
     twin_scores=loaded_scores;
     ++stats.saves;
@@ -225,11 +239,17 @@ static void checkpoint(void){
         offset=stats.rollbacks%3u==0u ? latest*ST_SAVE_SLOT_BYTES :
             stats.rollbacks%3u==1u ? ST_SAVE_FIELD_OFFSET(latest,cargo) :
             ST_SAVE_PROGRESS_OFFSET(latest);
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+        if(stats.rollbacks%3u==2u)offset=ST_SAVE_ACH_OFFSET(latest);
+#endif
         bank[offset]^=1u;
         if(have_prior){
             require(st_save_load_slots(&loaded,bank) && !memcmp(&loaded,&prior,sizeof(prior)),"rollback changed prior game");
             require(st_save_load_scores_slots(&loaded_scores,bank) && scores_equal(&loaded_scores,&prior_scores),
                 "rollback changed prior rankings");
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+            require(st_save_load_achievements(&restored_ach,bank) && st_ach_equal(&restored_ach,&prior_ach),"rollback changed prior achievements");
+#endif
         }else require(!st_save_load_slots(&loaded,bank),"accepted corrupt sole save");
         bank[offset]^=1u;
         if(have_prior){
@@ -254,6 +274,9 @@ static void checkpoint(void){
                 rollback_progress.moon_victories==prior_progress.moon_victories &&
                 rollback_progress.legacy_count==prior_progress.legacy_count,
                 "interrupted commit changed career history");
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+            require(st_save_load_achievements(&restored_ach,torn) && st_ach_equal(&restored_ach,&prior_ach),"torn record changed achievements");
+#endif
             ++stats.torn_writes;
             /* Corrupt the older copy as well: latest must still restore. */
             offset=(1u-latest)*ST_SAVE_SLOT_BYTES;
@@ -318,7 +341,8 @@ static int run(unsigned op,unsigned a,unsigned b,uint32_t qty){
          if(op==BUY || op==SELL)st_ach_record(as,ST_ACH_OPEN_BUSINESS);
          if(op==SELL)st_ach_sale(as,&before,&g,(uint8_t)a);
          if(op==EQUIP)st_ach_record(as,ST_ACH_UPGRADE);
-         if(op==SHIP)st_ach_record(as,ST_ACH_SHIPWRIGHT);
+         if(op==SHIP)st_ach_ship(as,g.ship_type);
+         if(op==WARP)st_ach_depart(as,&before,(uint8_t)a);
          if(op==POD)st_ach_record(as,ST_ACH_POD);
          if(op==NEWS)st_ach_record(as,ST_ACH_NEWS);
          if(op==REPAY && before.debt && !g.debt)st_ach_record(as,ST_ACH_DEBT_FREE);
@@ -1148,6 +1172,9 @@ static void play(void){
     require(st_game_new_commander(&g,seed,(uint8_t)difficulty,initial[0],initial[1],initial[2],initial[3]),"new commander failed");
     require(g.credits==1000u,"not a genuine fresh career");
 #ifdef ST_ACHIEVEMENT_LAB
+ #ifdef ST_ACHIEVEMENT_SAVE_LAB
+    (void)st_save_load_achievements(&achievement[policy],bank);
+ #endif
     st_ach_begin(&achievement[policy]);
 #endif
     if(!st_save_load_scores_slots(&scores,bank))st_scores_clear(&scores);

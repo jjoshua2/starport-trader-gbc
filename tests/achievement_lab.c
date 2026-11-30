@@ -6,6 +6,7 @@
 #include "cargo_quests.h"
 #include "experiment.h"
 #include <string.h>
+#include <limits.h>
 
 const STAchievementInfo st_ach_catalog[ST_ACH_COUNT]={
 #define ST_ACH(id,symbol,title,requirement,active,hidden,story) [id]={title,requirement,active,hidden,story},
@@ -17,7 +18,7 @@ uint8_t st_ach_has(const uint8_t *mask,unsigned id){
 }
 static void set(uint8_t *mask,unsigned id){mask[id>>3]|=(uint8_t)(1u<<(id&7u));}
 uint8_t st_ach_record(STAchievementState *s,unsigned id){
-    if(id>=ST_ACH_COUNT || !st_ach_catalog[id].active || id==ST_ACH_ALL_DIFFICULTIES)return 0u;
+    if(id>=ST_ACH_COUNT || !st_ach_catalog[id].active || id==ST_ACH_ALL_DIFFICULTIES || id==ST_ACH_FLEET)return 0u;
     set(s->career,id);
     if(st_ach_has(s->profile,id))return 0u;
     set(s->profile,id);set(s->new_this_career,id);return 1u;
@@ -25,7 +26,20 @@ uint8_t st_ach_record(STAchievementState *s,unsigned id){
 void st_ach_begin(STAchievementState *s){
     memset(s->career,0,sizeof(s->career));
     memset(s->new_this_career,0,sizeof(s->new_this_career));
-    s->net_port_margin=0;
+    s->net_port_margin=0;s->career_models=0u;s->pirate_victories=0u;s->pending_wormhole=0u;
+}
+static void profile_award(STAchievementState *s,unsigned id){
+    if(!st_ach_has(s->profile,id)){set(s->profile,id);set(s->new_this_career,id);}
+}
+void st_ach_ship(STAchievementState *s,uint8_t ship){
+    if(ship>=ST_BUYABLE_SHIPS)return;
+    s->purchased_models|=(uint16_t)(1u<<ship);
+    s->career_models|=(uint16_t)(1u<<ship);
+    st_ach_record(s,ST_ACH_SHIPWRIGHT);
+    if(s->purchased_models==(1u<<ST_BUYABLE_SHIPS)-1u)profile_award(s,ST_ACH_FLEET);
+}
+void st_ach_depart(STAchievementState *s,const STGame *before,uint8_t destination){
+    s->pending_wormhole=st_is_wormhole_route(&before->galaxy,before->current,destination)!=0u;
 }
 const char *st_ach_title(const uint8_t *profile,unsigned id){
     if(id>=ST_ACH_COUNT || !st_ach_catalog[id].active)return 0;
@@ -42,7 +56,9 @@ void st_ach_sale(STAchievementState *s,const STGame *before,const STGame *after,
     /* Accepted port sale only; zero-cost acquired cargo also counts. */
     margin=(int64_t)(after->credits-before->credits)-
         (int64_t)(before->cost_basis[good]-after->cost_basis[good]);
-    s->net_port_margin+=margin;
+    if(margin>0 && s->net_port_margin>INT64_MAX-margin)s->net_port_margin=INT64_MAX;
+    else if(margin<0 && s->net_port_margin<INT64_MIN-margin)s->net_port_margin=INT64_MIN;
+    else s->net_port_margin+=margin;
     if(margin>0)st_ach_record(s,ST_ACH_PROFIT);
     if(s->net_port_margin>=10000)st_ach_record(s,ST_ACH_MERCHANT);
 }
@@ -57,12 +73,28 @@ void st_ach_quest(STAchievementState *s,uint8_t event){
 }
 void st_ach_encounter(STAchievementState *s,const STGame *before,const STGame *after,uint8_t outcome){
     switch(outcome){
+    case ST_ENC_OUTCOME_WON:
+        /* Actual victorious ordinary pirate outcome. Do not confuse the
+         * original aggregate kills with pirates, or infer bounty eligibility
+         * from the record AFTER the kill's +1 change. A noncriminal pirate
+         * kill pays a positive bounty before any arrival maintenance, unless
+         * credits were already at the cap. */
+        if(before->encounter.active && before->encounter.kind==ST_ENC_PIRATE &&
+           before->encounter.session.phase==ST_ENC_ACTIVE){
+            if(s->pirate_victories<UINT16_MAX)++s->pirate_victories;
+            if(s->pirate_victories>=25u)st_ach_record(s,ST_ACH_ACE);
+            if(before->encounter.session.police_record>=-5 && before->credits<ST_MAX_CREDITS)
+                st_ach_record(s,ST_ACH_FIRST_BOUNTY);
+        }
+        break;
+    case ST_ENC_OUTCOME_ARRESTED:
+    case ST_ENC_OUTCOME_DESTROYED:s->pending_wormhole=0u;break;
     case ST_ENC_OUTCOME_ESCAPED:
         if(before->encounter.session.hostile && !before->encounter.session.opponent_fleeing &&
            after->hull && !after->game_over && (uint32_t)after->hull*100u<=
             (uint32_t)st_game_hull_max(after)*15u)st_ach_record(s,ST_ACH_CLOSE_CALL);
         break;
-    case ST_ENC_OUTCOME_RESCUED:st_ach_record(s,ST_ACH_SECOND_CHANCE);break;
+    case ST_ENC_OUTCOME_RESCUED:s->pending_wormhole=0u;st_ach_record(s,ST_ACH_SECOND_CHANCE);break;
     case ST_ENC_OUTCOME_BOARDED:st_ach_record(s,ST_ACH_BOARD);break;
     case ST_ENC_OUTCOME_TRAINED:st_ach_record(s,ST_ACH_CAPTAIN_TRAINING);break;
     case ST_ENC_OUTCOME_TONIC_GOOD:st_ach_record(s,ST_ACH_GOOD_TONIC);break;
@@ -101,6 +133,7 @@ void st_ach_observe(STAchievementState *s,const STGame *g){
     if(g->cargo_quests.notice==ST_CARGO_NOTICE_OG)st_ach_record(s,ST_ACH_OG);
     if(!g->encounter.active && !g->encounter.arrival_pending &&
        (g->game_over==0u || g->game_over==ST_CAREER_CHARTERED || g->game_over==ST_CAREER_RETIRED)){
+        if(s->pending_wormhole){st_ach_record(s,ST_ACH_WORMHOLE);s->pending_wormhole=0u;}
         /* visited is marked before arrival; never award in-flight. */
         for(i=0;i<ST_SYSTEMS;i++)if(st_game_visited(g,(uint8_t)i))++worlds;
         if(worlds>=2u)st_ach_record(s,ST_ACH_FIRST_FLIGHT);
@@ -112,23 +145,22 @@ void st_ach_observe(STAchievementState *s,const STGame *g){
         if(fully_equipped(g))st_ach_record(s,ST_ACH_WELL_EQUIPPED);
     }
     if(g->game_over==ST_CAREER_CHARTERED && g->campaign.moon_bought &&
-       g->difficulty<ST_DIFFICULTIES){
+       g->current==ST_EVENT_UTOPIA && g->difficulty<ST_DIFFICULTIES){
+        if(!(s->career_models & ~3u))st_ach_record(s,ST_ACH_LOW_COST_MOON);
         st_ach_record(s,ST_ACH_FIRST_MOON);
         /* This host executable runs classic rules only. Future mode
          * metadata must distinguish unmodified victories from challenges. */
         st_ach_record(s,ST_ACH_MOON_BEGINNER+g->difficulty);
         for(i=ST_ACH_MOON_BEGINNER;i<=ST_ACH_MOON_IMPOSSIBLE;i++)
             if(!st_ach_has(s->profile,i))return;
-        if(!st_ach_has(s->profile,ST_ACH_ALL_DIFFICULTIES)){
-            set(s->profile,ST_ACH_ALL_DIFFICULTIES);
-            set(s->new_this_career,ST_ACH_ALL_DIFFICULTIES);
-        }
+        profile_award(s,ST_ACH_ALL_DIFFICULTIES);
     }
 }
 void st_ach_story(const STAchievementState *s,const STGame *g,STAchievementStory *out){
     unsigned i;
     memset(out,0,sizeof(*out));
-    if(g->game_over!=ST_CAREER_CHARTERED && g->game_over!=ST_CAREER_DEFEAT)return;
+    if(g->game_over!=ST_CAREER_DEFEAT && !(g->game_over==ST_CAREER_CHARTERED &&
+        g->campaign.moon_bought && g->current==ST_EVENT_UTOPIA))return;
     if(!st_career_copy_name(out->name,g->commander_name))return;
     out->ending=g->game_over;
     for(i=0;i<ST_ACH_COUNT;i++){
@@ -137,4 +169,72 @@ void st_ach_story(const STAchievementState *s,const STGame *g,STAchievementStory
             if(st_ach_has(s->new_this_career,i))set(out->new_facts,i);
         }
     }
+}
+
+uint8_t st_ach_state_valid(const STAchievementState *s){
+    unsigned i;
+    if(s->pending_wormhole>1u ||
+       (s->purchased_models & ~((1u<<ST_BUYABLE_SHIPS)-1u)) ||
+       (s->career_models & ~s->purchased_models))return 0u;
+    for(i=0u;i<ST_ACH_MASK_BYTES*8u;i++){
+        unsigned bit=1u<<(i&7u);
+        uint8_t p=s->profile[i>>3]&bit,c=s->career[i>>3]&bit,n=s->new_this_career[i>>3]&bit;
+        if(!(p || c || n))continue;
+        if(i>=ST_ACH_COUNT || !st_ach_catalog[i].active || !p)return 0u;
+        if(i==ST_ACH_ALL_DIFFICULTIES || i==ST_ACH_FLEET){if(c)return 0u;}
+        else if(n && !c)return 0u;
+    }
+    return 1u;
+}
+uint8_t st_ach_equal(const STAchievementState *a,const STAchievementState *b){
+    return !memcmp(a->profile,b->profile,ST_ACH_MASK_BYTES) &&
+           !memcmp(a->career,b->career,ST_ACH_MASK_BYTES) &&
+           !memcmp(a->new_this_career,b->new_this_career,ST_ACH_MASK_BYTES) &&
+           a->net_port_margin==b->net_port_margin && a->purchased_models==b->purchased_models &&
+           a->career_models==b->career_models && a->pirate_victories==b->pirate_victories &&
+           a->pending_wormhole==b->pending_wormhole;
+}
+void st_ach_encode(volatile uint8_t *dst,const STAchievementState *s){
+    unsigned i;
+    uint64_t margin=(uint64_t)s->net_port_margin;
+    for(i=0u;i<ST_ACH_MASK_BYTES;i++){
+        dst[i]=s->profile[i];dst[ST_ACH_MASK_BYTES+i]=s->career[i];
+        dst[2u*ST_ACH_MASK_BYTES+i]=s->new_this_career[i];
+    }
+    dst+=3u*ST_ACH_MASK_BYTES;
+    for(i=0u;i<8u;i++)dst[i]=(uint8_t)(margin>>(i*8u));
+    dst[8]=(uint8_t)s->purchased_models;dst[9]=(uint8_t)(s->purchased_models>>8);
+    dst[10]=(uint8_t)s->career_models;dst[11]=(uint8_t)(s->career_models>>8);
+    dst[12]=(uint8_t)s->pirate_victories;dst[13]=(uint8_t)(s->pirate_victories>>8);
+    dst[14]=s->pending_wormhole;
+}
+uint8_t st_ach_decode(STAchievementState *s,const volatile uint8_t *src){
+    uint64_t margin=0u;
+    unsigned i;
+    memset(s,0,sizeof(*s));
+    for(i=0u;i<ST_ACH_MASK_BYTES;i++){
+        s->profile[i]=src[i];s->career[i]=src[ST_ACH_MASK_BYTES+i];
+        s->new_this_career[i]=src[2u*ST_ACH_MASK_BYTES+i];
+    }
+    src+=3u*ST_ACH_MASK_BYTES;
+    for(i=0u;i<8u;i++)margin|=(uint64_t)src[i]<<(i*8u);
+    s->net_port_margin=margin<=INT64_MAX?(int64_t)margin:-1-(int64_t)(UINT64_MAX-margin);
+    s->purchased_models=(uint16_t)(src[8]|((uint16_t)src[9]<<8));
+    s->career_models=(uint16_t)(src[10]|((uint16_t)src[11]<<8));
+    s->pirate_victories=(uint16_t)(src[12]|((uint16_t)src[13]<<8));
+    s->pending_wormhole=src[14];
+    if(!st_ach_state_valid(s)){memset(s,0,sizeof(*s));return 0u;}
+    return 1u;
+}
+uint8_t st_ach_story_valid(const STAchievementStory *story){
+    unsigned i;
+    if(!st_career_name_valid(story->name) ||
+       (story->ending!=ST_CAREER_CHARTERED && story->ending!=ST_CAREER_DEFEAT))return 0u;
+    for(i=0u;i<ST_ACH_MASK_BYTES*8u;i++){
+        unsigned bit=1u<<(i&7u);
+        uint8_t f=story->facts[i>>3]&bit,n=story->new_facts[i>>3]&bit;
+        if(!(f || n))continue;
+        if(!f || i>=ST_ACH_COUNT || !st_ach_catalog[i].active || !st_ach_catalog[i].story)return 0u;
+    }
+    return 1u;
 }

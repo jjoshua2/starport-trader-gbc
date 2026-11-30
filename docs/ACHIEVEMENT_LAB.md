@@ -3,7 +3,7 @@
 Host-only experiment. No changes to v1 gameplay, save bytes, SRAM ownership,
 career IDs, ROM menus or NG+ unlock rules. The 64 proposed IDs in
 tests/achievement_catalog.def are stable within this experiment, not a
-released compatibility contract. 43 have prototype criteria; 21
+released compatibility contract. 48 have prototype criteria; 16
 are pending and cannot be awarded. Titles fit 20 columns. Hidden titles
 and descriptions are revealed only after earning the achievement.
 
@@ -23,7 +23,7 @@ Use actual successful commands for trade, repayment, equipment, newspaper,
 and encounter outcomes. A purchased moon is not a completed victory. Only
 the classic observer binary can award base-difficulty clears. Modifier
 and tutorial criteria require future production evidence and remain pending.
-Wormhole completion and bounty payment need more precise event hooks.
+Wormhole completion waits for surviving arrival; pirate bounty and pirate kills use the accepted ordinary pirate victory outcome and pre-kill eligibility. Fleet mastery uses actual purchased models, not the starting Gnat.
 
 Build: make -j4 build/test_achievement_lab build/test_playthrough-achievements
 Run: build/test_playthrough-achievements --competitive --seed 96000 --seeds 50 --max-voyages 600 --max-days 1000 --max-commands 60000 --save-every 0 --corrupt-every 0 > observed.jsonl
@@ -42,3 +42,36 @@ persistence and migration, add production event hooks, browser/toasts,
 tutorial and challenge completion, then optional achievement-driven legacy
 stories. Preserve the four player banks and both save copies. #168 measured
 2958 bytes per record and 1137 bytes of expansion headroom per copy.
+
+## Private CRC persistence experiment
+
+A second host executable uses an explicitly non-cartridge format marker
+0xA117 and appends 223 bytes to each CRC-covered record: 63 bytes of
+explicit little-endian achievement state (three 16-byte masks, signed
+64-bit port margin, two purchased-model masks, pirate count, pending
+wormhole flag), plus 160 bytes for five pairs of story/new-story masks.
+The archive uses the existing corresponding captain names and rotates
+with the existing five-entry legacy history. There is no new captain ID.
+The real schema-17 cartridge and default host codec retain their existing
+layout; the private test format is deliberately not a v1 migration.
+
+The experiment serializes achievements with the same record CRC and
+commit magic as the game, rankings and progress. An invalid proposed
+achievement state cannot publish a new record. The decoder rejects
+pending/unknown flags and inconsistent mask subsets; read state only
+after successful game recovery. Test both CRC copies, cancelled commits,
+corruption in the achievement bytes, replay of final results, profile
+isolation, signed margin, bounded history rotation and repeated feats.
+One thousand full careers must produce identical in-memory versus
+persisted achievement telemetry, plus 100 careers with repeated
+checkpoints and simulated interrupted writes. These runs use the same
+rules and seed pairs, not extra independent samples. The proposed
+223-byte addition fits the measured 1,137-byte per-copy headroom, but
+actual SDCC encoding, migration and UI remain future work.
+
+New criteria: Fleet Collector (all ten actual ship purchases across the
+profile), Through the Gate (completed wormhole, not rescued/arrested/lost),
+First Bounty, Ace (25 ordinary pirate victories, not aggregate kills),
+and Small Ship Big Dream (moon win without ever buying beyond Flea/Gnat).
+The achievement catalog is still provisional; do not treat these
+thresholds or the private layout as final production commitments.

@@ -45,6 +45,7 @@ TEST_BINARIES := \
 	build/test_commander \
 	build/test_captain_names \
 	build/test_achievement_lab \
+	build/test_achievement_save \
 	build/test_map_projection \
 	build/test_live_encounter \
 	build/test_bank_integration \
@@ -257,6 +258,15 @@ build/test_playthrough-achievements: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_LAB $(filter %.c,$^) -o $@
 # Isolated host-only lab; never share objects with the ordinary test or ROM.
+# Private expanded codec; neither target can be linked into the ROM.
+build/test_achievement_save: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_achievement_save.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
+
+build/test_playthrough-achievements-persist: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_playthrough.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_LAB -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
+
 build/test_playthrough-lab: $(PROFILE_SOURCES) tests/test_playthrough.c tests/challenge_lab.c $(TEST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_CHALLENGE_LAB $(filter %.c,$^) -o $@

@@ -1036,6 +1036,11 @@ static uint8_t load_record(STGame *g,const volatile uint8_t *slot){
             g->gadget[i]<-1 || g->gadget[i]>=(int)ST_GADGETS)return 0;
      }
     }
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+    {STAchievementState decoded;
+     if(!st_ach_decode(&decoded,slot+ST_SAVE_ACH_OFFSET(0u)))return 0u;
+    }
+#endif
     /* Defensive normalization: never restore fuel beyond installed tanks. */
     tanks=st_game_fuel_tanks(g);
     if(g->fuel>tanks)g->fuel=tanks;
@@ -1213,14 +1218,71 @@ static void write_scores(volatile uint8_t *dst,const STHighScores *scores){
         dst+=ST_SAVE_SCORE_ENTRY_BYTES;
     }
 }
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+uint8_t st_save_load_achievements(STAchievementState *out,const volatile uint8_t *ram){
+    uint8_t index=newest_slot(ram,0);
+    memset(out,0,sizeof(*out));
+    return index!=ST_SAVE_NO_SLOT && st_ach_decode(out,ram+ST_SAVE_ACH_OFFSET(index));
+}
+uint8_t st_save_load_achievement_story(STAchievementStory *out,const volatile uint8_t *ram,uint8_t position){
+    STLegacyEntry entry;
+    uint8_t index=newest_slot(ram,0),i;
+    const volatile uint8_t *src;
+    memset(out,0,sizeof(*out));
+    if(index==ST_SAVE_NO_SLOT || !st_save_load_legacy_entry(&entry,ram,position))return 0u;
+    src=ram+ST_SAVE_ACH_OFFSET(index)+ST_ACH_STATE_BYTES+(uint16_t)position*2u*ST_ACH_MASK_BYTES;
+    strcpy(out->name,entry.name);
+    out->ending=entry.ending==ST_SCORE_MOON?ST_CAREER_CHARTERED:ST_CAREER_DEFEAT;
+    for(i=0u;i<ST_ACH_MASK_BYTES;i++){
+        out->facts[i]=src[i];out->new_facts[i]=src[ST_ACH_MASK_BYTES+i];
+    }
+    if(!st_ach_story_valid(out)){memset(out,0,sizeof(*out));return 0u;}
+    return 1u;
+}
+static void write_achievement(volatile uint8_t *ram,uint8_t next,uint8_t previous,const STGame *g,
+                              const STAchievementState *achievement){
+    volatile uint8_t *dst=ram+ST_SAVE_ACH_OFFSET(next);
+    volatile uint8_t *history=dst+ST_ACH_STATE_BYTES;
+    uint16_t i;
+    uint8_t prior_ending=0u;
+    st_ach_encode(dst,achievement);
+    if(previous!=ST_SAVE_NO_SLOT){
+        const volatile uint8_t *src=ram+ST_SAVE_ACH_OFFSET(previous)+ST_ACH_STATE_BYTES;
+        for(i=0u;i<ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES;i++)history[i]=src[i];
+        prior_ending=completed_ending(ram[ST_SAVE_FIELD_OFFSET(previous,game_over)]);
+    }else{
+        for(i=0u;i<ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES;i++)history[i]=0u;
+    }
+    /* Rotate exactly when write_progress archives a captain, never on a
+     * repeated result save or retirement. Names remain in the existing
+     * parallel legacy entry, so no new identifier or duplicated name. */
+    if(!prior_ending && (g->game_over==ST_CAREER_DEFEAT ||
+        (g->game_over==ST_CAREER_CHARTERED && g->campaign.moon_bought && g->current==ST_EVENT_UTOPIA))){
+        STAchievementStory story;
+        st_ach_story(achievement,g,&story);
+        for(i=ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES;i>2u*ST_ACH_MASK_BYTES;i--)
+            history[i-1u]=history[i-1u-2u*ST_ACH_MASK_BYTES];
+        for(i=0u;i<ST_ACH_MASK_BYTES;i++){
+            history[i]=story.facts[i];history[ST_ACH_MASK_BYTES+i]=story.new_facts[i];
+        }
+    }
+}
+void st_save_store_achievement_slots(volatile uint8_t *ram,const STGame *g,
+                                    const STHighScores *scores,const STAchievementState *achievement){
+#else
 void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
                                  const STHighScores *scores) ST_SAVE_BANKED {
+#endif
     uint32_t last=0;
     uint8_t previous=newest_slot(ram,&last);
     uint8_t next=previous==0u?1u:0u;
     volatile uint8_t *slot=ram+next*ST_SAVE_SLOT_BYTES;
     volatile uint8_t *trailer=ram+ST_SAVE_SCORE_OFFSET(next);
     uint16_t i;
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+    /* Refuse bad evidence before invalidating even the older copy. */
+    if(!achievement || !st_ach_state_valid(achievement))return;
+#endif
     /* Publish the entire game, rankings and permanent progress with one commit marker. */
     for(i=0;i<4u;i++)slot[i]=0;
     if(!write_game(slot+ST_SAVE_HEADER_BYTES,g))return;
@@ -1232,12 +1294,17 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
         for(i=0;i<ST_SAVE_SCORE_BYTES;i++)trailer[i]=0;
     }
     write_progress(ram,next,previous,g);
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+    write_achievement(ram,next,previous,g,achievement);
+#endif
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_PAYLOAD_BYTES);
     write32(slot,8u,last+1u);
     write16(slot,12u,slot_checksum(slot));
     slot[0]='S';slot[1]='T';slot[2]='G';slot[3]='1';
 }
+#ifndef ST_ACHIEVEMENT_SAVE_LAB
 void st_save_store_slots(volatile uint8_t *ram,const STGame *g) ST_SAVE_BANKED {
     st_save_store_profile_slots(ram,g,0);
 }
+#endif
