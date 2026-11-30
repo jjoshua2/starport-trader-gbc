@@ -24,6 +24,7 @@
 #include "sram_gb.h"
 #include "galaxy_render.h"
 #include "trade_render.h"
+#include "trade_dialog_ui.h"
 #include "trade_screen.h"
 #include "map_projection.h"
 #include "port_ui.h"
@@ -42,7 +43,7 @@ static STHighScores scores;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1;
 static STUIInput ui_input;
 static uint8_t jump_mode,average_difference;
-static uint8_t dumping; /* 0 ordinary trade, 1 port dump, 2 wreck jettison */
+static uint8_t dumping; /* 0 market, 1 dump, 2 jettison, 3 plunder, 4 orbit buy, 5 orbit sell */
 static uint32_t ticks=1UL;
 static uint8_t setup_difficulty=2u,setup_selection=0u;
 static uint8_t setup_skills[4]={5u,5u,5u,5u};
@@ -150,19 +151,15 @@ static void print_balance(int32_t amount){
 static uint8_t max_trade_quantity(void){
     uint16_t n;
     if(!dumping)return st_trade_screen_max_quantity(&game,good,tab_sell);
-    n=dumping==1u ? st_game_dump_limit(&game,good) : dumping==3u ? st_game_encounter_plunder_limit(&game,enc_good) : game.cargo[enc_good];
+    n=dumping==1u ? st_game_dump_limit(&game,good) : dumping==3u ? st_game_encounter_plunder_limit(&game,enc_good) :
+        dumping>=4u ? st_game_encounter_trade_limit(&game,dumping==4u?ST_ENC_ACTION_BUY:ST_ENC_ACTION_SELL,enc_good) : game.cargo[enc_good];
     return (uint8_t)(n>75u?75u:n);
 }
 static uint16_t trade_price(void){
     uint8_t selected=dumping>=2u?enc_good:good;
     return dumping==1u ? 5u*(game.difficulty+1u) :
+           dumping>=4u ? st_game_encounter_quote(&game,dumping==4u?ST_ENC_ACTION_BUY:ST_ENC_ACTION_SELL,selected) :
            dumping>=2u ? 0u : tab_sell?game.sell_price[selected]:game.buy_price[selected];
-}
-/* A proposed quantity is UI-only: keep the static artwork and quoted fields. */
-static void draw_trade_values(uint8_t limit,uint8_t clear){
-    if(clear)fill_bkg_rect(0,10,20,2,0u);
-    gotoxy(0,10);printf("Quantity: %u / %u",(unsigned)quantity,(unsigned)limit);
-    gotoxy(0,11);printf("Total: ");print_credits((uint32_t)quantity*trade_price());
 }
 static void header(void){
     gotoxy(0,0);printf("STARPORT TRADER");
@@ -332,22 +329,7 @@ static void draw(void){
         gotoxy(0,16);printf("%s",price ? "A: Quantity" : "No local quote");
         gotoxy(0,17);printf("B: Back");
     }else if(page==PAGE_TRADE){
-        uint8_t selected=dumping>=2u?enc_good:good;
-        uint8_t maxq=max_trade_quantity();
-        uint16_t price=trade_price();
-        gotoxy(0,3);printf("%s: %s",dumping==1u?"Dump":dumping==2u?"Jettison":dumping==3u?"Take":tab_sell?"Sell":"Buy",st_goods[selected].name);
-        gotoxy(0,5);printf("Price: %u",(unsigned)price);
-        st_draw_trade_icon(selected);
-        gotoxy(0,6);printf("Owned: %u",(unsigned)game.cargo[selected]);
-        gotoxy(0,7);if(dumping==2u)printf("Risk: police record");
-        else printf("Available: %u",(unsigned)(dumping==3u?game.encounter.session.opponent.cargo[selected]:game.galaxy.systems[game.current].stock[selected]));
-        gotoxy(0,8);printf("Free bays: %u",(unsigned)(st_game_cargo_bays(&game)-st_game_hold(&game)));
-        if(!dumping && !tab_sell && game.leave_empty){gotoxy(0,9);printf("Leave empty: %u",(unsigned)game.leave_empty);}
-        draw_trade_values(maxq,0u);
-        gotoxy(0,14);printf("UP/DN +/-1");
-        gotoxy(0,15);printf("LEFT/RIGHT +/-5");
-        gotoxy(0,16);printf("SEL: Max / 1");
-        gotoxy(0,17);printf("A: OK  B: Cancel");
+        st_draw_trade_dialog(&game,dumping>=2u?enc_good:good,dumping,tab_sell,quantity,max_trade_quantity(),trade_price());
     }else if(page==PAGE_MAP){
         st_draw_galaxy_map_mode(&game,target,jump_mode);
     }else if(page==PAGE_WARP){
@@ -637,7 +619,7 @@ static void press(uint8_t key){
         if(key & J_DOWN)enc_choice=(uint8_t)((enc_choice+1u)%count);
         if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT))enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         act=actions[enc_choice];
-        if((act==ST_ENC_ACTION_BUY || act==ST_ENC_ACTION_SELL || act==ST_ENC_ACTION_JETTISON || act==ST_ENC_ACTION_PLUNDER) && (key & (J_LEFT|J_RIGHT)))
+        if((act==ST_ENC_ACTION_JETTISON || act==ST_ENC_ACTION_PLUNDER) && (key & (J_LEFT|J_RIGHT)))
             (void)st_game_encounter_select_good(&game,act,(key & J_RIGHT)!=0u,1u,&enc_good);
         if(key & (J_A|J_B|J_SELECT)){
             if(enc_confirm){
@@ -658,7 +640,8 @@ static void press(uint8_t key){
                 draw();return;
             }
             if(act==ST_ENC_ACTION_BUY || act==ST_ENC_ACTION_SELL){
-                enc_feedback=st_game_encounter_trade(&game,act,enc_good);
+                dumping=act==ST_ENC_ACTION_BUY?4u:5u;quantity=max_trade_quantity()?1u:0u;page=PAGE_TRADE;
+                draw();return;
             }else{
                 enc_feedback=st_game_encounter_action(&game,act);
                 if(enc_feedback!=ST_ENC_OUTCOME_INVALID)enc_choice=0u;
@@ -805,6 +788,20 @@ static void press(uint8_t key){
         limit=max_trade_quantity();
         quantity=st_ui_quantity(quantity,limit,0);
         if(key & (J_B|J_A)){
+           if(dumping>=4u){
+               if((key & J_A) && !(key & J_B) && limit && quantity)
+                   enc_feedback=st_game_encounter_trade_amount(&game,dumping==4u?ST_ENC_ACTION_BUY:ST_ENC_ACTION_SELL,enc_good,quantity);
+               else enc_feedback=st_game_encounter_action(&game,ST_ENC_ACTION_IGNORE);
+               dumping=0u;enc_choice=0u;
+               if(game.game_over){
+                   (void)st_career_finish(&game,&scores,ST_CAREER_DEFEAT);
+                   st_sram_save_profile(&game,&scores);saved_game_status=ST_SAVE_RESULT;page=PAGE_ENDING;
+               }else{
+                   st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
+                   page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
+               }
+               draw();return;
+           }
            if((key & J_A) && !(key & J_B) && limit && quantity>0){
               if(dumping==1u)st_game_dump(&game,good,quantity);
               else if(dumping==2u)enc_feedback=st_game_encounter_jettison(&game,enc_good,quantity);
@@ -822,7 +819,7 @@ static void press(uint8_t key){
             if(key & J_LEFT)quantity=st_ui_quantity(quantity,limit,-5);
         }
         if(page==PAGE_TRADE){
-            if(previous!=quantity)draw_trade_values(limit,1u);
+            if(previous!=quantity)st_draw_trade_values(quantity,limit,1u,trade_price());
             return;
         }
     }else if(page==PAGE_MAP){
