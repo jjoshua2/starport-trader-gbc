@@ -280,6 +280,12 @@ static void test_smart_maintenance(void){
     game.buy_price[ST_GOOD_FURS]=30u;game.galaxy.systems[0].stock[ST_GOOD_FURS]=20u;
     game.credits=230u;st_game_auto_service_quote(&game,&q);
     assert(q.fuel==5u && !q.hull); /* 2*20 + 6*30 = 220 reserve. */
+    game=clean;game.galaxy.systems[0].stock[ST_GOOD_WATER]=0u;
+    game.credits=170u;st_game_auto_service_quote(&game,&q);
+    assert(q.fuel==5u && !q.hull); /* Empty market retains next-port capital. */
+    game=clean;game.services.insurance=game.services.escape_pod=1u;
+    game.credits=230u;st_game_auto_service(&game);
+    assert(game.fuel>=5u && game.credits>=160u+st_game_next_service_cost(&game));
 }
 static void test_service_tips(void){
     uint8_t i;

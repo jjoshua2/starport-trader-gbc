@@ -91,7 +91,10 @@ static uint32_t cargo_reserve(const STGame *g){
         reserve+=(uint32_t)n*best;
         left-=(uint8_t)n;
     }
-    return reserve;
+    /* Sparse/empty ports still need next-port working capital. The
+     * fallback is a provisional 20 credits for each unfilled reserve bay,
+     * not a quote, a prediction, or a promise of a profitable commodity. */
+    return reserve+(uint32_t)left*20u;
 }
 /* Cheapest reachable exit using the existing truncated Euclidean range,
  * installed tank and directed wormhole fee. No destination is selected or
