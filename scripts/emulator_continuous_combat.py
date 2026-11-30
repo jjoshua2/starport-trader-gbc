@@ -8,7 +8,9 @@ import sys
 from emulator_encounter_actions import boot, press, screen_lines
 
 def rounds(p):
-    return int(screen_lines(p)[9].split(":")[1])
+    rows = screen_lines(p)
+    assert rows[9].startswith("Battle round: "), rows
+    return int(rows[9].split(":")[1])
 
 def wait_for(p, predicate, budget=180):
     for _ in range(budget):
@@ -25,6 +27,7 @@ def check(rom, planner, mode, button, label):
             subprocess.check_output([str(planner.resolve()), "--continuous-" + mode]))
         p = boot(local)
         try:
+            assert "A: CONTINUE" in screen_lines(p), screen_lines(p)
             press(p, "a", 1200)
             assert rounds(p) == 0
             p.button_press(button)

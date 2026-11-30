@@ -48,7 +48,7 @@ static int moon_fixture(STGame *game){
 static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES]) {
     STGame game;
     STHighScores scores;
-    if (!st_game_new(&game, 83837UL, 2u)) {
+    if (!st_game_new(&game, 83837UL, !strncmp(type,"--continuous-",13u)?4u:2u)) {
         fputs("Could not create fixture career\n", stderr);
         return 1;
     }
@@ -323,7 +323,6 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         uint8_t low=(uint8_t)(!strcmp(type,"--continuous-low-hull"));
         unsigned seed;
         game.preferences|=ST_PREF_CONTINUOUS;
-        game.difficulty=4u;
         game.encounter.active=1u;game.encounter.kind=ST_ENC_PIRATE;
         s->hostile=1u;s->difficulty=game.difficulty;
         s->opponent.kind=ST_ENC_PIRATE;s->opponent.ship.ship_type=8u;
@@ -398,6 +397,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
     }
     memset(sram, 0, ST_SAVE_RAM_BANK_BYTES);
     st_save_store_profile_slots(sram, &game, &scores);
+    if(!strncmp(type,"--continuous-",13u)){
+        STGame restored;
+        if(!st_save_load_slots(&restored,sram)){
+            fputs("Continuous combat fixture failed production decoder\\n",stderr);return 1;
+        }
+    }
     /* Fixtures populate career 1 and emit a full cartridge image.
      * The planner's input remains a single bank from the live emulator. */
     if(fwrite(sram,1,ST_SAVE_RAM_BANK_BYTES,stdout)!=ST_SAVE_RAM_BANK_BYTES)return 1;
