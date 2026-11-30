@@ -7,6 +7,8 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "bank_ui.h"
+#include "bank_rules.h"
+#include "ui_colors.h"
 #include "recovery.h"
 #include "ui_input.h"
 
@@ -19,6 +21,8 @@ static void amount(uint32_t value){
 static void balances(const STGame *g){
     gotoxy(0,5);printf("Credits: ");amount(g->credits);
     gotoxy(0,6);printf("Debt: ");amount(g->debt);
+    st_ui_color_row(5u,ST_UI_INFO);
+    st_ui_color_row(6u,g->debt>=ST_BANK_DEBT_WARNING?ST_UI_DANGER:g->debt?ST_UI_CAUTION:ST_UI_GOOD);
 }
 uint8_t st_bank_edit_open(const STGame *g,STBankAmount *edit,uint8_t repay) ST_GAME_BANKED {
     uint32_t cash=repay?g->credits:ST_MAX_CREDITS-g->credits;
@@ -48,6 +52,7 @@ uint8_t st_bank_edit_commit(STGame *g,const STBankAmount *edit) ST_GAME_BANKED {
     return changed?(edit->repay?2u:1u):0u;
 }
 void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
+    st_ui_colors_begin(0u);
     gotoxy(0,3);printf("GALACTIC BANK");
     balances(g);
     gotoxy(0,8);printf("Loan available:");
@@ -63,8 +68,12 @@ void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     gotoxy(0,15);printf("SELECT: PAY 500");
     gotoxy(0,16);printf("B: BACK");
     gotoxy(0,17);printf("START: SAVE");
+    st_ui_color_row(3u,ST_UI_HEADING);
+    st_ui_color_row(9u,ST_UI_INFO);
+    if(feedback)st_ui_color_row(12u,feedback==3u?ST_UI_DANGER:ST_UI_GOOD);
 }
 void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKED {
+    st_ui_colors_begin(0u);
     gotoxy(0,3);printf(edit->repay?"REPAY DEBT":"BORROW CREDITS");
     balances(g);
     gotoxy(0,8);printf("Maximum: ");amount(edit->limit);
@@ -74,10 +83,15 @@ void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKE
     gotoxy(0,15);printf("L/R: STEP SIZE");
     gotoxy(0,16);printf("SEL: MAX / ZERO");
     gotoxy(0,17);printf("A: OK  B: CANCEL");
+    st_ui_color_row(3u,ST_UI_HEADING);
+    st_ui_color_row(8u,ST_UI_INFO);
+    st_ui_color_row(10u,ST_UI_INFO);
+    st_ui_color_row(12u,ST_UI_INFO);
 }
 
 /* Keep insurance display with the other infrequent bank screens. */
 void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
+    st_ui_colors_begin(0u);
     gotoxy(0,3);printf("SHIP COVERAGE");
     gotoxy(0,5);printf("Escape pod: %s",g->services.escape_pod ? "READY" : "NONE");
     gotoxy(0,6);printf("Policy: %s",g->services.insurance ? "ACTIVE" : "OFF");
@@ -104,4 +118,10 @@ void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     if(!g->services.escape_pod)printf("A: INSTALL POD");
     else printf("A: %s POLICY",g->services.insurance ? "CANCEL" : "ENABLE");
     gotoxy(0,17);printf("B: BANK");
+    st_ui_color_row(3u,ST_UI_HEADING);
+    st_ui_color_row(5u,g->services.escape_pod?ST_UI_GOOD:ST_UI_CAUTION);
+    st_ui_color_row(6u,g->services.insurance?ST_UI_GOOD:ST_UI_CAUTION);
+    st_ui_color_row(12u,ST_UI_INFO);
+    if(feedback==ST_TRADE_NO_FUNDS || feedback==ST_TRADE_UNAVAILABLE)
+        st_ui_color_row(13u,ST_UI_DANGER);
 }
