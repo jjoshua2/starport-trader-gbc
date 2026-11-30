@@ -331,11 +331,14 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
     } else if (!strcmp(type, "--continuous-attack") || !strcmp(type, "--continuous-flee") ||
                !strcmp(type, "--continuous-low-hull") ||
                !strcmp(type,"--continuous-fast") || !strcmp(type,"--continuous-slow") ||
-               !strcmp(type,"--continuous-expected")) {
+               !strcmp(type,"--continuous-expected") ||
+               !strcmp(type,"--continuous-shield-stop") || !strcmp(type,"--continuous-heavy-stop")) {
         STGame trial;
         STEncounterSession *s=&game.encounter.session;
         uint8_t act=!strcmp(type,"--continuous-flee")?ST_ENC_ACTION_FLEE:ST_ENC_ACTION_ATTACK;
         uint8_t low=(uint8_t)(!strcmp(type,"--continuous-low-hull"));
+        uint8_t safety=!strcmp(type,"--continuous-shield-stop")?ST_AUTO_PAUSE_SHIELD:
+                       !strcmp(type,"--continuous-heavy-stop")?ST_AUTO_PAUSE_HEAVY:0u;
         unsigned seed;
         game.preferences|=ST_PREF_CONTINUOUS;
         if(!strcmp(type,"--continuous-fast"))game.preferences|=ST_PREF_SPEED_FAST;
@@ -351,6 +354,14 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         memset(s->opponent.ship.shield,-1,sizeof(s->opponent.ship.shield));
         memset(s->opponent.gadget,-1,sizeof(s->opponent.gadget));
         s->opponent.ship.shield[0]=2;s->opponent.ship.shield_strength[0]=350u;
+        if(safety){
+            s->opponent.ship.fighter=7u;
+            s->opponent.ship.weapon[0]=safety==ST_AUTO_PAUSE_HEAVY?2:0;
+            if(safety==ST_AUTO_PAUSE_SHIELD){
+                /* A legal one-shield Firefly with a nearly drained shield. */
+                game.ship_type=2u;game.shield[0]=0;game.shield_strength[0]=4u;
+            }
+        }
         s->player.ship_type=game.ship_type;
         s->player.ship_size=st_shiptypes[game.ship_type].size;
         s->player.max_hull=st_game_hull_max(&game);
@@ -359,11 +370,23 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         s->player.pilot=1u;s->player.fighter=5u;s->player.engineer=1u;
         memcpy(s->player.weapon,game.weapon,sizeof(game.weapon));
         memcpy(s->player.shield,game.shield,sizeof(game.shield));
+        memcpy(s->player.shield_strength,game.shield_strength,sizeof(game.shield_strength));
         /* Find an actual RNG state where at least six requested actions
          * remain in the same contact. No mocked combat outcome or ROM hook. */
         for(seed=1u;seed<10000u;seed++){
             uint8_t j;
             game.galaxy.rng_state=seed;trial=game;
+            if(safety){
+                uint16_t hull=trial.hull,shield=st_game_shield_total(&trial,0u);
+                if(st_game_encounter_action(&trial,act)!=ST_ENC_OUTCOME_STILL_FIGHTING ||
+                   !st_game_encounter_can_repeat(&trial,act) ||
+                   st_game_auto_pause(&trial,hull,shield))continue;
+                hull=trial.hull;shield=st_game_shield_total(&trial,0u);
+                if(st_game_encounter_action(&trial,act)==ST_ENC_OUTCOME_STILL_FIGHTING &&
+                   st_game_encounter_can_repeat(&trial,act) &&
+                   st_game_auto_pause(&trial,hull,shield)==safety)break;
+                continue;
+            }
             for(j=0u;j<6u;j++){
                 if(st_game_encounter_action(&trial,act)!=ST_ENC_OUTCOME_STILL_FIGHTING)break;
                 if(st_game_encounter_can_repeat(&trial,act)==low)break;

@@ -8,6 +8,12 @@ void st_draw_encounter_notice(uint8_t feedback,uint8_t row) ST_GAME_BANKED;
  * do not read it for a visible UI or autosave until poll returns STOP/REVEAL. */
 enum { ST_AUTO_WAIT,ST_AUTO_STOP,ST_AUTO_REVEAL };
 void st_auto_begin(const STGame *g) ST_GAME_BANKED;
+void st_auto_note_before(const STGame *g) ST_GAME_BANKED;
+uint8_t st_auto_after_round(const STGame *g,uint8_t action,uint8_t one_round) ST_GAME_BANKED;
+void st_draw_auto_controls(const STGame *g,uint8_t action) ST_GAME_BANKED;
+void st_combat_options_begin(void) ST_GAME_BANKED;
+void st_draw_combat_options(const STGame *g) ST_GAME_BANKED;
+uint8_t st_combat_options_key(STGame *g,uint8_t key) ST_GAME_BANKED;
 uint8_t st_auto_poll(STGame *g,uint8_t act,uint8_t keys,uint8_t hit,
                      uint8_t *feedback) ST_GAME_BANKED;
 #endif

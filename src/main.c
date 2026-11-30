@@ -66,7 +66,7 @@ static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
 /* Only active in the current contact, never serialized. */
-static uint8_t enc_auto,enc_last_action,help_return;
+static uint8_t enc_auto,enc_last_action,enc_one,help_return;
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static STBankAmount bank_edit;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
@@ -233,7 +233,7 @@ static void draw(void){
         st_cinematic_title();
         return;
     }
-    if(page==PAGE_FLIGHT_HELP){st_draw_flight_help();return;}
+    if(page==PAGE_FLIGHT_HELP){st_draw_flight_help(&game);return;}
     if(page==PAGE_SETUP){st_draw_setup(setup_skills,setup_difficulty,setup_selection,setup_points_remaining(),setup_name);return;}
     if(page==PAGE_NAME){st_draw_name_editor();return;}
     if(page==PAGE_SLOT_SELECT){st_draw_save_slots(slot_cursor);return;}
@@ -256,21 +256,7 @@ static void draw(void){
     if(page==PAGE_ROSTER){st_draw_mercenary_roster(&game,roster_selected,roster_confirm,roster_feedback);return;}
     if(page==PAGE_ENCOUNTER){
         st_draw_encounter(&game,enc_feedback,&enc_choice,&enc_good,&drawn_encounter_round,enc_confirm,enc_last_action);
-        if(enc_auto){
-            fill_bkg_rect(0,12,20,1,0u);
-            gotoxy(0,12);printf(enc_auto==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
-            /* Keep the auto screen stable; update only its three numeric
-             * rows for another continuing round. No cartridge write. */
-            fill_bkg_rect(0,10,20,2,0u);
-            gotoxy(0,11);printf("Hostile contact");
-            fill_bkg_rect(0,13,20,4,0u);
-            gotoxy(0,15);printf("HOLD RIGHT: FAST");
-            gotoxy(0,16);printf("RELEASE: SET SPEED");
-            /* The stop prompt appears last, marking the completed screen. */
-            fill_bkg_rect(0,17,20,1,0u);
-            gotoxy(0,17);printf("OTHER KEYS: STOP");
-            st_auto_begin(&game);
-        }
+        if(enc_auto){st_draw_auto_controls(&game,enc_auto);st_auto_begin(&game);}
         return;
     }
     if(page==PAGE_ENDING){
@@ -466,7 +452,7 @@ static void idle_autosave(uint8_t keys){
 }
 static void start_new(void){
     uint16_t preferences=ST_PREF_DEFAULT;
-    uint8_t leave_empty=0u;
+    uint8_t leave_empty=0u,combat_options=0u;
     pending_save=0u;
     st_cinematic_clear();
     cls();
@@ -475,13 +461,13 @@ static void start_new(void){
     if(saved_game_status){
         uint8_t restored=st_sram_load(&game);
         if(restored){
-            preferences=game.preferences;leave_empty=game.leave_empty;
+            preferences=game.preferences;leave_empty=game.leave_empty;combat_options=game.combat_options;
             if(restored==ST_RESTORE_RECOVERED)st_sram_load_scores(&scores);
         }
     }
     if(st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
           setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
-        game.preferences=preferences;game.leave_empty=leave_empty;resume_failed=0u;
+        game.preferences=preferences;game.leave_empty=leave_empty;game.combat_options=combat_options;resume_failed=0u;
         (void)st_career_copy_name(game.commander_name,setup_name);
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
         gear_category=gear_item=sell_category=gear_slot=0u;
@@ -528,11 +514,12 @@ static void accept_encounter_action(uint8_t act){
     }else st_audio_play(ST_AUDIO_CANCEL);
     enc_auto=0u;
     if(enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING && page==PAGE_ENCOUNTER &&
-       st_game_encounter_can_repeat(&game,act)){
+       st_auto_after_round(&game,act,enc_one)){
         enc_auto=act;
     }
 }
 static void resolve_encounter_action(uint8_t act){
+    st_auto_note_before(&game);
     enc_feedback=st_game_encounter_action(&game,act);
     accept_encounter_action(act);
 }
@@ -640,7 +627,9 @@ static void press(uint8_t key){
         draw();return;
     }
     if(page==PAGE_FLIGHT_HELP){
-        if(st_flight_help_key(key))page=help_return;
+        uint8_t result=st_flight_help_key(&game,key);
+        if(result==1u)page=help_return;
+        else if(result==2u)mark_dirty();
         draw();return;
     }
     if(page==PAGE_RESTART){
@@ -714,6 +703,9 @@ static void press(uint8_t key){
         if((act==ST_ENC_ACTION_JETTISON || act==ST_ENC_ACTION_PLUNDER) && (key & (J_LEFT|J_RIGHT)))
             (void)st_game_encounter_select_good(&game,act,(key & J_RIGHT)!=0u,1u,&enc_good);
         if(key & (J_A|J_B|J_SELECT)){
+            /* A on the selected action is one round. Shortcut SELECT/B
+             * starts opted-in repetition; confirmation preserves intent. */
+            if(!enc_confirm)enc_one=(uint8_t)!!((key&J_A) && !(key&(J_B|J_SELECT)));
             if(enc_confirm){
                 if(!(key & J_A)){draw();return;}
                 act=enc_confirm-1u;
