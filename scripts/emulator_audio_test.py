@@ -168,7 +168,25 @@ def check_persistence(rom):
     press(emu,"right")
     assert "SEL: MUSIC OFF" in screen_lines(emu)
     assert "Reduced motion: ON" in screen_lines(emu)
-    assert cartridge(emu)==after, "Passive boot/browsing wrote SRAM"
+    assert "START: CREDITS" in screen_lines(emu)
+    press(emu,"start")
+    rows=screen_lines(emu)
+    for label in ("CREDITS & LICENSE","STARPORT TRADER","Trader, Palm 1.2.2",
+                  "(C) 2000-2005","Pieter Spronck","GPL-2.0-or-later",
+                  "No warranty.","Source with ROM.","B / LEFT: BACK"):
+        assert label in rows, (label,rows)
+    press(emu,"a")  # Credits cannot start a game or toggle settings.
+    assert "CREDITS & LICENSE" in screen_lines(emu)
+    press(emu,"select")
+    assert "CREDITS & LICENSE" in screen_lines(emu)
+    press(emu,"left")
+    assert "FLIGHT CONTROLS" in screen_lines(emu)
+    press(emu,"start")
+    press(emu,"b")
+    assert "FLIGHT CONTROLS" in screen_lines(emu)
+    assert "SEL: MUSIC OFF" in screen_lines(emu)
+    assert "Reduced motion: ON" in screen_lines(emu)
+    assert cartridge(emu)==after, "Passive boot/credits/browsing wrote SRAM"
     press(emu,"b")
     press(emu,"b")
     assert emu.memory[NR52]&MASTER_ENABLE

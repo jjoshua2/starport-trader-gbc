@@ -1,6 +1,6 @@
 # V1 release acceptance
 
-This checklist reflects the verified merged baseline through #77. Use issue #1 for the current head and any further PRs. The game is a faithful corrected edition, not a Palm emulator or a bit-identical RNG clone.
+The baseline is the fully green November 30 main at `6e4453cc5dbcd9da327233698fce6910c98dc751` ([full test and ROM/source bundle](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46517642814)). See issue #1 for live integration status and the actual final candidate; later changes must pass again. The game is a faithful corrected edition, not a Palm emulator or a bit-identical RNG clone.
 
 ## Software evidence
 - [x] Original GPL source/attribution and two approved commodity display renames.
@@ -12,10 +12,12 @@ This checklist reflects the verified merged baseline through #77. Use issue #1 f
 - [x] GBC-native Hybrid presentation, original-to-this-port assets, controller navigation, sound/music, reduced motion and ship/quest encounter art.
 - [x] GCC, Clang, GBDK compile, bank-overlap and cartridge-header validation, headless PyBoy.
 - [x] Controller-only fresh-career retirement, defeat and moon victory, and cold-boot result/ranking restoration (#73).
-- [x] CRC dual-slot SRAM, current-format save/reload, corrupt-slot recovery and permanent profile/NG+ reserves (no NG+ enabled).
+- [x] Four independent 8 KiB career banks on 32 KiB MBC5 SRAM; two CRC records per career, schema 17, semantic rollback, interrupted writes, power-cycle, rankings and permanent profile/NG+ reserves (no NG+ enabled). Physical readback remains unchecked.
+- [x] Sub-two-second startup across measured seeds; current verified main 1.66–1.82 s new game, 0.27 s resume, 0.17 s save commit. Normal gameplay is normal speed. 10,000-career stress evidence and directed generation audits are recorded in #126/#138.
 - [ ] Complete visual-polish issues #184–#192 with actual-ROM native and nearest-neighbor atlas evidence; review readable hierarchy, palette/art consistency, animation and physical Chromatic contrast against [ART_DIRECTION.md](ART_DIRECTION.md).
-- [ ] Verify final pending UI/preferences and original-rule audit changes together; run complete suite on the actual candidate commit.
-- [ ] Final source and asset attribution review; publish matching source and ROM with SHA-256.
+- [ ] Complete remaining optional tutorial/convenience acceptance (#157/#158) and final source/quest exception audit. No speculative NG+ content in v1.
+- [ ] Run all standard workflows and extended stress, coverage, generation and startup checks on the chosen exact final revision. Require successful full run and package verification, not just individual green jobs.
+- [ ] Review [source and asset provenance](ASSET_PROVENANCE.md) for the exact final revision, verify accessible in-game credits, original artwork exclusion, license, source archive and SHA-256. Public publication follows the hardware gate; upstream courtesy notification is not recorded.
 - [ ] Physical Chromatic flash-cartridge verification, including mid-flight and completed-career power cycles: [CHROMATIC_TEST.md](CHROMATIC_TEST.md).
 - [ ] Freeze first released save ABI and tag v1.0.0 only after acceptance.
 
@@ -23,4 +25,4 @@ Pre-v1 saves remain deliberately disposable: no migration branches, one current 
 
 A green emulator build is software evidence, not a physical cartridge pass. Never mark that item complete without a recorded tester, hardware, ROM commit and checksum.
 
-- [ ] Four independent careers on 32 KiB MBC5 SRAM: controller selection, isolation, shared rankings, per-slot legacy, reboot, replacement and corruption rollback verified in CI and on physical cartridge.
+- [ ] Physical verification of all four independent SRAM banks: controller selection, isolation, shared rankings, per-slot legacy, reboot, replacement and corruption rollback. These are already exercised in software tests.
