@@ -16,25 +16,26 @@ void st_draw_port_report(const STGame *game) __banked {
     const STSystem *system = &game->galaxy.systems[game->current];
     const STWorldMarket *market = &system->market;
     const STPolitics *government = &st_politics[market->politics];
-    const char *condition = "Disrupted";
+    /* Palm Global.c status/resource/size tables, in original index order.
+     * The 20-column port report abbreviates only the longest status. */
+    static const char *const conditions[]={"Steady","War","Plague","Drought","Boredom","Cold spell","Crop failure","Labor short"};
+    static const char *const resources[]={"Nothing special","Mineral rich","Mineral poor","Desert","Sweetwater oceans","Rich soil","Poor soil","Rich fauna","Lifeless","Weird mushrooms","Special herbs","Artistic populace","Warlike populace"};
+    static const char *const sizes[]={"Tiny","Small","Medium","Large","Huge"};
     uint8_t good;
     uint8_t stocked = 0u;
 
     for (good = 0; good < ST_GOODS; ++good) {
         if (game->buy_price[good] && system->stock[good]) ++stocked;
     }
-    if (market->status == ST_STATUS_UNEVENTFUL) condition = "Steady";
-    else if (market->status == ST_STATUS_WAR) condition = "Conflict";
-    else if (market->status == ST_STATUS_DROUGHT) condition = "Drought";
 
     gotoxy(0, 3); printf("PORT REPORT");
-    gotoxy(0, 4); printf("Government");
-    gotoxy(0, 5); printf("%s", government->name);
+    gotoxy(0, 4); printf("%s", government->name);
+    gotoxy(0, 5); printf("Size: %s", sizes[market->size]);
     gotoxy(0, 6); printf("Tech level: %u/%u", (unsigned)market->tech,
                         (unsigned)(ST_TECH_LEVELS - 1u));
     gotoxy(0, 7); printf("L CREW  UP OPTIONS");
-    gotoxy(0, 8); printf("Market: %s", condition);
-    gotoxy(0, 9); printf("Goods in stock: %u", (unsigned)stocked);
+    gotoxy(0, 8); printf("Market: %s", conditions[market->status]);
+    gotoxy(0, 9); printf("R: %s", resources[market->resource]);
     gotoxy(0, 10);
     if(game->experiment_news & ST_EX_NEWS_RIP)printf("Warp redirected!");
     else if(game->experiment_news & ST_EX_NEWS_FAILURE)printf("Experiment failed!");
@@ -52,7 +53,7 @@ void st_draw_port_report(const STGame *game) __banked {
     }
     gotoxy(0, 11); printf("Police patrols: %u/7", (unsigned)government->police);
     gotoxy(0, 12); printf("Pirate activity: %u/7", (unsigned)government->pirates);
-    gotoxy(0, 13); printf("Cargo rules");
+    gotoxy(0, 13); printf("Goods in stock: %u", (unsigned)stocked);
     gotoxy(0, 14); printf("%s Blasters", government->blasters_ok ? "OK:" : "Ban:");
     gotoxy(0, 15); printf("%s Alien Crystals", government->crystals_ok ? "OK:" : "Ban:");
     gotoxy(0, 16); printf("%s",st_campaign_event(game) ? "A SPECIAL R QUESTS" : "RIGHT: QUEST LOG");

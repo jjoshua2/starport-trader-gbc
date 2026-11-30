@@ -49,6 +49,14 @@ void st_draw_save_slots(uint8_t selected) __banked{
     }
     gotoxy(0,17);printf("A: SELECT  B: BACK");
 }
+/* Palm ViewHighScores and EndOfGame display points / 50 as percent.
+ * Keep raw scoring and ranking order untouched, including negative worth. */
+void st_draw_score_percent(int32_t points) __banked{
+    uint32_t magnitude=points<0?0UL-(uint32_t)points:(uint32_t)points;
+    if(points<0)putchar('-');
+    print_credits(magnitude/50UL);
+    printf(".%u%%",(unsigned)((magnitude%50UL)/5UL));
+}
 void st_draw_rankings(const STHighScores *scores) __banked{
     static const char *const results[]={"SHIP LOST","RETIRED","CHARTERED"};
     uint8_t i;
@@ -59,7 +67,7 @@ void st_draw_rankings(const STHighScores *scores) __banked{
         gotoxy(0,row);printf("%u. ",(unsigned)(i+1u));
         if(entry->name[0]){
             printf("%s",results[entry->ending]);
-            gotoxy(0,(uint8_t)(row+1u));printf("Score: ");print_balance(st_career_entry_points(entry));
+            gotoxy(0,(uint8_t)(row+1u));printf("Score: ");st_draw_score_percent(st_career_entry_points(entry));
             gotoxy(0,(uint8_t)(row+2u));printf("Day %u  %s",(unsigned)entry->days,level_names[entry->difficulty]);
             gotoxy(0,(uint8_t)(row+3u));printf("%s",entry->name);
         }else printf("EMPTY");
@@ -89,7 +97,9 @@ void st_draw_career(const STGame *game,uint8_t retire) __banked {
         gotoxy(0,3);printf("%s",retire ? "CONFIRM RETIREMENT" : "COMMANDER CAREER");
         gotoxy(0,4);printf("%s",game->commander_name);
         gotoxy(0,5);printf("Day %u  %s",(unsigned)game->days,level_names[game->difficulty]);
-        gotoxy(0,7);printf("Net worth:");gotoxy(0,8);print_balance(st_career_worth(game));
+        gotoxy(0,7);printf("Credits: ");print_credits(game->credits);
+        gotoxy(0,8);printf("Debt: ");print_credits(game->debt);
+        gotoxy(0,9);printf("Net worth: ");print_balance(st_career_worth(game));
         gotoxy(0,10);printf("Police: ");print_balance(game->police_score);
         gotoxy(0,11);printf("Reputation: %u",(unsigned)game->reputation);
         if(retire){gotoxy(0,13);printf("End this career?");}
