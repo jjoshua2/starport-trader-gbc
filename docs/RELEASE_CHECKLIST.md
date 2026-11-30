@@ -1,28 +1,23 @@
-# Full game release gate
+# V1 release gate
 
-- [x] Original Space Trader 1.2.2 source/attribution identified
-- [x] Original 10 goods and 17 governments retained, with two display name changes
-- [x] Extracted market arithmetic and 7,840-case regression checks
-- [x] GCC, Clang, source-data comparison and GBDK preview build CI
-- [ ] Full original 120-system galaxy, encounter-based travel, fuel, wormholes (basic galaxy/fuel/wormhole navigation now works; full parity pending)
-- [x] Original 15 ship and 13 weapon/shield/gadget numeric records checked against Palm source
-- [x] Alpha shipyard: 10 purchasable ships, original fuel price and capacity, cargo/equipment slots, repairs, trade-ins, gear shop
-- [x] Basic original loan/repayment/debt-interest game flow and Bank screen, host and emulator tested
-- [x] Per-warp premiums, escape-pod rescue, specialty gear transfer and compatibility with crew contracts from the expanded preview
-- [ ] Full parity with original cargo, passenger, mercenary and rare-item story rules
-- [x] Alpha live pirate/police/trader contact and attack/flee/pass with deterministic host tests and emulator battle round
-- [x] Controller patrol inspections and bribes, cargo surrender, orbital trade, eligible wreck salvage and boarding
-- [ ] Complete original pirates, police, trader inspections, surrender, plunder, boarding and special encounters
-- [x] Retirement and defeat, readback of preview charter results, top-three rankings, and save replacement confirmation
-- [ ] All missions, news, special events, scoring and endings
-- [x] Native GBC 2bpp star-chart tiles for 120 planets and fuel-range selector, tested in emulator
-- [x] Native title and warp animations, encounter sprites, shipyard gauges, sound cues with mute, reduced motion and controller help
-- [x] Classic market icons and inventory columns, Navigator route instruments, 10 native hull portraits and original GBC soundtrack
-- [ ] Artwork and UI for remaining campaign screens
-- [x] Dual-slot CRC SRAM, current game and rankings persistence, stress tests across 120 careers and corruption rollback
-- [ ] Final release schema (including permanent profile/NG+ reserve and schema freeze) and real cartridge power-cycle check
-- [x] Emulator boot, trade, warp, live combat and rescue, mid-battle resume, preview save compatibility, and full career replay through retirement
-- [ ] End-to-end full-game emulator tests and real Chromatic verification
-- [ ] GPL credits and first baseline release tag
+See [source-parity audit](V1_PARITY_AUDIT.md) for the evidence and remaining differences. The historical preview checklists do not supersede the current pre-v1 policy.
 
-The alpha supports only the current save schema, intentionally rejects all earlier preview saves, and does not promise compatibility before the full v1 release. Ordinary named mercenary recruitment, wages, skills, dismissal and berth constraints are implemented; Jonathan Wild's mission and Zeethibal recruitment are implemented; other special patrol behavior still needs parity. Jarek's transport, trader reward, and Gemulon's timed warning, invasion failure and fuel compactor are implemented; Mantis encounters are implemented. The paid port newspaper includes regional disruption reports and original moon-offer advertisements. Starting-port lottery, moon purchase/claim, skill training, sealed cargo, record erasure, Japori medicine and artifact delivery are implemented; full campaign parity and hardware verification remain open. CI checks bank-0 usage and linker overlap. [ModRetro Chromatic cartridge checklist](CHROMATIC_TEST.md).
+## Implemented and verified on main (through #77)
+- [x] Original 120 systems, six wormholes, five difficulties, skill allocation, ten goods and seventeen governments.
+- [x] Original tables and deterministic market/stock, map, fuel, travel, banking, ship, gear and score regression tests.
+- [x] Original campaign branches implemented, including moon, Japori, Jarek, Wild, Gemulon, artifact, tribbles, reactor, Monster, Dragonfly, Scarab, experiment, Og, and six very rare contacts. Scenario tests cover quest success/failure and persistence; independent exhaustive source comparison remains open.
+- [x] Source-derived patrol/inspection/bribe, pirate/trader AI, orbital trade, retreat/surrender/plunder, salvage, encounter warnings, opponent crew skills, in-flight repairs and rescue/insurance (#68–#77).
+- [x] Native GBC chart, ship catalog, market icons, title/arrival scenes, dedicated special encounter art, audio/reduced motion.
+- [x] Original newspaper headlines/mastheads and persisted scripted edition history (#67).
+- [x] Dual-slot CRC SRAM, rankings, permanent ending history and reserved post-v1 bytes. Old preview saves are deliberately unsupported.
+- [x] Controller-only fresh-career retirement, moon victory and defeat replays, including cold boot and ranking validation (#73); 120-seed state stress and save-corruption rollback.
+- [x] GCC, Clang, original table checks, GBDK-2020 ROM/header/bank checks and PyBoy on the verified baseline.
+
+## Remaining acceptance
+- [ ] Merge and verify open commander name/statistics, flight preference and purchase-restriction changes; run combined CI at the final candidate commit.
+- [ ] Close remaining source-level differences or record a justified v1 exception, including optional automation, exact news text and any outstanding quest edge cases. No new content or balance changes.
+- [ ] Confirm all tests, including repeated career replacement and the complete ending replays, run on the final candidate schema; record ROM hash and corresponding source commit.
+- [ ] Complete [physical Chromatic checklist](CHROMATIC_TEST.md), including battery SRAM cold boot and controls.
+- [ ] Final GPL/source/asset review; freeze only the accepted v1 save marker, preserve reserved NG+ bytes, tag v1 and publish matching source and ROM.
+
+Post-v1 issue #64 remains deferred. Do not use an arbitrary kill count or ranking position as an NG+ unlock. No new NG+ content is part of the v1 gate.
