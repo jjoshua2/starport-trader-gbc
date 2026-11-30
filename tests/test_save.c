@@ -131,12 +131,51 @@ static void test_semantic_recovery(void){
     puts("PASS: semantic recovery, coherent history, sequence wrap/tie, safe next write, no invalidation without valid backup");
 }
 
+/* Even a record with a valid recomputed CRC must not put untrusted
+ * indices into market/restock/display tables or the Navigator. Exercise
+ * distant world metadata as well as wormhole endpoints. */
+static void test_world_index_recovery(void){
+    static const uint16_t offsets[]={
+        ST_SAVE_HEADER_BYTES+(ST_SYSTEMS-1u)*ST_SAVE_WORLD_BYTES+offsetof(STSystem,market)+offsetof(STWorldMarket,tech),
+        ST_SAVE_HEADER_BYTES+(ST_SYSTEMS-1u)*ST_SAVE_WORLD_BYTES+offsetof(STSystem,market)+offsetof(STWorldMarket,politics),
+        ST_SAVE_HEADER_BYTES+(ST_SYSTEMS-1u)*ST_SAVE_WORLD_BYTES+offsetof(STSystem,market)+offsetof(STWorldMarket,status),
+        ST_SAVE_HEADER_BYTES+(ST_SYSTEMS-1u)*ST_SAVE_WORLD_BYTES+offsetof(STSystem,market)+offsetof(STWorldMarket,resource),
+        ST_SAVE_HEADER_BYTES+(ST_SYSTEMS-1u)*ST_SAVE_WORLD_BYTES+offsetof(STSystem,market)+offsetof(STWorldMarket,size),
+        ST_SAVE_FIELD_OFFSET(0,galaxy.wormholes)+ST_WORMHOLES-1u
+    };
+    static const uint8_t invalid[]={ST_TECH_LEVELS,ST_POLITICS,8u,13u,5u,ST_SYSTEMS};
+    volatile uint8_t *second=save_ram+ST_SAVE_SLOT_BYTES;
+    uint8_t i;
+    assert(st_game_new(&g,123123UL,2u));
+    for(i=0u;i<sizeof(invalid);i++){
+        memset((void *)save_ram,0,sizeof(save_ram));
+        st_save_store_slots(save_ram,&g);
+        ++g.credits;
+        st_save_store_slots(save_ram,&g);
+        --g.credits;
+        second[offsets[i]]=invalid[i];
+        resequence(second,2u);
+        assert(st_save_slot_valid(second,0));
+        assert(!st_save_load_slots(&restored,save_ram));
+        assert(st_save_recover_slots(&restored,save_ram)==ST_RESTORE_RECOVERED);
+        assert(!memcmp(&restored,&g,sizeof(g)));
+        assert(st_save_slot_valid(save_ram,0) && !st_save_slot_valid(second,0));
+        ++restored.credits;
+        st_save_store_slots(save_ram,&restored);
+        assert(st_save_slot_valid(save_ram,0) && st_save_slot_valid(second,0));
+        assert(st_save_load_slots(&restored,save_ram) && restored.credits==g.credits+1u);
+    }
+    memset((void *)save_ram,0,sizeof(save_ram));
+    puts("PASS: CRC-valid invalid market and wormhole indices recover safely");
+}
+
 int main(void){
     uint16_t i;
     uint32_t seq0=0,seq1=0;
     assert(2u*ST_SAVE_SLOT_BYTES <= ST_SAVE_RAM_BANK_BYTES);
     test_compact_stock();
     test_semantic_recovery();
+    test_world_index_recovery();
     assert(st_game_new(&g,123123UL,2));
     assert(st_save_status_slots(save_ram)==ST_SAVE_EMPTY);
     assert(!st_save_load_slots(&restored,save_ram));
