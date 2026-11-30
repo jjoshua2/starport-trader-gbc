@@ -67,6 +67,7 @@ def check(rom,planner):
             p.tick(1,render=True)
             p.screen.image.save("build/smoke/dock-service.png")
             assert rows[12:15]==["Fuel +5: 10 cr","Hull +15: 15 cr","Total: 25 cr"],rows
+            assert rows[15]=="Fuel, then repairs",rows
             press(p,"up")
             assert screen_lines(p)[12:15]==["Fuel +0: 0 cr","Hull +20: 20 cr","Total: 20 cr"]
             press(p,"up")
@@ -78,7 +79,7 @@ def check(rom,planner):
             p.tick(60,render=False)
             rows=screen_lines(p)
             assert rows[4:7]==["Credits: 0","Fuel: 14/14","Hull: 95/100"],rows
-            assert rows[15]=="Service complete" and "A: CONFIRM SERVICE" not in rows,rows
+            assert rows[15]=="Partial service" and "A: CONFIRM SERVICE" not in rows,rows
             assert raw(p)==before,"Service committed before idle port checkpoint"
             p.tick(520,render=False)
             assert raw(p)!=before,"Confirmed service did not autosave"

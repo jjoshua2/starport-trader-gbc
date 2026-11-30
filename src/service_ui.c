@@ -103,8 +103,11 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
     gotoxy(0,13);printf("Hull +%u: ",(unsigned)q.hull);amount(q.repair_cost);printf(" cr");
     gotoxy(0,14);printf("Total: ");amount(q.fuel_cost+q.repair_cost);printf(" cr");
     gotoxy(0,15);
-    if(serviced)printf("Service complete");
-    else if(choice==2u)printf("Fuel first, then hull");
+    if(serviced){
+        if(((choice+1u)&ST_SERVICE_FUEL) && g->fuel<st_game_fuel_tanks(g))printf("Partial service");
+        else if(((choice+1u)&ST_SERVICE_REPAIR) && g->hull<st_game_hull_max(g))printf("Partial service");
+        else printf("Service complete");
+    }else if(choice==2u)printf("Fuel, then repairs");
     gotoxy(0,16);
     if(q.fuel||q.hull)printf("A: CONFIRM SERVICE");
     else if(g->fuel>=st_game_fuel_tanks(g)&&g->hull>=st_game_hull_max(g))printf("Ship fully serviced");
