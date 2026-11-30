@@ -231,5 +231,7 @@ uint8_t st_game_purchase_ship(STGame *g, uint8_t ship_type) ST_GAME_BANKED;
 /* Read-only eligibility check, shared with the actual purchase. */
 uint8_t st_game_equipment_buy_status(const STGame *g, uint8_t category, uint8_t item) ST_GAME_BANKED;
 uint8_t st_game_buy_equipment(STGame *g, uint8_t category, uint8_t item) ST_GAME_BANKED;
+/* Read-only authoritative sale status and actual credited proceeds. */
+uint8_t st_game_equipment_sell_quote(const STGame *g,uint8_t category,uint8_t slot,uint32_t *refund) ST_GAME_BANKED;
 uint8_t st_game_sell_equipment(STGame *g, uint8_t category, uint8_t slot) ST_GAME_BANKED;
 #endif

@@ -267,6 +267,54 @@ def check_sale_preview(p):
     print("PASS: actual sale basis, proportional rounding, profit/loss, max toggle and no-op cancel",flush=True)
 
 
+def check_equipment_sale(p,out):
+    press(p,"a",settle=1200)
+    initial=bank(p)
+    open_hub_option(p,"SHIPYARD")
+    select_shipyard(p,"BUY EQUIPMENT")
+    press(p,"down")
+    rows=screen_lines(p)
+    assert rows[6]=="Beam laser" and rows[7]=="Laser power: 25",rows
+    assert rows[10]=="Free slots: 0/1" and rows[13]=="Fitted power: 25",rows
+    expected=tilemap(p)
+    attrs=tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))
+    press(p,"up")
+    frames=measure_move(p,"down",expected,12)
+    assert tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))==attrs
+    press(p,"select")
+    assert screen_lines(p)[2]=="INSTALLED EQUIPMENT"
+    press(p,"b")
+    assert screen_lines(p)==rows and tilemap(p)==expected
+    assert tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))==attrs
+    print(f"Equipment full item redraw: {frames}f",flush=True)
+    p.screen.image.save(out/"equipment-buy-comparison.png")
+    press(p,"b")
+    select_shipyard(p,"SELL EQUIPMENT")
+    rows=screen_lines(p)
+    assert rows[6]=="Beam laser" and rows[9:11]==["Refund: 9375","After: 10375"],rows
+    press(p,"a")
+    assert screen_lines(p)[16]=="A: CONFIRM SELL"
+    press(p,"b")
+    assert screen_lines(p)==rows
+    press(p,"right")
+    rows=screen_lines(p)
+    assert rows[7]=="Shield max: 100" and rows[11]=="Charge: 22/100",rows
+    assert rows[9:11]==["Refund: 3750","After: 4750"],rows
+    p.screen.image.save(out/"equipment-sell-quote.png")
+    press(p,"right")
+    rows=screen_lines(p)
+    assert rows[15]=="CARGO TOO FULL" and rows[17]=="B: BACK",rows
+    press(p,"a")
+    assert screen_lines(p)==rows and bank(p)==initial
+    press(p,"select");press(p,"b")
+    assert screen_lines(p)==rows
+    press(p,"left");press(p,"left")
+    press(p,"a");press(p,"a",settle=520)
+    rows=screen_lines(p)
+    assert rows[6]=="(empty slot)" and rows[8]=="Cr: 10375" and rows[14]=="DONE",rows
+    assert bank(p)!=initial
+    print("PASS: catalog power/slots, fitted inspection return, exact sale preview, blocked cargo bay sale, confirmed proceeds",flush=True)
+
 def main(rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -301,6 +349,13 @@ def main(rom, planner):
             check_sale_preview(p)
         finally:
             p.stop(save=False)
+        equipment = Path(temp) / "equipment-sale-preview.gbc"
+        shutil.copyfile(rom,equipment)
+        equipment.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()),"--equipment-sale-preview"]))
+        p=boot(equipment)
+        try:check_equipment_sale(p,out)
+        finally:p.stop(save=False)
         extreme = Path(temp) / "impossible-width.gbc"
         shutil.copyfile(rom, extreme)
         extreme.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
