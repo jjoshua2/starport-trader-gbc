@@ -27,7 +27,9 @@ difficulty. The default seed is 83837. There is no hardcoded win-rate target.
 Options: --seed N, --seeds N, --policy merchant|pirate|navy|explorer|all,
 --difficulty 0..4|all, --max-voyages N, --max-days N, --max-commands N,
 --save-every N (commands; zero disables periodic saves), --corrupt-every N
-(checkpoints; zero disables corruption injection), --trace, --retire-at-budget.
+(checkpoints; zero disables corruption injection), --trace, --retire-at-budget,
+--coverage (deliberately exercise selected failure and relinquishment branches).
+The extended CI matrix uses --coverage; ordinary smoke tests do not.
 The no-argument smoke run also voluntarily retires living careers at their
 stop point, exercising the actual result and ranking APIs. The stop reason is
 reported separately from the ending; this is not counted as a moon victory.
@@ -46,7 +48,7 @@ reported separately from the ending; this is not counted as a moon victory.
   hull consistency after each command.
 - A twin continued from the most recent SRAM restore receives the same command
   as the uninterrupted game. Comparisons are within one executable's ABI;
-  the codec intentionally stores the complete raw game payload. Rankings are
+  the codec losslessly restores the complete game payload. Rankings are
   compared field by field.
 - Periodic save, restore, header/cargo/progress corruption rollback, other-bank
   byte isolation, previous rankings preservation and real ending progress
@@ -130,15 +132,69 @@ regression are part of ordinary host CI. Download its JSONL artifacts to
 summarize coverage with scripts/summarize_playthrough.py or compare repeated
 runs of the same matrix.
 
+## Rebaseline after the RNG replacement
+
+[CI run 46350380612](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46350380612)
+passed the 1,000-career matrix again on the new RNG: 2,894,532 commands,
+156,675 voyages, 712,283 contacts, 57,097 saves, 18,700 rollbacks/torn
+writes, 121 moon wins. Identical same-build sanitized persistence replay
+passed; the different random-number sequence is not a regression in itself.
+PR #92 was merged after its full suite passed.
+
+## Expanded coverage (PR #104)
+
+[CI run 46351021031](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46351021031)
+ran ten disjoint partitions, seeds 90000–90499, all four policies and all five
+difficulties, up to 300 voyages per career. Each partition passed. The
+executable steps took roughly 12.5–16.8 seconds per 1,000-career partition.
+
+| Metric | Count |
+| --- | ---: |
+| Careers | 10,000 |
+| Commands | 30,617,315 |
+| Accepted commands | 30,584,119 |
+| Voyages | 1,630,748 |
+| Encounters | 7,500,594 |
+| Saves | 602,489 |
+| Rollbacks and torn writes (each) | 197,667 |
+| Moon victories | 1,232 |
+| Retirements | 5,848 |
+| Defeats | 2,584 |
+| Active, unfinished | 336 |
+
+All 36 nonzero campaign event IDs were offered and accepted (the moon claim
+uses the real ending API); all 14 encounter categories and all 17 encounter
+actions were exercised. Not a claim of exhaustive cross-product state or
+source branch coverage. The previously uncovered events now include 193
+Dragonfly rewards and lightning shield upgrades each, 44 Scarab kill rewards
+and hull upgrades each, 308 failed experiment acknowledgements and 12 Wild
+departure events. Giving up the artifact succeeded 369 times; mercenary
+dismissal succeeded 3,753 times, and 17,672 equipment sales succeeded.
+The deliberate coverage decisions use normal production commands; no live
+state injections or boss weakening. Gear planning accounts for shield
+capacity and Scarab's restricted effective weapons. The separate 100-career
+sanitized persistence A/B job also passed.
+
+Moon victories out of 500 careers per cell:
+
+| Policy | Beginner | Easy | Normal | Hard | Impossible |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Merchant | 456 | 389 | 147 | 2 | 0 |
+| Pirate | 3 | 0 | 0 | 0 | 0 |
+| Navy | 128 | 68 | 23 | 1 | 0 |
+| Explorer | 12 | 3 | 0 | 0 | 0 |
+
+The policies intentionally differ in goals, and coverage mode deliberately
+selects some adverse outcomes. Neither these win counts nor the 2,250
+port-stalled careers establish engine bugs or difficulty imbalance.
+
 ## Remaining work
 
-Improve natural coverage of Dragonfly rewards, Scarab rewards, experiment
-failure, Wild departure, giving the artifact, and crew dismissal. Improve
-higher-difficulty budget/route planning, combat disengagement and criminal
-policy, and distinguish financial stranding from actual engine defects.
-Add per-quest transition/reward coverage, additional sequence-wrap tests,
-and representative controller-only PyBoy replays of newly discovered defects.
-No reproducible production defect was established by these runs. Keep original
-rules and balance unchanged unless a reproducible defect is demonstrated
-against the Palm source. Re-run this baseline after RNG changes; do not
-require identical seed outcomes across different production commits.
+Improve higher-difficulty budget/routing, combat disengagement and criminal
+policy. Distinguish financial stranding from actual engine defects. Add a
+directed-graph deadline feasibility audit, more cross-quest transition/reward
+checks, sequence-wrap tests, and controller-only PyBoy replays of any newly
+discovered defects. No reproducible production defect was established by
+these matrices. Keep the original rules and balance unless a defect is
+demonstrated against the Palm source. Rebaseline after RNG or game-rule
+changes rather than requiring identical seed outcomes across builds.
