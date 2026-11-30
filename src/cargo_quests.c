@@ -77,7 +77,7 @@ uint8_t st_reactor_bays(const STGame *g) ST_GAME_BANKED {
 uint8_t st_cargo_quests_valid(const STGame *g) ST_GAME_BANKED {
     uint8_t i,j,w;
     if(g->cargo_quests.reactor>ST_REACTOR_COMPLETE ||
-       g->cargo_quests.arrival_pending>1u || g->cargo_quests.notice>ST_CARGO_NOTICE_MELTDOWN ||
+       g->cargo_quests.arrival_pending>1u || g->cargo_quests.notice>ST_CARGO_NOTICE_OG ||
        st_tribbles(g)>ST_TRIBBLE_MAX)return 0u;
     if(g->cargo_quests.reactor && g->cargo_quests.locations[ST_REACTOR_OFFER]!=ST_EVENT_NO_LOCATION)return 0u;
     for(i=0u;i<ST_CARGO_QUEST_LOCATIONS;i++){

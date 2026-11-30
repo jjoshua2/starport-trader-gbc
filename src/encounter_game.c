@@ -393,6 +393,7 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
     params.wild_at_kravat=(uint8_t)(g->wild.status==1u && g->current==ST_EVENT_KRAVAT);
     while(e->ticks_left){
         --e->ticks_left;
+        if(e->arrival_pending)st_game_repair_tick(g,(uint8_t)st_random(&g->galaxy,st_game_effective_skill(g,ST_SKILL_ENGINEER)));
         if(!e->ticks_left && st_boss_due(g)){
             player=player_ship(g);
             st_boss_start(g,&player,st_boss_due(g));
@@ -451,15 +452,19 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
         g->marie_pending=0u;
     }
     st_cargo_quests_arrive(g);
+    st_game_finish_arrival(g);
     return 0u;
 }
 void st_game_begin_encounter_route_via(STGame *g,uint8_t wormhole) ST_ENC_GAME_BANKED {
     memset(&g->encounter,0,sizeof(g->encounter));
-    g->encounter.ticks_left=ST_ROUTE_ROLLS;
+    g->encounter.ticks_left=ST_ROUTE_ROLLS;g->encounter.arrival_pending=1u;
     /* Scarab overrides the first click only when exiting its wormhole. */
     if(wormhole && g->scarab_status==ST_SCARAB_HUNT && g->current==g->scarab_exit){
         STEncounterShip player=player_ship(g);
         --g->encounter.ticks_left;
+        st_game_repair_tick(g,(uint8_t)st_random(&g->galaxy,st_game_effective_skill(g,ST_SKILL_ENGINEER)));
+        player.hull=g->hull;
+        memcpy(player.shield_strength,g->shield_strength,sizeof(player.shield_strength));
         st_boss_start(g,&player,ST_ENC_SCARAB);
         return;
     }
