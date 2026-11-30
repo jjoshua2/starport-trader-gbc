@@ -243,9 +243,9 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
     else if(error==ST_TRAVEL_NO_FUNDS)printf("CANT PAY TRIP COSTS");
     else if(error==ST_TRAVEL_WILD_UNARMED)printf("WILD NEEDS BEAM");
     else if(error!=ST_TRADE_OK)printf("TRAVEL UNAVAILABLE");
-    gotoxy(0,14);printf(jump?"Use singularity?":"Confirm voyage?");
+    gotoxy(0,14);printf(error==ST_TRAVEL_WILD_UNARMED?"Leave Wild behind?":jump?"Use singularity?":"Confirm voyage?");
     gotoxy(0,15);printf("SELECT: AVG PRICES");
-    gotoxy(0,16);printf(jump?"A: JUMP B: BACK":"A: WARP B: BACK");
+    gotoxy(0,16);printf(error==ST_TRAVEL_WILD_UNARMED?"A: LEAVE B: BACK":jump?"A: JUMP B: BACK":"A: WARP B: BACK");
 }
 
 static void draw_gauge(uint8_t row,uint16_t value,uint16_t capacity){
