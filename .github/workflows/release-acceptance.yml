@@ -1,0 +1,53 @@
+name: V1 software acceptance
+# Explicit release-candidate verification, not an expensive every-PR matrix.
+# The branch/tag selected by the dispatcher identifies github.sha. Each
+# local reusable workflow checks out that same event commit.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: ./.github/workflows/ci.yml
+  bank:
+    uses: ./.github/workflows/bank-rules.yml
+  encounter:
+    uses: ./.github/workflows/encounter-rules.yml
+  score:
+    uses: ./.github/workflows/score-rules.yml
+  stress:
+    uses: ./.github/workflows/playthrough-stress.yml
+  generation:
+    uses: ./.github/workflows/generation-balance.yml
+  coverage:
+    uses: ./.github/workflows/host-coverage.yml
+  startup:
+    uses: ./.github/workflows/startup-parity.yml
+  acceptance:
+    needs: [build, bank, encounter, score, stress, generation, coverage, startup]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: starport-trader-tested-gbc
+          path: build/accepted-package
+      - uses: actions/download-artifact@v4
+        with:
+          name: starport-trader-visual-atlas
+          path: build/accepted-atlas
+      - name: Verify candidate provenance and write software-only evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 scripts/verify_release_package.py build/accepted-package --rom build/accepted-package/starport-trader.gbc --commit "$GITHUB_SHA"
+          python3 scripts/validate_gbc_header.py build/accepted-package/starport-trader.gbc
+          mkdir -p build/acceptance
+          python3 scripts/write_acceptance_record.py build/accepted-package build/accepted-atlas build/acceptance "$GITHUB_SHA" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          cat build/acceptance/software-acceptance.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v1-software-acceptance
+          path: build/acceptance/
+          if-no-files-found: error

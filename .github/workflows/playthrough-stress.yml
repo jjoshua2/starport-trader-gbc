@@ -7,6 +7,7 @@ on:
       - 'scripts/summarize_playthrough.py'
       - '.github/workflows/playthrough-stress.yml'
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -30,7 +31,7 @@ jobs:
           time build/test_playthrough --seed ${{ matrix.seed }} --seeds 50 --max-voyages 300 --max-days 500 --retire-at-budget --coverage > build/playthrough/careers.jsonl 2> >(tee build/playthrough/run.log >&2)
       - name: Summarize actual coverage
         if: always()
-        run: python3 scripts/summarize_playthrough.py build/playthrough/careers.jsonl
+        run: python3 scripts/summarize_playthrough.py build/playthrough/careers.jsonl --expect-matrix ${{ matrix.seed }} 50 all all --expect-mode coverage
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -51,7 +52,7 @@ jobs:
           git rev-parse HEAD > build/playthrough/commit.txt
           time build/test_playthrough-sanitize --seeds 5 --coverage --max-voyages 200 --max-days 400 --retire-at-budget > build/playthrough/saved.jsonl 2> >(tee build/playthrough/saved.log >&2)
           time build/test_playthrough-sanitize --seeds 5 --coverage --max-voyages 200 --max-days 400 --retire-at-budget --save-every 0 --corrupt-every 0 > build/playthrough/control.jsonl 2> >(tee build/playthrough/control.log >&2)
-          python3 scripts/summarize_playthrough.py build/playthrough/saved.jsonl --compare build/playthrough/control.jsonl
+          python3 scripts/summarize_playthrough.py build/playthrough/saved.jsonl --compare build/playthrough/control.jsonl --expect-matrix 83837 5 all all --expect-mode coverage
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -64,7 +65,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Audit 2500 fresh directed galaxy graphs
-        run: make -j4 test-quest-routes CC=gcc
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/route-audit
+          git rev-parse HEAD > build/route-audit/commit.txt
+          make -j4 test-quest-routes CC=gcc | tee build/route-audit/results.txt
+          python3 scripts/compare_generation_balance.py --require-graphs 2500 build/route-audit/results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: directed-route-audit
+          path: build/route-audit/
 
   win-oriented:
     runs-on: ubuntu-latest
@@ -86,7 +98,7 @@ jobs:
           args=(--seed ${{ matrix.seed }} --seeds 100 --max-voyages 600 --max-days 1000 --max-commands 60000 --save-every 0 --corrupt-every 0)
           time build/test_playthrough "${args[@]}" > build/balance/baseline.jsonl
           time build/test_playthrough "${args[@]}" --competitive > build/balance/competitive.jsonl
-          python3 scripts/summarize_playthrough.py build/balance/competitive.jsonl --balance-compare build/balance/baseline.jsonl | tee build/balance/summary.txt
+          python3 scripts/summarize_playthrough.py build/balance/competitive.jsonl --balance-compare build/balance/baseline.jsonl --expect-matrix ${{ matrix.seed }} 100 all all --expect-mode competitive | tee build/balance/summary.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -116,7 +128,7 @@ jobs:
           mkdir -p build/skill-search
           git rev-parse HEAD > build/skill-search/commit.txt
           build/test_playthrough --competitive --policy merchant --difficulty ${{ matrix.difficulty }} --skills "${{ matrix.build.skills }}" ${{ matrix.build.flea }} --seed 93000 --seeds 200 --max-voyages 1000 --max-days 1500 --max-commands 100000 --save-every 0 --corrupt-every 0 > build/skill-search/careers.jsonl
-          python3 scripts/summarize_playthrough.py build/skill-search/careers.jsonl | tee build/skill-search/summary.txt
+          python3 scripts/summarize_playthrough.py build/skill-search/careers.jsonl --expect-matrix 93000 200 merchant ${{ matrix.difficulty }} --expect-mode competitive | tee build/skill-search/summary.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
