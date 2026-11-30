@@ -20,6 +20,7 @@
 #include "audio.h"
 #include "cinematic.h"
 #include "hangar.h"
+#include "shipyard_ui.h"
 #include "sram_gb.h"
 #include "galaxy_render.h"
 #include "trade_render.h"
@@ -385,44 +386,7 @@ static void draw(void){
         feedback_line(ship_feedback);
         gotoxy(0,17);printf("%s",st_crew_has_role(&game,crew_role) ? "A DISMISS  B BACK" : "B BACK");
     }else if(page==PAGE_SHIP_LIST || page==PAGE_SHIP_CONFIRM){
-        const STShipType *ship=&st_shiptypes[chosen_ship];
-        uint8_t owned=st_game_ship_transfer_mask(&game,game.ship_type);
-        uint8_t choosing=(uint8_t)(page==PAGE_SHIP_CONFIRM && owned);
-        int32_t delta=choosing ? st_game_ship_delta_selected(&game,chosen_ship,ship_keep) : st_game_ship_delta(&game,chosen_ship);
-        gotoxy(0,3);printf("SHIP %u / 10",(unsigned)(chosen_ship+1u));
-        gotoxy(0,4);printf("%s",ship->name);
-        if(choosing){
-            static const char *const rare[]={"Laser","Shield","Compactor"};
-            for(i=0u;i<3u;i++)if(owned&(1u<<i)){
-                gotoxy(0,(uint8_t)(6u+i));printf("%s: %s",rare[i],ship_keep&(1u<<i)?"KEEP":"SELL");
-            }
-            gotoxy(0,9);printf("L/R: change gear");
-            if(!st_game_ship_gear_fits(&game,chosen_ship)){gotoxy(0,10);printf("No slot = sold");}
-        }else{
-            gotoxy(0,6);printf("Cargo %u",(unsigned)ship->cargo_bays);
-            gotoxy(0,7);printf("Fuel %u",(unsigned)ship->fuel_tanks);
-            gotoxy(0,8);printf("Hull %u",(unsigned)ship->hull_strength);
-            gotoxy(0,9);printf("Cr/fuel %u",(unsigned)ship->fuel_cost);
-            gotoxy(0,10);printf("W:%u S:%u G:%u",(unsigned)ship->weapon_slots,
-              (unsigned)ship->shield_slots,(unsigned)ship->gadget_slots);
-        }
-        gotoxy(0,11);
-        if(chosen_ship==game.ship_type)printf("CURRENT SHIP");
-        else if(game.galaxy.systems[game.current].market.tech<ship->min_tech)
-             printf("NOT SOLD HERE");
-        else if(st_reactor_active(&game))printf("REACTOR ABOARD");
-        else if(st_crew_occupied_berths(&game)>st_crew_capacity(chosen_ship))printf("TOO FEW CREW BERTHS");
-        else if(delta<0){printf("Refund: ");print_credits((uint32_t)(-delta));}
-        else {printf("Cost: ");print_credits((uint32_t)delta);}
-        gotoxy(0,12);printf("Needs tech %u",(unsigned)ship->min_tech);
-        gotoxy(0,13);printf("Crew berths: %u",(unsigned)st_crew_capacity(chosen_ship));
-        gotoxy(0,14);printf("Cr: ");print_credits(game.credits);
-        if(!choosing && !st_game_ship_gear_fits(&game,chosen_ship)){gotoxy(0,15);printf("Some gear sold");}
-        gotoxy(0,16);
-        if(page==PAGE_SHIP_CONFIRM)printf("A: CONFIRM TRADE");
-        else printf("UP/DN: NEXT SHIP");
-        gotoxy(0,17);printf("A: OK   B: BACK");
-        if(!choosing)st_draw_ship_portrait(chosen_ship);
+        st_draw_ship_offer(&game,chosen_ship,page==PAGE_SHIP_CONFIRM,ship_keep);
     }else if(page==PAGE_GEAR_LIST || page==PAGE_GEAR_CONFIRM){
         uint8_t installed=gear_already_installed();
         uint8_t status=st_game_equipment_buy_status(&game,gear_category,gear_item);

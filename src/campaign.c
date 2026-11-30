@@ -175,10 +175,16 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
     /* A reactor-only arrest must not undo completed Wild/Zeethibal progress. */
     if(g->wild.status==1u){g->wild.status=0u;g->port_news|=ST_PORT_NEWS_BIT(ST_PORT_WILD_ARREST);}
     if(st_reactor_active(g))g->cargo_quests.reactor=0u;
+    /* Palm Arrested() calls market-only Arrival(), not Travel()'s
+     * normal arrival repair, refueling and tribble processing. The port
+     * already updated the destination market when the voyage began. */
     g->cargo_quests.arrival_pending=0u;
     g->marie_pending=0u;
     if(g->credits<fine){
-        int32_t value=st_game_ship_tradein(g);
+        /* Encounter.c: CurrentShipPrice(true), including legal cargo.
+         * Forced sale uses the insured hull value even with tribbles. */
+        int32_t value=st_game_ship_without_cargo(g,1u);
+        for(i=0u;i<ST_GOODS;i++)value+=(int32_t)g->cost_basis[i];
         if(value>0){
             w=(uint32_t)value;
             g->credits=w>ST_MAX_CREDITS-g->credits ? ST_MAX_CREDITS : g->credits+w;
