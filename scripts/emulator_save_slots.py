@@ -71,6 +71,17 @@ def main(build_rom):
                 press(p,"a",settle=6000)
             else:press(p,"start",settle=6000)
             verify_credits(p,1000)
+            open_hub_option(p,"MARKET")
+            rows=screen_lines(p)
+            assert rows[2].startswith("BUY") and rows[14]=="Water",rows
+            press(p,"down")
+            press(p,"right")
+            assert screen_lines(p)[14]=="Furs" and screen_lines(p)[2].startswith("SELL")
+            # Leave the selection changed for the next career, except slot
+            # four whose existing buy helper expects the BUY tab.
+            if slot==3:
+                press(p,"left")
+            press(p,"b")
             if slot in (1,2):
                 open_hub_option(p,"BANK")
                 for _ in range(slot):press(p,"a",settle=SETTLE)

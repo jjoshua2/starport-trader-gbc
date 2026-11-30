@@ -20,6 +20,7 @@ class Playthrough:
         self.boot()
 
     def boot(self):
+        self.market_selection = None
         self.emulator = PyBoy(str(self.rom), window="null", sound_emulated=False, fast_mode=True)
         self.emulator.set_emulation_speed(0)
         self.tick(420)
@@ -99,7 +100,10 @@ class Playthrough:
 
     def trade(self, mode, good, goods):
         self.hub_option("MARKET")
-        lines = self.wait_until(lambda rows: rows[2].startswith(("BUY", "SELL")))
+        lines = self.wait_until(lambda rows: rows[2].startswith(("BUY", "SELL")) and rows[14] and any(row.startswith(">") for row in rows[4:14]))
+        current_selection = (lines[2].split()[0], next(i for i, row in enumerate(lines[4:14]) if row.startswith(">")))
+        if self.market_selection is not None:
+            assert current_selection == self.market_selection, (current_selection, self.market_selection, lines)
         if not lines[2].startswith(mode):
             self.press("right")
         lines = self.rows()
@@ -117,12 +121,19 @@ class Playthrough:
         assert self.rows()[10] == f"Quantity: {maximum} / {maximum}", self.rows()
         self.press("a", settle=100)
         self.wait_until(lambda rows: rows[2].startswith(mode) and rows[16] == "A: Quantity")
+        self.market_selection = (mode, good)
         self.press("b")
 
     def warp(self, world, index, count):
         self.hub_option("GALAXY MAP", settle=64)
         self.wait_until(lambda rows: rows[2] == "GALAXY NAVIGATOR" and rows[14])
+        # The planner index is relative to the first reachable world. A
+        # same-port reopened map can instead begin at a remembered target.
         self.choose(count, 0, index, settle=64)
+        for _ in range(count):
+            if self.rows()[14] == world:
+                break
+            self.press("down", settle=64)
         assert self.rows()[14] == world, self.rows()
         self.press("a", settle=28)
         self.wait_until(lambda rows: rows[3] == f"Target: {world}" and rows[14] == "Confirm voyage?")

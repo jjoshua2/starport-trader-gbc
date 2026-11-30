@@ -140,7 +140,7 @@ static void print_balance(int32_t amount){
 static uint8_t max_trade_quantity(void){
     uint16_t n;
     if(!dumping)return st_trade_screen_max_quantity(&game,good,tab_sell);
-    n=dumping==1u ? st_game_dump_limit(&game,good) : dumping==3u ? st_game_encounter_plunder_limit(&game,good) : game.cargo[good];
+    n=dumping==1u ? st_game_dump_limit(&game,good) : dumping==3u ? st_game_encounter_plunder_limit(&game,enc_good) : game.cargo[enc_good];
     return (uint8_t)(n>75u?75u:n);
 }
 static void header(void){
@@ -311,15 +311,16 @@ static void draw(void){
         gotoxy(0,16);printf("%s",price ? "A: Quantity" : "No local quote");
         gotoxy(0,17);printf("B: Back");
     }else if(page==PAGE_TRADE){
+        uint8_t selected=dumping>=2u?enc_good:good;
         uint8_t maxq=max_trade_quantity();
         uint16_t price=dumping==1u ? 5u*(game.difficulty+1u) :
-                       dumping>=2u ? 0u : tab_sell?game.sell_price[good]:game.buy_price[good];
-        gotoxy(0,3);printf("%s: %s",dumping==1u?"Dump":dumping==2u?"Jettison":dumping==3u?"Take":tab_sell?"Sell":"Buy",st_goods[good].name);
+                       dumping>=2u ? 0u : tab_sell?game.sell_price[selected]:game.buy_price[selected];
+        gotoxy(0,3);printf("%s: %s",dumping==1u?"Dump":dumping==2u?"Jettison":dumping==3u?"Take":tab_sell?"Sell":"Buy",st_goods[selected].name);
         gotoxy(0,5);printf("Price: %u",(unsigned)price);
-        st_draw_trade_icon(good);
-        gotoxy(0,6);printf("Owned: %u",(unsigned)game.cargo[good]);
+        st_draw_trade_icon(selected);
+        gotoxy(0,6);printf("Owned: %u",(unsigned)game.cargo[selected]);
         gotoxy(0,7);if(dumping==2u)printf("Risk: police record");
-        else printf("Available: %u",(unsigned)(dumping==3u?game.encounter.session.opponent.cargo[good]:game.galaxy.systems[game.current].stock[good]));
+        else printf("Available: %u",(unsigned)(dumping==3u?game.encounter.session.opponent.cargo[selected]:game.galaxy.systems[game.current].stock[selected]));
         gotoxy(0,8);printf("Free bays: %u",(unsigned)(st_game_cargo_bays(&game)-st_game_hold(&game)));
         gotoxy(0,10);printf("Quantity: %u / %u",(unsigned)quantity,(unsigned)maxq);
         gotoxy(0,11);printf("Total: ");print_credits((uint32_t)quantity*price);
@@ -455,7 +456,7 @@ static void start_new(void){
         (void)st_career_copy_name(game.commander_name,setup_name);
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
         enc_confirm=0u;enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
-        jump_mode=0u;target=game.current;choose_target(1);
+        jump_mode=0u;target=game.current;
         page=PAGE_HUB;
         st_sram_save(&game);
         saved_game_status=ST_SAVE_ACTIVE;
@@ -530,7 +531,7 @@ static void press(uint8_t key){
             good=0;menu_item=0;tab_sell=0;
             enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
             jump_mode=0u;
-            if(!game.game_over){target=game.current;choose_target(1);}
+            if(!game.game_over)target=game.current;
             loading_speed(0u);
             draw();
         }
@@ -646,7 +647,7 @@ static void press(uint8_t key){
             }
             enc_confirm=0u;
             if((act==ST_ENC_ACTION_JETTISON || act==ST_ENC_ACTION_PLUNDER) && st_game_encounter_select_good(&game,act,1u,0u,&enc_good)){
-                dumping=act==ST_ENC_ACTION_PLUNDER?3u:2u;good=enc_good;quantity=1u;page=PAGE_TRADE;
+                dumping=act==ST_ENC_ACTION_PLUNDER?3u:2u;quantity=1u;page=PAGE_TRADE;
                 draw();return;
             }
             if(act==ST_ENC_ACTION_BUY || act==ST_ENC_ACTION_SELL){
@@ -684,7 +685,12 @@ static void press(uint8_t key){
         if(key & J_DOWN)menu_item=(uint8_t)((menu_item+1u)%HUB_ITEMS);
         if(key & J_A){
             page=menu_pages[menu_item];
-            if(page==PAGE_MAP){jump_mode=0u;target=game.current;choose_target(1);}
+            if(page==PAGE_MAP){
+                jump_mode=0u;
+                /* Keep a valid same-port selection, but recheck current fuel,
+                 * ship and normal warp rules before allowing confirmation. */
+                if(!route_target(game.current,target)){target=game.current;choose_target(1);}
+            }
             if(page==PAGE_BANK)bank_feedback=0u;
         }else if(key & J_SELECT)page=PAGE_PORT_REPORT;
     }else if(page==PAGE_PORT_REPORT){
@@ -786,8 +792,8 @@ static void press(uint8_t key){
         if(key & (J_B|J_A)){
            if((key & J_A) && !(key & J_B) && limit && quantity>0){
               if(dumping==1u)st_game_dump(&game,good,quantity);
-              else if(dumping==2u)enc_feedback=st_game_encounter_jettison(&game,good,quantity);
-              else if(dumping==3u)enc_feedback=st_game_encounter_plunder(&game,good,quantity);
+              else if(dumping==2u)enc_feedback=st_game_encounter_jettison(&game,enc_good,quantity);
+              else if(dumping==3u)enc_feedback=st_game_encounter_plunder(&game,enc_good,quantity);
               else if(tab_sell)st_game_sell(&game,good,quantity);
               else st_game_buy(&game,good,quantity);
               st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
@@ -825,7 +831,8 @@ static void press(uint8_t key){
                 }
                 jump_mode=0u;
                 page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
-                enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;good=0;
+                enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
+                target=game.current;
                 st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
                 drawn_encounter_round=0;
                 st_audio_play(ST_AUDIO_WARP);
@@ -875,7 +882,7 @@ static void press(uint8_t key){
             ship_feedback=st_game_purchase_ship(&game,chosen_ship);
             if(ship_feedback==ST_TRADE_OK){
                 st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
-                target=game.current;choose_target(1);
+                /* Map entry revalidates the remembered destination. */
                 page=PAGE_SHIP;
             }else page=PAGE_SHIP_LIST;
         }

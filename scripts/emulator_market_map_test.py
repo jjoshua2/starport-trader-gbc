@@ -35,6 +35,12 @@ def check_market(emulator, out):
     rows = screen_lines(emulator)
     assert rows[2].startswith("SELL") and rows[3].split() == ["GOODS", "PRICE", "OWNED"], rows
     assert int(rows[4].split()[-1]) == 1, "Purchased cargo did not appear in the Owned column"
+    press(emulator, "down")
+    remembered = screen_lines(emulator)
+    assert remembered[14] == "Furs", remembered
+    press(emulator, "b")
+    open_hub_option(emulator, "MARKET")
+    assert screen_lines(emulator) == remembered, "Market cursor/tab lost on reopen"
     press(emulator, "b")
 
 
@@ -48,6 +54,14 @@ def check_map(emulator, out):
     assert metrics is not None, rows
     routes, fuel, tank = map(int, metrics.groups())
     assert routes > 0 and 0 < fuel <= tank, rows
+    if routes > 1:
+        first = rows[14]
+        press(emulator, "down")
+        remembered = screen_lines(emulator)
+        assert remembered[14] != first, remembered
+        press(emulator, "b")
+        open_hub_option(emulator, "GALAXY MAP")
+        assert screen_lines(emulator) == remembered, "Map target/route lost on reopen"
     for _ in range(routes):
         rows = screen_lines(emulator)
         if rows[15].startswith("Fuel:"):
@@ -151,6 +165,7 @@ def check_wreck_jettison(build_rom, planner, directory):
         press(emulator, "right")
         rows = screen_lines(emulator)
         assert int(rows[4].split()[-1]) == 1 and int(rows[5].split()[-1]) == 14, rows
+        assert rows[14] == "Water", "Encounter cargo selection leaked into market cursor"
     finally:
         emulator.stop(save=False)
     print("PASS: full-hold wreck jettison, cancel, salvage and cargo counts")
