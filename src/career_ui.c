@@ -171,3 +171,20 @@ void st_draw_installed_gear(const STGame *g) __banked{
     gotoxy(0,16);printf("Fuel %u/%u",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
     gotoxy(0,17);printf("B: BACK");
 }
+
+/* Result rendering belongs with career statistics, not the controller bank. */
+void st_draw_career_ending(const STGame *g) __banked {
+    gotoxy(0,4);
+    if(g->game_over==ST_CAREER_CHARTERED)printf("%s",g->campaign.moon_bought ? "MOON CLAIMED" : "SETTLEMENT FOUNDED");
+    else if(g->game_over==ST_CAREER_RETIRED)printf("CAREER COMPLETE");
+    else printf("SHIP DESTROYED");
+    gotoxy(0,6);printf("Day %u",(unsigned)g->days);
+    gotoxy(0,8);printf("Score: ");st_draw_score_percent(st_career_points(g));
+    if(g->game_over==ST_CAREER_CHARTERED){
+        gotoxy(0,10);printf("Credits: ");print_credits(g->credits);
+    }
+    gotoxy(0,12);printf("%s",g->commander_name);
+    gotoxy(0,15);printf("A: RANKINGS");
+    gotoxy(0,16);printf("START: NEW GAME");
+    gotoxy(0,17);printf("B: TITLE");
+}

@@ -262,22 +262,7 @@ static void draw(void){
         if(enc_auto){st_draw_auto_controls(&game,enc_auto);st_auto_begin(&game);}
         return;
     }
-    if(page==PAGE_ENDING){
-        gotoxy(0,4);
-        if(game.game_over==ST_CAREER_CHARTERED)printf("%s",game.campaign.moon_bought ? "MOON CLAIMED" : "SETTLEMENT FOUNDED");
-        else if(game.game_over==ST_CAREER_RETIRED)printf("CAREER COMPLETE");
-        else printf("SHIP DESTROYED");
-        gotoxy(0,6);printf("Day %u",(unsigned)game.days);
-        gotoxy(0,8);printf("Score: ");st_draw_score_percent(st_career_points(&game));
-        if(game.game_over==ST_CAREER_CHARTERED){
-            gotoxy(0,10);printf("Credits: ");print_credits(game.credits);
-        }
-        gotoxy(0,12);printf("%s",game.commander_name);
-        gotoxy(0,15);printf("A: RANKINGS");
-        gotoxy(0,16);printf("START: NEW GAME");
-        gotoxy(0,17);printf("B: TITLE");
-        return;
-    }
+    if(page==PAGE_ENDING){st_draw_career_ending(&game);return;}
     if(page==PAGE_CAREER || page==PAGE_RETIRE){st_draw_career(&game,page==PAGE_RETIRE);return;}
     if(page==PAGE_STATS){st_draw_commander_stats(&game);return;}
     if(page==PAGE_BANK){
@@ -285,32 +270,7 @@ static void draw(void){
     }else if(page==PAGE_BANK_AMOUNT){
         st_draw_bank_amount(&game,&bank_edit);
     }else if(page==PAGE_COVERAGE){
-        gotoxy(0,3);printf("SHIP COVERAGE");
-        gotoxy(0,5);printf("Escape pod: %s",game.services.escape_pod ? "READY" : "NONE");
-        gotoxy(0,6);printf("Policy: %s",game.services.insurance ? "ACTIVE" : "OFF");
-        gotoxy(0,8);
-        if(game.services.escape_pod){
-            if(game.services.insurance){
-                printf("Premium: ");print_credits(st_recovery_premium(&game));printf(" cr");
-                gotoxy(0,9);printf("Charged per warp");
-                gotoxy(0,10);printf("Cover: ship value");
-            }else{
-                printf("Flea costs 500 cr");
-                gotoxy(0,9);printf("Policy pays value");
-            }
-            gotoxy(0,11);printf("New Flea; cargo lost");
-        }else{
-            printf("Pod cost: ");print_credits(ST_ESCAPE_POD_COST);printf(" cr");
-            gotoxy(0,10);printf("Policy requires pod");
-        }
-        gotoxy(0,12);printf("Cash: ");print_credits(game.credits);
-        if(coverage_feedback==ST_TRADE_NO_FUNDS){gotoxy(0,13);printf("NOT ENOUGH CREDITS");}
-        else if(coverage_feedback==ST_TRADE_UNAVAILABLE){gotoxy(0,13);printf("NOT SOLD HERE");}
-        gotoxy(0,14);printf("Fees paid ");print_credits(game.services.fees_paid);
-        gotoxy(0,15);
-        if(!game.services.escape_pod)printf("A: INSTALL POD");
-        else printf("A: %s POLICY",game.services.insurance ? "CANCEL" : "ENABLE");
-        gotoxy(0,17);printf("B: BANK");
+        st_draw_coverage(&game,coverage_feedback);
     }else if(page==PAGE_HUB){
         st_draw_hub(&game,menu_item,enc_feedback);
     }else if(page==PAGE_MARKET){
