@@ -49,6 +49,8 @@ static const palette_color_t icon_palettes[5][4]={
 static const uint8_t palette_for_good[ST_GOODS]={2,3,3,3,2,4,5,4,6,4};
 enum { ICONS_CLEAR, ICONS_MARKET, ICONS_CONFIRM };
 static uint8_t icons_active,market_selected;
+static uint16_t event_mask;
+static const char *const event_names[8]={"","War","Plague","Drought","Boredom","Cold spell","Crop failure","Labor short"};
 /* Palette 0 is the paper/font; 2–6 remain exclusively commodity art.
  * Slot 1 identifies the mode and focused name; slot 7 is the live status.
  * The color-zero/three entries preserve strong console-font contrast. */
@@ -100,6 +102,11 @@ void st_trade_render_clear(void) ST_TRADE_RENDER_BANKED {
     if(icons_active==ICONS_MARKET){
         fill_bkg_rect_attributes(1u,MARKET_FIRST_ROW,1u,ST_GOODS,0u);
         market_focus(market_selected,0u);
+        if(event_mask){
+            fill_bkg_rect_attributes(0u,MARKET_FIRST_ROW,1u,ST_GOODS,0u);
+            fill_bkg_rect_attributes(10u,MARKET_FIRST_ROW,5u,ST_GOODS,0u);
+        }
+        event_mask=0u;
         fill_bkg_rect_attributes(0u,2u,20u,1u,0u);
         fill_bkg_rect_attributes(0u,16u,20u,1u,0u);
     }else if(icons_active==ICONS_CONFIRM){
@@ -118,16 +125,24 @@ static void market_footer(const STGame *g,uint8_t selected,uint8_t selling){
     };
     uint8_t status=st_trade_screen_status(g,selected,selling);
     fill_bkg_rect(0,14,20,1,0u);
-    gotoxy(0,14);printf("%s",st_goods[selected].name);
+    gotoxy(0,14);
+    if(event_mask & (1u<<selected)){
+        uint8_t event=g->galaxy.systems[g->current].market.status;
+        printf("%s!%s",selected==ST_GOOD_CRYSTALS?"Crystals":st_goods[selected].name,event_names[event]);
+    }else printf("%s",st_goods[selected].name);
     fill_bkg_rect(0,16,20,1,0u);
     gotoxy(0,16);printf("%s",labels[status]);
-    status_palette(status==ST_MARKET_READY?1u:
+    /* On a disrupted market, palette 7 remains the event red. A normal
+     * available action is neutral; refusal still carries explicit text. */
+    if(event_mask)fill_bkg_rect_attributes(0u,16u,20u,1u,status==ST_MARKET_READY?0u:7u);
+    else status_palette(status==ST_MARKET_READY?1u:
         status==ST_MARKET_DEBT || status==ST_MARKET_NO_FUNDS?3u:2u);
 }
 void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED {
     const uint16_t *prices=selling ? g->sell_price : g->buy_price;
     const uint16_t *counts=selling ? g->cargo : g->galaxy.systems[g->current].stock;
     uint8_t i;
+    event_mask=0u;
     set_bkg_data(TILE_COMMODITY,ST_GOODS,commodity_tiles);
     set_bkg_palette(ICON_PALETTE_START,5u,icon_palettes[0]);
     gotoxy(2,3);printf("GOODS");
@@ -137,7 +152,9 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
         uint8_t row=(uint8_t)(MARKET_FIRST_ROW+i);
         const char *name=i==ST_GOOD_CRYSTALS ? "Crystals" : st_goods[i].name;
         uint8_t tiles[20]={0},j=2u;
-        tiles[0]=i==selected ? '>'-' ' : 0u;
+        uint8_t event=st_trade_local_event(g,i,selling);
+        if(event)event_mask|=(uint16_t)(1u<<i);
+        tiles[0]=i==selected ? '>'-' ' : event?'!'-' ':0u;
         tiles[1]=(uint8_t)(TILE_COMMODITY+i);
         while(*name && j<10u)tiles[j++]=(uint8_t)(*name++-' ');
         if(prices[i])decimal_tiles(tiles+10u,prices[i],5u);
@@ -148,12 +165,17 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
         }else decimal_tiles(tiles+16u,counts[i],4u);
         set_bkg_tiles(0,row,20u,1u,tiles);
         set_bkg_attribute_xy(1,row,palette_for_good[i]);
+        if(event){
+            set_bkg_attribute_xy(0u,row,7u);
+            fill_bkg_rect_attributes(10u,row,5u,1u,7u);
+        }
     }
     icons_active=ICONS_MARKET;
     market_selected=selected;
     set_bkg_palette(1u,1u,trade_headers[selling?1u:0u]);
     fill_bkg_rect_attributes(0u,2u,20u,1u,1u);
     market_focus(selected,1u);
+    if(event_mask)status_palette(3u);
     fill_bkg_rect_attributes(0u,16u,20u,1u,7u);
     market_footer(g,selected,selling);
 }
@@ -163,7 +185,7 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
  */
 void st_move_market_cursor(const STGame *g,uint8_t previous,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED {
     if(previous==selected)return;
-    gotoxy(0,MARKET_FIRST_ROW+previous);putchar(' ');
+    gotoxy(0,MARKET_FIRST_ROW+previous);putchar(event_mask&(1u<<previous)?'!':' ');
     gotoxy(0,MARKET_FIRST_ROW+selected);putchar('>');
     market_focus(previous,0u);
     market_focus(selected,1u);

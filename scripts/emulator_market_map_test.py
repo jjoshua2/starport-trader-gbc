@@ -29,7 +29,7 @@ def check_market(emulator, out):
     image.save(out / "market-commodity-icons.png")
     buy_header=image.getpixel((159,23))
     attrs=market_attributes(emulator)
-    assert attrs[2]==bytes([1])*20 and attrs[16]==bytes([7])*20
+    assert attrs[2]==bytes([1])*20 and attrs[16] in (bytes([7])*20,bytes(20))
     assert attrs[4][2:10]==bytes([1])*8 and attrs[5][2:10]==bytes(8)
     assert [attrs[y][1] for y in range(4,14)]==[2,3,3,3,2,4,5,4,6,4]
 
@@ -54,7 +54,7 @@ def check_market(emulator, out):
     partial=emulator.screen.image.convert("RGB").tobytes()
     emulator.screen.image.save(out / "market-sell-color.png")
     remembered = screen_lines(emulator)
-    assert remembered[14] == "Furs", remembered
+    assert remembered[14].split("!")[0] == "Furs", remembered
     press(emulator, "b")
     open_hub_option(emulator, "MARKET")
     assert screen_lines(emulator) == remembered, "Market cursor/tab lost on reopen"
@@ -62,6 +62,41 @@ def check_market(emulator, out):
     press(emulator, "b")
     assert all(not any(row) for row in market_attributes(emulator)),"Market colors leaked into hub"
 
+
+def check_local_event(rom,planner,directory):
+    local=directory/"market-local-event.gbc"
+    shutil.copyfile(rom,local)
+    local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+        [planner.resolve(),"--market-local-event"]))
+    p=boot(local)
+    try:
+        press(p,"a",settle=1200)
+        snapshot=bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])
+        open_hub_option(p,"MARKET")
+        rows=screen_lines(p)
+        attrs=market_attributes(p)
+        assert rows[6].startswith("!") and "Food" in rows[6],rows
+        assert attrs[6][10:15]==bytes([7])*5 and attrs[4][10:15]==bytes(5)
+        assert rows[4].split()[-2]=="2",rows
+        press(p,"down");press(p,"down")
+        assert screen_lines(p)[14]=="Food!Crop failure",screen_lines(p)
+        p.screen.image.save("build/smoke/market-crop-failure.png")
+        colors=p.screen.image.convert("RGB").crop((80,48,120,56)).getcolors()
+        assert any(r>g+35 and r>b+35 for _,(r,g,b) in colors),colors
+        press(p,"up")
+        assert screen_lines(p)[6].startswith("!")
+        press(p,"down")
+        partial=market_attributes(p)
+        pixels=p.screen.image.convert("RGB").tobytes()
+        press(p,"b");open_hub_option(p,"MARKET")
+        assert market_attributes(p)==partial and p.screen.image.convert("RGB").tobytes()==pixels
+        press(p,"right")
+        assert market_attributes(p)[6][10:15]==bytes([7])*5
+        press(p,"b")
+        assert all(not any(row) for row in market_attributes(p))
+        assert bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])==snapshot
+    finally:p.stop(save=False)
+    print("PASS: visible crop failure highlights Food, not unusually cheap Water; both tabs, selection, color cleanup and no writes")
 
 def region(emulator, x, y, w, h):
     return [list(emulator.memory[0x9800 + (y + row) * 32 + x:
@@ -450,7 +485,7 @@ def check_wreck_jettison(build_rom, planner, directory):
         press(emulator, "right")
         rows = screen_lines(emulator)
         assert int(rows[4].split()[-1]) == 1 and int(rows[5].split()[-1]) == 14, rows
-        assert rows[14] == "Water", "Encounter cargo selection leaked into market cursor"
+        assert rows[14].split("!")[0] == "Water", "Encounter cargo selection leaked into market cursor"
     finally:
         emulator.stop(save=False)
     print("PASS: full-hold wreck jettison, cancel, salvage and cargo counts")
@@ -561,6 +596,7 @@ def main(build_rom, planner=None):
         finally:
             emulator.stop(save=False)
         if planner is not None:
+            check_local_event(build_rom,planner,Path(temp))
             check_tech_view(build_rom,planner,Path(temp))
             check_known_resource(build_rom, planner, Path(temp))
             check_voyage_fees(build_rom, planner, Path(temp))
