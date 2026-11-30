@@ -405,3 +405,41 @@ Compare v5/v6 on Impossible and Impossible+ A at 20/22/25 points on
 conditional winner medians and paired voyage changes. Bot rates are
 not human probabilities. The earlier extended budgets are diagnostic,
 not targets for enjoyable play.
+
+## Exact acceptance matrix
+
+The extended workflows require the exact Cartesian product of requested seeds, policies and difficulties, including mode (coverage, baseline, competitive), classic challenge and 20-point skill budget. Equal row counts or two equally truncated runs are insufficient. Reports reject missing/unexpected/duplicate keys and incomplete directed graph runs. Run the single V1 software acceptance workflow from Actions on a selected candidate branch/tag to collect all eight checks against the same commit; it never publishes or freezes a release. Individual extended workflows remain available independently.
+
+
+## Revision 7 — isolated informed-policy ablations
+
+Revision 6 regressed all 16 matched build/mode comparisons at the 1000
+voyage cap despite faster conditional wins and higher wealth among many
+budget-limited careers. Keep v5 the reference. The focus-mask experiment
+`--competitive --focus-growth N` uses v5 plus explicitly selected options:
+1 = feasible moon financing, 2 = news/decaying quotes, 4 = shielded
+weaponless cargo hulls, 8 = artifact contract. 15 combines all four.
+V6 remains available as a separate historical control. Compare one
+factor at a time rather than assuming the combined result identifies
+which factor caused the regression.
+
+For the finance option, remember actual advertised/encountered moon
+sellers. Only pursue them before cash is sufficient when public
+technology and conservative trade-in estimates allow a shielded
+replacement, basic outfit, moon and onward reserve. Low-tech or
+otherwise infeasible moon ports do not freeze the merchant's trading
+plan. Exact local quote and actual campaign offer gate the trade-down.
+Do not liquidate special equipment, committed cargo/passengers, or
+replace a reactor ship. Budget a small token cargo on funded final
+voyages rather than risking the entire moon fund. No new game rule,
+quest reward, hidden market read or fixture funds in frequency samples.
+Diagnostic counts record moon offer visits, blocked attempts and funded
+travel. These hypotheses need matched results, not assumed improvements.
+
+Compare v5 and each isolated focus option on two skill allocations at 25
+points and a 22-point build, both classic Impossible and ultimate A,
+150 fresh matched seeds per cell. The combined mask is a separate
+exploratory condition. Repeat promising individual options on new
+seeds before recommending a production calibration. Historical original
+rules and schema remain unchanged; main's semantic save validation and
+acceptance-matrix documentation are included in the branch.

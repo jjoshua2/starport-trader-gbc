@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Compare generated galaxy distributions, not individual seed outcomes."""
+import argparse
 import json
 import math
 import sys
@@ -10,13 +11,29 @@ def read(path):
     for line in lines:
         if not line.startswith("GALAXY_STATS "):
             print(line)
-    return json.loads(next(line[13:] for line in lines if line.startswith("GALAXY_STATS ")))
+    records = [line[13:] for line in lines if line.startswith("GALAXY_STATS ")]
+    if len(records) != 1:
+        raise ValueError(f"{path}: expected exactly one galaxy summary, got {len(records)}")
+    return json.loads(records[0])
 
 def main():
-    print("REFERENCE:")
-    old = read(sys.argv[1])
-    print("CANDIDATE:")
-    new = read(sys.argv[2])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--require-graphs", type=int)
+    parser.add_argument("paths", nargs="+")
+    args = parser.parse_args()
+    if len(args.paths) not in (1, 2):
+        parser.error("Supply one route-audit log or a reference/candidate pair")
+    if len(args.paths) == 1 and args.require_graphs is None:
+        parser.error("A single log requires --require-graphs")
+    old = read(args.paths[0])
+    new = read(args.paths[1]) if len(args.paths) == 2 else old
+    if args.require_graphs is not None:
+        for stats in (old, new):
+            if stats["graphs"] != args.require_graphs or stats["worlds"] != args.require_graphs * 120:
+                raise ValueError(f"Incomplete graph audit: {stats['graphs']} graphs, {stats['worlds']} worlds")
+        print(f"PASS: expected {args.require_graphs} complete galaxies per input")
+    if len(args.paths) == 1:
+        return
     assert old["graphs"] == new["graphs"]
     graphs, worlds = old["graphs"], old["worlds"]
     assert worlds == new["worlds"]

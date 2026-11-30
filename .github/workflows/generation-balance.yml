@@ -7,6 +7,7 @@ on:
       - 'scripts/compare_generation_balance.py'
       - '.github/workflows/generation-balance.yml'
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -16,7 +17,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Compare 2,500 galaxies per generator
-        run: make -j4 test-generation-balance CC=gcc
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          git rev-parse HEAD > build/generation-commit.txt
+          make -j4 test-generation-balance CC=gcc
+          python3 scripts/compare_generation_balance.py --require-graphs 2500 build/generation-reference.txt build/generation-candidate.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

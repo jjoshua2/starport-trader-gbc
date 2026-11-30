@@ -131,12 +131,93 @@ static void test_semantic_recovery(void){
     puts("PASS: semantic recovery, coherent history, sequence wrap/tie, safe next write, no invalidation without valid backup");
 }
 
+/* Even a record with a valid recomputed CRC must not put untrusted
+ * indices into market/restock/display tables or the Navigator. Exercise
+ * distant world metadata as well as wormhole endpoints. */
+static void test_world_index_recovery(void){
+    static const uint16_t offsets[]={
+        ST_SAVE_HEADER_BYTES+(ST_SYSTEMS-1u)*ST_SAVE_WORLD_BYTES+offsetof(STSystem,market)+offsetof(STWorldMarket,tech),
+        ST_SAVE_HEADER_BYTES+(ST_SYSTEMS-1u)*ST_SAVE_WORLD_BYTES+offsetof(STSystem,market)+offsetof(STWorldMarket,politics),
+        ST_SAVE_HEADER_BYTES+(ST_SYSTEMS-1u)*ST_SAVE_WORLD_BYTES+offsetof(STSystem,market)+offsetof(STWorldMarket,status),
+        ST_SAVE_HEADER_BYTES+(ST_SYSTEMS-1u)*ST_SAVE_WORLD_BYTES+offsetof(STSystem,market)+offsetof(STWorldMarket,resource),
+        ST_SAVE_HEADER_BYTES+(ST_SYSTEMS-1u)*ST_SAVE_WORLD_BYTES+offsetof(STSystem,market)+offsetof(STWorldMarket,size),
+        ST_SAVE_FIELD_OFFSET(0,galaxy.wormholes)+ST_WORMHOLES-1u
+    };
+    static const uint8_t invalid[]={ST_TECH_LEVELS,ST_POLITICS,8u,13u,5u,ST_SYSTEMS};
+    volatile uint8_t *second=save_ram+ST_SAVE_SLOT_BYTES;
+    uint8_t i;
+    assert(st_game_new(&g,123123UL,2u));
+    for(i=0u;i<sizeof(invalid);i++){
+        memset((void *)save_ram,0,sizeof(save_ram));
+        st_save_store_slots(save_ram,&g);
+        ++g.credits;
+        st_save_store_slots(save_ram,&g);
+        --g.credits;
+        second[offsets[i]]=invalid[i];
+        resequence(second,2u);
+        assert(st_save_slot_valid(second,0));
+        assert(!st_save_load_slots(&restored,save_ram));
+        assert(st_save_recover_slots(&restored,save_ram)==ST_RESTORE_RECOVERED);
+        assert(!memcmp(&restored,&g,sizeof(g)));
+        assert(st_save_slot_valid(save_ram,0) && !st_save_slot_valid(second,0));
+        ++restored.credits;
+        st_save_store_slots(save_ram,&restored);
+        assert(st_save_slot_valid(save_ram,0) && st_save_slot_valid(second,0));
+        assert(st_save_load_slots(&restored,save_ram) && restored.credits==g.credits+1u);
+    }
+    memset((void *)save_ram,0,sizeof(save_ram));
+    puts("PASS: CRC-valid invalid market and wormhole indices recover safely");
+}
+
+/* Current-ABI semantic fixtures: a valid CRC is not a license to restore
+ * a wrapped cargo total or arbitrary historical spending. */
+static void test_cargo_bounds_recovery(void){
+    STGame good;
+    volatile uint8_t *second=save_ram+ST_SAVE_SLOT_BYTES;
+    uint8_t i;
+    assert(st_game_new(&good,123123UL,2u));
+    assert(st_game_cargo_bays(&good)==15u);
+    for(i=0u;i<4u;i++){
+        memset((void *)save_ram,0,sizeof(save_ram));
+        st_save_store_slots(save_ram,&good);
+        g=good;g.credits++;
+        if(i==0u){
+            g.cargo[0]=UINT16_MAX;g.cargo[1]=1u;
+            assert(st_game_hold(&g)==0u); /* old aggregate test missed this */
+        }else if(i==1u){
+            g.cargo[0]=8u;g.cargo[1]=8u; /* individually fit, jointly do not */
+        }else if(i==2u){
+            g.cost_basis[0]=1u; /* no units aboard */
+        }else{
+            g.cargo[0]=1u;g.cost_basis[0]=65536UL; /* beyond uint16 quote */
+        }
+        st_save_store_slots(save_ram,&g);
+        assert(st_save_slot_valid(second,0) && !st_save_load_slots(&restored,save_ram));
+        assert(st_save_recover_slots(&restored,save_ram)==ST_RESTORE_RECOVERED);
+        assert(!memcmp(&restored,&good,sizeof(good)) && !st_save_slot_valid(second,0));
+        restored.credits++;
+        st_save_store_slots(save_ram,&restored);
+        assert(st_save_slot_valid(second,0) && st_save_load_slots(&restored,save_ram));
+        assert(restored.credits==good.credits+1u && !st_game_hold(&restored));
+    }
+    /* Structural upper bound, including a free unit of another commodity.
+     * Deliberate codec fixture, not an assertion that normal quotes reach it. */
+    memset((void *)save_ram,0,sizeof(save_ram));
+    g=good;g.cargo[0]=14u;g.cost_basis[0]=14UL*UINT16_MAX;g.cargo[1]=1u;
+    st_save_store_slots(save_ram,&g);
+    assert(st_save_load_slots(&restored,save_ram) && !memcmp(&restored,&g,sizeof(g)));
+    memset((void *)save_ram,0,sizeof(save_ram));
+    puts("PASS: impossible cargo totals and purchase bases rejected; valid boundary/free cargo and recovery");
+}
+
 int main(void){
     uint16_t i;
     uint32_t seq0=0,seq1=0;
     assert(2u*ST_SAVE_SLOT_BYTES <= ST_SAVE_RAM_BANK_BYTES);
     test_compact_stock();
     test_semantic_recovery();
+    test_world_index_recovery();
+    test_cargo_bounds_recovery();
     assert(st_game_new(&g,123123UL,2));
     assert(st_save_status_slots(save_ram)==ST_SAVE_EMPTY);
     assert(!st_save_load_slots(&restored,save_ram));

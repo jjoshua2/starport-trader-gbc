@@ -55,7 +55,7 @@ def report(rows, name):
                      if r["cash_milestone_voyages_plus_one"][i]]
             print(f"  cash={target} reached={len(reached)}/{n} median_first_voyage="
                   f"{median(reached) if reached else 'n/a'}")
-        print("  growth="+str({k:sum(r.get(k,0) for r in rs) for k in ("growth_upgrades","growth_legs","observed_legs","market_news","moon_trade_downs","artifact_contracts")}))
+        print("  growth="+str({k:sum(r.get(k,0) for r in rs) for k in ("growth_upgrades","growth_legs","observed_legs","market_news","moon_trade_downs","artifact_contracts","moon_offer_visits","moon_offer_blocked","moon_finance_legs")}))
         budget=[r for r in rs if r["stop"] in ("voyage_budget","day_budget","budget")]
         if budget:
             print(f"  budget_stops={len(budget)} median_cash={median(r['cash'] for r in budget):.0f} "
@@ -67,11 +67,14 @@ def main():
     p.add_argument("baseline")
     p.add_argument("resilient")
     p.add_argument("--revisions", nargs=2, type=int, default=(2,3))
+    p.add_argument("--focus-mask", type=int)
     args = p.parse_args()
     a,b = load(args.baseline),load(args.resilient)
     assert a.keys() == b.keys()
     assert all(r["policy_revision"] == args.revisions[0] for r in a.values())
     assert all(r["policy_revision"] == args.revisions[1] for r in b.values())
+    if args.focus_mask is not None:
+        assert all(r.get("focus_mask")==args.focus_mask for r in b.values())
     print(f"Matched {len(a)} careers: {next(iter(a))[1:]}")
     old=report(a,f"v{args.revisions[0]}")
     new=report(b,f"v{args.revisions[1]}")
