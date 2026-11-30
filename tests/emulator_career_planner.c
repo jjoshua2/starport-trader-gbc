@@ -77,9 +77,11 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         st_crew_refresh(&game);
     } else if (!strcmp(type, "--ui-impossible-width")) {
         STHighScore result={"ABCDEFGHIJKLMNOPQRST",ST_SCORE_RETIRED,4u,65535u,10000L};
+        STHighScore loss={"DEBTOR",ST_SCORE_KILLED,4u,65535u,-99999999L};
         game.days=65535u;
         if(!st_career_copy_name(game.commander_name,result.name))return 1;
         (void)st_scores_insert(&scores,&result);
+        (void)st_scores_insert(&scores,&loss);
     } else if (!strcmp(type, "--ui-layout-extremes")) {
         STHighScore result={"ABCDEFGHIJKLMNOPQRST",ST_SCORE_RETIRED,2u,65535u,99999999L};
         /* Synthetic, current-format layout fixture. Not a claim of a

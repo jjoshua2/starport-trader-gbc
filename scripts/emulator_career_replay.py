@@ -259,7 +259,7 @@ class Playthrough:
                 self.emulator.tick(1, render=True)
                 self.emulator.screen.image.save(out / "career-full-moon-ending.png")
                 ranking = self.rankings()
-                assert "1. CHARTERED" in ranking and "2. EMPTY" in ranking, ranking
+                assert "1. MOON VICTORY" in ranking and "2. EMPTY" in ranking, ranking
                 progress = self.progress()
                 assert progress == (1, 4, 0, 1, 1), progress
                 legacy = self.legacy_head()

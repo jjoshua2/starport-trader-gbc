@@ -29,6 +29,10 @@ void st_draw_port_report(const STGame *game) __banked {
      * The 20-column port report abbreviates only the longest status. */
     static const char *const conditions[]={"Steady","War","Plague","Drought","Boredom","Cold spell","Crop failure","Labor short"};
     static const char *const sizes[]={"Tiny","Small","Medium","Large","Huge"};
+    /* Palm Global.c TechLevel and Activity tables. Keep numeric indices
+     * as well as the original meaning; shorten only to fit 20 columns. */
+    static const char *const tech[]={"Pre-agri.","Agricultural","Medieval","Renaissance","Early ind.","Industrial","Post-ind.","Hi-tech"};
+    static const char *const activity[]={"Absent","Minimal","Few","Some","Moderate","Many","Abundant","Swarms"};
     uint8_t good;
     uint8_t stocked = 0u;
 
@@ -39,8 +43,7 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0, 3); printf("PORT REPORT");
     gotoxy(0, 4); printf("%s", government->name);
     gotoxy(0, 5); printf("Size: %s", sizes[market->size]);
-    gotoxy(0, 6); printf("Tech level: %u/%u", (unsigned)market->tech,
-                        (unsigned)(ST_TECH_LEVELS - 1u));
+    gotoxy(0, 6); printf("Tech %u: %s",(unsigned)market->tech,tech[market->tech]);
     gotoxy(0, 7); printf("L CREW  UP OPTIONS");
     gotoxy(0, 8); printf("Market: %s", conditions[market->status]);
     st_draw_resource_line(9u,market->resource);
@@ -59,8 +62,8 @@ void st_draw_port_report(const STGame *game) __banked {
         default:if(game->debt>=75000UL)printf("DEBT WARNING");
             else if((game->preferences&ST_PREF_LOAN_REMIND) && game->debt && game->days && game->days%5u==0u)printf("Loan payment due");break;
     }
-    gotoxy(0, 11); printf("Police patrols: %u/7", (unsigned)government->police);
-    gotoxy(0, 12); printf("Pirate activity: %u/7", (unsigned)government->pirates);
+    gotoxy(0, 11); printf("Police %u: %s",(unsigned)government->police,activity[government->police]);
+    gotoxy(0, 12); printf("Pirates %u: %s",(unsigned)government->pirates,activity[government->pirates]);
     gotoxy(0, 13); printf("Goods in stock: %u", (unsigned)stocked);
     gotoxy(0, 14); printf("%s Blasters", government->blasters_ok ? "OK:" : "Ban:");
     gotoxy(0, 15); printf("%s Alien Crystals", government->crystals_ok ? "OK:" : "Ban:");

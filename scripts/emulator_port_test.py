@@ -14,15 +14,17 @@ def check_port_report(emulator):
     report = screen_lines(emulator)
     assert report[:2] == hub[:2] and "PORT REPORT" in report, report
     assert report[4] and report[5] in {f"Size: {size}" for size in ("Tiny", "Small", "Medium", "Large", "Huge")}, report
-    assert report[6] in {f"Tech level: {level}/7" for level in range(8)}, report
+    tech=("Pre-agri.","Agricultural","Medieval","Renaissance","Early ind.","Industrial","Post-ind.","Hi-tech")
+    activity=("Absent","Minimal","Few","Some","Moderate","Many","Abundant","Swarms")
+    assert report[6] in {f"Tech {i}: {label}" for i,label in enumerate(tech)},report
     assert report[8] in {f"Market: {status}" for status in ("Steady", "War", "Plague", "Drought",
                          "Boredom", "Cold spell", "Crop failure", "Labor short")}, report
     assert report[9] in {f"R: {resource}" for resource in ("Nothing special", "Mineral rich", "Mineral poor",
                          "Desert", "Sweetwater oceans", "Rich soil", "Poor soil", "Rich fauna", "Lifeless",
                          "Weird mushrooms", "Special herbs", "Artistic populace", "Warlike populace")}, report
     assert report[13] in {f"Goods in stock: {count}" for count in range(11)}, report
-    assert report[11] in {f"Police patrols: {rating}/7" for rating in range(8)}, report
-    assert report[12] in {f"Pirate activity: {rating}/7" for rating in range(8)}, report
+    assert report[11] in {f"Police {i}: {label}" for i,label in enumerate(activity)},report
+    assert report[12] in {f"Pirates {i}: {label}" for i,label in enumerate(activity)},report
     assert report[14] in {"OK: Blasters", "Ban: Blasters"}, report
     assert report[15] in {"OK: Alien Crystals", "Ban: Alien Crystals"}, report
     emulator.screen.image.save("build/smoke/port-report.png")
