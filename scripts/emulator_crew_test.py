@@ -22,8 +22,11 @@ def select_shipyard(emulator, action):
 
 def browse_bumblebee(emulator):
     select_shipyard(emulator, "BUY SHIP")
-    press(emulator, "down")
-    press(emulator, "down")
+    for _ in range(10):
+        rows = screen_lines(emulator)
+        if rows[4][:12].strip() == "Bumblebee":
+            break
+        press(emulator, "down")
     rows = screen_lines(emulator)
     # The tilemap also contains the portrait to the right of the name.
     assert rows[4][:12].strip() == "Bumblebee" and "Crew berths: 1" in rows, rows
@@ -141,6 +144,80 @@ def verify_named_crew(build_rom, planner, out):
         emulator.stop()
 
 
+def check_equipment_overview(build_rom, planner, out):
+    with TemporaryDirectory(prefix="starport-fitted-gear-") as temp:
+        rom = Path(temp) / "equipment.gbc"
+        shutil.copyfile(build_rom, rom)
+        emulator = boot(rom)
+        press(emulator, "start", settle=6000)
+        open_hub_option(emulator, "SHIPYARD")
+        press(emulator, "select")
+        rows = screen_lines(emulator)
+        assert rows[2] == "INSTALLED EQUIPMENT", rows
+        assert rows[4] == "1 Pulse laser" and rows[5] == "2 (not available)", rows
+        assert rows[8] == "1 (not available)" and rows[12] == "1 (empty)", rows
+        press(emulator, "a")
+        assert screen_lines(emulator) == rows, "Read-only overview accepted A"
+        press(emulator, "b")
+        select_shipyard(emulator, "BUY SHIP")
+        assert "CURRENT SHIP" in screen_lines(emulator), screen_lines(emulator)
+        press(emulator, "b")
+        select_shipyard(emulator, "BUY EQUIPMENT")
+        press(emulator, "right")
+        press(emulator, "down")
+        remembered = screen_lines(emulator)
+        assert remembered[4] == "SHIELDS 2/2" and remembered[6] == "Reflective shield", remembered
+        press(emulator, "b")
+        select_shipyard(emulator, "SELL EQUIPMENT")
+        press(emulator, "right")
+        press(emulator, "right")
+        press(emulator, "b")
+        select_shipyard(emulator, "BUY EQUIPMENT")
+        assert screen_lines(emulator) == remembered, "Sell browsing overwrote buy selection"
+        emulator.stop(save=False)
+
+        rom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()), "--equipment-overview"]))
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        open_hub_option(emulator, "SHIPYARD")
+        before = bytes(emulator.memory[0, 0xA000:0xBFFF]) + bytes([emulator.memory[0, 0xBFFF]])
+        press(emulator, "select")
+        rows = screen_lines(emulator)
+        assert rows[4:7] == ["1 Morgan's laser", "2 Military laser", "3 (not available)"], rows
+        assert rows[8:11] == ["1 Lightning 275/350", "2 Reflective 100/200", "3 (not available)"], rows
+        assert rows[12:15] == ["1 5 extra cargo bays", "2 Auto-repair system", "3 Fuel compactor"], rows
+        assert rows[16].endswith("/18"), rows
+        emulator.screen.image.save(out / "installed-equipment.png")
+        press(emulator, "b")
+        after = bytes(emulator.memory[0, 0xA000:0xBFFF]) + bytes([emulator.memory[0, 0xBFFF]])
+        assert before == after, "Viewing equipment wrote SRAM"
+        select_shipyard(emulator, "BUY EQUIPMENT")
+        full_lasers = screen_lines(emulator)
+        assert "NO EQUIPMENT SLOTS" in full_lasers and full_lasers[17] == "B: BACK", full_lasers
+        press(emulator, "a")
+        assert screen_lines(emulator) == full_lasers, "Impossible purchase opened confirmation"
+        press(emulator, "right")
+        assert "NO EQUIPMENT SLOTS" in screen_lines(emulator)
+        press(emulator, "right")
+        assert "NO EQUIPMENT SLOTS" in screen_lines(emulator)
+        press(emulator, "down")
+        duplicate = screen_lines(emulator)
+        assert "ALREADY INSTALLED" in duplicate and "NO EQUIPMENT SLOTS" not in duplicate, duplicate
+        press(emulator, "b")
+        select_shipyard(emulator, "SELL EQUIPMENT")
+        press(emulator, "down")
+        press(emulator, "down")
+        unavailable = screen_lines(emulator)
+        assert "(not available)" in unavailable and unavailable[17] == "B: BACK", unavailable
+        press(emulator, "a")
+        assert screen_lines(emulator) == unavailable
+        after = bytes(emulator.memory[0, 0xA000:0xBFFF]) + bytes([emulator.memory[0, 0xBFFF]])
+        assert before == after, "Browsing blocked equipment actions changed SRAM"
+        emulator.stop(save=False)
+    print("PASS: fitted gear, shield strength, special gear, unavailable slots, and catalog memory")
+
+
 def main(build_rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -194,6 +271,7 @@ def main(build_rom, planner):
         assert cash_line in screen_lines(emulator)
         emulator.stop()
     verify_named_crew(build_rom, planner, out)
+    check_equipment_overview(build_rom, planner, out)
     print("PASS: ship sprites, saved crew restoration, named hiring and persistent dismissal")
 
 

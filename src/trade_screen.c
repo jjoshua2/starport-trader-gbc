@@ -16,7 +16,7 @@ uint8_t st_trade_screen_max_quantity(const STGame *g,uint8_t good,uint8_t sellin
         n=g->cargo[good];
     }else{
         if(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL)return 0u;
-        capacity=st_game_free_bays(g);
+        capacity=st_game_market_buy_space(g);
         if(!capacity)return 0u;
         n=g->galaxy.systems[g->current].stock[good];
         if(n>capacity)n=capacity;

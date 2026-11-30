@@ -23,12 +23,866 @@
 #define ST_SCORE_DIFFICULTY_OFFSET (ST_SCORE_ENDING_OFFSET+1u)
 #define ST_SCORE_DAYS_OFFSET (ST_SCORE_DIFFICULTY_OFFSET+1u)
 #define ST_SCORE_WORTH_OFFSET (ST_SCORE_DAYS_OFFSET+2u)
-static uint16_t crc_byte(uint16_t crc, uint8_t b){
-    /* Fold a byte against the CCITT polynomial without eight bit steps.
-     * A cartridge autosave can checksum three full profiles. */
-    uint8_t mix=(uint8_t)((crc>>8)^b);
+/* CRC-16/CCITT: identical polynomial and byte ordering. For input index
+ * i = old CRC high XOR next byte, the table encodes the zero-seed CRC
+ * of i. Low bytes first, high bytes exactly 256 bytes later. The preferred link layout
+ * is page-aligned in bank 7, with a safe generic fallback.
+ * Generated as mix=i^(i>>4), word=(mix<<12)^(mix<<5)^mix.
+ */
+static uint16_t crc_step(uint16_t crc,uint8_t byte){
+    uint8_t mix=(uint8_t)((crc>>8)^byte);
     mix^=(uint8_t)(mix>>4);
     return (uint16_t)((crc<<8)^((uint16_t)mix<<12)^((uint16_t)mix<<5)^mix);
+}
+#ifdef __SDCC
+extern const uint8_t st_crc16_lookup[512];
+/* 16-byte groups amortize loop-counter loads. HL is input, BC is CRC,
+ * DE is the table pointer. All accesses remain volatile reads. Oldcall
+ * ABI passes stack arguments at +2 and returns the 16-bit CRC in DE.
+ * No WRAM allocation or interrupt masking; table is ROM, not SRAM.
+ */
+static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t crc) __sdcccall(0) __naked {
+    __asm
+        ldhl sp,#2
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        push de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        pop hl
+        ld a,b
+        or c
+        ret z
+        push bc
+        ld b,d
+        ld c,e
+        ld de,#_st_crc16_lookup
+        ld a,e
+        or a
+        jp nz,010$
+        ; Fast path: D stays on the low-byte page between lookups.
+        ; Alternate CRC register roles; after every even byte B is high.
+030$:
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        dec d
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        dec d
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        dec d
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        dec d
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        dec d
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        dec d
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        dec d
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        dec d
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ; Decrement the group counter on stack, preserving input and CRC.
+        push hl
+        ldhl sp,#2
+        ld a,(hl)
+        sub #1
+        ld (hl+),a
+        ld a,(hl)
+        sbc #0
+        ld (hl),a
+        or a
+        jr nz,040$
+        dec hl
+        or (hl)
+040$:
+        pop hl
+        jp nz,030$
+        pop de
+        ld d,b
+        ld e,c
+        ret
+
+        ; Portable fallback if a future linker changes table alignment.
+010$:
+        ld a,(hl+)
+        xor b
+        ld de,#_st_crc16_lookup
+        add a,e
+        ld e,a
+        jr nc,101$
+        inc d
+101$:
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        ld a,(hl+)
+        xor c
+        ld de,#_st_crc16_lookup
+        add a,e
+        ld e,a
+        jr nc,102$
+        inc d
+102$:
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        ld a,(hl+)
+        xor b
+        ld de,#_st_crc16_lookup
+        add a,e
+        ld e,a
+        jr nc,103$
+        inc d
+103$:
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        ld a,(hl+)
+        xor c
+        ld de,#_st_crc16_lookup
+        add a,e
+        ld e,a
+        jr nc,104$
+        inc d
+104$:
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        ld a,(hl+)
+        xor b
+        ld de,#_st_crc16_lookup
+        add a,e
+        ld e,a
+        jr nc,105$
+        inc d
+105$:
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        ld a,(hl+)
+        xor c
+        ld de,#_st_crc16_lookup
+        add a,e
+        ld e,a
+        jr nc,106$
+        inc d
+106$:
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        ld a,(hl+)
+        xor b
+        ld de,#_st_crc16_lookup
+        add a,e
+        ld e,a
+        jr nc,107$
+        inc d
+107$:
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        ld a,(hl+)
+        xor c
+        ld de,#_st_crc16_lookup
+        add a,e
+        ld e,a
+        jr nc,108$
+        inc d
+108$:
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        ld a,(hl+)
+        xor b
+        ld de,#_st_crc16_lookup
+        add a,e
+        ld e,a
+        jr nc,109$
+        inc d
+109$:
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        ld a,(hl+)
+        xor c
+        ld de,#_st_crc16_lookup
+        add a,e
+        ld e,a
+        jr nc,110$
+        inc d
+110$:
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        ld a,(hl+)
+        xor b
+        ld de,#_st_crc16_lookup
+        add a,e
+        ld e,a
+        jr nc,111$
+        inc d
+111$:
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        ld a,(hl+)
+        xor c
+        ld de,#_st_crc16_lookup
+        add a,e
+        ld e,a
+        jr nc,112$
+        inc d
+112$:
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        ld a,(hl+)
+        xor b
+        ld de,#_st_crc16_lookup
+        add a,e
+        ld e,a
+        jr nc,113$
+        inc d
+113$:
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        ld a,(hl+)
+        xor c
+        ld de,#_st_crc16_lookup
+        add a,e
+        ld e,a
+        jr nc,114$
+        inc d
+114$:
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        ld a,(hl+)
+        xor b
+        ld de,#_st_crc16_lookup
+        add a,e
+        ld e,a
+        jr nc,115$
+        inc d
+115$:
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        ld a,(hl+)
+        xor c
+        ld de,#_st_crc16_lookup
+        add a,e
+        ld e,a
+        jr nc,116$
+        inc d
+116$:
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        ; Decrement the group counter on stack, preserving input and CRC.
+        push hl
+        ldhl sp,#2
+        ld a,(hl)
+        sub #1
+        ld (hl+),a
+        ld a,(hl)
+        sbc #0
+        ld (hl),a
+        or a
+        jr nz,020$
+        dec hl
+        or (hl)
+020$:
+        pop hl
+        jp nz,010$
+        pop de
+        ld d,b
+        ld e,c
+        ret
+    __endasm;
+}
+static uint16_t crc_block(const volatile uint8_t *src,uint16_t length,uint16_t crc){
+    uint16_t groups=length>>4;
+    if(groups){
+        crc=crc_groups(src,groups,crc);
+        src+=groups<<4;
+        length&=15u;
+    }
+    while(length--)crc=crc_step(crc,*src++);
+    return crc;
+}
+/* Volatile copies in eight-byte groups. Preserve write order and the
+ * final commit marker protocol. Same oldcall stack ABI as the CRC loop. */
+static void copy_bytes(volatile uint8_t *dst,const volatile uint8_t *src,uint16_t length) __sdcccall(0) __naked {
+    __asm
+        ldhl sp,#2
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        push bc
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        pop hl
+        ; First copy length modulo 8.
+        ld a,c
+        and #7
+        jr z,003$
+002$:
+        push af
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        pop af
+        dec a
+        jr nz,002$
+003$:
+        ; Divide 16-bit length by 8, then count groups in pages.
+        srl b
+        rr c
+        srl b
+        rr c
+        srl b
+        rr c
+        ld a,b
+        or c
+        ret z
+        ld a,c
+        or a
+        jr z,004$
+        inc b
+004$:
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        dec c
+        jr nz,004$
+        dec b
+        jr nz,004$
+        ret
+    __endasm;
+}
+#else
+static uint16_t crc_block(const volatile uint8_t *src,uint16_t length,uint16_t crc){
+    while(length--)crc=crc_step(crc,*src++);
+    return crc;
+}
+static void copy_bytes(volatile uint8_t *dst,const volatile uint8_t *src,uint16_t length){
+    while(length--)*dst++=*src++;
+}
+#endif
+#ifdef __SDCC
+/* The live SM83 structure has an eight-byte world prefix followed by
+ * ten little-endian 16-bit stocks. Unroll one world at a time; avoid
+ * expensive indexed 16-bit loads and a banked copy call for each row.
+ * Keep host C reference routines and test the actual ROM against them. */
+typedef char st_stock_fast_layout[(ST_SAVE_WORLD_PREFIX_BYTES==8u && ST_GOODS==10u)?1:-1];
+static void write_world(volatile uint8_t *dst,const STSystem *w,uint8_t *high) __sdcccall(0) __naked {
+    __asm
+        ldhl sp,#2
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        ld h,b
+        ld l,c
+        ld b,#0
+        ; Copy the unchanged world metadata.
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ; Copy low bytes and OR all high bytes for sparse row detection.
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ldhl sp,#6
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld a,b
+        ld (de),a
+        ret
+    __endasm;
+}
+static void read_world(STSystem *w,const volatile uint8_t *src) __sdcccall(0) __naked {
+    __asm
+        ldhl sp,#2
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        ld h,b
+        ld l,c
+        ld c,#0
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ; Expand the low bytes and clear the old high bytes.
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ret
+    __endasm;
+}
+#else
+static void write_world(volatile uint8_t *dst,const STSystem *w,uint8_t *high){
+    uint8_t j;
+    *high=0u;
+    copy_bytes(dst,(const uint8_t *)w,ST_SAVE_WORLD_PREFIX_BYTES);
+    for(j=0u;j<ST_GOODS;j++){
+        uint16_t qty=w->stock[j];
+        dst[ST_SAVE_WORLD_PREFIX_BYTES+j]=(uint8_t)qty;
+        *high|=(uint8_t)(qty>>8);
+    }
+}
+static void read_world(STSystem *w,const volatile uint8_t *src){
+    uint8_t j;
+    copy_bytes((uint8_t *)w,src,ST_SAVE_WORLD_PREFIX_BYTES);
+    for(j=0u;j<ST_GOODS;j++)w->stock[j]=src[ST_SAVE_WORLD_PREFIX_BYTES+j];
+}
+#endif
+/* No scratch galaxy or additional WRAM: encode/decode directly between
+ * the live game and the target SRAM record. Sparse rows carry the high
+ * bytes of every commodity in a world that needs them. */
+static uint8_t write_game(volatile uint8_t *dst,const STGame *g){
+    const STSystem *w=g->galaxy.systems;
+    volatile uint8_t *ext=dst+ST_SAVE_WORLD_BLOCK_BYTES;
+    volatile uint8_t *tail=ext+ST_SAVE_STOCK_OVERFLOW_BYTES;
+    uint8_t i,j;
+    for(i=0u;i<ST_SYSTEMS;i++,w++,dst+=ST_SAVE_WORLD_BYTES){
+        uint8_t high;
+        write_world(dst,w,&high);
+        if(high){
+            /* Invalid/future state outside the proven capacity: refuse to
+             * publish, never truncate or overwrite the latest valid copy. */
+            if(ext==tail)return 0u;
+            *ext++=i;
+            for(j=0u;j<ST_GOODS;j++)*ext++=(uint8_t)(w->stock[j]>>8);
+        }
+    }
+    while(ext<tail){
+        *ext++=ST_SYSTEMS; /* unused row; outside the valid world range */
+        for(j=0u;j<ST_GOODS;j++)*ext++=0u;
+    }
+    copy_bytes(tail,(const uint8_t *)g+ST_SAVE_WORLD_RAW_BYTES,
+               sizeof(STGame)-ST_SAVE_WORLD_RAW_BYTES);
+    return 1u;
+}
+static uint8_t read_game(STGame *g,const volatile uint8_t *src){
+    STSystem *w=g->galaxy.systems;
+    const volatile uint8_t *ext=src+ST_SAVE_WORLD_BLOCK_BYTES;
+    uint8_t i,j,prior=0u,unused=0u;
+    for(i=0u;i<ST_SYSTEMS;i++,w++,src+=ST_SAVE_WORLD_BYTES){
+        read_world(w,src);
+    }
+    for(i=0u;i<ST_SAVE_STOCK_OVERFLOW_ROWS;i++,ext+=ST_SAVE_STOCK_OVERFLOW_ROW_BYTES){
+        uint8_t world=ext[0],high=0u;
+        if(world==ST_SYSTEMS){
+            unused=1u;
+            for(j=0u;j<ST_GOODS;j++)if(ext[1u+j])return 0u;
+            continue;
+        }
+        /* A canonical row has a unique ascending index and at least one
+         * high byte. Validate before using its index, even after CRC. */
+        if(world>=ST_SYSTEMS || unused || (i && world<=prior))return 0u;
+        prior=world;
+        w=&g->galaxy.systems[world];
+        for(j=0u;j<ST_GOODS;j++){
+            uint8_t byte=ext[1u+j];
+            high|=byte;
+            w->stock[j]|=(uint16_t)((uint16_t)byte<<8);
+        }
+        if(!high)return 0u;
+    }
+    copy_bytes((uint8_t *)g+ST_SAVE_WORLD_RAW_BYTES,ext,
+               sizeof(STGame)-ST_SAVE_WORLD_RAW_BYTES);
+    return 1u;
 }
 static uint16_t read16(const volatile uint8_t *buf,uint16_t off){
     return (uint16_t)((uint16_t)buf[off] | ((uint16_t)buf[off+1u]<<8));
@@ -47,11 +901,8 @@ static void write32(volatile uint8_t *buf,uint16_t off,uint32_t v){
     write16(buf,(uint16_t)(off+2u),(uint16_t)(v>>16));
 }
 static uint16_t slot_checksum(const volatile uint8_t *s){
-    uint16_t i,crc=0xffffu;
-    for(i=4u;i<12u;i++)crc=crc_byte(crc,s[i]);
-    for(i=0;i<ST_SAVE_PAYLOAD_BYTES;i++)
-        crc=crc_byte(crc,s[(uint16_t)(ST_SAVE_HEADER_BYTES+i)]);
-    return crc;
+    uint16_t crc=crc_block(s+4u,8u,0xffffu);
+    return crc_block(s+ST_SAVE_HEADER_BYTES,ST_SAVE_PAYLOAD_BYTES,crc);
 }
 /* Header checks only identify candidates. Never trust their contents until CRC
  * passes, including the sequence number which is covered by that CRC. */
@@ -97,7 +948,7 @@ uint8_t st_save_status_slots(const volatile uint8_t *ram) ST_SAVE_BANKED {
     uint8_t index=newest_slot(ram,0);
     uint16_t offset;
     if(index==ST_SAVE_NO_SLOT)return ST_SAVE_EMPTY;
-    offset=(uint16_t)(index*ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES+offsetof(STGame,game_over));
+    offset=(uint16_t)ST_SAVE_FIELD_OFFSET(index,game_over);
     return ram[offset] ? ST_SAVE_RESULT : ST_SAVE_ACTIVE;
 }
 uint8_t st_save_summary_slots(const volatile uint8_t *ram,char name[ST_SCORE_MAX_NAME+1u],uint16_t *days) ST_SAVE_BANKED {
@@ -113,14 +964,11 @@ uint8_t st_save_summary_slots(const volatile uint8_t *ram,char name[ST_SCORE_MAX
 }
 uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED {
     uint8_t index=newest_slot(ram,0),tanks;
-    uint16_t i;
     const volatile uint8_t *slot;
-    uint8_t *dst=(uint8_t*)g;
     if(index==ST_SAVE_NO_SLOT)return 0;
     slot=ram+index*ST_SAVE_SLOT_BYTES;
-    for(i=0;i<ST_SAVE_GAME_BYTES;i++)
-        dst[i]=slot[ST_SAVE_HEADER_BYTES+i];
-    if(g->criminal_quote_bits>>ST_GOODS || (g->preferences&~ST_PREF_MASK))return 0;
+    if(!read_game(g,slot+ST_SAVE_HEADER_BYTES))return 0;
+    if(g->criminal_quote_bits>>ST_GOODS || (g->preferences&~ST_PREF_MASK) || g->leave_empty>ST_LEAVE_EMPTY_MAX)return 0;
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
        !st_career_name_valid(g->commander_name) ||
@@ -322,17 +1170,16 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     uint32_t last=0;
     uint8_t previous=newest_slot(ram,&last);
     uint8_t next=previous==0u?1u:0u;
-    const uint8_t *src=(const uint8_t*)g;
     volatile uint8_t *slot=ram+next*ST_SAVE_SLOT_BYTES;
     volatile uint8_t *trailer=ram+ST_SAVE_SCORE_OFFSET(next);
     uint16_t i;
     /* Publish the entire game, rankings and permanent progress with one commit marker. */
     for(i=0;i<4u;i++)slot[i]=0;
-    for(i=0;i<ST_SAVE_GAME_BYTES;i++)slot[ST_SAVE_HEADER_BYTES+i]=src[i];
+    if(!write_game(slot+ST_SAVE_HEADER_BYTES,g))return;
     if(scores)write_scores(trailer,scores);
     else if(previous!=ST_SAVE_NO_SLOT){
         const volatile uint8_t *prev_trailer=ram+ST_SAVE_SCORE_OFFSET(previous);
-        for(i=0;i<ST_SAVE_SCORE_BYTES;i++)trailer[i]=prev_trailer[i];
+        copy_bytes(trailer,prev_trailer,ST_SAVE_SCORE_BYTES);
     }else{
         for(i=0;i<ST_SAVE_SCORE_BYTES;i++)trailer[i]=0;
     }

@@ -43,6 +43,9 @@ void st_news_note_local(STGame *g,uint8_t event) ST_GAME_BANKED;
 typedef struct {
     uint8_t world,kind,prefix;
 } STNewsStory;
+/* Original local, captain and personalized headlines fit within 96 bytes. */
+#define ST_NEWS_DETAIL_BYTES 96u
+uint8_t st_news_detail_text(const STGame *g,const STNewsStory *story,char text[ST_NEWS_DETAIL_BYTES]) ST_GAME_BANKED;
 /* Read one headline by index without advancing the galaxy's RNG. */
 uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BANKED;
 uint8_t st_news_buy(STGame *g) ST_GAME_BANKED;

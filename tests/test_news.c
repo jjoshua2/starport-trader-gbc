@@ -36,6 +36,34 @@ static void test_scripted(void){
             &g.galaxy.systems[world],g.fuel))break;
     assert(world<ST_SYSTEMS && st_game_travel(&g,world)==ST_TRADE_OK && !g.port_news);
 }
+static void test_detail_text(void){
+    char text[ST_NEWS_DETAIL_BYTES];STNewsStory story;uint8_t i;
+    assert(st_game_new(&g,44199UL,2u));
+    strcpy(g.commander_name,"ABCDEFGHIJKLMNOPQRST");
+    story.world=g.current;story.kind=ST_NEWS_VILLAIN;
+    for(i=0u;i<4u;i++){
+        story.prefix=i;assert(st_news_detail_text(&g,&story,text));
+        assert(strstr(text,g.commander_name) && strlen(text)<sizeof(text));
+        if(i<2u)assert(strstr(text,st_system_names[g.current]));
+    }
+    story.kind=ST_NEWS_HERO;
+    for(i=0u;i<3u;i++){
+        story.prefix=i;assert(st_news_detail_text(&g,&story,text));
+        assert(strstr(text,g.commander_name));
+    }
+    story.kind=ST_NEWS_CAPTAIN;
+    for(i=0u;i<6u;i++){
+        story.prefix=i;assert(st_news_detail_text(&g,&story,text));
+        assert(strstr(text,i%3u==0u?"Ahab":i%3u==1u?"Conrad":"Huie"));
+    }
+    story.kind=ST_NEWS_EVENT;story.prefix=ST_PORT_LITTER;
+    assert(st_news_detail_text(&g,&story,text) && strstr(text,g.commander_name));
+    for(i=1u;i<=7u;i++){
+        story.kind=i;story.prefix=0u;assert(st_news_detail_text(&g,&story,text) && strlen(text)>0u);
+    }
+    story.world=(uint8_t)((g.current+1u)%ST_SYSTEMS);
+    assert(!st_news_detail_text(&g,&story,text)); /* regional story keeps its existing prefix */
+}
 static void check_canned(uint8_t start){
     uint8_t i,seen=0u;
     STNewsStory story;
@@ -112,6 +140,7 @@ int main(void){
            &g.galaxy.systems[world],g.fuel))break;
     assert(world<ST_SYSTEMS && st_game_travel(&g,world)==ST_TRADE_OK && !g.news_paid);
     test_scripted();
+    test_detail_text();
     puts("PASS: original paid newspaper, hero threshold, peaceful-world quest ads, deterministic headlines and save persistence");
     return 0;
 }

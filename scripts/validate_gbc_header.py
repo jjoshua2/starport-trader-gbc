@@ -14,4 +14,4 @@ assert data[0x149]==0x03, "Expected 32 KiB cart SRAM (four -Wm-ya4 banks)"
 check=0
 for byte in data[0x134:0x14D]:check=(check-byte-1)&255
 assert data[0x14D]==check, "Header checksum"
-print("PASS: GBC ROM, logo, checksum, MBC5, 16 ROM banks and 32 KiB cart SRAM. Gameplay not tested.")
+print("PASS: GBC ROM, logo, checksum, MBC5 and 32 KiB cart SRAM. Gameplay not tested.")

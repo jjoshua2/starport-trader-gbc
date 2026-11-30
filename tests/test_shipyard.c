@@ -13,9 +13,32 @@ static void fresh(void){
     g.galaxy.systems[g.current].market.tech=7;
     g.credits=500000UL;
 }
+static void check_preview(void){
+    STGame before;
+    uint8_t expected,actual,cat,item,variant;
+    for(variant=0u;variant<5u;++variant){
+        fresh();
+        if(variant==1u)g.galaxy.systems[g.current].market.tech=0u;
+        if(variant==2u)g.credits=0u;
+        if(variant==3u)g.debt=1u;
+        if(variant==4u)assert(st_game_buy_equipment(&g,ST_EQUIP_GADGET,ST_GADGET_AUTO_REPAIR)==ST_TRADE_OK);
+        for(cat=0u;cat<=ST_EQUIP_GADGET+1u;++cat){
+            for(item=0u;item<=ST_GADGETS;++item){
+                memcpy(&before,&g,sizeof(g));
+                expected=st_game_equipment_buy_status(&g,cat,item);
+                assert(!memcmp(&g,&before,sizeof(g)));
+                actual=st_game_buy_equipment(&g,cat,item);
+                assert(actual==expected);
+                if(actual!=ST_TRADE_OK)assert(!memcmp(&g,&before,sizeof(g)));
+                memcpy(&g,&before,sizeof(g));
+            }
+        }
+    }
+}
 int main(void){
     uint8_t i;
     int32_t delta;
+    check_preview();
     fresh();
     assert(g.ship_type==ST_SHIP_GNAT);
     assert(g.trader_skill==3);
@@ -90,9 +113,28 @@ int main(void){
     g.gadget[0]=ST_GADGET_FUEL_COMPACTOR;
     g.fuel=st_game_fuel_tanks(&g);
     assert(!st_game_ship_gear_fits(&g,0u));
-    assert(st_game_purchase_ship(&g,0u)==ST_TRADE_NO_SLOT);
+    assert(st_game_ship_transfer_mask(&g,0u)==0u);
+    assert(st_game_purchase_ship_selected(&g,0u,1u)==ST_TRADE_NO_SLOT);
     assert(g.credits==500000UL && g.ship_type==ST_SHIP_GNAT &&
            g.weapon[0]==ST_BUYABLE_WEAPONS && g.gadget[0]==ST_GADGET_FUEL_COMPACTOR);
+    /* The Flea can be bought by explicitly selling gear that won't fit. */
+    {STGame original=g;
+     delta=st_game_ship_delta(&g,0u);assert(delta<0);
+     assert(st_game_purchase_ship(&g,0u)==ST_TRADE_OK);
+     assert(g.credits==500000UL+(uint32_t)(-delta) && g.weapon[0]==-1 && g.gadget[0]==-1);
+     g=original;
+     /* Keep only Morgan's laser; compactor receives its ordinary trade-in credit. */
+     assert(st_game_ship_delta_selected(&g,2u,1u)==-5750L);
+     assert(st_game_purchase_ship_selected(&g,2u,1u)==ST_TRADE_OK);
+     assert(g.credits==505750UL && g.weapon[0]==ST_BUYABLE_WEAPONS && g.gadget[0]==-1 && g.fuel==17u);
+     g=original;
+     /* Palm's 33333+20000 fees create a 5634-credit swap profit at Trader 3.
+      * Retaining full trade-in value makes an identical cycle lose 7700. */
+     assert(st_game_purchase_ship(&g,2u)==ST_TRADE_OK);
+     assert(st_game_purchase_ship(&g,1u)==ST_TRADE_OK);
+     assert(g.credits==492300UL && g.weapon[0]==ST_BUYABLE_WEAPONS && g.gadget[0]==ST_GADGET_FUEL_COMPACTOR);
+     g=original;
+    }
     /* Retention gives no trade-in credit for the special items. */
     assert(st_game_ship_delta(&g,2u)==16750L);
     assert(st_game_purchase_ship(&g,2u)==ST_TRADE_OK);
@@ -103,6 +145,11 @@ int main(void){
     assert(st_game_ship_gear_fits(&g,3u));
     assert(st_game_purchase_ship(&g,3u)==ST_TRADE_OK);
     assert(g.shield[0]==ST_BUYABLE_SHIELDS && g.shield_strength[0]==123u);
+    fresh();
+    /* Original DetermineShipPrices replaces an exact zero base delta by 1. */
+    g.cargo[0]=1u;g.cost_basis[0]=15250u;
+    assert(st_game_ship_delta(&g,2u)==1L);
+    assert(st_game_purchase_ship(&g,2u)==ST_TRADE_OK && g.credits==499999UL);
     /* Palm BuyShipEvent.c and Cargo.c BuyItem: debt prohibits paid
      * upgrades, not a sale/trade-down returning credits. */
     fresh();

@@ -1,6 +1,6 @@
 /* Portable bank, loan, debt-interest and insurance formulas from
  * Space Trader 1.2.2, Pieter Spronck (C) 2000-2005.
- * Adaptation GPL-2.0-or-later.
+ * Adaptation GPL-2.0-or-later. Not yet wired into STGame or ROM UI.
  */
 #ifndef ST_BANK_RULES_H
 #define ST_BANK_RULES_H

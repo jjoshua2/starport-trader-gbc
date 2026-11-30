@@ -106,7 +106,7 @@ typedef struct {
     int32_t value;
 } STGearTransfer;
 
-static uint8_t plan_gear_transfer(const STGame *g,uint8_t next,STGearTransfer *transfer){
+static uint8_t plan_gear_transfer(const STGame *g,uint8_t next,uint8_t keep,STGearTransfer *transfer){
     const int8_t *const current[]={g->weapon,g->shield,g->gadget};
     static const uint8_t first_special[]={ST_BUYABLE_WEAPONS,ST_BUYABLE_SHIELDS,ST_BUYABLE_GADGETS};
     uint8_t category,i;
@@ -115,11 +115,14 @@ static uint8_t plan_gear_transfer(const STGame *g,uint8_t next,STGearTransfer *t
     transfer->value=0;
     for(category=0;category<3u;category++){
         uint8_t slot=0,capacity=slot_capacity(next,category);
+        if(!(keep&(1u<<category)))continue;
         for(i=0;i<ST_SLOTS;i++){
             int8_t item=current[category][i];
             if(item<(int8_t)first_special[category])continue;
             if(slot>=capacity)return 0;
             transfer->gear[category][slot]=item;
+            /* Retention cancels the corresponding trade-in credit. Palm's
+             * lower transfer fees allowed profitable repeated hull swaps. */
             transfer->value+=(int32_t)(gear_price(category,(uint8_t)item)*3UL/4UL);
             if(category==ST_EQUIP_SHIELD)transfer->shield_strength[slot]=g->shield_strength[i];
             ++slot;
@@ -128,31 +131,46 @@ static uint8_t plan_gear_transfer(const STGame *g,uint8_t next,STGearTransfer *t
     return 1;
 }
 
+uint8_t st_game_ship_transfer_mask(const STGame *g,uint8_t ship_type) ST_GAME_BANKED {
+    const int8_t *const current[]={g->weapon,g->shield,g->gadget};
+    static const uint8_t first_special[]={ST_BUYABLE_WEAPONS,ST_BUYABLE_SHIELDS,ST_BUYABLE_GADGETS};
+    uint8_t category,i,count,mask=0u;
+    if(ship_type>=ST_BUYABLE_SHIPS)return 0u;
+    for(category=0u;category<3u;category++){
+        count=0u;
+        for(i=0u;i<ST_SLOTS;i++)if(current[category][i]>=(int8_t)first_special[category])++count;
+        if(count && count<=slot_capacity(ship_type,category))mask|=(uint8_t)(1u<<category);
+    }
+    return mask;
+}
 uint8_t st_game_ship_gear_fits(const STGame *g,uint8_t ship_type) ST_GAME_BANKED {
-    STGearTransfer transfer;
-    return ship_type<ST_BUYABLE_SHIPS && plan_gear_transfer(g,ship_type,&transfer);
+    return ship_type<ST_BUYABLE_SHIPS && st_game_ship_transfer_mask(g,g->ship_type)==st_game_ship_transfer_mask(g,ship_type);
 }
 
 static int32_t ship_delta(const STGame *g,uint8_t ship_type,int32_t retained){
     uint32_t base=(st_shiptypes[ship_type].price*(uint32_t)(100u-g->trader_skill))/100u;
-    return (int32_t)base-st_game_ship_tradein(g)+retained;
+    int32_t delta=(int32_t)base-st_game_ship_tradein(g);
+    return (delta ? delta : 1L)+retained;
 }
 
-int32_t st_game_ship_delta(const STGame *g,uint8_t ship_type) ST_GAME_BANKED {
+int32_t st_game_ship_delta_selected(const STGame *g,uint8_t ship_type,uint8_t keep) ST_GAME_BANKED {
     STGearTransfer transfer;
     if(ship_type>=ST_BUYABLE_SHIPS || ship_type==g->ship_type)return 0;
     if(st_shiptypes[ship_type].min_tech>g->galaxy.systems[g->current].market.tech)return 0;
-    if(!plan_gear_transfer(g,ship_type,&transfer))return 0;
+    if((keep&~st_game_ship_transfer_mask(g,ship_type)) || !plan_gear_transfer(g,ship_type,keep,&transfer))return 0;
     return ship_delta(g,ship_type,transfer.value);
 }
-uint8_t st_game_purchase_ship(STGame *g,uint8_t next) ST_GAME_BANKED {
+int32_t st_game_ship_delta(const STGame *g,uint8_t ship_type) ST_GAME_BANKED {
+    return st_game_ship_delta_selected(g,ship_type,st_game_ship_transfer_mask(g,ship_type));
+}
+uint8_t st_game_purchase_ship_selected(STGame *g,uint8_t next,uint8_t keep) ST_GAME_BANKED {
     int32_t delta;
     STGearTransfer transfer;
     if(next>=ST_BUYABLE_SHIPS || next==g->ship_type || st_reactor_active(g))return ST_TRADE_UNAVAILABLE;
     if(st_shiptypes[next].min_tech>g->galaxy.systems[g->current].market.tech)
         return ST_TRADE_UNAVAILABLE;
     if(st_crew_occupied_berths(g)>st_crew_capacity(next))return ST_TRADE_NO_SLOT;
-    if(!plan_gear_transfer(g,next,&transfer))return ST_TRADE_NO_SLOT;
+    if((keep&~st_game_ship_transfer_mask(g,next)) || !plan_gear_transfer(g,next,keep,&transfer))return ST_TRADE_NO_SLOT;
     delta=ship_delta(g,next,transfer.value);
     if(delta>0 && g->debt)return ST_TRADE_DEBT;
     if(delta>0 && st_game_spendable(g)<(uint32_t)delta)return ST_TRADE_NO_FUNDS;
@@ -174,10 +192,12 @@ uint8_t st_game_purchase_ship(STGame *g,uint8_t next) ST_GAME_BANKED {
     g->fuel=st_game_fuel_tanks(g);
     return ST_TRADE_OK;
 }
-uint8_t st_game_buy_equipment(STGame *g,uint8_t cat,uint8_t item) ST_GAME_BANKED {
+/* One authoritative eligibility path for preview and commit. */
+static uint8_t equipment_offer(const STGame *g,uint8_t cat,uint8_t item,
+                               uint8_t *slot,uint32_t *cost){
     uint8_t i,limit;
     uint32_t price;
-    int8_t *slots;
+    const int8_t *slots;
     if((cat==ST_EQUIP_WEAPON && item>=ST_BUYABLE_WEAPONS) ||
        (cat==ST_EQUIP_SHIELD && item>=ST_BUYABLE_SHIELDS) ||
        (cat==ST_EQUIP_GADGET && item>=ST_BUYABLE_GADGETS) ||
@@ -186,15 +206,31 @@ uint8_t st_game_buy_equipment(STGame *g,uint8_t cat,uint8_t item) ST_GAME_BANKED
         return ST_TRADE_UNAVAILABLE;
     if(gear_tech(cat,item)>g->galaxy.systems[g->current].market.tech)
         return ST_TRADE_UNAVAILABLE;
-    slots=slot_array(g,cat);
+    slots=cat==ST_EQUIP_WEAPON?g->weapon:cat==ST_EQUIP_SHIELD?g->shield:g->gadget;
     limit=slot_capacity(g->ship_type,cat);
     for(i=0;i<limit;i++)if(slots[i]<0)break;
     if(i>=limit)return ST_TRADE_NO_SLOT;
     price=gear_price(cat,item)*(uint32_t)(100u-g->trader_skill)/100u;
     if(g->debt)return ST_TRADE_DEBT;
     if(st_game_spendable(g)<price)return ST_TRADE_NO_FUNDS;
+    *slot=i;*cost=price;
+    return ST_TRADE_OK;
+}
+uint8_t st_game_equipment_buy_status(const STGame *g,uint8_t cat,uint8_t item) ST_GAME_BANKED {
+    uint8_t slot;
+    uint32_t price;
+    return equipment_offer(g,cat,item,&slot,&price);
+}
+uint8_t st_game_purchase_ship(STGame *g,uint8_t next) ST_GAME_BANKED {
+    return st_game_purchase_ship_selected(g,next,st_game_ship_transfer_mask(g,next));
+}
+uint8_t st_game_buy_equipment(STGame *g,uint8_t cat,uint8_t item) ST_GAME_BANKED {
+    uint8_t i,status;
+    uint32_t price;
+    status=equipment_offer(g,cat,item,&i,&price);
+    if(status!=ST_TRADE_OK)return status;
     g->credits-=price;
-    slots[i]=(int8_t)item;
+    slot_array(g,cat)[i]=(int8_t)item;
     if(cat==ST_EQUIP_SHIELD)g->shield_strength[i]=st_shields[item].power;
     return ST_TRADE_OK;
 }

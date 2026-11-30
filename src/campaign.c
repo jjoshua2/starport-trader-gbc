@@ -175,10 +175,16 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
     /* A reactor-only arrest must not undo completed Wild/Zeethibal progress. */
     if(g->wild.status==1u){g->wild.status=0u;g->port_news|=ST_PORT_NEWS_BIT(ST_PORT_WILD_ARREST);}
     if(st_reactor_active(g))g->cargo_quests.reactor=0u;
+    /* Palm Arrested() calls market-only Arrival(), not Travel()'s
+     * normal arrival repair, refueling and tribble processing. The port
+     * already updated the destination market when the voyage began. */
     g->cargo_quests.arrival_pending=0u;
     g->marie_pending=0u;
     if(g->credits<fine){
-        int32_t value=st_game_ship_tradein(g);
+        /* Encounter.c: CurrentShipPrice(true), including legal cargo.
+         * Forced sale uses the insured hull value even with tribbles. */
+        int32_t value=st_game_ship_without_cargo(g,1u);
+        for(i=0u;i<ST_GOODS;i++)value+=(int32_t)g->cost_basis[i];
         if(value>0){
             w=(uint32_t)value;
             g->credits=w>ST_MAX_CREDITS-g->credits ? ST_MAX_CREDITS : g->credits+w;
@@ -227,7 +233,7 @@ void st_campaign_init(STGame *g) ST_GAME_BANKED {
     memset(&g->campaign,0,sizeof(g->campaign));
     memset(g->campaign.locations,ST_EVENT_NO_LOCATION,ST_CAMPAIGN_LOCATIONS);
     /* This port has a different PRNG from Palm OS. Keep the established
-     * galaxy and market streams unchanged by quest placement. */
+     * galaxy and market streams unchanged, including migrated v5-v7 games. */
     for(i=0;i<ST_SYSTEMS;i++)
         rng=(rng^g->galaxy.systems[i].x^((uint32_t)g->galaxy.systems[i].y<<8))*16777619UL;
     if(!rng)rng=1u;
@@ -292,7 +298,10 @@ uint8_t st_campaign_open_quests(const STGame *g) ST_GAME_BANKED {
         ((g->campaign_extra.invasion>=1u && g->campaign_extra.invasion<7u) ||
          g->campaign_extra.invasion==ST_INVASION_REWARD)+(g->wild.status==1u)+
         (st_reactor_active(g) || g->cargo_quests.reactor==ST_REACTOR_REWARD)+
-        (st_tribbles(g)!=0u)+st_boss_open_quests(g)+st_experiment_open(g));
+        (st_tribbles(g)!=0u)+st_boss_open_quests(g)+
+        /* Palm QuestEvent.c: the last legal experiment day is displayed,
+         * but no longer counted against the offer limit. */
+        (g->experiment_status>=1u && g->experiment_status<ST_EX_FAILED-1u));
 }
 uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED {
     uint8_t i;

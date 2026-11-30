@@ -49,6 +49,14 @@ void st_draw_save_slots(uint8_t selected) __banked{
     }
     gotoxy(0,17);printf("A: SELECT  B: BACK");
 }
+/* Palm ViewHighScores and EndOfGame display points / 50 as percent.
+ * Keep raw scoring and ranking order untouched, including negative worth. */
+void st_draw_score_percent(int32_t points) __banked{
+    uint32_t magnitude=points<0?0UL-(uint32_t)points:(uint32_t)points;
+    if(points<0)putchar('-');
+    print_credits(magnitude/50UL);
+    printf(".%u%%",(unsigned)((magnitude%50UL)/5UL));
+}
 void st_draw_rankings(const STHighScores *scores) __banked{
     static const char *const results[]={"SHIP LOST","RETIRED","CHARTERED"};
     uint8_t i;
@@ -59,8 +67,8 @@ void st_draw_rankings(const STHighScores *scores) __banked{
         gotoxy(0,row);printf("%u. ",(unsigned)(i+1u));
         if(entry->name[0]){
             printf("%s",results[entry->ending]);
-            gotoxy(0,(uint8_t)(row+1u));printf("Score: ");print_balance(st_career_entry_points(entry));
-            gotoxy(0,(uint8_t)(row+2u));printf("Day %u %s",(unsigned)entry->days,level_names[entry->difficulty]);
+            gotoxy(0,(uint8_t)(row+1u));printf("Score: ");st_draw_score_percent(st_career_entry_points(entry));
+            gotoxy(0,(uint8_t)(row+2u));printf("Day %u  %s",(unsigned)entry->days,level_names[entry->difficulty]);
             gotoxy(0,(uint8_t)(row+3u));printf("%s",entry->name);
         }else printf("EMPTY");
     }
@@ -88,8 +96,10 @@ void st_draw_setup(const uint8_t setup_skills[4],uint8_t setup_difficulty,uint8_
 void st_draw_career(const STGame *game,uint8_t retire) __banked {
         gotoxy(0,3);printf("%s",retire ? "CONFIRM RETIREMENT" : "COMMANDER CAREER");
         gotoxy(0,4);printf("%s",game->commander_name);
-        gotoxy(0,5);printf("Day %u %s",(unsigned)game->days,level_names[game->difficulty]);
-        gotoxy(0,7);printf("Net worth:");gotoxy(0,8);print_balance(st_career_worth(game));
+        gotoxy(0,5);printf("Day %u  %s",(unsigned)game->days,level_names[game->difficulty]);
+        gotoxy(0,7);printf("Credits: ");print_credits(game->credits);
+        gotoxy(0,8);printf("Debt: ");print_credits(game->debt);
+        gotoxy(0,9);printf("Worth: ");print_balance(st_career_worth(game));
         gotoxy(0,10);printf("Police: ");print_balance(game->police_score);
         gotoxy(0,11);printf("Reputation: %u",(unsigned)game->reputation);
         if(retire){gotoxy(0,13);printf("End this career?");}
@@ -162,5 +172,37 @@ void st_draw_commander_stats(const STGame *g) __banked {
     gotoxy(0,12);printf("Kills: ");print_credits(g->kills);
     gotoxy(0,13);printf("Record: %s",record_label(g->police_score));
     gotoxy(0,14);printf("Rep: %s",reputation_label(g->reputation));
+    gotoxy(0,17);printf("B: BACK");
+}
+
+/* Nine physical slots and current hull/fuel fit without paging or artwork.
+ * Short shield names reserve room for live/max strength at the 20-column edge. */
+void st_draw_installed_gear(const STGame *g) __banked{
+    const STShipType *ship=&st_shiptypes[g->ship_type];
+    static const char *const shield_short[]={"Energy","Reflective","Lightning"};
+    uint8_t i;
+    gotoxy(0,2);printf("INSTALLED EQUIPMENT");
+    gotoxy(0,3);printf("LASERS");
+    for(i=0u;i<ST_SLOTS;i++){
+        gotoxy(0,4u+i);printf("%u %s",(unsigned)(i+1u),
+            i>=ship->weapon_slots?"(not available)":g->weapon[i]<0?"(empty)":st_weapons[(uint8_t)g->weapon[i]].name);
+    }
+    gotoxy(0,7);printf("SHIELDS");
+    for(i=0u;i<ST_SLOTS;i++){
+        gotoxy(0,8u+i);printf("%u ",(unsigned)(i+1u));
+        if(i>=ship->shield_slots)printf("(not available)");
+        else if(g->shield[i]<0)printf("(empty)");
+        else{
+            uint8_t item=(uint8_t)g->shield[i];
+            printf("%s %u/%u",shield_short[item],(unsigned)g->shield_strength[i],(unsigned)st_shields[item].power);
+        }
+    }
+    gotoxy(0,11);printf("GADGETS");
+    for(i=0u;i<ST_SLOTS;i++){
+        gotoxy(0,12u+i);printf("%u %s",(unsigned)(i+1u),
+            i>=ship->gadget_slots?"(not available)":g->gadget[i]<0?"(empty)":st_gadgets[(uint8_t)g->gadget[i]].name);
+    }
+    gotoxy(0,15);printf("Hull %u/%u",(unsigned)g->hull,(unsigned)st_game_hull_max(g));
+    gotoxy(0,16);printf("Fuel %u/%u",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
     gotoxy(0,17);printf("B: BACK");
 }

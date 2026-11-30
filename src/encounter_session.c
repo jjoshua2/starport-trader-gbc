@@ -1,8 +1,8 @@
 /* Gameplay stages around Pieter Spronck's Space Trader 1.2.2 combat.
  * Original fight order and scoring: Src/Encounter.c ExecuteAction,
  * original fighter/pilot formulas in encounter_rules.c; GPL-2.0-or-later.
- * Encounter orchestration, trade, surrender, inspection and rescue are
- * handled by the game bridge and quest/recovery modules.
+ * Incomplete: no surrender, plunder, inspections, diplomacy, escape pods,
+ * reputation-driven preflight AI or legendary/quest ships yet.
  */
 #ifdef __SDCC
 #pragma bank 3
@@ -138,6 +138,7 @@ void st_enc_session_step_reactor(STEncounterSession *s,uint8_t action,STEncounte
     if(!s || !roll){out->phase=ST_ENC_ACTIVE;return;}
     out->phase=s->phase;
     if(s->phase!=ST_ENC_ACTIVE || action>ST_ENC_ACTION_ATTACK)return;
+    if(action==ST_ENC_ACTION_ATTACK && !st_enc_total_weapons(s->player.weapon,-1,-1))return;
     if(action==ST_ENC_ACTION_IGNORE){
         if(s->opponent_surrendered || (s->hostile && !s->opponent_fleeing))return;
         s->phase=ST_ENC_IGNORED;
@@ -159,7 +160,7 @@ void st_enc_session_step_reactor(STEncounterSession *s,uint8_t action,STEncounte
     /* Palm ExecuteAction fires both volleys before checking destruction. */
     if(action==ST_ENC_ACTION_ATTACK){
         a=st_enc_attack(&s->player,&s->opponent.ship,
-                        attack_rule(difficulty,0u,s->opponent_fleeing,0u),roll,rng);
+                        attack_rule(difficulty,0u,(uint8_t)(s->opponent_fleeing && !s->opponent_surrendered),0u),roll,rng);
         out->enemy_shield_damage=a.shield_damage;
         out->enemy_hull_damage=a.hull_damage;
     }

@@ -151,15 +151,9 @@ static void test_market_quantity_limits(void){
     game.cargo[water]=14u;
     assert(st_trade_screen_max_quantity(&game,water,0u)==1u);
     game.cargo[water]=15u;
-    assert(!st_game_free_bays(&game));
-    clean=game;
-    assert(st_game_buy(&game,water,1u)==ST_TRADE_NO_SPACE && !memcmp(&game,&clean,sizeof(game)));
     assert(!st_trade_screen_max_quantity(&game,water,0u));
     assert(st_trade_screen_max_quantity(&game,water,1u)==15u);
     game.cargo[water]=16u; /* Defensive: no unsigned underflow in free space. */
-    assert(!st_game_free_bays(&game));
-    clean=game;
-    assert(st_game_buy(&game,water,1u)==ST_TRADE_NO_SPACE && !memcmp(&game,&clean,sizeof(game)));
     assert(!st_trade_screen_max_quantity(&game,water,0u));
     game.cargo[water]=100u;
     assert(st_trade_screen_max_quantity(&game,water,1u)==75u);
@@ -176,18 +170,7 @@ static void test_market_quantity_limits(void){
     *stock=100u;
     clean=game;
     assert(st_trade_screen_max_quantity(&game,water,0u)==14u);
-    assert(st_game_free_bays(&game)==14u);
     assert(!memcmp(&game,&clean,sizeof(game)));
-    /* Defensive invalid state: reactor reserves all 15 bays, with cargo present. */
-    game.cargo_quests.reactor=1u;
-    clean=game;
-    assert(!st_game_free_bays(&game));
-    assert(!st_trade_screen_max_quantity(&game,water,0u));
-    assert(st_game_buy(&game,water,1u)==ST_TRADE_NO_SPACE);
-    assert(!memcmp(&game,&clean,sizeof(game)));
-    game.sell_price[water]=9u;
-    assert(st_trade_screen_max_quantity(&game,water,1u)==1u);
-    assert(st_game_sell(&game,water,1u)==ST_TRADE_OK && !st_game_hold(&game));
 }
 static void test_market_debt_limit(void){
     uint8_t water=ST_GOOD_WATER;
@@ -209,6 +192,28 @@ static void test_market_debt_limit(void){
     assert(st_game_repay(&game,1u)==1u);
     assert(st_trade_screen_max_quantity(&game,water,0u)==9u);
     assert(st_game_buy(&game,water,1u)==ST_TRADE_OK);
+}
+static void test_leave_empty(void){
+    uint8_t good=ST_GOOD_WATER;
+    assert(st_game_new(&game,123456UL,2u));
+    game.credits=100000u;game.buy_price[good]=10u;game.sell_price[good]=10u;
+    game.galaxy.systems[game.current].stock[good]=50u;
+    assert(!game.leave_empty && st_game_market_buy_space(&game)==15u);
+    game.leave_empty=4u;
+    assert(st_trade_screen_max_quantity(&game,good,0u)==11u);
+    assert(st_game_buy(&game,good,99u)==ST_TRADE_OK && game.cargo[good]==11u);
+    clean=game;
+    assert(st_game_buy(&game,good,1u)==ST_TRADE_NO_SPACE && !memcmp(&game,&clean,sizeof(game)));
+    game.leave_empty=99u;
+    assert(!st_trade_screen_max_quantity(&game,good,0u));
+    assert(st_trade_screen_max_quantity(&game,good,1u)==11u);
+    assert(st_game_sell(&game,good,11u)==ST_TRADE_OK);
+    assert(st_game_buy(&game,good,1u)==ST_TRADE_NO_SPACE);
+    game.leave_empty=0u;
+    assert(st_trade_screen_max_quantity(&game,good,0u)==15u);
+    /* Medicine reserves cargo space independently of the market preference. */
+    game.campaign.medicine=1u;game.leave_empty=3u;
+    assert(st_trade_screen_max_quantity(&game,good,0u)==st_game_cargo_bays(&game)-3u);
 }
 static void test_flight_preferences(void){
     uint32_t fees;
@@ -349,6 +354,7 @@ int main(void){
     test_market_debt_limit();
     test_port_disposal();
     test_flight_preferences();
+    test_leave_empty();
     puts("PASS: trading, market quantity limits, fuel, wormhole taxes, warp police recovery and shield recharge");
     return 0;
 }

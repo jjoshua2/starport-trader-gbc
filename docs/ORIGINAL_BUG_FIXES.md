@@ -36,6 +36,10 @@ and its neighboring classes.
 | OB-07 | Palm Encounter.c:964 hides pirate bounty dialog for criminals but :1005 still pays them; Android GameState.java:5739 fixes the mismatch. | Only records >= -5 earn the ordinary pirate bounty; kills still improve the record. Test boundary before kill. Mantis unchanged. |
 | OB-08 | Palm Traveler.c's gear selection advances while the roll is below the cumulative weight; ship selection uses an inclusive boundary for a zero-based roll. | Draw each original percentage bucket exactly. Single-draw weapon chances become 50/35/15 rather than 50/0/50; ship, shield and gadget draws match their source tables. Better-of-many progression, equipment strengths and all constants unchanged. Exhaustively test 400 draws. |
 
+## Rare-equipment transfer arbitrage
+
+Palm `BuyShipEvent.c` charges 33,333/30,000/20,000 credits to retain Morgan's laser, Lightning Shield, and Fuel Compactor, while crediting 37,500/33,750/22,500 respectively in `ShipPrice.c`. For example, a Trader-3 Gnat carrying Morgan's laser and a compactor pays 10,083 credits to switch to a Firefly, then receives 15,717 to switch back: 5,634 credits created per cycle without trading or travel. Keep the port's existing retention fee equal to the ordinary 3/4 trade-in credit, making the same cycle cost 7,700. Restore the Palm choice to transfer or sell each compatible item, and allow purchases that sell incompatible gear. `test_shipyard` covers the cycle, optional sale, incompatible requests and exact-zero base ship price. No equipment list price, reward, or ship stat is changed.
+
 ## Already protected in Starport Trader
 
 - Event placement excludes occupied worlds and reserves fixed quest destinations
@@ -74,19 +78,31 @@ Additional confirmed Android annotations: Ship.java:341 (fuel compactor valuatio
 
 Palm `Traveler.c:581–585` decreases a positive police record toward clean every third voyage day. The port erroneously increased it, allowing a player to become a hero simply by repeatedly warping. Restore the original decrement, without changing the negative-record recovery cadence or market generation. `test_game` checks all five difficulties, the zero floor, and a rejected voyage's atomicity. This is a port parity repair, not an original Palm defect.
 
+## Rescue across the Gemulon deadline
+
+Palm `Encounter.c:585–655` calls `Arrival()` before `IncDays(3)` in `EscapeWithPod`; `Traveler.c` generates the market's quotes in `Arrival()` but changes Gemulon's technology and government in `IncDays` when the invasion succeeds. The same ordering left stale high-tech prices after rescue in the port. Refresh local quotes only when the rescue actually changes Gemulon's market, after crew and police-record updates. No extra market restock or reroll at unaffected ports. `test_recovery` reproduces the pre-fix stale purchase quote and verifies tech-zero quotes, failed robot purchase, exact SRAM persistence, and unchanged RNG/quotes for rescue elsewhere. No change to the deadline or the insurance payout.
+
+## Arrest safeguards
+
+Palm `Encounter.c:666` calculates the fine from signed net worth and police record. Either negative net worth or a positive record (for example, a clean commander arrested with Wild) can yield a negative fine, creating credits. Preserve the existing port's nonnegative inputs, 500-credit minimum, and Wild's original 5% surcharge. `test_wild` covers both cases. For an unaffordable fine, Palm `Encounter.c:746` uses `CurrentShipPrice(true)`; retain the insured hull value despite tribbles and include remaining legal cargo. This is a port parity repair. Palm `Arrival()` only updates the destination market (`Traveler.c:2434`); do not add `Travel()`'s separate normal-arrival maintenance or tribble growth to arrests. Regression coverage distinguishes these paths.
+
 ## Experiment/singularity safeguards
 
 Palm WarpFormEvent.c consumes the singularity before DoWarp's debt/crew/insurance/tax checks. The port consumes it only once preflight succeeds. Traveler.c decrements a byte-valued rip probability by the entire imprisonment term without clamping, and calculates the intended destination's prices before a rip redirects the ship. Clamp the probability to zero, and calculate market quotes for the actual destination. Keep the original 25% initial probability (first rip forced), one percentage point decay per day, and one-use free warp. The final legal experiment day (status 11) remains visible in the quest log. `test_experiment` covers these boundaries, migration, CRC and the exact no-charge/no-day rule.
+
+## Review triage: original debt and encounter mechanics
+
+- Palm `Cargo.c:BuyCargo` refuses purchases only above 100,000 debt. Match the exact boundary in the market quantity preview and purchase; sales and repayment remain available. `test_game` covers the boundary and atomic refusal.
+- Palm `Encounter.c:1895–1960` checks Wild's departure after either pirate ransom or cargo plunder. Restore the same spare-berth rule; `test_wild` covers both outcomes.
+- B selects a nonaggressive action only when offered by the current menu, without silently fleeing from a fleeing trader or skipping a surrender. `test_live_encounter` covers the shortcut.
+- Palm `Traveler.c:549–551,1825–1827` treats a successful singularity as wormhole arrival for the Scarab. Retain the existing behavior and regression test.
+
+## Orbital quotes
+
+Palm `Encounter.c:1605–1800` rewrites the destination BuyPrice/SellPrice arrays even when a player declines a deal. This can compound subsequent orbital quotes, alter dock prices without a transaction, and violate the lossless criminal quote invariant (OB-06). Keep the original price factors, rounding, eligibility, direction and chance, but use a separate deterministic contact quote and a single randomly selected eligible good; one quantity dialog, then travel resumes. No change to market prices or stock from accepting or declining. `test_live_encounter` and `test_encounter_save` cover the single offer, conservation, stability, no repeat, and reload.
 
 ## Rare encounters
 
 The original old tonic retries indefinitely when every skill is at maximum (Skill.c); the port preserves the original randomized skill adjustment and bounds, but skips the impossible retry when all skills are maxed. On Hard/Impossible it retains the original two +1 changes and one -3 change unless all skills are capped. Older save validation assumed skills never fall below the starting total 20, so v20 explicitly permits 19 after the old tonic. Captain exchanges atomically remove the exact donated reflective shield or military laser, compact matching strength slots, and only then award training. Marie customs are scheduled only after actual loot and canceled if no crystals remain, following Brucelet's original fix. Recovered cargo is selectable one unit at a time in the GBC encounter menu. The original one-time six-event bitmap and 5/1000 eligible-roll probability are preserved. `test_rare_encounters` verifies these cases and original captain attack/reputation consequences.
 
 - `Encounter.c` warns that a reactor found in an inspection leads to arrest, but the actual `Submit` path only confiscates the reactor unless Wild is aboard. The port follows the executable rule for a normal inspection, and the general arrest rule for hostile surrender.
-
-## Review triage: preserve the original mechanics
-
-- Palm `Encounter.c:1895–1960` evaluates Jonathan Wild's departure after both pirate ransom and cargo-plunder branches. Restore this rule in the port: he leaves only if the pirate hull has more than one crew berth, even when the player's commodity hold is empty. Ransom, cargo capacity, and mission reward formulas remain unchanged. `test_wild` covers empty/nonempty holds and both berth cases.
-- Palm `Traveler.c:549–551,1825–1827` explicitly treats a portable singularity as a wormhole arrival and uses that flag for the first-click Scarab encounter. Retain this behavior; `test_scarab` covers a singularity from a non-partner system. Do not reinterpret the narrative as a new quest restriction.
-- The escape formulas retain Palm's comparisons and die ranges. The order of the two draws within a comparison is unspecified in the original C expressions, and the port deliberately does not promise identical Palm RNG streams. Keep the established deterministic port order; do not churn seeded replays for an equivalent distribution.
-- Treat full or over-capacity cargo space as zero before subtracting, including with reserved quest space. This is defensive arithmetic, not a change in cargo capacities. `test_game` verifies no mutation on rejected buys and that sales can clear an over-capacity state.

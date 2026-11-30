@@ -8,6 +8,7 @@
 #include <gb/gb.h>
 #include <gbdk/console.h>
 #include <stdio.h>
+#include <string.h>
 #include "galaxy_render.h"
 #include "map_projection.h"
 #include "experiment.h"
@@ -27,6 +28,34 @@
 #define TILE_STAR_BOTH 224u
 #define GAUGE_WIDTH 8u
 #define GAUGE_STEPS 4u
+/* Four target-independent tile states fit in two bits per cell.
+ * 162 cells need 41 bytes of session-only WRAM; no VRAM read race or
+ * 162-byte permanent duplicate of the chart. */
+#define MAP_CELLS (ST_MAP_ROWS*ST_MAP_COLUMNS)
+static uint8_t map_base[(MAP_CELLS+3u)/4u];
+static const uint8_t base_tiles[4]={0u,TILE_STAR_FAR,TILE_STAR_REACHABLE,TILE_STAR_HOME};
+static void cache_chart(const uint8_t *chart){
+    uint8_t i,j,index=0u;
+    for(i=0u;i<sizeof(map_base);++i){
+        uint8_t packed=0u;
+        for(j=0u;j<4u;++j){
+            uint8_t tile=index<MAP_CELLS?chart[index++]:0u;
+            uint8_t code=tile==TILE_STAR_HOME?3u:tile==TILE_STAR_REACHABLE?2u:tile==TILE_STAR_FAR?1u:0u;
+            packed=(uint8_t)((packed>>2)|(code<<6));
+        }
+        map_base[i]=packed;
+    }
+}
+static void restore_chart(uint8_t *chart){
+    uint8_t i,j,index=0u;
+    for(i=0u;i<sizeof(map_base);++i){
+        uint8_t packed=map_base[i];
+        for(j=0u;j<4u && index<MAP_CELLS;++j){
+            chart[index++]=base_tiles[packed&3u];
+            packed>>=2;
+        }
+    }
+}
 static const uint8_t map_tiles[64]={
     /* Dim 2x2 distant planet (palette index 1) */
     0,0, 0,0, 0,0, 0x18,0, 0x18,0, 0,0, 0,0, 0,0,
@@ -62,11 +91,20 @@ static const uint8_t gauge_tiles[5u*16u]={
     0,0, 0,0, 0x7e,0, 0x7c,0x7c, 0,0x7c, 0x7e,0, 0,0, 0,0,
     0,0, 0,0, 0x7e,0, 0x7e,0x7e, 0,0x7e, 0x7e,0, 0,0, 0,0
 };
-static void mark(const STSystem *system,uint8_t tile){
-    set_bkg_tile_xy(st_map_column(system),st_map_row(system),tile);
+/* Build the nine chart rows in temporary stack space, then perform one
+ * tile-map transfer. The draw order is unchanged (distant, route,
+ * reachable, home, target) even where several worlds overlap. */
+static uint8_t chart_index(uint8_t x,uint8_t y){
+    return (uint8_t)((y-ST_MAP_Y0)*ST_MAP_COLUMNS+x-ST_MAP_X0);
+}
+static void chart_mark(uint8_t *chart,uint8_t x,uint8_t y,uint8_t tile){
+    chart[chart_index(x,y)]=tile;
+}
+static void mark(uint8_t *chart,const STSystem *system,uint8_t tile){
+    chart_mark(chart,st_map_column(system),st_map_row(system),tile);
 }
 
-static void draw_route(const STSystem *from,const STSystem *to){
+static void draw_route(uint8_t *chart,const STSystem *from,const STSystem *to){
     int8_t x=(int8_t)st_map_column(from),y=(int8_t)st_map_row(from);
     int8_t finish_x=(int8_t)st_map_column(to),finish_y=(int8_t)st_map_row(to);
     int8_t dx=(int8_t)(finish_x-x),dy=(int8_t)(finish_y-y);
@@ -85,14 +123,55 @@ static void draw_route(const STSystem *from,const STSystem *to){
         if(x==finish_x && y==finish_y)break;
         if(horizontal && vertical)tile=step_x==step_y ? TILE_ROUTE_DOWN : TILE_ROUTE_UP;
         else tile=horizontal ? TILE_ROUTE_HORIZONTAL : TILE_ROUTE_VERTICAL;
-        set_bkg_tile_xy((uint8_t)x,(uint8_t)y,tile);
+        /* Same priority as the original two-pass renderer: a route can
+         * cover a distant star, but never a reachable star or home. */
+        {
+            uint8_t cell=chart_index((uint8_t)x,(uint8_t)y);
+            if(chart[cell]!=TILE_STAR_REACHABLE && chart[cell]!=TILE_STAR_HOME)chart[cell]=tile;
+        }
+    }
+}
+
+/* Draw the dynamic overlay from a clean base chart. The selected world
+ * is always drawn last, including when it shares home's coarse tile. */
+static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
+                            uint8_t *chart,uint8_t partial){
+    const STSystem *home=&g->galaxy.systems[g->current];
+    uint8_t valid=jump ? selected<ST_SYSTEMS && selected!=g->current : st_map_is_reachable(g,selected);
+    if(valid){
+        const STSystem *dest=&g->galaxy.systems[selected];
+        uint8_t wormhole=st_is_wormhole_route(&g->galaxy,g->current,selected);
+        uint8_t overlap=st_map_column(home)==st_map_column(dest) &&
+                        st_map_row(home)==st_map_row(dest);
+        draw_route(chart,home,dest);
+        mark(chart,dest,overlap ? TILE_STAR_BOTH : (wormhole ? TILE_STAR_WORMHOLE : TILE_STAR_TARGET));
+        set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
+        if(partial)fill_bkg_rect(0,14,20,2,0u);
+        gotoxy(0,14);printf("%s",st_system_names[selected]);
+        gotoxy(0,15);
+        if(jump)printf("Free single-use jump");
+        else if(wormhole)printf("Wormhole: %u cr",(unsigned)(25u*st_game_fuel_cost(g)));
+        else{
+            uint8_t fuel_cost=st_travel_distance(home,dest);
+            printf("Fuel:%u  Left:%u",(unsigned)fuel_cost,(unsigned)(g->fuel-fuel_cost));
+        }
+        if(!partial){
+            gotoxy(0,16);printf(jump?"A: JUMP  B: BACK":"A: WARP  B: BACK");
+            gotoxy(0,17);printf(jump?"U/D:1  L/R:10":"UP/DN: NEXT PLANET");
+        }
+    }else{
+        set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
+        if(partial)fill_bkg_rect(0,14,20,4,0u);
+        gotoxy(0,14);printf("NO ROUTES IN RANGE");
+        gotoxy(0,17);printf("B: BACK");
     }
 }
 
 void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_RENDER_BANKED {
-    const STSystem *home=&g->galaxy.systems[g->current];
-    uint8_t i,routes=0;
-    uint8_t valid=jump ? selected<ST_SYSTEMS && selected!=g->current : st_map_is_reachable(g,selected);
+    uint8_t i,routes,mask=1u,chart[ST_MAP_ROWS*ST_MAP_COLUMNS];
+    uint8_t bits[ST_MAP_REACHABLE_BYTES],*byte=bits;
+    const STSystem *system=g->galaxy.systems;
+    memset(chart,0,sizeof(chart));
     set_bkg_data(TILE_STAR_FAR,4u,map_tiles);
     set_bkg_data(TILE_ROUTE_HORIZONTAL,8u,chart_tiles);
     gotoxy(0,2);printf("GALAXY NAVIGATOR");
@@ -104,44 +183,35 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
     gotoxy(14,3);printf("Target");
     fill_bkg_rect(0,ST_MAP_Y0,1,ST_MAP_ROWS,TILE_CHART_LEFT);
     fill_bkg_rect(19,ST_MAP_Y0,1,ST_MAP_ROWS,TILE_CHART_RIGHT);
-    /* Render distant stars first. Give reachable planets priority when
-     * multiple systems fall in the same 8x8 coarse projection cell.
-     */
-    for(i=0;i<ST_SYSTEMS;i++){
-        if(i==g->current || (valid && i==selected))continue;
-        mark(&g->galaxy.systems[i],TILE_STAR_FAR);
+    /* Build the target-independent chart once per full redraw. Reachable
+     * stars win projection collisions regardless of system index. */
+    routes=st_map_reachable_set(g,bits);
+    for(i=0;i<ST_SYSTEMS;i++,system++){
+        if(i!=g->current){
+            uint8_t cell=chart_index(st_map_column(system),st_map_row(system));
+            if(*byte&mask)chart[cell]=TILE_STAR_REACHABLE;
+            else if(!chart[cell])chart[cell]=TILE_STAR_FAR;
+        }
+        mask<<=1;
+        if(!mask){mask=1u;++byte;}
     }
-    if(valid)draw_route(home,&g->galaxy.systems[selected]);
-    for(i=0;i<ST_SYSTEMS;i++){
-        if(!st_map_is_reachable(g,i))continue;
-        ++routes;
-        if(i!=selected)mark(&g->galaxy.systems[i],TILE_STAR_REACHABLE);
-    }
-    mark(home,TILE_STAR_HOME);
+    mark(chart,&g->galaxy.systems[g->current],TILE_STAR_HOME);
+    /* Full map entry, mode switch, or return from another page refreshes
+     * the cache. Nothing is stored in the save or read from VRAM. */
+    cache_chart(chart);
     gotoxy(0,13);
     if(g->experiment_status==ST_EX_READY)printf(jump?"SEL: NORMAL WARP":"SEL: SINGULARITY");
     else printf("Routes:%u  F:%u/%u",(unsigned)routes,
                         (unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
-    if(valid){
-        const STSystem *dest=&g->galaxy.systems[selected];
-        uint8_t wormhole=st_is_wormhole_route(&g->galaxy,g->current,selected);
-        uint8_t overlap=st_map_column(home)==st_map_column(dest) &&
-                        st_map_row(home)==st_map_row(dest);
-        mark(dest,overlap ? TILE_STAR_BOTH : (wormhole ? TILE_STAR_WORMHOLE : TILE_STAR_TARGET));
-        gotoxy(0,14);printf("%s",st_system_names[selected]);
-        gotoxy(0,15);
-        if(jump)printf("Free single-use jump");
-        else if(wormhole)printf("Wormhole: %u cr",(unsigned)(25u*st_game_fuel_cost(g)));
-        else{
-            uint8_t fuel_cost=st_travel_distance(home,dest);
-            printf("Fuel:%u  Left:%u",(unsigned)fuel_cost,(unsigned)(g->fuel-fuel_cost));
-        }
-        gotoxy(0,16);printf(jump?"A: JUMP  B: BACK":"A: WARP  B: BACK");
-        gotoxy(0,17);printf("UP/DN: NEXT PLANET");
-    }else{
-        gotoxy(0,14);printf("NO ROUTES IN RANGE");
-        gotoxy(0,17);printf("B: BACK");
-    }
+    draw_map_target(g,selected,jump,chart,0u);
+}
+
+void st_move_galaxy_target(const STGame *g,uint8_t selected,uint8_t jump) ST_RENDER_BANKED {
+    uint8_t chart[ST_MAP_ROWS*ST_MAP_COLUMNS];
+    /* Only called for cursor moves on the already-drawn, stationary map.
+     * Never use this cache after leaving the page or changing travel mode. */
+    restore_chart(chart);
+    draw_map_target(g,selected,jump,chart,1u);
 }
 
 void st_draw_galaxy_map(const STGame *g,uint8_t selected) ST_RENDER_BANKED {
@@ -173,9 +243,9 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
     else if(error==ST_TRAVEL_NO_FUNDS)printf("CANT PAY TRIP COSTS");
     else if(error==ST_TRAVEL_WILD_UNARMED)printf("WILD NEEDS BEAM");
     else if(error!=ST_TRADE_OK)printf("TRAVEL UNAVAILABLE");
-    gotoxy(0,14);printf(jump?"Use singularity?":"Confirm voyage?");
+    gotoxy(0,14);printf(error==ST_TRAVEL_WILD_UNARMED?"Leave Wild behind?":jump?"Use singularity?":"Confirm voyage?");
     gotoxy(0,15);printf("SELECT: AVG PRICES");
-    gotoxy(0,16);printf(jump?"A: JUMP B: BACK":"A: WARP B: BACK");
+    gotoxy(0,16);printf(error==ST_TRAVEL_WILD_UNARMED?"A: LEAVE B: BACK":jump?"A: JUMP B: BACK":"A: WARP B: BACK");
 }
 
 static void draw_gauge(uint8_t row,uint16_t value,uint16_t capacity){

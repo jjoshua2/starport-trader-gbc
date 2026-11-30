@@ -13,7 +13,7 @@ Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB R
 
 | Check | Pass condition | Result |
 | --- | --- | --- |
-| CGB speed | Confirm the title, sound, menu transitions, save/load and new-galaxy latency work on the physical cartridge in native CGB double-speed mode; record any battery/runtime or timing concerns. | |
+| CGB speed | Confirm title, ordinary play, audio, menu transitions and autosaves run normally. Create, replace and resume careers; verify both native double-speed transitions for flicker, freezes or lost input on Chromatic and original GBC if available. | |
 | Cold boot | The title art and animation display. Title SELECT opens commander setup, Up opens the four-career selector, Down opens shared rankings, and B toggles audible sound. | |
 | Start and trade | Allocate commander points and start a career. Buy water, confirm that the credits and cargo change, then sell it through the market’s Sell tab. | |
 | Port save | Record current system, credits, day, fuel and cargo. Press START at the spaceport, wait for the screen to settle, then turn the handheld off and back on. Continue restores the recorded values. | |
@@ -32,7 +32,7 @@ Link the recorded result from the release issue. Include the failing step, obser
 
 ## Optional double-speed A/B power measurement
 
-The production ROM uses native CGB double-speed mode once at boot, not a firmware overclock. LCD and audio timing remain normal. Avoid frequent speed switches until needed: original CGB hardware can briefly disrupt video during a switch. For a diagnostic normal-speed ROM from the **same commit and save schema**, use:
+The production ROM temporarily uses native CGB double-speed mode during new-career initialization and resume, not a firmware overclock. Boot, ordinary play and routine autosaves run at normal speed. Switch near VBlank, restore normal speed even when loading fails. Original CGB hardware can briefly disrupt video during a switch; Chromatic FPGA behavior requires physical verification. For a diagnostic normal-speed ROM from the **same commit and save schema**, use:
 
 ```sh
 make ROM=build/starport-normal.gbc GBC_CPPFLAGS=-DST_FORCE_NORMAL_SPEED
@@ -40,4 +40,30 @@ make ROM=build/starport-fast.gbc
 python3 scripts/emulator_latency_test.py build/starport-fast.gbc build/starport-normal.gbc
 ```
 
-On a Chromatic, compare the same cartridge/firmware, brightness, volume, and starting state. Use a USB power meter with batteries removed and direct USB-C power (supported by ModRetro), so battery charging does not confound the measurement. Record average watts over a stable title, idle spaceport and repeatable trading/warp sequence; separately record new-game and resume wall time and energy per operation. USB input power is a proxy, not a direct battery-runtime measurement. Do not infer a Chromatic power delta from original GBC silicon. If full-time native double speed materially reduces play time, consider switching only during coarse loading intervals, or offering an optional normal-speed build. Retest audio, display, input and SRAM on the physical device.
+On a Chromatic, compare the same cartridge/firmware, brightness, volume, and starting state. Use a USB power meter with batteries removed and direct USB-C power (supported by ModRetro), so battery charging does not confound the measurement. Record average watts over a stable title, idle spaceport and repeatable trading/warp sequence; separately record new-game and resume wall time and energy per operation. USB input power is a proxy, not a direct battery-runtime measurement. Do not infer a Chromatic power delta from original GBC silicon. Only loading intervals should differ in speed, so compare energy per new career and resume rather than extrapolating a continuous turbo penalty. Retest audio, display, input and SRAM on the physical device.
+
+### Controller repeat and quantity shortcut (pending physical verification)
+- [ ] Check tap vs held D-pad in the market, map, catalogs and name editor; release and reverse without overshoot. Verify market tabs toggle once per hold.
+- [ ] Hold A/B/START/SELECT across screens; actions must remain single-shot. Verify SELECT max/one in quantity dialogs, B cancellation and confirmed quantities within available stock, credits and cargo space.
+
+### Fitted equipment (pending physical verification)
+- [ ] Shipyard SELECT shows all nine positions without clipping; check empty/unavailable slots, partial shield strength and special equipment. A does not modify equipment. B returns to the shipyard.
+- [ ] Check buy catalog selection survives closing and sell browsing, and ship browsing starts at the current hull.
+
+### Session selection memory (pending physical verification)
+- [ ] Reopen the market after switching tabs, travel, and encounter cargo dialogs; verify the last market commodity remains selected. Switch careers and verify the default Water/Buy selection.
+- [ ] Reopen the Navigator after selecting a destination; verify the route and confirmation agree. Travel to a new port or change ships/fuel and verify only valid normal routes can be confirmed.
+
+### Quest log pagination (pending physical verification)
+- [ ] With seven or more active missions/rewards, use UP/DOWN to reach every entry. Verify reserved bays, passenger notes and remaining warps stay visible; B returns and reopening starts on page one.
+
+### Singularity quick navigation (pending physical verification)
+- [ ] With the portable singularity active, tap or hold LEFT/RIGHT to skip ten destinations per action. UP/DOWN still selects one; returning to normal warp restores ordinary route constraints. A must show a confirmation before a jump is committed.
+
+### Layout and partial redraws (pending physical verification)
+- [ ] Browse quickly through normal and singularity routes; no stale route tiles, clipped names, palette changes, or flickering commodity art. Compare back/reopen with the selected target unchanged.
+- [ ] Check fully populated save slots, long commander names, large balances/day counts, fitted shields, and long newspaper headlines. Blocked equipment purchase shows its reason without a confirmation; valid purchases still require A twice.
+
+### Interrupted save recovery (pending physical verification)
+- Automated PyBoy test: `python3 scripts/emulator_interrupted_save.py build/starport-trader-preview.gbc`. It captures SRAM from actual controller-driven commits and cold-boots representative pre-commit, interrupted and committed snapshots, verifying account balances, debt, rankings, and foreign-bank isolation.
+- On a backed-up disposable physical cartridge, test abrupt power-off during saves and at result/replacement checkpoints. Restore the backup if needed. A valid previous or new complete record is acceptable; a mixed career, duplicate ranking, or unrelated bank change is not. Frame-boundary emulator snapshots cannot establish electrical write behavior.
