@@ -53,7 +53,13 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         return 1;
     }
     st_scores_clear(&scores);
-    if (!strcmp(type, "--preview-charter")) {
+    if (!strcmp(type, "--semantic-recovery")) {
+        /* First publish an ordinary valid career. The deliberately invalid
+         * second snapshot is written by the production codec, so its CRC
+         * and packed GBC layout are genuine. The ROM must reject its state. */
+        game.credits=4321u;
+        game.leave_empty=3u;
+    } else if (!strcmp(type, "--preview-charter")) {
         STHighScore result = { "COMMANDER", ST_SCORE_MOON, game.difficulty, 173u, 0 };
         game.days = result.days;
         game.credits = 1234u;
@@ -453,6 +459,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
     }
     memset(sram, 0, ST_SAVE_RAM_BANK_BYTES);
     st_save_store_profile_slots(sram, &game, &scores);
+    if(!strcmp(type,"--semantic-recovery")){
+        game.current=ST_SYSTEMS;
+        game.credits=9999u;
+        st_save_store_slots(sram,&game);
+        if(!st_save_slot_valid(sram+ST_SAVE_SLOT_BYTES,0))return 1;
+    }
     if(!strncmp(type,"--continuous-",13u)){
         STGame restored;
         if(!st_save_load_slots(&restored,sram)){

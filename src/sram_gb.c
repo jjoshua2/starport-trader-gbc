@@ -65,7 +65,7 @@ uint8_t st_sram_load_legacy_entry(STLegacyEntry *entry,uint8_t position){
 uint8_t st_sram_load(STGame *g){
     uint8_t success;
     ENABLE_RAM; SWITCH_RAM(selected_slot);
-    success=st_save_load_slots(g,ST_SRAM_BASE);
+    success=st_save_recover_slots(g,ST_SRAM_BASE);
     DISABLE_RAM;
     return success;
 }

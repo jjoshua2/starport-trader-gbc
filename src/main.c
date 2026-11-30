@@ -471,8 +471,12 @@ static void start_new(void){
     cls();
     gotoxy(0,5);printf("Creating galaxy...");
     loading_speed(1u);
-    if(saved_game_status && st_sram_load(&game)){
-        preferences=game.preferences;leave_empty=game.leave_empty;
+    if(saved_game_status){
+        uint8_t restored=st_sram_load(&game);
+        if(restored){
+            preferences=game.preferences;leave_empty=game.leave_empty;
+            if(restored==ST_RESTORE_RECOVERED)st_sram_load_scores(&scores);
+        }
     }
     if(st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
           setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
@@ -587,6 +591,12 @@ static void press(uint8_t key){
             loading_speed(1u);
             restored=st_sram_load(&game);
             if(!restored){loading_speed(0u);resume_failed=1u;draw();return;}
+            if(restored==ST_RESTORE_RECOVERED){
+                /* Scores were loaded before semantic recovery. Refresh
+                 * before a pending defeat can commit its final result. */
+                st_sram_load_scores(&scores);
+                saved_game_status=game.game_over ? ST_SAVE_RESULT : ST_SAVE_ACTIVE;
+            }
             pending_save=0u;
             if(game.game_over==ST_CAREER_PENDING_DEFEAT &&
                 st_career_finish(&game,&scores,ST_CAREER_DEFEAT)){
