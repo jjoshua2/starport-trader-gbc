@@ -412,6 +412,19 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             }
         }
         if(!found)return 1;
+    } else if (!strcmp(type, "--market-restrictions")) {
+        game.credits=1000u;
+        game.leave_empty=14u;
+        game.cargo[ST_GOOD_WATER]=1u;game.cost_basis[ST_GOOD_WATER]=10u;
+        game.buy_price[ST_GOOD_WATER]=10u;
+        game.buy_price[ST_GOOD_FURS]=10u;
+        game.buy_price[ST_GOOD_FOOD]=0u;
+        game.buy_price[ST_GOOD_ORE]=2000u;
+        game.sell_price[ST_GOOD_WATER]=9u;
+        game.sell_price[ST_GOOD_FURS]=9u;
+        game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=20u;
+        game.galaxy.systems[game.current].stock[ST_GOOD_FURS]=0u;
+        game.galaxy.systems[game.current].stock[ST_GOOD_ORE]=5u;
     } else if (!strcmp(type, "--market-unquoted-good")) {
         /* Arrive at a low-tech port carrying one quoted and one unquoted good. */
         game.galaxy.systems[game.current].market.tech = st_goods[ST_GOOD_ROBOTS].tech_usage - 1u;
