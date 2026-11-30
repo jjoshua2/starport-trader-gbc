@@ -33,7 +33,7 @@
 #include "mercenary_ui.h"
 
 enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP, PAGE_ENCOUNTER, PAGE_ENDING, PAGE_BANK, PAGE_CAREER, PAGE_RETIRE, PAGE_RANKINGS, PAGE_RESTART, PAGE_COVERAGE };
-enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QUEST_LOG, PAGE_NEWS, PAGE_ROSTER, PAGE_AVERAGE };
+enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QUEST_LOG, PAGE_NEWS, PAGE_ROSTER, PAGE_AVERAGE, PAGE_FLIGHT_OPTIONS };
 static STGame game;
 static STHighScores scores;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1,last_keys=0;
@@ -60,7 +60,7 @@ static uint8_t coverage_feedback=ST_TRADE_NONE;
 static uint8_t ship_menu=0,chosen_ship=2,gear_category=0,gear_item=0,gear_slot=0,ship_feedback=255;
 static uint8_t crew_role;
 static uint8_t campaign_feedback=255u,quest_return;
-static uint8_t news_index,news_feedback;
+static uint8_t news_index,news_feedback,flight_option;
 static uint8_t roster_selected,roster_confirm,roster_feedback;
 static const char *const menu_names[]={"MARKET","GALAXY MAP","SHIPYARD","BANK","CAREER"};
 static const uint8_t menu_pages[]={PAGE_MARKET,PAGE_MAP,PAGE_SHIP,PAGE_BANK,PAGE_CAREER};
@@ -249,6 +249,7 @@ static void draw(void){
     }
     header();
     if(page==PAGE_PORT_REPORT){st_draw_port_report(&game);return;}
+    if(page==PAGE_FLIGHT_OPTIONS){st_draw_flight_options(&game,flight_option);return;}
     if(page==PAGE_SPECIAL){st_draw_campaign_event(&game,campaign_feedback);return;}
     if(page==PAGE_QUEST_LOG){st_draw_campaign_log(&game);return;}
     if(page==PAGE_NEWS){st_draw_news(&game,news_index,news_feedback);return;}
@@ -453,11 +454,14 @@ static void draw(void){
     }
 }
 static void start_new(void){
+    uint16_t preferences=ST_PREF_DEFAULT;
+    if(saved_game_status && st_sram_load(&game))preferences=game.preferences;
     st_cinematic_clear();
     cls();
     gotoxy(0,5);printf("Creating galaxy...");
     if(st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
           setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
+        game.preferences=preferences;
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
         enc_confirm=0u;enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         jump_mode=0u;target=game.current;choose_target(1);
@@ -628,11 +632,23 @@ static void press(uint8_t key){
     }else if(page==PAGE_PORT_REPORT){
         if(key & J_B)page=PAGE_HUB;
         else if(key & J_RIGHT){quest_return=page;page=PAGE_QUEST_LOG;}
-        else if(key & J_SELECT){news_index=0u;news_feedback=ST_TRADE_NONE;page=PAGE_NEWS;}
+        else if(key & J_UP){flight_option=0u;page=PAGE_FLIGHT_OPTIONS;}
+        else if(key & J_SELECT){
+            news_index=0u;news_feedback=ST_TRADE_NONE;page=PAGE_NEWS;
+            if((game.preferences&ST_PREF_NEWS_AUTO) && !game.news_paid){
+                news_feedback=st_news_buy(&game);
+                if(news_feedback==ST_TRADE_OK)st_sram_save(&game);
+            }
+        }
         else if(key & J_LEFT){roster_selected=roster_confirm=0u;roster_feedback=ST_TRADE_NONE;page=PAGE_ROSTER;}
         else if((key & J_A) && st_campaign_event(&game)!=ST_EVENT_NONE){
             campaign_feedback=255u;page=PAGE_SPECIAL;
         }
+    }else if(page==PAGE_FLIGHT_OPTIONS){
+        if(key & J_B)page=PAGE_PORT_REPORT;
+        else if(key & J_UP)flight_option=flight_option?flight_option-1u:ST_PREF_COUNT-1u;
+        else if(key & J_DOWN)flight_option=(uint8_t)((flight_option+1u)%ST_PREF_COUNT);
+        else if(key & J_A){game.preferences^=(uint16_t)(1u<<flight_option);st_sram_save(&game);}
     }else if(page==PAGE_ROSTER){
         if(roster_confirm){
             if(key & J_B)roster_confirm=0u;
@@ -737,10 +753,10 @@ static void press(uint8_t key){
         }
     }else if(page==PAGE_AVERAGE){
         if(key & J_B)page=PAGE_WARP;
-        else if(key & (J_A|J_LEFT|J_RIGHT))average_difference^=1u;
+        else if(key & (J_A|J_LEFT|J_RIGHT)){average_difference^=1u;game.preferences^=ST_PREF_PRICE_DIFF;st_sram_save(&game);}
     }else if(page==PAGE_WARP){
         if(key & J_B)page=PAGE_MAP;
-        else if(key & J_SELECT){average_difference=0u;page=PAGE_AVERAGE;}
+        else if(key & J_SELECT){average_difference=(uint8_t)((game.preferences&ST_PREF_PRICE_DIFF)!=0u);page=PAGE_AVERAGE;}
         else if(key & J_A){
             uint8_t rc=jump_mode ? st_game_singularity(&game,target) : st_game_travel(&game,target);
             if(rc==ST_TRADE_OK){
