@@ -31,6 +31,19 @@ STAGES = {
     "st_sram_save": "experiment and loading housekeeping",
 }
 DETAIL = ("st_random", "st_initial_stock")
+FAST_RNG = "st_rng_bounded8_fast"
+
+
+def reference_rng(state, limit):
+    """Independent reference for one bounded byte draw and every rejection."""
+    a, b, c, d = state
+    mask = (1 << limit.bit_length()) - 1
+    while True:
+        t = a ^ ((a << 1) & 255)
+        a, b, c, d = b, c, d, d ^ (d >> 3) ^ t ^ (t >> 1)
+        value = ((d + a) & 255) & mask
+        if value <= limit:
+            return bytes((a, b, c, d)), value
 
 
 def symbols(path):
@@ -58,6 +71,8 @@ class Profile:
         self.exits = defaultdict(int)
         self.error = None
         self.active = {}
+        self.rng_expected = None
+        self.rng_verified = 0
         self.return_hooks = set()
         self.finished = False
         self.next_stage = 0
@@ -65,7 +80,7 @@ class Profile:
             bank, addr = names[name]
             assert (bank == 0 and addr < 0x4000) or (bank > 0 and 0x4000 <= addr < 0x8000), (name, bank, addr)
             p.hook_register(bank, addr, self.checked(self.stage), name)
-        for name in DETAIL:
+        for name in DETAIL + ((FAST_RNG,) if FAST_RNG in names else ()):
             bank, addr = names[name]
             assert bank == 0 and addr < 0x4000, (name, bank, addr)
             p.hook_register(bank, addr, self.checked(self.enter), name)
@@ -110,6 +125,12 @@ class Profile:
         assert name not in self.active, ("unexpected recursive call", name)
         self.calls[name] += 1
         self.active[name] = (ret, self.p._cycles())
+        if name == FAST_RNG:
+            state = self.p.memory[sp + 2] | self.p.memory[sp + 3] << 8
+            limit = self.p.memory[sp + 4]
+            assert 0xc000 <= state <= 0xdffc, hex(state)
+            expected, value = reference_rng(bytes(self.p.memory[state:state + 4]), limit)
+            self.rng_expected = (state, expected, value)
         if ret not in self.return_hooks:
             self.p.hook_register(0, ret, self.checked(self.leave), ret)
             self.return_hooks.add(ret)
@@ -120,7 +141,15 @@ class Profile:
         # are nonrecursive and their unique fixed-bank callsites are exact.
         for name, (ret, start) in tuple(self.active.items()):
             if address == ret:
-                self.detail_cycles[name] += self.p._cycles() - start
+                if name == FAST_RNG:
+                    state, expected, value = self.rng_expected
+                    assert bytes(self.p.memory[state:state + 4]) == expected, (state, expected)
+                    actual = (self.p.register_file.D << 8) | self.p.register_file.E
+                    assert actual == value, (actual, value)
+                    self.rng_expected = None
+                    self.rng_verified += 1
+                else:
+                    self.detail_cycles[name] += self.p._cycles() - start
                 self.exits[name] += 1
                 del self.active[name]
 
@@ -149,6 +178,9 @@ def run(rom, names, delay):
             assert not profile.active, profile.active
             assert all(profile.calls[name] for name in DETAIL), profile.calls
             assert profile.calls == profile.exits, (profile.calls, profile.exits)
+            if FAST_RNG in names:
+                assert profile.rng_verified == profile.calls[FAST_RNG] == profile.calls['st_random']
+                print(f'PASS: {profile.rng_verified} ROM fast RNG draws match independent state/result reference')
             assert len(profile.stage_cycles) == len(STAGES) - 1, profile.stage_cycles
             total = sum(profile.stage_cycles.values())
             # Detail counters are inclusive within the generation stage,
