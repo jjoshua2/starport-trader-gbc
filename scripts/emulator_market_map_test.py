@@ -44,6 +44,61 @@ def check_market(emulator, out):
     press(emulator, "b")
 
 
+def region(emulator, x, y, w, h):
+    return [list(emulator.memory[0x9800 + (y + row) * 32 + x:
+                                 0x9800 + (y + row) * 32 + x + w])
+            for row in range(h)]
+
+
+def assert_route_overlay(emulator):
+    """Independent tile-grid overlay, including home/target collisions."""
+    assert emulator.memory[0xFF42] == emulator.memory[0xFF43] == 0, "Map must be stationary"
+    base = region(emulator, 1, 20, 18, 9)
+    actual = region(emulator, 1, 4, 18, 9)
+    assert all(tile in (0, 208, 209, 211) for row in base for tile in row), base
+    home, = [(x, y) for y, row in enumerate(base) for x, tile in enumerate(row) if tile == 211]
+    target, = [(x, y) for y, row in enumerate(actual) for x, tile in enumerate(row)
+               if tile in (210, 223, 224)]
+    x, y = home
+    tx, ty = target
+    dx, dy = abs(tx - x), abs(ty - y)
+    sx, sy = (1 if tx >= x else -1), (1 if ty >= y else -1)
+    error = dx - dy
+    while (x, y) != target:
+        twice = 2 * error
+        horizontal, vertical = twice > -dy, twice < dx
+        if horizontal:
+            x += sx
+            error -= dy
+        if vertical:
+            y += sy
+            error += dx
+        if (x, y) == target:
+            break
+        if base[y][x] not in (209, 211):
+            base[y][x] = (219 if sx == sy else 220) if horizontal and vertical else (217 if horizontal else 218)
+    marker = actual[ty][tx]
+    assert (marker == 224) == (home == target)
+    base[ty][tx] = marker
+    assert actual == base, "Stale route or overwritten reachable/home tile"
+
+
+def measure_map_move(emulator, expected):
+    """Measure the whole completed 20x18 tilemap, not the first changed row."""
+    emulator.button_press("down")
+    for frame in range(1, 31):
+        emulator.tick(1, render=False)
+        if frame == 2:
+            emulator.button_release("down")
+        assert not emulator.memory[0xFF4D] & 0x80, "Map movement entered turbo"
+        if region(emulator, 0, 0, 20, 18) == expected:
+            emulator.button_release("down")
+            emulator.tick(3, render=False)
+            return frame
+    emulator.button_release("down")
+    raise AssertionError("Complete map cursor redraw exceeded 30 frames")
+
+
 def check_map(emulator, out):
     open_hub_option(emulator, "GALAXY MAP")
     rows = screen_lines(emulator)
@@ -54,14 +109,29 @@ def check_map(emulator, out):
     assert metrics is not None, rows
     routes, fuel, tank = map(int, metrics.groups())
     assert routes > 0 and 0 < fuel <= tank, rows
+    assert_route_overlay(emulator)
     if routes > 1:
-        first = rows[14]
+        first = region(emulator, 0, 0, 20, 18)
+        base = region(emulator, 1, 20, 18, 9)
         press(emulator, "down")
         remembered = screen_lines(emulator)
-        assert remembered[14] != first, remembered
+        assert remembered[14] != rows[14], remembered
+        assert_route_overlay(emulator)
+        assert region(emulator, 1, 20, 18, 9) == base, "Cursor mutated cached stars"
+        expected = region(emulator, 0, 0, 20, 18)
+        partial_pixels = emulator.screen.image.convert("RGB").tobytes()
         press(emulator, "b")
         open_hub_option(emulator, "GALAXY MAP")
-        assert screen_lines(emulator) == remembered, "Map target/route lost on reopen"
+        assert region(emulator, 0, 0, 20, 18) == expected, "Partial/full tile maps differ"
+        assert emulator.screen.image.convert("RGB").tobytes() == partial_pixels, "Partial/full pixels differ"
+        press(emulator, "up")
+        assert region(emulator, 0, 0, 20, 18) == first
+        frames = measure_map_move(emulator, expected)
+        print(f"Complete normal-speed map cursor redraw: {frames} frames", flush=True)
+        assert frames <= 12, frames
+        for _ in range(min(routes, 8)):
+            assert_route_overlay(emulator)
+            press(emulator, "down")
     for _ in range(routes):
         rows = screen_lines(emulator)
         if rows[15].startswith("Fuel:"):
@@ -233,8 +303,10 @@ def check_singularity_skip(build_rom, planner, directory):
         press(emulator, "select")
         first = screen_lines(emulator)
         assert first[17] == "U/D:1  L/R:10", first
+        assert_route_overlay(emulator)
         press(emulator, "right")
         tenth = screen_lines(emulator)
+        assert_route_overlay(emulator)
         assert tenth[14] != first[14]
         press(emulator, "left")
         assert screen_lines(emulator) == first
@@ -244,8 +316,10 @@ def check_singularity_skip(build_rom, planner, directory):
         # Reversibility also holds after many skips across the world-index wrap.
         for _ in range(12):
             press(emulator, "right")
+            assert_route_overlay(emulator)
         for _ in range(12):
             press(emulator, "left")
+            assert_route_overlay(emulator)
         assert screen_lines(emulator) == tenth
         press(emulator, "a")
         assert "Use singularity?" in screen_lines(emulator)
