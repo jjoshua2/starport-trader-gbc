@@ -89,7 +89,7 @@ def main(build_rom):
         assert "Escape pod: READY" in screen_lines(emulator)
         press(emulator, "a")
         coverage = screen_lines(emulator)
-        assert "Policy: ACTIVE" in coverage and "Premium: 25 cr" in coverage
+        assert "Policy: ACTIVE" in coverage and "Premium: 22 cr" in coverage
         emulator.screen.image.save(out / "ship-coverage.png")
         emulator.stop()
 

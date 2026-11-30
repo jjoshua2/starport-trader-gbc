@@ -33,7 +33,7 @@ static void test_coverage_and_warp(void){
     assert(st_recovery_buy_pod(&game)==ST_TRADE_UNAVAILABLE);
     assert(st_recovery_toggle_insurance(&game)==ST_TRADE_OK);
     premium=st_recovery_premium(&game);
-    assert(premium==25u);
+    assert(premium==22u); /* 3/4 of Gnat + 3/4 of Pulse laser, no cargo. */
 
     destination=adjacent_world();
     origin=game.current;
@@ -74,7 +74,10 @@ static void test_replacement_hulls(void){
     game.ship_type=3u;
     game.services.escape_pod=1u;
     assert(st_recovery_on_loss(&game));
-    assert(game.ship_type==ST_SHIP_GNAT);
+    assert(game.ship_type==0u && game.credits==0u && game.days==6u);
+    game.hull=0u;game.credits=123u;game.services.escape_pod=1u;
+    assert(st_recovery_on_loss(&game));
+    assert(game.credits==0u && game.debt==377u && game.days==9u);
 }
 
 static void test_live_recovery(void){
@@ -124,16 +127,17 @@ static void test_live_recovery(void){
         result=st_game_encounter_action(&game,ST_ENC_ACTION_ATTACK);
     assert(result==ST_ENC_OUTCOME_RESCUED);
     assert(!game.game_over && !game.encounter.active && !game.encounter.ticks_left);
-    assert(game.ship_type==2u && game.current==origin);
-    assert(game.hull==st_shiptypes[2].hull_strength && game.fuel==st_shiptypes[2].fuel_tanks);
+    assert(game.ship_type==0u && game.current==origin && game.days==3u);
+    assert(game.hull==st_shiptypes[0].hull_strength && game.fuel==st_shiptypes[0].fuel_tanks);
     assert(!game.services.insurance && !game.services.escape_pod && !game.services.no_claim);
-    assert(game.services.fees_paid==300u && game.credits==213u && game.debt==222u);
+    /* Firefly 18750 + pulse 1500 + bays 1875 - hull 100 - fuel 48. */
+    assert(game.services.fees_paid==300u && game.credits==21690u && game.debt==222u);
     assert(!st_game_hold(&game) && !game.cost_basis[0]);
     assert(game.weapon[0]<0 && game.gadget[0]<0 && game.shield[0]<0);
     st_save_store_slots(ram,&game);
     assert(st_save_load_slots(&restored,ram));
     assert(!restored.game_over && !restored.encounter.active);
-    assert(restored.ship_type==2u && restored.hull==game.hull);
+    assert(restored.ship_type==0u && restored.hull==game.hull && restored.days==3u);
     assert(!restored.services.insurance && !restored.services.escape_pod);
 }
 

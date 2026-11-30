@@ -467,7 +467,7 @@ void st_campaign_lost_cargo(STGame *g) ST_GAME_BANKED {
     if(g->campaign_extra.jarek==1u)g->campaign_extra.jarek=0u;
     st_cargo_quests_lost(g);
     if(g->wild.status==1u){
-        g->wild.status=0u;
+        g->wild.status=0u;g->port_news|=ST_PORT_NEWS_BIT(ST_PORT_WILD_ARREST);
         st_game_set_police_score(g,g->police_score<INT16_MIN+4 ? INT16_MIN : (int16_t)(g->police_score-4));
     }
 }

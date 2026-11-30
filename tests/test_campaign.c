@@ -153,7 +153,7 @@ int main(void){
     assert(st_save_load_slots(&restored,ram) && restored.campaign.medicine==1u &&
            restored.campaign.locations[13]==g.campaign.locations[13]);
     g=restored;g.services.escape_pod=1u;g.hull=0u;
-    assert(st_recovery_on_loss(&g) && !g.campaign.medicine && st_game_cargo_bays(&g)==15u);
+    assert(st_recovery_on_loss(&g) && !g.campaign.medicine && st_game_cargo_bays(&g)==10u);
     go(13);assert(st_campaign_event(&g)==ST_EVENT_MEDICINE_PICKUP);
     assert(st_campaign_accept(&g)==ST_TRADE_OK);
     g.current=ST_EVENT_JAPORI;
