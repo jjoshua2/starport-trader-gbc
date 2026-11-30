@@ -112,6 +112,32 @@ def portrait_pixels(p):
     return p.screen.image.crop((120,80,160,120)).tobytes()
 
 
+def panel_state(p):
+    return (
+        tuple(bytes(p.memory[0x9800+32*y:0x9800+32*y+20]) for y in range(18)),
+        tuple(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18)),
+        bytes(p.memory[1,0x8000:0x8000+28*16]),
+    )
+
+
+def measure_recruit_return(p, expected):
+    p.button_press("up")
+    try:
+        for frame in range(1, 19):
+            p.tick(1, render=False)
+            if frame == 2:
+                p.button_release("up")
+            assert not p.memory[0xff4d]&0x80, "Roster entered loading turbo"
+            if panel_state(p)==expected:
+                p.button_release("up")
+                p.tick(3,render=True)
+                assert panel_state(p)==expected
+                return frame
+    finally:
+        p.button_release("up")
+    raise AssertionError("Roster redraw exceeded 18 frames")
+
+
 def verify_named_crew(build_rom, planner, out):
     with TemporaryDirectory(prefix="starport-named-crew-") as temp:
         rom = Path(temp) / "named-crew.gbc"
@@ -132,11 +158,13 @@ def verify_named_crew(build_rom, planner, out):
         verify_personnel_panel(emulator, skills)
         emulator.screen.image.save(out / "mercenary-hire.png")
         portrait=portrait_pixels(emulator)
+        expected=panel_state(emulator)
         before=bytes(emulator.memory[0,0xa000:0xc000])
         press(emulator,"down")
         assert portrait_pixels(emulator)!=portrait, "Empty berth reused recruit portrait"
         emulator.screen.image.save(out / "mercenary-empty-berth.png")
-        press(emulator,"up")
+        frames=measure_recruit_return(emulator,expected)
+        print(f"Personnel portrait + complete UI return: {frames} frames",flush=True)
         assert portrait_pixels(emulator)==portrait, "Returning to recruit changed portrait"
         assert bytes(emulator.memory[0,0xa000:0xc000])==before, "Roster browsing wrote SRAM"
         press(emulator, "a", settle=1200)
@@ -144,6 +172,9 @@ def verify_named_crew(build_rom, planner, out):
         assert "Crew: Alyssa" in rows and "Berths: 1/1" in rows, rows
         assert f"Wages: {wage} cr/warp" in rows, rows
         press(emulator, "b")
+        assert "PORT REPORT" in screen_lines(emulator)
+        # Report owns its normal palettes; no portrait or gauge bank-1 attrs.
+        assert all(not (v&8) for y in range(18) for v in emulator.memory[1,0x9800+32*y:0x9800+32*y+20])
         press(emulator, "b")
         assert screen_lines(emulator)[3] == cash, screen_lines(emulator)
         emulator.stop()
