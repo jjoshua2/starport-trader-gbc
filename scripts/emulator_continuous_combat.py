@@ -3,6 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
+import re
 import subprocess
 import sys
 from emulator_encounter_actions import boot, press, screen_lines
@@ -135,6 +136,39 @@ def check_cancel(rom,planner,when):
             print(f"cancel frame {when}: exact full host state restored, no intermediate SRAM write",flush=True)
         finally:p.stop(save=False)
 
+def check_art(rom,planner,mode,button,label):
+    # Native VRAM artwork and OAM demonstrate different motions on actual
+    # controller rounds, not an external mockup or a speculative outcome.
+    with TemporaryDirectory(prefix="starport-combat-art-") as tmp:
+        local=Path(tmp)/"art.gbc"
+        shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()),"--continuous-"+mode]))
+        p=boot(local)
+        try:
+            press(p,"a",1200)
+            assert "Termite" in screen_lines(p),screen_lines(p)
+            patterns=Path("src/hangar_tiles.h").read_text().split("hangar_flight_patterns",1)[1]
+            tiles=bytes(int(x,16) for x in re.findall(r"0x([0-9a-fA-F]{2})",patterns))
+            expected=tiles[8*96:9*96] # fixture's Termite hull
+            start=0x8000+230*16
+            assert len(expected)==96 and bytes(p.memory[1,start:start+96])==expected,"Incorrect opponent hull artwork"
+            p.button_press(button);p.tick(2,render=False);p.button_release(button)
+            wait_for(p,lambda: label in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+            wait_for(p,lambda: screen_lines(p)[9]=="Battle round: 2")
+            p.tick(2,render=True)
+            sprite=lambda n: tuple(p.memory[0xfe00+4*n:0xfe00+4*n+4])
+            if mode=="flee":
+                assert sprite(0)[3]&0x20,"Retreat did not turn the ship away"
+                assert sprite(12)[0] and not sprite(13)[0] and not sprite(14)[0],(mode,sprite(12),sprite(13),sprite(14))
+            else:
+                assert not sprite(0)[3]&0x20
+                assert not sprite(12)[0] and sprite(13)[0] and sprite(14)[0],(mode,sprite(12),sprite(13),sprite(14))
+            Path("build/smoke").mkdir(parents=True,exist_ok=True)
+            p.screen.image.save(f"build/smoke/combat-{mode}-motion.png")
+            print(f"{mode}: actual Termite silhouette, distinct revealed motion",flush=True)
+        finally:p.stop(save=False)
+
 if __name__=="__main__":
     rom,planner=map(Path,sys.argv[1:3])
     for mode,button,label,target in (
@@ -145,6 +179,8 @@ if __name__=="__main__":
     check_boost(rom,planner,"attack","select","AUTO ATTACK",30)
     check_boost(rom,planner,"slow","select","AUTO ATTACK",45)
     check_boost(rom,planner,"flee","b","AUTO RETREAT",30)
+    check_art(rom,planner,"attack","select","AUTO ATTACK")
+    check_art(rom,planner,"flee","b","AUTO RETREAT")
     for when in (2,16,28):
         check_cancel(rom,planner,when)
     print("PASS: RAM-only combat, hold-fast/release, cancel during preparation and near reveal, exact rollback, timed speeds, save/resume and bank isolation")
