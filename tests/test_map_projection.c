@@ -63,7 +63,7 @@ static void test_voyage_preview(void){
     assert(q.cash_paid==q.required_cash+10u && !q.debt_added);
 }
 static void test_known_layers(void){
-    uint8_t w,far=ST_SYSTEMS,near=ST_SYSTEMS,mode;
+    uint8_t w,far=ST_SYSTEMS,near=ST_SYSTEMS,p,tech;
     assert(st_game_new(&game,0xCAFE1234UL,2u));
     for(w=0u;w<ST_SYSTEMS;w++){
         if(st_map_is_reachable(&game,w))near=w;
@@ -71,17 +71,28 @@ static void test_known_layers(void){
     }
     assert(near<ST_SYSTEMS && far<ST_SYSTEMS);
     before=game;
-    for(mode=ST_MAP_VIEW_TECH;mode<=ST_MAP_VIEW_TRADE;mode++){
-        assert(st_map_known_band(&game,far,0u,mode)==5u);
-        assert(st_map_known_band(&game,near,1u,mode)>=1u && st_map_known_band(&game,near,1u,mode)<=4u);
-        assert(st_map_known_band(&game,game.current,0u,mode)<=4u);
-    }
+    assert(st_map_known_band(&game,far,0u,ST_MAP_VIEW_TECH)==5u);
+    assert(st_map_known_band(&game,far,0u,ST_MAP_VIEW_GOV)==ST_MAP_GOV_UNKNOWN);
+    assert(st_map_known_band(&game,near,1u,ST_MAP_VIEW_TECH)<=4u);
+    assert(st_map_known_band(&game,near,1u,ST_MAP_VIEW_GOV)<=15u);
+    assert(st_map_known_band(&game,game.current,0u,ST_MAP_VIEW_GOV)<=15u);
     assert(!memcmp(&game,&before,sizeof(game)));
     game.galaxy.systems[far].market.tech=7u;
     assert(st_map_known_band(&game,far,0u,ST_MAP_VIEW_TECH)==5u);
     st_game_mark_visited(&game,far);
     assert(st_map_known_band(&game,far,0u,ST_MAP_VIEW_TECH)==4u);
     assert(st_map_known_band(&game,ST_SYSTEMS,1u,ST_MAP_VIEW_TECH)==5u);
+    /* Independently enumerate all 136 government/technology pairs. */
+    for(p=0u;p<ST_POLITICS;p++)for(tech=0u;tech<8u;tech++){
+        uint8_t family=(p==1u || p==4u)?1u:
+            (p==2u || p==7u || p==8u || p==10u || p==13u)?2u:
+            (p==9u || p==11u || p==16u)?3u:(p==5u || p==15u)?4u:5u;
+        game.galaxy.systems[far].market.politics=p;
+        game.galaxy.systems[far].market.tech=tech;
+        assert(st_map_known_band(&game,far,0u,ST_MAP_VIEW_GOV)==
+            1u+3u*(family-1u)+(tech>=6u?2u:tech>=3u?1u:0u));
+    }
+    assert(st_map_known_band(&game,ST_SYSTEMS,1u,ST_MAP_VIEW_GOV)==ST_MAP_GOV_UNKNOWN);
 }
 int main(void){
     uint8_t i,old,neighbor=ST_SYSTEMS;

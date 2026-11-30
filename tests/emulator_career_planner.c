@@ -654,7 +654,7 @@ int main(int argc, char *argv[]) {
                 (unsigned)st_map_column(s),(unsigned)st_map_row(s),
                 (unsigned)st_map_is_reachable(&game,(uint8_t)offset),
                 (unsigned)!!st_game_visited(&game,(uint8_t)offset),
-                (unsigned)s->market.tech,(unsigned)st_politics[s->market.politics].traders);
+                (unsigned)s->market.tech,(unsigned)s->market.politics);
         }
         return 0;
     }

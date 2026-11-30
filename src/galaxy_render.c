@@ -16,6 +16,7 @@
 #include "trade_screen.h"
 #include "port_ui.h"
 #include "ui_colors.h"
+#define TILE_GOV_SHADE 202u /* six far/near glyphs, three intensities each */
 #define TILE_STAR_FAR 208u
 #define TILE_STAR_REACHABLE 209u
 #define TILE_STAR_TARGET 210u
@@ -43,7 +44,7 @@ uint8_t st_map_view_next(uint8_t jump,uint8_t jump_ready) ST_RENDER_BANKED {
     /* Preserve the first SELECT as a direct singularity shortcut when ready. */
     if(jump){map_view=ST_MAP_VIEW_TECH;return 0u;}
     if(map_view==ST_MAP_VIEW_ROUTE && jump_ready)return 1u;
-    map_view=map_view==ST_MAP_VIEW_TRADE?ST_MAP_VIEW_ROUTE:map_view+1u;
+    map_view=map_view==ST_MAP_VIEW_GOV?ST_MAP_VIEW_ROUTE:map_view+1u;
     return 0u;
 }
 static const uint8_t base_tiles[4]={0u,TILE_STAR_FAR,TILE_STAR_REACHABLE,TILE_STAR_HOME};
@@ -70,13 +71,37 @@ static const palette_color_t layer_palettes[5][4]={
     {CHART_SPACE,RGB(14,7,19),RGB(24,13,31),RGB(29,24,31)},
     {CHART_SPACE,RGB(10,12,15),RGB(16,19,23),RGB(23,26,29)}
 };
+/* Palette 0 is neutral for combined-view unknowns, routes and labels.
+ * Slots 1..5 encode government hue, with three genuinely different
+ * foreground intensities per hue; 6/7 stay wormhole and quest colors. */
+static const palette_color_t gov_neutral[4]={CHART_SPACE,RGB(10,12,15),RGB(17,20,23),RGB(29,31,30)};
+static const palette_color_t gov_palettes[5][4]={
+    {CHART_SPACE,RGB(3,13,15),RGB(5,22,24),RGB(13,31,31)}, /* Mkt: teal */
+    {CHART_SPACE,RGB(16,8,2),RGB(25,14,4),RGB(31,24,10)}, /* St: amber */
+    {CHART_SPACE,RGB(14,5,13),RGB(23,9,21),RGB(31,18,29)}, /* Trad: rose */
+    {CHART_SPACE,RGB(6,9,20),RGB(10,16,28),RGB(21,25,31)}, /* Tech: blue */
+    {CHART_SPACE,RGB(6,14,6),RGB(11,23,10),RGB(21,31,19)}  /* Oth: green */
+};
+/* Preserve the exact original distant square and reachable diamond
+ * silhouettes. Select pixel index 1, 2 or 3 via the two bitplanes. */
+#define SHADE_FAR(a,b) 0,0,0,0,0,0,a,b,a,b,0,0,0,0,0,0
+#define SHADE_NEAR(a,b,c,d) 0,0,0,0,a,b,c,d,c,d,a,b,0,0,0,0
+static const uint8_t gov_tiles[6u*16u]={
+    SHADE_FAR(0x18,0), SHADE_FAR(0,0x18), SHADE_FAR(0x18,0x18),
+    SHADE_NEAR(0x18,0,0x3c,0), SHADE_NEAR(0,0x18,0,0x3c),
+    SHADE_NEAR(0x18,0x18,0x3c,0x3c)
+};
+#undef SHADE_FAR
+#undef SHADE_NEAR
+static const uint8_t gov_family[17]={0,1,1,1,2,2,2,3,3,3,4,4,4,5,5,5,0};
+static const uint8_t gov_shade[17]={0,0,1,2,0,1,2,0,1,2,0,1,2,0,1,2,0};
 static uint8_t chart_index(uint8_t x,uint8_t y);
 /* No second persistent map: reuse the tile buffer for attributes after
  * uploading tiles. High bits identify ordinary stars until final cleanup.
  * A coarse cell with conflicting or unknown worlds is deliberately gray;
  * reachable worlds take priority over distant worlds as in the base map. */
 static void color_layer(const STGame *g,uint8_t *chart){
-    uint8_t i,bits[ST_MAP_REACHABLE_BYTES];
+    uint8_t i,bits[ST_MAP_REACHABLE_BYTES],unknown=map_view==ST_MAP_VIEW_GOV?ST_MAP_GOV_UNKNOWN:5u;
     st_map_reachable_set(g,bits);
     for(i=0u;i<ST_SYSTEMS;i++){
         const STSystem *s=&g->galaxy.systems[i];
@@ -85,16 +110,46 @@ static void color_layer(const STGame *g,uint8_t *chart){
         near=(uint8_t)!!(bits[i>>3]&(1u<<(i&7u)));
         if(near!=((old&0x40u)!=0u))continue;
         band=st_map_known_band(g,i,near,map_view);
-        if((old&7u) && (old&7u)!=band)band=5u;
+        if((old&31u) && (old&31u)!=band)band=unknown;
         chart[idx]=(uint8_t)((old&0xc0u)|band);
     }
-    for(i=0u;i<MAP_CELLS;i++)if(chart[i]&0x80u){
-        chart[i]&=7u;
-        if(!chart[i])chart[i]=5u;
+}
+/* Combine hue and technology shade without allocating another map:
+ * encode cell kind and band in the existing 162-byte chart, upload one
+ * row of tiles at a time using 18 bytes of scratch, then reuse chart for
+ * the complete attribute transfer. */
+static void publish_government_chart(const STGame *g,uint8_t *chart){
+    uint8_t i,row,col,tiles[ST_MAP_COLUMNS],*cell=chart;
+    for(i=0u;i<MAP_CELLS;i++){
+        uint8_t tile=chart[i];
+        chart[i]=tile==TILE_STAR_FAR?0x80u:tile==TILE_STAR_REACHABLE?0xc0u:
+            tile==0u?0u:tile==TILE_QUEST?1u:(uint8_t)(tile-TILE_STAR_FAR+2u);
+    }
+    color_layer(g,chart);
+    for(row=0u;row<ST_MAP_ROWS;row++){
+        for(col=0u;col<ST_MAP_COLUMNS;col++,cell++){
+            uint8_t code=*cell;
+            if(code&0x80u){
+                uint8_t band=code&31u,near=(uint8_t)!!(code&0x40u);
+                if(!band || band==ST_MAP_GOV_UNKNOWN){
+                    tiles[col]=near?TILE_STAR_REACHABLE:TILE_STAR_FAR;
+                    *cell=0u;
+                }else{
+                    tiles[col]=TILE_GOV_SHADE+3u*near+gov_shade[band];
+                    *cell=gov_family[band];
+                }
+            }else{
+                tiles[col]=code==0u?0u:code==1u?TILE_QUEST:code-2u+TILE_STAR_FAR;
+                *cell=code==1u?7u:tiles[col]==TILE_STAR_WORMHOLE?6u:0u;
+            }
+        }
+        set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0+row,ST_MAP_COLUMNS,1u,tiles);
     }
 }
 static void publish_chart(const STGame *g,uint8_t *chart){
     uint8_t i;
+    if(map_view==ST_MAP_VIEW_GOV)publish_government_chart(g,chart);
+    else{
     set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
     /* Reuse the published stack buffer for attributes, not a second cache. */
     for(i=0u;i<MAP_CELLS;i++){
@@ -105,7 +160,14 @@ static void publish_chart(const STGame *g,uint8_t *chart){
         else chart[i]=tile>=TILE_STAR_FAR?chart_palette[tile-TILE_STAR_FAR]:
                       tile==TILE_QUEST?7u:0u;
     }
-    if(map_view!=ST_MAP_VIEW_ROUTE)color_layer(g,chart);
+    if(map_view==ST_MAP_VIEW_TECH){
+        color_layer(g,chart);
+        for(i=0u;i<MAP_CELLS;i++)if(chart[i]&0x80u){
+            chart[i]&=31u;
+            if(!chart[i])chart[i]=5u;
+        }
+    }
+    }
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
     VBK_REG=VBK_TILES;
@@ -243,12 +305,10 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
         publish_chart(g,chart);
         if(partial)fill_bkg_rect(0,14,20,known?4u:2u,0u);
         gotoxy(0,14);printf("%s",st_system_names[selected]);
-        if(map_view!=ST_MAP_VIEW_ROUTE){
-            uint8_t v=map_view==ST_MAP_VIEW_TECH?dest->market.tech:st_politics[dest->market.politics].traders;
-            printf(" %s%u",map_view==ST_MAP_VIEW_TECH?"T":"Tr",(unsigned)v);
-        }
+        if(map_view!=ST_MAP_VIEW_ROUTE)printf(" T%u",(unsigned)dest->market.tech);
         fill_bkg_rect_attributes(0u,14u,20u,1u,selected_quest?7u:wormhole?6u:
-            map_view==ST_MAP_VIEW_ROUTE?3u:st_map_known_band(g,selected,1u,map_view));
+            map_view==ST_MAP_VIEW_ROUTE?3u:map_view==ST_MAP_VIEW_GOV?
+                st_map_government_family(dest->market.politics):st_map_known_band(g,selected,1u,map_view));
         fill_bkg_rect_attributes(0u,15u,20u,1u,wormhole && !jump?6u:0u);
         gotoxy(0,15);
         if(jump)printf("Free single-use jump");
@@ -283,7 +343,7 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
     set_bkg_data(TILE_STAR_FAR,4u,map_tiles);
     set_bkg_data(TILE_ROUTE_HORIZONTAL,8u,chart_tiles);
     gotoxy(0,2);printf("%s",map_view==ST_MAP_VIEW_TECH?"TECH LEVEL SEL:VIEW":
-        map_view==ST_MAP_VIEW_TRADE?"TRADE ACT. SEL:VIEW":"GALAXY MAP SEL:VIEW");
+        map_view==ST_MAP_VIEW_GOV?"GOV+TECH SEL:VIEW":"GALAXY MAP SEL:VIEW");
     if(map_view==ST_MAP_VIEW_ROUTE){
         set_bkg_tile_xy(0,3,TILE_STAR_HOME);
         gotoxy(1,3);printf("Here");
@@ -291,6 +351,16 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
         gotoxy(7,3);printf("Range");
         set_bkg_tile_xy(13,3,TILE_STAR_TARGET);
         gotoxy(14,3);printf("Target");
+    }else if(map_view==ST_MAP_VIEW_GOV){
+        set_bkg_palette(0u,1u,gov_neutral);
+        set_bkg_palette(1u,5u,gov_palettes[0]);
+        set_bkg_data(TILE_GOV_SHADE,6u,gov_tiles);
+        gotoxy(0,3);printf("Mkt St Trad Tech Oth");
+        fill_bkg_rect_attributes(0u,3u,3u,1u,1u);
+        fill_bkg_rect_attributes(4u,3u,2u,1u,2u);
+        fill_bkg_rect_attributes(7u,3u,4u,1u,3u);
+        fill_bkg_rect_attributes(12u,3u,4u,1u,4u);
+        fill_bkg_rect_attributes(17u,3u,3u,1u,5u);
     }else{
         set_bkg_palette(1u,5u,layer_palettes[0]);
         gotoxy(0,3);printf("0-1 2-3 4-5 6-7 ?");
@@ -305,8 +375,8 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
         set_bkg_attribute_xy(6u,3u,2u);
         set_bkg_attribute_xy(13u,3u,3u);
     }
-    fill_bkg_rect_attributes(0u,ST_MAP_Y0,1u,ST_MAP_ROWS,map_view==ST_MAP_VIEW_ROUTE?1u:5u);
-    fill_bkg_rect_attributes(19u,ST_MAP_Y0,1u,ST_MAP_ROWS,map_view==ST_MAP_VIEW_ROUTE?1u:5u);
+    fill_bkg_rect_attributes(0u,ST_MAP_Y0,1u,ST_MAP_ROWS,map_view==ST_MAP_VIEW_ROUTE?1u:map_view==ST_MAP_VIEW_GOV?0u:5u);
+    fill_bkg_rect_attributes(19u,ST_MAP_Y0,1u,ST_MAP_ROWS,map_view==ST_MAP_VIEW_ROUTE?1u:map_view==ST_MAP_VIEW_GOV?0u:5u);
     /* Build the target-independent chart once per full redraw. Reachable
      * stars win projection collisions regardless of system index. */
     routes=st_map_reachable_set(g,bits);
@@ -324,7 +394,8 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
      * the cache. Nothing is stored in the save or read from VRAM. */
     cache_chart(chart);
     gotoxy(0,13);
-    if(jump)printf("SEL: TECH VIEW");
+    if(map_view==ST_MAP_VIEW_GOV)printf("DIM0-2 MID3-5 HI6-7");
+    else if(jump)printf("SEL: TECH VIEW");
     else if(g->experiment_status==ST_EX_READY && map_view==ST_MAP_VIEW_ROUTE)printf("SEL: SINGULARITY");
     else printf("Routes:%u  F:%u/%u",(unsigned)routes,
                         (unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));

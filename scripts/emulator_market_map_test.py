@@ -220,27 +220,39 @@ def check_color_layers(rom,planner,directory):
         snapshot=bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])
         layout=[]
         for line in subprocess.check_output([planner.resolve(),"--map-layers"],input=snapshot).decode().splitlines():
-            name,x,y,near,visited,tech,trade=line.split()
-            layout.append((name,int(x)-1,int(y)-4,int(near),int(visited),int(tech),int(trade)))
+            name,x,y,near,visited,tech,gov=line.split()
+            layout.append((name,int(x)-1,int(y)-4,int(near),int(visited),int(tech),int(gov)))
         open_hub_option(p,"GALAXY MAP")
         original=screen_lines(p)
         assert original[2]=="GALAXY MAP SEL:VIEW"
-        for mode,heading in ((0,"TECH LEVEL SEL:VIEW"),(1,"TRADE ACT. SEL:VIEW")):
+        for mode,heading in ((0,"TECH LEVEL SEL:VIEW"),(1,"GOV+TECH SEL:VIEW")):
             press(p,"select")
             assert screen_lines(p)[2]==heading,screen_lines(p)
-            assert screen_lines(p)[3]=="0-1 2-3 4-5 6-7 ?",screen_lines(p)
+            assert screen_lines(p)[3]==("0-1 2-3 4-5 6-7 ?" if mode==0 else "Mkt St Trad Tech Oth"),screen_lines(p)
+            if mode:assert screen_lines(p)[13]=="DIM0-2 MID3-5 HI6-7"
             for _ in range(2):
                 chart=region(p,1,4,18,9)
                 colors=map_attributes(p,1,4,18,9)
                 known=unknown=0
                 for y,row in enumerate(chart):
                     for x,tile in enumerate(row):
-                        if tile not in (208,209):continue
-                        vals={1+entry[5+mode]//2 if entry[3] or entry[4] else 5
-                              for entry in layout if entry[1:3]==(x,y) and entry[3]==(tile==209)}
-                        expected=next(iter(vals)) if len(vals)==1 else 5
-                        assert colors[y][x]==expected,(mode,x,y,vals,colors[y][x])
-                        known+=expected!=5;unknown+=expected==5
+                        if tile not in (208,209) and not 202<=tile<=207:continue
+                        near=tile==209 or 205<=tile<=207
+                        worlds=[entry for entry in layout if entry[1:3]==(x,y) and entry[3]==near]
+                        assert worlds,(mode,x,y,tile)
+                        if not mode:
+                            vals={1+entry[5]//2 if entry[3] or entry[4] else 5 for entry in worlds}
+                            expected=next(iter(vals)) if len(vals)==1 else 5
+                            assert colors[y][x]==expected,(mode,x,y,vals,colors[y][x])
+                            known+=expected!=5;unknown+=expected==5
+                        else:
+                            families=(5,1,2,5,1,4,5,2,2,3,2,3,5,2,5,4,3)
+                            vals={(families[e[6]],2 if e[5]>=6 else 1 if e[5]>=3 else 0)
+                                  if e[3] or e[4] else (0,0) for e in worlds}
+                            family,shade=next(iter(vals)) if len(vals)==1 else (0,0)
+                            assert colors[y][x]==family,(x,y,vals,colors[y][x])
+                            assert tile==(202+3*near+shade if family else 209 if near else 208),(x,y,tile,vals)
+                            known+=bool(family);unknown+=not family
                 assert known and unknown,(mode,known,unknown)
                 press(p,"down")
             p.screen.image.save(f"build/smoke/navigator-layer-{mode}.png")
@@ -255,7 +267,7 @@ def check_color_layers(rom,planner,directory):
         press(p,"b")
         assert bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])==snapshot
     finally:p.stop(save=False)
-    print("PASS: optional known technology/trade layers, unknown and mixed cells, navigation and no save mutation")
+    print("PASS: optional known technology and combined government/technology layers, unknown and mixed cells, navigation and no save mutation")
 
 def check_quest_navigation(build_rom,planner,directory):
     rom=directory/"quest-navigator.gbc"
