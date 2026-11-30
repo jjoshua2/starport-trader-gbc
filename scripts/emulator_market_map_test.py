@@ -194,6 +194,72 @@ def check_map(emulator, out, planner):
     assert f"Fuel cost: {cost}" in screen_lines(emulator)
 
 
+def check_quest_navigation(build_rom,planner,directory):
+    rom=directory/"quest-navigator.gbc"
+    shutil.copyfile(build_rom,rom)
+    rom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+        [planner.resolve(),"--quest-navigator"]))
+    emulator=boot(rom)
+    try:
+        press(emulator,"a",settle=1200)
+        layout=read_map_layout(emulator,planner)
+        snapshot=bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])
+        open_hub_option(emulator,"GALAXY MAP")
+        assert screen_lines(emulator)[17]=="U/D ALL L/R QUEST"
+        press(emulator,"right")
+        first=screen_lines(emulator)
+        assert first[14] in ("Japori","Utopia") and first[16]=="A WARP B BACK QUEST",first
+        chart=region(emulator,1,4,18,9)
+        dx,dy,reachable,_=layout["Daled"]
+        assert not reachable and chart[dy][dx]==ord("Q")-32,chart
+        marks={(x,y) for y,row in enumerate(chart) for x,tile in enumerate(row) if tile==ord("Q")-32}
+        assert marks <= {layout[name][:2] for name in ("Japori","Utopia","Daled")},marks
+        press(emulator,"right")
+        second=screen_lines(emulator)
+        assert {first[14],second[14]}=={"Japori","Utopia"},second
+        press(emulator,"left")
+        assert screen_lines(emulator)==first
+        partial=region(emulator,0,0,20,18)
+        press(emulator,"b")
+        open_hub_option(emulator,"GALAXY MAP")
+        assert region(emulator,0,0,20,18)==partial
+        press(emulator,"a")
+        assert screen_lines(emulator)[4]=="KNOWN QUEST TARGET"
+        press(emulator,"b")
+        press(emulator,"b")
+        assert bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])==snapshot
+    finally:
+        emulator.stop(save=False)
+    print("PASS: only known quest markers, reachable quest shortcuts, distant marker, full/partial equality, no mutation")
+
+
+def check_voyage_fees(build_rom,planner,directory):
+    rom=directory/"voyage-fees.gbc"
+    shutil.copyfile(build_rom,rom)
+    rom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+        [planner.resolve(),"--voyage-fee-preview"]))
+    emulator=boot(rom)
+    try:
+        press(emulator,"a",settle=1200)
+        snapshot=bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])
+        open_hub_option(emulator,"GALAXY MAP")
+        assert screen_lines(emulator)[15]=="Wormhole: 50 cr"
+        press(emulator,"a")
+        rows=screen_lines(emulator)
+        assert rows[8]=="Cash charge: 56" and rows[11]=="Wormhole: 50 cr",rows
+        assert rows[13]=="Interest: 10" and rows[17]=="Debt added: 4",rows
+        press(emulator,"select")
+        press(emulator,"b")
+        assert screen_lines(emulator)==rows
+        press(emulator,"b")
+        press(emulator,"b")
+        assert screen_lines(emulator)[3]=="Credits: 56"
+        assert bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])==snapshot
+    finally:
+        emulator.stop(save=False)
+    print("PASS: known wormhole fee, cash charge, interest, debt growth and read-only navigation")
+
+
 def check_known_resource(build_rom, planner, directory):
     rom=directory/"known-resource.gbc"
     shutil.copyfile(build_rom,rom)
@@ -413,6 +479,8 @@ def main(build_rom, planner=None):
             emulator.stop(save=False)
         if planner is not None:
             check_known_resource(build_rom, planner, Path(temp))
+            check_voyage_fees(build_rom, planner, Path(temp))
+            check_quest_navigation(build_rom, planner, Path(temp))
             check_unquoted_sale(build_rom, planner, Path(temp))
             check_wreck_jettison(build_rom, planner, Path(temp))
             check_boarding(build_rom, planner, Path(temp))

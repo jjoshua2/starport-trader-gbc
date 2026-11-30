@@ -474,6 +474,30 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=20u;
         game.galaxy.systems[game.current].stock[ST_GOOD_FURS]=0u;
         game.galaxy.systems[game.current].stock[ST_GOOD_ORE]=5u;
+    } else if (!strcmp(type, "--quest-navigator")) {
+        uint32_t seed;
+        uint8_t home,found=0u;
+        for(seed=1UL;seed<2000UL && !found;++seed){
+            if(!st_game_new(&game,seed,2u))return 1;
+            for(home=0u;home<ST_SYSTEMS;home++){
+                const STSystem *s=&game.galaxy.systems[home],*d=&game.galaxy.systems[ST_EX_DALED];
+                game.current=home;
+                if(st_map_is_reachable(&game,ST_EVENT_UTOPIA) &&
+                   st_map_is_reachable(&game,ST_EVENT_JAPORI) &&
+                   home!=ST_EX_DALED && !st_map_is_reachable(&game,ST_EX_DALED) &&
+                   (st_map_column(s)!=st_map_column(d) || st_map_row(s)!=st_map_row(d))){
+                    found=1u;break;
+                }
+            }
+        }
+        if(!found)return 1;
+        game.campaign.moon_bought=1u;game.campaign.medicine=1u;
+        game.experiment_status=1u;game.experiment_offer=ST_EVENT_NO_LOCATION;
+        st_game_mark_visited(&game,game.current);st_game_quotes(&game);
+    } else if (!strcmp(type, "--voyage-fee-preview")) {
+        game.current=game.galaxy.wormholes[0];game.fuel=0u;
+        game.credits=56u;game.debt=100u;
+        st_game_mark_visited(&game,game.current);st_game_quotes(&game);
     } else if (!strcmp(type, "--average-resource")) {
         /* All target systems have already been visited in this UI fixture.
          * Exercise the longest label with the real 20-column font. */
