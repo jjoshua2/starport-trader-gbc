@@ -94,7 +94,9 @@ def check_wild(build_rom, planner, out):
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
         open_event(emulator, "JONATHAN WILD")
-        assert "Beam laser or better" in screen_lines(emulator)
+        rows = screen_lines(emulator)
+        assert rows[7:10] == ["Smuggle Wild to", "Kravat.", "Beware police!"], rows
+        assert "Beam laser or better" in rows
         press(emulator, "a", settle=1200)
         assert "Event completed" in screen_lines(emulator)
         press(emulator, "b")
