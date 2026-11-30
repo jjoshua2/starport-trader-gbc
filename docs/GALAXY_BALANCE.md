@@ -40,3 +40,9 @@ turbo policy. No need to maintain exact cross-build map bytes for an
 intentional generator change. Existing timed quests can have impossible
 deadlines even under the previous generator; record and address that
 separately rather than silently changing the deadlines.
+
+Starting-port sampling may use a bounded uniform rejection loop followed by
+reservoir fallback. The eligible set is unchanged; individual RNG outcomes
+can differ. Temporary coordinate caches contain only the current world
+coordinates and are discarded after generation. The diagnostic
+`make test-startup-kernel-latency` keeps the old sampling/lookup paths.

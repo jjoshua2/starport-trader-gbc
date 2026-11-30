@@ -221,8 +221,13 @@ int main(void) {
             for(k=i+1;k<ST_WORMHOLES;k++)assert(a!=g.wormholes[k]);
         }
         start=st_find_start(&g);
+#ifdef ST_STARTUP_REFERENCE
         assert(start==start_reference(&g2) && g.rng_state==g2.rng_state);
+#else
+        assert(start==st_find_start(&g2) && g.rng_state==g2.rng_state);
+#endif
         assert(start<ST_SYSTEMS);
+        assert(g.systems[start].market.tech>=1u && g.systems[start].market.tech<6u);
         reachable=st_reachable_count(&g,start,ST_GNAT_FUEL_TANK);
         assert(reachable>=3);
         ++checks;
@@ -234,8 +239,9 @@ int main(void) {
     for(i=0;i<ST_SYSTEMS;i++)g.systems[i].market.tech=7u;
     g2=g;
     start=st_find_start(&g);
-    assert(start==start_reference(&g2) && g.rng_state==g2.rng_state);
+    assert(start==st_find_start(&g2) && g.rng_state==g2.rng_state);
     assert(start<ST_SYSTEMS && st_reachable_count(&g,start,ST_GNAT_FUEL_TANK)>=3u);
+    assert(st_reachable_count(&g2,start_reference(&g2),ST_GNAT_FUEL_TANK)>=3u);
     /* Synthetic isolated systems still give a valid deterministic start. */
     memset(&g,0,sizeof(g));
     for(i=0;i<ST_SYSTEMS;i++){
@@ -246,7 +252,7 @@ int main(void) {
     g2=g;
     start=st_find_start(&g);
     assert(start<ST_SYSTEMS && st_reachable_count(&g,start,ST_GNAT_FUEL_TANK)==0u);
-    assert(start_reference(&g2)==start && g.rng_state==g2.rng_state);
+    assert(st_find_start(&g2)==start && g.rng_state==g2.rng_state);
     assert(!st_generate_galaxy(&g,1234UL,ST_DIFFICULTIES));
     printf("PASS: %lu galaxy world/start invariants, 24 seeds, 120 worlds, wormhole ring\n",(unsigned long)checks);
     return 0;
