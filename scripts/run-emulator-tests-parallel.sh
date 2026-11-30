@@ -17,6 +17,7 @@ printf '%s\n' \
   "smoke:$PYTHON scripts/emulator_smoke.py $ROM" \
   "latency:$PYTHON scripts/emulator_latency_test.py $ROM" \
   "save-slots:$PYTHON scripts/emulator_save_slots.py $ROM" \
+  "autosave:$PYTHON scripts/emulator_autosave_test.py $ROM $PLANNER" \
   "interrupted-save:$PYTHON scripts/emulator_interrupted_save.py $ROM" \
   "compact-save:$PYTHON scripts/emulator_compact_save_test.py $ROM $PLANNER" \
   "defeat:$PYTHON scripts/emulator_defeat_test.py $ROM" \
@@ -33,6 +34,7 @@ printf '%s\n' \
   "ui-layout:$PYTHON scripts/emulator_ui_layout_test.py $ROM $PLANNER" \
   "campaign:$PYTHON scripts/emulator_campaign_test.py $ROM $PLANNER" \
   "encounter-actions:$PYTHON scripts/emulator_encounter_actions.py $ROM $PLANNER" \
+  "continuous-combat:$PYTHON scripts/emulator_continuous_combat.py $ROM $PLANNER" \
 | xargs -P "$JOBS" -I{} bash -c '
     name="${1%%:*}"; cmd="${1#*:}"
     if eval "$cmd" > "build/emu-logs/$name.log" 2>&1; then

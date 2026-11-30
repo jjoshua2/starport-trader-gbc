@@ -34,3 +34,20 @@ uint8_t st_game_encounter_needs_confirmation(const STGame *g,uint8_t action) ST_
     }
     return 0u;
 }
+
+/* Palm Continuous/AutoAttack/AutoFlee, Encounter.c ExecuteAction and
+ * EncounterFormHandleEvent. The GBC pauses at a changed enemy posture
+ * (including ordinary flight), and at one-quarter hull, to let the player
+ * reconsider. This is UI policy only: manual actions retain the exact rules.
+ */
+uint8_t st_game_encounter_can_repeat(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
+    const STEncounterSession *s=&g->encounter.session;
+    if(!(g->preferences&ST_PREF_CONTINUOUS) || !g->encounter.active || g->game_over ||
+       s->phase!=ST_ENC_ACTIVE || !s->hostile || s->opponent_fleeing ||
+       s->opponent_surrendered || !s->opponent.ship.hull ||
+       g->hull<=st_game_hull_max(g)/4u)return 0u;
+    if(action!=ST_ENC_ACTION_ATTACK && action!=ST_ENC_ACTION_FLEE)return 0u;
+    if(action==ST_ENC_ACTION_ATTACK &&
+       !st_enc_total_weapons(s->player.weapon,-1,-1))return 0u;
+    return !st_game_encounter_needs_confirmation(g,action);
+}

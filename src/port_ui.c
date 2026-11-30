@@ -81,7 +81,8 @@ void st_draw_flight_help(void) __banked {
 void st_draw_flight_options(const STGame *game,uint8_t selected) __banked {
     static const char *const labels[ST_PREF_COUNT]={
         "Auto fuel","Auto repair","Ignore police","Ignore pirates","Ignore traders",
-        "Skip orbit trade","Reserve fees","Buy news","Price difference","Loan reminder"
+        "Skip orbit trade","Reserve fees","Buy news","Price difference","Loan reminder",
+        "Auto combat"
     };
     uint8_t i;
     gotoxy(0,3);printf("FLIGHT OPTIONS");
@@ -89,8 +90,8 @@ void st_draw_flight_options(const STGame *game,uint8_t selected) __banked {
         gotoxy(0,(uint8_t)(4u+i));printf("%c%s",selected==i?'>':' ',labels[i]);
         gotoxy(17,(uint8_t)(4u+i));printf("%s",(game->preferences&(1u<<i))?"ON":"OFF");
     }
-    gotoxy(0,14);printf("%cLeave bays empty",selected==ST_PREF_COUNT?'>':' ');
-    gotoxy(17,14);printf("%u",(unsigned)game->leave_empty);
+    gotoxy(0,15);printf("%cLeave bays empty",selected==ST_PREF_COUNT?'>':' ');
+    gotoxy(17,15);printf("%u",(unsigned)game->leave_empty);
     if(selected==ST_PREF_COUNT){gotoxy(0,16);printf("L/R CHANGE  A RESET");}
     else {gotoxy(0,16);printf("A TOGGLE");}
     gotoxy(0,17);printf("B BACK");

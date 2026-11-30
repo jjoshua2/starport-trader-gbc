@@ -24,9 +24,10 @@
 #define ST_PREF_NEWS_AUTO       (1u<<7)
 #define ST_PREF_PRICE_DIFF      (1u<<8)
 #define ST_PREF_LOAN_REMIND     (1u<<9)
-#define ST_PREF_COUNT 10u
+#define ST_PREF_CONTINUOUS      (1u<<10)
+#define ST_PREF_COUNT 11u
 #define ST_LEAVE_EMPTY_MAX 99u
-#define ST_PREF_MASK 0x03ffu
+#define ST_PREF_MASK 0x07ffu
 #define ST_PREF_DEFAULT (ST_PREF_IGNORE_POLICE|ST_PREF_LOAN_REMIND)
 #define ST_MAX_CREDITS 99999999UL
 #define ST_TRADE_OK 0
@@ -142,6 +143,8 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_needs_confirmation(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_back_action(const uint8_t actions[4],uint8_t count) ST_ENC_GAME_BANKED;
+/* UI continuation only: no mutation, RNG draw, or new encounter decision. */
+uint8_t st_game_encounter_can_repeat(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_boarding_yield(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_plunder_limit(const STGame *g,uint8_t good) ST_ENC_GAME_BANKED;
