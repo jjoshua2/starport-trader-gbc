@@ -33,6 +33,19 @@ def check_port_report(emulator):
     assert screen_lines(emulator)[4].endswith("ON")
     press(emulator, "a", settle=1200)  # Keep the original default for the warp test.
     assert screen_lines(emulator)[4].endswith("OFF")
+    # The final numeric setting wraps upward from Auto fuel. Verify that
+    # editing and clearing it do not toggle the ordinary flag settings.
+    press(emulator, "up")
+    assert screen_lines(emulator)[14].startswith(">Leave bays empty"), screen_lines(emulator)
+    assert screen_lines(emulator)[14].endswith("0")
+    press(emulator, "right", settle=1200)
+    press(emulator, "right", settle=1200)
+    assert screen_lines(emulator)[14].endswith("2"), screen_lines(emulator)
+    press(emulator, "left", settle=1200)
+    assert screen_lines(emulator)[14].endswith("1")
+    press(emulator, "a", settle=1200)
+    assert screen_lines(emulator)[14].endswith("0")
+    assert screen_lines(emulator)[4].endswith("OFF")
     press(emulator, "b")
     assert screen_lines(emulator) == report
     press(emulator, "b")

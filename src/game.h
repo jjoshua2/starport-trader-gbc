@@ -25,6 +25,7 @@
 #define ST_PREF_PRICE_DIFF      (1u<<8)
 #define ST_PREF_LOAN_REMIND     (1u<<9)
 #define ST_PREF_COUNT 10u
+#define ST_LEAVE_EMPTY_MAX 99u
 #define ST_PREF_MASK 0x03ffu
 #define ST_PREF_DEFAULT (ST_PREF_IGNORE_POLICE|ST_PREF_LOAN_REMIND)
 #define ST_MAX_CREDITS 99999999UL
@@ -122,6 +123,7 @@ typedef struct {
      * Reuse byte offsets without changing the released save ABI. */
     uint8_t career_extension[16];
     uint16_t preferences; /* User-selected flight options. */
+    uint8_t leave_empty; /* Palm LeaveEmpty: ordinary market buys only. */
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u
@@ -162,6 +164,7 @@ void st_game_set_police_score(STGame *g,int16_t score) ST_GAME_BANKED;
 uint8_t st_game_buy(STGame *g, uint8_t good, uint16_t amount) ST_GAME_BANKED;
 uint8_t st_game_sell(STGame *g, uint8_t good, uint16_t amount) ST_GAME_BANKED;
 uint16_t st_game_hold(const STGame *g) ST_GAME_BANKED;
+uint8_t st_game_market_buy_space(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_refuel(STGame *g, uint8_t parsecs) ST_GAME_BANKED;
 uint8_t st_game_travel(STGame *g, uint8_t destination) ST_GAME_BANKED;
 uint8_t st_game_singularity(STGame *g,uint8_t destination) ST_GAME_BANKED;
@@ -182,6 +185,10 @@ uint8_t st_game_fuel_cost(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_repair(STGame *g, uint16_t points) ST_GAME_BANKED;
 int32_t st_game_ship_tradein(const STGame *g) ST_GAME_BANKED;
 int32_t st_game_ship_without_cargo(const STGame *g,uint8_t insured) ST_GAME_BANKED;
+/* One bit per ST_EQUIP category; default wrappers retain compatible gear. */
+uint8_t st_game_ship_transfer_mask(const STGame *g,uint8_t ship_type) ST_GAME_BANKED;
+int32_t st_game_ship_delta_selected(const STGame *g,uint8_t ship_type,uint8_t keep) ST_GAME_BANKED;
+uint8_t st_game_purchase_ship_selected(STGame *g,uint8_t ship_type,uint8_t keep) ST_GAME_BANKED;
 int32_t st_game_ship_delta(const STGame *g, uint8_t ship_type) ST_GAME_BANKED;
 uint8_t st_game_ship_gear_fits(const STGame *g,uint8_t ship_type) ST_GAME_BANKED;
 uint8_t st_game_purchase_ship(STGame *g, uint8_t ship_type) ST_GAME_BANKED;

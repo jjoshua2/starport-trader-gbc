@@ -1,4 +1,4 @@
-# Lossless stock snapshot encoding (preview schema 15)
+# Lossless stock snapshot encoding (introduced in preview schema 15)
 
 The game still keeps `STSystem.stock[10]` as uint16_t. No market rule, RNG draw, stock cap or galaxy reconstruction has been introduced.
 
@@ -12,6 +12,6 @@ At a valid save boundary, a world with a positive countdown was departed within 
 
 The header and CRC commit-marker protocol are unchanged. For each world in index order, store its existing non-stock prefix followed by ten low bytes. Append seven 11-byte overflow records: world index and ten high bytes; unused entries use index 120 and zero payload. Rows are unique and sorted. Then store the entire raw tail of STGame after the systems array, including wormholes, RNG, quest, encounter and other state. Rankings, personal progress and legacy follow. No extra WRAM buffer; no RNG on load. The raw tail remains ABI-specific as before.
 
-1200 removed high bytes minus 77 reserved overflow bytes = 1123 bytes saved per CRC copy. All four 8 KiB banks still contain two records; total new reserve is 8984 bytes across the cartridge, 2246 per player, in addition to any prior slack. The runtime STGame size is unchanged. Invalid synthetic/future states requiring more than seven rows cannot be published; the latest CRC copy is preserved. The decoder checks overflow indices, ordering and unused rows. Schema 15 intentionally rejects pre-v1 schema 14; no migration branches.
+1200 removed high bytes minus 77 reserved overflow bytes = 1123 bytes saved per CRC copy. All four 8 KiB banks still contain two records; total new reserve is 8984 bytes across the cartridge, 2246 per player, in addition to any prior slack. The runtime STGame size is unchanged. Invalid synthetic/future states requiring more than seven rows cannot be published; the latest CRC copy is preserved. The decoder checks overflow indices, ordering and unused rows. The current schema 16 adds the ordinary-market reserve byte while retaining the same lossless stock encoding. Unsupported preview schemas are rejected; no migration branches.
 
 Tests include a deterministic repeated-departure market simulation exceeding 255, active-world count and restock bounds, exact round trip for all 1200 stocks including seven overflowing worlds and UINT16_MAX, CRC rollback and invalid-row rejection, and host-generated SRAM restored, traded, rewritten and read back through the actual GBC ROM. Check actual frame timings and physical Chromatic SRAM before release.
