@@ -66,8 +66,9 @@ static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
 /* Only active in the current contact, never serialized. */
-static uint8_t enc_auto,enc_delay;
-#define ENC_AUTO_DELAY 30u
+static uint8_t enc_auto,enc_delay,enc_started;
+#define ENC_AUTO_PERIOD 30u /* about 0.50s per round, including save/redraw */
+#define ENC_AUTO_VISIBLE_MIN 12u /* at least 0.20s with the result visible */
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static STBankAmount bank_edit;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
@@ -262,6 +263,12 @@ static void draw(void){
             gotoxy(0,12);printf(enc_auto==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
             fill_bkg_rect(0,17,20,1,0u);
             gotoxy(0,17);printf("ANY BUTTON: STOP");
+            /* sys_time advances in GBDK\'s VBlank ISR even while saving.
+             * Use the low byte (atomic on SM83). Wraparound only extends
+             * a pathological >4-second round, never skips the visible wait. */
+            {uint8_t elapsed=(uint8_t)((uint8_t)sys_time-enc_started);
+             enc_delay=elapsed<ENC_AUTO_PERIOD-ENC_AUTO_VISIBLE_MIN ?
+                 (uint8_t)(ENC_AUTO_PERIOD-elapsed):ENC_AUTO_VISIBLE_MIN;}
         }
         return;
     }
@@ -456,11 +463,6 @@ static void idle_autosave(uint8_t keys){
     }
     if(--pending_save==0u)save_active();
 }
-/* Completed arrival is durable; mid-voyage rounds wait for a checkpoint. */
-static void save_encounter_progress(void){
-    if(game.encounter.active)mark_dirty();
-    else save_active();
-}
 static void start_new(void){
     uint16_t preferences=ST_PREF_DEFAULT;
     uint8_t leave_empty=0u;
@@ -469,8 +471,12 @@ static void start_new(void){
     cls();
     gotoxy(0,5);printf("Creating galaxy...");
     loading_speed(1u);
-    if(saved_game_status && st_sram_load(&game)){
-        preferences=game.preferences;leave_empty=game.leave_empty;
+    if(saved_game_status){
+        uint8_t restored=st_sram_load(&game);
+        if(restored){
+            preferences=game.preferences;leave_empty=game.leave_empty;
+            if(restored==ST_RESTORE_RECOVERED)st_sram_load_scores(&scores);
+        }
     }
     if(st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
           setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
@@ -502,8 +508,10 @@ static void move_cursor(uint8_t old_row,uint8_t new_row){
     gotoxy(0,old_row);putchar(' ');
     gotoxy(0,new_row);putchar('>');
 }
-/* Share the action, deferred combat checkpoint, audio and ending path. */
+/* Persist committed consequences before displaying them. Capture actual
+ * elapsed VBlanks (including synchronous save and draw), not loop ticks. */
 static void resolve_encounter_action(uint8_t act){
+    enc_started=(uint8_t)sys_time;
         enc_feedback=st_game_encounter_action(&game,act);
         if(enc_feedback!=ST_ENC_OUTCOME_INVALID)enc_choice=0u;
     if(enc_feedback!=ST_ENC_OUTCOME_INVALID){
@@ -513,14 +521,14 @@ static void resolve_encounter_action(uint8_t act){
             save_result();
             page=PAGE_ENDING;
         }else{
-            save_encounter_progress();
+            save_active();
             page=game.encounter.active ? PAGE_ENCOUNTER : PAGE_HUB;
         }
     }else st_audio_play(ST_AUDIO_CANCEL);
     enc_auto=0u;
     if(enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING && page==PAGE_ENCOUNTER &&
        st_game_encounter_can_repeat(&game,act)){
-        enc_auto=act;enc_delay=ENC_AUTO_DELAY;
+        enc_auto=act; /* draw() schedules the remaining time after displaying this round */
     }
 }
 static void press(uint8_t key){
@@ -583,6 +591,12 @@ static void press(uint8_t key){
             loading_speed(1u);
             restored=st_sram_load(&game);
             if(!restored){loading_speed(0u);resume_failed=1u;draw();return;}
+            if(restored==ST_RESTORE_RECOVERED){
+                /* Scores were loaded before semantic recovery. Refresh
+                 * before a pending defeat can commit its final result. */
+                st_sram_load_scores(&scores);
+                saved_game_status=game.game_over ? ST_SAVE_RESULT : ST_SAVE_ACTIVE;
+            }
             pending_save=0u;
             if(game.game_over==ST_CAREER_PENDING_DEFEAT &&
                 st_career_finish(&game,&scores,ST_CAREER_DEFEAT)){
@@ -876,7 +890,7 @@ static void press(uint8_t key){
                    (void)st_career_finish(&game,&scores,ST_CAREER_DEFEAT);
                    save_result();page=PAGE_ENDING;
                }else{
-                   save_encounter_progress();
+                   if(enc_feedback!=ST_ENC_OUTCOME_INVALID)save_active();
                    page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
                }
                draw();return;
@@ -886,7 +900,7 @@ static void press(uint8_t key){
               if(dumping>=2u){
                   enc_feedback=dumping==2u?st_game_encounter_jettison(&game,enc_good,quantity):
                       st_game_encounter_plunder(&game,enc_good,quantity);
-                  if(enc_feedback!=ST_ENC_OUTCOME_INVALID)save_encounter_progress();
+                  if(enc_feedback!=ST_ENC_OUTCOME_INVALID)save_active();
               }else{
                   if(dumping==1u)rc=st_game_dump(&game,good,quantity);
                   else if(tab_sell)rc=st_game_sell(&game,good,quantity);

@@ -13,6 +13,14 @@
 #include "cargo_quests.h"
 #include "experiment.h"
 
+/* Render in this ROM bank; never return a bank-local string pointer to
+ * a caller in the Navigator bank. Longest label plus prefix is 20 cells. */
+void st_draw_resource_line(uint8_t row,uint8_t resource) __banked {
+    static const char *const resources[]={"Nothing special","Mineral rich","Mineral poor","Desert","Sweetwater oceans","Rich soil","Poor soil","Rich fauna","Lifeless","Weird mushrooms","Special herbs","Artistic populace","Warlike populace"};
+    gotoxy(0,row);
+    printf("R: %s",resource<sizeof(resources)/sizeof(resources[0])?resources[resource]:"Unknown");
+}
+
 void st_draw_port_report(const STGame *game) __banked {
     const STSystem *system = &game->galaxy.systems[game->current];
     const STWorldMarket *market = &system->market;
@@ -20,7 +28,6 @@ void st_draw_port_report(const STGame *game) __banked {
     /* Palm Global.c status/resource/size tables, in original index order.
      * The 20-column port report abbreviates only the longest status. */
     static const char *const conditions[]={"Steady","War","Plague","Drought","Boredom","Cold spell","Crop failure","Labor short"};
-    static const char *const resources[]={"Nothing special","Mineral rich","Mineral poor","Desert","Sweetwater oceans","Rich soil","Poor soil","Rich fauna","Lifeless","Weird mushrooms","Special herbs","Artistic populace","Warlike populace"};
     static const char *const sizes[]={"Tiny","Small","Medium","Large","Huge"};
     uint8_t good;
     uint8_t stocked = 0u;
@@ -36,7 +43,7 @@ void st_draw_port_report(const STGame *game) __banked {
                         (unsigned)(ST_TECH_LEVELS - 1u));
     gotoxy(0, 7); printf("L CREW  UP OPTIONS");
     gotoxy(0, 8); printf("Market: %s", conditions[market->status]);
-    gotoxy(0, 9); printf("R: %s", resources[market->resource]);
+    st_draw_resource_line(9u,market->resource);
     gotoxy(0, 10);
     if(game->experiment_news & ST_EX_NEWS_RIP)printf("Warp redirected!");
     else if(game->experiment_news & ST_EX_NEWS_FAILURE)printf("Experiment failed!");

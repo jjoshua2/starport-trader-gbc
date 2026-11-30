@@ -175,6 +175,31 @@ def check_map(emulator, out, planner):
     assert f"Fuel cost: {cost}" in screen_lines(emulator)
 
 
+def check_known_resource(build_rom, planner, directory):
+    rom=directory/"known-resource.gbc"
+    shutil.copyfile(build_rom,rom)
+    rom.with_suffix(".gbc.ram").write_bytes(
+        subprocess.check_output([planner.resolve(),"--average-resource"])
+    )
+    emulator=boot(rom)
+    try:
+        press(emulator,"a",settle=1200)
+        press(emulator,"select")
+        assert screen_lines(emulator)[9]=="R: Sweetwater oceans",screen_lines(emulator)
+        press(emulator,"b")
+        open_hub_option(emulator,"GALAXY MAP")
+        press(emulator,"a")
+        press(emulator,"select")
+        rows=screen_lines(emulator)
+        assert rows[3]=="R: Sweetwater oceans" and rows[4]=="Average price (est.)",rows
+        press(emulator,"a")
+        rows=screen_lines(emulator)
+        assert rows[3]=="R: Sweetwater oceans" and rows[4]=="Vs local buy (est.)",rows
+    finally:
+        emulator.stop(save=False)
+    print("PASS: explored resources named in both price modes and port report; unknown targets covered separately")
+
+
 def check_unquoted_sale(build_rom, planner, directory):
     rom = directory / "unquoted-sale.gbc"
     shutil.copyfile(build_rom, rom)
@@ -286,9 +311,7 @@ def check_boarding(build_rom, planner, directory):
         assert "Take: Blasters" in screen_lines(emulator), screen_lines(emulator)
         press(emulator, "right")
         press(emulator, "a", settle=1200)
-        # Mid-voyage boarding is intentionally not autosaved. START must
-        # still preserve the exact manifest, cost basis and chosen cargo.
-        press(emulator, "start", settle=1200)
+        # Reboot without START: boarding, jettison and plunder are durable.
         emulator.stop(save=True)
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
@@ -366,6 +389,7 @@ def main(build_rom, planner=None):
         finally:
             emulator.stop(save=False)
         if planner is not None:
+            check_known_resource(build_rom, planner, Path(temp))
             check_unquoted_sale(build_rom, planner, Path(temp))
             check_wreck_jettison(build_rom, planner, Path(temp))
             check_boarding(build_rom, planner, Path(temp))
