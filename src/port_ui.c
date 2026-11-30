@@ -102,6 +102,7 @@ void st_save_cartridge_options(void) __banked {
  * never advance time, generate RNG or change a career. */
 static uint8_t help_page,help_combat;
 #define ST_GUIDE_LAST 5u
+#define ST_HELP_CREDITS 7u
 static const char *const guide_title[ST_GUIDE_LAST]={
     "1. FIRST VOYAGE","2. TRADE & EQUIP","3. COMBAT BASICS","4. AUTO COMBAT","5. SAVE & EXPLORE"
 };
@@ -118,6 +119,10 @@ void st_flight_help_begin(uint8_t combat) __banked {
     if(combat)st_combat_options_begin();
 }
 uint8_t st_flight_help_key(STGame *g,uint8_t key) __banked {
+    if(help_page==ST_HELP_CREDITS){
+        if(key & (J_B|J_LEFT))help_page=0u;
+        return 0u;
+    }
     if(help_page==6u){
         uint8_t result=st_combat_options_key(g,key);
         if(result==3u){help_page=4u;return 0u;}
@@ -128,6 +133,8 @@ uint8_t st_flight_help_key(STGame *g,uint8_t key) __banked {
     else if((key&J_RIGHT) || (help_page && (key&J_A))){
         if(help_page==ST_GUIDE_LAST){if(help_combat){help_page=6u;return 0u;}return 1u;}
         ++help_page;
+    }else if(!help_page && (key&J_START)){
+        help_page=ST_HELP_CREDITS;
     }else if(!help_page && (key&J_A)){
         st_cinematic_toggle_motion();st_save_cartridge_options();
     }else if(!help_page && (key&J_SELECT)){
@@ -138,6 +145,22 @@ uint8_t st_flight_help_key(STGame *g,uint8_t key) __banked {
 void st_draw_flight_help(const STGame *g) __banked {
     uint8_t i;
     if(help_page==6u){st_draw_combat_options(g);return;}
+    if(help_page==ST_HELP_CREDITS){
+        gotoxy(0,0);printf("CREDITS & LICENSE");
+        gotoxy(0,2);printf("STARPORT TRADER");
+        gotoxy(0,4);printf("Based on Space");
+        gotoxy(0,5);printf("Trader, Palm 1.2.2");
+        gotoxy(0,6);printf("(C) 2000-2005");
+        gotoxy(0,7);printf("Pieter Spronck");
+        gotoxy(0,9);printf("GBC art and music:");
+        gotoxy(0,10);printf("port contributors");
+        gotoxy(0,12);printf("GPL-2.0-or-later");
+        gotoxy(0,13);printf("No warranty.");
+        gotoxy(0,14);printf("Source with ROM.");
+        gotoxy(0,15);printf("Built with GBDK");
+        gotoxy(0,17);printf("B / LEFT: BACK");
+        return;
+    }
     if(help_page){
         gotoxy(0,0);printf("FLIGHT ACADEMY %u/5",(unsigned)help_page);
         gotoxy(0,2);printf("%s",guide_title[help_page-1u]);
@@ -158,6 +181,7 @@ void st_draw_flight_help(const STGame *g) __banked {
     gotoxy(0, 9); printf("Market L/R: buy/sell");
     gotoxy(0, 10); printf("Map UP/DN: target");
     gotoxy(0, 11); printf("RIGHT: FLIGHT GUIDE");
+    gotoxy(0, 12); printf("START: CREDITS");
     gotoxy(0, 13); printf("Reduced motion: %s",
                           st_cinematic_reduced_motion() ? "ON" : "OFF");
     gotoxy(0, 14); printf("A: TOGGLE MOTION");

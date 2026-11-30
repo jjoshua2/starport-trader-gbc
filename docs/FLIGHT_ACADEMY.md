@@ -1,6 +1,6 @@
 # Flight Academy and controller help
 
-The first-time title points new players to the optional Flight Academy. It is always available via RIGHT on title, then RIGHT on Flight Controls. No mandatory dialogs, save schema change or game/RNG mutation. The existing A reduced-motion and SELECT music settings remain on page zero only. A/RIGHT advances lessons, LEFT goes back, B returns to the originating page, and A on the last lesson exits. SELECT from the port's Flight Options opens Combat Options; SELECT there opens lesson 4. B returns through Combat Options to the same selected preference.
+The first-time title points new players to the optional Flight Academy. It is always available via RIGHT on title, then RIGHT on Flight Controls. No mandatory dialogs, save schema change or game/RNG mutation. The existing A reduced-motion and SELECT music settings remain on page zero only. START on page zero opens read-only Credits & License; B or LEFT returns to Flight Controls without saving or changing a career. A/RIGHT advances lessons, LEFT goes back, B returns to the originating page, and A on the last lesson exits. SELECT from the port's Flight Options opens Combat Options; SELECT there opens lesson 4. B returns through Combat Options to the same selected preference.
 
 The real battle keeps the following short labels visible while auto combat runs:
 - HOLD RIGHT: FAST
