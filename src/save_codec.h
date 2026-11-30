@@ -34,15 +34,15 @@ typedef struct {
     uint8_t legacy_count,reserved[25];
 } STProfileProgress;
 /* Five latest victorious/lost captains, newest first. Never store retirement.
- * A 20-byte name (NUL if shorter), ending, world, difficulty, ship, days and
- * reputation, explicitly encoded; do not allocate the archive in GBC WRAM. */
+ * A 20-byte name, ending/world and difficulty/ship packed into two bytes,
+ * then 16-bit reputation. No archive allocation in GBC WRAM. */
 #define ST_LEGACY_ENTRIES 5u
-#define ST_LEGACY_ENTRY_BYTES 28u
+#define ST_LEGACY_ENTRY_BYTES 24u
 #define ST_SAVE_LEGACY_BYTES (ST_LEGACY_ENTRIES*ST_LEGACY_ENTRY_BYTES)
 typedef struct {
     char name[ST_SCORE_MAX_NAME+1u];
     uint8_t ending,world,difficulty,ship;
-    uint16_t days,reputation;
+    uint16_t reputation;
 } STLegacyEntry;
 #define ST_SAVE_PAYLOAD_BYTES (ST_SAVE_GAME_BYTES+ST_SAVE_SCORE_BYTES+ST_SAVE_PROGRESS_BYTES+ST_SAVE_LEGACY_BYTES)
 #define ST_SAVE_SLOT_BYTES (ST_SAVE_HEADER_BYTES+ST_SAVE_PAYLOAD_BYTES)

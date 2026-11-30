@@ -186,8 +186,9 @@ uint8_t st_save_load_legacy_entry(STLegacyEntry *entry,const volatile uint8_t *r
     if(count>ST_LEGACY_ENTRIES || position>=count)return 0u;
     src=ram+ST_SAVE_LEGACY_OFFSET(index)+(uint16_t)position*ST_LEGACY_ENTRY_BYTES;
     for(i=0u;i<ST_SCORE_MAX_NAME;i++)entry->name[i]=(char)src[i];
-    entry->ending=src[20];entry->world=src[21];entry->difficulty=src[22];entry->ship=src[23];
-    entry->days=read16(src,24u);entry->reputation=read16(src,26u);
+    entry->ending=(src[20]&0x80u)?ST_SCORE_MOON:ST_SCORE_KILLED;
+    entry->world=src[20]&0x7fu;entry->difficulty=src[21]>>4u;entry->ship=src[21]&15u;
+    entry->reputation=read16(src,22u);
     if(!st_career_name_valid(entry->name) ||
        (entry->ending!=ST_SCORE_MOON && entry->ending!=ST_SCORE_KILLED) ||
        entry->world>=ST_SYSTEMS || entry->difficulty>=ST_DIFFICULTIES || entry->ship>=ST_BUYABLE_SHIPS){
@@ -209,9 +210,9 @@ static void archive_captain(volatile uint8_t *dst,const STGame *g,uint8_t ending
     for(i=ST_SAVE_LEGACY_BYTES;i>ST_LEGACY_ENTRY_BYTES;i--)
         history[i-1u]=history[i-1u-ST_LEGACY_ENTRY_BYTES];
     for(i=0u;i<ST_SCORE_MAX_NAME;i++)history[i]=(uint8_t)g->commander_name[i];
-    history[20]=ending;history[21]=g->current;
-    history[22]=g->difficulty;history[23]=g->ship_type;
-    write16(history,24u,g->days);write16(history,26u,g->reputation);
+    history[20]=(uint8_t)(g->current | (ending==ST_SCORE_MOON?0x80u:0u));
+    history[21]=(uint8_t)((g->difficulty<<4u)|g->ship_type);
+    write16(history,22u,g->reputation);
     if(dst[6]<ST_LEGACY_ENTRIES)dst[6]++;
 }
 static void write_progress(volatile uint8_t *ram,uint8_t next,uint8_t previous,const STGame *g){

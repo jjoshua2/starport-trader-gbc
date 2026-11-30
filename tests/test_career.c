@@ -174,7 +174,7 @@ static void test_captain_legacy(void){
                progress.legacy_count==(i<ST_LEGACY_ENTRIES?i+1u:ST_LEGACY_ENTRIES));
         assert(st_save_load_legacy_entry(&entry,ram,0u) && !strcmp(entry.name,name) &&
                entry.ending==ST_SCORE_MOON && entry.world==ST_EVENT_UTOPIA &&
-               entry.days==100u+i && entry.reputation==300u+i && entry.difficulty==2u);
+               entry.reputation==300u+i && entry.difficulty==2u);
         assert(st_save_slot_valid(ram,&a) && st_save_slot_valid(ram+ST_SAVE_SLOT_BYTES,&b));
         latest=(uint8_t)((int32_t)(b-a)>0);
         ram[ST_SAVE_LEGACY_OFFSET(latest)]^=1u;
