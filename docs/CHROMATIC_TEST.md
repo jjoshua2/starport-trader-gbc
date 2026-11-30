@@ -45,3 +45,7 @@ On a Chromatic, compare the same cartridge/firmware, brightness, volume, and sta
 ### Controller repeat and quantity shortcut (pending physical verification)
 - [ ] Check tap vs held D-pad in the market, map, catalogs and name editor; release and reverse without overshoot. Verify market tabs toggle once per hold.
 - [ ] Hold A/B/START/SELECT across screens; actions must remain single-shot. Verify SELECT max/one in quantity dialogs, B cancellation and confirmed quantities within available stock, credits and cargo space.
+
+### Session selection memory (pending physical verification)
+- [ ] Reopen the market after switching tabs, travel, and encounter cargo dialogs; verify the last market commodity remains selected. Switch careers and verify the default Water/Buy selection.
+- [ ] Reopen the Navigator after selecting a destination; verify the route and confirmation agree. Travel to a new port or change ships/fuel and verify only valid normal routes can be confirmed.

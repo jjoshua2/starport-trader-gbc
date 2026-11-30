@@ -595,6 +595,238 @@ static void copy_bytes(volatile uint8_t *dst,const volatile uint8_t *src,uint16_
     while(length--)*dst++=*src++;
 }
 #endif
+#ifdef __SDCC
+/* The live SM83 structure has an eight-byte world prefix followed by
+ * ten little-endian 16-bit stocks. Unroll one world at a time; avoid
+ * expensive indexed 16-bit loads and a banked copy call for each row.
+ * Keep host C reference routines and test the actual ROM against them. */
+typedef char st_stock_fast_layout[(ST_SAVE_WORLD_PREFIX_BYTES==8u && ST_GOODS==10u)?1:-1];
+static void write_world(volatile uint8_t *dst,const STSystem *w,uint8_t *high) __sdcccall(0) __naked {
+    __asm
+        ldhl sp,#2
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        ld h,b
+        ld l,c
+        ld b,#0
+        ; Copy the unchanged world metadata.
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ; Copy low bytes and OR all high bytes for sparse row detection.
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ldhl sp,#6
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld a,b
+        ld (de),a
+        ret
+    __endasm;
+}
+static void read_world(STSystem *w,const volatile uint8_t *src) __sdcccall(0) __naked {
+    __asm
+        ldhl sp,#2
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        ld h,b
+        ld l,c
+        ld c,#0
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ; Expand the low bytes and clear the old high bytes.
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ret
+    __endasm;
+}
+#else
+static void write_world(volatile uint8_t *dst,const STSystem *w,uint8_t *high){
+    uint8_t j;
+    *high=0u;
+    copy_bytes(dst,(const uint8_t *)w,ST_SAVE_WORLD_PREFIX_BYTES);
+    for(j=0u;j<ST_GOODS;j++){
+        uint16_t qty=w->stock[j];
+        dst[ST_SAVE_WORLD_PREFIX_BYTES+j]=(uint8_t)qty;
+        *high|=(uint8_t)(qty>>8);
+    }
+}
+static void read_world(STSystem *w,const volatile uint8_t *src){
+    uint8_t j;
+    copy_bytes((uint8_t *)w,src,ST_SAVE_WORLD_PREFIX_BYTES);
+    for(j=0u;j<ST_GOODS;j++)w->stock[j]=src[ST_SAVE_WORLD_PREFIX_BYTES+j];
+}
+#endif
 /* No scratch galaxy or additional WRAM: encode/decode directly between
  * the live game and the target SRAM record. Sparse rows carry the high
  * bytes of every commodity in a world that needs them. */
@@ -604,13 +836,8 @@ static uint8_t write_game(volatile uint8_t *dst,const STGame *g){
     volatile uint8_t *tail=ext+ST_SAVE_STOCK_OVERFLOW_BYTES;
     uint8_t i,j;
     for(i=0u;i<ST_SYSTEMS;i++,w++,dst+=ST_SAVE_WORLD_BYTES){
-        uint8_t high=0u;
-        copy_bytes(dst,(const uint8_t *)w,ST_SAVE_WORLD_PREFIX_BYTES);
-        for(j=0u;j<ST_GOODS;j++){
-            uint16_t qty=w->stock[j];
-            dst[ST_SAVE_WORLD_PREFIX_BYTES+j]=(uint8_t)qty;
-            high|=(uint8_t)(qty>>8);
-        }
+        uint8_t high;
+        write_world(dst,w,&high);
         if(high){
             /* Invalid/future state outside the proven capacity: refuse to
              * publish, never truncate or overwrite the latest valid copy. */
@@ -632,8 +859,7 @@ static uint8_t read_game(STGame *g,const volatile uint8_t *src){
     const volatile uint8_t *ext=src+ST_SAVE_WORLD_BLOCK_BYTES;
     uint8_t i,j,prior=0u,unused=0u;
     for(i=0u;i<ST_SYSTEMS;i++,w++,src+=ST_SAVE_WORLD_BYTES){
-        copy_bytes((uint8_t *)w,src,ST_SAVE_WORLD_PREFIX_BYTES);
-        for(j=0u;j<ST_GOODS;j++)w->stock[j]=src[ST_SAVE_WORLD_PREFIX_BYTES+j];
+        read_world(w,src);
     }
     for(i=0u;i<ST_SAVE_STOCK_OVERFLOW_ROWS;i++,ext+=ST_SAVE_STOCK_OVERFLOW_ROW_BYTES){
         uint8_t world=ext[0],high=0u;
