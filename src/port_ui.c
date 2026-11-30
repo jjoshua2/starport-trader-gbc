@@ -173,7 +173,7 @@ static const char *const option_labels[ST_PREF_COUNT]={
     "Auto combat"
 };
 static const char *const option_help[ST_PREF_COUNT]={
-    "Refuel on arrival","Repair on arrival","Pass safe patrols","Pass safe pirates",
+    "Refuel if affordable","Repair if affordable","Pass safe patrols","Pass safe pirates",
     "Pass safe traders","Pass trade offers","Keep voyage fees","Buy when opened",
     "Compare avg. prices","Remind every 5 days","Repeat chosen action"
 };

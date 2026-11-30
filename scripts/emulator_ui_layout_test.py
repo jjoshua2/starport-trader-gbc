@@ -221,6 +221,15 @@ def check_impossible_width(p):
     print("PASS: full-width Impossible difficulty and maximum day counter",flush=True)
 
 
+def sale_colors(p,positive):
+    attrs=bytes(p.memory[1,0x9800+32*13:0x9800+32*13+20])
+    assert attrs==bytes([7])*20,attrs
+    colors=p.screen.image.convert("RGB").crop((0,104,160,112)).getcolors()
+    if positive:
+        assert any(g>r+30 and g>b+30 for _,(r,g,b) in colors),colors
+    else:
+        assert any(r>g+30 and r>b+30 for _,(r,g,b) in colors),colors
+
 def check_sale_preview(p):
     press(p,"a",settle=1200)
     open_hub_option(p,"MARKET")
@@ -230,11 +239,14 @@ def check_sale_preview(p):
     rows=screen_lines(p)
     assert rows[10:14]==["Quantity: 1 / 7","Total: 21","Basis: 15","Profit: 6"],rows
     assert rows[7]=="Can sell: 7",rows
+    sale_colors(p,True)
+    p.screen.image.save("build/smoke/sale-profit-color.png")
     initial=tilemap(p)
     press(p,"select")
     rows=screen_lines(p)
     assert rows[10:14]==["Quantity: 7 / 7","Total: 147","Basis: 103","Profit: 44"],rows
     expanded=tilemap(p)
+    sale_colors(p,True)
     assert all(initial[y]==expanded[y] for y in range(18) if y not in (10,11,12,13))
     press(p,"select")
     assert tilemap(p)==initial
@@ -244,6 +256,8 @@ def check_sale_preview(p):
     press(p,"a")
     rows=screen_lines(p)
     assert rows[10:14]==["Quantity: 1 / 2","Total: 40","Basis: 101","Loss: 61"],rows
+    sale_colors(p,False)
+    p.screen.image.save("build/smoke/sale-loss-color.png")
     press(p,"a",settle=520)
     rows=screen_lines(p)
     assert rows[2]=="SELL  Cr:1040" and rows[5].split()[-1]=="1",rows
@@ -252,6 +266,54 @@ def check_sale_preview(p):
     assert rows[10:14]==["Quantity: 1 / 1","Total: 40","Basis: 100","Loss: 60"],rows
     print("PASS: actual sale basis, proportional rounding, profit/loss, max toggle and no-op cancel",flush=True)
 
+
+def check_equipment_sale(p,out):
+    press(p,"a",settle=1200)
+    initial=bank(p)
+    open_hub_option(p,"SHIPYARD")
+    select_shipyard(p,"BUY EQUIPMENT")
+    press(p,"down")
+    rows=screen_lines(p)
+    assert rows[6]=="Beam laser" and rows[7]=="Laser power: 25",rows
+    assert rows[10]=="Free slots: 0/1" and rows[13]=="Fitted power: 25",rows
+    expected=tilemap(p)
+    attrs=tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))
+    press(p,"up")
+    frames=measure_move(p,"down",expected,12)
+    assert tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))==attrs
+    press(p,"select")
+    assert screen_lines(p)[2]=="INSTALLED EQUIPMENT"
+    press(p,"b")
+    assert screen_lines(p)==rows and tilemap(p)==expected
+    assert tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))==attrs
+    print(f"Equipment full item redraw: {frames}f",flush=True)
+    p.screen.image.save(out/"equipment-buy-comparison.png")
+    press(p,"b")
+    select_shipyard(p,"SELL EQUIPMENT")
+    rows=screen_lines(p)
+    assert rows[6]=="Beam laser" and rows[9:11]==["Refund: 9375","After: 10375"],rows
+    press(p,"a")
+    assert screen_lines(p)[16]=="A: CONFIRM SELL"
+    press(p,"b")
+    assert screen_lines(p)==rows
+    press(p,"right")
+    rows=screen_lines(p)
+    assert rows[7]=="Shield max: 100" and rows[11]=="Charge: 22/100",rows
+    assert rows[9:11]==["Refund: 3750","After: 4750"],rows
+    p.screen.image.save(out/"equipment-sell-quote.png")
+    press(p,"right")
+    rows=screen_lines(p)
+    assert rows[15]=="CARGO TOO FULL" and rows[17]=="B: BACK",rows
+    press(p,"a")
+    assert screen_lines(p)==rows and bank(p)==initial
+    press(p,"select");press(p,"b")
+    assert screen_lines(p)==rows
+    press(p,"left");press(p,"left")
+    press(p,"a");press(p,"a",settle=520)
+    rows=screen_lines(p)
+    assert rows[6]=="(empty slot)" and rows[8]=="Cr: 10375" and rows[14]=="DONE",rows
+    assert bank(p)!=initial
+    print("PASS: catalog power/slots, fitted inspection return, exact sale preview, blocked cargo bay sale, confirmed proceeds",flush=True)
 
 def main(rom, planner):
     out = Path("build/smoke")
@@ -287,6 +349,13 @@ def main(rom, planner):
             check_sale_preview(p)
         finally:
             p.stop(save=False)
+        equipment = Path(temp) / "equipment-sale-preview.gbc"
+        shutil.copyfile(rom,equipment)
+        equipment.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()),"--equipment-sale-preview"]))
+        p=boot(equipment)
+        try:check_equipment_sale(p,out)
+        finally:p.stop(save=False)
         extreme = Path(temp) / "impossible-width.gbc"
         shutil.copyfile(rom, extreme)
         extreme.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(

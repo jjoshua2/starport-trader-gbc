@@ -995,6 +995,8 @@ static uint8_t load_record(STGame *g,const volatile uint8_t *slot){
     if(g->criminal_quote_bits>>ST_GOODS || (g->preferences&~ST_PREF_MASK) ||
        (g->preferences&ST_PREF_SPEED_MASK)==ST_PREF_SPEED_MASK || g->leave_empty>ST_LEAVE_EMPTY_MAX ||
        (g->combat_options&~ST_COMBAT_OPTIONS_MASK))return 0;
+    {uint8_t tips=g->career_extension[ST_SERVICE_TIP_BYTE];
+     if((tips&0xc0u) || (tips&7u)>ST_SERVICE_TIP_KNOWN || ((tips>>3)&7u)>ST_SERVICE_TIP_KNOWN)return 0;}
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
        !st_career_name_valid(g->commander_name) ||

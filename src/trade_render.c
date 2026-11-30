@@ -48,7 +48,36 @@ static const palette_color_t icon_palettes[5][4]={
 };
 static const uint8_t palette_for_good[ST_GOODS]={2,3,3,3,2,4,5,4,6,4};
 enum { ICONS_CLEAR, ICONS_MARKET, ICONS_CONFIRM };
-static uint8_t icons_active;
+static uint8_t icons_active,market_selected;
+/* Palette 0 is the paper/font; 2–6 remain exclusively commodity art.
+ * Slot 1 identifies the mode and focused name; slot 7 is the live status.
+ * The color-zero/three entries preserve strong console-font contrast. */
+static const palette_color_t trade_headers[3][4]={
+    {RGB(3,9,17),RGB(10,17,24),RGB(23,27,29),PAPER}, /* BUY: navy */
+    {RGB(2,12,11),RGB(9,21,18),RGB(23,28,24),PAPER}, /* SELL: teal */
+    {RGB(16,8,3),RGB(22,15,5),RGB(29,24,16),PAPER}   /* disposal */
+};
+static const palette_color_t trade_status[4][4]={
+    {PAPER,RGB(23,25,26),RGB(9,14,21),RGB(3,6,13)}, /* neutral */
+    {PAPER,RGB(19,25,19),RGB(5,15,9),RGB(1,9,4)},   /* ready/profit */
+    {PAPER,RGB(29,23,13),RGB(18,10,2),RGB(12,5,0)},  /* caution */
+    {PAPER,RGB(29,20,18),RGB(20,7,8),RGB(14,2,3)}    /* loss/blocked */
+};
+static void market_focus(uint8_t good,uint8_t palette){
+    /* Do not tint the adjacent commodity tile (column 1). */
+    fill_bkg_rect_attributes(2u,MARKET_FIRST_ROW+good,8u,1u,palette);
+}
+static void status_palette(uint8_t status){
+    set_bkg_palette(7u,1u,trade_status[status]);
+}
+void st_trade_dialog_accent(uint8_t tone) ST_TRADE_RENDER_BANKED {
+    set_bkg_palette(1u,1u,trade_headers[tone]);
+    fill_bkg_rect_attributes(0u,3u,20u,1u,1u);
+}
+void st_trade_profit_accent(int8_t sign,uint8_t init) ST_TRADE_RENDER_BANKED {
+    status_palette(sign>0?1u:sign<0?3u:0u);
+    if(init)fill_bkg_rect_attributes(0u,13u,20u,1u,7u);
+}
 
 /* GBDK's initialized console font maps ASCII 32..127 to tiles 0..95.
  * Format the whole row before touching VRAM: no repeated printf/putchar
@@ -68,8 +97,16 @@ static void decimal_tiles(uint8_t *field,uint16_t value,uint8_t width){
 }
 
 void st_trade_render_clear(void) ST_TRADE_RENDER_BANKED {
-    if(icons_active==ICONS_MARKET)fill_bkg_rect_attributes(1,MARKET_FIRST_ROW,1,ST_GOODS,0);
-    if(icons_active==ICONS_CONFIRM)set_bkg_attribute_xy(19,5,0);
+    if(icons_active==ICONS_MARKET){
+        fill_bkg_rect_attributes(1u,MARKET_FIRST_ROW,1u,ST_GOODS,0u);
+        market_focus(market_selected,0u);
+        fill_bkg_rect_attributes(0u,2u,20u,1u,0u);
+        fill_bkg_rect_attributes(0u,16u,20u,1u,0u);
+    }else if(icons_active==ICONS_CONFIRM){
+        set_bkg_attribute_xy(19u,5u,0u);
+        fill_bkg_rect_attributes(0u,3u,20u,1u,0u);
+        fill_bkg_rect_attributes(0u,13u,20u,1u,0u);
+    }
     icons_active=ICONS_CLEAR;
 }
 
@@ -79,10 +116,13 @@ static void market_footer(const STGame *g,uint8_t selected,uint8_t selling){
         "A: Quantity","No local quote","None aboard","Out of stock",
         "Repay debt first","Cargo hold full","Cargo bays reserved","Not enough credits"
     };
+    uint8_t status=st_trade_screen_status(g,selected,selling);
     fill_bkg_rect(0,14,20,1,0u);
     gotoxy(0,14);printf("%s",st_goods[selected].name);
     fill_bkg_rect(0,16,20,1,0u);
-    gotoxy(0,16);printf("%s",labels[st_trade_screen_status(g,selected,selling)]);
+    gotoxy(0,16);printf("%s",labels[status]);
+    status_palette(status==ST_MARKET_READY?1u:
+        status==ST_MARKET_DEBT || status==ST_MARKET_NO_FUNDS?3u:2u);
 }
 void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED {
     const uint16_t *prices=selling ? g->sell_price : g->buy_price;
@@ -110,6 +150,11 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
         set_bkg_attribute_xy(1,row,palette_for_good[i]);
     }
     icons_active=ICONS_MARKET;
+    market_selected=selected;
+    set_bkg_palette(1u,1u,trade_headers[selling?1u:0u]);
+    fill_bkg_rect_attributes(0u,2u,20u,1u,1u);
+    market_focus(selected,1u);
+    fill_bkg_rect_attributes(0u,16u,20u,1u,7u);
     market_footer(g,selected,selling);
 }
 
@@ -120,6 +165,9 @@ void st_move_market_cursor(const STGame *g,uint8_t previous,uint8_t selected,uin
     if(previous==selected)return;
     gotoxy(0,MARKET_FIRST_ROW+previous);putchar(' ');
     gotoxy(0,MARKET_FIRST_ROW+selected);putchar('>');
+    market_focus(previous,0u);
+    market_focus(selected,1u);
+    market_selected=selected;
     market_footer(g,selected,selling);
 }
 void st_draw_trade_icon(uint8_t commodity) ST_TRADE_RENDER_BANKED {

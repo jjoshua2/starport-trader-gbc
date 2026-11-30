@@ -38,12 +38,15 @@ void st_draw_trade_values(const STGame *g,uint8_t selected,uint8_t selling,uint8
         printf("%s",proceeds>=basis?"Profit: ":"Loss: ");
         print_credits(proceeds>=basis?proceeds-basis:basis-proceeds);
         if(proceeds!=total)printf("*");
+        st_trade_profit_accent(proceeds>basis?1:proceeds<basis?-1:0,(uint8_t)!clear);
     }
 }
 void st_draw_trade_dialog(const STGame *g,uint8_t selected,uint8_t dumping,uint8_t tab_sell,uint8_t quantity,uint8_t maxq,uint16_t price) ST_GAME_BANKED {
         gotoxy(0,3);printf("%s: %s",dumping==1u?"Dump":dumping==2u?"Jettison":dumping==3u?"Take":dumping==4u?"Buy":dumping==5u?"Sell":tab_sell?"Sell":"Buy",dumping==2u && selected==ST_GOOD_CRYSTALS?"Crystals":st_goods[selected].name);
         gotoxy(0,5);printf("Price: %u",(unsigned)price);
         st_draw_trade_icon(selected);
+        st_trade_dialog_accent(dumping==1u || dumping==2u || dumping==3u?ST_TRADE_TONE_CAUTION:
+            dumping==5u || (!dumping && tab_sell)?ST_TRADE_TONE_SELL:ST_TRADE_TONE_BUY);
         gotoxy(0,6);printf("Owned: %u",(unsigned)g->cargo[selected]);
         gotoxy(0,7);
         if(dumping==2u)printf("Risk: police record");

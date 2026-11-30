@@ -228,6 +228,100 @@ static void test_sale_preview(void){
     st_trade_sale_preview(&game,good,7u,21u,&basis,&proceeds);
     assert(!basis && !proceeds);
 }
+static void test_smart_maintenance(void){
+    STServiceQuote q;
+    uint8_t i;
+    assert(st_game_new(&game,384109UL,2u));
+    game.current=0u;game.fuel=0u;game.hull=80u;
+    game.preferences=ST_PREF_AUTO_FUEL|ST_PREF_AUTO_REPAIR;
+    for(i=0u;i<ST_SYSTEMS;i++){
+        game.galaxy.systems[i].x=100u;game.galaxy.systems[i].y=100u;
+    }
+    game.galaxy.systems[0].x=game.galaxy.systems[0].y=0u;
+    game.galaxy.systems[1].x=5u;game.galaxy.systems[1].y=0u;
+    for(i=0u;i<ST_WORMHOLES;i++)game.galaxy.wormholes[i]=10u+i;
+    for(i=0u;i<ST_GOODS;i++){
+        game.galaxy.systems[0].stock[i]=0u;game.buy_price[i]=0u;
+    }
+    game.buy_price[ST_GOOD_WATER]=20u;
+    game.galaxy.systems[0].stock[ST_GOOD_WATER]=20u;
+    /* Gnat: 8 cheap units = 160 credits, 5 fuel to exit = 10. */
+    game.credits=170u;clean=game;
+    st_game_auto_service_quote(&game,&q);
+    assert(!memcmp(&game,&clean,sizeof(game)) && q.fuel==5u && q.fuel_cost==10u && !q.hull);
+    st_game_auto_service(&game);
+    assert(game.credits==160u && game.fuel==5u && game.hull==80u);
+    assert(!game.career_extension[ST_SERVICE_TIP_BYTE] && game.galaxy.rng_state==clean.galaxy.rng_state);
+    assert(st_game_buy(&game,ST_GOOD_WATER,8u)==ST_TRADE_OK && !game.credits);
+    assert(st_game_travel(&game,1u)==ST_TRADE_OK);
+    game=clean;game.credits=200u;
+    st_game_auto_service_quote(&game,&q);
+    assert(q.fuel==14u && q.hull==12u && q.fuel_cost+q.repair_cost==40u);
+    game=clean;game.credits=9u;st_game_auto_service_quote(&game,&q);
+    assert(!q.fuel && !q.hull);
+    game=clean;game.preferences=ST_PREF_AUTO_REPAIR;st_game_auto_service_quote(&game,&q);
+    assert(!q.fuel && !q.hull); /* Preserve cash for manual departure fuel. */
+    game=clean;game.credits=1000u;st_game_auto_service_quote(&game,&q);
+    assert(q.fuel==14u && q.hull==20u);
+    game.debt=ST_BANK_MAX_DEBT_FOR_TRAVEL+1u;
+    st_game_auto_service_quote(&game,&q);assert(!q.fuel && !q.hull);
+    game=clean;game.debt=100u;game.credits=200u;
+    st_game_auto_service_quote(&game,&q);
+    assert(q.fuel==14u && q.hull==2u); /* Protect 10 credits interest too. */
+    game=clean;game.galaxy.systems[1].x=50u;
+    game.galaxy.wormholes[0]=0u;game.credits=210u;
+    st_game_auto_service_quote(&game,&q);
+    assert(!q.fuel && !q.hull); /* Reserve 50 cr directed wormhole tax. */
+    /* Even a geometrically nearby directed exit charges the toll, never
+     * a direct fuel-only trip to that same destination. */
+    game.galaxy.wormholes[1]=1u;game.galaxy.systems[1].x=5u;
+    st_game_auto_service_quote(&game,&q);assert(!q.fuel && !q.hull);
+    game=clean;game.galaxy.systems[0].stock[ST_GOOD_WATER]=2u;
+    game.buy_price[ST_GOOD_FURS]=30u;game.galaxy.systems[0].stock[ST_GOOD_FURS]=20u;
+    game.credits=230u;st_game_auto_service_quote(&game,&q);
+    assert(q.fuel==5u && !q.hull); /* 2*20 + 6*30 = 220 reserve. */
+    game=clean;game.galaxy.systems[0].stock[ST_GOOD_WATER]=0u;
+    game.credits=170u;st_game_auto_service_quote(&game,&q);
+    assert(q.fuel==5u && !q.hull); /* Empty market retains next-port capital. */
+    game=clean;game.services.insurance=game.services.escape_pod=1u;
+    game.credits=230u;st_game_auto_service(&game);
+    assert(game.fuel>=5u && game.credits>=160u+st_game_next_service_cost(&game));
+}
+static void test_service_tips(void){
+    uint8_t i;
+    assert(st_game_new(&game,384109UL,2u));
+    assert(!st_service_tip_pending(&game));
+    for(i=0u;i<3u;i++){
+        game.credits=1000u;game.fuel=9u;game.hull=80u;
+        assert(st_game_service_apply(&game,ST_SERVICE_BOTH));
+        assert(st_service_tip_pending(&game)==(i==2u?ST_SERVICE_FUEL:0u));
+    }
+    assert(!(game.preferences&(ST_PREF_AUTO_FUEL|ST_PREF_AUTO_REPAIR)));
+    clean=game;
+    assert(!st_game_service_apply(&game,ST_SERVICE_BOTH));
+    assert(!memcmp(&clean,&game,sizeof(game)));
+    st_service_tip_answer(&game,ST_SERVICE_FUEL,0u);
+    assert(st_service_tip_pending(&game)==ST_SERVICE_REPAIR);
+    st_service_tip_answer(&game,ST_SERVICE_REPAIR,1u);
+    assert((game.preferences&ST_PREF_AUTO_REPAIR) && !(game.preferences&ST_PREF_AUTO_FUEL));
+    assert(game.credits==clean.credits && game.fuel==clean.fuel && game.hull==clean.hull);
+    assert(!st_service_tip_pending(&game));
+    game.fuel=9u;game.hull=80u;
+    assert(st_game_service_apply(&game,ST_SERVICE_BOTH));
+    assert(!st_service_tip_pending(&game));
+    assert(st_game_new(&game,384109UL,2u));
+    game.fuel=9u;game.hull=80u;game.credits=0u;
+    assert(!st_game_service_apply(&game,ST_SERVICE_BOTH));
+    assert(!game.career_extension[ST_SERVICE_TIP_BYTE]);
+    game.credits=1000u;
+    assert(st_game_refuel(&game,255u)==ST_TRADE_OK);
+    assert(st_game_repair(&game,65535u)==ST_TRADE_OK);
+    assert(!game.career_extension[ST_SERVICE_TIP_BYTE]); /* Arrival backend is uncounted. */
+    st_service_tip_answer(&game,ST_SERVICE_FUEL,1u); /* Settings already discovered. */
+    game.preferences&=(uint16_t)~ST_PREF_AUTO_FUEL;
+    for(i=0u;i<4u;i++)st_service_tip_note_manual(&game,ST_SERVICE_FUEL);
+    assert(!st_service_tip_pending(&game));
+}
 static void test_service_quote(void){
     STServiceQuote q;
     uint8_t mode;
@@ -328,7 +422,7 @@ static void test_flight_preferences(void){
     assert(!st_game_should_skip_contact(&game));
     game.encounter.active=0u;
     game.preferences=ST_PREF_AUTO_FUEL|ST_PREF_AUTO_REPAIR;
-    game.hull=1u;game.fuel=0u;game.credits=1000u;
+    game.hull=1u;game.fuel=0u;game.credits=100000u;
     game.encounter.arrival_pending=1u;
     st_game_finish_arrival(&game);
     assert(game.fuel==st_game_fuel_tanks(&game) && game.hull==st_game_hull_max(&game));
@@ -432,6 +526,8 @@ int main(void){
     test_market_quantity_limits();
     test_market_status();
     test_service_quote();
+    test_service_tips();
+    test_smart_maintenance();
     test_sale_preview();
     test_market_debt_limit();
     test_port_disposal();

@@ -140,7 +140,7 @@ class Playthrough:
 
     def warp(self, world, index, count):
         self.hub_option("GALAXY MAP", settle=64)
-        self.wait_until(lambda rows: rows[2] == "GALAXY NAVIGATOR" and rows[14])
+        self.wait_until(lambda rows: rows[2] == "GALAXY MAP SEL:VIEW" and rows[14])
         # The planner index is relative to the first reachable world. A
         # same-port reopened map can instead begin at a remembered target.
         self.choose(count, 0, index, settle=64)
@@ -177,11 +177,13 @@ class Playthrough:
                 assert lines[9].startswith(">"), lines
                 self.press("up")
             self.press("a", settle=100)
+            while self.rows()[3]=="FLIGHT TIP":self.press("b",settle=100)
         if self.needs_service(self.rows()[6]):
             if not self.rows()[9].startswith(">"):
                 self.press("down")
             assert self.rows()[9].startswith(">"), self.rows()
             self.press("a", settle=100)
+            while self.rows()[3]=="FLIGHT TIP":self.press("b",settle=100)
         self.press("b")
 
     @staticmethod

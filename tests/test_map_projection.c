@@ -62,6 +62,22 @@ static void test_voyage_preview(void){
     assert(q.required_cash==50u+st_game_next_service_cost(&game));
     assert(q.cash_paid==q.required_cash+10u && !q.debt_added);
 }
+static void test_public_tech(void){
+    uint8_t w,far=ST_SYSTEMS,tech;
+    assert(st_game_new(&game,0xCAFE1234UL,2u));
+    for(w=0u;w<ST_SYSTEMS;w++)
+        if(w!=game.current && !st_map_is_reachable(&game,w) && !st_game_visited(&game,w))far=w;
+    assert(far<ST_SYSTEMS);
+    for(tech=0u;tech<8u;tech++){
+        game.galaxy.systems[far].market.tech=tech;
+        before=game;
+        assert(st_map_tech_code(&game,far)==tech+1u);
+        assert(!memcmp(&game,&before,sizeof(game)));
+    }
+    assert(st_map_tech_code(&game,ST_SYSTEMS)==ST_MAP_TECH_MIXED);
+    game.galaxy.systems[far].market.tech=8u;
+    assert(st_map_tech_code(&game,far)==ST_MAP_TECH_MIXED);
+}
 int main(void){
     uint8_t i,old,neighbor=ST_SYSTEMS;
     /* Compare every possible input byte, including defensive clamps. */
@@ -79,6 +95,7 @@ int main(void){
     }
     test_voyage_preview();
     test_known_quests();
+    test_public_tech();
     assert(st_game_new(&game,0xCAFE1234UL,2));
     for(i=0;i<ST_SYSTEMS;i++){
         const STSystem *s=&game.galaxy.systems[i];

@@ -10,6 +10,9 @@ from tempfile import TemporaryDirectory
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines
 
 
+def market_attributes(p):
+    return tuple(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
+
 def check_market(emulator, out):
     open_hub_option(emulator, "MARKET")
     rows = screen_lines(emulator)
@@ -24,8 +27,16 @@ def check_market(emulator, out):
     assert len({icon.tobytes() for icon in icons}) == 10, "Commodity icons were missing or reused"
     assert len({frozenset(color for _, color in icon.getcolors()) for icon in icons}) >= 5
     image.save(out / "market-commodity-icons.png")
+    buy_header=image.getpixel((159,23))
+    attrs=market_attributes(emulator)
+    assert attrs[2]==bytes([1])*20 and attrs[16]==bytes([7])*20
+    assert attrs[4][2:10]==bytes([1])*8 and attrs[5][2:10]==bytes(8)
+    assert [attrs[y][1] for y in range(4,14)]==[2,3,3,3,2,4,5,4,6,4]
 
     press(emulator, "a")
+    attrs=market_attributes(emulator)
+    assert attrs[3]==bytes([1])*20 and attrs[5][19]==2
+    assert not any(attrs[2]) and not any(attrs[16]),"Market attributes leaked into confirmation"
     quantity = screen_lines(emulator)
     quote = re.match(r"Price: (\d+)", quantity[5])
     assert quote is not None and int(quote[1]) == price, quantity
@@ -35,13 +46,21 @@ def check_market(emulator, out):
     rows = screen_lines(emulator)
     assert rows[2].startswith("SELL") and rows[3].split() == ["GOODS", "PRICE", "OWNED"], rows
     assert int(rows[4].split()[-1]) == 1, "Purchased cargo did not appear in the Owned column"
+    assert emulator.screen.image.convert("RGB").getpixel((159,23))!=buy_header
     press(emulator, "down")
+    attrs=market_attributes(emulator)
+    assert attrs[4][2:10]==bytes(8) and attrs[5][2:10]==bytes([1])*8
+    assert [attrs[y][1] for y in range(4,14)]==[2,3,3,3,2,4,5,4,6,4]
+    partial=emulator.screen.image.convert("RGB").tobytes()
+    emulator.screen.image.save(out / "market-sell-color.png")
     remembered = screen_lines(emulator)
     assert remembered[14] == "Furs", remembered
     press(emulator, "b")
     open_hub_option(emulator, "MARKET")
     assert screen_lines(emulator) == remembered, "Market cursor/tab lost on reopen"
+    assert market_attributes(emulator)==attrs and emulator.screen.image.convert("RGB").tobytes()==partial
     press(emulator, "b")
+    assert all(not any(row) for row in market_attributes(emulator)),"Market colors leaked into hub"
 
 
 def region(emulator, x, y, w, h):
@@ -103,7 +122,19 @@ def assert_route_overlay(emulator, layout):
          if actual[y][x] != base[y][x]])
 
 
-def measure_map_move(emulator, expected):
+def map_attributes(p,x=0,y=0,w=20,h=18):
+    return tuple(bytes(p.memory[1,0x9800+(y+row)*32+x:0x9800+(y+row)*32+x+w])
+                 for row in range(h))
+
+def assert_chart_colors(p):
+    palette={208:1,209:2,210:3,211:4,217:5,218:5,219:5,220:5,
+             223:6,224:3,ord("Q")-32:7,0:0}
+    chart=region(p,1,4,18,9)
+    expected=tuple(bytes(palette[tile] for tile in row) for row in chart)
+    assert map_attributes(p,1,4,18,9)==expected
+    assert [map_attributes(p)[3][x] for x in (0,6,13)]==[4,2,3]
+
+def measure_map_move(emulator, expected, attrs):
     """Measure the whole completed 20x18 tilemap, not the first changed row."""
     emulator.button_press("down")
     for frame in range(1, 31):
@@ -111,7 +142,7 @@ def measure_map_move(emulator, expected):
         if frame == 2:
             emulator.button_release("down")
         assert not emulator.memory[0xFF4D] & 0x80, "Map movement entered turbo"
-        if region(emulator, 0, 0, 20, 18) == expected:
+        if region(emulator, 0, 0, 20, 18) == expected and map_attributes(emulator)==attrs:
             emulator.button_release("down")
             emulator.tick(3, render=False)
             return frame
@@ -123,7 +154,7 @@ def check_map(emulator, out, planner):
     layout = read_map_layout(emulator, planner)
     open_hub_option(emulator, "GALAXY MAP")
     rows = screen_lines(emulator)
-    assert rows[2] == "GALAXY NAVIGATOR" and all(
+    assert rows[2] == "GALAXY MAP SEL:VIEW" and all(
         label in rows[3] for label in ("Here", "Range", "Target")
     ), rows
     metrics = re.fullmatch(r"Routes:(\d+)  F:(\d+)/(\d+)", rows[13])
@@ -131,6 +162,7 @@ def check_map(emulator, out, planner):
     routes, fuel, tank = map(int, metrics.groups())
     assert routes > 0 and 0 < fuel <= tank, rows
     assert_route_overlay(emulator, layout)
+    assert_chart_colors(emulator)
     if routes > 1:
         first = region(emulator, 0, 0, 20, 18)
         press(emulator, "down")
@@ -138,14 +170,17 @@ def check_map(emulator, out, planner):
         assert remembered[14] != rows[14], remembered
         assert_route_overlay(emulator, layout)
         expected = region(emulator, 0, 0, 20, 18)
+        attrs=map_attributes(emulator)
+        assert_chart_colors(emulator)
         partial_pixels = emulator.screen.image.convert("RGB").tobytes()
         press(emulator, "b")
         open_hub_option(emulator, "GALAXY MAP")
         assert region(emulator, 0, 0, 20, 18) == expected, "Partial/full tile maps differ"
+        assert map_attributes(emulator)==attrs,"Partial/full attributes differ"
         assert emulator.screen.image.convert("RGB").tobytes() == partial_pixels, "Partial/full pixels differ"
         press(emulator, "up")
         assert region(emulator, 0, 0, 20, 18) == first
-        frames = measure_map_move(emulator, expected)
+        frames = measure_map_move(emulator, expected, attrs)
         print(f"Complete normal-speed map cursor redraw: {frames} frames", flush=True)
         assert frames <= 12, frames
         for _ in range(min(routes, 8)):
@@ -164,6 +199,7 @@ def check_map(emulator, out, planner):
     emulator.screen.image.save(out / "navigator-route-instrument.png")
     press(emulator, "a")
     assert f"Fuel cost: {cost}" in screen_lines(emulator), "Navigator differs from warp fuel cost"
+    assert not any(any(row) for row in map_attributes(emulator)), "Map palette attributes leaked into warp confirmation"
     press(emulator, "select")
     rows = screen_lines(emulator)
     assert rows[2].startswith("AVG: ") and rows[3] == "Resources unknown" and rows[4] == "Average price (est.)", rows
@@ -174,6 +210,65 @@ def check_map(emulator, out, planner):
     press(emulator, "b")
     assert f"Fuel cost: {cost}" in screen_lines(emulator)
 
+
+def check_tech_view(rom,planner,directory):
+    local=directory/"navigator-tech.gbc"
+    shutil.copyfile(rom,local)
+    p=boot(local)
+    try:
+        press(p,"start",settle=6000)
+        snapshot=bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])
+        layout=[]
+        for line in subprocess.check_output([planner.resolve(),"--map-tech"],input=snapshot).decode().splitlines():
+            name,x,y,near,tech=line.split()
+            layout.append((name,int(x)-1,int(y)-4,int(near),int(tech)))
+        open_hub_option(p,"GALAXY MAP")
+        original=screen_lines(p)
+        assert original[2]=="GALAXY MAP SEL:VIEW"
+        press(p,"select")
+        assert screen_lines(p)[2]=="TECH LEVEL SEL:VIEW"
+        legend=region(p,0,3,18,1)[0]
+        assert [legend[2*i+1] for i in range(8)]==[ord(str(i))-32 for i in range(8)]
+        assert [legend[2*i] for i in range(8)]==[206+i%2 for i in range(8)]
+        assert [map_attributes(p)[3][2*i] for i in range(8)]==[1+i//2 for i in range(8)]
+        assert len({p.screen.image.convert("RGB").getpixel((16*i+3,26)) for i in range(8)})==8
+        for _ in range(2):
+            chart=region(p,1,4,18,9)
+            colors=map_attributes(p,1,4,18,9)
+            known=mixed=far=0
+            for y,row in enumerate(chart):
+                for x,tile in enumerate(row):
+                    if tile not in (208,209,204,205,206,207):continue
+                    near=tile in (209,206,207)
+                    levels={e[4] for e in layout if e[1:3]==(x,y) and e[3]==near}
+                    assert levels,(x,y,tile)
+                    if len(levels)==1:
+                        tech=next(iter(levels))
+                        assert colors[y][x]==1+tech//2 and tile==204+2*near+tech%2,(x,y,tile,levels)
+                        known+=1;far+=not near
+                    else:
+                        assert colors[y][x]==5 and tile==(209 if near else 208),(x,y,tile,levels)
+                        mixed+=1
+            assert known and far and mixed,(known,far,mixed)
+            press(p,"down")
+        p.screen.image.save("build/smoke/navigator-tech-eight-colors.png")
+        tiles=region(p,0,0,20,18)
+        attrs=map_attributes(p)
+        pixels=p.screen.image.convert("RGB").tobytes()
+        press(p,"a")
+        assert screen_lines(p)[3].startswith("Target:")
+        press(p,"b")
+        assert region(p,0,0,20,18)==tiles and map_attributes(p)==attrs
+        assert p.screen.image.convert("RGB").tobytes()==pixels
+        press(p,"select")
+        assert screen_lines(p)[2]==original[2]
+        assert_chart_colors(p)
+        press(p,"select");press(p,"b");open_hub_option(p,"GALAXY MAP")
+        assert screen_lines(p)[2]==original[2]
+        press(p,"b")
+        assert bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])==snapshot
+    finally:p.stop(save=False)
+    print("PASS: all eight public technology levels, distant worlds, mixed cells, route reset, exact full/partial redraw and no save mutation")
 
 def check_quest_navigation(build_rom,planner,directory):
     rom=directory/"quest-navigator.gbc"
@@ -193,6 +288,10 @@ def check_quest_navigation(build_rom,planner,directory):
         chart=region(emulator,1,4,18,9)
         dx,dy,reachable,_=layout["Daled"]
         assert not reachable and chart[dy][dx]==ord("Q")-32,chart
+        assert_chart_colors(emulator)
+        assert map_attributes(emulator,1,4,18,9)[dy][dx]==7
+        assert map_attributes(emulator)[14]==bytes([7])*20
+        emulator.screen.image.save("build/smoke/navigator-quest-colors.png")
         marks={(x,y) for y,row in enumerate(chart) for x,tile in enumerate(row) if tile==ord("Q")-32}
         assert marks <= {layout[name][:2] for name in ("Japori","Utopia","Daled")},marks
         press(emulator,"right")
@@ -201,9 +300,12 @@ def check_quest_navigation(build_rom,planner,directory):
         press(emulator,"left")
         assert screen_lines(emulator)==first
         partial=region(emulator,0,0,20,18)
+        colors=map_attributes(emulator)
+        pixels=emulator.screen.image.convert("RGB").tobytes()
         press(emulator,"b")
         open_hub_option(emulator,"GALAXY MAP")
         assert region(emulator,0,0,20,18)==partial
+        assert map_attributes(emulator)==colors and emulator.screen.image.convert("RGB").tobytes()==pixels
         press(emulator,"a")
         assert screen_lines(emulator)[4]=="KNOWN QUEST TARGET"
         press(emulator,"b")
@@ -459,6 +561,7 @@ def main(build_rom, planner=None):
         finally:
             emulator.stop(save=False)
         if planner is not None:
+            check_tech_view(build_rom,planner,Path(temp))
             check_known_resource(build_rom, planner, Path(temp))
             check_voyage_fees(build_rom, planner, Path(temp))
             check_quest_navigation(build_rom, planner, Path(temp))
