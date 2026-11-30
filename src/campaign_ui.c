@@ -84,7 +84,7 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             line(5,"FUEL COMPACTOR");line(7,"Install the reward.");
             line(8,"Fuel capacity: 18");line(10,"Needs a gadget slot");break;
         case ST_EVENT_WILD_PICKUP:
-            line(5,"JONATHAN WILD");line(7,"Smuggle Wild to");line(8,"Kravat. Beware police!");
+            line(5,"JONATHAN WILD");line(7,"Smuggle Wild to");line(8,"Kravat.");line(9,"Beware police!");
             line(10,"One berth required");line(11,"Beam laser or better");break;
         case ST_EVENT_WILD_DELIVERY:
             line(5,"WILD ARRIVES");line(7,"Your record is clear.");

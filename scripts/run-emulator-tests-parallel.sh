@@ -17,6 +17,7 @@ printf '%s\n' \
   "smoke:$PYTHON scripts/emulator_smoke.py $ROM" \
   "latency:$PYTHON scripts/emulator_latency_test.py $ROM" \
   "save-slots:$PYTHON scripts/emulator_save_slots.py $ROM" \
+  "compact-save:$PYTHON scripts/emulator_compact_save_test.py $ROM $PLANNER" \
   "defeat:$PYTHON scripts/emulator_defeat_test.py $ROM" \
   "identity:$PYTHON scripts/emulator_identity_test.py $ROM" \
   "preview-career:$PYTHON scripts/emulator_preview_career_test.py $ROM $PLANNER" \
@@ -28,13 +29,14 @@ printf '%s\n' \
   "port:$PYTHON scripts/emulator_port_test.py $ROM" \
   "market-map:$PYTHON scripts/emulator_market_map_test.py $ROM $PLANNER" \
   "navigation:$PYTHON scripts/emulator_navigation_test.py $ROM" \
+  "ui-layout:$PYTHON scripts/emulator_ui_layout_test.py $ROM $PLANNER" \
   "campaign:$PYTHON scripts/emulator_campaign_test.py $ROM $PLANNER" \
   "encounter-actions:$PYTHON scripts/emulator_encounter_actions.py $ROM $PLANNER" \
 | xargs -P "$JOBS" -I{} bash -c '
     name="${1%%:*}"; cmd="${1#*:}"
     if eval "$cmd" > "build/emu-logs/$name.log" 2>&1; then
       echo "PASS $name"
-      if [ "$name" = latency ]; then cat "build/emu-logs/$name.log"; fi
+      if [ "$name" = latency ] || [ "$name" = ui-layout ] || [ "$name" = market-map ]; then cat "build/emu-logs/$name.log"; fi
     else
       echo "FAIL $name (see build/emu-logs/$name.log)"
       touch "build/emu-logs/$name.failed"

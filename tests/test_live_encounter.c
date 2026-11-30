@@ -22,6 +22,18 @@ static void prepare_contact(uint8_t kind,uint8_t politics){
     memset(g.encounter.session.opponent.gadget,-1,sizeof(g.encounter.session.opponent.gadget));
     g.encounter.session.hostile=kind==ST_ENC_PIRATE;
 }
+static void test_unarmed_attack(void){
+    STGame before;uint8_t i;
+    const uint8_t kinds[]={ST_ENC_PIRATE,ST_ENC_POLICE,ST_ENC_TRADER,ST_ENC_AHAB,ST_ENC_SCARAB};
+    for(i=0u;i<sizeof(kinds);i++){
+        prepare_contact(kinds[i],5u);
+        memset(g.weapon,-1,sizeof(g.weapon));
+        memset(g.encounter.session.player.weapon,-1,sizeof(g.encounter.session.player.weapon));
+        before=g;
+        assert(st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_INVALID);
+        assert(!memcmp(&g,&before,sizeof(g)));
+    }
+}
 static void test_confirmations(void){
     STGame before;
     prepare_contact(ST_ENC_POLICE,12u);
@@ -506,6 +518,7 @@ int main(void){
     }
     test_mantis();
     test_confirmations();
+    test_unarmed_attack();
     test_patrol();
     test_pirate_surrender();
     test_blackmail_and_limited_plunder();
