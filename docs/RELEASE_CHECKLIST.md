@@ -13,6 +13,7 @@ This checklist reflects the verified merged baseline through #77. Use issue #1 f
 - [x] GCC, Clang, GBDK compile, bank-overlap and cartridge-header validation, headless PyBoy.
 - [x] Controller-only fresh-career retirement, defeat and moon victory, and cold-boot result/ranking restoration (#73).
 - [x] CRC dual-slot SRAM, current-format save/reload, corrupt-slot recovery and permanent profile/NG+ reserves (no NG+ enabled).
+- [ ] Complete visual-polish issues #184–#192 with actual-ROM native and nearest-neighbor atlas evidence; review readable hierarchy, palette/art consistency, animation and physical Chromatic contrast against [ART_DIRECTION.md](ART_DIRECTION.md).
 - [ ] Verify final pending UI/preferences and original-rule audit changes together; run complete suite on the actual candidate commit.
 - [ ] Final source and asset attribution review; publish matching source and ROM with SHA-256.
 - [ ] Physical Chromatic flash-cartridge verification, including mid-flight and completed-career power cycles: [CHROMATIC_TEST.md](CHROMATIC_TEST.md).

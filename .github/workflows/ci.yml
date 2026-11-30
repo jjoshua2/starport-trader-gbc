@@ -75,6 +75,13 @@ jobs:
       - name: Run emulator tests in parallel (4 workers)
         timeout-minutes: 8
         run: make test-emulator-parallel
+      - name: Assemble native and enlarged visual review atlas
+        run: python scripts/visual_atlas.py --capture-dir build/smoke --output-dir build/visual-atlas --rom build/starport-trader-preview.gbc --commit "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starport-trader-visual-atlas
+          path: build/visual-atlas/
+          if-no-files-found: error
       - name: Package tested ROM and matching GPL source
         shell: bash
         run: |

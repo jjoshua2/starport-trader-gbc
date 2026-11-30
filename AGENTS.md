@@ -14,6 +14,10 @@ Goal: ship a **complete, playable** Game Boy Color / ModRetro Chromatic game cal
 9. Test the ROM in an emulator and on a Chromatic with a compatible writable cartridge. State clearly when hardware verification remains outstanding.
 10. Update `docs/STATUS.md` and `docs/RELEASE_CHECKLIST.md` honestly as work progresses, and prefer commits with checked results.
 
+## Visual craftsmanship
+
+Follow [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md) for all v1 graphics/UI work. The owner selected Oracle of Ages / Oracle of Seasons (2001) as a late-GBC quality benchmark, not an asset source. Keep original art, the established gameplay/visibility rules, native pixel clarity and responsive controls. Use the actual-ROM screenshot atlas and manual review gate (#192); do not claim visual acceptance from green CI alone.
+
 ## Useful commands
 
 ```sh
