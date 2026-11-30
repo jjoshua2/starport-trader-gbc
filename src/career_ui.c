@@ -38,7 +38,7 @@ void st_draw_save_slots(uint8_t selected) __banked{
     char name[ST_SCORE_MAX_NAME+1u];
     gotoxy(0,1);printf("SELECT CAREER SLOT");
     for(i=0u;i<ST_SAVE_CAREERS;i++){
-        row=(uint8_t)(3u+i*4u);
+        row=(uint8_t)(3u+i*3u); /* Four three-row entries fit above the footer. */
         status=st_sram_slot_summary(i,name,&days);
         gotoxy(0,row);printf("%c SLOT %u: %s",i==selected?'>':' ',(unsigned)(i+1u),
             status==ST_SAVE_EMPTY?"EMPTY":status==ST_SAVE_RESULT?"RESULT":"ACTIVE");

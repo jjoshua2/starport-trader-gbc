@@ -134,6 +134,8 @@ int main(void){
         char name[ST_SCORE_MAX_NAME+1u];
         uint16_t days;
         uint8_t bank;
+        /* A previously reserved, nonzero bank must be treated as empty unless
+         * it has valid current-version CRC records. */
         memset((void *)(cartridge+3u*ST_SAVE_RAM_BANK_BYTES),0xa5,ST_SAVE_RAM_BANK_BYTES);
         for(bank=0u;bank<ST_SAVE_CAREERS;bank++){
             volatile uint8_t *base=cartridge+(size_t)bank*ST_SAVE_RAM_BANK_BYTES;
@@ -161,11 +163,11 @@ int main(void){
         assert(st_save_load_progress_slots(&progress,cartridge) && progress.completed==1u);
         assert(st_save_load_progress_slots(&progress,cartridge+ST_SAVE_RAM_BANK_BYTES) && !progress.completed);
         assert(st_save_summary_slots(cartridge,name,&days)==ST_SAVE_RESULT);
-        /* A moon win in player 2 belongs only to that player, even after
+        /* A moon win in player 4 belongs only to that player, even after
          * replacing the finished career. Use real ending validation. */
         {
             STHighScores scores;
-            volatile uint8_t *base=cartridge+ST_SAVE_RAM_BANK_BYTES;
+            volatile uint8_t *base=cartridge+3u*ST_SAVE_RAM_BANK_BYTES;
             assert(st_save_load_slots(&g,base));
             st_scores_clear(&scores);
             g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
@@ -175,15 +177,22 @@ int main(void){
             st_save_store_slots(base,&g);
             assert(st_save_load_progress_slots(&progress,base) && progress.completed==1u &&
                    progress.moon_victories==1u && progress.legacy_count==1u);
-            assert(st_save_load_legacy_entry(&entry,base,0u) && !strcmp(entry.name,"B") &&
+            assert(st_save_load_legacy_entry(&entry,base,0u) && !strcmp(entry.name,"D") &&
                    entry.ending==ST_SCORE_MOON);
-            assert(st_save_load_scores_slots(&scores,base) && !strcmp(scores.entries[0].name,"B"));
+            assert(st_save_load_scores_slots(&scores,base) && !strcmp(scores.entries[0].name,"D"));
             assert(st_save_load_progress_slots(&progress,cartridge) && progress.completed==1u &&
                    !progress.moon_victories && !progress.legacy_count);
-            assert(st_save_load_progress_slots(&progress,cartridge+2u*ST_SAVE_RAM_BANK_BYTES) &&
-                   !progress.completed && !progress.moon_victories && !progress.legacy_count);
+            for(bank=1u;bank<3u;bank++){
+                assert(st_save_load_progress_slots(&progress,cartridge+(size_t)bank*ST_SAVE_RAM_BANK_BYTES) &&
+                       !progress.completed && !progress.moon_victories && !progress.legacy_count);
+                assert(st_save_load_slots(&restored,cartridge+(size_t)bank*ST_SAVE_RAM_BANK_BYTES));
+                assert(restored.commander_name[0]=='A'+bank);
+                assert(restored.credits==1000UL+bank+(bank==1u?0UL:100UL));
+            }
         }
-        for(i=0u;i<ST_SAVE_RAM_BANK_BYTES;i++)
+        /* Neither redundant write may touch the four unused trailing bytes
+         * in the fourth bank (or spill past the end of cartridge SRAM). */
+        for(i=2u*ST_SAVE_SLOT_BYTES;i<ST_SAVE_RAM_BANK_BYTES;i++)
             assert(cartridge[3u*ST_SAVE_RAM_BANK_BYTES+i]==0xa5u);
     }
     puts("PASS: save CRC, rollback, overfull fuel repair, independent career banks and active/finished slot status");

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Use the real controller to exercise three independent MBC5 save banks."""
+"""Use the real controller to exercise four independent MBC5 save banks."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
@@ -7,18 +7,43 @@ import sys
 from emulator_defeat_test import boot, press, screen_lines, open_hub_option
 
 BANK=8192
+CAREERS=4
+NAMES=("COMMANDER","BOMMANDER","AOMMANDER","DOMMANDER")
 SETTLE=1100
 
 def select_slot(p, current, target):
     press(p,"up",settle=SETTLE)
     assert "SELECT CAREER SLOT" in screen_lines(p),screen_lines(p)
-    for _ in range((target-current)%3):
-        press(p,"down",settle=SETTLE)
+    forward=(target-current)%CAREERS
+    direction="down" if forward<=CAREERS//2 else "up"
+    for _ in range(min(forward,CAREERS-forward)):
+        press(p,direction,settle=SETTLE)
     press(p,"a",settle=SETTLE)
     assert f"UP:SLOTS {target+1} R:HELP" in screen_lines(p),screen_lines(p)
 
 def verify_credits(p, credits):
     assert f"Credits: {credits}" in screen_lines(p),screen_lines(p)
+
+def buy_one_good(p):
+    # Initial credit limits permit only two 500-credit loans. Use a real
+    # market purchase to give player four a distinct balance below 1000.
+    open_hub_option(p,"MARKET")
+    for _ in range(10):
+        rows=screen_lines(p)
+        row=next(line for line in rows[4:14] if line.startswith(">"))
+        price,stock=row.split()[-2:]
+        if price.isdigit() and stock.isdigit() and 0<int(price)<1000 and int(stock)>0:
+            break
+        press(p,"down",settle=SETTLE)
+    else:
+        raise AssertionError(f"No affordable stocked commodity: {rows}")
+    press(p,"a",settle=SETTLE)
+    rows=screen_lines(p)
+    # The price row includes native icon tiles at the right edge.
+    assert rows[5].split()[:2]==["Price:",price] and rows[10].startswith("Quantity: 1 /") and rows[11]==f"Total: {price}",rows
+    press(p,"a",settle=SETTLE)
+    press(p,"b",settle=SETTLE)
+    return 1000-int(price)
 
 def save_to_title(p):
     press(p,"b",settle=SETTLE)
@@ -29,50 +54,58 @@ def main(build_rom):
         rom=Path(temp)/"slots.gbc"
         shutil.copyfile(build_rom,rom)
         ram=rom.with_suffix(".gbc.ram")
-        # A nonzero sentinel makes even accidental clearing of the reserved
-        # fourth bank detectable. Do not write any live career bytes.
-        reserved=bytes((i*17+3)%256 for i in range(BANK))
-        ram.write_bytes(bytes(3*BANK)+reserved)
+        # Simulate arbitrary bytes in the previously reserved bank. They
+        # must not look like a valid save; slots 1–3 retain the same format.
+        ram.write_bytes(bytes(3*BANK)+bytes((i*17+3)%256 for i in range(BANK)))
         p=boot(rom)
-        for slot in range(3):
+        balances=[1000,1500,2000,0]
+        for slot in range(CAREERS):
             if slot:select_slot(p,slot-1,slot)
             assert "A: CONTINUE" not in screen_lines(p)
             if slot:
                 press(p,"select")
                 press(p,"select")
-                for _ in range(slot):press(p,"down")
+                for _ in range(slot if slot<3 else 1):press(p,"down" if slot<3 else "up")
                 press(p,"a")
-                assert ("BOMMANDER" if slot==1 else "AOMMANDER") in screen_lines(p),screen_lines(p)
+                assert NAMES[slot] in screen_lines(p),screen_lines(p)
                 press(p,"a",settle=6000)
             else:press(p,"start",settle=6000)
             verify_credits(p,1000)
-            if slot:
+            if slot in (1,2):
                 open_hub_option(p,"BANK")
                 for _ in range(slot):press(p,"a",settle=SETTLE)
                 press(p,"b",settle=SETTLE)
-            verify_credits(p,1000+500*slot)
+            elif slot==3:
+                balances[slot]=buy_one_good(p)
+            verify_credits(p,balances[slot])
             save_to_title(p)
         p.stop()
         raw=ram.read_bytes()
         assert len(raw)==4*BANK,len(raw)
-        assert raw[3*BANK:]==reserved,"Reserved bank changed during initial saves"
-        for slot in range(3):
+        for slot in range(CAREERS):
             base=slot*BANK
             assert raw[base:base+4]==b"STG1"
         p=boot(rom)
         press(p,"up",settle=SETTLE)
-        assert all(name in screen_lines(p) for name in ("COMMANDER","BOMMANDER","AOMMANDER")),screen_lines(p)
+        rows=screen_lines(p)
+        assert all(name in rows for name in NAMES),rows
+        assert rows[17]=="A: SELECT  B: BACK",rows
+        # Up wraps from slot 1 to slot 4, and Down wraps back.
+        press(p,"up",settle=SETTLE)
+        assert "> SLOT 4: ACTIVE" in screen_lines(p),screen_lines(p)
+        press(p,"down",settle=SETTLE)
+        assert "> SLOT 1: ACTIVE" in screen_lines(p),screen_lines(p)
         press(p,"b",settle=SETTLE)
-        for slot in range(3):
+        for slot in range(CAREERS):
             if slot:select_slot(p,slot-1,slot)
             press(p,"a",settle=SETTLE)
-            verify_credits(p,1000+500*slot)
+            verify_credits(p,balances[slot])
             save_to_title(p)
         p.stop()
-        # Corrupt only the newest copy of career 2. Both copies contain the
-        # last balance (B at the hub saved it again); other banks must survive.
+        # Corrupt the newest record in the fourth bank. Both copies hold
+        # the last balance; all three unrelated banks must remain intact.
         raw=bytearray(ram.read_bytes())
-        base=BANK
+        base=3*BANK
         stride=14+int.from_bytes(raw[base+6:base+8],"little")
         other=base+stride
         assert raw[other:other+4]==b"STG1"
@@ -80,12 +113,15 @@ def main(build_rom):
         raw[newest+14+100]^=0x80
         ram.write_bytes(raw)
         p=boot(rom)
-        press(p,"a",settle=SETTLE);verify_credits(p,1000)
+        select_slot(p,0,3)
+        press(p,"a",settle=SETTLE);verify_credits(p,balances[3])
         save_to_title(p)
+        p.stop()
+        repaired=ram.read_bytes()
+        assert repaired[:3*BANK]==bytes(raw[:3*BANK]),"Fourth-bank rollback overwrote another player"
+        # Cancel replacement of slot 2, then replace only that slot.
+        p=boot(rom)
         select_slot(p,0,1)
-        press(p,"a",settle=SETTLE);verify_credits(p,1500)
-        save_to_title(p)
-        # Cancel replacement of career 2; then replace it only.
         press(p,"start",settle=SETTLE)
         assert "career in slot 2?" in screen_lines(p)
         press(p,"b",settle=SETTLE)
@@ -94,17 +130,19 @@ def main(build_rom):
         press(p,"start",settle=SETTLE)
         press(p,"a",settle=6000);verify_credits(p,1000)
         save_to_title(p)
-        select_slot(p,1,2)
-        press(p,"a",settle=SETTLE);verify_credits(p,2000)
-        save_to_title(p)
         p.stop()
         final=ram.read_bytes()
-        assert final[3*BANK:]==reserved,"Reserved bank was modified"
-        # Select and retire two separate careers; rankings are a shared view,
-        # and revisiting them must not insert duplicate entries.
+        assert final[:BANK]==repaired[:BANK],"Replacement changed slot 1"
+        assert final[2*BANK:]==repaired[2*BANK:],"Replacement changed slot 3 or 4"
+        # Reboot and verify every balance, then retire slots 1 and 4. A
+        # fourth-bank result must appear in the shared leaderboard exactly once.
         p=boot(rom)
-        for slot in range(2):
-            if slot:select_slot(p,0,1)
+        for slot,credits in enumerate((1000,1000,2000,balances[3])):
+            if slot:select_slot(p,slot-1,slot)
+            press(p,"a",settle=SETTLE);verify_credits(p,credits)
+            save_to_title(p)
+        for current,slot in ((3,0),(0,3)):
+            select_slot(p,current,slot)
             press(p,"a",settle=SETTLE)
             open_hub_option(p,"CAREER")
             press(p,"a",settle=SETTLE)
@@ -114,11 +152,12 @@ def main(build_rom):
         press(p,"down",settle=SETTLE)
         rows=screen_lines(p)
         assert "1. RETIRED" in rows and "2. RETIRED" in rows and "3. EMPTY" in rows,rows
+        assert NAMES[0] in rows and NAMES[3] in rows,rows
         press(p,"b",settle=SETTLE)
         press(p,"down",settle=SETTLE)
         assert screen_lines(p)==rows
         p.stop()
-    print("PASS: three independent MBC5 careers, cold boot, rollback, replacement, shared rankings and reserved bank")
+    print("PASS: four independent MBC5 careers, wraparound, cold boot, fourth-bank rollback, isolated replacement and shared rankings")
 
 if __name__=="__main__":
     main(Path(sys.argv[1]))

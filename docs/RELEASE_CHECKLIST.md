@@ -18,8 +18,8 @@ This checklist reflects the verified merged baseline through #77. Use issue #1 f
 - [ ] Physical Chromatic flash-cartridge verification, including mid-flight and completed-career power cycles: [CHROMATIC_TEST.md](CHROMATIC_TEST.md).
 - [ ] Freeze first released save ABI and tag v1.0.0 only after acceptance.
 
-Pre-v1 saves remain deliberately disposable: no migration branches, one current format, three independent career banks with two redundant CRC copies each. Historical preview versions are incompatible. The final compatibility baseline starts at actual v1. Exact Palm random-number sequences are not a release gate. Document deliberate behavior corrections in [ORIGINAL_BUG_FIXES.md](ORIGINAL_BUG_FIXES.md); keep original constants and defer post-v1 content.
+Pre-v1 saves remain deliberately disposable: no migration branches, one current format, four independent career banks with two redundant CRC copies each. Historical preview versions are incompatible. The final compatibility baseline starts at actual v1. Exact Palm random-number sequences are not a release gate. Document deliberate behavior corrections in [ORIGINAL_BUG_FIXES.md](ORIGINAL_BUG_FIXES.md); keep original constants and defer post-v1 content.
 
 A green emulator build is software evidence, not a physical cartridge pass. Never mark that item complete without a recorded tester, hardware, ROM commit and checksum.
 
-- [ ] Three independent careers on 32 KiB MBC5 SRAM: controller selection, isolation, shared rankings, per-slot legacy, reboot, replacement and corruption rollback verified in CI and on physical cartridge.
+- [ ] Four independent careers on 32 KiB MBC5 SRAM: controller selection, isolation, shared rankings, per-slot legacy, reboot, replacement and corruption rollback verified in CI and on physical cartridge.
