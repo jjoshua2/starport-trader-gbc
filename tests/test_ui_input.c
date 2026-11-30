@@ -67,8 +67,22 @@ static void quantities(void){
         }
     }
 }
+static void amounts(void){
+    static const uint32_t limits[]={0UL,1UL,499UL,500UL,25000UL,99999999UL,UINT32_MAX};
+    unsigned i;
+    for(i=0u;i<sizeof(limits)/sizeof(limits[0]);i++){
+        uint32_t n=limits[i];
+        assert(st_ui_amount(0,n,500,0)==0);
+        assert(st_ui_amount(n,n,500,1)==n);
+        assert(st_ui_amount(0,n,UINT32_MAX,1)==n);
+        assert(st_ui_amount(n,n,UINT32_MAX,0)==0);
+        assert(st_ui_amount(UINT32_MAX,n,0,1)==n);
+    }
+    assert(st_ui_amount(123,1000,100,1)==223);
+    assert(st_ui_amount(123,1000,10,0)==113);
+}
 int main(void){
-    cadence();safety();quantities();
+    cadence();safety();quantities();amounts();
     puts("PASS: input cadence, edge safety, and all quantity limits");
     return 0;
 }

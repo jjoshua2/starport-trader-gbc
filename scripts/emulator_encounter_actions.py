@@ -580,12 +580,13 @@ def do_trade(emulator):
     assert good, rows
     assert price > 0, f"Trade offered at price 0 for {good}: {rows}"
     direction = "BUY" if trade == "BUY CARGO" else "SELL"
+    press(emulator, "a", 240)
+    rows = screen_lines(emulator)
+    assert rows[10].startswith("Quantity: 1 / "), rows
     rows = press_a_confirm(emulator, notice="Cargo transferred")
     assert notice_in(rows) == "Cargo transferred", rows
     shot(emulator, "enc-trade.png")
     print(f"PASS: orbital trade {direction.lower()} of {good} at {price} cr/unit", flush=True)
-    # The contact stays open after a trade; PASS ends it.
-    select_option(emulator, "PASS")
     return direction, price, good
 
 
