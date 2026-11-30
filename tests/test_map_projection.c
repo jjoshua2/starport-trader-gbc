@@ -62,6 +62,27 @@ static void test_voyage_preview(void){
     assert(q.required_cash==50u+st_game_next_service_cost(&game));
     assert(q.cash_paid==q.required_cash+10u && !q.debt_added);
 }
+static void test_known_layers(void){
+    uint8_t w,far=ST_SYSTEMS,near=ST_SYSTEMS,mode;
+    assert(st_game_new(&game,0xCAFE1234UL,2u));
+    for(w=0u;w<ST_SYSTEMS;w++){
+        if(st_map_is_reachable(&game,w))near=w;
+        else if(w!=game.current && !st_game_visited(&game,w))far=w;
+    }
+    assert(near<ST_SYSTEMS && far<ST_SYSTEMS);
+    before=game;
+    for(mode=ST_MAP_VIEW_TECH;mode<=ST_MAP_VIEW_TRADE;mode++){
+        assert(st_map_known_band(&game,far,0u,mode)==5u);
+        assert(st_map_known_band(&game,near,1u,mode)>=1u && st_map_known_band(&game,near,1u,mode)<=4u);
+        assert(st_map_known_band(&game,game.current,0u,mode)<=4u);
+    }
+    assert(!memcmp(&game,&before,sizeof(game)));
+    game.galaxy.systems[far].market.tech=7u;
+    assert(st_map_known_band(&game,far,0u,ST_MAP_VIEW_TECH)==5u);
+    st_game_mark_visited(&game,far);
+    assert(st_map_known_band(&game,far,0u,ST_MAP_VIEW_TECH)==4u);
+    assert(st_map_known_band(&game,ST_SYSTEMS,1u,ST_MAP_VIEW_TECH)==5u);
+}
 int main(void){
     uint8_t i,old,neighbor=ST_SYSTEMS;
     /* Compare every possible input byte, including defensive clamps. */
@@ -79,6 +100,7 @@ int main(void){
     }
     test_voyage_preview();
     test_known_quests();
+    test_known_layers();
     assert(st_game_new(&game,0xCAFE1234UL,2));
     for(i=0;i<ST_SYSTEMS;i++){
         const STSystem *s=&game.galaxy.systems[i];

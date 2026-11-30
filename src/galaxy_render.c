@@ -37,7 +37,15 @@
  * 162 cells need 41 bytes of session-only WRAM; no VRAM read race or
  * 162-byte permanent duplicate of the chart. */
 #define MAP_CELLS (ST_MAP_ROWS*ST_MAP_COLUMNS)
-static uint8_t map_base[(MAP_CELLS+3u)/4u];
+static uint8_t map_base[(MAP_CELLS+3u)/4u],map_view;
+void st_map_view_reset(void) ST_RENDER_BANKED {map_view=ST_MAP_VIEW_ROUTE;}
+uint8_t st_map_view_next(uint8_t jump,uint8_t jump_ready) ST_RENDER_BANKED {
+    /* Preserve the first SELECT as a direct singularity shortcut when ready. */
+    if(jump){map_view=ST_MAP_VIEW_TECH;return 0u;}
+    if(map_view==ST_MAP_VIEW_ROUTE && jump_ready)return 1u;
+    map_view=map_view==ST_MAP_VIEW_TRADE?ST_MAP_VIEW_ROUTE:map_view+1u;
+    return 0u;
+}
 static const uint8_t base_tiles[4]={0u,TILE_STAR_FAR,TILE_STAR_REACHABLE,TILE_STAR_HOME};
 /* All seven custom background palettes share the chart's space color.
  * Unchanged 2bpp shapes remain legible without color perception. */
@@ -53,15 +61,51 @@ static const palette_color_t map_palettes[7][4]={
 };
 /* Tile indices 208..224. No gauge tiles are used in the chart. */
 static const uint8_t chart_palette[]={1,2,3,4,0,0,0,0,0,5,5,5,5,1,1,6,3};
-static void publish_chart(uint8_t *chart){
+/* The four bands use distinct hues rather than a green-to-red value
+ * judgment. Unknown/mixed cells are gray. Route shapes stay unchanged. */
+static const palette_color_t layer_palettes[5][4]={
+    {CHART_SPACE,RGB(16,8,5),RGB(28,15,9),RGB(31,23,19)},
+    {CHART_SPACE,RGB(7,13,8),RGB(13,26,13),RGB(22,31,21)},
+    {CHART_SPACE,RGB(5,12,19),RGB(9,21,31),RGB(21,28,31)},
+    {CHART_SPACE,RGB(14,7,19),RGB(24,13,31),RGB(29,24,31)},
+    {CHART_SPACE,RGB(10,12,15),RGB(16,19,23),RGB(23,26,29)}
+};
+static uint8_t chart_index(uint8_t x,uint8_t y);
+/* No second persistent map: reuse the tile buffer for attributes after
+ * uploading tiles. High bits identify ordinary stars until final cleanup.
+ * A coarse cell with conflicting or unknown worlds is deliberately gray;
+ * reachable worlds take priority over distant worlds as in the base map. */
+static void color_layer(const STGame *g,uint8_t *chart){
+    uint8_t i,bits[ST_MAP_REACHABLE_BYTES];
+    st_map_reachable_set(g,bits);
+    for(i=0u;i<ST_SYSTEMS;i++){
+        const STSystem *s=&g->galaxy.systems[i];
+        uint8_t idx=chart_index(st_map_column(s),st_map_row(s)),old=chart[idx],band,near;
+        if(!(old&0x80u))continue;
+        near=(uint8_t)!!(bits[i>>3]&(1u<<(i&7u)));
+        if(near!=((old&0x40u)!=0u))continue;
+        band=st_map_known_band(g,i,near,map_view);
+        if((old&7u) && (old&7u)!=band)band=5u;
+        chart[idx]=(uint8_t)((old&0xc0u)|band);
+    }
+    for(i=0u;i<MAP_CELLS;i++)if(chart[i]&0x80u){
+        chart[i]&=7u;
+        if(!chart[i])chart[i]=5u;
+    }
+}
+static void publish_chart(const STGame *g,uint8_t *chart){
     uint8_t i;
     set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
     /* Reuse the published stack buffer for attributes, not a second cache. */
     for(i=0u;i<MAP_CELLS;i++){
         uint8_t tile=chart[i];
-        chart[i]=tile>=TILE_STAR_FAR?chart_palette[tile-TILE_STAR_FAR]:
-                 tile==TILE_QUEST?7u:0u;
+        if(map_view!=ST_MAP_VIEW_ROUTE)
+            chart[i]=tile==TILE_STAR_FAR?0x80u:tile==TILE_STAR_REACHABLE?0xc0u:
+                     tile==TILE_QUEST?7u:tile==TILE_STAR_WORMHOLE?6u:0u;
+        else chart[i]=tile>=TILE_STAR_FAR?chart_palette[tile-TILE_STAR_FAR]:
+                      tile==TILE_QUEST?7u:0u;
     }
+    if(map_view!=ST_MAP_VIEW_ROUTE)color_layer(g,chart);
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
     VBK_REG=VBK_TILES;
@@ -196,10 +240,15 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
         draw_route(chart,home,dest);
         if(known)near=quest_overlay(g,chart,worlds,known,selected,&selected_quest);
         mark(chart,dest,overlap ? TILE_STAR_BOTH : (wormhole ? TILE_STAR_WORMHOLE : TILE_STAR_TARGET));
-        publish_chart(chart);
+        publish_chart(g,chart);
         if(partial)fill_bkg_rect(0,14,20,known?4u:2u,0u);
         gotoxy(0,14);printf("%s",st_system_names[selected]);
-        fill_bkg_rect_attributes(0u,14u,20u,1u,selected_quest?7u:wormhole?6u:3u);
+        if(map_view!=ST_MAP_VIEW_ROUTE){
+            uint8_t v=map_view==ST_MAP_VIEW_TECH?dest->market.tech:st_politics[dest->market.politics].traders;
+            printf(" %s%u",map_view==ST_MAP_VIEW_TECH?"T":"Tr",(unsigned)v);
+        }
+        fill_bkg_rect_attributes(0u,14u,20u,1u,selected_quest?7u:wormhole?6u:
+            map_view==ST_MAP_VIEW_ROUTE?3u:st_map_known_band(g,selected,1u,map_view));
         fill_bkg_rect_attributes(0u,15u,20u,1u,wormhole && !jump?6u:0u);
         gotoxy(0,15);
         if(jump)printf("Free single-use jump");
@@ -215,7 +264,7 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
         }
     }else{
         if(known)(void)quest_overlay(g,chart,worlds,known,selected,&selected_quest);
-        publish_chart(chart);
+        publish_chart(g,chart);
         if(partial)fill_bkg_rect(0,14,20,4,0u);
         fill_bkg_rect_attributes(0u,14u,20u,2u,0u);
         gotoxy(0,14);printf("NO ROUTES IN RANGE");
@@ -233,21 +282,31 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
     set_bkg_palette(1u,7u,map_palettes[0]);
     set_bkg_data(TILE_STAR_FAR,4u,map_tiles);
     set_bkg_data(TILE_ROUTE_HORIZONTAL,8u,chart_tiles);
-    gotoxy(0,2);printf("GALAXY NAVIGATOR");
-    set_bkg_tile_xy(0,3,TILE_STAR_HOME);
-    gotoxy(1,3);printf("Here");
-    set_bkg_tile_xy(6,3,TILE_STAR_REACHABLE);
-    gotoxy(7,3);printf("Range");
-    set_bkg_tile_xy(13,3,TILE_STAR_TARGET);
-    gotoxy(14,3);printf("Target");
+    gotoxy(0,2);printf("%s",map_view==ST_MAP_VIEW_TECH?"TECH LEVEL SEL:VIEW":
+        map_view==ST_MAP_VIEW_TRADE?"TRADE ACT. SEL:VIEW":"GALAXY MAP SEL:VIEW");
+    if(map_view==ST_MAP_VIEW_ROUTE){
+        set_bkg_tile_xy(0,3,TILE_STAR_HOME);
+        gotoxy(1,3);printf("Here");
+        set_bkg_tile_xy(6,3,TILE_STAR_REACHABLE);
+        gotoxy(7,3);printf("Range");
+        set_bkg_tile_xy(13,3,TILE_STAR_TARGET);
+        gotoxy(14,3);printf("Target");
+    }else{
+        set_bkg_palette(1u,5u,layer_palettes[0]);
+        gotoxy(0,3);printf("0-1 2-3 4-5 6-7 ?");
+        for(i=0u;i<4u;i++)fill_bkg_rect_attributes(i*4u,3u,3u,1u,i+1u);
+        set_bkg_attribute_xy(16u,3u,5u);
+    }
     fill_bkg_rect(0,ST_MAP_Y0,1,ST_MAP_ROWS,TILE_CHART_LEFT);
     fill_bkg_rect(19,ST_MAP_Y0,1,ST_MAP_ROWS,TILE_CHART_RIGHT);
-    fill_bkg_rect_attributes(0u,2u,20u,1u,2u);
-    set_bkg_attribute_xy(0u,3u,4u);
-    set_bkg_attribute_xy(6u,3u,2u);
-    set_bkg_attribute_xy(13u,3u,3u);
-    fill_bkg_rect_attributes(0u,ST_MAP_Y0,1u,ST_MAP_ROWS,1u);
-    fill_bkg_rect_attributes(19u,ST_MAP_Y0,1u,ST_MAP_ROWS,1u);
+    if(map_view==ST_MAP_VIEW_ROUTE){
+        fill_bkg_rect_attributes(0u,2u,20u,1u,2u);
+        set_bkg_attribute_xy(0u,3u,4u);
+        set_bkg_attribute_xy(6u,3u,2u);
+        set_bkg_attribute_xy(13u,3u,3u);
+    }
+    fill_bkg_rect_attributes(0u,ST_MAP_Y0,1u,ST_MAP_ROWS,map_view==ST_MAP_VIEW_ROUTE?1u:5u);
+    fill_bkg_rect_attributes(19u,ST_MAP_Y0,1u,ST_MAP_ROWS,map_view==ST_MAP_VIEW_ROUTE?1u:5u);
     /* Build the target-independent chart once per full redraw. Reachable
      * stars win projection collisions regardless of system index. */
     routes=st_map_reachable_set(g,bits);
@@ -265,7 +324,8 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
      * the cache. Nothing is stored in the save or read from VRAM. */
     cache_chart(chart);
     gotoxy(0,13);
-    if(g->experiment_status==ST_EX_READY)printf(jump?"SEL: NORMAL WARP":"SEL: SINGULARITY");
+    if(jump)printf("SEL: TECH VIEW");
+    else if(g->experiment_status==ST_EX_READY && map_view==ST_MAP_VIEW_ROUTE)printf("SEL: SINGULARITY");
     else printf("Routes:%u  F:%u/%u",(unsigned)routes,
                         (unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
     draw_map_target(g,selected,jump,chart,0u);

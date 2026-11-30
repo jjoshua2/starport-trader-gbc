@@ -628,8 +628,9 @@ int main(int argc, char *argv[]) {
     uint8_t navigate_moon=(uint8_t)(argc==2 && !strcmp(argv[1],"--moon-route"));
     uint8_t read_progress=(uint8_t)(argc==2 && !strcmp(argv[1],"--profile-progress"));
     uint8_t read_stock=(uint8_t)(argc==2 && !strcmp(argv[1],"--stock-snapshot"));
+    uint8_t map_layers=(uint8_t)(argc==2 && !strcmp(argv[1],"--map-layers"));
     uint8_t map_layout=(uint8_t)(argc==2 && !strcmp(argv[1],"--map-layout"));
-    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout)
+    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout && !map_layers)
         return write_fixture(argv[1], sram);
     if ((argc != 1 && argc != 2) || fread(sram, 1, sizeof(sram), stdin) != sizeof(sram) ||
         !st_save_load_slots(&game, sram)) {
@@ -643,6 +644,17 @@ int main(int argc, char *argv[]) {
             for(j=0u;j<ST_GOODS;j++)
                 printf("%s%u",j?" ":"",(unsigned)game.galaxy.systems[i].stock[j]);
             putchar('\n');
+        }
+        return 0;
+    }
+    if(map_layers){
+        for(offset=0;offset<ST_SYSTEMS;offset++){
+            const STSystem *s=&game.galaxy.systems[offset];
+            printf("%s %u %u %u %u %u %u\n",st_system_names[offset],
+                (unsigned)st_map_column(s),(unsigned)st_map_row(s),
+                (unsigned)st_map_is_reachable(&game,(uint8_t)offset),
+                (unsigned)!!st_game_visited(&game,(uint8_t)offset),
+                (unsigned)s->market.tech,(unsigned)st_politics[s->market.politics].traders);
         }
         return 0;
     }

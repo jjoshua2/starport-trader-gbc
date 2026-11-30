@@ -154,7 +154,7 @@ def check_map(emulator, out, planner):
     layout = read_map_layout(emulator, planner)
     open_hub_option(emulator, "GALAXY MAP")
     rows = screen_lines(emulator)
-    assert rows[2] == "GALAXY NAVIGATOR" and all(
+    assert rows[2] == "GALAXY MAP SEL:VIEW" and all(
         label in rows[3] for label in ("Here", "Range", "Target")
     ), rows
     metrics = re.fullmatch(r"Routes:(\d+)  F:(\d+)/(\d+)", rows[13])
@@ -210,6 +210,52 @@ def check_map(emulator, out, planner):
     press(emulator, "b")
     assert f"Fuel cost: {cost}" in screen_lines(emulator)
 
+
+def check_color_layers(rom,planner,directory):
+    local=directory/"navigator-color-layers.gbc"
+    shutil.copyfile(rom,local)
+    p=boot(local)
+    try:
+        press(p,"start",settle=6000)
+        snapshot=bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])
+        layout=[]
+        for line in subprocess.check_output([planner.resolve(),"--map-layers"],input=snapshot).decode().splitlines():
+            name,x,y,near,visited,tech,trade=line.split()
+            layout.append((name,int(x)-1,int(y)-4,int(near),int(visited),int(tech),int(trade)))
+        open_hub_option(p,"GALAXY MAP")
+        original=screen_lines(p)
+        assert original[2]=="GALAXY MAP SEL:VIEW"
+        for mode,heading in ((0,"TECH LEVEL SEL:VIEW"),(1,"TRADE ACT. SEL:VIEW")):
+            press(p,"select")
+            assert screen_lines(p)[2]==heading,screen_lines(p)
+            assert screen_lines(p)[3]=="0-1 2-3 4-5 6-7 ?",screen_lines(p)
+            for _ in range(2):
+                chart=region(p,1,4,18,9)
+                colors=map_attributes(p,1,4,18,9)
+                known=unknown=0
+                for y,row in enumerate(chart):
+                    for x,tile in enumerate(row):
+                        if tile not in (208,209):continue
+                        vals={1+entry[5+mode]//2 if entry[3] or entry[4] else 5
+                              for entry in layout if entry[1:3]==(x,y) and entry[3]==(tile==209)}
+                        expected=next(iter(vals)) if len(vals)==1 else 5
+                        assert colors[y][x]==expected,(mode,x,y,vals,colors[y][x])
+                        known+=expected!=5;unknown+=expected==5
+                assert known and unknown,(mode,known,unknown)
+                press(p,"down")
+            p.screen.image.save(f"build/smoke/navigator-layer-{mode}.png")
+        press(p,"select")
+        assert screen_lines(p)[2]==original[2]
+        press(p,"b");open_hub_option(p,"GALAXY MAP")
+        assert screen_lines(p)[2]==original[2]
+        press(p,"select");press(p,"a")
+        assert screen_lines(p)[3].startswith("Target:")
+        press(p,"b")
+        assert screen_lines(p)[2]=="TECH LEVEL SEL:VIEW"
+        press(p,"b")
+        assert bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])==snapshot
+    finally:p.stop(save=False)
+    print("PASS: optional known technology/trade layers, unknown and mixed cells, navigation and no save mutation")
 
 def check_quest_navigation(build_rom,planner,directory):
     rom=directory/"quest-navigator.gbc"
@@ -502,6 +548,7 @@ def main(build_rom, planner=None):
         finally:
             emulator.stop(save=False)
         if planner is not None:
+            check_color_layers(build_rom,planner,Path(temp))
             check_known_resource(build_rom, planner, Path(temp))
             check_voyage_fees(build_rom, planner, Path(temp))
             check_quest_navigation(build_rom, planner, Path(temp))
