@@ -66,9 +66,8 @@ static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
 /* Only active in the current contact, never serialized. */
-static uint8_t enc_auto,enc_delay,enc_started;
-#define ENC_AUTO_PERIOD 30u /* about 0.50s per round, including save/redraw */
-#define ENC_AUTO_VISIBLE_MIN 12u /* at least 0.20s with the result visible */
+static uint8_t enc_auto,enc_delay,enc_started,enc_pending_feedback;
+static uint8_t enc_slot=ST_SAVE_NO_SLOT;
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static STBankAmount bank_edit;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
@@ -263,12 +262,13 @@ static void draw(void){
             gotoxy(0,12);printf(enc_auto==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
             fill_bkg_rect(0,17,20,1,0u);
             gotoxy(0,17);printf("ANY BUTTON: STOP");
-            /* sys_time advances in GBDK\'s VBlank ISR even while saving.
-             * Use the low byte (atomic on SM83). Wraparound only extends
-             * a pathological >4-second round, never skips the visible wait. */
-            {uint8_t elapsed=(uint8_t)((uint8_t)sys_time-enc_started);
-             enc_delay=elapsed<ENC_AUTO_PERIOD-ENC_AUTO_VISIBLE_MIN ?
-                 (uint8_t)(ENC_AUTO_PERIOD-elapsed):ENC_AUTO_VISIBLE_MIN;}
+            /* Hide inactive action choices during automation; redraw
+             * the authoritative menu only after stop or contact change. */
+            fill_bkg_rect(0,10,20,2,0u);
+            gotoxy(0,11);printf("Hostile contact");
+            fill_bkg_rect(0,13,20,4,0u);
+            enc_delay=st_game_auto_period(&game);
+            enc_started=(uint8_t)sys_time;
         }
         return;
     }
@@ -484,7 +484,7 @@ static void start_new(void){
         (void)st_career_copy_name(game.commander_name,setup_name);
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
         gear_category=gear_item=sell_category=gear_slot=0u;
-        enc_auto=0u;enc_delay=0u;
+        enc_auto=0u;enc_delay=0u;enc_slot=ST_SAVE_NO_SLOT;
         enc_confirm=0u;enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         jump_mode=0u;target=game.current;
         page=PAGE_HUB;
@@ -508,10 +508,8 @@ static void move_cursor(uint8_t old_row,uint8_t new_row){
     gotoxy(0,old_row);putchar(' ');
     gotoxy(0,new_row);putchar('>');
 }
-/* Persist committed consequences before displaying them. Capture actual
- * elapsed VBlanks (including synchronous save and draw), not loop ticks. */
+/* Explicit player actions remain synchronous and immediately durable. */
 static void resolve_encounter_action(uint8_t act){
-    enc_started=(uint8_t)sys_time;
         enc_feedback=st_game_encounter_action(&game,act);
         if(enc_feedback!=ST_ENC_OUTCOME_INVALID)enc_choice=0u;
     if(enc_feedback!=ST_ENC_OUTCOME_INVALID){
@@ -528,7 +526,41 @@ static void resolve_encounter_action(uint8_t act){
     enc_auto=0u;
     if(enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING && page==PAGE_ENCOUNTER &&
        st_game_encounter_can_repeat(&game,act)){
-        enc_auto=act; /* draw() schedules the remaining time after displaying this round */
+        enc_auto=act; /* draw() starts a new fixed reveal interval */
+    }
+}
+/* Only the last revealed round was committed. Never redraw from the
+ * speculative buffer, even when the hidden action would have killed us. */
+static void cancel_auto(uint8_t restore){
+    enc_auto=0u;enc_slot=ST_SAVE_NO_SLOT;
+    if(restore && !st_sram_cancel_prepared(&game,&scores)){
+        page=PAGE_TITLE;resume_failed=1u;
+    }
+    draw();
+    ui_input.last_keys=joypad();
+    st_ui_disarm(&ui_input);
+}
+static void reveal_auto(void){
+    uint8_t act=enc_auto;
+    /* Last input check before the single-byte commit marker. */
+    if(joypad() || !st_sram_publish_prepared(enc_slot)){cancel_auto(1u);return;}
+    enc_slot=ST_SAVE_NO_SLOT;
+    enc_feedback=enc_pending_feedback;enc_choice=0u;
+    st_audio_play(ST_AUDIO_COMBAT);
+    if(game.game_over){
+        saved_game_status=ST_SAVE_RESULT;page=PAGE_ENDING;
+    }else{
+        saved_game_status=ST_SAVE_ACTIVE;
+        page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
+    }
+    if(page==PAGE_ENCOUNTER && enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING &&
+       st_game_encounter_can_repeat(&game,act)){
+        st_publish_auto_hud();
+        drawn_encounter_round=game.encounter.session.rounds;
+        enc_started=(uint8_t)sys_time;
+        st_cinematic_round();
+    }else{
+        enc_auto=0u;draw();
     }
 }
 static void press(uint8_t key){
@@ -571,7 +603,7 @@ static void press(uint8_t key){
             old=flight_option;
             flight_option=key==J_UP?(flight_option?flight_option-1u:ST_PREF_COUNT):
                 (uint8_t)((flight_option+1u)%(ST_PREF_COUNT+1u));
-            st_move_flight_option(old,flight_option);
+            st_move_flight_option(&game,old,flight_option);
             return;
         }
         if(page==PAGE_SLOT_SELECT){
@@ -787,6 +819,9 @@ static void press(uint8_t key){
             else if(key & J_A)game.leave_empty=0u;
             if(game.leave_empty!=previous){mark_dirty();st_update_flight_option(&game,flight_option);}
             return;
+        }else if(flight_option==ST_PREF_COUNT-1u && (key & (J_LEFT|J_RIGHT))){
+            st_game_cycle_auto_speed(&game,(key & J_RIGHT)!=0u);
+            mark_dirty();st_update_flight_option(&game,flight_option);return;
         }else if(key & J_A){
             game.preferences^=(uint16_t)(1u<<flight_option);mark_dirty();
             st_update_flight_option(&game,flight_option);return;
@@ -1095,19 +1130,22 @@ void st_main_loop(void) ST_MAIN_BANKED {
         }else if(page==PAGE_ENCOUNTER && enc_auto){
             /* The interrupt wins over a scheduled action and is consumed.
              * No action repeats until the player explicitly chooses one. */
-            if(hit){
-                enc_auto=0u;st_ui_disarm(&ui_input);draw();
-            }else if(!keys && enc_delay && !--enc_delay){
-                resolve_encounter_action(enc_auto);
-                draw();
-                st_ui_disarm(&ui_input);
+            if(hit)cancel_auto(enc_slot!=ST_SAVE_NO_SLOT);
+            else if(!keys){
+                if(enc_slot==ST_SAVE_NO_SLOT){
+                    enc_slot=st_auto_prepare_round(&game,&scores,enc_auto,&enc_pending_feedback);
+                    if(enc_slot==ST_SAVE_NO_SLOT)cancel_auto(1u);
+                }else if((uint8_t)((uint8_t)sys_time-enc_started)>=enc_delay){
+                    reveal_auto();
+                    st_ui_disarm(&ui_input);
+                }
             }
         }else if(hit){
             uint8_t previous_page=page;
             press(hit);
             if(page!=previous_page || arrival_frames)st_ui_disarm(&ui_input);
         }
-        idle_autosave(keys);
+        if(!enc_auto)idle_autosave(keys);
         st_cinematic_tick();
     }
 }

@@ -327,13 +327,16 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(game.encounter.orbit_offer!=direction || st_game_encounter_quote(&game,direction,ST_GOOD_WATER)!=30u)return 1;
         }
     } else if (!strcmp(type, "--continuous-attack") || !strcmp(type, "--continuous-flee") ||
-               !strcmp(type, "--continuous-low-hull")) {
+               !strcmp(type, "--continuous-low-hull") ||
+               !strcmp(type,"--continuous-fast") || !strcmp(type,"--continuous-slow")) {
         STGame trial;
         STEncounterSession *s=&game.encounter.session;
         uint8_t act=!strcmp(type,"--continuous-flee")?ST_ENC_ACTION_FLEE:ST_ENC_ACTION_ATTACK;
         uint8_t low=(uint8_t)(!strcmp(type,"--continuous-low-hull"));
         unsigned seed;
         game.preferences|=ST_PREF_CONTINUOUS;
+        if(!strcmp(type,"--continuous-fast"))game.preferences|=ST_PREF_SPEED_FAST;
+        if(!strcmp(type,"--continuous-slow"))game.preferences|=ST_PREF_SPEED_SLOW;
         game.encounter.active=1u;game.encounter.kind=ST_ENC_PIRATE;
         s->hostile=1u;s->difficulty=game.difficulty;
         s->opponent.kind=ST_ENC_PIRATE;s->opponent.ship.ship_type=8u;

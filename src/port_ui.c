@@ -114,8 +114,13 @@ static const char *const option_help[ST_PREF_COUNT]={
     "Pass safe traders","Pass trade offers","Keep voyage fees","Buy when opened",
     "Compare avg. prices","Remind every 5 days","Repeat chosen action"
 };
-static void option_footer(uint8_t selected){
+static void option_footer(const STGame *g,uint8_t selected){
     fill_bkg_rect(0,16,20u,2u,0u);
+    if(selected==ST_PREF_COUNT-1u){
+        uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;
+        gotoxy(0,16);printf("Speed: %s",speed==ST_PREF_SPEED_FAST?"Fast":speed==ST_PREF_SPEED_SLOW?"Slow":"Medium");
+        gotoxy(0,17);printf("A TOG L/R SPD B BACK");return;
+    }
     gotoxy(0,16);
     printf("%s",selected==ST_PREF_COUNT?"L/R CHANGE  A RESET":option_help[selected]);
     gotoxy(0,17);
@@ -128,11 +133,12 @@ void st_update_flight_option(const STGame *g,uint8_t selected) __banked {
     }else{
         gotoxy(17,4u+selected);printf("%s",(g->preferences&(1u<<selected))?"ON":"OFF");
     }
+    if(selected==ST_PREF_COUNT-1u)option_footer(g,selected);
 }
-void st_move_flight_option(uint8_t previous,uint8_t selected) __banked {
+void st_move_flight_option(const STGame *g,uint8_t previous,uint8_t selected) __banked {
     gotoxy(0,4u+previous);putchar(' ');
     gotoxy(0,4u+selected);putchar('>');
-    option_footer(selected);
+    option_footer(g,selected);
 }
 void st_draw_flight_options(const STGame *game,uint8_t selected) __banked {
     uint8_t i;
@@ -142,5 +148,5 @@ void st_draw_flight_options(const STGame *game,uint8_t selected) __banked {
         printf("%c%s",selected==i?'>':' ',i==ST_PREF_COUNT?"Leave bays empty":option_labels[i]);
         st_update_flight_option(game,i);
     }
-    option_footer(selected);
+    option_footer(game,selected);
 }
