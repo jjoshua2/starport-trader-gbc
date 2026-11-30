@@ -49,7 +49,7 @@ static uint8_t dumping; /* 0 market, 1 dump, 2 jettison, 3 plunder, 4 orbit buy,
 static uint32_t ticks=1UL;
 static uint8_t setup_difficulty=2u,setup_selection=0u;
 static uint8_t setup_skills[4]={5u,5u,5u,5u};
-static char setup_name[ST_SCORE_MAX_NAME+1u]="COMMANDER";
+static char setup_name[ST_SCORE_MAX_NAME+1u];
 static uint8_t setup_points_remaining(void){
     uint8_t i,sum=0;
     for(i=0;i<4;i++)sum=(uint8_t)(sum+setup_skills[i]);
@@ -459,10 +459,12 @@ static void start_new(void){
             if(restored==ST_RESTORE_RECOVERED)st_sram_load_scores(&scores);
         }
     }
+    st_name_picker_prepare(setup_name,ticks,saved_game_status);
     if(st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
           setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
         game.preferences=preferences;game.leave_empty=leave_empty;game.combat_options=combat_options;resume_failed=0u;
         (void)st_career_copy_name(game.commander_name,setup_name);
+        setup_name[0]=0;
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
         gear_category=gear_item=sell_category=gear_slot=0u;
         enc_auto=0u;
@@ -494,7 +496,10 @@ static void move_cursor(uint8_t old_row,uint8_t new_row){
  * career ending. Automatic turns are privately prepared in WRAM and
  * accepted only at their reveal boundary. */
 static void accept_encounter_action(uint8_t act){
-    if(enc_feedback!=ST_ENC_OUTCOME_INVALID){enc_choice=0u;enc_last_action=act;}
+    if(enc_feedback!=ST_ENC_OUTCOME_INVALID){
+        enc_choice=enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING?st_game_encounter_round_focus(&game,act):0u;
+        enc_last_action=act;
+    }
     if(enc_feedback!=ST_ENC_OUTCOME_INVALID){
         if(act==ST_ENC_ACTION_ATTACK || act==ST_ENC_ACTION_FLEE)st_audio_play(ST_AUDIO_COMBAT);
         if(game.game_over){
@@ -615,7 +620,7 @@ static void press(uint8_t key){
                 /* Do not inherit another player's unsaved commander setup. */
                 setup_selection=0u;setup_difficulty=2u;
                 memset(setup_skills,5,sizeof(setup_skills));
-                strcpy(setup_name,"COMMANDER");
+                setup_name[0]=0;
             }
             page=PAGE_TITLE;
         }
@@ -637,7 +642,7 @@ static void press(uint8_t key){
         draw();return;
     }
     if(page==PAGE_SETUP){
-        if(key & J_SELECT){st_name_editor_begin(setup_name);page=PAGE_NAME;draw();return;}
+        if(key & J_SELECT){st_name_editor_begin(ticks);page=PAGE_NAME;draw();return;}
         if(key & J_B){page=PAGE_TITLE;draw();return;}
         if(key & J_UP)setup_selection=setup_selection?setup_selection-1u:4u;
         if(key & J_DOWN)setup_selection=(uint8_t)((setup_selection+1u)%5u);
@@ -693,7 +698,8 @@ static void press(uint8_t key){
         if(enc_choice>=count)enc_choice=0u;
         if(key & J_UP)enc_choice=enc_choice ? enc_choice-1u : count-1u;
         if(key & J_DOWN)enc_choice=(uint8_t)((enc_choice+1u)%count);
-        if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT))enc_feedback=ST_ENC_OUTCOME_ADVANCED;
+        if((key & (J_UP|J_DOWN|J_LEFT|J_RIGHT)) && enc_feedback!=ST_ENC_OUTCOME_STILL_FIGHTING)
+            enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         act=actions[enc_choice];
         if((act==ST_ENC_ACTION_JETTISON || act==ST_ENC_ACTION_PLUNDER) && (key & (J_LEFT|J_RIGHT)))
             (void)st_game_encounter_select_good(&game,act,(key & J_RIGHT)!=0u,1u,&enc_good);
@@ -708,7 +714,11 @@ static void press(uint8_t key){
                 if(key & J_B){
                     act=st_game_encounter_back_action(actions,count);
                     if(act==ST_ENC_ACTION_NO_SHORTCUT){draw();return;}
-                }else if(key & J_SELECT)act=ST_ENC_ACTION_ATTACK;
+                }else if(key & J_SELECT){
+                    i=st_game_encounter_action_index(actions,count,ST_ENC_ACTION_ATTACK);
+                    if(i==ST_ENC_ACTION_NO_SHORTCUT){st_audio_play(ST_AUDIO_CANCEL);return;}
+                    act=ST_ENC_ACTION_ATTACK;
+                }
                 if(st_game_encounter_needs_confirmation(&game,act)){
                     enc_confirm=act+1u;
                     for(i=0u;i<count;i++)if(actions[i]==act){enc_choice=i;break;}
@@ -725,6 +735,10 @@ static void press(uint8_t key){
                 draw();return;
             }
             resolve_encounter_action(act);
+        }else if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT)){
+            /* Browsing is not a combat round: retain art, gauges and last hit. */
+            st_draw_encounter_menu(&game,enc_feedback,&enc_choice,&enc_good,enc_confirm,1u);
+            return;
         }
         draw();return;
     }
@@ -1064,7 +1078,8 @@ static void press(uint8_t key){
 static uint8_t repeat_mask(void){
     if(arrival_frames)return 0u;
     if(page==PAGE_TRADE || page==PAGE_BANK_AMOUNT || page==PAGE_NAME || page==PAGE_GEAR_LIST || page==PAGE_GEAR_SELL ||
-       page==PAGE_SETUP || (page==PAGE_FLIGHT_OPTIONS && flight_option==ST_PREF_COUNT) ||
+       page==PAGE_SETUP || (page==PAGE_ENCOUNTER && !enc_auto && !enc_confirm) ||
+       (page==PAGE_FLIGHT_OPTIONS && flight_option==ST_PREF_COUNT) ||
        (page==PAGE_MAP && jump_mode))
         return J_UP|J_DOWN|J_LEFT|J_RIGHT;
     if(page==PAGE_HUB || page==PAGE_MARKET || page==PAGE_MAP ||

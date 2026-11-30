@@ -27,6 +27,7 @@ $(ROM): src/crew.c src/crew.h
 $(ROM): src/port_ui.c src/port_ui.h src/bank_ui.c src/bank_ui.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h
 $(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h src/trade_dialog_ui.c src/trade_dialog_ui.h
 $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
+$(ROM): src/captain_names.c src/captain_names.h src/captain_name_ui.c
 $(ROM): src/recovery.c src/recovery.h
 $(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h
 $(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h src/news_text.h src/news_personal.c
@@ -42,6 +43,7 @@ TEST_BINARIES := \
 	build/test_shipyard \
 	build/test_trader_spread \
 	build/test_commander \
+	build/test_captain_names \
 	build/test_map_projection \
 	build/test_live_encounter \
 	build/test_bank_integration \
@@ -122,6 +124,9 @@ build/test_trader_spread: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_trader_sprea
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_commander: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_commander.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_captain_names: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/captain_names.o $(TEST_OBJDIR)/tests/test_captain_names.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_map_projection: $(GAME_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/tests/test_map_projection.o
@@ -214,6 +219,9 @@ test-quest-distance-latency: $(ROM)
 test-rng-register-latency: $(ROM)
 	$(MAKE) ROM=build/starport-trader-reference-rng.gbc GBC_CPPFLAGS=-DST_RNG_C_REFERENCE
 	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-reference-rng.gbc --baseline-fast
+test-stock-kernel-parity: $(ROM)
+	$(MAKE) ROM=build/starport-trader-reference-stock.gbc GBC_CPPFLAGS=-DST_STOCK_KERNEL_REFERENCE
+	$(PYTHON) scripts/emulator_startup_parity.py $(ROM) build/starport-trader-reference-stock.gbc 32
 test-quest-hash-parity: $(ROM)
 	$(MAKE) ROM=build/starport-trader-reference-quest-hash.gbc GBC_CPPFLAGS=-DST_COORD_HASH_REFERENCE
 	$(PYTHON) scripts/emulator_startup_parity.py $(ROM) build/starport-trader-reference-quest-hash.gbc
@@ -238,6 +246,19 @@ $(ROM): src/career_ui.c src/career_ui.h src/ui_input.h src/shipyard_ui.c src/shi
 PLAYTHROUGH_ARGS ?= --seeds 50 --max-voyages 300 --max-days 500
 build/test_playthrough: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_playthrough.o
 	$(CC) $(CFLAGS) $^ -o $@
+# Isolated host-only lab; never share objects with the ordinary test or ROM.
+build/test_playthrough-lab: $(PROFILE_SOURCES) tests/test_playthrough.c tests/challenge_lab.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_CHALLENGE_LAB $(filter %.c,$^) -o $@
+
+build/test_challenge_lab: $(PROFILE_SOURCES) tests/test_challenge_lab.c tests/challenge_lab.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_CHALLENGE_LAB $(filter %.c,$^) -o $@
+
+.PHONY: test-challenge-lab
+test-challenge-lab: build/test_challenge_lab
+	./build/test_challenge_lab
+
 test-playthrough-smoke: build/test_playthrough
 	./build/test_playthrough
 test-playthrough-stress: build/test_playthrough

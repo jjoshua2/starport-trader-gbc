@@ -6,6 +6,9 @@
  * Port diverges until full ship/skill/quest/pirate systems have been added.
  */
 #include "game.h"
+#ifdef ST_CHALLENGE_LAB
+#include "challenge_lab.h"
+#endif
 #include "bank_rules.h"
 #include "crew.h"
 #include "recovery.h"
@@ -142,7 +145,13 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
     if(!g || difficulty>=ST_DIFFICULTIES)return 0;
     if(pilot<1u || pilot>10u || fighter<1u || fighter>10u ||
        trader<1u || trader>10u || engineer<1u || engineer>10u ||
-       (uint16_t)pilot+fighter+trader+engineer!=20u)return 0;
+       (uint16_t)pilot+fighter+trader+engineer!=
+#ifdef ST_CHALLENGE_LAB
+           st_lab_skill_budget
+#else
+           20u
+#endif
+       )return 0;
     memset(g,0,sizeof(*g));
     strcpy(g->commander_name,"COMMANDER");
     g->preferences=ST_PREF_DEFAULT;

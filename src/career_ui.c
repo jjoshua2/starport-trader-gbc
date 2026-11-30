@@ -80,7 +80,7 @@ void st_draw_rankings(const STHighScores *scores) __banked{
 void st_draw_setup(const uint8_t setup_skills[4],uint8_t setup_difficulty,uint8_t setup_selection,uint8_t remaining,const char *name) __banked {
         uint8_t i;
         gotoxy(0,0);printf("NEW COMMANDER");
-        gotoxy(0,1);printf("%s",name);
+        gotoxy(0,1);printf("%s",name[0]?name:"AUTO NAME");
         gotoxy(0,2);printf("Allocate 20 points");
         gotoxy(0,3);printf("Left: %u",(unsigned)remaining);
         for(i=0;i<5;i++){
@@ -89,7 +89,7 @@ void st_draw_setup(const uint8_t setup_skills[4],uint8_t setup_difficulty,uint8_
             if(i<4u)printf("%u",(unsigned)setup_skills[i]);
             else printf("%s",level_names[setup_difficulty]);
         }
-        gotoxy(0,15);printf("SELECT: EDIT NAME");
+        gotoxy(0,15);printf("SELECT: PICK NAME");
         gotoxy(0,16);printf("LR CHANGE  UD SELECT");
         gotoxy(0,17);printf("A/START OK  B BACK");
 }
@@ -110,42 +110,6 @@ void st_draw_career(const STGame *game,uint8_t retire) __banked {
         gotoxy(0,17);printf("B: BACK");
 }
 
-static const char alphabet[]=" ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-'";
-static char draft[ST_SCORE_MAX_NAME+1u];
-static uint8_t cursor;
-void st_name_editor_begin(const char *name) __banked {
-    uint8_t i=0u;
-    memset(draft,' ',ST_SCORE_MAX_NAME);
-    while(i<ST_SCORE_MAX_NAME && name[i]){draft[i]=name[i];i++;}
-    draft[ST_SCORE_MAX_NAME]=0;
-    cursor=0u;
-}
-uint8_t st_name_editor_key(char *name,uint8_t key) __banked {
-    uint8_t i;
-    if(key & J_B)return 1u;
-    if(key & J_A)return st_career_copy_name(name,draft);
-    if(key & J_LEFT)cursor=cursor?cursor-1u:ST_SCORE_MAX_NAME-1u;
-    else if(key & J_RIGHT)cursor=(uint8_t)((cursor+1u)%ST_SCORE_MAX_NAME);
-    else if(key & (J_UP|J_DOWN)){
-        for(i=0u;alphabet[i] && alphabet[i]!=draft[cursor];i++){}
-        if(!alphabet[i])i=0u;
-        if(key & J_UP)i=(uint8_t)((i+1u)%(sizeof(alphabet)-1u));
-        else i=i?i-1u:sizeof(alphabet)-2u;
-        draft[cursor]=alphabet[i];
-    }
-    return 0u;
-}
-void st_draw_name_editor(void) __banked {
-    gotoxy(0,0);printf("COMMANDER NAME");
-    gotoxy(0,3);printf("Choose up to 20");
-    gotoxy(0,4);printf("characters.");
-    gotoxy(0,7);printf("%s",draft);
-    gotoxy(cursor,8);putchar('^');
-    gotoxy(0,11);printf("L/R: MOVE");
-    gotoxy(0,12);printf("U/D: CHANGE LETTER");
-    gotoxy(0,15);printf("A: ACCEPT NAME");
-    gotoxy(0,17);printf("B: CANCEL");
-}
 static const char *record_label(int16_t score){
     static const int16_t limits[]={-70,-30,-10,-5,0,5,10,25,75};
     static const char *const names[]={"Psycho","Villain","Criminal","Crook","Dubious","Clean","Lawful","Trusted","Liked","Hero"};
