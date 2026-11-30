@@ -438,6 +438,10 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
             e->kind=kind;
             if(kind==ST_ENC_TRADER && !e->session.opponent_fleeing)
                 e->orbit_offer=st_game_choose_orbit_offer(g,st_random(&g->galaxy,1000u));
+            if(st_game_should_skip_contact(g)){
+                e->active=0u;e->kind=ST_ENC_NONE;e->orbit_offer=ST_ENC_ACTION_IGNORE;
+                continue;
+            }
             return 1u;
         }
     }
