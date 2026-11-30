@@ -1,21 +1,21 @@
-# Starport Trader development status — November 28, 2026
+# Starport Trader development status — November 29, 2026
 
-**Current scope.** Playable Game Boy Color alpha targeting ModRetro Chromatic. The release checklist tracks the remaining campaign and hardware work.
+**Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
 ## Verified and implemented
 - 120 named procedurally generated worlds, original-style prices/stocks, five difficulty levels, four allocated commander skills, six one-way wormholes and fuel-limited travel.
 - 10 commodities (two approved player-facing renames), 17 governments, original 15 ships (10 purchasable), weapons/shields/gadgets, shipyard repairs, upgrades and trade-in pricing.
 - Native GBC 2bpp chart with route instruments, Classic markets with commodity icons, shipyard gauges and hull portraits, animated title and planetary approach, and encounter sprites. Original dock and encounter music plays through the GBC APU. Controller help includes reduced motion and a music toggle.
 - Source-derived encounter probabilities, combat formulas and orbital price adjustments. A contact's offer direction and price rolls are stable across reloads. Playable contact actions include inspections, bribes, cargo surrender, orbital trade, salvage and boarding.
-- The Bank sells escape pods and hull coverage. A pod can keep a career alive after ship loss. Warps charge operating costs and loan interest. Specialty equipment can transfer to a compatible hull. Crew contracts imported from the expanded preview remain active and dismissible.
-- Retirement and ship loss have playable results and top-three rankings. Completed settlement charter results from the expanded preview remain readable. Replacing a saved career preserves rankings and requires confirmation.
+- The Bank sells escape pods and hull coverage. A pod can keep a career alive after ship loss. Warps charge operating costs and loan interest. Specialty equipment can transfer to a compatible hull. Named mercenary recruitment and dismissal are implemented.
+- Retirement and ship loss have playable results and top-three rankings. Moon victory is also playable and recorded. Replacing a saved career preserves rankings and requires confirmation.
 - Two redundant CRC-16 SRAM slots in 8 KiB of MBC5 battery-backed RAM. One current ABI-specific save format stores all of `STGame` and the rankings in each slot. Pre-v1 saves are disposable; the old v5–v21 formats are rejected. No preview migration branches or feature-specific trailers remain. The permanent 32-byte profile tracks completion count and ending types across new careers, independent of rankings; reserved unlock bytes and 16 reserved career bytes prepare for post-v1 additions. No NG+ content is enabled.
 - Defect fixes cover police-record recovery, shield recharge, matching truncated map and warp distances, a starting-port fallback, equipment modifiers and purchase constraints, over-capacity fuel recovery, unarmed attacks, raided encounter selection, finished-save navigation and checkout for goods without a local quote.
 - GCC and Clang tests cover economy and ship tables, galaxy generation, encounters, service compatibility, recovery, boarding and scoring. The stress test replays 120 seeded careers and corrupts game, ranking and service records to check rollback.
 - GBDK-2020 v4.6.0 uses a 16-bank ROM with dedicated banks for UI, game/shipyard, SRAM codec and cinematic assets. CI checks bank sizes and overlaps, the GBC header and 8 KiB cartridge SRAM configuration.
-- PyBoy exercises controller setup, markets, warps, combat, rescue, imported crew, active endings, SRAM restart, sound and reduced motion. A full replay earns at least 500,000 credits from a fresh 1,000-credit career before retiring and checks its ranking after restart.
+- PyBoy exercises controller setup, markets, warps, combat, rescue, named crew, all endings, SRAM restart, sound and reduced motion. Full replays start with 1,000 credits and reach retirement, defeat and moon victory; the moon replay uses ordinary trading, buys the moon, claims Utopia and checks the permanent profile and rankings across career replacement and cold boots (#73).
 
-## Campaign implementation (v8)
+## Original campaign implementation
 - Original lottery: on Beginner/Easy, a new commander starting at an unreserved world can claim the fixed 1,000-credit prize once. The original checks whether the starting world has a special event; this port also reserves destinations for not-yet-ported quests. No paid wager or market RNG draw.
 - Original moon offers (four placements, 400,000-credit net-worth gate, 500,000-credit purchase), Utopia victory and ranking, three paid skill increases, three police-record erasures, three sealed-cargo offers, Japori antidote delivery (10 bays and two skill increases), and the alien artifact delivery (20,000 credits).
 - Port Report opens local special events and the quest log. Events retain their original availability restrictions and costs. Sparse event locations and quest flags are checksummed with the rest of the game state.
@@ -27,13 +27,13 @@
 - Mantis ships intercept artifact carriers and replace ordinary encounters at conquered Gemulon. Mantis combat and artifact surrender are supported, with no pirate bounty and no ordinary cargo salvage.
 - Space Monster and Dragonfly chains: original one-time offers, Acamar's last-route-tick monster with persistent damage and 5% healing per warp, 15,000-credit reward, Baratas/Melina/Regulas clues, last-tick Dragonfly at Zalkon and Lightning Shield reward. Special bosses use source loadouts and no ordinary bounty. Dedicated original monster, Dragonfly and Scarab silhouettes use six reusable VRAM tiles.
 - Scarab: a reputation-gated offer, corrected collision-free wormhole exit placement, first-click encounter only when arriving through that wormhole, original 400 hull, Pulse/Morgan-only vulnerability, and +50 current-hull reward. Upgrade is honored by combat, repairs, trade-in valuation, gauges and save validation; replacement/rescue removes it without reopening the quest.
-- Local boss and Scarab quest headlines respect offer eligibility. State-derived reports do not yet implement the original historical event log.
+- Local boss and Scarab quest headlines respect offer eligibility; scripted and littering events are stored per port edition.
 - Dr. Fehler: closest unused offer at least 70 parsecs from Daled, ten safe voyages, one-use free Portable Singularity (SELECT on the map, choose any world), forced first space-time rip on failure followed by a decaying chance. Singularity travel retains original preflight requirements but consumes no day, fuel, charges or interest. The reward is consumed only after successful preflight; actual redirected destination receives the correct market quotes. Experiment reports persist through the current visit.
 - Original six very rare encounters after day 10: Marie Celeste (optional per-unit crystal loot, jettison, unbribable customs), Captains Ahab/Conrad/Huie (equipment for permanent skill training, or hostile combat), and both bottles of Captain Marmoset’s skill tonic. Encounter occurrence and captain news persist. Corrected empty-cargo customs trigger and max-skill tonic loop; Rare contacts have new original derelict, captain and bottle art; the two tonic outcomes use identical pixels and palette.
-- Scripted quest and littering headlines persist in the current edition across saves and successful quest acceptance; successful travel clears the history. Restored all 68 original government-specific canned headlines and 51 mastheads from Palm text resources, including the original fallback RNG loop. Remaining encounter tactics and verification are open; Palm seed identity is optional. This is not a full campaign.
+- Scripted quest and littering headlines persist in the current edition across saves and successful quest acceptance; successful travel clears the history. Restored all 68 original government-specific canned headlines and 51 mastheads from Palm text resources, including the original fallback RNG loop. All 68 government headlines and 51 mastheads are restored. The deterministic RNG substitutes for Palm's device RNG; same-seed identity is not required.
 
-## Still missing for full v1
-The rest of the Palm campaign, scripted news and special encounters, and seed parity remain open. The alpha uses seeded xorshift32. Physical ModRetro Chromatic flash-cartridge testing is pending. [Hardware verification checklist](CHROMATIC_TEST.md).
+## Release acceptance
+The original campaign and all endings are implemented. Optional preferences, status/UI acceptance, remaining mechanical audit and the physical ModRetro Chromatic flash-cartridge check are tracked on issue #1. The deterministic implementation uses seeded xorshift32. [Hardware verification checklist](CHROMATIC_TEST.md).
 
 Full-game completion remains tracked by issue #1.
 
@@ -47,8 +47,16 @@ Current saves preserve both active bottle encounter kinds, once-per-career occur
 
 - Post-combat recovery follows Palm `Scoop`: one canister, guaranteed on Beginner/Easy, 1/difficulty on Normal/Hard/Impossible; the first five commodities are each three times as likely as the last five. Ordinary pirate/trader kills only; illegal goods remain possible. The saved offer never rerolls, older pending multi-unit wrecks are honored, and full holds can jettison cargo before accepting.
 
-- Ordinary inspections now follow Palm Encounter.c: both controlled commodities are impounded regardless of local market legality, fines use post-confiscation net worth, rounded up to 50 credits and clamped to 100–10,000; unpaid fines increase debt, and clean inspections add one police-record point. Bribes use the original net-worth/difficulty/government formula and special-passenger multipliers. Hostile police permit surrender except at the psychopath threshold and permit bribes when the government does. Exact initial patrol selection/inspection frequency and repeated attack penalties remain separate tasks.
+- Ordinary inspections now follow Palm Encounter.c: both controlled commodities are impounded regardless of local market legality, fines use post-confiscation net worth, rounded up to 50 credits and clamped to 100–10,000; unpaid fines increase debt, and clean inspections add one police-record point. Bribes use the original net-worth/difficulty/government formula and special-passenger multipliers. Hostile police permit surrender except at the psychopath threshold and permit bribes when the government does. Initial patrol dispositions, once-per-route inspection, pirate/trader dispositions, retreat and surrender and original attack penalties are merged (#68–70, #72).
 
-- Police attack initiation sets the criminal threshold before the attack penalty. Ordinary reactor inspection confiscates it; hostile surrender imposes imprisonment. The broader recurring attack/flee tactics audit remains open.
+- Police attack initiation sets the criminal threshold before the attack penalty. Ordinary reactor inspection confiscates it; hostile surrender imposes imprisonment. Original attack/flee/bribe confirmation prompts are merged (#75).
 
 - Navigator warp confirmation SELECT opens the original average-price table, comparing standard prices or estimated differences against current buy quotes. Unknown resource effects are hidden until visiting the destination; disruptions and random price changes are deliberately excluded. The current save persists a 15-byte visited-world bitmap.
+
+## Additional verified original-rule restorations
+- #74: source-derived opponent mercenary skills, net-worth scaling and trader selection.
+- #75: A-confirm/B-cancel for attacks, flight and bribes, with ROM bank split and mid-combat verification.
+- #76: per-click engineer hull/shield repairs, one-time arrival roll, and Og's exact ten-commodity Lightning Shield reward.
+- #77: depreciated insured hull/equipment value, three-day escape-pod rescue, Flea replacement and 500-credit charge/debt.
+
+The complete release still requires the hardware results documented in CHROMATIC_TEST.md, final software acceptance and a frozen v1 schema. Do not call any earlier preview save compatible.
