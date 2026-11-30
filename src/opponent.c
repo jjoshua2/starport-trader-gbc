@@ -82,13 +82,21 @@ uint16_t st_enc_ship_trials(const STOpponentParams *p) ST_OPP_BANKED {
         if(p->police_record < -70 || p->wild_aboard)tries=5;
         else if(p->police_record < -30)tries=3;
     }
-    tries+=(int32_t)p->difficulty-2;
+    if(p->kind==ST_ENC_PIRATE || p->kind==ST_ENC_POLICE)tries+=(int32_t)p->difficulty-2;
     if(p->kind==ST_ENC_MANTIS)tries=1+p->difficulty;
     if(tries<1)tries=1;
     if(tries>2000)tries=2000;
     return (uint16_t)tries;
 }
 
+/* Skill.c takes the highest skill over the captain and all selected crew. */
+static void merge_crew_skills(STOpponent *out,const uint8_t packed[2]){
+    uint8_t v;
+    v=packed[0]&15u;if(v>out->ship.pilot)out->ship.pilot=v;
+    v=packed[0]>>4;if(v>out->ship.fighter)out->ship.fighter=v;
+    v=packed[1]&15u;if(v>out->trader)out->trader=v;
+    v=packed[1]>>4;if(v>out->ship.engineer)out->ship.engineer=v;
+}
 uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
                                  STEncounterRoll roll,void *rng) ST_OPP_BANKED {
     int32_t gear_tries;
@@ -234,19 +242,27 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
 
     if(p->kind==ST_ENC_MANTIS)out->ship.hull=type_def->hull_strength;
 
-    /* Original assigns 1..10 skill stats to temporary opponent pilot;
-     * further random mercenaries need the persistent original crew table.
-     */
+    /* Original temporary captain has independent uniform 1..10 skills. */
     out->ship.pilot=(uint8_t)(1u+rnd(roll,rng,10));
     out->ship.fighter=(uint8_t)(1u+rnd(roll,rng,10));
     out->trader=(uint8_t)(1u+rnd(roll,rng,10));
     out->ship.engineer=(uint8_t)(1u+rnd(roll,rng,10));
+    if(p->wild_at_kravat && rnd(roll,rng,10u)<p->difficulty+1u)out->ship.engineer=10u;
     if(p->difficulty<=3u){
         count=(uint8_t)(1u+rnd(roll,rng,type_def->crew_quarters));
         if(p->difficulty>=3u && count<type_def->crew_quarters)++count;
     }else count=type_def->crew_quarters;
     out->crew_count=count;
-    for(i=1;i<count;i++) (void)rnd(roll,rng,31);
+    for(i=1;i<count;i++){
+        j=(uint8_t)rnd(roll,rng,31u);
+        if(p->mercenary_skills){
+            if(!j)merge_crew_skills(out,p->commander_skills);
+            else if(j==30u)merge_crew_skills(out,p->zeethibal_skills);
+            else merge_crew_skills(out,p->mercenary_skills[j-1u]);
+        }
+    }
+    /* Skill.c uses the global completed Jarek reward for TraderSkill. */
+    if(p->jarek_bonus)++out->trader;
     /* Gadgets are boosts for the owner of the corresponding skill. */
     if(has_gadget(out,ST_GADGET_TARGETING))out->ship.fighter+=ST_GADGET_SKILL_BONUS;
     if(has_gadget(out,ST_GADGET_NAVIGATING))out->ship.pilot+=ST_GADGET_SKILL_BONUS;

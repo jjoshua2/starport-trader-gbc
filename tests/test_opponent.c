@@ -24,6 +24,8 @@ static void test_police_tiers(void){
     p.police_record=0;p.wild_aboard=1u;
     assert(st_enc_ship_trials(&p)==3u);
     p.difficulty=2u;assert(st_enc_ship_trials(&p)==5u);
+    p.kind=ST_ENC_TRADER;
+    for(p.difficulty=0;p.difficulty<5u;p.difficulty++)assert(st_enc_ship_trials(&p)==1u);
 }
 static void test_catalog_weights(void){
     uint8_t category,die,i,limit,counts[ST_SHIPS],expected;
@@ -46,6 +48,42 @@ static void test_catalog_weights(void){
     }
     assert(st_enc_catalog_roll(255u,0u)==255u);
 }
+static uint8_t gadget(const STOpponent *o,uint8_t id){
+    uint8_t i;
+    for(i=0u;i<ST_SLOTS;i++)if(o->gadget[i]==id)return 1u;
+    return 0u;
+}
+static void test_roster_skills(void){
+    STOpponent a,b;
+    STOpponentParams p={0};
+    uint8_t packed[29][2],d;
+    uint16_t seed,crewed=0u;
+    memset(packed,0xaa,sizeof(packed));
+    p.kind=ST_ENC_PIRATE;p.politics=0u;p.player_worth=500000u;
+    p.commander_skills[0]=p.commander_skills[1]=0xaau;
+    p.zeethibal_skills[0]=p.zeethibal_skills[1]=0xaau;
+    for(d=0u;d<5u;d++)for(seed=1u;seed<=50u;seed++){
+        Rng x={123457u*seed,0u},y=x;
+        uint8_t delta=d<=1u?11u:(d==4u?9u:10u);
+        p.difficulty=d;p.mercenary_skills=0;p.jarek_bonus=0u;
+        assert(st_enc_generate_opponent(&a,&p,roll,&x));
+        p.mercenary_skills=packed;p.jarek_bonus=1u;
+        assert(st_enc_generate_opponent(&b,&p,roll,&y));
+        assert(x.state==y.state && x.rolls==y.rolls);
+        assert(a.crew_count==b.crew_count);
+        if(b.crew_count>1u){
+            ++crewed;
+            assert(b.ship.pilot==delta+3u*gadget(&b,ST_GADGET_NAVIGATING)+2u*gadget(&b,ST_GADGET_CLOAKING));
+            assert(b.ship.fighter==delta+3u*gadget(&b,ST_GADGET_TARGETING));
+            assert(b.ship.engineer==delta+3u*gadget(&b,ST_GADGET_AUTO_REPAIR));
+            assert(b.trader==delta+1u);
+            assert(st_enc_opponent_bounty(&b)>=st_enc_opponent_bounty(&a));
+        }else{
+            assert(a.ship.pilot==b.ship.pilot && a.ship.fighter==b.ship.fighter && a.ship.engineer==b.ship.engineer);
+        }
+    }
+    assert(crewed>0u);
+}
 int main(void){
     uint8_t politics,difficulty,kind,i,j;
     uint32_t cases=0;
@@ -54,6 +92,7 @@ int main(void){
     STOpponentParams p;
     test_police_tiers();
     test_catalog_weights();
+    test_roster_skills();
     memset(&p,0,sizeof(p));
     assert(!st_enc_generate_opponent(&x,&p,roll,&r));
     p.kind=ST_ENC_PIRATE;p.politics=0;

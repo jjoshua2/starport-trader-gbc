@@ -25,7 +25,7 @@ void st_game_repair_tick(STGame *g,uint8_t engineer_roll) ST_GAME_BANKED {
         int8_t id=g->shield[i];
         if(id<0 || (uint8_t)id>=ST_SHIELDS)break;
         power=st_shields[id].power;
-        missing=g->shield_strength[i]<power?power-g->shield_strength[i]:0u;
+        missing=g->shield_strength[i]<power?(uint16_t)(power-g->shield_strength[i]):0u;
         repair=amount<missing?amount:missing;
         g->shield_strength[i]+=repair;
         amount-=repair;

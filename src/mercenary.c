@@ -39,6 +39,12 @@ void st_mercenary_init(STGame *g) ST_GAME_BANKED {
             g->mercenaries.skills[i][j]=(uint8_t)(a|(b<<4));
         }
     }
+    /* Palm generates Zeethibal's initial skills even before he can be hired.
+     * Enemy crews can draw that roster entry; the Wild reward replaces it. */
+    for(j=0;j<2u;j++){
+        a=random_skill(&seed);b=random_skill(&seed);
+        g->mercenaries.skills[ST_MERCENARIES][j]=(uint8_t)(a|(b<<4));
+    }
 }
 uint8_t st_mercenary_skill(const STGame *g,uint8_t id,uint8_t skill) ST_GAME_BANKED {
     uint8_t packed;
@@ -59,6 +65,11 @@ uint8_t st_mercenary_valid(const STGame *g) ST_GAME_BANKED {
             packed=g->mercenaries.skills[i][k];a=(uint8_t)(packed&15u);b=(uint8_t)(packed>>4);
             if(!a || a>10u || !b || b>10u)return 0u;
         }
+    }
+    for(k=0;k<2u;k++){
+        packed=g->mercenaries.skills[ST_MERCENARIES][k];
+        a=(uint8_t)(packed&15u);b=(uint8_t)(packed>>4);
+        if(!a || a>10u || !b || b>10u)return 0u;
     }
     a=g->mercenaries.aboard[0];b=g->mercenaries.aboard[1];
     i=g->wild.status==2u ? ST_MERC_ZEETHIBAL : ST_MERCENARIES;
