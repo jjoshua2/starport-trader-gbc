@@ -456,6 +456,14 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         if(!found)return 1;
     } else if (!strcmp(type, "--quick-service")) {
         game.credits=25u;game.fuel=9u;game.hull=80u;
+    } else if (!strcmp(type, "--market-local-event")) {
+        /* UI-only fixture: current, visible crop failure and two valid
+         * quotes; very cheap unaffected Water and expensive Food. */
+        game.galaxy.systems[game.current].market.status=ST_STATUS_CROP_FAILURE;
+        game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=20u;
+        game.galaxy.systems[game.current].stock[ST_GOOD_FOOD]=3u;
+        game.buy_price[ST_GOOD_WATER]=2u;game.sell_price[ST_GOOD_WATER]=1u;
+        game.buy_price[ST_GOOD_FOOD]=301u;game.sell_price[ST_GOOD_FOOD]=300u;
     } else if (!strcmp(type, "--sale-preview")) {
         game.credits=1000u;
         game.cargo[ST_GOOD_WATER]=7u;game.cost_basis[ST_GOOD_WATER]=103u;

@@ -205,6 +205,27 @@ static void test_market_status(void){
     game.credits=st_game_next_service_cost(&game)+9u;
     assert(st_trade_screen_status(&game,good,0u)==ST_MARKET_NO_FUNDS);
 }
+static void test_local_event_markers(void){
+    static const uint16_t expected[]={0u,(1u<<ST_GOOD_ORE)|(1u<<ST_GOOD_BLASTERS),
+        1u<<ST_GOOD_MEDICINE,1u<<ST_GOOD_WATER,(1u<<ST_GOOD_GAMES)|(1u<<ST_GOOD_CRYSTALS),
+        1u<<ST_GOOD_FURS,1u<<ST_GOOD_FOOD,(1u<<ST_GOOD_MACHINES)|(1u<<ST_GOOD_ROBOTS)};
+    uint8_t event,good,tab;
+    assert(st_game_new(&game,384109UL,2u));
+    for(event=0u;event<8u;event++){
+        game.galaxy.systems[game.current].market.status=event;
+        for(good=0u;good<ST_GOODS;good++){
+            game.buy_price[good]=1u;game.sell_price[good]=65535u;
+            clean=game;
+            for(tab=0u;tab<2u;tab++)
+                assert(st_trade_local_event(&game,good,tab)==
+                    ((expected[event]&(1u<<good))?event:0u));
+            assert(!memcmp(&game,&clean,sizeof(game)));
+            game.buy_price[good]=game.sell_price[good]=0u;
+            assert(!st_trade_local_event(&game,good,0u) && !st_trade_local_event(&game,good,1u));
+        }
+    }
+    assert(!st_trade_local_event(&game,ST_GOODS,0u));
+}
 static void test_sale_preview(void){
     uint32_t basis,proceeds;
     uint16_t n;
@@ -433,6 +454,7 @@ int main(void){
     test_market_status();
     test_service_quote();
     test_sale_preview();
+    test_local_event_markers();
     test_market_debt_limit();
     test_port_disposal();
     test_flight_preferences();
