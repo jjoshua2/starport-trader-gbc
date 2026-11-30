@@ -5,36 +5,76 @@
 #include "sram_gb.h"
 #include "save_codec.h"
 #define ST_SRAM_BASE ((volatile uint8_t *)0xA000u)
+/* Bank 3 is deliberately untouched; banks 0..2 are independent careers. */
+static uint8_t selected_slot;
+uint8_t st_sram_select_slot(uint8_t slot){
+    if(slot>=ST_SAVE_CAREERS)return 0u;
+    selected_slot=slot;
+    return 1u;
+}
+uint8_t st_sram_selected_slot(void){return selected_slot;}
+uint8_t st_sram_slot_summary(uint8_t slot,char name[ST_SCORE_MAX_NAME+1u],uint16_t *days){
+    uint8_t status;
+    if(slot>=ST_SAVE_CAREERS){name[0]=0;*days=0;return ST_SAVE_EMPTY;}
+    ENABLE_RAM; SWITCH_RAM(slot);
+    status=st_save_summary_slots(ST_SRAM_BASE,name,days);
+    SWITCH_RAM(selected_slot); DISABLE_RAM;
+    return status;
+}
+/* Union of each career's top three is sufficient for the overall top three.
+ * Never write the aggregate back into a career: doing so duplicates entries
+ * and destroys profile isolation. All results commit with their own career. */
+void st_sram_load_all_scores(STHighScores *scores){
+    STHighScores local;
+    uint8_t slot,i;
+    st_scores_clear(scores);
+    ENABLE_RAM;
+    for(slot=0;slot<ST_SAVE_CAREERS;slot++){
+        SWITCH_RAM(slot);
+        if(st_save_load_scores_slots(&local,ST_SRAM_BASE)){
+            for(i=0;i<ST_SCORE_HIGHSCORES;i++)
+                (void)st_scores_insert(scores,&local.entries[i]);
+        }
+    }
+    SWITCH_RAM(selected_slot); DISABLE_RAM;
+}
+uint8_t st_sram_load_legacy_entry(STLegacyEntry *entry,uint8_t position){
+    uint8_t success;
+    ENABLE_RAM; SWITCH_RAM(selected_slot);
+    success=st_save_load_legacy_entry(entry,ST_SRAM_BASE,position);
+    DISABLE_RAM;
+    return success;
+}
 uint8_t st_sram_load(STGame *g){
     uint8_t success;
-    ENABLE_RAM; SWITCH_RAM(0);
+    ENABLE_RAM; SWITCH_RAM(selected_slot);
     success=st_save_load_slots(g,ST_SRAM_BASE);
     DISABLE_RAM;
     return success;
 }
 uint8_t st_sram_save_status(void){
     uint8_t valid;
-    ENABLE_RAM;SWITCH_RAM(0);
+    ENABLE_RAM;SWITCH_RAM(selected_slot);
     valid=st_save_status_slots(ST_SRAM_BASE);
     DISABLE_RAM;
     return valid;
 }
 uint8_t st_sram_load_scores(STHighScores *scores){
     uint8_t success;
-    ENABLE_RAM; SWITCH_RAM(0);
+    ENABLE_RAM; SWITCH_RAM(selected_slot);
     success=st_save_load_scores_slots(scores,ST_SRAM_BASE);
     DISABLE_RAM;
     return success;
 }
 uint8_t st_sram_load_progress(STProfileProgress *progress){
     uint8_t success;
-    ENABLE_RAM; SWITCH_RAM(0);
+    ENABLE_RAM; SWITCH_RAM(selected_slot);
     success=st_save_load_progress_slots(progress,ST_SRAM_BASE);
     DISABLE_RAM;
     return success;
 }
 void st_sram_save_profile(const STGame *g,const STHighScores *scores){
-    ENABLE_RAM;SWITCH_RAM(0);
+    ENABLE_RAM;SWITCH_RAM(selected_slot);
     st_save_store_profile_slots(ST_SRAM_BASE,g,scores);
     DISABLE_RAM;
 }

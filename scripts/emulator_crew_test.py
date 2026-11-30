@@ -96,7 +96,7 @@ def verify_named_crew(build_rom, planner, out):
         rom = Path(temp) / "named-crew.gbc"
         shutil.copyfile(build_rom, rom)
         ram = subprocess.check_output([str(planner.resolve()), "--named-crew"])
-        assert len(ram) == 8192
+        assert len(ram) == 32768
         rom.with_suffix(".gbc.ram").write_bytes(ram)
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
@@ -162,7 +162,7 @@ def main(build_rom, planner):
 
         ram_file = rom.with_suffix(".gbc.ram")
         saved_contract = subprocess.check_output([str(planner.resolve()), "--preview-crew"])
-        assert len(saved_contract) == 8192
+        assert len(saved_contract) == 32768
         ram_file.write_bytes(saved_contract)
         emulator = boot(rom)
         press(emulator, "a", settle=900)

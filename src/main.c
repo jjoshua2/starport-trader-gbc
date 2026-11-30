@@ -34,7 +34,7 @@
 #include "mercenary_ui.h"
 
 enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP, PAGE_ENCOUNTER, PAGE_ENDING, PAGE_BANK, PAGE_CAREER, PAGE_RETIRE, PAGE_RANKINGS, PAGE_RESTART, PAGE_COVERAGE };
-enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QUEST_LOG, PAGE_NEWS, PAGE_ROSTER, PAGE_AVERAGE, PAGE_FLIGHT_OPTIONS, PAGE_NAME, PAGE_STATS };
+enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QUEST_LOG, PAGE_NEWS, PAGE_ROSTER, PAGE_AVERAGE, PAGE_FLIGHT_OPTIONS, PAGE_NAME, PAGE_STATS, PAGE_SLOT_SELECT };
 static STGame game;
 static STHighScores scores;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1,last_keys=0;
@@ -50,6 +50,7 @@ static uint8_t setup_points_remaining(void){
     return (uint8_t)(20u-sum);
 }
 static uint8_t saved_game_status=ST_SAVE_EMPTY;
+static uint8_t slot_cursor;
 static uint8_t restart_origin;
 static uint8_t arrival_frames;
 static uint16_t drawn_encounter_round;
@@ -180,7 +181,7 @@ static void apply_palette(void) {
 static void draw(void){
     uint8_t i;
     if(arrival_frames || page==PAGE_TITLE || page==PAGE_SETUP || page==PAGE_ENDING ||
-       page==PAGE_FLIGHT_HELP || page==PAGE_RANKINGS || page==PAGE_RESTART)
+       page==PAGE_FLIGHT_HELP || page==PAGE_RANKINGS || page==PAGE_RESTART || page==PAGE_SLOT_SELECT)
         st_audio_set_scene(ST_MUSIC_NONE);
     else st_audio_set_scene(page==PAGE_ENCOUNTER ? ST_MUSIC_ENCOUNTER : ST_MUSIC_DOCK);
     st_cinematic_clear();
@@ -203,18 +204,19 @@ static void draw(void){
         gotoxy(1,14);printf("SELECT: COMMANDER");
         gotoxy(1,15);printf("DOWN: RANKINGS");
         gotoxy(1,16);printf("B: SOUND %s",st_audio_enabled() ? "ON" : "OFF");
-        gotoxy(1,17);printf("RIGHT: HELP");
+        gotoxy(1,17);printf("UP:SLOTS %u R:HELP",(unsigned)(st_sram_selected_slot()+1u));
         st_cinematic_title();
         return;
     }
     if(page==PAGE_FLIGHT_HELP){st_draw_flight_help();return;}
     if(page==PAGE_SETUP){st_draw_setup(setup_skills,setup_difficulty,setup_selection,setup_points_remaining(),setup_name);return;}
     if(page==PAGE_NAME){st_draw_name_editor();return;}
-    if(page==PAGE_RANKINGS){st_draw_rankings(&scores);return;}
+    if(page==PAGE_SLOT_SELECT){st_draw_save_slots(slot_cursor);return;}
+    if(page==PAGE_RANKINGS){st_sram_load_all_scores(&scores);st_draw_rankings(&scores);return;}
     if(page==PAGE_RESTART){
         gotoxy(0,2);printf("START A NEW CAREER");
         gotoxy(0,6);printf("Replace the saved");
-        gotoxy(0,7);printf("career?");
+        gotoxy(0,7);printf("career in slot %u?",(unsigned)(st_sram_selected_slot()+1u));
         gotoxy(0,10);printf("Rankings are kept.");
         gotoxy(0,15);printf("A: START NEW CAREER");
         gotoxy(0,17);printf("B: CANCEL");
@@ -298,8 +300,8 @@ static void draw(void){
            gotoxy(0,(uint8_t)(7+i*2));
            printf("%c %s",i==menu_item?'>':' ',menu_names[i]);
         }
-        gotoxy(0,16);printf("A: OPEN SEL: REPORT");
-        gotoxy(0,17);printf("START: SAVE");
+        gotoxy(0,16);printf("A: OPEN B:TITLE");
+        gotoxy(0,17);printf("START:SAVE SEL:INFO");
     }else if(page==PAGE_MARKET){
         uint16_t price=tab_sell ? game.sell_price[good] : game.buy_price[good];
         gotoxy(0,2);printf("%s  Cr:",tab_sell?"SELL":"BUY");print_credits(game.credits);
@@ -457,6 +459,7 @@ static void press(uint8_t key){
     if(page==PAGE_TITLE){
         if(key & J_START)request_new();
         else if(key & J_SELECT){page=PAGE_SETUP;draw();}
+        else if(key & J_UP){slot_cursor=st_sram_selected_slot();page=PAGE_SLOT_SELECT;draw();}
         else if(key & J_DOWN){page=PAGE_RANKINGS;draw();}
         else if(key & J_RIGHT){page=PAGE_FLIGHT_HELP;draw();}
         else if((key & J_A) && st_sram_load(&game)){
@@ -473,6 +476,24 @@ static void press(uint8_t key){
             draw();
         }
         return;
+    }
+    if(page==PAGE_SLOT_SELECT){
+        if(key & J_B){page=PAGE_TITLE;draw();return;}
+        if(key & J_UP)slot_cursor=slot_cursor?slot_cursor-1u:ST_SAVE_CAREERS-1u;
+        else if(key & J_DOWN)slot_cursor=(uint8_t)((slot_cursor+1u)%ST_SAVE_CAREERS);
+        else if(key & J_A){
+            if(slot_cursor!=st_sram_selected_slot()){
+                (void)st_sram_select_slot(slot_cursor);
+                saved_game_status=st_sram_save_status();
+                st_sram_load_scores(&scores);
+                /* Do not inherit another player's unsaved commander setup. */
+                setup_selection=0u;setup_difficulty=2u;
+                memset(setup_skills,5,sizeof(setup_skills));
+                strcpy(setup_name,"COMMANDER");
+            }
+            page=PAGE_TITLE;
+        }
+        draw();return;
     }
     if(page==PAGE_FLIGHT_HELP){
         if(key & J_B){page=PAGE_TITLE;draw();}
@@ -513,6 +534,7 @@ static void press(uint8_t key){
             return;
         }
         if(key & (J_A|J_B|J_START)){
+            if(page==PAGE_RANKINGS)st_sram_load_scores(&scores);
             page=page==PAGE_ENDING && (key & J_A) ? PAGE_RANKINGS : PAGE_TITLE;
             draw();
         }
@@ -594,6 +616,10 @@ static void press(uint8_t key){
         page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;dumping=0u;draw();return;
     }
     if(page==PAGE_HUB){
+        if(key & J_B){
+            st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
+            page=PAGE_TITLE;draw();return;
+        }
         if(key & (J_UP|J_DOWN|J_A))enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         if(key & J_UP)menu_item=menu_item?menu_item-1:HUB_ITEMS-1u;
         if(key & J_DOWN)menu_item=(uint8_t)((menu_item+1u)%HUB_ITEMS);

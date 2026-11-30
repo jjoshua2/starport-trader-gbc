@@ -1,6 +1,7 @@
 #ifndef ST_CAREER_UI_H
 #define ST_CAREER_UI_H
 #include "career.h"
+void st_draw_save_slots(uint8_t selected) __banked;
 void st_draw_rankings(const STHighScores *scores) __banked;
 void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selection,uint8_t remaining,const char *name) __banked;
 void st_draw_career(const STGame *game,uint8_t retire) __banked;

@@ -83,6 +83,17 @@ uint8_t st_save_status_slots(const volatile uint8_t *ram) ST_SAVE_BANKED {
     offset=(uint16_t)(index*ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES+offsetof(STGame,game_over));
     return ram[offset] ? ST_SAVE_RESULT : ST_SAVE_ACTIVE;
 }
+uint8_t st_save_summary_slots(const volatile uint8_t *ram,char name[ST_SCORE_MAX_NAME+1u],uint16_t *days) ST_SAVE_BANKED {
+    uint8_t index=newest_slot(ram,0),i;
+    uint16_t offset;
+    name[0]=0;*days=0;
+    if(index==ST_SAVE_NO_SLOT)return ST_SAVE_EMPTY;
+    offset=(uint16_t)ST_SAVE_FIELD_OFFSET(index,commander_name);
+    for(i=0;i<ST_SCORE_MAX_NAME && ram[offset+i];i++)name[i]=(char)ram[offset+i];
+    name[i]=0;
+    *days=read16(ram,(uint16_t)ST_SAVE_FIELD_OFFSET(index,days));
+    return ram[ST_SAVE_FIELD_OFFSET(index,game_over)] ? ST_SAVE_RESULT : ST_SAVE_ACTIVE;
+}
 uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED {
     uint8_t index=newest_slot(ram,0),tanks;
     uint16_t i;

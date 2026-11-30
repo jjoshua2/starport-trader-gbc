@@ -23,7 +23,7 @@ def fixture(build_rom, planner, directory, name):
     rom = Path(directory) / (name + ".gbc")
     shutil.copyfile(build_rom, rom)
     saved = subprocess.check_output([Path(planner).resolve(), "--campaign-" + name])
-    assert len(saved) == 8192
+    assert len(saved) == 32768
     rom.with_suffix(".gbc.ram").write_bytes(saved)
     return rom
 
@@ -404,7 +404,7 @@ def check_tonic(build_rom, planner, out):
             emulator = boot(rom)
             press(emulator, "a", settle=1200)
             rows = screen_lines(emulator)
-            assert "Credits: 1000" in rows and "START: SAVE" in rows, rows
+            assert "Credits: 1000" in rows and "START:SAVE SEL:INFO" in rows, rows
             emulator.stop()
     print("PASS: indistinguishable tonics, drink controls, and cold resume after a hard-mode skill loss")
 
@@ -445,7 +445,7 @@ def main(build_rom, planner):
         shutil.copyfile(build_rom, rom)
         ram = rom.with_suffix(".gbc.ram")
         saved = subprocess.check_output([Path(planner).resolve(), "--campaign-moon"])
-        assert len(saved) == 8192
+        assert len(saved) == 32768
         ram.write_bytes(saved)
 
         emulator = boot(rom)
@@ -486,7 +486,7 @@ def main(build_rom, planner):
         for _ in range(200):
             rows = screen_lines(emulator)
             assert rows[1] == "Utopia", rows
-            if "START: SAVE" in rows:
+            if "START:SAVE SEL:INFO" in rows:
                 break
             assert rows[3] == "SPACE ENCOUNTER", rows
             hostile = rows[4] == "PIRATE SHIP" or any(
