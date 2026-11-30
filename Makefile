@@ -219,6 +219,9 @@ test-quest-distance-latency: $(ROM)
 test-rng-register-latency: $(ROM)
 	$(MAKE) ROM=build/starport-trader-reference-rng.gbc GBC_CPPFLAGS=-DST_RNG_C_REFERENCE
 	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-reference-rng.gbc --baseline-fast
+test-stock-kernel-parity: $(ROM)
+	$(MAKE) ROM=build/starport-trader-reference-stock.gbc GBC_CPPFLAGS=-DST_STOCK_KERNEL_REFERENCE
+	$(PYTHON) scripts/emulator_startup_parity.py $(ROM) build/starport-trader-reference-stock.gbc 32
 test-quest-hash-parity: $(ROM)
 	$(MAKE) ROM=build/starport-trader-reference-quest-hash.gbc GBC_CPPFLAGS=-DST_COORD_HASH_REFERENCE
 	$(PYTHON) scripts/emulator_startup_parity.py $(ROM) build/starport-trader-reference-quest-hash.gbc

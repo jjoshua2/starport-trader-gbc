@@ -401,9 +401,20 @@ static void init_stock(STGalaxy *g, STSystem *s, uint8_t difficulty,uint8_t gene
 #if defined(__SDCC) && !defined(ST_RNG_LEGACY) && !defined(ST_RNG_C_REFERENCE) && !defined(ST_STARTUP_REFERENCE)
     uint8_t *rng=(uint8_t *)&g->rng_state;
 #endif
+#ifndef ST_STOCK_KERNEL_REFERENCE
+    const STGood *item=st_goods;
+    const STPolitics *policy=&st_politics[s->market.politics];
+    uint16_t *stock=s->stock;
+    for(good=0;good<ST_GOODS;good++,item++,stock++){
+        if(s->market.tech<item->tech_production ||
+           (good==ST_GOOD_CRYSTALS && !policy->crystals_ok) ||
+           (good==ST_GOOD_BLASTERS && !policy->blasters_ok)){
+            *stock=0u;
+#else
     for(good=0;good<ST_GOODS;good++){
         if(!allowed(&s->market,good)){
             s->stock[good]=0;
+#endif
         }else{
             /* Fix Palm's commodity-index/system-index mix-up: restock
              * using this world's size, not an unrelated planet's size. */
@@ -424,9 +435,21 @@ static void init_stock(STGalaxy *g, STSystem *s, uint8_t difficulty,uint8_t gene
             }
 #endif
             uint8_t quantity=(uint8_t)GENERATION_ROLL(rng,g,5);
+#ifndef ST_STOCK_KERNEL_REFERENCE
+            /* The generated world is known valid. Live restocks still
+             * use the checked API, preserving its defensive behavior. */
+            if(generating){
+                *stock=st_stock_for_allowed(item,&s->market,difficulty,s->market.size,
+                    quantity,(int8_t)((int16_t)drift_minus-drift_plus),
+                    good==ST_GOOD_CRYSTALS || good==ST_GOOD_ROBOTS);
+            }else
+                *stock=(uint16_t)st_initial_stock(good,s->market,difficulty,s->market.size,
+                    quantity,drift_plus,drift_minus);
+#else
             s->stock[good]=(uint16_t)st_initial_stock(
               good,s->market,difficulty,s->market.size,
               quantity,drift_plus,drift_minus);
+#endif
         }
     }
 }
@@ -731,7 +754,12 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
     uint32_t tries=0;
 #else
     uint16_t tries=0;
-    uint8_t epochs=0u,next_progress=10u;
+    uint8_t epochs=0u,next_progress=
+#ifdef ST_STOCK_KERNEL_REFERENCE
+        10u;
+#else
+        30u;
+#endif
 #endif
     STPlacementGrid grid;
     STSystem *w=g->systems;
@@ -803,11 +831,20 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
 #endif
         ++index;++w;
 #ifdef ST_HEADROOM_REFERENCE
+#ifdef ST_STOCK_KERNEL_REFERENCE
         if((index % 10u)==0u)galaxy_progress(index,tries);
+#else
+        if(index==30u || index==60u || index==90u || index==120u)
+            galaxy_progress(index,tries);
+#endif
 #else
         if(index==next_progress){
             galaxy_progress(index,tries);
+#ifdef ST_STOCK_KERNEL_REFERENCE
             next_progress+=10u;
+#else
+            next_progress+=30u;
+#endif
         }
 #endif
     }

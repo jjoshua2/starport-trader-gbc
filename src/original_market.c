@@ -82,15 +82,51 @@ int32_t st_sell_price(int32_t price, uint8_t criminal_below_dubious) {
     if(price <= 0) return 0;
     return criminal_below_dubious ? price * 90 / 100 : price;
 }
+/* Generated stocks have already passed the world/commodity eligibility
+ * check. All intermediates before drift fit in a byte (base <=65, rare
+ * adjustment <=66, resource bonus <=88); signed result fits in int16.
+ * Use a padded 16-entry row for each size to avoid software multiply.
+ */
+#ifndef ST_STOCK_KERNEL_REFERENCE
+static const uint8_t stock_base[80]={
+    0u,1u,2u,3u,4u,5u,6u,7u,8u,9u,10u,11u,12u,13u,14u,15u,
+    0u,2u,4u,6u,8u,10u,12u,14u,16u,18u,20u,22u,24u,26u,28u,30u,
+    0u,3u,6u,9u,12u,15u,18u,21u,24u,27u,30u,33u,36u,39u,42u,45u,
+    0u,4u,8u,12u,16u,20u,24u,28u,32u,36u,40u,44u,48u,52u,56u,60u,
+    0u,5u,10u,15u,20u,25u,30u,35u,40u,45u,50u,55u,60u,65u,70u,75u,
+};
+uint8_t st_stock_for_allowed(const STGood *g,const STWorldMarket *w,
+                             uint8_t difficulty,uint8_t size,uint8_t roll,
+                             int8_t drift,uint8_t rare){
+    uint8_t diff=g->tech_top_production>=w->tech?
+        g->tech_top_production-w->tech:w->tech-g->tech_top_production;
+    uint8_t qty=stock_base[(uint8_t)((size<<4)+(9u+roll-diff))];
+    int16_t result;
+    if(rare){
+        uint8_t den=6u-difficulty;
+        /* floor(q*(den-1)/den)+1 = q-ceil(q/den)+1 */
+        qty=(uint8_t)(qty-(qty+den-1u)/den+1u);
+    }
+    if(w->resource==(uint8_t)g->cheap_resource)qty=(uint8_t)(qty+qty/3u);
+    if(w->resource==(uint8_t)g->expensive_resource)qty=(uint8_t)((qty*3u)>>2);
+    if(w->status==(uint8_t)g->double_price_status && g->double_price_status>=0)
+        qty/=5u;
+    result=(int16_t)qty+drift;
+    return result<0?0u:(uint8_t)result;
+}
+#endif
+
 int16_t st_initial_stock(uint8_t good, STWorldMarket w, uint8_t difficulty,
                          uint8_t world_size,
                          uint8_t random0_to_4, uint8_t random1_to_9,
                          uint8_t random2_to_9) {
     const STGood *g;
     const STPolitics *p;
+#ifdef ST_STOCK_KERNEL_REFERENCE
     uint16_t qty;
     uint8_t diff;
     int16_t result;
+#endif
     if(good >= ST_GOODS || w.politics >= ST_POLITICS ||
        w.tech >= ST_TECH_LEVELS || w.resource >= 13 ||
        difficulty >= ST_DIFFICULTIES || world_size >= 5 ||
@@ -100,6 +136,11 @@ int16_t st_initial_stock(uint8_t good, STWorldMarket w, uint8_t difficulty,
     if((good == ST_GOOD_CRYSTALS && !p->crystals_ok) ||
        (good == ST_GOOD_BLASTERS && !p->blasters_ok) || w.tech < g->tech_production)
         return 0;
+#ifndef ST_STOCK_KERNEL_REFERENCE
+    return st_stock_for_allowed(g,&w,difficulty,world_size,random0_to_4,
+        (int8_t)((int16_t)random2_to_9-random1_to_9),
+        good==ST_GOOD_CRYSTALS || good==ST_GOOD_ROBOTS);
+#else
     /* With valid tech 0..7 and original top-production table, diff<=7.
      * Base stock is 2..65, and every intermediate (including the rare
      * numerator <=325) fits in 16 bits. Avoid software 32-bit arithmetic
@@ -117,4 +158,5 @@ int16_t st_initial_stock(uint8_t good, STWorldMarket w, uint8_t difficulty,
         qty /= 5u;
     result = (int16_t)qty - random1_to_9 + random2_to_9;
     return result<0 ? 0 : result;
+#endif
 }
