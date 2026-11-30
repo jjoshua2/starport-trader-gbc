@@ -450,7 +450,7 @@ def check_quest_pagination(build_rom, planner, out):
         from math import isqrt
         snapshot=bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])
         coordinates={}
-        for item in subprocess.check_output([planner.resolve(),"--quest-coordinates"],input=snapshot).decode().splitlines():
+        for item in subprocess.check_output([str(Path(planner).resolve()),"--quest-coordinates"],input=snapshot).decode().splitlines():
             name,x,y=item.split()
             coordinates[name]=(int(x),int(y))
         def check_distance(rows,label,target):
