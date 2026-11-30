@@ -33,6 +33,17 @@
 #define ST_PREF_SPEED_FAST (1u<<11)
 #define ST_PREF_SPEED_SLOW (2u<<11)
 #define ST_PREF_MASK 0x1fffu
+/* Zero-initialized Balanced safety: 35% hull, both observed-event stops.
+ * Stored independently of the speed preference and NG+ extension. */
+#define ST_COMBAT_HULL_MASK 3u
+#define ST_COMBAT_HULL_35 0u
+#define ST_COMBAT_HULL_15 1u
+#define ST_COMBAT_HULL_25 2u
+#define ST_COMBAT_HULL_50 3u
+#define ST_COMBAT_NO_SHIELD_STOP 4u
+#define ST_COMBAT_NO_HEAVY_STOP 8u
+#define ST_COMBAT_OPTIONS_MASK 15u
+enum { ST_AUTO_PAUSE_NONE,ST_AUTO_PAUSE_HULL,ST_AUTO_PAUSE_SHIELD,ST_AUTO_PAUSE_HEAVY };
 #define ST_PREF_DEFAULT (ST_PREF_IGNORE_POLICE|ST_PREF_LOAN_REMIND)
 #define ST_MAX_CREDITS 99999999UL
 #define ST_TRADE_OK 0
@@ -130,6 +141,7 @@ typedef struct {
     uint8_t career_extension[16];
     uint16_t preferences; /* User-selected flight options. */
     uint8_t leave_empty; /* Palm LeaveEmpty: ordinary market buys only. */
+    uint8_t combat_options; /* Independent observable safety preferences. */
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u
@@ -150,6 +162,10 @@ uint8_t st_game_encounter_needs_confirmation(const STGame *g,uint8_t action) ST_
 uint8_t st_game_encounter_back_action(const uint8_t actions[4],uint8_t count) ST_ENC_GAME_BANKED;
 /* UI continuation only: no mutation, RNG draw, or new encounter decision. */
 uint8_t st_game_encounter_can_repeat(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
+uint8_t st_game_auto_hull_percent(const STGame *g) ST_ENC_GAME_BANKED;
+uint16_t st_game_shield_total(const STGame *g,uint8_t capacity) ST_ENC_GAME_BANKED;
+uint8_t st_game_auto_pause(const STGame *g,uint16_t before_hull,uint16_t before_shields) ST_ENC_GAME_BANKED;
+void st_game_combat_preset(STGame *g,uint8_t preset) ST_ENC_GAME_BANKED;
 #define ST_AUTO_FAST_FRAMES 14u
 uint8_t st_game_auto_period(const STGame *g) ST_ENC_GAME_BANKED;
 void st_game_cycle_auto_speed(STGame *g,uint8_t forward) ST_ENC_GAME_BANKED;

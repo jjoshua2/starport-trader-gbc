@@ -48,7 +48,9 @@ def check(p, out):
     press(p, "down", settle=1200)
     rows = screen_lines(p)
     assert "CAREER RANKINGS" in rows and NAME in rows, rows
-    assert any(re.fullmatch(r"Day 65535 +NORMAL", row) for row in rows), rows
+    assert rows[2:7]==["1. RETIRED",NAME,rows[4],"Worth: 99999999","Day 65535 NORMAL"],rows
+    assert rows[4].startswith("Score: "),rows
+    assert rows[10]=="Worth: 99999999" and rows[15]=="Worth: 99999999",rows
     press(p, "b")
     press(p, "up", settle=1200)
     rows = screen_lines(p)
@@ -207,7 +209,10 @@ def check_market_restrictions(p):
 def check_impossible_width(p):
     press(p, "down")
     rows=screen_lines(p)
-    assert rows[6]=="Day 65535 IMPOSSIBLE" and rows[7]==NAME, rows
+    assert rows[6]=="Day 65535 IMPOSSIBLE" and rows[3]==NAME, rows
+    assert rows[5]=="Worth: 10000",rows
+    assert rows[7]=="2. SHIP LOST" and rows[8]=="DEBTOR",rows
+    assert rows[10]=="Worth: -99999999" and rows[11]=="Day 65535 IMPOSSIBLE",rows
     press(p,"b")
     press(p,"a",settle=1200)
     open_hub_option(p,"CAREER")

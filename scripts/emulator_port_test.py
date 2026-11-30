@@ -15,15 +15,17 @@ def check_port_report(emulator):
     report = screen_lines(emulator)
     assert report[:2] == hub[:2] and "PORT REPORT" in report, report
     assert report[4] and report[5] in {f"Size: {size}" for size in ("Tiny", "Small", "Medium", "Large", "Huge")}, report
-    assert report[6] in {f"Tech level: {level}/7" for level in range(8)}, report
+    tech=("Pre-agri.","Agricultural","Medieval","Renaissance","Early ind.","Industrial","Post-ind.","Hi-tech")
+    activity=("Absent","Minimal","Few","Some","Moderate","Many","Abundant","Swarms")
+    assert report[6] in {f"Tech {i}: {label}" for i,label in enumerate(tech)},report
     assert report[8] in {f"Market: {status}" for status in ("Steady", "War", "Plague", "Drought",
                          "Boredom", "Cold spell", "Crop failure", "Labor short")}, report
     assert report[9] in {f"R: {resource}" for resource in ("Nothing special", "Mineral rich", "Mineral poor",
                          "Desert", "Sweetwater oceans", "Rich soil", "Poor soil", "Rich fauna", "Lifeless",
                          "Weird mushrooms", "Special herbs", "Artistic populace", "Warlike populace")}, report
     assert report[13] in {f"Goods in stock: {count}" for count in range(11)}, report
-    assert report[11] in {f"Police patrols: {rating}/7" for rating in range(8)}, report
-    assert report[12] in {f"Pirate activity: {rating}/7" for rating in range(8)}, report
+    assert report[11] in {f"Police {i}: {label}" for i,label in enumerate(activity)},report
+    assert report[12] in {f"Pirates {i}: {label}" for i,label in enumerate(activity)},report
     assert report[14] in {"OK: Blasters", "Ban: Blasters"}, report
     assert report[15] in {"OK: Alien Crystals", "Ban: Alien Crystals"}, report
     emulator.screen.image.save("build/smoke/port-report.png")
@@ -68,14 +70,38 @@ def check_port_report(emulator):
     assert screen_lines(emulator)[14].endswith("OFF")
     assert screen_lines(emulator)[16] == "Speed: Medium"
     options=screen_lines(emulator)
-    assert "A TOG L/R SEL HELP" in options
+    assert "A TOG L/R SEL OPT" in options
     before_help=[raw(emulator,i) for i in range(4)]
+    press(emulator,"select")
+    settings=screen_lines(emulator)
+    assert "COMBAT OPTIONS" in settings and ">Preset: Balanced" in settings and " Hull stop: 35%".strip() in settings,settings
     press(emulator,"select")
     lesson=screen_lines(emulator)
     assert "4. AUTO COMBAT" in lesson and "Hold RIGHT: Fast" in lesson and "Release: set speed" in lesson and "B / other key: stop" in lesson,lesson
     press(emulator,"b")
-    assert screen_lines(emulator)==options,"Help did not return to the selected preference"
+    assert screen_lines(emulator)==settings
     assert [raw(emulator,i) for i in range(4)]==before_help,"Reading help changed SRAM"
+    press(emulator,"right")
+    assert ">Preset: Aggressive" in screen_lines(emulator) and "Hull stop: 15%" in screen_lines(emulator)
+    press(emulator,"right")
+    assert ">Preset: Cautious" in screen_lines(emulator) and "Hull stop: 50%" in screen_lines(emulator)
+    press(emulator,"right")
+    assert ">Preset: Balanced" in screen_lines(emulator)
+    press(emulator,"down");press(emulator,"down");press(emulator,"right")
+    assert ">Hull stop: 50%" in screen_lines(emulator) and "Preset: Custom" in screen_lines(emulator)
+    press(emulator,"left")
+    assert ">Hull stop: 35%" in screen_lines(emulator)
+    press(emulator,"down");press(emulator,"a")
+    assert ">Shield down: OFF" in screen_lines(emulator)
+    press(emulator,"a")
+    assert ">Shield down: ON" in screen_lines(emulator)
+    press(emulator,"down");press(emulator,"a")
+    assert ">Heavy hit: OFF" in screen_lines(emulator)
+    press(emulator,"a")
+    assert ">Heavy hit: ON" in screen_lines(emulator)
+    emulator.screen.image.save("build/smoke/combat-options.png")
+    press(emulator,"b")
+    assert screen_lines(emulator)==options,"Options did not return to the selected preference"
     press(emulator,"right",settle=1200)
     assert screen_lines(emulator)[16]=="Speed: Fast"
     press(emulator,"right",settle=1200)

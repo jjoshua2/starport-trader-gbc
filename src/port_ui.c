@@ -9,6 +9,7 @@
 #include "audio.h"
 #include "cinematic.h"
 #include "port_ui.h"
+#include "encounter_ui.h"
 #include "sram_gb.h"
 #include "campaign.h"
 #include "cargo_quests.h"
@@ -30,6 +31,10 @@ void st_draw_port_report(const STGame *game) __banked {
      * The 20-column port report abbreviates only the longest status. */
     static const char *const conditions[]={"Steady","War","Plague","Drought","Boredom","Cold spell","Crop failure","Labor short"};
     static const char *const sizes[]={"Tiny","Small","Medium","Large","Huge"};
+    /* Palm Global.c TechLevel and Activity tables. Keep numeric indices
+     * as well as the original meaning; shorten only to fit 20 columns. */
+    static const char *const tech[]={"Pre-agri.","Agricultural","Medieval","Renaissance","Early ind.","Industrial","Post-ind.","Hi-tech"};
+    static const char *const activity[]={"Absent","Minimal","Few","Some","Moderate","Many","Abundant","Swarms"};
     uint8_t good;
     uint8_t stocked = 0u;
 
@@ -40,8 +45,7 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0, 3); printf("PORT REPORT");
     gotoxy(0, 4); printf("%s", government->name);
     gotoxy(0, 5); printf("Size: %s", sizes[market->size]);
-    gotoxy(0, 6); printf("Tech level: %u/%u", (unsigned)market->tech,
-                        (unsigned)(ST_TECH_LEVELS - 1u));
+    gotoxy(0, 6); printf("Tech %u: %s",(unsigned)market->tech,tech[market->tech]);
     gotoxy(0, 7); printf("L CREW  UP OPTIONS");
     gotoxy(0, 8); printf("Market: %s", conditions[market->status]);
     st_draw_resource_line(9u,market->resource);
@@ -60,8 +64,8 @@ void st_draw_port_report(const STGame *game) __banked {
         default:if(game->debt>=75000UL)printf("DEBT WARNING");
             else if((game->preferences&ST_PREF_LOAN_REMIND) && game->debt && game->days && game->days%5u==0u)printf("Loan payment due");break;
     }
-    gotoxy(0, 11); printf("Police patrols: %u/7", (unsigned)government->police);
-    gotoxy(0, 12); printf("Pirate activity: %u/7", (unsigned)government->pirates);
+    gotoxy(0, 11); printf("Police %u: %s",(unsigned)government->police,activity[government->police]);
+    gotoxy(0, 12); printf("Pirates %u: %s",(unsigned)government->pirates,activity[government->pirates]);
     gotoxy(0, 13); printf("Goods in stock: %u", (unsigned)stocked);
     gotoxy(0, 14); printf("%s Blasters", government->blasters_ok ? "OK:" : "Ban:");
     gotoxy(0, 15); printf("%s Alien Crystals", government->crystals_ok ? "OK:" : "Ban:");
@@ -86,7 +90,7 @@ void st_save_cartridge_options(void) __banked {
 
 /* Read-only, replayable guide. Settings remain on page zero; lessons
  * never advance time, generate RNG or change a career. */
-static uint8_t help_page;
+static uint8_t help_page,help_combat;
 #define ST_GUIDE_LAST 5u
 static const char *const guide_title[ST_GUIDE_LAST]={
     "1. FIRST VOYAGE","2. TRADE & EQUIP","3. COMBAT BASICS","4. AUTO COMBAT","5. SAVE & EXPLORE"
@@ -95,17 +99,24 @@ static const char *const guide_text[ST_GUIDE_LAST][12]={
     {"Start at a port.","Use D-pad and A.","LEFT opens market.","RIGHT opens map.","SELECT: port report","Pick a nearby world","within fuel range.","A: inspect route","A again to warp.","Keep fuel and cash","for the next trip.",""},
     {"Buy low, sell high.","L/R: buy or sell","A: choose quantity","SELECT: max or one","Check your credits","and free cargo bays.","Shipyard: buy fuel,","repair and equip.","An escape pod can","save your captain.","Debt costs interest.",""},
     {"UP/DOWN pick action","A: confirm action","SELECT: attack","B: pass or flee","if offered.","Check hull and gear.","Dangerous choices","may ask to confirm.","A hit can destroy","a weak ship at once.","Retreat is not sure.",""},
-    {"At port: SELECT, UP","Auto combat option","A: toggle ON / OFF","L/R: select speed","Fast 0.25s/round","Medium 0.50s/round","Slow 0.75s/round","Hold RIGHT: Fast","Release: set speed","B / other key: stop","Low hull: auto stops","No undo after reveal"},
+    {"At port: SELECT, UP","Auto combat option","A: toggle ON / OFF","SEL: safety options","Fast 0.25s/round","Medium 0.50s/round","Slow 0.75s/round","Hold RIGHT: Fast","Release: set speed","B / other key: stop","A: one round only","No undo after reveal"},
     {"START saves now.","Arrival auto-saves.","Port trades save","after idle time.","Power off in flight","may lose progress.","Death is permanent","unless a pod saves.","Check port reports,","news and quest log.","Aim to buy a moon","then reach Utopia."}
 };
 void st_flight_help_begin(uint8_t combat) __banked {
-    help_page=combat?4u:0u;
+    help_combat=combat;
+    help_page=combat?6u:0u;
+    if(combat)st_combat_options_begin();
 }
-uint8_t st_flight_help_key(uint8_t key) __banked {
-    if(key&J_B)return 1u;
+uint8_t st_flight_help_key(STGame *g,uint8_t key) __banked {
+    if(help_page==6u){
+        uint8_t result=st_combat_options_key(g,key);
+        if(result==3u){help_page=4u;return 0u;}
+        return result;
+    }
+    if(key&J_B){if(help_combat){help_page=6u;return 0u;}return 1u;}
     if(key&J_LEFT){if(help_page)--help_page;}
     else if((key&J_RIGHT) || (help_page && (key&J_A))){
-        if(help_page==ST_GUIDE_LAST)return 1u;
+        if(help_page==ST_GUIDE_LAST){if(help_combat){help_page=6u;return 0u;}return 1u;}
         ++help_page;
     }else if(!help_page && (key&J_A)){
         st_cinematic_toggle_motion();st_save_cartridge_options();
@@ -114,8 +125,9 @@ uint8_t st_flight_help_key(uint8_t key) __banked {
     }
     return 0u;
 }
-void st_draw_flight_help(void) __banked {
+void st_draw_flight_help(const STGame *g) __banked {
     uint8_t i;
+    if(help_page==6u){st_draw_combat_options(g);return;}
     if(help_page){
         gotoxy(0,0);printf("FLIGHT ACADEMY %u/5",(unsigned)help_page);
         gotoxy(0,2);printf("%s",guide_title[help_page-1u]);
@@ -160,7 +172,7 @@ static void option_footer(const STGame *g,uint8_t selected){
     if(selected==ST_PREF_COUNT-1u){
         uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;
         gotoxy(0,16);printf("Speed: %s",speed==ST_PREF_SPEED_FAST?"Fast":speed==ST_PREF_SPEED_SLOW?"Slow":"Medium");
-        gotoxy(0,17);printf("A TOG L/R SEL HELP");return;
+        gotoxy(0,17);printf("A TOG L/R SEL OPT");return;
     }
     gotoxy(0,16);
     printf("%s",selected==ST_PREF_COUNT?"L/R CHANGE  A RESET":option_help[selected]);

@@ -85,7 +85,7 @@ uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED {
     const STPolitics *p;
     if(!g || g->game_over || !g->encounter.active || g->encounter.kind!=ST_ENC_POLICE ||
        g->encounter.session.phase!=ST_ENC_ACTIVE || g->encounter.session.opponent_fleeing ||
-       (!g->encounter.session.hostile && g->encounter.session.police_pass))return 0u;
+       g->encounter.session.hostile || g->encounter.session.police_pass)return 0u;
     p=current_politics(g);
     if(!p->bribe)return 0u;
     net=net_worth(g);
@@ -678,7 +678,6 @@ uint8_t st_game_encounter_options(const STGame *g,uint8_t actions[4],uint8_t *se
         if(e->kind==ST_ENC_POLICE && !e->session.opponent_fleeing){
             uint8_t n=2u;
             if(g->police_score>-70)actions[n++]=ST_ENC_ACTION_YIELD;
-            if(st_game_encounter_bribe(g))actions[n++]=ST_ENC_ACTION_BRIBE;
             return n;
         }
         if(st_game_encounter_can_surrender(g)){

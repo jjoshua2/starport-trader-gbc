@@ -28,7 +28,7 @@ def main(build_rom, planner):
         emulator.screen.image.save(out / "preview-settlement-ending.png")
         press(emulator, "a")
         rankings = screen_lines(emulator)
-        assert "1. CHARTERED" in rankings and "2. EMPTY" in rankings, rankings
+        assert "1. MOON VICTORY" in rankings and "2. EMPTY" in rankings, rankings
         score = next(line for line in ending if line.startswith("Score: "))
         assert score in rankings, rankings
         emulator.screen.image.save(out / "preview-settlement-rankings.png")

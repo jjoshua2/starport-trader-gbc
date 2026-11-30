@@ -35,17 +35,56 @@ uint8_t st_game_encounter_needs_confirmation(const STGame *g,uint8_t action) ST_
     return 0u;
 }
 
-/* Palm Continuous/AutoAttack/AutoFlee, Encounter.c ExecuteAction and
- * EncounterFormHandleEvent. The GBC pauses at a changed enemy posture
- * (including ordinary flight), and at one-quarter hull, to let the player
- * reconsider. This is UI policy only: manual actions retain the exact rules.
- */
+/* Observable UI policy: never consult a future outcome, enemy damage
+ * capacity, or RNG. All arithmetic uses the player's actual known state. */
+uint8_t st_game_auto_hull_percent(const STGame *g) ST_ENC_GAME_BANKED {
+    static const uint8_t values[]={35u,15u,25u,50u};
+    return values[g->combat_options&ST_COMBAT_HULL_MASK];
+}
+uint16_t st_game_shield_total(const STGame *g,uint8_t capacity) ST_ENC_GAME_BANKED {
+    uint8_t i;
+    uint16_t total=0u;
+    for(i=0u;i<ST_SLOTS;i++){
+        int8_t shield=g->shield[i];
+        if(shield>=0 && shield<(int8_t)ST_SHIELDS)
+            total+=capacity?st_shields[shield].power:g->shield_strength[i];
+    }
+    return total;
+}
+static uint8_t low_hull(const STGame *g){
+    return (uint32_t)g->hull*100u <=
+        (uint32_t)st_game_hull_max(g)*st_game_auto_hull_percent(g);
+}
+uint8_t st_game_auto_pause(const STGame *g,uint16_t before_hull,uint16_t before_shields) ST_ENC_GAME_BANKED {
+    if(low_hull(g))return ST_AUTO_PAUSE_HULL;
+    if(!(g->combat_options&ST_COMBAT_NO_SHIELD_STOP) &&
+       before_shields && !st_game_shield_total(g,0u))return ST_AUTO_PAUSE_SHIELD;
+    if(!(g->combat_options&ST_COMBAT_NO_HEAVY_STOP) &&
+       before_hull>g->hull &&
+       (uint32_t)(before_hull-g->hull)*4u>=st_game_hull_max(g))
+        return ST_AUTO_PAUSE_HEAVY;
+    return ST_AUTO_PAUSE_NONE;
+}
+void st_game_combat_preset(STGame *g,uint8_t preset) ST_ENC_GAME_BANKED {
+    /* Cautious/Balanced/Aggressive change only these UI preferences,
+     * not the player's opt-in bit or any other flight option. */
+    if(preset>2u)return;
+    g->preferences&=(uint16_t)~ST_PREF_SPEED_MASK;
+    g->combat_options=ST_COMBAT_HULL_35;
+    if(preset==0u){g->preferences|=ST_PREF_SPEED_SLOW;g->combat_options=ST_COMBAT_HULL_50;}
+    else if(preset==2u){g->preferences|=ST_PREF_SPEED_FAST;
+        g->combat_options=ST_COMBAT_HULL_15|ST_COMBAT_NO_SHIELD_STOP|ST_COMBAT_NO_HEAVY_STOP;}
+}
+
+/* Palm Continuous/AutoAttack/AutoFlee. Pause for changed enemy posture,
+ * configured hull threshold and the existing confirmation rules.
+ * Manual actions retain exact original gameplay. */
 uint8_t st_game_encounter_can_repeat(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     const STEncounterSession *s=&g->encounter.session;
     if(!(g->preferences&ST_PREF_CONTINUOUS) || !g->encounter.active || g->game_over ||
        s->phase!=ST_ENC_ACTIVE || !s->hostile || s->opponent_fleeing ||
        s->opponent_surrendered || !s->opponent.ship.hull ||
-       g->hull<=st_game_hull_max(g)/4u)return 0u;
+       low_hull(g))return 0u;
     if(action!=ST_ENC_ACTION_ATTACK && action!=ST_ENC_ACTION_FLEE)return 0u;
     if(action==ST_ENC_ACTION_ATTACK &&
        !st_enc_total_weapons(s->player.weapon,-1,-1))return 0u;

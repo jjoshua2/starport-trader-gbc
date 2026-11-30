@@ -143,8 +143,12 @@ int main(void){
     for(world=0u;world<ST_SYSTEMS;world++)if(world!=g.current)break;
     backup=g;
     assert(st_game_travel(&g,world)==ST_TRAVEL_WILD_UNARMED && !memcmp(&g,&backup,sizeof(g)));
-    assert(st_campaign_event(&g)==ST_EVENT_WILD_LEAVE && st_campaign_accept(&g)==ST_TRADE_OK);
-    assert(!g.wild.status && !st_crew_occupied_berths(&g));
+    /* Wild refuses departure, not unrelated local events. */
+    assert(st_campaign_event(&g)!=ST_EVENT_WILD_LEAVE);
+    g.current=ST_EVENT_JAPORI;g.campaign.medicine=1u;
+    assert(st_campaign_event(&g)==ST_EVENT_MEDICINE_DELIVERY);
+    assert(st_campaign_accept(&g)==ST_TRADE_OK && g.campaign.medicine==2u);
+    assert(g.wild.status==1u && !st_campaign_wild_armed(&g));
 
     /* Confirm inline dismissal only as part of a successful voyage. */
     g=backup;

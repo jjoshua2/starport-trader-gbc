@@ -58,18 +58,19 @@ void st_draw_score_percent(int32_t points) __banked{
     printf(".%u%%",(unsigned)((magnitude%50UL)/5UL));
 }
 void st_draw_rankings(const STHighScores *scores) __banked{
-    static const char *const results[]={"SHIP LOST","RETIRED","CHARTERED"};
+    static const char *const results[]={"SHIP LOST","RETIRED","MOON VICTORY"};
     uint8_t i;
     gotoxy(0,1);printf("CAREER RANKINGS");
     for(i=0;i<ST_SCORE_HIGHSCORES;i++){
         const STHighScore *entry=&scores->entries[i];
-        uint8_t row=(uint8_t)(4u+i*4u);
+        uint8_t row=(uint8_t)(2u+i*5u); /* Three five-row entries, footer at 17. */
         gotoxy(0,row);printf("%u. ",(unsigned)(i+1u));
         if(entry->name[0]){
             printf("%s",results[entry->ending]);
-            gotoxy(0,(uint8_t)(row+1u));printf("Score: ");st_draw_score_percent(st_career_entry_points(entry));
-            gotoxy(0,(uint8_t)(row+2u));printf("Day %u %s",(unsigned)entry->days,level_names[entry->difficulty]);
-            gotoxy(0,(uint8_t)(row+3u));printf("%s",entry->name);
+            gotoxy(0,(uint8_t)(row+1u));printf("%s",entry->name);
+            gotoxy(0,(uint8_t)(row+2u));printf("Score: ");st_draw_score_percent(st_career_entry_points(entry));
+            gotoxy(0,(uint8_t)(row+3u));printf("Worth: ");print_balance(entry->worth);
+            gotoxy(0,(uint8_t)(row+4u));printf("Day %u %s",(unsigned)entry->days,level_names[entry->difficulty]);
         }else printf("EMPTY");
     }
     gotoxy(0,17);printf("A/B: TITLE");
