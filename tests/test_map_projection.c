@@ -1,10 +1,39 @@
 /* Projected native 160x144 GBC map: coordinate and fuel range invariants. */
 #include "map_projection.h"
 #include "bank_rules.h"
+#include "campaign.h"
+#include "experiment.h"
+#include "boss_quests.h"
 #include <string.h>
 #include <assert.h>
 #include <stdio.h>
 static STGame game,before;
+static void test_known_quests(void){
+    uint8_t worlds[ST_MAP_QUEST_MAX],n,i;
+    assert(st_game_new(&game,0xCAFE1234UL,2));
+    assert(!st_map_quest_targets(&game,worlds)); /* Hidden offers don't count. */
+    game.campaign.moon_bought=1u;game.campaign.medicine=1u;
+    game.campaign.artifact=1u; /* No specific named destination. */
+    game.experiment_status=1u;game.experiment_offer=ST_EVENT_NO_LOCATION;
+    game.dragonfly_status=2u;
+    n=st_map_quest_targets(&game,worlds);
+    assert(n==4u && worlds[0]==ST_EVENT_UTOPIA && worlds[1]==ST_EVENT_JAPORI &&
+           worlds[2]==ST_BOSS_MELINA && worlds[3]==ST_EX_DALED);
+    game.current=3u;game.fuel=14u;
+    game.galaxy.systems[3u].x=0u;game.galaxy.systems[3u].y=0u;
+    for(i=0u;i<n;i++){
+        game.galaxy.systems[worlds[i]].x=i<2u?5u:100u;
+        game.galaxy.systems[worlds[i]].y=5u;
+    }
+    for(i=0u;i<ST_WORMHOLES;i++)game.galaxy.wormholes[i]=10u+i;
+    before=game;
+    assert(st_map_next_quest(&game,3u,1u)==ST_EVENT_JAPORI);
+    assert(st_map_next_quest(&game,ST_EVENT_JAPORI,1u)==ST_EVENT_UTOPIA);
+    assert(st_map_next_quest(&game,ST_EVENT_UTOPIA,0u)==ST_EVENT_JAPORI);
+    assert(!memcmp(&game,&before,sizeof(game)));
+    game.campaign.moon_bought=0u;game.campaign.medicine=2u;
+    assert(st_map_next_quest(&game,3u,1u)==3u);
+}
 static void test_voyage_preview(void){
     STVoyagePreview q;
     uint8_t exit;
@@ -49,6 +78,7 @@ int main(void){
         }
     }
     test_voyage_preview();
+    test_known_quests();
     assert(st_game_new(&game,0xCAFE1234UL,2));
     for(i=0;i<ST_SYSTEMS;i++){
         const STSystem *s=&game.galaxy.systems[i];

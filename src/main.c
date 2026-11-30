@@ -944,9 +944,11 @@ static void press(uint8_t key){
         }
         else if(key & J_UP)choose_target(0);
         else if(key & J_DOWN)choose_target(1);
-        else if(jump_mode && (key & (J_LEFT|J_RIGHT))){
-            uint8_t count=10u;
-            while(count--)choose_target((key & J_RIGHT)!=0u);
+        else if(key & (J_LEFT|J_RIGHT)){
+            if(jump_mode){
+                uint8_t count=10u;
+                while(count--)choose_target((key & J_RIGHT)!=0u);
+            }else target=st_map_next_quest(&game,target,(key & J_RIGHT)!=0u);
         }
         else if((key & J_A) && route_target(game.current,target)){
             warp_error=ST_TRADE_OK;page=PAGE_WARP;
@@ -1076,9 +1078,9 @@ static uint8_t repeat_mask(void){
     if(page==PAGE_TRADE || page==PAGE_BANK_AMOUNT || page==PAGE_NAME || page==PAGE_GEAR_LIST || page==PAGE_GEAR_SELL ||
        page==PAGE_SETUP || (page==PAGE_ENCOUNTER && !enc_auto && !enc_confirm) ||
        (page==PAGE_FLIGHT_OPTIONS && flight_option==ST_PREF_COUNT) ||
-       (page==PAGE_MAP && jump_mode))
+       page==PAGE_MAP)
         return J_UP|J_DOWN|J_LEFT|J_RIGHT;
-    if(page==PAGE_HUB || page==PAGE_MARKET || page==PAGE_MAP ||
+    if(page==PAGE_HUB || page==PAGE_MARKET ||
        page==PAGE_SHIP || page==PAGE_SHIP_LIST || page==PAGE_SLOT_SELECT ||
        page==PAGE_CREW || page==PAGE_FLIGHT_OPTIONS || page==PAGE_QUEST_LOG ||
        (page==PAGE_ROSTER && !roster_confirm) || (page==PAGE_NEWS && game.news_paid))
