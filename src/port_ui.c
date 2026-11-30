@@ -119,7 +119,7 @@ static void option_footer(const STGame *g,uint8_t selected){
     if(selected==ST_PREF_COUNT-1u){
         uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;
         gotoxy(0,16);printf("Speed: %s",speed==ST_PREF_SPEED_FAST?"Fast":speed==ST_PREF_SPEED_SLOW?"Slow":"Medium");
-        gotoxy(0,17);printf("A TOG L/R SPD B BACK");return;
+        gotoxy(0,17);printf("A TOG L/R SPD B:BK");return;
     }
     gotoxy(0,16);
     printf("%s",selected==ST_PREF_COUNT?"L/R CHANGE  A RESET":option_help[selected]);

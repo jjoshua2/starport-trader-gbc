@@ -85,7 +85,7 @@ def check(rom,planner,mode,button,label,target,cancel_at=None):
                         # Repeat the exact canceled action. Same RNG and
                         # full payload as the unseen candidate; no reroll.
                         p.button_press(button);p.tick(2,render=False);p.button_release(button)
-                        wait_for(p,lambda: rounds(p)==2 and "ANY BUTTON: STOP" in screen_lines(p))
+                        wait_for(p,lambda: screen_lines(p)[9]=="Battle round: 2" and "ANY BUTTON: STOP" in screen_lines(p))
                         bank=raw(p);idx,num=newest(bank,size)
                         assert num==seq+2 and record(bank,idx,size)[4:]==pending[4:]
                     return

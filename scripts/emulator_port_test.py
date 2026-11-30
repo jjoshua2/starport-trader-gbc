@@ -63,7 +63,7 @@ def check_port_report(emulator):
     # Restore the Palm Continuous preference, default off. Editing it
     # must leave the separate cargo-reserve control unchanged.
     press(emulator, "up")
-    assert screen_lines(emulator)[14].startswith(">Auto combat")
+    assert screen_lines(emulator)[14].startswith(">Auto combat"), screen_lines(emulator)
     assert screen_lines(emulator)[14].endswith("OFF")
     assert screen_lines(emulator)[16] == "Speed: Medium"
     press(emulator,"right",settle=1200)
