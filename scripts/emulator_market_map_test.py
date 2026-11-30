@@ -284,6 +284,9 @@ def check_wreck_jettison(build_rom, planner, directory):
     try:
         press(emulator, "a", settle=1200)
         assert "SPACE ENCOUNTER" in screen_lines(emulator)
+        wreck=screen_lines(emulator)
+        press(emulator,"select")
+        assert screen_lines(emulator)==wreck,"Attack shortcut accepted when not offered"
         press(emulator, "down")
         press(emulator, "down")
         assert "> JETTISON CARGO" in screen_lines(emulator)

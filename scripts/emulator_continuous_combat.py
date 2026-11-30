@@ -194,6 +194,35 @@ def check_one_round(rom,planner):
             print("PASS: A performs one round despite enabled automation; native gauges and observed shield/damage HUD")
         finally:p.stop(save=False)
 
+def check_manual_retreat(rom,planner):
+    with TemporaryDirectory(prefix="starport-manual-retreat-") as tmp:
+        local=Path(tmp)/"retreat.gbc";shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()),"--continuous-flee"]))
+        p=boot(local)
+        try:
+            press(p,"a",1200)
+            initial=raw(p)
+            baseline=screen_lines(p)
+            press(p,"down")
+            rows=screen_lines(p)
+            assert "> FLEE" in rows and rows[:10]==baseline[:10],rows
+            assert raw(p)==initial
+            press(p,"a",180)
+            rows=screen_lines(p)
+            assert rows[9]=="Battle round: 1" and "> FLEE" in rows,rows
+            assert "OTHER KEYS: STOP" not in rows
+            press(p,"up")
+            assert "> ATTACK" in screen_lines(p) and screen_lines(p)[10]==rows[10]
+            press(p,"down")
+            assert screen_lines(p)==rows,"Menu redraw changed revealed damage or action content"
+            press(p,"a",180)
+            rows=screen_lines(p)
+            assert rows[9]=="Battle round: 2" and "> FLEE" in rows,rows
+            assert raw(p)==initial,"Manual retreat changed RAM-only save policy"
+            print("PASS: manual retreat remains selected, browsing retains last revealed damage, no extra rounds")
+        finally:p.stop(save=False)
+
 def check_safety_while_boosting(rom,planner,kind,reason):
     with TemporaryDirectory(prefix="starport-boost-safety-") as tmp:
         local=Path(tmp)/"safety.gbc";shutil.copyfile(rom,local)
@@ -231,6 +260,7 @@ if __name__=="__main__":
     check_art(rom,planner,"attack","select","AUTO ATTACK")
     check_art(rom,planner,"flee","b","AUTO RETREAT")
     check_one_round(rom,planner)
+    check_manual_retreat(rom,planner)
     check_safety_while_boosting(rom,planner,"shield","PAUSED: SHIELDS DOWN")
     check_safety_while_boosting(rom,planner,"heavy","PAUSED: HEAVY HIT")
     for when in (2,16,28):

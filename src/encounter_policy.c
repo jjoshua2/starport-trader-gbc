@@ -14,6 +14,23 @@ uint8_t st_game_encounter_back_action(const uint8_t actions[4],uint8_t count) ST
     return ST_ENC_ACTION_NO_SHORTCUT;
 }
 
+uint8_t st_game_encounter_action_index(const uint8_t actions[4],uint8_t count,uint8_t action) ST_ENC_GAME_BANKED {
+    uint8_t i;
+    for(i=0u;i<count;i++)if(actions[i]==action)return i;
+    return ST_ENC_ACTION_NO_SHORTCUT;
+}
+/* After an ordinary still-fighting round retain the explicit action.
+ * Changed enemy posture should instead focus the first (pass/board) choice. */
+uint8_t st_game_encounter_round_focus(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
+    uint8_t actions[4],count,index,good=0u;
+    const STEncounterSession *s=&g->encounter.session;
+    if(!g->encounter.active || g->game_over || s->phase!=ST_ENC_ACTIVE ||
+       !s->hostile || s->opponent_fleeing || s->opponent_surrendered)return 0u;
+    count=st_game_encounter_options(g,actions,&good);
+    index=st_game_encounter_action_index(actions,count,action);
+    return index==ST_ENC_ACTION_NO_SHORTCUT?0u:index;
+}
+
 /* Original Encounter.c attack/flee/bribe warnings. A single confirmation
  * replaces multiple consecutive Palm dialogs; never mutate state to ask. */
 uint8_t st_game_encounter_needs_confirmation(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
