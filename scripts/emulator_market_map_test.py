@@ -14,6 +14,9 @@ def market_attributes(p):
     return tuple(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
 
 def check_market(emulator, out):
+    # The hub has its own native palette and viewport; compare the full
+    # baseline attribute plane, not the previous blank-console assumption.
+    hub_attrs=market_attributes(emulator)
     open_hub_option(emulator, "MARKET")
     rows = screen_lines(emulator)
     assert rows[3].split() == ["GOODS", "PRICE", "STOCK"] and rows[4].startswith(">"), rows
@@ -60,7 +63,7 @@ def check_market(emulator, out):
     assert screen_lines(emulator) == remembered, "Market cursor/tab lost on reopen"
     assert market_attributes(emulator)==attrs and emulator.screen.image.convert("RGB").tobytes()==partial
     press(emulator, "b")
-    assert all(not any(row) for row in market_attributes(emulator)),"Market colors leaked into hub"
+    assert market_attributes(emulator)==hub_attrs,"Market colors leaked into hub"
 
 
 def region(emulator, x, y, w, h):

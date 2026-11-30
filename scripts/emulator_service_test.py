@@ -131,7 +131,9 @@ def check_tips(rom,planner):
             press(p,"a")
             rows=screen_lines(p)
             assert rows[3]=="Credits: 970" and "Fuel 14/14" in rows[4],rows
-            assert p.memory[1,0x9800+3*32]==0 and p.memory[1,0x9800+11*32]==0
+            # Returned to the styled hub, not a blank attribute plane.
+            assert p.memory[1,0x9800+3*32]==2 and p.memory[1,0x9800+11*32]==0
+            dock_art(p,9)
             press(p,"select");press(p,"up")
             rows=screen_lines(p)
             assert rows[4].endswith("OFF") and rows[5].endswith("ON"),rows
