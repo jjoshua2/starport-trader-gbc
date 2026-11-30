@@ -6,6 +6,7 @@
 #pragma bank 3
 #endif
 #include <gb/gb.h>
+#include <gb/cgb.h>
 #include <gbdk/console.h>
 #include <stdio.h>
 #include <string.h>
@@ -14,6 +15,7 @@
 #include "experiment.h"
 #include "trade_screen.h"
 #include "port_ui.h"
+#include "ui_colors.h"
 #define TILE_STAR_FAR 208u
 #define TILE_STAR_REACHABLE 209u
 #define TILE_STAR_TARGET 210u
@@ -37,6 +39,33 @@
 #define MAP_CELLS (ST_MAP_ROWS*ST_MAP_COLUMNS)
 static uint8_t map_base[(MAP_CELLS+3u)/4u];
 static const uint8_t base_tiles[4]={0u,TILE_STAR_FAR,TILE_STAR_REACHABLE,TILE_STAR_HOME};
+/* All seven custom background palettes share the chart's space color.
+ * Unchanged 2bpp shapes remain legible without color perception. */
+#define CHART_SPACE RGB(1,4,9)
+static const palette_color_t map_palettes[7][4]={
+    {CHART_SPACE,RGB(11,14,20),RGB(17,20,25),RGB(23,25,28)}, /* distant/rails */
+    {CHART_SPACE,RGB(4,14,17),RGB(8,25,28),RGB(19,31,31)},   /* reachable */
+    {CHART_SPACE,RGB(12,16,19),RGB(22,26,28),RGB(31,31,29)}, /* selected */
+    {CHART_SPACE,RGB(6,14,9),RGB(11,23,13),RGB(15,31,17)},   /* home */
+    {CHART_SPACE,RGB(5,9,17),RGB(12,19,29),RGB(21,26,31)},   /* route */
+    {CHART_SPACE,RGB(12,7,19),RGB(22,13,29),RGB(29,22,31)},   /* wormhole */
+    {CHART_SPACE,RGB(15,10,3),RGB(25,18,5),RGB(31,26,9)}     /* quest */
+};
+/* Tile indices 208..224. No gauge tiles are used in the chart. */
+static const uint8_t chart_palette[]={1,2,3,4,0,0,0,0,0,5,5,5,5,1,1,6,3};
+static void publish_chart(uint8_t *chart){
+    uint8_t i;
+    set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
+    /* Reuse the published stack buffer for attributes, not a second cache. */
+    for(i=0u;i<MAP_CELLS;i++){
+        uint8_t tile=chart[i];
+        chart[i]=tile>=TILE_STAR_FAR?chart_palette[tile-TILE_STAR_FAR]:
+                 tile==TILE_QUEST?7u:0u;
+    }
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
+    VBK_REG=VBK_TILES;
+}
 static void cache_chart(const uint8_t *chart){
     uint8_t i,j,index=0u;
     for(i=0u;i<sizeof(map_base);++i){
@@ -167,9 +196,11 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
         draw_route(chart,home,dest);
         if(known)near=quest_overlay(g,chart,worlds,known,selected,&selected_quest);
         mark(chart,dest,overlap ? TILE_STAR_BOTH : (wormhole ? TILE_STAR_WORMHOLE : TILE_STAR_TARGET));
-        set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
+        publish_chart(chart);
         if(partial)fill_bkg_rect(0,14,20,known?4u:2u,0u);
         gotoxy(0,14);printf("%s",st_system_names[selected]);
+        fill_bkg_rect_attributes(0u,14u,20u,1u,selected_quest?7u:wormhole?6u:3u);
+        fill_bkg_rect_attributes(0u,15u,20u,1u,wormhole && !jump?6u:0u);
         gotoxy(0,15);
         if(jump)printf("Free single-use jump");
         else if(wormhole)printf("Wormhole: %u cr",(unsigned)(25u*st_game_fuel_cost(g)));
@@ -184,8 +215,9 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
         }
     }else{
         if(known)(void)quest_overlay(g,chart,worlds,known,selected,&selected_quest);
-        set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
+        publish_chart(chart);
         if(partial)fill_bkg_rect(0,14,20,4,0u);
+        fill_bkg_rect_attributes(0u,14u,20u,2u,0u);
         gotoxy(0,14);printf("NO ROUTES IN RANGE");
         if(known){gotoxy(0,16);printf("Q: QUEST DEST.");}
         gotoxy(0,17);printf("B: BACK");
@@ -197,6 +229,8 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
     uint8_t bits[ST_MAP_REACHABLE_BYTES],*byte=bits;
     const STSystem *system=g->galaxy.systems;
     memset(chart,0,sizeof(chart));
+    st_ui_colors_claim();
+    set_bkg_palette(1u,7u,map_palettes[0]);
     set_bkg_data(TILE_STAR_FAR,4u,map_tiles);
     set_bkg_data(TILE_ROUTE_HORIZONTAL,8u,chart_tiles);
     gotoxy(0,2);printf("GALAXY NAVIGATOR");
@@ -208,6 +242,12 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
     gotoxy(14,3);printf("Target");
     fill_bkg_rect(0,ST_MAP_Y0,1,ST_MAP_ROWS,TILE_CHART_LEFT);
     fill_bkg_rect(19,ST_MAP_Y0,1,ST_MAP_ROWS,TILE_CHART_RIGHT);
+    fill_bkg_rect_attributes(0u,2u,20u,1u,2u);
+    set_bkg_attribute_xy(0u,3u,4u);
+    set_bkg_attribute_xy(6u,3u,2u);
+    set_bkg_attribute_xy(13u,3u,3u);
+    fill_bkg_rect_attributes(0u,ST_MAP_Y0,1u,ST_MAP_ROWS,1u);
+    fill_bkg_rect_attributes(19u,ST_MAP_Y0,1u,ST_MAP_ROWS,1u);
     /* Build the target-independent chart once per full redraw. Reachable
      * stars win projection collisions regardless of system index. */
     routes=st_map_reachable_set(g,bits);
