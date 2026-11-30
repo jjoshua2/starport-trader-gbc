@@ -135,12 +135,42 @@ static void test_quest_distance_filter(void){
     }
     puts("PASS: exhaustive nearest-quest distance and tie parity");
 }
+/* Compare production hash against the original 32-bit fold for every
+ * start offset and diverse byte patterns, not only valid galaxies. */
+static uint32_t hash_reference(const STGalaxy *galaxy,uint32_t seed,uint8_t first){
+    unsigned i;
+    for(i=first;i<ST_SYSTEMS;i++)
+        seed=(seed^galaxy->systems[i].x^((uint32_t)galaxy->systems[i].y<<8))*16777619UL;
+    return seed;
+}
+static void test_quest_hash(void){
+    uint32_t n,state=0xdeadbeefUL;
+    unsigned i,start;
+    static const uint32_t seeds[]={0UL,1UL,0xffffffffUL,0x9e3779b9UL,0x85ebca6bUL,
+        0xc2b2ae35UL,0x27d4eb2dUL,0x3c6ef372UL,0x7f4a7c15UL};
+    for(n=0;n<64u;n++){
+        for(i=0;i<ST_SYSTEMS;i++){
+            state=state*1664525UL+1013904223UL;
+            g.systems[i].x=(uint8_t)(state>>24);
+            g.systems[i].y=(uint8_t)(state>>16);
+        }
+        for(start=0;start<=ST_SYSTEMS;start++){
+            for(i=0;i<sizeof(seeds)/sizeof(seeds[0]);i++)
+                assert(st_quest_coordinate_hash(&g,seeds[i],(uint8_t)start)==
+                    hash_reference(&g,seeds[i],(uint8_t)start));
+            assert(st_quest_coordinate_hash(&g,state,(uint8_t)start)==
+                   hash_reference(&g,state,(uint8_t)start));
+        }
+    }
+    puts("PASS: 77,440 exact coordinate hash reference comparisons");
+}
 int main(void) {
     uint32_t seed;
     uint8_t start,i,j,reachable;
     uint32_t checks=0;
     assert(st_test_placement_limits());
     test_quest_distance_filter();
+    test_quest_hash();
 #ifndef ST_RNG_LEGACY
     test_byte_rng();
 #endif
