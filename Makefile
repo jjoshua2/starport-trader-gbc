@@ -3,6 +3,8 @@ CC = cc
 CFLAGS = -std=c99 -O2 -Wall -Wextra -Werror -Isrc
 GBDK_HOME ?= $(HOME)/gbdk
 LCC = $(GBDK_HOME)/bin/lcc
+# Optional diagnostic build: GBC_CPPFLAGS=-DST_FORCE_NORMAL_SPEED.
+GBC_CPPFLAGS ?=
 ROM = build/starport-trader-preview.gbc
 GAME_SOURCES = src/original_market.c src/galaxy.c src/game.c src/bank_rules.c \
     src/encounter_game.c src/encounter_policy.c src/encounter_rules.c src/opponent.c src/encounter_session.c src/arrival.c \
@@ -15,7 +17,7 @@ PYTHON ?= python3
 all: $(ROM)
 $(ROM): src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
-	$(LCC) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo16 -Wm-ya4 -o $(ROM) $(filter %.c,$^)
+	$(LCC) $(GBC_CPPFLAGS) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo16 -Wm-ya4 -o $(ROM) $(filter %.c,$^)
 $(ROM): src/arrival.c src/encounter_policy.c
 $(ROM): src/audio.c src/audio.h
 $(ROM): src/encounter_ui.c src/encounter_ui.h

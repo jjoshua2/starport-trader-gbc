@@ -8,7 +8,9 @@
 void main(void){
     /* CGB-native double speed: CPU and SRAM work accelerate while LCD/APU
      * timings stay fixed. Do this once before graphics and audio initialize. */
+#ifndef ST_FORCE_NORMAL_SPEED
     if(_cpu==CGB_TYPE)cpu_fast();
+#endif
     st_main_loop();
     for(;;)wait_vbl_done();
 }
