@@ -177,6 +177,81 @@ static inline uint8_t range_mask(uint8_t limit){
     limit|=(uint8_t)(limit>>2);
     return (uint8_t)(limit|(limit>>4));
 }
+#if defined(__SDCC) && !defined(ST_RNG_C_REFERENCE)
+/* Same byte-state transition and rejection sampling as the C generator.
+ * Oldcall stack arguments: state pointer at SP+2, 8-bit limit at SP+4;
+ * return in DE. BC holds limit and mask, HL walks the four state lanes.
+ * Keep the entire rejection loop in registers with no nested calls. */
+uint16_t st_rng_bounded8_fast(uint8_t *s,uint8_t limit) __sdcccall(0) __naked {
+    __asm
+        ldhl sp,#2
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,(hl)
+        ld b,a
+        ld c,a
+        srl a
+        or c
+        ld c,a
+        srl a
+        srl a
+        or c
+        ld c,a
+        swap a
+        and #0x0f
+        or c
+        ld c,a
+        ld h,d
+        ld l,e
+001$:
+        ; D = t XOR (t >> 1), t = old lane0 XOR (lane0 << 1).
+        ld a,(hl+)
+        ld d,a
+        add a,a
+        xor d
+        ld d,a
+        srl a
+        xor d
+        ld d,a
+        ; Shift the remaining state lanes left; retain old lane1 in E.
+        ld a,(hl+)
+        ld e,a
+        dec hl
+        dec hl
+        ld (hl+),a
+        inc hl
+        ld a,(hl-)
+        ld (hl+),a
+        inc hl
+        ld a,(hl-)
+        ld (hl+),a
+        ; New lane3 = old lane3 XOR (old lane3 >> 3) XOR D.
+        xor d
+        ld d,a
+        ld a,(hl)
+        srl a
+        srl a
+        srl a
+        xor d
+        ld (hl),a
+        add a,e
+        and c
+        cp b
+        jr c,002$
+        jr z,002$
+        dec hl
+        dec hl
+        dec hl
+        jr 001$
+002$:
+        ld e,a
+        ld d,#0
+        ret
+    __endasm;
+}
+#endif
 static uint16_t rng_bounded(uint8_t *s,uint16_t max){
     uint16_t limit=(uint16_t)(max-1u);
     uint8_t r,mask;
@@ -184,9 +259,13 @@ static uint16_t rng_bounded(uint8_t *s,uint16_t max){
      * enclosing power of two and retry out-of-range values, rather than
      * using a software 16-bit remainder or introducing modulo bias. */
     if(limit<=255u){
+#if defined(__SDCC) && !defined(ST_RNG_C_REFERENCE)
+        return st_rng_bounded8_fast(s,(uint8_t)limit);
+#else
         mask=range_mask((uint8_t)limit);
         do {r=(uint8_t)(rng_byte(s)&mask);} while(r>(uint8_t)limit);
         return r;
+#endif
     }
     mask=range_mask((uint8_t)(limit>>8));
     do {
