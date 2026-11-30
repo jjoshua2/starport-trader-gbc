@@ -1,5 +1,5 @@
 /* Original GBC showroom art. GPL-2.0-or-later. */
-#pragma bank 13
+#pragma bank 10
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include "ship_showcase.h"

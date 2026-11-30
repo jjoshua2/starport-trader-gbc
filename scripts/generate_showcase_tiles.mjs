@@ -73,10 +73,10 @@ function buildShowcase(source){
     out+="static const uint8_t showroom_counts[]={"+models.map(h=>h.unique+"u").join(",")+"};\n";
     return out;
   }
-  const groups=[art.slice(0,4),art.slice(4,7),art.slice(7)];
+  const groups=[art.slice(0,3),art.slice(4,7),art.slice(7),art.slice(3,4)];
   return {headers:groups.map(header),counts:art.map(h=>({name:h.name,tiles:h.unique,bytes:h.tiles.length+h.map.length+h.attrs.length})),sizes:groups.map(group=>group.reduce((s,h)=>s+h.tiles.length+h.map.length+h.attrs.length,0))};
 }
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const data=buildShowcase(fs.readFileSync(path.join(root,"scripts/generate_hangar_tiles.py"),"utf8"));
-for(let i=0;i<3;i++)fs.writeFileSync(path.join(root,"src/showcase_tiles_"+i+".h"),data.headers[i]);
+for(let i=0;i<4;i++)fs.writeFileSync(path.join(root,"src/showcase_tiles_"+i+".h"),data.headers[i]);
 console.log(data.counts);
