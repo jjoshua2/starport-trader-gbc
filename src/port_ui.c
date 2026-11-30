@@ -88,7 +88,7 @@ static const char *const option_labels[ST_PREF_COUNT]={
 };
 static const char *const option_help[ST_PREF_COUNT]={
     "Refuel on arrival","Repair on arrival","Pass safe patrols","Pass safe pirates",
-    "Pass safe traders","Pass trade offers","Keep voyage fees","Buy on port entry",
+    "Pass safe traders","Pass trade offers","Keep voyage fees","Buy when opened",
     "Compare avg. prices","Remind every 5 days","Repeat chosen action"
 };
 static void option_footer(uint8_t selected){
@@ -100,9 +100,11 @@ static void option_footer(uint8_t selected){
 }
 void st_update_flight_option(const STGame *g,uint8_t selected) __banked {
     fill_bkg_rect(17,4u+selected,3u,1u,0u);
-    gotoxy(17,4u+selected);
-    if(selected==ST_PREF_COUNT)printf("%u",(unsigned)g->leave_empty);
-    else printf("%s",(g->preferences&(1u<<selected))?"ON":"OFF");
+    if(selected==ST_PREF_COUNT){
+        gotoxy(18,4u+selected);printf("%u",(unsigned)g->leave_empty);
+    }else{
+        gotoxy(17,4u+selected);printf("%s",(g->preferences&(1u<<selected))?"ON":"OFF");
+    }
 }
 void st_move_flight_option(uint8_t previous,uint8_t selected) __banked {
     gotoxy(0,4u+previous);putchar(' ');
