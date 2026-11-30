@@ -24,6 +24,26 @@ def select_slot(p, current, target):
 def verify_credits(p, credits):
     assert f"Credits: {credits}" in screen_lines(p),screen_lines(p)
 
+def buy_one_good(p):
+    # Initial credit limits permit only two 500-credit loans. Use a real
+    # market purchase to give player four a distinct balance below 1000.
+    open_hub_option(p,"MARKET")
+    for _ in range(10):
+        rows=screen_lines(p)
+        row=next(line for line in rows[4:14] if line.startswith(">"))
+        price,stock=row.split()[-2:]
+        if price.isdigit() and stock.isdigit() and 0<int(price)<1000 and int(stock)>0:
+            break
+        press(p,"down",settle=SETTLE)
+    else:
+        raise AssertionError(f"No affordable stocked commodity: {rows}")
+    press(p,"a",settle=SETTLE)
+    rows=screen_lines(p)
+    assert f"Price: {price}" in rows and rows[10].startswith("Quantity: 1 /"),rows
+    press(p,"a",settle=SETTLE)
+    press(p,"b",settle=SETTLE)
+    return 1000-int(price)
+
 def save_to_title(p):
     press(p,"b",settle=SETTLE)
     assert "A: CONTINUE" in screen_lines(p),screen_lines(p)
@@ -37,6 +57,7 @@ def main(build_rom):
         # must not look like a valid save; slots 1–3 retain the same format.
         ram.write_bytes(bytes(3*BANK)+bytes((i*17+3)%256 for i in range(BANK)))
         p=boot(rom)
+        balances=[1000,1500,2000,0]
         for slot in range(CAREERS):
             if slot:select_slot(p,slot-1,slot)
             assert "A: CONTINUE" not in screen_lines(p)
@@ -49,11 +70,13 @@ def main(build_rom):
                 press(p,"a",settle=6000)
             else:press(p,"start",settle=6000)
             verify_credits(p,1000)
-            if slot:
+            if slot in (1,2):
                 open_hub_option(p,"BANK")
                 for _ in range(slot):press(p,"a",settle=SETTLE)
                 press(p,"b",settle=SETTLE)
-            verify_credits(p,1000+500*slot)
+            elif slot==3:
+                balances[slot]=buy_one_good(p)
+            verify_credits(p,balances[slot])
             save_to_title(p)
         p.stop()
         raw=ram.read_bytes()
@@ -75,7 +98,7 @@ def main(build_rom):
         for slot in range(CAREERS):
             if slot:select_slot(p,slot-1,slot)
             press(p,"a",settle=SETTLE)
-            verify_credits(p,1000+500*slot)
+            verify_credits(p,balances[slot])
             save_to_title(p)
         p.stop()
         # Corrupt the newest record in the fourth bank. Both copies hold
@@ -90,7 +113,7 @@ def main(build_rom):
         ram.write_bytes(raw)
         p=boot(rom)
         select_slot(p,0,3)
-        press(p,"a",settle=SETTLE);verify_credits(p,2500)
+        press(p,"a",settle=SETTLE);verify_credits(p,balances[3])
         save_to_title(p)
         p.stop()
         repaired=ram.read_bytes()
@@ -113,7 +136,7 @@ def main(build_rom):
         # Reboot and verify every balance, then retire slots 1 and 4. A
         # fourth-bank result must appear in the shared leaderboard exactly once.
         p=boot(rom)
-        for slot,credits in enumerate((1000,1000,2000,2500)):
+        for slot,credits in enumerate((1000,1000,2000,balances[3])):
             if slot:select_slot(p,slot-1,slot)
             press(p,"a",settle=SETTLE);verify_credits(p,credits)
             save_to_title(p)
