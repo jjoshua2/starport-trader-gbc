@@ -52,6 +52,7 @@ class Profile:
         self.active = {}
         self.return_hooks = set()
         self.finished = False
+        self.next_stage = 0
         for name in STAGES:
             bank, addr = names[name]
             assert (bank == 0 and addr < 0x4000) or (bank > 0 and 0x4000 <= addr < 0x8000), (name, bank, addr)
@@ -65,6 +66,8 @@ class Profile:
         if self.finished:
             return
         now = self.p._cycles()
+        assert name == tuple(STAGES)[self.next_stage], (name, self.next_stage)
+        self.next_stage += 1
         assert self.p.memory[0xff4d] & 0x80, ("stage outside turbo", name)
         if self.last is not None:
             previous, start = self.last
@@ -132,6 +135,9 @@ def run(rom, names, delay):
                 cycles = profile.detail_cycles[name]
                 assert 0 < cycles <= generation, (name, cycles, generation)
                 print(f"    {name:29s} {profile.calls[name]:6d} calls {cycles / CLOCK * 1000:8.2f} ms {cycles / generation * 100:5.1f}% of generation")
+            remaining = generation - sum(profile.detail_cycles.values())
+            assert remaining >= 0, remaining
+            print(f"    remaining generation work     {remaining / CLOCK * 1000:8.2f} ms {remaining / generation * 100:5.1f}%")
             return profile.stage_cycles, profile.detail_cycles
         finally:
             p.stop(save=False)

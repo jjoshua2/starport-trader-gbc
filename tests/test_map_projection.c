@@ -37,13 +37,18 @@ int main(void){
         for(source=0;source<ST_SYSTEMS;source++){
             game.current=source;
             for(t=0;t<sizeof(tanks);t++){
+                uint8_t bits[ST_MAP_REACHABLE_BYTES],count,expected_count=0u;
                 game.fuel=tanks[t];
+                count=st_map_reachable_set(&game,bits);
                 for(dest=0;dest<ST_SYSTEMS;dest++){
                     uint8_t expected=(uint8_t)(dest!=source &&
                         (st_is_wormhole_route(&game.galaxy,source,dest) ||
                          st_within_travel_range(&game.galaxy.systems[source],&game.galaxy.systems[dest],game.fuel)));
                     assert(st_map_is_reachable(&game,dest)==expected);
+                    assert(!!(bits[dest>>3]&(1u<<(dest&7u)))==expected);
+                    expected_count+=expected;
                 }
+                assert(count==expected_count);
             }
         }
         game.current=initial_current;game.fuel=initial_fuel;

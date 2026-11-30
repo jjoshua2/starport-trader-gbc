@@ -74,6 +74,21 @@ int main(void){
     memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
     assert(st_save_load_slots(&loaded,ram) && loaded.encounter.kind==ST_ENC_SCARAB);
     g=loaded;
+    /* Scarab has the original pirate-style surrender action. Ransom
+     * does not grant victory, reputation, bounty or destroy the quest. */
+    old=g;
+    {uint8_t actions[4],selected=0u,n;uint16_t ransom;
+     g.encounter.ticks_left=0u;
+     assert(st_game_encounter_can_surrender(&g));
+     n=st_game_encounter_options(&g,actions,&selected);
+     assert(n==3u && actions[2]==ST_ENC_ACTION_SURRENDER);
+     ransom=st_game_encounter_blackmail(&g);credits=g.credits;
+     g.encounter.arrival_pending=0u;
+     assert(st_game_encounter_action(&g,ST_ENC_ACTION_SURRENDER)==ST_ENC_OUTCOME_BLACKMAIL);
+     assert(!g.encounter.active && g.scarab_status==ST_SCARAB_HUNT && g.reputation==old.reputation);
+     assert(g.credits==credits-ransom);
+    }
+    g=old;
     player=g.encounter.session.player;boss=g.encounter.session.opponent.ship;
     player.fighter=100u;player.weapon[0]=1;player.weapon[1]=-1;
     hit=st_enc_attack(&player,&boss,rules,high,0);assert(!hit.hull_damage && boss.hull==400u);

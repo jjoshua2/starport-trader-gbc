@@ -168,7 +168,9 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
 }
 
 void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_RENDER_BANKED {
-    uint8_t i,routes=0,chart[ST_MAP_ROWS*ST_MAP_COLUMNS];
+    uint8_t i,routes,mask=1u,chart[ST_MAP_ROWS*ST_MAP_COLUMNS];
+    uint8_t bits[ST_MAP_REACHABLE_BYTES],*byte=bits;
+    const STSystem *system=g->galaxy.systems;
     memset(chart,0,sizeof(chart));
     set_bkg_data(TILE_STAR_FAR,4u,map_tiles);
     set_bkg_data(TILE_ROUTE_HORIZONTAL,8u,chart_tiles);
@@ -183,15 +185,15 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
     fill_bkg_rect(19,ST_MAP_Y0,1,ST_MAP_ROWS,TILE_CHART_RIGHT);
     /* Build the target-independent chart once per full redraw. Reachable
      * stars win projection collisions regardless of system index. */
-    for(i=0;i<ST_SYSTEMS;i++){
-        const STSystem *system=&g->galaxy.systems[i];
-        uint8_t cell;
-        if(i==g->current)continue;
-        cell=chart_index(st_map_column(system),st_map_row(system));
-        if(st_map_is_reachable(g,i)){
-            ++routes;
-            chart[cell]=TILE_STAR_REACHABLE;
-        }else if(!chart[cell])chart[cell]=TILE_STAR_FAR;
+    routes=st_map_reachable_set(g,bits);
+    for(i=0;i<ST_SYSTEMS;i++,system++){
+        if(i!=g->current){
+            uint8_t cell=chart_index(st_map_column(system),st_map_row(system));
+            if(*byte&mask)chart[cell]=TILE_STAR_REACHABLE;
+            else if(!chart[cell])chart[cell]=TILE_STAR_FAR;
+        }
+        mask<<=1;
+        if(!mask){mask=1u;++byte;}
     }
     mark(chart,&g->galaxy.systems[g->current],TILE_STAR_HOME);
     /* Full map entry, mode switch, or return from another page refreshes
@@ -241,9 +243,9 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
     else if(error==ST_TRAVEL_NO_FUNDS)printf("CANT PAY TRIP COSTS");
     else if(error==ST_TRAVEL_WILD_UNARMED)printf("WILD NEEDS BEAM");
     else if(error!=ST_TRADE_OK)printf("TRAVEL UNAVAILABLE");
-    gotoxy(0,14);printf(jump?"Use singularity?":"Confirm voyage?");
+    gotoxy(0,14);printf(error==ST_TRAVEL_WILD_UNARMED?"Leave Wild behind?":jump?"Use singularity?":"Confirm voyage?");
     gotoxy(0,15);printf("SELECT: AVG PRICES");
-    gotoxy(0,16);printf(jump?"A: JUMP B: BACK":"A: WARP B: BACK");
+    gotoxy(0,16);printf(error==ST_TRAVEL_WILD_UNARMED?"A: LEAVE B: BACK":jump?"A: JUMP B: BACK":"A: WARP B: BACK");
 }
 
 static void draw_gauge(uint8_t row,uint16_t value,uint16_t capacity){

@@ -17,7 +17,7 @@ See [v1 scope](docs/SPEC_V1.md), [release checklist](docs/RELEASE_CHECKLIST.md),
 
 ## Controls
 
-From the title, START starts a new galaxy. A continues a live career or opens the last result for a finished one. SELECT sets commander skills, DOWN opens rankings, and B toggles sound. UP opens the four-career selector; confirm the desired slot with A, then Continue or New Game. RIGHT opens Flight Controls, where you can disable music or reduce motion for the session. The game asks for confirmation before replacing a career. At the spaceport, B saves and returns to the title for switching careers, START saves in place, and SELECT opens the Port Report. In the market, LEFT/RIGHT switch buy and sell lists with prices, stock and inventory. In Galaxy Map, UP/DOWN select fuel-range worlds and A opens warp confirmation.
+From the title, START starts a new galaxy. A continues a live career or opens the last result for a finished one. SELECT sets commander skills, DOWN opens rankings, and B toggles sound. UP opens the four-career selector; confirm the desired slot with A, then Continue or New Game. The last explicitly selected slot survives a power cycle. If a checksummed save cannot be loaded, the title reports it as unreadable and still requires confirmation before replacement. RIGHT opens Flight Controls, where you can disable music or reduce motion for the session. The game asks for confirmation before replacing a career. At the spaceport, B saves and returns to the title for switching careers, START saves in place, and SELECT opens the Port Report. In the market, LEFT/RIGHT switch buy and sell lists with prices, stock and inventory. In Galaxy Map, UP/DOWN select fuel-range worlds and A opens warp confirmation.
 
 Hold a direction to scroll through lists or adjust a proposed quantity. A, B, START and SELECT do not auto-repeat; market LEFT/RIGHT still switches tabs once per press. In a quantity dialog, UP/DOWN changes by one, LEFT/RIGHT by five, and SELECT toggles maximum legal quantity / one. A still confirms and B cancels, including dumping, jettison and plunder.
 
@@ -42,7 +42,7 @@ The title, warp and encounter scenes use original Game Boy Color tiles, sprites 
 
 After traveling, pirates, police or traders may appear. UP/DOWN select context actions and A confirms. B attempts to flee and SELECT attacks. A neutral patrol can inspect the ship, and some governments permit bribes. Cargo surrender can end a pirate fight. Neutral traders can offer one direction of trade per contact. LEFT/RIGHT choose an eligible commodity and A trades a unit at the displayed quote. When the opponent explicitly surrenders, you can board and plunder its cargo; eligible wrecks can be salvaged. Dangerous attacks, unnecessary inspection flight and bribe payments require confirmation. START saves the encounter.
 
-Engineer repairs occur during flight and at arrival, with surplus in-flight repair points restoring shields; the police record can improve over time. Fitted navigation, cloak, targeting and auto-repair gadgets raise their respective combat skills. Picking a fight without weapons exposes the ship to return fire and the same provocation penalties.
+Engineer repairs occur during flight and at arrival, with surplus in-flight repair points restoring shields; the police record can improve over time. Fitted navigation, cloak, targeting and auto-repair gadgets raise their respective combat skills. An unarmed commander cannot attack; the rejected action does not advance combat.
 
 ## Career and rankings
 
