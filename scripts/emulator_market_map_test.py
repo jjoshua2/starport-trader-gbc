@@ -286,7 +286,9 @@ def check_boarding(build_rom, planner, directory):
         assert "Take: Blasters" in screen_lines(emulator), screen_lines(emulator)
         press(emulator, "right")
         press(emulator, "a", settle=1200)
-        # Board state, remaining manifest, cost basis and chosen cargo survive restart.
+        # Mid-voyage boarding is intentionally not autosaved. START must
+        # still preserve the exact manifest, cost basis and chosen cargo.
+        press(emulator, "start", settle=1200)
         emulator.stop(save=True)
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
