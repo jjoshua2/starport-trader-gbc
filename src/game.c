@@ -172,6 +172,12 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
     st_experiment_init(g);
     return 1;
 }
+/* Palm Cargo.c: leave the requested bays free when buying at a port.
+ * A reserve larger than the current free space never discards cargo. */
+uint8_t st_game_market_buy_space(const STGame *g) ST_GAME_BANKED {
+    uint16_t used=st_game_hold(g)+g->leave_empty,capacity=st_game_cargo_bays(g);
+    return used>=capacity ? 0u : (uint8_t)(capacity-used);
+}
 uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     STSystem *sys;
     uint16_t space,avail,qty,price;
@@ -179,7 +185,7 @@ uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     if(good>=ST_GOODS || !amount)return ST_TRADE_NONE;
     sys=&g->galaxy.systems[g->current];price=g->buy_price[good];
     if(!price || !sys->stock[good])return ST_TRADE_NONE;
-    space=(uint16_t)(st_game_cargo_bays(g)-st_game_hold(g));
+    space=st_game_market_buy_space(g);
     if(!space)return ST_TRADE_NO_SPACE;
     if(spendable<(uint32_t)price)return ST_TRADE_NO_FUNDS;
     avail=sys->stock[good];

@@ -36,6 +36,10 @@ and its neighboring classes.
 | OB-07 | Palm Encounter.c:964 hides pirate bounty dialog for criminals but :1005 still pays them; Android GameState.java:5739 fixes the mismatch. | Only records >= -5 earn the ordinary pirate bounty; kills still improve the record. Test boundary before kill. Mantis unchanged. |
 | OB-08 | Palm Traveler.c's gear selection advances while the roll is below the cumulative weight; ship selection uses an inclusive boundary for a zero-based roll. | Draw each original percentage bucket exactly. Single-draw weapon chances become 50/35/15 rather than 50/0/50; ship, shield and gadget draws match their source tables. Better-of-many progression, equipment strengths and all constants unchanged. Exhaustively test 400 draws. |
 
+## Rare-equipment transfer arbitrage
+
+Palm `BuyShipEvent.c` charges 33,333/30,000/20,000 credits to retain Morgan's laser, Lightning Shield, and Fuel Compactor, while crediting 37,500/33,750/22,500 respectively in `ShipPrice.c`. For example, a Trader-3 Gnat carrying Morgan's laser and a compactor pays 10,083 credits to switch to a Firefly, then receives 15,717 to switch back: 5,634 credits created per cycle without trading or travel. Keep the port's existing retention fee equal to the ordinary 3/4 trade-in credit, making the same cycle cost 7,700. Restore the Palm choice to transfer or sell each compatible item, and allow purchases that sell incompatible gear. `test_shipyard` covers the cycle, optional sale, incompatible requests and exact-zero base ship price. No equipment list price, reward, or ship stat is changed.
+
 ## Already protected in Starport Trader
 
 - Event placement excludes occupied worlds and reserves fixed quest destinations

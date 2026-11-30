@@ -14,7 +14,7 @@
 /* Only the current ABI-specific layout is supported. No preview migrations.
  * Keep one format marker; change it on incompatible layout changes, including
  * same-size changes. The final v1 release is the first compatibility baseline. */
-#define ST_SAVE_VERSION 15u /* Lossless stock low bytes plus bounded high-byte rows. */
+#define ST_SAVE_VERSION 16u /* Lossless stock snapshot and saved cargo reserve. */
 #define ST_SAVE_HEADER_BYTES 14u
 /* Full world snapshots: preserve all non-stock fields and all 16-bit
  * quantities. Every world has ten low bytes. A sparse, fixed high-byte

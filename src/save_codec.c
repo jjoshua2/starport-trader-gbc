@@ -968,7 +968,7 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
     if(index==ST_SAVE_NO_SLOT)return 0;
     slot=ram+index*ST_SAVE_SLOT_BYTES;
     if(!read_game(g,slot+ST_SAVE_HEADER_BYTES))return 0;
-    if(g->criminal_quote_bits>>ST_GOODS || (g->preferences&~ST_PREF_MASK))return 0;
+    if(g->criminal_quote_bits>>ST_GOODS || (g->preferences&~ST_PREF_MASK) || g->leave_empty>ST_LEAVE_EMPTY_MAX)return 0;
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
        !st_career_name_valid(g->commander_name) ||
