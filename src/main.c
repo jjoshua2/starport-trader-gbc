@@ -106,6 +106,7 @@ static void feedback_line(void){
     else if(ship_feedback==ST_TRADE_NO_FUNDS)printf("NOT ENOUGH CREDITS");
     else if(ship_feedback==ST_TRADE_NO_SPACE)printf("CARGO TOO FULL");
     else if(ship_feedback==ST_TRADE_NO_SLOT)printf("NO EQUIPMENT SLOTS");
+    else if(ship_feedback==ST_TRADE_DEBT)printf("REPAY DEBT FIRST");
     else if(ship_feedback==ST_TRADE_UNAVAILABLE)printf("NOT SOLD HERE");
 }
 
@@ -318,6 +319,7 @@ static void draw(void){
         }
         gotoxy(0,12);printf("Cash: ");print_credits(game.credits);
         if(coverage_feedback==ST_TRADE_NO_FUNDS){gotoxy(0,13);printf("NOT ENOUGH CREDITS");}
+        else if(coverage_feedback==ST_TRADE_UNAVAILABLE){gotoxy(0,13);printf("NOT SOLD HERE");}
         gotoxy(0,14);printf("Fees paid ");print_credits(game.services.fees_paid);
         gotoxy(0,15);
         if(!game.services.escape_pod)printf("A: INSTALL POD");

@@ -27,6 +27,8 @@ uint32_t st_recovery_premium(const STGame *game) ST_GAME_BANKED {
 uint8_t st_recovery_buy_pod(STGame *game) ST_GAME_BANKED {
     if(game->encounter.active || game->game_over || game->services.escape_pod)
         return ST_TRADE_UNAVAILABLE;
+    if(game->galaxy.systems[game->current].market.tech<st_shiptypes[0].min_tech)
+        return ST_TRADE_UNAVAILABLE;
     if(game->credits<ST_ESCAPE_POD_COST)return ST_TRADE_NO_FUNDS;
     game->credits-=ST_ESCAPE_POD_COST;
     game->services.escape_pod=1u;
