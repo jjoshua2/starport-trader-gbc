@@ -3,7 +3,7 @@
 Host-only experiment. No changes to v1 gameplay, save bytes, SRAM ownership,
 career IDs, ROM menus or NG+ unlock rules. The 64 proposed IDs in
 tests/achievement_catalog.def are stable within this experiment, not a
-released compatibility contract. 50 have prototype criteria; 14
+released compatibility contract. 59 have prototype criteria; 5
 are pending and cannot be awarded. Titles fit 20 columns. Hidden titles
 and descriptions are revealed only after earning the achievement.
 
@@ -45,10 +45,10 @@ stories. Preserve the four player banks and both save copies. #168 measured
 ## Private CRC persistence experiment
 
 A second host executable uses an explicitly non-cartridge format marker
-0xA217 and appends 266 bytes to each CRC-covered record: 106 bytes of
+0xA317 and appends 269 bytes to each CRC-covered record: 109 bytes of
 explicit little-endian achievement state (three 16-byte masks, signed
 64-bit port margin, two purchased-model masks, pirate count, pending
-wormhole flag, 16-byte acknowledged mask and 27-byte assignment snapshot), plus 160 bytes for five pairs of story/new-story masks.
+wormhole flag, 16-byte acknowledged mask and 27-byte assignment snapshot and 3-byte mode metadata), plus 160 bytes for five pairs of story/new-story masks.
 The archive uses the existing corresponding captain names and rotates
 with the existing five-entry legacy history. There is no new captain ID.
 The real schema-17 cartridge and default host codec retain their existing
@@ -65,7 +65,7 @@ One thousand full careers must produce identical in-memory versus
 persisted achievement telemetry, plus 100 careers with repeated
 checkpoints and simulated interrupted writes. These runs use the same
 rules and seed pairs, not extra independent samples. The proposed
-266-byte addition fits the measured 1,137-byte per-copy headroom, but
+269-byte addition fits the measured 1,137-byte per-copy headroom, but
 actual SDCC encoding, migration and UI remain future work.
 
 New criteria: Fleet Collector (all ten actual ship purchases across the
@@ -104,3 +104,16 @@ small narrative survey/delivery prototype, not a live NG+ quest chain.
 The test uses genuine engine travel commands; prior victory/accomplishment
 history is a labeled fixture. Default playthroughs never invoke the
 assignment; original rules/telemetry remain unchanged.
+
+## Challenge mastery
+
+The combined host target `build/test_playthrough-challenge-achievements`
+uses real selected modifier mechanics from the difficulty lab and stores
+the selected mode, modifier mask and base difficulty with achievement
+state. A completed modified moon victory awards only its actual modifier
+flags plus the appropriate Hard+/Impossible+ achievement; no classic
+difficulty clear. Completing all six flags unlocks profile-wide
+All-Rounder, not a single captain's accomplishment. Legacy diagnostic
+profiles do not award modifier or classic mastery. Final tuning and live
+NG+ access/migration still require the accepted v1 baseline and human
+playtesting. No automatic rewards for achievements.

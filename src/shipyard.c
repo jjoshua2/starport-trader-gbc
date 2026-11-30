@@ -7,6 +7,12 @@
  * Ship purchases settle cargo and ordinary equipment in the trade-in.
  */
 #include "game.h"
+#ifdef ST_CHALLENGE_LAB
+#include "challenge_lab.h"
+#define ST_SERVICE_PRICE(n) st_lab_cost(n)
+#else
+#define ST_SERVICE_PRICE(n) (n)
+#endif
 #include "crew.h"
 #include "campaign.h"
 #include "cargo_quests.h"
@@ -59,7 +65,7 @@ uint8_t st_game_fuel_tanks(const STGame *g) ST_GAME_BANKED {
     return st_game_has_gadget(g,ST_GADGET_FUEL_COMPACTOR) ? 18u : st_shiptypes[g->ship_type].fuel_tanks;
 }
 uint8_t st_game_fuel_cost(const STGame *g) ST_GAME_BANKED {
-    return st_shiptypes[g->ship_type].fuel_cost;
+    return ST_SERVICE_PRICE(st_shiptypes[g->ship_type].fuel_cost);
 }
 uint16_t st_game_hull_max(const STGame *g) ST_GAME_BANKED {
     return (uint16_t)(st_shiptypes[g->ship_type].hull_strength+
@@ -70,7 +76,7 @@ uint8_t st_game_repair(STGame *g,uint16_t points) ST_GAME_BANKED {
     if(!points)return ST_TRADE_NONE;
     max_hull=st_game_hull_max(g);
     if(g->hull>=max_hull)return ST_TRADE_NONE;
-    price=st_shiptypes[g->ship_type].repair_cost;
+    price=ST_SERVICE_PRICE(st_shiptypes[g->ship_type].repair_cost);
     missing=(uint16_t)(max_hull-g->hull);
     if(points>missing)points=missing;
     if(price){

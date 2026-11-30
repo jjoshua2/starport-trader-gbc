@@ -8,6 +8,12 @@
 #pragma bank 3
 #endif
 #include "encounter_session.h"
+#ifdef ST_CHALLENGE_LAB
+#include "challenge_lab.h"
+#define ST_PATROL_RANGE(n) st_lab_patrol_range(n)
+#else
+#define ST_PATROL_RANGE(n) (n)
+#endif
 #include <string.h>
 
 static STAttackRules attack_rule(uint8_t difficulty,uint8_t is_player,
@@ -75,8 +81,8 @@ uint8_t st_enc_session_patrol(STEncounterSession *s,uint16_t reputation,
                 else s->opponent_fleeing=1u;
             }
         }else if((s->police_record<0 && !*inspected) ||
-                 (s->police_record<5 && roll(rng,(uint16_t)(12u-s->difficulty))==0u && !*inspected) ||
-                 (s->police_record>=5 && roll(rng,40u)==1u && !*inspected)){
+                 (s->police_record<5 && roll(rng,ST_PATROL_RANGE((uint16_t)(12u-s->difficulty)))==0u && !*inspected) ||
+                 (s->police_record>=5 && roll(rng,ST_PATROL_RANGE(40u))==1u && !*inspected)){
             s->police_pass=0u;*inspected=1u;
         }
     }

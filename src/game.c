@@ -36,7 +36,11 @@ static uint16_t clean_quote(const STGame *g,uint8_t good){
                       ((g->criminal_quote_bits>>good)&1u));
 }
 static uint16_t buy_quote(const STGame *g,int32_t base,int32_t sell){
-    int32_t buy=(base*(int32_t)(113u-g->trader_skill))/100L;
+    int32_t buy=(base*(int32_t)(113u-g->trader_skill
+#ifdef ST_CHALLENGE_LAB
+        +((st_lab_mask()&ST_LAB_TRADE_WAR)?3u:0u)
+#endif
+        ))/100L;
     if(buy<=sell)buy=sell+1L;
     return (uint16_t)buy;
 }

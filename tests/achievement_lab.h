@@ -25,11 +25,13 @@ typedef struct {
     STLegacyAssignment assignment;
     int64_t net_port_margin;
     uint16_t purchased_models,career_models,pirate_victories;
-    uint8_t pending_wormhole;
+    uint8_t pending_wormhole,mode,modifier_mask,mode_difficulty;
 } STAchievementState;
 /* Three masks + signed little-endian margin + three 16-bit counters + flag.
  * No native padding or compiler-dependent struct bytes in the trailer. */
-#define ST_ACH_STATE_BYTES (4u*ST_ACH_MASK_BYTES+8u+6u+1u+ST_SCORE_MAX_NAME+1u+6u)
+#define ST_ACH_STATE_BYTES (4u*ST_ACH_MASK_BYTES+8u+6u+1u+ST_SCORE_MAX_NAME+1u+6u+3u)
+/* Mode codes mirror the isolated challenge runner. Set only at new career. */
+uint8_t st_ach_mode(STAchievementState *s,uint8_t mode,uint8_t mask,uint8_t difficulty);
 uint8_t st_ach_state_valid(const STAchievementState *s);
 uint8_t st_ach_equal(const STAchievementState *a,const STAchievementState *b);
 void st_ach_encode(volatile uint8_t *dst,const STAchievementState *s);

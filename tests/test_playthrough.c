@@ -4,13 +4,13 @@
  */
 #include "game.h"
 #ifdef ST_ACHIEVEMENT_LAB
-#ifdef ST_CHALLENGE_LAB
-#error Classic achievement evidence cannot be used with experimental challenges
-#endif
 #include "achievement_lab.h"
 #endif
 #ifdef ST_CHALLENGE_LAB
 #include "challenge_lab.h"
+#define ST_BOT_REPAIR_PRICE(n) st_lab_cost(n)
+#else
+#define ST_BOT_REPAIR_PRICE(n) (n)
 #endif
 #include "career.h"
 #include "campaign.h"
@@ -78,7 +78,7 @@ static unsigned initial_budget(void){
 }
 static const char *challenge_name(void){
 #ifdef ST_CHALLENGE_LAB
-    return st_lab_profile->name;
+    return st_lab_requested_name();
 #else
     return "classic";
 #endif
@@ -101,6 +101,7 @@ static void require(int ok,const char *why){
     if(cfg.flea_start)fputs("Additional replay option: --flea-start\n",stderr);
 #ifdef ST_CHALLENGE_LAB
     fprintf(stderr,"Experimental binary: build/test_playthrough-lab --challenge %s --skill-budget %u\n",challenge_name(),initial_budget());
+    if(!strcmp(challenge_name(),"custom"))fprintf(stderr,"Use --modifiers %u instead of --challenge custom\n",st_lab_mask());
 #endif
     fprintf(stderr,"For persistent bank-history failures rerun original matrix: --seed %" PRIu32
         " --seeds %" PRIu32 " (same other options)\n",cfg.seed,cfg.seeds);
@@ -377,7 +378,7 @@ static int run(unsigned op,unsigned a,unsigned b,uint32_t qty){
         }else if(op==REPAIR){
             uint32_t n=g.hull-before.hull;
             require(g.hull>before.hull && n<=qty &&
-                g.credits+n*st_shiptypes[before.ship_type].repair_cost==before.credits,"repair accounting");
+                g.credits+n*ST_BOT_REPAIR_PRICE(st_shiptypes[before.ship_type].repair_cost)==before.credits,"repair accounting");
         }else if(op==SHIP){
             int64_t balance=(int64_t)before.credits-st_game_ship_delta(&before,(uint8_t)a);
             require(balance>=0 && g.credits==min32(ST_MAX_CREDITS,(uint32_t)balance) && g.ship_type==a,
@@ -556,7 +557,7 @@ static uint32_t shield_capacity(void){
 static uint32_t voyage_reserve(void){
     const STShipType *sh=&st_shiptypes[g.ship_type];
     return 180u+2u*st_game_next_service_cost(&g)+g.debt/10u+
-        (uint32_t)sh->repair_cost*st_game_hull_max(&g)/3u;
+        (uint32_t)ST_BOT_REPAIR_PRICE(sh->repair_cost)*st_game_hull_max(&g)/3u;
 }
 static uint32_t working_capital(void){
     uint32_t cash=g.credits;
@@ -605,7 +606,7 @@ static void maintain_competitive(void){
     if(g.fuel<st_game_fuel_tanks(&g))run(FUEL,0,0,UINT8_MAX);
     reserve=voyage_reserve();
     if(g.hull<st_game_hull_max(&g) && g.credits>reserve){
-        uint32_t points=ship->repair_cost?(g.credits-reserve)/ship->repair_cost:UINT16_MAX;
+        uint32_t points=ship->repair_cost?(g.credits-reserve)/ST_BOT_REPAIR_PRICE(ship->repair_cost):UINT16_MAX;
         if(points)run(REPAIR,0,0,min32(points,UINT16_MAX));
     }
     /* A pod costs 2k and makes catastrophic loss recoverable. Do not use
@@ -699,7 +700,7 @@ static void maintain(void){
     if(g.fuel<st_game_fuel_tanks(&g))run(FUEL,0,0,UINT8_MAX);
     reserve=180u+2u*st_game_next_service_cost(&g)+g.debt/10u+st_game_fuel_tanks(&g)*st_game_fuel_cost(&g);
     if(g.hull<st_game_hull_max(&g) && g.credits>reserve){
-        uint32_t points=ship->repair_cost?(g.credits-reserve)/ship->repair_cost:UINT16_MAX;
+        uint32_t points=ship->repair_cost?(g.credits-reserve)/ST_BOT_REPAIR_PRICE(ship->repair_cost):UINT16_MAX;
         if(points)run(REPAIR,0,0,min32(points,UINT16_MAX));
     }
     if(!g.debt && g.credits>4000u && (g.credits<400000u || g.campaign.moon_bought) && !st_game_hold(&g)){
@@ -1169,6 +1170,9 @@ static void play(void){
     last=(Command){WARP,0,0,0};
     policy_rng=seed^UINT32_C(0x9e3779b9)^(policy*UINT32_C(0x85ebca6b))^(difficulty*UINT32_C(0xc2b2ae35));
     if(!policy_rng)policy_rng=1;
+#ifdef ST_CHALLENGE_LAB
+    st_lab_begin(seed);
+#endif
     require(st_game_new_commander(&g,seed,(uint8_t)difficulty,initial[0],initial[1],initial[2],initial[3]),"new commander failed");
     require(g.credits==1000u,"not a genuine fresh career");
 #ifdef ST_ACHIEVEMENT_LAB
@@ -1176,6 +1180,9 @@ static void play(void){
     (void)st_save_load_achievements(&achievement[policy],bank);
  #endif
     st_ach_begin(&achievement[policy]);
+ #ifdef ST_CHALLENGE_LAB
+    require(st_ach_mode(&achievement[policy],st_lab_mode(),st_lab_mask(),(uint8_t)difficulty),"bad achievement challenge metadata");
+ #endif
 #endif
     if(!st_save_load_scores_slots(&scores,bank))st_scores_clear(&scores);
     (void)st_save_load_progress_slots(&progress,bank);base_completed=progress.completed;base_moons=progress.moon_victories;
@@ -1226,6 +1233,9 @@ static void play(void){
         cfg.competitive,cfg.competitive?2u:0u,cfg.flea_start,stats.peak_port_worth,stats.defeat_kind);
     printf(",\"challenge_profile\":\"%s\",\"skill_budget\":%u,\"flea_start_applied\":%u",
         challenge_name(),initial_budget(),stats.flea_start_applied);
+#ifdef ST_CHALLENGE_LAB
+    if(st_lab_mode()!=ST_LAB_CLASSIC)printf(",\"challenge_mask\":%u,\"challenge_mode\":%u",st_lab_mask(),st_lab_mode());
+#endif
     printf(",\"hull\":%u,\"fuel\":%u,\"surrenders\":%u,\"ransoms\":%u,\"rescues\":%u",
         g.hull,g.fuel,stats.outcomes[ST_ENC_OUTCOME_SURRENDERED],
         stats.outcomes[ST_ENC_OUTCOME_BLACKMAIL],stats.outcomes[ST_ENC_OUTCOME_RESCUED]);
@@ -1266,6 +1276,9 @@ int main(int argc,char **argv){
     unsigned i,j,k,all_voyages=0,all_contacts=0,all_buys=0,all_saves=0,all_rollbacks=0,all_events=0;
     uint32_t n;
     unsigned override_total=0;
+#ifdef ST_CHALLENGE_LAB
+    unsigned modifier_mask=0u;
+#endif
     for(i=1;i<(unsigned)argc;i++){
         const char *arg=argv[i],*v;
         if(!strcmp(arg,"--trace")){cfg.trace=1;continue;}
@@ -1280,6 +1293,10 @@ int main(int argc,char **argv){
         if(!strcmp(arg,"--challenge")){
             if(!st_lab_select(v)){fprintf(stderr,"Unknown experimental profile: %s\n",v);return 2;}
             continue;
+        }
+        if(!strcmp(arg,"--modifiers")){
+            n=number(v);if(!n || n>ST_LAB_MODIFIERS)return 2;
+            modifier_mask=(unsigned)n;continue;
         }
         if(!strcmp(arg,"--skill-budget")){
             n=number(v);
@@ -1317,6 +1334,9 @@ int main(int argc,char **argv){
         fprintf(stderr,"--skills requires four 1..10 values totaling %u\n",initial_budget());return 2;
     }
 #ifdef ST_CHALLENGE_LAB
+    if(modifier_mask){
+        if(strcmp(st_lab_requested_name(),"classic") || !st_lab_custom((uint8_t)(cfg.difficulty==ST_DIFFICULTIES?3u:cfg.difficulty),(uint8_t)modifier_mask))return 2;
+    }
     if(st_lab_profile->base_difficulty!=ST_LAB_ANY_DIFFICULTY){
         if(cfg.difficulty==ST_DIFFICULTIES)cfg.difficulty=st_lab_profile->base_difficulty;
         if(cfg.difficulty!=st_lab_profile->base_difficulty){fputs("Profile requires its specified base difficulty\n",stderr);return 2;}

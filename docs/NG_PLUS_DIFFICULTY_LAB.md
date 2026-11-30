@@ -67,3 +67,26 @@ within a build; 20 vs 25 also changes the allocation intentionally.
 The current bots still struggle with financial recovery and piracy.
 A profile that wins less is not automatically fair or appropriately
 balanced. Validate on several policy families and human playtests.
+
+## Distinct modifiers and randomized Hard+ (experimental)
+
+The older Veteran/Elite presets remain diagnostics, not menu tiers. Six
+independent knobs now exist: Warzone uses Elite fleet and equipment rules;
+Trade War adds three percentage points to port purchase spread (not sale
+quotes or RNG); Police State halves the ordinary inspection roll range
+(still at most once per voyage, respecting cloak); Hostile Frontier adds
+two pirate-strength points only in systems already having pirates;
+Scarce Resources increases paid fuel and hull repair unit prices by
+25%, rounded up (nominal resale/insurance valuation unchanged);
+High Stakes raises escape-pod Flea recovery cost from 500 to 1500 credits.
+All values are exploratory. Hard+ selects exactly one of six using an
+independent seed mix before galaxy initialization. A native custom mode
+accepts a bitmask 1..63 on Hard or Impossible. The old Impossible+ combat
+candidate remains reproducible; `impossible-plus-mix` tests a curated
+Warzone/Trade War/High Stakes combination on Impossible with stronger
+crew. Never change original Impossible. Combined achievement-lab binaries
+persist the selected challenge metadata for the career and verify
+challenge completion awards, not classic clears. The engine still uses
+process-local experiment configuration; these are not portable resume
+files or real NG+ unlocks. The CLI and benchmarks deliberately permit
+fresh experimental runs for calibration.

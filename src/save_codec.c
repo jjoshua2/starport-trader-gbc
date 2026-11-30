@@ -1040,7 +1040,8 @@ static uint8_t load_record(STGame *g,const volatile uint8_t *slot){
     }
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
     {STAchievementState decoded;
-     if(!st_ach_decode(&decoded,slot+ST_SAVE_ACH_OFFSET(0u)))return 0u;
+     if(!st_ach_decode(&decoded,slot+ST_SAVE_ACH_OFFSET(0u)) ||
+         (decoded.mode && decoded.mode_difficulty!=g->difficulty))return 0u;
     }
 #endif
     /* Defensive normalization: never restore fuel beyond installed tanks. */
@@ -1283,7 +1284,8 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     uint16_t i;
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
     /* Refuse bad evidence before invalidating even the older copy. */
-    if(!achievement || !st_ach_state_valid(achievement))return;
+    if(!achievement || !st_ach_state_valid(achievement) ||
+       (achievement->mode && achievement->mode_difficulty!=g->difficulty))return;
 #endif
     /* Publish the entire game, rankings and permanent progress with one commit marker. */
     for(i=0;i<4u;i++)slot[i]=0;

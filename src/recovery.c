@@ -6,6 +6,9 @@
 #endif
 
 #include "recovery.h"
+#ifdef ST_CHALLENGE_LAB
+#include "challenge_lab.h"
+#endif
 #include "bank_rules.h"
 #include "crew.h"
 #include "campaign.h"
@@ -52,6 +55,11 @@ uint8_t st_recovery_on_loss(STGame *game) ST_GAME_BANKED {
     uint8_t i,refresh_market;
     int32_t payout;
     uint32_t shortage;
+#ifdef ST_CHALLENGE_LAB
+    uint16_t fee=st_lab_recovery_fee();
+#else
+    const uint16_t fee=500u;
+#endif
     if(!game->services.escape_pod || game->hull || game->game_over)return 0u;
     refresh_market=(uint8_t)(game->current==ST_EVENT_GEMULON &&
         game->campaign_extra.invasion>=1u && game->campaign_extra.invasion<ST_INVASION_FAILED &&
@@ -64,9 +72,9 @@ uint8_t st_recovery_on_loss(STGame *game) ST_GAME_BANKED {
         if(payout>0)game->credits=(uint32_t)payout>ST_MAX_CREDITS-game->credits ?
             ST_MAX_CREDITS:game->credits+(uint32_t)payout;
     }
-    if(game->credits>=500u)game->credits-=500u;
+    if(game->credits>=fee)game->credits-=fee;
     else{
-        shortage=500u-game->credits;
+        shortage=fee-game->credits;
         game->debt=shortage>ST_MAX_CREDITS-game->debt?ST_MAX_CREDITS:game->debt+shortage;
         game->credits=0u;
     }
