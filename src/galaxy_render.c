@@ -27,6 +27,8 @@
 #define TILE_CHART_RIGHT 222u
 #define TILE_STAR_WORMHOLE 223u
 #define TILE_STAR_BOTH 224u
+/* Console Q glyph is a known quest destination, not a range assertion. */
+#define TILE_QUEST ('Q'-' ')
 #define GAUGE_WIDTH 8u
 #define GAUGE_STEPS 4u
 /* Four target-independent tile states fit in two bits per cell.
@@ -135,19 +137,38 @@ static void draw_route(uint8_t *chart,const STSystem *from,const STSystem *to){
 
 /* Draw the dynamic overlay from a clean base chart. The selected world
  * is always drawn last, including when it shares home's coarse tile. */
+/* Mark only revealed targets, preserving the home and selected-world
+ * symbols. Q is deliberately independent of fuel range: L/R can only
+ * select the subset actually reachable. The base chart cache is untouched. */
+static uint8_t quest_overlay(const STGame *g,uint8_t *chart,const uint8_t *worlds,
+                            uint8_t count,uint8_t selected,uint8_t *selected_quest){
+    uint8_t i,near=0u;
+    *selected_quest=0u;
+    for(i=0u;i<count;i++){
+        uint8_t world=worlds[i];
+        uint8_t cell=chart_index(st_map_column(&g->galaxy.systems[world]),
+                                 st_map_row(&g->galaxy.systems[world]));
+        if(world==selected)*selected_quest=1u;
+        if(st_map_is_reachable(g,world))near=1u;
+        if(chart[cell]!=TILE_STAR_HOME)chart[cell]=TILE_QUEST;
+    }
+    return near;
+}
 static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
                             uint8_t *chart,uint8_t partial){
     const STSystem *home=&g->galaxy.systems[g->current];
     uint8_t valid=jump ? selected<ST_SYSTEMS && selected!=g->current : st_map_is_reachable(g,selected);
+    uint8_t worlds[ST_MAP_QUEST_MAX],known=st_map_quest_targets(g,worlds),near=0u,selected_quest=0u;
     if(valid){
         const STSystem *dest=&g->galaxy.systems[selected];
         uint8_t wormhole=st_is_wormhole_route(&g->galaxy,g->current,selected);
         uint8_t overlap=st_map_column(home)==st_map_column(dest) &&
                         st_map_row(home)==st_map_row(dest);
         draw_route(chart,home,dest);
+        if(known)near=quest_overlay(g,chart,worlds,known,selected,&selected_quest);
         mark(chart,dest,overlap ? TILE_STAR_BOTH : (wormhole ? TILE_STAR_WORMHOLE : TILE_STAR_TARGET));
         set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
-        if(partial)fill_bkg_rect(0,14,20,2,0u);
+        if(partial)fill_bkg_rect(0,14,20,known?4u:2u,0u);
         gotoxy(0,14);printf("%s",st_system_names[selected]);
         gotoxy(0,15);
         if(jump)printf("Free single-use jump");
@@ -156,14 +177,17 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
             uint8_t fuel_cost=st_travel_distance(home,dest);
             printf("Fuel:%u  Left:%u",(unsigned)fuel_cost,(unsigned)(g->fuel-fuel_cost));
         }
-        if(!partial){
-            gotoxy(0,16);printf(jump?"A: JUMP  B: BACK":"A: WARP  B: BACK");
-            gotoxy(0,17);printf(jump?"U/D:1  L/R:10":"UP/DN: NEXT PLANET");
+        if(!partial || known){
+            gotoxy(0,16);printf(jump?(selected_quest?"A JUMP B BACK QUEST":"A: JUMP  B: BACK"):
+                                     (selected_quest?"A WARP B BACK QUEST":"A: WARP  B: BACK"));
+            gotoxy(0,17);printf(jump?"U/D:1  L/R:10":known?(near?"U/D ALL L/R QUEST":"U/D ALL Q: FAR"):"UP/DN: NEXT PLANET");
         }
     }else{
+        if(known)(void)quest_overlay(g,chart,worlds,known,selected,&selected_quest);
         set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
         if(partial)fill_bkg_rect(0,14,20,4,0u);
         gotoxy(0,14);printf("NO ROUTES IN RANGE");
+        if(known){gotoxy(0,16);printf("Q: QUEST DEST.");}
         gotoxy(0,17);printf("B: BACK");
     }
 }
@@ -233,6 +257,10 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
     st_map_voyage_preview(g,target,jump,&preview);
     shown_error=error!=ST_TRADE_OK?error:preview.status;
     gotoxy(0,3);printf("Target: %s",st_system_names[target]);
+    {
+        uint8_t worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(g,worlds),i;
+        for(i=0u;i<n;i++)if(worlds[i]==target){gotoxy(0,4);printf("KNOWN QUEST TARGET");break;}
+    }
     gotoxy(0,5);printf("World %u / 120",(unsigned)(target+1u));
     gotoxy(0,6);printf("Tech %u  Govt %u",(unsigned)world->market.tech,
                         (unsigned)world->market.politics);
