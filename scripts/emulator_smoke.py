@@ -146,31 +146,57 @@ assert changed(shipyard,catalog), "Ship list did not open"
 press(p,"down",settle=160)
 next_ship=img(p,"05d-next-ship.png")
 assert changed(catalog,next_ship), "Ship selection does not scroll"
-portrait_box=(96,32,160,88)
+portrait_box=(8,16,152,80)
 portraits=[catalog.crop(portrait_box),next_ship.crop(portrait_box)]
-for _ in range(8):
+# Entire native panel must have both room and ship palettes, not one
+# tiny sprite or a flat fill. Capture all ten unique catalog models.
+def showroom_attrs(p):
+    return tuple(bytes(p.memory[1,0x9800+32*y+1:0x9800+32*y+19]) for y in range(2,10))
+def showroom_signature(p):
+    tilemap=tuple(bytes(p.memory[0,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
+    used={tile for row in tilemap[2:10] for tile in row[1:19]}
+    return (tilemap,showroom_attrs(p),tuple((tile,bytes(p.memory[1,0x8000+16*tile:0x8010+16*tile])) for tile in sorted(used)))
+def check_showroom(p):
+    attrs=showroom_attrs(p)
+    flat=b"".join(attrs)
+    assert set(flat)=={0x0e,0x0f} and flat.count(0x0f)>=20,attrs
+    pic=p.screen.image.convert("RGB").crop(portrait_box)
+    assert len(set(pic.get_flattened_data()))>=5
+    return pic
+check_showroom(p)
+for i in range(8):
     press(p,"down",settle=160)
-    portraits.append(p.screen.image.convert("RGB").crop(portrait_box))
-assert all(len(set(portrait.get_flattened_data()))==4 for portrait in portraits), (
-    "A catalog portrait failed to use its native four-color panel"
-)
-silhouettes=set()
-for portrait in portraits:
-    background=portrait.getpixel((0,0))
-    silhouettes.add(bytes(pixel != background for pixel in portrait.get_flattened_data()))
-assert len(silhouettes)==10, (
-    "Two ship models shared the same catalog silhouette"
-)
-press(p,"down",settle=160)  # Wrap to current hull; do not offer to buy it.
+    portraits.append(check_showroom(p))
+    img(p,f"05c-showroom-{i+2}.png")
+assert len({portrait.tobytes() for portrait in portraits})==10,"Two ship models shared a catalog illustration"
+press(p,"down",settle=160)  # Wrap to current hull.
 press(p,"a",settle=160)
-assert not changed(catalog,p.screen.image.convert("RGB")), "A offered to buy current hull"
-press(p,"down",settle=160)  # Choose a different ship before confirming.
+assert not changed(catalog,p.screen.image.convert("RGB")),"A offered to buy current hull"
+press(p,"down",settle=160)
+expected=showroom_signature(p)
+press(p,"up",settle=160)
+p.button_press("down")
+for frames in range(1,25):
+    p.tick(1,render=False)
+    if frames==2:p.button_release("down")
+    assert not p.memory[0xFF4D]&0x80,"Showroom browsing entered turbo"
+    if showroom_signature(p)==expected:break
+else:raise AssertionError("Showroom redraw exceeded 24 frames")
+p.button_release("down")
+p.tick(3,render=True)
+assert showroom_signature(p)==expected
+print(f"Showroom full tile/attribute/pattern redraw: {frames} frames",flush=True)
+# Details are optional and do not buy. A on the showroom still opens
+# the original explicit trade confirmation.
+press(p,"select",settle=160)
+details=img(p,"05d-ship-details.png")
+assert "Needs tech" in " ".join(screen_lines(p)) and "SEL: SHOWROOM" in screen_lines(p)
+press(p,"select",settle=160)
+assert not changed(next_ship,p.screen.image.convert("RGB"))
 press(p,"a",settle=160)
 confirmation=img(p,"05dd-confirm-ship.png")
-assert changed(next_ship,confirmation), "A did not open ship purchase confirmation"
-assert not changed(portraits[1],confirmation.crop(portrait_box)), (
-    "The confirmation screen did not preserve the selected portrait"
-)
+assert changed(next_ship,confirmation),"A did not open ship purchase confirmation"
+assert "A: CONFIRM TRADE" in screen_lines(p)
 press(p,"b",settle=120)
 press(p,"b",settle=120)
 assert not changed(shipyard.crop((96,32,160,56)),

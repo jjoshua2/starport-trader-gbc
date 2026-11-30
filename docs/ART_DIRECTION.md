@@ -11,6 +11,15 @@
 - Atmosphere is allowed; mechanical leaks are not. Local visible event associations may use red prices + ! and named events (#179). No hidden resources, remote market status or future prices. The two Navigator views are route/quest and all eight publicly inspectable tech levels; no extra government groupings or automatic route solver. Retain known-quest markers, exact selected data and manual planning.
 - Animate deliberate feedback: engine thrust, shield absorption, actual damage, arriving scenery, victory or escape. Never reveal or animate an uncommitted combat result. Motion should not delay routine menus; respect the existing reduced-motion setting and stop/boost behavior. Avoid strong flashes.
 
+## Screen density and composition
+
+The owner reviewed the first native screenshots: the planetary arrival art is promising, but menu-heavy screens still look early-alpha. Use the arrival scene as an internal art benchmark; use Pokémon's compact battle panels and framed dialogue, alongside Oracle's layered scenery, as composition references only. The intended interface is predominantly deep navy/charcoal with warm light text. Do not equate more colored text with better art.
+
+- High frequency: market keeps ten visible commodities and fast navigation; map keeps two views and manual route planning.
+- Medium frequency: ship catalog gets one large art-first showroom panel per hull, compact primary specifications and price, optional details, and the existing explicit trade confirmation. Avoid repeated mandatory animations and keep held browsing responsive.
+- Safe arrival: consider a clearly quoted maintenance panel only when actually docked; B skips without spending, A freshly confirms a displayed quote, and auto-service shows actual results instead of repeated prompts. No new automatic purchases beyond the existing cash-protected preferences.
+- Rare events, boss introductions and endings: substantial original illustrations and brief skippable animation; retain every choice, cost, warning and outcome. Combat artwork/impact effects stay within the established reveal/stop cadence.
+
 ## Hardware and palette contracts
 
 Native CGB background tiles have 2bpp pixels and one of eight four-entry BG palettes. Sprite tiles have eight OBJ palette choices, with transparent pixel zero. Use palettes as a screen-local resource, not a global flat tint. Existing ownership contracts are authoritative until changed with tests:

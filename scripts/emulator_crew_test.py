@@ -24,12 +24,11 @@ def browse_bumblebee(emulator):
     select_shipyard(emulator, "BUY SHIP")
     for _ in range(10):
         rows = screen_lines(emulator)
-        if rows[4][:12].strip() == "Bumblebee":
+        if rows[1] == "Bumblebee":
             break
         press(emulator, "down")
     rows = screen_lines(emulator)
-    # The tilemap also contains the portrait to the right of the name.
-    assert rows[4][:12].strip() == "Bumblebee" and "Crew berths: 1" in rows, rows
+    assert rows[1] == "Bumblebee" and "Crew berths: 1" in rows, rows
     return "NOT SOLD HERE" not in rows
 
 

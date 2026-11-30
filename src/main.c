@@ -21,6 +21,7 @@
 #include "cinematic.h"
 #include "hangar.h"
 #include "shipyard_ui.h"
+#include "ship_showcase.h"
 #include "sram_gb.h"
 #include "galaxy_render.h"
 #include "trade_render.h"
@@ -74,7 +75,7 @@ static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static STBankAmount bank_edit;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
 static uint8_t ship_menu=0,chosen_ship=2,gear_category=0,gear_item=0,gear_slot=0,ship_feedback=255;
-static uint8_t ship_keep,gear_return;
+static uint8_t ship_keep,gear_return,ship_details;
 static uint8_t service_choice,service_return,service_done,tip_return,tip_yes;
 static uint8_t sell_category;
 static uint8_t crew_role;
@@ -223,6 +224,7 @@ static void draw(void){
         gotoxy(0,17);printf("B: CANCEL");
         return;
     }
+    if(page==PAGE_SHIP_LIST && !ship_details){st_draw_ship_showcase(&game,chosen_ship);return;}
     header();
     if(page==PAGE_SERVICE_TIP){st_draw_service_tip(&game,tip_yes);return;}
     if(page==PAGE_SERVICE){st_draw_service(&game,service_choice,service_done);return;}
@@ -460,6 +462,11 @@ static void press(uint8_t key){
             good=key==J_UP?(good?good-1u:ST_GOODS-1u):(uint8_t)((good+1u)%ST_GOODS);
             st_move_market_cursor(&game,old,good,tab_sell);
             return;
+        }
+        if(page==PAGE_SHIP_LIST && !ship_details){
+            chosen_ship=key==J_UP?(chosen_ship?chosen_ship-1u:ST_BUYABLE_SHIPS-1u):
+                (uint8_t)((chosen_ship+1u)%ST_BUYABLE_SHIPS);
+            st_draw_ship_showcase(&game,chosen_ship);return;
         }
         if(page==PAGE_SHIP){
             old=ship_menu;
@@ -918,7 +925,7 @@ static void press(uint8_t key){
             ship_feedback=255;
             if(ship_menu==0u)ship_feedback=st_game_refuel(&game,st_game_fuel_tanks(&game));
             else if(ship_menu==1u)ship_feedback=st_game_repair(&game,65535u);
-            else if(ship_menu==2u){chosen_ship=game.ship_type<ST_BUYABLE_SHIPS?game.ship_type:ST_SHIP_GNAT;page=PAGE_SHIP_LIST;}
+            else if(ship_menu==2u){chosen_ship=game.ship_type<ST_BUYABLE_SHIPS?game.ship_type:ST_SHIP_GNAT;ship_details=0u;page=PAGE_SHIP_LIST;}
             else if(ship_menu==3u)page=PAGE_GEAR_LIST;
             else if(ship_menu==4u){sell_category=0u;gear_slot=0u;page=PAGE_GEAR_SELL;}
             else{
@@ -956,6 +963,7 @@ static void press(uint8_t key){
         if(key & J_UP)chosen_ship=chosen_ship?chosen_ship-1u:ST_BUYABLE_SHIPS-1u;
         if(key & J_DOWN)chosen_ship=(uint8_t)((chosen_ship+1u)%ST_BUYABLE_SHIPS);
         if(key & J_B)page=PAGE_SHIP;
+        else if(key & J_SELECT)ship_details^=1u;
         else if(key & J_A && chosen_ship!=game.ship_type){
             ship_keep=st_game_ship_transfer_mask(&game,chosen_ship);page=PAGE_SHIP_CONFIRM;
         }
