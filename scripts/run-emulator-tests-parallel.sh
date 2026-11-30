@@ -16,6 +16,7 @@ rm -f build/emu-logs/*.failed
 printf '%s\n' \
   "smoke:$PYTHON scripts/emulator_smoke.py $ROM" \
   "defeat:$PYTHON scripts/emulator_defeat_test.py $ROM" \
+  "identity:$PYTHON scripts/emulator_identity_test.py $ROM" \
   "preview-career:$PYTHON scripts/emulator_preview_career_test.py $ROM $PLANNER" \
   "career-replay:$PYTHON scripts/emulator_career_replay.py $ROM $PLANNER" \
   "moon-replay:$PYTHON scripts/emulator_career_replay.py $ROM $PLANNER --moon" \

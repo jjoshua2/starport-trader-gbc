@@ -96,26 +96,6 @@ uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED {
     if(quote>10000UL)quote=10000UL;
     return (uint16_t)quote;
 }
-/* Original Encounter.c attack/flee/bribe warnings. A single confirmation
- * replaces multiple consecutive Palm dialogs; never mutate state to ask. */
-uint8_t st_game_encounter_needs_confirmation(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
-    const STEncounterSession *s=&g->encounter.session;
-    uint8_t kind=g->encounter.kind,inspection;
-    if(!g->encounter.active || s->phase!=ST_ENC_ACTIVE)return 0u;
-    inspection=(uint8_t)(kind==ST_ENC_POLICE && !s->hostile && !s->opponent_fleeing && !s->police_pass);
-    if(action==ST_ENC_ACTION_BRIBE)return st_game_encounter_bribe(g)!=0u;
-    if(action==ST_ENC_ACTION_ATTACK){
-        if((kind==ST_ENC_POLICE || kind==ST_ENC_CUSTOMS) && g->police_score> -10)return 1u;
-        if(inspection && !contraband(g))return 1u;
-        if(kind==ST_ENC_TRADER && !s->hostile && !s->opponent_fleeing && g->police_score>=0)return 1u;
-        if(kind>=ST_ENC_AHAB && kind<=ST_ENC_HUIE && !s->hostile)return 1u;
-    }
-    if(action==ST_ENC_ACTION_FLEE){
-        if(kind==ST_ENC_CUSTOMS && !s->hostile)return 1u;
-        if(inspection && !contraband(g) && g->wild.status!=1u && !st_reactor_active(g))return 1u;
-    }
-    return 0u;
-}
 static uint8_t inspect(STGame *g){
     uint8_t seized=contraband(g);
     uint32_t fine;
@@ -608,6 +588,9 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
         return ST_ENC_OUTCOME_DESTROYED;
     }
     if(phase==ST_ENC_WON){
+        /* Palm's commander status totals only the ordinary three kill
+         * categories, including Mantis and quest bosses in pirate kills. */
+        if(e->kind>=ST_ENC_PIRATE && e->kind<=ST_ENC_SCARAB && g->kills<UINT32_MAX)++g->kills;
         st_boss_won(g,e->kind);
         st_rare_victory(g);
         if(t.reward_credits>ST_MAX_CREDITS-g->credits)g->credits=ST_MAX_CREDITS;

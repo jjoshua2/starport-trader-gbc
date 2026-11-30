@@ -6,6 +6,7 @@
 #define STARPORT_GAME_H
 #include "galaxy.h"
 #include "ship_catalog.h"
+#include "score_rules.h"
 #ifdef __SDCC
 #define ST_GAME_BANKED __banked
 #else
@@ -96,6 +97,8 @@ typedef struct {
     int16_t police_score;
     STEncounterState encounter;
     uint16_t reputation;
+    uint32_t kills; /* Original aggregate of pirate, police and trader kills. */
+    char commander_name[ST_SCORE_MAX_NAME+1u];
     uint8_t game_over;
     STShipServices services;
     STCampaign campaign;
@@ -176,8 +179,8 @@ uint8_t st_game_fuel_tanks(const STGame *g) ST_GAME_BANKED;
 uint16_t st_game_hull_max(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_fuel_cost(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_repair(STGame *g, uint16_t points) ST_GAME_BANKED;
-int32_t st_game_ship_without_cargo(const STGame *g,uint8_t insured) ST_GAME_BANKED;
 int32_t st_game_ship_tradein(const STGame *g) ST_GAME_BANKED;
+int32_t st_game_ship_without_cargo(const STGame *g,uint8_t insured) ST_GAME_BANKED;
 int32_t st_game_ship_delta(const STGame *g, uint8_t ship_type) ST_GAME_BANKED;
 uint8_t st_game_ship_gear_fits(const STGame *g,uint8_t ship_type) ST_GAME_BANKED;
 uint8_t st_game_purchase_ship(STGame *g, uint8_t ship_type) ST_GAME_BANKED;

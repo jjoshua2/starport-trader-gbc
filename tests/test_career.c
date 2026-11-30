@@ -119,6 +119,29 @@ static void test_permanent_progress(void){
     assert(st_save_load_slots(&restored,ram) && restored.career_extension[15]==0x42u);
     assert(st_save_load_progress_slots(&progress,ram) && progress.completed==6u);
 }
+static void test_names(void){
+    char name[ST_SCORE_MAX_NAME+1u]="COMMANDER";
+    assert(st_career_copy_name(name,"  ALPHA-1  ") && !strcmp(name,"ALPHA-1"));
+    assert(st_career_name_valid(name) && !st_career_name_valid("   "));
+    assert(!st_career_copy_name(name," ") && !strcmp(name,"ALPHA-1"));
+    assert(!st_career_copy_name(name,"A\nB") && !strcmp(name,"ALPHA-1"));
+    assert(st_career_copy_name(name,"ABCDEFGHIJKLMNOPQRST"));
+    assert(st_career_name_valid(name) && strlen(name)==ST_SCORE_MAX_NAME);
+    assert(!st_career_copy_name(name,"ABCDEFGHIJKLMNOPQRSTU"));
+    assert(st_game_new(&game,121UL,2u));
+    assert(!strcmp(game.commander_name,"COMMANDER") && !game.kills);
+    assert(st_career_copy_name(game.commander_name,"ALPHA-1"));
+    game.kills=12345UL;
+    memset(ram,0,sizeof(ram));st_scores_clear(&scores);
+    st_save_store_slots(ram,&game);
+    assert(st_save_load_slots(&restored,ram) && !strcmp(restored.commander_name,"ALPHA-1") &&
+           restored.kills==12345UL);
+    assert(st_career_finish(&restored,&scores,ST_CAREER_RETIRED));
+    st_save_store_profile_slots(ram,&restored,&scores);
+    assert(st_game_new(&game,122UL,2u) && !game.kills);
+    st_save_store_slots(ram,&game);
+    assert(st_save_load_scores_slots(&rankings,ram) && !strcmp(rankings.entries[0].name,"ALPHA-1"));
+}
 int main(void){
     int32_t estate,points;
     assert(!st_save_has_slots(ram));
@@ -195,6 +218,7 @@ int main(void){
     test_preview_charter();
     test_trade_and_retire();
     test_permanent_progress();
+    test_names();
     puts("PASS: retire and record defeats once, preserve results, permanent progression, recover interrupted saves");
     return 0;
 }
