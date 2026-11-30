@@ -36,7 +36,7 @@
 #include "ui_input.h"
 
 enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP, PAGE_ENCOUNTER, PAGE_ENDING, PAGE_BANK, PAGE_CAREER, PAGE_RETIRE, PAGE_RANKINGS, PAGE_RESTART, PAGE_COVERAGE };
-enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QUEST_LOG, PAGE_NEWS, PAGE_ROSTER, PAGE_AVERAGE, PAGE_FLIGHT_OPTIONS, PAGE_NAME, PAGE_STATS, PAGE_SLOT_SELECT, PAGE_EQUIPMENT_OVERVIEW };
+enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QUEST_LOG, PAGE_NEWS, PAGE_ROSTER, PAGE_AVERAGE, PAGE_FLIGHT_OPTIONS, PAGE_NAME, PAGE_STATS, PAGE_SLOT_SELECT, PAGE_EQUIPMENT_OVERVIEW, PAGE_BANK_AMOUNT };
 static STGame game;
 static STHighScores scores;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1;
@@ -61,6 +61,8 @@ static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
+static uint8_t bank_repay;
+static uint32_t bank_amount,bank_limit,bank_step;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
 static uint8_t ship_menu=0,chosen_ship=2,gear_category=0,gear_item=0,gear_slot=0,ship_feedback=255;
 static uint8_t ship_keep;
@@ -275,6 +277,7 @@ static void draw(void){
         gotoxy(0,6);printf("Debt: ");print_credits(game.debt);
         gotoxy(0,8);printf("Loan available:");
         gotoxy(0,9);print_credits(st_game_available_loan(&game));
+        gotoxy(0,10);printf("UP: LOAN DN: REPAY");
         gotoxy(0,11);printf("Debt: 10%% / warp");
         gotoxy(0,12);
         if(bank_feedback==1u)printf("Loan received");
@@ -285,6 +288,17 @@ static void draw(void){
         gotoxy(0,15);printf("SELECT: PAY 500");
         gotoxy(0,16);printf("B: BACK");
         gotoxy(0,17);printf("START: SAVE");
+    }else if(page==PAGE_BANK_AMOUNT){
+        gotoxy(0,3);printf(bank_repay?"REPAY DEBT":"BORROW CREDITS");
+        gotoxy(0,5);printf("Credits: ");print_credits(game.credits);
+        gotoxy(0,6);printf("Debt: ");print_credits(game.debt);
+        gotoxy(0,8);printf("Maximum: ");print_credits(bank_limit);
+        gotoxy(0,10);printf("Amount: ");print_credits(bank_amount);
+        gotoxy(0,12);printf("Step: ");print_credits(bank_step);
+        gotoxy(0,14);printf("UP/DN: +/- STEP");
+        gotoxy(0,15);printf("L/R: STEP SIZE");
+        gotoxy(0,16);printf("SEL: MAX / ZERO");
+        gotoxy(0,17);printf("A: OK  B: CANCEL");
     }else if(page==PAGE_COVERAGE){
         gotoxy(0,3);printf("SHIP COVERAGE");
         gotoxy(0,5);printf("Escape pod: %s",game.services.escape_pod ? "READY" : "NONE");
@@ -321,6 +335,7 @@ static void draw(void){
            gotoxy(0,(uint8_t)(7+i*2));
            printf("%c %s",i==menu_item?'>':' ',menu_names[i]);
         }
+        gotoxy(0,8);printf("L: MARKET  R: MAP");
         gotoxy(0,16);printf("A: OPEN B:TITLE");
         gotoxy(0,17);printf("START:SAVE SEL:INFO");
     }else if(page==PAGE_MARKET){
@@ -690,7 +705,9 @@ static void press(uint8_t key){
         if(key & (J_UP|J_DOWN|J_A))enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         if(key & J_UP)menu_item=menu_item?menu_item-1:HUB_ITEMS-1u;
         if(key & J_DOWN)menu_item=(uint8_t)((menu_item+1u)%HUB_ITEMS);
-        if(key & J_A){
+        if(key & (J_A|J_LEFT|J_RIGHT)){
+            if(key & J_LEFT)menu_item=0u;
+            else if(key & J_RIGHT)menu_item=1u;
             page=menu_pages[menu_item];
             if(page==PAGE_MAP){
                 jump_mode=0u;
@@ -774,6 +791,19 @@ static void press(uint8_t key){
     }else if(page==PAGE_BANK){
         if(key & J_B)page=PAGE_HUB;
         else if(key & J_RIGHT){coverage_feedback=ST_TRADE_NONE;page=PAGE_COVERAGE;}
+        else if(key & (J_UP|J_DOWN)){
+            bank_repay=(uint8_t)((key & J_DOWN)!=0u);
+            bank_limit=bank_repay?game.debt:st_game_available_loan(&game);
+            {
+                uint32_t cash=bank_repay?game.credits:ST_MAX_CREDITS-game.credits;
+                if(bank_limit>cash)bank_limit=cash;
+            }
+            if(bank_limit){
+                bank_amount=bank_limit<500UL?bank_limit:500UL;
+                bank_step=100UL;
+                page=PAGE_BANK_AMOUNT;
+            }else bank_feedback=3u;
+        }
         else if(key & (J_A|J_SELECT)){
             uint32_t amount=0;
             if(key & J_A)amount=st_game_borrow(&game,500u);
@@ -781,6 +811,17 @@ static void press(uint8_t key){
             bank_feedback=amount ? (key & J_A ? 1u : 2u) : 3u;
             if(amount){st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;}
         }
+    }else if(page==PAGE_BANK_AMOUNT){
+        if(key & J_B)page=PAGE_BANK;
+        else if(key & J_A){
+            uint32_t amount=bank_repay?st_game_repay(&game,bank_amount):st_game_borrow(&game,bank_amount);
+            bank_feedback=amount?(bank_repay?2u:1u):0u;
+            if(amount){st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;}
+            page=PAGE_BANK;
+        }else if(key & J_SELECT)bank_amount=bank_amount==bank_limit?0UL:bank_limit;
+        else if(key & J_LEFT){if(bank_step>1UL)bank_step/=10UL;}
+        else if(key & J_RIGHT){if(bank_step<10000000UL)bank_step*=10UL;}
+        else if(key & (J_UP|J_DOWN))bank_amount=st_ui_amount(bank_amount,bank_limit,bank_step,(uint8_t)((key & J_UP)!=0u));
     }else if(page==PAGE_COVERAGE){
         if(key & J_B)page=PAGE_BANK;
         else if(key & J_A){
@@ -962,7 +1003,7 @@ static void press(uint8_t key){
  * confirmation-screen actions. Modal roster dismissal disables navigation. */
 static uint8_t repeat_mask(void){
     if(arrival_frames)return 0u;
-    if(page==PAGE_TRADE || page==PAGE_NAME || page==PAGE_GEAR_LIST || page==PAGE_GEAR_SELL ||
+    if(page==PAGE_TRADE || page==PAGE_BANK_AMOUNT || page==PAGE_NAME || page==PAGE_GEAR_LIST || page==PAGE_GEAR_SELL ||
        (page==PAGE_MAP && jump_mode))
         return J_UP|J_DOWN|J_LEFT|J_RIGHT;
     if(page==PAGE_HUB || page==PAGE_MARKET || page==PAGE_MAP ||

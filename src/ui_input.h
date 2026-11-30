@@ -52,4 +52,10 @@ static inline uint8_t st_ui_quantity_toggle_max(uint8_t quantity,uint8_t limit){
     if(!limit)return 0u;
     return quantity==limit?1u:limit;
 }
+/* Exact 32-bit amount editing without signed conversions or overflow. */
+static inline uint32_t st_ui_amount(uint32_t value,uint32_t limit,uint32_t step,uint8_t up){
+    if(value>limit)value=limit;
+    if(up)return step>limit-value?limit:value+step;
+    return step>value?0UL:value-step;
+}
 #endif
