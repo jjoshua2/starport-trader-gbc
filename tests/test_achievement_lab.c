@@ -130,6 +130,13 @@ int main(void){
      assert(st_ach_prepare_career(s,&candidate,5u,3u,0u,4u,25u,0u));
      assert(!st_ach_prepare_career(s,&candidate,1u,1u,8u,0u,21u,0u));
      st_ach_record(s,ST_ACH_WORMHOLE);
+     assert(!(st_ach_available_scenarios(s,1u)&ST_ACH_BONUS_NETWORK));
+     assert(!st_ach_prepare_career(s,&candidate,1u,1u,8u,0u,21u,0u));
+     assert(st_game_new(&g,93009u,2u));
+     g.experiment_status=ST_EX_FAILED;st_ach_observe(s,&g);
+     assert(!(st_ach_available_scenarios(s,1u)&ST_ACH_BONUS_NETWORK));
+     g.experiment_status=ST_EX_READY;st_ach_observe(s,&g);
+     assert(st_ach_has(s->profile,ST_ACH_EXPERIMENT));
      assert(!st_ach_available_scenarios(s,0u));
      assert(st_ach_prepare_career(s,&candidate,1u,1u,8u,0u,21u,0u));
      assert(!st_ach_prepare_career(s,&candidate,1u,2u,8u,3u,21u,0u));

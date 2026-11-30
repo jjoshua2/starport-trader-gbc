@@ -134,8 +134,9 @@ Hard+ previews one undiscovered core scenario selected independently of game
 RNG. A committed start discovers it even if the career later loses or is
 abandoned. No repeats until exhausted; after all three, the offer function
 returns none and the player may pick an unlocked scenario at any original
-difficulty. The optional Wormhole Network is unlocked by the actual Through
-the Gate achievement, once NG+ is available. It is not in the Hard+ random pool.
+difficulty. The optional Wormhole Network is unlocked by Time and Space (successful
+singularity experiment), once NG+ is available. Ordinary wormhole traversal
+remains an introductory achievement and does not unlock the scenario. It is not in the Hard+ random pool.
 Four per-scenario highest clear fields distinguish discovery from victory;
 0 means never won and 1..5 means the highest original difficulty plus one.
 All-Rounder requires the three core clears, not the bonus or combinations.

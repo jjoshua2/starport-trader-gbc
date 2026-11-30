@@ -13,6 +13,7 @@
 #define ST_BOT_REPAIR_PRICE(n) (n)
 #endif
 #include "career.h"
+#include "bank_rules.h"
 #include "campaign.h"
 #include "boss_quests.h"
 #include "cargo_quests.h"
@@ -49,12 +50,13 @@ typedef struct {
     unsigned ops[COMMANDS],refused[COMMANDS],offers[EVENTS],quests[EVENTS];
     unsigned kinds[KINDS],actions[ACTIONS],outcomes[OUTCOMES],worlds,defeat_kind,flea_start_applied;
     int32_t peak_port_worth;
+    unsigned recovery_sales,recovery_ships,recovery_loans,mixed_loads,unfiltered_departures;
 } Stats;
 typedef struct {
     uint32_t seed,seeds,max_voyages,max_days,max_commands,save_every,corrupt_every;
-    unsigned policy,difficulty,trace,retire,smoke,coverage,competitive,flea_start;
+    unsigned policy,difficulty,trace,retire,smoke,coverage,competitive,flea_start,resilient,diagnose;
 } Config;
-static Config cfg={83837u,1u,100u,200u,12000u,53u,3u,POLICIES,ST_DIFFICULTIES,0u,0u,0u,0u,0u,0u};
+static Config cfg={83837u,1u,100u,200u,12000u,53u,3u,POLICIES,ST_DIFFICULTIES,0u,0u,0u,0u,0u,0u,0u,0u};
 static STGame g,twin,before,prior,loaded;
 static STHighScores scores,twin_scores,prior_scores,loaded_scores;
 static uint8_t ram[ST_SAVE_RAM_BYTES],ram_before[ST_SAVE_RAM_BYTES],torn[ST_SAVE_RAM_BANK_BYTES];
@@ -99,6 +101,8 @@ static void require(int ok,const char *why){
     if(skill_override[0])fprintf(stderr,"Additional replay option: --skills %u,%u,%u,%u\n",
         skill_override[0],skill_override[1],skill_override[2],skill_override[3]);
     if(cfg.flea_start)fputs("Additional replay option: --flea-start\n",stderr);
+    if(cfg.resilient)fputs("Additional replay option: --resilient\n",stderr);
+    if(cfg.diagnose)fputs("Additional replay option: --diagnose-stalls\n",stderr);
 #ifdef ST_CHALLENGE_LAB
     fprintf(stderr,"Experimental binary: build/test_playthrough-lab --challenge %s --skill-budget %u\n",challenge_name(),initial_budget());
     if(!strcmp(challenge_name(),"custom"))fprintf(stderr,"Use --modifiers %u instead of --challenge custom\n",st_lab_mask());
@@ -576,6 +580,84 @@ static int ship_utility(const STShipType *sh){
         (fighter?38:12)*sh->weapon_slots+20*sh->gadget_slots+
         15*sh->crew_quarters+sh->hull_strength/2-6*sh->fuel_cost;
 }
+/* Revision 3: liquidity before optional maintenance. Use exact visible
+ * refund/delta quotes, not trial execution or future RNG. Preserve special
+ * equipment and accepted passenger/reactor commitments. */
+static uint32_t liquidity_floor(void){
+    return 650u+2u*st_game_next_service_cost(&g)+g.debt/10u+
+        (uint32_t)st_game_fuel_tanks(&g)*st_game_fuel_cost(&g);
+}
+static void recover_liquidity(void){
+    unsigned pass,cat,i,best_cat,best_slot,best_ship;
+    uint32_t target,refund,best_refund;
+    int32_t delta,best_delta;
+    if(g.game_over || g.encounter.active)return;
+    /* Stop recurring costs before spending the last credits. */
+    if(g.services.insurance && g.credits<3u*st_game_next_service_cost(&g)+800u)run(INSURANCE,0,0,0);
+    while(st_mercenary_count(&g) && g.credits<4u*st_game_next_service_cost(&g)+800u)
+        if(!run(DISMISS,0,0,0))break;
+    for(pass=0u;pass<ST_SLOTS*3u+1u;pass++){
+        const int8_t *const slots[]={g.weapon,g.shield,g.gadget};
+        static const uint8_t ordinary[]={ST_BUYABLE_WEAPONS,ST_BUYABLE_SHIELDS,ST_BUYABLE_GADGETS};
+        target=liquidity_floor();
+        if(g.debt>ST_BANK_MAX_DEBT_FOR_TRAVEL)target+=g.debt-ST_BANK_MAX_DEBT_FOR_TRAVEL;
+        if(g.credits>=target)break;
+        /* Downgrading a distressed ship can restore both fuel and hull.
+         * Prefer a useful cheap ship, retaining special gear when possible.
+         * Never sell a committed reactor ship or discard held quest cargo. */
+        best_ship=ST_BUYABLE_SHIPS;best_delta=0;
+        if(!st_game_hold(&g) && !st_reactor_active(&g) && g.wild.status!=1u)
+            for(i=0u;i<ST_BUYABLE_SHIPS;i++){
+                const STShipType *next=&st_shiptypes[i];
+                if(i==g.ship_type || next->price>=st_shiptypes[g.ship_type].price ||
+                   next->min_tech>g.galaxy.systems[g.current].market.tech ||
+                   st_crew_occupied_berths(&g)>st_crew_capacity((uint8_t)i) ||
+                   !st_game_ship_gear_fits(&g,(uint8_t)i))continue;
+                delta=st_game_ship_delta(&g,(uint8_t)i);
+                if(delta<best_delta){best_ship=i;best_delta=delta;}
+            }
+        best_cat=3u;best_slot=ST_SLOTS;best_refund=0u;
+        /* Least harmful ordinary gear first: surplus bays, nonessential
+         * gadgets, spare guns, then shields/single weapons if desperate.
+         * Never disarm a Wild transport. A sole shield is worth retaining
+         * if a cheaper hull is a better way to release cash. */
+        {unsigned best_rank=255u;
+         for(cat=0u;cat<3u;cat++)for(i=0u;i<ST_SLOTS;i++){
+            unsigned rank,item;
+            if(slots[cat][i]<0 || slots[cat][i]>=ordinary[cat])continue;
+            item=(unsigned)slots[cat][i];
+            if(cat==ST_EQUIP_WEAPON && g.wild.status==1u)continue;
+            if(st_game_equipment_sell_quote(&g,(uint8_t)cat,(uint8_t)i,&refund)!=ST_TRADE_OK || !refund)continue;
+            if(cat==ST_EQUIP_GADGET)rank=item==ST_GADGET_EXTRA_BAYS?0u:
+                item==ST_GADGET_TARGETING && policy==MERCHANT?1u:4u;
+            else if(cat==ST_EQUIP_WEAPON)rank=i?2u:6u;
+            else rank=i?3u:5u;
+            if(rank<best_rank || (rank==best_rank && refund>best_refund)){
+                best_rank=rank;best_cat=cat;best_slot=i;best_refund=refund;
+            }
+         }
+         if(best_ship<ST_BUYABLE_SHIPS && (uint32_t)(-best_delta)>=1000u &&
+            ((policy==MERCHANT && difficulty>=3u && best_ship==0u) ||
+             best_cat==3u || (best_rank>=5u && (uint32_t)(-best_delta)>best_refund))){
+             if(run(SHIP,best_ship,0,0)){++stats.recovery_ships;continue;}
+         }
+        }
+        if(best_cat<3u && run(SELL_EQUIP,best_cat,best_slot,0)){++stats.recovery_sales;continue;}
+        /* Loans are expensive, but can be preferable to being stranded.
+         * Borrow only a small working-capital shortfall, even if already
+         * carrying debt. Never borrow to push debt over the travel ceiling. */
+        if(g.debt<ST_BANK_MAX_DEBT_FOR_TRAVEL && st_game_available_loan(&g)){
+            uint32_t n=min32(target-g.credits,700u);
+            n=min32(n,ST_BANK_MAX_DEBT_FOR_TRAVEL-g.debt);
+            if(n && run(BORROW,0,0,n))++stats.recovery_loans;
+        }
+        break;
+    }
+    if(g.debt>ST_BANK_MAX_DEBT_FOR_TRAVEL && g.credits){
+        uint32_t excess=g.debt-ST_BANK_MAX_DEBT_FOR_TRAVEL;
+        run(REPAY,0,0,min32(g.credits,excess));
+    }
+}
 static void maintain_competitive(void){
     const STShipType *ship=&st_shiptypes[g.ship_type];
     unsigned i,j,offer,best=ST_BUYABLE_SHIPS;
@@ -589,6 +671,11 @@ static void maintain_competitive(void){
             ship=&st_shiptypes[g.ship_type];stats.flea_start_applied=1u;
         }
     }
+    if(cfg.resilient){
+        recover_liquidity();ship=&st_shiptypes[g.ship_type];
+        reserve=liquidity_floor();
+        if(g.debt && g.credits>reserve)run(REPAY,0,0,min32(g.debt,g.credits-reserve));
+    }else{
     /* Avoid compounding bank interest, but retain enough to trade/refuel. */
     reserve=voyage_reserve()+350u;
     if(g.debt && g.credits>reserve)run(REPAY,0,0,min32(g.debt,g.credits-reserve));
@@ -603,8 +690,9 @@ static void maintain_competitive(void){
             if(run(SHIP,0u,0,0))ship=&st_shiptypes[g.ship_type];
         }
     }
+    }
     if(g.fuel<st_game_fuel_tanks(&g))run(FUEL,0,0,UINT8_MAX);
-    reserve=voyage_reserve();
+    reserve=cfg.resilient?liquidity_floor():voyage_reserve();
     if(g.hull<st_game_hull_max(&g) && g.credits>reserve){
         uint32_t points=ship->repair_cost?(g.credits-reserve)/ST_BOT_REPAIR_PRICE(ship->repair_cost):UINT16_MAX;
         if(points)run(REPAIR,0,0,min32(points,UINT16_MAX));
@@ -619,7 +707,7 @@ static void maintain_competitive(void){
         run(INSURANCE,0,0,0);
     if(st_mercenary_count(&g) && g.credits<5u*st_game_next_service_cost(&g)+500u)
         run(DISMISS,0,0,0);
-    if(g.debt || g.campaign.moon_bought)return;
+    if(g.debt || g.campaign.moon_bought || (cfg.resilient && g.credits<2u*liquidity_floor()))return;
     /* On an armed, shield-capable hull, install inexpensive shields before
      * buying expensive offensive gear or a bigger ship. */
     /* A hull replacement sells ordinary gear. Select the hull first, and
@@ -638,6 +726,10 @@ static void maintain_competitive(void){
                 g.credits-(uint32_t)delta<working_capital()+
                 (next->shield_slots?st_shields[0].price:0u)+(next->weapon_slots?st_weapons[0].price:0u))continue;
             if(difficulty>=2u && !next->shield_slots)continue;
+            /* Retain a low-exposure Flea until a meaningful trading/defense
+             * upgrade is affordable, instead of churning cheap hulls. */
+            if(cfg.resilient && policy==MERCHANT && difficulty>=3u && g.ship_type==0u &&
+                g.credits<35000u)continue;
             /* Prefer an affordable incremental improvement, not the biggest
              * hull regardless of cash left or fuel/repair costs. */
             score=(int64_t)gain*100000L/(1000L+delta);
@@ -885,6 +977,112 @@ static uint32_t future_margin(unsigned from,uint32_t available){
     }
     return min32(best,available/2u+200u);
 }
+/* Exact departure preflight from visible current state. No RNG calls.
+ * Future fuel replacement is an economic expense, not an up-front fee.
+ * Interest may capitalize; distinguish legality from prudent reserves. */
+static uint32_t departure_fee(unsigned to){
+    return st_game_next_service_cost(&g)+
+        (st_is_wormhole_route(&g.galaxy,g.current,(uint8_t)to)?25u*st_game_fuel_cost(&g):0u);
+}
+static int legal_departure(unsigned to){
+    return !g.game_over && !g.encounter.active && !g.encounter.arrival_pending &&
+        g.debt<=ST_BANK_MAX_DEBT_FOR_TRAVEL &&
+        (g.wild.status!=1u || st_campaign_wild_armed(&g)) &&
+        can_warp(g.current,to,g.fuel) && g.credits>=departure_fee(to);
+}
+static const char *port_diagnostic(void){
+    unsigned i,reachable=0u;
+    if(g.debt>ST_BANK_MAX_DEBT_FOR_TRAVEL)return "debt_limit";
+    if(g.wild.status==1u && !st_campaign_wild_armed(&g))return "wild_unarmed";
+    for(i=0u;i<ST_SYSTEMS;i++){
+        if(legal_departure(i))return "legal_route_available";
+        reachable+=can_warp(g.current,i,g.fuel);
+    }
+    return reachable?"fees_or_toll":"fuel_or_range";
+}
+/* Two bounded cargo plans per candidate: net gain per credit or per bay.
+ * Mixed loads spend scarce working capital and cargo space without
+ * requiring remote stock, remote exact prices or future game simulation. */
+static int64_t mixed_plan(unsigned to,uint32_t funds,uint16_t out[ST_GOODS],unsigned ratio){
+    uint32_t room=st_game_market_buy_space(&g),used=0u;
+    int64_t total=0,unit[ST_GOODS];
+    unsigned i;
+    memset(out,0,ST_GOODS*sizeof(*out));
+    for(i=0u;i<ST_GOODS;i++){
+        uint32_t ask=g.buy_price[i];
+        unit[i]=0;
+        if(!ask || !g.galaxy.systems[g.current].stock[i] ||
+           (controlled(i) && (policy!=PIRATE || g.credits<8000u)))continue;
+        unit[i]=(int64_t)forecast_bid(to,i)-ask-cargo_risk(to,ask);
+        if(controlled(i))unit[i]-=(int64_t)st_politics[g.galaxy.systems[to].market.politics].police*ask/35u;
+    }
+    while(room && funds){
+        unsigned best=ST_GOODS;
+        int64_t best_value=0;
+        for(i=0u;i<ST_GOODS;i++)if(unit[i]>0 && g.buy_price[i]<=funds &&
+           out[i]<g.galaxy.systems[g.current].stock[i]){
+            int64_t value=ratio?unit[i]*65536/g.buy_price[i]:unit[i];
+            if(value>best_value){best_value=value;best=i;}
+        }
+        if(best==ST_GOODS)break;
+        {uint32_t n=min32(room,funds/g.buy_price[best]);
+         n=min32(n,g.galaxy.systems[g.current].stock[best]-out[best]);
+         out[best]+=(uint16_t)n;room-=n;funds-=n*g.buy_price[best];
+         total+=unit[best]*n;used+=n;
+        }
+    }
+    return total+(used?1:0);
+}
+static int resilient_depart(unsigned preferred){
+    unsigned to,i,pass,dest=ST_SYSTEMS,items=0u;
+    uint16_t cargo[ST_GOODS]={0},plan[ST_GOODS];
+    int64_t best=INT64_MIN;
+    if(preferred<ST_SYSTEMS && !legal_departure(preferred))preferred=ST_SYSTEMS;
+    for(to=0u;to<ST_SYSTEMS;to++)if(legal_departure(to) &&
+        (preferred>=ST_SYSTEMS || to==preferred)){
+        uint32_t fee=departure_fee(to),funds=st_game_spendable(&g);
+        uint32_t reserve=fee+g.debt/10u;
+        uint32_t travel=route_cost(to);
+        uint32_t discretionary=min32(voyage_reserve(),g.credits/4u);
+        /* Leave enough for a cheap subsequent hop and actual upcoming
+         * services without holding an entire hull-repair fund at low cash. */
+        reserve+=discretionary+travel+30u;
+        funds=min32(funds,g.credits>reserve?g.credits-reserve:0u);
+        int64_t score=(int64_t)draw(7u)-travel-(int64_t)min32(visits[to],12u)*8;
+        score-=route_danger(to);
+        score+=future_margin(to,g.credits)/2u;
+        if(!visits[to])score+=policy==EXPLORER?60:15;
+        for(pass=0u;pass<2u;pass++){
+            int64_t value=score+mixed_plan(to,funds,plan,pass);
+            if(value>best){best=value;dest=to;memcpy(cargo,plan,sizeof(cargo));}
+        }
+    }
+    if(dest>=ST_SYSTEMS){
+        /* Bounded recovery attempt at the current port; never sample
+         * a rejected warp by executing on a speculative copy. */
+        recover_liquidity();
+        if(g.fuel<st_game_fuel_tanks(&g))run(FUEL,0,0,UINT8_MAX);
+        for(to=0u;to<ST_SYSTEMS;to++)if(legal_departure(to) && run(WARP,to,0,0)){
+            ++stats.unfiltered_departures;return 1;
+        }
+        return 0;
+    }
+    for(i=0u;i<ST_GOODS;i++)if(cargo[i] && run(BUY,i,0,cargo[i]))++items;
+    if(items>1u)++stats.mixed_loads;
+    if(!items && difficulty && !st_game_hold(&g) && st_game_market_buy_space(&g) &&
+       route_exposure(dest) && g.credits>departure_fee(dest)+g.debt/10u+50u){
+        /* Cheap ordinary cargo can avoid an empty-hold ransom. */
+        unsigned cheap=ST_GOODS;
+        for(i=0u;i<ST_GOODS;i++)if(!controlled(i) && g.buy_price[i] && g.buy_price[i]<=50u &&
+           g.galaxy.systems[g.current].stock[i] && (cheap==ST_GOODS || g.buy_price[i]<g.buy_price[cheap]))cheap=i;
+        if(cheap<ST_GOODS)run(BUY,cheap,0,1u);
+    }
+    if(run(WARP,dest,0,0))return 1;
+    for(to=0u;to<ST_SYSTEMS;to++)if(to!=dest && legal_departure(to) && run(WARP,to,0,0)){
+        ++stats.unfiltered_departures;return 1;
+    }
+    return 0;
+}
 static int port(void){
     unsigned i,to,good=ST_GOODS,dest=ST_SYSTEMS,preferred,event;
     uint32_t qty=0,available,reserve;
@@ -950,6 +1148,7 @@ static int port(void){
     if(preferred<ST_SYSTEMS && preferred!=g.current && g.experiment_status==ST_EX_READY)
         if(run(JUMP,preferred,0,0))return 1;
     preferred=cfg.competitive?safe_first_hop(preferred):first_hop(preferred);
+    if(cfg.resilient)return resilient_depart(preferred);
     reserve=cfg.competitive?voyage_reserve():180u+2u*st_game_next_service_cost(&g)+g.debt/10u;
     available=st_game_spendable(&g);
     for(to=0;to<ST_SYSTEMS;to++)if(can_warp(g.current,to,g.fuel) &&
@@ -1238,7 +1437,9 @@ static void play(void){
         stats.contacts,stats.saves,stats.rollbacks,stats.torn_writes,stats.headlines,g.credits,g.debt,st_career_worth(&g),
         g.ship_type,g.police_score,g.reputation,g.kills);
     printf(",\"competitive_mode\":%u,\"policy_revision\":%u,\"flea_start\":%u,\"peak_port_worth\":%" PRId32 ",\"defeat_kind\":%u",
-        cfg.competitive,cfg.competitive?2u:0u,cfg.flea_start,stats.peak_port_worth,stats.defeat_kind);
+        cfg.competitive,cfg.resilient?3u:(cfg.competitive?2u:0u),cfg.flea_start,stats.peak_port_worth,stats.defeat_kind);
+    if(cfg.diagnose || cfg.resilient)printf(",\"port_detail\":\"%s\",\"recovery_sales\":%u,\"recovery_ships\":%u,\"recovery_loans\":%u,\"mixed_loads\":%u,\"unfiltered_departures\":%u",
+        !strcmp(reason,"port_stalled")?port_diagnostic():"not_stalled",stats.recovery_sales,stats.recovery_ships,stats.recovery_loans,stats.mixed_loads,stats.unfiltered_departures);
     printf(",\"challenge_profile\":\"%s\",\"skill_budget\":%u,\"flea_start_applied\":%u",
         challenge_name(),initial_budget(),stats.flea_start_applied);
 #ifdef ST_CHALLENGE_LAB
@@ -1280,10 +1481,42 @@ static uint32_t number(const char *s){
     if(errno || !*s || *end || *s=='-' || v>UINT32_MAX){fprintf(stderr,"Invalid number: %s\n",s);exit(2);}
     return (uint32_t)v;
 }
+/* Explicit fixture-only regression, excluded from all frequency samples.
+ * Use actual shipyard commands for the rescue, not credited fixture money. */
+static int recovery_selftest(void){
+    unsigned to;
+    uint32_t start;
+    int32_t delta;
+    cfg.competitive=cfg.resilient=1u;cfg.save_every=0u;
+    policy=MERCHANT;difficulty=4u;
+    for(start=100000u;start<100100u;start++){
+        require(st_game_new_commander(&g,start,4u,10u,1u,5u,4u),"recovery fixture generation");
+        if(g.galaxy.systems[g.current].market.tech>=st_shiptypes[0].min_tech)break;
+    }
+    require(start<100100u,"no legal Flea fixture");
+    g.credits=0u;
+    require(!st_game_next_service_cost(&g),"unexpected starting fees");
+    for(to=0u;to<ST_SYSTEMS;to++)if(can_warp(g.current,to,g.fuel) &&
+        !st_is_wormhole_route(&g.galaxy,g.current,(uint8_t)to))break;
+    require(to<ST_SYSTEMS && legal_departure(to),"prepaid ordinary flight incorrectly needs cash");
+    g.debt=ST_BANK_MAX_DEBT_FOR_TRAVEL+1u;
+    require(!legal_departure(to) && !strcmp(port_diagnostic(),"debt_limit"),"debt preflight");
+    g.debt=0u;
+    delta=st_game_ship_delta(&g,0u);
+    require(delta< -1000L,"fixture not eligible for emergency trade-in");
+    twin=g;st_scores_clear(&scores);twin_scores=scores;
+    recover_liquidity();
+    require(g.ship_type==0u && g.credits==(uint32_t)(-delta) && stats.recovery_ships==1u,
+        "legal distress downgrade did not recover liquidity");
+    require(g.hull==st_game_hull_max(&g) && g.fuel==st_game_fuel_tanks(&g),"trade-in did not restore hull/fuel");
+    puts("PASS: zero-cash prepaid warp, debt gate, actual emergency Flea downgrade and exact trade-in accounting");
+    return 0;
+}
 int main(int argc,char **argv){
     unsigned i,j,k,all_voyages=0,all_contacts=0,all_buys=0,all_saves=0,all_rollbacks=0,all_events=0;
     uint32_t n;
     unsigned override_total=0;
+    if(argc==2 && !strcmp(argv[1],"--recovery-self-test"))return recovery_selftest();
 #ifdef ST_CHALLENGE_LAB
     unsigned modifier_mask=0u;
 #endif
@@ -1292,6 +1525,8 @@ int main(int argc,char **argv){
         if(!strcmp(arg,"--trace")){cfg.trace=1;continue;}
         if(!strcmp(arg,"--coverage")){cfg.coverage=1;continue;}
         if(!strcmp(arg,"--competitive")){cfg.competitive=1;continue;}
+        if(!strcmp(arg,"--resilient")){cfg.resilient=1;continue;}
+        if(!strcmp(arg,"--diagnose-stalls")){cfg.diagnose=1;continue;}
         if(!strcmp(arg,"--flea-start")){cfg.flea_start=1;continue;}
         if(!strcmp(arg,"--retire-at-budget")){cfg.retire=1;continue;}
         if(!strcmp(arg,"--smoke")){cfg.smoke=1;cfg.retire=1;continue;}
@@ -1360,6 +1595,7 @@ int main(int argc,char **argv){
     if(cfg.flea_start && (!cfg.competitive || cfg.policy!=MERCHANT)){
         fputs("--flea-start requires --competitive --policy merchant\n",stderr);return 2;
     }
+    if(cfg.resilient && !cfg.competitive){fputs("--resilient requires --competitive\n",stderr);return 2;}
     if(cfg.competitive && (cfg.coverage || cfg.smoke)){
         fputs("--competitive cannot be combined with --coverage or --smoke\n",stderr);return 2;
     }

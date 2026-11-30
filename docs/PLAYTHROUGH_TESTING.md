@@ -276,3 +276,33 @@ Hard, Veteran, Elite, original Impossible and Impossible+. The v1 ROM
 cannot enable these rules; the standard simulator and all five legacy
 modes remain unchanged. The lab uses an ephemeral in-memory save and
 ranking for the existing invariants, not a released NG+ save format.
+
+## Revision 3 — liquidity and mixed cargo experiment (#137)
+
+The opt-in `--competitive --resilient` policy is tested against unchanged
+competitive revision 2. Both use ordinary game commands, the same RNG,
+same shipyard/market accounting assertions, and real fresh careers.
+The new policy cancels recurring costs earlier, uses visible refund and
+trade-in quotes to sell ordinary gear or downgrade a distressed ship,
+borrows only small legal shortfalls, and maintains adaptive liquidity.
+A cautious merchant can keep the Flea longer on higher difficulties.
+Use actual departure fees/toll and current fuel to distinguish a legal
+warp from a projected refueling expense. Consider two greedy mixed-cargo
+allocations (net gain per credit or per bay), including forecast margin
+and public route risk. No hidden market prices, remote stock, RNG
+lookahead or injected funds. These are hand-authored heuristics, not
+human-equivalent agents, and the existing quest-target shortcuts remain.
+
+Both revisions support `--diagnose-stalls` to report whether a final
+port stall still has an immediately legal warp, or is blocked by
+debt, insufficient fuel/range, fees/toll, or unarmed Wild. These are
+current-state categories, not proof that no recovery is possible.
+Report recovery equipment sales, ship downgrades, loans and mixed loads.
+Default v2 output and policy stay unchanged when the new options are off.
+
+The paired recovery benchmark compares the same policies, allocations,
+Flea request and seeds at 20/22/25 points on Hard, Impossible and both
+current ultimate candidates. Use distinct fresh blocks for exploratory
+and confirmatory comparisons. Count actual Flea purchases, not merely
+the request. The owner wants roughly 50% success for a highly skilled
+25-point human on Impossible+; bot results alone cannot establish this.

@@ -113,7 +113,8 @@ These are not player-facing options or achievement modes.
   prices. Other goods and routes remain viable in principle; measure them.
 - Bonus Wormhole Network: the original directed six-world ring gains its
   reverse edges, adding route choices with ordinary fuel tax and encounters.
-  Unlock via Through the Gate, separate from the Hard+ core draw.
+  Unlock via Time and Space (successful singularity experiment), separate
+  from the Hard+ core draw; ordinary wormhole use is insufficient.
 
 Hard+ discovery is a profile-level unlock on confirmed creation, not a win.
 The strict access model uses actual committed moon victories: one for NG+,
@@ -130,3 +131,7 @@ route risks and export restrictions; do not compare directly to old six-knob
 rates without matching the policy. No automatic stacking or arbitrary fuel,
 repair or escape-pod cost inflation in the intended preset. A genuinely harder
 but solvable ultimate mode with a useful skill-budget benefit is still the goal.
+
+The owner's expert-human Impossible+ design target is about 50% moon wins
+with 25 starting points. Native bot win rates are not human estimates; use
+solvency and strategy diagnostics before tuning candidate rules further.

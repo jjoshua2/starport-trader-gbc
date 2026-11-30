@@ -52,7 +52,7 @@ uint8_t st_ach_mode(STAchievementState *s,uint8_t mode,uint8_t mask,uint8_t diff
 uint8_t st_ach_max_budget(uint16_t moon_wins){return (uint8_t)(20u+(moon_wins>=5u?5u:moon_wins));}
 uint8_t st_ach_available_scenarios(const STAchievementState *s,uint16_t moon_wins){
     if(!moon_wins)return 0u;
-    return (uint8_t)(s->discovered_core|(st_ach_has(s->profile,ST_ACH_WORMHOLE)?ST_ACH_BONUS_NETWORK:0u));
+    return (uint8_t)(s->discovered_core|(st_ach_has(s->profile,ST_ACH_EXPERIMENT)?ST_ACH_BONUS_NETWORK:0u));
 }
 uint8_t st_ach_discovery_offer(const STAchievementState *s,uint16_t moon_wins,uint32_t seed){
     uint8_t options[3],n=0u,i;
