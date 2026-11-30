@@ -918,7 +918,7 @@ static void press(uint8_t key){
             if(key & J_LEFT)quantity=st_ui_quantity(quantity,limit,-5);
         }
         if(page==PAGE_TRADE){
-            if(previous!=quantity)st_draw_trade_values(quantity,limit,1u,trade_price());
+            if(previous!=quantity)st_draw_trade_values(&game,dumping>=2u?enc_good:good,(uint8_t)(dumping==5u || (!dumping && tab_sell)),quantity,limit,1u,trade_price());
             return;
         }
     }else if(page==PAGE_MAP){
