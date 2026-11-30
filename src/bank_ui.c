@@ -7,6 +7,7 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "bank_ui.h"
+#include "recovery.h"
 #include "ui_input.h"
 
 static void amount(uint32_t value){
@@ -73,4 +74,34 @@ void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKE
     gotoxy(0,15);printf("L/R: STEP SIZE");
     gotoxy(0,16);printf("SEL: MAX / ZERO");
     gotoxy(0,17);printf("A: OK  B: CANCEL");
+}
+
+/* Keep insurance display with the other infrequent bank screens. */
+void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
+    gotoxy(0,3);printf("SHIP COVERAGE");
+    gotoxy(0,5);printf("Escape pod: %s",g->services.escape_pod ? "READY" : "NONE");
+    gotoxy(0,6);printf("Policy: %s",g->services.insurance ? "ACTIVE" : "OFF");
+    gotoxy(0,8);
+    if(g->services.escape_pod){
+        if(g->services.insurance){
+            printf("Premium: ");amount(st_recovery_premium(g));printf(" cr");
+            gotoxy(0,9);printf("Charged per warp");
+            gotoxy(0,10);printf("Cover: ship value");
+        }else{
+            printf("Flea costs 500 cr");
+            gotoxy(0,9);printf("Policy pays value");
+        }
+        gotoxy(0,11);printf("New Flea; cargo lost");
+    }else{
+        printf("Pod cost: ");amount(ST_ESCAPE_POD_COST);printf(" cr");
+        gotoxy(0,10);printf("Policy requires pod");
+    }
+    gotoxy(0,12);printf("Cash: ");amount(g->credits);
+    if(feedback==ST_TRADE_NO_FUNDS){gotoxy(0,13);printf("NOT ENOUGH CREDITS");}
+    else if(feedback==ST_TRADE_UNAVAILABLE){gotoxy(0,13);printf("NOT SOLD HERE");}
+    gotoxy(0,14);printf("Fees paid ");amount(g->services.fees_paid);
+    gotoxy(0,15);
+    if(!g->services.escape_pod)printf("A: INSTALL POD");
+    else printf("A: %s POLICY",g->services.insurance ? "CANCEL" : "ENABLE");
+    gotoxy(0,17);printf("B: BANK");
 }
