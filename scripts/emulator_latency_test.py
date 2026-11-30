@@ -81,7 +81,7 @@ def measure_interaction(p):
     map_open=wait_screen(p,"a",lambda rows:rows[2]=="GALAXY NAVIGATOR" and rows[17]=="UP/DN: NEXT PLANET")
     old_target=screen_lines(p)[14]
     map_cursor=wait_screen(p,"down",lambda rows:rows[2]=="GALAXY NAVIGATOR" and rows[17]=="UP/DN: NEXT PLANET" and rows[14] and rows[14]!=old_target)
-    map_warp=wait_screen(p,"a",lambda rows:rows[3].startswith("Target: ") and rows[17].startswith("A"))
+    map_warp=wait_screen(p,"a",lambda rows:rows[3].startswith("Target: ") and rows[16]=="A: WARP B: BACK")
     return max(up,down),open_market,max(market_move,market_back),quantity,buy,map_open,map_cursor,map_warp
 
 def measure(rom, require_fast):
