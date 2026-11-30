@@ -3,6 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
+from binascii import crc_hqx
 import sys
 from emulator_defeat_test import boot, screen_lines
 
@@ -42,6 +43,41 @@ def wait_autosave(p):
             return frame
     raise AssertionError("Second redundant save did not commit")
 
+def check_record(p, base):
+    header=bytes(p.memory[0,base:base+14])
+    assert header[:4]==b"STG1",header
+    size=int.from_bytes(header[6:8],"little")
+    payload=bytes(p.memory[0,base+14:base+14+size])
+    assert crc_hqx(header[4:12]+payload,0xffff)==int.from_bytes(header[12:14],"little"),"Independent CRC mismatch"
+    return 14+size
+
+def wait_screen(p,button,condition,limit=180):
+    p.button_press(button)
+    for frame in range(1,limit+1):
+        p.tick(1,render=False)
+        if frame==2:p.button_release(button)
+        assert not p.memory[0xFF4D]&0x80,"Ordinary menu interaction entered turbo"
+        rows=screen_lines(p)
+        if condition(rows):
+            p.button_release(button)
+            p.tick(3,render=False)
+            return frame
+    p.button_release(button)
+    raise AssertionError((button,rows))
+
+def measure_interaction(p):
+    # Controller-only menu moves; validate the actual tile-map output.
+    down=wait_screen(p,"down",lambda rows:rows[9]=="> GALAXY MAP" and not rows[7].startswith(">"))
+    up=wait_screen(p,"up",lambda rows:rows[7]=="> MARKET" and not rows[9].startswith(">"))
+    open_market=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[14]=="Water" and rows[4].startswith(">"))
+    market_move=wait_screen(p,"down",lambda rows:rows[14]=="Furs" and rows[5].startswith(">") and not rows[4].startswith(">"))
+    market_back=wait_screen(p,"up",lambda rows:rows[14]=="Water" and rows[4].startswith(">") and not rows[5].startswith(">"))
+    quantity=wait_screen(p,"a",lambda rows:rows[17]=="A: OK  B: Cancel" and rows[3]=="Buy: Water")
+    buy=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[2].startswith("BUY") and "Cr:1000" not in rows[2])
+    check_record(p,0xA000)
+    check_record(p,0xA000+check_record(p,0xA000))
+    return max(up,down),open_market,max(market_move,market_back),quantity,buy
+
 def measure(rom, require_fast):
     results=[]
     for delay in (0,17,59,103):
@@ -55,13 +91,18 @@ def measure(rom, require_fast):
             new,new_turbo=wait_hub(p,"start",3600,expect_turbo=require_fast)
             p.tick(120,render=False)
             save=wait_autosave(p)
+            stride=check_record(p,0xA000)
+            check_record(p,0xA000+stride)
             p.tick(120,render=False)
             p.stop()
             p=boot(local)
             assert not p.memory[0xFF4D]&0x80,"Cold boot must run at normal speed"
             load,load_turbo=wait_hub(p,"a",1200,expect_turbo=require_fast)
+            p.tick(3,render=False)
+            hub_cursor,market_open,market_cursor,quantity_open,buy=measure_interaction(p)
             p.stop()
-            results.append((new,load,save))
+            results.append((new,load,save,hub_cursor,market_open,market_cursor,quantity_open,buy))
+            print(f"  hub cursor {hub_cursor}f, market open {market_open}f, market cursor {market_cursor}f, quantity open {quantity_open}f, buy+save+redraw {buy}f",flush=True)
             print(f"seed delay {delay:3d}: new {new} frames ({new/FPS:.2f}s), continue {load} frames ({load/FPS:.2f}s), save commit {save} frames ({save/FPS:.2f}s), turbo new/load {new_turbo}/{load_turbo} frames",flush=True)
     return results
 
@@ -72,5 +113,10 @@ if __name__=="__main__":
         print(f"Mean new-game speedup (approximate; title timing may affect seeds): {sum(x[0] for x in baseline)/sum(x[0] for x in candidate):.2f}x",flush=True)
     assert max(x[0] for x in candidate)<=600, candidate
     assert max(x[1] for x in candidate)<=120, candidate
-    assert max(x[2] for x in candidate)<=120, candidate
-    print("PASS: four generation/restore-only turbo sessions and normal-speed autosaves within latency limits")
+    # Interim budgets; report all measured latencies, then tighten as the
+    # implementation reaches the owner's 12-frame (201ms) interactive goal.
+    assert max(x[2] for x in candidate)<=45, candidate
+    assert max(max(x[3],x[5]) for x in candidate)<=12, candidate
+    assert max(max(x[4],x[6]) for x in candidate)<=30, candidate
+    assert max(x[7] for x in candidate)<=90, candidate
+    print("PASS: loading-only turbo, independent save CRC, cursor, menu and transaction latency checks")

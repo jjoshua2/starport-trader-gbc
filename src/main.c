@@ -473,6 +473,11 @@ static void request_new(void){
     page=PAGE_RESTART;
     draw();
 }
+static void move_cursor(uint8_t old_row,uint8_t new_row){
+    if(old_row==new_row)return;
+    gotoxy(0,old_row);putchar(' ');
+    gotoxy(0,new_row);putchar('>');
+}
 static void press(uint8_t key){
     uint8_t limit;
     if(page==PAGE_TITLE && (key & J_B)){
@@ -482,6 +487,29 @@ static void press(uint8_t key){
     if(key & J_B)st_audio_play(ST_AUDIO_CANCEL);
     else if(key & (J_A|J_START|J_SELECT))st_audio_play(ST_AUDIO_CONFIRM);
     else if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT))st_audio_play(ST_AUDIO_MOVE);
+    /* Pure cursor moves cannot change game state. Do not clear/redraw
+     * static screens or checksum every bank just to move an arrow. */
+    if(key==J_UP || key==J_DOWN){
+        uint8_t old;
+        if(page==PAGE_HUB && enc_feedback==ST_ENC_OUTCOME_ADVANCED){
+            old=menu_item;
+            menu_item=key==J_UP?(menu_item?menu_item-1u:HUB_ITEMS-1u):(uint8_t)((menu_item+1u)%HUB_ITEMS);
+            move_cursor((uint8_t)(7u+2u*old),(uint8_t)(7u+2u*menu_item));
+            return;
+        }
+        if(page==PAGE_MARKET){
+            old=good;
+            good=key==J_UP?(good?good-1u:ST_GOODS-1u):(uint8_t)((good+1u)%ST_GOODS);
+            st_move_market_cursor(&game,old,good,tab_sell);
+            return;
+        }
+        if(page==PAGE_SLOT_SELECT){
+            old=slot_cursor;
+            slot_cursor=key==J_UP?(slot_cursor?slot_cursor-1u:ST_SAVE_CAREERS-1u):(uint8_t)((slot_cursor+1u)%ST_SAVE_CAREERS);
+            move_cursor((uint8_t)(3u+3u*old),(uint8_t)(3u+3u*slot_cursor));
+            return;
+        }
+    }
     if(page==PAGE_TITLE){
         if(key & J_START)request_new();
         else if(key & J_SELECT){page=PAGE_SETUP;draw();}
