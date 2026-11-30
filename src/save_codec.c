@@ -169,8 +169,31 @@ uint8_t st_save_load_progress_slots(STProfileProgress *progress,const volatile u
     progress->completed=read16(src,0u);
     progress->endings=src[2];
     progress->unlock_flags=src[3];
-    for(i=0u;i<sizeof(progress->reserved);i++)progress->reserved[i]=src[4u+i];
+    progress->moon_victories=read16(src,4u);
+    progress->legacy_count=src[6];
+    if(progress->legacy_count>ST_LEGACY_ENTRIES || progress->moon_victories>progress->completed){
+        memset(progress,0,sizeof(*progress));return 0;
+    }
+    for(i=0u;i<sizeof(progress->reserved);i++)progress->reserved[i]=src[7u+i];
     return 1;
+}
+uint8_t st_save_load_legacy_entry(STLegacyEntry *entry,const volatile uint8_t *ram,uint8_t position) ST_SAVE_BANKED {
+    uint8_t index=newest_slot(ram,0),i,count;
+    const volatile uint8_t *src;
+    memset(entry,0,sizeof(*entry));
+    if(index==ST_SAVE_NO_SLOT || position>=ST_LEGACY_ENTRIES)return 0u;
+    count=ram[ST_SAVE_PROGRESS_OFFSET(index)+6u];
+    if(count>ST_LEGACY_ENTRIES || position>=count)return 0u;
+    src=ram+ST_SAVE_LEGACY_OFFSET(index)+(uint16_t)position*ST_LEGACY_ENTRY_BYTES;
+    for(i=0u;i<ST_SCORE_MAX_NAME;i++)entry->name[i]=(char)src[i];
+    entry->ending=src[20];entry->world=src[21];entry->difficulty=src[22];entry->ship=src[23];
+    entry->days=read16(src,24u);entry->reputation=read16(src,26u);
+    if(!st_career_name_valid(entry->name) ||
+       (entry->ending!=ST_SCORE_MOON && entry->ending!=ST_SCORE_KILLED) ||
+       entry->world>=ST_SYSTEMS || entry->difficulty>=ST_DIFFICULTIES || entry->ship>=ST_BUYABLE_SHIPS){
+        memset(entry,0,sizeof(*entry));return 0u;
+    }
+    return 1u;
 }
 static uint8_t completed_ending(uint8_t state){
     if(state==ST_CAREER_RETIRED)return ST_PROFILE_RETIRED;
@@ -178,15 +201,29 @@ static uint8_t completed_ending(uint8_t state){
     if(state==ST_CAREER_CHARTERED)return ST_PROFILE_MOON;
     return 0u;
 }
-static void write_progress(volatile uint8_t *ram,uint8_t next,uint8_t previous,uint8_t state){
+static void archive_captain(volatile uint8_t *dst,const STGame *g,uint8_t ending){
+    volatile uint8_t *history=dst+ST_SAVE_PROGRESS_BYTES;
+    uint16_t i;
+    /* Copy backwards in the destination slot; the previous slot remains
+     * untouched until the entire new slot is published with its CRC. */
+    for(i=ST_SAVE_LEGACY_BYTES;i>ST_LEGACY_ENTRY_BYTES;i--)
+        history[i-1u]=history[i-1u-ST_LEGACY_ENTRY_BYTES];
+    for(i=0u;i<ST_SCORE_MAX_NAME;i++)history[i]=(uint8_t)g->commander_name[i];
+    history[20]=ending;history[21]=g->current;
+    history[22]=g->difficulty;history[23]=g->ship_type;
+    write16(history,24u,g->days);write16(history,26u,g->reputation);
+    if(dst[6]<ST_LEGACY_ENTRIES)dst[6]++;
+}
+static void write_progress(volatile uint8_t *ram,uint8_t next,uint8_t previous,const STGame *g){
     volatile uint8_t *dst=ram+ST_SAVE_PROGRESS_OFFSET(next);
-    uint8_t i,prior_ending=0u,ending=completed_ending(state);
+    uint16_t i;
+    uint8_t prior_ending=0u,ending=completed_ending(g->game_over);
     if(previous!=ST_SAVE_NO_SLOT){
         const volatile uint8_t *src=ram+ST_SAVE_PROGRESS_OFFSET(previous);
-        for(i=0u;i<ST_SAVE_PROGRESS_BYTES;i++)dst[i]=src[i];
+        for(i=0u;i<ST_SAVE_PROGRESS_BYTES+ST_SAVE_LEGACY_BYTES;i++)dst[i]=src[i];
         prior_ending=completed_ending(ram[ST_SAVE_FIELD_OFFSET(previous,game_over)]);
     }else{
-        for(i=0u;i<ST_SAVE_PROGRESS_BYTES;i++)dst[i]=0u;
+        for(i=0u;i<ST_SAVE_PROGRESS_BYTES+ST_SAVE_LEGACY_BYTES;i++)dst[i]=0u;
     }
     /* A final result is counted on its first committed save, regardless of
      * ranking. Re-saving the result is idempotent; pending defeat isn't final. */
@@ -194,6 +231,16 @@ static void write_progress(volatile uint8_t *ram,uint8_t next,uint8_t previous,u
         uint16_t count=read16(dst,0u);
         if(count!=65535u)write16(dst,0u,(uint16_t)(count+1u));
         dst[2]|=ending;
+        /* Legacy story history is not a high-score table. Retirement and
+         * abandoned careers never append entries or earn NG+ experience.
+         * Require a real claimed moon, not the old charter-only fixture. */
+        if(ending==ST_PROFILE_MOON && g->campaign.moon_bought && g->current==ST_EVENT_UTOPIA){
+            uint16_t wins=read16(dst,4u);
+            if(wins!=UINT16_MAX)write16(dst,4u,(uint16_t)(wins+1u));
+            archive_captain(dst,g,ST_SCORE_MOON);
+        }else if(ending==ST_PROFILE_DEFEAT){
+            archive_captain(dst,g,ST_SCORE_KILLED);
+        }
     }
 }
 static void write_scores(volatile uint8_t *dst,const STHighScores *scores){
@@ -228,7 +275,7 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     }else{
         for(i=0;i<ST_SAVE_SCORE_BYTES;i++)trailer[i]=0;
     }
-    write_progress(ram,next,previous,g->game_over);
+    write_progress(ram,next,previous,g);
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_PAYLOAD_BYTES);
     write32(slot,8u,last+1u);

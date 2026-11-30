@@ -1,5 +1,6 @@
 /* Career endings, ranking persistence and interrupted writes. */
 #include "career.h"
+#include "campaign.h"
 #include "career_route.h"
 #include "save_codec.h"
 #include <assert.h>
@@ -142,6 +143,68 @@ static void test_names(void){
     st_save_store_slots(ram,&game);
     assert(st_save_load_scores_slots(&rankings,ram) && !strcmp(rankings.entries[0].name,"ALPHA-1"));
 }
+static void test_captain_legacy(void){
+    STProfileProgress progress;
+    STLegacyEntry entry;
+    uint8_t i,latest;
+    uint32_t a,b;
+    char name[]="VICTOR-0";
+    memset(ram,0,sizeof(ram));st_scores_clear(&scores);
+    assert(st_game_new(&game,117UL,2u));
+    st_save_store_slots(ram,&game);
+    assert(st_save_load_progress_slots(&progress,ram) && !progress.moon_victories && !progress.legacy_count);
+    assert(st_career_finish(&game,&scores,ST_CAREER_RETIRED));
+    st_save_store_profile_slots(ram,&game,&scores);
+    assert(st_save_load_progress_slots(&progress,ram) && !progress.moon_victories && !progress.legacy_count);
+    assert(!st_save_load_legacy_entry(&entry,ram,0u));
+    assert(st_save_load_scores_slots(&rankings,ram) && rankings.entries[0].ending==ST_SCORE_RETIRED);
+    for(i=0u;i<6u;i++){
+        assert(st_game_new(&game,200UL+i,2u));
+        name[7]=(char)('0'+i);
+        assert(st_career_copy_name(game.commander_name,name));
+        st_save_store_slots(ram,&game);
+        game.campaign.moon_bought=1u;
+        game.days=(uint16_t)(100u+i);game.reputation=(uint16_t)(300u+i);
+        st_save_store_slots(ram,&game); /* Purchase alone is not victory. */
+        assert(st_save_load_progress_slots(&progress,ram) && progress.moon_victories==i);
+        game.current=ST_EVENT_UTOPIA;
+        assert(st_career_finish(&game,&scores,ST_CAREER_CHARTERED));
+        st_save_store_profile_slots(ram,&game,&scores);
+        assert(st_save_load_progress_slots(&progress,ram) && progress.moon_victories==i+1u &&
+               progress.legacy_count==(i<ST_LEGACY_ENTRIES?i+1u:ST_LEGACY_ENTRIES));
+        assert(st_save_load_legacy_entry(&entry,ram,0u) && !strcmp(entry.name,name) &&
+               entry.ending==ST_SCORE_MOON && entry.world==ST_EVENT_UTOPIA &&
+               entry.days==100u+i && entry.reputation==300u+i && entry.difficulty==2u);
+        assert(st_save_slot_valid(ram,&a) && st_save_slot_valid(ram+ST_SAVE_SLOT_BYTES,&b));
+        latest=(uint8_t)((int32_t)(b-a)>0);
+        ram[ST_SAVE_LEGACY_OFFSET(latest)]^=1u;
+        assert(st_save_load_progress_slots(&progress,ram) && progress.moon_victories==i);
+        assert(st_save_load_slots(&restored,ram) && !restored.game_over);
+        st_save_store_profile_slots(ram,&game,&scores);
+        st_save_store_profile_slots(ram,&game,&scores); /* Repeat result is idempotent. */
+        assert(st_save_load_progress_slots(&progress,ram) && progress.moon_victories==i+1u);
+    }
+    assert(st_save_load_legacy_entry(&entry,ram,4u) && !strcmp(entry.name,"VICTOR-1"));
+    assert(st_game_new(&game,333UL,0u));st_save_store_slots(ram,&game);
+    assert(st_career_finish(&game,&scores,ST_CAREER_RETIRED));
+    st_save_store_profile_slots(ram,&game,&scores);
+    assert(st_save_load_legacy_entry(&entry,ram,0u) && !strcmp(entry.name,"VICTOR-5"));
+    assert(st_game_new(&game,334UL,0u));st_save_store_slots(ram,&game);
+    assert(st_career_copy_name(game.commander_name,"LOST PILOT"));
+    game.hull=0u;game.game_over=ST_CAREER_PENDING_DEFEAT;
+    st_save_store_slots(ram,&game);
+    assert(st_save_load_legacy_entry(&entry,ram,0u) && !strcmp(entry.name,"VICTOR-5"));
+    assert(st_career_finish(&game,&scores,ST_CAREER_DEFEAT));
+    st_save_store_profile_slots(ram,&game,&scores);
+    assert(st_save_load_legacy_entry(&entry,ram,0u) && !strcmp(entry.name,"LOST PILOT") &&
+           entry.ending==ST_SCORE_KILLED);
+    assert(st_save_load_progress_slots(&progress,ram) && progress.moon_victories==6u &&
+           progress.legacy_count==ST_LEGACY_ENTRIES && !progress.unlock_flags);
+    assert(st_save_load_legacy_entry(&entry,ram,1u) && !strcmp(entry.name,"VICTOR-5"));
+    assert(!st_save_load_legacy_entry(&entry,ram,ST_LEGACY_ENTRIES));
+    printf("PASS: legacy archive, moon-only progress, no retired captains, CRC rollback; slots %u bytes\n",
+           (unsigned)ST_SAVE_SLOT_BYTES);
+}
 int main(void){
     int32_t estate,points;
     assert(!st_save_has_slots(ram));
@@ -219,6 +282,7 @@ int main(void){
     test_trade_and_retire();
     test_permanent_progress();
     test_names();
+    test_captain_legacy();
     puts("PASS: retire and record defeats once, preserve results, permanent progression, recover interrupted saves");
     return 0;
 }
