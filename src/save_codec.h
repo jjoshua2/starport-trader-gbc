@@ -16,7 +16,6 @@
  * same-size changes. The final v1 release is the first compatibility baseline. */
 #define ST_SAVE_VERSION 16u /* Lossless stock snapshot and saved cargo reserve. */
 #define ST_SAVE_HEADER_BYTES 14u
-#define ST_SAVE_NO_SLOT 2u
 /* Full world snapshots: preserve all non-stock fields and all 16-bit
  * quantities. Every world has ten low bytes. A sparse, fixed high-byte
  * extension stores seven (world index, ten high bytes) records.
@@ -115,14 +114,6 @@ uint8_t st_save_load_progress_slots(STProfileProgress *progress,const volatile u
 uint8_t st_save_load_legacy_entry(STLegacyEntry *entry,const volatile uint8_t *ram,uint8_t position) ST_SAVE_BANKED;
 /* With no scores argument, retain the latest committed rankings.
  * Progress always carries forward and is committed atomically with the result. */
-/* A prepared record has a complete CRC and suffix, but invalid leading
- * magic. Only its immediate caller may publish the returned slot token.
- * Do not run another writer or switch careers between prepare/publish.
- * Aborting restores the committed game and duplicates its valid record. */
-uint8_t st_save_prepare_profile_slots(volatile uint8_t *ram,const STGame *g,
-    const STHighScores *scores) ST_SAVE_BANKED;
-uint8_t st_save_publish_slots(volatile uint8_t *ram,uint8_t index) ST_SAVE_BANKED;
-uint8_t st_save_cancel_prepared_slots(STGame *g,volatile uint8_t *ram) ST_SAVE_BANKED;
 void st_save_store_profile_slots(volatile uint8_t *ram, const STGame *g,
                                  const STHighScores *scores) ST_SAVE_BANKED;
 void st_save_store_slots(volatile uint8_t *ram, const STGame *g) ST_SAVE_BANKED;

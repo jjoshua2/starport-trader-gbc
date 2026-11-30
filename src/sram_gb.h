@@ -20,11 +20,6 @@ uint8_t st_sram_load(STGame *g);
 uint8_t st_sram_load_scores(STHighScores *scores);
 uint8_t st_sram_load_progress(STProfileProgress *progress);
 uint8_t st_sram_save_status(void);
-/* Only continuous combat uses these hidden, single-career transactions. */
-uint8_t st_auto_prepare_round(STGame *g,STHighScores *scores,uint8_t action,
-                              uint8_t *feedback) __banked;
-uint8_t st_sram_publish_prepared(uint8_t index) __banked;
-uint8_t st_sram_cancel_prepared(STGame *g,STHighScores *scores) __banked;
 void st_sram_save(const STGame *g);
 void st_sram_save_profile(const STGame *g, const STHighScores *scores);
 #endif

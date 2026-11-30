@@ -131,51 +131,12 @@ static void test_semantic_recovery(void){
     puts("PASS: semantic recovery, coherent history, sequence wrap/tie, safe next write, no invalidation without valid backup");
 }
 
-/* An unseen prepared ending must not alter the latest load, rankings or
- * legacy progress. Cancel restores RNG and redundant copies; publication
- * alone advances the sequence. Exercise the ordinary shared writer too. */
-static void test_prepared_combat(void){
-    STGame before;
-    STProfileProgress progress;
-    STHighScores scores,old_scores;
-    uint32_t seq;
-    uint8_t next;
-    memset((void *)save_ram,0,sizeof(save_ram));
-    assert(st_game_new(&g,123123UL,2u));
-    g.preferences|=ST_PREF_SPEED_FAST;
-    st_scores_clear(&scores);
-    st_save_store_profile_slots(save_ram,&g,&scores);
-    before=g;old_scores=scores;
-    assert(st_save_slot_valid(save_ram,&seq) && seq==1u);
-    g.hull=0u;g.game_over=ST_CAREER_PENDING_DEFEAT;
-    g.galaxy.rng_state=0x12345678UL;
-    assert(st_career_finish(&g,&scores,ST_CAREER_DEFEAT));
-    next=st_save_prepare_profile_slots(save_ram,&g,&scores);
-    assert(next==1u && !st_save_slot_valid(save_ram+ST_SAVE_SLOT_BYTES,0));
-    assert(st_save_load_slots(&restored,save_ram) && !memcmp(&restored,&before,sizeof(before)));
-    assert(st_save_load_progress_slots(&progress,save_ram) && !progress.completed);
-    assert(st_save_load_scores_slots(&scores,save_ram) && !memcmp(&scores,&old_scores,sizeof(scores)));
-    assert(st_save_cancel_prepared_slots(&g,save_ram) && !memcmp(&g,&before,sizeof(g)));
-    assert(!st_save_publish_slots(save_ram,next)); /* stale token */
-    assert(st_save_slot_valid(save_ram+ST_SAVE_SLOT_BYTES,&seq) && seq==1u);
-    assert(!memcmp((const void *)save_ram,(const void *)(save_ram+ST_SAVE_SLOT_BYTES),ST_SAVE_SLOT_BYTES));
-    g.hull=0u;g.game_over=ST_CAREER_PENDING_DEFEAT;g.galaxy.rng_state=0x12345678UL;
-    assert(st_career_finish(&g,&scores,ST_CAREER_DEFEAT));
-    next=st_save_prepare_profile_slots(save_ram,&g,&scores);
-    assert(next==1u && st_save_publish_slots(save_ram,next));
-    assert(st_save_slot_valid(save_ram+ST_SAVE_SLOT_BYTES,&seq) && seq==2u);
-    assert(st_save_load_slots(&restored,save_ram) && restored.game_over==ST_CAREER_DEFEAT);
-    assert(st_save_load_progress_slots(&progress,save_ram) && progress.completed==1u);
-    memset((void *)save_ram,0,sizeof(save_ram));
-    puts("PASS: unpublished ending hidden, exact cancellation/RNG, redundant repair, atomic publication");
-}
 int main(void){
     uint16_t i;
     uint32_t seq0=0,seq1=0;
     assert(2u*ST_SAVE_SLOT_BYTES <= ST_SAVE_RAM_BANK_BYTES);
     test_compact_stock();
     test_semantic_recovery();
-    test_prepared_combat();
     assert(st_game_new(&g,123123UL,2));
     assert(st_save_status_slots(save_ram)==ST_SAVE_EMPTY);
     assert(!st_save_load_slots(&restored,save_ram));
