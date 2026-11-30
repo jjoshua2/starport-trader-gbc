@@ -1035,13 +1035,24 @@ static uint8_t load_record(STGame *g,const volatile uint8_t *slot){
                                  (g->encounter.session.opponent.kind!=ST_ENC_MANTIS ||
                                   g->encounter.session.opponent.ship.ship_type!=ST_SHIP_MANTIS)) ||
                                 g->encounter.session.opponent.ship.ship_type>=ST_SHIPS)) ||
-       g->credits>ST_MAX_CREDITS || g->debt>ST_MAX_CREDITS ||
-       st_game_hold(g)>st_game_cargo_bays(g))return 0;
+       g->credits>ST_MAX_CREDITS || g->debt>ST_MAX_CREDITS)return 0;
     {uint8_t i;
      for(i=0;i<ST_SLOTS;i++){
          if(g->weapon[i]<-1 || g->weapon[i]>=(int)ST_WEAPONS ||
             g->shield[i]<-1 || g->shield[i]>=(int)ST_SHIELDS ||
             g->gadget[i]<-1 || g->gadget[i]>=(int)ST_GADGETS)return 0;
+     }
+    }
+    /* Subtract from a bounded hold instead of adding untrusted uint16
+     * quantities: e.g. 65535 + 1 would otherwise wrap to zero. A legal
+     * acquisition's uint16 unit quote, including free/quest cargo, also
+     * bounds historical basis; partial sales only reduce that bound.
+     * This keeps future prorating and total ship worth arithmetic safe. */
+    {uint8_t i,left=st_game_cargo_bays(g);
+     for(i=0u;i<ST_GOODS;i++){
+         uint16_t qty=g->cargo[i];
+         if(qty>left || g->cost_basis[i]>(((uint32_t)qty<<16)-qty))return 0;
+         left-=(uint8_t)qty;
      }
     }
     /* Defensive normalization: never restore fuel beyond installed tanks. */

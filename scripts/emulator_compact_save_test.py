@@ -105,7 +105,8 @@ def main(rom, planner):
         open_hub_option(p,"MARKET")
         assert int(screen_lines(p)[4].split()[-1])==511,screen_lines(p)
         p.stop(save=False)
-        for fixture in ("--semantic-recovery", "--semantic-market-recovery", "--semantic-wormhole-recovery"):
+        for fixture in ("--semantic-recovery", "--semantic-market-recovery", "--semantic-wormhole-recovery",
+                        "--semantic-cargo-recovery", "--semantic-basis-recovery"):
             check_semantic_recovery(rom,planner,Path(tmp),fixture)
     # Reserve the two cartridge metadata bytes in bank zero for every
     # player's layout, even though only bank zero actually uses them.
