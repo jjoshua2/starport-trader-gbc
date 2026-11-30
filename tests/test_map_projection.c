@@ -62,37 +62,21 @@ static void test_voyage_preview(void){
     assert(q.required_cash==50u+st_game_next_service_cost(&game));
     assert(q.cash_paid==q.required_cash+10u && !q.debt_added);
 }
-static void test_known_layers(void){
-    uint8_t w,far=ST_SYSTEMS,near=ST_SYSTEMS,p,tech;
+static void test_public_tech(void){
+    uint8_t w,far=ST_SYSTEMS,tech;
     assert(st_game_new(&game,0xCAFE1234UL,2u));
-    for(w=0u;w<ST_SYSTEMS;w++){
-        if(st_map_is_reachable(&game,w))near=w;
-        else if(w!=game.current && !st_game_visited(&game,w))far=w;
-    }
-    assert(near<ST_SYSTEMS && far<ST_SYSTEMS);
-    before=game;
-    assert(st_map_known_band(&game,far,0u,ST_MAP_VIEW_TECH)==5u);
-    assert(st_map_known_band(&game,far,0u,ST_MAP_VIEW_GOV)==ST_MAP_GOV_UNKNOWN);
-    assert(st_map_known_band(&game,near,1u,ST_MAP_VIEW_TECH)<=4u);
-    assert(st_map_known_band(&game,near,1u,ST_MAP_VIEW_GOV)<=15u);
-    assert(st_map_known_band(&game,game.current,0u,ST_MAP_VIEW_GOV)<=15u);
-    assert(!memcmp(&game,&before,sizeof(game)));
-    game.galaxy.systems[far].market.tech=7u;
-    assert(st_map_known_band(&game,far,0u,ST_MAP_VIEW_TECH)==5u);
-    st_game_mark_visited(&game,far);
-    assert(st_map_known_band(&game,far,0u,ST_MAP_VIEW_TECH)==4u);
-    assert(st_map_known_band(&game,ST_SYSTEMS,1u,ST_MAP_VIEW_TECH)==5u);
-    /* Independently enumerate all 136 government/technology pairs. */
-    for(p=0u;p<ST_POLITICS;p++)for(tech=0u;tech<8u;tech++){
-        uint8_t family=(p==1u || p==4u)?1u:
-            (p==2u || p==7u || p==8u || p==10u || p==13u)?2u:
-            (p==9u || p==11u || p==16u)?3u:(p==5u || p==15u)?4u:5u;
-        game.galaxy.systems[far].market.politics=p;
+    for(w=0u;w<ST_SYSTEMS;w++)
+        if(w!=game.current && !st_map_is_reachable(&game,w) && !st_game_visited(&game,w))far=w;
+    assert(far<ST_SYSTEMS);
+    for(tech=0u;tech<8u;tech++){
         game.galaxy.systems[far].market.tech=tech;
-        assert(st_map_known_band(&game,far,0u,ST_MAP_VIEW_GOV)==
-            1u+3u*(family-1u)+(tech>=6u?2u:tech>=3u?1u:0u));
+        before=game;
+        assert(st_map_tech_code(&game,far)==tech+1u);
+        assert(!memcmp(&game,&before,sizeof(game)));
     }
-    assert(st_map_known_band(&game,ST_SYSTEMS,1u,ST_MAP_VIEW_GOV)==ST_MAP_GOV_UNKNOWN);
+    assert(st_map_tech_code(&game,ST_SYSTEMS)==ST_MAP_TECH_MIXED);
+    game.galaxy.systems[far].market.tech=8u;
+    assert(st_map_tech_code(&game,far)==ST_MAP_TECH_MIXED);
 }
 int main(void){
     uint8_t i,old,neighbor=ST_SYSTEMS;
@@ -111,7 +95,7 @@ int main(void){
     }
     test_voyage_preview();
     test_known_quests();
-    test_known_layers();
+    test_public_tech();
     assert(st_game_new(&game,0xCAFE1234UL,2));
     for(i=0;i<ST_SYSTEMS;i++){
         const STSystem *s=&game.galaxy.systems[i];
