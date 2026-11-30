@@ -13,7 +13,7 @@ PROFILE_SOURCES = $(GAME_SOURCES) src/save_codec.c src/score_rules.c src/career.
 CAREER_ROUTE_SOURCES = src/map_projection.c tests/career_route.c
 CAREER_REPLAY_PLANNER = build/career-replay-planner
 PYTHON ?= python3
-.PHONY: all test test-emulator-parallel test-geometry-latency test-rng-latency test-career-replay test-preview-career clean reference-check
+.PHONY: all test test-emulator-parallel profile-startup test-geometry-latency test-rng-latency test-career-replay test-preview-career clean reference-check
 all: $(ROM)
 $(ROM): src/save_crc_table.c src/map_lookup.c src/map_lookup_data.h scripts/validate_lookup_tables.py src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
@@ -72,7 +72,8 @@ TEST_BINARIES := \
 	build/test_ui_input \
 	build/test_playthrough \
 	build/test_live_profiles \
-	build/test_quest_routes
+	build/test_quest_routes \
+	build/test_quest_interactions
 
 TEST_HEADERS := $(wildcard src/*.h)
 TEST_OBJDIR := build/obj
@@ -207,6 +208,8 @@ test-rng-latency: $(ROM)
 test-geometry-latency: $(ROM)
 	$(MAKE) ROM=build/starport-trader-legacy-geometry.gbc GBC_CPPFLAGS='-DST_GEOMETRY_LEGACY -DST_START_GRID_LEGACY'
 	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-legacy-geometry.gbc --baseline-fast
+profile-startup: $(ROM)
+	$(PYTHON) scripts/profile_startup.py $(ROM)
 reference-check:
 	python3 scripts/verify_upstream_tables.py original/spacetrader
 $(CAREER_REPLAY_PLANNER): $(PROFILE_SOURCES) $(CAREER_ROUTE_SOURCES) tests/emulator_career_planner.c tests/career_route.h $(wildcard src/*.h)
@@ -247,3 +250,6 @@ build/test_quest_routes: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quest_routes.
 	$(CC) $(CFLAGS) $^ -o $@
 test-quest-routes: build/test_quest_routes
 	./build/test_quest_routes $(ROUTE_AUDIT_ARGS)
+
+build/test_quest_interactions: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_quest_interactions.o
+	$(CC) $(CFLAGS) $^ -o $@

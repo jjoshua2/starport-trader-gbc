@@ -74,6 +74,10 @@ Additional confirmed Android annotations: Ship.java:341 (fuel compactor valuatio
 
 Palm `Traveler.c:581–585` decreases a positive police record toward clean every third voyage day. The port erroneously increased it, allowing a player to become a hero simply by repeatedly warping. Restore the original decrement, without changing the negative-record recovery cadence or market generation. `test_game` checks all five difficulties, the zero floor, and a rejected voyage's atomicity. This is a port parity repair, not an original Palm defect.
 
+## Rescue across the Gemulon deadline
+
+Palm `Encounter.c:585–655` calls `Arrival()` before `IncDays(3)` in `EscapeWithPod`; `Traveler.c` generates the market's quotes in `Arrival()` but changes Gemulon's technology and government in `IncDays` when the invasion succeeds. The same ordering left stale high-tech prices after rescue in the port. Refresh local quotes only when the rescue actually changes Gemulon's market, after crew and police-record updates. No extra market restock or reroll at unaffected ports. `test_recovery` reproduces the pre-fix stale purchase quote and verifies tech-zero quotes, failed robot purchase, exact SRAM persistence, and unchanged RNG/quotes for rescue elsewhere. No change to the deadline or the insurance payout.
+
 ## Experiment/singularity safeguards
 
 Palm WarpFormEvent.c consumes the singularity before DoWarp's debt/crew/insurance/tax checks. The port consumes it only once preflight succeeds. Traveler.c decrements a byte-valued rip probability by the entire imprisonment term without clamping, and calculates the intended destination's prices before a rip redirects the ship. Clamp the probability to zero, and calculate market quotes for the actual destination. Keep the original 25% initial probability (first rip forced), one percentage point decay per day, and one-use free warp. The final legal experiment day (status 11) remains visible in the quest log. `test_experiment` covers these boundaries, migration, CRC and the exact no-charge/no-day rule.

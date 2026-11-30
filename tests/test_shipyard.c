@@ -13,9 +13,32 @@ static void fresh(void){
     g.galaxy.systems[g.current].market.tech=7;
     g.credits=500000UL;
 }
+static void check_preview(void){
+    STGame before;
+    uint8_t expected,actual,cat,item,variant;
+    for(variant=0u;variant<5u;++variant){
+        fresh();
+        if(variant==1u)g.galaxy.systems[g.current].market.tech=0u;
+        if(variant==2u)g.credits=0u;
+        if(variant==3u)g.debt=1u;
+        if(variant==4u)assert(st_game_buy_equipment(&g,ST_EQUIP_GADGET,ST_GADGET_AUTO_REPAIR)==ST_TRADE_OK);
+        for(cat=0u;cat<=ST_EQUIP_GADGET+1u;++cat){
+            for(item=0u;item<=ST_GADGETS;++item){
+                memcpy(&before,&g,sizeof(g));
+                expected=st_game_equipment_buy_status(&g,cat,item);
+                assert(!memcmp(&g,&before,sizeof(g)));
+                actual=st_game_buy_equipment(&g,cat,item);
+                assert(actual==expected);
+                if(actual!=ST_TRADE_OK)assert(!memcmp(&g,&before,sizeof(g)));
+                memcpy(&g,&before,sizeof(g));
+            }
+        }
+    }
+}
 int main(void){
     uint8_t i;
     int32_t delta;
+    check_preview();
     fresh();
     assert(g.ship_type==ST_SHIP_GNAT);
     assert(g.trader_skill==3);

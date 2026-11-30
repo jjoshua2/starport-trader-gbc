@@ -184,6 +184,8 @@ int32_t st_game_ship_without_cargo(const STGame *g,uint8_t insured) ST_GAME_BANK
 int32_t st_game_ship_delta(const STGame *g, uint8_t ship_type) ST_GAME_BANKED;
 uint8_t st_game_ship_gear_fits(const STGame *g,uint8_t ship_type) ST_GAME_BANKED;
 uint8_t st_game_purchase_ship(STGame *g, uint8_t ship_type) ST_GAME_BANKED;
+/* Read-only eligibility check, shared with the actual purchase. */
+uint8_t st_game_equipment_buy_status(const STGame *g, uint8_t category, uint8_t item) ST_GAME_BANKED;
 uint8_t st_game_buy_equipment(STGame *g, uint8_t category, uint8_t item) ST_GAME_BANKED;
 uint8_t st_game_sell_equipment(STGame *g, uint8_t category, uint8_t slot) ST_GAME_BANKED;
 #endif

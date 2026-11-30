@@ -1,5 +1,6 @@
 /* Escape pod purchase, insurance charges, and combat recovery across saves. */
 #include "recovery.h"
+#include "campaign.h"
 #include "save_codec.h"
 #include <assert.h>
 #include <stdio.h>
@@ -146,10 +147,62 @@ static void test_live_recovery(void){
     assert(!restored.services.insurance && !restored.services.escape_pod);
 }
 
+/* A rescue costs three days. If those days finish the invasion at the
+ * current port, quotes for the old high-tech market must not survive. */
+static void test_rescue_during_invasion(void){
+    uint32_t seed,rng;
+    uint8_t i;
+    STGame before;
+    for(seed=90100u;seed<90300u;seed++){
+        assert(st_game_new(&game,seed,2u));
+        if(game.campaign_extra.invasion_location>=ST_SYSTEMS ||
+           game.galaxy.systems[ST_EVENT_GEMULON].market.tech<7u)continue;
+        game.current=game.campaign_extra.invasion_location;
+        st_game_mark_visited(&game,game.current);
+        st_game_quotes(&game);
+        assert(st_campaign_accept(&game)==ST_TRADE_OK);
+        for(i=0u;i<4u;i++)st_campaign_advance(&game);
+        game.days=4u;
+        game.current=ST_EVENT_GEMULON;
+        st_game_mark_visited(&game,game.current);
+        st_game_quotes(&game);
+        if(game.buy_price[ST_GOOD_ROBOTS] && game.galaxy.systems[game.current].stock[ST_GOOD_ROBOTS])break;
+    }
+    assert(seed<90300u && game.campaign_extra.invasion==5u);
+    game.credits=10000u;
+    assert(st_recovery_buy_pod(&game)==ST_TRADE_OK);
+    game.hull=0u;
+    before=game;
+    assert(st_recovery_on_loss(&game));
+    assert(game.current==ST_EVENT_GEMULON && game.days==7u);
+    assert(game.campaign_extra.invasion==ST_INVASION_FAILED);
+    assert(!game.galaxy.systems[game.current].market.tech &&
+           !game.galaxy.systems[game.current].market.politics);
+    for(i=0u;i<ST_GOODS;i++){
+        if(st_goods[i].tech_production>0u)assert(!game.buy_price[i]);
+        if(st_goods[i].tech_usage>0u)assert(!game.sell_price[i]);
+    }
+    assert(st_game_buy(&game,ST_GOOD_ROBOTS,1u)==ST_TRADE_NONE);
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&game);
+    assert(st_save_load_slots(&restored,ram) && !restored.buy_price[ST_GOOD_ROBOTS] &&
+        !restored.sell_price[ST_GOOD_ROBOTS]);
+
+    /* If Gemulon falls while rescued elsewhere, the local price/RNG stream
+     * must not reroll. */
+    game=before;game.current=ST_EVENT_JAPORI;
+    st_game_mark_visited(&game,game.current);st_game_quotes(&game);
+    before=game;rng=game.galaxy.rng_state;
+    assert(st_recovery_on_loss(&game) && game.campaign_extra.invasion==ST_INVASION_FAILED);
+    assert(game.galaxy.rng_state==rng);
+    assert(!memcmp(game.buy_price,before.buy_price,sizeof(game.buy_price)) &&
+           !memcmp(game.sell_price,before.sell_price,sizeof(game.sell_price)));
+}
+
 int main(void){
     test_coverage_and_warp();
     test_replacement_hulls();
     test_live_recovery();
+    test_rescue_during_invasion();
     puts("PASS: ship coverage, warp premium, single-use rescue and cartridge save recovery");
     return 0;
 }

@@ -75,6 +75,8 @@ jobs:
       - name: Run emulator tests in parallel (4 workers)
         timeout-minutes: 8
         run: make test-emulator-parallel
+      - name: Profile new-career CPU cycles (unmodified ROM)
+        run: make profile-startup
       - name: Package tested ROM and matching GPL source
         shell: bash
         run: |
