@@ -3,6 +3,7 @@
  */
 #pragma bank 9
 
+#include <gb/gb.h>
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "audio.h"
@@ -79,21 +80,42 @@ void st_draw_flight_help(void) __banked {
     gotoxy(0, 17); printf("B: TITLE");
 }
 
+/* One description per existing flag. No extra preference or save bytes. */
+static const char *const option_labels[ST_PREF_COUNT]={
+    "Auto fuel","Auto repair","Ignore police","Ignore pirates","Ignore traders",
+    "Skip orbit trade","Reserve fees","Buy news","Price difference","Loan reminder",
+    "Auto combat"
+};
+static const char *const option_help[ST_PREF_COUNT]={
+    "Refuel on arrival","Repair on arrival","Pass safe patrols","Pass safe pirates",
+    "Pass safe traders","Pass trade offers","Keep voyage fees","Buy on port entry",
+    "Compare avg. prices","Remind every 5 days","Repeat chosen action"
+};
+static void option_footer(uint8_t selected){
+    fill_bkg_rect(0,16,20u,2u,0u);
+    gotoxy(0,16);
+    printf("%s",selected==ST_PREF_COUNT?"L/R CHANGE  A RESET":option_help[selected]);
+    gotoxy(0,17);
+    printf("%s",selected==ST_PREF_COUNT?"B BACK":"A TOGGLE  B BACK");
+}
+void st_update_flight_option(const STGame *g,uint8_t selected) __banked {
+    fill_bkg_rect(17,4u+selected,3u,1u,0u);
+    gotoxy(17,4u+selected);
+    if(selected==ST_PREF_COUNT)printf("%u",(unsigned)g->leave_empty);
+    else printf("%s",(g->preferences&(1u<<selected))?"ON":"OFF");
+}
+void st_move_flight_option(uint8_t previous,uint8_t selected) __banked {
+    gotoxy(0,4u+previous);putchar(' ');
+    gotoxy(0,4u+selected);putchar('>');
+    option_footer(selected);
+}
 void st_draw_flight_options(const STGame *game,uint8_t selected) __banked {
-    static const char *const labels[ST_PREF_COUNT]={
-        "Auto fuel","Auto repair","Ignore police","Ignore pirates","Ignore traders",
-        "Skip orbit trade","Reserve fees","Buy news","Price difference","Loan reminder",
-        "Auto combat"
-    };
     uint8_t i;
     gotoxy(0,3);printf("FLIGHT OPTIONS");
-    for(i=0u;i<ST_PREF_COUNT;i++){
-        gotoxy(0,(uint8_t)(4u+i));printf("%c%s",selected==i?'>':' ',labels[i]);
-        gotoxy(17,(uint8_t)(4u+i));printf("%s",(game->preferences&(1u<<i))?"ON":"OFF");
+    for(i=0u;i<=ST_PREF_COUNT;i++){
+        gotoxy(0,(uint8_t)(4u+i));
+        printf("%c%s",selected==i?'>':' ',i==ST_PREF_COUNT?"Leave bays empty":option_labels[i]);
+        st_update_flight_option(game,i);
     }
-    gotoxy(0,15);printf("%cLeave bays empty",selected==ST_PREF_COUNT?'>':' ');
-    gotoxy(17,15);printf("%u",(unsigned)game->leave_empty);
-    if(selected==ST_PREF_COUNT){gotoxy(0,16);printf("L/R CHANGE  A RESET");}
-    else {gotoxy(0,16);printf("A TOGGLE");}
-    gotoxy(0,17);printf("B BACK");
+    option_footer(selected);
 }

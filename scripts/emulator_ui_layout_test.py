@@ -87,6 +87,13 @@ def check(p, out):
     rows = screen_lines(p)
     assert rows[4][:12].strip() == "Cargo 70/70", rows
     assert rows[6][:12].strip() == "Hull 200/200", rows
+    start_ship=tilemap(p)
+    press(p,"down")
+    next_ship=tilemap(p)
+    press(p,"up")
+    assert tilemap(p)==start_ship
+    ship_frames=measure_move(p,"down",next_ship,4)
+    press(p,"up")
     press(p, "select")
     rows = screen_lines(p)
     assert rows[4] == "1 Morgan's laser", rows
@@ -138,7 +145,7 @@ def check(p, out):
     p.screen.image.save(out / "layout-long-headline.png")
     assert [bank(p, i) for i in range(4)] == before, "UI-only browsing changed SRAM"
     print(f"PASS: max-width fixture, 4 full slots, full cargo, gear, stats, long headline; "
-          f"slot cursor {slot_frames}f, equipment cursor {gear_frames}f", flush=True)
+          f"slot cursor {slot_frames}f, shipyard cursor {ship_frames}f, equipment cursor {gear_frames}f", flush=True)
 
 
 def main(rom, planner):
