@@ -276,3 +276,7 @@ Hard, Veteran, Elite, original Impossible and Impossible+. The v1 ROM
 cannot enable these rules; the standard simulator and all five legacy
 modes remain unchanged. The lab uses an ephemeral in-memory save and
 ranking for the existing invariants, not a released NG+ save format.
+
+## Exact acceptance matrix
+
+The extended workflows require the exact Cartesian product of requested seeds, policies and difficulties, including mode (coverage, baseline, competitive), classic challenge and 20-point skill budget. Equal row counts or two equally truncated runs are insufficient. Reports reject missing/unexpected/duplicate keys and incomplete directed graph runs. Run the single V1 software acceptance workflow from Actions on a selected candidate branch/tag to collect all eight checks against the same commit; it never publishes or freezes a release. Individual extended workflows remain available independently.
