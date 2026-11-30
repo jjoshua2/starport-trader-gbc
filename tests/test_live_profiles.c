@@ -115,7 +115,7 @@ int main(void){
             equal_scores(&scores,&rankings[bank]);
             commit(bank,round%4u==3u || loaded.game_over || (bank==1u && round==12u));
             expect_all();
-            if(loaded.game_over){
+            if(reference[bank].game_over){
                 /* A repeated result commit must not count another ending. */
                 assert(st_save_load_slots(&loaded,bank_at(bank)));
                 assert(st_save_load_scores_slots(&scores,bank_at(bank)));
