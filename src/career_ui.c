@@ -164,3 +164,35 @@ void st_draw_commander_stats(const STGame *g) __banked {
     gotoxy(0,14);printf("Rep: %s",reputation_label(g->reputation));
     gotoxy(0,17);printf("B: BACK");
 }
+
+/* Nine physical slots and current hull/fuel fit without paging or artwork.
+ * Short shield names reserve room for live/max strength at the 20-column edge. */
+void st_draw_installed_gear(const STGame *g) __banked{
+    const STShipType *ship=&st_shiptypes[g->ship_type];
+    static const char *const shield_short[]={"Energy","Reflective","Lightning"};
+    uint8_t i;
+    gotoxy(0,2);printf("INSTALLED EQUIPMENT");
+    gotoxy(0,3);printf("LASERS");
+    for(i=0u;i<ST_SLOTS;i++){
+        gotoxy(0,4u+i);printf("%u %s",(unsigned)(i+1u),
+            i>=ship->weapon_slots?"(not available)":g->weapon[i]<0?"(empty)":st_weapons[(uint8_t)g->weapon[i]].name);
+    }
+    gotoxy(0,7);printf("SHIELDS");
+    for(i=0u;i<ST_SLOTS;i++){
+        gotoxy(0,8u+i);printf("%u ",(unsigned)(i+1u));
+        if(i>=ship->shield_slots)printf("(not available)");
+        else if(g->shield[i]<0)printf("(empty)");
+        else{
+            uint8_t item=(uint8_t)g->shield[i];
+            printf("%s %u/%u",shield_short[item],(unsigned)g->shield_strength[i],(unsigned)st_shields[item].power);
+        }
+    }
+    gotoxy(0,11);printf("GADGETS");
+    for(i=0u;i<ST_SLOTS;i++){
+        gotoxy(0,12u+i);printf("%u %s",(unsigned)(i+1u),
+            i>=ship->gadget_slots?"(not available)":g->gadget[i]<0?"(empty)":st_gadgets[(uint8_t)g->gadget[i]].name);
+    }
+    gotoxy(0,15);printf("Hull %u/%u",(unsigned)g->hull,(unsigned)st_game_hull_max(g));
+    gotoxy(0,16);printf("Fuel %u/%u",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
+    gotoxy(0,17);printf("B: BACK");
+}
