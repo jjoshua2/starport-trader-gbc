@@ -170,7 +170,11 @@ static void test_captain_legacy(void){
         game.days=(uint16_t)(100u+i);game.reputation=(uint16_t)(300u+i);
         st_save_store_slots(ram,&game); /* Purchase alone is not victory. */
         assert(st_save_load_progress_slots(&progress,ram) && progress.moon_victories==i);
-        /* Exercise distinct end-state evidence, including failed/incomplete quests. */
+        game.current=ST_EVENT_UTOPIA;
+        assert(st_career_finish(&game,&scores,ST_CAREER_CHARTERED));
+        /* Exercise distinct end-state evidence, including failed/incomplete quests.
+         * This is a codec fixture, not a quest playthrough: set synthetic quest
+         * states after the real claim so competing Wild events cannot mask it. */
         if(i==1u){game.police_score=-30;game.wild.status=2u;}
         if(i==2u){game.police_score=25;game.monster_status=2u;game.dragonfly_status=7u;
             game.scarab_status=ST_SCARAB_SPENT;game.campaign_extra.invasion=ST_INVASION_COMPLETE;}
@@ -180,8 +184,6 @@ static void test_captain_legacy(void){
             game.campaign_extra.invasion=ST_INVASION_ACKNOWLEDGED;game.cargo_quests.reactor=ST_REACTOR_MELTDOWN;
             game.campaign_extra.jarek=1u;game.wild.status=1u;game.experiment_status=ST_EX_FAILED;}
         /* The previous, valid purchase save remains the rollback fixture. */
-        game.current=ST_EVENT_UTOPIA;
-        assert(st_career_finish(&game,&scores,ST_CAREER_CHARTERED));
         st_save_store_profile_slots(ram,&game,&scores);
         assert(st_save_load_progress_slots(&progress,ram) && progress.moon_victories==i+1u &&
                progress.legacy_count==(i<ST_LEGACY_ENTRIES?i+1u:ST_LEGACY_ENTRIES));
