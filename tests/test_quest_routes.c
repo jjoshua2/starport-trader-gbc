@@ -44,21 +44,6 @@ static uint8_t wormhole(unsigned from,unsigned to){
     for(i=0;i<ST_WORMHOLES;i++)
         if(g.galaxy.wormholes[i]==from)
             return (uint8_t)(g.galaxy.wormholes[(i+1u)%ST_WORMHOLES]==to);
-    /* Machine-readable aggregate for A/B balance review, not seed identity. */
-    printf("GALAXY_STATS {\"graphs\":%u,\"worlds\":%lu,\"bands\":[",graphs,(unsigned long)graphs*ST_SYSTEMS);
-    for(i=0;i<4u;i++)printf("%s%" PRIu32,i?",":"",bands[i]);
-    printf("],\"hop_sum\":[");
-    for(i=0;i<4u;i++)printf("%s%" PRIu32,i?",":"",hop_sum[i]);
-    printf("],\"start_direct_sum\":%" PRIu32 ",\"start_route_sum\":%" PRIu32
-           ",\"min_start_direct\":%u,\"isolated_worlds\":%u,\"degree_one_or_less\":%u,\"market_pairs\":[",
-           start_direct_sum,start_route_sum,min_start_direct,isolated_worlds,short_range_isolated);
-    for(i=0;i<ST_POLITICS*ST_TECH_LEVELS;i++)
-        printf("%s%" PRIu32,i?",":"",market_pairs[i/ST_TECH_LEVELS][i%ST_TECH_LEVELS]);
-    printf("],\"timed\":[");
-    for(i=0;i<TIMED;i++)
-        printf("%s{\"placed\":%u,\"within_gnat\":%u,\"within_catalog\":%u,\"within_compactor\":%u,\"late_even_upgrade\":%u}",i?",":"",
-            results[i].placed,results[i].within_gnat,results[i].within_upgrade,results[i].within_compactor,results[i].late_even_upgrade);
-    puts("]}");
     return 0;
 }
 static void build_graph(void){
@@ -211,5 +196,20 @@ int main(int argc,char **argv){
         if(a->example_set)printf("  example geometry-only missed deadline: seed=%" PRIu32 " difficulty=%u gnat_hops=%u catalog_hops=%u\n",
             a->example_seed,a->example_difficulty,a->example_gnat,a->example_upgrade);
     }
+    /* Machine-readable aggregate for A/B balance review, not seed identity. */
+    printf("GALAXY_STATS {\"graphs\":%u,\"worlds\":%lu,\"bands\":[",graphs,(unsigned long)graphs*ST_SYSTEMS);
+    for(i=0;i<4u;i++)printf("%s%" PRIu32,i?",":"",bands[i]);
+    printf("],\"hop_sum\":[");
+    for(i=0;i<4u;i++)printf("%s%" PRIu32,i?",":"",hop_sum[i]);
+    printf("],\"start_direct_sum\":%" PRIu32 ",\"start_route_sum\":%" PRIu32
+           ",\"min_start_direct\":%u,\"isolated_worlds\":%u,\"degree_one_or_less\":%u,\"market_pairs\":[",
+           start_direct_sum,start_route_sum,min_start_direct,isolated_worlds,short_range_isolated);
+    for(i=0;i<ST_POLITICS*ST_TECH_LEVELS;i++)
+        printf("%s%" PRIu32,i?",":"",market_pairs[i/ST_TECH_LEVELS][i%ST_TECH_LEVELS]);
+    printf("],\"timed\":[");
+    for(i=0;i<TIMED;i++)
+        printf("%s{\"placed\":%u,\"within_gnat\":%u,\"within_catalog\":%u,\"within_compactor\":%u,\"late_even_upgrade\":%u}",i?",":"",
+            results[i].placed,results[i].within_gnat,results[i].within_upgrade,results[i].within_compactor,results[i].late_even_upgrade);
+    puts("]}");
     return 0;
 }
