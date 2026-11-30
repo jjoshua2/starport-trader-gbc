@@ -59,6 +59,7 @@ static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
 static uint8_t ship_menu=0,chosen_ship=2,gear_category=0,gear_item=0,gear_slot=0,ship_feedback=255;
 static uint8_t crew_role;
+static const char *const skill_names[4]={"PILOT","FIGHTER","TRADER","ENGINEER"};
 static uint8_t campaign_feedback=255u,quest_return;
 static uint8_t news_index,news_feedback;
 static uint8_t roster_selected,roster_confirm,roster_feedback;
