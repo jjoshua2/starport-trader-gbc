@@ -1,0 +1,55 @@
+/* Controller repeat and proposed-quantity helpers; no game-state writes.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+#ifndef ST_UI_INPUT_H
+#define ST_UI_INPUT_H
+#include <stdint.h>
+
+typedef struct {
+    uint8_t last_keys, elapsed, countdown;
+} STUIInput;
+
+/* Keep the physical edge history when disarming at a screen transition. */
+static inline void st_ui_disarm(STUIInput *input){
+    input->countdown=0u;
+    input->elapsed=0u;
+}
+
+/* One call per sampled VBlank. Never catch up missed frames after a redraw.
+ * Only a lone, explicitly allowed direction can repeat. Any chord or action
+ * disarms repetition until a fresh directional edge; action edges are unchanged.
+ */
+static inline uint8_t st_ui_input(STUIInput *input,uint8_t keys,uint8_t allowed){
+    uint8_t hit=(uint8_t)(keys & (uint8_t)~input->last_keys);
+    input->last_keys=keys;
+    if(!keys || (keys & allowed)!=keys || (keys & (uint8_t)(keys-1u))){
+        st_ui_disarm(input);
+        return hit;
+    }
+    if(hit){
+        input->elapsed=0u;
+        input->countdown=18u;
+        return hit;
+    }
+    if(!input->countdown)return 0u;
+    if(input->elapsed<60u)++input->elapsed;
+    if(--input->countdown)return 0u;
+    input->countdown=input->elapsed>=60u?3u:6u;
+    return keys;
+}
+
+/* Clamp before and after adjusting. Zero is possible only with no legal trade. */
+static inline uint8_t st_ui_quantity(uint8_t quantity,uint8_t limit,int8_t delta){
+    int16_t proposed;
+    if(!limit)return 0u;
+    if(quantity>limit)quantity=limit;
+    proposed=(int16_t)quantity+delta;
+    if(proposed<1)return 1u;
+    if(proposed>limit)return limit;
+    return (uint8_t)proposed;
+}
+static inline uint8_t st_ui_quantity_toggle_max(uint8_t quantity,uint8_t limit){
+    if(!limit)return 0u;
+    return quantity==limit?1u:limit;
+}
+#endif

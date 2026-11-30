@@ -15,6 +15,9 @@
 - GBDK-2020 v4.6.0 uses a 16-bank ROM with dedicated banks for UI, game/shipyard, SRAM codec and cinematic assets. CI checks bank sizes and overlaps, the GBC header and 32 KiB cartridge SRAM configuration.
 - PyBoy exercises controller setup, markets, warps, combat, rescue, named crew, all endings, SRAM restart, sound and reduced motion. Full replays start with 1,000 credits and reach retirement, defeat and moon victory; the moon replay uses ordinary trading, buys the moon, claims Utopia and checks the permanent profile and rankings across career replacement and cold boots (#73).
 
+## Controller usability candidate
+- Context-aware directional repeat starts after 18 sampled display frames, repeats every six, then every three after 60 sampled frames. Slow redraws never generate queued repeats. Confirmation buttons and market tab toggles remain edge-triggered. Quantity SELECT toggles between the current legal maximum and one; no rules or save layout change. Host and controller regression tests are included; physical testing and measured redraw latency remain outstanding.
+
 ## Original campaign implementation
 - Original lottery: on Beginner/Easy, a new commander starting at an unreserved world can claim the fixed 1,000-credit prize once. The original checks whether the starting world has a special event; this port also reserves destinations for not-yet-ported quests. No paid wager or market RNG draw.
 - Original moon offers (four placements, 400,000-credit net-worth gate, 500,000-credit purchase), Utopia victory and ranking, three paid skill increases, three police-record erasures, three sealed-cargo offers, Japori antidote delivery (10 bays and two skill increases), and the alien artifact delivery (20,000 credits).
@@ -33,7 +36,7 @@
 - Scripted quest and littering headlines persist in the current edition across saves and successful quest acceptance; successful travel clears the history. Restored all 68 original government-specific canned headlines and 51 mastheads from Palm text resources, including the original fallback RNG loop. All 68 government headlines and 51 mastheads are restored. The deterministic RNG substitutes for Palm's device RNG; same-seed identity is not required.
 
 ## Release acceptance
-The original campaign and all endings are implemented. Optional preferences, status/UI acceptance, remaining mechanical audit and the physical ModRetro Chromatic flash-cartridge check are tracked on issue #1. The deterministic implementation uses seeded xorshift32. [Hardware verification checklist](CHROMATIC_TEST.md).
+The original campaign and all endings are implemented. Optional preferences, status/UI acceptance, remaining mechanical audit and the physical ModRetro Chromatic flash-cartridge check are tracked on issue #1. The deterministic implementation uses a four-byte, byte-oriented xorshift transition with additive output mixing and masked rejection sampling; the saved state and world snapshot sizes are unchanged. This intentionally changes the pre-v1 random sequence. Run `make test-rng-latency` to compare against the former xorshift32 at the same CGB clock speed; actual speed and full emulator acceptance must be verified. [Hardware verification checklist](CHROMATIC_TEST.md).
 
 Full-game completion remains tracked by issue #1.
 

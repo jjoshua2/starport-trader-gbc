@@ -49,16 +49,21 @@ static const uint8_t palette_for_good[ST_GOODS]={2,3,3,3,2,4,5,4,6,4};
 enum { ICONS_CLEAR, ICONS_MARKET, ICONS_CONFIRM };
 static uint8_t icons_active;
 
-/* GBDK console printf does not implement integer field padding. */
-static void print_count(uint16_t value,uint8_t width){
-    char field[6];
-    field[width]='\0';
-    do{
-        field[--width]=(char)('0'+value%10u);
-        value/=10u;
-    }while(value && width);
-    while(width)field[--width]=' ';
-    printf("%s",field);
+/* GBDK's initialized console font maps ASCII 32..127 to tiles 0..95.
+ * Format the whole row before touching VRAM: no repeated printf/putchar
+ * calls or software decimal division for the market columns. */
+static const uint16_t powers10[5]={1u,10u,100u,1000u,10000u};
+static void decimal_tiles(uint8_t *field,uint16_t value,uint8_t width){
+    uint8_t started=0u;
+    while(width){
+        uint16_t place=powers10[--width];
+        uint8_t digit=0u;
+        while(value>=place){value-=place;++digit;}
+        if(digit || started || !width){
+            *field++=(uint8_t)('0'-' '+digit);
+            started=1u;
+        }else *field++=0u;
+    }
 }
 
 void st_trade_render_clear(void) ST_TRADE_RENDER_BANKED {
@@ -79,22 +84,35 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
     for(i=0;i<ST_GOODS;i++){
         uint8_t row=(uint8_t)(MARKET_FIRST_ROW+i);
         const char *name=i==ST_GOOD_CRYSTALS ? "Crystals" : st_goods[i].name;
-        gotoxy(0,row);putchar(i==selected ? '>' : ' ');
-        set_bkg_tile_xy(1,row,(uint8_t)(TILE_COMMODITY+i));
-        set_bkg_attribute_xy(1,row,palette_for_good[i]);
-        gotoxy(2,row);printf("%s",name);
-        gotoxy(10,row);
-        if(prices[i])print_count(prices[i],5u);
-        else printf("   --");
-        gotoxy(16,row);
+        uint8_t tiles[20]={0},j=2u;
+        tiles[0]=i==selected ? '>'-' ' : 0u;
+        tiles[1]=(uint8_t)(TILE_COMMODITY+i);
+        while(*name && j<10u)tiles[j++]=(uint8_t)(*name++-' ');
+        if(prices[i])decimal_tiles(tiles+10u,prices[i],5u);
+        else tiles[13]=tiles[14]='-'-' ';
         if(counts[i]>=10000u){
-            print_count((uint16_t)(counts[i]/1000u),3u);
-            putchar('K');
-        }else print_count(counts[i],4u);
+            decimal_tiles(tiles+16u,(uint16_t)(counts[i]/1000u),3u);
+            tiles[19]='K'-' ';
+        }else decimal_tiles(tiles+16u,counts[i],4u);
+        set_bkg_tiles(0,row,20u,1u,tiles);
+        set_bkg_attribute_xy(1,row,palette_for_good[i]);
     }
     icons_active=ICONS_MARKET;
 }
 
+/* Arrow-only input does not change quotes, stock, art or the market tab.
+ * Keep all existing tiles and attributes; update just the cursor and footer.
+ */
+void st_move_market_cursor(const STGame *g,uint8_t previous,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED {
+    uint16_t price=selling?g->sell_price[selected]:g->buy_price[selected];
+    if(previous==selected)return;
+    gotoxy(0,MARKET_FIRST_ROW+previous);putchar(' ');
+    gotoxy(0,MARKET_FIRST_ROW+selected);putchar('>');
+    fill_bkg_rect(0,14,20,1,0u);
+    gotoxy(0,14);printf("%s",st_goods[selected].name);
+    fill_bkg_rect(0,16,20,1,0u);
+    gotoxy(0,16);printf("%s",price?"A: Quantity":"No local quote");
+}
 void st_draw_trade_icon(uint8_t commodity) ST_TRADE_RENDER_BANKED {
     uint8_t palette=palette_for_good[commodity];
     set_bkg_data(TILE_COMMODITY,1u,commodity_tiles+commodity*16u);

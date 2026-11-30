@@ -4,7 +4,7 @@
  *
  * Intended numerical fidelity: coordinates, placement, tech/government
  * constraints, resources, events, item stock and one-way wormhole ring.
- * Intentional divergence: seeded xorshift32 instead of Palm SysRandom(0),
+ * Intentional divergence: a seeded, byte-oriented game PRNG instead of Palm SysRandom(0),
  * generation attempt cap for robustness, and quest placements not yet ported.
  */
 #include "galaxy.h"
@@ -146,6 +146,8 @@ const char *const st_system_names[ST_SYSTEMS] = {
     "Zuul"
 };
 
+#ifdef ST_RNG_LEGACY
+/* Benchmark control: previous generator and range reduction. */
 uint16_t st_random(STGalaxy *g, uint16_t max_exclusive) ST_GALAXY_HOME {
     uint32_t x;
     if(!max_exclusive) return 0;
@@ -157,6 +159,59 @@ uint16_t st_random(STGalaxy *g, uint16_t max_exclusive) ST_GALAXY_HOME {
     g->rng_state = x;
     return (uint16_t)((uint16_t)x % max_exclusive);
 }
+#else
+/* Four 8-bit lanes, with a primitive linear state transition and additive
+ * output mixing. The host test proves its period is 2^32-1 for every
+ * nonzero seed (all-zero state maps to the existing default seed).
+ * This is a game PRNG, not a cryptographic generator.
+ */
+static inline uint8_t rng_byte(uint8_t *s){
+    uint8_t a=s[0],d=s[3];
+    uint8_t t=(uint8_t)(a^(uint8_t)(a<<1));
+    uint8_t e=(uint8_t)(d^(d>>3)^t^(t>>1));
+    s[0]=s[1];s[1]=s[2];s[2]=d;s[3]=e;
+    return (uint8_t)(e+s[0]);
+}
+static inline uint8_t range_mask(uint8_t limit){
+    limit|=(uint8_t)(limit>>1);
+    limit|=(uint8_t)(limit>>2);
+    return (uint8_t)(limit|(limit>>4));
+}
+static uint16_t rng_bounded(uint8_t *s,uint16_t max){
+    uint16_t limit=(uint16_t)(max-1u);
+    uint8_t r,mask;
+    /* Nearly all galaxy draws fit in one byte. Mask to the smallest
+     * enclosing power of two and retry out-of-range values, rather than
+     * using a software 16-bit remainder or introducing modulo bias. */
+    if(limit<=255u){
+        mask=range_mask((uint8_t)limit);
+        do {r=(uint8_t)(rng_byte(s)&mask);} while(r>(uint8_t)limit);
+        return r;
+    }
+    mask=range_mask((uint8_t)(limit>>8));
+    do {
+        uint8_t hi=(uint8_t)(rng_byte(s)&mask);
+        r=rng_byte(s);
+        if(hi<(uint8_t)(limit>>8) || (hi==(uint8_t)(limit>>8) && r<=(uint8_t)limit))
+            return (uint16_t)(((uint16_t)hi<<8)|r);
+    } while(1);
+}
+uint16_t st_random(STGalaxy *g,uint16_t max) ST_GALAXY_HOME {
+    if(!max)return 0;
+    if(!g->rng_state)g->rng_state=0x6d2b79f5UL;
+#ifdef __SDCC
+    /* SM83 stores uint32_t least-significant byte first. Access the
+     * existing state directly; there is no extra WRAM or save field. */
+    return rng_bounded((uint8_t *)&g->rng_state,max);
+#else
+    uint32_t x=g->rng_state;
+    uint8_t s[4]={(uint8_t)x,(uint8_t)(x>>8),(uint8_t)(x>>16),(uint8_t)(x>>24)};
+    uint16_t result=rng_bounded(s,max);
+    g->rng_state=(uint32_t)s[0]|((uint32_t)s[1]<<8)|((uint32_t)s[2]<<16)|((uint32_t)s[3]<<24);
+    return result;
+#endif
+}
+#endif
 uint16_t st_squared_distance(const STSystem *a, const STSystem *b) ST_GALAXY_HOME {
     int16_t dx=(int16_t)a->x-(int16_t)b->x;
     int16_t dy=(int16_t)a->y-(int16_t)b->y;

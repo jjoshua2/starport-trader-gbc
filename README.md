@@ -19,6 +19,10 @@ See [v1 scope](docs/SPEC_V1.md), [release checklist](docs/RELEASE_CHECKLIST.md),
 
 From the title, START starts a new galaxy. A continues a live career or opens the last result for a finished one. SELECT sets commander skills, DOWN opens rankings, and B toggles sound. UP opens the four-career selector; confirm the desired slot with A, then Continue or New Game. RIGHT opens Flight Controls, where you can disable music or reduce motion for the session. The game asks for confirmation before replacing a career. At the spaceport, B saves and returns to the title for switching careers, START saves in place, and SELECT opens the Port Report. In the market, LEFT/RIGHT switch buy and sell lists with prices, stock and inventory. In Galaxy Map, UP/DOWN select fuel-range worlds and A opens warp confirmation.
 
+Hold a direction to scroll through lists or adjust a proposed quantity. A, B, START and SELECT do not auto-repeat; market LEFT/RIGHT still switches tabs once per press. In a quantity dialog, UP/DOWN changes by one, LEFT/RIGHT by five, and SELECT toggles maximum legal quantity / one. A still confirms and B cancels, including dumping, jettison and plunder.
+
+The market remembers your selected commodity and Buy/Sell tab during the current career session, including between ports. Orbital cargo dialogs use a separate selection. Reopening the galaxy map remembers a reachable destination at the same port; a changed range or new port is revalidated. Loading or creating a career resets the transient selections.
+
 ## Shipyard controls
 
 Open **SHIPYARD** from the spaceport. D-pad UP/DOWN chooses fuel, repairs, ships and equipment. A enters and B backs out. Purchases of ships or equipment require confirmation. The shipyard offers 10 ships from the 15-model catalog. Local technology limits what the shipyard sells. Trade-in pricing includes ordinary installed equipment and cargo cost basis. Specialty gear already installed stays with you when the new ship has compatible slots. The Crew menu appears for careers with a contract from the expanded preview. Its wages and skill effects carry forward until dismissal.
