@@ -137,18 +137,30 @@ def check_battle(rom,planner):
     rows=screen_lines(p)
     assert "Battle round: 1" in rows,rows
     hulls=rows[7:10]
-    committed=raw(p)
-    assert sequence(committed)==sequence(before)+1,"Combat result displayed without a durable commit"
+    assert raw(p)==before,"Ordinary round should stay in WRAM"
     p.tick(600,render=False)
-    assert raw(p)==committed,"Idle combat rewrote SRAM"
+    assert raw(p)==before,"Idle combat rewrote SRAM"
     other=[raw(p,i) for i in range(1,4)]
-    # No START: reboot directly after a committed round.
+    # Power-off during a voyage intentionally resumes its last checkpoint.
+    p.stop()
+    p=boot(rom)
+    press(p,"a",settle=100)
+    assert "Battle round: 0" in screen_lines(p),screen_lines(p)
+    assert raw(p)==before
+    # Repeating the same round from the checkpoint has the same RNG result.
+    press(p,"select",settle=40)
+    if "A ATTACK? B CANCEL" in screen_lines(p):
+        press(p,"a",settle=40)
+    assert screen_lines(p)[7:10]==hulls,screen_lines(p)
+    assert raw(p)==before
+    press(p,"start",settle=100)
+    committed=raw(p)
+    assert sequence(committed)==sequence(before)+1
     p.stop()
     p=boot(rom)
     press(p,"a",settle=100)
     assert screen_lines(p)[7:10]==hulls,screen_lines(p)
-    assert raw(p)==committed,"Cold resume changed the battle checkpoint"
-    assert [raw(p,i) for i in range(1,4)]==other
+    assert raw(p)==committed and [raw(p,i) for i in range(1,4)]==other
     p.stop(save=False)
 
 def main(build,planner):
@@ -158,7 +170,7 @@ def main(build,planner):
         check_port(rom)
         check_arrival(rom,planner)
         check_battle(rom,planner)
-    print("PASS: coalesced idle save, held-input reset, clean idle, four-bank isolation, manual/exit flush, immediate landing, durable combat round and cold resume without START")
+    print("PASS: coalesced idle save, held-input reset, clean idle, four-bank isolation, manual/exit flush, immediate landing, RAM-only combat, explicit mid-battle save and checkpoint reboot")
 
 if __name__=="__main__":
     main(Path(sys.argv[1]),Path(sys.argv[2]))
