@@ -221,6 +221,15 @@ def check_impossible_width(p):
     print("PASS: full-width Impossible difficulty and maximum day counter",flush=True)
 
 
+def sale_colors(p,positive):
+    attrs=bytes(p.memory[1,0x9800+32*13:0x9800+32*13+20])
+    assert attrs==bytes([7])*20,attrs
+    colors=p.screen.image.convert("RGB").crop((0,104,160,112)).getcolors()
+    if positive:
+        assert any(g>r+30 and g>b+30 for _,(r,g,b) in colors),colors
+    else:
+        assert any(r>g+30 and r>b+30 for _,(r,g,b) in colors),colors
+
 def check_sale_preview(p):
     press(p,"a",settle=1200)
     open_hub_option(p,"MARKET")
@@ -230,11 +239,14 @@ def check_sale_preview(p):
     rows=screen_lines(p)
     assert rows[10:14]==["Quantity: 1 / 7","Total: 21","Basis: 15","Profit: 6"],rows
     assert rows[7]=="Can sell: 7",rows
+    sale_colors(p,True)
+    p.screen.image.save("build/smoke/sale-profit-color.png")
     initial=tilemap(p)
     press(p,"select")
     rows=screen_lines(p)
     assert rows[10:14]==["Quantity: 7 / 7","Total: 147","Basis: 103","Profit: 44"],rows
     expanded=tilemap(p)
+    sale_colors(p,True)
     assert all(initial[y]==expanded[y] for y in range(18) if y not in (10,11,12,13))
     press(p,"select")
     assert tilemap(p)==initial
@@ -244,6 +256,8 @@ def check_sale_preview(p):
     press(p,"a")
     rows=screen_lines(p)
     assert rows[10:14]==["Quantity: 1 / 2","Total: 40","Basis: 101","Loss: 61"],rows
+    sale_colors(p,False)
+    p.screen.image.save("build/smoke/sale-loss-color.png")
     press(p,"a",settle=520)
     rows=screen_lines(p)
     assert rows[2]=="SELL  Cr:1040" and rows[5].split()[-1]=="1",rows
