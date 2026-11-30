@@ -42,6 +42,7 @@
 #define ST_ENC_ACTION_DRINK 14u
 #define ST_ENC_ACTION_LOOT 15u
 #define ST_ENC_ACTION_PLUNDER 16u
+#define ST_ENC_ACTION_NO_SHORTCUT 255u /* Never dispatched as an action. */
 #ifdef __SDCC
 #define ST_ENC_GAME_BANKED __banked
 #else

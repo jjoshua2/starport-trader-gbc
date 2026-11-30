@@ -1,5 +1,6 @@
 /* Scarab wormhole route, original vulnerability, current-hull upgrade and saves. */
 #include "boss_quests.h"
+#include "experiment.h"
 #include "campaign.h"
 #include "news.h"
 #include "recovery.h"
@@ -65,6 +66,15 @@ int main(void){
     for(i=0u;i<ST_WORMHOLES;i++)if(g.galaxy.wormholes[i]==dest)break;
     assert(i<ST_WORMHOLES);
     source=g.galaxy.wormholes[(i+ST_WORMHOLES-1u)%ST_WORMHOLES];
+    /* Palm DoWarp treats a portable singularity as a wormhole arrival,
+     * even when the origin is not the actual wormhole entrance. */
+    old=g;
+    for(i=0u;i<ST_SYSTEMS;i++)if(i!=dest && i!=source)break;
+    assert(i<ST_SYSTEMS && !st_is_wormhole_route(&g.galaxy,i,dest));
+    g.current=i;g.experiment_status=ST_EX_READY;
+    assert(st_game_singularity(&g,dest)==ST_TRADE_OK);
+    assert(g.encounter.active && g.encounter.kind==ST_ENC_SCARAB);
+    g=old;
     g.current=source;g.fuel=0u;
     assert(st_game_travel(&g,dest)==ST_TRADE_OK);
     assert(g.encounter.active && g.encounter.kind==ST_ENC_SCARAB &&

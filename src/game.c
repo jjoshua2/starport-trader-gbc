@@ -183,6 +183,8 @@ uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     uint16_t space,avail,qty,price;
     uint32_t spendable=st_game_spendable(g);
     if(good>=ST_GOODS || !amount)return ST_TRADE_NONE;
+    /* Palm Cargo.c: only debt strictly above the ceiling bars a port purchase. */
+    if(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL)return ST_TRADE_DEBT;
     sys=&g->galaxy.systems[g->current];price=g->buy_price[good];
     if(!price || !sys->stock[good])return ST_TRADE_NONE;
     space=st_game_market_buy_space(g);

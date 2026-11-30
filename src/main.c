@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "game.h"
+#include "bank_rules.h"
 #include "recovery.h"
 #include "career.h"
 #include "career_ui.h"
@@ -317,7 +318,7 @@ static void draw(void){
     }else if(page==PAGE_HUB){
         gotoxy(0,3);printf("Credits: ");print_credits(game.credits);
         gotoxy(0,4);printf("Day %u Fuel %u/%u",(unsigned)game.days,(unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game));
-        gotoxy(0,5);printf("%s %u/%u bays",st_shiptypes[game.ship_type].name,(unsigned)st_game_hold(&game),(unsigned)st_game_cargo_bays(&game));
+        gotoxy(0,5);printf("%s %u/%u bays",game.ship_type==ST_SHIP_GRASSHOPPER?"Grasshop.":st_shiptypes[game.ship_type].name,(unsigned)st_game_hold(&game),(unsigned)st_game_cargo_bays(&game));
         st_draw_encounter_notice(enc_feedback,6u);
         for(i=0;i<HUB_ITEMS;i++){
            gotoxy(0,(uint8_t)(7+i*2));
@@ -332,7 +333,7 @@ static void draw(void){
         st_draw_market_prices(&game,good,tab_sell);
         gotoxy(0,14);printf("%s",st_goods[good].name);
         gotoxy(0,15);printf("%s",tab_sell ? "L/R Tabs SEL: Dump" : "LEFT/RIGHT Buy/Sell");
-        gotoxy(0,16);printf("%s",price ? "A: Quantity" : "No local quote");
+        gotoxy(0,16);printf("%s",!tab_sell && game.debt>ST_BANK_MAX_DEBT_FOR_TRAVEL ? "Repay debt first" : price ? "A: Quantity" : "No local quote");
         gotoxy(0,17);printf("B: Back");
     }else if(page==PAGE_TRADE){
         st_draw_trade_dialog(&game,dumping>=2u?enc_good:good,dumping,tab_sell,quantity,max_trade_quantity(),trade_price());
@@ -686,8 +687,10 @@ static void press(uint8_t key){
                 if(!(key & J_A)){draw();return;}
                 act=enc_confirm-1u;
             }else{
-                if(key & J_B)act=(game.encounter.session.phase==ST_ENC_WON || game.encounter.session.phase==ST_ENC_BOARDING) ? ST_ENC_ACTION_IGNORE : ST_ENC_ACTION_FLEE;
-                else if(key & J_SELECT)act=ST_ENC_ACTION_ATTACK;
+                if(key & J_B){
+                    act=st_game_encounter_back_action(actions,count);
+                    if(act==ST_ENC_ACTION_NO_SHORTCUT){draw();return;}
+                }else if(key & J_SELECT)act=ST_ENC_ACTION_ATTACK;
                 if(st_game_encounter_needs_confirmation(&game,act)){
                     enc_confirm=act+1u;
                     for(i=0u;i<count;i++)if(actions[i]==act){enc_choice=i;break;}
