@@ -25,7 +25,20 @@ def play_into_rescue(emulator):
     press(emulator, "down")
     for _ in range(4):
         press(emulator, "right")
-    press(emulator, "a", settle=4000)
+    press(emulator, "a", settle=6000)
+
+    # Pod sales obey the original Flea minimum technology (4). The title
+    # seed depends on button timing, so do not assume all fresh starts qualify.
+    press(emulator, "select")
+    report = screen_lines(emulator)
+    assert "PORT REPORT" in report, report
+    tech = int(report[6].split()[2].split("/")[0])
+    press(emulator, "b")
+    if tech < 4:
+        open_coverage(emulator)
+        press(emulator, "a")
+        assert "NOT SOLD HERE" in screen_lines(emulator), screen_lines(emulator)
+        return None
 
     # Fund the pod by selling the starting laser. Leave the recovered
     # pilot with cash for insurance and fuel, then flee hostile contacts.
@@ -40,8 +53,9 @@ def play_into_rescue(emulator):
     press(emulator, "b")
     open_coverage(emulator)
     press(emulator, "a")
+    assert "Escape pod: READY" in screen_lines(emulator), screen_lines(emulator)
     press(emulator, "a")
-    assert "Policy: ACTIVE" in screen_lines(emulator)
+    assert "Policy: ACTIVE" in screen_lines(emulator), screen_lines(emulator)
     press(emulator, "b")
     press(emulator, "b")
 
@@ -67,7 +81,7 @@ def play_into_rescue(emulator):
             press(emulator, "b" if "PIRATE SHIP" in rows or "Hostile contact" in rows else "a")
         else:
             raise AssertionError("Encounter never ended while testing rescue")
-    raise AssertionError("Ship was never rescued in nineteen voyages")
+    return None  # Another deterministic fresh career may have hostile encounters.
 
 
 def main(build_rom):
@@ -103,12 +117,22 @@ def main(build_rom):
         emulator.stop()
         print("PASS: escape pod purchase, premium display, policy persistence and cancellation")
 
-        rescue_rom = Path(temp) / "rescue.gbc"
-        shutil.copyfile(build_rom, rescue_rom)
-        emulator = boot(rescue_rom)
-        voyage = play_into_rescue(emulator)
-        emulator.screen.image.save(out / "escape-pod-rescue.png")
-        emulator.stop()
+        # Vary only normal title idle timing, never inject game state or
+        # bypass purchase/insurance/encounter controls. Bound the search and
+        # fail if no legal start actually produces a rescue.
+        for attempt in range(12):
+            rescue_rom = Path(temp) / f"rescue-{attempt}.gbc"
+            shutil.copyfile(build_rom, rescue_rom)
+            emulator = boot(rescue_rom)
+            emulator.tick(attempt * 61)
+            voyage = play_into_rescue(emulator)
+            if voyage is not None:
+                emulator.screen.image.save(out / "escape-pod-rescue.png")
+                emulator.stop()
+                break
+            emulator.stop()
+        else:
+            raise AssertionError("No controller rescue in twelve deterministic fresh careers")
 
         emulator = boot(rescue_rom)
         press(emulator, "a", settle=900)

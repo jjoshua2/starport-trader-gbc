@@ -178,7 +178,7 @@ uint8_t st_save_load_progress_slots(STProfileProgress *progress,const volatile u
     return 1;
 }
 uint8_t st_save_load_legacy_entry(STLegacyEntry *entry,const volatile uint8_t *ram,uint8_t position) ST_SAVE_BANKED {
-    uint8_t index=newest_slot(ram,0),i,count;
+    uint8_t index=newest_slot(ram,0),i,count,ship_level;
     const volatile uint8_t *src;
     memset(entry,0,sizeof(*entry));
     if(index==ST_SAVE_NO_SLOT || position>=ST_LEGACY_ENTRIES)return 0u;
@@ -187,14 +187,20 @@ uint8_t st_save_load_legacy_entry(STLegacyEntry *entry,const volatile uint8_t *r
     src=ram+ST_SAVE_LEGACY_OFFSET(index)+(uint16_t)position*ST_LEGACY_ENTRY_BYTES;
     for(i=0u;i<ST_SCORE_MAX_NAME;i++)entry->name[i]=(char)src[i];
     entry->ending=(src[20]&0x80u)?ST_SCORE_MOON:ST_SCORE_KILLED;
-    entry->world=src[20]&0x7fu;entry->difficulty=src[21]>>4u;entry->ship=src[21]&15u;
+    entry->world=src[20]&0x7fu;
+    ship_level=src[21]&63u;
+    entry->difficulty=ship_level/ST_BUYABLE_SHIPS;
+    entry->ship=ship_level%ST_BUYABLE_SHIPS;
+    entry->standing=src[21]>>6u;
+    entry->achievements=src[28];
     entry->reputation=read16(src,22u);
     entry->days=read16(src,24u);
     entry->career_sequence=read16(src,26u);
     if(!st_career_name_valid(entry->name) ||
        (entry->ending!=ST_SCORE_MOON && entry->ending!=ST_SCORE_KILLED) ||
        entry->world>=ST_SYSTEMS || entry->difficulty>=ST_DIFFICULTIES || entry->ship>=ST_BUYABLE_SHIPS ||
-       !entry->career_sequence || entry->career_sequence>read16(ram+ST_SAVE_PROGRESS_OFFSET(index),0u)){
+       entry->standing>ST_LEGACY_DEFENDER || !entry->career_sequence ||
+       entry->career_sequence>read16(ram+ST_SAVE_PROGRESS_OFFSET(index),0u)){
         memset(entry,0,sizeof(*entry));return 0u;
     }
     return 1u;
@@ -205,6 +211,26 @@ static uint8_t completed_ending(uint8_t state){
     if(state==ST_CAREER_CHARTERED)return ST_PROFILE_MOON;
     return 0u;
 }
+/* Snapshot only proven milestones: offers, failures and pending cargo
+ * do not qualify. Japori's terminal status conflates delivery and arrest;
+ * artifact state also loses the outcome, so neither is recorded. */
+static uint8_t legacy_achievements(const STGame *g){
+    uint8_t bits=0u;
+    if(g->monster_status>=2u)bits|=ST_LEGACY_MONSTER;
+    if(g->dragonfly_status>=5u)bits|=ST_LEGACY_DRAGONFLY;
+    if(g->scarab_status>=ST_SCARAB_KILLED)bits|=ST_LEGACY_SCARAB;
+    if(g->campaign_extra.invasion==ST_INVASION_REWARD || g->campaign_extra.invasion==ST_INVASION_COMPLETE)bits|=ST_LEGACY_GEMULON;
+    if(g->cargo_quests.reactor==ST_REACTOR_REWARD || g->cargo_quests.reactor==ST_REACTOR_COMPLETE)bits|=ST_LEGACY_REACTOR;
+    if(g->campaign_extra.jarek==2u)bits|=ST_LEGACY_JAREK;
+    if(g->wild.status==2u)bits|=ST_LEGACY_WILD;
+    if(g->experiment_status==ST_EX_READY || g->experiment_status==ST_EX_USED)bits|=ST_LEGACY_EXPERIMENT;
+    return bits;
+}
+static uint8_t legacy_standing(const STGame *g){
+    if(g->police_score< -5)return ST_LEGACY_OUTLAW;
+    if(g->police_score>=25 && g->reputation>=40u)return ST_LEGACY_DEFENDER;
+    return ST_LEGACY_NEUTRAL;
+}
 static void archive_captain(volatile uint8_t *dst,const STGame *g,uint8_t ending){
     volatile uint8_t *history=dst+ST_SAVE_PROGRESS_BYTES;
     uint16_t i;
@@ -214,10 +240,11 @@ static void archive_captain(volatile uint8_t *dst,const STGame *g,uint8_t ending
         history[i-1u]=history[i-1u-ST_LEGACY_ENTRY_BYTES];
     for(i=0u;i<ST_SCORE_MAX_NAME;i++)history[i]=(uint8_t)g->commander_name[i];
     history[20]=(uint8_t)(g->current | (ending==ST_SCORE_MOON?0x80u:0u));
-    history[21]=(uint8_t)((g->difficulty<<4u)|g->ship_type);
+    history[21]=(uint8_t)((legacy_standing(g)<<6u)|(g->difficulty*ST_BUYABLE_SHIPS+g->ship_type));
     write16(history,22u,g->reputation);
     write16(history,24u,g->days);
     write16(history,26u,read16(dst,0u));
+    history[28]=legacy_achievements(g);
     if(dst[6]<ST_LEGACY_ENTRIES)dst[6]++;
 }
 static void write_progress(volatile uint8_t *ram,uint8_t next,uint8_t previous,const STGame *g){

@@ -14,7 +14,7 @@
 /* Only the current ABI-specific layout is supported. No preview migrations.
  * Keep one format marker; change it on incompatible layout changes, including
  * same-size changes. The final v1 release is the first compatibility baseline. */
-#define ST_SAVE_VERSION 12u
+#define ST_SAVE_VERSION 13u
 #define ST_SAVE_HEADER_BYTES 14u
 #define ST_SAVE_GAME_BYTES sizeof(STGame)
 #define ST_SAVE_SCORE_ENTRY_BYTES (ST_SCORE_MAX_NAME + 1u + 1u + 1u + 2u + 4u)
@@ -34,16 +34,28 @@ typedef struct {
     uint8_t legacy_count,reserved[5];
 } STProfileProgress;
 /* Five latest victorious/lost captains, newest first. Never store retirement.
- * A 20-byte name, ending/world and difficulty/ship packed into two bytes,
- * then 16-bit reputation, days and completed-career sequence (saturating).
- * Reallocate 20 previously reserved bytes to the five records; total
- * SRAM footprint is unchanged. No archive allocation in GBC WRAM. */
+ * A 20-byte name, ending/world, packed standing/difficulty/ship, then
+ * 16-bit reputation, days, completed-career sequence (saturating), and an
+ * eight-bit mask of unambiguous quest achievements. No archive in WRAM.
+ * Standing describes the final record, NOT membership or a lifetime role. */
+#define ST_LEGACY_NEUTRAL 0u
+#define ST_LEGACY_OUTLAW 1u
+#define ST_LEGACY_DEFENDER 2u
+#define ST_LEGACY_MONSTER (1u<<0)
+#define ST_LEGACY_DRAGONFLY (1u<<1)
+#define ST_LEGACY_SCARAB (1u<<2)
+#define ST_LEGACY_GEMULON (1u<<3)
+#define ST_LEGACY_REACTOR (1u<<4)
+#define ST_LEGACY_JAREK (1u<<5)
+#define ST_LEGACY_WILD (1u<<6)
+#define ST_LEGACY_EXPERIMENT (1u<<7)
+typedef char st_legacy_ship_difficulty_fit[(ST_BUYABLE_SHIPS*ST_DIFFICULTIES<=64u)?1:-1];
 #define ST_LEGACY_ENTRIES 5u
-#define ST_LEGACY_ENTRY_BYTES 28u
+#define ST_LEGACY_ENTRY_BYTES 29u
 #define ST_SAVE_LEGACY_BYTES (ST_LEGACY_ENTRIES*ST_LEGACY_ENTRY_BYTES)
 typedef struct {
     char name[ST_SCORE_MAX_NAME+1u];
-    uint8_t ending,world,difficulty,ship;
+    uint8_t ending,world,difficulty,ship,standing,achievements;
     uint16_t reputation,days,career_sequence;
 } STLegacyEntry;
 #define ST_SAVE_PAYLOAD_BYTES (ST_SAVE_GAME_BYTES+ST_SAVE_SCORE_BYTES+ST_SAVE_PROGRESS_BYTES+ST_SAVE_LEGACY_BYTES)

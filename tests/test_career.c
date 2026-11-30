@@ -1,6 +1,9 @@
 /* Career endings, ranking persistence and interrupted writes. */
 #include "career.h"
 #include "campaign.h"
+#include "boss_quests.h"
+#include "cargo_quests.h"
+#include "experiment.h"
 #include "career_route.h"
 #include "save_codec.h"
 #include <assert.h>
@@ -167,6 +170,16 @@ static void test_captain_legacy(void){
         game.days=(uint16_t)(100u+i);game.reputation=(uint16_t)(300u+i);
         st_save_store_slots(ram,&game); /* Purchase alone is not victory. */
         assert(st_save_load_progress_slots(&progress,ram) && progress.moon_victories==i);
+        /* Exercise distinct end-state evidence, including failed/incomplete quests. */
+        if(i==1u){game.police_score=-30;game.wild.status=2u;}
+        if(i==2u){game.police_score=25;game.monster_status=2u;game.dragonfly_status=7u;
+            game.scarab_status=ST_SCARAB_SPENT;game.campaign_extra.invasion=ST_INVASION_COMPLETE;}
+        if(i==3u){game.cargo_quests.reactor=ST_REACTOR_REWARD;game.campaign_extra.jarek=2u;
+            game.experiment_status=ST_EX_USED;}
+        if(i==4u){game.monster_status=1u;game.dragonfly_status=4u;game.scarab_status=ST_SCARAB_HUNT;
+            game.campaign_extra.invasion=ST_INVASION_ACKNOWLEDGED;game.cargo_quests.reactor=ST_REACTOR_MELTDOWN;
+            game.campaign_extra.jarek=1u;game.wild.status=1u;game.experiment_status=ST_EX_FAILED;}
+        /* The previous, valid purchase save remains the rollback fixture. */
         game.current=ST_EVENT_UTOPIA;
         assert(st_career_finish(&game,&scores,ST_CAREER_CHARTERED));
         st_save_store_profile_slots(ram,&game,&scores);
@@ -176,6 +189,8 @@ static void test_captain_legacy(void){
                entry.ending==ST_SCORE_MOON && entry.world==ST_EVENT_UTOPIA &&
                entry.reputation==300u+i && entry.difficulty==2u &&
                entry.days==100u+i && entry.career_sequence==2u+i && entry.ship==game.ship_type);
+        assert(entry.standing==(i==1u?ST_LEGACY_OUTLAW:i==2u?ST_LEGACY_DEFENDER:ST_LEGACY_NEUTRAL));
+        assert(entry.achievements==(i==1u?ST_LEGACY_WILD:i==2u?(ST_LEGACY_MONSTER|ST_LEGACY_DRAGONFLY|ST_LEGACY_SCARAB|ST_LEGACY_GEMULON):i==3u?(ST_LEGACY_REACTOR|ST_LEGACY_JAREK|ST_LEGACY_EXPERIMENT):0u));
         assert(st_save_slot_valid(ram,&a) && st_save_slot_valid(ram+ST_SAVE_SLOT_BYTES,&b));
         latest=(uint8_t)((int32_t)(b-a)>0);
         ram[ST_SAVE_LEGACY_OFFSET(latest)]^=1u;
@@ -186,7 +201,7 @@ static void test_captain_legacy(void){
         assert(st_save_load_progress_slots(&progress,ram) && progress.moon_victories==i+1u);
     }
     assert(st_save_load_legacy_entry(&entry,ram,4u) && !strcmp(entry.name,"VICTOR-1") &&
-           entry.days==101u && entry.career_sequence==3u);
+           entry.days==101u && entry.career_sequence==3u && entry.standing==ST_LEGACY_OUTLAW && entry.achievements==ST_LEGACY_WILD);
     assert(st_game_new(&game,333UL,0u));st_save_store_slots(ram,&game);
     assert(st_career_finish(&game,&scores,ST_CAREER_RETIRED));
     st_save_store_profile_slots(ram,&game,&scores);
@@ -199,7 +214,8 @@ static void test_captain_legacy(void){
     assert(st_career_finish(&game,&scores,ST_CAREER_DEFEAT));
     st_save_store_profile_slots(ram,&game,&scores);
     assert(st_save_load_legacy_entry(&entry,ram,0u) && !strcmp(entry.name,"LOST PILOT") &&
-           entry.ending==ST_SCORE_KILLED && entry.days==game.days && entry.career_sequence==9u);
+           entry.ending==ST_SCORE_KILLED && entry.days==game.days && entry.career_sequence==9u &&
+           entry.standing==ST_LEGACY_NEUTRAL && !entry.achievements);
     assert(st_save_load_progress_slots(&progress,ram) && progress.moon_victories==6u &&
            progress.legacy_count==ST_LEGACY_ENTRIES && !progress.unlock_flags);
     assert(st_save_load_legacy_entry(&entry,ram,1u) && !strcmp(entry.name,"VICTOR-5") &&
