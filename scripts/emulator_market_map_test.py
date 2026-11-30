@@ -35,6 +35,12 @@ def check_market(emulator, out):
     rows = screen_lines(emulator)
     assert rows[2].startswith("SELL") and rows[3].split() == ["GOODS", "PRICE", "OWNED"], rows
     assert int(rows[4].split()[-1]) == 1, "Purchased cargo did not appear in the Owned column"
+    press(emulator, "down")
+    remembered = screen_lines(emulator)
+    assert remembered[14] == "Furs", remembered
+    press(emulator, "b")
+    open_hub_option(emulator, "MARKET")
+    assert screen_lines(emulator) == remembered, "Market cursor/tab lost on reopen"
     press(emulator, "b")
 
 
@@ -48,6 +54,14 @@ def check_map(emulator, out):
     assert metrics is not None, rows
     routes, fuel, tank = map(int, metrics.groups())
     assert routes > 0 and 0 < fuel <= tank, rows
+    if routes > 1:
+        first = rows[14]
+        press(emulator, "down")
+        remembered = screen_lines(emulator)
+        assert remembered[14] != first, remembered
+        press(emulator, "b")
+        open_hub_option(emulator, "GALAXY MAP")
+        assert screen_lines(emulator) == remembered, "Map target/route lost on reopen"
     for _ in range(routes):
         rows = screen_lines(emulator)
         if rows[15].startswith("Fuel:"):
@@ -151,6 +165,7 @@ def check_wreck_jettison(build_rom, planner, directory):
         press(emulator, "right")
         rows = screen_lines(emulator)
         assert int(rows[4].split()[-1]) == 1 and int(rows[5].split()[-1]) == 14, rows
+        assert rows[14] == "Water", "Encounter cargo selection leaked into market cursor"
     finally:
         emulator.stop(save=False)
     print("PASS: full-hold wreck jettison, cancel, salvage and cargo counts")
@@ -198,6 +213,49 @@ def check_boarding(build_rom, planner, directory):
     print("PASS: full-hold boarding, jettison, selected plunder, and cold resume")
 
 
+def check_singularity_skip(build_rom, planner, directory):
+    rom = directory / "singularity-skip.gbc"
+    shutil.copyfile(build_rom, rom)
+    rom.with_suffix(".gbc.ram").write_bytes(
+        subprocess.check_output([planner.resolve(), "--campaign-experiment-reward"])
+    )
+    emulator = boot(rom)
+    try:
+        press(emulator, "a", settle=1200)
+        press(emulator, "select")
+        press(emulator, "a")
+        assert "EXPERIMENT STOPPED" in screen_lines(emulator)
+        press(emulator, "a", settle=1200)
+        assert "Event completed" in screen_lines(emulator)
+        press(emulator, "b")
+        press(emulator, "b")
+        open_hub_option(emulator, "GALAXY MAP")
+        press(emulator, "select")
+        first = screen_lines(emulator)
+        assert first[17] == "U/D:1  L/R:10", first
+        press(emulator, "right")
+        tenth = screen_lines(emulator)
+        assert tenth[14] != first[14]
+        press(emulator, "left")
+        assert screen_lines(emulator) == first
+        for _ in range(10):
+            press(emulator, "down")
+        assert screen_lines(emulator) == tenth
+        # Reversibility also holds after many skips across the world-index wrap.
+        for _ in range(12):
+            press(emulator, "right")
+        for _ in range(12):
+            press(emulator, "left")
+        assert screen_lines(emulator) == tenth
+        press(emulator, "a")
+        assert "Use singularity?" in screen_lines(emulator)
+        press(emulator, "b")
+        assert screen_lines(emulator) == tenth
+    finally:
+        emulator.stop(save=False)
+    print("PASS: singularity skips ten legal destinations without committing travel")
+
+
 def main(build_rom, planner=None):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -215,6 +273,7 @@ def main(build_rom, planner=None):
             check_unquoted_sale(build_rom, planner, Path(temp))
             check_wreck_jettison(build_rom, planner, Path(temp))
             check_boarding(build_rom, planner, Path(temp))
+            check_singularity_skip(build_rom, planner, Path(temp))
     print("PASS: ten native market icons, stock and inventory columns, and Navigator fuel telemetry")
 
 

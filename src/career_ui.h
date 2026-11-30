@@ -6,6 +6,7 @@ void st_draw_rankings(const STHighScores *scores) __banked;
 void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selection,uint8_t remaining,const char *name) __banked;
 void st_draw_career(const STGame *game,uint8_t retire) __banked;
 void st_draw_commander_stats(const STGame *game) __banked;
+void st_draw_installed_gear(const STGame *game) __banked;
 void st_name_editor_begin(const char *name) __banked;
 uint8_t st_name_editor_key(char *name,uint8_t key) __banked;
 void st_draw_name_editor(void) __banked;

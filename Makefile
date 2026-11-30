@@ -15,7 +15,7 @@ CAREER_REPLAY_PLANNER = build/career-replay-planner
 PYTHON ?= python3
 .PHONY: all test test-emulator-parallel test-geometry-latency test-rng-latency test-career-replay test-preview-career clean reference-check
 all: $(ROM)
-$(ROM): src/save_crc_table.c src/geometry_lookup.c src/map_lookup.c src/map_lookup_data.h scripts/validate_lookup_tables.py src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
+$(ROM): src/save_crc_table.c src/map_lookup.c src/map_lookup_data.h scripts/validate_lookup_tables.py src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
 	$(LCC) $(GBC_CPPFLAGS) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo16 -Wm-ya4 -o $(ROM) $(filter %.c,$^)
 	$(PYTHON) scripts/validate_lookup_tables.py $(ROM)
@@ -69,7 +69,10 @@ TEST_BINARIES := \
 	build/test_scarab \
 	build/test_experiment \
 	build/test_rare_encounters \
-	build/test_ui_input
+	build/test_ui_input \
+	build/test_playthrough \
+	build/test_live_profiles \
+	build/test_quest_routes
 
 TEST_HEADERS := $(wildcard src/*.h)
 TEST_OBJDIR := build/obj
@@ -202,7 +205,7 @@ test-rng-latency: $(ROM)
 	$(MAKE) ROM=build/starport-trader-legacy-rng.gbc GBC_CPPFLAGS=-DST_RNG_LEGACY
 	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-legacy-rng.gbc --baseline-fast
 test-geometry-latency: $(ROM)
-	$(MAKE) ROM=build/starport-trader-legacy-geometry.gbc GBC_CPPFLAGS=-DST_GEOMETRY_LEGACY
+	$(MAKE) ROM=build/starport-trader-legacy-geometry.gbc GBC_CPPFLAGS='-DST_GEOMETRY_LEGACY -DST_START_GRID_LEGACY'
 	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-legacy-geometry.gbc --baseline-fast
 reference-check:
 	python3 scripts/verify_upstream_tables.py original/spacetrader
@@ -217,3 +220,30 @@ clean:
 	rm -rf build
 
 $(ROM): src/career_ui.c src/career_ui.h src/ui_input.h
+
+# Host-only policy playtesting; no bot code is linked into the ROM.
+.PHONY: test-playthrough-smoke test-playthrough-stress test-playthrough-sanitize
+PLAYTHROUGH_ARGS ?= --seeds 50 --max-voyages 300 --max-days 500
+build/test_playthrough: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_playthrough.o
+	$(CC) $(CFLAGS) $^ -o $@
+test-playthrough-smoke: build/test_playthrough
+	./build/test_playthrough
+test-playthrough-stress: build/test_playthrough
+	./build/test_playthrough $(PLAYTHROUGH_ARGS)
+# Compile directly into a separate executable, avoiding reuse of release objects.
+build/test_playthrough-sanitize: $(PROFILE_SOURCES) tests/test_playthrough.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(filter %.c,$^) -o $@
+test-playthrough-sanitize: build/test_playthrough-sanitize
+	./build/test_playthrough-sanitize $(PLAYTHROUGH_ARGS)
+
+build/test_live_profiles: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/tests/career_route.o $(TEST_OBJDIR)/tests/test_live_profiles.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+# Directed geometry and timed-quest feasibility, independent of play policies.
+.PHONY: test-quest-routes
+ROUTE_AUDIT_ARGS ?= 90000 500
+build/test_quest_routes: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quest_routes.o
+	$(CC) $(CFLAGS) $^ -o $@
+test-quest-routes: build/test_quest_routes
+	./build/test_quest_routes $(ROUTE_AUDIT_ARGS)
