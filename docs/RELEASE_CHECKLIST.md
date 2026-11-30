@@ -16,7 +16,8 @@ The baseline is the fully green November 30 main at `9430f18fa4fe337247dc7d14ffd
 - [x] Sub-two-second startup across measured seeds; current verified main 1.66–1.82 s new game, 0.27 s resume, 0.17 s save commit. Normal gameplay is normal speed. 10,000-career stress evidence and directed generation audits are recorded in #126/#138.
 - [ ] Complete visual-polish issues #184–#192 with actual-ROM native and nearest-neighbor atlas evidence; review readable hierarchy, palette/art consistency, animation and physical Chromatic contrast against [ART_DIRECTION.md](ART_DIRECTION.md).
 - [x] Six-part isolated Flight Academy practice and all low-friction convenience improvements (#197, #183, #158); controller tests verify exact live career and four-bank isolation.
-- [ ] Final contextual guidance (#157/#191) and source/quest exception audit. No speculative NG+ content in v1.
+- [x] Contextual guidance (#157 closed, #203): rescue, insurance, debt and controlled cargo; separate art review remains #191.
+- [ ] Final source/quest exception audit. No speculative NG+ content in v1.
 - [ ] Run the [V1 software acceptance workflow](../.github/workflows/release-acceptance.yml) on the chosen exact final revision (Actions → V1 software acceptance → Run workflow). It invokes all eight standard and extended checks at one SHA, validates the full expected career matrices and exact ROM/source bundle, and emits a commit-bound software-only acceptance record. The record is not a physical pass or release tag.
 - [ ] Review [source and asset provenance](ASSET_PROVENANCE.md) for the exact final revision, verify accessible in-game credits, original artwork exclusion, license, source archive and SHA-256. Public publication follows the hardware gate; upstream courtesy notification is not recorded.
 - [ ] Physical Chromatic flash-cartridge verification, including mid-flight and completed-career power cycles: [CHROMATIC_TEST.md](CHROMATIC_TEST.md).

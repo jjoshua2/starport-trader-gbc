@@ -1,9 +1,14 @@
 name: V1 software acceptance
-# Explicit release-candidate verification, not an expensive every-PR matrix.
+# Explicit release-candidate verification; automatically exercise this
+# orchestrator only when its own definition or evidence writer changes.
 # The branch/tag selected by the dispatcher identifies github.sha. Each
 # local reusable workflow checks out that same event commit.
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/release-acceptance.yml'
+      - 'scripts/write_acceptance_record.py'
 permissions:
   contents: read
 jobs:

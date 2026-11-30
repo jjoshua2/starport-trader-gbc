@@ -125,6 +125,9 @@ def check(p, out):
     open_hub_option(p, "BANK")
     rows = screen_lines(p)
     assert "Credits: 99999999" in rows and "Debt: 99999999" in rows, rows
+    assert rows[7] == "BUY/WARP BLOCKED", rows
+    assert bytes(p.memory[1,0x9800+32*7:0x9800+32*7+20]) == bytes([5])*20
+    p.screen.image.save(out / "bank-debt-block-guidance.png")
     press(p, "right")
     rows = screen_lines(p)
     assert rows[14] == "Fees paid 4294967295", rows

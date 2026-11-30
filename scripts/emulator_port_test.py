@@ -135,9 +135,23 @@ def check_port_report(emulator):
     press(emulator, "select")
     rows = screen_lines(emulator)
     assert "PORT NEWSPAPER" in rows and "Price: 3 cr" in rows, rows
+    def news_attrs(row):
+        return bytes(emulator.memory[1,0x9800+32*row:0x9800+32*row+20])
+    assert news_attrs(3)==news_attrs(4)==bytes([1])*20
+    assert news_attrs(5)==bytes([6])*20 and news_attrs(8)==bytes([2])*20
+    emulator.screen.image.save("build/smoke/port-newspaper-purchase.png")
     press(emulator, "a", settle=1200)
     first = screen_lines(emulator)
     assert "HEADLINE 1" in first, first
+    assert news_attrs(3)==news_attrs(4)==bytes([1])*20
+    assert news_attrs(5)==news_attrs(7)==bytes([2])*20
+    assert news_attrs(6)==bytes([6])*20
+    assert bytes(emulator.memory[0,0x9800+6*32:0x9800+6*32+20])==bytes([236]+[237]*18+[238])
+    pixels=emulator.screen.image.convert("RGB")
+    assert pixels.getpixel((159,31))!=pixels.getpixel((159,71))
+    assert len(pixels.crop((0,48,160,56)).getcolors())>=3
+    first_pixels=pixels.tobytes()
+    first_attrs=tuple(news_attrs(y) for y in range(18))
     emulator.screen.image.save("build/smoke/port-newspaper.png")
     press(emulator, "b")
     press(emulator, "b")
@@ -145,7 +159,10 @@ def check_port_report(emulator):
     press(emulator, "select")
     press(emulator, "select")
     assert screen_lines(emulator) == first, screen_lines(emulator)
+    assert tuple(news_attrs(y) for y in range(18))==first_attrs
+    assert emulator.screen.image.convert("RGB").tobytes()==first_pixels
     press(emulator, "b")
+    assert news_attrs(3)==bytes([1])*20 and 6 not in news_attrs(6),"News rule colors leaked into port report"
     press(emulator, "b")
     assert f"Credits: {credits-3}" in screen_lines(emulator), screen_lines(emulator)
 

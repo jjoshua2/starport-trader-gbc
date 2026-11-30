@@ -54,7 +54,9 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         return 1;
     }
     st_scores_clear(&scores);
-    if (!strcmp(type, "--semantic-recovery")) {
+    if (!strcmp(type, "--semantic-recovery") ||
+        !strcmp(type, "--semantic-market-recovery") ||
+        !strcmp(type, "--semantic-wormhole-recovery")) {
         /* First publish an ordinary valid career. The deliberately invalid
          * second snapshot is written by the production codec, so its CRC
          * and packed GBC layout are genuine. The ROM must reject its state. */
@@ -551,6 +553,9 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             st_game_mark_visited(&game,world);
             game.galaxy.systems[world].market.resource=4u;
         }
+        game.cargo[ST_GOOD_WATER]=3u;
+        game.cost_basis[ST_GOOD_WATER]=30u;
+        game.leave_empty=2u;
         st_game_quotes(&game);
     } else if (!strcmp(type, "--market-unquoted-good")) {
         /* Arrive at a low-tech port carrying one quoted and one unquoted good. */
@@ -566,11 +571,17 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
     }
     memset(sram, 0, ST_SAVE_RAM_BANK_BYTES);
     st_save_store_profile_slots(sram, &game, &scores);
-    if(!strcmp(type,"--semantic-recovery")){
-        game.current=ST_SYSTEMS;
+    if(!strcmp(type,"--semantic-recovery") ||
+       !strcmp(type,"--semantic-market-recovery") ||
+       !strcmp(type,"--semantic-wormhole-recovery")){
+        if(!strcmp(type,"--semantic-recovery"))game.current=ST_SYSTEMS;
+        else if(!strcmp(type,"--semantic-market-recovery"))
+            game.galaxy.systems[(game.current+1u)%ST_SYSTEMS].market.politics=ST_POLITICS;
+        else game.galaxy.wormholes[ST_WORMHOLES-1u]=ST_SYSTEMS;
         game.credits=9999u;
         st_save_store_slots(sram,&game);
-        if(!st_save_slot_valid(sram+ST_SAVE_SLOT_BYTES,0))return 1;
+        if(!st_save_slot_valid(sram+ST_SAVE_SLOT_BYTES,0) ||
+           st_save_load_slots(&game,sram))return 1;
     }
     if(!strncmp(type,"--continuous-",13u)){
         STGame restored;
