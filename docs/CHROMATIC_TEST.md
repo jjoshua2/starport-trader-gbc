@@ -49,3 +49,6 @@ On a Chromatic, compare the same cartridge/firmware, brightness, volume, and sta
 ### Session selection memory (pending physical verification)
 - [ ] Reopen the market after switching tabs, travel, and encounter cargo dialogs; verify the last market commodity remains selected. Switch careers and verify the default Water/Buy selection.
 - [ ] Reopen the Navigator after selecting a destination; verify the route and confirmation agree. Travel to a new port or change ships/fuel and verify only valid normal routes can be confirmed.
+
+### Singularity quick navigation (pending physical verification)
+- [ ] With the portable singularity active, tap or hold LEFT/RIGHT to skip ten destinations per action. UP/DOWN still selects one; returning to normal warp restores ordinary route constraints. A must show a confirmation before a jump is committed.

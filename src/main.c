@@ -818,6 +818,10 @@ static void press(uint8_t key){
         }
         else if(key & J_UP)choose_target(0);
         else if(key & J_DOWN)choose_target(1);
+        else if(jump_mode && (key & (J_LEFT|J_RIGHT))){
+            uint8_t count=10u;
+            while(count--)choose_target((key & J_RIGHT)!=0u);
+        }
         else if((key & J_A) && route_target(game.current,target)){
             warp_error=ST_TRADE_OK;page=PAGE_WARP;
         }
@@ -927,7 +931,8 @@ static void press(uint8_t key){
  * confirmation-screen actions. Modal roster dismissal disables navigation. */
 static uint8_t repeat_mask(void){
     if(arrival_frames)return 0u;
-    if(page==PAGE_TRADE || page==PAGE_NAME || page==PAGE_GEAR_LIST || page==PAGE_GEAR_SELL)
+    if(page==PAGE_TRADE || page==PAGE_NAME || page==PAGE_GEAR_LIST || page==PAGE_GEAR_SELL ||
+       (page==PAGE_MAP && jump_mode))
         return J_UP|J_DOWN|J_LEFT|J_RIGHT;
     if(page==PAGE_HUB || page==PAGE_MARKET || page==PAGE_MAP ||
        page==PAGE_SHIP || page==PAGE_SHIP_LIST || page==PAGE_SLOT_SELECT ||
