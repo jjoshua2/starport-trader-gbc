@@ -231,3 +231,39 @@ and fatal encounter kind. It is exploratory, not an acceptance win-rate gate;
 reserve disjoint holdout seeds for tuned policies. Budget-stopped careers are
 unfinished, not deaths. Peak worth is sampled at ports and the ending, not
 at every command. No production rule or save-layout changes are needed.
+
+### Competitive iteration 1: observed failure, not a balance result
+
+[Run 46440097408](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46440097408), commit `4b9ab69`, completed all 20,000 paired careers. Wins per 500 careers (old / competitive), all without coverage or forced retirement:
+
+| Role | Beginner | Easy | Normal | Hard | Impossible |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Merchant | 486 / 478 | 473 / 90 | 348 / 2 | 3 / 0 | 0 / 0 |
+| Navy | 389 / 478 | 345 / 64 | 195 / 0 | 9 / 0 | 0 / 0 |
+| Explorer | 178 / 462 | 101 / 78 | 28 / 0 | 1 / 0 | 0 / 0 |
+| Pirate | 13 / 42 | 1 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+
+Competitive policies recorded no defeats, but all Hard and Impossible careers
+were port-stalled. The two-volley worst-case risk threshold prioritized costly
+surrender too early. Empty-hold ransoms and lost trading capital are plausible
+causes; the next revision reports the actual surrender/ransom counts and final
+cash/debt. This is not an improvement in win rate on the harder levels.
+
+### Competitive iteration 2
+
+Prefer flight while the estimated next enemy volley is survivable; approximate
+hit and escape probabilities from visible ship class and estimated skills.
+Price cargo exposure into routes, allow low-risk profitable round trips, use
+risk-weighted paths to known quest goals, avoid unnecessary bribes, keep a
+cheap legal unit when repositioning through pirate space, reserve moon-trip
+funds, and outfit a new hull after the purchase (ordinary gear is sold during
+hull replacement). Last-resort liquidation uses actual market commands.
+
+The paired benchmark reuses the exploratory seeds from iteration 1. It is
+not an independent holdout. A separate Hard/Impossible exploratory run
+compares legal 20-point skill presets and an optional Flea start (actual ship
+purchase at the initial port, not injected cash or a new starting rule).
+`--skills P,F,T,E` overrides the starting allocation with four 1..10 values
+summing to 20. `--flea-start` is only allowed with competitive merchant mode.
+Record those flags and the policy revision in replay/results. No new
+production difficulty, NG+ skills or game-state modifications are introduced.

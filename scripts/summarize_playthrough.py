@@ -105,6 +105,8 @@ def balance_compare(rows, reference):
         days = lambda rs: median(r["days"] for r in rs if r["ending"] == 4) if wins(rs) else "-"
         better = sum(a["ending"] != 4 and b["ending"] == 4 for a,b in pairs)
         worse = sum(a["ending"] == 4 and b["ending"] != 4 for a,b in pairs)
+        if any(a["skills"] != b["skills"] for a,b in pairs):
+            raise ValueError("Paired policy comparison must keep starting skills fixed")
         print(f"{policy:10} {difficulty} | {len(pairs)} | {wilson(wins(old),len(pairs))} | "
               f"{wilson(wins(new),len(pairs))} | {better}/{worse} | {died(old)}/{died(new)} | "
               f"{stalls(old)}/{stalls(new)} | {days(old)}/{days(new)}")
@@ -112,6 +114,10 @@ def balance_compare(rows, reference):
             print(f"  {name}: stops={dict(Counter(r['stop'] for r in rs))}; "
                   f"median peak port worth={median(r['peak_port_worth'] for r in rs):,.0f}; "
                   f"defeat kinds={dict(Counter(r['defeat_kind'] for r in rs if r['ending']==3))}")
+            if any("surrenders" in r for r in rs):
+                print(f"    surrenders/ransoms/rescues={sum(r.get('surrenders',0) for r in rs)}/"
+                      f"{sum(r.get('ransoms',0) for r in rs)}/{sum(r.get('rescues',0) for r in rs)}; "
+                      f"median end cash/debt={median(r['cash'] for r in rs):,.0f}/{median(r['debt'] for r in rs):,.0f}")
 
 
 def main():
