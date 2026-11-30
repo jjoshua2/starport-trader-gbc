@@ -1140,7 +1140,7 @@ static int finance_moon(void){
         delta=st_game_ship_delta(&g,(uint8_t)i);
         if(delta>=0)continue;
         outfit=st_shields[0].price+(next->weapon_slots?st_weapons[0].price:0u);
-        if((int64_t)g.credits-delta<ST_EVENT_MOON_PRICE+15000u+outfit)continue;
+        if((int64_t)g.credits-delta<(int64_t)ST_EVENT_MOON_PRICE+15000u+outfit)continue;
         utility=ship_utility(next);
         if(utility>best_utility){best_utility=utility;best=i;}
     }
