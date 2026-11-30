@@ -59,3 +59,11 @@ On a Chromatic, compare the same cartridge/firmware, brightness, volume, and sta
 
 ### Singularity quick navigation (pending physical verification)
 - [ ] With the portable singularity active, tap or hold LEFT/RIGHT to skip ten destinations per action. UP/DOWN still selects one; returning to normal warp restores ordinary route constraints. A must show a confirmation before a jump is committed.
+
+### Layout and partial redraws (pending physical verification)
+- [ ] Browse quickly through normal and singularity routes; no stale route tiles, clipped names, palette changes, or flickering commodity art. Compare back/reopen with the selected target unchanged.
+- [ ] Check fully populated save slots, long commander names, large balances/day counts, fitted shields, and long newspaper headlines. Blocked equipment purchase shows its reason without a confirmation; valid purchases still require A twice.
+
+### Interrupted save recovery (pending physical verification)
+- Automated PyBoy test: `python3 scripts/emulator_interrupted_save.py build/starport-trader-preview.gbc`. It captures SRAM from actual controller-driven commits and cold-boots representative pre-commit, interrupted and committed snapshots, verifying account balances, debt, rankings, and foreign-bank isolation.
+- On a backed-up disposable physical cartridge, test abrupt power-off during saves and at result/replacement checkpoints. Restore the backup if needed. A valid previous or new complete record is acceptable; a mixed career, duplicate ranking, or unrelated bank change is not. Frame-boundary emulator snapshots cannot establish electrical write behavior.

@@ -172,6 +172,12 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
     st_experiment_init(g);
     return 1;
 }
+/* Palm Cargo.c: leave the requested bays free when buying at a port.
+ * A reserve larger than the current free space never discards cargo. */
+uint8_t st_game_market_buy_space(const STGame *g) ST_GAME_BANKED {
+    uint16_t used=st_game_hold(g)+g->leave_empty,capacity=st_game_cargo_bays(g);
+    return used>=capacity ? 0u : (uint8_t)(capacity-used);
+}
 uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     STSystem *sys;
     uint16_t space,avail,qty,price;
@@ -179,7 +185,7 @@ uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     if(good>=ST_GOODS || !amount)return ST_TRADE_NONE;
     sys=&g->galaxy.systems[g->current];price=g->buy_price[good];
     if(!price || !sys->stock[good])return ST_TRADE_NONE;
-    space=(uint16_t)(st_game_cargo_bays(g)-st_game_hold(g));
+    space=st_game_market_buy_space(g);
     if(!space)return ST_TRADE_NO_SPACE;
     if(spendable<(uint32_t)price)return ST_TRADE_NO_FUNDS;
     avail=sys->stock[good];
@@ -267,7 +273,7 @@ uint32_t st_game_spendable(const STGame *g) ST_GAME_BANKED {
     fees=st_game_next_service_cost(g);
     return g->credits>fees?g->credits-fees:0u;
 }
-static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump){
+static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump,uint8_t dismiss_wild){
     uint8_t wormhole,dist,bank_status,slot,requested=destination;
     STBank bank;
     uint32_t fee,services;
@@ -275,7 +281,7 @@ static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump){
     int32_t ship_value;
     if(g->game_over || destination>=ST_SYSTEMS || destination==g->current)return ST_TRAVEL_INVALID;
     if(jump && (g->experiment_status!=ST_EX_READY || g->encounter.active))return ST_TRAVEL_INVALID;
-    if(g->wild.status==1u && !st_campaign_wild_armed(g))return ST_TRAVEL_WILD_UNARMED;
+    if(g->wild.status==1u && !st_campaign_wild_armed(g) && !dismiss_wild)return ST_TRAVEL_WILD_UNARMED;
     wormhole=st_is_wormhole_route(&g->galaxy,g->current,destination);
     dist=st_travel_distance(&g->galaxy.systems[g->current],
                               &g->galaxy.systems[destination]);
@@ -292,6 +298,8 @@ static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump){
     bank_status=st_bank_charge_travel(&bank,ship_value,wages,fee);
     if(bank_status==ST_BANK_NOT_ALLOWED)return ST_TRAVEL_DEBT_LIMIT;
     if(bank_status!=ST_BANK_OK)return ST_TRAVEL_NO_FUNDS;
+    /* A confirmed departure may dismiss Wild, but a failed preflight may not. */
+    if(dismiss_wild && g->wild.status==1u && !st_campaign_wild_armed(g))g->wild.status=0u;
     g->news_paid=0u;g->port_news=0u;g->experiment_news=0u;g->rare_news=0u;g->marie_pending=0u;
     g->galaxy.systems[g->current].countdown=(uint8_t)(3u+g->difficulty);
     if(!jump){
@@ -329,5 +337,9 @@ static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump){
     st_game_begin_encounter_route_via(g,(uint8_t)((wormhole || jump) && destination==requested));
     return ST_TRADE_OK;
 }
-uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {return travel(g,destination,0u);}
-uint8_t st_game_singularity(STGame *g,uint8_t destination) ST_GAME_BANKED {return travel(g,destination,1u);}
+uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {return travel(g,destination,0u,0u);}
+uint8_t st_game_singularity(STGame *g,uint8_t destination) ST_GAME_BANKED {return travel(g,destination,1u,0u);}
+
+uint8_t st_game_travel_dismiss_wild(STGame *g,uint8_t destination,uint8_t jump) ST_GAME_BANKED {
+    return travel(g,destination,jump,1u);
+}

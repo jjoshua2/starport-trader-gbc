@@ -86,13 +86,14 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
         if(emit(&index,out,g->current,ST_NEWS_SCARAB,2u))return 1u;
     if(flags&ST_PORT_NEWS_BIT(ST_PORT_EXPERIMENT_STOP))
         if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,0u))return 1u;
-    if((flags&ST_PORT_NEWS_BIT(ST_PORT_EXPERIMENT_FAILED)) || (g->experiment_news&ST_EX_NEWS_FAILURE))
+    if(flags&ST_PORT_NEWS_BIT(ST_PORT_EXPERIMENT_FAILED))
         if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,1u))return 1u;
+    /* Traveler.c adds EXPERIMENTPERFORMED on expiry; this is distinct
+     * from Daled's local EXPERIMENTNOTSTOPPED story. */
+    if(g->experiment_news&ST_EX_NEWS_FAILURE)
+        if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,3u))return 1u;
     if(g->experiment_news&ST_EX_NEWS_JUMP){
         if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,2u))return 1u;
-    }
-    if(g->experiment_news&ST_EX_NEWS_RIP){
-        if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,3u))return 1u;
     }
     for(i=0u;i<6u;i++)if(g->rare_news&(1u<<i)){
         if(emit(&index,out,g->current,ST_NEWS_CAPTAIN,i))return 1u;

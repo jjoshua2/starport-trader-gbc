@@ -2,6 +2,7 @@
 #define STARPORT_SRAM_GB_H
 #include "save_codec.h"
 /* A logical career owns one complete 8 KiB RAM bank, with two CRC copies. */
+void st_sram_restore_selected_slot(void);
 uint8_t st_sram_select_slot(uint8_t slot);
 uint8_t st_sram_selected_slot(void);
 uint8_t st_sram_slot_summary(uint8_t slot,char name[ST_SCORE_MAX_NAME+1u],uint16_t *days);

@@ -87,8 +87,16 @@ def measure_interaction(p):
     wait_screen(p,"b",lambda rows:rows[7]=="> MARKET" and rows[17]=="START:SAVE SEL:INFO")
     wait_screen(p,"down",lambda rows:rows[9]=="> GALAXY MAP")
     map_open=wait_screen(p,"a",lambda rows:rows[2]=="GALAXY NAVIGATOR" and rows[17]=="UP/DN: NEXT PLANET")
-    old_target=screen_lines(p)[14]
-    map_cursor=wait_screen(p,"down",lambda rows:rows[2]=="GALAXY NAVIGATOR" and rows[17]=="UP/DN: NEXT PLANET" and rows[14] and rows[14]!=old_target)
+    # Establish both fully drawn maps, then measure every visible tile.
+    # The partial renderer keeps the footer, so a changed label alone is
+    # not proof that the destination's fuel telemetry has finished.
+    old_map=screen_lines(p)
+    wait_screen(p,"down",lambda rows:rows[2]=="GALAXY NAVIGATOR" and rows[17]=="UP/DN: NEXT PLANET" and rows[14] and rows[14]!=old_map[14])
+    p.tick(30,render=False)
+    next_map=screen_lines(p)
+    wait_screen(p,"up",lambda rows:rows==old_map)
+    map_cursor=wait_screen(p,"down",lambda rows:rows==next_map)
+    assert screen_lines(p)==next_map
     map_warp=wait_screen(p,"a",lambda rows:rows[3].startswith("Target: ") and rows[16]=="A: WARP B: BACK")
     return max(up,down),open_market,max(market_move,market_back),quantity,buy,map_open,map_cursor,map_warp,quantity_change
 

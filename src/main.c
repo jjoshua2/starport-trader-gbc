@@ -20,6 +20,7 @@
 #include "audio.h"
 #include "cinematic.h"
 #include "hangar.h"
+#include "shipyard_ui.h"
 #include "sram_gb.h"
 #include "galaxy_render.h"
 #include "trade_render.h"
@@ -52,6 +53,7 @@ static uint8_t setup_points_remaining(void){
     return (uint8_t)(20u-sum);
 }
 static uint8_t saved_game_status=ST_SAVE_EMPTY;
+static uint8_t resume_failed;
 static uint8_t slot_cursor;
 static uint8_t restart_origin;
 static uint8_t arrival_frames;
@@ -61,6 +63,7 @@ static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
 static uint8_t ship_menu=0,chosen_ship=2,gear_category=0,gear_item=0,gear_slot=0,ship_feedback=255;
+static uint8_t ship_keep;
 static uint8_t sell_category;
 static uint8_t crew_role;
 static const char *const skill_names[4]={"PILOT","FIGHTER","TRADER","ENGINEER"};
@@ -217,7 +220,7 @@ static void draw(void){
     if(page==PAGE_TITLE){
         gotoxy(1,12);printf("START: NEW GAME");
         if(saved_game_status){
-            gotoxy(1,13);printf("%s",saved_game_status==ST_SAVE_RESULT ? "A: LAST RESULT" : "A: CONTINUE");
+            gotoxy(1,13);printf("%s",resume_failed?"SAVE UNREADABLE":saved_game_status==ST_SAVE_RESULT ? "A: LAST RESULT" : "A: CONTINUE");
         }
         gotoxy(1,14);printf("SELECT: COMMANDER");
         gotoxy(1,15);printf("DOWN: RANKINGS");
@@ -254,7 +257,7 @@ static void draw(void){
         else if(game.game_over==ST_CAREER_RETIRED)printf("CAREER COMPLETE");
         else printf("SHIP DESTROYED");
         gotoxy(0,6);printf("Day %u",(unsigned)game.days);
-        gotoxy(0,8);printf("Score: ");print_balance(st_career_points(&game));
+        gotoxy(0,8);printf("Score: ");st_draw_score_percent(st_career_points(&game));
         if(game.game_over==ST_CAREER_CHARTERED){
             gotoxy(0,10);printf("Credits: ");print_credits(game.credits);
         }
@@ -339,6 +342,7 @@ static void draw(void){
         gotoxy(0,7);if(dumping==2u)printf("Risk: police record");
         else printf("Available: %u",(unsigned)(dumping==3u?game.encounter.session.opponent.cargo[selected]:game.galaxy.systems[game.current].stock[selected]));
         gotoxy(0,8);printf("Free bays: %u",(unsigned)(st_game_cargo_bays(&game)-st_game_hold(&game)));
+        if(!dumping && !tab_sell && game.leave_empty){gotoxy(0,9);printf("Leave empty: %u",(unsigned)game.leave_empty);}
         draw_trade_values(maxq,0u);
         gotoxy(0,14);printf("UP/DN +/-1");
         gotoxy(0,15);printf("LEFT/RIGHT +/-5");
@@ -383,33 +387,7 @@ static void draw(void){
         feedback_line(ship_feedback);
         gotoxy(0,17);printf("%s",st_crew_has_role(&game,crew_role) ? "A DISMISS  B BACK" : "B BACK");
     }else if(page==PAGE_SHIP_LIST || page==PAGE_SHIP_CONFIRM){
-        const STShipType *ship=&st_shiptypes[chosen_ship];
-        int32_t delta=st_game_ship_delta(&game,chosen_ship);
-        gotoxy(0,3);printf("SHIP %u / 10",(unsigned)(chosen_ship+1u));
-        gotoxy(0,4);printf("%s",ship->name);
-        gotoxy(0,6);printf("Cargo %u",(unsigned)ship->cargo_bays);
-        gotoxy(0,7);printf("Fuel %u",(unsigned)ship->fuel_tanks);
-        gotoxy(0,8);printf("Hull %u",(unsigned)ship->hull_strength);
-        gotoxy(0,9);printf("Cr/fuel %u",(unsigned)ship->fuel_cost);
-        gotoxy(0,10);printf("W:%u S:%u G:%u",(unsigned)ship->weapon_slots,
-          (unsigned)ship->shield_slots,(unsigned)ship->gadget_slots);
-        gotoxy(0,11);
-        if(chosen_ship==game.ship_type)printf("CURRENT SHIP");
-        else if(game.galaxy.systems[game.current].market.tech<ship->min_tech)
-             printf("NOT SOLD HERE");
-        else if(st_reactor_active(&game))printf("REACTOR ABOARD");
-        else if(st_crew_occupied_berths(&game)>st_crew_capacity(chosen_ship))printf("TOO FEW CREW BERTHS");
-        else if(!st_game_ship_gear_fits(&game,chosen_ship))printf("RARE GEAR WONT FIT");
-        else if(delta<0){printf("Refund: ");print_credits((uint32_t)(-delta));}
-        else {printf("Cost: ");print_credits((uint32_t)delta);}
-        gotoxy(0,12);printf("Needs tech %u",(unsigned)ship->min_tech);
-        gotoxy(0,13);printf("Crew berths: %u",(unsigned)st_crew_capacity(chosen_ship));
-        gotoxy(0,14);printf("Cr: ");print_credits(game.credits);
-        gotoxy(0,16);
-        if(page==PAGE_SHIP_CONFIRM)printf("A: CONFIRM TRADE");
-        else printf("UP/DN: NEXT SHIP");
-        gotoxy(0,17);printf("A: OK   B: BACK");
-        st_draw_ship_portrait(chosen_ship);
+        st_draw_ship_offer(&game,chosen_ship,page==PAGE_SHIP_CONFIRM,ship_keep);
     }else if(page==PAGE_GEAR_LIST || page==PAGE_GEAR_CONFIRM){
         uint8_t installed=gear_already_installed();
         uint8_t status=st_game_equipment_buy_status(&game,gear_category,gear_item);
@@ -469,14 +447,17 @@ static void loading_speed(uint8_t fast){
 }
 static void start_new(void){
     uint16_t preferences=ST_PREF_DEFAULT;
+    uint8_t leave_empty=0u;
     st_cinematic_clear();
     cls();
     gotoxy(0,5);printf("Creating galaxy...");
     loading_speed(1u);
-    if(saved_game_status && st_sram_load(&game))preferences=game.preferences;
+    if(saved_game_status && st_sram_load(&game)){
+        preferences=game.preferences;leave_empty=game.leave_empty;
+    }
     if(st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
           setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
-        game.preferences=preferences;
+        game.preferences=preferences;game.leave_empty=leave_empty;resume_failed=0u;
         (void)st_career_copy_name(game.commander_name,setup_name);
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
         gear_category=gear_item=sell_category=gear_slot=0u;
@@ -542,11 +523,11 @@ static void press(uint8_t key){
         else if(key & J_UP){slot_cursor=st_sram_selected_slot();page=PAGE_SLOT_SELECT;draw();}
         else if(key & J_DOWN){page=PAGE_RANKINGS;draw();}
         else if(key & J_RIGHT){page=PAGE_FLIGHT_HELP;draw();}
-        else if((key & J_A) && saved_game_status){
+        else if((key & J_A) && saved_game_status && !resume_failed){
             uint8_t restored;
             loading_speed(1u);
             restored=st_sram_load(&game);
-            if(!restored){loading_speed(0u);return;}
+            if(!restored){loading_speed(0u);resume_failed=1u;draw();return;}
             if(game.game_over==ST_CAREER_PENDING_DEFEAT &&
                 st_career_finish(&game,&scores,ST_CAREER_DEFEAT)){
                 st_sram_save_profile(&game,&scores);
@@ -570,7 +551,7 @@ static void press(uint8_t key){
         else if(key & J_A){
             if(slot_cursor!=st_sram_selected_slot()){
                 (void)st_sram_select_slot(slot_cursor);
-                saved_game_status=st_sram_save_status();
+                saved_game_status=st_sram_save_status();resume_failed=0u;
                 st_sram_load_scores(&scores);
                 /* Do not inherit another player's unsaved commander setup. */
                 setup_selection=0u;setup_difficulty=2u;
@@ -736,9 +717,13 @@ static void press(uint8_t key){
         }
     }else if(page==PAGE_FLIGHT_OPTIONS){
         if(key & J_B)page=PAGE_PORT_REPORT;
-        else if(key & J_UP)flight_option=flight_option?flight_option-1u:ST_PREF_COUNT-1u;
-        else if(key & J_DOWN)flight_option=(uint8_t)((flight_option+1u)%ST_PREF_COUNT);
-        else if(key & J_A){game.preferences^=(uint16_t)(1u<<flight_option);st_sram_save(&game);}
+        else if(key & J_UP)flight_option=flight_option?flight_option-1u:ST_PREF_COUNT;
+        else if(key & J_DOWN)flight_option=(uint8_t)((flight_option+1u)%(ST_PREF_COUNT+1u));
+        else if(flight_option==ST_PREF_COUNT){
+            if((key & J_LEFT) && game.leave_empty){--game.leave_empty;st_sram_save(&game);}
+            else if((key & J_RIGHT) && game.leave_empty<ST_LEAVE_EMPTY_MAX){++game.leave_empty;st_sram_save(&game);}
+            else if(key & J_A){game.leave_empty=0u;st_sram_save(&game);}
+        }else if(key & J_A){game.preferences^=(uint16_t)(1u<<flight_option);st_sram_save(&game);}
     }else if(page==PAGE_ROSTER){
         if(roster_confirm){
             if(key & J_B)roster_confirm=0u;
@@ -867,7 +852,8 @@ static void press(uint8_t key){
         if(key & J_B)page=PAGE_MAP;
         else if(key & J_SELECT){average_difference=(uint8_t)((game.preferences&ST_PREF_PRICE_DIFF)!=0u);page=PAGE_AVERAGE;}
         else if(key & J_A){
-            uint8_t rc=jump_mode ? st_game_singularity(&game,target) : st_game_travel(&game,target);
+            uint8_t rc=warp_error==ST_TRAVEL_WILD_UNARMED ? st_game_travel_dismiss_wild(&game,target,jump_mode) :
+                jump_mode ? st_game_singularity(&game,target) : st_game_travel(&game,target);
             if(rc==ST_TRADE_OK){
                 if(game.game_over){
                     (void)st_career_finish(&game,&scores,ST_CAREER_DEFEAT);
@@ -923,11 +909,16 @@ static void press(uint8_t key){
         if(key & J_UP)chosen_ship=chosen_ship?chosen_ship-1u:ST_BUYABLE_SHIPS-1u;
         if(key & J_DOWN)chosen_ship=(uint8_t)((chosen_ship+1u)%ST_BUYABLE_SHIPS);
         if(key & J_B)page=PAGE_SHIP;
-        else if(key & J_A && chosen_ship!=game.ship_type)page=PAGE_SHIP_CONFIRM;
+        else if(key & J_A && chosen_ship!=game.ship_type){
+            ship_keep=st_game_ship_transfer_mask(&game,chosen_ship);page=PAGE_SHIP_CONFIRM;
+        }
     }else if(page==PAGE_SHIP_CONFIRM){
         if(key & J_B)page=PAGE_SHIP_LIST;
-        else if(key & J_A){
-            ship_feedback=st_game_purchase_ship(&game,chosen_ship);
+        else if(key & (J_LEFT|J_RIGHT)){
+            uint8_t available=st_game_ship_transfer_mask(&game,chosen_ship);
+            do{ship_keep=(uint8_t)((ship_keep+(key & J_RIGHT ? 1u : 7u))&7u);}while(ship_keep&~available);
+        }else if(key & J_A){
+            ship_feedback=st_game_purchase_ship_selected(&game,chosen_ship,ship_keep);
             if(ship_feedback==ST_TRADE_OK){
                 st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
                 /* Map entry revalidates the remembered destination. */
@@ -984,6 +975,7 @@ static uint8_t repeat_mask(void){
 void st_main_loop(void) ST_MAIN_BANKED {
     DISPLAY_ON;
     st_audio_init();
+    st_sram_restore_selected_slot();
     saved_game_status=st_sram_save_status();
     st_sram_load_scores(&scores);
     draw();
