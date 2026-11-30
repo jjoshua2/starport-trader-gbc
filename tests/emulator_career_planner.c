@@ -12,6 +12,7 @@
 #include "career_route.h"
 #include "crew.h"
 #include "map_projection.h"
+#include "service_quote.h"
 #include "save_codec.h"
 #include "news.h"
 #include <stdio.h>
@@ -104,6 +105,14 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.news_paid=1u;
         game.port_news|=ST_PORT_NEWS_BIT(ST_PORT_GEMULON_RESCUED);
         (void)st_scores_insert(&scores,&result);
+    } else if (!strcmp(type, "--equipment-sale-preview")) {
+        game.credits=500000UL;
+        game.galaxy.systems[game.current].market.tech=7u;
+        if(st_game_purchase_ship(&game,2u)!=ST_TRADE_OK)return 1;
+        game.credits=1000UL;
+        game.weapon[0]=1;game.shield[0]=0;game.shield_strength[0]=22u;
+        game.gadget[0]=ST_GADGET_EXTRA_BAYS;
+        game.cargo[ST_GOOD_WATER]=23u;game.cost_basis[ST_GOOD_WATER]=230u;
     } else if (!strcmp(type, "--equipment-overview")) {
         /* UI fixture: a legal hull with special gear and partially depleted shields. */
         game.credits=500000UL;
@@ -454,6 +463,31 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             }
         }
         if(!found)return 1;
+    } else if (!strcmp(type, "--smart-service")) {
+        uint8_t i,dist=255u;
+        STServiceQuote q;
+        game.preferences|=ST_PREF_AUTO_FUEL|ST_PREF_AUTO_REPAIR;
+        game.hull=80u;game.fuel=0u;
+        for(i=0u;i<ST_SYSTEMS;i++)if(i!=game.current){
+            uint8_t d=st_travel_distance(&game.galaxy.systems[game.current],&game.galaxy.systems[i]);
+            if(d<dist)dist=d;
+        }
+        if(dist>=st_game_fuel_tanks(&game))return 1;
+        for(i=0u;i<ST_GOODS;i++)game.galaxy.systems[game.current].stock[i]=0u;
+        game.buy_price[ST_GOOD_WATER]=20u;
+        game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=20u;
+        game.credits=160u+2u*dist;
+        st_game_auto_service_quote(&game,&q);
+        if(q.fuel!=dist || q.hull || q.fuel_cost!=2u*dist)return 1;
+        game.encounter.active=1u;game.encounter.kind=ST_ENC_TRADER;
+        game.encounter.session.opponent.kind=ST_ENC_TRADER;
+        game.encounter.session.opponent.ship.ship_type=ST_SHIP_GNAT;
+        game.encounter.session.opponent.ship.hull=100u;
+        game.encounter.arrival_pending=1u;
+    } else if (!strcmp(type, "--service-tips")) {
+        game.credits=1000u;game.fuel=9u;game.hull=80u;
+        /* Two prior successful manual services of each type. */
+        game.career_extension[ST_SERVICE_TIP_BYTE]=2u|(2u<<3);
     } else if (!strcmp(type, "--quick-service")) {
         game.credits=25u;game.fuel=9u;game.hull=80u;
     } else if (!strcmp(type, "--sale-preview")) {
@@ -474,6 +508,30 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=20u;
         game.galaxy.systems[game.current].stock[ST_GOOD_FURS]=0u;
         game.galaxy.systems[game.current].stock[ST_GOOD_ORE]=5u;
+    } else if (!strcmp(type, "--quest-navigator")) {
+        uint32_t seed;
+        uint8_t home,found=0u;
+        for(seed=1UL;seed<2000UL && !found;++seed){
+            if(!st_game_new(&game,seed,2u))return 1;
+            for(home=0u;home<ST_SYSTEMS;home++){
+                const STSystem *s=&game.galaxy.systems[home],*d=&game.galaxy.systems[ST_EX_DALED];
+                game.current=home;
+                if(st_map_is_reachable(&game,ST_EVENT_UTOPIA) &&
+                   st_map_is_reachable(&game,ST_EVENT_JAPORI) &&
+                   home!=ST_EX_DALED && !st_map_is_reachable(&game,ST_EX_DALED) &&
+                   (st_map_column(s)!=st_map_column(d) || st_map_row(s)!=st_map_row(d))){
+                    found=1u;break;
+                }
+            }
+        }
+        if(!found)return 1;
+        game.campaign.moon_bought=1u;game.campaign.medicine=1u;
+        game.experiment_status=1u;game.experiment_offer=ST_EVENT_NO_LOCATION;
+        st_game_mark_visited(&game,game.current);st_game_quotes(&game);
+    } else if (!strcmp(type, "--voyage-fee-preview")) {
+        game.current=game.galaxy.wormholes[0];game.fuel=0u;
+        game.credits=56u;game.debt=100u;
+        st_game_mark_visited(&game,game.current);st_game_quotes(&game);
     } else if (!strcmp(type, "--average-resource")) {
         /* All target systems have already been visited in this UI fixture.
          * Exercise the longest label with the real 20-column font. */

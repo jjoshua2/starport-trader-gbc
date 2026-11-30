@@ -72,6 +72,8 @@ def play_into_rescue(emulator):
         else:
             raise AssertionError("Shipyard refuel option missing")
         press(emulator, "a")
+        while screen_lines(emulator)[3]=="FLIGHT TIP":
+            press(emulator,"b")
         press(emulator, "b")
         open_hub_option(emulator, "GALAXY MAP")
         press(emulator, "a")

@@ -24,7 +24,7 @@ $(ROM): src/encounter_ui.c src/encounter_ui.h
 $(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h src/encounter_tiles.h
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h
 $(ROM): src/crew.c src/crew.h
-$(ROM): src/port_ui.c src/port_ui.h src/bank_ui.c src/bank_ui.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h
+$(ROM): src/port_ui.c src/port_ui.h src/bank_ui.c src/bank_ui.h src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h
 $(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h src/trade_dialog_ui.c src/trade_dialog_ui.h
 $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
 $(ROM): src/captain_names.c src/captain_names.h src/captain_name_ui.c
@@ -242,7 +242,7 @@ test-preview-career: $(ROM) $(CAREER_REPLAY_PLANNER)
 clean:
 	rm -rf build
 
-$(ROM): src/career_ui.c src/career_ui.h src/ui_input.h src/shipyard_ui.c src/shipyard_ui.h
+$(ROM): src/career_ui.c src/career_ui.h src/ui_input.h src/shipyard_ui.c src/shipyard_ui.h src/equipment_ui.c src/equipment_ui.h
 
 # Host-only policy playtesting; no bot code is linked into the ROM.
 .PHONY: test-playthrough-smoke test-playthrough-stress test-playthrough-sanitize

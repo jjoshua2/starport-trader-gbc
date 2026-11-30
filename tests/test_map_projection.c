@@ -1,8 +1,67 @@
 /* Projected native 160x144 GBC map: coordinate and fuel range invariants. */
 #include "map_projection.h"
+#include "bank_rules.h"
+#include "campaign.h"
+#include "experiment.h"
+#include "boss_quests.h"
+#include <string.h>
 #include <assert.h>
 #include <stdio.h>
-static STGame game;
+static STGame game,before;
+static void test_known_quests(void){
+    uint8_t worlds[ST_MAP_QUEST_MAX],n,i;
+    assert(st_game_new(&game,0xCAFE1234UL,2));
+    assert(!st_map_quest_targets(&game,worlds)); /* Hidden offers don't count. */
+    game.campaign.moon_bought=1u;game.campaign.medicine=1u;
+    game.campaign.artifact=1u; /* No specific named destination. */
+    game.experiment_status=1u;game.experiment_offer=ST_EVENT_NO_LOCATION;
+    game.dragonfly_status=2u;
+    n=st_map_quest_targets(&game,worlds);
+    assert(n==4u && worlds[0]==ST_EVENT_UTOPIA && worlds[1]==ST_EVENT_JAPORI &&
+           worlds[2]==ST_BOSS_MELINA && worlds[3]==ST_EX_DALED);
+    game.current=3u;game.fuel=14u;
+    game.galaxy.systems[3u].x=0u;game.galaxy.systems[3u].y=0u;
+    for(i=0u;i<n;i++){
+        game.galaxy.systems[worlds[i]].x=i<2u?5u:100u;
+        game.galaxy.systems[worlds[i]].y=5u;
+    }
+    for(i=0u;i<ST_WORMHOLES;i++)game.galaxy.wormholes[i]=10u+i;
+    before=game;
+    assert(st_map_next_quest(&game,3u,1u)==ST_EVENT_JAPORI);
+    assert(st_map_next_quest(&game,ST_EVENT_JAPORI,1u)==ST_EVENT_UTOPIA);
+    assert(st_map_next_quest(&game,ST_EVENT_UTOPIA,0u)==ST_EVENT_JAPORI);
+    assert(!memcmp(&game,&before,sizeof(game)));
+    game.campaign.moon_bought=0u;game.campaign.medicine=2u;
+    assert(st_map_next_quest(&game,3u,1u)==3u);
+}
+static void test_voyage_preview(void){
+    STVoyagePreview q;
+    uint8_t exit;
+    assert(st_game_new(&game,0xCAFE1234UL,2));
+    game.current=game.galaxy.wormholes[0];exit=game.galaxy.wormholes[1];
+    game.fuel=0u;game.credits=56u;game.debt=100u;before=game;
+    st_map_voyage_preview(&game,exit,0u,&q);
+    assert(!memcmp(&game,&before,sizeof(game)));
+    assert(q.status==ST_TRADE_OK && q.required_cash==50u && q.interest==10u &&
+           q.cash_paid==56u && q.debt_added==4u);
+    assert(st_game_travel(&game,exit)==ST_TRADE_OK);
+    assert(game.credits==before.credits-q.cash_paid && game.debt==before.debt+q.debt_added);
+    game=before;
+    st_map_voyage_preview(&game,exit,1u,&q);
+    assert(q.required_cash==50u && !q.cash_paid && !q.interest && !q.debt_added);
+    game.credits=49u;
+    st_map_voyage_preview(&game,exit,0u,&q);
+    assert(q.status==ST_TRAVEL_NO_FUNDS && q.required_cash==50u);
+    st_map_voyage_preview(&game,exit,1u,&q);
+    assert(q.status==ST_TRAVEL_NO_FUNDS);
+    game.debt=100001u;
+    st_map_voyage_preview(&game,exit,0u,&q);
+    assert(q.status==ST_TRAVEL_DEBT_LIMIT);
+    game=before;game.credits=1000u;game.services.escape_pod=game.services.insurance=1u;
+    st_map_voyage_preview(&game,exit,0u,&q);
+    assert(q.required_cash==50u+st_game_next_service_cost(&game));
+    assert(q.cash_paid==q.required_cash+10u && !q.debt_added);
+}
 int main(void){
     uint8_t i,old,neighbor=ST_SYSTEMS;
     /* Compare every possible input byte, including defensive clamps. */
@@ -18,6 +77,8 @@ int main(void){
             assert(st_map_column(&s)==x && st_map_row(&s)==y);
         }
     }
+    test_voyage_preview();
+    test_known_quests();
     assert(st_game_new(&game,0xCAFE1234UL,2));
     for(i=0;i<ST_SYSTEMS;i++){
         const STSystem *s=&game.galaxy.systems[i];

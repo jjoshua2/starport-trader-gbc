@@ -6,6 +6,7 @@
 #endif
 #include "game.h"
 #include "cargo_quests.h"
+#include "service_quote.h"
 
 void st_game_repair_tick(STGame *g,uint8_t engineer_roll) ST_GAME_BANKED {
     uint8_t i;
@@ -53,12 +54,9 @@ void st_game_finish_arrival(STGame *g) ST_GAME_BANKED {
     maximum=st_game_hull_max(g);
     repair=st_random(&g->galaxy,st_game_effective_skill(g,ST_SKILL_ENGINEER));
     g->hull=(uint16_t)(g->hull+repair>maximum?maximum:g->hull+repair);
-    /* Original paid automatic maintenance: refuel first, and only repair
-     * if refueling is disabled or the tanks are now full. */
-    if(g->preferences&ST_PREF_AUTO_FUEL)(void)st_game_refuel(g,255u);
-    if((g->preferences&ST_PREF_AUTO_REPAIR) &&
-       (!(g->preferences&ST_PREF_AUTO_FUEL) || g->fuel==st_game_fuel_tanks(g)))
-        (void)st_game_repair(g,65535u);
+    /* Paid automatic maintenance still prioritizes fuel, but protects
+     * next-voyage cash and current-market trading capital. */
+    st_game_auto_service(g);
     (void)st_game_og_reward(g);
 }
 

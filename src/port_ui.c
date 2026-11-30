@@ -9,6 +9,7 @@
 #include "audio.h"
 #include "cinematic.h"
 #include "port_ui.h"
+#include "ui_colors.h"
 #include "encounter_ui.h"
 #include "sram_gb.h"
 #include "campaign.h"
@@ -71,6 +72,15 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0, 15); printf("%s Alien Crystals", government->crystals_ok ? "OK:" : "Ban:");
     gotoxy(0, 16); printf("%s",st_campaign_event(game) ? "A SPECIAL R QUESTS" : "RIGHT: QUEST LOG");
     gotoxy(0, 17); printf("SEL NEWS  B BACK");
+
+    st_ui_colors_begin(1u);
+    st_ui_color_row(3u,ST_UI_HEADING);
+    st_ui_color_row(6u,ST_UI_INFO);
+    if(market->status)st_ui_color_row(8u,ST_UI_CAUTION);
+    st_ui_color_row(11u,ST_UI_INFO); /* Police presence is not intrinsically hostile. */
+    st_ui_color_row(12u,government->pirates>=5u?ST_UI_DANGER:government->pirates?ST_UI_CAUTION:ST_UI_GOOD);
+    st_ui_color_row(14u,government->blasters_ok?ST_UI_GOOD:ST_UI_DANGER);
+    st_ui_color_row(15u,government->crystals_ok?ST_UI_GOOD:ST_UI_DANGER);
 }
 
 void st_restore_cartridge_options(void) __banked {
@@ -163,7 +173,7 @@ static const char *const option_labels[ST_PREF_COUNT]={
     "Auto combat"
 };
 static const char *const option_help[ST_PREF_COUNT]={
-    "Refuel on arrival","Repair on arrival","Pass safe patrols","Pass safe pirates",
+    "Refuel if affordable","Repair if affordable","Pass safe patrols","Pass safe pirates",
     "Pass safe traders","Pass trade offers","Keep voyage fees","Buy when opened",
     "Compare avg. prices","Remind every 5 days","Repeat chosen action"
 };
