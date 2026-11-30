@@ -9,6 +9,7 @@
 #include "audio.h"
 #include "cinematic.h"
 #include "port_ui.h"
+#include "sram_gb.h"
 #include "campaign.h"
 #include "cargo_quests.h"
 #include "experiment.h"
@@ -68,6 +69,21 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0, 17); printf("SEL NEWS  B BACK");
 }
 
+void st_restore_cartridge_options(void) __banked {
+    uint8_t flags=st_sram_load_settings();
+    st_audio_set_enabled((uint8_t)(flags&ST_SETTINGS_SOUND));
+    st_audio_set_music((uint8_t)(flags&ST_SETTINGS_MUSIC));
+    if((!!(flags&ST_SETTINGS_REDUCED_MOTION))!=st_cinematic_reduced_motion())
+        st_cinematic_toggle_motion();
+}
+void st_save_cartridge_options(void) __banked {
+    uint8_t flags=0u;
+    if(st_audio_enabled())flags|=ST_SETTINGS_SOUND;
+    if(st_audio_music_enabled())flags|=ST_SETTINGS_MUSIC;
+    if(st_cinematic_reduced_motion())flags|=ST_SETTINGS_REDUCED_MOTION;
+    st_sram_save_settings(flags);
+}
+
 void st_draw_flight_help(void) __banked {
     gotoxy(0, 0); printf("FLIGHT CONTROLS");
     gotoxy(0, 2); printf("D-PAD   MOVE / EDIT");
@@ -83,7 +99,7 @@ void st_draw_flight_help(void) __banked {
                           st_cinematic_reduced_motion() ? "ON" : "OFF");
     gotoxy(0, 14); printf("A: TOGGLE MOTION");
     gotoxy(0, 15); printf("SEL: MUSIC %s", st_audio_music_enabled() ? "ON" : "OFF");
-    gotoxy(0, 16); printf("Until power off");
+    gotoxy(0, 16); printf("Saved on cartridge");
     gotoxy(0, 17); printf("B: TITLE");
 }
 

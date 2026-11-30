@@ -18,7 +18,6 @@
 #include <stdint.h>
 #include <string.h>
 
-#define ST_SAVE_NO_SLOT 2u
 #define ST_SCORE_ENDING_OFFSET (ST_SCORE_MAX_NAME+1u)
 #define ST_SCORE_DIFFICULTY_OFFSET (ST_SCORE_ENDING_OFFSET+1u)
 #define ST_SCORE_DAYS_OFFSET (ST_SCORE_DIFFICULTY_OFFSET+1u)
@@ -967,7 +966,8 @@ uint8_t st_save_summary_slots(const volatile uint8_t *ram,char name[ST_SCORE_MAX
 static uint8_t load_record(STGame *g,const volatile uint8_t *slot){
     uint8_t tanks;
     if(!read_game(g,slot+ST_SAVE_HEADER_BYTES))return 0;
-    if(g->criminal_quote_bits>>ST_GOODS || (g->preferences&~ST_PREF_MASK) || g->leave_empty>ST_LEAVE_EMPTY_MAX)return 0;
+    if(g->criminal_quote_bits>>ST_GOODS || (g->preferences&~ST_PREF_MASK) ||
+       (g->preferences&ST_PREF_SPEED_MASK)==ST_PREF_SPEED_MASK || g->leave_empty>ST_LEAVE_EMPTY_MAX)return 0;
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
        !st_career_name_valid(g->commander_name) ||
@@ -1186,7 +1186,7 @@ static void write_scores(volatile uint8_t *dst,const STHighScores *scores){
         dst+=ST_SAVE_SCORE_ENTRY_BYTES;
     }
 }
-void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
+uint8_t st_save_prepare_profile_slots(volatile uint8_t *ram,const STGame *g,
                                  const STHighScores *scores) ST_SAVE_BANKED {
     uint32_t last=0;
     uint8_t previous=newest_slot(ram,&last);
@@ -1196,7 +1196,7 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     uint16_t i;
     /* Publish the entire game, rankings and permanent progress with one commit marker. */
     for(i=0;i<4u;i++)slot[i]=0;
-    if(!write_game(slot+ST_SAVE_HEADER_BYTES,g))return;
+    if(!write_game(slot+ST_SAVE_HEADER_BYTES,g))return ST_SAVE_NO_SLOT;
     if(scores)write_scores(trailer,scores);
     else if(previous!=ST_SAVE_NO_SLOT){
         const volatile uint8_t *prev_trailer=ram+ST_SAVE_SCORE_OFFSET(previous);
@@ -1209,7 +1209,41 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     write16(slot,6u,(uint16_t)ST_SAVE_PAYLOAD_BYTES);
     write32(slot,8u,last+1u);
     write16(slot,12u,slot_checksum(slot));
-    slot[0]='S';slot[1]='T';slot[2]='G';slot[3]='1';
+    /* Keep the leading byte invalid until authorization. No ordinary
+     * loader, summary, ranking or progress reader sees this candidate. */
+    slot[1]='T';slot[2]='G';slot[3]='1';
+    return next;
+}
+uint8_t st_save_publish_slots(volatile uint8_t *ram,uint8_t index) ST_SAVE_BANKED {
+    volatile uint8_t *slot;
+    if(index>=ST_SAVE_NO_SLOT)return 0u;
+    slot=ram+index*ST_SAVE_SLOT_BYTES;
+    if(slot[0] || slot[1]!='T' || slot[2]!='G' || slot[3]!='1')return 0u;
+    /* The caller has just prepared the payload and CRC, and no other
+     * writer can intervene. This byte alone publishes the transaction. */
+    slot[0]='S';
+    return 1u;
+}
+uint8_t st_save_cancel_prepared_slots(STGame *g,volatile uint8_t *ram) ST_SAVE_BANKED {
+    uint8_t prior=newest_slot(ram,0);
+    volatile uint8_t *dst;
+    const volatile uint8_t *src;
+    if(prior==ST_SAVE_NO_SLOT)return 0u;
+    src=ram+prior*ST_SAVE_SLOT_BYTES;
+    if(!load_record(g,src))return 0u;
+    dst=ram+(uint8_t)(prior^1u)*ST_SAVE_SLOT_BYTES;
+    /* The older copy was used as scratch. Restore redundancy by cloning
+     * the complete current record, with the same sequence/CRC/profile.
+     * Both copies now represent the same authorized state; no new turn.
+     * Power loss during the clone still leaves src intact. */
+    dst[0]=0u;
+    copy_bytes(dst+1u,src+1u,ST_SAVE_SLOT_BYTES-1u);
+    dst[0]='S';
+    return 1u;
+}
+void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
+                                 const STHighScores *scores) ST_SAVE_BANKED {
+    (void)st_save_publish_slots(ram,st_save_prepare_profile_slots(ram,g,scores));
 }
 void st_save_store_slots(volatile uint8_t *ram,const STGame *g) ST_SAVE_BANKED {
     st_save_store_profile_slots(ram,g,0);

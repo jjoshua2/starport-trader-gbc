@@ -66,12 +66,9 @@ static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
 /* Only active in the current contact, never serialized. */
-static uint8_t enc_auto,enc_delay;
-/* Guarantee 30 complete visible frames AFTER the committed result.
- * The draw can end partway through scanout or just before the next input
- * sample; two guard VBlanks cover both boundaries. Save/draw time cannot
- * consume the player's full half-second reaction window. */
-#define ENC_AUTO_VISIBLE_FRAMES 32u
+static uint8_t enc_auto,enc_delay,enc_started;
+#define ENC_AUTO_PERIOD 30u /* about 0.50s per round, including save/redraw */
+#define ENC_AUTO_VISIBLE_MIN 12u /* at least 0.20s with the result visible */
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static STBankAmount bank_edit;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
@@ -266,7 +263,12 @@ static void draw(void){
             gotoxy(0,12);printf(enc_auto==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
             fill_bkg_rect(0,17,20,1,0u);
             gotoxy(0,17);printf("ANY BUTTON: STOP");
-            enc_delay=ENC_AUTO_VISIBLE_FRAMES;
+            /* sys_time advances in GBDK\'s VBlank ISR even while saving.
+             * Use the low byte (atomic on SM83). Wraparound only extends
+             * a pathological >4-second round, never skips the visible wait. */
+            {uint8_t elapsed=(uint8_t)((uint8_t)sys_time-enc_started);
+             enc_delay=elapsed<ENC_AUTO_PERIOD-ENC_AUTO_VISIBLE_MIN ?
+                 (uint8_t)(ENC_AUTO_PERIOD-elapsed):ENC_AUTO_VISIBLE_MIN;}
         }
         return;
     }
@@ -506,9 +508,10 @@ static void move_cursor(uint8_t old_row,uint8_t new_row){
     gotoxy(0,old_row);putchar(' ');
     gotoxy(0,new_row);putchar('>');
 }
-/* Persist committed consequences before displaying them. The next
- * round is not authorized until the full visible stop window expires. */
+/* Persist committed consequences before displaying them. Capture actual
+ * elapsed VBlanks (including synchronous save and draw), not loop ticks. */
 static void resolve_encounter_action(uint8_t act){
+    enc_started=(uint8_t)sys_time;
         enc_feedback=st_game_encounter_action(&game,act);
         if(enc_feedback!=ST_ENC_OUTCOME_INVALID)enc_choice=0u;
     if(enc_feedback!=ST_ENC_OUTCOME_INVALID){
@@ -525,13 +528,14 @@ static void resolve_encounter_action(uint8_t act){
     enc_auto=0u;
     if(enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING && page==PAGE_ENCOUNTER &&
        st_game_encounter_can_repeat(&game,act)){
-        enc_auto=act; /* draw() starts the full stop window after displaying this round */
+        enc_auto=act; /* draw() schedules the remaining time after displaying this round */
     }
 }
 static void press(uint8_t key){
     uint8_t limit;
     if(page==PAGE_TITLE && (key & J_B)){
         st_audio_toggle();
+        st_save_cartridge_options();
         draw();return;
     }
     if(key & J_B)st_audio_play(ST_AUDIO_CANCEL);
@@ -632,8 +636,8 @@ static void press(uint8_t key){
     }
     if(page==PAGE_FLIGHT_HELP){
         if(key & J_B){page=PAGE_TITLE;draw();}
-        else if(key & J_A){st_cinematic_toggle_motion();draw();}
-        else if(key & J_SELECT){st_audio_set_music(!st_audio_music_enabled());draw();}
+        else if(key & J_A){st_cinematic_toggle_motion();st_save_cartridge_options();draw();}
+        else if(key & J_SELECT){st_audio_set_music(!st_audio_music_enabled());st_save_cartridge_options();draw();}
         return;
     }
     if(page==PAGE_RESTART){
@@ -1070,6 +1074,7 @@ void st_main_loop(void) ST_MAIN_BANKED {
     DISPLAY_ON;
     st_audio_init();
     st_sram_restore_selected_slot();
+    st_restore_cartridge_options();
     saved_game_status=st_sram_save_status();
     st_sram_load_scores(&scores);
     draw();

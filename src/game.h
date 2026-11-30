@@ -27,7 +27,12 @@
 #define ST_PREF_CONTINUOUS      (1u<<10)
 #define ST_PREF_COUNT 11u
 #define ST_LEAVE_EMPTY_MAX 99u
-#define ST_PREF_MASK 0x07ffu
+/* Additive flags: all existing schema-16 preferences decode as Medium.
+ * Only the three legal values below are accepted; no layout change. */
+#define ST_PREF_SPEED_MASK (3u<<11)
+#define ST_PREF_SPEED_FAST (1u<<11)
+#define ST_PREF_SPEED_SLOW (2u<<11)
+#define ST_PREF_MASK 0x1fffu
 #define ST_PREF_DEFAULT (ST_PREF_IGNORE_POLICE|ST_PREF_LOAN_REMIND)
 #define ST_MAX_CREDITS 99999999UL
 #define ST_TRADE_OK 0
@@ -145,6 +150,8 @@ uint8_t st_game_encounter_needs_confirmation(const STGame *g,uint8_t action) ST_
 uint8_t st_game_encounter_back_action(const uint8_t actions[4],uint8_t count) ST_ENC_GAME_BANKED;
 /* UI continuation only: no mutation, RNG draw, or new encounter decision. */
 uint8_t st_game_encounter_can_repeat(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
+uint8_t st_game_auto_period(const STGame *g) ST_ENC_GAME_BANKED;
+void st_game_cycle_auto_speed(STGame *g,uint8_t forward) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_boarding_yield(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_plunder_limit(const STGame *g,uint8_t good) ST_ENC_GAME_BANKED;
