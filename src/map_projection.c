@@ -48,6 +48,12 @@ uint8_t st_map_column(const STSystem *system){return column_for_x[system->x];}
 uint8_t st_map_row(const STSystem *system){return row_for_y[system->y];}
 uint8_t st_map_is_reachable(const STGame *g,uint8_t next) ST_MAP_BANKED {
     if(next>=ST_SYSTEMS || next==g->current)return 0;
-    if(st_is_wormhole_route(&g->galaxy,g->current,next))return 1;
-    return st_within_travel_range(&g->galaxy.systems[g->current],&g->galaxy.systems[next],g->fuel);
+    const STSystem *a=&g->galaxy.systems[g->current],*b=&g->galaxy.systems[next];
+    uint8_t dx=a->x>=b->x?a->x-b->x:b->x-a->x;
+    uint8_t dy=a->y>=b->y?a->y-b->y:b->y-a->y;
+    /* A direct route cannot fit if either axis alone exceeds the tank.
+     * Most distant systems thus avoid both 16-bit multiplications.
+     * Still check the directed wormhole route regardless of distance. */
+    if(dx<=g->fuel && dy<=g->fuel && st_within_travel_range(a,b,g->fuel))return 1;
+    return st_is_wormhole_route(&g->galaxy,g->current,next);
 }

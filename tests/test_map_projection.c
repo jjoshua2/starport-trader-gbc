@@ -28,6 +28,26 @@ int main(void){
         if(st_map_is_reachable(&game,i))neighbor=i;
     }
     assert(neighbor<ST_SYSTEMS);
+    /* Exhaustively compare reachability over the seeded galaxy at
+     * representative fuel capacities, including zero and max byte. */
+    {
+        static const uint8_t tanks[]={0u,1u,14u,18u,35u,100u,255u};
+        uint8_t source,dest,t;
+        uint8_t initial_current=game.current,initial_fuel=game.fuel;
+        for(source=0;source<ST_SYSTEMS;source++){
+            game.current=source;
+            for(t=0;t<sizeof(tanks);t++){
+                game.fuel=tanks[t];
+                for(dest=0;dest<ST_SYSTEMS;dest++){
+                    uint8_t expected=(uint8_t)(dest!=source &&
+                        (st_is_wormhole_route(&game.galaxy,source,dest) ||
+                         st_within_travel_range(&game.galaxy.systems[source],&game.galaxy.systems[dest],game.fuel)));
+                    assert(st_map_is_reachable(&game,dest)==expected);
+                }
+            }
+        }
+        game.current=initial_current;game.fuel=initial_fuel;
+    }
     assert(!st_map_is_reachable(&game,game.current));
     assert(!st_map_is_reachable(&game,ST_SYSTEMS));
     old=game.current;

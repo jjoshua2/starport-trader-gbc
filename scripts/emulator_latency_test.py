@@ -76,7 +76,13 @@ def measure_interaction(p):
     buy=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[2].startswith("BUY") and "Cr:1000" not in rows[2])
     check_record(p,0xA000)
     check_record(p,0xA000+check_record(p,0xA000))
-    return max(up,down),open_market,max(market_move,market_back),quantity,buy
+    wait_screen(p,"b",lambda rows:rows[7]=="> MARKET" and rows[17]=="START:SAVE SEL:INFO")
+    wait_screen(p,"down",lambda rows:rows[9]=="> GALAXY MAP")
+    map_open=wait_screen(p,"a",lambda rows:rows[2]=="GALAXY NAVIGATOR" and rows[17]=="UP/DN: NEXT PLANET")
+    old_target=screen_lines(p)[14]
+    map_cursor=wait_screen(p,"down",lambda rows:rows[2]=="GALAXY NAVIGATOR" and rows[17]=="UP/DN: NEXT PLANET" and rows[14] and rows[14]!=old_target)
+    map_warp=wait_screen(p,"a",lambda rows:rows[3].startswith("Target: ") and rows[17].startswith("A"))
+    return max(up,down),open_market,max(market_move,market_back),quantity,buy,map_open,map_cursor,map_warp
 
 def measure(rom, require_fast):
     results=[]
@@ -99,10 +105,10 @@ def measure(rom, require_fast):
             assert not p.memory[0xFF4D]&0x80,"Cold boot must run at normal speed"
             load,load_turbo=wait_hub(p,"a",1200,expect_turbo=require_fast)
             p.tick(3,render=False)
-            hub_cursor,market_open,market_cursor,quantity_open,buy=measure_interaction(p)
+            hub_cursor,market_open,market_cursor,quantity_open,buy,map_open,map_cursor,map_warp=measure_interaction(p)
             p.stop()
-            results.append((new,load,save,hub_cursor,market_open,market_cursor,quantity_open,buy))
-            print(f"  hub cursor {hub_cursor}f, market open {market_open}f, market cursor {market_cursor}f, quantity open {quantity_open}f, buy+save+redraw {buy}f",flush=True)
+            results.append((new,load,save,hub_cursor,market_open,market_cursor,quantity_open,buy,map_open,map_cursor,map_warp))
+            print(f"  hub cursor {hub_cursor}f, market open {market_open}f, market cursor {market_cursor}f, quantity open {quantity_open}f, buy+save+redraw {buy}f, map open {map_open}f, map cursor {map_cursor}f, warp confirm {map_warp}f",flush=True)
             print(f"seed delay {delay:3d}: new {new} frames ({new/FPS:.2f}s), continue {load} frames ({load/FPS:.2f}s), save commit {save} frames ({save/FPS:.2f}s), turbo new/load {new_turbo}/{load_turbo} frames",flush=True)
     return results
 
@@ -119,4 +125,5 @@ if __name__=="__main__":
     assert max(max(x[3],x[5]) for x in candidate)<=12, candidate
     assert max(max(x[4],x[6]) for x in candidate)<=30, candidate
     assert max(x[7] for x in candidate)<=90, candidate
+    assert max(max(x[8:11]) for x in candidate)<=90, candidate
     print("PASS: loading-only turbo, independent save CRC, cursor, menu and transaction latency checks")
