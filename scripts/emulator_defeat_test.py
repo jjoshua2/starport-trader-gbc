@@ -52,6 +52,7 @@ def fight_until_defeat(emulator):
     for voyage in range(1, 21):
         open_hub_option(emulator, "SHIPYARD")
         press(emulator, "a")  # Refill fuel. Leave damage from previous fights.
+        while screen_lines(emulator)[3]=="FLIGHT TIP":press(emulator,"b")
         press(emulator, "b")
         open_hub_option(emulator, "GALAXY MAP")
         press(emulator, "a")

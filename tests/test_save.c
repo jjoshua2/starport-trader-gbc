@@ -150,18 +150,20 @@ int main(void){
     assert(restored.galaxy.systems[98].market.politics==g.galaxy.systems[98].market.politics);
     g.credits=4200UL;
     g.leave_empty=7u;
+    g.career_extension[ST_SERVICE_TIP_BYTE]=3u|(4u<<3);
     g.combat_options=ST_COMBAT_HULL_15|ST_COMBAT_NO_SHIELD_STOP;
     st_save_store_slots(save_ram,&g);
     assert(st_save_slot_valid(save_ram+ST_SAVE_SLOT_BYTES,&seq1));
     assert(seq1==2);
     assert(st_save_load_slots(&restored,save_ram));
     assert(restored.credits==4200UL && restored.leave_empty==7u &&
+           restored.career_extension[ST_SERVICE_TIP_BYTE]==(3u|(4u<<3)) &&
            restored.combat_options==(ST_COMBAT_HULL_15|ST_COMBAT_NO_SHIELD_STOP));
     /* Simulate torn second-slot write: first copy must still restore. */
     save_ram[ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES+100] ^= 0x80u;
     assert(!st_save_slot_valid(save_ram+ST_SAVE_SLOT_BYTES,0));
     assert(st_save_load_slots(&restored,save_ram));
-    assert(restored.credits==1000UL && !restored.leave_empty);
+    assert(restored.credits==1000UL && !restored.leave_empty && !restored.career_extension[ST_SERVICE_TIP_BYTE]);
     /* Saving repairs damaged slot while preserving first valid copy. */
     st_save_store_slots(save_ram,&g);
     assert(st_save_load_slots(&restored,save_ram));
