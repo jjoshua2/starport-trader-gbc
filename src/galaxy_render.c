@@ -28,12 +28,34 @@
 #define TILE_STAR_BOTH 224u
 #define GAUGE_WIDTH 8u
 #define GAUGE_STEPS 4u
-/* Background rows 20..28 are outside the stationary 20x18 display.
- * The Navigator owns this scratch tile region only while its page is open. */
-#define MAP_CACHE_Y0 20u
-#if MAP_CACHE_Y0 < 18u || MAP_CACHE_Y0 + ST_MAP_ROWS > 32u
-#error Navigator cache must fit in off-screen background rows
-#endif
+/* Four target-independent tile states fit in two bits per cell.
+ * 162 cells need 41 bytes of session-only WRAM; no VRAM read race or
+ * 162-byte permanent duplicate of the chart. */
+#define MAP_CELLS (ST_MAP_ROWS*ST_MAP_COLUMNS)
+static uint8_t map_base[(MAP_CELLS+3u)/4u];
+static const uint8_t base_tiles[4]={0u,TILE_STAR_FAR,TILE_STAR_REACHABLE,TILE_STAR_HOME};
+static void cache_chart(const uint8_t *chart){
+    uint8_t i,j,index=0u;
+    for(i=0u;i<sizeof(map_base);++i){
+        uint8_t packed=0u;
+        for(j=0u;j<4u;++j){
+            uint8_t tile=index<MAP_CELLS?chart[index++]:0u;
+            uint8_t code=tile==TILE_STAR_HOME?3u:tile==TILE_STAR_REACHABLE?2u:tile==TILE_STAR_FAR?1u:0u;
+            packed=(uint8_t)((packed>>2)|(code<<6));
+        }
+        map_base[i]=packed;
+    }
+}
+static void restore_chart(uint8_t *chart){
+    uint8_t i,j,index=0u;
+    for(i=0u;i<sizeof(map_base);++i){
+        uint8_t packed=map_base[i];
+        for(j=0u;j<4u && index<MAP_CELLS;++j){
+            chart[index++]=base_tiles[packed&3u];
+            packed>>=2;
+        }
+    }
+}
 static const uint8_t map_tiles[64]={
     /* Dim 2x2 distant planet (palette index 1) */
     0,0, 0,0, 0,0, 0x18,0, 0x18,0, 0,0, 0,0, 0,0,
@@ -172,9 +194,9 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
         }else if(!chart[cell])chart[cell]=TILE_STAR_FAR;
     }
     mark(chart,&g->galaxy.systems[g->current],TILE_STAR_HOME);
-    /* No persistent WRAM allocation and no save changes. Full map entry,
-     * mode switch, or return from a different page rebuilds this cache. */
-    set_bkg_tiles(ST_MAP_X0,MAP_CACHE_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
+    /* Full map entry, mode switch, or return from another page refreshes
+     * the cache. Nothing is stored in the save or read from VRAM. */
+    cache_chart(chart);
     gotoxy(0,13);
     if(g->experiment_status==ST_EX_READY)printf(jump?"SEL: NORMAL WARP":"SEL: SINGULARITY");
     else printf("Routes:%u  F:%u/%u",(unsigned)routes,
@@ -186,7 +208,7 @@ void st_move_galaxy_target(const STGame *g,uint8_t selected,uint8_t jump) ST_REN
     uint8_t chart[ST_MAP_ROWS*ST_MAP_COLUMNS];
     /* Only called for cursor moves on the already-drawn, stationary map.
      * Never use this cache after leaving the page or changing travel mode. */
-    get_bkg_tiles(ST_MAP_X0,MAP_CACHE_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
+    restore_chart(chart);
     draw_map_target(g,selected,jump,chart,1u);
 }
 

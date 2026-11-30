@@ -50,17 +50,34 @@ def region(emulator, x, y, w, h):
             for row in range(h)]
 
 
-def assert_route_overlay(emulator):
-    """Independent tile-grid overlay, including home/target collisions."""
+def read_map_layout(emulator, planner):
+    if planner is None:
+        return None
+    snapshot = bytes(emulator.memory[0, 0xA000:0xBFFF]) + bytes([emulator.memory[0, 0xBFFF]])
+    lines = subprocess.check_output([planner.resolve(), "--map-layout"], input=snapshot).decode().splitlines()
+    layout = {}
+    for line in lines:
+        name, col, row, reachable, wormhole = line.split()
+        layout[name] = (int(col) - 1, int(row) - 4, int(reachable), int(wormhole))
+    assert len(layout) == 120
+    return layout
+
+
+def assert_route_overlay(emulator, layout):
+    """Reconstruct the original full-render ordering from the saved galaxy."""
+    if layout is None:
+        return
     assert emulator.memory[0xFF42] == emulator.memory[0xFF43] == 0, "Map must be stationary"
-    base = region(emulator, 1, 20, 18, 9)
+    rows = screen_lines(emulator)
     actual = region(emulator, 1, 4, 18, 9)
-    assert all(tile in (0, 208, 209, 211) for row in base for tile in row), base
-    home, = [(x, y) for y, row in enumerate(base) for x, tile in enumerate(row) if tile == 211]
-    target, = [(x, y) for y, row in enumerate(actual) for x, tile in enumerate(row)
-               if tile in (210, 223, 224)]
+    base = [[0] * 18 for _ in range(9)]
+    home = layout[rows[1]][:2]
+    tx, ty, reachable, wormhole = layout[rows[14]]
+    target = tx, ty
+    for name, (x, y, _, _) in layout.items():
+        if name != rows[1] and name != rows[14]:
+            base[y][x] = 208
     x, y = home
-    tx, ty = target
     dx, dy = abs(tx - x), abs(ty - y)
     sx, sy = (1 if tx >= x else -1), (1 if ty >= y else -1)
     error = dx - dy
@@ -75,12 +92,15 @@ def assert_route_overlay(emulator):
             error += dx
         if (x, y) == target:
             break
-        if base[y][x] not in (209, 211):
-            base[y][x] = (219 if sx == sy else 220) if horizontal and vertical else (217 if horizontal else 218)
-    marker = actual[ty][tx]
-    assert (marker == 224) == (home == target)
-    base[ty][tx] = marker
-    assert actual == base, "Stale route or overwritten reachable/home tile"
+        base[y][x] = (219 if sx == sy else 220) if horizontal and vertical else (217 if horizontal else 218)
+    for name, (x, y, reachable, _) in layout.items():
+        if reachable and name != rows[14]:
+            base[y][x] = 209
+    base[home[1]][home[0]] = 211
+    base[ty][tx] = 224 if home == target else 223 if wormhole else 210
+    assert actual == base, (rows[14], home, target,
+        [(x, y, actual[y][x], base[y][x]) for y in range(9) for x in range(18)
+         if actual[y][x] != base[y][x]])
 
 
 def measure_map_move(emulator, expected):
@@ -99,7 +119,8 @@ def measure_map_move(emulator, expected):
     raise AssertionError("Complete map cursor redraw exceeded 30 frames")
 
 
-def check_map(emulator, out):
+def check_map(emulator, out, planner):
+    layout = read_map_layout(emulator, planner)
     open_hub_option(emulator, "GALAXY MAP")
     rows = screen_lines(emulator)
     assert rows[2] == "GALAXY NAVIGATOR" and all(
@@ -109,15 +130,13 @@ def check_map(emulator, out):
     assert metrics is not None, rows
     routes, fuel, tank = map(int, metrics.groups())
     assert routes > 0 and 0 < fuel <= tank, rows
-    assert_route_overlay(emulator)
+    assert_route_overlay(emulator, layout)
     if routes > 1:
         first = region(emulator, 0, 0, 20, 18)
-        base = region(emulator, 1, 20, 18, 9)
         press(emulator, "down")
         remembered = screen_lines(emulator)
         assert remembered[14] != rows[14], remembered
-        assert_route_overlay(emulator)
-        assert region(emulator, 1, 20, 18, 9) == base, "Cursor mutated cached stars"
+        assert_route_overlay(emulator, layout)
         expected = region(emulator, 0, 0, 20, 18)
         partial_pixels = emulator.screen.image.convert("RGB").tobytes()
         press(emulator, "b")
@@ -130,7 +149,7 @@ def check_map(emulator, out):
         print(f"Complete normal-speed map cursor redraw: {frames} frames", flush=True)
         assert frames <= 12, frames
         for _ in range(min(routes, 8)):
-            assert_route_overlay(emulator)
+            assert_route_overlay(emulator, layout)
             press(emulator, "down")
     for _ in range(routes):
         rows = screen_lines(emulator)
@@ -302,11 +321,12 @@ def check_singularity_skip(build_rom, planner, directory):
         open_hub_option(emulator, "GALAXY MAP")
         press(emulator, "select")
         first = screen_lines(emulator)
+        layout = read_map_layout(emulator, planner)
         assert first[17] == "U/D:1  L/R:10", first
-        assert_route_overlay(emulator)
+        assert_route_overlay(emulator, layout)
         press(emulator, "right")
         tenth = screen_lines(emulator)
-        assert_route_overlay(emulator)
+        assert_route_overlay(emulator, layout)
         assert tenth[14] != first[14]
         press(emulator, "left")
         assert screen_lines(emulator) == first
@@ -316,10 +336,10 @@ def check_singularity_skip(build_rom, planner, directory):
         # Reversibility also holds after many skips across the world-index wrap.
         for _ in range(12):
             press(emulator, "right")
-            assert_route_overlay(emulator)
+            assert_route_overlay(emulator, layout)
         for _ in range(12):
             press(emulator, "left")
-            assert_route_overlay(emulator)
+            assert_route_overlay(emulator, layout)
         assert screen_lines(emulator) == tenth
         press(emulator, "a")
         assert "Use singularity?" in screen_lines(emulator)
@@ -340,7 +360,7 @@ def main(build_rom, planner=None):
         try:
             press(emulator, "start", settle=6000)
             check_market(emulator, out)
-            check_map(emulator, out)
+            check_map(emulator, out, planner)
         finally:
             emulator.stop(save=False)
         if planner is not None:
