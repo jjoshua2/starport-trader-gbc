@@ -860,6 +860,11 @@ static uint8_t read_game(STGame *g,const volatile uint8_t *src){
     uint8_t i,j,prior=0u,unused=0u;
     for(i=0u;i<ST_SYSTEMS;i++,w++,src+=ST_SAVE_WORLD_BYTES){
         read_world(w,src);
+        /* CRC proves integrity, not semantic validity. These values index
+         * market, encounter and display tables, even for distant worlds. */
+        if(w->market.tech>=ST_TECH_LEVELS || w->market.politics>=ST_POLITICS ||
+           w->market.status>=8u || w->market.resource>=13u || w->market.size>=5u)
+            return 0u;
     }
     for(i=0u;i<ST_SAVE_STOCK_OVERFLOW_ROWS;i++,ext+=ST_SAVE_STOCK_OVERFLOW_ROW_BYTES){
         uint8_t world=ext[0],high=0u;
@@ -882,6 +887,7 @@ static uint8_t read_game(STGame *g,const volatile uint8_t *src){
     }
     copy_bytes((uint8_t *)g+ST_SAVE_WORLD_RAW_BYTES,ext,
                sizeof(STGame)-ST_SAVE_WORLD_RAW_BYTES);
+    for(i=0u;i<ST_WORMHOLES;i++)if(g->galaxy.wormholes[i]>=ST_SYSTEMS)return 0u;
     return 1u;
 }
 static uint16_t read16(const volatile uint8_t *buf,uint16_t off){

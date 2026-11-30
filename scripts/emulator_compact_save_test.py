@@ -26,11 +26,11 @@ def checked_record(raw, offset):
     assert crc_hqx(header[4:12]+raw[offset+14:offset+14+size],0xffff)==int.from_bytes(header[12:14],"little")
     return size+14
 
-def check_semantic_recovery(rom, planner, directory):
-    local=directory/"semantic.gbc"
+def check_semantic_recovery(rom, planner, directory, fixture):
+    local=directory/(fixture[2:]+".gbc")
     shutil.copyfile(rom,local)
     ram=local.with_suffix(".gbc.ram")
-    initial=subprocess.check_output([planner.resolve(),"--semantic-recovery"])
+    initial=subprocess.check_output([planner.resolve(),fixture])
     stride=checked_record(initial,0)
     assert checked_record(initial,stride)==stride
     ram.write_bytes(initial)
@@ -72,7 +72,7 @@ def check_semantic_recovery(rom, planner, directory):
         assert "Credits: 4321" in screen_lines(p),screen_lines(p)
     finally:
         p.stop(save=False)
-    print("PASS: ROM semantic fallback preserves backup, repaired commit and cold resume")
+    print(f"PASS: ROM {fixture[2:]} preserves backup, repaired commit and cold resume")
 
 
 def main(rom, planner):
@@ -105,7 +105,8 @@ def main(rom, planner):
         open_hub_option(p,"MARKET")
         assert int(screen_lines(p)[4].split()[-1])==511,screen_lines(p)
         p.stop(save=False)
-        check_semantic_recovery(rom,planner,Path(tmp))
+        for fixture in ("--semantic-recovery", "--semantic-market-recovery", "--semantic-wormhole-recovery"):
+            check_semantic_recovery(rom,planner,Path(tmp),fixture)
     # Reserve the two cartridge metadata bytes in bank zero for every
     # player's layout, even though only bank zero actually uses them.
     # Each new CRC-covered payload byte needs space in BOTH records.
