@@ -511,7 +511,7 @@ static int port(void){
         }
         if(event==ST_EVENT_COMPACTOR && st_shiptypes[g.ship_type].gadget_slots){
             unsigned n=st_shiptypes[g.ship_type].gadget_slots;
-            if(g.gadget[n-1u]>=0 && g.gadget[0]>=0 && g.gadget[0]<ST_GADGET_FUEL_COMPACTOR)
+            if(g.gadget[n-1u]>=0 && g.gadget[0]>=0 && g.gadget[0]<(int)ST_GADGET_FUEL_COMPACTOR)
                 run(SELL_EQUIP,ST_EQUIP_GADGET,0,0);
         }
         if(event==ST_EVENT_JAREK_PICKUP && st_mercenary_count(&g) &&
