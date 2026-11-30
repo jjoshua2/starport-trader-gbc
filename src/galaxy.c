@@ -217,16 +217,34 @@ uint8_t st_is_wormhole_route(const STGalaxy *g, uint8_t from, uint8_t to) ST_GAL
     }
     return 0;
 }
-uint8_t st_reachable_count(const STGalaxy *g, uint8_t index, uint8_t tank){
-    uint8_t i,count=0;
+/* Cheap axis prefilter; keep unsigned differences exact on the 8-bit CPU. */
+static inline uint8_t coord_delta(uint8_t a,uint8_t b){
+    return a>=b ? (uint8_t)(a-b) : (uint8_t)(b-a);
+}
+static uint8_t reachable_count_limit(const STGalaxy *g,uint8_t index,uint8_t tank,uint8_t limit){
+    uint8_t i,count=0,dest=ST_SYSTEMS;
+    const STSystem *a,*b=g->systems;
+    uint16_t next=(uint16_t)tank+1u,limit_sq=(uint16_t)(next*next);
     if(index>=ST_SYSTEMS)return 0;
-    for(i=0;i<ST_SYSTEMS;i++){
+    a=&g->systems[index];
+    for(i=0;i<ST_WORMHOLES;i++){
+        if(g->wormholes[i]==index){
+            dest=g->wormholes[i+1u==ST_WORMHOLES?0u:i+1u];
+            break;
+        }
+    }
+    for(i=0;i<ST_SYSTEMS;i++,b++){
         if(i==index)continue;
-        if(st_is_wormhole_route(g,index,i) ||
-           st_within_travel_range(&g->systems[index],&g->systems[i],tank))
-           ++count;
+        if(i==dest || tank==UINT8_MAX ||
+           (coord_delta(a->x,b->x)<=tank && coord_delta(a->y,b->y)<=tank &&
+            st_squared_distance(a,b)<limit_sq)){
+            if(++count>=limit)break;
+        }
     }
     return count;
+}
+uint8_t st_reachable_count(const STGalaxy *g,uint8_t index,uint8_t tank){
+    return reachable_count_limit(g,index,tank,ST_SYSTEMS);
 }
 uint8_t st_find_start(STGalaxy *g){
     uint8_t i,chosen=ST_SYSTEMS;
@@ -235,7 +253,7 @@ uint8_t st_find_start(STGalaxy *g){
         const STWorldMarket *w=&g->systems[i].market;
         if(w->tech<1 || w->tech>=6)continue;
         /* Exact original starting ship range is Gnat fuel tank size 14. */
-        if(st_reachable_count(g,i,ST_GNAT_FUEL_TANK)<3)continue;
+        if(reachable_count_limit(g,i,ST_GNAT_FUEL_TANK,3u)<3)continue;
         ++possibilities;
         if(st_random(g,possibilities)==0)chosen=i;
     }
@@ -245,12 +263,34 @@ uint8_t st_find_start(STGalaxy *g){
         uint8_t candidate=(uint8_t)st_random(g,ST_SYSTEMS);
         chosen=candidate;
         for(i=0;i<ST_SYSTEMS;i++){
-            if(st_reachable_count(g,candidate,ST_GNAT_FUEL_TANK)>=3)return candidate;
+            if(reachable_count_limit(g,candidate,ST_GNAT_FUEL_TANK,3u)>=3)return candidate;
             candidate=(uint8_t)((candidate+1u)%ST_SYSTEMS);
         }
     }
     return chosen;
 }
+/* For integer dx, these are the maximum dy satisfying the original
+ * squared-distance comparisons. Far-away worlds cost only an X check.
+ * Tables replace two software multiplications per attempted pair. */
+#if ST_CLOSE_DIST != 13 || ST_MIN_DIST != 6
+#error Regenerate exact placement radius tables when changing distances
+#endif
+static const uint8_t close_y[ST_CLOSE_DIST]={12,12,12,12,12,11,11,10,10,9,8,6,4};
+static const uint8_t reject_y[ST_MIN_DIST+2]={7,6,6,6,5,4,3,0};
+#ifndef __SDCC
+/* Exhaustive reference verification of the tables, excluded from the ROM. */
+uint8_t st_test_placement_limits(void){
+    uint16_t dx,dy;
+    for(dx=0;dx<ST_GALAXY_WIDTH;dx++){
+        for(dy=0;dy<ST_GALAXY_HEIGHT;dy++){
+            uint16_t sq=(uint16_t)(dx*dx+dy*dy);
+            if((dx<ST_CLOSE_DIST && dy<=close_y[dx])!=(sq<ST_CLOSE_DIST*ST_CLOSE_DIST))return 0;
+            if((dx<=ST_MIN_DIST+1 && dy<=reject_y[dx])!=(sq<=(ST_MIN_DIST+1)*(ST_MIN_DIST+1)))return 0;
+        }
+    }
+    return 1;
+}
+#endif
 uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
     uint8_t index=0,i,j;
     uint32_t tries=0;
@@ -273,10 +313,15 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
         }else{
             w->x=(uint8_t)(1+st_random(g,ST_GALAXY_WIDTH-2));
             w->y=(uint8_t)(1+st_random(g,ST_GALAXY_HEIGHT-2));
-            for(j=0;j<index;j++){
-                uint16_t sq=st_squared_distance(&g->systems[j],w);
-                if(sq<=(ST_MIN_DIST+1)*(ST_MIN_DIST+1)){reject=1;break;}
-                if(sq<ST_CLOSE_DIST*ST_CLOSE_DIST)close=1;
+            {
+                const STSystem *previous=g->systems;
+                for(j=0;j<index;j++,previous++){
+                    uint8_t dx=coord_delta(previous->x,w->x),dy;
+                    if(dx>=ST_CLOSE_DIST)continue;
+                    dy=coord_delta(previous->y,w->y);
+                    if(dx<=ST_MIN_DIST+1 && dy<=reject_y[dx]){reject=1;break;}
+                    if(dy<=close_y[dx])close=1;
+                }
             }
             if(reject || !close)continue;
         }

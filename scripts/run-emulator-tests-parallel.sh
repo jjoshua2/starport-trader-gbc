@@ -15,6 +15,7 @@ mkdir -p build/emu-logs
 rm -f build/emu-logs/*.failed
 printf '%s\n' \
   "smoke:$PYTHON scripts/emulator_smoke.py $ROM" \
+  "latency:$PYTHON scripts/emulator_latency_test.py $ROM" \
   "defeat:$PYTHON scripts/emulator_defeat_test.py $ROM" \
   "identity:$PYTHON scripts/emulator_identity_test.py $ROM" \
   "preview-career:$PYTHON scripts/emulator_preview_career_test.py $ROM $PLANNER" \
