@@ -354,6 +354,7 @@ static void draw(void){
         gotoxy(0,7);if(dumping==2u)printf("Risk: police record");
         else printf("Available: %u",(unsigned)(dumping==3u?game.encounter.session.opponent.cargo[selected]:game.galaxy.systems[game.current].stock[selected]));
         gotoxy(0,8);printf("Free bays: %u",(unsigned)(st_game_cargo_bays(&game)-st_game_hold(&game)));
+        if(!dumping && !tab_sell && game.leave_empty){gotoxy(0,9);printf("Leave empty: %u",(unsigned)game.leave_empty);}
         draw_trade_values(maxq,0u);
         gotoxy(0,14);printf("UP/DN +/-1");
         gotoxy(0,15);printf("LEFT/RIGHT +/-5");
@@ -458,14 +459,17 @@ static void loading_speed(uint8_t fast){
 }
 static void start_new(void){
     uint16_t preferences=ST_PREF_DEFAULT;
+    uint8_t leave_empty=0u;
     st_cinematic_clear();
     cls();
     gotoxy(0,5);printf("Creating galaxy...");
     loading_speed(1u);
-    if(saved_game_status && st_sram_load(&game))preferences=game.preferences;
+    if(saved_game_status && st_sram_load(&game)){
+        preferences=game.preferences;leave_empty=game.leave_empty;
+    }
     if(st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
           setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
-        game.preferences=preferences;resume_failed=0u;
+        game.preferences=preferences;game.leave_empty=leave_empty;resume_failed=0u;
         (void)st_career_copy_name(game.commander_name,setup_name);
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
         gear_category=gear_item=sell_category=gear_slot=0u;
@@ -737,9 +741,13 @@ static void press(uint8_t key){
         }
     }else if(page==PAGE_FLIGHT_OPTIONS){
         if(key & J_B)page=PAGE_PORT_REPORT;
-        else if(key & J_UP)flight_option=flight_option?flight_option-1u:ST_PREF_COUNT-1u;
-        else if(key & J_DOWN)flight_option=(uint8_t)((flight_option+1u)%ST_PREF_COUNT);
-        else if(key & J_A){game.preferences^=(uint16_t)(1u<<flight_option);st_sram_save(&game);}
+        else if(key & J_UP)flight_option=flight_option?flight_option-1u:ST_PREF_COUNT;
+        else if(key & J_DOWN)flight_option=(uint8_t)((flight_option+1u)%(ST_PREF_COUNT+1u));
+        else if(flight_option==ST_PREF_COUNT){
+            if((key & J_LEFT) && game.leave_empty){--game.leave_empty;st_sram_save(&game);}
+            else if((key & J_RIGHT) && game.leave_empty<ST_LEAVE_EMPTY_MAX){++game.leave_empty;st_sram_save(&game);}
+            else if(key & J_A){game.leave_empty=0u;st_sram_save(&game);}
+        }else if(key & J_A){game.preferences^=(uint16_t)(1u<<flight_option);st_sram_save(&game);}
     }else if(page==PAGE_ROSTER){
         if(roster_confirm){
             if(key & J_B)roster_confirm=0u;

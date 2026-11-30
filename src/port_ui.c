@@ -90,6 +90,9 @@ void st_draw_flight_options(const STGame *game,uint8_t selected) __banked {
         gotoxy(0,(uint8_t)(4u+i));printf("%c%s",selected==i?'>':' ',labels[i]);
         gotoxy(17,(uint8_t)(4u+i));printf("%s",(game->preferences&(1u<<i))?"ON":"OFF");
     }
-    gotoxy(0,15);printf(selected==ST_PREF_COUNT-1u?"Repeat chosen action":"Only safe contacts");
-    gotoxy(0,17);printf("A TOGGLE  B BACK");
+    gotoxy(0,15);printf("%cLeave bays empty",selected==ST_PREF_COUNT?'>':' ');
+    gotoxy(17,15);printf("%u",(unsigned)game->leave_empty);
+    if(selected==ST_PREF_COUNT){gotoxy(0,16);printf("L/R CHANGE  A RESET");}
+    else {gotoxy(0,16);printf("A TOGGLE");}
+    gotoxy(0,17);printf("B BACK");
 }
