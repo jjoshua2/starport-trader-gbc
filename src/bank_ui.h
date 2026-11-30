@@ -11,4 +11,5 @@ void st_bank_edit_key(STBankAmount *edit,uint8_t key) ST_GAME_BANKED;
 uint8_t st_bank_edit_commit(STGame *g,const STBankAmount *edit) ST_GAME_BANKED;
 void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED;
 void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKED;
+void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED;
 #endif

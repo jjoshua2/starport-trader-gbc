@@ -11,6 +11,51 @@ BANK=8192
 CAREERS=4
 NAMES=("COMMANDER","BOMMANDER","AOMMANDER","DOMMANDER")
 SETTLE=1100
+# Distinct per-player presets, including one custom safety/opt-in profile.
+COMBAT_PROFILES=(
+    ("Balanced","Medium",35,"ON","ON","OFF"),
+    ("Aggressive","Fast",15,"OFF","OFF","OFF"),
+    ("Cautious","Slow",50,"ON","ON","OFF"),
+    ("Custom","Medium",25,"OFF","ON","ON"),
+)
+
+def open_combat_options(p):
+    press(p,"select")
+    press(p,"up")
+    press(p,"select")
+    assert "COMBAT OPTIONS" in screen_lines(p),screen_lines(p)
+
+def assert_combat_options(p, profile):
+    preset,speed,hull,shield,heavy,auto=profile
+    rows=screen_lines(p)
+    assert [x.lstrip(">") for x in rows[4:10]]==[
+        f"Preset: {preset}",f"Speed: {speed}",f"Hull stop: {hull}%",
+        f"Shield down: {shield}",f"Heavy hit: {heavy}",f"Auto combat: {auto}"
+    ],rows
+
+def leave_combat_options(p):
+    for _ in range(3):
+        press(p,"b")
+    assert screen_lines(p)[0]=="STARPORT TRADER",screen_lines(p)
+
+def configure_combat(p, slot):
+    open_combat_options(p)
+    assert_combat_options(p,COMBAT_PROFILES[0])
+    if slot==1:
+        press(p,"right")
+    elif slot==2:
+        press(p,"left")
+    elif slot==3:
+        press(p,"down");press(p,"down");press(p,"left") # 35 -> 25
+        press(p,"down");press(p,"a") # shield pause off
+        press(p,"down");press(p,"down");press(p,"a") # opt in
+    assert_combat_options(p,COMBAT_PROFILES[slot])
+    leave_combat_options(p)
+
+def verify_combat(p,slot):
+    open_combat_options(p)
+    assert_combat_options(p,COMBAT_PROFILES[slot])
+    leave_combat_options(p)
 
 def select_slot(p, current, target):
     press(p,"up",settle=SETTLE)
@@ -71,6 +116,7 @@ def main(build_rom):
             assert NAMES[slot] in screen_lines(p),screen_lines(p)
             press(p,"a",settle=6000)
             verify_credits(p,1000)
+            configure_combat(p,slot)
             open_hub_option(p,"MARKET")
             rows=screen_lines(p)
             assert rows[2].startswith("BUY") and rows[14]=="Water",rows
@@ -98,7 +144,7 @@ def main(build_rom):
             assert raw[base:base+4]==b"STG1"
         p=boot(rom)
         assert "UP:SLOTS 4 R:HELP" in screen_lines(p),screen_lines(p)
-        press(p,"a",settle=SETTLE);verify_credits(p,balances[3]);save_to_title(p)
+        press(p,"a",settle=SETTLE);verify_credits(p,balances[3]);verify_combat(p,3);save_to_title(p)
         select_slot(p,3,0)
         press(p,"up",settle=SETTLE)
         rows=screen_lines(p)
@@ -114,6 +160,7 @@ def main(build_rom):
             if slot:select_slot(p,slot-1,slot)
             press(p,"a",settle=SETTLE)
             verify_credits(p,balances[slot])
+            verify_combat(p,slot)
             save_to_title(p)
         p.stop()
         # Corrupt the newest record in the fourth bank. Both copies hold
@@ -129,6 +176,7 @@ def main(build_rom):
         p=boot(rom)
         assert "UP:SLOTS 4 R:HELP" in screen_lines(p),screen_lines(p)
         press(p,"a",settle=SETTLE);verify_credits(p,balances[3])
+        verify_combat(p,3)
         save_to_title(p)
         p.stop()
         repaired=ram.read_bytes()
@@ -143,6 +191,7 @@ def main(build_rom):
         save_to_title(p)
         press(p,"start",settle=SETTLE)
         press(p,"a",settle=6000);verify_credits(p,1000)
+        verify_combat(p,1)
         open_hub_option(p,"CAREER")
         replacement_name=screen_lines(p)[4]
         assert replacement_name not in ("COMMANDER","BOMMANDER")
@@ -161,6 +210,7 @@ def main(build_rom):
         for slot,credits in enumerate((1000,1000,2000,balances[3])):
             if slot:select_slot(p,slot-1,slot)
             press(p,"a",settle=SETTLE);verify_credits(p,credits)
+            verify_combat(p,slot)
             save_to_title(p)
         for current,slot in ((3,0),(0,3)):
             select_slot(p,current,slot)
@@ -203,7 +253,7 @@ def main(build_rom):
         assert "career in slot 2?" in screen_lines(p),screen_lines(p)
         press(p,"b",settle=SETTLE);p.stop()
         assert ram.read_bytes()==bytes(raw),"Unreadable save was modified without confirmation"
-    print("PASS: four independent MBC5 careers, remembered selection, cold boot, rollback, isolated replacement, unreadable save and shared rankings")
+    print("PASS: four independent MBC5 careers, remembered selection, per-career combat options, cold boot, rollback, isolated replacement, unreadable save and shared rankings")
 
 if __name__=="__main__":
     main(Path(sys.argv[1]))
