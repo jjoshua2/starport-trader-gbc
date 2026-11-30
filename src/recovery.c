@@ -49,10 +49,13 @@ uint8_t st_recovery_toggle_insurance(STGame *game) ST_GAME_BANKED {
 }
 
 uint8_t st_recovery_on_loss(STGame *game) ST_GAME_BANKED {
-    uint8_t i;
+    uint8_t i,refresh_market;
     int32_t payout;
     uint32_t shortage;
     if(!game->services.escape_pod || game->hull || game->game_over)return 0u;
+    refresh_market=(uint8_t)(game->current==ST_EVENT_GEMULON &&
+        game->campaign_extra.invasion>=1u && game->campaign_extra.invasion<ST_INVASION_FAILED &&
+        (game->galaxy.systems[game->current].market.tech || game->galaxy.systems[game->current].market.politics));
     /* Encounter.c EscapeWithPod: lose the old hull, receive its insurance
      * valuation without cargo, pay 500 for a new Flea, and lose three days. */
     st_scarab_ship_replaced(game);
@@ -89,5 +92,10 @@ uint8_t st_recovery_on_loss(STGame *game) ST_GAME_BANKED {
     game->mercenaries.aboard[0]=game->mercenaries.aboard[1]=0u;
     st_campaign_lost_cargo(game);
     st_crew_refresh(game);
+    /* Rescue's three days can finish the invasion after quotes were set
+     * for arrival. Reprice only the locally changed market, after crew
+     * and police-record adjustments; do not reroll unaffected ports. */
+    if(refresh_market && game->campaign_extra.invasion==ST_INVASION_FAILED)
+        st_game_quotes(game);
     return 1u;
 }
