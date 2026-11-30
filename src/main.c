@@ -20,6 +20,7 @@
 #include "audio.h"
 #include "cinematic.h"
 #include "hangar.h"
+#include "shipyard_ui.h"
 #include "sram_gb.h"
 #include "galaxy_render.h"
 #include "trade_render.h"
@@ -62,6 +63,7 @@ static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
 static uint8_t ship_menu=0,chosen_ship=2,gear_category=0,gear_item=0,gear_slot=0,ship_feedback=255;
+static uint8_t ship_keep;
 static uint8_t sell_category;
 static uint8_t crew_role;
 static const char *const skill_names[4]={"PILOT","FIGHTER","TRADER","ENGINEER"};
@@ -384,33 +386,7 @@ static void draw(void){
         feedback_line(ship_feedback);
         gotoxy(0,17);printf("%s",st_crew_has_role(&game,crew_role) ? "A DISMISS  B BACK" : "B BACK");
     }else if(page==PAGE_SHIP_LIST || page==PAGE_SHIP_CONFIRM){
-        const STShipType *ship=&st_shiptypes[chosen_ship];
-        int32_t delta=st_game_ship_delta(&game,chosen_ship);
-        gotoxy(0,3);printf("SHIP %u / 10",(unsigned)(chosen_ship+1u));
-        gotoxy(0,4);printf("%s",ship->name);
-        gotoxy(0,6);printf("Cargo %u",(unsigned)ship->cargo_bays);
-        gotoxy(0,7);printf("Fuel %u",(unsigned)ship->fuel_tanks);
-        gotoxy(0,8);printf("Hull %u",(unsigned)ship->hull_strength);
-        gotoxy(0,9);printf("Cr/fuel %u",(unsigned)ship->fuel_cost);
-        gotoxy(0,10);printf("W:%u S:%u G:%u",(unsigned)ship->weapon_slots,
-          (unsigned)ship->shield_slots,(unsigned)ship->gadget_slots);
-        gotoxy(0,11);
-        if(chosen_ship==game.ship_type)printf("CURRENT SHIP");
-        else if(game.galaxy.systems[game.current].market.tech<ship->min_tech)
-             printf("NOT SOLD HERE");
-        else if(st_reactor_active(&game))printf("REACTOR ABOARD");
-        else if(st_crew_occupied_berths(&game)>st_crew_capacity(chosen_ship))printf("TOO FEW CREW BERTHS");
-        else if(!st_game_ship_gear_fits(&game,chosen_ship))printf("RARE GEAR WONT FIT");
-        else if(delta<0){printf("Refund: ");print_credits((uint32_t)(-delta));}
-        else {printf("Cost: ");print_credits((uint32_t)delta);}
-        gotoxy(0,12);printf("Needs tech %u",(unsigned)ship->min_tech);
-        gotoxy(0,13);printf("Crew berths: %u",(unsigned)st_crew_capacity(chosen_ship));
-        gotoxy(0,14);printf("Cr: ");print_credits(game.credits);
-        gotoxy(0,16);
-        if(page==PAGE_SHIP_CONFIRM)printf("A: CONFIRM TRADE");
-        else printf("UP/DN: NEXT SHIP");
-        gotoxy(0,17);printf("A: OK   B: BACK");
-        st_draw_ship_portrait(chosen_ship);
+        st_draw_ship_offer(&game,chosen_ship,page==PAGE_SHIP_CONFIRM,ship_keep);
     }else if(page==PAGE_GEAR_LIST || page==PAGE_GEAR_CONFIRM){
         uint8_t installed=gear_already_installed();
         uint8_t status=st_game_equipment_buy_status(&game,gear_category,gear_item);
@@ -925,11 +901,16 @@ static void press(uint8_t key){
         if(key & J_UP)chosen_ship=chosen_ship?chosen_ship-1u:ST_BUYABLE_SHIPS-1u;
         if(key & J_DOWN)chosen_ship=(uint8_t)((chosen_ship+1u)%ST_BUYABLE_SHIPS);
         if(key & J_B)page=PAGE_SHIP;
-        else if(key & J_A && chosen_ship!=game.ship_type)page=PAGE_SHIP_CONFIRM;
+        else if(key & J_A && chosen_ship!=game.ship_type){
+            ship_keep=st_game_ship_transfer_mask(&game,chosen_ship);page=PAGE_SHIP_CONFIRM;
+        }
     }else if(page==PAGE_SHIP_CONFIRM){
         if(key & J_B)page=PAGE_SHIP_LIST;
-        else if(key & J_A){
-            ship_feedback=st_game_purchase_ship(&game,chosen_ship);
+        else if(key & (J_LEFT|J_RIGHT)){
+            uint8_t available=st_game_ship_transfer_mask(&game,chosen_ship);
+            do{ship_keep=(uint8_t)((ship_keep+(key & J_RIGHT ? 1u : 7u))&7u);}while(ship_keep&~available);
+        }else if(key & J_A){
+            ship_feedback=st_game_purchase_ship_selected(&game,chosen_ship,ship_keep);
             if(ship_feedback==ST_TRADE_OK){
                 st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
                 /* Map entry revalidates the remembered destination. */
