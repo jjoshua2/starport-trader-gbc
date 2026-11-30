@@ -430,6 +430,15 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=20u;
         game.galaxy.systems[game.current].stock[ST_GOOD_FURS]=0u;
         game.galaxy.systems[game.current].stock[ST_GOOD_ORE]=5u;
+    } else if (!strcmp(type, "--average-resource")) {
+        /* All target systems have already been visited in this UI fixture.
+         * Exercise the longest label with the real 20-column font. */
+        uint8_t world;
+        for(world=0u;world<ST_SYSTEMS;world++){
+            st_game_mark_visited(&game,world);
+            game.galaxy.systems[world].market.resource=4u;
+        }
+        st_game_quotes(&game);
     } else if (!strcmp(type, "--market-unquoted-good")) {
         /* Arrive at a low-tech port carrying one quoted and one unquoted good. */
         game.galaxy.systems[game.current].market.tech = st_goods[ST_GOOD_ROBOTS].tech_usage - 1u;

@@ -13,6 +13,7 @@
 #include "map_projection.h"
 #include "experiment.h"
 #include "trade_screen.h"
+#include "port_ui.h"
 #define TILE_STAR_FAR 208u
 #define TILE_STAR_REACHABLE 209u
 #define TILE_STAR_TARGET 210u
@@ -275,7 +276,9 @@ void st_draw_average_prices(const STGame *g,uint8_t target,uint8_t difference) S
     uint16_t price;
     int32_t value;
     gotoxy(0,2);printf("AVG: %s",st_system_names[target]);
-    gotoxy(0,3);printf(st_game_visited(g,target)?"Known resources":"Resources unknown");
+    if(st_game_visited(g,target))
+        st_draw_resource_line(3u,g->galaxy.systems[target].market.resource);
+    else {gotoxy(0,3);printf("Resources unknown");}
     gotoxy(0,4);printf(difference?"Vs local buy (est.)":"Average price (est.)");
     for(good=0u;good<ST_GOODS;good++){
         price=st_game_average_price(g,target,good);
