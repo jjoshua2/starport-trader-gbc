@@ -30,9 +30,13 @@ static uint8_t used(const STGame *g,uint8_t w){
     return 0u;
 }
 static uint8_t roll_place(uint32_t *rng){
+#if defined(ST_SUB2_REFERENCE) || defined(ST_RNG_LEGACY) || defined(ST_GENERATION_REFERENCE)
     uint32_t x=*rng;
     x^=x<<13;x^=x>>17;x^=x<<5;*rng=x;
     return (uint8_t)(1u+x%(ST_SYSTEMS-1u));
+#else
+    return (uint8_t)(1u+st_seed_roll(rng,ST_SYSTEMS-1u));
+#endif
 }
 void st_cargo_quests_init(STGame *g) ST_GAME_BANKED {
     uint32_t seed=0xc2b2ae35UL;

@@ -46,3 +46,9 @@ reservoir fallback. The eligible set is unchanged; individual RNG outcomes
 can differ. Temporary coordinate caches contain only the current world
 coordinates and are discarded after generation. The diagnostic
 `make test-startup-kernel-latency` keeps the old sampling/lookup paths.
+
+Independent quest and crew placement streams may use the same byte-oriented
+RNG as the main stream without consuming its state. Initial stock drift can be
+sampled as one of 100 equally probable ordered pairs instead of two separate
+ten-way draws; live-world restocks retain their established draw sequence. Both changes preserve the intended probabilities, not the old
+seed outcomes. `make test-sub2-latency` retains the previous draw paths for A/B.

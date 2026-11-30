@@ -170,6 +170,23 @@ int main(void) {
     uint32_t checks=0;
     assert(st_test_placement_limits());
     assert(st_test_market_pairs());
+    assert(st_test_stock_drift_pairs());
+#ifndef ST_RNG_LEGACY
+    /* Independent stream has the same bounded transitions as st_random,
+     * including zero seed, without modifying the main stream. */
+    {
+        uint32_t local_seed=0u;
+        unsigned bound,n;
+        g.rng_state=0u;
+        for(bound=1u;bound<=255u;bound++){
+            for(n=0u;n<32u;n++){
+                uint16_t expected=st_random(&g,(uint16_t)bound);
+                assert(st_seed_roll(&local_seed,(uint8_t)bound)==expected);
+                assert(local_seed==g.rng_state);
+            }
+        }
+    }
+#endif
     test_quest_distance_filter();
     test_quest_hash();
 #ifndef ST_RNG_LEGACY

@@ -36,10 +36,14 @@ static uint8_t occupied(const STGame *g,uint8_t world){
     return 0u;
 }
 static uint8_t placement_roll(uint32_t *rng){
+#if defined(ST_SUB2_REFERENCE) || defined(ST_RNG_LEGACY) || defined(ST_GENERATION_REFERENCE)
     uint32_t x=*rng;
     x^=x<<13; x^=x>>17; x^=x<<5;
     *rng=x;
     return (uint8_t)(1u+x%(ST_SYSTEMS-1u));
+#else
+    return (uint8_t)(1u+st_seed_roll(rng,ST_SYSTEMS-1u));
+#endif
 }
 static uint8_t place(const STGame *g,uint32_t *rng,uint8_t high_tech){
     uint8_t world;
