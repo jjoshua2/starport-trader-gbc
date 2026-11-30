@@ -36,7 +36,7 @@
 - Scripted quest and littering headlines persist in the current edition across saves and successful quest acceptance; successful travel clears the history. Restored all 68 original government-specific canned headlines and 51 mastheads from Palm text resources, including the original fallback RNG loop. All 68 government headlines and 51 mastheads are restored. The deterministic RNG substitutes for Palm's device RNG; same-seed identity is not required.
 
 ## Release acceptance
-The original campaign and all endings are implemented. Optional preferences, status/UI acceptance, remaining mechanical audit and the physical ModRetro Chromatic flash-cartridge check are tracked on issue #1. The deterministic implementation uses seeded xorshift32. [Hardware verification checklist](CHROMATIC_TEST.md).
+The original campaign and all endings are implemented. Optional preferences, status/UI acceptance, remaining mechanical audit and the physical ModRetro Chromatic flash-cartridge check are tracked on issue #1. The deterministic implementation uses a four-byte, byte-oriented xorshift transition with additive output mixing and masked rejection sampling; the saved state and world snapshot sizes are unchanged. This intentionally changes the pre-v1 random sequence. Run `make test-rng-latency` to compare against the former xorshift32 at the same CGB clock speed; actual speed and full emulator acceptance must be verified. [Hardware verification checklist](CHROMATIC_TEST.md).
 
 Full-game completion remains tracked by issue #1.
 

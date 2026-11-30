@@ -28,7 +28,7 @@ def quantity(p):
 
 
 def bank(p):
-    return bytes(p.memory[0, 0xA000:0xC000])
+    return bytes(p.memory[0, address] for address in range(0xA000, 0xC000))
 
 
 def check(p):

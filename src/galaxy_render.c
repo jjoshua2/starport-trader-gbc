@@ -8,6 +8,7 @@
 #include <gb/gb.h>
 #include <gbdk/console.h>
 #include <stdio.h>
+#include <string.h>
 #include "galaxy_render.h"
 #include "map_projection.h"
 #include "experiment.h"
@@ -62,11 +63,17 @@ static const uint8_t gauge_tiles[5u*16u]={
     0,0, 0,0, 0x7e,0, 0x7c,0x7c, 0,0x7c, 0x7e,0, 0,0, 0,0,
     0,0, 0,0, 0x7e,0, 0x7e,0x7e, 0,0x7e, 0x7e,0, 0,0, 0,0
 };
-static void mark(const STSystem *system,uint8_t tile){
-    set_bkg_tile_xy(st_map_column(system),st_map_row(system),tile);
+/* Build the nine chart rows in temporary stack space, then perform one
+ * tile-map transfer. The draw order is unchanged (distant, route,
+ * reachable, home, target) even where several worlds overlap. */
+static void chart_mark(uint8_t *chart,uint8_t x,uint8_t y,uint8_t tile){
+    chart[(uint8_t)((y-ST_MAP_Y0)*ST_MAP_COLUMNS+x-ST_MAP_X0)]=tile;
+}
+static void mark(uint8_t *chart,const STSystem *system,uint8_t tile){
+    chart_mark(chart,st_map_column(system),st_map_row(system),tile);
 }
 
-static void draw_route(const STSystem *from,const STSystem *to){
+static void draw_route(uint8_t *chart,const STSystem *from,const STSystem *to){
     int8_t x=(int8_t)st_map_column(from),y=(int8_t)st_map_row(from);
     int8_t finish_x=(int8_t)st_map_column(to),finish_y=(int8_t)st_map_row(to);
     int8_t dx=(int8_t)(finish_x-x),dy=(int8_t)(finish_y-y);
@@ -85,14 +92,15 @@ static void draw_route(const STSystem *from,const STSystem *to){
         if(x==finish_x && y==finish_y)break;
         if(horizontal && vertical)tile=step_x==step_y ? TILE_ROUTE_DOWN : TILE_ROUTE_UP;
         else tile=horizontal ? TILE_ROUTE_HORIZONTAL : TILE_ROUTE_VERTICAL;
-        set_bkg_tile_xy((uint8_t)x,(uint8_t)y,tile);
+        chart_mark(chart,(uint8_t)x,(uint8_t)y,tile);
     }
 }
 
 void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_RENDER_BANKED {
     const STSystem *home=&g->galaxy.systems[g->current];
-    uint8_t i,routes=0;
+    uint8_t i,routes=0,chart[ST_MAP_ROWS*ST_MAP_COLUMNS];
     uint8_t valid=jump ? selected<ST_SYSTEMS && selected!=g->current : st_map_is_reachable(g,selected);
+    memset(chart,0,sizeof(chart));
     set_bkg_data(TILE_STAR_FAR,4u,map_tiles);
     set_bkg_data(TILE_ROUTE_HORIZONTAL,8u,chart_tiles);
     gotoxy(0,2);printf("GALAXY NAVIGATOR");
@@ -109,15 +117,15 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
      */
     for(i=0;i<ST_SYSTEMS;i++){
         if(i==g->current || (valid && i==selected))continue;
-        mark(&g->galaxy.systems[i],TILE_STAR_FAR);
+        mark(chart,&g->galaxy.systems[i],TILE_STAR_FAR);
     }
-    if(valid)draw_route(home,&g->galaxy.systems[selected]);
+    if(valid)draw_route(chart,home,&g->galaxy.systems[selected]);
     for(i=0;i<ST_SYSTEMS;i++){
         if(!st_map_is_reachable(g,i))continue;
         ++routes;
-        if(i!=selected)mark(&g->galaxy.systems[i],TILE_STAR_REACHABLE);
+        if(i!=selected)mark(chart,&g->galaxy.systems[i],TILE_STAR_REACHABLE);
     }
-    mark(home,TILE_STAR_HOME);
+    mark(chart,home,TILE_STAR_HOME);
     gotoxy(0,13);
     if(g->experiment_status==ST_EX_READY)printf(jump?"SEL: NORMAL WARP":"SEL: SINGULARITY");
     else printf("Routes:%u  F:%u/%u",(unsigned)routes,
@@ -127,7 +135,8 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
         uint8_t wormhole=st_is_wormhole_route(&g->galaxy,g->current,selected);
         uint8_t overlap=st_map_column(home)==st_map_column(dest) &&
                         st_map_row(home)==st_map_row(dest);
-        mark(dest,overlap ? TILE_STAR_BOTH : (wormhole ? TILE_STAR_WORMHOLE : TILE_STAR_TARGET));
+        mark(chart,dest,overlap ? TILE_STAR_BOTH : (wormhole ? TILE_STAR_WORMHOLE : TILE_STAR_TARGET));
+        set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
         gotoxy(0,14);printf("%s",st_system_names[selected]);
         gotoxy(0,15);
         if(jump)printf("Free single-use jump");
@@ -139,6 +148,7 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
         gotoxy(0,16);printf(jump?"A: JUMP  B: BACK":"A: WARP  B: BACK");
         gotoxy(0,17);printf("UP/DN: NEXT PLANET");
     }else{
+        set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
         gotoxy(0,14);printf("NO ROUTES IN RANGE");
         gotoxy(0,17);printf("B: BACK");
     }

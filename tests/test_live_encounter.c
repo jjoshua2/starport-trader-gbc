@@ -473,8 +473,12 @@ int main(void){
     {
         uint8_t i;
         uint32_t prior=g.credits;
-        for(i=0;i<150u && g.encounter.active;i++)
+        for(i=0;i<150u && g.encounter.active && g.encounter.session.phase==ST_ENC_ACTIVE;i++)
             (void)st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK);
+        /* A victory may leave a recoverable wreck. Dismiss the salvage
+         * screen explicitly rather than relying on an old RNG sequence. */
+        if(g.encounter.active && g.encounter.session.phase==ST_ENC_WON)
+            assert(st_game_encounter_action(&g,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_ADVANCED);
         assert(!g.encounter.active && !g.game_over);
         assert(g.credits>prior && g.reputation>0u && g.police_score>0);
     }

@@ -24,7 +24,7 @@ typedef struct {
 typedef struct {
     STSystem systems[ST_SYSTEMS];
     uint8_t wormholes[ST_WORMHOLES];
-    uint32_t rng_state;
+    uint32_t rng_state; /* serialized nonzero four-lane PRNG state */
 } STGalaxy;
 extern const char *const st_system_names[ST_SYSTEMS];
 #ifdef __SDCC
