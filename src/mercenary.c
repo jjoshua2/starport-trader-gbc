@@ -25,8 +25,7 @@ void st_mercenary_init(STGame *g) ST_GAME_BANKED {
     uint32_t seed=0x27d4eb2dUL;
     uint8_t i,j,home,a,b;
     memset(&g->mercenaries,0,sizeof(g->mercenaries));
-    for(i=0;i<ST_SYSTEMS;i++)
-        seed=(seed^g->galaxy.systems[i].x^((uint32_t)g->galaxy.systems[i].y<<8))*16777619UL;
+    seed=st_quest_coordinate_hash(&g->galaxy,seed,0u);
     if(!seed)seed=1u;
     for(i=0;i<ST_MERCENARIES;i++){
         do{

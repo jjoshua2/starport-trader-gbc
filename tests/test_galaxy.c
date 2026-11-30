@@ -95,11 +95,82 @@ static void test_byte_rng(void){
     puts("PASS: byte RNG vectors, maximal nonzero period, all 65535 bounds, frequency smoke tests, 256 galaxies");
 }
 #endif
+/* Independent old selection path: compare both chosen planet and RNG
+ * state, not just connectivity. */
+static uint8_t start_reference(STGalaxy *g){
+    uint8_t i,chosen=ST_SYSTEMS;
+    uint16_t possibilities=0u;
+    for(i=0u;i<ST_SYSTEMS;i++){
+        uint8_t tech=g->systems[i].market.tech;
+        if(tech<1u || tech>=6u || st_reachable_count(g,i,ST_GNAT_FUEL_TANK)<3u)continue;
+        if(st_random(g,++possibilities)==0u)chosen=i;
+    }
+    if(chosen==ST_SYSTEMS){
+        uint8_t candidate=(uint8_t)st_random(g,ST_SYSTEMS);
+        chosen=candidate;
+        for(i=0u;i<ST_SYSTEMS;i++){
+            if(st_reachable_count(g,candidate,ST_GNAT_FUEL_TANK)>=3u)return candidate;
+            candidate=(uint8_t)((candidate+1u)%ST_SYSTEMS);
+        }
+    }
+    return chosen;
+}
+/* Exhaustive reference over every squared uint16 distance and possible
+ * previous truncated best (including the initial no-candidate sentinel).
+ * Incremental floor computation is independent of the ROM binary search. */
+static void test_quest_distance_filter(void){
+    unsigned best;
+    for(best=70u;best<=188u;best++){
+        uint32_t squared;
+        unsigned distance=0u;
+        for(squared=0u;squared<=65535UL;squared++){
+            uint16_t upper=best==188u?0u:(uint16_t)(best*best);
+            uint16_t before=upper;
+            uint8_t expected;
+            while(distance<187u && (uint32_t)(distance+1u)*(distance+1u)<=squared)++distance;
+            expected=(uint8_t)(distance>=70u && distance<best);
+            assert(st_quest_distance_improves((uint16_t)squared,&upper)==expected);
+            assert(upper==(expected?(uint16_t)(distance*distance):before));
+        }
+    }
+    puts("PASS: exhaustive nearest-quest distance and tie parity");
+}
+/* Compare production hash against the original 32-bit fold for every
+ * start offset and diverse byte patterns, not only valid galaxies. */
+static uint32_t hash_reference(const STGalaxy *galaxy,uint32_t seed,uint8_t first){
+    unsigned i;
+    for(i=first;i<ST_SYSTEMS;i++)
+        seed=(seed^galaxy->systems[i].x^((uint32_t)galaxy->systems[i].y<<8))*16777619UL;
+    return seed;
+}
+static void test_quest_hash(void){
+    uint32_t n,state=0xdeadbeefUL;
+    unsigned i,start;
+    static const uint32_t seeds[]={0UL,1UL,0xffffffffUL,0x9e3779b9UL,0x85ebca6bUL,
+        0xc2b2ae35UL,0x27d4eb2dUL,0x3c6ef372UL,0x7f4a7c15UL};
+    for(n=0;n<64u;n++){
+        for(i=0;i<ST_SYSTEMS;i++){
+            state=state*1664525UL+1013904223UL;
+            g.systems[i].x=(uint8_t)(state>>24);
+            g.systems[i].y=(uint8_t)(state>>16);
+        }
+        for(start=0;start<=ST_SYSTEMS;start++){
+            for(i=0;i<sizeof(seeds)/sizeof(seeds[0]);i++)
+                assert(st_quest_coordinate_hash(&g,seeds[i],(uint8_t)start)==
+                    hash_reference(&g,seeds[i],(uint8_t)start));
+            assert(st_quest_coordinate_hash(&g,state,(uint8_t)start)==
+                   hash_reference(&g,state,(uint8_t)start));
+        }
+    }
+    puts("PASS: 77,440 exact coordinate hash reference comparisons");
+}
 int main(void) {
     uint32_t seed;
     uint8_t start,i,j,reachable;
     uint32_t checks=0;
     assert(st_test_placement_limits());
+    test_quest_distance_filter();
+    test_quest_hash();
 #ifndef ST_RNG_LEGACY
     test_byte_rng();
 #endif
@@ -149,6 +220,7 @@ int main(void) {
             for(k=i+1;k<ST_WORMHOLES;k++)assert(a!=g.wormholes[k]);
         }
         start=st_find_start(&g);
+        assert(start==start_reference(&g2) && g.rng_state==g2.rng_state);
         assert(start<ST_SYSTEMS);
         reachable=st_reachable_count(&g,start,ST_GNAT_FUEL_TANK);
         assert(reachable>=3);
@@ -159,7 +231,9 @@ int main(void) {
     assert(st_travel_distance(&g.systems[5],&g.systems[5])==0);
     /* A connected port outside the normal starting tech band is usable. */
     for(i=0;i<ST_SYSTEMS;i++)g.systems[i].market.tech=7u;
+    g2=g;
     start=st_find_start(&g);
+    assert(start==start_reference(&g2) && g.rng_state==g2.rng_state);
     assert(start<ST_SYSTEMS && st_reachable_count(&g,start,ST_GNAT_FUEL_TANK)>=3u);
     /* Synthetic isolated systems still give a valid deterministic start. */
     memset(&g,0,sizeof(g));
@@ -171,7 +245,7 @@ int main(void) {
     g2=g;
     start=st_find_start(&g);
     assert(start<ST_SYSTEMS && st_reachable_count(&g,start,ST_GNAT_FUEL_TANK)==0u);
-    assert(st_find_start(&g2)==start);
+    assert(start_reference(&g2)==start && g.rng_state==g2.rng_state);
     assert(!st_generate_galaxy(&g,1234UL,ST_DIFFICULTIES));
     printf("PASS: %lu galaxy world/start invariants, 24 seeds, 120 worlds, wormhole ring\n",(unsigned long)checks);
     return 0;

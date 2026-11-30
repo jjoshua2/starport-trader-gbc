@@ -29,12 +29,18 @@ typedef struct {
 extern const char *const st_system_names[ST_SYSTEMS];
 #ifdef __SDCC
 #define ST_GALAXY_HOME __nonbanked
+#define ST_GALAXY_HASH_BANKED __banked
 #else
 #define ST_GALAXY_HOME
+#define ST_GALAXY_HASH_BANKED
 #endif
+/* Independent quest seed stream; exact original coordinate fold. */
+uint32_t st_quest_coordinate_hash(const STGalaxy *galaxy,uint32_t seed,uint8_t first) ST_GALAXY_HASH_BANKED;
 uint16_t st_random(STGalaxy *galaxy, uint16_t max_exclusive) ST_GALAXY_HOME;
 uint16_t st_squared_distance(const STSystem *a, const STSystem *b) ST_GALAXY_HOME;
 uint8_t st_travel_distance(const STSystem *a, const STSystem *b);
+/* upper=0 initially; then square of the best truncated distance. */
+uint8_t st_quest_distance_improves(uint16_t squared,uint16_t *upper);
 uint8_t st_within_travel_range(const STSystem *a,const STSystem *b,uint8_t fuel);
 uint8_t st_generate_galaxy(STGalaxy *galaxy, uint32_t seed, uint8_t difficulty);
 uint8_t st_find_start(STGalaxy *galaxy);

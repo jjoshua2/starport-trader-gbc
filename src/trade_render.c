@@ -9,6 +9,7 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "trade_render.h"
+#include "trade_screen.h"
 
 #define TILE_COMMODITY 226u
 #define MARKET_FIRST_ROW 4u
@@ -72,6 +73,17 @@ void st_trade_render_clear(void) ST_TRADE_RENDER_BANKED {
     icons_active=ICONS_CLEAR;
 }
 
+/* Full render and arrow-only render always use the same footer policy. */
+static void market_footer(const STGame *g,uint8_t selected,uint8_t selling){
+    static const char *const labels[]={
+        "A: Quantity","No local quote","None aboard","Out of stock",
+        "Repay debt first","Cargo hold full","Cargo bays reserved","Not enough credits"
+    };
+    fill_bkg_rect(0,14,20,1,0u);
+    gotoxy(0,14);printf("%s",st_goods[selected].name);
+    fill_bkg_rect(0,16,20,1,0u);
+    gotoxy(0,16);printf("%s",labels[st_trade_screen_status(g,selected,selling)]);
+}
 void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED {
     const uint16_t *prices=selling ? g->sell_price : g->buy_price;
     const uint16_t *counts=selling ? g->cargo : g->galaxy.systems[g->current].stock;
@@ -98,20 +110,17 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
         set_bkg_attribute_xy(1,row,palette_for_good[i]);
     }
     icons_active=ICONS_MARKET;
+    market_footer(g,selected,selling);
 }
 
 /* Arrow-only input does not change quotes, stock, art or the market tab.
  * Keep all existing tiles and attributes; update just the cursor and footer.
  */
 void st_move_market_cursor(const STGame *g,uint8_t previous,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED {
-    uint16_t price=selling?g->sell_price[selected]:g->buy_price[selected];
     if(previous==selected)return;
     gotoxy(0,MARKET_FIRST_ROW+previous);putchar(' ');
     gotoxy(0,MARKET_FIRST_ROW+selected);putchar('>');
-    fill_bkg_rect(0,14,20,1,0u);
-    gotoxy(0,14);printf("%s",st_goods[selected].name);
-    fill_bkg_rect(0,16,20,1,0u);
-    gotoxy(0,16);printf("%s",price?"A: Quantity":"No local quote");
+    market_footer(g,selected,selling);
 }
 void st_draw_trade_icon(uint8_t commodity) ST_TRADE_RENDER_BANKED {
     uint8_t palette=palette_for_good[commodity];

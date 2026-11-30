@@ -12,7 +12,6 @@
 #include <stdio.h>
 #include <string.h>
 #include "game.h"
-#include "bank_rules.h"
 #include "recovery.h"
 #include "career.h"
 #include "career_ui.h"
@@ -328,12 +327,9 @@ static void draw(void){
         gotoxy(0,16);printf("A: OPEN B:TITLE");
         gotoxy(0,17);printf("START:SAVE SEL:INFO");
     }else if(page==PAGE_MARKET){
-        uint16_t price=tab_sell ? game.sell_price[good] : game.buy_price[good];
         gotoxy(0,2);printf("%s  Cr:",tab_sell?"SELL":"BUY");print_credits(game.credits);
         st_draw_market_prices(&game,good,tab_sell);
-        gotoxy(0,14);printf("%s",st_goods[good].name);
         gotoxy(0,15);printf("%s",tab_sell ? "L/R Tabs SEL: Dump" : "LEFT/RIGHT Buy/Sell");
-        gotoxy(0,16);printf("%s",!tab_sell && game.debt>ST_BANK_MAX_DEBT_FOR_TRAVEL ? "Repay debt first" : price ? "A: Quantity" : "No local quote");
         gotoxy(0,17);printf("B: Back");
     }else if(page==PAGE_TRADE){
         st_draw_trade_dialog(&game,dumping>=2u?enc_good:good,dumping,tab_sell,quantity,max_trade_quantity(),trade_price());
@@ -460,6 +456,7 @@ static void idle_autosave(uint8_t keys){
     }
     if(--pending_save==0u)save_active();
 }
+
 static void start_new(void){
     uint16_t preferences=ST_PREF_DEFAULT;
     uint8_t leave_empty=0u;
@@ -547,6 +544,23 @@ static void press(uint8_t key){
             old=good;
             good=key==J_UP?(good?good-1u:ST_GOODS-1u):(uint8_t)((good+1u)%ST_GOODS);
             st_move_market_cursor(&game,old,good,tab_sell);
+            return;
+        }
+        if(page==PAGE_SHIP){
+            old=ship_menu;
+            ship_menu=key==J_UP?(ship_menu?ship_menu-1u:ship_item_count()-1u):
+                (uint8_t)((ship_menu+1u)%ship_item_count());
+            move_cursor((uint8_t)(8u+old),(uint8_t)(8u+ship_menu));
+            if(ship_feedback!=255u){
+                ship_feedback=255u;fill_bkg_rect(0,15,20,1,0u);
+            }
+            return;
+        }
+        if(page==PAGE_FLIGHT_OPTIONS){
+            old=flight_option;
+            flight_option=key==J_UP?(flight_option?flight_option-1u:ST_PREF_COUNT):
+                (uint8_t)((flight_option+1u)%(ST_PREF_COUNT+1u));
+            st_move_flight_option(old,flight_option);
             return;
         }
         if(page==PAGE_SLOT_SELECT){
@@ -750,10 +764,16 @@ static void press(uint8_t key){
         else if(key & J_UP)flight_option=flight_option?flight_option-1u:ST_PREF_COUNT;
         else if(key & J_DOWN)flight_option=(uint8_t)((flight_option+1u)%(ST_PREF_COUNT+1u));
         else if(flight_option==ST_PREF_COUNT){
-            if((key & J_LEFT) && game.leave_empty){--game.leave_empty;mark_dirty();}
-            else if((key & J_RIGHT) && game.leave_empty<ST_LEAVE_EMPTY_MAX){++game.leave_empty;mark_dirty();}
-            else if((key & J_A) && game.leave_empty){game.leave_empty=0u;mark_dirty();}
-        }else if(key & J_A){game.preferences^=(uint16_t)(1u<<flight_option);mark_dirty();}
+            uint8_t previous=game.leave_empty;
+            if((key & J_LEFT) && game.leave_empty)--game.leave_empty;
+            else if((key & J_RIGHT) && game.leave_empty<ST_LEAVE_EMPTY_MAX)++game.leave_empty;
+            else if(key & J_A)game.leave_empty=0u;
+            if(game.leave_empty!=previous){mark_dirty();st_update_flight_option(&game,flight_option);}
+            return;
+        }else if(key & J_A){
+            game.preferences^=(uint16_t)(1u<<flight_option);mark_dirty();
+            st_update_flight_option(&game,flight_option);return;
+        }
     }else if(page==PAGE_ROSTER){
         if(roster_confirm){
             if(key & J_B)roster_confirm=0u;
@@ -820,7 +840,7 @@ static void press(uint8_t key){
             bank_feedback=st_bank_edit_commit(&game,&bank_edit);
             if(bank_feedback)mark_dirty();
             page=PAGE_BANK;
-        }else st_bank_edit_key(&bank_edit,key);
+        }else {st_bank_edit_key(&bank_edit,key);return;}
     }else if(page==PAGE_COVERAGE){
         if(key & J_B)page=PAGE_BANK;
         else if(key & J_A){
@@ -1023,6 +1043,7 @@ static void press(uint8_t key){
 static uint8_t repeat_mask(void){
     if(arrival_frames)return 0u;
     if(page==PAGE_TRADE || page==PAGE_BANK_AMOUNT || page==PAGE_NAME || page==PAGE_GEAR_LIST || page==PAGE_GEAR_SELL ||
+       page==PAGE_SETUP || (page==PAGE_FLIGHT_OPTIONS && flight_option==ST_PREF_COUNT) ||
        (page==PAGE_MAP && jump_mode))
         return J_UP|J_DOWN|J_LEFT|J_RIGHT;
     if(page==PAGE_HUB || page==PAGE_MARKET || page==PAGE_MAP ||

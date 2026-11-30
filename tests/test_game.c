@@ -172,6 +172,38 @@ static void test_market_quantity_limits(void){
     assert(st_trade_screen_max_quantity(&game,water,0u)==14u);
     assert(!memcmp(&game,&clean,sizeof(game)));
 }
+static void test_market_status(void){
+    uint8_t good=ST_GOOD_WATER;
+    uint16_t *stock;
+    assert(st_game_new(&game,384109UL,2u));
+    stock=&game.galaxy.systems[game.current].stock[good];
+    game.buy_price[good]=10u;game.sell_price[good]=9u;*stock=100u;
+    game.credits=1000u;
+    clean=game;
+    assert(st_trade_screen_status(&game,good,0u)==ST_MARKET_READY);
+    assert(st_trade_screen_status(&game,good,1u)==ST_MARKET_NOT_OWNED);
+    assert(!memcmp(&game,&clean,sizeof(game)));
+    game.buy_price[good]=0u;
+    assert(st_trade_screen_status(&game,good,0u)==ST_MARKET_NO_QUOTE);
+    game.buy_price[good]=10u;*stock=0u;
+    assert(st_trade_screen_status(&game,good,0u)==ST_MARKET_NO_STOCK);
+    *stock=100u;game.credits=9u;
+    assert(st_trade_screen_status(&game,good,0u)==ST_MARKET_NO_FUNDS);
+    game.credits=1000u;game.leave_empty=15u;
+    assert(st_trade_screen_status(&game,good,0u)==ST_MARKET_RESERVED);
+    game.leave_empty=0u;game.cargo[good]=15u;
+    assert(st_trade_screen_status(&game,good,0u)==ST_MARKET_FULL);
+    game.cargo[good]=16u;
+    assert(st_trade_screen_status(&game,good,0u)==ST_MARKET_FULL);
+    game.debt=ST_BANK_MAX_DEBT_FOR_TRAVEL+1u;
+    assert(st_trade_screen_status(&game,good,0u)==ST_MARKET_DEBT);
+    assert(st_trade_screen_status(&game,good,1u)==ST_MARKET_READY);
+    assert(st_trade_screen_status(&game,ST_GOODS,1u)==ST_MARKET_NO_QUOTE);
+    game.cargo[good]=0u;game.debt=0u;game.services.escape_pod=game.services.insurance=1u;
+    game.preferences|=ST_PREF_RESERVE;
+    game.credits=st_game_next_service_cost(&game)+9u;
+    assert(st_trade_screen_status(&game,good,0u)==ST_MARKET_NO_FUNDS);
+}
 static void test_market_debt_limit(void){
     uint8_t water=ST_GOOD_WATER;
     assert(st_game_new(&game,384109UL,2u));
@@ -351,6 +383,7 @@ int main(void){
     test_arrival_repairs_and_og();
     test_average_prices();
     test_market_quantity_limits();
+    test_market_status();
     test_market_debt_limit();
     test_port_disposal();
     test_flight_preferences();

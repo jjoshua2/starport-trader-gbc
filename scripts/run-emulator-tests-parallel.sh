@@ -40,7 +40,7 @@ printf '%s\n' \
     name="${1%%:*}"; cmd="${1#*:}"
     if eval "$cmd" > "build/emu-logs/$name.log" 2>&1; then
       echo "PASS $name"
-      if [ "$name" = latency ] || [ "$name" = ui-layout ] || [ "$name" = market-map ] || [ "$name" = interrupted-save ]; then cat "build/emu-logs/$name.log"; fi
+      if [ "$name" = latency ] || [ "$name" = ui-layout ] || [ "$name" = market-map ] || [ "$name" = interrupted-save ] || [ "$name" = bank-ui ]; then cat "build/emu-logs/$name.log"; fi
     else
       echo "FAIL $name (see build/emu-logs/$name.log)"
       touch "build/emu-logs/$name.failed"

@@ -45,12 +45,27 @@ def check_port_report(emulator):
     assert screen_lines(emulator)[15].endswith("1")
     press(emulator, "a", settle=1200)
     assert screen_lines(emulator)[15].endswith("0")
+    # Held L/R can reach large reserves without dozens of separate taps.
+    emulator.button_press("right")
+    emulator.tick(180,render=False)
+    emulator.button_release("right")
+    emulator.tick(30,render=False)
+    n=int(screen_lines(emulator)[15].split()[-1])
+    assert 10<=n<=99, screen_lines(emulator)
+    emulator.tick(60,render=False)
+    assert int(screen_lines(emulator)[15].split()[-1])==n
+    emulator.button_press("left")
+    emulator.tick(900,render=False)
+    emulator.button_release("left")
+    emulator.tick(30,render=False)
+    assert screen_lines(emulator)[15].endswith("0")
     assert screen_lines(emulator)[4].endswith("OFF")
     # Restore the Palm Continuous preference, default off. Editing it
     # must leave the separate cargo-reserve control unchanged.
     press(emulator, "up")
     assert screen_lines(emulator)[14].startswith(">Auto combat")
     assert screen_lines(emulator)[14].endswith("OFF")
+    assert screen_lines(emulator)[16] == "Repeat chosen action"
     press(emulator, "a", settle=1200)
     assert screen_lines(emulator)[14].endswith("ON")
     assert screen_lines(emulator)[15].endswith("0")

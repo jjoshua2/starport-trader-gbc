@@ -4,6 +4,8 @@
 #include "game.h"
 
 void st_draw_flight_options(const STGame *game,uint8_t selected) __banked;
+void st_move_flight_option(uint8_t previous,uint8_t selected) __banked;
+void st_update_flight_option(const STGame *game,uint8_t selected) __banked;
 void st_draw_port_report(const STGame *game) __banked;
 void st_draw_flight_help(void) __banked;
 

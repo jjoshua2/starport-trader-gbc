@@ -6,16 +6,16 @@ LCC = $(GBDK_HOME)/bin/lcc
 # Optional diagnostic builds: GBC_CPPFLAGS=-DST_FORCE_NORMAL_SPEED or -DST_RNG_LEGACY.
 GBC_CPPFLAGS ?=
 ROM = build/starport-trader-preview.gbc
-GAME_SOURCES = src/original_market.c src/galaxy.c src/game.c src/bank_rules.c \
+GAME_SOURCES = src/original_market.c src/galaxy.c src/quest_seed.c src/game.c src/bank_rules.c \
     src/encounter_game.c src/encounter_trade.c src/encounter_policy.c src/encounter_rules.c src/opponent.c src/encounter_session.c src/arrival.c \
     src/ship_catalog.c src/shipyard.c src/crew.c src/recovery.c src/campaign.c src/news.c src/news_personal.c src/mercenary.c src/cargo_quests.c src/trade_screen.c src/boss_quests.c src/experiment.c src/rare_encounters.c
 PROFILE_SOURCES = $(GAME_SOURCES) src/save_codec.c src/score_rules.c src/career.c
 CAREER_ROUTE_SOURCES = src/map_projection.c tests/career_route.c
 CAREER_REPLAY_PLANNER = build/career-replay-planner
 PYTHON ?= python3
-.PHONY: all test test-emulator-parallel test-rng-latency test-career-replay test-preview-career clean reference-check
+.PHONY: all test test-emulator-parallel profile-startup test-quest-hash-parity test-rng-register-latency test-start-grid-latency test-quest-distance-latency test-rng-latency test-career-replay test-preview-career clean reference-check
 all: $(ROM)
-$(ROM): src/save_crc_table.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
+$(ROM): src/save_crc_table.c src/quest_seed.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
 	$(LCC) $(GBC_CPPFLAGS) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo16 -Wm-ya4 -o $(ROM) $(filter %.c,$^)
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
@@ -100,7 +100,7 @@ PROFILE_OBJECTS := $(PROFILE_SOURCES:src/%.c=$(TEST_OBJDIR)/%.o)
 build/test_original_market: $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/tests/test_original_market.o
 	$(CC) $(CFLAGS) $^ -o $@
 
-build/test_galaxy: $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/tests/test_galaxy.o
+build/test_galaxy: $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/quest_seed.o $(TEST_OBJDIR)/tests/test_galaxy.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_advance_worlds: $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/tests/test_advance_worlds.o
@@ -201,9 +201,24 @@ build/test_quote_refresh: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quote_refres
 # Logs land in build/emu-logs/; the run fails if any script fails.
 test-emulator-parallel: $(ROM) $(CAREER_REPLAY_PLANNER)
 	bash scripts/run-emulator-tests-parallel.sh 4
+	$(PYTHON) scripts/profile_startup.py $(ROM)
 test-rng-latency: $(ROM)
 	$(MAKE) ROM=build/starport-trader-legacy-rng.gbc GBC_CPPFLAGS=-DST_RNG_LEGACY
 	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-legacy-rng.gbc --baseline-fast
+test-start-grid-latency: $(ROM)
+	$(MAKE) ROM=build/starport-trader-legacy-start.gbc GBC_CPPFLAGS=-DST_START_GRID_LEGACY
+	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-legacy-start.gbc --baseline-fast
+test-quest-distance-latency: $(ROM)
+	$(MAKE) ROM=build/starport-trader-legacy-quest-distance.gbc GBC_CPPFLAGS=-DST_QUEST_DISTANCE_LEGACY
+	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-legacy-quest-distance.gbc --baseline-fast
+test-rng-register-latency: $(ROM)
+	$(MAKE) ROM=build/starport-trader-reference-rng.gbc GBC_CPPFLAGS=-DST_RNG_C_REFERENCE
+	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-reference-rng.gbc --baseline-fast
+test-quest-hash-parity: $(ROM)
+	$(MAKE) ROM=build/starport-trader-reference-quest-hash.gbc GBC_CPPFLAGS=-DST_COORD_HASH_REFERENCE
+	$(PYTHON) scripts/emulator_startup_parity.py $(ROM) build/starport-trader-reference-quest-hash.gbc
+profile-startup: $(ROM)
+	$(PYTHON) scripts/profile_startup.py $(ROM)
 reference-check:
 	python3 scripts/verify_upstream_tables.py original/spacetrader
 $(CAREER_REPLAY_PLANNER): $(PROFILE_SOURCES) $(CAREER_ROUTE_SOURCES) tests/emulator_career_planner.c tests/career_route.h $(wildcard src/*.h)

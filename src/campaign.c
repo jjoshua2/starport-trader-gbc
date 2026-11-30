@@ -61,15 +61,16 @@ static uint8_t place(const STGame *g,uint32_t *rng,uint8_t high_tech){
 /* Original placement: choose the closest unused system at least 70
  * parsecs from Gemulon; do not move any already-persisted event. */
 void st_campaign_expand(STGame *g) ST_GAME_BANKED {
-    uint8_t world,best=ST_EVENT_NO_LOCATION,dist,nearest=255u;
+    uint8_t world,best=ST_EVENT_NO_LOCATION;
+    uint16_t upper=0u;
     uint32_t rng=0x85ebca6bUL;
     memset(&g->campaign_extra,0,sizeof(g->campaign_extra));
     g->campaign_extra.jarek_location=ST_EVENT_NO_LOCATION;
+    rng=st_quest_coordinate_hash(&g->galaxy,rng,1u);
     for(world=1u;world<ST_SYSTEMS;world++){
-        rng=(rng^g->galaxy.systems[world].x^((uint32_t)g->galaxy.systems[world].y<<8))*16777619UL;
         if(occupied(g,world))continue;
-        dist=st_travel_distance(&g->galaxy.systems[world],&g->galaxy.systems[ST_EVENT_GEMULON]);
-        if(dist>=70u && dist<nearest){nearest=dist;best=world;}
+        if(st_quest_distance_improves(st_squared_distance(&g->galaxy.systems[world],
+                                     &g->galaxy.systems[ST_EVENT_GEMULON]),&upper))best=world;
     }
     g->campaign_extra.invasion_location=best;
     if(!rng)rng=1u;
@@ -92,8 +93,7 @@ void st_campaign_wild_init(STGame *g) ST_GAME_BANKED {
     uint32_t rng=0xc2b2ae35UL;
     memset(&g->wild,0,sizeof(g->wild));
     g->wild.location=ST_EVENT_NO_LOCATION;
-    for(w=0u;w<ST_SYSTEMS;w++)
-        rng=(rng^g->galaxy.systems[w].x^((uint32_t)g->galaxy.systems[w].y<<8))*16777619UL;
+    rng=st_quest_coordinate_hash(&g->galaxy,rng,0u);
     if(!rng)rng=1u;
     for(attempt=0u;attempt<ST_SYSTEMS;attempt++){
         w=placement_roll(&rng);
@@ -234,8 +234,7 @@ void st_campaign_init(STGame *g) ST_GAME_BANKED {
     memset(g->campaign.locations,ST_EVENT_NO_LOCATION,ST_CAMPAIGN_LOCATIONS);
     /* This port has a different PRNG from Palm OS. Keep the established
      * galaxy and market streams unchanged, including migrated v5-v7 games. */
-    for(i=0;i<ST_SYSTEMS;i++)
-        rng=(rng^g->galaxy.systems[i].x^((uint32_t)g->galaxy.systems[i].y<<8))*16777619UL;
+    rng=st_quest_coordinate_hash(&g->galaxy,rng,0u);
     if(!rng)rng=1u;
     g->campaign.locations[ARTIFACT_DELIVERY]=place(g,&rng,1u);
     for(i=0;i<ARTIFACT_DELIVERY;i++){
