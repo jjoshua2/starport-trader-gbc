@@ -192,6 +192,14 @@ void st_cinematic_contact(uint8_t kind, uint8_t fire, uint8_t player_ship) __ban
     SHOW_SPRITES;
 }
 
+/* A continuing contact already has all of its art and palettes.
+ * Restart only the animation after the newly committed turn is visible. */
+void st_cinematic_round(void) __banked {
+    if(scene!=CINE_CONTACT)return;
+    frame=reduced_motion?16u:0u;
+    fire_beam=1u;
+    draw_contact();
+}
 void st_cinematic_tick(void) __banked {
     uint8_t drift;
     if (reduced_motion || scene == CINE_NONE || (scene == CINE_CONTACT && frame >= 16u))

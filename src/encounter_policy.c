@@ -51,3 +51,16 @@ uint8_t st_game_encounter_can_repeat(const STGame *g,uint8_t action) ST_ENC_GAME
        !st_enc_total_weapons(s->player.weapon,-1,-1))return 0u;
     return !st_game_encounter_needs_confirmation(g,action);
 }
+
+/* RAM-only combat: four, two or 1.33 rounds per second at nominal 60Hz. */
+uint8_t st_game_auto_period(const STGame *g) ST_ENC_GAME_BANKED {
+    uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;
+    return speed==ST_PREF_SPEED_FAST?14u:speed==ST_PREF_SPEED_SLOW?45u:30u;
+}
+void st_game_cycle_auto_speed(STGame *g,uint8_t forward) ST_ENC_GAME_BANKED {
+    uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;
+    /* Display order Slow, Medium, Fast. */
+    if(forward)speed=speed==ST_PREF_SPEED_SLOW?0u:speed==0u?ST_PREF_SPEED_FAST:ST_PREF_SPEED_SLOW;
+    else speed=speed==ST_PREF_SPEED_FAST?0u:speed==0u?ST_PREF_SPEED_SLOW:ST_PREF_SPEED_FAST;
+    g->preferences=(uint16_t)((g->preferences&~ST_PREF_SPEED_MASK)|speed);
+}

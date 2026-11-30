@@ -311,7 +311,8 @@ def check_boarding(build_rom, planner, directory):
         assert "Take: Blasters" in screen_lines(emulator), screen_lines(emulator)
         press(emulator, "right")
         press(emulator, "a", settle=1200)
-        # Reboot without START: boarding, jettison and plunder are durable.
+        # Mid-voyage progress remains in RAM until an arrival or explicit save.
+        press(emulator, "start", settle=1200)
         emulator.stop(save=True)
         emulator = boot(rom)
         press(emulator, "a", settle=1200)

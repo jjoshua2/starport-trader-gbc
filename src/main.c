@@ -67,8 +67,6 @@ static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
 /* Only active in the current contact, never serialized. */
 static uint8_t enc_auto,enc_delay,enc_started;
-#define ENC_AUTO_PERIOD 30u /* about 0.50s per round, including save/redraw */
-#define ENC_AUTO_VISIBLE_MIN 12u /* at least 0.20s with the result visible */
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static STBankAmount bank_edit;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
@@ -263,12 +261,13 @@ static void draw(void){
             gotoxy(0,12);printf(enc_auto==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
             fill_bkg_rect(0,17,20,1,0u);
             gotoxy(0,17);printf("ANY BUTTON: STOP");
-            /* sys_time advances in GBDK\'s VBlank ISR even while saving.
-             * Use the low byte (atomic on SM83). Wraparound only extends
-             * a pathological >4-second round, never skips the visible wait. */
-            {uint8_t elapsed=(uint8_t)((uint8_t)sys_time-enc_started);
-             enc_delay=elapsed<ENC_AUTO_PERIOD-ENC_AUTO_VISIBLE_MIN ?
-                 (uint8_t)(ENC_AUTO_PERIOD-elapsed):ENC_AUTO_VISIBLE_MIN;}
+            /* Keep the auto screen stable; update only its three numeric
+             * rows for another continuing round. No cartridge write. */
+            fill_bkg_rect(0,10,20,2,0u);
+            gotoxy(0,11);printf("Hostile contact");
+            fill_bkg_rect(0,13,20,4,0u);
+            enc_delay=st_game_auto_period(&game);
+            enc_started=(uint8_t)sys_time;
         }
         return;
     }
@@ -508,8 +507,9 @@ static void move_cursor(uint8_t old_row,uint8_t new_row){
     gotoxy(0,old_row);putchar(' ');
     gotoxy(0,new_row);putchar('>');
 }
-/* Persist committed consequences before displaying them. Capture actual
- * elapsed VBlanks (including synchronous save and draw), not loop ticks. */
+/* Ordinary encounter progress stays in the live WRAM game. Checkpoint
+ * the voyage when it finishes (including arrest/rescue), or at a durable
+ * career ending. No speculative action or save to roll back. */
 static void resolve_encounter_action(uint8_t act){
     enc_started=(uint8_t)sys_time;
         enc_feedback=st_game_encounter_action(&game,act);
@@ -521,14 +521,14 @@ static void resolve_encounter_action(uint8_t act){
             save_result();
             page=PAGE_ENDING;
         }else{
-            save_active();
+            if(!game.encounter.active)save_active();
             page=game.encounter.active ? PAGE_ENCOUNTER : PAGE_HUB;
         }
     }else st_audio_play(ST_AUDIO_CANCEL);
     enc_auto=0u;
     if(enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING && page==PAGE_ENCOUNTER &&
        st_game_encounter_can_repeat(&game,act)){
-        enc_auto=act; /* draw() schedules the remaining time after displaying this round */
+        enc_auto=act;
     }
 }
 static void press(uint8_t key){
@@ -571,7 +571,7 @@ static void press(uint8_t key){
             old=flight_option;
             flight_option=key==J_UP?(flight_option?flight_option-1u:ST_PREF_COUNT):
                 (uint8_t)((flight_option+1u)%(ST_PREF_COUNT+1u));
-            st_move_flight_option(old,flight_option);
+            st_move_flight_option(&game,old,flight_option);
             return;
         }
         if(page==PAGE_SLOT_SELECT){
@@ -787,6 +787,9 @@ static void press(uint8_t key){
             else if(key & J_A)game.leave_empty=0u;
             if(game.leave_empty!=previous){mark_dirty();st_update_flight_option(&game,flight_option);}
             return;
+        }else if(flight_option==ST_PREF_COUNT-1u && (key & (J_LEFT|J_RIGHT))){
+            st_game_cycle_auto_speed(&game,(key & J_RIGHT)!=0u);
+            mark_dirty();st_update_flight_option(&game,flight_option);return;
         }else if(key & J_A){
             game.preferences^=(uint16_t)(1u<<flight_option);mark_dirty();
             st_update_flight_option(&game,flight_option);return;
@@ -891,7 +894,7 @@ static void press(uint8_t key){
                    (void)st_career_finish(&game,&scores,ST_CAREER_DEFEAT);
                    save_result();page=PAGE_ENDING;
                }else{
-                   if(enc_feedback!=ST_ENC_OUTCOME_INVALID)save_active();
+                   if(enc_feedback!=ST_ENC_OUTCOME_INVALID && !game.encounter.active)save_active();
                    page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
                }
                draw();return;
@@ -901,7 +904,7 @@ static void press(uint8_t key){
               if(dumping>=2u){
                   enc_feedback=dumping==2u?st_game_encounter_jettison(&game,enc_good,quantity):
                       st_game_encounter_plunder(&game,enc_good,quantity);
-                  if(enc_feedback!=ST_ENC_OUTCOME_INVALID)save_active();
+                  if(enc_feedback!=ST_ENC_OUTCOME_INVALID && !game.encounter.active)save_active();
               }else{
                   if(dumping==1u)rc=st_game_dump(&game,good,quantity);
                   else if(tab_sell)rc=st_game_sell(&game,good,quantity);
@@ -1097,9 +1100,20 @@ void st_main_loop(void) ST_MAIN_BANKED {
              * No action repeats until the player explicitly chooses one. */
             if(hit){
                 enc_auto=0u;st_ui_disarm(&ui_input);draw();
-            }else if(!keys && enc_delay && !--enc_delay){
+            }else if(!keys && (uint8_t)((uint8_t)sys_time-enc_started)>=enc_delay){
+                /* Input is checked before the next real action. Its RNG and
+                 * consequences advance exactly once; nothing is pre-rolled.
+                 * A full redraw is needed only when automation stops. */
                 resolve_encounter_action(enc_auto);
-                draw();
+                if(enc_auto){
+                    st_draw_auto_hud(&game);
+                    drawn_encounter_round=game.encounter.session.rounds;
+                    st_cinematic_round();
+                    /* Usually calculation + HUD take one or two frames.
+                     * Never execute a burst after a pathological overrun. */
+                    if((uint8_t)((uint8_t)sys_time-enc_started)>=enc_delay)
+                        enc_started=(uint8_t)sys_time;
+                }else draw();
                 st_ui_disarm(&ui_input);
             }
         }else if(hit){

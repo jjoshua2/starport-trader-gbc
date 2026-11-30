@@ -2,7 +2,10 @@
 #ifdef __SDCC
 #pragma bank 7
 #endif
+#include <gb/gb.h>
+#include <gb/cgb.h>
 #include <gbdk/console.h>
+#include <string.h>
 #include <stdio.h>
 #include "encounter_ui.h"
 #include "cinematic.h"
@@ -103,4 +106,22 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
     action=st_game_encounter_back_action(actions,count);
     gotoxy(0,17);printf("%s",action==ST_ENC_ACTION_IGNORE ? "A OK B PASS ST SAVE" :
         action==ST_ENC_ACTION_FLEE ? "A OK B FLEE ST SAVE" : "A OK ST SAVE");
+}
+
+/* Same-contact combat only updates three console rows. Reuse the
+ * loaded sprites, art and menu; no full redraw or SRAM round trip. */
+static uint8_t auto_hud[60];
+static void auto_line(uint8_t *dst,const char *label,uint16_t value){
+    uint8_t i=0u,n=0u,digits[5];
+    while(*label)dst[i++]=(uint8_t)(*label++-32);
+    do{digits[n++]=(uint8_t)(value%10u+'0'-32);value/=10u;}while(value);
+    while(n)dst[i++]=digits[--n];
+}
+void st_draw_auto_hud(const STGame *g) ST_GAME_BANKED {
+    memset(auto_hud,0,sizeof(auto_hud));
+    auto_line(auto_hud,"Your hull: ",g->hull);
+    auto_line(auto_hud+20u,"Enemy hull: ",g->encounter.session.opponent.ship.hull);
+    auto_line(auto_hud+40u,"Battle round: ",g->encounter.session.rounds);
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(0u,7u,20u,3u,auto_hud);
 }

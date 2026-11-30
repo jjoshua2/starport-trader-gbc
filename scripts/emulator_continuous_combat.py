@@ -1,84 +1,78 @@
 #!/usr/bin/env python3
-"""Real controller tests for optional Palm-style continuous combat."""
+"""Real controller tests for fast, RAM-only continuous combat."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
 import subprocess
 import sys
 from emulator_encounter_actions import boot, press, screen_lines
-from emulator_autosave_test import raw, sequence
+from emulator_autosave_test import raw
+from emulator_interrupted_save import newest
 
-def rounds(p):
-    rows = screen_lines(p)
-    assert rows[9].startswith("Battle round: "), rows
-    return int(rows[9].split(":")[1])
-
-def wait_for(p, predicate, budget=180):
+def wait_for(p,predicate,budget=180):
     for frame in range(1,budget+1):
-        p.tick(1, render=False)
-        if predicate():
-            return frame
+        p.tick(1,render=False)
+        if predicate():return frame
     raise AssertionError(screen_lines(p))
 
-def check(rom, planner, mode, button, label):
-    with TemporaryDirectory(prefix="starport-auto-combat-") as temp:
-        local = Path(temp) / "combat.gbc"
-        shutil.copyfile(rom, local)
-        local.with_suffix(".gbc.ram").write_bytes(
-            subprocess.check_output([str(planner.resolve()), "--continuous-" + mode]))
-        p = boot(local)
+def check(rom,planner,mode,button,label,target):
+    with TemporaryDirectory(prefix="starport-ram-combat-") as tmp:
+        local=Path(tmp)/"combat.gbc"
+        shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()),"--continuous-"+mode]))
+        p=boot(local)
         try:
-            assert "A: CONTINUE" in screen_lines(p), screen_lines(p)
-            press(p, "a", 1200)
-            assert rounds(p) == 0
+            press(p,"a",1200)
+            assert "Battle round: 0" in screen_lines(p)
             initial=raw(p)
-            seq=sequence(initial)
-            p.button_press(button)
-            p.tick(2, render=False)
-            p.button_release(button)
-            if mode == "low-hull":
-                p.tick(300, render=False)
-                assert rounds(p) == 1 and "ANY BUTTON: STOP" not in screen_lines(p)
-                assert sequence(raw(p))==seq+1,"Low-hull action was not committed"
+            size=14+int.from_bytes(initial[6:8],"little")
+            _,seq=newest(initial,size)
+            foreign=[raw(p,i) for i in range(1,4)]
+            p.button_press(button);p.tick(2,render=False);p.button_release(button)
+            if mode=="low-hull":
+                p.tick(300,render=False)
+                assert "Battle round: 1" in screen_lines(p) and "ANY BUTTON: STOP" not in screen_lines(p)
+                assert raw(p)==initial
                 return
-            first=wait_for(p,lambda: label in screen_lines(p) and "ANY BUTTON: STOP" in screen_lines(p))
-            assert rounds(p)==1,screen_lines(p)
-            assert sequence(raw(p))==seq+1,"First round was not committed"
-            first_commit=raw(p)
-            # The complete result must remain visible for a meaningful
-            # interval. Never schedule a burst to catch up with elapsed time.
-            p.tick(10,render=False)
-            assert rounds(p)==1 and raw(p)==first_commit
-            period=10+wait_for(p,lambda: "Battle round: 2" in screen_lines(p) and
-                               label in screen_lines(p) and "ANY BUTTON: STOP" in screen_lines(p))
-            committed=raw(p)
-            assert sequence(committed)==seq+2,"Automatic round was not committed"
-            assert 29<=period<=42,(mode,period)
-            print(f"{mode}: first result {first+2} frames, complete round interval {period} frames ({period*70224/4194304:.3f}s)",flush=True)
-            # A cancellation must be consumed rather than issue a different
-            # action; even holding it must not start another combat turn.
-            p.button_press("a")
-            p.tick(120, render=False)
-            p.button_release("a")
-            p.tick(120, render=False)
-            assert rounds(p) == 2, screen_lines(p)
-            assert "ANY BUTTON: STOP" not in screen_lines(p)
-            assert raw(p)==committed,"Stopping automatic combat altered SRAM"
+            wait_for(p,lambda: label in screen_lines(p) and "ANY BUTTON: STOP" in screen_lines(p))
+            assert "Battle round: 1" in screen_lines(p)
+            assert raw(p)==initial
+            periods=[]
+            for n in (2,3):
+                for elapsed in range(1,target+8):
+                    p.tick(1,render=False)
+                    assert raw(p)==initial,"Ordinary auto combat wrote SRAM"
+                    if screen_lines(p)[9]==f"Battle round: {n}":
+                        periods.append(elapsed)
+                        assert target-2<=elapsed<=target+3,(mode,elapsed,target)
+                        break
+                else:raise AssertionError((mode,screen_lines(p)))
+            print(f"{mode}: visible intervals {periods}f ({[round(x*70224/4194304*1000,1) for x in periods]} ms), zero SRAM writes",flush=True)
+            # Interrupt close to the next scheduled action. A new button
+            # is consumed, never reused to launch another attack.
+            p.tick(max(0,target-4),render=False)
+            p.button_press("a");p.tick(100,render=False);p.button_release("a")
+            p.tick(100,render=False)
+            assert "Battle round: 3" in screen_lines(p) and "ANY BUTTON: STOP" not in screen_lines(p),screen_lines(p)
+            assert raw(p)==initial
             hulls=screen_lines(p)[7:10]
-            p.stop()
-            p = boot(local)
-            press(p, "a", 1200)
-            assert rounds(p)==2 and screen_lines(p)[7:10]==hulls,screen_lines(p)
-            assert raw(p)==committed,"Resume changed the committed round"
-            assert "ANY BUTTON: STOP" not in screen_lines(p)
-            p.tick(180, render=False)
-            assert rounds(p) == 2, "Resume restarted automation"
-        finally:
-            p.stop(save=False)
+            press(p,"start",120)
+            committed=raw(p)
+            assert newest(committed,size)[1]==seq+1
+            assert [raw(p,i) for i in range(1,4)]==foreign
+            p.stop();p=boot(local);press(p,"a",1200)
+            assert screen_lines(p)[7:10]==hulls
+            assert raw(p)==committed
+            p.tick(180,render=False)
+            assert "Battle round: 3" in screen_lines(p) and "ANY BUTTON: STOP" not in screen_lines(p)
+        finally:p.stop(save=False)
 
-if __name__ == "__main__":
-    rom, planner = map(Path, sys.argv[1:3])
-    check(rom, planner, "attack", "select", "AUTO ATTACK")
-    check(rom, planner, "flee", "b", "AUTO RETREAT")
-    check(rom, planner, "low-hull", "select", "AUTO ATTACK")
-    print("PASS: opted-in attack/retreat, consumed interruption, minimum readable delay, timed durable rounds, cold resume")
+if __name__=="__main__":
+    rom,planner=map(Path,sys.argv[1:3])
+    for mode,button,label,target in (
+        ("attack","select","AUTO ATTACK",30),("flee","b","AUTO RETREAT",30),
+        ("fast","select","AUTO ATTACK",14),("slow","select","AUTO ATTACK",45),
+        ("low-hull","select","AUTO ATTACK",30)):
+        check(rom,planner,mode,button,label,target)
+    print("PASS: RAM-only manual/automatic combat, timed speeds, late cancellation, explicit save, cold resume and foreign-bank isolation")
