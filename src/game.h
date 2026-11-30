@@ -168,6 +168,7 @@ uint8_t st_game_market_buy_space(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_refuel(STGame *g, uint8_t parsecs) ST_GAME_BANKED;
 uint8_t st_game_travel(STGame *g, uint8_t destination) ST_GAME_BANKED;
 uint8_t st_game_singularity(STGame *g,uint8_t destination) ST_GAME_BANKED;
+uint8_t st_game_travel_dismiss_wild(STGame *g,uint8_t destination,uint8_t jump) ST_GAME_BANKED;
 uint32_t st_game_next_service_cost(const STGame *g) ST_GAME_BANKED;
 uint32_t st_game_spendable(const STGame *g) ST_GAME_BANKED;
 uint8_t st_game_should_skip_contact(const STGame *g) ST_GAME_BANKED;
@@ -187,6 +188,8 @@ int32_t st_game_ship_without_cargo(const STGame *g,uint8_t insured) ST_GAME_BANK
 int32_t st_game_ship_delta(const STGame *g, uint8_t ship_type) ST_GAME_BANKED;
 uint8_t st_game_ship_gear_fits(const STGame *g,uint8_t ship_type) ST_GAME_BANKED;
 uint8_t st_game_purchase_ship(STGame *g, uint8_t ship_type) ST_GAME_BANKED;
+/* Read-only eligibility check, shared with the actual purchase. */
+uint8_t st_game_equipment_buy_status(const STGame *g, uint8_t category, uint8_t item) ST_GAME_BANKED;
 uint8_t st_game_buy_equipment(STGame *g, uint8_t category, uint8_t item) ST_GAME_BANKED;
 uint8_t st_game_sell_equipment(STGame *g, uint8_t category, uint8_t slot) ST_GAME_BANKED;
 #endif
