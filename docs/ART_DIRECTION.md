@@ -1,0 +1,44 @@
+# Starport Trader — v1 art direction
+
+**Goal:** an original, polished late-generation Game Boy Color science-fiction game, with the craft of *The Legend of Zelda: Oracle of Ages / Oracle of Seasons* (2001) as the quality bar. This is a reference for visual hierarchy, purposeful color ramps, readable tiny silhouettes, environmental variety, animation and consistent interaction; never copy Nintendo art, maps, characters, music, or UI designs. Keep Starport Trader's own visual identity and the original Space Trader corrected-edition gameplay.
+
+## Design language
+
+- Work on the actual **160×144** screen, with the original 20×18 console grid where text needs it. Review at native size first; enlarged nearest-neighbor images are diagnostic only. Avoid antialiasing, interpolated gradients, tiny illegible text and decorative information overload.
+- Make each screen feel authored: a clear dominant focal point, deliberate negative space, dark edge/shadow + midtone + highlight on sprites and tiles, repeatable panel corners and fine dividers, coherent light direction, strong silhouettes and material contrast. Reuse well-crafted tiles rather than decorating every blank space. Keep actual data, names, numbers and controls readable.
+- Classic: warm off-white paper and dark ink, deep navy/teal mode headers, small distinctive commodity/equipment icons. Navigator: deep blue-black space, crisp instrument lines, cyan/white telemetry and small luminous markers. Cinematic: layered dark-to-lit landscapes and ship silhouettes, distinctive local palettes, purposeful movement.
+- Consistent colors have consistent meanings: teal/blue for information/focus, green for confirmed success or actual gain, amber for caution, red for actual loss, critical status or disclosed restrictions, gold for known quest/victory. Text, shape, numeric gauge or icon must reinforce meaning. Never rely on red/green distinction alone or use green as an instruction to buy a commodity.
+- Atmosphere is allowed; mechanical leaks are not. Local visible event associations may use red prices + ! and named events (#179). No hidden resources, remote market status or future prices. The two Navigator views are route/quest and all eight publicly inspectable tech levels; no extra government groupings or automatic route solver. Retain known-quest markers, exact selected data and manual planning.
+- Animate deliberate feedback: engine thrust, shield absorption, actual damage, arriving scenery, victory or escape. Never reveal or animate an uncommitted combat result. Motion should not delay routine menus; respect the existing reduced-motion setting and stop/boost behavior. Avoid strong flashes.
+
+## Hardware and palette contracts
+
+Native CGB background tiles have 2bpp pixels and one of eight four-entry BG palettes. Sprite tiles have eight OBJ palette choices, with transparent pixel zero. Use palettes as a screen-local resource, not a global flat tint. Existing ownership contracts are authoritative until changed with tests:
+
+| Screen | Palette ownership / direction |
+| --- | --- |
+| Text-only Classic/Navigator | BG 0 base text; shared BG 1–5 semantic accents via ui_colors; claim cleanup before another screen |
+| Market | BG 0 base, 1 mode/selection, 2–6 commodity icon art, 7 status/local event/profit; preserve icon palette and exact partial updates |
+| Navigation | BG 0 base, 1–7 chart and legend; TECH uses four hues × two shades and gray mixed cells, plus distinct quest/wormhole priority |
+| Cinematic | BG mural and contact HUD ownership as in cinematic.c; OBJ ship/faction/effect palettes; do not overwrite active art or gauge slots |
+| Shipyard/dock | Consult hangar/service UI ownership; keep ship silhouette and condition colors coherent with combat |
+
+Do not introduce unaccounted VRAM tile ranges, persistent WRAM buffers or large fixed-ROM helpers. Verify actual linker capacity, VBK restoration, sprite scanline limits, and palette attribute cleanup between pages. Combat rollback WRAM bank 2 remains reserved. Keep cursor and quantity edits on partial paths. Aim for ordinary interactions within 12 frames (~200 ms); keep existing stricter gates where present and report regressions even if a broad test still passes. Keep fast/medium/slow combat cadence and save policies unchanged. No new RNG draws, fees, difficulty changes or save fields for art alone.
+
+## Work packages
+
+- #184 Navigator and destination instruments: two views, not more symbols.
+- #185 Market/trade: ten goods on one screen, crafted icons and clear actual sale/local event feedback.
+- #186 Combat: actual revealed impacts and explosions, no false hits, no cadence regression.
+- #187 Spaceports: original environmental variants and atmospheric depth, no hidden-information palette clues.
+- #188 Shipyard: coherent equipment/ship art, precise service/price indications.
+- #189 News/quests/events: visual identity without sacrificing headlines, mission details or pagination.
+- #190 Career/title/endings: distinct family slots, long names, all results, gold victory/red defeat/neutral retirement.
+- #191 Help/settings/crew: consistent control glyphs, visible selections, enabled/disabled and contextual feedback.
+- #192 Visual acceptance: coordinated atlas/manual review, #156/#171 remain umbrella trackers and #1 final v1 release gate.
+
+## Evidence and acceptance
+
+Each visual PR should describe the changed screen states, include actual emulator captures before/after where available, and add or extend relevant controller tests. The normal CI produces **starport-trader-visual-atlas** (1× and 3× nearest-neighbor pages plus a manifest containing the tested source commit and ROM hash); it also retains individual PNGs and tested ROM/source. The atlas is assembled from actual emulator outputs, never external concept art. If a capture isn't native size the manifest flags it rather than silently substituting it. A green atlas generation check is not a visual-quality verdict.
+
+Review every major screen at 1× and enlarged: title, setup/naming, save slots and restart, hub/service, both market tabs/quantity, both map views/warp/average, bank/coverage, shipyard/gear, port report, newspaper, special events/quest pages, help/settings/crew, combat/pauses/recovery, and all three endings/rankings. Check edge states (full-width text/values, debt, no stock, local event, no routes, overlapping worlds, low hull, empty shield, selected/disabled). Keep gaps in actual coverage explicit. Review animated sequences and reduced-motion alternatives separately; still screenshots cannot prove animation quality. Final human review includes color contrast on physical Chromatic, exact candidate hash and the physical save/power-cycle procedure. No visual issue should be closed solely from mockups or automated assertions.
