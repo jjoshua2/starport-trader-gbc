@@ -3,6 +3,10 @@
 #endif
 #include "map_projection.h"
 #include "bank_rules.h"
+#include "campaign.h"
+#include "cargo_quests.h"
+#include "boss_quests.h"
+#include "experiment.h"
 #include <string.h>
 /* Constant exact pixel projections, including defensive clamping.
  * 512 bytes in bank 3 replace hundreds of software multiply/divide
@@ -108,4 +112,37 @@ void st_map_voyage_preview(const STGame *g,uint8_t target,uint8_t jump,STVoyageP
     q->interest=st_bank_interest(&bank);
     q->cash_paid=g->credits-bank.credits;
     q->debt_added=bank.debt-g->debt;
+}
+
+/* Only worlds already named by st_draw_campaign_log. Never disclose
+ * procedurally placed offers, the artifact buyer or future boss clues. */
+uint8_t st_map_quest_targets(const STGame *g,uint8_t worlds[ST_MAP_QUEST_MAX]) ST_MAP_BANKED {
+    uint8_t n=0u;
+    if(g->campaign.moon_bought)worlds[n++]=ST_EVENT_UTOPIA;
+    if(g->campaign.medicine==1u)worlds[n++]=ST_EVENT_JAPORI;
+    if(g->campaign_extra.jarek==1u)worlds[n++]=ST_EVENT_DEVIDIA;
+    if((g->campaign_extra.invasion && g->campaign_extra.invasion<ST_INVASION_FAILED) ||
+       g->campaign_extra.invasion==ST_INVASION_REWARD)worlds[n++]=ST_EVENT_GEMULON;
+    if(g->wild.status==1u)worlds[n++]=ST_EVENT_KRAVAT;
+    if((g->cargo_quests.reactor && st_reactor_active(g)) ||
+       g->cargo_quests.reactor==ST_REACTOR_REWARD)worlds[n++]=ST_REACTOR_NIX;
+    if(g->monster_status==1u || g->monster_status==2u)worlds[n++]=ST_BOSS_ACAMAR;
+    if(g->dragonfly_status>=1u && g->dragonfly_status<=6u)
+        worlds[n++]=st_boss_dragonfly_target(g->dragonfly_status);
+    if(g->experiment_status && st_experiment_open(g))worlds[n++]=ST_EX_DALED;
+    return n;
+}
+uint8_t st_map_next_quest(const STGame *g,uint8_t previous,uint8_t forward) ST_MAP_BANKED {
+    uint8_t worlds[ST_MAP_QUEST_MAX],n,i,world,best=previous,best_distance=ST_SYSTEMS+1u;
+    if(previous>=ST_SYSTEMS)previous=g->current;
+    n=st_map_quest_targets(g,worlds);
+    for(i=0u;i<n;i++){
+        uint8_t distance;
+        world=worlds[i];
+        if(!st_map_is_reachable(g,world))continue;
+        if(forward)distance=world>previous?world-previous:ST_SYSTEMS-previous+world;
+        else distance=world<previous?previous-world:ST_SYSTEMS-world+previous;
+        if(distance<best_distance){best=world;best_distance=distance;}
+    }
+    return best;
 }

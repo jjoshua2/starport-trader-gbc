@@ -20,6 +20,10 @@ uint8_t st_map_row(const STSystem *system);
 uint8_t st_map_is_reachable(const STGame *game, uint8_t destination) ST_MAP_BANKED;
 /* Fill a scratch bitset, LSB-first by world index, and return its population. */
 uint8_t st_map_reachable_set(const STGame *game,uint8_t bits[ST_MAP_REACHABLE_BYTES]) ST_MAP_BANKED;
+/* Destinations explicitly revealed by the existing quest log. */
+#define ST_MAP_QUEST_MAX 9u
+uint8_t st_map_quest_targets(const STGame *g,uint8_t worlds[ST_MAP_QUEST_MAX]) ST_MAP_BANKED;
+uint8_t st_map_next_quest(const STGame *g,uint8_t previous,uint8_t forward) ST_MAP_BANKED;
 /* Known pre-contact charges only: no RNG, repairs or encounter prediction. */
 typedef struct {
     uint32_t required_cash,interest,cash_paid,debt_added;
