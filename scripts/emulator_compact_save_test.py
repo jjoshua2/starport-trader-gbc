@@ -3,12 +3,15 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from binascii import crc_hqx
+import re
 import shutil
 import subprocess
 import sys
 from emulator_defeat_test import boot, press, screen_lines, open_hub_option
 
 BANK=8192
+SCHEMA=int(re.search(r'^#define ST_SAVE_VERSION\s+(\d+)u',
+    (Path(__file__).resolve().parents[1]/'src/save_codec.h').read_text(),re.M).group(1))
 
 def snapshot(planner, raw):
     rows=subprocess.check_output([planner.resolve(),"--stock-snapshot"],input=raw[:BANK]).decode().splitlines()
@@ -17,7 +20,7 @@ def snapshot(planner, raw):
 
 def checked_record(raw, offset):
     header=raw[offset:offset+14]
-    assert header[:4]==b"STG1" and int.from_bytes(header[4:6],"little")==15,header
+    assert header[:4]==b"STG1" and int.from_bytes(header[4:6],"little")==SCHEMA,header
     size=int.from_bytes(header[6:8],"little")
     assert crc_hqx(header[4:12]+raw[offset+14:offset+14+size],0xffff)==int.from_bytes(header[12:14],"little")
     return size+14

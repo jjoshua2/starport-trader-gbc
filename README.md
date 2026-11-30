@@ -21,6 +21,8 @@ From the title, START starts a new galaxy. A continues a live career or opens th
 
 Hold a direction to scroll through lists or adjust a proposed quantity. A, B, START and SELECT do not auto-repeat; market LEFT/RIGHT still switches tabs once per press. In a quantity dialog, UP/DOWN changes by one, LEFT/RIGHT by five, and SELECT toggles maximum legal quantity / one. A still confirms and B cancels, including dumping, jettison and plunder.
 
+In Port Report → Flight Options, Leave bays empty reserves 0–99 bays for ordinary market purchases (default zero). LEFT/RIGHT changes the reserve and A clears it; quest cargo, salvage, and selling are unaffected.
+
 The market remembers your selected commodity and Buy/Sell tab during the current career session, including between ports. Orbital cargo dialogs use a separate selection. Reopening the galaxy map remembers a reachable destination at the same port; a changed range or new port is revalidated. Loading or creating a career resets the transient selections.
 
 ## Shipyard controls
