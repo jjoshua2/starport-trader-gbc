@@ -27,6 +27,7 @@ printf '%s\n' \
   "career-replay:$PYTHON scripts/emulator_career_replay.py $ROM $PLANNER" \
   "moon-replay:$PYTHON scripts/emulator_career_replay.py $ROM $PLANNER --moon" \
   "audio:$PYTHON scripts/emulator_audio_test.py $ROM" \
+  "flight-practice:$PYTHON scripts/emulator_flight_practice.py $ROM" \
   "crew:$PYTHON scripts/emulator_crew_test.py $ROM $PLANNER" \
   "recovery:$PYTHON scripts/emulator_recovery_test.py $ROM" \
   "port:$PYTHON scripts/emulator_port_test.py $ROM" \
@@ -42,7 +43,7 @@ printf '%s\n' \
     name="${1%%:*}"; cmd="${1#*:}"
     if eval "$cmd" > "build/emu-logs/$name.log" 2>&1; then
       echo "PASS $name"
-      if [ "$name" = latency ] || [ "$name" = ui-layout ] || [ "$name" = market-map ] || [ "$name" = interrupted-save ] || [ "$name" = compact-save ] || [ "$name" = bank-ui ] || [ "$name" = continuous-combat ]; then cat "build/emu-logs/$name.log"; fi
+      if [ "$name" = smoke ] || [ "$name" = latency ] || [ "$name" = ui-layout ] || [ "$name" = market-map ] || [ "$name" = interrupted-save ] || [ "$name" = compact-save ] || [ "$name" = bank-ui ] || [ "$name" = continuous-combat ]; then cat "build/emu-logs/$name.log"; fi
     else
       echo "FAIL $name (see build/emu-logs/$name.log)"
       touch "build/emu-logs/$name.failed"

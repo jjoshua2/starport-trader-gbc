@@ -29,6 +29,7 @@
 #include "trade_screen.h"
 #include "map_projection.h"
 #include "port_ui.h"
+#include "flight_practice.h"
 #include "campaign_ui.h"
 #include "cargo_quests.h"
 #include "experiment.h"
@@ -1029,6 +1030,7 @@ static void press(uint8_t key){
  * confirmation-screen actions. Modal roster dismissal disables navigation. */
 static uint8_t repeat_mask(void){
     if(arrival_frames)return 0u;
+    if(page==PAGE_FLIGHT_HELP)return st_practice_repeat();
     if(page==PAGE_TRADE || page==PAGE_BANK_AMOUNT || page==PAGE_NAME || page==PAGE_GEAR_LIST || page==PAGE_GEAR_SELL ||
        page==PAGE_SETUP || (page==PAGE_ENCOUNTER && !enc_auto && !enc_confirm) ||
        (page==PAGE_FLIGHT_OPTIONS && flight_option==ST_PREF_COUNT) ||
@@ -1051,7 +1053,7 @@ void st_main_loop(void) ST_MAIN_BANKED {
     draw();
     st_audio_play(ST_AUDIO_TITLE);
     while(1){
-        uint8_t keys,hit;
+        uint8_t keys,hit,training=0u;
         wait_vbl_done();
         st_audio_tick();
         ++ticks;
@@ -1077,13 +1079,15 @@ void st_main_loop(void) ST_MAIN_BANKED {
                 }else draw();
                 st_ui_disarm(&ui_input);
             }
+        }else if(page==PAGE_FLIGHT_HELP && (training=st_practice_poll(keys,hit))){
+            if(training==2u){draw();ui_input.last_keys=joypad();st_ui_disarm(&ui_input);}
         }else if(hit){
             uint8_t previous_page=page;
             press(hit);
             if(page!=previous_page || arrival_frames)st_ui_disarm(&ui_input);
         }
         /* The live buffer is private while automation is pending. */
-        if(!enc_auto)idle_autosave(keys);
+        if(!enc_auto && !training)idle_autosave(keys);
         st_cinematic_tick();
     }
 }

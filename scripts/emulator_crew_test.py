@@ -28,7 +28,7 @@ def browse_bumblebee(emulator):
             break
         press(emulator, "down")
     rows = screen_lines(emulator)
-    assert rows[1] == "Bumblebee" and "Crew berths: 1" in rows, rows
+    assert rows[1] == "Bumblebee" and rows[12].endswith("Crew:1"), rows
     return "NOT SOLD HERE" not in rows
 
 

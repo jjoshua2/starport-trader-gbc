@@ -78,3 +78,7 @@ On a Chromatic, compare the same cartridge/firmware, brightness, volume, and sta
 - [ ] Hold a direction in commander setup, shipyard, quantity, exact bank amount and cargo-reserve settings. Release stops movement. Holding A, B, START or SELECT must never commit multiple transactions.
 - [ ] Verify correct market reasons while changing goods, switching Buy/Sell and reopening. Exercise the debt limit, no stock, full/reserved hold and no owned goods.
 - [ ] Enable continuous combat and interrupt with each button; check low-hull/surrender/retreat pauses and cold resume without restarting auto mode.
+
+### Optional Flight Drill (pending physical)
+
+From title RIGHT, DOWN enters the simulation; it is also available from any Flight Academy lesson. Try a canceled purchase, held quantity, route selection/confirmation, partial sale, service/equipment, one-round A, auto SELECT/hold RIGHT/release/B stop, retreat and simulated START. B exits. Confirm all four saved careers, rankings and cartridge preferences are unchanged; repeat with reduced motion and from the live port's combat lesson. The physical test is not yet recorded.

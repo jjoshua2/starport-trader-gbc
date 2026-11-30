@@ -46,7 +46,7 @@ def check_passenger_and_invasion(build_rom, planner, out):
         press(emulator, "b")
         press(emulator, "right")
         assert "Jarek to Devidia" in screen_lines(emulator)
-        assert "One berth reserved" in screen_lines(emulator)
+        assert any(row.startswith("1 berth res.") for row in screen_lines(emulator))
         emulator.screen.image.save(out / "campaign-jarek.png")
         emulator.stop()
         emulator = boot(rom)
@@ -175,7 +175,7 @@ def check_cargo_quests(build_rom, planner, out):
         press(emulator, "b")
         press(emulator, "right")
         assert "Reactor to Nix" in screen_lines(emulator)
-        assert "18 safe warps left" in screen_lines(emulator)
+        assert any(row.startswith("18 safe warps") for row in screen_lines(emulator))
         emulator.screen.image.save(out / "campaign-reactor.png")
         emulator.stop()
         emulator = boot(rom)
@@ -447,10 +447,26 @@ def check_quest_pagination(build_rom, planner, out):
         press(emulator, "select")
         press(emulator, "right")
         first = screen_lines(emulator)
+        from math import isqrt
+        snapshot=bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])
+        coordinates={}
+        for item in subprocess.check_output([str(Path(planner).resolve()),"--quest-coordinates"],input=snapshot).decode().splitlines():
+            name,x,y=item.split()
+            coordinates[name]=(int(x),int(y))
+        def check_distance(rows,label,target):
+            row=rows.index(label)+1
+            hx,hy=coordinates["HOME"]
+            x,y=coordinates[target]
+            expected="HERE" if (x,y)==(hx,hy) else f"{isqrt((x-hx)**2+(y-hy)**2)} pc"
+            assert rows[row].endswith(expected),(label,expected,rows[row])
+        for label,target in (("Claim moon at Utopia","Utopia"),("Antidote to Japori","Japori"),
+                             ("Jarek to Devidia","Devidia"),("Gemulon: get reward","Gemulon"),
+                             ("Nix: claim laser","Nix")):
+            check_distance(first,label,target)
         assert "Page 1/2" in first, first
         assert "Claim moon at Utopia" in first
-        assert "Antidote to Japori" in first and "10 bays reserved" in first
-        assert "Jarek to Devidia" in first and "One berth reserved" in first
+        assert "Antidote to Japori" in first and any(row.startswith("10 bays res.") for row in first)
+        assert "Jarek to Devidia" in first and any(row.startswith("1 berth res.") for row in first)
         assert "Gemulon: get reward" in first
         assert "Nix: claim laser" in first
         assert "Tribbles: 100000" in first
@@ -463,6 +479,8 @@ def check_quest_pagination(build_rom, planner, out):
         assert "Page 2/2" in second, second
         assert "Acamar: get reward" in second
         assert "Zalkon: get reward" in second  # status 5: reward, not installed shield
+        check_distance(second,"Acamar: get reward","Acamar")
+        check_distance(second,"Zalkon: get reward","Zalkon")
         assert "Singularity ready" in second
         assert second[17] == first[17]
         emulator.screen.image.save(out / "campaign-quest-page-2.png")
@@ -473,8 +491,9 @@ def check_quest_pagination(build_rom, planner, out):
         press(emulator, "b")
         press(emulator, "right")
         assert screen_lines(emulator) == first
+        assert bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])==snapshot
         emulator.stop()
-    print("PASS: crowded quest log exposes every mission and retains details")
+    print("PASS: crowded quest log exposes every mission and direct geometric distances, retains details, no mutation")
 
 def main(build_rom, planner):
     out = Path("build/smoke")
