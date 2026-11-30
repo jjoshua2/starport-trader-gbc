@@ -43,6 +43,22 @@ def report(rows, name):
         cash_refuel=sum(r["min_onward_cost"]<2**32 and r["cash"]>=r["min_onward_cost"] for r in stalled)
         any_quote=sum(bool(r["equipment_refund_sum"] or r["largest_ship_credit"] or r["available_loan"]) for r in stalled)
         print(f"  spending/loss={costs} stalled_cash_can_cover_min_onward={cash_refuel} stalled_has_any_financing_quote={any_quote}")
+    won=[r for r in rs if r["ending"]==4]
+    if won:
+        print(f"  winner_median_voyages={median(r['voyages'] for r in won):.0f} "
+              f"winner_median_days={median(r['days'] for r in won):.0f}")
+    if "cash_milestone_voyages_plus_one" in rs[0]:
+        targets=(10000,50000,100000,250000,500000)
+        for i,target in enumerate(targets):
+            reached=[r["cash_milestone_voyages_plus_one"][i]-1 for r in rs
+                     if r["cash_milestone_voyages_plus_one"][i]]
+            print(f"  cash={target} reached={len(reached)}/{n} median_first_voyage="
+                  f"{median(reached) if reached else 'n/a'}")
+        print("  growth="+str({k:sum(r[k] for r in rs) for k in ("growth_upgrades","growth_legs","observed_legs")}))
+        budget=[r for r in rs if r["stop"] in ("voyage_budget","day_budget","budget")]
+        if budget:
+            print(f"  budget_stops={len(budget)} median_cash={median(r['cash'] for r in budget):.0f} "
+                  f"median_peak_worth={median(r['peak_port_worth'] for r in budget):.0f}")
     return wins
 
 def main():
@@ -62,5 +78,8 @@ def main():
     lost=sum(a[k]["ending"]==4 and b[k]["ending"]!=4 for k in a)
     assert new-old==gained-lost
     print(f"Paired wins gained={gained} lost={lost} net={new-old}")
+    both=[k for k in a if a[k]["ending"]==4 and b[k]["ending"]==4]
+    if both:
+        print(f"Both won n={len(both)} median_paired_voyage_delta={median(b[k]['voyages']-a[k]['voyages'] for k in both)}")
 if __name__ == "__main__":
     main()

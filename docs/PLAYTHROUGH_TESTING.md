@@ -333,3 +333,46 @@ the next voyage. Compare v3/v4 on seeds 101000–101149, same builds,
 starting requests and four difficulty profiles; report actual results
 before selecting another policy. Keep #137 and #135's human target
 separate from the simulation.
+
+## Revision 5 — adaptive growth (#137)
+
+Opt in with `--competitive --adaptive-growth`. Retain v3 on Hard and
+nonmerchant roles because v4 regressed in several of those cells. On
+Impossible merchants, start with v4 capital preservation and legal
+Flea conversion. Once shielded with adequate working capital, use the
+less conservative v3 trading risk estimates; fall back if liquidity,
+debt or defenses deteriorate. No rule changes or future RNG access.
+
+Evaluate larger shield-capable merchant hulls using current visible
+local stock, own price quotes, known geography and estimated destination
+prices. Budget the ship, first shield, basic weapon and two plausible
+cargo loads before buying, with at least 10k or 25% of cash remaining.
+Require positive estimated incremental voyage profit and payback within
+100 profitable legs. Prefer estimated improvement per invested credit,
+not size alone. This is a deliberately approximate one-leg ROI model,
+not guaranteed future revenue. Actual purchases must pass production
+engine accounting and gear transfer checks. Avoid unnecessary expensive
+weapons, favor an extra cargo bay and retain defense upgrades.
+
+Record actual liquid gains/losses between departure and arrival at the
+intended system (same hull, after actual cargo sales, less estimated
+missing fuel/repair costs), using a bounded rolling mean. Reset the
+route memory on growth purchases; redirected/rescued voyages with a
+different hull do not become route samples. Use this alongside current
+forecast and recent visits to escape bad trading loops without permanent
+blacklists. No remote stock, copied RNG execution or fixture credits in
+frequency samples.
+
+Diagnostic outputs include first cash milestones (10/50/100/250/500k,
+voyage index plus one; zero means never observed at a port), growth
+upgrades, growth-phase voyages and observed route legs. Compare win
+counts, winner median days/voyages, paired voyage deltas among mutual
+wins and censored budget wealth. Winner medians are conditional on
+winning and not a population time-to-win estimate.
+
+CI uses 150 fresh seeds 102000–102149 for v3/v4/v5 across five builds
+and three modes (6,750 executed careers), plus 300 careers at double
+the voyage cap on the same 25-point ultimate A seeds as a censoring
+diagnostic. This is not independent evidence or approval of a 2,000-
+voyage grind. The owner's target remains approximately 50% win chance
+for a highly skilled human at 25 points, not a mandatory bot threshold.
