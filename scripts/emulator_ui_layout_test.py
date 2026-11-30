@@ -70,6 +70,16 @@ def check(p, out):
     assert rows[4] == "Day 65535 Fuel 13/13", rows
     assert rows[5] == "Termite 70/70 bays", rows
     open_hub_option(p, "MARKET")
+    assert screen_lines(p)[16] == "Repay debt first", screen_lines(p)
+    for _ in range(10):
+        press(p, "down")
+        assert screen_lines(p)[16] == "Repay debt first", screen_lines(p)
+    blocked = tilemap(p)
+    press(p, "a")
+    assert tilemap(p) == blocked
+    press(p, "b")
+    open_hub_option(p, "MARKET")
+    assert tilemap(p) == blocked, "Full redraw disagrees with debt footer"
     press(p, "right")
     rows = screen_lines(p)
     assert rows[2].startswith("SELL") and rows[2].endswith("99999999"), rows
@@ -148,6 +158,64 @@ def check(p, out):
           f"slot cursor {slot_frames}f, shipyard cursor {ship_frames}f, equipment cursor {gear_frames}f", flush=True)
 
 
+def check_market_restrictions(p):
+    press(p, "a", settle=1200)
+    open_hub_option(p, "MARKET")
+    original = bank(p)
+    assert screen_lines(p)[16] == "Cargo bays reserved", screen_lines(p)
+    press(p, "a")
+    assert screen_lines(p)[16] == "Cargo bays reserved"
+    press(p, "down")
+    assert screen_lines(p)[16] == "Out of stock"
+    press(p, "a")
+    press(p, "down")
+    assert screen_lines(p)[16] == "No local quote"
+    press(p, "a")
+    press(p, "right")
+    press(p, "up")
+    assert screen_lines(p)[16] == "None aboard"
+    press(p, "a")
+    assert bank(p) == original, "Blocked trade changed SRAM"
+    press(p, "b")
+    press(p, "select")
+    press(p, "up")
+    press(p, "up")
+    assert screen_lines(p)[15].endswith("14")
+    press(p, "a")  # clear reservation
+    press(p, "b")
+    press(p, "b")
+    open_hub_option(p, "MARKET")
+    press(p, "left")  # buy
+    press(p, "down")
+    press(p, "down")
+    assert screen_lines(p)[16] == "Not enough credits", screen_lines(p)
+    press(p, "a")
+    press(p, "up")
+    press(p, "up")
+    press(p, "up")
+    assert screen_lines(p)[16] == "A: Quantity"
+    press(p, "a")
+    press(p, "select")
+    assert screen_lines(p)[10] == "Quantity: 14 / 14"
+    press(p, "a", settle=520)
+    assert screen_lines(p)[16] == "Cargo hold full", screen_lines(p)
+    press(p, "right")
+    assert screen_lines(p)[16] == "A: Quantity", screen_lines(p)
+    print("PASS: market footer restrictions, reserve reset, no-op actions and full hold", flush=True)
+
+
+def check_impossible_width(p):
+    press(p, "down")
+    rows=screen_lines(p)
+    assert rows[6]=="Day 65535 IMPOSSIBLE" and rows[7]==NAME, rows
+    press(p,"b")
+    press(p,"a",settle=1200)
+    open_hub_option(p,"CAREER")
+    rows=screen_lines(p)
+    assert rows[5]=="Day 65535 IMPOSSIBLE" and rows[4]==NAME, rows
+    print("PASS: full-width Impossible difficulty and maximum day counter",flush=True)
+
+
 def main(rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -162,6 +230,24 @@ def main(rom, planner):
         p = boot(local)
         try:
             check(p, out)
+        finally:
+            p.stop(save=False)
+        restricted = Path(temp) / "market-restrictions.gbc"
+        shutil.copyfile(rom, restricted)
+        restricted.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()), "--market-restrictions"]))
+        p = boot(restricted)
+        try:
+            check_market_restrictions(p)
+        finally:
+            p.stop(save=False)
+        extreme = Path(temp) / "impossible-width.gbc"
+        shutil.copyfile(rom, extreme)
+        extreme.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()), "--ui-impossible-width"]))
+        p = boot(extreme)
+        try:
+            check_impossible_width(p)
         finally:
             p.stop(save=False)
 

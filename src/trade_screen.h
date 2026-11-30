@@ -3,6 +3,11 @@
 #define STARPORT_TRADE_SCREEN_H
 #include "game.h"
 
+/* Read-only reasons share the same availability check as the quantity picker. */
+enum { ST_MARKET_READY, ST_MARKET_NO_QUOTE, ST_MARKET_NOT_OWNED,
+       ST_MARKET_NO_STOCK, ST_MARKET_DEBT, ST_MARKET_FULL,
+       ST_MARKET_RESERVED, ST_MARKET_NO_FUNDS };
+uint8_t st_trade_screen_status(const STGame *game,uint8_t good,uint8_t selling) ST_GAME_BANKED;
 uint8_t st_trade_screen_max_quantity(const STGame *game,uint8_t good,uint8_t selling) ST_GAME_BANKED;
 /* Paid disposal at a port is independent of whether it buys the good. */
 uint16_t st_game_dump_limit(const STGame *g,uint8_t good) ST_GAME_BANKED;

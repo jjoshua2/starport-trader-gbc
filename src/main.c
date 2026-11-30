@@ -12,7 +12,6 @@
 #include <stdio.h>
 #include <string.h>
 #include "game.h"
-#include "bank_rules.h"
 #include "recovery.h"
 #include "career.h"
 #include "career_ui.h"
@@ -328,12 +327,9 @@ static void draw(void){
         gotoxy(0,16);printf("A: OPEN B:TITLE");
         gotoxy(0,17);printf("START:SAVE SEL:INFO");
     }else if(page==PAGE_MARKET){
-        uint16_t price=tab_sell ? game.sell_price[good] : game.buy_price[good];
         gotoxy(0,2);printf("%s  Cr:",tab_sell?"SELL":"BUY");print_credits(game.credits);
         st_draw_market_prices(&game,good,tab_sell);
-        gotoxy(0,14);printf("%s",st_goods[good].name);
         gotoxy(0,15);printf("%s",tab_sell ? "L/R Tabs SEL: Dump" : "LEFT/RIGHT Buy/Sell");
-        gotoxy(0,16);printf("%s",!tab_sell && game.debt>ST_BANK_MAX_DEBT_FOR_TRAVEL ? "Repay debt first" : price ? "A: Quantity" : "No local quote");
         gotoxy(0,17);printf("B: Back");
     }else if(page==PAGE_TRADE){
         st_draw_trade_dialog(&game,dumping>=2u?enc_good:good,dumping,tab_sell,quantity,max_trade_quantity(),trade_price());

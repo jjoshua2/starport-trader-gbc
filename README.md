@@ -23,7 +23,7 @@ Hold a direction to scroll through lists, allocate commander points, adjust bank
 
 In Port Report → Flight Options, Leave bays empty reserves 0–99 bays for ordinary market purchases (default zero). LEFT/RIGHT changes the reserve and A clears it; quest cargo, salvage, and selling are unaffected.
 
-The market remembers your selected commodity and Buy/Sell tab during the current career session, including between ports. Orbital cargo dialogs use a separate selection. Reopening the galaxy map remembers a reachable destination at the same port; a changed range or new port is revalidated. Loading or creating a career resets the transient selections.
+The market explains unavailable actions (unquoted, out of stock, none aboard, excessive debt, full/reserved hold, or insufficient spendable credits) using the same eligibility check as quantity selection. The market remembers your selected commodity and Buy/Sell tab during the current career session, including between ports. Orbital cargo dialogs use a separate selection. Reopening the galaxy map remembers a reachable destination at the same port; a changed range or new port is revalidated. Loading or creating a career resets the transient selections.
 
 ## Shipyard controls
 

@@ -7,21 +7,40 @@
 #include "trade_screen.h"
 #include "bank_rules.h"
 
-uint8_t st_trade_screen_max_quantity(const STGame *g,uint8_t good,uint8_t selling) ST_GAME_BANKED {
-    uint16_t price,n,capacity;
-    if(!g || good>=ST_GOODS)return 0u;
-    price=selling ? g->sell_price[good] : g->buy_price[good];
-    if(!price)return 0u;
+static uint8_t market_offer(const STGame *g,uint8_t good,uint8_t selling,
+                             uint16_t *units,uint32_t *funds){
+    uint16_t price,space;
+    if(!g || good>=ST_GOODS)return ST_MARKET_NO_QUOTE;
+    if(!selling && g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL)return ST_MARKET_DEBT;
+    price=selling?g->sell_price[good]:g->buy_price[good];
+    if(!price)return ST_MARKET_NO_QUOTE;
     if(selling){
-        n=g->cargo[good];
-    }else{
-        if(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL)return 0u;
-        capacity=st_game_market_buy_space(g);
-        if(!capacity)return 0u;
-        n=g->galaxy.systems[g->current].stock[good];
-        if(n>capacity)n=capacity;
-        /* Never narrow a large credits/price quotient before clamping. */
-        if(n>st_game_spendable(g)/price)n=(uint16_t)(st_game_spendable(g)/price);
+        *units=g->cargo[good];
+        return *units?ST_MARKET_READY:ST_MARKET_NOT_OWNED;
+    }
+    *units=g->galaxy.systems[g->current].stock[good];
+    if(!*units)return ST_MARKET_NO_STOCK;
+    space=st_game_market_buy_space(g);
+    if(!space)return g->leave_empty && st_game_hold(g)<st_game_cargo_bays(g)?
+        ST_MARKET_RESERVED:ST_MARKET_FULL;
+    if(*units>space)*units=space;
+    *funds=st_game_spendable(g);
+    return *funds>=price?ST_MARKET_READY:ST_MARKET_NO_FUNDS;
+}
+uint8_t st_trade_screen_status(const STGame *g,uint8_t good,uint8_t selling) ST_GAME_BANKED {
+    uint16_t units;
+    uint32_t funds;
+    return market_offer(g,good,selling,&units,&funds);
+}
+uint8_t st_trade_screen_max_quantity(const STGame *g,uint8_t good,uint8_t selling) ST_GAME_BANKED {
+    uint16_t n,price;
+    uint32_t funds;
+    if(market_offer(g,good,selling,&n,&funds)!=ST_MARKET_READY)return 0u;
+    if(!selling){
+        price=g->buy_price[good];
+        /* Avoid a 32-bit division when all selected units are affordable;
+         * otherwise the quotient is already strictly below n. */
+        if(funds<(uint32_t)n*price)n=(uint16_t)(funds/price);
     }
     return (uint8_t)(n>75u?75u:n);
 }

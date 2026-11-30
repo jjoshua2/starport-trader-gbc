@@ -116,6 +116,9 @@ class Playthrough:
         self.choose(goods, current, good)
         lines = self.rows()
         assert lines[2].startswith(mode) and lines[first + good].startswith(">"), lines
+        assert lines[16] == "A: Quantity", lines
+        prior_cash = int(lines[2].split(":")[-1])
+        price, available = map(int, lines[first + good].split()[-2:])
         self.press("a")
         lines = self.wait_until(lambda rows: rows[10].startswith("Quantity: "))
         quantity, maximum = map(int, re.findall(r"\d+", lines[10]))
@@ -123,7 +126,14 @@ class Playthrough:
             self.press("right")
         assert self.rows()[10] == f"Quantity: {maximum} / {maximum}", self.rows()
         self.press("a", settle=100)
-        self.wait_until(lambda rows: rows[2].startswith(mode) and rows[16] == "A: Quantity")
+        # A maximum trade can leave the hold full, exhaust stock, or sell
+        # the last owned unit. Wait for the completed market, not a promise
+        # that another transaction is possible.
+        after = self.wait_until(lambda rows: rows[2].startswith(mode)
+            and rows[17] == "B: Back" and rows[first + good].startswith(">"))
+        assert int(after[first + good].split()[-1]) == available - maximum, after
+        expected_cash = prior_cash + (price * maximum if mode == "SELL" else -price * maximum)
+        assert int(after[2].split(":")[-1]) == min(99999999, expected_cash), after
         self.market_selection = (mode, good)
         self.press("b")
 
