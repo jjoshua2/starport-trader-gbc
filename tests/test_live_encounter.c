@@ -94,6 +94,7 @@ static void test_confirmations(void){
     assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_BRIBE));
 }
 static void test_patrol(void){
+    STGame before;
     uint16_t bribe,sell;
     uint32_t fine,credits,debt;
     int32_t net;
@@ -136,8 +137,13 @@ static void test_patrol(void){
     assert(g.cargo[ST_GOOD_BLASTERS]==2u && g.cargo[ST_GOOD_CRYSTALS]==1u);
     prepare_contact(ST_ENC_POLICE,12u);
     g.encounter.session.hostile=1u;st_game_set_police_score(&g,-10);g.credits=100000UL;
-    assert(st_game_encounter_options(&g,actions,&selected)==4u && actions[2]==ST_ENC_ACTION_YIELD && actions[3]==ST_ENC_ACTION_BRIBE);
+    assert(st_game_encounter_options(&g,actions,&selected)==3u && actions[2]==ST_ENC_ACTION_YIELD);
+    before=g;
+    assert(!st_game_encounter_bribe(&g));
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_BRIBE)==ST_ENC_OUTCOME_INVALID);
+    assert(!memcmp(&before,&g,sizeof(g)));
     st_game_set_police_score(&g,-70);
+    assert(st_game_encounter_options(&g,actions,&selected)==2u);
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_YIELD)==ST_ENC_OUTCOME_INVALID);
     st_game_set_police_score(&g,-10);
     net=st_game_ship_tradein(&g)+(int32_t)g.credits;

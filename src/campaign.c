@@ -310,7 +310,6 @@ uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED {
     uint8_t i;
     if(g->game_over || g->encounter.active || g->current>=ST_SYSTEMS)return ST_EVENT_NONE;
     if(g->current==ST_EVENT_KRAVAT && g->wild.status==1u)return ST_EVENT_WILD_DELIVERY;
-    if(g->wild.status==1u && !st_campaign_wild_armed(g))return ST_EVENT_WILD_LEAVE;
     if(g->current==g->wild.location && !g->wild.status && g->police_score< -5 && st_campaign_open_quests(g)<=3u)
         return ST_EVENT_WILD_PICKUP;
     if(g->current==ST_EVENT_UTOPIA && g->campaign.moon_bought)return ST_EVENT_MOON_CLAIM;
@@ -380,7 +379,6 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
             g->wild.status=2u;unlock_zeethibal(g);
             if(g->police_score<0)st_game_set_police_score(g,0);
             return ST_TRADE_OK;
-        case ST_EVENT_WILD_LEAVE:g->wild.status=0u;return ST_TRADE_OK;
         case ST_EVENT_MOON_SALE:price=ST_EVENT_MOON_PRICE;break;
         case ST_EVENT_SKILL:price=ST_EVENT_SKILL_PRICE;break;
         case ST_EVENT_ERASE_RECORD:price=ST_EVENT_RECORD_PRICE;break;

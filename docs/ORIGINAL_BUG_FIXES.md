@@ -40,6 +40,14 @@ and its neighboring classes.
 
 Palm `BuyShipEvent.c` charges 33,333/30,000/20,000 credits to retain Morgan's laser, Lightning Shield, and Fuel Compactor, while crediting 37,500/33,750/22,500 respectively in `ShipPrice.c`. For example, a Trader-3 Gnat carrying Morgan's laser and a compactor pays 10,083 credits to switch to a Firefly, then receives 15,717 to switch back: 5,634 credits created per cycle without trading or travel. Keep the port's existing retention fee equal to the ordinary 3/4 trade-in credit, making the same cycle cost 7,700. Restore the Palm choice to transfer or sell each compatible item, and allow purchases that sell incompatible gear. `test_shipyard` covers the cycle, optional sale, incompatible requests and exact-zero base ship price. No equipment list price, reward, or ship stat is changed.
 
+## Review #2: preserve intended mechanics
+
+- `Encounter.c:134–157,171–182` permits bribes during inspections, not after a patrol attacks. Restore that distinction in both the options and action paths; test_live_encounter covers an atomic rejection, ordinary inspections and surrender. This is a port regression repair.
+- `Traveler.c:484–501` places Wild's refusal in warp preflight, not the port event selector. Keep the existing confirmed-dismissal warp flow; selling the last beam laser no longer hides local quests. test_wild covers delivery while unarmed and atomic warp rejection/dismissal.
+- `SystemInfoEvent.c:577–579` checks the initial GEMULONRESCUED special when displaying the devastation story; `Traveler.c:1713` changes it to GEMULONINVADED on actual failure. Show devastation only after failure (including before acknowledgment), and not on peaceful or rescued visits. test_news covers the states. No change to invasion deadlines or rewards.
+- Retain the debt gate on the actual net payment (including retained equipment), not the intermediate Palm ShipPrice. A Gnat with Morgan's laser can make the base delta to a Firefly negative while still owing 16,750 credits to keep the laser. Preventing that paid upgrade while in debt is consistent with the existing rare-transfer arbitrage correction and ordinary equipment debt restrictions. Genuine net-credit trade-downs remain allowed; test_shipyard checks both.
+- Keep effective fuel capacity for valuation and refilling replacement ships, consistent with the Android Ship.java:341 valuation correction and a full-fuel purchase. The rare compactor still has 18 tanks; do not reintroduce the Palm order-of-installation quirk. Existing test_shipyard checks a full retained-compactor purchase.
+
 ## Already protected in Starport Trader
 
 - Event placement excludes occupied worlds and reserves fixed quest destinations
