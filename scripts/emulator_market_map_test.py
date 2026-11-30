@@ -10,6 +10,9 @@ from tempfile import TemporaryDirectory
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines
 
 
+def market_attributes(p):
+    return tuple(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
+
 def check_market(emulator, out):
     open_hub_option(emulator, "MARKET")
     rows = screen_lines(emulator)
@@ -24,8 +27,16 @@ def check_market(emulator, out):
     assert len({icon.tobytes() for icon in icons}) == 10, "Commodity icons were missing or reused"
     assert len({frozenset(color for _, color in icon.getcolors()) for icon in icons}) >= 5
     image.save(out / "market-commodity-icons.png")
+    buy_header=image.getpixel((159,23))
+    attrs=market_attributes(emulator)
+    assert attrs[2]==bytes([1])*20 and attrs[16]==bytes([7])*20
+    assert attrs[4][2:10]==bytes([1])*8 and attrs[5][2:10]==bytes(8)
+    assert [attrs[y][1] for y in range(4,14)]==[2,3,3,3,2,4,5,4,6,4]
 
     press(emulator, "a")
+    attrs=market_attributes(emulator)
+    assert attrs[3]==bytes([1])*20 and attrs[5][19]==2
+    assert not any(attrs[2]) and not any(attrs[16]),"Market attributes leaked into confirmation"
     quantity = screen_lines(emulator)
     quote = re.match(r"Price: (\d+)", quantity[5])
     assert quote is not None and int(quote[1]) == price, quantity
@@ -35,13 +46,21 @@ def check_market(emulator, out):
     rows = screen_lines(emulator)
     assert rows[2].startswith("SELL") and rows[3].split() == ["GOODS", "PRICE", "OWNED"], rows
     assert int(rows[4].split()[-1]) == 1, "Purchased cargo did not appear in the Owned column"
+    assert emulator.screen.image.convert("RGB").getpixel((159,23))!=buy_header
     press(emulator, "down")
+    attrs=market_attributes(emulator)
+    assert attrs[4][2:10]==bytes(8) and attrs[5][2:10]==bytes([1])*8
+    assert [attrs[y][1] for y in range(4,14)]==[2,3,3,3,2,4,5,4,6,4]
+    partial=emulator.screen.image.convert("RGB").tobytes()
+    emulator.screen.image.save(out / "market-sell-color.png")
     remembered = screen_lines(emulator)
     assert remembered[14] == "Furs", remembered
     press(emulator, "b")
     open_hub_option(emulator, "MARKET")
     assert screen_lines(emulator) == remembered, "Market cursor/tab lost on reopen"
+    assert market_attributes(emulator)==attrs and emulator.screen.image.convert("RGB").tobytes()==partial
     press(emulator, "b")
+    assert all(not any(row) for row in market_attributes(emulator)),"Market colors leaked into hub"
 
 
 def region(emulator, x, y, w, h):
