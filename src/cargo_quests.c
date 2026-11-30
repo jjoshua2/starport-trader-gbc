@@ -36,16 +36,17 @@ static uint8_t roll_place(uint32_t *rng){
 }
 void st_cargo_quests_init(STGame *g) ST_GAME_BANKED {
     uint32_t seed=0xc2b2ae35UL;
-    uint8_t i,w,d,nearest=255u;
-    uint16_t tries;
+    uint8_t i,w;
+    uint16_t tries,upper=0u;
     memset(&g->cargo_quests,0,sizeof(g->cargo_quests));
     memset(g->cargo_quests.locations,ST_EVENT_NO_LOCATION,ST_CARGO_QUEST_LOCATIONS);
     /* Closest unused system at least 70 parsecs from Nix. */
     for(w=1u;w<ST_SYSTEMS;w++){
         seed=(seed^g->galaxy.systems[w].x^((uint32_t)g->galaxy.systems[w].y<<8))*16777619UL;
         if(used(g,w))continue;
-        d=st_travel_distance(&g->galaxy.systems[w],&g->galaxy.systems[ST_REACTOR_NIX]);
-        if(d>=70u && d<nearest){nearest=d;g->cargo_quests.locations[ST_REACTOR_OFFER]=w;}
+        if(st_quest_distance_improves(st_squared_distance(&g->galaxy.systems[w],
+                                     &g->galaxy.systems[ST_REACTOR_NIX]),&upper))
+            g->cargo_quests.locations[ST_REACTOR_OFFER]=w;
     }
     if(!seed)seed=1u;
     /* One Merchant Prince and three collectors. */

@@ -221,8 +221,7 @@ uint16_t st_squared_distance(const STSystem *a, const STSystem *b) ST_GALAXY_HOM
      */
     return (uint16_t)(x*x+y*y);
 }
-uint8_t st_travel_distance(const STSystem *a, const STSystem *b) {
-    uint16_t sq=st_squared_distance(a,b);
+static uint8_t distance_from_square(uint16_t sq){
     uint16_t lo=0,hi=187u,mid,square;
     /* 8 iterations vs up to 186 linear sqrt iterations on Game Boy. */
     while(lo<=hi) {
@@ -233,6 +232,26 @@ uint8_t st_travel_distance(const STSystem *a, const STSystem *b) {
         else hi=(uint16_t)(mid-1u);
     }
     return (uint8_t)hi;
+}
+uint8_t st_travel_distance(const STSystem *a,const STSystem *b){
+    return distance_from_square(st_squared_distance(a,b));
+}
+/* Find the first nearest quest port at least 70 parsecs away, using the
+ * same truncated distance and strict comparison as the original search.
+ * A squared upper bound excludes ties even if their actual squared
+ * distances differ. Only a newly improving candidate needs a square root.
+ * Zero is the sentinel for no candidate yet. */
+uint8_t st_quest_distance_improves(uint16_t squared,uint16_t *upper){
+    uint16_t distance;
+#ifdef ST_QUEST_DISTANCE_LEGACY
+    distance=distance_from_square(squared);
+    if(distance<70u || (*upper && distance*distance>=*upper))return 0u;
+#else
+    if(squared<4900u || (*upper && squared>=*upper))return 0u;
+    distance=distance_from_square(squared);
+#endif
+    *upper=distance*distance;
+    return 1u;
 }
 uint8_t st_within_travel_range(const STSystem *a,const STSystem *b,uint8_t fuel){
     uint16_t next=(uint16_t)fuel+1u;
@@ -304,29 +323,6 @@ static uint8_t reachable_count_limit(const STGalaxy *g,uint8_t index,uint8_t tan
 uint8_t st_reachable_count(const STGalaxy *g,uint8_t index,uint8_t tank){
     return reachable_count_limit(g,index,tank,ST_SYSTEMS);
 }
-uint8_t st_find_start(STGalaxy *g){
-    uint8_t i,chosen=ST_SYSTEMS;
-    uint16_t possibilities=0;
-    for(i=0;i<ST_SYSTEMS;i++){
-        const STWorldMarket *w=&g->systems[i].market;
-        if(w->tech<1 || w->tech>=6)continue;
-        /* Exact original starting ship range is Gnat fuel tank size 14. */
-        if(reachable_count_limit(g,i,ST_GNAT_FUEL_TANK,3u)<3)continue;
-        ++possibilities;
-        if(st_random(g,possibilities)==0)chosen=i;
-    }
-    if(chosen==ST_SYSTEMS){
-        /* Prefer a connected port of any tech level before accepting an
-         * isolated world. Only consume a fallback draw when needed. */
-        uint8_t candidate=(uint8_t)st_random(g,ST_SYSTEMS);
-        chosen=candidate;
-        for(i=0;i<ST_SYSTEMS;i++){
-            if(reachable_count_limit(g,candidate,ST_GNAT_FUEL_TANK,3u)>=3)return candidate;
-            candidate=(uint8_t)((candidate+1u)%ST_SYSTEMS);
-        }
-    }
-    return chosen;
-}
 /* For integer dx, these are the maximum dy satisfying the original
  * squared-distance comparisons. Far-away worlds cost only an X check.
  * Tables replace two software multiplications per attempted pair. */
@@ -365,6 +361,97 @@ typedef struct {
 } STPlacementGrid;
 static uint8_t placement_cell(const STSystem *w){
     return (uint8_t)((w->y>>4)*ST_CELL_COLS+(w->x>>4));
+}
+/* The same 16x16 spatial index also accelerates the initial port search.
+ * Rebuild after the location shuffle. Only cells intersecting a 14-unit
+ * bounding square can contain direct routes. A wormhole destination is
+ * counted separately, exactly once, even if outside the local cells.
+ * The old scan is retained for synthetic/out-of-bounds coordinates. */
+#if ST_GNAT_FUEL_TANK != 14
+#error Regenerate exact starting radius table when changing Gnat range
+#endif
+static const uint8_t start_y[15]={14u,14u,14u,14u,14u,14u,13u,13u,12u,11u,11u,10u,8u,7u,5u};
+static uint8_t build_start_grid(const STGalaxy *g,STPlacementGrid *grid){
+    uint8_t i;
+    const STSystem *w=g->systems;
+    memset(grid->head,ST_SYSTEMS,sizeof(grid->head));
+    for(i=0u;i<ST_SYSTEMS;i++,w++){
+        uint8_t cell;
+        if(w->x>=ST_GALAXY_WIDTH || w->y>=ST_GALAXY_HEIGHT)return 0u;
+        cell=placement_cell(w);
+        grid->next[i]=grid->head[cell];
+        grid->head[cell]=i;
+    }
+    return 1u;
+}
+static uint8_t start_connected(const STGalaxy *g,const STPlacementGrid *grid,uint8_t index,uint8_t indexed){
+    const STSystem *w=&g->systems[index];
+    uint8_t x,y,row,count=0u,dest=ST_SYSTEMS,i,found;
+    uint8_t minx,miny,maxx,maxy;
+    if(!indexed)return reachable_count_limit(g,index,ST_GNAT_FUEL_TANK,3u)>=3u;
+    for(i=0u;i<ST_WORMHOLES;i++){
+        if(g->wormholes[i]==index){
+            dest=g->wormholes[i+1u==ST_WORMHOLES?0u:i+1u];
+            if(dest<ST_SYSTEMS && dest!=index)count=1u;
+            break;
+        }
+    }
+    minx=w->x>=14u?(uint8_t)((w->x-14u)>>4):0u;
+    miny=w->y>=14u?(uint8_t)((w->y-14u)>>4):0u;
+    maxx=(uint8_t)((w->x+14u)>>4);
+    maxy=(uint8_t)((w->y+14u)>>4);
+    if(maxx>=ST_CELL_COLS)maxx=ST_CELL_COLS-1u;
+    if(maxy>=ST_CELL_ROWS)maxy=ST_CELL_ROWS-1u;
+    row=(uint8_t)(miny*ST_CELL_COLS);
+    for(y=miny;y<=maxy;y++,row+=ST_CELL_COLS){
+        for(x=minx;x<=maxx;x++){
+            uint8_t j=grid->head[row+x];
+            while(j<ST_SYSTEMS){
+                if(j!=index && j!=dest){
+                    const STSystem *other=&g->systems[j];
+                    uint8_t dx=coord_delta(other->x,w->x);
+                    if(dx<=14u && coord_delta(other->y,w->y)<=start_y[dx]){
+                        if(++count>=3u)goto complete;
+                    }
+                }
+                j=grid->next[j];
+            }
+        }
+    }
+complete:
+    found=count>=3u;
+#ifndef __SDCC
+    assert(found==(reachable_count_limit(g,index,ST_GNAT_FUEL_TANK,3u)>=3u));
+#endif
+    return found;
+}
+uint8_t st_find_start(STGalaxy *g){
+    uint8_t i,chosen=ST_SYSTEMS;
+    STPlacementGrid grid;
+    uint8_t indexed=build_start_grid(g,&grid);
+    uint16_t possibilities=0;
+#ifdef ST_START_GRID_LEGACY
+    indexed=0u; /* Diagnostic control: use original candidate scan. */
+#endif
+    for(i=0;i<ST_SYSTEMS;i++){
+        const STWorldMarket *w=&g->systems[i].market;
+        if(w->tech<1 || w->tech>=6)continue;
+        /* Exact original starting ship range is Gnat fuel tank size 14. */
+        if(!start_connected(g,&grid,i,indexed))continue;
+        ++possibilities;
+        if(st_random(g,possibilities)==0)chosen=i;
+    }
+    if(chosen==ST_SYSTEMS){
+        /* Prefer a connected port of any tech level before accepting an
+         * isolated world. Only consume a fallback draw when needed. */
+        uint8_t candidate=(uint8_t)st_random(g,ST_SYSTEMS);
+        chosen=candidate;
+        for(i=0;i<ST_SYSTEMS;i++){
+            if(start_connected(g,&grid,candidate,indexed))return candidate;
+            candidate=(uint8_t)((candidate+1u)%ST_SYSTEMS);
+        }
+    }
+    return chosen;
 }
 static uint8_t placement_check(const STGalaxy *g,const STPlacementGrid *grid,const STSystem *w){
     uint8_t x,y,row,close=0u;

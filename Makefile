@@ -13,7 +13,7 @@ PROFILE_SOURCES = $(GAME_SOURCES) src/save_codec.c src/score_rules.c src/career.
 CAREER_ROUTE_SOURCES = src/map_projection.c tests/career_route.c
 CAREER_REPLAY_PLANNER = build/career-replay-planner
 PYTHON ?= python3
-.PHONY: all test test-emulator-parallel test-rng-latency test-career-replay test-preview-career clean reference-check
+.PHONY: all test test-emulator-parallel profile-startup test-start-grid-latency test-quest-distance-latency test-rng-latency test-career-replay test-preview-career clean reference-check
 all: $(ROM)
 $(ROM): src/save_crc_table.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
@@ -201,9 +201,18 @@ build/test_quote_refresh: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quote_refres
 # Logs land in build/emu-logs/; the run fails if any script fails.
 test-emulator-parallel: $(ROM) $(CAREER_REPLAY_PLANNER)
 	bash scripts/run-emulator-tests-parallel.sh 4
+	$(PYTHON) scripts/profile_startup.py $(ROM)
 test-rng-latency: $(ROM)
 	$(MAKE) ROM=build/starport-trader-legacy-rng.gbc GBC_CPPFLAGS=-DST_RNG_LEGACY
 	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-legacy-rng.gbc --baseline-fast
+test-start-grid-latency: $(ROM)
+	$(MAKE) ROM=build/starport-trader-legacy-start.gbc GBC_CPPFLAGS=-DST_START_GRID_LEGACY
+	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-legacy-start.gbc --baseline-fast
+test-quest-distance-latency: $(ROM)
+	$(MAKE) ROM=build/starport-trader-legacy-quest-distance.gbc GBC_CPPFLAGS=-DST_QUEST_DISTANCE_LEGACY
+	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-legacy-quest-distance.gbc --baseline-fast
+profile-startup: $(ROM)
+	$(PYTHON) scripts/profile_startup.py $(ROM)
 reference-check:
 	python3 scripts/verify_upstream_tables.py original/spacetrader
 $(CAREER_REPLAY_PLANNER): $(PROFILE_SOURCES) $(CAREER_ROUTE_SOURCES) tests/emulator_career_planner.c tests/career_route.h $(wildcard src/*.h)
