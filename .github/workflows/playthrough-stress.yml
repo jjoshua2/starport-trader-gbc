@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'tests/test_playthrough.c'
+      - 'tests/test_quest_routes.c'
       - 'scripts/summarize_playthrough.py'
       - '.github/workflows/playthrough-stress.yml'
   workflow_dispatch:
@@ -15,18 +16,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        seed: [83837, 83847, 83857, 83867, 83877]
+        seed: [90000, 90050, 90100, 90150, 90200, 90250, 90300, 90350, 90400, 90450]
     steps:
       - uses: actions/checkout@v4
       - name: Compile actual production engine
         run: make -j4 build/test_playthrough CC=gcc
-      - name: Run 200 fresh careers per partition
+      - name: Run 1000 fresh careers per partition
         shell: bash
         run: |
           set -o pipefail
           mkdir -p build/playthrough
           git rev-parse HEAD > build/playthrough/commit.txt
-          time build/test_playthrough --seed ${{ matrix.seed }} --seeds 10 --max-voyages 300 --max-days 500 --retire-at-budget > build/playthrough/careers.jsonl 2> >(tee build/playthrough/run.log >&2)
+          time build/test_playthrough --seed ${{ matrix.seed }} --seeds 50 --max-voyages 300 --max-days 500 --retire-at-budget --coverage > build/playthrough/careers.jsonl 2> >(tee build/playthrough/run.log >&2)
       - name: Summarize actual coverage
         if: always()
         run: python3 scripts/summarize_playthrough.py build/playthrough/careers.jsonl
@@ -48,11 +49,19 @@ jobs:
           set -o pipefail
           mkdir -p build/playthrough
           git rev-parse HEAD > build/playthrough/commit.txt
-          time build/test_playthrough-sanitize --seeds 5 --max-voyages 200 --max-days 400 --retire-at-budget > build/playthrough/saved.jsonl 2> >(tee build/playthrough/saved.log >&2)
-          time build/test_playthrough-sanitize --seeds 5 --max-voyages 200 --max-days 400 --retire-at-budget --save-every 0 --corrupt-every 0 > build/playthrough/control.jsonl 2> >(tee build/playthrough/control.log >&2)
+          time build/test_playthrough-sanitize --seeds 5 --coverage --max-voyages 200 --max-days 400 --retire-at-budget > build/playthrough/saved.jsonl 2> >(tee build/playthrough/saved.log >&2)
+          time build/test_playthrough-sanitize --seeds 5 --coverage --max-voyages 200 --max-days 400 --retire-at-budget --save-every 0 --corrupt-every 0 > build/playthrough/control.jsonl 2> >(tee build/playthrough/control.log >&2)
           python3 scripts/summarize_playthrough.py build/playthrough/saved.jsonl --compare build/playthrough/control.jsonl
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: sanitized-playthrough
           path: build/playthrough/
+
+  route-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Audit 2500 fresh directed galaxy graphs
+        run: make -j4 test-quest-routes CC=gcc

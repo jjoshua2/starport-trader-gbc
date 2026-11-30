@@ -70,7 +70,9 @@ TEST_BINARIES := \
 	build/test_rare_encounters \
 	build/test_ui_input \
 	build/test_playthrough \
-	build/test_live_profiles
+	build/test_live_profiles \
+	build/test_quest_routes \
+	build/test_quest_interactions
 
 TEST_HEADERS := $(wildcard src/*.h)
 TEST_OBJDIR := build/obj
@@ -233,4 +235,15 @@ test-playthrough-sanitize: build/test_playthrough-sanitize
 	./build/test_playthrough-sanitize $(PLAYTHROUGH_ARGS)
 
 build/test_live_profiles: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/tests/career_route.o $(TEST_OBJDIR)/tests/test_live_profiles.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+# Directed geometry and timed-quest feasibility, independent of play policies.
+.PHONY: test-quest-routes
+ROUTE_AUDIT_ARGS ?= 90000 500
+build/test_quest_routes: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quest_routes.o
+	$(CC) $(CFLAGS) $^ -o $@
+test-quest-routes: build/test_quest_routes
+	./build/test_quest_routes $(ROUTE_AUDIT_ARGS)
+
+build/test_quest_interactions: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_quest_interactions.o
 	$(CC) $(CFLAGS) $^ -o $@

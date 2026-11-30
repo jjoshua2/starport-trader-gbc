@@ -13,6 +13,7 @@
 #include "crew.h"
 #include "map_projection.h"
 #include "save_codec.h"
+#include "news.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -68,6 +69,28 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         }
         game.services.crew_roles = (uint8_t)(1u << ST_SKILL_PILOT);
         st_crew_refresh(&game);
+    } else if (!strcmp(type, "--ui-layout-extremes")) {
+        STHighScore result={"ABCDEFGHIJKLMNOPQRST",ST_SCORE_RETIRED,2u,65535u,99999999L};
+        /* Synthetic, current-format layout fixture. Not a claim of a
+         * controller-only playthrough or a new gameplay starting state. */
+        game.credits=500000UL;
+        game.galaxy.systems[game.current].market.tech=7u;
+        st_game_quotes(&game);
+        if(st_game_purchase_ship(&game,8u)!=ST_TRADE_OK)return 1;
+        if(!st_career_copy_name(game.commander_name,"ABCDEFGHIJKLMNOPQRST"))return 1;
+        game.gadget[0]=ST_GADGET_EXTRA_BAYS;game.gadget[1]=ST_GADGET_EXTRA_BAYS;
+        game.weapon[0]=ST_BUYABLE_WEAPONS;
+        game.shield[0]=0;game.shield[1]=1;game.shield[2]=2;
+        game.shield_strength[0]=100u;game.shield_strength[1]=200u;game.shield_strength[2]=350u;
+        game.cargo[ST_GOOD_WATER]=st_game_cargo_bays(&game);
+        game.cost_basis[ST_GOOD_WATER]=700u;
+        game.credits=ST_MAX_CREDITS;game.debt=ST_MAX_CREDITS;
+        game.days=65535u;game.reputation=65535u;game.kills=0xffffffffUL;
+        game.services.fees_paid=0xffffffffUL;
+        st_game_set_police_score(&game,-32768);
+        game.news_paid=1u;
+        game.port_news|=ST_PORT_NEWS_BIT(ST_PORT_GEMULON_RESCUED);
+        (void)st_scores_insert(&scores,&result);
     } else if (!strcmp(type, "--equipment-overview")) {
         /* UI fixture: a legal hull with special gear and partially depleted shields. */
         game.credits=500000UL;
@@ -392,12 +415,25 @@ int main(int argc, char *argv[]) {
     uint8_t earn_moon=(uint8_t)(argc==2 && !strcmp(argv[1],"--earn-moon"));
     uint8_t navigate_moon=(uint8_t)(argc==2 && !strcmp(argv[1],"--moon-route"));
     uint8_t read_progress=(uint8_t)(argc==2 && !strcmp(argv[1],"--profile-progress"));
-    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress)
+    uint8_t map_layout=(uint8_t)(argc==2 && !strcmp(argv[1],"--map-layout"));
+    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !map_layout)
         return write_fixture(argv[1], sram);
     if ((argc != 1 && argc != 2) || fread(sram, 1, sizeof(sram), stdin) != sizeof(sram) ||
         !st_save_load_slots(&game, sram)) {
         fputs("Could not load the cartridge snapshot with the packed Game Boy layout\n", stderr);
         return 1;
+    }
+    if(map_layout){
+        /* Read-only reference for controller chart tests. Projection and
+         * directed reachability are checked independently in host suites. */
+        for(offset=0;offset<ST_SYSTEMS;++offset){
+            const STSystem *system=&game.galaxy.systems[offset];
+            printf("%s %u %u %u %u\n",st_system_names[offset],
+                (unsigned)st_map_column(system),(unsigned)st_map_row(system),
+                (unsigned)st_map_is_reachable(&game,(uint8_t)offset),
+                (unsigned)st_is_wormhole_route(&game.galaxy,game.current,(uint8_t)offset));
+        }
+        return 0;
     }
     if(read_progress){
         STProfileProgress progress;

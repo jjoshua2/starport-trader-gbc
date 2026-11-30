@@ -29,7 +29,7 @@ Open **SHIPYARD** from the spaceport. D-pad UP/DOWN chooses fuel, repairs, ships
 
 **Save compatibility.** Before the full v1 release, only the current save schema is supported. Earlier preview SRAM formats are intentionally obsolete; an unsupported save starts at the title with no career or rankings. Each of the four career banks contains two CRC-checked copies of the complete game state, local rankings, and personal legacy profile. The cartridge uses 32 KiB SRAM (four 8 KiB banks), one per player. The fourth slot uses the same current schema as the original three. No save in one career may overwrite another. No migration code is required as features are added; change the single format marker for incompatible layout changes. The full v1 release will establish the first supported compatibility baseline. Each career stores its own permanent profile (completion statistics, moon-victory count, captain history and reserved unlock bytes), with 16 reserved career-state bytes for future content. No New Game Plus gameplay or unlock condition is enabled in v1. The loader defensively clamps excess fuel to installed tank capacity.
 
-From the shipyard, SELECT opens a read-only fitted-equipment overview with all laser, shield and gadget slots, shield strength, current hull and fuel capacity. Buy Equipment remembers its category and item independently of Sell Equipment, and the ship catalog opens at your current hull. Purchases still use the original eligibility rules and explicit confirmation.
+From the shipyard, SELECT opens a read-only fitted-equipment overview with all laser, shield and gadget slots, shield strength, current hull and fuel capacity. Buy Equipment remembers its category and item independently of Sell Equipment, and the ship catalog opens at your current hull. Equipment browsing displays the original technology, available-slot, debt and affordability restrictions before confirmation. Blocked items cannot open a purchase confirmation; available purchases still require explicit confirmation.
 
 ## Hybrid graphics and sound
 
@@ -75,7 +75,7 @@ The original Space Monster mission at Acamar and Dragonfly investigation through
 
 The Scarab mission appears for experienced commanders, and its stolen ship attacks when emerging from a reserved wormhole. Only Pulse and Morgan's lasers can damage it. Destroy it and claim a +50 hull-strength upgrade for your current ship; selling or losing the hull removes the upgrade.
 
-Dr. Fehler's experiment offers a one-use Portable Singularity if stopped at Daled before the deadline. In the Galaxy Map, SELECT toggles singularity mode when available; UP/DOWN select any other world, A confirms the free jump and B cancels. Failure causes temporary space-time disruptions.
+Dr. Fehler's experiment offers a one-use Portable Singularity if stopped at Daled before the deadline. In the Galaxy Map, SELECT toggles singularity mode when available; UP/DOWN select any other world, LEFT/RIGHT skip ten eligible destinations, A opens the explicit free-jump confirmation and B cancels. Failure causes temporary space-time disruptions.
 
 All six original very rare encounter types are available after day ten. Captains can exchange specific equipment for skills; mysterious tonic bottles affect skills; the Marie Celeste may be looted at the risk of customs. These encounters happen at most once per career and survive power cycling.
 

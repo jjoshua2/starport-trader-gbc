@@ -25,10 +25,10 @@ static const char *const names[]={"merchant","pirate","navy","explorer"};
 static const uint8_t skills[POLICIES][4]={{7,2,8,3},{7,7,3,3},{7,7,2,4},{7,4,4,5}};
 enum { BUY, SELL, FUEL, REPAIR, BORROW, REPAY, SHIP, EQUIP, HIRE, DISMISS,
        POD, INSURANCE, NEWS, QUEST, WARP, JUMP, ACT, ORBIT, PLUNDER, JETTISON,
-       FINISH, COMMANDS };
+       FINISH, SELL_EQUIP, COMMANDS };
 static const char *const commands[]={"buy","sell","fuel","repair","borrow","repay",
     "ship","equip","hire","dismiss","pod","insurance","news","quest","warp",
-    "jump","encounter","orbit","plunder","jettison","finish"};
+    "jump","encounter","orbit","plunder","jettison","finish","sell_equipment"};
 #define EVENTS (ST_EVENT_EXPERIMENT_FAILED+1u)
 #define KINDS (ST_ENC_CUSTOMS+1u)
 #define ACTIONS (ST_ENC_ACTION_PLUNDER+1u)
@@ -41,13 +41,13 @@ typedef struct {
 } Stats;
 typedef struct {
     uint32_t seed,seeds,max_voyages,max_days,max_commands,save_every,corrupt_every;
-    unsigned policy,difficulty,trace,retire,smoke;
+    unsigned policy,difficulty,trace,retire,smoke,coverage;
 } Config;
-static Config cfg={83837u,1u,100u,200u,12000u,53u,3u,POLICIES,ST_DIFFICULTIES,0u,0u,0u};
+static Config cfg={83837u,1u,100u,200u,12000u,53u,3u,POLICIES,ST_DIFFICULTIES,0u,0u,0u,0u};
 static STGame g,twin,before,prior,loaded;
 static STHighScores scores,twin_scores,prior_scores,loaded_scores;
 static uint8_t ram[ST_SAVE_RAM_BYTES],ram_before[ST_SAVE_RAM_BYTES],torn[ST_SAVE_RAM_BANK_BYTES];
-static unsigned moon_hint;
+static unsigned moon_hint,hire_day,deliberate_departure;
 static uint16_t visits[ST_SYSTEMS],remembered[ST_SYSTEMS][ST_GOODS];
 static Stats stats;
 static uint32_t seed,policy_rng;
@@ -62,9 +62,9 @@ static void require(int ok,const char *why){
         g.current,g.days,g.credits,g.debt,g.fuel,g.hull,g.galaxy.rng_state,policy_rng,why);
     fprintf(stderr,"Replay gameplay: build/test_playthrough --seed %" PRIu32 " --policy %s --difficulty %u"
         " --max-voyages %" PRIu32 " --max-days %" PRIu32 " --max-commands %" PRIu32
-        " --save-every %" PRIu32 " --corrupt-every %" PRIu32 "%s --trace\n",
+        " --save-every %" PRIu32 " --corrupt-every %" PRIu32 "%s%s --trace\n",
         seed,names[policy],difficulty,cfg.max_voyages,cfg.max_days,cfg.max_commands,
-        cfg.save_every,cfg.corrupt_every,cfg.retire?" --retire-at-budget":"");
+        cfg.save_every,cfg.corrupt_every,cfg.retire?" --retire-at-budget":"",cfg.coverage?" --coverage":"");
     fprintf(stderr,"For persistent bank-history failures rerun original matrix: --seed %" PRIu32
         " --seeds %" PRIu32 " (same other options)\n",cfg.seed,cfg.seeds);
     exit(1);
@@ -204,6 +204,7 @@ static uint32_t apply(STGame *s,STHighScores *rank,Command c){
     case PLUNDER:return st_game_encounter_plunder(s,(uint8_t)c.a,(uint16_t)c.qty);
     case JETTISON:return st_game_encounter_jettison(s,(uint8_t)c.a,(uint16_t)c.qty);
     case FINISH:return st_career_finish(s,rank,(uint8_t)c.a);
+    case SELL_EQUIP:return st_game_sell_equipment(s,(uint8_t)c.a,(uint8_t)c.b);
     default:abort();
     }
 }
@@ -235,6 +236,22 @@ static int run(unsigned op,unsigned a,unsigned b,uint32_t qty){
                 g.credits==min32(ST_MAX_CREDITS,before.credits+n*before.sell_price[a]) &&
                 g.cost_basis[a]==(uint64_t)before.cost_basis[a]*g.cargo[a]/before.cargo[a] &&
                 g.galaxy.systems[g.current].stock[a]==before.galaxy.systems[g.current].stock[a],"sell accounting");
+        }else if(op==FUEL){
+            uint32_t n=g.fuel-before.fuel;
+            require(g.fuel>before.fuel && n<=qty && g.credits+n*st_game_fuel_cost(&before)==before.credits,
+                "refuel accounting");
+        }else if(op==REPAIR){
+            uint32_t n=g.hull-before.hull;
+            require(g.hull>before.hull && n<=qty &&
+                g.credits+n*st_shiptypes[before.ship_type].repair_cost==before.credits,"repair accounting");
+        }else if(op==SHIP){
+            int64_t balance=(int64_t)before.credits-st_game_ship_delta(&before,(uint8_t)a);
+            require(balance>=0 && g.credits==min32(ST_MAX_CREDITS,(uint32_t)balance) && g.ship_type==a,
+                "ship trade-in accounting");
+        }else if(op==HIRE){
+            require(st_mercenary_count(&g)==st_mercenary_count(&before)+1u,"hire did not occupy berth");
+        }else if(op==DISMISS){
+            require(st_mercenary_count(&g)+1u==st_mercenary_count(&before),"dismissal did not free berth");
         }else if(op==BORROW){
             require(g.credits==before.credits+r && g.debt==before.debt+r &&
                 r<=st_game_available_loan(&before),"loan accounting");
@@ -253,7 +270,7 @@ static int run(unsigned op,unsigned a,unsigned b,uint32_t qty){
         ++stats.rejected;++stats.refused[op];
         /* Some special event failure paths intentionally update the news.
          * Only assert atomicity for preflight-checked economy/travel APIs. */
-        if(op==BUY || op==SELL || op==WARP || op==JUMP)
+        if(op==BUY || op==SELL || op==WARP || op==JUMP || op==SELL_EQUIP || op==EQUIP || op==SHIP)
             require(!memcmp(&g,&before,sizeof(g)),"rejected transaction mutated state");
     }
     if(op==ACT && a<ACTIONS)++stats.actions[a];
@@ -287,6 +304,29 @@ static unsigned first_hop(unsigned target){
     }
     return ST_SYSTEMS;
 }
+/* Test bot heuristics, not game balance. Shields count toward survivability;
+ * Scarab ignores beam and military lasers, so count only effective weapons. */
+static uint32_t durability(const STGame *s){
+    unsigned i;
+    uint32_t total=s->hull;
+    for(i=0;i<ST_SLOTS;i++)total+=s->shield_strength[i];
+    return total;
+}
+static uint32_t scarab_power(void){
+    return st_enc_total_weapons(g.weapon,0,0)+st_enc_total_weapons(g.weapon,3,3);
+}
+static int ready_for(unsigned kind){
+    uint32_t power=st_enc_total_weapons(g.weapon,-1,-1);
+    /* At port shields are replenished on departure; use installed capacity. */
+    uint32_t defense=g.hull;
+    unsigned i;
+    for(i=0;i<ST_SLOTS;i++)if(g.shield[i]>=0)defense+=st_shields[(unsigned)g.shield[i]].power;
+    if(kind==ST_ENC_SCARAB)return scarab_power()>=30u && defense>=350u;
+    return power>=60u && defense>=350u;
+}
+static int intentional_delay(void){
+    return cfg.coverage && policy==EXPLORER && seed%4u==0u;
+}
 static unsigned target_world(void){
     /* Known destinations of accepted quests. The explorer additionally seeks
      * hidden offer locations (coverage mode, not a realistic player). */
@@ -295,13 +335,14 @@ static unsigned target_world(void){
     if(st_reactor_active(&g) || g.cargo_quests.reactor==ST_REACTOR_REWARD)return ST_REACTOR_NIX;
     if(g.campaign_extra.invasion && g.campaign_extra.invasion<=ST_INVASION_REWARD)return ST_EVENT_GEMULON;
     if(g.wild.status==1u)return ST_EVENT_KRAVAT;
-    if(st_experiment_open(&g) || g.experiment_status==ST_EX_FAILED)return ST_EX_DALED;
+    if((st_experiment_open(&g) && !intentional_delay()) || g.experiment_status==ST_EX_FAILED)return ST_EX_DALED;
     if(g.campaign.medicine==1u)return ST_EVENT_JAPORI;
     if(g.campaign_extra.jarek==1u)return ST_EVENT_DEVIDIA;
     if(g.campaign.artifact)return g.campaign.locations[ST_CAMPAIGN_LOCATIONS-1u];
-    if(g.monster_status==1u || g.monster_status==2u)return ST_BOSS_ACAMAR;
-    if(g.dragonfly_status>=1u && g.dragonfly_status<=6u)return st_boss_dragonfly_target(g.dragonfly_status);
-    if(g.scarab_status==ST_SCARAB_HUNT){
+    if(g.monster_status==2u || (g.monster_status==1u && ready_for(ST_ENC_MONSTER)))return ST_BOSS_ACAMAR;
+    if(g.dragonfly_status>=1u && g.dragonfly_status<=6u &&
+        (g.dragonfly_status!=4u || ready_for(ST_ENC_DRAGONFLY)))return st_boss_dragonfly_target(g.dragonfly_status);
+    if(g.scarab_status==ST_SCARAB_HUNT && ready_for(ST_ENC_SCARAB)){
         for(i=0;i<ST_WORMHOLES;i++)
             if(st_is_wormhole_route(&g.galaxy,g.galaxy.wormholes[i],g.scarab_exit))
                 return g.current==g.galaxy.wormholes[i]?g.scarab_exit:g.galaxy.wormholes[i];
@@ -337,6 +378,7 @@ static unsigned target_world(void){
 }
 static int wants_event(unsigned event){
     if(event==ST_EVENT_MOON_CLAIM || event==ST_EVENT_MOON_SALE || event==ST_EVENT_LOTTERY)return 1;
+    if(event==ST_EVENT_EXPERIMENT_STOP && intentional_delay())return 0;
     if(policy==EXPLORER)return 1;
     if(policy==PIRATE && (event==ST_EVENT_WILD_PICKUP || event==ST_EVENT_WILD_DELIVERY ||
         event==ST_EVENT_WILD_LEAVE || (event>=ST_EVENT_REACTOR_PICKUP && event<=ST_EVENT_MORGAN_LASER)))return 1;
@@ -349,7 +391,9 @@ static void maintain(void){
     unsigned i,j,best=ST_BUYABLE_SHIPS,offer;
     int32_t best_delta=0;
     const STShipType *ship=&st_shiptypes[g.ship_type];
-    const unsigned combat=policy==PIRATE || policy==NAVY;
+    const unsigned combat=policy==PIRATE || policy==NAVY || policy==EXPLORER;
+    const unsigned scarab=g.scarab_status==ST_SCARAB_HUNT;
+    unsigned dismissed=0;
     uint32_t reserve;
     if(g.debt && g.credits>g.debt+1200u)run(REPAY,0,0,g.debt);
     if(g.credits<400u && !g.debt && st_game_available_loan(&g))run(BORROW,0,0,600u);
@@ -375,13 +419,33 @@ static void maintain(void){
         if(best<ST_BUYABLE_SHIPS && best_delta>0)run(SHIP,best,0,0);
     }
     ship=&st_shiptypes[g.ship_type];
-    if(combat && !g.debt && g.credits<400000u){
+    if(combat && !g.debt && (g.credits<400000u || st_campaign_open_quests(&g))){
         for(i=0;i<ship->weapon_slots;i++)if(g.weapon[i]<0){
-            for(j=ST_BUYABLE_WEAPONS;j>0;j--)if(st_weapons[j-1u].price<g.credits/3u &&
+            for(j=scarab?1u:ST_BUYABLE_WEAPONS;j>0;j--)if(st_weapons[j-1u].price<g.credits/3u &&
                 st_weapons[j-1u].min_tech<=g.galaxy.systems[g.current].market.tech){
                 run(EQUIP,ST_EQUIP_WEAPON,j-1u,0);break;
             }
             break;
+        }
+        /* Replace ordinary weak gear only if its replacement is already
+         * affordable; never sell Morgan's unique laser. */
+        if(!scarab && g.credits>30000u && ship->weapon_slots &&
+            g.weapon[ship->weapon_slots-1u]>=0){
+            unsigned weakest=0;
+            for(i=1;i<ship->weapon_slots;i++)if(g.weapon[i]<g.weapon[weakest])weakest=i;
+            for(j=ST_BUYABLE_WEAPONS;j>0;j--)if((int)(j-1u)>g.weapon[weakest] &&
+                st_weapons[j-1u].price<g.credits/3u &&
+                st_weapons[j-1u].min_tech<=g.galaxy.systems[g.current].market.tech){
+                if(run(SELL_EQUIP,ST_EQUIP_WEAPON,weakest,0))run(EQUIP,ST_EQUIP_WEAPON,j-1u,0);
+                break;
+            }
+        }
+        if(scarab && scarab_power()<30u && g.credits>10000u &&
+            st_weapons[0].min_tech<=g.galaxy.systems[g.current].market.tech){
+            for(i=0;i<ship->weapon_slots;i++)if(g.weapon[i]==1 || g.weapon[i]==2){
+                if(g.wild.status!=1u && run(SELL_EQUIP,ST_EQUIP_WEAPON,i,0))run(EQUIP,ST_EQUIP_WEAPON,0,0);
+                break;
+            }
         }
         for(i=0;i<ship->shield_slots;i++)if(g.shield[i]<0){
             for(j=ST_BUYABLE_SHIELDS;j>0;j--)if(st_shields[j-1u].price<g.credits/3u &&
@@ -394,12 +458,23 @@ static void maintain(void){
     if(!g.services.escape_pod && g.credits>8000u)run(POD,0,0,0);
     if(g.services.escape_pod && !g.services.insurance && g.credits>10000u)run(INSURANCE,0,0,0);
     if(g.services.insurance && g.credits<500u)run(INSURANCE,0,0,0);
-    if(st_mercenary_count(&g) && g.credits<4u*st_game_next_service_cost(&g))run(DISMISS,0,0,0);
+    if(st_mercenary_count(&g) && (g.credits<4u*st_game_next_service_cost(&g) ||
+        (cfg.coverage && g.days>=hire_day+5u && seed%3u==0u)))
+        dismissed=(unsigned)run(DISMISS,0,0,0);
     offer=st_mercenary_offer(&g);
-    if(offer && g.credits>5000u && st_crew_occupied_berths(&g)<st_crew_capacity(g.ship_type)){
+    if(!dismissed && offer && g.credits>5000u && st_crew_occupied_berths(&g)<st_crew_capacity(g.ship_type)){
         unsigned role=combat?ST_SKILL_FIGHTER:ST_SKILL_TRADER;
         if(st_mercenary_skill(&g,(uint8_t)offer,(uint8_t)role)>st_game_effective_skill(&g,(uint8_t)role))
-            run(HIRE,offer,0,0);
+            if(run(HIRE,offer,0,0))hire_day=g.days;
+    }
+    /* Coverage-only branch: voluntarily discharge Wild via shop commands.
+     * No quest flag or live weapon array is edited by the harness. */
+    if(cfg.coverage && seed%4u==2u && g.wild.status==1u && !deliberate_departure){
+        for(i=0;i<ST_SLOTS;){
+            if(g.weapon[i]==1 || g.weapon[i]==2){if(run(SELL_EQUIP,ST_EQUIP_WEAPON,i,0))continue;}
+            ++i;
+        }
+        deliberate_departure=1;
     }
 }
 static uint32_t route_cost(unsigned to){
@@ -423,6 +498,24 @@ static int port(void){
         require(event<EVENTS,"unknown campaign event");
         ++stats.offers[event];
         if(!wants_event(event))break;
+        /* Clear ordinary gear only when a pending special reward needs a slot. */
+        if(event==ST_EVENT_LIGHTNING_SHIELD && st_shiptypes[g.ship_type].shield_slots){
+            unsigned n=st_shiptypes[g.ship_type].shield_slots;
+            if(g.shield[n-1u]>=0 && g.shield[0]>=0 && g.shield[0]<2)
+                run(SELL_EQUIP,ST_EQUIP_SHIELD,0,0);
+        }
+        if(event==ST_EVENT_MORGAN_LASER && st_shiptypes[g.ship_type].weapon_slots){
+            unsigned n=st_shiptypes[g.ship_type].weapon_slots;
+            if(g.weapon[n-1u]>=0 && g.weapon[0]>=0 && g.weapon[0]<3 && g.wild.status!=1u)
+                run(SELL_EQUIP,ST_EQUIP_WEAPON,0,0);
+        }
+        if(event==ST_EVENT_COMPACTOR && st_shiptypes[g.ship_type].gadget_slots){
+            unsigned n=st_shiptypes[g.ship_type].gadget_slots;
+            if(g.gadget[n-1u]>=0 && g.gadget[0]>=0 && g.gadget[0]<(int)ST_GADGET_FUEL_COMPACTOR)
+                run(SELL_EQUIP,ST_EQUIP_GADGET,0,0);
+        }
+        if(event==ST_EVENT_JAREK_PICKUP && st_mercenary_count(&g) &&
+            st_crew_occupied_berths(&g)>=st_crew_capacity(g.ship_type))run(DISMISS,0,0,0);
         if(event==ST_EVENT_MOON_CLAIM)return run(FINISH,ST_CAREER_CHARTERED,0,0);
         if(!run(QUEST,event,0,0))break;
     }
@@ -491,10 +584,14 @@ static int contact(void){
         (policy==NAVY && kind>=ST_ENC_PIRATE && (kind==ST_ENC_PIRATE || (kind>=ST_ENC_MANTIS && kind<=ST_ENC_SCARAB)));
     if(policy==EXPLORER && kind>=ST_ENC_MONSTER && kind<=ST_ENC_SCARAB)combat=1;
     {
-        uint32_t ours=st_enc_total_weapons(g.weapon,-1,-1),theirs=st_enc_total_weapons(s->opponent.ship.weapon,-1,-1);
-        combat=combat && ours && g.hull>st_game_hull_max(&g)/2u &&
+        uint32_t ours=kind==ST_ENC_SCARAB?scarab_power():st_enc_total_weapons(g.weapon,-1,-1);
+        uint32_t theirs=st_enc_total_weapons(s->opponent.ship.weapon,-1,-1);
+        uint32_t enemy=s->opponent.ship.hull,ours_hp=durability(&g);
+        for(i=0;i<ST_SLOTS;i++)enemy+=s->opponent.ship.shield_strength[i];
+        combat=combat && ours && (g.hull>st_game_hull_max(&g)/3u || ours_hp>g.hull+100u) &&
             (s->opponent_fleeing || (g.credits>1500u || !theirs)) &&
-            ((uint32_t)g.hull*ours >= (uint32_t)s->opponent.ship.hull*theirs || kind==ST_ENC_MONSTER);
+            (ours_hp*ours>=enemy*theirs || (kind>=ST_ENC_MONSTER && kind<=ST_ENC_SCARAB &&
+                ready_for(kind) && ours_hp*ours*2u>=enemy*theirs));
         /* Do not chase retreating opponents indefinitely or spend the last
          * repair budget on a fight that is no longer necessary. */
         if(s->opponent_fleeing && s->rounds>=12u)combat=0;
@@ -514,6 +611,7 @@ static int contact(void){
         case ST_ENC_ACTION_SALVAGE:case ST_ENC_ACTION_PLUNDER:ratings[i]=st_game_hold(&g)<st_game_cargo_bays(&g)?100:0;break;
         case ST_ENC_ACTION_BUY:case ST_ENC_ACTION_SELL:ratings[i]=55;break;
         case ST_ENC_ACTION_MEET:case ST_ENC_ACTION_DRINK:case ST_ENC_ACTION_LOOT:ratings[i]=policy==EXPLORER?99:45;break;
+        case ST_ENC_ACTION_GIVE_ARTIFACT:ratings[i]=cfg.coverage && policy==EXPLORER && seed%4u==1u?110:20;break;
         case ST_ENC_ACTION_JETTISON:ratings[i]=policy==PIRATE && st_game_hold(&g)==st_game_cargo_bays(&g)?75:0;break;
         default:ratings[i]=20;break;
         }
@@ -553,7 +651,7 @@ static void play(void){
     const char *reason="budget";
     uint8_t *bank=ram+policy*ST_SAVE_RAM_BANK_BYTES;
     STProfileProgress progress;
-    memset(&stats,0,sizeof(stats));memset(visits,0,sizeof(visits));memset(remembered,0,sizeof(remembered));moon_hint=ST_SYSTEMS;
+    memset(&stats,0,sizeof(stats));memset(visits,0,sizeof(visits));memset(remembered,0,sizeof(remembered));moon_hint=ST_SYSTEMS;hire_day=0;deliberate_departure=0;
     last=(Command){WARP,0,0,0};
     policy_rng=seed^UINT32_C(0x9e3779b9)^(policy*UINT32_C(0x85ebca6b))^(difficulty*UINT32_C(0xc2b2ae35));
     if(!policy_rng)policy_rng=1;
@@ -602,6 +700,7 @@ static void play(void){
         reason,g.game_over,stats.attempted,stats.accepted,stats.rejected,stats.voyages,g.days,stats.worlds,
         stats.contacts,stats.saves,stats.rollbacks,stats.torn_writes,stats.headlines,g.credits,g.debt,st_career_worth(&g),
         g.ship_type,g.police_score,g.reputation,g.kills);
+    printf(",\"coverage_mode\":%u",cfg.coverage);
     array("operations",stats.ops,COMMANDS);array("refusals",stats.refused,COMMANDS);
     array("encounters",stats.kinds,KINDS);array("actions",stats.actions,ACTIONS);
     array("outcomes",stats.outcomes,OUTCOMES);array("offers",stats.offers,EVENTS);array("quests",stats.quests,EVENTS);
@@ -620,6 +719,7 @@ int main(int argc,char **argv){
     for(i=1;i<(unsigned)argc;i++){
         const char *arg=argv[i],*v;
         if(!strcmp(arg,"--trace")){cfg.trace=1;continue;}
+        if(!strcmp(arg,"--coverage")){cfg.coverage=1;continue;}
         if(!strcmp(arg,"--retire-at-budget")){cfg.retire=1;continue;}
         if(!strcmp(arg,"--smoke")){cfg.smoke=1;cfg.retire=1;continue;}
         if(i+1u>=(unsigned)argc){fprintf(stderr,"Missing value for %s\n",arg);return 2;}

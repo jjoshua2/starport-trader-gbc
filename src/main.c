@@ -96,6 +96,10 @@ static uint32_t gear_cost(uint8_t index){
     else price=st_gadgets[index].price;
     return (price*(uint32_t)(100u-game.trader_skill))/100u;
 }
+static uint8_t sell_slot_count(void){
+    const STShipType *ship=&st_shiptypes[game.ship_type];
+    return sell_category==ST_EQUIP_WEAPON?ship->weapon_slots:sell_category==ST_EQUIP_SHIELD?ship->shield_slots:ship->gadget_slots;
+}
 static int8_t gear_owned(uint8_t slot){
     if(sell_category==ST_EQUIP_WEAPON)return game.weapon[slot];
     if(sell_category==ST_EQUIP_SHIELD)return game.shield[slot];
@@ -105,14 +109,14 @@ static uint8_t gear_already_installed(void){
     return gear_category==ST_EQUIP_GADGET && gear_item!=ST_GADGET_EXTRA_BAYS &&
            st_game_has_gadget(&game,gear_item);
 }
-static void feedback_line(void){
+static void feedback_line(uint8_t status){
     gotoxy(0,15);
-    if(ship_feedback==ST_TRADE_OK)printf("DONE");
-    else if(ship_feedback==ST_TRADE_NO_FUNDS)printf("NOT ENOUGH CREDITS");
-    else if(ship_feedback==ST_TRADE_NO_SPACE)printf("CARGO TOO FULL");
-    else if(ship_feedback==ST_TRADE_NO_SLOT)printf("NO EQUIPMENT SLOTS");
-    else if(ship_feedback==ST_TRADE_DEBT)printf("REPAY DEBT FIRST");
-    else if(ship_feedback==ST_TRADE_UNAVAILABLE)printf("NOT SOLD HERE");
+    if(status==ST_TRADE_OK)printf("DONE");
+    else if(status==ST_TRADE_NO_FUNDS)printf("NOT ENOUGH CREDITS");
+    else if(status==ST_TRADE_NO_SPACE)printf("CARGO TOO FULL");
+    else if(status==ST_TRADE_NO_SLOT)printf("NO EQUIPMENT SLOTS");
+    else if(status==ST_TRADE_DEBT)printf("REPAY DEBT FIRST");
+    else if(status==ST_TRADE_UNAVAILABLE)printf("NOT SOLD HERE");
 }
 
 
@@ -145,6 +149,17 @@ static uint8_t max_trade_quantity(void){
     if(!dumping)return st_trade_screen_max_quantity(&game,good,tab_sell);
     n=dumping==1u ? st_game_dump_limit(&game,good) : dumping==3u ? st_game_encounter_plunder_limit(&game,enc_good) : game.cargo[enc_good];
     return (uint8_t)(n>75u?75u:n);
+}
+static uint16_t trade_price(void){
+    uint8_t selected=dumping>=2u?enc_good:good;
+    return dumping==1u ? 5u*(game.difficulty+1u) :
+           dumping>=2u ? 0u : tab_sell?game.sell_price[selected]:game.buy_price[selected];
+}
+/* A proposed quantity is UI-only: keep the static artwork and quoted fields. */
+static void draw_trade_values(uint8_t limit,uint8_t clear){
+    if(clear)fill_bkg_rect(0,10,20,2,0u);
+    gotoxy(0,10);printf("Quantity: %u / %u",(unsigned)quantity,(unsigned)limit);
+    gotoxy(0,11);printf("Total: ");print_credits((uint32_t)quantity*trade_price());
 }
 static void header(void){
     gotoxy(0,0);printf("STARPORT TRADER");
@@ -316,8 +331,7 @@ static void draw(void){
     }else if(page==PAGE_TRADE){
         uint8_t selected=dumping>=2u?enc_good:good;
         uint8_t maxq=max_trade_quantity();
-        uint16_t price=dumping==1u ? 5u*(game.difficulty+1u) :
-                       dumping>=2u ? 0u : tab_sell?game.sell_price[selected]:game.buy_price[selected];
+        uint16_t price=trade_price();
         gotoxy(0,3);printf("%s: %s",dumping==1u?"Dump":dumping==2u?"Jettison":dumping==3u?"Take":tab_sell?"Sell":"Buy",st_goods[selected].name);
         gotoxy(0,5);printf("Price: %u",(unsigned)price);
         st_draw_trade_icon(selected);
@@ -325,8 +339,7 @@ static void draw(void){
         gotoxy(0,7);if(dumping==2u)printf("Risk: police record");
         else printf("Available: %u",(unsigned)(dumping==3u?game.encounter.session.opponent.cargo[selected]:game.galaxy.systems[game.current].stock[selected]));
         gotoxy(0,8);printf("Free bays: %u",(unsigned)(st_game_cargo_bays(&game)-st_game_hold(&game)));
-        gotoxy(0,10);printf("Quantity: %u / %u",(unsigned)quantity,(unsigned)maxq);
-        gotoxy(0,11);printf("Total: ");print_credits((uint32_t)quantity*price);
+        draw_trade_values(maxq,0u);
         gotoxy(0,14);printf("UP/DN +/-1");
         gotoxy(0,15);printf("LEFT/RIGHT +/-5");
         gotoxy(0,16);printf("SEL: Max / 1");
@@ -351,7 +364,7 @@ static void draw(void){
             gotoxy(0,(uint8_t)(8u+i));
             printf("%c%s",ship_menu==i?'>':' ',ship_actions[i]);
         }
-        feedback_line();
+        feedback_line(ship_feedback);
         gotoxy(0,16);printf("SEL: FITTED GEAR");
         gotoxy(0,17);printf("A SELECT  B BACK");
     }else if(page==PAGE_EQUIPMENT_OVERVIEW){
@@ -367,7 +380,7 @@ static void draw(void){
             if(st_crew_has_role(&game,i))printf("ABOARD");
         }
         gotoxy(0,13);printf("Current skill: %u",(unsigned)st_game_effective_skill(&game,crew_role));
-        feedback_line();
+        feedback_line(ship_feedback);
         gotoxy(0,17);printf("%s",st_crew_has_role(&game,crew_role) ? "A DISMISS  B BACK" : "B BACK");
     }else if(page==PAGE_SHIP_LIST || page==PAGE_SHIP_CONFIRM){
         const STShipType *ship=&st_shiptypes[chosen_ship];
@@ -399,6 +412,7 @@ static void draw(void){
         st_draw_ship_portrait(chosen_ship);
     }else if(page==PAGE_GEAR_LIST || page==PAGE_GEAR_CONFIRM){
         uint8_t installed=gear_already_installed();
+        uint8_t status=st_game_equipment_buy_status(&game,gear_category,gear_item);
         gotoxy(0,3);printf("EQUIPMENT BUY");
         gotoxy(0,4);printf("%s %u/%u",gear_categories[gear_category],
             (unsigned)(gear_item+1u),(unsigned)item_count());
@@ -408,25 +422,27 @@ static void draw(void){
         gotoxy(0,9);printf("Credits: ");print_credits(game.credits);
         gotoxy(0,11);printf("Tech level: %u",(unsigned)game.galaxy.systems[game.current].market.tech);
         gotoxy(0,12);printf("Needs tech: %u",(unsigned)(gear_category==ST_EQUIP_WEAPON?st_weapons[gear_item].min_tech:gear_category==ST_EQUIP_SHIELD?st_shields[gear_item].min_tech:st_gadgets[gear_item].min_tech));
+        if(ship_feedback==ST_TRADE_OK){gotoxy(0,14);printf("DONE");}
         if(installed){gotoxy(0,15);printf("ALREADY INSTALLED");}
-        else feedback_line();
+        else if(status!=ST_TRADE_OK)feedback_line(status);
         gotoxy(0,16);
         if(page==PAGE_GEAR_CONFIRM)printf("A: CONFIRM BUY");
         else printf("LR: TYPE UP/DN: ITEM");
-        gotoxy(0,17);printf("%s",installed ? "B: BACK" : "A: OK   B: BACK");
+        gotoxy(0,17);printf("%s",status==ST_TRADE_OK ? "A: OK   B: BACK" : "B: BACK");
     }else if(page==PAGE_GEAR_SELL || page==PAGE_GEAR_SELL_CONFIRM){
         int8_t owned=gear_owned(gear_slot);
         gotoxy(0,3);printf("EQUIPMENT SELL");
         gotoxy(0,4);printf("%s SLOT %u",gear_categories[sell_category],(unsigned)(gear_slot+1u));
         gotoxy(0,6);
-        if(owned<0)printf("(empty slot)");
+        if(gear_slot>=sell_slot_count())printf("(not available)");
+        else if(owned<0)printf("(empty slot)");
         else printf("%s",gear_name(sell_category,(uint8_t)owned));
         gotoxy(0,8);printf("Cr: ");print_credits(game.credits);
-        feedback_line();
+        feedback_line(ship_feedback);
         gotoxy(0,16);
         if(page==PAGE_GEAR_SELL_CONFIRM)printf("A: CONFIRM SELL");
         else printf("LR: TYPE UP/DN: SLOT");
-        gotoxy(0,17);printf("A: OK   B: BACK");
+        gotoxy(0,17);printf("%s",gear_slot<sell_slot_count() && owned>=0?"A: OK   B: BACK":"B: BACK");
     }
 }
 /* Native speed switch, following the documented KEY1/STOP protocol.
@@ -800,6 +816,7 @@ static void press(uint8_t key){
            if(max_trade_quantity()>0){quantity=1;page=PAGE_TRADE;}
         }
     }else if(page==PAGE_TRADE){
+        uint8_t previous=quantity;
         limit=max_trade_quantity();
         quantity=st_ui_quantity(quantity,limit,0);
         if(key & (J_B|J_A)){
@@ -819,7 +836,12 @@ static void press(uint8_t key){
             if(key & J_RIGHT)quantity=st_ui_quantity(quantity,limit,5);
             if(key & J_LEFT)quantity=st_ui_quantity(quantity,limit,-5);
         }
+        if(page==PAGE_TRADE){
+            if(previous!=quantity)draw_trade_values(limit,1u);
+            return;
+        }
     }else if(page==PAGE_MAP){
+        uint8_t previous_target=target,previous_mode=jump_mode;
         if(key & J_B){page=PAGE_HUB;jump_mode=0u;}
         else if((key & J_SELECT) && game.experiment_status==ST_EX_READY){
             jump_mode^=1u;
@@ -827,8 +849,16 @@ static void press(uint8_t key){
         }
         else if(key & J_UP)choose_target(0);
         else if(key & J_DOWN)choose_target(1);
+        else if(jump_mode && (key & (J_LEFT|J_RIGHT))){
+            uint8_t count=10u;
+            while(count--)choose_target((key & J_RIGHT)!=0u);
+        }
         else if((key & J_A) && route_target(game.current,target)){
             warp_error=ST_TRADE_OK;page=PAGE_WARP;
+        }
+        if(page==PAGE_MAP && jump_mode==previous_mode){
+            if(target!=previous_target)st_move_galaxy_target(&game,target,jump_mode);
+            return;
         }
     }else if(page==PAGE_AVERAGE){
         if(key & J_B)page=PAGE_WARP;
@@ -905,12 +935,13 @@ static void press(uint8_t key){
             }else page=PAGE_SHIP_LIST;
         }
     }else if(page==PAGE_GEAR_LIST){
+        if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT))ship_feedback=255u;
         if(key & J_LEFT)gear_category=gear_category?gear_category-1u:2u,gear_item=0u;
         if(key & J_RIGHT)gear_category=(uint8_t)((gear_category+1u)%3u),gear_item=0u;
         if(key & J_UP)gear_item=gear_item?gear_item-1u:(uint8_t)(item_count()-1u);
         if(key & J_DOWN)gear_item=(uint8_t)((gear_item+1u)%item_count());
         if(key & J_B)page=PAGE_SHIP;
-        else if((key & J_A) && !gear_already_installed())page=PAGE_GEAR_CONFIRM;
+        else if((key & J_A) && st_game_equipment_buy_status(&game,gear_category,gear_item)==ST_TRADE_OK)page=PAGE_GEAR_CONFIRM;
     }else if(page==PAGE_GEAR_CONFIRM){
         if(key & J_B)page=PAGE_GEAR_LIST;
         else if(key & J_A){
@@ -919,12 +950,13 @@ static void press(uint8_t key){
             page=PAGE_GEAR_LIST;
         }
     }else if(page==PAGE_GEAR_SELL){
+        if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT))ship_feedback=255u;
         if(key & J_LEFT)sell_category=sell_category?sell_category-1u:2u,gear_slot=0u;
         if(key & J_RIGHT)sell_category=(uint8_t)((sell_category+1u)%3u),gear_slot=0u;
         if(key & J_UP)gear_slot=gear_slot?gear_slot-1u:ST_SLOTS-1u;
         if(key & J_DOWN)gear_slot=(uint8_t)((gear_slot+1u)%ST_SLOTS);
         if(key & J_B)page=PAGE_SHIP;
-        else if(key & J_A && gear_owned(gear_slot)>=0)page=PAGE_GEAR_SELL_CONFIRM;
+        else if(key & J_A && gear_slot<sell_slot_count() && gear_owned(gear_slot)>=0)page=PAGE_GEAR_SELL_CONFIRM;
     }else if(page==PAGE_GEAR_SELL_CONFIRM){
         if(key & J_B)page=PAGE_GEAR_SELL;
         else if(key & J_A){
@@ -939,7 +971,8 @@ static void press(uint8_t key){
  * confirmation-screen actions. Modal roster dismissal disables navigation. */
 static uint8_t repeat_mask(void){
     if(arrival_frames)return 0u;
-    if(page==PAGE_TRADE || page==PAGE_NAME || page==PAGE_GEAR_LIST || page==PAGE_GEAR_SELL)
+    if(page==PAGE_TRADE || page==PAGE_NAME || page==PAGE_GEAR_LIST || page==PAGE_GEAR_SELL ||
+       (page==PAGE_MAP && jump_mode))
         return J_UP|J_DOWN|J_LEFT|J_RIGHT;
     if(page==PAGE_HUB || page==PAGE_MARKET || page==PAGE_MAP ||
        page==PAGE_SHIP || page==PAGE_SHIP_LIST || page==PAGE_SLOT_SELECT ||
