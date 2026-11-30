@@ -23,8 +23,12 @@ regenerate it. The relevant acceptance criteria are gameplay and speed.
   market distribution; and timed quest shortest-path feasibility.
 - Proposed statistical guardrails for 2,500 galaxies per generator:
   within 8% for average neighbor counts, hop counts and starting choices,
-  12% for each valid market-pair count, 4 percentage points for the
-  probability of a quest deadline being geometrically feasible.
+  4% joint market total-variation distance, 3% candidate-vs-uniform
+  distance, 2% tech/government marginal distance, and 4 percentage points
+  for timed-quest feasibility. Each candidate cell must also be within
+  five estimated standard deviations (or 15%, whichever is larger) of
+  its uniform target. The audit uses 500 distinct seeds across five
+  difficulties, not 2,500 independent market draws.
   These are engineering comparison thresholds, not new gameplay rules.
 - Verify same-build determinism, host and controller tests, save/reload,
   independent directed graph reachability, and actual startup latency.
