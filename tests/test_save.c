@@ -1,5 +1,6 @@
 #include "save_codec.h"
 #include "career.h"
+#include "campaign.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -91,9 +92,11 @@ int main(void){
     /* Each logical bank has an independent sequence, name, result and CRC. */
     {
         STProfileProgress progress;
+        STLegacyEntry entry;
         char name[ST_SCORE_MAX_NAME+1u];
         uint16_t days;
         uint8_t bank;
+        memset((void *)(cartridge+3u*ST_SAVE_RAM_BANK_BYTES),0xa5,ST_SAVE_RAM_BANK_BYTES);
         for(bank=0u;bank<ST_SAVE_CAREERS;bank++){
             volatile uint8_t *base=cartridge+(size_t)bank*ST_SAVE_RAM_BANK_BYTES;
             assert(st_save_summary_slots(base,name,&days)==ST_SAVE_EMPTY);
@@ -120,8 +123,30 @@ int main(void){
         assert(st_save_load_progress_slots(&progress,cartridge) && progress.completed==1u);
         assert(st_save_load_progress_slots(&progress,cartridge+ST_SAVE_RAM_BANK_BYTES) && !progress.completed);
         assert(st_save_summary_slots(cartridge,name,&days)==ST_SAVE_RESULT);
+        /* A moon win in player 2 belongs only to that player, even after
+         * replacing the finished career. Use real ending validation. */
+        {
+            STHighScores scores;
+            volatile uint8_t *base=cartridge+ST_SAVE_RAM_BANK_BYTES;
+            assert(st_save_load_slots(&g,base));
+            st_scores_clear(&scores);
+            g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
+            assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
+            st_save_store_profile_slots(base,&g,&scores);
+            assert(st_game_new(&g,1117UL,2u));
+            st_save_store_slots(base,&g);
+            assert(st_save_load_progress_slots(&progress,base) && progress.completed==1u &&
+                   progress.moon_victories==1u && progress.legacy_count==1u);
+            assert(st_save_load_legacy_entry(&entry,base,0u) && !strcmp(entry.name,"B") &&
+                   entry.ending==ST_SCORE_MOON);
+            assert(st_save_load_scores_slots(&scores,base) && !strcmp(scores.entries[0].name,"B"));
+            assert(st_save_load_progress_slots(&progress,cartridge) && progress.completed==1u &&
+                   !progress.moon_victories && !progress.legacy_count);
+            assert(st_save_load_progress_slots(&progress,cartridge+2u*ST_SAVE_RAM_BANK_BYTES) &&
+                   !progress.completed && !progress.moon_victories && !progress.legacy_count);
+        }
         for(i=0u;i<ST_SAVE_RAM_BANK_BYTES;i++)
-            assert(cartridge[3u*ST_SAVE_RAM_BANK_BYTES+i]==0u);
+            assert(cartridge[3u*ST_SAVE_RAM_BANK_BYTES+i]==0xa5u);
     }
     puts("PASS: save CRC, rollback, overfull fuel repair, independent career banks and active/finished slot status");
     return 0;

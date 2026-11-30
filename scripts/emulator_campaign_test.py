@@ -404,7 +404,7 @@ def check_tonic(build_rom, planner, out):
             emulator = boot(rom)
             press(emulator, "a", settle=1200)
             rows = screen_lines(emulator)
-            assert "Credits: 1000" in rows and "START: SAVE" in rows, rows
+            assert "Credits: 1000" in rows and "START:SAVE SEL:INFO" in rows, rows
             emulator.stop()
     print("PASS: indistinguishable tonics, drink controls, and cold resume after a hard-mode skill loss")
 
@@ -486,7 +486,7 @@ def main(build_rom, planner):
         for _ in range(200):
             rows = screen_lines(emulator)
             assert rows[1] == "Utopia", rows
-            if "START: SAVE" in rows:
+            if "START:SAVE SEL:INFO" in rows:
                 break
             assert rows[3] == "SPACE ENCOUNTER", rows
             hostile = rows[4] == "PIRATE SHIP" or any(
