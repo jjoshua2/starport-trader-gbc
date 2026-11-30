@@ -48,18 +48,18 @@ def check(rom, planner, mode, button, label):
             # The full 30-frame reaction window starts after the complete
             # result, not before the save/draw. No next-turn SRAM writes,
             # RNG outcome or hidden round progression during the window.
-            for elapsed in range(1,30):
+            for elapsed in range(1,31):
                 p.tick(1,render=False)
                 assert rounds(p)==1 and raw(p)==first_commit,(mode,elapsed)
-            period=29+wait_for(p,lambda: "Battle round: 2" in screen_lines(p) and
+            period=30+wait_for(p,lambda: "Battle round: 2" in screen_lines(p) and
                                label in screen_lines(p) and "ANY BUTTON: STOP" in screen_lines(p))
             committed=raw(p)
             assert sequence(committed)==seq+2,"Automatic round was not committed"
             assert 40<=period<=65,(mode,period)
             print(f"{mode}: first result {first+2} frames, complete round interval {period} frames ({period*70224/4194304:.3f}s)",flush=True)
-            # Interrupt the SECOND round at the last safe sampled frame.
-            # 29 elapsed frames are still inside the reaction window.
-            p.tick(29,render=False)
+            # Interrupt the SECOND round at the guaranteed deadline.
+            # All 30 complete visible frames are available to the player.
+            p.tick(30,render=False)
             assert rounds(p)==2 and raw(p)==committed,(mode,screen_lines(p))
             # The button wins over the scheduled turn and is consumed.
             p.button_press("a")

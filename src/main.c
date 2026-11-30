@@ -67,9 +67,11 @@ static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
 /* Only active in the current contact, never serialized. */
 static uint8_t enc_auto,enc_delay;
-/* 30 complete sampled VBlanks AFTER the committed result is visible.
- * Save/draw time must never eat into the player's reaction window. */
-#define ENC_AUTO_VISIBLE_FRAMES 30u
+/* Guarantee 30 complete visible frames AFTER the committed result.
+ * The draw can end partway through scanout or just before the next input
+ * sample; two guard VBlanks cover both boundaries. Save/draw time cannot
+ * consume the player's full half-second reaction window. */
+#define ENC_AUTO_VISIBLE_FRAMES 32u
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static STBankAmount bank_edit;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
