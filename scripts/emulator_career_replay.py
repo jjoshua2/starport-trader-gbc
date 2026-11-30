@@ -62,6 +62,9 @@ class Playthrough:
     def progress(self):
         return tuple(map(int, self.planner_output("--profile-progress")[0].split()))
 
+    def legacy_head(self):
+        return self.planner_output("--profile-progress")[1:]
+
     def plan(self, mode=None):
         lines = self.planner_output(mode)
         credits, day, goods = map(int, lines[0].split())
@@ -212,7 +215,8 @@ class Playthrough:
                 self.boot()
                 self.press("a", settle=1200)
                 assert f"Credits: {credits - 500_000}" in self.wait_until(self.is_hub)
-                assert self.progress() == (0, 0, 0)
+                assert self.progress() == (0, 0, 0, 0, 0)
+                assert self.legacy_head() == ["EMPTY"]
                 bought = True
             elif route == ["CLAIM MOON"]:
                 assert bought
@@ -228,12 +232,15 @@ class Playthrough:
                 ranking = self.rows()
                 assert "1. CHARTERED" in ranking and "2. EMPTY" in ranking, ranking
                 progress = self.progress()
-                assert progress[0] == 1 and progress[1] != 0 and progress[2] == 0
+                assert progress == (1, 4, 0, 1, 1), progress
+                legacy = self.legacy_head()
+                assert legacy == [f"2 109 {day} 1 0", "COMMANDER"], legacy
                 self.emulator.stop()
                 self.boot()
                 self.press("a", settle=1200)
                 assert self.rows() == ending
                 assert self.progress() == progress
+                assert self.legacy_head() == legacy
                 self.press("start")
                 assert "START A NEW CAREER" in self.rows()
                 self.press("b")
@@ -242,11 +249,13 @@ class Playthrough:
                 self.press("a", settle=3500)
                 assert "Credits: 1000" in self.wait_until(self.is_hub)
                 assert self.progress() == progress
+                assert self.legacy_head() == legacy
                 self.emulator.stop()
                 self.boot()
                 self.press("down")
                 assert self.rows() == ranking, self.rows()
                 assert self.progress() == progress
+                assert self.legacy_head() == legacy
                 self.emulator.stop()
                 return day
             else:

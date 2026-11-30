@@ -367,9 +367,15 @@ int main(int argc, char *argv[]) {
     }
     if(read_progress){
         STProfileProgress progress;
+        STLegacyEntry entry;
         if(!st_save_load_progress_slots(&progress,sram))return 1;
-        printf("%u %u %u\n",(unsigned)progress.completed,(unsigned)progress.endings,
-            (unsigned)progress.unlock_flags);
+        printf("%u %u %u %u %u\n",(unsigned)progress.completed,(unsigned)progress.endings,
+            (unsigned)progress.unlock_flags,(unsigned)progress.moon_victories,(unsigned)progress.legacy_count);
+        if(progress.legacy_count){
+            if(!st_save_load_legacy_entry(&entry,sram,0u))return 1;
+            printf("%u %u %u %u %u\n%s\n",(unsigned)entry.ending,(unsigned)entry.world,
+                (unsigned)entry.days,(unsigned)entry.career_sequence,(unsigned)entry.achievements,entry.name);
+        }else puts("EMPTY");
         return 0;
     }
     printf("%lu %u %u\n%s\n", (unsigned long)game.credits, (unsigned)game.days,
