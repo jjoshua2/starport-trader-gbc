@@ -338,6 +338,8 @@ def select_shipyard_action(emulator, label):
         for row in screen_lines(emulator)[8:14]:
             if row == f">{label}":
                 press(emulator, "a", 120)
+                while screen_lines(emulator)[3]=="FLIGHT TIP":
+                    press(emulator,"b",120)
                 return
         press(emulator, "down", 80)
     raise AssertionError(f"Shipyard action {label} not found: {screen_lines(emulator)}")
