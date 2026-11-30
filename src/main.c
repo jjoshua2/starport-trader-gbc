@@ -259,14 +259,15 @@ static void draw(void){
         if(enc_auto){
             fill_bkg_rect(0,12,20,1,0u);
             gotoxy(0,12);printf(enc_auto==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
-            fill_bkg_rect(0,17,20,1,0u);
-            gotoxy(0,17);printf("OTHER KEYS: STOP");
             /* Keep the auto screen stable; update only its three numeric
              * rows for another continuing round. No cartridge write. */
             fill_bkg_rect(0,10,20,2,0u);
             gotoxy(0,11);printf("Hostile contact");
             fill_bkg_rect(0,13,20,4,0u);
             gotoxy(0,15);printf("HOLD RIGHT: FAST");
+            /* The stop prompt appears last, marking the completed screen. */
+            fill_bkg_rect(0,17,20,1,0u);
+            gotoxy(0,17);printf("OTHER KEYS: STOP");
             st_auto_begin(&game);
         }
         return;

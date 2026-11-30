@@ -35,7 +35,7 @@ def check(rom,planner,mode,button,label,target):
                 assert "Battle round: 1" in screen_lines(p) and "OTHER KEYS: STOP" not in screen_lines(p)
                 assert raw(p)==initial
                 return
-            wait_for(p,lambda: label in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+            wait_for(p,lambda: label in screen_lines(p) and "HOLD RIGHT: FAST" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
             assert "Battle round: 1" in screen_lines(p)
             assert raw(p)==initial
             periods=[]
@@ -79,7 +79,7 @@ def check_boost(rom,planner,mode,button,label,base_period):
             press(p,"a",1200)
             initial=raw(p)
             p.button_press(button);p.tick(2,render=False);p.button_release(button)
-            wait_for(p,lambda: label in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+            wait_for(p,lambda: label in screen_lines(p) and "HOLD RIGHT: FAST" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
             assert screen_lines(p)[9]=="Battle round: 1"
             assert "HOLD RIGHT: FAST" in screen_lines(p)
             p.button_press("right")
@@ -121,7 +121,7 @@ def check_cancel(rom,planner,when):
             initial=raw(p)
             size=14+int.from_bytes(initial[6:8],"little")
             p.button_press("select");p.tick(2,render=False);p.button_release("select")
-            wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+            wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "HOLD RIGHT: FAST" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
             assert screen_lines(p)[9]=="Battle round: 1"
             p.tick(when,render=False)
             p.button_press("b");p.tick(2,render=False);p.button_release("b")
