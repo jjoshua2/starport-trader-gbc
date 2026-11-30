@@ -8,14 +8,18 @@ from emulator_defeat_test import boot, screen_lines
 
 FPS=4194304/70224
 
-def wait_hub(p,button,max_frames):
+def wait_hub(p,button,max_frames,expect_turbo=False):
+    turbo_frames=0
     p.button_press(button)
     for frame in range(1,max_frames+1):
         p.tick(1,render=False)
         if frame==2:p.button_release(button)
+        turbo_frames+=bool(p.memory[0xFF4D]&0x80)
         rows=screen_lines(p)
         if "Credits: 1000" in rows and any("MARKET" in row for row in rows) and rows[17] == "START:SAVE SEL:INFO":
-            return frame
+            assert not p.memory[0xFF4D]&0x80, "Hub must run at normal speed"
+            assert bool(turbo_frames)==expect_turbo, (button,turbo_frames)
+            return frame,turbo_frames
     raise AssertionError(f"Hub did not appear in {max_frames} frames: {rows}")
 
 def wait_autosave(p):
@@ -32,6 +36,7 @@ def wait_autosave(p):
     for frame in range(1,601):
         p.tick(1,render=False)
         if frame==2:p.button_release("start")
+        assert not p.memory[0xFF4D]&0x80, "Ordinary save entered turbo"
         if bytes(p.memory[0,second:second+4])==b"STG1":
             assert bytes(p.memory[0,second+8:second+12])==b"\x02\x00\x00\x00"
             return frame
@@ -45,18 +50,19 @@ def measure(rom, require_fast):
             shutil.copyfile(rom,local)
             p=boot(local)
             assert "START: NEW GAME" in screen_lines(p)
-            assert bool(p.memory[0xFF4D]&0x80)==require_fast,"Unexpected CGB CPU speed"
+            assert not p.memory[0xFF4D]&0x80,"Title must run at normal speed"
             p.tick(delay,render=False)
-            new=wait_hub(p,"start",3600)
+            new,turbo=wait_hub(p,"start",3600,expect_turbo=require_fast)
             p.tick(120,render=False)
             save=wait_autosave(p)
             p.tick(120,render=False)
             p.stop()
             p=boot(local)
-            load=wait_hub(p,"a",1200)
+            assert not p.memory[0xFF4D]&0x80,"Cold boot must run at normal speed"
+            load,_=wait_hub(p,"a",1200)
             p.stop()
             results.append((new,load,save))
-            print(f"seed delay {delay:3d}: new {new} frames ({new/FPS:.2f}s), continue {load} frames ({load/FPS:.2f}s), save commit {save} frames ({save/FPS:.2f}s)",flush=True)
+            print(f"seed delay {delay:3d}: new {new} frames ({new/FPS:.2f}s), continue {load} frames ({load/FPS:.2f}s), save commit {save} frames ({save/FPS:.2f}s), generation turbo {turbo} frames ({turbo/FPS:.2f}s)",flush=True)
     return results
 
 if __name__=="__main__":
@@ -67,4 +73,4 @@ if __name__=="__main__":
     assert max(x[0] for x in candidate)<=600, candidate
     assert max(x[1] for x in candidate)<=120, candidate
     assert max(x[2] for x in candidate)<=120, candidate
-    print("PASS: four new careers, two-record cold restores and autosave commits within latency limits")
+    print("PASS: four generation-only turbo sessions, normal-speed cold restores and saves within latency limits")

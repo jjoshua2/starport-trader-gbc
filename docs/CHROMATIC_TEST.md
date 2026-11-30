@@ -13,7 +13,7 @@ Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB R
 
 | Check | Pass condition | Result |
 | --- | --- | --- |
-| CGB speed | Confirm the title, sound, menu transitions, save/load and new-galaxy latency work on the physical cartridge in native CGB double-speed mode; record any battery/runtime or timing concerns. | |
+| CGB speed | Confirm title, normal-speed play, sound, menus and save/load work. Create and replace careers: native CGB double speed is used only while generating a galaxy; check both transitions for flicker, freezes or input loss on Chromatic and original GBC if available. | |
 | Cold boot | The title art and animation display. Title SELECT opens commander setup, Up opens the three-career selector, Down opens shared rankings, and B toggles audible sound. | |
 | Start and trade | Allocate commander points and start a career. Buy water, confirm that the credits and cargo change, then sell it through the market’s Sell tab. | |
 | Port save | Record current system, credits, day, fuel and cargo. Press START at the spaceport, wait for the screen to settle, then turn the handheld off and back on. Continue restores the recorded values. | |
@@ -32,7 +32,7 @@ Link the recorded result from the release issue. Include the failing step, obser
 
 ## Optional double-speed A/B power measurement
 
-The production ROM uses native CGB double-speed mode once at boot, not a firmware overclock. LCD and audio timing remain normal. Avoid frequent speed switches until needed: original CGB hardware can briefly disrupt video during a switch. For a diagnostic normal-speed ROM from the **same commit and save schema**, use:
+The production ROM uses native CGB double-speed mode only while creating a new career, not a firmware overclock. Boot, ordinary play, saves and resumes run at normal speed. Switch on the loading screen and restore normal speed on both success and failure. Original CGB hardware can briefly disrupt video during a switch; Chromatic's FPGA implementation may behave differently, but verify rather than assume. For a diagnostic normal-speed ROM from the **same commit and save schema**, use:
 
 ```sh
 make ROM=build/starport-normal.gbc GBC_CPPFLAGS=-DST_FORCE_NORMAL_SPEED
@@ -40,4 +40,4 @@ make ROM=build/starport-fast.gbc
 python3 scripts/emulator_latency_test.py build/starport-fast.gbc build/starport-normal.gbc
 ```
 
-On a Chromatic, compare the same cartridge/firmware, brightness, volume, and starting state. Use a USB power meter with batteries removed and direct USB-C power (supported by ModRetro), so battery charging does not confound the measurement. Record average watts over a stable title, idle spaceport and repeatable trading/warp sequence; separately record new-game and resume wall time and energy per operation. USB input power is a proxy, not a direct battery-runtime measurement. Do not infer a Chromatic power delta from original GBC silicon. If full-time native double speed materially reduces play time, consider switching only during coarse loading intervals, or offering an optional normal-speed build. Retest audio, display, input and SRAM on the physical device.
+On a Chromatic, compare the same cartridge/firmware, brightness, volume, and starting state. Use a USB power meter with batteries removed and direct USB-C power (supported by ModRetro), so battery charging does not confound the measurement. Record average watts over a stable title, idle spaceport and repeatable trading/warp sequence (both builds should use normal speed for these); separately record new-game wall time and energy per operation. USB input power is a proxy, not a direct battery-runtime measurement. Do not infer a Chromatic power delta from original GBC silicon. The only expected speed-mode power difference is during new-career generation, so compare energy per generation rather than extrapolating a continuous turbo power penalty. Retest audio, display, input and SRAM on the physical device.

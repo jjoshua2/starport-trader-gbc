@@ -422,12 +422,24 @@ static void draw(void){
 }
 static void start_new(void){
     uint16_t preferences=ST_PREF_DEFAULT;
+    uint8_t created;
     if(saved_game_status && st_sram_load(&game))preferences=game.preferences;
     st_cinematic_clear();
     cls();
     gotoxy(0,5);printf("Creating galaxy...");
-    if(st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
-          setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
+#ifndef ST_FORCE_NORMAL_SPEED
+    /* Switch only on the loading screen, near VBlank. Normal play, save
+     * commits and restores stay at normal speed. CGB speed switching can
+     * briefly disturb original LCD hardware; check Chromatic physically. */
+    if(_cpu==CGB_TYPE){wait_vbl_done();cpu_fast();}
+#endif
+    created=st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
+          setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3]);
+#ifndef ST_FORCE_NORMAL_SPEED
+    /* Unconditionally restore normal speed on success AND failure. */
+    if(_cpu==CGB_TYPE){wait_vbl_done();cpu_slow();}
+#endif
+    if(created){
         game.preferences=preferences;
         (void)st_career_copy_name(game.commander_name,setup_name);
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
