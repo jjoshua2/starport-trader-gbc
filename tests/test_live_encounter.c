@@ -226,20 +226,19 @@ static void test_orbital_trade(void){
     g.cargo[ST_GOOD_FURS]=st_game_cargo_bays(&g);
     assert(st_game_encounter_trade(&g,ST_ENC_ACTION_BUY,ST_GOOD_WATER)==ST_ENC_OUTCOME_INVALID);
     g.cargo[ST_GOOD_FURS]=0u;
-    assert(st_game_encounter_trade(&g,ST_ENC_ACTION_BUY,ST_GOOD_WATER)==ST_ENC_OUTCOME_TRADED);
-    assert(g.cargo[ST_GOOD_WATER]==1u && g.cost_basis[ST_GOOD_WATER]==buy);
-    assert(g.credits==1000u-buy && trader->cargo[ST_GOOD_WATER]==1u);
-    assert(st_game_encounter_quote(&g,ST_ENC_ACTION_BUY,ST_GOOD_WATER)==buy);
-    assert(st_game_encounter_trade(&g,ST_ENC_ACTION_BUY,ST_GOOD_WATER)==ST_ENC_OUTCOME_TRADED);
+    /* A whole quantity is accepted once, with no market quote mutation. */
+    assert(st_game_encounter_trade_limit(&g,ST_ENC_ACTION_BUY,ST_GOOD_WATER)==2u);
+    assert(st_game_encounter_trade_amount(&g,ST_ENC_ACTION_BUY,ST_GOOD_WATER,99u)==ST_ENC_OUTCOME_TRADED);
+    assert(g.cargo[ST_GOOD_WATER]==2u && g.cost_basis[ST_GOOD_WATER]==2u*buy);
+    assert(g.credits==1000u-2u*buy && !g.encounter.active);
+    assert(st_game_encounter_trade(&g,ST_ENC_ACTION_BUY,ST_GOOD_WATER)==ST_ENC_OUTCOME_INVALID);
+    assert(g.buy_price[ST_GOOD_WATER]==40u);
     assert(!trader->cargo[ST_GOOD_WATER]);
     assert(!st_game_encounter_quote(&g,ST_ENC_ACTION_SELL,ST_GOOD_WATER));
     assert(st_game_encounter_trade(&g,ST_ENC_ACTION_SELL,ST_GOOD_WATER)==ST_ENC_OUTCOME_INVALID);
     assert(g.galaxy.rng_state==rng && g.credits==1000u-2u*buy);
     assert(g.galaxy.systems[g.current].stock[ST_GOOD_WATER]==initial_stock);
-    assert(g.encounter.active && g.encounter.session.rounds==0u);
-    /* A failed neutral flee advances the combat RNG, but the offer is fixed. */
-    g.galaxy.rng_state^=0x12345678UL;
-    assert(st_game_encounter_trade_direction(&g)==ST_ENC_ACTION_BUY);
+    assert(!g.encounter.active && g.encounter.session.rounds==0u);
 
     prepare_orbital_trade(ST_ENC_ACTION_SELL);
     trader=&g.encounter.session.opponent;
@@ -253,7 +252,8 @@ static void test_orbital_trade(void){
     sell=st_game_encounter_quote(&g,ST_ENC_ACTION_SELL,ST_GOOD_WATER);
     assert(sell>0u && st_game_encounter_trade(&g,ST_ENC_ACTION_SELL,ST_GOOD_WATER)==ST_ENC_OUTCOME_TRADED);
     assert(g.cargo[ST_GOOD_WATER]==1u && g.cost_basis[ST_GOOD_WATER]==47u);
-    assert(trader->cargo[ST_GOOD_WATER]==1u && g.credits==1000u+sell);
+    assert(trader->cargo[ST_GOOD_WATER]==1u && g.credits==1000u+sell && !g.encounter.active);
+    assert(g.sell_price[ST_GOOD_WATER]==38u);
     assert(!st_game_encounter_quote(&g,ST_ENC_ACTION_BUY,ST_GOOD_WATER));
 
     prepare_orbital_trade(ST_ENC_ACTION_BUY);
@@ -266,6 +266,28 @@ static void test_orbital_trade(void){
     g.police_score=-6;
     assert(st_game_encounter_quote(&g,ST_ENC_ACTION_BUY,ST_GOOD_BLASTERS));
     assert(!st_game_encounter_quote(&g,ST_ENC_ACTION_BUY,ST_GOOD_WATER));
+}
+static void test_single_orbit_good(void){
+    uint8_t i,selected=0u,other=0u,n=0u,seen=0u;uint16_t quote;uint32_t rng;
+    for(i=0u;i<40u;i++){
+        prepare_orbital_trade(ST_ENC_ACTION_BUY);
+        g.days=i;g.buy_price[ST_GOOD_WATER]=40u;g.buy_price[ST_GOOD_FURS]=250u;
+        g.encounter.session.opponent.cargo[ST_GOOD_WATER]=2u;
+        g.encounter.session.opponent.cargo[ST_GOOD_FURS]=2u;
+        rng=g.galaxy.rng_state;
+        assert(st_game_encounter_select_good(&g,ST_ENC_ACTION_BUY,1u,0u,&selected));
+        assert(selected==ST_GOOD_WATER || selected==ST_GOOD_FURS);
+        seen|=(uint8_t)(1u<<selected);
+        assert(st_game_encounter_select_good(&g,ST_ENC_ACTION_BUY,1u,1u,&other) && other==selected);
+        quote=st_game_encounter_quote(&g,ST_ENC_ACTION_BUY,selected);
+        assert(quote && !st_game_encounter_quote(&g,ST_ENC_ACTION_BUY,selected==ST_GOOD_WATER?ST_GOOD_FURS:ST_GOOD_WATER));
+        assert(st_game_encounter_trade_amount(&g,ST_ENC_ACTION_BUY,selected,0u)==ST_ENC_OUTCOME_INVALID);
+        assert(g.galaxy.rng_state==rng && g.credits==1000u);
+        assert(st_game_encounter_action(&g,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_ADVANCED);
+        assert(!g.encounter.active && !st_game_hold(&g) && g.credits==1000u);
+        ++n;
+    }
+    assert(n==40u && seen==((1u<<ST_GOOD_WATER)|(1u<<ST_GOOD_FURS)));
 }
 static void test_boarding(void){
     STEncounterSession *s;
@@ -490,6 +512,7 @@ int main(void){
     test_orbital_price();
     test_offer_selection();
     test_orbital_trade();
+    test_single_orbit_good();
     test_boarding();
     test_trader_flight();
     printf("PASS: %u contacts, escape, bounty, inspections, surrender, trade and boarding\n",contacts);
