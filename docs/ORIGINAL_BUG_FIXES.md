@@ -90,6 +90,13 @@ Palm `Encounter.c:666` calculates the fine from signed net worth and police reco
 
 Palm WarpFormEvent.c consumes the singularity before DoWarp's debt/crew/insurance/tax checks. The port consumes it only once preflight succeeds. Traveler.c decrements a byte-valued rip probability by the entire imprisonment term without clamping, and calculates the intended destination's prices before a rip redirects the ship. Clamp the probability to zero, and calculate market quotes for the actual destination. Keep the original 25% initial probability (first rip forced), one percentage point decay per day, and one-use free warp. The final legal experiment day (status 11) remains visible in the quest log. `test_experiment` covers these boundaries, migration, CRC and the exact no-charge/no-day rule.
 
+## Review triage: original debt and encounter mechanics
+
+- Palm `Cargo.c:BuyCargo` refuses purchases only above 100,000 debt. Match the exact boundary in the market quantity preview and purchase; sales and repayment remain available. `test_game` covers the boundary and atomic refusal.
+- Palm `Encounter.c:1895–1960` checks Wild's departure after either pirate ransom or cargo plunder. Restore the same spare-berth rule; `test_wild` covers both outcomes.
+- B selects a nonaggressive action only when offered by the current menu, without silently fleeing from a fleeing trader or skipping a surrender. `test_live_encounter` covers the shortcut.
+- Palm `Traveler.c:549–551,1825–1827` treats a successful singularity as wormhole arrival for the Scarab. Retain the existing behavior and regression test.
+
 ## Orbital quotes
 
 Palm `Encounter.c:1605–1800` rewrites the destination BuyPrice/SellPrice arrays even when a player declines a deal. This can compound subsequent orbital quotes, alter dock prices without a transaction, and violate the lossless criminal quote invariant (OB-06). Keep the original price factors, rounding, eligibility, direction and chance, but use a separate deterministic contact quote and a single randomly selected eligible good; one quantity dialog, then travel resumes. No change to market prices or stock from accepting or declining. `test_live_encounter` and `test_encounter_save` cover the single offer, conservation, stability, no repeat, and reload.
