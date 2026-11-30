@@ -100,6 +100,18 @@ int main(void) {
     uint8_t start,i,j,reachable;
     uint32_t checks=0;
     assert(st_test_placement_limits());
+    /* Square sums agree with independent arithmetic for all byte deltas,
+     * including out-of-galaxy coordinates and unsigned 16-bit wrapping. */
+    {
+        STSystem a={0},b={0};
+        unsigned x,y;
+        for(x=0;x<256u;x++)for(y=0;y<256u;y++){
+            b.x=(uint8_t)x;b.y=(uint8_t)y;
+            uint16_t expected=(uint16_t)(x*x+y*y);
+            assert(st_squared_distance(&a,&b)==expected);
+            assert(st_squared_distance(&b,&a)==expected);
+        }
+    }
 #ifndef ST_RNG_LEGACY
     test_byte_rng();
 #endif

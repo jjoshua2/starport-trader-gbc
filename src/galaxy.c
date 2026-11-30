@@ -172,11 +172,25 @@ static inline uint8_t rng_byte(uint8_t *s){
     s[0]=s[1];s[1]=s[2];s[2]=d;s[3]=e;
     return (uint8_t)(e+s[0]);
 }
+#if defined(__SDCC) && !defined(ST_GEOMETRY_LEGACY)
+/* SM83 call(1): byte argument and return in A. The linker-verified
+ * table is page aligned; no addition or carry handling is necessary. */
+extern const uint8_t st_geometry_lookup[768];
+static uint8_t range_mask(uint8_t limit) __sdcccall(1) __naked {
+    __asm
+        ld hl,#_st_geometry_lookup+512
+        ld l,a
+        ld a,(hl)
+        ret
+    __endasm;
+}
+#else
 static inline uint8_t range_mask(uint8_t limit){
     limit|=(uint8_t)(limit>>1);
     limit|=(uint8_t)(limit>>2);
     return (uint8_t)(limit|(limit>>4));
 }
+#endif
 static uint16_t rng_bounded(uint8_t *s,uint16_t max){
     uint16_t limit=(uint16_t)(max-1u);
     uint8_t r,mask;
@@ -212,14 +226,51 @@ uint16_t st_random(STGalaxy *g,uint16_t max) ST_GALAXY_HOME {
 #endif
 }
 #endif
+/* Exact unsigned coordinate deltas; all byte inputs are supported. */
+static inline uint8_t coord_delta(uint8_t a,uint8_t b){
+    return a>=b ? (uint8_t)(a-b) : (uint8_t)(b-a);
+}
+#if defined(__SDCC) && !defined(ST_GEOMETRY_LEGACY)
+extern const uint8_t st_geometry_lookup[768];
+/* SM83 call(1): x in A, y in E; 16-bit result in BC.
+ * Low/high square bytes occupy consecutive page-aligned ROM pages.
+ * Addition wraps exactly like the original uint16_t sum. */
+static uint16_t square8(uint8_t x) __sdcccall(1) __naked {
+    __asm
+        ld hl,#_st_geometry_lookup
+        ld l,a
+        ld c,(hl)
+        inc h
+        ld b,(hl)
+        ret
+    __endasm;
+}
+static uint16_t square_sum(uint8_t x,uint8_t y) __sdcccall(1) __naked {
+    __asm
+        ld c,e
+        ld hl,#_st_geometry_lookup
+        ld l,a
+        ld e,(hl)
+        inc h
+        ld d,(hl)
+        dec h
+        ld l,c
+        ld a,(hl)
+        add a,e
+        ld c,a
+        inc h
+        ld a,(hl)
+        adc a,d
+        ld b,a
+        ret
+    __endasm;
+}
+#else
+static uint16_t square8(uint8_t x){return (uint16_t)x*x;}
+static uint16_t square_sum(uint8_t x,uint8_t y){return (uint16_t)(square8(x)+square8(y));}
+#endif
 uint16_t st_squared_distance(const STSystem *a, const STSystem *b) ST_GALAXY_HOME {
-    int16_t dx=(int16_t)a->x-(int16_t)b->x;
-    int16_t dy=(int16_t)a->y-(int16_t)b->y;
-    uint16_t x=(uint16_t)(dx<0?-dx:dx),y=(uint16_t)(dy<0?-dy:dy);
-    /* 150^2 + 110^2 = 34600: an unsigned 16-bit square/sum is sufficient.
-     * Avoid painfully slow 32-bit multiplies on LR35902.
-     */
-    return (uint16_t)(x*x+y*y);
+    return square_sum(coord_delta(a->x,b->x),coord_delta(a->y,b->y));
 }
 uint8_t st_travel_distance(const STSystem *a, const STSystem *b) {
     uint16_t sq=st_squared_distance(a,b);
@@ -227,7 +278,7 @@ uint8_t st_travel_distance(const STSystem *a, const STSystem *b) {
     /* 8 iterations vs up to 186 linear sqrt iterations on Game Boy. */
     while(lo<=hi) {
         mid=(uint16_t)((lo+hi)>>1);
-        square=(uint16_t)(mid*mid);
+        square=square8((uint8_t)mid);
         if(square==sq)return (uint8_t)mid;
         if(square<sq)lo=(uint16_t)(mid+1u);
         else hi=(uint16_t)(mid-1u);
@@ -235,9 +286,8 @@ uint8_t st_travel_distance(const STSystem *a, const STSystem *b) {
     return (uint8_t)hi;
 }
 uint8_t st_within_travel_range(const STSystem *a,const STSystem *b,uint8_t fuel){
-    uint16_t next=(uint16_t)fuel+1u;
     /* floor(sqrt(squared)) <= fuel exactly when the next square is larger. */
-    return fuel==UINT8_MAX || st_squared_distance(a,b)<next*next;
+    return fuel==UINT8_MAX || st_squared_distance(a,b)<square8((uint8_t)(fuel+1u));
 }
 static uint8_t allowed(const STGalaxy *g, uint8_t index, uint8_t good){
     const STWorldMarket *w=&g->systems[index].market;
@@ -271,18 +321,15 @@ uint8_t st_is_wormhole_route(const STGalaxy *g, uint8_t from, uint8_t to) ST_GAL
     if(from>=ST_SYSTEMS || to>=ST_SYSTEMS) return 0;
     for(i=0;i<ST_WORMHOLES;i++){
         if(g->wormholes[i]==from)
-            return g->wormholes[(uint8_t)((i+1u)%ST_WORMHOLES)]==to;
+            return g->wormholes[i+1u==ST_WORMHOLES?0u:i+1u]==to;
     }
     return 0;
 }
-/* Cheap axis prefilter; keep unsigned differences exact on the 8-bit CPU. */
-static inline uint8_t coord_delta(uint8_t a,uint8_t b){
-    return a>=b ? (uint8_t)(a-b) : (uint8_t)(b-a);
-}
+/* Cheap axis prefilter before the square lookup. */
 static uint8_t reachable_count_limit(const STGalaxy *g,uint8_t index,uint8_t tank,uint8_t limit){
     uint8_t i,count=0,dest=ST_SYSTEMS;
     const STSystem *a,*b=g->systems;
-    uint16_t next=(uint16_t)tank+1u,limit_sq=(uint16_t)(next*next);
+    uint16_t limit_sq=square8((uint8_t)(tank+1u));
     if(index>=ST_SYSTEMS)return 0;
     a=&g->systems[index];
     for(i=0;i<ST_WORMHOLES;i++){
@@ -293,10 +340,13 @@ static uint8_t reachable_count_limit(const STGalaxy *g,uint8_t index,uint8_t tan
     }
     for(i=0;i<ST_SYSTEMS;i++,b++){
         if(i==index)continue;
-        if(i==dest || tank==UINT8_MAX ||
-           (coord_delta(a->x,b->x)<=tank && coord_delta(a->y,b->y)<=tank &&
-            st_squared_distance(a,b)<limit_sq)){
+        if(i==dest || tank==UINT8_MAX){
             if(++count>=limit)break;
+        }else{
+            uint8_t dx=coord_delta(a->x,b->x),dy;
+            if(dx>tank)continue;
+            dy=coord_delta(a->y,b->y);
+            if(dy<=tank && square_sum(dx,dy)<limit_sq && ++count>=limit)break;
         }
     }
     return count;

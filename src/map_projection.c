@@ -8,44 +8,38 @@
 #if ST_MAP_X0 != 1u || ST_MAP_Y0 != 4u || ST_MAP_COLUMNS != 18u || ST_MAP_ROWS != 9u || ST_GALAXY_WIDTH != 150u || ST_GALAXY_HEIGHT != 110u
 #error Regenerate map projection tables after changing geometry
 #endif
-static const uint8_t column_for_x[256]={
-    1u,1u,1u,1u,1u,1u,1u,1u,1u,2u,2u,2u,2u,2u,2u,2u,
-    2u,3u,3u,3u,3u,3u,3u,3u,3u,4u,4u,4u,4u,4u,4u,4u,
-    4u,4u,5u,5u,5u,5u,5u,5u,5u,5u,6u,6u,6u,6u,6u,6u,
-    6u,6u,7u,7u,7u,7u,7u,7u,7u,7u,7u,8u,8u,8u,8u,8u,
-    8u,8u,8u,9u,9u,9u,9u,9u,9u,9u,9u,10u,10u,10u,10u,10u,
-    10u,10u,10u,10u,11u,11u,11u,11u,11u,11u,11u,11u,12u,12u,12u,12u,
-    12u,12u,12u,12u,13u,13u,13u,13u,13u,13u,13u,13u,13u,14u,14u,14u,
-    14u,14u,14u,14u,14u,15u,15u,15u,15u,15u,15u,15u,15u,16u,16u,16u,
-    16u,16u,16u,16u,16u,16u,17u,17u,17u,17u,17u,17u,17u,17u,18u,18u,
-    18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,
-    18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,
-    18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,
-    18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,
-    18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,
-    18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,
-    18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,18u,
-};
-static const uint8_t row_for_y[256]={
-    4u,4u,4u,4u,4u,4u,4u,4u,4u,4u,4u,4u,4u,5u,5u,5u,
-    5u,5u,5u,5u,5u,5u,5u,5u,5u,6u,6u,6u,6u,6u,6u,6u,
-    6u,6u,6u,6u,6u,7u,7u,7u,7u,7u,7u,7u,7u,7u,7u,7u,
-    7u,8u,8u,8u,8u,8u,8u,8u,8u,8u,8u,8u,8u,8u,9u,9u,
-    9u,9u,9u,9u,9u,9u,9u,9u,9u,9u,10u,10u,10u,10u,10u,10u,
-    10u,10u,10u,10u,10u,10u,11u,11u,11u,11u,11u,11u,11u,11u,11u,11u,
-    11u,11u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,
-    12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,
-    12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,
-    12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,
-    12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,
-    12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,
-    12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,
-    12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,
-    12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,
-    12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,12u,
-};
-uint8_t st_map_column(const STSystem *system){return column_for_x[system->x];}
-uint8_t st_map_row(const STSystem *system){return row_for_y[system->y];}
+#include "map_lookup_data.h"
+#if defined(__SDCC) && !defined(ST_GEOMETRY_LEGACY)
+#include <stddef.h>
+typedef char st_projection_offsets_match[(offsetof(STSystem,x)==5u && offsetof(STSystem,y)==6u)?1:-1];
+/* SM83 call(1): system pointer in DE; byte result in A.
+ * Makefile checks both 256-byte projection pages in the built ROM. */
+uint8_t st_map_column(const STSystem *system) __sdcccall(1) __naked {
+    __asm
+        ld hl,#5
+        add hl,de
+        ld a,(hl)
+        ld hl,#_st_map_lookup
+        ld l,a
+        ld a,(hl)
+        ret
+    __endasm;
+}
+uint8_t st_map_row(const STSystem *system) __sdcccall(1) __naked {
+    __asm
+        ld hl,#6
+        add hl,de
+        ld a,(hl)
+        ld hl,#_st_map_lookup+256
+        ld l,a
+        ld a,(hl)
+        ret
+    __endasm;
+}
+#else
+uint8_t st_map_column(const STSystem *system){return st_map_lookup[system->x];}
+uint8_t st_map_row(const STSystem *system){return st_map_lookup[256u+system->y];}
+#endif
 uint8_t st_map_is_reachable(const STGame *g,uint8_t next) ST_MAP_BANKED {
     if(next>=ST_SYSTEMS || next==g->current)return 0;
     const STSystem *a=&g->galaxy.systems[g->current],*b=&g->galaxy.systems[next];
