@@ -74,7 +74,7 @@ def measure_interaction(p):
     market_back=wait_screen(p,"up",lambda rows:rows[14]=="Water" and rows[4].startswith(">") and not rows[5].startswith(">"))
     quantity=wait_screen(p,"a",lambda rows:rows[17]=="A: OK  B: Cancel" and rows[3]=="Buy: Water")
     rows=screen_lines(p)
-    price=int(rows[5].split(": ")[1])
+    price=int(rows[5].split()[1])  # Ignore the non-font commodity tile.
     maximum=int(rows[10].split(" / ")[1])
     quantity_change=0
     if maximum>=2:
