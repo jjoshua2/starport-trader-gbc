@@ -60,6 +60,9 @@ static uint8_t arrival_frames;
 static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
+/* Only active in the current contact, never serialized. */
+static uint8_t enc_auto,enc_delay;
+#define ENC_AUTO_DELAY 30u
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
 static uint8_t ship_menu=0,chosen_ship=2,gear_category=0,gear_item=0,gear_slot=0,ship_feedback=255;
@@ -250,7 +253,16 @@ static void draw(void){
     if(page==PAGE_QUEST_LOG){quest_pages=st_draw_campaign_log(&game,quest_page);return;}
     if(page==PAGE_NEWS){st_draw_news(&game,news_index,news_feedback);return;}
     if(page==PAGE_ROSTER){st_draw_mercenary_roster(&game,roster_selected,roster_confirm,roster_feedback);return;}
-    if(page==PAGE_ENCOUNTER){st_draw_encounter(&game,enc_feedback,&enc_choice,&enc_good,&drawn_encounter_round,enc_confirm);return;}
+    if(page==PAGE_ENCOUNTER){
+        st_draw_encounter(&game,enc_feedback,&enc_choice,&enc_good,&drawn_encounter_round,enc_confirm);
+        if(enc_auto){
+            fill_bkg_rect(0,12,20,1,0u);
+            gotoxy(0,12);printf(enc_auto==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
+            fill_bkg_rect(0,17,20,1,0u);
+            gotoxy(0,17);printf("ANY BUTTON: STOP");
+        }
+        return;
+    }
     if(page==PAGE_ENDING){
         gotoxy(0,4);
         if(game.game_over==ST_CAREER_CHARTERED)printf("%s",game.campaign.moon_bought ? "MOON CLAIMED" : "SETTLEMENT FOUNDED");
@@ -457,6 +469,7 @@ static void start_new(void){
         (void)st_career_copy_name(game.commander_name,setup_name);
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
         gear_category=gear_item=sell_category=gear_slot=0u;
+        enc_auto=0u;enc_delay=0u;
         enc_confirm=0u;enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         jump_mode=0u;target=game.current;
         page=PAGE_HUB;
@@ -480,6 +493,35 @@ static void move_cursor(uint8_t old_row,uint8_t new_row){
     if(old_row==new_row)return;
     gotoxy(0,old_row);putchar(' ');
     gotoxy(0,new_row);putchar('>');
+}
+/* Manual and continuous combat share the same action/save/audio path. */
+static void resolve_encounter_action(uint8_t act){
+    if(act==ST_ENC_ACTION_BUY || act==ST_ENC_ACTION_SELL){
+        enc_feedback=st_game_encounter_trade(&game,act,enc_good);
+    }else{
+        enc_feedback=st_game_encounter_action(&game,act);
+        if(enc_feedback!=ST_ENC_OUTCOME_INVALID)enc_choice=0u;
+    }
+    if(enc_feedback!=ST_ENC_OUTCOME_INVALID){
+        if(act==ST_ENC_ACTION_ATTACK || act==ST_ENC_ACTION_FLEE)st_audio_play(ST_AUDIO_COMBAT);
+        if(game.game_over){
+            (void)st_career_finish(&game,&scores,ST_CAREER_DEFEAT);
+            st_sram_save_profile(&game,&scores);
+            saved_game_status=ST_SAVE_RESULT;
+            page=PAGE_ENDING;
+        }else{
+            st_sram_save(&game);
+            saved_game_status=ST_SAVE_ACTIVE;
+            page=game.encounter.active ? PAGE_ENCOUNTER : PAGE_HUB;
+        }
+    }else st_audio_play(ST_AUDIO_CANCEL);
+    /* Only STILL_FIGHTING is the same contact; a successful escape or
+     * victory may have already opened another active encounter. */
+    enc_auto=0u;
+    if(enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING && page==PAGE_ENCOUNTER &&
+       st_game_encounter_can_repeat(&game,act)){
+        enc_auto=act;enc_delay=ENC_AUTO_DELAY;
+    }
 }
 static void press(uint8_t key){
     uint8_t limit;
@@ -653,25 +695,7 @@ static void press(uint8_t key){
                 dumping=act==ST_ENC_ACTION_PLUNDER?3u:2u;quantity=1u;page=PAGE_TRADE;
                 draw();return;
             }
-            if(act==ST_ENC_ACTION_BUY || act==ST_ENC_ACTION_SELL){
-                enc_feedback=st_game_encounter_trade(&game,act,enc_good);
-            }else{
-                enc_feedback=st_game_encounter_action(&game,act);
-                if(enc_feedback!=ST_ENC_OUTCOME_INVALID)enc_choice=0u;
-            }
-            if(enc_feedback!=ST_ENC_OUTCOME_INVALID){
-                if(act==ST_ENC_ACTION_ATTACK || act==ST_ENC_ACTION_FLEE)st_audio_play(ST_AUDIO_COMBAT);
-                if(game.game_over){
-                    (void)st_career_finish(&game,&scores,ST_CAREER_DEFEAT);
-                    st_sram_save_profile(&game,&scores);
-                    saved_game_status=ST_SAVE_RESULT;
-                    page=PAGE_ENDING;
-                }else{
-                    st_sram_save(&game);
-                    saved_game_status=ST_SAVE_ACTIVE;
-                    page=game.encounter.active ? PAGE_ENCOUNTER : PAGE_HUB;
-                }
-            }else st_audio_play(ST_AUDIO_CANCEL);
+            resolve_encounter_action(act);
         }
         draw();return;
     }
@@ -984,6 +1008,16 @@ void st_main_loop(void) ST_MAIN_BANKED {
             if(!arrival_frames || (hit & (J_A|J_B))){
                 arrival_frames=0;
                 draw();
+            }
+        }else if(page==PAGE_ENCOUNTER && enc_auto){
+            /* The interrupt wins over a scheduled action and is consumed.
+             * No action repeats until the player explicitly chooses one. */
+            if(hit){
+                enc_auto=0u;st_ui_disarm(&ui_input);draw();
+            }else if(!keys && enc_delay && !--enc_delay){
+                resolve_encounter_action(enc_auto);
+                draw();
+                st_ui_disarm(&ui_input);
             }
         }else if(hit){
             uint8_t previous_page=page;

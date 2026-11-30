@@ -22,6 +22,39 @@ static void prepare_contact(uint8_t kind,uint8_t politics){
     memset(g.encounter.session.opponent.gadget,-1,sizeof(g.encounter.session.opponent.gadget));
     g.encounter.session.hostile=kind==ST_ENC_PIRATE;
 }
+static void test_continuous_policy(void){
+    STGame before;
+    STEncounterSession *s;
+    prepare_contact(ST_ENC_PIRATE,0u);
+    s=&g.encounter.session;
+    s->opponent.ship.hull=100u;
+    memcpy(s->player.weapon,g.weapon,sizeof(g.weapon));
+    assert(!st_game_encounter_can_repeat(&g,ST_ENC_ACTION_ATTACK));
+    g.preferences|=ST_PREF_CONTINUOUS;
+    before=g;
+    assert(st_game_encounter_can_repeat(&g,ST_ENC_ACTION_ATTACK));
+    assert(st_game_encounter_can_repeat(&g,ST_ENC_ACTION_FLEE));
+    assert(!st_game_encounter_can_repeat(&g,ST_ENC_ACTION_IGNORE));
+    assert(!memcmp(&g,&before,sizeof(g)));
+    g.hull=st_game_hull_max(&g)/4u;
+    assert(!st_game_encounter_can_repeat(&g,ST_ENC_ACTION_ATTACK));
+    assert(!st_game_encounter_can_repeat(&g,ST_ENC_ACTION_FLEE));
+    g=before;s->opponent_fleeing=1u;
+    assert(!st_game_encounter_can_repeat(&g,ST_ENC_ACTION_ATTACK));
+    s->opponent_surrendered=1u;
+    assert(!st_game_encounter_can_repeat(&g,ST_ENC_ACTION_FLEE));
+    g=before;s->phase=ST_ENC_WON;
+    assert(!st_game_encounter_can_repeat(&g,ST_ENC_ACTION_ATTACK));
+    g=before;g.encounter.active=0u;
+    assert(!st_game_encounter_can_repeat(&g,ST_ENC_ACTION_FLEE));
+    g=before;s->hostile=0u;
+    assert(!st_game_encounter_can_repeat(&g,ST_ENC_ACTION_ATTACK));
+    g=before;memset(s->player.weapon,-1,sizeof(s->player.weapon));
+    assert(!st_game_encounter_can_repeat(&g,ST_ENC_ACTION_ATTACK));
+    assert(st_game_encounter_can_repeat(&g,ST_ENC_ACTION_FLEE));
+    g=before;g.encounter.kind=ST_ENC_POLICE;
+    assert(!st_game_encounter_can_repeat(&g,ST_ENC_ACTION_ATTACK));
+}
 static void test_unarmed_attack(void){
     STGame before;uint8_t i;
     const uint8_t kinds[]={ST_ENC_PIRATE,ST_ENC_POLICE,ST_ENC_TRADER,ST_ENC_AHAB,ST_ENC_SCARAB};
@@ -496,6 +529,7 @@ int main(void){
     }
     test_mantis();
     test_confirmations();
+    test_continuous_policy();
     test_unarmed_attack();
     test_patrol();
     test_pirate_surrender();
