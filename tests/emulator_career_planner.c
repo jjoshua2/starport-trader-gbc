@@ -454,6 +454,11 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             }
         }
         if(!found)return 1;
+    } else if (!strcmp(type, "--sale-preview")) {
+        game.credits=1000u;
+        game.cargo[ST_GOOD_WATER]=7u;game.cost_basis[ST_GOOD_WATER]=103u;
+        game.cargo[ST_GOOD_FURS]=2u;game.cost_basis[ST_GOOD_FURS]=201u;
+        game.sell_price[ST_GOOD_WATER]=21u;game.sell_price[ST_GOOD_FURS]=40u;
     } else if (!strcmp(type, "--market-restrictions")) {
         game.credits=1000u;
         game.leave_empty=14u;
