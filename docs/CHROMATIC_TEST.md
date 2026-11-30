@@ -15,7 +15,7 @@ Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB R
 | --- | --- | --- |
 | CGB speed | Confirm title, ordinary play, audio, menu transitions and autosaves run normally. Create, replace and resume careers; verify both native double-speed transitions for flicker, freezes or lost input on Chromatic and original GBC if available. | |
 | Cold boot | The title art and animation display. Title SELECT opens commander setup, Up opens the four-career selector, Down opens shared rankings, and B toggles audible sound. | |
-| Cartridge preferences | Disable sound, disable music, enable reduced motion (Right on title), select another career, and power cycle without START. Verify all three presentation preferences and selected career restore; re-enable sound without re-enabling music. Career records must remain unchanged by these global UI settings. | |
+| Cartridge preferences | Disable sound, disable music, enable reduced motion (title RIGHT opens Flight Controls; A toggles motion, SELECT toggles music), select another career, and power cycle without START. Verify all three presentation preferences and selected career restore; re-enable sound without re-enabling music. Career records must remain unchanged by these global UI settings. | |
 | Start and trade | Allocate commander points and start a career. Buy water, confirm that the credits and cargo change, then sell it through the market’s Sell tab. | |
 | Deferred autosave | Buy or sell twice quickly at a port; leave the controls untouched for at least six seconds. Power cycle without pressing START; verify both trades. Repeat with a manual save or B to title immediately after trading. Hold a direction during a pending save and check navigation remains responsive. | |
 | Port save | Record current system, credits, day, fuel and cargo. Press START at the spaceport, wait for the screen to settle, then turn the handheld off and back on. Continue restores the recorded values. | |
@@ -35,6 +35,22 @@ Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB R
 | Unsupported preview SRAM | On a backed-up older preview save, program the candidate ROM while preserving SRAM. Verify that Continue is not offered, then start a new career, save and power cycle. Verify the current-format career restores. | |
 
 Link the recorded result from the release issue. Include the failing step, observed behavior and affected ROM or SRAM if a check fails.
+
+## Read-only SRAM evidence for the physical gate
+
+After the four-career test, save each career at least twice and power-cycle the device. Use the cartridge programmer to read all 32,768 raw SRAM bytes to a new file. Keep the original backup separately. Obtain the exact candidate's schema and record size from the `SRAM BUDGET` line in its successful GBC emulator log. For example, for a candidate whose log reports schema 17 and record 2958:
+
+```sh
+python3 scripts/inspect_sram.py before.sav --schema 17 --record-bytes 2958 --require-redundant > before.json
+````
+
+The JSON lists header/CRC status and the wrap-safe newest record for each career, the dump SHA-256, and decoded global settings. Then make a distinct, visible change to career 2, save it, power-cycle and read a second dump. With the same candidate schema and size:
+
+```sh
+python3 scripts/inspect_sram.py after.sav --schema 17 --record-bytes 2958 --require-redundant --before before.sav --only-career 2 > after.json
+````
+
+The second command fails if another career's bytes change (only the two documented global metadata bytes are excluded and reported separately), if career 2 did not change, or if a record fails its header/CRC check. Repeat for the other banks as needed. Attach the reports and record the visible captain names and balances; a CRC-valid record can still be semantically invalid, so verify cold Continue as well. The utility never writes to the dump or cartridge; it is not a programmer and cannot establish physical results without actual hardware readbacks. Use the exact candidate values, not these example numbers.
 
 ## Optional double-speed A/B power measurement
 
