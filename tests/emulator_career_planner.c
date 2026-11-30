@@ -551,6 +551,9 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             st_game_mark_visited(&game,world);
             game.galaxy.systems[world].market.resource=4u;
         }
+        game.cargo[ST_GOOD_WATER]=3u;
+        game.cost_basis[ST_GOOD_WATER]=30u;
+        game.leave_empty=2u;
         st_game_quotes(&game);
     } else if (!strcmp(type, "--market-unquoted-good")) {
         /* Arrive at a low-tech port carrying one quoted and one unquoted good. */
