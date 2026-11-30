@@ -103,6 +103,19 @@ int main(void){
     assert(st_game_ship_gear_fits(&g,3u));
     assert(st_game_purchase_ship(&g,3u)==ST_TRADE_OK);
     assert(g.shield[0]==ST_BUYABLE_SHIELDS && g.shield_strength[0]==123u);
+    /* Palm BuyShipEvent.c and Cargo.c BuyItem: debt prohibits paid
+     * upgrades, not a sale/trade-down returning credits. */
+    fresh();
+    g.debt=1u;
+    assert(st_game_ship_delta(&g,2)>0);
+    assert(st_game_purchase_ship(&g,2)==ST_TRADE_DEBT);
+    assert(g.ship_type==ST_SHIP_GNAT && g.credits==500000UL && g.debt==1u);
+    assert(st_game_buy_equipment(&g,ST_EQUIP_GADGET,ST_GADGET_EXTRA_BAYS)==ST_TRADE_DEBT);
+    assert(g.gadget[0]==-1 && g.credits==500000UL);
+    delta=st_game_ship_delta(&g,0);
+    assert(delta<0);
+    assert(st_game_purchase_ship(&g,0)==ST_TRADE_OK);
+    assert(g.credits==500000UL+(uint32_t)(-delta) && g.debt==1u);
     puts("PASS: 10 purchasable ships, prices, restrictions, 3 equipment categories, repairs, fuel, trade-in and cargo reset");
     return 0;
 }

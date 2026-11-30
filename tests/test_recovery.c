@@ -22,12 +22,17 @@ static void test_coverage_and_warp(void){
     uint8_t destination,origin,fuel;
     uint32_t premium;
     assert(st_game_new(&game,313177u,2u));
+    game.galaxy.systems[game.current].market.tech=st_shiptypes[0].min_tech;
     assert(st_recovery_buy_pod(&game)==ST_TRADE_NO_FUNDS);
     assert(game.credits==1000u && !game.services.escape_pod);
     assert(st_recovery_toggle_insurance(&game)==ST_TRADE_UNAVAILABLE);
     assert(!st_recovery_premium(&game));
 
     game.credits=3000u;
+    game.galaxy.systems[game.current].market.tech=st_shiptypes[0].min_tech-1u;
+    assert(st_recovery_buy_pod(&game)==ST_TRADE_UNAVAILABLE);
+    assert(game.credits==3000u && !game.services.escape_pod);
+    game.galaxy.systems[game.current].market.tech=st_shiptypes[0].min_tech;
     assert(st_recovery_buy_pod(&game)==ST_TRADE_OK);
     assert(game.credits==3000u-ST_ESCAPE_POD_COST);
     assert(st_recovery_buy_pod(&game)==ST_TRADE_UNAVAILABLE);

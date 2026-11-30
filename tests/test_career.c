@@ -174,7 +174,8 @@ static void test_captain_legacy(void){
                progress.legacy_count==(i<ST_LEGACY_ENTRIES?i+1u:ST_LEGACY_ENTRIES));
         assert(st_save_load_legacy_entry(&entry,ram,0u) && !strcmp(entry.name,name) &&
                entry.ending==ST_SCORE_MOON && entry.world==ST_EVENT_UTOPIA &&
-               entry.reputation==300u+i && entry.difficulty==2u);
+               entry.reputation==300u+i && entry.difficulty==2u &&
+               entry.days==100u+i && entry.career_sequence==2u+i && entry.ship==game.ship_type);
         assert(st_save_slot_valid(ram,&a) && st_save_slot_valid(ram+ST_SAVE_SLOT_BYTES,&b));
         latest=(uint8_t)((int32_t)(b-a)>0);
         ram[ST_SAVE_LEGACY_OFFSET(latest)]^=1u;
@@ -184,7 +185,8 @@ static void test_captain_legacy(void){
         st_save_store_profile_slots(ram,&game,&scores); /* Repeat result is idempotent. */
         assert(st_save_load_progress_slots(&progress,ram) && progress.moon_victories==i+1u);
     }
-    assert(st_save_load_legacy_entry(&entry,ram,4u) && !strcmp(entry.name,"VICTOR-1"));
+    assert(st_save_load_legacy_entry(&entry,ram,4u) && !strcmp(entry.name,"VICTOR-1") &&
+           entry.days==101u && entry.career_sequence==3u);
     assert(st_game_new(&game,333UL,0u));st_save_store_slots(ram,&game);
     assert(st_career_finish(&game,&scores,ST_CAREER_RETIRED));
     st_save_store_profile_slots(ram,&game,&scores);
@@ -197,10 +199,11 @@ static void test_captain_legacy(void){
     assert(st_career_finish(&game,&scores,ST_CAREER_DEFEAT));
     st_save_store_profile_slots(ram,&game,&scores);
     assert(st_save_load_legacy_entry(&entry,ram,0u) && !strcmp(entry.name,"LOST PILOT") &&
-           entry.ending==ST_SCORE_KILLED);
+           entry.ending==ST_SCORE_KILLED && entry.days==game.days && entry.career_sequence==9u);
     assert(st_save_load_progress_slots(&progress,ram) && progress.moon_victories==6u &&
            progress.legacy_count==ST_LEGACY_ENTRIES && !progress.unlock_flags);
-    assert(st_save_load_legacy_entry(&entry,ram,1u) && !strcmp(entry.name,"VICTOR-5"));
+    assert(st_save_load_legacy_entry(&entry,ram,1u) && !strcmp(entry.name,"VICTOR-5") &&
+           entry.days==105u && entry.career_sequence==7u);
     assert(!st_save_load_legacy_entry(&entry,ram,ST_LEGACY_ENTRIES));
     printf("PASS: legacy archive, moon-only progress, no retired captains, CRC rollback; slots %u bytes\n",
            (unsigned)ST_SAVE_SLOT_BYTES);

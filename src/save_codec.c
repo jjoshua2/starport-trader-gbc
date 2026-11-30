@@ -189,9 +189,12 @@ uint8_t st_save_load_legacy_entry(STLegacyEntry *entry,const volatile uint8_t *r
     entry->ending=(src[20]&0x80u)?ST_SCORE_MOON:ST_SCORE_KILLED;
     entry->world=src[20]&0x7fu;entry->difficulty=src[21]>>4u;entry->ship=src[21]&15u;
     entry->reputation=read16(src,22u);
+    entry->days=read16(src,24u);
+    entry->career_sequence=read16(src,26u);
     if(!st_career_name_valid(entry->name) ||
        (entry->ending!=ST_SCORE_MOON && entry->ending!=ST_SCORE_KILLED) ||
-       entry->world>=ST_SYSTEMS || entry->difficulty>=ST_DIFFICULTIES || entry->ship>=ST_BUYABLE_SHIPS){
+       entry->world>=ST_SYSTEMS || entry->difficulty>=ST_DIFFICULTIES || entry->ship>=ST_BUYABLE_SHIPS ||
+       !entry->career_sequence || entry->career_sequence>read16(ram+ST_SAVE_PROGRESS_OFFSET(index),0u)){
         memset(entry,0,sizeof(*entry));return 0u;
     }
     return 1u;
@@ -213,6 +216,8 @@ static void archive_captain(volatile uint8_t *dst,const STGame *g,uint8_t ending
     history[20]=(uint8_t)(g->current | (ending==ST_SCORE_MOON?0x80u:0u));
     history[21]=(uint8_t)((g->difficulty<<4u)|g->ship_type);
     write16(history,22u,g->reputation);
+    write16(history,24u,g->days);
+    write16(history,26u,read16(dst,0u));
     if(dst[6]<ST_LEGACY_ENTRIES)dst[6]++;
 }
 static void write_progress(volatile uint8_t *ram,uint8_t next,uint8_t previous,const STGame *g){
