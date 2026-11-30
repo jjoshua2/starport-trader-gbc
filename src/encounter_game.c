@@ -233,30 +233,6 @@ uint16_t st_game_encounter_trade_limit(const STGame *g,uint8_t action,uint8_t go
     }
     return n;
 }
-uint8_t st_game_encounter_trade_amount(STGame *g,uint8_t action,uint8_t good,uint16_t amount) ST_ENC_GAME_BANKED {
-    STOpponent *trader;
-    uint16_t n=st_game_encounter_trade_limit(g,action,good),price,old;
-    uint32_t total;
-    if(!n || !amount)return ST_ENC_OUTCOME_INVALID;
-    if(amount>n)amount=n;
-    price=st_game_encounter_quote(g,action,good);total=(uint32_t)price*amount;
-    trader=&g->encounter.session.opponent;
-    if(action==ST_ENC_ACTION_BUY){
-        trader->cargo[good]-=amount;g->cargo[good]+=amount;
-        g->cost_basis[good]+=total;g->credits-=total;
-    }else{
-        trader->cargo[good]+=amount;old=g->cargo[good];g->cargo[good]-=amount;
-        g->cost_basis[good]=(g->cost_basis[good]*g->cargo[good])/old;
-        g->credits+=total;
-        if(g->credits>ST_MAX_CREDITS)g->credits=ST_MAX_CREDITS;
-    }
-    /* Palm TradeInOrbit has a single quantity dialog and resumes travel. */
-    (void)st_game_encounter_next(g);
-    return ST_ENC_OUTCOME_TRADED;
-}
-uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED {
-    return st_game_encounter_trade_amount(g,action,good,1u);
-}
 /* Recover cargo by commodity order. A null destination only measures the
  * recoverable amount. Both callers close the contact after taking it. */
 /* Keep a wreck available even if the player must discard cargo first. */
