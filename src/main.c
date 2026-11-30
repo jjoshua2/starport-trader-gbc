@@ -52,6 +52,7 @@ static uint8_t setup_points_remaining(void){
     return (uint8_t)(20u-sum);
 }
 static uint8_t saved_game_status=ST_SAVE_EMPTY;
+static uint8_t resume_failed;
 static uint8_t slot_cursor;
 static uint8_t restart_origin;
 static uint8_t arrival_frames;
@@ -202,7 +203,7 @@ static void draw(void){
     if(page==PAGE_TITLE){
         gotoxy(1,12);printf("START: NEW GAME");
         if(saved_game_status){
-            gotoxy(1,13);printf("%s",saved_game_status==ST_SAVE_RESULT ? "A: LAST RESULT" : "A: CONTINUE");
+            gotoxy(1,13);printf("%s",resume_failed?"SAVE UNREADABLE":saved_game_status==ST_SAVE_RESULT ? "A: LAST RESULT" : "A: CONTINUE");
         }
         gotoxy(1,14);printf("SELECT: COMMANDER");
         gotoxy(1,15);printf("DOWN: RANKINGS");
@@ -460,7 +461,7 @@ static void start_new(void){
     if(saved_game_status && st_sram_load(&game))preferences=game.preferences;
     if(st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
           setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
-        game.preferences=preferences;
+        game.preferences=preferences;resume_failed=0u;
         (void)st_career_copy_name(game.commander_name,setup_name);
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
         gear_category=gear_item=sell_category=gear_slot=0u;
@@ -526,11 +527,11 @@ static void press(uint8_t key){
         else if(key & J_UP){slot_cursor=st_sram_selected_slot();page=PAGE_SLOT_SELECT;draw();}
         else if(key & J_DOWN){page=PAGE_RANKINGS;draw();}
         else if(key & J_RIGHT){page=PAGE_FLIGHT_HELP;draw();}
-        else if((key & J_A) && saved_game_status){
+        else if((key & J_A) && saved_game_status && !resume_failed){
             uint8_t restored;
             loading_speed(1u);
             restored=st_sram_load(&game);
-            if(!restored){loading_speed(0u);return;}
+            if(!restored){loading_speed(0u);resume_failed=1u;draw();return;}
             if(game.game_over==ST_CAREER_PENDING_DEFEAT &&
                 st_career_finish(&game,&scores,ST_CAREER_DEFEAT)){
                 st_sram_save_profile(&game,&scores);
@@ -554,7 +555,7 @@ static void press(uint8_t key){
         else if(key & J_A){
             if(slot_cursor!=st_sram_selected_slot()){
                 (void)st_sram_select_slot(slot_cursor);
-                saved_game_status=st_sram_save_status();
+                saved_game_status=st_sram_save_status();resume_failed=0u;
                 st_sram_load_scores(&scores);
                 /* Do not inherit another player's unsaved commander setup. */
                 setup_selection=0u;setup_difficulty=2u;
@@ -951,6 +952,7 @@ static uint8_t repeat_mask(void){
 void st_main_loop(void) ST_MAIN_BANKED {
     DISPLAY_ON;
     st_audio_init();
+    st_sram_restore_selected_slot();
     saved_game_status=st_sram_save_status();
     st_sram_load_scores(&scores);
     draw();

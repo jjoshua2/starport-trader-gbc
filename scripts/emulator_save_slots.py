@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Use the real controller to exercise four independent MBC5 save banks."""
+from binascii import crc_hqx
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
@@ -97,6 +98,9 @@ def main(build_rom):
             base=slot*BANK
             assert raw[base:base+4]==b"STG1"
         p=boot(rom)
+        assert "UP:SLOTS 4 R:HELP" in screen_lines(p),screen_lines(p)
+        press(p,"a",settle=SETTLE);verify_credits(p,balances[3]);save_to_title(p)
+        select_slot(p,3,0)
         press(p,"up",settle=SETTLE)
         rows=screen_lines(p)
         assert all(name in rows for name in NAMES),rows
@@ -124,7 +128,7 @@ def main(build_rom):
         raw[newest+14+100]^=0x80
         ram.write_bytes(raw)
         p=boot(rom)
-        select_slot(p,0,3)
+        assert "UP:SLOTS 4 R:HELP" in screen_lines(p),screen_lines(p)
         press(p,"a",settle=SETTLE);verify_credits(p,balances[3])
         save_to_title(p)
         p.stop()
@@ -132,7 +136,7 @@ def main(build_rom):
         assert repaired[:3*BANK]==bytes(raw[:3*BANK]),"Fourth-bank rollback overwrote another player"
         # Cancel replacement of slot 2, then replace only that slot.
         p=boot(rom)
-        select_slot(p,0,1)
+        select_slot(p,3,1)
         press(p,"start",settle=SETTLE)
         assert "career in slot 2?" in screen_lines(p)
         press(p,"b",settle=SETTLE)
@@ -143,11 +147,14 @@ def main(build_rom):
         save_to_title(p)
         p.stop()
         final=ram.read_bytes()
-        assert final[:BANK]==repaired[:BANK],"Replacement changed slot 1"
+        # Only explicit selection changes the shared UI marker, never slot 1's records.
+        assert final[:BANK-1]==repaired[:BANK-1],"Replacement changed slot 1"
         assert final[2*BANK:]==repaired[2*BANK:],"Replacement changed slot 3 or 4"
         # Reboot and verify every balance, then retire slots 1 and 4. A
         # fourth-bank result must appear in the shared leaderboard exactly once.
         p=boot(rom)
+        assert "UP:SLOTS 2 R:HELP" in screen_lines(p),screen_lines(p)
+        select_slot(p,1,0)
         for slot,credits in enumerate((1000,1000,2000,balances[3])):
             if slot:select_slot(p,slot-1,slot)
             press(p,"a",settle=SETTLE);verify_credits(p,credits)
@@ -168,7 +175,32 @@ def main(build_rom):
         press(p,"down",settle=SETTLE)
         assert screen_lines(p)==rows
         p.stop()
-    print("PASS: four independent MBC5 careers, wraparound, cold boot, fourth-bank rollback, isolated replacement and shared rankings")
+        # Invalid selector falls back to slot 1 without touching records.
+        raw=bytearray(ram.read_bytes());raw[BANK-1]=0xff;ram.write_bytes(raw)
+        p=boot(rom)
+        assert "UP:SLOTS 1 R:HELP" in screen_lines(p),screen_lines(p)
+        select_slot(p,0,1);p.stop()
+        # CRC-valid but semantically invalid name: do not loop at CONTINUE,
+        # erase the record or bypass the destructive-replacement prompt.
+        raw=bytearray(ram.read_bytes());base=BANK
+        stride=14+int.from_bytes(raw[base+6:base+8],"little")
+        for offset in (base,base+stride):
+            assert raw[offset:offset+4]==b"STG1"
+            end=offset+stride
+            pos=raw.find(b"COMMANDER\0",offset+14,end)
+            if pos<0:pos=raw.find(b"BOMMANDER\0",offset+14,end)
+            assert pos>=0,"Fixture commander name missing"
+            raw[pos]=1
+            raw[offset+12:offset+14]=crc_hqx(raw[offset+4:offset+12]+raw[offset+14:end],0xffff).to_bytes(2,"little")
+        ram.write_bytes(raw)
+        p=boot(rom)
+        press(p,"a",settle=SETTLE)
+        assert "SAVE UNREADABLE" in screen_lines(p) and "A: CONTINUE" not in screen_lines(p),screen_lines(p)
+        press(p,"start",settle=SETTLE)
+        assert "career in slot 2?" in screen_lines(p),screen_lines(p)
+        press(p,"b",settle=SETTLE);p.stop()
+        assert ram.read_bytes()==bytes(raw),"Unreadable save was modified without confirmation"
+    print("PASS: four independent MBC5 careers, remembered selection, cold boot, rollback, isolated replacement, unreadable save and shared rankings")
 
 if __name__=="__main__":
     main(Path(sys.argv[1]))
