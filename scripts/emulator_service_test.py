@@ -58,22 +58,32 @@ def check_tips(rom,planner):
             p.button_press("a");p.tick(120,render=False);p.button_release("a")
             p.tick(30,render=False)
             rows=screen_lines(p)
-            assert rows[3]=="FLIGHT TIP" and rows[5]=="You refueled 3 times" and rows[11]=="> NO",rows
+            assert rows[3]=="FLIGHT TIP" and "3 manual fills" in rows[5] and rows[11]=="> YES",rows
+            assert p.memory[1,0x9800+3*32]==5 and p.memory[1,0x9800+11*32]==7
+            assert p.memory[0,0x9800+5*32+1]==200
+            p.tick(1,render=True)
+            Path("build/smoke").mkdir(parents=True,exist_ok=True)
+            p.screen.image.save("build/smoke/service-tip-fuel.png")
             assert raw(p)==before,"Unexpected immediate service save"
             p.tick(520,render=False)
             assert raw(p)!=before
             # Pending offer survives the normal port checkpoint and reboot.
             p.stop();p=boot(local)
             press(p,"a",settle=1200)
-            assert screen_lines(p)[5]=="You refueled 3 times"
+            assert "3 manual fills" in screen_lines(p)[5]
             press(p,"b")
             rows=screen_lines(p)
-            assert rows[5]=="You repaired 3 times" and rows[11]=="> NO",rows
+            assert "3 hull repairs" in rows[5] and rows[11]=="> YES",rows
             press(p,"down")
-            assert screen_lines(p)[12]=="> YES"
+            assert screen_lines(p)[12]=="> NO"
+            press(p,"up")
+            assert screen_lines(p)[11]=="> YES"
+            p.tick(1,render=True)
+            p.screen.image.save("build/smoke/service-tip-repair.png")
             press(p,"a")
             rows=screen_lines(p)
             assert rows[3]=="Credits: 970" and "Fuel 14/14" in rows[4],rows
+            assert p.memory[1,0x9800+3*32]==0 and p.memory[1,0x9800+11*32]==0
             press(p,"select");press(p,"up")
             rows=screen_lines(p)
             assert rows[4].endswith("OFF") and rows[5].endswith("ON"),rows
@@ -87,10 +97,34 @@ def check_tips(rom,planner):
             open_hub_option(p,"SERVICE SHIP")
             press(p,"a")
             assert screen_lines(p)[3]=="SERVICE SHIP","A no-op repeated a tutorial"
-            print("PASS: third manual uses, no held-A opt-in, pending save, default decline, explicit yes, no extra charge, no repeat")
+            print("PASS: third manual uses, no held-A opt-in, pending save, B decline, default yes with explicit confirmation, no extra charge, no repeat")
+        finally:p.stop(save=False)
+
+def check_smart_service(rom,planner):
+    with TemporaryDirectory(prefix="starport-smart-service-") as tmp:
+        local=Path(tmp)/"smart.gbc";shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()),"--smart-service"]))
+        p=boot(local)
+        try:
+            press(p,"a",settle=1200)
+            assert "SPACE ENCOUNTER" in screen_lines(p)
+            press(p,"b",settle=1200)
+            rows=screen_lines(p)
+            assert rows[3]=="Credits: 160" and "Fuel 0/" not in rows[4],rows
+            assert "Fuel 14/14" not in rows[4],rows
+            press(p,"left")
+            press(p,"a")
+            assert screen_lines(p)[10]=="Quantity: 1 / 8",screen_lines(p)
+            press(p,"b")
+            press(p,"b")
+            press(p,"right")
+            assert screen_lines(p)[14]!="NO ROUTES IN RANGE"
+            print("PASS: auto arrival buys minimum departure fuel and preserves eight cargo units of trading cash")
         finally:p.stop(save=False)
 
 if __name__=="__main__":
     rom,planner=map(Path,sys.argv[1:3])
     check(rom,planner)
     check_tips(rom,planner)
+    check_smart_service(rom,planner)

@@ -407,7 +407,7 @@ static void idle_autosave(uint8_t keys){
 }
 static void maybe_service_tip(void){
     if(st_service_tip_pending(&game)){
-        tip_return=page;tip_yes=0u;page=PAGE_SERVICE_TIP;
+        tip_return=page;tip_yes=1u;page=PAGE_SERVICE_TIP;
     }
 }
 static void start_new(void){
@@ -712,12 +712,13 @@ static void press(uint8_t key){
         draw();return;
     }
     if(page==PAGE_SERVICE_TIP){
-        /* Default No; B always declines. Only a new explicit A can opt in. */
+        /* Default Yes; B always declines. Only a new explicit A can opt in. */
         if(key & (J_A|J_B)){
             st_service_tip_answer(&game,st_service_tip_pending(&game),(uint8_t)(!(key&J_B)&&tip_yes));
-            mark_dirty();tip_yes=0u;
-            if(!st_service_tip_pending(&game))page=tip_return;
-        }else if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT))tip_yes^=1u;
+            mark_dirty();tip_yes=1u;
+            if(!st_service_tip_pending(&game)){st_clear_service_tip();page=tip_return;}
+        }else if(key & (J_UP|J_LEFT))tip_yes=1u;
+        else if(key & (J_DOWN|J_RIGHT))tip_yes=0u;
         draw();return;
     }
     if(key & J_START){save_active();

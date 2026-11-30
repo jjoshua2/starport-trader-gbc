@@ -12,6 +12,11 @@ typedef struct {
  * When both are explicitly selected, refuel first, then repair from cash left. */
 void st_game_service_quote(const STGame *g,uint8_t mode,STServiceQuote *quote) ST_GAME_BANKED;
 uint8_t st_game_service_apply(STGame *g,uint8_t mode) ST_GAME_BANKED;
+/* Automatic arrival servicing uses surplus cash only. The read-only quote
+ * protects the cheapest feasible departure and working inventory; manual
+ * purchases retain the original unrestricted affordability rules. */
+void st_game_auto_service_quote(const STGame *g,STServiceQuote *quote) ST_GAME_BANKED;
+void st_game_auto_service(STGame *g) ST_GAME_BANKED;
 /* Controller-only onboarding. Automatic arrival maintenance uses the
  * ordinary backend directly and therefore never increments these counts. */
 void st_service_tip_note_manual(STGame *g,uint8_t mode) ST_GAME_BANKED;

@@ -12,6 +12,7 @@
 #include "career_route.h"
 #include "crew.h"
 #include "map_projection.h"
+#include "service_quote.h"
 #include "save_codec.h"
 #include "news.h"
 #include <stdio.h>
@@ -454,6 +455,27 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             }
         }
         if(!found)return 1;
+    } else if (!strcmp(type, "--smart-service")) {
+        uint8_t i,dist=255u;
+        STServiceQuote q;
+        game.preferences|=ST_PREF_AUTO_FUEL|ST_PREF_AUTO_REPAIR;
+        game.hull=80u;game.fuel=0u;
+        for(i=0u;i<ST_SYSTEMS;i++)if(i!=game.current){
+            uint8_t d=st_travel_distance(&game.galaxy.systems[game.current],&game.galaxy.systems[i]);
+            if(d<dist)dist=d;
+        }
+        if(dist>=st_game_fuel_tanks(&game))return 1;
+        for(i=0u;i<ST_GOODS;i++)game.galaxy.systems[game.current].stock[i]=0u;
+        game.buy_price[ST_GOOD_WATER]=20u;
+        game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=20u;
+        game.credits=160u+2u*dist;
+        st_game_auto_service_quote(&game,&q);
+        if(q.fuel!=dist || q.hull || q.fuel_cost!=2u*dist)return 1;
+        game.encounter.active=1u;game.encounter.kind=ST_ENC_TRADER;
+        game.encounter.session.opponent.kind=ST_ENC_TRADER;
+        game.encounter.session.opponent.ship.ship_type=ST_SHIP_GNAT;
+        game.encounter.session.opponent.ship.hull=100u;
+        game.encounter.arrival_pending=1u;
     } else if (!strcmp(type, "--service-tips")) {
         game.credits=1000u;game.fuel=9u;game.hull=80u;
         /* Two prior successful manual services of each type. */

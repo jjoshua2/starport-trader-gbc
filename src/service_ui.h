@@ -7,4 +7,5 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANK
 void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BANKED;
 void st_draw_ship_service_hint(const STGame *g,uint8_t choice) ST_GAME_BANKED;
 void st_draw_service_tip(const STGame *g,uint8_t yes) ST_GAME_BANKED;
+void st_clear_service_tip(void) ST_GAME_BANKED;
 #endif
