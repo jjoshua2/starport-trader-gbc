@@ -53,5 +53,31 @@ void st_game_finish_arrival(STGame *g) ST_GAME_BANKED {
     maximum=st_game_hull_max(g);
     repair=st_random(&g->galaxy,st_game_effective_skill(g,ST_SKILL_ENGINEER));
     g->hull=(uint16_t)(g->hull+repair>maximum?maximum:g->hull+repair);
+    /* Original paid automatic maintenance: refuel first, and only repair
+     * if refueling is disabled or the tanks are now full. */
+    if(g->preferences&ST_PREF_AUTO_FUEL)(void)st_game_refuel(g,255u);
+    if((g->preferences&ST_PREF_AUTO_REPAIR) &&
+       (!(g->preferences&ST_PREF_AUTO_FUEL) || g->fuel==st_game_fuel_tanks(g)))
+        (void)st_game_repair(g,65535u);
     (void)st_game_og_reward(g);
+}
+
+/* Only initial ordinary safe contacts may be bypassed, never an inspection,
+ * special event, combat, or surrender/plunder opportunity. */
+uint8_t st_game_should_skip_contact(const STGame *g) ST_GAME_BANKED {
+    const STEncounterState *e=&g->encounter;
+    if(!e->active || e->session.phase!=ST_ENC_ACTIVE ||
+       (e->session.hostile && !e->session.opponent_fleeing) ||
+       e->session.opponent_surrendered || e->session.rounds)return 0u;
+    switch(e->kind){
+    case ST_ENC_POLICE:
+        return (uint8_t)((e->session.police_pass || e->session.opponent_fleeing) &&
+                         (g->preferences&ST_PREF_IGNORE_POLICE));
+    case ST_ENC_PIRATE:
+        return (uint8_t)((g->preferences&ST_PREF_IGNORE_PIRATES)!=0u);
+    case ST_ENC_TRADER:
+        return (uint8_t)((g->preferences&(e->orbit_offer!=ST_ENC_ACTION_IGNORE?
+                             ST_PREF_IGNORE_ORBIT:ST_PREF_IGNORE_TRADERS))!=0u);
+    default:return 0u;
+    }
 }

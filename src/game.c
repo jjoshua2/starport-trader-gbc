@@ -141,6 +141,7 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
        (uint16_t)pilot+fighter+trader+engineer!=20u)return 0;
     memset(g,0,sizeof(*g));
     strcpy(g->commander_name,"COMMANDER");
+    g->preferences=ST_PREF_DEFAULT;
     if(!st_generate_galaxy(&g->galaxy,seed,difficulty))return 0;
     start=st_find_start(&g->galaxy);
     if(start>=ST_SYSTEMS)return 0;
@@ -174,18 +175,19 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
 uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     STSystem *sys;
     uint16_t space,avail,qty,price;
+    uint32_t spendable=st_game_spendable(g);
     if(good>=ST_GOODS || !amount)return ST_TRADE_NONE;
     sys=&g->galaxy.systems[g->current];price=g->buy_price[good];
     if(!price || !sys->stock[good])return ST_TRADE_NONE;
     space=(uint16_t)(st_game_cargo_bays(g)-st_game_hold(g));
     if(!space)return ST_TRADE_NO_SPACE;
-    if(g->credits<(uint32_t)price)return ST_TRADE_NO_FUNDS;
+    if(spendable<(uint32_t)price)return ST_TRADE_NO_FUNDS;
     avail=sys->stock[good];
     qty=amount;
     if(qty>avail)qty=avail;
     if(qty>space)qty=space;
     /* Never narrow the huge-credit quotient to 16 bits before clamping. */
-    if(g->credits/price < qty)qty=(uint16_t)(g->credits/price);
+    if(spendable/price < qty)qty=(uint16_t)(spendable/price);
     if(!qty)return ST_TRADE_NO_FUNDS;
     g->credits-=(uint32_t)qty*price;
     g->cost_basis[good]+=(uint32_t)qty*price;
@@ -257,6 +259,13 @@ uint32_t st_game_repay(STGame *g,uint32_t requested) ST_GAME_BANKED {
 
 uint32_t st_game_next_service_cost(const STGame *g) ST_GAME_BANKED {
     return st_crew_wages(g)+st_recovery_premium(g);
+}
+/* Original ToSpend(): optionally reserve the next day's fees. */
+uint32_t st_game_spendable(const STGame *g) ST_GAME_BANKED {
+    uint32_t fees;
+    if(!(g->preferences&ST_PREF_RESERVE))return g->credits;
+    fees=st_game_next_service_cost(g);
+    return g->credits>fees?g->credits-fees:0u;
 }
 static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump){
     uint8_t wormhole,dist,bank_status,slot,requested=destination;

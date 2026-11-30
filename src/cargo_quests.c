@@ -134,7 +134,7 @@ uint8_t st_cargo_quest_accept(STGame *g,uint8_t event) ST_GAME_BANKED {
             g->cargo_quests.reactor=ST_REACTOR_COMPLETE;
             return ST_TRADE_OK;
         case ST_EVENT_TRIBBLE_BUY:
-            if(g->credits<1000UL || g->credits-1000UL<st_game_next_service_cost(g))return ST_TRADE_NO_FUNDS;
+            if(st_game_spendable(g)<1000UL)return ST_TRADE_NO_FUNDS;
             g->credits-=1000UL;
             st_tribbles_set(g,1u);
             g->cargo_quests.locations[ST_TRIBBLE_OFFER]=ST_EVENT_NO_LOCATION;

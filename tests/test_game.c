@@ -171,6 +171,51 @@ static void test_market_quantity_limits(void){
     assert(st_trade_screen_max_quantity(&game,water,0u)==14u);
     assert(!memcmp(&game,&clean,sizeof(game)));
 }
+static void test_flight_preferences(void){
+    uint32_t fees;
+    assert(st_game_new(&game,123456UL,2u));
+    assert(game.preferences==ST_PREF_DEFAULT);
+    game.services.escape_pod=game.services.insurance=1u;
+    fees=st_game_next_service_cost(&game);
+    assert(fees>0u);
+    game.credits=fees+2u;
+    game.preferences|=ST_PREF_RESERVE;
+    assert(st_game_spendable(&game)==2u);
+    game.buy_price[ST_GOOD_WATER]=3u;
+    game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=2u;
+    assert(st_game_buy(&game,ST_GOOD_WATER,1u)==ST_TRADE_NO_FUNDS);
+    assert(!st_trade_screen_max_quantity(&game,ST_GOOD_WATER,0u));
+    game.preferences&=~ST_PREF_RESERVE;
+    assert(st_game_spendable(&game)==fees+2u);
+    assert(st_game_buy(&game,ST_GOOD_WATER,1u)==ST_TRADE_OK);
+    game.encounter.active=1u;game.encounter.kind=ST_ENC_POLICE;
+    assert(!st_game_should_skip_contact(&game)); /* Inspection. */
+    game.encounter.session.police_pass=1u;
+    assert(st_game_should_skip_contact(&game));
+    game.encounter.session.hostile=1u;
+    assert(!st_game_should_skip_contact(&game));
+    game.encounter.session.hostile=0u;game.encounter.kind=ST_ENC_TRADER;
+    game.preferences|=ST_PREF_IGNORE_TRADERS;
+    assert(st_game_should_skip_contact(&game));
+    game.encounter.orbit_offer=ST_ENC_ACTION_BUY;
+    assert(!st_game_should_skip_contact(&game));
+    game.preferences|=ST_PREF_IGNORE_ORBIT;
+    assert(st_game_should_skip_contact(&game));
+    game.encounter.kind=ST_ENC_CUSTOMS;
+    assert(!st_game_should_skip_contact(&game));
+    game.encounter.active=0u;
+    game.preferences=ST_PREF_AUTO_FUEL|ST_PREF_AUTO_REPAIR;
+    game.hull=1u;game.fuel=0u;game.credits=1000u;
+    game.encounter.arrival_pending=1u;
+    st_game_finish_arrival(&game);
+    assert(game.fuel==st_game_fuel_tanks(&game) && game.hull==st_game_hull_max(&game));
+    clean=game;st_game_finish_arrival(&game);
+    assert(!memcmp(&clean,&game,sizeof(game)));
+    game.hull=1u;game.fuel=0u;game.credits=1u;
+    game.encounter.arrival_pending=1u;
+    st_game_finish_arrival(&game);
+    assert(game.fuel<st_game_fuel_tanks(&game) && game.hull<st_game_hull_max(&game));
+}
 static void test_port_disposal(void){
     uint8_t d;
     uint16_t fee,stock;
@@ -263,6 +308,7 @@ int main(void){
     test_average_prices();
     test_market_quantity_limits();
     test_port_disposal();
+    test_flight_preferences();
     puts("PASS: trading, market quantity limits, fuel, wormhole taxes, warp police recovery and shield recharge");
     return 0;
 }
