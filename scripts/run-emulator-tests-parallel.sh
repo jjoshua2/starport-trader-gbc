@@ -17,6 +17,7 @@ printf '%s\n' \
   "smoke:$PYTHON scripts/emulator_smoke.py $ROM" \
   "latency:$PYTHON scripts/emulator_latency_test.py $ROM" \
   "save-slots:$PYTHON scripts/emulator_save_slots.py $ROM" \
+  "interrupted-save:$PYTHON scripts/emulator_interrupted_save.py $ROM" \
   "defeat:$PYTHON scripts/emulator_defeat_test.py $ROM" \
   "identity:$PYTHON scripts/emulator_identity_test.py $ROM" \
   "preview-career:$PYTHON scripts/emulator_preview_career_test.py $ROM $PLANNER" \
