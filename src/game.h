@@ -158,6 +158,8 @@ uint8_t st_game_encounter_jettison(STGame *g,uint8_t good,uint16_t amount) ST_EN
 uint8_t st_game_choose_orbit_offer(const STGame *g,uint16_t die) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_trade_direction(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_quote(const STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED;
+uint16_t st_game_encounter_trade_limit(const STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED;
+uint8_t st_game_encounter_trade_amount(STGame *g,uint8_t action,uint8_t good,uint16_t amount) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED;
 void st_game_quotes(STGame *g) ST_GAME_BANKED;
 uint8_t st_game_visited(const STGame *g,uint8_t world) ST_GAME_BANKED;
