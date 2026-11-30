@@ -370,6 +370,34 @@ static void test_boarding(void){
     assert(!st_game_encounter_plunder_limit(&g,ST_GOOD_WATER));
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_ADVANCED && !g.encounter.active);
 }
+static void test_back_shortcut(void){
+    uint8_t kind,actions[4],count,good=0u;
+    const uint8_t kinds[]={ST_ENC_PIRATE,ST_ENC_TRADER,ST_ENC_POLICE};
+    for(kind=0u;kind<sizeof(kinds);kind++){
+        prepare_contact(kinds[kind],5u);
+        g.encounter.session.hostile=1u;
+        count=st_game_encounter_options(&g,actions,&good);
+        assert(st_game_encounter_back_action(actions,count)==ST_ENC_ACTION_FLEE);
+        g.encounter.session.opponent_fleeing=1u;
+        count=st_game_encounter_options(&g,actions,&good);
+        assert(count==2u && actions[0]==ST_ENC_ACTION_IGNORE && actions[1]==ST_ENC_ACTION_ATTACK);
+        assert(st_game_encounter_back_action(actions,count)==ST_ENC_ACTION_IGNORE);
+        g.encounter.session.player.hull=g.hull;
+        assert(st_game_encounter_action(&g,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_ADVANCED);
+        assert(!g.encounter.active);
+    }
+    prepare_contact(ST_ENC_TRADER,5u);
+    count=st_game_encounter_options(&g,actions,&good);
+    assert(st_game_encounter_back_action(actions,count)==ST_ENC_ACTION_IGNORE);
+    g.encounter.session.hostile=1u;g.encounter.session.opponent_fleeing=1u;
+    g.encounter.session.opponent_surrendered=1u;g.encounter.session.opponent.ship.hull=1u;
+    count=st_game_encounter_options(&g,actions,&good);
+    assert(count==2u && actions[0]==ST_ENC_ACTION_BOARD);
+    assert(st_game_encounter_back_action(actions,count)==ST_ENC_ACTION_NO_SHORTCUT);
+    g.encounter.session.phase=ST_ENC_BOARDING;
+    count=st_game_encounter_options(&g,actions,&good);
+    assert(st_game_encounter_back_action(actions,count)==ST_ENC_ACTION_IGNORE);
+}
 static void test_trader_flight(void){
     STEncounterSession *s;
     int16_t record;
@@ -562,6 +590,7 @@ int main(void){
     test_single_orbit_good();
     test_boarding();
     test_trader_flight();
+    test_back_shortcut();
     printf("PASS: %u contacts, escape, bounty, inspections, surrender, trade and boarding\n",contacts);
     return 0;
 }
