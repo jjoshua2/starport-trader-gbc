@@ -146,7 +146,7 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
             printf("Fuel:%u  Left:%u",(unsigned)fuel_cost,(unsigned)(g->fuel-fuel_cost));
         }
         gotoxy(0,16);printf(jump?"A: JUMP  B: BACK":"A: WARP  B: BACK");
-        gotoxy(0,17);printf("UP/DN: NEXT PLANET");
+        gotoxy(0,17);printf(jump?"U/D:1  L/R:10":"UP/DN: NEXT PLANET");
     }else{
         set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
         gotoxy(0,14);printf("NO ROUTES IN RANGE");

@@ -75,7 +75,7 @@ The original Space Monster mission at Acamar and Dragonfly investigation through
 
 The Scarab mission appears for experienced commanders, and its stolen ship attacks when emerging from a reserved wormhole. Only Pulse and Morgan's lasers can damage it. Destroy it and claim a +50 hull-strength upgrade for your current ship; selling or losing the hull removes the upgrade.
 
-Dr. Fehler's experiment offers a one-use Portable Singularity if stopped at Daled before the deadline. In the Galaxy Map, SELECT toggles singularity mode when available; UP/DOWN select any other world, A confirms the free jump and B cancels. Failure causes temporary space-time disruptions.
+Dr. Fehler's experiment offers a one-use Portable Singularity if stopped at Daled before the deadline. In the Galaxy Map, SELECT toggles singularity mode when available; UP/DOWN select any other world, LEFT/RIGHT skip ten eligible destinations, A opens the explicit free-jump confirmation and B cancels. Failure causes temporary space-time disruptions.
 
 All six original very rare encounter types are available after day ten. Captains can exchange specific equipment for skills; mysterious tonic bottles affect skills; the Marie Celeste may be looted at the risk of customs. These encounters happen at most once per career and survive power cycling.
 
@@ -84,3 +84,5 @@ Surrendering to pirates with an empty hold incurs a ransom of 5% of net worth (5
 On the warp confirmation screen, SELECT opens destination standard-price estimates; A toggles estimated differences versus current buy prices and B returns. These are the original average prices, not guaranteed future sale quotes. Unvisited planets' special resources are hidden.
 
 See also the [source parity and acceptance evidence](docs/V1_PARITY_AUDIT.md).
+
+The quest log shows six missions per page, preserving their details, deadlines and pending rewards. UP/DOWN change pages, B returns to the previous menu, and reopening starts at page one.
