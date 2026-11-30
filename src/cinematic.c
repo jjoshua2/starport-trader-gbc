@@ -9,6 +9,7 @@
 #include "cinematic_tiles.h"
 #include "encounter_tiles.h"
 #include "encounter_rules.h"
+#include "encounter_session.h"
 #include "hangar.h"
 
 #define SHIP_TILES ST_FLIGHT_SHIP_TILES
@@ -33,7 +34,7 @@ enum { PAL_PLAYER, PAL_RAIDER, PAL_PATROL, PAL_HAULER, PAL_PLASMA, PAL_ALIEN, PA
 static uint8_t scene;
 static uint8_t frame;
 static uint8_t mural_rows;
-static uint8_t fire_beam;
+static uint8_t contact_action;
 static uint8_t reduced_motion;
 
 static const palette_color_t mural_palettes[6][4] = {
@@ -109,15 +110,30 @@ static void draw_freighter(uint8_t x, uint8_t y) {
 }
 
 static void draw_contact(void) {
-    uint8_t approach = frame < 16u ? (16u - frame) / 2u : 0u;
-    move_ship(FIRST_SHIP, 88, 41);
-    move_ship(SECOND_SHIP, 128u + approach, 41);
-    if (fire_beam && frame < 8u) {
-        move_sprite(BEAM_SPRITE, 120, 61);
-        move_sprite(BEAM_SPRITE + 1u, 128, 61);
-    } else {
+    uint8_t approach=frame<16u?(16u-frame)/2u:0u;
+    uint8_t retreat=(uint8_t)(contact_action==ST_ENC_ACTION_FLEE && frame<16u);
+    uint8_t drift=retreat && frame<8u?(8u-frame):0u;
+    /* Ships stay in the reserved right-hand art area; long left-side
+     * contact labels and the hull rows remain readable. */
+    move_ship(FIRST_SHIP,88u+drift,41u);
+    move_ship(SECOND_SHIP,128u+approach,41u);
+    if(retreat){
+        /* Turn away and burn engines, instead of showing an attack beam. */
+        set_sprite_tile(EXHAUST_SPRITE,EXHAUST_TILE+((frame>>2)&1u));
+        set_sprite_prop(EXHAUST_SPRITE,S_BANK|PAL_PLASMA|S_FLIPX);
+        move_sprite(EXHAUST_SPRITE,120u+drift,61u);
+    }else{
+        hide_sprite(EXHAUST_SPRITE);
+        if(contact_action==ST_ENC_ACTION_FLEE && frame==16u)
+            ship_tiles(FIRST_SHIP,PLAYER_TILES,PAL_PLAYER,0u);
+    }
+    if(contact_action==ST_ENC_ACTION_ATTACK && frame<8u){
+        /* A moving pulse represents the attempted shot, not a predicted hit. */
+        move_sprite(BEAM_SPRITE,116u+frame,61u);
+        move_sprite(BEAM_SPRITE+1u,124u+frame,61u);
+    }else{
         hide_sprite(BEAM_SPRITE);
-        hide_sprite(BEAM_SPRITE + 1u);
+        hide_sprite(BEAM_SPRITE+1u);
     }
 }
 
@@ -153,11 +169,11 @@ void st_cinematic_arrival(uint8_t world, uint8_t player_ship) __banked {
     SHOW_SPRITES;
 }
 
-void st_cinematic_contact(uint8_t kind, uint8_t fire, uint8_t player_ship) __banked {
+void st_cinematic_contact(uint8_t kind,uint8_t action,uint8_t player_ship,uint8_t enemy_ship) __banked {
     uint8_t tile = HAULER_TILES, palette = PAL_HAULER, art = 255u;
-    frame = fire && !reduced_motion ? 0u : 16u;
-    scene = CINE_CONTACT;
-    fire_beam = fire;
+    frame=action && !reduced_motion?0u:16u;
+    scene=CINE_CONTACT;
+    contact_action=action;
     switch (kind) {
         case ST_ENC_MANTIS: art=ART_MANTIS; palette=PAL_ALIEN; break;
         case ST_ENC_MONSTER: art=ART_MONSTER; palette=PAL_ALIEN; break;
@@ -180,9 +196,9 @@ void st_cinematic_contact(uint8_t kind, uint8_t fire, uint8_t player_ship) __ban
         VBK_REG=VBK_ATTRIBUTES;
         set_sprite_data(tile,SHIP_TILES,encounter_art[art]);
         VBK_REG=VBK_TILES;
-    }
+    }else st_upload_enemy_sprite(enemy_ship,tile);
     st_upload_ship_sprite(player_ship, PLAYER_TILES, PAL_PLAYER);
-    ship_tiles(FIRST_SHIP, PLAYER_TILES, PAL_PLAYER, 0);
+    ship_tiles(FIRST_SHIP,PLAYER_TILES,PAL_PLAYER,frame<16u && action==ST_ENC_ACTION_FLEE);
     ship_tiles(SECOND_SHIP, tile, palette, 1);
     set_sprite_tile(BEAM_SPRITE, BEAM_TILE);
     set_sprite_tile(BEAM_SPRITE + 1u, BEAM_TILE + 1u);
@@ -194,10 +210,15 @@ void st_cinematic_contact(uint8_t kind, uint8_t fire, uint8_t player_ship) __ban
 
 /* A continuing contact already has all of its art and palettes.
  * Restart only the animation after the newly committed turn is visible. */
-void st_cinematic_round(void) __banked {
+void st_cinematic_round(uint8_t action) __banked {
     if(scene!=CINE_CONTACT)return;
+    /* Reset orientation only on transitions between attack and retreat. */
+    if(action!=contact_action)
+        ship_tiles(FIRST_SHIP,PLAYER_TILES,PAL_PLAYER,!reduced_motion && action==ST_ENC_ACTION_FLEE);
+    else if(action==ST_ENC_ACTION_FLEE && frame>=16u && !reduced_motion)
+        ship_tiles(FIRST_SHIP,PLAYER_TILES,PAL_PLAYER,1u);
     frame=reduced_motion?16u:0u;
-    fire_beam=1u;
+    contact_action=action;
     draw_contact();
 }
 void st_cinematic_tick(void) __banked {

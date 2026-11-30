@@ -47,13 +47,14 @@ void st_draw_encounter_notice(uint8_t feedback,uint8_t row) ST_GAME_BANKED {
     if(notice){gotoxy(0,row);printf("%s",notice);}
 }
 void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
-    uint16_t *drawn_round,uint8_t confirm) ST_GAME_BANKED {
+    uint16_t *drawn_round,uint8_t confirm,uint8_t last_action) ST_GAME_BANKED {
     uint8_t i;
     const STEncounterSession *enc=&g->encounter.session;
     const char *notice=encounter_notice(feedback);
     uint8_t actions[4],count=st_game_encounter_options(g,actions,good),action;
-    st_cinematic_contact(g->encounter.kind,feedback==ST_ENC_OUTCOME_STILL_FIGHTING &&
-                         enc->rounds>(*drawn_round),g->ship_type);
+    st_cinematic_contact(g->encounter.kind,(feedback==ST_ENC_OUTCOME_STILL_FIGHTING &&
+                         enc->rounds>(*drawn_round))?last_action:0u,g->ship_type,
+                         enc->opponent.ship.ship_type);
     (*drawn_round)=enc->rounds;
     if((*choice)>=count)(*choice)=0u;
     action=actions[(*choice)];

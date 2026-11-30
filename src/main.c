@@ -66,7 +66,7 @@ static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
 /* Only active in the current contact, never serialized. */
-static uint8_t enc_auto,help_return;
+static uint8_t enc_auto,enc_last_action,help_return;
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static STBankAmount bank_edit;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
@@ -255,7 +255,7 @@ static void draw(void){
     if(page==PAGE_NEWS){st_draw_news(&game,news_index,news_feedback);return;}
     if(page==PAGE_ROSTER){st_draw_mercenary_roster(&game,roster_selected,roster_confirm,roster_feedback);return;}
     if(page==PAGE_ENCOUNTER){
-        st_draw_encounter(&game,enc_feedback,&enc_choice,&enc_good,&drawn_encounter_round,enc_confirm);
+        st_draw_encounter(&game,enc_feedback,&enc_choice,&enc_good,&drawn_encounter_round,enc_confirm,enc_last_action);
         if(enc_auto){
             fill_bkg_rect(0,12,20,1,0u);
             gotoxy(0,12);printf(enc_auto==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
@@ -514,7 +514,7 @@ static void move_cursor(uint8_t old_row,uint8_t new_row){
  * career ending. Automatic turns are privately prepared in WRAM and
  * accepted only at their reveal boundary. */
 static void accept_encounter_action(uint8_t act){
-    if(enc_feedback!=ST_ENC_OUTCOME_INVALID)enc_choice=0u;
+    if(enc_feedback!=ST_ENC_OUTCOME_INVALID){enc_choice=0u;enc_last_action=act;}
     if(enc_feedback!=ST_ENC_OUTCOME_INVALID){
         if(act==ST_ENC_ACTION_ATTACK || act==ST_ENC_ACTION_FLEE)st_audio_play(ST_AUDIO_COMBAT);
         if(game.game_over){
@@ -1109,7 +1109,7 @@ void st_main_loop(void) ST_MAIN_BANKED {
                 accept_encounter_action(enc_auto);
                 if(enc_auto){
                     drawn_encounter_round=game.encounter.session.rounds;
-                    st_cinematic_round();
+                    st_cinematic_round(enc_last_action);
                     st_auto_begin(&game);
                 }else draw();
                 st_ui_disarm(&ui_input);
