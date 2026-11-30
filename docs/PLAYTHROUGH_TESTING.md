@@ -376,3 +376,32 @@ the voyage cap on the same 25-point ultimate A seeds as a censoring
 diagnostic. This is not independent evidence or approval of a 2,000-
 voyage grind. The owner's target remains approximately 50% win chance
 for a highly skilled human at 25 points, not a mandatory bot threshold.
+
+## Revision 6 — informed growth and moon financing
+
+`--competitive --informed-growth` adds an isolated merchant experiment
+on Impossible and ultimate candidates. Keep v5 available as before.
+When sufficiently solvent, buy ordinary newspapers and remember only
+published status reports, using the original 15% daily disappearance
+chance to discount temporary 50% price increases. Old observed market
+quotes also decay toward average price. Do not read unpublished remote
+status, exact quotes or inventory, and do not sample live RNG.
+
+Allow ROI evaluation of larger shielded weaponless cargo ships (Beetle).
+Take offered artifact delivery contracts when a solvent captain has a
+shield-capable hull; use the existing accepted-quest route policy and
+original 20k reward. Artifact risk remains real. At an actual local moon
+offer, a debt-free captain with at least 565k net worth but insufficient
+cash may trade down to a compatible shield-capable hull using exact
+quotes, budgeting moon price, ordinary basic defense and 15k onward
+cash. Do not liquidate before reaching an actual offer. At that worth
+threshold pursue advertised moon sellers or exploration and avoid
+further discretionary upgrades. No new rules, quest rewards or schema.
+
+Compare v5/v6 on Impossible and Impossible+ A at 20/22/25 points on
+150 fresh seeds 103000–103149, and the predeclared replication block
+104000–104149 for trader-heavy and engineer-heavy 25-point builds
+(4,800 executed careers). Report wins by 250/500/750/1000 voyages,
+conditional winner medians and paired voyage changes. Bot rates are
+not human probabilities. The earlier extended budgets are diagnostic,
+not targets for enjoyable play.
