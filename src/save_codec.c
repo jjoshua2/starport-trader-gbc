@@ -968,7 +968,8 @@ static uint8_t load_record(STGame *g,const volatile uint8_t *slot){
     uint8_t tanks;
     if(!read_game(g,slot+ST_SAVE_HEADER_BYTES))return 0;
     if(g->criminal_quote_bits>>ST_GOODS || (g->preferences&~ST_PREF_MASK) ||
-       (g->preferences&ST_PREF_SPEED_MASK)==ST_PREF_SPEED_MASK || g->leave_empty>ST_LEAVE_EMPTY_MAX)return 0;
+       (g->preferences&ST_PREF_SPEED_MASK)==ST_PREF_SPEED_MASK || g->leave_empty>ST_LEAVE_EMPTY_MAX ||
+       (g->combat_options&~ST_COMBAT_OPTIONS_MASK))return 0;
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
        !st_career_name_valid(g->commander_name) ||

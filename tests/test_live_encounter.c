@@ -55,6 +55,48 @@ static void test_continuous_policy(void){
     g=before;g.encounter.kind=ST_ENC_POLICE;
     assert(!st_game_encounter_can_repeat(&g,ST_ENC_ACTION_ATTACK));
 }
+static void test_observed_safety(void){
+    STGame before;
+    uint8_t i;
+    static const uint8_t thresholds[]={35u,15u,25u,50u};
+    prepare_contact(ST_ENC_PIRATE,0u);
+    g.preferences|=ST_PREF_CONTINUOUS;
+    for(i=0;i<4u;i++){
+        uint16_t limit;
+        g.combat_options=i;
+        assert(st_game_auto_hull_percent(&g)==thresholds[i]);
+        limit=(uint16_t)((uint32_t)st_game_hull_max(&g)*thresholds[i]/100u);
+        g.hull=limit+1u;
+        assert(st_game_auto_pause(&g,g.hull,0u)==ST_AUTO_PAUSE_NONE);
+        g.hull=limit;
+        assert(st_game_auto_pause(&g,g.hull,0u)==ST_AUTO_PAUSE_HULL);
+    }
+    g.combat_options=0u;
+    g.hull=st_game_hull_max(&g);
+    memset(g.shield,-1,sizeof(g.shield));
+    g.shield[0]=0;g.shield_strength[0]=0u;
+    assert(st_game_shield_total(&g,1u)==100u);
+    before=g;
+    assert(st_game_auto_pause(&g,g.hull,1u)==ST_AUTO_PAUSE_SHIELD);
+    assert(st_game_auto_pause(&g,g.hull,0u)==ST_AUTO_PAUSE_NONE);
+    assert(!memcmp(&before,&g,sizeof(g)));
+    g.combat_options=ST_COMBAT_NO_SHIELD_STOP;
+    assert(st_game_auto_pause(&g,g.hull,1u)==ST_AUTO_PAUSE_NONE);
+    g.combat_options=0u;
+    g.hull=st_game_hull_max(&g)-st_game_hull_max(&g)/4u;
+    assert(st_game_auto_pause(&g,st_game_hull_max(&g)-1u,0u)==ST_AUTO_PAUSE_NONE);
+    assert(st_game_auto_pause(&g,st_game_hull_max(&g),0u)==ST_AUTO_PAUSE_HEAVY);
+    g.combat_options=ST_COMBAT_NO_HEAVY_STOP;
+    assert(st_game_auto_pause(&g,st_game_hull_max(&g),0u)==ST_AUTO_PAUSE_NONE);
+    st_game_combat_preset(&g,0u);
+    assert(st_game_auto_hull_percent(&g)==50u && st_game_auto_period(&g)==45u);
+    st_game_combat_preset(&g,2u);
+    assert(st_game_auto_hull_percent(&g)==15u && st_game_auto_period(&g)==ST_AUTO_FAST_FRAMES);
+    assert((g.combat_options&(ST_COMBAT_NO_HEAVY_STOP|ST_COMBAT_NO_SHIELD_STOP))==12u);
+    st_game_combat_preset(&g,1u);
+    assert(!g.combat_options && st_game_auto_period(&g)==30u);
+    assert(g.preferences&ST_PREF_CONTINUOUS);
+}
 static void test_unarmed_attack(void){
     STGame before;uint8_t i;
     const uint8_t kinds[]={ST_ENC_PIRATE,ST_ENC_POLICE,ST_ENC_TRADER,ST_ENC_AHAB,ST_ENC_SCARAB};
@@ -580,6 +622,7 @@ int main(void){
     test_mantis();
     test_confirmations();
     test_continuous_policy();
+    test_observed_safety();
     test_unarmed_attack();
     test_patrol();
     test_pirate_surrender();
