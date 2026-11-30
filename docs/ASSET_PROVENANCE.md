@@ -13,6 +13,7 @@
 | Title, arrival, landscapes, effects | scripts/generate_cinematic_tiles.py, src/cinematic_tiles.h, src/cinematic.c |
 | Ship portraits and flight silhouettes | scripts/generate_hangar_tiles.py, src/hangar_tiles.h, src/hangar.c |
 | Rare/special encounter art | scripts/generate_encounter_tiles.py, src/encounter_tiles.h, src/cinematic.c |
+| Career ending vignettes | scripts/generate_ending_tiles.mjs, src/ending_tiles.h, src/ending_art.c |
 | Market icons, star chart, UI tiles/gauges and palette roles | src/trade_render.c, src/galaxy_render.c, src/ui_colors.c, src/service_ui.c and related screen C files |
 | Square/wave-channel title/menu cues and dock/encounter themes | src/audio.c (original note periods, frame durations, synthesis data) |
 
