@@ -49,5 +49,6 @@ void st_advance_worlds(STGalaxy *galaxy, uint8_t difficulty);
 uint8_t st_reachable_count(const STGalaxy *galaxy, uint8_t world, uint8_t tank);
 #ifndef __SDCC
 uint8_t st_test_placement_limits(void);
+uint8_t st_test_market_pairs(void);
 #endif
 #endif
