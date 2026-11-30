@@ -234,20 +234,30 @@ uint8_t st_game_buy_equipment(STGame *g,uint8_t cat,uint8_t item) ST_GAME_BANKED
     if(cat==ST_EQUIP_SHIELD)g->shield_strength[i]=st_shields[item].power;
     return ST_TRADE_OK;
 }
-uint8_t st_game_sell_equipment(STGame *g,uint8_t cat,uint8_t slot) ST_GAME_BANKED {
-    uint8_t i,limit;
-    int8_t *items;
-    uint32_t price;
+uint8_t st_game_equipment_sell_quote(const STGame *g,uint8_t cat,uint8_t slot,uint32_t *refund) ST_GAME_BANKED {
+    uint8_t limit;
+    const int8_t *items;
+    *refund=0UL;
     if(cat>ST_EQUIP_GADGET || slot>=ST_SLOTS)return ST_TRADE_UNAVAILABLE;
-    items=slot_array(g,cat);
+    items=cat==ST_EQUIP_WEAPON?g->weapon:cat==ST_EQUIP_SHIELD?g->shield:g->gadget;
     limit=slot_capacity(g->ship_type,cat);
     if(slot>=limit || items[slot]<0)return ST_TRADE_UNAVAILABLE;
     if(cat==ST_EQUIP_GADGET && items[slot]==ST_GADGET_EXTRA_BAYS &&
        (st_game_cargo_bays(g)<5u || st_game_hold(g)>(uint16_t)(st_game_cargo_bays(g)-5u)))
        return ST_TRADE_NO_SPACE;
-    price=gear_price(cat,(uint8_t)items[slot])*3UL/4UL;
+    *refund=gear_price(cat,(uint8_t)items[slot])*3UL/4UL;
+    if(*refund>ST_MAX_CREDITS-g->credits)*refund=ST_MAX_CREDITS-g->credits;
+    return ST_TRADE_OK;
+}
+uint8_t st_game_sell_equipment(STGame *g,uint8_t cat,uint8_t slot) ST_GAME_BANKED {
+    uint8_t i,limit,status;
+    int8_t *items;
+    uint32_t price;
+    status=st_game_equipment_sell_quote(g,cat,slot,&price);
+    if(status!=ST_TRADE_OK)return status;
+    items=slot_array(g,cat);
+    limit=slot_capacity(g->ship_type,cat);
     g->credits+=price;
-    if(g->credits>ST_MAX_CREDITS)g->credits=ST_MAX_CREDITS;
     for(i=slot;i+1u<limit;i++){
         items[i]=items[i+1u];
         if(cat==ST_EQUIP_SHIELD)g->shield_strength[i]=g->shield_strength[i+1u];
