@@ -67,7 +67,8 @@ TEST_BINARIES := \
 	build/test_boss_quests \
 	build/test_scarab \
 	build/test_experiment \
-	build/test_rare_encounters
+	build/test_rare_encounters \
+	build/test_playthrough
 
 TEST_HEADERS := $(wildcard src/*.h)
 TEST_OBJDIR := build/obj
@@ -206,3 +207,19 @@ clean:
 	rm -rf build
 
 $(ROM): src/career_ui.c src/career_ui.h
+
+# Host-only policy playtesting; no bot code is linked into the ROM.
+.PHONY: test-playthrough-smoke test-playthrough-stress test-playthrough-sanitize
+PLAYTHROUGH_ARGS ?= --seeds 50 --max-voyages 300 --max-days 500
+build/test_playthrough: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_playthrough.o
+	$(CC) $(CFLAGS) $^ -o $@
+test-playthrough-smoke: build/test_playthrough
+	./build/test_playthrough
+test-playthrough-stress: build/test_playthrough
+	./build/test_playthrough $(PLAYTHROUGH_ARGS)
+# Compile directly into a separate executable, avoiding reuse of release objects.
+build/test_playthrough-sanitize: $(PROFILE_SOURCES) tests/test_playthrough.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(filter %.c,$^) -o $@
+test-playthrough-sanitize: build/test_playthrough-sanitize
+	./build/test_playthrough-sanitize $(PLAYTHROUGH_ARGS)
