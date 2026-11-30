@@ -68,7 +68,8 @@ TEST_BINARIES := \
 	build/test_scarab \
 	build/test_experiment \
 	build/test_rare_encounters \
-	build/test_playthrough
+	build/test_playthrough \
+	build/test_live_profiles
 
 TEST_HEADERS := $(wildcard src/*.h)
 TEST_OBJDIR := build/obj
@@ -223,3 +224,6 @@ build/test_playthrough-sanitize: $(PROFILE_SOURCES) tests/test_playthrough.c $(T
 	$(CC) $(CFLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(filter %.c,$^) -o $@
 test-playthrough-sanitize: build/test_playthrough-sanitize
 	./build/test_playthrough-sanitize $(PLAYTHROUGH_ARGS)
+
+build/test_live_profiles: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/tests/career_route.o $(TEST_OBJDIR)/tests/test_live_profiles.o
+	$(CC) $(CFLAGS) $^ -o $@
