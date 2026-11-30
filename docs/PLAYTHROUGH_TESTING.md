@@ -70,13 +70,75 @@ the runner prints the seed, policy, difficulty, command, RNG state and replay
 arguments. For a bank-history failure rerun the whole original matrix. Record
 the repository commit with the logs; seed mappings can change when RNG changes.
 
+## Verified baseline (PR #92)
+
+[Extended CI run 46348252530](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46348252530)
+tested 50 consecutive seeds starting at 83837, every policy and difficulty,
+up to 300 voyages per career, with retirement at the stopping point when legal.
+The five partitions passed:
+
+| Metric | Count |
+| --- | ---: |
+| Careers | 1,000 |
+| Commands | 2,912,709 |
+| Accepted commands | 2,908,349 |
+| Refused commands (including deliberate rejection checks) | 4,360 |
+| Voyages | 153,947 |
+| Encounters | 711,617 |
+| Saves | 57,454 |
+| Corruption rollbacks | 18,816 |
+| Interrupted-write simulations | 18,816 |
+| Moon victories | 139 |
+| Retirements | 549 |
+| Defeats | 296 |
+| Active, unfinished | 16 |
+
+Moon victories out of 50 careers per cell:
+
+| Policy | Beginner | Easy | Normal | Hard | Impossible |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Merchant | 47 | 46 | 11 | 1 | 0 |
+| Pirate | 2 | 0 | 0 | 0 | 0 |
+| Navy | 19 | 7 | 3 | 0 | 0 |
+| Explorer | 1 | 2 | 0 | 0 | 0 |
+
+All 14 nonzero encounter categories occurred. The runner accepted 2,034 quest
+events and made 60 singularity jumps. It also exercised 221 named hires, 7,625
+boardings, 1,862 escape-pod rescues, and 622 arrests. Six campaign event IDs
+were not offered during this matrix (18, 29, 30, 32, 33, 36), nor was the
+give-artifact encounter action or a voluntary mercenary dismissal. Existing
+focused quest/mercenary tests cover the named campaign branches and dismissal;
+the gaps above are gaps in natural long-career coverage.
+
+ASan/UBSan ran 100 careers twice, with and without periodic persistence:
+203,707 commands and 10,787 voyages per run, with identical gameplay telemetry
+and no sanitizer diagnostics. Both GCC and Clang passed the smoke suite.
+The 200-career partition executable steps reported roughly 1.7–2.7 seconds
+each (not total CI wall time).
+
+[Host checks at 46348716573](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46348716573)
+also passed the dedicated test_live_profiles regression under both compilers:
+four genuine simultaneously active careers, 56 trading voyages, five actual
+retirements, repeated result saves, one replacement captain, and corruption
+rollback while verifying the other banks remain unchanged. This test uses the
+existing oracle-assisted trade planner specifically to obtain repeatable
+successful voyages. It is not a hardware test.
+
+The extended workflow runs on changes to its harness, summarizer or workflow,
+and can also be dispatched manually. The short matrix and interleaved-profile
+regression are part of ordinary host CI. Download its JSONL artifacts to
+summarize coverage with scripts/summarize_playthrough.py or compare repeated
+runs of the same matrix.
+
 ## Remaining work
 
-This first increment does not claim exhaustive quest completion or perfect
-strategies. Next: measure coverage across 1,000+ careers, prioritize rare
-branches, improve budget/route planning and criminal and combat policies,
-differentiate bot stalls from defects, add per-quest transition and reward
-coverage, interrupted-write/sequence-wrap targeted tests, and representative
-controller-only PyBoy replays of newly discovered defects. Keep original rules
-and balance unchanged unless a reproducible defect is demonstrated against the
-Palm source.
+Improve natural coverage of Dragonfly rewards, Scarab rewards, experiment
+failure, Wild departure, giving the artifact, and crew dismissal. Improve
+higher-difficulty budget/route planning, combat disengagement and criminal
+policy, and distinguish financial stranding from actual engine defects.
+Add per-quest transition/reward coverage, additional sequence-wrap tests,
+and representative controller-only PyBoy replays of newly discovered defects.
+No reproducible production defect was established by these runs. Keep original
+rules and balance unchanged unless a reproducible defect is demonstrated
+against the Palm source. Re-run this baseline after RNG changes; do not
+require identical seed outcomes across different production commits.
