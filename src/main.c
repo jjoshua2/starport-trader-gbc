@@ -500,7 +500,10 @@ static void move_cursor(uint8_t old_row,uint8_t new_row){
  * career ending. Automatic turns are privately prepared in WRAM and
  * accepted only at their reveal boundary. */
 static void accept_encounter_action(uint8_t act){
-    if(enc_feedback!=ST_ENC_OUTCOME_INVALID){enc_choice=0u;enc_last_action=act;}
+    if(enc_feedback!=ST_ENC_OUTCOME_INVALID){
+        enc_choice=enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING?st_game_encounter_round_focus(&game,act):0u;
+        enc_last_action=act;
+    }
     if(enc_feedback!=ST_ENC_OUTCOME_INVALID){
         if(act==ST_ENC_ACTION_ATTACK || act==ST_ENC_ACTION_FLEE)st_audio_play(ST_AUDIO_COMBAT);
         if(game.game_over){
@@ -698,7 +701,8 @@ static void press(uint8_t key){
         if(enc_choice>=count)enc_choice=0u;
         if(key & J_UP)enc_choice=enc_choice ? enc_choice-1u : count-1u;
         if(key & J_DOWN)enc_choice=(uint8_t)((enc_choice+1u)%count);
-        if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT))enc_feedback=ST_ENC_OUTCOME_ADVANCED;
+        if((key & (J_UP|J_DOWN|J_LEFT|J_RIGHT)) && enc_feedback!=ST_ENC_OUTCOME_STILL_FIGHTING)
+            enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         act=actions[enc_choice];
         if((act==ST_ENC_ACTION_JETTISON || act==ST_ENC_ACTION_PLUNDER) && (key & (J_LEFT|J_RIGHT)))
             (void)st_game_encounter_select_good(&game,act,(key & J_RIGHT)!=0u,1u,&enc_good);
@@ -713,7 +717,11 @@ static void press(uint8_t key){
                 if(key & J_B){
                     act=st_game_encounter_back_action(actions,count);
                     if(act==ST_ENC_ACTION_NO_SHORTCUT){draw();return;}
-                }else if(key & J_SELECT)act=ST_ENC_ACTION_ATTACK;
+                }else if(key & J_SELECT){
+                    i=st_game_encounter_action_index(actions,count,ST_ENC_ACTION_ATTACK);
+                    if(i==ST_ENC_ACTION_NO_SHORTCUT){st_audio_play(ST_AUDIO_CANCEL);return;}
+                    act=ST_ENC_ACTION_ATTACK;
+                }
                 if(st_game_encounter_needs_confirmation(&game,act)){
                     enc_confirm=act+1u;
                     for(i=0u;i<count;i++)if(actions[i]==act){enc_choice=i;break;}
@@ -730,6 +738,10 @@ static void press(uint8_t key){
                 draw();return;
             }
             resolve_encounter_action(act);
+        }else if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT)){
+            /* Browsing is not a combat round: retain art, gauges and last hit. */
+            st_draw_encounter_menu(&game,enc_feedback,&enc_choice,&enc_good,enc_confirm,1u);
+            return;
         }
         draw();return;
     }
@@ -1060,7 +1072,8 @@ static void press(uint8_t key){
 static uint8_t repeat_mask(void){
     if(arrival_frames)return 0u;
     if(page==PAGE_TRADE || page==PAGE_BANK_AMOUNT || page==PAGE_NAME || page==PAGE_GEAR_LIST || page==PAGE_GEAR_SELL ||
-       page==PAGE_SETUP || (page==PAGE_FLIGHT_OPTIONS && flight_option==ST_PREF_COUNT) ||
+       page==PAGE_SETUP || (page==PAGE_ENCOUNTER && !enc_auto && !enc_confirm) ||
+       (page==PAGE_FLIGHT_OPTIONS && flight_option==ST_PREF_COUNT) ||
        (page==PAGE_MAP && jump_mode))
         return J_UP|J_DOWN|J_LEFT|J_RIGHT;
     if(page==PAGE_HUB || page==PAGE_MARKET || page==PAGE_MAP ||

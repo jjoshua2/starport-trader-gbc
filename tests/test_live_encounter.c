@@ -22,6 +22,28 @@ static void prepare_contact(uint8_t kind,uint8_t politics){
     memset(g.encounter.session.opponent.gadget,-1,sizeof(g.encounter.session.opponent.gadget));
     g.encounter.session.hostile=kind==ST_ENC_PIRATE;
 }
+static void test_round_focus(void){
+    STGame before;
+    STEncounterSession *s;
+    uint8_t actions[4],count,good=0u;
+    prepare_contact(ST_ENC_PIRATE,0u);
+    s=&g.encounter.session;
+    s->opponent.ship.hull=50u;
+    count=st_game_encounter_options(&g,actions,&good);
+    assert(st_game_encounter_action_index(actions,count,ST_ENC_ACTION_FLEE)==1u);
+    assert(st_game_encounter_action_index(actions,count,ST_ENC_ACTION_BRIBE)==ST_ENC_ACTION_NO_SHORTCUT);
+    before=g;
+    assert(st_game_encounter_round_focus(&g,ST_ENC_ACTION_FLEE)==1u);
+    assert(st_game_encounter_round_focus(&g,ST_ENC_ACTION_ATTACK)==0u);
+    assert(!memcmp(&g,&before,sizeof(g)));
+    s->opponent_fleeing=1u;
+    assert(st_game_encounter_round_focus(&g,ST_ENC_ACTION_ATTACK)==0u);
+    s->opponent_surrendered=1u;
+    assert(st_game_encounter_round_focus(&g,ST_ENC_ACTION_ATTACK)==0u);
+    s->phase=ST_ENC_WON;
+    count=st_game_encounter_options(&g,actions,&good);
+    assert(st_game_encounter_action_index(actions,count,ST_ENC_ACTION_ATTACK)==ST_ENC_ACTION_NO_SHORTCUT);
+}
 static void test_continuous_policy(void){
     STGame before;
     STEncounterSession *s;
@@ -628,6 +650,7 @@ int main(void){
     test_mantis();
     test_confirmations();
     test_continuous_policy();
+    test_round_focus();
     test_observed_safety();
     test_unarmed_attack();
     test_patrol();

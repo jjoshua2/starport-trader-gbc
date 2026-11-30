@@ -160,6 +160,8 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_needs_confirmation(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_back_action(const uint8_t actions[4],uint8_t count) ST_ENC_GAME_BANKED;
+uint8_t st_game_encounter_action_index(const uint8_t actions[4],uint8_t count,uint8_t action) ST_ENC_GAME_BANKED;
+uint8_t st_game_encounter_round_focus(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
 /* UI continuation only: no mutation, RNG draw, or new encounter decision. */
 uint8_t st_game_encounter_can_repeat(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
 uint8_t st_game_auto_hull_percent(const STGame *g) ST_ENC_GAME_BANKED;
