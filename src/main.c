@@ -23,6 +23,7 @@
 #include "sram_gb.h"
 #include "galaxy_render.h"
 #include "trade_render.h"
+#include "trade_dialog_ui.h"
 #include "trade_screen.h"
 #include "map_projection.h"
 #include "port_ui.h"
@@ -157,12 +158,6 @@ static uint16_t trade_price(void){
     return dumping==1u ? 5u*(game.difficulty+1u) :
            dumping>=4u ? st_game_encounter_quote(&game,dumping==4u?ST_ENC_ACTION_BUY:ST_ENC_ACTION_SELL,selected) :
            dumping>=2u ? 0u : tab_sell?game.sell_price[selected]:game.buy_price[selected];
-}
-/* A proposed quantity is UI-only: keep the static artwork and quoted fields. */
-static void draw_trade_values(uint8_t limit,uint8_t clear){
-    if(clear)fill_bkg_rect(0,10,20,2,0u);
-    gotoxy(0,10);printf("Quantity: %u / %u",(unsigned)quantity,(unsigned)limit);
-    gotoxy(0,11);printf("Total: ");print_credits((uint32_t)quantity*trade_price());
 }
 static void header(void){
     gotoxy(0,0);printf("STARPORT TRADER");
@@ -332,21 +327,7 @@ static void draw(void){
         gotoxy(0,16);printf("%s",price ? "A: Quantity" : "No local quote");
         gotoxy(0,17);printf("B: Back");
     }else if(page==PAGE_TRADE){
-        uint8_t selected=dumping>=2u?enc_good:good;
-        uint8_t maxq=max_trade_quantity();
-        uint16_t price=trade_price();
-        gotoxy(0,3);printf("%s: %s",dumping==1u?"Dump":dumping==2u?"Jettison":dumping==3u?"Take":dumping==4u?"Buy":dumping==5u?"Sell":tab_sell?"Sell":"Buy",st_goods[selected].name);
-        gotoxy(0,5);printf("Price: %u",(unsigned)price);
-        st_draw_trade_icon(selected);
-        gotoxy(0,6);printf("Owned: %u",(unsigned)game.cargo[selected]);
-        gotoxy(0,7);if(dumping==2u)printf("Risk: police record");
-        else printf("Available: %u",(unsigned)(dumping==3u || dumping==4u?game.encounter.session.opponent.cargo[selected]:dumping==5u?maxq:game.galaxy.systems[game.current].stock[selected]));
-        gotoxy(0,8);printf("Free bays: %u",(unsigned)(st_game_cargo_bays(&game)-st_game_hold(&game)));
-        draw_trade_values(maxq,0u);
-        gotoxy(0,14);printf("UP/DN +/-1");
-        gotoxy(0,15);printf("LEFT/RIGHT +/-5");
-        gotoxy(0,16);printf("SEL: Max / 1");
-        gotoxy(0,17);printf("A: OK  B: Cancel");
+        st_draw_trade_dialog(&game,dumping>=2u?enc_good:good,dumping,tab_sell,quantity,max_trade_quantity(),trade_price());
     }else if(page==PAGE_MAP){
         st_draw_galaxy_map_mode(&game,target,jump_mode);
     }else if(page==PAGE_WARP){
@@ -855,7 +836,7 @@ static void press(uint8_t key){
             if(key & J_LEFT)quantity=st_ui_quantity(quantity,limit,-5);
         }
         if(page==PAGE_TRADE){
-            if(previous!=quantity)draw_trade_values(limit,1u);
+            if(previous!=quantity)st_draw_trade_values(quantity,limit,1u,trade_price());
             return;
         }
     }else if(page==PAGE_MAP){

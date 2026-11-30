@@ -25,7 +25,7 @@ $(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h src/encounter_tile
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h
 $(ROM): src/crew.c src/crew.h
 $(ROM): src/port_ui.c src/port_ui.h
-$(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h
+$(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h src/trade_dialog_ui.c src/trade_dialog_ui.h
 $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
 $(ROM): src/recovery.c src/recovery.h
 $(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h
