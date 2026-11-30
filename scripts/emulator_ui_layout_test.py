@@ -27,6 +27,31 @@ def tilemap(p):
                  for y in range(18))
 
 
+def attributes(p):
+    return tuple(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
+
+
+def check_setup_art(p, out):
+    press(p,"select")
+    rows=screen_lines(p)
+    assert rows[0]=="NEW COMMANDER" and rows[3]=="Left: 0",rows
+    attrs=attributes(p)
+    assert attrs[0]==bytes([1])*20 and attrs[3]==bytes([3])*20
+    assert attrs[5]==bytes([1])*20
+    original=tilemap(p)
+    for row in (6,8,10,12):
+        assert original[row][1:11]==bytes([237])*5+bytes([236])*5
+        assert attrs[row]==bytes([0])+bytes([6])*10+bytes(9)
+    p.screen.image.save(out/"commander-skill-gauges.png")
+    press(p,"left")
+    assert screen_lines(p)[3]=="Left: 1" and screen_lines(p)[5]==">PILOT: 4"
+    assert attributes(p)[3]==bytes([4])*20
+    assert tilemap(p)[6][1:11]==bytes([237])*4+bytes([236])*6
+    press(p,"right")
+    assert tilemap(p)==original and attributes(p)==attrs
+    press(p,"b")
+
+
 def measure_move(p, key, expected, budget):
     p.button_press(key)
     for frame in range(1, budget + 1):
@@ -51,7 +76,11 @@ def check(p, out):
     assert rows[2:7]==["1. RETIRED",NAME,rows[4],"Worth: 99999999","Day 65535 NORMAL"],rows
     assert rows[4].startswith("Score: "),rows
     assert rows[10]=="Worth: 99999999" and rows[15]=="Worth: 99999999",rows
+    assert attributes(p)[1]==bytes([1])*20
+    assert attributes(p)[2]==bytes([2])*20
+    p.screen.image.save(out / "rankings-full-width-color.png")
     press(p, "b")
+    check_setup_art(p,out)
     press(p, "up", settle=1200)
     rows = screen_lines(p)
     for slot in range(4):
@@ -59,11 +88,21 @@ def check(p, out):
         assert f"SLOT {slot + 1}: ACTIVE" in rows[row], rows
         assert rows[row + 1:row + 3] == [NAME, "Day 65535"], rows
     assert rows[17] == "A: SELECT  B: BACK"
+    slot_attrs=attributes(p)
+    assert slot_attrs[1]==bytes([5])*20
+    for slot in range(4):
+        row=3+3*slot
+        assert slot_attrs[row]==bytes([slot+1])*20
+        assert slot_attrs[row+1]==slot_attrs[row+2]==bytes(20)
+    # Native pixels must actually use the four palette identities.
+    image=p.screen.image.convert("RGB")
+    assert len({image.getpixel((159,(3+3*i)*8+7)) for i in range(4)})==4
     p.screen.image.save(out / "layout-four-full-slots.png")
     press(p, "down")
     expected = tilemap(p)
     press(p, "up")
     slot_frames = measure_move(p, "down", expected, 4)
+    assert attributes(p)==slot_attrs,"Cursor movement changed family identity colors"
     press(p, "up")
     press(p, "b")
     press(p, "a", settle=1200)
@@ -216,6 +255,7 @@ def check_impossible_width(p):
     assert rows[5]=="Worth: 10000",rows
     assert rows[7]=="2. SHIP LOST" and rows[8]=="DEBTOR",rows
     assert rows[10]=="Worth: -99999999" and rows[11]=="Day 65535 IMPOSSIBLE",rows
+    assert attributes(p)[7]==attributes(p)[10]==bytes([5])*20
     press(p,"b")
     press(p,"a",settle=1200)
     open_hub_option(p,"CAREER")
