@@ -23,13 +23,122 @@
 #define ST_SCORE_DIFFICULTY_OFFSET (ST_SCORE_ENDING_OFFSET+1u)
 #define ST_SCORE_DAYS_OFFSET (ST_SCORE_DIFFICULTY_OFFSET+1u)
 #define ST_SCORE_WORTH_OFFSET (ST_SCORE_DAYS_OFFSET+2u)
-static uint16_t crc_byte(uint16_t crc, uint8_t b){
-    /* Fold a byte against the CCITT polynomial without eight bit steps.
-     * A cartridge autosave can checksum three full profiles. */
-    uint8_t mix=(uint8_t)((crc>>8)^b);
-    mix^=(uint8_t)(mix>>4);
-    return (uint16_t)((crc<<8)^((uint16_t)mix<<12)^((uint16_t)mix<<5)^mix);
+/* Keep the identical CRC-16/CCITT polynomial and byte ordering. The SM83
+ * register loop avoids a C function call, indexed pointer arithmetic and
+ * general 16-bit shifts per byte. Explicit oldcall ABI: stack args at +2,
+ * little endian, DE result; caller cleans arguments. No interrupts masked,
+ * no WRAM scratch, no SRAM writes. Host uses the independent C equivalent.
+ */
+#ifdef __SDCC
+static uint16_t crc_block(const volatile uint8_t *src,uint16_t length,uint16_t crc) __sdcccall(0) __naked {
+    __asm
+        ldhl sp,#2
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        push de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        pop hl
+        ld a,b
+        or c
+        ret z
+        ; Page-count loop: B = ceil(length/256), C = low byte.
+        ld a,c
+        or a
+        jr z,001$
+        inc b
+001$:
+        ld a,(hl+)
+        xor d
+        ld d,a
+        swap a
+        and #0x0f
+        xor d
+        ld d,a
+        ; D=mix, E=old low. New high = E ^ (mix<<4) ^ (mix>>3).
+        swap a
+        and #0xf0
+        xor e
+        ld e,a
+        ld a,d
+        rrca
+        rrca
+        rrca
+        and #0x1f
+        xor e
+        ld e,a
+        ; New low = mix ^ (mix<<5).
+        ld a,d
+        rrca
+        rrca
+        rrca
+        and #0xe0
+        xor d
+        ld d,e
+        ld e,a
+        dec c
+        jr nz,001$
+        dec b
+        jr nz,001$
+        ret
+    __endasm;
 }
+/* Byte-by-byte volatile copy, using pointer registers instead of array
+ * indices. Same write order as C; never copies the commit marker. */
+static void copy_bytes(volatile uint8_t *dst,const volatile uint8_t *src,uint16_t length) __sdcccall(0) __naked {
+    __asm
+        ldhl sp,#2
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        push bc
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        pop hl
+        ld a,b
+        or c
+        ret z
+        ld a,c
+        or a
+        jr z,002$
+        inc b
+002$:
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        dec c
+        jr nz,002$
+        dec b
+        jr nz,002$
+        ret
+    __endasm;
+}
+#else
+static uint16_t crc_block(const volatile uint8_t *src,uint16_t length,uint16_t crc){
+    while(length--){
+        uint8_t mix=(uint8_t)((crc>>8)^*src++);
+        mix^=(uint8_t)(mix>>4);
+        crc=(uint16_t)((crc<<8)^((uint16_t)mix<<12)^((uint16_t)mix<<5)^mix);
+    }
+    return crc;
+}
+static void copy_bytes(volatile uint8_t *dst,const volatile uint8_t *src,uint16_t length){
+    while(length--)*dst++=*src++;
+}
+#endif
 static uint16_t read16(const volatile uint8_t *buf,uint16_t off){
     return (uint16_t)((uint16_t)buf[off] | ((uint16_t)buf[off+1u]<<8));
 }
@@ -47,11 +156,8 @@ static void write32(volatile uint8_t *buf,uint16_t off,uint32_t v){
     write16(buf,(uint16_t)(off+2u),(uint16_t)(v>>16));
 }
 static uint16_t slot_checksum(const volatile uint8_t *s){
-    uint16_t i,crc=0xffffu;
-    for(i=4u;i<12u;i++)crc=crc_byte(crc,s[i]);
-    for(i=0;i<ST_SAVE_PAYLOAD_BYTES;i++)
-        crc=crc_byte(crc,s[(uint16_t)(ST_SAVE_HEADER_BYTES+i)]);
-    return crc;
+    uint16_t crc=crc_block(s+4u,8u,0xffffu);
+    return crc_block(s+ST_SAVE_HEADER_BYTES,ST_SAVE_PAYLOAD_BYTES,crc);
 }
 /* Header checks only identify candidates. Never trust their contents until CRC
  * passes, including the sequence number which is covered by that CRC. */
@@ -113,13 +219,11 @@ uint8_t st_save_summary_slots(const volatile uint8_t *ram,char name[ST_SCORE_MAX
 }
 uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED {
     uint8_t index=newest_slot(ram,0),tanks;
-    uint16_t i;
     const volatile uint8_t *slot;
     uint8_t *dst=(uint8_t*)g;
     if(index==ST_SAVE_NO_SLOT)return 0;
     slot=ram+index*ST_SAVE_SLOT_BYTES;
-    for(i=0;i<ST_SAVE_GAME_BYTES;i++)
-        dst[i]=slot[ST_SAVE_HEADER_BYTES+i];
+    copy_bytes(dst,slot+ST_SAVE_HEADER_BYTES,ST_SAVE_GAME_BYTES);
     if(g->criminal_quote_bits>>ST_GOODS || (g->preferences&~ST_PREF_MASK))return 0;
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
@@ -328,11 +432,11 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     uint16_t i;
     /* Publish the entire game, rankings and permanent progress with one commit marker. */
     for(i=0;i<4u;i++)slot[i]=0;
-    for(i=0;i<ST_SAVE_GAME_BYTES;i++)slot[ST_SAVE_HEADER_BYTES+i]=src[i];
+    copy_bytes(slot+ST_SAVE_HEADER_BYTES,src,ST_SAVE_GAME_BYTES);
     if(scores)write_scores(trailer,scores);
     else if(previous!=ST_SAVE_NO_SLOT){
         const volatile uint8_t *prev_trailer=ram+ST_SAVE_SCORE_OFFSET(previous);
-        for(i=0;i<ST_SAVE_SCORE_BYTES;i++)trailer[i]=prev_trailer[i];
+        copy_bytes(trailer,prev_trailer,ST_SAVE_SCORE_BYTES);
     }else{
         for(i=0;i<ST_SAVE_SCORE_BYTES;i++)trailer[i]=0;
     }
