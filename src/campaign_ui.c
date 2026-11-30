@@ -84,7 +84,7 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             line(5,"FUEL COMPACTOR");line(7,"Install the reward.");
             line(8,"Fuel capacity: 18");line(10,"Needs a gadget slot");break;
         case ST_EVENT_WILD_PICKUP:
-            line(5,"JONATHAN WILD");line(7,"Smuggle Wild to");line(8,"Kravat. Beware police!");
+            line(5,"JONATHAN WILD");line(7,"Smuggle Wild to");line(8,"Kravat.");line(9,"Beware police!");
             line(10,"One berth required");line(11,"Beam laser or better");break;
         case ST_EVENT_WILD_DELIVERY:
             line(5,"WILD ARRIVES");line(7,"Your record is clear.");
@@ -135,38 +135,64 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     line(15,"A: ACCEPT");
     line(17,"B: PORT REPORT");
 }
-void st_draw_campaign_log(const STGame *g) ST_GAME_BANKED {
-    uint8_t y=5u,compact=st_campaign_open_quests(g)>4u || st_boss_open_quests(g)>0u;
+/* Six two-row entries keep details together without a WRAM text buffer.
+ * Count every entry, even off-screen, so nothing can silently disappear. */
+#define ST_QUESTS_PER_PAGE 6u
+static uint8_t quest_row(uint8_t *entry,uint8_t page){
+    uint8_t i=(*entry)++;
+    return i/ST_QUESTS_PER_PAGE==page ? (uint8_t)(5u+2u*(i%ST_QUESTS_PER_PAGE)) : 0u;
+}
+static uint8_t quest_line(uint8_t *entry,uint8_t page,const char *label){
+    uint8_t y=quest_row(entry,page);
+    if(y)line(y,label);
+    return y;
+}
+uint8_t st_draw_campaign_log(const STGame *g,uint8_t page) ST_GAME_BANKED {
+    uint8_t entry=0u,y,pages;
     line(3,"QUEST LOG");
-    if(g->campaign.moon_bought)line(y++,"Claim moon at Utopia");
-    if(g->campaign.medicine==1u){line(y++,"Antidote to Japori");if(!compact)line(y++,"10 bays reserved");}
-    if(g->campaign.artifact){line(y++,"Find Prof. Berger");if(!compact)line(y++,"on a hi-tech world");}
-    if(g->campaign_extra.jarek==1u){line(y++,"Jarek to Devidia");if(!compact)line(y++,"One berth reserved");}
-    if(g->campaign_extra.invasion>=1u && g->campaign_extra.invasion<ST_INVASION_FAILED){
-        line(y++,"Warn Gemulon");
-        gotoxy(0,y++);printf("%u safe warps left",(unsigned)(7u-g->campaign_extra.invasion));
-    }else if(g->campaign_extra.invasion==ST_INVASION_REWARD)line(y++,"Gemulon: get reward");
-    else if(g->campaign_extra.invasion==ST_INVASION_FAILED)line(y++,"Gemulon invaded");
-    if(g->wild.status==1u){line(y++,"Wild to Kravat");if(!compact)line(y++,"One berth reserved");}
-    if(st_reactor_active(g)){
-        line(y++,"Reactor to Nix");
-        gotoxy(0,y++);printf("%u safe warps left",(unsigned)(19u-g->cargo_quests.reactor));
-    }else if(g->cargo_quests.reactor==ST_REACTOR_REWARD)line(y++,"Nix: claim laser");
-    if(st_tribbles(g)){
-        gotoxy(0,y++);printf("Tribbles: ");amount(st_tribbles(g));
+    if(g->campaign.moon_bought)quest_line(&entry,page,"Claim moon at Utopia");
+    if(g->campaign.medicine==1u){
+        y=quest_line(&entry,page,"Antidote to Japori");if(y)line(y+1u,"10 bays reserved");
     }
-    if(g->monster_status==1u && y<17u)line(y++,"Monster at Acamar");
-    if(g->monster_status==2u && y<17u)line(y++,"Acamar: get reward");
-    if(g->dragonfly_status>=1u && g->dragonfly_status<=4u && y<17u){
-        gotoxy(0,y++);printf("Fly: %s",st_system_names[st_boss_dragonfly_target(g->dragonfly_status)]);
-    }else if((g->dragonfly_status==5u || g->dragonfly_status==6u) && y<17u)line(y++,"Zalkon: get shield");
-    if(y<17u && g->scarab_status==ST_SCARAB_HUNT)line(y++,"Scarab: wormholes");
-    else if(y<17u && (g->scarab_status==ST_SCARAB_KILLED || g->scarab_status==ST_SCARAB_REWARD))
-        line(y++,"Scarab: claim hull");
-    if(y<17u && st_experiment_open(g)){
-        gotoxy(0,y++);printf("Daled: %u warps left",(unsigned)(11u-g->experiment_status));
-    }else if(y<17u && g->experiment_status==ST_EX_READY)line(y++,"Singularity ready");
-    else if(y<17u && g->rip_probability)line(y++,"Space-time unstable");
-    if(y==5u)line(y,"No open quests");
-    line(17,"B: BACK");
+    if(g->campaign.artifact){
+        y=quest_line(&entry,page,"Find Prof. Berger");if(y)line(y+1u,"on a hi-tech world");
+    }
+    if(g->campaign_extra.jarek==1u){
+        y=quest_line(&entry,page,"Jarek to Devidia");if(y)line(y+1u,"One berth reserved");
+    }
+    if(g->campaign_extra.invasion>=1u && g->campaign_extra.invasion<ST_INVASION_FAILED){
+        y=quest_line(&entry,page,"Warn Gemulon");
+        if(y){gotoxy(0,y+1u);printf("%u safe warps left",(unsigned)(7u-g->campaign_extra.invasion));}
+    }else if(g->campaign_extra.invasion==ST_INVASION_REWARD)quest_line(&entry,page,"Gemulon: get reward");
+    else if(g->campaign_extra.invasion==ST_INVASION_FAILED)quest_line(&entry,page,"Gemulon invaded");
+    if(g->wild.status==1u){
+        y=quest_line(&entry,page,"Wild to Kravat");if(y)line(y+1u,"One berth reserved");
+    }
+    if(st_reactor_active(g)){
+        y=quest_line(&entry,page,"Reactor to Nix");
+        if(y){gotoxy(0,y+1u);printf("%u safe warps left",(unsigned)(19u-g->cargo_quests.reactor));}
+    }else if(g->cargo_quests.reactor==ST_REACTOR_REWARD)quest_line(&entry,page,"Nix: claim laser");
+    if(st_tribbles(g)){
+        y=quest_row(&entry,page);
+        if(y){gotoxy(0,y);printf("Tribbles: ");amount(st_tribbles(g));}
+    }
+    if(g->monster_status==1u)quest_line(&entry,page,"Monster at Acamar");
+    if(g->monster_status==2u)quest_line(&entry,page,"Acamar: get reward");
+    if(g->dragonfly_status>=1u && g->dragonfly_status<=4u){
+        y=quest_row(&entry,page);
+        if(y){gotoxy(0,y);printf("Fly: %s",st_system_names[st_boss_dragonfly_target(g->dragonfly_status)]);}
+    }else if(g->dragonfly_status==5u || g->dragonfly_status==6u)quest_line(&entry,page,"Zalkon: get shield");
+    if(g->scarab_status==ST_SCARAB_HUNT)quest_line(&entry,page,"Scarab: wormholes");
+    else if(g->scarab_status==ST_SCARAB_KILLED || g->scarab_status==ST_SCARAB_REWARD)
+        quest_line(&entry,page,"Scarab: claim hull");
+    if(st_experiment_open(g)){
+        y=quest_row(&entry,page);
+        if(y){gotoxy(0,y);printf("Daled: %u warps left",(unsigned)(11u-g->experiment_status));}
+    }else if(g->experiment_status==ST_EX_READY)quest_line(&entry,page,"Singularity ready");
+    else if(g->rip_probability)quest_line(&entry,page,"Space-time unstable");
+    pages=entry?(uint8_t)((entry+ST_QUESTS_PER_PAGE-1u)/ST_QUESTS_PER_PAGE):1u;
+    if(!entry)line(5,"No open quests");
+    gotoxy(0,4);printf("Page %u/%u",(unsigned)(page+1u),(unsigned)pages);
+    line(17,pages>1u?"U/D: PAGE  B: BACK":"B: BACK");
+    return pages;
 }
