@@ -4,6 +4,7 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "service_ui.h"
+#include "encounter_ui.h"
 static void amount(uint32_t value){
     char digits[11];
     uint8_t n=0u;
@@ -48,4 +49,20 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
     else if(g->fuel>=st_game_fuel_tanks(g)&&g->hull>=st_game_hull_max(g))printf("Ship fully serviced");
     else printf("No selected service");
     gotoxy(0,17);printf("B: BACK");
+}
+
+/* Bank the hub renderer separately to leave room for new controller paths. */
+void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED {
+    static const char *const names[]={"MARKET","GALAXY MAP","SHIPYARD","SERVICE SHIP","BANK","CAREER"};
+    uint8_t i;
+    gotoxy(0,3);printf("Credits: ");amount(g->credits);
+    gotoxy(0,4);printf("Day %u Fuel %u/%u",(unsigned)g->days,(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
+    gotoxy(0,5);printf("%s %u/%u bays",g->ship_type==ST_SHIP_GRASSHOPPER?"Grasshop.":st_shiptypes[g->ship_type].name,(unsigned)st_game_hold(g),(unsigned)st_game_cargo_bays(g));
+    st_draw_encounter_notice(feedback,6u);
+    for(i=0u;i<sizeof(st_hub_rows);++i){
+        gotoxy(0,st_hub_rows[i]);printf("%c %s",i==selected?'>':' ',names[i]);
+    }
+    gotoxy(0,8);printf("L: MARKET  R: MAP");
+    gotoxy(0,16);printf("A: OPEN B:TITLE");
+    gotoxy(0,17);printf("START:SAVE SEL:INFO");
 }

@@ -80,9 +80,8 @@ static const char *const skill_names[4]={"PILOT","FIGHTER","TRADER","ENGINEER"};
 static uint8_t campaign_feedback=255u,quest_return,quest_page,quest_pages;
 static uint8_t news_index,news_feedback,flight_option;
 static uint8_t roster_selected,roster_confirm,roster_feedback;
-static const char *const menu_names[]={"MARKET","GALAXY MAP","SHIPYARD","SERVICE SHIP","BANK","CAREER"};
 static const uint8_t menu_pages[]={PAGE_MARKET,PAGE_MAP,PAGE_SHIP,PAGE_SERVICE,PAGE_BANK,PAGE_CAREER};
-static const uint8_t menu_rows[]={7u,9u,11u,12u,13u,15u};
+
 #define HUB_ITEMS ((uint8_t)(sizeof(menu_pages)/sizeof(menu_pages[0])))
 static const char *const ship_actions[]={"FILL FUEL","REPAIR HULL","BUY SHIP","BUY EQUIPMENT","SELL EQUIPMENT","CREW"};
 #define SHIP_ITEMS ((uint8_t)(sizeof(ship_actions)/sizeof(ship_actions[0])))
@@ -313,17 +312,7 @@ static void draw(void){
         else printf("A: %s POLICY",game.services.insurance ? "CANCEL" : "ENABLE");
         gotoxy(0,17);printf("B: BANK");
     }else if(page==PAGE_HUB){
-        gotoxy(0,3);printf("Credits: ");print_credits(game.credits);
-        gotoxy(0,4);printf("Day %u Fuel %u/%u",(unsigned)game.days,(unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game));
-        gotoxy(0,5);printf("%s %u/%u bays",game.ship_type==ST_SHIP_GRASSHOPPER?"Grasshop.":st_shiptypes[game.ship_type].name,(unsigned)st_game_hold(&game),(unsigned)st_game_cargo_bays(&game));
-        st_draw_encounter_notice(enc_feedback,6u);
-        for(i=0;i<HUB_ITEMS;i++){
-           gotoxy(0,menu_rows[i]);
-           printf("%c %s",i==menu_item?'>':' ',menu_names[i]);
-        }
-        gotoxy(0,8);printf("L: MARKET  R: MAP");
-        gotoxy(0,16);printf("A: OPEN B:TITLE");
-        gotoxy(0,17);printf("START:SAVE SEL:INFO");
+        st_draw_hub(&game,menu_item,enc_feedback);
     }else if(page==PAGE_MARKET){
         gotoxy(0,2);printf("%s  Cr:",tab_sell?"SELL":"BUY");print_credits(game.credits);
         st_draw_market_prices(&game,good,tab_sell);
@@ -545,7 +534,7 @@ static void press(uint8_t key){
         if(page==PAGE_HUB && enc_feedback==ST_ENC_OUTCOME_ADVANCED){
             old=menu_item;
             menu_item=key==J_UP?(menu_item?menu_item-1u:HUB_ITEMS-1u):(uint8_t)((menu_item+1u)%HUB_ITEMS);
-            move_cursor(menu_rows[old],menu_rows[menu_item]);
+            move_cursor(st_hub_rows[old],st_hub_rows[menu_item]);
             return;
         }
         if(page==PAGE_MARKET){
