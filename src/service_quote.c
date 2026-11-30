@@ -98,16 +98,19 @@ static uint32_t cargo_reserve(const STGame *g){
  * revealed by this computation. Avoid 120 square roots: one improving
  * squared-distance scan, then a single exact distance calculation. */
 static uint16_t departure_cash(const STGame *g,uint8_t *fuel_needed){
-    uint8_t i,nearest=ST_SYSTEMS,cap=st_game_fuel_tanks(g),unit=st_game_fuel_cost(g);
+    uint8_t i,nearest=ST_SYSTEMS,wormhole=ST_SYSTEMS,cap=st_game_fuel_tanks(g),unit=st_game_fuel_cost(g);
     uint16_t best=(uint16_t)(cap+1u)*(cap+1u),cost=UINT16_MAX;
     const STSystem *home=&g->galaxy.systems[g->current];
     *fuel_needed=0u;
+    for(i=0u;i<ST_WORMHOLES;i++)if(g->galaxy.wormholes[i]==g->current){
+        wormhole=g->galaxy.wormholes[i+1u==ST_WORMHOLES?0u:i+1u];break;
+    }
     for(i=0u;i<ST_SYSTEMS;i++){
         const STSystem *s=&g->galaxy.systems[i];
         uint8_t dx=home->x>=s->x?home->x-s->x:s->x-home->x;
         uint8_t dy=home->y>=s->y?home->y-s->y:s->y-home->y;
         uint16_t sq;
-        if(i==g->current || dx>cap || dy>cap)continue;
+        if(i==g->current || i==wormhole || dx>cap || dy>cap)continue;
         sq=st_squared_distance(home,s);
         if(sq<best){best=sq;nearest=i;}
     }
@@ -116,10 +119,9 @@ static uint16_t departure_cash(const STGame *g,uint8_t *fuel_needed){
         if(dist>g->fuel)*fuel_needed=dist-g->fuel;
         cost=(uint16_t)*fuel_needed*unit;
     }
-    for(i=0u;i<ST_WORMHOLES;i++)if(g->galaxy.wormholes[i]==g->current){
+    if(wormhole<ST_SYSTEMS){
         uint16_t fee=(uint16_t)unit*25u;
         if(fee<cost){cost=fee;*fuel_needed=0u;}
-        break;
     }
     return cost;
 }

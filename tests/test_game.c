@@ -272,6 +272,10 @@ static void test_smart_maintenance(void){
     game.galaxy.wormholes[0]=0u;game.credits=210u;
     st_game_auto_service_quote(&game,&q);
     assert(!q.fuel && !q.hull); /* Reserve 50 cr directed wormhole tax. */
+    /* Even a geometrically nearby directed exit charges the toll, never
+     * a direct fuel-only trip to that same destination. */
+    game.galaxy.wormholes[1]=1u;game.galaxy.systems[1].x=5u;
+    st_game_auto_service_quote(&game,&q);assert(!q.fuel && !q.hull);
     game=clean;game.galaxy.systems[0].stock[ST_GOOD_WATER]=2u;
     game.buy_price[ST_GOOD_FURS]=30u;game.galaxy.systems[0].stock[ST_GOOD_FURS]=20u;
     game.credits=230u;st_game_auto_service_quote(&game,&q);
