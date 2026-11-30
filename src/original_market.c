@@ -82,7 +82,9 @@ int16_t st_initial_stock(uint8_t good, STWorldMarket w, uint8_t difficulty,
                          uint8_t random2_to_9) {
     const STGood *g;
     const STPolitics *p;
-    int32_t qty, diff;
+    uint16_t qty;
+    uint8_t diff;
+    int16_t result;
     if(good >= ST_GOODS || w.politics >= ST_POLITICS ||
        w.tech >= ST_TECH_LEVELS || w.resource >= 13 ||
        difficulty >= ST_DIFFICULTIES || world_size >= 5 ||
@@ -92,19 +94,21 @@ int16_t st_initial_stock(uint8_t good, STWorldMarket w, uint8_t difficulty,
     if((good == ST_GOOD_CRYSTALS && !p->crystals_ok) ||
        (good == ST_GOOD_BLASTERS && !p->blasters_ok) || w.tech < g->tech_production)
         return 0;
-    diff = g->tech_top_production - (int32_t)w.tech;
-    if(diff < 0) diff = -diff;
-    /* The size multiplier belongs to the market being stocked. */
-    qty = (9 + random0_to_4 - diff) * (1 + world_size);
+    /* With valid tech 0..7 and original top-production table, diff<=7.
+     * Base stock is 2..65, and every intermediate (including the rare
+     * numerator <=325) fits in 16 bits. Avoid software 32-bit arithmetic
+     * on the Game Boy CPU without changing truncation or draw order. */
+    diff = g->tech_top_production>=w.tech ?
+        g->tech_top_production-w.tech : w.tech-g->tech_top_production;
+    qty = (uint16_t)(9u + random0_to_4 - diff) * (1u + world_size);
     if(good == ST_GOOD_CRYSTALS || good == ST_GOOD_ROBOTS)
-        qty = qty * (5 - difficulty) / (6 - difficulty) + 1;
+        qty = qty * (5u - difficulty) / (6u - difficulty) + 1u;
     if(g->cheap_resource >= 0 && w.resource == g->cheap_resource)
-        qty = qty * 4 / 3;
+        qty += qty / 3u; /* floor(4*qty/3) exactly */
     if(g->expensive_resource >= 0 && w.resource == g->expensive_resource)
-        qty = (qty * 3) >> 2;
+        qty = (qty * 3u) >> 2;
     if(g->double_price_status >= 0 && w.status == g->double_price_status)
-        qty = qty / 5;
-    qty = qty - random1_to_9 + random2_to_9;
-    if(qty < 0) qty = 0;
-    return (int16_t)qty;
+        qty /= 5u;
+    result = (int16_t)qty - random1_to_9 + random2_to_9;
+    return result<0 ? 0 : result;
 }

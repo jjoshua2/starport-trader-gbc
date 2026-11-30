@@ -420,12 +420,35 @@ static void draw(void){
         gotoxy(0,17);printf("A: OK   B: BACK");
     }
 }
+/* Native speed switch, following the documented KEY1/STOP protocol.
+ * Preserve KEY1 bit 7 when arming: real hardware ignores writes to the
+ * read-only bit; PyBoy 2.9.0 erroneously stores it before toggling it.
+ * As in GBDK cpu_fast/slow, mask interrupts and deselect joypad lines.
+ * Only call from foreground loading paths, never an interrupt.
+ */
+static void loading_speed(uint8_t fast){
+#ifndef ST_FORCE_NORMAL_SPEED
+    uint8_t mask;
+    if(_cpu!=CGB_TYPE || ((KEY1_REG&0x80u)!=0u)==(fast!=0u))return;
+    wait_vbl_done();
+    mask=IE_REG;
+    IE_REG=0u;
+    IF_REG=0u;
+    P1_REG=0x30u;
+    KEY1_REG=(KEY1_REG&0x80u)|1u;
+    __asm__("stop");
+    IE_REG=mask;
+#else
+    (void)fast;
+#endif
+}
 static void start_new(void){
     uint16_t preferences=ST_PREF_DEFAULT;
-    if(saved_game_status && st_sram_load(&game))preferences=game.preferences;
     st_cinematic_clear();
     cls();
     gotoxy(0,5);printf("Creating galaxy...");
+    loading_speed(1u);
+    if(saved_game_status && st_sram_load(&game))preferences=game.preferences;
     if(st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
           setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
         game.preferences=preferences;
@@ -439,6 +462,9 @@ static void start_new(void){
     }else{
         page=PAGE_TITLE;
     }
+    /* New-career initialization includes its first durable save. Always
+     * restore normal speed before returning to interactive gameplay. */
+    loading_speed(0u);
     draw();
 }
 static void request_new(void){
@@ -446,6 +472,11 @@ static void request_new(void){
     restart_origin=page;
     page=PAGE_RESTART;
     draw();
+}
+static void move_cursor(uint8_t old_row,uint8_t new_row){
+    if(old_row==new_row)return;
+    gotoxy(0,old_row);putchar(' ');
+    gotoxy(0,new_row);putchar('>');
 }
 static void press(uint8_t key){
     uint8_t limit;
@@ -456,13 +487,40 @@ static void press(uint8_t key){
     if(key & J_B)st_audio_play(ST_AUDIO_CANCEL);
     else if(key & (J_A|J_START|J_SELECT))st_audio_play(ST_AUDIO_CONFIRM);
     else if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT))st_audio_play(ST_AUDIO_MOVE);
+    /* Pure cursor moves cannot change game state. Do not clear/redraw
+     * static screens or checksum every bank just to move an arrow. */
+    if(key==J_UP || key==J_DOWN){
+        uint8_t old;
+        if(page==PAGE_HUB && enc_feedback==ST_ENC_OUTCOME_ADVANCED){
+            old=menu_item;
+            menu_item=key==J_UP?(menu_item?menu_item-1u:HUB_ITEMS-1u):(uint8_t)((menu_item+1u)%HUB_ITEMS);
+            move_cursor((uint8_t)(7u+2u*old),(uint8_t)(7u+2u*menu_item));
+            return;
+        }
+        if(page==PAGE_MARKET){
+            old=good;
+            good=key==J_UP?(good?good-1u:ST_GOODS-1u):(uint8_t)((good+1u)%ST_GOODS);
+            st_move_market_cursor(&game,old,good,tab_sell);
+            return;
+        }
+        if(page==PAGE_SLOT_SELECT){
+            old=slot_cursor;
+            slot_cursor=key==J_UP?(slot_cursor?slot_cursor-1u:ST_SAVE_CAREERS-1u):(uint8_t)((slot_cursor+1u)%ST_SAVE_CAREERS);
+            move_cursor((uint8_t)(3u+3u*old),(uint8_t)(3u+3u*slot_cursor));
+            return;
+        }
+    }
     if(page==PAGE_TITLE){
         if(key & J_START)request_new();
         else if(key & J_SELECT){page=PAGE_SETUP;draw();}
         else if(key & J_UP){slot_cursor=st_sram_selected_slot();page=PAGE_SLOT_SELECT;draw();}
         else if(key & J_DOWN){page=PAGE_RANKINGS;draw();}
         else if(key & J_RIGHT){page=PAGE_FLIGHT_HELP;draw();}
-        else if((key & J_A) && st_sram_load(&game)){
+        else if((key & J_A) && saved_game_status){
+            uint8_t restored;
+            loading_speed(1u);
+            restored=st_sram_load(&game);
+            if(!restored){loading_speed(0u);return;}
             if(game.game_over==ST_CAREER_PENDING_DEFEAT &&
                 st_career_finish(&game,&scores,ST_CAREER_DEFEAT)){
                 st_sram_save_profile(&game,&scores);
@@ -473,6 +531,7 @@ static void press(uint8_t key){
             enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
             jump_mode=0u;
             if(!game.game_over){target=game.current;choose_target(1);}
+            loading_speed(0u);
             draw();
         }
         return;
