@@ -5,6 +5,7 @@
 #include <string.h>
 static STGame g,restored;
 static volatile uint8_t save_ram[ST_SAVE_RAM_BANK_BYTES];
+static volatile uint8_t cartridge[ST_SAVE_RAM_BYTES];
 int main(void){
     uint16_t i;
     uint32_t seq0=0,seq1=0;
@@ -87,6 +88,41 @@ int main(void){
     assert(st_save_status_slots(save_ram)==ST_SAVE_EMPTY);
     st_save_store_slots(save_ram,&g);
     assert(st_save_load_slots(&restored,save_ram));
-    puts("PASS: save CRC, rollback, overfull fuel repair, and active/finished slot status");
+    /* Each logical bank has an independent sequence, name, result and CRC. */
+    {
+        STProfileProgress progress;
+        char name[ST_SCORE_MAX_NAME+1u];
+        uint16_t days;
+        uint8_t bank;
+        for(bank=0u;bank<ST_SAVE_CAREERS;bank++){
+            volatile uint8_t *base=cartridge+(size_t)bank*ST_SAVE_RAM_BANK_BYTES;
+            assert(st_save_summary_slots(base,name,&days)==ST_SAVE_EMPTY);
+            assert(st_game_new(&g,123123UL+bank,2u));
+            g.commander_name[0]=(char)('A'+bank);g.commander_name[1]=0;
+            g.credits=1000UL+bank;g.days=(uint16_t)(5u+bank);
+            st_save_store_slots(base,&g);
+            g.credits+=100UL;
+            st_save_store_slots(base,&g);
+            assert(st_save_summary_slots(base,name,&days)==ST_SAVE_ACTIVE);
+            assert(name[0]=='A'+bank && !name[1] && days==5u+bank);
+        }
+        cartridge[ST_SAVE_RAM_BANK_BYTES+ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES+100u]^=1u;
+        for(bank=0u;bank<ST_SAVE_CAREERS;bank++){
+            volatile uint8_t *base=cartridge+(size_t)bank*ST_SAVE_RAM_BANK_BYTES;
+            assert(st_save_load_slots(&restored,base));
+            assert(restored.credits==1000UL+bank+(bank==1u?0UL:100UL));
+            assert(restored.commander_name[0]=='A'+bank);
+        }
+        assert(st_save_load_slots(&g,cartridge));
+        g.game_over=ST_CAREER_RETIRED;
+        st_save_store_slots(cartridge,&g);
+        st_save_store_slots(cartridge,&g);
+        assert(st_save_load_progress_slots(&progress,cartridge) && progress.completed==1u);
+        assert(st_save_load_progress_slots(&progress,cartridge+ST_SAVE_RAM_BANK_BYTES) && !progress.completed);
+        assert(st_save_summary_slots(cartridge,name,&days)==ST_SAVE_RESULT);
+        for(i=0u;i<ST_SAVE_RAM_BANK_BYTES;i++)
+            assert(cartridge[3u*ST_SAVE_RAM_BANK_BYTES+i]==0u);
+    }
+    puts("PASS: save CRC, rollback, overfull fuel repair, independent career banks and active/finished slot status");
     return 0;
 }
