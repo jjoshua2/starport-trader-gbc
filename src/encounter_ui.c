@@ -75,41 +75,20 @@ void st_draw_encounter_notice(uint8_t feedback,uint8_t row) ST_GAME_BANKED {
     const char *notice=encounter_notice(feedback);
     if(notice){gotoxy(0,row);printf("%s",notice);}
 }
-void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
-    uint16_t *drawn_round,uint8_t confirm,uint8_t last_action) ST_GAME_BANKED {
+/* Full and cursor-only draws share the lower action area. No state
+ * transition, sprite/palette reload or RNG draw when browsing. */
+void st_draw_encounter_menu(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
+    uint8_t confirm,uint8_t partial) ST_GAME_BANKED {
     uint8_t i;
     const STEncounterSession *enc=&g->encounter.session;
     const char *notice=encounter_notice(feedback);
     uint8_t actions[4],count=st_game_encounter_options(g,actions,good),action;
-    st_cinematic_contact(g->encounter.kind,(feedback==ST_ENC_OUTCOME_STILL_FIGHTING &&
-                         enc->rounds>(*drawn_round))?last_action:0u,g->ship_type,
-                         enc->opponent.ship.ship_type);
-    (*drawn_round)=enc->rounds;
+    if(partial)fill_bkg_rect(0,10,20,8,0u);
     if(feedback==ST_ENC_OUTCOME_STILL_FIGHTING && last_pause)notice=pause_text(last_pause);
-    if((*choice)>=count)(*choice)=0u;
-    action=actions[(*choice)];
-    gotoxy(0,3);printf("SPACE ENCOUNTER");
-    gotoxy(0,4);
-    if(g->encounter.kind==ST_ENC_PIRATE)printf("PIRATE SHIP");
-    else if(g->encounter.kind==ST_ENC_POLICE)printf("POLICE PATROL");
-    else if(g->encounter.kind==ST_ENC_MANTIS)printf("ALIEN MANTIS");
-    else if(g->encounter.kind>=ST_ENC_MONSTER && g->encounter.kind<ST_ENC_MARIE)printf("QUEST ENCOUNTER");
-    else if(g->encounter.kind>=ST_ENC_MARIE){}
-    else printf("TRADING VESSEL");
-    gotoxy(0,5);
-    for(i=0;i<11u && st_shiptypes[enc->opponent.ship.ship_type].name[i];++i)
-        putchar(st_shiptypes[enc->opponent.ship.ship_type].name[i]);
-    gotoxy(0,7);printf("Your hull: %u",(unsigned)g->hull);
-    gotoxy(0,8);printf("Enemy hull: %u",(unsigned)enc->opponent.ship.hull);
-    gotoxy(0,9);printf("Battle round: %u",(unsigned)enc->rounds);
-    if(enc->hostile && enc->phase==ST_ENC_ACTIVE){
-        gotoxy(0,6);printf("MAX %u",(unsigned)st_game_hull_max(g));
-        gotoxy(0,2);putchar('H');gotoxy(10,2);putchar('S');
-        st_cinematic_gauges(g->hull,st_game_hull_max(g),
-            st_game_shield_total(g,0u),st_game_shield_total(g,1u),1u);
-        if(g->encounter.kind<ST_ENC_MARIE)shield_line(g,
-            feedback==ST_ENC_OUTCOME_STILL_FIGHTING?last_loss:UINT16_MAX);
-    }
+    if(*choice>=count)*choice=0u;
+    action=actions[*choice];
+    if(enc->hostile && enc->phase==ST_ENC_ACTIVE && g->encounter.kind<ST_ENC_MARIE)
+        shield_line(g,feedback==ST_ENC_OUTCOME_STILL_FIGHTING?last_loss:UINT16_MAX);
     gotoxy(0,11);
     if(action==ST_ENC_ACTION_JETTISON || action==ST_ENC_ACTION_PLUNDER){
         if(st_game_encounter_select_good(g,action,1u,0u,good))printf("%s < >",st_goods[(*good)].name);
@@ -145,10 +124,42 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
     }
     action=st_game_encounter_back_action(actions,count);
     gotoxy(0,17);
-    if((g->preferences&ST_PREF_CONTINUOUS) && enc->hostile && enc->phase==ST_ENC_ACTIVE)
+    if((g->preferences&ST_PREF_CONTINUOUS) && enc->hostile && enc->phase==ST_ENC_ACTIVE &&
+       !enc->opponent_fleeing && !enc->opponent_surrendered)
         printf("%s",action==ST_ENC_ACTION_FLEE?"A ONCE SEL/B AUTO":"A ONCE SEL AUTO");
     else printf("%s",action==ST_ENC_ACTION_IGNORE ? "A OK B PASS ST SAVE" :
         action==ST_ENC_ACTION_FLEE ? "A OK B FLEE ST SAVE" : "A OK ST SAVE");
+}
+
+void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
+    uint16_t *drawn_round,uint8_t confirm,uint8_t last_action) ST_GAME_BANKED {
+    uint8_t i;
+    const STEncounterSession *enc=&g->encounter.session;
+    st_cinematic_contact(g->encounter.kind,(feedback==ST_ENC_OUTCOME_STILL_FIGHTING &&
+                         enc->rounds>(*drawn_round))?last_action:0u,g->ship_type,
+                         enc->opponent.ship.ship_type);
+    (*drawn_round)=enc->rounds;
+    gotoxy(0,3);printf("SPACE ENCOUNTER");
+    gotoxy(0,4);
+    if(g->encounter.kind==ST_ENC_PIRATE)printf("PIRATE SHIP");
+    else if(g->encounter.kind==ST_ENC_POLICE)printf("POLICE PATROL");
+    else if(g->encounter.kind==ST_ENC_MANTIS)printf("ALIEN MANTIS");
+    else if(g->encounter.kind>=ST_ENC_MONSTER && g->encounter.kind<ST_ENC_MARIE)printf("QUEST ENCOUNTER");
+    else if(g->encounter.kind>=ST_ENC_MARIE){}
+    else printf("TRADING VESSEL");
+    gotoxy(0,5);
+    for(i=0;i<11u && st_shiptypes[enc->opponent.ship.ship_type].name[i];++i)
+        putchar(st_shiptypes[enc->opponent.ship.ship_type].name[i]);
+    gotoxy(0,7);printf("Your hull: %u",(unsigned)g->hull);
+    gotoxy(0,8);printf("Enemy hull: %u",(unsigned)enc->opponent.ship.hull);
+    gotoxy(0,9);printf("Battle round: %u",(unsigned)enc->rounds);
+    if(enc->hostile && enc->phase==ST_ENC_ACTIVE){
+        gotoxy(0,6);printf("MAX %u",(unsigned)st_game_hull_max(g));
+        gotoxy(0,2);putchar('H');gotoxy(10,2);putchar('S');
+        st_cinematic_gauges(g->hull,st_game_hull_max(g),
+            st_game_shield_total(g,0u),st_game_shield_total(g,1u),1u);
+    }
+    st_draw_encounter_menu(g,feedback,choice,good,confirm,0u);
 }
 
 /* Prepare numeric tiles in WRAM before the reveal; no VRAM access or
