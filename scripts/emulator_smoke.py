@@ -3,6 +3,7 @@
 from pathlib import Path
 from PIL import ImageChops
 from pyboy import PyBoy
+from emulator_defeat_test import screen_lines
 import shutil
 import sys
 from tempfile import TemporaryDirectory
@@ -269,14 +270,23 @@ assert p.memory[0xFF40] & 0x02, "No encounter after traveling seven reachable ro
 # SELECT initiates a combat round even against a non-hostile trader/patrol.
 # This exercises real ROM-bank 2/3/4 calls rather than only the host tests.
 press(p,"select")
-for _ in range(130):
-    p.tick(4)
+# A banked console redraw can take more than four frames. Wait for the
+# confirmation menu, then acknowledge it. Observe each animation frame so
+# the eight-frame beam cannot be missed while the SRAM write settles.
+confirmed=False
+for _ in range(1600):
+    p.tick(1)
+    rows=screen_lines(p)
+    if not confirmed and "A ATTACK? B CANCEL" in rows:
+        confirmed=True
+        p.tick(30)  # allow the remaining menu rows and input loop to finish
+        press(p,"a",settle=0)
     strike=p.screen.image.convert("RGB")
     if len(set(strike.crop((112,45,128,53)).get_flattened_data()))>1:
         strike.save(out/"11a-laser-strike.png")
         break
 else:
-    raise AssertionError("The Game Boy did not render the combat beam")
+    raise AssertionError(f"The Game Boy did not render the combat beam: {screen_lines(p)}")
 p.tick(520)
 combat=img(p,"11-first-combat-round.png")
 assert changed(arrival,combat), "SELECT did not perform an encounter combat action"

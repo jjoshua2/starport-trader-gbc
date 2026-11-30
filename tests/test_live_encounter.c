@@ -22,6 +22,32 @@ static void prepare_contact(uint8_t kind,uint8_t politics){
     memset(g.encounter.session.opponent.gadget,-1,sizeof(g.encounter.session.opponent.gadget));
     g.encounter.session.hostile=kind==ST_ENC_PIRATE;
 }
+static void test_confirmations(void){
+    STGame before;
+    prepare_contact(ST_ENC_POLICE,12u);
+    before=g;
+    assert(st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_ATTACK));
+    assert(st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_FLEE));
+    assert(st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_BRIBE));
+    assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_INSPECT));
+    assert(!memcmp(&before,&g,sizeof(g)));
+    g.cargo[ST_GOOD_CRYSTALS]=1u;
+    assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_FLEE));
+    g.encounter.session.hostile=1u;g.police_score=-10;
+    assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_ATTACK));
+    prepare_contact(ST_ENC_TRADER,5u);
+    assert(st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_ATTACK));
+    g.police_score=-1;assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_ATTACK));
+    g.police_score=0;g.encounter.session.opponent_fleeing=1u;
+    assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_ATTACK));
+    prepare_contact(ST_ENC_PIRATE,0u);
+    assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_ATTACK));
+    prepare_contact(ST_ENC_AHAB,0u);
+    assert(st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_ATTACK));
+    prepare_contact(ST_ENC_CUSTOMS,12u);
+    assert(st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_FLEE));
+    assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_BRIBE));
+}
 static void test_patrol(void){
     uint16_t bribe,sell;
     uint32_t fine,credits,debt;
@@ -453,6 +479,7 @@ int main(void){
         assert(g.credits>prior && g.reputation>0u && g.police_score>0);
     }
     test_mantis();
+    test_confirmations();
     test_patrol();
     test_pirate_surrender();
     test_blackmail_and_limited_plunder();

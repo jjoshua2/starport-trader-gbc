@@ -175,6 +175,9 @@ def press_a_confirm(emulator, notice=None, tries=3):
         press(emulator, "a", 180)
         for _ in range(10):
             rows = screen_lines(emulator)
+            if rows[12].endswith("B CANCEL"):
+                # The original bribe flow asks before spending credits.
+                break
             if notice and any(notice in row for row in rows):
                 return rows
             if "SPACE ENCOUNTER" not in rows:
@@ -820,6 +823,18 @@ def fixture_matrix(build_rom, planner):
                 press(emulator, "a", 1200)
                 assert "SPACE ENCOUNTER" in screen_lines(emulator), (case, screen_lines(emulator))
                 if case == "inspect":
+                    # SELECT opens the dangerous-action warning, not combat.
+                    before = bytes(emulator.memory[0, 0xA000:0xBFFF])
+                    press(emulator, "select", 180)
+                    assert "A ATTACK? B CANCEL" in screen_lines(emulator)
+                    press(emulator, "b", 180)
+                    assert "A ATTACK? B CANCEL" not in screen_lines(emulator)
+                    assert before == bytes(emulator.memory[0, 0xA000:0xBFFF])
+                    assert "Battle round: 0" in screen_lines(emulator)
+                    press(emulator, "b", 180)
+                    assert "A FLEE? B CANCEL" in screen_lines(emulator)
+                    press(emulator, "b", 180)
+                    assert before == bytes(emulator.memory[0, 0xA000:0xBFFF])
                     do_inspect(emulator)
                     expected = (1000, 0)
                 elif case == "bribe":
