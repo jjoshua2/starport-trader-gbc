@@ -44,6 +44,7 @@ TEST_BINARIES := \
 	build/test_trader_spread \
 	build/test_commander \
 	build/test_captain_names \
+	build/test_achievement_lab \
 	build/test_map_projection \
 	build/test_live_encounter \
 	build/test_bank_integration \
@@ -246,6 +247,15 @@ $(ROM): src/career_ui.c src/career_ui.h src/ui_input.h src/shipyard_ui.c src/shi
 PLAYTHROUGH_ARGS ?= --seeds 50 --max-voyages 300 --max-days 500
 build/test_playthrough: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_playthrough.o
 	$(CC) $(CFLAGS) $^ -o $@
+
+ACHIEVEMENT_LAB_FILES = tests/achievement_lab.c tests/achievement_lab.h tests/achievement_catalog.def
+build/test_achievement_lab: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_achievement_lab.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@
+
+build/test_playthrough-achievements: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_playthrough.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_LAB $(filter %.c,$^) -o $@
 # Isolated host-only lab; never share objects with the ordinary test or ROM.
 build/test_playthrough-lab: $(PROFILE_SOURCES) tests/test_playthrough.c tests/challenge_lab.c $(TEST_HEADERS)
 	mkdir -p build

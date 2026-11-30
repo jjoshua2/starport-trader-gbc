@@ -1,0 +1,96 @@
+/* Unit tests and actual command evidence for host prototype. */
+#include "achievement_lab.h"
+#include "career.h"
+#include "campaign.h"
+#include "boss_quests.h"
+#include "cargo_quests.h"
+#include "experiment.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+static STGame g,before;
+static STAchievementState players[4];
+static STHighScores scores;
+int main(void){
+    unsigned i,j,active=0;
+    STAchievementState *s=&players[0];
+    STAchievementStory story;
+    for(i=0;i<ST_ACH_COUNT;i++){
+        assert(st_ach_catalog[i].title && strlen(st_ach_catalog[i].title)<=20u);
+        for(j=0;j<i;j++)assert(strcmp(st_ach_catalog[i].title,st_ach_catalog[j].title));
+        active+=st_ach_catalog[i].active;
+    }
+    assert(!st_ach_record(s,ST_ACH_FLIGHT_SCHOOL));
+    assert(!st_ach_record(s,128u));
+    assert(!st_ach_record(s,ST_ACH_ALL_DIFFICULTIES));
+    assert(!strcmp(st_ach_title(s->profile,ST_ACH_GOOD_TONIC),"???"));
+    assert(!strcmp(st_ach_requirement(s->profile,ST_ACH_GOOD_TONIC),"Hidden achievement"));
+    assert(!st_ach_title(s->profile,ST_ACH_HARD_PLUS));
+    assert(st_game_new(&g,93000u,2u));
+    assert(st_career_copy_name(g.commander_name,"MIRA VOSS"));
+    before=g;st_ach_observe(s,&g);assert(!memcmp(&g,&before,sizeof(g)));
+    assert(!st_ach_has(s->profile,ST_ACH_FIRST_FLIGHT));
+    assert(!st_ach_has(s->profile,ST_ACH_WELL_EQUIPPED));
+    assert(st_game_borrow(&g,100u)==100u);
+    assert(st_game_repay(&g,50u)==50u && g.debt==50u);
+    assert(!st_ach_has(s->profile,ST_ACH_DEBT_FREE));
+    assert(st_game_repay(&g,50u)==50u && !g.debt);
+    assert(st_ach_record(s,ST_ACH_DEBT_FREE));
+    assert(!st_ach_record(s,ST_ACH_DEBT_FREE));
+    for(i=0;i<ST_GOODS;i++)if(st_game_buy(&g,(uint8_t)i,1u)==ST_TRADE_OK)break;
+    assert(i<ST_GOODS);assert(st_ach_record(s,ST_ACH_OPEN_BUSINESS));
+    before=g;assert(st_game_sell(&g,(uint8_t)i,1u)==ST_TRADE_OK);
+    st_ach_sale(s,&before,&g,(uint8_t)i);
+    assert(!st_ach_has(s->profile,ST_ACH_PROFIT));
+    assert(!st_ach_has(players[1].profile,ST_ACH_DEBT_FREE));
+    /* Synthetic threshold fixtures are not simulated playthroughs. */
+    for(i=0;i<ST_SYSTEMS;i++)st_game_mark_visited(&g,(uint8_t)i);
+    g.encounter.arrival_pending=1u;st_ach_observe(s,&g);
+    assert(!st_ach_has(s->profile,ST_ACH_CARTOGRAPHER));
+    g.encounter.arrival_pending=0u;st_ach_observe(s,&g);
+    assert(st_ach_has(s->profile,ST_ACH_CARTOGRAPHER));
+    g.police_score=-71;st_ach_observe(s,&g);
+    g.police_score=-5;st_ach_observe(s,&g);
+    assert(st_ach_has(s->profile,ST_ACH_REFORMED));
+    g.campaign_extra.invasion=ST_INVASION_FAILED;
+    g.cargo_quests.reactor=ST_REACTOR_MELTDOWN;
+    g.experiment_status=ST_EX_FAILED;st_ach_observe(s,&g);
+    assert(!st_ach_has(s->profile,ST_ACH_GEMULON));
+    assert(!st_ach_has(s->profile,ST_ACH_REACTOR));
+    assert(!st_ach_has(s->profile,ST_ACH_EXPERIMENT));
+    g.campaign.moon_bought=1u;st_ach_observe(s,&g);
+    assert(!st_ach_has(s->profile,ST_ACH_FIRST_MOON));
+    st_ach_story(s,&g,&story);assert(!story.name[0]);
+    g.game_over=ST_CAREER_RETIRED;st_ach_story(s,&g,&story);assert(!story.name[0]);
+    g.game_over=ST_CAREER_DEFEAT;st_ach_story(s,&g,&story);
+    assert(!strcmp(story.name,"MIRA VOSS"));
+    assert(st_ach_has(story.facts,ST_ACH_CARTOGRAPHER));
+    assert(st_ach_has(story.new_facts,ST_ACH_CARTOGRAPHER));
+    assert(!st_ach_has(story.facts,ST_ACH_DEBT_FREE));
+    assert(!st_ach_has(story.facts,ST_ACH_FIRST_MOON));
+    st_ach_begin(s);assert(!st_ach_has(s->career,ST_ACH_CARTOGRAPHER));
+    assert(st_ach_has(s->profile,ST_ACH_CARTOGRAPHER));
+    assert(!st_ach_record(s,ST_ACH_CARTOGRAPHER));
+    assert(st_ach_has(s->career,ST_ACH_CARTOGRAPHER));
+    assert(!st_ach_has(s->new_this_career,ST_ACH_CARTOGRAPHER));
+    st_ach_encounter(s,&g,&g,ST_ENC_OUTCOME_TONIC_GOOD);
+    assert(!strcmp(st_ach_title(s->profile,ST_ACH_GOOD_TONIC),"Bottled Fortune"));
+    for(i=0;i<5;i++){
+        st_ach_begin(s);assert(st_game_new(&g,93001u,(uint8_t)i));
+        assert(st_career_copy_name(g.commander_name,"ORION VALE"));
+        g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
+        st_scores_clear(&scores);
+        assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
+        st_ach_observe(s,&g);
+        assert(st_ach_has(s->profile,ST_ACH_MOON_BEGINNER+i));
+        assert(st_ach_has(s->profile,ST_ACH_ALL_DIFFICULTIES)==(i==4));
+        st_ach_story(s,&g,&story);
+        assert(!strcmp(story.name,"ORION VALE"));
+        assert(!st_ach_has(story.facts,ST_ACH_CARTOGRAPHER));
+        assert(!st_ach_has(story.facts,ST_ACH_ALL_DIFFICULTIES));
+    }
+    before=g;st_ach_observe(s,&g);assert(!memcmp(&g,&before,sizeof(g)));
+    for(i=1;i<4;i++)assert(!st_ach_has(players[i].profile,ST_ACH_FIRST_MOON));
+    printf("PASS: %u achievement definitions, %u implemented in host lab; profile isolation, named story facts and victory gates\n",ST_ACH_COUNT,active);
+    return 0;
+}

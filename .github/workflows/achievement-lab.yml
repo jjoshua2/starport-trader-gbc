@@ -1,0 +1,41 @@
+name: Experimental achievement lab
+on:
+  pull_request:
+    paths:
+      - 'tests/achievement*'
+      - 'tests/test_achievement_lab.c'
+      - 'tests/test_playthrough.c'
+      - 'scripts/summarize_achievements.py'
+      - '.github/workflows/achievement-lab.yml'
+      - 'Makefile'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build tests and isolated observer
+        run: make -j4 CC=${{ matrix.compiler }} build/test_achievement_lab build/test_playthrough build/test_playthrough-achievements
+      - name: Verify achievement conditions
+        run: build/test_achievement_lab
+      - name: Compare actual classic careers with and without observer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/achievement
+          args=(--competitive --seed 96000 --seeds 50 --max-voyages 600 --max-days 1000 --max-commands 60000 --save-every 0 --corrupt-every 0)
+          build/test_playthrough "${args[@]}" > build/achievement/control.jsonl
+          build/test_playthrough-achievements "${args[@]}" > build/achievement/observed.jsonl
+          python3 scripts/summarize_achievements.py build/achievement/observed.jsonl --compare build/achievement/control.jsonl | tee build/achievement/summary.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: achievement-observer-${{ matrix.compiler }}
+          path: build/achievement/

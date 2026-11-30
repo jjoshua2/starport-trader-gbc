@@ -3,6 +3,12 @@
  * No fixture credits, forced wins, or game RNG lookahead.
  */
 #include "game.h"
+#ifdef ST_ACHIEVEMENT_LAB
+#ifdef ST_CHALLENGE_LAB
+#error Classic achievement evidence cannot be used with experimental challenges
+#endif
+#include "achievement_lab.h"
+#endif
 #ifdef ST_CHALLENGE_LAB
 #include "challenge_lab.h"
 #endif
@@ -59,6 +65,9 @@ static uint32_t seed,policy_rng;
 static unsigned policy,difficulty,career_number;
 static Command last;
 static uint8_t skill_override[4];
+#ifdef ST_ACHIEVEMENT_LAB
+static STAchievementState achievement[POLICIES];
+#endif
 static const uint8_t *starting_skills(void){return skill_override[0]?skill_override:skills[policy];}
 static unsigned initial_budget(void){
 #ifdef ST_CHALLENGE_LAB
@@ -304,6 +313,21 @@ static int run(unsigned op,unsigned a,unsigned b,uint32_t qty){
         op>=ACT && op<=JETTISON ? r!=ST_ENC_OUTCOME_INVALID : r==ST_TRADE_OK;
     if(ok){
         ++stats.accepted;++stats.ops[op];
+#ifdef ST_ACHIEVEMENT_LAB
+        {STAchievementState *as=&achievement[policy];
+         if(op==BUY || op==SELL)st_ach_record(as,ST_ACH_OPEN_BUSINESS);
+         if(op==SELL)st_ach_sale(as,&before,&g,(uint8_t)a);
+         if(op==EQUIP)st_ach_record(as,ST_ACH_UPGRADE);
+         if(op==SHIP)st_ach_record(as,ST_ACH_SHIPWRIGHT);
+         if(op==POD)st_ach_record(as,ST_ACH_POD);
+         if(op==NEWS)st_ach_record(as,ST_ACH_NEWS);
+         if(op==REPAY && before.debt && !g.debt)st_ach_record(as,ST_ACH_DEBT_FREE);
+         if(op==QUEST)st_ach_quest(as,st_campaign_event(&before));
+         if(op==JUMP)st_ach_record(as,ST_ACH_SINGULARITY);
+         if(op>=ACT && op<=JETTISON)st_ach_encounter(as,&before,&g,(uint8_t)r);
+         st_ach_observe(as,&g);
+        }
+#endif
         if(op==BUY){
             uint32_t n=g.cargo[a]-before.cargo[a],cost=n*before.buy_price[a];
             unsigned used=st_game_hold(&before)+before.leave_empty,cap=st_game_cargo_bays(&before);
@@ -1123,6 +1147,9 @@ static void play(void){
     if(!policy_rng)policy_rng=1;
     require(st_game_new_commander(&g,seed,(uint8_t)difficulty,initial[0],initial[1],initial[2],initial[3]),"new commander failed");
     require(g.credits==1000u,"not a genuine fresh career");
+#ifdef ST_ACHIEVEMENT_LAB
+    st_ach_begin(&achievement[policy]);
+#endif
     if(!st_save_load_scores_slots(&scores,bank))st_scores_clear(&scores);
     (void)st_save_load_progress_slots(&progress,bank);base_completed=progress.completed;base_moons=progress.moon_victories;
     memcpy(&twin,&g,sizeof(twin));twin_scores=scores;
@@ -1181,6 +1208,24 @@ static void play(void){
     array("operations",stats.ops,COMMANDS);array("refusals",stats.refused,COMMANDS);
     array("encounters",stats.kinds,KINDS);array("actions",stats.actions,ACTIONS);
     array("outcomes",stats.outcomes,OUTCOMES);array("offers",stats.offers,EVENTS);array("quests",stats.quests,EVENTS);
+#ifdef ST_ACHIEVEMENT_LAB
+    {unsigned i;
+     STAchievementStory story;
+     STAchievementState *as=&achievement[policy];
+     printf(",\"achievement_career\":[");
+     for(i=0;i<ST_ACH_MASK_BYTES;i++)printf("%s%u",i?",":"",(unsigned)as->career[i]);
+     printf("],\"achievement_profile\":[");
+     for(i=0;i<ST_ACH_MASK_BYTES;i++)printf("%s%u",i?",":"",(unsigned)as->profile[i]);
+     printf("],\"achievement_new\":[");
+     for(i=0;i<ST_ACH_MASK_BYTES;i++)printf("%s%u",i?",":"",(unsigned)as->new_this_career[i]);
+     printf("],\"achievement_story\":[");
+     st_ach_story(as,&g,&story);
+     for(i=0;i<ST_ACH_MASK_BYTES;i++)printf("%s%u",i?",":"",(unsigned)story.facts[i]);
+     printf("],\"achievement_story_new\":[");
+     for(i=0;i<ST_ACH_MASK_BYTES;i++)printf("%s%u",i?",":"",(unsigned)story.new_facts[i]);
+     putchar(']');
+    }
+#endif
     puts("}");fflush(stdout);
 }
 static uint32_t number(const char *s){
