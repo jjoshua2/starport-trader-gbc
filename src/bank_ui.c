@@ -28,12 +28,19 @@ uint8_t st_bank_edit_open(const STGame *g,STBankAmount *edit,uint8_t repay) ST_G
     edit->step=100UL;
     return edit->limit!=0UL;
 }
+static void bank_field(uint8_t row,const char *label,uint32_t value,uint8_t clear){
+    if(clear)fill_bkg_rect(0,row,20u,1u,0u);
+    gotoxy(0,row);printf("%s",label);amount(value);
+}
 void st_bank_edit_key(STBankAmount *edit,uint8_t key) ST_GAME_BANKED {
+    uint32_t previous_amount=edit->amount,previous_step=edit->step;
     if(key & J_SELECT)edit->amount=edit->amount==edit->limit?0UL:edit->limit;
     else if(key & J_LEFT){if(edit->step>1UL)edit->step/=10UL;}
     else if(key & J_RIGHT){if(edit->step<10000000UL)edit->step*=10UL;}
     else if(key & (J_UP|J_DOWN))
         edit->amount=st_ui_amount(edit->amount,edit->limit,edit->step,(uint8_t)((key & J_UP)!=0u));
+    if(edit->amount!=previous_amount)bank_field(10u,"Amount: ",edit->amount,1u);
+    if(edit->step!=previous_step)bank_field(12u,"Step: ",edit->step,1u);
 }
 uint8_t st_bank_edit_commit(STGame *g,const STBankAmount *edit) ST_GAME_BANKED {
     uint32_t changed=edit->repay?st_game_repay(g,edit->amount):st_game_borrow(g,edit->amount);
@@ -60,8 +67,8 @@ void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKE
     gotoxy(0,3);printf(edit->repay?"REPAY DEBT":"BORROW CREDITS");
     balances(g);
     gotoxy(0,8);printf("Maximum: ");amount(edit->limit);
-    gotoxy(0,10);printf("Amount: ");amount(edit->amount);
-    gotoxy(0,12);printf("Step: ");amount(edit->step);
+    bank_field(10u,"Amount: ",edit->amount,0u);
+    bank_field(12u,"Step: ",edit->step,0u);
     gotoxy(0,14);printf("UP/DN: +/- STEP");
     gotoxy(0,15);printf("L/R: STEP SIZE");
     gotoxy(0,16);printf("SEL: MAX / ZERO");

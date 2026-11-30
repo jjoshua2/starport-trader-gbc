@@ -97,6 +97,13 @@ def check(p, out):
     rows = screen_lines(p)
     assert rows[4][:12].strip() == "Cargo 70/70", rows
     assert rows[6][:12].strip() == "Hull 200/200", rows
+    start_ship=tilemap(p)
+    press(p,"down")
+    next_ship=tilemap(p)
+    press(p,"up")
+    assert tilemap(p)==start_ship
+    ship_frames=measure_move(p,"down",next_ship,4)
+    press(p,"up")
     press(p, "select")
     rows = screen_lines(p)
     assert rows[4] == "1 Morgan's laser", rows
@@ -148,7 +155,7 @@ def check(p, out):
     p.screen.image.save(out / "layout-long-headline.png")
     assert [bank(p, i) for i in range(4)] == before, "UI-only browsing changed SRAM"
     print(f"PASS: max-width fixture, 4 full slots, full cargo, gear, stats, long headline; "
-          f"slot cursor {slot_frames}f, equipment cursor {gear_frames}f", flush=True)
+          f"slot cursor {slot_frames}f, shipyard cursor {ship_frames}f, equipment cursor {gear_frames}f", flush=True)
 
 
 def check_market_restrictions(p):
@@ -197,6 +204,18 @@ def check_market_restrictions(p):
     print("PASS: market footer restrictions, reserve reset, no-op actions and full hold", flush=True)
 
 
+def check_impossible_width(p):
+    press(p, "down")
+    rows=screen_lines(p)
+    assert rows[6]=="Day 65535 IMPOSSIBLE" and rows[7]==NAME, rows
+    press(p,"b")
+    press(p,"a",settle=1200)
+    open_hub_option(p,"CAREER")
+    rows=screen_lines(p)
+    assert rows[5]=="Day 65535 IMPOSSIBLE" and rows[4]==NAME, rows
+    print("PASS: full-width Impossible difficulty and maximum day counter",flush=True)
+
+
 def main(rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -220,6 +239,15 @@ def main(rom, planner):
         p = boot(restricted)
         try:
             check_market_restrictions(p)
+        finally:
+            p.stop(save=False)
+        extreme = Path(temp) / "impossible-width.gbc"
+        shutil.copyfile(rom, extreme)
+        extreme.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()), "--ui-impossible-width"]))
+        p = boot(extreme)
+        try:
+            check_impossible_width(p)
         finally:
             p.stop(save=False)
 

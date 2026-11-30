@@ -48,7 +48,7 @@ static int moon_fixture(STGame *game){
 static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES]) {
     STGame game;
     STHighScores scores;
-    if (!st_game_new(&game, 83837UL, !strncmp(type,"--continuous-",13u)?4u:2u)) {
+    if (!st_game_new(&game, 83837UL, (!strncmp(type,"--continuous-",13u) || !strcmp(type,"--ui-impossible-width"))?4u:2u)) {
         fputs("Could not create fixture career\n", stderr);
         return 1;
     }
@@ -69,6 +69,11 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         }
         game.services.crew_roles = (uint8_t)(1u << ST_SKILL_PILOT);
         st_crew_refresh(&game);
+    } else if (!strcmp(type, "--ui-impossible-width")) {
+        STHighScore result={"ABCDEFGHIJKLMNOPQRST",ST_SCORE_RETIRED,4u,65535u,10000L};
+        game.days=65535u;
+        if(!st_career_copy_name(game.commander_name,result.name))return 1;
+        (void)st_scores_insert(&scores,&result);
     } else if (!strcmp(type, "--ui-layout-extremes")) {
         STHighScore result={"ABCDEFGHIJKLMNOPQRST",ST_SCORE_RETIRED,2u,65535u,99999999L};
         /* Synthetic, current-format layout fixture. Not a claim of a
