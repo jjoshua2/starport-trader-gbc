@@ -5,6 +5,19 @@
 static STGame game;
 int main(void){
     uint8_t i,old,neighbor=ST_SYSTEMS;
+    /* Compare every possible input byte, including defensive clamps. */
+    {
+        STSystem s={0};
+        unsigned n;
+        for(n=0;n<256u;n++){
+            unsigned x=ST_MAP_X0+n*ST_MAP_COLUMNS/ST_GALAXY_WIDTH;
+            unsigned y=ST_MAP_Y0+n*ST_MAP_ROWS/ST_GALAXY_HEIGHT;
+            s.x=s.y=(uint8_t)n;
+            if(x>=ST_MAP_X0+ST_MAP_COLUMNS)x=ST_MAP_X0+ST_MAP_COLUMNS-1u;
+            if(y>=ST_MAP_Y0+ST_MAP_ROWS)y=ST_MAP_Y0+ST_MAP_ROWS-1u;
+            assert(st_map_column(&s)==x && st_map_row(&s)==y);
+        }
+    }
     assert(st_game_new(&game,0xCAFE1234UL,2));
     for(i=0;i<ST_SYSTEMS;i++){
         const STSystem *s=&game.galaxy.systems[i];
@@ -15,6 +28,26 @@ int main(void){
         if(st_map_is_reachable(&game,i))neighbor=i;
     }
     assert(neighbor<ST_SYSTEMS);
+    /* Exhaustively compare reachability over the seeded galaxy at
+     * representative fuel capacities, including zero and max byte. */
+    {
+        static const uint8_t tanks[]={0u,1u,14u,18u,35u,100u,255u};
+        uint8_t source,dest,t;
+        uint8_t initial_current=game.current,initial_fuel=game.fuel;
+        for(source=0;source<ST_SYSTEMS;source++){
+            game.current=source;
+            for(t=0;t<sizeof(tanks);t++){
+                game.fuel=tanks[t];
+                for(dest=0;dest<ST_SYSTEMS;dest++){
+                    uint8_t expected=(uint8_t)(dest!=source &&
+                        (st_is_wormhole_route(&game.galaxy,source,dest) ||
+                         st_within_travel_range(&game.galaxy.systems[source],&game.galaxy.systems[dest],game.fuel)));
+                    assert(st_map_is_reachable(&game,dest)==expected);
+                }
+            }
+        }
+        game.current=initial_current;game.fuel=initial_fuel;
+    }
     assert(!st_map_is_reachable(&game,game.current));
     assert(!st_map_is_reachable(&game,ST_SYSTEMS));
     old=game.current;

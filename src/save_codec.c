@@ -25,8 +25,8 @@
 #define ST_SCORE_WORTH_OFFSET (ST_SCORE_DAYS_OFFSET+2u)
 /* CRC-16/CCITT: identical polynomial and byte ordering. For input index
  * i = old CRC high XOR next byte, the table encodes the zero-seed CRC
- * of i. Low bytes first, high bytes exactly 256 bytes later. This layout
- * needs no linker alignment and stays entirely in bank 7.
+ * of i. Low bytes first, high bytes exactly 256 bytes later. The preferred link layout
+ * is page-aligned in bank 7, with a safe generic fallback.
  * Generated as mix=i^(i>>4), word=(mix<<12)^(mix<<5)^mix.
  */
 static uint16_t crc_step(uint16_t crc,uint8_t byte){
@@ -35,40 +35,7 @@ static uint16_t crc_step(uint16_t crc,uint8_t byte){
     return (uint16_t)((crc<<8)^((uint16_t)mix<<12)^((uint16_t)mix<<5)^mix);
 }
 #ifdef __SDCC
-const uint8_t st_crc16_lookup[512]={
-    0x00u,0x21u,0x42u,0x63u,0x84u,0xa5u,0xc6u,0xe7u,0x08u,0x29u,0x4au,0x6bu,0x8cu,0xadu,0xceu,0xefu,
-    0x31u,0x10u,0x73u,0x52u,0xb5u,0x94u,0xf7u,0xd6u,0x39u,0x18u,0x7bu,0x5au,0xbdu,0x9cu,0xffu,0xdeu,
-    0x62u,0x43u,0x20u,0x01u,0xe6u,0xc7u,0xa4u,0x85u,0x6au,0x4bu,0x28u,0x09u,0xeeu,0xcfu,0xacu,0x8du,
-    0x53u,0x72u,0x11u,0x30u,0xd7u,0xf6u,0x95u,0xb4u,0x5bu,0x7au,0x19u,0x38u,0xdfu,0xfeu,0x9du,0xbcu,
-    0xc4u,0xe5u,0x86u,0xa7u,0x40u,0x61u,0x02u,0x23u,0xccu,0xedu,0x8eu,0xafu,0x48u,0x69u,0x0au,0x2bu,
-    0xf5u,0xd4u,0xb7u,0x96u,0x71u,0x50u,0x33u,0x12u,0xfdu,0xdcu,0xbfu,0x9eu,0x79u,0x58u,0x3bu,0x1au,
-    0xa6u,0x87u,0xe4u,0xc5u,0x22u,0x03u,0x60u,0x41u,0xaeu,0x8fu,0xecu,0xcdu,0x2au,0x0bu,0x68u,0x49u,
-    0x97u,0xb6u,0xd5u,0xf4u,0x13u,0x32u,0x51u,0x70u,0x9fu,0xbeu,0xddu,0xfcu,0x1bu,0x3au,0x59u,0x78u,
-    0x88u,0xa9u,0xcau,0xebu,0x0cu,0x2du,0x4eu,0x6fu,0x80u,0xa1u,0xc2u,0xe3u,0x04u,0x25u,0x46u,0x67u,
-    0xb9u,0x98u,0xfbu,0xdau,0x3du,0x1cu,0x7fu,0x5eu,0xb1u,0x90u,0xf3u,0xd2u,0x35u,0x14u,0x77u,0x56u,
-    0xeau,0xcbu,0xa8u,0x89u,0x6eu,0x4fu,0x2cu,0x0du,0xe2u,0xc3u,0xa0u,0x81u,0x66u,0x47u,0x24u,0x05u,
-    0xdbu,0xfau,0x99u,0xb8u,0x5fu,0x7eu,0x1du,0x3cu,0xd3u,0xf2u,0x91u,0xb0u,0x57u,0x76u,0x15u,0x34u,
-    0x4cu,0x6du,0x0eu,0x2fu,0xc8u,0xe9u,0x8au,0xabu,0x44u,0x65u,0x06u,0x27u,0xc0u,0xe1u,0x82u,0xa3u,
-    0x7du,0x5cu,0x3fu,0x1eu,0xf9u,0xd8u,0xbbu,0x9au,0x75u,0x54u,0x37u,0x16u,0xf1u,0xd0u,0xb3u,0x92u,
-    0x2eu,0x0fu,0x6cu,0x4du,0xaau,0x8bu,0xe8u,0xc9u,0x26u,0x07u,0x64u,0x45u,0xa2u,0x83u,0xe0u,0xc1u,
-    0x1fu,0x3eu,0x5du,0x7cu,0x9bu,0xbau,0xd9u,0xf8u,0x17u,0x36u,0x55u,0x74u,0x93u,0xb2u,0xd1u,0xf0u,
-    0x00u,0x10u,0x20u,0x30u,0x40u,0x50u,0x60u,0x70u,0x81u,0x91u,0xa1u,0xb1u,0xc1u,0xd1u,0xe1u,0xf1u,
-    0x12u,0x02u,0x32u,0x22u,0x52u,0x42u,0x72u,0x62u,0x93u,0x83u,0xb3u,0xa3u,0xd3u,0xc3u,0xf3u,0xe3u,
-    0x24u,0x34u,0x04u,0x14u,0x64u,0x74u,0x44u,0x54u,0xa5u,0xb5u,0x85u,0x95u,0xe5u,0xf5u,0xc5u,0xd5u,
-    0x36u,0x26u,0x16u,0x06u,0x76u,0x66u,0x56u,0x46u,0xb7u,0xa7u,0x97u,0x87u,0xf7u,0xe7u,0xd7u,0xc7u,
-    0x48u,0x58u,0x68u,0x78u,0x08u,0x18u,0x28u,0x38u,0xc9u,0xd9u,0xe9u,0xf9u,0x89u,0x99u,0xa9u,0xb9u,
-    0x5au,0x4au,0x7au,0x6au,0x1au,0x0au,0x3au,0x2au,0xdbu,0xcbu,0xfbu,0xebu,0x9bu,0x8bu,0xbbu,0xabu,
-    0x6cu,0x7cu,0x4cu,0x5cu,0x2cu,0x3cu,0x0cu,0x1cu,0xedu,0xfdu,0xcdu,0xddu,0xadu,0xbdu,0x8du,0x9du,
-    0x7eu,0x6eu,0x5eu,0x4eu,0x3eu,0x2eu,0x1eu,0x0eu,0xffu,0xefu,0xdfu,0xcfu,0xbfu,0xafu,0x9fu,0x8fu,
-    0x91u,0x81u,0xb1u,0xa1u,0xd1u,0xc1u,0xf1u,0xe1u,0x10u,0x00u,0x30u,0x20u,0x50u,0x40u,0x70u,0x60u,
-    0x83u,0x93u,0xa3u,0xb3u,0xc3u,0xd3u,0xe3u,0xf3u,0x02u,0x12u,0x22u,0x32u,0x42u,0x52u,0x62u,0x72u,
-    0xb5u,0xa5u,0x95u,0x85u,0xf5u,0xe5u,0xd5u,0xc5u,0x34u,0x24u,0x14u,0x04u,0x74u,0x64u,0x54u,0x44u,
-    0xa7u,0xb7u,0x87u,0x97u,0xe7u,0xf7u,0xc7u,0xd7u,0x26u,0x36u,0x06u,0x16u,0x66u,0x76u,0x46u,0x56u,
-    0xd9u,0xc9u,0xf9u,0xe9u,0x99u,0x89u,0xb9u,0xa9u,0x58u,0x48u,0x78u,0x68u,0x18u,0x08u,0x38u,0x28u,
-    0xcbu,0xdbu,0xebu,0xfbu,0x8bu,0x9bu,0xabu,0xbbu,0x4au,0x5au,0x6au,0x7au,0x0au,0x1au,0x2au,0x3au,
-    0xfdu,0xedu,0xddu,0xcdu,0xbdu,0xadu,0x9du,0x8du,0x7cu,0x6cu,0x5cu,0x4cu,0x3cu,0x2cu,0x1cu,0x0cu,
-    0xefu,0xffu,0xcfu,0xdfu,0xafu,0xbfu,0x8fu,0x9fu,0x6eu,0x7eu,0x4eu,0x5eu,0x2eu,0x3eu,0x0eu,0x1eu,
-};
+extern const uint8_t st_crc16_lookup[512];
 /* 16-byte groups amortize loop-counter loads. HL is input, BC is CRC,
  * DE is the table pointer. All accesses remain volatile reads. Oldcall
  * ABI passes stack arguments at +2 and returns the 16-bit CRC in DE.
@@ -96,6 +63,195 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         push bc
         ld b,d
         ld c,e
+        ld de,#_st_crc16_lookup
+        ld a,e
+        or a
+        jp nz,010$
+        ; Fast path: D stays on the low-byte page between lookups.
+        ; Alternate CRC register roles; after every even byte B is high.
+030$:
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        dec d
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        dec d
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        dec d
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        dec d
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        dec d
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        dec d
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        dec d
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        dec d
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        ld c,a
+        inc d
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ; Decrement the group counter on stack, preserving input and CRC.
+        push hl
+        ldhl sp,#2
+        ld a,(hl)
+        sub #1
+        ld (hl+),a
+        ld a,(hl)
+        sbc #0
+        ld (hl),a
+        or a
+        jr nz,040$
+        dec hl
+        or (hl)
+040$:
+        pop hl
+        jp nz,030$
+        pop de
+        ld d,b
+        ld e,c
+        ret
+
+        ; Portable fallback if a future linker changes table alignment.
 010$:
         ld a,(hl+)
         xor b
@@ -110,10 +266,9 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         inc d
         ld a,(de)
         xor c
-        ld c,b
-        ld b,a
+        ld c,a
         ld a,(hl+)
-        xor b
+        xor c
         ld de,#_st_crc16_lookup
         add a,e
         ld e,a
@@ -121,11 +276,10 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         inc d
 102$:
         ld a,(de)
-        ld b,a
+        ld c,a
         inc d
         ld a,(de)
-        xor c
-        ld c,b
+        xor b
         ld b,a
         ld a,(hl+)
         xor b
@@ -140,10 +294,9 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         inc d
         ld a,(de)
         xor c
-        ld c,b
-        ld b,a
+        ld c,a
         ld a,(hl+)
-        xor b
+        xor c
         ld de,#_st_crc16_lookup
         add a,e
         ld e,a
@@ -151,11 +304,10 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         inc d
 104$:
         ld a,(de)
-        ld b,a
+        ld c,a
         inc d
         ld a,(de)
-        xor c
-        ld c,b
+        xor b
         ld b,a
         ld a,(hl+)
         xor b
@@ -170,10 +322,9 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         inc d
         ld a,(de)
         xor c
-        ld c,b
-        ld b,a
+        ld c,a
         ld a,(hl+)
-        xor b
+        xor c
         ld de,#_st_crc16_lookup
         add a,e
         ld e,a
@@ -181,11 +332,10 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         inc d
 106$:
         ld a,(de)
-        ld b,a
+        ld c,a
         inc d
         ld a,(de)
-        xor c
-        ld c,b
+        xor b
         ld b,a
         ld a,(hl+)
         xor b
@@ -200,10 +350,9 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         inc d
         ld a,(de)
         xor c
-        ld c,b
-        ld b,a
+        ld c,a
         ld a,(hl+)
-        xor b
+        xor c
         ld de,#_st_crc16_lookup
         add a,e
         ld e,a
@@ -211,11 +360,10 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         inc d
 108$:
         ld a,(de)
-        ld b,a
+        ld c,a
         inc d
         ld a,(de)
-        xor c
-        ld c,b
+        xor b
         ld b,a
         ld a,(hl+)
         xor b
@@ -230,10 +378,9 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         inc d
         ld a,(de)
         xor c
-        ld c,b
-        ld b,a
+        ld c,a
         ld a,(hl+)
-        xor b
+        xor c
         ld de,#_st_crc16_lookup
         add a,e
         ld e,a
@@ -241,11 +388,10 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         inc d
 110$:
         ld a,(de)
-        ld b,a
+        ld c,a
         inc d
         ld a,(de)
-        xor c
-        ld c,b
+        xor b
         ld b,a
         ld a,(hl+)
         xor b
@@ -260,10 +406,9 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         inc d
         ld a,(de)
         xor c
-        ld c,b
-        ld b,a
+        ld c,a
         ld a,(hl+)
-        xor b
+        xor c
         ld de,#_st_crc16_lookup
         add a,e
         ld e,a
@@ -271,11 +416,10 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         inc d
 112$:
         ld a,(de)
-        ld b,a
+        ld c,a
         inc d
         ld a,(de)
-        xor c
-        ld c,b
+        xor b
         ld b,a
         ld a,(hl+)
         xor b
@@ -290,10 +434,9 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         inc d
         ld a,(de)
         xor c
-        ld c,b
-        ld b,a
+        ld c,a
         ld a,(hl+)
-        xor b
+        xor c
         ld de,#_st_crc16_lookup
         add a,e
         ld e,a
@@ -301,11 +444,10 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         inc d
 114$:
         ld a,(de)
-        ld b,a
+        ld c,a
         inc d
         ld a,(de)
-        xor c
-        ld c,b
+        xor b
         ld b,a
         ld a,(hl+)
         xor b
@@ -320,10 +462,9 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         inc d
         ld a,(de)
         xor c
-        ld c,b
-        ld b,a
+        ld c,a
         ld a,(hl+)
-        xor b
+        xor c
         ld de,#_st_crc16_lookup
         add a,e
         ld e,a
@@ -331,13 +472,12 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         inc d
 116$:
         ld a,(de)
-        ld b,a
+        ld c,a
         inc d
         ld a,(de)
-        xor c
-        ld c,b
+        xor b
         ld b,a
-        ; Update the 16-bit group counter on stack, preserving input and CRC.
+        ; Decrement the group counter on stack, preserving input and CRC.
         push hl
         ldhl sp,#2
         ld a,(hl)
@@ -369,8 +509,8 @@ static uint16_t crc_block(const volatile uint8_t *src,uint16_t length,uint16_t c
     while(length--)crc=crc_step(crc,*src++);
     return crc;
 }
-/* Byte-by-byte volatile copy, using pointer registers instead of array
- * indices. Same write order as C; never copies the commit marker. */
+/* Volatile copies in eight-byte groups. Preserve write order and the
+ * final commit marker protocol. Same oldcall stack ABI as the CRC loop. */
 static void copy_bytes(volatile uint8_t *dst,const volatile uint8_t *src,uint16_t length) __sdcccall(0) __naked {
     __asm
         ldhl sp,#2
@@ -387,21 +527,62 @@ static void copy_bytes(volatile uint8_t *dst,const volatile uint8_t *src,uint16_
         inc hl
         ld b,(hl)
         pop hl
+        ; First copy length modulo 8.
+        ld a,c
+        and #7
+        jr z,003$
+002$:
+        push af
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        pop af
+        dec a
+        jr nz,002$
+003$:
+        ; Divide 16-bit length by 8, then count groups in pages.
+        srl b
+        rr c
+        srl b
+        rr c
+        srl b
+        rr c
         ld a,b
         or c
         ret z
         ld a,c
         or a
-        jr z,002$
+        jr z,004$
         inc b
-002$:
+004$:
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
         ld a,(hl+)
         ld (de),a
         inc de
         dec c
-        jr nz,002$
+        jr nz,004$
         dec b
-        jr nz,002$
+        jr nz,004$
         ret
     __endasm;
 }
