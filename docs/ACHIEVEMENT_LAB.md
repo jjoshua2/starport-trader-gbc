@@ -3,7 +3,7 @@
 Host-only experiment. No changes to v1 gameplay, save bytes, SRAM ownership,
 career IDs, ROM menus or NG+ unlock rules. The 64 proposed IDs in
 tests/achievement_catalog.def are stable within this experiment, not a
-released compatibility contract. 59 have prototype criteria; 5
+released compatibility contract. 57 have prototype criteria; 7
 are pending and cannot be awarded. Titles fit 20 columns. Hidden titles
 and descriptions are revealed only after earning the achievement.
 
@@ -45,10 +45,10 @@ stories. Preserve the four player banks and both save copies. #168 measured
 ## Private CRC persistence experiment
 
 A second host executable uses an explicitly non-cartridge format marker
-0xA317 and appends 269 bytes to each CRC-covered record: 109 bytes of
+0xA417 and appends 274 bytes to each CRC-covered record: 114 bytes of
 explicit little-endian achievement state (three 16-byte masks, signed
 64-bit port margin, two purchased-model masks, pirate count, pending
-wormhole flag, 16-byte acknowledged mask and 27-byte assignment snapshot and 3-byte mode metadata), plus 160 bytes for five pairs of story/new-story masks.
+wormhole flag, 16-byte acknowledged mask and 27-byte assignment snapshot and 3-byte mode metadata, one discovery mask and four highest-difficulty bytes), plus 160 bytes for five pairs of story/new-story masks.
 The archive uses the existing corresponding captain names and rotates
 with the existing five-entry legacy history. There is no new captain ID.
 The real schema-17 cartridge and default host codec retain their existing
@@ -65,7 +65,7 @@ One thousand full careers must produce identical in-memory versus
 persisted achievement telemetry, plus 100 careers with repeated
 checkpoints and simulated interrupted writes. These runs use the same
 rules and seed pairs, not extra independent samples. The proposed
-269-byte addition fits the measured 1,137-byte per-copy headroom, but
+274-byte addition fits the measured 1,137-byte per-copy headroom, but
 actual SDCC encoding, migration and UI remain future work.
 
 New criteria: Fleet Collector (all ten actual ship purchases across the
@@ -117,3 +117,35 @@ All-Rounder, not a single captain's accomplishment. Legacy diagnostic
 profiles do not award modifier or classic mastery. Final tuning and live
 NG+ access/migration still require the accepted v1 baseline and human
 playtesting. No automatic rewards for achievements.
+
+## Revised scenario progression (supersedes the six-knob product proposal)
+
+Use `st_ach_prepare_career` to stage new career setup without changing the
+old profile. Commit its returned snapshot in the same CRC transaction as
+the actual newly created game; discarding the candidate cancels discovery.
+With no completed moon victories, all ordinary difficulties except Impossible
+are selectable in the proposed **post-v1** menu. One completed moon victory
+unlocks Hard+, original Impossible, and a 21-point maximum budget. Two moon
+victories unlock the ultimate preset at a 22-point maximum; voluntary lower
+allocations remain legal. Max budget is 25, and defeat/retirement does not add
+points. The original v1 cartridge continues to expose all five difficulties.
+
+Hard+ previews one undiscovered core scenario selected independently of game
+RNG. A committed start discovers it even if the career later loses or is
+abandoned. No repeats until exhausted; after all three, the offer function
+returns none and the player may pick an unlocked scenario at any original
+difficulty. The optional Wormhole Network is unlocked by the actual Through
+the Gate achievement, once NG+ is available. It is not in the Hard+ random pool.
+Four per-scenario highest clear fields distinguish discovery from victory;
+0 means never won and 1..5 means the highest original difficulty plus one.
+All-Rounder requires the three core clears, not the bonus or combinations.
+Impossible+ is its own victory badge and does not implicitly award scenario
+or classic difficulty clears. Earlier diagnostic flags are not awards.
+
+The strict staging API and private CRC tests demonstrate the access rules;
+calibration runners deliberately bypass gates and draw random Hard+ scenarios
+independently for matched-seed experiments. They do not simulate the unlock
+progression or a live cartridge menu. The production adapter must read the
+actual committed moon count, verify the staged game allocation and scenario,
+and commit both together. Resume must restore rules from the saved metadata
+rather than rerolling. No released save migration is implemented yet.

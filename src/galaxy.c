@@ -8,6 +8,9 @@
  * generation attempt cap for robustness, and quest placements not yet ported.
  */
 #include "galaxy.h"
+#ifdef ST_CHALLENGE_LAB
+#include "challenge_lab.h"
+#endif
 #include <string.h>
 #ifndef __SDCC
 #include <assert.h>
@@ -457,8 +460,12 @@ uint8_t st_is_wormhole_route(const STGalaxy *g, uint8_t from, uint8_t to) ST_GAL
     uint8_t i;
     if(from>=ST_SYSTEMS || to>=ST_SYSTEMS) return 0;
     for(i=0;i<ST_WORMHOLES;i++){
-        if(g->wormholes[i]==from)
+        if(g->wormholes[i]==from){
+#ifdef ST_CHALLENGE_LAB
+            if(st_lab_reverse_wormholes() && g->wormholes[(uint8_t)((i+ST_WORMHOLES-1u)%ST_WORMHOLES)]==to)return 1u;
+#endif
             return g->wormholes[(uint8_t)((i+1u)%ST_WORMHOLES)]==to;
+        }
     }
     return 0;
 }
@@ -489,7 +496,16 @@ static uint8_t reachable_count_limit(const STGalaxy *g,uint8_t index,uint8_t tan
     return count;
 }
 uint8_t st_reachable_count(const STGalaxy *g,uint8_t index,uint8_t tank){
-    return reachable_count_limit(g,index,tank,ST_SYSTEMS);
+    uint8_t count=reachable_count_limit(g,index,tank,ST_SYSTEMS);
+#ifdef ST_CHALLENGE_LAB
+    uint8_t i;
+    if(index<ST_SYSTEMS && st_lab_reverse_wormholes())for(i=0u;i<ST_WORMHOLES;i++)if(g->wormholes[i]==index){
+        uint8_t prev=g->wormholes[(uint8_t)((i+ST_WORMHOLES-1u)%ST_WORMHOLES)];
+        if(tank!=UINT8_MAX && !st_within_travel_range(&g->systems[index],&g->systems[prev],tank))++count;
+        break;
+    }
+#endif
+    return count;
 }
 /* For integer dx, these are the maximum dy satisfying the original
  * squared-distance comparisons. Far-away worlds cost only an X check.

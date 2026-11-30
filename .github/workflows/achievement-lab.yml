@@ -62,7 +62,9 @@ jobs:
       matrix:
         include:
           - {name: merchant20, policy: merchant, skills: '10,1,5,4', budget: 20}
+          - {name: merchant22, policy: merchant, skills: '10,1,7,4', budget: 22}
           - {name: merchant25, policy: merchant, skills: '10,1,10,4', budget: 25}
+          - {name: navy20, policy: navy, skills: '7,7,2,4', budget: 20}
           - {name: navy25, policy: navy, skills: '9,8,3,5', budget: 25}
           - {name: explorer25, policy: explorer, skills: '9,5,5,6', budget: 25}
     steps:
@@ -73,13 +75,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/modifiers
-          args=(--competitive --policy ${{ matrix.policy }} --skills "${{ matrix.skills }}" --skill-budget ${{ matrix.budget }} --seed 98000 --seeds 100 --max-voyages 1000 --max-days 1500 --max-commands 100000 --save-every 0 --corrupt-every 0)
+          args=(--competitive --policy ${{ matrix.policy }} --skills "${{ matrix.skills }}" --skill-budget ${{ matrix.budget }} --seed 99000 --seeds 200 --max-voyages 1000 --max-days 1500 --max-commands 100000 --save-every 0 --corrupt-every 0)
           build/test_playthrough-challenge-achievements "${args[@]}" --difficulty 3 > build/modifiers/hard.jsonl
           build/test_playthrough-challenge-achievements "${args[@]}" --difficulty 4 > build/modifiers/impossible.jsonl
-          for mode in warzone trade-war police-state hostile-frontier scarce-resources high-stakes hard-plus impossible-plus-mix; do
+          for mode in warzone trade-embargo police-state wormhole-network hard-plus impossible-plus-v2 impossible-plus-v3; do
             build/test_playthrough-challenge-achievements "${args[@]}" --challenge "$mode" > "build/modifiers/$mode.jsonl"
           done
-          build/test_playthrough-challenge-achievements "${args[@]}" --modifiers 3 > build/modifiers/custom.jsonl
+          build/test_playthrough-challenge-achievements "${args[@]}" --challenge warzone --difficulty 1 > build/modifiers/warzone-easy.jsonl
           python3 scripts/summarize_modifier_achievements.py build/modifiers/*.jsonl | tee build/modifiers/summary.txt
       - uses: actions/upload-artifact@v4
         if: always()

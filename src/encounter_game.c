@@ -410,7 +410,12 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
 #else
                                   p->pirates,
 #endif
-                                  p->police,p->traders,g->police_score);
+ #ifdef ST_CHALLENGE_LAB
+                                  st_lab_police(p->police),
+ #else
+                                  p->police,
+ #endif
+                                  p->traders,g->police_score);
             if(kind==ST_ENC_NONE && g->wild.status==1u && g->current==ST_EVENT_KRAVAT &&
                st_random(&g->galaxy,100u)<(g->difficulty<=1u ? 25u : (g->difficulty==2u ? 33u : 50u)))
                 kind=ST_ENC_POLICE;

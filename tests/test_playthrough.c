@@ -797,8 +797,13 @@ static int32_t forecast_bid(unsigned world,unsigned good){
  * These are opportunity-cost weights, not an exact actuarial prediction. */
 static uint32_t route_exposure(unsigned world){
     const STPolitics *p=&st_politics[g.galaxy.systems[world].market.politics];
-    uint32_t danger=p->pirates;
-    if(g.police_score<-5)danger+=p->police*(g.police_score<-70?3u:(g.police_score<-30?2u:1u));
+    uint32_t danger=p->pirates,police=p->police;
+#ifdef ST_CHALLENGE_LAB
+    if(st_lab_scenario() || st_lab_mode()==ST_LAB_IMPOSSIBLE_PLUS){
+        danger=st_lab_pirates(p->pirates);police=st_lab_police(p->police);
+    }
+#endif
+    if(g.police_score<-5)danger+=police*(g.police_score<-70?3u:(g.police_score<-30?2u:1u));
     return danger;
 }
 static uint32_t route_danger(unsigned world){
@@ -858,6 +863,9 @@ static uint32_t future_margin(unsigned from,uint32_t available){
     for(i=0;i<ST_GOODS;i++){
         ask[i]=st_standard_price((uint8_t)i,w);
         if(w.tech<st_goods[i].tech_production || (controlled(i) && policy!=PIRATE))ask[i]=0;
+#ifdef ST_CHALLENGE_LAB
+        if(!st_lab_export_allowed(g.galaxy.systems[from].x,(uint8_t)i))ask[i]=0;
+#endif
         if(ask[i]>0)ask[i]=ask[i]*(113-g.trader_skill)/100+1;
     }
     for(to=0;to<ST_SYSTEMS;to++)if(can_warp(from,to,st_game_fuel_tanks(&g))){
@@ -1181,7 +1189,7 @@ static void play(void){
  #endif
     st_ach_begin(&achievement[policy]);
  #ifdef ST_CHALLENGE_LAB
-    require(st_ach_mode(&achievement[policy],st_lab_mode(),st_lab_mask(),(uint8_t)difficulty),"bad achievement challenge metadata");
+    require(st_ach_mode(&achievement[policy],st_lab_mode(),st_lab_scenario(),(uint8_t)difficulty),"bad achievement challenge metadata");
  #endif
 #endif
     if(!st_save_load_scores_slots(&scores,bank))st_scores_clear(&scores);
@@ -1234,7 +1242,7 @@ static void play(void){
     printf(",\"challenge_profile\":\"%s\",\"skill_budget\":%u,\"flea_start_applied\":%u",
         challenge_name(),initial_budget(),stats.flea_start_applied);
 #ifdef ST_CHALLENGE_LAB
-    if(st_lab_mode()!=ST_LAB_CLASSIC)printf(",\"challenge_mask\":%u,\"challenge_mode\":%u",st_lab_mask(),st_lab_mode());
+    if(st_lab_mode()!=ST_LAB_CLASSIC)printf(",\"challenge_mask\":%u,\"challenge_mode\":%u",st_lab_mode()==ST_LAB_DIAGNOSTIC?st_lab_mask():st_lab_scenario(),st_lab_mode());
 #endif
     printf(",\"hull\":%u,\"fuel\":%u,\"surrenders\":%u,\"ransoms\":%u,\"rescues\":%u",
         g.hull,g.fuel,stats.outcomes[ST_ENC_OUTCOME_SURRENDERED],
@@ -1336,6 +1344,9 @@ int main(int argc,char **argv){
 #ifdef ST_CHALLENGE_LAB
     if(modifier_mask){
         if(strcmp(st_lab_requested_name(),"classic") || !st_lab_custom((uint8_t)(cfg.difficulty==ST_DIFFICULTIES?3u:cfg.difficulty),(uint8_t)modifier_mask))return 2;
+    }
+    if(st_lab_mode()==ST_LAB_CUSTOM && st_lab_scenario() && cfg.difficulty<ST_DIFFICULTIES){
+        if(!st_lab_scenario_select((uint8_t)cfg.difficulty,st_lab_scenario(),ST_LAB_CUSTOM))return 2;
     }
     if(st_lab_profile->base_difficulty!=ST_LAB_ANY_DIFFICULTY){
         if(cfg.difficulty==ST_DIFFICULTIES)cfg.difficulty=st_lab_profile->base_difficulty;

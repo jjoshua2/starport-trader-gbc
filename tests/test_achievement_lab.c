@@ -92,31 +92,56 @@ int main(void){
     before=g;st_ach_observe(s,&g);assert(!memcmp(&g,&before,sizeof(g)));
     for(i=1;i<4;i++)assert(!st_ach_has(players[i].profile,ST_ACH_FIRST_MOON));
     s=&players[1];
-    for(i=0u;i<6u;i++){
-        st_ach_begin(s);
-        assert(st_ach_mode(s,2u,(uint8_t)(1u<<i),3u));
-        assert(!st_ach_mode(s,2u,1u,3u)); /* immutable in this career */
+    for(i=0u;i<3u;i++){
+        STAchievementState candidate;
+        uint8_t offer=st_ach_discovery_offer(s,1u,93005u);
+        assert(offer && !(s->discovered_core&offer));
+        assert(!st_ach_discovery_offer(s,0u,93005u));
+        assert(!st_ach_prepare_career(s,&candidate,0u,2u,offer,3u,20u,93005u));
+        assert(st_ach_prepare_career(s,&candidate,1u,2u,offer,3u,21u,93005u));
+        assert(!(s->discovered_core&offer)); /* cancel leaves original intact */
+        *s=candidate; /* simulate committing the fresh career */
+        assert(s->discovered_core&offer);
+        assert(st_ach_available_scenarios(s,1u)&offer);
+        assert(!st_ach_has(s->profile,ST_ACH_HARD_PLUS));
         assert(st_game_new(&g,93005u,3u));
+        g.game_over=ST_CAREER_DEFEAT;st_ach_observe(s,&g);
+        assert(!st_ach_has(s->profile,ST_ACH_HARD_PLUS));
+    }
+    assert(s->discovered_core==7u && !st_ach_discovery_offer(s,1u,93005u));
+    for(i=0u;i<3u;i++){
+        STAchievementState candidate;
+        assert(st_ach_prepare_career(s,&candidate,1u,1u,(uint8_t)(1u<<i),1u,21u,0u));
+        *s=candidate;
+        assert(st_game_new(&g,93005u,1u));
         g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
-        st_ach_observe(s,&g);assert(!st_ach_has(s->career,ST_ACH_HARD_PLUS));
         st_scores_clear(&scores);assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
-        st_ach_observe(s,&g);assert(st_ach_has(s->career,ST_ACH_HARD_PLUS));
-        assert(st_ach_has(s->career,ST_ACH_WARZONE+i));
-        assert(!st_ach_has(s->career,ST_ACH_MOON_HARD));
-        assert(st_ach_has(s->profile,ST_ACH_ALL_MODIFIERS)==(i==5u));
-        assert(!st_ach_has(s->career,ST_ACH_ALL_MODIFIERS));
+        st_ach_observe(s,&g);assert(st_ach_has(s->career,ST_ACH_WARZONE+i));
+        assert(s->scenario_best[i]==2u && !st_ach_has(s->career,ST_ACH_MOON_EASY));
+        assert(st_ach_has(s->profile,ST_ACH_ALL_MODIFIERS)==(i==2u));
         assert(st_ach_state_valid(s));
     }
-    st_ach_begin(s);
-    assert(!st_ach_mode(s,2u,3u,3u));
-    assert(!st_ach_mode(s,3u,1u,3u));
-    assert(st_ach_mode(s,3u,35u,4u));
+    {STAchievementState candidate;
+     assert(!st_ach_prepare_career(s,&candidate,0u,0u,0u,4u,20u,0u));
+     assert(st_ach_prepare_career(s,&candidate,1u,0u,0u,4u,20u,0u));
+     assert(!st_ach_prepare_career(s,&candidate,1u,3u,0u,4u,21u,0u));
+     assert(st_ach_prepare_career(s,&candidate,2u,3u,0u,4u,22u,0u));
+     assert(!st_ach_prepare_career(s,&candidate,2u,3u,0u,4u,25u,0u));
+     assert(st_ach_prepare_career(s,&candidate,5u,3u,0u,4u,25u,0u));
+     assert(!st_ach_prepare_career(s,&candidate,1u,1u,8u,0u,21u,0u));
+     st_ach_record(s,ST_ACH_WORMHOLE);
+     assert(!st_ach_available_scenarios(s,0u));
+     assert(st_ach_prepare_career(s,&candidate,1u,1u,8u,0u,21u,0u));
+     assert(!st_ach_prepare_career(s,&candidate,1u,2u,8u,3u,21u,0u));
+     assert(st_ach_prepare_career(s,&candidate,2u,3u,0u,4u,22u,0u));
+     *s=candidate;
+    }
     assert(st_game_new(&g,93006u,4u));
     g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
     st_scores_clear(&scores);assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
     st_ach_observe(s,&g);assert(st_ach_has(s->career,ST_ACH_IMPOSSIBLE_PLUS));
     assert(!st_ach_has(s->career,ST_ACH_MOON_IMPOSSIBLE));
-    assert(st_ach_has(s->career,ST_ACH_TRADE_WAR) && st_ach_has(s->career,ST_ACH_HIGH_STAKES));
+    assert(!st_ach_has(s->career,ST_ACH_TRADE_EMBARGO));
     assert(st_ach_state_valid(s));
     printf("PASS: %u achievement definitions, %u implemented in host lab; profile isolation, named story facts and victory gates\n",ST_ACH_COUNT,active);
     return 0;

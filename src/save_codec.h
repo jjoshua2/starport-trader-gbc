@@ -17,7 +17,7 @@
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
 /* Private native format; intentionally incompatible with cartridge saves. */
 #include "../tests/achievement_lab.h"
-#define ST_SAVE_VERSION 0xa317u
+#define ST_SAVE_VERSION 0xa417u
 #define ST_SAVE_ACH_BYTES (ST_ACH_STATE_BYTES+ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES)
 #else
 #define ST_SAVE_VERSION 17u /* Independent per-career combat options. */

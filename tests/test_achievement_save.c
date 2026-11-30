@@ -82,6 +82,25 @@ int main(void){
     assert(st_save_load_achievement_story(&story,ram[0],4u) && !strcmp(story.name,"CAPTAIN 3"));
     assert(!st_save_load_achievement_story(&story,ram[0],5u));
     for(i=1u;i<ST_SAVE_RAM_BANKS;i++)assert(!st_save_load_achievements(&decoded,ram[i]));
+    /* A committed Hard+ setup discovers a scenario even before winning.
+     * An interrupted new-game commit restores the undiscovered profile. */
+    {STAchievementState candidate;
+     uint8_t offered=st_ach_discovery_offer(&state,progress.moon_victories,123u);
+     assert(offered);
+     assert(st_ach_prepare_career(&state,&candidate,progress.moon_victories,2u,offered,3u,21u,123u));
+     memcpy(backup,ram[0],sizeof(backup));prior=state;
+     assert(st_game_new(&g,93001u,3u));
+     assert(st_career_copy_name(g.commander_name,"HARD PLUS TEST"));
+     st_save_store_achievement_slots(ram[0],&g,&scores,&candidate);
+     n=latest();assert(st_save_load_achievements(&decoded,ram[0]) && (decoded.discovered_core&offered));
+     ram[0][n*ST_SAVE_SLOT_BYTES+3u]=0u;
+     assert(st_save_load_achievements(&decoded,ram[0]) && st_ach_equal(&decoded,&prior));
+     memcpy(ram[0],backup,sizeof(backup));
+     st_save_store_achievement_slots(ram[0],&g,&scores,&candidate);
+     assert(st_save_load_slots(&loaded,ram[0]) && st_save_load_achievements(&decoded,ram[0]));
+     assert(decoded.mode==2u && decoded.modifier_mask==offered && decoded.discovered_core==offered);
+     assert(!st_ach_has(decoded.profile,ST_ACH_HARD_PLUS));
+    }
     /* Actual independent saves in other banks must not disturb player one. */
     memcpy(backup,ram[0],sizeof(backup));
     for(i=1u;i<ST_SAVE_RAM_BANKS;i++){
@@ -91,7 +110,7 @@ int main(void){
         assert(st_save_load_achievements(&prior,ram[i]) && st_ach_equal(&prior,&decoded));
         assert(!memcmp(backup,ram[0],sizeof(backup)));
     }
-    assert(ST_SAVE_ACH_BYTES==269u && ST_SAVE_SLOT_BYTES*2u<=ST_SAVE_RAM_BANK_BYTES-2u);
+    assert(ST_SAVE_ACH_BYTES==274u && ST_SAVE_SLOT_BYTES*2u<=ST_SAVE_RAM_BANK_BYTES-2u);
     printf("PASS: %u-byte CRC achievement extension; signed counters, four profiles, torn writes and five named archive snapshots\n",(unsigned)ST_SAVE_ACH_BYTES);
     return 0;
 }

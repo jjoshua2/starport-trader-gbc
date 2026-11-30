@@ -45,6 +45,10 @@ unsigned st_ach_progress(const STAchievementState *s,const STGame *g,unsigned id
         *goal=ST_DIFFICULTIES;
         for(i=0u;i<ST_DIFFICULTIES;i++)n+=st_ach_has(s->profile,ST_ACH_MOON_BEGINNER+i);
         break;
+    case ST_ACH_ALL_MODIFIERS:
+        *goal=3u;
+        for(i=0u;i<3u;i++)n+=s->scenario_best[i]!=0u;
+        break;
     case ST_ACH_MERCHANT:*goal=10000u;n=s->net_port_margin<=0?0u:s->net_port_margin>=10000?10000u:(unsigned)s->net_port_margin;break;
     default:n=st_ach_has(s->profile,id);break;
     }
