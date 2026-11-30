@@ -68,6 +68,15 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         }
         game.services.crew_roles = (uint8_t)(1u << ST_SKILL_PILOT);
         st_crew_refresh(&game);
+    } else if (!strcmp(type, "--equipment-overview")) {
+        /* UI fixture: a legal hull with special gear and partially depleted shields. */
+        game.credits=500000UL;
+        game.galaxy.systems[game.current].market.tech=7u;
+        if(st_game_purchase_ship(&game,7u)!=ST_TRADE_OK)return 1;
+        game.weapon[0]=3;game.weapon[1]=2;
+        game.shield[0]=2;game.shield[1]=1;
+        game.shield_strength[0]=275u;game.shield_strength[1]=100u;
+        game.gadget[0]=0;game.gadget[1]=1;game.gadget[2]=5;
     } else if (!strcmp(type, "--named-crew")) {
         game.current=game.mercenaries.home[0];
         game.credits=200000UL;
@@ -153,6 +162,25 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(st_game_new(&game,seed,1u) && st_campaign_event(&game)==ST_EVENT_LOTTERY)break;
         }
         if(seed>128u){fputs("Could not generate lottery fixture\n", stderr);return 1;}
+    } else if (!strcmp(type, "--campaign-quest-overflow")) {
+        /* Synthetic current-schema fixture with simultaneous active quests
+         * and pending rewards; use the production save encoder and loader. */
+        game.credits=600000UL;
+        game.galaxy.systems[game.current].market.tech=7u;
+        st_game_quotes(&game);
+        if(st_game_purchase_ship(&game,8u)!=ST_TRADE_OK)return 1;
+        game.campaign.moon_bought=1u;
+        game.campaign.medicine=1u;game.campaign.locations[13]=ST_EVENT_NO_LOCATION;
+        game.campaign_extra.jarek=1u;game.campaign_extra.jarek_location=ST_EVENT_NO_LOCATION;
+        game.campaign_extra.invasion=ST_INVASION_REWARD;
+        game.campaign_extra.invasion_location=ST_EVENT_NO_LOCATION;
+        game.cargo_quests.reactor=ST_REACTOR_REWARD;
+        game.cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
+        st_tribbles_set(&game,100000UL);
+        game.monster_status=2u;game.monster_offer=ST_EVENT_NO_LOCATION;
+        st_boss_set_monster_hull(&game,0u);
+        game.dragonfly_status=5u;game.dragonfly_offer=ST_EVENT_NO_LOCATION;
+        game.experiment_status=ST_EX_READY;game.experiment_offer=ST_EVENT_NO_LOCATION;
     } else if (!strcmp(type, "--campaign-moon")) {
         if (!moon_fixture(&game)) {
             fputs("Could not generate reachable moon fixture\n", stderr);

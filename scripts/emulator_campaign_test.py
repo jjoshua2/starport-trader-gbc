@@ -437,6 +437,43 @@ def check_rare(build_rom, planner, out):
             assert "SPACE ENCOUNTER" not in screen_lines(emulator)
             emulator.stop()
 
+def check_quest_pagination(build_rom, planner, out):
+    with TemporaryDirectory(prefix="starport-quest-pages-") as temp:
+        rom = fixture(build_rom, planner, temp, "quest-overflow")
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        press(emulator, "select")
+        press(emulator, "right")
+        first = screen_lines(emulator)
+        assert "Page 1/2" in first, first
+        assert "Claim moon at Utopia" in first
+        assert "Antidote to Japori" in first and "10 bays reserved" in first
+        assert "Jarek to Devidia" in first and "One berth reserved" in first
+        assert "Gemulon: get reward" in first
+        assert "Nix: claim laser" in first
+        assert "Tribbles: 100000" in first
+        assert first[17] == "U/D: PAGE  B: BACK"
+        emulator.screen.image.save(out / "campaign-quest-page-1.png")
+        press(emulator, "up")
+        assert screen_lines(emulator) == first
+        press(emulator, "down")
+        second = screen_lines(emulator)
+        assert "Page 2/2" in second, second
+        assert "Acamar: get reward" in second
+        assert "Zalkon: get shield" in second
+        assert "Singularity ready" in second
+        assert second[17] == first[17]
+        emulator.screen.image.save(out / "campaign-quest-page-2.png")
+        press(emulator, "down")
+        assert screen_lines(emulator) == second
+        press(emulator, "up")
+        assert screen_lines(emulator) == first
+        press(emulator, "b")
+        press(emulator, "right")
+        assert screen_lines(emulator) == first
+        emulator.stop()
+    print("PASS: crowded quest log exposes every mission and retains details")
+
 def main(build_rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -523,6 +560,7 @@ def main(build_rom, planner):
     check_tonic(build_rom, planner, out)
     check_rare(build_rom, planner, out)
     check_boss_quests(build_rom, planner, out)
+    check_quest_pagination(build_rom, planner, out)
     print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")
 
 

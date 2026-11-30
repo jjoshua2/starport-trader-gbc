@@ -46,9 +46,16 @@ On a Chromatic, compare the same cartridge/firmware, brightness, volume, and sta
 - [ ] Check tap vs held D-pad in the market, map, catalogs and name editor; release and reverse without overshoot. Verify market tabs toggle once per hold.
 - [ ] Hold A/B/START/SELECT across screens; actions must remain single-shot. Verify SELECT max/one in quantity dialogs, B cancellation and confirmed quantities within available stock, credits and cargo space.
 
+### Fitted equipment (pending physical verification)
+- [ ] Shipyard SELECT shows all nine positions without clipping; check empty/unavailable slots, partial shield strength and special equipment. A does not modify equipment. B returns to the shipyard.
+- [ ] Check buy catalog selection survives closing and sell browsing, and ship browsing starts at the current hull.
+
 ### Session selection memory (pending physical verification)
 - [ ] Reopen the market after switching tabs, travel, and encounter cargo dialogs; verify the last market commodity remains selected. Switch careers and verify the default Water/Buy selection.
 - [ ] Reopen the Navigator after selecting a destination; verify the route and confirmation agree. Travel to a new port or change ships/fuel and verify only valid normal routes can be confirmed.
+
+### Quest log pagination (pending physical verification)
+- [ ] With seven or more active missions/rewards, use UP/DOWN to reach every entry. Verify reserved bays, passenger notes and remaining warps stay visible; B returns and reopening starts on page one.
 
 ### Singularity quick navigation (pending physical verification)
 - [ ] With the portable singularity active, tap or hold LEFT/RIGHT to skip ten destinations per action. UP/DOWN still selects one; returning to normal warp restores ordinary route constraints. A must show a confirmation before a jump is committed.
