@@ -682,7 +682,7 @@ static void press(uint8_t key){
             else if(key & J_RIGHT)menu_item=1u;
             page=menu_pages[menu_item];
             if(page==PAGE_MAP){
-                jump_mode=0u;
+                jump_mode=0u;st_map_view_reset();
                 /* Keep a valid same-port selection, but recheck current fuel,
                  * ship and normal warp rules before allowing confirmation. */
                 if(!route_target(game.current,target)){target=game.current;choose_target(1);}
@@ -860,9 +860,10 @@ static void press(uint8_t key){
     }else if(page==PAGE_MAP){
         uint8_t previous_target=target,previous_mode=jump_mode;
         if(key & J_B){page=PAGE_HUB;jump_mode=0u;}
-        else if((key & J_SELECT) && game.experiment_status==ST_EX_READY){
-            jump_mode^=1u;
+        else if(key & J_SELECT){
+            jump_mode=st_map_view_next(jump_mode,game.experiment_status==ST_EX_READY);
             if(!route_target(game.current,target)){target=game.current;choose_target(1);}
+            draw();return;
         }
         else if(key & J_UP)choose_target(0);
         else if(key & J_DOWN)choose_target(1);
