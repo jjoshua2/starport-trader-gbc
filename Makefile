@@ -253,12 +253,24 @@ build/test_live_profiles: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(T
 	$(CC) $(CFLAGS) $^ -o $@
 
 # Directed geometry and timed-quest feasibility, independent of play policies.
-.PHONY: test-quest-routes
+.PHONY: test-quest-routes test-generation-balance test-generation-latency
 ROUTE_AUDIT_ARGS ?= 90000 500
 build/test_quest_routes: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quest_routes.o
 	$(CC) $(CFLAGS) $^ -o $@
 test-quest-routes: build/test_quest_routes
 	./build/test_quest_routes $(ROUTE_AUDIT_ARGS)
+
+# Separate baseline executable: do not mix objects compiled with different flags.
+build/test_quest_routes-reference: $(GAME_SOURCES) tests/test_quest_routes.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_GENERATION_REFERENCE $(filter %.c,$^) -o $@
+test-generation-balance: build/test_quest_routes build/test_quest_routes-reference
+	./build/test_quest_routes $(ROUTE_AUDIT_ARGS) > build/generation-candidate.txt
+	./build/test_quest_routes-reference $(ROUTE_AUDIT_ARGS) > build/generation-reference.txt
+	$(PYTHON) scripts/compare_generation_balance.py build/generation-reference.txt build/generation-candidate.txt
+test-generation-latency: $(ROM)
+	$(MAKE) ROM=build/starport-trader-reference-generation.gbc GBC_CPPFLAGS=-DST_GENERATION_REFERENCE
+	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-reference-generation.gbc --baseline-fast
 
 build/test_quest_interactions: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_quest_interactions.o
 	$(CC) $(CFLAGS) $^ -o $@

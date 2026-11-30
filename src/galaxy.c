@@ -573,6 +573,47 @@ static uint8_t placement_reference(const STGalaxy *g,const STSystem *w,uint8_t i
     return close;
 }
 #endif
+/* The old generator drew tech and government independently, discarded
+ * incompatible pairs, and retried the entire planet placement. Accepted
+ * pairs were uniformly distributed among the 83 legal combinations.
+ * Sample that same conditional distribution directly: a legal coordinate
+ * need never be discarded because of an unrelated market draw.
+ * A given seed may now yield a different map; saved maps remain complete
+ * snapshots. Placement radii, wormholes, stock and price rules are unchanged.
+ * High five bits = government, low three bits = tech.
+ */
+#if ST_POLITICS != 17 || ST_TECH_LEVELS != 8
+#error Regenerate valid_market_pairs if the market table dimensions change
+#endif
+#if !defined(__SDCC) || !defined(ST_GENERATION_REFERENCE)
+static const uint8_t valid_market_pairs[83]={
+    0x00u,0x01u,0x02u,0x03u,0x04u,0x05u,0x0cu,0x0du,0x0eu,0x0fu,0x11u,0x12u,
+    0x13u,0x14u,0x15u,0x19u,0x1au,0x1bu,0x1cu,0x1du,0x1eu,0x24u,0x25u,0x26u,
+    0x27u,0x2eu,0x2fu,0x33u,0x34u,0x35u,0x36u,0x37u,0x38u,0x39u,0x3au,0x3bu,
+    0x3cu,0x3du,0x3eu,0x3fu,0x44u,0x45u,0x46u,0x47u,0x48u,0x49u,0x4au,0x4bu,
+    0x50u,0x51u,0x52u,0x53u,0x54u,0x55u,0x56u,0x57u,0x58u,0x59u,0x5au,0x5bu,
+    0x5cu,0x5du,0x60u,0x61u,0x62u,0x63u,0x68u,0x69u,0x6au,0x6bu,0x6cu,0x6du,
+    0x70u,0x71u,0x7cu,0x7du,0x7eu,0x7fu,0x80u,0x81u,0x82u,0x83u,0x84u,
+};
+#endif
+#ifndef __SDCC
+/* Compare each legal pair exactly once with the authoritative Palm table. */
+uint8_t st_test_market_pairs(void){
+    uint8_t p,t,i,expected,seen;
+    for(p=0;p<ST_POLITICS;p++){
+        for(t=0;t<ST_TECH_LEVELS;t++){
+            expected=t>=st_politics[p].min_tech && t<=st_politics[p].max_tech;
+            seen=0u;
+            for(i=0;i<sizeof(valid_market_pairs);i++)
+                if(valid_market_pairs[i]==(uint8_t)((p<<3)|t))++seen;
+            if(seen!=expected)return 0u;
+        }
+    }
+    for(i=0;i<sizeof(valid_market_pairs);i++)
+        if((valid_market_pairs[i]>>3)>=ST_POLITICS)return 0u;
+    return 1u;
+}
+#endif
 uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
     uint8_t index=0,i,j;
     uint32_t tries=0;
@@ -605,11 +646,19 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
                 if(verdict!=ST_PLACEMENT_CLOSE)continue;
             }
         }
+#ifdef ST_GENERATION_REFERENCE
         w->market.tech=(uint8_t)st_random(g,ST_TECH_LEVELS);
         w->market.politics=(uint8_t)st_random(g,ST_POLITICS);
         if(w->market.tech<st_politics[w->market.politics].min_tech ||
            w->market.tech>st_politics[w->market.politics].max_tech)
             continue;
+#else
+        {
+            uint8_t pair=valid_market_pairs[(uint8_t)st_random(g,sizeof(valid_market_pairs))];
+            w->market.tech=pair&7u;
+            w->market.politics=pair>>3;
+        }
+#endif
         w->market.resource=(st_random(g,5)>=3u)
              ? (uint8_t)(1+st_random(g,12)) : 0;
         w->market.size=(uint8_t)st_random(g,5);

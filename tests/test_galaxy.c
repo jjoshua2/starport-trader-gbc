@@ -169,6 +169,7 @@ int main(void) {
     uint8_t start,i,j,reachable;
     uint32_t checks=0;
     assert(st_test_placement_limits());
+    assert(st_test_market_pairs());
     test_quest_distance_filter();
     test_quest_hash();
 #ifndef ST_RNG_LEGACY
