@@ -146,7 +146,7 @@ uint8_t st_news_buy(STGame *g) ST_GAME_BANKED {
     uint32_t cost=(uint32_t)g->difficulty+1u;
     if(g->game_over || g->encounter.active)return ST_TRADE_UNAVAILABLE;
     if(g->news_paid)return ST_TRADE_OK;
-    if(g->credits<cost || g->credits-cost<st_game_next_service_cost(g))
+    if(st_game_spendable(g)<cost)
         return ST_TRADE_NO_FUNDS;
     st_news_note_local(g,st_campaign_event(g));
     g->credits-=cost;g->news_paid=1u;

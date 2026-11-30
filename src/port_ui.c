@@ -32,7 +32,7 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0, 5); printf("%s", government->name);
     gotoxy(0, 6); printf("Tech level: %u/%u", (unsigned)market->tech,
                         (unsigned)(ST_TECH_LEVELS - 1u));
-    gotoxy(0, 7); printf("LEFT: CREW ROSTER");
+    gotoxy(0, 7); printf("L CREW  UP OPTIONS");
     gotoxy(0, 8); printf("Market: %s", condition);
     gotoxy(0, 9); printf("Goods in stock: %u", (unsigned)stocked);
     gotoxy(0, 10);
@@ -47,6 +47,8 @@ void st_draw_port_report(const STGame *game) __banked {
         case ST_CARGO_NOTICE_CRYSTALS:printf("Tribbles ate crystal");break;
         case ST_CARGO_NOTICE_RADIATION:printf("Tribbles irradiated");break;
         case ST_CARGO_NOTICE_OG:printf("Og: Lightning Shield");break;
+        default:if(game->debt>=75000UL)printf("DEBT WARNING");
+            else if((game->preferences&ST_PREF_LOAN_REMIND) && game->debt && game->days && game->days%5u==0u)printf("Loan payment due");break;
     }
     gotoxy(0, 11); printf("Police patrols: %u/7", (unsigned)government->police);
     gotoxy(0, 12); printf("Pirate activity: %u/7", (unsigned)government->pirates);
@@ -73,4 +75,19 @@ void st_draw_flight_help(void) __banked {
     gotoxy(0, 15); printf("SEL: MUSIC %s", st_audio_music_enabled() ? "ON" : "OFF");
     gotoxy(0, 16); printf("Until power off");
     gotoxy(0, 17); printf("B: TITLE");
+}
+
+void st_draw_flight_options(const STGame *game,uint8_t selected) __banked {
+    static const char *const labels[ST_PREF_COUNT]={
+        "Auto fuel","Auto repair","Ignore police","Ignore pirates","Ignore traders",
+        "Skip orbit trade","Reserve fees","Buy news","Price difference","Loan reminder"
+    };
+    uint8_t i;
+    gotoxy(0,3);printf("FLIGHT OPTIONS");
+    for(i=0u;i<ST_PREF_COUNT;i++){
+        gotoxy(0,(uint8_t)(4u+i));printf("%c%s",selected==i?'>':' ',labels[i]);
+        gotoxy(17,(uint8_t)(4u+i));printf("%s",(game->preferences&(1u<<i))?"ON":"OFF");
+    }
+    gotoxy(0,15);printf("Only safe contacts");
+    gotoxy(0,17);printf("A TOGGLE  B BACK");
 }
