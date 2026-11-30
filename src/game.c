@@ -280,7 +280,7 @@ uint32_t st_game_spendable(const STGame *g) ST_GAME_BANKED {
     return g->credits>fees?g->credits-fees:0u;
 }
 static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump,uint8_t dismiss_wild){
-    uint8_t wormhole,dist,bank_status,slot,requested=destination;
+    uint8_t wormhole,dist,bank_status,slot;
     STBank bank;
     uint32_t fee,services;
     uint16_t wages;
@@ -340,7 +340,10 @@ static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump,uint8_t dismiss
     g->current=destination;st_game_mark_visited(g,destination);
     st_advance_worlds(&g->galaxy,g->difficulty);
     st_game_quotes(g);
-    st_game_begin_encounter_route_via(g,(uint8_t)((wormhole || jump) && destination==requested));
+    /* Palm DoWarp sets ArrivedViaWormhole before Travel may redirect
+     * WarpSystem through a fabric rip. Scarab checks the actual arrival
+     * system and that unchanged voyage flag, not the requested target. */
+    st_game_begin_encounter_route_via(g,(uint8_t)(wormhole || jump));
     return ST_TRADE_OK;
 }
 uint8_t st_game_travel(STGame *g,uint8_t destination) ST_GAME_BANKED {return travel(g,destination,0u,0u);}
