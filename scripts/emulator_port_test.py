@@ -36,16 +36,26 @@ def check_port_report(emulator):
     # The final numeric setting wraps upward from Auto fuel. Verify that
     # editing and clearing it do not toggle the ordinary flag settings.
     press(emulator, "up")
-    assert screen_lines(emulator)[14].startswith(">Leave bays empty"), screen_lines(emulator)
-    assert screen_lines(emulator)[14].endswith("0")
+    assert screen_lines(emulator)[15].startswith(">Leave bays empty"), screen_lines(emulator)
+    assert screen_lines(emulator)[15].endswith("0")
     press(emulator, "right", settle=1200)
     press(emulator, "right", settle=1200)
-    assert screen_lines(emulator)[14].endswith("2"), screen_lines(emulator)
+    assert screen_lines(emulator)[15].endswith("2"), screen_lines(emulator)
     press(emulator, "left", settle=1200)
-    assert screen_lines(emulator)[14].endswith("1")
+    assert screen_lines(emulator)[15].endswith("1")
     press(emulator, "a", settle=1200)
-    assert screen_lines(emulator)[14].endswith("0")
+    assert screen_lines(emulator)[15].endswith("0")
     assert screen_lines(emulator)[4].endswith("OFF")
+    # Restore the Palm Continuous preference, default off. Editing it
+    # must leave the separate cargo-reserve control unchanged.
+    press(emulator, "up")
+    assert screen_lines(emulator)[14].startswith(">Auto combat")
+    assert screen_lines(emulator)[14].endswith("OFF")
+    press(emulator, "a", settle=1200)
+    assert screen_lines(emulator)[14].endswith("ON")
+    assert screen_lines(emulator)[15].endswith("0")
+    press(emulator, "a", settle=1200)
+    assert screen_lines(emulator)[14].endswith("OFF")
     press(emulator, "b")
     assert screen_lines(emulator) == report
     press(emulator, "b")

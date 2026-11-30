@@ -82,6 +82,7 @@ def measure_interaction(p):
         decrease=wait_screen(p,"down",lambda rows:rows[10]==f"Quantity: 1 / {maximum}" and rows[11]==f"Total: {price}")
         quantity_change=max(increase,decrease)
     buy=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[2].startswith("BUY") and "Cr:1000" not in rows[2])
+    # Market redraw latency is independent of the deferred save commit.
     check_record(p,0xA000)
     check_record(p,0xA000+check_record(p,0xA000))
     wait_screen(p,"b",lambda rows:rows[7]=="> MARKET" and rows[17]=="START:SAVE SEL:INFO")
@@ -124,7 +125,7 @@ def measure(rom, require_fast):
             hub_cursor,market_open,market_cursor,quantity_open,buy,map_open,map_cursor,map_warp,quantity_change=measure_interaction(p)
             p.stop()
             results.append((new,load,save,hub_cursor,market_open,market_cursor,quantity_open,buy,map_open,map_cursor,map_warp,quantity_change))
-            print(f"  hub cursor {hub_cursor}f, market open {market_open}f, market cursor {market_cursor}f, quantity open {quantity_open}f, quantity change {quantity_change or 'n/a'}f, buy+save+redraw {buy}f, map open {map_open}f, map cursor {map_cursor}f, warp confirm {map_warp}f",flush=True)
+            print(f"  hub cursor {hub_cursor}f, market open {market_open}f, market cursor {market_cursor}f, quantity open {quantity_open}f, quantity change {quantity_change or 'n/a'}f, buy+redraw {buy}f, map open {map_open}f, map cursor {map_cursor}f, warp confirm {map_warp}f",flush=True)
             print(f"seed delay {delay:3d}: new {new} frames ({new/FPS:.2f}s), continue {load} frames ({load/FPS:.2f}s), save commit {save} frames ({save/FPS:.2f}s), turbo new/load {new_turbo}/{load_turbo} frames",flush=True)
     return results
 

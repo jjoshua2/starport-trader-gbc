@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Controller regressions for coalesced port saves and voyage checkpoints."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from binascii import crc_hqx
+import shutil
+import subprocess
+import sys
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option
+
+BANK=8192
+
+def raw(p, bank=0):
+    return bytes(p.memory[bank,0xA000:0xBFFF])+bytes([p.memory[bank,0xBFFF]])
+
+def sequence(data):
+    assert data[:4]==b"STG1",data[:14]
+    stride=14+int.from_bytes(data[6:8],"little")
+    seq=[]
+    for base in (0,stride):
+        h=data[base:base+14]
+        if h[:4]==b"STG1":
+            assert crc_hqx(h[4:12]+data[base+14:base+stride],0xffff)==int.from_bytes(h[12:14],"little")
+            seq.append(int.from_bytes(h[8:12],"little"))
+    return max(seq)
+
+def buy_water(p):
+    before=screen_lines(p)
+    price,stock=map(int,before[4].split()[-2:])
+    credits=int(before[2].split(":")[-1])
+    assert before[4].startswith(">") and stock and credits>=price,before
+    press(p,"a",settle=30)
+    assert screen_lines(p)[3]=="Buy: Water",screen_lines(p)
+    press(p,"a",settle=30)
+    rows=screen_lines(p)
+    assert int(rows[2].split(":")[-1])==credits-price,rows
+    assert int(rows[4].split()[-1])==stock-1,rows
+    return credits-price
+
+def check_port(rom):
+    p=boot(rom)
+    press(p,"start",settle=6000)
+    initial=raw(p)
+    other=[raw(p,i) for i in range(1,4)]
+    p.tick(400,render=False)
+    assert raw(p)==initial,"Clean idle rewrote SRAM"
+    open_hub_option(p,"MARKET")
+    assert raw(p)==initial,"Read-only navigation saved"
+    buy_water(p)
+    credits=buy_water(p)
+    assert raw(p)==initial,"Ordinary purchases committed immediately"
+    p.tick(150,render=False)
+    assert raw(p)==initial,"Idle save fired early"
+    p.button_press("down")
+    p.tick(180,render=False)
+    assert raw(p)==initial,"Held input permitted idle save"
+    p.button_release("down")
+    p.tick(240,render=False)
+    assert raw(p)==initial,"Inactivity timer did not reset after held key"
+    p.tick(120,render=False)
+    committed=raw(p)
+    assert sequence(committed)==sequence(initial)+1,"Purchases weren't coalesced into one commit"
+    p.tick(600,render=False)
+    assert raw(p)==committed,"Clean idle repeatedly saved"
+    assert [raw(p,i) for i in range(1,4)]==other,"Another player's SRAM changed"
+    p.stop()
+    p=boot(rom)
+    press(p,"a",settle=80)
+    assert f"Credits: {credits}" in screen_lines(p),screen_lines(p)
+    open_hub_option(p,"MARKET")
+    credits=buy_water(p)
+    assert raw(p)==committed
+    press(p,"start",settle=80)
+    manual=raw(p)
+    assert sequence(manual)==sequence(committed)+1
+    p.tick(400,render=False)
+    assert raw(p)==manual,"Manual save didn't clear pending timer"
+    open_hub_option(p,"MARKET")
+    credits=buy_water(p)
+    press(p,"b",settle=20)
+    assert raw(p)==manual
+    press(p,"b",settle=100)
+    assert "A: CONTINUE" in screen_lines(p),screen_lines(p)
+    final=raw(p)
+    assert sequence(final)==sequence(manual)+1,"Returning to title didn't flush changes"
+    p.stop()
+    p=boot(rom)
+    press(p,"a",settle=100)
+    assert f"Credits: {credits}" in screen_lines(p),screen_lines(p)
+    p.stop(save=False)
+
+def fixture(rom,planner,name):
+    rom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output([planner.resolve(),name]))
+    p=boot(rom)
+    press(p,"a",settle=80)
+    return p
+
+def check_arrival(rom,planner):
+    p=fixture(rom,planner,"--autosave-quiet-voyage")
+    before=raw(p)
+    open_hub_option(p,"GALAXY MAP")
+    press(p,"a",settle=40)
+    target=next(row.removeprefix("Target: ") for row in screen_lines(p) if row.startswith("Target: "))
+    press(p,"a",settle=180)
+    rows=screen_lines(p)
+    assert rows[1]==target and rows[17]=="START:SAVE SEL:INFO",rows
+    assert sequence(raw(p))==sequence(before)+1,"Landing didn't save immediately"
+    p.stop()
+    p=boot(rom)
+    press(p,"a",settle=80)
+    assert screen_lines(p)[1]==target and "Day 1 " in screen_lines(p)[4],screen_lines(p)
+    p.stop(save=False)
+
+def check_battle(rom,planner):
+    p=fixture(rom,planner,"--autosave-battle")
+    before=raw(p)
+    assert "Battle round: 0" in screen_lines(p),screen_lines(p)
+    press(p,"select",settle=40)
+    if "A ATTACK? B CANCEL" in screen_lines(p):
+        press(p,"a",settle=40)
+    assert "Battle round: 1" in screen_lines(p),screen_lines(p)
+    p.tick(600,render=False)
+    assert raw(p)==before,"Unresolved combat round autosaved"
+    press(p,"start",settle=80)
+    assert sequence(raw(p))==sequence(before)+1
+    p.stop()
+    p=boot(rom)
+    press(p,"a",settle=100)
+    assert "Battle round: 1" in screen_lines(p),screen_lines(p)
+    p.stop(save=False)
+
+def main(build,planner):
+    with TemporaryDirectory(prefix="starport-idle-save-") as tmp:
+        rom=Path(tmp)/"port.gbc"
+        shutil.copyfile(build,rom)
+        check_port(rom)
+        check_arrival(rom,planner)
+        check_battle(rom,planner)
+    print("PASS: coalesced idle save, held-input reset, clean idle, four-bank isolation, manual/exit flush, immediate landing, no mid-round autosave and explicit combat resume")
+
+if __name__=="__main__":
+    main(Path(sys.argv[1]),Path(sys.argv[2]))
