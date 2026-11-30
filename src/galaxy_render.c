@@ -477,5 +477,5 @@ void st_draw_average_prices(const STGame *g,uint8_t target,uint8_t difference) S
     }
     gotoxy(0,15);printf("* Buy below average");
     gotoxy(0,16);printf("A: PRICE / DIFF");
-    gotoxy(0,17);printf("B: BACK");
+    gotoxy(0,17);printf("B: BACK  FREE: %u",(unsigned)(st_game_cargo_bays(g)-st_game_hold(g)));
 }
