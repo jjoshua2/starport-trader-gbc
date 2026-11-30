@@ -35,10 +35,34 @@ static void check_preview(void){
         }
     }
 }
+static void check_sale_quote(void){
+    STGame before;
+    uint8_t cat,slot,variant,status;
+    uint32_t refund;
+    for(variant=0u;variant<4u;variant++){
+        fresh();
+        assert(st_game_purchase_ship(&g,2u)==ST_TRADE_OK);
+        g.weapon[0]=1;g.shield[0]=0;g.shield_strength[0]=22u;
+        g.gadget[0]=ST_GADGET_EXTRA_BAYS;
+        if(variant==1u)g.cargo[0]=23u;
+        if(variant==2u)g.credits=ST_MAX_CREDITS-1u;
+        if(variant==3u)g.gadget[0]=ST_GADGET_FUEL_COMPACTOR;
+        for(cat=0u;cat<=ST_EQUIP_GADGET+1u;cat++)for(slot=0u;slot<=ST_SLOTS;slot++){
+            before=g;
+            status=st_game_equipment_sell_quote(&g,cat,slot,&refund);
+            assert(!memcmp(&before,&g,sizeof(g)));
+            assert(st_game_sell_equipment(&g,cat,slot)==status);
+            if(status==ST_TRADE_OK)assert(g.credits-before.credits==refund);
+            else assert(!refund && !memcmp(&before,&g,sizeof(g)));
+            g=before;
+        }
+    }
+}
 int main(void){
     uint8_t i;
     int32_t delta;
     check_preview();
+    check_sale_quote();
     fresh();
     assert(g.ship_type==ST_SHIP_GNAT);
     assert(g.trader_skill==3);

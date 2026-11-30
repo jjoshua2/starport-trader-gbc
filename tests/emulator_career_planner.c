@@ -105,6 +105,14 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.news_paid=1u;
         game.port_news|=ST_PORT_NEWS_BIT(ST_PORT_GEMULON_RESCUED);
         (void)st_scores_insert(&scores,&result);
+    } else if (!strcmp(type, "--equipment-sale-preview")) {
+        game.credits=500000UL;
+        game.galaxy.systems[game.current].market.tech=7u;
+        if(st_game_purchase_ship(&game,2u)!=ST_TRADE_OK)return 1;
+        game.credits=1000UL;
+        game.weapon[0]=1;game.shield[0]=0;game.shield_strength[0]=22u;
+        game.gadget[0]=ST_GADGET_EXTRA_BAYS;
+        game.cargo[ST_GOOD_WATER]=23u;game.cost_basis[ST_GOOD_WATER]=230u;
     } else if (!strcmp(type, "--equipment-overview")) {
         /* UI fixture: a legal hull with special gear and partially depleted shields. */
         game.credits=500000UL;
