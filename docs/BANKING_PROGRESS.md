@@ -8,4 +8,4 @@ Winning a fight or flying away leaves the pod ready. Losing your hull consumes i
 
 Each completed warp charges crew wages, any insurance premium, and any wormhole tax before charging interest. The fee counter tracks crew wages and premiums. The interest rate is 10% per warp with a minimum of one credit. Debt over 100,000 blocks warp. The game checks available cash before committing warp charges.
 
-Cartridge SRAM v7 preserves loans, pods, policies, the no-claim count, and fees in its redundant checked slots. Coverage tests verify cash restrictions, premiums, rescue, and recovery across a cartridge save.
+The current cartridge save schema preserves loans, pods, policies, the no-claim count, and fees in its redundant checked slots. Coverage tests verify cash restrictions, premiums, rescue, and recovery across a cartridge save.

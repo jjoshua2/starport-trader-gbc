@@ -1,8 +1,8 @@
 /* Gameplay stages around Pieter Spronck's Space Trader 1.2.2 combat.
  * Original fight order and scoring: Src/Encounter.c ExecuteAction,
  * original fighter/pilot formulas in encounter_rules.c; GPL-2.0-or-later.
- * Incomplete: no surrender, plunder, inspections, diplomacy, escape pods,
- * reputation-driven preflight AI or legendary/quest ships yet.
+ * Encounter orchestration, trade, surrender, inspection and rescue are
+ * handled by the game bridge and quest/recovery modules.
  */
 #ifdef __SDCC
 #pragma bank 3

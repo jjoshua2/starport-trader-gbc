@@ -21,6 +21,12 @@ uint16_t st_game_hold(const STGame *g) ST_GAME_BANKED {
     for(i=0;i<ST_GOODS;i++)used+=g->cargo[i];
     return used;
 }
+/* Cargo capacity already excludes space reserved by quest cargo. */
+uint8_t st_game_free_bays(const STGame *g) ST_GAME_BANKED {
+    uint16_t used=st_game_hold(g);
+    uint8_t capacity=st_game_cargo_bays(g);
+    return used>=capacity ? 0u : (uint8_t)(capacity-used);
+}
 /* For q=floor(9*p/10), ceil(10*q/9) is the lower possible p.
  * Only p=10*n+1 shares a discounted quote with its predecessor.
  * A single bit per commodity records that lost information, avoiding
@@ -180,7 +186,7 @@ uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     if(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL)return ST_TRADE_DEBT;
     sys=&g->galaxy.systems[g->current];price=g->buy_price[good];
     if(!price || !sys->stock[good])return ST_TRADE_NONE;
-    space=(uint16_t)(st_game_cargo_bays(g)-st_game_hold(g));
+    space=st_game_free_bays(g);
     if(!space)return ST_TRADE_NO_SPACE;
     if(spendable<(uint32_t)price)return ST_TRADE_NO_FUNDS;
     avail=sys->stock[good];

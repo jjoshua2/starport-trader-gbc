@@ -483,7 +483,6 @@ static uint8_t surrender_to_pirate(STGame *g){
     if(!total){
         amount=st_game_encounter_blackmail(g);
         charge_or_debt(g,amount);
-        /* Wild only transfers during cargo plunder in the Palm source. */
         outcome=ST_ENC_OUTCOME_BLACKMAIL;
     }else{
         bays=opponent_free_bays(&g->encounter.session.opponent);
@@ -497,9 +496,10 @@ static uint8_t surrender_to_pirate(STGame *g){
             g->cost_basis[i]=g->cost_basis[i]*(old-1u)/old;
             --g->cargo[i];--bays;
         }
-        if(can_transfer_wild(g))g->wild.status=0u;
         if(!g->cargo[ST_GOOD_CRYSTALS])g->marie_pending=0u;
     }
+    /* Palm Encounter.c checks Wild's berth after either ransom or plunder. */
+    if(can_transfer_wild(g))g->wild.status=0u;
     g->encounter.raided=1u;
     (void)st_game_encounter_next(g);
     return outcome;

@@ -2,7 +2,6 @@
  * Src/Bank.c MaxLoan/GetLoan/PayBack, Src/Money.c PayInterest,
  * Src/Traveler.c InsuranceMoney, DoWarp and ToSpend.
  * Pieter Spronck (C) 2000-2005, GPL-2.0-or-later.
- * This is pure backend logic, not yet connected to game state/UI.
  */
 #ifdef __SDCC
 #pragma bank 1

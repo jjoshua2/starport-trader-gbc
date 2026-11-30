@@ -151,9 +151,15 @@ static void test_market_quantity_limits(void){
     game.cargo[water]=14u;
     assert(st_trade_screen_max_quantity(&game,water,0u)==1u);
     game.cargo[water]=15u;
+    assert(!st_game_free_bays(&game));
+    clean=game;
+    assert(st_game_buy(&game,water,1u)==ST_TRADE_NO_SPACE && !memcmp(&game,&clean,sizeof(game)));
     assert(!st_trade_screen_max_quantity(&game,water,0u));
     assert(st_trade_screen_max_quantity(&game,water,1u)==15u);
     game.cargo[water]=16u; /* Defensive: no unsigned underflow in free space. */
+    assert(!st_game_free_bays(&game));
+    clean=game;
+    assert(st_game_buy(&game,water,1u)==ST_TRADE_NO_SPACE && !memcmp(&game,&clean,sizeof(game)));
     assert(!st_trade_screen_max_quantity(&game,water,0u));
     game.cargo[water]=100u;
     assert(st_trade_screen_max_quantity(&game,water,1u)==75u);
@@ -170,7 +176,18 @@ static void test_market_quantity_limits(void){
     *stock=100u;
     clean=game;
     assert(st_trade_screen_max_quantity(&game,water,0u)==14u);
+    assert(st_game_free_bays(&game)==14u);
     assert(!memcmp(&game,&clean,sizeof(game)));
+    /* Defensive invalid state: reactor reserves all 15 bays, with cargo present. */
+    game.cargo_quests.reactor=1u;
+    clean=game;
+    assert(!st_game_free_bays(&game));
+    assert(!st_trade_screen_max_quantity(&game,water,0u));
+    assert(st_game_buy(&game,water,1u)==ST_TRADE_NO_SPACE);
+    assert(!memcmp(&game,&clean,sizeof(game)));
+    game.sell_price[water]=9u;
+    assert(st_trade_screen_max_quantity(&game,water,1u)==1u);
+    assert(st_game_sell(&game,water,1u)==ST_TRADE_OK && !st_game_hold(&game));
 }
 static void test_market_debt_limit(void){
     uint8_t water=ST_GOOD_WATER;

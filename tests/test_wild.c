@@ -55,7 +55,8 @@ static void test_surrender(void){
     backup=g;
     assert(st_game_encounter_can_surrender(&g));
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_SURRENDER)==ST_ENC_OUTCOME_BLACKMAIL);
-    assert(g.wild.status==1u && g.encounter.raided);
+    assert(!g.wild.status && g.encounter.raided);
+    assert(g.credits==backup.credits-25000u);
     g=backup;g.cargo[ST_GOOD_WATER]=1u;g.cost_basis[ST_GOOD_WATER]=10u;
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_SURRENDER)==ST_ENC_OUTCOME_SURRENDERED);
     assert(!g.wild.status && g.encounter.raided);

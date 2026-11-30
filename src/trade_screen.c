@@ -8,7 +8,7 @@
 #include "bank_rules.h"
 
 uint8_t st_trade_screen_max_quantity(const STGame *g,uint8_t good,uint8_t selling) ST_GAME_BANKED {
-    uint16_t price,n,used,capacity;
+    uint16_t price,n,capacity;
     if(!g || good>=ST_GOODS)return 0u;
     price=selling ? g->sell_price[good] : g->buy_price[good];
     if(!price)return 0u;
@@ -16,11 +16,10 @@ uint8_t st_trade_screen_max_quantity(const STGame *g,uint8_t good,uint8_t sellin
         n=g->cargo[good];
     }else{
         if(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL)return 0u;
-        capacity=st_game_cargo_bays(g);
-        used=st_game_hold(g);
-        if(used>=capacity)return 0u;
+        capacity=st_game_free_bays(g);
+        if(!capacity)return 0u;
         n=g->galaxy.systems[g->current].stock[good];
-        if(n>capacity-used)n=capacity-used;
+        if(n>capacity)n=capacity;
         /* Never narrow a large credits/price quotient before clamping. */
         if(n>st_game_spendable(g)/price)n=(uint16_t)(st_game_spendable(g)/price);
     }

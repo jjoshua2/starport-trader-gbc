@@ -40,7 +40,7 @@ static STGame game;
 static STHighScores scores;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1,last_keys=0;
 static uint8_t jump_mode,average_difference;
-static uint8_t dumping; /* 0 ordinary trade, 1 port dump, 2 wreck jettison */
+static uint8_t dumping; /* 0 ordinary trade, 1 port dump, 2 encounter jettison, 3 encounter plunder */
 static uint32_t ticks=1UL;
 static uint8_t setup_difficulty=2u,setup_selection=0u;
 static uint8_t setup_skills[4]={5u,5u,5u,5u};
@@ -321,7 +321,7 @@ static void draw(void){
         gotoxy(0,6);printf("Owned: %u",(unsigned)game.cargo[good]);
         gotoxy(0,7);if(dumping==2u)printf("Risk: police record");
         else printf("Available: %u",(unsigned)(dumping==3u?game.encounter.session.opponent.cargo[good]:game.galaxy.systems[game.current].stock[good]));
-        gotoxy(0,8);printf("Free bays: %u",(unsigned)(st_game_cargo_bays(&game)-st_game_hold(&game)));
+        gotoxy(0,8);printf("Free bays: %u",(unsigned)st_game_free_bays(&game));
         gotoxy(0,10);printf("Quantity: %u / %u",(unsigned)quantity,(unsigned)maxq);
         gotoxy(0,11);printf("Total: ");print_credits((uint32_t)quantity*price);
         gotoxy(0,14);printf("UP/DN +/-1");
