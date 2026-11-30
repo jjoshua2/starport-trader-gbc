@@ -16,10 +16,10 @@ static uint8_t has_gadget(const STOpponent *p,uint8_t item){
     for(i=0;i<ST_SLOTS;i++)if(p->gadget[i]==(int8_t)item)return 1;
     return 0;
 }
-/* Original chance tables are percentage weights summing to 100.
- * The Palm loops advanced when the die was BELOW the cumulative weight,
- * so intermediate items were never drawn. Select the first upper bound
- * strictly above a 0..99 roll. No tables or strength rolls are changed. */
+/* Palm ship draws stop at an inclusive cumulative boundary (sum >= die).
+ * Keep that original balance. Palm's reversed equipment comparisons skipped
+ * intermediate gear; OB-08 corrects only those draws to exclusive upper
+ * bounds (die < sum). All draws use the same 0..99 roll and source tables. */
 uint8_t st_enc_catalog_roll(uint8_t category,uint8_t die) ST_OPP_BANKED {
     uint8_t i,limit,weight;
     uint16_t sum=0u;
@@ -39,7 +39,7 @@ uint8_t st_enc_catalog_roll(uint8_t category,uint8_t die) ST_OPP_BANKED {
             default:weight=st_gadgets[i].chance;break;
         }
         sum+=weight;
-        if(die<sum)return i;
+        if(die<sum || (category==ST_OPP_ROLL_SHIP && die==sum))return i;
     }
     return 255u; /* Invalid table; exhaustive regression prevents this. */
 }
