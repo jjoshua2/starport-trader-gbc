@@ -69,7 +69,7 @@ def shot(emulator, name):
 
 
 def open_hub_option(emulator, label):
-    for _ in range(5):
+    for _ in range(6):
         if f"> {label}" in screen_lines(emulator):
             press(emulator, "a", 240)
             return
