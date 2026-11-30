@@ -6,9 +6,10 @@ import json
 from pathlib import Path
 
 FIELDS = ("commands", "accepted", "rejected", "voyages", "contacts", "saves",
-          "rollbacks", "torn_writes", "headlines")
+          "rollbacks", "torn_writes", "headlines", "stock_checks", "overflow_saves")
 ARRAYS = ("operations", "refusals", "encounters", "actions", "outcomes", "offers", "quests")
-PERSISTENCE = {"saves", "rollbacks", "torn_writes"}
+PERSISTENCE = {"saves", "rollbacks", "torn_writes", "stock_checks", "overflow_saves",
+               "peak_stock", "peak_countdown_worlds", "peak_overflow_worlds"}
 ENDINGS = {0: "active", 1: "pending defeat", 2: "retired", 3: "defeat", 4: "moon"}
 
 
@@ -46,6 +47,8 @@ def summarize(rows):
               f" {quests:8} {ends[2]:9} {ends[3]:6} {ends[4]:4} {stalls:8} {max(r['cash'] for r in group):11,}")
     print("\nTotals:", len(rows), "careers;", ", ".join(
         f"{sum(r.get(key, 0) for r in rows.values()):,} {key}" for key in FIELDS))
+    print("Stock peaks:", ", ".join(f"{key}={max(r.get(key, 0) for r in rows.values())}"
+                                    for key in ("peak_stock", "peak_countdown_worlds", "peak_overflow_worlds")))
     print("Endings:", dict(Counter(ENDINGS.get(r["ending"], str(r["ending"])) for r in rows.values())))
     print("Stops:", dict(Counter(r["stop"] for r in rows.values())))
     for field in ARRAYS:
