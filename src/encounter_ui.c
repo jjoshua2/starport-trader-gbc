@@ -2,9 +2,13 @@
 #ifdef __SDCC
 #pragma bank 7
 #endif
+#include <gb/gb.h>
+#include <gb/cgb.h>
 #include <gbdk/console.h>
+#include <string.h>
 #include <stdio.h>
 #include "encounter_ui.h"
+#include "main_game.h"
 #include "cinematic.h"
 #include "rare_ui.h"
 
@@ -43,13 +47,14 @@ void st_draw_encounter_notice(uint8_t feedback,uint8_t row) ST_GAME_BANKED {
     if(notice){gotoxy(0,row);printf("%s",notice);}
 }
 void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
-    uint16_t *drawn_round,uint8_t confirm) ST_GAME_BANKED {
+    uint16_t *drawn_round,uint8_t confirm,uint8_t last_action) ST_GAME_BANKED {
     uint8_t i;
     const STEncounterSession *enc=&g->encounter.session;
     const char *notice=encounter_notice(feedback);
     uint8_t actions[4],count=st_game_encounter_options(g,actions,good),action;
-    st_cinematic_contact(g->encounter.kind,feedback==ST_ENC_OUTCOME_STILL_FIGHTING &&
-                         enc->rounds>(*drawn_round),g->ship_type);
+    st_cinematic_contact(g->encounter.kind,(feedback==ST_ENC_OUTCOME_STILL_FIGHTING &&
+                         enc->rounds>(*drawn_round))?last_action:0u,g->ship_type,
+                         enc->opponent.ship.ship_type);
     (*drawn_round)=enc->rounds;
     if((*choice)>=count)(*choice)=0u;
     action=actions[(*choice)];
@@ -103,4 +108,171 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
     action=st_game_encounter_back_action(actions,count);
     gotoxy(0,17);printf("%s",action==ST_ENC_ACTION_IGNORE ? "A OK B PASS ST SAVE" :
         action==ST_ENC_ACTION_FLEE ? "A OK B FLEE ST SAVE" : "A OK ST SAVE");
+}
+
+/* Prepare numeric tiles in WRAM before the reveal; no VRAM access or
+ * visible outcome during the private part of the round. */
+static uint8_t auto_hud[60];
+static void auto_line(uint8_t *dst,const char *label,uint16_t value){
+    uint8_t i=0u,n=0u,digits[5];
+    while(*label)dst[i++]=(uint8_t)(*label++-32);
+    do{digits[n++]=(uint8_t)(value%10u+'0'-32);value/=10u;}while(value);
+    while(n)dst[i++]=digits[--n];
+}
+static void prepare_auto_hud(const STGame *g){
+    memset(auto_hud,0,sizeof(auto_hud));
+    auto_line(auto_hud,"Your hull: ",g->hull);
+    auto_line(auto_hud+20u,"Enemy hull: ",g->encounter.session.opponent.ship.hull);
+    auto_line(auto_hud+40u,"Battle round: ",g->encounter.session.rounds);
+}
+static void publish_auto_hud(void){
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(0u,7u,20u,3u,auto_hud);
+}
+
+/* WRAM bank 2 is reserved exclusively for the unpublished turn's rollback
+ * image. The linker and normal stack use fixed C000-CFFF and bank 1 at
+ * D000-DFFF. A complete STGame fits one spare bank, even if its live
+ * allocation straddles CFFF/D000. Copy in bounded chunks; no stack access,
+ * C calls or interrupt handler while bank 2 is mapped. Restore bank 1
+ * before EI/RET. No SRAM, no second live game and no save layout changes.
+ * Bank 0 and 1 map the same switchable WRAM; all callers run in bank 1. */
+typedef char st_auto_snapshot_fits[(sizeof(STGame)<=4096u)?1:-1];
+static void copy_auto_chunk(uint8_t *live,uint8_t *spare,uint16_t count,
+                            uint16_t restore) __sdcccall(0) __naked {
+    __asm
+        ldhl sp,#2
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        inc hl
+        ld a,(hl)
+        pop hl
+        di
+        or a
+        jr nz,005$
+        ld a,h
+        cp #0xd0
+        jr nc,003$
+        ld a,#2
+        ld (0xff70),a
+001$:
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        dec b
+        jr nz,001$
+        jr 009$
+003$:
+        ; Live bytes in bank 1; ferry through C to bank 2.
+        ld a,(hl+)
+        ld c,a
+        ld a,#2
+        ld (0xff70),a
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,#1
+        ld (0xff70),a
+        dec b
+        jr nz,003$
+        jr 009$
+005$:
+        ld a,h
+        cp #0xd0
+        jr nc,007$
+        ld a,#2
+        ld (0xff70),a
+006$:
+        ld a,(de)
+        inc de
+        ld (hl+),a
+        dec b
+        jr nz,006$
+        jr 009$
+007$:
+        ld a,#2
+        ld (0xff70),a
+        ld a,(de)
+        inc de
+        ld c,a
+        ld a,#1
+        ld (0xff70),a
+        ld a,c
+        ld (hl+),a
+        dec b
+        jr nz,007$
+009$:
+        ld a,#1
+        ld (0xff70),a
+        ei
+        ret
+    __endasm;
+}
+static void copy_auto_game(STGame *g,uint8_t restore){
+    uint8_t *live=(uint8_t *)g;
+    uint16_t offset=0u;
+    while(offset<sizeof(*g)){
+        uint16_t count=sizeof(*g)-offset,addr=(uint16_t)(live+offset);
+        if(count>128u)count=128u;
+        if(addr<0xd000u && 0xd000u-addr<count)count=0xd000u-addr;
+        copy_auto_chunk(live+offset,(uint8_t *)(0xd000u+offset),count,restore);
+        offset+=count;
+    }
+}
+static uint8_t auto_pending,auto_feedback,auto_started,auto_period;
+void st_auto_begin(const STGame *g) ST_GAME_BANKED {
+    auto_pending=0u;
+    auto_period=st_game_auto_period(g);
+    auto_started=(uint8_t)sys_time;
+}
+static uint8_t stop_auto(STGame *g){
+    if(auto_pending)copy_auto_game(g,1u);
+    auto_pending=0u;
+    return ST_AUTO_STOP;
+}
+uint8_t st_auto_poll(STGame *g,uint8_t act,uint8_t keys,uint8_t hit,
+                     uint8_t *feedback) ST_GAME_BANKED {
+    /* Right is a momentary speed override. Other new edges win even in
+     * a chord, including at the deadline. An initially held action key
+     * must be released; it never starts another automatic action. */
+    if(hit & (uint8_t)~J_RIGHT)return stop_auto(g);
+    if(keys & (uint8_t)~J_RIGHT)return ST_AUTO_WAIT;
+    if(!auto_pending){
+        st_auto_capture_begin();
+        copy_auto_game(g,0u);
+        auto_pending=1u;
+        auto_feedback=st_game_encounter_action(g,act);
+        if(auto_feedback==ST_ENC_OUTCOME_STILL_FIGHTING)prepare_auto_hud(g);
+        if(st_auto_capture_end() & (uint8_t)~J_RIGHT)return stop_auto(g);
+        /* Always take a fresh input sample after potentially lengthy work. */
+        return ST_AUTO_WAIT;
+    }
+    if((uint8_t)((uint8_t)sys_time-auto_started)<
+       ((keys&J_RIGHT)?ST_AUTO_FAST_FRAMES:auto_period))return ST_AUTO_WAIT;
+    keys=joypad();
+    if(keys & (uint8_t)~J_RIGHT)return stop_auto(g);
+    /* Releasing Right before the reveal immediately restores the chosen
+     * period, measured from the last round. No queued/catch-up turns. */
+    if((uint8_t)((uint8_t)sys_time-auto_started)<
+       ((keys&J_RIGHT)?ST_AUTO_FAST_FRAMES:auto_period))return ST_AUTO_WAIT;
+    auto_pending=0u;
+    *feedback=auto_feedback;
+    /* This is the authorization/reveal boundary. Continuing results
+     * are already formatted. For terminal actions visibly close the stop
+     * window before the durable arrival/defeat write and full redraw. */
+    if(auto_feedback==ST_ENC_OUTCOME_STILL_FIGHTING)publish_auto_hud();
+    else{
+        fill_bkg_rect(0,17,20,1,0u);
+        gotoxy(0,17);printf("RESOLVING ROUND");
+    }
+    return ST_AUTO_REVEAL;
 }
