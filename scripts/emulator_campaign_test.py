@@ -543,7 +543,7 @@ def main(build_rom, planner):
         emulator.screen.image.save(out / "campaign-moon-ending.png")
         press(emulator, "a")
         rankings = screen_lines(emulator)
-        assert "1. CHARTERED" in rankings, rankings
+        assert "1. MOON VICTORY" in rankings, rankings
         assert next(x for x in ending if x.startswith("Score: ")) in rankings
         emulator.stop()
 
