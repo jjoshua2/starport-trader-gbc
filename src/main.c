@@ -48,7 +48,7 @@ static uint8_t dumping; /* 0 market, 1 dump, 2 jettison, 3 plunder, 4 orbit buy,
 static uint32_t ticks=1UL;
 static uint8_t setup_difficulty=2u,setup_selection=0u;
 static uint8_t setup_skills[4]={5u,5u,5u,5u};
-static char setup_name[ST_SCORE_MAX_NAME+1u]="COMMANDER";
+static char setup_name[ST_SCORE_MAX_NAME+1u];
 static uint8_t setup_points_remaining(void){
     uint8_t i,sum=0;
     for(i=0;i<4;i++)sum=(uint8_t)(sum+setup_skills[i]);
@@ -465,10 +465,12 @@ static void start_new(void){
             if(restored==ST_RESTORE_RECOVERED)st_sram_load_scores(&scores);
         }
     }
+    st_name_picker_prepare(setup_name,ticks,saved_game_status);
     if(st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
           setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
         game.preferences=preferences;game.leave_empty=leave_empty;game.combat_options=combat_options;resume_failed=0u;
         (void)st_career_copy_name(game.commander_name,setup_name);
+        setup_name[0]=0;
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
         gear_category=gear_item=sell_category=gear_slot=0u;
         enc_auto=0u;
@@ -620,7 +622,7 @@ static void press(uint8_t key){
                 /* Do not inherit another player's unsaved commander setup. */
                 setup_selection=0u;setup_difficulty=2u;
                 memset(setup_skills,5,sizeof(setup_skills));
-                strcpy(setup_name,"COMMANDER");
+                setup_name[0]=0;
             }
             page=PAGE_TITLE;
         }
@@ -642,7 +644,7 @@ static void press(uint8_t key){
         draw();return;
     }
     if(page==PAGE_SETUP){
-        if(key & J_SELECT){st_name_editor_begin(setup_name);page=PAGE_NAME;draw();return;}
+        if(key & J_SELECT){st_name_editor_begin(ticks);page=PAGE_NAME;draw();return;}
         if(key & J_B){page=PAGE_TITLE;draw();return;}
         if(key & J_UP)setup_selection=setup_selection?setup_selection-1u:4u;
         if(key & J_DOWN)setup_selection=(uint8_t)((setup_selection+1u)%5u);
@@ -918,7 +920,7 @@ static void press(uint8_t key){
             if(key & J_LEFT)quantity=st_ui_quantity(quantity,limit,-5);
         }
         if(page==PAGE_TRADE){
-            if(previous!=quantity)st_draw_trade_values(quantity,limit,1u,trade_price());
+            if(previous!=quantity)st_draw_trade_values(&game,dumping>=2u?enc_good:good,(uint8_t)(dumping==5u || (!dumping && tab_sell)),quantity,limit,1u,trade_price());
             return;
         }
     }else if(page==PAGE_MAP){

@@ -108,14 +108,13 @@ def main(build_rom):
         for slot in range(CAREERS):
             if slot:select_slot(p,slot-1,slot)
             assert "A: CONTINUE" not in screen_lines(p)
-            if slot:
-                press(p,"select")
-                press(p,"select")
-                for _ in range(slot if slot<3 else 1):press(p,"down" if slot<3 else "up")
-                press(p,"a")
-                assert NAMES[slot] in screen_lines(p),screen_lines(p)
-                press(p,"a",settle=6000)
-            else:press(p,"start",settle=6000)
+            press(p,"select")
+            press(p,"select")
+            press(p,"select")
+            for _ in range(slot if slot<3 else 1):press(p,"down" if slot<3 else "up")
+            press(p,"a")
+            assert NAMES[slot] in screen_lines(p),screen_lines(p)
+            press(p,"a",settle=6000)
             verify_credits(p,1000)
             configure_combat(p,slot)
             open_hub_option(p,"MARKET")
@@ -193,6 +192,10 @@ def main(build_rom):
         press(p,"start",settle=SETTLE)
         press(p,"a",settle=6000);verify_credits(p,1000)
         verify_combat(p,1)
+        open_hub_option(p,"CAREER")
+        replacement_name=screen_lines(p)[4]
+        assert replacement_name not in ("COMMANDER","BOMMANDER")
+        press(p,"b")
         save_to_title(p)
         p.stop()
         final=ram.read_bytes()
@@ -237,7 +240,7 @@ def main(build_rom):
         for offset in (base,base+stride):
             assert raw[offset:offset+4]==b"STG1"
             end=offset+stride
-            pos=raw.find(b"COMMANDER\0",offset+14,end)
+            pos=raw.find(replacement_name.encode("ascii")+b"\0",offset+14,end)
             if pos<0:pos=raw.find(b"BOMMANDER\0",offset+14,end)
             assert pos>=0,"Fixture commander name missing"
             raw[pos]=1

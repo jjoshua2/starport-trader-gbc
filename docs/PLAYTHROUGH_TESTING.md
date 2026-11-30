@@ -267,3 +267,12 @@ purchase at the initial port, not injected cash or a new starting rule).
 summing to 20. `--flea-start` is only allowed with competitive merchant mode.
 Record those flags and the policy revision in replay/results. No new
 production difficulty, NG+ skills or game-state modifications are introduced.
+
+### Challenge lab (experimental, #135)
+
+See [NG+ difficulty lab](NG_PLUS_DIFFICULTY_LAB.md) for separate host-only
+rule profiles, 20–25-point starting allocations, and matched-seed tests of
+Hard, Veteran, Elite, original Impossible and Impossible+. The v1 ROM
+cannot enable these rules; the standard simulator and all five legacy
+modes remain unchanged. The lab uses an ephemeral in-memory save and
+ranking for the existing invariants, not a released NG+ save format.

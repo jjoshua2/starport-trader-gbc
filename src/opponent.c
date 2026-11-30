@@ -7,6 +7,9 @@
 #endif
 #include "opponent.h"
 #include <string.h>
+#ifdef ST_CHALLENGE_LAB
+#include "challenge_lab.h"
+#endif
 
 static uint16_t rnd(STEncounterRoll roll,void *rng,uint16_t n){
     return n ? roll(rng,n) : 0;
@@ -84,6 +87,9 @@ uint16_t st_enc_ship_trials(const STOpponentParams *p) ST_OPP_BANKED {
     }
     if(p->kind==ST_ENC_PIRATE || p->kind==ST_ENC_POLICE)tries+=(int32_t)p->difficulty-2;
     if(p->kind==ST_ENC_MANTIS)tries=1+p->difficulty;
+#ifdef ST_CHALLENGE_LAB
+    if(st_lab_applies(p))tries+=st_lab_profile->ship_trials;
+#endif
     if(tries<1)tries=1;
     if(tries>2000)tries=2000;
     return (uint16_t)tries;
@@ -121,7 +127,12 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
         uint8_t selected=0,found=0;
         while(!found){
             if(++rejections>30000u)return 0; /* reject impossible options */
-            selected=select_ship(roll,rng);
+#ifdef ST_CHALLENGE_LAB
+            if(st_lab_applies(p) && st_lab_profile->exact_ship_weights)
+                selected=st_lab_ship_roll((uint8_t)rnd(roll,rng,100u));
+            else
+#endif
+                selected=select_ship(roll,rng);
             if(p->kind==ST_ENC_MANTIS || permitted_ship(selected,p,bonus))found=1;
         }
         if(selected>type)type=selected;
@@ -133,6 +144,9 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
     out->ship.max_hull=type_def->hull_strength;
     gear_tries=(int32_t)(p->player_worth/150000UL)+(int32_t)p->difficulty-2;
     if(p->kind==ST_ENC_MANTIS)gear_tries=1+p->difficulty;
+#ifdef ST_CHALLENGE_LAB
+    if(st_lab_applies(p))gear_tries+=st_lab_profile->gear_trials;
+#endif
     if(gear_tries<1)gear_tries=1;
     if(gear_tries>2000)gear_tries=2000;
 
@@ -145,6 +159,10 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
             else if(gear_tries>2)count+=(uint8_t)rnd(roll,rng,2);
         }
     }else count=type_def->gadget_slots;
+#ifdef ST_CHALLENGE_LAB
+    if(st_lab_applies(p) && st_lab_profile->fill_percent && count<type_def->gadget_slots &&
+       rnd(roll,rng,100u)<st_lab_profile->fill_percent)++count;
+#endif
     if(count>ST_SLOTS)return 0;
     for(i=0;i<count;i++){
         uint8_t strongest=0;
@@ -193,6 +211,10 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
                 count+=(uint8_t)rnd(roll,rng,2);
         }
     }else count=type_def->weapon_slots;
+#ifdef ST_CHALLENGE_LAB
+    if(st_lab_applies(p) && st_lab_profile->fill_percent && count<type_def->weapon_slots &&
+       rnd(roll,rng,100u)<st_lab_profile->fill_percent)++count;
+#endif
     if(count>ST_SLOTS)return 0;
     for(i=0;i<count;i++){
         uint8_t strongest=0;int32_t k;
@@ -211,6 +233,10 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
             else if(gear_tries>1)count+=(uint8_t)rnd(roll,rng,2);
         }
     }else count=type_def->shield_slots;
+#ifdef ST_CHALLENGE_LAB
+    if(st_lab_applies(p) && st_lab_profile->fill_percent && count<type_def->shield_slots &&
+       rnd(roll,rng,100u)<st_lab_profile->fill_percent)++count;
+#endif
     if(count>ST_SLOTS)return 0;
     for(i=0;i<count;i++){
         uint8_t strongest=0;int32_t k;uint16_t maxstrength=0;
@@ -272,6 +298,13 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
     out->ship.fighter=adjust_skill(out->ship.fighter,p->difficulty);
     out->trader=adjust_skill(out->trader,p->difficulty);
     out->ship.engineer=adjust_skill(out->ship.engineer,p->difficulty);
+#ifdef ST_CHALLENGE_LAB
+    if(st_lab_applies(p)){
+        out->ship.pilot+=st_lab_profile->crew_bonus;
+        out->ship.fighter+=st_lab_profile->crew_bonus;
+        out->ship.engineer+=st_lab_profile->crew_bonus;
+    }
+#endif
     return 1;
 }
 uint16_t st_enc_opponent_bounty(const STOpponent *p) ST_OPP_BANKED {

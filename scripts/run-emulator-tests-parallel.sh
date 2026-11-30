@@ -22,6 +22,7 @@ printf '%s\n' \
   "compact-save:$PYTHON scripts/emulator_compact_save_test.py $ROM $PLANNER" \
   "defeat:$PYTHON scripts/emulator_defeat_test.py $ROM" \
   "identity:$PYTHON scripts/emulator_identity_test.py $ROM" \
+  "captain-picker:$PYTHON scripts/emulator_captain_picker.py $ROM" \
   "preview-career:$PYTHON scripts/emulator_preview_career_test.py $ROM $PLANNER" \
   "career-replay:$PYTHON scripts/emulator_career_replay.py $ROM $PLANNER" \
   "moon-replay:$PYTHON scripts/emulator_career_replay.py $ROM $PLANNER --moon" \

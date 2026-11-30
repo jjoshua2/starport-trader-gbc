@@ -31,6 +31,7 @@ STAGES = {
     "st_sram_save": "experiment and loading housekeeping",
 }
 DETAIL = ("st_random", "st_initial_stock")
+STOCK_FAST = "st_stock_for_allowed"
 FAST_RNG = "st_rng_bounded8_fast"
 
 
@@ -64,6 +65,7 @@ class Profile:
     def __init__(self, p, names):
         self.p = p
         self.names = names
+        self.detail = ("st_random", STOCK_FAST if STOCK_FAST in names else "st_initial_stock")
         self.last = None
         self.stage_cycles = defaultdict(int)
         self.detail_cycles = defaultdict(int)
@@ -82,7 +84,7 @@ class Profile:
             bank, addr = names[name]
             assert (bank == 0 and addr < 0x4000) or (bank > 0 and 0x4000 <= addr < 0x8000), (name, bank, addr)
             p.hook_register(bank, addr, self.checked(self.stage), name)
-        for name in DETAIL + ((FAST_RNG,) if FAST_RNG in names else ()):
+        for name in self.detail + ((FAST_RNG,) if FAST_RNG in names else ()):
             bank, addr = names[name]
             assert bank == 0 and addr < 0x4000, (name, bank, addr)
             p.hook_register(bank, addr, self.checked(self.enter), name)
@@ -186,7 +188,7 @@ def run(rom, names, delay):
             else:
                 raise AssertionError("Startup profiling never reached initial save")
             assert not profile.active, profile.active
-            assert profile.calls["st_initial_stock"], profile.calls
+            assert profile.calls[profile.detail[1]], profile.calls
             assert profile.calls == profile.exits, (profile.calls, profile.exits)
             if FAST_RNG in names:
                 assert profile.rng_verified == profile.calls["st_random"] + profile.direct_rng_calls
@@ -200,7 +202,7 @@ def run(rom, names, delay):
             for label, cycles in profile.stage_cycles.items():
                 print(f"  {label:39s} {cycles / CLOCK * 1000:8.2f} ms {cycles / total * 100:5.1f}%")
             generation = profile.stage_cycles[STAGES["st_find_start"]]
-            for name in DETAIL:
+            for name in profile.detail:
                 cycles = profile.detail_cycles[name]
                 assert 0 < cycles <= generation, (name, cycles, generation)
                 calls=profile.calls[name]+(profile.direct_rng_calls if name=="st_random" else 0)
