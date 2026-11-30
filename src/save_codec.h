@@ -14,7 +14,7 @@
 /* Only the current ABI-specific layout is supported. No preview migrations.
  * Keep one format marker; change it on incompatible layout changes, including
  * same-size changes. The final v1 release is the first compatibility baseline. */
-#define ST_SAVE_VERSION 7u
+#define ST_SAVE_VERSION 8u
 #define ST_SAVE_HEADER_BYTES 14u
 #define ST_SAVE_GAME_BYTES sizeof(STGame)
 #define ST_SAVE_SCORE_ENTRY_BYTES (ST_SCORE_MAX_NAME + 1u + 1u + 1u + 2u + 4u)

@@ -1,11 +1,46 @@
 /* Portable core trading/travel regression tests for the current alpha. */
 #include "game.h"
 #include "trade_screen.h"
+#include "cargo_quests.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 static STGame game, clean;
 
+static void test_arrival_repairs_and_og(void){
+    uint8_t i;
+    uint16_t max,first,second;
+    uint32_t seed;
+    assert(st_game_new(&game,384109UL,2u));
+    game.credits=200000UL;game.galaxy.systems[game.current].market.tech=7u;
+    assert(st_game_purchase_ship(&game,4u)==ST_TRADE_OK);
+    assert(st_game_buy_equipment(&game,ST_EQUIP_SHIELD,0u)==ST_TRADE_OK);
+    assert(st_game_buy_equipment(&game,ST_EQUIP_SHIELD,1u)==ST_TRADE_OK);
+    max=st_game_hull_max(&game);first=st_shields[0].power;second=st_shields[1].power;
+    game.hull=max-1u;game.shield_strength[0]=first-2u;game.shield_strength[1]=second-5u;
+    st_game_repair_tick(&game,8u); /* Four repair points: 1 hull, 6 shield. */
+    assert(game.hull==max && game.shield_strength[0]==first && game.shield_strength[1]==second-1u);
+    st_game_repair_tick(&game,1u);assert(game.shield_strength[1]==second-1u);
+    game.hull=max-10u;game.encounter.arrival_pending=1u;
+    clean=game;
+    {uint16_t n=st_random(&clean.galaxy,st_game_effective_skill(&clean,ST_SKILL_ENGINEER));
+     st_game_finish_arrival(&game);
+     assert(game.hull==max-10u+n && game.galaxy.rng_state==clean.galaxy.rng_state);
+    }
+    seed=game.galaxy.rng_state;st_game_finish_arrival(&game);assert(seed==game.galaxy.rng_state);
+    game.current=70u;
+    for(i=0u;i<ST_GOODS;i++){game.cargo[i]=1u;game.cost_basis[i]=50u;}
+    assert(!st_game_og_reward(&game)); /* Both shield slots occupied. */
+    for(i=0u;i<ST_GOODS;i++)assert(game.cargo[i]==1u && game.cost_basis[i]==50u);
+    game.shield[1]=-1;game.shield_strength[1]=0u;game.cargo[0]=2u;
+    assert(!st_game_og_reward(&game));
+    game.cargo[0]=1u;
+    assert(st_game_og_reward(&game));
+    assert(game.shield[1]==2 && game.shield_strength[1]==st_shields[2].power &&
+           game.cargo_quests.notice==ST_CARGO_NOTICE_OG);
+    for(i=0u;i<ST_GOODS;i++)assert(!game.cargo[i] && !game.cost_basis[i]);
+    assert(!st_game_og_reward(&game));
+}
 static void test_average_prices(void){
     uint8_t dest,i;
     STWorldMarket market;
@@ -224,6 +259,7 @@ int main(void){
     oldcargo=(uint16_t)st_game_hold(&game);
     assert(oldcargo==0);
     test_warp_effects();
+    test_arrival_repairs_and_og();
     test_average_prices();
     test_market_quantity_limits();
     test_port_disposal();

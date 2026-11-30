@@ -51,6 +51,6 @@
 uint16_t st_enc_orbit_price(uint8_t action,uint8_t good,uint16_t base,uint8_t roll) ST_ENC_GAME_BANKED;
 typedef struct {
     STEncounterSession session;
-    uint8_t active,ticks_left,raided,kind,inspected,orbit_offer; /* Frozen direction for this contact. */
+    uint8_t active,ticks_left,raided,kind,inspected,orbit_offer,arrival_pending; /* Frozen direction for this contact. */
 } STEncounterState;
 #endif
