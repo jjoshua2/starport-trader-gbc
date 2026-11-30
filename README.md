@@ -17,13 +17,13 @@ See [v1 scope](docs/SPEC_V1.md), [release checklist](docs/RELEASE_CHECKLIST.md),
 
 ## Controls
 
-From the title, START starts a new galaxy. A continues a live career or opens the last result for a finished one. SELECT sets commander skills, DOWN opens rankings, and B toggles sound. RIGHT opens Flight Controls, where you can disable music or reduce motion for the session. The game asks for confirmation before replacing a career. At the spaceport, SELECT opens the Port Report. In the market, LEFT/RIGHT switch buy and sell lists with prices, stock and inventory. In Galaxy Map, UP/DOWN select fuel-range worlds and A opens warp confirmation.
+From the title, START starts a new galaxy. A continues a live career or opens the last result for a finished one. SELECT sets commander skills, DOWN opens rankings, and B toggles sound. UP opens the three-career selector; confirm the desired slot with A, then Continue or New Game. RIGHT opens Flight Controls, where you can disable music or reduce motion for the session. The game asks for confirmation before replacing a career. At the spaceport, B saves and returns to the title for switching careers, START saves in place, and SELECT opens the Port Report. In the market, LEFT/RIGHT switch buy and sell lists with prices, stock and inventory. In Galaxy Map, UP/DOWN select fuel-range worlds and A opens warp confirmation.
 
 ## Shipyard controls
 
 Open **SHIPYARD** from the spaceport. D-pad UP/DOWN chooses fuel, repairs, ships and equipment. A enters and B backs out. Purchases of ships or equipment require confirmation. The shipyard offers 10 ships from the 15-model catalog. Local technology limits what the shipyard sells. Trade-in pricing includes ordinary installed equipment and cargo cost basis. Specialty gear already installed stays with you when the new ship has compatible slots. The Crew menu appears for careers with a contract from the expanded preview. Its wages and skill effects carry forward until dismissal.
 
-**Save compatibility.** Before the full v1 release, only the current save schema is supported. Preview SRAM formats v5–v21 are intentionally obsolete; an unsupported save starts at the title with no career or rankings. Each redundant CRC-checked slot contains the complete game state and rankings. No migration code is required as features are added; change the single format marker for incompatible layout changes. The full v1 release will establish the first supported compatibility baseline. Each slot also stores a 32-byte permanent profile (completed-career count, endings mask and reserved unlock bytes), with 16 reserved career-state bytes for future content. No New Game Plus gameplay or unlock condition is enabled in v1. The loader defensively clamps excess fuel to installed tank capacity.
+**Save compatibility.** Before the full v1 release, only the current save schema is supported. Preview SRAM formats v5–v21 are intentionally obsolete; an unsupported save starts at the title with no career or rankings. Each of the three career banks contains two CRC-checked copies of the complete game state, local rankings, and personal legacy profile. The cartridge uses 32 KiB SRAM (four 8 KiB banks); the fourth bank is reserved. No save in one career may overwrite another. No migration code is required as features are added; change the single format marker for incompatible layout changes. The full v1 release will establish the first supported compatibility baseline. Each career stores its own permanent profile (completion statistics, moon-victory count, captain history and reserved unlock bytes), with 16 reserved career-state bytes for future content. No New Game Plus gameplay or unlock condition is enabled in v1. The loader defensively clamps excess fuel to installed tank capacity.
 
 ## Hybrid graphics and sound
 
@@ -40,7 +40,7 @@ Engineer repairs occur during flight and at arrival, with surplus in-flight repa
 
 ## Career and rankings
 
-Open **CAREER** in the spaceport to see net worth, reputation and police record. Press A to review retirement. Retirement, defeat and moon victory each show a final score and can enter the top three. Rankings and the permanent completed-career/ending profile stay on the cartridge when you start another career.
+Open **CAREER** in the spaceport to see net worth, reputation and police record. Press A to review retirement. Retirement, defeat and moon victory each show a final score and can enter the top three. The displayed top three combine all three slots' local rankings without duplicating entries. Replacing one career preserves that slot's local rankings and permanent profile; the other slots remain untouched.
 
 
 ## Galactic Bank

@@ -9,11 +9,11 @@
 | Flash cartridge model, programmer and firmware | |
 | Tester and date | |
 
-Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB ROM and 8 KiB battery-backed SRAM. Download the ROM artifact from a successful Actions run for the exact candidate commit; extract the .gbc and compute its SHA-256 before programming. A passing emulator run is not a physical result. Follow the cartridge maker’s programming instructions and back up existing SRAM before replacing either the ROM or a saved career. Keep the checked ROM and a copy of its SRAM together.
+Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB ROM and 32 KiB battery-backed SRAM (four distinct 8 KiB banks). Download the ROM artifact from a successful Actions run for the exact candidate commit; extract the .gbc and compute its SHA-256 before programming. A passing emulator run is not a physical result. Follow the cartridge maker’s programming instructions and back up existing SRAM before replacing either the ROM or a saved career. Keep the checked ROM and a copy of its SRAM together.
 
 | Check | Pass condition | Result |
 | --- | --- | --- |
-| Cold boot | The title art and animation display. Title SELECT opens commander setup, Down opens rankings, and B toggles audible sound. | |
+| Cold boot | The title art and animation display. Title SELECT opens commander setup, Up opens the three-career selector, Down opens shared rankings, and B toggles audible sound. | |
 | Start and trade | Allocate commander points and start a career. Buy water, confirm that the credits and cargo change, then sell it through the market’s Sell tab. | |
 | Port save | Record current system, credits, day, fuel and cargo. Press START at the spaceport, wait for the screen to settle, then turn the handheld off and back on. Continue restores the recorded values. | |
 | Warp | Confirm a reachable route. Observe the planetary approach, skip it with A or B on another trip, and verify the destination and fuel. | |
@@ -24,6 +24,7 @@ Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB R
 | Career save | Confirm retirement on a disposable career, record the score, then power cycle. The title offers **A: LAST RESULT**. Open it and verify the ending and score, then check that the rankings show the score once. | |
 | Moon result | With a current-format completed moon career, select **A: LAST RESULT** and verify that the result, balance and ranking survive a cold boot. | |
 | Replace career | Start a new career with a saved one present. Cancel the first confirmation, then confirm on a second attempt. Power cycle and verify the new career and the prior rankings. | |
+| Three careers | In each slot start a differently named captain, record distinct credits and days, B at port to save and return to title, and select the next slot. Cold boot, select all three, verify each name, credits and days. Replace only slot 2 and check slots 1/3 and prior rankings remain. Verify 32 KiB SRAM readback and independent banks 0–2. | |
 | Unsupported preview SRAM | On a backed-up older preview save, program the candidate ROM while preserving SRAM. Verify that Continue is not offered, then start a new career, save and power cycle. Verify the current-format career restores. | |
 
 Link the recorded result from the release issue. Include the failing step, observed behavior and affected ROM or SRAM if a check fails.

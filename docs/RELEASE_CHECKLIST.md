@@ -21,3 +21,5 @@ This checklist reflects the verified merged baseline through #77. Use issue #1 f
 Pre-v1 saves remain deliberately disposable: no migration branches, one current format, two redundant slots. Historical preview versions are incompatible. The final compatibility baseline starts at actual v1. Exact Palm random-number sequences are not a release gate. Document deliberate behavior corrections in [ORIGINAL_BUG_FIXES.md](ORIGINAL_BUG_FIXES.md); keep original constants and defer post-v1 content.
 
 A green emulator build is software evidence, not a physical cartridge pass. Never mark that item complete without a recorded tester, hardware, ROM commit and checksum.
+
+- [ ] Three independent careers on 32 KiB MBC5 SRAM: controller selection, isolation, shared rankings, per-slot legacy, reboot, replacement and corruption rollback verified in CI and on physical cartridge.
