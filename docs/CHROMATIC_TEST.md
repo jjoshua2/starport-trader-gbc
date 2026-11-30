@@ -59,3 +59,7 @@ On a Chromatic, compare the same cartridge/firmware, brightness, volume, and sta
 
 ### Singularity quick navigation (pending physical verification)
 - [ ] With the portable singularity active, tap or hold LEFT/RIGHT to skip ten destinations per action. UP/DOWN still selects one; returning to normal warp restores ordinary route constraints. A must show a confirmation before a jump is committed.
+
+### Layout and partial redraws (pending physical verification)
+- [ ] Browse quickly through normal and singularity routes; no stale route tiles, clipped names, palette changes, or flickering commodity art. Compare back/reopen with the selected target unchanged.
+- [ ] Check fully populated save slots, long commander names, large balances/day counts, fitted shields, and long newspaper headlines. Blocked equipment purchase shows its reason without a confirmation; valid purchases still require A twice.
