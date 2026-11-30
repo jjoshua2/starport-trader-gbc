@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'tests/test_playthrough.c'
+      - 'tests/test_quest_routes.c'
       - 'scripts/summarize_playthrough.py'
       - '.github/workflows/playthrough-stress.yml'
   workflow_dispatch:
@@ -56,3 +57,11 @@ jobs:
         with:
           name: sanitized-playthrough
           path: build/playthrough/
+
+  route-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Audit 2500 fresh directed galaxy graphs
+        run: make -j4 test-quest-routes CC=gcc
