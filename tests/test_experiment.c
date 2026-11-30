@@ -49,8 +49,10 @@ static void test_success(void){
     fresh();accept();
     st_experiment_advance(&g,9u);
     assert(g.experiment_status==10u && st_experiment_open(&g));
+    assert(st_campaign_open_quests(&g)==1u);
     st_experiment_advance(&g,1u);
     assert(g.experiment_status==11u && st_experiment_open(&g));
+    assert(st_campaign_open_quests(&g)==0u);
     g.current=ST_EX_DALED;
     assert(st_campaign_event(&g)==ST_EVENT_EXPERIMENT_STOP);
     assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_EXPERIMENT && !story.prefix);
@@ -111,7 +113,25 @@ static void test_failure(void){
     assert((g.experiment_news&(ST_EX_NEWS_FAILURE|ST_EX_NEWS_RIP))==(ST_EX_NEWS_FAILURE|ST_EX_NEWS_RIP));
     assert(!memcmp(g.sell_price,old.sell_price,sizeof(g.sell_price)));
     assert(!memcmp(g.buy_price,old.buy_price,sizeof(g.buy_price)));
-    assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_EXPERIMENT && story.prefix==1u);
+    /* Isolate the arrival's global story from any other local events. */
+    g.current=ST_EX_DALED==actual ? 0u : actual;
+    memset(&g.encounter,0,sizeof(g.encounter));
+    g.port_news=0u;
+    {uint8_t i,global=0u,local=0u;
+     for(i=0u;i<240u && st_news_story(&g,i,&story);++i){
+        if(story.kind!=ST_NEWS_EXPERIMENT)continue;
+        global+=(story.prefix==3u);local+=(story.prefix==1u);
+     }
+     assert(global==1u && local==0u);
+     g.current=ST_EX_DALED;
+     global=local=0u;
+     for(i=0u;i<240u && st_news_story(&g,i,&story);++i){
+        if(story.kind!=ST_NEWS_EXPERIMENT)continue;
+        global+=(story.prefix==3u);local+=(story.prefix==1u);
+     }
+     assert(global==1u && local==1u);
+    }
+    g.current=actual;
     st_experiment_advance(&g,1u);assert(g.rip_probability==24u);
     old=g;expected=st_experiment_redirect(&old,dest);
     assert(st_experiment_redirect(&g,dest)==expected && old.galaxy.rng_state==g.galaxy.rng_state);

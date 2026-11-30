@@ -341,10 +341,13 @@ static void step_with_gadgets(STGame *g,uint8_t action,STEncounterTurn *turn){
     if(action==ST_ENC_ACTION_ATTACK && g->encounter.kind==ST_ENC_TRADER &&
        session->phase==ST_ENC_ACTIVE){
         st_enc_session_note_attack(session);
-        if(!session->opponent_fleeing &&
-           (!st_enc_total_weapons(session->opponent.ship.weapon,-1,-1) ||
-            st_random(&g->galaxy,1500u)<=(uint32_t)g->reputation*10UL/(1u+session->opponent.ship.ship_type)))
-            session->opponent_fleeing=1u;
+        /* Palm reconsiders every trader attack except TRADERFLEE;
+         * TRADERSURRENDER is a distinct posture, not TRADERFLEE. */
+        if(!session->opponent_fleeing || session->opponent_surrendered){
+            session->opponent_surrendered=0u;
+            session->opponent_fleeing=(uint8_t)(!st_enc_total_weapons(session->opponent.ship.weapon,-1,-1) ||
+                st_random(&g->galaxy,1500u)<=(uint32_t)g->reputation*10UL/(1u+session->opponent.ship.ship_type));
+        }
     }
     st_enc_session_step_reactor(session,action,turn,groll,g,st_reactor_active(g));
     if(!turn->accepted){
@@ -464,7 +467,7 @@ static uint8_t can_transfer_wild(const STGame *g){
 }
 uint8_t st_game_encounter_can_surrender(const STGame *g) ST_ENC_GAME_BANKED {
     return g && !g->game_over && g->encounter.active &&
-           g->encounter.kind==ST_ENC_PIRATE &&
+           (g->encounter.kind==ST_ENC_PIRATE || g->encounter.kind==ST_ENC_SCARAB) &&
            g->encounter.session.phase==ST_ENC_ACTIVE &&
            g->encounter.session.hostile && !g->encounter.session.opponent_fleeing;
 }
@@ -510,6 +513,10 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     uint8_t phase,result;
     if(!g || !g->encounter.active || g->game_over)return ST_ENC_OUTCOME_INVALID;
     e=&g->encounter;
+    /* Palm Attack refuses a weaponless commander before provocation,
+     * rare-contact side effects, or any combat RNG draw. */
+    if(action==ST_ENC_ACTION_ATTACK &&
+       !st_enc_total_weapons(e->session.player.weapon,-1,-1))return ST_ENC_OUTCOME_INVALID;
     if(e->kind>=ST_ENC_MARIE){
         result=st_rare_action(g,action);
         if(result!=ST_RARE_CONTINUE)return result;

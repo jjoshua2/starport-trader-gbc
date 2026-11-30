@@ -192,13 +192,12 @@ uint8_t st_game_purchase_ship_selected(STGame *g,uint8_t next,uint8_t keep) ST_G
     g->fuel=st_game_fuel_tanks(g);
     return ST_TRADE_OK;
 }
-uint8_t st_game_purchase_ship(STGame *g,uint8_t next) ST_GAME_BANKED {
-    return st_game_purchase_ship_selected(g,next,st_game_ship_transfer_mask(g,next));
-}
-uint8_t st_game_buy_equipment(STGame *g,uint8_t cat,uint8_t item) ST_GAME_BANKED {
+/* One authoritative eligibility path for preview and commit. */
+static uint8_t equipment_offer(const STGame *g,uint8_t cat,uint8_t item,
+                               uint8_t *slot,uint32_t *cost){
     uint8_t i,limit;
     uint32_t price;
-    int8_t *slots;
+    const int8_t *slots;
     if((cat==ST_EQUIP_WEAPON && item>=ST_BUYABLE_WEAPONS) ||
        (cat==ST_EQUIP_SHIELD && item>=ST_BUYABLE_SHIELDS) ||
        (cat==ST_EQUIP_GADGET && item>=ST_BUYABLE_GADGETS) ||
@@ -207,15 +206,31 @@ uint8_t st_game_buy_equipment(STGame *g,uint8_t cat,uint8_t item) ST_GAME_BANKED
         return ST_TRADE_UNAVAILABLE;
     if(gear_tech(cat,item)>g->galaxy.systems[g->current].market.tech)
         return ST_TRADE_UNAVAILABLE;
-    slots=slot_array(g,cat);
+    slots=cat==ST_EQUIP_WEAPON?g->weapon:cat==ST_EQUIP_SHIELD?g->shield:g->gadget;
     limit=slot_capacity(g->ship_type,cat);
     for(i=0;i<limit;i++)if(slots[i]<0)break;
     if(i>=limit)return ST_TRADE_NO_SLOT;
     price=gear_price(cat,item)*(uint32_t)(100u-g->trader_skill)/100u;
     if(g->debt)return ST_TRADE_DEBT;
     if(st_game_spendable(g)<price)return ST_TRADE_NO_FUNDS;
+    *slot=i;*cost=price;
+    return ST_TRADE_OK;
+}
+uint8_t st_game_equipment_buy_status(const STGame *g,uint8_t cat,uint8_t item) ST_GAME_BANKED {
+    uint8_t slot;
+    uint32_t price;
+    return equipment_offer(g,cat,item,&slot,&price);
+}
+uint8_t st_game_purchase_ship(STGame *g,uint8_t next) ST_GAME_BANKED {
+    return st_game_purchase_ship_selected(g,next,st_game_ship_transfer_mask(g,next));
+}
+uint8_t st_game_buy_equipment(STGame *g,uint8_t cat,uint8_t item) ST_GAME_BANKED {
+    uint8_t i,status;
+    uint32_t price;
+    status=equipment_offer(g,cat,item,&i,&price);
+    if(status!=ST_TRADE_OK)return status;
     g->credits-=price;
-    slots[i]=(int8_t)item;
+    slot_array(g,cat)[i]=(int8_t)item;
     if(cat==ST_EQUIP_SHIELD)g->shield_strength[i]=st_shields[item].power;
     return ST_TRADE_OK;
 }

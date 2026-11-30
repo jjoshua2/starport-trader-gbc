@@ -111,6 +111,20 @@ int main(void){
     assert(st_campaign_event(&g)==ST_EVENT_WILD_LEAVE && st_campaign_accept(&g)==ST_TRADE_OK);
     assert(!g.wild.status && !st_crew_occupied_berths(&g));
 
+    /* Confirm inline dismissal only as part of a successful voyage. */
+    g=backup;
+    for(world=0u;world<ST_SYSTEMS;world++)if(world!=g.current &&
+        (st_is_wormhole_route(&g.galaxy,g.current,world) ||
+         st_travel_distance(&g.galaxy.systems[g.current],&g.galaxy.systems[world])<=g.fuel))break;
+    assert(world<ST_SYSTEMS);
+    g.debt=100001UL;restored=g;
+    assert(st_game_travel_dismiss_wild(&g,world,0u)==ST_TRAVEL_DEBT_LIMIT && !memcmp(&g,&restored,sizeof(g)));
+    g=backup;g.credits=1000000UL;
+    restored=g;restored.wild.status=0u;
+    assert(st_game_travel(&restored,world)==ST_TRADE_OK);
+    assert(st_game_travel_dismiss_wild(&g,world,0u)==ST_TRADE_OK);
+    assert(!memcmp(&g,&restored,sizeof(g)));
+
     take_wild();st_save_store_slots(ram,&g);
     assert(st_save_load_slots(&restored,ram) && restored.wild.status==1u);
     g.current=ST_EVENT_KRAVAT;

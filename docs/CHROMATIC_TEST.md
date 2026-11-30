@@ -53,3 +53,13 @@ On a Chromatic, compare the same cartridge/firmware, brightness, volume, and sta
 ### Session selection memory (pending physical verification)
 - [ ] Reopen the market after switching tabs, travel, and encounter cargo dialogs; verify the last market commodity remains selected. Switch careers and verify the default Water/Buy selection.
 - [ ] Reopen the Navigator after selecting a destination; verify the route and confirmation agree. Travel to a new port or change ships/fuel and verify only valid normal routes can be confirmed.
+
+### Quest log pagination (pending physical verification)
+- [ ] With seven or more active missions/rewards, use UP/DOWN to reach every entry. Verify reserved bays, passenger notes and remaining warps stay visible; B returns and reopening starts on page one.
+
+### Singularity quick navigation (pending physical verification)
+- [ ] With the portable singularity active, tap or hold LEFT/RIGHT to skip ten destinations per action. UP/DOWN still selects one; returning to normal warp restores ordinary route constraints. A must show a confirmation before a jump is committed.
+
+### Layout and partial redraws (pending physical verification)
+- [ ] Browse quickly through normal and singularity routes; no stale route tiles, clipped names, palette changes, or flickering commodity art. Compare back/reopen with the selected target unchanged.
+- [ ] Check fully populated save slots, long commander names, large balances/day counts, fitted shields, and long newspaper headlines. Blocked equipment purchase shows its reason without a confirmation; valid purchases still require A twice.

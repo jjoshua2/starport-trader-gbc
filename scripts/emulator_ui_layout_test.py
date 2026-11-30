@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Exercise 20-column layouts and full-screen cursor latency on a real ROM.
+
+The synthetic save is written using the production codec; this is a UI
+boundary fixture, not a controller-only gameplay replay.
+"""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import re
+import shutil
+import subprocess
+import sys
+
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from emulator_crew_test import select_shipyard
+
+NAME = "ABCDEFGHIJKLMNOPQRST"
+HEADLINE = "Invasion Imminent! Plans in Place to Repel Hostile Invaders."
+
+
+def bank(p, index=0):
+    return bytes(p.memory[index, 0xA000:0xBFFF]) + bytes([p.memory[index, 0xBFFF]])
+
+
+def tilemap(p):
+    return tuple(bytes(p.memory[0x9800 + 32 * y:0x9800 + 32 * y + 20])
+                 for y in range(18))
+
+
+def measure_move(p, key, expected, budget):
+    p.button_press(key)
+    for frame in range(1, budget + 1):
+        p.tick(1, render=False)
+        if frame == 2:
+            p.button_release(key)
+        assert not p.memory[0xFF4D] & 0x80, "Ordinary browsing entered turbo"
+        if tilemap(p) == expected:
+            p.button_release(key)
+            p.tick(3, render=False)
+            assert tilemap(p) == expected, "Screen changed after reported completion"
+            return frame
+    p.button_release(key)
+    raise AssertionError(f"Completed {key} redraw exceeded {budget} frames: {screen_lines(p)}")
+
+
+def check(p, out):
+    before = [bank(p, i) for i in range(4)]
+    press(p, "down", settle=1200)
+    rows = screen_lines(p)
+    assert "CAREER RANKINGS" in rows and NAME in rows, rows
+    assert any(re.fullmatch(r"Day 65535 +NORMAL", row) for row in rows), rows
+    press(p, "b")
+    press(p, "up", settle=1200)
+    rows = screen_lines(p)
+    for slot in range(4):
+        row = 3 + 3 * slot
+        assert f"SLOT {slot + 1}: ACTIVE" in rows[row], rows
+        assert rows[row + 1:row + 3] == [NAME, "Day 65535"], rows
+    assert rows[17] == "A: SELECT  B: BACK"
+    p.screen.image.save(out / "layout-four-full-slots.png")
+    press(p, "down")
+    expected = tilemap(p)
+    press(p, "up")
+    slot_frames = measure_move(p, "down", expected, 4)
+    press(p, "up")
+    press(p, "b")
+    press(p, "a", settle=1200)
+    rows = screen_lines(p)
+    assert rows[3] == "Credits: 99999999", rows
+    assert rows[4] == "Day 65535 Fuel 13/13", rows
+    assert rows[5] == "Termite 70/70 bays", rows
+    open_hub_option(p, "MARKET")
+    press(p, "right")
+    rows = screen_lines(p)
+    assert rows[2].startswith("SELL") and rows[2].endswith("99999999"), rows
+    assert rows[4].split()[-1] == "70", rows
+    press(p, "a")
+    rows = screen_lines(p)
+    assert "Owned: 70" in rows and "Free bays: 0" in rows, rows
+    press(p, "select")
+    assert "Quantity: 70 / 70" in screen_lines(p), screen_lines(p)
+    p.screen.image.save(out / "layout-full-cargo.png")
+    press(p, "b")
+    press(p, "b")
+
+    open_hub_option(p, "SHIPYARD")
+    rows = screen_lines(p)
+    assert rows[4][:12].strip() == "Cargo 70/70", rows
+    assert rows[6][:12].strip() == "Hull 200/200", rows
+    press(p, "select")
+    rows = screen_lines(p)
+    assert rows[4] == "1 Morgan's laser", rows
+    assert rows[8:11] == ["1 Energy 100/100", "2 Reflective 200/200", "3 Lightning 350/350"], rows
+    assert rows[12:15] == ["1 5 extra cargo bays", "2 5 extra cargo bays", "3 (not available)"], rows
+    p.screen.image.save(out / "layout-fitted-full.png")
+    press(p, "b")
+    select_shipyard(p, "BUY EQUIPMENT")
+    press(p, "down")
+    assert "Beam laser" in screen_lines(p), screen_lines(p)
+    expected = tilemap(p)
+    press(p, "up")
+    gear_frames = measure_move(p, "down", expected, 12)
+    press(p, "b")
+    press(p, "b")
+
+    open_hub_option(p, "BANK")
+    rows = screen_lines(p)
+    assert "Credits: 99999999" in rows and "Debt: 99999999" in rows, rows
+    press(p, "right")
+    rows = screen_lines(p)
+    assert rows[14] == "Fees paid 4294967295", rows
+    assert rows[17] == "B: BANK", rows
+    p.screen.image.save(out / "layout-max-fees.png")
+    press(p, "b")
+    press(p, "b")
+    open_hub_option(p, "CAREER")
+    rows = screen_lines(p)
+    assert rows[4] == NAME and re.fullmatch(r"Day 65535 +NORMAL", rows[5]), rows
+    assert "Police: -32768" in rows and "Reputation: 65535" in rows, rows
+    press(p, "right")
+    rows = screen_lines(p)
+    assert rows[4] == NAME and "Kills: 4294967295" in rows, rows
+    assert "Record: Psycho" in rows and "Rep: Elite" in rows, rows
+    p.screen.image.save(out / "layout-max-stats.png")
+    press(p, "b")
+    press(p, "b")
+    press(p, "select")
+    press(p, "select")
+    for _ in range(120):
+        rows = screen_lines(p)
+        if " ".join(row for row in rows[9:14] if row) == HEADLINE:
+            break
+        assert "DOWN: NEXT" in rows, rows
+        press(p, "down")
+    else:
+        raise AssertionError("Long headline was missing")
+    assert rows[17] == "B: PORT REPORT", rows
+    p.screen.image.save(out / "layout-long-headline.png")
+    assert [bank(p, i) for i in range(4)] == before, "UI-only browsing changed SRAM"
+    print(f"PASS: max-width fixture, 4 full slots, full cargo, gear, stats, long headline; "
+          f"slot cursor {slot_frames}f, equipment cursor {gear_frames}f", flush=True)
+
+
+def main(rom, planner):
+    out = Path("build/smoke")
+    out.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="starport-ui-layout-") as temp:
+        local = Path(temp) / "layout.gbc"
+        shutil.copyfile(rom, local)
+        raw = subprocess.check_output([str(planner.resolve()), "--ui-layout-extremes"])
+        assert len(raw) == 32768
+        # Identical valid records exercise the layout of all four populated
+        # banks. Distinct player identity is covered by save-slots tests.
+        local.with_suffix(".gbc.ram").write_bytes(raw[:8192] * 4)
+        p = boot(local)
+        try:
+            check(p, out)
+        finally:
+            p.stop(save=False)
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]), Path(sys.argv[2]))
