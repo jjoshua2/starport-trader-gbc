@@ -150,8 +150,15 @@ int main(void){
     g.cargo[0]=1u;g.cost_basis[0]=15250u;
     assert(st_game_ship_delta(&g,2u)==1L);
     assert(st_game_purchase_ship(&g,2u)==ST_TRADE_OK && g.credits==499999UL);
-    /* Palm BuyShipEvent.c and Cargo.c BuyItem: debt prohibits paid
-     * upgrades, not a sale/trade-down returning credits. */
+    /* A base-price credit from selling rare gear must not disguise a paid
+     * upgrade when that gear is retained. Reject without mutation. */
+    fresh();g.weapon[0]=ST_BUYABLE_WEAPONS;g.debt=1u;
+    assert(st_game_ship_delta_selected(&g,2u,0u)==-20750L);
+    assert(st_game_ship_delta_selected(&g,2u,1u)==16750L);
+    {STGame before=g;
+     assert(st_game_purchase_ship_selected(&g,2u,1u)==ST_TRADE_DEBT);
+     assert(!memcmp(&before,&g,sizeof(g)));}
+    /* Debt prohibits paid upgrades, not a sale/trade-down returning credits. */
     fresh();
     g.debt=1u;
     assert(st_game_ship_delta(&g,2)>0);

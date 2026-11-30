@@ -98,7 +98,8 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
     for(i=0u;i<6u;i++)if(g->rare_news&(1u<<i)){
         if(emit(&index,out,g->current,ST_NEWS_CAPTAIN,i))return 1u;
     }
-    if(g->current==ST_EVENT_GEMULON && g->campaign_extra.invasion==ST_INVASION_ACKNOWLEDGED)
+    if(g->current==ST_EVENT_GEMULON && (g->campaign_extra.invasion==ST_INVASION_FAILED ||
+       g->campaign_extra.invasion==ST_INVASION_ACKNOWLEDGED))
         flags|=ST_PORT_NEWS_BIT(ST_PORT_GEMULON_FAILED);
     for(i=0u;i<ST_PORT_LITTER;i++)if(flags&ST_PORT_NEWS_BIT(i))
         if(emit(&index,out,g->current,ST_NEWS_EVENT,i))return 1u;
