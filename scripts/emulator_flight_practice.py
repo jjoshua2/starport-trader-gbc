@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Real-ROM optional Flight Academy practice, including four-bank isolation."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import shutil
+import sys
+
+from emulator_defeat_test import boot, press, screen_lines
+from emulator_interrupted_save import cartridge, select_bank
+
+
+def expect(p, *labels):
+    rows = screen_lines(p)
+    for label in labels:
+        assert label in rows, (label, rows)
+
+
+def snap(p, name):
+    p.tick(1, render=True)
+    out = Path("build/smoke")
+    out.mkdir(parents=True, exist_ok=True)
+    p.screen.image.save(out / f"academy-{name}.png")
+
+
+def check(p, before):
+    press(p, "down")
+    expect(p, "FLIGHT DRILL 1/6", "SIMULATION - NO SAVE", "TRAINING PORT A")
+    snap(p, "01-port")
+    press(p, "left")
+    expect(p, "BUY MARKET")
+    press(p, "a")
+    expect(p, "BUY WATER", "Quantity: 1/5", "Total: 20 cr")
+    press(p, "right")
+    expect(p, "Quantity: 5/5", "Total: 100 cr")
+    press(p, "b")
+    expect(p, "BUY MARKET", "Credits: 3000", "Water: 0/5 bays")
+    press(p, "a")
+    p.button_press("up")
+    p.tick(55)
+    p.button_release("up")
+    p.tick(20)
+    expect(p, "Quantity: 5/5")
+    press(p, "select")
+    expect(p, "Quantity: 1/5")
+    press(p, "select")
+    expect(p, "Quantity: 5/5")
+    snap(p, "02-buy")
+    press(p, "a")
+    expect(p, "Credits: 2900", "Water: 5/5 bays")
+    press(p, "right")
+    expect(p, "TRAINING NAVIGATOR", "Fuel range: 10 pc", "Distant     17 OUT")
+    snap(p, "03-route")
+    press(p, "down")
+    press(p, "a")
+    expect(p, "WARP TO CINDER", "Fuel left: 1 pc")
+    press(p, "b")
+    expect(p, "TRAINING NAVIGATOR", "Fuel range: 10 pc")
+    press(p, "up")
+    press(p, "a")
+    expect(p, "WARP TO BOREAL", "Fuel left: 4 pc")
+    press(p, "a")
+    expect(p, "TRAINING PORT B")
+    press(p, "left")
+    expect(p, "BUY MARKET")
+    press(p, "right")
+    expect(p, "SELL MARKET")
+    press(p, "a")
+    expect(p, "SELL WATER", "Quantity: 1/5", "Profit: +15 cr")
+    press(p, "a")
+    expect(p, "SELL MARKET", "Credits: 2935", "Water: 4/5 bays")
+    press(p, "a")
+    press(p, "select")
+    expect(p, "Quantity: 4/4", "Profit: +60 cr")
+    snap(p, "04-sale")
+    press(p, "a")
+    expect(p, "SERVICE SHIP", "Credits: 3075", "Fuel: 4/14", "Hull: 80/100", "Total: 40 cr")
+    snap(p, "05-service")
+    press(p, "a")
+    expect(p, "Credits: 3035", "Fuel: 14/14", "Hull: 100/100", "Service complete.")
+    press(p, "a")
+    expect(p, "SHIPYARD EQUIPMENT")
+    press(p, "a")
+    expect(p, "BUY PULSE LASER?", "Left: 1035 cr")
+    press(p, "b")
+    expect(p, "SHIPYARD EQUIPMENT", "Credits: 3035")
+    press(p, "a")
+    press(p, "a")
+    expect(p, "PRACTICE CONTACT")
+    snap(p, "06-manual")
+    press(p, "a")
+    expect(p, "AUTO PAUSED", "Round: 1")
+    press(p, "select", settle=8)
+    # Observe actual revealed rounds, not a fixed screenshot delay.
+    def current():
+        return int(next(row for row in screen_lines(p) if row.startswith("Round: ")).split()[1])
+    def next_round():
+        old = current()
+        for frame in range(1, 61):
+            p.tick(1, render=False)
+            if current() != old:
+                assert current() == old+1
+                return frame
+        raise AssertionError("Practice round did not advance")
+    p.tick(6)
+    expect(p, "AUTO ATTACK")
+    p.button_press("right")
+    next_round()
+    fast = next_round()
+    p.button_release("right")
+    medium = next_round()
+    assert 11 <= fast <= 18 and 25 <= medium <= 35, (fast, medium)
+    expect(p, "Boost: DONE", "Release: DONE")
+    snap(p, "07-auto")
+    # A new B edge while Right remains held wins over the speed override.
+    p.button_press("right")
+    p.tick(1)
+    before_stop=current()
+    p.button_press("b")
+    p.tick(2)
+    p.button_release("b")
+    p.button_release("right")
+    p.tick(120)
+    expect(p, "AUTO PAUSED", f"Round: {before_stop}")
+    snap(p, "08-paused")
+    press(p, "b")
+    expect(p, "SAFE AT PORT", "Credits: 1035")
+    press(p, "start")
+    expect(p, "DRILL COMPLETE", "No career changed.")
+    snap(p, "09-done")
+    assert cartridge(p)==before, "Practice wrote one of the four SRAM banks"
+    press(p, "a")
+    print(f"PASS: practice completed; fast/medium revealed round periods {fast}/{medium} frames")
+
+
+def main(build_rom):
+    with TemporaryDirectory(prefix="starport-flight-drill-") as tmp:
+        rom=Path(tmp)/"drill.gbc"
+        shutil.copyfile(build_rom,rom)
+        p=boot(rom)
+        try:
+            blank=cartridge(p)
+            press(p,"right")
+            expect(p,"FLIGHT CONTROLS","DOWN: PRACTICE")
+            press(p,"down")
+            press(p,"b")
+            expect(p,"FLIGHT CONTROLS")
+            press(p,"b")
+            assert cartridge(p)==blank, "Skipping training touched blank cartridge"
+            # Four distinct actual saves (seeds and names can be default).
+            for slot in range(4):
+                if slot:select_bank(p,slot-1,slot)
+                press(p,"start",settle=1000)
+                expect(p,"Credits: 1000")
+                press(p,"b",settle=1000)
+                expect(p,"A: CONTINUE")
+            before=cartridge(p)
+            assert all(before[n*8192:n*8192+4]==b"STG1" for n in range(4))
+            press(p,"right")
+            check(p,before)
+            expect(p,"FLIGHT CONTROLS")
+            press(p,"b")
+            assert cartridge(p)==before
+            # Run from a live career's lesson with reduced motion enabled.
+            press(p,"right")
+            press(p,"a")
+            expect(p,"Reduced motion: ON")
+            press(p,"b")
+            press(p,"a",settle=1000)
+            expect(p,"Credits: 1000")
+            press(p,"select")
+            press(p,"up")
+            press(p,"select")
+            expect(p,"COMBAT OPTIONS")
+            press(p,"select")
+            expect(p,"FLIGHT ACADEMY 4/5")
+            before_live=cartridge(p)
+            check(p,before_live)
+            expect(p,"FLIGHT ACADEMY 4/5")
+            for _ in range(4):press(p,"b")
+            expect(p,"Credits: 1000")
+            assert cartridge(p)==before_live,"Live career or cartridge metadata changed"
+            press(p,"b",settle=1000)
+            p.stop()
+            p=boot(rom)
+            expect(p,"A: CONTINUE")
+            press(p,"a",settle=1000)
+            expect(p,"Credits: 1000")
+        finally:
+            p.stop(save=False)
+    print("PASS: skip/replay, four-bank isolation, live-career return, reduced motion, cold resume")
+
+
+if __name__=="__main__":
+    main(Path(sys.argv[1]))
