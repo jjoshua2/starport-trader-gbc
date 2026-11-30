@@ -13,6 +13,12 @@ def bank_rows(p):
 def snapshot(p):
     return bytes(p.memory[0, 0xA000:0xBFFF]) + bytes([p.memory[0, 0xBFFF]])
 
+def attributes(p,row):
+    return bytes(p.memory[1,0x9800+32*row:0x9800+32*row+20])
+
+def expect_color(p,row,palette):
+    assert attributes(p,row)==bytes([palette])*20,(row,palette,attributes(p,row))
+
 def tilemap(p):
     return tuple(bytes(p.memory[0x9800+32*y:0x9800+32*y+20]) for y in range(18))
 
@@ -45,12 +51,19 @@ def check(p):
     press(p, "b")
     open_hub_option(p, "BANK")
     credits, debt = bank_rows(p)
+    expect_color(p,3,1);expect_color(p,5,2);expect_color(p,6,3)
+    # Validate actual pixels, not merely palette indices. Header band
+    # and ordinary paper have visibly different blank backgrounds.
+    image=p.screen.image
+    assert image.getpixel((159,31))!=image.getpixel((159,39))
+    image.save("build/smoke/bank-color.png")
     limit = int(screen_lines(p)[9])
     assert limit >= 500 and not debt
     before = snapshot(p)
     press(p, "up")
     rows = screen_lines(p)
     assert rows[3] == "BORROW CREDITS" and rows[8] == f"Maximum: {limit}", rows
+    expect_color(p,3,1);expect_color(p,10,2);expect_color(p,12,2)
     initial=tilemap(p)
     press(p, "select")
     assert screen_lines(p)[10] == f"Amount: {limit}"
@@ -67,6 +80,7 @@ def check(p):
     press(p,"left")
     assert tilemap(p)==zero
     step_frames=measure(p,"right",large_step)
+    expect_color(p,10,2);expect_color(p,12,2)
     print(f"Bank amount redraw: {max(max_frames,zero_frames)}f; step redraw: {step_frames}f",flush=True)
     press(p, "b")
     assert bank_rows(p) == (credits, debt) and snapshot(p) == before
@@ -79,6 +93,7 @@ def check(p):
     assert screen_lines(p)[10] == "Amount: 389", screen_lines(p)
     press(p, "a")
     assert bank_rows(p) == (credits + 389, 389)
+    expect_color(p,6,4);expect_color(p,12,3)
     press(p, "down")
     assert screen_lines(p)[3] == "REPAY DEBT"
     assert screen_lines(p)[10] == "Amount: 389"
@@ -103,8 +118,13 @@ def check(p):
     assert bank_rows(p) == (credits + 500, 500)
     press(p, "select")
     assert bank_rows(p) == (credits, 0)
+    expect_color(p,6,3)
     press(p, "right")
     assert "SHIP COVERAGE" in screen_lines(p)
+    expect_color(p,3,1);expect_color(p,5,4);expect_color(p,6,4)
+    p.screen.image.save("build/smoke/coverage-color.png")
+    press(p,"b");press(p,"b")
+    for y in range(18):expect_color(p,y,0)
     print("PASS: direct market/map shortcuts, exact loans and repayment, max/zero, cancellation, legacy controls")
 
 if __name__ == "__main__":

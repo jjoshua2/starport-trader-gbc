@@ -28,10 +28,20 @@ def check_port_report(emulator):
     assert report[12] in {f"Pirates {i}: {label}" for i,label in enumerate(activity)},report
     assert report[14] in {"OK: Blasters", "Ban: Blasters"}, report
     assert report[15] in {"OK: Alien Crystals", "Ban: Alien Crystals"}, report
+    def attrs(row):
+        return bytes(emulator.memory[1,0x9800+32*row:0x9800+32*row+20])
+    assert attrs(3)==bytes([1])*20
+    assert attrs(6)==attrs(11)==bytes([2])*20
+    pirates=int(report[12].split()[1].rstrip(":"))
+    assert attrs(12)==bytes([5 if pirates>=5 else 4 if pirates else 3])*20
+    for row in (14,15):
+        assert attrs(row)==bytes([3 if report[row].startswith("OK:") else 5])*20
+    assert emulator.screen.image.getpixel((159,31))!=emulator.screen.image.getpixel((159,39))
     emulator.screen.image.save("build/smoke/port-report.png")
     press(emulator, "up")
     options = screen_lines(emulator)
     assert "FLIGHT OPTIONS" in options and options[4].endswith("OFF"), options
+    assert all(attrs(y)==bytes(20) for y in range(18)), "Port report attributes leaked into Options"
     press(emulator, "a", settle=1200)
     assert screen_lines(emulator)[4].endswith("ON")
     press(emulator, "a", settle=1200)  # Keep the original default for the warp test.

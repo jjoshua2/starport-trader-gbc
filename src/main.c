@@ -36,6 +36,7 @@
 #include "mercenary_ui.h"
 #include "ui_input.h"
 #include "bank_ui.h"
+#include "ui_colors.h"
 #include "service_ui.h"
 
 enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP, PAGE_ENCOUNTER, PAGE_ENDING, PAGE_BANK, PAGE_CAREER, PAGE_RETIRE, PAGE_RANKINGS, PAGE_RESTART, PAGE_COVERAGE };
@@ -214,6 +215,7 @@ static void draw(void){
     st_cinematic_clear();
     st_trade_render_clear();
     st_clear_ship_portrait();
+    st_ui_colors_clear();
     apply_palette();
     cls();
     if(arrival_frames){
