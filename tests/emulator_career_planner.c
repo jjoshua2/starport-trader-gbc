@@ -282,6 +282,17 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.encounter.session.opponent.kind=ST_ENC_PIRATE;
         game.encounter.session.opponent.ship.ship_type=ST_SHIP_GNAT;
         game.encounter.session.opponent.cargo[ST_GOOD_WATER]=1u;
+    } else if (!strcmp(type, "--compact-stock")) {
+        uint8_t next=(uint8_t)((game.current+1u)%ST_SYSTEMS);
+        uint8_t other=(uint8_t)((game.current+ST_SYSTEMS-1u)%ST_SYSTEMS);
+        /* Save-codec fixture only; no travel or stock regeneration. */
+        game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=512u;
+        game.galaxy.systems[game.current].countdown=2u;
+        game.galaxy.systems[next].stock[ST_GOOD_WATER]=1025u;
+        game.galaxy.systems[next].countdown=1u;
+        game.galaxy.systems[other].stock[ST_GOOD_FURS]=300u;
+        game.galaxy.systems[other].countdown=3u;
+        if(!game.buy_price[ST_GOOD_WATER])return 1;
     } else if (!strcmp(type, "--market-unquoted-good")) {
         /* Arrive at a low-tech port carrying one quoted and one unquoted good. */
         game.galaxy.systems[game.current].market.tech = st_goods[ST_GOOD_ROBOTS].tech_usage - 1u;
@@ -364,12 +375,23 @@ int main(int argc, char *argv[]) {
     uint8_t earn_moon=(uint8_t)(argc==2 && !strcmp(argv[1],"--earn-moon"));
     uint8_t navigate_moon=(uint8_t)(argc==2 && !strcmp(argv[1],"--moon-route"));
     uint8_t read_progress=(uint8_t)(argc==2 && !strcmp(argv[1],"--profile-progress"));
-    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress)
+    uint8_t read_stock=(uint8_t)(argc==2 && !strcmp(argv[1],"--stock-snapshot"));
+    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock)
         return write_fixture(argv[1], sram);
     if ((argc != 1 && argc != 2) || fread(sram, 1, sizeof(sram), stdin) != sizeof(sram) ||
         !st_save_load_slots(&game, sram)) {
         fputs("Could not load the cartridge snapshot with the packed Game Boy layout\n", stderr);
         return 1;
+    }
+    if(read_stock){
+        unsigned i,j;
+        printf("%u\n",(unsigned)game.current);
+        for(i=0u;i<ST_SYSTEMS;i++){
+            for(j=0u;j<ST_GOODS;j++)
+                printf("%s%u",j?" ":"",(unsigned)game.galaxy.systems[i].stock[j]);
+            putchar('\n');
+        }
+        return 0;
     }
     if(read_progress){
         STProfileProgress progress;
