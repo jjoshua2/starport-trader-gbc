@@ -83,7 +83,11 @@ void st_game_quotes(STGame *g) ST_GAME_BANKED {
         /* Same draw assignment as the existing GCC/GBDK ROM. */
         minus=st_random(&g->galaxy,(uint16_t)st_goods[i].variance);
         plus=st_random(&g->galaxy,(uint16_t)st_goods[i].variance);
+#ifdef ST_HEADROOM_REFERENCE
         price=st_price_after_event(i,market,plus,minus);
+#else
+        price=st_price_from_standard(i,market.status,raw,plus,minus);
+#endif
         /* Port of original RecalculateBuyPrices: sellers receive the raw
          * quote (minus the criminal penalty), while purchasing costs
          * 1..12% more depending on the trader skill and production tech.

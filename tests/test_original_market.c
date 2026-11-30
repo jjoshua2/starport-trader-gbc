@@ -68,6 +68,14 @@ int main(void) {
                 STWorldMarket m={7,7,status,resource,2};
                 int32_t price=st_price_after_event(good,m,0,0);
                 assert(price>=0);
+                assert(price==st_price_from_standard(good,status,st_standard_price(good,m),0u,0u));
+                {
+                    uint16_t high=(uint16_t)(st_goods[good].variance-1);
+                    int32_t standard=st_standard_price(good,m);
+                    assert(st_price_after_event(good,m,high,0u)==st_price_from_standard(good,status,standard,high,0u));
+                    assert(st_price_after_event(good,m,0u,high)==st_price_from_standard(good,status,standard,0u,high));
+                    assert(st_price_from_standard(good,status,standard,high+1u,0u)==0);
+                }
                 assert(st_sell_price(price,1)<=price);
                 assert(st_initial_stock(good,m,2,2,4,9,0)>=0);
                 ++cases;
