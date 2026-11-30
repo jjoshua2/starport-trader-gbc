@@ -74,6 +74,10 @@ Additional confirmed Android annotations: Ship.java:341 (fuel compactor valuatio
 
 Palm `Traveler.c:581–585` decreases a positive police record toward clean every third voyage day. The port erroneously increased it, allowing a player to become a hero simply by repeatedly warping. Restore the original decrement, without changing the negative-record recovery cadence or market generation. `test_game` checks all five difficulties, the zero floor, and a rejected voyage's atomicity. This is a port parity repair, not an original Palm defect.
 
+## Arrest safeguards
+
+Palm `Encounter.c:666` calculates the fine from signed net worth and police record. Either negative net worth or a positive record (for example, a clean commander arrested with Wild) can yield a negative fine, creating credits. Preserve the existing port's nonnegative inputs, 500-credit minimum, and Wild's original 5% surcharge. `test_wild` covers both cases. For an unaffordable fine, Palm `Encounter.c:746` uses `CurrentShipPrice(true)`; retain the insured hull value despite tribbles and include remaining legal cargo. This is a port parity repair. Palm `Arrival()` only updates the destination market (`Traveler.c:2434`); do not add `Travel()`'s separate normal-arrival maintenance or tribble growth to arrests. Regression coverage distinguishes these paths.
+
 ## Experiment/singularity safeguards
 
 Palm WarpFormEvent.c consumes the singularity before DoWarp's debt/crew/insurance/tax checks. The port consumes it only once preflight succeeds. Traveler.c decrements a byte-valued rip probability by the entire imprisonment term without clamping, and calculates the intended destination's prices before a rip redirects the ship. Clamp the probability to zero, and calculate market quotes for the actual destination. Keep the original 25% initial probability (first rip forced), one percentage point decay per day, and one-use free warp. The final legal experiment day (status 11) remains visible in the quest log. `test_experiment` covers these boundaries, migration, CRC and the exact no-charge/no-day rule.

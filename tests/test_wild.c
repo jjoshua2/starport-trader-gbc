@@ -5,6 +5,8 @@
 #include "save_codec.h"
 #include "news.h"
 #include "recovery.h"
+#include "cargo_quests.h"
+#include "bank_rules.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -87,6 +89,38 @@ static void test_arrest_market(void){
     assert(g.campaign_extra.invasion==ST_INVASION_FAILED);
     assert(g.galaxy.rng_state==backup.galaxy.rng_state);
 }
+static void test_arrest_edges(void){
+    uint32_t credits;
+    uint8_t i;
+    STBank expected={0};
+    /* Forced sale uses the insured hull valuation, plus remaining legal cargo. */
+    assert(st_game_new(&g,44199UL,2u));
+    g.credits=0u;st_game_set_police_score(&g,-6);
+    st_tribbles_set(&g,50u);
+    g.cargo[ST_GOOD_WATER]=2u;g.cost_basis[ST_GOOD_WATER]=64u;
+    assert(st_game_ship_tradein(&g)==4064L && st_game_ship_without_cargo(&g,1u)==9000L);
+    st_campaign_wild_arrest(&g);
+    assert(g.ship_type==0u && g.credits==8564u && !st_tribbles(&g) && !st_game_hold(&g));
+    /* A positive police record cannot turn Wild's fine into a reward. */
+    take_wild();st_game_set_police_score(&g,20);credits=g.credits;
+    st_campaign_wild_arrest(&g);
+    assert(g.credits==credits-525u && !g.wild.status);
+    /* Negative net worth cannot turn the fine into a credit against debt. */
+    assert(st_game_new(&g,44199UL,2u));
+    g.credits=500u;g.debt=100000UL;st_game_set_police_score(&g,-6);
+    expected.debt=g.debt;
+    for(i=0u;i<30u;i++)(void)st_bank_interest(&expected);
+    st_campaign_wild_arrest(&g);
+    assert(!g.credits && g.debt==expected.debt && g.ship_type==ST_SHIP_GNAT);
+    /* Arrest skips normal Travel() arrival processing, as in Palm. */
+    take_wild();g.preferences|=ST_PREF_AUTO_FUEL|ST_PREF_AUTO_REPAIR;
+    g.fuel=1u;g.hull=60u;g.encounter.active=1u;
+    g.encounter.arrival_pending=1u;g.cargo_quests.arrival_pending=1u;
+    st_tribbles_set(&g,50u);g.cargo[ST_GOOD_WATER]=2u;g.cost_basis[ST_GOOD_WATER]=64u;
+    st_campaign_wild_arrest(&g);
+    assert(!g.encounter.active && !g.encounter.arrival_pending && !g.cargo_quests.arrival_pending);
+    assert(g.hull==60u && g.fuel==1u && st_tribbles(&g)==50u && g.cargo[ST_GOOD_WATER]==2u);
+}
 int main(void){
     uint8_t i,world;
     uint16_t bribe;
@@ -159,6 +193,7 @@ int main(void){
     assert(st_recovery_on_loss(&g) && !g.wild.status && g.police_score==-10);
     test_surrender();
     test_arrest_market();
+    test_arrest_edges();
     puts("PASS: Wild transport, berth/weapon gates, original Zeethibal skills, patrol bribe and arrest, surrender and invasion market, save/recovery");
     return 0;
 }
