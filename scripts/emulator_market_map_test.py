@@ -189,7 +189,7 @@ def check_map(emulator, out, planner):
     layout = read_map_layout(emulator, planner)
     open_hub_option(emulator, "GALAXY MAP")
     rows = screen_lines(emulator)
-    assert rows[2] == "GALAXY NAVIGATOR" and all(
+    assert rows[2] == "GALAXY MAP SEL:VIEW" and all(
         label in rows[3] for label in ("Here", "Range", "Target")
     ), rows
     metrics = re.fullmatch(r"Routes:(\d+)  F:(\d+)/(\d+)", rows[13])
@@ -245,6 +245,65 @@ def check_map(emulator, out, planner):
     press(emulator, "b")
     assert f"Fuel cost: {cost}" in screen_lines(emulator)
 
+
+def check_tech_view(rom,planner,directory):
+    local=directory/"navigator-tech.gbc"
+    shutil.copyfile(rom,local)
+    p=boot(local)
+    try:
+        press(p,"start",settle=6000)
+        snapshot=bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])
+        layout=[]
+        for line in subprocess.check_output([planner.resolve(),"--map-tech"],input=snapshot).decode().splitlines():
+            name,x,y,near,tech=line.split()
+            layout.append((name,int(x)-1,int(y)-4,int(near),int(tech)))
+        open_hub_option(p,"GALAXY MAP")
+        original=screen_lines(p)
+        assert original[2]=="GALAXY MAP SEL:VIEW"
+        press(p,"select")
+        assert screen_lines(p)[2]=="TECH LEVEL SEL:VIEW"
+        legend=region(p,0,3,18,1)[0]
+        assert [legend[2*i+1] for i in range(8)]==[ord(str(i))-32 for i in range(8)]
+        assert [legend[2*i] for i in range(8)]==[206+i%2 for i in range(8)]
+        assert [map_attributes(p)[3][2*i] for i in range(8)]==[1+i//2 for i in range(8)]
+        assert len({p.screen.image.convert("RGB").getpixel((16*i+3,26)) for i in range(8)})==8
+        for _ in range(2):
+            chart=region(p,1,4,18,9)
+            colors=map_attributes(p,1,4,18,9)
+            known=mixed=far=0
+            for y,row in enumerate(chart):
+                for x,tile in enumerate(row):
+                    if tile not in (208,209,204,205,206,207):continue
+                    near=tile in (209,206,207)
+                    levels={e[4] for e in layout if e[1:3]==(x,y) and e[3]==near}
+                    assert levels,(x,y,tile)
+                    if len(levels)==1:
+                        tech=next(iter(levels))
+                        assert colors[y][x]==1+tech//2 and tile==204+2*near+tech%2,(x,y,tile,levels)
+                        known+=1;far+=not near
+                    else:
+                        assert colors[y][x]==5 and tile==(209 if near else 208),(x,y,tile,levels)
+                        mixed+=1
+            assert known and far and mixed,(known,far,mixed)
+            press(p,"down")
+        p.screen.image.save("build/smoke/navigator-tech-eight-colors.png")
+        tiles=region(p,0,0,20,18)
+        attrs=map_attributes(p)
+        pixels=p.screen.image.convert("RGB").tobytes()
+        press(p,"a")
+        assert screen_lines(p)[3].startswith("Target:")
+        press(p,"b")
+        assert region(p,0,0,20,18)==tiles and map_attributes(p)==attrs
+        assert p.screen.image.convert("RGB").tobytes()==pixels
+        press(p,"select")
+        assert screen_lines(p)[2]==original[2]
+        assert_chart_colors(p)
+        press(p,"select");press(p,"b");open_hub_option(p,"GALAXY MAP")
+        assert screen_lines(p)[2]==original[2]
+        press(p,"b")
+        assert bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])==snapshot
+    finally:p.stop(save=False)
+    print("PASS: all eight public technology levels, distant worlds, mixed cells, route reset, exact full/partial redraw and no save mutation")
 
 def check_quest_navigation(build_rom,planner,directory):
     rom=directory/"quest-navigator.gbc"
@@ -538,6 +597,7 @@ def main(build_rom, planner=None):
             emulator.stop(save=False)
         if planner is not None:
             check_local_event(build_rom,planner,Path(temp))
+            check_tech_view(build_rom,planner,Path(temp))
             check_known_resource(build_rom, planner, Path(temp))
             check_voyage_fees(build_rom, planner, Path(temp))
             check_quest_navigation(build_rom, planner, Path(temp))

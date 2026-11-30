@@ -239,7 +239,7 @@ test-preview-career: $(ROM) $(CAREER_REPLAY_PLANNER)
 clean:
 	rm -rf build
 
-$(ROM): src/career_ui.c src/career_ui.h src/ui_input.h src/shipyard_ui.c src/shipyard_ui.h
+$(ROM): src/career_ui.c src/career_ui.h src/ui_input.h src/shipyard_ui.c src/shipyard_ui.h src/equipment_ui.c src/equipment_ui.h
 
 # Host-only policy playtesting; no bot code is linked into the ROM.
 .PHONY: test-playthrough-smoke test-playthrough-stress test-playthrough-sanitize
