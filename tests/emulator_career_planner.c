@@ -636,9 +636,10 @@ int main(int argc, char *argv[]) {
     uint8_t navigate_moon=(uint8_t)(argc==2 && !strcmp(argv[1],"--moon-route"));
     uint8_t read_progress=(uint8_t)(argc==2 && !strcmp(argv[1],"--profile-progress"));
     uint8_t read_stock=(uint8_t)(argc==2 && !strcmp(argv[1],"--stock-snapshot"));
+    uint8_t quest_coordinates=(uint8_t)(argc==2 && !strcmp(argv[1],"--quest-coordinates"));
     uint8_t map_tech=(uint8_t)(argc==2 && !strcmp(argv[1],"--map-tech"));
     uint8_t map_layout=(uint8_t)(argc==2 && !strcmp(argv[1],"--map-layout"));
-    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout && !map_tech)
+    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout && !map_tech && !quest_coordinates)
         return write_fixture(argv[1], sram);
     if ((argc != 1 && argc != 2) || fread(sram, 1, sizeof(sram), stdin) != sizeof(sram) ||
         !st_save_load_slots(&game, sram)) {
@@ -652,6 +653,15 @@ int main(int argc, char *argv[]) {
             for(j=0u;j<ST_GOODS;j++)
                 printf("%s%u",j?" ":"",(unsigned)game.galaxy.systems[i].stock[j]);
             putchar('\n');
+        }
+        return 0;
+    }
+    if(quest_coordinates){
+        uint8_t worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(&game,worlds),i;
+        printf("HOME %u %u\n",(unsigned)game.galaxy.systems[game.current].x,(unsigned)game.galaxy.systems[game.current].y);
+        for(i=0u;i<n;i++){
+            const STSystem *s=&game.galaxy.systems[worlds[i]];
+            printf("%s %u %u\n",st_system_names[worlds[i]],(unsigned)s->x,(unsigned)s->y);
         }
         return 0;
     }
