@@ -26,6 +26,7 @@ static const palette_color_t navigator[5][4]={
 /* One transient byte: zero cost to clear unaccented screens beyond the
  * call/branch. Clear only after a colorized screen, before drawing art. */
 static uint8_t active;
+void st_ui_colors_claim(void) __banked {active=1u;}
 void st_ui_colors_begin(uint8_t dark) __banked {
     set_bkg_palette(1u,5u,dark?navigator[0]:classic[0]);
     active=1u;
