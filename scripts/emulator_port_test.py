@@ -13,11 +13,14 @@ def check_port_report(emulator):
     press(emulator, "select")
     report = screen_lines(emulator)
     assert report[:2] == hub[:2] and "PORT REPORT" in report, report
-    assert report[4] == "Government" and report[5], report
+    assert report[4] and report[5] in {f"Size: {size}" for size in ("Tiny", "Small", "Medium", "Large", "Huge")}, report
     assert report[6] in {f"Tech level: {level}/7" for level in range(8)}, report
-    assert report[8] in {"Market: Steady", "Market: Conflict", "Market: Drought",
-                         "Market: Disrupted"}, report
-    assert report[9] in {f"Goods in stock: {count}" for count in range(11)}, report
+    assert report[8] in {f"Market: {status}" for status in ("Steady", "War", "Plague", "Drought",
+                         "Boredom", "Cold spell", "Crop failure", "Labor short")}, report
+    assert report[9] in {f"R: {resource}" for resource in ("Nothing special", "Mineral rich", "Mineral poor",
+                         "Desert", "Sweetwater oceans", "Rich soil", "Poor soil", "Rich fauna", "Lifeless",
+                         "Weird mushrooms", "Special herbs", "Artistic populace", "Warlike populace")}, report
+    assert report[13] in {f"Goods in stock: {count}" for count in range(11)}, report
     assert report[11] in {f"Police patrols: {rating}/7" for rating in range(8)}, report
     assert report[12] in {f"Pirate activity: {rating}/7" for rating in range(8)}, report
     assert report[14] in {"OK: Blasters", "Ban: Blasters"}, report
