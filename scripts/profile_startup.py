@@ -49,6 +49,8 @@ class Profile:
         self.stage_cycles = defaultdict(int)
         self.detail_cycles = defaultdict(int)
         self.calls = defaultdict(int)
+        self.exits = defaultdict(int)
+        self.error = None
         self.active = {}
         self.return_hooks = set()
         self.finished = False
@@ -56,11 +58,22 @@ class Profile:
         for name in STAGES:
             bank, addr = names[name]
             assert (bank == 0 and addr < 0x4000) or (bank > 0 and 0x4000 <= addr < 0x8000), (name, bank, addr)
-            p.hook_register(bank, addr, self.stage, name)
+            p.hook_register(bank, addr, self.checked(self.stage), name)
         for name in DETAIL:
             bank, addr = names[name]
             assert bank == 0 and addr < 0x4000, (name, bank, addr)
-            p.hook_register(bank, addr, self.enter, name)
+            p.hook_register(bank, addr, self.checked(self.enter), name)
+
+    def checked(self, callback):
+        # Cython hook dispatch does not reliably propagate callback errors.
+        def invoke(context):
+            if self.error is not None:
+                return
+            try:
+                callback(context)
+            except Exception as error:
+                self.error = error
+        return invoke
 
     def stage(self, name):
         if self.finished:
@@ -90,15 +103,19 @@ class Profile:
         assert 0x150 <= ret < 0x4000, (name, ret)
         assert name not in self.active, ("unexpected recursive call", name)
         self.calls[name] += 1
-        self.active[name] = (ret, (sp + 2) & 0xffff, self.p._cycles())
+        self.active[name] = (ret, self.p._cycles())
         if ret not in self.return_hooks:
-            self.p.hook_register(0, ret, self.leave, ret)
+            self.p.hook_register(0, ret, self.checked(self.leave), ret)
             self.return_hooks.add(ret)
 
     def leave(self, address):
-        for name, (ret, sp, start) in tuple(self.active.items()):
-            if address == ret and self.p.register_file.SP == sp:
+        # SDCC call(1) can pop stack arguments in the callee, so the
+        # post-return SP need not equal entry SP+2. These two routines
+        # are nonrecursive and their unique fixed-bank callsites are exact.
+        for name, (ret, start) in tuple(self.active.items()):
+            if address == ret:
                 self.detail_cycles[name] += self.p._cycles() - start
+                self.exits[name] += 1
                 del self.active[name]
 
 
@@ -117,12 +134,15 @@ def run(rom, names, delay):
             p.button_release("start")
             for frames in range(1, 1801):
                 p.tick(1, render=False)
+                if profile.error is not None:
+                    raise RuntimeError('Profiler hook failed') from profile.error
                 if profile.finished:
                     break
             else:
                 raise AssertionError("Startup profiling never reached initial save")
             assert not profile.active, profile.active
             assert all(profile.calls[name] for name in DETAIL), profile.calls
+            assert profile.calls == profile.exits, (profile.calls, profile.exits)
             assert len(profile.stage_cycles) == len(STAGES) - 1, profile.stage_cycles
             total = sum(profile.stage_cycles.values())
             # Detail counters are inclusive within the generation stage,

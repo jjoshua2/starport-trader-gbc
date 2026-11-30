@@ -221,10 +221,58 @@ static void test_local_market_size(void){
     assert(g2.systems[40].stock[ST_GOOD_WATER]>g.systems[40].stock[ST_GOOD_WATER]);
     assert(g.rng_state==g2.rng_state);
 }
+/* Repeated departures can postpone a full restock indefinitely, but a
+ * valid voyage refreshes at most one countdown. Exercise the production
+ * market simulation, not the complete combat/finance travel loop. */
+static void test_stock_overflow_bound(void){
+    uint8_t i,j,active,seen=0u;
+    unsigned day;
+    synthetic(&g,0x12345678UL);
+    for(i=0u;i<ST_SYSTEMS;i++){
+        STSystem *w=&g.systems[i];
+        w->market.tech=2u;w->market.size=4u;w->market.resource=4u;
+        for(j=0u;j<ST_GOODS;j++)
+            w->stock[j]=(uint16_t)st_initial_stock(j,w->market,4u,4u,4u,0u,9u);
+    }
+    /* Different departure ports in succession attain the six-world bound. */
+    for(i=0u;i<8u;i++){
+        g.systems[i].countdown=7u;
+        st_advance_worlds(&g,4u);
+        active=0u;
+        for(j=0u;j<ST_SYSTEMS;j++)if(g.systems[j].countdown)active++;
+        assert(active==(i<6u?i+1u:6u));
+    }
+    for(i=0u;i<7u;i++)st_advance_worlds(&g,4u);
+    /* Two legal nearby ports repeatedly visited without buying their
+     * goods: no active countdown can expire while we alternate. */
+    for(day=0u;day<20000u && !seen;day++){
+        g.systems[day%2u].countdown=7u;
+        st_advance_worlds(&g,4u);
+        active=0u;
+        for(i=0u;i<ST_SYSTEMS;i++){
+            STSystem *w=&g.systems[i];
+            if(w->countdown)active++;
+            for(j=0u;j<ST_GOODS;j++){
+                if(!w->countdown)assert(w->stock[j]<=95u);
+                else if(w->stock[j]>255u)seen=1u;
+            }
+        }
+        assert(active<=6u);
+    }
+    assert(seen);
+    printf("PASS: repeated departure stock exceeds 255 after %u updates; at most six active markets\n",day);
+    for(i=0u;i<7u;i++)st_advance_worlds(&g,4u);
+    for(i=0u;i<ST_SYSTEMS;i++){
+        assert(!g.systems[i].countdown);
+        for(j=0u;j<ST_GOODS;j++)assert(g.systems[i].stock[j]<=95u);
+    }
+}
+
 int main(void){
     test_local_market_size();
     test_synthetic(2u);
     test_clamp_all_difficulties();
     test_generated_sweep();
+    test_stock_overflow_bound();
     return 0;
 }

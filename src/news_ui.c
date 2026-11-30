@@ -37,6 +37,7 @@ static void draw_masthead(const STGame *g){
 }
 void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED {
     STNewsStory story;
+    char detail[ST_NEWS_DETAIL_BYTES];
     if(!g->news_paid){
         line(3,"PORT NEWSPAPER");
         line(6,"Buy today's edition?");
@@ -50,15 +51,13 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
     if(!st_news_story(g,index,&story))return;
     gotoxy(0,5);printf("HEADLINE %u",(unsigned)index+1u);
     line(7,st_system_names[story.world]);
-    if(story.kind==ST_NEWS_MOON){
+    if(st_news_detail_text(g,&story,detail)){
+        wrapped(9u,detail,5u);
+    }else if(story.kind==ST_NEWS_MOON){
         line(9,"Seller offers a moon");line(10,"near Utopia.");
     }else if(story.kind==ST_NEWS_TRIBBLE_BUYER){
         line(9,"Collector seeks");line(10,"to buy tribbles.");
-    }else if(story.kind==ST_NEWS_VILLAIN){
-        line(9,"Police warning:");line(10,"Notorious commander");
-        line(11,"docks at this port.");
-    }else if(story.kind==ST_NEWS_HERO){
-        line(9,"Locals welcome");line(10,"visiting hero!");
+
     }else if(story.kind==ST_NEWS_MONSTER){
         line(9,"Space monster");line(10,"threatens Acamar!");
     }else if(story.kind==ST_NEWS_DRAGONFLY){
@@ -81,10 +80,7 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
         else if(story.prefix==1u){line(9,"Huge explosion at");line(10,"research facility!");}
         else if(story.prefix==2u){line(9,"Ship materializes");line(10,"in orbit!");}
         else {wrapped(9u,"Travelers Report Timespace Damage, Warp Problems!",5u);}
-    }else if(story.kind==ST_NEWS_CAPTAIN){
-        uint8_t captain=(uint8_t)(story.prefix%3u);
-        line(9,captain==0u?"Captain Ahab":captain==1u?"Captain Conrad":"Captain Huie");
-        line(10,story.prefix<3u?"attacked by villain!":"ship destroyed!");
+
     }else if(story.kind==ST_NEWS_EVENT){
         switch(story.prefix){
             case ST_PORT_WILD_ARREST:wrapped(9u,"Notorious Criminal Jonathan Wild Arrested!",5u);break;
@@ -96,7 +92,6 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
             case ST_PORT_GEMULON_RESCUED:wrapped(9u,"Invasion Imminent! Plans in Place to Repel Hostile Invaders.",5u);break;
             case ST_PORT_GEMULON_FAILED:wrapped(9u,"Alien Invasion Devastates Planet!",5u);break;
             case ST_PORT_INVASION:wrapped(9u,"Editorial: Who Will Warn Gemulon?",5u);break;
-            case ST_PORT_LITTER:wrapped(9u,"Police Trace Orbiting Space Litter to Commander.",5u);break;
         }
     }else if(story.kind==ST_NEWS_CANNED){
         wrapped(9u,canned_headlines[g->galaxy.systems[g->current].market.politics][story.prefix],5u);
