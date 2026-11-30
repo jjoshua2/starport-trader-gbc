@@ -337,8 +337,15 @@ uint8_t st_within_travel_range(const STSystem *a,const STSystem *b,uint8_t fuel)
     /* floor(sqrt(squared)) <= fuel exactly when the next square is larger. */
     return fuel==UINT8_MAX || st_squared_distance(a,b)<next*next;
 }
-static uint8_t allowed(const STGalaxy *g, uint8_t index, uint8_t good){
-    const STWorldMarket *w=&g->systems[index].market;
+/* All generation draws have nonzero state and a bound in 1..256.
+ * Bypass the public 16-bit dispatch and repeated zero-state validation.
+ * The initial seed and public advance-worlds draw establish that invariant. */
+#if defined(__SDCC) && !defined(ST_RNG_LEGACY) && !defined(ST_RNG_C_REFERENCE) && !defined(ST_STARTUP_REFERENCE)
+#define GENERATION_ROLL(state,galaxy,bound) st_rng_bounded8_fast((state),(uint8_t)((bound)-1u))
+#else
+#define GENERATION_ROLL(state,galaxy,bound) st_random((galaxy),(bound))
+#endif
+static uint8_t allowed(const STWorldMarket *w,uint8_t good){
     if(w->tech < st_goods[good].tech_production) return 0;
     if(good==ST_GOOD_CRYSTALS && !st_politics[w->politics].crystals_ok) return 0;
     if(good==ST_GOOD_BLASTERS && !st_politics[w->politics].blasters_ok) return 0;
@@ -347,17 +354,20 @@ static uint8_t allowed(const STGalaxy *g, uint8_t index, uint8_t good){
 static void init_stock(STGalaxy *g, uint8_t index, uint8_t difficulty) {
     uint8_t good;
     STSystem *s=&g->systems[index];
+#if defined(__SDCC) && !defined(ST_RNG_LEGACY) && !defined(ST_RNG_C_REFERENCE) && !defined(ST_STARTUP_REFERENCE)
+    uint8_t *rng=(uint8_t *)&g->rng_state;
+#endif
     for(good=0;good<ST_GOODS;good++){
-        if(!allowed(g,index,good)){
+        if(!allowed(&s->market,good)){
             s->stock[good]=0;
         }else{
             /* Fix Palm's commodity-index/system-index mix-up: restock
              * using this world's size, not an unrelated planet's size. */
             /* Preserve the existing GCC/GBDK draw order explicitly.
              * C does not specify function argument evaluation order. */
-            uint8_t drift_minus=(uint8_t)st_random(g,10);
-            uint8_t drift_plus=(uint8_t)st_random(g,10);
-            uint8_t quantity=(uint8_t)st_random(g,5);
+            uint8_t drift_minus=(uint8_t)GENERATION_ROLL(rng,g,10);
+            uint8_t drift_plus=(uint8_t)GENERATION_ROLL(rng,g,10);
+            uint8_t quantity=(uint8_t)GENERATION_ROLL(rng,g,5);
             s->stock[good]=(uint16_t)st_initial_stock(
               good,s->market,difficulty,s->market.size,
               quantity,drift_plus,drift_minus);
@@ -437,6 +447,11 @@ uint8_t st_test_placement_limits(void){
 #define ST_PLACEMENT_REJECT 2u
 typedef struct {
     uint8_t head[ST_CELL_COUNT],next[ST_SYSTEMS];
+#ifndef ST_STARTUP_REFERENCE
+    /* Temporary compact coordinate cache avoids stride-28 multiplication
+     * to inspect each candidate neighbor. Never part of a saved galaxy. */
+    uint8_t x[ST_SYSTEMS],y[ST_SYSTEMS];
+#endif
 } STPlacementGrid;
 static uint8_t placement_cell(const STSystem *w){
     return (uint8_t)((w->y>>4)*ST_CELL_COLS+(w->x>>4));
@@ -460,6 +475,9 @@ static uint8_t build_start_grid(const STGalaxy *g,STPlacementGrid *grid){
         cell=placement_cell(w);
         grid->next[i]=grid->head[cell];
         grid->head[cell]=i;
+#ifndef ST_STARTUP_REFERENCE
+        grid->x[i]=w->x;grid->y[i]=w->y;
+#endif
     }
     return 1u;
 }
@@ -487,9 +505,14 @@ static uint8_t start_connected(const STGalaxy *g,const STPlacementGrid *grid,uin
             uint8_t j=grid->head[row+x];
             while(j<ST_SYSTEMS){
                 if(j!=index && j!=dest){
+#ifdef ST_STARTUP_REFERENCE
                     const STSystem *other=&g->systems[j];
                     uint8_t dx=coord_delta(other->x,w->x);
                     if(dx<=14u && coord_delta(other->y,w->y)<=start_y[dx]){
+#else
+                    uint8_t dx=coord_delta(grid->x[j],w->x);
+                    if(dx<=14u && coord_delta(grid->y[j],w->y)<=start_y[dx]){
+#endif
                         if(++count>=3u)goto complete;
                     }
                 }
@@ -504,7 +527,7 @@ complete:
 #endif
     return found;
 }
-uint8_t st_find_start(STGalaxy *g){
+static uint8_t find_start_fallback(STGalaxy *g){
     uint8_t i,chosen=ST_SYSTEMS;
     STPlacementGrid grid;
     uint8_t indexed=build_start_grid(g,&grid);
@@ -532,8 +555,28 @@ uint8_t st_find_start(STGalaxy *g){
     }
     return chosen;
 }
+uint8_t st_find_start(STGalaxy *g){
+#if !defined(ST_STARTUP_REFERENCE) && !defined(ST_START_GRID_LEGACY)
+    uint8_t attempt;
+    /* Each proposal is uniform among all 120 worlds. Conditioning on
+     * the original eligibility predicate is uniform among eligible worlds,
+     * just like reservoir sampling. Usually 1-3 trials; a bounded
+     * fallback retains behavior even for pathological synthetic maps. */
+    for(attempt=0u;attempt<12u;attempt++){
+        uint8_t i=(uint8_t)st_random(g,ST_SYSTEMS);
+        uint8_t tech=g->systems[i].market.tech;
+        if(tech>=1u && tech<6u &&
+           reachable_count_limit(g,i,ST_GNAT_FUEL_TANK,3u)>=3u)return i;
+    }
+#endif
+    return find_start_fallback(g);
+}
 static uint8_t placement_check(const STGalaxy *g,const STPlacementGrid *grid,const STSystem *w){
     uint8_t x,y,row,close=0u;
+#ifndef ST_STARTUP_REFERENCE
+    const uint8_t wx=w->x,wy=w->y;
+    (void)g;
+#endif
     uint8_t minx=w->x>=12u?(uint8_t)((w->x-12u)>>4):0u;
     uint8_t miny=w->y>=12u?(uint8_t)((w->y-12u)>>4):0u;
     uint8_t maxx=(uint8_t)((w->x+12u)>>4);
@@ -545,10 +588,16 @@ static uint8_t placement_check(const STGalaxy *g,const STPlacementGrid *grid,con
         for(x=minx;x<=maxx;x++){
             uint8_t j=grid->head[row+x];
             while(j<ST_SYSTEMS){
+#ifdef ST_STARTUP_REFERENCE
                 const STSystem *previous=&g->systems[j];
                 uint8_t dx=coord_delta(previous->x,w->x),dy;
                 if(dx<ST_CLOSE_DIST){
                     dy=coord_delta(previous->y,w->y);
+#else
+                uint8_t dx=coord_delta(grid->x[j],wx),dy;
+                if(dx<ST_CLOSE_DIST){
+                    dy=coord_delta(grid->y[j],wy);
+#endif
                     if(dx<=ST_MIN_DIST+1 && dy<=reject_y[dx])return ST_PLACEMENT_REJECT;
                     if(dy<=close_y[dx])close=ST_PLACEMENT_CLOSE;
                 }
@@ -618,26 +667,29 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
     uint8_t index=0,i,j;
     uint32_t tries=0;
     STPlacementGrid grid;
+    STSystem *w=g->systems;
+#if defined(__SDCC) && !defined(ST_RNG_LEGACY) && !defined(ST_RNG_C_REFERENCE) && !defined(ST_STARTUP_REFERENCE)
+    uint8_t *rng=(uint8_t *)&g->rng_state;
+#endif
     if(difficulty>=ST_DIFFICULTIES)return 0;
     memset(g,0,sizeof(*g));
     memset(grid.head,ST_SYSTEMS,sizeof(grid.head));
     g->rng_state=seed ? seed : 0x6d2b79f5UL;
     while(index<ST_SYSTEMS) {
-        STSystem *w=&g->systems[index];
         uint8_t cell;
         ++tries;
         if(tries>250000UL)return 0;
         if((tries & 0x1fffUL)==0u)galaxy_progress(index,tries);
         if(index<ST_WORMHOLES) {
-            int16_t x=((ST_CLOSE_DIST>>1)-(int16_t)st_random(g,ST_CLOSE_DIST)) +
+            int16_t x=((ST_CLOSE_DIST>>1)-(int16_t)GENERATION_ROLL(rng,g,ST_CLOSE_DIST)) +
                 ((ST_GALAXY_WIDTH*(1+2*(index%3)))/6);
-            int16_t y=((ST_CLOSE_DIST>>1)-(int16_t)st_random(g,ST_CLOSE_DIST)) +
+            int16_t y=((ST_CLOSE_DIST>>1)-(int16_t)GENERATION_ROLL(rng,g,ST_CLOSE_DIST)) +
                 ((ST_GALAXY_HEIGHT*(index<3?1:3))/4);
             w->x=(uint8_t)x;w->y=(uint8_t)y;
             g->wormholes[index]=index;
         }else{
-            w->x=(uint8_t)(1+st_random(g,ST_GALAXY_WIDTH-2));
-            w->y=(uint8_t)(1+st_random(g,ST_GALAXY_HEIGHT-2));
+            w->x=(uint8_t)(1+GENERATION_ROLL(rng,g,ST_GALAXY_WIDTH-2));
+            w->y=(uint8_t)(1+GENERATION_ROLL(rng,g,ST_GALAXY_HEIGHT-2));
             {
                 uint8_t verdict=placement_check(g,&grid,w);
 #ifndef __SDCC
@@ -647,28 +699,31 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
             }
         }
 #ifdef ST_GENERATION_REFERENCE
-        w->market.tech=(uint8_t)st_random(g,ST_TECH_LEVELS);
-        w->market.politics=(uint8_t)st_random(g,ST_POLITICS);
+        w->market.tech=(uint8_t)GENERATION_ROLL(rng,g,ST_TECH_LEVELS);
+        w->market.politics=(uint8_t)GENERATION_ROLL(rng,g,ST_POLITICS);
         if(w->market.tech<st_politics[w->market.politics].min_tech ||
            w->market.tech>st_politics[w->market.politics].max_tech)
             continue;
 #else
         {
-            uint8_t pair=valid_market_pairs[(uint8_t)st_random(g,sizeof(valid_market_pairs))];
+            uint8_t pair=valid_market_pairs[(uint8_t)GENERATION_ROLL(rng,g,sizeof(valid_market_pairs))];
             w->market.tech=pair&7u;
             w->market.politics=pair>>3;
         }
 #endif
-        w->market.resource=(st_random(g,5)>=3u)
-             ? (uint8_t)(1+st_random(g,12)) : 0;
-        w->market.size=(uint8_t)st_random(g,5);
-        w->market.status=(st_random(g,100)<15u)
-             ? (uint8_t)(1+st_random(g,7)) : 0;
+        w->market.resource=(GENERATION_ROLL(rng,g,5)>=3u)
+             ? (uint8_t)(1+GENERATION_ROLL(rng,g,12)) : 0;
+        w->market.size=(uint8_t)GENERATION_ROLL(rng,g,5);
+        w->market.status=(GENERATION_ROLL(rng,g,100)<15u)
+             ? (uint8_t)(1+GENERATION_ROLL(rng,g,7)) : 0;
         init_stock(g,index,difficulty);
         cell=placement_cell(w);
         grid.next[index]=grid.head[cell];
         grid.head[cell]=index;
-        ++index;
+#ifndef ST_STARTUP_REFERENCE
+        grid.x[index]=w->x;grid.y[index]=w->y;
+#endif
+        ++index;++w;
         if((index % 10u)==0u)galaxy_progress(index,tries);
     }
     /* Shuffle only locations (not the fixed names/data), avoiding wormhole
@@ -677,7 +732,7 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
         uint8_t wormhole_i=0;
         uint8_t wx,wy;
         for(j=0;j<ST_WORMHOLES;j++) if(g->wormholes[j]==i)wormhole_i=1;
-        j=(uint8_t)st_random(g,ST_SYSTEMS);
+        j=(uint8_t)GENERATION_ROLL(rng,g,ST_SYSTEMS);
         {
             uint8_t k,skip=0;
             for(k=0;k<ST_WORMHOLES;k++) if(g->wormholes[k]==j)skip=1;
@@ -694,7 +749,7 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
         }
     }
     for(i=0;i<ST_WORMHOLES;i++){
-        uint8_t other=(uint8_t)st_random(g,ST_WORMHOLES);
+        uint8_t other=(uint8_t)GENERATION_ROLL(rng,g,ST_WORMHOLES);
         j=g->wormholes[i];g->wormholes[i]=g->wormholes[other];
         g->wormholes[other]=j;
     }
@@ -725,7 +780,7 @@ void st_advance_worlds(STGalaxy *g, uint8_t difficulty){
         } else {
             for(j=0;j<ST_GOODS;j++){
                 int16_t newqty,plus,minus;
-                if(!allowed(g,i,j)){s->stock[j]=0;continue;}
+                if(!allowed(&s->market,j)){s->stock[j]=0;continue;}
                 plus=(int16_t)st_random(g,5);
                 minus=(int16_t)st_random(g,5);
                 newqty=(int16_t)s->stock[j]+plus-minus;
