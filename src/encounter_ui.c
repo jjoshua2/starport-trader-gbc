@@ -36,8 +36,10 @@ static const char *pause_text(uint8_t reason){
     }
 }
 static void shield_line(const STGame *g,uint16_t loss){
-    gotoxy(0,10);printf("S %u/%u H-%u",(unsigned)st_game_shield_total(g,0u),
-        (unsigned)st_game_shield_total(g,1u),(unsigned)loss);
+    gotoxy(0,10);printf("S %u/%u",(unsigned)st_game_shield_total(g,0u),
+        (unsigned)st_game_shield_total(g,1u));
+    if(loss==UINT16_MAX)printf(" H--");
+    else printf(" H-%u",(unsigned)loss);
 }
 static const char *const enc_action_names[]={
     "PASS","FLEE","ATTACK","ALLOW INSPECTION","OFFER BRIBE","SURRENDER CARGO","BUY CARGO","SELL CARGO",
@@ -106,7 +108,7 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
         st_cinematic_gauges(g->hull,st_game_hull_max(g),
             st_game_shield_total(g,0u),st_game_shield_total(g,1u),1u);
         if(g->encounter.kind<ST_ENC_MARIE)shield_line(g,
-            feedback==ST_ENC_OUTCOME_STILL_FIGHTING?last_loss:0u);
+            feedback==ST_ENC_OUTCOME_STILL_FIGHTING?last_loss:UINT16_MAX);
     }
     gotoxy(0,11);
     if(action==ST_ENC_ACTION_JETTISON || action==ST_ENC_ACTION_PLUNDER){

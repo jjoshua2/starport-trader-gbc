@@ -12,3 +12,5 @@ Release Right resumes the configured speed, not a pause. B or any other fresh bu
 The first five lessons introduce movement, fuel, trade, equipment, escape pods, combat, automation, checkpoint saving, and the moon goal. This is a read-only guided reference, not a hands-on tutorial yet. Future interactive practice must be explicitly optional and isolated from actual careers, RNG, rankings, and NG+ credit. Experienced players should be able to skip or replay it at any time.
 
 A performs only one selected encounter action; SELECT starts repeated attack and B starts repeated retreat when offered and opted in. Configure the hull threshold, shield depletion and heavy-hit pauses independently or choose a preset. The H/S bars, S current/max and H-loss readout reflect actual revealed damage, not a prediction.
+
+Last-hit feedback is intentionally session-only: after cold resume H-- means no previous revealed hit is available. The saved hull, shield strength, round and encounter are unchanged.
