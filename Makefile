@@ -202,3 +202,5 @@ test-preview-career: $(ROM) $(CAREER_REPLAY_PLANNER)
 	$(PYTHON) scripts/emulator_preview_career_test.py $(ROM) $(CAREER_REPLAY_PLANNER)
 clean:
 	rm -rf build
+
+$(ROM): src/career_ui.c src/career_ui.h

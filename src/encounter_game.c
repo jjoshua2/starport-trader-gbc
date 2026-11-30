@@ -604,6 +604,9 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
         return ST_ENC_OUTCOME_DESTROYED;
     }
     if(phase==ST_ENC_WON){
+        /* Palm's commander status totals only the ordinary three kill
+         * categories, including Mantis and quest bosses in pirate kills. */
+        if(e->kind>=ST_ENC_PIRATE && e->kind<=ST_ENC_SCARAB && g->kills<UINT32_MAX)++g->kills;
         st_boss_won(g,e->kind);
         st_rare_victory(g);
         if(t.reward_credits>ST_MAX_CREDITS-g->credits)g->credits=ST_MAX_CREDITS;

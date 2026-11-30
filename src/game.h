@@ -6,6 +6,7 @@
 #define STARPORT_GAME_H
 #include "galaxy.h"
 #include "ship_catalog.h"
+#include "score_rules.h"
 #ifdef __SDCC
 #define ST_GAME_BANKED __banked
 #else
@@ -81,6 +82,8 @@ typedef struct {
     int16_t police_score;
     STEncounterState encounter;
     uint16_t reputation;
+    uint32_t kills; /* Original aggregate of pirate, police and trader kills. */
+    char commander_name[ST_SCORE_MAX_NAME+1u];
     uint8_t game_over;
     STShipServices services;
     STCampaign campaign;

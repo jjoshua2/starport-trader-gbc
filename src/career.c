@@ -8,6 +8,32 @@
 #include "campaign.h"
 #include <string.h>
 
+uint8_t st_career_name_valid(const char *name) ST_SCORE_BANKED {
+    uint8_t i;
+    if(!name || !name[0] || name[0]==' ')return 0u;
+    for(i=0u;i<=ST_SCORE_MAX_NAME;i++){
+        unsigned char ch=(unsigned char)name[i];
+        if(!ch)return (uint8_t)(i && name[i-1u]!=' ');
+        if(ch<32u || ch>126u)return 0u;
+    }
+    return 0u;
+}
+uint8_t st_career_copy_name(char *dest,const char *src) ST_SCORE_BANKED {
+    uint8_t first=0u,end=0u,i;
+    if(!dest || !src)return 0u;
+    while(end<ST_SCORE_MAX_NAME && src[end]){
+        unsigned char ch=(unsigned char)src[end];
+        if(ch<32u || ch>126u)return 0u;
+        end++;
+    }
+    if(end==ST_SCORE_MAX_NAME && src[end])return 0u;
+    while(first<end && src[first]==' ')first++;
+    while(end>first && src[end-1u]==' ')end--;
+    if(first==end)return 0u;
+    for(i=0u;i<end-first;i++)dest[i]=src[first+i];
+    for(;i<=ST_SCORE_MAX_NAME;i++)dest[i]=0;
+    return 1u;
+}
 static uint8_t score_ending(uint8_t ending){
     if(ending==ST_CAREER_CHARTERED)return ST_SCORE_MOON;
     if(ending==ST_CAREER_RETIRED)return ST_SCORE_RETIRED;
@@ -36,7 +62,7 @@ uint8_t st_career_finish(STGame *g,STHighScores *scores,uint8_t ending) ST_SCORE
 
     g->game_over=ending;
     memset(&result,0,sizeof(result));
-    strcpy(result.name,"COMMANDER");
+    strcpy(result.name,st_career_name_valid(g->commander_name) ? g->commander_name : "COMMANDER");
     result.ending=score_ending(ending);
     result.difficulty=g->difficulty;
     result.days=g->days;

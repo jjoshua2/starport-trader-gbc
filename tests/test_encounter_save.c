@@ -43,7 +43,7 @@ static void test_salvage_resume(void){
     for(i=0u;i<100u && result==ST_ENC_OUTCOME_STILL_FIGHTING;i++)
         result=st_game_encounter_action(&before,ST_ENC_ACTION_ATTACK);
     assert(result==ST_ENC_OUTCOME_WON && before.encounter.active);
-    assert(before.encounter.session.phase==ST_ENC_WON);
+    assert(before.encounter.session.phase==ST_ENC_WON && before.kills==1u);
     assert(before.credits>1000u && before.reputation>0u);
     good=st_game_encounter_wreck_good(&before);
     assert(good<ST_GOODS);
@@ -53,7 +53,7 @@ static void test_salvage_resume(void){
     st_save_store_slots(ram,&before);
 
     assert(st_save_load_slots(&after,ram));
-    assert(after.encounter.active && after.encounter.session.phase==ST_ENC_WON);
+    assert(after.encounter.active && after.encounter.session.phase==ST_ENC_WON && after.kills==1u);
     assert(st_game_encounter_action(&after,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_INVALID);
     assert(st_game_encounter_action(&after,ST_ENC_ACTION_SALVAGE)==ST_ENC_OUTCOME_SALVAGED);
     assert(!after.encounter.active);
