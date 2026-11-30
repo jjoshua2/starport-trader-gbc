@@ -392,12 +392,25 @@ int main(int argc, char *argv[]) {
     uint8_t earn_moon=(uint8_t)(argc==2 && !strcmp(argv[1],"--earn-moon"));
     uint8_t navigate_moon=(uint8_t)(argc==2 && !strcmp(argv[1],"--moon-route"));
     uint8_t read_progress=(uint8_t)(argc==2 && !strcmp(argv[1],"--profile-progress"));
-    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress)
+    uint8_t map_layout=(uint8_t)(argc==2 && !strcmp(argv[1],"--map-layout"));
+    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !map_layout)
         return write_fixture(argv[1], sram);
     if ((argc != 1 && argc != 2) || fread(sram, 1, sizeof(sram), stdin) != sizeof(sram) ||
         !st_save_load_slots(&game, sram)) {
         fputs("Could not load the cartridge snapshot with the packed Game Boy layout\n", stderr);
         return 1;
+    }
+    if(map_layout){
+        /* Read-only reference for controller chart tests. Projection and
+         * directed reachability are checked independently in host suites. */
+        for(offset=0;offset<ST_SYSTEMS;++offset){
+            const STSystem *system=&game.galaxy.systems[offset];
+            printf("%s %u %u %u %u\n",st_system_names[offset],
+                (unsigned)st_map_column(system),(unsigned)st_map_row(system),
+                (unsigned)st_map_is_reachable(&game,(uint8_t)offset),
+                (unsigned)st_is_wormhole_route(&game.galaxy,game.current,(uint8_t)offset));
+        }
+        return 0;
     }
     if(read_progress){
         STProfileProgress progress;

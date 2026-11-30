@@ -834,6 +834,7 @@ static void press(uint8_t key){
             return;
         }
     }else if(page==PAGE_MAP){
+        uint8_t previous_target=target,previous_mode=jump_mode;
         if(key & J_B){page=PAGE_HUB;jump_mode=0u;}
         else if((key & J_SELECT) && game.experiment_status==ST_EX_READY){
             jump_mode^=1u;
@@ -847,6 +848,10 @@ static void press(uint8_t key){
         }
         else if((key & J_A) && route_target(game.current,target)){
             warp_error=ST_TRADE_OK;page=PAGE_WARP;
+        }
+        if(page==PAGE_MAP && jump_mode==previous_mode){
+            if(target!=previous_target)st_move_galaxy_target(&game,target,jump_mode);
+            return;
         }
     }else if(page==PAGE_AVERAGE){
         if(key & J_B)page=PAGE_WARP;
