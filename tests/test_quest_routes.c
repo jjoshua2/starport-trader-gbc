@@ -52,6 +52,8 @@ static void build_graph(void){
         unsigned direct=0,physical=0;
         const STSystem *world=&g.galaxy.systems[a];
         require(world->market.politics<ST_POLITICS && world->market.tech<ST_TECH_LEVELS,"market bounds",a,0);
+        require(world->market.tech>=st_politics[world->market.politics].min_tech &&
+                world->market.tech<=st_politics[world->market.politics].max_tech,"incompatible market pair",a,world->market.politics);
         ++market_pairs[world->market.politics][world->market.tech];
         for(b=0;b<ST_SYSTEMS;b++){
             int dx=(int)g.galaxy.systems[a].x-g.galaxy.systems[b].x;
