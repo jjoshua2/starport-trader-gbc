@@ -13,6 +13,23 @@ def bank_rows(p):
 def snapshot(p):
     return bytes(p.memory[0, 0xA000:0xBFFF]) + bytes([p.memory[0, 0xBFFF]])
 
+def tilemap(p):
+    return tuple(bytes(p.memory[0x9800+32*y:0x9800+32*y+20]) for y in range(18))
+
+def measure(p, key, target, budget=6):
+    p.button_press(key)
+    for frame in range(1,budget+1):
+        p.tick(1,render=False)
+        if frame==2:p.button_release(key)
+        assert not p.memory[0xFF4D]&0x80
+        if tilemap(p)==target:
+            p.button_release(key)
+            p.tick(3,render=False)
+            assert tilemap(p)==target
+            return frame
+    p.button_release(key)
+    raise AssertionError(("bank redraw exceeded budget",screen_lines(p)))
+
 def check(p):
     press(p, "start", 6000)
     press(p, "right")
@@ -34,10 +51,23 @@ def check(p):
     press(p, "up")
     rows = screen_lines(p)
     assert rows[3] == "BORROW CREDITS" and rows[8] == f"Maximum: {limit}", rows
+    initial=tilemap(p)
     press(p, "select")
     assert screen_lines(p)[10] == f"Amount: {limit}"
+    maximum=tilemap(p)
+    assert all(initial[y]==maximum[y] for y in range(18) if y!=10)
     press(p, "select")
     assert screen_lines(p)[10] == "Amount: 0"
+    zero=tilemap(p)
+    max_frames=measure(p,"select",maximum)
+    zero_frames=measure(p,"select",zero)
+    press(p,"right")
+    large_step=tilemap(p)
+    assert all(zero[y]==large_step[y] for y in range(18) if y!=12)
+    press(p,"left")
+    assert tilemap(p)==zero
+    step_frames=measure(p,"right",large_step)
+    print(f"Bank amount redraw: {max(max_frames,zero_frames)}f; step redraw: {step_frames}f",flush=True)
     press(p, "b")
     assert bank_rows(p) == (credits, debt) and snapshot(p) == before
     press(p, "up")

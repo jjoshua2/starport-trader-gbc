@@ -13,6 +13,18 @@ def main(build_rom):
         emulator=boot(rom)
         press(emulator,"select")
         assert "NEW COMMANDER" in screen_lines(emulator)
+        # Holding direction edits skills without ever committing setup.
+        emulator.button_press("left")
+        emulator.tick(180,render=False)
+        emulator.button_release("left")
+        emulator.tick(30,render=False)
+        assert screen_lines(emulator)[5] == ">PILOT: 1", screen_lines(emulator)
+        assert screen_lines(emulator)[3] == "Left: 4"
+        emulator.button_press("right")
+        emulator.tick(180,render=False)
+        emulator.button_release("right")
+        emulator.tick(30,render=False)
+        assert screen_lines(emulator)[5] == ">PILOT: 5" and screen_lines(emulator)[3] == "Left: 0"
         press(emulator,"select")
         assert "COMMANDER NAME" in screen_lines(emulator)
         press(emulator,"down")

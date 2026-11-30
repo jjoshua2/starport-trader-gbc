@@ -37,7 +37,10 @@ void st_draw_trade_dialog(const STGame *g,uint8_t selected,uint8_t dumping,uint8
         gotoxy(0,6);printf("Owned: %u",(unsigned)g->cargo[selected]);
         gotoxy(0,7);if(dumping==2u)printf("Risk: police record");
         else printf("Available: %u",(unsigned)(dumping==3u || dumping==4u?g->encounter.session.opponent.cargo[selected]:dumping==5u?maxq:g->galaxy.systems[g->current].stock[selected]));
-        gotoxy(0,8);printf("Free bays: %u",(unsigned)(st_game_cargo_bays(g)-st_game_hold(g)));
+        {
+            uint16_t used=st_game_hold(g),bays=st_game_cargo_bays(g);
+            gotoxy(0,8);printf("Free bays: %u",(unsigned)(used>=bays?0u:bays-used));
+        }
         if(!dumping && !tab_sell && g->leave_empty){gotoxy(0,9);printf("Leave empty: %u",(unsigned)g->leave_empty);}
         st_draw_trade_values(quantity,maxq,0u,price);
         gotoxy(0,14);printf("UP/DN +/-1");

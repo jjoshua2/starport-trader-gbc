@@ -68,3 +68,8 @@ On a Chromatic, compare the same cartridge/firmware, brightness, volume, and sta
 ### Interrupted save recovery (pending physical verification)
 - Automated PyBoy test: `python3 scripts/emulator_interrupted_save.py build/starport-trader-preview.gbc`. It captures SRAM from actual controller-driven commits and cold-boots representative pre-commit, interrupted and committed snapshots, verifying account balances, debt, rankings, and foreign-bank isolation.
 - On a backed-up disposable physical cartridge, test abrupt power-off during saves and at result/replacement checkpoints. Restore the backup if needed. A valid previous or new complete record is acceptable; a mixed career, duplicate ranking, or unrelated bank change is not. Frame-boundary emulator snapshots cannot establish electrical write behavior.
+
+### Controller convenience (pending physical verification)
+- [ ] Hold a direction in commander setup, shipyard, quantity, exact bank amount and cargo-reserve settings. Release stops movement. Holding A, B, START or SELECT must never commit multiple transactions.
+- [ ] Verify correct market reasons while changing goods, switching Buy/Sell and reopening. Exercise the debt limit, no stock, full/reserved hold and no owned goods.
+- [ ] Enable continuous combat and interrupt with each button; check low-hull/surrender/retreat pauses and cold resume without restarting auto mode.
