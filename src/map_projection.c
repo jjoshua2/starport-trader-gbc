@@ -2,6 +2,7 @@
 #pragma bank 3
 #endif
 #include "map_projection.h"
+#include <string.h>
 /* Constant exact pixel projections, including defensive clamping.
  * 512 bytes in bank 3 replace hundreds of software multiply/divide
  * operations during a single Navigator redraw. */
@@ -46,14 +47,42 @@ static const uint8_t row_for_y[256]={
 };
 uint8_t st_map_column(const STSystem *system){return column_for_x[system->x];}
 uint8_t st_map_row(const STSystem *system){return row_for_y[system->y];}
-uint8_t st_map_is_reachable(const STGame *g,uint8_t next) ST_MAP_BANKED {
-    if(next>=ST_SYSTEMS || next==g->current)return 0;
-    const STSystem *a=&g->galaxy.systems[g->current],*b=&g->galaxy.systems[next];
+static inline uint8_t direct_range(const STSystem *a,const STSystem *b,uint8_t fuel){
     uint8_t dx=a->x>=b->x?a->x-b->x:b->x-a->x;
     uint8_t dy=a->y>=b->y?a->y-b->y:b->y-a->y;
-    /* A direct route cannot fit if either axis alone exceeds the tank.
-     * Most distant systems thus avoid both 16-bit multiplications.
-     * Still check the directed wormhole route regardless of distance. */
-    if(dx<=g->fuel && dy<=g->fuel && st_within_travel_range(a,b,g->fuel))return 1;
+    /* A direct route cannot fit if either axis alone exceeds the tank. */
+    return dx<=fuel && dy<=fuel && st_within_travel_range(a,b,fuel);
+}
+uint8_t st_map_is_reachable(const STGame *g,uint8_t next) ST_MAP_BANKED {
+    if(next>=ST_SYSTEMS || next==g->current)return 0u;
+    if(direct_range(&g->galaxy.systems[g->current],&g->galaxy.systems[next],g->fuel))return 1u;
     return st_is_wormhole_route(&g->galaxy,g->current,next);
+}
+
+/* A full chart needs every reachable destination. Resolve the single
+ * directed wormhole exit once instead of scanning six entries 120 times.
+ * The bitset is caller scratch, never persisted or retained across ports. */
+uint8_t st_map_reachable_set(const STGame *g,uint8_t bits[ST_MAP_REACHABLE_BYTES]) ST_MAP_BANKED {
+    const STSystem *home,*system;
+    uint8_t i,count=0u,exit=ST_SYSTEMS,mask=1u;
+    uint8_t *byte=bits;
+    memset(bits,0,ST_MAP_REACHABLE_BYTES);
+    if(g->current>=ST_SYSTEMS)return 0u;
+    home=&g->galaxy.systems[g->current];
+    for(i=0u;i<ST_WORMHOLES;++i){
+        if(g->galaxy.wormholes[i]==g->current){
+            exit=g->galaxy.wormholes[i+1u==ST_WORMHOLES?0u:i+1u];
+            break;
+        }
+    }
+    system=g->galaxy.systems;
+    for(i=0u;i<ST_SYSTEMS;++i,++system){
+        if(i!=g->current && (i==exit || direct_range(home,system,g->fuel))){
+            *byte|=mask;
+            ++count;
+        }
+        mask<<=1;
+        if(!mask){mask=1u;++byte;}
+    }
+    return count;
 }
