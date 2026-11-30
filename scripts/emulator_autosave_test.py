@@ -118,15 +118,22 @@ def check_battle(rom,planner):
     press(p,"select",settle=40)
     if "A ATTACK? B CANCEL" in screen_lines(p):
         press(p,"a",settle=40)
-    assert "Battle round: 1" in screen_lines(p),screen_lines(p)
+    rows=screen_lines(p)
+    assert "Battle round: 1" in rows,rows
+    hulls=rows[7:10]
+    committed=raw(p)
+    assert sequence(committed)==sequence(before)+1,"Combat result was displayed without a durable commit"
+    # Waiting at a contact does not mutate game state or produce another save.
     p.tick(600,render=False)
-    assert raw(p)==before,"Unresolved combat round autosaved"
-    press(p,"start",settle=80)
-    assert sequence(raw(p))==sequence(before)+1
+    assert raw(p)==committed,"Idle combat rewrote SRAM"
+    other=[raw(p,i) for i in range(1,4)]
+    # No START: a completed round cannot be erased by an ordinary reboot.
     p.stop()
     p=boot(rom)
     press(p,"a",settle=100)
-    assert "Battle round: 1" in screen_lines(p),screen_lines(p)
+    assert screen_lines(p)[7:10]==hulls,screen_lines(p)
+    assert raw(p)==committed,"Cold resume changed the battle checkpoint"
+    assert [raw(p,i) for i in range(1,4)]==other
     p.stop(save=False)
 
 def main(build,planner):
@@ -136,7 +143,7 @@ def main(build,planner):
         check_port(rom)
         check_arrival(rom,planner)
         check_battle(rom,planner)
-    print("PASS: coalesced idle save, held-input reset, clean idle, four-bank isolation, manual/exit flush, immediate landing, no mid-round autosave and explicit combat resume")
+    print("PASS: coalesced idle save, held-input reset, clean idle, four-bank isolation, manual/exit flush, immediate landing, durable combat round and cold resume without START")
 
 if __name__=="__main__":
     main(Path(sys.argv[1]),Path(sys.argv[2]))

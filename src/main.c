@@ -459,11 +459,6 @@ static void idle_autosave(uint8_t keys){
     }
     if(--pending_save==0u)save_active();
 }
-/* Completed arrival is durable; mid-voyage rounds wait for a checkpoint. */
-static void save_encounter_progress(void){
-    if(game.encounter.active)mark_dirty();
-    else save_active();
-}
 static void start_new(void){
     uint16_t preferences=ST_PREF_DEFAULT;
     uint8_t leave_empty=0u;
@@ -505,7 +500,9 @@ static void move_cursor(uint8_t old_row,uint8_t new_row){
     gotoxy(0,old_row);putchar(' ');
     gotoxy(0,new_row);putchar('>');
 }
-/* Share the action, deferred combat checkpoint, audio and ending path. */
+/* Share the action, durable combat checkpoint, audio and ending path.
+ * Persist committed consequences before displaying them or scheduling the
+ * next automatic round. Resetting must not offer an in-game retry. */
 static void resolve_encounter_action(uint8_t act){
         enc_feedback=st_game_encounter_action(&game,act);
         if(enc_feedback!=ST_ENC_OUTCOME_INVALID)enc_choice=0u;
@@ -516,7 +513,7 @@ static void resolve_encounter_action(uint8_t act){
             save_result();
             page=PAGE_ENDING;
         }else{
-            save_encounter_progress();
+            save_active();
             page=game.encounter.active ? PAGE_ENCOUNTER : PAGE_HUB;
         }
     }else st_audio_play(ST_AUDIO_CANCEL);
@@ -854,7 +851,7 @@ static void press(uint8_t key){
                    (void)st_career_finish(&game,&scores,ST_CAREER_DEFEAT);
                    save_result();page=PAGE_ENDING;
                }else{
-                   save_encounter_progress();
+                   if(enc_feedback!=ST_ENC_OUTCOME_INVALID)save_active();
                    page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
                }
                draw();return;
@@ -864,7 +861,7 @@ static void press(uint8_t key){
               if(dumping>=2u){
                   enc_feedback=dumping==2u?st_game_encounter_jettison(&game,enc_good,quantity):
                       st_game_encounter_plunder(&game,enc_good,quantity);
-                  if(enc_feedback!=ST_ENC_OUTCOME_INVALID)save_encounter_progress();
+                  if(enc_feedback!=ST_ENC_OUTCOME_INVALID)save_active();
               }else{
                   if(dumping==1u)rc=st_game_dump(&game,good,quantity);
                   else if(tab_sell)rc=st_game_sell(&game,good,quantity);
