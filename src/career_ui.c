@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "career_ui.h"
+#include "sram_gb.h"
 
 static const char *const skill_names[5]={"PILOT","FIGHTER","TRADER","ENGINEER","LEVEL"};
 static const char *const level_names[5]={"BEGINNER","EASY","NORMAL","HARD","IMPOSSIBLE"};
@@ -31,6 +32,23 @@ static void print_balance(int32_t amount){
 }
 
 
+void st_draw_save_slots(uint8_t selected) __banked{
+    uint8_t i,status,row;
+    uint16_t days;
+    char name[ST_SCORE_MAX_NAME+1u];
+    gotoxy(0,1);printf("SELECT CAREER SLOT");
+    for(i=0u;i<ST_SAVE_CAREERS;i++){
+        row=(uint8_t)(3u+i*4u);
+        status=st_sram_slot_summary(i,name,&days);
+        gotoxy(0,row);printf("%c SLOT %u: %s",i==selected?'>':' ',(unsigned)(i+1u),
+            status==ST_SAVE_EMPTY?"EMPTY":status==ST_SAVE_RESULT?"RESULT":"ACTIVE");
+        if(status!=ST_SAVE_EMPTY){
+            gotoxy(0,row+1u);printf("%s",name);
+            gotoxy(0,row+2u);printf("Day %u",(unsigned)days);
+        }
+    }
+    gotoxy(0,17);printf("A: SELECT  B: BACK");
+}
 void st_draw_rankings(const STHighScores *scores) __banked{
     static const char *const results[]={"SHIP LOST","RETIRED","CHARTERED"};
     uint8_t i;

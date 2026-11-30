@@ -23,7 +23,7 @@ def fixture(build_rom, planner, directory, name):
     rom = Path(directory) / (name + ".gbc")
     shutil.copyfile(build_rom, rom)
     saved = subprocess.check_output([Path(planner).resolve(), "--campaign-" + name])
-    assert len(saved) == 8192
+    assert len(saved) == 32768
     rom.with_suffix(".gbc.ram").write_bytes(saved)
     return rom
 
@@ -445,7 +445,7 @@ def main(build_rom, planner):
         shutil.copyfile(build_rom, rom)
         ram = rom.with_suffix(".gbc.ram")
         saved = subprocess.check_output([Path(planner).resolve(), "--campaign-moon"])
-        assert len(saved) == 8192
+        assert len(saved) == 32768
         ram.write_bytes(saved)
 
         emulator = boot(rom)
