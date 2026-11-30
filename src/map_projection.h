@@ -20,4 +20,10 @@ uint8_t st_map_row(const STSystem *system);
 uint8_t st_map_is_reachable(const STGame *game, uint8_t destination) ST_MAP_BANKED;
 /* Fill a scratch bitset, LSB-first by world index, and return its population. */
 uint8_t st_map_reachable_set(const STGame *game,uint8_t bits[ST_MAP_REACHABLE_BYTES]) ST_MAP_BANKED;
+/* Known pre-contact charges only: no RNG, repairs or encounter prediction. */
+typedef struct {
+    uint32_t required_cash,interest,cash_paid,debt_added;
+    uint8_t status;
+} STVoyagePreview;
+void st_map_voyage_preview(const STGame *g,uint8_t target,uint8_t jump,STVoyagePreview *preview) ST_MAP_BANKED;
 #endif
