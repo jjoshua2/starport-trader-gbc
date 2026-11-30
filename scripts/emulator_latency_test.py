@@ -113,7 +113,16 @@ def measure(rom, require_fast):
     return results
 
 if __name__=="__main__":
-    candidate=measure(Path(sys.argv[1]),True)
+    rom=Path(sys.argv[1])
+    # Verify the exact table contents independently and ensure the linker
+    # actually selected the fast path; the implementation can also fall back.
+    words=[crc_hqx(bytes([i]),0) for i in range(256)]
+    table=bytes(v&255 for v in words)+bytes(v>>8 for v in words)
+    data=rom.read_bytes()
+    offset=data.find(table,7*0x4000,8*0x4000)
+    assert offset>=0 and offset%256==0, f"CRC table not aligned in bank 7: {offset:#x}"
+    print(f"PASS: independent CRC table at ROM offset {offset:#x}",flush=True)
+    candidate=measure(rom,True)
     if len(sys.argv)>2:
         baseline=measure(Path(sys.argv[2]),False)
         print(f"Mean new-game speedup (approximate; title timing may affect seeds): {sum(x[0] for x in baseline)/sum(x[0] for x in candidate):.2f}x",flush=True)
