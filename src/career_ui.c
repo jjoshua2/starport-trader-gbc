@@ -60,7 +60,7 @@ void st_draw_rankings(const STHighScores *scores) __banked{
         if(entry->name[0]){
             printf("%s",results[entry->ending]);
             gotoxy(0,(uint8_t)(row+1u));printf("Score: ");print_balance(st_career_entry_points(entry));
-            gotoxy(0,(uint8_t)(row+2u));printf("Day %u  %s",(unsigned)entry->days,level_names[entry->difficulty]);
+            gotoxy(0,(uint8_t)(row+2u));printf("Day %u %s",(unsigned)entry->days,level_names[entry->difficulty]);
             gotoxy(0,(uint8_t)(row+3u));printf("%s",entry->name);
         }else printf("EMPTY");
     }
@@ -88,7 +88,7 @@ void st_draw_setup(const uint8_t setup_skills[4],uint8_t setup_difficulty,uint8_
 void st_draw_career(const STGame *game,uint8_t retire) __banked {
         gotoxy(0,3);printf("%s",retire ? "CONFIRM RETIREMENT" : "COMMANDER CAREER");
         gotoxy(0,4);printf("%s",game->commander_name);
-        gotoxy(0,5);printf("Day %u  %s",(unsigned)game->days,level_names[game->difficulty]);
+        gotoxy(0,5);printf("Day %u %s",(unsigned)game->days,level_names[game->difficulty]);
         gotoxy(0,7);printf("Net worth:");gotoxy(0,8);print_balance(st_career_worth(game));
         gotoxy(0,10);printf("Police: ");print_balance(game->police_score);
         gotoxy(0,11);printf("Reputation: %u",(unsigned)game->reputation);

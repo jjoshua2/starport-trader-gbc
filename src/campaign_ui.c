@@ -74,7 +74,7 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             line(10,"Trader skill +1");break;
         case ST_EVENT_INVASION_WARNING:
             line(5,"ALIEN INVASION");line(7,"Warn Gemulon before");line(8,"the invasion begins.");
-            line(10,"Deadline: 7 days");break;
+            line(10,"Deadline: 6 warps");break;
         case ST_EVENT_INVASION_RESCUED:
             line(5,"GEMULON RESCUED");line(7,"The warning arrived");line(8,"in time!");
             line(10,"Claim your reward.");break;

@@ -1,6 +1,5 @@
 /* Controller-independent bridge between 120-system travel and original encounter
  * generation/session rules. GPL-2.0-or-later; original rules (C) Pieter Spronck.
- * Other special/quest encounters remain unimplemented.
  */
 #ifndef STARPORT_ENCOUNTER_GAME_H
 #define STARPORT_ENCOUNTER_GAME_H
@@ -42,6 +41,7 @@
 #define ST_ENC_ACTION_DRINK 14u
 #define ST_ENC_ACTION_LOOT 15u
 #define ST_ENC_ACTION_PLUNDER 16u
+#define ST_ENC_ACTION_NO_SHORTCUT 255u /* No offered B action; never dispatched. */
 #ifdef __SDCC
 #define ST_ENC_GAME_BANKED __banked
 #else

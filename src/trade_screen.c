@@ -5,6 +5,7 @@
 #pragma bank 6
 #endif
 #include "trade_screen.h"
+#include "bank_rules.h"
 
 uint8_t st_trade_screen_max_quantity(const STGame *g,uint8_t good,uint8_t selling) ST_GAME_BANKED {
     uint16_t price,n,used,capacity;
@@ -14,6 +15,7 @@ uint8_t st_trade_screen_max_quantity(const STGame *g,uint8_t good,uint8_t sellin
     if(selling){
         n=g->cargo[good];
     }else{
+        if(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL)return 0u;
         capacity=st_game_cargo_bays(g);
         used=st_game_hold(g);
         if(used>=capacity)return 0u;

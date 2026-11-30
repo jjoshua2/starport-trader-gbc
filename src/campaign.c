@@ -227,7 +227,7 @@ void st_campaign_init(STGame *g) ST_GAME_BANKED {
     memset(&g->campaign,0,sizeof(g->campaign));
     memset(g->campaign.locations,ST_EVENT_NO_LOCATION,ST_CAMPAIGN_LOCATIONS);
     /* This port has a different PRNG from Palm OS. Keep the established
-     * galaxy and market streams unchanged, including migrated v5-v7 games. */
+     * galaxy and market streams unchanged by quest placement. */
     for(i=0;i<ST_SYSTEMS;i++)
         rng=(rng^g->galaxy.systems[i].x^((uint32_t)g->galaxy.systems[i].y<<8))*16777619UL;
     if(!rng)rng=1u;

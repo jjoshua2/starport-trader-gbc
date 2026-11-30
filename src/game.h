@@ -1,6 +1,5 @@
 /* Controller-neutral gameplay state. Copyright 2026 Starport Trader contributors.
  * Original Space Trader rules by Pieter Spronck, GPL-2.0-or-later.
- * PREVIEW: Gnat trading/fuel/galaxy only. Quests/combat/loans not yet ported.
  */
 #ifndef STARPORT_GAME_H
 #define STARPORT_GAME_H
@@ -139,6 +138,7 @@ void st_game_begin_encounter_route_via(STGame *g,uint8_t wormhole) ST_ENC_GAME_B
 uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_needs_confirmation(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
+uint8_t st_game_encounter_back_action(const uint8_t actions[4],uint8_t count) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_boarding_yield(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_plunder_limit(const STGame *g,uint8_t good) ST_ENC_GAME_BANKED;

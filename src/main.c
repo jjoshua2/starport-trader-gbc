@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "game.h"
+#include "bank_rules.h"
 #include "recovery.h"
 #include "career.h"
 #include "career_ui.h"
@@ -294,7 +295,7 @@ static void draw(void){
     }else if(page==PAGE_HUB){
         gotoxy(0,3);printf("Credits: ");print_credits(game.credits);
         gotoxy(0,4);printf("Day %u Fuel %u/%u",(unsigned)game.days,(unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game));
-        gotoxy(0,5);printf("%s %u/%u bays",st_shiptypes[game.ship_type].name,(unsigned)st_game_hold(&game),(unsigned)st_game_cargo_bays(&game));
+        gotoxy(0,5);printf("%s %u/%u bays",game.ship_type==ST_SHIP_GRASSHOPPER?"Grasshop.":st_shiptypes[game.ship_type].name,(unsigned)st_game_hold(&game),(unsigned)st_game_cargo_bays(&game));
         st_draw_encounter_notice(enc_feedback,6u);
         for(i=0;i<HUB_ITEMS;i++){
            gotoxy(0,(uint8_t)(7+i*2));
@@ -308,13 +309,13 @@ static void draw(void){
         st_draw_market_prices(&game,good,tab_sell);
         gotoxy(0,14);printf("%s",st_goods[good].name);
         gotoxy(0,15);printf("%s",tab_sell ? "L/R Tabs SEL: Dump" : "LEFT/RIGHT Buy/Sell");
-        gotoxy(0,16);printf("%s",price ? "A: Quantity" : "No local quote");
+        gotoxy(0,16);printf("%s",!tab_sell && game.debt>ST_BANK_MAX_DEBT_FOR_TRAVEL ? "Repay debt first" : price ? "A: Quantity" : "No local quote");
         gotoxy(0,17);printf("B: Back");
     }else if(page==PAGE_TRADE){
         uint8_t maxq=max_trade_quantity();
         uint16_t price=dumping==1u ? 5u*(game.difficulty+1u) :
                        dumping>=2u ? 0u : tab_sell?game.sell_price[good]:game.buy_price[good];
-        gotoxy(0,3);printf("%s: %s",dumping==1u?"Dump":dumping==2u?"Jettison":dumping==3u?"Take":tab_sell?"Sell":"Buy",st_goods[good].name);
+        gotoxy(0,3);printf("%s: %s",dumping==1u?"Dump":dumping==2u?"Jettison":dumping==3u?"Take":tab_sell?"Sell":"Buy",dumping==2u && good==ST_GOOD_CRYSTALS?"Crystals":st_goods[good].name);
         gotoxy(0,5);printf("Price: %u",(unsigned)price);
         st_draw_trade_icon(good);
         gotoxy(0,6);printf("Owned: %u",(unsigned)game.cargo[good]);
@@ -577,8 +578,10 @@ static void press(uint8_t key){
                 if(!(key & J_A)){draw();return;}
                 act=enc_confirm-1u;
             }else{
-                if(key & J_B)act=(game.encounter.session.phase==ST_ENC_WON || game.encounter.session.phase==ST_ENC_BOARDING) ? ST_ENC_ACTION_IGNORE : ST_ENC_ACTION_FLEE;
-                else if(key & J_SELECT)act=ST_ENC_ACTION_ATTACK;
+                if(key & J_B){
+                    act=st_game_encounter_back_action(actions,count);
+                    if(act==ST_ENC_ACTION_NO_SHORTCUT){draw();return;}
+                }else if(key & J_SELECT)act=ST_ENC_ACTION_ATTACK;
                 if(st_game_encounter_needs_confirmation(&game,act)){
                     enc_confirm=act+1u;
                     for(i=0u;i<count;i++)if(actions[i]==act){enc_choice=i;break;}

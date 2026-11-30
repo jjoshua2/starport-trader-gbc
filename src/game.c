@@ -1,9 +1,8 @@
 #ifdef __SDCC
 #pragma bank 6
 #endif
-/* Starport Trader Gnat trading, fuel and warp gameplay slice.
+/* Starport Trader trading, travel and gameplay state.
  * Space Trader original: Pieter Spronck (C) 2000-2005, GPL-2.0-or-later.
- * Port diverges until full ship/skill/quest/pirate systems have been added.
  */
 #include "game.h"
 #include "bank_rules.h"
@@ -125,7 +124,7 @@ uint8_t st_game_effective_skill(const STGame *g,uint8_t skill) ST_GAME_BANKED {
      */
     if(g->difficulty<=1u)++base;
     else if(g->difficulty==4u && base>1u)--base;
-    /* Carry forward the effect of a contract saved by the expanded v7 preview. */
+    /* Apply the active crew contract's skill bonus. */
     if(st_crew_has_role(g,skill))base+=ST_CREW_SKILL_BONUS;
     return base>12u+bonus ? 12u+bonus : base;
 }
@@ -177,6 +176,8 @@ uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     uint16_t space,avail,qty,price;
     uint32_t spendable=st_game_spendable(g);
     if(good>=ST_GOODS || !amount)return ST_TRADE_NONE;
+    /* Palm Cargo.c BuyCargo: the exact ceiling is still allowed. */
+    if(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL)return ST_TRADE_DEBT;
     sys=&g->galaxy.systems[g->current];price=g->buy_price[good];
     if(!price || !sys->stock[good])return ST_TRADE_NONE;
     space=(uint16_t)(st_game_cargo_bays(g)-st_game_hold(g));
@@ -326,6 +327,7 @@ static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump){
     g->current=destination;st_game_mark_visited(g,destination);
     st_advance_worlds(&g->galaxy,g->difficulty);
     st_game_quotes(g);
+    /* Palm Traveler.c DoWarp also sets ArrivedViaWormhole for viaSingularity. */
     st_game_begin_encounter_route_via(g,(uint8_t)((wormhole || jump) && destination==requested));
     return ST_TRADE_OK;
 }

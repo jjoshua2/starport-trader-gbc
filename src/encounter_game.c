@@ -442,7 +442,8 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
 void st_game_begin_encounter_route_via(STGame *g,uint8_t wormhole) ST_ENC_GAME_BANKED {
     memset(&g->encounter,0,sizeof(g->encounter));
     g->encounter.ticks_left=ST_ROUTE_ROLLS;g->encounter.arrival_pending=1u;
-    /* Scarab overrides the first click only when exiting its wormhole. */
+    /* Palm Traveler.c: the first-click Scarab encounter uses the
+     * wormhole-arrival flag, including successful singularity travel. */
     if(wormhole && g->scarab_status==ST_SCARAB_HUNT && g->current==g->scarab_exit){
         STEncounterShip player=player_ship(g);
         --g->encounter.ticks_left;

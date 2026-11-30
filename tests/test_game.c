@@ -1,5 +1,6 @@
 /* Portable core trading/travel regression tests for the current alpha. */
 #include "game.h"
+#include "bank_rules.h"
 #include "trade_screen.h"
 #include "cargo_quests.h"
 #include <assert.h>
@@ -171,6 +172,27 @@ static void test_market_quantity_limits(void){
     assert(st_trade_screen_max_quantity(&game,water,0u)==14u);
     assert(!memcmp(&game,&clean,sizeof(game)));
 }
+static void test_market_debt_limit(void){
+    uint8_t water=ST_GOOD_WATER;
+    assert(st_game_new(&game,384109UL,2u));
+    game.buy_price[water]=10u;game.sell_price[water]=9u;
+    game.galaxy.systems[game.current].stock[water]=10u;
+    game.credits=1000u;
+    game.debt=ST_BANK_MAX_DEBT_FOR_TRAVEL;
+    assert(st_trade_screen_max_quantity(&game,water,0u)==10u);
+    assert(st_game_buy(&game,water,1u)==ST_TRADE_OK);
+    game.debt++;
+    clean=game;
+    assert(!st_trade_screen_max_quantity(&game,water,0u));
+    assert(st_game_buy(&game,water,1u)==ST_TRADE_DEBT);
+    assert(!memcmp(&game,&clean,sizeof(game)));
+    assert(st_trade_screen_max_quantity(&game,water,1u)==1u);
+    assert(st_game_sell(&game,water,1u)==ST_TRADE_OK);
+    assert(game.debt==ST_BANK_MAX_DEBT_FOR_TRAVEL+1u);
+    assert(st_game_repay(&game,1u)==1u);
+    assert(st_trade_screen_max_quantity(&game,water,0u)==9u);
+    assert(st_game_buy(&game,water,1u)==ST_TRADE_OK);
+}
 static void test_flight_preferences(void){
     uint32_t fees;
     assert(st_game_new(&game,123456UL,2u));
@@ -307,6 +329,7 @@ int main(void){
     test_arrival_repairs_and_og();
     test_average_prices();
     test_market_quantity_limits();
+    test_market_debt_limit();
     test_port_disposal();
     test_flight_preferences();
     puts("PASS: trading, market quantity limits, fuel, wormhole taxes, warp police recovery and shield recharge");

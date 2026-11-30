@@ -5,6 +5,15 @@
 #include "game.h"
 #include "cargo_quests.h"
 
+/* B uses an offered non-aggressive exit; never roll to flee a fleeing foe
+ * or silently skip a surrender where only Board/Attack are offered. */
+uint8_t st_game_encounter_back_action(const uint8_t actions[4],uint8_t count) ST_ENC_GAME_BANKED {
+    uint8_t i;
+    for(i=0u;i<count;i++)
+        if(actions[i]==ST_ENC_ACTION_IGNORE || actions[i]==ST_ENC_ACTION_FLEE)return actions[i];
+    return ST_ENC_ACTION_NO_SHORTCUT;
+}
+
 /* Original Encounter.c attack/flee/bribe warnings. A single confirmation
  * replaces multiple consecutive Palm dialogs; never mutate state to ask. */
 uint8_t st_game_encounter_needs_confirmation(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED {

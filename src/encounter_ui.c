@@ -80,7 +80,7 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
     }else if(action==ST_ENC_ACTION_SURRENDER && !st_game_hold(g)){
         printf("Ransom: %u cr",(unsigned)st_game_encounter_blackmail(g));
     }else if(action==ST_ENC_ACTION_BOARD){
-        printf("Board and choose loot");
+        printf("Board: choose loot");
     }else if(enc->phase==ST_ENC_WON){
         i=st_game_encounter_wreck_good(g);
         printf("%s",i<ST_GOODS?st_goods[i].name:"Drifting cargo");
@@ -100,5 +100,7 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
         gotoxy(0,(uint8_t)(13u+i));printf("%c %s",i==(*choice)?'>':' ',
             actions[i]==ST_ENC_ACTION_SURRENDER && !st_game_hold(g)?"PAY RANSOM":enc_action_names[actions[i]]);
     }
-    gotoxy(0,17);printf("%s",(enc->phase==ST_ENC_WON || enc->phase==ST_ENC_BOARDING) ? "A OK B PASS ST SAVE" : "A OK B FLEE ST SAVE");
+    action=st_game_encounter_back_action(actions,count);
+    gotoxy(0,17);printf("%s",action==ST_ENC_ACTION_IGNORE ? "A OK B PASS ST SAVE" :
+        action==ST_ENC_ACTION_FLEE ? "A OK B FLEE ST SAVE" : "A OK ST SAVE");
 }
