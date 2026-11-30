@@ -2,6 +2,7 @@
 #include "game.h"
 #include "bank_rules.h"
 #include "trade_screen.h"
+#include "service_quote.h"
 #include "cargo_quests.h"
 #include <assert.h>
 #include <stdio.h>
@@ -227,6 +228,29 @@ static void test_sale_preview(void){
     st_trade_sale_preview(&game,good,7u,21u,&basis,&proceeds);
     assert(!basis && !proceeds);
 }
+static void test_service_quote(void){
+    STServiceQuote q;
+    uint8_t mode;
+    uint32_t cash;
+    assert(st_game_new(&game,384109UL,2u));
+    game.fuel=9u;game.hull=80u;
+    for(cash=0;cash<=40u;cash++)for(mode=1u;mode<=3u;mode++){
+        game.credits=cash;
+        clean=game;
+        st_game_service_quote(&game,mode,&q);
+        assert(!memcmp(&game,&clean,sizeof(game)));
+        assert(st_game_service_apply(&game,mode)==!!(q.fuel||q.hull));
+        assert(game.fuel==clean.fuel+q.fuel && game.hull==clean.hull+q.hull);
+        assert(game.credits+q.fuel_cost+q.repair_cost==clean.credits);
+        game=clean;
+        /* Compare with direct backend behavior, fuel then repair. */
+        if(mode&ST_SERVICE_FUEL)(void)st_game_refuel(&game,255u);
+        if(mode&ST_SERVICE_REPAIR)(void)st_game_repair(&game,65535u);
+        assert(game.fuel==clean.fuel+q.fuel && game.hull==clean.hull+q.hull);
+        assert(game.credits+q.fuel_cost+q.repair_cost==clean.credits);
+        game=clean;
+    }
+}
 static void test_market_debt_limit(void){
     uint8_t water=ST_GOOD_WATER;
     assert(st_game_new(&game,384109UL,2u));
@@ -407,6 +431,7 @@ int main(void){
     test_average_prices();
     test_market_quantity_limits();
     test_market_status();
+    test_service_quote();
     test_sale_preview();
     test_market_debt_limit();
     test_port_disposal();

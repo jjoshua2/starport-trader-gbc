@@ -32,6 +32,7 @@ printf '%s\n' \
   "market-map:$PYTHON scripts/emulator_market_map_test.py $ROM $PLANNER" \
   "navigation:$PYTHON scripts/emulator_navigation_test.py $ROM" \
   "bank-ui:$PYTHON scripts/emulator_bank_ui_test.py $ROM" \
+  "service-ui:$PYTHON scripts/emulator_service_test.py $ROM $PLANNER" \
   "ui-layout:$PYTHON scripts/emulator_ui_layout_test.py $ROM $PLANNER" \
   "campaign:$PYTHON scripts/emulator_campaign_test.py $ROM $PLANNER" \
   "encounter-actions:$PYTHON scripts/emulator_encounter_actions.py $ROM $PLANNER" \

@@ -33,7 +33,7 @@ def screen_lines(emulator):
 
 
 def open_hub_option(emulator, label):
-    for _ in range(5):
+    for _ in range(6):
         if f"> {label}" in screen_lines(emulator):
             press(emulator, "a")
             return

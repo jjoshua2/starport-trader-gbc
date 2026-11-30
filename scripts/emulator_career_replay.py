@@ -94,11 +94,12 @@ class Playthrough:
 
     def hub_option(self, label, settle=32):
         lines = self.wait_until(self.is_hub)
-        options = lines[7:16:2]
+        menu_rows = (7,9,11,12,13,15)
+        options = [lines[row] for row in menu_rows]
         current = next(i for i, line in enumerate(options) if line.startswith("> "))
         target = [line.removeprefix("> ") for line in options].index(label)
         self.choose(len(options), current, target)
-        assert self.rows()[7 + target * 2] == f"> {label}", self.rows()
+        assert self.rows()[menu_rows[target]] == f"> {label}", self.rows()
         self.press("a", settle)
 
     def trade(self, mode, good, goods):
