@@ -12,6 +12,33 @@
 #include "cinematic.h"
 #include "rare_ui.h"
 
+/* Last revealed values and private preparation baseline. Canceling an
+ * unpublished turn leaves last_loss/last_pause untouched. */
+static uint16_t before_hull,before_shields,last_loss;
+static uint8_t last_pause;
+void st_auto_note_before(const STGame *g) ST_GAME_BANKED {
+    before_hull=g->hull;
+    before_shields=st_game_shield_total(g,0u);
+}
+uint8_t st_auto_after_round(const STGame *g,uint8_t action,uint8_t one_round) ST_GAME_BANKED {
+    last_loss=before_hull>g->hull?before_hull-g->hull:0u;
+    last_pause=0u;
+    if(one_round || !(g->preferences&ST_PREF_CONTINUOUS))return 0u;
+    last_pause=st_game_auto_pause(g,before_hull,before_shields);
+    return !last_pause && st_game_encounter_can_repeat(g,action);
+}
+static const char *pause_text(uint8_t reason){
+    switch(reason){
+        case ST_AUTO_PAUSE_HULL:return "PAUSED: LOW HULL";
+        case ST_AUTO_PAUSE_SHIELD:return "PAUSED: SHIELDS DOWN";
+        case ST_AUTO_PAUSE_HEAVY:return "PAUSED: HEAVY HIT";
+        default:return 0;
+    }
+}
+static void shield_line(const STGame *g,uint16_t loss){
+    gotoxy(0,10);printf("S %u/%u H-%u",(unsigned)st_game_shield_total(g,0u),
+        (unsigned)st_game_shield_total(g,1u),(unsigned)loss);
+}
 static const char *const enc_action_names[]={
     "PASS","FLEE","ATTACK","ALLOW INSPECTION","OFFER BRIBE","SURRENDER CARGO","BUY CARGO","SELL CARGO",
     "SALVAGE HOLD","BOARD FOR CARGO","SURRENDER TO LAW","GIVE ARTIFACT","JETTISON CARGO",
@@ -56,6 +83,7 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
                          enc->rounds>(*drawn_round))?last_action:0u,g->ship_type,
                          enc->opponent.ship.ship_type);
     (*drawn_round)=enc->rounds;
+    if(feedback==ST_ENC_OUTCOME_STILL_FIGHTING && last_pause)notice=pause_text(last_pause);
     if((*choice)>=count)(*choice)=0u;
     action=actions[(*choice)];
     gotoxy(0,3);printf("SPACE ENCOUNTER");
@@ -72,6 +100,14 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
     gotoxy(0,7);printf("Your hull: %u",(unsigned)g->hull);
     gotoxy(0,8);printf("Enemy hull: %u",(unsigned)enc->opponent.ship.hull);
     gotoxy(0,9);printf("Battle round: %u",(unsigned)enc->rounds);
+    if(enc->hostile && enc->phase==ST_ENC_ACTIVE){
+        gotoxy(0,6);printf("MAX %u",(unsigned)st_game_hull_max(g));
+        gotoxy(0,2);putchar('H');gotoxy(10,2);putchar('S');
+        st_cinematic_gauges(g->hull,st_game_hull_max(g),
+            st_game_shield_total(g,0u),st_game_shield_total(g,1u),1u);
+        if(g->encounter.kind<ST_ENC_MARIE)shield_line(g,
+            feedback==ST_ENC_OUTCOME_STILL_FIGHTING?last_loss:0u);
+    }
     gotoxy(0,11);
     if(action==ST_ENC_ACTION_JETTISON || action==ST_ENC_ACTION_PLUNDER){
         if(st_game_encounter_select_good(g,action,1u,0u,good))printf("%s < >",st_goods[(*good)].name);
@@ -106,28 +142,37 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
             actions[i]==ST_ENC_ACTION_SURRENDER && !st_game_hold(g)?"PAY RANSOM":enc_action_names[actions[i]]);
     }
     action=st_game_encounter_back_action(actions,count);
-    gotoxy(0,17);printf("%s",action==ST_ENC_ACTION_IGNORE ? "A OK B PASS ST SAVE" :
+    gotoxy(0,17);
+    if((g->preferences&ST_PREF_CONTINUOUS) && enc->hostile && enc->phase==ST_ENC_ACTIVE)
+        printf("%s",action==ST_ENC_ACTION_FLEE?"A ONCE SEL/B AUTO":"A ONCE SEL AUTO");
+    else printf("%s",action==ST_ENC_ACTION_IGNORE ? "A OK B PASS ST SAVE" :
         action==ST_ENC_ACTION_FLEE ? "A OK B FLEE ST SAVE" : "A OK ST SAVE");
 }
 
 /* Prepare numeric tiles in WRAM before the reveal; no VRAM access or
  * visible outcome during the private part of the round. */
-static uint8_t auto_hud[60];
-static void auto_line(uint8_t *dst,const char *label,uint16_t value){
+static uint8_t auto_hud[80];
+static uint8_t auto_line(uint8_t *dst,const char *label,uint16_t value){
     uint8_t i=0u,n=0u,digits[5];
     while(*label)dst[i++]=(uint8_t)(*label++-32);
     do{digits[n++]=(uint8_t)(value%10u+'0'-32);value/=10u;}while(value);
     while(n)dst[i++]=digits[--n];
+    return i;
 }
 static void prepare_auto_hud(const STGame *g){
     memset(auto_hud,0,sizeof(auto_hud));
     auto_line(auto_hud,"Your hull: ",g->hull);
     auto_line(auto_hud+20u,"Enemy hull: ",g->encounter.session.opponent.ship.hull);
     auto_line(auto_hud+40u,"Battle round: ",g->encounter.session.rounds);
+    {uint8_t *row=auto_hud+60u;
+     uint8_t n=auto_line(row,"S ",st_game_shield_total(g,0u));
+     n+=auto_line(row+n,"/",st_game_shield_total(g,1u));
+     auto_line(row+n," H-",before_hull>g->hull?before_hull-g->hull:0u);}
 }
-static void publish_auto_hud(void){
+static void publish_auto_hud(const STGame *g){
     VBK_REG=VBK_TILES;
-    set_bkg_tiles(0u,7u,20u,3u,auto_hud);
+    set_bkg_tiles(0u,7u,20u,4u,auto_hud);
+    st_cinematic_gauges(g->hull,st_game_hull_max(g),st_game_shield_total(g,0u),st_game_shield_total(g,1u),0u);
 }
 
 /* WRAM bank 2 is reserved exclusively for the unpublished turn's rollback
@@ -231,6 +276,7 @@ static void copy_auto_game(STGame *g,uint8_t restore){
 static uint8_t auto_pending,auto_feedback,auto_started,auto_period;
 void st_auto_begin(const STGame *g) ST_GAME_BANKED {
     auto_pending=0u;
+    st_auto_note_before(g);
     auto_period=st_game_auto_period(g);
     auto_started=(uint8_t)sys_time;
 }
@@ -269,10 +315,82 @@ uint8_t st_auto_poll(STGame *g,uint8_t act,uint8_t keys,uint8_t hit,
     /* This is the authorization/reveal boundary. Continuing results
      * are already formatted. For terminal actions visibly close the stop
      * window before the durable arrival/defeat write and full redraw. */
-    if(auto_feedback==ST_ENC_OUTCOME_STILL_FIGHTING)publish_auto_hud();
+    if(auto_feedback==ST_ENC_OUTCOME_STILL_FIGHTING)publish_auto_hud(g);
     else{
         fill_bkg_rect(0,17,20,1,0u);
         gotoxy(0,17);printf("RESOLVING ROUND");
     }
     return ST_AUTO_REVEAL;
+}
+
+/* Dedicated combat settings screen; independent of career content. */
+static uint8_t combat_cursor;
+static uint8_t preset_index(const STGame *g){
+    uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;
+    if(!g->combat_options && !speed)return 1u;
+    if(g->combat_options==ST_COMBAT_HULL_50 && speed==ST_PREF_SPEED_SLOW)return 0u;
+    if(g->combat_options==(ST_COMBAT_HULL_15|ST_COMBAT_NO_SHIELD_STOP|ST_COMBAT_NO_HEAVY_STOP) &&
+       speed==ST_PREF_SPEED_FAST)return 2u;
+    return 3u;
+}
+void st_combat_options_begin(void) ST_GAME_BANKED {combat_cursor=0u;}
+void st_draw_combat_options(const STGame *g) ST_GAME_BANKED {
+    static const char *const presets[]={"Cautious","Balanced","Aggressive","Custom"};
+    uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;
+    uint8_t i;
+    gotoxy(0,0);printf("COMBAT OPTIONS");
+    gotoxy(0,2);printf("D-PAD / A: CHANGE");
+    for(i=0u;i<6u;i++){
+        gotoxy(0,4u+i);putchar(i==combat_cursor?'>':' ');
+        switch(i){
+            case 0:printf("Preset: %s",presets[preset_index(g)]);break;
+            case 1:printf("Speed: %s",speed==ST_PREF_SPEED_FAST?"Fast":speed==ST_PREF_SPEED_SLOW?"Slow":"Medium");break;
+            case 2:printf("Hull stop: %u%%",(unsigned)st_game_auto_hull_percent(g));break;
+            case 3:printf("Shield down: %s",g->combat_options&ST_COMBAT_NO_SHIELD_STOP?"OFF":"ON");break;
+            case 4:printf("Heavy hit: %s",g->combat_options&ST_COMBAT_NO_HEAVY_STOP?"OFF":"ON");break;
+            case 5:printf("Auto combat: %s",g->preferences&ST_PREF_CONTINUOUS?"ON":"OFF");break;
+        }
+    }
+    gotoxy(0,11);printf("Heavy hit: 25%% max");
+    gotoxy(0,12);printf("A hit can kill you.");
+    gotoxy(0,13);printf("Hold RIGHT: Fast");
+    gotoxy(0,14);printf("Release: set speed");
+    gotoxy(0,15);printf("Other keys: stop");
+    gotoxy(0,16);printf("A: ONE ROUND");
+    gotoxy(0,17);printf("SEL GUIDE  B BACK");
+}
+uint8_t st_combat_options_key(STGame *g,uint8_t key) ST_GAME_BANKED {
+    uint8_t forward=(uint8_t)!(key&J_LEFT);
+    if(key&J_B)return 1u;
+    if(key&J_SELECT)return 3u;
+    if(key&J_UP)combat_cursor=combat_cursor?combat_cursor-1u:5u;
+    else if(key&J_DOWN)combat_cursor=(uint8_t)((combat_cursor+1u)%6u);
+    else if(key&(J_A|J_LEFT|J_RIGHT)){
+        if(combat_cursor==0u){
+            uint8_t p=preset_index(g);
+            st_game_combat_preset(g,p==3u?1u:forward?(uint8_t)((p+1u)%3u):(p?p-1u:2u));
+        }else if(combat_cursor==1u)st_game_cycle_auto_speed(g,forward);
+        else if(combat_cursor==2u){
+            uint8_t v=g->combat_options&ST_COMBAT_HULL_MASK;
+            /* 15,25,35,50 in display order. */
+            static const uint8_t next[]={3u,2u,0u,1u},prev[]={2u,3u,1u,0u};
+            g->combat_options=(uint8_t)((g->combat_options&~ST_COMBAT_HULL_MASK)|(forward?next[v]:prev[v]));
+        }else if(combat_cursor==3u)g->combat_options^=ST_COMBAT_NO_SHIELD_STOP;
+        else if(combat_cursor==4u)g->combat_options^=ST_COMBAT_NO_HEAVY_STOP;
+        else g->preferences^=ST_PREF_CONTINUOUS;
+        return 2u;
+    }
+    return 0u;
+}
+void st_draw_auto_controls(const STGame *g,uint8_t action) ST_GAME_BANKED {
+    fill_bkg_rect(0,12,20,1,0u);
+    gotoxy(0,12);printf(action==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
+    fill_bkg_rect(0,10,20,2,0u);
+    shield_line(g,last_loss);
+    gotoxy(0,11);printf("Hostile contact");
+    fill_bkg_rect(0,13,20,4,0u);
+    gotoxy(0,15);printf("HOLD RIGHT: FAST");
+    gotoxy(0,16);printf("RELEASE: SET SPEED");
+    fill_bkg_rect(0,17,20,1,0u);
+    gotoxy(0,17);printf("OTHER KEYS: STOP");
 }
