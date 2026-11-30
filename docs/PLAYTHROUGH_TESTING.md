@@ -443,3 +443,23 @@ exploratory condition. Repeat promising individual options on new
 seeds before recommending a production calibration. Historical original
 rules and schema remain unchanged; main's semantic save validation and
 acceptance-matrix documentation are included in the branch.
+
+## Shortlisted merchant validation
+
+The 5,400-career isolated feature comparison on 105000–105149 found
+news/price decay improved victory counts in all six cells. The revised
+financing feature was near-neutral, weaponless cargo upgrades regressed,
+and artifact contracts made little difference. Do not adopt the bundled
+v6 or all-feature mask merely because some winners were faster.
+
+Compare v5 against `--focus-growth 2` and `--focus-growth 3` (news,
+and news plus corrected financing) on a new exact 200-seed block
+106000–106199, with 107000–107199 predeclared replication for the two
+main 25-point builds. Test a fixed pilot/trader/fighter allocation
+with engineering increasing at 20/22/23/24/25 points, additional
+25-point allocations and original Impossible control. Eleven jobs,
+6,600 executed careers. No Beetle or artifact changes in the shortlist.
+Validate exact expected seed/build/difficulty/profile/revision/mask,
+not just equal paired counts. Compare cumulative actual wins at
+250/500/750/1000 voyages and paired time among mutual wins. No change to
+game rules, access requirements or the ~50% expert-human target.
