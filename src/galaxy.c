@@ -9,6 +9,9 @@
  */
 #include "galaxy.h"
 #include <string.h>
+#ifndef __SDCC
+#include <assert.h>
+#endif
 #ifdef __SDCC
 #include <gbdk/console.h>
 #include <stdio.h>
@@ -291,15 +294,75 @@ uint8_t st_test_placement_limits(void){
     return 1;
 }
 #endif
+/* Placement-only spatial index, not part of STGalaxy or the save schema.
+ * A cell is 16x16; all worlds closer than 13 lie in the candidate's
+ * intersecting cells. Use 8-bit indices and a sentinel, not pointers.
+ * 70 heads + 120 links = 190 bytes of temporary stack, no persistent WRAM.
+ * Accepted planets are inserted once; failed tech/placement rolls never are.
+ */
+#define ST_CELL_COLS ((ST_GALAXY_WIDTH+15u)/16u)
+#define ST_CELL_ROWS ((ST_GALAXY_HEIGHT+15u)/16u)
+#define ST_CELL_COUNT (ST_CELL_COLS*ST_CELL_ROWS)
+#define ST_PLACEMENT_CLOSE 1u
+#define ST_PLACEMENT_REJECT 2u
+typedef struct {
+    uint8_t head[ST_CELL_COUNT],next[ST_SYSTEMS];
+} STPlacementGrid;
+static uint8_t placement_cell(const STSystem *w){
+    return (uint8_t)((w->y>>4)*ST_CELL_COLS+(w->x>>4));
+}
+static uint8_t placement_check(const STGalaxy *g,const STPlacementGrid *grid,const STSystem *w){
+    uint8_t x,y,row,close=0u;
+    uint8_t minx=w->x>=12u?(uint8_t)((w->x-12u)>>4):0u;
+    uint8_t miny=w->y>=12u?(uint8_t)((w->y-12u)>>4):0u;
+    uint8_t maxx=(uint8_t)((w->x+12u)>>4);
+    uint8_t maxy=(uint8_t)((w->y+12u)>>4);
+    if(maxx>=ST_CELL_COLS)maxx=ST_CELL_COLS-1u;
+    if(maxy>=ST_CELL_ROWS)maxy=ST_CELL_ROWS-1u;
+    row=(uint8_t)(miny*ST_CELL_COLS);
+    for(y=miny;y<=maxy;y++,row+=ST_CELL_COLS){
+        for(x=minx;x<=maxx;x++){
+            uint8_t j=grid->head[row+x];
+            while(j<ST_SYSTEMS){
+                const STSystem *previous=&g->systems[j];
+                uint8_t dx=coord_delta(previous->x,w->x),dy;
+                if(dx<ST_CLOSE_DIST){
+                    dy=coord_delta(previous->y,w->y);
+                    if(dx<=ST_MIN_DIST+1 && dy<=reject_y[dx])return ST_PLACEMENT_REJECT;
+                    if(dy<=close_y[dx])close=ST_PLACEMENT_CLOSE;
+                }
+                j=grid->next[j];
+            }
+        }
+    }
+    return close;
+}
+#ifndef __SDCC
+/* Independent old all-planets scan, checked on every generated candidate
+ * in host tests, including rejected candidates, all difficulties and seeds.
+ * Iteration order cannot change the verdict: a collision dominates close.
+ */
+static uint8_t placement_reference(const STGalaxy *g,const STSystem *w,uint8_t index){
+    uint8_t j,close=0u;
+    for(j=0u;j<index;j++){
+        uint16_t sq=st_squared_distance(&g->systems[j],w);
+        if(sq<=(ST_MIN_DIST+1)*(ST_MIN_DIST+1))return ST_PLACEMENT_REJECT;
+        if(sq<ST_CLOSE_DIST*ST_CLOSE_DIST)close=ST_PLACEMENT_CLOSE;
+    }
+    return close;
+}
+#endif
 uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
     uint8_t index=0,i,j;
     uint32_t tries=0;
+    STPlacementGrid grid;
     if(difficulty>=ST_DIFFICULTIES)return 0;
     memset(g,0,sizeof(*g));
+    memset(grid.head,ST_SYSTEMS,sizeof(grid.head));
     g->rng_state=seed ? seed : 0x6d2b79f5UL;
     while(index<ST_SYSTEMS) {
         STSystem *w=&g->systems[index];
-        uint8_t close=0,reject=0;
+        uint8_t cell;
         ++tries;
         if(tries>250000UL)return 0;
         if((tries & 0x1fffUL)==0u)galaxy_progress(index,tries);
@@ -314,16 +377,12 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
             w->x=(uint8_t)(1+st_random(g,ST_GALAXY_WIDTH-2));
             w->y=(uint8_t)(1+st_random(g,ST_GALAXY_HEIGHT-2));
             {
-                const STSystem *previous=g->systems;
-                for(j=0;j<index;j++,previous++){
-                    uint8_t dx=coord_delta(previous->x,w->x),dy;
-                    if(dx>=ST_CLOSE_DIST)continue;
-                    dy=coord_delta(previous->y,w->y);
-                    if(dx<=ST_MIN_DIST+1 && dy<=reject_y[dx]){reject=1;break;}
-                    if(dy<=close_y[dx])close=1;
-                }
+                uint8_t verdict=placement_check(g,&grid,w);
+#ifndef __SDCC
+                assert(verdict==placement_reference(g,w,index));
+#endif
+                if(verdict!=ST_PLACEMENT_CLOSE)continue;
             }
-            if(reject || !close)continue;
         }
         w->market.tech=(uint8_t)st_random(g,ST_TECH_LEVELS);
         w->market.politics=(uint8_t)st_random(g,ST_POLITICS);
@@ -336,6 +395,9 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
         w->market.status=(st_random(g,100)<15u)
              ? (uint8_t)(1+st_random(g,7)) : 0;
         init_stock(g,index,difficulty);
+        cell=placement_cell(w);
+        grid.next[index]=grid.head[cell];
+        grid.head[cell]=index;
         ++index;
         if((index % 10u)==0u)galaxy_progress(index,tries);
     }
