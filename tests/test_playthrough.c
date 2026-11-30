@@ -25,10 +25,10 @@ static const char *const names[]={"merchant","pirate","navy","explorer"};
 static const uint8_t skills[POLICIES][4]={{7,2,8,3},{7,7,3,3},{7,7,2,4},{7,4,4,5}};
 enum { BUY, SELL, FUEL, REPAIR, BORROW, REPAY, SHIP, EQUIP, HIRE, DISMISS,
        POD, INSURANCE, NEWS, QUEST, WARP, JUMP, ACT, ORBIT, PLUNDER, JETTISON,
-       FINISH, SELL_EQUIP, COMMANDS };
+       FINISH, SELL_EQUIP, PREF, COMMANDS };
 static const char *const commands[]={"buy","sell","fuel","repair","borrow","repay",
     "ship","equip","hire","dismiss","pod","insurance","news","quest","warp",
-    "jump","encounter","orbit","plunder","jettison","finish","sell_equipment"};
+    "jump","encounter","orbit","plunder","jettison","finish","sell_equipment","preferences"};
 #define EVENTS (ST_EVENT_EXPERIMENT_FAILED+1u)
 #define KINDS (ST_ENC_CUSTOMS+1u)
 #define ACTIONS (ST_ENC_ACTION_PLUNDER+1u)
@@ -36,6 +36,7 @@ static const char *const commands[]={"buy","sell","fuel","repair","borrow","repa
 typedef struct { unsigned op,a,b; uint32_t qty; } Command;
 typedef struct {
     unsigned attempted,accepted,rejected,voyages,contacts,saves,rollbacks,torn_writes,headlines;
+    unsigned stock_checks,overflow_saves,peak_stock,peak_countdown_worlds,peak_overflow_worlds;
     unsigned ops[COMMANDS],refused[COMMANDS],offers[EVENTS],quests[EVENTS];
     unsigned kinds[KINDS],actions[ACTIONS],outcomes[OUTCOMES],worlds;
 } Stats;
@@ -88,6 +89,7 @@ static void invariants(void){
     require(g.current<ST_SYSTEMS && g.ship_type<ST_BUYABLE_SHIPS,"invalid world or ship");
     require(g.credits<=ST_MAX_CREDITS && g.debt<=ST_MAX_CREDITS,"cash/debt overflow");
     require(g.fuel<=st_game_fuel_tanks(&g) && g.hull<=st_game_hull_max(&g),"fuel/hull exceeds capacity");
+    require(g.leave_empty<=ST_LEAVE_EMPTY_MAX && !(g.preferences&~ST_PREF_MASK),"invalid preferences");
     require(g.hull || g.game_over,"destroyed live ship");
     require(st_game_hold(&g)<=st_game_cargo_bays(&g),"hold exceeds capacity");
     require(st_crew_valid(&g) && g.trader_skill==st_game_effective_skill(&g,ST_SKILL_TRADER),"invalid crew/skill");
@@ -104,10 +106,48 @@ static void invariants(void){
         require(g.encounter.session.player.hull==g.hull,"player/encounter hull mismatch");
     }
 }
+/* Independently inspect the canonical sparse high-byte rows in each actual
+ * committed record. No encoder/decoder helper is reused. Count active worlds
+ * and enforce the proven stock bound only on genuine long-career states. */
+static void check_stock_encoding(const uint8_t *slot){
+    const uint8_t *payload=slot+ST_SAVE_HEADER_BYTES;
+    const uint8_t *ext=payload+ST_SAVE_WORLD_BLOCK_BYTES;
+    unsigned i,j,row=0,active=0;
+    for(i=0;i<ST_SYSTEMS;i++){
+        const STSystem *w=&g.galaxy.systems[i];
+        unsigned high=0;
+        const uint8_t *low=payload+i*ST_SAVE_WORLD_BYTES+ST_SAVE_WORLD_PREFIX_BYTES;
+        if(w->countdown)++active;
+        for(j=0;j<ST_GOODS;j++){
+            unsigned q=w->stock[j];
+            require(low[j]==(uint8_t)q,"encoded stock low byte mismatch");
+            if(q>stats.peak_stock)stats.peak_stock=q;
+            high|=q>>8;
+        }
+        if(high){
+            require(w->countdown!=0u,"overflow stock on inactive world");
+            require(row<ST_SAVE_STOCK_OVERFLOW_ROWS,"overflow world capacity exceeded");
+            require(ext[row*ST_SAVE_STOCK_OVERFLOW_ROW_BYTES]==i,"noncanonical overflow row index");
+            for(j=0;j<ST_GOODS;j++)
+                require(ext[row*ST_SAVE_STOCK_OVERFLOW_ROW_BYTES+1u+j]==(uint8_t)(w->stock[j]>>8),
+                    "encoded stock high byte mismatch");
+            ++row;
+        }
+    }
+    require(active<=2u+g.difficulty,"too many simultaneously restocking worlds");
+    if(active>stats.peak_countdown_worlds)stats.peak_countdown_worlds=active;
+    if(row>stats.peak_overflow_worlds)stats.peak_overflow_worlds=row;
+    if(row)++stats.overflow_saves;
+    stats.stock_checks+=ST_SYSTEMS*ST_GOODS;
+    for(;row<ST_SAVE_STOCK_OVERFLOW_ROWS;row++){
+        require(ext[row*ST_SAVE_STOCK_OVERFLOW_ROW_BYTES]==ST_SYSTEMS,"missing unused overflow sentinel");
+        for(j=0;j<ST_GOODS;j++)require(!ext[row*ST_SAVE_STOCK_OVERFLOW_ROW_BYTES+1u+j],"nonzero unused overflow row");
+    }
+}
 static void checkpoint(void){
     uint8_t *bank=ram+policy*ST_SAVE_RAM_BANK_BYTES;
-    uint32_t a=0,b=0;
-    unsigned i,latest,have_prior,valid_a,valid_b;
+    uint32_t a=0,b=0,prior_seq=0,new_seq=0;
+    unsigned i,latest,have_prior,valid_a,valid_b,previous,target;
     STProfileProgress progress,prior_progress,rollback_progress;
     memcpy(ram_before,ram,sizeof(ram));
     have_prior=st_save_load_slots(&prior,bank);
@@ -115,10 +155,21 @@ static void checkpoint(void){
         require(st_save_load_scores_slots(&prior_scores,bank),"prior rankings lost");
         require(st_save_load_progress_slots(&prior_progress,bank),"prior progress lost");
     }
+    valid_a=st_save_slot_valid(bank,&a);
+    valid_b=st_save_slot_valid(bank+ST_SAVE_SLOT_BYTES,&b);
+    previous=valid_b && (!valid_a || (int32_t)(b-a)>0);
+    if(valid_a || valid_b)prior_seq=previous?b:a;
+    target=(valid_a || valid_b)?1u-previous:0u;
     st_save_store_profile_slots(bank,&g,&scores);
-    /* This codec deliberately serializes the ABI-specific bytes, including
-     * padding. Exact byte equality is within one executable, not across GCC,
-     * Clang or GBDK layouts. Rankings are compared field by field. */
+    require(st_save_slot_valid(bank+target*ST_SAVE_SLOT_BYTES,&new_seq) && new_seq==prior_seq+1u,
+        "save silently failed to publish next record");
+    if(valid_a || valid_b)
+        require(!memcmp(bank+previous*ST_SAVE_SLOT_BYTES,
+            ram_before+policy*ST_SAVE_RAM_BANK_BYTES+previous*ST_SAVE_SLOT_BYTES,ST_SAVE_SLOT_BYTES),
+            "commit changed previous record");
+    check_stock_encoding(bank+target*ST_SAVE_SLOT_BYTES);
+    /* Lossless payload round trip within the same executable ABI, including
+     * padding. This is not a GCC/Clang/GBDK binary layout comparison. */
     require(st_save_load_slots(&loaded,bank),"fresh save rejected");
     require(!memcmp(&loaded,&g,sizeof(g)),"SRAM changed game payload");
     require(st_save_load_scores_slots(&loaded_scores,bank) && scores_equal(&loaded_scores,&scores),
@@ -205,6 +256,7 @@ static uint32_t apply(STGame *s,STHighScores *rank,Command c){
     case JETTISON:return st_game_encounter_jettison(s,(uint8_t)c.a,(uint16_t)c.qty);
     case FINISH:return st_career_finish(s,rank,(uint8_t)c.a);
     case SELL_EQUIP:return st_game_sell_equipment(s,(uint8_t)c.a,(uint8_t)c.b);
+    case PREF:s->leave_empty=(uint8_t)c.a;s->preferences=(uint16_t)c.b;return ST_TRADE_OK;
     default:abort();
     }
 }
@@ -227,6 +279,13 @@ static int run(unsigned op,unsigned a,unsigned b,uint32_t qty){
         ++stats.accepted;++stats.ops[op];
         if(op==BUY){
             uint32_t n=g.cargo[a]-before.cargo[a],cost=n*before.buy_price[a];
+            unsigned used=st_game_hold(&before)+before.leave_empty,cap=st_game_cargo_bays(&before);
+            uint32_t fees=(before.preferences&ST_PREF_RESERVE)?st_game_next_service_cost(&before):0u;
+            uint32_t funds=before.credits>fees?before.credits-fees:0u;
+            uint32_t expected=min32(qty,used>=cap?0u:cap-used);
+            expected=min32(expected,before.galaxy.systems[before.current].stock[a]);
+            expected=min32(expected,funds/before.buy_price[a]);
+            require(n==expected,"purchase did not honor cargo or fee reserve");
             require(n && n<=qty && g.cargo[a]>before.cargo[a] && g.credits+cost==before.credits &&
                 g.cost_basis[a]==before.cost_basis[a]+cost &&
                 g.galaxy.systems[g.current].stock[a]+n==before.galaxy.systems[g.current].stock[a],"buy accounting");
@@ -485,6 +544,18 @@ static int port(void){
     unsigned i,to,good=ST_GOODS,dest=ST_SYSTEMS,preferred,event;
     uint32_t qty=0,available,reserve;
     int64_t best=INT64_MIN;
+    if(cfg.coverage && stats.voyages%23u==0u){
+        /* Mirror the UI's explicit preference edits; no gameplay state
+         * manipulation. Mix all fee/arrival service combinations and
+         * ordinary/zero/excessive cargo reserves in real careers. */
+        static const uint8_t reserves[]={0u,1u,4u,8u,ST_LEAVE_EMPTY_MAX,0u,0u,2u};
+        unsigned k=(unsigned)((seed+stats.voyages/23u+policy+difficulty)%8u);
+        uint16_t p=(uint16_t)(g.preferences&~(ST_PREF_RESERVE|ST_PREF_AUTO_FUEL|ST_PREF_AUTO_REPAIR));
+        if(k&1u)p|=ST_PREF_RESERVE;
+        if(k&2u)p|=ST_PREF_AUTO_FUEL;
+        if(k&4u)p|=ST_PREF_AUTO_REPAIR;
+        run(PREF,reserves[k],p,0);
+    }
     if(!visits[g.current])++stats.worlds;
     if(visits[g.current]!=UINT16_MAX)++visits[g.current];
     for(i=0;i<ST_GOODS;i++){
@@ -558,7 +629,7 @@ static int port(void){
             bid=st_sell_price(st_standard_price((uint8_t)i,estimate),g.police_score< -5);
             if(visits[to] && bid>0)bid=(bid+remembered[to][i])/2;
             if(bid<=(int32_t)ask)continue;
-            n=min32(g.galaxy.systems[g.current].stock[i],st_game_cargo_bays(&g)-st_game_hold(&g));
+            n=min32(g.galaxy.systems[g.current].stock[i],st_game_market_buy_space(&g));
             n=min32(n,(available-reserve-travel_cost)/ask);
             if(n && score+(int64_t)n*(bid-(int32_t)ask)>best){
                 best=score+(int64_t)n*(bid-(int32_t)ask);dest=to;good=i;qty=n;
@@ -703,7 +774,9 @@ static void play(void){
         reason,g.game_over,stats.attempted,stats.accepted,stats.rejected,stats.voyages,g.days,stats.worlds,
         stats.contacts,stats.saves,stats.rollbacks,stats.torn_writes,stats.headlines,g.credits,g.debt,st_career_worth(&g),
         g.ship_type,g.police_score,g.reputation,g.kills);
-    printf(",\"coverage_mode\":%u",cfg.coverage);
+    printf(",\"coverage_mode\":%u,\"stock_checks\":%u,\"overflow_saves\":%u,\"peak_stock\":%u,"
+        "\"peak_countdown_worlds\":%u,\"peak_overflow_worlds\":%u",cfg.coverage,stats.stock_checks,
+        stats.overflow_saves,stats.peak_stock,stats.peak_countdown_worlds,stats.peak_overflow_worlds);
     array("operations",stats.ops,COMMANDS);array("refusals",stats.refused,COMMANDS);
     array("encounters",stats.kinds,KINDS);array("actions",stats.actions,ACTIONS);
     array("outcomes",stats.outcomes,OUTCOMES);array("offers",stats.offers,EVENTS);array("quests",stats.quests,EVENTS);
