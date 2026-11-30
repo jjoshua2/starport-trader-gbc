@@ -275,6 +275,23 @@ static uint16_t rng_bounded(uint8_t *s,uint16_t max){
             return (uint16_t)(((uint16_t)hi<<8)|r);
     } while(1);
 }
+/* Independent small-range streams for quest and crew initialization.
+ * They deliberately do not consume the serialized main-game RNG. */
+uint8_t st_seed_roll(uint32_t *seed,uint8_t bound) ST_GALAXY_HOME {
+    if(!bound)return 0u;
+    if(!*seed)*seed=0x6d2b79f5UL;
+#if defined(__SDCC) && !defined(ST_RNG_C_REFERENCE)
+    return (uint8_t)st_rng_bounded8_fast((uint8_t *)seed,(uint8_t)(bound-1u));
+#elif defined(__SDCC)
+    return (uint8_t)rng_bounded((uint8_t *)seed,bound);
+#else
+    uint32_t x=*seed;
+    uint8_t s[4]={(uint8_t)x,(uint8_t)(x>>8),(uint8_t)(x>>16),(uint8_t)(x>>24)};
+    uint8_t result=(uint8_t)rng_bounded(s,bound);
+    *seed=(uint32_t)s[0]|((uint32_t)s[1]<<8)|((uint32_t)s[2]<<16)|((uint32_t)s[3]<<24);
+    return result;
+#endif
+}
 uint16_t st_random(STGalaxy *g,uint16_t max) ST_GALAXY_HOME {
     if(!max)return 0;
     if(!g->rng_state)g->rng_state=0x6d2b79f5UL;
@@ -351,6 +368,31 @@ static uint8_t allowed(const STWorldMarket *w,uint8_t good){
     if(good==ST_GOOD_BLASTERS && !st_politics[w->politics].blasters_ok) return 0;
     return 1;
 }
+/* One uniform 0..99 draw selects the two independent uniform 0..9
+ * values used by initial stock. The packed table replaces division and
+ * preserves every ordered pair with exactly the same probability. */
+#if !defined(__SDCC) || (!defined(ST_SUB2_REFERENCE) && !defined(ST_GENERATION_REFERENCE) && !defined(ST_RNG_LEGACY))
+static const uint8_t stock_drift_pairs[100]={
+    0x00u,0x01u,0x02u,0x03u,0x04u,0x05u,0x06u,0x07u,0x08u,0x09u,
+    0x10u,0x11u,0x12u,0x13u,0x14u,0x15u,0x16u,0x17u,0x18u,0x19u,
+    0x20u,0x21u,0x22u,0x23u,0x24u,0x25u,0x26u,0x27u,0x28u,0x29u,
+    0x30u,0x31u,0x32u,0x33u,0x34u,0x35u,0x36u,0x37u,0x38u,0x39u,
+    0x40u,0x41u,0x42u,0x43u,0x44u,0x45u,0x46u,0x47u,0x48u,0x49u,
+    0x50u,0x51u,0x52u,0x53u,0x54u,0x55u,0x56u,0x57u,0x58u,0x59u,
+    0x60u,0x61u,0x62u,0x63u,0x64u,0x65u,0x66u,0x67u,0x68u,0x69u,
+    0x70u,0x71u,0x72u,0x73u,0x74u,0x75u,0x76u,0x77u,0x78u,0x79u,
+    0x80u,0x81u,0x82u,0x83u,0x84u,0x85u,0x86u,0x87u,0x88u,0x89u,
+    0x90u,0x91u,0x92u,0x93u,0x94u,0x95u,0x96u,0x97u,0x98u,0x99u,
+};
+#endif
+#ifndef __SDCC
+uint8_t st_test_stock_drift_pairs(void){
+    uint8_t i;
+    for(i=0u;i<100u;i++)
+        if((stock_drift_pairs[i]>>4)!=i/10u || (stock_drift_pairs[i]&15u)!=i%10u)return 0u;
+    return 1u;
+}
+#endif
 static void init_stock(STGalaxy *g, uint8_t index, uint8_t difficulty) {
     uint8_t good;
     STSystem *s=&g->systems[index];
@@ -365,8 +407,14 @@ static void init_stock(STGalaxy *g, uint8_t index, uint8_t difficulty) {
              * using this world's size, not an unrelated planet's size. */
             /* Preserve the existing GCC/GBDK draw order explicitly.
              * C does not specify function argument evaluation order. */
+#if defined(ST_SUB2_REFERENCE) || defined(ST_RNG_LEGACY) || defined(ST_GENERATION_REFERENCE)
             uint8_t drift_minus=(uint8_t)GENERATION_ROLL(rng,g,10);
             uint8_t drift_plus=(uint8_t)GENERATION_ROLL(rng,g,10);
+#else
+            uint8_t pair=stock_drift_pairs[(uint8_t)GENERATION_ROLL(rng,g,100)];
+            uint8_t drift_minus=pair>>4;
+            uint8_t drift_plus=pair&15u;
+#endif
             uint8_t quantity=(uint8_t)GENERATION_ROLL(rng,g,5);
             s->stock[good]=(uint16_t)st_initial_stock(
               good,s->market,difficulty,s->market.size,

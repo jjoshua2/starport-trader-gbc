@@ -13,9 +13,13 @@
 #include <string.h>
 
 static uint8_t roll(uint32_t *state,uint8_t bound){
+#if defined(ST_SUB2_REFERENCE) || defined(ST_RNG_LEGACY) || defined(ST_GENERATION_REFERENCE)
     uint32_t x=*state;
     x^=x<<13;x^=x>>17;x^=x<<5;*state=x;
     return (uint8_t)((uint16_t)x%bound);
+#else
+    return st_seed_roll(state,bound);
+#endif
 }
 static uint8_t random_skill(uint32_t *state){
     uint8_t a=roll(state,5u);
