@@ -393,9 +393,12 @@ uint8_t st_test_stock_drift_pairs(void){
     return 1u;
 }
 #endif
-static void init_stock(STGalaxy *g, uint8_t index, uint8_t difficulty) {
+static void init_stock(STGalaxy *g, uint8_t index, uint8_t difficulty,uint8_t generating) {
     uint8_t good;
     STSystem *s=&g->systems[index];
+#if defined(ST_SUB2_REFERENCE) || defined(ST_RNG_LEGACY) || defined(ST_GENERATION_REFERENCE)
+    (void)generating;
+#endif
 #if defined(__SDCC) && !defined(ST_RNG_LEGACY) && !defined(ST_RNG_C_REFERENCE) && !defined(ST_STARTUP_REFERENCE)
     uint8_t *rng=(uint8_t *)&g->rng_state;
 #endif
@@ -411,9 +414,15 @@ static void init_stock(STGalaxy *g, uint8_t index, uint8_t difficulty) {
             uint8_t drift_minus=(uint8_t)GENERATION_ROLL(rng,g,10);
             uint8_t drift_plus=(uint8_t)GENERATION_ROLL(rng,g,10);
 #else
-            uint8_t pair=stock_drift_pairs[(uint8_t)GENERATION_ROLL(rng,g,100)];
-            uint8_t drift_minus=pair>>4;
-            uint8_t drift_plus=pair&15u;
+            uint8_t drift_minus,drift_plus;
+            if(generating){
+                uint8_t pair=stock_drift_pairs[(uint8_t)GENERATION_ROLL(rng,g,100)];
+                drift_minus=pair>>4;drift_plus=pair&15u;
+            }else{
+                /* Preserve the established live-world restock stream. */
+                drift_minus=(uint8_t)GENERATION_ROLL(rng,g,10);
+                drift_plus=(uint8_t)GENERATION_ROLL(rng,g,10);
+            }
 #endif
             uint8_t quantity=(uint8_t)GENERATION_ROLL(rng,g,5);
             s->stock[good]=(uint16_t)st_initial_stock(
@@ -764,7 +773,7 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
         w->market.size=(uint8_t)GENERATION_ROLL(rng,g,5);
         w->market.status=(GENERATION_ROLL(rng,g,100)<15u)
              ? (uint8_t)(1+GENERATION_ROLL(rng,g,7)) : 0;
-        init_stock(g,index,difficulty);
+        init_stock(g,index,difficulty,1u);
         cell=placement_cell(w);
         grid.next[index]=grid.head[cell];
         grid.head[cell]=index;
@@ -824,7 +833,7 @@ void st_advance_worlds(STGalaxy *g, uint8_t difficulty){
         if(s->countdown>(uint8_t)(3u+difficulty))
             s->countdown=(uint8_t)(3u+difficulty);
         else if(!s->countdown) {
-            init_stock(g,i,difficulty);
+            init_stock(g,i,difficulty,0u);
         } else {
             for(j=0;j<ST_GOODS;j++){
                 int16_t newqty,plus,minus;
