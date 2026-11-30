@@ -76,3 +76,5 @@ All six original very rare encounter types are available after day ten. Captains
 Surrendering to pirates with an empty hold incurs a ransom of 5% of net worth (500–25,000 credits); an unpaid balance becomes debt. Otherwise pirates steal cargo only up to their available hold capacity.
 
 On the warp confirmation screen, SELECT opens destination standard-price estimates; A toggles estimated differences versus current buy prices and B returns. These are the original average prices, not guaranteed future sale quotes. Unvisited planets' special resources are hidden.
+
+See also the [source parity and acceptance evidence](docs/V1_PARITY_AUDIT.md).

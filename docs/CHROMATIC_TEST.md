@@ -9,7 +9,7 @@
 | Flash cartridge model, programmer and firmware | |
 | Tester and date | |
 
-Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB ROM and 8 KiB battery-backed SRAM. Follow the cartridge maker’s programming instructions and back up existing SRAM before replacing either the ROM or a saved career. Keep the checked ROM and a copy of its SRAM together.
+Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB ROM and 8 KiB battery-backed SRAM. Download the ROM artifact from a successful Actions run for the exact candidate commit; extract the .gbc and compute its SHA-256 before programming. A passing emulator run is not a physical result. Follow the cartridge maker’s programming instructions and back up existing SRAM before replacing either the ROM or a saved career. Keep the checked ROM and a copy of its SRAM together.
 
 | Check | Pass condition | Result |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB R
 | Warp | Confirm a reachable route. Observe the planetary approach, skip it with A or B on another trip, and verify the destination and fuel. | |
 | Encounter save | Start a combat round. Record the opponent and both hull values. Save without finishing combat, then power cycle. Continue restores the same contact and hull values. | |
 | Services | Open Bank → Coverage with Right and install a pod, then enable the policy. Save and power cycle. Verify that both services persist and a completed warp increases Fees paid. | |
-| Saved crew | With a current-format save containing an active contract, open Shipyard → Crew. Check the active role, skill and wages. Dismiss the last crew member, then power cycle and verify that the Crew entry is gone. | |
+| Saved crew | Hire an original named mercenary on a compatible ship at their home world using Port Report → Personnel. Check skills and wages, power cycle, dismiss, and power cycle again to verify the dismissal. | |
 | Pod recovery | Lose the hull of a ship with a pod fitted. Verify that the career continues three days later with a bare Flea, insurance payout if applicable, a 500-credit charge (or debt), and the pod, policy, cargo and equipment removed. | |
 | Career save | Confirm retirement on a disposable career, record the score, then power cycle. The title offers **A: LAST RESULT**. Open it and verify the ending and score, then check that the rankings show the score once. | |
 | Moon result | With a current-format completed moon career, select **A: LAST RESULT** and verify that the result, balance and ranking survive a cold boot. | |
