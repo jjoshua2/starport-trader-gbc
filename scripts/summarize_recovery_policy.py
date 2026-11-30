@@ -36,20 +36,28 @@ def report(rows, name):
           f"port_stalls={sum(stalls.values())} peak_worth_median={median(r['peak_port_worth'] for r in rs):.0f} "
           f"flea_applied={fleet}")
     print(f"  stall_details={dict(stalls)} stops={stops} recovery={recovery}")
+    if "min_onward_cost" in rs[0]:
+        costs={k:sum(r[k] for r in rs) for k in
+               ("fuel_spend","repair_spend","ransom_quotes","surrender_basis","planned_flea","cheap_surrenders")}
+        stalled=[r for r in rs if r["stop"]=="port_stalled"]
+        cash_refuel=sum(r["min_onward_cost"]<2**32 and r["cash"]>=r["min_onward_cost"] for r in stalled)
+        any_quote=sum(bool(r["equipment_refund_sum"] or r["largest_ship_credit"] or r["available_loan"]) for r in stalled)
+        print(f"  spending/loss={costs} stalled_cash_can_cover_min_onward={cash_refuel} stalled_has_any_financing_quote={any_quote}")
     return wins
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("baseline")
     p.add_argument("resilient")
+    p.add_argument("--revisions", nargs=2, type=int, default=(2,3))
     args = p.parse_args()
     a,b = load(args.baseline),load(args.resilient)
     assert a.keys() == b.keys()
-    assert all(r["policy_revision"] == 2 for r in a.values())
-    assert all(r["policy_revision"] == 3 for r in b.values())
+    assert all(r["policy_revision"] == args.revisions[0] for r in a.values())
+    assert all(r["policy_revision"] == args.revisions[1] for r in b.values())
     print(f"Matched {len(a)} careers: {next(iter(a))[1:]}")
-    old=report(a,"v2")
-    new=report(b,"v3")
+    old=report(a,f"v{args.revisions[0]}")
+    new=report(b,f"v{args.revisions[1]}")
     gained=sum(a[k]["ending"]!=4 and b[k]["ending"]==4 for k in a)
     lost=sum(a[k]["ending"]==4 and b[k]["ending"]!=4 for k in a)
     assert new-old==gained-lost

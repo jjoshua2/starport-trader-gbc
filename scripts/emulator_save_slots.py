@@ -119,10 +119,10 @@ def main(build_rom):
             configure_combat(p,slot)
             open_hub_option(p,"MARKET")
             rows=screen_lines(p)
-            assert rows[2].startswith("BUY") and rows[14]=="Water",rows
+            assert rows[2].startswith("BUY") and rows[14].split("!")[0]=="Water",rows
             press(p,"down")
             press(p,"right")
-            assert screen_lines(p)[14]=="Furs" and screen_lines(p)[2].startswith("SELL")
+            assert screen_lines(p)[14].split("!")[0]=="Furs" and screen_lines(p)[2].startswith("SELL")
             # Leave the selection changed for the next career, except slot
             # four whose existing buy helper expects the BUY tab.
             if slot==3:

@@ -306,3 +306,30 @@ current ultimate candidates. Use distinct fresh blocks for exploratory
 and confirmatory comparisons. Count actual Flea purchases, not merely
 the request. The owner wants roughly 50% success for a highly skilled
 25-point human on Impossible+; bot results alone cannot establish this.
+
+## Revision 4 — capital-first experiment
+
+`--competitive --capital-first` extends opt-in revision 3, which remains
+available independently. Try an early legitimate Flea downgrade when a
+merchant with little cash can actually buy one, retain it longer, delay
+discretionary spending and reserve cash for a minimal onward hop using
+visible geometry, fuel and tolls. Estimate ordinary pirate exposure
+from public government strength, voyage ticks and the Flea's halved
+roll. Use that estimate in route and mixed-cargo risk; favor surrender
+of cheap cargo when expected flight repair cost is greater, and avoid
+selling the last inexpensive cargo in a risky orbital encounter.
+These are provisional heuristics, not guaranteed survival estimates.
+No game-engine rules or default v2/v3 behavior changed.
+
+Diagnostic output includes fuel/repair spending, quoted empty-hold
+ransom charges, removed cargo acquisition basis, voluntary early Flea
+purchases and cheap surrender decisions. At a stop it reports minimum
+visible onward refueling/toll outlay, available bank loan, sum of
+individual equipment refund quotes and largest compatible trade-in
+credit. The refund sum is not a guarantee that every item can be sold
+simultaneously; financing quotes are not proof of a recoverable career.
+Do not confuse immediate onward cost with the total cost of surviving
+the next voyage. Compare v3/v4 on seeds 101000–101149, same builds,
+starting requests and four difficulty profiles; report actual results
+before selecting another policy. Keep #137 and #135's human target
+separate from the simulation.

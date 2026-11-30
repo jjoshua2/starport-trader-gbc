@@ -60,12 +60,11 @@ Palm `BuyShipEvent.c` charges 33,333/30,000/20,000 credits to retain Morgan's la
 - Insurance discount calculations are capped at 90 percent, including when the
   no-claim count exceeds 90 (GameState.java:1184 describes the original UI bug).
 
-## Next verified candidates
+## Later audit disposition
 
-- Dragonfly/Scarab headlines are now hidden when the quest offer is ineligible (GameState.java:7553–7555); test_boss_quests and test_scarab cover the gates.
-- Implement the attack-fleeing option using its actual option state (GameState.java:5957) when that feature is ported.
-- Marie Celeste follow-up customs should be canceled when illicit cargo has been
-  discarded; see GameState.java:3475, :3661, :4635. Implement with that quest.
+- Dragonfly/Scarab headlines are hidden when the quest offer is ineligible (GameState.java:7553–7555); test_boss_quests and test_scarab cover the gates.
+- Palm AppHandleEvent.c sets and Merchant.c saves AttackFleeing, but Encounter.c:1175–1181 tests AutoAttack instead of the option. Android GameState.java:5957 explicitly identifies this defect. Keep the owner-approved GBC auto-combat posture stop (#147/#154/#160): fleeing or surrendering ends repetition even with Right held. Manual attack remains available when offered. The original broken checkbox is not exposed; restoring an opt-in pursuit override would require an explicit change to the approved safety policy, not an automatic parity fix. test_live_encounter covers the default posture stop.
+- Marie Celeste follow-up customs are scheduled only after actual loot and canceled when no crystals remain; implemented and tested in test_rare_encounters (see below).
 
 ## Intentional unchanged mechanics
 

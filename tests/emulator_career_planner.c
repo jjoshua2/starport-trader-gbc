@@ -339,6 +339,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         }
     } else if (!strcmp(type, "--continuous-attack") || !strcmp(type, "--continuous-flee") ||
                !strcmp(type, "--continuous-low-hull") ||
+               !strcmp(type, "--continuous-amber-hull") ||
                !strcmp(type,"--continuous-fast") || !strcmp(type,"--continuous-slow") ||
                !strcmp(type,"--continuous-expected") ||
                !strcmp(type,"--continuous-shield-stop") || !strcmp(type,"--continuous-heavy-stop")) {
@@ -375,6 +376,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         s->player.ship_size=st_shiptypes[game.ship_type].size;
         s->player.max_hull=st_game_hull_max(&game);
         if(low)game.hull=(uint16_t)(s->player.max_hull/4u);
+        if(!strcmp(type,"--continuous-amber-hull"))
+            game.hull=(uint16_t)(s->player.max_hull*2u/5u);
         s->player.hull=game.hull;
         s->player.pilot=1u;s->player.fighter=5u;s->player.engineer=1u;
         memcpy(s->player.weapon,game.weapon,sizeof(game.weapon));
@@ -490,6 +493,14 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.career_extension[ST_SERVICE_TIP_BYTE]=2u|(2u<<3);
     } else if (!strcmp(type, "--quick-service")) {
         game.credits=25u;game.fuel=9u;game.hull=80u;
+    } else if (!strcmp(type, "--market-local-event")) {
+        /* UI-only fixture: current, visible crop failure and two valid
+         * quotes; very cheap unaffected Water and expensive Food. */
+        game.galaxy.systems[game.current].market.status=ST_STATUS_CROP_FAILURE;
+        game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=20u;
+        game.galaxy.systems[game.current].stock[ST_GOOD_FOOD]=3u;
+        game.buy_price[ST_GOOD_WATER]=2u;game.sell_price[ST_GOOD_WATER]=1u;
+        game.buy_price[ST_GOOD_FOOD]=301u;game.sell_price[ST_GOOD_FOOD]=300u;
     } else if (!strcmp(type, "--sale-preview")) {
         game.credits=1000u;
         game.cargo[ST_GOOD_WATER]=7u;game.cost_basis[ST_GOOD_WATER]=103u;
@@ -636,9 +647,10 @@ int main(int argc, char *argv[]) {
     uint8_t navigate_moon=(uint8_t)(argc==2 && !strcmp(argv[1],"--moon-route"));
     uint8_t read_progress=(uint8_t)(argc==2 && !strcmp(argv[1],"--profile-progress"));
     uint8_t read_stock=(uint8_t)(argc==2 && !strcmp(argv[1],"--stock-snapshot"));
+    uint8_t quest_coordinates=(uint8_t)(argc==2 && !strcmp(argv[1],"--quest-coordinates"));
     uint8_t map_tech=(uint8_t)(argc==2 && !strcmp(argv[1],"--map-tech"));
     uint8_t map_layout=(uint8_t)(argc==2 && !strcmp(argv[1],"--map-layout"));
-    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout && !map_tech)
+    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout && !map_tech && !quest_coordinates)
         return write_fixture(argv[1], sram);
     if ((argc != 1 && argc != 2) || fread(sram, 1, sizeof(sram), stdin) != sizeof(sram) ||
         !st_save_load_slots(&game, sram)) {
@@ -652,6 +664,15 @@ int main(int argc, char *argv[]) {
             for(j=0u;j<ST_GOODS;j++)
                 printf("%s%u",j?" ":"",(unsigned)game.galaxy.systems[i].stock[j]);
             putchar('\n');
+        }
+        return 0;
+    }
+    if(quest_coordinates){
+        uint8_t worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(&game,worlds),i;
+        printf("HOME %u %u\n",(unsigned)game.galaxy.systems[game.current].x,(unsigned)game.galaxy.systems[game.current].y);
+        for(i=0u;i<n;i++){
+            const STSystem *s=&game.galaxy.systems[worlds[i]];
+            printf("%s %u %u\n",st_system_names[worlds[i]],(unsigned)s->x,(unsigned)s->y);
         }
         return 0;
     }

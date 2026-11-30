@@ -69,9 +69,9 @@ def measure_interaction(p):
     # Controller-only menu moves; validate the actual tile-map output.
     down=wait_screen(p,"down",lambda rows:rows[9]=="> GALAXY MAP" and not rows[7].startswith(">"))
     up=wait_screen(p,"up",lambda rows:rows[7]=="> MARKET" and not rows[9].startswith(">"))
-    open_market=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[14]=="Water" and rows[4].startswith(">"))
-    market_move=wait_screen(p,"down",lambda rows:rows[14]=="Furs" and rows[5].startswith(">") and not rows[4].startswith(">"))
-    market_back=wait_screen(p,"up",lambda rows:rows[14]=="Water" and rows[4].startswith(">") and not rows[5].startswith(">"))
+    open_market=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[14].split("!")[0]=="Water" and rows[4].startswith(">"))
+    market_move=wait_screen(p,"down",lambda rows:rows[14].split("!")[0]=="Furs" and rows[5].startswith(">") and not rows[4].startswith(">"))
+    market_back=wait_screen(p,"up",lambda rows:rows[14].split("!")[0]=="Water" and rows[4].startswith(">") and not rows[5].startswith(">"))
     quantity=wait_screen(p,"a",lambda rows:rows[17]=="A: OK  B: Cancel" and rows[3]=="Buy: Water")
     rows=screen_lines(p)
     price=int(rows[5].split()[1])  # Ignore the non-font commodity tile.

@@ -1,0 +1,42 @@
+name: Verified GBDK-2020 4.6.0
+description: Restore or download the pinned Linux x86-64 GBDK archive and verify its upstream SHA-256 before use.
+runs:
+  using: composite
+  steps:
+    - name: Restore verified toolchain archive
+      uses: actions/cache@v4
+      continue-on-error: true
+      with:
+        path: ${{ runner.temp }}/starport-gbdk-4.6.0-linux64.tar.gz
+        key: gbdk-linux64-4.6.0-c033dac026b99c080f07c2a659eb25976f65ca114cb15d1570bbb23c99c27e35
+    - name: Verify or retrieve pinned archive
+      shell: bash
+      run: |
+        set -euo pipefail
+        archive="$RUNNER_TEMP/starport-gbdk-4.6.0-linux64.tar.gz"
+        expected=c033dac026b99c080f07c2a659eb25976f65ca114cb15d1570bbb23c99c27e35
+        url=https://github.com/gbdk-2020/gbdk-2020/releases/download/4.6.0/gbdk-linux64.tar.gz
+        verified() {
+          test -f "$archive" && printf '%s  %s\n' "$expected" "$archive" | sha256sum -c --status
+        }
+        if ! verified; then
+          rm -f "$archive"
+          for attempt in 1 2 3 4; do
+            # Release redirects can be cached past their signed expiry (HTTP 618).
+            # Give each attempt a fresh URL; never accept an unverified archive.
+            if curl -fsSL --connect-timeout 15 --max-time 120 \
+                "$url?starport_run=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-$(date +%s%N)-$attempt" \
+                -o "$archive" && verified; then
+              break
+            fi
+            rm -f "$archive"
+            if [ "$attempt" -lt 4 ]; then sleep "$((attempt * 2))"; fi
+          done
+        fi
+        verified || { echo 'GBDK download or SHA-256 verification failed'; exit 1; }
+        mkdir -p "$RUNNER_TEMP/starport-gbdk"
+        tar -xzf "$archive" -C "$RUNNER_TEMP/starport-gbdk"
+        LCC_PATH="$(find "$RUNNER_TEMP/starport-gbdk" -type f -name lcc -print -quit)"
+        test -n "$LCC_PATH" && test -x "$LCC_PATH"
+        echo "LCC_PATH=$LCC_PATH" >> "$GITHUB_ENV"
+        echo "GBDK_HOME=$(dirname "$(dirname "$LCC_PATH")")" >> "$GITHUB_ENV"

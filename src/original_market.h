@@ -21,6 +21,7 @@
 #define ST_GOOD_ROBOTS 9
 #define ST_STATUS_WAR 1
 #define ST_STATUS_DROUGHT 3
+#define ST_STATUS_CROP_FAILURE 6
 #define ST_STATUS_UNEVENTFUL 0
 
 typedef struct {

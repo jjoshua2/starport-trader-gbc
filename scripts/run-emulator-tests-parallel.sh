@@ -6,7 +6,7 @@
 # Each script logs to build/emu-logs/<name>.log; the run exits non-zero if
 # any script fails, and the failed logs are printed. The scripts write
 # distinct screenshot names into build/smoke/, so parallel runs are safe.
-set -u
+set -uo pipefail
 JOBS=${1:-4}
 ROM=${ROM:-build/starport-trader-preview.gbc}
 PLANNER=${PLANNER:-build/career-replay-planner}
@@ -27,6 +27,7 @@ printf '%s\n' \
   "career-replay:$PYTHON scripts/emulator_career_replay.py $ROM $PLANNER" \
   "moon-replay:$PYTHON scripts/emulator_career_replay.py $ROM $PLANNER --moon" \
   "audio:$PYTHON scripts/emulator_audio_test.py $ROM" \
+  "flight-practice:$PYTHON scripts/emulator_flight_practice.py $ROM" \
   "crew:$PYTHON scripts/emulator_crew_test.py $ROM $PLANNER" \
   "recovery:$PYTHON scripts/emulator_recovery_test.py $ROM" \
   "port:$PYTHON scripts/emulator_port_test.py $ROM" \
@@ -46,11 +47,14 @@ printf '%s\n' \
     else
       echo "FAIL $name (see build/emu-logs/$name.log)"
       touch "build/emu-logs/$name.failed"
+      exit 1
     fi
   ' _ {}
-if ls build/emu-logs/*.failed >/dev/null 2>&1; then
+runner_status=$?
+if [ "$runner_status" -ne 0 ] || compgen -G 'build/emu-logs/*.failed' >/dev/null; then
   echo "--- failed logs ---"
   for f in build/emu-logs/*.failed; do
+    [ -f "$f" ] || continue
     echo "=== ${f%.failed}.log ==="
     cat "${f%.failed}.log"
   done
