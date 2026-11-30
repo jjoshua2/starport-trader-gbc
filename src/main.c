@@ -28,7 +28,7 @@
 #include "campaign_ui.h"
 #include "cargo_quests.h"
 #include "experiment.h"
-#include "rare_ui.h"
+#include "encounter_ui.h"
 #include "news_ui.h"
 #include "mercenary_ui.h"
 
@@ -55,11 +55,6 @@ static uint8_t arrival_frames;
 static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
-static const char *const enc_action_names[]={
-    "PASS","FLEE","ATTACK","ALLOW INSPECTION","OFFER BRIBE","SURRENDER CARGO","BUY CARGO","SELL CARGO",
-    "SALVAGE HOLD","BOARD FOR CARGO","SURRENDER TO LAW","GIVE ARTIFACT","JETTISON CARGO",
-    "MEET CAPTAIN","DRINK TONIC","TAKE ONE CRYSTAL","TAKE CARGO"
-};
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
 static uint8_t ship_menu=0,chosen_ship=2,gear_category=0,gear_item=0,gear_slot=0,ship_feedback=255;
@@ -197,30 +192,6 @@ static void apply_palette(void) {
     else set_bkg_palette(0,1,palette_classic);
 }
 
-static const char *encounter_notice(void){
-    switch(enc_feedback){
-    case ST_ENC_OUTCOME_INVALID:return "Action unavailable";
-    case ST_ENC_OUTCOME_CLEARED:return "Inspection cleared";
-    case ST_ENC_OUTCOME_SEIZED:return "Cargo seized / fine";
-    case ST_ENC_OUTCOME_BRIBED:return "Patrol let you pass";
-    case ST_ENC_OUTCOME_SURRENDERED:return "Cargo surrendered";
-    case ST_ENC_OUTCOME_BLACKMAIL:return "Ransom paid/owed";
-    case ST_ENC_OUTCOME_TRADED:return "Cargo transferred";
-    case ST_ENC_OUTCOME_SALVAGED:return "Cargo recovered";
-    case ST_ENC_OUTCOME_RESCUED:return "Escape pod recovered";
-    case ST_ENC_OUTCOME_ARRESTED:return "Arrested by police";
-    case ST_ENC_OUTCOME_ARTIFACT_LOST:return "Artifact lost";
-    case ST_ENC_OUTCOME_JETTISONED:return "Cargo jettisoned";
-    case ST_ENC_OUTCOME_LITTERING:return "Caught littering";
-    case ST_ENC_OUTCOME_TRAINED:return "Training complete";
-    case ST_ENC_OUTCOME_TONIC_GOOD:return "Skill tonic taken";
-    case ST_ENC_OUTCOME_TONIC_OLD:return "Strange tonic taken";
-    case ST_ENC_OUTCOME_BOARDED:return "Boarding complete";
-    case ST_ENC_OUTCOME_ESCAPED:return "Escaped";
-    case ST_ENC_OUTCOME_WON:return "Opponent defeated";
-    default:return 0;
-    }
-}
 static void draw(void){
     uint8_t i;
     if(arrival_frames || page==PAGE_TITLE || page==PAGE_SETUP || page==PAGE_ENDING ||
@@ -282,65 +253,7 @@ static void draw(void){
     if(page==PAGE_QUEST_LOG){st_draw_campaign_log(&game);return;}
     if(page==PAGE_NEWS){st_draw_news(&game,news_index,news_feedback);return;}
     if(page==PAGE_ROSTER){st_draw_mercenary_roster(&game,roster_selected,roster_confirm,roster_feedback);return;}
-    if(page==PAGE_ENCOUNTER){
-        const STEncounterSession *enc=&game.encounter.session;
-        const char *notice=encounter_notice();
-        uint8_t actions[4],count=st_game_encounter_options(&game,actions,&enc_good),action;
-        st_cinematic_contact(game.encounter.kind,enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING &&
-                             enc->rounds>drawn_encounter_round,game.ship_type);
-        drawn_encounter_round=enc->rounds;
-        if(enc_choice>=count)enc_choice=0u;
-        action=actions[enc_choice];
-        gotoxy(0,3);printf("SPACE ENCOUNTER");
-        gotoxy(0,4);
-        if(game.encounter.kind==ST_ENC_PIRATE)printf("PIRATE SHIP");
-        else if(game.encounter.kind==ST_ENC_POLICE)printf("POLICE PATROL");
-        else if(game.encounter.kind==ST_ENC_MANTIS)printf("ALIEN MANTIS");
-        else if(game.encounter.kind>=ST_ENC_MONSTER && game.encounter.kind<ST_ENC_MARIE)printf("QUEST ENCOUNTER");
-        else if(game.encounter.kind>=ST_ENC_MARIE){}
-        else printf("TRADING VESSEL");
-        gotoxy(0,5);
-        for(i=0;i<11u && st_shiptypes[enc->opponent.ship.ship_type].name[i];++i)
-            putchar(st_shiptypes[enc->opponent.ship.ship_type].name[i]);
-        gotoxy(0,7);printf("Your hull: %u",(unsigned)game.hull);
-        gotoxy(0,8);printf("Enemy hull: %u",(unsigned)enc->opponent.ship.hull);
-        gotoxy(0,9);printf("Battle round: %u",(unsigned)enc->rounds);
-        gotoxy(0,11);
-        if(action==ST_ENC_ACTION_JETTISON || action==ST_ENC_ACTION_PLUNDER){
-            if(st_game_encounter_select_good(&game,action,1u,0u,&enc_good))printf("%s < >",st_goods[enc_good].name);
-        }else if(action==ST_ENC_ACTION_BUY || action==ST_ENC_ACTION_SELL){
-            if(st_game_encounter_select_good(&game,action,1u,0u,&enc_good)){
-                printf("%s < >",st_goods[enc_good].name);
-                gotoxy(0,10);printf("%u cr / unit",(unsigned)st_game_encounter_quote(&game,action,enc_good));
-            }else printf("No cargo offered");
-        }else if(action==ST_ENC_ACTION_BRIBE){
-            printf("Cost: %u cr",(unsigned)st_game_encounter_bribe(&game));
-        }else if(action==ST_ENC_ACTION_SURRENDER && !st_game_hold(&game)){
-            printf("Ransom: %u cr",(unsigned)st_game_encounter_blackmail(&game));
-        }else if(action==ST_ENC_ACTION_BOARD){
-            printf("Board and choose loot");
-        }else if(enc->phase==ST_ENC_WON){
-            i=st_game_encounter_wreck_good(&game);
-            printf("%s",i<ST_GOODS?st_goods[i].name:"Drifting cargo");
-        }else{
-            printf("%s",enc->opponent_surrendered ? "Opponent surrenders" :
-                          enc->opponent_fleeing ? "Opponent fleeing" :
-                          (enc->hostile ? "Hostile contact" :
-                           (game.encounter.kind==ST_ENC_POLICE && !enc->police_pass ?
-                            "Inspection requested" : "Contact is neutral")));
-        }
-        if(game.encounter.kind>=ST_ENC_MARIE)st_draw_rare_contact(&game,action);
-        if(enc_confirm){gotoxy(0,12);printf("%s",enc_confirm==ST_ENC_ACTION_ATTACK+1u ?
-            "A ATTACK? B CANCEL" : enc_confirm==ST_ENC_ACTION_FLEE+1u ?
-            "A FLEE? B CANCEL" : "A BRIBE? B CANCEL");}
-        else if(notice){gotoxy(0,12);printf("%s",notice);}
-        for(i=0;i<count;i++){
-            gotoxy(0,(uint8_t)(13u+i));printf("%c %s",i==enc_choice?'>':' ',
-                actions[i]==ST_ENC_ACTION_SURRENDER && !st_game_hold(&game)?"PAY RANSOM":enc_action_names[actions[i]]);
-        }
-        gotoxy(0,17);printf("%s",(enc->phase==ST_ENC_WON || enc->phase==ST_ENC_BOARDING) ? "A OK B PASS ST SAVE" : "A OK B FLEE ST SAVE");
-        return;
-    }
+    if(page==PAGE_ENCOUNTER){st_draw_encounter(&game,enc_feedback,&enc_choice,&enc_good,&drawn_encounter_round,enc_confirm);return;}
     if(page==PAGE_ENDING){
         gotoxy(0,4);
         if(game.game_over==ST_CAREER_CHARTERED)printf("%s",game.campaign.moon_bought ? "MOON CLAIMED" : "SETTLEMENT FOUNDED");
@@ -414,7 +327,7 @@ static void draw(void){
         gotoxy(0,3);printf("Credits: ");print_credits(game.credits);
         gotoxy(0,4);printf("Day %u Fuel %u/%u",(unsigned)game.days,(unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game));
         gotoxy(0,5);printf("%s %u/%u bays",st_shiptypes[game.ship_type].name,(unsigned)st_game_hold(&game),(unsigned)st_game_cargo_bays(&game));
-        if(encounter_notice()){gotoxy(0,6);printf("%s",encounter_notice());}
+        st_draw_encounter_notice(enc_feedback,6u);
         for(i=0;i<HUB_ITEMS;i++){
            gotoxy(0,(uint8_t)(7+i*2));
            printf("%c %s",i==menu_item?'>':' ',menu_names[i]);

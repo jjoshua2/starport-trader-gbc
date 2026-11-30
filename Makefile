@@ -17,6 +17,7 @@ $(ROM): src/main_entry.c src/main_game.h src/main.c src/original_market.c src/or
 	mkdir -p build
 	$(LCC) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo16 -Wm-ya1 -o $(ROM) $(filter %.c,$^)
 $(ROM): src/audio.c src/audio.h
+$(ROM): src/encounter_ui.c src/encounter_ui.h
 $(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h src/encounter_tiles.h
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h
 $(ROM): src/crew.c src/crew.h
