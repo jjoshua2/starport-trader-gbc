@@ -33,6 +33,7 @@ printf '%s\n' \
   "market-map:$PYTHON scripts/emulator_market_map_test.py $ROM $PLANNER" \
   "navigation:$PYTHON scripts/emulator_navigation_test.py $ROM" \
   "bank-ui:$PYTHON scripts/emulator_bank_ui_test.py $ROM" \
+  "service-ui:$PYTHON scripts/emulator_service_test.py $ROM $PLANNER" \
   "ui-layout:$PYTHON scripts/emulator_ui_layout_test.py $ROM $PLANNER" \
   "campaign:$PYTHON scripts/emulator_campaign_test.py $ROM $PLANNER" \
   "encounter-actions:$PYTHON scripts/emulator_encounter_actions.py $ROM $PLANNER" \
@@ -41,7 +42,7 @@ printf '%s\n' \
     name="${1%%:*}"; cmd="${1#*:}"
     if eval "$cmd" > "build/emu-logs/$name.log" 2>&1; then
       echo "PASS $name"
-      if [ "$name" = latency ] || [ "$name" = ui-layout ] || [ "$name" = market-map ] || [ "$name" = interrupted-save ] || [ "$name" = bank-ui ] || [ "$name" = continuous-combat ]; then cat "build/emu-logs/$name.log"; fi
+      if [ "$name" = latency ] || [ "$name" = ui-layout ] || [ "$name" = market-map ] || [ "$name" = interrupted-save ] || [ "$name" = compact-save ] || [ "$name" = bank-ui ] || [ "$name" = continuous-combat ]; then cat "build/emu-logs/$name.log"; fi
     else
       echo "FAIL $name (see build/emu-logs/$name.log)"
       touch "build/emu-logs/$name.failed"
