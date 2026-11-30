@@ -41,4 +41,7 @@ uint8_t st_find_start(STGalaxy *galaxy);
 uint8_t st_is_wormhole_route(const STGalaxy *galaxy, uint8_t origin, uint8_t destination) ST_GALAXY_HOME;
 void st_advance_worlds(STGalaxy *galaxy, uint8_t difficulty);
 uint8_t st_reachable_count(const STGalaxy *galaxy, uint8_t world, uint8_t tank);
+#ifndef __SDCC
+uint8_t st_test_placement_limits(void);
+#endif
 #endif

@@ -7,6 +7,20 @@
 static STGame g,restored;
 static volatile uint8_t save_ram[ST_SAVE_RAM_BANK_BYTES];
 static volatile uint8_t cartridge[ST_SAVE_RAM_BYTES];
+/* Independent bitwise CRC reference: supports deliberate sequence edits
+ * without relying on the implementation's optimized checksum. */
+static void resequence(volatile uint8_t *slot,uint32_t seq){
+    uint16_t crc=0xffffu,i;
+    uint8_t j;
+    for(j=0u;j<4u;j++)slot[8u+j]=(uint8_t)(seq>>(8u*j));
+    for(i=4u;i<ST_SAVE_SLOT_BYTES;i++){
+        if(i==12u || i==13u)continue;
+        crc^=(uint16_t)slot[i]<<8;
+        for(j=0u;j<8u;j++)crc=(uint16_t)((crc<<1)^((crc&0x8000u)?0x1021u:0u));
+    }
+    slot[12]=(uint8_t)crc;slot[13]=(uint8_t)(crc>>8);
+}
+
 int main(void){
     uint16_t i;
     uint32_t seq0=0,seq1=0;
@@ -89,6 +103,30 @@ int main(void){
     assert(st_save_status_slots(save_ram)==ST_SAVE_EMPTY);
     st_save_store_slots(save_ram,&g);
     assert(st_save_load_slots(&restored,save_ram));
+    /* Newest-first validation must retain fallback, ties and wraparound. */
+    memset((void *)save_ram,0,sizeof(save_ram));
+    assert(st_game_new(&g,123123UL,2u));
+    st_save_store_slots(save_ram,&g);
+    g.credits=4200UL;
+    st_save_store_slots(save_ram,&g);
+    resequence(save_ram,UINT32_MAX);
+    resequence(save_ram+ST_SAVE_SLOT_BYTES,0u);
+    assert(st_save_slot_valid(save_ram,&seq0) && seq0==UINT32_MAX);
+    assert(st_save_slot_valid(save_ram+ST_SAVE_SLOT_BYTES,&seq1) && seq1==0u);
+    assert(st_save_load_slots(&restored,save_ram) && restored.credits==4200UL);
+    /* Equal sequences choose record zero, unless its CRC is bad. */
+    resequence(save_ram,0u);
+    assert(st_save_load_slots(&restored,save_ram) && restored.credits==1000UL);
+    save_ram[ST_SAVE_HEADER_BYTES+100u]^=1u;
+    assert(st_save_load_slots(&restored,save_ram) && restored.credits==4200UL);
+    /* A plausible but damaged sequence cannot displace the valid record. */
+    save_ram[8]=5u;
+    assert(st_save_load_slots(&restored,save_ram) && restored.credits==4200UL);
+    g.credits=5000UL;
+    st_save_store_slots(save_ram,&g);
+    assert(st_save_slot_valid(save_ram,&seq0) && seq0==1u);
+    assert(st_save_slot_valid(save_ram+ST_SAVE_SLOT_BYTES,&seq1) && seq1==0u);
+    assert(st_save_load_slots(&restored,save_ram) && restored.credits==5000UL);
     /* Each logical bank has an independent sequence, name, result and CRC. */
     {
         STProfileProgress progress;

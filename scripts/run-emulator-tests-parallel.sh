@@ -15,6 +15,7 @@ mkdir -p build/emu-logs
 rm -f build/emu-logs/*.failed
 printf '%s\n' \
   "smoke:$PYTHON scripts/emulator_smoke.py $ROM" \
+  "latency:$PYTHON scripts/emulator_latency_test.py $ROM" \
   "save-slots:$PYTHON scripts/emulator_save_slots.py $ROM" \
   "defeat:$PYTHON scripts/emulator_defeat_test.py $ROM" \
   "identity:$PYTHON scripts/emulator_identity_test.py $ROM" \
@@ -32,6 +33,7 @@ printf '%s\n' \
     name="${1%%:*}"; cmd="${1#*:}"
     if eval "$cmd" > "build/emu-logs/$name.log" 2>&1; then
       echo "PASS $name"
+      if [ "$name" = latency ]; then cat "build/emu-logs/$name.log"; fi
     else
       echo "FAIL $name (see build/emu-logs/$name.log)"
       touch "build/emu-logs/$name.failed"

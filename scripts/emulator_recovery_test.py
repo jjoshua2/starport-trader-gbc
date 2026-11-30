@@ -14,6 +14,15 @@ def open_coverage(emulator):
     assert "SHIP COVERAGE" in screen_lines(emulator)
 
 
+def port_tech(emulator):
+    press(emulator, "select")
+    report = screen_lines(emulator)
+    assert "PORT REPORT" in report, report
+    tech = int(report[6].split()[2].split("/")[0])
+    press(emulator, "b")
+    return tech
+
+
 def play_into_rescue(emulator):
     press(emulator, "select")
     press(emulator, "up")
@@ -29,12 +38,7 @@ def play_into_rescue(emulator):
 
     # Pod sales obey the original Flea minimum technology (4). The title
     # seed depends on button timing, so do not assume all fresh starts qualify.
-    press(emulator, "select")
-    report = screen_lines(emulator)
-    assert "PORT REPORT" in report, report
-    tech = int(report[6].split()[2].split("/")[0])
-    press(emulator, "b")
-    if tech < 4:
+    if port_tech(emulator) < 4:
         open_coverage(emulator)
         press(emulator, "a")
         assert "NOT SOLD HERE" in screen_lines(emulator), screen_lines(emulator)
@@ -88,10 +92,23 @@ def main(build_rom):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="starport-coverage-") as temp:
-        rom = Path(temp) / "coverage.gbc"
-        shutil.copyfile(build_rom, rom)
-        emulator = boot(rom)
-        press(emulator, "start", settle=6000)
+        # Speed mode changes title timing and thus the generated galaxy.
+        # Find a legal pod seller through ordinary controller input; retain
+        # the separate unavailable-at-low-tech assertion.
+        for attempt in range(16):
+            rom = Path(temp) / f"coverage-{attempt}.gbc"
+            shutil.copyfile(build_rom, rom)
+            emulator = boot(rom)
+            emulator.tick(attempt * 61)
+            press(emulator, "start", settle=6000)
+            if port_tech(emulator) >= 4:
+                break
+            open_coverage(emulator)
+            press(emulator, "a")
+            assert "NOT SOLD HERE" in screen_lines(emulator), screen_lines(emulator)
+            emulator.stop()
+        else:
+            raise AssertionError("No legal pod seller in sixteen deterministic fresh careers")
         open_coverage(emulator)
         press(emulator, "a")
         assert "NOT ENOUGH CREDITS" in screen_lines(emulator)
