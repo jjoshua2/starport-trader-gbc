@@ -28,10 +28,28 @@ def fixture(build_rom, planner, directory, name):
     return rom
 
 
+def event_attributes(emulator):
+    return tuple(bytes(emulator.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
+
+
+def check_event_art(emulator):
+    attrs=event_attributes(emulator)
+    assert all(attrs[y]==bytes([0])+bytes([14])*18+bytes([0]) for y in range(2,6)),attrs
+    assert attrs[0]==bytes([1])*20
+    pixels=emulator.screen.image.convert("RGB").crop((8,16,152,48))
+    assert len(pixels.getcolors())==4
+    assert len({pixels.crop((x,y,x+8,y+8)).tobytes() for y in range(0,32,8) for x in range(0,144,8)})>=12
+    return pixels.tobytes()
+
+
 def open_event(emulator, title):
     press(emulator, "select")
     press(emulator, "a")
     assert title in screen_lines(emulator), screen_lines(emulator)
+    assert screen_lines(emulator)[6]==title,screen_lines(emulator)
+    check_event_art(emulator)
+    if title in ("JONATHAN WILD","MORGAN'S REACTOR","DANGEROUS EXPERIMENT","SPACE MONSTER","MOON FOR SALE","MERCHANT PRINCE"):
+        emulator.screen.image.save(Path("build/smoke")/("event-"+title.lower().replace(" ","-").replace("'","")+".png"))
 
 
 def check_passenger_and_invasion(build_rom, planner, out):
@@ -97,8 +115,18 @@ def check_wild(build_rom, planner, out):
         rows = screen_lines(emulator)
         assert rows[7:10] == ["Smuggle Wild to", "Kravat.", "Beware police!"], rows
         assert "Beam laser or better" in rows
+        from emulator_interrupted_save import cartridge
+        before=cartridge(emulator)
+        art=check_event_art(emulator)
+        press(emulator,"b")
+        assert all(not (v&8) for row in event_attributes(emulator) for v in row)
+        assert cartridge(emulator)==before,"Canceling event changed SRAM"
+        press(emulator,"a")
+        assert check_event_art(emulator)==art
         press(emulator, "a", settle=1200)
         assert "Event completed" in screen_lines(emulator)
+        assert event_attributes(emulator)[6]==bytes([3])*20
+        assert check_event_art(emulator)!=art
         press(emulator, "b")
         press(emulator, "right")
         assert "Wild to Kravat" in screen_lines(emulator)
@@ -447,6 +475,8 @@ def check_quest_pagination(build_rom, planner, out):
         press(emulator, "select")
         press(emulator, "right")
         first = screen_lines(emulator)
+        assert event_attributes(emulator)[3]==bytes([1])*20
+        assert event_attributes(emulator)[4]==bytes([2])*20
         from math import isqrt
         snapshot=bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])
         coordinates={}
