@@ -90,10 +90,13 @@ Palm `Encounter.c:666` calculates the fine from signed net worth and police reco
 
 Palm WarpFormEvent.c consumes the singularity before DoWarp's debt/crew/insurance/tax checks. The port consumes it only once preflight succeeds. Traveler.c decrements a byte-valued rip probability by the entire imprisonment term without clamping, and calculates the intended destination's prices before a rip redirects the ship. Clamp the probability to zero, and calculate market quotes for the actual destination. Keep the original 25% initial probability (first rip forced), one percentage point decay per day, and one-use free warp. The final legal experiment day (status 11) remains visible in the quest log. `test_experiment` covers these boundaries, migration, CRC and the exact no-charge/no-day rule.
 
+The Palm rip redirection itself is an in-flight alert (Traveler.c), not a newspaper story. Retain the port's separate "Warp redirected!" Port Report notice; global experiment-expiry and local Daled explosion headlines remain distinct (#99; test_experiment).
+
 ## Review triage: original debt and encounter mechanics
 
 - Palm `Cargo.c:BuyCargo` refuses purchases only above 100,000 debt. Match the exact boundary in the market quantity preview and purchase; sales and repayment remain available. `test_game` covers the boundary and atomic refusal.
 - Palm `Encounter.c:1895–1960` checks Wild's departure after either pirate ransom or cargo plunder. Restore the same spare-berth rule; `test_wild` covers both outcomes.
+- Palm `Traveler.c:483–497` dismisses an unarmed Wild before later departure checks. Keep #114's corrected atomic preflight: a confirmed departure can dismiss Wild, but a debt-blocked or otherwise rejected departure leaves the whole career unchanged. `test_wild` verifies rejected and successful departure. No change to Wild's weapon requirement.
 - B selects a nonaggressive action only when offered by the current menu, without silently fleeing from a fleeing trader or skipping a surrender. `test_live_encounter` covers the shortcut.
 - Palm `Traveler.c:549–551,1825–1827` treats a successful singularity as wormhole arrival for the Scarab. Retain the existing behavior and regression test.
 

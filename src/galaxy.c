@@ -393,9 +393,8 @@ uint8_t st_test_stock_drift_pairs(void){
     return 1u;
 }
 #endif
-static void init_stock(STGalaxy *g, uint8_t index, uint8_t difficulty,uint8_t generating) {
+static void init_stock(STGalaxy *g, STSystem *s, uint8_t difficulty,uint8_t generating) {
     uint8_t good;
-    STSystem *s=&g->systems[index];
 #if defined(ST_SUB2_REFERENCE) || defined(ST_RNG_LEGACY) || defined(ST_GENERATION_REFERENCE)
     (void)generating;
 #endif
@@ -517,12 +516,18 @@ uint8_t st_test_placement_limits(void){
 /* Placement-only spatial index, not part of STGalaxy or the save schema.
  * A cell is 16x16; all worlds closer than 13 lie in the candidate's
  * intersecting cells. Use 8-bit indices and a sentinel, not pointers.
- * 70 heads + 120 links = 190 bytes of temporary stack, no persistent WRAM.
+ * Padded rows: 112 heads + 120 links + 240 cached coordinates =
+ * 472 bytes of temporary stack, no persistent WRAM.
  * Accepted planets are inserted once; failed tech/placement rolls never are.
  */
 #define ST_CELL_COLS ((ST_GALAXY_WIDTH+15u)/16u)
 #define ST_CELL_ROWS ((ST_GALAXY_HEIGHT+15u)/16u)
-#define ST_CELL_COUNT (ST_CELL_COLS*ST_CELL_ROWS)
+#if defined(ST_HEADROOM_REFERENCE) || defined(ST_STARTUP_REFERENCE)
+#define ST_CELL_STRIDE ST_CELL_COLS
+#else
+#define ST_CELL_STRIDE 16u
+#endif
+#define ST_CELL_COUNT (ST_CELL_STRIDE*ST_CELL_ROWS)
 #define ST_PLACEMENT_CLOSE 1u
 #define ST_PLACEMENT_REJECT 2u
 typedef struct {
@@ -534,7 +539,7 @@ typedef struct {
 #endif
 } STPlacementGrid;
 static uint8_t placement_cell(const STSystem *w){
-    return (uint8_t)((w->y>>4)*ST_CELL_COLS+(w->x>>4));
+    return (uint8_t)((w->y>>4)*ST_CELL_STRIDE+(w->x>>4));
 }
 /* The same 16x16 spatial index also accelerates the initial port search.
  * Rebuild after the location shuffle. Only cells intersecting a 14-unit
@@ -579,8 +584,8 @@ static uint8_t start_connected(const STGalaxy *g,const STPlacementGrid *grid,uin
     maxy=(uint8_t)((w->y+14u)>>4);
     if(maxx>=ST_CELL_COLS)maxx=ST_CELL_COLS-1u;
     if(maxy>=ST_CELL_ROWS)maxy=ST_CELL_ROWS-1u;
-    row=(uint8_t)(miny*ST_CELL_COLS);
-    for(y=miny;y<=maxy;y++,row+=ST_CELL_COLS){
+    row=(uint8_t)(miny*ST_CELL_STRIDE);
+    for(y=miny;y<=maxy;y++,row+=ST_CELL_STRIDE){
         for(x=minx;x<=maxx;x++){
             uint8_t j=grid->head[row+x];
             while(j<ST_SYSTEMS){
@@ -663,8 +668,8 @@ static uint8_t placement_check(const STGalaxy *g,const STPlacementGrid *grid,con
     uint8_t maxy=(uint8_t)((w->y+12u)>>4);
     if(maxx>=ST_CELL_COLS)maxx=ST_CELL_COLS-1u;
     if(maxy>=ST_CELL_ROWS)maxy=ST_CELL_ROWS-1u;
-    row=(uint8_t)(miny*ST_CELL_COLS);
-    for(y=miny;y<=maxy;y++,row+=ST_CELL_COLS){
+    row=(uint8_t)(miny*ST_CELL_STRIDE);
+    for(y=miny;y<=maxy;y++,row+=ST_CELL_STRIDE){
         for(x=minx;x<=maxx;x++){
             uint8_t j=grid->head[row+x];
             while(j<ST_SYSTEMS){
@@ -745,7 +750,17 @@ uint8_t st_test_market_pairs(void){
 #endif
 uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
     uint8_t index=0,i,j;
+#ifdef ST_HEADROOM_REFERENCE
     uint32_t tries=0;
+#else
+    uint16_t tries=0;
+    uint8_t epochs=0u,next_progress=
+#ifdef ST_STOCK_KERNEL_REFERENCE
+        10u;
+#else
+        30u;
+#endif
+#endif
     STPlacementGrid grid;
     STSystem *w=g->systems;
 #if defined(__SDCC) && !defined(ST_RNG_LEGACY) && !defined(ST_RNG_C_REFERENCE) && !defined(ST_STARTUP_REFERENCE)
@@ -757,9 +772,20 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
     g->rng_state=seed ? seed : 0x6d2b79f5UL;
     while(index<ST_SYSTEMS) {
         uint8_t cell;
+#ifdef ST_HEADROOM_REFERENCE
         ++tries;
         if(tries>250000UL)return 0;
         if((tries & 0x1fffUL)==0u)galaxy_progress(index,tries);
+#else
+        /* Exactly 250,000 attempts allowed, in four 62,500-attempt
+         * epochs. Ordinary candidates avoid 32-bit arithmetic. */
+        if(tries==62500u){
+            tries=0u;
+            if(++epochs==4u)return 0;
+        }
+        ++tries;
+        if((tries&0x1fffu)==0u)galaxy_progress(index,tries);
+#endif
         if(index<ST_WORMHOLES) {
             int16_t x=((ST_CLOSE_DIST>>1)-(int16_t)GENERATION_ROLL(rng,g,ST_CLOSE_DIST)) +
                 ((ST_GALAXY_WIDTH*(1+2*(index%3)))/6);
@@ -796,7 +822,7 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
         w->market.size=(uint8_t)GENERATION_ROLL(rng,g,5);
         w->market.status=(GENERATION_ROLL(rng,g,100)<15u)
              ? (uint8_t)(1+GENERATION_ROLL(rng,g,7)) : 0;
-        init_stock(g,index,difficulty,1u);
+        init_stock(g,w,difficulty,1u);
         cell=placement_cell(w);
         grid.next[index]=grid.head[cell];
         grid.head[cell]=index;
@@ -804,17 +830,29 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
         grid.x[index]=w->x;grid.y[index]=w->y;
 #endif
         ++index;++w;
+#ifdef ST_HEADROOM_REFERENCE
 #ifdef ST_STOCK_KERNEL_REFERENCE
         if((index % 10u)==0u)galaxy_progress(index,tries);
 #else
-        /* Less LCD/printf work during a short load; still give progress
-         * every quarter, with the existing retry watchdog intact. */
         if(index==30u || index==60u || index==90u || index==120u)
             galaxy_progress(index,tries);
 #endif
+#else
+        if(index==next_progress){
+            galaxy_progress(index,tries);
+#ifdef ST_STOCK_KERNEL_REFERENCE
+            next_progress+=10u;
+#else
+            next_progress+=30u;
+#endif
+        }
+#endif
     }
-    /* Shuffle only locations (not the fixed names/data), avoiding wormhole
-     * endpoints as partner worlds, just like StartNewGame in 1.2.2. */
+    /* Shuffle only locations, avoiding wormhole endpoints as partners.
+     * The placement links are dead; reuse next[] as an inverse wormhole
+     * index. Swap compact cached coordinates, then copy back sequentially.
+     * This preserves every draw, accepted swap and final wormhole index. */
+#if defined(ST_STARTUP_REFERENCE) || defined(ST_HEADROOM_REFERENCE)
     for(i=0;i<ST_SYSTEMS;i++){
         uint8_t wormhole_i=0;
         uint8_t wx,wy;
@@ -835,6 +873,27 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
                 if(g->wormholes[k]==i){g->wormholes[k]=j;break;}
         }
     }
+#else
+    memset(grid.next,ST_WORMHOLES,sizeof(grid.next));
+    for(i=0;i<ST_WORMHOLES;i++)grid.next[g->wormholes[i]]=i;
+    for(i=0;i<ST_SYSTEMS;i++){
+        uint8_t x,y,wh;
+        j=(uint8_t)GENERATION_ROLL(rng,g,ST_SYSTEMS);
+        if(grid.next[j]<ST_WORMHOLES)continue;
+        x=grid.x[i];y=grid.y[i];
+        grid.x[i]=grid.x[j];grid.y[i]=grid.y[j];
+        grid.x[j]=x;grid.y[j]=y;
+        wh=grid.next[i];
+        if(wh<ST_WORMHOLES){
+            grid.next[i]=ST_WORMHOLES;grid.next[j]=wh;
+            g->wormholes[wh]=j;
+        }
+    }
+    w=g->systems;
+    for(i=0;i<ST_SYSTEMS;i++,w++){
+        w->x=grid.x[i];w->y=grid.y[i];
+    }
+#endif
     for(i=0;i<ST_WORMHOLES;i++){
         uint8_t other=(uint8_t)GENERATION_ROLL(rng,g,ST_WORMHOLES);
         j=g->wormholes[i];g->wormholes[i]=g->wormholes[other];
@@ -863,7 +922,7 @@ void st_advance_worlds(STGalaxy *g, uint8_t difficulty){
         if(s->countdown>(uint8_t)(3u+difficulty))
             s->countdown=(uint8_t)(3u+difficulty);
         else if(!s->countdown) {
-            init_stock(g,i,difficulty,0u);
+            init_stock(g,s,difficulty,0u);
         } else {
             for(j=0;j<ST_GOODS;j++){
                 int16_t newqty,plus,minus;

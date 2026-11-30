@@ -36,6 +36,59 @@ static void take(void){
     assert(st_news_story(&g,0u,&story) && story.kind==ST_NEWS_SCARAB && !story.prefix);
     assert(st_campaign_accept(&g)==ST_TRADE_OK && g.scarab_status==ST_SCARAB_HUNT);
 }
+/* Find the seed for a forced first rip using the same public RNG and
+ * advance operations. Exercise the real travel path once per case; no
+ * magic seed dependence or thousands of expensive market restocks. */
+static void force_rip(uint8_t from,uint8_t requested,uint8_t actual){
+    uint32_t seed;
+    g.current=from;
+    g.experiment_status=ST_EX_FAILED-1u;
+    g.experiment_offer=ST_EVENT_NO_LOCATION;
+    g.rip_probability=0u;
+    old=g;
+    for(seed=1u;seed<=4096u;seed++){
+        loaded=old;
+        loaded.galaxy.rng_state=seed*2654435761UL;
+        st_experiment_advance(&loaded,1u);
+        if(st_experiment_redirect(&loaded,requested)==actual)break;
+    }
+    assert(seed<=4096u);
+    g=old;g.galaxy.rng_state=seed*2654435761UL;
+    assert(st_game_travel(&g,requested)==ST_TRADE_OK);
+    assert(g.current==actual && (g.experiment_news&ST_EX_NEWS_RIP));
+}
+static void test_redirected_scarab(void){
+    uint8_t i,j,from,requested,exit,source;
+    start();take();exit=g.scarab_exit;
+    for(i=0u;i<ST_WORMHOLES;i++)if(g.galaxy.wormholes[i]==exit)break;
+    assert(i<ST_WORMHOLES);
+    source=g.galaxy.wormholes[(i+ST_WORMHOLES-1u)%ST_WORMHOLES];
+    /* A different wormhole voyage is redirected to Scarab's exit. */
+    from=g.galaxy.wormholes[(i+1u)%ST_WORMHOLES];
+    requested=g.galaxy.wormholes[(i+2u)%ST_WORMHOLES];
+    assert(requested!=exit && st_is_wormhole_route(&g.galaxy,from,requested));
+    g.fuel=0u;force_rip(from,requested,exit);
+    assert(g.encounter.active && g.encounter.kind==ST_ENC_SCARAB &&
+           g.encounter.ticks_left==ST_ROUTE_ROLLS-1u);
+    /* A real wormhole aimed at the exit but redirected away cannot
+     * trigger Scarab merely because that was the intended target. */
+    start();take();assert(g.scarab_exit==exit);
+    g.fuel=0u;force_rip(source,exit,requested);
+    assert(g.encounter.kind!=ST_ENC_SCARAB);
+    /* A normal fuel-burning voyage can also rip to the exit, but it
+     * must not gain the special wormhole-arrival encounter flag. */
+    start();take();assert(g.scarab_exit==exit);
+    from=ST_SYSTEMS;requested=ST_SYSTEMS;
+    for(i=0u;i<ST_SYSTEMS && from==ST_SYSTEMS;i++)
+        for(j=0u;j<ST_SYSTEMS;j++)
+            if(i!=j && j!=exit && !st_is_wormhole_route(&g.galaxy,i,j) &&
+               st_travel_distance(&g.galaxy.systems[i],&g.galaxy.systems[j])<=g.fuel){
+                from=i;requested=j;break;
+            }
+    assert(from<ST_SYSTEMS && requested<ST_SYSTEMS);
+    force_rip(from,requested,exit);
+    assert(g.encounter.kind!=ST_ENC_SCARAB);
+}
 static uint16_t high(void *ctx,uint16_t n){(void)ctx;return n?(uint16_t)(n-1u):0u;}
 int main(void){
     uint32_t seed,rng,credits;
@@ -47,6 +100,7 @@ int main(void){
     STAttackRules rules={2u,0u,0u,0u,0u};
     STAttackResult hit;
     test_quest_roundtrip();
+    test_redirected_scarab();
     for(seed=1u;seed<=60u;seed++){
         assert(st_game_new(&g,seed,2u) && st_scarab_valid(&g));
         old=g;rng=g.galaxy.rng_state;st_scarab_init(&g);

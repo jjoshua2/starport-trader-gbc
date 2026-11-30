@@ -53,3 +53,10 @@ void st_upload_ship_sprite(uint8_t ship_type, uint8_t tile, uint8_t palette) __b
     set_sprite_data(tile, HANGAR_FLIGHT_TILES, hangar_flight_patterns[ship_type]);
     VBK_REG = VBK_TILES;
 }
+
+void st_upload_enemy_sprite(uint8_t ship_type,uint8_t tile) __banked {
+    if(ship_type>=HANGAR_HULLS)return;
+    VBK_REG=VBK_ATTRIBUTES;
+    set_sprite_data(tile,HANGAR_FLIGHT_TILES,hangar_flight_patterns[ship_type]);
+    VBK_REG=VBK_TILES;
+}

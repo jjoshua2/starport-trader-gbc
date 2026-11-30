@@ -53,7 +53,13 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         return 1;
     }
     st_scores_clear(&scores);
-    if (!strcmp(type, "--preview-charter")) {
+    if (!strcmp(type, "--semantic-recovery")) {
+        /* First publish an ordinary valid career. The deliberately invalid
+         * second snapshot is written by the production codec, so its CRC
+         * and packed GBC layout are genuine. The ROM must reject its state. */
+        game.credits=4321u;
+        game.leave_empty=3u;
+    } else if (!strcmp(type, "--preview-charter")) {
         STHighScore result = { "COMMANDER", ST_SCORE_MOON, game.difficulty, 173u, 0 };
         game.days = result.days;
         game.credits = 1234u;
@@ -321,13 +327,17 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(game.encounter.orbit_offer!=direction || st_game_encounter_quote(&game,direction,ST_GOOD_WATER)!=30u)return 1;
         }
     } else if (!strcmp(type, "--continuous-attack") || !strcmp(type, "--continuous-flee") ||
-               !strcmp(type, "--continuous-low-hull")) {
+               !strcmp(type, "--continuous-low-hull") ||
+               !strcmp(type,"--continuous-fast") || !strcmp(type,"--continuous-slow") ||
+               !strcmp(type,"--continuous-expected")) {
         STGame trial;
         STEncounterSession *s=&game.encounter.session;
         uint8_t act=!strcmp(type,"--continuous-flee")?ST_ENC_ACTION_FLEE:ST_ENC_ACTION_ATTACK;
         uint8_t low=(uint8_t)(!strcmp(type,"--continuous-low-hull"));
         unsigned seed;
         game.preferences|=ST_PREF_CONTINUOUS;
+        if(!strcmp(type,"--continuous-fast"))game.preferences|=ST_PREF_SPEED_FAST;
+        if(!strcmp(type,"--continuous-slow"))game.preferences|=ST_PREF_SPEED_SLOW;
         game.encounter.active=1u;game.encounter.kind=ST_ENC_PIRATE;
         s->hostile=1u;s->difficulty=game.difficulty;
         s->opponent.kind=ST_ENC_PIRATE;s->opponent.ship.ship_type=8u;
@@ -347,18 +357,20 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         s->player.pilot=1u;s->player.fighter=5u;s->player.engineer=1u;
         memcpy(s->player.weapon,game.weapon,sizeof(game.weapon));
         memcpy(s->player.shield,game.shield,sizeof(game.shield));
-        /* Find an actual RNG state where at least three requested actions
+        /* Find an actual RNG state where at least six requested actions
          * remain in the same contact. No mocked combat outcome or ROM hook. */
         for(seed=1u;seed<10000u;seed++){
             uint8_t j;
             game.galaxy.rng_state=seed;trial=game;
-            for(j=0u;j<3u;j++){
+            for(j=0u;j<6u;j++){
                 if(st_game_encounter_action(&trial,act)!=ST_ENC_OUTCOME_STILL_FIGHTING)break;
                 if(st_game_encounter_can_repeat(&trial,act)==low)break;
             }
-            if(j==3u)break;
+            if(j==6u)break;
         }
         if(seed==10000u)return 1;
+        if(!strcmp(type,"--continuous-expected") &&
+           st_game_encounter_action(&game,act)!=ST_ENC_OUTCOME_STILL_FIGHTING)return 1;
     } else if (!strcmp(type, "--boarding-full")) {
         STEncounterSession *s=&game.encounter.session;
         game.cargo[ST_GOOD_FURS]=15u;game.cost_basis[ST_GOOD_FURS]=1500u;
@@ -430,6 +442,15 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=20u;
         game.galaxy.systems[game.current].stock[ST_GOOD_FURS]=0u;
         game.galaxy.systems[game.current].stock[ST_GOOD_ORE]=5u;
+    } else if (!strcmp(type, "--average-resource")) {
+        /* All target systems have already been visited in this UI fixture.
+         * Exercise the longest label with the real 20-column font. */
+        uint8_t world;
+        for(world=0u;world<ST_SYSTEMS;world++){
+            st_game_mark_visited(&game,world);
+            game.galaxy.systems[world].market.resource=4u;
+        }
+        st_game_quotes(&game);
     } else if (!strcmp(type, "--market-unquoted-good")) {
         /* Arrive at a low-tech port carrying one quoted and one unquoted good. */
         game.galaxy.systems[game.current].market.tech = st_goods[ST_GOOD_ROBOTS].tech_usage - 1u;
@@ -444,6 +465,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
     }
     memset(sram, 0, ST_SAVE_RAM_BANK_BYTES);
     st_save_store_profile_slots(sram, &game, &scores);
+    if(!strcmp(type,"--semantic-recovery")){
+        game.current=ST_SYSTEMS;
+        game.credits=9999u;
+        st_save_store_slots(sram,&game);
+        if(!st_save_slot_valid(sram+ST_SAVE_SLOT_BYTES,0))return 1;
+    }
     if(!strncmp(type,"--continuous-",13u)){
         STGame restored;
         if(!st_save_load_slots(&restored,sram)){

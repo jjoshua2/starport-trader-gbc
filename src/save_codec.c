@@ -962,13 +962,13 @@ uint8_t st_save_summary_slots(const volatile uint8_t *ram,char name[ST_SCORE_MAX
     *days=read16(ram,(uint16_t)ST_SAVE_FIELD_OFFSET(index,days));
     return ram[ST_SAVE_FIELD_OFFSET(index,game_over)] ? ST_SAVE_RESULT : ST_SAVE_ACTIVE;
 }
-uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED {
-    uint8_t index=newest_slot(ram,0),tanks;
-    const volatile uint8_t *slot;
-    if(index==ST_SAVE_NO_SLOT)return 0;
-    slot=ram+index*ST_SAVE_SLOT_BYTES;
+/* The caller has verified the candidate header and CRC. Decode directly
+ * into the existing game buffer, including on a fallback; no second STGame. */
+static uint8_t load_record(STGame *g,const volatile uint8_t *slot){
+    uint8_t tanks;
     if(!read_game(g,slot+ST_SAVE_HEADER_BYTES))return 0;
-    if(g->criminal_quote_bits>>ST_GOODS || (g->preferences&~ST_PREF_MASK) || g->leave_empty>ST_LEAVE_EMPTY_MAX)return 0;
+    if(g->criminal_quote_bits>>ST_GOODS || (g->preferences&~ST_PREF_MASK) ||
+       (g->preferences&ST_PREF_SPEED_MASK)==ST_PREF_SPEED_MASK || g->leave_empty>ST_LEAVE_EMPTY_MAX)return 0;
     if(g->current>=ST_SYSTEMS || g->difficulty>=ST_DIFFICULTIES ||
        g->ship_type>=ST_BUYABLE_SHIPS ||
        !st_career_name_valid(g->commander_name) ||
@@ -1014,6 +1014,28 @@ uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED
     tanks=st_game_fuel_tanks(g);
     if(g->fuel>tanks)g->fuel=tanks;
     return 1;
+}
+uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED {
+    uint8_t index=newest_slot(ram,0);
+    return index!=ST_SAVE_NO_SLOT && load_record(g,ram+index*ST_SAVE_SLOT_BYTES);
+}
+uint8_t st_save_recover_slots(STGame *g,volatile uint8_t *ram) ST_SAVE_BANKED {
+    uint8_t index=newest_slot(ram,0);
+    volatile uint8_t *bad;
+    const volatile uint8_t *backup;
+    if(index==ST_SAVE_NO_SLOT)return ST_RESTORE_FAILED;
+    bad=ram+index*ST_SAVE_SLOT_BYTES;
+    if(load_record(g,bad))return ST_RESTORE_OK;
+    backup=ram+(uint8_t)(index^1u)*ST_SAVE_SLOT_BYTES;
+    if(!st_save_slot_valid(backup,0) || !load_record(g,backup))
+        return ST_RESTORE_FAILED;
+    /* Only after a fully decoded backup succeeds, retire the rejected
+     * record with a single-byte magic invalidation. All subsequent reads
+     * and writes now use the same complete snapshot, including its trailer.
+     * A power cut here either retries recovery or finds the backup directly.
+     * The next write targets the rejected record, not the sole good copy. */
+    bad[0]=0u;
+    return ST_RESTORE_RECOVERED;
 }
 uint8_t st_save_load_scores_slots(STHighScores *scores,const volatile uint8_t *ram) ST_SAVE_BANKED {
     uint8_t index=newest_slot(ram,0),i,j;

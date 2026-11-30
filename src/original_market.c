@@ -60,17 +60,23 @@ int32_t st_standard_price(uint8_t good, STWorldMarket w) {
     if(w.tech < g->tech_usage || price < 0) return 0;
     return price;
 }
+/* Reuse the already calculated standard quote when a caller has it.
+ * Bounds and rounding are unchanged; the input price must be the result
+ * of st_standard_price for this good/world. */
+int32_t st_price_from_standard(uint8_t good,uint8_t status,int32_t price,
+                              uint16_t first_roll,uint16_t second_roll){
+    if(good>=ST_GOODS || first_roll >= (uint16_t)st_goods[good].variance ||
+       second_roll >= (uint16_t)st_goods[good].variance || price<=0)return 0;
+    if(st_goods[good].double_price_status>=0 && status==st_goods[good].double_price_status)
+        price=(price*3)>>1;
+    price+=(int32_t)first_roll-second_roll;
+    return price>0?price:0;
+}
 int32_t st_price_after_event(uint8_t good, STWorldMarket w,
                              uint16_t first_roll, uint16_t second_roll) {
-    int32_t price;
-    if(good >= ST_GOODS || first_roll >= (uint16_t)st_goods[good].variance ||
-       second_roll >= (uint16_t)st_goods[good].variance) return 0;
-    price = st_standard_price(good,w);
-    if(price <= 0) return 0;
-    if(st_goods[good].double_price_status >= 0 && w.status == st_goods[good].double_price_status)
-        price = (price * 3) >> 1;
-    price += (int32_t)first_roll - second_roll;
-    return price > 0 ? price : 0;
+    if(good>=ST_GOODS || first_roll >= (uint16_t)st_goods[good].variance ||
+       second_roll >= (uint16_t)st_goods[good].variance)return 0;
+    return st_price_from_standard(good,w.status,st_standard_price(good,w),first_roll,second_roll);
 }
 int32_t st_sell_price(int32_t price, uint8_t criminal_below_dubious) {
     if(price <= 0) return 0;

@@ -99,7 +99,13 @@ uint8_t st_save_summary_slots(const volatile uint8_t *ram,char name[ST_SCORE_MAX
 uint8_t st_save_slot_valid(const volatile uint8_t *slot, uint32_t *sequence) ST_SAVE_BANKED;
 uint8_t st_save_has_slots(const volatile uint8_t *ram) ST_SAVE_BANKED;
 uint8_t st_save_status_slots(const volatile uint8_t *ram) ST_SAVE_BANKED;
+/* Read-only strict decoder; does not select an alternate semantic record. */
 uint8_t st_save_load_slots(STGame *g, const volatile uint8_t *ram) ST_SAVE_BANKED;
+enum { ST_RESTORE_FAILED, ST_RESTORE_OK, ST_RESTORE_RECOVERED };
+/* Explicit mutable resume/replacement path. On successful semantic fallback
+ * retire only the bad record, so rankings/history and future writes agree.
+ * On failure neither record is changed. A passive status scan never repairs. */
+uint8_t st_save_recover_slots(STGame *g, volatile uint8_t *ram) ST_SAVE_BANKED;
 uint8_t st_save_load_scores_slots(STHighScores *scores, const volatile uint8_t *ram) ST_SAVE_BANKED;
 /* Independent of the top three scores: record every completed career once.
  * Return 0 and a zero profile if no compatible slot exists. */

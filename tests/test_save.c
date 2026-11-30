@@ -66,11 +66,77 @@ static void test_compact_stock(void){
            (unsigned)ST_SAVE_SLOT_BYTES,(unsigned)ST_SAVE_STOCK_SAVINGS);
 }
 
+static void test_semantic_recovery(void){
+    STProfileProgress progress;
+    STLegacyEntry entry;
+    STHighScores scores;
+    uint32_t seq;
+    uint16_t overflow=ST_SAVE_HEADER_BYTES+ST_SAVE_WORLD_BLOCK_BYTES;
+    volatile uint8_t *second=save_ram+ST_SAVE_SLOT_BYTES;
+    memset((void *)save_ram,0,sizeof(save_ram));
+    assert(st_game_new(&g,123123UL,2u));
+    strcpy(g.commander_name,"PIONEER");
+    st_scores_clear(&scores);
+    g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
+    assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
+    st_save_store_profile_slots(save_ram,&g,&scores);
+    assert(st_game_new(&g,17UL,2u));
+    st_save_store_slots(save_ram,&g);
+    /* A valid newest active career never falls back to an old victory. */
+    assert(st_save_recover_slots(&restored,save_ram)==ST_RESTORE_OK && !restored.game_over);
+    assert(st_save_slot_valid(save_ram,0) && st_save_slot_valid(second,0));
+    /* Wraparound ordering; corrupt the newest payload and its trailer but
+     * recompute a matching CRC so the ordinary CRC check accepts it. */
+    resequence(save_ram,UINT32_MAX);
+    second[ST_SAVE_FIELD_OFFSET(0,current)]=ST_SYSTEMS;
+    save_ram[ST_SAVE_PROGRESS_OFFSET(1)]=99u;
+    save_ram[ST_SAVE_SCORE_OFFSET(1)]='X';
+    resequence(second,0u);
+    assert(st_save_slot_valid(second,0) && !st_save_load_slots(&restored,save_ram));
+    assert(st_save_recover_slots(&restored,save_ram)==ST_RESTORE_RECOVERED);
+    assert(restored.game_over==ST_CAREER_CHARTERED && !strcmp(restored.commander_name,"PIONEER"));
+    assert(st_save_status_slots(save_ram)==ST_SAVE_RESULT);
+    assert(!st_save_slot_valid(second,0) && st_save_slot_valid(save_ram,&seq) && seq==UINT32_MAX);
+    assert(st_save_load_scores_slots(&scores,save_ram) && !strcmp(scores.entries[0].name,"PIONEER"));
+    assert(st_save_load_progress_slots(&progress,save_ram) && progress.completed==1u &&
+           progress.moon_victories==1u && progress.legacy_count==1u);
+    assert(st_save_load_legacy_entry(&entry,save_ram,0u) && !strcmp(entry.name,"PIONEER"));
+    /* Re-committing the recovered result must not count its ending twice. */
+    st_save_store_profile_slots(save_ram,&restored,&scores);
+    assert(st_save_slot_valid(second,&seq) && seq==0u);
+    assert(st_save_load_progress_slots(&progress,save_ram) && progress.completed==1u && progress.moon_victories==1u);
+    /* Decode failure (not just post-decode invariant failure), equal
+     * sequences choose zero. A valid terminal record stays terminal. */
+    save_ram[overflow]=ST_SYSTEMS+1u;
+    resequence(save_ram,0u);
+    assert(st_save_recover_slots(&restored,save_ram)==ST_RESTORE_RECOVERED);
+    assert(restored.game_over==ST_CAREER_CHARTERED && !st_save_slot_valid(save_ram,0));
+    /* Replacement preserves permanent history; interrupted next write
+     * still leaves the recovered record, rather than the rejected copy. */
+    assert(st_game_new(&g,22UL,2u));
+    st_save_store_slots(save_ram,&g);
+    assert(st_save_slot_valid(save_ram,&seq) && seq==1u);
+    save_ram[0]=0u;
+    assert(st_save_recover_slots(&restored,save_ram)==ST_RESTORE_OK && restored.game_over==ST_CAREER_CHARTERED);
+    st_save_store_slots(save_ram,&g);
+    assert(st_save_recover_slots(&restored,save_ram)==ST_RESTORE_OK && !restored.game_over);
+    assert(st_save_load_progress_slots(&progress,save_ram) && progress.completed==1u && progress.moon_victories==1u);
+    /* Both CRC-valid candidates rejected: no destructive repair. */
+    save_ram[ST_SAVE_FIELD_OFFSET(0,current)]=ST_SYSTEMS;
+    save_ram[ST_SAVE_FIELD_OFFSET(1,current)]=ST_SYSTEMS;
+    resequence(save_ram,1u);resequence(second,0u);
+    assert(st_save_recover_slots(&restored,save_ram)==ST_RESTORE_FAILED);
+    assert(st_save_slot_valid(save_ram,0) && st_save_slot_valid(second,0));
+    memset((void *)save_ram,0,sizeof(save_ram));
+    puts("PASS: semantic recovery, coherent history, sequence wrap/tie, safe next write, no invalidation without valid backup");
+}
+
 int main(void){
     uint16_t i;
     uint32_t seq0=0,seq1=0;
     assert(2u*ST_SAVE_SLOT_BYTES <= ST_SAVE_RAM_BANK_BYTES);
     test_compact_stock();
+    test_semantic_recovery();
     assert(st_game_new(&g,123123UL,2));
     assert(st_save_status_slots(save_ram)==ST_SAVE_EMPTY);
     assert(!st_save_load_slots(&restored,save_ram));
