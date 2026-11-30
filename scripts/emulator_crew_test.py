@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines
 from generate_hangar_tiles import HULLS, flight_sprite, tile_rows
+from emulator_interrupted_save import cartridge
 
 
 def select_shipyard(emulator, action):
@@ -104,7 +105,7 @@ def verify_personnel_panel(p, skills):
     for y in range(10,15):
         start=0x9800+32*y+15
         assert bytes(p.memory[1,start:start+5]) == bytes([0x0f])*5
-    assert len(set(p.screen.image.crop((120,80,160,120)).getdata())) >= 4
+    assert len(p.screen.image.crop((120,80,160,120)).getcolors(maxcolors=1600)) >= 4
     assert p.memory[0xff4f]&1 == 0
 
 
@@ -159,14 +160,14 @@ def verify_named_crew(build_rom, planner, out):
         emulator.screen.image.save(out / "mercenary-hire.png")
         portrait=portrait_pixels(emulator)
         expected=panel_state(emulator)
-        before=bytes(emulator.memory[0,0xa000:0xc000])
+        before=cartridge(emulator)
         press(emulator,"down")
         assert portrait_pixels(emulator)!=portrait, "Empty berth reused recruit portrait"
         emulator.screen.image.save(out / "mercenary-empty-berth.png")
         frames=measure_recruit_return(emulator,expected)
         print(f"Personnel portrait + complete UI return: {frames} frames",flush=True)
         assert portrait_pixels(emulator)==portrait, "Returning to recruit changed portrait"
-        assert bytes(emulator.memory[0,0xa000:0xc000])==before, "Roster browsing wrote SRAM"
+        assert cartridge(emulator)==before, "Roster browsing wrote SRAM"
         press(emulator, "a", settle=1200)
         rows = screen_lines(emulator)
         assert "Crew: Alyssa" in rows and "Berths: 1/1" in rows, rows
