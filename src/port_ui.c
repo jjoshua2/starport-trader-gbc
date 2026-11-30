@@ -122,7 +122,7 @@ void st_draw_flight_help(void) __banked {
         for(i=0u;i<12u;i++){
             gotoxy(0,4u+i);printf("%s",guide_text[help_page-1u][i]);
         }
-        gotoxy(0,17);printf("%s",help_page==ST_GUIDE_LAST?"L PREV A DONE B EXIT":"L PREV A NEXT B EXIT");
+        gotoxy(0,17);printf("%s",help_page==ST_GUIDE_LAST?"L PREV A DONE B:BK":"L PREV A NEXT B:BK");
         return;
     }
     gotoxy(0, 0); printf("FLIGHT CONTROLS");
