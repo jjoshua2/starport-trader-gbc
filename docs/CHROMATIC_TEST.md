@@ -78,3 +78,6 @@ On a Chromatic, compare the same cartridge/firmware, brightness, volume, and sta
 - [ ] Hold a direction in commander setup, shipyard, quantity, exact bank amount and cargo-reserve settings. Release stops movement. Holding A, B, START or SELECT must never commit multiple transactions.
 - [ ] Verify correct market reasons while changing goods, switching Buy/Sell and reopening. Exercise the debt limit, no stock, full/reserved hold and no owned goods.
 - [ ] Enable continuous combat and interrupt with each button; check low-hull/surrender/retreat pauses and cold resume without restarting auto mode.
+
+### Docking dashboard
+- [ ] Verify the owned hull silhouette on the hub and Service Ship, fuel/hull bar fill and readability on the Chromatic LCD. Scroll through all six hub actions and the three service modes; no flashing, stale selection or art bleeding into the market, map, shipyard or encounter.
