@@ -18,6 +18,7 @@ printf '%s\n' \
   "latency:$PYTHON scripts/emulator_latency_test.py $ROM" \
   "save-slots:$PYTHON scripts/emulator_save_slots.py $ROM" \
   "autosave:$PYTHON scripts/emulator_autosave_test.py $ROM $PLANNER" \
+  "interrupted-save:$PYTHON scripts/emulator_interrupted_save.py $ROM" \
   "compact-save:$PYTHON scripts/emulator_compact_save_test.py $ROM $PLANNER" \
   "defeat:$PYTHON scripts/emulator_defeat_test.py $ROM" \
   "identity:$PYTHON scripts/emulator_identity_test.py $ROM" \
@@ -37,7 +38,7 @@ printf '%s\n' \
     name="${1%%:*}"; cmd="${1#*:}"
     if eval "$cmd" > "build/emu-logs/$name.log" 2>&1; then
       echo "PASS $name"
-      if [ "$name" = latency ] || [ "$name" = ui-layout ] || [ "$name" = market-map ]; then cat "build/emu-logs/$name.log"; fi
+      if [ "$name" = latency ] || [ "$name" = ui-layout ] || [ "$name" = market-map ] || [ "$name" = interrupted-save ]; then cat "build/emu-logs/$name.log"; fi
     else
       echo "FAIL $name (see build/emu-logs/$name.log)"
       touch "build/emu-logs/$name.failed"
