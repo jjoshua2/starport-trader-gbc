@@ -62,7 +62,7 @@ def measure(rom, require_fast):
 if __name__=="__main__":
     candidate=measure(Path(sys.argv[1]),True)
     if len(sys.argv)>2:
-        baseline=measure(Path(sys.argv[2]),False)
+        baseline=measure(Path(sys.argv[2]),"--baseline-fast" in sys.argv[3:])
         print(f"Mean new-game speedup (approximate; title timing may affect seeds): {sum(x[0] for x in baseline)/sum(x[0] for x in candidate):.2f}x",flush=True)
     assert max(x[0] for x in candidate)<=600, candidate
     assert max(x[1] for x in candidate)<=120, candidate

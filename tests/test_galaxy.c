@@ -3,11 +3,106 @@
 #include <assert.h>
 #include <string.h>
 static STGalaxy g, g2;
+#ifndef ST_RNG_LEGACY
+/* A proof on the actual production transition, rather than an empirical
+ * claim based on a single seed. Matrix columns are images of basis bits
+ * over GF(2). T^N=I and T^(N/p)-I invertible for every prime divisor p
+ * of N=2^32-1 implies every nonzero state has exactly N steps per cycle. */
+static uint32_t apply_matrix(const uint32_t m[32],uint32_t x){
+    uint32_t r=0;
+    unsigned i;
+    for(i=0;i<32u;i++)if(x&((uint32_t)1u<<i))r^=m[i];
+    return r;
+}
+static void transition_power(uint32_t n,uint32_t out[32]){
+    uint32_t m[32],tmp[32];
+    unsigned i;
+    for(i=0;i<32u;i++){
+        g.rng_state=(uint32_t)1u<<i;
+        (void)st_random(&g,256u); /* exactly one byte step */
+        m[i]=g.rng_state;
+        out[i]=(uint32_t)1u<<i;
+    }
+    while(n){
+        if(n&1u)for(i=0;i<32u;i++)out[i]=apply_matrix(m,out[i]);
+        for(i=0;i<32u;i++)tmp[i]=apply_matrix(m,m[i]);
+        memcpy(m,tmp,sizeof(m));
+        n>>=1;
+    }
+}
+static unsigned matrix_rank(uint32_t m[32]){
+    unsigned i,j,rank=0;
+    for(i=0;i<32u;i++){
+        uint32_t bit=(uint32_t)1u<<i;
+        for(j=rank;j<32u;j++)if(m[j]&bit)break;
+        if(j==32u)continue;
+        {uint32_t t=m[rank];m[rank]=m[j];m[j]=t;}
+        for(j=rank+1u;j<32u;j++)if(m[j]&bit)m[j]^=m[rank];
+        rank++;
+    }
+    return rank;
+}
+static void test_byte_rng(void){
+    static const uint32_t primes[]={3u,5u,17u,257u,65537UL};
+    static const uint8_t vector[]={0x32,0x74,0x4c,0xec,0x84,0x26,0xa8,0xe7};
+    static const uint16_t bounds[]={2,3,5,7,8,10,13,17,100,108,120,148,255,256,257,1000,65535};
+    uint32_t m[32],n,k;
+    unsigned i,j;
+    g.rng_state=0;
+    assert(st_random(&g,0)==0 && g.rng_state==0);
+    g2.rng_state=0x6d2b79f5UL;
+    assert(st_random(&g,256u)==st_random(&g2,256u));
+    assert(g.rng_state==g2.rng_state && g.rng_state);
+    g.rng_state=0x12345678UL;
+    for(i=0;i<sizeof(vector);i++)assert(st_random(&g,256u)==vector[i]);
+    assert(g.rng_state==0xa398ec44UL);
+    transition_power(UINT32_MAX,m);
+    for(i=0;i<32u;i++)assert(m[i]==((uint32_t)1u<<i));
+    for(j=0;j<sizeof(primes)/sizeof(primes[0]);j++){
+        transition_power(UINT32_MAX/primes[j],m);
+        for(i=0;i<32u;i++)m[i]^=(uint32_t)1u<<i;
+        assert(matrix_rank(m)==32u);
+    }
+    g.rng_state=g2.rng_state=0x12345678UL;
+    for(n=1;n<=65535UL;n++){
+        for(i=0;i<4u;i++){
+            uint16_t a=st_random(&g,(uint16_t)n),b=st_random(&g2,(uint16_t)n);
+            assert(a<n && a==b && g.rng_state==g2.rng_state && g.rng_state);
+        }
+    }
+    /* Smoke-test range frequencies for common gameplay bounds. Aggregate
+     * into at most 16 bins; broad tolerances avoid brittle statistical tests. */
+    for(j=0;j<sizeof(bounds)/sizeof(bounds[0]);j++){
+        uint32_t hist[16]={0},bins=bounds[j]<16u?bounds[j]:16u;
+        for(k=0;k<65536UL;k++){
+            uint16_t r=st_random(&g,bounds[j]);
+            assert(r<bounds[j]);
+            hist[((uint32_t)r*bins)/bounds[j]]++;
+        }
+        for(i=0;i<bins;i++){
+            uint32_t lo=((uint32_t)i*bounds[j]+bins-1u)/bins;
+            uint32_t hi=((uint32_t)(i+1u)*bounds[j]+bins-1u)/bins;
+            uint32_t expected=(65536UL*(hi-lo))/bounds[j];
+            assert(hist[i]>expected*85u/100u && hist[i]<expected*115u/100u);
+        }
+    }
+    /* Broader seed/difficulty sweep, including zero seed, independently
+     * of the original detailed 24-world-layout regressions. */
+    for(n=0;n<256UL;n++){
+        assert(st_generate_galaxy(&g,n*123457UL,(uint8_t)(n%ST_DIFFICULTIES)));
+        assert(g.rng_state);
+    }
+    puts("PASS: byte RNG vectors, maximal nonzero period, all 65535 bounds, frequency smoke tests, 256 galaxies");
+}
+#endif
 int main(void) {
     uint32_t seed;
     uint8_t start,i,j,reachable;
     uint32_t checks=0;
     assert(st_test_placement_limits());
+#ifndef ST_RNG_LEGACY
+    test_byte_rng();
+#endif
     assert(strcmp(st_system_names[0],"Acamar")==0);
     assert(strcmp(st_system_names[119],"Zuul")==0);
     assert(strcmp(st_system_names[98],"Tantalos")==0);
