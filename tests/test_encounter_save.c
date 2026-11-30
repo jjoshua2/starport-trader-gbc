@@ -154,7 +154,7 @@ static void test_orbital_offer_resume(void){
     assert(st_game_new(&before,71822u,2u));
     before.encounter.active=1u;
     before.encounter.kind=ST_ENC_TRADER;
-    before.encounter.ticks_left=8u;
+    before.encounter.ticks_left=0u;
     before.encounter.session.opponent.kind=ST_ENC_TRADER;
     before.encounter.session.opponent.ship.ship_type=ST_SHIP_GNAT;
     before.encounter.session.opponent.cargo[ST_GOOD_WATER]=1u;
@@ -170,7 +170,7 @@ static void test_orbital_offer_resume(void){
     st_save_store_slots(ram,&after);
     assert(st_save_load_slots(&before,ram));
     assert(before.cargo[ST_GOOD_WATER]==1u && before.credits==1000u-price);
-    assert(st_game_encounter_trade_direction(&before)==ST_ENC_ACTION_BUY);
+    assert(!before.encounter.active && st_game_encounter_trade_direction(&before)==ST_ENC_ACTION_IGNORE);
     assert(!st_game_encounter_quote(&before,ST_ENC_ACTION_BUY,ST_GOOD_WATER));
     assert(!st_game_encounter_quote(&before,ST_ENC_ACTION_SELL,ST_GOOD_WATER));
 }

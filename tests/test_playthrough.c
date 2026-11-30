@@ -200,7 +200,7 @@ static uint32_t apply(STGame *s,STHighScores *rank,Command c){
     case WARP:return st_game_travel(s,(uint8_t)c.a);
     case JUMP:return st_game_singularity(s,(uint8_t)c.a);
     case ACT:return st_game_encounter_action(s,(uint8_t)c.a);
-    case ORBIT:return st_game_encounter_trade(s,(uint8_t)c.a,(uint8_t)c.b);
+    case ORBIT:return st_game_encounter_trade_amount(s,(uint8_t)c.a,(uint8_t)c.b,(uint16_t)c.qty);
     case PLUNDER:return st_game_encounter_plunder(s,(uint8_t)c.a,(uint16_t)c.qty);
     case JETTISON:return st_game_encounter_jettison(s,(uint8_t)c.a,(uint16_t)c.qty);
     case FINISH:return st_career_finish(s,rank,(uint8_t)c.a);
@@ -627,7 +627,10 @@ static int contact(void){
                 if(act==ST_ENC_ACTION_BUY && (quote+100u>g.credits || quote>=g.buy_price[i] ||
                     st_game_hold(&g)>=st_game_cargo_bays(&g)))continue;
                 if(act==ST_ENC_ACTION_SELL && quote<g.sell_price[i])continue;
-                if(run(ORBIT,act,i,1))return 1;
+                {uint16_t n=st_game_encounter_trade_limit(&g,(uint8_t)act,(uint8_t)i);
+                 if(act==ST_ENC_ACTION_BUY && n>(g.credits-100u)/quote)n=(uint16_t)((g.credits-100u)/quote);
+                 if(n && run(ORBIT,act,i,n))return 1;
+                }
             }
         }else if(act==ST_ENC_ACTION_PLUNDER){
             for(i=0;i<ST_GOODS;i++)if(st_game_encounter_plunder_limit(&g,(uint8_t)i))

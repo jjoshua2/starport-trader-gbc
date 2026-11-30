@@ -195,33 +195,43 @@ uint8_t st_game_encounter_trade_direction(const STGame *g) ST_ENC_GAME_BANKED {
        g->encounter.session.phase!=ST_ENC_ACTIVE)return ST_ENC_ACTION_IGNORE;
     return g->encounter.orbit_offer;
 }
+/* Select one eligible commodity using the same contact-local entropy as
+ * the stable price. Neither menu navigation nor a save/reload can reroll.
+ * An accepted or declined deal ends the contact, so the eligible set does
+ * not change while this offer is live. */
+static uint8_t orbit_good(const STGame *g,uint8_t action){
+    uint8_t i,n=0u,pick;
+    for(i=0u;i<ST_GOODS;i++)if(orbit_eligible(g,action,i))++n;
+    if(!n)return ST_GOODS;
+    pick=(uint8_t)(contact_roll(g,0u)%n);
+    for(i=0u;i<ST_GOODS;i++)if(orbit_eligible(g,action,i)){
+        if(!pick)return i;
+        --pick;
+    }
+    return ST_GOODS;
+}
 uint16_t st_game_encounter_quote(const STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED {
     uint16_t base;
     if((action!=ST_ENC_ACTION_BUY && action!=ST_ENC_ACTION_SELL) ||
        action!=st_game_encounter_trade_direction(g) || good>=ST_GOODS ||
-       !orbit_eligible(g,action,good))return 0u;
+       good!=orbit_good(g,action))return 0u;
     base=action==ST_ENC_ACTION_BUY ? g->buy_price[good] : g->sell_price[good];
     return st_enc_orbit_price(action,good,base,(uint8_t)(contact_roll(g,(uint8_t)(good+1u))%100u));
 }
-uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED {
-    STOpponent *trader;
-    uint16_t price=st_game_encounter_quote(g,action,good);
-    if(!price)return ST_ENC_OUTCOME_INVALID;
-    trader=&g->encounter.session.opponent;
+uint16_t st_game_encounter_trade_limit(const STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED {
+    uint16_t price=st_game_encounter_quote(g,action,good),n,space,used;
+    if(!price)return 0u;
     if(action==ST_ENC_ACTION_BUY){
-        if(g->credits<price || st_game_hold(g)>=st_game_cargo_bays(g))return ST_ENC_OUTCOME_INVALID;
-        --trader->cargo[good];
-        ++g->cargo[good];
-        g->cost_basis[good]+=price;
-        g->credits-=price;
+        space=st_game_cargo_bays(g);used=st_game_hold(g);
+        if(used>=space)return 0u;
+        n=g->encounter.session.opponent.cargo[good];
+        if(n>space-used)n=space-used;
+        if(n>g->credits/price)n=(uint16_t)(g->credits/price);
     }else{
-        ++trader->cargo[good];
-        g->cost_basis[good]=(g->cost_basis[good]*(g->cargo[good]-1u))/g->cargo[good];
-        --g->cargo[good];
-        g->credits+=price;
-        if(g->credits>ST_MAX_CREDITS)g->credits=ST_MAX_CREDITS;
+        n=g->cargo[good];space=opponent_free_bays(&g->encounter.session.opponent);
+        if(n>space)n=space;
     }
-    return ST_ENC_OUTCOME_TRADED;
+    return n;
 }
 /* Recover cargo by commodity order. A null destination only measures the
  * recoverable amount. Both callers close the contact after taking it. */
@@ -621,6 +631,12 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
 /* Shared host-testable encounter menu; keep this out of the nearly full UI bank. */
 uint8_t st_game_encounter_select_good(const STGame *game,uint8_t action,uint8_t direction,uint8_t next,uint8_t *selected) ST_ENC_GAME_BANKED {
     uint8_t i,g=*selected;
+    if(action==ST_ENC_ACTION_BUY || action==ST_ENC_ACTION_SELL){
+        if(action!=st_game_encounter_trade_direction(game))return 0u;
+        i=orbit_good(game,action);
+        if(i>=ST_GOODS)return 0u;
+        *selected=i;return 1u;
+    }
     for(i=0u;i<ST_GOODS;i++){
         if(i || next)g=direction ? (uint8_t)((g+1u)%ST_GOODS) : (g ? g-1u : ST_GOODS-1u);
         if(action==ST_ENC_ACTION_JETTISON ? game->cargo[g]!=0u :
