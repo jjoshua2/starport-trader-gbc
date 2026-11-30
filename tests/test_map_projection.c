@@ -1,8 +1,38 @@
 /* Projected native 160x144 GBC map: coordinate and fuel range invariants. */
 #include "map_projection.h"
+#include "bank_rules.h"
+#include <string.h>
 #include <assert.h>
 #include <stdio.h>
-static STGame game;
+static STGame game,before;
+static void test_voyage_preview(void){
+    STVoyagePreview q;
+    uint8_t exit;
+    assert(st_game_new(&game,0xCAFE1234UL,2));
+    game.current=game.galaxy.wormholes[0];exit=game.galaxy.wormholes[1];
+    game.fuel=0u;game.credits=56u;game.debt=100u;before=game;
+    st_map_voyage_preview(&game,exit,0u,&q);
+    assert(!memcmp(&game,&before,sizeof(game)));
+    assert(q.status==ST_TRADE_OK && q.required_cash==50u && q.interest==10u &&
+           q.cash_paid==56u && q.debt_added==4u);
+    assert(st_game_travel(&game,exit)==ST_TRADE_OK);
+    assert(game.credits==before.credits-q.cash_paid && game.debt==before.debt+q.debt_added);
+    game=before;
+    st_map_voyage_preview(&game,exit,1u,&q);
+    assert(q.required_cash==50u && !q.cash_paid && !q.interest && !q.debt_added);
+    game.credits=49u;
+    st_map_voyage_preview(&game,exit,0u,&q);
+    assert(q.status==ST_TRAVEL_NO_FUNDS && q.required_cash==50u);
+    st_map_voyage_preview(&game,exit,1u,&q);
+    assert(q.status==ST_TRAVEL_NO_FUNDS);
+    game.debt=100001u;
+    st_map_voyage_preview(&game,exit,0u,&q);
+    assert(q.status==ST_TRAVEL_DEBT_LIMIT);
+    game=before;game.credits=1000u;game.services.escape_pod=game.services.insurance=1u;
+    st_map_voyage_preview(&game,exit,0u,&q);
+    assert(q.required_cash==50u+st_game_next_service_cost(&game));
+    assert(q.cash_paid==q.required_cash+10u && !q.debt_added);
+}
 int main(void){
     uint8_t i,old,neighbor=ST_SYSTEMS;
     /* Compare every possible input byte, including defensive clamps. */
@@ -18,6 +48,7 @@ int main(void){
             assert(st_map_column(&s)==x && st_map_row(&s)==y);
         }
     }
+    test_voyage_preview();
     assert(st_game_new(&game,0xCAFE1234UL,2));
     for(i=0;i<ST_SYSTEMS;i++){
         const STSystem *s=&game.galaxy.systems[i];

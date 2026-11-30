@@ -2,6 +2,7 @@
 #pragma bank 3
 #endif
 #include "map_projection.h"
+#include "bank_rules.h"
 #include <string.h>
 /* Constant exact pixel projections, including defensive clamping.
  * 512 bytes in bank 3 replace hundreds of software multiply/divide
@@ -85,4 +86,26 @@ uint8_t st_map_reachable_set(const STGame *g,uint8_t bits[ST_MAP_REACHABLE_BYTES
         if(!mask){mask=1u;++byte;}
     }
     return count;
+}
+
+void st_map_voyage_preview(const STGame *g,uint8_t target,uint8_t jump,STVoyagePreview *q) ST_MAP_BANKED {
+    STBank bank={0};
+    uint32_t mandatory;
+    memset(q,0,sizeof(*q));
+    if(g->game_over || target>=ST_SYSTEMS || target==g->current){
+        q->status=ST_TRAVEL_INVALID;return;
+    }
+    mandatory=st_game_next_service_cost(g);
+    if(st_is_wormhole_route(&g->galaxy,g->current,target))
+        mandatory+=(uint32_t)st_game_fuel_cost(g)*25u;
+    q->required_cash=mandatory;
+    if(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL){q->status=ST_TRAVEL_DEBT_LIMIT;return;}
+    if(g->credits<mandatory){q->status=ST_TRAVEL_NO_FUNDS;return;}
+    /* Singularity still uses the ordinary cash/debt preflight, but no
+     * fees, interest, fuel or time are actually consumed. */
+    if(jump)return;
+    bank.credits=g->credits-mandatory;bank.debt=g->debt;
+    q->interest=st_bank_interest(&bank);
+    q->cash_paid=g->credits-bank.credits;
+    q->debt_added=bank.debt-g->debt;
 }
