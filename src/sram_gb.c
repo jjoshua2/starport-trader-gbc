@@ -5,7 +5,7 @@
 #include "sram_gb.h"
 #include "save_codec.h"
 #define ST_SRAM_BASE ((volatile uint8_t *)0xA000u)
-/* Bank 3 is deliberately untouched; banks 0..2 are independent careers. */
+/* Banks 0..3 are independent careers; never access another player's bank when saving. */
 static uint8_t selected_slot;
 uint8_t st_sram_select_slot(uint8_t slot){
     if(slot>=ST_SAVE_CAREERS)return 0u;

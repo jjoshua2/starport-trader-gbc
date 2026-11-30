@@ -52,17 +52,17 @@ def measure(rom, require_fast):
             assert "START: NEW GAME" in screen_lines(p)
             assert not p.memory[0xFF4D]&0x80,"Title must run at normal speed"
             p.tick(delay,render=False)
-            new,turbo=wait_hub(p,"start",3600,expect_turbo=require_fast)
+            new,new_turbo=wait_hub(p,"start",3600,expect_turbo=require_fast)
             p.tick(120,render=False)
             save=wait_autosave(p)
             p.tick(120,render=False)
             p.stop()
             p=boot(local)
             assert not p.memory[0xFF4D]&0x80,"Cold boot must run at normal speed"
-            load,_=wait_hub(p,"a",1200)
+            load,load_turbo=wait_hub(p,"a",1200,expect_turbo=require_fast)
             p.stop()
             results.append((new,load,save))
-            print(f"seed delay {delay:3d}: new {new} frames ({new/FPS:.2f}s), continue {load} frames ({load/FPS:.2f}s), save commit {save} frames ({save/FPS:.2f}s), generation turbo {turbo} frames ({turbo/FPS:.2f}s)",flush=True)
+            print(f"seed delay {delay:3d}: new {new} frames ({new/FPS:.2f}s), continue {load} frames ({load/FPS:.2f}s), save commit {save} frames ({save/FPS:.2f}s), turbo new/load {new_turbo}/{load_turbo} frames",flush=True)
     return results
 
 if __name__=="__main__":
@@ -73,4 +73,4 @@ if __name__=="__main__":
     assert max(x[0] for x in candidate)<=600, candidate
     assert max(x[1] for x in candidate)<=120, candidate
     assert max(x[2] for x in candidate)<=120, candidate
-    print("PASS: four generation-only turbo sessions, normal-speed cold restores and saves within latency limits")
+    print("PASS: four generation/restore-only turbo sessions and normal-speed autosaves within latency limits")

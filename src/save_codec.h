@@ -14,7 +14,7 @@
 /* Only the current ABI-specific layout is supported. No preview migrations.
  * Keep one format marker; change it on incompatible layout changes, including
  * same-size changes. The final v1 release is the first compatibility baseline. */
-#define ST_SAVE_VERSION 14u
+#define ST_SAVE_VERSION 14u /* Fourth bank uses the identical existing record format. */
 #define ST_SAVE_HEADER_BYTES 14u
 #define ST_SAVE_GAME_BYTES sizeof(STGame)
 #define ST_SAVE_SCORE_ENTRY_BYTES (ST_SCORE_MAX_NAME + 1u + 1u + 1u + 2u + 4u)
@@ -61,8 +61,9 @@ typedef struct {
 #define ST_SAVE_PAYLOAD_BYTES (ST_SAVE_GAME_BYTES+ST_SAVE_SCORE_BYTES+ST_SAVE_PROGRESS_BYTES+ST_SAVE_LEGACY_BYTES)
 #define ST_SAVE_SLOT_BYTES (ST_SAVE_HEADER_BYTES+ST_SAVE_PAYLOAD_BYTES)
 #define ST_SAVE_RAM_BANK_BYTES 8192u
-#define ST_SAVE_CAREERS 3u
 #define ST_SAVE_RAM_BANKS 4u
+/* Every physical SRAM bank is one independent player career. */
+#define ST_SAVE_CAREERS ST_SAVE_RAM_BANKS
 #define ST_SAVE_RAM_BYTES (ST_SAVE_RAM_BANKS*ST_SAVE_RAM_BANK_BYTES)
 #define ST_SAVE_FIELD_OFFSET(index,field) ((index)*ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES+offsetof(STGame,field))
 #define ST_SAVE_SCORE_OFFSET(index) ((index)*ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES+ST_SAVE_GAME_BYTES)

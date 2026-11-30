@@ -5,8 +5,7 @@
 #include <gb/gb.h>
 #include "main_game.h"
 void main(void){
-    /* Boot and ordinary play use normal speed. Only new-career
-     * generation temporarily enters native CGB double speed. */
+    /* Boot and normal gameplay run at normal speed. Loading may boost. */
     st_main_loop();
     for(;;)wait_vbl_done();
 }

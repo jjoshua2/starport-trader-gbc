@@ -420,26 +420,37 @@ static void draw(void){
         gotoxy(0,17);printf("A: OK   B: BACK");
     }
 }
+/* Native speed switch, following the documented KEY1/STOP protocol.
+ * Preserve KEY1 bit 7 when arming: real hardware ignores writes to the
+ * read-only bit; PyBoy 2.9.0 erroneously stores it before toggling it.
+ * As in GBDK cpu_fast/slow, mask interrupts and deselect joypad lines.
+ * Only call from foreground loading paths, never an interrupt.
+ */
+static void loading_speed(uint8_t fast){
+#ifndef ST_FORCE_NORMAL_SPEED
+    uint8_t mask;
+    if(_cpu!=CGB_TYPE || ((KEY1_REG&0x80u)!=0u)==(fast!=0u))return;
+    wait_vbl_done();
+    mask=IE_REG;
+    IE_REG=0u;
+    IF_REG=0u;
+    P1_REG=0x30u;
+    KEY1_REG=(KEY1_REG&0x80u)|1u;
+    __asm__("stop");
+    IE_REG=mask;
+#else
+    (void)fast;
+#endif
+}
 static void start_new(void){
     uint16_t preferences=ST_PREF_DEFAULT;
-    uint8_t created;
-    if(saved_game_status && st_sram_load(&game))preferences=game.preferences;
     st_cinematic_clear();
     cls();
     gotoxy(0,5);printf("Creating galaxy...");
-#ifndef ST_FORCE_NORMAL_SPEED
-    /* Switch only on the loading screen, near VBlank. Normal play, save
-     * commits and restores stay at normal speed. CGB speed switching can
-     * briefly disturb original LCD hardware; check Chromatic physically. */
-    if(_cpu==CGB_TYPE){wait_vbl_done();cpu_fast();}
-#endif
-    created=st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
-          setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3]);
-#ifndef ST_FORCE_NORMAL_SPEED
-    /* Unconditionally restore normal speed on success AND failure. */
-    if(_cpu==CGB_TYPE){wait_vbl_done();cpu_slow();}
-#endif
-    if(created){
+    loading_speed(1u);
+    if(saved_game_status && st_sram_load(&game))preferences=game.preferences;
+    if(st_game_new_commander(&game,ticks ^ 0xBEEF1234UL,setup_difficulty,
+          setup_skills[0],setup_skills[1],setup_skills[2],setup_skills[3])){
         game.preferences=preferences;
         (void)st_career_copy_name(game.commander_name,setup_name);
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
@@ -451,6 +462,9 @@ static void start_new(void){
     }else{
         page=PAGE_TITLE;
     }
+    /* New-career initialization includes its first durable save. Always
+     * restore normal speed before returning to interactive gameplay. */
+    loading_speed(0u);
     draw();
 }
 static void request_new(void){
@@ -474,7 +488,11 @@ static void press(uint8_t key){
         else if(key & J_UP){slot_cursor=st_sram_selected_slot();page=PAGE_SLOT_SELECT;draw();}
         else if(key & J_DOWN){page=PAGE_RANKINGS;draw();}
         else if(key & J_RIGHT){page=PAGE_FLIGHT_HELP;draw();}
-        else if((key & J_A) && st_sram_load(&game)){
+        else if((key & J_A) && saved_game_status){
+            uint8_t restored;
+            loading_speed(1u);
+            restored=st_sram_load(&game);
+            if(!restored){loading_speed(0u);return;}
             if(game.game_over==ST_CAREER_PENDING_DEFEAT &&
                 st_career_finish(&game,&scores,ST_CAREER_DEFEAT)){
                 st_sram_save_profile(&game,&scores);
@@ -485,6 +503,7 @@ static void press(uint8_t key){
             enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
             jump_mode=0u;
             if(!game.game_over){target=game.current;choose_target(1);}
+            loading_speed(0u);
             draw();
         }
         return;

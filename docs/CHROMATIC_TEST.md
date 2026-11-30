@@ -13,8 +13,8 @@ Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB R
 
 | Check | Pass condition | Result |
 | --- | --- | --- |
-| CGB speed | Confirm title, normal-speed play, sound, menus and save/load work. Create and replace careers: native CGB double speed is used only while generating a galaxy; check both transitions for flicker, freezes or input loss on Chromatic and original GBC if available. | |
-| Cold boot | The title art and animation display. Title SELECT opens commander setup, Up opens the three-career selector, Down opens shared rankings, and B toggles audible sound. | |
+| CGB speed | Confirm title, ordinary play, audio, menu transitions and autosaves run normally. Create, replace and resume careers; verify both native double-speed transitions for flicker, freezes or lost input on Chromatic and original GBC if available. | |
+| Cold boot | The title art and animation display. Title SELECT opens commander setup, Up opens the four-career selector, Down opens shared rankings, and B toggles audible sound. | |
 | Start and trade | Allocate commander points and start a career. Buy water, confirm that the credits and cargo change, then sell it through the market’s Sell tab. | |
 | Port save | Record current system, credits, day, fuel and cargo. Press START at the spaceport, wait for the screen to settle, then turn the handheld off and back on. Continue restores the recorded values. | |
 | Warp | Confirm a reachable route. Observe the planetary approach, skip it with A or B on another trip, and verify the destination and fuel. | |
@@ -25,14 +25,14 @@ Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB R
 | Career save | Confirm retirement on a disposable career, record the score, then power cycle. The title offers **A: LAST RESULT**. Open it and verify the ending and score, then check that the rankings show the score once. | |
 | Moon result | With a current-format completed moon career, select **A: LAST RESULT** and verify that the result, balance and ranking survive a cold boot. | |
 | Replace career | Start a new career with a saved one present. Cancel the first confirmation, then confirm on a second attempt. Power cycle and verify the new career and the prior rankings. | |
-| Three careers | In each slot start a differently named captain, record distinct credits and days, B at port to save and return to title, and select the next slot. Cold boot, select all three, verify each name, credits and days. Replace only slot 2 and check slots 1/3 and prior rankings remain. Verify 32 KiB SRAM readback and independent banks 0–2. | |
+| Four careers | In each slot start a differently named captain, record distinct credits and days, B at port to save and return to title, and select the next slot. Cold boot, select all four, verify each name, credits and days. Replace only slot 2 and check slots 1/3/4 and prior rankings remain. Verify 32 KiB SRAM readback and independent banks 0–3. | |
 | Unsupported preview SRAM | On a backed-up older preview save, program the candidate ROM while preserving SRAM. Verify that Continue is not offered, then start a new career, save and power cycle. Verify the current-format career restores. | |
 
 Link the recorded result from the release issue. Include the failing step, observed behavior and affected ROM or SRAM if a check fails.
 
 ## Optional double-speed A/B power measurement
 
-The production ROM uses native CGB double-speed mode only while creating a new career, not a firmware overclock. Boot, ordinary play, saves and resumes run at normal speed. Switch on the loading screen and restore normal speed on both success and failure. Original CGB hardware can briefly disrupt video during a switch; Chromatic's FPGA implementation may behave differently, but verify rather than assume. For a diagnostic normal-speed ROM from the **same commit and save schema**, use:
+The production ROM temporarily uses native CGB double-speed mode during new-career initialization and resume, not a firmware overclock. Boot, ordinary play and routine autosaves run at normal speed. Switch near VBlank, restore normal speed even when loading fails. Original CGB hardware can briefly disrupt video during a switch; Chromatic FPGA behavior requires physical verification. For a diagnostic normal-speed ROM from the **same commit and save schema**, use:
 
 ```sh
 make ROM=build/starport-normal.gbc GBC_CPPFLAGS=-DST_FORCE_NORMAL_SPEED
@@ -40,4 +40,4 @@ make ROM=build/starport-fast.gbc
 python3 scripts/emulator_latency_test.py build/starport-fast.gbc build/starport-normal.gbc
 ```
 
-On a Chromatic, compare the same cartridge/firmware, brightness, volume, and starting state. Use a USB power meter with batteries removed and direct USB-C power (supported by ModRetro), so battery charging does not confound the measurement. Record average watts over a stable title, idle spaceport and repeatable trading/warp sequence (both builds should use normal speed for these); separately record new-game wall time and energy per operation. USB input power is a proxy, not a direct battery-runtime measurement. Do not infer a Chromatic power delta from original GBC silicon. The only expected speed-mode power difference is during new-career generation, so compare energy per generation rather than extrapolating a continuous turbo power penalty. Retest audio, display, input and SRAM on the physical device.
+On a Chromatic, compare the same cartridge/firmware, brightness, volume, and starting state. Use a USB power meter with batteries removed and direct USB-C power (supported by ModRetro), so battery charging does not confound the measurement. Record average watts over a stable title, idle spaceport and repeatable trading/warp sequence; separately record new-game and resume wall time and energy per operation. USB input power is a proxy, not a direct battery-runtime measurement. Do not infer a Chromatic power delta from original GBC silicon. Only loading intervals should differ in speed, so compare energy per new career and resume rather than extrapolating a continuous turbo penalty. Retest audio, display, input and SRAM on the physical device.
