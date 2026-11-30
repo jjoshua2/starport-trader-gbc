@@ -5,6 +5,19 @@
 static STGame game;
 int main(void){
     uint8_t i,old,neighbor=ST_SYSTEMS;
+    /* Compare every possible input byte, including defensive clamps. */
+    {
+        STSystem s={0};
+        unsigned n;
+        for(n=0;n<256u;n++){
+            unsigned x=ST_MAP_X0+n*ST_MAP_COLUMNS/ST_GALAXY_WIDTH;
+            unsigned y=ST_MAP_Y0+n*ST_MAP_ROWS/ST_GALAXY_HEIGHT;
+            s.x=s.y=(uint8_t)n;
+            if(x>=ST_MAP_X0+ST_MAP_COLUMNS)x=ST_MAP_X0+ST_MAP_COLUMNS-1u;
+            if(y>=ST_MAP_Y0+ST_MAP_ROWS)y=ST_MAP_Y0+ST_MAP_ROWS-1u;
+            assert(st_map_column(&s)==x && st_map_row(&s)==y);
+        }
+    }
     assert(st_game_new(&game,0xCAFE1234UL,2));
     for(i=0;i<ST_SYSTEMS;i++){
         const STSystem *s=&game.galaxy.systems[i];

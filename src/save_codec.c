@@ -369,8 +369,8 @@ static uint16_t crc_block(const volatile uint8_t *src,uint16_t length,uint16_t c
     while(length--)crc=crc_step(crc,*src++);
     return crc;
 }
-/* Byte-by-byte volatile copy, using pointer registers instead of array
- * indices. Same write order as C; never copies the commit marker. */
+/* Volatile copies in eight-byte groups. Preserve write order and the
+ * final commit marker protocol. Same oldcall stack ABI as the CRC loop. */
 static void copy_bytes(volatile uint8_t *dst,const volatile uint8_t *src,uint16_t length) __sdcccall(0) __naked {
     __asm
         ldhl sp,#2
@@ -387,21 +387,62 @@ static void copy_bytes(volatile uint8_t *dst,const volatile uint8_t *src,uint16_
         inc hl
         ld b,(hl)
         pop hl
+        ; First copy length modulo 8.
+        ld a,c
+        and #7
+        jr z,003$
+002$:
+        push af
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        pop af
+        dec a
+        jr nz,002$
+003$:
+        ; Divide 16-bit length by 8, then count groups in pages.
+        srl b
+        rr c
+        srl b
+        rr c
+        srl b
+        rr c
         ld a,b
         or c
         ret z
         ld a,c
         or a
-        jr z,002$
+        jr z,004$
         inc b
-002$:
+004$:
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
         ld a,(hl+)
         ld (de),a
         inc de
         dec c
-        jr nz,002$
+        jr nz,004$
         dec b
-        jr nz,002$
+        jr nz,004$
         ret
     __endasm;
 }

@@ -4,6 +4,22 @@
 #include <stdio.h>
 #include <string.h>
 
+/* Independent 32-bit stock reference: exact pre-optimization formula. */
+static int16_t stock_reference(uint8_t good,STWorldMarket w,uint8_t difficulty,uint8_t size,uint8_t roll,uint8_t plus,uint8_t minus){
+    const STGood *g=&st_goods[good];
+    const STPolitics *p=&st_politics[w.politics];
+    int32_t diff=g->tech_top_production-(int32_t)w.tech,qty;
+    if(w.tech<g->tech_production || (good==ST_GOOD_BLASTERS && !p->blasters_ok) ||
+       (good==ST_GOOD_CRYSTALS && !p->crystals_ok))return 0;
+    if(diff<0)diff=-diff;
+    qty=(9+roll-diff)*(1+size);
+    if(good==ST_GOOD_CRYSTALS || good==ST_GOOD_ROBOTS)qty=qty*(5-difficulty)/(6-difficulty)+1;
+    if(g->cheap_resource>=0 && w.resource==g->cheap_resource)qty=qty*4/3;
+    if(g->expensive_resource>=0 && w.resource==g->expensive_resource)qty=qty*3/4;
+    if(g->double_price_status>=0 && w.status==g->double_price_status)qty/=5;
+    qty+=minus-plus;
+    return qty<0?0:(int16_t)qty;
+}
 int main(void) {
     uint8_t tech,gov,good,size,status,resource;
     unsigned long cases=0;
@@ -57,6 +73,33 @@ int main(void) {
                 ++cases;
             }
     assert(cases==7840UL);
+    /* All legal stock-formula inputs with distinct resource/status effects.
+     * Include all governments, tech, sizes, difficulties, quantity rolls
+     * and every possible net drift (-9..9). Other resource/status values
+     * have identical arithmetic. */
+    {
+        uint8_t difficulty,roll,mode,event,drift;
+        unsigned long checked=0;
+        for(good=0;good<ST_GOODS;good++)
+            for(gov=0;gov<ST_POLITICS;gov++)
+                for(tech=0;tech<ST_TECH_LEVELS;tech++)
+                    for(size=0;size<5;size++)
+                        for(difficulty=0;difficulty<ST_DIFFICULTIES;difficulty++)
+                            for(roll=0;roll<5;roll++)
+                                for(mode=0;mode<3;mode++)
+                                    for(event=0;event<2;event++){
+                                        STWorldMarket m={tech,gov,event?(uint8_t)st_goods[good].double_price_status:0u,0u,size};
+                                        if(mode==1 && st_goods[good].cheap_resource>=0)m.resource=(uint8_t)st_goods[good].cheap_resource;
+                                        if(mode==2 && st_goods[good].expensive_resource>=0)m.resource=(uint8_t)st_goods[good].expensive_resource;
+                                        for(drift=0;drift<19u;drift++){
+                                            uint8_t plus=drift<9u?(uint8_t)(9u-drift):0u;
+                                            uint8_t minus=drift>9u?(uint8_t)(drift-9u):0u;
+                                            assert(st_initial_stock(good,m,difficulty,size,roll,plus,minus)==stock_reference(good,m,difficulty,size,roll,plus,minus));
+                                            checked++;
+                                        }
+                                    }
+        printf("PASS: %lu exact stock reference comparisons\n",checked);
+    }
     puts("PASS: 7840 market invariant cases and named regression checks");
     return 0;
 }
