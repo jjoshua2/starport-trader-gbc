@@ -27,6 +27,7 @@ void st_ach_begin(STAchievementState *s){
     memset(s->career,0,sizeof(s->career));
     memset(s->new_this_career,0,sizeof(s->new_this_career));
     s->net_port_margin=0;s->career_models=0u;s->pirate_victories=0u;s->pending_wormhole=0u;
+    memset(&s->assignment,0,sizeof(s->assignment));
 }
 static void profile_award(STAchievementState *s,unsigned id){
     if(!st_ach_has(s->profile,id)){set(s->profile,id);set(s->new_this_career,id);}
@@ -173,13 +174,14 @@ void st_ach_story(const STAchievementState *s,const STGame *g,STAchievementStory
 
 uint8_t st_ach_state_valid(const STAchievementState *s){
     unsigned i;
-    if(s->pending_wormhole>1u ||
+    if(!st_legacy_assignment_valid(&s->assignment) || s->pending_wormhole>1u ||
        (s->purchased_models & ~((1u<<ST_BUYABLE_SHIPS)-1u)) ||
        (s->career_models & ~s->purchased_models))return 0u;
     for(i=0u;i<ST_ACH_MASK_BYTES*8u;i++){
         unsigned bit=1u<<(i&7u);
         uint8_t p=s->profile[i>>3]&bit,c=s->career[i>>3]&bit,n=s->new_this_career[i>>3]&bit;
-        if(!(p || c || n))continue;
+        uint8_t ack=s->acknowledged[i>>3]&bit;
+        if(!(p || c || n || ack))continue;
         if(i>=ST_ACH_COUNT || !st_ach_catalog[i].active || !p)return 0u;
         if(i==ST_ACH_ALL_DIFFICULTIES || i==ST_ACH_FLEET){if(c)return 0u;}
         else if(n && !c)return 0u;
@@ -192,7 +194,9 @@ uint8_t st_ach_equal(const STAchievementState *a,const STAchievementState *b){
            !memcmp(a->new_this_career,b->new_this_career,ST_ACH_MASK_BYTES) &&
            a->net_port_margin==b->net_port_margin && a->purchased_models==b->purchased_models &&
            a->career_models==b->career_models && a->pirate_victories==b->pirate_victories &&
-           a->pending_wormhole==b->pending_wormhole;
+           a->pending_wormhole==b->pending_wormhole &&
+           !memcmp(a->acknowledged,b->acknowledged,ST_ACH_MASK_BYTES) &&
+           !memcmp(&a->assignment,&b->assignment,sizeof(a->assignment));
 }
 void st_ach_encode(volatile uint8_t *dst,const STAchievementState *s){
     unsigned i;
@@ -206,7 +210,14 @@ void st_ach_encode(volatile uint8_t *dst,const STAchievementState *s){
     dst[8]=(uint8_t)s->purchased_models;dst[9]=(uint8_t)(s->purchased_models>>8);
     dst[10]=(uint8_t)s->career_models;dst[11]=(uint8_t)(s->career_models>>8);
     dst[12]=(uint8_t)s->pirate_victories;dst[13]=(uint8_t)(s->pirate_victories>>8);
-    dst[14]=s->pending_wormhole;
+    dst[14]=s->pending_wormhole;dst+=15u;
+    for(i=0u;i<ST_ACH_MASK_BYTES;i++)dst[i]=s->acknowledged[i];
+    dst+=ST_ACH_MASK_BYTES;
+    for(i=0u;i<=ST_SCORE_MAX_NAME;i++)dst[i]=(uint8_t)s->assignment.name[i];
+    dst+=ST_SCORE_MAX_NAME+1u;
+    dst[0]=s->assignment.fact;dst[1]=s->assignment.ending;
+    dst[2]=s->assignment.origin;dst[3]=s->assignment.target;
+    dst[4]=s->assignment.phase;dst[5]=s->assignment.read;
 }
 uint8_t st_ach_decode(STAchievementState *s,const volatile uint8_t *src){
     uint64_t margin=0u;
@@ -222,7 +233,14 @@ uint8_t st_ach_decode(STAchievementState *s,const volatile uint8_t *src){
     s->purchased_models=(uint16_t)(src[8]|((uint16_t)src[9]<<8));
     s->career_models=(uint16_t)(src[10]|((uint16_t)src[11]<<8));
     s->pirate_victories=(uint16_t)(src[12]|((uint16_t)src[13]<<8));
-    s->pending_wormhole=src[14];
+    s->pending_wormhole=src[14];src+=15u;
+    for(i=0u;i<ST_ACH_MASK_BYTES;i++)s->acknowledged[i]=src[i];
+    src+=ST_ACH_MASK_BYTES;
+    for(i=0u;i<=ST_SCORE_MAX_NAME;i++)s->assignment.name[i]=(char)src[i];
+    src+=ST_SCORE_MAX_NAME+1u;
+    s->assignment.fact=src[0];s->assignment.ending=src[1];
+    s->assignment.origin=src[2];s->assignment.target=src[3];
+    s->assignment.phase=src[4];s->assignment.read=src[5];
     if(!st_ach_state_valid(s)){memset(s,0,sizeof(*s));return 0u;}
     return 1u;
 }
@@ -237,4 +255,19 @@ uint8_t st_ach_story_valid(const STAchievementStory *story){
         if(!f || i>=ST_ACH_COUNT || !st_ach_catalog[i].active || !st_ach_catalog[i].story)return 0u;
     }
     return 1u;
+}
+
+uint8_t st_legacy_assignment_valid(const STLegacyAssignment *q){
+    unsigned i;
+    if(q->phase==ST_LEGACY_NONE){
+        for(i=0u;i<=ST_SCORE_MAX_NAME;i++)if(q->name[i])return 0u;
+        return !q->fact && !q->ending && !q->origin && !q->target && !q->read;
+    }
+    return q->phase<=ST_LEGACY_DONE && q->read<=1u &&
+        (q->phase==ST_LEGACY_OFFER || q->read) &&
+        st_career_name_valid(q->name) &&
+        q->fact<ST_ACH_COUNT && st_ach_catalog[q->fact].active &&
+        st_ach_catalog[q->fact].story &&
+        (q->ending==ST_CAREER_CHARTERED || q->ending==ST_CAREER_DEFEAT) &&
+        q->origin<ST_SYSTEMS && q->target<ST_SYSTEMS && q->origin!=q->target;
 }

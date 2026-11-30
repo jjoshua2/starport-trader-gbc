@@ -14,15 +14,22 @@ enum {
 };
 typedef struct { const char *title,*requirement; uint8_t active,hidden,story; } STAchievementInfo;
 extern const STAchievementInfo st_ach_catalog[ST_ACH_COUNT];
+enum { ST_LEGACY_NONE, ST_LEGACY_OFFER, ST_LEGACY_ACCEPTED, ST_LEGACY_REPORT, ST_LEGACY_DONE };
+typedef struct {
+    char name[ST_SCORE_MAX_NAME+1u];
+    uint8_t fact,ending,origin,target,phase,read;
+} STLegacyAssignment;
 typedef struct {
     uint8_t profile[ST_ACH_MASK_BYTES],career[ST_ACH_MASK_BYTES],new_this_career[ST_ACH_MASK_BYTES];
+    uint8_t acknowledged[ST_ACH_MASK_BYTES]; /* durable once a safe-port toast is shown */
+    STLegacyAssignment assignment;
     int64_t net_port_margin;
     uint16_t purchased_models,career_models,pirate_victories;
     uint8_t pending_wormhole;
 } STAchievementState;
 /* Three masks + signed little-endian margin + three 16-bit counters + flag.
  * No native padding or compiler-dependent struct bytes in the trailer. */
-#define ST_ACH_STATE_BYTES (3u*ST_ACH_MASK_BYTES+8u+6u+1u)
+#define ST_ACH_STATE_BYTES (4u*ST_ACH_MASK_BYTES+8u+6u+1u+ST_SCORE_MAX_NAME+1u+6u)
 uint8_t st_ach_state_valid(const STAchievementState *s);
 uint8_t st_ach_equal(const STAchievementState *a,const STAchievementState *b);
 void st_ach_encode(volatile uint8_t *dst,const STAchievementState *s);
@@ -44,6 +51,7 @@ void st_ach_encounter(STAchievementState *state,const STGame *before,const STGam
 void st_ach_observe(STAchievementState *state,const STGame *g);
 void st_ach_story(const STAchievementState *state,const STGame *g,STAchievementStory *out);
 uint8_t st_ach_story_valid(const STAchievementStory *story);
+uint8_t st_legacy_assignment_valid(const STLegacyAssignment *q);
 const char *st_ach_title(const uint8_t *profile,unsigned id);
 const char *st_ach_requirement(const uint8_t *profile,unsigned id);
 #endif

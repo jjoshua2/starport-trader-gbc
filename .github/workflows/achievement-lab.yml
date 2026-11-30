@@ -5,6 +5,7 @@ on:
       - 'tests/achievement*'
       - 'tests/test_achievement_lab.c'
       - 'tests/test_achievement_save.c'
+      - 'tests/test_achievement_experience.c'
       - 'src/save_codec.c'
       - 'src/save_codec.h'
       - 'tests/test_playthrough.c'
@@ -25,11 +26,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build tests and isolated observer
-        run: make -j4 CC=${{ matrix.compiler }} build/test_achievement_lab build/test_achievement_save build/test_playthrough build/test_playthrough-achievements build/test_playthrough-achievements-persist
+        run: make -j4 CC=${{ matrix.compiler }} build/test_achievement_lab build/test_achievement_save build/test_achievement_experience build/achievement-browser build/test_playthrough build/test_playthrough-achievements build/test_playthrough-achievements-persist
       - name: Verify achievement conditions
         run: |
           build/test_achievement_lab
           build/test_achievement_save
+          build/test_achievement_experience
       - name: Compare actual classic careers with and without observer
         shell: bash
         run: |
