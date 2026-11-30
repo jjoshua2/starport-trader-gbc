@@ -42,6 +42,10 @@ python3 scripts/emulator_latency_test.py build/starport-fast.gbc build/starport-
 
 On a Chromatic, compare the same cartridge/firmware, brightness, volume, and starting state. Use a USB power meter with batteries removed and direct USB-C power (supported by ModRetro), so battery charging does not confound the measurement. Record average watts over a stable title, idle spaceport and repeatable trading/warp sequence; separately record new-game and resume wall time and energy per operation. USB input power is a proxy, not a direct battery-runtime measurement. Do not infer a Chromatic power delta from original GBC silicon. Only loading intervals should differ in speed, so compare energy per new career and resume rather than extrapolating a continuous turbo penalty. Retest audio, display, input and SRAM on the physical device.
 
+### Controller repeat and quantity shortcut (pending physical verification)
+- [ ] Check tap vs held D-pad in the market, map, catalogs and name editor; release and reverse without overshoot. Verify market tabs toggle once per hold.
+- [ ] Hold A/B/START/SELECT across screens; actions must remain single-shot. Verify SELECT max/one in quantity dialogs, B cancellation and confirmed quantities within available stock, credits and cargo space.
+
 ### Session selection memory (pending physical verification)
 - [ ] Reopen the market after switching tabs, travel, and encounter cargo dialogs; verify the last market commodity remains selected. Switch careers and verify the default Water/Buy selection.
 - [ ] Reopen the Navigator after selecting a destination; verify the route and confirmation agree. Travel to a new port or change ships/fuel and verify only valid normal routes can be confirmed.

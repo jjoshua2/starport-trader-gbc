@@ -32,12 +32,14 @@
 #include "encounter_ui.h"
 #include "news_ui.h"
 #include "mercenary_ui.h"
+#include "ui_input.h"
 
 enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP, PAGE_ENCOUNTER, PAGE_ENDING, PAGE_BANK, PAGE_CAREER, PAGE_RETIRE, PAGE_RANKINGS, PAGE_RESTART, PAGE_COVERAGE };
 enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QUEST_LOG, PAGE_NEWS, PAGE_ROSTER, PAGE_AVERAGE, PAGE_FLIGHT_OPTIONS, PAGE_NAME, PAGE_STATS, PAGE_SLOT_SELECT };
 static STGame game;
 static STHighScores scores;
-static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1,last_keys=0;
+static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1;
+static STUIInput ui_input;
 static uint8_t jump_mode,average_difference;
 static uint8_t dumping; /* 0 ordinary trade, 1 port dump, 2 wreck jettison */
 static uint32_t ticks=1UL;
@@ -326,6 +328,7 @@ static void draw(void){
         gotoxy(0,11);printf("Total: ");print_credits((uint32_t)quantity*price);
         gotoxy(0,14);printf("UP/DN +/-1");
         gotoxy(0,15);printf("LEFT/RIGHT +/-5");
+        gotoxy(0,16);printf("SEL: Max / 1");
         gotoxy(0,17);printf("A: OK  B: Cancel");
     }else if(page==PAGE_MAP){
         st_draw_galaxy_map_mode(&game,target,jump_mode);
@@ -789,6 +792,7 @@ static void press(uint8_t key){
         }
     }else if(page==PAGE_TRADE){
         limit=max_trade_quantity();
+        quantity=st_ui_quantity(quantity,limit,0);
         if(key & (J_B|J_A)){
            if((key & J_A) && !(key & J_B) && limit && quantity>0){
               if(dumping==1u)st_game_dump(&game,good,quantity);
@@ -799,11 +803,13 @@ static void press(uint8_t key){
               st_sram_save(&game);saved_game_status=ST_SAVE_ACTIVE;
            }
            page=dumping>=2u?PAGE_ENCOUNTER:PAGE_MARKET;dumping=0u;
+        }else if(key & J_SELECT)quantity=st_ui_quantity_toggle_max(quantity,limit);
+        else{
+            if(key & J_UP)quantity=st_ui_quantity(quantity,limit,1);
+            if(key & J_DOWN)quantity=st_ui_quantity(quantity,limit,-1);
+            if(key & J_RIGHT)quantity=st_ui_quantity(quantity,limit,5);
+            if(key & J_LEFT)quantity=st_ui_quantity(quantity,limit,-5);
         }
-        if(key & J_UP && quantity<limit)quantity++;
-        if(key & J_DOWN && quantity>1)quantity--;
-        if(key & J_RIGHT)quantity=(uint8_t)(quantity+5u>limit?limit:quantity+5u);
-        if(key & J_LEFT)quantity=quantity>5u?(uint8_t)(quantity-5u):1;
     }else if(page==PAGE_MAP){
         if(key & J_B){page=PAGE_HUB;jump_mode=0u;}
         else if((key & J_SELECT) && game.experiment_status==ST_EX_READY){
@@ -917,6 +923,19 @@ static void press(uint8_t key){
     }
     draw();
 }
+/* Explicit allowlist: no repeated tab toggles, combat shortcuts, or
+ * confirmation-screen actions. Modal roster dismissal disables navigation. */
+static uint8_t repeat_mask(void){
+    if(arrival_frames)return 0u;
+    if(page==PAGE_TRADE || page==PAGE_NAME || page==PAGE_GEAR_LIST || page==PAGE_GEAR_SELL)
+        return J_UP|J_DOWN|J_LEFT|J_RIGHT;
+    if(page==PAGE_HUB || page==PAGE_MARKET || page==PAGE_MAP ||
+       page==PAGE_SHIP || page==PAGE_SHIP_LIST || page==PAGE_SLOT_SELECT ||
+       page==PAGE_CREW || page==PAGE_FLIGHT_OPTIONS ||
+       (page==PAGE_ROSTER && !roster_confirm) || (page==PAGE_NEWS && game.news_paid))
+        return J_UP|J_DOWN;
+    return 0u;
+}
 void st_main_loop(void) ST_MAIN_BANKED {
     DISPLAY_ON;
     st_audio_init();
@@ -929,15 +948,19 @@ void st_main_loop(void) ST_MAIN_BANKED {
         wait_vbl_done();
         st_audio_tick();
         ++ticks;
-        keys=joypad();hit=(uint8_t)(keys & (uint8_t)~last_keys);
-        last_keys=keys;
+        keys=joypad();
+        hit=st_ui_input(&ui_input,keys,repeat_mask());
         if(arrival_frames){
             --arrival_frames;
             if(!arrival_frames || (hit & (J_A|J_B))){
                 arrival_frames=0;
                 draw();
             }
-        }else if(hit)press(hit);
+        }else if(hit){
+            uint8_t previous_page=page;
+            press(hit);
+            if(page!=previous_page || arrival_frames)st_ui_disarm(&ui_input);
+        }
         st_cinematic_tick();
     }
 }
