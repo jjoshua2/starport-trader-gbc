@@ -94,6 +94,24 @@ def open_roster(emulator):
     assert "PERSONNEL ROSTER" in screen_lines(emulator), screen_lines(emulator)
 
 
+def verify_personnel_panel(p, skills):
+    """Actual background tiles, numeric meter values, and native pixels."""
+    for i, value in enumerate(skills):
+        start = 0x9800 + 32 * (10+i) + 10
+        expected = bytes(25+min(2,max(0,value-2*j)) for j in range(5))
+        assert bytes(p.memory[start:start+5]) == expected
+        assert bytes(p.memory[1,start:start+5]) == bytes([0x0e])*5
+    for y in range(10,15):
+        start=0x9800+32*y+15
+        assert bytes(p.memory[1,start:start+5]) == bytes([0x0f])*5
+    assert len(set(p.screen.image.crop((120,80,160,120)).getdata())) >= 4
+    assert p.memory[0xff4f]&1 == 0
+
+
+def portrait_pixels(p):
+    return p.screen.image.crop((120,80,160,120)).tobytes()
+
+
 def verify_named_crew(build_rom, planner, out):
     with TemporaryDirectory(prefix="starport-named-crew-") as temp:
         rom = Path(temp) / "named-crew.gbc"
@@ -107,11 +125,20 @@ def verify_named_crew(build_rom, planner, out):
         open_roster(emulator)
         rows = screen_lines(emulator)
         assert ">Hire: Alyssa" in rows and "Berths: 0/1" in rows, rows
-        skills = [int(v) for row in rows[11:13] for v in re.findall(r"\d+", row)]
+        skills = [int(row[:10].split()[-1]) for row in rows[10:14]]
         assert len(skills) == 4 and all(1 <= s <= 10 for s in skills), rows
         wage = 3 * sum(skills)
-        assert f"Daily pay: {wage} cr" in rows, rows
+        assert rows[14][:15].strip() == f"Pay: {wage} cr", rows
+        verify_personnel_panel(emulator, skills)
         emulator.screen.image.save(out / "mercenary-hire.png")
+        portrait=portrait_pixels(emulator)
+        before=bytes(emulator.memory[0,0xa000:0xc000])
+        press(emulator,"down")
+        assert portrait_pixels(emulator)!=portrait, "Empty berth reused recruit portrait"
+        emulator.screen.image.save(out / "mercenary-empty-berth.png")
+        press(emulator,"up")
+        assert portrait_pixels(emulator)==portrait, "Returning to recruit changed portrait"
+        assert bytes(emulator.memory[0,0xa000:0xc000])==before, "Roster browsing wrote SRAM"
         press(emulator, "a", settle=1200)
         rows = screen_lines(emulator)
         assert "Crew: Alyssa" in rows and "Berths: 1/1" in rows, rows
@@ -128,6 +155,8 @@ def verify_named_crew(build_rom, planner, out):
         press(emulator, "down")
         press(emulator, "a")
         assert "Confirm dismissal?" in screen_lines(emulator)
+        assert portrait_pixels(emulator)==portrait, "Aboard portrait differs from hiring portrait"
+        emulator.screen.image.save(out / "mercenary-dismiss.png")
         press(emulator, "b")
         assert ">Crew: Alyssa" in screen_lines(emulator)
         press(emulator, "a")
