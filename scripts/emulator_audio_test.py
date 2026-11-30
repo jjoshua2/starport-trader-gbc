@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from pyboy import PyBoy
 
 from emulator_defeat_test import open_hub_option, press, screen_lines
+from emulator_interrupted_save import cartridge
 
 
 NR51 = 0xFF25
@@ -130,12 +131,80 @@ def check_music_off(rom):
         emu.stop(save=False)
 
 
+def check_persistence(rom):
+    bank=8192
+    settings=bank-2
+    selector=bank-1
+    ram=rom.with_suffix(".gbc.ram")
+    # Save one real career before testing presentation settings. No UI
+    # preference or selector write may alter any career record.
+    emu=start(rom)
+    emu.tick(420)
+    press(emu,"start",settle=6000)
+    press(emu,"b",settle=1200)
+    before=cartridge(emu)
+    press(emu,"b")
+    assert not (emu.memory[NR52]&MASTER_ENABLE)
+    press(emu,"right")
+    press(emu,"select")
+    press(emu,"a")
+    assert "SEL: MUSIC OFF" in screen_lines(emu)
+    assert "Reduced motion: ON" in screen_lines(emu)
+    press(emu,"b")
+    press(emu,"up")
+    press(emu,"down")
+    press(emu,"a",settle=1200)
+    assert any("UP:SLOTS 2" in x for x in screen_lines(emu))
+    after=cartridge(emu)
+    assert after[:settings]==before[:settings] and after[bank:]==before[bank:]
+    assert after[settings]==0x9c and after[selector]==0xa9, after[settings:bank]
+    emu.stop(save=False)
+    ram.write_bytes(after)
+    emu=start(rom)
+    emu.tick(420)
+    assert "B: SOUND OFF" in screen_lines(emu)
+    assert not (emu.memory[NR52]&MASTER_ENABLE)
+    assert any("UP:SLOTS 2" in x for x in screen_lines(emu))
+    press(emu,"right")
+    assert "SEL: MUSIC OFF" in screen_lines(emu)
+    assert "Reduced motion: ON" in screen_lines(emu)
+    assert cartridge(emu)==after, "Passive boot/browsing wrote SRAM"
+    press(emu,"b")
+    press(emu,"b")
+    assert emu.memory[NR52]&MASTER_ENABLE
+    press(emu,"right")
+    assert "SEL: MUSIC OFF" in screen_lines(emu), "Unmute changed music"
+    emu.stop(save=False)
+    # Any one flipped bit in either codeword must be rejected. The other
+    # field remains independent and neither fault may repair/write on boot.
+    for offset in (settings,selector):
+        for bit in range(8):
+            raw=bytearray(after)
+            raw[offset]^=1<<bit
+            ram.write_bytes(raw)
+            emu=start(rom)
+            emu.tick(420)
+            rows=screen_lines(emu)
+            assert any(f"UP:SLOTS {1 if offset==selector else 2}" in x for x in rows), rows
+            assert ("B: SOUND ON" in rows)==(offset==settings),rows
+            press(emu,"right")
+            rows=screen_lines(emu)
+            assert ("SEL: MUSIC ON" in rows)==(offset==settings),rows
+            assert ("Reduced motion: ON" in rows)==(offset==selector),rows
+            assert cartridge(emu)==bytes(raw), "Invalid metadata changed SRAM on boot"
+            emu.stop(save=False)
+    print("PASS: cartridge audio/motion, independent selector, 16 single-bit faults and cold boot without record writes")
+
+
 def main(build_rom):
     with TemporaryDirectory(prefix="starport-audio-") as temp:
         rom = Path(temp) / "soundtrack.gbc"
         shutil.copyfile(build_rom, rom)
         check_dock_and_encounter(rom)
         check_music_off(rom)
+        persistent=Path(temp)/"persistent.gbc"
+        shutil.copyfile(build_rom,persistent)
+        check_persistence(persistent)
     print("PASS: title and menu cues, looping dock and encounter music, music toggle and mute")
 
 

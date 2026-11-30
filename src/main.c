@@ -66,9 +66,7 @@ static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
 /* Only active in the current contact, never serialized. */
-static uint8_t enc_auto,enc_delay,enc_started;
-#define ENC_AUTO_PERIOD 30u /* about 0.50s per round, including save/redraw */
-#define ENC_AUTO_VISIBLE_MIN 12u /* at least 0.20s with the result visible */
+static uint8_t enc_auto,enc_last_action,help_return;
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static STBankAmount bank_edit;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
@@ -227,7 +225,7 @@ static void draw(void){
         gotoxy(1,12);printf("START: NEW GAME");
         if(saved_game_status){
             gotoxy(1,13);printf("%s",resume_failed?"SAVE UNREADABLE":saved_game_status==ST_SAVE_RESULT ? "A: LAST RESULT" : "A: CONTINUE");
-        }
+        }else{gotoxy(1,13);printf("NEW? RIGHT: GUIDE");}
         gotoxy(1,14);printf("SELECT: COMMANDER");
         gotoxy(1,15);printf("DOWN: RANKINGS");
         gotoxy(1,16);printf("B: SOUND %s",st_audio_enabled() ? "ON" : "OFF");
@@ -257,18 +255,21 @@ static void draw(void){
     if(page==PAGE_NEWS){st_draw_news(&game,news_index,news_feedback);return;}
     if(page==PAGE_ROSTER){st_draw_mercenary_roster(&game,roster_selected,roster_confirm,roster_feedback);return;}
     if(page==PAGE_ENCOUNTER){
-        st_draw_encounter(&game,enc_feedback,&enc_choice,&enc_good,&drawn_encounter_round,enc_confirm);
+        st_draw_encounter(&game,enc_feedback,&enc_choice,&enc_good,&drawn_encounter_round,enc_confirm,enc_last_action);
         if(enc_auto){
             fill_bkg_rect(0,12,20,1,0u);
             gotoxy(0,12);printf(enc_auto==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
+            /* Keep the auto screen stable; update only its three numeric
+             * rows for another continuing round. No cartridge write. */
+            fill_bkg_rect(0,10,20,2,0u);
+            gotoxy(0,11);printf("Hostile contact");
+            fill_bkg_rect(0,13,20,4,0u);
+            gotoxy(0,15);printf("HOLD RIGHT: FAST");
+            gotoxy(0,16);printf("RELEASE: SET SPEED");
+            /* The stop prompt appears last, marking the completed screen. */
             fill_bkg_rect(0,17,20,1,0u);
-            gotoxy(0,17);printf("ANY BUTTON: STOP");
-            /* sys_time advances in GBDK\'s VBlank ISR even while saving.
-             * Use the low byte (atomic on SM83). Wraparound only extends
-             * a pathological >4-second round, never skips the visible wait. */
-            {uint8_t elapsed=(uint8_t)((uint8_t)sys_time-enc_started);
-             enc_delay=elapsed<ENC_AUTO_PERIOD-ENC_AUTO_VISIBLE_MIN ?
-                 (uint8_t)(ENC_AUTO_PERIOD-elapsed):ENC_AUTO_VISIBLE_MIN;}
+            gotoxy(0,17);printf("OTHER KEYS: STOP");
+            st_auto_begin(&game);
         }
         return;
     }
@@ -484,7 +485,7 @@ static void start_new(void){
         (void)st_career_copy_name(game.commander_name,setup_name);
         good=0;menu_item=0;tab_sell=0;ship_menu=0;ship_feedback=255;
         gear_category=gear_item=sell_category=gear_slot=0u;
-        enc_auto=0u;enc_delay=0u;
+        enc_auto=0u;
         enc_confirm=0u;enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         jump_mode=0u;target=game.current;
         page=PAGE_HUB;
@@ -508,12 +509,12 @@ static void move_cursor(uint8_t old_row,uint8_t new_row){
     gotoxy(0,old_row);putchar(' ');
     gotoxy(0,new_row);putchar('>');
 }
-/* Persist committed consequences before displaying them. Capture actual
- * elapsed VBlanks (including synchronous save and draw), not loop ticks. */
-static void resolve_encounter_action(uint8_t act){
-    enc_started=(uint8_t)sys_time;
-        enc_feedback=st_game_encounter_action(&game,act);
-        if(enc_feedback!=ST_ENC_OUTCOME_INVALID)enc_choice=0u;
+/* Ordinary encounter progress stays in the live WRAM game. Checkpoint
+ * the voyage when it finishes (including arrest/rescue), or at a durable
+ * career ending. Automatic turns are privately prepared in WRAM and
+ * accepted only at their reveal boundary. */
+static void accept_encounter_action(uint8_t act){
+    if(enc_feedback!=ST_ENC_OUTCOME_INVALID){enc_choice=0u;enc_last_action=act;}
     if(enc_feedback!=ST_ENC_OUTCOME_INVALID){
         if(act==ST_ENC_ACTION_ATTACK || act==ST_ENC_ACTION_FLEE)st_audio_play(ST_AUDIO_COMBAT);
         if(game.game_over){
@@ -521,20 +522,25 @@ static void resolve_encounter_action(uint8_t act){
             save_result();
             page=PAGE_ENDING;
         }else{
-            save_active();
+            if(!game.encounter.active)save_active();
             page=game.encounter.active ? PAGE_ENCOUNTER : PAGE_HUB;
         }
     }else st_audio_play(ST_AUDIO_CANCEL);
     enc_auto=0u;
     if(enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING && page==PAGE_ENCOUNTER &&
        st_game_encounter_can_repeat(&game,act)){
-        enc_auto=act; /* draw() schedules the remaining time after displaying this round */
+        enc_auto=act;
     }
+}
+static void resolve_encounter_action(uint8_t act){
+    enc_feedback=st_game_encounter_action(&game,act);
+    accept_encounter_action(act);
 }
 static void press(uint8_t key){
     uint8_t limit;
     if(page==PAGE_TITLE && (key & J_B)){
         st_audio_toggle();
+        st_save_cartridge_options();
         draw();return;
     }
     if(key & J_B)st_audio_play(ST_AUDIO_CANCEL);
@@ -570,7 +576,7 @@ static void press(uint8_t key){
             old=flight_option;
             flight_option=key==J_UP?(flight_option?flight_option-1u:ST_PREF_COUNT):
                 (uint8_t)((flight_option+1u)%(ST_PREF_COUNT+1u));
-            st_move_flight_option(old,flight_option);
+            st_move_flight_option(&game,old,flight_option);
             return;
         }
         if(page==PAGE_SLOT_SELECT){
@@ -585,7 +591,7 @@ static void press(uint8_t key){
         else if(key & J_SELECT){page=PAGE_SETUP;draw();}
         else if(key & J_UP){slot_cursor=st_sram_selected_slot();page=PAGE_SLOT_SELECT;draw();}
         else if(key & J_DOWN){page=PAGE_RANKINGS;draw();}
-        else if(key & J_RIGHT){page=PAGE_FLIGHT_HELP;draw();}
+        else if(key & J_RIGHT){help_return=PAGE_TITLE;st_flight_help_begin(0u);page=PAGE_FLIGHT_HELP;draw();}
         else if((key & J_A) && saved_game_status && !resume_failed){
             uint8_t restored;
             loading_speed(1u);
@@ -634,10 +640,8 @@ static void press(uint8_t key){
         draw();return;
     }
     if(page==PAGE_FLIGHT_HELP){
-        if(key & J_B){page=PAGE_TITLE;draw();}
-        else if(key & J_A){st_cinematic_toggle_motion();draw();}
-        else if(key & J_SELECT){st_audio_set_music(!st_audio_music_enabled());draw();}
-        return;
+        if(st_flight_help_key(key))page=help_return;
+        draw();return;
     }
     if(page==PAGE_RESTART){
         if(key & J_B){page=restart_origin;draw();}
@@ -776,7 +780,9 @@ static void press(uint8_t key){
             campaign_feedback=255u;page=PAGE_SPECIAL;
         }
     }else if(page==PAGE_FLIGHT_OPTIONS){
-        if(key & J_B)page=PAGE_PORT_REPORT;
+        if(key & J_SELECT){
+            help_return=PAGE_FLIGHT_OPTIONS;st_flight_help_begin(1u);page=PAGE_FLIGHT_HELP;
+        }else if(key & J_B)page=PAGE_PORT_REPORT;
         else if(key & J_UP)flight_option=flight_option?flight_option-1u:ST_PREF_COUNT;
         else if(key & J_DOWN)flight_option=(uint8_t)((flight_option+1u)%(ST_PREF_COUNT+1u));
         else if(flight_option==ST_PREF_COUNT){
@@ -786,6 +792,9 @@ static void press(uint8_t key){
             else if(key & J_A)game.leave_empty=0u;
             if(game.leave_empty!=previous){mark_dirty();st_update_flight_option(&game,flight_option);}
             return;
+        }else if(flight_option==ST_PREF_COUNT-1u && (key & (J_LEFT|J_RIGHT))){
+            st_game_cycle_auto_speed(&game,(key & J_RIGHT)!=0u);
+            mark_dirty();st_update_flight_option(&game,flight_option);return;
         }else if(key & J_A){
             game.preferences^=(uint16_t)(1u<<flight_option);mark_dirty();
             st_update_flight_option(&game,flight_option);return;
@@ -890,7 +899,7 @@ static void press(uint8_t key){
                    (void)st_career_finish(&game,&scores,ST_CAREER_DEFEAT);
                    save_result();page=PAGE_ENDING;
                }else{
-                   if(enc_feedback!=ST_ENC_OUTCOME_INVALID)save_active();
+                   if(enc_feedback!=ST_ENC_OUTCOME_INVALID && !game.encounter.active)save_active();
                    page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
                }
                draw();return;
@@ -900,7 +909,7 @@ static void press(uint8_t key){
               if(dumping>=2u){
                   enc_feedback=dumping==2u?st_game_encounter_jettison(&game,enc_good,quantity):
                       st_game_encounter_plunder(&game,enc_good,quantity);
-                  if(enc_feedback!=ST_ENC_OUTCOME_INVALID)save_active();
+                  if(enc_feedback!=ST_ENC_OUTCOME_INVALID && !game.encounter.active)save_active();
               }else{
                   if(dumping==1u)rc=st_game_dump(&game,good,quantity);
                   else if(tab_sell)rc=st_game_sell(&game,good,quantity);
@@ -1073,6 +1082,7 @@ void st_main_loop(void) ST_MAIN_BANKED {
     DISPLAY_ON;
     st_audio_init();
     st_sram_restore_selected_slot();
+    st_restore_cartridge_options();
     saved_game_status=st_sram_save_status();
     st_sram_load_scores(&scores);
     draw();
@@ -1091,13 +1101,17 @@ void st_main_loop(void) ST_MAIN_BANKED {
                 draw();
             }
         }else if(page==PAGE_ENCOUNTER && enc_auto){
-            /* The interrupt wins over a scheduled action and is consumed.
-             * No action repeats until the player explicitly chooses one. */
-            if(hit){
-                enc_auto=0u;st_ui_disarm(&ui_input);draw();
-            }else if(!keys && enc_delay && !--enc_delay){
-                resolve_encounter_action(enc_auto);
-                draw();
+            uint8_t decision=st_auto_poll(&game,enc_auto,keys,hit,&enc_feedback);
+            if(decision==ST_AUTO_STOP){
+                enc_auto=0u;draw();
+                ui_input.last_keys=joypad();st_ui_disarm(&ui_input);
+            }else if(decision==ST_AUTO_REVEAL){
+                accept_encounter_action(enc_auto);
+                if(enc_auto){
+                    drawn_encounter_round=game.encounter.session.rounds;
+                    st_cinematic_round(enc_last_action);
+                    st_auto_begin(&game);
+                }else draw();
                 st_ui_disarm(&ui_input);
             }
         }else if(hit){
@@ -1105,7 +1119,8 @@ void st_main_loop(void) ST_MAIN_BANKED {
             press(hit);
             if(page!=previous_page || arrival_frames)st_ui_disarm(&ui_input);
         }
-        idle_autosave(keys);
+        /* The live buffer is private while automation is pending. */
+        if(!enc_auto)idle_autosave(keys);
         st_cinematic_tick();
     }
 }
