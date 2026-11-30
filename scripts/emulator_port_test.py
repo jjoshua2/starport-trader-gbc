@@ -66,6 +66,13 @@ def check_port_report(emulator):
     assert screen_lines(emulator)[14].startswith(">Auto combat"), screen_lines(emulator)
     assert screen_lines(emulator)[14].endswith("OFF")
     assert screen_lines(emulator)[16] == "Speed: Medium"
+    options=screen_lines(emulator)
+    assert "A TOG L/R SEL HELP" in options
+    press(emulator,"select")
+    lesson=screen_lines(emulator)
+    assert "4. AUTO COMBAT" in lesson and "Hold RIGHT: Fast" in lesson and "Release: set speed" in lesson and "B / other key: stop" in lesson,lesson
+    press(emulator,"b")
+    assert screen_lines(emulator)==options,"Help did not return to the selected preference"
     press(emulator,"right",settle=1200)
     assert screen_lines(emulator)[16]=="Speed: Fast"
     press(emulator,"right",settle=1200)
@@ -131,6 +138,21 @@ def main(build_rom):
             press(emulator, "right")
             rows = screen_lines(emulator)
             assert "FLIGHT CONTROLS" in rows and "Reduced motion: OFF" in rows, rows
+            assert "RIGHT: FLIGHT GUIDE" in rows
+            # Each lesson is accessible without starting a career. A
+            # advances, Left revisits, B exits without changing settings.
+            press(emulator,"right")
+            for n,heading in enumerate(("1. FIRST VOYAGE","2. TRADE & EQUIP","3. COMBAT BASICS","4. AUTO COMBAT","5. SAVE & EXPLORE"),1):
+                lesson=screen_lines(emulator)
+                assert f"FLIGHT ACADEMY {n}/5" in lesson and heading in lesson,lesson
+                emulator.screen.image.save(f"build/smoke/guide-{n}.png")
+                if n<5:press(emulator,"a")
+            press(emulator,"left")
+            assert "4. AUTO COMBAT" in screen_lines(emulator)
+            press(emulator,"a")
+            press(emulator,"a")
+            assert "START: NEW GAME" in screen_lines(emulator)
+            press(emulator,"right")
             press(emulator, "a")
             assert "Reduced motion: ON" in screen_lines(emulator)
             emulator.screen.image.save("build/smoke/flight-controls.png")

@@ -66,7 +66,7 @@ static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
 /* Only active in the current contact, never serialized. */
-static uint8_t enc_auto;
+static uint8_t enc_auto,help_return;
 static uint8_t bank_feedback=0u,warp_error=ST_TRADE_OK;
 static STBankAmount bank_edit;
 static uint8_t coverage_feedback=ST_TRADE_NONE;
@@ -225,7 +225,7 @@ static void draw(void){
         gotoxy(1,12);printf("START: NEW GAME");
         if(saved_game_status){
             gotoxy(1,13);printf("%s",resume_failed?"SAVE UNREADABLE":saved_game_status==ST_SAVE_RESULT ? "A: LAST RESULT" : "A: CONTINUE");
-        }
+        }else{gotoxy(1,13);printf("NEW? RIGHT: GUIDE");}
         gotoxy(1,14);printf("SELECT: COMMANDER");
         gotoxy(1,15);printf("DOWN: RANKINGS");
         gotoxy(1,16);printf("B: SOUND %s",st_audio_enabled() ? "ON" : "OFF");
@@ -265,6 +265,7 @@ static void draw(void){
             gotoxy(0,11);printf("Hostile contact");
             fill_bkg_rect(0,13,20,4,0u);
             gotoxy(0,15);printf("HOLD RIGHT: FAST");
+            gotoxy(0,16);printf("RELEASE: SET SPEED");
             /* The stop prompt appears last, marking the completed screen. */
             fill_bkg_rect(0,17,20,1,0u);
             gotoxy(0,17);printf("OTHER KEYS: STOP");
@@ -590,7 +591,7 @@ static void press(uint8_t key){
         else if(key & J_SELECT){page=PAGE_SETUP;draw();}
         else if(key & J_UP){slot_cursor=st_sram_selected_slot();page=PAGE_SLOT_SELECT;draw();}
         else if(key & J_DOWN){page=PAGE_RANKINGS;draw();}
-        else if(key & J_RIGHT){page=PAGE_FLIGHT_HELP;draw();}
+        else if(key & J_RIGHT){help_return=PAGE_TITLE;st_flight_help_begin(0u);page=PAGE_FLIGHT_HELP;draw();}
         else if((key & J_A) && saved_game_status && !resume_failed){
             uint8_t restored;
             loading_speed(1u);
@@ -639,10 +640,8 @@ static void press(uint8_t key){
         draw();return;
     }
     if(page==PAGE_FLIGHT_HELP){
-        if(key & J_B){page=PAGE_TITLE;draw();}
-        else if(key & J_A){st_cinematic_toggle_motion();st_save_cartridge_options();draw();}
-        else if(key & J_SELECT){st_audio_set_music(!st_audio_music_enabled());st_save_cartridge_options();draw();}
-        return;
+        if(st_flight_help_key(key))page=help_return;
+        draw();return;
     }
     if(page==PAGE_RESTART){
         if(key & J_B){page=restart_origin;draw();}
@@ -781,7 +780,9 @@ static void press(uint8_t key){
             campaign_feedback=255u;page=PAGE_SPECIAL;
         }
     }else if(page==PAGE_FLIGHT_OPTIONS){
-        if(key & J_B)page=PAGE_PORT_REPORT;
+        if(key & J_SELECT){
+            help_return=PAGE_FLIGHT_OPTIONS;st_flight_help_begin(1u);page=PAGE_FLIGHT_HELP;
+        }else if(key & J_B)page=PAGE_PORT_REPORT;
         else if(key & J_UP)flight_option=flight_option?flight_option-1u:ST_PREF_COUNT;
         else if(key & J_DOWN)flight_option=(uint8_t)((flight_option+1u)%(ST_PREF_COUNT+1u));
         else if(flight_option==ST_PREF_COUNT){
