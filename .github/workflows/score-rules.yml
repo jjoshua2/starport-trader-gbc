@@ -26,16 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install GBDK-2020 v4.6.0
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/gbdk"
-          curl -fsSL --retry 3 https://github.com/gbdk-2020/gbdk-2020/releases/download/4.6.0/gbdk-linux64.tar.gz -o "$RUNNER_TEMP/gbdk.tgz"
-          tar -xzf "$RUNNER_TEMP/gbdk.tgz" -C "$RUNNER_TEMP/gbdk"
-          LCC_PATH="$(find "$RUNNER_TEMP/gbdk" -type f -name lcc -print -quit)"
-          test -x "$LCC_PATH"
-          echo "LCC_PATH=$LCC_PATH" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/setup-gbdk
       - name: Compile original score module for Game Boy Color
         run: |
           mkdir -p build
