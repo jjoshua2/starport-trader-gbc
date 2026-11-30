@@ -99,7 +99,7 @@ void st_draw_career(const STGame *game,uint8_t retire) __banked {
         gotoxy(0,5);printf("Day %u  %s",(unsigned)game->days,level_names[game->difficulty]);
         gotoxy(0,7);printf("Credits: ");print_credits(game->credits);
         gotoxy(0,8);printf("Debt: ");print_credits(game->debt);
-        gotoxy(0,9);printf("Net worth: ");print_balance(st_career_worth(game));
+        gotoxy(0,9);printf("Worth: ");print_balance(st_career_worth(game));
         gotoxy(0,10);printf("Police: ");print_balance(game->police_score);
         gotoxy(0,11);printf("Reputation: %u",(unsigned)game->reputation);
         if(retire){gotoxy(0,13);printf("End this career?");}
