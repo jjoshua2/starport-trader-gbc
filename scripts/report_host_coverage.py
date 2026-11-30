@@ -35,9 +35,8 @@ def collect(objdir, out):
     out.mkdir(parents=True, exist_ok=True)
     result = {}
     for note in notes:
-        # Avoid silently using stale or missing runtime data.
-        if not note.with_suffix(".gcda").is_file():
-            raise SystemExit(f"Missing execution counters for {note}")
+        # A table-only C unit legitimately emits .gcno but no .gcda;
+        # reject missing counters for every unit with executable code.
         archive = ROOT / f"{note.stem}.gcov.json.gz"
         archive.unlink(missing_ok=True)
         subprocess.run(["gcov", "-j", "-b", "-c", str(note)], check=True,
@@ -47,6 +46,11 @@ def collect(objdir, out):
         with gzip.open(archive, "rt", encoding="utf-8") as stream:
             doc = json.load(stream)
         archive.replace(out / archive.name)
+        if not doc["files"]:
+            print(f"NO EXECUTABLE CODE: src/{note.stem}.c")
+            continue
+        if not note.with_suffix(".gcda").is_file():
+            raise SystemExit(f"Missing execution counters for {note}")
         expected = f"src/{note.stem}.c"
         found = False
         for source in doc["files"]:
