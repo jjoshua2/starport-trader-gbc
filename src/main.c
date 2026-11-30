@@ -779,7 +779,7 @@ static void press(uint8_t key){
         if(key & J_B)page=PAGE_PORT_REPORT;
         else if(!game.news_paid && (key & J_A)){
             news_feedback=st_news_buy(&game);
-            if(news_feedback==ST_TRADE_OK){save_active();}
+            if(news_feedback==ST_TRADE_OK)mark_dirty();
         }else if(game.news_paid){
             STNewsStory story;
             if((key & J_UP) && news_index)--news_index;
