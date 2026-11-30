@@ -292,7 +292,10 @@ uint8_t st_campaign_open_quests(const STGame *g) ST_GAME_BANKED {
         ((g->campaign_extra.invasion>=1u && g->campaign_extra.invasion<7u) ||
          g->campaign_extra.invasion==ST_INVASION_REWARD)+(g->wild.status==1u)+
         (st_reactor_active(g) || g->cargo_quests.reactor==ST_REACTOR_REWARD)+
-        (st_tribbles(g)!=0u)+st_boss_open_quests(g)+st_experiment_open(g));
+        (st_tribbles(g)!=0u)+st_boss_open_quests(g)+
+        /* Palm QuestEvent.c: the last legal experiment day is displayed,
+         * but no longer counted against the offer limit. */
+        (g->experiment_status>=1u && g->experiment_status<ST_EX_FAILED-1u));
 }
 uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED {
     uint8_t i;

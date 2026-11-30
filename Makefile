@@ -71,7 +71,8 @@ TEST_BINARIES := \
 	build/test_ui_input \
 	build/test_playthrough \
 	build/test_live_profiles \
-	build/test_quest_routes
+	build/test_quest_routes \
+	build/test_quest_interactions
 
 TEST_HEADERS := $(wildcard src/*.h)
 TEST_OBJDIR := build/obj
@@ -243,3 +244,6 @@ build/test_quest_routes: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quest_routes.
 	$(CC) $(CFLAGS) $^ -o $@
 test-quest-routes: build/test_quest_routes
 	./build/test_quest_routes $(ROUTE_AUDIT_ARGS)
+
+build/test_quest_interactions: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_quest_interactions.o
+	$(CC) $(CFLAGS) $^ -o $@
