@@ -246,6 +246,19 @@ $(ROM): src/career_ui.c src/career_ui.h src/ui_input.h src/shipyard_ui.c src/shi
 PLAYTHROUGH_ARGS ?= --seeds 50 --max-voyages 300 --max-days 500
 build/test_playthrough: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_playthrough.o
 	$(CC) $(CFLAGS) $^ -o $@
+# Isolated host-only lab; never share objects with the ordinary test or ROM.
+build/test_playthrough-lab: $(PROFILE_SOURCES) tests/test_playthrough.c tests/challenge_lab.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_CHALLENGE_LAB $(filter %.c,$^) -o $@
+
+build/test_challenge_lab: $(PROFILE_SOURCES) tests/test_challenge_lab.c tests/challenge_lab.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_CHALLENGE_LAB $(filter %.c,$^) -o $@
+
+.PHONY: test-challenge-lab
+test-challenge-lab: build/test_challenge_lab
+	./build/test_challenge_lab
+
 test-playthrough-smoke: build/test_playthrough
 	./build/test_playthrough
 test-playthrough-stress: build/test_playthrough

@@ -3,6 +3,9 @@
  * No fixture credits, forced wins, or game RNG lookahead.
  */
 #include "game.h"
+#ifdef ST_CHALLENGE_LAB
+#include "challenge_lab.h"
+#endif
 #include "career.h"
 #include "campaign.h"
 #include "boss_quests.h"
@@ -38,7 +41,7 @@ typedef struct {
     unsigned attempted,accepted,rejected,voyages,contacts,saves,rollbacks,torn_writes,headlines;
     unsigned stock_checks,overflow_saves,peak_stock,peak_countdown_worlds,peak_overflow_worlds;
     unsigned ops[COMMANDS],refused[COMMANDS],offers[EVENTS],quests[EVENTS];
-    unsigned kinds[KINDS],actions[ACTIONS],outcomes[OUTCOMES],worlds,defeat_kind;
+    unsigned kinds[KINDS],actions[ACTIONS],outcomes[OUTCOMES],worlds,defeat_kind,flea_start_applied;
     int32_t peak_port_worth;
 } Stats;
 typedef struct {
@@ -57,6 +60,20 @@ static unsigned policy,difficulty,career_number;
 static Command last;
 static uint8_t skill_override[4];
 static const uint8_t *starting_skills(void){return skill_override[0]?skill_override:skills[policy];}
+static unsigned initial_budget(void){
+#ifdef ST_CHALLENGE_LAB
+    return st_lab_skill_budget;
+#else
+    return 20u;
+#endif
+}
+static const char *challenge_name(void){
+#ifdef ST_CHALLENGE_LAB
+    return st_lab_profile->name;
+#else
+    return "classic";
+#endif
+}
 
 static void require(int ok,const char *why){
     if(ok)return;
@@ -73,6 +90,9 @@ static void require(int ok,const char *why){
     if(skill_override[0])fprintf(stderr,"Additional replay option: --skills %u,%u,%u,%u\n",
         skill_override[0],skill_override[1],skill_override[2],skill_override[3]);
     if(cfg.flea_start)fputs("Additional replay option: --flea-start\n",stderr);
+#ifdef ST_CHALLENGE_LAB
+    fprintf(stderr,"Experimental binary: build/test_playthrough-lab --challenge %s --skill-budget %u\n",challenge_name(),initial_budget());
+#endif
     fprintf(stderr,"For persistent bank-history failures rerun original matrix: --seed %" PRIu32
         " --seeds %" PRIu32 " (same other options)\n",cfg.seed,cfg.seeds);
     exit(1);
@@ -516,7 +536,9 @@ static void maintain_competitive(void){
      * smaller, longer-range trader and working capital at a real shipyard. */
     if(cfg.flea_start && !stats.voyages && !g.days && g.ship_type==ST_SHIP_GNAT &&
         !st_game_hold(&g) && st_game_ship_delta(&g,0u)<0){
-        if(run(SHIP,0u,0,0))ship=&st_shiptypes[g.ship_type];
+        if(run(SHIP,0u,0,0)){
+            ship=&st_shiptypes[g.ship_type];stats.flea_start_applied=1u;
+        }
     }
     /* Avoid compounding bank interest, but retain enough to trade/refuel. */
     reserve=voyage_reserve()+350u;
@@ -1148,6 +1170,8 @@ static void play(void){
         g.ship_type,g.police_score,g.reputation,g.kills);
     printf(",\"competitive_mode\":%u,\"policy_revision\":%u,\"flea_start\":%u,\"peak_port_worth\":%" PRId32 ",\"defeat_kind\":%u",
         cfg.competitive,cfg.competitive?2u:0u,cfg.flea_start,stats.peak_port_worth,stats.defeat_kind);
+    printf(",\"challenge_profile\":\"%s\",\"skill_budget\":%u,\"flea_start_applied\":%u",
+        challenge_name(),initial_budget(),stats.flea_start_applied);
     printf(",\"hull\":%u,\"fuel\":%u,\"surrenders\":%u,\"ransoms\":%u,\"rescues\":%u",
         g.hull,g.fuel,stats.outcomes[ST_ENC_OUTCOME_SURRENDERED],
         stats.outcomes[ST_ENC_OUTCOME_BLACKMAIL],stats.outcomes[ST_ENC_OUTCOME_RESCUED]);
@@ -1169,6 +1193,7 @@ static uint32_t number(const char *s){
 int main(int argc,char **argv){
     unsigned i,j,k,all_voyages=0,all_contacts=0,all_buys=0,all_saves=0,all_rollbacks=0,all_events=0;
     uint32_t n;
+    unsigned override_total=0;
     for(i=1;i<(unsigned)argc;i++){
         const char *arg=argv[i],*v;
         if(!strcmp(arg,"--trace")){cfg.trace=1;continue;}
@@ -1179,12 +1204,23 @@ int main(int argc,char **argv){
         if(!strcmp(arg,"--smoke")){cfg.smoke=1;cfg.retire=1;continue;}
         if(i+1u>=(unsigned)argc){fprintf(stderr,"Missing value for %s\n",arg);return 2;}
         v=argv[++i];
+#ifdef ST_CHALLENGE_LAB
+        if(!strcmp(arg,"--challenge")){
+            if(!st_lab_select(v)){fprintf(stderr,"Unknown experimental profile: %s\n",v);return 2;}
+            continue;
+        }
+        if(!strcmp(arg,"--skill-budget")){
+            n=number(v);
+            if(n<20u || n>25u)return 2;
+            st_lab_skill_budget=(uint8_t)n;continue;
+        }
+#endif
         if(!strcmp(arg,"--skills")){
             unsigned k,values[4],total=0;
             char extra;
             if(sscanf(v,"%u,%u,%u,%u%c",&values[0],&values[1],&values[2],&values[3],&extra)!=4)return 2;
             for(k=0;k<4u;k++){if(values[k]<1u || values[k]>10u)return 2;total+=values[k];skill_override[k]=(uint8_t)values[k];}
-            if(total!=20u){fputs("--skills requires four 1..10 values totaling 20\n",stderr);return 2;}
+            override_total=total;
             continue;
         }
         if(!strcmp(arg,"--policy")){
@@ -1205,6 +1241,19 @@ int main(int argc,char **argv){
         else{fprintf(stderr,"Unknown option or invalid value: %s %s\n",arg,v);return 2;}
     }
     if(!cfg.seeds || !cfg.max_commands || !cfg.max_voyages || !cfg.max_days || cfg.max_days>65000u)return 2;
+    if((skill_override[0]?override_total:20u)!=initial_budget()){
+        fprintf(stderr,"--skills requires four 1..10 values totaling %u\n",initial_budget());return 2;
+    }
+#ifdef ST_CHALLENGE_LAB
+    if(st_lab_profile->base_difficulty!=ST_LAB_ANY_DIFFICULTY){
+        if(cfg.difficulty==ST_DIFFICULTIES)cfg.difficulty=st_lab_profile->base_difficulty;
+        if(cfg.difficulty!=st_lab_profile->base_difficulty){fputs("Profile requires its specified base difficulty\n",stderr);return 2;}
+    }
+    if((initial_budget()!=20u || st_lab_profile->base_difficulty!=ST_LAB_ANY_DIFFICULTY) &&
+       (!cfg.competitive || cfg.retire || cfg.coverage || cfg.smoke)){
+        fputs("Experimental rules require --competitive without coverage/forced retirement\n",stderr);return 2;
+    }
+#endif
     if(cfg.flea_start && (!cfg.competitive || cfg.policy!=MERCHANT)){
         fputs("--flea-start requires --competitive --policy merchant\n",stderr);return 2;
     }
