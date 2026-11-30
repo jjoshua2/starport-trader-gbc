@@ -80,7 +80,7 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
         if(!story.prefix){line(9,"Scientists cancel");line(10,"high-profile test!");}
         else if(story.prefix==1u){line(9,"Huge explosion at");line(10,"research facility!");}
         else if(story.prefix==2u){line(9,"Ship materializes");line(10,"in orbit!");}
-        else {line(9,"Space-time rip");line(10,"redirects a vessel.");}
+        else {wrapped(9u,"Travelers Report Timespace Damage, Warp Problems!",5u);}
     }else if(story.kind==ST_NEWS_CAPTAIN){
         uint8_t captain=(uint8_t)(story.prefix%3u);
         line(9,captain==0u?"Captain Ahab":captain==1u?"Captain Conrad":"Captain Huie");
