@@ -198,3 +198,36 @@ discovered defects. No reproducible production defect was established by
 these matrices. Keep the original rules and balance unless a defect is
 demonstrated against the Palm source. Rebaseline after RNG or game-rule
 changes rather than requiring identical seed outcomes across builds.
+
+## Win-oriented benchmark (#137)
+
+The optional `--competitive` variant keeps the four existing roles and starting
+skill allocations so comparisons isolate decision policy. It buys affordable
+defensive gear, escape pods and survival gadgets; values fuel range, shields
+and repair costs in ship purchases; uses risk-aware route scoring and a
+second-leg estimated trade margin without future quotes or remote stock;
+chooses surrender or bribes before an estimated lethal escape attempt; and
+avoids speculative high-risk quests. Combat uses visible hull/class, own ship
+state and estimated opponent gear/skills, not the actual hidden enemy loadout.
+Competitive explorers do not probe hidden quest offers. These are still
+heuristics, not a proven optimal policy; known quest state and own ship stats
+are available through the engine. The legacy policies remain unchanged for
+coverage and are not strictly screen-only players.
+
+Run on a common commit, with identical seeds and budgets, no coverage or
+forced retirement:
+
+```sh
+make -j4 build/test_playthrough CC=gcc
+build/test_playthrough --seed 92000 --seeds 100 --max-voyages 600 --max-days 1000 --max-commands 60000 --save-every 0 --corrupt-every 0 > baseline.jsonl
+build/test_playthrough --seed 92000 --seeds 100 --max-voyages 600 --max-days 1000 --max-commands 60000 --save-every 0 --corrupt-every 0 --competitive > competitive.jsonl
+python3 scripts/summarize_playthrough.py competitive.jsonl --balance-compare baseline.jsonl
+````
+
+The stress workflow runs five such partitions, 500 careers per role/difficulty
+per variant (20,000 careers total). The comparison reports Wilson intervals,
+paired wins, defeats, stalls, budget stops, median days to win, peak port worth,
+and fatal encounter kind. It is exploratory, not an acceptance win-rate gate;
+reserve disjoint holdout seeds for tuned policies. Budget-stopped careers are
+unfinished, not deaths. Peak worth is sampled at ports and the ending, not
+at every command. No production rule or save-layout changes are needed.

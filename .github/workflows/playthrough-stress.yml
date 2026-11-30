@@ -65,3 +65,30 @@ jobs:
       - uses: actions/checkout@v4
       - name: Audit 2500 fresh directed galaxy graphs
         run: make -j4 test-quest-routes CC=gcc
+
+  win-oriented:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [92000, 92100, 92200, 92300, 92400]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile production engine
+        run: make -j4 build/test_playthrough CC=gcc
+      - name: Paired non-coverage difficulty benchmark (4000 careers per partition)
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p build/balance
+          git rev-parse HEAD > build/balance/commit.txt
+          args=(--seed ${{ matrix.seed }} --seeds 100 --max-voyages 600 --max-days 1000 --max-commands 60000 --save-every 0 --corrupt-every 0)
+          time build/test_playthrough "${args[@]}" > build/balance/baseline.jsonl
+          time build/test_playthrough "${args[@]}" --competitive > build/balance/competitive.jsonl
+          python3 scripts/summarize_playthrough.py build/balance/competitive.jsonl --balance-compare build/balance/baseline.jsonl | tee build/balance/summary.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: win-oriented-${{ matrix.seed }}
+          path: build/balance/

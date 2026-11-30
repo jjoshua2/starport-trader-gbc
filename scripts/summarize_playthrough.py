@@ -3,7 +3,9 @@
 import argparse
 from collections import Counter, defaultdict
 import json
+from math import sqrt
 from pathlib import Path
+from statistics import median
 
 FIELDS = ("commands", "accepted", "rejected", "voyages", "contacts", "saves",
           "rollbacks", "torn_writes", "headlines", "stock_checks", "overflow_saves")
@@ -73,12 +75,55 @@ def compare(rows, reference):
     print(f"PASS: {len(rows)} careers produced identical gameplay telemetry")
 
 
+def wilson(wins, n):
+    if not n:
+        raise ValueError("Empty comparison")
+    p = wins / n
+    z = 1.96
+    center = (p + z*z/(2*n)) / (1+z*z/n)
+    half = z*sqrt(p*(1-p)/n+z*z/(4*n*n))/(1+z*z/n)
+    return f"{100*p:.1f}% [{100*max(0, center-half):.1f}, {100*min(1, center+half):.1f}]"
+
+
+def balance_compare(rows, reference):
+    """Compare paired, non-coverage games on one build; no pass-rate gate."""
+    if rows.keys() != reference.keys():
+        raise ValueError("Balance comparison requires identical seeds/policies/difficulties")
+    if any(r.get("coverage_mode") or r.get("competitive_mode") != 1 for r in rows.values()):
+        raise ValueError("Expected competitive non-coverage rows")
+    if any(r.get("coverage_mode") or r.get("competitive_mode") != 0 for r in reference.values()):
+        raise ValueError("Expected baseline non-coverage rows")
+    groups = defaultdict(list)
+    for key, row in rows.items():
+        groups[row["policy"], row["difficulty"]].append((reference[key], row))
+    print("Policy/difficulty | n | baseline moon [95% CI] | competitive moon [95% CI] | new-only / old-only wins | deaths old/new | stalls old/new | median days to win old/new")
+    for (policy, difficulty), pairs in sorted(groups.items()):
+        old, new = zip(*pairs)
+        wins = lambda rs: sum(r["ending"] == 4 for r in rs)
+        died = lambda rs: sum(r["ending"] == 3 for r in rs)
+        stalls = lambda rs: sum(r["stop"] in ("port_stalled", "contact_stalled", "contact_budget") for r in rs)
+        days = lambda rs: median(r["days"] for r in rs if r["ending"] == 4) if wins(rs) else "-"
+        better = sum(a["ending"] != 4 and b["ending"] == 4 for a,b in pairs)
+        worse = sum(a["ending"] == 4 and b["ending"] != 4 for a,b in pairs)
+        print(f"{policy:10} {difficulty} | {len(pairs)} | {wilson(wins(old),len(pairs))} | "
+              f"{wilson(wins(new),len(pairs))} | {better}/{worse} | {died(old)}/{died(new)} | "
+              f"{stalls(old)}/{stalls(new)} | {days(old)}/{days(new)}")
+        for name, rs in (("baseline",old),("competitive",new)):
+            print(f"  {name}: stops={dict(Counter(r['stop'] for r in rs))}; "
+                  f"median peak port worth={median(r['peak_port_worth'] for r in rs):,.0f}; "
+                  f"defeat kinds={dict(Counter(r['defeat_kind'] for r in rs if r['ending']==3))}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("paths", nargs="+", help="JSONL result files from one build")
     parser.add_argument("--compare", nargs="+", help="Compare same matrix, ignoring persistence counters")
+    parser.add_argument("--balance-compare", nargs="+", help="Compare competitive rows with paired baseline rows")
     args = parser.parse_args()
     rows = load(args.paths)
+    if args.balance_compare:
+        balance_compare(rows, load(args.balance_compare))
+        return
     summarize(rows)
     if args.compare:
         compare(rows, load(args.compare))
