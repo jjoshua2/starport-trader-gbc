@@ -11,7 +11,7 @@ Reference: [Space Trader Palm source, commit 64aec5d](https://github.com/videoga
 | Special events, quest deadlines, rare encounters | campaign.c, cargo_quests.c, boss_quests.c, experiment.c, rare_encounters.c; test_campaign, test_cargo_quests, test_boss_quests, test_scarab, test_experiment, test_rare_encounters, emulator_campaign_test.py | Exhaustive branch/placement audit; original Og reward restored in #76. |
 | SystemInfoEvent.c, original news resources | news.c, news_text.h, news_ui.c; test_news, emulator_port_test.py; #67 | Check remaining exact scripted text/line wrapping and optional newspaper preferences. |
 | Commander, endings, scores | career.c, score_rules.c; test_career, test_score_rules; controller defeat, retirement and moon replays in CI (#73) | Named commander and skills/kill status pending #78; test final combined schema. |
-| Palm preferences and hardware controls | GBC-native controller, audio, map and menu controls | Flight options pending #80; any deliberately simplified Palm-specific options must be noted explicitly. |
+| Palm preferences and hardware controls | GBC-native controller, audio, map and menu controls | Flight options merged in #80; any deliberately simplified Palm-specific options must be noted explicitly. |
 | Persistence | save_codec.c, sram_gb.c; test_save, test_state_stress, test_service_save, test_encounter_save, emulator cold boots | Freeze only final accepted v1 ABI, verify actual battery SRAM on Chromatic. |
 
 ## Verified software baseline

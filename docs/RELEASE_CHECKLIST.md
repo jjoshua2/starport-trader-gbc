@@ -1,23 +1,23 @@
-# V1 release gate
+# V1 release acceptance
 
-See [source-parity audit](V1_PARITY_AUDIT.md) for the evidence and remaining differences. The historical preview checklists do not supersede the current pre-v1 policy.
+This checklist reflects the verified merged baseline through #77. Use issue #1 for the current head and any further PRs. The game is a faithful corrected edition, not a Palm emulator or a bit-identical RNG clone.
 
-## Implemented and verified on main (through #77)
-- [x] Original 120 systems, six wormholes, five difficulties, skill allocation, ten goods and seventeen governments.
-- [x] Original tables and deterministic market/stock, map, fuel, travel, banking, ship, gear and score regression tests.
-- [x] Original campaign branches implemented, including moon, Japori, Jarek, Wild, Gemulon, artifact, tribbles, reactor, Monster, Dragonfly, Scarab, experiment, Og, and six very rare contacts. Scenario tests cover quest success/failure and persistence; independent exhaustive source comparison remains open.
-- [x] Source-derived patrol/inspection/bribe, pirate/trader AI, orbital trade, retreat/surrender/plunder, salvage, encounter warnings, opponent crew skills, in-flight repairs and rescue/insurance (#68–#77).
-- [x] Native GBC chart, ship catalog, market icons, title/arrival scenes, dedicated special encounter art, audio/reduced motion.
-- [x] Original newspaper headlines/mastheads and persisted scripted edition history (#67).
-- [x] Dual-slot CRC SRAM, rankings, permanent ending history and reserved post-v1 bytes. Old preview saves are deliberately unsupported.
-- [x] Controller-only fresh-career retirement, moon victory and defeat replays, including cold boot and ranking validation (#73); 120-seed state stress and save-corruption rollback.
-- [x] GCC, Clang, original table checks, GBDK-2020 ROM/header/bank checks and PyBoy on the verified baseline.
+## Software evidence
+- [x] Original GPL source/attribution and two approved commodity display renames.
+- [x] Original 120-system galaxy, 17 governments, 10 commodities, six directional wormholes and five difficulty levels.
+- [x] Source market/ship/equipment data comparison; host arithmetic, travel, bank, stock, cargo and crew regression tests.
+- [x] Original quest chains and rare contacts: moon/Utopia, skill and police-record events, sealed cargo, Japori medicine, artifact, Jarek, Gemulon, Wild/Zeethibal, tribbles, reactor, Monster, Dragonfly, Scarab, experiment, Marie Celeste, captains and tonics; original secret Og reward.
+- [x] Scripted/local newspaper history, government-specific headlines and mastheads, current-edition persistence and original average-price estimates.
+- [x] Patrol, trader and pirate selection, inspections, combat, retreat/surrender, boarding/plunder, bribes, salvage and jettison, confirmations; opponent roster and worth scaling; rescue and arrival repair restoration.
+- [x] GBC-native Hybrid presentation, original-to-this-port assets, controller navigation, sound/music, reduced motion and ship/quest encounter art.
+- [x] GCC, Clang, GBDK compile, bank-overlap and cartridge-header validation, headless PyBoy.
+- [x] Controller-only fresh-career retirement, defeat and moon victory, and cold-boot result/ranking restoration (#73).
+- [x] CRC dual-slot SRAM, current-format save/reload, corrupt-slot recovery and permanent profile/NG+ reserves (no NG+ enabled).
+- [ ] Verify final pending UI/preferences and original-rule audit changes together; run complete suite on the actual candidate commit.
+- [ ] Final source and asset attribution review; publish matching source and ROM with SHA-256.
+- [ ] Physical Chromatic flash-cartridge verification, including mid-flight and completed-career power cycles: [CHROMATIC_TEST.md](CHROMATIC_TEST.md).
+- [ ] Freeze first released save ABI and tag v1.0.0 only after acceptance.
 
-## Remaining acceptance
-- [ ] Merge and verify open commander name/statistics, flight preference and purchase-restriction changes; run combined CI at the final candidate commit.
-- [ ] Close remaining source-level differences or record a justified v1 exception, including optional automation, exact news text and any outstanding quest edge cases. No new content or balance changes.
-- [ ] Confirm all tests, including repeated career replacement and the complete ending replays, run on the final candidate schema; record ROM hash and corresponding source commit.
-- [ ] Complete [physical Chromatic checklist](CHROMATIC_TEST.md), including battery SRAM cold boot and controls.
-- [ ] Final GPL/source/asset review; freeze only the accepted v1 save marker, preserve reserved NG+ bytes, tag v1 and publish matching source and ROM.
+Pre-v1 saves remain deliberately disposable: no migration branches, one current format, two redundant slots. Historical preview versions are incompatible. The final compatibility baseline starts at actual v1. Exact Palm random-number sequences are not a release gate. Document deliberate behavior corrections in [ORIGINAL_BUG_FIXES.md](ORIGINAL_BUG_FIXES.md); keep original constants and defer post-v1 content.
 
-Post-v1 issue #64 remains deferred. Do not use an arbitrary kill count or ranking position as an NG+ unlock. No new NG+ content is part of the v1 gate.
+A green emulator build is software evidence, not a physical cartridge pass. Never mark that item complete without a recorded tester, hardware, ROM commit and checksum.

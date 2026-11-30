@@ -2,15 +2,15 @@
 
 [![CI](https://github.com/jjoshua2/starport-trader-gbc/actions/workflows/ci.yml/badge.svg)](https://github.com/jjoshua2/starport-trader-gbc/actions/workflows/ci.yml)
 
-Work-in-progress Game Boy Color / ModRetro Chromatic adaptation of Pieter Spronck's Palm OS **Space Trader 1.2.2**.
+Game Boy Color / ModRetro Chromatic adaptation of Pieter Spronck's Palm OS **Space Trader 1.2.2**.
 
-**Current status.** The 120-system pre-v1 port supports trading, travel, ship services, orbital encounters, the original quest chains and all three original endings. CI builds the GBC ROM with GBDK-2020 v4.6.0, checks the ROM header and bank sizes, runs GCC and Clang tests, verifies existing source-derived tables, and exercises controller input and cartridge saves in PyBoy. The [expanded preview branch](https://github.com/jjoshua2/starport-trader-gbc/tree/preview/expanded-alpha) preserves the earlier crew hiring and settlement charter experiments. [CI runs](https://github.com/jjoshua2/starport-trader-gbc/actions).
+**Current status.** The original campaign and all three endings are playable and exercised in emulator CI. This is a pre-v1 candidate: the remaining parity/acceptance work and physical Chromatic verification are tracked in [issue #1](https://github.com/jjoshua2/starport-trader-gbc/issues/1). CI verifies original data, builds with GBDK-2020 v4.6.0, checks ROM banks/header, runs GCC and Clang tests and exercises the real cartridge ROM with PyBoy. Download `starport-trader-tested-gbc` from a successful [CI run](https://github.com/jjoshua2/starport-trader-gbc/actions) once this packaging workflow is merged; it contains the ROM, corresponding source and checksums.
 
-**V1 direction:** preserve the 120-system galaxy, original economy, five difficulties, pirates, police, ships, missions, news, combat and endings. Rename only Firearms to Blasters and Narcotics to Alien Crystals; Furs stays. No new goods or market hints until playtesting. Choose Hybrid graphics: Classic markets, Navigator maps, Cinematic spaceports. The Navigator now has an original native 2bpp star chart (not yet full artwork).
+**V1 direction:** preserve the 120-system galaxy, original economy, five difficulties, pirates, police, ships, missions, news, combat and endings. Rename only Firearms to Blasters and Narcotics to Alien Crystals; Furs stays. No new goods or market hints until playtesting. Choose Hybrid graphics: Classic markets, Navigator maps, Cinematic spaceports. The Navigator uses an original native 2bpp star chart.
 
 Build locally with GBDK-2020: make GBDK_HOME=/path/to/gbdk. Run host tests: make test. Check data parity: ./fetch-original.sh then make reference-check.
 
-See [v1 scope](docs/SPEC_V1.md), [release checklist](docs/RELEASE_CHECKLIST.md), [parity audit](docs/V1_PARITY_AUDIT.md), [status](docs/STATUS.md), and [agent guidance](AGENTS.md).
+See [v1 scope](docs/SPEC_V1.md), [release checklist](docs/RELEASE_CHECKLIST.md), [status](docs/STATUS.md), and [agent guidance](AGENTS.md).
 
 **License:** GPL-2.0-or-later; original Space Trader copyright (C) 2000-2005 Pieter Spronck. Original in-game illustrations are separately copyrighted by Alexander Lawrence; they are not included. [Original source](https://github.com/videogamepreservation/spacetrader).
 
@@ -34,28 +34,28 @@ The title, warp and encounter scenes use original Game Boy Color tiles, sprites 
 
 ## Live orbital encounters
 
-After traveling, pirates, police or traders may appear. UP/DOWN select context actions and A confirms. B attempts to flee and SELECT attacks. A neutral patrol can inspect the ship, and some governments permit bribes. Cargo surrender can end a pirate fight. Neutral traders can offer one direction of trade per contact. LEFT/RIGHT choose an eligible commodity and A trades a unit at the displayed quote. When an opponent surrenders, you can board and plunder it; eligible destroyed ships may leave salvage. Retreat is not the same as surrender. START saves the encounter.
+After traveling, pirates, police or traders may appear. UP/DOWN select context actions and A confirms. B attempts to flee and SELECT attacks. A neutral patrol can inspect the ship, and some governments permit bribes. Cargo surrender can end a pirate fight. Neutral traders can offer one direction of trade per contact. LEFT/RIGHT choose an eligible commodity and A trades a unit at the displayed quote. When the opponent explicitly surrenders, you can board and plunder its cargo; eligible wrecks can be salvaged. Dangerous attacks, unnecessary inspection flight and bribe payments require confirmation. START saves the encounter.
 
-During flight, engineers repair the hull and shields using the original per-click calculation. Police records recover toward clean over time. Fitted navigation, cloak, targeting and auto-repair gadgets raise their respective combat skills. Picking a fight without weapons exposes the ship to return fire and the same provocation penalties.
+Engineer repairs occur during flight and at arrival, with surplus in-flight repair points restoring shields; the police record can improve over time. Fitted navigation, cloak, targeting and auto-repair gadgets raise their respective combat skills. Picking a fight without weapons exposes the ship to return fire and the same provocation penalties.
 
 ## Career and rankings
 
-Open **CAREER** in the spaceport to see net worth, reputation and police record. Press A to review retirement. Retirement and ship loss each show a final score and can enter the top three. Moon purchase and claiming Utopia provide the third original ending. Current-format rankings and permanent ending history remain on the cartridge when you start another career.
+Open **CAREER** in the spaceport to see net worth, reputation and police record. Press A to review retirement. Retirement, defeat and moon victory each show a final score and can enter the top three. Rankings and the permanent completed-career/ending profile stay on the cartridge when you start another career.
 
 
 ## Galactic Bank
 
 Open **BANK** to borrow up to 500 credits per press of A or repay up to 500 per press of SELECT. B returns to the spaceport and START saves. Loan limits depend on ship worth and police record. Each completed warp charges 10% interest, with a minimum of 1 credit. If cash runs short, the difference is added to debt. Debt over 100,000 credits blocks travel.
 
-Press RIGHT in the Bank to install an escape pod or set up hull coverage. A pod is single-use. Insurance pays the original depreciated ship value; a rescue consumes the pod and provides a bare Flea three days later, with a 500-credit charge or debt. The warp screen shows crew and coverage charges before departure. [Chromatic cartridge verification checklist](docs/CHROMATIC_TEST.md).
+Press RIGHT in the Bank to install an escape pod or set up hull coverage. A pod is single-use. Insurance pays the depreciated ship/equipment value without cargo. A pod rescue advances three days and replaces the destroyed ship with a bare Flea for 500 credits (unpaid costs become debt). The warp screen shows crew and coverage charges before departure. [Chromatic cartridge verification checklist](docs/CHROMATIC_TEST.md).
 
 ## Campaign events
 
-Open the Port Report with SELECT at the spaceport. A opens a local special event when available; RIGHT opens the quest log (also available via SELECT on Career). The original moon-for-sale offers appear at four generated worlds once net worth reaches 400,000 credits. Buy the moon for 500,000 credits and claim it at Utopia to win. Paid skill improvements, sealed cargo, police-record erasure, Japori medicine delivery and alien artifact delivery are playable. The original remaining quest chains, artifact-specific encounters, rare encounters and scripted government newspaper stories are implemented. See the [parity audit](docs/V1_PARITY_AUDIT.md) for remaining checks.
+Open the Port Report with SELECT at the spaceport. A opens a local special event when available; RIGHT opens the quest log (also available via SELECT on Career). The original moon-for-sale offers appear at four generated worlds once net worth reaches 400,000 credits. Buy the moon for 500,000 credits and claim it at Utopia to win. Paid skill improvements, sealed cargo, police-record erasure, Japori medicine delivery and alien artifact delivery are playable. Original campaign chains, artifact-specific encounters, six very rare contact types, regional newspaper stories, government-specific mastheads and scripted news are implemented.
 
 From Port Report, LEFT opens the personnel roster. Hire one of 29 named mercenaries at their home system if your ship has a spare berth. Skills use the best commander/crew value in each category, and wages are charged per voyage. A dismisses an aboard mercenary after confirmation. Transport Jonathan Wild to Kravat with an appropriate ship and beam-or-better laser to unlock Zeethibal, who specializes in your two weakest commander skills.
 
-The Merchant Prince offer introduces tribbles: they multiply on arrival, eat food or Alien Crystals, reduce hull trade-in value, and can be sold to collector events. Morgan's reactor is offered to sufficiently notorious, experienced commanders; deliver the unstable cargo to Nix before its meltdown to earn Morgan's laser. The quest log shows remaining safe warps. Patrols can confiscate the reactor. The original rare contacts are implemented; final mechanical comparison and playtesting remain part of the release gate.
+The Merchant Prince offer introduces tribbles: they multiply on arrival, eat food or Alien Crystals, reduce hull trade-in value, and can be sold to collector events. Morgan's reactor is offered to sufficiently notorious, experienced commanders; deliver the unstable cargo to Nix before its meltdown to earn Morgan's laser. The quest log shows remaining safe warps. Patrols can confiscate the reactor. Mantis contacts, quest bosses, named captains and the Marie Celeste use their original gameplay rules and original-to-this-port art.
 
 ## Original bug fixes
 
@@ -65,7 +65,7 @@ To dispose of cargo at a port, select a good on the market's SELL tab and press 
 
 After defeating an enemy with recoverable cargo, choose JETTISON CARGO, select a commodity with LEFT/RIGHT, and confirm the amount. This is free but carries the original chance of being caught littering. It lets you make space before salvaging the wreck.
 
-The original Space Monster mission at Acamar and Dragonfly investigation through Baratas, Melina, Regulas and Zalkon are playable. Defeat the monster for 15,000 credits; defeat the Dragonfly and claim its Lightning Shield with a free shield slot. Dedicated GBC artwork distinguishes these encounters.
+The original Space Monster mission at Acamar and Dragonfly investigation through Baratas, Melina, Regulas and Zalkon are playable. Defeat the monster for 15,000 credits; defeat the Dragonfly and claim its Lightning Shield with a free shield slot. Dedicated original-to-this-port encounter sprites distinguish both bosses.
 
 The Scarab mission appears for experienced commanders, and its stolen ship attacks when emerging from a reserved wormhole. Only Pulse and Morgan's lasers can damage it. Destroy it and claim a +50 hull-strength upgrade for your current ship; selling or losing the hull removes the upgrade.
 
@@ -76,3 +76,5 @@ All six original very rare encounter types are available after day ten. Captains
 Surrendering to pirates with an empty hold incurs a ransom of 5% of net worth (500–25,000 credits); an unpaid balance becomes debt. Otherwise pirates steal cargo only up to their available hold capacity.
 
 On the warp confirmation screen, SELECT opens destination standard-price estimates; A toggles estimated differences versus current buy prices and B returns. These are the original average prices, not guaranteed future sale quotes. Unvisited planets' special resources are hidden.
+
+See also the [source parity and acceptance evidence](docs/V1_PARITY_AUDIT.md).
