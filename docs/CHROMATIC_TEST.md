@@ -49,3 +49,7 @@ On a Chromatic, compare the same cartridge/firmware, brightness, volume, and sta
 ### Fitted equipment (pending physical verification)
 - [ ] Shipyard SELECT shows all nine positions without clipping; check empty/unavailable slots, partial shield strength and special equipment. A does not modify equipment. B returns to the shipyard.
 - [ ] Check buy catalog selection survives closing and sell browsing, and ship browsing starts at the current hull.
+
+### Session selection memory (pending physical verification)
+- [ ] Reopen the market after switching tabs, travel, and encounter cargo dialogs; verify the last market commodity remains selected. Switch careers and verify the default Water/Buy selection.
+- [ ] Reopen the Navigator after selecting a destination; verify the route and confirmation agree. Travel to a new port or change ships/fuel and verify only valid normal routes can be confirmed.

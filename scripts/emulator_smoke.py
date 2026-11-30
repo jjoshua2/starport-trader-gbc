@@ -161,11 +161,14 @@ for portrait in portraits:
 assert len(silhouettes)==10, (
     "Two ship models shared the same catalog silhouette"
 )
-press(p,"down",settle=160)  # Wrap to the first selected model.
+press(p,"down",settle=160)  # Wrap to current hull; do not offer to buy it.
+press(p,"a",settle=160)
+assert not changed(catalog,p.screen.image.convert("RGB")), "A offered to buy current hull"
+press(p,"down",settle=160)  # Choose a different ship before confirming.
 press(p,"a",settle=160)
 confirmation=img(p,"05dd-confirm-ship.png")
-assert changed(catalog,confirmation), "A did not open ship purchase confirmation"
-assert not changed(portraits[0],confirmation.crop(portrait_box)), (
+assert changed(next_ship,confirmation), "A did not open ship purchase confirmation"
+assert not changed(portraits[1],confirmation.crop(portrait_box)), (
     "The confirmation screen did not preserve the selected portrait"
 )
 press(p,"b",settle=120)
