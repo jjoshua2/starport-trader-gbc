@@ -1,5 +1,6 @@
 /* Native 20-column service confirmation. GPL-2.0-or-later. */
-#pragma bank 2
+/* Keep the docking UI out of the crowded bank 2 service backend. */
+#pragma bank 4
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
