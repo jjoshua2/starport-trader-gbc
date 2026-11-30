@@ -45,8 +45,8 @@ def check_semantic_recovery(rom, planner, directory):
         assert recovered[:stride]==initial[:stride]
         assert recovered[stride]==0 and recovered[stride+1:]==initial[stride+1:]
         open_hub_option(p,"BANK")
+        # The idle autosave publishes once while the bank remains open.
         press(p,"a",settle=1200)
-        press(p,"start",settle=1200)
         press(p,"b",settle=1200)
         assert "Credits: 4821" in screen_lines(p),screen_lines(p)
         committed=cartridge(p)
