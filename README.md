@@ -42,7 +42,7 @@ The title, warp and encounter scenes use original Game Boy Color tiles, sprites 
 
 After traveling, pirates, police or traders may appear. UP/DOWN select context actions and A confirms. B attempts to flee and SELECT attacks. A neutral patrol can inspect the ship, and some governments permit bribes. Cargo surrender can end a pirate fight. Neutral traders can offer one direction of trade per contact. LEFT/RIGHT choose an eligible commodity and A trades a unit at the displayed quote. When the opponent explicitly surrenders, you can board and plunder its cargo; eligible wrecks can be salvaged. Dangerous attacks, unnecessary inspection flight and bribe payments require confirmation. START saves the encounter.
 
-Engineer repairs occur during flight and at arrival, with surplus in-flight repair points restoring shields; the police record can improve over time. Fitted navigation, cloak, targeting and auto-repair gadgets raise their respective combat skills. Picking a fight without weapons exposes the ship to return fire and the same provocation penalties.
+Engineer repairs occur during flight and at arrival, with surplus in-flight repair points restoring shields; the police record can improve over time. Fitted navigation, cloak, targeting and auto-repair gadgets raise their respective combat skills. An unarmed commander cannot attack; the rejected action does not advance combat.
 
 ## Career and rankings
 
