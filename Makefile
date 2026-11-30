@@ -190,7 +190,7 @@ build/test_quote_refresh: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quote_refres
 # names into build/smoke/, so parallel runs do not clobber each other.
 # Logs land in build/emu-logs/; the run fails if any script fails.
 test-emulator-parallel: $(ROM) $(CAREER_REPLAY_PLANNER)
-	scripts/run-emulator-tests-parallel.sh 4
+	bash scripts/run-emulator-tests-parallel.sh 4
 reference-check:
 	python3 scripts/verify_upstream_tables.py original/spacetrader
 $(CAREER_REPLAY_PLANNER): $(PROFILE_SOURCES) $(CAREER_ROUTE_SOURCES) tests/emulator_career_planner.c tests/career_route.h $(wildcard src/*.h)
