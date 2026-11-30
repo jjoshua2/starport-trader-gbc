@@ -48,6 +48,9 @@ Palm `BuyShipEvent.c` charges 33,333/30,000/20,000 credits to retain Morgan's la
 - Retain the debt gate on the actual net payment (including retained equipment), not the intermediate Palm ShipPrice. A Gnat with Morgan's laser can make the base delta to a Firefly negative while still owing 16,750 credits to keep the laser. Preventing that paid upgrade while in debt is consistent with the existing rare-transfer arbitrage correction and ordinary equipment debt restrictions. Genuine net-credit trade-downs remain allowed; test_shipyard checks both.
 - Keep effective fuel capacity for valuation and refilling replacement ships, consistent with the Android Ship.java:341 valuation correction and a full-fuel purchase. The rare compactor still has 18 tanks; do not reintroduce the Palm order-of-installation quirk. Existing test_shipyard checks a full retained-compactor purchase.
 
+- Keep automatic resource discovery when a voyage commits its destination, rather than requiring the player to open the Port Report as in Palm `SystemInfoEvent.c:377`. Unknown systems still use resource-neutral estimates; no forecast or RNG change. This is an intentional controller convenience, not exact information-discovery parity.
+- Keep the existing 99,999,999-credit/debt ceiling (`ST_MAX_CREDITS`), rather than relying on the Palm signed-long range. It is a defensive numeric limit far above the 500,000-credit moon goal, not a difficulty modifier. The existing sale-preview regression verifies saturation rather than promising proceeds above the limit.
+
 ## Already protected in Starport Trader
 
 - Event placement excludes occupied worlds and reserves fixed quest destinations
