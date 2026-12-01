@@ -115,6 +115,12 @@ def main(build_rom):
         rows = screen_lines(emulator)
         assert "No pod: death final" in rows and "Pod saves captain" in rows, rows
         assert "New Flea; cargo lost" in rows and "Rescue: 500cr +3d" in rows, rows
+        assert rows[7]=="RECOVERY TERMS" and rows[0].startswith("FINANCE TERMINAL"),rows
+        attrs=lambda y:bytes(emulator.memory[1,0x9800+32*y:0x9800+32*y+20])
+        assert attrs(0)==bytes([1])*17+bytes([14])*3
+        assert attrs(4)==attrs(11)==bytes([4])*20
+        assert attrs(7)==attrs(15)==attrs(17)==bytes([1])*20
+        assert max(emulator.screen.image.convert("RGB").getpixel((159,23)))<100
         emulator.screen.image.save(out / "coverage-pod-guidance.png")
         press(emulator, "a")
         assert "NOT ENOUGH CREDITS" in screen_lines(emulator)

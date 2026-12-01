@@ -9,6 +9,7 @@ from summarize_playthrough import expected_matrix, load
 from write_acceptance_record import record, digest
 from verify_generated_art import verify as verify_art
 from report_rom_banks import bank_budget
+from verify_visual_evidence import verify_manifest, verify_bank_report
 
 
 class EvidenceTest(unittest.TestCase):
@@ -109,6 +110,21 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual(expanded[16]["free_tail_bytes"],0x3000)
         self.assertEqual(expanded[17]["free_tail_bytes"],0x4000)
         self.assertEqual(expanded[255]["free_tail_bytes"],0x2000)
+        # Derive capacity from the actual ROM, not the untrusted report.
+        legacy_map=render(fixed+switch)
+        expanded_map=render(fixed+switch+[("_CODE_16",0x104000,0x1000),
+                                         ("_CODE_255",0xff4000,0x2000)])
+        report={"source_commit":"commit","rom_sha256":"a"*64,"bank_size":0x4000,"banks":expanded}
+        verify_bank_report(report,expanded_map,"commit","a"*64,256*0x4000)
+        with self.assertRaises(ValueError):
+            verify_bank_report(report,expanded_map,"commit","a"*64,16*0x4000)
+        with self.assertRaises(ValueError):
+            verify_bank_report(report,expanded_map,"commit","a"*64,256*0x4000-1)
+        with self.assertRaises(ValueError):
+            verify_bank_report(dict(report,banks=expanded[:16]),expanded_map,"commit","a"*64,256*0x4000)
+        verify_bank_report(dict(report,banks=rows),legacy_map,"commit","a"*64,16*0x4000)
+        with self.assertRaises(ValueError):
+            verify_bank_report(dict(report,banks=rows),legacy_map,"commit","a"*64,256*0x4000)
         for bad_extra in [("_CODE_256",0x1004000,1),("_CODE_17",0x114000,0x4001),
                           ("_CODE_18",0x124001,1)]:
             with self.assertRaises(ValueError):
@@ -220,6 +236,32 @@ class EvidenceTest(unittest.TestCase):
             cold.write_bytes(bad)
             with self.assertRaisesRegex(ValueError,"Cold readback"):
                 verify_sequence(baseline,steps,cold,schema,size)
+
+    def test_required_visual_inventory_and_candidate(self):
+        m = {"source_commit":"commit", "rom_sha256":"a"*64,
+             "native_size":[160,144], "scales":[1,3], "excluded":[],
+             "screens":[{"file":"title.png", "sha256":"b"*64, "page":1, "cell":1}]}
+        required = {"title":["title.png"]}
+        verify_manifest(m, "commit", "a"*64, required)
+        for wrong in ("other", ""):
+            with self.assertRaises(ValueError):
+                verify_manifest(m, wrong, "a"*64, required)
+        with self.assertRaises(ValueError):
+            verify_manifest(m, "commit", "c"*64, required)
+        with self.assertRaises(ValueError):
+            verify_manifest(m, "commit", "a"*64, {"title":["missing.png"]})
+        original = m["screens"][0].copy()
+        for edits in ({"file":"../title.png"}, {"sha256":"bad"}, {"page":2}, {"cell":2}):
+            m["screens"][0] = dict(original, **edits)
+            with self.assertRaises(ValueError):
+                verify_manifest(m, "commit", "a"*64, required)
+        m["screens"] = [original, dict(original, cell=2)]
+        with self.assertRaises(ValueError):
+            verify_manifest(m, "commit", "a"*64, required)
+        m["screens"] = [original]
+        m["excluded"] = [{"file":"scaled.png"}]
+        with self.assertRaises(ValueError):
+            verify_manifest(m, "commit", "a"*64, required)
 
 if __name__ == "__main__":
     unittest.main()
