@@ -231,13 +231,34 @@ def pack_tile(tile):
     return tuple(result)
 
 
+def flip_tile(bits, flags):
+    """Match the CGB's per-cell BG horizontal/vertical flip bits."""
+    if flags & 0x40:
+        # Reverse rows, not the two bitplanes within each row.
+        bits = tuple(bits[2 * row + plane]
+                     for row in range(7, -1, -1) for plane in (0, 1))
+    if flags & 0x20:
+        bits = tuple(int(f"{byte:08b}"[::-1], 2) for byte in bits)
+    return bits
+
+
 def pack_scene(image, palette):
-    data, tiles, attrs = {}, [], []
+    # A tile that differs only by mirroring needs no second ROM pattern.
+    # The CGB applies those flips in hardware at no CPU rendering cost.
+    data, lookup, tiles, attrs = [], {}, [], []
     for y in range(0, image.height, TILE):
         for x in range(0, image.width, TILE):
             bits = pack_tile(image.crop((x, y, x + TILE, y + TILE)))
-            tiles.append(data.setdefault(bits, len(data)))
-            attrs.append(8 | palette(x, y))  # Use CGB VRAM bank 1.
+            if bits not in lookup:
+                index = len(data)
+                data.append(bits)
+                for flags in (0, 0x20, 0x40, 0x60):
+                    lookup.setdefault(flip_tile(bits, flags), (index, flags))
+            index, flags = lookup[bits]
+            tiles.append(index)
+            attrs.append(8 | palette(x, y) | flags)
+            # Reconstruct every visible cell from its selected pattern.
+            assert flip_tile(data[index], flags) == bits
     assert len(data) < 224  # Room for sprite patterns in the signed tile overlap.
     return [byte for tile in data for byte in tile], tiles, attrs
 

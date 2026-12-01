@@ -9,7 +9,6 @@ GBC_CPPFLAGS ?=
 GBC_JOBS ?= 4
 # 4 MiB stays within ordinary GBDK 8-bit MBC5 banking. For smaller
 # development builds use ROM_BANKS=32/64/128 with a distinct ROM path.
-# The linker/report gate must reject any occupied bank beyond that size.
 ROM_BANKS ?= 256
 ifeq ($(filter $(ROM_BANKS),32 64 128 256),)
 $(error ROM_BANKS must be 32, 64, 128 or 256)
@@ -33,6 +32,7 @@ $(ROM): src/audio.c src/audio.h
 $(ROM): src/encounter_ui.c src/encounter_ui.h
 $(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h
+$(ROM): src/ship_showcase.c src/ship_showcase.h src/showcase_art_0.c src/showcase_art_1.c src/showcase_tiles_0.h src/showcase_tiles_1.h src/showcase_unpack.h
 $(ROM): src/crew.c src/crew.h
 $(ROM): src/flight_help.c src/flight_practice.c src/flight_practice.h
 $(ROM): src/port_ui.c src/port_ui.h src/bank_ui.c src/bank_ui.h src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h src/service_tip_ui.c
