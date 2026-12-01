@@ -170,7 +170,7 @@ static void terminal_hud(const STGame *g){
     /* Do not change the compact sign artwork, gauge tiles or ship name. */
     st_ui_emphasis_load();
     st_ui_emphasize_text(0u,0u,st_system_names[g->current]);
-    st_ui_emphasize_text(1u,17u,"SELECT:");
+    st_ui_emphasize_text(1u,17u,"SELECT: PORT INFO");
 #endif
 }
 /* Bank the hub renderer separately to leave room for new controller paths. */

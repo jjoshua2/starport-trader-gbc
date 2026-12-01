@@ -106,18 +106,10 @@ void st_draw_port_report(const STGame *game) __banked {
     st_ui_colors_begin(1u);
     st_ui_color_row(0u,urgent?ST_UI_DANGER:ST_UI_HEADING);
 #ifdef ST_UI_FONT_PREVIEW
-    /* Heading plus button identifiers; descriptions and report data
-     * retain the thin reading weight. No palette or alert changes. */
+    /* One clear page heading. All body data and controls use the
+     * same thin reading weight. No palette or alert changes. */
     st_ui_emphasis_load();
     st_ui_emphasize_text(0u,0u,"PORT REPORT");
-    st_ui_emphasize_text(0u,3u,"L");
-    st_ui_emphasize_text(8u,3u,"UP");
-    if(st_campaign_event(game)){
-        st_ui_emphasize_text(0u,16u,"A");
-        st_ui_emphasize_text(10u,16u,"R");
-    }else st_ui_emphasize_text(0u,16u,"RIGHT:");
-    st_ui_emphasize_text(0u,17u,"SEL");
-    st_ui_emphasize_text(10u,17u,"B");
 #endif
     st_ui_color_row(6u,ST_UI_INFO);
     if(market->status)st_ui_color_row(8u,ST_UI_CAUTION);

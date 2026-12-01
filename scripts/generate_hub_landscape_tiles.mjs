@@ -183,8 +183,6 @@ function terminalLandscape(){
  // Leave all other pixels of the architecture visible, even inside
  // the label cells. No opaque black rectangle or padding tiles.
  const font=UI_GLYPHS;
- // Preserve the actual background before compositing any labels.
- const bare=a.slice();
  const labels=[[1,1,"MARKET"],[7,3,"GALAXY MAP"],[0,5,"SHIPYARD"],[12,6,"SERVICE"],[15,7,"BANK"],[1,9,"CAREER"],[0,10,"L:MKT R:MAP"],[10,10,"A:OPEN B:TITLE"]];
  const signs=[];
  for(let k=0;k<labels.length;k++){
@@ -227,67 +225,6 @@ function terminalLandscape(){
   selected.push(intern(tile(x,y)));
   a.set(old);
  }
- // Separate opt-in medium condensed lettering. All unselected signs
- // keep the original thin font. The cursor switches preloaded map cells,
- // not tile graphics. Medium key initials use the thin text's baseline.
- const compactMedium={
-  A:"01110/11011/11011/11111/11011/11011",
-  B:"11110/11001/11110/11001/11001/11110",
-  C:"01111/11000/11000/11000/11000/01111",
-  D:"11110/11001/11001/11001/11001/11110",
-  E:"11111/11000/11110/11000/11000/11111",
-  G:"01111/11000/11000/11011/11001/01111",
-  H:"11011/11011/11111/11011/11011/11011",
-  I:"111/010/010/010/010/111",
-  K:"11001/11010/11100/11010/11001/11001",
-  L:"11000/11000/11000/11000/11000/11111",
-  M:"10001/11011/10101/10001/10001/10001",
-  N:"10001/11001/10101/10011/10001/10001",
-  P:"11110/11001/11001/11110/11000/11000",
-  R:"11110/11001/11110/11100/11010/11001",
-  S:"01111/11000/01110/00011/00011/11110",
-  T:"11111/00100/00100/00100/00100/00100",
-  V:"11011/11011/11011/01010/01010/00100",
-  X:"11011/01010/00100/01010/11011/11011",
-  Y:"11011/01010/00100/00100/00100/00100"
- };
- const emphasisSeen=new Map(seen),emphasisPatterns=[],focusMap=[],focusOffsets=[];
- const baseCount=patterns.length;
- function internEmphasis(data){
-  const key=data.join(",");
-  if(!emphasisSeen.has(key)){
-   emphasisSeen.set(key,baseCount+emphasisPatterns.length);
-   emphasisPatterns.push(data);
-  }
-  const k=emphasisSeen.get(key);return k<91?k:k+6;
- }
- function emphasizedLabel(k,selectedSign){
-  const [x,y,label]=labels[k],old=a.slice(),pixels=[];
-  a.set(bare);
-  let px=x*8+(selectedSign?6:1);
-  for(let n=0;n<label.length;n++){
-   const ch=label[n],thin=font[ch];
-   let glyph=thin;
-   if(selectedSign&&compactMedium[ch])glyph=compactMedium[ch].split("/");
-   else if(!selectedSign&&(ch==="A"||ch==="B")&&label[n+1]===":")
-    glyph=ch==="A"?["01110","11011","11111","11011","11011"]:["11110","11001","11110","11001","11110"];
-   if(glyph[0].length!==thin[0].length)throw Error("Emphasis changes sign width");
-   for(let j=0;j<glyph.length;j++)for(let i=0;i<glyph[j].length;i++)if(glyph[j][i]==="1")pixels.push([px+i,y*8+1+j]);
-   px+=thin[0].length+1;
-  }
-  if(selectedSign)for(const [i,j] of [[1,2],[2,3],[3,4],[2,5],[1,6]])pixels.push([x*8+i,y*8+j]);
-  for(const [i,j] of pixels)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)p(i+dx,j+dy,0);
-  for(const [i,j] of pixels)p(i,j,3);
-  const [,ry,w]=signs[k],result=[];
-  for(let i=0;i<w;i++)result.push(internEmphasis(tile(x+i,ry)));
-  a.set(old);return result;
- }
- for(let i=0;i<6;i++){
-  focusOffsets.push(focusMap.length);
-  focusMap.push(...emphasizedLabel(i,true));
- }
- const controlMap=emphasizedLabel(7,false);
- if(patterns.length+emphasisPatterns.length>249)throw Error("Terminal emphasis allocation");
  if(patterns.length>249)throw Error("Terminal bank-1 allocation");
  const plaques=[];
  for(let g=0;g<5;g++){
@@ -309,13 +246,12 @@ function terminalLandscape(){
   for(let y=0;y<14;y++)dst.set(src.slice(y*20,y*20+20),(y+3)*32);
   return Array.from(dst);
  }
- const header=`/* T7 interactive terminal: native scene, bank 1, hull 91..96. */\n#define ST_TERMINAL_TILES ${patterns.length}u\n#define ST_TERMINAL_EMPHASIS_TILES ${emphasisPatterns.length}u\n#define ST_TERMINAL_EMPHASIS_BASE ${baseCount+6}u\n#ifdef ST_HUB_TERMINAL_DATA\n`+
+ const header=`/* T7 interactive terminal: native scene, bank 1, hull 91..96. */\n#define ST_TERMINAL_TILES ${patterns.length}u\n#ifdef ST_HUB_TERMINAL_DATA\n`+
    decl("terminal_patterns",patterns.flat(),16).replace("static const","const")+
    decl("terminal_map_dma",padded(map),32).replace("static const","const")+
    decl("terminal_attrs_dma",padded(attrs),32).replace("static const","const")+
-   "#ifdef ST_UI_FONT_PREVIEW\n"+decl("terminal_emphasis_patterns",emphasisPatterns.flat(),16).replace("static const","const")+"#endif\n"+
-   `#else\nextern const uint8_t terminal_patterns[${patterns.length*16}u];\nextern const uint8_t terminal_map_dma[576u];\nextern const uint8_t terminal_attrs_dma[576u];\n#ifdef ST_UI_FONT_PREVIEW\nextern const uint8_t terminal_emphasis_patterns[${emphasisPatterns.length*16}u];\n#endif\n`+
-   decl("terminal_map",map,20)+decl("terminal_attrs",Array.from(attrs),20)+decl("terminal_plaques",plaques,16)+decl("terminal_signs",signs.flat(),3)+decl("terminal_selected",selected,6)+"#ifdef ST_UI_FONT_PREVIEW\n"+decl("terminal_focus_offsets",focusOffsets,6)+decl("terminal_focus_map",focusMap,8)+decl("terminal_control_map",controlMap,10)+"#endif\n#endif\n";
+   `#else\nextern const uint8_t terminal_patterns[${patterns.length*16}u];\nextern const uint8_t terminal_map_dma[576u];\nextern const uint8_t terminal_attrs_dma[576u];\n`+
+   decl("terminal_map",map,20)+decl("terminal_attrs",Array.from(attrs),20)+decl("terminal_plaques",plaques,16)+decl("terminal_signs",signs.flat(),3)+decl("terminal_selected",selected,6)+"#endif\n";
  return {header,count:patterns.length,signs};
 }
 function completeHeader(){

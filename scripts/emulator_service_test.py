@@ -3,7 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil, subprocess, sys
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option, terminal_data, terminal_label, terminal_hud, read_hub_fuel, preview_font_active, terminal_emphasis_data
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, terminal_data, terminal_label, terminal_hud, read_hub_fuel
 from emulator_autosave_test import raw
 
 def complete_map(p):
@@ -18,8 +18,6 @@ def dock_art(p,row):
         states=[terminal_label(p,i) for i in range(8)]
         assert None not in states and states.count(True)==1,states
         focus=states.index(True)
-        preview=preview_font_active(p)
-        if preview:emphasis_base,offsets,variants,controls,extra=terminal_emphasis_data()
         sx,sy,sw=signs[focus]
         unsigned=bool(p.memory[0xff40]&0x10)
         def tile(v):
@@ -41,16 +39,11 @@ def dock_art(p,row):
                     continue
                 active=y==sy and sx<=x<sx+sw
                 want=selected[focus] if active and x==sx else m[i]
-                if preview and active:want=variants[offsets[focus]+x-sx]
-                elif preview and y==signs[7][1] and signs[7][0]<=x<signs[7][0]+signs[7][2]:want=controls[x-signs[7][0]]
                 assert p.memory[0,pos]==want,(x,y,want,p.memory[0,pos])
                 assert attr==(14 if active else attrs[i]),(x,y,attr)
                 if want!=255 and not 91<=want<=96:
                     k=want if want<91 else want-6
-                    if preview and want>=emphasis_base:
-                        k=want-emphasis_base
-                        assert tile(want)==extra[16*k:16*(k+1)],(x,y,want)
-                    else:assert tile(want)==patterns[16*k:16*(k+1)],(x,y,want)
+                    assert tile(want)==patterns[16*k:16*(k+1)],(x,y,want)
                 if not any(y==r and a<=x<a+w for a,r,w in signs):
                     result.append(m[i])
         assert p.memory[0,0x9800+10*32+19]==255

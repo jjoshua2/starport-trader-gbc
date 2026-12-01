@@ -219,14 +219,6 @@ static void draw(void){
         gotoxy(1,16);printf("B: SOUND %s",st_audio_enabled() ? "ON" : "OFF");
         gotoxy(1,17);printf("UP:SLOTS %u R:HELP",(unsigned)(st_sram_selected_slot()+1u));
         st_cinematic_title();
-#ifdef ST_UI_FONT_PREVIEW
-        /* Primary action gets weight; secondary control gets key only. */
-        st_ui_emphasis_load();
-        if(saved_game_status && !resume_failed)
-            st_ui_emphasize_text(1u,13u,saved_game_status==ST_SAVE_RESULT?"A: LAST RESULT":"A: CONTINUE");
-        else st_ui_emphasize_text(1u,12u,"START: NEW GAME");
-        st_ui_emphasize_text(1u,16u,"B:");
-#endif
         return;
     }
     if(page==PAGE_FLIGHT_HELP){st_draw_flight_help(&game);return;}
@@ -278,7 +270,6 @@ static void draw(void){
         st_ui_emphasis_load();
         st_ui_emphasize_text(0u,0u,"MARKET"); /* not hold figures */
         st_ui_emphasize_text(0u,1u,st_system_names[game.current]);
-        st_ui_emphasize_text(0u,17u,"B:");
 #endif
     }else if(page==PAGE_TRADE){
         st_draw_trade_dialog(&game,dumping>=2u?enc_good:good,dumping,tab_sell,quantity,max_trade_quantity(),trade_price());
