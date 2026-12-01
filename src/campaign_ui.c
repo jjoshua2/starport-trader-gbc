@@ -54,9 +54,11 @@ static void event_title(uint8_t row,const char *src){
 #define EVENT_TITLE_AT(y,s) line(y,s)
 #endif
 void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
-    uint8_t event=st_campaign_event(g),warning_row=13u;
+    uint8_t event=st_campaign_event(g);
 #ifdef ST_WIDE_MOON_OFFER
-    if(event==ST_EVENT_MOON_SALE)warning_row=14u;
+#define WARNING_ROW (event==ST_EVENT_MOON_SALE?14u:13u)
+#else
+#define WARNING_ROW 13u
 #endif
     st_draw_event_art(event,feedback);
     line(0,"SPECIAL EVENT");
@@ -173,18 +175,19 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             line(8,"Warps may redirect.");break;
         default:line(6,"No event available");line(17,"B: PORT REPORT");return;
     }
-    if(feedback==ST_TRADE_NO_FUNDS)line(warning_row,"Not enough credits");
-    else if(feedback==ST_TRADE_NO_SPACE)line(warning_row,"Not enough free bays");
-    else if(feedback==ST_TRADE_NO_SLOT)line(warning_row,(event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_WILD_PICKUP) ? "No free berth" : event==ST_EVENT_MORGAN_LASER ? "No free weapon slot" : event==ST_EVENT_LIGHTNING_SHIELD ? "No free shield slot" : "No free gadget slot");
-    else if(feedback==ST_TRADE_UNAVAILABLE)line(warning_row,event==ST_EVENT_WILD_PICKUP ? (st_reactor_active(g) ? "Reactor aboard" : "Needs beam laser") : "Unavailable");
+    if(feedback==ST_TRADE_NO_FUNDS)line(WARNING_ROW,"Not enough credits");
+    else if(feedback==ST_TRADE_NO_SPACE)line(WARNING_ROW,"Not enough free bays");
+    else if(feedback==ST_TRADE_NO_SLOT)line(WARNING_ROW,(event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_WILD_PICKUP) ? "No free berth" : event==ST_EVENT_MORGAN_LASER ? "No free weapon slot" : event==ST_EVENT_LIGHTNING_SHIELD ? "No free shield slot" : "No free gadget slot");
+    else if(feedback==ST_TRADE_UNAVAILABLE)line(WARNING_ROW,event==ST_EVENT_WILD_PICKUP ? (st_reactor_active(g) ? "Reactor aboard" : "Needs beam laser") : "Unavailable");
     if(feedback==ST_TRADE_NO_FUNDS || feedback==ST_TRADE_NO_SPACE ||
        feedback==ST_TRADE_NO_SLOT || feedback==ST_TRADE_UNAVAILABLE)
-        st_ui_color_row(warning_row,ST_UI_DANGER);
+        st_ui_color_row(WARNING_ROW,ST_UI_DANGER);
     line(15,"A: ACCEPT");
     line(17,"B: PORT REPORT");
 }
 #undef EVENT_TITLE
 #undef EVENT_TITLE_AT
+#undef WARNING_ROW
 /* Six two-row entries keep details together without a WRAM text buffer.
  * Count every entry, even off-screen, so nothing can silently disappear. */
 #define ST_QUESTS_PER_PAGE 6u
