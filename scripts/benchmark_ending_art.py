@@ -10,7 +10,7 @@ import subprocess
 from emulator_defeat_test import boot, press, screen_lines
 from emulator_ending_art_test import check_ending_art
 from emulator_interrupted_save import cartridge
-from report_rom_banks import bank_budget
+from report_rom_banks import bank_budget, BANK_SIZE
 
 FIXTURES=(
     ("--preview-charter","moon","SETTLEMENT FOUNDED"),
@@ -71,8 +71,8 @@ def main():
     parser.add_argument("raw",type=Path)
     parser.add_argument("planner",type=Path)
     args=parser.parse_args()
-    packed_bank=bank_budget(args.packed.with_suffix(".map").read_text())[4]["code_bytes"]
-    raw_bank=bank_budget(args.raw.with_suffix(".map").read_text())[4]["code_bytes"]
+    packed_bank=bank_budget(args.packed.with_suffix(".map").read_text(), args.packed.stat().st_size//BANK_SIZE)[4]["code_bytes"]
+    raw_bank=bank_budget(args.raw.with_suffix(".map").read_text(), args.raw.stat().st_size//BANK_SIZE)[4]["code_bytes"]
     saving=raw_bank-packed_bank
     print(f"Ending bank 4 raw {raw_bank} B, packed {packed_bank} B, net saving {saving} B",flush=True)
     failed=[]

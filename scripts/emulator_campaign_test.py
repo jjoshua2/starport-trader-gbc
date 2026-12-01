@@ -63,6 +63,7 @@ DISTINCT_SCENES = {
     "AMBASSADOR JAREK", "JONATHAN WILD", "MORGAN'S REACTOR",
     "GEMULON RESCUED", "SPACE MONSTER", "DRAGONFLY SIGHTING",
     "SCARAB DESTROYED", "DANGEROUS EXPERIMENT", "MERCHANT PRINCE",
+    "SEALED CARGO", "ALIEN INVASION",
 }
 observed_scenes = {}
 
@@ -88,14 +89,38 @@ def open_event(emulator, title):
     print(f"Complete event dialogue {title}: {frames} frames",flush=True)
     assert title in screen_lines(emulator), screen_lines(emulator)
     assert screen_lines(emulator)[6]==title,screen_lines(emulator)
-    pixels=check_event_art(emulator)
+    check_event_art(emulator)
     if title in DISTINCT_SCENES:
+        # Compare actual displayed tile patterns, independent of palette and
+        # tile numbering. A recolored copy alone must not pass this check.
+        cells=bytes(v for y in range(2,6)
+                    for v in emulator.memory[0,0x9800+32*y+1:0x9800+32*y+19])
+        shape=b"".join(bytes(emulator.memory[1,0x8000+16*v:0x8010+16*v]) for v in cells)
         for name, prior in observed_scenes.items():
             if name!=title:
-                assert pixels!=prior, (title,name,"different events share an illustration")
-        observed_scenes[title]=pixels
+                assert shape!=prior, (title,name,"different events share tile geometry")
+        observed_scenes[title]=shape
     if title in DISTINCT_SCENES or title=="MOON FOR SALE":
         emulator.screen.image.save(Path("build/smoke")/("event-"+title.lower().replace(" ","-").replace("'","")+".png"))
+
+
+def check_additional_event_art(build_rom,planner):
+    from emulator_interrupted_save import cartridge
+    with TemporaryDirectory(prefix="starport-additional-event-art-") as temp:
+        for fixture_name,title,detail in (
+            ("sealed-cargo","SEALED CARGO","Contents unknown."),
+            ("invasion-offer","ALIEN INVASION","Deadline: 6 warps"),
+        ):
+            p=boot(fixture(build_rom,planner,temp,fixture_name))
+            try:
+                press(p,"a",settle=1200)
+                before=cartridge(p)
+                open_event(p,title)
+                assert detail in screen_lines(p),screen_lines(p)
+                press(p,"b")
+                assert cartridge(p)==before,"Browsing an illustrated offer changed SRAM"
+            finally:
+                p.stop(save=False)
 
 
 def check_passenger_and_invasion(build_rom, planner, out):
@@ -695,8 +720,9 @@ def main(build_rom, planner):
     check_boss_quests(build_rom, planner, out)
     check_port_alerts(build_rom, planner)
     check_quest_pagination(build_rom, planner, out)
+    check_additional_event_art(build_rom,planner)
     assert DISTINCT_SCENES==observed_scenes.keys(),observed_scenes.keys()
-    print("PASS: nine distinct native quest illustrations and existing 12-frame dialogue gate")
+    print("PASS: eleven distinct native quest illustrations and existing 12-frame dialogue gate")
     print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")
 
 
