@@ -31,24 +31,77 @@ def attributes(p):
     return tuple(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
 
 
+def setup_screen(p):
+    p.tick(1)
+    return tilemap(p),attributes(p),p.screen.image.convert("RGB").tobytes()
+
+def measure_setup(p,key,expected):
+    p.button_press(key)
+    for frame in range(1,13):
+        p.tick(1,render=False)
+        if frame==2:p.button_release(key)
+        assert not p.memory[0xff4d]&0x80, "setup entered turbo"
+        if tilemap(p)==expected[0] and attributes(p)==expected[1]:
+            p.button_release(key)
+            p.tick(4)
+            assert setup_screen(p)==expected,"setup partial redraw did not settle"
+            return frame
+    p.button_release(key)
+    raise AssertionError((key,screen_lines(p)))
+
 def check_setup_art(p, out):
+    saved=tuple(bank(p,i) for i in range(4))
     press(p,"select")
     rows=screen_lines(p)
     assert rows[0]=="NEW COMMANDER" and rows[3]=="Left: 0",rows
     attrs=attributes(p)
     assert attrs[0]==bytes([1])*20 and attrs[3]==bytes([3])*20
     assert attrs[5]==bytes([1])*20
+    assert rows[4]=="All points assigned" and rows[14]=="Dodge and escape"
+    assert rows[17]=="A/START OK  B BACK",rows
     original=tilemap(p)
     for row in (6,8,10,12):
         assert original[row][1:11]==bytes([237])*5+bytes([236])*5
         assert attrs[row]==bytes([0])+bytes([6])*10+bytes(9)
     p.screen.image.save(out/"commander-skill-gauges.png")
+    initial=setup_screen(p)
     press(p,"left")
-    assert screen_lines(p)[3]=="Left: 1" and screen_lines(p)[5]==">PILOT: 4"
-    assert attributes(p)[3]==bytes([4])*20
+    rows=screen_lines(p)
+    assert rows[3]=="Left: 1" and rows[5]==">PILOT: 4"
+    assert rows[4]=="Spend remaining pts" and rows[17]=="SPEND POINTS  B BACK",rows
+    assert attributes(p)[3]==attributes(p)[4]==attributes(p)[17]==bytes([4])*20
     assert tilemap(p)[6][1:11]==bytes([237])*4+bytes([236])*6
+    pending=setup_screen(p)
+    p.screen.image.save(out/"commander-unspent-points.png")
+    press(p,"a")
+    assert setup_screen(p)==pending,"Unspent skill points allowed launch"
     press(p,"right")
-    assert tilemap(p)==original and attributes(p)==attrs
+    assert setup_screen(p)==initial
+    edit=measure_setup(p,"left",pending)
+    assert edit<=8,edit
+    press(p,"right")
+    assert setup_screen(p)==initial
+    press(p,"down")
+    assert screen_lines(p)[14]=="Laser hit chance"
+    moved=setup_screen(p)
+    press(p,"up")
+    assert setup_screen(p)==initial
+    move=measure_setup(p,"down",moved)
+    assert move<=6,move
+    for help_text in ("Better trade prices","Damage and repairs","Sets game challenge"):
+        press(p,"down")
+        assert screen_lines(p)[14]==help_text,screen_lines(p)
+    press(p,"right")
+    assert screen_lines(p)[13]==">LEVEL: HARD"
+    partial=setup_screen(p)
+    press(p,"b")
+    press(p,"select")
+    assert setup_screen(p)==partial,"Full and partial setup differ"
+    press(p,"left")
+    press(p,"down")
+    assert setup_screen(p)==initial and tilemap(p)==original and attributes(p)==attrs
+    assert tuple(bank(p,i) for i in range(4))==saved,"Setup browsing wrote SRAM"
+    print(f"COMMANDER_SETUP cursor {move}f; point edit {edit}f",flush=True)
     press(p,"b")
 
 

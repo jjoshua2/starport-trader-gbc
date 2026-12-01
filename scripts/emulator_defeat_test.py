@@ -30,24 +30,25 @@ def screen_lines(emulator):
         first_tile = 0x9800 + row * 32
         tiles = emulator.memory[first_tile : first_tile + 20]
         rows.append("".join(chr(tile + 0x20) for tile in tiles).strip())
-    # The dock viewport occupies reserved columns 15..19, not text.
-    # Verify its exact VRAM bank/palette and tile range before masking it.
-    # During a partial frame its data may be incomplete, so expose those
-    # tiles until the complete native art is present.
-    dock = 9 if rows[17]=="START:SAVE SEL:INFO" else 5 if rows[3]=="SERVICE SHIP" else None
-    if dock is not None:
-        for y in range(dock,dock+6):
-            offset=0x9800+32*y+15
-            art=bytes(emulator.memory[0,offset:offset+5])
-            attr=bytes(emulator.memory[1,offset:offset+5])
-            if attr==b"\x0f"*5 and all(91<=v<=96 or 100<=v<=123 for v in art):
-                rows[y]="".join(chr(v+0x20) for v in emulator.memory[0,offset-15:offset]).strip()
+    # Only mask actual published bank-1 dock tiles, not text or partial
+    # screen data. Hub has a larger 8x9 viewport; service keeps 5x6.
+    viewport = (12,7,8,9,166) if rows[17]=="START:SAVE SEL:INFO" else (15,5,5,6,123) if rows[3]=="SERVICE SHIP" else None
+    if viewport is not None:
+        x,y,w,h,last=viewport
+        for row in range(y,y+h):
+            offset=0x9800+32*row+x
+            art=bytes(emulator.memory[0,offset:offset+w])
+            attr=bytes(emulator.memory[1,offset:offset+w])
+            if attr==bytes([15])*w and all(91<=v<=96 or 100<=v<=last for v in art):
+                rows[row]="".join(chr(v+0x20) for v in emulator.memory[0,offset-x:offset]).strip()
     return rows
 
 
 def open_hub_option(emulator, label):
+    # The hub's short SERVICE label opens the same full SERVICE SHIP page.
+    displayed="SERVICE" if label=="SERVICE SHIP" else label
     for _ in range(6):
-        if f"> {label}" in screen_lines(emulator):
+        if f"> {displayed}" in screen_lines(emulator):
             press(emulator, "a")
             return
         press(emulator, "down", settle=80)
