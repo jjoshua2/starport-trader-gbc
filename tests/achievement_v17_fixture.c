@@ -23,7 +23,7 @@ int main(int argc,char **argv){
     assert(ST_SAVE_VERSION==17u);
     st_scores_clear(&scores);
     start(ram,110000u,4u,"MIRA VOSS");
-    g.experiment_status=ST_EX_READY;
+    g.experiment_offer=ST_EVENT_NO_LOCATION;g.experiment_status=ST_EX_READY;
     g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
     assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
     st_save_store_profile_slots(ram,&g,&scores);
