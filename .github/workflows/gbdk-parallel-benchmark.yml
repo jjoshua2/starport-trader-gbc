@@ -1,0 +1,37 @@
+name: GBDK parallel compile experiment
+on:
+  pull_request:
+    paths:
+      - 'scripts/benchmark_gbdk_parallel.py'
+      - '.github/workflows/gbdk-parallel-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: starport-compiler-bench-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - name: Compare fresh serial and four-worker ROM builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          python3 scripts/benchmark_gbdk_parallel.py --jobs 4 2>&1 | tee build/gbdk-parallel-benchmark.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/gbdk-parallel-benchmark.log; then
+            echo 'ROM bank overlap detected'
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gbdk-parallel-benchmark
+          path: |
+            build/gbdk-parallel-benchmark.log
+            build/gbdk-parallel-benchmark/*/rom-bank-budget.json
+          if-no-files-found: error
