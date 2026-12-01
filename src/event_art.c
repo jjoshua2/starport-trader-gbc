@@ -1,5 +1,5 @@
 /* Native, original static special-event illustrations. GPL-2.0-or-later. */
-#pragma bank 12
+#pragma bank 15
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include "campaign.h"
@@ -47,8 +47,20 @@ void st_draw_event_art(uint8_t event,uint8_t feedback) __banked{
      * rows; all dialogue, requirements and choices stay visible. */
     fill_bkg_rect(0u,0u,20u,1u,0u);
     st_ui_color_row(0u,ST_UI_HEADING);
-    VBK_REG=VBK_ATTRIBUTES;
-    set_bkg_data(0u,ST_EVENT_TILE_COUNT,event_patterns);
+    /* A little-endian 16-bit presence mask followed by nonzero bytes
+     * reconstructs each original tile exactly. Use one tile of stack
+     * scratch to avoid a permanent WRAM buffer or new ROM bank. */
+    {
+        const uint8_t *src=event_patterns;
+        uint8_t tile[16],i,j;
+        VBK_REG=VBK_ATTRIBUTES;
+        for(i=0u;i<ST_EVENT_TILE_COUNT;i++){
+            uint16_t mask=*src++;
+            mask|=(uint16_t)*src++<<8;
+            for(j=0u;j<16u;j++,mask>>=1)tile[j]=(mask&1u)?*src++:0u;
+            set_bkg_data(i,1u,tile);
+        }
+    }
     VBK_REG=VBK_TILES;
     set_bkg_tiles(1u,2u,18u,4u,event_maps[kind]);
     fill_bkg_rect_attributes(1u,2u,18u,4u,14u);

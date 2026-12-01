@@ -327,13 +327,15 @@ static uint8_t distance_from_square(uint16_t sq){
         if(square<sq)lo=(uint16_t)(mid+1u);
         else hi=(uint16_t)(mid-1u);
     }
-    return (uint8_t)hi;
+    /* Palm Math.c rounds to the nearer square. For integer sq, round
+     * up iff sq > n*(n+1). Clamp synthetic out-of-geometry inputs at 187. */
+    return (uint8_t)(hi+(hi<187u && sq>hi*(hi+1u)));
 }
 uint8_t st_travel_distance(const STSystem *a,const STSystem *b){
     return distance_from_square(st_squared_distance(a,b));
 }
 /* Find the first nearest quest port at least 70 parsecs away, using the
- * same truncated distance and strict comparison as the original search.
+ * same rounded distance and strict comparison as the original search.
  * A squared upper bound excludes ties even if their actual squared
  * distances differ. Only a newly improving candidate needs a square root.
  * Zero is the sentinel for no candidate yet. */
@@ -341,18 +343,18 @@ uint8_t st_quest_distance_improves(uint16_t squared,uint16_t *upper){
     uint16_t distance;
 #ifdef ST_QUEST_DISTANCE_LEGACY
     distance=distance_from_square(squared);
-    if(distance<70u || (*upper && distance*distance>=*upper))return 0u;
+    if(distance<70u || (*upper && distance*(distance-1u)+1u>=*upper))return 0u;
 #else
-    if(squared<4900u || (*upper && squared>=*upper))return 0u;
+    if(squared<ST_QUEST_MIN_SQUARED || (*upper && squared>=*upper))return 0u;
     distance=distance_from_square(squared);
 #endif
-    *upper=distance*distance;
+    *upper=(uint16_t)(distance*(distance-1u)+1u);
     return 1u;
 }
 uint8_t st_within_travel_range(const STSystem *a,const STSystem *b,uint8_t fuel){
-    uint16_t next=(uint16_t)fuel+1u;
-    /* floor(sqrt(squared)) <= fuel exactly when the next square is larger. */
-    return fuel==UINT8_MAX || st_squared_distance(a,b)<next*next;
+    /* Nearest integer sqrt <= fuel iff squared <= fuel*(fuel+1).
+     * Fuel=255 retains the existing saturated synthetic-map behavior. */
+    return fuel==UINT8_MAX || st_squared_distance(a,b)<=(uint16_t)fuel*(fuel+1u);
 }
 /* All generation draws have nonzero state and a bound in 1..256.
  * Bypass the public 16-bit dispatch and repeated zero-state validation.
@@ -469,7 +471,7 @@ static inline uint8_t coord_delta(uint8_t a,uint8_t b){
 static uint8_t reachable_count_limit(const STGalaxy *g,uint8_t index,uint8_t tank,uint8_t limit){
     uint8_t i,count=0,dest=ST_SYSTEMS;
     const STSystem *a,*b=g->systems;
-    uint16_t next=(uint16_t)tank+1u,limit_sq=(uint16_t)(next*next);
+    uint16_t limit_sq=(uint16_t)tank*(tank+1u);
     if(index>=ST_SYSTEMS)return 0;
     a=&g->systems[index];
     for(i=0;i<ST_WORMHOLES;i++){
@@ -482,7 +484,7 @@ static uint8_t reachable_count_limit(const STGalaxy *g,uint8_t index,uint8_t tan
         if(i==index)continue;
         if(i==dest || tank==UINT8_MAX ||
            (coord_delta(a->x,b->x)<=tank && coord_delta(a->y,b->y)<=tank &&
-            st_squared_distance(a,b)<limit_sq)){
+            st_squared_distance(a,b)<=limit_sq)){
             if(++count>=limit)break;
         }
     }
@@ -543,13 +545,29 @@ static uint8_t placement_cell(const STSystem *w){
 }
 /* The same 16x16 spatial index also accelerates the initial port search.
  * Rebuild after the location shuffle. Only cells intersecting a 14-unit
- * bounding square can contain direct routes. A wormhole destination is
- * counted separately, exactly once, even if outside the local cells.
- * The old scan is retained for synthetic/out-of-bounds coordinates. */
+ * bounding square can contain direct routes. Palm Traveler.c uses the
+ * stricter squared tank radius and does not count wormholes for the initial
+ * port's three-neighbor rule. Retain a direct scan for synthetic maps. */
 #if ST_GNAT_FUEL_TANK != 14
 #error Regenerate exact starting radius table when changing Gnat range
 #endif
-static const uint8_t start_y[15]={14u,14u,14u,14u,14u,14u,13u,13u,12u,11u,11u,10u,8u,7u,5u};
+static const uint8_t start_y[15]={14u,13u,13u,13u,13u,13u,12u,12u,11u,10u,9u,8u,7u,5u,0u};
+/* The twelve named original quest destinations are reserved even before
+ * randomized quest placement. One compact predicate is shared with campaign. */
+uint8_t st_fixed_quest_world(uint8_t world){
+    static const uint8_t bits[15]={65u,0u,66u,0u,1u,2u,4u,8u,8u,0u,4u,0u,0u,32u,64u};
+    return world<ST_SYSTEMS && (bits[world>>3]&(1u<<(world&7u)))!=0u;
+}
+static uint8_t start_connected_scan(const STGalaxy *g,uint8_t index){
+    const STSystem *a=&g->systems[index],*b=g->systems;
+    uint8_t i,count=0u;
+    for(i=0u;i<ST_SYSTEMS;i++,b++){
+        uint8_t dx=coord_delta(a->x,b->x);
+        if(i!=index && dx<=14u && coord_delta(a->y,b->y)<=start_y[dx] && ++count>=3u)
+            return 1u;
+    }
+    return 0u;
+}
 static uint8_t build_start_grid(const STGalaxy *g,STPlacementGrid *grid){
     uint8_t i;
     const STSystem *w=g->systems;
@@ -568,16 +586,9 @@ static uint8_t build_start_grid(const STGalaxy *g,STPlacementGrid *grid){
 }
 static uint8_t start_connected(const STGalaxy *g,const STPlacementGrid *grid,uint8_t index,uint8_t indexed){
     const STSystem *w=&g->systems[index];
-    uint8_t x,y,row,count=0u,dest=ST_SYSTEMS,i,found;
+    uint8_t x,y,row,count=0u,found;
     uint8_t minx,miny,maxx,maxy;
-    if(!indexed)return reachable_count_limit(g,index,ST_GNAT_FUEL_TANK,3u)>=3u;
-    for(i=0u;i<ST_WORMHOLES;i++){
-        if(g->wormholes[i]==index){
-            dest=g->wormholes[i+1u==ST_WORMHOLES?0u:i+1u];
-            if(dest<ST_SYSTEMS && dest!=index)count=1u;
-            break;
-        }
-    }
+    if(!indexed)return start_connected_scan(g,index);
     minx=w->x>=14u?(uint8_t)((w->x-14u)>>4):0u;
     miny=w->y>=14u?(uint8_t)((w->y-14u)>>4):0u;
     maxx=(uint8_t)((w->x+14u)>>4);
@@ -589,7 +600,7 @@ static uint8_t start_connected(const STGalaxy *g,const STPlacementGrid *grid,uin
         for(x=minx;x<=maxx;x++){
             uint8_t j=grid->head[row+x];
             while(j<ST_SYSTEMS){
-                if(j!=index && j!=dest){
+                if(j!=index){
 #ifdef ST_STARTUP_REFERENCE
                     const STSystem *other=&g->systems[j];
                     uint8_t dx=coord_delta(other->x,w->x);
@@ -608,7 +619,7 @@ static uint8_t start_connected(const STGalaxy *g,const STPlacementGrid *grid,uin
 complete:
     found=count>=3u;
 #ifndef __SDCC
-    assert(found==(reachable_count_limit(g,index,ST_GNAT_FUEL_TANK,3u)>=3u));
+    assert(found==start_connected_scan(g,index));
 #endif
     return found;
 }
@@ -622,7 +633,7 @@ static uint8_t find_start_fallback(STGalaxy *g){
 #endif
     for(i=0;i<ST_SYSTEMS;i++){
         const STWorldMarket *w=&g->systems[i].market;
-        if(w->tech<1 || w->tech>=6)continue;
+        if(w->tech<1 || w->tech>=6 || st_fixed_quest_world(i))continue;
         /* Exact original starting ship range is Gnat fuel tank size 14. */
         if(!start_connected(g,&grid,i,indexed))continue;
         ++possibilities;
@@ -632,9 +643,11 @@ static uint8_t find_start_fallback(STGalaxy *g){
         /* Prefer a connected port of any tech level before accepting an
          * isolated world. Only consume a fallback draw when needed. */
         uint8_t candidate=(uint8_t)st_random(g,ST_SYSTEMS);
-        chosen=candidate;
         for(i=0;i<ST_SYSTEMS;i++){
-            if(start_connected(g,&grid,candidate,indexed))return candidate;
+            if(!st_fixed_quest_world(candidate)){
+                if(chosen==ST_SYSTEMS)chosen=candidate;
+                if(start_connected(g,&grid,candidate,indexed))return candidate;
+            }
             candidate=(uint8_t)((candidate+1u)%ST_SYSTEMS);
         }
     }
@@ -650,8 +663,8 @@ uint8_t st_find_start(STGalaxy *g){
     for(attempt=0u;attempt<12u;attempt++){
         uint8_t i=(uint8_t)st_random(g,ST_SYSTEMS);
         uint8_t tech=g->systems[i].market.tech;
-        if(tech>=1u && tech<6u &&
-           reachable_count_limit(g,i,ST_GNAT_FUEL_TANK,3u)>=3u)return i;
+        if(tech>=1u && tech<6u && !st_fixed_quest_world(i) &&
+           start_connected_scan(g,i))return i;
     }
 #endif
     return find_start_fallback(g);

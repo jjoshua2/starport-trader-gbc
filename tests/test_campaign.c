@@ -28,12 +28,14 @@ static void test_lottery(void){
     uint32_t seed,rng;
     for(d=0u;d<ST_DIFFICULTIES;d++){
         uint8_t offered=0u;
-        for(seed=1u;seed<=32u;seed++){
+        for(seed=1u;seed<=200u;seed++){
             assert(st_game_new(&g,seed,d));
             assert(g.credits==1000UL && st_campaign_valid(&g));
-            if(g.lottery_location==ST_EVENT_NO_LOCATION){
-                assert(st_campaign_event(&g)!=ST_EVENT_LOTTERY);continue;
+            assert(!st_fixed_quest_world(g.current));
+            if(d>=2u){
+                assert(g.lottery_location==ST_EVENT_NO_LOCATION && st_campaign_event(&g)!=ST_EVENT_LOTTERY);continue;
             }
+            assert(g.lottery_location==g.current);
             assert(d<2u && g.lottery_location==g.current);
             assert(st_campaign_event(&g)==ST_EVENT_LOTTERY);
             offered=1u;
@@ -56,7 +58,6 @@ static void test_lottery(void){
             assert(st_campaign_event(&g)==ST_EVENT_LOTTERY);
             g.credits=ST_MAX_CREDITS-1u;
             assert(st_campaign_accept(&g)==ST_TRADE_OK && g.credits==ST_MAX_CREDITS);
-            break;
         }
         assert(offered==(d<2u));
     }
@@ -161,12 +162,22 @@ int main(void){
     assert(g.campaign.locations[13]==ST_EVENT_NO_LOCATION);
     assert(st_campaign_accept(&g)==ST_TRADE_UNAVAILABLE);
 
-    /* An active quest with a missing pickup must recover safely; rescue restores
-     * an unused location and cannot grant a second completed reward. */
+    /* A current-format active mission without its pickup is impossible.
+     * Reject the CRC-valid bad record and recover the exact original port,
+     * rather than inventing a replacement world for obsolete previews. */
     reset();go(13);assert(st_campaign_accept(&g)==ST_TRADE_OK);
+    backup=g;
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
     g.campaign.locations[13]=ST_EVENT_NO_LOCATION;
-    g.services.escape_pod=1u;g.hull=0u;
+    assert(!st_campaign_valid(&g));
+    st_save_store_slots(ram,&g);
+    assert(st_save_slot_valid(ram+ST_SAVE_SLOT_BYTES,0));
+    assert(!st_save_load_slots(&restored,ram));
+    assert(st_save_recover_slots(&restored,ram)==ST_RESTORE_RECOVERED);
+    assert(!memcmp(&restored,&backup,sizeof(backup)));
+    g=restored;g.services.escape_pod=1u;g.hull=0u;
     assert(st_recovery_on_loss(&g) && !g.campaign.medicine && st_campaign_valid(&g));
+    assert(g.campaign.locations[13]==backup.campaign.locations[13]);
     go(13);assert(st_campaign_event(&g)==ST_EVENT_MEDICINE_PICKUP);
 
 

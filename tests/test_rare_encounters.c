@@ -139,6 +139,75 @@ static void test_marie(void){
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_ADVANCED && !g.encounter.active);
     assert(!st_rare_eligible(&g,ST_ENC_MARIE));
 }
+static void start_customs(uint8_t difficulty){
+    fresh(difficulty);
+    g.weapon[0]=2;
+    g.rare_seen=1u;
+    g.cargo[ST_GOOD_CRYSTALS]=1u;
+    encounter(ST_ENC_CUSTOMS);
+    memset(g.encounter.session.opponent.ship.weapon,-1,sizeof(g.encounter.session.opponent.ship.weapon));
+}
+static void test_customs_hostile(void){
+    STEncounterSession *s;
+    uint8_t actions[4],selected=0u,n,i,result;
+    uint16_t expected_rep;
+    uint32_t credits,kills;
+    int16_t score;
+    start_customs(2u);
+    s=&g.encounter.session;
+    assert(st_game_encounter_options(&g,actions,&selected)==3u && actions[0]==ST_ENC_ACTION_YIELD);
+    /* A shield prevents a one-round win, making the initial transition
+     * deterministic without depending on any particular combat roll. */
+    s->opponent.ship.shield[0]=2;s->opponent.ship.shield_strength[0]=300u;
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_STILL_FIGHTING);
+    assert(g.encounter.kind==ST_ENC_POLICE && s->hostile && g.police_score==-13);
+    n=st_game_encounter_options(&g,actions,&selected);
+    assert(n==3u && actions[2]==ST_ENC_ACTION_YIELD);
+    old=g;assert(st_game_encounter_action(&g,ST_ENC_ACTION_BRIBE)==ST_ENC_OUTCOME_INVALID && !memcmp(&g,&old,sizeof(g)));
+    memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+    assert(st_save_load_slots(&loaded,ram) && loaded.encounter.kind==ST_ENC_POLICE);
+    g=loaded;st_game_set_police_score(&g,-70);s->police_record=-70;
+    assert(st_game_encounter_options(&g,actions,&selected)==2u);
+    old=g;assert(st_game_encounter_action(&g,ST_ENC_ACTION_YIELD)==ST_ENC_OUTCOME_INVALID && !memcmp(&g,&old,sizeof(g)));
+    st_game_set_police_score(&g,-69);s->police_record=-69;
+    assert(st_game_encounter_options(&g,actions,&selected)==3u);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_YIELD)==ST_ENC_OUTCOME_ARRESTED);
+    assert(!g.encounter.active && g.police_score==-5 && !g.cargo[ST_GOOD_CRYSTALS] && g.days>loaded.days);
+
+    /* Retreat remains ordinary police behavior: allow passing, not
+     * surrender or repeated auto-combat. Also accept old CUSTOMS records. */
+    for(i=0u;i<2u;i++){
+        g=loaded;
+        if(i)g.encounter.kind=ST_ENC_CUSTOMS;
+        s->opponent.ship.hull=1u;
+        st_enc_session_react(s,s->player.hull,10u,roll,&g);
+        assert(s->opponent_fleeing && !s->opponent_surrendered);
+        assert(st_game_encounter_options(&g,actions,&selected)==2u);
+        assert(actions[0]==ST_ENC_ACTION_IGNORE && actions[1]==ST_ENC_ACTION_ATTACK);
+        assert(st_game_encounter_back_action(actions,2u)==ST_ENC_ACTION_IGNORE);
+        assert(!st_game_encounter_can_repeat(&g,ST_ENC_ACTION_ATTACK));
+        old=g;assert(st_game_encounter_action(&g,ST_ENC_ACTION_YIELD)==ST_ENC_OUTCOME_INVALID && !memcmp(&g,&old,sizeof(g)));
+        assert(st_game_encounter_action(&g,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_ADVANCED && !g.encounter.active);
+    }
+    start_customs(2u);s->opponent.ship.hull=1u;s->opponent.ship.engineer=1u;
+    memset(s->opponent.ship.shield,-1,sizeof(s->opponent.ship.shield));
+    memset(s->opponent.ship.shield_strength,0,sizeof(s->opponent.ship.shield_strength));
+    s->player.fighter=100u;credits=g.credits;kills=g.kills;
+    expected_rep=(uint16_t)(g.reputation+1u+(s->opponent.ship.ship_type>>1));
+    score=-10;
+    for(i=0u;i<100u && g.encounter.active;i++){
+        result=st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK);
+        score-=3;
+        if(result==ST_ENC_OUTCOME_WON)score-=6;
+        assert(g.police_score==score);
+    }
+    assert(!g.encounter.active && g.kills==kills+1u && g.reputation==expected_rep && g.credits==credits);
+    /* A first flee has the separate Palm record penalty, even if the
+     * Beginner commander immediately escapes. */
+    start_customs(0u);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_FLEE)==ST_ENC_OUTCOME_ESCAPED);
+    assert(!g.encounter.active && g.police_score==-10);
+}
 static void test_selection(void){
     uint16_t i,n=0u;uint32_t rng;
     fresh(2u);g.days=10u;rng=g.galaxy.rng_state;
@@ -150,7 +219,7 @@ static void test_selection(void){
     for(i=0u;i<10000u;i++)assert(st_rare_pick(&g)==ST_ENC_NONE);
 }
 int main(void){
-    test_active_tonic_save();test_visited_save();test_captains();test_tonic();test_marie();test_selection();
+    test_active_tonic_save();test_visited_save();test_captains();test_tonic();test_marie();test_customs_hostile();test_selection();
     puts("PASS: six rare encounters, one-time offers, equipment exchange, skill tonic limits, Marie loot/customs and SRAM");
     return 0;
 }
