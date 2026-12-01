@@ -654,7 +654,7 @@ def check_local_chart(build_rom,planner,directory):
             if frames==2:p.button_release("start")
             assert not p.memory[0xff4d]&0x80,"Local map entered turbo"
             rows=local_rows()
-            if rows[0].startswith("NAV / LOCAL") and rows[17] in ("A WARP B MAP UDNEXT","B: MAP"):
+            if rows[0].startswith("NAV / LOCAL") and rows[17] in ("U/D Pick A:Go B:Map","B: MAP"):
                 p.button_release("start");p.tick(4)
                 return frames
         p.button_release("start")
@@ -819,11 +819,63 @@ def check_local_chart(build_rom,planner,directory):
         press(p,"b");press(p,"b");press(p,"select");press(p,"right");press(p,"select");press(p,"select")
         press(p,"b");press(p,"b")
         open_hub_option(p,"GALAXY MAP");local_entry()
-        assert local_rows()[1]=="Gold: quest goal"
+        assert local_rows()[1]=="Cyan:warp Gold:quest"
+        assert map_attributes(p)[1]==bytes([2])*10+bytes([4])*10
         p.screen.image.save("build/smoke/navigator-local-clear.png")
         press(p,"b");press(p,"b")
         assert banks()==initial,"Local chart or tracking wrote SRAM"
         print(f"LOCAL_CHART entry {frames}f; cursor {move}f; exact relative coordinates, tracking, confirmation, no SRAM writes",flush=True)
+    finally:p.stop(save=False)
+    # Compare the same generated galaxy and starting tank without any
+    # active missions. This is the ordinary trading map, not a cleared
+    # tracker on a save that still has three active objectives.
+    normalrom=directory/"local-trade-chart.gbc"
+    shutil.copyfile(build_rom,normalrom)
+    normalrom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+        [planner.resolve(),"--local-trade-chart"]))
+    p=boot(normalrom)
+    try:
+        press(p,"a",settle=1200)
+        initial=banks()
+        q=subprocess.check_output([planner.resolve(),"--quest-coordinates"],input=initial[0]).decode().splitlines()
+        assert len(q)==1 and q[0].startswith("HOME "),q
+        data2=subprocess.check_output([planner.resolve(),"--local-coordinates"],input=initial[0]).decode().splitlines()
+        assert data2==data,"Ordinary-trading comparison must preserve exact geometry and tank"
+        open_hub_option(p,"GALAXY MAP")
+        ordinaryframes=local_entry()
+        assert local_rows()[1]=="Cyan: in range"
+        assert local_rows()[17]=="U/D Pick A:Go B:Map"
+        assert map_attributes(p)[1]==bytes([2])*20
+        # No hidden or artificially activated quest art anywhere in the
+        # background. Every actual star still uses the true range color.
+        assert all(pixel_index(x,y)!=3 for y in range(112) for x in range(144))
+        for name,(x,y,reachable) in points.items():
+            if 0<=x<144 and 0<=y<112:
+                assert pixel_index(x,y)==(2 if reachable or name==home else 1),(name,x,y)
+        def verify_pointer():
+            # Exactly the origin and one selected target sprite visible;
+            # OBJ bank 1 tile 255 contains the white pointer, not a box.
+            visible=[i for i in range(40) if 8<p.memory[0xfe00+i*4]<160 and
+                     0<p.memory[0xfe01+i*4]<168]
+            assert visible==[38,39],visible
+            selected=local_rows()[16].split()[0]
+            x,y,reachable=points[selected]
+            assert reachable
+            assert bytes(p.memory[0xfe9c:0xfea0])==bytes([16+y+12,8+x+4,255,15])
+            assert bytes(p.memory[1,0x8ff0:0x9000])==bytes([62,62,28,28,8,8]+[0]*10)
+        verify_pointer()
+        p.screen.image.save("build/smoke/navigator-local-trading.png")
+        first=snapshot()
+        press(p,"down")
+        verify_pointer()
+        assert snapshot()!=first
+        p.screen.image.save("build/smoke/navigator-local-trading-next.png")
+        press(p,"up")
+        verify_pointer()
+        assert snapshot()==first
+        press(p,"b");press(p,"b")
+        assert not p.memory[0xff40]&2 and banks()==initial
+        print(f"LOCAL_CHART ordinary trading entry {ordinaryframes}f, one visible cursor, no quest art or SRAM writes",flush=True)
     finally:p.stop(save=False)
     # A real fitted compactor keeps the wider view.
     longrom=directory/"local-long-range.gbc"
@@ -840,7 +892,7 @@ def check_local_chart(build_rom,planner,directory):
         assert tank==18
         open_hub_option(p,"GALAXY MAP")
         longframes=local_entry()
-        assert local_rows()[0].endswith(f"{fuel}/{tank}pc") and local_rows()[1]=="Gold: quest goal"
+        assert local_rows()[0].endswith(f"{fuel}/{tank}pc") and local_rows()[1]=="Cyan: in range"
         for item in data[1:]:
             name,x,y,near=item.split()
             x,y=72+2*(int(x)-hx),56+2*(int(y)-hy)

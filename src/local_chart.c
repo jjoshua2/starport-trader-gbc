@@ -52,8 +52,10 @@ static const palette_color_t plot_ink[4]={
 static const palette_color_t cursor_ink[4]={
     RGB(1,4,9),RGB(18,19,20),RGB(25,26,27),RGB(31,31,29)
 };
+/* One white downward pointer above the manually chosen planet.
+ * Never a second square/bracket that resembles a quest marker. */
 static const uint8_t cursor_tile[16]={
-    0xe7,0xe7,0x81,0x81,0x80,0x80,0,0,0,0,0x01,0x01,0x81,0x81,0xe7,0xe7
+    0x3e,0x3e,0x1c,0x1c,0x08,0x08,0,0,0,0,0,0,0,0,0,0
 };
 static const palette_color_t home_ink[4]={
     RGB(1,4,9),RGB(6,14,9),RGB(11,23,13),RGB(15,31,17)
@@ -264,7 +266,7 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
             sprintf(buf,"%upc %uL",(unsigned)cost,(unsigned)(g->fuel-cost));
         }
         local_text(11u,FOOTER_ROW,buf,0u);
-        local_text(0u,17u,"A WARP B MAP UDNEXT",0u);
+        local_text(0u,17u,"U/D Pick A:Go B:Map",0u);
     }else{
         local_text(0u,FOOTER_ROW,"NO ROUTES IN RANGE",0u);
         local_text(0u,17u,"B: MAP",0u);
@@ -300,11 +302,18 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
         sprintf(buf,"%u pc",(unsigned)st_travel_distance(home,goal));
         local_text(14u,1u,buf,0u);
         arrows=make_arrow(home,goal,arrow,scale,radius);
-    }else local_text(0u,1u,"Gold: quest goal",0u);
+    }else if(known){
+        local_text(0u,1u,"Cyan:warp",0u);
+        local_text(10u,1u,"Gold:quest",0u);
+    }else local_text(0u,1u,"Cyan: in range",0u);
     st_ui_color_row(0u,ST_UI_HEADING);
     fill_bkg_rect_attributes(12u,0u,8u,1u,ST_UI_INFO);
     VBK_REG=VBK_TILES;
-    st_ui_color_row(1u,ST_UI_CAUTION);
+    st_ui_color_row(1u,track_valid(g,tracked)?ST_UI_CAUTION:ST_UI_INFO);
+    if(known && !track_valid(g,tracked)){
+        fill_bkg_rect_attributes(10u,1u,10u,1u,ST_UI_CAUTION);
+        VBK_REG=VBK_TILES;
+    }
     st_map_reachable_set(g,bits);
     for(i=0u;i<ST_SYSTEMS;i++){
         const STSystem *w=&g->galaxy.systems[i];
