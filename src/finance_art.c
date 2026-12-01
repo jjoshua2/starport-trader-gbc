@@ -1,4 +1,4 @@
-/* Original native finance art, separate from bank-2 transaction UI.
+/* Original native finance art, in ROM bank18.
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 #pragma bank 18
