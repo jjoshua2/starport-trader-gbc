@@ -29,7 +29,7 @@ $(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c 
 $(ROM): scripts/build_gbc.py
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
 $(ROM): src/audio.c src/audio.h
-$(ROM): src/encounter_ui.c src/encounter_ui.h
+$(ROM): src/encounter_ui.c src/encounter_ui.h src/wram_copy.h
 ifneq (,$(findstring -DST_WIDE_DIRECT_DMA,$(GBC_CPPFLAGS)))
 # The data-only bank-17 module precedes the renderer in link order.
 $(ROM): src/battle_wide_data.c

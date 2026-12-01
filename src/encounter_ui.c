@@ -229,85 +229,9 @@ static void publish_auto_hud(const STGame *g){
  * before EI/RET. No SRAM, no second live game and no save layout changes.
  * Bank 0 and 1 map the same switchable WRAM; all callers run in bank 1. */
 typedef char st_auto_snapshot_fits[(sizeof(STGame)<=4096u)?1:-1];
-static void copy_auto_chunk(uint8_t *live,uint8_t *spare,uint16_t count,
-                            uint16_t restore) __sdcccall(0) __naked {
-    __asm
-        ldhl sp,#2
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
-        push de
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
-        ld b,(hl)
-        inc hl
-        inc hl
-        ld a,(hl)
-        pop hl
-        di
-        or a
-        jr nz,005$
-        ld a,h
-        cp #0xd0
-        jr nc,003$
-        ld a,#2
-        ld (0xff70),a
-001$:
-        ld a,(hl+)
-        ld (de),a
-        inc de
-        dec b
-        jr nz,001$
-        jr 009$
-003$:
-        ; Live bytes in bank 1; ferry through C to bank 2.
-        ld a,(hl+)
-        ld c,a
-        ld a,#2
-        ld (0xff70),a
-        ld a,c
-        ld (de),a
-        inc de
-        ld a,#1
-        ld (0xff70),a
-        dec b
-        jr nz,003$
-        jr 009$
-005$:
-        ld a,h
-        cp #0xd0
-        jr nc,007$
-        ld a,#2
-        ld (0xff70),a
-006$:
-        ld a,(de)
-        inc de
-        ld (hl+),a
-        dec b
-        jr nz,006$
-        jr 009$
-007$:
-        ld a,#2
-        ld (0xff70),a
-        ld a,(de)
-        inc de
-        ld c,a
-        ld a,#1
-        ld (0xff70),a
-        ld a,c
-        ld (hl+),a
-        dec b
-        jr nz,007$
-009$:
-        ld a,#1
-        ld (0xff70),a
-        ei
-        ret
-    __endasm;
-}
+#define ST_WRAM_COPY_BANK 2
+#define ST_WRAM_COPY_CHUNK copy_auto_chunk
+#include "wram_copy.h"
 static void copy_auto_game(STGame *g,uint8_t restore){
     uint8_t *live=(uint8_t *)g;
     uint16_t offset=0u;
