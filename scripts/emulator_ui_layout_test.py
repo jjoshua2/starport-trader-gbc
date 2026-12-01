@@ -369,6 +369,10 @@ def check_equipment_sale(p,out):
     assert tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))==attrs
     press(p,"select")
     assert screen_lines(p)[2]=="INSTALLED EQUIPMENT"
+    assert screen_lines(p)[8]=="1 Energy 22/100",screen_lines(p)
+    condition=bytes(p.memory[1,0x9800+8*32:0x9800+8*32+20])
+    assert condition==bytes([5])*20,"Low installed shield charge must be red"
+    p.screen.image.save(out/"installed-equipment-low-charge.png")
     press(p,"b")
     assert screen_lines(p)==rows and tilemap(p)==expected
     assert tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))==attrs

@@ -11,6 +11,8 @@ void st_draw_commander_stats(const STGame *game) __banked;
 void st_draw_installed_gear(const STGame *game) __banked;
 void st_name_editor_begin(uint32_t seed) __banked;
 void st_name_picker_prepare(char *name,uint32_t seed,uint8_t has_save) __banked;
+/* Same-mode edits publish only the changed fields; rebuild on mode change. */
+enum { ST_NAME_STAY,ST_NAME_EXIT,ST_NAME_REBUILD };
 uint8_t st_name_editor_key(char *name,uint8_t key) __banked;
 void st_draw_name_editor(void) __banked;
 #endif
