@@ -154,7 +154,7 @@ void st_cinematic_clear(void) __banked {
     HIDE_SPRITES;
     if(contact_wide){
         uint8_t i;
-        for(i=31u;i<36u;i++)hide_sprite(i);
+        for(i=31u;i<40u;i++)hide_sprite(i);
         SPRITES_8x8;contact_wide=0u;
     }
     if (mural_rows) {
