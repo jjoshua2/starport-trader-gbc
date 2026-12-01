@@ -113,7 +113,7 @@ def check(p, out):
     assert terminal_hud(p)[1:]==("65535","99999999","70/70","Termite"),terminal_hud(p)
     assert rows[0]!="STARPORT TRADER"
     assert read_hub_fuel(p)=="13/13"
-    assert screen_lines(p)[17]=="SELECT: PORT"
+    assert screen_lines(p)[17]=="SELECT: PORT INFO"
     open_hub_option(p, "MARKET")
     assert screen_lines(p)[16] == "Repay debt first", screen_lines(p)
     for _ in range(10):

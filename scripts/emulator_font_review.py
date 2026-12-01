@@ -56,7 +56,7 @@ def run(rom, planner, out, expected, candidate):
                     capture(p,"news")
                     press(p,"b");press(p,"b")
                 else:
-                    capture(p,"spaceport","SELECT: PORT","> MARKET")
+                    capture(p,"spaceport","SELECT: PORT INFO","> MARKET")
                     for label,name in (("MARKET","market"),("GALAXY MAP","map"),("SHIPYARD","shipyard"),
                                        ("SERVICE SHIP","service"),("BANK","bank"),("CAREER","career")):
                         open_hub_option(p,label)

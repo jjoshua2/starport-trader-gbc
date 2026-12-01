@@ -281,7 +281,7 @@ def check_tech_docks(rom,planner):
                     check_condition_gauge(p,4,2,3,40)
                     check_condition_gauge(p,14,2,3,40)
                     assert terminal_hud(p)[1:]==('0','1000','0/15','Gnat'),terminal_hud(p)
-                    assert screen_lines(p)[17]=='SELECT: PORT'
+                    assert screen_lines(p)[17]=='SELECT: PORT INFO'
                     assert screen_lines(p)[4]=='Day 0'
                     img.save(out/"dock-tech-7.png")
                     check_ui_font(p,font_at_title)

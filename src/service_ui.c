@@ -162,7 +162,7 @@ static void terminal_hud(const STGame *g){
     hub_text_at(7u,14u,ship,0u);
     fill_bkg_rect_attributes(7u,14u,(uint8_t)strlen(ship),1u,0u);
     VBK_REG=VBK_TILES;
-    hub_text_at(4u,17u,"SELECT: PORT",0u);
+    hub_text_at(1u,17u,"SELECT: PORT INFO",0u);
 }
 /* Bank the hub renderer separately to leave room for new controller paths. */
 void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED {

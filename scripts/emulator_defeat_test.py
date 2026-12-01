@@ -81,7 +81,7 @@ def screen_lines(emulator):
     # screen data. Hub has a larger 8x9 viewport; service keeps 5x6.
     # Recover logical labels only from the actual native glyph tile
     # sequence and selection attributes, not from the expected row alone.
-    if rows[17]=="SELECT: PORT" and emulator.memory[1,0x9800+14*32]&8:
+    if rows[17]=="SELECT: PORT INFO" and emulator.memory[1,0x9800+14*32]&8:
         hud=terminal_hud(emulator)
         for row in range(3,17):
             off=0x9800+32*row
@@ -116,14 +116,14 @@ def screen_lines(emulator):
     return rows
 
 
-HUB_FOOTERS=("START:SAVE SEL:INFO","SELECT: PORT")
+HUB_FOOTERS=("START:SAVE SEL:INFO","SELECT: PORT INFO")
 
 def read_hub_fuel(p):
     """Exact fuel stays on Service, not a manufactured numeric hub row."""
     rows=screen_lines(p)
     m=re.search(r"Fuel (\d+/\d+)$",rows[4])
     if m:return m.group(1)
-    assert rows[17]=="SELECT: PORT",rows
+    assert rows[17]=="SELECT: PORT INFO",rows
     focus=next(row[2:] for row in rows if row.startswith("> "))
     open_hub_option(p,"SERVICE SHIP")
     fuel=screen_lines(p)[5]
