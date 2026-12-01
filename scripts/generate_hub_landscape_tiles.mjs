@@ -181,6 +181,36 @@ function terminalLandscape(){
  rect(0,80,160,8,1);line(0,80,159,80,2);
  line(9,79,1,87,3);line(153,79,159,85,3);
  for(const x of [18,45,109,137]){rect(x,84,8,2,2);p(x,84,3)}
+ // Distinct usable-looking entrances, rather than a row of identical
+ // illuminated windows. All are invented architecture; no hidden
+ // information or actual stock/quest state is encoded in scenery.
+ // Market: recessed delivery shutters and stacked cargo crates.
+ rect(0,25,48,11,1);line(0,25,47,25,3);line(0,35,47,35,2);
+ for(const x of [4,20,36]){
+  rect(x,27,10,8,0);line(x,27,x+9,27,2);
+  rect(x+1,30,4,4,2);p(x+2,31,3);rect(x+5,29,4,5,1);line(x+5,29,x+8,29,3);
+ }
+ // Navigator: panoramic holographic chart behind the existing sign.
+ rect(57,32,47,8,0);line(57,32,103,32,2);line(57,39,103,39,2);
+ for(const seg of [[62,37,72,34],[72,34,83,37],[83,37,95,34]])line(...seg,1);
+ for(const [x,y] of [[62,37],[72,34],[83,37],[95,34]]){p(x,y,3);p(x+1,y,2);}
+ // Shipyard: broad, recessed launch tunnel; rails and a wide rolling door.
+ rect(0,48,40,16,0);rect(1,48,38,2,2);line(2,48,37,48,3);
+ rect(2,50,3,13,2);rect(35,50,3,13,2);rect(7,51,26,9,1);
+ for(const y of [53,56,59])line(7,y,32,y,2);
+ for(const x of [10,29]){line(x,61,x-2+(x>20?4:0),65,3);}
+ // Service: low docking arm and power coupler above the work lane.
+ palette(12,7,3,1,2);
+ rect(98,57,20,7,0);line(98,57,117,57,2);rect(100,59,5,4,2);
+ line(105,60,111,60,3);rect(111,59,5,4,1);p(114,60,3);
+ // Bank: small armored vault entrance with double vertical lock bars.
+ palette(16,8,3,1,1);
+ rect(128,64,24,8,0);line(128,64,151,64,2);rect(132,65,16,7,1);
+ line(135,65,135,71,3);line(144,65,144,71,3);
+ rect(138,67,4,3,2);p(140,68,3);
+ // Career office: illuminated doorway and three slim glass panels.
+ rect(9,65,29,7,0);line(9,65,37,65,2);
+ for(const x of [12,20,28]){rect(x,66,5,5,1);line(x,66,x+4,66,3);p(x+2,69,2);}
  // Original compact 5x5 letters with a one-pixel dark silhouette.
  // Leave all other pixels of the architecture visible, even inside
  // the label cells. No opaque black rectangle or padding tiles.
