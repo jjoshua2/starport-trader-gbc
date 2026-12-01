@@ -7,7 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines, check_story_frame, check_story_heading, check_wide_moon
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, check_story_frame, check_story_heading, check_wide_moon, check_wide_jarek
 from generate_encounter_tiles import SPECIALS
 
 
@@ -71,7 +71,9 @@ observed_scenes = {}
 
 
 def open_event(emulator, title):
-    wide=title=="MOON FOR SALE" and os.environ.get("STORY_WIDE_REVIEW")=="1"
+    moon=title=="MOON FOR SALE" and os.environ.get("STORY_WIDE_REVIEW")=="1"
+    jarek=title=="AMBASSADOR JAREK" and os.environ.get("STORY_JAREK_REVIEW")=="1"
+    wide=moon or jarek
     title_row=10 if wide else 6
     press(emulator, "select")
     # Measure full dialogue tilemap publication, not the first drawn
@@ -91,7 +93,7 @@ def open_event(emulator, title):
         emulator.button_release("a")
         # Preserve late actual-ROM visual evidence, but never waive the
         # original 12-frame gate or publish it as a passing screenshot.
-        diagnostic=os.environ.get("MOON_LATE_CAPTURE")
+        diagnostic=os.environ.get("JAREK_LATE_CAPTURE" if jarek else "MOON_LATE_CAPTURE")
         if wide and diagnostic:
             emulator.tick(120,render=True)
             emulator.screen.image.save(Path(diagnostic))
@@ -100,15 +102,17 @@ def open_event(emulator, title):
     assert title in screen_lines(emulator), screen_lines(emulator)
     assert screen_lines(emulator)[title_row]==title,screen_lines(emulator)
     check_story_heading(emulator,title_row,title)
-    if wide:
+    if moon:
         check_wide_moon(emulator)
+    elif jarek:
+        check_wide_jarek(emulator)
     else:
         check_event_art(emulator)
     if title in DISTINCT_SCENES:
         # Compare actual displayed tile patterns, independent of palette and
         # tile numbering. A recolored copy alone must not pass this check.
-        cells=bytes(v for y in range(2,6)
-                    for v in emulator.memory[0,0x9800+32*y+1:0x9800+32*y+19])
+        cells=bytes(v for y in range(2,10 if wide else 6)
+                    for v in emulator.memory[0,0x9800+32*y+(0 if wide else 1):0x9800+32*y+(20 if wide else 19)])
         # GBDK background writes follow LCDC.4; sprite memory's unsigned
         # base is not necessarily the background tile data address.
         def pattern(tile):

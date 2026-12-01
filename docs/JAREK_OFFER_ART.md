@@ -1,0 +1,3 @@
+# Art-first Jarek encounter prototype
+
+Opt-in only, stacked on the moon draft at c1d4728. Original 160×64 portrait in an orbital terminal, two palettes and 113 deduplicated patterns (2128 bytes including map and attributes). The same bank-32 drawing and guarded transfer implementation serves both scenes; no new persistent RAM. The original destination, berth requirement, warning, and controls remain intact. The other quest states and ordinary ROM keep their existing layouts. Preserve the 12-frame event deadline. Compare the same font and same fixture before/after, verify exact native VRAM and refusal/cancel paths. No production DMA or physical validation claim; keep both opt-in prototypes pending actual CI and review.

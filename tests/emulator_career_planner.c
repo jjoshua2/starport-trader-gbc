@@ -294,13 +294,14 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             game.credits=450000UL;
             if(st_campaign_event(&game)!=ST_EVENT_MOON_SALE)return 1;
         }
-    } else if (!strcmp(type, "--campaign-jarek") || !strcmp(type, "--campaign-jarek-delivery")) {
+    } else if (!strcmp(type, "--campaign-jarek") || !strcmp(type, "--campaign-jarek-delivery") || !strcmp(type, "--campaign-jarek-no-berth")) {
         game.current=game.campaign_extra.jarek_location;
         if(game.current>=ST_SYSTEMS)return 1;
         game.credits=200000UL;
         game.galaxy.systems[game.current].market.tech=7u;
         st_game_quotes(&game);
-        if(st_game_purchase_ship(&game,4u)!=ST_TRADE_OK)return 1;
+        if(strcmp(type,"--campaign-jarek-no-berth") && st_game_purchase_ship(&game,4u)!=ST_TRADE_OK)return 1;
+        if(!strcmp(type,"--campaign-jarek-no-berth") && st_campaign_event(&game)!=ST_EVENT_JAREK_PICKUP)return 1;
         if(!strcmp(type,"--campaign-jarek-delivery")){
             if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
             game.current=ST_EVENT_DEVIDIA;

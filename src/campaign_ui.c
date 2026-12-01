@@ -56,7 +56,11 @@ static void event_title(uint8_t row,const char *src){
 void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     uint8_t event=st_campaign_event(g);
 #ifdef ST_WIDE_MOON_OFFER
+#ifdef ST_WIDE_JAREK_OFFER
+#define WARNING_ROW ((event==ST_EVENT_MOON_SALE || event==ST_EVENT_JAREK_PICKUP)?14u:13u)
+#else
 #define WARNING_ROW (event==ST_EVENT_MOON_SALE?14u:13u)
+#endif
 #else
 #define WARNING_ROW 13u
 #endif
@@ -117,8 +121,14 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             EVENT_TITLE("PROFESSOR BERGER");line(7,"Deliver the artifact.");
             line(10,"Reward: 20000 cr");break;
         case ST_EVENT_JAREK_PICKUP:
+#ifdef ST_WIDE_JAREK_OFFER
+            EVENT_TITLE_AT(10u,"AMBASSADOR JAREK");line(11,"Escort him safely");line(12,"to Devidia.");
+            line(13,"Needs one free berth");
+#else
             EVENT_TITLE("AMBASSADOR JAREK");line(7,"Escort him safely");line(8,"to Devidia.");
-            line(10,"Needs one free berth");break;
+            line(10,"Needs one free berth");
+#endif
+            break;
         case ST_EVENT_JAREK_DELIVERY:
             EVENT_TITLE("JAREK ARRIVES");line(7,"Return Jarek home.");
             line(10,"Trader skill +1");break;

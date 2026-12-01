@@ -5,6 +5,16 @@
 #include "event_art.h"
 #include "ui_colors.h"
 #include "moon_offer_tiles.h"
+#ifdef ST_WIDE_JAREK_OFFER
+#include "jarek_offer_tiles.h"
+#if ST_JAREK_OFFER_COUNT > 128u
+#error Jarek art exceeds its disjoint VRAM allocation
+#endif
+static const palette_color_t jarek_palette[8]={
+    RGB(3,5,9),RGB(12,11,13),RGB(23,17,11),RGB(31,27,20),
+    RGB(2,4,9),RGB(5,11,18),RGB(12,23,25),RGB(26,31,29)
+};
+#endif
 #if ST_MOON_OFFER_COUNT > 128u
 #error Moon art exceeds its disjoint VRAM allocation
 #endif
@@ -21,8 +31,7 @@ static uint8_t early_vblank(void){
     uint8_t line=LY_REG;
     return line>=144u && line<=146u;
 }
-static uint8_t moon_dma_chunk(uint8_t tile,uint8_t count){
-    const uint8_t *src=moon_offer_tiles+(uint16_t)tile*16u;
+static uint8_t story_dma_chunk(const uint8_t *src,uint8_t tile,uint8_t count){
     uint16_t addr=(uint16_t)src,dst;
     uint8_t copied=0u;
     if((addr&15u) || addr<0x4000u ||
@@ -44,22 +53,31 @@ static uint8_t moon_dma_chunk(uint8_t tile,uint8_t count){
     return copied;
 }
 #endif
-void st_draw_moon_offer_art(void) __banked {
-    set_bkg_palette(6u,2u,moon_palette);
+/* All pointers refer to this same mapped ROM bank. */
+static void draw_wide_story(const palette_color_t *palette,const uint8_t *tiles,
+                            uint8_t count,const uint8_t *attrs,const uint8_t *map){
+    set_bkg_palette(6u,2u,palette);
     VBK_REG=VBK_ATTRIBUTES;
 #ifdef ST_MOON_CPU_UPLOAD
-    set_bkg_data(0u,ST_MOON_OFFER_COUNT,moon_offer_tiles);
+    set_bkg_data(0u,count,tiles);
 #else
-    /* At most 64 blocks per early VBlank, with safe CPU-copy fallback.
-     * 64 blocks take about five scanlines at normal speed. */
-    if(!moon_dma_chunk(0u,64u))
-        set_bkg_data(0u,64u,moon_offer_tiles);
-    if(!moon_dma_chunk(64u,ST_MOON_OFFER_COUNT-64u))
-        set_bkg_data(64u,ST_MOON_OFFER_COUNT-64u,moon_offer_tiles+1024u);
+    uint8_t first=count>64u?64u:count;
+    if(!story_dma_chunk(tiles,0u,first))
+        set_bkg_data(0u,first,tiles);
+    if(count>first && !story_dma_chunk(tiles+1024u,64u,count-first))
+        set_bkg_data(64u,count-first,tiles+1024u);
 #endif
     VBK_REG=VBK_ATTRIBUTES;
-    set_bkg_tiles(0u,2u,20u,8u,moon_offer_attrs);
+    set_bkg_tiles(0u,2u,20u,8u,attrs);
     VBK_REG=VBK_TILES;
-    set_bkg_tiles(0u,2u,20u,8u,moon_offer_map);
+    set_bkg_tiles(0u,2u,20u,8u,map);
     st_ui_color_row(10u,ST_UI_HEADING);
 }
+void st_draw_moon_offer_art(void) __banked {
+    draw_wide_story(moon_palette,moon_offer_tiles,ST_MOON_OFFER_COUNT,moon_offer_attrs,moon_offer_map);
+}
+#ifdef ST_WIDE_JAREK_OFFER
+void st_draw_jarek_offer_art(void) __banked {
+    draw_wide_story(jarek_palette,jarek_offer_tiles,ST_JAREK_OFFER_COUNT,jarek_offer_attrs,jarek_offer_map);
+}
+#endif

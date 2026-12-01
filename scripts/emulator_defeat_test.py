@@ -5,6 +5,7 @@ import shutil
 import sys
 import os
 import re
+from functools import lru_cache
 from tempfile import TemporaryDirectory
 
 from pyboy import PyBoy
@@ -98,6 +99,26 @@ def check_wide_moon(p):
     assert len(image.crop((0,56,160,80)).getcolors())==4
     return image.crop((0,16,160,80)).tobytes()
 
+@lru_cache(maxsize=None)
+def jarek_offer_data(name):
+    source=(Path(__file__).resolve().parents[1]/"src/jarek_offer_tiles.h").read_text()
+    match=re.search(r"\b"+name+r"\[\d+u\]=\{([^}]+)\}",source)
+    assert match,name
+    return bytes(map(int,re.findall(r"\d+",match.group(1))))
+
+def wide_jarek_matches(p):
+    return bytes(v for y in range(2,10) for v in p.memory[1,0x9800+32*y:0x9800+32*y+20])==jarek_offer_data("jarek_offer_attrs")
+
+def check_wide_jarek(p):
+    assert wide_jarek_matches(p)
+    tiles=jarek_offer_data("jarek_offer_tiles")
+    assert story_tile_bytes(p,1,0,len(tiles)//16)==tiles
+    assert bytes(v for y in range(2,10) for v in p.memory[0,0x9800+32*y:0x9800+32*y+20])==jarek_offer_data("jarek_offer_map")
+    image=p.screen.image.convert("RGB")
+    assert len(image.crop((96,24,136,64)).getcolors())==4
+    assert len(image.crop((0,16,80,64)).getcolors())==4
+    return image.crop((0,16,160,80)).tobytes()
+
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     rows = []
@@ -132,7 +153,8 @@ def screen_lines(emulator):
             chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
             for v,a in zip(emulator.memory[0,offset:offset+20],
                            emulator.memory[1,offset:offset+20])).strip()
-    if rows[0]=="SPECIAL EVENT" and wide_moon_matches(emulator):
+    if rows[0]=="SPECIAL EVENT" and (wide_moon_matches(emulator) or
+            (os.environ.get("STORY_JAREK_REVIEW")=="1" and wide_jarek_matches(emulator))):
         for y in range(2,10):
             rows[y]=""
         offset=0x9800+32*10
