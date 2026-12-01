@@ -1,6 +1,11 @@
-name: WRAM tech chart cache benchmark
+name: WRAM chart cache benchmark
 on:
   workflow_dispatch:
+    inputs:
+      original_scan:
+        description: Compare against the original uncached technology renderer
+        type: boolean
+        default: false
   pull_request:
     paths: ['src/galaxy_render.c', 'scripts/emulator_map_cache.py', '.github/workflows/map-cache.yml']
   push:
@@ -22,13 +27,22 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
-      - name: Build candidate and old renderer with identical game sources
+      - name: Build candidate and selected renderer control
+        env:
+          ORIGINAL_SCAN: ${{ inputs.original_scan || false }}
         run: |
           set -euo pipefail
           mkdir -p build
           make ROM=build/map-cache.gbc 2>&1 | tee build/map-cache.log
-          make ROM=build/map-reference.gbc GBC_CPPFLAGS=-DST_MAP_CACHE_REFERENCE 2>&1 | tee build/map-reference.log
+          control=-DST_MAP_RAW_REFERENCE
+          if [ "$ORIGINAL_SCAN" = true ]; then control=-DST_MAP_CACHE_REFERENCE; fi
+          make ROM=build/map-reference.gbc GBC_CPPFLAGS="$control" 2>&1 | tee build/map-reference.log
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/map-{cache,reference}.log; then exit 1; fi
           make build/career-replay-planner
       - name: Measure complete redraws and verify bank ownership
-        run: python scripts/emulator_map_cache.py build/map-cache.gbc build/map-reference.gbc build/career-replay-planner
+        env:
+          ORIGINAL_SCAN: ${{ inputs.original_scan || false }}
+        run: |
+          mode=--packed-reference
+          if [ "$ORIGINAL_SCAN" = true ]; then mode=""; fi
+          python scripts/emulator_map_cache.py build/map-cache.gbc build/map-reference.gbc build/career-replay-planner $mode
