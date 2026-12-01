@@ -477,6 +477,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(style){
                 uint16_t charge=st_game_shield_total(&game,0u);
                 if(st_game_encounter_action(&trial,act)!=ST_ENC_OUTCOME_STILL_FIGHTING)continue;
+                if(style!=4u && (!st_game_encounter_can_repeat(&trial,act) ||
+                    st_game_auto_pause(&trial,game.hull,charge)))continue;
                 if(style==4u){
                     if(trial.hull>25u && trial.hull<=50u && trial.encounter.session.opponent.ship.hull>50u &&
                        trial.encounter.session.opponent.ship.hull<=100u)break;
@@ -487,7 +489,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(shield_only){
                 /* A real mutual shield-only exchange, not fabricated FX. */
                 if(st_game_encounter_action(&trial,act)==ST_ENC_OUTCOME_STILL_FIGHTING &&
-                   trial.hull==game.hull && st_game_shield_total(&trial,0u)<100u &&
+                   st_game_encounter_can_repeat(&trial,act) && !st_game_auto_pause(&trial,game.hull,100u) &&
+                   trial.hull==game.hull && st_game_shield_total(&trial,0u)>25u && st_game_shield_total(&trial,0u)<100u &&
                    trial.encounter.session.opponent.ship.hull==s->opponent.ship.hull &&
                    trial.encounter.session.opponent.ship.shield_strength[0]<350u)break;
                 continue;

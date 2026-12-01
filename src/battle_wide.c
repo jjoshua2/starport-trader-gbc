@@ -18,8 +18,28 @@
 #define WIDE_EFFECT 184u
 
 /* 8x16 mode: two rows of seven cells each, disjoint vertical bands.
- * 28 hull objects, four effects; <=9 on any scanline even during retreat. */
-static uint8_t wide_flip;
+ * 28 hull objects, four transient effects and four shield corners.
+ * Each player scanline: seven hulls + two aura cells + at most one
+ * hit/thrust cell. Y bands remain fixed, so horizontal motion cannot
+ * cause a scanline overflow. Enemy shield state is not persistent. */
+static uint8_t wide_flip,player_x,enemy_x,player_step,enemy_step;
+static uint8_t aura_ring,aura_x;
+#define WIDE_AURA 208u
+/* Native 8x16 corner motifs; use OBJ X/Y flips for the other edges. */
+static const uint8_t aura_patterns[128u]={
+    /* energy */
+    0x01,0x01,0x00,0x06,0x00,0x08,0x00,0x10,0x00,0x20,0x00,0x20,0x00,0x40,0x00,0x40,
+    0x80,0x00,0x00,0x80,0x00,0x80,0x00,0x80,0x00,0x80,0x00,0x80,0x80,0x00,0x80,0x00,
+    /* reflective */
+    0x03,0x03,0x00,0x0c,0x02,0x10,0x04,0x20,0x08,0x40,0x10,0x40,0x10,0x80,0x20,0x80,
+    0x20,0x80,0x20,0x80,0x20,0x80,0x20,0x80,0x20,0x80,0x20,0x80,0x20,0x80,0x20,0x80,
+    /* lightning */
+    0x01,0x01,0x02,0x06,0x08,0x08,0x10,0x30,0x10,0x10,0x20,0x60,0x20,0x20,0x40,0x40,
+    0x40,0xc0,0x40,0x40,0x80,0x80,0x40,0x40,0x80,0x80,0x40,0xc0,0x40,0x40,0x80,0x80,
+    /* low */
+    0x01,0x00,0x02,0x00,0x00,0x00,0x10,0x00,0x20,0x00,0x00,0x00,0x00,0x00,0x40,0x00,
+    0x80,0x00,0x00,0x00,0x00,0x00,0x80,0x00,0x00,0x00,0x00,0x00,0x80,0x00,0x80,0x00,
+};
 static const uint8_t star_map[220u]={
     11u,9u,9u,9u,9u,9u,9u,9u,9u,10u,9u,9u,9u,9u,9u,9u,9u,11u,10u,9u,
     9u,10u,9u,9u,9u,9u,9u,9u,9u,11u,10u,9u,9u,9u,9u,9u,9u,9u,9u,10u,
@@ -50,6 +70,17 @@ static void wide_ship(uint8_t first,uint8_t tile,uint8_t palette,uint8_t x,uint8
         set_sprite_prop(id,S_BANK|palette|(flip?S_FLIPX:0u));
         move_sprite(id,x+8u+col*8u,y+16u+row*16u);
     }
+}
+/* A revealed motion beat changes only OAM X positions, not VRAM data,
+ * tile selection or palette. Vertical staging stays identical. */
+static void move_wide_ship(uint8_t first,uint8_t x,uint8_t y){
+    uint8_t row,col;
+    for(row=0u;row<2u;row++)for(col=0u;col<7u;col++)
+        move_sprite(first+row*7u+col,x+8u+col*8u,y+16u+row*16u);
+}
+static uint8_t ship_step(uint8_t ship){
+    uint8_t size=st_shiptypes[ship].size;
+    return size<=1u?4u:size<=2u?2u:1u;
 }
 /* Optional measured compression path. Raw remains the default on the
  * expanded ROM; no decode or new scratch allocation on default builds. */
@@ -137,6 +168,8 @@ void st_battle_wide_open(const STGame *g) __banked {
         load_wide_hull(WIDE_ENEMY,enemy);
         set_sprite_data(WIDE_EFFECT,24u,wide_fx);
     }
+    /* No upload for an unshielded ship. The aura uses a disjoint range. */
+    if(st_game_shield_total(g,1u))set_sprite_data(WIDE_AURA,8u,aura_patterns);
     set_bkg_data(9u,3u,stars);
     VBK_REG=VBK_TILES;
     set_bkg_tiles(0u,3u,20u,11u,star_map);
@@ -149,9 +182,11 @@ void st_battle_wide_open(const STGame *g) __banked {
     fill_bkg_rect_attributes(0u,3u,12u,1u,0u);
     VBK_REG=VBK_TILES;
     gotoxy(0u,3u);printf("%s",st_shiptypes[enemy].name);
-    wide_flip=0u;
-    wide_ship(0u,WIDE_PLAYER,0u,8u,80u,0u);
-    wide_ship(14u,WIDE_ENEMY,3u,96u,24u,1u);
+    wide_flip=0u;player_x=8u;enemy_x=96u;
+    player_step=ship_step(g->ship_type);enemy_step=ship_step(enemy);
+    aura_ring=255u;aura_x=player_x;
+    wide_ship(0u,WIDE_PLAYER,0u,player_x,80u,0u);
+    wide_ship(14u,WIDE_ENEMY,3u,enemy_x,24u,1u);
     SHOW_SPRITES;
 }
 static uint8_t wide_tile(uint8_t old){
@@ -168,14 +203,40 @@ static void fx(uint8_t id,uint8_t tile,uint8_t prop,uint8_t x,uint8_t y){
     set_sprite_prop(id,S_BANK|prop);
     move_sprite(id,x+8u,y+16u);
 }
+static void update_aura(uint8_t ring){
+    uint8_t tile,i;
+    if(ring==aura_ring && player_x==aura_x)return;
+    aura_ring=ring;aura_x=player_x;
+    if(ring==255u){
+        for(i=32u;i<36u;i++)hide_sprite(i);
+        return;
+    }
+    tile=WIDE_AURA+(ring==252u?2u:ring==253u?4u:ring==254u?6u:0u);
+    fx(32u,tile,2u,player_x-8u,80u);
+    fx(33u,tile,2u|S_FLIPX,player_x+56u,80u);
+    fx(34u,tile,2u|S_FLIPY,player_x-8u,96u);
+    fx(35u,tile,2u|S_FLIPX|S_FLIPY,player_x+56u,96u);
+}
 void st_battle_wide_effects(uint8_t frame,uint8_t action,uint8_t flags,uint8_t reduced,
                             uint8_t own_shot,uint8_t enemy_shot,uint8_t own_ring) __banked {
     uint8_t flip=(uint8_t)(action==ST_ENC_ACTION_FLEE && frame<16u && !reduced);
+    uint8_t beat=(uint8_t)(action && !reduced && (frame==4u || frame==8u || frame==12u));
+    uint8_t px=8u,ex=96u;
+    if(beat){
+        /* Small ships close faster; large ships barely drift. No RNG or
+         * hidden opponent data and no motion until the accepted reveal. */
+        if(action==ST_ENC_ACTION_ATTACK)px+=frame==12u?player_step>>1u:player_step;
+        ex-=frame==12u?enemy_step>>1u:enemy_step;
+    }
     if(flip!=wide_flip){
         wide_flip=flip;
-        wide_ship(0u,WIDE_PLAYER,0u,8u,80u,flip);
-    }
-    if(flip)fx(28u,204u+2u*((frame>>2u)&1u),4u|S_FLIPX,64u,96u);
+        wide_ship(0u,WIDE_PLAYER,0u,px,80u,flip);
+    }else if(px!=player_x)move_wide_ship(0u,px,80u);
+    if(ex!=enemy_x)move_wide_ship(14u,ex,24u);
+    player_x=px;enemy_x=ex;
+    update_aura(own_ring);
+    /* Avoid drawing thrust and shield corner on the same pixels. */
+    if(flip)fx(28u,204u+2u*((frame>>2u)&1u),4u|S_FLIPX,player_x+48u,96u);
     else hide_sprite(28u);
     if(!reduced && action && frame==4u && (flags&3u))
         fx(29u,wide_tile(enemy_shot),4u|S_FLIPX,80u,56u);
@@ -183,9 +244,9 @@ void st_battle_wide_effects(uint8_t frame,uint8_t action,uint8_t flags,uint8_t r
         fx(29u,wide_tile(own_shot),4u,64u+frame*8u,64u-frame*2u);
     else hide_sprite(29u);
     if(action && (frame<8u || reduced) && (flags&3u))
-        fx(30u,wide_tile((flags&2u)?220u:own_ring),(flags&2u)?4u:2u,64u,80u);
+        fx(30u,wide_tile((flags&2u)?220u:own_ring),(flags&2u)?4u:2u,player_x+48u,80u);
     else hide_sprite(30u);
     if(action && (frame<8u || reduced) && (flags&12u))
-        fx(31u,wide_tile((flags&8u)?220u:219u),(flags&8u)?4u:2u,88u,32u);
+        fx(31u,wide_tile((flags&8u)?220u:219u),(flags&8u)?4u:2u,enemy_x-8u,32u);
     else hide_sprite(31u);
 }

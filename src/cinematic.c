@@ -156,7 +156,11 @@ static void draw_contact(void){
 void st_cinematic_clear(void) __banked {
     if (scene == CINE_NONE) return;
     HIDE_SPRITES;
-    if(contact_wide){hide_sprite(31u);SPRITES_8x8;contact_wide=0u;}
+    if(contact_wide){
+        uint8_t i;
+        for(i=31u;i<36u;i++)hide_sprite(i);
+        SPRITES_8x8;contact_wide=0u;
+    }
     if (mural_rows) {
         fill_bkg_rect_attributes(0, 0, 20, mural_rows, 0);
         mural_rows = 0;
