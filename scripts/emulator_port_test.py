@@ -5,7 +5,7 @@ import shutil
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS
 from emulator_autosave_test import raw
 
 
@@ -216,7 +216,7 @@ def check_reduced_warp(emulator):
         emulator.tick(4)
         rows = screen_lines(emulator)
         assert "ARRIVING AT" not in rows, "Reduced motion still played the arrival cinematic"
-        if (rows[17]=="START:SAVE SEL:INFO" or rows[0]=="SPACE ENCOUNTER") and rows[1] not in ("", origin):
+        if (rows[17] in HUB_FOOTERS or rows[0]=="SPACE ENCOUNTER") and rows[1] not in ("", origin):
             return
     raise AssertionError("Warp did not reach a new system with reduced motion")
 

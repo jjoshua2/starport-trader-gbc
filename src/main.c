@@ -41,6 +41,7 @@
 #include "ui_colors.h"
 #include "service_ui.h"
 #include "equipment_ui.h"
+#include "ui_font.h"
 
 enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP, PAGE_ENCOUNTER, PAGE_ENDING, PAGE_BANK, PAGE_CAREER, PAGE_RETIRE, PAGE_RANKINGS, PAGE_RESTART, PAGE_COVERAGE };
 enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QUEST_LOG, PAGE_NEWS, PAGE_ROSTER, PAGE_AVERAGE, PAGE_FLIGHT_OPTIONS, PAGE_NAME, PAGE_STATS, PAGE_SLOT_SELECT, PAGE_EQUIPMENT_OVERVIEW, PAGE_BANK_AMOUNT, PAGE_SERVICE, PAGE_SERVICE_TIP };
@@ -1066,6 +1067,8 @@ void st_main_loop(void) ST_MAIN_BANKED {
     st_sram_restore_selected_slot();
     st_restore_cartridge_options();
     saved_game_status=st_sram_load_status_scores(&scores);
+    cls(); /* initialize GBDK console before replacing its glyph data */
+    st_load_ui_font();
     draw();
     st_audio_play(ST_AUDIO_TITLE);
     while(1){

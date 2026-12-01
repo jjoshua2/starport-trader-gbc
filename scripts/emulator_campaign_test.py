@@ -6,7 +6,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS, read_hub_fuel
 from generate_encounter_tiles import SPECIALS
 
 
@@ -485,7 +485,8 @@ def check_experiment(build_rom, planner, out):
             press(emulator, "b" if hostile else "a", settle=150)
         else:
             raise AssertionError("Singularity voyage did not resolve")
-        assert any(line.startswith("Day 0 Fuel 0/14") for line in screen_lines(emulator)), screen_lines(emulator)
+        assert screen_lines(emulator)[4].startswith("Day 0"), screen_lines(emulator)
+        assert read_hub_fuel(emulator)=="0/14"
         emulator.stop()
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
@@ -517,7 +518,7 @@ def check_tonic(build_rom, planner, out):
             emulator = boot(rom)
             press(emulator, "a", settle=1200)
             rows = screen_lines(emulator)
-            assert "Credits: 1000" in rows and "START:SAVE SEL:INFO" in rows, rows
+            assert "Credits: 1000" in rows and rows[17] in HUB_FOOTERS, rows
             emulator.stop()
     print("PASS: indistinguishable tonics, drink controls, and cold resume after a hard-mode skill loss")
 
@@ -690,7 +691,7 @@ def main(build_rom, planner):
         for _ in range(200):
             rows = screen_lines(emulator)
             assert rows[1] == "Utopia", rows
-            if "START:SAVE SEL:INFO" in rows:
+            if rows[17] in HUB_FOOTERS:
                 break
             assert rows[0] == "SPACE ENCOUNTER", rows
             hostile = rows[3] == "PIRATE SHIP" or any(

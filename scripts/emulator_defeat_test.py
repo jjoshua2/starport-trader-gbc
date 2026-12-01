@@ -54,35 +54,34 @@ def terminal_hud(p):
     def text(x,y,n):
         off=0x9800+32*y+x
         return "".join(chr(v+32) for v in p.memory[0,off:off+n]).strip()
-    name=text(0,0,14)
-    day=text(14,0,6)
-    credits=text(0,1,14)
-    cargo=text(14,1,6)
-    fuel=text(0,2,7)
+    name=text(0,0,11)
+    day=text(11,0,9)
+    credits=text(1,1,8)
+    cargo=text(9,1,11)
+    if p.memory[0,0x9820]!=213 or text(0,2,4)!="FUEL" or text(10,2,4)!="HULL":return None
     off=0x9800+32*14+7
     ship=""
     for i in range(13):
         if p.memory[1,off+i]!=0:break
         ship+=chr(p.memory[0,off+i]+32)
-    if not (name and re.fullmatch(r"D\d{1,5}",day)
-            and re.fullmatch(r"Cr:\d{1,10}",credits)
-            and re.fullmatch(r"C\d{1,2}/\d{1,2}",cargo)
-            and re.fullmatch(r"F\d{1,2}/\d{1,2}",fuel) and ship):
+    if not (name and re.fullmatch(r"Day \d{1,5}",day)
+            and re.fullmatch(r"\d{1,8}",credits)
+            and re.fullmatch(r"Cargo \d{1,2}/\d{1,2}",cargo) and ship):
         return None
-    return name,day[1:],credits[3:],cargo[1:],fuel[1:],ship
+    return name,day[4:],credits,cargo[6:],ship
 
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     rows = []
     for row in range(18):
         first_tile = 0x9800 + row * 32
-        tiles = emulator.memory[first_tile : first_tile + 20]
+        tiles = emulator.memory[0, first_tile : first_tile + 20]
         rows.append("".join(chr(tile + 0x20) for tile in tiles).strip())
     # Only mask actual published bank-1 dock tiles, not text or partial
     # screen data. Hub has a larger 8x9 viewport; service keeps 5x6.
     # Recover logical labels only from the actual native glyph tile
     # sequence and selection attributes, not from the expected row alone.
-    if rows[17]=="START:SAVE SEL:INFO" and emulator.memory[1,0x9800+14*32]&8:
+    if rows[17]=="SELECT: PORT" and emulator.memory[1,0x9800+14*32]&8:
         hud=terminal_hud(emulator)
         for row in range(3,17):
             off=0x9800+32*row
@@ -98,10 +97,10 @@ def screen_lines(emulator):
                 row=(8 if item==6 else 16 if item==7 else y+3)
                 rows[row]=("> " if state else "")+labels[item]
         if hud:
-            name,day,credits,cargo,fuel,ship=hud
+            name,day,credits,cargo,ship=hud
             rows[1]=name
             rows[3]="Credits: "+credits
-            rows[4]="Day "+day+" Fuel "+fuel
+            rows[4]="Day "+day
             rows[5]=ship+" "+cargo+" bays"
             rows[14]=""
         return rows
@@ -116,6 +115,24 @@ def screen_lines(emulator):
                 rows[row]="".join(chr(v+0x20) for v in emulator.memory[0,offset-x:offset]).strip()
     return rows
 
+
+HUB_FOOTERS=("START:SAVE SEL:INFO","SELECT: PORT")
+
+def read_hub_fuel(p):
+    """Exact fuel stays on Service, not a manufactured numeric hub row."""
+    rows=screen_lines(p)
+    m=re.search(r"Fuel (\d+/\d+)$",rows[4])
+    if m:return m.group(1)
+    assert rows[17]=="SELECT: PORT",rows
+    focus=next(row[2:] for row in rows if row.startswith("> "))
+    open_hub_option(p,"SERVICE SHIP")
+    fuel=screen_lines(p)[5]
+    assert re.fullmatch(r"Fuel: \d+/\d+",fuel),fuel
+    press(p,"b")
+    for _ in range(6):
+        if "> "+focus in screen_lines(p):return fuel[6:]
+        press(p,"down",settle=80)
+    raise AssertionError("Fuel inspection could not restore the original hub cursor")
 
 def open_hub_option(emulator, label):
     # The hub's short SERVICE label opens the same full SERVICE SHIP page.

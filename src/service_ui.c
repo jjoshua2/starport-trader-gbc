@@ -139,25 +139,30 @@ static void hub_text_at(uint8_t x,uint8_t row,const char *s,uint8_t menu){
     set_bkg_tiles(x,row,n,1u,tiles);
 }
 static void hub_text(uint8_t row,const char *s,uint8_t menu){hub_text_at(0u,row,s,menu);}
-/* Three-row instrument strip, one consistent night palette. Fuel's
- * only quantity appears immediately beside its shared condition gauge.
- * Full uint32 credits, uint16 day, and the largest legal cargo fit. */
+/* Three-row instruments: all legal credits (eight digits), uint16 day
+ * and cargo capacity fit. Cr is a one-cell original currency ligature.
+ * Only condition bars on the port; exact fuel/hull are on service/map.
+ * START remains an immediate save shortcut but is no longer advertised. */
+static const uint8_t credit_glyph[16]={
+    0,0,0x60,0x60,0x80,0x80,0x8a,0x8a,0x8c,0x8c,0x68,0x68,0,0,0,0
+};
 static void terminal_hud(const STGame *g){
     const char *ship=g->ship_type==ST_SHIP_GRASSHOPPER?"Grasshop.":st_shiptypes[g->ship_type].name;
     hub_text_at(0u,0u,st_system_names[g->current],0u);
-    gotoxy(14u,0u);printf("D%u",(unsigned)g->days);
-    gotoxy(0u,1u);printf("Cr:");amount(g->credits);
-    gotoxy(14u,1u);printf("C%u/%u",(unsigned)st_game_hold(g),(unsigned)st_game_cargo_bays(g));
+    gotoxy(11u,0u);printf("Day %u",(unsigned)g->days);
+    set_bkg_data(213u,1u,credit_glyph);
+    set_bkg_tile_xy(0u,1u,213u);
+    gotoxy(1u,1u);amount(g->credits);
+    gotoxy(9u,1u);printf("Cargo %u/%u",(unsigned)st_game_hold(g),(unsigned)st_game_cargo_bays(g));
     set_bkg_data(204u,9u,st_gauge_patterns);
-    gotoxy(0u,2u);printf("F%u/%u",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
-    gotoxy(13u,2u);putchar('H');
-    dock_gauge(7u,2u,g->fuel,st_game_fuel_tanks(g));
+    hub_text_at(0u,2u,"FUEL",0u);
+    hub_text_at(10u,2u,"HULL",0u);
+    dock_gauge(4u,2u,g->fuel,st_game_fuel_tanks(g));
     dock_gauge(14u,2u,g->hull,st_game_hull_max(g));
-    /* A small nameplate in the actual berth, not a dedicated HUD row. */
     hub_text_at(7u,14u,ship,0u);
     fill_bkg_rect_attributes(7u,14u,(uint8_t)strlen(ship),1u,0u);
     VBK_REG=VBK_TILES;
-    hub_text(17u,"START:SAVE SEL:INFO",0u);
+    hub_text_at(4u,17u,"SELECT: PORT",0u);
 }
 /* Bank the hub renderer separately to leave room for new controller paths. */
 void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED {

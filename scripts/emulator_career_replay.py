@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 
 from pyboy import PyBoy
 
-from emulator_defeat_test import screen_lines
+from emulator_defeat_test import screen_lines, HUB_FOOTERS
 from emulator_ending_art_test import check_ending_art
 
 
@@ -91,7 +91,7 @@ class Playthrough:
 
     @staticmethod
     def is_hub(lines):
-        return lines[16].startswith("A: OPEN") and lines[17] == "START:SAVE SEL:INFO"
+        return lines[16].startswith("A: OPEN") and lines[17] in HUB_FOOTERS
 
     def hub_option(self, label, settle=32):
         lines = self.wait_until(self.is_hub)

@@ -7,7 +7,7 @@ import math
 import statistics
 from binascii import crc_hqx
 import sys
-from emulator_defeat_test import boot, screen_lines
+from emulator_defeat_test import boot, screen_lines, HUB_FOOTERS
 
 FPS=4194304/70224
 
@@ -19,7 +19,7 @@ def wait_hub(p,button,max_frames,expect_turbo=False):
         if frame==2:p.button_release(button)
         turbo_frames+=bool(p.memory[0xFF4D]&0x80)
         rows=screen_lines(p)
-        if "Credits: 1000" in rows and any("MARKET" in row for row in rows) and rows[17] == "START:SAVE SEL:INFO":
+        if "Credits: 1000" in rows and any("MARKET" in row for row in rows) and rows[17] in HUB_FOOTERS:
             # The complete frame may be visible just before the final
             # VBlank-synchronized speed transition. Measure until both
             # rendering and restoration of normal speed are complete.
@@ -91,7 +91,7 @@ def measure_interaction(p):
     # Market redraw latency is independent of the deferred save commit.
     check_record(p,0xA000)
     check_record(p,0xA000+check_record(p,0xA000))
-    wait_screen(p,"b",lambda rows:rows[7]=="> MARKET" and rows[17]=="START:SAVE SEL:INFO")
+    wait_screen(p,"b",lambda rows:rows[7]=="> MARKET" and rows[17] in HUB_FOOTERS)
     wait_screen(p,"down",lambda rows:rows[9]=="> GALAXY MAP")
     map_open=wait_screen(p,"a",lambda rows:rows[2]=="GALAXY MAP SEL:VIEW" and rows[17]=="UP/DN: NEXT PLANET")
     # Establish both fully drawn maps, then measure every visible tile.

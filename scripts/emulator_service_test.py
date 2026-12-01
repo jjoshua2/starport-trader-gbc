@@ -3,7 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil, subprocess, sys
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option, terminal_data, terminal_label, terminal_hud
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, terminal_data, terminal_label, terminal_hud, read_hub_fuel
 from emulator_autosave_test import raw
 
 def complete_map(p):
@@ -78,6 +78,15 @@ def check_condition_gauge(p,x,row,role,fill):
     elif role==4:assert r>g+30 and g>b+30,(r,g,b)
     elif role==5:assert r>g+50 and r>b+50,(r,g,b)
     assert sum(image.getpixel((i,y+3))!=bg for i in range(x,x+40))==fill
+
+def check_ui_font(p):
+    # The original lettering is a real bank-0 tile set, not a mockup
+    # or a font name in the ROM. Verify all 95 printable characters.
+    import re
+    source=(Path(__file__).resolve().parents[1]/"src/ui_font_tiles.h").read_text()
+    glyphs=bytes(map(int,re.search(r"ui_font_tiles\[1520u\]=\{(.*?)\};",source,re.S).group(1).replace(","," ").split()))
+    address=0x8000 if p.memory[0xff40]&0x10 else 0x9000
+    assert bytes(p.memory[0,address:address+len(glyphs)])==glyphs,"Console font overwritten"
 
 def check_dock_visuals(p):
     before=raw(p)
@@ -193,7 +202,7 @@ def check_tips(rom,planner):
             p.screen.image.save("build/smoke/service-tip-repair.png")
             press(p,"a")
             rows=screen_lines(p)
-            assert rows[3]=="Credits: 970" and "Fuel 14/14" in rows[4],rows
+            assert rows[3]=="Credits: 970" and read_hub_fuel(p)=="14/14",rows
             # Returned to the styled hub, not a blank attribute plane.
             assert p.memory[1,0x9800+3*32]==2 and p.memory[1,0x9800+11*32]==0
             dock_art(p,7)
@@ -224,8 +233,9 @@ def check_smart_service(rom,planner):
             assert "SPACE ENCOUNTER" in screen_lines(p)
             press(p,"b",settle=1200)
             rows=screen_lines(p)
-            assert rows[3]=="Credits: 160" and "Fuel 0/" not in rows[4],rows
-            assert "Fuel 14/14" not in rows[4],rows
+            assert rows[3]=="Credits: 160",rows
+            current,maximum=map(int,read_hub_fuel(p).split("/"))
+            assert 0<current<maximum,(current,maximum)
             press(p,"left")
             press(p,"a")
             assert screen_lines(p)[10]=="Quantity: 1 / 8",screen_lines(p)
@@ -268,9 +278,12 @@ def check_tech_docks(rom,planner):
                 img=p.screen.image.convert("RGB")
                 if is_scene:
                     assert len(img.crop((0,48,160,128)).getcolors())>=8
-                    check_condition_gauge(p,7,2,3,40)
+                    check_condition_gauge(p,4,2,3,40)
                     check_condition_gauge(p,14,2,3,40)
-                    assert terminal_hud(p)[1:]==('0','1000','0/15','14/14','Gnat'),terminal_hud(p)
+                    assert terminal_hud(p)[1:]==('0','1000','0/15','Gnat'),terminal_hud(p)
+                    assert screen_lines(p)[17]=='SELECT: PORT'
+                    assert screen_lines(p)[4]=='Day 0'
+                    check_ui_font(p)
                     assert screen_lines(p)[0]!="STARPORT TRADER"
                     assert all(p.memory[1,0x9800+3*32+x]&8 for x in range(20))
                     assert all(p.memory[1,0x9800+16*32+x]&8 for x in range(20))
@@ -298,7 +311,9 @@ def check_tech_docks(rom,planner):
                     assert complete_map(p)==first
                     for label in ("MARKET","GALAXY MAP","SHIPYARD","SERVICE SHIP","BANK","CAREER"):
                         open_hub_option(p,label)
+                        check_ui_font(p)
                         press(p,"b")
+                        check_ui_font(p)
                         assert dock_art(p,7)==art
                     press(p,"down") # Career wraps to Market.
                     assert complete_map(p)==first

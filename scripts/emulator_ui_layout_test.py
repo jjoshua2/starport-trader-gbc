@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import sys
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines, terminal_hud
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, terminal_hud, read_hub_fuel
 from emulator_crew_test import select_shipyard
 
 NAME = "ABCDEFGHIJKLMNOPQRST"
@@ -108,10 +108,12 @@ def check(p, out):
     press(p, "a", settle=1200)
     rows = screen_lines(p)
     assert rows[3] == "Credits: 99999999", rows
-    assert rows[4] == "Day 65535 Fuel 13/13", rows
+    assert rows[4] == "Day 65535", rows
     assert rows[5] == "Termite 70/70 bays", rows
-    assert terminal_hud(p)[1:]==("65535","99999999","70/70","13/13","Termite"),terminal_hud(p)
+    assert terminal_hud(p)[1:]==("65535","99999999","70/70","Termite"),terminal_hud(p)
     assert rows[0]!="STARPORT TRADER"
+    assert read_hub_fuel(p)=="13/13"
+    assert screen_lines(p)[17]=="SELECT: PORT"
     open_hub_option(p, "MARKET")
     assert screen_lines(p)[16] == "Repay debt first", screen_lines(p)
     for _ in range(10):
