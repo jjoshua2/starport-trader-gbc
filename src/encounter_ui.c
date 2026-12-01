@@ -181,7 +181,7 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
     gotoxy(0,8);printf("Enemy hull: %u",(unsigned)enc->opponent.ship.hull);
     gotoxy(0,9);printf("Battle round: %u",(unsigned)enc->rounds);
     if(enc->hostile && enc->phase==ST_ENC_ACTIVE){
-        gotoxy(0,2);putchar('H');gotoxy(10,2);putchar('S');
+        gotoxy(0,2);printf("HULL");gotoxy(10,2);printf("SHLD");
         st_cinematic_gauges(g->hull,st_game_hull_max(g),
             st_game_shield_total(g,0u),st_game_shield_total(g,1u),1u);
     }

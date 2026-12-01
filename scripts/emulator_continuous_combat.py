@@ -17,9 +17,13 @@ def wait_for(p,predicate,budget=180):
     raise AssertionError(screen_lines(p))
 
 def gauge_colors(p,x,expected):
-    # The top line uses palette index 1 even for a drained gauge.
-    # A fully rendered frame provides real RGB evidence of the hue.
-    r,g,b=p.screen.image.convert("RGB").getpixel((x,16))
+    # Native 4px-high track, with two blank rows on either side.
+    # Sample the semantic track even when the shield is depleted.
+    image=p.screen.image.convert("RGB")
+    background=image.getpixel((x,16))
+    for y in (16,17,22,23):
+        assert all(image.getpixel((px,y))==background for px in range(x,x+40)),(x,y,"thick gauge")
+    r,g,b=image.getpixel((x,18))
     if expected=="green":assert g>r+30 and g>b+30,(r,g,b)
     elif expected=="amber":assert r>g+30 and g>b+30,(r,g,b)
     elif expected=="red":assert r>g+50 and r>b+50,(r,g,b)
@@ -46,7 +50,7 @@ def check(rom,planner,mode,button,label,target):
                 assert "Battle round: 1" in screen_lines(p) and "OTHER KEYS: STOP" not in screen_lines(p)
                 assert "PAUSED: LOW HULL" in screen_lines(p),screen_lines(p)
                 p.tick(1,render=True)
-                gauge_colors(p,8,"red")
+                gauge_colors(p,32,"red")
                 p.screen.image.save("build/smoke/combat-low-hull-color.png")
                 assert raw(p)==initial
                 return
@@ -235,12 +239,20 @@ def check_one_round(rom,planner):
             assert "S 0/0 H-0" in screen_lines(p),screen_lines(p)
             assert raw(p)==initial
             # Own hull & shield bars are native CGB tiles, not characters.
-            assert p.memory[1,0x9800+2*32+1]==0x09
-            assert p.memory[1,0x9800+2*32+11]==0x0a
-            assert p.memory[0,0x9800+2*32+1]==8
-            assert p.memory[0,0x9800+2*32+11]==0
-            gauge_colors(p,8,"green")
-            gauge_colors(p,88,"neutral")
+            assert p.memory[1,0x9800+2*32+4]==0x09
+            assert p.memory[1,0x9800+2*32+14]==0x0a
+            addr=0x9800+2*32
+            assert bytes(p.memory[0,addr:addr+4])==b"HULL".translate(bytes((i-32)&255 for i in range(256)))
+            assert bytes(p.memory[0,addr+10:addr+14])==b"SHLD".translate(bytes((i-32)&255 for i in range(256)))
+            assert bytes(p.memory[0,addr+4:addr+9])==bytes([8]*5)
+            assert bytes(p.memory[0,addr+14:addr+19])==bytes(5)
+            assert p.memory[1,addr+9]==0 and p.memory[1,addr+19]==0
+            assert p.memory[0,addr+9]==0 and p.memory[0,addr+19]==0
+            image=p.screen.image.convert("RGB")
+            assert all(image.getpixel((x,19))!=image.getpixel((x,16)) for x in range(32,72))
+            assert all(image.getpixel((x,19))==image.getpixel((x,16)) for x in range(112,152))
+            gauge_colors(p,32,"green")
+            gauge_colors(p,112,"neutral")
             p.screen.image.save("build/smoke/combat-gauges.png")
             print("PASS: A performs one round despite enabled automation; native gauges and observed shield/damage HUD")
         finally:p.stop(save=False)
@@ -255,7 +267,7 @@ def check_amber_hull(rom,planner):
             before=raw(p)
             press(p,"a",1200)
             assert "Battle round: 0" in screen_lines(p)
-            gauge_colors(p,8,"amber")
+            gauge_colors(p,32,"amber")
             p.screen.image.save("build/smoke/combat-amber-hull-color.png")
             assert raw(p)==before
         finally:p.stop(save=False)
@@ -318,12 +330,19 @@ def check_safety_while_boosting(rom,planner,kind,reason):
             p.screen.image.save(f"build/smoke/combat-{kind}-revealed-impact.png")
             if kind=="shield":
                 assert rows[10].startswith("S 0/100 H-"),rows
-                assert p.memory[0,0x9800+2*32+11]==0
+                assert bytes(p.memory[0,0x9800+2*32+14:0x9800+2*32+19])==bytes(5)
+                # Both numeric and graphic status must reflect the same
+                # revealed hull. Compare every 8px fill tile.
+                value=int(rows[7].split()[2].split("/")[0])
+                maximum=int(rows[7].split()[2].split("/")[1])
+                fill=value*40//maximum
+                expected=bytes(max(0,min(8,fill-i*8)) for i in range(5))
+                assert bytes(p.memory[0,0x9800+2*32+4:0x9800+2*32+9])==expected
             p.button_release("right");p.tick(120,render=False)
             assert screen_lines(p)==rows and raw(p)==initial
             if kind=="shield":
                 p.tick(1,render=True)
-                gauge_colors(p,88,"amber")
+                gauge_colors(p,112,"amber")
             p.screen.image.save(f"build/smoke/combat-{kind}-pause.png")
             print(f"PASS: real {kind} damage pauses after reveal despite held Right",flush=True)
         finally:p.stop(save=False)
