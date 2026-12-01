@@ -27,6 +27,7 @@ REQUIRED = {
     "navigator": ["navigator-route-instrument.png", "navigator-tech-eight-colors.png",
         "navigator-quest-colors.png", "09-warp-confirmation.png",
         "navigator-local-tracked.png", "navigator-local-clear.png",
+        "navigator-local-objective.png", "navigator-local-long-range.png",
         "destination-average-prices.png"],
     "bank and coverage": ["bank-color.png", "bank-debt-block-guidance.png",
         "release-bank-borrow.png", "release-bank-repay.png", "coverage-pod-guidance.png",

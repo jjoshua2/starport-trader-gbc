@@ -854,7 +854,7 @@ int main(int argc, char *argv[]) {
     }
     if(local_coordinates){
         const STSystem *home=&game.galaxy.systems[game.current];
-        printf("HOME %s %u %u %u\n",st_system_names[game.current],(unsigned)home->x,(unsigned)home->y,(unsigned)game.fuel);
+        printf("HOME %s %u %u %u %u\n",st_system_names[game.current],(unsigned)home->x,(unsigned)home->y,(unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game));
         for(offset=0;offset<ST_SYSTEMS;offset++){
             const STSystem *s=&game.galaxy.systems[offset];
             printf("%s %u %u %u\n",st_system_names[offset],(unsigned)s->x,(unsigned)s->y,

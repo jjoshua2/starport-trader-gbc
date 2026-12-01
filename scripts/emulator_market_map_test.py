@@ -647,7 +647,7 @@ def check_local_chart(build_rom,planner,directory):
             if frames==2:p.button_release("start")
             assert not p.memory[0xff4d]&0x80,"Local map entered turbo"
             rows=screen_lines(p)
-            if rows[0]=="LOCAL CHART" and rows[17]=="U/D NEXT ST: MAP":
+            if rows[0]=="LOCAL CHART   QUEST" and rows[17]=="U/D NEXT ST: MAP":
                 p.button_release("start");p.tick(4)
                 return frames
         p.button_release("start")
@@ -656,12 +656,14 @@ def check_local_chart(build_rom,planner,directory):
         press(p,"a",settle=1200)
         initial=banks()
         data=subprocess.check_output([planner.resolve(),"--local-coordinates"],input=initial[0]).decode().splitlines()
-        _,home,hx,hy,fuel=data[0].split()
-        hx,hy,fuel=map(int,(hx,hy,fuel))
+        _,home,hx,hy,fuel,tank=data[0].split()
+        hx,hy,fuel,tank=map(int,(hx,hy,fuel,tank))
+        scale=3 if tank<=14 else 2
+        assert tank==14 and scale==3
         points={}
         for item in data[1:]:
             name,x,y,near=item.split()
-            points[name]=(72+2*(int(x)-hx),48+2*(int(y)-hy),int(near))
+            points[name]=(72+scale*(int(x)-hx),48+scale*(int(y)-hy),int(near))
         assert len(points)==120
         press(p,"select");press(p,"right");press(p,"select")
         assert "TRACK DESTINATION" in screen_lines(p)
@@ -682,7 +684,7 @@ def check_local_chart(build_rom,planner,directory):
         assert map_attributes(p,1,4,18,9)[dy][dx]==7
         original=snapshot()
         frames=local_entry()
-        assert screen_lines(p)[1]=="Track: Daled",screen_lines(p)
+        assert screen_lines(p)[1].startswith("Track: Daled ") and screen_lines(p)[1].endswith("pc"),screen_lines(p)
         attrs=map_attributes(p,1,2,18,12)
         assert all(row==bytes([14])*18 for row in attrs),attrs
         img=p.screen.image.convert("RGB")
@@ -692,7 +694,11 @@ def check_local_chart(build_rom,planner,directory):
                 colors[2 if name==home else near].add(img.getpixel((x+8,y+16)))
         assert all(len(c)==1 for c in colors.values()),colors
         assert len(set.union(*colors.values()))==3,colors
-        far,near,gold=[next(iter(colors[i])) for i in range(3)]
+        far,near,green=[next(iter(colors[i])) for i in range(3)]
+        assert green[1]>green[0] and green[1]>green[2],green
+        x,y,_=points["Japori"]
+        gold=img.getpixel((x+8-3,y+16-3))
+        assert gold!=green and gold[0]>gold[2],gold
         # Inspect the actual background bits as the cursor may cover a
         # corner. BG pattern address follows LCDC's signed/unsigned mode.
         def pixel_index(x,y):
@@ -709,11 +715,15 @@ def check_local_chart(build_rom,planner,directory):
             assert 3<=x<141 and 3<=y<93 and reachable
             assert pixel_index(x,y)==2,(name,x,y)
             assert all(pixel_index(x+dx,y+dy)==3 for dx in (-3,3) for dy in (-3,3)),name
+            assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-2,-3),(2,-3),(-3,2),(3,2))),name
+        ids=region(p,1,2,18,12)
+        assert sum(row.count(216) for row in ids)>80,"Sparse raster did not use shared blank tile"
+        assert bytes(p.memory[1,0x9800+14:0x9800+20])==bytes([6])*6
         assert sum(near)>sum(far) and near[2]>near[0],colors
         # The circle is geometric, and the gold bearing is distinct from
         # the white selected destination (not an optimized route).
         if fuel:
-            assert img.getpixel((80+2*fuel,64)) in (far,near,gold)
+            assert img.getpixel((80+scale*fuel,64)) in (far,near,gold)
         assert sum(1 for y in range(16,112) for x in range(8,152)
                    if img.getpixel((x,y))==gold)>9
         p.screen.image.save("build/smoke/navigator-local-tracked.png")
@@ -748,7 +758,7 @@ def check_local_chart(build_rom,planner,directory):
         else:raise AssertionError(screen_lines(p))
         press(p,"a");press(p,"b");press(p,"b")
         open_hub_option(p,"GALAXY MAP");local_entry()
-        assert screen_lines(p)[1]=="Track: Utopia"
+        assert screen_lines(p)[1].startswith("Track: Utopia ") and screen_lines(p)[1].endswith("pc")
         x,y,_=points["Utopia"]
         assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-4,0),(4,0),(0,-4),(0,4)))
         p.screen.image.save("build/smoke/navigator-local-objective.png")
@@ -760,6 +770,32 @@ def check_local_chart(build_rom,planner,directory):
         press(p,"b");press(p,"b")
         assert banks()==initial,"Local chart or tracking wrote SRAM"
         print(f"LOCAL_CHART entry {frames}f; cursor {move}f; exact relative coordinates, tracking, confirmation, no SRAM writes",flush=True)
+    finally:p.stop(save=False)
+    # A real fitted compactor keeps the wider view.
+    longrom=directory/"local-long-range.gbc"
+    shutil.copyfile(build_rom,longrom)
+    longrom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+        [planner.resolve(),"--equipment-overview"]))
+    p=boot(longrom)
+    try:
+        press(p,"a",settle=1200)
+        initial=banks()
+        data=subprocess.check_output([planner.resolve(),"--local-coordinates"],input=initial[0]).decode().splitlines()
+        _,home,hx,hy,fuel,tank=data[0].split()
+        hx,hy,fuel,tank=map(int,(hx,hy,fuel,tank))
+        assert tank==18
+        open_hub_option(p,"GALAXY MAP")
+        longframes=local_entry()
+        assert screen_lines(p)[1]==f"Fuel range: {fuel} pc"
+        for item in data[1:]:
+            name,x,y,near=item.split()
+            x,y=72+2*(int(x)-hx),48+2*(int(y)-hy)
+            if name!=home and 0<=x<144 and 0<=y<96:
+                assert pixel_index(x,y)==(2 if int(near) else 1),(name,x,y,near)
+        p.screen.image.save("build/smoke/navigator-local-long-range.png")
+        press(p,"b");press(p,"b")
+        assert not p.memory[0xff40]&2 and banks()==initial
+        print(f"LOCAL_CHART long-range entry {longframes}f, stable 2px/pc capacity scale",flush=True)
     finally:p.stop(save=False)
 
 
