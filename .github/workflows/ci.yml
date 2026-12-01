@@ -65,7 +65,11 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install headless Game Boy Color emulator
-        run: python -m pip install 'pyboy==2.9.0' pillow
+        run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Verify original generated tile assets from editable sources
+        run: |
+          node --version
+          python scripts/verify_generated_art.py
       - name: Run emulator tests in parallel (4 workers)
         timeout-minutes: 8
         run: make test-emulator-parallel
