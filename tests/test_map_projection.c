@@ -131,6 +131,32 @@ int main(void){
         }
         game.current=initial_current;game.fuel=initial_fuel;
     }
+    /* Edge-case synthetic byte coordinates exercise saturated bounding
+     * boxes, zero and maximum fuel, and the original 16-bit distance sum. */
+    {
+        static const uint8_t edges[]={0u,1u,14u,15u,109u,149u,240u,254u,255u};
+        static const uint8_t fuels[]={0u,1u,14u,18u,38u,100u,254u,255u};
+        uint8_t src,x,y,t,dest;
+        before=game;
+        for(src=0u;src<ST_WORMHOLES;src++)game.galaxy.wormholes[src]=(uint8_t)(110u+src);
+        for(dest=0u;dest<ST_SYSTEMS;dest++){
+            game.galaxy.systems[dest].x=edges[dest%9u];
+            game.galaxy.systems[dest].y=edges[(dest/9u)%9u];
+        }
+        game.current=0u;
+        for(x=0u;x<9u;x++)for(y=0u;y<9u;y++)for(t=0u;t<sizeof(fuels);t++){
+            uint8_t bits[ST_MAP_REACHABLE_BYTES],count,expected=0u;
+            game.galaxy.systems[0].x=edges[x];game.galaxy.systems[0].y=edges[y];game.fuel=fuels[t];
+            count=st_map_reachable_set(&game,bits);
+            for(dest=0u;dest<ST_SYSTEMS;dest++){
+                uint8_t reachable=st_map_is_reachable(&game,dest);
+                assert(!!(bits[dest>>3]&(1u<<(dest&7u)))==reachable);
+                expected+=reachable;
+            }
+            assert(count==expected);
+        }
+        game=before;
+    }
     assert(!st_map_is_reachable(&game,game.current));
     assert(!st_map_is_reachable(&game,ST_SYSTEMS));
     old=game.current;

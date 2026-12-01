@@ -229,6 +229,11 @@ test-quest-hash-parity: $(ROM)
 	$(PYTHON) scripts/emulator_startup_parity.py $(ROM) build/starport-trader-reference-quest-hash.gbc
 profile-startup: $(ROM)
 	$(PYTHON) scripts/profile_startup.py $(ROM)
+
+.PHONY: test-map-bounds-latency
+test-map-bounds-latency: $(ROM)
+	$(MAKE) ROM=build/starport-trader-reference-map-bounds.gbc GBC_CPPFLAGS=-DST_MAP_BOUNDS_REFERENCE
+	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-reference-map-bounds.gbc --baseline-fast
 reference-check:
 	python3 scripts/verify_upstream_tables.py original/spacetrader
 $(CAREER_REPLAY_PLANNER): $(PROFILE_SOURCES) $(CAREER_ROUTE_SOURCES) tests/emulator_career_planner.c tests/career_route.h $(wildcard src/*.h)
