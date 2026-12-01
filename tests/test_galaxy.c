@@ -164,6 +164,30 @@ static void test_quest_hash(void){
     }
     puts("PASS: 77,440 exact coordinate hash reference comparisons");
 }
+#if !defined(ST_QUEST_SEED_REFERENCE) && !defined(ST_COORD_HASH_REFERENCE) && !defined(ST_GENERATION_REFERENCE) && !defined(ST_SUB2_REFERENCE) && !defined(ST_RNG_LEGACY)
+static void test_quest_init_seeds(void){
+    static const uint32_t salts[]={0x9e3779b9UL,0x85ebca6bUL,0xc2b2ae35UL,0x27d4eb2dUL,0xc2b2ae35UL,0x3c6ef372UL,0x7f4a7c15UL};
+    static const uint8_t first[]={0u,1u,0u,0u,1u,0u,0u};
+    static uint32_t outputs[256][7];
+    unsigned n,i,j,k;
+    for(n=0;n<256u;n++){
+        assert(st_generate_galaxy(&g,(uint32_t)n,2u));
+        for(i=0;i<7u;i++){
+            uint32_t x=st_quest_init_seed(&g,salts[i],first[i]);
+            outputs[n][i]=x;
+            for(j=0;j<i;j++)assert(x!=outputs[n][j]);
+            for(k=0;k<n;k++)assert(x!=outputs[k][i]);
+        }
+        /* Moving the live gameplay stream, stock and market state cannot
+         * reseed the independent initialization streams on the same map. */
+        g2=g;g2.rng_state^=UINT32_MAX;
+        g2.systems[0].stock[0]^=123u;
+        g2.systems[0].market.status^=1u;
+        for(i=0;i<7u;i++)assert(outputs[n][i]==st_quest_init_seed(&g2,salts[i],first[i]));
+    }
+    puts("PASS: seven domain-separated quest seeds across 256 adjacent galaxy seeds, independent of live RNG and stock");
+}
+#endif
 int main(void) {
     uint32_t seed;
     uint8_t start,i,j,reachable;
@@ -189,6 +213,9 @@ int main(void) {
 #endif
     test_quest_distance_filter();
     test_quest_hash();
+#if !defined(ST_QUEST_SEED_REFERENCE) && !defined(ST_COORD_HASH_REFERENCE) && !defined(ST_GENERATION_REFERENCE) && !defined(ST_SUB2_REFERENCE) && !defined(ST_RNG_LEGACY)
+    test_quest_init_seeds();
+#endif
 #ifndef ST_RNG_LEGACY
     test_byte_rng();
 #endif

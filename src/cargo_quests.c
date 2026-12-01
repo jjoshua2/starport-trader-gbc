@@ -48,7 +48,7 @@ void st_cargo_quests_init(STGame *g) ST_GAME_BANKED {
     memset(&g->cargo_quests,0,sizeof(g->cargo_quests));
     memset(g->cargo_quests.locations,ST_EVENT_NO_LOCATION,ST_CARGO_QUEST_LOCATIONS);
     /* Closest unused system at least 70 parsecs from Nix. */
-    seed=st_quest_coordinate_hash(&g->galaxy,seed,1u);
+    seed=st_quest_init_seed(&g->galaxy,seed,1u);
 #ifndef ST_QUEST_SCAN_REFERENCE
     best=st_quest_nearest_unused(g,ST_REACTOR_NIX,ST_QUEST_SCAN_CARGO);
 #endif
