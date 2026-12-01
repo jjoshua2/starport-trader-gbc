@@ -277,6 +277,22 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             game.current=ST_EVENT_KRAVAT;
             st_game_quotes(&game);
         }
+    } else if (!strcmp(type,"--campaign-sealed-cargo") ||
+               !strcmp(type,"--campaign-invasion-offer")) {
+        uint8_t wanted=!strcmp(type,"--campaign-sealed-cargo")?ST_EVENT_CARGO:ST_EVENT_INVASION_WARNING;
+        uint8_t world,found=0u;
+        uint32_t seed;
+        for(seed=1u;seed<=128u && !found;seed++){
+            if(!st_game_new(&game,seed,2u))continue;
+            for(world=0u;world<ST_SYSTEMS;world++){
+                game.current=world;
+                if(st_campaign_event(&game)==wanted){found=1u;break;}
+            }
+        }
+        if(!found)return 1;
+        st_game_mark_visited(&game,game.current);
+        st_game_quotes(&game);
+        if(st_campaign_event(&game)!=wanted)return 1;
     } else if (!strcmp(type, "--campaign-gemulon")) {
         uint32_t seed;
         uint8_t i;
