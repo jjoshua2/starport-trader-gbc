@@ -260,8 +260,15 @@ function terminalLandscape(){
  }
  const fmt=(a,n)=>Array.from({length:Math.ceil(a.length/n)},(_,i)=>"    "+a.slice(i*n,(i+1)*n).join(",")+",").join("\n");
  const decl=(name,a,n)=>`static const uint8_t ${name}[${a.length}u]={\n${fmt(a,n)}\n};\n`;
- const header=`/* T7 interactive terminal: native scene, bank 1, hull 91..96. */\n#define ST_TERMINAL_TILES ${patterns.length}u\n`+decl("terminal_patterns",patterns.flat(),16)+decl("terminal_map",map,20)+decl("terminal_attrs",Array.from(attrs),20)+decl("terminal_plaques",plaques,16)+decl("terminal_signs",signs.flat(),3)+decl("terminal_selected",selected,6);
+ const header=`/* T7 interactive terminal: native scene, bank 1, hull 91..96. */\n#define ST_TERMINAL_TILES ${patterns.length}u\n#ifdef ST_HUB_TERMINAL_DATA\n`+
+   decl("terminal_patterns",patterns.flat(),16).replace("static const","const")+
+   `#else\nextern const uint8_t terminal_patterns[${patterns.length*16}u];\n`+
+   decl("terminal_map",map,20)+decl("terminal_attrs",Array.from(attrs),20)+decl("terminal_plaques",plaques,16)+decl("terminal_signs",signs.flat(),3)+decl("terminal_selected",selected,6)+"#endif\n";
  return {header,count:patterns.length,signs};
 }
-writeFileSync(new URL('../src/hub_landscape_tiles.h',import.meta.url),hubLandscape().header.replace('\n#endif\n','\n'+terminalLandscape().header+'#endif\n'));
-
+function completeHeader(){
+ const old=hubLandscape().header,terminal=terminalLandscape().header;
+ return old.replace("#define ST_HUB_LANDSCAPE_TILES_H\n","#define ST_HUB_LANDSCAPE_TILES_H\n#ifndef ST_HUB_TERMINAL_DATA\n")
+           .replace("\n#endif\n","\n#endif\n"+terminal+"#endif\n");
+}
+writeFileSync(new URL('../src/hub_landscape_tiles.h',import.meta.url),completeHeader());

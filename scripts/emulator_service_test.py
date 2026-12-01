@@ -310,6 +310,7 @@ def check_tech_docks(rom,planner):
                     assert dock_art(p,7)==art
                     p.tick(1,render=True)
                     img=p.screen.image.convert("RGB")
+                    img.save(out/"dock-tech-7.png") # retain genuine visual evidence even if latency fails
                     # Complete T7 return and cold-resume frames, including art,
                     # signs and normal CPU speed. The map includes both banks.
                     press(p,"up") # Right shortcut selects Galaxy Map.
@@ -320,7 +321,7 @@ def check_tech_docks(rom,planner):
                         p.tick(1,render=False)
                         if returned==2:p.button_release("b")
                         if complete_map(p)==first and not p.memory[0xFF4D]&0x80:break
-                    else:raise AssertionError("T7 full return exceeded 12 frames")
+                    else:raise AssertionError(("T7 full return exceeded 12 frames",screen_lines(p),[(i, sum(a!=b for a,b in zip(x,y))) for i,(x,y) in enumerate(zip(complete_map(p),first)) if x!=y]))
                     p.button_release("b");p.tick(3,render=False)
                     assert cartridge(p)==before
                     p.stop(save=False)

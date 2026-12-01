@@ -39,18 +39,42 @@ void st_terminal_sign_focus(uint8_t item,uint8_t selected) __banked {
     fill_bkg_rect_attributes(x,row+3u,sign[2],1u,selected?14u:15u);
     VBK_REG=VBK_TILES;
 }
+/* The large static terminal needs faster full redraws than CPU uploads.
+ * Use the same guarded VBlank-only ROM-direct transfer principle as
+ * the wide-combat benchmark, with the console's signed/unsigned BG
+ * addressing and 91/31/rest blocks kept in separate safe windows.
+ * Never round down a bad source, disable the LCD, or launch HBlank DMA.
+ * Fall back to the ordinary GBDK copy for any unaligned/unsafe window. */
+typedef char terminal_upload_bounds[(ST_TERMINAL_TILES>122u && ST_TERMINAL_TILES<=213u)?1:-1];
+static void terminal_upload(uint8_t tile,uint8_t count,const uint8_t *p){
+    uint16_t src=(uint16_t)p,bytes=(uint16_t)count*16u;
+    uint16_t dest=(uint16_t)tile*16u+((tile<128u && !(LCDC_REG&0x10u))?0x9000u:0x8000u);
+    uint8_t done=0u;
+    if(!(src&15u) && src>=0x4000u && src<=0x8000u-bytes &&
+       count<=91u && (LCDC_REG&0x80u) && (HDMA5_REG&0x80u)){
+        if(LY_REG<144u || LY_REG>145u)wait_vbl_done();
+        disable_interrupts();
+        if(LY_REG>=144u && LY_REG<=145u && (HDMA5_REG&0x80u)){
+            HDMA1_REG=(uint8_t)(src>>8u);
+            HDMA2_REG=(uint8_t)src;
+            HDMA3_REG=(uint8_t)(dest>>8u)&0x1fu;
+            HDMA4_REG=(uint8_t)dest;
+            HDMA5_REG=count-1u;
+            done=1u;
+        }
+        enable_interrupts();
+    }
+    if(!done)set_bkg_data(tile,count,p);
+}
 static void draw_terminal(uint8_t accent){
     set_bkg_palette(1u,2u,terminal_inks[0]);
     set_bkg_palette(0u,1u,terminal_sky);
     set_bkg_palette(7u,1u,terminal_sky);
     set_bkg_palette(6u,1u,terminal_selected_ink);
     VBK_REG=VBK_ATTRIBUTES;
-#if ST_TERMINAL_TILES > 91u
-    set_bkg_data(0u,91u,terminal_patterns);
-    set_bkg_data(97u,ST_TERMINAL_TILES-91u,terminal_patterns+91u*16u);
-#else
-    set_bkg_data(0u,ST_TERMINAL_TILES,terminal_patterns);
-#endif
+    terminal_upload(0u,91u,terminal_patterns);
+    terminal_upload(97u,31u,terminal_patterns+91u*16u);
+    terminal_upload(128u,ST_TERMINAL_TILES-122u,terminal_patterns+122u*16u);
     set_bkg_data(255u,1u,terminal_plaques+(uint16_t)accent*16u);
     set_bkg_tiles(0u,3u,20u,14u,terminal_attrs);
     VBK_REG=VBK_TILES;

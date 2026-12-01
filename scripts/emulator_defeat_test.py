@@ -29,7 +29,7 @@ def press(emulator, button, settle=240):
 def terminal_data():
     header=(Path(__file__).resolve().parents[1]/"src/hub_landscape_tiles.h").read_text()
     def data(name):
-        body=re.search(r"static const uint8_t "+name+r"\[.*?\]=\{(.*?)\};",header,re.S).group(1)
+        body=re.search(r"(?:static )?const uint8_t "+name+r"\[.*?\]=\{(.*?)\};",header,re.S).group(1)
         return tuple(map(int,re.findall(r"\d+",body)))
     signs=data("terminal_signs")
     return (data("terminal_map"),data("terminal_attrs"),
