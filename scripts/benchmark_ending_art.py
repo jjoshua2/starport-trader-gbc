@@ -75,7 +75,6 @@ def main():
     raw_bank=bank_budget(args.raw.with_suffix(".map").read_text())[4]["code_bytes"]
     saving=raw_bank-packed_bank
     print(f"Ending bank 4 raw {raw_bank} B, packed {packed_bank} B, net saving {saving} B",flush=True)
-    assert saving>=512,"Not enough linked space saved to justify a decoder"
     failed=[]
     for fixture,kind,title in FIXTURES:
         snapshot=subprocess.check_output([args.planner.resolve(),fixture])
@@ -89,6 +88,7 @@ def main():
             # ordinary UI stays within 12 frames and cold load stays quick.
             if got[1]>12 or got[1]>ref[1]+2 or got[0]>ref[0]+2:
                 failed.append((kind,delay,ref[:2],got[:2]))
+    assert saving>=512,"Not enough linked space saved to justify a decoder"
     assert not failed,("Compression latency budget exceeded",failed)
     print("PASS: all 12 matched scenes, full pixels, SRAM, linked savings and latency")
 

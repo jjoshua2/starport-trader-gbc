@@ -55,7 +55,7 @@ function generateEndingArt(){
     let key=b.join(',');if(!seen.has(key)){seen.set(key,patterns.length);patterns.push(b)}map.push(seen.get(key))
   }maps.push(map)}
   if(patterns.length>255)throw Error("tile budget "+patterns.length);
-  // Same scene-group format used by the special-event art: no repeated
+  // Scene-group format with interleaved eight-byte blocks: no repeated
   // dictionary tiles and no decoding of invisible scene groups.
   const use=patterns.map(()=>0);
   maps.forEach((map,k)=>map.forEach(i=>use[i]|=1<<k));
@@ -66,9 +66,14 @@ function generateEndingArt(){
     let count=0;
     for(let i=0;i<patterns.length;i++)if(use[i]===u){
       remap[i]=next++;count++;
-      let mask=0;
-      for(let j=0;j<16;j++)if(patterns[i][j])mask|=1<<j;
-      group.push(mask&255,mask>>8,...patterns[i].filter(x=>x!==0));
+      // Interleave each eight-byte mask with its literals. A register-only
+      // decoder can consume one block without saving a second mask.
+      for(let off=0;off<16;off+=8){
+        const block=patterns[i].slice(off,off+8);
+        let mask=0;
+        for(let j=0;j<8;j++)if(block[j])mask|=1<<j;
+        group.push(mask,...block.filter(x=>x!==0));
+      }
     }
     packed.push(u,count,group.length&255,group.length>>8,...group);
   }
