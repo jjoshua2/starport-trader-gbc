@@ -54,7 +54,8 @@ typedef struct {
     unsigned recovery_sales,recovery_ships,recovery_loans,mixed_loads,unfiltered_departures;
     unsigned planned_flea,cheap_surrenders,growth_upgrades,growth_legs,observed_legs;
     unsigned market_news,moon_trade_downs,artifact_contracts;
-    unsigned moon_offer_visits,moon_offer_blocked,moon_finance_legs;
+    unsigned moon_offer_visits,moon_offer_blocked,moon_finance_legs,risk_limited_legs;
+    uint64_t risk_reserved;
     unsigned cash_milestone[5]; /* voyage index plus one; zero = not reached */
     uint64_t fuel_spend,repair_spend,ransom_quotes,surrender_basis;
 } Stats;
@@ -77,7 +78,7 @@ static unsigned route_last_seen[ST_SYSTEMS];
 static uint8_t reported_status[ST_SYSTEMS];
 static unsigned reported_at[ST_SYSTEMS],price_seen_at[ST_SYSTEMS];
 static uint8_t known_moon_seller[ST_SYSTEMS];
-enum { FOCUS_FINANCE=1u, FOCUS_NEWS=2u, FOCUS_HULLS=4u, FOCUS_ARTIFACT=8u };
+enum { FOCUS_FINANCE=1u, FOCUS_NEWS=2u, FOCUS_HULLS=4u, FOCUS_ARTIFACT=8u, FOCUS_RISK_BUDGET=16u };
 static uint8_t journey_pending,journey_origin,journey_target,journey_ship;
 static int64_t journey_cash;
 static void reset_trade_memory(void){
@@ -1383,9 +1384,26 @@ static int64_t mixed_plan(unsigned to,uint32_t funds,uint16_t out[ST_GOODS],unsi
     }
     return total+(used?1:0);
 }
+/* A concentrated cargo loss should not consume all working capital.
+ * Retain a graduated fraction of the otherwise tradable cash on routes
+ * with substantial public pirate exposure. Do not penalize safe routes
+ * or established shielded/solvent traders. This is a policy choice,
+ * not a modification of any price, risk roll or game rule. */
+static uint32_t risk_trade_funds(uint32_t funds,uint32_t cash,unsigned exposure,unsigned shield){
+    uint32_t keep;
+    if(exposure<=3000u || shield>=200u || cash>=30000u)return funds;
+    if(exposure>10000u)exposure=10000u;
+    /* Up to 35% of trade funds; less when protected by an energy shield. */
+    keep=(uint32_t)((uint64_t)funds*(exposure-3000u)/20000u);
+    if(shield>=100u)keep/=2u;
+    /* Taper the reserve as the captain accumulates working capital. */
+    if(cash>15000u)keep=(uint32_t)((uint64_t)keep*(30000u-cash)/15000u);
+    return funds-keep;
+}
 static int resilient_depart(unsigned preferred){
     unsigned to,i,pass,dest=ST_SYSTEMS,items=0u;
     uint16_t cargo[ST_GOODS]={0},plan[ST_GOODS];
+    uint32_t selected_holdback=0u;
     int64_t best=INT64_MIN;
     int growing=growth_ready();
     int final_trip=focused_option(FOCUS_FINANCE) && preferred<ST_SYSTEMS &&
@@ -1412,6 +1430,9 @@ static int resilient_depart(unsigned preferred){
         }
         funds=min32(funds,g.credits>reserve?g.credits-reserve:0u);
         if(final_trip)funds=min32(funds,150u);
+        uint32_t before_risk=funds;
+        if(focused_option(FOCUS_RISK_BUDGET) && !final_trip)
+            funds=risk_trade_funds(funds,g.credits,pirate_exposure(to),shield_capacity());
         int64_t score=(int64_t)draw(7u)-travel-(int64_t)min32(visits[to],12u)*8;
         score-=route_danger(to);
         score+=future_margin(to,g.credits)/(growing?4u:2u);
@@ -1432,7 +1453,7 @@ static int resilient_depart(unsigned preferred){
         if(!visits[to])score+=policy==EXPLORER?60:15;
         for(pass=0u;pass<2u;pass++){
             int64_t value=score+mixed_plan(to,funds,plan,pass);
-            if(value>best){best=value;dest=to;memcpy(cargo,plan,sizeof(cargo));}
+            if(value>best){best=value;dest=to;selected_holdback=before_risk-funds;memcpy(cargo,plan,sizeof(cargo));}
         }
     }
     if(dest>=ST_SYSTEMS){
@@ -1461,6 +1482,7 @@ static int resilient_depart(unsigned preferred){
     }
     if(run(WARP,dest,0,0)){
         if(final_trip)++stats.moon_finance_legs;
+        if(selected_holdback){++stats.risk_limited_legs;stats.risk_reserved+=selected_holdback;}
         if(growth_policy()){journey_target=(uint8_t)dest;journey_pending=1u;if(growing)++stats.growth_legs;}
         return 1;
     }
@@ -1870,6 +1892,7 @@ static void play(void){
             stats.market_news,stats.moon_trade_downs,stats.artifact_contracts);
         printf(",\"focus_mask\":%u,\"moon_offer_visits\":%u,\"moon_offer_blocked\":%u,\"moon_finance_legs\":%u",
             cfg.focused,stats.moon_offer_visits,stats.moon_offer_blocked,stats.moon_finance_legs);
+        printf(",\"risk_limited_legs\":%u,\"risk_reserved\":%" PRIu64,stats.risk_limited_legs,stats.risk_reserved);
     }
     if(cfg.diagnose || cfg.capital){
         uint32_t mincost=onward_cost(g.current,g.fuel),refund=0u,all_refunds=0u;
@@ -2032,6 +2055,14 @@ static int recovery_selftest(void){
     }
     require(start<103600u,"no eligible moon finance fixture");
     puts("PASS: reject unfundable low-tech seller; real ship trade-in funds a legal moon purchase with protected onward reserve");
+    require(risk_trade_funds(1000u,5000u,0u,0u)==1000u,"safe route unnecessarily capped");
+    require(risk_trade_funds(1000u,5000u,10000u,0u)==650u,"fragile ship risk reserve");
+    require(risk_trade_funds(1000u,5000u,10000u,100u)==825u,"shield-aware risk reserve");
+    require(risk_trade_funds(1000u,5000u,10000u,200u)==1000u,"protected ship unnecessarily capped");
+    require(risk_trade_funds(1000u,22500u,10000u,0u)==825u,"risk reserve does not taper");
+    require(risk_trade_funds(1000u,30000u,10000u,0u)==1000u,"established trader unnecessarily capped");
+    require(!risk_trade_funds(0u,1u,10000u,0u),"risk budget underflow");
+    puts("PASS: bounded capital exposure, safe-route and shield exemptions, liquidity taper");
     return 0;
 }
 int main(int argc,char **argv){
@@ -2087,7 +2118,7 @@ int main(int argc,char **argv){
         }
         if(!strcmp(arg,"--difficulty") && !strcmp(v,"all")){cfg.difficulty=ST_DIFFICULTIES;continue;}
         n=number(v);
-        if(!strcmp(arg,"--focus-growth") && n>=1u && n<=15u){cfg.focused=n;cfg.adaptive=cfg.capital=cfg.resilient=1u;}
+        if(!strcmp(arg,"--focus-growth") && n>=1u && n<=31u){cfg.focused=n;cfg.adaptive=cfg.capital=cfg.resilient=1u;}
         else if(!strcmp(arg,"--seed"))cfg.seed=n;
         else if(!strcmp(arg,"--seeds"))cfg.seeds=n;
         else if(!strcmp(arg,"--difficulty") && n<ST_DIFFICULTIES)cfg.difficulty=n;

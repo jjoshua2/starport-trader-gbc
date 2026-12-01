@@ -55,7 +55,7 @@ def report(rows, name):
                      if r["cash_milestone_voyages_plus_one"][i]]
             print(f"  cash={target} reached={len(reached)}/{n} median_first_voyage="
                   f"{median(reached) if reached else 'n/a'}")
-        print("  growth="+str({k:sum(r.get(k,0) for r in rs) for k in ("growth_upgrades","growth_legs","observed_legs","market_news","moon_trade_downs","artifact_contracts","moon_offer_visits","moon_offer_blocked","moon_finance_legs")}))
+        print("  growth="+str({k:sum(r.get(k,0) for r in rs) for k in ("growth_upgrades","growth_legs","observed_legs","market_news","moon_trade_downs","artifact_contracts","moon_offer_visits","moon_offer_blocked","moon_finance_legs","risk_limited_legs","risk_reserved")}))
         budget=[r for r in rs if r["stop"] in ("voyage_budget","day_budget","budget")]
         if budget:
             print(f"  budget_stops={len(budget)} median_cash={median(r['cash'] for r in budget):.0f} "

@@ -463,3 +463,44 @@ Validate exact expected seed/build/difficulty/profile/revision/mask,
 not just equal paired counts. Compare cumulative actual wins at
 250/500/750/1000 voyages and paired time among mutual wins. No change to
 game rules, access requirements or the ~50% expert-human target.
+
+## Shortlist result and candidate A reference
+
+All 11 jobs in workflow 46539720824 passed on 0433189. In the
+predeclared replication block (107000–107199), news plus corrected
+financing won 96/200 trader-heavy and 98/200 engineer-heavy 25-point
+Impossible+ A careers at the 1000-voyage cap. Original block:
+79/200 and 88/200 respectively. Across the two blocks these are
+175/400 (43.75%) and 186/400 (46.5%). The engineering ladder
+(106000–106199) gave 67,85,83,90,88 wins at 20/22/23/24/25 points.
+Do not overinterpret adjacent nonmonotonic rates. Classic controls
+won 105 and 107 out of 200; quicker wins did not always improve
+final classic win counts. Keep candidate A's rules as a provisional
+human-playtest reference; no further increases or reductions on this
+evidence alone. Preserve mask 3 as a confirmed stronger ultimate
+merchant policy, and all historical variants. A 49% result in one
+replication block is not a measured expert-human success rate.
+
+## Bounded capital exposure experiment
+
+Mask 16 is a single optional bot change; mask 19 combines it with
+confirmed news + financing (mask 3). Reserve up to 35% of otherwise
+tradable cash for vulnerable captains on pirate-exposed routes,
+reduced for an energy shield and tapered at 15–30k cash. Exempt
+routes with estimated pirate exposure <=30%, shields >=200, cash
+>=30k, and funded final voyages. Estimates are public-data heuristics,
+not true future encounter odds. Never change engine rules or force
+a merchant to take an otherwise illegal trip. Record selected
+risk-limited legs and reserved funds; these are decision budgets,
+not realized losses avoided.
+
+Compare reference and candidate on 200 new seeds per cell, 7 cells
+(2,800 careers), including two predeclared 25-point replication cells,
+22-point progression and classic Impossible control. Count actual
+wins within 250/500/750/1000 voyages, port stalls and paired winning
+times, not survival alone. Preserve the same lab engine baseline
+for a clean comparison. Current main has moved significantly,
+including overlapping galaxy/encounter/recovery/save files; reconcile
+those changes separately and rerun balance validation before any
+integration. No final cartridge rules, unlocks or migration in this
+experiment.
