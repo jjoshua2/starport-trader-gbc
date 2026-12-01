@@ -53,8 +53,10 @@ static const palette_color_t dock_selected[4]={
 static void dock_gauge(uint8_t x,uint8_t row,uint16_t value,uint16_t cap){
     uint8_t i,fill=0u,tiles[6],role;
     if(cap){
-        if(value>cap)value=cap;
-        fill=(uint8_t)(((uint32_t)value*24u+cap/2u)/cap);
+        /* Fresh/resumed healthy ships have full meters. Avoid two
+         * 32-bit divisions in that common case; partial fill is unchanged. */
+        if(value>=cap){value=cap;fill=24u;}
+        else if(value)fill=(uint8_t)(((uint32_t)value*24u+cap/2u)/cap);
     }
     for(i=0u;i<6u;i++){
         uint8_t step=fill>4u?4u:fill;
@@ -130,6 +132,17 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
     dock_focus(8u+choice,1u,15u);
 }
 
+/* The console font maps ASCII to tile c-' '. Batch each unchanged
+ * literal/menu row instead of printf and individual VRAM character writes.
+ * Never touch the art's columns: the longest prefixed menu is 12 cells.
+ * Numeric fields still use their existing exact formatters. */
+static void hub_text(uint8_t row,const char *s,uint8_t menu){
+    uint8_t tiles[20],n=0u;
+    if(menu){tiles[n++]=menu==2u?'>'-' ':0u;tiles[n++]=0u;}
+    while(n<20u && *s)tiles[n++]=(uint8_t)(*s++-' ');
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(0u,row,n,1u,tiles);
+}
 /* Bank the hub renderer separately to leave room for new controller paths. */
 void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED {
     static const char *const names[]={"MARKET","GALAXY MAP","SHIPYARD","SERVICE","BANK","CAREER"};
@@ -139,12 +152,11 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANK
     gotoxy(0,4);printf("Day %u Fuel %u/%u",(unsigned)g->days,(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
     gotoxy(0,5);printf("%s %u/%u bays",g->ship_type==ST_SHIP_GRASSHOPPER?"Grasshop.":st_shiptypes[g->ship_type].name,(unsigned)st_game_hold(g),(unsigned)st_game_cargo_bays(g));
     st_draw_encounter_notice(feedback,6u);
-    for(i=0u;i<sizeof(st_hub_rows);++i){
-        gotoxy(0,st_hub_rows[i]);printf("%c %s",i==selected?'>':' ',names[i]);
-    }
-    gotoxy(0,8);printf("L:MKT R:MAP");
-    gotoxy(0,16);printf("A: OPEN B:TITLE");
-    gotoxy(0,17);printf("START:SAVE SEL:INFO");
+    for(i=0u;i<sizeof(st_hub_rows);++i)
+        hub_text(st_hub_rows[i],names[i],i==selected?2u:1u);
+    hub_text(8u,"L:MKT R:MAP",0u);
+    hub_text(16u,"A: OPEN B:TITLE",0u);
+    hub_text(17u,"START:SAVE SEL:INFO",0u);
     st_ui_color_row(3u,ST_UI_INFO);
     st_ui_color_row(8u,ST_UI_INFO);
     dock_status(g,2u);
