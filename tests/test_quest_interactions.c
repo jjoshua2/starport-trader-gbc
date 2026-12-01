@@ -262,7 +262,43 @@ static void test_confirmation(void){
     s->phase=ST_ENC_WON;assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_ATTACK));
     assert(st_game_effective_skill(&g,255u)==1u);
 }
+#ifndef ST_QUEST_SCAN_REFERENCE
+static void test_timed_quest_scan(void){
+    memset(&g,0,sizeof(g));
+    memset(g.campaign.locations,ST_EVENT_NO_LOCATION,sizeof(g.campaign.locations));
+    memset(g.cargo_quests.locations,ST_EVENT_NO_LOCATION,sizeof(g.cargo_quests.locations));
+    g.current=1u;
+    g.campaign_extra.jarek_location=g.campaign_extra.invasion_location=g.wild.location=ST_EVENT_NO_LOCATION;
+    g.lottery_location=g.monster_offer=g.dragonfly_offer=g.scarab_offer=g.scarab_exit=ST_EVENT_NO_LOCATION;
+    /* 69^2+11^2=4882 is below the threshold. Worlds 2 and 3
+     * both truncate to 70; the earlier world must win even at 4901. */
+    g.galaxy.systems[2].x=70u;g.galaxy.systems[2].y=1u;
+    g.galaxy.systems[3].x=70u;g.galaxy.systems[4].x=69u;g.galaxy.systems[4].y=11u;
+    assert(st_quest_nearest_unused(&g,0u,ST_QUEST_SCAN_CAMPAIGN)==2u);
+    g.current=2u;
+    assert(st_quest_nearest_unused(&g,0u,ST_QUEST_SCAN_CAMPAIGN)==3u);
+    g.current=1u;g.campaign.locations[0]=2u;
+    assert(st_quest_nearest_unused(&g,0u,ST_QUEST_SCAN_CAMPAIGN)==3u);
+    g.campaign.locations[0]=ST_EVENT_NO_LOCATION;g.campaign_extra.jarek_location=2u;
+    assert(st_quest_nearest_unused(&g,0u,ST_QUEST_SCAN_CAMPAIGN)==2u);
+    assert(st_quest_nearest_unused(&g,0u,ST_QUEST_SCAN_CARGO)==3u);
+    g.campaign_extra.jarek_location=ST_EVENT_NO_LOCATION;g.cargo_quests.locations[0]=2u;
+    assert(st_quest_nearest_unused(&g,0u,ST_QUEST_SCAN_CARGO)==3u);
+    g.cargo_quests.locations[0]=ST_EVENT_NO_LOCATION;g.scarab_exit=2u;
+    assert(st_quest_nearest_unused(&g,0u,ST_QUEST_SCAN_CARGO)==2u);
+    assert(st_quest_nearest_unused(&g,0u,ST_QUEST_SCAN_EXPERIMENT)==3u);
+    g.monster_offer=3u;
+    assert(st_quest_nearest_unused(&g,0u,ST_QUEST_SCAN_EXPERIMENT)==ST_EVENT_NO_LOCATION);
+    /* Absent/out-of-range reservation indices never index the scratch map. */
+    g.monster_offer=254u;g.scarab_exit=255u;
+    assert(st_quest_nearest_unused(&g,0u,ST_QUEST_SCAN_EXPERIMENT)==2u);
+    assert(st_quest_nearest_unused(&g,ST_SYSTEMS,ST_QUEST_SCAN_EXPERIMENT)==ST_EVENT_NO_LOCATION);
+}
+#endif
 int main(void){
+#ifndef ST_QUEST_SCAN_REFERENCE
+    test_timed_quest_scan();
+#endif
     test_passengers_and_cargo();test_two_deadlines();test_cargo_boundaries();
     test_profile_boundaries();test_confirmation();
     puts("PASS: overlapping quests, arrest/rescue, simultaneous deadlines, cargo extremes, profile validation and confirmations");

@@ -6,6 +6,9 @@
 #pragma bank 11
 #endif
 #include "campaign.h"
+#ifndef __SDCC
+#include <assert.h>
+#endif
 #include "news.h"
 #include "crew.h"
 #include "cargo_quests.h"
@@ -66,16 +69,29 @@ static uint8_t place(const STGame *g,uint32_t *rng,uint8_t high_tech){
  * parsecs from Gemulon; do not move any already-persisted event. */
 void st_campaign_expand(STGame *g) ST_GAME_BANKED {
     uint8_t world,best=ST_EVENT_NO_LOCATION;
-    uint16_t upper=0u;
     uint32_t rng=0x85ebca6bUL;
     memset(&g->campaign_extra,0,sizeof(g->campaign_extra));
     g->campaign_extra.jarek_location=ST_EVENT_NO_LOCATION;
     rng=st_quest_coordinate_hash(&g->galaxy,rng,1u);
-    for(world=1u;world<ST_SYSTEMS;world++){
-        if(occupied(g,world))continue;
-        if(st_quest_distance_improves(st_squared_distance(&g->galaxy.systems[world],
-                                     &g->galaxy.systems[ST_EVENT_GEMULON]),&upper))best=world;
+#ifndef ST_QUEST_SCAN_REFERENCE
+    best=st_quest_nearest_unused(g,ST_EVENT_GEMULON,ST_QUEST_SCAN_CAMPAIGN);
+#endif
+#if !defined(__SDCC) || defined(ST_QUEST_SCAN_REFERENCE)
+    {
+        uint8_t reference=ST_EVENT_NO_LOCATION;
+        uint16_t upper=0u;
+        for(world=1u;world<ST_SYSTEMS;world++){
+            if(occupied(g,world))continue;
+            if(st_quest_distance_improves(st_squared_distance(&g->galaxy.systems[world],
+                                         &g->galaxy.systems[ST_EVENT_GEMULON]),&upper))reference=world;
+        }
+#ifdef ST_QUEST_SCAN_REFERENCE
+        best=reference;
+#else
+        assert(best==reference);
+#endif
     }
+#endif
     g->campaign_extra.invasion_location=best;
     if(!rng)rng=1u;
     /* Jarek has one original random offer, distinct from the timed warning. */
