@@ -21,7 +21,7 @@ $(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c 
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
 $(ROM): src/audio.c src/audio.h
 $(ROM): src/encounter_ui.c src/encounter_ui.h
-$(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h src/encounter_tiles.h
+$(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h
 $(ROM): src/crew.c src/crew.h
 $(ROM): src/flight_help.c src/flight_practice.c src/flight_practice.h
@@ -239,6 +239,11 @@ test-quest-hash-parity:
 	$(PYTHON) scripts/emulator_startup_parity.py build/starport-trader-full-quest-hash.gbc build/starport-trader-reference-quest-hash.gbc
 profile-startup: $(ROM)
 	$(PYTHON) scripts/profile_startup.py $(ROM)
+
+.PHONY: test-map-bounds-latency
+test-map-bounds-latency: $(ROM)
+	$(MAKE) ROM=build/starport-trader-reference-map-bounds.gbc GBC_CPPFLAGS=-DST_MAP_BOUNDS_REFERENCE
+	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-reference-map-bounds.gbc --baseline-fast
 reference-check:
 	python3 scripts/verify_upstream_tables.py original/spacetrader
 $(CAREER_REPLAY_PLANNER): $(PROFILE_SOURCES) $(CAREER_ROUTE_SOURCES) tests/emulator_career_planner.c tests/career_route.h $(wildcard src/*.h)

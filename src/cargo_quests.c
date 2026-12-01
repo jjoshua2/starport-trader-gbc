@@ -189,9 +189,10 @@ void st_cargo_quests_arrive(STGame *g) ST_GAME_BANKED {
     if(!g->cargo_quests.arrival_pending)return;
     g->cargo_quests.arrival_pending=0u;
     if(g->cargo_quests.reactor==ST_REACTOR_MELTDOWN){
-        g->cargo_quests.reactor=0u;
-        g->hull=0u;
-        if(!st_recovery_on_loss(g))g->game_over=ST_CAREER_PENDING_DEFEAT;
+        /* A meltdown is fatal even with an intact hull. Preserve the
+         * pre-loss hull for the original insurance and defeat valuation;
+         * game_over, not hull damage, makes the result non-playable. */
+        if(!st_recovery_on_meltdown(g))g->game_over=ST_CAREER_PENDING_DEFEAT;
         g->cargo_quests.notice=ST_CARGO_NOTICE_MELTDOWN;
         return;
     }

@@ -5,7 +5,7 @@
 #include "rare_ui.h"
 void st_draw_rare_contact(const STGame *g,uint8_t action) ST_GAME_BANKED {
     uint8_t kind=g->encounter.kind,bonus=g->difficulty<3u?2u:1u;
-    gotoxy(0,4);
+    gotoxy(0,3);
     switch(kind){
         case ST_ENC_MARIE:printf("MARIE CELESTE");break;
         case ST_ENC_AHAB:printf("CAPTAIN AHAB");break;

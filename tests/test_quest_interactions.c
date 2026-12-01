@@ -270,10 +270,11 @@ static void test_timed_quest_scan(void){
     g.current=1u;
     g.campaign_extra.jarek_location=g.campaign_extra.invasion_location=g.wild.location=ST_EVENT_NO_LOCATION;
     g.lottery_location=g.monster_offer=g.dragonfly_offer=g.scarab_offer=g.scarab_exit=ST_EVENT_NO_LOCATION;
-    /* 69^2+11^2=4882 is below the threshold. Worlds 2 and 3
-     * both truncate to 70; the earlier world must win even at 4901. */
+    /* 69^2+8^2=4825 is below the threshold. Worlds 2 and 3
+     * both round to 70 (4901 and 4842); the earlier world must win. */
     g.galaxy.systems[2].x=70u;g.galaxy.systems[2].y=1u;
-    g.galaxy.systems[3].x=70u;g.galaxy.systems[4].x=69u;g.galaxy.systems[4].y=11u;
+    g.galaxy.systems[3].x=69u;g.galaxy.systems[3].y=9u;
+    g.galaxy.systems[4].x=69u;g.galaxy.systems[4].y=8u;
     assert(st_quest_nearest_unused(&g,0u,ST_QUEST_SCAN_CAMPAIGN)==2u);
     g.current=2u;
     assert(st_quest_nearest_unused(&g,0u,ST_QUEST_SCAN_CAMPAIGN)==3u);

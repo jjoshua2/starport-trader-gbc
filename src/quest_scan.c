@@ -56,7 +56,7 @@ uint8_t st_quest_nearest_unused(const STGame *g,uint8_t destination,uint8_t stag
         mark(map,g->monster_offer);mark(map,g->dragonfly_offer);
         mark(map,g->scarab_offer);mark(map,g->scarab_exit);
     }
-    /* Original ascending order and strict floor-distance comparison:
+    /* Original ascending order and strict rounded-distance comparison:
      * first candidate wins ties, even when its squared distance is larger.
      * Build the stage-specific exclusions once, not at every candidate.
      */
@@ -70,7 +70,7 @@ uint8_t st_quest_nearest_unused(const STGame *g,uint8_t destination,uint8_t stag
         if(dx>=ST_GALAXY_WIDTH || dy>=ST_GALAXY_WIDTH)sq=st_squared_distance(p,target);
         else sq=(uint16_t)(squares[dx]+squares[dy]);
 #ifndef ST_QUEST_DISTANCE_LEGACY
-        if(sq<4900u || (upper && sq>=upper))continue;
+        if(sq<ST_QUEST_MIN_SQUARED || (upper && sq>=upper))continue;
 #endif
         if(st_quest_distance_improves(sq,&upper))best=i;
     }
