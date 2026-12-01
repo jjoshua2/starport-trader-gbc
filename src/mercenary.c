@@ -28,14 +28,24 @@ static uint8_t random_skill(uint32_t *state){
 void st_mercenary_init(STGame *g) ST_GAME_BANKED {
     uint32_t seed=0x27d4eb2dUL;
     uint8_t i,j,home,a,b;
+#ifndef ST_QUEST_SEED_REFERENCE
+    uint8_t occupied[ST_SYSTEMS];
+    memset(occupied,0,sizeof(occupied));
+    occupied[50u]=1u; /* Kravat reserved for Zeethibal. */
+#endif
     memset(&g->mercenaries,0,sizeof(g->mercenaries));
-    seed=st_quest_coordinate_hash(&g->galaxy,seed,0u);
+    seed=st_quest_init_seed(&g->galaxy,seed,0u);
     if(!seed)seed=1u;
     for(i=0;i<ST_MERCENARIES;i++){
+#ifdef ST_QUEST_SEED_REFERENCE
         do{
             home=roll(&seed,ST_SYSTEMS);
             for(j=0;j<i;j++)if(g->mercenaries.home[j]==home)break;
-        }while(home==50u || j<i); /* Kravat reserved for Zeethibal. */
+        }while(home==50u || j<i);
+#else
+        do {home=roll(&seed,ST_SYSTEMS);}while(occupied[home]);
+        occupied[home]=1u;
+#endif
         g->mercenaries.home[i]=home;
         for(j=0;j<2u;j++){
             a=random_skill(&seed);b=random_skill(&seed);

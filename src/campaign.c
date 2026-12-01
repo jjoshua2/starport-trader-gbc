@@ -63,7 +63,7 @@ void st_campaign_expand(STGame *g) ST_GAME_BANKED {
     uint32_t rng=0x85ebca6bUL;
     memset(&g->campaign_extra,0,sizeof(g->campaign_extra));
     g->campaign_extra.jarek_location=ST_EVENT_NO_LOCATION;
-    rng=st_quest_coordinate_hash(&g->galaxy,rng,1u);
+    rng=st_quest_init_seed(&g->galaxy,rng,1u);
 #ifndef ST_QUEST_SCAN_REFERENCE
     best=st_quest_nearest_unused(g,ST_EVENT_GEMULON,ST_QUEST_SCAN_CAMPAIGN);
 #endif
@@ -104,7 +104,7 @@ void st_campaign_wild_init(STGame *g) ST_GAME_BANKED {
     uint32_t rng=0xc2b2ae35UL;
     memset(&g->wild,0,sizeof(g->wild));
     g->wild.location=ST_EVENT_NO_LOCATION;
-    rng=st_quest_coordinate_hash(&g->galaxy,rng,0u);
+    rng=st_quest_init_seed(&g->galaxy,rng,0u);
     if(!rng)rng=1u;
     for(attempt=0u;attempt<ST_SYSTEMS;attempt++){
         w=placement_roll(&rng);
@@ -245,7 +245,7 @@ void st_campaign_init(STGame *g) ST_GAME_BANKED {
     memset(g->campaign.locations,ST_EVENT_NO_LOCATION,ST_CAMPAIGN_LOCATIONS);
     /* This port has a different PRNG from Palm OS. Keep the established
      * galaxy and market streams unchanged, including migrated v5-v7 games. */
-    rng=st_quest_coordinate_hash(&g->galaxy,rng,0u);
+    rng=st_quest_init_seed(&g->galaxy,rng,0u);
     if(!rng)rng=1u;
     g->campaign.locations[ARTIFACT_DELIVERY]=place(g,&rng,1u);
     for(i=0;i<ARTIFACT_DELIVERY;i++){
