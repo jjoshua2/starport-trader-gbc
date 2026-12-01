@@ -94,7 +94,7 @@ def terminal_hud(p):
     credits=text(1,1,8)
     cargo=text(9,1,11)
     if p.memory[0,0x9820]!=213 or text(0,2,4)!="FUEL" or text(10,2,4)!="HULL":return None
-    off=0x9800+32*14+7
+    off=0x9800+32*15+7
     ship=""
     for i in range(13):
         if p.memory[1,off+i]!=0:break

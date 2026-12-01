@@ -34,20 +34,20 @@ def dock_art(p,row):
                 if y==3 and not p.memory[1,0x9800+6*32]&8:
                     assert attr==4,(x,y,attr)
                     continue
-                if y==11 and 7<=x<7+len(ship_label):
+                if y==12 and 7<=x<7+len(ship_label):
                     assert attr==0 and p.memory[0,pos]==ord(ship_label[x-7])-32
                     continue
                 active=y==sy and sx<=x<sx+sw
                 want=selected[focus] if active and x==sx else m[i]
                 assert p.memory[0,pos]==want,(x,y,want,p.memory[0,pos])
                 assert attr==(14 if active else attrs[i]),(x,y,attr)
-                if want!=255 and not 91<=want<=96:
+                if want!=255 and not 224<=want<=238:
                     k=want if want<91 else want-6
                     assert tile(want)==patterns[16*k:16*(k+1)],(x,y,want)
                 if not any(y==r and a<=x<a+w for a,r,w in signs):
                     result.append(m[i])
         assert p.memory[0,0x9800+10*32+19]==255
-        assert [v for v in result if 91<=v<=96]==list(range(91,97))
+        assert [v for v in result if 224<=v<=238]==list(range(224,239))
         return tuple(result)
     x,w,h=(12,8,9) if hub else (15,5,6)
     data=[]
@@ -64,6 +64,16 @@ def dock_art(p,row):
         assert data[11:14]==[91,92,93] and data[16:19]==[94,95,96]
     return tuple(data)
 
+def check_native_berth(p,ship_type):
+    import re
+    header=(Path(__file__).resolve().parents[1]/"src/dock_hull_tiles.h").read_text()
+    data=bytes(int(v,16) for v in re.findall(r"0x([0-9a-f]{2})",header))
+    assert len(data)==10*15*16
+    assert len({data[i:i+240] for i in range(0,len(data),240)})==10
+    assert [p.memory[0,0x9800+32*y+x] for y in range(12,15) for x in range(7,12)]==list(range(224,239))
+    assert all(p.memory[1,0x9800+32*y+x]==15 for y in range(12,15) for x in range(7,12))
+    start=(0x8000+224*16)
+    assert bytes(p.memory[1,start:start+240])==data[ship_type*240:(ship_type+1)*240],"Wrong native owned hull"
 def check_condition_gauge(p,x,row,role,fill):
     off=0x9800+32*row+x
     assert tuple(p.memory[1,off:off+5])==(role,)*5
@@ -267,12 +277,14 @@ def check_tech_docks(rom,planner):
                     addr=0x8000+v*16 if unsigned else 0x9000+16*(v if v<128 else v-256)
                     return bytes(p.memory[1,addr:addr+16])
                 is_scene=tech==7
-                scenery=b"".join(tile(v) for v in art if (not 91<=v<=96 if is_scene else v>=100))
+                scenery=b"".join(tile(v) for v in art if (not 224<=v<=238 if is_scene else v>=100))
                 hull=b"".join(tile(v) for v in art if 91<=v<=96)
                 assert len(set(scenery[i:i+16] for i in range(0,len(scenery),16)))>=8
                 assert scenery not in landscapes,"Tech levels share landscape geometry"
                 landscapes.add(scenery)
-                if ship is None:ship=hull
+                if is_scene:
+                    check_native_berth(p,1) # actual starting Gnat
+                elif ship is None:ship=hull
                 else:assert ship==hull,"Planet art changed actual hull patterns"
                 p.tick(1,render=True)
                 img=p.screen.image.convert("RGB")
@@ -343,6 +355,7 @@ def check_tech_docks(rom,planner):
                     p.button_release("b");p.tick(3,render=False)
                     assert complete_map(p)==first
                     assert dock_art(p,7)==art
+                    check_native_berth(p,1)
                     assert cartridge(p)==before
                     # A visit to the mercenary roster must invalidate the
                     # direct-report optimization: other pages may replace
@@ -353,6 +366,7 @@ def check_tech_docks(rom,planner):
                     assert screen_lines(p)[0]=="PORT REPORT"
                     press(p,"b")
                     assert complete_map(p)==first and dock_art(p,7)==art
+                    check_native_berth(p,1)
                     check_ui_font(p,font_at_title)
                     assert cartridge(p)==before
                     p.stop(save=False)
@@ -364,6 +378,7 @@ def check_tech_docks(rom,planner):
                         if complete_map(p)==first and not p.memory[0xFF4D]&0x80:break
                     else:raise AssertionError("T7 resume exceeded 12 frames")
                     p.button_release("a");p.tick(3,render=False)
+                    check_native_berth(p,1)
                     print(f"PASS: complete T7 return {returned}f, resume {resumed}f")
                     p.tick(1,render=True)
                     img=p.screen.image.convert("RGB")
@@ -374,13 +389,13 @@ def check_tech_docks(rom,planner):
                 assert screen_lines(p)[6].startswith(f"Tech {tech}:")
                 press(p,"b")
                 assert dock_art(p,7)==art
-                assert b"".join(tile(v) for v in art if (not 91<=v<=96 if is_scene else v>=100))==scenery
+                assert b"".join(tile(v) for v in art if (not 224<=v<=238 if is_scene else v>=100))==scenery
                 open_hub_option(p,"SERVICE SHIP")
                 service_art=dock_art(p,5)
-                assert b"".join(tile(v) for v in service_art if 91<=v<=96)==hull
+                assert b"".join(tile(v) for v in service_art if 91<=v<=96)==ship
                 press(p,"b")
                 assert dock_art(p,7)==art
-                assert b"".join(tile(v) for v in art if (not 91<=v<=96 if is_scene else v>=100))==scenery
+                assert b"".join(tile(v) for v in art if (not 224<=v<=238 if is_scene else v>=100))==scenery
                 assert cartridge(p)==before,"Browsing local artwork changed the save"
             finally:p.stop(save=False)
     assert len(landscapes)==8

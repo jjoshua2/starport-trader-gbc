@@ -164,11 +164,11 @@ function terminalLandscape(){
  for(const y of [45,66,70,75,79])line(0,y,159,y,y===66?3:2);
  for(const x of [5,23,39,121,137,153]){rect(x,68,5,2,3);rect(x,73,5,1,2)}
  for(const x of [48,104]){line(x,49,x+(x<80?-8:8),64,2);p(x,50,3);p(x+(x<80?-8:8),64,3)}
- // Visiting hull fits the standard six-tile bank-1 block; the plane is
- // intentionally dark so its actual silhouette and cockpit remain legible.
- rect(64,48,24,16,0);line(60,47,91,47,3);line(60,64,91,64,2);
- line(60,47,60,64,2);line(91,47,91,64,2);
- rect(66,65,20,2,1);for(const x of [62,89])rect(x,64,2,2,3);
+ // A wider landing cradle holds a separately drawn 40x24 owned hull.
+ // The dark inset gives the silhouette and cockpit a distinct focal point.
+ rect(56,48,40,24,0);line(53,47,99,47,3);line(53,72,99,72,2);
+ line(53,47,53,72,2);line(99,47,99,72,2);
+ rect(58,73,36,2,1);for(const x of [54,97])rect(x,72,2,2,3);
  // Foreground service bollards, stairs and cargo entrance.
  palette(0,5,5,5,1);palette(15,5,5,5,1);
  for(const [x,y] of [[3,51],[21,57],[35,49],[139,48],[151,63]]){
@@ -212,7 +212,7 @@ function terminalLandscape(){
  }
  for(let y=0;y<14;y++)for(let x=0;x<20;x++){
   const i=y*20+x;
-  if((y===9||y===10)&&x>=8&&x<=10){map.push(91+(y-9)*3+x-8);attrs[i]=15;continue}
+  if(y>=9&&y<=11&&x>=7&&x<=11){map.push(224+(y-9)*5+x-7);attrs[i]=15;continue}
   if(x===plaqueX&&y===plaqueY){map.push(255);continue}
   map.push(intern(tile(x,y)));
  }
@@ -225,7 +225,7 @@ function terminalLandscape(){
   selected.push(intern(tile(x,y)));
   a.set(old);
  }
- if(patterns.length>249)throw Error("Terminal bank-1 allocation");
+ if(patterns.length>210||patterns.length<=122)throw Error("Terminal bank-1 allocation");
  const plaques=[];
  for(let g=0;g<5;g++){
   rect(152,32,8,8,1);line(152,32,159,32,2);line(152,39,159,39,0);
@@ -246,7 +246,7 @@ function terminalLandscape(){
   for(let y=0;y<14;y++)dst.set(src.slice(y*20,y*20+20),(y+3)*32);
   return Array.from(dst);
  }
- const header=`/* T7 interactive terminal: native scene, bank 1, hull 91..96. */\n#define ST_TERMINAL_TILES ${patterns.length}u\n#ifdef ST_HUB_TERMINAL_DATA\n`+
+ const header=`/* T7 interactive terminal: native scene, bank 1, hull 224..238. */\n#define ST_TERMINAL_TILES ${patterns.length}u\n#ifdef ST_HUB_TERMINAL_DATA\n`+
    decl("terminal_patterns",patterns.flat(),16).replace("static const","const")+
    decl("terminal_map_dma",padded(map),32).replace("static const","const")+
    decl("terminal_attrs_dma",padded(attrs),32).replace("static const","const")+

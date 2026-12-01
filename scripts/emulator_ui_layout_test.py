@@ -111,6 +111,10 @@ def check(p, out):
     assert rows[4] == "Day 65535", rows
     assert rows[5] == "Termite 70/70 bays", rows
     assert terminal_hud(p)[1:]==("65535","99999999","70/70","Termite"),terminal_hud(p)
+    from emulator_service_test import check_native_berth
+    check_native_berth(p,8)
+    p.tick(1,render=True)
+    p.screen.image.save(out / "dock-tech-7-termite.png")
     assert rows[0]!="STARPORT TRADER"
     assert read_hub_fuel(p)=="13/13"
     assert screen_lines(p)[17]=="SELECT: PORT INFO"

@@ -162,8 +162,8 @@ static void terminal_hud(const STGame *g){
     hub_text_at(10u,2u,"HULL",0u);
     dock_gauge(4u,2u,g->fuel,st_game_fuel_tanks(g));
     dock_gauge(14u,2u,g->hull,st_game_hull_max(g));
-    hub_text_at(7u,14u,ship,0u);
-    fill_bkg_rect_attributes(7u,14u,(uint8_t)strlen(ship),1u,0u);
+    hub_text_at(7u,15u,ship,0u);
+    fill_bkg_rect_attributes(7u,15u,(uint8_t)strlen(ship),1u,0u);
     VBK_REG=VBK_TILES;
     hub_text_at(1u,17u,"SELECT: PORT INFO",0u);
 #ifdef ST_UI_FONT_PREVIEW
