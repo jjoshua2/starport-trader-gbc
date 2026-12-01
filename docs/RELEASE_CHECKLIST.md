@@ -1,6 +1,6 @@
 # V1 release acceptance
 
-The baseline is the fully green November 30 main at `9430f18fa4fe337247dc7d14ffd36f8a209ff51a` ([full test and ROM/source bundle](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46526800138)). See issue #1 for live integration status and the actual final candidate; later changes must pass again. The game is a faithful corrected edition, not a Palm emulator or a bit-identical RNG clone.
+The verified merged pre-v1 baseline is `38de7463ca38cc334010669fb9683a0a7d1e35ac` (the identical tested #235 merge tree `79e7914a`; [full build and ROM/source/atlas](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46590451286)). All nine combined workflows passed; see issue #1 for live integration status and the eventual final candidate. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Later art changes must pass again.
 
 ## Software evidence
 - [x] Original GPL source/attribution and two approved commodity display renames.
