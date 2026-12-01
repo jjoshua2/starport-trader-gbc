@@ -7,6 +7,9 @@
 #include "experiment.h"
 #include "news.h"
 #include "campaign.h"
+#ifndef __SDCC
+#include <assert.h>
+#endif
 
 static uint8_t reserved(const STGame *g,uint8_t w){
     uint8_t i;
@@ -22,17 +25,30 @@ static uint8_t reserved(const STGame *g,uint8_t w){
     return 0u;
 }
 void st_experiment_init(STGame *g) ST_GAME_BANKED {
-    uint8_t w,best=ST_EVENT_NO_LOCATION;
-    uint16_t upper=0u;
+    uint8_t best=ST_EVENT_NO_LOCATION;
     g->experiment_offer=ST_EVENT_NO_LOCATION;g->experiment_status=0u;
     g->rip_probability=g->experiment_news=0u;
     /* Original closest unused port >=70 parsecs from Daled, but also
      * honor existing saved quest locations and fixed destinations. */
-    for(w=0u;w<ST_SYSTEMS;w++){
-        if(w==g->current || reserved(g,w))continue;
-        if(st_quest_distance_improves(st_squared_distance(&g->galaxy.systems[w],
-                                     &g->galaxy.systems[ST_EX_DALED]),&upper))best=w;
+#ifndef ST_QUEST_SCAN_REFERENCE
+    best=st_quest_nearest_unused(g,ST_EX_DALED,ST_QUEST_SCAN_EXPERIMENT);
+#endif
+#if !defined(__SDCC) || defined(ST_QUEST_SCAN_REFERENCE)
+    {
+        uint8_t w,reference=ST_EVENT_NO_LOCATION;
+        uint16_t upper=0u;
+        for(w=0u;w<ST_SYSTEMS;w++){
+            if(w==g->current || reserved(g,w))continue;
+            if(st_quest_distance_improves(st_squared_distance(&g->galaxy.systems[w],
+                                         &g->galaxy.systems[ST_EX_DALED]),&upper))reference=w;
+        }
+#ifdef ST_QUEST_SCAN_REFERENCE
+        best=reference;
+#else
+        assert(best==reference);
+#endif
     }
+#endif
     g->experiment_offer=best;
 }
 uint8_t st_experiment_open(const STGame *g) ST_GAME_BANKED {
