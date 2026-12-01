@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Capture paired genuine GBC screens using identical packed-SRAM fixtures.
+Not release acceptance, and no font choice/save preference is introduced.
+"""
+from argparse import ArgumentParser
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import hashlib, json, re, shutil, subprocess
+from PIL import Image, ImageDraw
+from emulator_defeat_test import boot, press, open_hub_option, screen_lines, terminal_hud
+from emulator_interrupted_save import cartridge
+from emulator_service_test import ui_font_bytes, check_ui_font, complete_map
+
+def expected_font():
+    source=(Path(__file__).resolve().parents[1]/"src/ui_font_tiles.h").read_text()
+    return bytes(map(int,re.search(r"ui_font_tiles\[1520u\]=\{(.*?)\};",source,re.S).group(1).replace(","," ").split()))
+
+def run(rom, planner, out, expected, candidate):
+    out.mkdir(parents=True,exist_ok=True)
+    maps={}
+    failures=[]
+    def capture(p,name,*labels):
+        rows=screen_lines(p)
+        assert all(label in rows for label in labels),(name,rows)
+        p.tick(1,render=True)
+        assert p.screen.image.size==(160,144)
+        p.screen.image.save(out/(name+".png"))
+        maps[name]=[row.hex() for row in complete_map(p)]
+        if ui_font_bytes(p)!=expected:failures.append(name)
+    with TemporaryDirectory(prefix="font-review-") as tmp:
+        for fixture in ("dock-tech-7","ui-layout-extremes","continuous-shield-only"):
+            local=Path(tmp)/(fixture+".gbc")
+            shutil.copyfile(rom,local)
+            local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output([str(planner.resolve()),"--"+fixture]))
+            p=boot(local)
+            try:
+                if not candidate and expected is None:
+                    expected=ui_font_bytes(p)
+                    assert expected!=expected_font(),"Default unexpectedly uses candidate font"
+                if fixture=="dock-tech-7":
+                    capture(p,"title","A: CONTINUE")
+                before=cartridge(p)
+                press(p,"a",1200)
+                if fixture=="continuous-shield-only":
+                    capture(p,"combat","Battle round: 0")
+                    assert cartridge(p)==before
+                    continue
+                assert terminal_hud(p),screen_lines(p)
+                if fixture=="ui-layout-extremes":
+                    capture(p,"max-hud","Credits: 99999999","Day 65535","Termite 70/70 bays")
+                    open_hub_option(p,"BANK")
+                    capture(p,"max-bank","Credits: 99999999")
+                    press(p,"b")
+                    press(p,"select")
+                    press(p,"select") # paid fixture; opening news doesn't spend
+                    capture(p,"news")
+                    press(p,"b");press(p,"b")
+                else:
+                    capture(p,"spaceport","SELECT: PORT","> MARKET")
+                    for label,name in (("MARKET","market"),("GALAXY MAP","map"),("SHIPYARD","shipyard"),
+                                       ("SERVICE SHIP","service"),("BANK","bank"),("CAREER","career")):
+                        open_hub_option(p,label)
+                        capture(p,name)
+                        press(p,"b")
+                        assert terminal_hud(p),screen_lines(p)
+                    press(p,"select")
+                    capture(p,"port-report","PORT REPORT")
+                    press(p,"b")
+                assert cartridge(p)==before,"Read-only font review changed SRAM"
+            finally:p.stop(save=False)
+    return maps,failures,expected
+
+def main(baseline,preview,planner,out):
+    expected=expected_font()
+    original,old_failures,_=run(baseline,planner,out/"original",None,False)
+    updated,new_failures,_=run(preview,planner,out/"candidate",expected,True)
+    assert original.keys()==updated.keys()
+    names=list(original)
+    for scale in (1,3):
+        w,h=160*scale,144*scale
+        sheet=Image.new("RGB",(2*w+16, (h+25)*len(names)+24),"#171b25")
+        draw=ImageDraw.Draw(sheet)
+        draw.text((4,5),"Existing console",fill="white")
+        draw.text((w+12,5),"Candidate",fill="white")
+        for row,name in enumerate(names):
+            y=24+row*(h+25)
+            draw.text((4,y),name,fill="white")
+            for col,kind in enumerate(("original","candidate")):
+                with Image.open(out/kind/(name+".png")) as img:
+                    sheet.paste(img.resize((w,h),Image.Resampling.NEAREST),(4+col*(w+8),y+18))
+        sheet.save(out/f"font-review-{scale}x.png")
+    differing=[name for name in names if original[name]!=updated[name]]
+    manifest={"baseline_sha256":hashlib.sha256(baseline.read_bytes()).hexdigest(),
+              "candidate_sha256":hashlib.sha256(preview.read_bytes()).hexdigest(),
+              "screens":names,"original_font_overwritten":old_failures,"candidate_font_overwritten":new_failures,
+              "map_differences":differing}
+    (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+    assert not (old_failures or new_failures or differing),manifest
+    print("PASS: actual default/candidate font bytes and identical visible maps for",len(names),"paired native captures")
+
+if __name__=="__main__":
+    p=ArgumentParser()
+    for name in ("baseline","preview","planner"):p.add_argument(name,type=Path)
+    p.add_argument("--output",required=True,type=Path)
+    a=p.parse_args();main(a.baseline,a.preview,a.planner,a.output)

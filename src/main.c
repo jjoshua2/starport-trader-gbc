@@ -1067,8 +1067,9 @@ void st_main_loop(void) ST_MAIN_BANKED {
     st_sram_restore_selected_slot();
     st_restore_cartridge_options();
     saved_game_status=st_sram_load_status_scores(&scores);
-    cls(); /* initialize GBDK console before replacing its glyph data */
+#ifdef ST_UI_FONT_PREVIEW
     st_load_ui_font();
+#endif
     draw();
     st_audio_play(ST_AUDIO_TITLE);
     while(1){

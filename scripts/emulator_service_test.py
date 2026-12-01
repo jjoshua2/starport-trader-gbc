@@ -79,14 +79,13 @@ def check_condition_gauge(p,x,row,role,fill):
     elif role==5:assert r>g+50 and r>b+50,(r,g,b)
     assert sum(image.getpixel((i,y+3))!=bg for i in range(x,x+40))==fill
 
-def check_ui_font(p):
-    # The original lettering is a real bank-0 tile set, not a mockup
-    # or a font name in the ROM. Verify all 95 printable characters.
-    import re
-    source=(Path(__file__).resolve().parents[1]/"src/ui_font_tiles.h").read_text()
-    glyphs=bytes(map(int,re.search(r"ui_font_tiles\[1520u\]=\{(.*?)\};",source,re.S).group(1).replace(","," ").split()))
+def ui_font_bytes(p):
+    # Both builds retain the 95 printable ASCII glyphs in bank 0.
     address=0x8000 if p.memory[0xff40]&0x10 else 0x9000
-    assert bytes(p.memory[0,address:address+len(glyphs)])==glyphs,"Console font overwritten"
+    return bytes(p.memory[0,address:address+95*16])
+
+def check_ui_font(p,expected):
+    assert ui_font_bytes(p)==expected,"Console font overwritten"
 
 def check_dock_visuals(p):
     before=raw(p)
@@ -259,6 +258,7 @@ def check_tech_docks(rom,planner):
                 [str(planner.resolve()),f"--dock-tech-{tech}"]))
             p=boot(local)
             try:
+                font_at_title=ui_font_bytes(p)
                 press(p,"a",settle=1200)
                 before=cartridge(p)
                 art=dock_art(p,7)
@@ -283,7 +283,8 @@ def check_tech_docks(rom,planner):
                     assert terminal_hud(p)[1:]==('0','1000','0/15','Gnat'),terminal_hud(p)
                     assert screen_lines(p)[17]=='SELECT: PORT'
                     assert screen_lines(p)[4]=='Day 0'
-                    check_ui_font(p)
+                    img.save(out/"dock-tech-7.png")
+                    check_ui_font(p,font_at_title)
                     assert screen_lines(p)[0]!="STARPORT TRADER"
                     assert all(p.memory[1,0x9800+3*32+x]&8 for x in range(20))
                     assert all(p.memory[1,0x9800+16*32+x]&8 for x in range(20))
@@ -311,9 +312,9 @@ def check_tech_docks(rom,planner):
                     assert complete_map(p)==first
                     for label in ("MARKET","GALAXY MAP","SHIPYARD","SERVICE SHIP","BANK","CAREER"):
                         open_hub_option(p,label)
-                        check_ui_font(p)
+                        check_ui_font(p,font_at_title)
                         press(p,"b")
-                        check_ui_font(p)
+                        check_ui_font(p,font_at_title)
                         assert dock_art(p,7)==art
                     press(p,"down") # Career wraps to Market.
                     assert complete_map(p)==first

@@ -40,7 +40,10 @@ $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h src/docked_landscape.c src/
 $(ROM): src/ship_showcase.c src/ship_showcase.h src/showcase_art_0.c src/showcase_art_1.c src/showcase_tiles_0.h src/showcase_tiles_1.h src/showcase_unpack.h
 $(ROM): src/crew.c src/crew.h
 $(ROM): src/flight_help.c src/flight_practice.c src/flight_practice.h
-$(ROM): src/port_ui.c src/port_ui.h src/bank_ui.c src/bank_ui.h src/finance_art.c src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h src/service_tip_ui.c src/ui_font.c src/ui_font.h src/ui_font_tiles.h
+$(ROM): src/port_ui.c src/port_ui.h src/bank_ui.c src/bank_ui.h src/finance_art.c src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h src/service_tip_ui.c src/ui_font.h
+ifneq (,$(findstring -DST_UI_FONT_PREVIEW,$(GBC_CPPFLAGS)))
+$(ROM): src/ui_font.c src/ui_font_tiles.h
+endif
 $(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h src/trade_dialog_ui.c src/trade_dialog_ui.h
 $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
 $(ROM): src/ending_art.c src/ending_art.h src/ending_tiles.h
@@ -337,3 +340,10 @@ test-generation-latency: $(ROM)
 
 build/test_quest_interactions: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_quest_interactions.o
 	$(CC) $(CFLAGS) $^ -o $@
+
+# Optional comparison only. Never replace the ordinary release ROM or use
+# preview flags in its build directory; fixed saved-career fixtures for A/B.
+.PHONY: test-ui-font-review
+test-ui-font-review: $(ROM) $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/starport-trader-font-review.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW"
+	$(PYTHON) scripts/emulator_font_review.py $(ROM) build/starport-trader-font-review.gbc $(CAREER_REPLAY_PLANNER) --output build/font-review
