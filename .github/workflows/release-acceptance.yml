@@ -12,6 +12,9 @@ on:
       - 'scripts/verify_visual_evidence.py'
 permissions:
   contents: read
+concurrency:
+  group: starport-release-acceptance-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     uses: ./.github/workflows/ci.yml

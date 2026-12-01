@@ -34,8 +34,10 @@ extern const char *const st_system_names[ST_SYSTEMS];
 #define ST_GALAXY_HOME
 #define ST_GALAXY_HASH_BANKED
 #endif
-/* Independent quest seed stream; exact original coordinate fold. */
+/* Full-map fold retained for host verification and diagnostic reference builds. */
 uint32_t st_quest_coordinate_hash(const STGalaxy *galaxy,uint32_t seed,uint8_t first) ST_GALAXY_HASH_BANKED;
+/* Stable map fingerprint plus domain salt. Does not read the live RNG. */
+uint32_t st_quest_init_seed(const STGalaxy *galaxy,uint32_t salt,uint8_t first) ST_GALAXY_HASH_BANKED;
 uint16_t st_random(STGalaxy *galaxy, uint16_t max_exclusive) ST_GALAXY_HOME;
 #ifndef ST_RNG_LEGACY
 uint8_t st_seed_roll(uint32_t *seed,uint8_t bound) ST_GALAXY_HOME;

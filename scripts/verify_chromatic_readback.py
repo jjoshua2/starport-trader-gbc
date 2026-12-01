@@ -32,9 +32,12 @@ def verify_rom(package, readback):
     source = (package / "source.zip").read_bytes()
     expected = f"{sha(rom)}  starport-trader.gbc\n{sha(source)}  source.zip\n"
     require((package / "SHA256SUMS").read_text() == expected, "Package checksum mismatch")
-    require(len(rom) == 256 * 1024, "Expected current production 256 KiB ROM")
-    require(rom[0x143] in (0x80, 0xc0) and rom[0x147:0x14a] == bytes((0x1b, 3, 3)),
-            "Expected CGB MBC5+RAM+battery, 16 ROM banks and 32 KiB SRAM")
+    require(len(rom) in (256*1024,512*1024,1024*1024,2048*1024,4096*1024),
+            "Unsupported candidate ROM size")
+    require(rom[0x143] in (0x80, 0xc0) and rom[0x147] == 0x1b and rom[0x149] == 3,
+            "Expected CGB MBC5+RAM+battery and 32 KiB SRAM")
+    require(3 <= rom[0x148] <= 7 and len(rom) == (32768 << rom[0x148]),
+            "ROM header/size mismatch")
     check = 0
     for value in rom[0x134:0x14d]:
         check = (check - value - 1) & 255

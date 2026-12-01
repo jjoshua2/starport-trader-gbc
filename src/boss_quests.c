@@ -50,7 +50,7 @@ void st_boss_init(STGame *g) ST_GAME_BANKED {
     g->monster_offer=g->dragonfly_offer=ST_EVENT_NO_LOCATION;
     g->monster_status=g->dragonfly_status=0u;
     st_boss_set_monster_hull(g,500u);
-    seed=st_quest_coordinate_hash(&g->galaxy,seed,0u);
+    seed=st_quest_init_seed(&g->galaxy,seed,0u);
     if(!seed)seed=1u;
     g->monster_offer=place(g,&seed);
     g->dragonfly_offer=place(g,&seed);
@@ -67,7 +67,7 @@ void st_scarab_init(STGame *g) ST_GAME_BANKED {
     uint8_t i,w,start;
     g->scarab_offer=g->scarab_exit=ST_EVENT_NO_LOCATION;
     g->scarab_status=0u;
-    seed=st_quest_coordinate_hash(&g->galaxy,seed,0u);
+    seed=st_quest_init_seed(&g->galaxy,seed,0u);
     start=(uint8_t)(seed%ST_WORMHOLES);
     for(i=0u;i<ST_WORMHOLES;i++){
         w=g->galaxy.wormholes[(uint8_t)((start+i)%ST_WORMHOLES)];

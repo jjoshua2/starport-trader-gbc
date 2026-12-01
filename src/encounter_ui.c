@@ -34,6 +34,8 @@ uint8_t st_auto_after_round(const STGame *g,uint8_t action,uint8_t one_round) ST
         (before_hull>g->hull?2u:0u)|(before_enemy_shields>enemy_shields(g)?4u:0u)|
         (before_enemy_hull>g->encounter.session.opponent.ship.hull?8u:0u));
     st_cinematic_impact(impacts);
+    /* The result has been accepted, never style the private next turn. */
+    st_battle_style(g,255u);
     last_loss=before_hull>g->hull?before_hull-g->hull:0u;
     last_pause=0u;
     if(one_round || !(g->preferences&ST_PREF_CONTINUOUS))return 0u;
@@ -155,9 +157,8 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
     uint8_t wreck=enc->phase==ST_ENC_WON;
     /* Only the live transition to a salvageable wreck animates. Resume,
      * START, trade dialogs and subsequent redraws show settled debris. */
-    st_cinematic_contact(g->encounter.kind,(feedback==ST_ENC_OUTCOME_STILL_FIGHTING &&
-                         enc->rounds>(*drawn_round))?last_action:0u,g->ship_type,
-                         enc->opponent.ship.ship_type,
+    st_cinematic_contact(g,(feedback==ST_ENC_OUTCOME_STILL_FIGHTING &&
+                         enc->rounds>(*drawn_round))?last_action:0u,
                          wreck && !last_wreck && feedback==ST_ENC_OUTCOME_WON?2u:wreck);
     last_wreck=wreck;
     (*drawn_round)=enc->rounds;

@@ -36,3 +36,5 @@ GBDK-2020 4.6.0 is the pinned build dependency. Its [license overview](https://g
 - [ ] Complete physical Chromatic checks and release acceptance before tagging v1 and public distribution. Do not claim physical testing based on PyBoy.
 
 See [issue #1](https://github.com/jjoshua2/starport-trader-gbc/issues/1), RELEASE_CHECKLIST.md, ART_DIRECTION.md and CHROMATIC_TEST.md.
+
+The native showroom uses `scripts/generate_showcase_tiles.mjs` to redraw the original-to-this-port hull outlines from `scripts/generate_hangar_tiles.py` at 144×64 pixels. Two generated `showcase_tiles_*.h` headers contain losslessly packed shared tile groups and palette attributes; the generator verifies codec round trips and every remapped cell. No upstream separately copyrighted illustrations are used.

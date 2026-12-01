@@ -104,6 +104,31 @@ class EvidenceTest(unittest.TestCase):
         rows = bank_budget(render(fixed+switch))
         self.assertEqual(rows[0]["free_tail_bytes"],0x4000-0x1721)
         self.assertEqual(rows[15]["free_tail_bytes"],0x3000-15)
+        expanded = bank_budget(render(fixed+switch+[("_CODE_16",0x104000,0x1000),
+                                                   ("_CODE_255",0xff4000,0x2000)]),256)
+        self.assertEqual(len(expanded),256)
+        self.assertEqual(expanded[16]["free_tail_bytes"],0x3000)
+        self.assertEqual(expanded[17]["free_tail_bytes"],0x4000)
+        self.assertEqual(expanded[255]["free_tail_bytes"],0x2000)
+        # Derive capacity from the actual ROM, not the untrusted report.
+        legacy_map=render(fixed+switch)
+        expanded_map=render(fixed+switch+[("_CODE_16",0x104000,0x1000),
+                                         ("_CODE_255",0xff4000,0x2000)])
+        report={"source_commit":"commit","rom_sha256":"a"*64,"bank_size":0x4000,"banks":expanded}
+        verify_bank_report(report,expanded_map,"commit","a"*64,256*0x4000)
+        with self.assertRaises(ValueError):
+            verify_bank_report(report,expanded_map,"commit","a"*64,16*0x4000)
+        with self.assertRaises(ValueError):
+            verify_bank_report(report,expanded_map,"commit","a"*64,256*0x4000-1)
+        with self.assertRaises(ValueError):
+            verify_bank_report(dict(report,banks=expanded[:16]),expanded_map,"commit","a"*64,256*0x4000)
+        verify_bank_report(dict(report,banks=rows),legacy_map,"commit","a"*64,16*0x4000)
+        with self.assertRaises(ValueError):
+            verify_bank_report(dict(report,banks=rows),legacy_map,"commit","a"*64,256*0x4000)
+        for bad_extra in [("_CODE_256",0x1004000,1),("_CODE_17",0x114000,0x4001),
+                          ("_CODE_18",0x124001,1)]:
+            with self.assertRaises(ValueError):
+                bank_budget(render(fixed+switch+[bad_extra]),256)
         for bad in (switch[:-1],switch+[switch[0]],
                     switch[:-1]+[("_CODE_15",0xF4000,0x4001)],
                     switch[:-1]+[("_CODE_15",0xF4001,0x1000)],

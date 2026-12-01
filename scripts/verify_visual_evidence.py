@@ -83,10 +83,13 @@ def verify_manifest(m, commit, rom_hash, required=REQUIRED):
     return entries
 
 
-def verify_bank_report(report, map_text, commit, rom_hash):
+def verify_bank_report(report, map_text, commit, rom_hash, rom_size):
+    if rom_size % BANK_SIZE or rom_size // BANK_SIZE not in (16, 32, 64, 128, 256):
+        raise ValueError("Unsupported candidate ROM length")
+    bank_count = rom_size // BANK_SIZE
     if (report.get("source_commit") != commit or report.get("rom_sha256") != rom_hash
             or report.get("bank_size") != BANK_SIZE
-            or report.get("banks") != bank_budget(map_text)):
+            or report.get("banks") != bank_budget(map_text, bank_count)):
         raise ValueError("Bank report does not match candidate and linker map")
 
 
@@ -103,7 +106,7 @@ def verify(rom, atlas, captures, linker, commit, output):
     report_path = linker / "rom-bank-budget.json"
     report = json.loads(report_path.read_text())
     verify_bank_report(report, (linker / "starport-trader-preview.map").read_text(),
-                       commit, rom_hash)
+                       commit, rom_hash, rom.stat().st_size)
     pages = (len(entries) + 11) // 12
     expected_sheets = {f"atlas-{scale}x-{page:02d}.png"
                        for scale in (1, 3) for page in range(1, pages + 1)}

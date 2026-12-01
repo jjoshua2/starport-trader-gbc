@@ -1,7 +1,7 @@
 /* Original native finance art, separate from bank-2 transaction UI.
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
-#pragma bank 9
+#pragma bank 18
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
