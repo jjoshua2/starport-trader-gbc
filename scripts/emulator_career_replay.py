@@ -159,12 +159,12 @@ class Playthrough:
                 # destination header as well as the page's action controls.
                 lambda rows: rows[0] == "STARPORT TRADER" and rows[1] == world
                 and (self.is_hub(rows)
-                     or (rows[3] == "SPACE ENCOUNTER" and rows[17].startswith("A OK B ")))
+                     or (rows[0] == "SPACE ENCOUNTER" and rows[17].startswith("A OK B ")))
             )
             assert lines[1] == world, lines
             if self.is_hub(lines):
                 return
-            hostile = lines[4] == "PIRATE SHIP" or any(
+            hostile = lines[3] == "PIRATE SHIP" or any(
                 line.startswith("> ATTACK") for line in lines[13:17]
             )
             self.press("b" if hostile else "a", settle=100)

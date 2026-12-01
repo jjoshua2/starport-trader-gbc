@@ -546,8 +546,8 @@ def main(build_rom, planner):
             assert rows[1] == "Utopia", rows
             if "START:SAVE SEL:INFO" in rows:
                 break
-            assert rows[3] == "SPACE ENCOUNTER", rows
-            hostile = rows[4] == "PIRATE SHIP" or any(
+            assert rows[0] == "SPACE ENCOUNTER", rows
+            hostile = rows[3] == "PIRATE SHIP" or any(
                 line.startswith("> ATTACK") for line in rows[13:17]
             )
             press(emulator, "b" if hostile else "a", settle=150)
