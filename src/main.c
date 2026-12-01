@@ -234,7 +234,7 @@ static void draw(void){
     if(page==PAGE_NEWS){st_draw_news(&game,news_index,news_feedback);return;}
     if(page==PAGE_ROSTER){st_draw_mercenary_roster(&game,roster_selected,roster_confirm,roster_feedback);return;}
     if(page==PAGE_ENCOUNTER){
-        st_draw_encounter(&game,enc_feedback,&enc_choice,&enc_good,&drawn_encounter_round,enc_confirm,enc_last_action);
+        st_draw_encounter(&game,enc_feedback,&enc_choice,&enc_good,&drawn_encounter_round,enc_confirm,enc_last_action,enc_auto);
         if(enc_auto){st_draw_auto_controls(&game,enc_auto);st_auto_begin(&game);}
         return;
     }

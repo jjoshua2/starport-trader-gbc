@@ -136,7 +136,7 @@ def check_battle(rom,planner):
         press(p,"a",settle=40)
     rows=screen_lines(p)
     assert "Battle round: 1" in rows,rows
-    hulls=rows[7:10]
+    hulls=[rows[i] for i in (14,1,2)] if "OTHER KEYS: STOP" in rows and rows[0].startswith("AUTO ") else rows[7:10]
     assert raw(p)==before,"Ordinary round should stay in WRAM"
     p.tick(600,render=False)
     assert raw(p)==before,"Idle combat rewrote SRAM"
@@ -151,7 +151,8 @@ def check_battle(rom,planner):
     press(p,"select",settle=40)
     if "A ATTACK? B CANCEL" in screen_lines(p):
         press(p,"a",settle=40)
-    assert screen_lines(p)[7:10]==hulls,screen_lines(p)
+    rows=screen_lines(p)
+    assert ([rows[i] for i in (14,1,2)] if rows[0].startswith("AUTO ") else rows[7:10])==hulls,rows
     assert raw(p)==before
     press(p,"start",settle=100)
     committed=raw(p)

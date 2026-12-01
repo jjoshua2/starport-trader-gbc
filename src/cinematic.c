@@ -51,7 +51,7 @@ static uint8_t mural_rows;
 static uint8_t contact_action;
 static uint8_t reduced_motion;
 static uint8_t impact_flags;
-static uint8_t contact_wreck;
+static uint8_t contact_wreck,contact_wide;
 
 static const palette_color_t mural_palettes[6][4] = {
     {SPACE, RGB(5,10,20), RGB(13,20,28), RGB(26,28,31)},
@@ -128,6 +128,10 @@ static void battle_ship(uint8_t first,uint8_t tile,uint8_t cols,uint8_t palette,
 void st_cinematic_impact(uint8_t flags) __banked {impact_flags=flags;}
 static void draw_contact(void){
     uint8_t retreat=contact_action==ST_ENC_ACTION_FLEE && frame<16u;
+    if(contact_wide){
+        st_battle_effects(frame,contact_action,impact_flags,reduced_motion,1u);
+        return;
+    }
     if(contact_wreck){
         /* No waits, new inputs, or state reads. Advance only the art of
          * the already revealed wreck. A normal redraw uses static debris. */
@@ -146,12 +150,13 @@ static void draw_contact(void){
         if(contact_action==ST_ENC_ACTION_FLEE && frame==16u)
             battle_ship(0u,BATTLE_PLAYER_TILE,5u,PAL_PLAYER,8u,32u,0u);
     }
-    st_battle_effects(frame,contact_action,impact_flags,reduced_motion);
+    st_battle_effects(frame,contact_action,impact_flags,reduced_motion,0u);
 }
 
 void st_cinematic_clear(void) __banked {
     if (scene == CINE_NONE) return;
     HIDE_SPRITES;
+    if(contact_wide){hide_sprite(31u);SPRITES_8x8;contact_wide=0u;}
     if (mural_rows) {
         fill_bkg_rect_attributes(0, 0, 20, mural_rows, 0);
         mural_rows = 0;
@@ -184,6 +189,7 @@ void st_cinematic_arrival(uint8_t world, uint8_t player_ship) __banked {
 void st_cinematic_contact(const STGame *g,uint8_t action,uint8_t wreck) __banked {
     uint8_t kind=g->encounter.kind,player_ship=g->ship_type,enemy_ship=g->encounter.session.opponent.ship.ship_type;
     uint8_t palette=PAL_HAULER,art=255u;
+    contact_wide=0u;
     contact_wreck=wreck;
     frame=(wreck==2u || (!wreck && action)) && !reduced_motion?0u:16u;
     scene=CINE_CONTACT;
@@ -218,10 +224,21 @@ void st_cinematic_contact(const STGame *g,uint8_t action,uint8_t wreck) __banked
     draw_contact();
     SHOW_SPRITES;
 }
+/* Wide composition only for ordinary automatically repeating battles.
+ * Special contacts and manual decisions retain the existing full detail. */
+uint8_t st_cinematic_auto(const STGame *g,uint8_t action) __banked {
+    if(g->encounter.kind>ST_ENC_TRADER || g->ship_type>=ST_BUYABLE_SHIPS ||
+       g->encounter.session.opponent.ship.ship_type>=ST_BUYABLE_SHIPS)return 0u;
+    contact_wide=1u;contact_wreck=0u;scene=CINE_CONTACT;mural_rows=18u;
+    contact_action=action;frame=reduced_motion?16u:0u;
+    st_battle_wide_open(g);
+    draw_contact();
+    return 1u;
+}
 /* The automatic reveal never reuploads hulls or redraws the backdrop. */
 void st_cinematic_round(uint8_t action) __banked {
     if(scene!=CINE_CONTACT || contact_wreck)return;
-    if(action!=contact_action || action==ST_ENC_ACTION_FLEE)
+    if(!contact_wide && (action!=contact_action || action==ST_ENC_ACTION_FLEE))
         battle_ship(0u,BATTLE_PLAYER_TILE,5u,PAL_PLAYER,8u,32u,!reduced_motion && action==ST_ENC_ACTION_FLEE);
     frame=reduced_motion?16u:0u;
     contact_action=action;

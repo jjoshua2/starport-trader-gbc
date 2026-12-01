@@ -22,7 +22,7 @@ static uint16_t enemy_shields(const STGame *g){
         n+=g->encounter.session.opponent.ship.shield_strength[i];
     return n;
 }
-static uint8_t last_pause,last_wreck;
+static uint8_t last_pause,last_wreck,auto_wide;
 void st_auto_note_before(const STGame *g) ST_GAME_BANKED {
     before_hull=g->hull;
     before_shields=st_game_shield_total(g,0u);
@@ -151,10 +151,12 @@ void st_draw_encounter_menu(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *
 }
 
 void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
-    uint16_t *drawn_round,uint8_t confirm,uint8_t last_action) ST_GAME_BANKED {
+    uint16_t *drawn_round,uint8_t confirm,uint8_t last_action,uint8_t auto_action) ST_GAME_BANKED {
     uint8_t i;
     const STEncounterSession *enc=&g->encounter.session;
     uint8_t wreck=enc->phase==ST_ENC_WON;
+    auto_wide=auto_action && st_cinematic_auto(g,auto_action);
+    if(auto_wide){*drawn_round=enc->rounds;last_wreck=0u;return;}
     /* Only the live transition to a salvageable wreck animates. Resume,
      * START, trade dialogs and subsequent redraws show settled debris. */
     st_cinematic_contact(g,(feedback==ST_ENC_OUTCOME_STILL_FIGHTING &&
@@ -209,6 +211,12 @@ static void prepare_auto_hud(const STGame *g){
 }
 static void publish_auto_hud(const STGame *g){
     VBK_REG=VBK_TILES;
+    if(auto_wide){
+        set_bkg_tiles(0u,1u,20u,2u,auto_hud+20u);
+        set_bkg_tiles(0u,14u,20u,1u,auto_hud);
+        set_bkg_tiles(0u,15u,20u,1u,auto_hud+60u);
+        return;
+    }
     set_bkg_tiles(0u,7u,20u,4u,auto_hud);
     st_cinematic_gauges(g->hull,st_game_hull_max(g),st_game_shield_total(g,0u),st_game_shield_total(g,1u),0u);
 }
@@ -423,6 +431,13 @@ uint8_t st_combat_options_key(STGame *g,uint8_t key) ST_GAME_BANKED {
     return 0u;
 }
 void st_draw_auto_controls(const STGame *g,uint8_t action) ST_GAME_BANKED {
+    if(auto_wide){
+        prepare_auto_hud(g);publish_auto_hud(g);
+        gotoxy(0u,0u);printf(action==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
+        gotoxy(0u,16u);printf("HOLD RIGHT: FAST");
+        gotoxy(0u,17u);printf("OTHER KEYS: STOP");
+        return;
+    }
     fill_bkg_rect(0,12,20,1,0u);
     gotoxy(0,12);printf(action==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
     fill_bkg_rect(0,10,20,2,0u);
