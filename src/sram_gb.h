@@ -19,7 +19,7 @@ uint8_t st_sram_load_legacy_entry(STLegacyEntry *entry,uint8_t position) __banke
 uint8_t st_sram_load(STGame *g) __banked;
 uint8_t st_sram_load_scores(STHighScores *scores) __banked;
 uint8_t st_sram_load_progress(STProfileProgress *progress) __banked;
-uint8_t st_sram_save_status(void) __banked;
+uint8_t st_sram_load_status_scores(STHighScores *scores) __banked;
 void st_sram_save(const STGame *g) __banked;
 void st_sram_save_profile(const STGame *g, const STHighScores *scores) __banked;
 #endif

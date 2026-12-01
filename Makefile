@@ -30,7 +30,12 @@ $(ROM): scripts/build_gbc.py
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
 $(ROM): src/audio.c src/audio.h
 $(ROM): src/encounter_ui.c src/encounter_ui.h
-$(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c src/battle_style.c
+ifneq (,$(findstring -DST_WIDE_DIRECT_DMA,$(GBC_CPPFLAGS)))
+# The data-only bank-17 module precedes the renderer in link order.
+$(ROM): src/battle_wide_data.c
+endif
+$(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c src/battle_style.c src/battle_wide.c src/wide_battle_tiles.h src/wide_mask_decode.h src/tile_codec.h
+$(ROM): src/arrival_vista.c src/arrival_vista.h src/arrival_vista_draw.h src/arrival_vista_1.c src/arrival_vista_2.c src/arrival_vista_3.c src/arrival_vista_0_tiles.h src/arrival_vista_1_tiles.h src/arrival_vista_2_tiles.h src/arrival_vista_3_tiles.h
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h src/docked_landscape.c src/docked_landscape.h src/docked_landscape_tiles.h
 $(ROM): src/ship_showcase.c src/ship_showcase.h src/showcase_art_0.c src/showcase_art_1.c src/showcase_tiles_0.h src/showcase_tiles_1.h src/showcase_unpack.h
 $(ROM): src/crew.c src/crew.h

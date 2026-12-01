@@ -58,12 +58,17 @@ uint8_t st_sram_load_legacy_entry(STLegacyEntry *entry,uint8_t position) __banke
     DISABLE_RAM;
     return success;
 }
-uint8_t st_sram_save_status(void) __banked {
-    uint8_t valid;
-    ENABLE_RAM;SWITCH_RAM(st_sram_selected_slot());
-    valid=st_save_status_slots(ST_SRAM_BASE);
+uint8_t st_sram_load_status_scores(STHighScores *scores) __banked {
+    uint8_t status;
+    ENABLE_RAM; SWITCH_RAM(st_sram_selected_slot());
+#ifdef ST_TITLE_META_REFERENCE
+    status=st_save_status_slots(ST_SRAM_BASE);
+    (void)st_save_load_scores_slots(scores,ST_SRAM_BASE);
+#else
+    status=st_save_load_status_scores_slots(scores,ST_SRAM_BASE);
+#endif
     DISABLE_RAM;
-    return valid;
+    return status;
 }
 uint8_t st_sram_load_scores(STHighScores *scores) __banked {
     uint8_t success;

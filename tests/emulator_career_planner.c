@@ -70,6 +70,23 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             game.hull=0u;game.game_over=ST_CAREER_PENDING_DEFEAT;
             if(!st_career_finish(&game,&scores,ST_CAREER_DEFEAT))return 1;
         }else if(!st_career_finish(&game,&scores,ST_CAREER_RETIRED))return 1;
+    } else if (!strncmp(type,"--arrival-vista-",16u) &&
+               type[16]>='0' && type[16]<='7' &&
+               type[17]>='0' && type[17]<='4' && !type[18]) {
+        static const uint8_t groups[ST_POLITICS]={0,1,0,0,1,4,0,3,3,2,3,2,0,0,0,4,2};
+        uint8_t wanted=(uint8_t)(type[16]-'0'),accent=(uint8_t)(type[17]-'0');
+        uint8_t world,found=0u;
+        uint32_t seed;
+        for(seed=1u;seed<=128u && !found;seed++){
+            if(!st_game_new(&game,seed,0u))continue;
+            for(world=0u;world<ST_SYSTEMS;world++){
+                const STWorldMarket *m=&game.galaxy.systems[world].market;
+                if(m->tech==wanted && groups[m->politics]==accent &&
+                   st_map_is_reachable(&game,world)){found=1u;break;}
+            }
+        }
+        if(!found)return 1;
+        game.credits=100000UL;
     } else if (!strncmp(type,"--dock-tech-",12u) &&
                type[12]>='0' && type[12]<='7' && !type[13]) {
         uint8_t wanted=(uint8_t)(type[12]-'0'),world;
@@ -486,6 +503,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(style){
                 uint16_t charge=st_game_shield_total(&game,0u);
                 if(st_game_encounter_action(&trial,act)!=ST_ENC_OUTCOME_STILL_FIGHTING)continue;
+                if(style!=4u && (!st_game_encounter_can_repeat(&trial,act) ||
+                    st_game_auto_pause(&trial,game.hull,charge)))continue;
                 if(style==4u){
                     if(trial.hull>25u && trial.hull<=50u && trial.encounter.session.opponent.ship.hull>50u &&
                        trial.encounter.session.opponent.ship.hull<=100u)break;
@@ -496,7 +515,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(shield_only){
                 /* A real mutual shield-only exchange, not fabricated FX. */
                 if(st_game_encounter_action(&trial,act)==ST_ENC_OUTCOME_STILL_FIGHTING &&
-                   trial.hull==game.hull && st_game_shield_total(&trial,0u)<100u &&
+                   st_game_encounter_can_repeat(&trial,act) && !st_game_auto_pause(&trial,game.hull,100u) &&
+                   trial.hull==game.hull && st_game_shield_total(&trial,0u)>25u && st_game_shield_total(&trial,0u)<100u &&
                    trial.encounter.session.opponent.ship.hull==s->opponent.ship.hull &&
                    trial.encounter.session.opponent.ship.shield_strength[0]<350u)break;
                 continue;
@@ -782,7 +802,8 @@ int main(int argc, char *argv[]) {
     uint8_t quest_coordinates=(uint8_t)(argc==2 && !strcmp(argv[1],"--quest-coordinates"));
     uint8_t map_tech=(uint8_t)(argc==2 && !strcmp(argv[1],"--map-tech"));
     uint8_t map_layout=(uint8_t)(argc==2 && !strcmp(argv[1],"--map-layout"));
-    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout && !map_tech && !quest_coordinates)
+    uint8_t arrival_layout=(uint8_t)(argc==2 && !strcmp(argv[1],"--arrival-art-layout"));
+    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout && !map_tech && !quest_coordinates && !arrival_layout)
         return write_fixture(argv[1], sram);
     if ((argc != 1 && argc != 2) || fread(sram, 1, sizeof(sram), stdin) != sizeof(sram) ||
         !st_save_load_slots(&game, sram)) {
@@ -805,6 +826,15 @@ int main(int argc, char *argv[]) {
         for(i=0u;i<n;i++){
             const STSystem *s=&game.galaxy.systems[worlds[i]];
             printf("%s %u %u\n",st_system_names[worlds[i]],(unsigned)s->x,(unsigned)s->y);
+        }
+        return 0;
+    }
+    if(arrival_layout){
+        for(offset=0;offset<ST_SYSTEMS;offset++){
+            const STWorldMarket *m=&game.galaxy.systems[offset].market;
+            printf("%s %u %u %u\n",st_system_names[offset],
+                (unsigned)m->tech,(unsigned)m->politics,
+                (unsigned)st_map_is_reachable(&game,(uint8_t)offset));
         }
         return 0;
     }

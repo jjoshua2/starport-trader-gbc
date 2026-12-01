@@ -196,7 +196,7 @@ static void draw(void){
         gotoxy(1,14);printf("ARRIVING AT");
         gotoxy(1,15);printf("%s",st_system_names[game.current]);
         gotoxy(1,17);printf("A/B: SKIP");
-        st_cinematic_arrival(game.current,game.ship_type);
+        st_cinematic_arrival(&game);
         return;
     }
     if(page==PAGE_TITLE){
@@ -236,7 +236,7 @@ static void draw(void){
     if(page==PAGE_NEWS){st_draw_news(&game,news_index,news_feedback);return;}
     if(page==PAGE_ROSTER){st_draw_mercenary_roster(&game,roster_selected,roster_confirm,roster_feedback);return;}
     if(page==PAGE_ENCOUNTER){
-        st_draw_encounter(&game,enc_feedback,&enc_choice,&enc_good,&drawn_encounter_round,enc_confirm,enc_last_action);
+        st_draw_encounter(&game,enc_feedback,&enc_choice,&enc_good,&drawn_encounter_round,enc_confirm,enc_last_action,enc_auto);
         if(enc_auto){st_draw_auto_controls(&game,enc_auto);st_auto_begin(&game);}
         return;
     }
@@ -545,8 +545,7 @@ static void press(uint8_t key){
             if(slot_cursor!=st_sram_selected_slot()){
                 (void)st_sram_select_slot(slot_cursor);
                 pending_save=0u;
-                saved_game_status=st_sram_save_status();resume_failed=0u;
-                st_sram_load_scores(&scores);
+                saved_game_status=st_sram_load_status_scores(&scores);resume_failed=0u;
                 /* Do not inherit another player's unsaved commander setup. */
                 setup_selection=0u;setup_difficulty=2u;
                 memset(setup_skills,5,sizeof(setup_skills));
@@ -1056,8 +1055,7 @@ void st_main_loop(void) ST_MAIN_BANKED {
     st_audio_init();
     st_sram_restore_selected_slot();
     st_restore_cartridge_options();
-    saved_game_status=st_sram_save_status();
-    st_sram_load_scores(&scores);
+    saved_game_status=st_sram_load_status_scores(&scores);
     draw();
     st_audio_play(ST_AUDIO_TITLE);
     while(1){

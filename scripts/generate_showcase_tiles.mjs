@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import {fileURLToPath} from "node:url";
 import path from "node:path";
+import {packByteMasks} from "./tile_codec.mjs";
 function buildShowcase(source){
   const W=144,H=64,TW=18,TH=8;
   const block=source.slice(source.indexOf("HULLS = ("),source.indexOf("\n\n\ndef draw_hull"));
@@ -61,17 +62,7 @@ function buildShowcase(source){
     if(tiles.length>255)throw Error(name+" too many tiles");
     return {name,colors:[bg,...colors],tiles:tiles.flat(),map,attrs,unique:tiles.length};
   });
-  function packTiles(data){
-  const out=[];
-  for(let start=0;start<data.length;start+=8){
-    let mask=0;for(let j=0;j<8;j++)if(data[start+j])mask|=1<<j;
-    out.push(mask);for(let j=0;j<8;j++)if(mask&(1<<j))out.push(data[start+j]);
-  }
-  const back=[];let i=0;
-  while(i<out.length){let mask=out[i++];for(let bit=0;bit<8;bit++)back.push(mask&(1<<bit)?out[i++]:0);}
-  if(back.length!==data.length||back.some((v,i)=>v!==data[i]))throw Error("Tile packing round trip");
-  return out;
-}
+  function packTiles(data){return packByteMasks(data);}
   function packAttrs(data){
   if(data.length!==144||data.some(v=>v!==14&&v!==15))throw Error("Unexpected art attribute");
   const out=[];

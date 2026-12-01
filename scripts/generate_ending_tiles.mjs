@@ -1,5 +1,6 @@
 // Original native pixel art, GPL-2.0-or-later.
 import {writeFileSync} from 'node:fs';
+import {packByteMasks} from './tile_codec.mjs';
 function generateEndingArt(){
   const W=144,H=48,TW=18,TH=6;
   const patterns=[],seen=new Map(),maps=[];
@@ -66,14 +67,7 @@ function generateEndingArt(){
     let count=0;
     for(let i=0;i<patterns.length;i++)if(use[i]===u){
       remap[i]=next++;count++;
-      // Interleave each eight-byte mask with its literals. A register-only
-      // decoder can consume one block without saving a second mask.
-      for(let off=0;off<16;off+=8){
-        const block=patterns[i].slice(off,off+8);
-        let mask=0;
-        for(let j=0;j<8;j++)if(block[j])mask|=1<<j;
-        group.push(mask,...block.filter(x=>x!==0));
-      }
+      group.push(...packByteMasks(patterns[i]));
     }
     packed.push(u,count,group.length&255,group.length>>8,...group);
   }

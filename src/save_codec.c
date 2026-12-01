@@ -1089,12 +1089,14 @@ uint8_t st_save_recover_slots(STGame *g,volatile uint8_t *ram) ST_SAVE_BANKED {
     bad[0]=0u;
     return ST_RESTORE_RECOVERED;
 }
-uint8_t st_save_load_scores_slots(STHighScores *scores,const volatile uint8_t *ram) ST_SAVE_BANKED {
+/* Title status and rankings must describe the same CRC-validated record.
+ * Selecting that record once also avoids a second full payload checksum. */
+uint8_t st_save_load_status_scores_slots(STHighScores *scores,const volatile uint8_t *ram) ST_SAVE_BANKED {
     uint8_t index=newest_slot(ram,0),i,j;
     const volatile uint8_t *src;
     memset(scores,0,sizeof(*scores));
     if(index==ST_SAVE_NO_SLOT)
-        return 0;
+        return ST_SAVE_EMPTY;
     src=ram+ST_SAVE_SCORE_OFFSET(index);
     for(i=0;i<ST_SCORE_HIGHSCORES;i++){
         STHighScore *entry=&scores->entries[i];
@@ -1108,7 +1110,10 @@ uint8_t st_save_load_scores_slots(STHighScores *scores,const volatile uint8_t *r
         }
         src+=ST_SAVE_SCORE_ENTRY_BYTES;
     }
-    return 1;
+    return ram[ST_SAVE_FIELD_OFFSET(index,game_over)] ? ST_SAVE_RESULT : ST_SAVE_ACTIVE;
+}
+uint8_t st_save_load_scores_slots(STHighScores *scores,const volatile uint8_t *ram) ST_SAVE_BANKED {
+    return st_save_load_status_scores_slots(scores,ram)!=ST_SAVE_EMPTY;
 }
 uint8_t st_save_load_progress_slots(STProfileProgress *progress,const volatile uint8_t *ram) ST_SAVE_BANKED {
     uint8_t index=newest_slot(ram,0),i;
