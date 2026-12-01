@@ -45,7 +45,7 @@ stories. Preserve the four player banks and both save copies. #168 measured
 ## Private CRC persistence experiment
 
 A second host executable uses an explicitly non-cartridge format marker
-0xA417 and appends 274 bytes to each CRC-covered record: 114 bytes of
+0xA517 and appends 275 bytes to each CRC-covered record: 115 bytes of
 explicit little-endian achievement state (three 16-byte masks, signed
 64-bit port margin, two purchased-model masks, pirate count, pending
 wormhole flag, 16-byte acknowledged mask and 27-byte assignment snapshot and 3-byte mode metadata, one discovery mask and four highest-difficulty bytes), plus 160 bytes for five pairs of story/new-story masks.
@@ -65,7 +65,7 @@ One thousand full careers must produce identical in-memory versus
 persisted achievement telemetry, plus 100 careers with repeated
 checkpoints and simulated interrupted writes. These runs use the same
 rules and seed pairs, not extra independent samples. The proposed
-274-byte addition fits the measured 1,137-byte per-copy headroom, but
+275-byte addition fits the measured 1,137-byte per-copy headroom, but
 actual SDCC encoding, migration and UI remain future work.
 
 New criteria: Fleet Collector (all ten actual ship purchases across the
@@ -150,3 +150,29 @@ progression or a live cartridge menu. The production adapter must read the
 actual committed moon count, verify the staged game allocation and scenario,
 and commit both together. Resume must restore rules from the saved metadata
 rather than rerolling. No released save migration is implemented yet.
+
+## Offline native schema-17 migration rehearsal
+
+The separate host-only importer accepts exactly four 8 KiB banks of the
+same native ABI's schema-17 records. It reads the source without modifying
+it, validates original CRC and current semantic game/legacy bounds, and
+rewraps the existing complete game/ranking/progress/history prefix with
+an explicit achievement trailer. Both valid snapshots keep their original
+sequence numbers; a single surviving record is duplicated. Unreadable
+nonempty banks abort the entire import, leaving the output untouched.
+Preserve the two end-of-bank metadata bytes and erased/empty banks. No
+ordinary ending save is executed during import, so completed-career and
+moon counts cannot increment merely because a result is imported.
+
+Backfill only the archived proven quest bits and unambiguous moon wins,
+plus current captain's proven quest facts. Do not infer action counters,
+first-time story flags, prior purchases, full trade profit or hidden feats
+from incomplete history. Imported flags are already acknowledged. An
+explicit one-byte incomplete-history marker blocks full-career net-profit
+and small-ship victory awards until the next genuinely new career. The
+private trailer is now 275 bytes (version 0xA517); earlier lab files are
+not release saves. Actual cartridge schema-17 has a different raw ABI
+and is deliberately rejected, as are unknown versions. A real in-place
+power-loss-safe cartridge migration still needs the accepted final v1
+layout, SDCC-specific validation and hardware tests. This is an offline
+rehearsal, not a released converter or authorization to overwrite SRAM.

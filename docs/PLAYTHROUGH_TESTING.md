@@ -504,3 +504,21 @@ including overlapping galaxy/encounter/recovery/save files; reconcile
 those changes separately and rerun balance validation before any
 integration. No final cartridge rules, unlocks or migration in this
 experiment.
+
+## Corrected-engine balance revalidation
+
+All 15 workflows on 29df7e9 passed. Re-running the shortlist on the
+Palm-correct geometry yielded 182/400 (45.5%) engineer-heavy and
+155/400 (38.75%) trader-heavy 25-point ultimate A wins with mask 3
+on the earlier validation/replication blocks. The separate risk-budget
+comparison (46680087986) improved all seven matched cells. Ultimate A
+25-point engineer: 201/400 to 211/400 (50.25% to 52.75%); trader:
+180/400 to 188/400 (45% to 47%). Balanced 25: 104/200 to 108/200;
+22-point engineer: 95/200 to 99/200. Classic engineer control:
+121/200 to 126/200. Across all seven matched cells wins 701 to 732,
+port stalls 480 to 439. No deaths. The risk cap helps modestly,
+not universally faster: conditional winning voyage medians vary and
+median change among mutual winners is zero in each cell. These are
+repeated builds/seed blocks, not independent human observations.
+Keep mask 19 as a provisional stronger merchant reference, mask 3 as
+control; stop tuning ultimate A's rules until real human feedback.

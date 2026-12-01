@@ -26,11 +26,12 @@ typedef struct {
     int64_t net_port_margin;
     uint16_t purchased_models,career_models,pirate_victories;
     uint8_t pending_wormhole,mode,modifier_mask,mode_difficulty;
-    uint8_t discovered_core,scenario_best[4]; /* 0=never won, 1..5=base difficulty+1 */
+    uint8_t discovered_core,scenario_best[4];
+    uint8_t history_incomplete; /* imported career lacks complete action history */ /* 0=never won, 1..5=base difficulty+1 */
 } STAchievementState;
 /* Three masks + signed little-endian margin + three 16-bit counters + flag.
  * No native padding or compiler-dependent struct bytes in the trailer. */
-#define ST_ACH_STATE_BYTES (4u*ST_ACH_MASK_BYTES+8u+6u+1u+ST_SCORE_MAX_NAME+1u+6u+3u+5u)
+#define ST_ACH_STATE_BYTES (4u*ST_ACH_MASK_BYTES+8u+6u+1u+ST_SCORE_MAX_NAME+1u+6u+3u+5u+1u)
 #define ST_ACH_CORE_SCENARIOS 7u
 #define ST_ACH_BONUS_NETWORK 8u
 uint8_t st_ach_max_budget(uint16_t moon_wins);

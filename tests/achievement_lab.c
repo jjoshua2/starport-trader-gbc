@@ -28,7 +28,7 @@ void st_ach_begin(STAchievementState *s){
     memset(s->new_this_career,0,sizeof(s->new_this_career));
     s->net_port_margin=0;s->career_models=0u;s->pirate_victories=0u;s->pending_wormhole=0u;
     memset(&s->assignment,0,sizeof(s->assignment));
-    s->mode=s->modifier_mask=s->mode_difficulty=0u;
+    s->mode=s->modifier_mask=s->mode_difficulty=0u;s->history_incomplete=0u;
 }
 static uint8_t valid_mode(uint8_t mode,uint8_t mask,uint8_t difficulty){
     if(mode>4u)return 0u;
@@ -108,7 +108,7 @@ void st_ach_sale(STAchievementState *s,const STGame *before,const STGame *after,
     else if(margin<0 && s->net_port_margin<INT64_MIN-margin)s->net_port_margin=INT64_MIN;
     else s->net_port_margin+=margin;
     if(margin>0)st_ach_record(s,ST_ACH_PROFIT);
-    if(s->net_port_margin>=10000)st_ach_record(s,ST_ACH_MERCHANT);
+    if(!s->history_incomplete && s->net_port_margin>=10000)st_ach_record(s,ST_ACH_MERCHANT);
 }
 void st_ach_quest(STAchievementState *s,uint8_t event){
     switch(event){
@@ -194,7 +194,7 @@ void st_ach_observe(STAchievementState *s,const STGame *g){
     }
     if(g->game_over==ST_CAREER_CHARTERED && g->campaign.moon_bought &&
        g->current==ST_EVENT_UTOPIA && g->difficulty<ST_DIFFICULTIES){
-        if(!(s->career_models & ~3u))st_ach_record(s,ST_ACH_LOW_COST_MOON);
+        if(!s->history_incomplete && !(s->career_models & ~3u))st_ach_record(s,ST_ACH_LOW_COST_MOON);
         st_ach_record(s,ST_ACH_FIRST_MOON);
         if(s->mode){
             if(s->mode_difficulty!=g->difficulty || s->mode==4u)return;
@@ -232,7 +232,7 @@ void st_ach_story(const STAchievementState *s,const STGame *g,STAchievementStory
 
 uint8_t st_ach_state_valid(const STAchievementState *s){
     unsigned i;
-    if(!valid_mode(s->mode,s->modifier_mask,s->mode_difficulty) || !st_legacy_assignment_valid(&s->assignment) || s->pending_wormhole>1u ||
+    if(!valid_mode(s->mode,s->modifier_mask,s->mode_difficulty) || !st_legacy_assignment_valid(&s->assignment) || s->pending_wormhole>1u || s->history_incomplete>1u ||
        (s->purchased_models & ~((1u<<ST_BUYABLE_SHIPS)-1u)) ||
        (s->career_models & ~s->purchased_models) || (s->discovered_core & ~ST_ACH_CORE_SCENARIOS))return 0u;
     for(i=0u;i<4u;i++)if(s->scenario_best[i]>ST_DIFFICULTIES ||
@@ -257,7 +257,7 @@ uint8_t st_ach_equal(const STAchievementState *a,const STAchievementState *b){
            a->career_models==b->career_models && a->pirate_victories==b->pirate_victories &&
            a->pending_wormhole==b->pending_wormhole && a->mode==b->mode &&
            a->modifier_mask==b->modifier_mask && a->mode_difficulty==b->mode_difficulty &&
-           a->discovered_core==b->discovered_core && !memcmp(a->scenario_best,b->scenario_best,4u) &&
+           a->history_incomplete==b->history_incomplete && a->discovered_core==b->discovered_core && !memcmp(a->scenario_best,b->scenario_best,4u) &&
            !memcmp(a->acknowledged,b->acknowledged,ST_ACH_MASK_BYTES) &&
            !memcmp(&a->assignment,&b->assignment,sizeof(a->assignment));
 }
@@ -283,6 +283,7 @@ void st_ach_encode(volatile uint8_t *dst,const STAchievementState *s){
     dst[4]=s->assignment.phase;dst[5]=s->assignment.read;
     dst[6]=s->mode;dst[7]=s->modifier_mask;dst[8]=s->mode_difficulty;
     dst[9]=s->discovered_core;for(i=0u;i<4u;i++)dst[10u+i]=s->scenario_best[i];
+    dst[14]=s->history_incomplete;
 }
 uint8_t st_ach_decode(STAchievementState *s,const volatile uint8_t *src){
     uint64_t margin=0u;
@@ -308,6 +309,7 @@ uint8_t st_ach_decode(STAchievementState *s,const volatile uint8_t *src){
     s->assignment.phase=src[4];s->assignment.read=src[5];
     s->mode=src[6];s->modifier_mask=src[7];s->mode_difficulty=src[8];
     s->discovered_core=src[9];for(i=0u;i<4u;i++)s->scenario_best[i]=src[10u+i];
+    s->history_incomplete=src[14];
     if(!st_ach_state_valid(s)){memset(s,0,sizeof(*s));return 0u;}
     return 1u;
 }

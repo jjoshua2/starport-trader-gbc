@@ -49,7 +49,13 @@ def check(p):
     press(p, "right")
     assert screen_lines(p)[14] == dest
     press(p, "b")
-    open_hub_option(p, "BANK")
+    # Snapshot the actual styled hub with Bank highlighted before entry.
+    for _ in range(6):
+        if "> BANK" in screen_lines(p):break
+        press(p,"down")
+    else:raise AssertionError("Bank missing from hub")
+    hub_attrs=tuple(attributes(p,y) for y in range(18))
+    press(p,"a")
     credits, debt = bank_rows(p)
     expect_color(p,3,1);expect_color(p,5,2);expect_color(p,6,3)
     # Validate actual pixels, not merely palette indices. Header band
@@ -124,7 +130,7 @@ def check(p):
     expect_color(p,3,1);expect_color(p,5,4);expect_color(p,6,4)
     p.screen.image.save("build/smoke/coverage-color.png")
     press(p,"b");press(p,"b")
-    for y in range(18):expect_color(p,y,0)
+    assert tuple(attributes(p,y) for y in range(18))==hub_attrs, "Bank attributes leaked into styled hub"
     print("PASS: direct market/map shortcuts, exact loans and repayment, max/zero, cancellation, legacy controls")
 
 if __name__ == "__main__":

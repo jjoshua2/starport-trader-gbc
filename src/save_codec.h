@@ -17,7 +17,7 @@
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
 /* Private native format; intentionally incompatible with cartridge saves. */
 #include "../tests/achievement_lab.h"
-#define ST_SAVE_VERSION 0xa417u
+#define ST_SAVE_VERSION 0xa517u
 #define ST_SAVE_ACH_BYTES (ST_ACH_STATE_BYTES+ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES)
 #else
 #define ST_SAVE_VERSION 17u /* Independent per-career combat options. */
@@ -131,6 +131,12 @@ uint8_t st_save_load_legacy_entry(STLegacyEntry *entry,const volatile uint8_t *r
 /* Explicit achievement snapshot, written inside the same CRC transaction.
  * Read after successful game load/recovery, not before semantic fallback. */
 uint8_t st_save_load_achievements(STAchievementState *out,const volatile uint8_t *ram);
+/* Offline same-native-ABI rehearsal only. A real cartridge record has a
+ * different layout and must not be interpreted as this native fixture.
+ * Both full-image buffers must be distinct/nonoverlapping. Destination
+ * remains untouched unless all four banks can be imported. */
+uint8_t st_save_import_native_v17_image(const uint8_t *source,size_t source_bytes,
+                                        uint8_t *destination,size_t destination_bytes);
 uint8_t st_save_load_achievement_story(STAchievementStory *out,const volatile uint8_t *ram,uint8_t position);
 void st_save_store_achievement_slots(volatile uint8_t *ram,const STGame *g,
                                     const STHighScores *scores,const STAchievementState *achievement);

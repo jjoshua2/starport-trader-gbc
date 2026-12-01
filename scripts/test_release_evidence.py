@@ -112,5 +112,104 @@ class EvidenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             bank_budget(render(fixed[:-1]+[("_GSFINAL",0x171F,1)]+switch))
 
+
+    def test_chromatic_readback_chain(self):
+        from binascii import crc_hqx
+        from verify_chromatic_readback import verify_rom, verify_sequence, sha
+        from inspect_sram import BANK, HEADER
+        schema, size = 17, 80
+
+        def record_bytes(sequence, marker):
+            payload = bytes((marker,)) * (size-HEADER)
+            header = b"STG1" + schema.to_bytes(2,"little") + len(payload).to_bytes(2,"little") + sequence.to_bytes(4,"little")
+            return header + crc_hqx(header[4:]+payload,0xffff).to_bytes(2,"little") + payload
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            rom=bytearray(256*1024)
+            rom[0x143]=0xc0
+            rom[0x147:0x14a]=bytes((0x1b,3,3))
+            check=0
+            for b in rom[0x134:0x14d]:
+                check=(check-b-1)&255
+            rom[0x14d]=check
+            rom=bytes(rom)
+            (p/"starport-trader.gbc").write_bytes(rom)
+            (p/"source.zip").write_bytes(b"source fixture")
+            (p/"source-commit.txt").write_text("a"*40+"\n")
+            (p/"SHA256SUMS").write_text(f"{sha(rom)}  starport-trader.gbc\n{sha(b'source fixture')}  source.zip\n")
+            readback=p/"readback.gbc"
+            readback.write_bytes(rom)
+            self.assertEqual(verify_rom(p,readback)["rom_sha256"],sha(rom))
+            readback.write_bytes(rom[:-1]+b"x")
+            with self.assertRaisesRegex(ValueError,"readback differs"):
+                verify_rom(p,readback)
+            readback.write_bytes(rom)
+            (p/"SHA256SUMS").write_text("wrong")
+            with self.assertRaisesRegex(ValueError,"checksum"):
+                verify_rom(p,readback)
+
+            raw=bytearray(4*BANK)
+            for i in range(4):
+                start=i*BANK
+                raw[start:start+size]=record_bytes(0xfffffffe,i+1)
+                raw[start+size:start+2*size]=record_bytes(0xffffffff,i+1)
+            baseline=p/"baseline.sav"
+            baseline.write_bytes(raw)
+            steps=[]
+            snapshots=[]
+            for career in (2,4,1,3):
+                start=(career-1)*BANK
+                raw[start:start+size]=record_bytes(0,career+10)
+                path=p/f"after-{career}.sav"
+                path.write_bytes(raw)
+                snapshots.append(bytes(raw))
+                steps.append((career,path))
+            cold=p/"cold.sav"
+            cold.write_bytes(raw)
+            before_files={path:path.read_bytes() for path in [baseline,*[x[1] for x in steps],cold]}
+            evidence=verify_sequence(baseline,steps,cold,schema,size)
+            self.assertEqual([s["sequence_advance"] for s in evidence["steps"]],[1]*4)
+            self.assertEqual(evidence["cold_comparison"]["changed_careers"],[])
+            self.assertEqual(before_files,{path:path.read_bytes() for path in before_files})
+            with self.assertRaisesRegex(ValueError,"exactly one"):
+                verify_sequence(baseline,steps[:-1]+[steps[0]],cold,schema,size)
+            # A valid CRC and forward sequence alone do not establish a changed payload.
+            path=steps[0][1]
+            bad=bytearray(snapshots[0])
+            bad[BANK:BANK+size]=record_bytes(0,2)
+            path.write_bytes(bad)
+            with self.assertRaisesRegex(ValueError,"no actual career payload"):
+                verify_sequence(baseline,steps,cold,schema,size)
+            # Valid new payload with an older sequence: no newest record progress.
+            bad[BANK:BANK+size]=record_bytes(0xfffffffd,12)
+            path.write_bytes(bad)
+            with self.assertRaisesRegex(ValueError,"sequence did not advance"):
+                verify_sequence(baseline,steps,cold,schema,size)
+            # Extra writes to a foreign bank, even unused tail bytes, are forbidden.
+            bad=bytearray(snapshots[0])
+            bad[3*BANK+2*size]=1
+            path.write_bytes(bad)
+            with self.assertRaisesRegex(ValueError,"unexpected changed banks"):
+                verify_sequence(baseline,steps,cold,schema,size)
+            bad=bytearray(snapshots[0])
+            bad[BANK+HEADER]^=1
+            path.write_bytes(bad)
+            with self.assertRaisesRegex(ValueError,"valid headers and CRC"):
+                verify_sequence(baseline,steps,cold,schema,size)
+            path.write_bytes(snapshots[0])
+            # A duplicated newest payload across banks detects an aliased dump.
+            bad=bytearray(baseline.read_bytes())
+            bad[BANK:2*BANK]=bad[:BANK]
+            alias=p/"alias.sav"
+            alias.write_bytes(bad)
+            with self.assertRaisesRegex(ValueError,"not distinct"):
+                verify_sequence(alias,steps,cold,schema,size)
+            bad=bytearray(snapshots[-1])
+            bad[2*BANK+2*size]=1
+            cold.write_bytes(bad)
+            with self.assertRaisesRegex(ValueError,"Cold readback"):
+                verify_sequence(baseline,steps,cold,schema,size)
+
 if __name__ == "__main__":
     unittest.main()

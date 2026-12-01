@@ -1,12 +1,48 @@
 name: Encounter rules — host and GBC compile
 on:
   push:
-    branches: [feature/encounter-rules, feature/opponent-generation, main]
+    branches: [main]
+    paths:
+      - 'src/encounter_rules.c'
+      - 'src/encounter_rules.h'
+      - 'src/opponent.c'
+      - 'src/opponent.h'
+      - 'src/encounter_session.c'
+      - 'src/encounter_session.h'
+      - 'src/ship_catalog.c'
+      - 'src/ship_catalog.h'
+      - 'src/original_market.c'
+      - 'src/original_market.h'
+      - 'tests/test_encounter_rules.c'
+      - 'tests/test_opponent.c'
+      - 'tests/test_encounter_session.c'
+      - '.github/workflows/encounter-rules.yml'
+      - '.github/actions/setup-gbdk/action.yml'
   pull_request:
+    paths:
+      - 'src/encounter_rules.c'
+      - 'src/encounter_rules.h'
+      - 'src/opponent.c'
+      - 'src/opponent.h'
+      - 'src/encounter_session.c'
+      - 'src/encounter_session.h'
+      - 'src/ship_catalog.c'
+      - 'src/ship_catalog.h'
+      - 'src/original_market.c'
+      - 'src/original_market.h'
+      - 'tests/test_encounter_rules.c'
+      - 'tests/test_opponent.c'
+      - 'tests/test_encounter_session.c'
+      - '.github/workflows/encounter-rules.yml'
+      - '.github/actions/setup-gbdk/action.yml'
   workflow_dispatch:
   workflow_call:
 permissions:
   contents: read
+# Cancel obsolete revisions of the same PR, not independent PRs or release runs.
+concurrency:
+  group: starport-encounter-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   encounter-unit:
     name: Original encounter rules (${{ matrix.compiler }})

@@ -6,6 +6,49 @@ import shutil, subprocess, sys
 from emulator_defeat_test import boot, press, screen_lines, open_hub_option
 from emulator_autosave_test import raw
 
+def complete_map(p):
+    return tuple(bytes(p.memory[bank,0x9800+32*y:0x9800+32*y+20])
+                 for bank in (0,1) for y in range(18))
+
+def dock_art(p,row):
+    data=[]
+    for y in range(row,row+6):
+        pos=0x9800+32*y+15
+        assert bytes(p.memory[1,pos:pos+5])==b"\x0f"*5
+        data.extend(p.memory[0,pos:pos+5])
+    assert data[11:14]==[91,92,93] and data[16:19]==[94,95,96]
+    return tuple(data)
+
+def check_dock_visuals(p):
+    before=raw(p)
+    out=Path("build/smoke");out.mkdir(parents=True,exist_ok=True)
+    art=dock_art(p,9)
+    p.tick(1,render=True)
+    p.screen.image.save(out/"dock-hub.png")
+    assert len(p.screen.image.convert("RGB").crop((120,72,160,120)).getcolors())>=3
+    assert p.memory[1,0x9800+7*32]==6
+    first=complete_map(p)
+    press(p,"down")
+    second=complete_map(p)
+    assert p.memory[1,0x9800+9*32]==6 and p.memory[1,0x9800+7*32]==0
+    assert dock_art(p,9)==art
+    press(p,"up")
+    assert complete_map(p)==first
+    p.button_press("down")
+    for elapsed in range(1,5):
+        p.tick(1,render=False)
+        if elapsed==2:p.button_release("down")
+        assert not p.memory[0xFF4D]&0x80
+        if complete_map(p)==second:break
+    else:raise AssertionError("Complete dock cursor redraw exceeded 4 frames")
+    p.button_release("down");p.tick(3,render=False)
+    assert complete_map(p)==second
+    press(p,"a");press(p,"b")
+    assert complete_map(p)==second,"Partial/full dock redraw differs"
+    press(p,"up")
+    assert raw(p)==before
+    print(f"PASS: native dock viewport and full cursor redraw {elapsed}f, no SRAM mutation")
+
 def check(rom,planner):
     with TemporaryDirectory(prefix="starport-quick-service-") as tmp:
         local=Path(tmp)/"service.gbc";shutil.copyfile(rom,local)
@@ -15,10 +58,16 @@ def check(rom,planner):
         try:
             press(p,"a",settle=1200)
             before=raw(p)
+            check_dock_visuals(p)
             open_hub_option(p,"SERVICE SHIP")
             rows=screen_lines(p)
             assert rows[3]=="SERVICE SHIP" and rows[10]=="> FUEL + REPAIR",rows
+            dock_art(p,5)
+            assert p.memory[1,0x9800+10*32]==6
+            p.tick(1,render=True)
+            p.screen.image.save("build/smoke/dock-service.png")
             assert rows[12:15]==["Fuel +5: 10 cr","Hull +15: 15 cr","Total: 25 cr"],rows
+            assert rows[15]=="Fuel, then repairs",rows
             press(p,"up")
             assert screen_lines(p)[12:15]==["Fuel +0: 0 cr","Hull +20: 20 cr","Total: 20 cr"]
             press(p,"up")
@@ -30,7 +79,7 @@ def check(rom,planner):
             p.tick(60,render=False)
             rows=screen_lines(p)
             assert rows[4:7]==["Credits: 0","Fuel: 14/14","Hull: 95/100"],rows
-            assert rows[15]=="Service complete" and "A: CONFIRM SERVICE" not in rows,rows
+            assert rows[15]=="Partial service" and "A: CONFIRM SERVICE" not in rows,rows
             assert raw(p)==before,"Service committed before idle port checkpoint"
             p.tick(520,render=False)
             assert raw(p)!=before,"Confirmed service did not autosave"
@@ -83,7 +132,9 @@ def check_tips(rom,planner):
             press(p,"a")
             rows=screen_lines(p)
             assert rows[3]=="Credits: 970" and "Fuel 14/14" in rows[4],rows
-            assert p.memory[1,0x9800+3*32]==0 and p.memory[1,0x9800+11*32]==0
+            # Returned to the styled hub, not a blank attribute plane.
+            assert p.memory[1,0x9800+3*32]==2 and p.memory[1,0x9800+11*32]==0
+            dock_art(p,9)
             press(p,"select");press(p,"up")
             rows=screen_lines(p)
             assert rows[4].endswith("OFF") and rows[5].endswith("ON"),rows

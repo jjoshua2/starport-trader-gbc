@@ -110,7 +110,7 @@ int main(void){
         assert(st_save_load_achievements(&prior,ram[i]) && st_ach_equal(&prior,&decoded));
         assert(!memcmp(backup,ram[0],sizeof(backup)));
     }
-    assert(ST_SAVE_ACH_BYTES==274u && ST_SAVE_SLOT_BYTES*2u<=ST_SAVE_RAM_BANK_BYTES-2u);
+    assert(ST_SAVE_ACH_BYTES==275u && ST_SAVE_SLOT_BYTES*2u<=ST_SAVE_RAM_BANK_BYTES-2u);
     printf("PASS: %u-byte CRC achievement extension; signed counters, four profiles, torn writes and five named archive snapshots\n",(unsigned)ST_SAVE_ACH_BYTES);
     return 0;
 }
