@@ -70,5 +70,10 @@ function appendTileMasks(header){
  const section="\n#ifdef ST_WIDE_DECODE_BENCH\n/* One four-tile presence mask, then exact nonempty 16-byte tiles. */\nstatic const uint16_t wide_tile_offsets[10]={"+offsets.map(x=>x+"u").join(",")+"};\nstatic const uint8_t wide_tile_packed["+packed.length+"u]={\n"+rows.join("\n")+"\n};\n#endif\n";
  return header.replace(/#endif\n$/,section+"#endif\n");
 }
+function linkWideAssets(header){
+ const guard="#define ST_WIDE_BATTLE_TILES_H\n";
+ const prefix=guard+"#if defined(ST_WIDE_DIRECT_DMA) && defined(ST_WIDE_PACKED_ART)\n#error Choose direct raw DMA or packed upload, not both\n#endif\n#if defined(ST_WIDE_DIRECT_DMA) && !defined(ST_WIDE_DMA_DEFINE)\nextern const uint8_t wide_hulls[10][448u];\nextern const uint8_t wide_fx[384u];\n#else\n#ifdef ST_WIDE_DMA_DEFINE\n#define ST_WIDE_ASSET_LINKAGE\n#else\n#define ST_WIDE_ASSET_LINKAGE static\n#endif\n";
+ return header.replace(guard,prefix).replace("static const uint8_t wide_hulls[10][448u]","ST_WIDE_ASSET_LINKAGE const uint8_t wide_hulls[10][448u]").replace("static const uint8_t wide_fx[384u]","ST_WIDE_ASSET_LINKAGE const uint8_t wide_fx[384u]").replace(/#endif\n$/,"#undef ST_WIDE_ASSET_LINKAGE\n#endif\n#endif\n");
+}
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
-writeFileSync(new URL('../src/wide_battle_tiles.h',import.meta.url),appendTileMasks(packHeader(wideGenerate(read('generate_hangar_tiles.py'),read('../src/battle_scene_art.c'),read('../src/cinematic_tiles.h')))));
+writeFileSync(new URL('../src/wide_battle_tiles.h',import.meta.url),linkWideAssets(appendTileMasks(packHeader(wideGenerate(read('generate_hangar_tiles.py'),read('../src/battle_scene_art.c'),read('../src/cinematic_tiles.h'))))));
