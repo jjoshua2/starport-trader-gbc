@@ -76,7 +76,7 @@ def main(baseline,preview,planner,out):
     updated,new_failures,_=run(preview,planner,out/"candidate",expected,True)
     assert original.keys()==updated.keys()
     names=list(original)
-    for scale in (1,3):
+    for scale in (1,2,3):
         w,h=160*scale,144*scale
         sheet=Image.new("RGB",(2*w+16, (h+25)*len(names)+24),"#171b25")
         draw=ImageDraw.Draw(sheet)
