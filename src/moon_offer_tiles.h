@@ -3,7 +3,8 @@
 #ifndef ST_MOON_OFFER_TILES_H
 #define ST_MOON_OFFER_TILES_H
 #define ST_MOON_OFFER_COUNT 123u
-static const uint8_t moon_offer_tiles[1968u]={
+#ifdef ST_MOON_OFFER_DEFINE
+const uint8_t moon_offer_tiles[1968u]={
     0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
     0,0,0,0,0,0,4,0,14,4,4,0,0,0,0,0,
     0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,
@@ -128,6 +129,8 @@ static const uint8_t moon_offer_tiles[1968u]={
     0,0,0,224,0,0,0,0,0,0,0,0,0,0,0,0,
     0,0,0,0,0,0,0,120,248,0,0,0,0,0,0,0,
 };
+#else
+extern const uint8_t moon_offer_tiles[1968u];
 static const uint8_t moon_offer_map[160u]={
     0,0,0,1,0,0,2,0,3,0,4,0,5,6,7,8,9,10,11,0,
     12,0,0,0,3,0,0,0,0,13,0,14,15,16,17,18,19,20,0,0,
@@ -148,4 +151,5 @@ static const uint8_t moon_offer_attrs[160u]={
     15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,
     15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,
 };
+#endif
 #endif

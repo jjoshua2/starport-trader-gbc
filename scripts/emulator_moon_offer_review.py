@@ -16,6 +16,7 @@ ROOT=Path(__file__).resolve().parents[1]
 def preview(rom,planner,wide,out):
     os.environ["STORY_FONT_REVIEW"]="1"
     os.environ["STORY_WIDE_REVIEW"]="1" if wide else "0"
+    os.environ["MOON_LATE_CAPTURE"]=str(out/"late-diagnostic.png")
     with TemporaryDirectory() as tmp:
         for case in ("moon","moon-poor"):
             p=boot(fixture(rom,planner,tmp,case))

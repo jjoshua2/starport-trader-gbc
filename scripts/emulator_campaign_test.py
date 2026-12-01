@@ -89,6 +89,12 @@ def open_event(emulator, title):
             break
     else:
         emulator.button_release("a")
+        # Preserve late actual-ROM visual evidence, but never waive the
+        # original 12-frame gate or publish it as a passing screenshot.
+        diagnostic=os.environ.get("MOON_LATE_CAPTURE")
+        if wide and diagnostic:
+            emulator.tick(120,render=True)
+            emulator.screen.image.save(Path(diagnostic))
         raise AssertionError(f"Event {title} took more than 12 frames: {rows}")
     print(f"Complete event dialogue {title}: {frames} frames",flush=True)
     assert title in screen_lines(emulator), screen_lines(emulator)

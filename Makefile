@@ -55,7 +55,7 @@ ifneq (,$(findstring -DST_WIDE_MOON_OFFER,$(GBC_CPPFLAGS)))
 ifeq ($(ROM_BANKS),32)
 $(error Wide moon offer review requires ROM_BANKS >= 64)
 endif
-$(ROM): src/moon_offer_art.c src/moon_offer_tiles.h
+$(ROM): src/moon_offer_data.c src/moon_offer_art.c src/moon_offer_tiles.h
 endif
 $(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h src/news_text.h src/news_personal.c
 $(ROM): src/mercenary.c src/mercenary.h src/mercenary_ui.c src/mercenary_ui.h src/personnel_art.c src/personnel_art.h src/personnel_tiles.h
