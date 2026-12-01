@@ -161,7 +161,7 @@ def check_showroom(p):
     # Decode the exact regenerated reference bytes independently of the
     # cartridge's C decoder and compare every published tile/attribute.
     hull=int(screen_lines(p)[0].split()[-1].split("/")[0])-1
-    group,index=(0,hull) if hull<4 else (1,hull-4) if hull<7 else (2,hull-7)
+    group,index=(0,hull) if hull<4 else (1,hull-4)
     data=(Path(__file__).resolve().parents[1]/"src"/f"showcase_tiles_{group}.h").read_text()
     def arr(label, indexed=True):
         name=f"{label}_{index}" if indexed else label
@@ -187,10 +187,13 @@ def check_showroom(p):
                 else:expected.append(0)
         assert cursor==end and len(expected)==count*16
         if use&(1<<index):
-            assert bytes(p.memory[1,0x8000+16*tile:0x8000+16*(tile+count)])==expected,("showroom tile decode",hull,tile)
+            actual=bytes(p.memory[1,0x8000+16*tile:0x8000+16*(tile+count)])
+            if actual!=expected:
+                mismatch=next(i for i,(a,b) in enumerate(zip(actual,expected)) if a!=b)
+                raise AssertionError(("showroom tile decode",hull,tile,mismatch,actual[mismatch],expected[mismatch],p.memory[0xff40]))
             used.update(range(tile,tile+count))
-        tile+=count
-    assert tile<=256
+            tile+=count
+    assert tile<128
     tilemap=arr("map")
     assert set(tilemap)==used,("showroom group coverage",hull)
     actual=b"".join(bytes(p.memory[0,0x9800+32*y+1:0x9800+32*y+19]) for y in range(2,10))

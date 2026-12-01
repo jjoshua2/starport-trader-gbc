@@ -33,8 +33,7 @@ void st_draw_ship_showcase(const STGame *g,uint8_t hull) ST_GAME_BANKED {
     fill_bkg_rect_attributes(0u,10u,20u,8u,0u);
     st_ui_colors_begin(1u);
     if(hull<4u)st_showcase_art_0(hull);
-    else if(hull<7u)st_showcase_art_1(hull);
-    else st_showcase_art_2(hull);
+    else st_showcase_art_1(hull);
     gotoxy(0,0);printf("SHOWROOM");
     gotoxy(14u,0u);printf("%u/10",(unsigned)(hull+1u));
     gotoxy(0,1);printf("%s",s->name);

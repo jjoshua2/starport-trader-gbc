@@ -11,7 +11,7 @@ static void showroom_upload(uint8_t hull,const uint8_t *attr,const uint8_t *map)
         uint8_t use=*packed++,count=*packed++;
         uint16_t bytes=*packed++;
         bytes|=(uint16_t)*packed++<<8;
-        if(!(use&selected)){packed+=bytes;tile+=count;continue;}
+        if(!(use&selected)){packed+=bytes;continue;}
         while(count){
             n=count>8u?8u:count;
             dst=buffer;
