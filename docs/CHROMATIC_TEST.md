@@ -9,7 +9,7 @@
 | Flash cartridge model, programmer and firmware | |
 | Tester and date | |
 
-Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB ROM and 32 KiB battery-backed SRAM (four distinct 8 KiB banks). Download the ROM artifact from a successful Actions run for the exact candidate commit; extract the .gbc and compute its SHA-256 before programming. A passing emulator run is not a physical result. Follow the cartridge maker’s programming instructions and back up existing SRAM before replacing either the ROM or a saved career. Keep the checked ROM and a copy of its SRAM together.
+Use a cartridge and programmer that support the build’s MBC5 mapper, the exact candidate ROM size (4 MiB by default) and 32 KiB battery-backed SRAM (four distinct 8 KiB banks). Download the ROM artifact from a successful Actions run for the exact candidate commit; extract the .gbc and compute its SHA-256 before programming. A passing emulator run is not a physical result. Follow the cartridge maker’s programming instructions and back up existing SRAM before replacing either the ROM or a saved career. Keep the checked ROM and a copy of its SRAM together.
 
 | Check | Pass condition | Result |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ The second command fails if another career's bytes change (only the two document
 
 ## Optional full four-bank evidence chain
 
-If the programmer supports raw ROM readback, read the flashed 256 KiB ROM
+If the programmer supports raw ROM readback, read the full flashed candidate ROM
 back to a separate file and use this offline verifier. It complements the
 simpler one-bank check above; do not repeat the entire gameplay checklist
 just to produce it. On a backed-up disposable cartridge:
