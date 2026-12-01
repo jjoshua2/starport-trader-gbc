@@ -6,10 +6,10 @@ function consoleHeader(font){
  const bytes=[], seen=new Map();
  for(let c=32;c<=126;c++){
   const rows=font[String.fromCharCode(c)];
-  if(!rows||rows.length>7||rows.some(row=>row.length!==rows[0].length||row.length>5||!/^[01]+$/.test(row)))throw Error("Invalid glyph "+c);
+  if(!rows||rows.length>8||rows.some(row=>row.length!==rows[0].length||row.length>6||!/^[01]+$/.test(row)))throw Error("Invalid glyph "+c);
   const first=bytes.length;
   for(let y=0;y<8;y++){
-   const line=rows[y-1];
+   const line=rows[y];
    const value=line===undefined?0:parseInt(line,2)<<(8-line.length-Math.floor((8-line.length)/2));
    bytes.push(value,value);
   }
