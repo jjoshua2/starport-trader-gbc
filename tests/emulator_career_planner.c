@@ -64,6 +64,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
          * and packed GBC layout are genuine. The ROM must reject its state. */
         game.credits=4321u;
         game.leave_empty=3u;
+    } else if (!strcmp(type,"--ending-retired") || !strcmp(type,"--ending-defeated")){
+        game.days=173u;
+        if(!strcmp(type,"--ending-defeated")){
+            game.hull=0u;game.game_over=ST_CAREER_PENDING_DEFEAT;
+            if(!st_career_finish(&game,&scores,ST_CAREER_DEFEAT))return 1;
+        }else if(!st_career_finish(&game,&scores,ST_CAREER_RETIRED))return 1;
     } else if (!strcmp(type, "--preview-charter")) {
         STHighScore result = { "COMMANDER", ST_SCORE_MOON, game.difficulty, 173u, 0 };
         game.days = result.days;
