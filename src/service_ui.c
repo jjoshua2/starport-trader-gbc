@@ -1,6 +1,7 @@
 /* Native 20-column service confirmation. GPL-2.0-or-later. */
-/* Keep the docking UI out of the crowded bank 2 service backend. */
-#pragma bank 4
+/* Keep frequently visited dashboard in bank 2. Rare service tips
+ * occupy a separate bank-4 module, avoiding either bank overflowing. */
+#pragma bank 2
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -144,43 +145,3 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANK
     dock_focus(st_hub_rows[selected],1u);
 }
 
-/* Original 2bpp service pictograms and native CGB palette bands.
- * Console font remains intact. All attributes are cleared on leaving. */
-static const uint8_t tip_icons[128]={
-    0x00,0x00,0x1f,0x1f,0x20,0x3f,0x2f,0x30,0x2f,0x30,0x20,0x3f,0x3f,0x3f,0x20,0x3f,0x00,0x00,0xc0,0xc0,0x60,0xe0,0x60,0xe0,0x78,0xf8,0x6c,0xe4,0xec,0xe4,0x6c,0xe4,0x20,0x3f,0x20,0x3f,0x20,0x3f,0x20,0x3f,0x3f,0x3f,0x3f,0x3f,0x00,0x00,0x00,0x00,0x6c,0xe4,0x6c,0xe4,0x6c,0xe4,0x6c,0xe4,0xec,0xec,0xf8,0xf8,0x00,0x00,0x00,0x00,
-    0x00,0x00,0x00,0x00,0x00,0x00,0x01,0x01,0x01,0x01,0x01,0x01,0x03,0x03,0x04,0x07,0x00,0x00,0x66,0x66,0x9a,0xfe,0x02,0xfe,0x06,0xfe,0x88,0xf8,0x18,0xf8,0x30,0xf0,0x08,0x0f,0x10,0x1f,0x21,0x3f,0x43,0x7f,0x46,0x7e,0x7c,0x7c,0x38,0x38,0x00,0x00,0x60,0xe0,0xc0,0xc0,0x80,0x80,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
-};
-static const palette_color_t tip_colors[3][4]={
-    {RGB(3,8,13),RGB(12,19,23),RGB(23,27,28),RGB(31,31,27)},
-    {RGB(28,30,27),RGB(8,20,20),RGB(29,19,5),RGB(3,7,12)},
-    {RGB(9,20,17),RGB(14,23,20),RGB(24,29,20),RGB(31,31,27)}
-};
-void st_clear_service_tip(void) ST_GAME_BANKED {
-    fill_bkg_rect_attributes(0u,2u,20u,16u,0u);
-}
-void st_draw_service_tip(const STGame *g,uint8_t yes) ST_GAME_BANKED {
-    uint8_t fuel=st_service_tip_pending(g)==ST_SERVICE_FUEL;
-    static const uint8_t icon_tiles[4]={200u,201u,202u,203u};
-    st_ui_colors_claim();
-    set_bkg_palette(5u,3u,tip_colors[0]);
-    set_bkg_data(200u,4u,tip_icons+(fuel?0u:64u));
-    set_bkg_tiles(1u,5u,2u,2u,icon_tiles);
-    fill_bkg_rect_attributes(1u,5u,2u,2u,6u);
-    gotoxy(0,3);printf("FLIGHT TIP");
-    fill_bkg_rect_attributes(0u,3u,20u,1u,5u);
-    gotoxy(4,5);printf(fuel?"3 manual fills":"3 hull repairs");
-    gotoxy(4,6);printf(fuel?"AUTO FUEL":"AUTO REPAIR");
-    gotoxy(0,7);printf("Enable on arrival?");
-    gotoxy(0,8);printf("Keeps voyage cash");
-    gotoxy(0,9);printf("and trade money.");
-    gotoxy(0,10);printf("Normal costs apply.");
-    gotoxy(0,11);printf("%c YES",yes?'>':' ');
-    gotoxy(0,12);printf("%c NO",yes?' ':'>');
-    fill_bkg_rect_attributes(0u,yes?11u:12u,20u,1u,7u);
-    fill_bkg_rect_attributes(0u,yes?12u:11u,20u,1u,0u);
-    gotoxy(0,13);printf("Change in Options.");
-    gotoxy(0,16);printf("D-PAD: SELECT");
-    gotoxy(0,17);printf("A: OK   B: NO");
-    fill_bkg_rect_attributes(0u,17u,20u,1u,5u);
-    VBK_REG=VBK_TILES;
-}

@@ -5,6 +5,7 @@ from PIL import ImageChops
 from pyboy import PyBoy
 from emulator_defeat_test import screen_lines
 import shutil
+import re
 import sys
 from tempfile import TemporaryDirectory
 
@@ -157,7 +158,34 @@ def showroom_signature(p):
     used={tile for row in tilemap[2:10] for tile in row[1:19]}
     return (tilemap,showroom_attrs(p),tuple((tile,bytes(p.memory[1,0x8000+16*tile:0x8010+16*tile])) for tile in sorted(used)))
 def check_showroom(p):
+    # Decode the exact regenerated reference bytes independently of the
+    # cartridge's C decoder and compare every published tile/attribute.
+    hull=int(screen_lines(p)[0].split()[-1].split("/")[0])-1
+    group,index=(0,hull) if hull<3 else (3,0) if hull==3 else (1,hull-4) if hull<7 else (2,hull-7)
+    data=(Path(__file__).resolve().parents[1]/"src"/f"showcase_tiles_{group}.h").read_text()
+    def arr(label):
+        pattern=rf"static const uint8_t {label}_{index}\[\]=\{{(.*?)\}};"
+        match=re.search(pattern,data,re.S)
+        assert match,(group,index,label)
+        return bytes(int(v) for v in re.findall(r"(\d+)u",match[1]))
+    packed=arr("art")
+    cursor=0
+    expected=bytearray()
+    while cursor<len(packed):
+        mask=packed[cursor];cursor+=1
+        for bit in range(8):
+            if mask&(1<<bit):
+                expected.append(packed[cursor]);cursor+=1
+            else:expected.append(0)
+    assert len(expected)%16==0
+    assert bytes(p.memory[1,0x8000:0x8000+len(expected)])==expected,("showroom tile decode",hull)
+    tilemap=arr("map")
+    actual=b"".join(bytes(p.memory[0,0x9800+32*y+1:0x9800+32*y+19]) for y in range(2,10))
+    assert len(tilemap)==144 and actual==tilemap,("showroom map",hull)
+    bits=arr("attrs")
+    expected_attrs=bytes(14|((bits[i//8]>>(i%8))&1) for i in range(144))
     attrs=showroom_attrs(p)
+    assert b"".join(attrs)==expected_attrs,("showroom attribute decode",hull)
     flat=b"".join(attrs)
     assert set(flat)=={0x0e,0x0f} and flat.count(0x0f)>=20,attrs
     pic=p.screen.image.convert("RGB").crop(portrait_box)
@@ -170,6 +198,7 @@ for i in range(8):
     img(p,f"05c-showroom-{i+2}.png")
 assert len({portrait.tobytes() for portrait in portraits})==10,"Two ship models shared a catalog illustration"
 press(p,"down",settle=160)  # Wrap to current hull.
+check_showroom(p)
 press(p,"a",settle=160)
 assert not changed(catalog,p.screen.image.convert("RGB")),"A offered to buy current hull"
 press(p,"down",settle=160)
