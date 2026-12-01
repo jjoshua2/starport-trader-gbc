@@ -457,7 +457,11 @@ def check_quest_pagination(build_rom, planner, out):
             row=rows.index(label)+1
             hx,hy=coordinates["HOME"]
             x,y=coordinates[target]
-            expected="HERE" if (x,y)==(hx,hy) else f"{isqrt((x-hx)**2+(y-hy)**2)} pc"
+            squared=(x-hx)**2+(y-hy)**2
+            lower=isqrt(squared)
+            # Palm Math.c: choose the nearer of the two surrounding squares.
+            distance=lower+int((lower+1)**2-squared < squared-lower**2)
+            expected="HERE" if not squared else f"{distance} pc"
             assert rows[row].endswith(expected),(label,expected,rows[row])
         for label,target in (("Claim moon at Utopia","Utopia"),("Antidote to Japori","Japori"),
                              ("Jarek to Devidia","Devidia"),("Gemulon: get reward","Gemulon"),
