@@ -356,12 +356,14 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                !strcmp(type,"--continuous-fast") || !strcmp(type,"--continuous-slow") ||
                !strcmp(type,"--continuous-expected") ||
                !strcmp(type,"--continuous-shield-stop") || !strcmp(type,"--continuous-heavy-stop") ||
-               !strcmp(type,"--continuous-shield-only")) {
+               !strcmp(type,"--continuous-shield-only") ||
+               !strcmp(type,"--continuous-wreck") || !strcmp(type,"--continuous-wreck-auto")) {
         STGame trial;
         STEncounterSession *s=&game.encounter.session;
         uint8_t act=!strcmp(type,"--continuous-flee")?ST_ENC_ACTION_FLEE:ST_ENC_ACTION_ATTACK;
         uint8_t low=(uint8_t)(!strcmp(type,"--continuous-low-hull"));
         uint8_t shield_only=(uint8_t)(!strcmp(type,"--continuous-shield-only"));
+        uint8_t wreck=!strcmp(type,"--continuous-wreck-auto")?2u:!strcmp(type,"--continuous-wreck")?1u:0u;
         uint8_t safety=!strcmp(type,"--continuous-shield-stop")?ST_AUTO_PAUSE_SHIELD:
                        !strcmp(type,"--continuous-heavy-stop")?ST_AUTO_PAUSE_HEAVY:0u;
         unsigned seed;
@@ -378,7 +380,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         memset(s->opponent.ship.weapon,-1,sizeof(s->opponent.ship.weapon));
         memset(s->opponent.ship.shield,-1,sizeof(s->opponent.ship.shield));
         memset(s->opponent.gadget,-1,sizeof(s->opponent.gadget));
-        s->opponent.ship.shield[0]=2;s->opponent.ship.shield_strength[0]=350u;
+        if(wreck)s->opponent.ship.hull=1u;
+        else {s->opponent.ship.shield[0]=2;s->opponent.ship.shield_strength[0]=350u;}
         if(safety || shield_only){
             s->opponent.ship.fighter=7u;
             s->opponent.ship.weapon[0]=safety==ST_AUTO_PAUSE_HEAVY?2:0;
@@ -404,6 +407,17 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         for(seed=1u;seed<10000u;seed++){
             uint8_t j;
             game.galaxy.rng_state=seed;trial=game;
+            if(wreck){
+                /* For the auto case, first miss, then destroy through the
+                 * actual privately prepared second round. Require cargo
+                 * recovery to keep the original wreck menu open. */
+                if(wreck==2u && (st_game_encounter_action(&trial,act)!=ST_ENC_OUTCOME_STILL_FIGHTING ||
+                   !st_game_encounter_can_repeat(&trial,act) || st_game_auto_pause(&trial,game.hull,0u)))continue;
+                if(st_game_encounter_action(&trial,act)==ST_ENC_OUTCOME_WON &&
+                   trial.encounter.active && trial.encounter.session.phase==ST_ENC_WON &&
+                   st_game_encounter_wreck_good(&trial)<ST_GOODS)break;
+                continue;
+            }
             if(shield_only){
                 /* A real mutual shield-only exchange, not fabricated FX. */
                 if(st_game_encounter_action(&trial,act)==ST_ENC_OUTCOME_STILL_FIGHTING &&

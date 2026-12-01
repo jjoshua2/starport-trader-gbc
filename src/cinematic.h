@@ -5,10 +5,17 @@
 
 #define ST_CINEMATIC_DURATION 48u
 
+/* Shared battle sprite VRAM bank-1 ranges, owned by cinematic scene. */
+#define BATTLE_ENEMY_TILE 207u
+#define BATTLE_SPARK_TILE 219u
+#define BATTLE_WRECK_TILE 231u
+void st_battle_load_scene(uint8_t wreck,uint8_t animate) __banked;
+
 void st_cinematic_clear(void) __banked;
 void st_cinematic_title(void) __banked;
 void st_cinematic_arrival(uint8_t world, uint8_t player_ship) __banked;
-void st_cinematic_contact(uint8_t kind,uint8_t action,uint8_t player_ship,uint8_t enemy_ship) __banked;
+/* wreck: 0 live, 1 settled wreck, 2 newly revealed wreck burst. */
+void st_cinematic_contact(uint8_t kind,uint8_t action,uint8_t player_ship,uint8_t enemy_ship,uint8_t wreck) __banked;
 void st_cinematic_round(uint8_t action) __banked;
 /* Two bits per ship: shield loss=1, hull loss=2; publish only on reveal. */
 void st_cinematic_impact(uint8_t flags) __banked;
