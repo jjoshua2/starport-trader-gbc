@@ -222,9 +222,10 @@ static void draw(void){
 #ifdef ST_UI_FONT_PREVIEW
         /* Primary action gets weight; secondary control gets key only. */
         st_ui_emphasis_load();
-        if(saved_game_status && !resume_failed)st_ui_emphasize(1u,13u,14u);
-        else st_ui_emphasize(1u,12u,15u);
-        st_ui_emphasize(1u,16u,2u);
+        if(saved_game_status && !resume_failed)
+            st_ui_emphasize_text(1u,13u,saved_game_status==ST_SAVE_RESULT?"A: LAST RESULT":"A: CONTINUE");
+        else st_ui_emphasize_text(1u,12u,"START: NEW GAME");
+        st_ui_emphasize_text(1u,16u,"B:");
 #endif
         return;
     }
@@ -275,9 +276,9 @@ static void draw(void){
         gotoxy(0,17);printf("B: Back");
 #ifdef ST_UI_FONT_PREVIEW
         st_ui_emphasis_load();
-        st_ui_emphasize(0u,0u,6u); /* MARKET, not hold figures */
-        st_ui_emphasize(0u,1u,10u); /* local world, including lowercase */
-        st_ui_emphasize(0u,17u,2u); /* B: only */
+        st_ui_emphasize_text(0u,0u,"MARKET"); /* not hold figures */
+        st_ui_emphasize_text(0u,1u,st_system_names[game.current]);
+        st_ui_emphasize_text(0u,17u,"B:");
 #endif
     }else if(page==PAGE_TRADE){
         st_draw_trade_dialog(&game,dumping>=2u?enc_good:good,dumping,tab_sell,quantity,max_trade_quantity(),trade_price());

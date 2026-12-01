@@ -169,8 +169,8 @@ static void terminal_hud(const STGame *g){
 #ifdef ST_UI_FONT_PREVIEW
     /* Do not change the compact sign artwork, gauge tiles or ship name. */
     st_ui_emphasis_load();
-    st_ui_emphasize(0u,0u,10u);
-    st_ui_emphasize(1u,17u,7u);
+    st_ui_emphasize_text(0u,0u,st_system_names[g->current]);
+    st_ui_emphasize_text(1u,17u,"SELECT:");
 #endif
 }
 /* Bank the hub renderer separately to leave room for new controller paths. */

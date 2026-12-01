@@ -33,17 +33,3 @@ void st_ui_emphasis_load(void) __banked {
     VBK_REG=VBK_TILES;
     set_bkg_data(ST_UI_EMPHASIS_BASE,53u,ui_heading_tiles);
 }
-void st_ui_emphasize(uint8_t x,uint8_t row,uint8_t length) __banked {
-    uint8_t tiles[20],i,t;
-    if(!length || x>=20u || row>=18u)return;
-    if(length>20u-x)length=20u-x;
-    VBK_REG=VBK_TILES;
-    get_bkg_tiles(x,row,length,1u,tiles);
-    for(i=0u;i<length;i++){
-        t=tiles[i];
-        if(t>='A'-' ' && t<='Z'-' ')tiles[i]=ST_UI_EMPHASIS_BASE+t-('A'-' ');
-        else if(t>='a'-' ' && t<='z'-' ')tiles[i]=ST_UI_EMPHASIS_BASE+26u+t-('a'-' ');
-        else if(t==':'-' ')tiles[i]=ST_UI_EMPHASIS_BASE+52u;
-    }
-    set_bkg_tiles(x,row,length,1u,tiles);
-}
