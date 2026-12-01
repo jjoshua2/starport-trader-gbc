@@ -11,6 +11,7 @@ on:
       - '.github/workflows/wide-decode-benchmark.yml'
       - 'tests/wide_dma_probe*'
       - 'scripts/emulator_wide_dma_probe.py'
+      - 'scripts/wide_dma_rom_data.py'
       - 'scripts/generate_wide_battle_tiles.mjs'
 permissions:
   contents: read
@@ -31,5 +32,6 @@ jobs:
       - run: python scripts/emulator_wide_decode_probe.py build/wide-decode-probe.gbc
       - name: Compile and test paired aligned DMA transfer probe
         run: |
-          "$LCC_PATH" -Wm-yC -Wm-ynSTWIDEDMA -Wm-yt0x19 -Wm-yo2 -o build/wide-dma-probe.gbc tests/wide_dma_probe.c
+          python scripts/wide_dma_rom_data.py build/wide-dma-rom-data.c
+          "$LCC_PATH" -Wl-m -Wm-yC -Wm-ynSTWIDEDMA -Wm-yt0x19 -Wm-yo2 -o build/wide-dma-probe.gbc tests/wide_dma_probe.c build/wide-dma-rom-data.c
           python scripts/emulator_wide_dma_probe.py build/wide-dma-probe.gbc

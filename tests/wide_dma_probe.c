@@ -10,22 +10,28 @@
 #include "../src/wide_mask_decode.h"
 #include "wide_dma_probe_codec.h"
 
+/* Generated from the same raw assets in a data-only ROM bank 1. */
+extern const uint8_t wide_direct_rom[10][448u];
+
 #define RAW_CPU 0u
 #define RAW_DMA 1u
 #define MASK_DMA 2u
 #define TILE_DMA 3u
+#define DIRECT_DMA 4u
 #define VRAM_START 0x8800u
 #define PAIR_BYTES 896u
 
 /* Diagnostic-only work area; align the address without compiler extensions.
  * Both 448-byte hulls are multiples of 16. Never change SVBK or ROM bank
- * during the blocking DMA. GDMA only starts with >=2 scanlines left in
- * VBlank (we reserve four); this pair needs about 4.2 scanlines, so use
- * lines 144..147 exclusively. HIDE_SPRITES doesn't disable the LCD.
+ * during the blocking DMA. This pair needs about 4.2 scanlines; start
+ * on lines 144..147, with at least six complete lines remaining.
+ * HIDE_SPRITES does not disable the LCD.
  */
 static uint8_t scratch[PAIR_BYTES+15u];
 static uint8_t *stage;
-static uint8_t results[10][4];
+static uint8_t results[10][5];
+static uint16_t phase_sum[5];
+static uint8_t direct_ok;
 static uint8_t verify_pair(uint8_t a,uint8_t b){
     const volatile uint8_t *v=(const volatile uint8_t *)VRAM_START;
     uint16_t i;
@@ -54,18 +60,30 @@ static uint8_t stage_one(uint8_t hull,uint8_t mode,uint8_t *dst){
     }
     return src==end;
 }
-static void safe_dma_pair(void){
-    uint16_t src=(uint16_t)stage;
-    /* Fixed-bank diagnostic has only the normal VBlank ISR; avoid HALT
-     * while waiting. The 56-block transfer is ~448us, <5 scanlines.
-     * With LY <=147 and normal interrupt latency, ample margin remains.
-     * No HBlank DMA or unaligned source is used. */
+static void wait_dma_window(void){
+    /* Fixed-bank diagnostic has only the normal VBlank ISR; avoid HALT.
+     * At most two 28-block transfers, or one 56-block transfer,
+     * with no intervening bank switches. Allow substantial PPU margin. */
     while(LY_REG<144u || LY_REG>147u){}
+}
+static void dma_blocks(const uint8_t *source,uint16_t destination,uint8_t blocks){
+    uint16_t src=(uint16_t)source;
     HDMA1_REG=(uint8_t)(src>>8u);
     HDMA2_REG=(uint8_t)src;
-    HDMA3_REG=(uint8_t)(VRAM_START>>8u)&0x1fu;
-    HDMA4_REG=(uint8_t)VRAM_START;
-    HDMA5_REG=55u;
+    HDMA3_REG=(uint8_t)(destination>>8u)&0x1fu;
+    HDMA4_REG=(uint8_t)destination;
+    HDMA5_REG=blocks-1u;
+}
+static void safe_dma_pair(void){
+    wait_dma_window();
+    dma_blocks(stage,VRAM_START,56u);
+}
+static void direct_dma_pair(uint8_t a,uint8_t b){
+    wait_dma_window();
+    /* ROM bank 1 stays selected throughout. Source and destination are
+     * 16-byte aligned; no copy to WRAM, no decompression, no VRAM read. */
+    dma_blocks(wide_direct_rom[a],VRAM_START,28u);
+    dma_blocks(wide_direct_rom[b],VRAM_START+448u,28u);
 }
 static uint8_t measure(uint8_t a,uint8_t b,uint8_t mode,uint8_t phase,uint8_t *ok){
     uint8_t elapsed;
@@ -82,6 +100,10 @@ static uint8_t measure(uint8_t a,uint8_t b,uint8_t mode,uint8_t phase,uint8_t *o
     if(mode==RAW_CPU){
         set_sprite_data(128u,28u,wide_hulls[a]);
         set_sprite_data(156u,28u,wide_hulls[b]);
+    }else if(mode==DIRECT_DMA){
+        if(!direct_ok)*ok=0u;
+        else direct_dma_pair(a,b);
+        if(HDMA5_REG!=255u)*ok=0u;
     }else{
         if(!stage_one(a,mode,stage) || !stage_one(b,mode,stage+448u))*ok=0u;
         safe_dma_pair();
@@ -93,16 +115,22 @@ static uint8_t measure(uint8_t a,uint8_t b,uint8_t mode,uint8_t phase,uint8_t *o
     return elapsed;
 }
 void main(void){
-    uint8_t h,p,mode,elapsed,ok=1u,stage_time[3]={0u,0u,0u},raw_max=0u;
+    uint8_t h,p,mode,elapsed,ok=1u,stage_time[3]={0u,0u,0u};
+    uint16_t rom_start=(uint16_t)wide_direct_rom;
     static const uint8_t phases[4]={255u,0u,48u,112u};
     DISPLAY_OFF;HIDE_SPRITES;
     stage=(uint8_t *)(((uint16_t)scratch+15u)&0xfff0u);
     if(_cpu!=CGB_TYPE || (KEY1_REG&0x80u))ok=0u;
     if((uint16_t)stage<0xc000u || (uint16_t)stage+PAIR_BYTES>0xe000u)ok=0u;
+    /* The sole bank-1 data object must be aligned and entirely in ROM. */
+    SWITCH_ROM(1u);
+    direct_ok=rom_start>=0x4000u && rom_start<=0x8000u-4480u && !(rom_start&15u);
+    if(!direct_ok)ok=0u;
     IE_REG&=(uint8_t)~4u;
     VBK_REG=VBK_ATTRIBUTES;
     for(h=0u;h<10u;h++){
         uint8_t b=(h+7u)%10u;
+        if(direct_ok && memcmp(wide_direct_rom[h],wide_hulls[h],448u)){direct_ok=0u;ok=0u;}
         for(mode=RAW_DMA;mode<=TILE_DMA;mode++){
             timer_begin();
             if(!stage_one(h,mode,stage) || !stage_one(b,mode,stage+448u))ok=0u;
@@ -110,18 +138,23 @@ void main(void){
             if(elapsed>stage_time[mode-1u])stage_time[mode-1u]=elapsed;
             if(elapsed==255u || memcmp(stage,wide_hulls[h],448u) || memcmp(stage+448u,wide_hulls[b],448u))ok=0u;
         }
-        for(p=0u;p<4u;p++)for(mode=RAW_CPU;mode<=TILE_DMA;mode++){
+        for(p=0u;p<4u;p++)for(mode=RAW_CPU;mode<=DIRECT_DMA;mode++){
             elapsed=measure(h,b,mode,phases[p],&ok);
+            phase_sum[mode]+=elapsed;
             if(elapsed>results[h][mode])results[h][mode]=elapsed;
-            if(mode==RAW_CPU && elapsed>raw_max)raw_max=elapsed;
         }
     }
     VBK_REG=VBK_TILES;DISPLAY_ON;
-    printf("PAIR DMA BENCH\nH CPU RAW MASK TILE\n");
-    for(h=0u;h<10u;h++)printf("%u %u %u %u %u\n",(unsigned)h,
-        (unsigned)results[h][0],(unsigned)results[h][1],(unsigned)results[h][2],(unsigned)results[h][3]);
+    printf("PAIR DMA BENCH\nH CPU R M T DIRECT\n");
+    for(h=0u;h<10u;h++)printf("%u %u %u %u %u %u\n",(unsigned)h,
+        (unsigned)results[h][0],(unsigned)results[h][1],(unsigned)results[h][2],(unsigned)results[h][3],(unsigned)results[h][4]);
     printf("STAGE %u %u %u\n",(unsigned)stage_time[0],(unsigned)stage_time[1],(unsigned)stage_time[2]);
-    printf("RAW MAX %u\n",(unsigned)raw_max);
+    /* Means across all 40 phase samples, rounded to nearest timer tick.
+     * Keep the report inside the native 20x18 console. */
+    printf("AVG %u %u %u %u %u\n",(unsigned)((phase_sum[0]+20u)/40u),
+        (unsigned)((phase_sum[1]+20u)/40u),(unsigned)((phase_sum[2]+20u)/40u),
+        (unsigned)((phase_sum[3]+20u)/40u),(unsigned)((phase_sum[4]+20u)/40u));
+    printf("ROM ALIGN: %s\n",direct_ok?"PASS":"FAIL");
     printf("ALL PAIRS: %s\n",ok?"PASS":"FAIL");
     printf("NORMAL CPU\n");
     for(;;)wait_vbl_done();
