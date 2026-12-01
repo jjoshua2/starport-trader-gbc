@@ -95,7 +95,15 @@ def open_event(emulator, title):
         # tile numbering. A recolored copy alone must not pass this check.
         cells=bytes(v for y in range(2,6)
                     for v in emulator.memory[0,0x9800+32*y+1:0x9800+32*y+19])
-        shape=b"".join(bytes(emulator.memory[1,0x8000+16*v:0x8010+16*v]) for v in cells)
+        # GBDK background writes follow LCDC.4; sprite memory's unsigned
+        # base is not necessarily the background tile data address.
+        def pattern(tile):
+            if emulator.memory[0xff40]&0x10:
+                addr=0x8000+16*tile
+            else:
+                addr=0x9000+16*(tile if tile<128 else tile-256)
+            return bytes(emulator.memory[1,addr:addr+16])
+        shape=b"".join(pattern(v) for v in cells)
         for name, prior in observed_scenes.items():
             if name!=title:
                 assert shape!=prior, (title,name,"different events share tile geometry")

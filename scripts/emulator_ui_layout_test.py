@@ -164,12 +164,20 @@ def check(p, out):
     open_hub_option(p, "BANK")
     rows = screen_lines(p)
     assert "Credits: 99999999" in rows and "Debt: 99999999" in rows, rows
-    assert rows[7] == "BUY/WARP BLOCKED", rows
+    assert rows[4]=="ACCOUNT BALANCE" and rows[7] == "BUY/WARP BLOCKED", rows
+    assert rows[0].startswith("FINANCE TERMINAL"),rows
+    assert attributes(p)[0]==bytes([1])*17+bytes([14])*3
+    assert attributes(p)[10]==attributes(p)[13]==attributes(p)[17]==bytes([1])*20
+    assert max(p.screen.image.convert("RGB").getpixel((159,23)))<100
+    badge=p.screen.image.convert("RGB").crop((136,0,160,8))
+    assert len(badge.getcolors())==4
     assert bytes(p.memory[1,0x9800+32*7:0x9800+32*7+20]) == bytes([5])*20
     p.screen.image.save(out / "bank-debt-block-guidance.png")
     press(p, "right")
     rows = screen_lines(p)
-    assert rows[14] == "Fees paid 4294967295", rows
+    assert rows[14] == "Fees paid 4294967295" and rows[7]=="RECOVERY TERMS", rows
+    assert attributes(p)[7]==attributes(p)[15]==attributes(p)[17]==bytes([1])*20
+    assert p.screen.image.convert("RGB").crop((136,0,160,8)).tobytes()==badge.tobytes()
     assert rows[17] == "B: BANK", rows
     p.screen.image.save(out / "layout-max-fees.png")
     press(p, "b")
