@@ -10,11 +10,18 @@
 #include "encounter_ui.h"
 #include "ui_colors.h"
 #include "hangar.h"
+/* Fixed decimal places avoid slow 32-bit division on the SM83.
+ * Each place takes at most nine subtractions; full uint32_t range. */
 static void amount(uint32_t value){
-    char digits[11];
-    uint8_t n=0u;
-    do{digits[n++]=(char)('0'+value%10UL);value/=10UL;}while(value);
-    while(n)putchar(digits[--n]);
+    static const uint32_t places[]={1000000000UL,100000000UL,10000000UL,
+        1000000UL,100000UL,10000UL,1000UL,100UL,10UL,1UL};
+    uint8_t i,started=0u;
+    for(i=0u;i<10u;i++){
+        uint32_t place=places[i];
+        char digit='0';
+        while(value>=place){value-=place;++digit;}
+        if(digit!='0'||started||i==9u){putchar(digit);started=1u;}
+    }
 }
 void st_draw_ship_service_hint(const STGame *g,uint8_t choice) ST_GAME_BANKED {
     STServiceQuote q;
