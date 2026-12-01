@@ -32,7 +32,10 @@ with TemporaryDirectory(prefix="starport-memory-probe-") as tmp:
         assert not p.memory[0xff4d]&0x80
         # Compare every cartridge SRAM byte, including all four banks.
         for bank in range(4):
-            assert bytes(p.memory[bank,0xa000:0xc000])==initial[bank*8192:(bank+1)*8192]
+            # PyBoy 2.9 rejects a slice whose exclusive end is the
+            # next address region. Read the final SRAM byte separately.
+            observed=bytes(p.memory[bank,0xa000:0xbfff])+bytes([p.memory[bank,0xbfff]])
+            assert observed==initial[bank*8192:(bank+1)*8192],bank
     finally:
         p.stop()
     assert ram.read_bytes()==initial
