@@ -32,6 +32,9 @@ static void amount(uint32_t value){
 }
 void st_finance_begin(const char *world) __banked;
 void st_finance_hall(const char *world) __banked;
+#ifdef ST_BANK_MEDIUM_HEADINGS
+void st_finance_medium_heading(const char *label) __banked;
+#endif
 
 static void balances(const STGame *g){
     gotoxy(0,4);printf("ACCOUNT BALANCE");
@@ -118,7 +121,11 @@ void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
 }
 void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKED {
     st_finance_begin(st_system_names[g->current]);
+#ifdef ST_BANK_MEDIUM_HEADINGS
+    st_finance_medium_heading(edit->repay?"REPAY DEBT":"BORROW CREDITS");
+#else
     gotoxy(0,3);printf(edit->repay?"REPAY DEBT":"BORROW CREDITS");
+#endif
     balances(g);
     gotoxy(0,8);printf("Maximum: ");amount(edit->limit);
     gotoxy(0,9);printf(edit->repay?"PROPOSED PAYMENT":"PROPOSED LOAN");
@@ -137,7 +144,11 @@ void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKE
 /* Keep insurance display with the other infrequent bank screens. */
 void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     st_finance_begin(st_system_names[g->current]);
+#ifdef ST_BANK_MEDIUM_HEADINGS
+    st_finance_medium_heading("SHIP COVERAGE");
+#else
     gotoxy(0,3);printf("SHIP COVERAGE");
+#endif
     gotoxy(0,4);printf(g->services.escape_pod?"Pod saves captain":"No pod: death final");
     gotoxy(0,5);printf("Escape pod: %s",g->services.escape_pod ? "READY" : "NONE");
     gotoxy(0,6);printf("Policy: %s",g->services.insurance ? "ACTIVE" : "OFF");

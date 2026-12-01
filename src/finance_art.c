@@ -8,6 +8,26 @@
 #include <stdio.h>
 #include "ui_colors.h"
 #include "bank_hall_tiles.h"
+#ifdef ST_BANK_MEDIUM_HEADINGS
+#include "ui_font.h"
+#if ST_BANK_HALL_COUNT > ST_BANK_MEDIUM_FIRST
+#error Bank hall art overlaps medium heading tiles
+#endif
+/* Only the actual title uses the extra font; blank/padded cells and
+ * ordinary text stay in bank 0. The bank-1 badge and mural stay intact. */
+static uint8_t medium_tile(uint8_t c){
+    if(c>='a' && c<='z')c-='a'-'A';
+    return c>='A' && c<='Z' ? ST_BANK_MEDIUM_FIRST+c-'A' : ST_BANK_MEDIUM_SPACE;
+}
+void st_finance_medium_heading(const char *label) __banked {
+    uint8_t tiles[20],n=0u;
+    while(n<20u && *label)tiles[n++]=medium_tile((uint8_t)*label++);
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(0u,3u,n,1u,tiles);
+    fill_bkg_rect_attributes(0u,3u,n,1u,ST_UI_HEADING|8u);
+    VBK_REG=VBK_TILES;
+}
+#endif
 
 /* A screen-local native credit-vault mark, not a gameplay indicator.
  * Keep all existing amount rows and reserve the right three heading cells
@@ -30,10 +50,19 @@ static void finance_heading(const char *world){
     uint8_t tiles[20]={0},n=0u,i;
     while(n<12u && *world)tiles[n++]=(uint8_t)(*world++-' ');
     for(i=0u;i<5u;i++)tiles[n++]=(uint8_t)(suffix[i]-' ');
+#ifdef ST_BANK_MEDIUM_HEADINGS
+    /* Load only once per complete finance page, before drawing its art. */
+    st_ui_load_bank_medium_caps();
+    for(i=0u;i<n;i++)tiles[i]=medium_tile(tiles[i]+' ');
+#endif
     VBK_REG=VBK_TILES;
     set_bkg_tiles(0u,0u,20u,1u,tiles);
     fill_bkg_rect(0u,1u,20u,1u,0u);
     st_ui_color_row(0u,ST_UI_HEADING);
+#ifdef ST_BANK_MEDIUM_HEADINGS
+    fill_bkg_rect_attributes(0u,0u,n,1u,ST_UI_HEADING|8u);
+    VBK_REG=VBK_TILES;
+#endif
 }
 void st_finance_begin(const char *world) __banked {
     static const uint8_t tiles[]={0u,1u,2u};
