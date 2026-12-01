@@ -44,10 +44,44 @@ def fixture(build_rom, planner, directory, name):
     return rom
 
 
+def event_attributes(emulator):
+    return tuple(bytes(emulator.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
+
+
+def check_event_art(emulator):
+    attrs=event_attributes(emulator)
+    assert all(attrs[y]==bytes([0])+bytes([14])*18+bytes([0]) for y in range(2,6)),attrs
+    assert attrs[0]==bytes([1])*20
+    pixels=emulator.screen.image.convert("RGB").crop((8,16,152,48))
+    assert len(pixels.getcolors())==4
+    assert len({pixels.crop((x,y,x+8,y+8)).tobytes() for y in range(0,32,8) for x in range(0,144,8)})>=12
+    return pixels.tobytes()
+
+
 def open_event(emulator, title):
     press(emulator, "select")
-    press(emulator, "a")
+    # Measure full dialogue tilemap publication, not the first drawn
+    # pixel. Art and attributes are published before the final footer.
+    emulator.button_press("a")
+    for frames in range(1,13):
+        emulator.tick(1,render=False)
+        if frames==2:
+            emulator.button_release("a")
+        assert not emulator.memory[0xFF4D]&0x80,"Event entered turbo"
+        rows=screen_lines(emulator)
+        if rows[6]==title and rows[15]=="A: ACCEPT" and rows[17]=="B: PORT REPORT":
+            emulator.button_release("a")
+            emulator.tick(2,render=True)
+            break
+    else:
+        emulator.button_release("a")
+        raise AssertionError(f"Event {title} took more than 12 frames: {rows}")
+    print(f"Complete event dialogue {title}: {frames} frames",flush=True)
     assert title in screen_lines(emulator), screen_lines(emulator)
+    assert screen_lines(emulator)[6]==title,screen_lines(emulator)
+    check_event_art(emulator)
+    if title in ("JONATHAN WILD","MORGAN'S REACTOR","DANGEROUS EXPERIMENT","SPACE MONSTER","MOON FOR SALE","MERCHANT PRINCE"):
+        emulator.screen.image.save(Path("build/smoke")/("event-"+title.lower().replace(" ","-").replace("'","")+".png"))
 
 
 def check_passenger_and_invasion(build_rom, planner, out):
@@ -113,8 +147,18 @@ def check_wild(build_rom, planner, out):
         rows = screen_lines(emulator)
         assert rows[7:10] == ["Smuggle Wild to", "Kravat.", "Beware police!"], rows
         assert "Beam laser or better" in rows
+        from emulator_interrupted_save import cartridge
+        before=cartridge(emulator)
+        art=check_event_art(emulator)
+        press(emulator,"b")
+        assert all(not (v&8) for row in event_attributes(emulator) for v in row)
+        assert cartridge(emulator)==before,"Canceling event changed SRAM"
+        press(emulator,"a")
+        assert check_event_art(emulator)==art
         press(emulator, "a", settle=1200)
         assert "Event completed" in screen_lines(emulator)
+        assert event_attributes(emulator)[6]==bytes([3])*20
+        assert check_event_art(emulator)!=art
         press(emulator, "b")
         press(emulator, "right")
         assert "Wild to Kravat" in screen_lines(emulator)
@@ -455,6 +499,38 @@ def check_rare(build_rom, planner, out):
             assert "SPACE ENCOUNTER" not in screen_lines(emulator)
             emulator.stop()
 
+def check_port_alerts(build_rom, planner):
+    # Current-schema fixtures, read-only display: a dangerous reactor
+    # remains visible even when experiment news and high debt coexist.
+    cases=(("port-alerts","Experiment failed!","DEBT! 99999999 cr",5,"1 safe warp"),
+           ("port-loan","Reactor 1 safe warp","Loan due: 74999 cr",4,"1 safe warp"),
+           ("port-last-warp","Reactor 0 safe warps","",0,"0 safe warps"))
+    with TemporaryDirectory(prefix="starport-port-alerts-") as temp:
+        for name,notice,debt,role,deadline in cases:
+            rom=fixture(build_rom,planner,temp,name)
+            emulator=boot(rom)
+            try:
+                press(emulator,"a",settle=1200)
+                before=bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])
+                press(emulator,"select")
+                rows=screen_lines(emulator)
+                assert rows[3]=="PORT REPORT REACTOR!",rows
+                assert rows[10]==notice and rows[11]==debt,rows
+                attrs=event_attributes(emulator)
+                assert attrs[3]==attrs[10]==bytes([5])*20
+                assert attrs[11]==bytes([role])*20
+                press(emulator,"right")
+                rows=screen_lines(emulator)
+                y=rows.index("Reactor to Nix")+1
+                assert rows[y].startswith(deadline+" "),rows
+                assert event_attributes(emulator)[y]==bytes([5])*20
+                press(emulator,"b")
+                assert screen_lines(emulator)[10:12]==[notice,debt],screen_lines(emulator)
+                assert bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])==before
+            finally:
+                emulator.stop(save=False)
+    print("PASS: concurrent reactor/experiment/debt warnings, reminder balance, singular and zero safe warps, no SRAM mutation")
+
 def check_quest_pagination(build_rom, planner, out):
     with TemporaryDirectory(prefix="starport-quest-pages-") as temp:
         rom = fixture(build_rom, planner, temp, "quest-overflow")
@@ -463,6 +539,8 @@ def check_quest_pagination(build_rom, planner, out):
         press(emulator, "select")
         press(emulator, "right")
         first = screen_lines(emulator)
+        assert event_attributes(emulator)[3]==bytes([1])*20
+        assert event_attributes(emulator)[4]==bytes([2])*20
         from math import isqrt
         snapshot=bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])
         coordinates={}
@@ -601,6 +679,7 @@ def main(build_rom, planner):
     check_tonic(build_rom, planner, out)
     check_rare(build_rom, planner, out)
     check_boss_quests(build_rom, planner, out)
+    check_port_alerts(build_rom, planner)
     check_quest_pagination(build_rom, planner, out)
     print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")
 

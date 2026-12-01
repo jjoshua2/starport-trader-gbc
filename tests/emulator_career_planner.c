@@ -64,6 +64,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
          * and packed GBC layout are genuine. The ROM must reject its state. */
         game.credits=4321u;
         game.leave_empty=3u;
+    } else if (!strcmp(type,"--ending-retired") || !strcmp(type,"--ending-defeated")){
+        game.days=173u;
+        if(!strcmp(type,"--ending-defeated")){
+            game.hull=0u;game.game_over=ST_CAREER_PENDING_DEFEAT;
+            if(!st_career_finish(&game,&scores,ST_CAREER_DEFEAT))return 1;
+        }else if(!st_career_finish(&game,&scores,ST_CAREER_RETIRED))return 1;
     } else if (!strcmp(type, "--preview-charter")) {
         STHighScore result = { "COMMANDER", ST_SCORE_MOON, game.difficulty, 173u, 0 };
         game.days = result.days;
@@ -302,6 +308,23 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.current=game.cargo_quests.locations[ST_REACTOR_OFFER];
         game.police_score=-6;game.reputation=40u;
         st_game_quotes(&game);
+    } else if (!strcmp(type,"--campaign-port-alerts") ||
+               !strcmp(type,"--campaign-port-loan") ||
+               !strcmp(type,"--campaign-port-last-warp")){
+        game.days=5u;game.cargo_quests.reactor=18u;
+        game.cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
+        game.cargo_quests.notice=ST_CARGO_NOTICE_DANGER;
+        game.debt=74999UL;
+        if(!strcmp(type,"--campaign-port-alerts")){
+            game.debt=ST_MAX_CREDITS;
+            game.preferences&=(uint16_t)~ST_PREF_LOAN_REMIND;
+            game.experiment_status=ST_EX_FAILED;game.experiment_offer=ST_EVENT_NO_LOCATION;
+            game.experiment_news=ST_EX_NEWS_FAILURE;
+        }else if(!strcmp(type,"--campaign-port-last-warp")){
+            game.cargo_quests.reactor=19u;
+            game.cargo_quests.notice=ST_CARGO_NOTICE_NONE;
+            game.preferences&=(uint16_t)~ST_PREF_LOAN_REMIND;
+        }
     } else if (!strcmp(type, "--campaign-reactor-delivery")) {
         game.cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
         game.cargo_quests.reactor=5u;
