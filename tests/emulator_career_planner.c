@@ -231,6 +231,14 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         st_boss_set_monster_hull(&game,0u);
         game.dragonfly_status=5u;game.dragonfly_offer=ST_EVENT_NO_LOCATION;
         game.experiment_status=ST_EX_READY;game.experiment_offer=ST_EVENT_NO_LOCATION;
+    } else if (!strcmp(type, "--powercut-moon")) {
+        /* Isolate the final actual ROM claim, not a synthetic final result.
+         * Begin from a valid generated offer and buy the moon via the real API. */
+        if(!moon_fixture(&game) || st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+        game.current=ST_EVENT_UTOPIA;
+        st_game_mark_visited(&game,game.current);
+        st_game_quotes(&game);
+        if(st_campaign_event(&game)!=ST_EVENT_MOON_CLAIM)return 1;
     } else if (!strcmp(type, "--campaign-moon")) {
         if (!moon_fixture(&game)) {
             fputs("Could not generate reachable moon fixture\n", stderr);
