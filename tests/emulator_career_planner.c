@@ -219,7 +219,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         st_game_quotes(&game);
         if(st_game_purchase_ship(&game,8u)!=ST_TRADE_OK)return 1;
         game.campaign.moon_bought=1u;
-        game.campaign.medicine=1u;game.campaign.locations[13]=ST_EVENT_NO_LOCATION;
+        /* Active antidote keeps its original pickup for a rescue retry. */
+        game.campaign.medicine=1u;
         game.campaign_extra.jarek=1u;game.campaign_extra.jarek_location=ST_EVENT_NO_LOCATION;
         game.campaign_extra.invasion=ST_INVASION_REWARD;
         game.campaign_extra.invasion_location=ST_EVENT_NO_LOCATION;
