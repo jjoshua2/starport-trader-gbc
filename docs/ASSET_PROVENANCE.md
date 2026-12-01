@@ -17,6 +17,8 @@
 | Rare/special encounter art | scripts/generate_encounter_tiles.py, src/encounter_tiles.h, src/cinematic.c |
 | Special-event dialogue illustrations | scripts/generate_event_tiles.mjs, src/event_tiles.h, src/event_art.c |
 | Larger asymmetric battle ships and revealed impact cues | scripts/generate_battle_tiles.mjs, src/battle_tiles.h, src/cinematic.c, src/encounter_ui.c (original catalog-derived and special silhouettes) |
+| Native 56×32 automatic combat hulls, projectiles and shield arcs | scripts/generate_wide_battle_tiles.mjs, src/wide_battle_tiles.h, src/battle_wide.c, src/battle_style.c (same original-to-this-port catalog silhouettes) |
+| Shared lossless native-art packers and SM83 unpackers | scripts/tile_codec.mjs, src/tile_codec.h, src/wide_mask_decode.h, src/showcase_unpack.h; editable in-house code, not a bundled third-party decoder |
 | Academy lesson emblems, practice illustrations and native interface panels | src/flight_help.c, src/flight_practice.c (inline editable original 2bpp art) |
 | Career ending vignettes | scripts/generate_ending_tiles.mjs, src/ending_tiles.h, src/ending_art.c |
 | Market icons, star chart, UI tiles/gauges and palette roles | src/trade_render.c, src/galaxy_render.c, src/ui_colors.c, src/service_ui.c and related screen C files |
