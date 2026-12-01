@@ -198,7 +198,8 @@ uint8_t st_draw_campaign_log(const STGame *g,uint8_t page) ST_GAME_BANKED {
     }
     if(g->campaign_extra.invasion>=1u && g->campaign_extra.invasion<ST_INVASION_FAILED){
         y=quest_line(&entry,page,"Warn Gemulon");
-        if(y){gotoxy(0,y+1u);printf("%u safe warps",(unsigned)(7u-g->campaign_extra.invasion));
+        if(y){uint8_t left=(uint8_t)(7u-g->campaign_extra.invasion);
+            gotoxy(0,y+1u);printf("%u safe warp%s",(unsigned)left,left==1u?"":"s");
             st_ui_color_row(y+1u,g->campaign_extra.invasion>=5u?ST_UI_DANGER:ST_UI_CAUTION);}
         quest_distance(g,y,ST_EVENT_GEMULON);
     }else if(g->campaign_extra.invasion==ST_INVASION_REWARD)quest_destination(g,&entry,page,"Gemulon: get reward",ST_EVENT_GEMULON);
@@ -209,7 +210,8 @@ uint8_t st_draw_campaign_log(const STGame *g,uint8_t page) ST_GAME_BANKED {
     }
     if(st_reactor_active(g)){
         y=quest_line(&entry,page,"Reactor to Nix");
-        if(y){gotoxy(0,y+1u);printf("%u safe warps",(unsigned)(19u-g->cargo_quests.reactor));
+        if(y){uint8_t left=g->cargo_quests.reactor<19u?(uint8_t)(19u-g->cargo_quests.reactor):0u;
+            gotoxy(0,y+1u);printf("%u safe warp%s",(unsigned)left,left==1u?"":"s");
             st_ui_color_row(y+1u,g->cargo_quests.reactor>=17u?ST_UI_DANGER:ST_UI_CAUTION);}
         quest_distance(g,y,ST_REACTOR_NIX);
     }else if(g->cargo_quests.reactor==ST_REACTOR_REWARD)quest_destination(g,&entry,page,"Nix: claim laser",ST_REACTOR_NIX);
@@ -230,7 +232,8 @@ uint8_t st_draw_campaign_log(const STGame *g,uint8_t page) ST_GAME_BANKED {
         quest_line(&entry,page,"Scarab: claim hull");
     if(st_experiment_open(g)){
         y=quest_row(&entry,page);
-        if(y){gotoxy(0,y);printf("Daled: %u warps left",(unsigned)(11u-g->experiment_status));
+        if(y){uint8_t left=(uint8_t)(11u-g->experiment_status);
+            gotoxy(0,y);printf("Daled: %u warp%s left",(unsigned)left,left==1u?"":"s");
             st_ui_color_row(y,g->experiment_status>=9u?ST_UI_DANGER:ST_UI_CAUTION);}
         quest_distance(g,y,ST_EX_DALED);
     }else if(g->experiment_status==ST_EX_READY)quest_line(&entry,page,"Singularity ready");

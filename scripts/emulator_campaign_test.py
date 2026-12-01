@@ -499,6 +499,38 @@ def check_rare(build_rom, planner, out):
             assert "SPACE ENCOUNTER" not in screen_lines(emulator)
             emulator.stop()
 
+def check_port_alerts(build_rom, planner):
+    # Current-schema fixtures, read-only display: a dangerous reactor
+    # remains visible even when experiment news and high debt coexist.
+    cases=(("port-alerts","Experiment failed!","DEBT! 99999999 cr",5,"1 safe warp"),
+           ("port-loan","Reactor 1 safe warp","Loan due: 74999 cr",4,"1 safe warp"),
+           ("port-last-warp","Reactor 0 safe warps","",0,"0 safe warps"))
+    with TemporaryDirectory(prefix="starport-port-alerts-") as temp:
+        for name,notice,debt,role,deadline in cases:
+            rom=fixture(build_rom,planner,temp,name)
+            emulator=boot(rom)
+            try:
+                press(emulator,"a",settle=1200)
+                before=bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])
+                press(emulator,"select")
+                rows=screen_lines(emulator)
+                assert rows[3]=="PORT REPORT REACTOR!",rows
+                assert rows[10]==notice and rows[11]==debt,rows
+                attrs=event_attributes(emulator)
+                assert attrs[3]==attrs[10]==bytes([5])*20
+                assert attrs[11]==bytes([role])*20
+                press(emulator,"right")
+                rows=screen_lines(emulator)
+                y=rows.index("Reactor to Nix")+1
+                assert rows[y].startswith(deadline+" "),rows
+                assert event_attributes(emulator)[y]==bytes([5])*20
+                press(emulator,"b")
+                assert screen_lines(emulator)[10:12]==[notice,debt],screen_lines(emulator)
+                assert bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])==before
+            finally:
+                emulator.stop(save=False)
+    print("PASS: concurrent reactor/experiment/debt warnings, reminder balance, singular and zero safe warps, no SRAM mutation")
+
 def check_quest_pagination(build_rom, planner, out):
     with TemporaryDirectory(prefix="starport-quest-pages-") as temp:
         rom = fixture(build_rom, planner, temp, "quest-overflow")
@@ -647,6 +679,7 @@ def main(build_rom, planner):
     check_tonic(build_rom, planner, out)
     check_rare(build_rom, planner, out)
     check_boss_quests(build_rom, planner, out)
+    check_port_alerts(build_rom, planner)
     check_quest_pagination(build_rom, planner, out)
     print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")
 

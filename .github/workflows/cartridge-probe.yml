@@ -1,0 +1,46 @@
+name: Codex cartridge capacity diagnostic
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tests/cartridge_probe.c', 'scripts/*cartridge_probe.py', '.github/workflows/cartridge-probe.yml']
+  pull_request:
+    paths: ['tests/cartridge_probe.c', 'scripts/*cartridge_probe.py', '.github/workflows/cartridge-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0'
+      - name: Build independent diagnostic ROMs
+        run: |
+          set -euo pipefail
+          mkdir -p build/probes
+          build_probe() {
+            "$LCC_PATH" -Wl-m -Wm-yC -Wm-ynSTCARTPROBE -Wm-yt0x1B "$@" tests/cartridge_probe.c 2>&1 | tee -a build/probes/link.log
+          }
+          build_probe -Wm-yo2 -Wm-ya4 -DPROBE_BANKS=4 -o build/probes/sram32.gbc
+          build_probe -Wm-yo2 -Wm-ya16 -DPROBE_BANKS=16 -o build/probes/sram128.gbc
+          build_probe -Wm-yo256 -Wm-ya4 -DPROBE_BANKS=4 -DPROBE_ROM_4M -o build/probes/rom4m-sram32.gbc
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/probes/link.log; then exit 1; fi
+          python scripts/stamp_cartridge_probe.py build/probes/rom4m-sram32.gbc
+          (cd build/probes && sha256sum *.gbc > SHA256SUMS)
+      - name: Verify both patterns and cold retention in all variants
+        run: |
+          for rom in build/probes/*.gbc; do
+            python scripts/emulator_cartridge_probe.py "$rom" || exit 1
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: destructive-cartridge-probes-NOT-THE-GAME
+          path: |
+            build/probes/*.gbc
+            build/probes/SHA256SUMS
+          if-no-files-found: error

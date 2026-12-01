@@ -62,7 +62,7 @@ void st_draw_ship_offer(const STGame *g,uint8_t chosen_ship,uint8_t confirm,uint
         if(!choosing && !st_game_ship_gear_fits(g,chosen_ship)){gotoxy(0,15);printf("Some gear sold");}
         gotoxy(0,16);
         if(confirm)printf("A: CONFIRM TRADE");
-        else printf("UP/DN: NEXT SHIP");
+        else printf("SEL: SHOWROOM");
         gotoxy(0,17);printf("A: OK   B: BACK");
         if(!choosing)st_draw_ship_portrait(chosen_ship);
 }
