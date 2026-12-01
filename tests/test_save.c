@@ -267,6 +267,63 @@ static void test_encounter_phase_recovery(void){
     puts("PASS: CRC-valid invalid live encounter phases and flags recover safely");
 }
 
+/* Compare the combined metadata read with the two established readers.
+ * Both must select the same record, including ties, sequence wrap and CRC
+ * fallback. Passive title reads must never repair or publish records. */
+static void check_title_metadata(uint8_t expected,const char *name){
+    STHighScores combined,separate;
+    static uint8_t before[ST_SAVE_RAM_BANK_BYTES];
+    memcpy(before,(const void *)save_ram,sizeof(before));
+    memset(&combined,0xa5,sizeof(combined));
+    memset(&separate,0x5a,sizeof(separate));
+    assert(st_save_load_status_scores_slots(&combined,save_ram)==expected);
+    assert(st_save_status_slots(save_ram)==expected);
+    assert(st_save_load_scores_slots(&separate,save_ram)==(expected!=ST_SAVE_EMPTY));
+    assert(!memcmp(&combined,&separate,sizeof(combined)));
+    assert(!strcmp(combined.entries[0].name,name));
+    assert(!memcmp(before,(const void *)save_ram,sizeof(before)));
+}
+static void test_title_metadata(void){
+    STHighScores scores;
+    volatile uint8_t *second=save_ram+ST_SAVE_SLOT_BYTES;
+    memset((void *)save_ram,0,sizeof(save_ram));
+    check_title_metadata(ST_SAVE_EMPTY,"");
+    assert(st_game_new(&g,123123UL,2u));
+    st_scores_clear(&scores);
+    strcpy(scores.entries[0].name,"EARLIER");
+    scores.entries[0].ending=ST_SCORE_RETIRED;
+    scores.entries[0].difficulty=2u;
+    scores.entries[0].days=12u;
+    scores.entries[0].worth=4200;
+    st_save_store_profile_slots(save_ram,&g,&scores);
+    check_title_metadata(ST_SAVE_ACTIVE,"EARLIER");
+    g.game_over=ST_CAREER_RETIRED;
+    strcpy(scores.entries[0].name,"LATER");
+    scores.entries[0].worth=9900;
+    st_save_store_profile_slots(save_ram,&g,&scores);
+    check_title_metadata(ST_SAVE_RESULT,"LATER");
+    resequence(save_ram,UINT32_MAX);
+    resequence(second,0u);
+    check_title_metadata(ST_SAVE_RESULT,"LATER");
+    /* CRC-valid semantic failure is still passive until explicit resume. */
+    save_ram[ST_SAVE_FIELD_OFFSET(1,current)]=ST_SYSTEMS;
+    resequence(second,0u);
+    check_title_metadata(ST_SAVE_RESULT,"LATER");
+    resequence(save_ram,0u);
+    check_title_metadata(ST_SAVE_ACTIVE,"EARLIER");
+    save_ram[ST_SAVE_HEADER_BYTES+100u]^=1u;
+    check_title_metadata(ST_SAVE_RESULT,"LATER");
+    second[ST_SAVE_HEADER_BYTES+100u]^=1u;
+    check_title_metadata(ST_SAVE_EMPTY,"");
+    memset((void *)save_ram,0,sizeof(save_ram));
+    assert(st_game_new(&g,19UL,2u));
+    st_save_store_profile_slots(save_ram,&g,&scores);
+    save_ram[4]^=1u;
+    resequence(save_ram,1u);
+    check_title_metadata(ST_SAVE_EMPTY,"");
+    memset((void *)save_ram,0,sizeof(save_ram));
+    puts("PASS: combined title metadata, CRC/tie/wrap fallback, passive and byte-identical scores");
+}
 int main(void){
     uint16_t i;
     uint32_t seq0=0,seq1=0;
@@ -276,6 +333,7 @@ int main(void){
     test_world_index_recovery();
     test_cargo_bounds_recovery();
     test_encounter_phase_recovery();
+    test_title_metadata();
     assert(st_game_new(&g,123123UL,2));
     assert(st_save_status_slots(save_ram)==ST_SAVE_EMPTY);
     assert(!st_save_load_slots(&restored,save_ram));
