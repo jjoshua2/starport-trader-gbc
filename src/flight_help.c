@@ -13,6 +13,9 @@
 #include "flight_practice.h"
 #include "ui_colors.h"
 #include "story_frame.h"
+#ifdef ST_STORY_MEDIUM_HEADINGS
+#include "ui_font.h"
+#endif
 
 /* Read-only, replayable guide. Settings remain on page zero; lessons
  * never advance time, generate RNG or change a career. */
@@ -131,8 +134,12 @@ void st_draw_flight_help(const STGame *g) __banked {
     if(help_page){
         gotoxy(0,0);printf("FLIGHT ACADEMY %u/5",(unsigned)help_page);
         lesson_strip(help_page);
-        gotoxy(0,2);printf("%s",guide_title[help_page-1u]);
         st_ui_color_row(2u,ST_UI_HEADING);
+#ifdef ST_STORY_MEDIUM_HEADINGS
+        st_ui_story_heading(2u,guide_title[help_page-1u],ST_UI_HEADING);
+#else
+        gotoxy(0,2);printf("%s",guide_title[help_page-1u]);
+#endif
         gotoxy(0,3);printf("DOWN: PRACTICE");
         st_ui_color_row(3u,ST_UI_INFO);
         st_story_frame(4u,15u,16u);

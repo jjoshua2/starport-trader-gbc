@@ -6,7 +6,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines, check_story_frame
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, check_story_frame, check_story_heading
 from generate_encounter_tiles import SPECIALS
 
 
@@ -90,6 +90,7 @@ def open_event(emulator, title):
     print(f"Complete event dialogue {title}: {frames} frames",flush=True)
     assert title in screen_lines(emulator), screen_lines(emulator)
     assert screen_lines(emulator)[6]==title,screen_lines(emulator)
+    check_story_heading(emulator,6,title)
     check_event_art(emulator)
     if title in DISTINCT_SCENES:
         # Compare actual displayed tile patterns, independent of palette and

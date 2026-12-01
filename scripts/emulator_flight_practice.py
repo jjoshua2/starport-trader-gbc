@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import shutil
 import sys
 
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option, check_story_frame
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, check_story_frame, check_story_heading
 from emulator_interrupted_save import cartridge, select_bank, newest, stride, HEADER, BANK
 
 
@@ -43,7 +43,9 @@ def check_guide_art(p, lesson):
     assert len(set(emblems))==5
     assert max(image.getpixel((151,4*8+7)))<100, "Guide body should be dark"
     if lesson:
-        assert attrs(p,2)==bytes([1])*20 and attrs(p,3)==bytes([2])*20
+        titles=("1. FIRST VOYAGE","2. TRADE & EQUIP","3. COMBAT BASICS","4. AUTO COMBAT","5. SAVE & EXPLORE")
+        check_story_heading(p,2,titles[lesson-1])
+        assert attrs(p,3)==bytes([2])*20
         check_story_frame(p,4,15,16)
         assert all(attrs(p,y)[1:19]==bytes(18) for y in range(4,16))
     else:

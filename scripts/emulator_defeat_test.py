@@ -3,6 +3,8 @@
 from pathlib import Path
 import shutil
 import sys
+import os
+import re
 from tempfile import TemporaryDirectory
 
 from pyboy import PyBoy
@@ -47,6 +49,31 @@ def check_story_frame(p, first, last, rail):
     assert len(image.crop((0,rail*8,160,(rail+1)*8)).getcolors())>=3
     assert len(image.crop((0,first*8,8,(last+1)*8)).getcolors())>=3
 
+def story_font_data(name):
+    source=(Path(__file__).resolve().parents[1]/"src/ui_font_tiles.h").read_text()
+    match=re.search(r"\b"+name+r"\[\d+u\]=\{([^}]+)\}",source)
+    assert match, name
+    return bytes(map(int,re.findall(r"\d+",match.group(1))))
+
+def story_tile_bytes(p,bank,tile,count):
+    # The GBDK background tile addressing follows LCDC bit 4.
+    return b"".join(bytes(p.memory[bank,addr:addr+16])
+                    for i in range(tile,tile+count)
+                    for addr in [0x8000+16*i if p.memory[0xff40]&0x10
+                                 else 0x9000+16*(i if i<128 else i-256)])
+
+def check_story_heading(p,row,title):
+    preview=os.environ.get("STORY_FONT_REVIEW")=="1"
+    offset=0x9800+32*row
+    expected_tiles=bytes(200+ord(c)-65 if preview and "A"<=c<="Z" else ord(c)-32
+                         for c in title.ljust(20))
+    expected_attrs=bytes(9 if preview and "A"<=c<="Z" else 1 for c in title.ljust(20))
+    assert bytes(p.memory[0,offset:offset+20])==expected_tiles,title
+    assert bytes(p.memory[1,offset:offset+20])==expected_attrs,title
+    if preview:
+        assert story_tile_bytes(p,0,0,95)==story_font_data("ui_font_tiles")
+        assert story_tile_bytes(p,1,200,26)==story_font_data("ui_heading_tiles")
+
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     rows = []
@@ -72,6 +99,15 @@ def screen_lines(emulator):
             offset=0x9800+32*y
             rows[y]="".join(chr(v+0x20) for v in emulator.memory[0,offset+1:offset+19]).strip()
         rows[rail]=""
+        # Decode only the declared medium heading cells, never arbitrary
+        # art or an incorrect palette. The exact tile/attribute/pattern
+        # checks above independently verify the real candidate font.
+        heading_row=2 if first==4 else 6
+        offset=0x9800+32*heading_row
+        rows[heading_row]="".join(
+            chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
+            for v,a in zip(emulator.memory[0,offset:offset+20],
+                           emulator.memory[1,offset:offset+20])).strip()
     return rows
 
 
