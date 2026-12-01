@@ -15,13 +15,25 @@
 
 /* Last revealed values and private preparation baseline. Canceling an
  * unpublished turn leaves last_loss/last_pause untouched. */
-static uint16_t before_hull,before_shields,last_loss;
+static uint16_t before_hull,before_shields,last_loss,before_enemy_hull,before_enemy_shields;
+static uint16_t enemy_shields(const STGame *g){
+    uint8_t i;uint16_t n=0u;
+    for(i=0u;i<ST_SLOTS;i++)if(g->encounter.session.opponent.ship.shield[i]>=0)
+        n+=g->encounter.session.opponent.ship.shield_strength[i];
+    return n;
+}
 static uint8_t last_pause;
 void st_auto_note_before(const STGame *g) ST_GAME_BANKED {
     before_hull=g->hull;
     before_shields=st_game_shield_total(g,0u);
+    before_enemy_hull=g->encounter.session.opponent.ship.hull;
+    before_enemy_shields=enemy_shields(g);
 }
 uint8_t st_auto_after_round(const STGame *g,uint8_t action,uint8_t one_round) ST_GAME_BANKED {
+    uint8_t impacts=(uint8_t)((before_shields>st_game_shield_total(g,0u)?1u:0u)|
+        (before_hull>g->hull?2u:0u)|(before_enemy_shields>enemy_shields(g)?4u:0u)|
+        (before_enemy_hull>g->encounter.session.opponent.ship.hull?8u:0u));
+    st_cinematic_impact(impacts);
     last_loss=before_hull>g->hull?before_hull-g->hull:0u;
     last_pause=0u;
     if(one_round || !(g->preferences&ST_PREF_CONTINUOUS))return 0u;
@@ -85,6 +97,8 @@ void st_draw_encounter_menu(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *
     const char *notice=encounter_notice(feedback);
     uint8_t actions[4],count=st_game_encounter_options(g,actions,good),action;
     if(partial)fill_bkg_rect(0,10,20,8,0u);
+    fill_bkg_rect_attributes(0u,10u,20u,8u,4u);
+    VBK_REG=VBK_TILES;
     if(feedback==ST_ENC_OUTCOME_STILL_FIGHTING && last_pause)notice=pause_text(last_pause);
     if(*choice>=count)*choice=0u;
     action=actions[*choice];
@@ -123,6 +137,8 @@ void st_draw_encounter_menu(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *
         gotoxy(0,(uint8_t)(13u+i));printf("%c %s",i==(*choice)?'>':' ',
             actions[i]==ST_ENC_ACTION_SURRENDER && !st_game_hold(g)?"PAY RANSOM":enc_action_names[actions[i]]);
     }
+    fill_bkg_rect_attributes(0u,13u+*choice,20u,1u,5u);
+    VBK_REG=VBK_TILES;
     action=st_game_encounter_back_action(actions,count);
     gotoxy(0,17);
     if((g->preferences&ST_PREF_CONTINUOUS) && enc->hostile && enc->phase==ST_ENC_ACTIVE &&
@@ -140,22 +156,23 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
                          enc->rounds>(*drawn_round))?last_action:0u,g->ship_type,
                          enc->opponent.ship.ship_type);
     (*drawn_round)=enc->rounds;
-    gotoxy(0,3);printf("SPACE ENCOUNTER");
-    gotoxy(0,4);
+    /* Replace the generic title without obscuring the current world. */
+    fill_bkg_rect(0u,0u,20u,1u,0u);
+    gotoxy(0,0);printf("SPACE ENCOUNTER");
+    gotoxy(0,3);
     if(g->encounter.kind==ST_ENC_PIRATE)printf("PIRATE SHIP");
     else if(g->encounter.kind==ST_ENC_POLICE)printf("POLICE PATROL");
     else if(g->encounter.kind==ST_ENC_MANTIS)printf("ALIEN MANTIS");
     else if(g->encounter.kind>=ST_ENC_MONSTER && g->encounter.kind<ST_ENC_MARIE)printf("QUEST ENCOUNTER");
     else if(g->encounter.kind>=ST_ENC_MARIE){}
     else printf("TRADING VESSEL");
-    gotoxy(0,5);
+    gotoxy(9u,6u);
     for(i=0;i<11u && st_shiptypes[enc->opponent.ship.ship_type].name[i];++i)
         putchar(st_shiptypes[enc->opponent.ship.ship_type].name[i]);
-    gotoxy(0,7);printf("Your hull: %u",(unsigned)g->hull);
+    gotoxy(0,7);printf("Your hull: %u/%u",(unsigned)g->hull,(unsigned)st_game_hull_max(g));
     gotoxy(0,8);printf("Enemy hull: %u",(unsigned)enc->opponent.ship.hull);
     gotoxy(0,9);printf("Battle round: %u",(unsigned)enc->rounds);
     if(enc->hostile && enc->phase==ST_ENC_ACTIVE){
-        gotoxy(0,6);printf("MAX %u",(unsigned)st_game_hull_max(g));
         gotoxy(0,2);putchar('H');gotoxy(10,2);putchar('S');
         st_cinematic_gauges(g->hull,st_game_hull_max(g),
             st_game_shield_total(g,0u),st_game_shield_total(g,1u),1u);
@@ -175,7 +192,8 @@ static uint8_t auto_line(uint8_t *dst,const char *label,uint16_t value){
 }
 static void prepare_auto_hud(const STGame *g){
     memset(auto_hud,0,sizeof(auto_hud));
-    auto_line(auto_hud,"Your hull: ",g->hull);
+    {uint8_t n=auto_line(auto_hud,"Your hull: ",g->hull);
+     auto_line(auto_hud+n,"/",st_game_hull_max(g));}
     auto_line(auto_hud+20u,"Enemy hull: ",g->encounter.session.opponent.ship.hull);
     auto_line(auto_hud+40u,"Battle round: ",g->encounter.session.rounds);
     {uint8_t *row=auto_hud+60u;
@@ -405,6 +423,8 @@ void st_draw_auto_controls(const STGame *g,uint8_t action) ST_GAME_BANKED {
     shield_line(g,last_loss);
     gotoxy(0,11);printf("Hostile contact");
     fill_bkg_rect(0,13,20,4,0u);
+    fill_bkg_rect_attributes(0u,13u,20u,4u,4u);
+    VBK_REG=VBK_TILES;
     gotoxy(0,15);printf("HOLD RIGHT: FAST");
     gotoxy(0,16);printf("RELEASE: SET SPEED");
     fill_bkg_rect(0,17,20,1,0u);

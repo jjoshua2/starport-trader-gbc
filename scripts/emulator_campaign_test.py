@@ -7,16 +7,32 @@ import sys
 from tempfile import TemporaryDirectory
 
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines
-from generate_encounter_tiles import SPECIALS, pack
+from generate_encounter_tiles import SPECIALS
 
 
 def verify_contact_art(emulator, name):
-    expected = pack(SPECIALS[name])
-    start = 0x8000 + 16 * 230  # Existing six raider tiles, VRAM bank 1.
+    # Independently project the original authored special silhouette to
+    # the new 32x24 enemy art; verify all twelve native tile payloads.
+    rows = SPECIALS[name]
+    expected = bytearray()
+    for ty in range(3):
+        for tx in range(4):
+            for yy in range(8):
+                lo = hi = 0
+                for xx in range(8):
+                    pix = ".123".index(rows[(ty*8+yy)*16//24][(tx*8+xx)*24//32])
+                    lo = (lo << 1) | (pix & 1)
+                    hi = (hi << 1) | (pix >> 1)
+                expected.extend((lo, hi))
+    start = 0x8000 + 16 * 207
     assert emulator.memory[0xFF40] & 2, "Encounter sprites hidden"
-    assert emulator.memory[0xFE1A] == 232, "Enemy sprite uses wrong tile range"
-    assert emulator.memory[0xFE1B] & 8, "Enemy sprite uses wrong VRAM bank"
     assert bytes(emulator.memory[1, start:start + len(expected)]) == expected, name
+    for row in range(3):
+        for col in range(4):
+            addr = 0xFE00 + 4*(15+row*4+col)
+            y, x, tile, attr = emulator.memory[addr:addr+4]
+            assert (x, y)==(128+8*col, 40+8*row), (name,row,col,x,y)
+            assert tile==207+row*4+3-col and attr & 0x28==0x28, (name,tile,attr)
 
 
 def fixture(build_rom, planner, directory, name):
@@ -546,8 +562,8 @@ def main(build_rom, planner):
             assert rows[1] == "Utopia", rows
             if "START:SAVE SEL:INFO" in rows:
                 break
-            assert rows[3] == "SPACE ENCOUNTER", rows
-            hostile = rows[4] == "PIRATE SHIP" or any(
+            assert rows[0] == "SPACE ENCOUNTER", rows
+            hostile = rows[3] == "PIRATE SHIP" or any(
                 line.startswith("> ATTACK") for line in rows[13:17]
             )
             press(emulator, "b" if hostile else "a", settle=150)

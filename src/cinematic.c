@@ -7,7 +7,9 @@
 #include <gb/cgb.h>
 #include "cinematic.h"
 #include "cinematic_tiles.h"
-#include "encounter_tiles.h"
+#include "battle_tiles.h"
+/* Same special-contact order as the editable encounter-art source. */
+enum { ART_MANTIS, ART_MONSTER, ART_DRAGONFLY, ART_SCARAB, ART_MARIE, ART_CAPTAIN, ART_BOTTLE };
 #include "encounter_rules.h"
 #include "encounter_session.h"
 #include "hangar.h"
@@ -26,6 +28,18 @@
 #define EXHAUST_SPRITE 12u
 #define BEAM_SPRITE 13u
 
+/* 5x3 and 4x3 sprite rectangles. At most nine hull sprites on an
+ * overlapping scanline. Shot and enemy impact use different eight-line
+ * bands; the player impact sits below the enemy. Title/arrival unchanged. */
+#define BATTLE_PLAYER_TILE 192u
+#define BATTLE_ENEMY_TILE 207u
+#define BATTLE_SPARK_TILE 219u
+#define BATTLE_ENEMY_FIRST 15u
+#define BATTLE_THRUST 27u
+#define BATTLE_BEAM 28u
+#define BATTLE_PLAYER_HIT 29u
+#define BATTLE_ENEMY_HIT 30u
+
 #define SPACE RGB(2,4,10)
 
 enum { CINE_NONE, CINE_TITLE, CINE_ARRIVAL, CINE_CONTACT };
@@ -36,6 +50,7 @@ static uint8_t frame;
 static uint8_t mural_rows;
 static uint8_t contact_action;
 static uint8_t reduced_motion;
+static uint8_t impact_flags;
 
 static const palette_color_t mural_palettes[6][4] = {
     {SPACE, RGB(5,10,20), RGB(13,20,28), RGB(26,28,31)},
@@ -79,7 +94,7 @@ static void prepare_objects(void) {
     set_sprite_data(OBJECT_TILE, sizeof(object_patterns) / 16u, object_patterns);
     VBK_REG = VBK_TILES;
     SPRITES_8x8;
-    for (sprite = 0; sprite < BEAM_SPRITE + 2u; ++sprite) hide_sprite(sprite);
+    for (sprite = 0; sprite <= BATTLE_ENEMY_HIT; ++sprite) hide_sprite(sprite);
 }
 
 static void ship_tiles(uint8_t first, uint8_t tile, uint8_t palette, uint8_t flip) {
@@ -109,31 +124,73 @@ static void draw_freighter(uint8_t x, uint8_t y) {
     move_sprite(EXHAUST_SPRITE, x + 1u, y + 20u);
 }
 
-static void draw_contact(void) {
-    uint8_t approach=frame<16u?(16u-frame)/2u:0u;
-    uint8_t retreat=(uint8_t)(contact_action==ST_ENC_ACTION_FLEE && frame<16u);
-    uint8_t drift=retreat && frame<8u?(8u-frame):0u;
-    /* Ships stay in the reserved right-hand art area; long left-side
-     * contact labels and the hull rows remain readable. */
-    move_ship(FIRST_SHIP,88u+drift,41u);
-    move_ship(SECOND_SHIP,128u+approach,41u);
+/* Native backdrop uses only blank areas between text. Tile bank 1
+ * patterns 9..11 do not overlap the existing gauges at 0..8. */
+static const uint8_t battle_stars[48]={
+    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+    0,0,0x20,0,0,0,0,0,0,0,0,0,0,0,0,0,
+    0,0,0,0,0x08,0,0x1c,0x08,0x08,0,0,0,0,0,0,0
+};
+static const palette_color_t battle_panels[3][4]={
+    {SPACE,RGB(7,13,20),RGB(14,22,26),RGB(28,31,29)},
+    {RGB(4,9,14),RGB(9,16,22),RGB(18,24,26),RGB(31,29,22)},
+    {RGB(4,14,17),RGB(10,20,23),RGB(19,27,27),RGB(31,31,26)}
+};
+static const uint8_t impact_tiles[32]={
+    0x18,0x00,0x24,0x18,0x42,0x24,0x81,0x42,0x81,0x42,0x42,0x24,0x24,0x18,0x18,0x00,
+    0x08,0x08,0x54,0x00,0x28,0x28,0x92,0x38,0x38,0x7c,0x54,0x10,0x82,0x00,0x10,0x10
+};
+static void battle_background(void){
+    uint8_t x,y;
+    set_bkg_palette(3u,3u,battle_panels[0]);
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_data(9u,3u,battle_stars);
+    VBK_REG=VBK_TILES;
+    for(y=4u;y<=5u;y++)for(x=0u;x<20u;x++)
+        set_bkg_tile_xy(x,y,((x*3u+y*7u)%13u)==0u?11u:((x+y)%5u)==0u?10u:9u);
+    fill_bkg_rect_attributes(0u,4u,20u,2u,0x0bu);
+    /* Rows 3 and 6 retain real blank font tiles beside their labels. */
+    VBK_REG=VBK_TILES;
+    mural_rows=18u; /* includes lower menu attributes */
+}
+static void battle_ship(uint8_t first,uint8_t tile,uint8_t cols,uint8_t palette,
+                        uint8_t x,uint8_t y,uint8_t flip){
+    uint8_t row,col,sprite;
+    for(row=0u;row<3u;row++)for(col=0u;col<cols;col++){
+        sprite=first+row*cols+col;
+        set_sprite_tile(sprite,tile+row*cols+(flip?cols-1u-col:col));
+        set_sprite_prop(sprite,S_BANK|palette|(flip?S_FLIPX:0u));
+        move_sprite(sprite,x+8u+col*8u,y+16u+row*8u);
+    }
+}
+void st_cinematic_impact(uint8_t flags) __banked {impact_flags=flags;}
+static void impact_sprite(uint8_t id,uint8_t flags,uint8_t x,uint8_t y){
+    if(!flags){hide_sprite(id);return;}
+    set_sprite_tile(id,BATTLE_SPARK_TILE+((flags&2u)!=0u));
+    set_sprite_prop(id,S_BANK|((flags&2u)?PAL_PLASMA:PAL_PATROL));
+    move_sprite(id,x+8u,y+16u);
+}
+static void draw_contact(void){
+    uint8_t retreat=contact_action==ST_ENC_ACTION_FLEE && frame<16u;
     if(retreat){
-        /* Turn away and burn engines, instead of showing an attack beam. */
-        set_sprite_tile(EXHAUST_SPRITE,EXHAUST_TILE+((frame>>2)&1u));
-        set_sprite_prop(EXHAUST_SPRITE,S_BANK|PAL_PLASMA|S_FLIPX);
-        move_sprite(EXHAUST_SPRITE,120u+drift,61u);
+        set_sprite_tile(BATTLE_THRUST,EXHAUST_TILE+((frame>>2)&1u));
+        set_sprite_prop(BATTLE_THRUST,S_BANK|PAL_PLASMA|S_FLIPX);
+        move_sprite(BATTLE_THRUST,56u,64u);
     }else{
-        hide_sprite(EXHAUST_SPRITE);
+        hide_sprite(BATTLE_THRUST);
         if(contact_action==ST_ENC_ACTION_FLEE && frame==16u)
-            ship_tiles(FIRST_SHIP,PLAYER_TILES,PAL_PLAYER,0u);
+            battle_ship(0u,BATTLE_PLAYER_TILE,5u,PAL_PLAYER,8u,32u,0u);
     }
     if(contact_action==ST_ENC_ACTION_ATTACK && frame<8u){
-        /* A moving pulse represents the attempted shot, not a predicted hit. */
-        move_sprite(BEAM_SPRITE,116u+frame,61u);
-        move_sprite(BEAM_SPRITE+1u,124u+frame,61u);
+        /* A shot is an attempted attack, not a claim of a hit. */
+        move_sprite(BATTLE_BEAM,64u+frame*12u,56u);
+    }else hide_sprite(BATTLE_BEAM);
+    if(contact_action && (frame<8u || reduced_motion)){
+        /* Only actual revealed shield/hull loss sets these flags. */
+        impact_sprite(BATTLE_PLAYER_HIT,impact_flags&3u,16u,48u);
+        impact_sprite(BATTLE_ENEMY_HIT,(impact_flags>>2)&3u,112u,32u);
     }else{
-        hide_sprite(BEAM_SPRITE);
-        hide_sprite(BEAM_SPRITE+1u);
+        hide_sprite(BATTLE_PLAYER_HIT);hide_sprite(BATTLE_ENEMY_HIT);
     }
 }
 
@@ -170,57 +227,47 @@ void st_cinematic_arrival(uint8_t world, uint8_t player_ship) __banked {
 }
 
 void st_cinematic_contact(uint8_t kind,uint8_t action,uint8_t player_ship,uint8_t enemy_ship) __banked {
-    uint8_t tile = HAULER_TILES, palette = PAL_HAULER, art = 255u;
+    uint8_t palette=PAL_HAULER,art=255u;
     frame=action && !reduced_motion?0u:16u;
     scene=CINE_CONTACT;
     contact_action=action;
-    switch (kind) {
-        case ST_ENC_MANTIS: art=ART_MANTIS; palette=PAL_ALIEN; break;
-        case ST_ENC_MONSTER: art=ART_MONSTER; palette=PAL_ALIEN; break;
-        case ST_ENC_DRAGONFLY: art=ART_DRAGONFLY; palette=PAL_RAIDER; break;
-        case ST_ENC_SCARAB: art=ART_SCARAB; palette=PAL_LEGEND; break;
-        case ST_ENC_MARIE: art=ART_MARIE; palette=PAL_DERELICT; break;
-        case ST_ENC_AHAB: art=ART_CAPTAIN; palette=PAL_PATROL; break;
-        case ST_ENC_CONRAD: art=ART_CAPTAIN; palette=PAL_LEGEND; break;
-        case ST_ENC_HUIE: art=ART_CAPTAIN; palette=PAL_RAIDER; break;
-        case ST_ENC_BOTTLE_OLD: case ST_ENC_BOTTLE_GOOD:
-            art=ART_BOTTLE; palette=PAL_ALIEN; break;
-        case ST_ENC_PIRATE: tile=RAIDER_TILES; palette=PAL_RAIDER; break;
-        case ST_ENC_POLICE: case ST_ENC_CUSTOMS:
-            tile=PATROL_TILES; palette=PAL_PATROL; break;
+    switch(kind){
+        case ST_ENC_MANTIS:art=ART_MANTIS;palette=PAL_ALIEN;break;
+        case ST_ENC_MONSTER:art=ART_MONSTER;palette=PAL_ALIEN;break;
+        case ST_ENC_DRAGONFLY:art=ART_DRAGONFLY;palette=PAL_RAIDER;break;
+        case ST_ENC_SCARAB:art=ART_SCARAB;palette=PAL_LEGEND;break;
+        case ST_ENC_MARIE:art=ART_MARIE;palette=PAL_DERELICT;break;
+        case ST_ENC_AHAB:art=ART_CAPTAIN;palette=PAL_PATROL;break;
+        case ST_ENC_CONRAD:art=ART_CAPTAIN;palette=PAL_LEGEND;break;
+        case ST_ENC_HUIE:art=ART_CAPTAIN;palette=PAL_RAIDER;break;
+        case ST_ENC_BOTTLE_OLD:case ST_ENC_BOTTLE_GOOD:art=ART_BOTTLE;palette=PAL_ALIEN;break;
+        case ST_ENC_PIRATE:palette=PAL_RAIDER;break;
+        case ST_ENC_POLICE:case ST_ENC_CUSTOMS:palette=PAL_PATROL;break;
     }
     prepare_objects();
-    /* Replace the existing six enemy tiles; no additional VRAM allocation. */
-    if(art!=255u){
-        tile=RAIDER_TILES;
-        VBK_REG=VBK_ATTRIBUTES;
-        set_sprite_data(tile,SHIP_TILES,encounter_art[art]);
-        VBK_REG=VBK_TILES;
-    }else st_upload_enemy_sprite(enemy_ship,tile);
-    st_upload_ship_sprite(player_ship, PLAYER_TILES, PAL_PLAYER);
-    ship_tiles(FIRST_SHIP,PLAYER_TILES,PAL_PLAYER,frame<16u && action==ST_ENC_ACTION_FLEE);
-    ship_tiles(SECOND_SHIP, tile, palette, 1);
-    set_sprite_tile(BEAM_SPRITE, BEAM_TILE);
-    set_sprite_tile(BEAM_SPRITE + 1u, BEAM_TILE + 1u);
-    set_sprite_prop(BEAM_SPRITE, S_BANK | PAL_PLASMA);
-    set_sprite_prop(BEAM_SPRITE + 1u, S_BANK | PAL_PLASMA);
+    battle_background();
+    VBK_REG=VBK_ATTRIBUTES;
+    set_sprite_data(BATTLE_PLAYER_TILE,15u,battle_player[player_ship<10u?player_ship:1u]);
+    set_sprite_data(BATTLE_ENEMY_TILE,12u,art<7u?battle_special[art]:battle_enemy[enemy_ship<10u?enemy_ship:1u]);
+    set_sprite_data(BATTLE_SPARK_TILE,2u,impact_tiles);
+    VBK_REG=VBK_TILES;
+    battle_ship(0u,BATTLE_PLAYER_TILE,5u,PAL_PLAYER,8u,32u,frame<16u && action==ST_ENC_ACTION_FLEE);
+    battle_ship(BATTLE_ENEMY_FIRST,BATTLE_ENEMY_TILE,4u,palette,120u,24u,1u);
+    set_sprite_tile(BATTLE_BEAM,BEAM_TILE);
+    set_sprite_prop(BATTLE_BEAM,S_BANK|PAL_PLASMA);
     draw_contact();
     SHOW_SPRITES;
 }
-
-/* A continuing contact already has all of its art and palettes.
- * Restart only the animation after the newly committed turn is visible. */
+/* The automatic reveal never reuploads hulls or redraws the backdrop. */
 void st_cinematic_round(uint8_t action) __banked {
     if(scene!=CINE_CONTACT)return;
-    /* Reset orientation only on transitions between attack and retreat. */
-    if(action!=contact_action)
-        ship_tiles(FIRST_SHIP,PLAYER_TILES,PAL_PLAYER,!reduced_motion && action==ST_ENC_ACTION_FLEE);
-    else if(action==ST_ENC_ACTION_FLEE && frame>=16u && !reduced_motion)
-        ship_tiles(FIRST_SHIP,PLAYER_TILES,PAL_PLAYER,1u);
+    if(action!=contact_action || action==ST_ENC_ACTION_FLEE)
+        battle_ship(0u,BATTLE_PLAYER_TILE,5u,PAL_PLAYER,8u,32u,!reduced_motion && action==ST_ENC_ACTION_FLEE);
     frame=reduced_motion?16u:0u;
     contact_action=action;
     draw_contact();
 }
+
 void st_cinematic_tick(void) __banked {
     uint8_t drift;
     if (reduced_motion || scene == CINE_NONE || (scene == CINE_CONTACT && frame >= 16u))
@@ -296,7 +343,7 @@ void st_cinematic_gauges(uint16_t hull,uint16_t maximum,uint16_t shield,uint16_t
         fill_bkg_rect_attributes(1u,2u,8u,1u,0x09u);
         fill_bkg_rect_attributes(11u,2u,8u,1u,0x0au);
         /* Clear bank/attribute selection when leaving the encounter. */
-        mural_rows=3u;
+        if(mural_rows<3u)mural_rows=3u;
     }
     gauge_bar(1u,hull,maximum);
     gauge_bar(11u,shield,capacity);
