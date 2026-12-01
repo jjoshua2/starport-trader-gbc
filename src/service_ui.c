@@ -72,16 +72,16 @@ static void dock_screen_begin(void){
     st_ui_color_row(0u,ST_UI_HEADING);
     st_ui_color_row(17u,ST_UI_HEADING);
 }
-static void dock_focus(uint8_t row,uint8_t selected){
-    fill_bkg_rect_attributes(0u,row,15u,1u,selected?6u:0u);
+static void dock_focus(uint8_t row,uint8_t selected,uint8_t width){
+    fill_bkg_rect_attributes(0u,row,width,1u,selected?6u:0u);
     VBK_REG=VBK_TILES;
 }
 void st_move_hub_cursor(uint8_t previous,uint8_t selected) ST_GAME_BANKED {
     if(previous==selected)return;
     gotoxy(0,st_hub_rows[previous]);putchar(' ');
     gotoxy(0,st_hub_rows[selected]);putchar('>');
-    dock_focus(st_hub_rows[previous],0u);
-    dock_focus(st_hub_rows[selected],1u);
+    dock_focus(st_hub_rows[previous],0u,12u);
+    dock_focus(st_hub_rows[selected],1u,12u);
 }
 void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BANKED {
     static const char *const names[]={"REFUEL","REPAIR HULL","FUEL + REPAIR"};
@@ -120,12 +120,12 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
     st_ui_color_row(16u,q.fuel||q.hull?ST_UI_GOOD:ST_UI_CAUTION);
     dock_status(g,7u);
     st_draw_dock_view(g,5u);
-    dock_focus(8u+choice,1u);
+    dock_focus(8u+choice,1u,15u);
 }
 
 /* Bank the hub renderer separately to leave room for new controller paths. */
 void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED {
-    static const char *const names[]={"MARKET","GALAXY MAP","SHIPYARD","SERVICE SHIP","BANK","CAREER"};
+    static const char *const names[]={"MARKET","GALAXY MAP","SHIPYARD","SERVICE","BANK","CAREER"};
     uint8_t i;
     dock_screen_begin();
     gotoxy(0,3);printf("Credits: ");amount(g->credits);
@@ -135,13 +135,13 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANK
     for(i=0u;i<sizeof(st_hub_rows);++i){
         gotoxy(0,st_hub_rows[i]);printf("%c %s",i==selected?'>':' ',names[i]);
     }
-    gotoxy(0,8);printf("L: MARKET  R: MAP");
+    gotoxy(0,8);printf("L:MKT R:MAP");
     gotoxy(0,16);printf("A: OPEN B:TITLE");
     gotoxy(0,17);printf("START:SAVE SEL:INFO");
     st_ui_color_row(3u,ST_UI_INFO);
     st_ui_color_row(8u,ST_UI_INFO);
     dock_status(g,2u);
-    st_draw_dock_view(g,9u);
-    dock_focus(st_hub_rows[selected],1u);
+    st_draw_dock_view(g,7u);
+    dock_focus(st_hub_rows[selected],1u,12u);
 }
 

@@ -1,0 +1,6 @@
+/* GPL-2.0-or-later. */
+#ifndef ST_HUB_LANDSCAPE_H
+#define ST_HUB_LANDSCAPE_H
+#include <stdint.h>
+void st_draw_hub_landscape(uint8_t tech,uint8_t politics) __banked;
+#endif

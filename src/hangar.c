@@ -9,6 +9,7 @@
 #include "ship_catalog.h"
 #include "hangar_tiles.h"
 #include "docked_landscape.h"
+#include "hub_landscape.h"
 
 #define PORTRAIT_X 12u
 #define PORTRAIT_Y 4u
@@ -69,7 +70,8 @@ void st_draw_dock_view(const STGame *game,uint8_t row) __banked {
     const STWorldMarket *market=&game->galaxy.systems[game->current].market;
     uint8_t ship_type=game->ship_type;
     if(ship_type>=HANGAR_HULLS)return;
-    st_draw_docked_landscape(market->tech,market->politics,row);
+    if(row==7u)st_draw_hub_landscape(market->tech,market->politics);
+    else st_draw_docked_landscape(market->tech,market->politics,row);
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(91u,HANGAR_FLIGHT_TILES,hangar_flight_patterns[ship_type]);
     VBK_REG=VBK_TILES;
