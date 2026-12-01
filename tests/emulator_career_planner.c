@@ -357,13 +357,19 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                !strcmp(type,"--continuous-expected") ||
                !strcmp(type,"--continuous-shield-stop") || !strcmp(type,"--continuous-heavy-stop") ||
                !strcmp(type,"--continuous-shield-only") ||
-               !strcmp(type,"--continuous-wreck") || !strcmp(type,"--continuous-wreck-auto")) {
+               !strcmp(type,"--continuous-wreck") || !strcmp(type,"--continuous-wreck-auto") ||
+               !strcmp(type,"--continuous-wreck-small") || !strcmp(type,"--continuous-wreck-medium") ||
+               !strcmp(type,"--continuous-style-beam") || !strcmp(type,"--continuous-style-military") ||
+               !strcmp(type,"--continuous-style-morgan") || !strcmp(type,"--continuous-style-wear")) {
         STGame trial;
         STEncounterSession *s=&game.encounter.session;
         uint8_t act=!strcmp(type,"--continuous-flee")?ST_ENC_ACTION_FLEE:ST_ENC_ACTION_ATTACK;
         uint8_t low=(uint8_t)(!strcmp(type,"--continuous-low-hull"));
         uint8_t shield_only=(uint8_t)(!strcmp(type,"--continuous-shield-only"));
-        uint8_t wreck=!strcmp(type,"--continuous-wreck-auto")?2u:!strcmp(type,"--continuous-wreck")?1u:0u;
+        uint8_t wreck=!strcmp(type,"--continuous-wreck-auto")?2u:!strncmp(type,"--continuous-wreck",18u)?1u:0u;
+        uint8_t style=!strcmp(type,"--continuous-style-beam")?1u:!strcmp(type,"--continuous-style-military")?2u:
+                      !strcmp(type,"--continuous-style-morgan")?3u:!strcmp(type,"--continuous-style-wear")?4u:0u;
+        uint8_t opponent=!strcmp(type,"--continuous-wreck-small")?1u:!strcmp(type,"--continuous-wreck-medium")?5u:8u;
         uint8_t safety=!strcmp(type,"--continuous-shield-stop")?ST_AUTO_PAUSE_SHIELD:
                        !strcmp(type,"--continuous-heavy-stop")?ST_AUTO_PAUSE_HEAVY:0u;
         unsigned seed;
@@ -372,10 +378,10 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         if(!strcmp(type,"--continuous-slow"))game.preferences|=ST_PREF_SPEED_SLOW;
         game.encounter.active=1u;game.encounter.kind=ST_ENC_PIRATE;
         s->hostile=1u;s->difficulty=game.difficulty;
-        s->opponent.kind=ST_ENC_PIRATE;s->opponent.ship.ship_type=8u;
-        s->opponent.ship.max_hull=st_shiptypes[8].hull_strength;
+        s->opponent.kind=ST_ENC_PIRATE;s->opponent.ship.ship_type=opponent;
+        s->opponent.ship.max_hull=st_shiptypes[opponent].hull_strength;
         s->opponent.ship.hull=s->opponent.ship.max_hull;
-        s->opponent.ship.ship_size=st_shiptypes[8].size;
+        s->opponent.ship.ship_size=st_shiptypes[opponent].size;
         s->opponent.ship.pilot=10u;s->opponent.ship.fighter=1u;s->opponent.ship.engineer=1u;
         memset(s->opponent.ship.weapon,-1,sizeof(s->opponent.ship.weapon));
         memset(s->opponent.ship.shield,-1,sizeof(s->opponent.ship.shield));
@@ -389,6 +395,17 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                 /* Legal one-shield Firefly: full for shield-only impact,
                  * nearly drained for the original safety-pause fixture. */
                 game.ship_type=2u;game.shield[0]=0;game.shield_strength[0]=shield_only?100u:4u;
+            }
+        }
+        if(style){
+            game.ship_type=2u;game.weapon[0]=style==4u?1u:style;
+            s->opponent.ship.fighter=7u;s->opponent.ship.weapon[0]=style==4u?2u:0u;
+            if(style==4u){
+                game.hull=51u;s->opponent.ship.hull=101u;
+                s->opponent.ship.shield[0]=-1;s->opponent.ship.shield_strength[0]=0u;
+            }else{
+                game.shield[0]=style==3u?0u:style;
+                game.shield_strength[0]=style==3u?25u:st_shields[style].power;
             }
         }
         s->player.ship_type=game.ship_type;
@@ -416,6 +433,16 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                 if(st_game_encounter_action(&trial,act)==ST_ENC_OUTCOME_WON &&
                    trial.encounter.active && trial.encounter.session.phase==ST_ENC_WON &&
                    st_game_encounter_wreck_good(&trial)<ST_GOODS)break;
+                continue;
+            }
+            if(style){
+                uint16_t charge=st_game_shield_total(&game,0u);
+                if(st_game_encounter_action(&trial,act)!=ST_ENC_OUTCOME_STILL_FIGHTING)continue;
+                if(style==4u){
+                    if(trial.hull>25u && trial.hull<=50u && trial.encounter.session.opponent.ship.hull>50u &&
+                       trial.encounter.session.opponent.ship.hull<=100u)break;
+                }else if(trial.hull==game.hull && st_game_shield_total(&trial,0u)>0u &&
+                    st_game_shield_total(&trial,0u)<charge && trial.encounter.session.opponent.ship.shield_strength[0]<350u)break;
                 continue;
             }
             if(shield_only){

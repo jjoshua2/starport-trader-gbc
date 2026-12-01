@@ -332,12 +332,62 @@ def check_shield_only(rom,planner,reduced):
             print(f"PASS: mutual shield-only impact; {'static reduced motion' if reduced else 'normal motion'}",flush=True)
         finally:p.stop(save=False)
 
+def check_equipment_style(rom,planner,mode,shot_tile,ring_tile):
+    with TemporaryDirectory(prefix="starport-equipment-fx-") as tmp:
+        local=Path(tmp)/"style.gbc";shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()),"--continuous-style-"+mode]))
+        p=boot(local)
+        try:
+            press(p,"a",1200)
+            before=raw(p)
+            sprite=lambda n:tuple(p.memory[0xfe00+4*n:0xfe00+4*n+4])
+            assert not sprite(28)[0] and not sprite(29)[0] and not sprite(30)[0]
+            p.button_press("a");p.tick(2,render=False);p.button_release("a")
+            wait_for(p,lambda: screen_lines(p)[9]=="Battle round: 1" and
+                sprite(28)[0] and sprite(28)[2]==shot_tile and not sprite(28)[3]&0x20)
+            assert sprite(29)[2]==ring_tile and sprite(29)[0] and sprite(30)[2]==219
+            p.tick(1,render=True)
+            p.screen.image.save("build/smoke/combat-style-"+mode+".png")
+            wait_for(p,lambda: sprite(28)[0] and sprite(28)[3]&0x20,12)
+            assert sprite(28)[2]==221,"Observed opponent pulse volley must differ from our weapon"
+            p.tick(20,render=True)
+            assert not sprite(28)[0] and raw(p)==before
+            print(f"PASS: actual {mode} volley and shield style, observed enemy pulse",flush=True)
+        finally:p.stop(save=False)
+
+def check_wear(rom,planner):
+    with TemporaryDirectory(prefix="starport-wear-") as tmp:
+        local=Path(tmp)/"wear.gbc";shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()),"--continuous-style-wear"]))
+        p=boot(local)
+        try:
+            press(p,"a",1200);p.tick(1,render=True)
+            initial=raw(p)
+            assert "Your hull: 51/100" in screen_lines(p) and "Enemy hull: 101" in screen_lines(p)
+            boxes=((8,32,48,56),(120,24,152,48))
+            pixels=lambda:[p.screen.image.convert("RGB").crop(b).tobytes() for b in boxes]
+            healthy=pixels()
+            p.screen.image.save("build/smoke/combat-wear-before.png")
+            press(p,"a",180)
+            rows=screen_lines(p)
+            assert "Battle round: 1" in rows and 25<int(rows[7].split()[2].split("/")[0])<=50 and 50<int(rows[8].split()[2])<=100,rows
+            damaged=pixels()
+            assert all(a!=b for a,b in zip(healthy,damaged)), "Both real hull bands should visibly change"
+            p.screen.image.save("build/smoke/combat-wear-after.png")
+            press(p,"start",120);p.stop();p=boot(local);press(p,"a",1200);p.tick(1,render=True)
+            assert pixels()==damaged,"Reload must reconstruct wear from actual hull values"
+            assert raw(p)!=initial
+            print("PASS: both hulls visibly darken on crossing 50%; cold resume reconstructs condition",flush=True)
+        finally:p.stop(save=False)
+
 def check_wreck(rom,planner,mode):
     # A real production-rule kill, never a UI-injected terminal outcome.
     with TemporaryDirectory(prefix="starport-wreck-fx-") as tmp:
         local=Path(tmp)/"wreck.gbc";shutil.copyfile(rom,local)
         local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
-            [str(planner.resolve()),"--continuous-wreck"+("-auto" if mode=="auto" else "")]))
+            [str(planner.resolve()),"--continuous-wreck"+("-"+mode if mode in ("auto","small","medium") else "")]))
         p=boot(local)
         try:
             if mode=="reduced":
@@ -388,6 +438,7 @@ def check_wreck(rom,planner,mode):
             assert "SPACE ENCOUNTER" not in screen_lines(p) and raw(p)!=committed
             assert [raw(p,i) for i in range(1,4)]==foreign
             print(f"PASS: {mode} real wreck burst/debris, unchanged checkpoint policy and cold resume/salvage",flush=True)
+            return final
         finally:p.stop(save=False)
 
 def check_skip_wreck(rom,planner):
@@ -426,8 +477,11 @@ if __name__=="__main__":
     check_safety_while_boosting(rom,planner,"heavy","PAUSED: HEAVY HIT")
     check_shield_only(rom,planner,False)
     check_shield_only(rom,planner,True)
-    for mode in ("manual","auto","reduced"):
-        check_wreck(rom,planner,mode)
+    for mode,shot_tile,ring_tile in (("beam",250,252),("military",222,253),("morgan",223,254)):
+        check_equipment_style(rom,planner,mode,shot_tile,ring_tile)
+    check_wear(rom,planner)
+    debris=[check_wreck(rom,planner,mode) for mode in ("manual","auto","reduced","small","medium")]
+    assert debris[0]==debris[1]==debris[2] and len({debris[0],debris[3],debris[4]})==3
     check_skip_wreck(rom,planner)
     for when in (2,16,28):
         check_cancel(rom,planner,when)

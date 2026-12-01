@@ -10,7 +10,7 @@
 #define BATTLE_ENEMY_TILE 207u
 #define BATTLE_SPARK_TILE 219u
 #define BATTLE_WRECK_TILE 231u
-void st_battle_load_scene(uint8_t wreck,uint8_t animate) __banked;
+void st_battle_load_scene(uint8_t wreck,uint8_t animate,uint8_t enemy_ship) __banked;
 void st_battle_base_palettes(void) __banked;
 /* Full scene: faction ink 0..7; continuing revealed round: 255. */
 void st_battle_style(const STGame *g,uint8_t ink) __banked;

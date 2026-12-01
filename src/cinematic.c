@@ -202,7 +202,7 @@ void st_cinematic_contact(const STGame *g,uint8_t action,uint8_t wreck) __banked
         case ST_ENC_POLICE:case ST_ENC_CUSTOMS:palette=PAL_PATROL;break;
     }
     prepare_objects();
-    st_battle_load_scene(wreck,frame==0u);
+    st_battle_load_scene(wreck,frame==0u,enemy_ship);
     mural_rows=18u;
     VBK_REG=VBK_ATTRIBUTES;
     set_sprite_data(BATTLE_PLAYER_TILE,15u,battle_player[player_ship<10u?player_ship:1u]);
