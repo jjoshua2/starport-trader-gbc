@@ -29,8 +29,8 @@ enum { ART_MANTIS, ART_MONSTER, ART_DRAGONFLY, ART_SCARAB, ART_MARIE, ART_CAPTAI
 #define BEAM_SPRITE 13u
 
 /* 5x3 and 4x3 sprite rectangles. At most nine hull sprites on an
- * overlapping scanline, leaving one for the shot. Impact sprites sit
- * on nonoverlapping outer edges. Title/arrival retain their old art. */
+ * overlapping scanline. Shot and enemy impact use different eight-line
+ * bands; the player impact sits below the enemy. Title/arrival unchanged. */
 #define BATTLE_PLAYER_TILE 192u
 #define BATTLE_ENEMY_TILE 207u
 #define BATTLE_SPARK_TILE 219u
@@ -183,12 +183,12 @@ static void draw_contact(void){
     }
     if(contact_action==ST_ENC_ACTION_ATTACK && frame<8u){
         /* A shot is an attempted attack, not a claim of a hit. */
-        move_sprite(BATTLE_BEAM,60u+frame*8u,56u);
+        move_sprite(BATTLE_BEAM,64u+frame*12u,56u);
     }else hide_sprite(BATTLE_BEAM);
     if(contact_action && (frame<8u || reduced_motion)){
         /* Only actual revealed shield/hull loss sets these flags. */
-        impact_sprite(BATTLE_PLAYER_HIT,impact_flags&3u,0u,48u);
-        impact_sprite(BATTLE_ENEMY_HIT,(impact_flags>>2)&3u,152u,24u);
+        impact_sprite(BATTLE_PLAYER_HIT,impact_flags&3u,16u,48u);
+        impact_sprite(BATTLE_ENEMY_HIT,(impact_flags>>2)&3u,112u,32u);
     }else{
         hide_sprite(BATTLE_PLAYER_HIT);hide_sprite(BATTLE_ENEMY_HIT);
     }
