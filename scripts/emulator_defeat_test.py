@@ -40,7 +40,7 @@ def screen_lines(emulator):
             offset=0x9800+32*y+15
             art=bytes(emulator.memory[0,offset:offset+5])
             attr=bytes(emulator.memory[1,offset:offset+5])
-            if attr==b"\x0f"*5 and all(80<=v<=96 for v in art):
+            if attr==b"\x0f"*5 and all(91<=v<=96 or 100<=v<=123 for v in art):
                 rows[y]="".join(chr(v+0x20) for v in emulator.memory[0,offset-15:offset]).strip()
     return rows
 
