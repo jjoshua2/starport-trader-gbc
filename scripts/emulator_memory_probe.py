@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Verify the separate 512 KiB diagnostic, never a production ROM."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import shutil
+import sys
+from pyboy import PyBoy
+
+rom=Path(sys.argv[1])
+data=rom.read_bytes()
+assert len(data)==32*16384
+assert data[0x143] in (0x80,0xc0) and data[0x147:0x14a]==bytes((0x1b,4,3))
+assert any(data[16*16384:17*16384]) and any(data[31*16384:32*16384])
+with TemporaryDirectory(prefix="starport-memory-probe-") as tmp:
+    local=Path(tmp)/"probe.gbc"
+    shutil.copyfile(rom,local)
+    ram=local.with_suffix(".gbc.ram")
+    # A disposable distinctive image detects unintended cartridge writes.
+    initial=bytes((i*37+(i>>8))&255 for i in range(32768))
+    ram.write_bytes(initial)
+    p=PyBoy(str(local),window="null",sound_emulated=False,fast_mode=True)
+    p.set_emulation_speed(0)
+    try:
+        p.tick(600,render=False)
+        rows=["".join(chr(v+32) for v in p.memory[0x9800+y*32:0x9800+y*32+20]).strip()
+              for y in range(18)]
+        assert "WRAM 2-7: PASS" in rows,rows
+        assert "ROM 16,31: PASS" in rows,rows
+        assert "NO SRAM WRITES" in rows,rows
+        assert (p.memory[0xff70]&7)<=1
+        assert bytes(p.memory[0xd200:0xd210])==bytes(range(0xa0,0xb0))
+        assert not p.memory[0xff4d]&0x80
+        # Compare every cartridge SRAM byte, including all four banks.
+        for bank in range(4):
+            assert bytes(p.memory[bank,0xa000:0xc000])==initial[bank*8192:(bank+1)*8192]
+    finally:
+        p.stop()
+    assert ram.read_bytes()==initial
+print("PASS: all six spare WRAM banks, restored live stack bank, MBC5 upper ROM banks 16/31, four untouched SRAM banks")
