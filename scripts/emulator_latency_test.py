@@ -18,7 +18,11 @@ def wait_hub(p,button,max_frames,expect_turbo=False):
         turbo_frames+=bool(p.memory[0xFF4D]&0x80)
         rows=screen_lines(p)
         if "Credits: 1000" in rows and any("MARKET" in row for row in rows) and rows[17] == "START:SAVE SEL:INFO":
-            assert not p.memory[0xFF4D]&0x80, "Hub must run at normal speed"
+            # The complete frame may be visible just before the final
+            # VBlank-synchronized speed transition. Measure until both
+            # rendering and restoration of normal speed are complete.
+            if p.memory[0xFF4D]&0x80:
+                continue
             assert bool(turbo_frames)==expect_turbo, (button,turbo_frames)
             return frame,turbo_frames
     raise AssertionError(f"Hub did not appear in {max_frames} frames: {rows}")
