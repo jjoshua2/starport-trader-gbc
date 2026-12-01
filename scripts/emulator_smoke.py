@@ -351,26 +351,40 @@ assert p.memory[0xFF40] & 0x02, "No encounter after traveling seven reachable ro
 
 # SELECT initiates a combat round even against a non-hostile trader/patrol.
 # This exercises real ROM-bank 2/3/4 calls rather than only the host tests.
-press(p,"select")
-# A banked console redraw can take more than four frames. Wait for the
-# confirmation menu, then acknowledge it. Observe each animation frame so
-# the eight-frame beam cannot be missed while the SRAM write settles.
+# Observe every frame from SELECT. A neutral trader may need a second
+# explicit A; never mistake its stationary hull in the old pixel crop
+# for a projectile and leave the attack confirmation unresolved.
+before_round = next((int(row.split(": ")[1]) for row in screen_lines(p)
+                     if row.startswith("Battle round: ")), 0)
+p.button_press("select")
 confirmed=False
-for _ in range(1600):
+for frame in range(1,1601):
     p.tick(1)
+    if frame==2:p.button_release("select")
     rows=screen_lines(p)
     if not confirmed and "A ATTACK? B CANCEL" in rows:
         confirmed=True
+        p.button_release("select")
         p.tick(30)  # allow the remaining menu rows and input loop to finish
         press(p,"a",settle=0)
-    strike=p.screen.image.convert("RGB")
-    if len(set(strike.crop((112,45,128,53)).get_flattened_data()))>1:
-        strike.save(out/"11a-laser-strike.png")
+        continue
+    # The compact manual renderer owns OBJ 28 for actual projectile
+    # animation; its legal laser tiles and Y position are independent
+    # of the stationary enemy hull. Require the sprite layer to be live.
+    y,x,tile,attr=p.memory[0xfe00+28*4:0xfe00+29*4]
+    if (p.memory[0xff40]&0x02 and y==56 and x in (64,96,112)
+            and tile in (221,250,222,223) and attr&8):
+        img(p,"11a-laser-strike.png")
         break
 else:
+    p.button_release("select")
     raise AssertionError(f"The Game Boy did not render the combat beam: {screen_lines(p)}")
 p.tick(520)
 combat=img(p,"11-first-combat-round.png")
+rows=screen_lines(p)
+assert "A ATTACK? B CANCEL" not in rows,rows
+assert any(row.startswith("Battle round: ") and int(row.split(": ")[1])>before_round
+           for row in rows),("No committed combat round",rows)
 assert changed(arrival,combat), "SELECT did not perform an encounter combat action"
 print("PASS: Game Boy input executes a live ship-combat round and shows its beam",flush=True)
 
