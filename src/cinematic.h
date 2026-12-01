@@ -5,6 +5,12 @@
 
 #define ST_CINEMATIC_DURATION 48u
 
+/* Shared battle sprite VRAM bank-1 ranges, owned by cinematic scene. */
+#define BATTLE_ENEMY_TILE 207u
+#define BATTLE_SPARK_TILE 219u
+#define BATTLE_WRECK_TILE 231u
+void st_battle_load_scene(uint8_t wreck,uint8_t animate) __banked;
+
 void st_cinematic_clear(void) __banked;
 void st_cinematic_title(void) __banked;
 void st_cinematic_arrival(uint8_t world, uint8_t player_ship) __banked;
