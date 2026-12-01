@@ -25,6 +25,7 @@ def preview(rom,planner,wide,out):
                 press(p,"a",settle=1200)
                 before=cartridge(p)
                 open_event(p,"AMBASSADOR JAREK")
+                if wide: assert screen_lines(p)[0]=="Montor",screen_lines(p)
                 for detail in ("Escort him safely","to Devidia.","Needs one free berth"):
                     assert detail in screen_lines(p),screen_lines(p)
                 if case=="jarek":
@@ -42,7 +43,7 @@ def preview(rom,planner,wide,out):
                 else:
                     press(p,"a",settle=1200)
                     rows=screen_lines(p)
-                    warning=14 if wide else 13
+                    warning=16 if wide else 13
                     assert rows[warning]=="No free berth",rows
                     assert "Needs one free berth" in rows
                     assert bytes(p.memory[1,0x9800+32*warning:0x9800+32*warning+20])==bytes([5])*20

@@ -56,15 +56,23 @@ static void event_title(uint8_t row,const char *src){
 void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     uint8_t event=st_campaign_event(g);
 #ifdef ST_WIDE_MOON_OFFER
-#ifdef ST_WIDE_JAREK_OFFER
-#define WARNING_ROW ((event==ST_EVENT_MOON_SALE || event==ST_EVENT_JAREK_PICKUP)?14u:13u)
-#else
 #define WARNING_ROW (event==ST_EVENT_MOON_SALE?14u:13u)
-#endif
 #else
 #define WARNING_ROW 13u
 #endif
     st_draw_event_art(event,feedback);
+#ifdef ST_WIDE_JAREK_OFFER
+    if(event==ST_EVENT_JAREK_PICKUP && feedback!=ST_TRADE_OK){
+        /* Static map already contains the exact quest text and controls. */
+        line(0,st_system_names[g->current]);
+        if(feedback==ST_TRADE_NO_SLOT){
+            line(16,"No free berth");st_ui_color_row(16u,ST_UI_DANGER);
+        }else if(feedback!=255u && feedback!=ST_TRADE_NONE){
+            line(16,"Unavailable");st_ui_color_row(16u,ST_UI_DANGER);
+        }
+        return;
+    }
+#endif
     line(0,"SPECIAL EVENT");
     if(feedback==ST_TRADE_OK){
         line(6,"Event completed");
@@ -121,14 +129,8 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             EVENT_TITLE("PROFESSOR BERGER");line(7,"Deliver the artifact.");
             line(10,"Reward: 20000 cr");break;
         case ST_EVENT_JAREK_PICKUP:
-#ifdef ST_WIDE_JAREK_OFFER
-            EVENT_TITLE_AT(10u,"AMBASSADOR JAREK");line(11,"Escort him safely");line(12,"to Devidia.");
-            line(13,"Needs one free berth");
-#else
             EVENT_TITLE("AMBASSADOR JAREK");line(7,"Escort him safely");line(8,"to Devidia.");
-            line(10,"Needs one free berth");
-#endif
-            break;
+            line(10,"Needs one free berth");break;
         case ST_EVENT_JAREK_DELIVERY:
             EVENT_TITLE("JAREK ARRIVES");line(7,"Return Jarek home.");
             line(10,"Trader skill +1");break;

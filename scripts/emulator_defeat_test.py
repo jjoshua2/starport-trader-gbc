@@ -107,17 +107,18 @@ def jarek_offer_data(name):
     return bytes(map(int,re.findall(r"\d+",match.group(1))))
 
 def wide_jarek_matches(p):
-    return bytes(v for y in range(2,10) for v in p.memory[1,0x9800+32*y:0x9800+32*y+20])==jarek_offer_data("jarek_offer_attrs")
+    return bytes(p.memory[1,0x9800:0x9800+384])==jarek_offer_data("jarek_offer_attrs")[:384]
 
 def check_wide_jarek(p):
     assert wide_jarek_matches(p)
     tiles=jarek_offer_data("jarek_offer_tiles")
     assert story_tile_bytes(p,1,0,len(tiles)//16)==tiles
-    assert bytes(v for y in range(2,10) for v in p.memory[0,0x9800+32*y:0x9800+32*y+20])==jarek_offer_data("jarek_offer_map")
+    assert bytes(p.memory[0,0x9800+12:0x9800+16*32])==jarek_offer_data("jarek_offer_map")[12:16*32]
+    assert bytes(p.memory[0,0x9800+17*32:0x9800+18*32])==jarek_offer_data("jarek_offer_map")[17*32:]
     image=p.screen.image.convert("RGB")
     assert len(image.crop((96,24,136,64)).getcolors())==4
     assert len(image.crop((0,16,80,64)).getcolors())==4
-    return image.crop((0,16,160,80)).tobytes()
+    return image.crop((0,0,160,96)).tobytes()
 
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
@@ -153,13 +154,19 @@ def screen_lines(emulator):
             chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
             for v,a in zip(emulator.memory[0,offset:offset+20],
                            emulator.memory[1,offset:offset+20])).strip()
-    if rows[0]=="SPECIAL EVENT" and (wide_moon_matches(emulator) or
-            (os.environ.get("STORY_JAREK_REVIEW")=="1" and wide_jarek_matches(emulator))):
+    if rows[0]=="SPECIAL EVENT" and wide_moon_matches(emulator):
         for y in range(2,10):
             rows[y]=""
         offset=0x9800+32*10
         rows[10]="".join(
             chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
+            for v,a in zip(emulator.memory[0,offset:offset+20],
+                           emulator.memory[1,offset:offset+20])).strip()
+    if os.environ.get("STORY_JAREK_REVIEW")=="1" and wide_jarek_matches(emulator):
+        rows[0]="".join(chr(v+32) for v in emulator.memory[0,0x9800:0x9800+12]).strip()
+        for y in range(1,12):rows[y]=""
+        offset=0x9800+32*12
+        rows[12]="".join(chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
             for v,a in zip(emulator.memory[0,offset:offset+20],
                            emulator.memory[1,offset:offset+20])).strip()
     return rows

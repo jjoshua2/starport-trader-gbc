@@ -57,7 +57,7 @@ $(error Wide moon offer review requires ROM_BANKS >= 64)
 endif
 $(ROM): src/moon_offer_data.c src/moon_offer_art.c src/moon_offer_tiles.h
 ifneq (,$(findstring -DST_WIDE_JAREK_OFFER,$(GBC_CPPFLAGS)))
-$(ROM): src/jarek_offer_tiles.h
+$(ROM): src/jarek_offer_data.c src/jarek_offer_art.c src/jarek_offer_tiles.h
 endif
 endif
 $(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h src/news_text.h src/news_personal.c

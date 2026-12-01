@@ -51,6 +51,12 @@ void st_draw_event_art(uint8_t event,uint8_t feedback) __banked{
     uint8_t kind=feedback==ST_TRADE_OK?6u:event_kind(event);
     st_ui_colors_begin(1u);
     set_bkg_palette(0u,1u,base);
+#ifdef ST_WIDE_JAREK_OFFER
+    if(event==ST_EVENT_JAREK_PICKUP && feedback!=ST_TRADE_OK){
+        st_draw_jarek_offer_art();
+        return;
+    }
+#endif
     set_bkg_palette(6u,1u,ink[kind]);
     /* Replace the generic title with a full-width event heading, retaining
      * the current system on row 1. Scene occupies only the four blank/new
@@ -62,12 +68,6 @@ void st_draw_event_art(uint8_t event,uint8_t feedback) __banked{
         st_draw_moon_offer_art();
         return;
     }
-#ifdef ST_WIDE_JAREK_OFFER
-    if(event==ST_EVENT_JAREK_PICKUP && feedback!=ST_TRADE_OK){
-        st_draw_jarek_offer_art();
-        return;
-    }
-#endif
 #endif
     /* Expanded ROM bank 16 permits contiguous raw tiles. Deduplicate
      * within each scene at build time, then upload only that scene once.

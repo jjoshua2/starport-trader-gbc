@@ -1,63 +1,52 @@
 // Original native Starport Trader artwork. GPL-2.0-or-later.
 import {writeFileSync} from 'node:fs';
 function jarekArt(){
- const W=160,H=64,a=new Uint8Array(W*H);
- const p=(x,y,c)=>{if(x>=0&&x<W&&y>=0&&y<H)a[y*W+x]=c;};
+ const W=160,H=96,a=new Uint8Array(W*H);
+ const p=(x,y,c)=>{if(x>=0&&y>=0&&x<W&&y<H)a[y*W+x]=c;};
  const rect=(x,y,w,h,c)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)p(i,j,c);};
  const line=(x,y,X,Y,c)=>{let dx=Math.abs(X-x),sx=x<X?1:-1,dy=-Math.abs(Y-y),sy=y<Y?1:-1,e=dx+dy;for(;;){p(x,y,c);if(x===X&&y===Y)break;let z=2*e;if(z>=dy){e+=dy;x+=sx;}if(z<=dx){e+=dx;y+=sy;}}};
  const poly=(q,c)=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++){let inside=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const [xi,yi]=q[i],[xj,yj]=q[j];if((yi>y)!=(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside;}if(inside)p(x,y,c);}};
- // Cool orbital terminal. Strong window silhouette, canopy and platform.
- rect(0,0,160,64,1);
- poly([[0,0],[160,0],[160,8],[146,12],[11,12],[0,18]],2);
- line(0,8,160,8,3);
- poly([[4,15],[19,10],[76,10],[85,18],[85,43],[72,49],[4,49]],0);
- poly([[8,17],[21,13],[73,13],[81,20],[81,42],[70,46],[8,46]],0);
- line(8,17,21,13,3);line(21,13,73,13,3);line(73,13,81,20,2);
- line(8,46,70,46,2);line(70,46,81,42,2);line(44,14,44,45,1);
- for(const [x,y,c] of [[13,20,2],[24,18,3],[32,29,1],[49,19,2],[69,27,3],[73,16,1],[17,36,1],[53,25,1]])p(x,y,c);
- // Distant orbital city, only visible through left window.
- poly([[9,39],[18,35],[29,35],[38,38],[50,33],[60,33],[76,38],[76,45],[9,45]],1);
- poly([[17,36],[22,31],[25,31],[26,36],[29,36],[30,40],[17,40]],2);
- rect(21,33,3,2,3);rect(32,38,6,1,3);
- poly([[53,34],[58,29],[63,29],[65,35],[68,36],[68,40],[53,40]],2);
- rect(58,31,3,1,3);line(49,42,76,42,2);
- // Midground structural ribs and floor perspective, not a gameplay map.
- rect(0,50,160,14,1);line(0,50,159,50,3);
- poly([[0,64],[38,51],[53,51],[34,64]],2);
- poly([[61,64],[72,51],[82,51],[91,64]],2);
- for(let x=0;x<82;x+=16)rect(x,48,7,2,2);
- rect(88,10,3,39,2);rect(149,10,3,39,2);
- // Ambassador: formal coat and an original 32×32 portrait, not a copy
- // of Palm character art. Face occupies warm-palette tile region.
- poly([[77,64],[83,48],[96,42],[107,41],[121,41],[136,46],[148,64]],0);
- poly([[81,64],[87,50],[100,45],[108,45],[122,45],[134,50],[142,64]],2);
- poly([[99,45],[110,54],[121,45],[127,64],[92,64]],1);
- poly([[107,48],[111,54],[116,48],[115,57],[111,63],[108,57]],3);
- line(86,52,98,47,3);line(124,47,136,52,3);
- rect(88,56,9,2,3);rect(88,60,4,1,1);rect(129,54,3,3,3);
- // Head, ears, hair, light and shadow planes.
- poly([[96,23],[98,15],[105,10],[117,10],[125,15],[129,23],[129,33],[124,39],[118,43],[107,43],[101,38],[96,32]],0);
- poly([[99,22],[101,17],[107,13],[116,13],[123,17],[126,23],[125,33],[121,38],[116,41],[108,41],[103,36],[100,31]],2);
- poly([[100,25],[105,18],[112,16],[117,18],[119,24],[117,32],[113,38],[108,38],[103,33]],3);
- poly([[118,17],[123,20],[125,26],[124,33],[120,37],[116,39],[118,32]],1);
- poly([[97,25],[97,17],[102,12],[108,9],[117,9],[124,13],[127,18],[127,23],[121,18],[117,16],[112,18],[106,17],[102,21]],1);
- line(103,13,111,11,3);line(112,11,119,12,2);
- // Profile features; no visible hidden information.
- rect(104,25,5,1,1);rect(116,25,5,1,1);p(107,26,0);p(118,26,0);
- line(113,27,112,31,1);p(114,32,1);line(109,35,117,35,1);p(111,36,2);
- poly([[106,39],[119,39],[121,44],[111,48],[104,44]],2);line(108,42,116,42,1);
- // Small ceiling indicator and foreground terminal.
- rect(8,1,18,3,0);rect(10,2,4,1,3);rect(16,2,4,1,3);
- poly([[5,64],[10,54],[31,54],[36,64]],0);
- poly([[9,61],[12,55],[28,55],[31,61]],2);rect(13,56,13,3,1);line(15,57,22,57,3);
+ // Observation lounge: deep navy, luminous structural ribs, wide orbital window.
+ rect(0,8,160,6,1);line(0,14,159,14,2);rect(100,2,60,2,1);for(let x=104;x<156;x+=8)rect(x,2,3,1,3);
+ poly([[0,19],[10,15],[77,15],[87,23],[87,66],[76,74],[0,74]],1);
+ poly([[3,23],[12,19],[75,19],[82,25],[82,64],[74,69],[3,69]],0);
+ line(3,23,12,19,2);line(12,19,75,19,3);line(75,19,82,25,2);line(3,69,74,69,2);line(74,69,82,64,2);
+ for(const [x,y,c] of [[9,28,2],[17,23,3],[28,37,1],[39,24,2],[55,28,1],[72,23,3],[75,44,2],[14,47,1],[62,36,3]])p(x,y,c);
+ for(let y=22;y<65;y++)for(let x=5;x<64;x++){const dx=x-34,dy=y-43;if(dx*dx+dy*dy>21*21)continue;let c=1;if(dx<5){let v=(y+Math.floor(dx*dx/90))%11;c=v<4?3:2;if(v===4&&((x+y)&1))c=3;}if(dx*dx+dy*dy>19*19&&dx<0)c=3;p(x,y,c);}
+ poly([[4,63],[15,59],[25,59],[30,62],[44,62],[54,54],[62,54],[69,59],[81,60],[81,69],[4,69]],1);
+ poly([[47,61],[54,55],[59,55],[63,62],[70,62],[70,66],[47,66]],2);rect(55,57,4,2,3);rect(14,64,13,1,2);
+ rect(88,16,3,56,1);rect(152,16,3,56,1);line(91,16,151,16,1);rect(156,15,4,58,2);rect(157,20,2,10,3);
+ rect(0,74,160,22,1);line(0,74,159,74,2);
+ poly([[0,96],[32,76],[44,76],[20,96]],2);poly([[45,96],[57,76],[66,76],[73,96]],2);
+ poly([[5,95],[9,83],[34,81],[42,95]],0);poly([[9,91],[12,84],[33,83],[36,91]],2);rect(14,85,16,4,1);line(16,86,27,86,3);
+ // Larger, original ambassador bust; portrait and room share dark tones.
+ poly([[70,96],[76,78],[92,68],[104,65],[130,65],[145,72],[159,86],[159,96]],0);
+ poly([[75,96],[81,80],[94,73],[108,70],[128,70],[143,76],[155,88],[155,96]],2);
+ poly([[95,73],[112,83],[129,73],[137,96],[88,96]],1);
+ poly([[104,71],[113,82],[124,71],[119,84],[115,94],[111,84]],3);line(80,82,95,74,3);line(130,74,146,83,3);rect(85,86,10,2,3);rect(136,85,4,4,3);p(137,86,0);p(138,87,0);
+ poly([[96,35],[98,24],[105,19],[115,17],[126,19],[135,26],[139,36],[139,48],[134,58],[126,65],[114,68],[105,64],[99,57],[96,48]],0);
+ poly([[99,35],[102,27],[108,23],[117,21],[125,23],[132,29],[135,37],[135,48],[131,56],[124,63],[115,65],[107,61],[102,55],[100,47]],2);
+ poly([[100,37],[104,29],[111,25],[117,26],[122,30],[121,38],[117,43],[118,49],[115,56],[109,59],[104,54],[102,46]],3);
+ poly([[126,29],[132,33],[134,39],[133,48],[130,54],[125,60],[119,62],[123,56],[125,48]],1);
+ poly([[96,38],[96,29],[100,23],[108,18],[117,16],[127,18],[134,23],[138,31],[138,37],[133,33],[129,29],[123,28],[117,25],[110,28],[104,27],[100,33]],1);
+ line(104,22,113,19,2);line(114,19,122,20,3);line(124,21,130,24,2);
+ poly([[134,42],[138,39],[140,42],[139,48],[135,50]],2);p(138,44,1);
+ rect(105,37,7,1,1);rect(122,37,7,1,1);line(106,39,111,39,0);line(123,39,128,39,0);p(110,40,3);p(127,40,2);
+ line(118,40,116,46,1);line(116,46,120,47,1);p(119,48,2);line(111,54,122,54,1);line(113,55,119,55,2);line(113,59,120,59,2);
+ poly([[108,64],[126,62],[129,70],[116,76],[104,70]],2);line(110,67,123,66,1);line(107,70,116,74,3);
  const patterns=[],map=[],attrs=[],seen=new Map();
- for(let ty=0;ty<8;ty++)for(let tx=0;tx<20;tx++){
-   const tile=[];for(let yy=0;yy<8;yy++){let lo=0,hi=0;for(let xx=0;xx<8;xx++){const v=a[(ty*8+yy)*W+tx*8+xx];lo=lo*2+(v&1);hi=hi*2+(v>>1);}tile.push(lo,hi);}
-   const key=tile.join(",");if(!seen.has(key)){seen.set(key,patterns.length/16);patterns.push(...tile);}map.push(seen.get(key));
-   attrs.push(tx>=12&&tx<=16&&ty>=1&&ty<=5?14:15);
+ const flip=(t,h,v)=>{const o=[];for(let y=0;y<8;y++){let i=(v?7-y:y)*2;for(let k=0;k<2;k++){let b=t[i+k];if(h){let q=0;for(let n=0;n<8;n++)q=(q<<1)|((b>>n)&1);b=q;}o.push(b);}}return o;};
+ for(let ty=0;ty<12;ty++)for(let tx=0;tx<20;tx++){
+  if(ty===0&&tx<12){map.push(0);attrs.push(0);continue;}
+  const tile=[];for(let yy=0;yy<8;yy++){let lo=0,hi=0;for(let xx=0;xx<8;xx++){const v=a[(ty*8+yy)*W+tx*8+xx];lo=lo*2+(v&1);hi=hi*2+(v>>1);}tile.push(lo,hi);}
+  const k=tile.join(",");let entry=seen.get(k);if(!entry){let id=patterns.length/16;patterns.push(...tile);for(let y=0;y<2;y++)for(let x=0;x<2;x++){const key=flip(tile,x,y).join(",");if(!seen.has(key))seen.set(key,{id,flags:x*32+y*64});}entry=seen.get(k);}
+  map.push(entry.id);attrs.push((tx>=12&&tx<=17&&ty>=2&&ty<=8?14:15)|entry.flags);
  }
- if(patterns.length/16>128||!map.length)throw Error("Jarek art budget "+patterns.length/16);
+ const rows=["AMBASSADOR JAREK","Escort him safely","to Devidia.","Needs one free berth","","A: ACCEPT  B: BACK"];
+ for(let y=0;y<6;y++)for(let x=0;x<20;x++){const c=(rows[y][x]||" ").charCodeAt(0),medium=y===0&&c>=65&&c<=90;map.push(medium?200+c-65:c-32);attrs.push(y===0?(medium?9:1):y===5?2:0);}
+ if(patterns.length/16>192||map.length!==360)throw Error("Jarek art budget "+patterns.length/16);
+ const stride=a=>Array.from({length:18},(_,y)=>[...a.slice(y*20,y*20+20),...Array(12).fill(0)]).flat();
  const fmt=(arr,n)=>Array.from({length:Math.ceil(arr.length/n)},(_,i)=>"    "+arr.slice(i*n,(i+1)*n).join(",")+",").join("\n");
- return {count:patterns.length/16,patterns,map,attrs,header:`/* Original native Jarek encounter. Generated by scripts/generate_jarek_offer.mjs.\n * SPDX-License-Identifier: GPL-2.0-or-later */\n#ifndef ST_JAREK_OFFER_TILES_H\n#define ST_JAREK_OFFER_TILES_H\n#define ST_JAREK_OFFER_COUNT ${patterns.length/16}u\n#ifdef ST_JAREK_OFFER_DEFINE\nconst uint8_t jarek_offer_tiles[${patterns.length}u]={\n${fmt(patterns,16)}\n};\n#else\nextern const uint8_t jarek_offer_tiles[${patterns.length}u];\nstatic const uint8_t jarek_offer_map[160u]={\n${fmt(map,20)}\n};\nstatic const uint8_t jarek_offer_attrs[160u]={\n${fmt(attrs,20)}\n};\n#endif\n#endif\n`};
+ return {count:patterns.length/16,patterns,map,attrs,header:`/* Original native Jarek scene. Generated by scripts/generate_jarek_offer.mjs.\n * SPDX-License-Identifier: GPL-2.0-or-later */\n#ifndef ST_JAREK_OFFER_TILES_H\n#define ST_JAREK_OFFER_TILES_H\n#define ST_JAREK_OFFER_COUNT ${patterns.length/16}u\n#ifdef ST_JAREK_OFFER_DEFINE\nconst uint8_t jarek_offer_tiles[${patterns.length}u]={\n${fmt(patterns,16)}\n};\nconst uint8_t jarek_offer_map[576u]={\n${fmt(stride(map),32)}\n};\nconst uint8_t jarek_offer_attrs[576u]={\n${fmt(stride(attrs),32)}\n};\n#else\nextern const uint8_t jarek_offer_tiles[${patterns.length}u];\nextern const uint8_t jarek_offer_map[576u];\nextern const uint8_t jarek_offer_attrs[576u];\n#endif\n#endif\n`};
 }
 writeFileSync(new URL('../src/jarek_offer_tiles.h',import.meta.url),jarekArt().header);
