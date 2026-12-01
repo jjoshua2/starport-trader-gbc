@@ -13,20 +13,19 @@
 static const char *const skill_names[5]={"PILOT","FIGHTER","TRADER","ENGINEER","LEVEL"};
 static const char *const level_names[5]={"BEGINNER","EASY","NORMAL","HARD","IMPOSSIBLE"};
 
+/* Render any uint32_t, including 0 and 4294967295, without the
+ * LR35902's expensive 32-bit division/modulo or string reversal.
+ * The fixed decimal places bound each loop to nine subtractions. */
 static void print_credits(uint32_t value) {
-    char digits[11];
-    uint8_t n=0,i;
-    do {
-        digits[n++]=(char)('0'+(uint8_t)(value%10UL));
-        value/=10UL;
-    }while(value && n<10);
-    for(i=0;i<n/2u;i++){
-        char swap=digits[i];
-        digits[i]=digits[n-1u-i];
-        digits[n-1u-i]=swap;
+    static const uint32_t places[]={1000000000UL,100000000UL,10000000UL,
+        1000000UL,100000UL,10000UL,1000UL,100UL,10UL,1UL};
+    uint8_t i,started=0u;
+    for(i=0u;i<10u;i++){
+        uint32_t place=places[i];
+        char digit='0';
+        while(value>=place){value-=place;++digit;}
+        if(digit!='0'||started||i==9u){putchar(digit);started=1u;}
     }
-    digits[n]='\0';
-    printf("%s",digits);
 }
 
 static void print_balance(int32_t amount){

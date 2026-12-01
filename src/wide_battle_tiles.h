@@ -2,7 +2,7 @@
 #ifndef ST_WIDE_BATTLE_TILES_H
 #define ST_WIDE_BATTLE_TILES_H
 /* 8x16 pairs in OAM row/column order; one common native hull library. */
-#if defined(ST_WIDE_RAW_ART) || defined(ST_WIDE_DECODE_BENCH)
+#if !defined(ST_WIDE_PACKED_ART) || defined(ST_WIDE_DECODE_BENCH)
 static const uint8_t wide_hulls[10][448u]={
     { /* Flea */
         0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
@@ -166,7 +166,7 @@ static const uint8_t wide_hulls[10][448u]={
     },
 };
 #endif
-#if !defined(ST_WIDE_RAW_ART) || defined(ST_WIDE_DECODE_BENCH)
+#if defined(ST_WIDE_PACKED_ART) || defined(ST_WIDE_DECODE_BENCH)
 /* One nonzero mask followed by the nonzero bytes of each eight-byte group. */
 static const uint16_t wide_hull_offsets[10]={0u,155u,325u,524u,695u,924u,1125u,1329u,1542u,1797u};
 static const uint8_t wide_hull_packed[2044u]={

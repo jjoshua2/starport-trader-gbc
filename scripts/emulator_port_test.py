@@ -14,7 +14,7 @@ def check_port_report(emulator):
     press(emulator, "select")
     report = screen_lines(emulator)
     assert report[:2] == hub[:2] and "PORT REPORT" in report, report
-    assert report[4] and report[5] in {f"Size: {size}" for size in ("Tiny", "Small", "Medium", "Large", "Huge")}, report
+    assert report[4] and report[5] in {f"Size:{size} Stock:{count}" for size in ("Tiny", "Small", "Medium", "Large", "Huge") for count in range(11)}, report
     tech=("Pre-agri.","Agricultural","Medieval","Renaissance","Early ind.","Industrial","Post-ind.","Hi-tech")
     activity=("Absent","Minimal","Few","Some","Moderate","Many","Abundant","Swarms")
     assert report[6] in {f"Tech {i}: {label}" for i,label in enumerate(tech)},report
@@ -23,17 +23,16 @@ def check_port_report(emulator):
     assert report[9] in {f"R: {resource}" for resource in ("Nothing special", "Mineral rich", "Mineral poor",
                          "Desert", "Sweetwater oceans", "Rich soil", "Poor soil", "Rich fauna", "Lifeless",
                          "Weird mushrooms", "Special herbs", "Artistic populace", "Warlike populace")}, report
-    assert report[13] in {f"Goods in stock: {count}" for count in range(11)}, report
-    assert report[11] in {f"Police {i}: {label}" for i,label in enumerate(activity)},report
-    assert report[12] in {f"Pirates {i}: {label}" for i,label in enumerate(activity)},report
+    assert report[12] in {f"Police {i}: {label}" for i,label in enumerate(activity)},report
+    assert report[13] in {f"Pirates {i}: {label}" for i,label in enumerate(activity)},report
     assert report[14] in {"OK: Blasters", "Ban: Blasters"}, report
     assert report[15] in {"OK: Alien Crystals", "Ban: Alien Crystals"}, report
     def attrs(row):
         return bytes(emulator.memory[1,0x9800+32*row:0x9800+32*row+20])
     assert attrs(3)==bytes([1])*20
-    assert attrs(6)==attrs(11)==bytes([2])*20
-    pirates=int(report[12].split()[1].rstrip(":"))
-    assert attrs(12)==bytes([5 if pirates>=5 else 4 if pirates else 3])*20
+    assert attrs(6)==attrs(12)==bytes([2])*20
+    pirates=int(report[13].split()[1].rstrip(":"))
+    assert attrs(13)==bytes([5 if pirates>=5 else 4 if pirates else 3])*20
     for row in (14,15):
         assert attrs(row)==bytes([3 if report[row].startswith("OK:") else 5])*20
     assert emulator.screen.image.getpixel((159,31))!=emulator.screen.image.getpixel((159,39))

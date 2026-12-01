@@ -188,19 +188,6 @@ def check_art(rom,planner,mode,button,label):
             expected=header.split("wide_hulls[10][448u]={",1)[1].split("};",1)[0]
             payload=bytes(int(x,16) for x in re.findall(r"0x([0-9a-fA-F]{2})",expected))
             assert len(payload)==4480
-            offsets=tuple(map(int,re.findall(r"(\d+)u",header.split("wide_hull_offsets[10]={",1)[1].split("};",1)[0])))
-            packed=bytes(int(x,16) for x in re.findall(r"0x([0-9a-fA-F]{2})",header.split("wide_hull_packed[",1)[1].split("};",1)[0]))
-            assert len(offsets)==10 and offsets[0]==0
-            for n in range(10):
-                idx=offsets[n];decoded=bytearray()
-                for group in range(56):
-                    mask=packed[idx];idx+=1
-                    for bit in range(8):
-                        if mask&(1<<bit):
-                            decoded.append(packed[idx]);idx+=1
-                        else:decoded.append(0)
-                assert decoded==payload[n*448:(n+1)*448]
-                assert idx==(offsets[n+1] if n<9 else len(packed))
             assert bytes(p.memory[1,0x8000+128*16:0x8000+156*16])==payload[448:896]
             assert bytes(p.memory[1,0x8000+156*16:0x8000+184*16])==payload[8*448:9*448]
             for row in range(2):

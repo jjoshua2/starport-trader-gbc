@@ -2,14 +2,14 @@
  * Ordinary catalog hulls only. Detailed/rare/terminal contacts still use
  * the existing compact scene. All inputs and turn timing stay in main.
  */
-#pragma bank 11
+#pragma bank 17
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "cinematic.h"
 #include "wide_battle_tiles.h"
-#ifndef ST_WIDE_RAW_ART
+#ifdef ST_WIDE_PACKED_ART
 #include "wide_mask_decode.h"
 #endif
 
@@ -51,11 +51,10 @@ static void wide_ship(uint8_t first,uint8_t tile,uint8_t palette,uint8_t x,uint8
         move_sprite(id,x+8u+col*8u,y+16u+row*16u);
     }
 }
-/* No full-hull WRAM buffer: expand four tiles at a time, in stack-local
- * 64-byte batches. Source and routine stay in bank 11. Only scene entry
- * uses this decoder; no per-round decompression or gameplay calls. */
+/* Optional measured compression path. Raw remains the default on the
+ * expanded ROM; no decode or new scratch allocation on default builds. */
 static void load_wide_hull(uint8_t tile,uint8_t hull){
-#ifdef ST_WIDE_RAW_ART
+#ifndef ST_WIDE_PACKED_ART
     set_sprite_data(tile,28u,wide_hulls[hull]);
 #else
     const uint8_t *src=wide_hull_packed+wide_hull_offsets[hull];

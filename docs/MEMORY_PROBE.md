@@ -1,6 +1,6 @@
 # CGB bank capability experiment
 
-The production game remains a 256 KiB MBC5 ROM with four 8 KiB SRAM banks. This independent diagnostic tests a potential path to more ROM capacity and use of the six spare 4 KiB CGB WRAM banks. It is **not a Starport Trader game ROM** and is never linked into the release.
+The game uses four 8 KiB SRAM banks; its development ROM now defaults to 4 MiB. This earlier 512 KiB diagnostic remains an independent test. This independent diagnostic tests a potential path to more ROM capacity and use of the six spare 4 KiB CGB WRAM banks. It is **not a Starport Trader game ROM** and is never linked into the release.
 
 The diagnostic writes and rereads distinctive address/bank patterns in WRAM banks 2–7. Its naked foreground assembly disables interrupts before switching SVBK, avoids all stack accesses and calls while another bank is mapped, restores the previous bank before returning, and checks a bank-1 sentinel. It also executes two distinct banked functions in cartridge ROM banks 16 and 31 of an actual 512 KiB image. It never enables or writes cartridge SRAM; emulator verification checks all four banks.
 
@@ -17,4 +17,4 @@ First verify the flash cartridge and programmer explicitly support MBC5, at leas
 
 ## Production follow-up
 
-Do not select another WRAM bank from ordinary C while the stack lives in bank 1. A future scoped scratch kernel should use fixed-bank input/output or register-only operations, restore SVBK before any calls or stack access, and bound interrupt-off duration to avoid missed VBlank/audio. Benchmark against existing ordinary RAM; prefer no additional complexity unless measurable. No change to save format or v1 ROM capacity is authorized by this diagnostic alone.
+Do not select another WRAM bank from ordinary C while the stack lives in bank 1. A future scoped scratch kernel should use fixed-bank input/output or register-only operations, restore SVBK before any calls or stack access, and bound interrupt-off duration to avoid missed VBlank/audio. Benchmark against existing ordinary RAM; prefer no additional complexity unless measurable. No change to save format or physical hardware acceptance is authorized by this diagnostic alone. The owner's separate approval in #258 authorizes the larger development ROM; #259 tracks scoped scratch use.
