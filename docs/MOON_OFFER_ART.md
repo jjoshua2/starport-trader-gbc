@@ -1,0 +1,5 @@
+# Art-first moon offer prototype
+
+Opt-in only, stacked on #289. Replace the 144×32 vignette with a full-width 160×64 authored lunar landscape using two native CGB palettes. The depicted station and ship are illustrative, not promised possessions or new gameplay. Keep the disclosed Utopia objective, 500000-credit price, original A/B semantics and current-world header. Warning occupies row 14 rather than the price row, with original danger palette. No new page, wait, RNG, input, save or rules. Successful feedback and the later moon claim retain their existing rendering.
+
+VRAM bank 1 scene tiles 0–122, title tiles 200–225; ROM bank 32 is only linked for the opt-in comparison (requires at least 64 banks). Generated 123 unique tiles, 2288 bytes of raw tile/map/attribute data. No persistent RAM. Exact candidate must meet the existing 12-frame limit, including all original campaign fixtures. Review native and smoothed 2× before/after images before extending this layout; do not merge separate font copies into production.

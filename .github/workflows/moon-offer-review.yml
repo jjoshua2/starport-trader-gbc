@@ -1,0 +1,44 @@
+name: Art-first moon offer native review
+on:
+  pull_request:
+    paths:
+      - 'src/moon_offer*'
+      - 'src/campaign_ui.c'
+      - 'src/event_art*'
+      - 'scripts/emulator_moon_offer_review.py'
+      - 'scripts/generate_moon_offer.mjs'
+      - '.github/workflows/moon-offer-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: moon-offer-review-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Check authored tile regeneration
+        run: |
+          node scripts/generate_moon_offer.mjs
+          git diff --exit-code -- src/moon_offer_tiles.h
+      - name: Compare actual native ROMs
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make test-moon-offer-review 2>&1 | tee build/moon-offer-review.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/moon-offer-review.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: moon-offer-native-review
+          path: |
+            build/moon-offer-review/
+            build/moon-offer-review.log
+          if-no-files-found: error

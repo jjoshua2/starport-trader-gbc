@@ -57,6 +57,12 @@ void st_draw_event_art(uint8_t event,uint8_t feedback) __banked{
      * rows; all dialogue, requirements and choices stay visible. */
     fill_bkg_rect(0u,0u,20u,1u,0u);
     st_ui_color_row(0u,ST_UI_HEADING);
+#ifdef ST_WIDE_MOON_OFFER
+    if(event==ST_EVENT_MOON_SALE && feedback!=ST_TRADE_OK){
+        st_draw_moon_offer_art();
+        return;
+    }
+#endif
     /* Expanded ROM bank 16 permits contiguous raw tiles. Deduplicate
      * within each scene at build time, then upload only that scene once.
      * No decoder, stack scratch or writes to unrelated VRAM patterns. */

@@ -2,11 +2,12 @@
 """Buy the original moon, power-cycle, fly to Utopia, win and restore ranking."""
 from pathlib import Path
 import shutil
+import os
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines, check_story_frame, check_story_heading
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, check_story_frame, check_story_heading, check_wide_moon
 from generate_encounter_tiles import SPECIALS
 
 
@@ -70,6 +71,8 @@ observed_scenes = {}
 
 
 def open_event(emulator, title):
+    wide=title=="MOON FOR SALE" and os.environ.get("STORY_WIDE_REVIEW")=="1"
+    title_row=10 if wide else 6
     press(emulator, "select")
     # Measure full dialogue tilemap publication, not the first drawn
     # pixel. Art and attributes are published before the final footer.
@@ -80,7 +83,7 @@ def open_event(emulator, title):
             emulator.button_release("a")
         assert not emulator.memory[0xFF4D]&0x80,"Event entered turbo"
         rows=screen_lines(emulator)
-        if rows[6]==title and rows[15]=="A: ACCEPT" and rows[17]=="B: PORT REPORT":
+        if rows[title_row]==title and rows[15]=="A: ACCEPT" and rows[17]=="B: PORT REPORT":
             emulator.button_release("a")
             emulator.tick(2,render=True)
             break
@@ -89,9 +92,12 @@ def open_event(emulator, title):
         raise AssertionError(f"Event {title} took more than 12 frames: {rows}")
     print(f"Complete event dialogue {title}: {frames} frames",flush=True)
     assert title in screen_lines(emulator), screen_lines(emulator)
-    assert screen_lines(emulator)[6]==title,screen_lines(emulator)
-    check_story_heading(emulator,6,title)
-    check_event_art(emulator)
+    assert screen_lines(emulator)[title_row]==title,screen_lines(emulator)
+    check_story_heading(emulator,title_row,title)
+    if wide:
+        check_wide_moon(emulator)
+    else:
+        check_event_art(emulator)
     if title in DISTINCT_SCENES:
         # Compare actual displayed tile patterns, independent of palette and
         # tile numbering. A recolored copy alone must not pass this check.

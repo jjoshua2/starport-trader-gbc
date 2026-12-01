@@ -51,6 +51,12 @@ $(ROM): src/captain_names.c src/captain_names.h src/captain_name_ui.c
 $(ROM): src/recovery.c src/recovery.h
 $(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h
 $(ROM): src/event_art.c src/event_art.h src/event_tiles.h
+ifneq (,$(findstring -DST_WIDE_MOON_OFFER,$(GBC_CPPFLAGS)))
+ifeq ($(ROM_BANKS),32)
+$(error Wide moon offer review requires ROM_BANKS >= 64)
+endif
+$(ROM): src/moon_offer_art.c src/moon_offer_tiles.h
+endif
 $(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h src/news_text.h src/news_personal.c
 $(ROM): src/mercenary.c src/mercenary.h src/mercenary_ui.c src/mercenary_ui.h src/personnel_art.c src/personnel_art.h src/personnel_tiles.h
 $(ROM): src/cargo_quests.c src/cargo_quests.h
@@ -346,3 +352,9 @@ build/test_quest_interactions: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_ques
 test-story-font-review: $(ROM) $(CAREER_REPLAY_PLANNER)
 	$(MAKE) ROM=build/story-new-font.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS"
 	$(PYTHON) scripts/emulator_story_font_review.py $(ROM) build/story-new-font.gbc $(CAREER_REPLAY_PLANNER)
+
+.PHONY: test-moon-offer-review
+test-moon-offer-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/moon-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS"
+	$(MAKE) ROM=build/moon-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER"
+	$(PYTHON) scripts/emulator_moon_offer_review.py build/moon-small.gbc build/moon-wide.gbc $(CAREER_REPLAY_PLANNER)

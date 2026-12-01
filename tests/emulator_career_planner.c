@@ -284,11 +284,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         st_game_mark_visited(&game,game.current);
         st_game_quotes(&game);
         if(st_campaign_event(&game)!=ST_EVENT_MOON_CLAIM)return 1;
-    } else if (!strcmp(type, "--campaign-moon")) {
+    } else if (!strcmp(type, "--campaign-moon") || !strcmp(type, "--campaign-moon-poor")) {
         if (!moon_fixture(&game)) {
             fputs("Could not generate reachable moon fixture\n", stderr);
             return 1;
         }
+        if(!strcmp(type,"--campaign-moon-poor"))game.credits=1000UL;
     } else if (!strcmp(type, "--campaign-jarek") || !strcmp(type, "--campaign-jarek-delivery")) {
         game.current=game.campaign_extra.jarek_location;
         if(game.current>=ST_SYSTEMS)return 1;

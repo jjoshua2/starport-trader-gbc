@@ -74,6 +74,30 @@ def check_story_heading(p,row,title):
         assert story_tile_bytes(p,0,0,95)==story_font_data("ui_font_tiles")
         assert story_tile_bytes(p,1,200,26)==story_font_data("ui_heading_tiles")
 
+def moon_offer_data(name):
+    source=(Path(__file__).resolve().parents[1]/"src/moon_offer_tiles.h").read_text()
+    match=re.search(r"\b"+name+r"\[\d+u\]=\{([^}]+)\}",source)
+    assert match,name
+    return bytes(map(int,re.findall(r"\d+",match.group(1))))
+
+def wide_moon_matches(p):
+    for y in range(2,10):
+        off=0x9800+32*y
+        if bytes(p.memory[1,off:off+20])!=bytes([14 if y<7 else 15])*20:
+            return False
+    return True
+
+def check_wide_moon(p):
+    assert wide_moon_matches(p)
+    tiles=moon_offer_data("moon_offer_tiles")
+    assert story_tile_bytes(p,1,0,len(tiles)//16)==tiles
+    assert bytes(v for y in range(2,10) for v in p.memory[0,0x9800+32*y:0x9800+32*y+20])==moon_offer_data("moon_offer_map")
+    assert bytes(v for y in range(2,10) for v in p.memory[1,0x9800+32*y:0x9800+32*y+20])==moon_offer_data("moon_offer_attrs")
+    image=p.screen.image.convert("RGB")
+    assert len(image.crop((0,16,160,56)).getcolors())==4
+    assert len(image.crop((0,56,160,80)).getcolors())==4
+    return image.crop((0,16,160,80)).tobytes()
+
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     rows = []
@@ -105,6 +129,14 @@ def screen_lines(emulator):
         heading_row=2 if first==4 else 6
         offset=0x9800+32*heading_row
         rows[heading_row]="".join(
+            chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
+            for v,a in zip(emulator.memory[0,offset:offset+20],
+                           emulator.memory[1,offset:offset+20])).strip()
+    if rows[0]=="SPECIAL EVENT" and wide_moon_matches(emulator):
+        for y in range(2,10):
+            rows[y]=""
+        offset=0x9800+32*10
+        rows[10]="".join(
             chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
             for v,a in zip(emulator.memory[0,offset:offset+20],
                            emulator.memory[1,offset:offset+20])).strip()

@@ -40,19 +40,24 @@ static void line(uint8_t y,const char *s){
     }
 }
 #ifdef ST_STORY_MEDIUM_HEADINGS
-static void event_title(const char *src){
+static void event_title(uint8_t row,const char *src){
     char title[21];
     uint8_t n=0u;
     while(n<20u && *src)title[n++]=*src++;
     title[n]=0;
-    st_ui_story_heading_ram(6u,title,ST_UI_HEADING);
+    st_ui_story_heading_ram(row,title,ST_UI_HEADING);
 }
-#define EVENT_TITLE(s) event_title(s)
+#define EVENT_TITLE(s) event_title(6u,s)
+#define EVENT_TITLE_AT(y,s) event_title(y,s)
 #else
 #define EVENT_TITLE(s) line(6,s)
+#define EVENT_TITLE_AT(y,s) line(y,s)
 #endif
 void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
-    uint8_t event=st_campaign_event(g);
+    uint8_t event=st_campaign_event(g),warning_row=13u;
+#ifdef ST_WIDE_MOON_OFFER
+    if(event==ST_EVENT_MOON_SALE)warning_row=14u;
+#endif
     st_draw_event_art(event,feedback);
     line(0,"SPECIAL EVENT");
     if(feedback==ST_TRADE_OK){
@@ -78,8 +83,14 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             EVENT_TITLE("LOTTERY WINNER");line(7,"Claim your prize.");
             line(10,"Reward: 1000 cr");break;
         case ST_EVENT_MOON_SALE:
+#ifdef ST_WIDE_MOON_OFFER
+            EVENT_TITLE_AT(10u,"MOON FOR SALE");line(11,"Buy a private moon");line(12,"near Utopia.");
+            line(13,"Price: 500000 cr");
+#else
             EVENT_TITLE("MOON FOR SALE");line(7,"Buy a private moon");line(8,"near Utopia.");
-            line(10,"Price: 500000 cr");break;
+            line(10,"Price: 500000 cr");
+#endif
+            break;
         case ST_EVENT_MOON_CLAIM:
             EVENT_TITLE("YOUR MOON");line(7,"Settle at Utopia");line(8,"and end your career.");break;
         case ST_EVENT_SKILL:
@@ -162,17 +173,18 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             line(8,"Warps may redirect.");break;
         default:line(6,"No event available");line(17,"B: PORT REPORT");return;
     }
-    if(feedback==ST_TRADE_NO_FUNDS)line(13,"Not enough credits");
-    else if(feedback==ST_TRADE_NO_SPACE)line(13,"Not enough free bays");
-    else if(feedback==ST_TRADE_NO_SLOT)line(13,(event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_WILD_PICKUP) ? "No free berth" : event==ST_EVENT_MORGAN_LASER ? "No free weapon slot" : event==ST_EVENT_LIGHTNING_SHIELD ? "No free shield slot" : "No free gadget slot");
-    else if(feedback==ST_TRADE_UNAVAILABLE)line(13,event==ST_EVENT_WILD_PICKUP ? (st_reactor_active(g) ? "Reactor aboard" : "Needs beam laser") : "Unavailable");
+    if(feedback==ST_TRADE_NO_FUNDS)line(warning_row,"Not enough credits");
+    else if(feedback==ST_TRADE_NO_SPACE)line(warning_row,"Not enough free bays");
+    else if(feedback==ST_TRADE_NO_SLOT)line(warning_row,(event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_WILD_PICKUP) ? "No free berth" : event==ST_EVENT_MORGAN_LASER ? "No free weapon slot" : event==ST_EVENT_LIGHTNING_SHIELD ? "No free shield slot" : "No free gadget slot");
+    else if(feedback==ST_TRADE_UNAVAILABLE)line(warning_row,event==ST_EVENT_WILD_PICKUP ? (st_reactor_active(g) ? "Reactor aboard" : "Needs beam laser") : "Unavailable");
     if(feedback==ST_TRADE_NO_FUNDS || feedback==ST_TRADE_NO_SPACE ||
        feedback==ST_TRADE_NO_SLOT || feedback==ST_TRADE_UNAVAILABLE)
-        st_ui_color_row(13u,ST_UI_DANGER);
+        st_ui_color_row(warning_row,ST_UI_DANGER);
     line(15,"A: ACCEPT");
     line(17,"B: PORT REPORT");
 }
 #undef EVENT_TITLE
+#undef EVENT_TITLE_AT
 /* Six two-row entries keep details together without a WRAM text buffer.
  * Count every entry, even off-screen, so nothing can silently disappear. */
 #define ST_QUESTS_PER_PAGE 6u
