@@ -49,6 +49,8 @@ jobs:
             "$GBDK_HOME/bin/romusage" build/starport-trader-preview.map -sC -B -R
             grep -Ein '(_DATA|_BSS|_STACK|_HOME|_CODE|_INITIALIZER)' build/starport-trader-preview.map | tail -45 || true
           fi
+      - name: Record exact per-bank ROM headroom
+        run: python3 scripts/report_rom_banks.py build/starport-trader-preview.map build/starport-trader-preview.gbc --commit "$(git rev-parse HEAD)" --output build/rom-bank-budget.json
       - name: Validate GBC header and checksum
         run: python3 scripts/validate_gbc_header.py build/starport-trader-preview.gbc
       - uses: actions/upload-artifact@v4
@@ -60,6 +62,7 @@ jobs:
             build/*.noi
             build/*.sym
             build/gbdk-link.log
+            build/rom-bank-budget.json
           if-no-files-found: ignore
       - uses: actions/setup-python@v5
         with:

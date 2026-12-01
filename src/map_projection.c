@@ -71,9 +71,24 @@ uint8_t st_map_reachable_set(const STGame *g,uint8_t bits[ST_MAP_REACHABLE_BYTES
     const STSystem *home,*system;
     uint8_t i,count=0u,exit=ST_SYSTEMS,mask=1u;
     uint8_t *byte=bits;
+#ifndef ST_MAP_BOUNDS_REFERENCE
+    uint8_t fuel,xlo,xhi,ylo,yhi;
+    uint16_t limit,sq_limit;
+#endif
     memset(bits,0,ST_MAP_REACHABLE_BYTES);
     if(g->current>=ST_SYSTEMS)return 0u;
     home=&g->galaxy.systems[g->current];
+#ifndef ST_MAP_BOUNDS_REFERENCE
+    /* Precompute the axis-aligned fuel box and exact squared threshold
+     * once, instead of recalculating them for every world. Saturate at
+     * byte boundaries even for synthetic or defensive input coordinates. */
+    fuel=g->fuel;
+    xlo=home->x>=fuel?(uint8_t)(home->x-fuel):0u;
+    ylo=home->y>=fuel?(uint8_t)(home->y-fuel):0u;
+    limit=(uint16_t)home->x+fuel;xhi=limit>255u?255u:(uint8_t)limit;
+    limit=(uint16_t)home->y+fuel;yhi=limit>255u?255u:(uint8_t)limit;
+    sq_limit=(uint16_t)fuel*(fuel+1u);
+#endif
     for(i=0u;i<ST_WORMHOLES;++i){
         if(g->galaxy.wormholes[i]==g->current){
             exit=g->galaxy.wormholes[i+1u==ST_WORMHOLES?0u:i+1u];
@@ -82,7 +97,14 @@ uint8_t st_map_reachable_set(const STGame *g,uint8_t bits[ST_MAP_REACHABLE_BYTES
     }
     system=g->galaxy.systems;
     for(i=0u;i<ST_SYSTEMS;++i,++system){
-        if(i!=g->current && (i==exit || direct_range(home,system,g->fuel))){
+        if(i!=g->current && (i==exit ||
+#ifdef ST_MAP_BOUNDS_REFERENCE
+            direct_range(home,system,g->fuel)
+#else
+            fuel==255u || (system->x>=xlo && system->x<=xhi &&
+            system->y>=ylo && system->y<=yhi && st_squared_distance(home,system)<=sq_limit)
+#endif
+            )){
             *byte|=mask;
             ++count;
         }

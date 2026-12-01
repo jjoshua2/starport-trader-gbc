@@ -6,6 +6,9 @@
 #pragma bank 11
 #endif
 #include "campaign.h"
+#ifndef __SDCC
+#include <assert.h>
+#endif
 #include "news.h"
 #include "crew.h"
 #include "cargo_quests.h"
@@ -18,19 +21,10 @@
 enum { FIRST_MOON=0, FIRST_SKILL=4, FIRST_RECORD=7, FIRST_CARGO=10,
        MEDICINE_PICKUP=13, ARTIFACT_PICKUP=14, ARTIFACT_DELIVERY=15 };
 
-/* Reserve fixed destinations of the original campaign, including those
- * whose encounter logic has not yet been ported. */
-static uint8_t fixed_world(uint8_t world){
-    switch(world){
-        case 0: case 6: case 17: case 22: case 32: case 41:
-        case 50: case 59: case 67: case 82: case 109: case 118:
-            return 1u;
-        default:return 0u;
-    }
-}
+/* Fixed destinations are also excluded from starting-port selection. */
 static uint8_t occupied(const STGame *g,uint8_t world){
     uint8_t i;
-    if(fixed_world(world) || world==g->current)return 1u;
+    if(st_fixed_quest_world(world) || world==g->current)return 1u;
     for(i=0;i<ST_CAMPAIGN_LOCATIONS;i++)
         if(g->campaign.locations[i]==world)return 1u;
     return 0u;
@@ -66,16 +60,29 @@ static uint8_t place(const STGame *g,uint32_t *rng,uint8_t high_tech){
  * parsecs from Gemulon; do not move any already-persisted event. */
 void st_campaign_expand(STGame *g) ST_GAME_BANKED {
     uint8_t world,best=ST_EVENT_NO_LOCATION;
-    uint16_t upper=0u;
     uint32_t rng=0x85ebca6bUL;
     memset(&g->campaign_extra,0,sizeof(g->campaign_extra));
     g->campaign_extra.jarek_location=ST_EVENT_NO_LOCATION;
     rng=st_quest_coordinate_hash(&g->galaxy,rng,1u);
-    for(world=1u;world<ST_SYSTEMS;world++){
-        if(occupied(g,world))continue;
-        if(st_quest_distance_improves(st_squared_distance(&g->galaxy.systems[world],
-                                     &g->galaxy.systems[ST_EVENT_GEMULON]),&upper))best=world;
+#ifndef ST_QUEST_SCAN_REFERENCE
+    best=st_quest_nearest_unused(g,ST_EVENT_GEMULON,ST_QUEST_SCAN_CAMPAIGN);
+#endif
+#if !defined(__SDCC) || defined(ST_QUEST_SCAN_REFERENCE)
+    {
+        uint8_t reference=ST_EVENT_NO_LOCATION;
+        uint16_t upper=0u;
+        for(world=1u;world<ST_SYSTEMS;world++){
+            if(occupied(g,world))continue;
+            if(st_quest_distance_improves(st_squared_distance(&g->galaxy.systems[world],
+                                         &g->galaxy.systems[ST_EVENT_GEMULON]),&upper))reference=world;
+        }
+#ifdef ST_QUEST_SCAN_REFERENCE
+        best=reference;
+#else
+        assert(best==reference);
+#endif
     }
+#endif
     g->campaign_extra.invasion_location=best;
     if(!rng)rng=1u;
     /* Jarek has one original random offer, distinct from the timed warning. */
@@ -115,7 +122,7 @@ uint8_t st_campaign_wild_valid(const STGame *g) ST_GAME_BANKED {
     if(g->wild.status>2u)return 0u;
     if(g->wild.status && w!=ST_EVENT_NO_LOCATION)return 0u;
     if(w!=ST_EVENT_NO_LOCATION){
-        if(w>=ST_SYSTEMS || fixed_world(w) || w==g->campaign_extra.jarek_location ||
+        if(w>=ST_SYSTEMS || st_fixed_quest_world(w) || w==g->campaign_extra.jarek_location ||
            w==g->campaign_extra.invasion_location)return 0u;
         for(i=0u;i<ST_CAMPAIGN_LOCATIONS;i++)if(g->campaign.locations[i]==w)return 0u;
     }
@@ -253,19 +260,19 @@ void st_campaign_init(STGame *g) ST_GAME_BANKED {
  * special event. The port reserves fixed quest destinations up front and
  * its random event placement already excludes the starting world. */
 void st_campaign_lottery_init(STGame *g) ST_GAME_BANKED {
-    g->lottery_location=g->difficulty<2u && !fixed_world(g->current) ?
+    g->lottery_location=g->difficulty<2u && !st_fixed_quest_world(g->current) ?
         g->current : ST_EVENT_NO_LOCATION;
 }
 uint8_t st_campaign_valid(const STGame *g) ST_GAME_BANKED {
     uint8_t i,j,w;
     if(g->lottery_location!=ST_EVENT_NO_LOCATION &&
-       (g->lottery_location>=ST_SYSTEMS || fixed_world(g->lottery_location)))return 0u;
+       (g->lottery_location>=ST_SYSTEMS || st_fixed_quest_world(g->lottery_location)))return 0u;
     if(g->campaign.moon_bought>1u || g->campaign.medicine>2u || g->campaign.artifact>1u)
         return 0u;
     for(i=0;i<ST_CAMPAIGN_LOCATIONS;i++){
         w=g->campaign.locations[i];
         if(w==ST_EVENT_NO_LOCATION)continue;
-        if(w>=ST_SYSTEMS || fixed_world(w))return 0u;
+        if(w>=ST_SYSTEMS || st_fixed_quest_world(w))return 0u;
         for(j=0;j<i;j++)if(g->campaign.locations[j]==w)return 0u;
     }
     if(g->campaign_extra.jarek>2u || g->campaign_extra.invasion>ST_INVASION_ACKNOWLEDGED)return 0u;
@@ -273,12 +280,12 @@ uint8_t st_campaign_valid(const STGame *g) ST_GAME_BANKED {
        (g->campaign_extra.invasion && g->campaign_extra.invasion_location!=ST_EVENT_NO_LOCATION))return 0u;
     w=g->campaign_extra.jarek_location;
     if(w!=ST_EVENT_NO_LOCATION){
-        if(w>=ST_SYSTEMS || fixed_world(w) || w==g->campaign_extra.invasion_location)return 0u;
+        if(w>=ST_SYSTEMS || st_fixed_quest_world(w) || w==g->campaign_extra.invasion_location)return 0u;
         for(i=0;i<ST_CAMPAIGN_LOCATIONS;i++)if(g->campaign.locations[i]==w)return 0u;
     }
     w=g->campaign_extra.invasion_location;
     if(w!=ST_EVENT_NO_LOCATION){
-        if(w>=ST_SYSTEMS || fixed_world(w) ||
+        if(w>=ST_SYSTEMS || st_fixed_quest_world(w) ||
            st_travel_distance(&g->galaxy.systems[w],&g->galaxy.systems[ST_EVENT_GEMULON])<70u)return 0u;
         for(i=0;i<ST_CAMPAIGN_LOCATIONS;i++)if(g->campaign.locations[i]==w)return 0u;
     }

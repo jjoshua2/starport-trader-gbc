@@ -8,6 +8,7 @@ import unittest
 from summarize_playthrough import expected_matrix, load
 from write_acceptance_record import record, digest
 from verify_generated_art import verify as verify_art
+from report_rom_banks import bank_budget
 
 
 class EvidenceTest(unittest.TestCase):
@@ -90,6 +91,26 @@ class EvidenceTest(unittest.TestCase):
             # The validator never changes the actual tree, even on failure.
             self.assertEqual(out.read_text(), header)
             self.assertFalse((p/"src/undeclared.h").exists())
+
+    def test_exact_linker_bank_budget(self):
+        fixed = [("_CODE",0x200,0x1000),("_HOME",0x1200,0x500),
+                 ("_INITIALIZER",0x1700,0x10),("_GSINIT",0x1710,0x10),
+                 ("_GSFINAL",0x1720,1)]
+        switch = [(f"_CODE_{b}",(b<<16)+0x4000,0x1000+b) for b in range(1,16)]
+        def render(areas):
+            return "\n".join(f"{n} {a:08X} {s:08X} = {s}. bytes (REL,CON)"
+                             for n,a,s in areas)
+        rows = bank_budget(render(fixed+switch))
+        self.assertEqual(rows[0]["free_tail_bytes"],0x4000-0x1721)
+        self.assertEqual(rows[15]["free_tail_bytes"],0x3000-15)
+        for bad in (switch[:-1],switch+[switch[0]],
+                    switch[:-1]+[("_CODE_15",0xF4000,0x4001)],
+                    switch[:-1]+[("_CODE_15",0xF4001,0x1000)],
+                    switch+[("_CODE_16",0x104000,1)]):
+            with self.assertRaises(ValueError):
+                bank_budget(render(fixed+bad))
+        with self.assertRaises(ValueError):
+            bank_budget(render(fixed[:-1]+[("_GSFINAL",0x171F,1)]+switch))
 
 if __name__ == "__main__":
     unittest.main()
