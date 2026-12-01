@@ -11,6 +11,7 @@
 #include "main_game.h"
 #include "cinematic.h"
 #include "rare_ui.h"
+#include "ui_colors.h"
 
 /* Last revealed values and private preparation baseline. Canceling an
  * unpublished turn leaves last_loss/last_pause untouched. */
@@ -363,7 +364,9 @@ void st_draw_combat_options(const STGame *g) ST_GAME_BANKED {
             case 4:printf("Heavy hit: %s",g->combat_options&ST_COMBAT_NO_HEAVY_STOP?"OFF":"ON");break;
             case 5:printf("Auto combat: %s",g->preferences&ST_PREF_CONTINUOUS?"ON":"OFF");break;
         }
+        if(i==combat_cursor)st_ui_color_row(4u+i,ST_UI_HEADING);
     }
+    st_ui_color_row(12u,ST_UI_CAUTION);
     gotoxy(0,11);printf("Heavy hit: 25%% max");
     gotoxy(0,12);printf("A hit can kill you.");
     gotoxy(0,13);printf("Hold RIGHT: Fast");
