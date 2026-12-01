@@ -22,7 +22,7 @@ static uint16_t enemy_shields(const STGame *g){
         n+=g->encounter.session.opponent.ship.shield_strength[i];
     return n;
 }
-static uint8_t last_pause;
+static uint8_t last_pause,last_wreck;
 void st_auto_note_before(const STGame *g) ST_GAME_BANKED {
     before_hull=g->hull;
     before_shields=st_game_shield_total(g,0u);
@@ -152,9 +152,14 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
     uint16_t *drawn_round,uint8_t confirm,uint8_t last_action) ST_GAME_BANKED {
     uint8_t i;
     const STEncounterSession *enc=&g->encounter.session;
+    uint8_t wreck=enc->phase==ST_ENC_WON;
+    /* Only the live transition to a salvageable wreck animates. Resume,
+     * START, trade dialogs and subsequent redraws show settled debris. */
     st_cinematic_contact(g->encounter.kind,(feedback==ST_ENC_OUTCOME_STILL_FIGHTING &&
                          enc->rounds>(*drawn_round))?last_action:0u,g->ship_type,
-                         enc->opponent.ship.ship_type);
+                         enc->opponent.ship.ship_type,
+                         wreck && !last_wreck && feedback==ST_ENC_OUTCOME_WON?2u:wreck);
+    last_wreck=wreck;
     (*drawn_round)=enc->rounds;
     /* Replace the generic title without obscuring the current world. */
     fill_bkg_rect(0u,0u,20u,1u,0u);
