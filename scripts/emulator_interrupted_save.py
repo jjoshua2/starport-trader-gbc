@@ -22,6 +22,15 @@ MAGIC = b"STG1"
 HEADER = 14
 
 
+def on_bank(p):
+    # Local branch heading replaces the old generic name. Require the
+    # full account controls and both balances before calling it a bank.
+    rows = screen_lines(p)
+    return (rows[0].endswith(" Bank") and rows[1] == ""
+            and rows[8].startswith("Credits: ") and rows[9].startswith("Debt: ")
+            and rows[16] == "B:BACK START:SAVE")
+
+
 def bank(p, n=0):
     return bytes(p.memory[n, 0xA000:0xBFFF]) + bytes([p.memory[n, 0xBFFF]])
 
@@ -113,7 +122,7 @@ def capture(p, action, size, label, manual_if_deferred=False, loading=False, car
             if not changed_cuts or changed_cuts[-1][1] != snap:
                 changed_cuts.append((frame, snap))
         if manual_if_deferred and frame == 180 and first_cut is None:
-            assert "GALACTIC BANK" in screen_lines(p), (label, screen_lines(p))
+            assert on_bank(p), (label, screen_lines(p))
             p.button_press("start")
             manual = True
             action_frame = frame
@@ -302,11 +311,11 @@ def main(rom, planner=None):
             open_hub_option(p, "BANK")
             cuts, target, count = capture(p, "a", size, "borrow 500", manual_if_deferred=True)
             scenarios.append(("borrow 500", cuts, (1000, 0, False, False), (1500, 500, False, False), target, count))
-            if "GALACTIC BANK" not in screen_lines(p):
+            if not on_bank(p):
                 open_hub_option(p, "BANK")
             cuts, target, count = capture(p, "select", size, "repay 500", manual_if_deferred=True)
             scenarios.append(("repay 500", cuts, (1500, 500, False, False), (1000, 0, False, False), target, count))
-            if "GALACTIC BANK" in screen_lines(p):
+            if on_bank(p):
                 press(p, "b")
             open_hub_option(p, "CAREER")
             press(p, "a")
