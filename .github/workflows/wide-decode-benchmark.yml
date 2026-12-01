@@ -4,6 +4,11 @@ on:
   pull_request:
     paths:
       - 'src/wide_mask_decode.h'
+      - 'src/tile_codec.h'
+      - 'src/ending_art.c'
+      - 'src/showcase_unpack.h'
+      - 'scripts/tile_codec.mjs'
+      - 'scripts/test_tile_codec.mjs'
       - 'src/wide_battle_tiles.h'
       - 'src/battle_wide.c'
       - 'tests/wide_decode_probe.c'
@@ -20,6 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: node scripts/test_tile_codec.mjs
       - uses: ./.github/actions/setup-gbdk
       - name: Compile standalone CGB decoder timing ROM
         run: |

@@ -4,6 +4,7 @@
 // can optionally use exact zero-byte masks decoded only on view entry;
 // expanded-ROM production defaults to direct raw uploads.
 import {readFileSync,writeFileSync} from 'node:fs';
+import {packByteMasks,packTileMasks} from './tile_codec.mjs';
 function wideGenerate(hullText,sceneText,cinematicText){
  const hulls=JSON.parse("["+hullText.match(/HULLS = \(([\s\S]*?)\n\)/)[1].replace(/Hull\(/g,"(").replace(/\(/g,"[").replace(/\)/g,"]").replace(/,\s*]/g,"]").replace(/,\s*$/,"")+"]");
  if(hulls.length!==10)throw Error("catalog mismatch");
@@ -32,16 +33,7 @@ function packHeader(header){
  let packed=[],offsets=[];
  for(let n=0;n<10;n++){
   offsets.push(packed.length);
-  for(let i=n*448;i<(n+1)*448;i+=8){
-   let mask=0,nonzero=[];
-   for(let j=0;j<8;j++)if(values[i+j]){mask|=1<<j;nonzero.push(values[i+j])}
-   packed.push(mask,...nonzero);
-  }
- }
- for(let n=0;n<10;n++){
-  let at=offsets[n],out=[];
-  for(let i=0;i<56;i++){let mask=packed[at++];for(let j=0;j<8;j++)out.push(mask&(1<<j)?packed[at++]:0)}
-  if(out.some((b,i)=>b!==values[n*448+i])||at!==(offsets[n+1]??packed.length))throw Error("mask round-trip");
+  packed.push(...packByteMasks(values.slice(n*448,(n+1)*448)));
  }
  let rows=[];
  for(let i=0;i<packed.length;i+=16)rows.push("    "+packed.slice(i,i+16).map(v=>"0x"+v.toString(16).padStart(2,"0")).join(",")+",");
@@ -55,16 +47,7 @@ function appendTileMasks(header){
  let packed=[],offsets=[];
  for(let h=0;h<10;h++){
   offsets.push(packed.length);
-  for(let i=h*448;i<(h+1)*448;i+=64){
-   let mask=0,literals=[];
-   for(let j=0;j<4;j++){let tile=b.slice(i+j*16,i+(j+1)*16);if(tile.some(Boolean)){mask|=1<<j;literals.push(...tile)}}
-   packed.push(mask,...literals);
-  }
- }
- for(let h=0;h<10;h++){
-  let idx=offsets[h],out=[];
-  for(let i=0;i<7;i++){let mask=packed[idx++];for(let j=0;j<4;j++)if(mask&(1<<j)){out.push(...packed.slice(idx,idx+16));idx+=16}else out.push(...Array(16).fill(0))}
-  if(out.some((x,i)=>x!==b[h*448+i])||idx!==(offsets[h+1]??packed.length))throw Error("tile masks roundtrip");
+  packed.push(...packTileMasks(b.slice(h*448,(h+1)*448)));
  }
  const rows=[];for(let i=0;i<packed.length;i+=16)rows.push("    "+packed.slice(i,i+16).map(x=>"0x"+x.toString(16).padStart(2,"0")).join(",")+",");
  const section="\n#ifdef ST_WIDE_DECODE_BENCH\n/* One four-tile presence mask, then exact nonempty 16-byte tiles. */\nstatic const uint16_t wide_tile_offsets[10]={"+offsets.map(x=>x+"u").join(",")+"};\nstatic const uint8_t wide_tile_packed["+packed.length+"u]={\n"+rows.join("\n")+"\n};\n#endif\n";

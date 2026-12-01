@@ -43,6 +43,39 @@ static const uint8_t *unpack_hull(uint8_t hull,uint8_t mode,uint8_t upload){
     }
     return src;
 }
+/* Exercise every byte mask and non-eight group counts used by ending
+ * and showroom. Check guard bytes and source consumption independently. */
+static uint8_t verify_general_bytes(void){
+    uint8_t input[144],expected[128],output[130],i,j,k,mask,count;
+    uint16_t m;
+    for(m=0u;m<256u;m++){
+        mask=(uint8_t)m;k=1u;input[0]=mask;
+        for(j=0u;j<8u;j++){
+            expected[j]=(mask&(1u<<j))?(uint8_t)(17u+j):0u;
+            if(expected[j])input[k++]=expected[j];
+        }
+        memset(output,0x5au,10u);
+        if(st_tile_decode_bytes(input,output+1u,1u)!=input+k ||
+           memcmp(output+1u,expected,8u) || output[0]!=0x5au || output[9]!=0x5au)return 0u;
+    }
+    for(count=0u;count<=16u;count++){
+        k=0u;
+        for(i=0u;i<count;i++){
+            mask=(uint8_t)(i*37u+count);
+            input[k++]=mask;
+            for(j=0u;j<8u;j++){
+                uint8_t v=(mask&(1u<<j))?(uint8_t)(17u+i+j):0u;
+                expected[i*8u+j]=v;
+                if(v)input[k++]=v;
+            }
+        }
+        memset(output,0x5au,sizeof(output));
+        if(st_tile_decode_bytes(input,output+1u,count)!=input+k ||
+           memcmp(output+1u,expected,(uint16_t)count*8u) ||
+           output[0]!=0x5au || output[1u+count*8u]!=0x5au)return 0u;
+    }
+    return 1u;
+}
 static uint8_t verify(uint8_t hull){
     const uint8_t *a=wide_hull_packed+wide_hull_offsets[hull],*b=a;
     uint8_t c[64],d[64],n;
@@ -85,6 +118,7 @@ void main(void){
     /* No timer interrupt; VBlank remains enabled for active-LCD samples. */
     IE_REG &= (uint8_t)~4u;
     VBK_REG=VBK_ATTRIBUTES;
+    if(!verify_general_bytes())ok=0u;
     memset(result,0,sizeof(result));
     for(hull=0u;hull<10u;hull++){
         if(!verify(hull))ok=0u;

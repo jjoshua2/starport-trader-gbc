@@ -32,6 +32,21 @@ static uint8_t *stage;
 static uint8_t results[10][5];
 static uint16_t phase_sum[5];
 static uint8_t direct_ok;
+static uint8_t verify_general_tiles(void){
+    uint8_t input[65u],expected[64u],output[66u],m,i,j,k;
+    for(m=0u;m<16u;m++){
+        input[0]=m;k=1u;
+        for(i=0u;i<4u;i++)for(j=0u;j<16u;j++){
+            uint8_t v=(m&(1u<<i))?(uint8_t)(i*16u+j+1u):0u;
+            expected[i*16u+j]=v;
+            if(v)input[k++]=v;
+        }
+        memset(output,0x5au,sizeof(output));
+        if(st_tile_decode_four_tiles(input,output+1u)!=input+k ||
+           memcmp(output+1u,expected,64u) || output[0]!=0x5au || output[65]!=0x5au)return 0u;
+    }
+    return 1u;
+}
 static uint8_t verify_pair(uint8_t a,uint8_t b){
     const volatile uint8_t *v=(const volatile uint8_t *)VRAM_START;
     uint16_t i;
@@ -126,6 +141,7 @@ void main(void){
     SWITCH_ROM(1u);
     direct_ok=rom_start>=0x4000u && rom_start<=0x8000u-4480u && !(rom_start&15u);
     if(!direct_ok)ok=0u;
+    if(!verify_general_tiles())ok=0u;
     IE_REG&=(uint8_t)~4u;
     VBK_REG=VBK_ATTRIBUTES;
     for(h=0u;h<10u;h++){
