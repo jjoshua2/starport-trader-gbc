@@ -1,6 +1,9 @@
 /* Battery-backed SRAM access for GBDK MBC5+RAM+battery cartridges.
  * The selected mapper is GBC cartridge type 0x1B (MBC5 RAM battery).
  */
+#ifdef __SDCC
+#pragma bank 4
+#endif
 #include <gb/gb.h>
 #include "sram_gb.h"
 #include "save_codec.h"
@@ -15,7 +18,7 @@
 typedef char st_sram_metadata_fits[(2u*ST_SAVE_SLOT_BYTES<=ST_SRAM_SETTINGS_OFFSET)?1:-1];
 typedef char st_sram_selector_capacity[(ST_SAVE_CAREERS==4u)?1:-1];
 static uint8_t selected_slot;
-void st_sram_restore_selected_slot(void){
+void st_sram_restore_selected_slot(void) __banked {
     uint8_t marker;
     ENABLE_RAM; SWITCH_RAM(0u);
     marker=ST_SRAM_BASE[ST_SRAM_SELECTOR_OFFSET];
@@ -23,7 +26,7 @@ void st_sram_restore_selected_slot(void){
     if(marker!=ST_SRAM_SELECTOR(selected_slot))selected_slot=0u;
     SWITCH_RAM(selected_slot); DISABLE_RAM;
 }
-uint8_t st_sram_select_slot(uint8_t slot){
+uint8_t st_sram_select_slot(uint8_t slot) __banked {
     if(slot>=ST_SAVE_CAREERS)return 0u;
     if(slot!=selected_slot){
         ENABLE_RAM; SWITCH_RAM(0u);
@@ -33,19 +36,23 @@ uint8_t st_sram_select_slot(uint8_t slot){
     }
     return 1u;
 }
-uint8_t st_sram_selected_slot(void){return selected_slot;}
-uint8_t st_sram_load(STGame *g){
+/* Hot accessor is callable from any selected ROM bank. */
+uint8_t st_sram_selected_slot(void) __nonbanked {return selected_slot;}
+uint8_t st_sram_load(STGame *g) __banked {
     uint8_t success;
     ENABLE_RAM; SWITCH_RAM(selected_slot);
     success=st_save_recover_slots(g,ST_SRAM_BASE);
     DISABLE_RAM;
     return success;
 }
-void st_sram_save_profile(const STGame *g,const STHighScores *scores){
+static void save_profile(const STGame *g,const STHighScores *scores){
     ENABLE_RAM;SWITCH_RAM(selected_slot);
     st_save_store_profile_slots(ST_SRAM_BASE,g,scores);
     DISABLE_RAM;
 }
-void st_sram_save(const STGame *g){
-    st_sram_save_profile(g,0);
+void st_sram_save_profile(const STGame *g,const STHighScores *scores) __banked {
+    save_profile(g,scores);
+}
+void st_sram_save(const STGame *g) __banked {
+    save_profile(g,0);
 }
