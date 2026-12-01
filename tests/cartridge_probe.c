@@ -79,6 +79,17 @@ static uint8_t probe_upper_rom(void) {
 }
 #endif
 
+/* GBDK printf does not promise field-width/zero-padding support. */
+static void print_mask(const char *label, uint16_t mask) {
+    static const char hex[]="0123456789abcdef";
+    printf("%s",label);
+    putchar(hex[(mask>>12)&15u]);
+    putchar(hex[(mask>>8)&15u]);
+    putchar(hex[(mask>>4)&15u]);
+    putchar(hex[mask&15u]);
+    putchar('\n');
+}
+
 static void report(void) {
     uint16_t first,second;
     cls();
@@ -89,8 +100,8 @@ static void report(void) {
 #endif
     printf("READING SRAM...\n");
     read_masks(&first,&second);
-    printf("P1 MASK: %04x\n",(unsigned int)first);
-    printf("P2 MASK: %04x\n",(unsigned int)second);
+    print_mask("P1 MASK: ",first);
+    print_mask("P2 MASK: ",second);
     printf("\nERASES ALL SAVES!\n");
     printf("BACK UP FIRST.\n");
     printf("A+START WRITE P1\n");
