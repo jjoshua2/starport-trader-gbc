@@ -737,6 +737,33 @@ def check_local_chart(build_rom,planner,directory):
             return json.loads(source[start:end+2])
         font=glyphs("CONSOLE_GLYPHS")
         headings=glyphs("HEADING_GLYPHS")
+        # Audit all packed names, not just the handful visible in this
+        # fixture, independently from the JS generator and C renderer.
+        import re
+        packed_source=(Path(__file__).resolve().parent.parent/"src/local_chart_font.h").read_text()
+        def table(name):
+            start=packed_source.index("{",packed_source.index(name+"["))
+            end=packed_source.index("};",start)
+            return [int(v) for v in re.findall(r"\d+",re.sub(r"/\*.*?\*/","",packed_source[start+1:end]))]
+        widths=table("label_widths")
+        offsets=table("label_offsets")
+        masks=table("label_pixels")
+        assert len(widths)==len(offsets)==120
+        end=0
+        for index,name in enumerate(points):
+            width=sum(len(font[ch][0])+1 for ch in name)-1
+            stride=(width+7)//8
+            expected=[0]*(stride*7)
+            x=0
+            for ch in name:
+                for y,line in enumerate(font[ch]):
+                    for k,bit in enumerate(line):
+                        if bit=="1":expected[y*stride+(x+k)//8]|=128>>((x+k)%8)
+                x+=len(font[ch][0])+1
+            assert widths[index]==width and offsets[index]==end,name
+            assert masks[end:end+len(expected)]==expected,name
+            end+=len(expected)
+        assert end==len(masks)
         def read_pattern(tile):
             addr=0x8000+tile*16 if p.memory[0xff40]&0x10 else 0x9000+(tile if tile<128 else tile-256)*16
             return bytes(p.memory[0,addr:addr+16])

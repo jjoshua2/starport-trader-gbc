@@ -77,16 +77,19 @@ static uint8_t track_valid(const STGame *g,uint8_t tracked){
     for(i=0u;i<n;i++)if(worlds[i]==tracked)return 1u;
     return 0u;
 }
-static void plot(Strip *strip,uint8_t row,int16_t x,int16_t y,uint8_t color){
-    int16_t local=y-(int16_t)(row*8u);
+/* Coordinates have already been projected into 0..143/0..111;
+ * only offsets -4..+4 are applied. Unsigned byte wrap rejects negative
+ * edges and previous/next strips without 16-bit clipped arithmetic. */
+static void plot(Strip *strip,uint8_t row,uint8_t x,uint8_t y,uint8_t color){
+    uint8_t local=(uint8_t)(y-(row<<3u));
     uint8_t *p,mask,col;
-    if(x<0 || x>=WIDTH || local<0 || local>=8)return;
-    col=(uint8_t)x>>3u;
+    if(x>=WIDTH || local>=8u)return;
+    col=x>>3u;
     strip->used[col]=1u;
-    p=strip->pixels+((uint16_t)col<<4u)+((uint8_t)local<<1u);
-    mask=pixel_mask[(uint8_t)x&7u];
-    p[0]=(uint8_t)((p[0]&~mask)|((color&1u)?mask:0u));
-    p[1]=(uint8_t)((p[1]&~mask)|((color&2u)?mask:0u));
+    p=strip->pixels+((uint16_t)col<<4u)+(local<<1u);
+    mask=pixel_mask[x&7u];
+    if(color&1u)p[0]|=mask;else p[0]&=(uint8_t)~mask;
+    if(color&2u)p[1]|=mask;else p[1]&=(uint8_t)~mask;
 }
 static int16_t scaled_delta(int16_t d,uint8_t scale){
     return d+d+(scale==3u?d:0);
@@ -135,38 +138,30 @@ static uint8_t make_arrow(const STSystem *home,const STSystem *w,Point *arrow,ui
     }
     return n;
 }
-static uint8_t overlaps(int16_t x,int16_t y,int16_t w,int16_t h,
-                         int16_t ax,int16_t ay,int16_t aw,int16_t ah){
-    return x<ax+aw && ax<x+w && y<ay+ah && ay<y+h;
-}
-/* Labels move; stars never do. Reserve actual marker/white cursor
- * bounds, the bearing indicator and previously placed text. If none
- * of four positions fits, omit the label (name remains in the HUD). */
+/* Keep the exact old rectangle overlap rules. Once a candidate is
+ * within the chart, its padded bounds and all marker extents fit in
+ * unsigned bytes. Compare expanded point centers, avoiding eight
+ * 16-bit stack arguments per rectangle test. */
 static uint8_t fit_label(const Point *points,uint8_t n,const Point *arrow,uint8_t arrows,
                           const Label *labels,uint8_t count,int16_t x,int16_t y,uint8_t width){
-    uint8_t i;
+    uint8_t i,x0,x1,y0,y1;
     if(x<2 || y<2 || x+width>WIDTH-2 || y+LABEL_HEIGHT>HEIGHT-2)return 0u;
+    x0=(uint8_t)(x-1);x1=(uint8_t)(x+width+1u);
+    y0=(uint8_t)(y-1);y1=(uint8_t)(y+LABEL_HEIGHT+1u);
     for(i=0u;i<n;i++){
         const Point *p=&points[i];
         uint8_t margin=(p->kind&3u)==1u && !(p->kind&POINT_QUEST)?2u:5u;
-        if(overlaps(x-1,y-1,width+2u,LABEL_HEIGHT+2u,(int16_t)p->x-margin,
-            (int16_t)p->y-margin,2u*margin+1u,2u*margin+1u))return 0u;
+        if((uint8_t)(p->x+margin)>=x0 && p->x<(uint8_t)(x1+margin) &&
+           (uint8_t)(p->y+margin)>=y0 && p->y<(uint8_t)(y1+margin))return 0u;
     }
-    for(i=0u;i<arrows;i++)if(overlaps(x-1,y-1,width+2u,LABEL_HEIGHT+2u,
-        arrow[i].x,arrow[i].y,1,1))return 0u;
-    for(i=0u;i<count;i++)if(overlaps(x-1,y-1,width+2u,LABEL_HEIGHT+2u,
-        labels[i].x,labels[i].y,labels[i].width,LABEL_HEIGHT))return 0u;
+    for(i=0u;i<arrows;i++)if(arrow[i].x>=x0 && arrow[i].x<x1 &&
+        arrow[i].y>=y0 && arrow[i].y<y1)return 0u;
+    for(i=0u;i<count;i++){
+        const Label *l=&labels[i];
+        if(x0<(uint8_t)(l->x+l->width) && l->x<x1 &&
+           y0<(uint8_t)(l->y+LABEL_HEIGHT) && l->y<y1)return 0u;
+    }
     return 1u;
-}
-static const uint8_t *label_glyph(uint8_t ch){
-    if(ch>='A' && ch<='Z')return label_font[ch-'A'];
-    if(ch>='a' && ch<='z')return label_font[26u+ch-'a'];
-    return label_font[0u];
-}
-static uint8_t label_width(const char *name){
-    uint8_t width=0u;
-    while(*name)width+=(uint8_t)(label_glyph((uint8_t)*name++)[0]+1u);
-    return width?width-1u:0u;
 }
 static uint8_t make_labels(const Point *points,uint8_t n,const Point *arrow,uint8_t arrows,Label *labels){
     uint8_t pass,i,count=0u;
@@ -179,7 +174,7 @@ static uint8_t make_labels(const Point *points,uint8_t n,const Point *arrow,uint
         uint8_t width,k,side;
         int16_t x,y;
         if(priority!=pass)continue;
-        width=label_width(st_system_names[p->world]);
+        width=label_widths[p->world];
         for(k=0u;k<4u;k++){
             side=k<2u?(uint8_t)(k^(p->x<CX)):k;
             if(side==0u){x=(int16_t)p->x+7;y=(int16_t)p->y-3;}
@@ -196,34 +191,39 @@ static uint8_t make_labels(const Point *points,uint8_t n,const Point *arrow,uint
     }
     return count;
 }
-/* Blend a whole glyph row into at most two tile bytes, rather than
- * re-running the clipped point plotter for every individual lit pixel.
- * make_labels has already checked the full rectangle and map bounds. */
-static void label_mask(Strip *strip,uint8_t col,uint8_t offset,uint8_t mask,uint8_t ink){
-    uint8_t *p;
-    if(!mask)return;
-    strip->used[col]=1u;
-    p=strip->pixels+((uint16_t)col<<4u)+offset;
-    if(ink&1u)p[0]|=mask;else p[0]&=(uint8_t)~mask;
-    if(ink&2u)p[1]|=mask;else p[1]&=(uint8_t)~mask;
-}
+/* Every catalog name is now one packed one-bit mask, including
+ * inter-letter spacing and descenders. Shift whole name rows into the
+ * tile-aligned strip; each destination byte is touched at most once.
+ * Labels never overlap marker bounds. No per-glyph calls or lookups.
+ * The same generated mask drives both width and pixels. */
 static void draw_label(Strip *strip,uint8_t row,const Label *label){
-    uint8_t r,start=0u,stop=LABEL_HEIGHT,x=label->x,top=row*8u;
-    const char *name=st_system_names[label->world];
+    uint8_t r,start=0u,stop=LABEL_HEIGHT,top=row<<3u;
+    uint8_t col=label->x>>3u,shift=label->x&7u,stride=(label->width+7u)>>3u;
+    const uint8_t *src;
+    uint8_t offset;
     if(label->y+LABEL_HEIGHT<=top || label->y>=top+8u)return;
     if(label->y<top)start=top-label->y;
     if(label->y+stop>top+8u)stop=top+8u-label->y;
-    while(*name){
-        const uint8_t *glyph=label_glyph((uint8_t)*name++);
-        uint8_t col=x>>3u,shift=x&7u,offset=(uint8_t)((label->y+start-top)*2u);
-        for(r=start;r<stop;r++,offset+=2u){
-            uint8_t bits=glyph[r+1u];
-            if(!bits)continue;
-            label_mask(strip,col,offset,bits>>shift,label->ink);
-            if(shift && shift+glyph[0]>8u)
-                label_mask(strip,col+1u,offset,(uint8_t)(bits<<(8u-shift)),label->ink);
+    src=label_pixels+label_offsets[label->world]+(uint16_t)start*stride;
+    offset=(uint8_t)((label->y+start-top)*2u);
+    for(r=start;r<stop;r++,offset+=2u){
+        uint8_t c=col,n=stride,carry=0u;
+        uint8_t *dst=strip->pixels+((uint16_t)col<<4u)+offset;
+        do{
+            uint8_t bits=*src++,mask=(uint8_t)(carry|(bits>>shift));
+            carry=shift?(uint8_t)(bits<<(8u-shift)):0u;
+            if(mask){
+                strip->used[c]=1u;
+                if(label->ink&1u)dst[0]|=mask;else dst[0]&=(uint8_t)~mask;
+                dst[1]|=mask;
+            }
+            ++c;dst+=16u;
+        }while(--n);
+        if(carry){
+            strip->used[c]=1u;
+            if(label->ink&1u)dst[0]|=carry;else dst[0]&=(uint8_t)~carry;
+            dst[1]|=carry;
         }
-        x+=glyph[0]+1u;
     }
 }
 /* Exact shared thin glyphs with fixed HUD cells, plus medium uppercase
