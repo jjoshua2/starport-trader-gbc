@@ -11,27 +11,35 @@ def complete_map(p):
                  for bank in (0,1) for y in range(18))
 
 def dock_art(p,row):
+    hub=row==7
+    x,w,h=(12,8,9) if hub else (15,5,6)
     data=[]
-    for y in range(row,row+6):
-        pos=0x9800+32*y+15
-        assert bytes(p.memory[1,pos:pos+5])==b"\x0f"*5
-        data.extend(p.memory[0,pos:pos+5])
-    assert data==[100,101,102,103,104,105,106,107,108,109,110,91,92,93,111,112,94,95,96,113,114,115,116,117,118,119,120,121,122,123],data
+    for y in range(row,row+h):
+        pos=0x9800+32*y+x
+        assert bytes(p.memory[1,pos:pos+w])==bytes([15])*w
+        data.extend(p.memory[0,pos:pos+w])
+    assert [v for v in data if 91<=v<=96]==list(range(91,97)),data
+    assert all(91<=v<=96 or 100<=v<=(166 if hub else 123) for v in data),data
+    if hub:
+        assert data[34:37]==[91,92,93] and data[42:45]==[94,95,96]
+        assert data[47]==166
+    else:
+        assert data[11:14]==[91,92,93] and data[16:19]==[94,95,96]
     return tuple(data)
 
 def check_dock_visuals(p):
     before=raw(p)
     out=Path("build/smoke");out.mkdir(parents=True,exist_ok=True)
-    art=dock_art(p,9)
+    art=dock_art(p,7)
     p.tick(1,render=True)
     p.screen.image.save(out/"dock-hub.png")
-    assert len(p.screen.image.convert("RGB").crop((120,72,160,120)).getcolors())>=3
+    assert len(p.screen.image.convert("RGB").crop((96,56,160,128)).getcolors())>=3
     assert p.memory[1,0x9800+7*32]==6
     first=complete_map(p)
     press(p,"down")
     second=complete_map(p)
     assert p.memory[1,0x9800+9*32]==6 and p.memory[1,0x9800+7*32]==0
-    assert dock_art(p,9)==art
+    assert dock_art(p,7)==art
     press(p,"up")
     assert complete_map(p)==first
     p.button_press("down")
@@ -134,7 +142,7 @@ def check_tips(rom,planner):
             assert rows[3]=="Credits: 970" and "Fuel 14/14" in rows[4],rows
             # Returned to the styled hub, not a blank attribute plane.
             assert p.memory[1,0x9800+3*32]==2 and p.memory[1,0x9800+11*32]==0
-            dock_art(p,9)
+            dock_art(p,7)
             press(p,"select");press(p,"up")
             rows=screen_lines(p)
             assert rows[4].endswith("OFF") and rows[5].endswith("ON"),rows
@@ -189,7 +197,7 @@ def check_tech_docks(rom,planner):
             try:
                 press(p,"a",settle=1200)
                 before=cartridge(p)
-                art=dock_art(p,9)
+                art=dock_art(p,7)
                 unsigned=bool(p.memory[0xff40]&0x10)
                 def tile(v):
                     addr=0x8000+v*16 if unsigned else 0x9000+16*(v if v<128 else v-256)
@@ -203,17 +211,19 @@ def check_tech_docks(rom,planner):
                 else:assert ship==hull,"Planet art changed actual hull patterns"
                 p.tick(1,render=True)
                 img=p.screen.image.convert("RGB")
-                assert len(img.crop((120,72,160,120)).getcolors())==4
+                assert len(img.crop((96,56,160,128)).getcolors())==4
                 img.save(out/f"dock-tech-{tech}.png")
                 press(p,"select")
                 assert screen_lines(p)[6].startswith(f"Tech {tech}:")
                 press(p,"b")
-                assert dock_art(p,9)==art
+                assert dock_art(p,7)==art
                 assert b"".join(tile(v) for v in art if v>=100)==scenery
                 open_hub_option(p,"SERVICE SHIP")
-                assert dock_art(p,5)==art
-                assert b"".join(tile(v) for v in art if v>=100)==scenery
+                service_art=dock_art(p,5)
+                assert b"".join(tile(v) for v in service_art if 91<=v<=96)==hull
                 press(p,"b")
+                assert dock_art(p,7)==art
+                assert b"".join(tile(v) for v in art if v>=100)==scenery
                 assert cartridge(p)==before,"Browsing local artwork changed the save"
             finally:p.stop(save=False)
     assert len(landscapes)==8
