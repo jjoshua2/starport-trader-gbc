@@ -223,6 +223,29 @@ static void local_text(uint8_t x,uint8_t row,const char *value,uint8_t heading){
     VBK_REG=VBK_TILES;
     if(n)set_bkg_tiles(x,row,n,1u,tiles);
 }
+/* The canonical thin digit glyphs use both bitplanes. Copy the exact
+ * shapes into single-plane low/high digits so the key matches the
+ * technology marker hues without allocating another sprite. */
+static void local_tech_legend(uint8_t known){
+    uint8_t digits[8u*16u],ids[8],i,j;
+    const uint8_t *src=ui_font_tiles+('0'-' ')*16u;
+    for(i=0u;i<8u;i++){
+        ids[i]=ST_LOCAL_TECH_DIGITS+i;
+        for(j=0u;j<8u;j++,src+=2u){
+            uint8_t index=(uint8_t)(i*16u+j*2u);
+            digits[index]=(i&1u)?0u:src[0];
+            digits[index+1u]=(i&1u)?src[1]:0u;
+        }
+    }
+    VBK_REG=VBK_TILES;
+    set_bkg_data(ST_LOCAL_TECH_DIGITS,8u,digits);
+    local_text(0u,1u,"Tech",0u);
+    set_bkg_tiles(5u,1u,8u,1u,ids);
+    local_text(14u,1u,known?"*Quest":"+ Warp",0u);
+    st_local_tech_key();
+    if(known)fill_bkg_rect_attributes(14u,1u,6u,1u,ST_UI_CAUTION);
+    VBK_REG=VBK_TILES;
+}
 void st_hide_local_chart(void) ST_GAME_BANKED {
     uint8_t i;
     HIDE_SPRITES;
@@ -271,6 +294,7 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     uint8_t bits[ST_MAP_REACHABLE_BYTES],ring[43];
     uint8_t quests[ST_MAP_QUEST_MAX],known=st_map_quest_targets(g,quests),q;
     uint8_t scale=local_scale(g),i,n=0u,arrows=0u,row,dy,rx,label_count;
+    uint8_t has_track=track_valid(g,tracked);
     uint8_t radius=g->fuel>20u?40u:(uint8_t)(scale*g->fuel);
     if(radius>42u)radius=42u;
     st_ui_colors_begin(1u);
@@ -283,25 +307,19 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     local_text(0u,0u,"NAV / LOCAL",1u);
     sprintf(buf,"%u/%upc",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
     local_text(12u,0u,buf,0u);
-    if(track_valid(g,tracked)){
+    if(has_track){
         const STSystem *goal=&g->galaxy.systems[tracked];
         sprintf(buf,"Goal: %s",st_system_names[tracked]);
         local_text(0u,1u,buf,0u);
         sprintf(buf,"%u pc",(unsigned)st_travel_distance(home,goal));
         local_text(14u,1u,buf,0u);
         arrows=make_arrow(home,goal,arrow,scale,radius);
-    }else if(known){
-        local_text(0u,1u,"Hue:tech",0u);
-        local_text(10u,1u,"Gold:quest",0u);
-    }else local_text(0u,1u,"Hue:tech Big:warp",0u);
+    }
     st_ui_color_row(0u,ST_UI_HEADING);
     fill_bkg_rect_attributes(12u,0u,8u,1u,ST_UI_INFO);
     VBK_REG=VBK_TILES;
-    st_ui_color_row(1u,track_valid(g,tracked)?ST_UI_CAUTION:ST_UI_INFO);
-    if(known && !track_valid(g,tracked)){
-        fill_bkg_rect_attributes(10u,1u,10u,1u,ST_UI_CAUTION);
-        VBK_REG=VBK_TILES;
-    }
+    st_ui_color_row(1u,has_track?ST_UI_CAUTION:ST_UI_INFO);
+    if(!has_track)local_tech_legend(known);
     st_map_reachable_set(g,bits);
     for(i=0u;i<ST_SYSTEMS;i++){
         const STSystem *w=&g->galaxy.systems[i];

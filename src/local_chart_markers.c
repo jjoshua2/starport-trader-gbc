@@ -35,6 +35,23 @@ static const palette_color_t cursor_ink[4]={
 static const uint8_t cursor_tile[16]={
     0xc3,0xc3,0x81,0x81,0,0,0,0,0,0,0,0,0x81,0x81,0xc3,0xc3
 };
+/* Four unused local BG palettes: blank/background cells using palette
+ * zero retain the identical space color. The map raster remains palette
+ * six, headings one, secondary text two and quest text four. */
+void st_local_tech_key(void) ST_GAME_BANKED {
+    static const uint8_t palette_ids[4]={0u,3u,5u,7u};
+    palette_color_t colors[4];
+    uint8_t i;
+    colors[0]=RGB(1,4,9);
+    for(i=0u;i<4u;i++){
+        colors[1]=tech_ink[i][1];
+        colors[2]=tech_ink[i][2];
+        colors[3]=tech_ink[i][3];
+        set_bkg_palette(palette_ids[i],1u,colors);
+        fill_bkg_rect_attributes(5u+i*2u,1u,2u,1u,palette_ids[i]);
+    }
+    VBK_REG=VBK_TILES;
+}
 void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n) ST_GAME_BANKED {
     uint8_t scanlines[ST_LOCAL_HEIGHT],i,pass,slot=1u;
     memset(scanlines,0,sizeof(scanlines));

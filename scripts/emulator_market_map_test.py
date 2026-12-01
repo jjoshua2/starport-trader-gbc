@@ -644,6 +644,7 @@ def check_local_chart(build_rom,planner,directory):
         def decode(tile):
             if 191<=tile<217:return chr(ord("A")+tile-191)
             if 96<=tile<191:return chr(32+tile-96)
+            if 217<=tile<225:return str(tile-217)
             return chr(tile+32)
         return ["".join(decode(tile) for tile in row).strip()
                 for row in region(p,0,0,20,18)]
@@ -825,6 +826,22 @@ def check_local_chart(build_rom,planner,directory):
             assert read_pattern(191+ord(ch)-65)==expected_pattern(headings[ch],0),ch
         top=region(p,0,0,20,1)[0]
         assert top[0:3]==[204,191,212],top
+        def verify_tech_key(known):
+            assert region(p,5,1,8,1)[0]==list(range(217,225))
+            expected=bytes([2]*5+[0,0,3,3,5,5,7,7]+[2]+[4 if known else 2]*6)
+            assert map_attributes(p)[1]==expected
+            hues=((24,15,9),(31,23,19),(13,24,14),(22,31,21),
+                  (9,21,28),(21,28,31),(24,14,29),(31,24,31))
+            image=p.screen.image.convert("RGB")
+            for n,hue in enumerate(hues):
+                pattern=expected_pattern(font[str(n)],1)
+                packed=bytes(value if (i%2)==(n%2) else 0 for i,value in enumerate(pattern))
+                assert read_pattern(217+n)==packed
+                expected_rgb=tuple(value*8 for value in hue)
+                for y in range(8):
+                    for x in range(8):
+                        if pattern[2*y]&(128>>x):
+                            assert image.getpixel((40+n*8+x,8+y))==expected_rgb,(n,x,y)
         def has_label(name,ink):
             x,y,_=points[name]
             width=sum(len(font[ch][0])+1 for ch in name)-1
@@ -889,8 +906,8 @@ def check_local_chart(build_rom,planner,directory):
         press(p,"b");press(p,"b");press(p,"select");press(p,"right");press(p,"select");press(p,"select")
         press(p,"b");press(p,"b")
         open_hub_option(p,"GALAXY MAP");local_entry()
-        assert local_rows()[1]=="Hue:tech  Gold:quest"
-        assert map_attributes(p)[1]==bytes([2])*10+bytes([4])*10
+        assert local_rows()[1]=="Tech 01234567 *Quest"
+        verify_tech_key(True)
         p.screen.image.save("build/smoke/navigator-local-clear.png")
         press(p,"b");press(p,"b")
         assert banks()==initial,"Local chart or tracking wrote SRAM"
@@ -913,9 +930,9 @@ def check_local_chart(build_rom,planner,directory):
         assert data2==data,"Ordinary-trading comparison must preserve exact geometry and tank"
         open_hub_option(p,"GALAXY MAP")
         ordinaryframes=local_entry()
-        assert local_rows()[1]=="Hue:tech Big:warp"
+        assert local_rows()[1]=="Tech 01234567 + Warp"
         assert local_rows()[17]=="U/D Pick A:Go B:Map"
-        assert map_attributes(p)[1]==bytes([2])*20
+        verify_tech_key(False)
         # No hidden or artificially activated quest art anywhere in the
         # background. Every actual star still uses the true range color.
         assert all(pixel_index(x,y)!=3 for y in range(104) for x in range(144))
@@ -951,7 +968,8 @@ def check_local_chart(build_rom,planner,directory):
         assert tank==18
         open_hub_option(p,"GALAXY MAP")
         longframes=local_entry()
-        assert local_rows()[0].endswith(f"{fuel}/{tank}pc") and local_rows()[1]=="Hue:tech Big:warp"
+        assert local_rows()[0].endswith(f"{fuel}/{tank}pc") and local_rows()[1]=="Tech 01234567 + Warp"
+        verify_tech_key(False)
         points,metadata=decode_points(data,hx,hy,2)
         verify_markers()
         for name,(x,y,near) in points.items():
