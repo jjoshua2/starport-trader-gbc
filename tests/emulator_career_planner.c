@@ -861,8 +861,9 @@ int main(int argc, char *argv[]) {
         printf("HOME %s %u %u %u %u\n",st_system_names[game.current],(unsigned)home->x,(unsigned)home->y,(unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game));
         for(offset=0;offset<ST_SYSTEMS;offset++){
             const STSystem *s=&game.galaxy.systems[offset];
-            printf("%s %u %u %u\n",st_system_names[offset],(unsigned)s->x,(unsigned)s->y,
-                (unsigned)st_map_is_reachable(&game,(uint8_t)offset));
+            printf("%s %u %u %u %u %s\n",st_system_names[offset],(unsigned)s->x,(unsigned)s->y,
+                (unsigned)st_map_is_reachable(&game,(uint8_t)offset),(unsigned)s->market.tech,
+                st_politics[s->market.politics].name);
         }
         return 0;
     }

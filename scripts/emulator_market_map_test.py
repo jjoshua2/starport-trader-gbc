@@ -668,9 +668,15 @@ def check_local_chart(build_rom,planner,directory):
         scale=3 if tank<=14 else 2
         assert tank==14 and scale==3
         points={}
-        for item in data[1:]:
-            name,x,y,near=item.split()
-            points[name]=(72+scale*(int(x)-hx),56+scale*(int(y)-hy),int(near))
+        metadata={}
+        def decode_points(rows,hx,hy,scale):
+            points,metadata={},{}
+            for item in rows[1:]:
+                name,x,y,near,tech,gov=item.split(maxsplit=5)
+                points[name]=(72+scale*(int(x)-hx),52+scale*(int(y)-hy),int(near))
+                metadata[name]=(int(tech),gov)
+            return points,metadata
+        points,metadata=decode_points(data,hx,hy,scale)
         assert len(points)==120
         press(p,"select");press(p,"right");press(p,"select")
         assert "TRACK DESTINATION" in screen_lines(p)
@@ -692,20 +698,58 @@ def check_local_chart(build_rom,planner,directory):
         original=snapshot()
         frames=local_entry()
         assert local_rows()[1].startswith("Goal: Daled") and local_rows()[1].endswith("97 pc"),local_rows()
-        attrs=map_attributes(p,1,2,18,14)
+        attrs=map_attributes(p,1,2,18,13)
         assert all(row==bytes([14])*18 for row in attrs),attrs
         img=p.screen.image.convert("RGB")
-        colors={0:set(),1:set(),2:set()}
-        for name,(x,y,near) in points.items():
-            if 0<=x<144 and 0<=y<112:
-                colors[2 if name==home else near].add(img.getpixel((x+8,y+16)))
-        assert all(len(c)==1 for c in colors.values()),colors
-        assert len(set.union(*colors.values()))==3,colors
-        far,near,green=[next(iter(colors[i])) for i in range(3)]
-        assert green[1]>green[0] and green[1]>green[2],green
+        # All actual rendered RGB centers, OBJ palette families and
+        # admission priorities are checked against the independent save
+        # planner. One slot/scanline is reserved for the white reticle.
+        def verify_markers():
+            used=[0]*104
+            expected=[]
+            for group in range(3):
+                for name,(x,y,reachable) in points.items():
+                    priority=0 if name==home else 1 if reachable else 2
+                    if priority!=group or len(expected)==39:continue
+                    if not (4<=x<140 and 4<=y<100):continue
+                    if any(v>=9 for v in used[y-4:y+4]):continue
+                    for yy in range(y-4,y+4):used[yy]+=1
+                    tech,gov=metadata[name]
+                    tile=242+tech%2 if name==home else 240+tech%2 if reachable else 244
+                    expected.append((name,bytes([y+28,x+12,tile,tech//2])))
+            visible=[bytes(p.memory[0xfe00+i*4:0xfe04+i*4]) for i in range(1,40)
+                     if 8<p.memory[0xfe00+i*4]<160 and 0<p.memory[0xfe01+i*4]<168]
+            assert visible==[v for _,v in expected],(visible,expected)
+            assert max(used)<=9
+            hues=(((24,15,9),(31,23,19),(12,7,5)),
+                  ((13,24,14),(22,31,21),(6,12,7)),
+                  ((9,21,28),(21,28,31),(5,10,14)),
+                  ((24,14,29),(31,24,31),(12,7,15)))
+            image=p.screen.image.convert("RGB")
+            for name,_ in expected:
+                x,y,reachable=points[name]
+                tech,_=metadata[name]
+                expected_rgb=tuple(v*8 for v in hues[tech//2][tech%2 if reachable or name==home else 2])
+                assert image.getpixel((x+8,y+16))==expected_rgb,(name,tech,expected_rgb,image.getpixel((x+8,y+16)))
+            # Every reachable world within the safe chart is admitted
+            # for these fixtures, independent of the current selection.
+            assert all(any(name==n for n,_ in expected) for name,(x,y,near) in points.items()
+                       if near and 4<=x<140 and 4<=y<100)
+            selected=local_rows()[15].split()[0].lstrip("*")
+            if selected in points:
+                x,y,reachable=points[selected]
+                assert reachable
+                tech,gov=metadata[selected]
+                assert local_rows()[16]==f"T{tech} {gov}",local_rows()
+                if 4<=x<140 and 4<=y<100:
+                    assert bytes(p.memory[0xfe00:0xfe04])==bytes([y+28,x+12,255,15])
+                else:assert p.memory[0xfe00]==0
+            assert bytes(p.memory[1,0x8ff0:0x9000])==bytes([195,195,129,129]+[0]*8+[129,129,195,195])
+            return expected
+        verify_markers()
         x,y,_=points["Japori"]
-        gold=img.getpixel((x+8-3,y+16-3))
-        assert gold!=green and gold[0]>gold[2],gold
+        gold=(248,208,72)
+        assert img.getpixel((x+8-3,y+16-3))==gold
         # Inspect the actual background bits as the cursor may cover a
         # corner. BG pattern address follows LCDC's signed/unsigned mode.
         def pixel_index(x,y):
@@ -719,14 +763,15 @@ def check_local_chart(build_rom,planner,directory):
             return ((lo>>bit)&1)|(((hi>>bit)&1)<<1)
         for name in ("Japori","Utopia"):
             x,y,reachable=points[name]
-            assert 3<=x<141 and 3<=y<109 and reachable
+            assert 4<=x<140 and 4<=y<100 and reachable
             assert pixel_index(x,y)==2,(name,x,y)
             assert all(pixel_index(x+dx,y+dy)==3 for dx in (-3,3) for dy in (-3,3)),name
             assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-2,-3),(2,-3),(-3,2),(3,2))),name
-        ids=region(p,1,2,18,14)
-        assert sum(row.count(252) for row in ids)>30,"Sparse raster did not use shared blank tile"
+            assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-4,0),(4,0),(0,-4),(0,4),(-2,-2),(2,2))),name
+        ids=region(p,1,2,18,13)
+        assert sum(row.count(234) for row in ids)>30,"Sparse raster did not use shared blank tile"
         assert bytes(p.memory[1,0x9800+12:0x9800+20])==bytes([2])*8
-        assert all(p.memory[0,0x9800+(2+y)*32]==253 and p.memory[0,0x9800+(2+y)*32+19]==253 for y in range(14))
+        assert all(p.memory[0,0x9800+(2+y)*32]==235 and p.memory[0,0x9800+(2+y)*32+19]==235 for y in range(13))
         # Use the canonical source, independently of the packed C atlas.
         # Check both actual HUD VRAM patterns and proportional chart labels.
         import json
@@ -785,7 +830,7 @@ def check_local_chart(build_rom,planner,directory):
             width=sum(len(font[ch][0])+1 for ch in name)-1
             positions=((x+7,y-3),(x-width-6,y-3),(x-width//2,y-13),(x-width//2,y+7))
             for lx,ly in positions:
-                if lx<2 or ly<2 or lx+width>142 or ly+7>110:continue
+                if lx<2 or ly<2 or lx+width>142 or ly+7>102:continue
                 offset=0
                 good=True
                 for ch in name:
@@ -800,12 +845,9 @@ def check_local_chart(build_rom,planner,directory):
         assert has_label("Japori",3) and has_label("Utopia",3),"Known nearby objective names missing"
         assert any(has_label(name,2) for name,(_,_,reachable) in points.items()
                    if reachable and name not in ("Japori","Utopia")), "No labeled ordinary destination"
-        assert sum(near)>sum(far) and near[2]>near[0],colors
-        # The circle is geometric, and the gold bearing is distinct from
-        # the white selected destination (not an optimized route).
-        if fuel:
-            assert img.getpixel((80+scale*fuel,72)) in (far,near,gold)
-        assert sum(1 for y in range(16,128) for x in range(8,152)
+        # Ring geometry is retained independently of the color overlays.
+        if fuel:assert pixel_index(72+scale*fuel,52) in (1,2,3)
+        assert sum(1 for y in range(16,120) for x in range(8,152)
                    if img.getpixel((x,y))==gold)>9
         p.screen.image.save("build/smoke/navigator-local-tracked.png")
         first=snapshot()
@@ -841,12 +883,13 @@ def check_local_chart(build_rom,planner,directory):
         open_hub_option(p,"GALAXY MAP");local_entry()
         assert local_rows()[1].startswith("Goal: Utopia") and local_rows()[1].endswith("pc")
         x,y,_=points["Utopia"]
-        assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-4,0),(4,0),(0,-4),(0,4)))
+        assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-5,0),(5,0),(0,-5),(0,5)))
+        verify_markers()
         p.screen.image.save("build/smoke/navigator-local-objective.png")
         press(p,"b");press(p,"b");press(p,"select");press(p,"right");press(p,"select");press(p,"select")
         press(p,"b");press(p,"b")
         open_hub_option(p,"GALAXY MAP");local_entry()
-        assert local_rows()[1]=="Cyan:warp Gold:quest"
+        assert local_rows()[1]=="Hue:tech  Gold:quest"
         assert map_attributes(p)[1]==bytes([2])*10+bytes([4])*10
         p.screen.image.save("build/smoke/navigator-local-clear.png")
         press(p,"b");press(p,"b")
@@ -870,39 +913,28 @@ def check_local_chart(build_rom,planner,directory):
         assert data2==data,"Ordinary-trading comparison must preserve exact geometry and tank"
         open_hub_option(p,"GALAXY MAP")
         ordinaryframes=local_entry()
-        assert local_rows()[1]=="Cyan: in range"
+        assert local_rows()[1]=="Hue:tech Big:warp"
         assert local_rows()[17]=="U/D Pick A:Go B:Map"
         assert map_attributes(p)[1]==bytes([2])*20
         # No hidden or artificially activated quest art anywhere in the
         # background. Every actual star still uses the true range color.
-        assert all(pixel_index(x,y)!=3 for y in range(112) for x in range(144))
+        assert all(pixel_index(x,y)!=3 for y in range(104) for x in range(144))
         for name,(x,y,reachable) in points.items():
-            if 0<=x<144 and 0<=y<112:
+            if 0<=x<144 and 0<=y<104:
                 assert pixel_index(x,y)==(2 if reachable or name==home else 1),(name,x,y)
-        def verify_pointer():
-            # Exactly the origin and one selected target sprite visible;
-            # OBJ bank 1 tile 255 contains the white pointer, not a box.
-            visible=[i for i in range(40) if 8<p.memory[0xfe00+i*4]<160 and
-                     0<p.memory[0xfe01+i*4]<168]
-            assert visible==[38,39],visible
-            selected=local_rows()[16].split()[0]
-            x,y,reachable=points[selected]
-            assert reachable
-            assert bytes(p.memory[0xfe9c:0xfea0])==bytes([16+y+12,8+x+4,255,15])
-            assert bytes(p.memory[1,0x8ff0:0x9000])==bytes([62,62,28,28,8,8]+[0]*10)
-        verify_pointer()
+        verify_markers()
         p.screen.image.save("build/smoke/navigator-local-trading.png")
         first=snapshot()
         press(p,"down")
-        verify_pointer()
+        verify_markers()
         assert snapshot()!=first
         p.screen.image.save("build/smoke/navigator-local-trading-next.png")
         press(p,"up")
-        verify_pointer()
+        verify_markers()
         assert snapshot()==first
         press(p,"b");press(p,"b")
         assert not p.memory[0xff40]&2 and banks()==initial
-        print(f"LOCAL_CHART ordinary trading entry {ordinaryframes}f, one visible cursor, no quest art or SRAM writes",flush=True)
+        print(f"LOCAL_CHART ordinary trading entry {ordinaryframes}f, technology hues, one cursor, no quest art or SRAM writes",flush=True)
     finally:p.stop(save=False)
     # A real fitted compactor keeps the wider view.
     longrom=directory/"local-long-range.gbc"
@@ -919,12 +951,12 @@ def check_local_chart(build_rom,planner,directory):
         assert tank==18
         open_hub_option(p,"GALAXY MAP")
         longframes=local_entry()
-        assert local_rows()[0].endswith(f"{fuel}/{tank}pc") and local_rows()[1]=="Cyan: in range"
-        for item in data[1:]:
-            name,x,y,near=item.split()
-            x,y=72+2*(int(x)-hx),56+2*(int(y)-hy)
-            if name!=home and 0<=x<144 and 0<=y<112:
-                assert pixel_index(x,y)==(2 if int(near) else 1),(name,x,y,near)
+        assert local_rows()[0].endswith(f"{fuel}/{tank}pc") and local_rows()[1]=="Hue:tech Big:warp"
+        points,metadata=decode_points(data,hx,hy,2)
+        verify_markers()
+        for name,(x,y,near) in points.items():
+            if name!=home and 0<=x<144 and 0<=y<104:
+                assert pixel_index(x,y)==(2 if near else 1),(name,x,y,near)
         p.screen.image.save("build/smoke/navigator-local-long-range.png")
         press(p,"b");press(p,"b")
         assert not p.memory[0xff40]&2 and banks()==initial

@@ -12,19 +12,17 @@
 #include "ui_colors.h"
 #include "ui_font_tiles.h"
 #include "local_chart_font.h"
+#include "local_chart_markers.h"
 
 #define COLS 18u
-#define ROWS 14u
-#define WIDTH 144
-#define HEIGHT 112
+#define ROWS 13u
+#define WIDTH ST_LOCAL_WIDTH
+#define HEIGHT ST_LOCAL_HEIGHT
 #define CX 72
-#define CY 56
-#define CHART_X 8
-#define CHART_Y 16
-#define CURSOR 39u
-#define HOME_SPRITE 38u
-#define CURSOR_TILE 255u
-#define HOME_TILE 254u
+#define CY 52
+#define CHART_X ST_LOCAL_X
+#define CHART_Y ST_LOCAL_Y
+#define CURSOR ST_LOCAL_CURSOR
 #define BLANK_TILE (COLS*ROWS)
 #define RAIL_TILE (BLANK_TILE+1u)
 #define FOOTER_ROW (2u+ROWS)
@@ -34,10 +32,9 @@
 #define LOCAL_HEADING_BASE 191u
 /* Bank 0 local HUD only: do not replace global ASCII glyphs 0..94.
  * Bank 1 owns the chart raster. Other pages retain their normal fonts. */
-/* BG bank 1: sparse 252-tile raster, one shared blank tile and a rail.
- * Two independent OBJ tiles for the green origin and white selection.
- * Strip pixels/dirty columns and compact point arrays are stack-local. */
-typedef struct {uint8_t x,y,kind,world;} Point;
+/* BG bank 1: sparse 234-tile raster, shared blank and rail.
+ * Separate bounded OBJ technology overlays; no persistent scratch. */
+typedef STLocalPoint Point;
 typedef struct {uint8_t x,y,width,world,ink;} Label;
 typedef struct {uint8_t pixels[COLS*16u],used[COLS];} Strip;
 #define POINT_QUEST 4u
@@ -48,20 +45,6 @@ static const palette_color_t text_ink[4]={
 };
 static const palette_color_t plot_ink[4]={
     RGB(1,4,9),RGB(13,17,23),RGB(10,29,31),RGB(31,26,9)
-};
-static const palette_color_t cursor_ink[4]={
-    RGB(1,4,9),RGB(18,19,20),RGB(25,26,27),RGB(31,31,29)
-};
-/* One white downward pointer above the manually chosen planet.
- * Never a second square/bracket that resembles a quest marker. */
-static const uint8_t cursor_tile[16]={
-    0x3e,0x3e,0x1c,0x1c,0x08,0x08,0,0,0,0,0,0,0,0,0,0
-};
-static const palette_color_t home_ink[4]={
-    RGB(1,4,9),RGB(6,14,9),RGB(11,23,13),RGB(15,31,17)
-};
-static const uint8_t home_tile[16]={
-    0,0,0,0,0x08,0x08,0x1c,0x1c,0x3e,0x3e,0x1c,0x1c,0x08,0x08,0,0
 };
 static const uint8_t blank_tile[16]={0};
 static const uint8_t rail_tile[16]={1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0};
@@ -241,9 +224,9 @@ static void local_text(uint8_t x,uint8_t row,const char *value,uint8_t heading){
     if(n)set_bkg_tiles(x,row,n,1u,tiles);
 }
 void st_hide_local_chart(void) ST_GAME_BANKED {
-    hide_sprite(CURSOR);
-    hide_sprite(HOME_SPRITE);
+    uint8_t i;
     HIDE_SPRITES;
+    for(i=0u;i<40u;i++)hide_sprite(i);
 }
 void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
     const STSystem *home=&g->galaxy.systems[g->current];
@@ -251,7 +234,7 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
     int16_t x,y;
     char buf[22];
     hide_sprite(CURSOR);
-    fill_bkg_rect(0u,FOOTER_ROW,20u,2u,0u);
+    fill_bkg_rect(0u,FOOTER_ROW,20u,3u,0u);
     if(valid){
         const STSystem *dest=&g->galaxy.systems[selected];
         sprintf(buf,"%s%s",track_valid(g,selected)?"*":"",st_system_names[selected]);
@@ -266,12 +249,17 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
             sprintf(buf,"%upc %uL",(unsigned)cost,(unsigned)(g->fuel-cost));
         }
         local_text(11u,FOOTER_ROW,buf,0u);
+        /* Original public chart metadata, not resource/status/stock.
+         * The longest canonical government name fits in 19 cells. */
+        sprintf(buf,"T%u %s",(unsigned)dest->market.tech,st_politics[dest->market.politics].name);
+        local_text(0u,16u,buf,0u);
         local_text(0u,17u,"U/D Pick A:Go B:Map",0u);
     }else{
         local_text(0u,FOOTER_ROW,"NO ROUTES IN RANGE",0u);
         local_text(0u,17u,"B: MAP",0u);
     }
     st_ui_color_row(FOOTER_ROW,valid?ST_UI_HEADING:ST_UI_INFO);
+    st_ui_color_row(16u,ST_UI_INFO);
     st_ui_color_row(17u,ST_UI_INFO);
 }
 void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GAME_BANKED {
@@ -303,9 +291,9 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
         local_text(14u,1u,buf,0u);
         arrows=make_arrow(home,goal,arrow,scale,radius);
     }else if(known){
-        local_text(0u,1u,"Cyan:warp",0u);
+        local_text(0u,1u,"Hue:tech",0u);
         local_text(10u,1u,"Gold:quest",0u);
-    }else local_text(0u,1u,"Cyan: in range",0u);
+    }else local_text(0u,1u,"Hue:tech Big:warp",0u);
     st_ui_color_row(0u,ST_UI_HEADING);
     fill_bkg_rect_attributes(12u,0u,8u,1u,ST_UI_INFO);
     VBK_REG=VBK_TILES;
@@ -362,7 +350,7 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
         for(i=0u;i<n;i++){
             const Point *p=&points[i];
             uint8_t kind=p->kind&3u;
-            if((int16_t)p->y<(int16_t)row*8-4 || p->y>=row*8u+12u)continue;
+            if((int16_t)p->y<(int16_t)row*8-5 || p->y>=row*8u+13u)continue;
             plot(&strip,row,p->x,p->y,kind);
             if(kind>1u){
                 plot(&strip,row,p->x-1,p->y,kind);
@@ -375,39 +363,34 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
                 plot(&strip,row,p->x,p->y+1,1u);
                 plot(&strip,row,p->x+1,p->y+1,1u);
             }
-            /* Three-pixel gold corner brackets, not isolated dots.
-             * Preserve the cyan/dim center as the actual range cue. */
+            /* Gold eight-point quest star: a 7x7 square plus a
+             * rotated square (diamond) with radius four. Preserve
+             * the technology-colored center and range shape. */
             if(p->kind&POINT_QUEST){
-                plot(&strip,row,p->x-3,p->y-3,3u);plot(&strip,row,p->x+3,p->y-3,3u);
-                plot(&strip,row,p->x-3,p->y+3,3u);plot(&strip,row,p->x+3,p->y+3,3u);
-                plot(&strip,row,p->x-2,p->y-3,3u);plot(&strip,row,p->x+2,p->y-3,3u);
-                plot(&strip,row,p->x-2,p->y+3,3u);plot(&strip,row,p->x+2,p->y+3,3u);
-                plot(&strip,row,p->x-3,p->y-2,3u);plot(&strip,row,p->x+3,p->y-2,3u);
-                plot(&strip,row,p->x-3,p->y+2,3u);plot(&strip,row,p->x+3,p->y+2,3u);
+                int8_t k;
+                for(k=-3;k<=3;k++){
+                    plot(&strip,row,p->x+k,p->y-3,3u);
+                    plot(&strip,row,p->x+k,p->y+3,3u);
+                    if(k>-3 && k<3){
+                        plot(&strip,row,p->x-3,p->y+k,3u);
+                        plot(&strip,row,p->x+3,p->y+k,3u);
+                    }
+                }
+                for(k=-4;k<=4;k++){
+                    uint8_t d=(uint8_t)(4-(k<0?-k:k));
+                    plot(&strip,row,p->x+k,p->y-d,3u);
+                    if(d)plot(&strip,row,p->x+k,p->y+d,3u);
+                }
                 if(p->kind&POINT_TRACKED){
-                    plot(&strip,row,p->x-4,p->y,3u);plot(&strip,row,p->x+4,p->y,3u);
-                    plot(&strip,row,p->x,p->y-4,3u);plot(&strip,row,p->x,p->y+4,3u);
+                    plot(&strip,row,p->x-5,p->y,3u);plot(&strip,row,p->x+5,p->y,3u);
+                    plot(&strip,row,p->x,p->y-5,3u);plot(&strip,row,p->x,p->y+5,3u);
                 }
             }
         }
         for(i=0u;i<label_count;i++)draw_label(&strip,row,&labels[i]);
         publish_strip(&strip,row);
     }
-    VBK_REG=VBK_TILES;
-    for(i=0u;i<40u;i++)hide_sprite(i);
-    SPRITES_8x8;
-    VBK_REG=VBK_ATTRIBUTES;
-    set_sprite_data(CURSOR_TILE,1u,cursor_tile);
-    set_sprite_data(HOME_TILE,1u,home_tile);
-    VBK_REG=VBK_TILES;
-    set_sprite_palette(6u,1u,home_ink);
-    set_sprite_tile(HOME_SPRITE,HOME_TILE);
-    set_sprite_prop(HOME_SPRITE,S_BANK|6u);
-    move_sprite(HOME_SPRITE,CHART_X+CX+4,CHART_Y+CY+12);
-    set_sprite_palette(7u,1u,cursor_ink);
-    set_sprite_tile(CURSOR,CURSOR_TILE);
-    set_sprite_prop(CURSOR,S_BANK|7u);
-    SHOW_SPRITES;
+    st_local_markers_draw(g,points,n);
     st_move_local_target(g,selected);
 }
 void st_draw_tracking(const STGame *g,uint8_t cursor,uint8_t tracked) ST_GAME_BANKED {
