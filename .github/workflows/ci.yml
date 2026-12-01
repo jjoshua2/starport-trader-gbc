@@ -49,6 +49,8 @@ jobs:
             "$GBDK_HOME/bin/romusage" build/starport-trader-preview.map -sC -B -R
             grep -Ein '(_DATA|_BSS|_STACK|_HOME|_CODE|_INITIALIZER)' build/starport-trader-preview.map | tail -45 || true
           fi
+      - name: Record exact per-bank ROM headroom
+        run: python3 scripts/report_rom_banks.py build/starport-trader-preview.map build/starport-trader-preview.gbc --commit "$(git rev-parse HEAD)" --output build/rom-bank-budget.json
       - name: Validate GBC header and checksum
         run: python3 scripts/validate_gbc_header.py build/starport-trader-preview.gbc
       - uses: actions/upload-artifact@v4
@@ -60,12 +62,17 @@ jobs:
             build/*.noi
             build/*.sym
             build/gbdk-link.log
+            build/rom-bank-budget.json
           if-no-files-found: ignore
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install headless Game Boy Color emulator
-        run: python -m pip install 'pyboy==2.9.0' pillow
+        run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Verify original generated tile assets from editable sources
+        run: |
+          node --version
+          python scripts/verify_generated_art.py
       - name: Run emulator tests in parallel (4 workers)
         timeout-minutes: 8
         run: make test-emulator-parallel

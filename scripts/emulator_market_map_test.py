@@ -16,6 +16,7 @@ def market_attributes(p):
 def check_market(emulator, out):
     open_hub_option(emulator, "MARKET")
     rows = screen_lines(emulator)
+    assert rows[0] == "MARKET  HOLD 0/15", rows
     assert rows[3].split() == ["GOODS", "PRICE", "STOCK"] and rows[4].startswith(">"), rows
     assert all(re.search(rf"{label} +(?:\d+|--) +\d+$", rows[row])
                for row, label in ((9, "Blasters"), (10, "Medicine"), (11, "Machines"))), rows
@@ -29,14 +30,19 @@ def check_market(emulator, out):
     image.save(out / "market-commodity-icons.png")
     buy_header=image.getpixel((159,23))
     attrs=market_attributes(emulator)
-    assert attrs[2]==bytes([1])*20 and attrs[16] in (bytes([7])*20,bytes(20))
-    assert attrs[4][2:10]==bytes([1])*8 and attrs[5][2:10]==bytes(8)
+    assert attrs[0]==attrs[2]==attrs[3]==attrs[14]==bytes([1])*20
+    assert attrs[16] in (bytes([7])*20,bytes(20))
+    assert max(image.getpixel((159,8)))<100, "Inventory background is not dark"
+    assert attrs[4][2:10]==bytes([1])*8 and attrs[4][15:]==bytes([1])*5
+    assert attrs[5][2:10]==bytes(8) and attrs[5][15:]==bytes(5)
     assert [attrs[y][1] for y in range(4,14)]==[2,3,3,3,2,4,5,4,6,4]
 
     press(emulator, "a")
     attrs=market_attributes(emulator)
     assert attrs[3]==bytes([1])*20 and attrs[5][19]==2
-    assert not any(attrs[2]) and not any(attrs[16]),"Market attributes leaked into confirmation"
+    assert not any(attrs[0]) and not any(attrs[2]) and not any(attrs[14]) and not any(attrs[16]),"Market attributes leaked into confirmation"
+    assert attrs[10]==attrs[11]==attrs[17]==bytes([1])*20
+    emulator.screen.image.save(out / "market-dark-buy-quantity.png")
     quantity = screen_lines(emulator)
     quote = re.match(r"Price: (\d+)", quantity[5])
     assert quote is not None and int(quote[1]) == price, quantity
@@ -46,10 +52,12 @@ def check_market(emulator, out):
     rows = screen_lines(emulator)
     assert rows[2].startswith("SELL") and rows[3].split() == ["GOODS", "PRICE", "OWNED"], rows
     assert int(rows[4].split()[-1]) == 1, "Purchased cargo did not appear in the Owned column"
+    assert rows[0] == "MARKET  HOLD 1/15", rows
     assert emulator.screen.image.convert("RGB").getpixel((159,23))!=buy_header
     press(emulator, "down")
     attrs=market_attributes(emulator)
-    assert attrs[4][2:10]==bytes(8) and attrs[5][2:10]==bytes([1])*8
+    assert attrs[4][2:10]==bytes(8) and attrs[4][15:]==bytes(5)
+    assert attrs[5][2:10]==bytes([1])*8 and attrs[5][15:]==bytes([1])*5
     assert [attrs[y][1] for y in range(4,14)]==[2,3,3,3,2,4,5,4,6,4]
     partial=emulator.screen.image.convert("RGB").tobytes()
     emulator.screen.image.save(out / "market-sell-color.png")
@@ -76,10 +84,12 @@ def check_local_event(rom,planner,directory):
         rows=screen_lines(p)
         attrs=market_attributes(p)
         assert rows[6].startswith("!") and "Food" in rows[6],rows
-        assert attrs[6][10:15]==bytes([7])*5 and attrs[4][10:15]==bytes(5)
+        assert attrs[6][10:15]==bytes([7])*5 and attrs[4][10:15]==bytes([1])*5
         assert rows[4].split()[-2]=="2",rows
         press(p,"down");press(p,"down")
         assert screen_lines(p)[14]=="Food!Crop failure",screen_lines(p)
+        assert market_attributes(p)[6][10:15]==bytes([7])*5
+        assert market_attributes(p)[6][15:]==bytes([1])*5
         p.screen.image.save("build/smoke/market-crop-failure.png")
         colors=p.screen.image.convert("RGB").crop((80,48,120,56)).getcolors()
         assert any(r>g+35 and r>b+35 for _,(r,g,b) in colors),colors

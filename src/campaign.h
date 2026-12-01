@@ -4,6 +4,11 @@
 #ifndef ST_CAMPAIGN_H
 #define ST_CAMPAIGN_H
 #include "game.h"
+/* Exclusion sets for the three ordered timed-quest initialization stages. */
+#define ST_QUEST_SCAN_CAMPAIGN 0u
+#define ST_QUEST_SCAN_CARGO 1u
+#define ST_QUEST_SCAN_EXPERIMENT 2u
+uint8_t st_quest_nearest_unused(const STGame *g,uint8_t destination,uint8_t stage) ST_GAME_BANKED;
 #define ST_EVENT_NONE 0u
 #define ST_EVENT_MOON_SALE 1u
 #define ST_EVENT_MOON_CLAIM 2u

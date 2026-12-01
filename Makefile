@@ -6,7 +6,7 @@ LCC = $(GBDK_HOME)/bin/lcc
 # Optional diagnostic builds: GBC_CPPFLAGS=-DST_FORCE_NORMAL_SPEED or -DST_RNG_LEGACY.
 GBC_CPPFLAGS ?=
 ROM = build/starport-trader-preview.gbc
-GAME_SOURCES = src/original_market.c src/galaxy.c src/quest_seed.c src/game.c src/bank_rules.c \
+GAME_SOURCES = src/original_market.c src/galaxy.c src/quest_seed.c src/quest_scan.c src/game.c src/bank_rules.c \
     src/encounter_game.c src/encounter_trade.c src/encounter_policy.c src/encounter_rules.c src/opponent.c src/encounter_session.c src/arrival.c \
     src/ship_catalog.c src/shipyard.c src/service_quote.c src/crew.c src/recovery.c src/campaign.c src/news.c src/news_personal.c src/mercenary.c src/cargo_quests.c src/trade_screen.c src/boss_quests.c src/experiment.c src/rare_encounters.c
 PROFILE_SOURCES = $(GAME_SOURCES) src/save_codec.c src/score_rules.c src/career.c
@@ -15,24 +15,25 @@ CAREER_REPLAY_PLANNER = build/career-replay-planner
 PYTHON ?= python3
 .PHONY: all test test-emulator-parallel profile-startup test-quest-hash-parity test-rng-register-latency test-start-grid-latency test-quest-distance-latency test-rng-latency test-career-replay test-preview-career clean reference-check
 all: $(ROM)
-$(ROM): src/save_crc_table.c src/quest_seed.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
+$(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
 	$(LCC) $(GBC_CPPFLAGS) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo16 -Wm-ya4 -o $(ROM) $(filter %.c,$^)
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
 $(ROM): src/audio.c src/audio.h
 $(ROM): src/encounter_ui.c src/encounter_ui.h
-$(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h src/encounter_tiles.h
+$(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h
 $(ROM): src/crew.c src/crew.h
 $(ROM): src/flight_help.c src/flight_practice.c src/flight_practice.h
 $(ROM): src/port_ui.c src/port_ui.h src/bank_ui.c src/bank_ui.h src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h
 $(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h src/trade_dialog_ui.c src/trade_dialog_ui.h
 $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
+$(ROM): src/ending_art.c src/ending_art.h src/ending_tiles.h
 $(ROM): src/captain_names.c src/captain_names.h src/captain_name_ui.c
 $(ROM): src/recovery.c src/recovery.h
 $(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h
 $(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h src/news_text.h src/news_personal.c
-$(ROM): src/mercenary.c src/mercenary.h src/mercenary_ui.c src/mercenary_ui.h
+$(ROM): src/mercenary.c src/mercenary.h src/mercenary_ui.c src/mercenary_ui.h src/personnel_art.c src/personnel_art.h src/personnel_tiles.h
 $(ROM): src/cargo_quests.c src/cargo_quests.h
 $(ROM): src/boss_quests.c src/boss_quests.h src/experiment.c src/experiment.h src/rare_encounters.c src/rare_encounters.h src/rare_ui.c src/rare_ui.h
 TEST_BINARIES := \
@@ -223,6 +224,10 @@ test-quest-distance-latency: $(ROM)
 test-rng-register-latency: $(ROM)
 	$(MAKE) ROM=build/starport-trader-reference-rng.gbc GBC_CPPFLAGS=-DST_RNG_C_REFERENCE
 	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-reference-rng.gbc --baseline-fast
+.PHONY: test-quest-scan-parity
+test-quest-scan-parity: $(ROM)
+	$(MAKE) ROM=build/starport-trader-reference-quest-scan.gbc GBC_CPPFLAGS=-DST_QUEST_SCAN_REFERENCE
+	$(PYTHON) scripts/emulator_startup_parity.py $(ROM) build/starport-trader-reference-quest-scan.gbc 32
 test-stock-kernel-parity: $(ROM)
 	$(MAKE) ROM=build/starport-trader-reference-stock.gbc GBC_CPPFLAGS=-DST_STOCK_KERNEL_REFERENCE
 	$(PYTHON) scripts/emulator_startup_parity.py $(ROM) build/starport-trader-reference-stock.gbc 32
@@ -231,6 +236,11 @@ test-quest-hash-parity: $(ROM)
 	$(PYTHON) scripts/emulator_startup_parity.py $(ROM) build/starport-trader-reference-quest-hash.gbc
 profile-startup: $(ROM)
 	$(PYTHON) scripts/profile_startup.py $(ROM)
+
+.PHONY: test-map-bounds-latency
+test-map-bounds-latency: $(ROM)
+	$(MAKE) ROM=build/starport-trader-reference-map-bounds.gbc GBC_CPPFLAGS=-DST_MAP_BOUNDS_REFERENCE
+	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-reference-map-bounds.gbc --baseline-fast
 reference-check:
 	python3 scripts/verify_upstream_tables.py original/spacetrader
 $(CAREER_REPLAY_PLANNER): $(PROFILE_SOURCES) $(CAREER_ROUTE_SOURCES) tests/emulator_career_planner.c tests/career_route.h $(wildcard src/*.h)
@@ -250,7 +260,6 @@ $(ROM): src/career_ui.c src/career_ui.h src/ui_input.h src/shipyard_ui.c src/shi
 PLAYTHROUGH_ARGS ?= --seeds 50 --max-voyages 300 --max-days 500
 build/test_playthrough: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_playthrough.o
 	$(CC) $(CFLAGS) $^ -o $@
-
 ACHIEVEMENT_LAB_FILES = tests/achievement_lab.c tests/achievement_lab.h tests/achievement_catalog.def
 build/test_achievement_lab: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_achievement_lab.c $(TEST_HEADERS)
 	mkdir -p build
@@ -282,6 +291,7 @@ build/test_playthrough-challenge-achievements: $(PROFILE_SOURCES) $(ACHIEVEMENT_
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_CHALLENGE_LAB -DST_ACHIEVEMENT_LAB -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
 
+# Isolated host-only lab; never share objects with the ordinary test or ROM.
 build/test_playthrough-lab: $(PROFILE_SOURCES) tests/test_playthrough.c tests/challenge_lab.c $(TEST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_CHALLENGE_LAB $(filter %.c,$^) -o $@
