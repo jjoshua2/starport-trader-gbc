@@ -87,6 +87,15 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         }
         if(!found)return 1;
         game.credits=100000UL;
+    } else if (!strncmp(type,"--dock-tech-",12u) &&
+               type[12]>='0' && type[12]<='7' && !type[13]) {
+        uint8_t wanted=(uint8_t)(type[12]-'0'),world;
+        for(world=0u;world<ST_SYSTEMS;world++)
+            if(game.galaxy.systems[world].market.tech==wanted)break;
+        if(world>=ST_SYSTEMS)return 1;
+        game.current=world;
+        st_game_mark_visited(&game,world);
+        st_game_quotes(&game);
     } else if (!strcmp(type, "--preview-charter")) {
         STHighScore result = { "COMMANDER", ST_SCORE_MOON, game.difficulty, 173u, 0 };
         game.days = result.days;

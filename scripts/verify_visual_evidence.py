@@ -45,6 +45,7 @@ REQUIRED = {
         "combat-shield-only-motion.png", "combat-shield-only-static.png",
         "combat-heavy-revealed-impact.png", "combat-low-hull-color.png",
         "14-combat-resume.png", "escape-pod-rescue.png"],
+    "persistent dock landscapes": ["dock-tech-0.png", "dock-tech-1.png", "dock-tech-2.png", "dock-tech-3.png", "dock-tech-4.png", "dock-tech-5.png", "dock-tech-6.png", "dock-tech-7.png"],
     "native planetary approaches": ["arrival-tech-0-accent-0.png", "arrival-tech-1-accent-2.png",
         "arrival-tech-2-accent-0.png", "arrival-tech-3-accent-3.png",
         "arrival-tech-4-accent-1.png", "arrival-tech-5-accent-4.png",
