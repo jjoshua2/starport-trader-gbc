@@ -195,6 +195,8 @@ static void dossier_begin(uint8_t retire){
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(0u,30u,dossier_crest);
     VBK_REG=VBK_TILES;
+    /* Replace the generic port header completely, including both margins. */
+    fill_bkg_rect(0u,0u,20u,3u,0u);
     set_bkg_tiles(5u,0u,10u,3u,dossier_map);
     fill_bkg_rect_attributes(5u,0u,10u,3u,0x0eu);
     VBK_REG=VBK_TILES;
@@ -208,6 +210,7 @@ void st_draw_career(const STGame *game,uint8_t retire) __banked {
         gotoxy(0,3);printf("%s",retire ? "CONFIRM RETIREMENT" : "COMMANDER CAREER");
         gotoxy(0,4);printf("%s",game->commander_name);
         gotoxy(0,5);printf("Day %u %s",(unsigned)game->days,level_names[game->difficulty]);
+        gotoxy(0,6);printf("At: %s",st_system_names[game->current]);
         gotoxy(0,7);printf("Credits: ");print_credits(game->credits);
         gotoxy(0,8);printf("Debt: ");print_credits(game->debt);
         gotoxy(0,9);printf("Worth: ");print_balance(worth);
@@ -249,6 +252,7 @@ void st_draw_commander_stats(const STGame *g) __banked {
     dossier_begin(0u);
     gotoxy(0,3);printf("COMMANDER STATS");
     gotoxy(0,4);printf("%s",g->commander_name);
+    gotoxy(0,5);printf("At: %s",st_system_names[g->current]);
     gotoxy(0,6);printf("SKILL     BASE/SHIP");
     st_ui_color_row(6u,ST_UI_HEADING);
     for(i=0u;i<4u;i++){
