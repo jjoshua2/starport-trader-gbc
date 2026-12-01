@@ -50,7 +50,8 @@ void st_ui_load_bank_medium_caps(void) __banked {
  * Event art occupies 0..54, Academy badges 0..9, story frame 240..244.
  * Keep punctuation, digits and spaces on the thin font; only actual
  * uppercase heading cells are remapped. No other screen uses this path. */
-void st_ui_story_heading(uint8_t row,const char *label,uint8_t role) __banked {
+/* label must be in RAM: the caller's switchable ROM bank is not mapped. */
+void st_ui_story_heading_ram(uint8_t row,const char *label,uint8_t role) __banked {
     uint8_t tiles[20],attrs[20],n=0u,c;
     while(n<20u && *label){
         c=(uint8_t)*label++;

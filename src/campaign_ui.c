@@ -40,7 +40,14 @@ static void line(uint8_t y,const char *s){
     }
 }
 #ifdef ST_STORY_MEDIUM_HEADINGS
-#define EVENT_TITLE(s) st_ui_story_heading(6u,s,ST_UI_HEADING)
+static void event_title(const char *src){
+    char title[21];
+    uint8_t n=0u;
+    while(n<20u && *src)title[n++]=*src++;
+    title[n]=0;
+    st_ui_story_heading_ram(6u,title,ST_UI_HEADING);
+}
+#define EVENT_TITLE(s) event_title(s)
 #else
 #define EVENT_TITLE(s) line(6,s)
 #endif

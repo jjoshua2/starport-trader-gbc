@@ -136,7 +136,14 @@ void st_draw_flight_help(const STGame *g) __banked {
         lesson_strip(help_page);
         st_ui_color_row(2u,ST_UI_HEADING);
 #ifdef ST_STORY_MEDIUM_HEADINGS
-        st_ui_story_heading(2u,guide_title[help_page-1u],ST_UI_HEADING);
+        {
+            char title[21];
+            const char *src=guide_title[help_page-1u];
+            uint8_t n=0u;
+            while(n<20u && *src)title[n++]=*src++;
+            title[n]=0;
+            st_ui_story_heading_ram(2u,title,ST_UI_HEADING);
+        }
 #else
         gotoxy(0,2);printf("%s",guide_title[help_page-1u]);
 #endif

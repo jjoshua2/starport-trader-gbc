@@ -12,6 +12,7 @@ void st_ui_load_bank_medium_caps(void) __banked;
 #endif
 #ifdef ST_STORY_MEDIUM_HEADINGS
 #define ST_STORY_MEDIUM_FIRST 200u
-void st_ui_story_heading(uint8_t row,const char *label,uint8_t role) __banked;
+/* label must point to fixed memory (normally caller's stack). */
+void st_ui_story_heading_ram(uint8_t row,const char *label,uint8_t role) __banked;
 #endif
 #endif
