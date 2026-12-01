@@ -567,7 +567,9 @@ static void press(uint8_t key){
         return;
     }
     if(page==PAGE_NAME){
-        if(st_name_editor_key(setup_name,key))page=PAGE_SETUP;
+        uint8_t result=st_name_editor_key(setup_name,key);
+        if(result==ST_NAME_STAY)return;
+        if(result==ST_NAME_EXIT)page=PAGE_SETUP;
         draw();return;
     }
     if(page==PAGE_SETUP){
