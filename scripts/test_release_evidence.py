@@ -9,6 +9,7 @@ from summarize_playthrough import expected_matrix, load
 from write_acceptance_record import record, digest
 from verify_generated_art import verify as verify_art
 from report_rom_banks import bank_budget
+from verify_visual_evidence import verify_manifest, verify_bank_report
 
 
 class EvidenceTest(unittest.TestCase):
@@ -111,6 +112,33 @@ class EvidenceTest(unittest.TestCase):
                 bank_budget(render(fixed+bad))
         with self.assertRaises(ValueError):
             bank_budget(render(fixed[:-1]+[("_GSFINAL",0x171F,1)]+switch))
+
+
+    def test_required_visual_inventory_and_candidate(self):
+        m = {"source_commit":"commit", "rom_sha256":"a"*64,
+             "native_size":[160,144], "scales":[1,3], "excluded":[],
+             "screens":[{"file":"title.png", "sha256":"b"*64, "page":1, "cell":1}]}
+        required = {"title":["title.png"]}
+        verify_manifest(m, "commit", "a"*64, required)
+        for wrong in ("other", ""):
+            with self.assertRaises(ValueError):
+                verify_manifest(m, wrong, "a"*64, required)
+        with self.assertRaises(ValueError):
+            verify_manifest(m, "commit", "c"*64, required)
+        with self.assertRaises(ValueError):
+            verify_manifest(m, "commit", "a"*64, {"title":["missing.png"]})
+        original = m["screens"][0].copy()
+        for edits in ({"file":"../title.png"}, {"sha256":"bad"}, {"page":2}, {"cell":2}):
+            m["screens"][0] = dict(original, **edits)
+            with self.assertRaises(ValueError):
+                verify_manifest(m, "commit", "a"*64, required)
+        m["screens"] = [original, dict(original, cell=2)]
+        with self.assertRaises(ValueError):
+            verify_manifest(m, "commit", "a"*64, required)
+        m["screens"] = [original]
+        m["excluded"] = [{"file":"scaled.png"}]
+        with self.assertRaises(ValueError):
+            verify_manifest(m, "commit", "a"*64, required)
 
 if __name__ == "__main__":
     unittest.main()
