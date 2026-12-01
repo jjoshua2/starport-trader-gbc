@@ -198,6 +198,7 @@ uint8_t st_draw_campaign_log(const STGame *g,uint8_t page) ST_GAME_BANKED {
     uint8_t entry=0u,y,pages;
     set_bkg_palette(0u,1u,quest_ink);
     st_ui_colors_begin(1u);
+    line(0,"QUESTS SEL: TRACK");
     line(3,"QUEST LOG");st_ui_color_row(3u,ST_UI_HEADING);
     if(g->campaign.moon_bought)quest_destination(g,&entry,page,"Claim moon at Utopia",ST_EVENT_UTOPIA);
     if(g->campaign.medicine==1u){

@@ -629,6 +629,107 @@ def check_singularity_skip(build_rom, planner, directory):
     print("PASS: singularity skips ten legal destinations without committing travel")
 
 
+def check_local_chart(build_rom,planner,directory):
+    rom=directory/"local-chart.gbc"
+    shutil.copyfile(build_rom,rom)
+    rom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+        [planner.resolve(),"--quest-navigator"]))
+    p=boot(rom)
+    def banks():
+        return tuple(bytes(p.memory[b,0xa000:0xbfff])+bytes([p.memory[b,0xbfff]]) for b in range(4))
+    def snapshot():
+        p.tick(1)
+        return (region(p,0,0,20,18),map_attributes(p),p.screen.image.convert("RGB").tobytes())
+    def local_entry():
+        p.button_press("start")
+        for frames in range(1,61):
+            p.tick(1,render=False)
+            if frames==2:p.button_release("start")
+            assert not p.memory[0xff4d]&0x80,"Local map entered turbo"
+            rows=screen_lines(p)
+            if rows[0]=="LOCAL CHART" and rows[17]=="U/D NEXT ST: MAP":
+                p.button_release("start");p.tick(4)
+                return frames
+        p.button_release("start")
+        raise AssertionError(("local chart entry exceeded 60 frames",screen_lines(p)))
+    try:
+        press(p,"a",settle=1200)
+        initial=banks()
+        data=subprocess.check_output([planner.resolve(),"--local-coordinates"],input=initial[0]).decode().splitlines()
+        _,home,hx,hy,fuel=data[0].split()
+        hx,hy,fuel=map(int,(hx,hy,fuel))
+        points={}
+        for item in data[1:]:
+            name,x,y,near=item.split()
+            points[name]=(72+2*(int(x)-hx),48+2*(int(y)-hy),int(near))
+        assert len(points)==120
+        press(p,"select");press(p,"right");press(p,"select")
+        assert "TRACK DESTINATION" in screen_lines(p)
+        assert any("Utopia" in s for s in screen_lines(p))
+        for _ in range(9):
+            if "> Daled" in screen_lines(p):break
+            press(p,"down")
+        else:raise AssertionError(screen_lines(p))
+        press(p,"a")
+        assert "QUEST LOG" in screen_lines(p)
+        press(p,"b");press(p,"b")
+        open_hub_option(p,"GALAXY MAP")
+        original=snapshot()
+        frames=local_entry()
+        assert screen_lines(p)[1]=="Track: Daled",screen_lines(p)
+        attrs=map_attributes(p,1,2,18,12)
+        assert all(row==bytes([14])*18 for row in attrs),attrs
+        img=p.screen.image.convert("RGB")
+        colors={0:set(),1:set(),2:set()}
+        for name,(x,y,near) in points.items():
+            if 0<=x<144 and 0<=y<96:
+                colors[2 if name==home else near].add(img.getpixel((x+8,y+16)))
+        assert all(len(c)==1 for c in colors.values()),colors
+        assert len(set.union(*colors.values()))==3,colors
+        far,near,gold=[next(iter(colors[i])) for i in range(3)]
+        assert sum(near)>sum(far) and near[2]>near[0],colors
+        # The circle is geometric, and the gold bearing is distinct from
+        # the white selected destination (not an optimized route).
+        if fuel:
+            assert img.getpixel((80+2*fuel,64)) in (far,near,gold)
+        assert sum(1 for y in range(16,112) for x in range(8,152)
+                   if img.getpixel((x,y))==gold)>9
+        p.screen.image.save("build/smoke/navigator-local-tracked.png")
+        first=snapshot()
+        press(p,"down")
+        second=snapshot()
+        assert second!=first,"No selectable local target change"
+        press(p,"up")
+        assert snapshot()==first
+        p.button_press("down")
+        for move in range(1,9):
+            p.tick(1,render=False)
+            if move==2:p.button_release("down")
+            if region(p,0,0,20,18)==second[0] and map_attributes(p)==second[1]:
+                p.button_release("down");p.tick(4)
+                assert snapshot()==second
+                break
+        else:raise AssertionError("Local cursor exceeded eight frames")
+        press(p,"up")
+        assert snapshot()==first
+        press(p,"a")
+        assert screen_lines(p)[3].startswith("Target:")
+        assert not p.memory[0xff40]&2,"Local sprite leaked into warp confirmation"
+        press(p,"b")
+        assert snapshot()==first
+        press(p,"b")
+        assert snapshot()==original and not p.memory[0xff40]&2
+        press(p,"b");press(p,"select");press(p,"right");press(p,"select");press(p,"select")
+        press(p,"b");press(p,"b")
+        open_hub_option(p,"GALAXY MAP");local_entry()
+        assert screen_lines(p)[1].startswith("Fuel range:")
+        p.screen.image.save("build/smoke/navigator-local-clear.png")
+        press(p,"b");press(p,"b")
+        assert banks()==initial,"Local chart or tracking wrote SRAM"
+        print(f"LOCAL_CHART entry {frames}f; cursor {move}f; exact relative coordinates, tracking, confirmation, no SRAM writes",flush=True)
+    finally:p.stop(save=False)
+
+
 def main(build_rom, planner=None):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -650,6 +751,7 @@ def main(build_rom, planner=None):
             check_blocked_voyage(build_rom,planner,Path(temp),"--voyage-fee-blocked","CANT PAY TRIP COSTS")
             check_blocked_voyage(build_rom,planner,Path(temp),"--voyage-debt-blocked","DEBT LIMIT: NO WARP")
             check_quest_navigation(build_rom, planner, Path(temp))
+            check_local_chart(build_rom, planner, Path(temp))
             check_unquoted_sale(build_rom, planner, Path(temp))
             check_wreck_jettison(build_rom, planner, Path(temp))
             check_boarding(build_rom, planner, Path(temp))
