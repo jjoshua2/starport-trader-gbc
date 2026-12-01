@@ -28,3 +28,5 @@ Pre-v1 saves remain deliberately disposable: no migration branches, one current 
 A green emulator build is software evidence, not a physical cartridge pass. Never mark that item complete without a recorded tester, hardware, ROM commit and checksum.
 
 - [ ] Physical verification of all four independent SRAM banks: controller selection, isolation, shared rankings, per-slot legacy, reboot, replacement and corruption rollback. These are already exercised in software tests.
+
+CI's `starport-gbc-linker-debug` artifact includes `rom-bank-budget.json`, with the exact linked code length and contiguous tail space for every 16 KiB ROM bank, tied to the tested ROM hash and source commit. Use those per-bank limits when integrating art; the fixed-bank tail excludes unused header/vector gaps and is not total free ROM. Linker warnings remain fatal.
