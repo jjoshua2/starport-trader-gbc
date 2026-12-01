@@ -18,7 +18,7 @@ printf '%s\n' \
   "latency:$PYTHON scripts/emulator_latency_test.py $ROM" \
   "save-slots:$PYTHON scripts/emulator_save_slots.py $ROM" \
   "autosave:$PYTHON scripts/emulator_autosave_test.py $ROM $PLANNER" \
-  "interrupted-save:$PYTHON scripts/emulator_interrupted_save.py $ROM" \
+  "interrupted-save:$PYTHON scripts/emulator_interrupted_save.py $ROM $PLANNER" \
   "compact-save:$PYTHON scripts/emulator_compact_save_test.py $ROM $PLANNER" \
   "defeat:$PYTHON scripts/emulator_defeat_test.py $ROM" \
   "identity:$PYTHON scripts/emulator_identity_test.py $ROM" \
