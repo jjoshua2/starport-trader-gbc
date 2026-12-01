@@ -644,6 +644,72 @@ def check_quest_pagination(build_rom, planner, out):
         emulator.stop()
     print("PASS: crowded quest log exposes every mission and direct geometric distances, retains details, no mutation")
 
+def check_quest_route_cues(build_rom, planner, out):
+    # Existing legal controller fixture, a real moon-claim state, and a
+    # generated zero-fuel wormhole case; never patch live game memory.
+    cases=(
+        ("--quest-navigator","route-cues",(
+            ("Claim moon at Utopia","Utopia",True,False),
+            ("Antidote to Japori","Japori",True,False),
+            ("Daled: 10 warps left","Daled",False,False))),
+        ("--powercut-moon","here",(
+            ("Claim moon at Utopia","Utopia",False,True),)),
+        ("--campaign-quest-wormhole","wormhole",(
+            ("Claim moon at Utopia","Utopia",True,False),)),
+    )
+    def all_banks(p):
+        return tuple(bytes(p.memory[b,0xa000:0xbfff])+bytes([p.memory[b,0xbfff]])
+                     for b in range(4))
+    with TemporaryDirectory(prefix="starport-quest-route-cues-") as temp:
+        for flag,suffix,entries in cases:
+            rom=Path(temp)/(suffix+".gbc")
+            shutil.copyfile(build_rom,rom)
+            rom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+                [str(Path(planner).resolve()),flag]))
+            p=boot(rom)
+            try:
+                press(p,"a",settle=1200)
+                before=all_banks(p)
+                if flag=="--campaign-quest-wormhole":
+                    layout=subprocess.check_output(
+                        [str(Path(planner).resolve()),"--map-layout"],input=before[0]).decode().splitlines()
+                    utopia=next(row.split() for row in layout if row.startswith("Utopia "))
+                    assert utopia[-2:]==["1","1"],utopia
+                press(p,"select")
+                report=screen_lines(p)
+                report_attrs=event_attributes(p)
+                press(p,"right")
+                rows=screen_lines(p)
+                attrs=event_attributes(p)
+                assert rows[2]=="*: DIRECT MAP ROUTE",rows
+                assert attrs[2]==bytes([2])*20
+                for label,name,reachable,here in entries:
+                    y=rows.index(label)+1
+                    mark=p.memory[0,0x9800+y*32+13]
+                    assert mark==(ord("*")-32 if reachable else 0),(label,rows)
+                    assert attrs[y][13:]==bytes([3 if reachable or here else 2])*7,(label,attrs[y])
+                    assert rows[y].endswith("HERE") if here else rows[y].endswith(" pc"),rows
+                    if name=="Daled":
+                        # Do not recolor the actual timed quest's warning.
+                        assert attrs[y-1]==bytes([4])*20
+                p.screen.image.save(out/("campaign-quest-"+suffix+".png"))
+                press(p,"b")
+                assert screen_lines(p)==report and event_attributes(p)==report_attrs
+                if flag=="--quest-navigator":
+                    press(p,"b")
+                    open_hub_option(p,"GALAXY MAP")
+                    assert screen_lines(p)[17]=="U/D ALL L/R QUEST"
+                    press(p,"right")
+                    first=screen_lines(p)[14]
+                    press(p,"right")
+                    assert {first,screen_lines(p)[14]}=={"Utopia","Japori"}
+                    press(p,"b")
+                assert all_banks(p)==before,"Read-only quest navigation changed SRAM"
+            finally:
+                p.stop(save=False)
+    print("PASS: quest log distinguishes map-selectable routes, distant objectives, current location, and zero-fuel wormholes without changing saves",flush=True)
+
+
 def main(build_rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -729,6 +795,7 @@ def main(build_rom, planner):
     check_boss_quests(build_rom, planner, out)
     check_port_alerts(build_rom, planner)
     check_quest_pagination(build_rom, planner, out)
+    check_quest_route_cues(build_rom, planner, out)
     check_additional_event_art(build_rom,planner)
     assert DISTINCT_SCENES==observed_scenes.keys(),observed_scenes.keys()
     print("PASS: eleven event states, ten distinct native quest illustrations and existing 12-frame dialogue gate")
