@@ -25,6 +25,9 @@ void st_draw_ship_showcase(const STGame *g,uint8_t hull) ST_GAME_BANKED {
     const STShipType *s=&st_shiptypes[hull];
     int32_t delta=st_game_ship_delta(g,hull);
     uint8_t role=ST_UI_INFO;
+    /* Tribbles reduce only the old base hull valuation (75% to 25%),
+     * not the equipment, cargo or final transaction amount. */
+    uint8_t pests=(uint8_t)(hull!=g->ship_type && st_tribbles(g)!=0u);
     const char *warning=0;
     /* Only the static art rectangle is published from ROM banks. On
      * ordinary browsing, redraw the small text areas instead of cls(). */
@@ -34,10 +37,11 @@ void st_draw_ship_showcase(const STGame *g,uint8_t hull) ST_GAME_BANKED {
     st_ui_colors_begin(1u);
     if(hull<4u)st_showcase_art_0(hull);
     else st_showcase_art_1(hull);
-    gotoxy(0,0);printf("SHOWROOM");
+    gotoxy(0,0);printf(pests?"TRIBBLE CUT":"SHOWROOM");
     gotoxy(14u,0u);printf("%u/10",(unsigned)(hull+1u));
     gotoxy(0,1);printf("%s",s->name);
-    st_ui_color_row(0u,ST_UI_HEADING);st_ui_color_row(1u,ST_UI_HEADING);
+    if(pests){gotoxy(12u,1u);printf("Base 25%");}
+    st_ui_color_row(0u,pests?ST_UI_CAUTION:ST_UI_HEADING);st_ui_color_row(1u,ST_UI_HEADING);
     set_bkg_palette(5u,1u,stats_panel);
     /* Three compact columns; space between them is the gutter. */
     fill_bkg_rect_attributes(0u,10u,6u,2u,5u);

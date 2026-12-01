@@ -30,9 +30,12 @@ void st_draw_ship_offer(const STGame *g,uint8_t chosen_ship,uint8_t confirm,uint
         const STShipType *ship=&st_shiptypes[chosen_ship];
         uint8_t owned=st_game_ship_transfer_mask(g,g->ship_type);
         uint8_t choosing=(uint8_t)(confirm && owned);
+        uint8_t pests=(uint8_t)(chosen_ship!=g->ship_type && st_tribbles(g)!=0u);
         int32_t delta=choosing ? st_game_ship_delta_selected(g,chosen_ship,ship_keep) : st_game_ship_delta(g,chosen_ship);
         gotoxy(0,3);printf("SHIP %u / 10",(unsigned)(chosen_ship+1u));
         gotoxy(0,4);printf("%s",ship->name);
+        /* Row 5 has twelve text cells before the optional hull art. */
+        if(pests){gotoxy(12u,3u);printf("TRIBBLES");gotoxy(0,5);printf("Hull base25%");}
         if(choosing){
             static const char *const rare[]={"Laser","Shield","Compactor"};
             for(i=0u;i<3u;i++)if(owned&(1u<<i)){

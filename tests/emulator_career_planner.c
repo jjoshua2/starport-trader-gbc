@@ -141,6 +141,19 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.news_paid=1u;
         game.port_news|=ST_PORT_NEWS_BIT(ST_PORT_GEMULON_RESCUED);
         (void)st_scores_insert(&scores,&result);
+    } else if (!strcmp(type,"--ship-quote-clean") ||
+               !strcmp(type,"--ship-quote-tribbles") ||
+               !strcmp(type,"--ship-quote-debt")){
+        /* Same generated Gnat, cash, condition, equipment and public
+         * market in each fixture. Only infestation/debt differ. */
+        game.credits=100000UL;
+        game.galaxy.systems[game.current].market.tech=7u;
+        st_game_quotes(&game);
+        if(strcmp(type,"--ship-quote-clean")){
+            game.cargo_quests.locations[ST_TRIBBLE_OFFER]=ST_EVENT_NO_LOCATION;
+            st_tribbles_set(&game,100u);
+        }
+        if(!strcmp(type,"--ship-quote-debt"))game.debt=100UL;
     } else if (!strcmp(type, "--equipment-sale-preview")) {
         game.credits=500000UL;
         game.galaxy.systems[game.current].market.tech=7u;
