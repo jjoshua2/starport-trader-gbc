@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import hashlib, json, re, shutil, subprocess
 from PIL import Image, ImageDraw
-from emulator_defeat_test import boot, press, open_hub_option, screen_lines, terminal_hud, font_preview_data, glyph_address, EMPHASIS_BASE, EMPHASIS_CHARS
+from emulator_defeat_test import boot, press, open_hub_option, screen_lines, terminal_hud, font_preview_data, glyph_address, EMPHASIS_BASE, EMPHASIS_CHARS, terminal_data, terminal_emphasis_data, terminal_label
 from emulator_interrupted_save import cartridge
 from emulator_service_test import ui_font_bytes, check_ui_font, complete_map
 
@@ -33,6 +33,7 @@ def run(rom, planner, out, expected, candidate):
         spans={
             "title": ((13,1,14),(16,1,2)),
             "spaceport": ((0,0,10),(17,1,7)),
+            "spaceport-map-focus": ((0,0,10),(17,1,7)),
             "max-hud": ((0,0,10),(17,1,7)),
             "market": ((0,0,6),(1,0,10),(17,0,2)),
             "port-report": ((0,0,11),(3,0,1),(3,8,2),(16,0,6),(17,0,3),(17,10,1)),
@@ -40,6 +41,31 @@ def run(rom, planner, out, expected, candidate):
         if name=="port-report":
             assert rows[0]=="PORT REPORT" and rows[3]=="L CREW  UP OPTIONS",rows
             assert planes[18]==bytes([1])*20
+        if name in ("spaceport","spaceport-map-focus","max-hud"):
+            m,attrs,signs,arrows,patterns=terminal_data()
+            states=[terminal_label(p,i) for i in range(8)]
+            assert None not in states and states.count(True)==1,states
+            focus=states.index(True)
+            if candidate:
+                base,offsets,variants,controls,extra=terminal_emphasis_data()
+                for item in (focus,7):
+                    x,y,w=signs[item]
+                    want=variants[offsets[item]:offsets[item]+w] if item==focus else controls
+                    row=bytearray(planes[y+3])
+                    assert tuple(row[x:x+w])==want,(name,item,row)
+                    for t in want:
+                        addr=glyph_address(p,t)
+                        if t>=base:
+                            k=t-base
+                            pat=extra[16*k:16*(k+1)]
+                        else:
+                            k=t if t<91 else t-6
+                            pat=patterns[16*k:16*(k+1)]
+                        assert tuple(p.memory[1,addr:addr+16])==pat,(name,item,t)
+                    normal=list(m[y*20+x:y*20+x+w])
+                    if item==focus:normal[0]=arrows[item]
+                    row[x:x+w]=bytes(normal)
+                    planes[y+3]=bytes(row)
         if candidate and spans:
             heading=font_preview_data()[1]
             address=glyph_address(p,EMPHASIS_BASE)
@@ -89,6 +115,9 @@ def run(rom, planner, out, expected, candidate):
                     press(p,"b");press(p,"b")
                 else:
                     capture(p,"spaceport","SELECT: PORT INFO","> MARKET")
+                    press(p,"down")
+                    capture(p,"spaceport-map-focus","> GALAXY MAP")
+                    press(p,"up")
                     for label,name in (("MARKET","market"),("GALAXY MAP","map"),("SHIPYARD","shipyard"),
                                        ("SERVICE SHIP","service"),("BANK","bank"),("CAREER","career")):
                         open_hub_option(p,label)
@@ -125,7 +154,7 @@ def main(baseline,preview,planner,out):
     manifest={"baseline_sha256":hashlib.sha256(baseline.read_bytes()).hexdigest(),
               "candidate_sha256":hashlib.sha256(preview.read_bytes()).hexdigest(),
               "screens":names,"original_font_overwritten":old_failures,"candidate_font_overwritten":new_failures,
-              "intentional_tile_difference":"Explicit medium heading, location and action spans in title, hub, market and port report; normalized after exact glyph verification",
+              "intentional_tile_difference":"Explicit medium heading, location and action spans in title, hub, market and port report, plus selected hub sign and A/B keys; normalized after exact glyph verification",
               "map_differences":differing}
     (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     assert not (old_failures or new_failures or differing),manifest

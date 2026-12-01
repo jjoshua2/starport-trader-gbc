@@ -32,10 +32,19 @@ static const palette_color_t terminal_selected_ink[4]={
 };
 void st_terminal_sign_focus(uint8_t item,uint8_t selected) __banked {
     const uint8_t *sign=terminal_signs+3u*item;
-    uint8_t x=sign[0],row=sign[1],tile;
-    tile=selected?terminal_selected[item]:terminal_map[(uint16_t)row*20u+x];
+    uint8_t x=sign[0],row=sign[1];
+#ifndef ST_UI_FONT_PREVIEW
+    uint8_t tile;
+#endif
     VBK_REG=VBK_TILES;
+#ifdef ST_UI_FONT_PREVIEW
+    /* Only the active label changes weight; restore the entire thin sign. */
+    set_bkg_tiles(x,row+3u,sign[2],1u,selected?terminal_focus_map+terminal_focus_offsets[item]:
+                  terminal_map+(uint16_t)row*20u+x);
+#else
+    tile=selected?terminal_selected[item]:terminal_map[(uint16_t)row*20u+x];
     set_bkg_tiles(x,row+3u,1u,1u,&tile);
+#endif
     fill_bkg_rect_attributes(x,row+3u,sign[2],1u,selected?14u:15u);
     VBK_REG=VBK_TILES;
 }
@@ -110,8 +119,15 @@ static void draw_terminal(uint8_t accent){
     VBK_REG=VBK_ATTRIBUTES;
     terminal_upload(0u,91u,terminal_patterns);
     terminal_upload(128u,ST_TERMINAL_TILES-122u,terminal_patterns+122u*16u);
+#ifdef ST_UI_FONT_PREVIEW
+    terminal_upload(ST_TERMINAL_EMPHASIS_BASE,ST_TERMINAL_EMPHASIS_TILES,terminal_emphasis_patterns);
+#endif
     set_bkg_data(255u,1u,terminal_plaques+(uint16_t)accent*16u);
     terminal_finish(terminal_patterns+91u*16u);
+#ifdef ST_UI_FONT_PREVIEW
+    /* Same destination and action layout; only the A/B initials differ. */
+    set_bkg_tiles(terminal_signs[21],terminal_signs[22]+3u,terminal_signs[23],1u,terminal_control_map);
+#endif
 }
 void st_draw_hub_landscape(uint8_t tech,uint8_t politics) __banked {
     uint8_t accent=politics<17u?government_accent[politics]:0u;

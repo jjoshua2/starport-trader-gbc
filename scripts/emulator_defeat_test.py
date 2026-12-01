@@ -36,6 +36,15 @@ def terminal_data():
             tuple(tuple(signs[i:i+3]) for i in range(0,len(signs),3)),
             data("terminal_selected"),data("terminal_patterns"))
 
+@lru_cache(maxsize=1)
+def terminal_emphasis_data():
+    header=(Path(__file__).resolve().parents[1]/"src/hub_landscape_tiles.h").read_text()
+    def data(name):
+        body=re.search(r"(?:static )?const uint8_t "+name+r"\[.*?\]=\{(.*?)\};",header,re.S).group(1)
+        return tuple(map(int,re.findall(r"\d+",body)))
+    base=int(re.search(r"ST_TERMINAL_EMPHASIS_BASE (\d+)u",header).group(1))
+    return base,data("terminal_focus_offsets"),data("terminal_focus_map"),data("terminal_control_map"),data("terminal_emphasis_patterns")
+
 def terminal_label(p,item):
     m,attrs,signs,selected,_=terminal_data()
     x,y,w=signs[item]
@@ -45,7 +54,11 @@ def terminal_label(p,item):
     ink=tuple(p.memory[1,off:off+w])
     base=m[start:start+w]
     if actual==base and ink==(15,)*w:return False
-    if item<6 and actual==(selected[item],)+base[1:] and ink==(14,)*w:return True
+    if preview_font_active(p):
+        _,offsets,focus,controls,_=terminal_emphasis_data()
+        if item<6 and actual==focus[offsets[item]:offsets[item]+w] and ink==(14,)*w:return True
+        if item==7 and actual==controls and ink==(15,)*w:return False
+    elif item<6 and actual==(selected[item],)+base[1:] and ink==(14,)*w:return True
     return None
 
 EMPHASIS_BASE=128
