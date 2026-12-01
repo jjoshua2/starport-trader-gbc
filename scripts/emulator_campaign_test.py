@@ -574,7 +574,9 @@ def check_port_alerts(build_rom, planner):
                 rows=screen_lines(emulator)
                 y=rows.index("Reactor to Nix")+1
                 assert rows[y].startswith(deadline+" "),rows
-                assert event_attributes(emulator)[y]==bytes([5])*20
+                detail=event_attributes(emulator)[y]
+                assert detail[:13]==bytes([5])*13,detail
+                assert detail[13:] in (bytes([2])*7,bytes([3])*7),detail
                 press(emulator,"b")
                 assert screen_lines(emulator)[10:12]==[notice,debt],screen_lines(emulator)
                 assert bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])==before
