@@ -178,10 +178,29 @@ def check(p, out):
     rows = screen_lines(p)
     assert rows[4] == NAME and re.fullmatch(r"Day 65535 +NORMAL", rows[5]), rows
     assert "Police: -32768" in rows and "Reputation: 65535" in rows, rows
+    p.tick(1,render=True)
+    dossier=tilemap(p);dossier_attrs=attributes(p)
+    crest=p.screen.image.convert("RGB").crop((40,0,120,24))
+    assert len(crest.getcolors())==4
+    for y in range(3):assert dossier_attrs[y]==bytes(5)+bytes([14])*10+bytes(5)
+    assert dossier_attrs[3]==bytes([1])*20 and dossier_attrs[4]==bytes([2])*20
+    assert dossier_attrs[8]==dossier_attrs[10]==bytes([4])*20
+    assert max(p.screen.image.convert("RGB").getpixel((159,47)))<100
+    p.screen.image.save(out/"career-dossier.png")
+    press(p,"a")
+    assert "CONFIRM RETIREMENT" in screen_lines(p) and "Cannot be undone." in screen_lines(p)
+    assert attributes(p)[3]==bytes([4])*20 and attributes(p)[15]==bytes([5])*20
+    p.screen.image.save(out/"career-retirement-confirmation.png")
+    press(p,"b")
+    assert tilemap(p)==dossier and attributes(p)==dossier_attrs
+    assert [bank(p,i) for i in range(4)]==before
     press(p, "right")
     rows = screen_lines(p)
     assert rows[4] == NAME and "Kills: 4294967295" in rows, rows
     assert "Record: Psycho" in rows and "Rep: Elite" in rows, rows
+    p.tick(1,render=True)
+    assert p.screen.image.convert("RGB").crop((40,0,120,24)).tobytes()==crest.tobytes()
+    assert attributes(p)[6]==bytes([1])*20 and attributes(p)[13]==bytes([4])*20
     p.screen.image.save(out / "layout-max-stats.png")
     press(p, "b")
     press(p, "b")
@@ -261,7 +280,16 @@ def check_impossible_width(p):
     open_hub_option(p,"CAREER")
     rows=screen_lines(p)
     assert rows[5]=="Day 65535 IMPOSSIBLE" and rows[4]==NAME, rows
-    print("PASS: full-width Impossible difficulty and maximum day counter",flush=True)
+    initial=bank(p)
+    press(p,"right")
+    rows=screen_lines(p)
+    for y in range(7,11):
+        assert "5 / 4" in rows[y],rows
+        assert attributes(p)[y]==bytes(10)+bytes([4])*10
+    p.screen.image.save("build/smoke/career-effective-skills-impossible.png")
+    press(p,"b");press(p,"b")
+    assert bank(p)==initial
+    print("PASS: full-width Impossible difficulty and maximum day counter; actual skill changes",flush=True)
 
 
 def sale_colors(p,positive):
