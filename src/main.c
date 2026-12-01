@@ -219,6 +219,13 @@ static void draw(void){
         gotoxy(1,16);printf("B: SOUND %s",st_audio_enabled() ? "ON" : "OFF");
         gotoxy(1,17);printf("UP:SLOTS %u R:HELP",(unsigned)(st_sram_selected_slot()+1u));
         st_cinematic_title();
+#ifdef ST_UI_FONT_PREVIEW
+        /* Primary action gets weight; secondary control gets key only. */
+        st_ui_emphasis_load();
+        if(saved_game_status && !resume_failed)st_ui_emphasize(1u,13u,14u);
+        else st_ui_emphasize(1u,12u,15u);
+        st_ui_emphasize(1u,16u,2u);
+#endif
         return;
     }
     if(page==PAGE_FLIGHT_HELP){st_draw_flight_help(&game);return;}
@@ -266,6 +273,12 @@ static void draw(void){
         st_draw_market_prices(&game,good,tab_sell);
         gotoxy(0,15);printf("%s",tab_sell ? "L/R Tabs SEL: Dump" : "LEFT/RIGHT Buy/Sell");
         gotoxy(0,17);printf("B: Back");
+#ifdef ST_UI_FONT_PREVIEW
+        st_ui_emphasis_load();
+        st_ui_emphasize(0u,0u,6u); /* MARKET, not hold figures */
+        st_ui_emphasize(0u,1u,10u); /* local world, including lowercase */
+        st_ui_emphasize(0u,17u,2u); /* B: only */
+#endif
     }else if(page==PAGE_TRADE){
         st_draw_trade_dialog(&game,dumping>=2u?enc_good:good,dumping,tab_sell,quantity,max_trade_quantity(),trade_price());
     }else if(page==PAGE_MAP){

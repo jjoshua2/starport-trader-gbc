@@ -106,8 +106,16 @@ void st_draw_port_report(const STGame *game) __banked {
     st_ui_colors_begin(1u);
     st_ui_color_row(0u,urgent?ST_UI_DANGER:ST_UI_HEADING);
 #ifdef ST_UI_FONT_PREVIEW
-    /* The only bold text on this page is the actual section title. */
-    st_ui_heading_caps(0u,0u,11u,urgent?ST_UI_DANGER:ST_UI_HEADING);
+    /* Heading plus button identifiers; descriptions and report data
+     * retain the thin reading weight. No palette or alert changes. */
+    st_ui_emphasis_load();
+    st_ui_emphasize(0u,0u,11u);
+    st_ui_emphasize(0u,3u,1u);
+    st_ui_emphasize(8u,3u,2u);
+    st_ui_emphasize(0u,16u,st_campaign_event(game)?1u:6u);
+    if(st_campaign_event(game))st_ui_emphasize(10u,16u,1u);
+    st_ui_emphasize(0u,17u,3u);
+    st_ui_emphasize(10u,17u,1u);
 #endif
     st_ui_color_row(6u,ST_UI_INFO);
     if(market->status)st_ui_color_row(8u,ST_UI_CAUTION);

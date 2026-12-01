@@ -15,6 +15,9 @@
 #include "encounter_game.h"
 #include "hub_landscape.h"
 #include "condition_gauge.h"
+#ifdef ST_UI_FONT_PREVIEW
+#include "ui_font.h"
+#endif
 /* Fixed decimal places avoid slow 32-bit division on the SM83.
  * Each place takes at most nine subtractions; full uint32_t range. */
 static void amount(uint32_t value){
@@ -163,6 +166,12 @@ static void terminal_hud(const STGame *g){
     fill_bkg_rect_attributes(7u,14u,(uint8_t)strlen(ship),1u,0u);
     VBK_REG=VBK_TILES;
     hub_text_at(1u,17u,"SELECT: PORT INFO",0u);
+#ifdef ST_UI_FONT_PREVIEW
+    /* Do not change the compact sign artwork, gauge tiles or ship name. */
+    st_ui_emphasis_load();
+    st_ui_emphasize(0u,0u,10u);
+    st_ui_emphasize(1u,17u,7u);
+#endif
 }
 /* Bank the hub renderer separately to leave room for new controller paths. */
 void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED {

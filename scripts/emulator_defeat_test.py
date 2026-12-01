@@ -48,12 +48,47 @@ def terminal_label(p,item):
     if item<6 and actual==(selected[item],)+base[1:] and ink==(14,)*w:return True
     return None
 
+EMPHASIS_BASE=128
+EMPHASIS_CHARS="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz:"
+
+@lru_cache(maxsize=1)
+def font_preview_data():
+    source=(Path(__file__).resolve().parents[1]/"src/ui_font_tiles.h").read_text()
+    def read(name,size):
+        match=re.search(r"static const uint8_t "+name+r"\["+str(size)+r"u\]=\{(.*?)\};",source,re.S)
+        return bytes(map(int,match.group(1).replace(","," ").split()))
+    return read("ui_font_tiles",1520),read("ui_heading_tiles",848)
+
+def glyph_address(p,tile):
+    return 0x8000+16*tile if p.memory[0xff40]&0x10 else 0x9000+16*(tile if tile<128 else tile-256)
+
+def preview_font_active(p):
+    body,_=font_preview_data()
+    off=glyph_address(p,ord("A")-32)
+    return bytes(p.memory[0,off:off+16])==body[(ord("A")-32)*16:(ord("A")-31)*16]
+
+def read_console_span(p,row,x=0,width=20,preview=None):
+    off=0x9800+32*row+x
+    tiles=p.memory[0,off:off+width]
+    if preview is None:preview=preview_font_active(p)
+    if not preview:return "".join(chr(tile+32) for tile in tiles)
+    attrs=p.memory[1,off:off+width]
+    _,heading=font_preview_data()
+    result=[]
+    for tile,at in zip(tiles,attrs):
+        i=tile-EMPHASIS_BASE
+        if not at&8 and 0<=i<len(EMPHASIS_CHARS):
+            addr=glyph_address(p,tile)
+            if bytes(p.memory[0,addr:addr+16])==heading[i*16:(i+1)*16]:
+                result.append(EMPHASIS_CHARS[i]);continue
+        result.append(chr(tile+32))
+    return "".join(result)
+
 def terminal_hud(p):
     # Read the actual physical telemetry cells; logical compatibility
     # rows below are reconstructed from these, never from game memory.
     def text(x,y,n):
-        off=0x9800+32*y+x
-        return "".join(chr(v+32) for v in p.memory[0,off:off+n]).strip()
+        return read_console_span(p,y,x,n).strip()
     name=text(0,0,11)
     day=text(11,0,9)
     credits=text(1,1,8)
@@ -72,11 +107,8 @@ def terminal_hud(p):
 
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
-    rows = []
-    for row in range(18):
-        first_tile = 0x9800 + row * 32
-        tiles = emulator.memory[0, first_tile : first_tile + 20]
-        rows.append("".join(chr(tile + 0x20) for tile in tiles).strip())
+    preview=preview_font_active(emulator)
+    rows=[read_console_span(emulator,row,preview=preview).strip() for row in range(18)]
     # Only mask actual published bank-1 dock tiles, not text or partial
     # screen data. Hub has a larger 8x9 viewport; service keeps 5x6.
     # Recover logical labels only from the actual native glyph tile

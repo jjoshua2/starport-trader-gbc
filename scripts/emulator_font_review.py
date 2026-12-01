@@ -7,13 +7,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import hashlib, json, re, shutil, subprocess
 from PIL import Image, ImageDraw
-from emulator_defeat_test import boot, press, open_hub_option, screen_lines, terminal_hud
+from emulator_defeat_test import boot, press, open_hub_option, screen_lines, terminal_hud, font_preview_data, glyph_address, EMPHASIS_BASE, EMPHASIS_CHARS
 from emulator_interrupted_save import cartridge
 from emulator_service_test import ui_font_bytes, check_ui_font, complete_map
 
-def heading_font():
-    source=(Path(__file__).resolve().parents[1]/"src/ui_font_tiles.h").read_text()
-    return bytes(map(int,re.search(r"ui_heading_tiles\[416u\]=\{(.*?)\};",source,re.S).group(1).replace(","," ").split()))
 
 def expected_font():
     source=(Path(__file__).resolve().parents[1]/"src/ui_font_tiles.h").read_text()
@@ -29,23 +26,37 @@ def run(rom, planner, out, expected, candidate):
         p.tick(1,render=True)
         assert p.screen.image.size==(160,144)
         p.screen.image.save(out/(name+".png"))
-        # No repeated branding in ordinary gameplay. The title screen and
-        # credits retain their identity. Compare exact map bytes except
-        # the eleven intentionally bold PORT REPORT cells.
+        # Preserve all content/attributes. Normalize only the explicitly
+        # planned medium-weight spans after exact glyph-byte validation.
         if name!="title":assert "STARPORT TRADER" not in rows,(name,rows)
         planes=list(complete_map(p))
+        spans={
+            "title": ((13,1,14),(16,1,2)),
+            "spaceport": ((0,0,10),(17,1,7)),
+            "max-hud": ((0,0,10),(17,1,7)),
+            "market": ((0,0,6),(1,0,10),(17,0,2)),
+            "port-report": ((0,0,11),(3,0,1),(3,8,2),(16,0,6),(17,0,3),(17,10,1)),
+        }.get(name,())
         if name=="port-report":
             assert rows[0]=="PORT REPORT" and rows[3]=="L CREW  UP OPTIONS",rows
-            assert planes[18][:11]==bytes([9 if candidate else 1])*11
-            assert planes[18][11:]==bytes([1])*9
-            assert all(not (at&8) for row in planes[19:] for at in row)
-            if candidate:
-                addr=(0x8000 if p.memory[0xff40]&0x10 else 0x9000)
-                assert bytes(p.memory[1,addr:addr+16])==bytes(16)
-                addr+=33*16
-                assert bytes(p.memory[1,addr:addr+416])==heading_font(),"Wrong medium heading glyphs"
-            # Only mask the verified, intentional alternate-bank bit.
-            planes[18]=bytes(at&~8 for at in planes[18][:11])+planes[18][11:]
+            assert planes[18]==bytes([1])*20
+        if candidate and spans:
+            heading=font_preview_data()[1]
+            address=glyph_address(p,EMPHASIS_BASE)
+            assert bytes(p.memory[0,address:address+len(heading)])==heading,"Wrong medium glyphs"
+            converted=0
+            for y,x,w in spans:
+                tiles=bytearray(planes[y])
+                for at in range(x,x+w):
+                    t=tiles[at]
+                    if EMPHASIS_BASE<=t<EMPHASIS_BASE+len(EMPHASIS_CHARS):
+                        assert not planes[18+y][at]&8,(name,y,at)
+                        tiles[at]=ord(EMPHASIS_CHARS[t-EMPHASIS_BASE])-32
+                        converted+=1
+                    else:
+                        assert chr(t+32) not in EMPHASIS_CHARS,(name,y,at,t)
+                planes[y]=bytes(tiles)
+            assert converted>0,name
         maps[name]=[row.hex() for row in planes]
         if ui_font_bytes(p)!=expected:failures.append(name)
     with TemporaryDirectory(prefix="font-review-") as tmp:
@@ -114,11 +125,11 @@ def main(baseline,preview,planner,out):
     manifest={"baseline_sha256":hashlib.sha256(baseline.read_bytes()).hexdigest(),
               "candidate_sha256":hashlib.sha256(preview.read_bytes()).hexdigest(),
               "screens":names,"original_font_overwritten":old_failures,"candidate_font_overwritten":new_failures,
-              "intentional_attribute_difference":"PORT REPORT: first eleven row-0 cells select medium bank in candidate only",
+              "intentional_tile_difference":"Explicit medium heading, location and action spans in title, hub, market and port report; normalized after exact glyph verification",
               "map_differences":differing}
     (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     assert not (old_failures or new_failures or differing),manifest
-    print("PASS: actual default/candidate font bytes and identical visible maps (apart from verified heading bank) for",len(names),"paired native captures")
+    print("PASS: actual default/candidate font bytes and identical visible maps (apart from verified emphasis tiles) for",len(names),"paired native captures")
 
 if __name__=="__main__":
     p=ArgumentParser()

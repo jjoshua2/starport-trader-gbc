@@ -200,7 +200,7 @@ def check_port_report(emulator):
     assert tuple(news_attrs(y) for y in range(18))==first_attrs
     assert emulator.screen.image.convert("RGB").tobytes()==first_pixels
     press(emulator, "b")
-    assert news_attrs(3)==bytes([1])*20 and 6 not in news_attrs(6),"News rule colors leaked into port report"
+    assert news_attrs(0)==bytes([1])*20 and 6 not in news_attrs(6),"News rule colors leaked into port report"
     press(emulator, "b")
     assert f"Credits: {credits-3}" in screen_lines(emulator), screen_lines(emulator)
 
