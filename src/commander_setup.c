@@ -34,14 +34,23 @@ static void skill_gauge(uint8_t row,uint8_t value){
     VBK_REG=VBK_TILES;
 }
 
+/* Direct ASCII-to-tile rows preserve the full 20 columns without
+ * advancing the console cursor. printf on row 17 with a 20th character
+ * scrolls the text and native instrument tiles up by one row. */
+static void setup_text_row(uint8_t y,const char *s){
+    uint8_t tiles[20],i=0u;
+    while(i<20u && *s)tiles[i++]=(uint8_t)(*s++-' ');
+    while(i<20u)tiles[i++]=0u;
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(0u,y,20u,1u,tiles);
+}
 static void setup_summary(uint8_t remaining){
     fill_bkg_rect(0u,3u,20u,2u,0u);
     gotoxy(0u,3u);printf("Left: %u",(unsigned)remaining);
     st_ui_color_row(3u,remaining?ST_UI_CAUTION:ST_UI_GOOD);
     gotoxy(0u,4u);printf("%s",remaining?"Spend remaining pts":"All points assigned");
     st_ui_color_row(4u,remaining?ST_UI_CAUTION:ST_UI_INFO);
-    fill_bkg_rect(0u,17u,20u,1u,0u);
-    gotoxy(0u,17u);printf("%s",remaining?"SPEND POINTS  B BACK":"A/START OK  B BACK");
+    setup_text_row(17u,remaining?"SPEND POINTS  B BACK":"A/START OK  B BACK");
     st_ui_color_row(17u,remaining?ST_UI_CAUTION:ST_UI_INFO);
 }
 static void setup_help(uint8_t selected){
@@ -65,7 +74,7 @@ void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selected,u
     set_bkg_data(SKILL_SEGMENT_TILE,2u,skill_segments);
     gotoxy(0u,0u);printf("NEW COMMANDER");
     st_ui_color_row(0u,ST_UI_HEADING);
-    gotoxy(0u,1u);printf("%s",name[0]?name:"AUTO NAME");
+    setup_text_row(1u,name[0]?name:"AUTO NAME");
     gotoxy(0u,2u);printf("Allocate 20 points");
     for(i=0u;i<5u;i++){
         setup_label(skills,difficulty,i,selected);
@@ -74,7 +83,7 @@ void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selected,u
     setup_summary(remaining);
     setup_help(selected);
     gotoxy(0u,15u);printf("SELECT: PICK NAME");
-    gotoxy(0u,16u);printf("LR CHANGE  UD SELECT");
+    setup_text_row(16u,"LR CHANGE  UD SELECT");
 }
 /* Only selection or allocation changes; no console reset, asset load,
  * audio reset, extra persistent state or palette rewrite. */
