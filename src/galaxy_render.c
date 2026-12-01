@@ -85,9 +85,8 @@ static uint8_t chart_index(uint8_t x,uint8_t y);
 /* Reuse the original chart buffer, first as cell kind + technology,
  * then as attributes. Only one 18-byte temporary tile row is needed.
  * No extra persistent cache. Respect reachable-star collision priority. */
-static void color_tech_layer(const STGame *g,uint8_t *chart){
-    uint8_t i,bits[ST_MAP_REACHABLE_BYTES];
-    st_map_reachable_set(g,bits);
+static void color_tech_layer(const STGame *g,uint8_t *chart,const uint8_t *bits){
+    uint8_t i;
     for(i=0u;i<ST_SYSTEMS;i++){
         const STSystem *s=&g->galaxy.systems[i];
         uint8_t idx=chart_index(st_map_column(s),st_map_row(s)),old=chart[idx],code,near;
@@ -99,19 +98,133 @@ static void color_tech_layer(const STGame *g,uint8_t *chart){
         chart[idx]=(uint8_t)((old&0xc0u)|code);
     }
 }
-static void publish_tech_chart(const STGame *g,uint8_t *chart){
-    uint8_t i,row,col,tiles[ST_MAP_COLUMNS],*cell=chart;
+/* WRAM bank 3, offsets 0..161: target-independent technology chart.
+ * Bank 2 belongs to automatic combat. Nothing here survives a map entry.
+ * While bank 3 is selected, never touch the bank-1 stack or call C/ISR.
+ * The established combat snapshot uses the same bounded-copy pattern.
+ * All callers are foreground code with IRQs enabled and bank 1 mapped. */
+#ifndef ST_MAP_CACHE_REFERENCE
+static void map_cache_chunk(uint8_t *live,uint8_t *spare,uint16_t count,
+                            uint16_t restore) __sdcccall(0) __naked {
+    __asm
+        ldhl sp,#2
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        inc hl
+        ld a,(hl)
+        pop hl
+        di
+        or a
+        jr nz,005$
+        ld a,h
+        cp #0xd0
+        jr nc,003$
+        ld a,#3
+        ld (0xff70),a
+001$:
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        dec b
+        jr nz,001$
+        jr 009$
+003$:
+        ld a,(hl+)
+        ld c,a
+        ld a,#3
+        ld (0xff70),a
+        ld a,c
+        ld (de),a
+        inc de
+        ld a,#1
+        ld (0xff70),a
+        dec b
+        jr nz,003$
+        jr 009$
+005$:
+        ld a,h
+        cp #0xd0
+        jr nc,007$
+        ld a,#3
+        ld (0xff70),a
+006$:
+        ld a,(de)
+        inc de
+        ld (hl+),a
+        dec b
+        jr nz,006$
+        jr 009$
+007$:
+        ld a,#3
+        ld (0xff70),a
+        ld a,(de)
+        inc de
+        ld c,a
+        ld a,#1
+        ld (0xff70),a
+        ld a,c
+        ld (hl+),a
+        dec b
+        jr nz,007$
+009$:
+        ld a,#1
+        ld (0xff70),a
+        ei
+        ret
+    __endasm;
+}
+static void map_cache_copy(uint8_t *live,uint16_t offset,uint16_t size,uint8_t restore){
+    while(size){
+        uint16_t count=size>128u?128u:size,addr=(uint16_t)live;
+        if(addr<0xd000u && 0xd000u-addr<count)count=0xd000u-addr;
+        map_cache_chunk(live,(uint8_t *)(0xd000u+offset),count,restore);
+        size-=count;offset+=count;live+=count;
+    }
+}
+#endif
+static void encode_tech_chart(uint8_t *chart){
+    uint8_t i;
     for(i=0u;i<MAP_CELLS;i++){
         uint8_t tile=chart[i];
         chart[i]=tile==TILE_STAR_FAR?0x80u:tile==TILE_STAR_REACHABLE?0xc0u:
             tile==0u?0u:tile==TILE_QUEST?1u:(uint8_t)(tile-TILE_STAR_FAR+2u);
     }
-    color_tech_layer(g,chart);
+}
+static void publish_tech_chart(const STGame *g,uint8_t *chart){
+    uint8_t row,col,tiles[ST_MAP_COLUMNS],*cell=chart;
+    encode_tech_chart(chart);
+#ifdef ST_MAP_CACHE_REFERENCE
+    {
+        uint8_t bits[ST_MAP_REACHABLE_BYTES];
+        st_map_reachable_set(g,bits);
+        color_tech_layer(g,chart,bits);
+    }
+#else
+    (void)g;
+#endif
     for(row=0u;row<ST_MAP_ROWS;row++){
+#ifndef ST_MAP_CACHE_REFERENCE
+        map_cache_copy(tiles,(uint16_t)row*ST_MAP_COLUMNS,ST_MAP_COLUMNS,1u);
+#endif
         for(col=0u;col<ST_MAP_COLUMNS;col++,cell++){
             uint8_t code=*cell;
             if(code&0x80u){
-                uint8_t tech=code&15u,near=(uint8_t)!!(code&0x40u);
+                uint8_t tech,near;
+#ifndef ST_MAP_CACHE_REFERENCE
+                /* Dynamic route/quest/home/target overlays take priority.
+                 * Only surviving base stars consult the cached codes. */
+                code=tiles[col];
+#endif
+                tech=code&15u;near=(uint8_t)!!(code&0x40u);
                 if(!tech || tech>=ST_MAP_TECH_MIXED){
                     tiles[col]=near?TILE_STAR_REACHABLE:TILE_STAR_FAR;
                     *cell=5u;
@@ -358,6 +471,17 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
     /* Full map entry, mode switch, or return from another page refreshes
      * the cache. Nothing is stored in the save or read from VRAM. */
     cache_chart(chart);
+#ifndef ST_MAP_CACHE_REFERENCE
+    if(map_view==ST_MAP_VIEW_TECH){
+        /* Compute public tech/collision colors once per full redraw.
+         * Reuse the already-calculated reachability set and chart buffer,
+         * then restore the raw base before drawing dynamic overlays. */
+        encode_tech_chart(chart);
+        color_tech_layer(g,chart,bits);
+        map_cache_copy(chart,0u,MAP_CELLS,0u);
+        restore_chart(chart);
+    }
+#endif
     gotoxy(0,13);
     if(jump)printf("SEL: TECH VIEW");
     else if(g->experiment_status==ST_EX_READY && map_view==ST_MAP_VIEW_ROUTE)printf("SEL: SINGULARITY");
