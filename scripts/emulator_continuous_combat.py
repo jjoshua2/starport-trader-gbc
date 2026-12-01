@@ -301,11 +301,17 @@ def check_safety_while_boosting(rom,planner,kind,reason):
             p.button_press("select");p.tick(2,render=False);p.button_release("select")
             wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
             assert "Battle round: 1" in screen_lines(p),screen_lines(p)
+            sprite=lambda n:tuple(p.memory[0xfe00+4*n:0xfe00+4*n+4])
+            if kind=="shield":
+                assert all(sprite(n)[0] and sprite(n)[2]==214 for n in range(32,36))
+                p.tick(1,render=True)
+                p.screen.image.save("build/smoke/combat-wide-shield-weak.png")
             p.button_press("right")
             wait_for(p,lambda: "Battle round: 2" in screen_lines(p) and reason in screen_lines(p))
             p.tick(1,render=True)
             rows=screen_lines(p)
             assert rows[9]=="Battle round: 2" and reason in rows and "OTHER KEYS: STOP" not in rows,rows
+            assert not(p.memory[0xff40]&4) and not any(sprite(n)[0] for n in range(31,36))
             impact=tuple(p.memory[0xfe00+4*29:0xfe00+4*30])
             loss=int(rows[10].rsplit("H-",1)[1])
             assert impact[0] and impact[2]==(220 if loss else 255),(kind,rows,impact)
@@ -353,6 +359,50 @@ def check_shield_only(rom,planner,reduced):
             p.screen.image.save("build/smoke/combat-shield-only-"+("static" if reduced else "motion")+".png")
             assert raw(p)==initial,"Visual effect wrote SRAM"
             print(f"PASS: mutual shield-only impact; {'static reduced motion' if reduced else 'normal motion'}",flush=True)
+        finally:p.stop(save=False)
+
+def check_wide_aura_motion(rom,planner,mode,tile,reduced=False):
+    with TemporaryDirectory(prefix="starport-wide-aura-") as tmp:
+        local=Path(tmp)/"aura.gbc";shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()),"--continuous-"+mode]))
+        p=boot(local)
+        try:
+            if reduced:
+                press(p,"right");press(p,"a");press(p,"b")
+            press(p,"a",1200)
+            initial=raw(p)
+            p.button_press("select");p.tick(2,render=False);p.button_release("select")
+            wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+            sprite=lambda n:tuple(p.memory[0xfe00+4*n:0xfe00+4*n+4])
+            assert all(sprite(n)[0] and sprite(n)[2]==tile for n in range(32,36)),(mode,[sprite(n) for n in range(32,36)])
+            assert [sprite(n)[3] for n in range(32,36)]==[0x0a,0x2a,0x4a,0x6a]
+            assert "Battle round: 1" in screen_lines(p)
+            base=tuple(sprite(n)[1] for n in (0,14))
+            positions=set()
+            for _ in range(13):
+                p.tick(1,render=True)
+                assert "Battle round: 1" in screen_lines(p),"Animation advanced a round"
+                assert sprite(32)[1]==sprite(0)[1]-8
+                assert sprite(33)[1]==sprite(0)[1]+56
+                assert sprite(34)[1]==sprite(32)[1] and sprite(35)[1]==sprite(33)[1]
+                assert sum(bool(sprite(n)[0]) for n in range(40))<=36
+                for y in range(144):
+                    assert sum(bool(sprite(n)[0]) and 0<=y-(sprite(n)[0]-16)<16 for n in range(40))<=10
+                positions.add((sprite(0)[1],sprite(14)[1]))
+                if (sprite(0)[1],sprite(14)[1])!=(16,104) or reduced:
+                    p.screen.image.save("build/smoke/combat-wide-aura-"+mode+("-static" if reduced else "")+".png")
+            if reduced:
+                assert positions=={(16,104)},positions
+                assert not sprite(28)[0] and not sprite(29)[0]
+            else:
+                # Firefly is size 1 (four pixels); Termite size 4 (one).
+                assert (20,103) in positions and (16,104) in positions,positions
+            assert raw(p)==initial
+            press(p,"a",120)
+            assert not(p.memory[0xff40]&4) and not any(sprite(n)[0] for n in range(31,36))
+            assert "Battle round: 1" in screen_lines(p) and raw(p)==initial
+            print(f"PASS: {mode} native wide shield corners, class-dependent motion, scanline budget and immediate stop",flush=True)
         finally:p.stop(save=False)
 
 def check_equipment_style(rom,planner,mode,shot_tile,ring_tile):
@@ -500,6 +550,9 @@ if __name__=="__main__":
     check_safety_while_boosting(rom,planner,"heavy","PAUSED: HEAVY HIT")
     check_shield_only(rom,planner,False)
     check_shield_only(rom,planner,True)
+    for mode,tile in (("shield-only",208),("style-beam",210),("style-military",212),("style-morgan",214)):
+        check_wide_aura_motion(rom,planner,mode,tile)
+    check_wide_aura_motion(rom,planner,"shield-only",208,True)
     for mode,shot_tile,ring_tile in (("beam",250,252),("military",222,253),("morgan",223,254)):
         check_equipment_style(rom,planner,mode,shot_tile,ring_tile)
     check_wear(rom,planner)

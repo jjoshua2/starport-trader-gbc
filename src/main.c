@@ -196,7 +196,7 @@ static void draw(void){
         gotoxy(1,14);printf("ARRIVING AT");
         gotoxy(1,15);printf("%s",st_system_names[game.current]);
         gotoxy(1,17);printf("A/B: SKIP");
-        st_cinematic_arrival(game.current,game.ship_type);
+        st_cinematic_arrival(&game);
         return;
     }
     if(page==PAGE_TITLE){
