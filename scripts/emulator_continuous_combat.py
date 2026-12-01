@@ -331,6 +331,81 @@ def check_shield_only(rom,planner,reduced):
             print(f"PASS: mutual shield-only impact; {'static reduced motion' if reduced else 'normal motion'}",flush=True)
         finally:p.stop(save=False)
 
+def check_wreck(rom,planner,mode):
+    # A real production-rule kill, never a UI-injected terminal outcome.
+    with TemporaryDirectory(prefix="starport-wreck-fx-") as tmp:
+        local=Path(tmp)/"wreck.gbc";shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()),"--continuous-wreck"+("-auto" if mode=="auto" else "")]))
+        p=boot(local)
+        try:
+            if mode=="reduced":
+                press(p,"right");press(p,"a");press(p,"b")
+            press(p,"a",1200)
+            initial=raw(p);foreign=[raw(p,i) for i in range(1,4)]
+            sprite=lambda n:tuple(p.memory[0xfe00+4*n:0xfe00+4*n+4])
+            assert "Battle round: 0" in screen_lines(p) and "Enemy hull: 1" in screen_lines(p)
+            button="select" if mode=="auto" else "a"
+            p.button_press(button);p.tick(2,render=False);p.button_release(button)
+            if mode=="auto":
+                wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "Battle round: 1" in screen_lines(p))
+                assert sprite(15)[2]==210 and raw(p)==initial
+            wait_for(p,lambda: "Opponent defeated" in screen_lines(p) and
+                "> PASS" in screen_lines(p) and "SALVAGE HOLD" in screen_lines(p))
+            p.tick(1,render=True)
+            rows=screen_lines(p)
+            assert "Enemy hull: 0" in rows and "Battle round: "+("2" if mode=="auto" else "1") in rows,rows
+            assert not any(sprite(n)[0] for n in range(27,31))
+            assert raw(p)==initial,"Wreck animation must not change SRAM"
+            if mode!="reduced":
+                assert sprite(15)[2]==207,(mode,sprite(15))
+                p.screen.image.save("build/smoke/combat-wreck-"+mode+"-burst.png")
+                wait_for(p,lambda:sprite(15)[2]==219,12)
+                p.tick(1,render=True)
+                p.screen.image.save("build/smoke/combat-wreck-"+mode+"-scatter.png")
+                wait_for(p,lambda:sprite(15)[2]==231,12)
+            else:
+                assert sprite(15)[2]==231
+            p.tick(20,render=True)
+            final=p.screen.image.convert("RGB").crop((120,24,152,48)).tobytes()
+            for y in range(3):
+                for x in range(4):
+                    assert sprite(15+y*4+x)==(40+y*8,128+x*8,231+y*4+x,15)
+            assert screen_lines(p)==rows and raw(p)==initial
+            p.screen.image.save("build/smoke/combat-wreck-"+mode+"-settled.png")
+            # Manual checkpoint and cold resume retain the actual wreck,
+            # not a replayed explosion or a restored intact ship.
+            press(p,"start",120);committed=raw(p)
+            assert committed!=initial and [raw(p,i) for i in range(1,4)]==foreign
+            p.stop();p=boot(local);press(p,"a",1200)
+            assert sprite(15)[2]==231 and "Enemy hull: 0" in screen_lines(p)
+            assert p.screen.image.convert("RGB").crop((120,24,152,48)).tobytes()==final
+            assert raw(p)==committed
+            press(p,"down")
+            assert "> SALVAGE HOLD" in screen_lines(p)
+            press(p,"a",1200)
+            assert "SPACE ENCOUNTER" not in screen_lines(p) and raw(p)!=committed
+            assert [raw(p,i) for i in range(1,4)]==foreign
+            print(f"PASS: {mode} real wreck burst/debris, unchanged checkpoint policy and cold resume/salvage",flush=True)
+        finally:p.stop(save=False)
+
+def check_skip_wreck(rom,planner):
+    # A pass can be accepted while the first burst is visible. The art
+    # does not introduce an input gate or a second confirmation step.
+    with TemporaryDirectory(prefix="starport-wreck-skip-") as tmp:
+        local=Path(tmp)/"skip.gbc";shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()),"--continuous-wreck"]))
+        p=boot(local)
+        try:
+            press(p,"a",1200)
+            p.button_press("a");p.tick(2,render=False);p.button_release("a")
+            wait_for(p,lambda: "Opponent defeated" in screen_lines(p) and "> PASS" in screen_lines(p))
+            assert p.memory[0xfe00+4*15+2]==207
+            press(p,"b",1200)
+            assert "SPACE ENCOUNTER" not in screen_lines(p),"Pass was swallowed by explosion"
+        finally:p.stop(save=False)
+
 if __name__=="__main__":
     rom,planner=map(Path,sys.argv[1:3])
     for mode,button,label,target in (
@@ -350,6 +425,9 @@ if __name__=="__main__":
     check_safety_while_boosting(rom,planner,"heavy","PAUSED: HEAVY HIT")
     check_shield_only(rom,planner,False)
     check_shield_only(rom,planner,True)
+    for mode in ("manual","auto","reduced"):
+        check_wreck(rom,planner,mode)
+    check_skip_wreck(rom,planner)
     for when in (2,16,28):
         check_cancel(rom,planner,when)
     print("PASS: RAM-only combat, hold-fast/release, cancel during preparation and near reveal, exact rollback, timed speeds, save/resume and bank isolation")
