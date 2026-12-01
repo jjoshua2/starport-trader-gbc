@@ -85,7 +85,7 @@ def open_event(emulator, title):
             emulator.button_release("a")
         assert not emulator.memory[0xFF4D]&0x80,"Event entered turbo"
         rows=screen_lines(emulator)
-        complete=(rows[17]=="A: ACCEPT  B: BACK" and rows[15]=="Needs one free berth" and rows[0].isalpha()) if jarek else (rows[15]=="A: ACCEPT" and rows[17]=="B: PORT REPORT")
+        complete=(rows[17]=="A: ACCEPT  B: BACK" and rows[15]=="Needs one free berth" and rows[16]=="" and rows[0].isalpha()) if jarek else (rows[15]=="A: ACCEPT" and rows[17]=="B: PORT REPORT")
         if rows[title_row]==title and complete:
             emulator.button_release("a")
             emulator.tick(2,render=True)

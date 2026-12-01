@@ -1,5 +1,5 @@
 // Original native Starport Trader artwork. GPL-2.0-or-later.
-import {writeFileSync} from 'node:fs';
+import {readFileSync,writeFileSync} from 'node:fs';
 function jarekArt(){
  const W=160,H=96,a=new Uint8Array(W*H);
  const p=(x,y,c)=>{if(x>=0&&y>=0&&x<W&&y<H)a[y*W+x]=c;};
@@ -42,8 +42,21 @@ function jarekArt(){
   const k=tile.join(",");let entry=seen.get(k);if(!entry){let id=patterns.length/16;patterns.push(...tile);for(let y=0;y<2;y++)for(let x=0;x<2;x++){const key=flip(tile,x,y).join(",");if(!seen.has(key))seen.set(key,{id,flags:x*32+y*64});}entry=seen.get(k);}
   map.push(entry.id);attrs.push((tx>=12&&tx<=17&&ty>=2&&ty<=8?14:15)|entry.flags);
  }
+ // Reuse the original story frame's rail/star/end tiles verbatim; append
+ // to this scene's contiguous upload so the divider has no extra transfer.
+ const frameSource=readFileSync(new URL('../src/story_frame.c',import.meta.url),'utf8');
+ const frameArray=name=>{
+  const match=frameSource.match(new RegExp('\\b'+name+'\\[\\d+u?\\]\\s*=\\s*\\{([^}]+)\\}'));
+  if(!match)throw Error('Missing story frame '+name);
+  return match[1].match(/0x[0-9a-f]+|\d+/gi).map(Number);
+ };
+ const frame=frameArray('frame_tiles'),rail=frameArray('frame_rail');
+ if(frame.length!==80||rail.length!==20||rail.some(v=>v<242||v>244))throw Error('Unexpected story rail');
+ const railFirst=patterns.length/16;patterns.push(...frame.slice(32,80));
  const rows=["AMBASSADOR JAREK","Escort him safely","to Devidia.","Needs one free berth","","A: ACCEPT  B: BACK"];
- for(let y=0;y<6;y++)for(let x=0;x<20;x++){const c=(rows[y][x]||" ").charCodeAt(0),medium=y===0&&c>=65&&c<=90;map.push(medium?200+c-65:c-32);attrs.push(y===0?(medium?9:1):y===5?2:0);}
+ for(let y=0;y<6;y++)for(let x=0;x<20;x++){
+  if(y===4){map.push(railFirst+rail[x]-242);attrs.push(x===19?40:8);continue;}
+  const c=(rows[y][x]||" ").charCodeAt(0),medium=y===0&&c>=65&&c<=90;map.push(medium?200+c-65:c-32);attrs.push(y===0?(medium?9:1):y===5?2:0);}
  if(patterns.length/16>192||map.length!==360)throw Error("Jarek art budget "+patterns.length/16);
  const stride=a=>Array.from({length:18},(_,y)=>[...a.slice(y*20,y*20+20),...Array(12).fill(0)]).flat();
  const fmt=(arr,n)=>Array.from({length:Math.ceil(arr.length/n)},(_,i)=>"    "+arr.slice(i*n,(i+1)*n).join(",")+",").join("\n");

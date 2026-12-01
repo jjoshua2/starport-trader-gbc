@@ -66,8 +66,10 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         /* Static map already contains the exact quest text and controls. */
         line(0,st_system_names[g->current]);
         if(feedback==ST_TRADE_NO_SLOT){
+            fill_bkg_rect(0u,16u,20u,1u,0u);
             line(16,"No free berth");st_ui_color_row(16u,ST_UI_DANGER);
         }else if(feedback!=255u && feedback!=ST_TRADE_NONE){
+            fill_bkg_rect(0u,16u,20u,1u,0u);
             line(16,"Unavailable");st_ui_color_row(16u,ST_UI_DANGER);
         }
         return;

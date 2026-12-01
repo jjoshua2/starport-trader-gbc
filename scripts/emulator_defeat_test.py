@@ -109,6 +109,11 @@ def jarek_offer_data(name):
 def wide_jarek_matches(p):
     return bytes(p.memory[1,0x9800:0x9800+384])==jarek_offer_data("jarek_offer_attrs")[:384]
 
+def jarek_divider_matches(p):
+    offset=0x9800+16*32
+    return (bytes(p.memory[0,offset:offset+20])==jarek_offer_data("jarek_offer_map")[16*32:16*32+20]
+            and bytes(p.memory[1,offset:offset+20])==jarek_offer_data("jarek_offer_attrs")[16*32:16*32+20])
+
 def check_wide_jarek(p):
     assert wide_jarek_matches(p)
     tiles=jarek_offer_data("jarek_offer_tiles")
@@ -116,6 +121,13 @@ def check_wide_jarek(p):
     assert bytes(p.memory[0,0x9800+12:0x9800+16*32])==jarek_offer_data("jarek_offer_map")[12:16*32]
     assert bytes(p.memory[0,0x9800+17*32:0x9800+18*32])==jarek_offer_data("jarek_offer_map")[17*32:]
     image=p.screen.image.convert("RGB")
+    offset=0x9800+16*32
+    if jarek_divider_matches(p):
+        assert len(image.crop((0,128,160,136)).getcolors())>=3
+    else:
+        warning=bytes(p.memory[0,offset:offset+20])
+        assert warning in tuple(bytes(ord(c)-32 for c in text.ljust(20)) for text in ("No free berth","Unavailable")),warning
+        assert bytes(p.memory[1,offset:offset+20])==bytes([5])*20
     assert len(image.crop((96,24,136,64)).getcolors())==4
     assert len(image.crop((0,16,80,64)).getcolors())==4
     return image.crop((0,0,160,96)).tobytes()
@@ -165,6 +177,7 @@ def screen_lines(emulator):
     if os.environ.get("STORY_JAREK_REVIEW")=="1" and wide_jarek_matches(emulator):
         rows[0]="".join(chr(v+32) for v in emulator.memory[0,0x9800:0x9800+12]).strip()
         for y in range(1,12):rows[y]=""
+        if jarek_divider_matches(emulator):rows[16]=""
         offset=0x9800+32*12
         rows[12]="".join(chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
             for v,a in zip(emulator.memory[0,offset:offset+20],
