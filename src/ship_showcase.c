@@ -40,7 +40,7 @@ void st_draw_ship_showcase(const STGame *g,uint8_t hull) ST_GAME_BANKED {
     gotoxy(0,0);printf(pests?"TRIBBLE CUT":"SHOWROOM");
     gotoxy(14u,0u);printf("%u/10",(unsigned)(hull+1u));
     gotoxy(0,1);printf("%s",s->name);
-    if(pests){gotoxy(12u,1u);printf("Base 25%");}
+    if(pests){gotoxy(12u,1u);printf("Base 25");putchar('%');}
     st_ui_color_row(0u,pests?ST_UI_CAUTION:ST_UI_HEADING);st_ui_color_row(1u,ST_UI_HEADING);
     set_bkg_palette(5u,1u,stats_panel);
     /* Three compact columns; space between them is the gutter. */
