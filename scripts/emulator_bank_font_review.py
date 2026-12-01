@@ -66,7 +66,8 @@ def run(rom,planner,out,kind):
                     p.screen.image.save(out/(name+".png"))
                 open_hub_option(p,"BANK")
                 capture("hall")
-                assert screen_lines(p)[8:11]==["Credits: 1000","Debt: 0","Loan: 1000"],screen_lines(p)
+                assert screen_lines(p)[8:11]==[f"Credits:{1000:>10}",f"Debt:{0:>13}",f"Loan:{1000:>13}"],screen_lines(p)
+                assert screen_lines(p)[12]=="",screen_lines(p)
                 press(p,"up")
                 capture("loan")
                 assert screen_lines(p)[10]=="Amount: 500"
@@ -115,7 +116,7 @@ def main(roms,planner,out):
         # A/B/C captures are actual native framebuffer pixels. The vault,
         # side rails and credit badge must remain byte-for-byte identical.
         pictures=[Image.open(out/k/(name+".png")).convert("RGB") for k in kinds]
-        regions=[(0,16,160,64),(0,64,8,144),(152,64,160,144)] if page=="hall" else [(136,0,160,8)]
+        regions=[(0,8,160,64),(0,64,8,144),(152,64,160,144)] if page=="hall" else [(136,0,160,8)]
         for region in regions:
             assert len({im.crop(region).tobytes() for im in pictures})==1,(name,region)
         for row in range(18):
@@ -136,7 +137,7 @@ def main(roms,planner,out):
         sheet.save(out/f"bank-font-review-{scale}x.png")
     manifest={"roms":{k:hashlib.sha256(r.read_bytes()).hexdigest() for k,r in zip(kinds,roms)},
               "screens":names,"entry_frames":{k:r[1] for k,r in zip(kinds,results)},
-              "heading_tiles":"VRAM bank 1, 96..122; hall art 0..93",
+              "heading_tiles":"VRAM bank 1, 96..122; hall art 0..95",
               "sram":"all four banks unchanged", "art_pixels":"identical"}
     (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     assert all(n<=12 for r in results for n in r[1].values()),manifest

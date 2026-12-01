@@ -217,8 +217,8 @@ def check(p, out):
     world=screen_lines(p)[1]
     open_hub_option(p, "BANK")
     rows = screen_lines(p)
-    assert "Credits: 99999999" in rows and "Debt: 99999999" in rows, rows
-    assert rows[12]=="BUY/WARP BLOCKED" and rows[10]=="Loan: 0",rows
+    assert rows[8:11]==[f"Credits:{99999999:>10}",f"Debt:{99999999:>13}",f"Loan:{0:>13}"],rows
+    assert rows[12]=="BUY/WARP BLOCKED",rows
     from emulator_bank_ui_test import check_hall, expect_hall_color, check_bank_heading
     hall=check_hall(p,world)
     expect_hall_color(p,9,5);expect_hall_color(p,12,5)

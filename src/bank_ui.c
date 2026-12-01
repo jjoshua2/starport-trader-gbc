@@ -89,20 +89,25 @@ static void hall_text(uint8_t row,const char *label){
     set_bkg_tiles(1u,row,n,1u,tiles);
 }
 static void hall_amount(uint8_t row,const char *label,uint32_t value){
-    uint8_t tiles[20],n=hall_label(tiles,label);
-    /* All three fixed amount labels are <=9 glyphs; 10 digits fit. */
-    n+=decimal_tiles(tiles+n,value);
-    if(n>18u)n=18u;
+    uint8_t tiles[18]={0},digits[10],n,i,x;
+    /* Fixed labels occupy at most eight cells. Right-align even the full
+     * uint32_t value in the remaining cells; no truncation or wrapping. */
+    hall_label(tiles,label);
+    n=decimal_tiles(digits,value);
+    x=18u-n;
+    for(i=0u;i<n;i++)tiles[x+i]=digits[i];
     VBK_REG=VBK_TILES;
-    set_bkg_tiles(1u,row,n,1u,tiles);
+    set_bkg_tiles(1u,row,18u,1u,tiles);
 }
 void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     st_finance_hall(st_system_names[g->current]);
-    hall_amount(8u,"Credits: ",g->credits);
-    hall_amount(9u,"Debt: ",g->debt);
-    hall_amount(10u,"Loan: ",st_game_available_loan(g));
+    hall_amount(8u,"Credits:",g->credits);
+    hall_amount(9u,"Debt:",g->debt);
+    hall_amount(10u,"Loan:",st_game_available_loan(g));
     hall_text(11u,"Debt: 10% / warp");
-    hall_text(12u,g->debt?(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?"BUY/WARP BLOCKED":"Buy/warp max: 100k"):"No debt");
+    /* A zero balance already says there is no debt. Use the empty
+     * line to separate the ledger from controls; retain every warning. */
+    if(g->debt)hall_text(12u,g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?"BUY/WARP BLOCKED":"Buy/warp max: 100k");
     hall_text(13u,"UP:LOAN DN:REPAY");
     hall_text(14u,"A:+500 SEL:-500");
     hall_text(15u,"RIGHT: COVERAGE");
@@ -113,7 +118,7 @@ void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     hall_color(8u,ST_UI_INFO);
     hall_color(9u,g->debt>=ST_BANK_DEBT_WARNING?ST_UI_DANGER:g->debt?ST_UI_CAUTION:ST_UI_GOOD);
     hall_color(10u,ST_UI_INFO);
-    hall_color(12u,g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?ST_UI_DANGER:ST_UI_INFO);
+    if(g->debt)hall_color(12u,g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?ST_UI_DANGER:ST_UI_INFO);
     hall_color(13u,ST_UI_HEADING);
     hall_color(15u,ST_UI_HEADING);
     hall_color(16u,ST_UI_INFO);

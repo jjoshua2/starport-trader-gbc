@@ -31,20 +31,25 @@ def check_bank_heading(p,world,detail=False):
     assert tiles[:17]==expected.ljust(17,b"\0"),(world,screen_lines(p))
     assert tiles[17:]==(bytes([0,1,2]) if detail else bytes(3))
     assert attributes(p,0)==bytes([1])*17+bytes([14 if detail else 1])*3
-    assert screen_lines(p)[1]=="",screen_lines(p)
+    if detail:assert screen_lines(p)[1]=="",screen_lines(p)
 
 def check_hall(p,world):
     p.tick(1,render=True)
     rows=screen_lines(p)
     check_bank_heading(p,world)
-    assert rows[10].startswith("Loan: ") and rows[11]=="Debt: 10% / warp"
+    for row,label in zip(rows[8:11],("Credits:","Debt:","Loan:")):
+        assert row.startswith(label) and len(row)==18,row
+        assert row==f"{label}{int(row[len(label):]):>{18-len(label)}}",row
+    assert rows[11]=="Debt: 10% / warp"
+    debt=int(rows[9][5:])
+    assert rows[12]==("BUY/WARP BLOCKED" if debt>100000 else "Buy/warp max: 100k" if debt else ""),rows
     assert rows[13:17]==["UP:LOAN DN:REPAY","A:+500 SEL:-500","RIGHT: COVERAGE","B:BACK START:SAVE"],rows
     image=p.screen.image.convert("RGB")
-    scene=image.crop((0,16,160,64))
+    scene=image.crop((0,8,160,64))
     assert len(scene.getcolors())>=6
     assert len({scene.crop((x,y,x+8,y+8)).tobytes() for x in range(0,160,8)
-                for y in range(0,48,8)})>=25
-    assert all(attributes(p,y)==bytes([15])*6+bytes([14])*8+bytes([15])*6 for y in range(2,8))
+                for y in range(0,56,8)})>=25
+    assert all(attributes(p,y)==bytes([15])*6+bytes([14])*8+bytes([15])*6 for y in range(1,8))
     for y in range(8,18):
         assert attributes(p,y)[0]==15 and attributes(p,y)[19]==47
         assert p.memory[0,0x9800+32*y]==p.memory[0,0x9800+32*y+19]==0

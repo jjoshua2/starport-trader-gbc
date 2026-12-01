@@ -71,7 +71,7 @@ def service_and_bank(rom):
         press(p, "b")
         assert cartridge(p) == initial, "Canceled quotes or editor wrote SRAM"
         press(p, "a")
-        assert "Debt: 500" in screen_lines(p)
+        assert screen_lines(p)[9]==f"Debt:{500:>13}"
         press(p, "down")
         capture(p, "release-bank-repay.png", "REPAY DEBT", "Amount: 500",
                 "A: OK  B: CANCEL")

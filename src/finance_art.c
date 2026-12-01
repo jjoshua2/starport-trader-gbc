@@ -57,7 +57,8 @@ static void finance_heading(const char *world){
 #endif
     VBK_REG=VBK_TILES;
     set_bkg_tiles(0u,0u,20u,1u,tiles);
-    fill_bkg_rect(0u,1u,20u,1u,0u);
+    /* draw() has already cleared the map; row 1 is blank on detail
+     * screens and overwritten by the ceiling on the hall. */
     st_ui_color_row(0u,ST_UI_HEADING);
 #ifdef ST_BANK_MEDIUM_HEADINGS
     fill_bkg_rect_attributes(0u,0u,n,1u,ST_UI_HEADING|8u);
@@ -95,9 +96,9 @@ void st_finance_hall(const char *world) __banked {
     finance_heading(world);
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(0u,ST_BANK_HALL_COUNT,bank_hall_patterns);
-    set_bkg_tiles(0u,2u,20u,6u,bank_hall_attrs);
+    set_bkg_tiles(0u,1u,20u,7u,bank_hall_attrs);
     VBK_REG=VBK_TILES;
-    set_bkg_tiles(0u,2u,20u,6u,bank_hall_map);
+    set_bkg_tiles(0u,1u,20u,7u,bank_hall_map);
     fill_bkg_rect(0u,8u,1u,10u,0u);
     fill_bkg_rect(19u,8u,1u,10u,0u);
     fill_bkg_rect_attributes(0u,8u,1u,10u,15u);

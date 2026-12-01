@@ -182,7 +182,7 @@ def cold_check(rom, cuts, label, old, new, size):
                 else:
                     assert f"Credits: {credits}" in rows, (label, name, rows)
                     open_hub_option(p, "BANK")
-                    assert f"Debt: {debt}" in screen_lines(p), (label, name, screen_lines(p))
+                    assert screen_lines(p)[9]==f"Debt:{debt:>13}", (label, name, screen_lines(p))
                 assert not p.memory[0xFF4D] & 0x80, (label, name, "turbo leaked")
                 # Viewing or loading a checkpoint does not repair or rewrite it.
                 assert cartridge(p) == raw, (label, name, "cold boot altered SRAM")
