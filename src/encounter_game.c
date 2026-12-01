@@ -675,7 +675,7 @@ uint8_t st_game_encounter_options(const STGame *g,uint8_t actions[4],uint8_t *se
         actions[0]=ST_ENC_ACTION_ATTACK;
         actions[1]=ST_ENC_ACTION_FLEE;
         if(e->kind==ST_ENC_MANTIS && g->campaign.artifact){actions[2]=ST_ENC_ACTION_GIVE_ARTIFACT;return 3u;}
-        if(e->kind==ST_ENC_POLICE && !e->session.opponent_fleeing){
+        if((e->kind==ST_ENC_POLICE || e->kind==ST_ENC_CUSTOMS) && !e->session.opponent_fleeing){
             uint8_t n=2u;
             if(g->police_score>-70)actions[n++]=ST_ENC_ACTION_YIELD;
             return n;
