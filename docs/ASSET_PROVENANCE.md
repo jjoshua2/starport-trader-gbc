@@ -27,6 +27,7 @@ GBDK-2020 4.6.0 is the pinned build dependency. Its [license overview](https://g
 ## Final exact-candidate checklist
 
 - [ ] Review final diff since the above provenance inventory, including all art/music/text changes, any external material and corresponding license notices.
+- [ ] Verify all generated tile headers byte-for-byte from the editable sources (`python scripts/verify_generated_art.py`, run by CI; Python 3.12, Pillow 13.0.0 and Node.js). This is independent of visual approval.
 - [ ] Verify real ROM credit screen, exact source tree, source-commit.txt, GPL LICENSE and SHA256SUMS; use only an all-green full CI run. #195 adds independent archive verification.
 - [ ] Record candidate ROM SHA-256 and source commit; retain tested ROM/source together, including build scripts, all editable asset sources and generated data. Rebuild with GBDK 4.6.0 using make GBDK_HOME=/path/to/gbdk.
 - [ ] Complete physical Chromatic checks and release acceptance before tagging v1 and public distribution. Do not claim physical testing based on PyBoy.
