@@ -74,7 +74,7 @@ void st_draw_dock_view(const STGame *game,uint8_t row) __banked {
     if(row==7u)st_draw_hub_landscape(market->tech,market->politics);
     else st_draw_docked_landscape(market->tech,market->politics,row);
     if(row==7u && market->tech==7u){
-        st_upload_dock_hull(ship_type);
+        st_upload_dock_hull(ship_type,game->hull,st_game_hull_max(game));
         return;
     }
     VBK_REG=VBK_ATTRIBUTES;

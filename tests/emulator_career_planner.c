@@ -96,6 +96,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.current=world;
         st_game_mark_visited(&game,world);
         st_game_quotes(&game);
+    } else if (!strcmp(type,"--dock-damage-99") || !strcmp(type,"--dock-damage-51") ||
+               !strcmp(type,"--dock-damage-50") || !strcmp(type,"--dock-damage-1")) {
+        game.galaxy.systems[game.current].market.tech=7u;
+        game.preferences &= (uint16_t)~ST_PREF_AUTO_REPAIR;
+        game.hull=(uint16_t)atoi(type+14);
+        st_game_quotes(&game);
     } else if (!strcmp(type, "--preview-charter")) {
         STHighScore result = { "COMMANDER", ST_SCORE_MOON, game.difficulty, 173u, 0 };
         game.days = result.days;
