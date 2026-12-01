@@ -1,7 +1,8 @@
 /* Native 20-column service confirmation. GPL-2.0-or-later. */
-/* Keep frequently visited dashboard in bank 2. Rare service tips
- * occupy a separate bank-4 module, avoiding either bank overflowing. */
-#pragma bank 2
+/* Keep all banked dashboard code in spare ROM bank 30, avoiding
+ * overflow of bank 2 in both production and the full quest-seed reference.
+ * Rare service tips remain in their separate bank-4 module. */
+#pragma bank 30
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
