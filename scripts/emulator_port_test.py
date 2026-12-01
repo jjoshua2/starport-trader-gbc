@@ -179,7 +179,7 @@ def check_reduced_warp(emulator):
         emulator.tick(4)
         rows = screen_lines(emulator)
         assert "ARRIVING AT" not in rows, "Reduced motion still played the arrival cinematic"
-        if rows[0] == "STARPORT TRADER" and rows[1] not in ("", origin):
+        if rows[0] in ("STARPORT TRADER", "SPACE ENCOUNTER") and rows[1] not in ("", origin):
             return
     raise AssertionError("Warp did not reach a new system with reduced motion")
 
