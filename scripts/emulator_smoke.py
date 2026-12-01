@@ -153,10 +153,18 @@ portraits=[catalog.crop(portrait_box),next_ship.crop(portrait_box)]
 # tiny sprite or a flat fill. Capture all ten unique catalog models.
 def showroom_attrs(p):
     return tuple(bytes(p.memory[1,0x9800+32*y+1:0x9800+32*y+19]) for y in range(2,10))
+def showroom_pattern(p, tile):
+    # LCDC bit 4 selects unsigned $8000 or signed $9000 addressing.
+    # GBDK's background upload follows LCDC, not sprite addressing.
+    if p.memory[0xff40]&0x10:
+        addr=0x8000+16*tile
+    else:
+        addr=0x9000+16*(tile if tile<128 else tile-256)
+    return bytes(p.memory[1,addr:addr+16])
 def showroom_signature(p):
     tilemap=tuple(bytes(p.memory[0,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
     used={tile for row in tilemap[2:10] for tile in row[1:19]}
-    return (tilemap,showroom_attrs(p),tuple((tile,bytes(p.memory[1,0x8000+16*tile:0x8010+16*tile])) for tile in sorted(used)))
+    return (tilemap,showroom_attrs(p),tuple((tile,showroom_pattern(p,tile)) for tile in sorted(used)))
 def check_showroom(p):
     # Decode the exact regenerated reference bytes independently of the
     # cartridge's C decoder and compare every published tile/attribute.
@@ -187,7 +195,7 @@ def check_showroom(p):
                 else:expected.append(0)
         assert cursor==end and len(expected)==count*16
         if use&(1<<index):
-            actual=bytes(p.memory[1,0x8000+16*tile:0x8000+16*(tile+count)])
+            actual=b"".join(showroom_pattern(p,i) for i in range(tile,tile+count))
             if actual!=expected:
                 mismatch=next(i for i,(a,b) in enumerate(zip(actual,expected)) if a!=b)
                 raise AssertionError(("showroom tile decode",hull,tile,mismatch,actual[mismatch],expected[mismatch],p.memory[0xff40]))
