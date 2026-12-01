@@ -131,6 +131,32 @@ int main(void){
         }
         game.current=initial_current;game.fuel=initial_fuel;
     }
+    /* Edge-case synthetic byte coordinates exercise saturated bounding
+     * boxes, zero and maximum fuel, and the original 16-bit distance sum. */
+    {
+        static const uint8_t edges[]={0u,1u,14u,15u,109u,149u,240u,254u,255u};
+        static const uint8_t fuels[]={0u,1u,14u,18u,38u,100u,254u,255u};
+        uint8_t src,x,y,t,dest;
+        before=game;
+        for(src=0u;src<ST_WORMHOLES;src++)game.galaxy.wormholes[src]=(uint8_t)(110u+src);
+        for(dest=0u;dest<ST_SYSTEMS;dest++){
+            game.galaxy.systems[dest].x=edges[dest%9u];
+            game.galaxy.systems[dest].y=edges[(dest/9u)%9u];
+        }
+        game.current=0u;
+        for(x=0u;x<9u;x++)for(y=0u;y<9u;y++)for(t=0u;t<sizeof(fuels);t++){
+            uint8_t bits[ST_MAP_REACHABLE_BYTES],count,expected=0u;
+            game.galaxy.systems[0].x=edges[x];game.galaxy.systems[0].y=edges[y];game.fuel=fuels[t];
+            count=st_map_reachable_set(&game,bits);
+            for(dest=0u;dest<ST_SYSTEMS;dest++){
+                uint8_t reachable=st_map_is_reachable(&game,dest);
+                assert(!!(bits[dest>>3]&(1u<<(dest&7u)))==reachable);
+                expected+=reachable;
+            }
+            assert(count==expected);
+        }
+        game=before;
+    }
     assert(!st_map_is_reachable(&game,game.current));
     assert(!st_map_is_reachable(&game,ST_SYSTEMS));
     old=game.current;
@@ -139,17 +165,19 @@ int main(void){
     assert(st_map_is_reachable(&game,game.galaxy.wormholes[1]));
     assert(!st_map_is_reachable(&game,game.galaxy.wormholes[0]));
     game.current=old;
-    /* sqrt(212) is above 14.5 parsecs but costs 14. A true 15 does not fit. */
+    /* sqrt(212) rounds to 15 and is out of range on 14 fuel;
+     * sqrt(205) rounds to 14 and is reachable. */
     game.current=0u;
     game.fuel=14u;
     for(i=0;i<ST_WORMHOLES;i++)game.galaxy.wormholes[i]=(uint8_t)(10u+i);
     game.galaxy.systems[0].x=0u;game.galaxy.systems[0].y=0u;
     game.galaxy.systems[1].x=14u;game.galaxy.systems[1].y=4u;
-    game.galaxy.systems[2].x=15u;game.galaxy.systems[2].y=0u;
-    assert(st_travel_distance(&game.galaxy.systems[0],&game.galaxy.systems[1])==14u);
-    assert(st_map_is_reachable(&game,1u) && !st_map_is_reachable(&game,2u));
-    assert(st_game_travel(&game,2u)==ST_TRAVEL_TOO_FAR);
-    assert(st_game_travel(&game,1u)==ST_TRADE_OK && game.fuel==0u);
-    printf("PASS: all 120 planet coordinates, truncated route distances, fuel boundary and wormhole navigation\n");
+    game.galaxy.systems[2].x=14u;game.galaxy.systems[2].y=3u;
+    assert(st_travel_distance(&game.galaxy.systems[0],&game.galaxy.systems[1])==15u);
+    assert(st_travel_distance(&game.galaxy.systems[0],&game.galaxy.systems[2])==14u);
+    assert(!st_map_is_reachable(&game,1u) && st_map_is_reachable(&game,2u));
+    assert(st_game_travel(&game,1u)==ST_TRAVEL_TOO_FAR);
+    assert(st_game_travel(&game,2u)==ST_TRADE_OK && game.fuel==0u);
+    printf("PASS: all 120 planet coordinates, rounded route distances, fuel boundary and wormhole navigation\n");
     return 0;
 }

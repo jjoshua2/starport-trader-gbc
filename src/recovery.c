@@ -11,6 +11,7 @@
 #include "campaign.h"
 #include "boss_quests.h"
 #include "experiment.h"
+#include "cargo_quests.h"
 #include <string.h>
 
 int32_t st_recovery_ship_value(const STGame *game) ST_GAME_BANKED {
@@ -48,11 +49,11 @@ uint8_t st_recovery_toggle_insurance(STGame *game) ST_GAME_BANKED {
     return ST_TRADE_OK;
 }
 
-uint8_t st_recovery_on_loss(STGame *game) ST_GAME_BANKED {
+static uint8_t recover_ship(STGame *game){
     uint8_t i,refresh_market;
     int32_t payout;
     uint32_t shortage;
-    if(!game->services.escape_pod || game->hull || game->game_over)return 0u;
+    if(!game->services.escape_pod || game->game_over)return 0u;
     refresh_market=(uint8_t)(game->current==ST_EVENT_GEMULON &&
         game->campaign_extra.invasion>=1u && game->campaign_extra.invasion<ST_INVASION_FAILED &&
         (game->galaxy.systems[game->current].market.tech || game->galaxy.systems[game->current].market.politics));
@@ -98,4 +99,18 @@ uint8_t st_recovery_on_loss(STGame *game) ST_GAME_BANKED {
     if(refresh_market && game->campaign_extra.invasion==ST_INVASION_FAILED)
         st_game_quotes(game);
     return 1u;
+}
+
+/* Combat loss requires a genuinely destroyed hull. A reactor meltdown
+ * destroys the ship independently of damage: Palm Travel() preserves the
+ * actual hull for the insurance valuation and terminal score. */
+uint8_t st_recovery_on_loss(STGame *game) ST_GAME_BANKED {
+    if(game->hull)return 0u;
+    return recover_ship(game);
+}
+uint8_t st_recovery_on_meltdown(STGame *game) ST_GAME_BANKED {
+    if(game->cargo_quests.reactor!=ST_REACTOR_MELTDOWN ||
+       game->encounter.active || game->game_over)return 0u;
+    game->cargo_quests.reactor=0u;
+    return recover_ship(game);
 }

@@ -1021,12 +1021,19 @@ static uint8_t load_record(STGame *g,const volatile uint8_t *slot){
        g->hull>st_game_hull_max(g) ||
        g->game_over>ST_CAREER_CHARTERED ||
        g->encounter.active>1u || (g->game_over && g->encounter.active) ||
-       g->encounter.ticks_left>ST_ROUTE_ROLLS || g->encounter.inspected>1u || g->encounter.arrival_pending>1u ||
+       g->encounter.ticks_left>ST_ROUTE_ROLLS || g->encounter.inspected>1u || g->encounter.arrival_pending>1u || g->encounter.raided>1u ||
        g->encounter.session.police_pass>1u || g->encounter.session.opponent_surrendered>1u ||
        (g->encounter.session.opponent_surrendered && !g->encounter.session.opponent_fleeing) ||
        (g->encounter.orbit_offer!=ST_ENC_ACTION_IGNORE && g->encounter.orbit_offer!=ST_ENC_ACTION_BUY &&
         g->encounter.orbit_offer!=ST_ENC_ACTION_SELL) ||
-       (g->encounter.active && g->encounter.session.phase>ST_ENC_BOARDING) ||
+       /* Finished turns are resolved synchronously before saving; only a
+        * live contact, wreck decision or boarding menu can be resumed. */
+       (g->encounter.active && (g->encounter.session.difficulty>=ST_DIFFICULTIES ||
+        g->encounter.session.hostile>1u || g->encounter.session.opponent_fleeing>1u ||
+        g->encounter.session.provoked>1u ||
+        (g->encounter.session.phase!=ST_ENC_ACTIVE &&
+         g->encounter.session.phase!=ST_ENC_WON &&
+         g->encounter.session.phase!=ST_ENC_BOARDING))) ||
        (g->encounter.active && g->encounter.session.phase==ST_ENC_BOARDING &&
         g->encounter.kind!=ST_ENC_PIRATE && g->encounter.kind!=ST_ENC_TRADER) ||
        (g->encounter.active && (g->encounter.kind<ST_ENC_PIRATE ||

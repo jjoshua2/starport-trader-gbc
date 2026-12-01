@@ -1,0 +1,36 @@
+name: CGB memory capability diagnostic
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tests/memory_probe*.c', 'scripts/emulator_memory_probe.py', '.github/workflows/memory-probe.yml']
+  pull_request:
+    paths: ['tests/memory_probe*.c', 'scripts/emulator_memory_probe.py', '.github/workflows/memory-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - name: Build separate 512 KiB diagnostic
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          "$LCC_PATH" -Wl-m -Wl-j -Wm-yC -Wm-ynSTMEMPROBE -Wm-yt0x1B -Wm-yo32 -Wm-ya4 -o build/memory-probe.gbc tests/memory_probe.c tests/memory_probe_rom16.c tests/memory_probe_rom31.c 2>&1 | tee build/memory-probe.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/memory-probe.log; then exit 1; fi
+          sha256sum build/memory-probe.gbc
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0'
+      - run: python scripts/emulator_memory_probe.py build/memory-probe.gbc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: separate-memory-probe-not-the-game
+          path: |
+            build/memory-probe.gbc
+            build/memory-probe.map
+            build/memory-probe.noi
+          if-no-files-found: error

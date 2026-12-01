@@ -219,7 +219,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         st_game_quotes(&game);
         if(st_game_purchase_ship(&game,8u)!=ST_TRADE_OK)return 1;
         game.campaign.moon_bought=1u;
-        game.campaign.medicine=1u;game.campaign.locations[13]=ST_EVENT_NO_LOCATION;
+        /* Active antidote keeps its original pickup for a rescue retry. */
+        game.campaign.medicine=1u;
         game.campaign_extra.jarek=1u;game.campaign_extra.jarek_location=ST_EVENT_NO_LOCATION;
         game.campaign_extra.invasion=ST_INVASION_REWARD;
         game.campaign_extra.invasion_location=ST_EVENT_NO_LOCATION;
@@ -230,6 +231,14 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         st_boss_set_monster_hull(&game,0u);
         game.dragonfly_status=5u;game.dragonfly_offer=ST_EVENT_NO_LOCATION;
         game.experiment_status=ST_EX_READY;game.experiment_offer=ST_EVENT_NO_LOCATION;
+    } else if (!strcmp(type, "--powercut-moon")) {
+        /* Isolate the final actual ROM claim, not a synthetic final result.
+         * Begin from a valid generated offer and buy the moon via the real API. */
+        if(!moon_fixture(&game) || st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+        game.current=ST_EVENT_UTOPIA;
+        st_game_mark_visited(&game,game.current);
+        st_game_quotes(&game);
+        if(st_campaign_event(&game)!=ST_EVENT_MOON_CLAIM)return 1;
     } else if (!strcmp(type, "--campaign-moon")) {
         if (!moon_fixture(&game)) {
             fputs("Could not generate reachable moon fixture\n", stderr);
@@ -346,11 +355,13 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                !strcmp(type, "--continuous-amber-hull") ||
                !strcmp(type,"--continuous-fast") || !strcmp(type,"--continuous-slow") ||
                !strcmp(type,"--continuous-expected") ||
-               !strcmp(type,"--continuous-shield-stop") || !strcmp(type,"--continuous-heavy-stop")) {
+               !strcmp(type,"--continuous-shield-stop") || !strcmp(type,"--continuous-heavy-stop") ||
+               !strcmp(type,"--continuous-shield-only")) {
         STGame trial;
         STEncounterSession *s=&game.encounter.session;
         uint8_t act=!strcmp(type,"--continuous-flee")?ST_ENC_ACTION_FLEE:ST_ENC_ACTION_ATTACK;
         uint8_t low=(uint8_t)(!strcmp(type,"--continuous-low-hull"));
+        uint8_t shield_only=(uint8_t)(!strcmp(type,"--continuous-shield-only"));
         uint8_t safety=!strcmp(type,"--continuous-shield-stop")?ST_AUTO_PAUSE_SHIELD:
                        !strcmp(type,"--continuous-heavy-stop")?ST_AUTO_PAUSE_HEAVY:0u;
         unsigned seed;
@@ -368,12 +379,13 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         memset(s->opponent.ship.shield,-1,sizeof(s->opponent.ship.shield));
         memset(s->opponent.gadget,-1,sizeof(s->opponent.gadget));
         s->opponent.ship.shield[0]=2;s->opponent.ship.shield_strength[0]=350u;
-        if(safety){
+        if(safety || shield_only){
             s->opponent.ship.fighter=7u;
             s->opponent.ship.weapon[0]=safety==ST_AUTO_PAUSE_HEAVY?2:0;
-            if(safety==ST_AUTO_PAUSE_SHIELD){
-                /* A legal one-shield Firefly with a nearly drained shield. */
-                game.ship_type=2u;game.shield[0]=0;game.shield_strength[0]=4u;
+            if(safety==ST_AUTO_PAUSE_SHIELD || shield_only){
+                /* Legal one-shield Firefly: full for shield-only impact,
+                 * nearly drained for the original safety-pause fixture. */
+                game.ship_type=2u;game.shield[0]=0;game.shield_strength[0]=shield_only?100u:4u;
             }
         }
         s->player.ship_type=game.ship_type;
@@ -392,6 +404,14 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         for(seed=1u;seed<10000u;seed++){
             uint8_t j;
             game.galaxy.rng_state=seed;trial=game;
+            if(shield_only){
+                /* A real mutual shield-only exchange, not fabricated FX. */
+                if(st_game_encounter_action(&trial,act)==ST_ENC_OUTCOME_STILL_FIGHTING &&
+                   trial.hull==game.hull && st_game_shield_total(&trial,0u)<100u &&
+                   trial.encounter.session.opponent.ship.hull==s->opponent.ship.hull &&
+                   trial.encounter.session.opponent.ship.shield_strength[0]<350u)break;
+                continue;
+            }
             if(safety){
                 uint16_t hull=trial.hull,shield=st_game_shield_total(&trial,0u);
                 if(st_game_encounter_action(&trial,act)!=ST_ENC_OUTCOME_STILL_FIGHTING ||
@@ -546,7 +566,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
     } else if (!strcmp(type, "--voyage-fee-preview") ||
                !strcmp(type, "--voyage-fee-blocked") || !strcmp(type, "--voyage-debt-blocked")) {
         game.current=game.galaxy.wormholes[0];game.fuel=0u;
-        game.credits=!strcmp(type,"--voyage-fee-blocked")?55u:56u;
+        game.credits=!strcmp(type,"--voyage-fee-blocked")?49u:56u;
         game.debt=!strcmp(type,"--voyage-debt-blocked")?100001u:100u;
         st_game_mark_visited(&game,game.current);st_game_quotes(&game);
     } else if (!strcmp(type, "--average-resource")) {

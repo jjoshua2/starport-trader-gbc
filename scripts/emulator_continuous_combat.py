@@ -162,11 +162,20 @@ def check_art(rom,planner,mode,button,label):
         try:
             press(p,"a",1200)
             assert "Termite" in screen_lines(p),screen_lines(p)
-            patterns=Path("src/hangar_tiles.h").read_text().split("hangar_flight_patterns",1)[1]
+            patterns=Path("src/battle_tiles.h").read_text().split("battle_enemy",1)[1].split("battle_special",1)[0]
             tiles=bytes(int(x,16) for x in re.findall(r"0x([0-9a-fA-F]{2})",patterns))
-            expected=tiles[8*96:9*96] # fixture's Termite hull
-            start=0x8000+230*16
-            assert len(expected)==96 and bytes(p.memory[1,start:start+96])==expected,"Incorrect opponent hull artwork"
+            expected=tiles[8*192:9*192] # fixture's native 32x24 Termite
+            start=0x8000+207*16
+            assert len(expected)==192 and bytes(p.memory[1,start:start+192])==expected,"Incorrect opponent hull artwork"
+            sprite=lambda n: tuple(p.memory[0xfe00+4*n:0xfe00+4*n+4])
+            assert all(sprite(n)[0] for n in range(27))
+            for y in range(144):
+                assert sum(0<=y-(sprite(n)[0]-16)<8 for n in range(27))<=9
+            p.tick(1,render=True)
+            im=p.screen.image.convert("RGB")
+            assert len(im.crop((8,32,48,56)).getcolors())>=3
+            assert len(im.crop((120,24,152,48)).getcolors())>=3
+            im.save("build/smoke/combat-asymmetric-staging.png")
             p.button_press(button);p.tick(2,render=False);p.button_release(button)
             wait_for(p,lambda: label in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
             wait_for(p,lambda: screen_lines(p)[9]=="Battle round: 2")
@@ -174,10 +183,13 @@ def check_art(rom,planner,mode,button,label):
             sprite=lambda n: tuple(p.memory[0xfe00+4*n:0xfe00+4*n+4])
             if mode=="flee":
                 assert sprite(0)[3]&0x20,"Retreat did not turn the ship away"
-                assert sprite(12)[0] and not sprite(13)[0] and not sprite(14)[0],(mode,sprite(12),sprite(13),sprite(14))
+                assert sprite(27)[0] and not sprite(28)[0],(mode,sprite(27),sprite(28))
             else:
                 assert not sprite(0)[3]&0x20
-                assert not sprite(12)[0] and sprite(13)[0] and sprite(14)[0],(mode,sprite(12),sprite(13),sprite(14))
+                assert not sprite(27)[0] and sprite(28)[0],(mode,sprite(27),sprite(28))
+            assert not sprite(29)[0], "Unarmed opponent cannot cause an impact"
+            for y in range(144):
+                assert sum(bool(sprite(n)[0]) and 0<=y-(sprite(n)[0]-16)<8 for n in range(31))<=10
             Path("build/smoke").mkdir(parents=True,exist_ok=True)
             p.screen.image.save(f"build/smoke/combat-{mode}-motion.png")
             print(f"{mode}: actual Termite silhouette, distinct revealed motion",flush=True)
@@ -265,9 +277,15 @@ def check_safety_while_boosting(rom,planner,kind,reason):
             p.button_press("select");p.tick(2,render=False);p.button_release("select")
             wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
             assert screen_lines(p)[9]=="Battle round: 1",screen_lines(p)
-            p.button_press("right");p.tick(120,render=False)
+            p.button_press("right")
+            wait_for(p,lambda: screen_lines(p)[9]=="Battle round: 2" and reason in screen_lines(p))
+            p.tick(1,render=True)
             rows=screen_lines(p)
             assert rows[9]=="Battle round: 2" and reason in rows and "OTHER KEYS: STOP" not in rows,rows
+            impact=tuple(p.memory[0xfe00+4*29:0xfe00+4*30])
+            loss=int(rows[10].rsplit("H-",1)[1])
+            assert impact[0] and impact[2]==(220 if loss else 219),(kind,rows,impact)
+            p.screen.image.save(f"build/smoke/combat-{kind}-revealed-impact.png")
             if kind=="shield":
                 assert rows[10].startswith("S 0/100 H-"),rows
                 assert p.memory[0,0x9800+2*32+11]==0
@@ -278,6 +296,39 @@ def check_safety_while_boosting(rom,planner,kind,reason):
                 gauge_colors(p,88,"amber")
             p.screen.image.save(f"build/smoke/combat-{kind}-pause.png")
             print(f"PASS: real {kind} damage pauses after reveal despite held Right",flush=True)
+        finally:p.stop(save=False)
+
+def check_shield_only(rom,planner,reduced):
+    with TemporaryDirectory(prefix="starport-shield-fx-") as tmp:
+        local=Path(tmp)/"shields.gbc";shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()),"--continuous-shield-only"]))
+        p=boot(local)
+        try:
+            if reduced:
+                press(p,"right");press(p,"a");press(p,"b")
+            press(p,"a",1200)
+            initial=raw(p)
+            assert "Battle round: 0" in screen_lines(p)
+            sprite=lambda n:tuple(p.memory[0xfe00+4*n:0xfe00+4*n+4])
+            assert not sprite(29)[0] and not sprite(30)[0]
+            p.button_press("a");p.tick(2,render=False);p.button_release("a")
+            wait_for(p,lambda: screen_lines(p)[9]=="Battle round: 1" and
+                screen_lines(p)[10].endswith("H-0") and "> ATTACK" in screen_lines(p))
+            p.tick(1,render=True)
+            rows=screen_lines(p)
+            shield=int(rows[10].split()[1].split("/")[0])
+            assert 0<shield<100 and "Your hull: 100/100" in rows and "Enemy hull: 200" in rows,rows
+            assert sprite(29)[:3]==(64,24,219) and sprite(30)[:3]==(48,120,219),(sprite(29),sprite(30))
+            for y in range(144):
+                assert sum(bool(sprite(n)[0]) and 0<=y-(sprite(n)[0]-16)<8 for n in range(31))<=10
+            if reduced:
+                assert not sprite(27)[0] and not sprite(28)[0]
+                p.tick(32,render=True)
+                assert sprite(29)[0] and sprite(30)[0],"Reduced motion lost static impact"
+            p.screen.image.save("build/smoke/combat-shield-only-"+("static" if reduced else "motion")+".png")
+            assert raw(p)==initial,"Visual effect wrote SRAM"
+            print(f"PASS: mutual shield-only impact; {'static reduced motion' if reduced else 'normal motion'}",flush=True)
         finally:p.stop(save=False)
 
 if __name__=="__main__":
@@ -297,6 +348,8 @@ if __name__=="__main__":
     check_manual_retreat(rom,planner)
     check_safety_while_boosting(rom,planner,"shield","PAUSED: SHIELDS DOWN")
     check_safety_while_boosting(rom,planner,"heavy","PAUSED: HEAVY HIT")
+    check_shield_only(rom,planner,False)
+    check_shield_only(rom,planner,True)
     for when in (2,16,28):
         check_cancel(rom,planner,when)
     print("PASS: RAM-only combat, hold-fast/release, cancel during preparation and near reveal, exact rollback, timed speeds, save/resume and bank isolation")

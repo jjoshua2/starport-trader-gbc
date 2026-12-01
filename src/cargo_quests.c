@@ -8,6 +8,9 @@
 #endif
 #include "cargo_quests.h"
 #include "campaign.h"
+#ifndef __SDCC
+#include <assert.h>
+#endif
 #include "career.h"
 #include "recovery.h"
 #include <string.h>
@@ -40,18 +43,32 @@ static uint8_t roll_place(uint32_t *rng){
 }
 void st_cargo_quests_init(STGame *g) ST_GAME_BANKED {
     uint32_t seed=0xc2b2ae35UL;
-    uint8_t i,w;
-    uint16_t tries,upper=0u;
+    uint8_t i,w,best=ST_EVENT_NO_LOCATION;
+    uint16_t tries;
     memset(&g->cargo_quests,0,sizeof(g->cargo_quests));
     memset(g->cargo_quests.locations,ST_EVENT_NO_LOCATION,ST_CARGO_QUEST_LOCATIONS);
     /* Closest unused system at least 70 parsecs from Nix. */
     seed=st_quest_coordinate_hash(&g->galaxy,seed,1u);
-    for(w=1u;w<ST_SYSTEMS;w++){
-        if(used(g,w))continue;
-        if(st_quest_distance_improves(st_squared_distance(&g->galaxy.systems[w],
-                                     &g->galaxy.systems[ST_REACTOR_NIX]),&upper))
-            g->cargo_quests.locations[ST_REACTOR_OFFER]=w;
+#ifndef ST_QUEST_SCAN_REFERENCE
+    best=st_quest_nearest_unused(g,ST_REACTOR_NIX,ST_QUEST_SCAN_CARGO);
+#endif
+#if !defined(__SDCC) || defined(ST_QUEST_SCAN_REFERENCE)
+    {
+        uint8_t reference=ST_EVENT_NO_LOCATION;
+        uint16_t upper=0u;
+        for(w=1u;w<ST_SYSTEMS;w++){
+            if(used(g,w))continue;
+            if(st_quest_distance_improves(st_squared_distance(&g->galaxy.systems[w],
+                                         &g->galaxy.systems[ST_REACTOR_NIX]),&upper))reference=w;
+        }
+#ifdef ST_QUEST_SCAN_REFERENCE
+        best=reference;
+#else
+        assert(best==reference);
+#endif
     }
+#endif
+    g->cargo_quests.locations[ST_REACTOR_OFFER]=best;
     if(!seed)seed=1u;
     /* One Merchant Prince and three collectors. */
     for(i=ST_TRIBBLE_OFFER;i<ST_CARGO_QUEST_LOCATIONS;i++){
@@ -172,9 +189,10 @@ void st_cargo_quests_arrive(STGame *g) ST_GAME_BANKED {
     if(!g->cargo_quests.arrival_pending)return;
     g->cargo_quests.arrival_pending=0u;
     if(g->cargo_quests.reactor==ST_REACTOR_MELTDOWN){
-        g->cargo_quests.reactor=0u;
-        g->hull=0u;
-        if(!st_recovery_on_loss(g))g->game_over=ST_CAREER_PENDING_DEFEAT;
+        /* A meltdown is fatal even with an intact hull. Preserve the
+         * pre-loss hull for the original insurance and defeat valuation;
+         * game_over, not hull damage, makes the result non-playable. */
+        if(!st_recovery_on_meltdown(g))g->game_over=ST_CAREER_PENDING_DEFEAT;
         g->cargo_quests.notice=ST_CARGO_NOTICE_MELTDOWN;
         return;
     }

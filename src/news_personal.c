@@ -3,7 +3,7 @@
  * Isolated from the newspaper renderer so text can be checked by host tests.
  */
 #ifdef __SDCC
-#pragma bank 15
+#pragma bank 11
 #endif
 #include "news.h"
 #include <string.h>
