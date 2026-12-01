@@ -1,6 +1,6 @@
 /* Turn-based encounter lifecycle around original Space Trader attack formulas.
  * Pieter Spronck (C) 2000-2005; GPL-2.0-or-later adaptation.
- * Not yet connected to a Game Boy UI or persistent STGame state.
+ * Persistent encounter session used by the game bridge and GBC UI.
  */
 #ifndef ST_ENCOUNTER_SESSION_H
 #define ST_ENCOUNTER_SESSION_H

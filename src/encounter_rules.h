@@ -3,8 +3,7 @@
  * Adaptation Copyright (C) 2026 Starport Trader contributors.
  * SPDX-License-Identifier: GPL-2.0-or-later
  *
- * This library is independent of Palm UI and the evolving shipyard branch.
- * It is not yet wired into the game loop.
+ * Controller-neutral formulas used by the game bridge and combat session.
  */
 #ifndef STARPORT_ENCOUNTER_RULES_H
 #define STARPORT_ENCOUNTER_RULES_H
