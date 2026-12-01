@@ -187,6 +187,7 @@ def check_art(rom,planner,mode,button,label):
             else:
                 assert not sprite(0)[3]&0x20
                 assert not sprite(27)[0] and sprite(28)[0],(mode,sprite(27),sprite(28))
+            assert not sprite(29)[0], "Unarmed opponent cannot cause an impact"
             for y in range(144):
                 assert sum(bool(sprite(n)[0]) and 0<=y-(sprite(n)[0]-16)<8 for n in range(31))<=10
             Path("build/smoke").mkdir(parents=True,exist_ok=True)
@@ -276,9 +277,15 @@ def check_safety_while_boosting(rom,planner,kind,reason):
             p.button_press("select");p.tick(2,render=False);p.button_release("select")
             wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
             assert screen_lines(p)[9]=="Battle round: 1",screen_lines(p)
-            p.button_press("right");p.tick(120,render=False)
+            p.button_press("right")
+            wait_for(p,lambda: screen_lines(p)[9]=="Battle round: 2" and reason in screen_lines(p))
+            p.tick(1,render=True)
             rows=screen_lines(p)
             assert rows[9]=="Battle round: 2" and reason in rows and "OTHER KEYS: STOP" not in rows,rows
+            impact=tuple(p.memory[0xfe00+4*29:0xfe00+4*30])
+            loss=int(rows[10].rsplit("H-",1)[1])
+            assert impact[0] and impact[2]==(220 if loss else 219),(kind,rows,impact)
+            p.screen.image.save(f"build/smoke/combat-{kind}-revealed-impact.png")
             if kind=="shield":
                 assert rows[10].startswith("S 0/100 H-"),rows
                 assert p.memory[0,0x9800+2*32+11]==0
