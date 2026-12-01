@@ -321,7 +321,9 @@ def check_tech_docks(rom,planner):
                         p.tick(1,render=False)
                         if returned==2:p.button_release("b")
                         if complete_map(p)==first and not p.memory[0xFF4D]&0x80:break
-                    else:raise AssertionError(("T7 full return exceeded 12 frames",screen_lines(p),[(i, sum(a!=b for a,b in zip(x,y))) for i,(x,y) in enumerate(zip(complete_map(p),first)) if x!=y]))
+                    else:raise AssertionError(("T7 full return exceeded 12 frames",
+                        screen_lines(p),hex(p.register_file.PC),
+                        [(i,sum(a!=b for a,b in zip(x,y))) for i,(x,y) in enumerate(zip(complete_map(p),first)) if x!=y]))
                     p.button_release("b");p.tick(3,render=False)
                     assert cartridge(p)==before
                     p.stop(save=False)

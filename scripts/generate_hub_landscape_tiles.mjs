@@ -260,9 +260,19 @@ function terminalLandscape(){
  }
  const fmt=(a,n)=>Array.from({length:Math.ceil(a.length/n)},(_,i)=>"    "+a.slice(i*n,(i+1)*n).join(",")+",").join("\n");
  const decl=(name,a,n)=>`static const uint8_t ${name}[${a.length}u]={\n${fmt(a,n)}\n};\n`;
+ // Padded hardware map planes cover all eighteen visible rows. The
+ // three instrument rows and bottom help row start blank; no separate
+ // full-screen cls/attribute clear is needed on this scene.
+ function padded(src){
+  const dst=new Uint8Array(32*18);
+  for(let y=0;y<14;y++)dst.set(src.slice(y*20,y*20+20),(y+3)*32);
+  return Array.from(dst);
+ }
  const header=`/* T7 interactive terminal: native scene, bank 1, hull 91..96. */\n#define ST_TERMINAL_TILES ${patterns.length}u\n#ifdef ST_HUB_TERMINAL_DATA\n`+
    decl("terminal_patterns",patterns.flat(),16).replace("static const","const")+
-   `#else\nextern const uint8_t terminal_patterns[${patterns.length*16}u];\n`+
+   decl("terminal_map_dma",padded(map),32).replace("static const","const")+
+   decl("terminal_attrs_dma",padded(attrs),32).replace("static const","const")+
+   `#else\nextern const uint8_t terminal_patterns[${patterns.length*16}u];\nextern const uint8_t terminal_map_dma[576u];\nextern const uint8_t terminal_attrs_dma[576u];\n`+
    decl("terminal_map",map,20)+decl("terminal_attrs",Array.from(attrs),20)+decl("terminal_plaques",plaques,16)+decl("terminal_signs",signs.flat(),3)+decl("terminal_selected",selected,6)+"#endif\n";
  return {header,count:patterns.length,signs};
 }

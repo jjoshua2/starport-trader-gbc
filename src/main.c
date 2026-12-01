@@ -189,6 +189,14 @@ static void draw(void){
     st_cinematic_clear();
     st_trade_render_clear();
     st_clear_ship_portrait();
+    /* The full T7 renderer overwrites all visible map/attribute cells,
+     * including blank HUD/footer cells. Do not erase them twice before
+     * uploading the scene. Other pages keep their existing clear paths.
+     */
+    if(!arrival_frames && page==PAGE_HUB && game.galaxy.systems[game.current].market.tech==7u){
+        st_draw_hub(&game,menu_item,enc_feedback);
+        return;
+    }
     st_ui_colors_clear();
     apply_palette();
     cls();
@@ -226,8 +234,7 @@ static void draw(void){
         return;
     }
     if(page==PAGE_SHIP_LIST && !ship_details){st_draw_ship_showcase(&game,chosen_ship);return;}
-    /* Art-first terminal draws its own compact location instruments. */
-    if(page!=PAGE_HUB || game.galaxy.systems[game.current].market.tech!=7u)header();
+    header();
     if(page==PAGE_SERVICE_TIP){st_draw_service_tip(&game,tip_yes);return;}
     if(page==PAGE_SERVICE){st_draw_service(&game,service_choice,service_done);return;}
     if(page==PAGE_PORT_REPORT){st_draw_port_report(&game);return;}
