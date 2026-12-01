@@ -177,13 +177,31 @@ def check_art(rom,planner,mode,button,label):
             assert len(im.crop((120,24,152,48)).getcolors())>=3
             im.save("build/smoke/combat-asymmetric-staging.png")
             p.button_press(button);p.tick(2,render=False);p.button_release(button)
-            wait_for(p,lambda: label in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+            entry=2+wait_for(p,lambda: label in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+            assert entry<=24,(mode,entry,"wide scene entry exceeded 24 frames")
+            print(f"{mode}: wide scene entry {entry}f",flush=True)
             wait_for(p,lambda: "Battle round: 2" in screen_lines(p))
             p.tick(2,render=True)
             sprite=lambda n: tuple(p.memory[0xfe00+4*n:0xfe00+4*n+4])
             assert p.memory[0xff40]&4, "Wide scene must use 8x16 sprites"
-            expected=Path("src/wide_battle_tiles.h").read_text().split("wide_fx",1)[0]
+            header=Path("src/wide_battle_tiles.h").read_text()
+            expected=header.split("#ifdef ST_WIDE_RAW_ART",1)[1].split("#else",1)[0]
             payload=bytes(int(x,16) for x in re.findall(r"0x([0-9a-fA-F]{2})",expected))
+            assert len(payload)==4480
+            offsets=tuple(map(int,re.findall(r"(\d+)u",header.split("wide_hull_offsets[10]={",1)[1].split("};",1)[0])))
+            packed=bytes(int(x,16) for x in re.findall(r"0x([0-9a-fA-F]{2})",header.split("wide_hull_packed[",1)[1].split("};",1)[0]))
+            assert len(offsets)==10 and offsets[0]==0
+            for n in range(10):
+                idx=offsets[n];decoded=bytearray()
+                for group in range(56):
+                    mask=packed[idx];idx+=1
+                    for bit in range(8):
+                        if mask&(1<<bit):
+                            decoded.append(packed[idx]);idx+=1
+                        else:decoded.append(0)
+                assert decoded==payload[n*448:(n+1)*448]
+                assert idx==(offsets[n+1] if n<9 else len(packed))
+            assert bytes(p.memory[1,0x8000+128*16:0x8000+156*16])==payload[448:896]
             assert bytes(p.memory[1,0x8000+156*16:0x8000+184*16])==payload[8*448:9*448]
             for row in range(2):
                 for col in range(7):

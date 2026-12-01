@@ -48,6 +48,29 @@ static void wide_ship(uint8_t first,uint8_t tile,uint8_t palette,uint8_t x,uint8
         move_sprite(id,x+8u+col*8u,y+16u+row*16u);
     }
 }
+/* No full-hull WRAM buffer: expand four tiles at a time, in stack-local
+ * 64-byte batches. Source and routine stay in bank 11. Only scene entry
+ * uses this decoder; no per-round decompression or gameplay calls. */
+static void load_wide_hull(uint8_t tile,uint8_t hull){
+#ifdef ST_WIDE_RAW_ART
+    set_sprite_data(tile,28u,wide_hulls[hull]);
+#else
+    const uint8_t *src=wide_hull_packed+wide_hull_offsets[hull];
+    uint8_t chunk[64u],batch,group,i,mask,*dst;
+    for(batch=0u;batch<7u;batch++){
+        dst=chunk;
+        for(group=0u;group<8u;group++){
+            mask=*src++;
+            for(i=0u;i<8u;i++){
+                *dst++=(mask&1u)?*src++:0u;
+                mask>>=1u;
+            }
+        }
+        set_sprite_data(tile,4u,chunk);
+        tile+=4u;
+    }
+#endif
+}
 void st_battle_wide_open(const STGame *g) __banked {
     uint8_t i,kind=g->encounter.kind;
     uint8_t enemy=g->encounter.session.opponent.ship.ship_type;
@@ -58,8 +81,8 @@ void st_battle_wide_open(const STGame *g) __banked {
     st_battle_style(g,kind==ST_ENC_PIRATE?1u:kind==ST_ENC_POLICE?2u:3u);
     set_bkg_palette(3u,2u,panels[0]);
     VBK_REG=VBK_ATTRIBUTES;
-    set_sprite_data(WIDE_PLAYER,28u,wide_hulls[g->ship_type]);
-    set_sprite_data(WIDE_ENEMY,28u,wide_hulls[enemy]);
+    load_wide_hull(WIDE_PLAYER,g->ship_type);
+    load_wide_hull(WIDE_ENEMY,enemy);
     set_sprite_data(WIDE_EFFECT,24u,wide_fx);
     set_bkg_data(9u,3u,stars);
     VBK_REG=VBK_TILES;
