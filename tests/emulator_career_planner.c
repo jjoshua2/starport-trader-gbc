@@ -100,7 +100,9 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                !strcmp(type,"--dock-damage-50") || !strcmp(type,"--dock-damage-1")) {
         game.galaxy.systems[game.current].market.tech=7u;
         game.preferences &= (uint16_t)~ST_PREF_AUTO_REPAIR;
-        game.hull=(uint16_t)atoi(type+14);
+        game.hull=!strcmp(type,"--dock-damage-99")?99u:
+                  !strcmp(type,"--dock-damage-51")?51u:
+                  !strcmp(type,"--dock-damage-50")?50u:1u;
         st_game_quotes(&game);
     } else if (!strcmp(type, "--preview-charter")) {
         STHighScore result = { "COMMANDER", ST_SCORE_MOON, game.difficulty, 173u, 0 };
