@@ -317,6 +317,7 @@ static void test_offer_selection(void){
     assert(st_game_choose_orbit_offer(&g,0u)==ST_ENC_ACTION_SELL);
 }
 static void test_orbital_trade(void){
+    STGame old;
     uint16_t buy,sell,initial_stock;
     STOpponent *trader;
     uint32_t rng;
