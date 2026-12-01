@@ -341,6 +341,19 @@ def check_tech_docks(rom,planner):
                         screen_lines(p),hex(p.register_file.PC),
                         [(i,sum(a!=b for a,b in zip(x,y))) for i,(x,y) in enumerate(zip(complete_map(p),first)) if x!=y]))
                     p.button_release("b");p.tick(3,render=False)
+                    assert complete_map(p)==first
+                    assert dock_art(p,7)==art
+                    assert cartridge(p)==before
+                    # A visit to the mercenary roster must invalidate the
+                    # direct-report optimization: other pages may replace
+                    # bank-1 tile patterns. Verify the full rebuilt scene.
+                    press(p,"select")
+                    press(p,"left")
+                    press(p,"b")
+                    assert screen_lines(p)[0]=="PORT REPORT"
+                    press(p,"b")
+                    assert complete_map(p)==first and dock_art(p,7)==art
+                    check_ui_font(p,font_at_title)
                     assert cartridge(p)==before
                     p.stop(save=False)
                     p=boot(local) # true cold resume without an explicit save

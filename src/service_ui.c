@@ -174,13 +174,17 @@ static void terminal_hud(const STGame *g){
 #endif
 }
 /* Bank the hub renderer separately to leave room for new controller paths. */
-void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED {
+void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retained) ST_GAME_BANKED {
     static const char *const names[]={"MARKET","GALAXY MAP","SHIPYARD","SERVICE","BANK","CAREER"};
     uint8_t i;
     terminal_active=g->galaxy.systems[g->current].market.tech==7u;
     if(terminal_active){
         st_ui_colors_begin(1u);
-        st_draw_dock_view(g,7u);
+        /* Report never uploads bank-1 patterns, including the owned hull.
+         * Restore the complete map and palettes rather than copying the
+         * same 3.4 KiB of artwork again. Other pages take the full path. */
+        if(retained)st_restore_terminal_landscape();
+        else st_draw_dock_view(g,7u);
         terminal_hud(g);
         if(feedback!=ST_ENC_OUTCOME_ADVANCED && feedback!=ST_ENC_OUTCOME_STILL_FIGHTING){
             fill_bkg_rect(0u,6u,20u,1u,0u);

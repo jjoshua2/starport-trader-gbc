@@ -75,6 +75,18 @@ static void terminal_upload(uint8_t tile,uint8_t count,const uint8_t *p){
         enable_interrupts();
     }else set_bkg_data(tile,count,p);
 }
+/* Complete CPU fallback; always replace both visible map planes. */
+static void terminal_maps_cpu(void){
+    VBK_REG=VBK_TILES;
+    fill_bkg_rect_attributes(0u,0u,20u,3u,0u);
+    fill_bkg_rect_attributes(0u,17u,20u,1u,0u);
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_tiles(0u,3u,20u,14u,terminal_attrs);
+    VBK_REG=VBK_TILES;
+    fill_bkg_rect(0u,0u,20u,3u,0u);
+    fill_bkg_rect(0u,17u,20u,1u,0u);
+    set_bkg_tiles(0u,3u,20u,14u,terminal_map);
+}
 /* Last 31 signed-side patterns plus both 36-block padded map planes.
  * The total of 103 blocks is deliberately bounded in one VBlank.
  * No stale attributes in the HUD or help row, even after another page.
@@ -93,20 +105,33 @@ static void terminal_finish(const uint8_t *patterns){
         return;
     }
     set_bkg_data(97u,31u,patterns);
-    fill_bkg_rect_attributes(0u,0u,20u,3u,0u);
-    fill_bkg_rect_attributes(0u,17u,20u,1u,0u);
-    VBK_REG=VBK_ATTRIBUTES;
-    set_bkg_tiles(0u,3u,20u,14u,terminal_attrs);
-    VBK_REG=VBK_TILES;
-    fill_bkg_rect(0u,0u,20u,3u,0u);
-    fill_bkg_rect(0u,17u,20u,1u,0u);
-    set_bkg_tiles(0u,3u,20u,14u,terminal_map);
+    terminal_maps_cpu();
 }
-static void draw_terminal(uint8_t accent){
+static void terminal_palettes(void){
     set_bkg_palette(1u,2u,terminal_inks[0]);
     set_bkg_palette(0u,1u,terminal_sky);
     set_bkg_palette(7u,1u,terminal_sky);
     set_bkg_palette(6u,1u,terminal_selected_ink);
+}
+/* Direct report return only: tile patterns (including plaque and hull)
+ * still belong to the same port. Reinstall palettes and the full map.
+ * The 72-block map transfer fits the existing guarded VBlank budget.
+ * Never read VRAM to infer ownership, never retain dynamic game data. */
+void st_restore_terminal_landscape(void) __banked {
+    terminal_palettes();
+    if(!(LCDC_REG&0x08u) &&
+       terminal_dma_source(terminal_attrs_dma,36u) &&
+       terminal_dma_source(terminal_map_dma,36u) &&
+       terminal_dma_begin()){
+        VBK_REG=VBK_ATTRIBUTES;
+        terminal_dma(terminal_attrs_dma,0x9800u,36u);
+        VBK_REG=VBK_TILES;
+        terminal_dma(terminal_map_dma,0x9800u,36u);
+        enable_interrupts();
+    }else terminal_maps_cpu();
+}
+static void draw_terminal(uint8_t accent){
+    terminal_palettes();
     VBK_REG=VBK_ATTRIBUTES;
     terminal_upload(0u,91u,terminal_patterns);
     terminal_upload(128u,ST_TERMINAL_TILES-122u,terminal_patterns+122u*16u);

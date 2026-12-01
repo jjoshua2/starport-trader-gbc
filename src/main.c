@@ -68,6 +68,9 @@ static uint8_t resume_failed;
 static uint8_t slot_cursor;
 static uint8_t restart_origin;
 static uint8_t arrival_frames;
+/* Only a direct hub -> text-only Port Report -> same hub round-trip
+ * can retain the scene's bank-1 patterns. Any other page invalidates it. */
+static uint8_t terminal_report_roundtrip;
 static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
@@ -196,9 +199,12 @@ static void draw(void){
      * uploading the scene. Other pages keep their existing clear paths.
      */
     if(!arrival_frames && page==PAGE_HUB && game.galaxy.systems[game.current].market.tech==7u){
-        st_draw_hub(&game,menu_item,enc_feedback);
+        uint8_t retained=terminal_report_roundtrip;
+        terminal_report_roundtrip=0u;
+        st_draw_hub(&game,menu_item,enc_feedback,retained);
         return;
     }
+    if(arrival_frames || page!=PAGE_PORT_REPORT)terminal_report_roundtrip=0u;
     st_ui_colors_clear();
     apply_palette();
     cls();
@@ -260,7 +266,7 @@ static void draw(void){
     }else if(page==PAGE_COVERAGE){
         st_draw_coverage(&game,coverage_feedback);
     }else if(page==PAGE_HUB){
-        st_draw_hub(&game,menu_item,enc_feedback);
+        st_draw_hub(&game,menu_item,enc_feedback,0u);
     }else if(page==PAGE_MARKET){
         gotoxy(0,2);printf("%s  Cr:",tab_sell?"SELL":"BUY");print_credits(game.credits);
         st_draw_market_prices(&game,good,tab_sell);
@@ -721,7 +727,10 @@ static void press(uint8_t key){
             }
             if(page==PAGE_BANK)bank_feedback=0u;
             if(page==PAGE_SERVICE){service_choice=2u;service_return=PAGE_HUB;service_done=0u;}
-        }else if(key & J_SELECT)page=PAGE_PORT_REPORT;
+        }else if(key & J_SELECT){
+            terminal_report_roundtrip=game.galaxy.systems[game.current].market.tech==7u;
+            page=PAGE_PORT_REPORT;
+        }
     }else if(page==PAGE_PORT_REPORT){
         if(key & J_B)page=PAGE_HUB;
         else if(key & J_RIGHT){quest_return=page;quest_page=0u;page=PAGE_QUEST_LOG;}

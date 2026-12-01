@@ -3,7 +3,7 @@
 #include "service_quote.h"
 /* Keep legacy menu rows unchanged; insert quick service in spare row 12. */
 static const uint8_t st_hub_rows[]={7u,9u,11u,12u,13u,15u};
-void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED;
+void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retained) ST_GAME_BANKED;
 void st_move_hub_cursor(uint8_t previous,uint8_t selected) ST_GAME_BANKED;
 void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BANKED;
 void st_draw_ship_service_hint(const STGame *g,uint8_t choice) ST_GAME_BANKED;
