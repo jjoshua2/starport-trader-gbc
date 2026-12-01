@@ -20,6 +20,10 @@ on:
   workflow_call:
 permissions:
   contents: read
+# Cancel obsolete revisions of the same PR, not independent PRs or release runs.
+concurrency:
+  group: starport-startup-parity-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   parity:
     runs-on: ubuntu-latest
