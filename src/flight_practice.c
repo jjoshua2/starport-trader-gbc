@@ -84,6 +84,8 @@ uint8_t st_practice_draw(void) __banked {
     line(1u,"SIMULATION - NO SAVE");
     st_ui_color_row(0u,ST_UI_HEADING);
     st_ui_color_row(1u,ST_UI_INFO);
+    st_ui_color_row(2u,ST_UI_HEADING);
+    st_ui_color_row(17u,ST_UI_INFO);
     switch(stage){
     case PORT_A:
         line(2u,"TRAINING PORT A");cash_line();cargo_line();

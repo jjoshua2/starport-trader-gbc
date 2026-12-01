@@ -22,9 +22,35 @@ def snap(p, name):
     p.screen.image.save(out / f"academy-{name}.png")
 
 
+def attrs(p, row):
+    return bytes(p.memory[1,0x9800+32*row:0x9800+32*row+20])
+
+
+def check_guide_art(p, lesson):
+    p.tick(1, render=True)
+    assert attrs(p,0)==bytes([1])*20
+    assert attrs(p,17)==bytes([2])*20
+    expected=bytearray(20)
+    image=p.screen.image.convert("RGB")
+    emblems=[]
+    for i in range(5):
+        x=1+4*i
+        expected[x:x+2]=bytes([15 if lesson==i+1 else 14])*2
+        emblem=image.crop((x*8,8,(x+2)*8,16))
+        assert len(emblem.getcolors())>=3, (lesson,i,emblem.getcolors())
+        emblems.append(emblem.tobytes())
+    assert attrs(p,1)==bytes(expected), (lesson,attrs(p,1))
+    assert len(set(emblems))==5
+    assert max(image.getpixel((159,4*8+7)))<100, "Guide body should be dark"
+    if lesson:
+        assert attrs(p,2)==bytes([1])*20 and attrs(p,3)==bytes([2])*20
+    return emblems
+
+
 def check(p, before):
     press(p, "down")
     expect(p, "FLIGHT DRILL 1/6", "SIMULATION - NO SAVE", "TRAINING PORT A")
+    assert attrs(p,2)==bytes([1])*20 and attrs(p,17)==bytes([2])*20
     snap(p, "01-port")
     press(p, "left")
     expect(p, "BUY MARKET")
@@ -147,12 +173,16 @@ def main(build_rom):
             blank=cartridge(p)
             press(p,"right")
             expect(p,"FLIGHT CONTROLS","DOWN: PRACTICE")
+            muted=check_guide_art(p,0)
+            snap(p,"controls-panel")
             press(p,"down")
             press(p,"b")
             expect(p,"FLIGHT CONTROLS")
             press(p,"right")
             for lesson,label in enumerate(("1. FIRST VOYAGE","2. TRADE & EQUIP","3. COMBAT BASICS","4. AUTO COMBAT","5. SAVE & EXPLORE"),1):
                 expect(p,f"FLIGHT ACADEMY {lesson}/5",label,"DOWN: PRACTICE")
+                icons=check_guide_art(p,lesson)
+                assert all((a!=b)==(i==lesson-1) for i,(a,b) in enumerate(zip(icons,muted)))
                 if lesson==2:
                     expect(p,"Profit = sale - cost","and Alien Crystals.")
                     press(p,"left")
@@ -188,6 +218,11 @@ def main(build_rom):
             press(p,"up")
             press(p,"select")
             expect(p,"COMBAT OPTIONS")
+            assert attrs(p,0)==bytes([1])*20 and attrs(p,4)==bytes([1])*20
+            press(p,"down")
+            assert attrs(p,4)==bytes(20) and attrs(p,5)==bytes([1])*20
+            press(p,"up")
+            snap(p,"combat-settings")
             press(p,"select")
             expect(p,"FLIGHT ACADEMY 4/5")
             before_live=cartridge(p)
