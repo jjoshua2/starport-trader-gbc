@@ -103,6 +103,16 @@ class EvidenceTest(unittest.TestCase):
         rows = bank_budget(render(fixed+switch))
         self.assertEqual(rows[0]["free_tail_bytes"],0x4000-0x1721)
         self.assertEqual(rows[15]["free_tail_bytes"],0x3000-15)
+        expanded = bank_budget(render(fixed+switch+[("_CODE_16",0x104000,0x1000),
+                                                   ("_CODE_255",0xff4000,0x2000)]),256)
+        self.assertEqual(len(expanded),256)
+        self.assertEqual(expanded[16]["free_tail_bytes"],0x3000)
+        self.assertEqual(expanded[17]["free_tail_bytes"],0x4000)
+        self.assertEqual(expanded[255]["free_tail_bytes"],0x2000)
+        for bad_extra in [("_CODE_256",0x1004000,1),("_CODE_17",0x114000,0x4001),
+                          ("_CODE_18",0x124001,1)]:
+            with self.assertRaises(ValueError):
+                bank_budget(render(fixed+switch+[bad_extra]),256)
         for bad in (switch[:-1],switch+[switch[0]],
                     switch[:-1]+[("_CODE_15",0xF4000,0x4001)],
                     switch[:-1]+[("_CODE_15",0xF4001,0x1000)],

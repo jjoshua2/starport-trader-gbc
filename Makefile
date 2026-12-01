@@ -7,6 +7,12 @@ LCC = $(GBDK_HOME)/bin/lcc
 GBC_CPPFLAGS ?=
 # Fresh per-source objects, linked in original order; set 1 for original serial lcc.
 GBC_JOBS ?= 4
+# 4 MiB stays within ordinary GBDK 8-bit MBC5 banking. For smaller
+# development builds use ROM_BANKS=32/64/128 with a distinct ROM path.
+ROM_BANKS ?= 256
+ifeq ($(filter $(ROM_BANKS),32 64 128 256),)
+$(error ROM_BANKS must be 32, 64, 128 or 256)
+endif
 ROM = build/starport-trader-preview.gbc
 GAME_SOURCES = src/original_market.c src/galaxy.c src/quest_seed.c src/quest_scan.c src/game.c src/bank_rules.c \
     src/encounter_game.c src/encounter_trade.c src/encounter_policy.c src/encounter_rules.c src/opponent.c src/encounter_session.c src/arrival.c \
@@ -19,12 +25,12 @@ PYTHON ?= python3
 all: $(ROM)
 $(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
-	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" $(GBC_CPPFLAGS) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo16 -Wm-ya4 -o $(ROM) $(filter %.c,$^)
+	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" $(GBC_CPPFLAGS) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo$(ROM_BANKS) -Wm-ya4 -o $(ROM) $(filter %.c,$^)
 $(ROM): scripts/build_gbc.py
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
 $(ROM): src/audio.c src/audio.h
 $(ROM): src/encounter_ui.c src/encounter_ui.h
-$(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c
+$(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c src/battle_style.c
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h
 $(ROM): src/ship_showcase.c src/ship_showcase.h src/showcase_art_0.c src/showcase_art_1.c src/showcase_tiles_0.h src/showcase_tiles_1.h src/showcase_unpack.h
 $(ROM): src/crew.c src/crew.h
@@ -233,9 +239,15 @@ test-quest-scan-parity: $(ROM)
 test-stock-kernel-parity: $(ROM)
 	$(MAKE) ROM=build/starport-trader-reference-stock.gbc GBC_CPPFLAGS=-DST_STOCK_KERNEL_REFERENCE
 	$(PYTHON) scripts/emulator_startup_parity.py $(ROM) build/starport-trader-reference-stock.gbc 32
-test-quest-hash-parity: $(ROM)
-	$(MAKE) ROM=build/starport-trader-reference-quest-hash.gbc GBC_CPPFLAGS=-DST_COORD_HASH_REFERENCE
-	$(PYTHON) scripts/emulator_startup_parity.py $(ROM) build/starport-trader-reference-quest-hash.gbc
+.PHONY: test-quest-seed-latency
+test-quest-seed-latency: $(ROM)
+	$(MAKE) ROM=build/starport-trader-reference-quest-seed.gbc GBC_CPPFLAGS=-DST_QUEST_SEED_REFERENCE
+	$(PYTHON) scripts/emulator_quest_seed_latency.py $(ROM) build/starport-trader-reference-quest-seed.gbc
+# Legacy full-map hash implementation parity, independent of the new seed mapping.
+test-quest-hash-parity:
+	$(MAKE) ROM=build/starport-trader-full-quest-hash.gbc GBC_CPPFLAGS=-DST_QUEST_SEED_REFERENCE
+	$(MAKE) ROM=build/starport-trader-reference-quest-hash.gbc GBC_CPPFLAGS="-DST_QUEST_SEED_REFERENCE -DST_COORD_HASH_REFERENCE"
+	$(PYTHON) scripts/emulator_startup_parity.py build/starport-trader-full-quest-hash.gbc build/starport-trader-reference-quest-hash.gbc
 profile-startup: $(ROM)
 	$(PYTHON) scripts/profile_startup.py $(ROM)
 

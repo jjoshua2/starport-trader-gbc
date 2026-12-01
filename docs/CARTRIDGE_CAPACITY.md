@@ -2,8 +2,9 @@
 
 The approved production target is up to 4 MiB MBC5 ROM as needed, 32 KiB
 persistent cartridge RAM, four family careers with two CRC copies each.
-The game already uses four banks and a 256 KiB ROM. The current save
-format is unchanged; do not enlarge the game for its own sake. Standard
+The game already uses four save banks. The development ROM now defaults
+to 4 MiB, with optional smaller build sizes while the linked banks fit.
+The current save format is unchanged; do not fill the ROM for its own sake. Standard
 non-rumble MBC5 addresses up to 8 MiB ROM and 128 KiB SRAM, but the Codex
 cartridge's actual SRAM, mapper and programmer support are unconfirmed.
 See [GBDK banking](https://gbdk.org/docs/api/docs_rombanking_mbcs.html)

@@ -84,7 +84,8 @@ static const uint8_t tech_tiles[4u*16u]={
 static uint8_t chart_index(uint8_t x,uint8_t y);
 /* Reuse the original chart buffer, first as cell kind + technology,
  * then as attributes. Only one 18-byte temporary tile row is needed.
- * No extra persistent cache. Respect reachable-star collision priority. */
+ * Reference per-draw scan. Respect reachable-star collision priority. */
+#ifdef ST_MAP_CACHE_REFERENCE
 static void color_tech_layer(const STGame *g,uint8_t *chart,const uint8_t *bits){
     uint8_t i;
     for(i=0u;i<ST_SYSTEMS;i++){
@@ -98,6 +99,7 @@ static void color_tech_layer(const STGame *g,uint8_t *chart,const uint8_t *bits)
         chart[idx]=(uint8_t)((old&0xc0u)|code);
     }
 }
+#endif
 /* WRAM bank 3, offsets 0..161: target-independent technology chart.
  * Bank 2 belongs to automatic combat. Nothing here survives a map entry.
  * While bank 3 is selected, never touch the bank-1 stack or call C/ISR.
@@ -458,30 +460,49 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
     /* Build the target-independent chart once per full redraw. Reachable
      * stars win projection collisions regardless of system index. */
     routes=st_map_reachable_set(g,bits);
-    for(i=0;i<ST_SYSTEMS;i++,system++){
-        if(i!=g->current){
-            uint8_t cell=chart_index(st_map_column(system),st_map_row(system));
-            if(*byte&mask)chart[cell]=TILE_STAR_REACHABLE;
-            else if(!chart[cell])chart[cell]=TILE_STAR_FAR;
+#ifndef ST_MAP_CACHE_REFERENCE
+    if(map_view==ST_MAP_VIEW_TECH){
+        /* Build the base color codes in the same projection pass. A
+         * reachable star always displaces a distant one; equal-priority
+         * disagreements become MIXED. Dynamic overlays come later. */
+        for(i=0u;i<ST_SYSTEMS;i++,system++){
+            if(i!=g->current){
+                uint8_t cell=chart_index(st_map_column(system),st_map_row(system));
+                uint8_t kind=(*byte&mask)?0xc0u:0x80u,old=chart[cell];
+                if((old&0xc0u)<=kind){
+                    uint8_t tech=system->market.tech<ST_TECH_LEVELS?
+                        (uint8_t)(system->market.tech+1u):ST_MAP_TECH_MIXED;
+                    if((old&0xc0u)==kind && (old&15u)!=tech)tech=ST_MAP_TECH_MIXED;
+                    chart[cell]=(uint8_t)(kind|tech);
+                }
+            }
+            mask<<=1;
+            if(!mask){mask=1u;++byte;}
         }
-        mask<<=1;
-        if(!mask){mask=1u;++byte;}
+        mark(chart,&g->galaxy.systems[g->current],0u);
+        map_cache_copy(chart,0u,MAP_CELLS,0u);
+        for(i=0u;i<MAP_CELLS;i++){
+            uint8_t code=chart[i];
+            chart[i]=(code&0x40u)?TILE_STAR_REACHABLE:
+                (code&0x80u)?TILE_STAR_FAR:0u;
+        }
+    }else
+#endif
+    {
+        for(i=0;i<ST_SYSTEMS;i++,system++){
+            if(i!=g->current){
+                uint8_t cell=chart_index(st_map_column(system),st_map_row(system));
+                if(*byte&mask)chart[cell]=TILE_STAR_REACHABLE;
+                else if(!chart[cell])chart[cell]=TILE_STAR_FAR;
+            }
+            mask<<=1;
+            if(!mask){mask=1u;++byte;}
+        }
     }
     mark(chart,&g->galaxy.systems[g->current],TILE_STAR_HOME);
     /* Full map entry, mode switch, or return from another page refreshes
      * the cache. Nothing is stored in the save or read from VRAM. */
     cache_chart(chart);
-#ifndef ST_MAP_CACHE_REFERENCE
-    if(map_view==ST_MAP_VIEW_TECH){
-        /* Compute public tech/collision colors once per full redraw.
-         * Reuse the already-calculated reachability set and chart buffer,
-         * then restore the raw base before drawing dynamic overlays. */
-        encode_tech_chart(chart);
-        color_tech_layer(g,chart,bits);
-        map_cache_copy(chart,0u,MAP_CELLS,0u);
-        restore_chart(chart);
-    }
-#endif
     gotoxy(0,13);
     if(jump)printf("SEL: TECH VIEW");
     else if(g->experiment_status==ST_EX_READY && map_view==ST_MAP_VIEW_ROUTE)printf("SEL: SINGULARITY");
