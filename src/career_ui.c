@@ -272,36 +272,73 @@ void st_draw_commander_stats(const STGame *g) __banked {
     gotoxy(0,17);printf("B: BACK");
 }
 
-/* Nine physical slots and current hull/fuel fit without paging or artwork.
- * Short shield names reserve room for live/max strength at the 20-column edge. */
+/* Nine physical slots and current hull/fuel fit without paging.
+ * Group counts describe fitted equipment, not inferred upgrade advice.
+ * Charge colors follow the same quarter/half thresholds as combat.
+ * Unavailable slots have their own subdued ink; actual empty slots
+ * remain readable at normal contrast. Exact numbers are authoritative. */
+static const palette_color_t unavailable_ink[4]={
+    RGB(1,4,9),RGB(7,11,15),RGB(12,17,21),RGB(17,21,24)
+};
+static uint8_t gear_condition(uint16_t value,uint16_t maximum){
+    return value<=maximum/4u?ST_UI_DANGER:
+        value<=maximum/2u?ST_UI_CAUTION:ST_UI_GOOD;
+}
+static void gear_heading(uint8_t row,const char *label,const int8_t *items,uint8_t slots){
+    uint8_t i,used=0u;
+    for(i=0u;i<slots && i<ST_SLOTS;i++)if(items[i]>=0)++used;
+    gotoxy(0u,row);printf("%s",label);
+    gotoxy(17u,row);printf("%u/%u",(unsigned)used,(unsigned)slots);
+    st_ui_color_row(row,ST_UI_HEADING);
+}
+static void gear_unavailable(uint8_t row){
+    fill_bkg_rect_attributes(0u,row,20u,1u,6u);
+    VBK_REG=VBK_TILES;
+}
 void st_draw_installed_gear(const STGame *g) __banked{
     const STShipType *ship=&st_shiptypes[g->ship_type];
     static const char *const shield_short[]={"Energy","Reflective","Lightning"};
     uint8_t i;
+    set_bkg_palette(0u,1u,dossier_text);
+    st_ui_colors_begin(1u);
+    set_bkg_palette(6u,1u,unavailable_ink);
     gotoxy(0,2);printf("INSTALLED EQUIPMENT");
-    gotoxy(0,3);printf("LASERS");
+    st_ui_color_row(2u,ST_UI_INFO);
+    gear_heading(3u,"LASERS",g->weapon,ship->weapon_slots);
     for(i=0u;i<ST_SLOTS;i++){
         gotoxy(0,4u+i);printf("%u %s",(unsigned)(i+1u),
             i>=ship->weapon_slots?"(not available)":g->weapon[i]<0?"(empty)":st_weapons[(uint8_t)g->weapon[i]].name);
+        if(i>=ship->weapon_slots)gear_unavailable(4u+i);
+        else if(g->weapon[i]>=0)st_ui_color_row(4u+i,ST_UI_INFO);
     }
-    gotoxy(0,7);printf("SHIELDS");
+    gear_heading(7u,"SHIELDS",g->shield,ship->shield_slots);
     for(i=0u;i<ST_SLOTS;i++){
         gotoxy(0,8u+i);printf("%u ",(unsigned)(i+1u));
-        if(i>=ship->shield_slots)printf("(not available)");
+        if(i>=ship->shield_slots){printf("(not available)");gear_unavailable(8u+i);}
         else if(g->shield[i]<0)printf("(empty)");
         else{
             uint8_t item=(uint8_t)g->shield[i];
             printf("%s %u/%u",shield_short[item],(unsigned)g->shield_strength[i],(unsigned)st_shields[item].power);
+            st_ui_color_row(8u+i,gear_condition(g->shield_strength[i],st_shields[item].power));
         }
     }
-    gotoxy(0,11);printf("GADGETS");
+    gear_heading(11u,"GADGETS",g->gadget,ship->gadget_slots);
     for(i=0u;i<ST_SLOTS;i++){
         gotoxy(0,12u+i);printf("%u %s",(unsigned)(i+1u),
             i>=ship->gadget_slots?"(not available)":g->gadget[i]<0?"(empty)":st_gadgets[(uint8_t)g->gadget[i]].name);
+        if(i>=ship->gadget_slots)gear_unavailable(12u+i);
+        else if(g->gadget[i]>=0)st_ui_color_row(12u+i,ST_UI_INFO);
     }
-    gotoxy(0,15);printf("Hull %u/%u",(unsigned)g->hull,(unsigned)st_game_hull_max(g));
-    gotoxy(0,16);printf("Fuel %u/%u",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
+    {
+        uint16_t max=st_game_hull_max(g);
+        gotoxy(0,15);printf("Hull %u/%u",(unsigned)g->hull,(unsigned)max);
+        st_ui_color_row(15u,gear_condition(g->hull,max));
+        max=st_game_fuel_tanks(g);
+        gotoxy(0,16);printf("Fuel %u/%u",(unsigned)g->fuel,(unsigned)max);
+        st_ui_color_row(16u,gear_condition(g->fuel,max));
+    }
     gotoxy(0,17);printf("B: BACK");
+    st_ui_color_row(17u,ST_UI_INFO);
 }
 
 /* Result rendering belongs with career statistics, not the controller bank. */

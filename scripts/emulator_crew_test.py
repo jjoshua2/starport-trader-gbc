@@ -212,6 +212,14 @@ def verify_named_crew(build_rom, planner, out):
         emulator.stop()
 
 
+def gear_attrs(p):
+    return tuple(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
+
+def assert_gear_counts(rows, counts):
+    for row,label,count in zip((3,7,11),("LASERS","SHIELDS","GADGETS"),counts):
+        assert rows[row]==label.ljust(17)+count, rows
+    # Long names remain the full original 20-column text, not clipped.
+
 def check_equipment_overview(build_rom, planner, out):
     with TemporaryDirectory(prefix="starport-fitted-gear-") as temp:
         rom = Path(temp) / "equipment.gbc"
@@ -224,6 +232,12 @@ def check_equipment_overview(build_rom, planner, out):
         assert rows[2] == "INSTALLED EQUIPMENT", rows
         assert rows[4] == "1 Pulse laser" and rows[5] == "2 (not available)", rows
         assert rows[8] == "1 (not available)" and rows[12] == "1 (empty)", rows
+        assert_gear_counts(rows,("1/1","0/0","0/1"))
+        attrs=gear_attrs(emulator)
+        assert all(attrs[y]==bytes([1])*20 for y in (3,7,11)),attrs
+        assert attrs[4]==bytes([2])*20 and attrs[5]==attrs[8]==bytes([6])*20
+        assert attrs[12]==bytes(20), "Empty usable slot must differ from unavailable"
+        emulator.screen.image.save(out / "installed-equipment-starting.png")
         press(emulator, "a")
         assert screen_lines(emulator) == rows, "Read-only overview accepted A"
         press(emulator, "b")
@@ -256,7 +270,19 @@ def check_equipment_overview(build_rom, planner, out):
         assert rows[8:11] == ["1 Lightning 275/350", "2 Reflective 100/200", "3 (not available)"], rows
         assert rows[12:15] == ["1 5 extra cargo bays", "2 Auto-repair system", "3 Fuel compactor"], rows
         assert rows[16].endswith("/18"), rows
+        assert_gear_counts(rows,("2/2","2/2","3/3"))
+        attrs=gear_attrs(emulator)
+        assert attrs[4]==attrs[5]==attrs[12]==attrs[13]==attrs[14]==bytes([2])*20
+        assert attrs[6]==attrs[10]==bytes([6])*20
+        assert attrs[8]==bytes([3])*20 and attrs[9]==bytes([4])*20
+        assert attrs[15]==attrs[16]==bytes([3])*20
+        assert attrs[2]==attrs[17]==bytes([2])*20
+        pixels=emulator.screen.image.convert("RGB").tobytes()
         emulator.screen.image.save(out / "installed-equipment.png")
+        press(emulator,"b")
+        press(emulator,"select")
+        assert screen_lines(emulator)==rows and gear_attrs(emulator)==attrs
+        assert emulator.screen.image.convert("RGB").tobytes()==pixels
         press(emulator, "b")
         after = bytes(emulator.memory[0, 0xA000:0xBFFF]) + bytes([emulator.memory[0, 0xBFFF]])
         assert before == after, "Viewing equipment wrote SRAM"
