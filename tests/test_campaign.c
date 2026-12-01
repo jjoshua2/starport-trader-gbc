@@ -28,12 +28,14 @@ static void test_lottery(void){
     uint32_t seed,rng;
     for(d=0u;d<ST_DIFFICULTIES;d++){
         uint8_t offered=0u;
-        for(seed=1u;seed<=32u;seed++){
+        for(seed=1u;seed<=200u;seed++){
             assert(st_game_new(&g,seed,d));
             assert(g.credits==1000UL && st_campaign_valid(&g));
-            if(g.lottery_location==ST_EVENT_NO_LOCATION){
-                assert(st_campaign_event(&g)!=ST_EVENT_LOTTERY);continue;
+            assert(!st_fixed_quest_world(g.current));
+            if(d>=2u){
+                assert(g.lottery_location==ST_EVENT_NO_LOCATION && st_campaign_event(&g)!=ST_EVENT_LOTTERY);continue;
             }
+            assert(g.lottery_location==g.current);
             assert(d<2u && g.lottery_location==g.current);
             assert(st_campaign_event(&g)==ST_EVENT_LOTTERY);
             offered=1u;
@@ -56,7 +58,6 @@ static void test_lottery(void){
             assert(st_campaign_event(&g)==ST_EVENT_LOTTERY);
             g.credits=ST_MAX_CREDITS-1u;
             assert(st_campaign_accept(&g)==ST_TRADE_OK && g.credits==ST_MAX_CREDITS);
-            break;
         }
         assert(offered==(d<2u));
     }

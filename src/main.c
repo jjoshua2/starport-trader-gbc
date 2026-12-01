@@ -517,8 +517,16 @@ static void press(uint8_t key){
             jump_mode=0u;
             if(!game.game_over)target=game.current;
             if(page==PAGE_HUB)maybe_service_tip();
+            /* Include the first restored screen in the loading interval.
+             * The main loop cannot sample another action until this returns.
+             * Failed recovery still exits turbo before drawing the title. */
+#ifdef ST_RESUME_DRAW_REFERENCE
             loading_speed(0u);
             draw();
+#else
+            draw();
+            loading_speed(0u);
+#endif
         }
         return;
     }

@@ -3,6 +3,8 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
+import math
+import statistics
 from binascii import crc_hqx
 import sys
 from emulator_defeat_test import boot, screen_lines
@@ -18,7 +20,11 @@ def wait_hub(p,button,max_frames,expect_turbo=False):
         turbo_frames+=bool(p.memory[0xFF4D]&0x80)
         rows=screen_lines(p)
         if "Credits: 1000" in rows and any("MARKET" in row for row in rows) and rows[17] == "START:SAVE SEL:INFO":
-            assert not p.memory[0xFF4D]&0x80, "Hub must run at normal speed"
+            # The complete frame may be visible just before the final
+            # VBlank-synchronized speed transition. Measure until both
+            # rendering and restoration of normal speed are complete.
+            if p.memory[0xFF4D]&0x80:
+                continue
             assert bool(turbo_frames)==expect_turbo, (button,turbo_frames)
             return frame,turbo_frames
     raise AssertionError(f"Hub did not appear in {max_frames} frames: {rows}")
@@ -101,9 +107,12 @@ def measure_interaction(p):
     map_warp=wait_screen(p,"a",lambda rows:rows[3].startswith("Target: ") and rows[16]=="A: WARP B: BACK")
     return max(up,down),open_market,max(market_move,market_back),quantity,buy,map_open,map_cursor,map_warp,quantity_change
 
+CORE_DELAYS=(0,17,59,103)
+STARTUP_DELAYS=CORE_DELAYS+tuple(113+i*29 for i in range(28))
+
 def measure(rom, require_fast):
     results=[]
-    for delay in (0,17,59,103):
+    for delay in CORE_DELAYS:
         with TemporaryDirectory(prefix="starport-latency-") as temp:
             local=Path(temp)/"latency.gbc"
             shutil.copyfile(rom,local)
@@ -129,6 +138,64 @@ def measure(rom, require_fast):
             print(f"seed delay {delay:3d}: new {new} frames ({new/FPS:.2f}s), continue {load} frames ({load/FPS:.2f}s), save commit {save} frames ({save/FPS:.2f}s), turbo new/load {new_turbo}/{load_turbo} frames",flush=True)
     return results
 
+def startup_sweep(rom,core_results):
+    """Sample current shipping ROM, not an older diagnostic reference.
+    Keep four full interactions and add 28 isolated fresh careers.
+    Every sample verifies normal title/hub, temporary turbo and the
+    published initial save CRC. Report the distribution before enforcing
+    the budget; a finite sample is not a universal worst-case proof.
+    """
+    frames=[row[0] for row in core_results]
+    for delay in STARTUP_DELAYS[len(CORE_DELAYS):]:
+        with TemporaryDirectory(prefix="starport-startup-budget-") as temp:
+            local=Path(temp)/"startup.gbc"
+            shutil.copyfile(rom,local)
+            p=boot(local)
+            try:
+                assert "START: NEW GAME" in screen_lines(p)
+                assert not p.memory[0xFF4D]&0x80
+                p.tick(delay,render=False)
+                elapsed,_=wait_hub(p,"start",3600,expect_turbo=True)
+                check_record(p,0xA000)
+                frames.append(elapsed)
+                print(f"STARTUP_SAMPLE delay={delay} frames={elapsed} seconds={elapsed/FPS:.3f}",flush=True)
+            finally:
+                p.stop(save=False)
+    ordered=sorted(frames)
+    p95=ordered[math.ceil(.95*len(ordered))-1]
+    under=sum(f/FPS<2.0 for f in frames)
+    print(f"STARTUP_BUDGET n={len(frames)} min={ordered[0]/FPS:.3f}s mean={statistics.mean(frames)/FPS:.3f}s median={statistics.median(frames)/FPS:.3f}s p95={p95/FPS:.3f}s max={ordered[-1]/FPS:.3f}s sub2={under}/{len(frames)}",flush=True)
+    # Aim for the whole sample to be under two seconds, but do not
+    # reject a rare slower placement tail unless it exceeds 2.2 s.
+    assert p95/FPS<2.0, ("Startup p95 exceeded two seconds",frames)
+    assert ordered[-1]/FPS<=2.2, ("Startup tail exceeded 2.2 seconds",frames)
+
+def enforce_interactive_budgets(candidate):
+    # One frame is 16.74ms; 12 frames is 200.9ms. Gate the already
+    # responsive paths at roughly 200ms. Map entry retains a transitional budget. Resume now has the
+    # same roughly 200ms limit as other loading/interactive paths.
+    budgets={
+        "resume":(1,12),
+        "save commit":(2,12),
+        "hub cursor":(3,4),
+        "market open":(4,12),
+        "market cursor":(5,4),
+        "quantity open":(6,12),
+        "purchase/redraw":(7,12),
+        "map open":(8,16),
+        "map cursor":(9,8),
+        "warp confirm":(10,12),
+        "quantity change":(11,6),
+    }
+    failures=[]
+    for name,(index,budget) in budgets.items():
+        worst=max(row[index] for row in candidate)
+        print(f"INTERACTION_BUDGET {name}: {worst}f / {budget}f ({worst/FPS*1000:.1f}ms)",flush=True)
+        if worst>budget:
+            failures.append((name,worst,budget))
+    assert not failures, failures
+    assert any(x[11] for x in candidate), "No seed permitted quantity movement"
+
 if __name__=="__main__":
     rom=Path(sys.argv[1])
     # Verify the exact table contents independently and ensure the linker
@@ -143,15 +210,9 @@ if __name__=="__main__":
     if len(sys.argv)>2:
         baseline=measure(Path(sys.argv[2]),"--baseline-fast" in sys.argv[3:])
         print(f"Mean new-game speedup (approximate; title timing may affect seeds): {sum(x[0] for x in baseline)/sum(x[0] for x in candidate):.2f}x",flush=True)
-    assert max(x[0] for x in candidate)<=600, candidate
-    assert max(x[1] for x in candidate)<=120, candidate
-    # Interim budgets; report all measured latencies, then tighten as the
-    # implementation reaches the owner's 12-frame (201ms) interactive goal.
-    assert max(x[2] for x in candidate)<=45, candidate
-    assert max(max(x[3],x[5]) for x in candidate)<=12, candidate
-    assert max(max(x[4],x[6]) for x in candidate)<=30, candidate
-    assert max(x[7] for x in candidate)<=90, candidate
-    assert max(max(x[8:11]) for x in candidate)<=90, candidate
-    assert any(x[11] for x in candidate), "No seed permitted quantity movement"
-    assert max(x[11] for x in candidate)<=6, candidate
+    enforce_interactive_budgets(candidate)
+    # Diagnostic A/B runs still compare their four matched title delays.
+    # Ordinary CI verifies the shipping candidate across 32 delays.
+    if len(sys.argv)==2:
+        startup_sweep(rom,candidate)
     print("PASS: loading-only turbo, independent save CRC, cursor, menu and transaction latency checks")

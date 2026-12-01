@@ -41,9 +41,41 @@ def check_port_report(emulator):
     press(emulator, "up")
     options = screen_lines(emulator)
     assert "FLIGHT OPTIONS" in options and options[4].endswith("OFF"), options
-    assert all(attrs(y)==bytes(20) for y in range(18)), "Port report attributes leaked into Options"
+    assert options[0]=="CAPTAIN SETTINGS" and options[2]=="Saved per career",options
+    def check_option_attrs(selected):
+        current=screen_lines(emulator)
+        assert attrs(0)==attrs(3)==attrs(17)==bytes([1])*20
+        assert attrs(1)==attrs(2)==bytes(20)
+        assert attrs(16)==bytes([2])*20
+        for i,row in enumerate(current[4:16]):
+            y=i+4
+            assert attrs(y)[:17]==bytes([1 if i==selected else 0])*17,(i,row,attrs(y))
+            expected=2 if i==11 else 6 if row.endswith("ON") else 7
+            assert attrs(y)[17:]==bytes([expected])*3,(i,row,attrs(y))
+        assert emulator.memory[0xff4f]&1==0
+    check_option_attrs(0)
+    before_options=[raw(emulator,i) for i in range(4)]
+    original_pixels=emulator.screen.image.convert("RGB").tobytes()
+    original_attrs=tuple(attrs(y) for y in range(18))
+    # Selection is only visual; the actual ON/OFF state cells stay fixed.
+    for i in range(1,13):
+        press(emulator,"down")
+        check_option_attrs(i%12)
+    assert tuple(attrs(y) for y in range(18))==original_attrs
+    assert emulator.screen.image.convert("RGB").tobytes()==original_pixels
+    assert [raw(emulator,i) for i in range(4)]==before_options
+    press(emulator,"b")
+    assert screen_lines(emulator)==report
+    assert attrs(3)==bytes([1])*20 and all(6 not in attrs(y) and 7 not in attrs(y) for y in range(18))
+    press(emulator,"up")
+    assert screen_lines(emulator)==options
+    assert tuple(attrs(y) for y in range(18))==original_attrs
+    assert emulator.screen.image.convert("RGB").tobytes()==original_pixels
+    emulator.screen.image.save("build/smoke/flight-options.png")
     press(emulator, "a", settle=1200)
     assert screen_lines(emulator)[4].endswith("ON")
+    check_option_attrs(0)
+    emulator.screen.image.save("build/smoke/flight-options-enabled.png")
     press(emulator, "a", settle=1200)  # Keep the original default for the warp test.
     assert screen_lines(emulator)[4].endswith("OFF")
     # The final numeric setting wraps upward from Auto fuel. Verify that
@@ -80,6 +112,9 @@ def check_port_report(emulator):
     assert screen_lines(emulator)[14].endswith("OFF")
     assert screen_lines(emulator)[16] == "Speed: Medium"
     options=screen_lines(emulator)
+    check_option_attrs(10)
+    option_pixels=emulator.screen.image.convert("RGB").tobytes()
+    option_attributes=tuple(attrs(y) for y in range(18))
     assert "A TOG L/R SEL OPT" in options
     before_help=[raw(emulator,i) for i in range(4)]
     press(emulator,"select")
@@ -112,6 +147,9 @@ def check_port_report(emulator):
     emulator.screen.image.save("build/smoke/combat-options.png")
     press(emulator,"b")
     assert screen_lines(emulator)==options,"Options did not return to the selected preference"
+    assert tuple(attrs(y) for y in range(18))==option_attributes
+    assert emulator.screen.image.convert("RGB").tobytes()==option_pixels
+    check_option_attrs(10)
     press(emulator,"right",settle=1200)
     assert screen_lines(emulator)[16]=="Speed: Fast"
     press(emulator,"right",settle=1200)
