@@ -31,6 +31,7 @@ $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
 $(ROM): src/audio.c src/audio.h
 $(ROM): src/encounter_ui.c src/encounter_ui.h
 $(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c src/battle_style.c
+$(ROM): src/arrival_vista.c src/arrival_vista.h src/arrival_vista_tiles.h
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h
 $(ROM): src/ship_showcase.c src/ship_showcase.h src/showcase_art_0.c src/showcase_art_1.c src/showcase_tiles_0.h src/showcase_tiles_1.h src/showcase_unpack.h
 $(ROM): src/crew.c src/crew.h
