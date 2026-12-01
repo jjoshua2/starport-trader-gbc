@@ -11,6 +11,7 @@
 | Asset group | Preferred editable source / included generated data |
 | --- | --- |
 | Title, arrival, landscapes, effects | scripts/generate_cinematic_tiles.py, src/cinematic_tiles.h, src/cinematic.c |
+| Technology-tier approach vistas and integrated government entrance details | scripts/generate_arrival_vista_tiles.mjs, src/arrival_vista_*_tiles.h, src/arrival_vista*.c |
 | Ship portraits and flight silhouettes | scripts/generate_hangar_tiles.py, src/hangar_tiles.h, src/hangar.c |
 | Rare/special encounter art | scripts/generate_encounter_tiles.py, src/encounter_tiles.h, src/cinematic.c |
 | Special-event dialogue illustrations | scripts/generate_event_tiles.mjs, src/event_tiles.h, src/event_art.c |

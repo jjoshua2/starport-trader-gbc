@@ -1,0 +1,51 @@
+name: Wide scene direct DMA A/B
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/battle_wide_data.c'
+      - 'src/battle_wide.c'
+      - 'src/wide_battle_tiles.h'
+      - 'scripts/benchmark_wide_dma.py'
+      - '.github/workflows/wide-dma-ab.yml'
+permissions:
+  contents: read
+concurrency:
+  group: wide-dma-ab-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build both game ROMs and host planner
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/wide-raw.gbc 2>&1 | tee build/wide-dma-ab-build.log
+          make ROM=build/wide-direct.gbc GBC_CPPFLAGS=-DST_WIDE_DIRECT_DMA 2>&1 | tee -a build/wide-dma-ab-build.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/wide-dma-ab-build.log; then exit 1; fi
+          python scripts/validate_gbc_header.py build/wide-direct.gbc
+          make build/career-replay-planner
+      - name: Compare actual battle entry and exact state
+        run: python scripts/benchmark_wide_dma.py build/wide-direct.gbc build/wide-raw.gbc build/career-replay-planner
+      - name: All existing continuous combat and rollback tests on opt-in ROM
+        run: |
+          mkdir -p build/smoke
+          python scripts/emulator_continuous_combat.py build/wide-direct.gbc build/career-replay-planner
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wide-dma-ab-evidence
+          path: |
+            build/wide-dma-ab-build.log
+            build/wide-*.map
+            build/wide-*.noi
+          if-no-files-found: ignore

@@ -1,5 +1,5 @@
 /* Committed combat presentation; no private game reads. GPL-2.0-or-later. */
-#pragma bank 3
+#pragma bank 17
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include "cinematic.h"
@@ -73,7 +73,8 @@ static void hit_sprite(uint8_t id,uint8_t flags,uint8_t ring,uint8_t x,uint8_t y
     set_sprite_prop(id,S_BANK|((flags&2u)?4u:2u));
     move_sprite(id,x+8u,y+16u);
 }
-void st_battle_effects(uint8_t frame,uint8_t action,uint8_t flags,uint8_t reduced) __banked {
+void st_battle_effects(uint8_t frame,uint8_t action,uint8_t flags,uint8_t reduced,uint8_t wide) __banked {
+    if(wide){st_battle_wide_effects(frame,action,flags,reduced,own_shot,enemy_shot,own_ring);return;}
     /* Reuse one projectile slot: no scanline budget increase. The
      * opponent volley style is visible only after damage is observed.
      * Highest fitted class represents an aggregate volley, not a claim
