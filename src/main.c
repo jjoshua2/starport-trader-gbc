@@ -573,6 +573,8 @@ static void press(uint8_t key){
         draw();return;
     }
     if(page==PAGE_SETUP){
+        uint8_t previous=setup_selection,old_remaining=setup_points_remaining(),
+                old_difficulty=setup_difficulty,remaining;
         if(key & J_SELECT){st_name_editor_begin(ticks);page=PAGE_NAME;draw();return;}
         if(key & J_B){page=PAGE_TITLE;draw();return;}
         if(key & J_UP)setup_selection=setup_selection?setup_selection-1u:4u;
@@ -585,10 +587,13 @@ static void press(uint8_t key){
             if((key & J_LEFT) && setup_difficulty>0u)setup_difficulty--;
             if((key & J_RIGHT) && setup_difficulty<4u)setup_difficulty++;
         }
-        if((key & (J_A|J_START)) && setup_points_remaining()==0u){
+        remaining=setup_points_remaining();
+        if((key & (J_A|J_START)) && remaining==0u){
             request_new();return;
         }
-        draw();return;
+        if(previous!=setup_selection || remaining!=old_remaining || old_difficulty!=setup_difficulty)
+            st_update_setup(setup_skills,setup_difficulty,previous,setup_selection,remaining,old_remaining);
+        return;
     }
     if(page==PAGE_ENDING || page==PAGE_RANKINGS){
         if(page==PAGE_ENDING && (key & J_START)){

@@ -45,23 +45,6 @@ static const palette_color_t family_ink[5][4]={
     {RGB(15,8,4),RGB(23,16,10),RGB(29,24,16),CAREER_PAPER},
     {RGB(5,7,11),RGB(13,16,21),RGB(23,26,28),CAREER_PAPER}
 };
-/* Native 8x8 instrument segments; tiles 236/237 are page-local, outside
- * the console font (other pages, including news, reload their own art). */
-#define SKILL_SEGMENT_TILE 236u
-static const uint8_t skill_segments[32]={
-    0,0,0,0,0,0x7e,0,0x42,0,0x42,0,0x7e,0,0,0,0,
-    0,0,0,0,0x7e,0x7e,0x7e,0x42,0x42,0x7e,0x7e,0x7e,0,0,0,0
-};
-static const palette_color_t skill_ink[4]={
-    CAREER_PAPER,RGB(15,29,26),RGB(4,16,17),RGB(2,7,12)
-};
-static void skill_gauge(uint8_t row,uint8_t value){
-    if(value>10u)value=10u;
-    if(value)fill_bkg_rect(1u,row,value,1u,SKILL_SEGMENT_TILE+1u);
-    if(value<10u)fill_bkg_rect((uint8_t)(1u+value),row,(uint8_t)(10u-value),1u,SKILL_SEGMENT_TILE);
-    fill_bkg_rect_attributes(1u,row,10u,1u,6u);
-    VBK_REG=VBK_TILES;
-}
 
 void st_draw_save_slots(uint8_t selected) __banked{
     uint8_t i,status,row;
@@ -116,31 +99,6 @@ void st_draw_rankings(const STHighScores *scores) __banked{
     gotoxy(0,17);printf("A/B: TITLE");
 }
 
-
-void st_draw_setup(const uint8_t setup_skills[4],uint8_t setup_difficulty,uint8_t setup_selection,uint8_t remaining,const char *name) __banked {
-        uint8_t i;
-        st_ui_colors_begin(0u);
-        set_bkg_palette(6u,1u,skill_ink);
-        set_bkg_data(SKILL_SEGMENT_TILE,2u,skill_segments);
-        gotoxy(0,0);printf("NEW COMMANDER");
-        st_ui_color_row(0u,ST_UI_HEADING);
-        gotoxy(0,1);printf("%s",name[0]?name:"AUTO NAME");
-        gotoxy(0,2);printf("Allocate 20 points");
-        gotoxy(0,3);printf("Left: %u",(unsigned)remaining);
-        st_ui_color_row(3u,remaining?ST_UI_CAUTION:ST_UI_GOOD);
-        for(i=0;i<5;i++){
-            gotoxy(0,(uint8_t)(5u+i*2u));
-            printf("%c%s: ",i==setup_selection?'>':' ',skill_names[i]);
-            if(i<4u){
-                printf("%u",(unsigned)setup_skills[i]);
-                skill_gauge((uint8_t)(6u+i*2u),setup_skills[i]);
-            }else printf("%s",level_names[setup_difficulty]);
-            if(i==setup_selection)st_ui_color_row((uint8_t)(5u+i*2u),ST_UI_HEADING);
-        }
-        gotoxy(0,15);printf("SELECT: PICK NAME");
-        gotoxy(0,16);printf("LR CHANGE  UD SELECT");
-        gotoxy(0,17);printf("A/START OK  B BACK");
-}
 
 /* Original neutral flight insignia, 80x24 native pixels. Not an earned
  * rank or a profile reward. Page-local VRAM bank 1 tiles 0..29; all three
