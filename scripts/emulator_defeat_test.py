@@ -30,6 +30,18 @@ def screen_lines(emulator):
         first_tile = 0x9800 + row * 32
         tiles = emulator.memory[first_tile : first_tile + 20]
         rows.append("".join(chr(tile + 0x20) for tile in tiles).strip())
+    # The dock viewport occupies reserved columns 15..19, not text.
+    # Verify its exact VRAM bank/palette and tile range before masking it.
+    # During a partial frame its data may be incomplete, so expose those
+    # tiles until the complete native art is present.
+    dock = 9 if rows[17]=="START:SAVE SEL:INFO" else 5 if rows[3]=="SERVICE SHIP" else None
+    if dock is not None:
+        for y in range(dock,dock+6):
+            offset=0x9800+32*y+15
+            art=bytes(emulator.memory[0,offset:offset+5])
+            attr=bytes(emulator.memory[1,offset:offset+5])
+            if attr==b"\x0f"*5 and all(80<=v<=96 for v in art):
+                rows[y]="".join(chr(v+0x20) for v in emulator.memory[0,offset-15:offset]).strip()
     return rows
 
 

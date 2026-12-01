@@ -14,6 +14,8 @@ def market_attributes(p):
     return tuple(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
 
 def check_market(emulator, out):
+    # Compare the actual dock attribute plane before/after market browsing.
+    hub_attrs=market_attributes(emulator)
     open_hub_option(emulator, "MARKET")
     rows = screen_lines(emulator)
     assert rows[0] == "MARKET  HOLD 0/15", rows
@@ -68,7 +70,7 @@ def check_market(emulator, out):
     assert screen_lines(emulator) == remembered, "Market cursor/tab lost on reopen"
     assert market_attributes(emulator)==attrs and emulator.screen.image.convert("RGB").tobytes()==partial
     press(emulator, "b")
-    assert all(not any(row) for row in market_attributes(emulator)),"Market colors leaked into hub"
+    assert market_attributes(emulator)==hub_attrs,"Market colors leaked into hub"
 
 
 def check_local_event(rom,planner,directory):
@@ -80,6 +82,7 @@ def check_local_event(rom,planner,directory):
     try:
         press(p,"a",settle=1200)
         snapshot=bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])
+        hub_attrs=market_attributes(p)
         open_hub_option(p,"MARKET")
         rows=screen_lines(p)
         attrs=market_attributes(p)
@@ -103,7 +106,7 @@ def check_local_event(rom,planner,directory):
         press(p,"right")
         assert market_attributes(p)[6][10:15]==bytes([7])*5
         press(p,"b")
-        assert all(not any(row) for row in market_attributes(p))
+        assert market_attributes(p)==hub_attrs,"Event colors leaked into styled hub"
         assert bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])==snapshot
     finally:p.stop(save=False)
     print("PASS: visible crop failure highlights Food, not unusually cheap Water; both tabs, selection, color cleanup and no writes")

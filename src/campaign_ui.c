@@ -11,10 +11,18 @@
 #include "event_art.h"
 #include "ui_colors.h"
 
+/* Tribble counts and rewards are bounded by ST_TRIBBLE_MAX (100000).
+ * Avoid repeated 32-bit division/modulo on the LR35902. Each decimal
+ * position costs at most nine subtractions. Preserve internal zeros. */
 static void amount(uint32_t n){
-    uint32_t div=100000UL;
-    while(div>1UL && n<div)div/=10UL;
-    while(div){putchar((char)('0'+n/div));n%=div;div/=10UL;}
+    static const uint32_t places[]={100000UL,10000UL,1000UL,100UL,10UL,1UL};
+    uint8_t i,started=0u;
+    for(i=0u;i<6u;i++){
+        uint32_t place=places[i];
+        char digit='0';
+        while(n>=place){n-=place;++digit;}
+        if(digit!='0'||started||i==5u){putchar(digit);started=1u;}
+    }
 }
 /* The existing console font maps printable ASCII to tile c-' '.
  * Publish literal dialogue in one bounded tilemap transfer, without
