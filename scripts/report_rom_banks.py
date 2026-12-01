@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exact per-bank linker budget for the pinned 16-bank GBDK cartridge."""
+"""Exact per-bank linker budget for 16–256-bank GBDK MBC5 cartridges."""
 # SPDX-License-Identifier: GPL-2.0-or-later
 import argparse
 import hashlib
@@ -15,7 +15,9 @@ AREA = re.compile(r"^(_[A-Za-z0-9_]+)\s+([0-9A-Fa-f]{8})\s+"
                   re.MULTILINE)
 
 
-def bank_budget(map_text):
+def bank_budget(map_text, bank_count=BANK_COUNT):
+    if bank_count not in (16, 32, 64, 128, 256):
+        raise ValueError("Unsupported ROM bank count")
     areas = {}
     for name, addr, size, decimal in AREA.findall(map_text):
         if name not in FIXED and not re.fullmatch(r"_CODE_\d+", name):
@@ -25,9 +27,10 @@ def bank_budget(map_text):
             raise ValueError(f"Invalid or duplicate area: {name}")
         areas[name] = (start, length)
     required = set(FIXED) | {f"_CODE_{b}" for b in range(1, BANK_COUNT)}
-    if set(areas) != required:
+    allowed = set(FIXED) | {f"_CODE_{b}" for b in range(1, bank_count)}
+    if not required.issubset(areas) or not areas.keys() <= allowed:
         raise ValueError(f"Unexpected ROM sections: missing {required-areas.keys()}, "
-                         f"extra {areas.keys()-required}")
+                         f"extra {areas.keys()-allowed}")
     fixed = sorted((start, start+length, name) for name,(start,length)
                    in areas.items() if name in FIXED)
     # Fixed bank header/vector area is reserved. Report contiguous free tail,
@@ -39,8 +42,10 @@ def bank_budget(map_text):
         end = stop
     rows = [{"bank": 0, "code_bytes": sum(areas[n][1] for n in FIXED),
              "free_tail_bytes": BANK_SIZE-end}]
-    for b in range(1, BANK_COUNT):
-        start, length = areas[f"_CODE_{b}"]
+    for b in range(1, bank_count):
+        # The legacy occupied banks are required above. Newly available
+        # banks need not have a linker section until they are used.
+        start, length = areas.get(f"_CODE_{b}", ((b << 16) + 0x4000, 0))
         if start != (b << 16) + 0x4000 or length > BANK_SIZE:
             raise ValueError(f"Bank {b} address/size invalid: {start:#x}, {length} bytes")
         rows.append({"bank": b, "code_bytes": length, "free_tail_bytes": BANK_SIZE-length})
@@ -55,9 +60,18 @@ def main():
     p.add_argument("--output", type=Path, required=True)
     args = p.parse_args()
     rom = args.rom.read_bytes()
-    if len(rom) != BANK_COUNT * BANK_SIZE:
+    if len(rom) % BANK_SIZE or len(rom)//BANK_SIZE not in (16,32,64,128,256):
         raise ValueError("Unexpected cartridge ROM length")
-    rows = bank_budget(args.map.read_text())
+    if not 3 <= rom[0x148] <= 7 or len(rom) != (32768 << rom[0x148]):
+        raise ValueError("ROM header/size mismatch")
+    rows = bank_budget(args.map.read_text(), len(rom)//BANK_SIZE)
+    # Linker overflow into a previously empty bank must not be hidden
+    # by the expanded capacity. Only padding is permitted in empty banks.
+    for row in rows[1:]:
+        if not row["code_bytes"]:
+            start = row["bank"] * BANK_SIZE
+            if set(rom[start:start+BANK_SIZE]) - {0, 255}:
+                raise ValueError(f"Unexpected data in empty bank {row['bank']}")
     report = {"source_commit": args.commit, "rom_sha256": hashlib.sha256(rom).hexdigest(),
               "bank_size": BANK_SIZE, "banks": rows,
               "scope": "Linked REL,CON code sections; fixed bank excludes header/vector gaps."}

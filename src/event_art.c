@@ -1,5 +1,5 @@
 /* Native, original static special-event illustrations. GPL-2.0-or-later. */
-#pragma bank 15
+#pragma bank 16
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include "campaign.h"
