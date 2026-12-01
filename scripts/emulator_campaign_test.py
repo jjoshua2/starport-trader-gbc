@@ -104,9 +104,13 @@ def open_event(emulator, title):
                 addr=0x9000+16*(tile if tile<128 else tile-256)
             return bytes(emulator.memory[1,addr:addr+16])
         shape=b"".join(pattern(v) for v in cells)
+        assert len(set(shape[i:i+16] for i in range(0,len(shape),16)))>=12
+        # The invasion offer and successful warning intentionally share
+        # the same quest illustration; the other categories differ.
+        invasion_titles={"GEMULON RESCUED","ALIEN INVASION"}
         for name, prior in observed_scenes.items():
-            if name!=title:
-                assert shape!=prior, (title,name,"different events share tile geometry")
+            same_scene=name==title or {name,title}==invasion_titles
+            assert (shape==prior)==same_scene,(title,name,"incorrect scene geometry")
         observed_scenes[title]=shape
     if title in DISTINCT_SCENES or title=="MOON FOR SALE":
         emulator.screen.image.save(Path("build/smoke")/("event-"+title.lower().replace(" ","-").replace("'","")+".png"))
@@ -730,7 +734,7 @@ def main(build_rom, planner):
     check_quest_pagination(build_rom, planner, out)
     check_additional_event_art(build_rom,planner)
     assert DISTINCT_SCENES==observed_scenes.keys(),observed_scenes.keys()
-    print("PASS: eleven distinct native quest illustrations and existing 12-frame dialogue gate")
+    print("PASS: eleven event states, ten distinct native quest illustrations and existing 12-frame dialogue gate")
     print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")
 
 
