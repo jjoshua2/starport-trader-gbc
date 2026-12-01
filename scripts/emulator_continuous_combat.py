@@ -204,7 +204,7 @@ def check_art(rom,planner,mode,button,label):
                 assert not sprite(0)[3]&0x20
                 assert not sprite(28)[0] and sprite(29)[0],(mode,sprite(28),sprite(29))
                 assert sprite(29)[2]==184, "Starting pulse laser must use its own paired projectile"
-            assert not sprite(30)[0], "Unarmed opponent cannot cause an impact"
+            assert not sprite(30)[0] and not sprite(36)[0], "Unarmed opponent cannot cause a hit or return shot"
             assert all(not(sprite(n)[2]&1) for n in range(40) if sprite(n)[0])
             assert sum(bool(sprite(n)[0]) for n in range(40))<=32
             for y in range(144):
@@ -220,7 +220,7 @@ def check_art(rom,planner,mode,button,label):
             print(f"{mode}: actual 56x32 Termite silhouette, 8x16 OAM, compact live HUD and distinct motion",flush=True)
             press(p,"a",120)
             assert not(p.memory[0xff40]&4) and "OTHER KEYS: STOP" not in screen_lines(p)
-            assert "SPACE ENCOUNTER" in screen_lines(p) and not sprite(31)[0], "Wide sprite or menu state leaked"
+            assert "SPACE ENCOUNTER" in screen_lines(p) and not any(sprite(n)[0] for n in range(31,40)), "Wide sprite or menu state leaked"
         finally:p.stop(save=False)
 
 def check_one_round(rom,planner):
@@ -323,7 +323,7 @@ def check_safety_while_boosting(rom,planner,kind,reason):
             p.tick(1,render=True)
             rows=screen_lines(p)
             assert rows[9]=="Battle round: 2" and reason in rows and "OTHER KEYS: STOP" not in rows,rows
-            assert not(p.memory[0xff40]&4) and not any(sprite(n)[0] for n in range(31,36))
+            assert not(p.memory[0xff40]&4) and not any(sprite(n)[0] for n in range(31,40))
             impact=tuple(p.memory[0xfe00+4*29:0xfe00+4*30])
             loss=int(rows[10].rsplit("H-",1)[1])
             assert impact[0] and impact[2]==(220 if loss else 255),(kind,rows,impact)
@@ -399,13 +399,30 @@ def check_wide_aura_motion(rom,planner,mode,tile,reduced=False):
             assert "Battle round: 1" in screen_lines(p)
             base=tuple(sprite(n)[1] for n in (0,14))
             positions=set()
+            launch=set()
+            enemy_arc=False
             for _ in range(13):
                 p.tick(1,render=True)
                 assert "Battle round: 1" in screen_lines(p),"Animation advanced a round"
                 assert sprite(32)[1]==sprite(0)[1]-8
                 assert sprite(33)[1]==sprite(0)[1]+56
                 assert sprite(34)[1]==sprite(32)[1] and sprite(35)[1]==sprite(33)[1]
-                assert sum(bool(sprite(n)[0]) for n in range(40))<=36
+                assert sum(bool(sprite(n)[0]) for n in range(40))<=40
+                if sprite(29)[0]:
+                    assert not reduced and sprite(36)[0] and sprite(36)[3]&0x20
+                    assert not sprite(30)[0] and not sprite(31)[0]
+                    assert not any(sprite(n)[0] for n in (37,38,39))
+                    launch.add((sprite(29)[1],sprite(36)[1]))
+                    if mode=="shield-only":
+                        p.screen.image.save("build/smoke/combat-wide-volley-crossing.png")
+                if sprite(37)[0]:
+                    assert all(sprite(n)[0] and sprite(n)[2]==208 for n in range(36,40))
+                    assert not sprite(29)[0] and sprite(30)[0] and not sprite(31)[0]
+                    assert [sprite(n)[3] for n in range(36,40)]==[0x0a,0x2a,0x4a,0x6a]
+                    assert sprite(36)[1]==sprite(14)[1]-8 and sprite(37)[1]==sprite(14)[1]+56
+                    enemy_arc=True
+                    if mode=="shield-only":
+                        p.screen.image.save("build/smoke/combat-wide-enemy-absorption"+("-static" if reduced else "")+".png")
                 for y in range(144):
                     assert sum(bool(sprite(n)[0]) and 0<=y-(sprite(n)[0]-16)<16 for n in range(40))<=10
                 positions.add((sprite(0)[1],sprite(14)[1]))
@@ -413,13 +430,15 @@ def check_wide_aura_motion(rom,planner,mode,tile,reduced=False):
                     p.screen.image.save("build/smoke/combat-wide-aura-"+mode+("-static" if reduced else "")+".png")
             if reduced:
                 assert positions=={(16,104)},positions
-                assert not sprite(28)[0] and not sprite(29)[0]
+                assert not sprite(28)[0] and not sprite(29)[0] and not launch
             else:
                 # Firefly is size 1 (four pixels); Termite size 4 (one).
                 assert (20,103) in positions and (16,104) in positions,positions
+                assert len(launch)>=1,launch
+            assert enemy_arc,"Actual absorbed enemy hit did not show the temporary arc"
             assert raw(p)==initial
             press(p,"a",120)
-            assert not(p.memory[0xff40]&4) and not any(sprite(n)[0] for n in range(31,36))
+            assert not(p.memory[0xff40]&4) and not any(sprite(n)[0] for n in range(31,40))
             assert "Battle round: 1" in screen_lines(p) and raw(p)==initial
             print(f"PASS: {mode} native wide shield corners, class-dependent motion, scanline budget and immediate stop",flush=True)
         finally:p.stop(save=False)

@@ -18,7 +18,7 @@
 #define WIDE_EFFECT 184u
 
 /* 8x16 mode: two rows of seven cells each, disjoint vertical bands.
- * 28 hull objects, four transient effects and four shield corners.
+ * 28 hull objects, four transient effects and up to eight shield corners.
  * Each player scanline: seven hulls + two aura cells + at most one
  * hit/thrust cell. Y bands remain fixed, so horizontal motion cannot
  * cause a scanline overflow. Enemy shield state is not persistent. */
@@ -168,8 +168,9 @@ void st_battle_wide_open(const STGame *g) __banked {
         load_wide_hull(WIDE_ENEMY,enemy);
         set_sprite_data(WIDE_EFFECT,24u,wide_fx);
     }
-    /* No upload for an unshielded ship. The aura uses a disjoint range. */
-    if(st_game_shield_total(g,1u))set_sprite_data(WIDE_AURA,8u,aura_patterns);
+    /* Always load the neutral energy arc for observed enemy absorption.
+     * Other styles are needed only if our ship has an installed shield. */
+    set_sprite_data(WIDE_AURA,st_game_shield_total(g,1u)?8u:2u,aura_patterns);
     set_bkg_data(9u,3u,stars);
     VBK_REG=VBK_TILES;
     set_bkg_tiles(0u,3u,20u,11u,star_map);
@@ -238,15 +239,37 @@ void st_battle_wide_effects(uint8_t frame,uint8_t action,uint8_t flags,uint8_t r
     /* Avoid drawing thrust and shield corner on the same pixels. */
     if(flip)fx(28u,204u+2u*((frame>>2u)&1u),4u|S_FLIPX,player_x+48u,96u);
     else hide_sprite(28u);
-    if(!reduced && action && frame==4u && (flags&3u))
-        fx(29u,wide_tile(enemy_shot),4u|S_FLIPX,80u,56u);
-    else if(!reduced && action==ST_ENC_ACTION_ATTACK && frame<8u)
-        fx(29u,wide_tile(own_shot),4u,64u+frame*8u,64u-frame*2u);
-    else hide_sprite(29u);
-    if(action && (frame<8u || reduced) && (flags&3u))
-        fx(30u,wide_tile((flags&2u)?220u:own_ring),(flags&2u)?4u:2u,player_x+48u,80u);
-    else hide_sprite(30u);
-    if(action && (frame<8u || reduced) && (flags&12u))
-        fx(31u,wide_tile((flags&8u)?220u:219u),(flags&8u)?4u:2u,enemy_x-8u,32u);
-    else hide_sprite(31u);
+    /* The wide battle is a committed-round visualization: a launch
+     * and crossing beat followed by an impact beat. Keep both projectiles
+     * inside the 24px corridor (56..79), outside the 7+2 hull/arc bands.
+     * A return shot is shown only when damage to us was actually revealed.
+     * Slot 36 becomes the upper-left enemy arc on the impact beat. */
+    if(!reduced && action==ST_ENC_ACTION_ATTACK && frame<8u){
+        fx(29u,wide_tile(own_shot),4u,frame?80u:player_x+56u,frame?60u:64u);
+    }else hide_sprite(29u);
+    if(!reduced && action && frame<8u && (flags&3u)){
+        fx(36u,wide_tile(enemy_shot),4u|S_FLIPX,frame?72u:enemy_x-8u,frame?60u:56u);
+    }else hide_sprite(36u);
+    /* Impacts occupy the second half of the existing 16-frame sequence.
+     * Reduced motion renders the same revealed results without shots. */
+    if(action && ((frame>=8u && frame<16u) || reduced)){
+        if(flags&3u)fx(30u,wide_tile((flags&2u)?220u:own_ring),(flags&2u)?4u:2u,player_x+48u,80u);
+        else hide_sprite(30u);
+        if(flags&8u)fx(31u,194u,4u,enemy_x+8u,32u);
+        else hide_sprite(31u);
+        if(flags&4u){
+            /* Observable absorption only. Neutral blue arcs don't reveal
+             * the opponent's equipment class or remaining capacity.
+             * In either row: seven hull + two arcs + one hull spark. */
+            fx(36u,WIDE_AURA,2u,enemy_x-8u,24u);
+            fx(37u,WIDE_AURA,2u|S_FLIPX,enemy_x+56u,24u);
+            fx(38u,WIDE_AURA,2u|S_FLIPY,enemy_x-8u,40u);
+            fx(39u,WIDE_AURA,2u|S_FLIPX|S_FLIPY,enemy_x+56u,40u);
+        }else{
+            hide_sprite(36u);hide_sprite(37u);hide_sprite(38u);hide_sprite(39u);
+        }
+    }else{
+        hide_sprite(30u);hide_sprite(31u);
+        hide_sprite(37u);hide_sprite(38u);hide_sprite(39u);
+    }
 }

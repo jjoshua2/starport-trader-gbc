@@ -458,6 +458,44 @@ def check_equipment_sale(p,out):
     assert bank(p)!=initial
     print("PASS: catalog power/slots, fitted inspection return, exact sale preview, blocked cargo bay sale, confirmed proceeds",flush=True)
 
+def check_ship_quote(p, out, fixture):
+    press(p,"a",settle=1200)
+    original=tuple(bank(p,i) for i in range(4))
+    open_hub_option(p,"SHIPYARD")
+    select_shipyard(p,"BUY SHIP")
+    rows=screen_lines(p)
+    assert rows[0].startswith("SHOWROOM") and rows[1]=="Gnat",rows
+    press(p,"down")
+    rows=screen_lines(p)
+    infested=fixture!="clean"
+    assert rows[0].startswith("TRIBBLE CUT" if infested else "SHOWROOM"),rows
+    assert rows[1].startswith("Firefly"),rows
+    assert rows[1].endswith("Base 25%")==infested,rows
+    assert attributes(p)[0]==bytes([4 if infested else 1])*20
+    assert rows[13].startswith("Cost: "),rows
+    quote=rows[13]
+    if fixture=="debt":
+        assert rows[15]=="REPAY DEBT FIRST",rows
+    if infested:
+        p.screen.image.save(out/f"ship-quote-{fixture}.png")
+    press(p,"select")
+    details=screen_lines(p)
+    assert details[11]==quote,details
+    assert details[3].endswith("TRIBBLES")==infested,details
+    # Only the first twelve cells are text; the rest are portrait art.
+    assert details[5].startswith("Hull base25%")==infested,details
+    press(p,"a")
+    confirm=screen_lines(p)
+    assert confirm[11]==quote and confirm[16]=="A: CONFIRM TRADE",confirm
+    assert confirm[5].startswith("Hull base25%")==infested,confirm
+    press(p,"b")
+    press(p,"select")
+    assert screen_lines(p)==rows
+    press(p,"up")
+    assert screen_lines(p)[0].startswith("SHOWROOM") and screen_lines(p)[1]=="Gnat"
+    assert tuple(bank(p,i) for i in range(4))==original
+    return int(quote.split()[1])
+
 def main(rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -499,6 +537,19 @@ def main(rom, planner):
         p=boot(equipment)
         try:check_equipment_sale(p,out)
         finally:p.stop(save=False)
+        quotes={}
+        for name in ("clean","tribbles","debt"):
+            local=Path(temp)/f"ship-quote-{name}.gbc"
+            shutil.copyfile(rom,local)
+            local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+                [str(planner.resolve()),f"--ship-quote-{name}"]))
+            p=boot(local)
+            try:quotes[name]=check_ship_quote(p,out,name)
+            finally:p.stop(save=False)
+        # Original Gnat base 10000; 75% -> 25% increases cost by 5000.
+        # Gear, trader discount, damage and fuel are identical.
+        assert quotes["tribbles"]==quotes["clean"]+5000==quotes["debt"],quotes
+        print("PASS: exact tribble hull penalty, debt warning, details and confirmation, no SRAM writes",flush=True)
         extreme = Path(temp) / "impossible-width.gbc"
         shutil.copyfile(rom, extreme)
         extreme.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
