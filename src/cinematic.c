@@ -66,16 +66,6 @@ static const palette_color_t arrival_palettes[3][4] = {
     {SPACE, RGB(15,8,12), RGB(23,13,15), RGB(31,24,16)},
     {SPACE, RGB(10,8,19), RGB(16,14,26), RGB(25,21,31)},
 };
-static const palette_color_t object_palettes[8][4] = {
-    {SPACE, RGB(10,14,20), RGB(17,24,27), RGB(30,31,28)},
-    {SPACE, RGB(13,4,14), RGB(25,8,16), RGB(31,22,19)},
-    {SPACE, RGB(6,10,22), RGB(10,19,29), RGB(20,29,31)},
-    {SPACE, RGB(12,9,6), RGB(24,17,8), RGB(31,28,16)},
-    {SPACE, RGB(18,8,13), RGB(31,16,9), RGB(31,29,16)},
-    {SPACE, RGB(5,11,10), RGB(10,22,15), RGB(25,31,18)},
-    {SPACE, RGB(14,8,8), RGB(25,18,9), RGB(31,29,20)},
-    {SPACE, RGB(7,8,13), RGB(14,17,22), RGB(25,28,29)},
-};
 
 static void paint_mural(uint8_t rows, const uint8_t *tiles, const uint8_t *attrs,
                         const uint8_t *patterns, uint8_t tile_count) {
@@ -90,7 +80,7 @@ static void paint_mural(uint8_t rows, const uint8_t *tiles, const uint8_t *attrs
 
 static void prepare_objects(void) {
     uint8_t sprite;
-    set_sprite_palette(0, 8, object_palettes[0]);
+    st_battle_base_palettes();
     VBK_REG = VBK_ATTRIBUTES;
     set_sprite_data(OBJECT_TILE, sizeof(object_patterns) / 16u, object_patterns);
     VBK_REG = VBK_TILES;
@@ -136,12 +126,6 @@ static void battle_ship(uint8_t first,uint8_t tile,uint8_t cols,uint8_t palette,
     }
 }
 void st_cinematic_impact(uint8_t flags) __banked {impact_flags=flags;}
-static void impact_sprite(uint8_t id,uint8_t flags,uint8_t x,uint8_t y){
-    if(!flags){hide_sprite(id);return;}
-    set_sprite_tile(id,BATTLE_SPARK_TILE+((flags&2u)!=0u));
-    set_sprite_prop(id,S_BANK|((flags&2u)?PAL_PLASMA:PAL_PATROL));
-    move_sprite(id,x+8u,y+16u);
-}
 static void draw_contact(void){
     uint8_t retreat=contact_action==ST_ENC_ACTION_FLEE && frame<16u;
     if(contact_wreck){
@@ -162,17 +146,7 @@ static void draw_contact(void){
         if(contact_action==ST_ENC_ACTION_FLEE && frame==16u)
             battle_ship(0u,BATTLE_PLAYER_TILE,5u,PAL_PLAYER,8u,32u,0u);
     }
-    if(contact_action==ST_ENC_ACTION_ATTACK && frame<8u){
-        /* A shot is an attempted attack, not a claim of a hit. */
-        move_sprite(BATTLE_BEAM,64u+frame*12u,56u);
-    }else hide_sprite(BATTLE_BEAM);
-    if(contact_action && (frame<8u || reduced_motion)){
-        /* Only actual revealed shield/hull loss sets these flags. */
-        impact_sprite(BATTLE_PLAYER_HIT,impact_flags&3u,16u,48u);
-        impact_sprite(BATTLE_ENEMY_HIT,(impact_flags>>2)&3u,112u,32u);
-    }else{
-        hide_sprite(BATTLE_PLAYER_HIT);hide_sprite(BATTLE_ENEMY_HIT);
-    }
+    st_battle_effects(frame,contact_action,impact_flags,reduced_motion);
 }
 
 void st_cinematic_clear(void) __banked {
@@ -207,7 +181,8 @@ void st_cinematic_arrival(uint8_t world, uint8_t player_ship) __banked {
     SHOW_SPRITES;
 }
 
-void st_cinematic_contact(uint8_t kind,uint8_t action,uint8_t player_ship,uint8_t enemy_ship,uint8_t wreck) __banked {
+void st_cinematic_contact(const STGame *g,uint8_t action,uint8_t wreck) __banked {
+    uint8_t kind=g->encounter.kind,player_ship=g->ship_type,enemy_ship=g->encounter.session.opponent.ship.ship_type;
     uint8_t palette=PAL_HAULER,art=255u;
     contact_wreck=wreck;
     frame=(wreck==2u || (!wreck && action)) && !reduced_motion?0u:16u;
@@ -235,10 +210,11 @@ void st_cinematic_contact(uint8_t kind,uint8_t action,uint8_t player_ship,uint8_
     VBK_REG=VBK_TILES;
     battle_ship(0u,BATTLE_PLAYER_TILE,5u,PAL_PLAYER,8u,32u,!wreck && frame<16u && action==ST_ENC_ACTION_FLEE);
     if(!wreck){
-        battle_ship(BATTLE_ENEMY_FIRST,BATTLE_ENEMY_TILE,4u,palette,120u,24u,1u);
-        set_sprite_tile(BATTLE_BEAM,BEAM_TILE);
-        set_sprite_prop(BATTLE_BEAM,S_BANK|PAL_PLASMA);
+        /* OBJ 3 owns the contact hull; its ink follows the faction.
+         * Keep the blue shield FX palette independent of police wear. */
+        battle_ship(BATTLE_ENEMY_FIRST,BATTLE_ENEMY_TILE,4u,PAL_HAULER,120u,24u,1u);
     }
+    st_battle_style(g,palette);
     draw_contact();
     SHOW_SPRITES;
 }

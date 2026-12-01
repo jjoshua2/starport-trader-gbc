@@ -187,6 +187,7 @@ def check_art(rom,planner,mode,button,label):
             else:
                 assert not sprite(0)[3]&0x20
                 assert not sprite(27)[0] and sprite(28)[0],(mode,sprite(27),sprite(28))
+                assert sprite(28)[2]==221, "Starting pulse laser must use its own projectile"
             assert not sprite(29)[0], "Unarmed opponent cannot cause an impact"
             for y in range(144):
                 assert sum(bool(sprite(n)[0]) and 0<=y-(sprite(n)[0]-16)<8 for n in range(31))<=10
@@ -284,7 +285,7 @@ def check_safety_while_boosting(rom,planner,kind,reason):
             assert rows[9]=="Battle round: 2" and reason in rows and "OTHER KEYS: STOP" not in rows,rows
             impact=tuple(p.memory[0xfe00+4*29:0xfe00+4*30])
             loss=int(rows[10].rsplit("H-",1)[1])
-            assert impact[0] and impact[2]==(220 if loss else 219),(kind,rows,impact)
+            assert impact[0] and impact[2]==(220 if loss else 255),(kind,rows,impact)
             p.screen.image.save(f"build/smoke/combat-{kind}-revealed-impact.png")
             if kind=="shield":
                 assert rows[10].startswith("S 0/100 H-"),rows
