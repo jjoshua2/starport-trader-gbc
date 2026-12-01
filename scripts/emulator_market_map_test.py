@@ -647,7 +647,7 @@ def check_local_chart(build_rom,planner,directory):
             if frames==2:p.button_release("start")
             assert not p.memory[0xff4d]&0x80,"Local map entered turbo"
             rows=screen_lines(p)
-            if rows[0]=="LOCAL CHART   QUEST" and rows[17]=="U/D NEXT ST: MAP":
+            if rows[0].startswith("NAV / LOCAL") and rows[17] in ("A WARP B MAP UDNEXT","B: MAP"):
                 p.button_release("start");p.tick(4)
                 return frames
         p.button_release("start")
@@ -663,7 +663,7 @@ def check_local_chart(build_rom,planner,directory):
         points={}
         for item in data[1:]:
             name,x,y,near=item.split()
-            points[name]=(72+scale*(int(x)-hx),48+scale*(int(y)-hy),int(near))
+            points[name]=(72+scale*(int(x)-hx),56+scale*(int(y)-hy),int(near))
         assert len(points)==120
         press(p,"select");press(p,"right");press(p,"select")
         assert "TRACK DESTINATION" in screen_lines(p)
@@ -684,13 +684,13 @@ def check_local_chart(build_rom,planner,directory):
         assert map_attributes(p,1,4,18,9)[dy][dx]==7
         original=snapshot()
         frames=local_entry()
-        assert screen_lines(p)[1].startswith("Track: Daled ") and screen_lines(p)[1].endswith("pc"),screen_lines(p)
-        attrs=map_attributes(p,1,2,18,12)
+        assert screen_lines(p)[1].startswith("Goal: Daled") and screen_lines(p)[1].endswith("97 pc"),screen_lines(p)
+        attrs=map_attributes(p,1,2,18,14)
         assert all(row==bytes([14])*18 for row in attrs),attrs
         img=p.screen.image.convert("RGB")
         colors={0:set(),1:set(),2:set()}
         for name,(x,y,near) in points.items():
-            if 0<=x<144 and 0<=y<96:
+            if 0<=x<144 and 0<=y<112:
                 colors[2 if name==home else near].add(img.getpixel((x+8,y+16)))
         assert all(len(c)==1 for c in colors.values()),colors
         assert len(set.union(*colors.values()))==3,colors
@@ -712,19 +712,66 @@ def check_local_chart(build_rom,planner,directory):
             return ((lo>>bit)&1)|(((hi>>bit)&1)<<1)
         for name in ("Japori","Utopia"):
             x,y,reachable=points[name]
-            assert 3<=x<141 and 3<=y<93 and reachable
+            assert 3<=x<141 and 3<=y<109 and reachable
             assert pixel_index(x,y)==2,(name,x,y)
             assert all(pixel_index(x+dx,y+dy)==3 for dx in (-3,3) for dy in (-3,3)),name
             assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-2,-3),(2,-3),(-3,2),(3,2))),name
-        ids=region(p,1,2,18,12)
-        assert sum(row.count(216) for row in ids)>80,"Sparse raster did not use shared blank tile"
-        assert bytes(p.memory[1,0x9800+14:0x9800+20])==bytes([6])*6
+        ids=region(p,1,2,18,14)
+        assert sum(row.count(252) for row in ids)>30,"Sparse raster did not use shared blank tile"
+        assert bytes(p.memory[1,0x9800+12:0x9800+20])==bytes([2])*8
+        assert all(p.memory[0,0x9800+(2+y)*32]==253 and p.memory[0,0x9800+(2+y)*32+19]==253 for y in range(14))
+        # Prove the native microfont really appears in the raster rather
+        # than accepting a mockup. Independent authored glyphs, exact
+        # 4x6 bit patterns and color at the four allowed positions.
+        font={
+            "A":(6,9,9,15,9,9),
+            "B":(14,9,14,9,9,14),
+            "C":(7,8,8,8,8,7),
+            "D":(14,9,9,9,9,14),
+            "E":(15,8,14,8,8,15),
+            "F":(15,8,14,8,8,8),
+            "G":(7,8,8,11,9,7),
+            "H":(9,9,15,9,9,9),
+            "I":(14,4,4,4,4,14),
+            "J":(3,1,1,1,9,6),
+            "K":(9,10,12,10,9,9),
+            "L":(8,8,8,8,8,15),
+            "M":(9,15,15,9,9,9),
+            "N":(9,13,13,11,11,9),
+            "O":(6,9,9,9,9,6),
+            "P":(14,9,9,14,8,8),
+            "Q":(6,9,9,9,11,7),
+            "R":(14,9,9,14,10,9),
+            "S":(7,8,6,1,1,14),
+            "T":(15,6,6,6,6,6),
+            "U":(9,9,9,9,9,6),
+            "V":(9,9,9,9,6,6),
+            "W":(9,9,9,15,15,9),
+            "X":(9,9,6,6,9,9),
+            "Y":(9,9,6,6,6,6),
+            "Z":(15,1,2,4,8,15),
+        }
+        def has_label(name,ink):
+            x,y,_=points[name]
+            width=len(name)*5-1
+            positions=((x+7,y-3),(x-width-6,y-3),(x-width//2,y-12),(x-width//2,y+7))
+            for lx,ly in positions:
+                if lx<2 or ly<2 or lx+width>142 or ly+6>110:continue
+                if all(pixel_index(lx+i*5+k,ly+r)==ink
+                       for i,ch in enumerate(name.upper()) for r,bits in enumerate(font[ch])
+                       for k in range(4) if bits&(8>>k)):
+                    return True
+            return False
+        assert has_label(home,2),"Current system name missing from local raster"
+        assert has_label("Japori",3) and has_label("Utopia",3),"Known nearby objective names missing"
+        assert any(has_label(name,2) for name,(_,_,reachable) in points.items()
+                   if reachable and name not in ("Japori","Utopia")), "No labeled ordinary destination"
         assert sum(near)>sum(far) and near[2]>near[0],colors
         # The circle is geometric, and the gold bearing is distinct from
         # the white selected destination (not an optimized route).
         if fuel:
-            assert img.getpixel((80+scale*fuel,64)) in (far,near,gold)
-        assert sum(1 for y in range(16,112) for x in range(8,152)
+            assert img.getpixel((80+scale*fuel,72)) in (far,near,gold)
+        assert sum(1 for y in range(16,128) for x in range(8,152)
                    if img.getpixel((x,y))==gold)>9
         p.screen.image.save("build/smoke/navigator-local-tracked.png")
         first=snapshot()
@@ -758,14 +805,14 @@ def check_local_chart(build_rom,planner,directory):
         else:raise AssertionError(screen_lines(p))
         press(p,"a");press(p,"b");press(p,"b")
         open_hub_option(p,"GALAXY MAP");local_entry()
-        assert screen_lines(p)[1].startswith("Track: Utopia ") and screen_lines(p)[1].endswith("pc")
+        assert screen_lines(p)[1].startswith("Goal: Utopia") and screen_lines(p)[1].endswith("pc")
         x,y,_=points["Utopia"]
         assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-4,0),(4,0),(0,-4),(0,4)))
         p.screen.image.save("build/smoke/navigator-local-objective.png")
         press(p,"b");press(p,"b");press(p,"select");press(p,"right");press(p,"select");press(p,"select")
         press(p,"b");press(p,"b")
         open_hub_option(p,"GALAXY MAP");local_entry()
-        assert screen_lines(p)[1].startswith("Fuel range:")
+        assert screen_lines(p)[1]=="Gold: quest goal"
         p.screen.image.save("build/smoke/navigator-local-clear.png")
         press(p,"b");press(p,"b")
         assert banks()==initial,"Local chart or tracking wrote SRAM"
@@ -786,11 +833,11 @@ def check_local_chart(build_rom,planner,directory):
         assert tank==18
         open_hub_option(p,"GALAXY MAP")
         longframes=local_entry()
-        assert screen_lines(p)[1]==f"Fuel range: {fuel} pc"
+        assert screen_lines(p)[0].endswith(f"{fuel}/{tank}pc") and screen_lines(p)[1]=="Gold: quest goal"
         for item in data[1:]:
             name,x,y,near=item.split()
-            x,y=72+2*(int(x)-hx),48+2*(int(y)-hy)
-            if name!=home and 0<=x<144 and 0<=y<96:
+            x,y=72+2*(int(x)-hx),56+2*(int(y)-hy)
+            if name!=home and 0<=x<144 and 0<=y<112:
                 assert pixel_index(x,y)==(2 if int(near) else 1),(name,x,y,near)
         p.screen.image.save("build/smoke/navigator-local-long-range.png")
         press(p,"b");press(p,"b")

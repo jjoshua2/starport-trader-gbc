@@ -12,11 +12,11 @@
 #include "ui_colors.h"
 
 #define COLS 18u
-#define ROWS 12u
+#define ROWS 14u
 #define WIDTH 144
-#define HEIGHT 96
+#define HEIGHT 112
 #define CX 72
-#define CY 48
+#define CY 56
 #define CHART_X 8
 #define CHART_Y 16
 #define CURSOR 39u
@@ -24,13 +24,19 @@
 #define CURSOR_TILE 255u
 #define HOME_TILE 254u
 #define BLANK_TILE (COLS*ROWS)
-/* BG bank 1: sparse 216-tile raster plus one shared blank tile.
+#define RAIL_TILE (BLANK_TILE+1u)
+#define FOOTER_ROW (2u+ROWS)
+#define LABEL_MAX 16u
+#define LABEL_HEIGHT 6u
+/* BG bank 1: sparse 252-tile raster, one shared blank tile and a rail.
  * Two independent OBJ tiles for the green origin and white selection.
  * Strip pixels/dirty columns and compact point arrays are stack-local. */
-typedef struct {uint8_t x,y,kind;} Point;
+typedef struct {uint8_t x,y,kind,world;} Point;
+typedef struct {uint8_t x,y,width,world,ink;} Label;
 typedef struct {uint8_t pixels[COLS*16u],used[COLS];} Strip;
 #define POINT_QUEST 4u
 #define POINT_TRACKED 8u
+#define POINT_HOME 16u
 static const palette_color_t text_ink[4]={
     RGB(1,4,9),RGB(8,14,20),RGB(19,23,25),RGB(31,29,22)
 };
@@ -50,6 +56,37 @@ static const uint8_t home_tile[16]={
     0,0,0,0,0x08,0x08,0x1c,0x1c,0x3e,0x3e,0x1c,0x1c,0x08,0x08,0,0
 };
 static const uint8_t blank_tile[16]={0};
+static const uint8_t rail_tile[16]={1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0};
+/* Original 4x6 uppercase microfont. Only local point labels use it;
+ * full-sized console text remains in the HUD and selected readout. */
+static const uint8_t label_font[26][6]={
+    {0x6u,0x9u,0x9u,0xfu,0x9u,0x9u}, /* A */
+    {0xeu,0x9u,0xeu,0x9u,0x9u,0xeu}, /* B */
+    {0x7u,0x8u,0x8u,0x8u,0x8u,0x7u}, /* C */
+    {0xeu,0x9u,0x9u,0x9u,0x9u,0xeu}, /* D */
+    {0xfu,0x8u,0xeu,0x8u,0x8u,0xfu}, /* E */
+    {0xfu,0x8u,0xeu,0x8u,0x8u,0x8u}, /* F */
+    {0x7u,0x8u,0x8u,0xbu,0x9u,0x7u}, /* G */
+    {0x9u,0x9u,0xfu,0x9u,0x9u,0x9u}, /* H */
+    {0xeu,0x4u,0x4u,0x4u,0x4u,0xeu}, /* I */
+    {0x3u,0x1u,0x1u,0x1u,0x9u,0x6u}, /* J */
+    {0x9u,0xau,0xcu,0xau,0x9u,0x9u}, /* K */
+    {0x8u,0x8u,0x8u,0x8u,0x8u,0xfu}, /* L */
+    {0x9u,0xfu,0xfu,0x9u,0x9u,0x9u}, /* M */
+    {0x9u,0xdu,0xdu,0xbu,0xbu,0x9u}, /* N */
+    {0x6u,0x9u,0x9u,0x9u,0x9u,0x6u}, /* O */
+    {0xeu,0x9u,0x9u,0xeu,0x8u,0x8u}, /* P */
+    {0x6u,0x9u,0x9u,0x9u,0xbu,0x7u}, /* Q */
+    {0xeu,0x9u,0x9u,0xeu,0xau,0x9u}, /* R */
+    {0x7u,0x8u,0x6u,0x1u,0x1u,0xeu}, /* S */
+    {0xfu,0x6u,0x6u,0x6u,0x6u,0x6u}, /* T */
+    {0x9u,0x9u,0x9u,0x9u,0x9u,0x6u}, /* U */
+    {0x9u,0x9u,0x9u,0x9u,0x6u,0x6u}, /* V */
+    {0x9u,0x9u,0x9u,0xfu,0xfu,0x9u}, /* W */
+    {0x9u,0x9u,0x6u,0x6u,0x9u,0x9u}, /* X */
+    {0x9u,0x9u,0x6u,0x6u,0x6u,0x6u}, /* Y */
+    {0xfu,0x1u,0x2u,0x4u,0x8u,0xfu} /* Z */
+};
 static const uint8_t pixel_mask[8]={128u,64u,32u,16u,8u,4u,2u,1u};
 static const uint16_t square[43]={0u,1u,4u,9u,16u,25u,36u,49u,64u,81u,100u,121u,144u,169u,196u,225u,256u,289u,324u,361u,400u,441u,484u,529u,576u,625u,676u,729u,784u,841u,900u,961u,1024u,1089u,1156u,1225u,1296u,1369u,1444u,1521u,1600u,1681u,1764u};
 /* Capacity-based zoom remains stable through refueling. A 14pc tank
@@ -98,31 +135,95 @@ static void publish_strip(Strip *strip,uint8_t row){
     set_bkg_tiles(1u,2u+row,COLS,1u,strip->used);
     fill_bkg_rect_attributes(1u,2u+row,COLS,1u,0x0eu);
 }
-static uint8_t make_arrow(const STSystem *home,const STSystem *w,Point *arrow,uint8_t scale){
-    int16_t dx=(int16_t)w->x-home->x,dy=(int16_t)w->y-home->y;
+/* Only offscreen tracked goals get a bearing marker at the edge of
+ * the fuel circle. No shaft connecting home to a suggested next hop.
+ * Use the actual direction, rounded distance and a small solid tip. */
+static uint8_t make_arrow(const STSystem *home,const STSystem *w,Point *arrow,uint8_t scale,uint8_t radius){
+    int16_t dx=(int16_t)w->x-home->x,dy=(int16_t)w->y-home->y,x,y;
+    uint8_t distance=st_travel_distance(home,w),i,n=0u;
     uint8_t ax=(uint8_t)(dx<0?-dx:dx),ay=(uint8_t)(dy<0?-dy:dy);
-    uint8_t span=ax>ay?ax:ay,n=0u,i,len;
-    if(!span)return 0u;
-    len=span>=12u?24u:(uint8_t)(span*scale);
-    if(len>24u)len=24u;
-    /* Straight bearing, not a path or next-hop suggestion. */
-    for(i=6u;i<=len;i++){
-        arrow[n].x=(uint8_t)(CX+(dx*i)/span);
-        arrow[n].y=(uint8_t)(CY+(dy*i)/span);
-        ++n;
-    }
-    if(n){
-        uint8_t shaft=n;
-        /* Use actual preceding shaft pixels for a symmetric arrowhead. */
-        for(i=1u;i<=3u && i<shaft;i++){
-            const Point *back=&arrow[shaft-1u-i];
-            arrow[n].x=(uint8_t)(back->x+(ax>=ay?0:i));
-            arrow[n++].y=(uint8_t)(back->y+(ax>=ay?i:0));
-            arrow[n].x=(uint8_t)(back->x-(ax>=ay?0:i));
-            arrow[n++].y=(uint8_t)(back->y-(ax>=ay?i:0));
+    int8_t sx=dx<0?-1:1,sy=dy<0?-1:1;
+    x=local_x(home,w,scale);y=local_y(home,w,scale);
+    if(!distance || (x>=4 && x<WIDTH-4 && y>=4 && y<HEIGHT-4))return 0u;
+    radius=radius<16u?16u:radius;
+    x=CX+(dx*(int16_t)(radius+2u))/distance;
+    y=CY+(dy*(int16_t)(radius+2u))/distance;
+    for(i=0u;i<=3u;i++){
+        int8_t j;
+        for(j=-(int8_t)i;j<=(int8_t)i;j++){
+            arrow[n].x=(uint8_t)(x+(ax>=ay?-sx*i:j));
+            arrow[n++].y=(uint8_t)(y+(ax>=ay?j:-sy*i));
         }
     }
     return n;
+}
+static uint8_t overlaps(int16_t x,int16_t y,int16_t w,int16_t h,
+                         int16_t ax,int16_t ay,int16_t aw,int16_t ah){
+    return x<ax+aw && ax<x+w && y<ay+ah && ay<y+h;
+}
+/* Labels move; stars never do. Reserve actual marker/white cursor
+ * bounds, the bearing indicator and previously placed text. If none
+ * of four positions fits, omit the label (name remains in the HUD). */
+static uint8_t fit_label(const Point *points,uint8_t n,const Point *arrow,uint8_t arrows,
+                          const Label *labels,uint8_t count,int16_t x,int16_t y,uint8_t width){
+    uint8_t i;
+    if(x<2 || y<2 || x+width>WIDTH-2 || y+LABEL_HEIGHT>HEIGHT-2)return 0u;
+    for(i=0u;i<n;i++){
+        const Point *p=&points[i];
+        uint8_t margin=(p->kind&3u)==1u && !(p->kind&POINT_QUEST)?2u:5u;
+        if(overlaps(x-1,y-1,width+2u,LABEL_HEIGHT+2u,(int16_t)p->x-margin,
+            (int16_t)p->y-margin,2u*margin+1u,2u*margin+1u))return 0u;
+    }
+    for(i=0u;i<arrows;i++)if(overlaps(x-1,y-1,width+2u,LABEL_HEIGHT+2u,
+        arrow[i].x,arrow[i].y,1,1))return 0u;
+    for(i=0u;i<count;i++)if(overlaps(x-1,y-1,width+2u,LABEL_HEIGHT+2u,
+        labels[i].x,labels[i].y,labels[i].width,LABEL_HEIGHT))return 0u;
+    return 1u;
+}
+static uint8_t make_labels(const Point *points,uint8_t n,const Point *arrow,uint8_t arrows,Label *labels){
+    uint8_t pass,i,count=0u;
+    /* Stable priority independent of the cursor: tracked, home,
+     * other disclosed quests, ordinary reachable worlds. */
+    for(pass=0u;pass<4u;pass++)for(i=0u;i<n && count<LABEL_MAX;i++){
+        const Point *p=&points[i];
+        uint8_t priority=p->kind&POINT_TRACKED?0u:p->kind&POINT_HOME?1u:
+            p->kind&POINT_QUEST?2u:(p->kind&3u)==2u?3u:4u;
+        uint8_t width,k,side;
+        int16_t x,y;
+        if(priority!=pass)continue;
+        width=(uint8_t)(5u*strlen(st_system_names[p->world])-1u);
+        for(k=0u;k<4u;k++){
+            side=k<2u?(uint8_t)(k^(p->x<CX)):k;
+            if(side==0u){x=(int16_t)p->x+7;y=(int16_t)p->y-3;}
+            else if(side==1u){x=(int16_t)p->x-width-6;y=(int16_t)p->y-3;}
+            else if(side==2u){x=(int16_t)p->x-width/2u;y=(int16_t)p->y-12;}
+            else{x=(int16_t)p->x-width/2u;y=(int16_t)p->y+7;}
+            if(fit_label(points,n,arrow,arrows,labels,count,x,y,width)){
+                labels[count].x=(uint8_t)x;labels[count].y=(uint8_t)y;
+                labels[count].width=width;labels[count].world=p->world;
+                labels[count++].ink=(p->kind&POINT_QUEST)?3u:2u;
+                break;
+            }
+        }
+    }
+    return count;
+}
+static void draw_label(Strip *strip,uint8_t row,const Label *label){
+    uint8_t r,i,k;
+    const char *name=st_system_names[label->world];
+    if(label->y+LABEL_HEIGHT<=row*8u || label->y>=row*8u+8u)return;
+    for(i=0u;name[i];i++){
+        uint8_t ch=(uint8_t)name[i];
+        if(ch>='a' && ch<='z')ch-='a'-'A';
+        if(ch<'A' || ch>'Z')continue;
+        for(r=0u;r<LABEL_HEIGHT;r++){
+            uint8_t y=label->y+r,bits;
+            if(y<row*8u || y>=row*8u+8u)continue;
+            bits=label_font[ch-'A'][r];
+            for(k=0u;k<4u;k++)if(bits&(8u>>k))
+                plot(strip,row,label->x+5u*i+k,y,label->ink);
+        }
+    }
 }
 void st_hide_local_chart(void) ST_GAME_BANKED {
     hide_sprite(CURSOR);
@@ -134,62 +235,64 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
     uint8_t valid=st_map_is_reachable(g,selected),scale=local_scale(g);
     int16_t x,y;
     hide_sprite(CURSOR);
-    fill_bkg_rect(0u,14u,20u,4u,0u);
-    gotoxy(0u,14u);
+    fill_bkg_rect(0u,FOOTER_ROW,20u,2u,0u);
+    gotoxy(0u,FOOTER_ROW);
     if(valid){
         const STSystem *dest=&g->galaxy.systems[selected];
-        printf("%s",st_system_names[selected]);
-        if(track_valid(g,selected))printf(" QUEST");
+        printf("%s%s",track_valid(g,selected)?"*":"",st_system_names[selected]);
         x=local_x(home,dest,scale);y=local_y(home,dest,scale);
         if(x>=4 && x<WIDTH-4 && y>=4 && y<HEIGHT-4)
             move_sprite(CURSOR,(uint8_t)(CHART_X+x+4),(uint8_t)(CHART_Y+y+12));
-        gotoxy(0u,15u);
+        gotoxy(11u,FOOTER_ROW);
         if(st_is_wormhole_route(&g->galaxy,g->current,selected))
-            printf("Wormhole: %u cr",(unsigned)(25u*st_game_fuel_cost(g)));
+            printf("WH %ucr",(unsigned)(25u*st_game_fuel_cost(g)));
         else{
             uint8_t cost=st_travel_distance(home,dest);
-            printf("Fuel:%u Left:%u",(unsigned)cost,(unsigned)(g->fuel-cost));
+            printf("%upc %uL",(unsigned)cost,(unsigned)(g->fuel-cost));
         }
-        gotoxy(0u,16u);printf("A WARP  B: MAP");
+        gotoxy(0u,17u);printf("A WARP B MAP UDNEXT");
     }else{
         printf("NO ROUTES IN RANGE");
-        gotoxy(0u,16u);printf("B: MAP");
+        gotoxy(0u,17u);printf("B: MAP");
     }
-    gotoxy(0u,17u);printf("U/D NEXT ST: MAP");
-    st_ui_color_row(14u,valid?ST_UI_HEADING:ST_UI_INFO);
+    st_ui_color_row(FOOTER_ROW,valid?ST_UI_HEADING:ST_UI_INFO);
+    st_ui_color_row(17u,ST_UI_INFO);
 }
 void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GAME_BANKED {
     const STSystem *home=&g->galaxy.systems[g->current];
     Point points[ST_SYSTEMS],arrow[31];
+    Label labels[LABEL_MAX];
     Strip strip;
     uint8_t bits[ST_MAP_REACHABLE_BYTES],ring[43];
     uint8_t quests[ST_MAP_QUEST_MAX],known=st_map_quest_targets(g,quests),q;
-    uint8_t scale=local_scale(g),i,n=0u,arrows=0u,row,dy,rx;
+    uint8_t scale=local_scale(g),i,n=0u,arrows=0u,row,dy,rx,label_count;
     uint8_t radius=g->fuel>20u?40u:(uint8_t)(scale*g->fuel);
     if(radius>42u)radius=42u;
     st_ui_colors_begin(1u);
     set_bkg_palette(0u,1u,text_ink);
     set_bkg_palette(6u,1u,plot_ink);
     fill_bkg_rect(0u,0u,20u,2u,0u);
-    gotoxy(0u,0u);printf("LOCAL CHART");
-    gotoxy(14u,0u);printf("QUEST");
+    gotoxy(0u,0u);printf("NAV / LOCAL");
+    gotoxy(12u,0u);printf("%u/%upc",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
     gotoxy(0u,1u);
     if(track_valid(g,tracked)){
         const STSystem *goal=&g->galaxy.systems[tracked];
-        printf("Track: %s %upc",st_system_names[tracked],(unsigned)st_travel_distance(home,goal));
-        arrows=make_arrow(home,goal,arrow,scale);
-    }else printf("Fuel range: %u pc",(unsigned)g->fuel);
+        printf("Goal: %s",st_system_names[tracked]);
+        gotoxy(14u,1u);printf("%u pc",(unsigned)st_travel_distance(home,goal));
+        arrows=make_arrow(home,goal,arrow,scale,radius);
+    }else printf("Gold: quest goal");
     st_ui_color_row(0u,ST_UI_HEADING);
-    fill_bkg_rect_attributes(14u,0u,6u,1u,6u);
+    fill_bkg_rect_attributes(12u,0u,8u,1u,ST_UI_INFO);
     VBK_REG=VBK_TILES;
-    st_ui_color_row(1u,ST_UI_INFO);
+    st_ui_color_row(1u,ST_UI_CAUTION);
     st_map_reachable_set(g,bits);
     for(i=0u;i<ST_SYSTEMS;i++){
         const STSystem *w=&g->galaxy.systems[i];
         int16_t x=local_x(home,w,scale),y=local_y(home,w,scale);
         if(x<0 || x>=WIDTH || y<0 || y>=HEIGHT)continue;
         points[n].x=(uint8_t)x;points[n].y=(uint8_t)y;
-        points[n].kind=i==g->current?2u:((bits[i>>3]&(1u<<(i&7u)))?2u:1u);
+        points[n].world=i;
+        points[n].kind=i==g->current?(2u|POINT_HOME):((bits[i>>3]&(1u<<(i&7u)))?2u:1u);
         for(q=0u;q<known;q++)if(quests[q]==i){
             points[n].kind|=POINT_QUEST;
             if(i==tracked)points[n].kind|=POINT_TRACKED;
@@ -197,6 +300,7 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
         }
         ++n;
     }
+    label_count=make_labels(points,n,arrow,arrows,labels);
     rx=radius;
     for(dy=0u;dy<=radius;dy++){
         while(rx && square[rx]+square[dy]>square[radius])--rx;
@@ -204,10 +308,20 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     }
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(BLANK_TILE,1u,blank_tile);
+    set_bkg_data(RAIL_TILE,1u,rail_tile);
+    VBK_REG=VBK_TILES;
+    fill_bkg_rect(0u,2u,1u,ROWS,RAIL_TILE);
+    fill_bkg_rect(19u,2u,1u,ROWS,RAIL_TILE);
+    fill_bkg_rect_attributes(0u,2u,1u,ROWS,0x0eu);
+    fill_bkg_rect_attributes(19u,2u,1u,ROWS,0x2eu);
     VBK_REG=VBK_TILES;
     for(row=0u;row<ROWS;row++){
         uint8_t y;
         memset(&strip,0,sizeof(strip));
+        if(!row || row==ROWS-1u)for(i=0u;i<COLS;i++){
+            strip.pixels[((uint16_t)i<<4u)+(row?14u:0u)]=255u;
+            strip.used[i]=1u;
+        }
         if(radius)for(y=row*8u;y<row*8u+8u;y++){
             dy=(uint8_t)(y>=CY?y-CY:CY-y);
             if(dy<=radius){
@@ -247,6 +361,7 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
                 }
             }
         }
+        for(i=0u;i<label_count;i++)draw_label(&strip,row,&labels[i]);
         publish_strip(&strip,row);
     }
     VBK_REG=VBK_TILES;
