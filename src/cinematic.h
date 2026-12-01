@@ -18,7 +18,7 @@ void st_battle_effects(uint8_t frame,uint8_t action,uint8_t flags,uint8_t reduce
 
 void st_cinematic_clear(void) __banked;
 void st_cinematic_title(void) __banked;
-void st_cinematic_arrival(uint8_t world, uint8_t player_ship) __banked;
+void st_cinematic_arrival(const STGame *g) __banked;
 /* wreck: 0 live, 1 settled wreck, 2 newly revealed wreck burst. */
 void st_cinematic_contact(const STGame *g,uint8_t action,uint8_t wreck) __banked;
 void st_cinematic_round(uint8_t action) __banked;

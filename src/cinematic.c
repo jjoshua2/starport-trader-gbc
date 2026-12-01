@@ -62,11 +62,6 @@ static const palette_color_t mural_palettes[6][4] = {
     {SPACE, RGB(7,10,18), RGB(13,16,24), RGB(25,23,19)},
     {SPACE, RGB(6,9,18), RGB(11,18,24), RGB(28,22,13)},
 };
-static const palette_color_t arrival_palettes[3][4] = {
-    {SPACE, RGB(4,12,16), RGB(5,21,23), RGB(17,30,27)},
-    {SPACE, RGB(15,8,12), RGB(23,13,15), RGB(31,24,16)},
-    {SPACE, RGB(10,8,19), RGB(16,14,26), RGB(25,21,31)},
-};
 
 static void paint_mural(uint8_t rows, const uint8_t *tiles, const uint8_t *attrs,
                         const uint8_t *patterns, uint8_t tile_count) {
@@ -170,16 +165,13 @@ void st_cinematic_title(void) __banked {
     SHOW_SPRITES;
 }
 
-void st_cinematic_arrival(uint8_t world, uint8_t player_ship) __banked {
+void st_cinematic_arrival(const STGame *g) __banked {
+    const STWorldMarket *market=&g->galaxy.systems[g->current].market;
+    uint8_t player_ship=g->ship_type;
     frame = 0;
     scene = CINE_ARRIVAL;
-    if(world&3u){
-        st_draw_arrival_vista((uint8_t)((world&3u)-1u));
-        mural_rows=14u;
-    }else{
-        paint_mural(14, arrival_tiles, arrival_attrs, arrival_patterns, sizeof(arrival_patterns) / 16u);
-        set_bkg_palette(3, 1, arrival_palettes[world % 3u]);
-    }
+    st_draw_arrival_vista(market->tech,market->politics);
+    mural_rows=14u;
     prepare_objects();
     st_upload_ship_sprite(player_ship, PLAYER_TILES, PAL_PLAYER);
     ship_tiles(FIRST_SHIP, PLAYER_TILES, PAL_PLAYER, 0);

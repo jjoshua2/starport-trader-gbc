@@ -58,6 +58,16 @@ def check_event_art(emulator):
     return pixels.tobytes()
 
 
+# These are actual different disclosed scenes, not just recolored repeats.
+DISTINCT_SCENES = {
+    "AMBASSADOR JAREK", "JONATHAN WILD", "MORGAN'S REACTOR",
+    "GEMULON RESCUED", "SPACE MONSTER", "DRAGONFLY SIGHTING",
+    "SCARAB DESTROYED", "DANGEROUS EXPERIMENT", "MERCHANT PRINCE",
+    "SEALED CARGO", "ALIEN INVASION",
+}
+observed_scenes = {}
+
+
 def open_event(emulator, title):
     press(emulator, "select")
     # Measure full dialogue tilemap publication, not the first drawn
@@ -80,8 +90,49 @@ def open_event(emulator, title):
     assert title in screen_lines(emulator), screen_lines(emulator)
     assert screen_lines(emulator)[6]==title,screen_lines(emulator)
     check_event_art(emulator)
-    if title in ("JONATHAN WILD","MORGAN'S REACTOR","DANGEROUS EXPERIMENT","SPACE MONSTER","MOON FOR SALE","MERCHANT PRINCE"):
+    if title in DISTINCT_SCENES:
+        # Compare actual displayed tile patterns, independent of palette and
+        # tile numbering. A recolored copy alone must not pass this check.
+        cells=bytes(v for y in range(2,6)
+                    for v in emulator.memory[0,0x9800+32*y+1:0x9800+32*y+19])
+        # GBDK background writes follow LCDC.4; sprite memory's unsigned
+        # base is not necessarily the background tile data address.
+        def pattern(tile):
+            if emulator.memory[0xff40]&0x10:
+                addr=0x8000+16*tile
+            else:
+                addr=0x9000+16*(tile if tile<128 else tile-256)
+            return bytes(emulator.memory[1,addr:addr+16])
+        shape=b"".join(pattern(v) for v in cells)
+        assert len(set(shape[i:i+16] for i in range(0,len(shape),16)))>=12
+        # The invasion offer and successful warning intentionally share
+        # the same quest illustration; the other categories differ.
+        invasion_titles={"GEMULON RESCUED","ALIEN INVASION"}
+        for name, prior in observed_scenes.items():
+            same_scene=name==title or {name,title}==invasion_titles
+            assert (shape==prior)==same_scene,(title,name,"incorrect scene geometry")
+        observed_scenes[title]=shape
+    if title in DISTINCT_SCENES or title=="MOON FOR SALE":
         emulator.screen.image.save(Path("build/smoke")/("event-"+title.lower().replace(" ","-").replace("'","")+".png"))
+
+
+def check_additional_event_art(build_rom,planner):
+    from emulator_interrupted_save import cartridge
+    with TemporaryDirectory(prefix="starport-additional-event-art-") as temp:
+        for fixture_name,title,detail in (
+            ("sealed-cargo","SEALED CARGO","Contents unknown."),
+            ("invasion-offer","ALIEN INVASION","Deadline: 6 warps"),
+        ):
+            p=boot(fixture(build_rom,planner,temp,fixture_name))
+            try:
+                press(p,"a",settle=1200)
+                before=cartridge(p)
+                open_event(p,title)
+                assert detail in screen_lines(p),screen_lines(p)
+                press(p,"b")
+                assert cartridge(p)==before,"Browsing an illustrated offer changed SRAM"
+            finally:
+                p.stop(save=False)
 
 
 def check_passenger_and_invasion(build_rom, planner, out):
@@ -681,6 +732,9 @@ def main(build_rom, planner):
     check_boss_quests(build_rom, planner, out)
     check_port_alerts(build_rom, planner)
     check_quest_pagination(build_rom, planner, out)
+    check_additional_event_art(build_rom,planner)
+    assert DISTINCT_SCENES==observed_scenes.keys(),observed_scenes.keys()
+    print("PASS: eleven event states, ten distinct native quest illustrations and existing 12-frame dialogue gate")
     print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")
 
 
