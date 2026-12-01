@@ -111,84 +111,9 @@ static void color_tech_layer(const STGame *g,uint8_t *chart,const uint8_t *bits)
  * The established combat snapshot uses the same bounded-copy pattern.
  * All callers are foreground code with IRQs enabled and bank 1 mapped. */
 #ifndef ST_MAP_CACHE_REFERENCE
-static void map_cache_chunk(uint8_t *live,uint8_t *spare,uint16_t count,
-                            uint16_t restore) __sdcccall(0) __naked {
-    __asm
-        ldhl sp,#2
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
-        push de
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
-        ld b,(hl)
-        inc hl
-        inc hl
-        ld a,(hl)
-        pop hl
-        di
-        or a
-        jr nz,005$
-        ld a,h
-        cp #0xd0
-        jr nc,003$
-        ld a,#3
-        ld (0xff70),a
-001$:
-        ld a,(hl+)
-        ld (de),a
-        inc de
-        dec b
-        jr nz,001$
-        jr 009$
-003$:
-        ld a,(hl+)
-        ld c,a
-        ld a,#3
-        ld (0xff70),a
-        ld a,c
-        ld (de),a
-        inc de
-        ld a,#1
-        ld (0xff70),a
-        dec b
-        jr nz,003$
-        jr 009$
-005$:
-        ld a,h
-        cp #0xd0
-        jr nc,007$
-        ld a,#3
-        ld (0xff70),a
-006$:
-        ld a,(de)
-        inc de
-        ld (hl+),a
-        dec b
-        jr nz,006$
-        jr 009$
-007$:
-        ld a,#3
-        ld (0xff70),a
-        ld a,(de)
-        inc de
-        ld c,a
-        ld a,#1
-        ld (0xff70),a
-        ld a,c
-        ld (hl+),a
-        dec b
-        jr nz,007$
-009$:
-        ld a,#1
-        ld (0xff70),a
-        ei
-        ret
-    __endasm;
-}
+#define ST_WRAM_COPY_BANK 3
+#define ST_WRAM_COPY_CHUNK map_cache_chunk
+#include "wram_copy.h"
 static void map_cache_copy(uint8_t *live,uint16_t offset,uint16_t size,uint8_t restore){
     while(size){
         uint16_t count=size>128u?128u:size,addr=(uint16_t)live;

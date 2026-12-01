@@ -7,10 +7,10 @@ on:
         type: boolean
         default: false
   pull_request:
-    paths: ['src/galaxy_render.c', 'scripts/emulator_map_cache.py', '.github/workflows/map-cache.yml']
+    paths: ['src/galaxy_render.c', 'src/wram_copy.h', 'scripts/emulator_map_cache.py', '.github/workflows/map-cache.yml']
   push:
     branches: [main]
-    paths: ['src/galaxy_render.c', 'scripts/emulator_map_cache.py', '.github/workflows/map-cache.yml']
+    paths: ['src/galaxy_render.c', 'src/wram_copy.h', 'scripts/emulator_map_cache.py', '.github/workflows/map-cache.yml']
 permissions:
   contents: read
 concurrency:

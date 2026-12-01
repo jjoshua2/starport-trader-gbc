@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['tests/memory_probe*.c', 'scripts/emulator_memory_probe.py', '.github/workflows/memory-probe.yml']
+    paths: ['tests/memory_probe*.c', 'src/wram_copy.h', 'scripts/emulator_memory_probe.py', '.github/workflows/memory-probe.yml']
   pull_request:
-    paths: ['tests/memory_probe*.c', 'scripts/emulator_memory_probe.py', '.github/workflows/memory-probe.yml']
+    paths: ['tests/memory_probe*.c', 'src/wram_copy.h', 'scripts/emulator_memory_probe.py', '.github/workflows/memory-probe.yml']
 permissions:
   contents: read
 jobs:
