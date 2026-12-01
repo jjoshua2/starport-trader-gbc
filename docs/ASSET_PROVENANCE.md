@@ -19,6 +19,7 @@
 | Larger asymmetric battle ships and revealed impact cues | scripts/generate_battle_tiles.mjs, src/battle_tiles.h, src/cinematic.c, src/encounter_ui.c (original catalog-derived and special silhouettes) |
 | Academy lesson emblems, practice illustrations and native interface panels | src/flight_help.c, src/flight_practice.c (inline editable original 2bpp art) |
 | Career ending vignettes | scripts/generate_ending_tiles.mjs, src/ending_tiles.h, src/ending_art.c |
+| Original illustrated bank vault hall and integrated account-panel rails | scripts/generate_bank_hall_tiles.mjs, src/bank_hall_tiles.h, src/finance_art.c (no external artwork) |
 | Market icons, star chart, UI tiles/gauges and palette roles | src/trade_render.c, src/galaxy_render.c, src/ui_colors.c, src/service_ui.c and related screen C files |
 | Personnel portraits and skill meters | scripts/generate_personnel_tiles.mjs, src/personnel_tiles.h, src/personnel_art.c and src/mercenary_ui.c (original portrait silhouettes and fixed cosmetic inks; no original Palm art) |
 | Square/wave-channel title/menu cues and dock/encounter themes | src/audio.c (original note periods, frame durations, synthesis data) |

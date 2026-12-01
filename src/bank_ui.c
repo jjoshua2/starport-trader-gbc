@@ -20,6 +20,7 @@ static void amount(uint32_t value){
     while(i)putchar(digits[--i]);
 }
 void st_finance_begin(void) __banked;
+void st_finance_hall(void) __banked;
 
 static void balances(const STGame *g){
     gotoxy(0,4);printf("ACCOUNT BALANCE");
@@ -55,31 +56,37 @@ uint8_t st_bank_edit_commit(STGame *g,const STBankAmount *edit) ST_GAME_BANKED {
     uint32_t changed=edit->repay?st_game_repay(g,edit->amount):st_game_borrow(g,edit->amount);
     return changed?(edit->repay?2u:1u):0u;
 }
+/* The main bank is an illustrated location, not a second menu step.
+ * Only the existing amount/coverage pages retain their dense layout. */
+static void hall_color(uint8_t row,uint8_t role){
+    fill_bkg_rect_attributes(1u,row,18u,1u,role);
+    VBK_REG=VBK_TILES;
+}
 void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
-    st_finance_begin();
-    gotoxy(0,3);printf("GALACTIC BANK");
-    balances(g);
-    if(g->debt){
-        gotoxy(0,7);printf(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?"BUY/WARP BLOCKED":"Buy/warp max: 100k");
-        st_ui_color_row(7u,g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?ST_UI_DANGER:ST_UI_INFO);
-    }
-    gotoxy(0,8);printf("Loan available:");
-    gotoxy(0,9);amount(st_game_available_loan(g));
-    gotoxy(0,10);printf("UP: LOAN DN: REPAY");
-    gotoxy(0,11);printf("Debt: 10%% / warp");
-    gotoxy(0,12);
+    st_finance_hall();
+    gotoxy(1u,8u);printf("Credits: ");amount(g->credits);
+    gotoxy(1u,9u);printf("Debt: ");amount(g->debt);
+    gotoxy(1u,10u);printf("Loan: ");amount(st_game_available_loan(g));
+    gotoxy(1u,11u);printf("Debt: 10%% / warp");
+    gotoxy(1u,12u);
+    if(g->debt)printf(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?"BUY/WARP BLOCKED":"Buy/warp max: 100k");
+    else printf("No debt");
+    gotoxy(1u,13u);printf("UP:LOAN DN:REPAY");
+    gotoxy(1u,14u);printf("A:+500 SEL:-500");
+    gotoxy(1u,15u);printf("RIGHT: COVERAGE");
+    gotoxy(1u,16u);printf("B:BACK START:SAVE");
+    gotoxy(1u,17u);
     if(feedback==1u)printf("Loan received");
     if(feedback==2u)printf("Debt repaid");
     if(feedback==3u)printf("NO FUNDS / LIMIT");
-    gotoxy(0,13);printf("RIGHT: COVERAGE");
-    gotoxy(0,14);printf("A: BORROW 500");
-    gotoxy(0,15);printf("SELECT: PAY 500");
-    gotoxy(0,16);printf("B: BACK");
-    gotoxy(0,17);printf("START: SAVE");
-    st_ui_color_row(9u,ST_UI_INFO);
-    st_ui_color_row(10u,ST_UI_HEADING);
-    st_ui_color_row(13u,ST_UI_HEADING);
-    if(feedback)st_ui_color_row(12u,feedback==3u?ST_UI_DANGER:ST_UI_GOOD);
+    hall_color(8u,ST_UI_INFO);
+    hall_color(9u,g->debt>=ST_BANK_DEBT_WARNING?ST_UI_DANGER:g->debt?ST_UI_CAUTION:ST_UI_GOOD);
+    hall_color(10u,ST_UI_INFO);
+    hall_color(12u,g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?ST_UI_DANGER:ST_UI_INFO);
+    hall_color(13u,ST_UI_HEADING);
+    hall_color(15u,ST_UI_HEADING);
+    hall_color(16u,ST_UI_INFO);
+    if(feedback)hall_color(17u,feedback==3u?ST_UI_DANGER:ST_UI_GOOD);
 }
 void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKED {
     st_finance_begin();
