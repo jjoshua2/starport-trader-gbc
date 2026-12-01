@@ -10,6 +10,7 @@
 #include "experiment.h"
 #include "event_art.h"
 #include "ui_colors.h"
+#include "map_projection.h"
 
 /* Tribble counts and rewards are bounded by ST_TRIBBLE_MAX (100000).
  * Avoid repeated 32-bit division/modulo on the LR35902. Each decimal
@@ -169,20 +170,34 @@ static uint8_t quest_line(uint8_t *entry,uint8_t page,const char *label){
     if(y)line(y,label);
     return y;
 }
-/* Direct geometric range only, not a hop count or a fuel guarantee.
- * Place in the existing detail row; never reveal an unnamed destination. */
+/* Keep the geometric distance and separate the route-selection cue.
+ * '*' means the normal Navigator can select that known destination
+ * using current fuel or a directed wormhole. It does not promise cash,
+ * debt clearance, safe passage, a jump count or a hidden shortcut.
+ * Leave the first 13 detail cells (cargo/berth/deadline) untouched. */
 static void quest_distance(const STGame *g,uint8_t y,uint8_t world){
+    uint8_t route,here;
     if(!y || world>=ST_SYSTEMS)return;
+    here=(uint8_t)(g->current==world);
+    route=here?0u:st_map_is_reachable(g,world);
+    VBK_REG=VBK_TILES;
+    if(route)set_bkg_tile_xy(13u,y+1u,(uint8_t)('*'-' '));
     gotoxy(14u,y+1u);
-    if(g->current==world)printf("HERE");
+    if(here)printf("HERE");
     else printf("%u pc",(unsigned)st_travel_distance(&g->galaxy.systems[g->current],&g->galaxy.systems[world]));
+    fill_bkg_rect_attributes(13u,y+1u,7u,1u,(here || route)?ST_UI_GOOD:ST_UI_INFO);
+    VBK_REG=VBK_TILES;
 }
 static void quest_destination(const STGame *g,uint8_t *entry,uint8_t page,const char *label,uint8_t world){
     quest_distance(g,quest_line(entry,page,label),world);
 }
+static const palette_color_t quest_ink[4]={
+    RGB(1,4,9),RGB(8,14,20),RGB(19,23,25),RGB(31,29,22)
+};
 uint8_t st_draw_campaign_log(const STGame *g,uint8_t page) ST_GAME_BANKED {
     uint8_t entry=0u,y,pages;
-    st_ui_colors_begin(0u);
+    set_bkg_palette(0u,1u,quest_ink);
+    st_ui_colors_begin(1u);
     line(3,"QUEST LOG");st_ui_color_row(3u,ST_UI_HEADING);
     if(g->campaign.moon_bought)quest_destination(g,&entry,page,"Claim moon at Utopia",ST_EVENT_UTOPIA);
     if(g->campaign.medicine==1u){
@@ -240,6 +255,7 @@ uint8_t st_draw_campaign_log(const STGame *g,uint8_t page) ST_GAME_BANKED {
     else if(g->rip_probability)quest_line(&entry,page,"Space-time unstable");
     pages=entry?(uint8_t)((entry+ST_QUESTS_PER_PAGE-1u)/ST_QUESTS_PER_PAGE):1u;
     if(!entry)line(5,"No open quests");
+    else {line(2,"*: DIRECT MAP ROUTE");st_ui_color_row(2u,ST_UI_INFO);}
     gotoxy(0,4);printf("Page %u/%u",(unsigned)(page+1u),(unsigned)pages);
     st_ui_color_row(4u,ST_UI_INFO);
     line(17,pages>1u?"U/D: PAGE  B: BACK":"B: BACK");

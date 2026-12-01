@@ -30,8 +30,8 @@ static void amount(uint32_t value){
     uint8_t tiles[10],n=decimal_tiles(tiles,value),i;
     for(i=0u;i<n;i++)putchar(tiles[i]+' ');
 }
-void st_finance_begin(void) __banked;
-void st_finance_hall(void) __banked;
+void st_finance_begin(const char *world) __banked;
+void st_finance_hall(const char *world) __banked;
 
 static void balances(const STGame *g){
     gotoxy(0,4);printf("ACCOUNT BALANCE");
@@ -94,7 +94,7 @@ static void hall_amount(uint8_t row,const char *label,uint32_t value){
     set_bkg_tiles(1u,row,n,1u,tiles);
 }
 void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
-    st_finance_hall();
+    st_finance_hall(st_system_names[g->current]);
     hall_amount(8u,"Credits: ",g->credits);
     hall_amount(9u,"Debt: ",g->debt);
     hall_amount(10u,"Loan: ",st_game_available_loan(g));
@@ -117,7 +117,7 @@ void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     if(feedback)hall_color(17u,feedback==3u?ST_UI_DANGER:ST_UI_GOOD);
 }
 void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKED {
-    st_finance_begin();
+    st_finance_begin(st_system_names[g->current]);
     gotoxy(0,3);printf(edit->repay?"REPAY DEBT":"BORROW CREDITS");
     balances(g);
     gotoxy(0,8);printf("Maximum: ");amount(edit->limit);
@@ -136,7 +136,7 @@ void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKE
 
 /* Keep insurance display with the other infrequent bank screens. */
 void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
-    st_finance_begin();
+    st_finance_begin(st_system_names[g->current]);
     gotoxy(0,3);printf("SHIP COVERAGE");
     gotoxy(0,4);printf(g->services.escape_pod?"Pod saves captain":"No pod: death final");
     gotoxy(0,5);printf("Escape pod: %s",g->services.escape_pod ? "READY" : "NONE");

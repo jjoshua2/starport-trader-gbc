@@ -22,10 +22,21 @@ def expect_color(p,row,palette):
 def expect_hall_color(p,row,palette):
     assert attributes(p,row)==bytes([15])+bytes([palette])*18+bytes([47]),(row,palette,attributes(p,row))
 
-def check_hall(p):
+def check_bank_heading(p,world,detail=False):
+    # Compare actual font tiles, not a loose substring that could conceal
+    # a duplicate world label, clipped name, or overlap with the badge.
+    expected=bytes(ord(c)-32 for c in world+" Bank")
+    assert len(expected)<=17
+    tiles=bytes(p.memory[0,0x9800:0x9814])
+    assert tiles[:17]==expected.ljust(17,b"\0"),(world,screen_lines(p))
+    assert tiles[17:]==(bytes([0,1,2]) if detail else bytes(3))
+    assert attributes(p,0)==bytes([1])*17+bytes([14 if detail else 1])*3
+    assert screen_lines(p)[1]=="",screen_lines(p)
+
+def check_hall(p,world):
     p.tick(1,render=True)
     rows=screen_lines(p)
-    assert rows[0]=="GALACTIC BANK",rows
+    check_bank_heading(p,world)
     assert rows[10].startswith("Loan: ") and rows[11]=="Debt: 10% / warp"
     assert rows[13:17]==["UP:LOAN DN:REPAY","A:+500 SEL:-500","RIGHT: COVERAGE","B:BACK START:SAVE"],rows
     image=p.screen.image.convert("RGB")
@@ -74,6 +85,7 @@ def check(p):
         if "> BANK" in screen_lines(p):break
         press(p,"down")
     else:raise AssertionError("Bank missing from hub")
+    world=screen_lines(p)[1]
     hub_attrs=tuple(attributes(p,y) for y in range(18))
     p.button_press("a")
     for frames in range(1,13):
@@ -87,7 +99,7 @@ def check(p):
     print(f"Illustrated bank entry: {frames}f",flush=True)
     credits, debt = bank_rows(p)
     expect_hall_color(p,8,2);expect_hall_color(p,9,3)
-    hall=check_hall(p)
+    hall=check_hall(p,world)
     p.screen.image.save("build/smoke/bank-color.png")
     limit = int(screen_lines(p)[10].split(":")[1])
     assert limit >= 500 and not debt
@@ -95,6 +107,7 @@ def check(p):
     press(p, "up")
     rows = screen_lines(p)
     assert rows[3] == "BORROW CREDITS" and rows[8] == f"Maximum: {limit}", rows
+    check_bank_heading(p,world,True)
     expect_color(p,3,1);expect_color(p,10,2);expect_color(p,12,2)
     initial=tilemap(p)
     press(p, "select")
@@ -116,7 +129,7 @@ def check(p):
     print(f"Bank amount redraw: {max(max_frames,zero_frames)}f; step redraw: {step_frames}f",flush=True)
     press(p, "b")
     assert bank_rows(p) == (credits, debt) and snapshot(p) == before
-    assert check_hall(p)==hall
+    assert check_hall(p,world)==hall
     press(p, "up")
     press(p, "down")  # 400
     press(p, "left")  # step 10
@@ -152,12 +165,13 @@ def check(p):
     press(p, "select")
     assert bank_rows(p) == (credits, 0)
     expect_hall_color(p,9,3)
-    assert check_hall(p)==hall
+    assert check_hall(p,world)==hall
     press(p, "right")
     assert "SHIP COVERAGE" in screen_lines(p)
+    check_bank_heading(p,world,True)
     expect_color(p,3,1);expect_color(p,5,4);expect_color(p,6,4)
     p.screen.image.save("build/smoke/coverage-color.png")
-    press(p,"b");assert check_hall(p)==hall;press(p,"b")
+    press(p,"b");assert check_hall(p,world)==hall;press(p,"b")
     assert tuple(attributes(p,y) for y in range(18))==hub_attrs, "Bank attributes leaked into styled hub"
     print("PASS: direct market/map shortcuts, exact loans and repayment, max/zero, cancellation, legacy controls")
 
