@@ -39,7 +39,7 @@ $(ROM): src/arrival_vista.c src/arrival_vista.h src/arrival_vista_draw.h src/arr
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h src/docked_landscape.c src/docked_landscape.h src/docked_landscape_tiles.h src/hub_landscape.c src/hub_landscape.h src/hub_landscape_tiles.h
 $(ROM): src/ship_showcase.c src/ship_showcase.h src/showcase_art_0.c src/showcase_art_1.c src/showcase_tiles_0.h src/showcase_tiles_1.h src/showcase_unpack.h
 $(ROM): src/crew.c src/crew.h
-$(ROM): src/flight_help.c src/flight_practice.c src/flight_practice.h
+$(ROM): src/flight_help.c src/flight_practice.c src/flight_practice.h src/story_frame.c src/story_frame.h
 $(ROM): src/port_ui.c src/port_ui.h src/bank_ui.c src/bank_ui.h src/finance_art.c src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h src/service_tip_ui.c
 $(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h src/trade_dialog_ui.c src/trade_dialog_ui.h
 $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h

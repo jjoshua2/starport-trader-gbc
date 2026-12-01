@@ -23,6 +23,30 @@ def press(emulator, button, settle=240):
     emulator.tick(settle)
 
 
+# Match only the declared page-local art. Do not hide unexpected text,
+# half-drawn rows, incorrect bank attributes or a damaged frame.
+STORY_RAIL = bytes([244,242,242,243,242,242,242,242,242,243,243,242,242,242,242,242,243,242,242,244])
+STORY_RAIL_ATTR = bytes([8])*19+bytes([40])
+
+def story_frame_matches(p, first, last, rail):
+    for y in range(first,last+1):
+        offset=0x9800+32*y
+        tile=241 if y==first else 244 if y==last else 240
+        if (p.memory[0,offset],p.memory[0,offset+19])!=(tile,tile):
+            return False
+        if (p.memory[1,offset],p.memory[1,offset+19])!=(8,40):
+            return False
+    offset=0x9800+32*rail
+    return (bytes(p.memory[0,offset:offset+20])==STORY_RAIL and
+            bytes(p.memory[1,offset:offset+20])==STORY_RAIL_ATTR)
+
+def check_story_frame(p, first, last, rail):
+    assert story_frame_matches(p,first,last,rail), "Missing native story frame"
+    # Actual native pixels, rather than non-text tile IDs alone.
+    image=p.screen.image.convert("RGB")
+    assert len(image.crop((0,rail*8,160,(rail+1)*8)).getcolors())>=3
+    assert len(image.crop((0,first*8,8,(last+1)*8)).getcolors())>=3
+
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     rows = []
@@ -41,6 +65,13 @@ def screen_lines(emulator):
             attr=bytes(emulator.memory[1,offset:offset+w])
             if attr==bytes([15])*w and all(91<=v<=96 or 100<=v<=last for v in art):
                 rows[row]="".join(chr(v+0x20) for v in emulator.memory[0,offset-x:offset]).strip()
+    story=(4,15,16) if rows[0].startswith("FLIGHT ACADEMY ") else (2,5,14) if rows[0]=="SPECIAL EVENT" else None
+    if story and story_frame_matches(emulator,*story):
+        first,last,rail=story
+        for y in range(first,last+1):
+            offset=0x9800+32*y
+            rows[y]="".join(chr(v+0x20) for v in emulator.memory[0,offset+1:offset+19]).strip()
+        rows[rail]=""
     return rows
 
 

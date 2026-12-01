@@ -6,7 +6,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, check_story_frame
 from generate_encounter_tiles import SPECIALS
 
 
@@ -50,7 +50,8 @@ def event_attributes(emulator):
 
 def check_event_art(emulator):
     attrs=event_attributes(emulator)
-    assert all(attrs[y]==bytes([0])+bytes([14])*18+bytes([0]) for y in range(2,6)),attrs
+    assert all(attrs[y]==bytes([8])+bytes([14])*18+bytes([40]) for y in range(2,6)),attrs
+    check_story_frame(emulator,2,5,14)
     assert attrs[0]==bytes([1])*20
     pixels=emulator.screen.image.convert("RGB").crop((8,16,152,48))
     assert len(pixels.getcolors())==4

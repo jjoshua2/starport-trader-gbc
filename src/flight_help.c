@@ -12,6 +12,7 @@
 #include "encounter_ui.h"
 #include "flight_practice.h"
 #include "ui_colors.h"
+#include "story_frame.h"
 
 /* Read-only, replayable guide. Settings remain on page zero; lessons
  * never advance time, generate RNG or change a career. */
@@ -63,12 +64,13 @@ static void lesson_strip(uint8_t page){
 static const char *const guide_title[ST_GUIDE_LAST]={
     "1. FIRST VOYAGE","2. TRADE & EQUIP","3. COMBAT BASICS","4. AUTO COMBAT","5. SAVE & EXPLORE"
 };
+/* Twelve lines within the 18-cell narrative panel, same guide rules. */
 static const char *const guide_text[ST_GUIDE_LAST][12]={
-    {"Start at a port.","Use D-pad and A.","LEFT opens market.","RIGHT opens map.","SELECT: port report","Pick a nearby world","within fuel range.","A: inspect route","A again to warp.","Keep fuel and cash","for the next trip.",""},
-    {"Buy low, sell high.","L/R: buy or sell","A: choose quantity","SELECT: max or one","Check cash and bays.","Profit = sale - cost","Shipyard: fuel/gear.","Bank: buy escape pod","Debt costs interest.","Keep cash for fees.","Law seizes Blasters","and Alien Crystals."},
-    {"UP/DOWN pick action","A: confirm action","SELECT: attack","B: pass or flee","if offered.","Check hull and gear.","Dangerous choices","may ask to confirm.","A hit can destroy","a weak ship at once.","Retreat is not sure.",""},
-    {"At port: SELECT, UP","Auto combat option","A: toggle ON / OFF","SEL: safety options","Fast 0.25s/round","Medium 0.50s/round","Slow 0.75s/round","Hold RIGHT: Fast","Release: set speed","B / other key: stop","A: one round only","No undo after reveal"},
-    {"START saves now.","Arrival auto-saves.","Port trades save","after idle time.","Power off in flight","may lose progress.","Death is permanent","unless a pod saves.","Port report and news","Quest log / map Q","Aim to buy a moon","then reach Utopia."}
+    {"Start at a port.","Use D-pad and A.","LEFT opens market.","RIGHT opens map.","SEL: port report","Pick a near world","within fuel range.","A: inspect route","A again to warp.","Keep fuel and cash","for the next trip.",""},
+    {"Buy low; sell high","L/R: buy or sell","A: choose quantity","SELECT: max or one","Check cash & bays.","Profit=sale-cost","Shipyard fuel/gear","Bank: escape pod","Debt has interest.","Keep cash for fees","Law takes Blasters","and Alien Crystals"},
+    {"UP/DN: pick action","A: confirm action","SELECT: attack","B: pass or flee","if offered.","Check hull & gear.","Dangerous choices","may need confirm.","A hit can destroy","weak ships at once","Retreat can fail.",""},
+    {"Port: SELECT, UP","Auto combat option","A: toggle ON / OFF","SEL: safety opts","Fast 0.25s/round","Medium 0.50s/round","Slow 0.75s/round","Hold RIGHT: Fast","Release: set speed","B/other key: stop","A: one round only","No undo on reveal"},
+    {"START saves now.","Arrival auto-save","Port trades save","after idle time.","Power off in space","may lose progress.","Death is permanent","unless a pod saves","Port report & news","Quest log / map Q","Aim to buy a moon","then reach Utopia."}
 };
 void st_flight_help_begin(uint8_t combat) __banked {
     st_practice_end();
@@ -133,8 +135,9 @@ void st_draw_flight_help(const STGame *g) __banked {
         st_ui_color_row(2u,ST_UI_HEADING);
         gotoxy(0,3);printf("DOWN: PRACTICE");
         st_ui_color_row(3u,ST_UI_INFO);
+        st_story_frame(4u,15u,16u);
         for(i=0u;i<12u;i++){
-            gotoxy(0,4u+i);printf("%s",guide_text[help_page-1u][i]);
+            gotoxy(1u,4u+i);printf("%s",guide_text[help_page-1u][i]);
         }
         gotoxy(0,17);printf("%s",help_page==ST_GUIDE_LAST?"L PREV A DONE B:BK":"L PREV A NEXT B:BK");
         return;

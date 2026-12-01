@@ -5,6 +5,7 @@
 #include "campaign.h"
 #include "ui_colors.h"
 #include "event_art.h"
+#include "story_frame.h"
 #include "event_tiles.h"
 #define SPACE RGB(1,4,9)
 static const palette_color_t base[4]={SPACE,RGB(3,14,17),RGB(8,22,23),RGB(27,31,28)};
@@ -65,5 +66,6 @@ void st_draw_event_art(uint8_t event,uint8_t feedback) __banked{
     set_bkg_tiles(1u,2u,18u,4u,event_maps[kind]);
     fill_bkg_rect_attributes(1u,2u,18u,4u,14u);
     VBK_REG=VBK_TILES;
+    st_story_frame(2u,5u,14u);
     st_ui_color_row(6u,feedback==ST_TRADE_OK?ST_UI_GOOD:ST_UI_HEADING);
 }
