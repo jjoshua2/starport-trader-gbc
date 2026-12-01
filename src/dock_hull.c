@@ -1,6 +1,6 @@
 /* Larger owned-hull berth artwork. No runtime scaling or save state.
  * GPL-2.0-or-later. */
-#pragma bank 30
+#pragma bank 19
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include "ship_catalog.h"
@@ -12,7 +12,7 @@
 void st_upload_dock_hull(uint8_t ship_type,uint16_t hull,uint16_t maximum) __banked {
     uint8_t state;
     if(ship_type>=ST_BUYABLE_SHIPS)return;
-    state=hull>=maximum?0u:hull>maximum/2u?1u:2u;
+    state=hull>=maximum?0u:hull>maximum/2u?1u:hull>maximum/4u?2u:3u;
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(224u,ST_DOCK_HULL_COUNT,dock_hull_patterns[ship_type][state]);
     VBK_REG=VBK_TILES;

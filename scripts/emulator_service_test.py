@@ -69,12 +69,12 @@ def check_native_berth(p,ship_type,state=0):
     header=(Path(__file__).resolve().parents[1]/"src/dock_hull_tiles.h").read_text()
     data=bytes(int(v,16) for v in re.findall(r"0x([0-9a-f]{2})",header))
     stride=18*16
-    assert len(data)==10*3*stride
-    assert len({data[i:i+stride] for i in range(0,len(data),stride)})==30
+    assert len(data)==10*4*stride
+    assert len({data[i:i+stride] for i in range(0,len(data),stride)})==40
     assert [p.memory[0,0x9800+32*y+x] for y in range(12,15) for x in range(6,12)]==list(range(224,242))
     assert all(p.memory[1,0x9800+32*y+x]==15 for y in range(12,15) for x in range(6,12))
     start=0x8000+224*16
-    offset=(ship_type*3+state)*stride
+    offset=(ship_type*4+state)*stride
     assert bytes(p.memory[1,start:start+stride])==data[offset:offset+stride],"Wrong native owned hull/condition"
 def check_condition_gauge(p,x,row,role,fill):
     off=0x9800+32*row+x
@@ -407,7 +407,7 @@ def check_dock_damage(rom,planner):
     from emulator_interrupted_save import cartridge
     out=Path("build/smoke")
     with TemporaryDirectory(prefix="dock-damage-") as temp:
-        for hp,state in ((99,1),(51,1),(50,2),(1,2)):
+        for hp,state in ((99,1),(51,1),(50,2),(26,2),(25,3),(1,3)):
             local=Path(temp)/f"damage-{hp}.gbc"
             shutil.copyfile(rom,local)
             local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
@@ -433,7 +433,7 @@ def check_dock_damage(rom,planner):
                 p.tick(1,render=True)
                 p.screen.image.save(out/f"dock-repaired-{hp}.png")
             finally:p.stop(save=False)
-    print("PASS: native damage at 99/51/50/1, direct report return, actual service restores pristine art")
+    print("PASS: native damage at 99/51/50/26/25/1, direct report return, actual service restores pristine art")
 
 if __name__=="__main__":
     rom,planner=map(Path,sys.argv[1:3])

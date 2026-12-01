@@ -97,12 +97,15 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         st_game_mark_visited(&game,world);
         st_game_quotes(&game);
     } else if (!strcmp(type,"--dock-damage-99") || !strcmp(type,"--dock-damage-51") ||
-               !strcmp(type,"--dock-damage-50") || !strcmp(type,"--dock-damage-1")) {
+               !strcmp(type,"--dock-damage-50") || !strcmp(type,"--dock-damage-26") ||
+               !strcmp(type,"--dock-damage-25") || !strcmp(type,"--dock-damage-1")) {
         game.galaxy.systems[game.current].market.tech=7u;
         game.preferences &= (uint16_t)~ST_PREF_AUTO_REPAIR;
         game.hull=!strcmp(type,"--dock-damage-99")?99u:
                   !strcmp(type,"--dock-damage-51")?51u:
-                  !strcmp(type,"--dock-damage-50")?50u:1u;
+                  !strcmp(type,"--dock-damage-50")?50u:
+                  !strcmp(type,"--dock-damage-26")?26u:
+                  !strcmp(type,"--dock-damage-25")?25u:1u;
         st_game_quotes(&game);
     } else if (!strcmp(type, "--preview-charter")) {
         STHighScore result = { "COMMANDER", ST_SCORE_MOON, game.difficulty, 173u, 0 };
