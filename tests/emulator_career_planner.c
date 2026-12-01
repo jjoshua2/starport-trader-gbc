@@ -683,7 +683,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=20u;
         game.galaxy.systems[game.current].stock[ST_GOOD_FURS]=0u;
         game.galaxy.systems[game.current].stock[ST_GOOD_ORE]=5u;
-    } else if (!strcmp(type, "--quest-navigator") || !strcmp(type, "--local-trade-chart")) {
+    } else if (!strcmp(type, "--quest-navigator") || !strcmp(type, "--local-trade-chart") ||
+               !strcmp(type, "--local-low-fuel-quest")) {
         uint32_t seed;
         uint8_t home,found=0u;
         for(seed=1UL;seed<2000UL && !found;++seed){
@@ -702,9 +703,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         if(!found)return 1;
         /* Identical generated geometry for the normal-trading comparison,
          * but do not activate quests merely to draw the chart. */
-        if(!strcmp(type,"--quest-navigator")){
+        if(strcmp(type,"--local-trade-chart")){
             game.campaign.moon_bought=1u;game.campaign.medicine=1u;
             game.experiment_status=1u;game.experiment_offer=ST_EVENT_NO_LOCATION;
+            /* Retain the exact same generated galaxy and full tank
+             * capacity; only current fuel differs in this comparison. */
+            if(!strcmp(type,"--local-low-fuel-quest"))game.fuel=8u;
         }
         st_game_mark_visited(&game,game.current);st_game_quotes(&game);
     } else if (!strcmp(type, "--voyage-fee-preview") ||

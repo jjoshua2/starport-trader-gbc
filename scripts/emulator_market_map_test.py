@@ -909,6 +909,26 @@ def check_local_chart(build_rom,planner,directory):
         assert local_rows()[1]=="Tech 01234567 *Quest"
         verify_tech_key(True)
         p.screen.image.save("build/smoke/navigator-local-clear.png")
+        # A reachable quest is simultaneously gold and selected white.
+        # The background star is not replaced by the cursor sprite.
+        for _ in range(3):
+            press(p,"right")
+            selected=local_rows()[15].split()[0].lstrip("*")
+            if selected in ("Utopia","Japori"):break
+        else:raise AssertionError(("Quest shortcut did not select a nearby objective",local_rows()))
+        assert local_rows()[15].startswith("*"+selected)
+        x,y,reachable=points[selected]
+        assert reachable
+        verify_markers()
+        image=p.screen.image.convert("RGB")
+        assert image.getpixel((8+x-4,16+y-4))==(248,248,232),"White reticle corner missing"
+        assert image.getpixel((8+x+4,16+y))==(248,208,72),"Gold star tip hidden"
+        assert pixel_index(x+3,y+3)==3
+        p.screen.image.save("build/smoke/navigator-local-selected-quest.png")
+        press(p,"a")
+        assert "Target: "+selected==screen_lines(p)[3]
+        press(p,"b")
+        assert p.screen.image.convert("RGB").tobytes()==image.tobytes()
         press(p,"b");press(p,"b")
         assert banks()==initial,"Local chart or tracking wrote SRAM"
         print(f"LOCAL_CHART entry {frames}f; cursor {move}f; exact relative coordinates, tracking, confirmation, no SRAM writes",flush=True)
@@ -952,6 +972,51 @@ def check_local_chart(build_rom,planner,directory):
         press(p,"b");press(p,"b")
         assert not p.memory[0xff40]&2 and banks()==initial
         print(f"LOCAL_CHART ordinary trading entry {ordinaryframes}f, technology hues, one cursor, no quest art or SRAM writes",flush=True)
+    finally:p.stop(save=False)
+    # Same galaxy and tank, less remaining fuel: gold goals outside
+    # the ring stay visible. Neither U/D nor the quest shortcut may
+    # select an unaffordable-by-fuel normal hop. Wormholes retain their
+    # independent eligibility rule.
+    lowrom=directory/"local-low-fuel-quest.gbc"
+    shutil.copyfile(build_rom,lowrom)
+    lowrom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+        [planner.resolve(),"--local-low-fuel-quest"]))
+    p=boot(lowrom)
+    try:
+        press(p,"a",settle=1200)
+        initial=banks()
+        lowdata=subprocess.check_output([planner.resolve(),"--local-coordinates"],input=initial[0]).decode().splitlines()
+        _,lowhome,lhx,lhy,lfuel,ltank=lowdata[0].split()
+        assert (lowhome,int(lhx),int(lhy),int(lfuel),int(ltank))==(home,hx,hy,8,14)
+        lowpoints,lowmeta=decode_points(lowdata,hx,hy,3)
+        assert lowmeta==metadata and all(lowpoints[n][:2]==xy[:2] for n,xy in points.items())
+        points=lowpoints
+        out=[name for name in ("Utopia","Japori") if not points[name][2]]
+        assert out,"Expected an ordinary quest beyond the reduced fuel radius"
+        open_hub_option(p,"GALAXY MAP")
+        local_entry()
+        assert local_rows()[0].endswith("8/14pc")
+        assert local_rows()[1]=="Tech 01234567 *Quest"
+        verify_tech_key(True)
+        for name in out:
+            x,y,_=points[name]
+            assert 4<=x<140 and 4<=y<100
+            assert (x-72)**2+(y-52)**2>24**2
+            assert pixel_index(x,y)==1
+            assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-4,0),(4,0),(0,-4),(0,4)))
+        p.screen.image.save("build/smoke/navigator-local-out-of-range-quest.png")
+        # Walk a complete reachable-world cycle and exercise both
+        # quest shortcuts. No travel is committed.
+        for _ in range(sum(v[2] for v in points.values())+1):
+            selected=local_rows()[15].split()[0].lstrip("*")
+            assert selected not in out and points[selected][2],local_rows()
+            press(p,"down")
+        for key in ("left","right"):
+            press(p,key)
+            assert local_rows()[15].split()[0].lstrip("*") not in out
+        press(p,"b");press(p,"b")
+        assert banks()==initial
+        print("PASS: distant visible quests remain gold without becoming selectable warps",flush=True)
     finally:p.stop(save=False)
     # A real fitted compactor keeps the wider view.
     longrom=directory/"local-long-range.gbc"
