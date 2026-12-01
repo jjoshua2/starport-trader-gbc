@@ -234,16 +234,24 @@ def check_map(emulator, out, planner):
     emulator.screen.image.save(out / "navigator-route-instrument.png")
     press(emulator, "a")
     assert f"Fuel cost: {cost}" in screen_lines(emulator), "Navigator differs from warp fuel cost"
-    assert not any(any(row) for row in map_attributes(emulator)), "Map palette attributes leaked into warp confirmation"
+    warp_attrs=map_attributes(emulator)
+    assert warp_attrs[3]==bytes([1])*20 and warp_attrs[10]==warp_attrs[11]==bytes([2])*20
+    assert all(not any(warp_attrs[y]) for y in (2,5,6,7,9,12,14,15,16)),warp_attrs
+    assert all(212<=t<=216 for t in region(emulator,12,10,8,1)[0]),"Fuel gauge missing"
+    emulator.screen.image.save(out / "navigator-voyage-instrument.png")
     press(emulator, "select")
     rows = screen_lines(emulator)
     assert rows[2].startswith("AVG: ") and rows[3] == "Resources unknown" and rows[4] == "Average price (est.)", rows
     assert "Water" in rows[5] and "Robots" in rows[14], rows
+    average_attrs=map_attributes(emulator)
+    assert average_attrs[2]==bytes([1])*20 and average_attrs[4]==average_attrs[15]==bytes([2])*20
+    assert all(not any(average_attrs[y]) for y in range(5,15)),"Estimates must stay neutral"
     emulator.screen.image.save(out / "destination-average-prices.png")
     press(emulator, "a")
     assert "Vs local buy (est.)" in screen_lines(emulator)
     press(emulator, "b")
     assert f"Fuel cost: {cost}" in screen_lines(emulator)
+    assert map_attributes(emulator)==warp_attrs,"Average Prices leaked attributes into warp confirmation"
 
 
 def check_tech_view(rom,planner,directory):
@@ -366,6 +374,9 @@ def check_voyage_fees(build_rom,planner,directory):
         rows=screen_lines(emulator)
         assert rows[8]=="Cash charge: 56" and rows[11]=="Wormhole: 50 cr",rows
         assert rows[13]=="Interest: 10" and rows[17]=="Debt added: 4",rows
+        assert map_attributes(emulator)[13]==map_attributes(emulator)[17]==bytes([4])*20
+        assert region(emulator,12,10,8,1)==[[212]*8]
+        emulator.screen.image.save("build/smoke/navigator-wormhole-fees.png")
         press(emulator,"select")
         press(emulator,"b")
         assert screen_lines(emulator)==rows
@@ -376,6 +387,27 @@ def check_voyage_fees(build_rom,planner,directory):
     finally:
         emulator.stop(save=False)
     print("PASS: known wormhole fee, cash charge, interest, debt growth and read-only navigation")
+
+
+def check_blocked_voyage(build_rom,planner,directory,fixture,warning):
+    rom=directory/(fixture[2:]+".gbc")
+    shutil.copyfile(build_rom,rom)
+    rom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output([planner.resolve(),fixture]))
+    p=boot(rom)
+    try:
+        press(p,"a",settle=1200)
+        from emulator_interrupted_save import cartridge
+        before=cartridge(p)
+        open_hub_option(p,"GALAXY MAP")
+        press(p,"a")
+        rows=screen_lines(p)
+        assert rows[13]==warning,rows
+        assert map_attributes(p)[13]==bytes([5])*20
+        p.screen.image.save("build/smoke/"+fixture[2:]+".png")
+        press(p,"a",settle=1200)
+        assert screen_lines(p)==rows and cartridge(p)==before
+    finally:
+        p.stop(save=False)
 
 
 def check_known_resource(build_rom, planner, directory):
@@ -602,6 +634,8 @@ def main(build_rom, planner=None):
             check_tech_view(build_rom,planner,Path(temp))
             check_known_resource(build_rom, planner, Path(temp))
             check_voyage_fees(build_rom, planner, Path(temp))
+            check_blocked_voyage(build_rom,planner,Path(temp),"--voyage-fee-blocked","CANT PAY TRIP COSTS")
+            check_blocked_voyage(build_rom,planner,Path(temp),"--voyage-debt-blocked","DEBT LIMIT: NO WARP")
             check_quest_navigation(build_rom, planner, Path(temp))
             check_unquoted_sale(build_rom, planner, Path(temp))
             check_wreck_jettison(build_rom, planner, Path(temp))

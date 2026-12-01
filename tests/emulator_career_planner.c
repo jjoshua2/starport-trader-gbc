@@ -543,9 +543,11 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.campaign.moon_bought=1u;game.campaign.medicine=1u;
         game.experiment_status=1u;game.experiment_offer=ST_EVENT_NO_LOCATION;
         st_game_mark_visited(&game,game.current);st_game_quotes(&game);
-    } else if (!strcmp(type, "--voyage-fee-preview")) {
+    } else if (!strcmp(type, "--voyage-fee-preview") ||
+               !strcmp(type, "--voyage-fee-blocked") || !strcmp(type, "--voyage-debt-blocked")) {
         game.current=game.galaxy.wormholes[0];game.fuel=0u;
-        game.credits=56u;game.debt=100u;
+        game.credits=!strcmp(type,"--voyage-fee-blocked")?55u:56u;
+        game.debt=!strcmp(type,"--voyage-debt-blocked")?100001u:100u;
         st_game_mark_visited(&game,game.current);st_game_quotes(&game);
     } else if (!strcmp(type, "--average-resource")) {
         /* All target systems have already been visited in this UI fixture.
