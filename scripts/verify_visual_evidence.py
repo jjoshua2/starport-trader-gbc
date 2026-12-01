@@ -16,7 +16,8 @@ from report_rom_banks import bank_budget, BANK_SIZE
 REQUIRED = {
     "title and identity": ["01-title.png", "01b-commander-setup.png",
         "release-captain-picker.png", "release-custom-name.png",
-        "layout-four-full-slots.png", "career-dossier.png"],
+        "layout-four-full-slots.png", "career-dossier.png",
+        "commander-unspent-points.png"],
     "port and service": ["03-arrival.png", "05-hub.png", "port-report.png",
         "release-manual-service.png", "service-tip-fuel.png", "service-tip-repair.png"],
     "market": ["market-commodity-icons.png", "market-sell-color.png",

@@ -1,0 +1,99 @@
+/* Commander creation, original game skill allocation. GPL-2.0-or-later.
+ * Keep setup data/art in an independent switchable ROM bank; bank 9
+ * contains the dossier, rankings, equipment and career result screens. */
+#pragma bank 30
+#include <gb/gb.h>
+#include <gb/cgb.h>
+#include <gbdk/console.h>
+#include <stdio.h>
+#include "career_ui.h"
+#include "ui_colors.h"
+#define CAREER_PAPER RGB(31,30,25)
+static const char *const skill_names[5]={"PILOT","FIGHTER","TRADER","ENGINEER","LEVEL"};
+static const char *const level_names[5]={"BEGINNER","EASY","NORMAL","HARD","IMPOSSIBLE"};
+/* Actual original rule effects, not recommendations or promised odds. */
+static const char *const skill_help[5]={
+    "Dodge and escape","Laser hit chance","Better trade prices",
+    "Damage and repairs","Sets game challenge"
+};
+/* Native 8x8 instrument segments; tiles 236/237 are page-local, outside
+ * the console font (other pages, including news, reload their own art). */
+#define SKILL_SEGMENT_TILE 236u
+static const uint8_t skill_segments[32]={
+    0,0,0,0,0,0x7e,0,0x42,0,0x42,0,0x7e,0,0,0,0,
+    0,0,0,0,0x7e,0x7e,0x7e,0x42,0x42,0x7e,0x7e,0x7e,0,0,0,0
+};
+static const palette_color_t skill_ink[4]={
+    CAREER_PAPER,RGB(15,29,26),RGB(4,16,17),RGB(2,7,12)
+};
+static void skill_gauge(uint8_t row,uint8_t value){
+    if(value>10u)value=10u;
+    if(value)fill_bkg_rect(1u,row,value,1u,SKILL_SEGMENT_TILE+1u);
+    if(value<10u)fill_bkg_rect((uint8_t)(1u+value),row,(uint8_t)(10u-value),1u,SKILL_SEGMENT_TILE);
+    fill_bkg_rect_attributes(1u,row,10u,1u,6u);
+    VBK_REG=VBK_TILES;
+}
+
+/* Direct ASCII-to-tile rows preserve the full 20 columns without
+ * advancing the console cursor. printf on row 17 with a 20th character
+ * scrolls the text and native instrument tiles up by one row. */
+static void setup_text_row(uint8_t y,const char *s){
+    uint8_t tiles[20],i=0u;
+    while(i<20u && *s)tiles[i++]=(uint8_t)(*s++-' ');
+    while(i<20u)tiles[i++]=0u;
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(0u,y,20u,1u,tiles);
+}
+static void setup_summary(uint8_t remaining){
+    fill_bkg_rect(0u,3u,20u,2u,0u);
+    gotoxy(0u,3u);printf("Left: %u",(unsigned)remaining);
+    st_ui_color_row(3u,remaining?ST_UI_CAUTION:ST_UI_GOOD);
+    gotoxy(0u,4u);printf("%s",remaining?"Spend remaining pts":"All points assigned");
+    st_ui_color_row(4u,remaining?ST_UI_CAUTION:ST_UI_INFO);
+    setup_text_row(17u,remaining?"SPEND POINTS  B BACK":"A/START OK  B BACK");
+    st_ui_color_row(17u,remaining?ST_UI_CAUTION:ST_UI_INFO);
+}
+static void setup_help(uint8_t selected){
+    fill_bkg_rect(0u,14u,20u,1u,0u);
+    gotoxy(0u,14u);printf("%s",skill_help[selected]);
+    st_ui_color_row(14u,ST_UI_INFO);
+}
+static void setup_label(const uint8_t skills[4],uint8_t difficulty,uint8_t row,uint8_t selected){
+    uint8_t y=(uint8_t)(5u+row*2u);
+    fill_bkg_rect(0u,y,20u,1u,0u);
+    gotoxy(0u,y);printf("%c%s: ",row==selected?'>':' ',skill_names[row]);
+    if(row<4u)printf("%u",(unsigned)skills[row]);
+    else printf("%s",level_names[difficulty]);
+    fill_bkg_rect_attributes(0u,y,20u,1u,row==selected?ST_UI_HEADING:0u);
+    VBK_REG=VBK_TILES;
+}
+void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selected,uint8_t remaining,const char *name) __banked {
+    uint8_t i;
+    st_ui_colors_begin(0u);
+    set_bkg_palette(6u,1u,skill_ink);
+    set_bkg_data(SKILL_SEGMENT_TILE,2u,skill_segments);
+    gotoxy(0u,0u);printf("NEW COMMANDER");
+    st_ui_color_row(0u,ST_UI_HEADING);
+    setup_text_row(1u,name[0]?name:"AUTO NAME");
+    gotoxy(0u,2u);printf("Allocate 20 points");
+    for(i=0u;i<5u;i++){
+        setup_label(skills,difficulty,i,selected);
+        if(i<4u)skill_gauge(6u+i*2u,skills[i]);
+    }
+    setup_summary(remaining);
+    setup_help(selected);
+    gotoxy(0u,15u);printf("SELECT: PICK NAME");
+    setup_text_row(16u,"LR CHANGE  UD SELECT");
+}
+/* Only selection or allocation changes; no console reset, asset load,
+ * audio reset, extra persistent state or palette rewrite. */
+void st_update_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t previous,
+                     uint8_t selected,uint8_t remaining,uint8_t old_remaining) __banked {
+    if(previous!=selected){
+        setup_label(skills,difficulty,previous,selected);
+        setup_help(selected);
+    }
+    setup_label(skills,difficulty,selected,selected);
+    if(selected<4u && remaining!=old_remaining)skill_gauge(6u+selected*2u,skills[selected]);
+    if(remaining!=old_remaining)setup_summary(remaining);
+}

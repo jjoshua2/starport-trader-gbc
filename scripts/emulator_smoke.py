@@ -349,30 +349,33 @@ for _ in range(6):
     arrival=img(p,"10-post-warp-or-contact.png")
 assert p.memory[0xFF40] & 0x02, "No encounter after traveling seven reachable routes"
 
-# SELECT initiates a combat round even against a non-hostile trader/patrol.
-# This exercises real ROM-bank 2/3/4 calls rather than only the host tests.
-press(p,"select")
-# A banked console redraw can take more than four frames. Wait for the
-# confirmation menu, then acknowledge it. Observe each animation frame so
-# the eight-frame beam cannot be missed while the SRAM write settles.
+# SELECT may first request confirmation against a neutral contact.
+# Observe the actual projectile OAM slot, not an arbitrary colorful crop:
+# a different seed can put an ordinary enemy hull in that same crop.
+before_round=next(line for line in screen_lines(p) if line.startswith("Battle round: "))
+before_round=int(before_round.split()[-1])
+press(p,"select",settle=0)
 confirmed=False
+beam_seen=False
 for _ in range(1600):
     p.tick(1)
     rows=screen_lines(p)
     if not confirmed and "A ATTACK? B CANCEL" in rows:
         confirmed=True
-        p.tick(30)  # allow the remaining menu rows and input loop to finish
+        p.tick(30)
         press(p,"a",settle=0)
-    strike=p.screen.image.convert("RGB")
-    if len(set(strike.crop((112,45,128,53)).get_flattened_data()))>1:
-        strike.save(out/"11a-laser-strike.png")
+    shot=bytes(p.memory[0xfe00+28*4:0xfe00+29*4])
+    if 0<shot[0]<160 and 0<shot[1]<168 and shot[2] in (221,250,222,223):
+        img(p,"11a-laser-strike.png")
+        beam_seen=True
         break
-else:
-    raise AssertionError(f"The Game Boy did not render the combat beam: {screen_lines(p)}")
+assert beam_seen, f"The Game Boy did not publish a real combat projectile: {screen_lines(p)}"
 p.tick(520)
 combat=img(p,"11-first-combat-round.png")
+assert f"Battle round: {before_round+1}" in screen_lines(p),screen_lines(p)
+assert "A ATTACK? B CANCEL" not in screen_lines(p),screen_lines(p)
 assert changed(arrival,combat), "SELECT did not perform an encounter combat action"
-print("PASS: Game Boy input executes a live ship-combat round and shows its beam",flush=True)
+print("PASS: Game Boy input executes a committed live ship-combat round and shows its beam",flush=True)
 
 # START explicitly saves an encounter while it remains unresolved.
 press(p,"start",settle=SAVE_SETTLE)
