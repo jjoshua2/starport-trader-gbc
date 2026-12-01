@@ -35,6 +35,7 @@ ifneq (,$(findstring -DST_WIDE_DIRECT_DMA,$(GBC_CPPFLAGS)))
 $(ROM): src/battle_wide_data.c
 endif
 $(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c src/battle_style.c src/battle_wide.c src/wide_battle_tiles.h src/wide_mask_decode.h src/tile_codec.h
+$(ROM): src/arrival_vista.c src/arrival_vista.h src/arrival_vista_tiles.h
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h
 $(ROM): src/ship_showcase.c src/ship_showcase.h src/showcase_art_0.c src/showcase_art_1.c src/showcase_tiles_0.h src/showcase_tiles_1.h src/showcase_unpack.h
 $(ROM): src/crew.c src/crew.h

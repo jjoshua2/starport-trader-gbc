@@ -1,5 +1,5 @@
 /* Committed combat presentation; no private game reads. GPL-2.0-or-later. */
-#pragma bank 3
+#pragma bank 17
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include "cinematic.h"

@@ -112,7 +112,7 @@ def open_event(emulator, title):
             same_scene=name==title or {name,title}==invasion_titles
             assert (shape==prior)==same_scene,(title,name,"incorrect scene geometry")
         observed_scenes[title]=shape
-    if title in DISTINCT_SCENES or title=="MOON FOR SALE":
+    if title in DISTINCT_SCENES:
         emulator.screen.image.save(Path("build/smoke")/("event-"+title.lower().replace(" ","-").replace("'","")+".png"))
 
 
@@ -658,10 +658,7 @@ def main(build_rom, planner):
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
         assert "Credits: 600000" in screen_lines(emulator)
-        press(emulator, "select")
-        assert "A SPECIAL R QUESTS" in screen_lines(emulator)
-        press(emulator, "a")
-        assert "MOON FOR SALE" in screen_lines(emulator)
+        open_event(emulator, "MOON FOR SALE")
         assert "Price: 500000 cr" in screen_lines(emulator)
         emulator.screen.image.save(out / "campaign-moon-offer.png")
         press(emulator, "a", settle=1200)

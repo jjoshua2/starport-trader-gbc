@@ -7,6 +7,7 @@
 #include <gb/cgb.h>
 #include "cinematic.h"
 #include "cinematic_tiles.h"
+#include "arrival_vista.h"
 #include "battle_tiles.h"
 /* Same special-contact order as the editable encounter-art source. */
 enum { ART_MANTIS, ART_MONSTER, ART_DRAGONFLY, ART_SCARAB, ART_MARIE, ART_CAPTAIN, ART_BOTTLE };
@@ -181,8 +182,13 @@ void st_cinematic_title(void) __banked {
 void st_cinematic_arrival(uint8_t world, uint8_t player_ship) __banked {
     frame = 0;
     scene = CINE_ARRIVAL;
-    paint_mural(14, arrival_tiles, arrival_attrs, arrival_patterns, sizeof(arrival_patterns) / 16u);
-    set_bkg_palette(3, 1, arrival_palettes[world % 3u]);
+    if(world&3u){
+        st_draw_arrival_vista((uint8_t)((world&3u)-1u));
+        mural_rows=14u;
+    }else{
+        paint_mural(14, arrival_tiles, arrival_attrs, arrival_patterns, sizeof(arrival_patterns) / 16u);
+        set_bkg_palette(3, 1, arrival_palettes[world % 3u]);
+    }
     prepare_objects();
     st_upload_ship_sprite(player_ship, PLAYER_TILES, PAL_PLAYER);
     ship_tiles(FIRST_SHIP, PLAYER_TILES, PAL_PLAYER, 0);
