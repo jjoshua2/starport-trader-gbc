@@ -1,6 +1,6 @@
 /* Banked shared market/orbit quantity dialog. GPL-2.0-or-later. */
 #ifdef __SDCC
-#pragma bank 15
+#pragma bank 14
 #endif
 #include <gb/gb.h>
 #include <gbdk/console.h>

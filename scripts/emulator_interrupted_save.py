@@ -10,6 +10,7 @@ electrical power-failure tests or exhaustive instruction-level interruption.
 from binascii import crc_hqx
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
@@ -64,19 +65,21 @@ def select_bank(p, current, target):
     assert any(f"UP:SLOTS {target + 1}" in row for row in screen_lines(p)), screen_lines(p)
 
 
-def capture(p, action, size, label, manual_if_deferred=False, loading=False):
+def capture(p, action, size, label, manual_if_deferred=False, loading=False, career=0):
     """Observe every emulated frame of one transaction, including CRC publication.
 
     Some builds defer routine saves. If nothing commits after the action,
     explicitly use START. This checks atomicity, not autosave scheduling.
     """
     original = cartridge(p)
-    previous, seq = newest(original[:BANK], size)
+    start = career * BANK
+    initial = original[start:start + BANK]
+    previous, seq = newest(initial, size)
     target = 1 - previous
     begin = target * size
     end = begin + size
-    old_target = original[begin:end]
-    previous_bytes = original[previous * size:(previous + 1) * size]
+    old_target = initial[begin:end]
+    previous_bytes = initial[previous * size:(previous + 1) * size]
     cuts = {"before": original}
     changed_cuts = []
     first_cut = None
@@ -91,7 +94,7 @@ def capture(p, action, size, label, manual_if_deferred=False, loading=False):
             p.button_release("start" if manual else action)
         if not loading:
             assert not p.memory[0xFF4D] & 0x80, f"{label}: routine commit used turbo"
-        raw = bank(p)
+        raw = bank(p, career)
         assert raw[previous * size:(previous + 1) * size] == previous_bytes, (
             label, frame, "previous committed record changed during save"
         )
@@ -122,17 +125,18 @@ def capture(p, action, size, label, manual_if_deferred=False, loading=False):
     assert first_cut is not None, f"{label}: no observed interrupted frame"
     assert len(changed_cuts) >= 2, f"{label}: fewer than two distinct intermediate SRAM snapshots"
     cuts["first-invalid"] = first_cut[1]
-    cuts["middle-invalid"] = changed_cuts[len(changed_cuts) // 2][1]
+    if len(changed_cuts) >= 3:
+        cuts["middle-invalid"] = changed_cuts[len(changed_cuts) // 2][1]
     cuts["last-invalid"] = last_cut[1]
     assert cuts["first-invalid"] != cuts["last-invalid"], label
     for name, raw in cuts.items():
         assert len(raw) == BANKS * BANK, (label, name)
         # No foreign bank writes, including during the interrupted commit.
-        assert raw[BANK:] == original[BANK:], (label, name, "cross-bank write")
+        assert raw[:start] == original[:start] and raw[start + BANK:] == original[start + BANK:], (label, name, "cross-bank write")
         if name != "committed":
-            assert newest(raw[:BANK], size) == (previous, seq), (label, name)
+            assert newest(raw[start:start + BANK], size) == (previous, seq), (label, name)
         else:
-            assert newest(raw[:BANK], size) == (target, (seq + 1) % (1 << 32)), (label, name)
+            assert newest(raw[start:start + BANK], size) == (target, (seq + 1) % (1 << 32)), (label, name)
     p.tick(420, render=False)
     assert cartridge(p) == cuts["committed"], f"{label}: unexpected additional commit"
     assert not p.memory[0xFF4D] & 0x80, f"{label}: remained in turbo"
@@ -178,7 +182,101 @@ def cold_check(rom, cuts, label, old, new, size):
                 p.stop(save=False)
 
 
-def main(rom):
+def profile(planner, raw, career):
+    start = career * BANK
+    return subprocess.check_output([str(planner), "--profile-progress"],
+                                   input=raw[start:start + BANK]).decode().splitlines()
+
+
+def check_moon_cut(rom, planner):
+    """Put a production-codec pre-claim fixture in player 4, not player 1.
+
+    The final victory is performed by the real ROM; the initial funds and
+    destination are a deliberately prepared boundary fixture, not an
+    automated fresh-career win. Other three banks contain valid careers.
+    """
+    fixture = subprocess.check_output([str(planner), "--powercut-moon"])
+    ordinary = subprocess.check_output([str(planner), "--autosave-quiet-voyage"])
+    assert len(fixture) == len(ordinary) == BANKS * BANK
+    # All four populated banks are compared byte for byte during every cut.
+    initial = bytearray(ordinary[:BANK] * 3 + fixture[:BANK])
+    # Encode the same validated global selector the cartridge UI uses.
+    # The test also selects slot 4 by controller below, rather than relying
+    # on a fabricated selection write during a transaction.
+    initial[BANK - 1] = 0
+    with TemporaryDirectory(prefix="starport-moon-power-cut-") as temp:
+        local = Path(temp) / "moon-cut.gbc"
+        shutil.copyfile(rom, local)
+        Path(f"{local}.ram").write_bytes(initial)
+        p = boot(local)
+        try:
+            select_bank(p, 0, 3)
+            press(p, "a", settle=1200)
+            assert screen_lines(p)[1] == "Utopia", screen_lines(p)
+            # Establish both redundant records before the decisive commit.
+            press(p, "start", settle=1200)
+            size = stride(bank(p, 3))
+            press(p, "select")
+            press(p, "a")
+            assert "YOUR MOON" in screen_lines(p), screen_lines(p)
+            cuts, _, count = capture(p, "a", size, "player 4 moon victory", career=3)
+            ending = screen_lines(p)
+            assert "MOON CLAIMED" in ending, ending
+            score = next(row for row in ending if row.startswith("Score: "))
+        finally:
+            p.stop(save=False)
+    prior = profile(planner, cuts["before"], 3)
+    final = profile(planner, cuts["committed"], 3)
+    assert prior == ["0 0 0 0 0", "EMPTY"], prior
+    assert final[0] == "1 4 0 1 1", final
+    assert final[1].split()[:2] == ["2", "109"], final
+    assert final[2] == "COMMANDER", final
+    for name, raw in cuts.items():
+        expected = name == "committed"
+        assert profile(planner, raw, 3) == (final if expected else prior), (name, "mixed profile")
+        for n in range(3):
+            assert profile(planner, raw, n) == ["0 0 0 0 0", "EMPTY"], (name, n)
+        with TemporaryDirectory(prefix="starport-moon-cut-reboot-") as temp:
+            local = Path(temp) / "reboot.gbc"
+            shutil.copyfile(rom, local)
+            Path(f"{local}.ram").write_bytes(raw)
+            p = boot(local)
+            try:
+                rows = screen_lines(p)
+                assert "UP:SLOTS 4 R:HELP" in rows, rows
+                assert ("A: LAST RESULT" if expected else "A: CONTINUE") in rows, (name, rows)
+                press(p, "down", settle=1100)
+                rows = screen_lines(p)
+                assert ("1. MOON VICTORY" if expected else "1. EMPTY") in rows, (name, rows)
+                assert "2. EMPTY" in rows, (name, rows)
+                if expected:
+                    assert score in rows, (name, rows)
+                press(p, "b", settle=1100)
+                press(p, "a", settle=1200)
+                rows = screen_lines(p)
+                if expected:
+                    assert rows == ending, (name, rows)
+                else:
+                    assert rows[1] == "Utopia", (name, rows)
+                    press(p, "select")
+                    press(p, "a")
+                    assert "YOUR MOON" in screen_lines(p), (name, screen_lines(p))
+                assert cartridge(p) == raw, (name, "read-only resume changed save")
+                # For the last interrupted snapshot, complete the real
+                # action again and prove it is counted once, not twice.
+                if name == "last-invalid":
+                    press(p, "a", settle=1200)
+                    assert screen_lines(p) == ending, screen_lines(p)
+                    repaired = cartridge(p)
+                    assert profile(planner, repaired, 3) == final
+                    assert repaired[:3 * BANK] == raw[:3 * BANK]
+            finally:
+                p.stop(save=False)
+    print(f"PASS: player 4 moon victory: {len(cuts)} cold boots, {count} distinct interrupted snapshots, "
+          "exact result, ranking, victory counter and legacy; one legal retry; three populated foreign banks", flush=True)
+
+
+def main(rom, planner=None):
     rom = rom.resolve()
     scenarios = []
     with TemporaryDirectory(prefix="starport-rom-power-cut-") as temp:
@@ -229,5 +327,9 @@ def main(rom):
               "both redundant records, atomic ranking and replacement, foreign-bank isolation", flush=True)
 
 
+    if planner is not None:
+        check_moon_cut(rom, planner.resolve())
+
+
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]) if len(sys.argv) > 2 else None)
