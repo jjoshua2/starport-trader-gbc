@@ -58,6 +58,15 @@ def check_event_art(emulator):
     return pixels.tobytes()
 
 
+# These are actual different disclosed scenes, not just recolored repeats.
+DISTINCT_SCENES = {
+    "AMBASSADOR JAREK", "JONATHAN WILD", "MORGAN'S REACTOR",
+    "GEMULON RESCUED", "SPACE MONSTER", "DRAGONFLY SIGHTING",
+    "SCARAB DESTROYED", "DANGEROUS EXPERIMENT", "MERCHANT PRINCE",
+}
+observed_scenes = {}
+
+
 def open_event(emulator, title):
     press(emulator, "select")
     # Measure full dialogue tilemap publication, not the first drawn
@@ -79,8 +88,13 @@ def open_event(emulator, title):
     print(f"Complete event dialogue {title}: {frames} frames",flush=True)
     assert title in screen_lines(emulator), screen_lines(emulator)
     assert screen_lines(emulator)[6]==title,screen_lines(emulator)
-    check_event_art(emulator)
-    if title in ("JONATHAN WILD","MORGAN'S REACTOR","DANGEROUS EXPERIMENT","SPACE MONSTER","MOON FOR SALE","MERCHANT PRINCE"):
+    pixels=check_event_art(emulator)
+    if title in DISTINCT_SCENES:
+        for name, prior in observed_scenes.items():
+            if name!=title:
+                assert pixels!=prior, (title,name,"different events share an illustration")
+        observed_scenes[title]=pixels
+    if title in DISTINCT_SCENES or title=="MOON FOR SALE":
         emulator.screen.image.save(Path("build/smoke")/("event-"+title.lower().replace(" ","-").replace("'","")+".png"))
 
 
@@ -681,6 +695,8 @@ def main(build_rom, planner):
     check_boss_quests(build_rom, planner, out)
     check_port_alerts(build_rom, planner)
     check_quest_pagination(build_rom, planner, out)
+    assert DISTINCT_SCENES==observed_scenes.keys(),observed_scenes.keys()
+    print("PASS: nine distinct native quest illustrations and existing 12-frame dialogue gate")
     print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")
 
 
