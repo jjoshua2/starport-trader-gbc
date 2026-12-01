@@ -119,7 +119,7 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
     if(serviced)st_ui_color_row(15u,ST_UI_GOOD);
     st_ui_color_row(16u,q.fuel||q.hull?ST_UI_GOOD:ST_UI_CAUTION);
     dock_status(g,7u);
-    st_draw_dock_view(g->ship_type,5u);
+    st_draw_dock_view(g,5u);
     dock_focus(8u+choice,1u);
 }
 
@@ -141,7 +141,7 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANK
     st_ui_color_row(3u,ST_UI_INFO);
     st_ui_color_row(8u,ST_UI_INFO);
     dock_status(g,2u);
-    st_draw_dock_view(g->ship_type,9u);
+    st_draw_dock_view(g,9u);
     dock_focus(st_hub_rows[selected],1u);
 }
 
