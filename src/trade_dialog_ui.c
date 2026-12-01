@@ -1,6 +1,6 @@
 /* Banked shared market/orbit quantity dialog. GPL-2.0-or-later. */
 #ifdef __SDCC
-#pragma bank 15
+#pragma bank 14
 #endif
 #include <gb/gb.h>
 #include <gbdk/console.h>
@@ -43,6 +43,12 @@ void st_draw_trade_values(const STGame *g,uint8_t selected,uint8_t selling,uint8
 }
 void st_draw_trade_dialog(const STGame *g,uint8_t selected,uint8_t dumping,uint8_t tab_sell,uint8_t quantity,uint8_t maxq,uint16_t price) ST_GAME_BANKED {
         gotoxy(0,3);printf("%s: %s",dumping==1u?"Dump":dumping==2u?"Jettison":dumping==3u?"Take":dumping==4u?"Buy":dumping==5u?"Sell":tab_sell?"Sell":"Buy",dumping==2u && selected==ST_GOOD_CRYSTALS?"Crystals":st_goods[selected].name);
+        /* Legal local sale does not make controlled cargo safe in a patrol.
+         * State the existing rule before acquisition, never suggest a route. */
+        if((selected==ST_GOOD_BLASTERS || selected==ST_GOOD_CRYSTALS) &&
+           ((!dumping && !tab_sell) || dumping==3u || dumping==4u)){
+            gotoxy(0,4);printf("Patrol seizure risk");
+        }
         gotoxy(0,5);printf("Price: %u",(unsigned)price);
         st_draw_trade_icon(selected);
         st_trade_dialog_accent(dumping==1u || dumping==2u || dumping==3u?ST_TRADE_TONE_CAUTION:

@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from pyboy import PyBoy
 
 from emulator_defeat_test import screen_lines
+from emulator_ending_art_test import check_ending_art
 
 
 class Playthrough:
@@ -156,14 +157,14 @@ class Playthrough:
             lines = self.wait_until(
                 # Tile-map writes can straddle frame boundaries; wait for the
                 # destination header as well as the page's action controls.
-                lambda rows: rows[0] == "STARPORT TRADER" and rows[1] == world
-                and (self.is_hub(rows)
-                     or (rows[3] == "SPACE ENCOUNTER" and rows[17].startswith("A OK B ")))
+                lambda rows: rows[1] == world and (
+                    (rows[0] == "STARPORT TRADER" and self.is_hub(rows))
+                    or (rows[0] == "SPACE ENCOUNTER" and rows[17].startswith("A OK B ")))
             )
             assert lines[1] == world, lines
             if self.is_hub(lines):
                 return
-            hostile = lines[4] == "PIRATE SHIP" or any(
+            hostile = lines[3] == "PIRATE SHIP" or any(
                 line.startswith("> ATTACK") for line in lines[13:17]
             )
             self.press("b" if hostile else "a", settle=100)
@@ -260,6 +261,8 @@ class Playthrough:
                 ending = self.rows()
                 assert "MOON CLAIMED" in ending, ending
                 self.emulator.tick(1, render=True)
+                assert ending[11].startswith("Worth: ") and ending[14].startswith("Level: "),ending
+                check_ending_art(self.emulator,"moon")
                 self.emulator.screen.image.save(out / "career-full-moon-ending.png")
                 ranking = self.rankings()
                 assert "1. MOON VICTORY" in ranking and "2. EMPTY" in ranking, ranking
@@ -310,6 +313,8 @@ class Playthrough:
         ending = self.rows()
         assert "CAREER COMPLETE" in ending and f"Day {voyage}" in ending, ending
         self.emulator.tick(1, render=True)
+        assert ending[11].startswith("Worth: ") and ending[14].startswith("Level: "),ending
+        check_ending_art(self.emulator,"retire")
         self.emulator.screen.image.save(out / "career-full-retirement.png")
         ranking = self.rankings()
         assert "1. RETIRED" in ranking and "2. EMPTY" in ranking, ranking

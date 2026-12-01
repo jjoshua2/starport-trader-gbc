@@ -645,6 +645,8 @@ def try_buy_blaster(emulator, state):
     rows = screen_lines(emulator)
     if not rows[3].startswith("Buy: Blasters"):
         return "unavailable", back_to_hub(emulator)
+    assert rows[4] == "Patrol seizure risk", rows
+    shot(emulator, "market-controlled-cargo-guidance.png")
     match = re.match(r"^Price: (\d+)", rows[5])
     assert match, f"Blaster price missing: {rows}"
     price = int(match.group(1))

@@ -61,9 +61,9 @@ static void build_graph(void){
             unsigned sq=(unsigned)(dx*dx+dy*dy);
             unsigned n=st_travel_distance(&g.galaxy.systems[a],&g.galaxy.systems[b]);
             unsigned wh=wormhole(a,b);
-            require(n*n<=sq && (n+1u)*(n+1u)>sq,"distance not floor(sqrt)",a,b);
+            require((!n || sq>(n-1u)*n) && sq<=n*(n+1u),"distance not nearest sqrt",a,b);
             require(wh==st_is_wormhole_route(&g.galaxy,(uint8_t)a,(uint8_t)b),"wormhole direction",a,b);
-            require((sq<(ST_GNAT_FUEL_TANK+1u)*(ST_GNAT_FUEL_TANK+1u))==
+            require((sq<=ST_GNAT_FUEL_TANK*(ST_GNAT_FUEL_TANK+1u))==
                 !!st_within_travel_range(&g.galaxy.systems[a],&g.galaxy.systems[b],ST_GNAT_FUEL_TANK),
                 "starting tank reachability",a,b);
             edge[a][b]=a==b?UNREACHABLE:wh?0u:(uint8_t)n;
@@ -82,7 +82,7 @@ static void build_graph(void){
         if(!physical)++isolated_worlds;
         if(physical<=1u)++short_range_isolated;
         if(a==g.current){
-            require(direct>=3u && physical>=2u,"starting port lacks trading choices",physical,direct);
+            require(!st_fixed_quest_world((uint8_t)a) && direct>=3u && physical>=3u,"starting port lacks trading choices",physical,direct);
             start_direct_sum+=physical;start_route_sum+=direct;
             if(physical<min_start_direct)min_start_direct=physical;
         }
@@ -169,11 +169,10 @@ int main(int argc,char **argv){
                 "world unreachable in starting Gnat",g.current,ST_GNAT_FUEL_TANK);
             require(bfs(g.current,ST_GNAT_FUEL_TANK,1)==ST_SYSTEMS,
                 "no return route in starting Gnat",g.current,ST_GNAT_FUEL_TANK);
-            /* Every new ordinary world touches an earlier world within
-             * 12 parsecs; the six initial anchors form a directed ring.
-             * Preserve this stronger existing connectivity guarantee. */
-            require(bfs(g.current,12u,0)==ST_SYSTEMS && bfs(g.current,12u,1)==ST_SYSTEMS,
-                "12-parsec connected backbone missing",g.current,12);
+            /* Placement uses squared separation <13^2; rounded travel
+             * can cost 13. The six initial anchors form a directed ring. */
+            require(bfs(g.current,13u,0)==ST_SYSTEMS && bfs(g.current,13u,1)==ST_SYSTEMS,
+                "13-parsec connected backbone missing",g.current,13);
             if(bfs(g.current,13u,0)<ST_SYSTEMS)++short_range_disconnected;
             for(i=0;i<sizeof(tanks);i++){
                 unsigned w;

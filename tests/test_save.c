@@ -131,12 +131,151 @@ static void test_semantic_recovery(void){
     puts("PASS: semantic recovery, coherent history, sequence wrap/tie, safe next write, no invalidation without valid backup");
 }
 
+/* Even a record with a valid recomputed CRC must not put untrusted
+ * indices into market/restock/display tables or the Navigator. Exercise
+ * distant world metadata as well as wormhole endpoints. */
+static void test_world_index_recovery(void){
+    static const uint16_t offsets[]={
+        ST_SAVE_HEADER_BYTES+(ST_SYSTEMS-1u)*ST_SAVE_WORLD_BYTES+offsetof(STSystem,market)+offsetof(STWorldMarket,tech),
+        ST_SAVE_HEADER_BYTES+(ST_SYSTEMS-1u)*ST_SAVE_WORLD_BYTES+offsetof(STSystem,market)+offsetof(STWorldMarket,politics),
+        ST_SAVE_HEADER_BYTES+(ST_SYSTEMS-1u)*ST_SAVE_WORLD_BYTES+offsetof(STSystem,market)+offsetof(STWorldMarket,status),
+        ST_SAVE_HEADER_BYTES+(ST_SYSTEMS-1u)*ST_SAVE_WORLD_BYTES+offsetof(STSystem,market)+offsetof(STWorldMarket,resource),
+        ST_SAVE_HEADER_BYTES+(ST_SYSTEMS-1u)*ST_SAVE_WORLD_BYTES+offsetof(STSystem,market)+offsetof(STWorldMarket,size),
+        ST_SAVE_FIELD_OFFSET(0,galaxy.wormholes)+ST_WORMHOLES-1u
+    };
+    static const uint8_t invalid[]={ST_TECH_LEVELS,ST_POLITICS,8u,13u,5u,ST_SYSTEMS};
+    volatile uint8_t *second=save_ram+ST_SAVE_SLOT_BYTES;
+    uint8_t i;
+    assert(st_game_new(&g,123123UL,2u));
+    for(i=0u;i<sizeof(invalid);i++){
+        memset((void *)save_ram,0,sizeof(save_ram));
+        st_save_store_slots(save_ram,&g);
+        ++g.credits;
+        st_save_store_slots(save_ram,&g);
+        --g.credits;
+        second[offsets[i]]=invalid[i];
+        resequence(second,2u);
+        assert(st_save_slot_valid(second,0));
+        assert(!st_save_load_slots(&restored,save_ram));
+        assert(st_save_recover_slots(&restored,save_ram)==ST_RESTORE_RECOVERED);
+        assert(!memcmp(&restored,&g,sizeof(g)));
+        assert(st_save_slot_valid(save_ram,0) && !st_save_slot_valid(second,0));
+        ++restored.credits;
+        st_save_store_slots(save_ram,&restored);
+        assert(st_save_slot_valid(save_ram,0) && st_save_slot_valid(second,0));
+        assert(st_save_load_slots(&restored,save_ram) && restored.credits==g.credits+1u);
+    }
+    memset((void *)save_ram,0,sizeof(save_ram));
+    puts("PASS: CRC-valid invalid market and wormhole indices recover safely");
+}
+
+/* Current-ABI semantic fixtures: a valid CRC is not a license to restore
+ * a wrapped cargo total or arbitrary historical spending. */
+static void test_cargo_bounds_recovery(void){
+    STGame good;
+    volatile uint8_t *second=save_ram+ST_SAVE_SLOT_BYTES;
+    uint8_t i;
+    assert(st_game_new(&good,123123UL,2u));
+    assert(st_game_cargo_bays(&good)==15u);
+    for(i=0u;i<4u;i++){
+        memset((void *)save_ram,0,sizeof(save_ram));
+        st_save_store_slots(save_ram,&good);
+        g=good;g.credits++;
+        if(i==0u){
+            g.cargo[0]=UINT16_MAX;g.cargo[1]=1u;
+            assert(st_game_hold(&g)==0u); /* old aggregate test missed this */
+        }else if(i==1u){
+            g.cargo[0]=8u;g.cargo[1]=8u; /* individually fit, jointly do not */
+        }else if(i==2u){
+            g.cost_basis[0]=1u; /* no units aboard */
+        }else{
+            g.cargo[0]=1u;g.cost_basis[0]=65536UL; /* beyond uint16 quote */
+        }
+        st_save_store_slots(save_ram,&g);
+        assert(st_save_slot_valid(second,0) && !st_save_load_slots(&restored,save_ram));
+        assert(st_save_recover_slots(&restored,save_ram)==ST_RESTORE_RECOVERED);
+        assert(!memcmp(&restored,&good,sizeof(good)) && !st_save_slot_valid(second,0));
+        restored.credits++;
+        st_save_store_slots(save_ram,&restored);
+        assert(st_save_slot_valid(second,0) && st_save_load_slots(&restored,save_ram));
+        assert(restored.credits==good.credits+1u && !st_game_hold(&restored));
+    }
+    /* Structural upper bound, including a free unit of another commodity.
+     * Deliberate codec fixture, not an assertion that normal quotes reach it. */
+    memset((void *)save_ram,0,sizeof(save_ram));
+    g=good;g.cargo[0]=14u;g.cost_basis[0]=14UL*UINT16_MAX;g.cargo[1]=1u;
+    st_save_store_slots(save_ram,&g);
+    assert(st_save_load_slots(&restored,save_ram) && !memcmp(&restored,&g,sizeof(g)));
+    memset((void *)save_ram,0,sizeof(save_ram));
+    puts("PASS: impossible cargo totals and purchase bases rejected; valid boundary/free cargo and recovery");
+}
+
+/* A CRC-valid but already-resolved active turn cannot advance through
+ * the encounter controller. Roll back the whole career, not only the
+ * phase, so the old contact, charges, rewards and RNG remain coherent. */
+static void test_encounter_phase_recovery(void){
+    static const uint16_t offsets[]={
+        ST_SAVE_FIELD_OFFSET(0,encounter.session.phase),
+        ST_SAVE_FIELD_OFFSET(0,encounter.session.phase),
+        ST_SAVE_FIELD_OFFSET(0,encounter.session.phase),
+        ST_SAVE_FIELD_OFFSET(0,encounter.session.phase),
+        ST_SAVE_FIELD_OFFSET(0,encounter.session.phase),
+        ST_SAVE_FIELD_OFFSET(0,encounter.session.phase),
+        ST_SAVE_FIELD_OFFSET(0,encounter.session.difficulty),
+        ST_SAVE_FIELD_OFFSET(0,encounter.session.hostile),
+        ST_SAVE_FIELD_OFFSET(0,encounter.session.opponent_fleeing),
+        ST_SAVE_FIELD_OFFSET(0,encounter.session.provoked),
+        ST_SAVE_FIELD_OFFSET(0,encounter.raided)
+    };
+    static const uint8_t invalid[]={
+        ST_ENC_IGNORED,ST_ENC_ESCAPED,ST_ENC_LOST,ST_ENC_BOTH_LOST,
+        ST_ENC_OPPONENT_ESCAPED,255u,ST_DIFFICULTIES,2u,2u,2u,2u
+    };
+    volatile uint8_t *second=save_ram+ST_SAVE_SLOT_BYTES;
+    uint32_t seed;
+    uint8_t i;
+    for(seed=1u;seed<=128u;seed++){
+        assert(st_game_new(&g,seed,2u));
+        st_game_begin_encounter_route(&g);
+        if(g.encounter.active && g.encounter.kind==ST_ENC_PIRATE)break;
+    }
+    assert(seed<=128u && g.encounter.session.phase==ST_ENC_ACTIVE);
+    for(i=0u;i<sizeof(invalid);i++){
+        memset((void *)save_ram,0,sizeof(save_ram));
+        st_save_store_slots(save_ram,&g);
+        ++g.credits;
+        st_save_store_slots(save_ram,&g);
+        --g.credits;
+        /* The unmodified newest active record must be fully loadable. */
+        assert(st_save_load_slots(&restored,save_ram) && restored.credits==g.credits+1u);
+        second[offsets[i]]=invalid[i];
+        resequence(second,2u);
+        assert(st_save_slot_valid(second,0) && !st_save_load_slots(&restored,save_ram));
+        assert(st_save_recover_slots(&restored,save_ram)==ST_RESTORE_RECOVERED);
+        assert(!memcmp(&restored,&g,sizeof(g)) && !st_save_slot_valid(second,0));
+        restored.credits++;
+        st_save_store_slots(save_ram,&restored);
+        assert(st_save_load_slots(&restored,save_ram) && restored.credits==g.credits+1u);
+    }
+    /* Inactive sessions legitimately retain their last resolved phase. */
+    memset((void *)save_ram,0,sizeof(save_ram));
+    g.encounter.active=0u;g.encounter.kind=ST_ENC_NONE;
+    g.encounter.session.phase=ST_ENC_ESCAPED;
+    st_save_store_slots(save_ram,&g);
+    assert(st_save_load_slots(&restored,save_ram) && !memcmp(&restored,&g,sizeof(g)));
+    memset((void *)save_ram,0,sizeof(save_ram));
+    puts("PASS: CRC-valid invalid live encounter phases and flags recover safely");
+}
+
 int main(void){
     uint16_t i;
     uint32_t seq0=0,seq1=0;
     assert(2u*ST_SAVE_SLOT_BYTES <= ST_SAVE_RAM_BANK_BYTES);
     test_compact_stock();
     test_semantic_recovery();
+    test_world_index_recovery();
+    test_cargo_bounds_recovery();
+    test_encounter_phase_recovery();
     assert(st_game_new(&g,123123UL,2));
     assert(st_save_status_slots(save_ram)==ST_SAVE_EMPTY);
     assert(!st_save_load_slots(&restored,save_ram));

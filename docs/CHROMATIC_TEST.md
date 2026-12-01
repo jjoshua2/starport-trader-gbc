@@ -15,7 +15,7 @@ Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB R
 | --- | --- | --- |
 | CGB speed | Confirm title, ordinary play, audio, menu transitions and autosaves run normally. Create, replace and resume careers; verify both native double-speed transitions for flicker, freezes or lost input on Chromatic and original GBC if available. | |
 | Cold boot | The title art and animation display. Title SELECT opens commander setup, Up opens the four-career selector, Down opens shared rankings, and B toggles audible sound. | |
-| Cartridge preferences | Disable sound, disable music, enable reduced motion (Right on title), select another career, and power cycle without START. Verify all three presentation preferences and selected career restore; re-enable sound without re-enabling music. Career records must remain unchanged by these global UI settings. | |
+| Cartridge preferences | Disable sound, disable music, enable reduced motion (title RIGHT opens Flight Controls; A toggles motion, SELECT toggles music), select another career, and power cycle without START. Verify all three presentation preferences and selected career restore; re-enable sound without re-enabling music. Career records must remain unchanged by these global UI settings. | |
 | Start and trade | Allocate commander points and start a career. Buy water, confirm that the credits and cargo change, then sell it through the market’s Sell tab. | |
 | Deferred autosave | Buy or sell twice quickly at a port; leave the controls untouched for at least six seconds. Power cycle without pressing START; verify both trades. Repeat with a manual save or B to title immediately after trading. Hold a direction during a pending save and check navigation remains responsive. | |
 | Port save | Record current system, credits, day, fuel and cargo. Press START at the spaceport, wait for the screen to settle, then turn the handheld off and back on. Continue restores the recorded values. | |
@@ -36,6 +36,65 @@ Use a cartridge and programmer that support the build’s MBC5 mapper, 256 KiB R
 
 Link the recorded result from the release issue. Include the failing step, observed behavior and affected ROM or SRAM if a check fails.
 
+## Read-only SRAM evidence for the physical gate
+
+After the four-career test, save each career at least twice and power-cycle the device. Use the cartridge programmer to read all 32,768 raw SRAM bytes to a new file. Keep the original backup separately. Obtain the exact candidate's schema and record size from the `SRAM BUDGET` line in its successful GBC emulator log. For example, for a candidate whose log reports schema 17 and record 2958:
+
+```sh
+python3 scripts/inspect_sram.py before.sav --schema 17 --record-bytes 2958 --require-redundant > before.json
+````
+
+The JSON lists header/CRC status and the wrap-safe newest record for each career, the dump SHA-256, and decoded global settings. Then make a distinct, visible change to career 2, save it, power-cycle and read a second dump. With the same candidate schema and size:
+
+```sh
+python3 scripts/inspect_sram.py after.sav --schema 17 --record-bytes 2958 --require-redundant --before before.sav --only-career 2 > after.json
+````
+
+The second command fails if another career's bytes change (only the two documented global metadata bytes are excluded and reported separately), if career 2 did not change, or if a record fails its header/CRC check. Repeat for the other banks as needed. Attach the reports and record the visible captain names and balances; a CRC-valid record can still be semantically invalid, so verify cold Continue as well. The utility never writes to the dump or cartridge; it is not a programmer and cannot establish physical results without actual hardware readbacks. Use the exact candidate values, not these example numbers.
+
+## Optional full four-bank evidence chain
+
+If the programmer supports raw ROM readback, read the flashed 256 KiB ROM
+back to a separate file and use this offline verifier. It complements the
+simpler one-bank check above; do not repeat the entire gameplay checklist
+just to produce it. On a backed-up disposable cartridge:
+
+1. Create four distinguishable captains and make two completed saves in
+   each slot. Read the complete 32 KiB SRAM as `baseline.sav`.
+2. In each of the four slots, make one distinct visible change (e.g. a
+   small purchase), save, power cycle, confirm Continue restores it, and
+   read the full SRAM. Keep the dumps in chronological order. Do not make
+   other career changes between those captures.
+3. Finally cold boot, verify the four careers without editing them, and
+   read `cold.sav`. Keep programmer, cartridge/firmware, tester, date and
+   visible observations in the checklist.
+
+For an extracted tested package directory `distribution` and a candidate
+reporting schema 17 and record size 2958 (substitute actual candidate values):
+
+```sh
+python3 scripts/verify_chromatic_readback.py distribution \
+  --rom-readback flashed.gbc --baseline baseline.sav \
+  --step 1 after-1.sav --step 2 after-2.sav \
+  --step 3 after-3.sav --step 4 after-4.sav \
+  --cold cold.sav --schema 17 --record-bytes 2958 > readback-evidence.json
+```
+
+Each `--step` describes exactly one changed career in the actual capture
+order (any slot order is permitted). The verifier checks the ROM readback
+against the package and its SHA-256 manifest, all eight CRC records, distinct
+newest payloads, wrap-safe sequence progress, actual payload changes, no
+stray writes to other banks, and retention across the final cold readback.
+Global selector/settings changes are reported separately. It never edits the
+dumps. If a programmer cannot read ROM, use the original procedure and
+record that limitation instead of fabricating a readback.
+
+Attach the JSON and link the exact tested Actions run. A successful byte
+comparison is **not** proof of physical origin or game semantics; the output
+deliberately leaves `hardware_verified` false. The tester must still record
+actual device behavior and the remaining checklist results. Do not upload
+private family SRAM files publicly without the owner's permission.
+
 ## Optional double-speed A/B power measurement
 
 The production ROM temporarily uses native CGB double-speed mode during new-career initialization and resume, not a firmware overclock. Boot, ordinary play and routine autosaves run at normal speed. Switch near VBlank, restore normal speed even when loading fails. Original CGB hardware can briefly disrupt video during a switch; Chromatic FPGA behavior requires physical verification. For a diagnostic normal-speed ROM from the **same commit and save schema**, use:
@@ -46,7 +105,7 @@ make ROM=build/starport-fast.gbc
 python3 scripts/emulator_latency_test.py build/starport-fast.gbc build/starport-normal.gbc
 ```
 
-On a Chromatic, compare the same cartridge/firmware, brightness, volume, and starting state. Use a USB power meter with batteries removed and direct USB-C power (supported by ModRetro), so battery charging does not confound the measurement. Record average watts over a stable title, idle spaceport and repeatable trading/warp sequence; separately record new-game and resume wall time and energy per operation. USB input power is a proxy, not a direct battery-runtime measurement. Do not infer a Chromatic power delta from original GBC silicon. Only loading intervals should differ in speed, so compare energy per new career and resume rather than extrapolating a continuous turbo penalty. Retest audio, display, input and SRAM on the physical device.
+On a Chromatic, compare the same cartridge/firmware, brightness, volume, and starting state. Use a USB power meter with batteries removed and direct USB-C power (supported by ModRetro), so battery charging does not confound the measurement. Record average watts over a stable title, idle spaceport and repeatable trading/warp sequence; separately record new-game and resume wall time and energy per operation (including the first completed restored screen and return to normal speed). USB input power is a proxy, not a direct battery-runtime measurement. Do not infer a Chromatic power delta from original GBC silicon. Only loading intervals should differ in speed, so compare energy per new career and resume rather than extrapolating a continuous turbo penalty. Retest audio, display, input and SRAM on the physical device.
 
 ### Controller repeat and quantity shortcut (pending physical verification)
 - [ ] Check tap vs held D-pad in the market, map, catalogs and name editor; release and reverse without overshoot. Verify market tabs toggle once per hold.

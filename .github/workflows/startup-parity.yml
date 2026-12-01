@@ -3,6 +3,12 @@ on:
   pull_request:
     paths:
       - 'src/quest_seed.c'
+      - 'src/quest_scan.c'
+      - 'src/campaign.c'
+      - 'src/campaign.h'
+      - 'src/cargo_quests.c'
+      - 'src/experiment.c'
+      - 'Makefile'
       - 'src/galaxy.c'
       - 'src/original_market.c'
       - 'src/original_market.h'
@@ -11,6 +17,7 @@ on:
       - '.github/workflows/startup-parity.yml'
       - '.github/actions/setup-gbdk/action.yml'
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -29,9 +36,48 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
+          git rev-parse HEAD > build/startup-parity-commit.txt
           make test-startup-headroom 2>&1 | tee build/startup-parity.log
           make test-stock-kernel-parity 2>&1 | tee -a build/startup-parity.log
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/startup-parity.log; then
             echo 'ROM bank overlap detected'
             exit 1
           fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: startup-parity-evidence
+          path: |
+            build/startup-parity.log
+            build/startup-parity-commit.txt
+          if-no-files-found: error
+
+  quest-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' pillow
+      - name: Compare all 32 whole-save snapshots and startup timings
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          git rev-parse HEAD > build/quest-scan-parity-commit.txt
+          make test-quest-scan-parity 2>&1 | tee build/quest-scan-parity.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/quest-scan-parity.log; then
+            echo 'ROM bank overlap detected'
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quest-scan-parity-evidence
+          path: |
+            build/quest-scan-parity.log
+            build/quest-scan-parity-commit.txt
+          if-no-files-found: error

@@ -112,6 +112,10 @@ def main(build_rom):
         else:
             raise AssertionError("No legal pod seller in sixteen deterministic fresh careers")
         open_coverage(emulator)
+        rows = screen_lines(emulator)
+        assert "No pod: death final" in rows and "Pod saves captain" in rows, rows
+        assert "New Flea; cargo lost" in rows and "Rescue: 500cr +3d" in rows, rows
+        emulator.screen.image.save(out / "coverage-pod-guidance.png")
         press(emulator, "a")
         assert "NOT ENOUGH CREDITS" in screen_lines(emulator)
         press(emulator, "b")
@@ -119,10 +123,14 @@ def main(build_rom):
         press(emulator, "a")
         press(emulator, "right")
         press(emulator, "a")
-        assert "Escape pod: READY" in screen_lines(emulator)
+        rows = screen_lines(emulator)
+        assert "Escape pod: READY" in rows and "Pod saves captain" in rows, rows
+        assert "Policy: OFF" in rows and "No cargo insurance" in rows, rows
         press(emulator, "a")
         coverage = screen_lines(emulator)
         assert "Policy: ACTIVE" in coverage and "Premium: 22 cr" in coverage
+        assert "Cover: ship value" in coverage and "New Flea; cargo lost" in coverage
+        assert "Rescue: 500cr +3d" in coverage
         emulator.screen.image.save(out / "ship-coverage.png")
         emulator.stop()
 
