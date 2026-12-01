@@ -312,6 +312,8 @@ def check_tech_docks(rom,planner):
                     img=p.screen.image.convert("RGB")
                     # Complete T7 return and cold-resume frames, including art,
                     # signs and normal CPU speed. The map includes both banks.
+                    press(p,"up") # Right shortcut selects Galaxy Map.
+                    assert complete_map(p)==first
                     press(p,"select")
                     p.button_press("b")
                     for returned in range(1,13):
@@ -320,7 +322,9 @@ def check_tech_docks(rom,planner):
                         if complete_map(p)==first and not p.memory[0xFF4D]&0x80:break
                     else:raise AssertionError("T7 full return exceeded 12 frames")
                     p.button_release("b");p.tick(3,render=False)
-                    press(p,"b") # title; same saved career, no mutation
+                    assert cartridge(p)==before
+                    p.stop(save=False)
+                    p=boot(local) # true cold resume without an explicit save
                     p.button_press("a")
                     for resumed in range(1,13):
                         p.tick(1,render=False)
