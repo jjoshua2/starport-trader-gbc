@@ -15,6 +15,7 @@
 | Rare/special encounter art | scripts/generate_encounter_tiles.py, src/encounter_tiles.h, src/cinematic.c |
 | Career ending vignettes | scripts/generate_ending_tiles.mjs, src/ending_tiles.h, src/ending_art.c |
 | Market icons, star chart, UI tiles/gauges and palette roles | src/trade_render.c, src/galaxy_render.c, src/ui_colors.c, src/service_ui.c and related screen C files |
+| Personnel portraits and skill meters | scripts/generate_personnel_tiles.mjs, src/personnel_tiles.h, src/personnel_art.c and src/mercenary_ui.c (original portrait silhouettes and fixed cosmetic inks; no original Palm art) |
 | Square/wave-channel title/menu cues and dock/encounter themes | src/audio.c (original note periods, frame durations, synthesis data) |
 
 Current baseline's tracked repository tree consists of C/Python/JavaScript/shell/YAML/Markdown/text source, not imported image or audio binaries. The generated header sources and inline native 2bpp art are in the GPL source archive. The Oracle of Ages/Seasons target is inspiration for craftsmanship only. Do not introduce Nintendo art, characters, sound, music, or copied layouts. The final inventory must be revisited after the art issues #184–#192 merge, including any new generators or hand-authored graphics. A source inventory is not a legal opinion or proof of independent creation.
