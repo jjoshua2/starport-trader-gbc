@@ -60,7 +60,23 @@ def check_event_art(emulator):
 
 def open_event(emulator, title):
     press(emulator, "select")
-    press(emulator, "a")
+    # Measure full dialogue tilemap publication, not the first drawn
+    # pixel. Art and attributes are published before the final footer.
+    emulator.button_press("a")
+    for frames in range(1,13):
+        emulator.tick(1,render=False)
+        if frames==2:
+            emulator.button_release("a")
+        assert not emulator.memory[0xFF4D]&0x80,"Event entered turbo"
+        rows=screen_lines(emulator)
+        if rows[6]==title and rows[15]=="A: ACCEPT" and rows[17]=="B: PORT REPORT":
+            emulator.button_release("a")
+            emulator.tick(2,render=True)
+            break
+    else:
+        emulator.button_release("a")
+        raise AssertionError(f"Event {title} took more than 12 frames: {rows}")
+    print(f"Complete event dialogue {title}: {frames} frames",flush=True)
     assert title in screen_lines(emulator), screen_lines(emulator)
     assert screen_lines(emulator)[6]==title,screen_lines(emulator)
     check_event_art(emulator)

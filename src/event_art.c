@@ -47,18 +47,29 @@ void st_draw_event_art(uint8_t event,uint8_t feedback) __banked{
      * rows; all dialogue, requirements and choices stay visible. */
     fill_bkg_rect(0u,0u,20u,1u,0u);
     st_ui_color_row(0u,ST_UI_HEADING);
-    /* A little-endian 16-bit presence mask followed by nonzero bytes
-     * reconstructs each original tile exactly. Use one tile of stack
-     * scratch to avoid a permanent WRAM buffer or new ROM bank. */
+    /* Each group has a scene-use mask, tile count and packed length.
+     * Skip unused groups in constant time; only reconstruct the tiles
+     * referenced by the visible map. Each pattern uses two 8-bit masks
+     * and nonzero literals. One 16-byte stack buffer, no persistent RAM. */
     {
         const uint8_t *src=event_patterns;
-        uint8_t tile[16],i,j;
+        uint8_t tile[16],i=0u,groups=ST_EVENT_GROUP_COUNT;
+        uint8_t scene=(uint8_t)(1u<<kind);
         VBK_REG=VBK_ATTRIBUTES;
-        for(i=0u;i<ST_EVENT_TILE_COUNT;i++){
-            uint16_t mask=*src++;
-            mask|=(uint16_t)*src++<<8;
-            for(j=0u;j<16u;j++,mask>>=1)tile[j]=(mask&1u)?*src++:0u;
-            set_bkg_data(i,1u,tile);
+        while(groups--){
+            uint8_t use=*src++,count=*src++;
+            uint16_t bytes=*src++;
+            bytes|=(uint16_t)*src++<<8;
+            if(!(use&scene)){
+                src+=bytes;i+=count;
+                continue;
+            }
+            while(count--){
+                uint8_t lo=*src++,hi=*src++,j;
+                for(j=0u;j<8u;j++,lo>>=1)tile[j]=(lo&1u)?*src++:0u;
+                for(;j<16u;j++,hi>>=1)tile[j]=(hi&1u)?*src++:0u;
+                set_bkg_data(i++,1u,tile);
+            }
         }
     }
     VBK_REG=VBK_TILES;
