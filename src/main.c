@@ -193,6 +193,17 @@ static void draw(void){
     st_trade_render_clear();
     st_clear_ship_portrait();
     st_ui_colors_clear();
+    /* Finance owns its palette and complete heading, including the blank
+     * second row. Do not print a generic title/world and immediately
+     * replace it, or install a palette that finance immediately replaces.
+     * Keep the common art/attribute cleanup and full console clear. */
+    if(!arrival_frames && (page==PAGE_BANK || page==PAGE_BANK_AMOUNT || page==PAGE_COVERAGE)){
+        cls();
+        if(page==PAGE_BANK)st_draw_bank(&game,bank_feedback);
+        else if(page==PAGE_BANK_AMOUNT)st_draw_bank_amount(&game,&bank_edit);
+        else st_draw_coverage(&game,coverage_feedback);
+        return;
+    }
     apply_palette();
     cls();
     if(arrival_frames){
@@ -246,13 +257,7 @@ static void draw(void){
     if(page==PAGE_ENDING){st_draw_career_ending(&game);return;}
     if(page==PAGE_CAREER || page==PAGE_RETIRE){st_draw_career(&game,page==PAGE_RETIRE);return;}
     if(page==PAGE_STATS){st_draw_commander_stats(&game);return;}
-    if(page==PAGE_BANK){
-        st_draw_bank(&game,bank_feedback);
-    }else if(page==PAGE_BANK_AMOUNT){
-        st_draw_bank_amount(&game,&bank_edit);
-    }else if(page==PAGE_COVERAGE){
-        st_draw_coverage(&game,coverage_feedback);
-    }else if(page==PAGE_HUB){
+    if(page==PAGE_HUB){
         st_draw_hub(&game,menu_item,enc_feedback);
     }else if(page==PAGE_MARKET){
         gotoxy(0,2);printf("%s  Cr:",tab_sell?"SELL":"BUY");print_credits(game.credits);
