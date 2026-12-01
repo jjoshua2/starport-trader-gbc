@@ -13,7 +13,7 @@ The verified merged pre-v1 baseline is `38de7463ca38cc334010669fb9683a0a7d1e35ac
 - [x] GCC, Clang, GBDK compile, bank-overlap and cartridge-header validation, headless PyBoy.
 - [x] Controller-only fresh-career retirement, defeat and moon victory, and cold-boot result/ranking restoration (#73).
 - [x] Four independent 8 KiB career banks on 32 KiB MBC5 SRAM; two CRC records per career, schema 17, semantic rollback, interrupted writes, power-cycle, rankings and permanent profile/NG+ reserves (no NG+ enabled). Physical readback remains unchecked.
-- [x] Sub-two-second startup across measured seeds; current verified main 1.66–1.82 s new game, 0.27 s resume, 0.17 s save commit. Normal gameplay is normal speed. 10,000-career stress evidence and directed generation audits are recorded in #126/#138.
+- [x] Sub-two-second startup across measured seeds; #235: 32/32 starts below 2 s, mean 1.581 s, max 1.691 s; resume 11f (184 ms), save 10f (167 ms). Normal gameplay is normal speed. 10,000-career stress evidence and directed generation audits are recorded in #126/#138.
 - [ ] Complete visual-polish issues #184–#192 with actual-ROM native and nearest-neighbor atlas evidence; review readable hierarchy, palette/art consistency, animation and physical Chromatic contrast against [ART_DIRECTION.md](ART_DIRECTION.md).
 - [x] Six-part isolated Flight Academy practice and all low-friction convenience improvements (#197, #183, #158); controller tests verify exact live career and four-bank isolation.
 - [x] Contextual guidance (#157 closed, #203): rescue, insurance, debt and controlled cargo; separate art review remains #191.
