@@ -149,11 +149,7 @@ static void battle_background(void){
     for(y=4u;y<=5u;y++)for(x=0u;x<20u;x++)
         set_bkg_tile_xy(x,y,((x*3u+y*7u)%13u)==0u?11u:((x+y)%5u)==0u?10u:9u);
     fill_bkg_rect_attributes(0u,4u,20u,2u,0x0bu);
-    /* Under the enemy and the lower player silhouette. */
-    fill_bkg_rect(15u,3u,5u,1u,9u);
-    fill_bkg_rect_attributes(15u,3u,5u,1u,0x0bu);
-    fill_bkg_rect(0u,6u,9u,1u,9u);
-    fill_bkg_rect_attributes(0u,6u,9u,1u,0x0bu);
+    /* Rows 3 and 6 retain real blank font tiles beside their labels. */
     VBK_REG=VBK_TILES;
     mural_rows=18u; /* includes lower menu attributes */
 }
@@ -191,8 +187,8 @@ static void draw_contact(void){
     }else hide_sprite(BATTLE_BEAM);
     if(contact_action && (frame<8u || reduced_motion)){
         /* Only actual revealed shield/hull loss sets these flags. */
-        impact_sprite(BATTLE_PLAYER_HIT,impact_flags&3u,40u,48u);
-        impact_sprite(BATTLE_ENEMY_HIT,(impact_flags>>2)&3u,144u,24u);
+        impact_sprite(BATTLE_PLAYER_HIT,impact_flags&3u,0u,48u);
+        impact_sprite(BATTLE_ENEMY_HIT,(impact_flags>>2)&3u,152u,24u);
     }else{
         hide_sprite(BATTLE_PLAYER_HIT);hide_sprite(BATTLE_ENEMY_HIT);
     }
