@@ -3,7 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil, subprocess, sys
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option, terminal_data, terminal_label, terminal_hud, read_hub_fuel
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, terminal_data, terminal_label, terminal_hud, read_hub_fuel, terminal_ship_name, dock_nameplate_data
 from emulator_autosave_test import raw
 
 def complete_map(p):
@@ -26,7 +26,6 @@ def dock_art(p,row):
         result=[]
         hud=terminal_hud(p)
         assert hud is not None,hud
-        ship_label=hud[-1]
         for y in range(14):
             for x in range(20):
                 i=y*20+x;pos=0x9800+32*(y+3)+x
@@ -34,20 +33,18 @@ def dock_art(p,row):
                 if y==3 and not p.memory[1,0x9800+6*32]&8:
                     assert attr==4,(x,y,attr)
                     continue
-                if y==12 and 7<=x<7+len(ship_label):
-                    assert attr==0 and p.memory[0,pos]==ord(ship_label[x-7])-32
-                    continue
                 active=y==sy and sx<=x<sx+sw
                 want=selected[focus] if active and x==sx else m[i]
                 assert p.memory[0,pos]==want,(x,y,want,p.memory[0,pos])
                 assert attr==(14 if active else attrs[i]),(x,y,attr)
-                if want!=255 and not 224<=want<=241:
+                if want!=255 and not 224<=want<=250:
                     k=want if want<91 else want-6
                     assert tile(want)==patterns[16*k:16*(k+1)],(x,y,want)
                 if not any(y==r and a<=x<a+w for a,r,w in signs):
                     result.append(m[i])
         assert p.memory[0,0x9800+10*32+19]==255
         assert [v for v in result if 224<=v<=241]==list(range(224,242))
+        assert [v for v in result if 242<=v<=250]==list(range(242,251))
         return tuple(result)
     x,w,h=(12,8,9) if hub else (15,5,6)
     data=[]
@@ -76,6 +73,7 @@ def check_native_berth(p,ship_type,state=0):
     start=0x8000+224*16
     offset=(ship_type*4+state)*stride
     assert bytes(p.memory[1,start:start+stride])==data[offset:offset+stride],"Wrong native owned hull/condition"
+    assert terminal_ship_name(p)==list(dock_nameplate_data())[ship_type],"Wrong outlined owned ship label"
 def check_condition_gauge(p,x,row,role,fill):
     off=0x9800+32*row+x
     assert tuple(p.memory[1,off:off+5])==(role,)*5

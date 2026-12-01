@@ -150,7 +150,6 @@ static const uint8_t credit_glyph[16]={
     0,0,0x60,0x60,0x80,0x80,0x8a,0x8a,0x8c,0x8c,0x68,0x68,0,0,0,0
 };
 static void terminal_hud(const STGame *g){
-    const char *ship=g->ship_type==ST_SHIP_GRASSHOPPER?"Grasshop.":st_shiptypes[g->ship_type].name;
     hub_text_at(0u,0u,st_system_names[g->current],0u);
     gotoxy(11u,0u);printf("Day %u",(unsigned)g->days);
     set_bkg_data(213u,1u,credit_glyph);
@@ -162,9 +161,7 @@ static void terminal_hud(const STGame *g){
     hub_text_at(10u,2u,"HULL",0u);
     dock_gauge(4u,2u,g->fuel,st_game_fuel_tanks(g));
     dock_gauge(14u,2u,g->hull,st_game_hull_max(g));
-    hub_text_at(7u,15u,ship,0u);
-    fill_bkg_rect_attributes(7u,15u,(uint8_t)strlen(ship),1u,0u);
-    VBK_REG=VBK_TILES;
+    /* Owned ship name is precomposited into bank-1 deck tiles. */
     hub_text_at(1u,17u,"SELECT: PORT INFO",0u);
 #ifdef ST_UI_FONT_PREVIEW
     /* Do not change the compact sign artwork, gauge tiles or ship name. */

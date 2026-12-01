@@ -84,6 +84,27 @@ def read_console_span(p,row,x=0,width=20,preview=None):
         result.append(chr(tile+32))
     return "".join(result)
 
+@lru_cache(maxsize=1)
+def dock_nameplate_data():
+    root=Path(__file__).resolve().parents[1]
+    source=(root/"src/dock_nameplate_tiles.h").read_text()
+    variants={}
+    for name,body in re.findall(r"\{ /\* ([^*]+) \*/(.*?)\},",source,re.S):
+        variants[name]=bytes(map(int,re.findall(r"\d+",body)))
+    catalog=(root/"src/ship_catalog.c").read_text()
+    names=re.findall(r'\{\s*"([^"]+)",\s*\d+,[^\n]*\},',catalog)[:10]
+    assert list(variants)==names and len(set(variants.values()))==10
+    assert all(len(v)==9*16 for v in variants.values())
+    return variants
+
+def terminal_ship_name(p):
+    off=0x9800+32*15+7
+    if tuple(p.memory[0,off:off+9])!=tuple(range(242,251)):return None
+    if bytes(p.memory[1,off:off+9])!=bytes([15])*9:return None
+    addr=glyph_address(p,242)
+    raw=bytes(p.memory[1,addr:addr+9*16])
+    return next((name for name,tiles in dock_nameplate_data().items() if tiles==raw),None)
+
 def terminal_hud(p):
     # Read the actual physical telemetry cells; logical compatibility
     # rows below are reconstructed from these, never from game memory.
@@ -94,11 +115,7 @@ def terminal_hud(p):
     credits=text(1,1,8)
     cargo=text(9,1,11)
     if p.memory[0,0x9820]!=213 or text(0,2,4)!="FUEL" or text(10,2,4)!="HULL":return None
-    off=0x9800+32*15+7
-    ship=""
-    for i in range(13):
-        if p.memory[1,off+i]!=0:break
-        ship+=chr(p.memory[0,off+i]+32)
+    ship=terminal_ship_name(p)
     if not (name and re.fullmatch(r"Day \d{1,5}",day)
             and re.fullmatch(r"\d{1,8}",credits)
             and re.fullmatch(r"Cargo \d{1,2}/\d{1,2}",cargo) and ship):
