@@ -24,7 +24,7 @@ $(ROM): scripts/build_gbc.py
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
 $(ROM): src/audio.c src/audio.h
 $(ROM): src/encounter_ui.c src/encounter_ui.h
-$(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c
+$(ROM): src/cinematic.c src/cinematic.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c src/battle_style.c
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h
 $(ROM): src/ship_showcase.c src/ship_showcase.h src/showcase_art_0.c src/showcase_art_1.c src/showcase_tiles_0.h src/showcase_tiles_1.h src/showcase_unpack.h
 $(ROM): src/crew.c src/crew.h
@@ -233,9 +233,15 @@ test-quest-scan-parity: $(ROM)
 test-stock-kernel-parity: $(ROM)
 	$(MAKE) ROM=build/starport-trader-reference-stock.gbc GBC_CPPFLAGS=-DST_STOCK_KERNEL_REFERENCE
 	$(PYTHON) scripts/emulator_startup_parity.py $(ROM) build/starport-trader-reference-stock.gbc 32
-test-quest-hash-parity: $(ROM)
-	$(MAKE) ROM=build/starport-trader-reference-quest-hash.gbc GBC_CPPFLAGS=-DST_COORD_HASH_REFERENCE
-	$(PYTHON) scripts/emulator_startup_parity.py $(ROM) build/starport-trader-reference-quest-hash.gbc
+.PHONY: test-quest-seed-latency
+test-quest-seed-latency: $(ROM)
+	$(MAKE) ROM=build/starport-trader-reference-quest-seed.gbc GBC_CPPFLAGS=-DST_QUEST_SEED_REFERENCE
+	$(PYTHON) scripts/emulator_quest_seed_latency.py $(ROM) build/starport-trader-reference-quest-seed.gbc
+# Legacy full-map hash implementation parity, independent of the new seed mapping.
+test-quest-hash-parity:
+	$(MAKE) ROM=build/starport-trader-full-quest-hash.gbc GBC_CPPFLAGS=-DST_QUEST_SEED_REFERENCE
+	$(MAKE) ROM=build/starport-trader-reference-quest-hash.gbc GBC_CPPFLAGS="-DST_QUEST_SEED_REFERENCE -DST_COORD_HASH_REFERENCE"
+	$(PYTHON) scripts/emulator_startup_parity.py build/starport-trader-full-quest-hash.gbc build/starport-trader-reference-quest-hash.gbc
 profile-startup: $(ROM)
 	$(PYTHON) scripts/profile_startup.py $(ROM)
 

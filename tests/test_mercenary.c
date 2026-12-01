@@ -8,10 +8,36 @@
 #include <string.h>
 static STGame g,old,loaded;
 static uint8_t ram[ST_SAVE_RAM_BANK_BYTES];
+static void test_distribution(void){
+    static const unsigned skill_weight[]={0u,1u,2u,3u,4u,5u,5u,4u,3u,2u,1u};
+    unsigned homes[ST_SYSTEMS]={0},skills[4][11]={{0}},n,i,j;
+    const unsigned careers=512u,roster=ST_MERCENARIES+1u;
+    for(n=0;n<careers;n++){
+        assert(st_game_new(&g,90000UL+n,2u));
+        assert(st_mercenary_valid(&g));
+        for(i=0;i<ST_MERCENARIES;i++)homes[g.mercenaries.home[i]]++;
+        for(i=0;i<roster;i++)for(j=0;j<4u;j++){
+            uint8_t packed=g.mercenaries.skills[i][j>>1];
+            unsigned s=j&1u?packed>>4:packed&15u;
+            assert(s>=1u && s<=10u);skills[j][s]++;
+        }
+    }
+    for(i=0;i<ST_SYSTEMS;i++){
+        unsigned expected=careers*ST_MERCENARIES/(ST_SYSTEMS-1u);
+        if(i==50u)assert(!homes[i]);
+        else assert(homes[i]>expected*60u/100u && homes[i]<expected*140u/100u);
+    }
+    for(j=0;j<4u;j++)for(i=1;i<=10u;i++){
+        unsigned expected=careers*roster*skill_weight[i]/30u;
+        assert(skills[j][i]>expected*75u/100u && skills[j][i]<expected*125u/100u);
+    }
+    puts("PASS: 512 galaxies, unique uniform crew homes and original triangular skills (distribution guardrails)");
+}
 int main(void){
     uint8_t i,j,k,id=1u,id2=2u,destination,skill,max;
     uint16_t wage;
     uint32_t rng,credits;
+    test_distribution();
     for(i=1;i<=16u;i++){
         assert(st_game_new(&g,(uint32_t)i*123457UL,2u));
         assert(st_mercenary_valid(&g) && !st_mercenary_count(&g));
