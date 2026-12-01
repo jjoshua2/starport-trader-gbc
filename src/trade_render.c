@@ -14,67 +14,80 @@
 #define TILE_COMMODITY 226u
 #define MARKET_FIRST_ROW 4u
 #define ICON_PALETTE_START 2u
-#define PAPER RGB(31,30,25)
+#define PAPER RGB(31,29,22)
+#define INK RGB(1,4,9)
 
 /* The tile and palette-index orders follow st_goods. */
 static const uint8_t commodity_tiles[ST_GOODS * 16u]={
     /* Water */
-    0x00,0x00,0x10,0x10,0x28,0x38,0x28,0x38,0x5c,0x64,0x7c,0x44,0x38,0x38,0x00,0x00,
+    0x10,0x10,0x30,0x18,0x10,0x38,0x1a,0x3c,0x32,0x7c,0x26,0x78,0x0c,0x30,0x18,0x00,
     /* Furs */
-    0x00,0x00,0x36,0x36,0x4a,0x7e,0x66,0x5a,0x76,0x4a,0x5f,0x63,0x3e,0x3e,0x00,0x00,
+    0x00,0x44,0xaa,0x6c,0xba,0x7c,0x34,0x78,0x2a,0x7c,0xaa,0x6c,0x82,0x44,0x00,0x00,
     /* Food */
-    0x08,0x08,0x10,0x10,0x28,0x28,0x54,0x7c,0x54,0x6c,0x7e,0x46,0x38,0x38,0x00,0x00,
+    0x08,0x08,0x04,0x10,0x18,0x3c,0x3a,0x7c,0x22,0x7c,0x06,0x78,0x0c,0x30,0x18,0x00,
     /* Ore */
-    0x00,0x00,0x18,0x18,0x24,0x3c,0x4e,0x76,0x5d,0x6f,0x6e,0x70,0x3e,0x3e,0x00,0x00,
+    0x00,0x00,0x10,0x38,0x3a,0x3c,0x61,0x7e,0x43,0x7c,0x07,0x78,0x0e,0x30,0x00,0x00,
     /* Games */
-    0x00,0x00,0x3c,0x3c,0x42,0x7e,0x5e,0x72,0x7e,0x76,0x6e,0x66,0x00,0x00,0x00,0x00,
+    0x00,0x00,0x3c,0x7e,0xbd,0x66,0xf7,0x6e,0x81,0x7e,0x24,0x42,0x00,0x00,0x00,0x00,
     /* Blasters */
-    0x00,0x00,0x1c,0x14,0x62,0x7e,0x43,0x7f,0x7c,0x78,0x30,0x30,0x30,0x30,0x00,0x00,
+    0x00,0x00,0x1e,0x3e,0x33,0x7c,0xbd,0x7e,0x64,0x18,0x08,0x30,0x30,0x00,0x00,0x00,
     /* Medicine */
-    0x00,0x00,0x3e,0x3e,0x7e,0x42,0x7e,0x52,0x7e,0x7a,0x7e,0x52,0x7e,0x7e,0x00,0x00,
+    0x00,0x3c,0x3c,0x00,0x3c,0x7e,0x3c,0x66,0x3c,0x5a,0x3c,0x66,0x02,0x7c,0x3c,0x00,
     /* Machines */
-    0x00,0x00,0x34,0x34,0x4c,0x7c,0x4e,0x66,0x64,0x6c,0x64,0x7c,0x38,0x38,0x00,0x00,
+    0x00,0x00,0x00,0x36,0x3a,0x7c,0xab,0x6e,0xa9,0x6e,0x02,0x7c,0x2c,0x00,0x00,0x00,
     /* Alien Crystals */
-    0x08,0x08,0x14,0x1c,0x14,0x1c,0x56,0x5a,0xbe,0xf2,0xbc,0xd4,0x78,0x78,0x00,0x00,
+    0x10,0x10,0x38,0x38,0x30,0x38,0x34,0x38,0x36,0x78,0xa5,0x7a,0x09,0x76,0x36,0x00,
     /* Robots */
-    0x10,0x10,0x00,0x10,0x7c,0x7c,0xaa,0xfe,0x82,0xfe,0xba,0xfe,0x7c,0x7c,0x00,0x00,
+    0x10,0x10,0x00,0x10,0x3c,0x7e,0xb9,0x7e,0xc5,0x56,0xbd,0x7e,0x3c,0x42,0x3c,0x00,
 };
 static const palette_color_t icon_palettes[5][4]={
-    {PAPER,RGB(15,26,29),RGB(5,17,24),RGB(1,6,12)},    /* Water and games */
-    {PAPER,RGB(30,23,12),RGB(20,13,8),RGB(9,5,3)},     /* Furs, food and ore */
-    {PAPER,RGB(22,24,25),RGB(10,16,18),RGB(3,8,11)},   /* Blasters, machines and robots */
-    {PAPER,RGB(17,26,17),RGB(5,19,11),RGB(2,7,5)},     /* Medicine */
-    {PAPER,RGB(25,19,29),RGB(16,10,23),RGB(7,3,12)}    /* Crystals */
+    {INK,RGB(6,13,19),RGB(10,23,29),RGB(24,31,31)}, /* water / games */
+    {INK,RGB(14,8,4),RGB(25,17,7),RGB(31,28,18)},   /* furs / food / ore */
+    {INK,RGB(8,12,17),RGB(18,23,26),RGB(29,31,30)}, /* equipment */
+    {INK,RGB(5,13,8),RGB(12,24,15),RGB(26,31,22)},  /* medicine */
+    {INK,RGB(12,7,18),RGB(24,15,29),RGB(31,26,31)} /* crystals */
 };
 static const uint8_t palette_for_good[ST_GOODS]={2,3,3,3,2,4,5,4,6,4};
 enum { ICONS_CLEAR, ICONS_MARKET, ICONS_CONFIRM };
 static uint8_t icons_active,market_selected;
 static uint16_t event_mask;
 static const char *const event_names[8]={"","War","Plague","Drought","Boredom","Cold spell","Crop failure","Labor short"};
-/* Palette 0 is the paper/font; 2–6 remain exclusively commodity art.
- * Slot 1 identifies the mode and focused name; slot 7 is the live status.
+/* Palette 0 is the dark inventory/font; 2–6 remain exclusively commodity art.
+ * Slot 1 identifies the mode and focused row; slot 7 is the live status.
  * The color-zero/three entries preserve strong console-font contrast. */
+static const palette_color_t inventory_text[4]={INK,RGB(7,13,19),RGB(20,23,25),PAPER};
 static const palette_color_t trade_headers[3][4]={
-    {RGB(3,9,17),RGB(10,17,24),RGB(23,27,29),PAPER}, /* BUY: navy */
-    {RGB(2,12,11),RGB(9,21,18),RGB(23,28,24),PAPER}, /* SELL: teal */
+    {RGB(5,11,19),RGB(12,19,25),RGB(24,27,29),PAPER}, /* BUY: navy */
+    {RGB(3,13,13),RGB(10,21,19),RGB(23,28,24),PAPER}, /* SELL: teal */
     {RGB(16,8,3),RGB(22,15,5),RGB(29,24,16),PAPER}   /* disposal */
 };
 static const palette_color_t trade_status[4][4]={
-    {PAPER,RGB(23,25,26),RGB(9,14,21),RGB(3,6,13)}, /* neutral */
-    {PAPER,RGB(19,25,19),RGB(5,15,9),RGB(1,9,4)},   /* ready/profit */
-    {PAPER,RGB(29,23,13),RGB(18,10,2),RGB(12,5,0)},  /* caution */
-    {PAPER,RGB(29,20,18),RGB(20,7,8),RGB(14,2,3)}    /* loss/blocked */
+    {RGB(3,8,14),RGB(11,17,22),RGB(20,25,26),PAPER}, /* neutral action */
+    {INK,RGB(6,13,9),RGB(10,24,14),RGB(17,31,21)}, /* actual profit */
+    {INK,RGB(15,9,4),RGB(24,17,5),RGB(31,26,12)}, /* caution */
+    {INK,RGB(16,6,8),RGB(25,12,13),RGB(31,18,19)} /* actual loss / event */
 };
 static void market_focus(uint8_t good,uint8_t palette){
-    /* Do not tint the adjacent commodity tile (column 1). */
-    fill_bkg_rect_attributes(2u,MARKET_FIRST_ROW+good,8u,1u,palette);
+    uint8_t row=MARKET_FIRST_ROW+good;
+    /* Keep the authored icon and event-red price/marker independent of
+     * selection. All other columns follow the selected row. */
+    if(event_mask & (1u<<good)){
+        fill_bkg_rect_attributes(2u,row,8u,1u,palette);
+        fill_bkg_rect_attributes(15u,row,5u,1u,palette);
+    }else{
+        set_bkg_attribute_xy(0u,row,palette);
+        fill_bkg_rect_attributes(2u,row,18u,1u,palette);
+    }
 }
 static void status_palette(uint8_t status){
     set_bkg_palette(7u,1u,trade_status[status]);
 }
 void st_trade_dialog_accent(uint8_t tone) ST_TRADE_RENDER_BANKED {
+    set_bkg_palette(0u,1u,inventory_text);
     set_bkg_palette(1u,1u,trade_headers[tone]);
     fill_bkg_rect_attributes(0u,3u,20u,1u,1u);
+    fill_bkg_rect_attributes(0u,10u,20u,2u,1u);
+    fill_bkg_rect_attributes(0u,17u,20u,1u,1u);
 }
 void st_trade_profit_accent(int8_t sign,uint8_t init) ST_TRADE_RENDER_BANKED {
     status_palette(sign>0?1u:sign<0?3u:0u);
@@ -107,12 +120,16 @@ void st_trade_render_clear(void) ST_TRADE_RENDER_BANKED {
             fill_bkg_rect_attributes(10u,MARKET_FIRST_ROW,5u,ST_GOODS,0u);
         }
         event_mask=0u;
-        fill_bkg_rect_attributes(0u,2u,20u,1u,0u);
+        fill_bkg_rect_attributes(0u,0u,20u,1u,0u);
+        fill_bkg_rect_attributes(0u,2u,20u,2u,0u);
+        fill_bkg_rect_attributes(0u,14u,20u,1u,0u);
         fill_bkg_rect_attributes(0u,16u,20u,1u,0u);
     }else if(icons_active==ICONS_CONFIRM){
         set_bkg_attribute_xy(19u,5u,0u);
         fill_bkg_rect_attributes(0u,3u,20u,1u,0u);
+        fill_bkg_rect_attributes(0u,10u,20u,2u,0u);
         fill_bkg_rect_attributes(0u,13u,20u,1u,0u);
+        fill_bkg_rect_attributes(0u,17u,20u,1u,0u);
     }
     icons_active=ICONS_CLEAR;
 }
@@ -135,7 +152,7 @@ static void market_footer(const STGame *g,uint8_t selected,uint8_t selling){
     /* On a disrupted market, palette 7 remains the event red. A normal
      * available action is neutral; refusal still carries explicit text. */
     if(event_mask)fill_bkg_rect_attributes(0u,16u,20u,1u,status==ST_MARKET_READY?0u:7u);
-    else status_palette(status==ST_MARKET_READY?1u:
+    else status_palette(status==ST_MARKET_READY?0u:
         status==ST_MARKET_DEBT || status==ST_MARKET_NO_FUNDS?3u:2u);
 }
 void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED {
@@ -143,6 +160,9 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
     const uint16_t *counts=selling ? g->cargo : g->galaxy.systems[g->current].stock;
     uint8_t i;
     event_mask=0u;
+    set_bkg_palette(0u,1u,inventory_text);
+    fill_bkg_rect(0u,0u,20u,1u,0u);
+    gotoxy(0,0);printf("MARKET  HOLD %u/%u",(unsigned)st_game_hold(g),(unsigned)st_game_cargo_bays(g));
     set_bkg_data(TILE_COMMODITY,ST_GOODS,commodity_tiles);
     set_bkg_palette(ICON_PALETTE_START,5u,icon_palettes[0]);
     gotoxy(2,3);printf("GOODS");
@@ -173,7 +193,9 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
     icons_active=ICONS_MARKET;
     market_selected=selected;
     set_bkg_palette(1u,1u,trade_headers[selling?1u:0u]);
-    fill_bkg_rect_attributes(0u,2u,20u,1u,1u);
+    fill_bkg_rect_attributes(0u,0u,20u,1u,1u);
+    fill_bkg_rect_attributes(0u,2u,20u,2u,1u);
+    fill_bkg_rect_attributes(0u,14u,20u,1u,1u);
     market_focus(selected,1u);
     if(event_mask)status_palette(3u);
     fill_bkg_rect_attributes(0u,16u,20u,1u,7u);
