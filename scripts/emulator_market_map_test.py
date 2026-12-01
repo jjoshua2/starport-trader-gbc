@@ -752,7 +752,7 @@ def check_local_chart(build_rom,planner,directory):
         for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
             assert read_pattern(191+ord(ch)-65)==expected_pattern(headings[ch],0),ch
         top=region(p,0,0,20,1)[0]
-        assert top[0:3]==bytes([204,191,212]),top
+        assert top[0:3]==[204,191,212],top
         def has_label(name,ink):
             x,y,_=points[name]
             width=sum(len(font[ch][0])+1 for ch in name)-1
