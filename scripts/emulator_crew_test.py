@@ -114,11 +114,19 @@ def portrait_pixels(p):
 
 
 def panel_state(p):
-    return (
-        tuple(bytes(p.memory[0x9800+32*y:0x9800+32*y+20]) for y in range(18)),
-        tuple(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18)),
-        bytes(p.memory[1,0x8000:0x8000+28*16]),
-    )
+    tiles = tuple(bytes(p.memory[0x9800+32*y:0x9800+32*y+20]) for y in range(18))
+    attrs = tuple(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
+    # LCDC bit 4 selects unsigned 0x8000 or signed 0x9000 addressing.
+    # GBDK set_bkg_data honors it; compare only referenced bank-1 patterns,
+    # not inactive/unused tiles or the unrelated OBJ tile address space.
+    unsigned = bool(p.memory[0xff40] & 0x10)
+    used = sorted({tile for row, attributes in zip(tiles, attrs)
+                   for tile, attr in zip(row, attributes) if attr & 8})
+    patterns = []
+    for tile in used:
+        addr = 0x8000 + 16*tile if unsigned else 0x9000 + 16*(tile if tile < 128 else tile-256)
+        patterns.append((tile, bytes(p.memory[1,addr:addr+16])))
+    return tiles, attrs, tuple(patterns)
 
 
 def measure_recruit_return(p, expected):
