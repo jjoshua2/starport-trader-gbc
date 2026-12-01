@@ -18,19 +18,10 @@
 enum { FIRST_MOON=0, FIRST_SKILL=4, FIRST_RECORD=7, FIRST_CARGO=10,
        MEDICINE_PICKUP=13, ARTIFACT_PICKUP=14, ARTIFACT_DELIVERY=15 };
 
-/* Reserve fixed destinations of the original campaign, including those
- * whose encounter logic has not yet been ported. */
-static uint8_t fixed_world(uint8_t world){
-    switch(world){
-        case 0: case 6: case 17: case 22: case 32: case 41:
-        case 50: case 59: case 67: case 82: case 109: case 118:
-            return 1u;
-        default:return 0u;
-    }
-}
+/* Fixed destinations are also excluded from starting-port selection. */
 static uint8_t occupied(const STGame *g,uint8_t world){
     uint8_t i;
-    if(fixed_world(world) || world==g->current)return 1u;
+    if(st_fixed_quest_world(world) || world==g->current)return 1u;
     for(i=0;i<ST_CAMPAIGN_LOCATIONS;i++)
         if(g->campaign.locations[i]==world)return 1u;
     return 0u;
@@ -115,7 +106,7 @@ uint8_t st_campaign_wild_valid(const STGame *g) ST_GAME_BANKED {
     if(g->wild.status>2u)return 0u;
     if(g->wild.status && w!=ST_EVENT_NO_LOCATION)return 0u;
     if(w!=ST_EVENT_NO_LOCATION){
-        if(w>=ST_SYSTEMS || fixed_world(w) || w==g->campaign_extra.jarek_location ||
+        if(w>=ST_SYSTEMS || st_fixed_quest_world(w) || w==g->campaign_extra.jarek_location ||
            w==g->campaign_extra.invasion_location)return 0u;
         for(i=0u;i<ST_CAMPAIGN_LOCATIONS;i++)if(g->campaign.locations[i]==w)return 0u;
     }
@@ -253,19 +244,19 @@ void st_campaign_init(STGame *g) ST_GAME_BANKED {
  * special event. The port reserves fixed quest destinations up front and
  * its random event placement already excludes the starting world. */
 void st_campaign_lottery_init(STGame *g) ST_GAME_BANKED {
-    g->lottery_location=g->difficulty<2u && !fixed_world(g->current) ?
+    g->lottery_location=g->difficulty<2u && !st_fixed_quest_world(g->current) ?
         g->current : ST_EVENT_NO_LOCATION;
 }
 uint8_t st_campaign_valid(const STGame *g) ST_GAME_BANKED {
     uint8_t i,j,w;
     if(g->lottery_location!=ST_EVENT_NO_LOCATION &&
-       (g->lottery_location>=ST_SYSTEMS || fixed_world(g->lottery_location)))return 0u;
+       (g->lottery_location>=ST_SYSTEMS || st_fixed_quest_world(g->lottery_location)))return 0u;
     if(g->campaign.moon_bought>1u || g->campaign.medicine>2u || g->campaign.artifact>1u)
         return 0u;
     for(i=0;i<ST_CAMPAIGN_LOCATIONS;i++){
         w=g->campaign.locations[i];
         if(w==ST_EVENT_NO_LOCATION)continue;
-        if(w>=ST_SYSTEMS || fixed_world(w))return 0u;
+        if(w>=ST_SYSTEMS || st_fixed_quest_world(w))return 0u;
         for(j=0;j<i;j++)if(g->campaign.locations[j]==w)return 0u;
     }
     if(g->campaign_extra.jarek>2u || g->campaign_extra.invasion>ST_INVASION_ACKNOWLEDGED)return 0u;
@@ -273,12 +264,12 @@ uint8_t st_campaign_valid(const STGame *g) ST_GAME_BANKED {
        (g->campaign_extra.invasion && g->campaign_extra.invasion_location!=ST_EVENT_NO_LOCATION))return 0u;
     w=g->campaign_extra.jarek_location;
     if(w!=ST_EVENT_NO_LOCATION){
-        if(w>=ST_SYSTEMS || fixed_world(w) || w==g->campaign_extra.invasion_location)return 0u;
+        if(w>=ST_SYSTEMS || st_fixed_quest_world(w) || w==g->campaign_extra.invasion_location)return 0u;
         for(i=0;i<ST_CAMPAIGN_LOCATIONS;i++)if(g->campaign.locations[i]==w)return 0u;
     }
     w=g->campaign_extra.invasion_location;
     if(w!=ST_EVENT_NO_LOCATION){
-        if(w>=ST_SYSTEMS || fixed_world(w) ||
+        if(w>=ST_SYSTEMS || st_fixed_quest_world(w) ||
            st_travel_distance(&g->galaxy.systems[w],&g->galaxy.systems[ST_EVENT_GEMULON])<70u)return 0u;
         for(i=0;i<ST_CAMPAIGN_LOCATIONS;i++)if(g->campaign.locations[i]==w)return 0u;
     }
