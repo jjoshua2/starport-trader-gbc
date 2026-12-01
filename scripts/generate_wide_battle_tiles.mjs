@@ -48,5 +48,27 @@ function packHeader(header){
  const section="#if !defined(ST_WIDE_PACKED_ART) || defined(ST_WIDE_DECODE_BENCH)\n"+raw+"#endif\n#if defined(ST_WIDE_PACKED_ART) || defined(ST_WIDE_DECODE_BENCH)\n/* One nonzero mask followed by the nonzero bytes of each eight-byte group. */\nstatic const uint16_t wide_hull_offsets[10]={"+offsets.map(x=>x+"u").join(",")+"};\nstatic const uint8_t wide_hull_packed["+packed.length+"u]={\n"+rows.join("\n")+"\n};\n#endif\n";
  return header.replace(raw,section);
 }
+function appendTileMasks(header){
+ const raw=header.split("wide_hulls[10][448u]={")[1].split("};")[0];
+ const b=[...raw.matchAll(/0x([0-9a-fA-F]{2})/g)].map(x=>parseInt(x[1],16));
+ if(b.length!==4480)throw Error("raw hull length");
+ let packed=[],offsets=[];
+ for(let h=0;h<10;h++){
+  offsets.push(packed.length);
+  for(let i=h*448;i<(h+1)*448;i+=64){
+   let mask=0,literals=[];
+   for(let j=0;j<4;j++){let tile=b.slice(i+j*16,i+(j+1)*16);if(tile.some(Boolean)){mask|=1<<j;literals.push(...tile)}}
+   packed.push(mask,...literals);
+  }
+ }
+ for(let h=0;h<10;h++){
+  let idx=offsets[h],out=[];
+  for(let i=0;i<7;i++){let mask=packed[idx++];for(let j=0;j<4;j++)if(mask&(1<<j)){out.push(...packed.slice(idx,idx+16));idx+=16}else out.push(...Array(16).fill(0))}
+  if(out.some((x,i)=>x!==b[h*448+i])||idx!==(offsets[h+1]??packed.length))throw Error("tile masks roundtrip");
+ }
+ const rows=[];for(let i=0;i<packed.length;i+=16)rows.push("    "+packed.slice(i,i+16).map(x=>"0x"+x.toString(16).padStart(2,"0")).join(",")+",");
+ const section="\n#ifdef ST_WIDE_DECODE_BENCH\n/* One four-tile presence mask, then exact nonempty 16-byte tiles. */\nstatic const uint16_t wide_tile_offsets[10]={"+offsets.map(x=>x+"u").join(",")+"};\nstatic const uint8_t wide_tile_packed["+packed.length+"u]={\n"+rows.join("\n")+"\n};\n#endif\n";
+ return header.replace(/#endif\n$/,section+"#endif\n");
+}
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
-writeFileSync(new URL('../src/wide_battle_tiles.h',import.meta.url),packHeader(wideGenerate(read('generate_hangar_tiles.py'),read('../src/battle_scene_art.c'),read('../src/cinematic_tiles.h'))));
+writeFileSync(new URL('../src/wide_battle_tiles.h',import.meta.url),appendTileMasks(packHeader(wideGenerate(read('generate_hangar_tiles.py'),read('../src/battle_scene_art.c'),read('../src/cinematic_tiles.h')))));

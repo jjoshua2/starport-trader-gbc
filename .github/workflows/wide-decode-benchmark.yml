@@ -9,6 +9,9 @@ on:
       - 'tests/wide_decode_probe.c'
       - 'scripts/emulator_wide_decode_probe.py'
       - '.github/workflows/wide-decode-benchmark.yml'
+      - 'tests/wide_dma_probe*'
+      - 'scripts/emulator_wide_dma_probe.py'
+      - 'scripts/generate_wide_battle_tiles.mjs'
 permissions:
   contents: read
 jobs:
@@ -26,3 +29,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install 'pyboy==2.9.0'
       - run: python scripts/emulator_wide_decode_probe.py build/wide-decode-probe.gbc
+      - name: Compile and test paired aligned DMA transfer probe
+        run: |
+          "$LCC_PATH" -Wm-yC -Wm-ynSTWIDEDMA -Wm-yt0x19 -Wm-yo2 -o build/wide-dma-probe.gbc tests/wide_dma_probe.c
+          python scripts/emulator_wide_dma_probe.py build/wide-dma-probe.gbc
