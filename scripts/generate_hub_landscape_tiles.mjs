@@ -105,19 +105,30 @@ function hubLandscape(){
  return {header,counts:patterns.map(a=>a.length/16),bytes:patterns.reduce((n,a)=>n+a.length,0)+8*72+40*16};
 }
 function terminalLandscape(){
- const W=160,H=80,a=new Uint8Array(W*H),attrs=new Uint8Array(200).fill(15);
- const p=(x,y,c)=>{if(x>=0&&x<W&&y>=0&&y<H)a[y*W+x]=c};
+ const W=160,H=112,a=new Uint8Array(W*H),attrs=new Uint8Array(280).fill(15);
+ // Keep the approved main architecture at its old screen coordinates;
+ // paint another 24 pixels of orbital sky and eight of foreground.
+ const p=(x,y,c)=>{y+=24;if(x>=0&&x<W&&y>=0&&y<H)a[y*W+x]=c};
  const rect=(x,y,w,h,c)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)p(i,j,c)};
  function line(x,y,X,Y,c){let dx=Math.abs(X-x),sx=x<X?1:-1,dy=-Math.abs(Y-y),sy=y<Y?1:-1,e=dx+dy;for(;;){p(x,y,c);if(x===X&&y===Y)break;let d=2*e;if(d>=dy){e+=dy;x+=sx}if(d<=dx){e+=dx;y+=sy}}}
- function poly(q,c){for(let y=0;y<H;y++)for(let x=0;x<W;x++){let inside=false;for(let i=0,j=q.length-1;i<q.length;j=i++){let [xi,yi]=q[i],[xj,yj]=q[j];if((yi>y)!=(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside}if(inside)p(x,y,c)}}
- function palette(x,y,w,h,n){for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)attrs[j*20+i]=8+n}
+ function poly(q,c){for(let y=-24;y<H-24;y++)for(let x=0;x<W;x++){let inside=false;for(let i=0,j=q.length-1;i<q.length;j=i++){let [xi,yi]=q[i],[xj,yj]=q[j];if((yi>y)!=(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside}if(inside)p(x,y,c)}}
+ function palette(x,y,w,h,n){for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)attrs[(j+3)*20+i]=8+n}
  // Sky, orbital body and atmospheric rim. All details are invented, static
  // scenery; no hidden world resources, game RNG or event forecasting.
  for(const [x,y] of [[3,2],[13,6],[28,1],[48,5],[66,2],[82,8],[91,1],[103,5],[148,2],[155,13],[7,18],[51,17]])p(x,y,2);
- for(let y=0;y<26;y++)for(let x=110;x<157;x++){const dx=x-134,dy=y-6;
+ for(const [x,y] of [[8,-19],[24,-10],[41,-20],[56,-6],[76,-15],[94,-20],[104,-7],[155,-18]]){p(x,y,2);if(x%3===0)p(x+1,y,1)}
+ // The planet's formerly cropped upper hemisphere is now visible.
+ for(let y=-24;y<26;y++)for(let x=110;x<157;x++){const dx=x-134,dy=y-6;
   if(dx*dx+dy*dy<=22*22){let shade=dx+dy<-8?2:1;if(dx*dx+dy*dy>=20*20&&dx+dy<8)shade=3;if((y+Math.floor(x/4))%8===0&&shade===2)shade=1;p(x,y,shade)}}
  for(let x=105;x<160;x++){let d=x-134,y=12+Math.floor(d*d/105);p(x,y,3);p(x,y+1,2)}
  // Distant skyline and overhead transit line, seen through the station.
+ // Taller silhouettes in the reclaimed sky frame the planet instead of
+ // placing another disconnected banner above the architecture.
+ for(const [x,y,w] of [[5,-8,9],[30,-3,7],[55,-11,8],[83,-4,8]]){
+  rect(x,y,w,26-y,1);line(x,y,x+w-1,y,2);line(x,y,x,25,2);
+  line(x+(w>>1),y-5,x+(w>>1),y,2);p(x+(w>>1),y-6,3);
+  for(let j=y+3;j<24;j+=5)p(x+3,j,2);
+ }
  for(const [x,y,w,end] of [[0,12,8,36],[10,18,7,34],[20,8,12,35],[35,16,9,34],[46,11,10,38],[62,6,8,29],[74,13,10,31],[98,11,9,35],[110,19,6,39],[145,9,10,37]]){
   rect(x,y,w,end-y,1);line(x,y,x+w-1,y,2);line(x,y,x,end-1,2);
   for(let j=y+4;j<end-2;j+=4)for(let i=x+3;i<x+w-1;i+=4)p(i,j,2);
@@ -163,6 +174,10 @@ function terminalLandscape(){
   rect(x,y,7,9,0);rect(x+1,y,5,3,2);line(x+1,y,x+5,y,3);line(x+1,y+4,x+1,y+7,2);p(x+3,y+5,3);
  }
  for(const y of [64,67,70]){line(2,y,15,y,2);line(145,y,158,y,2)}
+ // Continue the same perspective deck down into the former footer.
+ rect(0,80,160,8,1);line(0,80,159,80,2);
+ line(9,79,1,87,3);line(153,79,159,85,3);
+ for(const x of [18,45,109,137]){rect(x,84,8,2,2);p(x,84,3)}
  // Original compact 5x5 letters with a one-pixel dark silhouette.
  // Leave all other pixels of the architecture visible, even inside
  // the label cells. No opaque black rectangle or padding tiles.
@@ -179,6 +194,7 @@ function terminalLandscape(){
   L:["10000","10000","10000","10000","11111"],
   M:["10001","11011","10101","10001","10001"],
   N:["10001","11001","10101","10011","10001"],
+  O:["01110","10001","10001","10001","01110"],
   P:["11110","10001","11110","10000","10000"],
   R:["11110","10001","11110","10010","10001"],
   S:["01111","10000","01110","00001","11110"],
@@ -189,7 +205,7 @@ function terminalLandscape(){
   ":":["0","1","0","1","0"],
   " ":["00","00","00","00","00"]
  };
- const labels=[[1,1,"MARKET"],[7,3,"GALAXY MAP"],[0,5,"SHIPYARD"],[12,6,"SERVICE"],[15,7,"BANK"],[1,9,"CAREER"],[0,2,"L:MKT R:MAP"]];
+ const labels=[[1,1,"MARKET"],[7,3,"GALAXY MAP"],[0,5,"SHIPYARD"],[12,6,"SERVICE"],[15,7,"BANK"],[1,9,"CAREER"],[0,10,"L:MKT R:MAP"],[10,10,"A:OPEN B:TITLE"]];
  const signs=[];
  for(let k=0;k<labels.length;k++){
   const [x,y,label]=labels[k],pixels=[];let px=x*8+(k<6?6:1);
@@ -204,9 +220,9 @@ function terminalLandscape(){
   for(const [i,j] of pixels)p(i,j,3);
   // Common sign ramp; selected ink changes only its brightest color.
   palette(x,y,w,1,7);
-  signs.push([x,y,w]);
+  signs.push([x,y+3,w]);
  }
- const plaqueX=19,plaqueY=4;
+ const plaqueX=19,plaqueY=7;
  // This is part of the actual entrance cladding, not a separate flag.
  rect(plaqueX*8,plaqueY*8,8,8,1);line(152,32,159,32,2);
  const seen=new Map(),patterns=[],map=[];
@@ -216,16 +232,16 @@ function terminalLandscape(){
   if(!seen.has(key)){seen.set(key,patterns.length);patterns.push(data)}
   const k=seen.get(key);return k<91?k:k+6;
  }
- for(let y=0;y<10;y++)for(let x=0;x<20;x++){
+ for(let y=0;y<14;y++)for(let x=0;x<20;x++){
   const i=y*20+x;
-  if((y===6||y===7)&&x>=8&&x<=10){map.push(91+(y-6)*3+x-8);attrs[i]=15;continue}
+  if((y===9||y===10)&&x>=8&&x<=10){map.push(91+(y-9)*3+x-8);attrs[i]=15;continue}
   if(x===plaqueX&&y===plaqueY){map.push(255);continue}
   map.push(intern(tile(x,y)));
  }
  // Selected arrows are tiny preloaded tile variants, not OAM sprites.
  const selected=[];
  for(const [x,y,w] of signs.slice(0,6)){
-  const X=x*8,Y=y*8,old=a.slice(),points=[[1,2],[2,3],[3,4],[2,5],[1,6]];
+  const X=x*8,Y=(y-3)*8,old=a.slice(),points=[[1,2],[2,3],[3,4],[2,5],[1,6]];
   for(const [i,j] of points)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)p(X+i+dx,Y+j+dy,0);
   for(const [i,j] of points)p(X+i,Y+j,3);
   selected.push(intern(tile(x,y)));

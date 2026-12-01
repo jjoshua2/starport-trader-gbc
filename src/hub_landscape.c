@@ -35,12 +35,13 @@ void st_terminal_sign_focus(uint8_t item,uint8_t selected) __banked {
     uint8_t x=sign[0],row=sign[1],tile;
     tile=selected?terminal_selected[item]:terminal_map[(uint16_t)row*20u+x];
     VBK_REG=VBK_TILES;
-    set_bkg_tiles(x,row+6u,1u,1u,&tile);
-    fill_bkg_rect_attributes(x,row+6u,sign[2],1u,selected?14u:15u);
+    set_bkg_tiles(x,row+3u,1u,1u,&tile);
+    fill_bkg_rect_attributes(x,row+3u,sign[2],1u,selected?14u:15u);
     VBK_REG=VBK_TILES;
 }
 static void draw_terminal(uint8_t accent){
     set_bkg_palette(1u,2u,terminal_inks[0]);
+    set_bkg_palette(0u,1u,terminal_sky);
     set_bkg_palette(7u,1u,terminal_sky);
     set_bkg_palette(6u,1u,terminal_selected_ink);
     VBK_REG=VBK_ATTRIBUTES;
@@ -51,9 +52,9 @@ static void draw_terminal(uint8_t accent){
     set_bkg_data(0u,ST_TERMINAL_TILES,terminal_patterns);
 #endif
     set_bkg_data(255u,1u,terminal_plaques+(uint16_t)accent*16u);
-    set_bkg_tiles(0u,6u,20u,10u,terminal_attrs);
+    set_bkg_tiles(0u,3u,20u,14u,terminal_attrs);
     VBK_REG=VBK_TILES;
-    set_bkg_tiles(0u,6u,20u,10u,terminal_map);
+    set_bkg_tiles(0u,3u,20u,14u,terminal_map);
 }
 void st_draw_hub_landscape(uint8_t tech,uint8_t politics) __banked {
     uint8_t accent=politics<17u?government_accent[politics]:0u;

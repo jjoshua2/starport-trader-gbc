@@ -40,13 +40,36 @@ def terminal_label(p,item):
     m,attrs,signs,selected,_=terminal_data()
     x,y,w=signs[item]
     start=20*y+x
-    off=0x9800+32*(y+6)+x
+    off=0x9800+32*(y+3)+x
     actual=tuple(p.memory[0,off:off+w])
     ink=tuple(p.memory[1,off:off+w])
     base=m[start:start+w]
     if actual==base and ink==(15,)*w:return False
     if item<6 and actual==(selected[item],)+base[1:] and ink==(14,)*w:return True
     return None
+
+def terminal_hud(p):
+    # Read the actual physical telemetry cells; logical compatibility
+    # rows below are reconstructed from these, never from game memory.
+    def text(x,y,n):
+        off=0x9800+32*y+x
+        return "".join(chr(v+32) for v in p.memory[0,off:off+n]).strip()
+    name=text(0,0,14)
+    day=text(14,0,6)
+    credits=text(0,1,14)
+    cargo=text(14,1,6)
+    fuel=text(0,2,7)
+    off=0x9800+32*14+7
+    ship=""
+    for i in range(13):
+        if p.memory[1,off+i]!=0:break
+        ship+=chr(p.memory[0,off+i]+32)
+    if not (name and re.fullmatch(r"D\d{1,5}",day)
+            and re.fullmatch(r"Cr:\d{1,10}",credits)
+            and re.fullmatch(r"C\d{1,2}/\d{1,2}",cargo)
+            and re.fullmatch(r"F\d{1,2}/\d{1,2}",fuel) and ship):
+        return None
+    return name,day[1:],credits[3:],cargo[1:],fuel[1:],ship
 
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
@@ -60,16 +83,27 @@ def screen_lines(emulator):
     # Recover logical labels only from the actual native glyph tile
     # sequence and selection attributes, not from the expected row alone.
     if rows[17]=="START:SAVE SEL:INFO" and emulator.memory[1,0x9800+14*32]&8:
-        for row in range(6,16):
+        hud=terminal_hud(emulator)
+        for row in range(3,17):
             off=0x9800+32*row
             cells=emulator.memory[0,off:off+20]
             attrs=emulator.memory[1,off:off+20]
             rows[row]="".join(" " if at&8 else chr(v+0x20)
                               for v,at in zip(cells,attrs)).strip()
-        labels=("MARKET","GALAXY MAP","SHIPYARD","SERVICE","BANK","CAREER","L:MKT R:MAP")
+        labels=("MARKET","GALAXY MAP","SHIPYARD","SERVICE","BANK","CAREER","L:MKT R:MAP","A: OPEN B:TITLE")
         for item,(_,y,_) in enumerate(terminal_data()[2]):
             state=terminal_label(emulator,item)
-            if state is not None:rows[y+6]=("> " if state else "")+labels[item]
+            if state is not None:
+                # Preserve semantic menu positions for controller tests.
+                row=(8 if item==6 else 16 if item==7 else y+3)
+                rows[row]=("> " if state else "")+labels[item]
+        if hud:
+            name,day,credits,cargo,fuel,ship=hud
+            rows[1]=name
+            rows[3]="Credits: "+credits
+            rows[4]="Day "+day+" Fuel "+fuel
+            rows[5]=ship+" "+cargo+" bays"
+            rows[14]=""
         return rows
     viewport = (12,7,8,9,166) if rows[17]=="START:SAVE SEL:INFO" else (15,5,5,6,123) if rows[3]=="SERVICE SHIP" else None
     if viewport is not None:

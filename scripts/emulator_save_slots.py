@@ -37,7 +37,7 @@ def assert_combat_options(p, profile):
 def leave_combat_options(p):
     for _ in range(3):
         press(p,"b")
-    assert screen_lines(p)[0]=="STARPORT TRADER",screen_lines(p)
+    assert screen_lines(p)[17]=="START:SAVE SEL:INFO",screen_lines(p)
 
 def configure_combat(p, slot):
     open_combat_options(p)

@@ -7,6 +7,7 @@
 #include <gb/cgb.h>
 #include <gbdk/console.h>
 #include <stdio.h>
+#include <string.h>
 #include "service_ui.h"
 #include "encounter_ui.h"
 #include "ui_colors.h"
@@ -138,39 +139,58 @@ static void hub_text_at(uint8_t x,uint8_t row,const char *s,uint8_t menu){
     set_bkg_tiles(x,row,n,1u,tiles);
 }
 static void hub_text(uint8_t row,const char *s,uint8_t menu){hub_text_at(0u,row,s,menu);}
+/* Three-row instrument strip, one consistent night palette. Fuel's
+ * only quantity appears immediately beside its shared condition gauge.
+ * Full uint32 credits, uint16 day, and the largest legal cargo fit. */
+static void terminal_hud(const STGame *g){
+    const char *ship=g->ship_type==ST_SHIP_GRASSHOPPER?"Grasshop.":st_shiptypes[g->ship_type].name;
+    hub_text_at(0u,0u,st_system_names[g->current],0u);
+    gotoxy(14u,0u);printf("D%u",(unsigned)g->days);
+    gotoxy(0u,1u);printf("Cr:");amount(g->credits);
+    gotoxy(14u,1u);printf("C%u/%u",(unsigned)st_game_hold(g),(unsigned)st_game_cargo_bays(g));
+    set_bkg_data(204u,9u,st_gauge_patterns);
+    gotoxy(0u,2u);printf("F%u/%u",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
+    gotoxy(13u,2u);putchar('H');
+    dock_gauge(7u,2u,g->fuel,st_game_fuel_tanks(g));
+    dock_gauge(14u,2u,g->hull,st_game_hull_max(g));
+    /* A small nameplate in the actual berth, not a dedicated HUD row. */
+    hub_text_at(7u,14u,ship,0u);
+    fill_bkg_rect_attributes(7u,14u,(uint8_t)strlen(ship),1u,0u);
+    VBK_REG=VBK_TILES;
+    hub_text(17u,"START:SAVE SEL:INFO",0u);
+}
 /* Bank the hub renderer separately to leave room for new controller paths. */
 void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED {
     static const char *const names[]={"MARKET","GALAXY MAP","SHIPYARD","SERVICE","BANK","CAREER"};
     uint8_t i;
     terminal_active=g->galaxy.systems[g->current].market.tech==7u;
+    if(terminal_active){
+        st_ui_colors_begin(1u);
+        st_draw_dock_view(g,7u);
+        terminal_hud(g);
+        if(feedback!=ST_ENC_OUTCOME_ADVANCED && feedback!=ST_ENC_OUTCOME_STILL_FIGHTING){
+            fill_bkg_rect(0u,6u,20u,1u,0u);
+            fill_bkg_rect_attributes(0u,6u,20u,1u,ST_UI_CAUTION);
+            VBK_REG=VBK_TILES;
+        }
+        st_draw_encounter_notice(feedback,6u);
+        st_terminal_sign_focus(selected,1u);
+        return;
+    }
     dock_screen_begin();
-    if(terminal_active)st_draw_dock_view(g,7u);
     gotoxy(0,3);printf("Credits: ");amount(g->credits);
     gotoxy(0,4);printf("Day %u Fuel %u/%u",(unsigned)g->days,(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
     gotoxy(0,5);printf("%s %u/%u bays",g->ship_type==ST_SHIP_GRASSHOPPER?"Grasshop.":st_shiptypes[g->ship_type].name,(unsigned)st_game_hold(g),(unsigned)st_game_cargo_bays(g));
-    if(terminal_active && feedback!=ST_ENC_OUTCOME_ADVANCED && feedback!=ST_ENC_OUTCOME_STILL_FIGHTING){
-        /* Never paint a disclosed encounter warning over noisy scenery. */
-        fill_bkg_rect(0u,6u,20u,1u,0u);
-        fill_bkg_rect_attributes(0u,6u,20u,1u,ST_UI_CAUTION);
-        VBK_REG=VBK_TILES;
-    }
     st_draw_encounter_notice(feedback,6u);
-    if(!terminal_active){
-        for(i=0u;i<sizeof(st_hub_rows);++i)
-            hub_text(st_hub_rows[i],names[i],i==selected?2u:1u);
-        hub_text(8u,"L:MKT R:MAP",0u);
-    }
+    for(i=0u;i<sizeof(st_hub_rows);++i)
+        hub_text(st_hub_rows[i],names[i],i==selected?2u:1u);
+    hub_text(8u,"L:MKT R:MAP",0u);
     hub_text(16u,"A: OPEN B:TITLE",0u);
     hub_text(17u,"START:SAVE SEL:INFO",0u);
     st_ui_color_row(3u,ST_UI_INFO);
-    if(terminal_active){
-        dock_status(g,2u);
-        st_terminal_sign_focus(selected,1u);
-    }else{
-        st_ui_color_row(8u,ST_UI_INFO);
-        dock_status(g,2u);
-        st_draw_dock_view(g,7u);
-        dock_focus(st_hub_rows[selected],1u,12u);
-    }
+    st_ui_color_row(8u,ST_UI_INFO);
+    dock_status(g,2u);
+    st_draw_dock_view(g,7u);
+    dock_focus(st_hub_rows[selected],1u,12u);
 }
 

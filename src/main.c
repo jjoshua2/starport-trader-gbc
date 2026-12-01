@@ -226,7 +226,8 @@ static void draw(void){
         return;
     }
     if(page==PAGE_SHIP_LIST && !ship_details){st_draw_ship_showcase(&game,chosen_ship);return;}
-    header();
+    /* Art-first terminal draws its own compact location instruments. */
+    if(page!=PAGE_HUB || game.galaxy.systems[game.current].market.tech!=7u)header();
     if(page==PAGE_SERVICE_TIP){st_draw_service_tip(&game,tip_yes);return;}
     if(page==PAGE_SERVICE){st_draw_service(&game,service_choice,service_done);return;}
     if(page==PAGE_PORT_REPORT){st_draw_port_report(&game);return;}

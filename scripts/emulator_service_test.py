@@ -3,7 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil, subprocess, sys
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option, terminal_data, terminal_label
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, terminal_data, terminal_label, terminal_hud
 from emulator_autosave_test import raw
 
 def complete_map(p):
@@ -15,7 +15,7 @@ def dock_art(p,row):
     if hub and p.memory[1,0x9800+14*32]&8:
         # Check the actual map, attributes and uploaded art bytes.
         m,attrs,signs,selected,patterns=terminal_data()
-        states=[terminal_label(p,i) for i in range(7)]
+        states=[terminal_label(p,i) for i in range(8)]
         assert None not in states and states.count(True)==1,states
         focus=states.index(True)
         sx,sy,sw=signs[focus]
@@ -24,12 +24,18 @@ def dock_art(p,row):
             addr=0x8000+v*16 if unsigned else 0x9000+16*(v if v<128 else v-256)
             return tuple(p.memory[1,addr:addr+16])
         result=[]
-        for y in range(10):
+        hud=terminal_hud(p)
+        assert hud is not None,hud
+        ship_label=hud[-1]
+        for y in range(14):
             for x in range(20):
-                i=y*20+x;pos=0x9800+32*(y+6)+x
+                i=y*20+x;pos=0x9800+32*(y+3)+x
                 attr=p.memory[1,pos]
-                if y==0 and not p.memory[1,0x9800+6*32]&8:
+                if y==3 and not p.memory[1,0x9800+6*32]&8:
                     assert attr==4,(x,y,attr)
+                    continue
+                if y==11 and 7<=x<7+len(ship_label):
+                    assert attr==0 and p.memory[0,pos]==ord(ship_label[x-7])-32
                     continue
                 active=y==sy and sx<=x<sx+sw
                 want=selected[focus] if active and x==sx else m[i]
@@ -262,8 +268,12 @@ def check_tech_docks(rom,planner):
                 img=p.screen.image.convert("RGB")
                 if is_scene:
                     assert len(img.crop((0,48,160,128)).getcolors())>=8
-                    check_condition_gauge(p,1,2,3,40)
-                    check_condition_gauge(p,8,2,3,40)
+                    check_condition_gauge(p,7,2,3,40)
+                    check_condition_gauge(p,14,2,3,40)
+                    assert terminal_hud(p)[1:]==('0','1000','0/15','14/14','Gnat'),terminal_hud(p)
+                    assert screen_lines(p)[0]!="STARPORT TRADER"
+                    assert all(p.memory[1,0x9800+3*32+x]&8 for x in range(20))
+                    assert all(p.memory[1,0x9800+16*32+x]&8 for x in range(20))
                     assert len(set(art))>=30
                     assert screen_lines(p)[7]=="> MARKET"
                     assert screen_lines(p)[8]=="L:MKT R:MAP"
@@ -298,6 +308,27 @@ def check_tech_docks(rom,planner):
                     press(p,"right");assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
                     press(p,"b")
                     assert dock_art(p,7)==art
+                    p.tick(1,render=True)
+                    img=p.screen.image.convert("RGB")
+                    # Complete T7 return and cold-resume frames, including art,
+                    # signs and normal CPU speed. The map includes both banks.
+                    press(p,"select")
+                    p.button_press("b")
+                    for returned in range(1,13):
+                        p.tick(1,render=False)
+                        if returned==2:p.button_release("b")
+                        if complete_map(p)==first and not p.memory[0xFF4D]&0x80:break
+                    else:raise AssertionError("T7 full return exceeded 12 frames")
+                    p.button_release("b");p.tick(3,render=False)
+                    press(p,"b") # title; same saved career, no mutation
+                    p.button_press("a")
+                    for resumed in range(1,13):
+                        p.tick(1,render=False)
+                        if resumed==2:p.button_release("a")
+                        if complete_map(p)==first and not p.memory[0xFF4D]&0x80:break
+                    else:raise AssertionError("T7 resume exceeded 12 frames")
+                    p.button_release("a");p.tick(3,render=False)
+                    print(f"PASS: complete T7 return {returned}f, resume {resumed}f")
                     p.tick(1,render=True)
                     img=p.screen.image.convert("RGB")
                 else:

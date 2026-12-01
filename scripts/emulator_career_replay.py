@@ -158,7 +158,7 @@ class Playthrough:
                 # Tile-map writes can straddle frame boundaries; wait for the
                 # destination header as well as the page's action controls.
                 lambda rows: rows[1] == world and (
-                    (rows[0] == "STARPORT TRADER" and self.is_hub(rows))
+                    self.is_hub(rows)
                     or (rows[0] == "SPACE ENCOUNTER" and rows[17].startswith("A OK B ")))
             )
             assert lines[1] == world, lines
