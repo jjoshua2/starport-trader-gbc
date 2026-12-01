@@ -165,7 +165,9 @@ static uint8_t train(STGame *g,uint8_t kind){
 uint8_t st_rare_options(const STGame *g,uint8_t actions[4]) ST_GAME_BANKED {
     uint8_t kind=g->encounter.kind,n=0u;
     if(kind==ST_ENC_CUSTOMS){
-        if(g->encounter.session.hostile){actions[0]=ST_ENC_ACTION_ATTACK;actions[1]=ST_ENC_ACTION_FLEE;return 2u;}
+        /* Older preview records may still label a provoked patrol CUSTOMS.
+         * Use the ordinary hostile/retreat menu for those records too. */
+        if(g->encounter.session.hostile)return 0u;
         actions[0]=ST_ENC_ACTION_YIELD;actions[1]=ST_ENC_ACTION_FLEE;actions[2]=ST_ENC_ACTION_ATTACK;
         return 3u;
     }
@@ -194,13 +196,28 @@ uint8_t st_rare_action(STGame *g,uint8_t action) ST_GAME_BANKED {
             g->cost_basis[ST_GOOD_BLASTERS]=g->cost_basis[ST_GOOD_CRYSTALS]=0u;
             (void)st_game_encounter_next(g);return ST_ENC_OUTCOME_SEIZED;
         }
-        if(action==ST_ENC_ACTION_ATTACK)return ST_RARE_CONTINUE; /* Police session applies the attack penalty. */
-        if(action==ST_ENC_ACTION_FLEE){
+        /* Palm Encounter.c switches POSTMARIEPOLICEENCOUNTER to POLICEATTACK
+         * before ExecuteAction on either provocation. The normal session
+         * handles attack penalties, retaliation, retreat and kill penalties. */
+        if(action==ST_ENC_ACTION_ATTACK){
+            e->kind=ST_ENC_POLICE;
+            return ST_RARE_CONTINUE;
+        }
+        if(action==ST_ENC_ACTION_FLEE && !e->session.opponent_fleeing){
             if(!e->session.hostile){
                 score=g->police_score;
                 score=score>=-10?-10:score<INT16_MIN+3?INT16_MIN:(int16_t)(score-3);
                 e->session.police_record=score;e->session.hostile=1u;e->session.provoked=1u;
             }
+            e->kind=ST_ENC_POLICE;
+            return ST_RARE_CONTINUE;
+        }
+        /* Also handle a hostile CUSTOMS state saved by an earlier preview.
+         * Reject illegal actions before changing the contact kind. */
+        if(e->session.hostile &&
+           ((action==ST_ENC_ACTION_IGNORE && e->session.opponent_fleeing) ||
+            (action==ST_ENC_ACTION_YIELD && !e->session.opponent_fleeing && g->police_score>-70))){
+            e->kind=ST_ENC_POLICE;
             return ST_RARE_CONTINUE;
         }
         return ST_ENC_OUTCOME_INVALID; /* original customs cannot be bribed */

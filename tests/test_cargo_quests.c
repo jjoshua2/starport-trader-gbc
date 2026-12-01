@@ -3,6 +3,7 @@
 #include "cargo_quests.h"
 #include "boss_quests.h"
 #include "career.h"
+#include "recovery.h"
 #include "save_codec.h"
 #include <assert.h>
 #include <stdio.h>
@@ -110,13 +111,41 @@ int main(void){
     ram[ST_SAVE_FIELD_OFFSET(1u,cargo_quests)]^=1u;
     assert(st_save_load_slots(&loaded,ram) && loaded.cargo_quests.reactor==4u);
 
-    start();pickup_reactor();g.cargo_quests.reactor=19u;
-    st_cargo_quests_depart(&g);assert(g.cargo_quests.reactor==20u && g.hull);
-    st_cargo_quests_arrive(&g);
-    assert(!g.hull && g.game_over==ST_CAREER_PENDING_DEFEAT);
+    /* Full and damaged hulls: the original values the ship before the
+     * reactor explosion, but still ends the career without a pod. */
+    for(i=0u;i<2u;i++){
+        STHighScores scores={0};
+        start();pickup_reactor();g.cargo_quests.reactor=19u;
+        if(i)g.hull/=2u;
+        old=g;worth=st_career_worth(&g);
+        st_cargo_quests_depart(&g);assert(g.cargo_quests.reactor==20u && g.hull);
+        st_cargo_quests_arrive(&g);
+        assert(g.hull==old.hull && g.game_over==ST_CAREER_PENDING_DEFEAT);
+        assert(!st_reactor_active(&g) && st_career_worth(&g)==worth);
+        assert(st_game_travel(&g,(uint8_t)((g.current+1u)%ST_SYSTEMS))==ST_TRAVEL_INVALID);
+        assert(st_career_finish(&g,&scores,ST_CAREER_DEFEAT));
+        assert(scores.entries[0].worth==worth);
+        memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+        assert(st_save_load_slots(&loaded,ram) && loaded.game_over==ST_CAREER_DEFEAT);
+        assert(loaded.hull==old.hull && st_career_worth(&loaded)==worth);
+        assert(st_career_points(&loaded)==st_career_points(&g));
+        old=g;st_cargo_quests_arrive(&g);assert(!memcmp(&g,&old,sizeof(g)));
+        start();pickup_reactor();g.cargo_quests.reactor=19u;
+        g.services.escape_pod=1u;g.services.insurance=1u;
+        if(i)g.hull/=2u;
+        credits=g.credits;worth=st_recovery_ship_value(&g);
+        assert(worth>0 && !st_recovery_on_loss(&g));
+        st_cargo_quests_depart(&g);st_cargo_quests_arrive(&g);
+        assert(g.ship_type==0u && g.hull && !g.game_over && !g.services.escape_pod);
+        assert(!st_reactor_active(&g) && g.credits==credits+(uint32_t)worth-500u);
+        old=g;st_cargo_quests_arrive(&g);assert(!memcmp(&g,&old,sizeof(g)));
+        memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+        assert(st_save_load_slots(&loaded,ram) && loaded.credits==g.credits);
+    }
     start();pickup_reactor();g.cargo_quests.reactor=19u;g.services.escape_pod=1u;
-    st_cargo_quests_depart(&g);st_cargo_quests_arrive(&g);
+    credits=g.credits;st_cargo_quests_depart(&g);st_cargo_quests_arrive(&g);
     assert(g.hull && !g.game_over && !g.services.escape_pod && !st_reactor_active(&g));
+    assert(g.credits==credits-500u);
 
     /* Wild and special cargo state must survive together. */
     start();
