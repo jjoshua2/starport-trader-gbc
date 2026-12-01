@@ -34,11 +34,14 @@
 #define TILE_QUEST ('Q'-' ')
 #define GAUGE_WIDTH 8u
 #define GAUGE_STEPS 4u
-/* Four target-independent tile states fit in two bits per cell.
- * 162 cells need 41 bytes of session-only WRAM; no VRAM read race or
- * 162-byte permanent duplicate of the chart. */
+/* Bank 3 holds two 162-byte chart planes. Free the 41-byte packed
+ * ordinary WRAM allocation by keeping raw base tiles next to the existing
+ * technology codes. Reference builds retain the original packed base. */
 #define MAP_CELLS (ST_MAP_ROWS*ST_MAP_COLUMNS)
-static uint8_t map_base[(MAP_CELLS+3u)/4u],map_view;
+#if defined(ST_MAP_CACHE_REFERENCE) || defined(ST_MAP_RAW_REFERENCE)
+static uint8_t map_base[(MAP_CELLS+3u)/4u];
+#endif
+static uint8_t map_view;
 void st_map_view_reset(void) ST_RENDER_BANKED {map_view=ST_MAP_VIEW_ROUTE;}
 uint8_t st_map_view_next(uint8_t jump,uint8_t jump_ready) ST_RENDER_BANKED {
     /* Preserve the first SELECT as a direct singularity shortcut when ready. */
@@ -47,7 +50,9 @@ uint8_t st_map_view_next(uint8_t jump,uint8_t jump_ready) ST_RENDER_BANKED {
     map_view=map_view==ST_MAP_VIEW_TECH?ST_MAP_VIEW_ROUTE:ST_MAP_VIEW_TECH;
     return 0u;
 }
+#if defined(ST_MAP_CACHE_REFERENCE) || defined(ST_MAP_RAW_REFERENCE)
 static const uint8_t base_tiles[4]={0u,TILE_STAR_FAR,TILE_STAR_REACHABLE,TILE_STAR_HOME};
+#endif
 /* All seven custom background palettes share the chart's space color.
  * Unchanged 2bpp shapes remain legible without color perception. */
 #define CHART_SPACE RGB(1,4,9)
@@ -100,7 +105,7 @@ static void color_tech_layer(const STGame *g,uint8_t *chart,const uint8_t *bits)
     }
 }
 #endif
-/* WRAM bank 3, offsets 0..161: target-independent technology chart.
+/* WRAM bank 3: offsets 0..161 technology codes, 162..323 base tiles.
  * Bank 2 belongs to automatic combat. Nothing here survives a map entry.
  * While bank 3 is selected, never touch the bank-1 stack or call C/ISR.
  * The established combat snapshot uses the same bounded-copy pattern.
@@ -258,7 +263,8 @@ static void publish_chart(const STGame *g,uint8_t *chart){
     set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
     VBK_REG=VBK_TILES;
 }
-static void cache_chart(const uint8_t *chart){
+static void cache_chart(uint8_t *chart){
+#if defined(ST_MAP_CACHE_REFERENCE) || defined(ST_MAP_RAW_REFERENCE)
     uint8_t i,j,index=0u;
     for(i=0u;i<sizeof(map_base);++i){
         uint8_t packed=0u;
@@ -269,8 +275,12 @@ static void cache_chart(const uint8_t *chart){
         }
         map_base[i]=packed;
     }
+#else
+    map_cache_copy(chart,MAP_CELLS,MAP_CELLS,0u);
+#endif
 }
 static void restore_chart(uint8_t *chart){
+#if defined(ST_MAP_CACHE_REFERENCE) || defined(ST_MAP_RAW_REFERENCE)
     uint8_t i,j,index=0u;
     for(i=0u;i<sizeof(map_base);++i){
         uint8_t packed=map_base[i];
@@ -279,6 +289,9 @@ static void restore_chart(uint8_t *chart){
             packed>>=2;
         }
     }
+#else
+    map_cache_copy(chart,MAP_CELLS,MAP_CELLS,1u);
+#endif
 }
 static const uint8_t map_tiles[64]={
     /* Dim 2x2 distant planet (palette index 1) */
