@@ -185,7 +185,7 @@ def check_art(rom,planner,mode,button,label):
             sprite=lambda n: tuple(p.memory[0xfe00+4*n:0xfe00+4*n+4])
             assert p.memory[0xff40]&4, "Wide scene must use 8x16 sprites"
             header=Path("src/wide_battle_tiles.h").read_text()
-            expected=header.split("#ifdef ST_WIDE_RAW_ART",1)[1].split("#else",1)[0]
+            expected=header.split("wide_hulls[10][448u]={",1)[1].split("};",1)[0]
             payload=bytes(int(x,16) for x in re.findall(r"0x([0-9a-fA-F]{2})",expected))
             assert len(payload)==4480
             offsets=tuple(map(int,re.findall(r"(\d+)u",header.split("wide_hull_offsets[10]={",1)[1].split("};",1)[0])))

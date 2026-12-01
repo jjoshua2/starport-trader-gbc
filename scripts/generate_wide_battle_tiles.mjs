@@ -44,7 +44,7 @@ function packHeader(header){
  }
  let rows=[];
  for(let i=0;i<packed.length;i+=16)rows.push("    "+packed.slice(i,i+16).map(v=>"0x"+v.toString(16).padStart(2,"0")).join(",")+",");
- const section="#ifdef ST_WIDE_RAW_ART\n"+raw+"#else\n/* One nonzero mask followed by the nonzero bytes of each eight-byte group. */\nstatic const uint16_t wide_hull_offsets[10]={"+offsets.map(x=>x+"u").join(",")+"};\nstatic const uint8_t wide_hull_packed["+packed.length+"u]={\n"+rows.join("\n")+"\n};\n#endif\n";
+ const section="#if defined(ST_WIDE_RAW_ART) || defined(ST_WIDE_DECODE_BENCH)\n"+raw+"#endif\n#if !defined(ST_WIDE_RAW_ART) || defined(ST_WIDE_DECODE_BENCH)\n/* One nonzero mask followed by the nonzero bytes of each eight-byte group. */\nstatic const uint16_t wide_hull_offsets[10]={"+offsets.map(x=>x+"u").join(",")+"};\nstatic const uint8_t wide_hull_packed["+packed.length+"u]={\n"+rows.join("\n")+"\n};\n#endif\n";
  return header.replace(raw,section);
 }
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');

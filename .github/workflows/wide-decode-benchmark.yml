@@ -1,0 +1,28 @@
+name: Wide battle decoder benchmark
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/wide_mask_decode.h'
+      - 'src/wide_battle_tiles.h'
+      - 'src/battle_wide.c'
+      - 'tests/wide_decode_probe.c'
+      - 'scripts/emulator_wide_decode_probe.py'
+      - '.github/workflows/wide-decode-benchmark.yml'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - name: Compile standalone CGB decoder timing ROM
+        run: |
+          mkdir -p build
+          "$LCC_PATH" -Wm-yC -Wm-ynSTWIDEBENCH -Wm-yt0x19 -Wm-yo2 -o build/wide-decode-probe.gbc tests/wide_decode_probe.c
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0'
+      - run: python scripts/emulator_wide_decode_probe.py build/wide-decode-probe.gbc

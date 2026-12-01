@@ -9,6 +9,9 @@
 #include <stdio.h>
 #include "cinematic.h"
 #include "wide_battle_tiles.h"
+#ifndef ST_WIDE_RAW_ART
+#include "wide_mask_decode.h"
+#endif
 
 #define WIDE_PLAYER 128u
 #define WIDE_ENEMY 156u
@@ -56,16 +59,13 @@ static void load_wide_hull(uint8_t tile,uint8_t hull){
     set_sprite_data(tile,28u,wide_hulls[hull]);
 #else
     const uint8_t *src=wide_hull_packed+wide_hull_offsets[hull];
-    uint8_t chunk[64u],batch,group,i,mask,*dst;
+    uint8_t chunk[64u],batch;
     for(batch=0u;batch<7u;batch++){
-        dst=chunk;
-        for(group=0u;group<8u;group++){
-            mask=*src++;
-            for(i=0u;i<8u;i++){
-                *dst++=(mask&1u)?*src++:0u;
-                mask>>=1u;
-            }
-        }
+#ifdef ST_WIDE_C_REFERENCE
+        src=wide_decode_c(src,chunk);
+#else
+        src=wide_decode_asm(src,chunk);
+#endif
         set_sprite_data(tile,4u,chunk);
         tile+=4u;
     }
