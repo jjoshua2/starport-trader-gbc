@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Play into a combat defeat and verify the result after a cartridge restart."""
 from pathlib import Path
+from functools import lru_cache
+import re
 import shutil
 import sys
 from tempfile import TemporaryDirectory
@@ -23,6 +25,29 @@ def press(emulator, button, settle=240):
     emulator.tick(settle)
 
 
+@lru_cache(maxsize=1)
+def terminal_data():
+    header=(Path(__file__).resolve().parents[1]/"src/hub_landscape_tiles.h").read_text()
+    def data(name):
+        body=re.search(r"static const uint8_t "+name+r"\[.*?\]=\{(.*?)\};",header,re.S).group(1)
+        return tuple(map(int,re.findall(r"\d+",body)))
+    signs=data("terminal_signs")
+    return (data("terminal_map"),data("terminal_attrs"),
+            tuple(tuple(signs[i:i+3]) for i in range(0,len(signs),3)),
+            data("terminal_selected"),data("terminal_patterns"))
+
+def terminal_label(p,item):
+    m,attrs,signs,selected,_=terminal_data()
+    x,y,w=signs[item]
+    start=20*y+x
+    off=0x9800+32*(y+6)+x
+    actual=tuple(p.memory[0,off:off+w])
+    ink=tuple(p.memory[1,off:off+w])
+    base=m[start:start+w]
+    if actual==base and ink==(15,)*w:return False
+    if item<6 and actual==(selected[item],)+base[1:] and ink==(14,)*w:return True
+    return None
+
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     rows = []
@@ -32,15 +57,19 @@ def screen_lines(emulator):
         rows.append("".join(chr(tile + 0x20) for tile in tiles).strip())
     # Only mask actual published bank-1 dock tiles, not text or partial
     # screen data. Hub has a larger 8x9 viewport; service keeps 5x6.
-    # T7's continuous scene owns bank 1 across the full 20-column width.
-    # Mask only actual bank-1 art cells, never signs or other console text.
+    # Recover logical labels only from the actual native glyph tile
+    # sequence and selection attributes, not from the expected row alone.
     if rows[17]=="START:SAVE SEL:INFO" and emulator.memory[1,0x9800+14*32]&8:
         for row in range(6,16):
             off=0x9800+32*row
             cells=emulator.memory[0,off:off+20]
             attrs=emulator.memory[1,off:off+20]
-            rows[row]="".join(" " if at in (9,10,15) else chr(v+0x20)
+            rows[row]="".join(" " if at&8 else chr(v+0x20)
                               for v,at in zip(cells,attrs)).strip()
+        labels=("MARKET","GALAXY MAP","SHIPYARD","SERVICE","BANK","CAREER","L:MKT R:MAP")
+        for item,(_,y,_) in enumerate(terminal_data()[2]):
+            state=terminal_label(emulator,item)
+            if state is not None:rows[y+6]=("> " if state else "")+labels[item]
         return rows
     viewport = (12,7,8,9,166) if rows[17]=="START:SAVE SEL:INFO" else (15,5,5,6,123) if rows[3]=="SERVICE SHIP" else None
     if viewport is not None:

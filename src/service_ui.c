@@ -12,6 +12,8 @@
 #include "ui_colors.h"
 #include "hangar.h"
 #include "encounter_game.h"
+#include "hub_landscape.h"
+#include "condition_gauge.h"
 /* Fixed decimal places avoid slow 32-bit division on the SM83.
  * Each place takes at most nine subtractions; full uint32_t range. */
 static void amount(uint32_t value){
@@ -40,41 +42,23 @@ void st_draw_ship_service_hint(const STGame *g,uint8_t choice) ST_GAME_BANKED {
     }
     printf(" cr");
 }
-/* Native dashboard strip: 6 tiles per meter, four fill steps each.
- * Fuel and hull use both shape and condition color, never hidden values. */
-static const uint8_t dock_gauge_tiles[80]={
-    0xff,0x00,0x00,0xff,0xff,0x00,0xff,0x00,0xff,0x00,0xff,0x00,0x00,0xff,0xff,0x00,
-    0xff,0x00,0x00,0xff,0xff,0xc0,0xff,0xc0,0xff,0xc0,0xff,0xc0,0x00,0xff,0xff,0x00,
-    0xff,0x00,0x00,0xff,0xff,0xf0,0xff,0xf0,0xff,0xf0,0xff,0xf0,0x00,0xff,0xff,0x00,
-    0xff,0x00,0x00,0xff,0xff,0xfc,0xff,0xfc,0xff,0xfc,0xff,0xfc,0x00,0xff,0xff,0x00,
-    0xff,0x00,0x00,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0x00,0xff,0xff,0x00
-};
+/* Shared slim gauges, bank-0 tiles 204..212; landscape owns bank 1. */
 static const palette_color_t dock_selected[4]={
     RGB(7,17,22),RGB(13,22,25),RGB(25,28,27),RGB(31,31,26)
 };
 static void dock_gauge(uint8_t x,uint8_t row,uint16_t value,uint16_t cap){
-    uint8_t i,fill=0u,tiles[6],role;
-    if(cap){
-        /* Fresh/resumed healthy ships have full meters. Avoid two
-         * 32-bit divisions in that common case; partial fill is unchanged. */
-        if(value>=cap){value=cap;fill=24u;}
-        else if(value)fill=(uint8_t)(((uint32_t)value*24u+cap/2u)/cap);
-    }
-    for(i=0u;i<6u;i++){
-        uint8_t step=fill>4u?4u:fill;
-        tiles[i]=(uint8_t)(204u+step);fill-=step;
-    }
-    set_bkg_tiles(x,row,6u,1u,tiles);
-    role=!cap || (uint32_t)value*4u<=cap?ST_UI_DANGER:
-        (uint32_t)value*2u<=cap?ST_UI_CAUTION:ST_UI_GOOD;
-    fill_bkg_rect_attributes(x,row,6u,1u,role);
+    uint8_t band=st_gauge_band(value,cap);
+    uint8_t role=band==ST_GAUGE_GREEN?ST_UI_GOOD:band==ST_GAUGE_YELLOW?ST_UI_CAUTION:ST_UI_DANGER;
+    set_bkg_palette(role,1u,st_gauge_inks[band]);
+    st_gauge_map(x,row,204u,value,cap);
+    fill_bkg_rect_attributes(x,row,5u,1u,role);
 }
 static void dock_status(const STGame *g,uint8_t row){
-    set_bkg_data(204u,5u,dock_gauge_tiles);
+    set_bkg_data(204u,9u,st_gauge_patterns);
     gotoxy(0,row);putchar('F');
-    gotoxy(8,row);putchar('H');
+    gotoxy(7,row);putchar('H');
     dock_gauge(1u,row,g->fuel,st_game_fuel_tanks(g));
-    dock_gauge(9u,row,g->hull,st_game_hull_max(g));
+    dock_gauge(8u,row,g->hull,st_game_hull_max(g));
     VBK_REG=VBK_TILES;
 }
 static void dock_screen_begin(void){
@@ -90,19 +74,11 @@ static void dock_focus(uint8_t row,uint8_t selected,uint8_t width){
 /* Screen-local layout state, never saved. The other seven ports retain
  * their existing coordinates until the T7 visual design is approved. */
 static uint8_t terminal_active;
-static const uint8_t terminal_x[]={1u,7u,0u,11u,14u,1u};
-static const uint8_t terminal_w[]={8u,12u,10u,9u,6u,8u};
-static void terminal_focus(uint8_t item,uint8_t selected){
-    fill_bkg_rect_attributes(terminal_x[item],st_hub_rows[item],terminal_w[item],1u,selected?6u:0u);
-    VBK_REG=VBK_TILES;
-}
 void st_move_hub_cursor(uint8_t previous,uint8_t selected) ST_GAME_BANKED {
     if(previous==selected)return;
     if(terminal_active){
-        gotoxy(terminal_x[previous],st_hub_rows[previous]);putchar(' ');
-        gotoxy(terminal_x[selected],st_hub_rows[selected]);putchar('>');
-        terminal_focus(previous,0u);
-        terminal_focus(selected,1u);
+        st_terminal_sign_focus(previous,0u);
+        st_terminal_sign_focus(selected,1u);
         return;
     }
     gotoxy(0,st_hub_rows[previous]);putchar(' ');
@@ -179,19 +155,17 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANK
         VBK_REG=VBK_TILES;
     }
     st_draw_encounter_notice(feedback,6u);
-    for(i=0u;i<sizeof(st_hub_rows);++i){
-        if(terminal_active)hub_text_at(terminal_x[i],st_hub_rows[i],names[i],i==selected?2u:1u);
-        else hub_text(st_hub_rows[i],names[i],i==selected?2u:1u);
+    if(!terminal_active){
+        for(i=0u;i<sizeof(st_hub_rows);++i)
+            hub_text(st_hub_rows[i],names[i],i==selected?2u:1u);
+        hub_text(8u,"L:MKT R:MAP",0u);
     }
-    hub_text(8u,"L:MKT R:MAP",0u);
     hub_text(16u,"A: OPEN B:TITLE",0u);
     hub_text(17u,"START:SAVE SEL:INFO",0u);
     st_ui_color_row(3u,ST_UI_INFO);
     if(terminal_active){
-        fill_bkg_rect_attributes(0u,8u,11u,1u,ST_UI_INFO);
-        VBK_REG=VBK_TILES;
         dock_status(g,2u);
-        terminal_focus(selected,1u);
+        st_terminal_sign_focus(selected,1u);
     }else{
         st_ui_color_row(8u,ST_UI_INFO);
         dock_status(g,2u);

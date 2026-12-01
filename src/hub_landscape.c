@@ -27,9 +27,22 @@ static const palette_color_t terminal_inks[2][4]={
 static const palette_color_t terminal_sky[4]={
     SPACE,RGB(8,10,19),RGB(16,21,29),RGB(28,30,31)
 };
+static const palette_color_t terminal_selected_ink[4]={
+    SPACE,RGB(8,10,19),RGB(16,21,29),RGB(31,28,13)
+};
+void st_terminal_sign_focus(uint8_t item,uint8_t selected) __banked {
+    const uint8_t *sign=terminal_signs+3u*item;
+    uint8_t x=sign[0],row=sign[1],tile;
+    tile=selected?terminal_selected[item]:terminal_map[(uint16_t)row*20u+x];
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(x,row+6u,1u,1u,&tile);
+    fill_bkg_rect_attributes(x,row+6u,sign[2],1u,selected?14u:15u);
+    VBK_REG=VBK_TILES;
+}
 static void draw_terminal(uint8_t accent){
     set_bkg_palette(1u,2u,terminal_inks[0]);
     set_bkg_palette(7u,1u,terminal_sky);
+    set_bkg_palette(6u,1u,terminal_selected_ink);
     VBK_REG=VBK_ATTRIBUTES;
 #if ST_TERMINAL_TILES > 91u
     set_bkg_data(0u,91u,terminal_patterns);

@@ -163,26 +163,73 @@ function terminalLandscape(){
   rect(x,y,7,9,0);rect(x+1,y,5,3,2);line(x+1,y,x+5,y,3);line(x+1,y+4,x+1,y+7,2);p(x+3,y+5,3);
  }
  for(const y of [64,67,70]){line(2,y,15,y,2);line(145,y,158,y,2)}
- // The location labels sit on dark, unframed signboards, not a list in
- // a separate panel. The selection only recolors that sign's own cells.
- // [column, scene-relative row, width] in action order (plus shortcuts).
- const signs=[[1,1,8],[7,3,12],[0,5,10],[11,6,9],[14,7,6],[1,9,8],[0,2,11]];
- // Thin lighted support beam immediately below each sign where unobstructed.
- for(const [x,y,w] of signs){rect(x*8,y*8,w*8,8,0);if(y<9){line(x*8,(y+1)*8,(x+w)*8-1,(y+1)*8,2)}}
+ // Original compact 5x5 letters with a one-pixel dark silhouette.
+ // Leave all other pixels of the architecture visible, even inside
+ // the label cells. No opaque black rectangle or padding tiles.
+ const font={
+  A:["01110","10001","11111","10001","10001"],
+  B:["11110","10001","11110","10001","11110"],
+  C:["01111","10000","10000","10000","01111"],
+  D:["11110","10001","10001","10001","11110"],
+  E:["11111","10000","11110","10000","11111"],
+  G:["01111","10000","10111","10001","01110"],
+  H:["10001","10001","11111","10001","10001"],
+  I:["111","010","010","010","111"],
+  K:["10001","10010","11100","10010","10001"],
+  L:["10000","10000","10000","10000","11111"],
+  M:["10001","11011","10101","10001","10001"],
+  N:["10001","11001","10101","10011","10001"],
+  P:["11110","10001","11110","10000","10000"],
+  R:["11110","10001","11110","10010","10001"],
+  S:["01111","10000","01110","00001","11110"],
+  T:["11111","00100","00100","00100","00100"],
+  V:["10001","10001","10001","01010","00100"],
+  X:["10001","01010","00100","01010","10001"],
+  Y:["10001","01010","00100","00100","00100"],
+  ":":["0","1","0","1","0"],
+  " ":["00","00","00","00","00"]
+ };
+ const labels=[[1,1,"MARKET"],[7,3,"GALAXY MAP"],[0,5,"SHIPYARD"],[12,6,"SERVICE"],[15,7,"BANK"],[1,9,"CAREER"],[0,2,"L:MKT R:MAP"]];
+ const signs=[];
+ for(let k=0;k<labels.length;k++){
+  const [x,y,label]=labels[k],pixels=[];let px=x*8+(k<6?6:1);
+  for(const ch of label){
+   const glyph=font[ch];if(!glyph)throw Error("Missing glyph "+ch);
+   for(let j=0;j<5;j++)for(let i=0;i<glyph[j].length;i++)if(glyph[j][i]==="1")pixels.push([px+i,y*8+1+j]);
+   px+=glyph[0].length+1;
+  }
+  const w=Math.ceil((px-x*8)/8);
+  if(x+w>20)throw Error("Sign escapes screen");
+  for(const [i,j] of pixels)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)p(i+dx,j+dy,0);
+  for(const [i,j] of pixels)p(i,j,3);
+  // Common sign ramp; selected ink changes only its brightest color.
+  palette(x,y,w,1,7);
+  signs.push([x,y,w]);
+ }
  const plaqueX=19,plaqueY=4;
  // This is part of the actual entrance cladding, not a separate flag.
  rect(plaqueX*8,plaqueY*8,8,8,1);line(152,32,159,32,2);
  const seen=new Map(),patterns=[],map=[];
  function tile(x,y){let b=[];for(let j=0;j<8;j++){let lo=0,hi=0;for(let i=0;i<8;i++){let v=a[(y*8+j)*W+x*8+i];lo=2*lo+(v&1);hi=2*hi+(v>>1)}b.push(lo,hi)}return b}
+ function intern(data){
+  const key=data.join(",");
+  if(!seen.has(key)){seen.set(key,patterns.length);patterns.push(data)}
+  const k=seen.get(key);return k<91?k:k+6;
+ }
  for(let y=0;y<10;y++)for(let x=0;x<20;x++){
   const i=y*20+x;
-  const sign=signs.find(([sx,sy,w])=>y===sy&&x>=sx&&x<sx+w);
-  if(sign){map.push(0);attrs[i]=0;continue}
   if((y===6||y===7)&&x>=8&&x<=10){map.push(91+(y-6)*3+x-8);attrs[i]=15;continue}
   if(x===plaqueX&&y===plaqueY){map.push(255);continue}
-  const data=tile(x,y),key=data.join(",");
-  if(!seen.has(key)){seen.set(key,patterns.length);patterns.push(data)}
-  const k=seen.get(key);map.push(k<91?k:k+6);
+  map.push(intern(tile(x,y)));
+ }
+ // Selected arrows are tiny preloaded tile variants, not OAM sprites.
+ const selected=[];
+ for(const [x,y,w] of signs.slice(0,6)){
+  const X=x*8,Y=y*8,old=a.slice(),points=[[1,2],[2,3],[3,4],[2,5],[1,6]];
+  for(const [i,j] of points)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)p(X+i+dx,Y+j+dy,0);
+  for(const [i,j] of points)p(X+i,Y+j,3);
+  selected.push(intern(tile(x,y)));
+  a.set(old);
  }
  if(patterns.length>249)throw Error("Terminal bank-1 allocation");
  const plaques=[];
@@ -197,7 +244,7 @@ function terminalLandscape(){
  }
  const fmt=(a,n)=>Array.from({length:Math.ceil(a.length/n)},(_,i)=>"    "+a.slice(i*n,(i+1)*n).join(",")+",").join("\n");
  const decl=(name,a,n)=>`static const uint8_t ${name}[${a.length}u]={\n${fmt(a,n)}\n};\n`;
- const header=`/* T7 interactive terminal: native scene, bank 1, hull 91..96. */\n#define ST_TERMINAL_TILES ${patterns.length}u\n`+decl("terminal_patterns",patterns.flat(),16)+decl("terminal_map",map,20)+decl("terminal_attrs",Array.from(attrs),20)+decl("terminal_plaques",plaques,16);
+ const header=`/* T7 interactive terminal: native scene, bank 1, hull 91..96. */\n#define ST_TERMINAL_TILES ${patterns.length}u\n`+decl("terminal_patterns",patterns.flat(),16)+decl("terminal_map",map,20)+decl("terminal_attrs",Array.from(attrs),20)+decl("terminal_plaques",plaques,16)+decl("terminal_signs",signs.flat(),3)+decl("terminal_selected",selected,6);
  return {header,count:patterns.length,signs};
 }
 writeFileSync(new URL('../src/hub_landscape_tiles.h',import.meta.url),hubLandscape().header.replace('\n#endif\n','\n'+terminalLandscape().header+'#endif\n'));

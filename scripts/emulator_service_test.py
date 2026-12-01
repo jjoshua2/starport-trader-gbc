@@ -3,7 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil, subprocess, sys
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, terminal_data, terminal_label
 from emulator_autosave_test import raw
 
 def complete_map(p):
@@ -13,30 +13,36 @@ def complete_map(p):
 def dock_art(p,row):
     hub=row==7
     if hub and p.memory[1,0x9800+14*32]&8:
-        # T7: all non-sign cells are actual bank-1 art. Exact reservation
-        # of the six native hull tiles and every sign/shortcut is tested.
-        signs=((1,7,8),(7,9,12),(0,11,10),(11,12,9),(14,13,6),(1,15,8),(0,8,11))
-        text={(x,row) for sx,row,w in signs for x in range(sx,sx+w)}
-        tiles=[]
-        for row in range(6,16):
+        # Check the actual map, attributes and uploaded art bytes.
+        m,attrs,signs,selected,patterns=terminal_data()
+        states=[terminal_label(p,i) for i in range(7)]
+        assert None not in states and states.count(True)==1,states
+        focus=states.index(True)
+        sx,sy,sw=signs[focus]
+        unsigned=bool(p.memory[0xff40]&0x10)
+        def tile(v):
+            addr=0x8000+v*16 if unsigned else 0x9000+16*(v if v<128 else v-256)
+            return tuple(p.memory[1,addr:addr+16])
+        result=[]
+        for y in range(10):
             for x in range(20):
-                pos=0x9800+32*row+x
+                i=y*20+x;pos=0x9800+32*(y+6)+x
                 attr=p.memory[1,pos]
-                if (x,row) in text:
-                    assert attr in (0,2,6),(x,row,attr)
-                elif row==6 and not p.memory[1,0x9800+6*32]&8:
-                    assert attr==4,(x,row,attr)
-                else:
-                    assert attr in (9,10,15),(x,row,attr)
-                    tile=p.memory[0,pos]
-                    if 8<=x<=10 and row in (12,13):
-                        assert tile==91+(row-12)*3+x-8 and attr==15
-                    else:
-                        assert not 91<=tile<=96
-                    tiles.append(tile)
+                if y==0 and not p.memory[1,0x9800+6*32]&8:
+                    assert attr==4,(x,y,attr)
+                    continue
+                active=y==sy and sx<=x<sx+sw
+                want=selected[focus] if active and x==sx else m[i]
+                assert p.memory[0,pos]==want,(x,y,want,p.memory[0,pos])
+                assert attr==(14 if active else attrs[i]),(x,y,attr)
+                if want!=255 and not 91<=want<=96:
+                    k=want if want<91 else want-6
+                    assert tile(want)==patterns[16*k:16*(k+1)],(x,y,want)
+                if not any(y==r and a<=x<a+w for a,r,w in signs):
+                    result.append(m[i])
         assert p.memory[0,0x9800+10*32+19]==255
-        assert [v for v in tiles if 91<=v<=96]==list(range(91,97))
-        return tuple(tiles)
+        assert [v for v in result if 91<=v<=96]==list(range(91,97))
+        return tuple(result)
     x,w,h=(12,8,9) if hub else (15,5,6)
     data=[]
     for y in range(row,row+h):
@@ -52,12 +58,29 @@ def dock_art(p,row):
         assert data[11:14]==[91,92,93] and data[16:19]==[94,95,96]
     return tuple(data)
 
+def check_condition_gauge(p,x,row,role,fill):
+    off=0x9800+32*row+x
+    assert tuple(p.memory[1,off:off+5])==(role,)*5
+    assert tuple(p.memory[0,off:off+5])==tuple(204+min(8,max(0,fill-8*i)) for i in range(5))
+    image=p.screen.image.convert("RGB")
+    x*=8;y=row*8
+    bg=image.getpixel((x,y))
+    for j in (0,1,6,7):
+        assert all(image.getpixel((i,y+j))==bg for i in range(x,x+40))
+    r,g,b=image.getpixel((x,y+2))
+    if role==3:assert g>r+30 and g>b+30,(r,g,b)
+    elif role==4:assert r>g+30 and g>b+30,(r,g,b)
+    elif role==5:assert r>g+50 and r>b+50,(r,g,b)
+    assert sum(image.getpixel((i,y+3))!=bg for i in range(x,x+40))==fill
+
 def check_dock_visuals(p):
     before=raw(p)
     out=Path("build/smoke");out.mkdir(parents=True,exist_ok=True)
     art=dock_art(p,7)
     p.tick(1,render=True)
     p.screen.image.save(out/"dock-hub.png")
+    check_condition_gauge(p,1,2,4,9*40//14)
+    check_condition_gauge(p,8,2,3,32)
     assert len(p.screen.image.convert("RGB").crop((96,56,160,128)).getcolors())>=3
     assert p.memory[1,0x9800+7*32]==6
     first=complete_map(p)
@@ -239,6 +262,8 @@ def check_tech_docks(rom,planner):
                 img=p.screen.image.convert("RGB")
                 if is_scene:
                     assert len(img.crop((0,48,160,128)).getcolors())>=8
+                    check_condition_gauge(p,1,2,3,40)
+                    check_condition_gauge(p,8,2,3,40)
                     assert len(set(art))>=30
                     assert screen_lines(p)[7]=="> MARKET"
                     assert screen_lines(p)[8]=="L:MKT R:MAP"
