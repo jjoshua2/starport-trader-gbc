@@ -32,6 +32,16 @@ def screen_lines(emulator):
         rows.append("".join(chr(tile + 0x20) for tile in tiles).strip())
     # Only mask actual published bank-1 dock tiles, not text or partial
     # screen data. Hub has a larger 8x9 viewport; service keeps 5x6.
+    # T7's continuous scene owns bank 1 across the full 20-column width.
+    # Mask only actual bank-1 art cells, never signs or other console text.
+    if rows[17]=="START:SAVE SEL:INFO" and emulator.memory[1,0x9800+14*32]&8:
+        for row in range(6,16):
+            off=0x9800+32*row
+            cells=emulator.memory[0,off:off+20]
+            attrs=emulator.memory[1,off:off+20]
+            rows[row]="".join(" " if at in (9,10,15) else chr(v+0x20)
+                              for v,at in zip(cells,attrs)).strip()
+        return rows
     viewport = (12,7,8,9,166) if rows[17]=="START:SAVE SEL:INFO" else (15,5,5,6,123) if rows[3]=="SERVICE SHIP" else None
     if viewport is not None:
         x,y,w,h,last=viewport

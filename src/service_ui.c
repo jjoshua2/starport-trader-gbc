@@ -11,6 +11,7 @@
 #include "encounter_ui.h"
 #include "ui_colors.h"
 #include "hangar.h"
+#include "encounter_game.h"
 /* Fixed decimal places avoid slow 32-bit division on the SM83.
  * Each place takes at most nine subtractions; full uint32_t range. */
 static void amount(uint32_t value){
@@ -86,8 +87,24 @@ static void dock_focus(uint8_t row,uint8_t selected,uint8_t width){
     fill_bkg_rect_attributes(0u,row,width,1u,selected?6u:0u);
     VBK_REG=VBK_TILES;
 }
+/* Screen-local layout state, never saved. The other seven ports retain
+ * their existing coordinates until the T7 visual design is approved. */
+static uint8_t terminal_active;
+static const uint8_t terminal_x[]={1u,7u,0u,11u,14u,1u};
+static const uint8_t terminal_w[]={8u,12u,10u,9u,6u,8u};
+static void terminal_focus(uint8_t item,uint8_t selected){
+    fill_bkg_rect_attributes(terminal_x[item],st_hub_rows[item],terminal_w[item],1u,selected?6u:0u);
+    VBK_REG=VBK_TILES;
+}
 void st_move_hub_cursor(uint8_t previous,uint8_t selected) ST_GAME_BANKED {
     if(previous==selected)return;
+    if(terminal_active){
+        gotoxy(terminal_x[previous],st_hub_rows[previous]);putchar(' ');
+        gotoxy(terminal_x[selected],st_hub_rows[selected]);putchar('>');
+        terminal_focus(previous,0u);
+        terminal_focus(selected,1u);
+        return;
+    }
     gotoxy(0,st_hub_rows[previous]);putchar(' ');
     gotoxy(0,st_hub_rows[selected]);putchar('>');
     dock_focus(st_hub_rows[previous],0u,12u);
@@ -137,31 +154,49 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
  * literal/menu row instead of printf and individual VRAM character writes.
  * Never touch the art's columns: the longest prefixed menu is 12 cells.
  * Numeric fields still use their existing exact formatters. */
-static void hub_text(uint8_t row,const char *s,uint8_t menu){
+static void hub_text_at(uint8_t x,uint8_t row,const char *s,uint8_t menu){
     uint8_t tiles[20],n=0u;
     if(menu){tiles[n++]=menu==2u?'>'-' ':0u;tiles[n++]=0u;}
-    while(n<20u && *s)tiles[n++]=(uint8_t)(*s++-' ');
+    while(n<(uint8_t)(20u-x) && *s)tiles[n++]=(uint8_t)(*s++-' ');
     VBK_REG=VBK_TILES;
-    set_bkg_tiles(0u,row,n,1u,tiles);
+    set_bkg_tiles(x,row,n,1u,tiles);
 }
+static void hub_text(uint8_t row,const char *s,uint8_t menu){hub_text_at(0u,row,s,menu);}
 /* Bank the hub renderer separately to leave room for new controller paths. */
 void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED {
     static const char *const names[]={"MARKET","GALAXY MAP","SHIPYARD","SERVICE","BANK","CAREER"};
     uint8_t i;
+    terminal_active=g->galaxy.systems[g->current].market.tech==7u;
     dock_screen_begin();
+    if(terminal_active)st_draw_dock_view(g,7u);
     gotoxy(0,3);printf("Credits: ");amount(g->credits);
     gotoxy(0,4);printf("Day %u Fuel %u/%u",(unsigned)g->days,(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
     gotoxy(0,5);printf("%s %u/%u bays",g->ship_type==ST_SHIP_GRASSHOPPER?"Grasshop.":st_shiptypes[g->ship_type].name,(unsigned)st_game_hold(g),(unsigned)st_game_cargo_bays(g));
+    if(terminal_active && feedback!=ST_ENC_OUTCOME_ADVANCED && feedback!=ST_ENC_OUTCOME_STILL_FIGHTING){
+        /* Never paint a disclosed encounter warning over noisy scenery. */
+        fill_bkg_rect(0u,6u,20u,1u,0u);
+        fill_bkg_rect_attributes(0u,6u,20u,1u,ST_UI_CAUTION);
+        VBK_REG=VBK_TILES;
+    }
     st_draw_encounter_notice(feedback,6u);
-    for(i=0u;i<sizeof(st_hub_rows);++i)
-        hub_text(st_hub_rows[i],names[i],i==selected?2u:1u);
+    for(i=0u;i<sizeof(st_hub_rows);++i){
+        if(terminal_active)hub_text_at(terminal_x[i],st_hub_rows[i],names[i],i==selected?2u:1u);
+        else hub_text(st_hub_rows[i],names[i],i==selected?2u:1u);
+    }
     hub_text(8u,"L:MKT R:MAP",0u);
     hub_text(16u,"A: OPEN B:TITLE",0u);
     hub_text(17u,"START:SAVE SEL:INFO",0u);
     st_ui_color_row(3u,ST_UI_INFO);
-    st_ui_color_row(8u,ST_UI_INFO);
-    dock_status(g,2u);
-    st_draw_dock_view(g,7u);
-    dock_focus(st_hub_rows[selected],1u,12u);
+    if(terminal_active){
+        fill_bkg_rect_attributes(0u,8u,11u,1u,ST_UI_INFO);
+        VBK_REG=VBK_TILES;
+        dock_status(g,2u);
+        terminal_focus(selected,1u);
+    }else{
+        st_ui_color_row(8u,ST_UI_INFO);
+        dock_status(g,2u);
+        st_draw_dock_view(g,7u);
+        dock_focus(st_hub_rows[selected],1u,12u);
+    }
 }
 

@@ -12,6 +12,31 @@ def complete_map(p):
 
 def dock_art(p,row):
     hub=row==7
+    if hub and p.memory[1,0x9800+14*32]&8:
+        # T7: all non-sign cells are actual bank-1 art. Exact reservation
+        # of the six native hull tiles and every sign/shortcut is tested.
+        signs=((1,7,8),(7,9,12),(0,11,10),(11,12,9),(14,13,6),(1,15,8),(0,8,11))
+        text={(x,row) for sx,row,w in signs for x in range(sx,sx+w)}
+        tiles=[]
+        for row in range(6,16):
+            for x in range(20):
+                pos=0x9800+32*row+x
+                attr=p.memory[1,pos]
+                if (x,row) in text:
+                    assert attr in (0,2,6),(x,row,attr)
+                elif row==6 and not p.memory[1,0x9800+6*32]&8:
+                    assert attr==4,(x,row,attr)
+                else:
+                    assert attr in (9,10,15),(x,row,attr)
+                    tile=p.memory[0,pos]
+                    if 8<=x<=10 and row in (12,13):
+                        assert tile==91+(row-12)*3+x-8 and attr==15
+                    else:
+                        assert not 91<=tile<=96
+                    tiles.append(tile)
+        assert p.memory[0,0x9800+10*32+19]==255
+        assert [v for v in tiles if 91<=v<=96]==list(range(91,97))
+        return tuple(tiles)
     x,w,h=(12,8,9) if hub else (15,5,6)
     data=[]
     for y in range(row,row+h):
@@ -202,7 +227,8 @@ def check_tech_docks(rom,planner):
                 def tile(v):
                     addr=0x8000+v*16 if unsigned else 0x9000+16*(v if v<128 else v-256)
                     return bytes(p.memory[1,addr:addr+16])
-                scenery=b"".join(tile(v) for v in art if v>=100)
+                is_scene=tech==7
+                scenery=b"".join(tile(v) for v in art if (not 91<=v<=96 if is_scene else v>=100))
                 hull=b"".join(tile(v) for v in art if 91<=v<=96)
                 assert len(set(scenery[i:i+16] for i in range(0,len(scenery),16)))>=8
                 assert scenery not in landscapes,"Tech levels share landscape geometry"
@@ -211,19 +237,58 @@ def check_tech_docks(rom,planner):
                 else:assert ship==hull,"Planet art changed actual hull patterns"
                 p.tick(1,render=True)
                 img=p.screen.image.convert("RGB")
-                assert len(img.crop((96,56,160,128)).getcolors())==4
+                if is_scene:
+                    assert len(img.crop((0,48,160,128)).getcolors())>=8
+                    assert len(set(art))>=30
+                    assert screen_lines(p)[7]=="> MARKET"
+                    assert screen_lines(p)[8]=="L:MKT R:MAP"
+                    assert screen_lines(p)[9]=="GALAXY MAP"
+                    first=complete_map(p)
+                    press(p,"down")
+                    second=complete_map(p)
+                    assert screen_lines(p)[9]=="> GALAXY MAP"
+                    assert dock_art(p,7)==art
+                    press(p,"up")
+                    assert complete_map(p)==first
+                    p.button_press("down")
+                    for elapsed in range(1,5):
+                        p.tick(1,render=False)
+                        if elapsed==2:p.button_release("down")
+                        assert not p.memory[0xff4d]&0x80
+                        if complete_map(p)==second:break
+                    else:raise AssertionError("T7 cursor redraw exceeded 4 frames")
+                    p.button_release("down");p.tick(3,render=False)
+                    assert complete_map(p)==second
+                    press(p,"up")
+                    assert complete_map(p)==first
+                    for label in ("MARKET","GALAXY MAP","SHIPYARD","SERVICE SHIP","BANK","CAREER"):
+                        open_hub_option(p,label)
+                        press(p,"b")
+                        assert dock_art(p,7)==art
+                    press(p,"down") # Career wraps to Market.
+                    assert complete_map(p)==first
+                    # Existing direct shortcuts must work with the spatial signs.
+                    press(p,"l");assert screen_lines(p)[17]=="B: Back"
+                    press(p,"b")
+                    press(p,"r");assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
+                    press(p,"b")
+                    assert dock_art(p,7)==art
+                    p.tick(1,render=True)
+                    img=p.screen.image.convert("RGB")
+                else:
+                    assert len(img.crop((96,56,160,128)).getcolors())==4
                 img.save(out/f"dock-tech-{tech}.png")
                 press(p,"select")
                 assert screen_lines(p)[6].startswith(f"Tech {tech}:")
                 press(p,"b")
                 assert dock_art(p,7)==art
-                assert b"".join(tile(v) for v in art if v>=100)==scenery
+                assert b"".join(tile(v) for v in art if (not 91<=v<=96 if is_scene else v>=100))==scenery
                 open_hub_option(p,"SERVICE SHIP")
                 service_art=dock_art(p,5)
                 assert b"".join(tile(v) for v in service_art if 91<=v<=96)==hull
                 press(p,"b")
                 assert dock_art(p,7)==art
-                assert b"".join(tile(v) for v in art if v>=100)==scenery
+                assert b"".join(tile(v) for v in art if (not 91<=v<=96 if is_scene else v>=100))==scenery
                 assert cartridge(p)==before,"Browsing local artwork changed the save"
             finally:p.stop(save=False)
     assert len(landscapes)==8
