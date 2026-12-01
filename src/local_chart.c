@@ -10,6 +10,8 @@
 #include "local_chart.h"
 #include "map_projection.h"
 #include "ui_colors.h"
+#include "ui_font_tiles.h"
+#include "local_chart_font.h"
 
 #define COLS 18u
 #define ROWS 14u
@@ -27,7 +29,11 @@
 #define RAIL_TILE (BLANK_TILE+1u)
 #define FOOTER_ROW (2u+ROWS)
 #define LABEL_MAX 16u
-#define LABEL_HEIGHT 6u
+#define LABEL_HEIGHT 7u
+#define LOCAL_THIN_BASE 96u
+#define LOCAL_HEADING_BASE 191u
+/* Bank 0 local HUD only: do not replace global ASCII glyphs 0..94.
+ * Bank 1 owns the chart raster. Other pages retain their normal fonts. */
 /* BG bank 1: sparse 252-tile raster, one shared blank tile and a rail.
  * Two independent OBJ tiles for the green origin and white selection.
  * Strip pixels/dirty columns and compact point arrays are stack-local. */
@@ -57,36 +63,6 @@ static const uint8_t home_tile[16]={
 };
 static const uint8_t blank_tile[16]={0};
 static const uint8_t rail_tile[16]={1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0};
-/* Original 4x6 uppercase microfont. Only local point labels use it;
- * full-sized console text remains in the HUD and selected readout. */
-static const uint8_t label_font[26][6]={
-    {0x6u,0x9u,0x9u,0xfu,0x9u,0x9u}, /* A */
-    {0xeu,0x9u,0xeu,0x9u,0x9u,0xeu}, /* B */
-    {0x7u,0x8u,0x8u,0x8u,0x8u,0x7u}, /* C */
-    {0xeu,0x9u,0x9u,0x9u,0x9u,0xeu}, /* D */
-    {0xfu,0x8u,0xeu,0x8u,0x8u,0xfu}, /* E */
-    {0xfu,0x8u,0xeu,0x8u,0x8u,0x8u}, /* F */
-    {0x7u,0x8u,0x8u,0xbu,0x9u,0x7u}, /* G */
-    {0x9u,0x9u,0xfu,0x9u,0x9u,0x9u}, /* H */
-    {0xeu,0x4u,0x4u,0x4u,0x4u,0xeu}, /* I */
-    {0x3u,0x1u,0x1u,0x1u,0x9u,0x6u}, /* J */
-    {0x9u,0xau,0xcu,0xau,0x9u,0x9u}, /* K */
-    {0x8u,0x8u,0x8u,0x8u,0x8u,0xfu}, /* L */
-    {0x9u,0xfu,0xfu,0x9u,0x9u,0x9u}, /* M */
-    {0x9u,0xdu,0xdu,0xbu,0xbu,0x9u}, /* N */
-    {0x6u,0x9u,0x9u,0x9u,0x9u,0x6u}, /* O */
-    {0xeu,0x9u,0x9u,0xeu,0x8u,0x8u}, /* P */
-    {0x6u,0x9u,0x9u,0x9u,0xbu,0x7u}, /* Q */
-    {0xeu,0x9u,0x9u,0xeu,0xau,0x9u}, /* R */
-    {0x7u,0x8u,0x6u,0x1u,0x1u,0xeu}, /* S */
-    {0xfu,0x6u,0x6u,0x6u,0x6u,0x6u}, /* T */
-    {0x9u,0x9u,0x9u,0x9u,0x9u,0x6u}, /* U */
-    {0x9u,0x9u,0x9u,0x9u,0x6u,0x6u}, /* V */
-    {0x9u,0x9u,0x9u,0xfu,0xfu,0x9u}, /* W */
-    {0x9u,0x9u,0x6u,0x6u,0x9u,0x9u}, /* X */
-    {0x9u,0x9u,0x6u,0x6u,0x6u,0x6u}, /* Y */
-    {0xfu,0x1u,0x2u,0x4u,0x8u,0xfu} /* Z */
-};
 static const uint8_t pixel_mask[8]={128u,64u,32u,16u,8u,4u,2u,1u};
 static const uint16_t square[43]={0u,1u,4u,9u,16u,25u,36u,49u,64u,81u,100u,121u,144u,169u,196u,225u,256u,289u,324u,361u,400u,441u,484u,529u,576u,625u,676u,729u,784u,841u,900u,961u,1024u,1089u,1156u,1225u,1296u,1369u,1444u,1521u,1600u,1681u,1764u};
 /* Capacity-based zoom remains stable through refueling. A 14pc tank
@@ -180,6 +156,16 @@ static uint8_t fit_label(const Point *points,uint8_t n,const Point *arrow,uint8_
         labels[i].x,labels[i].y,labels[i].width,LABEL_HEIGHT))return 0u;
     return 1u;
 }
+static const uint8_t *label_glyph(uint8_t ch){
+    if(ch>='A' && ch<='Z')return label_font[ch-'A'];
+    if(ch>='a' && ch<='z')return label_font[26u+ch-'a'];
+    return label_font[0u];
+}
+static uint8_t label_width(const char *name){
+    uint8_t width=0u;
+    while(*name)width+=(uint8_t)(label_glyph((uint8_t)*name++)[0]+1u);
+    return width?width-1u:0u;
+}
 static uint8_t make_labels(const Point *points,uint8_t n,const Point *arrow,uint8_t arrows,Label *labels){
     uint8_t pass,i,count=0u;
     /* Stable priority independent of the cursor: tracked, home,
@@ -191,12 +177,12 @@ static uint8_t make_labels(const Point *points,uint8_t n,const Point *arrow,uint
         uint8_t width,k,side;
         int16_t x,y;
         if(priority!=pass)continue;
-        width=(uint8_t)(5u*strlen(st_system_names[p->world])-1u);
+        width=label_width(st_system_names[p->world]);
         for(k=0u;k<4u;k++){
             side=k<2u?(uint8_t)(k^(p->x<CX)):k;
             if(side==0u){x=(int16_t)p->x+7;y=(int16_t)p->y-3;}
             else if(side==1u){x=(int16_t)p->x-width-6;y=(int16_t)p->y-3;}
-            else if(side==2u){x=(int16_t)p->x-width/2u;y=(int16_t)p->y-12;}
+            else if(side==2u){x=(int16_t)p->x-width/2u;y=(int16_t)p->y-13;}
             else{x=(int16_t)p->x-width/2u;y=(int16_t)p->y+7;}
             if(fit_label(points,n,arrow,arrows,labels,count,x,y,width)){
                 labels[count].x=(uint8_t)x;labels[count].y=(uint8_t)y;
@@ -208,22 +194,49 @@ static uint8_t make_labels(const Point *points,uint8_t n,const Point *arrow,uint
     }
     return count;
 }
+/* Blend a whole glyph row into at most two tile bytes, rather than
+ * re-running the clipped point plotter for every individual lit pixel.
+ * make_labels has already checked the full rectangle and map bounds. */
+static void label_mask(Strip *strip,uint8_t col,uint8_t offset,uint8_t mask,uint8_t ink){
+    uint8_t *p;
+    if(!mask)return;
+    strip->used[col]=1u;
+    p=strip->pixels+((uint16_t)col<<4u)+offset;
+    if(ink&1u)p[0]|=mask;else p[0]&=(uint8_t)~mask;
+    if(ink&2u)p[1]|=mask;else p[1]&=(uint8_t)~mask;
+}
 static void draw_label(Strip *strip,uint8_t row,const Label *label){
-    uint8_t r,i,k;
+    uint8_t r,start=0u,stop=LABEL_HEIGHT,x=label->x,top=row*8u;
     const char *name=st_system_names[label->world];
-    if(label->y+LABEL_HEIGHT<=row*8u || label->y>=row*8u+8u)return;
-    for(i=0u;name[i];i++){
-        uint8_t ch=(uint8_t)name[i];
-        if(ch>='a' && ch<='z')ch-='a'-'A';
-        if(ch<'A' || ch>'Z')continue;
-        for(r=0u;r<LABEL_HEIGHT;r++){
-            uint8_t y=label->y+r,bits;
-            if(y<row*8u || y>=row*8u+8u)continue;
-            bits=label_font[ch-'A'][r];
-            for(k=0u;k<4u;k++)if(bits&(8u>>k))
-                plot(strip,row,label->x+5u*i+k,y,label->ink);
+    if(label->y+LABEL_HEIGHT<=top || label->y>=top+8u)return;
+    if(label->y<top)start=top-label->y;
+    if(label->y+stop>top+8u)stop=top+8u-label->y;
+    while(*name){
+        const uint8_t *glyph=label_glyph((uint8_t)*name++);
+        uint8_t col=x>>3u,shift=x&7u,offset=(uint8_t)((label->y+start-top)*2u);
+        for(r=start;r<stop;r++,offset+=2u){
+            uint8_t bits=glyph[r+1u];
+            if(!bits)continue;
+            label_mask(strip,col,offset,bits>>shift,label->ink);
+            if(shift && shift+glyph[0]>8u)
+                label_mask(strip,col+1u,offset,(uint8_t)(bits<<(8u-shift)),label->ink);
         }
+        x+=glyph[0]+1u;
     }
+}
+/* Exact shared thin glyphs with fixed HUD cells, plus medium uppercase
+ * title only. Direct bounded tile writes avoid bottom-row scrolling and
+ * avoid changing the global GBDK font or unrelated preview branches. */
+static void local_text(uint8_t x,uint8_t row,const char *value,uint8_t heading){
+    uint8_t tiles[20],n=0u;
+    while(*value && n<20u-x){
+        uint8_t ch=(uint8_t)*value++;
+        if(ch<' ' || ch>126u)ch='?';
+        tiles[n++]=heading && ch>='A' && ch<='Z'?
+            LOCAL_HEADING_BASE+ch-'A':LOCAL_THIN_BASE+ch-' ';
+    }
+    VBK_REG=VBK_TILES;
+    if(n)set_bkg_tiles(x,row,n,1u,tiles);
 }
 void st_hide_local_chart(void) ST_GAME_BANKED {
     hide_sprite(CURSOR);
@@ -234,26 +247,27 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
     const STSystem *home=&g->galaxy.systems[g->current];
     uint8_t valid=st_map_is_reachable(g,selected),scale=local_scale(g);
     int16_t x,y;
+    char buf[22];
     hide_sprite(CURSOR);
     fill_bkg_rect(0u,FOOTER_ROW,20u,2u,0u);
-    gotoxy(0u,FOOTER_ROW);
     if(valid){
         const STSystem *dest=&g->galaxy.systems[selected];
-        printf("%s%s",track_valid(g,selected)?"*":"",st_system_names[selected]);
+        sprintf(buf,"%s%s",track_valid(g,selected)?"*":"",st_system_names[selected]);
+        local_text(0u,FOOTER_ROW,buf,0u);
         x=local_x(home,dest,scale);y=local_y(home,dest,scale);
         if(x>=4 && x<WIDTH-4 && y>=4 && y<HEIGHT-4)
             move_sprite(CURSOR,(uint8_t)(CHART_X+x+4),(uint8_t)(CHART_Y+y+12));
-        gotoxy(11u,FOOTER_ROW);
         if(st_is_wormhole_route(&g->galaxy,g->current,selected))
-            printf("WH %ucr",(unsigned)(25u*st_game_fuel_cost(g)));
+            sprintf(buf,"WH %ucr",(unsigned)(25u*st_game_fuel_cost(g)));
         else{
             uint8_t cost=st_travel_distance(home,dest);
-            printf("%upc %uL",(unsigned)cost,(unsigned)(g->fuel-cost));
+            sprintf(buf,"%upc %uL",(unsigned)cost,(unsigned)(g->fuel-cost));
         }
-        gotoxy(0u,17u);printf("A WARP B MAP UDNEXT");
+        local_text(11u,FOOTER_ROW,buf,0u);
+        local_text(0u,17u,"A WARP B MAP UDNEXT",0u);
     }else{
-        printf("NO ROUTES IN RANGE");
-        gotoxy(0u,17u);printf("B: MAP");
+        local_text(0u,FOOTER_ROW,"NO ROUTES IN RANGE",0u);
+        local_text(0u,17u,"B: MAP",0u);
     }
     st_ui_color_row(FOOTER_ROW,valid?ST_UI_HEADING:ST_UI_INFO);
     st_ui_color_row(17u,ST_UI_INFO);
@@ -263,6 +277,7 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     Point points[ST_SYSTEMS],arrow[31];
     Label labels[LABEL_MAX];
     Strip strip;
+    char buf[22];
     uint8_t bits[ST_MAP_REACHABLE_BYTES],ring[43];
     uint8_t quests[ST_MAP_QUEST_MAX],known=st_map_quest_targets(g,quests),q;
     uint8_t scale=local_scale(g),i,n=0u,arrows=0u,row,dy,rx,label_count;
@@ -271,16 +286,21 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     st_ui_colors_begin(1u);
     set_bkg_palette(0u,1u,text_ink);
     set_bkg_palette(6u,1u,plot_ink);
+    VBK_REG=VBK_TILES;
+    set_bkg_data(LOCAL_THIN_BASE,95u,ui_font_tiles);
+    set_bkg_data(LOCAL_HEADING_BASE,26u,ui_heading_tiles);
     fill_bkg_rect(0u,0u,20u,2u,0u);
-    gotoxy(0u,0u);printf("NAV / LOCAL");
-    gotoxy(12u,0u);printf("%u/%upc",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
-    gotoxy(0u,1u);
+    local_text(0u,0u,"NAV / LOCAL",1u);
+    sprintf(buf,"%u/%upc",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
+    local_text(12u,0u,buf,0u);
     if(track_valid(g,tracked)){
         const STSystem *goal=&g->galaxy.systems[tracked];
-        printf("Goal: %s",st_system_names[tracked]);
-        gotoxy(14u,1u);printf("%u pc",(unsigned)st_travel_distance(home,goal));
+        sprintf(buf,"Goal: %s",st_system_names[tracked]);
+        local_text(0u,1u,buf,0u);
+        sprintf(buf,"%u pc",(unsigned)st_travel_distance(home,goal));
+        local_text(14u,1u,buf,0u);
         arrows=make_arrow(home,goal,arrow,scale,radius);
-    }else printf("Gold: quest goal");
+    }else local_text(0u,1u,"Gold: quest goal",0u);
     st_ui_color_row(0u,ST_UI_HEADING);
     fill_bkg_rect_attributes(12u,0u,8u,1u,ST_UI_INFO);
     VBK_REG=VBK_TILES;

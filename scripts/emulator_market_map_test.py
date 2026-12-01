@@ -640,13 +640,20 @@ def check_local_chart(build_rom,planner,directory):
     def snapshot():
         p.tick(1)
         return (region(p,0,0,20,18),map_attributes(p),p.screen.image.convert("RGB").tobytes())
+    def local_rows():
+        def decode(tile):
+            if 191<=tile<217:return chr(ord("A")+tile-191)
+            if 96<=tile<191:return chr(32+tile-96)
+            return chr(tile+32)
+        return ["".join(decode(tile) for tile in row).strip()
+                for row in region(p,0,0,20,18)]
     def local_entry():
         p.button_press("start")
         for frames in range(1,61):
             p.tick(1,render=False)
             if frames==2:p.button_release("start")
             assert not p.memory[0xff4d]&0x80,"Local map entered turbo"
-            rows=screen_lines(p)
+            rows=local_rows()
             if rows[0].startswith("NAV / LOCAL") and rows[17] in ("A WARP B MAP UDNEXT","B: MAP"):
                 p.button_release("start");p.tick(4)
                 return frames
@@ -684,7 +691,7 @@ def check_local_chart(build_rom,planner,directory):
         assert map_attributes(p,1,4,18,9)[dy][dx]==7
         original=snapshot()
         frames=local_entry()
-        assert screen_lines(p)[1].startswith("Goal: Daled") and screen_lines(p)[1].endswith("97 pc"),screen_lines(p)
+        assert local_rows()[1].startswith("Goal: Daled") and local_rows()[1].endswith("97 pc"),local_rows()
         attrs=map_attributes(p,1,2,18,14)
         assert all(row==bytes([14])*18 for row in attrs),attrs
         img=p.screen.image.convert("RGB")
@@ -720,47 +727,47 @@ def check_local_chart(build_rom,planner,directory):
         assert sum(row.count(252) for row in ids)>30,"Sparse raster did not use shared blank tile"
         assert bytes(p.memory[1,0x9800+12:0x9800+20])==bytes([2])*8
         assert all(p.memory[0,0x9800+(2+y)*32]==253 and p.memory[0,0x9800+(2+y)*32+19]==253 for y in range(14))
-        # Prove the native microfont really appears in the raster rather
-        # than accepting a mockup. Independent authored glyphs, exact
-        # 4x6 bit patterns and color at the four allowed positions.
-        font={
-            "A":(6,9,9,15,9,9),
-            "B":(14,9,14,9,9,14),
-            "C":(7,8,8,8,8,7),
-            "D":(14,9,9,9,9,14),
-            "E":(15,8,14,8,8,15),
-            "F":(15,8,14,8,8,8),
-            "G":(7,8,8,11,9,7),
-            "H":(9,9,15,9,9,9),
-            "I":(14,4,4,4,4,14),
-            "J":(3,1,1,1,9,6),
-            "K":(9,10,12,10,9,9),
-            "L":(8,8,8,8,8,15),
-            "M":(9,15,15,9,9,9),
-            "N":(9,13,13,11,11,9),
-            "O":(6,9,9,9,9,6),
-            "P":(14,9,9,14,8,8),
-            "Q":(6,9,9,9,11,7),
-            "R":(14,9,9,14,10,9),
-            "S":(7,8,6,1,1,14),
-            "T":(15,6,6,6,6,6),
-            "U":(9,9,9,9,9,6),
-            "V":(9,9,9,9,6,6),
-            "W":(9,9,9,15,15,9),
-            "X":(9,9,6,6,9,9),
-            "Y":(9,9,6,6,6,6),
-            "Z":(15,1,2,4,8,15),
-        }
+        # Use the canonical source, independently of the packed C atlas.
+        # Check both actual HUD VRAM patterns and proportional chart labels.
+        import json
+        source=(Path(__file__).resolve().parent/"ui_glyphs.mjs").read_text()
+        def glyphs(name):
+            start=source.index("{",source.index("export const "+name))
+            end=source.index("\n};",start)
+            return json.loads(source[start:end+2])
+        font=glyphs("CONSOLE_GLYPHS")
+        headings=glyphs("HEADING_GLYPHS")
+        def read_pattern(tile):
+            addr=0x8000+tile*16 if p.memory[0xff40]&0x10 else 0x9000+(tile if tile<128 else tile-256)*16
+            return bytes(p.memory[0,addr:addr+16])
+        def expected_pattern(rows,yoffset):
+            data=[]
+            for y in range(8):
+                line=rows[y-yoffset] if 0<=y-yoffset<len(rows) else ""
+                value=int(line,2)<<(8-len(line)-(8-len(line))//2) if line else 0
+                data.extend((value,value))
+            return bytes(data)
+        for ch,rows in font.items():
+            assert read_pattern(96+ord(ch)-32)==expected_pattern(rows,1),ch
+        for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+            assert read_pattern(191+ord(ch)-65)==expected_pattern(headings[ch],0),ch
+        top=region(p,0,0,20,1)[0]
+        assert top[0:3]==bytes([204,191,212]),top
         def has_label(name,ink):
             x,y,_=points[name]
-            width=len(name)*5-1
-            positions=((x+7,y-3),(x-width-6,y-3),(x-width//2,y-12),(x-width//2,y+7))
+            width=sum(len(font[ch][0])+1 for ch in name)-1
+            positions=((x+7,y-3),(x-width-6,y-3),(x-width//2,y-13),(x-width//2,y+7))
             for lx,ly in positions:
-                if lx<2 or ly<2 or lx+width>142 or ly+6>110:continue
-                if all(pixel_index(lx+i*5+k,ly+r)==ink
-                       for i,ch in enumerate(name.upper()) for r,bits in enumerate(font[ch])
-                       for k in range(4) if bits&(8>>k)):
-                    return True
+                if lx<2 or ly<2 or lx+width>142 or ly+7>110:continue
+                offset=0
+                good=True
+                for ch in name:
+                    for ry,line in enumerate(font[ch]):
+                        for k,bit in enumerate(line):
+                            if bit=="1" and pixel_index(lx+offset+k,ly+ry)!=ink:
+                                good=False
+                    offset+=len(font[ch][0])+1
+                if good:return True
             return False
         assert has_label(home,2),"Current system name missing from local raster"
         assert has_label("Japori",3) and has_label("Utopia",3),"Known nearby objective names missing"
@@ -805,14 +812,14 @@ def check_local_chart(build_rom,planner,directory):
         else:raise AssertionError(screen_lines(p))
         press(p,"a");press(p,"b");press(p,"b")
         open_hub_option(p,"GALAXY MAP");local_entry()
-        assert screen_lines(p)[1].startswith("Goal: Utopia") and screen_lines(p)[1].endswith("pc")
+        assert local_rows()[1].startswith("Goal: Utopia") and local_rows()[1].endswith("pc")
         x,y,_=points["Utopia"]
         assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-4,0),(4,0),(0,-4),(0,4)))
         p.screen.image.save("build/smoke/navigator-local-objective.png")
         press(p,"b");press(p,"b");press(p,"select");press(p,"right");press(p,"select");press(p,"select")
         press(p,"b");press(p,"b")
         open_hub_option(p,"GALAXY MAP");local_entry()
-        assert screen_lines(p)[1]=="Gold: quest goal"
+        assert local_rows()[1]=="Gold: quest goal"
         p.screen.image.save("build/smoke/navigator-local-clear.png")
         press(p,"b");press(p,"b")
         assert banks()==initial,"Local chart or tracking wrote SRAM"
@@ -833,7 +840,7 @@ def check_local_chart(build_rom,planner,directory):
         assert tank==18
         open_hub_option(p,"GALAXY MAP")
         longframes=local_entry()
-        assert screen_lines(p)[0].endswith(f"{fuel}/{tank}pc") and screen_lines(p)[1]=="Gold: quest goal"
+        assert local_rows()[0].endswith(f"{fuel}/{tank}pc") and local_rows()[1]=="Gold: quest goal"
         for item in data[1:]:
             name,x,y,near=item.split()
             x,y=72+2*(int(x)-hx),56+2*(int(y)-hy)
