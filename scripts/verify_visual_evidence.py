@@ -53,7 +53,7 @@ REQUIRED = {
         "event-gemulon-rescued.png", "event-space-monster.png",
         "event-dragonfly-sighting.png", "event-scarab-destroyed.png",
         "event-dangerous-experiment.png", "event-merchant-prince.png",
-        "event-sealed-cargo.png", "event-alien-invasion.png", "event-moon-for-sale.png"],
+        "event-sealed-cargo.png", "event-alien-invasion.png", "campaign-moon-offer.png"],
     "endings and rankings": ["career-full-retirement.png", "defeat-ending.png",
         "career-full-moon-ending.png", "rankings-full-width-color.png"],
 }
