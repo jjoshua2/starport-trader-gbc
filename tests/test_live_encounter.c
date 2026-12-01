@@ -339,7 +339,10 @@ static void test_orbital_trade(void){
     assert(g.credits==buy-1u && trader->cargo[ST_GOOD_WATER]==2u && !g.cargo[ST_GOOD_WATER]);
     g.credits=1000u;
     g.cargo[ST_GOOD_FURS]=st_game_cargo_bays(&g);
+    old=g;
     assert(st_game_encounter_trade(&g,ST_ENC_ACTION_BUY,ST_GOOD_WATER)==ST_ENC_OUTCOME_INVALID);
+    assert(st_game_encounter_trade_amount(&g,ST_ENC_ACTION_BUY,ST_GOOD_WATER,99u)==ST_ENC_OUTCOME_INVALID);
+    assert(!memcmp(&g,&old,sizeof(g)));
     g.cargo[ST_GOOD_FURS]=0u;
     /* A whole quantity is accepted once, with no market quote mutation. */
     assert(st_game_encounter_trade_limit(&g,ST_ENC_ACTION_BUY,ST_GOOD_WATER)==2u);
@@ -361,11 +364,14 @@ static void test_orbital_trade(void){
     g.cargo[ST_GOOD_WATER]=2u;
     g.cost_basis[ST_GOOD_WATER]=94u;
     trader->cargo[ST_GOOD_FURS]=st_shiptypes[ST_SHIP_GNAT].cargo_bays;
+    old=g;
     assert(st_game_encounter_trade(&g,ST_ENC_ACTION_SELL,ST_GOOD_WATER)==ST_ENC_OUTCOME_INVALID);
+    assert(st_game_encounter_trade_amount(&g,ST_ENC_ACTION_SELL,ST_GOOD_WATER,99u)==ST_ENC_OUTCOME_INVALID);
+    assert(!memcmp(&g,&old,sizeof(g)));
     assert(g.cargo[ST_GOOD_WATER]==2u && !trader->cargo[ST_GOOD_WATER] && g.credits==1000u);
     --trader->cargo[ST_GOOD_FURS];
     sell=st_game_encounter_quote(&g,ST_ENC_ACTION_SELL,ST_GOOD_WATER);
-    assert(sell>0u && st_game_encounter_trade(&g,ST_ENC_ACTION_SELL,ST_GOOD_WATER)==ST_ENC_OUTCOME_TRADED);
+    assert(sell>0u && st_game_encounter_trade_amount(&g,ST_ENC_ACTION_SELL,ST_GOOD_WATER,99u)==ST_ENC_OUTCOME_TRADED);
     assert(g.cargo[ST_GOOD_WATER]==1u && g.cost_basis[ST_GOOD_WATER]==47u);
     assert(trader->cargo[ST_GOOD_WATER]==1u && g.credits==1000u+sell && !g.encounter.active);
     assert(g.sell_price[ST_GOOD_WATER]==38u);
