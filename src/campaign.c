@@ -298,8 +298,10 @@ uint8_t st_campaign_valid(const STGame *g) ST_GAME_BANKED {
            st_travel_distance(&g->galaxy.systems[w],&g->galaxy.systems[ST_EVENT_GEMULON])<70u)return 0u;
         for(i=0;i<ST_CAMPAIGN_LOCATIONS;i++)if(g->campaign.locations[i]==w)return 0u;
     }
-    if(g->campaign.medicine==2u && g->campaign.locations[MEDICINE_PICKUP]!=ST_EVENT_NO_LOCATION)
-        return 0u;
+    /* Current-format active antidote missions retain their original pickup.
+     * Completed/confiscated missions must not make a second reward possible. */
+    if((g->campaign.medicine==1u && g->campaign.locations[MEDICINE_PICKUP]==ST_EVENT_NO_LOCATION) ||
+       (g->campaign.medicine==2u && g->campaign.locations[MEDICINE_PICKUP]!=ST_EVENT_NO_LOCATION))return 0u;
     if(g->campaign.artifact &&
        (g->campaign.locations[ARTIFACT_PICKUP]!=ST_EVENT_NO_LOCATION ||
         g->campaign.locations[ARTIFACT_DELIVERY]==ST_EVENT_NO_LOCATION))return 0u;
@@ -462,30 +464,10 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
     if(i!=ST_EVENT_NO_LOCATION)g->campaign.locations[i]=ST_EVENT_NO_LOCATION;
     return ST_TRADE_OK;
 }
-/* v8-v13 consumed the pickup location. For an old in-flight save,
- * deterministically choose an unused replacement only if rescued.
- * Do not reroll any world, other quest or the market PRNG. */
-static void restore_medicine_offer(STGame *g){
-    uint8_t w,i;
-    if(g->campaign.locations[MEDICINE_PICKUP]!=ST_EVENT_NO_LOCATION)return;
-    for(w=1u;w<ST_SYSTEMS;w++){
-        if(occupied(g,w) || w==g->campaign_extra.jarek_location ||
-           w==g->campaign_extra.invasion_location || w==g->wild.location ||
-           w==g->lottery_location || w==g->monster_offer || w==g->dragonfly_offer ||
-           w==g->scarab_offer || w==g->scarab_exit || w==g->experiment_offer)continue;
-        for(i=0u;i<ST_CARGO_QUEST_LOCATIONS;i++)
-            if(g->cargo_quests.locations[i]==w)break;
-        if(i<ST_CARGO_QUEST_LOCATIONS)continue;
-        g->campaign.locations[MEDICINE_PICKUP]=w;
-        return;
-    }
-}
 void st_campaign_lost_cargo(STGame *g) ST_GAME_BANKED {
     g->marie_pending=0u;
-    if(g->campaign.medicine==1u){
-        g->campaign.medicine=0u;
-        restore_medicine_offer(g);
-    }
+    /* Preserve the original pickup so a rescued pilot can retry. */
+    if(g->campaign.medicine==1u)g->campaign.medicine=0u;
     g->campaign.artifact=0u;
     if(g->campaign_extra.jarek==1u)g->campaign_extra.jarek=0u;
     st_cargo_quests_lost(g);

@@ -30,3 +30,5 @@ ROM regression tests measure cadence in all modes and during hold/release, check
 ## Observable combat settings
 
 Only the last revealed round can trigger the configured hull, shield depletion or heavy hull loss pause. The private WRAM turn never changes the visible gauges or pause reasons before reveal. Holding Right cannot bypass them. A performs one selected action; SELECT/B retain opt-in repetition. A one-byte combat_options field persists independently of speed and reserved NG+ fields; pre-v1 version 17 rejects incompatible earlier records. No migration.
+
+The interrupted-save emulator regression also prepares a valid pre-claim moon fixture in player 4, performs the actual claim, independently decodes permanent progress/legacy, and cold-boots the captured interrupted and committed records. All three populated non-selected banks remain unchanged. A retry from the interrupted checkpoint must award the victory exactly once. This supplements the full fresh-career moon replay; it does not substitute for it.
