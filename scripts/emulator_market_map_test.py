@@ -176,7 +176,7 @@ def map_attributes(p,x=0,y=0,w=20,h=18):
 
 def assert_chart_colors(p):
     palette={208:1,209:2,210:3,211:4,217:5,218:5,219:5,220:5,
-             223:6,224:3,ord("Q")-32:7,0:0}
+             223:6,224:3,225:7,ord("Q")-32:7,0:0}
     chart=region(p,1,4,18,9)
     expected=tuple(bytes(palette[tile] for tile in row) for row in chart)
     assert map_attributes(p,1,4,18,9)==expected
@@ -674,6 +674,12 @@ def check_local_chart(build_rom,planner,directory):
         assert "QUEST LOG" in screen_lines(p)
         press(p,"b");press(p,"b")
         open_hub_option(p,"GALAXY MAP")
+        assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW",screen_lines(p)
+        assert screen_lines(p)[1].endswith("T:Daled"),screen_lines(p)
+        layout=read_map_layout(p,planner)
+        dx,dy,_,_=layout["Daled"]
+        assert region(p,1,4,18,9)[dy][dx]==225
+        assert map_attributes(p,1,4,18,9)[dy][dx]==7
         original=snapshot()
         frames=local_entry()
         assert screen_lines(p)[1]=="Track: Daled",screen_lines(p)
@@ -687,6 +693,22 @@ def check_local_chart(build_rom,planner,directory):
         assert all(len(c)==1 for c in colors.values()),colors
         assert len(set.union(*colors.values()))==3,colors
         far,near,gold=[next(iter(colors[i])) for i in range(3)]
+        # Inspect the actual background bits as the cursor may cover a
+        # corner. BG pattern address follows LCDC's signed/unsigned mode.
+        def pixel_index(x,y):
+            tile=p.memory[0,0x9800+(2+y//8)*32+1+x//8]
+            if p.memory[0xff40]&0x10:
+                addr=0x8000+tile*16
+            else:
+                addr=0x9000+(tile if tile<128 else tile-256)*16
+            lo,hi=p.memory[1,addr+2*(y%8):addr+2*(y%8)+2]
+            bit=7-x%8
+            return ((lo>>bit)&1)|(((hi>>bit)&1)<<1)
+        for name in ("Japori","Utopia"):
+            x,y,reachable=points[name]
+            assert 3<=x<141 and 3<=y<93 and reachable
+            assert pixel_index(x,y)==2,(name,x,y)
+            assert all(pixel_index(x+dx,y+dy)==3 for dx in (-3,3) for dy in (-3,3)),name
         assert sum(near)>sum(far) and near[2]>near[0],colors
         # The circle is geometric, and the gold bearing is distinct from
         # the white selected destination (not an optimized route).
@@ -719,7 +741,18 @@ def check_local_chart(build_rom,planner,directory):
         assert snapshot()==first
         press(p,"b")
         assert snapshot()==original and not p.memory[0xff40]&2
-        press(p,"b");press(p,"select");press(p,"right");press(p,"select");press(p,"select")
+        press(p,"b");press(p,"select");press(p,"right");press(p,"select")
+        for _ in range(9):
+            if "> Utopia" in screen_lines(p):break
+            press(p,"down")
+        else:raise AssertionError(screen_lines(p))
+        press(p,"a");press(p,"b");press(p,"b")
+        open_hub_option(p,"GALAXY MAP");local_entry()
+        assert screen_lines(p)[1]=="Track: Utopia"
+        x,y,_=points["Utopia"]
+        assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-4,0),(4,0),(0,-4),(0,4)))
+        p.screen.image.save("build/smoke/navigator-local-objective.png")
+        press(p,"b");press(p,"b");press(p,"select");press(p,"right");press(p,"select");press(p,"select")
         press(p,"b");press(p,"b")
         open_hub_option(p,"GALAXY MAP");local_entry()
         assert screen_lines(p)[1].startswith("Fuel range:")

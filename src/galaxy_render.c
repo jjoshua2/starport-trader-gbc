@@ -30,6 +30,7 @@
 #define TILE_CHART_RIGHT 222u
 #define TILE_STAR_WORMHOLE 223u
 #define TILE_STAR_BOTH 224u
+#define TILE_TRACKED 225u /* gold corners and center: actual tracked world */
 /* Console Q glyph is a known quest destination, not a range assertion. */
 #define TILE_QUEST ('Q'-' ')
 #define GAUGE_WIDTH 8u
@@ -65,8 +66,8 @@ static const palette_color_t map_palettes[7][4]={
     {CHART_SPACE,RGB(12,7,19),RGB(22,13,29),RGB(29,22,31)},   /* wormhole */
     {CHART_SPACE,RGB(15,10,3),RGB(25,18,5),RGB(31,26,9)}     /* quest */
 };
-/* Tile indices 208..224. No gauge tiles are used in the chart. */
-static const uint8_t chart_palette[]={1,2,3,4,0,0,0,0,0,5,5,5,5,1,1,6,3};
+/* Tile indices 208..225. No gauge tiles are used in the chart. */
+static const uint8_t chart_palette[]={1,2,3,4,0,0,0,0,0,5,5,5,5,1,1,6,3,7};
 /* Four hues, two foreground shades each: all eight public tech
  * levels fit without extra symbols, labels or a government legend.
  * Reachability remains the original small-square/larger-diamond shape.
@@ -167,7 +168,7 @@ static void publish_tech_chart(const STGame *g,uint8_t *chart){
                 }
             }else{
                 tiles[col]=code==0u?0u:code==1u?TILE_QUEST:code-2u+TILE_STAR_FAR;
-                *cell=code==1u?7u:tiles[col]==TILE_STAR_WORMHOLE?6u:0u;
+                *cell=(code==1u || tiles[col]==TILE_TRACKED)?7u:tiles[col]==TILE_STAR_WORMHOLE?6u:0u;
             }
         }
         set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0+row,ST_MAP_COLUMNS,1u,tiles);
@@ -230,7 +231,7 @@ static const uint8_t map_tiles[64]={
     0,0, 0x18,0x18, 0x3c,0x3c, 0x7e,0x7e,
     0x7e,0x7e, 0x3c,0x3c, 0x18,0x18, 0,0
 };
-static const uint8_t chart_tiles[8u*16u]={
+static const uint8_t chart_tiles[9u*16u]={
     /* Dashes for a 2bpp tile-map route overlay. */
     0,0, 0,0, 0,0, 0,0x66, 0,0, 0,0, 0,0, 0,0,
     0,0, 0,0x10, 0,0x10, 0,0, 0,0, 0,0x10, 0,0x10, 0,0,
@@ -243,7 +244,10 @@ static const uint8_t chart_tiles[8u*16u]={
     0x18,0x18, 0x24,0x24, 0x40,0x42, 0x18,0x81,
     0x18,0x81, 0x02,0x42, 0x24,0x24, 0x18,0x18,
     0x18,0x18, 0x24,0x24, 0x42,0x42, 0x99,0x99,
-    0x99,0x99, 0x42,0x42, 0x24,0x24, 0x18,0x18
+    0x99,0x99, 0x42,0x42, 0x24,0x24, 0x18,0x18,
+    /* Tracked known destination: four bright corners and center. */
+    0xc3,0xc3, 0x81,0x81, 0,0, 0x18,0x18,
+    0x18,0x18, 0,0, 0x81,0x81, 0xc3,0xc3
 };
 /* Repeating two-color segments with one-quarter fill increments. */
 static const uint8_t gauge_tiles[5u*16u]={
@@ -300,7 +304,7 @@ static void draw_route(uint8_t *chart,const STSystem *from,const STSystem *to){
  * symbols. Q is deliberately independent of fuel range: L/R can only
  * select the subset actually reachable. The base chart cache is untouched. */
 static uint8_t quest_overlay(const STGame *g,uint8_t *chart,const uint8_t *worlds,
-                            uint8_t count,uint8_t selected,uint8_t *selected_quest){
+                            uint8_t count,uint8_t selected,uint8_t tracked,uint8_t *selected_quest){
     uint8_t i,near=0u;
     *selected_quest=0u;
     for(i=0u;i<count;i++){
@@ -309,12 +313,13 @@ static uint8_t quest_overlay(const STGame *g,uint8_t *chart,const uint8_t *world
                                  st_map_row(&g->galaxy.systems[world]));
         if(world==selected)*selected_quest=1u;
         if(st_map_is_reachable(g,world))near=1u;
-        if(chart[cell]!=TILE_STAR_HOME)chart[cell]=TILE_QUEST;
+        if(chart[cell]!=TILE_STAR_HOME && chart[cell]!=TILE_TRACKED)
+            chart[cell]=world==tracked?TILE_TRACKED:TILE_QUEST;
     }
     return near;
 }
 static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
-                            uint8_t *chart,uint8_t partial){
+                            uint8_t tracked,uint8_t *chart,uint8_t partial){
     const STSystem *home=&g->galaxy.systems[g->current];
     uint8_t valid=jump ? selected<ST_SYSTEMS && selected!=g->current : st_map_is_reachable(g,selected);
     uint8_t worlds[ST_MAP_QUEST_MAX],known=st_map_quest_targets(g,worlds),near=0u,selected_quest=0u;
@@ -324,7 +329,7 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
         uint8_t overlap=st_map_column(home)==st_map_column(dest) &&
                         st_map_row(home)==st_map_row(dest);
         draw_route(chart,home,dest);
-        if(known)near=quest_overlay(g,chart,worlds,known,selected,&selected_quest);
+        if(known)near=quest_overlay(g,chart,worlds,known,selected,tracked,&selected_quest);
         mark(chart,dest,overlap ? TILE_STAR_BOTH : (wormhole ? TILE_STAR_WORMHOLE : TILE_STAR_TARGET));
         publish_chart(g,chart);
         if(partial)fill_bkg_rect(0,14,20,known?4u:2u,0u);
@@ -346,7 +351,7 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
             gotoxy(0,17);printf(jump?"U/D:1  L/R:10":known?(near?"U/D ALL L/R QUEST":"U/D ALL Q: FAR"):"UP/DN: NEXT PLANET");
         }
     }else{
-        if(known)(void)quest_overlay(g,chart,worlds,known,selected,&selected_quest);
+        if(known)(void)quest_overlay(g,chart,worlds,known,selected,tracked,&selected_quest);
         publish_chart(g,chart);
         if(partial)fill_bkg_rect(0,14,20,4,0u);
         fill_bkg_rect_attributes(0u,14u,20u,2u,0u);
@@ -356,7 +361,7 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
     }
 }
 
-void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_RENDER_BANKED {
+void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8_t tracked) ST_RENDER_BANKED {
     uint8_t i,routes,mask=1u,chart[ST_MAP_ROWS*ST_MAP_COLUMNS];
     uint8_t bits[ST_MAP_REACHABLE_BYTES],*byte=bits;
     const STSystem *system=g->galaxy.systems;
@@ -364,7 +369,14 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
     st_ui_colors_claim();
     set_bkg_palette(1u,7u,map_palettes[0]);
     set_bkg_data(TILE_STAR_FAR,4u,map_tiles);
-    set_bkg_data(TILE_ROUTE_HORIZONTAL,8u,chart_tiles);
+    set_bkg_data(TILE_ROUTE_HORIZONTAL,9u,chart_tiles);
+    if(tracked<ST_SYSTEMS){
+        uint8_t worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(g,worlds);
+        for(i=0u;i<n;i++)if(worlds[i]==tracked){
+            gotoxy(11u,1u);printf("T:%s",st_system_names[tracked]);
+            fill_bkg_rect_attributes(11u,1u,9u,1u,7u);VBK_REG=VBK_TILES;break;
+        }
+    }
     gotoxy(0,2);printf("%s",map_view==ST_MAP_VIEW_TECH?"TECH LEVEL SEL:VIEW":"GALAXY MAP SEL:VIEW");
     if(map_view==ST_MAP_VIEW_ROUTE){
         set_bkg_tile_xy(0,3,TILE_STAR_HOME);
@@ -446,19 +458,19 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
     else if(g->experiment_status==ST_EX_READY && map_view==ST_MAP_VIEW_ROUTE)printf("SEL: SINGULARITY");
     else printf("Routes:%u  F:%u/%u",(unsigned)routes,
                         (unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
-    draw_map_target(g,selected,jump,chart,0u);
+    draw_map_target(g,selected,jump,tracked,chart,0u);
 }
 
-void st_move_galaxy_target(const STGame *g,uint8_t selected,uint8_t jump) ST_RENDER_BANKED {
+void st_move_galaxy_target(const STGame *g,uint8_t selected,uint8_t jump,uint8_t tracked) ST_RENDER_BANKED {
     uint8_t chart[ST_MAP_ROWS*ST_MAP_COLUMNS];
     /* Only called for cursor moves on the already-drawn, stationary map.
      * Never use this cache after leaving the page or changing travel mode. */
     restore_chart(chart);
-    draw_map_target(g,selected,jump,chart,1u);
+    draw_map_target(g,selected,jump,tracked,chart,1u);
 }
 
 void st_draw_galaxy_map(const STGame *g,uint8_t selected) ST_RENDER_BANKED {
-    st_draw_galaxy_map_mode(g,selected,0u);
+    st_draw_galaxy_map_mode(g,selected,0u,ST_SYSTEMS);
 }
 static void amount(uint32_t n){
     uint32_t div=100000000UL;

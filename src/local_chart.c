@@ -25,6 +25,8 @@
  * Only a 288-byte strip and compact visible-world/arrow arrays on
  * the stack; no full raster in scarce ordinary RAM or new WRAM bank. */
 typedef struct {uint8_t x,y,kind;} Point;
+#define POINT_QUEST 4u
+#define POINT_TRACKED 8u
 static const palette_color_t text_ink[4]={
     RGB(1,4,9),RGB(8,14,20),RGB(19,23,25),RGB(31,29,22)
 };
@@ -98,6 +100,7 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
     if(valid){
         const STSystem *dest=&g->galaxy.systems[selected];
         printf("%s",st_system_names[selected]);
+        if(track_valid(g,selected))printf(" QUEST");
         x=local_x(home,dest);y=local_y(home,dest);
         if(x>=4 && x<WIDTH-4 && y>=4 && y<HEIGHT-4)
             move_sprite(CURSOR,(uint8_t)(CHART_X+x+4),(uint8_t)(CHART_Y+y+12));
@@ -120,6 +123,7 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     const STSystem *home=&g->galaxy.systems[g->current];
     Point points[ST_SYSTEMS],arrow[31];
     uint8_t bits[ST_MAP_REACHABLE_BYTES],strip[COLS*16u],ids[COLS],ring[41];
+    uint8_t quests[ST_MAP_QUEST_MAX],known=st_map_quest_targets(g,quests),q;
     uint8_t i,n=0u,arrows=0u,row,dy,rx,radius=g->fuel>20u?40u:(uint8_t)(2u*g->fuel);
     st_ui_colors_begin(1u);
     set_bkg_palette(0u,1u,text_ink);
@@ -140,6 +144,11 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
         if(x<0 || x>=WIDTH || y<0 || y>=HEIGHT)continue;
         points[n].x=(uint8_t)x;points[n].y=(uint8_t)y;
         points[n].kind=i==g->current?3u:((bits[i>>3]&(1u<<(i&7u)))?2u:1u);
+        for(q=0u;q<known;q++)if(quests[q]==i){
+            points[n].kind|=POINT_QUEST;
+            if(i==tracked)points[n].kind|=POINT_TRACKED;
+            break;
+        }
         ++n;
     }
     rx=radius;
@@ -160,17 +169,29 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
         for(i=0u;i<arrows;i++)plot(strip,row,arrow[i].x,arrow[i].y,3u);
         for(i=0u;i<n;i++){
             const Point *p=&points[i];
-            if((int16_t)p->y<(int16_t)row*8-2 || p->y>=row*8u+10u)continue;
-            plot(strip,row,p->x,p->y,p->kind);
-            if(p->kind>1u){
-                plot(strip,row,p->x-1,p->y,p->kind);
-                plot(strip,row,p->x+1,p->y,p->kind);
-                plot(strip,row,p->x,p->y-1,p->kind);
-                plot(strip,row,p->x,p->y+1,p->kind);
+            uint8_t kind=p->kind&3u;
+            if((int16_t)p->y<(int16_t)row*8-4 || p->y>=row*8u+12u)continue;
+            plot(strip,row,p->x,p->y,kind);
+            if(kind>1u){
+                plot(strip,row,p->x-1,p->y,kind);
+                plot(strip,row,p->x+1,p->y,kind);
+                plot(strip,row,p->x,p->y-1,kind);
+                plot(strip,row,p->x,p->y+1,kind);
             }
-            if(p->kind==3u){
+            if(kind==3u){
                 plot(strip,row,p->x-2,p->y,3u);plot(strip,row,p->x+2,p->y,3u);
                 plot(strip,row,p->x,p->y-2,3u);plot(strip,row,p->x,p->y+2,3u);
+            }
+            /* Four gold corner marks label the destination itself.
+             * Preserve the cyan/dim center as the actual range cue.
+             * Tracked objective adds a larger gold cardinal outline. */
+            if(p->kind&POINT_QUEST){
+                plot(strip,row,p->x-3,p->y-3,3u);plot(strip,row,p->x+3,p->y-3,3u);
+                plot(strip,row,p->x-3,p->y+3,3u);plot(strip,row,p->x+3,p->y+3,3u);
+                if(p->kind&POINT_TRACKED){
+                    plot(strip,row,p->x-4,p->y,3u);plot(strip,row,p->x+4,p->y,3u);
+                    plot(strip,row,p->x,p->y-4,3u);plot(strip,row,p->x,p->y+4,3u);
+                }
             }
         }
         for(i=0u;i<COLS;i++)ids[i]=(uint8_t)(row*COLS+i);

@@ -262,7 +262,7 @@ static void draw(void){
         st_draw_trade_dialog(&game,dumping>=2u?enc_good:good,dumping,tab_sell,quantity,max_trade_quantity(),trade_price());
     }else if(page==PAGE_MAP){
         if(map_local)st_draw_local_chart(&game,target,tracked_world);
-        else st_draw_galaxy_map_mode(&game,target,jump_mode);
+        else st_draw_galaxy_map_mode(&game,target,jump_mode,tracked_world);
     }else if(page==PAGE_WARP){
         st_draw_warp_confirm(&game,target,jump_mode,warp_error);
     }else if(page==PAGE_AVERAGE){
@@ -691,7 +691,9 @@ static void press(uint8_t key){
         else if(key & (J_DOWN|J_RIGHT))tip_yes=0u;
         draw();return;
     }
-    if(key & J_START){save_active();
+    /* Normal map START switches scale; the global save shortcut
+     * otherwise keeps its original behavior (including singularity). */
+    if((key & J_START) && !(page==PAGE_MAP && !jump_mode)){save_active();
         page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;dumping=0u;draw();return;
     }
     if(page==PAGE_HUB){
@@ -916,7 +918,7 @@ static void press(uint8_t key){
         if(page==PAGE_MAP && jump_mode==previous_mode){
             if(target!=previous_target){
                 if(map_local)st_move_local_target(&game,target);
-                else st_move_galaxy_target(&game,target,jump_mode);
+                else st_move_galaxy_target(&game,target,jump_mode,tracked_world);
             }
             return;
         }
