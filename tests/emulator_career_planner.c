@@ -276,6 +276,24 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         st_boss_set_monster_hull(&game,0u);
         game.dragonfly_status=5u;game.dragonfly_offer=ST_EVENT_NO_LOCATION;
         game.experiment_status=ST_EX_READY;game.experiment_offer=ST_EVENT_NO_LOCATION;
+    } else if (!strcmp(type, "--campaign-quest-wormhole")) {
+        /* A revealed moon destination at the exit of a generated directed
+         * wormhole. Zero fuel and insufficient fees distinguish map
+         * selectability from geometric distance and affordability. */
+        uint32_t seed;
+        uint8_t i,found=0u;
+        for(seed=1u;seed<=1024u && !found;++seed){
+            if(!st_game_new(&game,seed,2u))return 1;
+            for(i=0u;i<ST_WORMHOLES;i++){
+                if(game.galaxy.wormholes[(i+1u)%ST_WORMHOLES]!=ST_EVENT_UTOPIA)continue;
+                game.current=game.galaxy.wormholes[i];found=1u;break;
+            }
+        }
+        if(!found)return 1;
+        game.campaign.moon_bought=1u;
+        game.fuel=0u;game.credits=49u;
+        st_game_mark_visited(&game,game.current);st_game_quotes(&game);
+        if(!st_map_is_reachable(&game,ST_EVENT_UTOPIA))return 1;
     } else if (!strcmp(type, "--powercut-moon")) {
         /* Isolate the final actual ROM claim, not a synthetic final result.
          * Begin from a valid generated offer and buy the moon via the real API. */

@@ -37,6 +37,7 @@ REQUIRED = {
         "ship-quote-tribbles.png", "ship-quote-debt.png"],
     "campaign and personnel": ["port-newspaper-purchase.png", "port-newspaper.png",
         "campaign-quest-page-1.png", "campaign-quest-page-2.png",
+        "campaign-quest-route-cues.png", "campaign-quest-here.png", "campaign-quest-wormhole.png",
         "campaign-moon-offer.png", "campaign-jarek.png", "campaign-reactor.png",
         "mercenary-hire.png", "mercenary-empty-berth.png", "mercenary-dismiss.png"],
     "help and settings": ["release-credits.png", "flight-options.png",
