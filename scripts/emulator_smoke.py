@@ -161,25 +161,38 @@ def check_showroom(p):
     # Decode the exact regenerated reference bytes independently of the
     # cartridge's C decoder and compare every published tile/attribute.
     hull=int(screen_lines(p)[0].split()[-1].split("/")[0])-1
-    group,index=(0,hull) if hull<3 else (3,0) if hull==3 else (1,hull-4) if hull<7 else (2,hull-7)
+    group,index=(0,hull) if hull<4 else (1,hull-4) if hull<7 else (2,hull-7)
     data=(Path(__file__).resolve().parents[1]/"src"/f"showcase_tiles_{group}.h").read_text()
-    def arr(label):
-        pattern=rf"static const uint8_t {label}_{index}\[\]=\{{(.*?)\}};"
+    def arr(label, indexed=True):
+        name=f"{label}_{index}" if indexed else label
+        pattern=rf"static const uint8_t {name}\[\]=\{{(.*?)\}};"
         match=re.search(pattern,data,re.S)
         assert match,(group,index,label)
         return bytes(int(v) for v in re.findall(r"(\d+)u",match[1]))
-    packed=arr("art")
-    cursor=0
-    expected=bytearray()
+    packed=arr("showroom_patterns",False)
+    cursor=tile=0
+    used=set()
     while cursor<len(packed):
-        mask=packed[cursor];cursor+=1
-        for bit in range(8):
-            if mask&(1<<bit):
-                expected.append(packed[cursor]);cursor+=1
-            else:expected.append(0)
-    assert len(expected)%16==0
-    assert bytes(p.memory[1,0x8000:0x8000+len(expected)])==expected,("showroom tile decode",hull)
+        use,count,low,high=packed[cursor:cursor+4]
+        cursor+=4
+        end=cursor+low+256*high
+        assert count and end<=len(packed)
+        expected=bytearray()
+        while cursor<end:
+            mask=packed[cursor];cursor+=1
+            for bit in range(8):
+                if mask&(1<<bit):
+                    assert cursor<end
+                    expected.append(packed[cursor]);cursor+=1
+                else:expected.append(0)
+        assert cursor==end and len(expected)==count*16
+        if use&(1<<index):
+            assert bytes(p.memory[1,0x8000+16*tile:0x8000+16*(tile+count)])==expected,("showroom tile decode",hull,tile)
+            used.update(range(tile,tile+count))
+        tile+=count
+    assert tile<=256
     tilemap=arr("map")
+    assert set(tilemap)==used,("showroom group coverage",hull)
     actual=b"".join(bytes(p.memory[0,0x9800+32*y+1:0x9800+32*y+19]) for y in range(2,10))
     assert len(tilemap)==144 and actual==tilemap,("showroom map",hull)
     bits=arr("attrs")
