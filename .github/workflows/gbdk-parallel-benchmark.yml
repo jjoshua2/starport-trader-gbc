@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'scripts/benchmark_gbdk_parallel.py'
+      - 'scripts/build_gbc.py'
       - '.github/workflows/gbdk-parallel-benchmark.yml'
   workflow_dispatch:
 permissions:
