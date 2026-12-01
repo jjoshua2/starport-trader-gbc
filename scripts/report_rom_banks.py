@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Exact per-bank linker budget for the pinned 16-bank GBDK cartridge."""
+# SPDX-License-Identifier: GPL-2.0-or-later
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+
+BANK_SIZE = 0x4000
+BANK_COUNT = 16
+FIXED = ("_CODE", "_HOME", "_INITIALIZER", "_GSINIT", "_GSFINAL")
+AREA = re.compile(r"^(_[A-Za-z0-9_]+)\s+([0-9A-Fa-f]{8})\s+"
+                  r"([0-9A-Fa-f]{8})\s+=\s+(\d+)\. bytes \(REL,CON\)",
+                  re.MULTILINE)
+
+
+def bank_budget(map_text):
+    areas = {}
+    for name, addr, size, decimal in AREA.findall(map_text):
+        if name not in FIXED and not re.fullmatch(r"_CODE_\d+", name):
+            continue
+        start, length = int(addr, 16), int(size, 16)
+        if length != int(decimal) or name in areas:
+            raise ValueError(f"Invalid or duplicate area: {name}")
+        areas[name] = (start, length)
+    required = set(FIXED) | {f"_CODE_{b}" for b in range(1, BANK_COUNT)}
+    if set(areas) != required:
+        raise ValueError(f"Unexpected ROM sections: missing {required-areas.keys()}, "
+                         f"extra {areas.keys()-required}")
+    fixed = sorted((start, start+length, name) for name,(start,length)
+                   in areas.items() if name in FIXED)
+    # Fixed bank header/vector area is reserved. Report contiguous free tail,
+    # not the total holes in vectors/header or alignment padding.
+    end = 0x200
+    for start, stop, name in fixed:
+        if start < end or stop > BANK_SIZE:
+            raise ValueError(f"Fixed ROM overlap/overflow: {name} {start:#x}-{stop:#x}")
+        end = stop
+    rows = [{"bank": 0, "code_bytes": sum(areas[n][1] for n in FIXED),
+             "free_tail_bytes": BANK_SIZE-end}]
+    for b in range(1, BANK_COUNT):
+        start, length = areas[f"_CODE_{b}"]
+        if start != (b << 16) + 0x4000 or length > BANK_SIZE:
+            raise ValueError(f"Bank {b} address/size invalid: {start:#x}, {length} bytes")
+        rows.append({"bank": b, "code_bytes": length, "free_tail_bytes": BANK_SIZE-length})
+    return rows
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("map", type=Path)
+    p.add_argument("rom", type=Path)
+    p.add_argument("--commit", required=True)
+    p.add_argument("--output", type=Path, required=True)
+    args = p.parse_args()
+    rom = args.rom.read_bytes()
+    if len(rom) != BANK_COUNT * BANK_SIZE:
+        raise ValueError("Unexpected cartridge ROM length")
+    rows = bank_budget(args.map.read_text())
+    report = {"source_commit": args.commit, "rom_sha256": hashlib.sha256(rom).hexdigest(),
+              "bank_size": BANK_SIZE, "banks": rows,
+              "scope": "Linked REL,CON code sections; fixed bank excludes header/vector gaps."}
+    args.output.write_text(json.dumps(report, indent=2)+"\n")
+    print("ROM bank | Linked code bytes | Contiguous tail bytes")
+    for row in rows:
+        print(f"{row['bank']:8d} | {row['code_bytes']:17d} | {row['free_tail_bytes']:21d}")
+    print("PASS: exact per-bank ROM placement and capacity")
+
+
+if __name__ == "__main__":
+    main()

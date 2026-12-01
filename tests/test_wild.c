@@ -102,6 +102,18 @@ static void test_arrest_edges(void){
     assert(st_game_ship_tradein(&g)==4064L && st_game_ship_without_cargo(&g,1u)==9000L);
     st_campaign_wild_arrest(&g);
     assert(g.ship_type==0u && g.credits==8564u && !st_tribbles(&g) && !st_game_hold(&g));
+    /* Confiscated contraband cannot create phantom forced-sale proceeds.
+     * 4064 + 3000 net worth still yields the same 500-credit fine at -6. */
+    assert(st_game_new(&g,44199UL,2u));
+    g.credits=0u;st_game_set_police_score(&g,-6);
+    st_tribbles_set(&g,50u);
+    g.cargo[ST_GOOD_WATER]=2u;g.cost_basis[ST_GOOD_WATER]=64u;
+    g.cargo[ST_GOOD_BLASTERS]=1u;g.cost_basis[ST_GOOD_BLASTERS]=1000u;
+    g.cargo[ST_GOOD_CRYSTALS]=1u;g.cost_basis[ST_GOOD_CRYSTALS]=2000u;
+    assert(st_game_ship_tradein(&g)==7064L);
+    st_campaign_wild_arrest(&g);
+    assert(g.ship_type==0u && g.credits==8564u && !st_game_hold(&g));
+    assert(!g.cost_basis[ST_GOOD_BLASTERS] && !g.cost_basis[ST_GOOD_CRYSTALS]);
     /* A positive police record cannot turn Wild's fine into a reward. */
     take_wild();st_game_set_police_score(&g,20);credits=g.credits;
     st_campaign_wild_arrest(&g);

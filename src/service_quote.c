@@ -96,13 +96,13 @@ static uint32_t cargo_reserve(const STGame *g){
      * not a quote, a prediction, or a promise of a profitable commodity. */
     return reserve+(uint32_t)left*20u;
 }
-/* Cheapest reachable exit using the existing truncated Euclidean range,
+/* Cheapest reachable exit using the original rounded Euclidean range,
  * installed tank and directed wormhole fee. No destination is selected or
  * revealed by this computation. Avoid 120 square roots: one improving
  * squared-distance scan, then a single exact distance calculation. */
 static uint16_t departure_cash(const STGame *g,uint8_t *fuel_needed){
     uint8_t i,nearest=ST_SYSTEMS,wormhole=ST_SYSTEMS,cap=st_game_fuel_tanks(g),unit=st_game_fuel_cost(g);
-    uint16_t best=(uint16_t)(cap+1u)*(cap+1u),cost=UINT16_MAX;
+    uint16_t best=(uint16_t)cap*(cap+1u)+1u,cost=UINT16_MAX;
     const STSystem *home=&g->galaxy.systems[g->current];
     *fuel_needed=0u;
     for(i=0u;i<ST_WORMHOLES;i++)if(g->galaxy.wormholes[i]==g->current){

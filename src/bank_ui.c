@@ -55,6 +55,10 @@ void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     st_ui_colors_begin(0u);
     gotoxy(0,3);printf("GALACTIC BANK");
     balances(g);
+    if(g->debt){
+        gotoxy(0,7);printf(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?"BUY/WARP BLOCKED":"Buy/warp max: 100k");
+        st_ui_color_row(7u,g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?ST_UI_DANGER:ST_UI_INFO);
+    }
     gotoxy(0,8);printf("Loan available:");
     gotoxy(0,9);amount(st_game_available_loan(g));
     gotoxy(0,10);printf("UP: LOAN DN: REPAY");
@@ -93,6 +97,7 @@ void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKE
 void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     st_ui_colors_begin(0u);
     gotoxy(0,3);printf("SHIP COVERAGE");
+    gotoxy(0,4);printf(g->services.escape_pod?"Pod saves captain":"No pod: death final");
     gotoxy(0,5);printf("Escape pod: %s",g->services.escape_pod ? "READY" : "NONE");
     gotoxy(0,6);printf("Policy: %s",g->services.insurance ? "ACTIVE" : "OFF");
     gotoxy(0,8);
@@ -104,12 +109,14 @@ void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         }else{
             printf("Flea costs 500 cr");
             gotoxy(0,9);printf("Policy pays value");
+            gotoxy(0,10);printf("No cargo insurance");
         }
-        gotoxy(0,11);printf("New Flea; cargo lost");
     }else{
         printf("Pod cost: ");amount(ST_ESCAPE_POD_COST);printf(" cr");
+        gotoxy(0,9);printf("Pod saves captain");
         gotoxy(0,10);printf("Policy requires pod");
     }
+    gotoxy(0,11);printf("New Flea; cargo lost");
     gotoxy(0,12);printf("Cash: ");amount(g->credits);
     if(feedback==ST_TRADE_NO_FUNDS){gotoxy(0,13);printf("NOT ENOUGH CREDITS");}
     else if(feedback==ST_TRADE_UNAVAILABLE){gotoxy(0,13);printf("NOT SOLD HERE");}
@@ -117,6 +124,7 @@ void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     gotoxy(0,15);
     if(!g->services.escape_pod)printf("A: INSTALL POD");
     else printf("A: %s POLICY",g->services.insurance ? "CANCEL" : "ENABLE");
+    gotoxy(0,16);printf("Rescue: 500cr +3d");
     gotoxy(0,17);printf("B: BANK");
     st_ui_color_row(3u,ST_UI_HEADING);
     st_ui_color_row(5u,g->services.escape_pod?ST_UI_GOOD:ST_UI_CAUTION);

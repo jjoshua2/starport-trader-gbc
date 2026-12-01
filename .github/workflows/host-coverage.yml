@@ -6,6 +6,7 @@ on:
       - '.github/workflows/host-coverage.yml'
       - 'tests/test_quest_interactions.c'
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -28,6 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           time build/test_playthrough --seed 90500 --seeds 50 --max-voyages 300 --max-days 500 --coverage --retire-at-budget > build/coverage/careers.jsonl 2> build/coverage/stress.log || { tail -100 build/coverage/stress.log; exit 1; }
+          python3 scripts/summarize_playthrough.py build/coverage/careers.jsonl --expect-matrix 90500 50 all all --expect-mode coverage > build/coverage/careers-summary.txt
           python3 scripts/report_host_coverage.py build/coverage/combined --baseline build/coverage/baseline/coverage.json | tee build/coverage/combined.txt
       - uses: actions/upload-artifact@v4
         if: always()

@@ -42,11 +42,14 @@ uint8_t st_seed_roll(uint32_t *seed,uint8_t bound) ST_GALAXY_HOME;
 #endif
 uint16_t st_squared_distance(const STSystem *a, const STSystem *b) ST_GALAXY_HOME;
 uint8_t st_travel_distance(const STSystem *a, const STSystem *b);
-/* upper=0 initially; then square of the best truncated distance. */
+/* Nearest-distance 70 starts at 69*70+1; ties retain first candidate. */
+#define ST_QUEST_MIN_SQUARED 4831u
+/* upper=0 initially; then first squared value rounding to the best distance. */
 uint8_t st_quest_distance_improves(uint16_t squared,uint16_t *upper);
 uint8_t st_within_travel_range(const STSystem *a,const STSystem *b,uint8_t fuel);
 uint8_t st_generate_galaxy(STGalaxy *galaxy, uint32_t seed, uint8_t difficulty);
 uint8_t st_find_start(STGalaxy *galaxy);
+uint8_t st_fixed_quest_world(uint8_t world);
 uint8_t st_is_wormhole_route(const STGalaxy *galaxy, uint8_t origin, uint8_t destination) ST_GALAXY_HOME;
 void st_advance_worlds(STGalaxy *galaxy, uint8_t difficulty);
 uint8_t st_reachable_count(const STGalaxy *galaxy, uint8_t world, uint8_t tank);

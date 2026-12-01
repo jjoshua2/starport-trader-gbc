@@ -12,6 +12,7 @@ FIELDS = ("commands", "accepted", "rejected", "voyages", "contacts", "saves",
 ARRAYS = ("operations", "refusals", "encounters", "actions", "outcomes", "offers", "quests")
 PERSISTENCE = {"saves", "rollbacks", "torn_writes", "stock_checks", "overflow_saves",
                "peak_stock", "peak_countdown_worlds", "peak_overflow_worlds"}
+POLICIES = ("merchant", "pirate", "navy", "explorer")
 ENDINGS = {0: "active", 1: "pending defeat", 2: "retired", 3: "defeat", 4: "moon"}
 
 
@@ -32,6 +33,33 @@ def load(paths):
     if not rows:
         raise ValueError("No career results")
     return rows
+
+
+def expected_matrix(rows, spec, mode=None):
+    """Check the exact Cartesian product, not just equal row counts."""
+    first, count, policy, difficulty = spec
+    first, count = int(first), int(count)
+    if not 0 <= first <= 0xffffffff or not 1 <= count <= 100000 or first + count > 2**32:
+        raise ValueError("Invalid expected seed range")
+    policies = POLICIES if policy == "all" else (policy,)
+    difficulties = range(5) if difficulty == "all" else (int(difficulty),)
+    if any(p not in POLICIES for p in policies) or any(d not in range(5) for d in difficulties):
+        raise ValueError("Invalid expected policy/difficulty")
+    wanted = {(seed, p, d) for seed in range(first, first+count)
+              for p in policies for d in difficulties}
+    missing = wanted - rows.keys()
+    extra = rows.keys() - wanted
+    if missing or extra:
+        raise ValueError(f"Incomplete career matrix: missing {len(missing)} {sorted(missing)[:5]}, "
+                         f"unexpected {len(extra)} {sorted(extra)[:5]}")
+    if mode is not None:
+        flags = {"coverage": (1, 0), "competitive": (0, 1), "baseline": (0, 0)}[mode]
+        for key, row in rows.items():
+            if (row.get("coverage_mode"), row.get("competitive_mode")) != flags:
+                raise ValueError(f"Unexpected policy mode for {key}: expected {mode}")
+            if row.get("challenge_profile") != "classic" or row.get("skill_budget") != 20:
+                raise ValueError(f"Non-v1 challenge or skill budget in {key}")
+    print(f"PASS: exact {len(wanted)}-career matrix ({mode or 'any mode'})")
 
 
 def summarize(rows):
@@ -125,14 +153,28 @@ def main():
     parser.add_argument("paths", nargs="+", help="JSONL result files from one build")
     parser.add_argument("--compare", nargs="+", help="Compare same matrix, ignoring persistence counters")
     parser.add_argument("--balance-compare", nargs="+", help="Compare competitive rows with paired baseline rows")
+    parser.add_argument("--expect-matrix", nargs=4, metavar=("FIRST", "COUNT", "POLICY", "DIFFICULTY"),
+                        help="Require the exact seed × policy × difficulty matrix")
+    parser.add_argument("--expect-mode", choices=("coverage", "competitive", "baseline"),
+                        help="Require classic v1 rows and the selected policy mode")
     args = parser.parse_args()
+    if args.expect_mode and not args.expect_matrix:
+        parser.error("--expect-mode requires --expect-matrix")
     rows = load(args.paths)
+    if args.expect_matrix:
+        expected_matrix(rows, args.expect_matrix, args.expect_mode)
     if args.balance_compare:
-        balance_compare(rows, load(args.balance_compare))
+        other = load(args.balance_compare)
+        if args.expect_matrix:
+            expected_matrix(other, args.expect_matrix, "baseline")
+        balance_compare(rows, other)
         return
     summarize(rows)
     if args.compare:
-        compare(rows, load(args.compare))
+        other = load(args.compare)
+        if args.expect_matrix:
+            expected_matrix(other, args.expect_matrix, args.expect_mode)
+        compare(rows, other)
 
 
 if __name__ == "__main__":

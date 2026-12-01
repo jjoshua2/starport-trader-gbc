@@ -27,6 +27,31 @@ def tilemap(p):
                  for y in range(18))
 
 
+def attributes(p):
+    return tuple(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
+
+
+def check_setup_art(p, out):
+    press(p,"select")
+    rows=screen_lines(p)
+    assert rows[0]=="NEW COMMANDER" and rows[3]=="Left: 0",rows
+    attrs=attributes(p)
+    assert attrs[0]==bytes([1])*20 and attrs[3]==bytes([3])*20
+    assert attrs[5]==bytes([1])*20
+    original=tilemap(p)
+    for row in (6,8,10,12):
+        assert original[row][1:11]==bytes([237])*5+bytes([236])*5
+        assert attrs[row]==bytes([0])+bytes([6])*10+bytes(9)
+    p.screen.image.save(out/"commander-skill-gauges.png")
+    press(p,"left")
+    assert screen_lines(p)[3]=="Left: 1" and screen_lines(p)[5]==">PILOT: 4"
+    assert attributes(p)[3]==bytes([4])*20
+    assert tilemap(p)[6][1:11]==bytes([237])*4+bytes([236])*6
+    press(p,"right")
+    assert tilemap(p)==original and attributes(p)==attrs
+    press(p,"b")
+
+
 def measure_move(p, key, expected, budget):
     p.button_press(key)
     for frame in range(1, budget + 1):
@@ -51,7 +76,11 @@ def check(p, out):
     assert rows[2:7]==["1. RETIRED",NAME,rows[4],"Worth: 99999999","Day 65535 NORMAL"],rows
     assert rows[4].startswith("Score: "),rows
     assert rows[10]=="Worth: 99999999" and rows[15]=="Worth: 99999999",rows
+    assert attributes(p)[1]==bytes([1])*20
+    assert attributes(p)[2]==bytes([2])*20
+    p.screen.image.save(out / "rankings-full-width-color.png")
     press(p, "b")
+    check_setup_art(p,out)
     press(p, "up", settle=1200)
     rows = screen_lines(p)
     for slot in range(4):
@@ -59,11 +88,21 @@ def check(p, out):
         assert f"SLOT {slot + 1}: ACTIVE" in rows[row], rows
         assert rows[row + 1:row + 3] == [NAME, "Day 65535"], rows
     assert rows[17] == "A: SELECT  B: BACK"
+    slot_attrs=attributes(p)
+    assert slot_attrs[1]==bytes([5])*20
+    for slot in range(4):
+        row=3+3*slot
+        assert slot_attrs[row]==bytes([slot+1])*20
+        assert slot_attrs[row+1]==slot_attrs[row+2]==bytes(20)
+    # Native pixels must actually use the four palette identities.
+    image=p.screen.image.convert("RGB")
+    assert len({image.getpixel((159,(3+3*i)*8+7)) for i in range(4)})==4
     p.screen.image.save(out / "layout-four-full-slots.png")
     press(p, "down")
     expected = tilemap(p)
     press(p, "up")
     slot_frames = measure_move(p, "down", expected, 4)
+    assert attributes(p)==slot_attrs,"Cursor movement changed family identity colors"
     press(p, "up")
     press(p, "b")
     press(p, "a", settle=1200)
@@ -125,6 +164,9 @@ def check(p, out):
     open_hub_option(p, "BANK")
     rows = screen_lines(p)
     assert "Credits: 99999999" in rows and "Debt: 99999999" in rows, rows
+    assert rows[7] == "BUY/WARP BLOCKED", rows
+    assert bytes(p.memory[1,0x9800+32*7:0x9800+32*7+20]) == bytes([5])*20
+    p.screen.image.save(out / "bank-debt-block-guidance.png")
     press(p, "right")
     rows = screen_lines(p)
     assert rows[14] == "Fees paid 4294967295", rows
@@ -132,14 +174,39 @@ def check(p, out):
     p.screen.image.save(out / "layout-max-fees.png")
     press(p, "b")
     press(p, "b")
+    port=screen_lines(p)[1]
     open_hub_option(p, "CAREER")
     rows = screen_lines(p)
+    assert rows[6]==f"At: {port}",rows
     assert rows[4] == NAME and re.fullmatch(r"Day 65535 +NORMAL", rows[5]), rows
     assert "Police: -32768" in rows and "Reputation: 65535" in rows, rows
+    p.tick(1,render=True)
+    dossier=tilemap(p);dossier_attrs=attributes(p)
+    crest=p.screen.image.convert("RGB").crop((40,0,120,24))
+    assert len(crest.getcolors())==4
+    for y in range(3):
+        assert dossier_attrs[y]==bytes(5)+bytes([14])*10+bytes(5)
+        assert dossier[y][:5]==dossier[y][15:]==bytes(5), "Generic header leaks beside crest"
+    assert dossier_attrs[3]==bytes([1])*20 and dossier_attrs[4]==bytes([2])*20
+    assert dossier_attrs[8]==dossier_attrs[10]==bytes([4])*20
+    assert max(p.screen.image.convert("RGB").getpixel((159,47)))<100
+    p.screen.image.save(out/"career-dossier.png")
+    press(p,"a")
+    assert "CONFIRM RETIREMENT" in screen_lines(p) and "Cannot be undone." in screen_lines(p)
+    assert attributes(p)[3]==bytes([4])*20 and attributes(p)[15]==bytes([5])*20
+    assert tilemap(p)[:3]==dossier[:3] and screen_lines(p)[6]==f"At: {port}"
+    p.screen.image.save(out/"career-retirement-confirmation.png")
+    press(p,"b")
+    assert tilemap(p)==dossier and attributes(p)==dossier_attrs
+    assert [bank(p,i) for i in range(4)]==before
     press(p, "right")
     rows = screen_lines(p)
     assert rows[4] == NAME and "Kills: 4294967295" in rows, rows
     assert "Record: Psycho" in rows and "Rep: Elite" in rows, rows
+    assert rows[5]==f"At: {port}" and tilemap(p)[:3]==dossier[:3]
+    p.tick(1,render=True)
+    assert p.screen.image.convert("RGB").crop((40,0,120,24)).tobytes()==crest.tobytes()
+    assert attributes(p)[6]==bytes([1])*20 and attributes(p)[13]==bytes([4])*20
     p.screen.image.save(out / "layout-max-stats.png")
     press(p, "b")
     press(p, "b")
@@ -213,15 +280,26 @@ def check_impossible_width(p):
     assert rows[5]=="Worth: 10000",rows
     assert rows[7]=="2. SHIP LOST" and rows[8]=="DEBTOR",rows
     assert rows[10]=="Worth: -99999999" and rows[11]=="Day 65535 IMPOSSIBLE",rows
+    assert attributes(p)[7]==attributes(p)[10]==bytes([5])*20
     press(p,"b")
     press(p,"a",settle=1200)
     open_hub_option(p,"CAREER")
     rows=screen_lines(p)
     assert rows[5]=="Day 65535 IMPOSSIBLE" and rows[4]==NAME, rows
-    print("PASS: full-width Impossible difficulty and maximum day counter",flush=True)
+    initial=bank(p)
+    press(p,"right")
+    rows=screen_lines(p)
+    for y in range(7,11):
+        assert "5 / 4" in rows[y],rows
+        assert attributes(p)[y]==bytes(10)+bytes([4])*10
+    p.screen.image.save("build/smoke/career-effective-skills-impossible.png")
+    press(p,"b");press(p,"b")
+    assert bank(p)==initial
+    print("PASS: full-width Impossible difficulty and maximum day counter; actual skill changes",flush=True)
 
 
 def sale_colors(p,positive):
+    assert all(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20])==bytes([1])*20 for y in (10,11,17))
     attrs=bytes(p.memory[1,0x9800+32*13:0x9800+32*13+20])
     assert attrs==bytes([7])*20,attrs
     colors=p.screen.image.convert("RGB").crop((0,104,160,112)).getcolors()

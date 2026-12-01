@@ -174,7 +174,7 @@ static const palette_color_t palette_cinematic[4] = {
 static void apply_palette(void) {
     if(arrival_frames || page==PAGE_TITLE || page==PAGE_WARP || page==PAGE_ENCOUNTER || page==PAGE_ENDING)
         set_bkg_palette(0,1,palette_cinematic);
-    else if(page==PAGE_MAP || page==PAGE_PORT_REPORT || page==PAGE_CREW || page==PAGE_SERVICE ||
+    else if(page==PAGE_HUB || page==PAGE_MAP || page==PAGE_PORT_REPORT || page==PAGE_CREW || page==PAGE_SERVICE ||
             (page>=PAGE_SHIP && page<=PAGE_GEAR_SELL_CONFIRM) || page==PAGE_EQUIPMENT_OVERVIEW)
         set_bkg_palette(0,1,palette_navigator);
     else set_bkg_palette(0,1,palette_classic);
@@ -455,7 +455,7 @@ static void press(uint8_t key){
         if(page==PAGE_HUB && enc_feedback==ST_ENC_OUTCOME_ADVANCED){
             old=menu_item;
             menu_item=key==J_UP?(menu_item?menu_item-1u:HUB_ITEMS-1u):(uint8_t)((menu_item+1u)%HUB_ITEMS);
-            move_cursor(st_hub_rows[old],st_hub_rows[menu_item]);
+            st_move_hub_cursor(old,menu_item);
             return;
         }
         if(page==PAGE_MARKET){
@@ -524,8 +524,16 @@ static void press(uint8_t key){
             jump_mode=0u;
             if(!game.game_over)target=game.current;
             if(page==PAGE_HUB)maybe_service_tip();
+            /* Include the first restored screen in the loading interval.
+             * The main loop cannot sample another action until this returns.
+             * Failed recovery still exits turbo before drawing the title. */
+#ifdef ST_RESUME_DRAW_REFERENCE
             loading_speed(0u);
             draw();
+#else
+            draw();
+            loading_speed(0u);
+#endif
         }
         return;
     }

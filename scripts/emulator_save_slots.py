@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import shutil
 import sys
 from emulator_defeat_test import boot, press, screen_lines, open_hub_option
+from inspect_sram import inspect_dump, compare_dumps, newest_copy
 
 BANK=8192
 CAREERS=4
@@ -168,10 +169,19 @@ def main(build_rom):
         raw=bytearray(ram.read_bytes())
         base=3*BANK
         stride=14+int.from_bytes(raw[base+6:base+8],"little")
+        schema=int.from_bytes(raw[base+4:base+6],"little")
+        report=inspect_dump(raw,schema,stride)
+        assert all(rec["status"]=="valid" for bank in report["banks"] for rec in bank["records"]),report
+        assert report["selector"]["effective_career"]==4 and report["selector"]["valid"]
+        assert newest_copy((0xffffffff,0))==2 and newest_copy((0,0xffffffff))==1 and newest_copy((3,3))==1
         other=base+stride
         assert raw[other:other+4]==b"STG1"
         newest=max((base,other),key=lambda x:int.from_bytes(raw[x+8:x+12],"little"))
         raw[newest+14+100]^=0x80
+        report=inspect_dump(raw,schema,stride)
+        bad=0 if newest==base else 1
+        assert report["banks"][3]["records"][bad]["status"]=="crc-mismatch",report
+        assert report["banks"][3]["newest_copy"]==2-bad,report
         ram.write_bytes(raw)
         p=boot(rom)
         assert "UP:SLOTS 4 R:HELP" in screen_lines(p),screen_lines(p)
@@ -181,6 +191,9 @@ def main(build_rom):
         p.stop()
         repaired=ram.read_bytes()
         assert repaired[:3*BANK]==bytes(raw[:3*BANK]),"Fourth-bank rollback overwrote another player"
+        assert compare_dumps(raw,repaired)["changed_careers"]==[4]
+        assert all(rec["status"]=="valid" for bank in inspect_dump(repaired,schema,stride)["banks"] for rec in bank["records"])
+
         # Cancel replacement of slot 2, then replace only that slot.
         p=boot(rom)
         select_slot(p,3,1)
@@ -202,6 +215,8 @@ def main(build_rom):
         # Only explicit selection changes the shared selector marker, never slot 1's records.
         assert final[:BANK-1]==repaired[:BANK-1],"Replacement changed slot 1"
         assert final[2*BANK:]==repaired[2*BANK:],"Replacement changed slot 3 or 4"
+        comparison=compare_dumps(repaired,final)
+        assert comparison["changed_careers"]==[2] and comparison["global_metadata_changed"],comparison
         # Reboot and verify every balance, then retire slots 1 and 4. A
         # fourth-bank result must appear in the shared leaderboard exactly once.
         p=boot(rom)

@@ -860,6 +860,11 @@ static uint8_t read_game(STGame *g,const volatile uint8_t *src){
     uint8_t i,j,prior=0u,unused=0u;
     for(i=0u;i<ST_SYSTEMS;i++,w++,src+=ST_SAVE_WORLD_BYTES){
         read_world(w,src);
+        /* CRC proves integrity, not semantic validity. These values index
+         * market, encounter and display tables, even for distant worlds. */
+        if(w->market.tech>=ST_TECH_LEVELS || w->market.politics>=ST_POLITICS ||
+           w->market.status>=8u || w->market.resource>=13u || w->market.size>=5u)
+            return 0u;
     }
     for(i=0u;i<ST_SAVE_STOCK_OVERFLOW_ROWS;i++,ext+=ST_SAVE_STOCK_OVERFLOW_ROW_BYTES){
         uint8_t world=ext[0],high=0u;
@@ -882,6 +887,7 @@ static uint8_t read_game(STGame *g,const volatile uint8_t *src){
     }
     copy_bytes((uint8_t *)g+ST_SAVE_WORLD_RAW_BYTES,ext,
                sizeof(STGame)-ST_SAVE_WORLD_RAW_BYTES);
+    for(i=0u;i<ST_WORMHOLES;i++)if(g->galaxy.wormholes[i]>=ST_SYSTEMS)return 0u;
     return 1u;
 }
 static uint16_t read16(const volatile uint8_t *buf,uint16_t off){
@@ -1015,12 +1021,19 @@ static uint8_t load_record(STGame *g,const volatile uint8_t *slot){
        g->hull>st_game_hull_max(g) ||
        g->game_over>ST_CAREER_CHARTERED ||
        g->encounter.active>1u || (g->game_over && g->encounter.active) ||
-       g->encounter.ticks_left>ST_ROUTE_ROLLS || g->encounter.inspected>1u || g->encounter.arrival_pending>1u ||
+       g->encounter.ticks_left>ST_ROUTE_ROLLS || g->encounter.inspected>1u || g->encounter.arrival_pending>1u || g->encounter.raided>1u ||
        g->encounter.session.police_pass>1u || g->encounter.session.opponent_surrendered>1u ||
        (g->encounter.session.opponent_surrendered && !g->encounter.session.opponent_fleeing) ||
        (g->encounter.orbit_offer!=ST_ENC_ACTION_IGNORE && g->encounter.orbit_offer!=ST_ENC_ACTION_BUY &&
         g->encounter.orbit_offer!=ST_ENC_ACTION_SELL) ||
-       (g->encounter.active && g->encounter.session.phase>ST_ENC_BOARDING) ||
+       /* Finished turns are resolved synchronously before saving; only a
+        * live contact, wreck decision or boarding menu can be resumed. */
+       (g->encounter.active && (g->encounter.session.difficulty>=ST_DIFFICULTIES ||
+        g->encounter.session.hostile>1u || g->encounter.session.opponent_fleeing>1u ||
+        g->encounter.session.provoked>1u ||
+        (g->encounter.session.phase!=ST_ENC_ACTIVE &&
+         g->encounter.session.phase!=ST_ENC_WON &&
+         g->encounter.session.phase!=ST_ENC_BOARDING))) ||
        (g->encounter.active && g->encounter.session.phase==ST_ENC_BOARDING &&
         g->encounter.kind!=ST_ENC_PIRATE && g->encounter.kind!=ST_ENC_TRADER) ||
        (g->encounter.active && (g->encounter.kind<ST_ENC_PIRATE ||
@@ -1029,13 +1042,24 @@ static uint8_t load_record(STGame *g,const volatile uint8_t *slot){
                                  (g->encounter.session.opponent.kind!=ST_ENC_MANTIS ||
                                   g->encounter.session.opponent.ship.ship_type!=ST_SHIP_MANTIS)) ||
                                 g->encounter.session.opponent.ship.ship_type>=ST_SHIPS)) ||
-       g->credits>ST_MAX_CREDITS || g->debt>ST_MAX_CREDITS ||
-       st_game_hold(g)>st_game_cargo_bays(g))return 0;
+       g->credits>ST_MAX_CREDITS || g->debt>ST_MAX_CREDITS)return 0;
     {uint8_t i;
      for(i=0;i<ST_SLOTS;i++){
          if(g->weapon[i]<-1 || g->weapon[i]>=(int)ST_WEAPONS ||
             g->shield[i]<-1 || g->shield[i]>=(int)ST_SHIELDS ||
             g->gadget[i]<-1 || g->gadget[i]>=(int)ST_GADGETS)return 0;
+     }
+    }
+    /* Subtract from a bounded hold instead of adding untrusted uint16
+     * quantities: e.g. 65535 + 1 would otherwise wrap to zero. A legal
+     * acquisition's uint16 unit quote, including free/quest cargo, also
+     * bounds historical basis; partial sales only reduce that bound.
+     * This keeps future prorating and total ship worth arithmetic safe. */
+    {uint8_t i,left=st_game_cargo_bays(g);
+     for(i=0u;i<ST_GOODS;i++){
+         uint16_t qty=g->cargo[i];
+         if(qty>left || g->cost_basis[i]>(((uint32_t)qty<<16)-qty))return 0;
+         left-=(uint8_t)qty;
      }
     }
     /* Defensive normalization: never restore fuel beyond installed tanks. */

@@ -13,10 +13,14 @@
 | Title, arrival, landscapes, effects | scripts/generate_cinematic_tiles.py, src/cinematic_tiles.h, src/cinematic.c |
 | Ship portraits and flight silhouettes | scripts/generate_hangar_tiles.py, src/hangar_tiles.h, src/hangar.c |
 | Rare/special encounter art | scripts/generate_encounter_tiles.py, src/encounter_tiles.h, src/cinematic.c |
+| Larger asymmetric battle ships and revealed impact cues | scripts/generate_battle_tiles.mjs, src/battle_tiles.h, src/cinematic.c, src/encounter_ui.c (original catalog-derived and special silhouettes) |
+| Academy lesson emblems, practice illustrations and native interface panels | src/flight_help.c, src/flight_practice.c (inline editable original 2bpp art) |
+| Career ending vignettes | scripts/generate_ending_tiles.mjs, src/ending_tiles.h, src/ending_art.c |
 | Market icons, star chart, UI tiles/gauges and palette roles | src/trade_render.c, src/galaxy_render.c, src/ui_colors.c, src/service_ui.c and related screen C files |
+| Personnel portraits and skill meters | scripts/generate_personnel_tiles.mjs, src/personnel_tiles.h, src/personnel_art.c and src/mercenary_ui.c (original portrait silhouettes and fixed cosmetic inks; no original Palm art) |
 | Square/wave-channel title/menu cues and dock/encounter themes | src/audio.c (original note periods, frame durations, synthesis data) |
 
-Current baseline's tracked repository tree consists of C/Python/shell/YAML/Markdown/text source, not imported image or audio binaries. The generated header sources and inline native 2bpp art are in the GPL source archive. The Oracle of Ages/Seasons target is inspiration for craftsmanship only. Do not introduce Nintendo art, characters, sound, music, or copied layouts. The final inventory must be revisited after the art issues #184–#192 merge, including any new generators or hand-authored graphics. A source inventory is not a legal opinion or proof of independent creation.
+Current baseline's tracked repository tree consists of C/Python/JavaScript/shell/YAML/Markdown/text source, not imported image or audio binaries. The generated header sources and inline native 2bpp art are in the GPL source archive. The Oracle of Ages/Seasons target is inspiration for craftsmanship only. Do not introduce Nintendo art, characters, sound, music, or copied layouts. The final inventory must be revisited after the art issues #184–#192 merge, including any new generators or hand-authored graphics. A source inventory is not a legal opinion or proof of independent creation.
 
 ## Build dependency
 
@@ -25,8 +29,11 @@ GBDK-2020 4.6.0 is the pinned build dependency. Its [license overview](https://g
 ## Final exact-candidate checklist
 
 - [ ] Review final diff since the above provenance inventory, including all art/music/text changes, any external material and corresponding license notices.
+- [ ] Verify all generated tile headers byte-for-byte from the editable sources (`python scripts/verify_generated_art.py`, run by CI; Python 3.12, Pillow 13.0.0 and Node.js). This is independent of visual approval.
 - [ ] Verify real ROM credit screen, exact source tree, source-commit.txt, GPL LICENSE and SHA256SUMS; use only an all-green full CI run. #195 adds independent archive verification.
 - [ ] Record candidate ROM SHA-256 and source commit; retain tested ROM/source together, including build scripts, all editable asset sources and generated data. Rebuild with GBDK 4.6.0 using make GBDK_HOME=/path/to/gbdk.
 - [ ] Complete physical Chromatic checks and release acceptance before tagging v1 and public distribution. Do not claim physical testing based on PyBoy.
 
 See [issue #1](https://github.com/jjoshua2/starport-trader-gbc/issues/1), RELEASE_CHECKLIST.md, ART_DIRECTION.md and CHROMATIC_TEST.md.
+
+The native showroom uses `scripts/generate_showcase_tiles.mjs` to redraw the original-to-this-port hull outlines from `scripts/generate_hangar_tiles.py` at 144×64 pixels. Four generated `showcase_tiles_*.h` headers contain losslessly packed tile data and palette attributes; the generator verifies its codec round trips. No upstream separately copyrighted illustrations are used.

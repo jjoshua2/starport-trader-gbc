@@ -22,12 +22,51 @@ def snap(p, name):
     p.screen.image.save(out / f"academy-{name}.png")
 
 
+def attrs(p, row):
+    return bytes(p.memory[1,0x9800+32*row:0x9800+32*row+20])
+
+
+def check_guide_art(p, lesson):
+    p.tick(1, render=True)
+    assert attrs(p,0)==bytes([1])*20
+    assert attrs(p,17)==bytes([2])*20
+    expected=bytearray(20)
+    image=p.screen.image.convert("RGB")
+    emblems=[]
+    for i in range(5):
+        x=1+4*i
+        expected[x:x+2]=bytes([15 if lesson==i+1 else 14])*2
+        emblem=image.crop((x*8,8,(x+2)*8,16))
+        assert len(emblem.getcolors())>=3, (lesson,i,emblem.getcolors())
+        emblems.append(emblem.tobytes())
+    assert attrs(p,1)==bytes(expected), (lesson,attrs(p,1))
+    assert len(set(emblems))==5
+    assert max(image.getpixel((159,4*8+7)))<100, "Guide body should be dark"
+    if lesson:
+        assert attrs(p,2)==bytes([1])*20 and attrs(p,3)==bytes([2])*20
+    return emblems
+
+
+def check_panel(p, row):
+    p.tick(1, render=True)
+    assert attrs(p,row)[7:13]==attrs(p,row+1)[7:13]==bytes([14])*6
+    assert attrs(p,row)[:7]==attrs(p,row)[13:]==bytes(7)
+    art=p.screen.image.convert("RGB").crop((56,row*8,104,(row+2)*8))
+    assert len(art.getcolors())==4, (row,art.getcolors())
+    return art.tobytes()
+
+
 def check(p, before):
     press(p, "down")
     expect(p, "FLIGHT DRILL 1/6", "SIMULATION - NO SAVE", "TRAINING PORT A")
+    assert attrs(p,2)==bytes([1])*20 and attrs(p,17)==bytes([2])*20
+    dock=check_panel(p,9)
     snap(p, "01-port")
     press(p, "left")
     expect(p, "BUY MARKET")
+    water=check_panel(p,11)
+    assert dock!=water
+    snap(p,"market-panel")
     press(p, "a")
     expect(p, "BUY WATER", "Quantity: 1/5", "Total: 20 cr")
     press(p, "right")
@@ -49,6 +88,8 @@ def check(p, before):
     expect(p, "Credits: 2900", "Water: 5/5 bays")
     press(p, "right")
     expect(p, "TRAINING NAVIGATOR", "Fuel range: 10 pc", "Distant     17 OUT")
+    route=check_panel(p,5)
+    assert route not in (dock,water)
     snap(p, "03-route")
     press(p, "down")
     press(p, "a")
@@ -58,6 +99,7 @@ def check(p, before):
     press(p, "up")
     press(p, "a")
     expect(p, "WARP TO BOREAL", "Fuel left: 4 pc")
+    assert check_panel(p,9)==route
     press(p, "a")
     expect(p, "TRAINING PORT B")
     press(p, "left")
@@ -81,6 +123,9 @@ def check(p, before):
     expect(p, "SHIPYARD EQUIPMENT")
     press(p, "a")
     expect(p, "BUY PULSE LASER?", "Left: 1035 cr")
+    laser=check_panel(p,10)
+    assert laser not in (dock,water,route)
+    snap(p,"laser-panel")
     press(p, "b")
     expect(p, "SHIPYARD EQUIPMENT", "Credits: 3035")
     press(p, "a")
@@ -90,6 +135,8 @@ def check(p, before):
     expect(p, "> Retreat")
     press(p, "up")
     expect(p, "> Attack")
+    drone=check_panel(p,5)
+    assert drone not in (dock,water,route,laser)
     snap(p, "06-manual")
     press(p, "a")
     expect(p, "AUTO PAUSED", "Round: 01")
@@ -130,8 +177,11 @@ def check(p, before):
     snap(p, "08-paused")
     press(p, "b")
     expect(p, "SAFE AT PORT", "Credits: 1035")
+    save=check_panel(p,12)
+    assert save not in (dock,water,route,laser,drone)
     press(p, "start")
     expect(p, "DRILL COMPLETE", "No career changed.")
+    assert check_panel(p,3)==save
     snap(p, "09-done")
     assert cartridge(p)==before, "Practice wrote one of the four SRAM banks"
     press(p, "a")
@@ -147,12 +197,16 @@ def main(build_rom):
             blank=cartridge(p)
             press(p,"right")
             expect(p,"FLIGHT CONTROLS","DOWN: PRACTICE")
+            muted=check_guide_art(p,0)
+            snap(p,"controls-panel")
             press(p,"down")
             press(p,"b")
             expect(p,"FLIGHT CONTROLS")
             press(p,"right")
             for lesson,label in enumerate(("1. FIRST VOYAGE","2. TRADE & EQUIP","3. COMBAT BASICS","4. AUTO COMBAT","5. SAVE & EXPLORE"),1):
                 expect(p,f"FLIGHT ACADEMY {lesson}/5",label,"DOWN: PRACTICE")
+                icons=check_guide_art(p,lesson)
+                assert all((a!=b)==(i==lesson-1) for i,(a,b) in enumerate(zip(icons,muted)))
                 if lesson==2:
                     expect(p,"Profit = sale - cost","and Alien Crystals.")
                     press(p,"left")
@@ -188,6 +242,11 @@ def main(build_rom):
             press(p,"up")
             press(p,"select")
             expect(p,"COMBAT OPTIONS")
+            assert attrs(p,0)==bytes([1])*20 and attrs(p,4)==bytes([1])*20
+            press(p,"down")
+            assert attrs(p,4)==bytes(20) and attrs(p,5)==bytes([1])*20
+            press(p,"up")
+            snap(p,"combat-settings")
             press(p,"select")
             expect(p,"FLIGHT ACADEMY 4/5")
             before_live=cartridge(p)

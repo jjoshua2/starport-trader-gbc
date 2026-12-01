@@ -30,6 +30,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from pyboy import PyBoy
+from emulator_defeat_test import screen_lines
 
 SAVE_SETTLE = 520
 OUT = Path("build/smoke")
@@ -52,16 +53,6 @@ def press(emulator, button, settle=80):
     emulator.tick(2)
     emulator.button_release(button)
     emulator.tick(settle)
-
-
-def screen_lines(emulator):
-    # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
-    rows = []
-    for row in range(18):
-        first_tile = 0x9800 + row * 32
-        tiles = emulator.memory[first_tile : first_tile + 20]
-        rows.append("".join(chr(tile + 0x20) for tile in tiles).strip())
-    return rows
 
 
 def shot(emulator, name):
@@ -654,6 +645,8 @@ def try_buy_blaster(emulator, state):
     rows = screen_lines(emulator)
     if not rows[3].startswith("Buy: Blasters"):
         return "unavailable", back_to_hub(emulator)
+    assert rows[4] == "Patrol seizure risk", rows
+    shot(emulator, "market-controlled-cargo-guidance.png")
     match = re.match(r"^Price: (\d+)", rows[5])
     assert match, f"Blaster price missing: {rows}"
     price = int(match.group(1))

@@ -1,6 +1,6 @@
 /* Original art-first ship catalog. Gameplay quotes remain authoritative.
  * GPL-2.0-or-later. */
-#pragma bank 4
+#pragma bank 10
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>

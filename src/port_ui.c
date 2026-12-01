@@ -4,6 +4,7 @@
 #pragma bank 9
 
 #include <gb/gb.h>
+#include <gb/cgb.h>
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "audio.h"
@@ -109,6 +110,20 @@ static const char *const option_help[ST_PREF_COUNT]={
     "Pass safe traders","Pass trade offers","Keep voyage fees","Buy when opened",
     "Compare avg. prices","Remind every 5 days","Repeat chosen action"
 };
+/* Screen-local state cells: teal means enabled, muted slate means
+ * disabled, not a recommendation. Text stays explicit in either case.
+ * The selected label band is independent from the current value. */
+static const palette_color_t option_text[4]={
+    RGB(1,4,9),RGB(7,13,19),RGB(20,23,25),RGB(31,29,22)
+};
+static const palette_color_t option_states[2][4]={
+    {RGB(4,15,17),RGB(8,21,23),RGB(17,26,27),RGB(25,31,29)},
+    {RGB(3,7,12),RGB(9,14,19),RGB(16,21,24),RGB(24,26,27)}
+};
+static void option_focus(uint8_t selected,uint8_t active){
+    fill_bkg_rect_attributes(0u,4u+selected,17u,1u,active?ST_UI_HEADING:0u);
+    VBK_REG=VBK_TILES;
+}
 static void option_footer(const STGame *g,uint8_t selected){
     fill_bkg_rect(0,16,20u,2u,0u);
     if(selected==ST_PREF_COUNT-1u){
@@ -125,23 +140,40 @@ void st_update_flight_option(const STGame *g,uint8_t selected) __banked {
     fill_bkg_rect(17,4u+selected,3u,1u,0u);
     if(selected==ST_PREF_COUNT){
         gotoxy(18,4u+selected);printf("%u",(unsigned)g->leave_empty);
+        fill_bkg_rect_attributes(17u,4u+selected,3u,1u,ST_UI_INFO);
     }else{
-        gotoxy(17,4u+selected);printf("%s",(g->preferences&(1u<<selected))?"ON":"OFF");
+        uint8_t enabled=(g->preferences&(1u<<selected))!=0u;
+        gotoxy(17,4u+selected);printf("%s",enabled?"ON":"OFF");
+        fill_bkg_rect_attributes(17u,4u+selected,3u,1u,enabled?6u:7u);
     }
+    VBK_REG=VBK_TILES;
     if(selected==ST_PREF_COUNT-1u)option_footer(g,selected);
 }
 void st_move_flight_option(const STGame *g,uint8_t previous,uint8_t selected) __banked {
     gotoxy(0,4u+previous);putchar(' ');
     gotoxy(0,4u+selected);putchar('>');
+    option_focus(previous,0u);
+    option_focus(selected,1u);
     option_footer(g,selected);
 }
 void st_draw_flight_options(const STGame *game,uint8_t selected) __banked {
     uint8_t i;
+    set_bkg_palette(0u,1u,option_text);
+    st_ui_colors_begin(1u);
+    set_bkg_palette(6u,2u,option_states[0]);
+    fill_bkg_rect(0u,0u,20u,1u,0u);
+    gotoxy(0,0);printf("CAPTAIN SETTINGS");
+    gotoxy(0,2);printf("Saved per career");
     gotoxy(0,3);printf("FLIGHT OPTIONS");
+    st_ui_color_row(0u,ST_UI_HEADING);
+    st_ui_color_row(3u,ST_UI_HEADING);
+    st_ui_color_row(16u,ST_UI_INFO);
+    st_ui_color_row(17u,ST_UI_HEADING);
     for(i=0u;i<=ST_PREF_COUNT;i++){
         gotoxy(0,(uint8_t)(4u+i));
         printf("%c%s",selected==i?'>':' ',i==ST_PREF_COUNT?"Leave bays empty":option_labels[i]);
         st_update_flight_option(game,i);
     }
+    option_focus(selected,1u);
     option_footer(game,selected);
 }
