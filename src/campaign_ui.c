@@ -1,5 +1,7 @@
 /* Native 20-column port-event and quest screens. GPL-2.0-or-later. */
 #pragma bank 15
+#include <gb/gb.h>
+#include <gb/cgb.h>
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "campaign_ui.h"
@@ -14,8 +16,17 @@ static void amount(uint32_t n){
     while(div>1UL && n<div)div/=10UL;
     while(div){putchar((char)('0'+n/div));n%=div;div/=10UL;}
 }
+/* The existing console font maps printable ASCII to tile c-' '.
+ * Publish literal dialogue in one bounded tilemap transfer, without
+ * repeated printf formatting/character VRAM waits. Every numeric field
+ * and other console write explicitly positions its own cursor. */
 static void line(uint8_t y,const char *s){
-    gotoxy(0,y);printf("%s",s);
+    uint8_t tiles[20],n=0u;
+    while(n<20u && *s)tiles[n++]=(uint8_t)(*s++-' ');
+    if(n){
+        VBK_REG=VBK_TILES;
+        set_bkg_tiles(0u,y,n,1u,tiles);
+    }
 }
 void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     uint8_t event=st_campaign_event(g);
