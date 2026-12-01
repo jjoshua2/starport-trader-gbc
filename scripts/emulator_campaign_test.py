@@ -566,7 +566,7 @@ def check_port_alerts(build_rom, planner):
                 before=bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])
                 press(emulator,"select")
                 rows=screen_lines(emulator)
-                assert rows[3]=="PORT REPORT REACTOR!",rows
+                assert rows[0]=="PORT REPORT REACTOR!",rows
                 assert rows[10]==notice and rows[11]==debt,rows
                 attrs=event_attributes(emulator)
                 assert attrs[3]==attrs[10]==bytes([5])*20

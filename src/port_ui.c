@@ -11,6 +11,9 @@
 #include "cinematic.h"
 #include "port_ui.h"
 #include "ui_colors.h"
+#ifdef ST_UI_FONT_PREVIEW
+#include "ui_font.h"
+#endif
 #include "encounter_ui.h"
 #include "sram_gb.h"
 #include "campaign.h"
@@ -55,13 +58,13 @@ void st_draw_port_report(const STGame *game) __banked {
         if (game->buy_price[good] && system->stock[good]) ++stocked;
     }
 
-    gotoxy(0, 3); printf("PORT REPORT");
+    gotoxy(0, 0); printf("PORT REPORT");
     /* A persistent danger badge cannot be displaced by transient news. */
-    if(urgent){gotoxy(12u,3u);printf("REACTOR!");}
+    if(urgent){gotoxy(12u,0u);printf("REACTOR!");}
     gotoxy(0, 4); printf("%s", government->name);
     gotoxy(0, 5); printf("Size:%s Stock:%u",sizes[market->size],(unsigned)stocked);
     gotoxy(0, 6); printf("Tech %u: %s",(unsigned)market->tech,tech[market->tech]);
-    gotoxy(0, 7); printf("L CREW  UP OPTIONS");
+    gotoxy(0, 3); printf("L CREW  UP OPTIONS");
     gotoxy(0, 8); printf("Market: %s", conditions[market->status]);
     st_draw_resource_line(9u,market->resource);
     gotoxy(0, 10);
@@ -101,7 +104,11 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0, 17); printf("SEL NEWS  B BACK");
 
     st_ui_colors_begin(1u);
-    st_ui_color_row(3u,urgent?ST_UI_DANGER:ST_UI_HEADING);
+    st_ui_color_row(0u,urgent?ST_UI_DANGER:ST_UI_HEADING);
+#ifdef ST_UI_FONT_PREVIEW
+    /* The only bold text on this page is the actual section title. */
+    st_ui_heading_caps(0u,0u,11u,urgent?ST_UI_DANGER:ST_UI_HEADING);
+#endif
     st_ui_color_row(6u,ST_UI_INFO);
     if(market->status)st_ui_color_row(8u,ST_UI_CAUTION);
     if(notice_color)st_ui_color_row(10u,notice_color);

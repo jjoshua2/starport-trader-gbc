@@ -21,3 +21,17 @@ void st_load_ui_font(void) __banked {
     VBK_REG=VBK_TILES;
     set_bkg_data(0u,95u,ui_font_tiles);
 }
+
+/* Page-local bank-1 uppercase set; the caller owns the attributes and
+ * claims cleanup through st_ui_colors_begin. Never use on a mural or
+ * chart whose bank-1 tiles must remain resident. ASCII tile IDs remain
+ * unchanged; only explicit heading cells select the alternate bank.
+ */
+void st_ui_heading_caps(uint8_t x,uint8_t row,uint8_t length,uint8_t role) __banked {
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_data(0u,1u,ui_font_tiles);
+    set_bkg_data('A'-' ',26u,ui_heading_tiles);
+    VBK_REG=VBK_TILES;
+    fill_bkg_rect_attributes(x,row,length,1u,role|8u);
+    VBK_REG=VBK_TILES;
+}

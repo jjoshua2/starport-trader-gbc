@@ -146,8 +146,9 @@ static uint16_t trade_price(void){
            dumping>=4u ? st_game_encounter_quote(&game,dumping==4u?ST_ENC_ACTION_BUY:ST_ENC_ACTION_SELL,selected) :
            dumping>=2u ? 0u : tab_sell?game.sell_price[selected]:game.buy_price[selected];
 }
+/* Keep useful location context. Each screen owns its actual heading;
+ * branding belongs to the title art and credits, not ordinary play. */
 static void header(void){
-    gotoxy(0,0);printf("STARPORT TRADER");
     gotoxy(0,1);printf("%s",st_system_names[game.current]);
 }
 static uint8_t route_target(uint8_t from,uint8_t to){

@@ -13,7 +13,8 @@ def check_port_report(emulator):
     hub = screen_lines(emulator)
     press(emulator, "select")
     report = screen_lines(emulator)
-    assert report[:2] == hub[:2] and "PORT REPORT" in report, report
+    assert report[1]==hub[1] and report[0]=="PORT REPORT" and "STARPORT TRADER" not in report, report
+    assert report[3]=="L CREW  UP OPTIONS" and not report[7],report
     assert report[4] and report[5] in {f"Size:{size} Stock:{count}" for size in ("Tiny", "Small", "Medium", "Large", "Huge") for count in range(11)}, report
     tech=("Pre-agri.","Agricultural","Medieval","Renaissance","Early ind.","Industrial","Post-ind.","Hi-tech")
     activity=("Absent","Minimal","Few","Some","Moderate","Many","Abundant","Swarms")
@@ -29,13 +30,13 @@ def check_port_report(emulator):
     assert report[15] in {"OK: Alien Crystals", "Ban: Alien Crystals"}, report
     def attrs(row):
         return bytes(emulator.memory[1,0x9800+32*row:0x9800+32*row+20])
-    assert attrs(3)==bytes([1])*20
+    assert attrs(0)==bytes([1])*20
     assert attrs(6)==attrs(12)==bytes([2])*20
     pirates=int(report[13].split()[1].rstrip(":"))
     assert attrs(13)==bytes([5 if pirates>=5 else 4 if pirates else 3])*20
     for row in (14,15):
         assert attrs(row)==bytes([3 if report[row].startswith("OK:") else 5])*20
-    assert emulator.screen.image.getpixel((159,31))!=emulator.screen.image.getpixel((159,39))
+    assert emulator.screen.image.getpixel((159,0))!=emulator.screen.image.getpixel((159,8))
     emulator.screen.image.save("build/smoke/port-report.png")
     press(emulator, "up")
     options = screen_lines(emulator)
@@ -65,7 +66,7 @@ def check_port_report(emulator):
     assert [raw(emulator,i) for i in range(4)]==before_options
     press(emulator,"b")
     assert screen_lines(emulator)==report
-    assert attrs(3)==bytes([1])*20 and all(6 not in attrs(y) and 7 not in attrs(y) for y in range(18))
+    assert attrs(0)==bytes([1])*20 and all(6 not in attrs(y) and 7 not in attrs(y) for y in range(18))
     press(emulator,"up")
     assert screen_lines(emulator)==options
     assert tuple(attrs(y) for y in range(18))==original_attrs
