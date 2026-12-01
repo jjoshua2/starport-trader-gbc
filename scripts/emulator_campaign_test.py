@@ -119,8 +119,8 @@ def check_wild(build_rom, planner, out):
         press(emulator, "b")
         press(emulator, "left")
         rows = screen_lines(emulator)
-        assert ">Hire: Zeethibal" in rows and "Daily pay: 0 cr" in rows, rows
-        assert "Pilot 10 Fighter 8" in rows, rows
+        assert ">Hire: Zeethibal" in rows and rows[14][:15].strip()=="Pay: 0 cr", rows
+        assert rows[10][:10].strip()=="Pilot 10" and rows[11][:10].strip()=="Fighter 8", rows
         emulator.screen.image.save(out / "campaign-zeethibal.png")
         press(emulator, "a", settle=1200)
         assert "Crew: Zeethibal" in screen_lines(emulator)
