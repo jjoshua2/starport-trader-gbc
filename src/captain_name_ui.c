@@ -1,12 +1,14 @@
 /* Banked name picker and retained custom editor. GPL-2.0-or-later */
 #pragma bank 13
 #include <gb/gb.h>
+#include <gb/cgb.h>
 #include <gbdk/console.h>
 #include <stdio.h>
 #include <string.h>
 #include "captain_names.h"
 #include "career_ui.h"
 #include "sram_gb.h"
+#include "ui_colors.h"
 
 static uint16_t name_rng;
 static uint8_t options[2][ST_CAPTAIN_NAME_CHOICES],selected[2],column,custom,cursor,duplicate;
@@ -47,16 +49,58 @@ static uint8_t accept(char *name,const char *candidate){
     if(used(candidate)){duplicate=1u;return 0u;}
     return st_career_copy_name(name,candidate);
 }
-uint8_t st_name_editor_key(char *name,uint8_t key) __banked {
+/* Dark captain registry: explicit focus and retained selection are
+ * distinguished by both markers and color, without reducing name width.
+ * Only these foreground fields change on a same-mode key press. */
+static const palette_color_t registry_ink[4]={
+    RGB(1,4,9),RGB(8,14,20),RGB(19,23,25),RGB(31,29,22)
+};
+static void choice_mark(uint8_t side,uint8_t row,uint8_t chosen){
+    uint8_t role=chosen?(side==column?ST_UI_HEADING:ST_UI_INFO):0u;
+    gotoxy(side*10u,5u+row);
+    putchar(chosen?(side==column?'>':'*'):' ');
+    fill_bkg_rect_attributes(side*10u,5u+row,10u,1u,role);
+    VBK_REG=VBK_TILES;
+}
+static void draw_column(uint8_t side){
     uint8_t i;
+    char part[ST_SCORE_MAX_NAME+1u];
+    fill_bkg_rect(side*10u,5u,10u,ST_CAPTAIN_NAME_CHOICES,0u);
+    for(i=0u;i<ST_CAPTAIN_NAME_CHOICES;i++){
+        st_captain_part(part,side,options[side][i]);
+        gotoxy(side*10u+1u,5u+i);printf("%s",part);
+        choice_mark(side,i,i==selected[side]);
+    }
+}
+static void draw_preview(void){
+    char part[ST_SCORE_MAX_NAME+1u];
+    st_captain_full_name(part,options[0][selected[0]],options[1][selected[1]]);
+    fill_bkg_rect(0u,2u,20u,1u,0u);
+    gotoxy(0u,2u);printf("%s",part);
+}
+static void draw_duplicate(uint8_t row){
+    fill_bkg_rect(0u,row,20u,1u,0u);
+    st_ui_color_row(row,ST_UI_DANGER);
+    if(duplicate){gotoxy(0u,row);printf("NAME ALREADY USED");}
+}
+static void mark_caret(uint8_t pos,uint8_t active){
+    gotoxy(pos,8u);putchar(active?'^':' ');
+    set_bkg_attribute_xy(pos,7u,active?ST_UI_HEADING:ST_UI_INFO);
+    VBK_REG=VBK_TILES;
+}
+
+uint8_t st_name_editor_key(char *name,uint8_t key) __banked {
+    uint8_t i,old,old_duplicate=duplicate;
     char candidate[ST_SCORE_MAX_NAME+1u];
     if(custom){
-        if(key & J_B){custom=0u;duplicate=0u;return 0u;}
+        if(key & J_B){custom=0u;duplicate=0u;return ST_NAME_REBUILD;}
         if(key & J_A){
-            if(st_career_copy_name(candidate,draft))return accept(name,candidate);
-            return 0u;
+            if(st_career_copy_name(candidate,draft) && accept(name,candidate))return ST_NAME_EXIT;
+            if(duplicate!=old_duplicate)draw_duplicate(14u);
+            return ST_NAME_STAY;
         }
         duplicate=0u;
+        old=cursor;
         if(key & J_LEFT)cursor=cursor?cursor-1u:ST_SCORE_MAX_NAME-1u;
         else if(key & J_RIGHT)cursor=(uint8_t)((cursor+1u)%ST_SCORE_MAX_NAME);
         else if(key & (J_UP|J_DOWN)){
@@ -65,53 +109,72 @@ uint8_t st_name_editor_key(char *name,uint8_t key) __banked {
             if(key & J_UP)i=(uint8_t)((i+1u)%(sizeof(alphabet)-1u));
             else i=i?i-1u:sizeof(alphabet)-2u;
             draft[cursor]=alphabet[i];
+            gotoxy(cursor,7u);putchar(draft[cursor]);
         }
-        return 0u;
+        if(old!=cursor){mark_caret(old,0u);mark_caret(cursor,1u);}
+        if(old_duplicate)draw_duplicate(14u);
+        return ST_NAME_STAY;
     }
-    if(key & J_B)return 1u;
-    if(key & J_SELECT){begin_custom(name);return 0u;}
+    if(key & J_B)return ST_NAME_EXIT;
+    if(key & J_SELECT){begin_custom(name);return ST_NAME_REBUILD;}
     if(key & J_A){
         st_captain_full_name(candidate,options[0][selected[0]],options[1][selected[1]]);
-        return accept(name,candidate);
+        if(accept(name,candidate))return ST_NAME_EXIT;
+        if(duplicate!=old_duplicate)draw_duplicate(15u);
+        return ST_NAME_STAY;
     }
     duplicate=0u;
+    old=column;
     if(key & J_LEFT)column=0u;
     else if(key & J_RIGHT)column=1u;
-    else if(key & J_START)refresh(column);
-    else if(key & J_UP)selected[column]=selected[column]?selected[column]-1u:ST_CAPTAIN_NAME_CHOICES-1u;
-    else if(key & J_DOWN)selected[column]=(uint8_t)((selected[column]+1u)%ST_CAPTAIN_NAME_CHOICES);
-    return 0u;
+    else if(key & J_START){
+        refresh(column);
+        draw_column(column);
+        draw_preview();
+    }else if(key & (J_UP|J_DOWN)){
+        i=selected[column];
+        if(key & J_UP)selected[column]=i?i-1u:ST_CAPTAIN_NAME_CHOICES-1u;
+        else selected[column]=(uint8_t)((i+1u)%ST_CAPTAIN_NAME_CHOICES);
+        choice_mark(column,i,0u);
+        choice_mark(column,selected[column],1u);
+        draw_preview();
+    }
+    if(old!=column){
+        choice_mark(old,selected[old],1u);
+        choice_mark(column,selected[column],1u);
+    }
+    if(old_duplicate)draw_duplicate(15u);
+    return ST_NAME_STAY;
 }
 void st_draw_name_editor(void) __banked {
-    uint8_t i,j;
-    char part[ST_SCORE_MAX_NAME+1u];
+    set_bkg_palette(0u,1u,registry_ink);
+    st_ui_colors_begin(1u);
+    st_ui_color_row(0u,ST_UI_HEADING);
+    st_ui_color_row(17u,ST_UI_INFO);
     if(custom){
         gotoxy(0,0);printf("COMMANDER NAME");
         gotoxy(0,3);printf("Choose up to 20");
         gotoxy(0,4);printf("characters.");
         gotoxy(0,7);printf("%s",draft);
-        gotoxy(cursor,8);putchar('^');
+        st_ui_color_row(7u,ST_UI_INFO);
+        mark_caret(cursor,1u);
         gotoxy(0,11);printf("L/R: MOVE");
         gotoxy(0,12);printf("U/D: CHANGE LETTER");
-        if(duplicate){gotoxy(0,14);printf("NAME ALREADY USED");}
+        draw_duplicate(14u);
         gotoxy(0,15);printf("A: ACCEPT NAME");
         gotoxy(0,17);printf("B: CANCEL");
         return;
     }
     gotoxy(0,0);printf("CHOOSE CAPTAIN");
-    st_captain_full_name(part,options[0][selected[0]],options[1][selected[1]]);
-    gotoxy(0,2);printf("%s",part);
+    draw_preview();
+    st_ui_color_row(2u,ST_UI_INFO);
     gotoxy(0,4);printf("FIRST     SURNAME");
-    for(j=0u;j<2u;j++)for(i=0u;i<ST_CAPTAIN_NAME_CHOICES;i++){
-        st_captain_part(part,j,options[j][i]);
-        gotoxy(j*10u,5u+i);
-        putchar(i==selected[j]?(j==column?'>':'*'):' ');
-        printf("%s",part);
-    }
+    st_ui_color_row(4u,ST_UI_HEADING);
+    draw_column(0u);draw_column(1u);
     gotoxy(0,11);printf("L/R COLUMN U/D NAME");
     gotoxy(0,12);printf("START: REFRESH");
     gotoxy(0,13);printf("SELECT: CUSTOM");
-    if(duplicate){gotoxy(0,15);printf("NAME ALREADY USED");}
+    draw_duplicate(15u);
     gotoxy(0,17);printf("A: ACCEPT B: BACK");
 }
 void st_name_picker_prepare(char *name,uint32_t seed,uint8_t has_save) __banked {

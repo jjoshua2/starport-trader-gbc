@@ -65,8 +65,23 @@ def select_slot(p, current, target):
     direction="down" if forward<=CAREERS//2 else "up"
     for _ in range(min(forward,CAREERS-forward)):
         press(p,direction,settle=SETTLE)
-    press(p,"a",settle=SETTLE)
-    assert f"UP:SLOTS {target+1} R:HELP" in screen_lines(p),screen_lines(p)
+    # Measure publication of the title text after the selected bank's
+    # status/ranking read. Preserve the original total button/settle
+    # frame count so the rest of this four-player test stays deterministic.
+    p.button_press("a")
+    footer=f"UP:SLOTS {target+1} R:HELP"
+    for frame in range(1,121):
+        p.tick(1,render=False)
+        if frame==2:p.button_release("a")
+        rows=screen_lines(p)
+        if frame>=2 and rows[12]=="START: NEW GAME" and rows[17]==footer:
+            print(f"TITLE_METADATA slot={target+1} frames={frame} status={rows[13]}",flush=True)
+            p.tick(SETTLE+2-frame)
+            break
+    else:
+        p.button_release("a")
+        raise AssertionError(("title metadata did not publish",rows))
+    assert footer in screen_lines(p),screen_lines(p)
 
 def verify_credits(p, credits):
     assert f"Credits: {credits}" in screen_lines(p),screen_lines(p)

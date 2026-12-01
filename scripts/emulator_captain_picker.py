@@ -17,6 +17,36 @@ def options(p):
     return first, last
 
 
+def tiles(p, bank):
+    return tuple(bytes(p.memory[bank,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
+
+def screen(p):
+    p.tick(1)
+    return (tiles(p,0),tiles(p,1),p.screen.image.convert("RGB").tobytes())
+
+def assert_focus(p, first, last, active):
+    attrs=tiles(p,1)
+    assert attrs[0]==attrs[4]==bytes([1])*20
+    assert attrs[2]==attrs[17]==bytes([2])*20
+    for row in range(5):
+        assert attrs[5+row][:10]==bytes([1 if active==0 else 2] if row==first else [0])*10
+        assert attrs[5+row][10:]==bytes([1 if active==1 else 2] if row==last else [0])*10
+    assert attrs[15]==bytes([5])*20
+
+def measure(p,key,expected):
+    p.button_press(key)
+    for frame in range(1,25):
+        p.tick(1,render=False)
+        if frame==2:p.button_release(key)
+        assert not p.memory[0xff4d]&0x80, "editor entered turbo"
+        if tiles(p,0)==expected[0] and tiles(p,1)==expected[1]:
+            p.button_release(key)
+            p.tick(4)
+            assert screen(p)==expected,"partial update differs from settled pixels"
+            return frame
+    p.button_release(key)
+    raise AssertionError((key,screen_lines(p)))
+
 def main(build_rom):
     with TemporaryDirectory(prefix="starport-captain-picker-") as temp:
         rom = Path(temp) / "picker.gbc"
@@ -26,11 +56,22 @@ def main(build_rom):
         assert "AUTO NAME" in screen_lines(p)
         press(p, "select")
         f, l = options(p)
-        press(p, "down")
+        assert_focus(p,0,0,0)
+        initial=screen(p)
+        press(p,"down")
+        assert_focus(p,1,0,0)
+        moved=screen(p)
+        press(p,"up")
+        assert screen(p)==initial
+        frames=measure(p,"down",moved)
+        assert frames<=8,frames
         press(p, "right")
+        assert_focus(p,1,0,1)
         press(p, "down")
+        assert_focus(p,1,1,1)
         assert screen_lines(p)[2] == f"{f[1]} {l[1]}"
         press(p, "start")
+        assert_focus(p,1,0,1)
         f2, l2 = options(p)
         assert f2 == f and l2 != l
         assert screen_lines(p)[2] == f"{f[1]} {l2[0]}"
@@ -43,6 +84,22 @@ def main(build_rom):
         # Custom names remain possible, and known names are rejected.
         press(p, "select")
         press(p, "select")
+        assert screen_lines(p)[0]=="COMMANDER NAME"
+        assert tiles(p,1)[7]==bytes([1])+bytes([2])*19
+        initial=screen(p)
+        press(p,"right")
+        assert tiles(p,1)[7]==bytes([2,1])+bytes([2])*18
+        moved=screen(p)
+        press(p,"left")
+        assert screen(p)==initial
+        caret_frames=measure(p,"right",moved)
+        assert caret_frames<=6,caret_frames
+        press(p,"left")
+        press(p,"down")
+        assert screen_lines(p)[7].startswith("BOMMANDER")
+        press(p,"up")
+        assert screen(p)==initial
+        print(f"CAPTAIN_EDITOR name cursor {frames}f, custom caret {caret_frames}f",flush=True)
         press(p, "a")
         assert "COMMANDER" in screen_lines(p)
         press(p, "a", settle=6000)
@@ -57,6 +114,12 @@ def main(build_rom):
         press(p, "select")
         press(p, "a", settle=1200)
         assert "NAME ALREADY USED" in screen_lines(p), screen_lines(p)
+        assert tiles(p,1)[14]==bytes([5])*20
+        press(p,"right")
+        assert "NAME ALREADY USED" not in screen_lines(p)
+        press(p,"left")
+        press(p,"a",settle=1200)
+        assert "NAME ALREADY USED" in screen_lines(p)
         press(p, "b")
         press(p, "b")
         press(p, "b")

@@ -72,6 +72,84 @@ static uint8_t probe_wram(void) __sdcccall(1) __naked {
     __endasm;
 }
 
+#define ST_WRAM_COPY_BANK 2
+#define ST_WRAM_COPY_CHUNK probe_copy_2
+#include "../src/wram_copy.h"
+
+#define ST_WRAM_COPY_BANK 3
+#define ST_WRAM_COPY_CHUNK probe_copy_3
+#include "../src/wram_copy.h"
+
+#define ST_WRAM_COPY_BANK 4
+#define ST_WRAM_COPY_CHUNK probe_copy_4
+#include "../src/wram_copy.h"
+
+#define ST_WRAM_COPY_BANK 5
+#define ST_WRAM_COPY_CHUNK probe_copy_5
+#include "../src/wram_copy.h"
+
+#define ST_WRAM_COPY_BANK 6
+#define ST_WRAM_COPY_CHUNK probe_copy_6
+#include "../src/wram_copy.h"
+
+#define ST_WRAM_COPY_BANK 7
+#define ST_WRAM_COPY_CHUNK probe_copy_7
+#include "../src/wram_copy.h"
+
+/* Exercise the real shared kernel, not another implementation of bank
+ * switching. Fixed ordinary globals and a stack buffer exercise both
+ * copy paths. All spare banks have distinct data and untouched guards. */
+static uint8_t fixed_buffer[128];
+static void transfer(uint8_t bank,uint8_t *live,uint16_t offset,uint16_t n,uint16_t restore){
+    uint8_t *spare=(uint8_t *)(0xd000u+offset);
+    switch(bank){
+        case 2u:probe_copy_2(live,spare,n,restore);break;
+        case 3u:probe_copy_3(live,spare,n,restore);break;
+        case 4u:probe_copy_4(live,spare,n,restore);break;
+        case 5u:probe_copy_5(live,spare,n,restore);break;
+        case 6u:probe_copy_6(live,spare,n,restore);break;
+        case 7u:probe_copy_7(live,spare,n,restore);break;
+    }
+}
+static uint8_t fixed_pattern(uint8_t bank,uint8_t i){
+    return (uint8_t)(bank*29u+i*7u+0x31u);
+}
+static uint8_t stack_pattern(uint8_t bank,uint8_t i){
+    return (uint8_t)(bank*47u+i*11u+0x62u);
+}
+static uint8_t probe_shared_copy(void){
+    uint8_t stack_buffer[128],bank,i;
+    uint16_t fixed=(uint16_t)fixed_buffer,stack=(uint16_t)stack_buffer;
+    if(fixed<0xc000u || fixed>0xcf80u || stack<0xd000u || stack>0xdf80u)
+        return 0u;
+    SVBK_REG=1u; /* selector zero aliases the same live stack bank */
+    for(bank=2u;bank<=7u;bank++){
+        for(i=0u;i<128u;i++){
+            fixed_buffer[i]=fixed_pattern(bank,i);
+            stack_buffer[i]=stack_pattern(bank,i);
+        }
+        transfer(bank,fixed_buffer,0x100u,128u,0u);
+        transfer(bank,stack_buffer,0xf80u,128u,0u);
+        transfer(bank,fixed_buffer,0u,1u,0u);
+        if((SVBK_REG&7u)!=1u)return 0u;
+        for(i=0u;i<128u;i++){
+            if(fixed_buffer[i]!=fixed_pattern(bank,i) ||
+               stack_buffer[i]!=stack_pattern(bank,i))return 0u;
+            fixed_buffer[i]=0u;stack_buffer[i]=0u;
+        }
+        transfer(bank,fixed_buffer,0u,1u,1u);
+        if(fixed_buffer[0]!=fixed_pattern(bank,0u) || fixed_buffer[1])return 0u;
+        transfer(bank,fixed_buffer,0x100u,128u,1u);
+        transfer(bank,stack_buffer,0xf80u,128u,1u);
+        if((SVBK_REG&7u)!=1u)return 0u;
+        for(i=0u;i<128u;i++)
+            if(fixed_buffer[i]!=fixed_pattern(bank,i) ||
+               stack_buffer[i]!=stack_pattern(bank,i))return 0u;
+        wait_vbl_done();
+    }
+    return 1u;
+}
+
 void main(void){
     uint8_t i,ok,original;
     volatile uint8_t *guard=(volatile uint8_t *)0xd200u;
@@ -94,6 +172,9 @@ void main(void){
     if((SVBK_REG&7u)!=original)ok=0;
     for(i=0;i<16u;i++)if(guard[i]!=(uint8_t)(0xa0u+i))ok=0;
     printf("WRAM 2-7: %s\n",ok?"PASS":"FAIL");
+    ok=probe_shared_copy();
+    for(i=0;i<16u;i++)if(guard[i]!=(uint8_t)(0xa0u+i))ok=0;
+    printf("COPY 2-7: %s\n",ok?"PASS":"FAIL");
     /* Call actual code linked above the existing 256 KiB boundary. */
     ok=(st_probe_rom16()==0x16a5u && st_probe_rom31()==0x31b7u);
     printf("ROM 16,31: %s\n",ok?"PASS":"FAIL");
