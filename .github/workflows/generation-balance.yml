@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - 'src/galaxy.c'
+      - 'src/quest_seed.c'
+      - 'src/mercenary.c'
+      - 'src/campaign.c'
+      - 'src/cargo_quests.c'
+      - 'src/boss_quests.c'
       - 'tests/test_quest_routes.c'
       - 'scripts/compare_generation_balance.py'
       - '.github/workflows/generation-balance.yml'
