@@ -403,37 +403,122 @@ def check_tech_docks(rom,planner):
     assert len(landscapes)==8
     print("PASS: eight distinct native persistent dock landscapes, actual ship, report/service return and unchanged SRAM")
 
+def dock_fire_state(p):
+    return tuple(tuple(p.memory[0xfe00+4*i:0xfe00+4*i+4]) for i in (38,39))
+
+def check_fire(p,state,reduced=False):
+    p.tick(2,render=True)
+    count=0 if state<2 else state-1
+    initial=dock_fire_state(p)
+    assert sum(bool(s[0]) for s in initial)==count,initial
+    if count:
+        assert p.memory[0xff40]&2 and not p.memory[0xff40]&4
+        assert not any(p.memory[0xfe00+4*i] for i in range(38))
+        for i in range(count):
+            y,x,tile,attr=initial[i]
+            assert 106<=y<=129 and 53<=x<=100 and 244<=tile<=247 and attr==15,initial
+        before=complete_map(p)
+        positions=tuple(s[:2] for s in initial)
+        seen=set()
+        frames=[]
+        for _ in range(8):
+            p.tick(8,render=True)
+            sample=dock_fire_state(p)
+            assert tuple(s[:2] for s in sample)==positions
+            assert complete_map(p)==before
+            seen.add(tuple(s[2] for s in sample))
+            frames.append(p.screen.image.copy().convert("RGB"))
+        assert len(seen)==(1 if reduced else 4),(reduced,seen)
+        # Still native PNG evidence plus a loop of real rendered frames.
+        name=f"dock-fire-{state}"+("-static" if reduced else "")
+        for i,im in enumerate(frames[:4]):im.save(f"build/smoke/{name}-{i}.png")
+        frames[0].save(f"build/smoke/{name}.gif",save_all=True,
+            append_images=frames[1:],duration=134,loop=0)
+    else:
+        assert not p.memory[0xff40]&2
 def check_dock_damage(rom,planner):
     from emulator_interrupted_save import cartridge
     out=Path("build/smoke")
     with TemporaryDirectory(prefix="dock-damage-") as temp:
-        for hp,state in ((99,1),(51,1),(50,2),(26,2),(25,3),(1,3)):
-            local=Path(temp)/f"damage-{hp}.gbc"
+        for hp,state,reduced in ((99,1,False),(51,1,False),(50,2,False),(26,2,False),
+                                 (25,3,False),(1,3,False),(25,3,True)):
+            local=Path(temp)/f"damage-{hp}-{int(reduced)}.gbc"
             shutil.copyfile(rom,local)
             local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
                 [str(planner.resolve()),f"--dock-damage-{hp}"]))
             p=boot(local)
             try:
+                if reduced:
+                    press(p,"right");press(p,"a");press(p,"b")
                 press(p,"a",settle=1200)
                 before=cartridge(p)
                 art=dock_art(p,7)
                 check_native_berth(p,1,state)
+                check_fire(p,state,reduced)
+                assert cartridge(p)==before
                 p.tick(1,render=True)
                 p.screen.image.save(out/f"dock-damage-{hp}.png")
-                press(p,"select");press(p,"b")
+                press(p,"select")
+                assert not p.memory[0xff40]&2 and not any(s[0] for s in dock_fire_state(p))
+                press(p,"b")
                 assert dock_art(p,7)==art
                 check_native_berth(p,1,state)
+                check_fire(p,state,reduced)
                 assert cartridge(p)==before
                 open_hub_option(p,"SERVICE SHIP")
+                assert not p.memory[0xff40]&2 and not any(s[0] for s in dock_fire_state(p))
                 assert screen_lines(p)[6]==f"Hull: {hp}/100",screen_lines(p)
                 press(p,"a")
                 assert screen_lines(p)[6]=="Hull: 100/100",screen_lines(p)
                 press(p,"b")
                 check_native_berth(p,1,0)
+                check_fire(p,0)
                 p.tick(1,render=True)
                 p.screen.image.save(out/f"dock-repaired-{hp}.png")
             finally:p.stop(save=False)
     print("PASS: native damage at 99/51/50/26/25/1, direct report return, actual service restores pristine art")
+
+def check_dock_upgrade(rom,planner):
+    from emulator_crew_test import select_shipyard
+    from emulator_interrupted_save import cartridge
+    out=Path("build/smoke")
+    with TemporaryDirectory(prefix="dock-upgrade-") as temp:
+        local=Path(temp)/"upgrade.gbc"
+        shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+            [str(planner.resolve()),"--dock-upgrade"]))
+        p=boot(local)
+        try:
+            press(p,"a",settle=1200)
+            before=cartridge(p)
+            world=terminal_hud(p)[0]
+            check_native_berth(p,1)
+            p.tick(1,render=True)
+            p.screen.image.save(out/"dock-upgrade-gnat.png")
+            open_hub_option(p,"SHIPYARD")
+            select_shipyard(p,"BUY SHIP")
+            assert "CURRENT SHIP" in screen_lines(p)
+            for _ in range(7):
+                if screen_lines(p)[1]=="Termite":break
+                press(p,"down")
+            assert screen_lines(p)[1]=="Termite",screen_lines(p)
+            assert screen_lines(p)[13].startswith("Cost:"),screen_lines(p)
+            p.tick(1,render=True)
+            p.screen.image.save(out/"dock-upgrade-showroom.png")
+            assert cartridge(p)==before
+            press(p,"a")
+            assert "A: CONFIRM TRADE" in screen_lines(p)
+            press(p,"a",settle=1200)
+            assert "Termite SHIPYARD" in screen_lines(p),screen_lines(p)
+            press(p,"b")
+            assert terminal_hud(p)[0]==world and terminal_hud(p)[-1]=="Termite"
+            check_native_berth(p,8)
+            check_fire(p,0)
+            p.tick(1,render=True)
+            p.screen.image.save(out/"dock-upgrade-termite.png")
+            assert cartridge(p)!=before
+        finally:p.stop(save=False)
+    print("PASS: actual shipyard trade changes Gnat to larger Termite on same spaceport")
 
 if __name__=="__main__":
     rom,planner=map(Path,sys.argv[1:3])
@@ -442,3 +527,4 @@ if __name__=="__main__":
     check_smart_service(rom,planner)
     check_tech_docks(rom,planner)
     check_dock_damage(rom,planner)
+    check_dock_upgrade(rom,planner)

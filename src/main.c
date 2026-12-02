@@ -20,6 +20,7 @@
 #include "audio.h"
 #include "cinematic.h"
 #include "hangar.h"
+#include "dock_hull.h"
 #include "shipyard_ui.h"
 #include "ship_showcase.h"
 #include "sram_gb.h"
@@ -191,6 +192,7 @@ static void draw(void){
        page==PAGE_FLIGHT_HELP || page==PAGE_RANKINGS || page==PAGE_RESTART || page==PAGE_SLOT_SELECT)
         st_audio_set_scene(ST_MUSIC_NONE);
     else st_audio_set_scene(page==PAGE_ENCOUNTER ? ST_MUSIC_ENCOUNTER : ST_MUSIC_DOCK);
+    st_dock_fire_clear();
     st_cinematic_clear();
     st_trade_render_clear();
     st_clear_ship_portrait();
@@ -1124,5 +1126,6 @@ void st_main_loop(void) ST_MAIN_BANKED {
         /* The live buffer is private while automation is pending. */
         if(!enc_auto && !training)idle_autosave(keys);
         st_cinematic_tick();
+        if(page==PAGE_HUB && !arrival_frames)st_dock_fire_tick();
     }
 }
