@@ -58,6 +58,9 @@ endif
 $(ROM): src/moon_offer_data.c src/moon_offer_art.c src/moon_offer_tiles.h
 ifneq (,$(findstring -DST_WIDE_JAREK_OFFER,$(GBC_CPPFLAGS)))
 $(ROM): src/jarek_offer_data.c src/jarek_offer_art.c src/jarek_offer_tiles.h
+ifneq (,$(findstring -DST_WIDE_EXPERIMENT_OFFER,$(GBC_CPPFLAGS)))
+$(ROM): src/experiment_offer_data.c src/experiment_offer_art.c src/experiment_offer_tiles.h
+endif
 endif
 endif
 $(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h src/news_text.h src/news_personal.c
@@ -385,3 +388,9 @@ test-jarek-offer-review: $(CAREER_REPLAY_PLANNER)
 	$(MAKE) ROM=build/jarek-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS"
 	$(MAKE) ROM=build/jarek-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER"
 	$(PYTHON) scripts/emulator_jarek_offer_review.py build/jarek-small.gbc build/jarek-wide.gbc $(CAREER_REPLAY_PLANNER)
+
+.PHONY: test-experiment-offer-review
+test-experiment-offer-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/experiment-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER"
+	$(MAKE) ROM=build/experiment-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER"
+	$(PYTHON) scripts/emulator_experiment_offer_review.py build/experiment-small.gbc build/experiment-wide.gbc $(CAREER_REPLAY_PLANNER)

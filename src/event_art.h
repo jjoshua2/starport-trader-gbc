@@ -7,6 +7,9 @@ void st_draw_event_art(uint8_t event,uint8_t feedback) __banked;
 void st_draw_moon_offer_art(void) __banked;
 #ifdef ST_WIDE_JAREK_OFFER
 void st_draw_jarek_offer_art(void) __banked;
+#ifdef ST_WIDE_EXPERIMENT_OFFER
+void st_draw_experiment_offer_art(void) __banked;
+#endif
 #endif
 #endif
 #endif

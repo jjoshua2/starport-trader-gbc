@@ -7,7 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS, read_hub_fuel, check_story_frame, check_story_heading, check_wide_moon, check_wide_jarek
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS, read_hub_fuel, check_story_frame, check_story_heading, check_wide_moon, check_wide_jarek, check_wide_experiment
 from generate_encounter_tiles import SPECIALS
 
 
@@ -73,8 +73,10 @@ observed_scenes = {}
 def open_event(emulator, title):
     moon=title=="MOON FOR SALE" and os.environ.get("STORY_WIDE_REVIEW")=="1"
     jarek=title=="AMBASSADOR JAREK" and os.environ.get("STORY_JAREK_REVIEW")=="1"
-    wide=moon or jarek
-    title_row=12 if jarek else 10 if moon else 6
+    experiment=title=="DANGEROUS EXPERIMENT" and os.environ.get("STORY_EXPERIMENT_REVIEW")=="1"
+    immersive=jarek or experiment
+    wide=moon or immersive
+    title_row=12 if immersive else 10 if moon else 6
     press(emulator, "select")
     # Measure full dialogue tilemap publication, not the first drawn
     # pixel. Art and attributes are published before the final footer.
@@ -85,7 +87,8 @@ def open_event(emulator, title):
             emulator.button_release("a")
         assert not emulator.memory[0xFF4D]&0x80,"Event entered turbo"
         rows=screen_lines(emulator)
-        complete=(rows[17]=="A: ACCEPT  B: BACK" and rows[15]=="Needs one free berth" and rows[16]=="" and rows[0].isalpha()) if jarek else (rows[15]=="A: ACCEPT" and rows[17]=="B: PORT REPORT")
+        requirement="Deadline: 10 warps" if experiment else "Needs one free berth"
+        complete=(rows[17]=="A: ACCEPT  B: BACK" and rows[15]==requirement and rows[16]=="" and rows[0].isalpha()) if immersive else (rows[15]=="A: ACCEPT" and rows[17]=="B: PORT REPORT")
         if rows[title_row]==title and complete:
             emulator.button_release("a")
             emulator.tick(2,render=True)
@@ -94,7 +97,7 @@ def open_event(emulator, title):
         emulator.button_release("a")
         # Preserve late actual-ROM visual evidence, but never waive the
         # original 12-frame gate or publish it as a passing screenshot.
-        diagnostic=os.environ.get("JAREK_LATE_CAPTURE" if jarek else "MOON_LATE_CAPTURE")
+        diagnostic=os.environ.get("EXPERIMENT_LATE_CAPTURE" if experiment else "JAREK_LATE_CAPTURE" if jarek else "MOON_LATE_CAPTURE")
         if wide and diagnostic:
             emulator.tick(120,render=True)
             emulator.screen.image.save(Path(diagnostic))
@@ -107,12 +110,14 @@ def open_event(emulator, title):
         check_wide_moon(emulator)
     elif jarek:
         check_wide_jarek(emulator)
+    elif experiment:
+        check_wide_experiment(emulator)
     else:
         check_event_art(emulator)
     if title in DISTINCT_SCENES:
         # Compare actual displayed tile patterns, independent of palette and
         # tile numbering. A recolored copy alone must not pass this check.
-        cells=bytes(v for y in (range(1,12) if jarek else range(2,10) if moon else range(2,6))
+        cells=bytes(v for y in (range(1,12) if immersive else range(2,10) if moon else range(2,6))
                     for v in emulator.memory[0,0x9800+32*y+(0 if wide else 1):0x9800+32*y+(20 if wide else 19)])
         # GBDK background writes follow LCDC.4; sprite memory's unsigned
         # base is not necessarily the background tile data address.

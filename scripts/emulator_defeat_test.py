@@ -229,6 +229,34 @@ def check_wide_jarek(p):
     assert len(image.crop((0,16,80,64)).getcolors())==4
     return image.crop((0,0,160,96)).tobytes()
 
+@lru_cache(maxsize=None)
+def experiment_offer_data(name):
+    source=(Path(__file__).resolve().parents[1]/"src/experiment_offer_tiles.h").read_text()
+    match=re.search(r"\b"+name+r"\[\d+u\]=\{([^}]+)\}",source)
+    assert match,name
+    return bytes(map(int,re.findall(r"\d+",match.group(1))))
+
+def wide_experiment_matches(p):
+    return bytes(p.memory[1,0x9800:0x9800+384])==experiment_offer_data("experiment_offer_attrs")[:384]
+
+def experiment_divider_matches(p):
+    off=16*32
+    return (bytes(p.memory[0,0x9800+off:0x9800+off+20])==experiment_offer_data("experiment_offer_map")[off:off+20]
+            and bytes(p.memory[1,0x9800+off:0x9800+off+20])==experiment_offer_data("experiment_offer_attrs")[off:off+20])
+
+def check_wide_experiment(p):
+    assert wide_experiment_matches(p)
+    tiles=experiment_offer_data("experiment_offer_tiles")
+    assert story_tile_bytes(p,1,0,len(tiles)//16)==tiles
+    expected=experiment_offer_data("experiment_offer_map")
+    assert bytes(p.memory[0,0x9800+12:0x9800+576])==expected[12:]
+    assert bytes(p.memory[1,0x9800:0x9800+576])==experiment_offer_data("experiment_offer_attrs")
+    assert experiment_divider_matches(p)
+    image=p.screen.image.convert("RGB")
+    assert len(image.crop((48,16,112,72)).getcolors())==4
+    assert len(image.crop((0,128,160,136)).getcolors())>=3
+    return image.crop((0,0,160,96)).tobytes()
+
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     preview=preview_font_active(emulator)
@@ -291,6 +319,14 @@ def screen_lines(emulator):
         offset=0x9800+32*10
         rows[10]="".join(
             chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
+            for v,a in zip(emulator.memory[0,offset:offset+20],
+                           emulator.memory[1,offset:offset+20])).strip()
+    if os.environ.get("STORY_EXPERIMENT_REVIEW")=="1" and wide_experiment_matches(emulator):
+        rows[0]="".join(chr(v+32) for v in emulator.memory[0,0x9800:0x9800+12]).strip()
+        for y in range(1,12):rows[y]=""
+        if experiment_divider_matches(emulator):rows[16]=""
+        offset=0x9800+32*12
+        rows[12]="".join(chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
             for v,a in zip(emulator.memory[0,offset:offset+20],
                            emulator.memory[1,offset:offset+20])).strip()
     if os.environ.get("STORY_JAREK_REVIEW")=="1" and wide_jarek_matches(emulator):

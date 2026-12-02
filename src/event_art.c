@@ -52,6 +52,12 @@ void st_draw_event_art(uint8_t event,uint8_t feedback) __banked{
     st_ui_colors_begin(1u);
     set_bkg_palette(0u,1u,base);
 #ifdef ST_WIDE_JAREK_OFFER
+#ifdef ST_WIDE_EXPERIMENT_OFFER
+    if(event==ST_EVENT_EXPERIMENT_OFFER && feedback!=ST_TRADE_OK){
+        st_draw_experiment_offer_art();
+        return;
+    }
+#endif
     if(event==ST_EVENT_JAREK_PICKUP && feedback!=ST_TRADE_OK){
         st_draw_jarek_offer_art();
         return;
