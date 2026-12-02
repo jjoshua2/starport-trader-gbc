@@ -1,0 +1,50 @@
+name: Native frontier port preview
+on:
+  pull_request:
+    paths:
+      - 'src/hub_frontier*'
+      - 'src/frontier_port_tiles.h'
+      - 'src/hub_landscape*'
+      - 'src/hub_terminal_renderer.h'
+      - 'src/dock_hull*'
+      - 'src/service_ui.c'
+      - 'src/main.c'
+      - 'scripts/frontier_port_art.mjs'
+      - 'scripts/generate_hub_landscape_tiles.mjs'
+      - 'scripts/emulator_frontier_port.py'
+      - 'scripts/emulator_service_test.py'
+      - 'tests/emulator_career_planner.c'
+      - '.github/workflows/frontier-port-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: frontier-review-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build opt-in native frontier ROM
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/frontier-review
+          make ROM=build/frontier-port.gbc GBC_CPPFLAGS=-DST_FRONTIER_PREVIEW 2>&1 | tee build/frontier-review/link.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/frontier-review/link.log; then exit 1; fi
+          make build/career-replay-planner
+          python scripts/validate_gbc_header.py build/frontier-port.gbc
+      - name: Verify actual scenes, timing and repair
+        run: python scripts/emulator_frontier_port.py build/frontier-port.gbc build/career-replay-planner build/frontier-review
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontier-port-native
+          path: build/frontier-review/
+          if-no-files-found: error
