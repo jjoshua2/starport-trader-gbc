@@ -64,6 +64,17 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     st_draw_event_art(event,feedback);
 #ifdef ST_WIDE_JAREK_OFFER
 #ifdef ST_WIDE_EXPERIMENT_OFFER
+#ifdef ST_WIDE_QUEST_OFFERS
+    if((event==ST_EVENT_CARGO || event==ST_EVENT_INVASION_WARNING || event==ST_EVENT_MONSTER_OFFER) && feedback!=ST_TRADE_OK){
+        line(0,st_system_names[g->current]);
+        if(feedback!=255u && feedback!=ST_TRADE_NONE){
+            fill_bkg_rect(0u,16u,20u,1u,0u);
+            line(16,feedback==ST_TRADE_NO_FUNDS?"Not enough credits":feedback==ST_TRADE_NO_SPACE?"Not enough free bays":"Unavailable");
+            st_ui_color_row(16u,ST_UI_DANGER);
+        }
+        return;
+    }
+#endif
     if(event==ST_EVENT_EXPERIMENT_OFFER && feedback!=ST_TRADE_OK){
         line(0,st_system_names[g->current]);
         if(feedback!=255u && feedback!=ST_TRADE_NONE){

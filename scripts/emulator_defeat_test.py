@@ -257,6 +257,40 @@ def check_wide_experiment(p):
     assert len(image.crop((0,128,160,136)).getcolors())>=3
     return image.crop((0,0,160,96)).tobytes()
 
+QUEST_OFFER_NAMES={"SEALED CARGO":"sealed_cargo","ALIEN INVASION":"invasion","SPACE MONSTER":"monster"}
+
+@lru_cache(maxsize=None)
+def quest_offer_data(scene,suffix):
+    name=scene+"_offer_"+suffix
+    source=(Path(__file__).resolve().parents[1]/("src/"+scene+"_offer_tiles.h")).read_text()
+    match=re.search(r"\b"+name+r"\[\d+u\]=\{([^}]+)\}",source)
+    assert match,name
+    return bytes(map(int,re.findall(r"\d+",match.group(1))))
+
+def quest_offer_match(p):
+    actual=bytes(p.memory[1,0x9800:0x9800+384])
+    for title,scene in QUEST_OFFER_NAMES.items():
+        if actual==quest_offer_data(scene,"attrs")[:384]:
+            if bytes(p.memory[0,0x9800+12:0x9800+384])==quest_offer_data(scene,"map")[12:384]:
+                return title,scene
+    return None
+
+def check_quest_offer(p,title,warning=None):
+    scene=QUEST_OFFER_NAMES[title]
+    assert quest_offer_match(p)==(title,scene)
+    tiles=quest_offer_data(scene,"tiles")
+    assert story_tile_bytes(p,1,0,len(tiles)//16)==tiles
+    expected=bytearray(quest_offer_data(scene,"map"))
+    expected_attrs=bytearray(quest_offer_data(scene,"attrs"))
+    if warning:
+        expected[512:532]=bytes(ord(c)-32 for c in warning.ljust(20))
+        expected_attrs[512:532]=bytes([5])*20
+    assert bytes(p.memory[0,0x9800+12:0x9800+576])==bytes(expected[12:])
+    assert bytes(p.memory[1,0x9800:0x9800+576])==bytes(expected_attrs)
+    image=p.screen.image.convert("RGB")
+    assert len(image.crop((0,8,160,96)).getcolors())>=5
+    if not warning:assert len(image.crop((0,128,160,136)).getcolors())>=3
+
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     preview=preview_font_active(emulator)
@@ -321,6 +355,20 @@ def screen_lines(emulator):
             chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
             for v,a in zip(emulator.memory[0,offset:offset+20],
                            emulator.memory[1,offset:offset+20])).strip()
+    offer=quest_offer_match(emulator) if os.environ.get("STORY_QUEST_OFFERS_REVIEW")=="1" else None
+    if offer:
+        title,scene=offer
+        rows[0]="".join(chr(v+32) for v in emulator.memory[0,0x9800:0x9800+12]).strip()
+        for y in range(1,12):rows[y]=""
+        off=16*32
+        if (bytes(emulator.memory[0,0x9800+off:0x9800+off+20])==quest_offer_data(scene,"map")[off:off+20]
+            and bytes(emulator.memory[1,0x9800+off:0x9800+off+20])==quest_offer_data(scene,"attrs")[off:off+20]):
+            rows[16]=""
+        offset=0x9800+32*12
+        rows[12]="".join(chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
+            for v,a in zip(emulator.memory[0,offset:offset+20],
+                           emulator.memory[1,offset:offset+20])).strip()
+        return rows
     if os.environ.get("STORY_EXPERIMENT_REVIEW")=="1" and wide_experiment_matches(emulator):
         rows[0]="".join(chr(v+32) for v in emulator.memory[0,0x9800:0x9800+12]).strip()
         for y in range(1,12):rows[y]=""

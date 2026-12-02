@@ -359,8 +359,9 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             st_game_quotes(&game);
         }
     } else if (!strcmp(type,"--campaign-sealed-cargo") ||
+               !strcmp(type,"--campaign-sealed-cargo-poor") ||
                !strcmp(type,"--campaign-invasion-offer")) {
-        uint8_t wanted=!strcmp(type,"--campaign-sealed-cargo")?ST_EVENT_CARGO:ST_EVENT_INVASION_WARNING;
+        uint8_t wanted=!strcmp(type,"--campaign-invasion-offer")?ST_EVENT_INVASION_WARNING:ST_EVENT_CARGO;
         uint8_t world,found=0u;
         uint32_t seed;
         for(seed=1u;seed<=128u && !found;seed++){
@@ -373,6 +374,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         if(!found)return 1;
         st_game_mark_visited(&game,game.current);
         st_game_quotes(&game);
+        if(!strcmp(type,"--campaign-sealed-cargo-poor"))game.credits=999UL;
         if(st_campaign_event(&game)!=wanted)return 1;
     } else if (!strcmp(type, "--campaign-gemulon")) {
         uint32_t seed;

@@ -53,6 +53,16 @@ void st_draw_event_art(uint8_t event,uint8_t feedback) __banked{
     set_bkg_palette(0u,1u,base);
 #ifdef ST_WIDE_JAREK_OFFER
 #ifdef ST_WIDE_EXPERIMENT_OFFER
+#ifdef ST_WIDE_QUEST_OFFERS
+    if(feedback!=ST_TRADE_OK){
+        switch(event){
+            case ST_EVENT_CARGO:st_draw_sealed_cargo_offer_art();return;
+            case ST_EVENT_INVASION_WARNING:st_draw_invasion_offer_art();return;
+            case ST_EVENT_MONSTER_OFFER:st_draw_monster_offer_art();return;
+            default:break;
+        }
+    }
+#endif
     if(event==ST_EVENT_EXPERIMENT_OFFER && feedback!=ST_TRADE_OK){
         st_draw_experiment_offer_art();
         return;

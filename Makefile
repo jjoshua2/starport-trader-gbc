@@ -60,6 +60,9 @@ ifneq (,$(findstring -DST_WIDE_JAREK_OFFER,$(GBC_CPPFLAGS)))
 $(ROM): src/jarek_offer_data.c src/jarek_offer_art.c src/jarek_offer_tiles.h
 ifneq (,$(findstring -DST_WIDE_EXPERIMENT_OFFER,$(GBC_CPPFLAGS)))
 $(ROM): src/experiment_offer_data.c src/experiment_offer_art.c src/experiment_offer_tiles.h
+ifneq (,$(findstring -DST_WIDE_QUEST_OFFERS,$(GBC_CPPFLAGS)))
+$(ROM): src/quest_offer_draw.h src/sealed_cargo_offer_data.c src/sealed_cargo_offer_art.c src/sealed_cargo_offer_tiles.h src/invasion_offer_data.c src/invasion_offer_art.c src/invasion_offer_tiles.h src/monster_offer_data.c src/monster_offer_art.c src/monster_offer_tiles.h
+endif
 endif
 endif
 endif
@@ -394,3 +397,9 @@ test-experiment-offer-review: $(CAREER_REPLAY_PLANNER)
 	$(MAKE) ROM=build/experiment-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER"
 	$(MAKE) ROM=build/experiment-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER"
 	$(PYTHON) scripts/emulator_experiment_offer_review.py build/experiment-small.gbc build/experiment-wide.gbc $(CAREER_REPLAY_PLANNER)
+
+.PHONY: test-quest-offers-review
+test-quest-offers-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/quest-offers-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER"
+	$(MAKE) ROM=build/quest-offers-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS"
+	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-offers-small.gbc build/quest-offers-wide.gbc $(CAREER_REPLAY_PLANNER)

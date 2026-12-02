@@ -7,7 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS, read_hub_fuel, check_story_frame, check_story_heading, check_wide_moon, check_wide_jarek, check_wide_experiment
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS, read_hub_fuel, check_story_frame, check_story_heading, check_wide_moon, check_wide_jarek, check_wide_experiment, check_quest_offer, QUEST_OFFER_NAMES
 from generate_encounter_tiles import SPECIALS
 
 
@@ -74,7 +74,8 @@ def open_event(emulator, title):
     moon=title=="MOON FOR SALE" and os.environ.get("STORY_WIDE_REVIEW")=="1"
     jarek=title=="AMBASSADOR JAREK" and os.environ.get("STORY_JAREK_REVIEW")=="1"
     experiment=title=="DANGEROUS EXPERIMENT" and os.environ.get("STORY_EXPERIMENT_REVIEW")=="1"
-    immersive=jarek or experiment
+    batch=title in QUEST_OFFER_NAMES and os.environ.get("STORY_QUEST_OFFERS_REVIEW")=="1"
+    immersive=jarek or experiment or batch
     wide=moon or immersive
     title_row=12 if immersive else 10 if moon else 6
     press(emulator, "select")
@@ -87,7 +88,8 @@ def open_event(emulator, title):
             emulator.button_release("a")
         assert not emulator.memory[0xFF4D]&0x80,"Event entered turbo"
         rows=screen_lines(emulator)
-        requirement="Deadline: 10 warps" if experiment else "Needs one free berth"
+        requirements={"SEALED CARGO":"Price: 1000 cr","ALIEN INVASION":"Deadline: 6 warps","SPACE MONSTER":"Reward: 15000 cr"}
+        requirement=requirements[title] if batch else "Deadline: 10 warps" if experiment else "Needs one free berth"
         complete=(rows[17]=="A: ACCEPT  B: BACK" and rows[15]==requirement and rows[16]=="" and rows[0].isalpha()) if immersive else (rows[15]=="A: ACCEPT" and rows[17]=="B: PORT REPORT")
         if rows[title_row]==title and complete:
             emulator.button_release("a")
@@ -97,7 +99,7 @@ def open_event(emulator, title):
         emulator.button_release("a")
         # Preserve late actual-ROM visual evidence, but never waive the
         # original 12-frame gate or publish it as a passing screenshot.
-        diagnostic=os.environ.get("EXPERIMENT_LATE_CAPTURE" if experiment else "JAREK_LATE_CAPTURE" if jarek else "MOON_LATE_CAPTURE")
+        diagnostic=os.environ.get("QUEST_OFFER_LATE_CAPTURE" if batch else "EXPERIMENT_LATE_CAPTURE" if experiment else "JAREK_LATE_CAPTURE" if jarek else "MOON_LATE_CAPTURE")
         if wide and diagnostic:
             emulator.tick(120,render=True)
             emulator.screen.image.save(Path(diagnostic))
@@ -112,6 +114,8 @@ def open_event(emulator, title):
         check_wide_jarek(emulator)
     elif experiment:
         check_wide_experiment(emulator)
+    elif batch:
+        check_quest_offer(emulator,title)
     else:
         check_event_art(emulator)
     if title in DISTINCT_SCENES:
@@ -133,7 +137,7 @@ def open_event(emulator, title):
         # the same quest illustration; the other categories differ.
         invasion_titles={"GEMULON RESCUED","ALIEN INVASION"}
         for name, prior in observed_scenes.items():
-            same_scene=name==title or {name,title}==invasion_titles
+            same_scene=name==title or ({name,title}==invasion_titles and os.environ.get("STORY_QUEST_OFFERS_REVIEW")!="1")
             assert (shape==prior)==same_scene,(title,name,"incorrect scene geometry")
         observed_scenes[title]=shape
     if title in DISTINCT_SCENES:
@@ -825,7 +829,9 @@ def main(build_rom, planner):
     check_quest_route_cues(build_rom, planner, out)
     check_additional_event_art(build_rom,planner)
     assert DISTINCT_SCENES==observed_scenes.keys(),observed_scenes.keys()
-    print("PASS: eleven event states, ten distinct native quest illustrations and existing 12-frame dialogue gate")
+    distinct=len(set(observed_scenes.values()))
+    assert distinct==(11 if os.environ.get("STORY_QUEST_OFFERS_REVIEW")=="1" else 10),distinct
+    print(f"PASS: eleven event states, {distinct} distinct native quest illustrations and existing 12-frame dialogue gate")
     print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")
 
 

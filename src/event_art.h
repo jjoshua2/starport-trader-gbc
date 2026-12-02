@@ -9,6 +9,11 @@ void st_draw_moon_offer_art(void) __banked;
 void st_draw_jarek_offer_art(void) __banked;
 #ifdef ST_WIDE_EXPERIMENT_OFFER
 void st_draw_experiment_offer_art(void) __banked;
+#ifdef ST_WIDE_QUEST_OFFERS
+void st_draw_sealed_cargo_offer_art(void) __banked;
+void st_draw_invasion_offer_art(void) __banked;
+void st_draw_monster_offer_art(void) __banked;
+#endif
 #endif
 #endif
 #endif
