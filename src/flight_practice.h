@@ -4,6 +4,7 @@
 #include <stdint.h>
 void st_practice_begin(void) __banked;
 void st_practice_end(void) __banked;
+uint8_t st_practice_active(void) __banked;
 /* Return 1 if the training page was drawn. */
 uint8_t st_practice_draw(void) __banked;
 /* 0 = inactive, 1 = input consumed/partial draw, 2 = full redraw. */
