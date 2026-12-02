@@ -32,8 +32,8 @@ export function damageFrames(clean){
  breach(medium,...a,2,2);breach(medium,...b,2,2);breach(medium,...c,2,1);
  // Two genuine breaches make even light damage obvious. The third
  // breach and the independent fire overlay distinguish heavy damage.
- // Preserve the reviewed heavy and critical frames byte-for-byte:
- // medium above still derives from the original two-gouge base.
+ // Derive heavy and critical from the original two-gouge base before
+ // repairing the exterior rim on the two lesser damage states.
  const reviewedLight=light.slice();
  breach(reviewedLight,...a,2,2);breach(reviewedLight,...b,2,2);
  // Keep actual holes in the critical frame and add a bounded amount
@@ -83,6 +83,15 @@ export function damageFrames(clean){
   const j=at(x,y);if(!critical[j])continue;
   if(inside(x,y-1)&&medium[at(x,y-1)]&&!critical[at(x,y-1)])critical[j]=3;
   else if(inside(x+1,y)&&medium[at(x+1,y)]&&!critical[at(x+1,y)])critical[j]=1;
+ }
+ // Preserve a complete one-pixel exterior rim, including diagonal
+ // edges of slender wings. Do this AFTER generating critical so its
+ // approved torn outline is unaffected. Restore only rim pixels; all
+ // fully internal breaches and their shading are left alone.
+ const rim=pts.filter(([x,y])=>[-1,0,1].some(dy=>[-1,0,1].some(dx=>!inside(x+dx,y+dy))));
+ for(const im of [reviewedLight,medium]){
+  for(const [x,y] of rim)im[at(x,y)]=clean[at(x,y)];
+  if(rim.some(([x,y])=>im[at(x,y)]!==clean[at(x,y)]))throw Error('Damage breaches exterior rim');
  }
  const frames=[clean,reviewedLight,medium,critical];
  const changed=frames.map(im=>pts.filter(([x,y])=>im[at(x,y)]!==clean[at(x,y)]).length);
