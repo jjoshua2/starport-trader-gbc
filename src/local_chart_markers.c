@@ -8,7 +8,6 @@
 #include <string.h>
 #include "local_chart_markers.h"
 #define TECH_TILE 240u
-#define CURSOR_TILE 255u
 /* Same four technology families as the full technology chart.
  * Low/high levels differ in brightness. Far worlds use a muted
  * family hue; their exact tech remains available in the full chart.
@@ -25,16 +24,25 @@ static const uint8_t tech_tiles[5u*16u]={
     0,0,0,0,0,0,0,8,0,28,0,8,0,0,0,0,
     0,0,0,0,8,0,28,0,62,0,28,0,8,0,0,0,
     0,0,0,0,0,8,0,28,0,62,0,28,0,8,0,0,
-    0,0,0,0,0,0,0,0,12,12,12,12,0,0,0,0,
+    /* Far: one pixel at the same (4,4) coordinate as every
+     * reachable cross and home diamond, not an offset 2x2 square. */
+    0,0,0,0,0,0,0,0,8,8,0,0,0,0,0,0,
 };
 static const palette_color_t cursor_ink[4]={
-    RGB(1,4,9),RGB(18,19,20),RGB(25,26,27),RGB(31,31,29)
+    RGB(1,4,9),RGB(1,4,9),RGB(25,26,27),RGB(31,31,29)
 };
 /* The coordinate pixel is sprite column/row 4. An 8x8 outline
  * necessarily extends -4/+3 around it; instead use columns/rows
  * 1..7 for a symmetric 7x7 reticle, exactly +/-3 on both axes.
  * The transparent center and gold quest's +/-4 tips remain visible. */
-static const uint8_t cursor_tile[16]={
+/* Two consecutive OBJ bank-1 tiles. A selected quest replaces the
+ * entire 7x7 gold square with white and masks the four interior gold
+ * diamond pixels with space ink (palette index 1). The four exterior
+ * gold tips and the technology-colored center stay untouched.
+ * Ordinary selection retains the original symmetric white corners.
+ * Both variants use the same single sprite and center. */
+static const uint8_t cursor_tiles[2u*16u]={
+    0,0,0x7f,0x7f,0x63,0x41,0x41,0x41,0x41,0x41,0x41,0x41,0x63,0x41,0x7f,0x7f,
     0,0,0x63,0x63,0x41,0x41,0,0,0,0,0,0,0x41,0x41,0x63,0x63
 };
 /* Four unused local BG palettes: blank/background cells using palette
@@ -62,11 +70,11 @@ void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n)
     VBK_REG=VBK_TILES;
     set_sprite_data(TECH_TILE,5u,tech_tiles);
     VBK_REG=VBK_ATTRIBUTES;
-    set_sprite_data(CURSOR_TILE,1u,cursor_tile);
+    set_sprite_data(ST_LOCAL_QUEST_CURSOR_TILE,2u,cursor_tiles);
     VBK_REG=VBK_TILES;
     set_sprite_palette(0u,4u,tech_ink[0]);
     set_sprite_palette(7u,1u,cursor_ink);
-    set_sprite_tile(ST_LOCAL_CURSOR,CURSOR_TILE);
+    set_sprite_tile(ST_LOCAL_CURSOR,ST_LOCAL_CURSOR_TILE);
     set_sprite_prop(ST_LOCAL_CURSOR,S_BANK|7u);
     /* Home first, then all reachable stops, then distant worlds.
      * Reserve OAM slot zero and one slot on every scanline for the

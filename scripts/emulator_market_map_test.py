@@ -732,6 +732,12 @@ def check_local_chart(build_rom,planner,directory):
                 tech,_=metadata[name]
                 expected_rgb=tuple(v*8 for v in hues[tech//2][tech%2 if reachable or name==home else 2])
                 assert image.getpixel((x+8,y+16))==expected_rgb,(name,tech,expected_rgb,image.getpixel((x+8,y+16)))
+                if not reachable and name!=home:
+                    # No asymmetric bottom/right pixels in the far dot.
+                    # No two generated world coordinates are adjacent.
+                    actual={(dx,dy) for dx in (-1,0,1) for dy in (-1,0,1)
+                            if image.getpixel((x+8+dx,y+16+dy))==expected_rgb}
+                    assert actual=={(0,0)},(name,actual)
             # Every reachable world within the safe chart is admitted
             # for these fixtures, independent of the current selection.
             assert all(any(name==n for n,_ in expected) for name,(x,y,near) in points.items()
@@ -743,24 +749,37 @@ def check_local_chart(build_rom,planner,directory):
                 tech,gov=metadata[selected]
                 assert local_rows()[16]==f"T{tech} {gov}",local_rows()
                 if 4<=x<140 and 4<=y<100:
-                    assert bytes(p.memory[0xfe00:0xfe04])==bytes([y+28,x+12,255,15])
-                    # Native screen pixels must be centered on the
-                    # actual planet, not the half-pixel center of the
-                    # hardware 8x8 tile. Check every lit corner and
-                    # transparent pixel in the surrounding 9x9 region.
-                    expected_white={(sx*3,sy*3) for sx in (-1,1) for sy in (-1,1)}
-                    expected_white|={(sx*2,sy*3) for sx in (-1,1) for sy in (-1,1)}
-                    expected_white|={(sx*3,sy*2) for sx in (-1,1) for sy in (-1,1)}
+                    quest=local_rows()[15].startswith("*")
+                    assert bytes(p.memory[0xfe00:0xfe04])==bytes([y+28,x+12,254 if quest else 255,15])
+                    # The selected quest is intentionally white-dominant:
+                    # symmetric full perimeter, four gold tips and a
+                    # transparent technology-colored center. Ordinary
+                    # destinations retain just the white corners.
+                    if quest:
+                        expected_white={(dx,dy) for dx in range(-3,4) for dy in range(-3,4)
+                                        if abs(dx)==3 or abs(dy)==3}
+                    else:
+                        expected_white={(sx*3,sy*3) for sx in (-1,1) for sy in (-1,1)}
+                        expected_white|={(sx*2,sy*3) for sx in (-1,1) for sy in (-1,1)}
+                        expected_white|={(sx*3,sy*2) for sx in (-1,1) for sy in (-1,1)}
                     actual_white={(dx,dy) for dy in range(-4,5) for dx in range(-4,5)
                                   if image.getpixel((x+8+dx,y+16+dy))==(248,248,232)}
                     assert actual_white==expected_white,(selected,actual_white,expected_white)
+                    if quest:
+                        for dx,dy in ((-2,-2),(-2,2),(2,-2),(2,2)):
+                            assert image.getpixel((x+8+dx,y+16+dy))==(8,32,72),(selected,dx,dy)
+                        for dx,dy in ((-4,0),(4,0),(0,-4),(0,4)):
+                            assert image.getpixel((x+8+dx,y+16+dy))==(248,208,72),(selected,dx,dy)
                 else:assert p.memory[0xfe00]==0
-            assert bytes(p.memory[1,0x8ff0:0x9000])==bytes([0,0,99,99,65,65]+[0]*6+[65,65,99,99])
+            assert bytes(p.memory[1,0x8fe0:0x9000])==bytes([
+                0,0,127,127,99,65,65,65,65,65,65,65,99,65,127,127,
+                0,0,99,99,65,65,0,0,0,0,0,0,65,65,99,99])
+            assert bytes(p.memory[0,0x8f40:0x8f50])==bytes([0]*8+[8,8]+[0]*6)
             return expected
         verify_markers()
         x,y,_=points["Japori"]
         gold=(248,208,72)
-        assert img.getpixel((x+8-3,y+16-3))==gold
+        assert img.getpixel((x+8-4,y+16))==gold
         # Inspect the actual background bits as the cursor may cover a
         # corner. BG pattern address follows LCDC's signed/unsigned mode.
         def pixel_index(x,y):
@@ -920,7 +939,8 @@ def check_local_chart(build_rom,planner,directory):
         verify_tech_key(True)
         p.screen.image.save("build/smoke/navigator-local-clear.png")
         # A reachable quest is simultaneously gold and selected white.
-        # The background star is not replaced by the cursor sprite.
+        # The background star remains intact; a white-dominant overlay
+        # covers its square and four inner gold pixels without a redraw.
         for _ in range(3):
             press(p,"right")
             selected=local_rows()[15].split()[0].lstrip("*")
@@ -931,8 +951,8 @@ def check_local_chart(build_rom,planner,directory):
         assert reachable
         verify_markers()
         image=p.screen.image.convert("RGB")
-        for dx,dy in ((-3,-3),(3,-3),(-3,3),(3,3)):
-            assert image.getpixel((8+x+dx,16+y+dy))==(248,248,232),"White reticle corner missing"
+        for dx,dy in ((-3,-3),(3,-3),(-3,3),(3,3),(0,-3),(0,3),(-3,0),(3,0)):
+            assert image.getpixel((8+x+dx,16+y+dy))==(248,248,232),"White quest frame missing"
         for dx,dy in ((-4,0),(4,0),(0,-4),(0,4)):
             assert image.getpixel((8+x+dx,16+y+dy))==(248,208,72),"Gold star tip hidden"
         assert pixel_index(x+3,y+3)==3
