@@ -134,12 +134,12 @@ static uint8_t label_priority(const Point *p){
     return p->kind&POINT_TRACKED?0u:p->kind&POINT_HOME?1u:
         p->kind&POINT_QUEST?2u:(p->kind&3u)==2u?3u:4u;
 }
-static uint8_t place_label(const Point *points,uint8_t n,const Point *arrow,uint8_t arrows,
-    Label *labels,uint8_t count,const Point *p){
-    uint8_t width,k,side;
+static uint8_t place_label_side(const Point *points,uint8_t n,const Point *arrow,uint8_t arrows,
+    Label *labels,uint8_t count,const Point *p,uint8_t k){
+    uint8_t width,side;
     int16_t x,y;
     width=label_widths[p->world];
-    for(k=0u;k<4u;k++){
+    {
         side=k<2u?(uint8_t)(k^(p->x<CX)):k;
         if(side==0u){x=(int16_t)p->x+7;y=(int16_t)p->y-3;}
         else if(side==1u){x=(int16_t)p->x-width-6;y=(int16_t)p->y-3;}
@@ -154,6 +154,12 @@ static uint8_t place_label(const Point *points,uint8_t n,const Point *arrow,uint
     }
     return 0u;
 }
+static uint8_t place_label(const Point *points,uint8_t n,const Point *arrow,uint8_t arrows,
+    Label *labels,uint8_t count,const Point *p){
+    uint8_t k;
+    for(k=0u;k<4u;k++)if(place_label_side(points,n,arrow,arrows,labels,count,p,k))return 1u;
+    return 0u;
+}
 uint8_t st_local_raster_labels(const Point *points,uint8_t n,const Point *arrow,uint8_t arrows,Label *labels) ST_GAME_BANKED {
     uint8_t pass,i,count=0u;
     for(pass=0u;pass<4u;pass++)for(i=0u;i<n && count<LABEL_MAX;i++)
@@ -162,21 +168,20 @@ uint8_t st_local_raster_labels(const Point *points,uint8_t n,const Point *arrow,
     return count;
 }
 #ifdef ST_LOCAL_PRECACHE_PREVIEW
-/* At most one placement attempt per idle step, in exactly the original
- * (priority, world order). Cursor and accepted prefix are private scratch. */
+/* At most one side test and twelve priority checks per idle step,
+ * preserving original order and accepted prefix across calls. */
 uint8_t st_local_raster_label_next(const Point *points,uint8_t n,const Point *arrow,uint8_t arrows,
-    Label *labels,uint8_t *count,uint8_t *pass,uint8_t *index) ST_GAME_BANKED {
-    while(*pass<4u && *count<LABEL_MAX){
-        while(*index<n){
-            const Point *p=&points[(*index)++];
-            if(label_priority(p)==*pass){
-                *count+=place_label(points,n,arrow,arrows,labels,*count,p);
-                return 0u;
-            }
-        }
-        *index=0u;++*pass;
+    Label *labels,uint8_t *count,uint8_t *pass,uint8_t *index,uint8_t *side) ST_GAME_BANKED {
+    uint8_t budget=12u;
+    while(*pass<4u && *count<LABEL_MAX && budget--){
+        if(*index==n){*index=0u;*side=0u;++*pass;continue;}
+        if(label_priority(&points[*index])!=*pass){++*index;continue;}
+        if(place_label_side(points,n,arrow,arrows,labels,*count,&points[*index],*side)){
+            ++*count;++*index;*side=0u;
+        }else if(++*side==4u){++*index;*side=0u;}
+        return 0u;
     }
-    return 1u;
+    return *pass==4u || *count==LABEL_MAX;
 }
 #endif
 /* Every catalog name is now one packed one-bit mask, including
@@ -260,13 +265,11 @@ void st_local_raster_ring(uint8_t *ring,uint8_t radius) ST_GAME_BANKED {
         ring[dy]=rx;
     }
 }
-void st_local_raster_strip(Strip *strip,uint8_t row,uint8_t radius,const uint8_t *ring,
-    const Point *points,uint8_t n,const Point *arrow,uint8_t arrows,const Label *labels,uint8_t label_count) ST_GAME_BANKED {
+/* Keep a single set of pixel operations for both paths. The idle
+ * worker can apply the layers in bounded batches without publishing
+ * a partially rendered strip. */
+static void strip_base(Strip *strip,uint8_t row,uint8_t radius,const uint8_t *ring){
     uint8_t i,y,dy;
-#ifndef ST_LOCAL_CHART_REFERENCE
-    const uint8_t top=(uint8_t)(row<<3u),end=(uint8_t)(top+8u);
-    const Point *p;
-#endif
         memset(strip,0,sizeof(*strip));
         if(!row || row==ROWS-1u)for(i=0u;i<COLS;i++){
             strip->pixels[((uint16_t)i<<4u)+(row?14u:0u)]=255u;
@@ -279,17 +282,32 @@ void st_local_raster_strip(Strip *strip,uint8_t row,uint8_t radius,const uint8_t
                 plot(strip,row,CX+ring[dy],y,1u);
             }
         }
+}
+static void strip_arrows(Strip *strip,uint8_t row,const Point *arrow,uint8_t arrows){
+    uint8_t i;
+#ifndef ST_LOCAL_CHART_REFERENCE
+    const uint8_t top=(uint8_t)(row<<3u),end=(uint8_t)(top+8u);
+    const Point *p;
+#endif
 #ifdef ST_LOCAL_CHART_REFERENCE
         for(i=0u;i<arrows;i++)plot(strip,row,arrow[i].x,arrow[i].y,3u);
+#else
+        for(i=0u,p=arrow;i<arrows;i++,++p)
+            if(p->y>=top && p->y<end)plot(strip,row,p->x,p->y,3u);
+#endif
+}
+static void strip_points(Strip *strip,uint8_t row,const Point *points,uint8_t n){
+    uint8_t i;
+#ifndef ST_LOCAL_CHART_REFERENCE
+    const uint8_t top=(uint8_t)(row<<3u),end=(uint8_t)(top+8u);
+    const Point *p;
+#endif
+#ifdef ST_LOCAL_CHART_REFERENCE
         for(i=0u;i<n;i++){
             const Point *p=&points[i];
             uint8_t kind=p->kind&3u;
             if((int16_t)p->y<(int16_t)row*8-5 || p->y>=row*8u+13u)continue;
 #else
-        /* Skip primitives whose vertical extent cannot touch this strip.
-         * Preserve planet ordering, exact pixels and draw priority. */
-        for(i=0u,p=arrow;i<arrows;i++,++p)
-            if(p->y>=top && p->y<end)plot(strip,row,p->x,p->y,3u);
         for(i=0u,p=points;i<n;i++,++p){
             uint8_t kind=p->kind&3u;
             uint8_t reach=(p->kind&POINT_QUEST)?((p->kind&POINT_TRACKED)?5u:4u):kind>1u?1u:0u;
@@ -332,5 +350,29 @@ void st_local_raster_strip(Strip *strip,uint8_t row,uint8_t radius,const uint8_t
             if(p->kind&POINT_QUEST)stamp_quest(strip,row,p);
 #endif
         }
-        for(i=0u;i<label_count;i++)draw_label(strip,row,&labels[i]);
 }
+static void strip_labels(Strip *strip,uint8_t row,const Label *labels,uint8_t label_count){
+    uint8_t i;
+    for(i=0u;i<label_count;i++)draw_label(strip,row,&labels[i]);
+}
+void st_local_raster_strip(Strip *strip,uint8_t row,uint8_t radius,const uint8_t *ring,
+    const Point *points,uint8_t n,const Point *arrow,uint8_t arrows,const Label *labels,uint8_t label_count) ST_GAME_BANKED {
+    strip_base(strip,row,radius,ring);
+    strip_arrows(strip,row,arrow,arrows);
+    strip_points(strip,row,points,n);
+    strip_labels(strip,row,labels,label_count);
+}
+#ifdef ST_LOCAL_PRECACHE_PREVIEW
+void st_local_raster_base(Strip *strip,uint8_t row,uint8_t radius,const uint8_t *ring) ST_GAME_BANKED {
+    strip_base(strip,row,radius,ring);
+}
+void st_local_raster_arrows(Strip *strip,uint8_t row,const Point *arrow,uint8_t n) ST_GAME_BANKED {
+    strip_arrows(strip,row,arrow,n);
+}
+void st_local_raster_points(Strip *strip,uint8_t row,const Point *points,uint8_t n) ST_GAME_BANKED {
+    strip_points(strip,row,points,n);
+}
+void st_local_raster_label_batch(Strip *strip,uint8_t row,const Label *labels,uint8_t n) ST_GAME_BANKED {
+    strip_labels(strip,row,labels,n);
+}
+#endif

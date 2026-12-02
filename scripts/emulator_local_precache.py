@@ -24,19 +24,27 @@ def run(rom,initial,target,expected=None,preview=False):
         shutil.copyfile(rom,local)
         local.with_suffix(".gbc.ram").write_bytes(initial)
         p=boot(local)
-        starts=[];slices=[];hits=[];seals=[]
+        starts=[];slices=[];hits=[];seals=[];by_phase={}
         try:
             if preview:
                 names=symbols(rom.with_suffix(".noi"))
                 def hook(name,callback):
                     bank,addr=names[name];p.hook_register(bank,addr,callback,None)
+                _,phase_addr=names["st_local_precache_phase"]
                 def begin(_):
                     assert not starts
                     assert not p.memory[0xff4d]&0x80
-                    starts.append(p._cycles())
+                    starts.append((p._cycles(),p.memory[phase_addr]))
                 def end(_):
                     assert len(starts)==1
-                    slices.append(p._cycles()-starts.pop())
+                    cycle,phase=starts.pop()
+                    elapsed=p._cycles()-cycle
+                    slices.append(elapsed)
+                    by_phase.setdefault(phase,[]).append(elapsed)
+                def report_phases():
+                    names_by_phase=("init","range","arrow","ring","project","label","base","arrows","points","text","publish")
+                    for phase,cycles in sorted(by_phase.items()):
+                        print(f"PRECACHE_PHASE {names_by_phase[phase]}: {len(cycles)} slices max {max(cycles)} cycles",flush=True)
                 hook("st_local_precache_work",begin)
                 hook("st_local_precache_slice_end",end)
                 hook("st_local_cache_try_dma",lambda _:hits.append(p._cycles()))
@@ -55,6 +63,7 @@ def run(rom,initial,target,expected=None,preview=False):
             # Give the idle worker time, never open the map to prime it.
             p.tick(180)
             if preview:
+                report_phases()
                 assert slices and seals and not starts,(len(slices),len(seals),starts)
                 prior=len(hits)
             out=[]
@@ -90,7 +99,7 @@ def run(rom,initial,target,expected=None,preview=False):
                 else:raise AssertionError(("no released-key idle slice after report",
                                            len(slices)-before_slices,starts))
                 assert len(seals)==before_seals,"interruption must precede cache seal"
-                assert max(slices)<70224,("idle slice exceeds one frame",max(slices))
+                assert max(slices)<70224,("idle slice exceeds one frame",max(slices),{k:max(v) for k,v in by_phase.items()})
                 prior_hits=len(hits)
             else:
                 # One complete no-key iteration in the synchronous

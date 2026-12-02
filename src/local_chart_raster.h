@@ -19,6 +19,10 @@ void st_local_raster_strip(STLocalStrip *strip,uint8_t row,uint8_t radius,const 
     const STLocalLabel *labels,uint8_t label_count) ST_GAME_BANKED;
 #ifdef ST_LOCAL_PRECACHE_PREVIEW
 uint8_t st_local_raster_label_next(const STLocalPoint *points,uint8_t n,const STLocalPoint *arrow,
-    uint8_t arrows,STLocalLabel *labels,uint8_t *count,uint8_t *pass,uint8_t *index) ST_GAME_BANKED;
+    uint8_t arrows,STLocalLabel *labels,uint8_t *count,uint8_t *pass,uint8_t *index,uint8_t *side) ST_GAME_BANKED;
+void st_local_raster_base(STLocalStrip *strip,uint8_t row,uint8_t radius,const uint8_t *ring) ST_GAME_BANKED;
+void st_local_raster_arrows(STLocalStrip *strip,uint8_t row,const STLocalPoint *arrow,uint8_t n) ST_GAME_BANKED;
+void st_local_raster_points(STLocalStrip *strip,uint8_t row,const STLocalPoint *points,uint8_t n) ST_GAME_BANKED;
+void st_local_raster_label_batch(STLocalStrip *strip,uint8_t row,const STLocalLabel *labels,uint8_t n) ST_GAME_BANKED;
 #endif
 #endif

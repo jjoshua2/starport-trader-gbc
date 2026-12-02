@@ -12,16 +12,20 @@
 #define ST_WRAM_COPY_CHUNK prep_chunk
 #include "wram_copy.h"
 typedef struct {
-    uint8_t key[ST_LOCAL_CACHE_KEY_BYTES],radius,n,arrows,count,world,pass,index,row;
+    uint8_t key[ST_LOCAL_CACHE_KEY_BYTES],radius,n,arrows,count,world,pass,index,side,row;
 } Meta;
 typedef struct {
     Meta meta;
     STLocalPoint points[ST_SYSTEMS],arrow[ST_RASTER_ARROW_MAX];
     STLocalLabel labels[ST_RASTER_LABEL_MAX];
     uint8_t ring[ST_RASTER_RING_MAX];
+    STLocalStrip strip;
 } Plan;
 typedef char plan_fits[(sizeof(Plan)<=4096u)?1:-1];
-static uint8_t phase;
+enum {PREP_INIT,PREP_RANGE,PREP_ARROW,PREP_RING,PREP_PROJECT,PREP_LABEL,
+      PREP_BASE,PREP_ARROWS,PREP_POINTS,PREP_TEXT,PREP_PUBLISH};
+uint8_t st_local_precache_phase;
+#define phase st_local_precache_phase
 static void prep_copy(uint8_t *live,uint16_t offset,uint16_t size,uint8_t restore){
     while(size){
         uint16_t n=size>128u?128u:size,addr=(uint16_t)live;
@@ -32,17 +36,22 @@ static void prep_copy(uint8_t *live,uint16_t offset,uint16_t size,uint8_t restor
 }
 #define LOAD(field,buf,size) prep_copy((uint8_t *)(buf),offsetof(Plan,field),(size),1u)
 #define STORE(field,buf,size) prep_copy((uint8_t *)(buf),offsetof(Plan,field),(size),0u)
-void st_local_precache_reset(void) ST_GAME_BANKED {phase=0u;}
+#define LOAD_RANGE(field,buf,start,n) prep_copy((uint8_t *)(buf),offsetof(Plan,field)+(uint16_t)(start)*sizeof(*(buf)),(uint16_t)(n)*sizeof(*(buf)),1u)
+void st_local_precache_reset(void) ST_GAME_BANKED {phase=PREP_INIT;}
 /* Separate entry and end symbols for emulator-only cycle measurements. */
 void st_local_precache_slice_end(void){__asm nop __endasm;}
+static uint8_t batch(uint8_t index,uint8_t count,uint8_t limit){
+    uint8_t left=count-index;
+    return left<limit?left:limit;
+}
 void st_local_precache_work(const STGame *g,uint8_t tracked){
     Meta m;
     STLocalPoint points[ST_SYSTEMS],arrow[ST_RASTER_ARROW_MAX];
     STLocalLabel labels[ST_RASTER_LABEL_MAX];
-    uint8_t ring[ST_RASTER_RING_MAX],i,old_count,stop,added;
+    uint8_t ring[ST_RASTER_RING_MAX],i,old_count,stop,added,n,draw;
     STLocalStrip strip;
     const STSystem *home=&g->galaxy.systems[g->current];
-    if(!phase){
+    if(phase==PREP_INIT){
         memset(&m,0,sizeof(m));
         m.key[0]=g->current;m.key[1]=g->fuel;
         m.key[2]=st_game_fuel_tanks(g)<=14u?3u:2u;
@@ -50,53 +59,126 @@ void st_local_precache_work(const STGame *g,uint8_t tracked){
         m.key[4]=st_map_quest_targets(g,m.key+5u+ST_MAP_REACHABLE_BYTES);
         for(i=0u;i<m.key[4];i++)
             if(m.key[5u+ST_MAP_REACHABLE_BYTES+i]==tracked)m.key[3]=tracked;
-        st_map_reachable_set(g,m.key+5u);
         m.radius=g->fuel>20u?40u:(uint8_t)(m.key[2]*g->fuel);
         if(m.radius>42u)m.radius=42u;
-        memset(arrow,0,sizeof(arrow));
-        if(m.key[3]!=ST_SYSTEMS)
-            m.arrows=st_local_raster_arrow(home,&g->galaxy.systems[tracked],arrow,m.key[2],m.radius);
-        STORE(arrow,arrow,(uint16_t)m.arrows*sizeof(STLocalPoint));
-        st_local_raster_ring(ring,m.radius);
-        STORE(ring,ring,m.radius+1u);
-        phase=1u;
+        phase=PREP_RANGE;
     }else{
         LOAD(meta,&m,sizeof(m));
-        if(phase==1u){
-            stop=m.world+12u;
-            if(stop>ST_SYSTEMS)stop=ST_SYSTEMS;
+        switch(phase){
+        case PREP_RANGE:
+            /* Same reachability rules as the synchronous bitset,
+             * including directed wormholes; at most 12 worlds per tick. */
+            stop=m.world+batch(m.world,ST_SYSTEMS,12u);
+            for(i=m.world;i<stop;i++)
+                if(st_map_is_reachable(g,i))m.key[5u+(i>>3u)]|=1u<<(i&7u);
+            m.world=stop;
+            if(stop==ST_SYSTEMS){m.world=0u;phase=PREP_ARROW;}
+            break;
+        case PREP_ARROW:
+            if(m.key[3]!=ST_SYSTEMS){
+                memset(arrow,0,sizeof(arrow));
+                m.arrows=st_local_raster_arrow(home,&g->galaxy.systems[m.key[3]],arrow,m.key[2],m.radius);
+                STORE(arrow,arrow,(uint16_t)m.arrows*sizeof(STLocalPoint));
+            }
+            phase=PREP_RING;
+            break;
+        case PREP_RING:
+            st_local_raster_ring(ring,m.radius);
+            STORE(ring,ring,m.radius+1u);
+            phase=PREP_PROJECT;
+            break;
+        case PREP_PROJECT:
+            stop=m.world+batch(m.world,ST_SYSTEMS,12u);
             added=st_local_raster_project(g,points,m.world,stop,m.key+5u,
                 m.key+5u+ST_MAP_REACHABLE_BYTES,m.key[4],m.key[2],m.key[3]);
             prep_copy((uint8_t *)points,offsetof(Plan,points)+(uint16_t)m.n*sizeof(STLocalPoint),
                 (uint16_t)added*sizeof(STLocalPoint),0u);
             m.n+=added;m.world=stop;
-            if(stop==ST_SYSTEMS)phase=2u;
-        }else{
+            if(stop==ST_SYSTEMS)phase=PREP_LABEL;
+            break;
+        case PREP_LABEL:
             LOAD(points,points,(uint16_t)m.n*sizeof(STLocalPoint));
             LOAD(arrow,arrow,(uint16_t)m.arrows*sizeof(STLocalPoint));
             LOAD(labels,labels,(uint16_t)m.count*sizeof(STLocalLabel));
-            if(phase==2u){
-                old_count=m.count;
-                if(st_local_raster_label_next(points,m.n,arrow,m.arrows,labels,&m.count,&m.pass,&m.index))
-                    phase=3u;
-                if(m.count!=old_count)
-                    prep_copy((uint8_t *)&labels[old_count],offsetof(Plan,labels)+(uint16_t)old_count*sizeof(STLocalLabel),
-                        sizeof(STLocalLabel),0u);
-            }else{
-                uint8_t base=(uint8_t)(m.row*ST_RASTER_COLS);
-                LOAD(ring,ring,m.radius+1u);
-                st_local_raster_strip(&strip,m.row,m.radius,ring,points,m.n,arrow,m.arrows,labels,m.count);
-                for(i=0u;i<ST_RASTER_COLS;i++)strip.used[i]=strip.used[i]?(uint8_t)(base+i):
-                    ST_RASTER_COLS*ST_RASTER_ROWS;
-                st_local_cache_copy(strip.pixels,(uint16_t)base<<4u,sizeof(strip.pixels),0u);
-                st_local_cache_copy(strip.used,ST_LOCAL_CACHE_TILE_BYTES+base,ST_RASTER_COLS,0u);
-                ++m.row;
+            old_count=m.count;
+            if(st_local_raster_label_next(points,m.n,arrow,m.arrows,labels,&m.count,&m.pass,&m.index,&m.side)){
+                m.index=0u;phase=PREP_BASE;
+            }
+            if(m.count!=old_count)
+                prep_copy((uint8_t *)&labels[old_count],offsetof(Plan,labels)+(uint16_t)old_count*sizeof(STLocalLabel),
+                    sizeof(STLocalLabel),0u);
+            break;
+        case PREP_BASE:
+            LOAD(ring,ring,m.radius+1u);
+            st_local_raster_base(&strip,m.row,m.radius,ring);
+            STORE(strip,&strip,sizeof(strip));
+            m.index=0u;phase=m.arrows?PREP_ARROWS:PREP_POINTS;
+            break;
+        case PREP_ARROWS:
+            n=batch(m.index,m.arrows,8u);
+            LOAD_RANGE(arrow,arrow,m.index,n);
+            draw=0u;
+            for(i=0u;i<n;i++)if((uint8_t)(arrow[i].y-(m.row<<3u))<8u)draw=1u;
+            if(draw){
+                LOAD(strip,&strip,sizeof(strip));
+                st_local_raster_arrows(&strip,m.row,arrow,n);
+                STORE(strip,&strip,sizeof(strip));
+            }
+            m.index+=n;
+            if(m.index==m.arrows){m.index=0u;phase=PREP_POINTS;}
+            break;
+        case PREP_POINTS:
+            n=batch(m.index,m.n,12u);
+            LOAD_RANGE(points,points,m.index,n);
+            draw=0u;
+            /* Conservative maximum extent; the shared renderer still
+             * performs the exact per-point clip and original order. */
+            for(i=0u;i<n;i++)
+                if((uint8_t)(points[i].y+5u)>=(m.row<<3u) && points[i].y<(m.row<<3u)+13u)draw=1u;
+            if(draw){
+                LOAD(strip,&strip,sizeof(strip));
+                st_local_raster_points(&strip,m.row,points,n);
+                STORE(strip,&strip,sizeof(strip));
+            }
+            m.index+=n;
+            if(m.index==m.n){m.index=0u;phase=m.count?PREP_TEXT:PREP_PUBLISH;}
+            break;
+        case PREP_TEXT:
+            n=batch(m.index,m.count,2u);
+            LOAD_RANGE(labels,labels,m.index,n);
+            draw=0u;
+            for(i=0u;i<n;i++)
+                if(labels[i].y+7u>(m.row<<3u) && labels[i].y<(m.row<<3u)+8u)draw=1u;
+            if(draw){
+                LOAD(strip,&strip,sizeof(strip));
+                st_local_raster_label_batch(&strip,m.row,labels,n);
+                STORE(strip,&strip,sizeof(strip));
+            }
+            m.index+=n;
+            if(m.index==m.count){m.index=0u;phase=PREP_PUBLISH;}
+            break;
+        case PREP_PUBLISH:
+            /* Publish at most six tiles of the completed CPU strip to
+             * cache RAM, not VRAM. No partial cache is ever valid. */
+            n=batch(m.index,ST_RASTER_COLS,6u);
+            prep_copy(strip.pixels,offsetof(Plan,strip)+(uint16_t)m.index*16u,(uint16_t)n*16u,1u);
+            prep_copy(strip.used,offsetof(Plan,strip)+offsetof(STLocalStrip,used)+m.index,n,1u);
+            stop=(uint8_t)(m.row*ST_RASTER_COLS+m.index);
+            for(i=0u;i<n;i++)strip.used[i]=strip.used[i]?(uint8_t)(stop+i):ST_RASTER_COLS*ST_RASTER_ROWS;
+            st_local_cache_copy(strip.pixels,(uint16_t)stop<<4u,(uint16_t)n*16u,0u);
+            st_local_cache_copy(strip.used,ST_LOCAL_CACHE_TILE_BYTES+stop,n,0u);
+            m.index+=n;
+            if(m.index==ST_RASTER_COLS){
+                m.index=0u;++m.row;
                 if(m.row==ST_RASTER_ROWS){
                     st_local_cache_seal(m.key);
-                    phase=0u;
+                    phase=PREP_INIT;
                     return;
                 }
+                phase=PREP_BASE;
             }
+            break;
+        default:phase=PREP_INIT;return;
         }
     }
     STORE(meta,&m,sizeof(m));
