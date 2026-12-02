@@ -22,6 +22,11 @@ ifeq (,$(findstring -DST_LEGACY_PORTS,$(GBC_CPPFLAGS))$(findstring -DST_FRONTIER
 override GBC_CPPFLAGS += -DST_ALL_PORTS_PREVIEW
 endif
 endif
+# The quantity renderer is independently banked. Move it out of the
+# crowded gameplay bank in extended builds, keeping the compact build.
+ifneq ($(ROM_BANKS),32)
+override GBC_CPPFLAGS += -DST_TRADE_DIALOG_BANK63
+endif
 # Full-size production cartridges use the integrated planetary scenes and
 # their shared thin/medium story font. Preserve small-ROM and explicitly
 # selected legacy builds. Historical single-feature A/B review targets

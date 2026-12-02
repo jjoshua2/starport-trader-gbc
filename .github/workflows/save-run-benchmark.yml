@@ -35,6 +35,11 @@ jobs:
       - name: Compare real frame commits on ordinary and overflow stocks
         run: python scripts/emulator_save_run_latency.py build/save-fast.gbc build/save-reference.gbc build/career-replay-planner
       - name: Verify interrupted publication and high stock roundtrip
+        # These are full-size production-profile ROMs. Decode the actual
+        # illustrated moon claim instead of the legacy special-event page.
+        env:
+          STORY_QUEST_BATCH10_REVIEW: '1'
+          STORY_FONT_REVIEW: '1'
         run: |
           python scripts/emulator_interrupted_save.py build/save-fast.gbc build/career-replay-planner
           python scripts/emulator_compact_save_test.py build/save-fast.gbc build/career-replay-planner

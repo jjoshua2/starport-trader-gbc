@@ -1,6 +1,10 @@
 /* Banked shared market/orbit quantity dialog. GPL-2.0-or-later. */
 #ifdef __SDCC
+#ifdef ST_TRADE_DIALOG_BANK63
+#pragma bank 63 /* 64+ bank builds: keep room for gameplay A/B references. */
+#else
 #pragma bank 14
+#endif
 #endif
 #include <gb/gb.h>
 #include <gbdk/console.h>
