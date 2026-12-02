@@ -191,12 +191,37 @@ static void apply_palette(void) {
     else set_bkg_palette(0,1,palette_classic);
 }
 
+#if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
+/* Port commerce is not a new galaxy. Keep both partial work and the
+ * complete chart across ordinary menus. Travel, encounters, quests,
+ * career identity and explicit fuel/ship changes are reset boundaries.
+ * Never speculate while an encounter/arrival settlement is outstanding
+ * (automatic arrival maintenance can change fuel). */
+static uint8_t chart_port_idle(void){
+    if(saved_game_status!=ST_SAVE_ACTIVE || game.game_over ||
+       game.encounter.active || game.encounter.arrival_pending)return 0u;
+    switch(page){
+    case PAGE_HUB:case PAGE_MARKET:case PAGE_TRADE:
+    case PAGE_BANK:case PAGE_BANK_AMOUNT:case PAGE_COVERAGE:
+    case PAGE_SHIP:case PAGE_SHIP_LIST:case PAGE_SHIP_CONFIRM:
+    case PAGE_GEAR_LIST:case PAGE_GEAR_CONFIRM:case PAGE_GEAR_SELL:case PAGE_GEAR_SELL_CONFIRM:
+    case PAGE_SERVICE:case PAGE_EQUIPMENT_OVERVIEW:
+        return 1u;
+    default:return 0u;
+    }
+}
+#endif
 static void draw(void){
 #ifdef ST_LOCAL_CACHE_ENABLED
-    /* Cache only uninterrupted landed map/hub/confirmation navigation.
-     * Other pages may mutate equipment, fuel, quests or career identity. */
+#ifdef ST_LOCAL_PRECACHE_PREVIEW
+    /* Keep the old report/quest/career boundary conservative; the
+     * usual market/bank/ship/service loop retains the same work. */
+    if(!chart_port_idle() && (page!=PAGE_MAP && page!=PAGE_WARP &&
+       page!=PAGE_AVERAGE))st_local_cache_reset();
+#else
     if(arrival_frames || (page!=PAGE_MAP && page!=PAGE_HUB &&
        page!=PAGE_WARP && page!=PAGE_AVERAGE))st_local_cache_reset();
+#endif
 #endif
     if(arrival_frames || page==PAGE_TITLE || page==PAGE_SETUP || page==PAGE_ENDING ||
        page==PAGE_FLIGHT_HELP || page==PAGE_RANKINGS || page==PAGE_RESTART || page==PAGE_SLOT_SELECT)
@@ -1008,6 +1033,9 @@ static void press(uint8_t key){
                 if(crew_role<ST_CREW_ROLES)page=PAGE_CREW;
             }
             if(ship_feedback==ST_TRADE_OK){
+#if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
+                if(!ship_menu)st_local_cache_reset();
+#endif
                 mark_dirty();
                 if(ship_menu<2u){st_service_tip_note_manual(&game,ship_menu+1u);maybe_service_tip();}
             }
@@ -1017,7 +1045,15 @@ static void press(uint8_t key){
         else if(key & J_UP){service_choice=service_choice?service_choice-1u:2u;service_done=0u;}
         else if(key & J_DOWN){service_choice=(uint8_t)((service_choice+1u)%3u);service_done=0u;}
         else if(key & J_A){
-            if(st_game_service_apply(&game,service_choice+1u)){mark_dirty();service_done=1u;maybe_service_tip();}
+#if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
+            uint8_t old_fuel=game.fuel;
+#endif
+            if(st_game_service_apply(&game,service_choice+1u)){
+#if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
+                if(game.fuel!=old_fuel)st_local_cache_reset();
+#endif
+                mark_dirty();service_done=1u;maybe_service_tip();
+            }
         }
     }else if(page==PAGE_EQUIPMENT_OVERVIEW){
         if(key & J_B)page=gear_return;
@@ -1049,6 +1085,9 @@ static void press(uint8_t key){
         }else if(key & J_A){
             ship_feedback=st_game_purchase_ship_selected(&game,chosen_ship,ship_keep);
             if(ship_feedback==ST_TRADE_OK){
+#if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
+                st_local_cache_reset();
+#endif
                 save_active();
                 /* Map entry revalidates the remembered destination. */
                 page=PAGE_SHIP;
@@ -1071,7 +1110,12 @@ static void press(uint8_t key){
         if(key & J_B)page=PAGE_GEAR_LIST;
         else if(key & J_A){
             ship_feedback=st_game_buy_equipment(&game,gear_category,gear_item);
-            if(ship_feedback==ST_TRADE_OK){save_active();}
+            if(ship_feedback==ST_TRADE_OK){
+#if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
+                st_local_cache_reset();
+#endif
+                save_active();
+            }
             page=PAGE_GEAR_LIST;
         }
     }else if(page==PAGE_GEAR_SELL){
@@ -1093,7 +1137,12 @@ static void press(uint8_t key){
         if(key & J_B)page=PAGE_GEAR_SELL;
         else if(key & J_A){
             ship_feedback=st_game_sell_equipment(&game,sell_category,gear_slot);
-            if(ship_feedback==ST_TRADE_OK){save_active();}
+            if(ship_feedback==ST_TRADE_OK){
+#if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
+                st_local_cache_reset();
+#endif
+                save_active();
+            }
             page=PAGE_GEAR_SELL;
         }
     }
@@ -1211,9 +1260,9 @@ void st_main_loop(void) ST_MAIN_BANKED {
         st_cinematic_tick();
         if(page==PAGE_HUB && !arrival_frames)st_dock_fire_tick();
 #if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
-        /* No work during input dispatch; never prepare an active voyage. */
-        if(page==PAGE_HUB && !keys && !hit && !pending_save && saved_game_status==ST_SAVE_ACTIVE &&
-           !game.encounter.active && !game.encounter.arrival_pending && !game.game_over)
+        /* Idle frames anywhere in the ordinary port loop count.
+         * Work is never required before a menu or a map can open. */
+        if(!keys && !hit && !pending_save && chart_port_idle())
             st_local_precache_tick(&game,tracked_world);
 #endif
     }

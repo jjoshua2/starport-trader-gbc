@@ -6,7 +6,7 @@ import shutil
 import statistics
 import subprocess
 import sys
-from emulator_defeat_test import boot, press, screen_lines
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, HUB_FOOTERS
 from emulator_interrupted_save import cartridge
 from emulator_local_chart_latency import page, state, transition
 from emulator_latency_test import FPS
@@ -147,6 +147,89 @@ def run(rom,initial,target,expected=None,preview=False):
             return out,slices
         finally:p.stop(save=False)
 
+def port_loop(rom,initial,preview=False):
+    """Real normal-play loop: prepare in Market, retain across banking and
+    shipyard, invalidate on actual fuel purchase, rebuild without opening map."""
+    with TemporaryDirectory(prefix="starport-precache-port-") as tmp:
+        local=Path(tmp)/"chart.gbc"
+        shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(initial)
+        p=boot(local)
+        seals=[];resets=[];hits=[];draws=[];work=[]
+        try:
+            if preview:
+                names=symbols(rom.with_suffix(".noi"))
+                def hook(name,record):
+                    bank,addr=names[name];p.hook_register(bank,addr,lambda _:record.append(p._cycles()),None)
+                for name,record in (("st_local_cache_seal",seals),("st_local_cache_reset",resets),
+                    ("st_local_cache_try_dma",hits),("st_local_markers_draw",draws),
+                    ("st_local_precache_work",work)):
+                    hook(name,record)
+            press(p,"a",settle=1200)
+            page(p,"hub")
+            # Existing conservative report boundary discards the cache.
+            # Re-enter hub, then move directly to Market before the plan
+            # could possibly be complete; stay there rather than the hub.
+            press(p,"select",settle=30)
+            page(p,"report")
+            press(p,"b",settle=30)
+            page(p,"hub")
+            before_reset=len(resets);before_seal=len(seals)
+            press(p,"left",settle=30)
+            assert any("MARKET" in row for row in screen_lines(p)),screen_lines(p)
+            before_work=len(work)
+            p.tick(360)
+            if preview:
+                assert len(work)>before_work and len(seals)==before_seal+1,"market did not finish idle preparation"
+                assert len(resets)==before_reset,"market invalidated chart"
+                assert not hits and not draws,"map opened during port preparation"
+            # Ordinary cargo browsing and a real borrow operation do not
+            # change the chart; exercise all three requested destinations.
+            press(p,"down",settle=30)
+            press(p,"b",settle=30)
+            page(p,"hub")
+            open_hub_option(p,"BANK")
+            press(p,"a",settle=90)
+            press(p,"b",settle=40)
+            page(p,"hub")
+            open_hub_option(p,"SHIPYARD")
+            press(p,"select",settle=60)
+            press(p,"b",settle=60)
+            if preview:
+                assert len(resets)==before_reset and len(seals)==before_seal+1,"harmless port actions discarded cache"
+            press(p,"b",settle=40)
+            page(p,"hub")
+            press(p,"b",settle=90)
+            page(p,"local-direct")
+            if preview:assert len(hits)==1 and not draws,"first chart after commerce was not a hit"
+            first=state(p)
+            assert "/14pc" in screen_local_header(p)
+            # The low-fuel legal fixture has 8/14 fuel. Buying fuel in
+            # the shipyard must discard prepared pixels/marker records.
+            press(p,"b",settle=40)
+            open_hub_option(p,"SHIPYARD")
+            before_reset=len(resets);before_seal=len(seals)
+            press(p,"a",settle=30)
+            if preview:assert len(resets)>before_reset,"successful refuel did not invalidate chart"
+            # First manual refill in this fixture does not trigger the
+            # tutorial. Idle through the shipyard until ready again.
+            p.tick(360)
+            if preview:assert len(seals)==before_seal+1,"refueled chart not prepared in shipyard"
+            press(p,"b",settle=40)
+            page(p,"hub")
+            press(p,"b",settle=90)
+            page(p,"local-direct")
+            if preview:assert len(hits)==2 and not draws,"refueled map did not use rebuilt cache"
+            second=state(p)
+            assert "14/14pc" in screen_local_header(p),screen_local_header(p)
+            assert first!=second,"refueling did not change map"
+            return first,second,cartridge(p)
+        finally:p.stop(save=False)
+
+def screen_local_header(p):
+    from emulator_local_chart_latency import local_rows
+    return local_rows(p)[0]
+
 def main():
     candidate,reference,planner=map(Path,sys.argv[1:4])
     results=[];budgets=[]
@@ -168,4 +251,7 @@ def main():
     # Not a soft metric: do not adopt work that consumes a full input frame.
     assert max(budgets)<70224,budgets
     print("PASS: first-opening gain, exact native output, interrupted fallback and bounded idle work")
+    initial=subprocess.check_output([planner.resolve(),"--local-low-fuel-quest"])
+    assert port_loop(candidate,initial,True)==port_loop(reference,initial), "port loop changed map/OAM or saved bytes"
+    print("PASS: market/credit/shipyard retain partial and complete chart; successful refuel invalidates and rebuilds")
 if __name__=="__main__":main()
