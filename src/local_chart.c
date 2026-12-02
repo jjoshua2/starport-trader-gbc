@@ -10,7 +10,7 @@
 #include "local_chart.h"
 #include "map_projection.h"
 #include "ui_colors.h"
-#include "ui_font_tiles.h"
+#include "local_chart_font_data.h"
 #include "local_chart_font.h"
 #include "local_chart_markers.h"
 #include "local_chart_cache.h"
@@ -294,7 +294,7 @@ static void local_text(uint8_t x,uint8_t row,const char *value,uint8_t heading){
  * technology marker hues without allocating another sprite. */
 static void local_tech_legend(uint8_t known){
     uint8_t digits[8u*16u],ids[8],i,j;
-    const uint8_t *src=ui_font_tiles+('0'-' ')*16u;
+    const uint8_t *src=st_local_thin_tiles+('0'-' ')*16u;
     for(i=0u;i<8u;i++){
         ids[i]=ST_LOCAL_TECH_DIGITS+i;
         for(j=0u;j<8u;j++,src+=2u){
@@ -353,6 +353,55 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
     st_ui_color_row(16u,ST_UI_INFO);
     st_ui_color_row(17u,ST_UI_INFO);
 }
+/* Font patterns are installed by the chart, not assumed resident:
+ * other pages may reuse BG0 VRAM. The data-only object precedes this
+ * renderer in bank 21. Never round a misaligned source address down.
+ * The CGB signed tile window wraps from 0x97ff to 0x8800 at tile 128.
+ * Use three bounded foreground GDMA transfers, with a checked
+ * early VBlank and the CPU fallback retained. */
+#ifndef ST_LOCAL_FONT_DMA_REFERENCE
+void st_local_font_dma_transfer(const uint8_t *src,uint16_t dest,uint8_t count){
+    uint16_t a=(uint16_t)src;
+    HDMA1_REG=(uint8_t)(a>>8u);
+    HDMA2_REG=(uint8_t)a;
+    HDMA3_REG=(uint8_t)(dest>>8u)&0x1fu;
+    HDMA4_REG=(uint8_t)dest;
+    HDMA5_REG=count-1u;
+}
+static uint8_t font_dma_part(const uint8_t *src,uint8_t tile,uint8_t count){
+    uint16_t a=(uint16_t)src,dest;
+    uint8_t line,done=0u;
+    if((a&15u) || a<0x4000u || a>0x8000u-(uint16_t)count*16u)return 0u;
+    if(LCDC_REG&0x10u)dest=0x8000u+(uint16_t)tile*16u;
+    else dest=(tile<128u?0x9000u:0x8800u)+(uint16_t)(tile&127u)*16u;
+    line=LY_REG;
+    if(line<144u || line>146u)wait_vbl_done();
+    disable_interrupts();
+    line=LY_REG;
+    if(line>=144u && line<=146u && (HDMA5_REG&0x80u)){
+        VBK_REG=VBK_TILES;
+        st_local_font_dma_transfer(src,dest,count);
+        done=(HDMA5_REG&0x80u)!=0u;
+    }
+    enable_interrupts();
+    return done;
+}
+static uint8_t try_local_font_dma(void){
+    if(_cpu!=CGB_TYPE || (KEY1_REG&0x80u) || !(LCDC_REG&0x80u) ||
+       !(HDMA5_REG&0x80u) || (SVBK_REG&7u)>1u)return 0u;
+    return font_dma_part(st_local_thin_tiles,96u,32u) &&
+           font_dma_part(st_local_thin_tiles+32u*16u,128u,63u) &&
+           font_dma_part(st_local_medium_tiles,191u,26u);
+}
+#endif
+static void load_local_font(void){
+    VBK_REG=VBK_TILES;
+#ifndef ST_LOCAL_FONT_DMA_REFERENCE
+    if(try_local_font_dma())return;
+#endif
+    set_bkg_data(LOCAL_THIN_BASE,95u,st_local_thin_tiles);
+    set_bkg_data(LOCAL_HEADING_BASE,26u,st_local_medium_tiles);
+}
 void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GAME_BANKED {
     const STSystem *home=&g->galaxy.systems[g->current];
     Point points[ST_SYSTEMS],arrow[31];
@@ -383,9 +432,7 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     st_ui_colors_begin(1u);
     set_bkg_palette(0u,1u,text_ink);
     set_bkg_palette(6u,1u,plot_ink);
-    VBK_REG=VBK_TILES;
-    set_bkg_data(LOCAL_THIN_BASE,95u,ui_font_tiles);
-    set_bkg_data(LOCAL_HEADING_BASE,26u,ui_heading_tiles);
+    load_local_font();
     fill_bkg_rect(0u,0u,20u,2u,0u);
     local_text(0u,0u,"NAV / LOCAL",1u);
     sprintf(buf,"%u/%upc",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
