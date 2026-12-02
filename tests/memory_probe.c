@@ -81,6 +81,7 @@ static uint8_t probe_wram(void) __sdcccall(1) __naked {
 #include "../src/wram_copy.h"
 
 #define ST_WRAM_COPY_BANK 4
+#define ST_WRAM_COPY_BATCH4
 #define ST_WRAM_COPY_CHUNK probe_copy_4
 #include "../src/wram_copy.h"
 
@@ -150,6 +151,24 @@ static uint8_t probe_shared_copy(void){
     return 1u;
 }
 
+/* Test every chunk length, unaligned live/WRAM addresses, and both
+ * directions; independent bank and stack sentinels are checked in PyBoy. */
+static uint8_t probe_bank4_chunks(void){
+    uint8_t stack[130],n,i;
+    for(n=1u;n<=128u;n++){
+        for(i=0u;i<130u;i++)stack[i]=(uint8_t)(n+3u*i);
+        probe_copy_4(stack+1u,(uint8_t *)0xd201u,n,0u);
+        for(i=0u;i<130u;i++)
+            if(stack[i]!=(uint8_t)(n+3u*i))return 0u;
+        for(i=1u;i<=n;i++)stack[i]=0x5au;
+        probe_copy_4(stack+1u,(uint8_t *)0xd201u,n,1u);
+        for(i=0u;i<130u;i++)
+            if(stack[i]!=(uint8_t)(n+3u*i))return 0u;
+        if((SVBK_REG&7u)!=1u)return 0u;
+    }
+    return 1u;
+}
+
 void main(void){
     uint8_t i,ok,original;
     volatile uint8_t *guard=(volatile uint8_t *)0xd200u;
@@ -175,6 +194,7 @@ void main(void){
     ok=probe_shared_copy();
     for(i=0;i<16u;i++)if(guard[i]!=(uint8_t)(0xa0u+i))ok=0;
     printf("COPY 2-7: %s\n",ok?"PASS":"FAIL");
+    printf("CHUNKS 1-128: %s\n",probe_bank4_chunks()?"PASS":"FAIL");
     /* Call actual code linked above the existing 256 KiB boundary. */
     ok=(st_probe_rom16()==0x16a5u && st_probe_rom31()==0x31b7u);
     printf("ROM 16,31: %s\n",ok?"PASS":"FAIL");

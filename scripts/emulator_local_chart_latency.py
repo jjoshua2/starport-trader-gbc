@@ -94,7 +94,7 @@ def exercise(rom,initial,target=None,expected=None):
                 press(p,"a");press(p,"b");press(p,"b")
             page(p,"hub")
             out=[]
-            guards=protected_wram(p) if "--cache" in sys.argv else None
+            guards=protected_wram(p) if "--cache" in sys.argv or "--copy" in sys.argv else None
             def step(key,label):
                 want=None if expected is None else expected[len(out)][1]
                 out.append((label,transition(p,key,label,want)))
@@ -124,6 +124,8 @@ def exercise(rom,initial,target=None,expected=None):
 def main():
     candidate,reference,planner=map(Path,sys.argv[1:4])
     fast,slow=[],[]
+    cold_fast,cold_slow=[],[]
+    warm_fast,warm_slow=[],[]
     for fixture,target in (("--local-trade-chart",None),("--quest-navigator","Daled"),
                            ("--local-low-fuel-quest",None),("--local-edge-quest",None),
                            ("--equipment-overview",None),("--map-header-width","Gemulon")):
@@ -139,7 +141,13 @@ def main():
                 fast.append(a);slow.append(b)
                 # A cold miss copies sparse patterns into spare WRAM.
                 # Warm entries must save substantial time; record cold cost.
-                if "--cache" in sys.argv:
+                if "--copy" in sys.argv:
+                    assert a<=b+1,(fixture,label,a,b)
+                    if label in ("local-direct","local-invalidated"):
+                        cold_fast.append(a);cold_slow.append(b)
+                    else:
+                        warm_fast.append(a);warm_slow.append(b)
+                elif "--cache" in sys.argv:
                     if label in ("local-direct","local-invalidated"):assert a<=b+4,(fixture,label,a,b)
                     else:assert a<=b-5,(fixture,label,a,b)
                 else:assert a<=b+1,(fixture,label,a,b)
@@ -147,6 +155,11 @@ def main():
           f"({statistics.mean(fast)/FPS*1000:.1f} vs {statistics.mean(slow)/FPS*1000:.1f}ms), "
           f"max {max(fast)}f vs {max(slow)}f",flush=True)
     assert sum(fast)<sum(slow),(fast,slow)
+    if "--copy" in sys.argv:
+        assert len(cold_fast)==len(cold_slow)==len(warm_fast)==len(warm_slow)==12
+        print(f"WRAM_COPY cold mean {statistics.mean(cold_fast):.2f}f vs {statistics.mean(cold_slow):.2f}f; warm mean {statistics.mean(warm_fast):.2f}f vs {statistics.mean(warm_slow):.2f}f",flush=True)
+        assert sum(cold_fast)<sum(cold_slow),(cold_fast,cold_slow)
+        assert sum(warm_fast)<sum(warm_slow),(warm_fast,warm_slow)
     print("PASS: exact full map, native pixels and OAM; six read-only fixtures; faster normal-speed local entries")
 
 if __name__=="__main__":main()

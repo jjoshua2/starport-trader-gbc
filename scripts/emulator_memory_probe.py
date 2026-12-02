@@ -26,6 +26,7 @@ with TemporaryDirectory(prefix="starport-memory-probe-") as tmp:
               for y in range(18)]
         assert "WRAM 2-7: PASS" in rows,rows
         assert "COPY 2-7: PASS" in rows,rows
+        assert "CHUNKS 1-128: PASS" in rows,rows
         # Check every byte, including the untouched address-dependent
         # guards and bank-end writes, independently of the ROM's readback.
         for bank in range(2,8):
@@ -35,6 +36,8 @@ with TemporaryDirectory(prefix="starport-memory-probe-") as tmp:
             expected[0]=fixed[0]
             expected[0x100:0x180]=fixed
             expected[0xf80:]=stack
+            if bank==4:
+                expected[0x201:0x281]=bytes((128+3*i)&255 for i in range(1,129))
             observed=bytes(p.memory[bank,0xd000:0xdfff])+bytes([p.memory[bank,0xdfff]])
             assert observed==expected, f"Shared WRAM kernel bank {bank} data/guard mismatch"
         assert "ROM 16,31: PASS" in rows,rows

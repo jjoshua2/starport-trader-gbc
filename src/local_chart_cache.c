@@ -8,6 +8,9 @@
 typedef char cache_fits_bank[(ST_LOCAL_CACHE_KEY_OFFSET+ST_LOCAL_CACHE_KEY_BYTES<=4096u)?1:-1];
 static uint8_t valid;
 #define ST_WRAM_COPY_BANK 4
+#ifndef ST_LOCAL_COPY_REFERENCE
+#define ST_WRAM_COPY_BATCH4
+#endif
 #define ST_WRAM_COPY_CHUNK local_cache_chunk
 #include "wram_copy.h"
 void st_local_cache_copy(uint8_t *live,uint16_t offset,uint16_t size,uint8_t restore) ST_GAME_BANKED {
