@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate native art in isolated copies and verify the committed bytes."""
+"""Regenerate native art in isolated copies; tolerate checkout line endings only."""
 # SPDX-License-Identifier: GPL-2.0-or-later
 from collections import defaultdict
 import hashlib
@@ -37,8 +37,15 @@ def inventory(root):
     return dict(owners)
 
 
-def snapshot(root):
-    return {p.relative_to(root): hashlib.sha256(p.read_bytes()).digest()
+def digest(path, normalize=False):
+    data = path.read_bytes()
+    if normalize:
+        data = data.replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).digest()
+
+
+def snapshot(root, normalize=()):
+    return {p.relative_to(root): digest(p, p.relative_to(root) in normalize)
             for directory in ("src", "scripts")
             for p in (root / directory).rglob("*") if p.is_file()
             and "__pycache__" not in p.parts and p.suffix != ".pyc"}
@@ -49,6 +56,10 @@ def verify(root):
     owners = inventory(root)
     original = snapshot(root)
     for name, outputs in sorted(owners.items()):
+        # Only this generator's declared text headers may differ in CRLF/LF.
+        # Other sources and other generators' headers remain byte-exact.
+        expected = dict(original)
+        expected.update({rel: digest(root / rel, True) for rel in outputs})
         # Use a fresh isolated checkout subset for each generator. Delete
         # every declared output first: a no-op script must not pass.
         with tempfile.TemporaryDirectory(prefix="starport-art-") as tmp:
@@ -62,11 +73,11 @@ def verify(root):
             runner = [sys.executable] if name.endswith(".py") else ["node"]
             subprocess.run(runner + [str(work / "scripts" / name)], cwd=work,
                            env=env, check=True, timeout=120)
-            regenerated = snapshot(work)
-            missing = set(original) - set(regenerated)
-            extra = set(regenerated) - set(original)
-            changed = {p for p in original.keys() & regenerated.keys()
-                       if original[p] != regenerated[p]}
+            regenerated = snapshot(work, outputs)
+            missing = set(expected) - set(regenerated)
+            extra = set(regenerated) - set(expected)
+            changed = {p for p in expected.keys() & regenerated.keys()
+                       if expected[p] != regenerated[p]}
             if missing or extra or changed:
                 raise ValueError(f"{name}: generated tree differs: "
                                  f"missing={sorted(map(str,missing))}, extra={sorted(map(str,extra))}, "
@@ -74,7 +85,7 @@ def verify(root):
             print(f"PASS: {name} reproduced {', '.join(map(str,sorted(outputs)))}")
     if snapshot(root) != original:
         raise ValueError("Working tree was unexpectedly modified")
-    print(f"PASS: {sum(map(len,owners.values()))} byte-identical native-art headers "
+    print(f"PASS: {sum(map(len,owners.values()))} native-art headers identical after CRLF normalization "
           f"from {len(owners)} editable generators")
 
 
