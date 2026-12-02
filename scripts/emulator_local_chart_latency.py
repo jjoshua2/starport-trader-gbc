@@ -112,7 +112,12 @@ def main():
             print(f"LOCAL_LATENCY {fixture} {label}: {a}f vs {b}f",flush=True)
             if label.startswith("local"):
                 fast.append(a);slow.append(b)
-                assert a<=b+1,(fixture,label,a,b)
+                # A cold miss copies sparse patterns into spare WRAM.
+                # Warm entries must save substantial time; record cold cost.
+                if "--cache" in sys.argv:
+                    if label=="local-direct":assert a<=b+4,(fixture,label,a,b)
+                    else:assert a<=b-5,(fixture,label,a,b)
+                else:assert a<=b+1,(fixture,label,a,b)
     print(f"LOCAL_LATENCY entry mean {statistics.mean(fast):.2f}f vs {statistics.mean(slow):.2f}f "
           f"({statistics.mean(fast)/FPS*1000:.1f} vs {statistics.mean(slow)/FPS*1000:.1f}ms), "
           f"max {max(fast)}f vs {max(slow)}f",flush=True)

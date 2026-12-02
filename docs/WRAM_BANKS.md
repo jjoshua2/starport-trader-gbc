@@ -10,7 +10,8 @@ The fixed C000-CFFF window is always bank 0. D000-DFFF maps bank 1
 | 1 | Normal working RAM / stack | live |
 | 2 | Auto-combat rollback snapshot (#154) | unpublished automatic turn |
 | 3 | Navigator tech codes (162 bytes, #261) and raw base tiles (162 bytes, #267) | full map draw through cursor moves |
-| 4–7 | Unassigned | future measured workloads |
+| 4 | Local chart sparse raster (3,744-byte span), 234 tile IDs and 29-byte exact key | uninterrupted landed chart/hub/warp session |
+| 5–7 | Unassigned | future measured workloads |
 
 Keep bank 1 mapped for normal C, stack and interrupt handlers. Bank 2
 and bank 3 instantiate the same bank-local kernel from `src/wram_copy.h`
@@ -38,3 +39,5 @@ closer control, with the original scan available by manual dispatch.
 Require exact visible tile/attribute/pixel output, unchanged SRAM,
 other bank isolation, at least 41 fewer linked ordinary data bytes,
 and no material regression in complete route or tech map redraws. No save schema change. Physical test remains outstanding.
+
+Local chart raster experiment: bank 4 offsets 0–3743 contain occupied tile runs only; 3744–3977 hold the exact published tile IDs; 3978–4006 hold the current world/fuel/scale, normalized tracked destination, disclosed quest count/list and complete reachable bitset. A single ordinary validity byte is set only after the full miss is rendered. Header, actual planet projection/markers, and cursor/footer remain live. The dispatcher invalidates on other pages, title, arrival and any attempted voyage; this restricts reuse to a single immutable galaxy in an uninterrupted landed map session. Cache misses use the existing sparse renderer and populate the same bank-local 128-byte copy kernel; hits restore only occupied runs and exact tile IDs. No save bytes. Compare against ST_LOCAL_RASTER_CACHE_REFERENCE; the older reference switches also disable the new cache. Require exact native map/RGB/OAM and SRAM equality, substantially faster repeated opening, bounded cold-entry cost, no bank interference and full current-head CI before adoption.
