@@ -1,0 +1,58 @@
+name: Experimental forward market planning
+on:
+  pull_request:
+    paths:
+      - 'scripts/validate_forward_market.py'
+      - '.github/workflows/forward-market.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -j4 CC=${{ matrix.compiler }} build/test_playthrough
+      - run: build/test_playthrough --recovery-self-test
+      - run: build/test_playthrough --competitive --policy merchant --difficulty 4 --focus-growth 51 --seed 110400 --seeds 5 --max-voyages 200 --max-days 350 --save-every 53 --corrupt-every 3 > /tmp/risk.jsonl
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: engineer22, skills: '10,1,5,6', budget: 22, seed: 110000, profile: impossible-plus-v2}
+          - {name: engineer25, skills: '10,1,5,9', budget: 25, seed: 110000, profile: impossible-plus-v2}
+          - {name: trader25, skills: '10,1,10,4', budget: 25, seed: 110000, profile: impossible-plus-v2}
+          - {name: balanced25, skills: '10,1,7,7', budget: 25, seed: 110000, profile: impossible-plus-v2}
+          - {name: engineer25-replication, skills: '10,1,5,9', budget: 25, seed: 111000, profile: impossible-plus-v2}
+          - {name: trader25-replication, skills: '10,1,10,4', budget: 25, seed: 111000, profile: impossible-plus-v2}
+          - {name: engineer25-classic, skills: '10,1,5,9', budget: 25, seed: 110000, profile: classic}
+          - {name: classic20, skills: '10,1,5,4', budget: 20, seed: 110000, profile: classic}
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -j4 build/test_playthrough-lab
+      - name: Compare forward-market forecasts on fresh paired seeds
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/forward
+          git rev-parse HEAD > build/forward/commit.txt
+          args=(--competitive --diagnose-stalls --policy merchant --skills "${{ matrix.skills }}" --skill-budget ${{ matrix.budget }} --seed ${{ matrix.seed }} --seeds 150 --max-voyages 1000 --max-days 1500 --max-commands 100000 --save-every 0 --corrupt-every 0)
+          case "${{ matrix.profile }}" in
+            classic) challenge=(--difficulty 4);;
+            *) challenge=(--challenge "${{ matrix.profile }}");;
+          esac
+          build/test_playthrough-lab "${args[@]}" "${challenge[@]}" --focus-growth 19 > build/forward/reference.jsonl
+          build/test_playthrough-lab "${args[@]}" "${challenge[@]}" --focus-growth 51 > build/forward/candidate.jsonl
+          python3 scripts/validate_forward_market.py build/forward/reference.jsonl build/forward/candidate.jsonl --seed ${{ matrix.seed }} --seeds 150 --skills "${{ matrix.skills }}" --profile "${{ matrix.profile }}" | tee build/forward/summary.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: forward-${{ matrix.name }}
+          path: build/forward/

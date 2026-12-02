@@ -54,7 +54,7 @@ typedef struct {
     unsigned recovery_sales,recovery_ships,recovery_loans,mixed_loads,unfiltered_departures;
     unsigned planned_flea,cheap_surrenders,growth_upgrades,growth_legs,observed_legs;
     unsigned market_news,moon_trade_downs,artifact_contracts;
-    unsigned moon_offer_visits,moon_offer_blocked,moon_finance_legs,risk_limited_legs;
+    unsigned moon_offer_visits,moon_offer_blocked,moon_finance_legs,risk_limited_legs,forward_market_legs;
     uint64_t risk_reserved;
     unsigned cash_milestone[5]; /* voyage index plus one; zero = not reached */
     uint64_t fuel_spend,repair_spend,ransom_quotes,surrender_basis;
@@ -78,7 +78,7 @@ static unsigned route_last_seen[ST_SYSTEMS];
 static uint8_t reported_status[ST_SYSTEMS];
 static unsigned reported_at[ST_SYSTEMS],price_seen_at[ST_SYSTEMS];
 static uint8_t known_moon_seller[ST_SYSTEMS];
-enum { FOCUS_FINANCE=1u, FOCUS_NEWS=2u, FOCUS_HULLS=4u, FOCUS_ARTIFACT=8u, FOCUS_RISK_BUDGET=16u };
+enum { FOCUS_FINANCE=1u, FOCUS_NEWS=2u, FOCUS_HULLS=4u, FOCUS_ARTIFACT=8u, FOCUS_RISK_BUDGET=16u, FOCUS_FORWARD_MARKET=32u };
 static uint8_t journey_pending,journey_origin,journey_target,journey_ship;
 static int64_t journey_cash;
 static void reset_trade_memory(void){
@@ -972,7 +972,7 @@ static uint32_t route_cost(unsigned to){
 }
 /* Visible geography and estimated market prices, not remote stock or
  * future quote rolls. Unvisited resource modifiers are not visible. */
-static int32_t forecast_bid(unsigned world,unsigned good){
+static int32_t forecast_bid_after(unsigned world,unsigned good,unsigned extra_days){
     STWorldMarket w=g.galaxy.systems[world].market;
     int32_t bid;
     w.status=ST_STATUS_UNEVENTFUL;
@@ -984,18 +984,55 @@ static int32_t forecast_bid(unsigned world,unsigned good){
          * 85% probability. Decay with time; do not read remote status. */
         if(reported_at[world] && reported_at[world]>=price_seen_at[world] && st_goods[good].double_price_status>=0 &&
            reported_status[world]==(uint8_t)st_goods[good].double_price_status){
-            unsigned age=now-reported_at[world]+1u;
+            unsigned age=now-reported_at[world]+1u+extra_days;
             uint32_t persistence=1000u;
             while(age-- && persistence)persistence=persistence*85u/100u;
             bid+=(int32_t)((uint32_t)bid*persistence/2000u);
         }else if(price_seen_at[world] && remembered[world][good]){
-            unsigned age=now-price_seen_at[world]+1u;
+            unsigned age=now-price_seen_at[world]+1u+extra_days;
             uint32_t confidence=500u;
             while(age-- && confidence)confidence=confidence*85u/100u;
             bid+=(int32_t)(((int64_t)remembered[world][good]-bid)*confidence/1000);
         }
     }else if(visits[world] && bid>0 && remembered[world][good])bid=(bid+remembered[world][good])/2;
     return bid;
+}
+static int32_t forecast_bid(unsigned world,unsigned good){
+    return forecast_bid_after(world,good,0u);
+}
+/* Expected purchase quote using the same disclosed market information
+ * as the bid. Never inspect remote stock, live quotes or game RNG. */
+static int32_t forecast_forward_ask(unsigned world,unsigned good){
+    int32_t bid=forecast_bid_after(world,good,0u),base,ask;
+    unsigned spread=113u-g.trader_skill;
+    if(bid<=0)return 0;
+    base=g.police_score< -5?(bid*100L+89L)/90L:bid;
+#ifdef ST_CHALLENGE_LAB
+    if(st_lab_mask()&ST_LAB_TRADE_WAR)spread+=3u;
+#endif
+    ask=base*(int32_t)spread/100L;
+    return ask>bid?ask:bid+1;
+}
+/* Descriptor-based production proxy, not remote inventory. A previously
+ * disclosed crisis reduces expected production as its probability decays.
+ * Keep the separate existing half-hold uncertainty discount. */
+static uint32_t forecast_forward_supply(unsigned world,unsigned good){
+    STWorldMarket w=g.galaxy.systems[world].market;
+    int32_t normal,crisis;
+    unsigned age;
+    uint32_t persistence=1000u;
+    w.status=ST_STATUS_UNEVENTFUL;
+    if(!visits[world])w.resource=0u;
+    normal=st_initial_stock((uint8_t)good,w,(uint8_t)difficulty,w.size,2u,4u,4u);
+    if(normal<=0)return 0u;
+    if(!news_policy() || !reported_at[world] || reported_at[world]<price_seen_at[world] ||
+       st_goods[good].double_price_status<0 ||
+       reported_status[world]!=(uint8_t)st_goods[good].double_price_status)return (uint32_t)normal;
+    age=stats.voyages+2u-reported_at[world];
+    while(age-- && persistence)persistence=persistence*85u/100u;
+    w.status=reported_status[world];
+    crisis=st_initial_stock((uint8_t)good,w,(uint8_t)difficulty,w.size,2u,4u,4u);
+    return (uint32_t)(((int64_t)normal*(1000u-persistence)+(int64_t)crisis*persistence)/1000);
 }
 /* Route exposure is driven by the destination's government, not distance:
  * each warp has twenty contact ticks. Fleas halve ordinary contact rates.
@@ -1285,6 +1322,8 @@ static uint32_t future_margin(unsigned from,uint32_t available){
     unsigned to,i;
     uint32_t best=0;
     int32_t ask[ST_GOODS];
+    uint32_t supply[ST_GOODS]={0};
+    int forward=focused_option(FOCUS_FORWARD_MARKET);
     STWorldMarket w=g.galaxy.systems[from].market;
     w.status=ST_STATUS_UNEVENTFUL;
     if(!visits[from])w.resource=0u;
@@ -1294,17 +1333,23 @@ static uint32_t future_margin(unsigned from,uint32_t available){
 #ifdef ST_CHALLENGE_LAB
         if(!st_lab_export_allowed(g.galaxy.systems[from].x,(uint8_t)i))ask[i]=0;
 #endif
-        if(ask[i]>0)ask[i]=ask[i]*(113-g.trader_skill)/100+1;
+        if(ask[i]>0){
+            if(forward){
+                ask[i]=forecast_forward_ask(from,i);
+                supply[i]=forecast_forward_supply(from,i);
+            }else ask[i]=ask[i]*(113-g.trader_skill)/100+1;
+        }
     }
     for(to=0;to<ST_SYSTEMS;to++)if(can_warp(from,to,st_game_fuel_tanks(&g))){
         uint32_t cost=route_danger(to)+st_game_fuel_cost(&g)*
             (st_is_wormhole_route(&g.galaxy,(uint8_t)from,(uint8_t)to)?25u:
                 st_travel_distance(&g.galaxy.systems[from],&g.galaxy.systems[to]));
         for(i=0;i<ST_GOODS;i++)if(ask[i]>0){
-            int32_t bid=forecast_bid(to,i);
+            int32_t bid=forward?forecast_bid_after(to,i,1u):forecast_bid(to,i);
             if(bid>ask[i]){
                 /* Discount volume because the remote stock is unknown. */
                 uint32_t n=min32((st_game_cargo_bays(&g)+1u)/2u,available/(uint32_t)ask[i]);
+                if(forward)n=min32(n,supply[i]);
                 uint32_t margin=n*(uint32_t)(bid-ask[i]);
                 uint32_t risk=cost+cargo_risk(to,n*(uint32_t)ask[i]);
                 if(margin>risk && margin-risk>best)best=margin-risk;
@@ -1483,6 +1528,7 @@ static int resilient_depart(unsigned preferred){
     if(run(WARP,dest,0,0)){
         if(final_trip)++stats.moon_finance_legs;
         if(selected_holdback){++stats.risk_limited_legs;stats.risk_reserved+=selected_holdback;}
+        if(focused_option(FOCUS_FORWARD_MARKET))++stats.forward_market_legs;
         if(growth_policy()){journey_target=(uint8_t)dest;journey_pending=1u;if(growing)++stats.growth_legs;}
         return 1;
     }
@@ -1893,6 +1939,7 @@ static void play(void){
         printf(",\"focus_mask\":%u,\"moon_offer_visits\":%u,\"moon_offer_blocked\":%u,\"moon_finance_legs\":%u",
             cfg.focused,stats.moon_offer_visits,stats.moon_offer_blocked,stats.moon_finance_legs);
         printf(",\"risk_limited_legs\":%u,\"risk_reserved\":%" PRIu64,stats.risk_limited_legs,stats.risk_reserved);
+        if(cfg.focused&FOCUS_FORWARD_MARKET)printf(",\"forward_market_legs\":%u",stats.forward_market_legs);
     }
     if(cfg.diagnose || cfg.capital){
         uint32_t mincost=onward_cost(g.current,g.fuel),refund=0u,all_refunds=0u;
@@ -2014,13 +2061,25 @@ static int recovery_selftest(void){
       require(world<ST_SYSTEMS,"ore market fixture");
       normal=forecast_bid(world,good);
       require(normal>0,"missing ore quote");
-      g.galaxy.systems[world].market.status=ST_STATUS_WAR;
-      require(forecast_bid(world,good)==normal,"forecast reads unpublished event");
-      story=(STNewsStory){(uint8_t)world,ST_STATUS_WAR,0u};
-      remember_headline(&story);fresh=forecast_bid(world,good);
-      require(fresh>normal && fresh<normal+normal/2,"headline expected premium");
-      stats.voyages+=60u;
-      require(forecast_bid(world,good)==normal,"stale headline did not decay");
+      {int32_t ask=forecast_forward_ask(world,good);
+       uint32_t supply=forecast_forward_supply(world,good);
+       require(ask>normal && supply>0u,"forward market fixture");
+       g.galaxy.systems[world].market.status=ST_STATUS_WAR;
+       require(forecast_bid(world,good)==normal,"forecast reads unpublished event");
+       require(forecast_forward_ask(world,good)==ask &&
+           forecast_forward_supply(world,good)==supply,"forward forecast reads unpublished event");
+       story=(STNewsStory){(uint8_t)world,ST_STATUS_WAR,0u};
+       remember_headline(&story);fresh=forecast_bid(world,good);
+       require(fresh>normal && fresh<normal+normal/2,"headline expected premium");
+       require(forecast_forward_ask(world,good)>ask &&
+           forecast_forward_supply(world,good)<supply,"known crisis must raise ask and reduce expected supply");
+       require(forecast_bid_after(world,good,1u)<fresh &&
+           forecast_bid_after(world,good,1u)>=normal,"second-leg quote must decay an extra day");
+       stats.voyages+=60u;
+       require(forecast_bid(world,good)==normal &&
+           forecast_forward_ask(world,good)==ask &&
+           forecast_forward_supply(world,good)==supply,"stale headline did not decay");
+      }
       require(!finance_moon(),"insufficient-capital captain sold ship");
     }
     puts("PASS: known headline premium, stale news decay, no unpublished status lookahead");
@@ -2118,7 +2177,7 @@ int main(int argc,char **argv){
         }
         if(!strcmp(arg,"--difficulty") && !strcmp(v,"all")){cfg.difficulty=ST_DIFFICULTIES;continue;}
         n=number(v);
-        if(!strcmp(arg,"--focus-growth") && n>=1u && n<=31u){cfg.focused=n;cfg.adaptive=cfg.capital=cfg.resilient=1u;}
+        if(!strcmp(arg,"--focus-growth") && n>=1u && n<=63u){cfg.focused=n;cfg.adaptive=cfg.capital=cfg.resilient=1u;}
         else if(!strcmp(arg,"--seed"))cfg.seed=n;
         else if(!strcmp(arg,"--seeds"))cfg.seeds=n;
         else if(!strcmp(arg,"--difficulty") && n<ST_DIFFICULTIES)cfg.difficulty=n;
