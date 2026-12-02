@@ -20,6 +20,7 @@
 #include "audio.h"
 #include "cinematic.h"
 #include "hangar.h"
+#include "hub_landscape.h"
 #include "dock_hull.h"
 #include "shipyard_ui.h"
 #include "ship_showcase.h"
@@ -214,7 +215,7 @@ static void draw(void){
      * including blank HUD/footer cells. Do not erase them twice before
      * uploading the scene. Other pages keep their existing clear paths.
      */
-    if(!arrival_frames && page==PAGE_HUB && game.galaxy.systems[game.current].market.tech==7u){
+    if(!arrival_frames && page==PAGE_HUB && ST_HUB_FULL_SCENE(game.galaxy.systems[game.current].market.tech)){
         uint8_t retained=terminal_report_roundtrip;
         terminal_report_roundtrip=0u;
         st_draw_hub(&game,menu_item,enc_feedback,retained);
@@ -758,7 +759,7 @@ static void press(uint8_t key){
             if(page==PAGE_BANK)bank_feedback=0u;
             if(page==PAGE_SERVICE){service_choice=2u;service_return=PAGE_HUB;service_done=0u;}
         }else if(key & J_SELECT){
-            terminal_report_roundtrip=game.galaxy.systems[game.current].market.tech==7u;
+            terminal_report_roundtrip=ST_HUB_FULL_SCENE(game.galaxy.systems[game.current].market.tech);
             page=PAGE_PORT_REPORT;
         }
     }else if(page==PAGE_PORT_REPORT){

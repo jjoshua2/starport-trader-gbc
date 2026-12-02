@@ -83,6 +83,13 @@ static uint8_t terminal_active;
 void st_move_hub_cursor(uint8_t previous,uint8_t selected) ST_GAME_BANKED {
     if(previous==selected)return;
     if(terminal_active){
+#ifdef ST_FRONTIER_PREVIEW
+        if(terminal_active==2u){
+            st_frontier_sign_focus(previous,0u);
+            st_frontier_sign_focus(selected,1u);
+            return;
+        }
+#endif
         st_terminal_sign_focus(previous,0u);
         st_terminal_sign_focus(selected,1u);
         return;
@@ -176,14 +183,22 @@ static void terminal_hud(const STGame *g){
 void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retained) ST_GAME_BANKED {
     static const char *const names[]={"MARKET","GALAXY MAP","SHIPYARD","SERVICE","BANK","CAREER"};
     uint8_t i;
-    terminal_active=g->galaxy.systems[g->current].market.tech==7u;
+    terminal_active=ST_HUB_FULL_SCENE(g->galaxy.systems[g->current].market.tech);
+#ifdef ST_FRONTIER_PREVIEW
+    if(g->galaxy.systems[g->current].market.tech==0u)terminal_active=2u;
+#endif
     if(terminal_active){
         st_ui_colors_begin(1u);
         /* Report never uploads bank-1 patterns, including the owned hull.
          * Restore the complete map and palettes rather than copying the
          * same 3.4 KiB of artwork again. Other pages take the full path. */
-        if(retained)st_restore_terminal_landscape();
-        else st_draw_dock_view(g,7u);
+        if(retained){
+#ifdef ST_FRONTIER_PREVIEW
+            if(terminal_active==2u)st_restore_frontier_landscape();
+            else
+#endif
+            st_restore_terminal_landscape();
+        }else st_draw_dock_view(g,7u);
         terminal_hud(g);
         if(feedback!=ST_ENC_OUTCOME_ADVANCED && feedback!=ST_ENC_OUTCOME_STILL_FIGHTING){
             fill_bkg_rect(0u,6u,20u,1u,0u);
@@ -191,6 +206,10 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
             VBK_REG=VBK_TILES;
         }
         st_draw_encounter_notice(feedback,6u);
+#ifdef ST_FRONTIER_PREVIEW
+        if(terminal_active==2u)st_frontier_sign_focus(selected,1u);
+        else
+#endif
         st_terminal_sign_focus(selected,1u);
         st_dock_fire_begin(g->ship_type,g->hull,st_game_hull_max(g),
             st_cinematic_reduced_motion());

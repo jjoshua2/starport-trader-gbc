@@ -26,19 +26,31 @@ def press(emulator, button, settle=240):
     emulator.tick(settle)
 
 
-@lru_cache(maxsize=1)
-def terminal_data():
-    header=(Path(__file__).resolve().parents[1]/"src/hub_landscape_tiles.h").read_text()
+@lru_cache(maxsize=2)
+def terminal_data(frontier=False):
+    filename="frontier_port_tiles.h" if frontier else "hub_landscape_tiles.h"
+    prefix="frontier_" if frontier else "terminal_"
+    header=(Path(__file__).resolve().parents[1]/"src"/filename).read_text()
     def data(name):
-        body=re.search(r"(?:static )?const uint8_t "+name+r"\[.*?\]=\{(.*?)\};",header,re.S).group(1)
+        body=re.search(r"(?:static )?const uint8_t "+prefix+name+r"\[.*?\]=\{(.*?)\};",header,re.S).group(1)
         return tuple(map(int,re.findall(r"\d+",body)))
-    signs=data("terminal_signs")
-    return (data("terminal_map"),data("terminal_attrs"),
+    signs=data("signs")
+    return (data("map"),data("attrs"),
             tuple(tuple(signs[i:i+3]) for i in range(0,len(signs),3)),
-            data("terminal_selected"),data("terminal_patterns"))
+            data("selected"),data("patterns"))
+
+def terminal_scene_data(p):
+    # Distinguish the opt-in scene by the actual immutable top map and
+    # attribute row, not by an assumed tech value or screenshot filename.
+    candidate=terminal_data(True)
+    off=0x9800+3*32
+    if (tuple(p.memory[0,off:off+20])==candidate[0][:20]
+        and tuple(p.memory[1,off:off+20])==candidate[1][:20]):
+        return candidate
+    return terminal_data()
 
 def terminal_label(p,item):
-    m,attrs,signs,selected,_=terminal_data()
+    m,attrs,signs,selected,_=terminal_scene_data(p)
     x,y,w=signs[item]
     start=20*y+x
     off=0x9800+32*(y+3)+x
@@ -246,7 +258,7 @@ def screen_lines(emulator):
             rows[row]="".join(" " if at&8 else chr(v+0x20)
                               for v,at in zip(cells,attrs)).strip()
         labels=("MARKET","GALAXY MAP","SHIPYARD","SERVICE","BANK","CAREER","L:MKT R:MAP","A: OPEN B:TITLE")
-        for item,(_,y,_) in enumerate(terminal_data()[2]):
+        for item,(_,y,_) in enumerate(terminal_scene_data(emulator)[2]):
             state=terminal_label(emulator,item)
             if state is not None:
                 # Preserve semantic menu positions for controller tests.
