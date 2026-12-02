@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Native one-shot Utopia landing: input, art, committed state, accessibility."""
 from pathlib import Path
+import os
 import re
 import shutil
 import subprocess
@@ -15,7 +16,7 @@ from emulator_quest_offers_review import configure
 from report_rom_banks import bank_budget
 
 ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/"build/moon-finale-review"
+OUT=Path(os.environ.get("MOON_FINALE_OUT", ROOT/"build/moon-finale-review")).resolve()
 
 def assets():
     header=(ROOT/"src/moon_finale_tiles.h").read_text()
@@ -59,8 +60,21 @@ def result_ready(p):
 
 def check_background(p,prefix,rows):
     n=32*rows
-    assert bytes(p.memory[0,0x9800:0x9800+n])==ASSETS[prefix+"_map"]
-    assert bytes(p.memory[1,0x9800:0x9800+n])==ASSETS[prefix+"_attrs"]
+    for bank, suffix in ((0,"map"),(1,"attrs")):
+        expected=ASSETS[prefix+"_"+suffix]
+        actual=bytes(p.memory[bank,0x9800:0x9800+n])
+        assert len(expected)==n,(prefix,suffix,len(expected),n)
+        if actual!=expected:
+            mismatches=[(0x9800+i,i//32,i%32,e,a)
+                        for i,(e,a) in enumerate(zip(expected,actual)) if e!=a]
+            stem=OUT/(prefix+"-"+suffix)
+            stem.with_suffix(".actual.bin").write_bytes(actual)
+            stem.with_suffix(".expected.bin").write_bytes(expected)
+            p.screen.image.save(OUT/(prefix+"-mismatch.png"))
+            raise AssertionError((prefix,suffix,"address,row,column,expected,actual",
+                                  len(mismatches),mismatches[:32],
+                                  "LCDC",p.memory[0xff40],"VBK",p.memory[0xff4f],
+                                  "HDMA5",p.memory[0xff55]))
     tiles=ASSETS[prefix+"_tiles"]
     assert story_tile_bytes(p,1,0,len(tiles)//16)==tiles
     assert len(p.screen.image.convert("RGB").crop((0,0,160,8*rows)).getcolors())>=5

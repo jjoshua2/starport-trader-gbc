@@ -35,6 +35,14 @@ jobs:
           set -euo pipefail
           mkdir -p build
           make test-moon-finale-review 2>&1 | tee build/moon-finale-review.log
+      - name: CPU-copy reference with identical native and save checks
+        if: always()
+        env:
+          MOON_FINALE_OUT: build/moon-finale-cpu-review
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make test-moon-finale-review MOON_FINALE_VARIANT=cpu MOON_FINALE_UPLOAD_FLAGS=-DST_MOON_CPU_UPLOAD 2>&1 | tee build/moon-finale-cpu-review.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -42,4 +50,6 @@ jobs:
           path: |
             build/moon-finale-review/
             build/moon-finale-review.log
+            build/moon-finale-cpu-review/
+            build/moon-finale-cpu-review.log
           if-no-files-found: error
