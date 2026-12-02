@@ -50,21 +50,26 @@ $(ROM): src/ending_art.c src/ending_art.h src/ending_tiles.h
 $(ROM): src/captain_names.c src/captain_names.h src/captain_name_ui.c
 $(ROM): src/recovery.c src/recovery.h
 $(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h
-$(ROM): src/event_art.c src/event_art.h src/event_tiles.h
+$(ROM): src/event_art.c src/event_art.h src/event_tiles.h src/quest_scene_routes.h src/quest_scene_legacy_text.h
 ifneq (,$(findstring -DST_WIDE_MOON_OFFER,$(GBC_CPPFLAGS)))
 ifeq ($(ROM_BANKS),32)
 $(error Wide moon offer review requires ROM_BANKS >= 64)
 endif
 $(ROM): src/moon_offer_data.c src/moon_offer_art.c src/moon_offer_tiles.h
-ifneq (,$(findstring -DST_WIDE_JAREK_OFFER,$(GBC_CPPFLAGS)))
-$(ROM): src/jarek_offer_data.c src/jarek_offer_art.c src/jarek_offer_tiles.h
-ifneq (,$(findstring -DST_WIDE_EXPERIMENT_OFFER,$(GBC_CPPFLAGS)))
-$(ROM): src/experiment_offer_data.c src/experiment_offer_art.c src/experiment_offer_tiles.h
-ifneq (,$(findstring -DST_WIDE_QUEST_OFFERS,$(GBC_CPPFLAGS)))
-$(ROM): src/quest_offer_draw.h src/sealed_cargo_offer_data.c src/sealed_cargo_offer_art.c src/sealed_cargo_offer_tiles.h src/invasion_offer_data.c src/invasion_offer_art.c src/invasion_offer_tiles.h src/monster_offer_data.c src/monster_offer_art.c src/monster_offer_tiles.h
 endif
+include scripts/quest_scene_sources.mk
+QUEST_ENABLED_FLAGS := $(foreach flag,$(QUEST_SCENE_FLAGS),$(if $(findstring -D$(flag),$(GBC_CPPFLAGS)),$(flag)))
+ifneq ($(strip $(QUEST_ENABLED_FLAGS)),)
+ifeq ($(ROM_BANKS),32)
+$(error Wide quest scenes require ROM_BANKS >= 64)
 endif
+ifeq (,$(findstring -DST_STORY_MEDIUM_HEADINGS,$(GBC_CPPFLAGS)))
+$(error Wide quest scenes require ST_STORY_MEDIUM_HEADINGS)
 endif
+ifeq (,$(findstring -DST_UI_FONT_PREVIEW,$(GBC_CPPFLAGS)))
+$(error Wide quest scenes require ST_UI_FONT_PREVIEW)
+endif
+$(ROM): src/quest_offer_draw.h $(foreach flag,$(QUEST_ENABLED_FLAGS),$(QUEST_SOURCES_$(flag)))
 endif
 $(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h src/news_text.h src/news_personal.c
 $(ROM): src/mercenary.c src/mercenary.h src/mercenary_ui.c src/mercenary_ui.h src/personnel_art.c src/personnel_art.h src/personnel_tiles.h
@@ -403,3 +408,9 @@ test-quest-offers-review: $(CAREER_REPLAY_PLANNER)
 	$(MAKE) ROM=build/quest-offers-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER"
 	$(MAKE) ROM=build/quest-offers-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS"
 	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-offers-small.gbc build/quest-offers-wide.gbc $(CAREER_REPLAY_PLANNER)
+
+.PHONY: test-quest-batch2-review
+test-quest-batch2-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/quest-batch2-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS"
+	$(MAKE) ROM=build/quest-batch2-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2"
+	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-batch2-small.gbc build/quest-batch2-wide.gbc $(CAREER_REPLAY_PLANNER) --batch 2

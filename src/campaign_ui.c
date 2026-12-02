@@ -61,42 +61,22 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
 #else
 #define WARNING_ROW 13u
 #endif
-    st_draw_event_art(event,feedback);
-#ifdef ST_WIDE_JAREK_OFFER
-#ifdef ST_WIDE_EXPERIMENT_OFFER
-#ifdef ST_WIDE_QUEST_OFFERS
-    if((event==ST_EVENT_CARGO || event==ST_EVENT_INVASION_WARNING || event==ST_EVENT_MONSTER_OFFER) && feedback!=ST_TRADE_OK){
+    if(st_draw_event_art(event,feedback)){
+        /* Every precomposed scene reserves the live world label and
+         * row 16 for a refusal. Never draw a warning over art or text. */
         line(0,st_system_names[g->current]);
         if(feedback!=255u && feedback!=ST_TRADE_NONE){
             fill_bkg_rect(0u,16u,20u,1u,0u);
-            line(16,feedback==ST_TRADE_NO_FUNDS?"Not enough credits":feedback==ST_TRADE_NO_SPACE?"Not enough free bays":"Unavailable");
+            if(feedback==ST_TRADE_NO_FUNDS)line(16,"Not enough credits");
+            else if(feedback==ST_TRADE_NO_SPACE)line(16,"Not enough free bays");
+            else if(feedback==ST_TRADE_NO_SLOT)line(16,"No free berth");
+            else if(feedback==ST_TRADE_UNAVAILABLE && event==ST_EVENT_WILD_PICKUP)
+                line(16,st_reactor_active(g)?"Reactor aboard":"Needs beam laser");
+            else line(16,"Unavailable");
             st_ui_color_row(16u,ST_UI_DANGER);
         }
         return;
     }
-#endif
-    if(event==ST_EVENT_EXPERIMENT_OFFER && feedback!=ST_TRADE_OK){
-        line(0,st_system_names[g->current]);
-        if(feedback!=255u && feedback!=ST_TRADE_NONE){
-            fill_bkg_rect(0u,16u,20u,1u,0u);
-            line(16,"Unavailable");st_ui_color_row(16u,ST_UI_DANGER);
-        }
-        return;
-    }
-#endif
-    if(event==ST_EVENT_JAREK_PICKUP && feedback!=ST_TRADE_OK){
-        /* Static map already contains the exact quest text and controls. */
-        line(0,st_system_names[g->current]);
-        if(feedback==ST_TRADE_NO_SLOT){
-            fill_bkg_rect(0u,16u,20u,1u,0u);
-            line(16,"No free berth");st_ui_color_row(16u,ST_UI_DANGER);
-        }else if(feedback!=255u && feedback!=ST_TRADE_NONE){
-            fill_bkg_rect(0u,16u,20u,1u,0u);
-            line(16,"Unavailable");st_ui_color_row(16u,ST_UI_DANGER);
-        }
-        return;
-    }
-#endif
     line(0,"SPECIAL EVENT");
     if(feedback==ST_TRADE_OK){
         line(6,"Event completed");
@@ -105,8 +85,7 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         return;
     }
     switch(event){
-        case ST_EVENT_MONSTER_OFFER:
-            EVENT_TITLE("SPACE MONSTER");line(7,"Defend Acamar from");line(8,"the space monster.");line(10,"Reward: 15000 cr");break;
+#include "quest_scene_legacy_text.h"
         case ST_EVENT_MONSTER_REWARD:
             EVENT_TITLE("MONSTER DEFEATED");line(7,"Acamar thanks you.");line(10,"Reward: 15000 cr");break;
         case ST_EVENT_DRAGONFLY_OFFER:
@@ -137,30 +116,15 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         case ST_EVENT_ERASE_RECORD:
             EVENT_TITLE("ERASE RECORD");line(7,"Clear your police");line(8,"record.");
             line(10,"Price: 5000 cr");break;
-        case ST_EVENT_CARGO:
-            EVENT_TITLE("SEALED CARGO");line(7,"Three sealed crates.");line(8,"Contents unknown.");
-            line(10,"Price: 1000 cr");break;
-        case ST_EVENT_MEDICINE_PICKUP:
-            EVENT_TITLE("JAPORI DISEASE");line(7,"Deliver the antidote");line(8,"to Japori. Reserve");
-            line(9,"10 cargo bays.");break;
         case ST_EVENT_MEDICINE_DELIVERY:
             EVENT_TITLE("ANTIDOTE DELIVERY");line(7,"Deliver the medicine");
             line(8,"and improve skills.");break;
-        case ST_EVENT_ARTIFACT_PICKUP:
-            EVENT_TITLE("ALIEN ARTIFACT");line(7,"Take the artifact");line(8,"to Professor Berger");
-            line(9,"on a hi-tech world.");break;
         case ST_EVENT_ARTIFACT_DELIVERY:
             EVENT_TITLE("PROFESSOR BERGER");line(7,"Deliver the artifact.");
             line(10,"Reward: 20000 cr");break;
-        case ST_EVENT_JAREK_PICKUP:
-            EVENT_TITLE("AMBASSADOR JAREK");line(7,"Escort him safely");line(8,"to Devidia.");
-            line(10,"Needs one free berth");break;
         case ST_EVENT_JAREK_DELIVERY:
             EVENT_TITLE("JAREK ARRIVES");line(7,"Return Jarek home.");
             line(10,"Trader skill +1");break;
-        case ST_EVENT_INVASION_WARNING:
-            EVENT_TITLE("ALIEN INVASION");line(7,"Warn Gemulon before");line(8,"the invasion begins.");
-            line(10,"Deadline: 6 warps");break;
         case ST_EVENT_INVASION_RESCUED:
             EVENT_TITLE("GEMULON RESCUED");line(7,"The warning arrived");line(8,"in time!");
             line(10,"Claim your reward.");break;
@@ -169,9 +133,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         case ST_EVENT_COMPACTOR:
             EVENT_TITLE("FUEL COMPACTOR");line(7,"Install the reward.");
             line(8,"Fuel capacity: 18");line(10,"Needs a gadget slot");break;
-        case ST_EVENT_WILD_PICKUP:
-            EVENT_TITLE("JONATHAN WILD");line(7,"Smuggle Wild to");line(8,"Kravat.");line(9,"Beware police!");
-            line(10,"One berth required");line(11,"Beam laser or better");break;
         case ST_EVENT_WILD_DELIVERY:
             EVENT_TITLE("WILD ARRIVES");line(7,"Your record is clear.");
             line(9,"Zeethibal is now");line(10,"available for hire.");break;
@@ -200,9 +161,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         case ST_EVENT_HULL_UPGRADE:
             EVENT_TITLE("UPGRADE HULL");line(7,"Strengthen this hull");
             line(10,"Hull strength +50");break;
-        case ST_EVENT_EXPERIMENT_OFFER:
-            EVENT_TITLE("DANGEROUS EXPERIMENT");line(7,"Stop Dr. Fehler's");
-            line(8,"experiment at Daled.");line(10,"Deadline: 10 warps");break;
         case ST_EVENT_EXPERIMENT_STOP:
             EVENT_TITLE("EXPERIMENT STOPPED");line(7,"Claim a portable");
             line(8,"singularity.");line(10,"One free warp");break;

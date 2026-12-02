@@ -47,32 +47,16 @@ static uint8_t event_kind(uint8_t e){
         default:return 5u;
     }
 }
-void st_draw_event_art(uint8_t event,uint8_t feedback) __banked{
-    uint8_t kind=feedback==ST_TRADE_OK?6u:event_kind(event);
+uint8_t st_draw_event_art(uint8_t event,uint8_t feedback) __banked{
+    uint8_t kind;
     st_ui_colors_begin(1u);
     set_bkg_palette(0u,1u,base);
-#ifdef ST_WIDE_JAREK_OFFER
-#ifdef ST_WIDE_EXPERIMENT_OFFER
-#ifdef ST_WIDE_QUEST_OFFERS
     if(feedback!=ST_TRADE_OK){
-        switch(event){
-            case ST_EVENT_CARGO:st_draw_sealed_cargo_offer_art();return;
-            case ST_EVENT_INVASION_WARNING:st_draw_invasion_offer_art();return;
-            case ST_EVENT_MONSTER_OFFER:st_draw_monster_offer_art();return;
-            default:break;
-        }
+#define ST_QUEST_SCENE(which,draw) if(event==which){draw();return 1u;}
+#include "quest_scene_routes.h"
+#undef ST_QUEST_SCENE
     }
-#endif
-    if(event==ST_EVENT_EXPERIMENT_OFFER && feedback!=ST_TRADE_OK){
-        st_draw_experiment_offer_art();
-        return;
-    }
-#endif
-    if(event==ST_EVENT_JAREK_PICKUP && feedback!=ST_TRADE_OK){
-        st_draw_jarek_offer_art();
-        return;
-    }
-#endif
+    kind=feedback==ST_TRADE_OK?6u:event_kind(event);
     set_bkg_palette(6u,1u,ink[kind]);
     /* Replace the generic title with a full-width event heading, retaining
      * the current system on row 1. Scene occupies only the four blank/new
@@ -82,7 +66,7 @@ void st_draw_event_art(uint8_t event,uint8_t feedback) __banked{
 #ifdef ST_WIDE_MOON_OFFER
     if(event==ST_EVENT_MOON_SALE && feedback!=ST_TRADE_OK){
         st_draw_moon_offer_art();
-        return;
+        return 0u;
     }
 #endif
     /* Expanded ROM bank 16 permits contiguous raw tiles. Deduplicate
@@ -96,4 +80,5 @@ void st_draw_event_art(uint8_t event,uint8_t feedback) __banked{
     VBK_REG=VBK_TILES;
     st_story_frame(2u,5u,14u);
     st_ui_color_row(6u,feedback==ST_TRADE_OK?ST_UI_GOOD:ST_UI_HEADING);
+    return 0u;
 }

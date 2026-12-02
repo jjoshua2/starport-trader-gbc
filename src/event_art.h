@@ -2,19 +2,13 @@
 #ifndef ST_EVENT_ART_H
 #define ST_EVENT_ART_H
 #include <stdint.h>
-void st_draw_event_art(uint8_t event,uint8_t feedback) __banked;
+/* Returns 1 for a complete precomposed immersive scene. All other events
+ * retain their existing dynamic dialogue renderer. */
+uint8_t st_draw_event_art(uint8_t event,uint8_t feedback) __banked;
 #ifdef ST_WIDE_MOON_OFFER
 void st_draw_moon_offer_art(void) __banked;
-#ifdef ST_WIDE_JAREK_OFFER
-void st_draw_jarek_offer_art(void) __banked;
-#ifdef ST_WIDE_EXPERIMENT_OFFER
-void st_draw_experiment_offer_art(void) __banked;
-#ifdef ST_WIDE_QUEST_OFFERS
-void st_draw_sealed_cargo_offer_art(void) __banked;
-void st_draw_invasion_offer_art(void) __banked;
-void st_draw_monster_offer_art(void) __banked;
 #endif
-#endif
-#endif
-#endif
+#define ST_QUEST_SCENE(event,draw) void draw(void) __banked;
+#include "quest_scene_routes.h"
+#undef ST_QUEST_SCENE
 #endif
