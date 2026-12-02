@@ -4,6 +4,7 @@ on:
     paths:
       - 'src/local_chart.c'
       - 'scripts/emulator_local_chart_latency.py'
+      - 'scripts/profile_local_chart.py'
       - '.github/workflows/local-chart-benchmark.yml'
   workflow_dispatch:
 permissions:
@@ -30,5 +31,8 @@ jobs:
           make ROM=build/local-reference.gbc GBC_CPPFLAGS=-DST_LOCAL_CHART_REFERENCE 2>&1 | tee build/local-reference.log
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/local-{fast,reference}.log; then exit 1; fi
           make build/career-replay-planner
+      - name: Profile chart phases with real ROM hooks (diagnostic)
+        continue-on-error: true
+        run: python scripts/profile_local_chart.py build/local-fast.gbc build/local-reference.gbc build/career-replay-planner
       - name: Compare complete local chart frames and native pixels
         run: python scripts/emulator_local_chart_latency.py build/local-fast.gbc build/local-reference.gbc build/career-replay-planner
