@@ -1,7 +1,7 @@
 /* Starport Trader port report and control reference.
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
-#pragma bank 9
+#pragma bank 22 /* Dedicated port report/settings; keep preview font out of bank 9. */
 
 #include <gb/gb.h>
 #include <gb/cgb.h>
