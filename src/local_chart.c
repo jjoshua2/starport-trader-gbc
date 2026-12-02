@@ -97,7 +97,9 @@ static void publish_strip(Strip *strip,uint8_t row){
     }
     VBK_REG=VBK_TILES;
     set_bkg_tiles(1u,2u+row,COLS,1u,strip->used);
+#ifdef ST_LOCAL_CHART_REFERENCE
     fill_bkg_rect_attributes(1u,2u+row,COLS,1u,0x0eu);
+#endif
 }
 /* Only offscreen tracked goals get a bearing marker at the edge of
  * the fuel circle. No shaft connecting home to a suggested next hop.
@@ -296,9 +298,20 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     uint8_t bits[ST_MAP_REACHABLE_BYTES],ring[43];
     uint8_t quests[ST_MAP_QUEST_MAX],known=st_map_quest_targets(g,quests),q;
     uint8_t scale=local_scale(g),i,n=0u,arrows=0u,row,dy,rx,label_count;
+#ifdef ST_LOCAL_CHART_REFERENCE
     uint8_t has_track=track_valid(g,tracked);
+#else
+    const STSystem *w;
+    uint8_t has_track=0u;
+    uint16_t origin_x=(uint16_t)(CX-scaled_delta(home->x,scale));
+    uint16_t origin_y=(uint16_t)(CY-scaled_delta(home->y,scale));
+#endif
     uint8_t radius=g->fuel>20u?40u:(uint8_t)(scale*g->fuel);
     if(radius>42u)radius=42u;
+#ifndef ST_LOCAL_CHART_REFERENCE
+    /* The already disclosed target list also determines tracking validity. */
+    for(q=0u;q<known;q++)if(quests[q]==tracked){has_track=1u;break;}
+#endif
     st_ui_colors_begin(1u);
     set_bkg_palette(0u,1u,text_ink);
     set_bkg_palette(6u,1u,plot_ink);
@@ -323,10 +336,21 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     st_ui_color_row(1u,has_track?ST_UI_CAUTION:ST_UI_INFO);
     if(!has_track)local_tech_legend(known);
     st_map_reachable_set(g,bits);
+#ifdef ST_LOCAL_CHART_REFERENCE
     for(i=0u;i<ST_SYSTEMS;i++){
         const STSystem *w=&g->galaxy.systems[i];
         int16_t x=local_x(home,w,scale),y=local_y(home,w,scale);
         if(x<0 || x>=WIDTH || y<0 || y>=HEIGHT)continue;
+#else
+    /* Advance the world pointer once per planet, reject offscreen x
+     * before projecting y, and reuse the scaled origin. Unsigned wrap
+     * maps negative screen coordinates outside the visible rectangle. */
+    for(i=0u,w=g->galaxy.systems;i<ST_SYSTEMS;i++,++w){
+        uint16_t x=origin_x+((uint16_t)w->x<<1u)+(scale==3u?w->x:0u),y;
+        if(x>=WIDTH)continue;
+        y=origin_y+((uint16_t)w->y<<1u)+(scale==3u?w->y:0u);
+        if(y>=HEIGHT)continue;
+#endif
         points[n].x=(uint8_t)x;points[n].y=(uint8_t)y;
         points[n].world=i;
         points[n].kind=i==g->current?(2u|POINT_HOME):((bits[i>>3]&(1u<<(i&7u)))?2u:1u);
@@ -351,9 +375,17 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     fill_bkg_rect(19u,2u,1u,ROWS,RAIL_TILE);
     fill_bkg_rect_attributes(0u,2u,1u,ROWS,0x0eu);
     fill_bkg_rect_attributes(19u,2u,1u,ROWS,0x2eu);
+#ifndef ST_LOCAL_CHART_REFERENCE
+    /* Every chart cell uses the same bank-1 palette, including blanks. */
+    fill_bkg_rect_attributes(1u,2u,COLS,ROWS,0x0eu);
+#endif
     VBK_REG=VBK_TILES;
     for(row=0u;row<ROWS;row++){
         uint8_t y;
+#ifndef ST_LOCAL_CHART_REFERENCE
+        const uint8_t top=(uint8_t)(row<<3u),end=(uint8_t)(top+8u);
+        const Point *p;
+#endif
         memset(&strip,0,sizeof(strip));
         if(!row || row==ROWS-1u)for(i=0u;i<COLS;i++){
             strip.pixels[((uint16_t)i<<4u)+(row?14u:0u)]=255u;
@@ -366,11 +398,22 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
                 plot(&strip,row,CX+ring[dy],y,1u);
             }
         }
+#ifdef ST_LOCAL_CHART_REFERENCE
         for(i=0u;i<arrows;i++)plot(&strip,row,arrow[i].x,arrow[i].y,3u);
         for(i=0u;i<n;i++){
             const Point *p=&points[i];
             uint8_t kind=p->kind&3u;
             if((int16_t)p->y<(int16_t)row*8-5 || p->y>=row*8u+13u)continue;
+#else
+        /* Skip primitives whose vertical extent cannot touch this strip.
+         * Preserve planet ordering, exact pixels and draw priority. */
+        for(i=0u,p=arrow;i<arrows;i++,++p)
+            if(p->y>=top && p->y<end)plot(&strip,row,p->x,p->y,3u);
+        for(i=0u,p=points;i<n;i++,++p){
+            uint8_t kind=p->kind&3u;
+            uint8_t reach=(p->kind&POINT_QUEST)?((p->kind&POINT_TRACKED)?5u:4u):kind>1u?1u:0u;
+            if((uint8_t)(p->y+reach)<top || p->y>=(uint8_t)(end+reach))continue;
+#endif
             plot(&strip,row,p->x,p->y,kind);
             if(kind>1u){
                 plot(&strip,row,p->x-1,p->y,kind);
