@@ -58,6 +58,31 @@ static void prep_span(STLocalStrip *strip,uint8_t first,uint8_t end,uint8_t rest
     prep_copy(strip->used+first,offsetof(Plan,strip)+offsetof(STLocalStrip,used)+first,n,restore);
 }
 void st_local_precache_reset(void) ST_GAME_BANKED {phase=PREP_INIT;}
+/* Only the current planet, fuel/raster scale, disclosed quest list and
+ * normalized tracked destination can change while landed. Coordinates,
+ * tech hues and directed wormholes change only at lifecycle/flight
+ * boundaries. The full reachable bitset is still compared on render. */
+static void context(const STGame *g,uint8_t tracked,uint8_t *key){
+    uint8_t i;
+    memset(key,0,ST_LOCAL_CACHE_KEY_BYTES);
+    key[0]=g->current;key[1]=g->fuel;
+    key[2]=st_game_fuel_tanks(g)<=14u?3u:2u;
+    key[3]=ST_SYSTEMS;
+    key[4]=st_map_quest_targets(g,key+5u+ST_MAP_REACHABLE_BYTES);
+    for(i=0u;i<key[4];i++)
+        if(key[5u+ST_MAP_REACHABLE_BYTES+i]==tracked)key[3]=tracked;
+}
+void st_local_precache_validate(const STGame *g,uint8_t tracked) ST_GAME_BANKED {
+    uint8_t key[ST_LOCAL_CACHE_KEY_BYTES],stored[ST_LOCAL_CACHE_KEY_BYTES];
+    uint8_t ready=st_local_cache_ready();
+    if(!ready && phase==PREP_INIT)return;
+    context(g,tracked,key);
+    if(ready)st_local_cache_copy(stored,ST_LOCAL_CACHE_KEY_OFFSET,sizeof(stored),1u);
+    else prep_copy(stored,offsetof(Plan,meta),sizeof(stored),1u);
+    if(memcmp(key,stored,5u) ||
+       memcmp(key+5u+ST_MAP_REACHABLE_BYTES,stored+5u+ST_MAP_REACHABLE_BYTES,ST_MAP_QUEST_MAX))
+        st_local_cache_reset();
+}
 /* Separate entry and end symbols for emulator-only cycle measurements. */
 void st_local_precache_slice_end(void){__asm nop __endasm;}
 static uint8_t batch(uint8_t index,uint8_t count,uint8_t limit){
@@ -73,12 +98,7 @@ void st_local_precache_work(const STGame *g,uint8_t tracked){
     const STSystem *home=&g->galaxy.systems[g->current];
     if(phase==PREP_INIT){
         memset(&m,0,sizeof(m));
-        m.key[0]=g->current;m.key[1]=g->fuel;
-        m.key[2]=st_game_fuel_tanks(g)<=14u?3u:2u;
-        m.key[3]=ST_SYSTEMS;
-        m.key[4]=st_map_quest_targets(g,m.key+5u+ST_MAP_REACHABLE_BYTES);
-        for(i=0u;i<m.key[4];i++)
-            if(m.key[5u+ST_MAP_REACHABLE_BYTES+i]==tracked)m.key[3]=tracked;
+        context(g,tracked,m.key);
         m.radius=g->fuel>20u?40u:(uint8_t)(m.key[2]*g->fuel);
         if(m.radius>42u)m.radius=42u;
         phase=PREP_RANGE;
@@ -282,8 +302,12 @@ void st_local_precache_work(const STGame *g,uint8_t tracked){
     }
     STORE(meta,&m,sizeof(m));
 }
-void st_local_precache_tick(const STGame *g,uint8_t tracked) ST_GAME_BANKED {
+void st_local_precache_tick(const STGame *g,uint8_t tracked,uint8_t arriving) ST_GAME_BANKED {
     if(st_local_cache_ready())return;
+    /* The measured init/range steps are the only work admitted during
+     * the arrival animation. Heavier raster layers wait for normal
+     * landed idle ticks. */
+    if(arriving && phase>PREP_RANGE)return;
     st_local_precache_work(g,tracked);
     st_local_precache_slice_end();
 }

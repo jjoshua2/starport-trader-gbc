@@ -112,25 +112,44 @@ static void restore_strip(Strip *strip,uint8_t row){
     set_bkg_tiles(1u,2u+row,COLS,1u,strip->used);
 }
 #endif
-static void local_text(uint8_t x,uint8_t row,const char *value,uint8_t heading){
-    uint8_t tiles[20],n=0u;
-    while(*value && n<20u-x){
+/* Encode the same glyph IDs into caller-owned tile rows, retaining
+ * tile zero for unwritten cells (not the custom space glyph). */
+static uint8_t local_text_tiles(uint8_t *tiles,uint8_t x,const char *value,uint8_t heading){
+    uint8_t n=x;
+    while(*value && n<20u){
         uint8_t ch=(uint8_t)*value++;
         if(ch<' ' || ch>126u)ch='?';
         tiles[n++]=heading && ch>='A' && ch<='Z'?
             LOCAL_HEADING_BASE+ch-'A':LOCAL_THIN_BASE+ch-' ';
     }
-    VBK_REG=VBK_TILES;
-    if(n)set_bkg_tiles(x,row,n,1u,tiles);
+    return n-x;
 }
+#ifdef ST_LOCAL_PACKET_REFERENCE
+static void local_text(uint8_t x,uint8_t row,const char *value,uint8_t heading){
+    uint8_t tiles[20],n=local_text_tiles(tiles,x,value,heading);
+    VBK_REG=VBK_TILES;
+    if(n)set_bkg_tiles(x,row,n,1u,tiles+x);
+}
+#endif
 /* The canonical thin digit glyphs use both bitplanes. Copy the exact
  * shapes into single-plane low/high digits so the key matches the
  * technology marker hues without allocating another sprite. */
-static void local_tech_legend(uint8_t known){
-    uint8_t digits[8u*16u],ids[8],i,j;
+static void local_tech_legend(uint8_t known
+#ifndef ST_LOCAL_PACKET_REFERENCE
+    ,uint8_t *row
+#endif
+){
+    uint8_t digits[8u*16u],i,j;
+#ifdef ST_LOCAL_PACKET_REFERENCE
+    uint8_t ids[8];
+#endif
     const uint8_t *src=st_local_thin_tiles+('0'-' ')*16u;
     for(i=0u;i<8u;i++){
+#ifdef ST_LOCAL_PACKET_REFERENCE
         ids[i]=ST_LOCAL_TECH_DIGITS+i;
+#else
+        row[5u+i]=ST_LOCAL_TECH_DIGITS+i;
+#endif
         for(j=0u;j<8u;j++,src+=2u){
             uint8_t index=(uint8_t)(i*16u+j*2u);
             digits[index]=(i&1u)?0u:src[0];
@@ -139,9 +158,14 @@ static void local_tech_legend(uint8_t known){
     }
     VBK_REG=VBK_TILES;
     set_bkg_data(ST_LOCAL_TECH_DIGITS,8u,digits);
+#ifdef ST_LOCAL_PACKET_REFERENCE
     local_text(0u,1u,"Tech",0u);
     set_bkg_tiles(5u,1u,8u,1u,ids);
     local_text(14u,1u,known?"*Quest":"+ Warp",0u);
+#else
+    local_text_tiles(row,0u,"Tech",0u);
+    local_text_tiles(row,14u,known?"*Quest":"+ Warp",0u);
+#endif
     st_local_tech_key();
     if(known)fill_bkg_rect_attributes(14u,1u,6u,1u,ST_UI_CAUTION);
     VBK_REG=VBK_TILES;
@@ -156,14 +180,23 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
     uint8_t valid=st_map_is_reachable(g,selected),scale=local_scale(g);
     int16_t x,y;
     char buf[22];
+#ifndef ST_LOCAL_PACKET_REFERENCE
+    uint8_t rows[3u*20u];
+#endif
     hide_sprite(CURSOR);
+#ifndef ST_LOCAL_PACKET_REFERENCE
+    memset(rows,0,sizeof(rows));
+#define FOOT_TEXT(x,y,v) local_text_tiles(rows+(uint8_t)((y)-FOOTER_ROW)*20u,x,v,0u)
+#else
+#define FOOT_TEXT(x,y,v) local_text(x,y,v,0u)
     fill_bkg_rect(0u,FOOTER_ROW,20u,3u,0u);
+#endif
     if(valid){
         const STSystem *dest=&g->galaxy.systems[selected];
         uint8_t quest=track_valid(g,selected);
         sprintf(buf,"%s%s",quest?"*":"",st_system_names[selected]);
         set_sprite_tile(CURSOR,quest?ST_LOCAL_QUEST_CURSOR_TILE:ST_LOCAL_CURSOR_TILE);
-        local_text(0u,FOOTER_ROW,buf,0u);
+        FOOT_TEXT(0u,FOOTER_ROW,buf);
         x=local_x(home,dest,scale);y=local_y(home,dest,scale);
         if(x>=4 && x<WIDTH-4 && y>=4 && y<HEIGHT-4)
             move_sprite(CURSOR,(uint8_t)(CHART_X+x+4),(uint8_t)(CHART_Y+y+12));
@@ -173,16 +206,21 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
             uint8_t cost=st_travel_distance(home,dest);
             sprintf(buf,"%upc %uL",(unsigned)cost,(unsigned)(g->fuel-cost));
         }
-        local_text(11u,FOOTER_ROW,buf,0u);
+        FOOT_TEXT(11u,FOOTER_ROW,buf);
         /* Original public chart metadata, not resource/status/stock.
          * The longest canonical government name fits in 19 cells. */
         sprintf(buf,"T%u %s",(unsigned)dest->market.tech,st_politics[dest->market.politics].name);
-        local_text(0u,16u,buf,0u);
-        local_text(0u,17u,"U/D Pick A:Go B:Port",0u);
+        FOOT_TEXT(0u,16u,buf);
+        FOOT_TEXT(0u,17u,"U/D Pick A:Go B:Port");
     }else{
-        local_text(0u,FOOTER_ROW,"NO ROUTES IN RANGE",0u);
-        local_text(0u,17u,"B: PORT",0u);
+        FOOT_TEXT(0u,FOOTER_ROW,"NO ROUTES IN RANGE");
+        FOOT_TEXT(0u,17u,"B: PORT");
     }
+#ifndef ST_LOCAL_PACKET_REFERENCE
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(0u,FOOTER_ROW,20u,3u,rows);
+#endif
+#undef FOOT_TEXT
     st_ui_color_row(FOOTER_ROW,valid?ST_UI_HEADING:ST_UI_INFO);
     st_ui_color_row(16u,ST_UI_INFO);
     st_ui_color_row(17u,ST_UI_INFO);
@@ -275,16 +313,23 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     set_bkg_palette(0u,1u,text_ink);
     set_bkg_palette(6u,1u,plot_ink);
     load_local_font();
+#ifndef ST_LOCAL_PACKET_REFERENCE
+    /* Reuse the strip scratch until raster generation begins. */
+    memset(strip.pixels,0,40u);
+#define HEAD_TEXT(x,y,v,h) local_text_tiles(strip.pixels+(y)*20u,x,v,h)
+#else
+#define HEAD_TEXT(x,y,v,h) local_text(x,y,v,h)
     fill_bkg_rect(0u,0u,20u,2u,0u);
-    local_text(0u,0u,"NAV / LOCAL",1u);
+#endif
+    HEAD_TEXT(0u,0u,"NAV / LOCAL",1u);
     sprintf(buf,"%u/%upc",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
-    local_text(12u,0u,buf,0u);
+    HEAD_TEXT(12u,0u,buf,0u);
     if(has_track){
         const STSystem *goal=&g->galaxy.systems[tracked];
         sprintf(buf,"Goal: %s",st_system_names[tracked]);
-        local_text(0u,1u,buf,0u);
+        HEAD_TEXT(0u,1u,buf,0u);
         sprintf(buf,"%u pc",(unsigned)st_travel_distance(home,goal));
-        local_text(14u,1u,buf,0u);
+        HEAD_TEXT(14u,1u,buf,0u);
 #ifndef ST_LOCAL_MARKER_CACHE_ENABLED
         arrows=st_local_raster_arrow(home,goal,arrow,scale,radius);
 #endif
@@ -293,12 +338,21 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     fill_bkg_rect_attributes(12u,0u,8u,1u,ST_UI_INFO);
     VBK_REG=VBK_TILES;
     st_ui_color_row(1u,has_track?ST_UI_CAUTION:ST_UI_INFO);
-    if(!has_track)local_tech_legend(known);
+    if(!has_track)local_tech_legend(known
+#ifndef ST_LOCAL_PACKET_REFERENCE
+        ,strip.pixels+20u
+#endif
+    );
+#ifndef ST_LOCAL_PACKET_REFERENCE
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(0u,0u,20u,2u,strip.pixels);
+#endif
+#undef HEAD_TEXT
     st_map_reachable_set(g,bits);
 #ifdef ST_LOCAL_CACHE_ENABLED
-    /* Coordinates are immutable during this hub/chart session; the
-     * dispatcher invalidates at career/flight/other page boundaries.
-     * Compare every remaining raster input, not a hash. */
+    /* Coordinates are immutable during a landed career visit.
+     * Career/flight boundaries reset; the opt-in worker rechecks
+     * navigation context after mutations. Compare the full raster key. */
     key[0]=g->current;key[1]=g->fuel;key[2]=scale;
     key[3]=has_track?tracked:ST_SYSTEMS;key[4]=known;
     memcpy(key+5u,bits,ST_MAP_REACHABLE_BYTES);
@@ -337,14 +391,25 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     VBK_REG=VBK_TILES;
 #if defined(ST_LOCAL_CACHE_ENABLED) && !defined(ST_LOCAL_CACHE_DMA_REFERENCE)
     if(cached)dma_restored=st_local_cache_try_dma();
+#ifndef ST_LOCAL_PACKET_REFERENCE
+    if(dma_restored){
+        /* 234 contiguous cached tile IDs fit in the existing 288-byte
+         * strip buffer. The GBDK rectangular writer still skips the
+         * offscreen map columns and preserves the rails. */
+        st_local_cache_copy(strip.pixels,ST_LOCAL_CACHE_TILE_BYTES,COLS*ROWS,1u);
+        set_bkg_tiles(1u,2u,COLS,ROWS,strip.pixels);
+    }
+#endif
 #endif
     for(row=0u;row<ROWS;row++){
  #ifdef ST_LOCAL_CACHE_ENABLED
         if(cached){
 #ifndef ST_LOCAL_CACHE_DMA_REFERENCE
             if(dma_restored){
+#ifdef ST_LOCAL_PACKET_REFERENCE
                 st_local_cache_copy(strip.used,ST_LOCAL_CACHE_TILE_BYTES+(uint16_t)row*COLS,COLS,1u);
                 set_bkg_tiles(1u,2u+row,COLS,1u,strip.used);
+#endif
                 continue;
             }
 #endif
