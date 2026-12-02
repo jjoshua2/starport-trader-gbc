@@ -286,7 +286,7 @@ def main(build_rom):
             assert after_pending[:3*BANK]==before_pending[:3*BANK]
             for _ in range(4):press(p,"b")
             expect(p,"Credits: 1500")
-            press(p,"b",settle=1000)
+            save_and_exit_port(p,settle=1000)
             p.stop()
             p=boot(rom)
             expect(p,"A: CONTINUE")
