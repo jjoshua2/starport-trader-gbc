@@ -6,7 +6,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, press, screen_lines
+from emulator_defeat_test import boot, press, screen_lines, title_state, open_title_menu
 
 
 def main(build_rom, planner):
@@ -21,7 +21,7 @@ def main(build_rom, planner):
         ram.write_bytes(saved_result)
 
         emulator = boot(rom)
-        assert "A: LAST RESULT" in screen_lines(emulator)
+        assert title_state(emulator)=="result"
         press(emulator, "a", settle=900)
         ending = screen_lines(emulator)
         assert "SETTLEMENT FOUNDED" in ending and "Credits: 1234" in ending, ending
@@ -48,6 +48,7 @@ def main(build_rom, planner):
         emulator.stop()
 
         emulator = boot(rom)
+        open_title_menu(emulator)
         press(emulator, "down")
         assert screen_lines(emulator) == rankings, screen_lines(emulator)
         emulator.stop()

@@ -7,7 +7,7 @@ import math
 import statistics
 from binascii import crc_hqx
 import sys
-from emulator_defeat_test import boot, screen_lines, HUB_FOOTERS
+from emulator_defeat_test import boot, screen_lines, HUB_FOOTERS, title_state, open_title_menu
 
 FPS=4194304/70224
 
@@ -117,7 +117,7 @@ def measure(rom, require_fast):
             local=Path(temp)/"latency.gbc"
             shutil.copyfile(rom,local)
             p=boot(local)
-            assert "START: NEW GAME" in screen_lines(p)
+            assert title_state(p)=="empty"
             assert not p.memory[0xFF4D]&0x80,"Title must run at normal speed"
             p.tick(delay,render=False)
             new,new_turbo=wait_hub(p,"start",3600,expect_turbo=require_fast)
@@ -152,7 +152,7 @@ def startup_sweep(rom,core_results):
             shutil.copyfile(rom,local)
             p=boot(local)
             try:
-                assert "START: NEW GAME" in screen_lines(p)
+                assert title_state(p)=="empty"
                 assert not p.memory[0xFF4D]&0x80
                 p.tick(delay,render=False)
                 elapsed,_=wait_hub(p,"start",3600,expect_turbo=True)

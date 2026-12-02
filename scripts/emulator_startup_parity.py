@@ -6,7 +6,7 @@ import shutil
 import sys
 import math
 import statistics
-from emulator_defeat_test import boot, screen_lines, PyBoy
+from emulator_defeat_test import boot, screen_lines, PyBoy, title_state, open_title_menu
 from emulator_latency_test import wait_hub, check_record, FPS
 
 def run(rom, delay):
@@ -15,7 +15,7 @@ def run(rom, delay):
         shutil.copyfile(rom,local)
         p=boot(local)
         try:
-            assert "START: NEW GAME" in screen_lines(p)
+            assert title_state(p)=="empty"
             p.tick(delay,render=False)
             frames,_=wait_hub(p,"start",3600,expect_turbo=True)
             stride=check_record(p,0xa000)
@@ -58,7 +58,7 @@ def run_matched_title(rom, delay, title_check=None):
                 if samples[0] >= target:
                     break
             assert samples[0] == target, ("title-loop synchronization", target, samples[0])
-            if title_check is None:assert "START: NEW GAME" in screen_lines(p)
+            if title_check is None:assert title_state(p)=="empty"
             else:title_check(p)
             assert not p.memory[0xff4d] & 0x80
             frames, _ = wait_hub(p, "start", 3600, expect_turbo=True)

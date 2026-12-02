@@ -12,6 +12,12 @@ on:
       - 'scripts/generate_cinematic_tiles.py'
       - 'scripts/emulator_title_art_review.py'
       - 'scripts/emulator_title_slots.py'
+      - 'scripts/emulator_defeat_test.py'
+      - 'scripts/emulator_latency_test.py'
+      - 'scripts/emulator_autosave_test.py'
+      - 'scripts/emulator_compact_save_test.py'
+      - 'scripts/emulator_service_test.py'
+      - 'scripts/profile_startup.py'
       - '.github/workflows/title-art-review.yml'
       - 'Makefile'
   workflow_dispatch:
@@ -46,6 +52,18 @@ jobs:
         run: python scripts/emulator_title_art_review.py build/title-before.gbc build/title-after.gbc build/career-replay-planner build/title-review
       - name: Four-family-slot title routing and unreadable-save safety
         run: python scripts/emulator_title_slots.py build/title-after.gbc build/career-replay-planner build/title-review/title-slots
+      - name: Production timing and save paths on approved title-on ROM
+        timeout-minutes: 6
+        env:
+          STORY_FONT_REVIEW: '1'
+        run: |
+          set -euo pipefail
+          python scripts/emulator_latency_test.py build/title-after.gbc
+          python scripts/profile_startup.py build/title-after.gbc
+          python scripts/emulator_autosave_test.py build/title-after.gbc build/career-replay-planner
+          python scripts/emulator_compact_save_test.py build/title-after.gbc build/career-replay-planner
+          python scripts/emulator_service_test.py build/title-after.gbc build/career-replay-planner
+          python scripts/emulator_preview_career_test.py build/title-after.gbc build/career-replay-planner
       - name: Verify all production quest scenes coexist with the approved title
         run: python scripts/emulator_production_quests.py build/title-after.gbc build/career-replay-planner build/title-review/production-quests
       - name: Verify all eight native spaceports on the title-preview cartridge

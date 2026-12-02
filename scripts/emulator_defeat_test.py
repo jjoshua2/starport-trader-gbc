@@ -27,6 +27,69 @@ def press(emulator, button, settle=240):
     emulator.tick(settle)
 
 
+
+@lru_cache(maxsize=1)
+def splash_data():
+    header=Path(__file__).resolve().parents[1]/"src/title_art_tiles.h"
+    if not header.exists():return None
+    src=header.read_text()
+    def read(name):
+        m=re.search(r"static const uint8_t "+name+r"\[\d+\] = \{(.*?)\};",src,re.S)
+        assert m,name
+        return bytes(int(v,16) for v in re.findall(r"0x[0-9a-f]+",m.group(1)))
+    return tuple(read(n) for n in ("title_patterns","title_tiles","title_attrs","title_prompt_tiles","title_prompt_attrs"))
+
+def splash_state(p):
+    """Recognize actual published splash, including save-dependent prompt.
+    Never infer status from SRAM or change controller state."""
+    data=splash_data()
+    if data is None:return None
+    patterns,tiles,attrs,prompts,prompt_attrs=data
+    # First reject any other screen cheaply; then compare all visible
+    # map cells, and immutable prompt glyphs in their actual VRAM bank.
+    if bytes(p.memory[0,0x9800:0x9814])!=tiles[:20]:return None
+    prompt=bytes(p.memory[0,0x9a00:0x9a14])
+    for index,state in enumerate(("empty","active","result","unreadable")):
+        if prompt!=prompts[20*index:20*(index+1)]:continue
+        expected=tiles[:320]+prompt+tiles[340:]
+        for row in range(18):
+            address=0x9800+32*row
+            if bytes(p.memory[0,address:address+20])!=expected[20*row:20*(row+1)]:break
+            baseline=prompt_attrs[20*index:20*(index+1)] if row==16 else attrs[20*row:20*(row+1)]
+            actual=bytes(p.memory[1,address:address+20])
+            if any(a!=b and not ((a&0xf8)==(b&0xf8) and
+                   (((1<=row<6 or row in (16,17)) and a&7==6) or
+                    (row==15 and b&7==5 and a&7==7)))
+                   for a,b in zip(actual,baseline)):break
+        else:
+            for tile in set(prompt):
+                address=glyph_address(p,tile)
+                if bytes(p.memory[1,address:address+16])!=patterns[tile*16:(tile+1)*16]:break
+            else:return state
+    return None
+
+def title_state(p):
+    """Return actual title status on either diagnostic or shipping UI."""
+    state=splash_state(p)
+    if state is not None:return state
+    rows=screen_lines(p)
+    if rows[1]=="CAREER MENU" and rows[3].startswith("Active slot: "):
+        status=rows[7]
+    elif rows[12]=="START: NEW GAME" and rows[17].startswith("UP:SLOTS "):
+        status=rows[13]
+    else:return None
+    return {"A: CONTINUE":"active","A: LAST RESULT":"result","SAVE UNREADABLE":"unreadable",
+            "NEW? RIGHT: GUIDE":"empty","No saved career":"empty"}.get(status)
+
+def open_title_menu(p,settle=240):
+    """Enter the secondary menu explicitly; legacy title is its own menu."""
+    assert title_state(p) is not None,screen_lines(p)
+    if splash_state(p) is not None:
+        press(p,"select",settle=settle)
+        assert screen_lines(p)[1]=="CAREER MENU",screen_lines(p)
+    return screen_lines(p)[1]=="CAREER MENU"
+
+
 @lru_cache(maxsize=16)
 def terminal_data(frontier=False, *, tech=None):
     if tech is None:tech=0 if frontier else 7
@@ -258,7 +321,7 @@ def save_and_exit_port(p, settle=240):
     p.tick(150,render=False)
     p.button_release("start")
     p.tick(settle)
-    assert "A: CONTINUE" in screen_lines(p),screen_lines(p)
+    assert title_state(p)=="active",screen_lines(p)
 
 @lru_cache(maxsize=None)
 def experiment_offer_data(name):
@@ -510,8 +573,8 @@ def main(build_rom):
         saved_result = ram.read_bytes()
 
         emulator = boot(rom)
-        assert "A: LAST RESULT" in screen_lines(emulator)
-        assert "A: CONTINUE" not in screen_lines(emulator)
+        assert title_state(emulator)=="result"
+        assert title_state(emulator)!="active"
         press(emulator, "a", settle=900)
         assert screen_lines(emulator) == ending, "Last Result did not restore the exact defeat result"
         assert check_ending_art(emulator,"defeat")==art
