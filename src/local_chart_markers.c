@@ -83,7 +83,6 @@ void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n)
     uint8_t scanlines[ST_LOCAL_HEIGHT],i,pass,slot=1u;
 #ifdef ST_LOCAL_MARKER_CACHE_ENABLED
     uint8_t records[ST_LOCAL_MARKER_CACHE_BYTES];
-    memset(records,0,sizeof(records));
 #endif
     memset(scanlines,0,sizeof(scanlines));
     local_markers_begin();
@@ -118,7 +117,9 @@ void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n)
     }
 #ifdef ST_LOCAL_MARKER_CACHE_ENABLED
     records[0]=slot-1u;
-    st_local_cache_copy(records,ST_LOCAL_MARKER_CACHE_OFFSET,sizeof(records),0u);
+    /* Only the initialized prefix is live. Unused slots are always
+     * hidden and a stale suffix is never read by the restore loop. */
+    st_local_cache_copy(records,ST_LOCAL_MARKER_CACHE_OFFSET,(uint16_t)(slot*2u-1u),0u);
 #endif
     SHOW_SPRITES;
 }
