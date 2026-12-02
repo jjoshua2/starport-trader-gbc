@@ -322,6 +322,10 @@ test-generation-balance: build/test_quest_routes build/test_quest_routes-referen
 	./build/test_quest_routes $(ROUTE_AUDIT_ARGS) > build/generation-candidate.txt
 	./build/test_quest_routes-reference $(ROUTE_AUDIT_ARGS) > build/generation-reference.txt
 	$(PYTHON) scripts/compare_generation_balance.py build/generation-reference.txt build/generation-candidate.txt
+.PHONY: test-placement-parity
+test-placement-parity: $(ROM)
+	$(MAKE) ROM=build/starport-trader-reference-placement.gbc GBC_CPPFLAGS=-DST_PLACEMENT_REFERENCE
+	$(PYTHON) scripts/emulator_startup_parity.py $(ROM) build/starport-trader-reference-placement.gbc 32
 test-startup-headroom: $(ROM)
 	$(MAKE) ROM=build/starport-trader-reference-headroom.gbc GBC_CPPFLAGS=-DST_HEADROOM_REFERENCE
 	$(PYTHON) scripts/emulator_startup_parity.py $(ROM) build/starport-trader-reference-headroom.gbc 32
