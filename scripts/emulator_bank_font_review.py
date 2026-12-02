@@ -38,7 +38,7 @@ def compare_maps(original,thin,medium,headings):
 def run(rom,planner,out,kind):
     out.mkdir(parents=True,exist_ok=True)
     body=glyphs("ui_font_tiles",1520)
-    heads=glyphs("ui_heading_tiles",416)
+    heads=glyphs("ui_heading_tiles",848)[:26*16]
     maps,measurements={},{}
     with TemporaryDirectory(prefix="bank-font-") as tmp:
         for world in ("Frolix","Tarchannen"):
