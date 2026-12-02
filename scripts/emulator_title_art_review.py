@@ -48,13 +48,24 @@ def capture(rom,planner,out,label,expected):
             frames[0].save(out/(label+"-native.png"))
             frames[0].resize((480,432),Image.Resampling.NEAREST).save(out/(label+"-3x.png"))
             frames[0].save(out/(label+"-motion.gif"),save_all=True,append_images=frames[1:],duration=268,loop=0)
-            press(p,"select");assert "SELECT: NAME" in screen_lines(p) or any("SKILL" in row.upper() for row in screen_lines(p)),screen_lines(p)
+            press(p,"select");assert "AUTO NAME" in screen_lines(p),screen_lines(p)
             press(p,"b");verify_art(p,expected);assert screen_lines(p)[12:]==rows
             press(p,"up");assert any("SLOT" in row for row in screen_lines(p)),screen_lines(p)
             press(p,"b");verify_art(p,expected)
             press(p,"down");assert any("RANK" in row.upper() or "HIGH SCORE" in row.upper() for row in screen_lines(p)),screen_lines(p)
             press(p,"b");verify_art(p,expected)
             assert cartridge(p)==initial,"Read-only title controls changed career SRAM"
+            # Existing settings route, not a test-only memory mutation.
+            press(p,"right");assert "FLIGHT CONTROLS" in screen_lines(p)
+            press(p,"a");assert "Reduced motion: ON" in screen_lines(p)
+            press(p,"b");verify_art(p,expected)
+            p.tick(1,render=True)
+            still=p.screen.image.convert("RGB")
+            p.tick(128,render=True)
+            assert p.screen.image.convert("RGB").tobytes()==still.tobytes(),"Reduced-motion title animates"
+            still.save(out/(label+"-reduced-motion.png"))
+            changed=cartridge(p)
+            assert changed[:8190]==initial[:8190] and changed[8191:]==initial[8191:], "Motion setting changed career or selector"
         finally:p.stop(save=False)
         local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output([str(planner.resolve()),"--dock-tech-7"]))
         p=boot(local)
@@ -71,6 +82,11 @@ def main(before,after,planner,out):
     out.mkdir(parents=True,exist_ok=True)
     capture(before,planner,out,"before",arrays(ROOT/"src/cinematic_tiles.h"))
     capture(after,planner,out,"after",arrays(ROOT/"src/title_art_tiles.h"))
+    with Image.open(out/"before-native.png") as before_img, Image.open(out/"after-native.png") as after_img:
+        comparison=Image.new("RGB",(320,144))
+        comparison.paste(before_img.convert("RGB"),(0,0))
+        comparison.paste(after_img.convert("RGB"),(160,0))
+        comparison.resize((960,432),Image.Resampling.NEAREST).save(out/"comparison-3x.png")
     starts=[]
     for delay in (0,17,59,103):
         af,aa,at=run_matched_title(after,delay)
