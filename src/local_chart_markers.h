@@ -16,4 +16,6 @@ void st_local_tech_key(void) ST_GAME_BANKED;
 typedef struct {uint8_t x,y,kind,world;} STLocalPoint;
 /* Foreground local-map entry; no persistent state or save changes. */
 void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n) ST_GAME_BANKED;
+/* Call only on a complete local raster cache key hit. */
+void st_local_markers_restore(const STGame *g,uint8_t scale) ST_GAME_BANKED;
 #endif

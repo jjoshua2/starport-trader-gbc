@@ -11,6 +11,7 @@ from emulator_defeat_test import boot, press, screen_lines
 from emulator_interrupted_save import cartridge
 from emulator_latency_test import FPS
 from emulator_menu_clear_latency import planes, pixels
+from profile_startup import symbols
 
 def local_rows(p):
     def decode(tile):
@@ -65,17 +66,17 @@ def transition(p,key,label,expected=None):
     assert state(p)==expected,(label,"display or OAM changed after completed frame")
     return frame
 
-def protected_wram(p):
-    # Bank 3 legitimately belongs to the galaxy map. Bank 4 owns only
-    # offsets 0..4006 in the cache build. Check all other spare banks and
-    # the unused tail, including the final byte of each WRAM region.
+def protected_wram(p,tail=4007):
+    # Bank 3 legitimately belongs to the galaxy map. Bank 4 owns
+    # offsets 0..4006 (CPU cache) or 0..4085 (marker cache). Check
+    # the entire remaining tail and every unrelated spare bank.
     def region(bank,start):
         return bytes(p.memory[bank,start:0xdfff])+bytes([p.memory[bank,0xdfff]])
     assert (p.memory[0xff70]&7)<=1, "live stack bank was not restored"
-    return tuple(region(b,0xd000) for b in (2,5,6,7))+(region(4,0xd000+4007),)
+    return tuple(region(b,0xd000) for b in (2,5,6,7))+(region(4,0xd000+tail),)
 
 
-def exercise(rom,initial,target=None,expected=None):
+def exercise(rom,initial,target=None,expected=None,marker_candidate=False):
     with TemporaryDirectory(prefix="starport-local-latency-") as tmp:
         local=Path(tmp)/"chart.gbc"
         shutil.copyfile(rom,local)
@@ -94,12 +95,36 @@ def exercise(rom,initial,target=None,expected=None):
                 press(p,"a");press(p,"b");press(p,"b")
             page(p,"hub")
             out=[]
-            guards=protected_wram(p) if "--cache" in sys.argv else None
+            tail=4086 if marker_candidate else 4007
+            guards=protected_wram(p,tail) if "--cache" in sys.argv or "--markers" in sys.argv else None
+            marker_calls=[]
+            if marker_candidate and "--markers" in sys.argv:
+                names=symbols(rom.with_suffix(".noi"))
+                for name in ("st_local_markers_draw","st_local_markers_restore"):
+                    bank,addr=names[name]
+                    p.hook_register(bank,addr,marker_calls.append,name)
             def step(key,label):
                 want=None if expected is None else expected[len(out)][1]
+                prior=len(marker_calls)
                 out.append((label,transition(p,key,label,want)))
+                if marker_candidate and "--markers" in sys.argv:
+                    observed=marker_calls[prior:]
+                    if label.startswith("local"):
+                        name="st_local_markers_restore" if label in ("local-scale","local-repeat") else "st_local_markers_draw"
+                        assert observed==[name],(label,observed)
+                        count=p.memory[4,0xd000+4007]
+                        assert 1<=count<=39,(label,count)
+                        for slot in range(1,count+1):
+                            world=p.memory[4,0xd000+4007+2*slot-1]
+                            style=p.memory[4,0xd000+4007+2*slot]
+                            assert world<120 and (style&7)<=4 and (style>>3)<=3,(label,slot,world,style)
+                            addr=0xfe00+slot*4
+                            assert p.memory[addr]>0 and p.memory[addr+1]>0,(label,slot)
+                            assert p.memory[addr+2]==240+(style&7) and p.memory[addr+3]==style>>3,(label,slot,style)
+                        assert all(p.memory[0xfe00+slot*4]==0 for slot in range(count+1,40)),(label,count)
+                    else:assert not observed,(label,observed)
                 if guards is not None:
-                    assert protected_wram(p)==guards,(label,"unrelated WRAM or bank-4 tail changed")
+                    assert protected_wram(p,tail)==guards,(label,"unrelated WRAM or bank-4 tail changed")
                 if label.startswith("local") and target:
                     assert local_rows(p)[1].startswith("Goal: "+target),local_rows(p)
             step("b","local-direct")
@@ -115,6 +140,10 @@ def exercise(rom,initial,target=None,expected=None):
                 # outside its permitted lifetime. A miss must regenerate
                 # the border even though the chart key has not changed.
                 p.memory[4,0xd000]=p.memory[4,0xd000]^0xff
+                if marker_candidate and "--markers" in sys.argv:
+                    # Invalidation must discard the admitted-marker list too.
+                    p.memory[4,0xd000+4007]=0xff
+                    p.memory[4,0xd000+4008]=0xff
                 step("b","local-invalidated")
                 step("b","hub")
             assert cartridge(p)==before,"Read-only navigation wrote cartridge SRAM"
@@ -124,13 +153,14 @@ def exercise(rom,initial,target=None,expected=None):
 def main():
     candidate,reference,planner=map(Path,sys.argv[1:4])
     fast,slow=[],[]
+    warm_fast,warm_slow=[],[]
     for fixture,target in (("--local-trade-chart",None),("--quest-navigator","Daled"),
                            ("--local-low-fuel-quest",None),("--local-edge-quest",None),
                            ("--equipment-overview",None),("--map-header-width","Gemulon")):
         initial=subprocess.check_output([planner.resolve(),fixture])
         expected=exercise(reference,initial,target)
         old=exercise(reference,initial,target,expected)
-        new=exercise(candidate,initial,target,expected)
+        new=exercise(candidate,initial,target,expected,marker_candidate="--markers" in sys.argv or "--cache" in sys.argv)
         assert len(new)==len(old)==len(expected)
         for (label,a),(other,b) in zip(new,old):
             assert label==other
@@ -139,14 +169,24 @@ def main():
                 fast.append(a);slow.append(b)
                 # A cold miss copies sparse patterns into spare WRAM.
                 # Warm entries must save substantial time; record cold cost.
-                if "--cache" in sys.argv:
+                if "--markers" in sys.argv:
+                    if label in ("local-direct","local-invalidated"):assert a<=b+2,(fixture,label,a,b)
+                    else:
+                        warm_fast.append(a);warm_slow.append(b)
+                        assert a<=b+1,(fixture,label,a,b)
+                elif "--cache" in sys.argv:
                     if label in ("local-direct","local-invalidated"):assert a<=b+4,(fixture,label,a,b)
                     else:assert a<=b-5,(fixture,label,a,b)
                 else:assert a<=b+1,(fixture,label,a,b)
     print(f"LOCAL_LATENCY entry mean {statistics.mean(fast):.2f}f vs {statistics.mean(slow):.2f}f "
           f"({statistics.mean(fast)/FPS*1000:.1f} vs {statistics.mean(slow)/FPS*1000:.1f}ms), "
           f"max {max(fast)}f vs {max(slow)}f",flush=True)
-    assert sum(fast)<sum(slow),(fast,slow)
+    if "--markers" in sys.argv:
+        assert len(warm_fast)==len(warm_slow)==12
+        print(f"MARKER_CACHE warm mean {statistics.mean(warm_fast):.2f}f vs {statistics.mean(warm_slow):.2f}f",flush=True)
+        assert sum(warm_fast)<sum(warm_slow),(warm_fast,warm_slow)
+        print("PASS: exact cached marker restore, poisoned invalidation, mapped tile/palette and bank-tail isolation")
+    else:assert sum(fast)<sum(slow),(fast,slow)
     print("PASS: exact full map, native pixels and OAM; six read-only fixtures; faster normal-speed local entries")
 
 if __name__=="__main__":main()

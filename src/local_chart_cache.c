@@ -6,6 +6,9 @@
 #include "local_chart_cache.h"
 #ifdef ST_LOCAL_CACHE_ENABLED
 typedef char cache_fits_bank[(ST_LOCAL_CACHE_KEY_OFFSET+ST_LOCAL_CACHE_KEY_BYTES<=4096u)?1:-1];
+#ifdef ST_LOCAL_MARKER_CACHE_ENABLED
+typedef char markers_fit_bank[(ST_LOCAL_MARKER_CACHE_OFFSET+ST_LOCAL_MARKER_CACHE_BYTES<=4096u)?1:-1];
+#endif
 static uint8_t valid;
 #define ST_WRAM_COPY_BANK 4
 #define ST_WRAM_COPY_CHUNK local_cache_chunk

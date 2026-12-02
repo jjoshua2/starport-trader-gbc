@@ -396,7 +396,9 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
         local_text(0u,1u,buf,0u);
         sprintf(buf,"%u pc",(unsigned)st_travel_distance(home,goal));
         local_text(14u,1u,buf,0u);
+#ifndef ST_LOCAL_MARKER_CACHE_ENABLED
         arrows=make_arrow(home,goal,arrow,scale,radius);
+#endif
     }
     st_ui_color_row(0u,ST_UI_HEADING);
     fill_bkg_rect_attributes(12u,0u,8u,1u,ST_UI_INFO);
@@ -414,6 +416,10 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     memset(key+5u+ST_MAP_REACHABLE_BYTES,0,ST_MAP_QUEST_MAX);
     memcpy(key+5u+ST_MAP_REACHABLE_BYTES,quests,known);
     cached=st_local_cache_match(key);
+#endif
+#ifdef ST_LOCAL_MARKER_CACHE_ENABLED
+    if(!cached){
+        if(has_track)arrows=make_arrow(home,&g->galaxy.systems[tracked],arrow,scale,radius);
 #endif
 #ifdef ST_LOCAL_CHART_REFERENCE
     for(i=0u;i<ST_SYSTEMS;i++){
@@ -440,6 +446,9 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
         }
         ++n;
     }
+#ifdef ST_LOCAL_MARKER_CACHE_ENABLED
+    }
+#endif
 #ifdef ST_LOCAL_CACHE_ENABLED
     if(!cached){
 #endif
@@ -542,10 +551,19 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
         for(i=0u;i<label_count;i++)draw_label(&strip,row,&labels[i]);
         publish_strip(&strip,row);
     }
+#ifdef ST_LOCAL_MARKER_CACHE_ENABLED
+    if(cached)st_local_markers_restore(g,scale);
+    else{
+        st_local_markers_draw(g,points,n);
+        /* Publish validity only after both raster and marker records. */
+        st_local_cache_seal(key);
+    }
+#else
 #ifdef ST_LOCAL_CACHE_ENABLED
     if(!cached)st_local_cache_seal(key);
 #endif
     st_local_markers_draw(g,points,n);
+#endif
     st_move_local_target(g,selected);
 }
 void st_draw_tracking(const STGame *g,uint8_t cursor,uint8_t tracked) ST_GAME_BANKED {

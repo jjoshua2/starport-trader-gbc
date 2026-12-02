@@ -7,6 +7,7 @@
 #include <gb/cgb.h>
 #include <string.h>
 #include "local_chart_markers.h"
+#include "local_chart_cache.h"
 #define TECH_TILE 240u
 /* Same four technology families as the full technology chart.
  * Low/high levels differ in brightness. Far worlds use a muted
@@ -64,9 +65,8 @@ void st_local_tech_key(void) ST_GAME_BANKED {
     }
     VBK_REG=VBK_TILES;
 }
-void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n) ST_GAME_BANKED {
-    uint8_t scanlines[ST_LOCAL_HEIGHT],i,pass,slot=1u;
-    memset(scanlines,0,sizeof(scanlines));
+static void local_markers_begin(void){
+    uint8_t i;
     for(i=0u;i<40u;i++)hide_sprite(i);
     SPRITES_8x8;
     VBK_REG=VBK_TILES;
@@ -78,6 +78,15 @@ void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n)
     set_sprite_palette(7u,1u,cursor_ink);
     set_sprite_tile(ST_LOCAL_CURSOR,ST_LOCAL_CURSOR_TILE);
     set_sprite_prop(ST_LOCAL_CURSOR,S_BANK|7u);
+}
+void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n) ST_GAME_BANKED {
+    uint8_t scanlines[ST_LOCAL_HEIGHT],i,pass,slot=1u;
+#ifdef ST_LOCAL_MARKER_CACHE_ENABLED
+    uint8_t records[ST_LOCAL_MARKER_CACHE_BYTES];
+    memset(records,0,sizeof(records));
+#endif
+    memset(scanlines,0,sizeof(scanlines));
+    local_markers_begin();
     /* Home first, then all reachable stops, then distant worlds.
      * Reserve OAM slot zero and one slot on every scanline for the
      * independent moving reticle. Never exceed the hardware limit of
@@ -98,7 +107,47 @@ void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n)
         set_sprite_tile(slot,tile);
         set_sprite_prop(slot,tech>>1u);
         move_sprite(slot,(uint8_t)(ST_LOCAL_X+p->x+4u),(uint8_t)(ST_LOCAL_Y+p->y+12u));
+#ifdef ST_LOCAL_MARKER_CACHE_ENABLED
+        /* Preserve the admission order and exact tile/palette. Each
+         * world fits in one byte; five tile variants and four palettes
+         * require only five bits. Unadmitted slots remain hidden. */
+        records[slot*2u-1u]=p->world;
+        records[slot*2u]=(uint8_t)((tile-TECH_TILE)|((tech>>1u)<<3u));
+#endif
         ++slot;
+    }
+#ifdef ST_LOCAL_MARKER_CACHE_ENABLED
+    records[0]=slot-1u;
+    st_local_cache_copy(records,ST_LOCAL_MARKER_CACHE_OFFSET,sizeof(records),0u);
+#endif
+    SHOW_SPRITES;
+}
+#ifdef ST_LOCAL_MARKER_CACHE_ENABLED
+/* Only the already admitted markers are projected on a hit. The
+ * raster key and dispatcher guarantee unchanged galaxy geometry,
+ * technology, fuel, quests and scale. Keep normal sprite setup and
+ * hide all unused slots exactly as on a miss; selection remains live. */
+void st_local_markers_restore(const STGame *g,uint8_t scale) ST_GAME_BANKED {
+    uint8_t records[ST_LOCAL_MARKER_CACHE_BYTES],slot,count;
+    const STSystem *home=&g->galaxy.systems[g->current];
+    st_local_cache_copy(records,ST_LOCAL_MARKER_CACHE_OFFSET,sizeof(records),1u);
+    count=records[0];
+    if(count>39u)count=39u;
+    local_markers_begin();
+    for(slot=1u;slot<=count;slot++){
+        uint8_t world=records[slot*2u-1u],style=records[slot*2u];
+        const STSystem *w;
+        int16_t dx,dy,x,y;
+        if(world>=ST_SYSTEMS || (style&7u)>4u || (style>>3u)>3u)continue;
+        w=&g->galaxy.systems[world];
+        dx=(int16_t)w->x-home->x;dy=(int16_t)w->y-home->y;
+        x=ST_LOCAL_WIDTH/2+dx+dx+(scale==3u?dx:0);
+        y=ST_LOCAL_HEIGHT/2+dy+dy+(scale==3u?dy:0);
+        if(x<4 || x>=ST_LOCAL_WIDTH-4 || y<4 || y>=ST_LOCAL_HEIGHT-4)continue;
+        set_sprite_tile(slot,TECH_TILE+(style&7u));
+        set_sprite_prop(slot,style>>3u);
+        move_sprite(slot,(uint8_t)(ST_LOCAL_X+x+4),(uint8_t)(ST_LOCAL_Y+y+12));
     }
     SHOW_SPRITES;
 }
+#endif
