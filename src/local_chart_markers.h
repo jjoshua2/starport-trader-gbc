@@ -7,6 +7,8 @@
 #define ST_LOCAL_X 8
 #define ST_LOCAL_Y 16
 #define ST_LOCAL_CURSOR 0u
+#define ST_LOCAL_CURSOR_TILE 255u
+#define ST_LOCAL_QUEST_CURSOR_TILE 254u
 #define ST_LOCAL_TECH_DIGITS 217u
 /* Install key palettes and the matching row-1 attributes, using the
  * same low/high colors as the planet markers. */
