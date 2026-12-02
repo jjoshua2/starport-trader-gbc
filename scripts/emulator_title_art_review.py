@@ -15,10 +15,13 @@ def arrays(path,preview):
     def get(n):
         m=re.search(r"static const uint8_t "+n+r"\[\d+\] = \{(.*?)\};",s,re.S)
         return bytes(int(v,16) for v in re.findall(r"0x[0-9a-f]+",m.group(1)))
-    return (get("title_patterns"),get("title_tiles"),get("title_attrs"),get("title_prompt_tiles") if preview else b"",get("title_prompt_attrs") if preview else b"")
+    first=int(re.search(r"#define ST_TITLE_MOON_FIRST (\d+)u",s).group(1)) if preview else 0
+    count=int(re.search(r"#define ST_TITLE_MOON_COUNT (\d+)u",s).group(1)) if preview else 0
+    moon=get("title_moon_patterns") if preview else b""
+    return (get("title_patterns"),get("title_tiles"),get("title_attrs"),get("title_prompt_tiles") if preview else b"",get("title_prompt_attrs") if preview else b"",first,count,moon)
 
 def verify_art(p,expected,prompt=0,animated=True):
-    patterns,tiles,attrs,pt,pa=expected
+    patterns,tiles,attrs,pt,pa,first,count,moon=expected
     if pt:
         tiles=tiles[:320]+pt[20*prompt:20*(prompt+1)]+tiles[340:]
         attrs=attrs[:320]+pa[20*prompt:20*(prompt+1)]+attrs[340:]
@@ -30,14 +33,25 @@ def verify_art(p,expected,prompt=0,animated=True):
         base=attrs[20*row:20*(row+1)]
         for col,(a,b) in enumerate(zip(actual,base)):
             if a!=b:
-                assert pt and animated and 1<=row<6 and a==((b&0xf8)|6),("attrs",row,col,a,b)
+                assert pt and animated and (1<=row<6 or row in (16,17)) and a==((b&0xf8)|6),("attrs",row,col,a,b)
                 columns.add(col)
     assert len(columns)<=2 and (len(columns)<2 or max(columns)-min(columns)==1),columns
+    # The dynamic region must always match a generated moon phase;
+    # every other pattern is immutable, including prompts and scenery.
+    phase=0
+    if count:
+        actual=b"".join(bytes(p.memory[1,glyph_address(p,t):glyph_address(p,t)+16]) for t in range(first,first+count))
+        stride=count*16
+        matches=[i for i in range(len(moon)//stride) if actual==moon[i*stride:(i+1)*stride]]
+        assert matches, "moon surface differs from generated frames"
+        if not animated:assert 0 in matches
+        phase=matches[0]
     for tile in set(tiles):
+        if first<=tile<first+count:continue
         addr=glyph_address(p,tile)
         assert bytes(p.memory[1,addr:addr+16])==patterns[tile*16:(tile+1)*16]
     assert not p.memory[0xff4d]&0x80
-    return columns
+    return columns,phase
 
 def capture(rom,planner,out,label,expected,preview):
     with TemporaryDirectory(prefix="title-review-") as d:
@@ -51,17 +65,26 @@ def capture(rom,planner,out,label,expected,preview):
             rows=screen_lines(p)[12:]
             frames=[]
             glints=set()
+            phases=set()
             flames=set()
-            for i in range(64):
+            positions=[]
+            for i in range(160 if preview else 64):
                 p.tick(4,render=True)
-                glints.update(verify_art(p,expected))
+                cols,phase=verify_art(p,expected)
+                glints.update(cols);phases.add(phase)
                 if not preview:assert screen_lines(p)[12:]==rows
                 flames.add((p.memory[0xfe00+12*4],p.memory[0xfe00+12*4+2]))
+                positions.append(p.memory[0xfe01])
                 frames.append(p.screen.image.convert("RGB"))
             assert len({im.tobytes() for im in frames})>2,"Title shuttle no longer animates"
             if preview:
                 assert len(glints)==20,("logo sweep did not cover width",glints)
+                assert len(phases)>=12,("moon did not rotate",phases)
                 assert len({tile for y,tile in flames if y})>=2 and any(y==0 for y,tile in flames),("missing engine sputter",flames)
+                # No reversed motion while visible, and a fully offscreen interval.
+                visible=[x for x in positions if 8<=x<168]
+                assert len(visible)>30 and any(x>=168 or x<8 for x in positions)
+                assert all(b>=a or (a>=164 and b<=10) for a,b in zip(visible,visible[1:])),positions
             frames[0].save(out/(label+"-native.png"))
             frames[0].resize((480,432),Image.Resampling.NEAREST).save(out/(label+"-3x.png"))
             frames[0].save(out/(label+"-motion.gif"),save_all=True,append_images=frames[1:],duration=67,loop=0)

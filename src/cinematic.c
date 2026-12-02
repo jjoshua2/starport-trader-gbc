@@ -168,6 +168,7 @@ void st_cinematic_clear(void) __banked {
 }
 
 #ifdef ST_TITLE_ART_PREVIEW
+static uint8_t title_ship_position;
 static void title_freighter(uint8_t x,uint8_t y){
     /* Short, long and briefly extinguished flame, no randomness or waits.
      * Reduced motion shows a fixed short flame. */
@@ -184,7 +185,8 @@ void st_cinematic_title_prompt(uint8_t prompt) __banked {
     mural_rows=18u;
     prepare_objects();
     ship_tiles(FIRST_SHIP,PLAYER_TILES,PAL_PLAYER,0);
-    title_freighter(32u,82u);
+    title_ship_position=64u;
+    title_freighter(32u,70u);
     SHOW_SPRITES;
 }
 #else
@@ -280,10 +282,14 @@ void st_cinematic_tick(void) __banked {
     if ((frame & 3u) != 0u) return;
     if (scene == CINE_TITLE) {
 #ifdef ST_TITLE_ART_PREVIEW
-        /* Slow hover, independent engine flicker, brief logo sweep. */
-        drift=(frame>>3u)&31u;
-        if(drift>16u)drift=32u-drift;
-        title_freighter(32u+drift,82u-(drift>>2u));
+        /* Fly left to right, including a fully offscreen interval.
+         * x=-32..167 maps to native OBJ coordinates with byte wrapping.
+         * At each wrap every part of the hull and exhaust is offscreen. */
+        title_ship_position+=2u;
+        if(title_ship_position>=200u)title_ship_position=0u;
+        drift=(frame>>5u)&3u;
+        if(drift>2u)drift=4u-drift;
+        title_freighter((uint8_t)(title_ship_position-32u),70u-drift);
         st_title_art_glint(frame);
 #else
         drift = (frame >> 4u) & 7u;

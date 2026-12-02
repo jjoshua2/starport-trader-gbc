@@ -7,6 +7,8 @@ on:
       - 'src/title_art_tiles.h'
       - 'src/title_art.c'
       - 'scripts/generate_title_art_tiles.mjs'
+      - 'src/arrival_vista_0_tiles.h'
+      - 'scripts/ui_glyphs.mjs'
       - 'scripts/generate_cinematic_tiles.py'
       - 'scripts/emulator_title_art_review.py'
       - '.github/workflows/title-art-review.yml'

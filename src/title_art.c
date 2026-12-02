@@ -16,17 +16,17 @@ static const palette_color_t mural_palettes[6][4] = {
     {SPACE, RGB(5,10,20), RGB(13,20,28), RGB(26,28,31)},
     {SPACE, RGB(13,10,22), RGB(25,18,10), RGB(31,28,18)},
     {SPACE, RGB(3,10,16), RGB(5,20,23), RGB(16,29,28)},
-    {SPACE, RGB(9,7,19), RGB(17,12,26), RGB(29,20,30)},
+    {SPACE, RGB(9,5,4), RGB(19,11,7), RGB(28,18,12)},
     {SPACE, RGB(7,10,18), RGB(13,16,24), RGB(25,23,19)},
     {SPACE, RGB(6,9,18), RGB(11,18,24), RGB(28,22,13)},
 };
 
-/* Five logo rows only: a gold highlight, with original flip bits retained.
- * Background patterns, prompt, ground and all other scenes are untouched. */
+/* Gold highlight over the wordmark and both prompts. Original flip
+ * bits and current save-dependent prompt attributes are restored. */
 static const palette_color_t title_glint[4]={
     SPACE,RGB(19,14,11),RGB(31,26,16),RGB(31,31,25)
 };
-static uint8_t title_glint_col;
+static uint8_t title_glint_col,title_prompt,title_moon_phase;
 static void title_glint_column(uint8_t col,uint8_t bright){
     uint8_t row,attr,span[5];
     if(col>=20u)return;
@@ -36,16 +36,34 @@ static void title_glint_column(uint8_t col,uint8_t bright){
     }
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_tiles(col,1u,1u,5u,span);
+    attr=title_prompt_attrs[(uint8_t)(20u*title_prompt)+col];
+    span[0]=bright?((attr&0xf8u)|6u):attr;
+    attr=title_attrs[340u+col];
+    span[1]=bright?((attr&0xf8u)|6u):attr;
+    set_bkg_tiles(col,16u,1u,2u,span);
     VBK_REG=VBK_TILES;
 }
 void st_title_art_glint(uint8_t frame) __banked {
-    uint8_t col=frame>>3u;
-    if(col==title_glint_col)return;
-    title_glint_column(title_glint_col,0u);
-    if(title_glint_col<20u)title_glint_column(title_glint_col+1u,0u);
-    title_glint_column(col,1u);
-    if(col<20u)title_glint_column(col+1u,1u);
-    title_glint_col=col;
+    uint8_t col;
+    /* 20 visible columns plus four offscreen steps. 0.53s rest
+     * instead of 1.6s; no wait, and prompt and title sweep together. */
+    if(!(frame&7u)){
+        col=(title_glint_col>=23u)?0u:title_glint_col+1u;
+        title_glint_column(title_glint_col,0u);
+        if(title_glint_col<20u)title_glint_column(title_glint_col+1u,0u);
+        title_glint_column(col,1u);
+        if(col<20u)title_glint_column(col+1u,1u);
+        title_glint_col=col;
+    }
+    /* Sixteen spherical longitude phases. Only nine reserved cells
+     * receive new 2bpp patterns; fixed illumination, limb and ring. */
+    if(!(frame&31u)){
+        title_moon_phase=(title_moon_phase+1u)&(ST_TITLE_MOON_PHASES-1u);
+        VBK_REG=VBK_ATTRIBUTES;
+        set_bkg_data(ST_TITLE_MOON_FIRST,ST_TITLE_MOON_COUNT,
+            title_moon_patterns+(uint16_t)title_moon_phase*ST_TITLE_MOON_COUNT*16u);
+        VBK_REG=VBK_TILES;
+    }
 }
 void st_title_art_paint(uint8_t prompt) __banked {
     set_bkg_palette(1u,6u,mural_palettes[0]);
@@ -55,8 +73,10 @@ void st_title_art_paint(uint8_t prompt) __banked {
     set_bkg_tiles(0u,0u,20u,18u,title_attrs);
     VBK_REG=VBK_TILES;
     set_bkg_palette(6u,1u,title_glint);
-    title_glint_col=31u;
+    title_glint_col=23u;
+    title_moon_phase=0u;
     if(prompt>3u)prompt=0u;
+    title_prompt=prompt;
     set_bkg_tiles(0u,16u,20u,1u,title_prompt_tiles+(uint8_t)(20u*prompt));
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_tiles(0u,16u,20u,1u,title_prompt_attrs+(uint8_t)(20u*prompt));
