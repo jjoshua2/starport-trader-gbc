@@ -36,7 +36,7 @@ CAREER_REPLAY_PLANNER = build/career-replay-planner
 PYTHON ?= python3
 .PHONY: all test test-emulator-parallel profile-startup test-quest-hash-parity test-rng-register-latency test-start-grid-latency test-quest-distance-latency test-rng-latency test-career-replay test-preview-career clean reference-check
 all: $(ROM)
-$(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/local_chart.c src/local_chart.h src/local_chart_markers.c src/local_chart_markers.h src/local_chart_font.h src/ui_font_tiles.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
+$(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/local_chart.c src/local_chart.h src/local_chart_cache.c src/local_chart_cache.h src/local_chart_markers.c src/local_chart_markers.h src/local_chart_font.h src/ui_font_tiles.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
 	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" $(GBC_CPPFLAGS) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo$(ROM_BANKS) -Wm-ya4 -o $(ROM) $(filter %.c,$^)
 $(ROM): scripts/build_gbc.py
@@ -70,7 +70,7 @@ $(ROM): src/crew.c src/crew.h
 $(ROM): src/flight_help.c src/flight_practice.c src/flight_practice.h src/story_frame.c src/story_frame.h
 $(ROM): src/port_ui.c src/port_ui.h src/bank_ui.c src/bank_ui.h src/finance_art.c src/bank_hall_tiles.h src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h src/service_tip_ui.c src/ui_font.h
 ifneq (,$(findstring -DST_UI_FONT_PREVIEW,$(GBC_CPPFLAGS)))
-$(ROM): src/ui_font_data.c src/ui_font.c src/ui_font_tiles.h
+$(ROM): src/ui_font.c src/ui_font_tiles.h
 endif
 $(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h src/trade_dialog_ui.c src/trade_dialog_ui.h
 $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h

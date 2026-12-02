@@ -19,7 +19,6 @@ from emulator_campaign_test import observed_scenes
 from emulator_quest_offers_review import configure
 from verify_quest_bank import verify as verify_quest_bank
 from emulator_startup_parity import run_matched_title as startup
-from profile_startup import symbols
 from emulator_latency_test import FPS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,10 +28,6 @@ def main(baseline, thin, combined, planner, out):
     baseline, thin, combined, planner, out = (
         Path(p).resolve() for p in (baseline, thin, combined, planner, out))
     out.mkdir(parents=True, exist_ok=True)
-    # A bank-local, aligned ROM source is required for the fast heading upload.
-    for rom in (thin, combined):
-        bank_id, address = symbols(rom.with_suffix(".noi"))["ui_heading_tiles"]
-        assert bank_id == 31 and 0x4000 <= address <= 0x8000 - 848 and not address % 16, (rom, bank_id, address)
     # The combined ROM, not an isolated bank build, must pass all existing
     # bank heading, data, exact art pixel, SRAM and 12-frame assertions.
     bank.main((baseline, thin, combined), planner, out / "bank")

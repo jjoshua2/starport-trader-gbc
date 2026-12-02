@@ -215,13 +215,15 @@ static void hub_text(uint8_t row,const char *s,uint8_t menu){hub_text_at(0u,row,
 static const uint8_t credit_glyph[16]={
     0,0,0x60,0x60,0x80,0x80,0x8a,0x8a,0x8c,0x8c,0x68,0x68,0,0,0,0
 };
-static void terminal_hud(const STGame *g){
+static void terminal_hud(const STGame *g,uint8_t retained){
 #ifdef ST_UI_FONT_PREVIEW
-    /* Upload once and publish the final emphasized cells directly rather
-     * than drawing a thin copy that the preview immediately replaces. */
-    st_ui_emphasis_load();
+    /* The report installs these same glyphs; the saved-career title
+     * preloads them. Neither predecessor's departure overwrites bank 0
+     * tiles 128..180. Every other transition reloads them explicitly. */
+    if(!(retained&(ST_HUB_RETAIN_SCENE|ST_HUB_RETAIN_EMPHASIS)))st_ui_emphasis_load();
     st_ui_emphasize_text(0u,0u,st_system_names[g->current]);
 #else
+    (void)retained;
     hub_text_at(0u,0u,st_system_names[g->current],0u);
 #endif
     gotoxy(11u,0u);printf("Day %u",(unsigned)g->days);
@@ -236,7 +238,6 @@ static void terminal_hud(const STGame *g){
     dock_gauge(14u,2u,g->hull,st_game_hull_max(g));
     /* Owned ship name is precomposited into bank-1 deck tiles. */
 #ifdef ST_UI_FONT_PREVIEW
-    /* Do not change the compact sign artwork, gauge tiles or ship name. */
     st_ui_emphasize_text(1u,17u,"SELECT: PORT INFO");
 #else
     hub_text_at(1u,17u,"SELECT: PORT INFO",0u);
@@ -259,7 +260,7 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
         /* Report never uploads bank-1 patterns, including the owned hull.
          * Restore the complete map and palettes rather than copying the
          * same 3.4 KiB of artwork again. Other pages take the full path. */
-        if(retained){
+        if(retained&ST_HUB_RETAIN_SCENE){
 #ifdef ST_ALL_PORTS_PREVIEW
             if(terminal_active>=3u)st_regional_restore(terminal_active-2u);
             else
@@ -270,7 +271,7 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
 #endif
             st_restore_terminal_landscape();
         }else st_draw_dock_view(g,7u);
-        terminal_hud(g);
+        terminal_hud(g,retained);
         if(feedback!=ST_ENC_OUTCOME_ADVANCED && feedback!=ST_ENC_OUTCOME_STILL_FIGHTING){
             fill_bkg_rect(0u,6u,20u,1u,0u);
             fill_bkg_rect_attributes(0u,6u,20u,1u,ST_UI_CAUTION);

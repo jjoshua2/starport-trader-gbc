@@ -4,7 +4,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import hashlib, json, shutil, subprocess, sys
 from emulator_defeat_test import (boot, press, screen_lines, open_hub_option,
-                                  terminal_data, terminal_scene_data, terminal_hud)
+                                  terminal_data, terminal_scene_data, terminal_hud,
+                                  preview_font_active, font_preview_data,
+                                  glyph_address, EMPHASIS_BASE)
 from emulator_service_test import (complete_map, dock_art, check_native_berth,
                                    check_ui_font, ui_font_bytes, check_fire,
                                    dock_fire_state)
@@ -33,6 +35,13 @@ def measure(p, button, expected, budget):
     return elapsed
 
 
+def check_heading(p):
+    if preview_font_active(p):
+        _, expected=font_preview_data()
+        address=glyph_address(p,EMPHASIS_BASE)
+        assert bytes(p.memory[0,address:address+len(expected)])==expected, "Stale medium heading patterns"
+
+
 def native_port(rom,planner,path,tech,out):
     local=fixture(rom,planner,path,f"dock-tech-{tech}")
     p=boot(local)
@@ -43,6 +52,7 @@ def native_port(rom,planner,path,tech,out):
         assert terminal_scene_data(p)==terminal_data(tech=tech)
         assert terminal_hud(p)[1:]==("0","1000","0/15","Gnat")
         check_native_berth(p,1)
+        check_heading(p)
         art=dock_art(p,7); first=complete_map(p)
         p.tick(1,render=True)
         p.screen.image.save(out/f"tech-{tech}.png")
@@ -60,6 +70,7 @@ def native_port(rom,planner,path,tech,out):
             press(p,"b")
             assert dock_art(p,7)==art
             check_native_berth(p,1)
+            check_heading(p)
         press(p,"down")
         assert complete_map(p)==first
         press(p,"left");assert screen_lines(p)[17]=="B: Back"
@@ -74,18 +85,23 @@ def native_port(rom,planner,path,tech,out):
         press(p,"b")
         assert complete_map(p)==first and dock_art(p,7)==art
         assert cartridge(p)==before
+        check_heading(p)
         press(p,"select")
         assert screen_lines(p)[6].startswith(f"Tech {tech}:")
         returned=measure(p,"b",first,12)
+        check_heading(p)
         assert dock_art(p,7)==art
         assert cartridge(p)==before
         p.stop(save=False)
         p=boot(local)
+        check_heading(p) # saved-career title owns the preloaded medium glyphs
         resumed=measure(p,"a",first,12)
+        check_heading(p)
         assert dock_art(p,7)==art
         check_native_berth(p,1)
         check_ui_font(p,font)
         assert cartridge(p)==before
+        print(f"PASS: T{tech} complete cursor {cursor}f, report return {returned}f, cold resume {resumed}f",flush=True)
         return {"cursor_frames":cursor,"report_return_frames":returned,
                 "cold_resume_frames":resumed}
     finally:p.stop(save=False)

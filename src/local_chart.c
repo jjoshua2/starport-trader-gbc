@@ -13,6 +13,7 @@
 #include "ui_font_tiles.h"
 #include "local_chart_font.h"
 #include "local_chart_markers.h"
+#include "local_chart_cache.h"
 
 #define COLS 18u
 #define ROWS 13u
@@ -130,14 +131,40 @@ static void publish_strip(Strip *strip,uint8_t row){
         start=i;
         do{strip->used[i]=(uint8_t)(base+i);++i;}
         while(i<COLS && strip->used[i]);
+#ifdef ST_LOCAL_CACHE_ENABLED
+        st_local_cache_copy(strip->pixels+((uint16_t)start<<4u),
+            (uint16_t)(base+start)<<4u,(uint16_t)(i-start)<<4u,0u);
+#endif
         set_bkg_data((uint8_t)(base+start),(uint8_t)(i-start),strip->pixels+((uint16_t)start<<4u));
     }
     VBK_REG=VBK_TILES;
     set_bkg_tiles(1u,2u+row,COLS,1u,strip->used);
+#ifdef ST_LOCAL_CACHE_ENABLED
+    st_local_cache_copy(strip->used,ST_LOCAL_CACHE_TILE_BYTES+base,COLS,0u);
+#endif
 #ifdef ST_LOCAL_CHART_REFERENCE
     fill_bkg_rect_attributes(1u,2u+row,COLS,1u,0x0eu);
 #endif
 }
+#ifdef ST_LOCAL_CACHE_ENABLED
+/* Restore exactly the occupied runs and tile IDs published on a miss.
+ * Unused tile patterns remain untouched, as in the ordinary renderer. */
+static void restore_strip(Strip *strip,uint8_t row){
+    uint8_t i=0u,start,base=(uint8_t)(row*COLS);
+    st_local_cache_copy(strip->used,ST_LOCAL_CACHE_TILE_BYTES+base,COLS,1u);
+    VBK_REG=VBK_ATTRIBUTES;
+    while(i<COLS){
+        if(strip->used[i]==BLANK_TILE){++i;continue;}
+        start=i;
+        do{++i;}while(i<COLS && strip->used[i]!=BLANK_TILE);
+        st_local_cache_copy(strip->pixels+((uint16_t)start<<4u),
+            (uint16_t)(base+start)<<4u,(uint16_t)(i-start)<<4u,1u);
+        set_bkg_data((uint8_t)(base+start),(uint8_t)(i-start),strip->pixels+((uint16_t)start<<4u));
+    }
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(1u,2u+row,COLS,1u,strip->used);
+}
+#endif
 /* Only offscreen tracked goals get a bearing marker at the edge of
  * the fuel circle. No shaft connecting home to a suggested next hop.
  * Use the actual direction, rounded distance and a small solid tip. */
@@ -343,6 +370,10 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     uint16_t origin_x=(uint16_t)(CX-scaled_delta(home->x,scale));
     uint16_t origin_y=(uint16_t)(CY-scaled_delta(home->y,scale));
 #endif
+#ifdef ST_LOCAL_CACHE_ENABLED
+    uint8_t key[ST_LOCAL_CACHE_KEY_BYTES],cached;
+    typedef char cache_geometry[(COLS==ST_LOCAL_CACHE_COLS && ROWS==ST_LOCAL_CACHE_ROWS)?1:-1];
+#endif
     uint8_t radius=g->fuel>20u?40u:(uint8_t)(scale*g->fuel);
     if(radius>42u)radius=42u;
 #ifndef ST_LOCAL_CHART_REFERENCE
@@ -373,6 +404,17 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     st_ui_color_row(1u,has_track?ST_UI_CAUTION:ST_UI_INFO);
     if(!has_track)local_tech_legend(known);
     st_map_reachable_set(g,bits);
+#ifdef ST_LOCAL_CACHE_ENABLED
+    /* Coordinates are immutable during this hub/chart session; the
+     * dispatcher invalidates at career/flight/other page boundaries.
+     * Compare every remaining raster input, not a hash. */
+    key[0]=g->current;key[1]=g->fuel;key[2]=scale;
+    key[3]=has_track?tracked:ST_SYSTEMS;key[4]=known;
+    memcpy(key+5u,bits,ST_MAP_REACHABLE_BYTES);
+    memset(key+5u+ST_MAP_REACHABLE_BYTES,0,ST_MAP_QUEST_MAX);
+    memcpy(key+5u+ST_MAP_REACHABLE_BYTES,quests,known);
+    cached=st_local_cache_match(key);
+#endif
 #ifdef ST_LOCAL_CHART_REFERENCE
     for(i=0u;i<ST_SYSTEMS;i++){
         const STSystem *w=&g->galaxy.systems[i];
@@ -398,12 +440,18 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
         }
         ++n;
     }
+#ifdef ST_LOCAL_CACHE_ENABLED
+    if(!cached){
+#endif
     label_count=make_labels(points,n,arrow,arrows,labels);
     rx=radius;
     for(dy=0u;dy<=radius;dy++){
         while(rx && square[rx]+square[dy]>square[radius])--rx;
         ring[dy]=rx;
     }
+#ifdef ST_LOCAL_CACHE_ENABLED
+    }
+#endif
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(BLANK_TILE,1u,blank_tile);
     set_bkg_data(RAIL_TILE,1u,rail_tile);
@@ -422,6 +470,9 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
 #ifndef ST_LOCAL_CHART_REFERENCE
         const uint8_t top=(uint8_t)(row<<3u),end=(uint8_t)(top+8u);
         const Point *p;
+#endif
+#ifdef ST_LOCAL_CACHE_ENABLED
+        if(cached){restore_strip(&strip,row);continue;}
 #endif
         memset(&strip,0,sizeof(strip));
         if(!row || row==ROWS-1u)for(i=0u;i<COLS;i++){
@@ -491,6 +542,9 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
         for(i=0u;i<label_count;i++)draw_label(&strip,row,&labels[i]);
         publish_strip(&strip,row);
     }
+#ifdef ST_LOCAL_CACHE_ENABLED
+    if(!cached)st_local_cache_seal(key);
+#endif
     st_local_markers_draw(g,points,n);
     st_move_local_target(g,selected);
 }
