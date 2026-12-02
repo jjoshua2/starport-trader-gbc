@@ -216,7 +216,14 @@ static const uint8_t credit_glyph[16]={
     0,0,0x60,0x60,0x80,0x80,0x8a,0x8a,0x8c,0x8c,0x68,0x68,0,0,0,0
 };
 static void terminal_hud(const STGame *g){
+#ifdef ST_UI_FONT_PREVIEW
+    /* Upload once and publish the final emphasized cells directly rather
+     * than drawing a thin copy that the preview immediately replaces. */
+    st_ui_emphasis_load();
+    st_ui_emphasize_text(0u,0u,st_system_names[g->current]);
+#else
     hub_text_at(0u,0u,st_system_names[g->current],0u);
+#endif
     gotoxy(11u,0u);printf("Day %u",(unsigned)g->days);
     set_bkg_data(213u,1u,credit_glyph);
     set_bkg_tile_xy(0u,1u,213u);
@@ -228,12 +235,11 @@ static void terminal_hud(const STGame *g){
     dock_gauge(4u,2u,g->fuel,st_game_fuel_tanks(g));
     dock_gauge(14u,2u,g->hull,st_game_hull_max(g));
     /* Owned ship name is precomposited into bank-1 deck tiles. */
-    hub_text_at(1u,17u,"SELECT: PORT INFO",0u);
 #ifdef ST_UI_FONT_PREVIEW
     /* Do not change the compact sign artwork, gauge tiles or ship name. */
-    st_ui_emphasis_load();
-    st_ui_emphasize_text(0u,0u,st_system_names[g->current]);
     st_ui_emphasize_text(1u,17u,"SELECT: PORT INFO");
+#else
+    hub_text_at(1u,17u,"SELECT: PORT INFO",0u);
 #endif
 }
 /* Bank the hub renderer separately to leave room for new controller paths. */
