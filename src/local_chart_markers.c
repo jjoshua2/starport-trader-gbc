@@ -35,14 +35,16 @@ static const palette_color_t cursor_ink[4]={
  * necessarily extends -4/+3 around it; instead use columns/rows
  * 1..7 for a symmetric 7x7 reticle, exactly +/-3 on both axes.
  * The transparent center and gold quest's +/-4 tips remain visible. */
-/* Two consecutive OBJ bank-1 tiles. A selected quest replaces the
- * entire 7x7 gold square with white and masks the four interior gold
- * diamond pixels with space ink (palette index 1). The four exterior
- * gold tips and the technology-colored center stay untouched.
- * Ordinary selection retains the original symmetric white corners.
- * Both variants use the same single sprite and center. */
+/* Two consecutive OBJ bank-1 tiles. Selected quests retain the
+ * twelve white corner pixels and eight gold pixels: each exterior
+ * gold tip and its adjacent inward cardinal pixel. Mask one pixel
+ * on either side of each gold bar plus the four interior diamond
+ * pixels to space ink (palette index 1). Thus white corners and gold
+ * bars are separated by a pixel of space on every side. The tech
+ * center, true coordinate, ordinary reticle and one-OBJ budget stay.
+ */
 static const uint8_t cursor_tiles[2u*16u]={
-    0,0,0x7f,0x7f,0x63,0x41,0x41,0x41,0x41,0x41,0x41,0x41,0x63,0x41,0x7f,0x7f,
+    0,0,0x77,0x63,0x63,0x41,0x41,0,0,0,0x41,0,0x63,0x41,0x77,0x63,
     0,0,0x63,0x63,0x41,0x41,0,0,0,0,0,0,0x41,0x41,0x63,0x63
 };
 /* Four unused local BG palettes: blank/background cells using palette

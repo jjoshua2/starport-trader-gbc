@@ -751,28 +751,29 @@ def check_local_chart(build_rom,planner,directory):
                 if 4<=x<140 and 4<=y<100:
                     quest=local_rows()[15].startswith("*")
                     assert bytes(p.memory[0xfe00:0xfe04])==bytes([y+28,x+12,254 if quest else 255,15])
-                    # The selected quest is intentionally white-dominant:
-                    # symmetric full perimeter, four gold tips and a
-                    # transparent technology-colored center. Ordinary
-                    # destinations retain just the white corners.
-                    if quest:
-                        expected_white={(dx,dy) for dx in range(-3,4) for dy in range(-3,4)
-                                        if abs(dx)==3 or abs(dy)==3}
-                    else:
-                        expected_white={(sx*3,sy*3) for sx in (-1,1) for sy in (-1,1)}
-                        expected_white|={(sx*2,sy*3) for sx in (-1,1) for sy in (-1,1)}
-                        expected_white|={(sx*3,sy*2) for sx in (-1,1) for sy in (-1,1)}
+                    # Both selections have centered white L corners.
+                    # A selected quest also keeps two gold pixels in
+                    # each cardinal direction, separated by dark gaps.
+                    expected_white={(sx*3,sy*3) for sx in (-1,1) for sy in (-1,1)}
+                    expected_white|={(sx*2,sy*3) for sx in (-1,1) for sy in (-1,1)}
+                    expected_white|={(sx*3,sy*2) for sx in (-1,1) for sy in (-1,1)}
                     actual_white={(dx,dy) for dy in range(-4,5) for dx in range(-4,5)
                                   if image.getpixel((x+8+dx,y+16+dy))==(248,248,232)}
                     assert actual_white==expected_white,(selected,actual_white,expected_white)
                     if quest:
-                        for dx,dy in ((-2,-2),(-2,2),(2,-2),(2,2)):
+                        gaps={(sx*3,sy) for sx in (-1,1) for sy in (-1,1)}
+                        gaps|={(sx,sy*3) for sx in (-1,1) for sy in (-1,1)}
+                        gaps|={(sx*2,sy*2) for sx in (-1,1) for sy in (-1,1)}
+                        for dx,dy in gaps:
                             assert image.getpixel((x+8+dx,y+16+dy))==(8,32,72),(selected,dx,dy)
-                        for dx,dy in ((-4,0),(4,0),(0,-4),(0,4)):
-                            assert image.getpixel((x+8+dx,y+16+dy))==(248,208,72),(selected,dx,dy)
+                        expected_gold={(dx,dy) for radius in (3,4)
+                                       for dx,dy in ((-radius,0),(radius,0),(0,-radius),(0,radius))}
+                        actual_gold={(dx,dy) for dy in range(-4,5) for dx in range(-4,5)
+                                     if image.getpixel((x+8+dx,y+16+dy))==(248,208,72)}
+                        assert actual_gold==expected_gold,(selected,actual_gold,expected_gold)
                 else:assert p.memory[0xfe00]==0
             assert bytes(p.memory[1,0x8fe0:0x9000])==bytes([
-                0,0,127,127,99,65,65,65,65,65,65,65,99,65,127,127,
+                0,0,119,99,99,65,65,0,0,0,65,0,99,65,119,99,
                 0,0,99,99,65,65,0,0,0,0,0,0,65,65,99,99])
             assert bytes(p.memory[0,0x8f40:0x8f50])==bytes([0]*8+[8,8]+[0]*6)
             return expected
@@ -951,8 +952,8 @@ def check_local_chart(build_rom,planner,directory):
         assert reachable
         verify_markers()
         image=p.screen.image.convert("RGB")
-        for dx,dy in ((-3,-3),(3,-3),(-3,3),(3,3),(0,-3),(0,3),(-3,0),(3,0)):
-            assert image.getpixel((8+x+dx,16+y+dy))==(248,248,232),"White quest frame missing"
+        for dx,dy in ((-3,-3),(3,-3),(-3,3),(3,3)):
+            assert image.getpixel((8+x+dx,16+y+dy))==(248,248,232),"White quest corner missing"
         for dx,dy in ((-4,0),(4,0),(0,-4),(0,4)):
             assert image.getpixel((8+x+dx,16+y+dy))==(248,208,72),"Gold star tip hidden"
         assert pixel_index(x+3,y+3)==3
