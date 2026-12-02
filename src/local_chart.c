@@ -48,7 +48,9 @@ static const palette_color_t plot_ink[4]={
 };
 static const uint8_t blank_tile[16]={0};
 static const uint8_t rail_tile[16]={1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0};
+#if defined(ST_LOCAL_CHART_REFERENCE) || defined(ST_LOCAL_PLOT_REFERENCE) || !defined(__SDCC)
 static const uint8_t pixel_mask[8]={128u,64u,32u,16u,8u,4u,2u,1u};
+#endif
 static const uint16_t square[43]={0u,1u,4u,9u,16u,25u,36u,49u,64u,81u,100u,121u,144u,169u,196u,225u,256u,289u,324u,361u,400u,441u,484u,529u,576u,625u,676u,729u,784u,841u,900u,961u,1024u,1089u,1156u,1225u,1296u,1369u,1444u,1521u,1600u,1681u,1764u};
 /* Capacity-based zoom remains stable through refueling. A 14pc tank
  * fits a 42px radius plus cursor; longer tanks use two pixels/parsec. */
@@ -63,6 +65,7 @@ static uint8_t track_valid(const STGame *g,uint8_t tracked){
 /* Coordinates have already been projected into 0..143/0..111;
  * only offsets -4..+4 are applied. Unsigned byte wrap rejects negative
  * edges and previous/next strips without 16-bit clipped arithmetic. */
+#if defined(ST_LOCAL_CHART_REFERENCE) || defined(ST_LOCAL_PLOT_REFERENCE) || !defined(__SDCC)
 static void plot(Strip *strip,uint8_t row,uint8_t x,uint8_t y,uint8_t color){
     uint8_t local=(uint8_t)(y-(row<<3u));
     uint8_t *p,mask,col;
@@ -74,6 +77,106 @@ static void plot(Strip *strip,uint8_t row,uint8_t x,uint8_t y,uint8_t color){
     if(color&1u)p[0]|=mask;else p[0]&=(uint8_t)~mask;
     if(color&2u)p[1]|=mask;else p[1]&=(uint8_t)~mask;
 }
+#else
+/* This bank-local SM83 kernel uses the original exact 2bpp semantics.
+ * Oldcall arguments are strip at SP+2, row/x/y/color at SP+4..7.
+ * Bounds are tested before writes. The byte offset is 2*(x&~7)+
+ * 2*(y-row*8); used[col] is 288+col. No VRAM, banking, interrupts,
+ * persistent scratch or self-modifying code. */
+typedef char plot_width_check[(WIDTH==144 && COLS==18u && sizeof(Strip)==306u)?1:-1];
+static void plot(Strip *strip,uint8_t row,uint8_t x,uint8_t y,uint8_t color) __sdcccall(0) __naked {
+    __asm
+        ldhl sp,#4
+        ld a,(hl+)
+        add a,a
+        add a,a
+        add a,a
+        ld b,a
+        ld a,(hl+)
+        cp #144
+        ret nc
+        ld c,a
+        ld a,(hl)
+        sub b
+        cp #8
+        ret nc
+        add a,a
+        ld b,a
+        ; B = row-local byte offset; C = x.
+        ld a,c
+        and #7
+        ld e,a
+        ld a,#0x80
+        jr z,002$
+001$:
+        rrca
+        dec e
+        jr nz,001$
+002$:
+        ld e,a
+        ; DE = pattern offset high byte and pixel mask.
+        ; B = pattern offset low byte. Adding the even row
+        ; offset cannot carry out of a 16-byte-aligned tile.
+        ld a,c
+        and #0xf8
+        add a,a
+        ld d,#0
+        rl d
+        add a,b
+        ld b,a
+        ld a,c
+        rrca
+        rrca
+        rrca
+        and #0x1f
+        add a,#32
+        ld c,a
+        ldhl sp,#2
+        ld a,(hl+)
+        ld h,(hl)
+        ld l,a
+        push hl
+        push de
+        ; used[col] = strip + 0x120 + col.
+        ld d,#1
+        ld e,c
+        add hl,de
+        ld (hl),#1
+        pop de
+        pop hl
+        ld c,e
+        ld e,b
+        add hl,de
+        ; HL = pixel pair, C = mask. Read the original color
+        ; argument with the temporary pointer push accounted for.
+        push hl
+        ldhl sp,#9
+        ld b,(hl)
+        pop hl
+        bit 0,b
+        ld a,c
+        jr z,003$
+        or (hl)
+        jr 004$
+003$:
+        cpl
+        and (hl)
+004$:
+        ld (hl+),a
+        bit 1,b
+        ld a,c
+        jr z,005$
+        or (hl)
+        ld (hl),a
+        ret
+005$:
+        cpl
+        and (hl)
+        ld (hl),a
+        ret
+    __endasm;
+}
+#endif
 static int16_t scaled_delta(int16_t d,uint8_t scale){
     return d+d+(scale==3u?d:0);
 }
