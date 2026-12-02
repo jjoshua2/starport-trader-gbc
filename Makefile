@@ -41,7 +41,7 @@ $(ROM): src/ship_showcase.c src/ship_showcase.h src/showcase_art_0.c src/showcas
 $(ROM): src/crew.c src/crew.h
 $(ROM): src/flight_help.c src/flight_practice.c src/flight_practice.h
 $(ROM): src/port_ui.c src/port_ui.h src/bank_ui.c src/bank_ui.h src/finance_art.c src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h src/service_tip_ui.c
-$(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h src/trade_dialog_ui.c src/trade_dialog_ui.h
+$(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h src/trade_dialog_ui.c src/trade_dialog_ui.h src/ui_text_row.h
 $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
 $(ROM): src/ending_art.c src/ending_art.h src/ending_tiles.h
 $(ROM): src/captain_names.c src/captain_names.h src/captain_name_ui.c
@@ -89,6 +89,7 @@ TEST_BINARIES := \
 	build/test_experiment \
 	build/test_rare_encounters \
 	build/test_ui_input \
+	build/test_ui_text_row \
 	build/test_playthrough \
 	build/test_live_profiles \
 	build/test_quest_routes \
@@ -214,6 +215,9 @@ build/test_rare_encounters: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_rare_en
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_ui_input: $(TEST_OBJDIR)/tests/test_ui_input.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_ui_text_row: $(TEST_OBJDIR)/tests/test_ui_text_row.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_quote_refresh: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quote_refresh.o
