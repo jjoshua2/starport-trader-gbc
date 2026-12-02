@@ -14,6 +14,8 @@ concurrency:
 jobs:
   all-port-native-review:
     uses: ./.github/workflows/frontier-port-review.yml
+  combined-ui-native-review:
+    uses: ./.github/workflows/all-ui-review.yml
   host-unit-tests:
     name: C unit tests / ${{ matrix.compiler }}
     runs-on: ubuntu-latest

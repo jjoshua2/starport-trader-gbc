@@ -1,0 +1,45 @@
+name: Combined visual candidate review
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: all-ui-review-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build exact ordinary, thin-font and all-on ROMs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/ui-ordinary.gbc GBC_CPPFLAGS=-DST_ALL_PORTS_PREVIEW 2>&1 | tee build/ui-ordinary.log
+          make ROM=build/ui-thin.gbc GBC_CPPFLAGS="-DST_ALL_PORTS_PREVIEW -DST_UI_FONT_PREVIEW" 2>&1 | tee build/ui-thin.log
+          make ROM=build/ui-all.gbc GBC_CPPFLAGS="-DST_ALL_PORTS_PREVIEW -DST_UI_FONT_PREVIEW -DST_BANK_MEDIUM_HEADINGS -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER" 2>&1 | tee build/ui-all.log
+          make build/career-replay-planner
+          python scripts/validate_gbc_header.py build/ui-all.gbc
+          python scripts/report_rom_banks.py build/ui-all.map build/ui-all.gbc --commit "$(git rev-parse HEAD)" --output build/ui-all-bank-budget.json
+      - name: Exercise the same all-on cartridge across all visual roles
+        run: python scripts/emulator_all_ui_review.py build/ui-ordinary.gbc build/ui-thin.gbc build/ui-all.gbc build/career-replay-planner build/all-ui-review
+      - name: Verify all eight ports in the same all-on ROM
+        run: python scripts/emulator_frontier_port.py build/ui-all.gbc build/career-replay-planner build/all-ui-review/eight-ports
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: combined-native-visual-review
+          path: |
+            build/all-ui-review/
+            build/ui-*.log
+            build/ui-all-bank-budget.json
+            build/smoke/*.png
+          if-no-files-found: ignore
