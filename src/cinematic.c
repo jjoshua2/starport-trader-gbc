@@ -5,17 +5,8 @@
 
 #include <gb/gb.h>
 #include <gb/cgb.h>
-#ifdef ST_TITLE_ART_PREVIEW
-#include <gbdk/console.h>
-#include <stdio.h>
-#include "ui_colors.h"
-#include "save_codec.h"
-#endif
 #include "cinematic.h"
 #include "cinematic_tiles.h"
-#ifdef ST_TITLE_ART_PREVIEW
-#include "title_art_tiles.h"
-#endif
 #include "arrival_vista.h"
 #include "battle_tiles.h"
 /* Same special-contact order as the editable encounter-art source. */
@@ -64,6 +55,7 @@ static uint8_t reduced_motion;
 static uint8_t impact_flags;
 static uint8_t contact_wreck,contact_wide;
 
+#ifndef ST_TITLE_ART_PREVIEW
 static const palette_color_t mural_palettes[6][4] = {
     {SPACE, RGB(5,10,20), RGB(13,20,28), RGB(26,28,31)},
     {SPACE, RGB(13,10,22), RGB(25,18,10), RGB(31,28,18)},
@@ -83,6 +75,7 @@ static void paint_mural(uint8_t rows, const uint8_t *tiles, const uint8_t *attrs
     VBK_REG = VBK_TILES;
     mural_rows = rows;
 }
+#endif
 
 static void prepare_objects(void) {
     uint8_t sprite;
@@ -175,32 +168,6 @@ void st_cinematic_clear(void) __banked {
 }
 
 #ifdef ST_TITLE_ART_PREVIEW
-/* Five logo rows only: a gold highlight, with original flip bits retained.
- * Background patterns, prompt, ground and all other scenes are untouched. */
-static const palette_color_t title_glint[4]={
-    SPACE,RGB(19,14,11),RGB(31,26,16),RGB(31,31,25)
-};
-static uint8_t title_glint_col;
-static void title_glint_column(uint8_t col,uint8_t bright){
-    uint8_t row,attr,span[5];
-    if(col>=20u)return;
-    for(row=0u;row<5u;row++){
-        attr=title_attrs[(uint16_t)(row+1u)*20u+col];
-        span[row]=bright?((attr&0xf8u)|6u):attr;
-    }
-    VBK_REG=VBK_ATTRIBUTES;
-    set_bkg_tiles(col,1u,1u,5u,span);
-    VBK_REG=VBK_TILES;
-}
-static void title_glint_tick(void){
-    uint8_t col=frame>>3u;
-    if(col==title_glint_col)return;
-    title_glint_column(title_glint_col,0u);
-    if(title_glint_col<20u)title_glint_column(title_glint_col+1u,0u);
-    title_glint_column(col,1u);
-    if(col<20u)title_glint_column(col+1u,1u);
-    title_glint_col=col;
-}
 static void title_freighter(uint8_t x,uint8_t y){
     /* Short, long and briefly extinguished flame, no randomness or waits.
      * Reduced motion shows a fixed short flame. */
@@ -213,35 +180,12 @@ static void title_freighter(uint8_t x,uint8_t y){
 void st_cinematic_title_prompt(uint8_t prompt) __banked {
     frame=0u;
     scene=CINE_TITLE;
-    paint_mural(18u,title_tiles,title_attrs,title_patterns,sizeof(title_patterns)/16u);
-    set_bkg_palette(6u,1u,title_glint);
-    title_glint_col=31u;
-    if(prompt>3u)prompt=0u;
-    set_bkg_tiles(0u,16u,20u,1u,title_prompt_tiles+(uint8_t)(20u*prompt));
-    VBK_REG=VBK_ATTRIBUTES;
-    set_bkg_tiles(0u,16u,20u,1u,title_prompt_attrs+(uint8_t)(20u*prompt));
-    VBK_REG=VBK_TILES;
+    st_title_art_paint(prompt);
+    mural_rows=18u;
     prepare_objects();
     ship_tiles(FIRST_SHIP,PLAYER_TILES,PAL_PLAYER,0);
     title_freighter(32u,82u);
     SHOW_SPRITES;
-}
-/* Secondary navigation uses familiar shortcuts; the active career is
- * never replaced without the original explicit confirmation. */
-void st_draw_title_menu(uint8_t status,uint8_t failed,uint8_t slot,uint8_t sound) __banked {
-    st_ui_colors_begin(1u);
-    gotoxy(4u,1u);printf("CAREER MENU");
-    st_ui_color_row(1u,ST_UI_HEADING);
-    gotoxy(1u,3u);printf("Active slot: %u",(unsigned)slot);
-    gotoxy(1u,5u);printf("START: NEW GAME");
-    gotoxy(1u,7u);printf(failed?"SAVE UNREADABLE":status==ST_SAVE_RESULT?"A: LAST RESULT":status?"A: CONTINUE":"No saved career");
-    gotoxy(1u,9u);printf("SELECT: COMMANDER");
-    gotoxy(1u,10u);printf("UP: CAREER SLOTS");
-    gotoxy(1u,11u);printf("DOWN: RANKINGS");
-    gotoxy(1u,12u);printf("RIGHT: GUIDE");
-    gotoxy(1u,14u);printf(sound?"B: SOUND ON":"B: SOUND OFF");
-    gotoxy(1u,17u);printf("LEFT: TITLE");
-    st_ui_color_row(17u,ST_UI_INFO);
 }
 #else
 void st_cinematic_title(void) __banked {
@@ -340,7 +284,7 @@ void st_cinematic_tick(void) __banked {
         drift=(frame>>3u)&31u;
         if(drift>16u)drift=32u-drift;
         title_freighter(32u+drift,82u-(drift>>2u));
-        title_glint_tick();
+        st_title_art_glint(frame);
 #else
         drift = (frame >> 4u) & 7u;
         if (drift > 4u) drift = 8u - drift;

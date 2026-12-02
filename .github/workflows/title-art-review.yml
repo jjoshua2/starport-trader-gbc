@@ -5,6 +5,7 @@ on:
       - 'src/cinematic.c'
       - 'src/cinematic_tiles.h'
       - 'src/title_art_tiles.h'
+      - 'src/title_art.c'
       - 'scripts/generate_title_art_tiles.mjs'
       - 'scripts/generate_cinematic_tiles.py'
       - 'scripts/emulator_title_art_review.py'
