@@ -17,9 +17,30 @@ static const palette_color_t dock_inks[8][4]={
 };
 /* Same public government grouping as the approach-vista design. */
 static const uint8_t government_accent[17]={0,1,0,0,1,4,0,3,3,2,3,2,0,0,0,4,2};
+/* The interactive prototype uses three screen-local art ramps. 1 and 2
+ * also serve the heading and info HUD, so keep their text high contrast.
+ * 3..5 remain the condition gauges, 6 the selected sign. */
+static const palette_color_t terminal_inks[2][4]={
+    {SPACE,RGB(12,10,18),RGB(22,17,23),RGB(31,29,23)},
+    {SPACE,RGB(4,13,18),RGB(9,23,24),RGB(23,31,29)}
+};
+static const palette_color_t terminal_sky[4]={
+    SPACE,RGB(8,10,19),RGB(16,21,29),RGB(28,30,31)
+};
+static const palette_color_t terminal_selected_ink[4]={
+    SPACE,RGB(8,10,19),RGB(16,21,29),RGB(31,28,13)
+};
+#include "hub_terminal_renderer.h"
 void st_draw_hub_landscape(uint8_t tech,uint8_t politics) __banked {
     uint8_t accent=politics<17u?government_accent[politics]:0u;
     if(tech>=8u)tech=0u;
+    if(tech==7u){draw_terminal(accent);return;}
+#ifdef ST_FRONTIER_PREVIEW
+    if(tech==0u){st_draw_frontier_landscape(accent);return;}
+#endif
+#ifdef ST_ALL_PORTS_PREVIEW
+    st_regional_draw(tech,accent);return;
+#endif
     set_bkg_palette(7u,1u,dock_inks[tech]);
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(100u,hub_counts[tech],hub_patterns[tech]);

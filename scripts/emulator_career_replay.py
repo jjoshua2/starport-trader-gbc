@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 
 from pyboy import PyBoy
 
-from emulator_defeat_test import screen_lines
+from emulator_defeat_test import screen_lines, HUB_FOOTERS
 from emulator_ending_art_test import check_ending_art
 
 
@@ -91,7 +91,7 @@ class Playthrough:
 
     @staticmethod
     def is_hub(lines):
-        return lines[16]=="B:MAP HOLD ST:TITLE" and lines[17]=="START:SAVE SEL:INFO"
+        return lines[16] in ("B:MAP HOLD ST:TITLE","HOLD START:TITLE") and lines[17] in HUB_FOOTERS
 
     def hub_option(self, label, settle=32):
         lines = self.wait_until(self.is_hub)
@@ -158,7 +158,7 @@ class Playthrough:
                 # Tile-map writes can straddle frame boundaries; wait for the
                 # destination header as well as the page's action controls.
                 lambda rows: rows[1] == world and (
-                    (rows[0] == "STARPORT TRADER" and self.is_hub(rows))
+                    self.is_hub(rows)
                     or (rows[0] == "SPACE ENCOUNTER" and rows[17].startswith("A OK B ")))
             )
             assert lines[1] == world, lines

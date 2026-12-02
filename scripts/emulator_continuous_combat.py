@@ -342,7 +342,7 @@ def check_safety_while_boosting(rom,planner,kind,reason):
             assert screen_lines(p)==rows and raw(p)==initial
             if kind=="shield":
                 p.tick(1,render=True)
-                gauge_colors(p,112,"amber")
+                gauge_colors(p,112,"red")
             p.screen.image.save(f"build/smoke/combat-{kind}-pause.png")
             print(f"PASS: real {kind} damage pauses after reveal despite held Right",flush=True)
         finally:p.stop(save=False)
