@@ -15,7 +15,7 @@ from emulator_interrupted_save import cartridge
 ROOT=Path(__file__).resolve().parents[1]
 REVIEWS={1:"STORY_QUEST_OFFERS_REVIEW",2:"STORY_QUEST_BATCH2_REVIEW",
          3:"STORY_QUEST_BATCH3_REVIEW",4:"STORY_QUEST_BATCH4_REVIEW",
-         5:"STORY_QUEST_BATCH5_REVIEW",6:"STORY_QUEST_BATCH6_REVIEW"}
+         5:"STORY_QUEST_BATCH5_REVIEW",6:"STORY_QUEST_BATCH6_REVIEW",7:"STORY_QUEST_BATCH7_REVIEW"}
 
 def configure(batch,wide):
     os.environ.update(STORY_FONT_REVIEW="1",STORY_WIDE_REVIEW="1",STORY_JAREK_REVIEW="1",
@@ -138,6 +138,18 @@ def preview(rom,planner,wide,out,cases,batch):
                                 else:
                                     assert (prior[13],actual[13])==(9,10),(prior,actual)
                                     assert (prior[14],prior[15],actual[14],actual[15])==(3,14,18,18),(prior,actual)
+                            elif scene["id"] in ("wild_delivery","reactor_delivery","morgan_laser"):
+                                prior=purchase_state(planner,before)
+                                assert actual[0]==prior[0],(prior,actual)
+                                if scene["id"]=="wild_delivery":
+                                    assert prior[18]==1 and actual[18:21]==(2,138,85),(prior,actual)
+                                    assert actual[1]==0,actual
+                                elif scene["id"]=="reactor_delivery":
+                                    assert (prior[21],actual[21])==(5,21),(prior,actual)
+                                    assert (prior[23],actual[23])==(0,15),(prior,actual)
+                                else:
+                                    assert (prior[21],actual[21])==(21,22),(prior,actual)
+                                    assert (prior[22],actual[22])==(-1,3),(prior,actual)
                             accepted[name]=snapshot
                         press(p,"b")
                         if case["objective"]:

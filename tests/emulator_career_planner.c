@@ -557,12 +557,24 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             game.cargo_quests.notice=ST_CARGO_NOTICE_NONE;
             game.preferences&=(uint16_t)~ST_PREF_LOAN_REMIND;
         }
-    } else if (!strcmp(type, "--campaign-reactor-delivery")) {
+    } else if (!strcmp(type, "--campaign-reactor-delivery") ||
+               !strcmp(type,"--campaign-morgan-laser") ||
+               !strcmp(type,"--campaign-morgan-laser-no-slot")) {
         game.cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
         game.cargo_quests.reactor=5u;
         game.current=ST_REACTOR_NIX;
         game.weapon[0]=-1;
         st_game_quotes(&game);
+        if(st_campaign_event(&game)!=ST_EVENT_REACTOR_DELIVER)return 1;
+        if(strcmp(type,"--campaign-reactor-delivery")){
+            if(st_campaign_accept(&game)!=ST_TRADE_OK ||
+               st_campaign_event(&game)!=ST_EVENT_MORGAN_LASER)return 1;
+            if(!strcmp(type,"--campaign-morgan-laser-no-slot")){
+                uint8_t i;
+                if(!st_shiptypes[game.ship_type].weapon_slots)return 1;
+                for(i=0u;i<st_shiptypes[game.ship_type].weapon_slots;i++)game.weapon[i]=0;
+            }
+        }
     } else if (!strncmp(type, "--enc-action-", 13u)) {
         STEncounterSession *s=&game.encounter.session;
         const char *action=type+13u;
@@ -1023,7 +1035,7 @@ int main(int argc, char *argv[]) {
     }
     if(quest_purchase || quest_accept){
         if(quest_accept && st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
-        printf("%lu %d %u %u %u %u %lu %lu %u %u %u %u %u %u %u %u %u %u\n",
+        printf("%lu %d %u %u %u %u %lu %lu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %d %u\n",
             (unsigned long)game.credits,(int)game.police_score,
             (unsigned)game.commander_pilot,(unsigned)game.commander_fighter,
             (unsigned)game.commander_trader,(unsigned)game.commander_engineer,
@@ -1036,7 +1048,10 @@ int main(int argc, char *argv[]) {
             (unsigned)game.campaign_extra.invasion,
             (unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game),
             (unsigned)game.galaxy.systems[ST_EVENT_GEMULON].market.tech,
-            (unsigned)game.galaxy.systems[ST_EVENT_GEMULON].market.politics);
+            (unsigned)game.galaxy.systems[ST_EVENT_GEMULON].market.politics,
+            (unsigned)game.wild.status,(unsigned)game.wild.zeethibal[0],
+            (unsigned)game.wild.zeethibal[1],(unsigned)game.cargo_quests.reactor,
+            (int)game.weapon[0],(unsigned)st_game_cargo_bays(&game));
         return 0;
     }
     if(read_stock){

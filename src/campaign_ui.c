@@ -140,15 +140,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             break;
         case ST_EVENT_MOON_CLAIM:
             EVENT_TITLE("YOUR MOON");line(7,"Settle at Utopia");line(8,"and end your career.");break;
-        case ST_EVENT_WILD_DELIVERY:
-            EVENT_TITLE("WILD ARRIVES");line(7,"Your record is clear.");
-            line(9,"Zeethibal is now");line(10,"available for hire.");break;
-        case ST_EVENT_REACTOR_DELIVER:
-            EVENT_TITLE("REACTOR DELIVERED");line(7,"Morgan thanks you.");
-            line(9,"Claim special laser");break;
-        case ST_EVENT_MORGAN_LASER:
-            EVENT_TITLE("MORGAN'S LASER");line(7,"Install the reward.");
-            line(9,"Needs a weapon slot");break;
         case ST_EVENT_SCARAB_DESTROYED:
             EVENT_TITLE("SCARAB DESTROYED");line(7,"Claim your reward.");break;
         case ST_EVENT_HULL_UPGRADE:
