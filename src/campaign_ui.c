@@ -140,15 +140,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             break;
         case ST_EVENT_MOON_CLAIM:
             EVENT_TITLE("YOUR MOON");line(7,"Settle at Utopia");line(8,"and end your career.");break;
-        case ST_EVENT_MEDICINE_DELIVERY:
-            EVENT_TITLE("ANTIDOTE DELIVERY");line(7,"Deliver the medicine");
-            line(8,"and improve skills.");break;
-        case ST_EVENT_ARTIFACT_DELIVERY:
-            EVENT_TITLE("PROFESSOR BERGER");line(7,"Deliver the artifact.");
-            line(10,"Reward: 20000 cr");break;
-        case ST_EVENT_JAREK_DELIVERY:
-            EVENT_TITLE("JAREK ARRIVES");line(7,"Return Jarek home.");
-            line(10,"Trader skill +1");break;
         case ST_EVENT_INVASION_RESCUED:
             EVENT_TITLE("GEMULON RESCUED");line(7,"The warning arrived");line(8,"in time!");
             line(10,"Claim your reward.");break;

@@ -375,6 +375,38 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             game.current=ST_EVENT_KRAVAT;
             st_game_quotes(&game);
         }
+    } else if (!strcmp(type,"--campaign-medicine-delivery") ||
+               !strcmp(type,"--campaign-artifact-delivery")) {
+        uint8_t artifact=!strcmp(type,"--campaign-artifact-delivery");
+        uint8_t pickup=artifact?ST_EVENT_ARTIFACT_PICKUP:ST_EVENT_MEDICINE_PICKUP;
+        uint8_t delivery=artifact?ST_EVENT_ARTIFACT_DELIVERY:ST_EVENT_MEDICINE_DELIVERY;
+        uint8_t world,found=0u;
+        uint32_t seed;
+        /* Start a legal generated offer, accept it via the production
+         * rules, then place the fixture at the disclosed delivery world. */
+        for(seed=1u;seed<=128u && !found;seed++){
+            if(!st_game_new(&game,seed,2u))continue;
+            game.credits=20000UL;
+            for(world=0u;world<ST_SYSTEMS;world++){
+                game.current=world;
+                if(st_campaign_event(&game)==pickup)break;
+            }
+            if(world==ST_SYSTEMS)continue;
+            st_game_mark_visited(&game,game.current);
+            st_game_quotes(&game);
+            if(st_campaign_accept(&game)!=ST_TRADE_OK)continue;
+            if(artifact){
+                for(world=0u;world<ST_SYSTEMS;world++){
+                    game.current=world;
+                    if(st_campaign_event(&game)==delivery)break;
+                }
+                if(world==ST_SYSTEMS)continue;
+            }else game.current=ST_EVENT_JAPORI;
+            if(st_campaign_event(&game)==delivery)found=1u;
+        }
+        if(!found)return 1;
+        st_game_mark_visited(&game,game.current);
+        st_game_quotes(&game);
     } else if (!strcmp(type,"--campaign-medicine-offer") ||
                !strcmp(type,"--campaign-medicine-no-space") ||
                !strcmp(type,"--campaign-artifact-offer")) {
@@ -973,12 +1005,16 @@ int main(int argc, char *argv[]) {
     }
     if(quest_purchase || quest_accept){
         if(quest_accept && st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
-        printf("%lu %d %u %u %u %u %lu %lu %u\n",
+        printf("%lu %d %u %u %u %u %lu %lu %u %u %u %u %u\n",
             (unsigned long)game.credits,(int)game.police_score,
             (unsigned)game.commander_pilot,(unsigned)game.commander_fighter,
             (unsigned)game.commander_trader,(unsigned)game.commander_engineer,
             (unsigned long)st_tribbles(&game),(unsigned long)game.galaxy.rng_state,
-            (unsigned)st_campaign_event(&game));
+            (unsigned)st_campaign_event(&game),
+            (unsigned)game.campaign_extra.jarek,
+            (unsigned)game.campaign.medicine,
+            (unsigned)game.campaign.artifact,
+            (unsigned)game.trader_skill);
         return 0;
     }
     if(read_stock){

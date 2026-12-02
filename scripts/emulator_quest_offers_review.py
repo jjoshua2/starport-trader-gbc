@@ -14,7 +14,8 @@ from emulator_interrupted_save import cartridge
 
 ROOT=Path(__file__).resolve().parents[1]
 REVIEWS={1:"STORY_QUEST_OFFERS_REVIEW",2:"STORY_QUEST_BATCH2_REVIEW",
-         3:"STORY_QUEST_BATCH3_REVIEW",4:"STORY_QUEST_BATCH4_REVIEW"}
+         3:"STORY_QUEST_BATCH3_REVIEW",4:"STORY_QUEST_BATCH4_REVIEW",
+         5:"STORY_QUEST_BATCH5_REVIEW"}
 
 def configure(batch,wide):
     os.environ.update(STORY_FONT_REVIEW="1",STORY_WIDE_REVIEW="1",STORY_JAREK_REVIEW="1",
@@ -26,7 +27,8 @@ def fixture_cases(scene):
     """Each additional case overrides only the disclosed state and expectations."""
     first={"fixture":scene["fixture"],"dynamic":scene.get("dynamic",{}),
            "objective":scene.get("objective"),"refusal":None,
-           "creditAfter":scene.get("creditAfter")}
+           "creditAfter":scene.get("creditAfter"),
+           "verifyAcceptance":scene.get("verifyAcceptance",False)}
     yield first
     if scene.get("refusalFixture"):
         yield dict(first,fixture=scene["refusalFixture"],refusal=scene["refusal"],
@@ -91,16 +93,17 @@ def preview(rom,planner,wide,out,cases,batch):
                         press(p,"a")
                         assert p.screen.image.convert("RGB").tobytes()==pixels
                         if wide:check_quest_offer(p,title,dynamic=dynamic)
-                    elif case["objective"] or case["creditAfter"] is not None:
+                    elif case["objective"] or case["creditAfter"] is not None or case["verifyAcceptance"]:
                         press(p,"a",settle=1200)
                         assert "Event completed" in screen_lines(p)
-                        if case["creditAfter"] is not None:
+                        if case["creditAfter"] is not None or case["verifyAcceptance"]:
                             snapshot=cartridge(p)
                             assert snapshot!=before,"Accepted event did not persist"
                             expected=purchase_state(planner,before,accept=True)
                             actual=purchase_state(planner,snapshot)
                             assert actual==expected,(name,actual,expected)
-                            assert actual[0]==case["creditAfter"],(name,actual)
+                            if case["creditAfter"] is not None:
+                                assert actual[0]==case["creditAfter"],(name,actual)
                             if scene["id"]=="skill":
                                 prior=purchase_state(planner,before)
                                 assert sum(actual[2:6])==sum(prior[2:6])+1,(prior,actual)
@@ -110,6 +113,19 @@ def preview(rom,planner,wide,out,cases,batch):
                                 assert actual[6]==1,actual
                             elif scene["id"]=="tribble_buyer":
                                 assert actual[6]==0,actual
+                            elif scene["id"] in ("jarek_delivery","medicine_delivery","artifact_delivery"):
+                                prior=purchase_state(planner,before)
+                                if scene["id"]=="jarek_delivery":
+                                    assert (prior[9],actual[9])==(1,2),(prior,actual)
+                                    assert actual[12]==min(10,prior[12]+1),(prior,actual)
+                                    assert actual[0]==prior[0],(prior,actual)
+                                elif scene["id"]=="medicine_delivery":
+                                    assert (prior[10],actual[10])==(1,2),(prior,actual)
+                                    assert sum(actual[2:6])==min(40,sum(prior[2:6])+2),(prior,actual)
+                                    assert actual[0]==prior[0],(prior,actual)
+                                else:
+                                    assert (prior[11],actual[11])==(1,0),(prior,actual)
+                                    assert actual[0]==prior[0]+20000,(prior,actual)
                             accepted[name]=snapshot
                         press(p,"b")
                         if case["objective"]:
