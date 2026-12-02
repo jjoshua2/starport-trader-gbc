@@ -7,3 +7,7 @@ case ST_EVENT_REACTOR_PICKUP:
 case ST_EVENT_DRAGONFLY_CLUE:
     quest_dynamic_line(g,15,ST_QUEST_SLOT_DRAGONFLY_TARGET);break;
 #endif
+#ifdef ST_WIDE_QUEST_BATCH4
+case ST_EVENT_TRIBBLE_SELL:
+    quest_dynamic_line(g,15,ST_QUEST_SLOT_TRIBBLE_REWARD);break;
+#endif

@@ -3,6 +3,7 @@ import {writeFileSync} from 'node:fs';
 import {scenes,pack} from './quest_scene_layout.mjs';
 import {drawBatch2} from './quest_scene_batch2.mjs';
 import {drawBatch3} from './quest_scene_batch3.mjs';
+import {drawBatch4} from './quest_scene_batch4.mjs';
 function drawOriginal(id){
  const W=160,H=96,a=new Uint8Array(W*H);
  const p=(x,y,c)=>{if(x>=0&&y>=0&&x<W&&y<H)a[y*W+x]=c;};
@@ -96,10 +97,10 @@ for(const key of ['id','event','bank'])unique(scenes.map(s=>s[key]),key);
 for(const scene of scenes){
  if(!/^[a-z][a-z0-9_]*$/.test(scene.id)||scene.bank<33||scene.bank>63||scene.rows[0][0]!==6||scene.rows.some(([y,t])=>y<6||y>12||t.length>20))throw Error('Invalid catalog entry '+scene.id);
  for(const [y,t,slot] of scene.rows){
-  if(slot && (t!=='' || !['wild_leaves','dragonfly_target'].includes(slot) || y===6))throw Error('Invalid dynamic slot '+scene.id);
+  if(slot && (t!=='' || !['wild_leaves','dragonfly_target','tribble_reward'].includes(slot) || y===6))throw Error('Invalid dynamic slot '+scene.id);
  }
  if(scene.generator==='generate_quest_offer_tiles.mjs'){
-   const art=pack(scene,scene.flag==='ST_WIDE_QUEST_BATCH3'?drawBatch3(scene):scene.flag==='ST_WIDE_QUEST_BATCH2'?drawBatch2(scene):drawOriginal(scene.id));
+   const art=pack(scene,scene.flag==='ST_WIDE_QUEST_BATCH4'?drawBatch4(scene):scene.flag==='ST_WIDE_QUEST_BATCH3'?drawBatch3(scene):scene.flag==='ST_WIDE_QUEST_BATCH2'?drawBatch2(scene):drawOriginal(scene.id));
    writeFileSync(new URL('../src/'+scene.id+'_offer_tiles.h',import.meta.url),art.header);
  }
  writeFileSync(new URL('../src/'+scene.id+'_offer_data.c',import.meta.url),dataWrapper(scene));

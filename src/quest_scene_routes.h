@@ -36,3 +36,15 @@ ST_QUEST_SCENE(ST_EVENT_DRAGONFLY_CLUE,st_draw_dragonfly_clue_offer_art)
 #ifdef ST_WIDE_QUEST_BATCH3
 ST_QUEST_SCENE(ST_EVENT_SCARAB_OFFER,st_draw_scarab_offer_art)
 #endif
+#ifdef ST_WIDE_QUEST_BATCH4
+ST_QUEST_SCENE(ST_EVENT_TRIBBLE_BUY,st_draw_merchant_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH4
+ST_QUEST_SCENE(ST_EVENT_TRIBBLE_SELL,st_draw_tribble_buyer_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH4
+ST_QUEST_SCENE(ST_EVENT_SKILL,st_draw_skill_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH4
+ST_QUEST_SCENE(ST_EVENT_ERASE_RECORD,st_draw_record_offer_art)
+#endif

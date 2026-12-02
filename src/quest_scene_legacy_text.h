@@ -23,3 +23,11 @@ case ST_EVENT_DRAGONFLY_CLUE:
     EVENT_TITLE("DRAGONFLY SIGHTING");line(7,"Follow it to:");quest_dynamic_line(g,8,ST_QUEST_SLOT_DRAGONFLY_TARGET);break;
 case ST_EVENT_SCARAB_OFFER:
     EVENT_TITLE("SCARAB STOLEN");line(7,"Find it at the exit");line(8,"of a wormhole.");line(10,"Pulse/Morgan lasers");line(11,"can pierce its hull.");break;
+case ST_EVENT_TRIBBLE_BUY:
+    EVENT_TITLE("MERCHANT PRINCE");line(7,"A mysterious gift.");line(10,"Price: 1000 cr");break;
+case ST_EVENT_TRIBBLE_SELL:
+    EVENT_TITLE("TRIBBLE BUYER");line(7,"Sell all tribbles.");quest_dynamic_line(g,10,ST_QUEST_SLOT_TRIBBLE_REWARD);break;
+case ST_EVENT_SKILL:
+    EVENT_TITLE("SKILL INCREASE");line(7,"Improve a random");line(8,"commander skill.");line(10,"Price: 3000 cr");break;
+case ST_EVENT_ERASE_RECORD:
+    EVENT_TITLE("ERASE RECORD");line(7,"Clear your police");line(8,"record.");line(10,"Price: 5000 cr");break;

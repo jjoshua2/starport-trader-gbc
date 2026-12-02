@@ -975,5 +975,340 @@
     "review": "STORY_QUEST_BATCH3_REVIEW",
     "generator": "generate_quest_offer_tiles.mjs",
     "comment": "Original native quest scene"
+  },
+  {
+    "id": "merchant",
+    "event": "ST_EVENT_TRIBBLE_BUY",
+    "bank": 45,
+    "rows": [
+      [
+        6,
+        "MERCHANT PRINCE"
+      ],
+      [
+        7,
+        "A mysterious gift."
+      ],
+      [
+        10,
+        "Price: 1000 cr"
+      ]
+    ],
+    "accent": [
+      7,
+      3,
+      17,
+      11
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        23,
+        15,
+        7
+      ],
+      [
+        31,
+        27,
+        17
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "tribbles",
+    "objective": "Tribbles: 1",
+    "creditAfter": 1000,
+    "refusalFixture": "tribbles-poor",
+    "refusal": "Not enough credits",
+    "flag": "ST_WIDE_QUEST_BATCH4",
+    "review": "STORY_QUEST_BATCH4_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "tribble_buyer",
+    "art": "merchant",
+    "event": "ST_EVENT_TRIBBLE_SELL",
+    "bank": 46,
+    "rows": [
+      [
+        6,
+        "TRIBBLE BUYER"
+      ],
+      [
+        7,
+        "Sell all tribbles."
+      ],
+      [
+        10,
+        "",
+        "tribble_reward"
+      ]
+    ],
+    "accent": [
+      7,
+      3,
+      17,
+      11
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        23,
+        15,
+        7
+      ],
+      [
+        31,
+        27,
+        17
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "tribble-sale",
+    "dynamic": {
+      "tribble_reward": "Reward: 50000 cr"
+    },
+    "creditAfter": 51000,
+    "variants": [
+      {
+        "fixture": "tribble-sale-odd",
+        "dynamic": {
+          "tribble_reward": "Reward: 49999 cr"
+        },
+        "creditAfter": 50999
+      },
+      {
+        "fixture": "tribble-sale-one",
+        "dynamic": {
+          "tribble_reward": "Reward: 0 cr"
+        },
+        "creditAfter": 1000
+      },
+      {
+        "fixture": "tribble-sale-small",
+        "dynamic": {
+          "tribble_reward": "Reward: 62 cr"
+        },
+        "creditAfter": 1062
+      }
+    ],
+    "flag": "ST_WIDE_QUEST_BATCH4",
+    "review": "STORY_QUEST_BATCH4_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "skill",
+    "event": "ST_EVENT_SKILL",
+    "bank": 47,
+    "rows": [
+      [
+        6,
+        "SKILL INCREASE"
+      ],
+      [
+        7,
+        "Improve a random"
+      ],
+      [
+        8,
+        "commander skill."
+      ],
+      [
+        10,
+        "Price: 3000 cr"
+      ]
+    ],
+    "accent": [
+      5,
+      2,
+      14,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        14,
+        15,
+        28
+      ],
+      [
+        27,
+        26,
+        31
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "skill-offer",
+    "creditAfter": 17000,
+    "refusalFixture": "skill-poor",
+    "refusal": "Not enough credits",
+    "flag": "ST_WIDE_QUEST_BATCH4",
+    "review": "STORY_QUEST_BATCH4_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "record",
+    "event": "ST_EVENT_ERASE_RECORD",
+    "bank": 48,
+    "rows": [
+      [
+        6,
+        "ERASE RECORD"
+      ],
+      [
+        7,
+        "Clear your police"
+      ],
+      [
+        8,
+        "record."
+      ],
+      [
+        10,
+        "Price: 5000 cr"
+      ]
+    ],
+    "accent": [
+      5,
+      2,
+      14,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        15,
+        22,
+        11
+      ],
+      [
+        27,
+        31,
+        17
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "record-offer",
+    "creditAfter": 15000,
+    "refusalFixture": "record-poor",
+    "refusal": "Not enough credits",
+    "flag": "ST_WIDE_QUEST_BATCH4",
+    "review": "STORY_QUEST_BATCH4_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
   }
 ]
