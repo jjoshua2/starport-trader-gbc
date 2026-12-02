@@ -43,3 +43,9 @@ case ST_EVENT_INVASION_FAILED:
     EVENT_TITLE("GEMULON INVADED");line(7,"The warning came");line(8,"too late.");break;
 case ST_EVENT_COMPACTOR:
     EVENT_TITLE("FUEL COMPACTOR");line(7,"Install the reward.");line(8,"Fuel capacity: 18");line(10,"Needs a gadget slot");break;
+case ST_EVENT_WILD_DELIVERY:
+    EVENT_TITLE("WILD ARRIVES");line(7,"Your record is clear");line(9,"Zeethibal is now");line(10,"available for hire.");break;
+case ST_EVENT_REACTOR_DELIVER:
+    EVENT_TITLE("REACTOR DELIVERED");line(7,"Morgan thanks you.");line(9,"Claim special laser");break;
+case ST_EVENT_MORGAN_LASER:
+    EVENT_TITLE("MORGAN'S LASER");line(7,"Install the reward.");line(9,"Needs a weapon slot");break;

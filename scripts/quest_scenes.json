@@ -1761,5 +1761,230 @@
     "review": "STORY_QUEST_BATCH6_REVIEW",
     "generator": "generate_quest_offer_tiles.mjs",
     "comment": "Original native quest scene"
+  },
+  {
+    "id": "wild_delivery",
+    "event": "ST_EVENT_WILD_DELIVERY",
+    "rows": [
+      [
+        6,
+        "WILD ARRIVES"
+      ],
+      [
+        7,
+        "Your record is clear"
+      ],
+      [
+        9,
+        "Zeethibal is now"
+      ],
+      [
+        10,
+        "available for hire."
+      ]
+    ],
+    "accent": [
+      12,
+      2,
+      17,
+      8
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        19,
+        10,
+        22
+      ],
+      [
+        30,
+        22,
+        26
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        11,
+        20,
+        25
+      ],
+      [
+        23,
+        29,
+        30
+      ]
+    ],
+    "fixture": "wild-delivery",
+    "verifyAcceptance": true,
+    "bank": 55,
+    "flag": "ST_WIDE_QUEST_BATCH7",
+    "review": "STORY_QUEST_BATCH7_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "reactor_delivery",
+    "event": "ST_EVENT_REACTOR_DELIVER",
+    "rows": [
+      [
+        6,
+        "REACTOR DELIVERED"
+      ],
+      [
+        7,
+        "Morgan thanks you."
+      ],
+      [
+        9,
+        "Claim special laser"
+      ]
+    ],
+    "accent": [
+      1,
+      3,
+      10,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        26,
+        13,
+        5
+      ],
+      [
+        31,
+        28,
+        14
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "reactor-delivery",
+    "verifyAcceptance": true,
+    "bank": 55,
+    "flag": "ST_WIDE_QUEST_BATCH7",
+    "review": "STORY_QUEST_BATCH7_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "morgan_laser",
+    "event": "ST_EVENT_MORGAN_LASER",
+    "rows": [
+      [
+        6,
+        "MORGAN'S LASER"
+      ],
+      [
+        7,
+        "Install the reward."
+      ],
+      [
+        9,
+        "Needs a weapon slot"
+      ]
+    ],
+    "accent": [
+      2,
+      3,
+      17,
+      9
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        26,
+        13,
+        5
+      ],
+      [
+        31,
+        28,
+        14
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "morgan-laser",
+    "verifyAcceptance": true,
+    "refusalFixture": "morgan-laser-no-slot",
+    "refusal": "No free weapon slot",
+    "bank": 55,
+    "flag": "ST_WIDE_QUEST_BATCH7",
+    "review": "STORY_QUEST_BATCH7_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
   }
 ]

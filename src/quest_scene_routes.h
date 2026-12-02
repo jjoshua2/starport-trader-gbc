@@ -66,3 +66,12 @@ ST_QUEST_SCENE(ST_EVENT_INVASION_FAILED,st_draw_gemulon_failed_offer_art)
 #ifdef ST_WIDE_QUEST_BATCH6
 ST_QUEST_SCENE(ST_EVENT_COMPACTOR,st_draw_compactor_offer_art)
 #endif
+#ifdef ST_WIDE_QUEST_BATCH7
+ST_QUEST_SCENE(ST_EVENT_WILD_DELIVERY,st_draw_wild_delivery_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH7
+ST_QUEST_SCENE(ST_EVENT_REACTOR_DELIVER,st_draw_reactor_delivery_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH7
+ST_QUEST_SCENE(ST_EVENT_MORGAN_LASER,st_draw_morgan_laser_offer_art)
+#endif
