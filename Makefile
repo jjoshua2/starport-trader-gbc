@@ -13,6 +13,35 @@ ROM_BANKS ?= 256
 ifeq ($(filter $(ROM_BANKS),32 64 128 256),)
 $(error ROM_BANKS must be 32, 64, 128 or 256)
 endif
+# Full-size cartridges use the owner-approved eight landed spaceports.
+# Retain an explicit legacy diagnostic and the 32-bank development build.
+# Append even to command-line GBC_CPPFLAGS so unrelated A/B flags do not
+# silently revert the UI. An explicit T0-only preview remains available.
+ifneq ($(ROM_BANKS),32)
+ifeq (,$(findstring -DST_LEGACY_PORTS,$(GBC_CPPFLAGS))$(findstring -DST_FRONTIER_PREVIEW,$(GBC_CPPFLAGS))$(findstring -DST_ALL_PORTS_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_ALL_PORTS_PREVIEW
+endif
+endif
+# Full-size production cartridges use the integrated planetary scenes and
+# their shared thin/medium story font. Preserve small-ROM and explicitly
+# selected legacy builds. Historical single-feature A/B review targets
+# default to the legacy profile and propagate it to their recursive builds.
+QUEST_ART ?= $(if $(filter test-%-review,$(MAKECMDGOALS)),0,1)
+export QUEST_ART
+ifeq ($(ROM_BANKS),256)
+ifeq ($(QUEST_ART),1)
+ifeq (,$(findstring -DST_ALL_QUEST_ART,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_ALL_QUEST_ART
+endif
+endif
+endif
+# The same explicit switch still supports all-on compact diagnostic builds.
+ifneq (,$(findstring -DST_ALL_QUEST_ART,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6 -DST_WIDE_QUEST_BATCH7 -DST_WIDE_QUEST_BATCH8 -DST_WIDE_QUEST_BATCH9 -DST_WIDE_QUEST_BATCH10
+# Explicit expectations, not inferred from the pixels under test. Dedicated
+# A/B scripts set their own per-variant environment as before.
+QUEST_TEST_ENV = STORY_FONT_REVIEW=1 STORY_WIDE_REVIEW=1 STORY_JAREK_REVIEW=1 STORY_EXPERIMENT_REVIEW=1 STORY_QUEST_OFFERS_REVIEW=1 $(foreach n,2 3 4 5 6 7 8 9 10,STORY_QUEST_BATCH$(n)_REVIEW=1)
+endif
 ROM = build/starport-trader-preview.gbc
 GAME_SOURCES = src/original_market.c src/galaxy.c src/quest_seed.c src/quest_scan.c src/game.c src/bank_rules.c \
     src/encounter_game.c src/encounter_trade.c src/encounter_policy.c src/encounter_rules.c src/opponent.c src/encounter_session.c src/arrival.c \
@@ -23,7 +52,7 @@ CAREER_REPLAY_PLANNER = build/career-replay-planner
 PYTHON ?= python3
 .PHONY: all test test-emulator-parallel profile-startup test-quest-hash-parity test-rng-register-latency test-start-grid-latency test-quest-distance-latency test-rng-latency test-career-replay test-preview-career clean reference-check
 all: $(ROM)
-$(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/local_chart.c src/local_chart.h src/local_chart_markers.c src/local_chart_markers.h src/local_chart_font.h src/ui_font_tiles.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
+$(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/local_chart.c src/local_chart.h src/local_chart_cache.c src/local_chart_cache.h src/local_chart_markers.c src/local_chart_markers.h src/local_chart_font.h src/ui_font_tiles.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
 	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" $(GBC_CPPFLAGS) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo$(ROM_BANKS) -Wm-ya4 -o $(ROM) $(filter %.c,$^)
 $(ROM): scripts/build_gbc.py
@@ -36,7 +65,22 @@ $(ROM): src/battle_wide_data.c
 endif
 $(ROM): src/cinematic.c src/cinematic.h src/condition_gauge.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c src/battle_style.c src/battle_wide.c src/wide_battle_tiles.h src/wide_mask_decode.h src/tile_codec.h
 $(ROM): src/arrival_vista.c src/arrival_vista.h src/arrival_vista_draw.h src/arrival_vista_1.c src/arrival_vista_2.c src/arrival_vista_3.c src/arrival_vista_0_tiles.h src/arrival_vista_1_tiles.h src/arrival_vista_2_tiles.h src/arrival_vista_3_tiles.h
-$(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h src/dock_hull.c src/dock_hull.h src/dock_hull_tiles.h src/dock_nameplate_tiles.h src/docked_landscape.c src/docked_landscape.h src/docked_landscape_tiles.h src/hub_terminal_data.c src/hub_landscape.c src/hub_landscape.h src/hub_landscape_tiles.h
+$(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h src/dock_hull.c src/dock_hull.h src/dock_hull_tiles.h src/dock_nameplate_tiles.h src/docked_landscape.c src/docked_landscape.h src/docked_landscape_tiles.h src/hub_terminal_data.c src/hub_landscape.c src/hub_landscape.h src/hub_landscape_tiles.h src/hub_terminal_renderer.h
+ifneq (,$(findstring -DST_FRONTIER_PREVIEW,$(GBC_CPPFLAGS))$(findstring -DST_ALL_PORTS_PREVIEW,$(GBC_CPPFLAGS)))
+$(ROM): src/hub_frontier_data.c src/hub_frontier.c src/frontier_port_tiles.h
+endif
+ifneq (,$(findstring -DST_ALL_PORTS_PREVIEW,$(GBC_CPPFLAGS)))
+ifeq ($(ROM_BANKS),32)
+$(error All-port review requires ROM_BANKS >= 64)
+endif
+# Data precedes code within each bank to retain 16-byte DMA alignment.
+$(ROM): src/hub_regional_renderer.h src/hub_port_1_data.c src/hub_port_1.c src/port_1_tiles.h \
+    src/hub_port_2_data.c src/hub_port_2.c src/port_2_tiles.h \
+    src/hub_port_3_data.c src/hub_port_3.c src/port_3_tiles.h \
+    src/hub_port_4_data.c src/hub_port_4.c src/port_4_tiles.h \
+    src/hub_port_5_data.c src/hub_port_5.c src/port_5_tiles.h \
+    src/hub_port_6_data.c src/hub_port_6.c src/port_6_tiles.h src/hub_regional_dispatch.c
+endif
 $(ROM): src/ship_showcase.c src/ship_showcase.h src/showcase_art_0.c src/showcase_art_1.c src/showcase_tiles_0.h src/showcase_tiles_1.h src/showcase_unpack.h
 $(ROM): src/crew.c src/crew.h
 $(ROM): src/flight_help.c src/flight_practice.c src/flight_practice.h src/story_frame.c src/story_frame.h
@@ -128,6 +172,7 @@ TEST_OBJDIR := build/obj
 # parallel runs would gain nothing and failures stay cleanly attributed.
 test: $(TEST_BINARIES)
 	@set -e; for t in $(TEST_BINARIES); do ./$$t; done
+	$(PYTHON) scripts/test_verify_generated_art.py
 
 $(TEST_OBJDIR)/%.o: src/%.c $(TEST_HEADERS)
 	mkdir -p $(TEST_OBJDIR)
@@ -246,7 +291,7 @@ build/test_quote_refresh: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quote_refres
 # names into build/smoke/, so parallel runs do not clobber each other.
 # Logs land in build/emu-logs/; the run fails if any script fails.
 test-emulator-parallel: $(ROM) $(CAREER_REPLAY_PLANNER)
-	bash scripts/run-emulator-tests-parallel.sh 4
+	$(QUEST_TEST_ENV) ROM="$(ROM)" PLANNER="$(CAREER_REPLAY_PLANNER)" PYTHON="$(PYTHON)" bash scripts/run-emulator-tests-parallel.sh 4
 	$(PYTHON) scripts/profile_startup.py $(ROM)
 test-rng-latency: $(ROM)
 	$(MAKE) ROM=build/starport-trader-legacy-rng.gbc GBC_CPPFLAGS=-DST_RNG_LEGACY
@@ -289,7 +334,7 @@ $(CAREER_REPLAY_PLANNER): $(PROFILE_SOURCES) $(CAREER_ROUTE_SOURCES) tests/emula
 	mkdir -p build
 	$(CC) $(CFLAGS) -fpack-struct=1 $(filter %.c,$^) -o $@
 test-career-replay: $(ROM) $(CAREER_REPLAY_PLANNER)
-	$(PYTHON) scripts/emulator_career_replay.py $(ROM) $(CAREER_REPLAY_PLANNER)
+	$(QUEST_TEST_ENV) $(PYTHON) scripts/emulator_career_replay.py $(ROM) $(CAREER_REPLAY_PLANNER)
 test-preview-career: $(ROM) $(CAREER_REPLAY_PLANNER)
 	$(PYTHON) scripts/emulator_preview_career_test.py $(ROM) $(CAREER_REPLAY_PLANNER)
 clean:
@@ -374,22 +419,25 @@ build/test_quest_interactions: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_ques
 # Optional comparison only. Never replace the ordinary release ROM or use
 # preview flags in its build directory; fixed saved-career fixtures for A/B.
 .PHONY: test-ui-font-review
-test-ui-font-review: $(ROM) $(CAREER_REPLAY_PLANNER)
+test-ui-font-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/font-legacy.gbc QUEST_ART=0 GBC_CPPFLAGS="$(GBC_CPPFLAGS)"
 	$(MAKE) ROM=build/starport-trader-font-review.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW"
-	$(PYTHON) scripts/emulator_font_review.py $(ROM) build/starport-trader-font-review.gbc $(CAREER_REPLAY_PLANNER) --output build/font-review
+	$(PYTHON) scripts/emulator_font_review.py build/font-legacy.gbc build/starport-trader-font-review.gbc $(CAREER_REPLAY_PLANNER) --output build/font-review
 
 # Opt-in comparisons: ordinary ROM remains untouched.
 .PHONY: test-bank-font-review
-test-bank-font-review: $(ROM) $(CAREER_REPLAY_PLANNER)
+test-bank-font-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/bank-legacy.gbc QUEST_ART=0 GBC_CPPFLAGS="$(GBC_CPPFLAGS)"
 	$(MAKE) ROM=build/bank-thin.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW"
 	$(MAKE) ROM=build/bank-medium.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_BANK_MEDIUM_HEADINGS"
-	$(PYTHON) scripts/emulator_bank_font_review.py $(ROM) build/bank-thin.gbc build/bank-medium.gbc $(CAREER_REPLAY_PLANNER) --output build/bank-font-review
+	$(PYTHON) scripts/emulator_bank_font_review.py build/bank-legacy.gbc build/bank-thin.gbc build/bank-medium.gbc $(CAREER_REPLAY_PLANNER) --output build/bank-font-review
 
 # Draft-only real-ROM narrative typography review; normal ROM unchanged.
 .PHONY: test-story-font-review
-test-story-font-review: $(ROM) $(CAREER_REPLAY_PLANNER)
+test-story-font-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/story-legacy.gbc QUEST_ART=0 GBC_CPPFLAGS="$(GBC_CPPFLAGS)"
 	$(MAKE) ROM=build/story-new-font.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS"
-	$(PYTHON) scripts/emulator_story_font_review.py $(ROM) build/story-new-font.gbc $(CAREER_REPLAY_PLANNER)
+	$(PYTHON) scripts/emulator_story_font_review.py build/story-legacy.gbc build/story-new-font.gbc $(CAREER_REPLAY_PLANNER)
 
 .PHONY: test-moon-offer-review
 test-moon-offer-review: $(CAREER_REPLAY_PLANNER)
@@ -485,6 +533,6 @@ test-quest-batch10-review: $(CAREER_REPLAY_PLANNER)
 MOON_FINALE_VARIANT ?= new
 MOON_FINALE_UPLOAD_FLAGS ?=
 test-moon-finale-review: $(CAREER_REPLAY_PLANNER)
-	$(MAKE) ROM=build/moon-finale-old.gbc ROM_BANKS=64 GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6 -DST_WIDE_QUEST_BATCH7 -DST_WIDE_QUEST_BATCH8 -DST_WIDE_QUEST_BATCH9 -DST_WIDE_QUEST_BATCH10"
-	$(MAKE) ROM=build/moon-finale-$(MOON_FINALE_VARIANT).gbc ROM_BANKS=64 GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6 -DST_WIDE_QUEST_BATCH7 -DST_WIDE_QUEST_BATCH8 -DST_WIDE_QUEST_BATCH9 -DST_WIDE_QUEST_BATCH10 -DST_MOON_FINALE_PREVIEW $(MOON_FINALE_UPLOAD_FLAGS)"
+	$(MAKE) ROM=build/moon-finale-old.gbc ROM_BANKS=256 QUEST_ART=1 GBC_CPPFLAGS="$(GBC_CPPFLAGS)"
+	$(MAKE) ROM=build/moon-finale-$(MOON_FINALE_VARIANT).gbc ROM_BANKS=256 QUEST_ART=1 GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_MOON_FINALE_PREVIEW $(MOON_FINALE_UPLOAD_FLAGS)"
 	$(PYTHON) scripts/emulator_moon_finale_review.py build/moon-finale-old.gbc build/moon-finale-$(MOON_FINALE_VARIANT).gbc $(CAREER_REPLAY_PLANNER)

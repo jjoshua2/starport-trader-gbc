@@ -91,7 +91,7 @@ class Playthrough:
 
     @staticmethod
     def is_hub(lines):
-        return lines[16].startswith("A: OPEN") and lines[17] in HUB_FOOTERS
+        return lines[16] in ("B:MAP HOLD ST:TITLE","HOLD START:TITLE") and lines[17] in HUB_FOOTERS
 
     def hub_option(self, label, settle=32):
         lines = self.wait_until(self.is_hub)

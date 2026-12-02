@@ -20,11 +20,14 @@
 #include "audio.h"
 #include "cinematic.h"
 #include "hangar.h"
+#include "hub_landscape.h"
+#include "dock_hull.h"
 #include "shipyard_ui.h"
 #include "ship_showcase.h"
 #include "sram_gb.h"
 #include "galaxy_render.h"
 #include "local_chart.h"
+#include "local_chart_cache.h"
 #include "trade_render.h"
 #include "trade_dialog_ui.h"
 #include "trade_screen.h"
@@ -54,6 +57,7 @@ static STGame game;
 static STHighScores scores;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1;
 static STUIInput ui_input;
+static uint8_t port_start_held; /* transient, never saved */
 static uint8_t jump_mode,average_difference,map_local,track_cursor,tracked_world=ST_SYSTEMS;
 static uint8_t dumping; /* 0 market, 1 dump, 2 jettison, 3 plunder, 4 orbit buy, 5 orbit sell */
 static uint32_t ticks=1UL;
@@ -73,8 +77,9 @@ static uint8_t resume_failed;
 static uint8_t slot_cursor;
 static uint8_t restart_origin;
 static uint8_t arrival_frames;
-/* Only a direct hub -> text-only Port Report -> same hub round-trip
- * can retain the scene's bank-1 patterns. Any other page invalidates it. */
+/* Explicit predecessor ownership: direct report return retains bank-1
+ * scenery; title resume can retain only the already uploaded bank-0 heading.
+ * Consume on the first hub draw; other pages invalidate the hint. */
 static uint8_t terminal_report_roundtrip;
 static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
@@ -89,15 +94,13 @@ static uint8_t ship_keep,gear_return,ship_details;
 static uint8_t service_choice,service_return,service_done,tip_return,tip_yes;
 static uint8_t sell_category;
 static uint8_t crew_role;
-static const char *const skill_names[4]={"PILOT","FIGHTER","TRADER","ENGINEER"};
 static uint8_t campaign_feedback=255u,quest_return,quest_page,quest_pages;
 static uint8_t news_index,news_feedback,flight_option;
 static uint8_t roster_selected,roster_confirm,roster_feedback;
 static const uint8_t menu_pages[]={PAGE_MARKET,PAGE_MAP,PAGE_SHIP,PAGE_SERVICE,PAGE_BANK,PAGE_CAREER};
 
 #define HUB_ITEMS ((uint8_t)(sizeof(menu_pages)/sizeof(menu_pages[0])))
-static const char *const ship_actions[]={"FILL FUEL","REPAIR HULL","BUY SHIP","BUY EQUIPMENT","SELL EQUIPMENT","CREW"};
-#define SHIP_ITEMS ((uint8_t)(sizeof(ship_actions)/sizeof(ship_actions[0])))
+#define SHIP_ITEMS ST_SHIPYARD_ACTION_COUNT
 static uint8_t ship_item_count(void){
     return game.services.crew_roles ? SHIP_ITEMS : SHIP_ITEMS-1u;
 }
@@ -105,15 +108,6 @@ static uint8_t item_count(void){
     if(gear_category==ST_EQUIP_WEAPON)return ST_BUYABLE_WEAPONS;
     if(gear_category==ST_EQUIP_SHIELD)return ST_BUYABLE_SHIELDS;
     return ST_BUYABLE_GADGETS;
-}
-static void feedback_line(uint8_t status){
-    gotoxy(0,15);
-    if(status==ST_TRADE_OK)printf("DONE");
-    else if(status==ST_TRADE_NO_FUNDS)printf("NOT ENOUGH CREDITS");
-    else if(status==ST_TRADE_NO_SPACE)printf("CARGO TOO FULL");
-    else if(status==ST_TRADE_NO_SLOT)printf("NO EQUIPMENT SLOTS");
-    else if(status==ST_TRADE_DEBT)printf("REPAY DEBT FIRST");
-    else if(status==ST_TRADE_UNAVAILABLE)printf("NOT SOLD HERE");
 }
 
 
@@ -140,13 +134,9 @@ static void print_credits(uint32_t value) {
     digits[n]='\0';
     printf("%s",digits);
 }
-
-static void print_balance(int32_t amount){
-    if(amount<0)printf("-");
-    print_credits(amount<0 ? 0UL-(uint32_t)amount : (uint32_t)amount);
-}
-
 #endif
+
+
 
 static uint8_t max_trade_quantity(void){
     uint16_t n;
@@ -211,7 +201,12 @@ static void apply_palette(void) {
 }
 
 static void draw(void){
-    uint8_t i;
+#ifdef ST_LOCAL_CACHE_ENABLED
+    /* Cache only uninterrupted landed map/hub/confirmation navigation.
+     * Other pages may mutate equipment, fuel, quests or career identity. */
+    if(arrival_frames || (page!=PAGE_MAP && page!=PAGE_HUB &&
+       page!=PAGE_WARP && page!=PAGE_AVERAGE))st_local_cache_reset();
+#endif
     if(arrival_frames || page==PAGE_TITLE || page==PAGE_SETUP || page==PAGE_ENDING ||
 #ifdef ST_MOON_FINALE_PREVIEW
        page==PAGE_MOON_FINALE ||
@@ -219,6 +214,7 @@ static void draw(void){
        page==PAGE_FLIGHT_HELP || page==PAGE_RANKINGS || page==PAGE_RESTART || page==PAGE_SLOT_SELECT)
         st_audio_set_scene(ST_MUSIC_NONE);
     else st_audio_set_scene(page==PAGE_ENCOUNTER ? ST_MUSIC_ENCOUNTER : ST_MUSIC_DOCK);
+    st_dock_fire_clear();
     st_cinematic_clear();
     st_trade_render_clear();
     st_clear_ship_portrait();
@@ -226,7 +222,7 @@ static void draw(void){
      * including blank HUD/footer cells. Do not erase them twice before
      * uploading the scene. Other pages keep their existing clear paths.
      */
-    if(!arrival_frames && page==PAGE_HUB && game.galaxy.systems[game.current].market.tech==7u){
+    if(!arrival_frames && page==PAGE_HUB && ST_HUB_FULL_SCENE(game.galaxy.systems[game.current].market.tech)){
         uint8_t retained=terminal_report_roundtrip;
         terminal_report_roundtrip=0u;
         st_draw_hub(&game,menu_item,enc_feedback,retained);
@@ -239,14 +235,15 @@ static void draw(void){
      * replace it, or install a palette that finance immediately replaces.
      * Keep the common art/attribute cleanup and full console clear. */
     if(!arrival_frames && (page==PAGE_BANK || page==PAGE_BANK_AMOUNT || page==PAGE_COVERAGE)){
-        cls();
+        st_ui_clear_screen();
         if(page==PAGE_BANK)st_draw_bank(&game,bank_feedback);
         else if(page==PAGE_BANK_AMOUNT)st_draw_bank_amount(&game,&bank_edit);
         else st_draw_coverage(&game,coverage_feedback);
         return;
     }
     apply_palette();
-    cls();
+    if(page==PAGE_TITLE)cls();
+    else st_ui_clear_screen();
     if(arrival_frames){
         gotoxy(1,14);printf("ARRIVING AT");
         gotoxy(1,15);printf("%s",st_system_names[game.current]);
@@ -264,6 +261,11 @@ static void draw(void){
         gotoxy(1,16);printf("B: SOUND %s",st_audio_enabled() ? "ON" : "OFF");
         gotoxy(1,17);printf("UP:SLOTS %u R:HELP",(unsigned)(st_sram_selected_slot()+1u));
         st_cinematic_title();
+#ifdef ST_UI_FONT_PREVIEW
+        /* The title animation uses bank 1 only. Prepare the medium glyphs
+         * while showing the title, not inside the time-critical resume. */
+        if(saved_game_status)st_ui_emphasis_load();
+#endif
         return;
     }
     if(page==PAGE_FLIGHT_HELP){st_draw_flight_help(&game);return;}
@@ -324,38 +326,13 @@ static void draw(void){
     }else if(page==PAGE_AVERAGE){
         st_draw_average_prices(&game,target,average_difference);
     }else if(page==PAGE_SHIP){
-        const STShipType *ship=&st_shiptypes[game.ship_type];
         uint8_t item_total=ship_item_count();
         if(ship_menu>=item_total)ship_menu=0u;
-        gotoxy(0,2);printf("%s SHIPYARD",ship->name);
-        gotoxy(0,3);printf("Credits: ");print_credits(game.credits);
-        gotoxy(0,4);printf("Cargo %u/%u",(unsigned)st_game_hold(&game),(unsigned)st_game_cargo_bays(&game));
-        gotoxy(0,5);printf("Fuel  %u/%u",(unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game));
-        gotoxy(0,6);printf("Hull %u/%u",(unsigned)game.hull,(unsigned)st_game_hull_max(&game));
-        st_draw_ship_gauges(&game);
-        for(i=0;i<item_total;i++){
-            gotoxy(0,(uint8_t)(8u+i));
-            printf("%c%s",ship_menu==i?'>':' ',ship_actions[i]);
-        }
-        st_draw_ship_service_hint(&game,ship_menu);
-        feedback_line(ship_feedback);
-        gotoxy(0,16);printf("R: SERVICE SEL: GEAR");
-        gotoxy(0,17);printf("A SELECT  B BACK");
+        st_draw_shipyard_menu(&game,ship_menu,ship_feedback,item_total);
     }else if(page==PAGE_EQUIPMENT_OVERVIEW){
         st_draw_installed_gear(&game);
     }else if(page==PAGE_CREW){
-        gotoxy(0,3);printf("CREW CONTRACTS");
-        gotoxy(0,5);printf("Berths: %u/%u",(unsigned)st_crew_occupied_berths(&game),
-                          (unsigned)st_crew_capacity(game.ship_type));
-        gotoxy(0,6);printf("Wages: %u cr/warp",(unsigned)st_crew_wages(&game));
-        for(i=0;i<ST_CREW_ROLES;i++){
-            gotoxy(0,(uint8_t)(8u+i));printf("%c%s",i==crew_role?'>':' ',skill_names[i]);
-            gotoxy(11,(uint8_t)(8u+i));
-            if(st_crew_has_role(&game,i))printf("ABOARD");
-        }
-        gotoxy(0,13);printf("Current skill: %u",(unsigned)st_game_effective_skill(&game,crew_role));
-        feedback_line(ship_feedback);
-        gotoxy(0,17);printf("%s",st_crew_has_role(&game,crew_role) ? "A DISMISS  B BACK" : "B BACK");
+        st_draw_crew_contracts(&game,crew_role,ship_feedback);
     }else if(page==PAGE_SHIP_LIST || page==PAGE_SHIP_CONFIRM){
         st_draw_ship_offer(&game,chosen_ship,page==PAGE_SHIP_CONFIRM,ship_keep);
     }else if(page==PAGE_GEAR_LIST || page==PAGE_GEAR_CONFIRM){
@@ -497,6 +474,12 @@ static void resolve_encounter_action(uint8_t act){
     enc_feedback=st_game_encounter_action(&game,act);
     accept_encounter_action(act);
 }
+/* Both port map shortcuts preserve the current hub selection and
+ * revalidate the remembered normal destination against current fuel. */
+static void enter_port_map(uint8_t local){
+    page=PAGE_MAP;jump_mode=0u;map_local=local;st_map_view_reset();
+    if(!route_target(game.current,target)){target=game.current;choose_target(1);}
+}
 static void press(uint8_t key){
     uint8_t limit;
     if(page==PAGE_TITLE && (key & J_B)){
@@ -583,6 +566,9 @@ static void press(uint8_t key){
             jump_mode=map_local=0u;tracked_world=ST_SYSTEMS;
             if(!game.game_over)target=game.current;
             if(page==PAGE_HUB)maybe_service_tip();
+#ifdef ST_UI_FONT_PREVIEW
+            if(page==PAGE_HUB)terminal_report_roundtrip=ST_HUB_RETAIN_EMPHASIS;
+#endif
             /* Include the first restored screen in the loading interval.
              * The main loop cannot sample another action until this returns.
              * Failed recovery still exits turbo before drawing the title. */
@@ -753,10 +739,7 @@ static void press(uint8_t key){
         page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;dumping=0u;draw();return;
     }
     if(page==PAGE_HUB){
-        if(key & J_B){
-            save_active();
-            page=PAGE_TITLE;draw();return;
-        }
+        if(key & J_B){enter_port_map(1u);draw();return;}
         if(key & (J_UP|J_DOWN|J_A))enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         if(key & J_UP)menu_item=menu_item?menu_item-1:HUB_ITEMS-1u;
         if(key & J_DOWN)menu_item=(uint8_t)((menu_item+1u)%HUB_ITEMS);
@@ -764,16 +747,11 @@ static void press(uint8_t key){
             if(key & J_LEFT)menu_item=0u;
             else if(key & J_RIGHT)menu_item=1u;
             page=menu_pages[menu_item];
-            if(page==PAGE_MAP){
-                jump_mode=map_local=0u;st_map_view_reset();
-                /* Keep a valid same-port selection, but recheck current fuel,
-                 * ship and normal warp rules before allowing confirmation. */
-                if(!route_target(game.current,target)){target=game.current;choose_target(1);}
-            }
+            if(page==PAGE_MAP)enter_port_map(0u);
             if(page==PAGE_BANK)bank_feedback=0u;
             if(page==PAGE_SERVICE){service_choice=2u;service_return=PAGE_HUB;service_done=0u;}
         }else if(key & J_SELECT){
-            terminal_report_roundtrip=game.galaxy.systems[game.current].market.tech==7u;
+            terminal_report_roundtrip=ST_HUB_FULL_SCENE(game.galaxy.systems[game.current].market.tech);
             page=PAGE_PORT_REPORT;
         }
     }else if(page==PAGE_PORT_REPORT){
@@ -952,8 +930,8 @@ static void press(uint8_t key){
     }else if(page==PAGE_MAP){
         uint8_t previous_target=target,previous_mode=jump_mode;
         if(key & J_B){
-            if(map_local){st_hide_local_chart();map_local=0u;draw();return;}
-            page=PAGE_HUB;jump_mode=0u;
+            if(map_local)st_hide_local_chart();
+            page=PAGE_HUB;jump_mode=map_local=0u;
         }
         else if((key & J_START) && !jump_mode){
             if(map_local)st_hide_local_chart();
@@ -991,7 +969,11 @@ static void press(uint8_t key){
         if(key & J_B)page=PAGE_MAP;
         else if(key & J_SELECT){average_difference=(uint8_t)((game.preferences&ST_PREF_PRICE_DIFF)!=0u);page=PAGE_AVERAGE;}
         else if(key & J_A){
-            uint8_t rc=warp_error==ST_TRAVEL_WILD_UNARMED ? st_game_travel_dismiss_wild(&game,target,jump_mode) :
+            uint8_t rc;
+#ifdef ST_LOCAL_CACHE_ENABLED
+            st_local_cache_reset();
+#endif
+            rc=warp_error==ST_TRAVEL_WILD_UNARMED ? st_game_travel_dismiss_wild(&game,target,jump_mode) :
                 jump_mode ? st_game_singularity(&game,target) : st_game_travel(&game,target);
             if(rc==ST_TRADE_OK){
                 if(game.game_over){
@@ -1139,6 +1121,30 @@ static uint8_t repeat_mask(void){
         return J_UP|J_DOWN;
     return 0u;
 }
+/* Save-and-exit belongs to the live, landed career, not to a particular
+ * menu. Explicit page allowlist prevents stale game data on the title,
+ * setup, rankings or result screens from arming the gesture. */
+static uint8_t port_exit_allowed(void){
+    if(saved_game_status!=ST_SAVE_ACTIVE || arrival_frames || enc_auto ||
+       game.encounter.active || game.encounter.arrival_pending || game.game_over)
+        return 0u;
+    switch(page){
+    case PAGE_HUB:case PAGE_MARKET:case PAGE_TRADE:
+    case PAGE_MAP:case PAGE_WARP:case PAGE_AVERAGE:
+    case PAGE_SHIP:case PAGE_SHIP_LIST:case PAGE_SHIP_CONFIRM:
+    case PAGE_GEAR_LIST:case PAGE_GEAR_CONFIRM:case PAGE_GEAR_SELL:case PAGE_GEAR_SELL_CONFIRM:
+    case PAGE_BANK:case PAGE_BANK_AMOUNT:case PAGE_COVERAGE:
+    case PAGE_CAREER:case PAGE_RETIRE:case PAGE_STATS:
+    case PAGE_PORT_REPORT:case PAGE_CREW:case PAGE_SPECIAL:
+    case PAGE_QUEST_LOG:case PAGE_NEWS:case PAGE_ROSTER:case PAGE_TRACK:
+    case PAGE_FLIGHT_OPTIONS:case PAGE_EQUIPMENT_OVERVIEW:
+    case PAGE_SERVICE:case PAGE_SERVICE_TIP:
+        return 1u;
+    case PAGE_FLIGHT_HELP:
+        return help_return!=PAGE_TITLE && !st_practice_active();
+    default:return 0u;
+    }
+}
 void st_main_loop(void) ST_MAIN_BANKED {
     DISPLAY_ON;
     st_audio_init();
@@ -1151,13 +1157,34 @@ void st_main_loop(void) ST_MAIN_BANKED {
     draw();
     st_audio_play(ST_AUDIO_TITLE);
     while(1){
-        uint8_t keys,hit,training=0u;
+        uint8_t keys,hit,port_start,training=0u;
         wait_vbl_done();
         st_audio_tick();
         ++ticks;
         keys=joypad();
         hit=st_ui_input(&ui_input,keys,repeat_mask());
-        if(arrival_frames){
+        port_start=ST_PORT_START_PASS;
+        if(port_start_held || (hit&J_START))
+            port_start=st_ui_port_start(&port_start_held,keys,hit,port_exit_allowed(),J_START);
+        if(port_start!=ST_PORT_START_PASS){
+            /* Consume the entire gesture before dispatch, including a
+             * START held through the title transition. No duplicate save. */
+            if(port_start==ST_PORT_START_EXIT){
+                st_audio_play(ST_AUDIO_CONFIRM);
+                if(page==PAGE_MAP && map_local)st_hide_local_chart();
+                /* Unconfirmed quantities, purchases, travel and retirement
+                 * are menu proposals only; save the actual career. */
+                save_active();
+                page=PAGE_TITLE;draw();
+                st_ui_disarm(&ui_input);
+            }else if(port_start==ST_PORT_START_TAP){
+                if(page==PAGE_HUB){
+                    st_audio_play(ST_AUDIO_CONFIRM);
+                    save_active(); /* no unnecessary redraw */
+                }else press(J_START); /* preserve the original context action */
+                st_ui_disarm(&ui_input);
+            }
+        }else if(arrival_frames){
             --arrival_frames;
             if(!arrival_frames || (hit & (J_A|J_B))){
                 arrival_frames=0;
@@ -1196,5 +1223,6 @@ void st_main_loop(void) ST_MAIN_BANKED {
         /* The live buffer is private while automation is pending. */
         if(!enc_auto && !training)idle_autosave(keys);
         st_cinematic_tick();
+        if(page==PAGE_HUB && !arrival_frames)st_dock_fire_tick();
     }
 }

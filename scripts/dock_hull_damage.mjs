@@ -2,7 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 export function damageFrames(clean){
- const W=48,H=24,pts=[];
+ const W=48,H=24, pts=[];
  const at=(x,y)=>y*W+x;
  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(clean[at(x,y)])pts.push([x,y]);
  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
@@ -11,37 +11,35 @@ export function damageFrames(clean){
  const core=pts.filter(([x,y])=>inside(x-1,y)&&inside(x+1,y)&&inside(x,y-1)&&inside(x,y+1));
  function spot(fx,fy,avoid=[]){
   let best=null,score=Infinity;const tx=x0+(x1-x0)*fx,ty=y0+(y1-y0)*fy;
-  for(const [x,y] of core){let s=(x-tx)**2+(y-ty)**2+(clean[at(x,y)]===1?3:0)+avoid.reduce((n,[a,b])=>n+(Math.abs(x-a)+Math.abs(y-b)<5?40:0),0);if(s<score){score=s;best=[x,y]}}
+  for(const [x,y] of core){let s=(x-tx)**2+(y-ty)**2+avoid.reduce((n,[a,b])=>n+(Math.abs(x-a)+Math.abs(y-b)<5?50:0),0);if(s<score){score=s;best=[x,y]}}
   return best;
  }
- const a=spot(.27,.36),b=spot(.66,.63,[a]),c=spot(.49,.44,[a,b]);
- const sx=Math.max(2,(x1-x0)/8),sy=Math.max(1.4,(y1-y0)/6);
- function distance(x,y,spots){return Math.min(...spots.map(([cx,cy])=>((x-cx)/sx)**2+((y-cy)/sy)**2));}
- // The value 4 is opaque charred material (palette index zero), not
- // transparency. A black scorch mark must not punch a hole in the ship.
- function scorch(im,spots,ratio,blackRatio){
-  const candidates=core.slice().sort(([x,y],[u,v])=>distance(x,y,spots)-distance(u,v,spots)||y-v||x-u);
-  const n=Math.min(candidates.length,Math.max(1,Math.round(pts.length*ratio)));
-  const black=Math.max(1,Math.round(n*blackRatio));
-  for(let i=0;i<n;i++){
-   const [x,y]=candidates[i],j=at(x,y);
-   if(i<black){
-    // Short irregular cracks, not a solid void. Leave visible rivets.
-    im[j]=((x+y*2)%3!==0)?4:1;
-   }else if((x*3+y*5)%9===0 && clean[j]>=2){
-    im[j]=Math.min(clean[j],2);
-   }else if(im[j]!==4){
-    im[j]=1;
-   }
-  }
-  return im;
+ const a=spot(.25,.34),b=spot(.67,.64,[a]),c=spot(.49,.42,[a,b]);
+ const mark=(im,x,y,v)=>{if(inside(x,y))im[at(x,y)]=v;};
+ const light=clean.slice();
+ // Two clear diagonal gouges, with dark metal and an irregular exposed lip.
+ for(const [x,y] of [a,b]){
+  for(const [dx,dy] of [[-2,-1],[-1,0],[0,0],[1,1],[2,1]])mark(light,x+dx,y+dy,1);
+  mark(light,x,y,0);mark(light,x+1,y,0);mark(light,x-1,y-1,3);
  }
- const light=scorch(clean.slice(),[a],.22,.10);
- const heavy=scorch(light.slice(),[a,b],.28,.08);
- const critical=scorch(heavy.slice(),[a,b,c],.58,.12);
- // Restore small, actual breaches in the earlier heavy-damage style.
- // Scale their maximum area so a small ship does not lose an entire wing.
- const edge=pts.filter(([x,y])=>!inside(x-1,y)||!inside(x+1,y)||!inside(x,y-1)||!inside(x,y+1));
+ function breach(im,cx,cy,rx,ry){
+  for(let y=Math.max(0,cy-ry-1);y<=Math.min(H-1,cy+ry+1);y++)for(let x=Math.max(0,cx-rx-1);x<=Math.min(W-1,cx+rx+1);x++){
+   if(!inside(x,y))continue;let dx=x-cx,dy=y-cy,d=(dx*dx)/(rx*rx)+(dy*dy)/(ry*ry);
+   if(d<=1)mark(im,x,y,0);else if(d<1.9)mark(im,x,y,1);
+  }
+ }
+ const medium=light.slice();
+ breach(medium,...a,2,2);breach(medium,...b,2,2);breach(medium,...c,2,1);
+ // Two genuine breaches make even light damage obvious. The third
+ // breach and the independent fire overlay distinguish heavy damage.
+ // Derive heavy and critical from the original two-gouge base before
+ // repairing the exterior rim on the two lesser damage states.
+ const reviewedLight=light.slice();
+ breach(reviewedLight,...a,2,2);breach(reviewedLight,...b,2,2);
+ // Keep actual holes in the critical frame and add a bounded amount
+ // of missing metal. No diffuse full-hull recoloring or dotted noise.
+ const critical=medium.slice();
+ const removed=im=>pts.filter(([x,y])=>!im[at(x,y)]).length;
  function components(im){
   const unseen=new Set(pts.map(([x,y])=>at(x,y)).filter(j=>im[j]!==0));
   let count=0;
@@ -57,47 +55,52 @@ export function damageFrames(clean){
   }
   return count;
  }
- const initialComponents=components(clean);
- const removed=im=>pts.filter(([x,y])=>im[at(x,y)]===0).length;
- function cut(im,candidates,budget){
-  let n=removed(im);
-  for(const [x,y] of candidates){
-   if(n>=budget)break;
-   const j=at(x,y),old=im[j];if(!old)continue;
-   im[j]=0;
-   if(components(im)>initialComponents){im[j]=old;continue;}
-   n++;
-  }
+ const limit=Math.min(removed(medium)+Math.max(10,Math.min(20,Math.round(pts.length*.055))),Math.floor(pts.length*.21));
+ const maxComponents=components(medium);
+ function cut(x,y){
+  if(!inside(x,y)||!critical[at(x,y)]||removed(critical)>=limit)return false;
+  const j=at(x,y),v=critical[j];critical[j]=0;
+  if(components(critical)>maxComponents){critical[j]=v;return false;}
+  return true;
  }
- // Same three compact clustered breaches as the previous heavy artwork.
- function breachCandidates(rx,ry,thirdRy){
-  const sites=[[a,rx,ry],[b,rx,ry],[c,rx,thirdRy]];
-  const rank=([x,y])=>Math.min(...sites.map(([[cx,cy],r,t])=>((x-cx)/r)**2+((y-cy)/t)**2));
-  return core.filter(p=>rank(p)<=1).sort((p,q)=>rank(p)-rank(q)||p[1]-q[1]||p[0]-q[0]);
+ // Rear-edge chip: a real small missing piece, rather than a broad tear.
+ const edge=pts.filter(([x,y])=>!inside(x-1,y)||!inside(x+1,y)||!inside(x,y-1)||!inside(x,y+1));
+ const target=[x0+(x1-x0)*.15,y0+(y1-y0)*.22];
+ const q=edge.slice().sort(([x,y],[u,v])=>(x-target[0])**2+(y-target[1])**2-(u-target[0])**2-(v-target[1])**2||y-v||x-u)[0];
+ const notch=pts.filter(([x,y])=>Math.abs(x-q[0])+Math.abs(y-q[1])<=2)
+  .sort(([x,y],[u,v])=>Math.abs(x-q[0])+Math.abs(y-q[1])-Math.abs(u-q[0])-Math.abs(v-q[1])||y-v||x-u);
+ let chips=0;for(const [x,y] of notch){if(chips>=4)break;if(cut(x,y))chips++;}
+ // Enlarge only the existing breaches. Give the edge an irregular
+ // shadow and a bright torn rim so the openings remain discernible.
+ const around=core.filter(([x,y])=>medium[at(x,y)]&&
+  [[-1,0],[1,0],[0,-1],[0,1]].some(([dx,dy])=>inside(x+dx,y+dy)&&!medium[at(x+dx,y+dy)]));
+ const distance=([x,y])=>Math.min(...[a,b,c].map(([u,v])=>(x-u)**2+(y-v)**2));
+ around.sort((p,q)=>distance(p)-distance(q)||p[1]-q[1]||p[0]-q[0]);
+ for(const [x,y] of around)cut(x,y);
+ // Shade only metal touching a newly opened hole. Do not touch the
+ // other intact panels or add fake freckles across the entire hull.
+ for(const [x,y] of pts){
+  const j=at(x,y);if(!critical[j])continue;
+  if(inside(x,y-1)&&medium[at(x,y-1)]&&!critical[at(x,y-1)])critical[j]=3;
+  else if(inside(x+1,y)&&medium[at(x+1,y)]&&!critical[at(x+1,y)])critical[j]=1;
  }
- const heavyBudget=Math.min(33,Math.max(5,Math.floor(pts.length*.13)));
- cut(heavy,breachCandidates(2,2,1),heavyBudget);
- // Critical retains the heavy breaches, adds a small rear-edge chip and
- // expands the holes modestly. Keep at least 80% of the hull connected.
- for(const [x,y] of pts){const j=at(x,y);if(!heavy[j])critical[j]=0;}
- const criticalBudget=Math.min(removed(heavy)+18,Math.floor(pts.length*.20));
- const target=[x0+(x1-x0)*.18,y0+(y1-y0)*.20];
- const nearest=edge.slice().sort(([x,y],[u,v])=>
-  (x-target[0])**2+(y-target[1])**2-(u-target[0])**2-(v-target[1])**2||y-v||x-u)[0];
- const notch=pts.filter(([x,y])=>Math.abs(x-nearest[0])+Math.abs(y-nearest[1])<=2)
-  .sort(([x,y],[u,v])=>Math.abs(x-nearest[0])+Math.abs(y-nearest[1])-Math.abs(u-nearest[0])-Math.abs(v-nearest[1])||y-v||x-u);
- cut(critical,notch,Math.min(criticalBudget,removed(heavy)+Math.max(2,Math.min(5,Math.floor(pts.length*.025)))));
- cut(critical,breachCandidates(3,2,2),criticalBudget);
- // Weather a few surviving rim pixels only in the worst condition.
- for(const [x,y] of pts){const j=at(x,y);if(critical[j]!==0&&clean[j]===3&&distance(x,y,[a,b,c])<2.1&&(x*7+y*11)%4===0)critical[j]=2;}
- const frames=[clean,light,heavy,critical];
+ // Preserve a complete one-pixel exterior rim, including diagonal
+ // edges of slender wings. Do this AFTER generating critical so its
+ // approved torn outline is unaffected. Restore only rim pixels; all
+ // fully internal breaches and their shading are left alone.
+ const rim=pts.filter(([x,y])=>[-1,0,1].some(dy=>[-1,0,1].some(dx=>!inside(x+dx,y+dy))));
+ for(const im of [reviewedLight,medium]){
+  for(const [x,y] of rim)im[at(x,y)]=clean[at(x,y)];
+  if(rim.some(([x,y])=>im[at(x,y)]!==clean[at(x,y)]))throw Error('Damage breaches exterior rim');
+ }
+ const frames=[clean,reviewedLight,medium,critical];
  const changed=frames.map(im=>pts.filter(([x,y])=>im[at(x,y)]!==clean[at(x,y)]).length);
- const holes=frames.map(im=>pts.filter(([x,y])=>!im[at(x,y)]).length);
- if(!(changed[0]===0&&changed[1]<changed[2]&&changed[2]<changed[3]&&holes[0]===0&&holes[1]===0&&holes[2]>0&&holes[3]>holes[2]&&holes[3]<=Math.floor(pts.length*.20)&&frames.every(im=>components(im)<=initialComponents)))throw Error('Damage must progress with bounded connected breaches');
- return {frames,changed,holes,area:pts.length,bounds:[x1-x0+1,y1-y0+1]};
+ const holes=frames.map(removed);
+ if(!(holes[0]===0&&holes[1]<holes[2]&&holes[2]<holes[3]&&holes[3]<=limit&&components(critical)<=maxComponents))throw Error('Damage progression/structure');
+ return {frames,changed,holes,area:pts.length};
 }
 export function composite(clean,deck){
- return damageFrames(clean).frames.map(im=>im.map((v,i)=>v===4?0:v||deck[i]));
+ return damageFrames(clean).frames.map(im=>im.map((v,i)=>v||deck[i]));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const {clean,deck}=JSON.parse(readFileSync(0,'utf8'));

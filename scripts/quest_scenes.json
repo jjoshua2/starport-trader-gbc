@@ -556,7 +556,7 @@
     "event": "ST_EVENT_ARTIFACT_PICKUP",
     "flag": "ST_WIDE_QUEST_BATCH2",
     "review": "STORY_QUEST_BATCH2_REVIEW",
-    "bank": 40,
+    "bank": 38,
     "rows": [
       [
         6,
@@ -631,7 +631,7 @@
   {
     "id": "reactor",
     "event": "ST_EVENT_REACTOR_PICKUP",
-    "bank": 41,
+    "bank": 61,
     "rows": [
       [
         6,
@@ -731,7 +731,7 @@
   {
     "id": "dragonfly",
     "event": "ST_EVENT_DRAGONFLY_OFFER",
-    "bank": 42,
+    "bank": 61,
     "rows": [
       [
         6,
@@ -805,7 +805,7 @@
     "id": "dragonfly_clue",
     "art": "dragonfly",
     "event": "ST_EVENT_DRAGONFLY_CLUE",
-    "bank": 43,
+    "bank": 62,
     "rows": [
       [
         6,
@@ -898,7 +898,7 @@
   {
     "id": "scarab",
     "event": "ST_EVENT_SCARAB_OFFER",
-    "bank": 44,
+    "bank": 62,
     "rows": [
       [
         6,
@@ -979,7 +979,7 @@
   {
     "id": "merchant",
     "event": "ST_EVENT_TRIBBLE_BUY",
-    "bank": 45,
+    "bank": 46,
     "rows": [
       [
         6,

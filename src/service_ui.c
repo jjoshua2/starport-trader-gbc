@@ -9,11 +9,15 @@
 #include <stdio.h>
 #include <string.h>
 #include "service_ui.h"
+#include "crew.h"
+#include "galaxy_render.h"
 #include "encounter_ui.h"
 #include "ui_colors.h"
 #include "hangar.h"
 #include "encounter_game.h"
 #include "hub_landscape.h"
+#include "dock_hull.h"
+#include "cinematic.h"
 #include "condition_gauge.h"
 #ifdef ST_UI_FONT_PREVIEW
 #include "ui_font.h"
@@ -31,6 +35,54 @@ static void amount(uint32_t value){
         if(digit!='0'||started||i==9u){putchar(digit);started=1u;}
     }
 }
+static void ship_feedback_line(uint8_t status){
+    gotoxy(0,15);
+    if(status==ST_TRADE_OK)printf("DONE");
+    else if(status==ST_TRADE_NO_FUNDS)printf("NOT ENOUGH CREDITS");
+    else if(status==ST_TRADE_NO_SPACE)printf("CARGO TOO FULL");
+    else if(status==ST_TRADE_NO_SLOT)printf("NO EQUIPMENT SLOTS");
+    else if(status==ST_TRADE_DEBT)printf("REPAY DEBT FIRST");
+    else if(status==ST_TRADE_UNAVAILABLE)printf("NOT SOLD HERE");
+}
+
+static const char *const skill_names[4]={"PILOT","FIGHTER","TRADER","ENGINEER"};
+static const char *const ship_actions[ST_SHIPYARD_ACTION_COUNT]={"FILL FUEL","REPAIR HULL","BUY SHIP","BUY EQUIPMENT","SELL EQUIPMENT","CREW"};
+/* The controller passes only WRAM state and scalar selections. Keep these
+ * complete renderers in bank 30, not the near-full controller bank 5. */
+void st_draw_shipyard_menu(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t item_total) ST_GAME_BANKED {
+    const STShipType *ship=&st_shiptypes[g->ship_type];
+    uint8_t i;
+    gotoxy(0,2);printf("%s SHIPYARD",ship->name);
+    gotoxy(0,3);printf("Credits: ");amount(g->credits);
+    gotoxy(0,4);printf("Cargo %u/%u",(unsigned)st_game_hold(g),(unsigned)st_game_cargo_bays(g));
+    gotoxy(0,5);printf("Fuel  %u/%u",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
+    gotoxy(0,6);printf("Hull %u/%u",(unsigned)g->hull,(unsigned)st_game_hull_max(g));
+    st_draw_ship_gauges(g);
+    for(i=0;i<item_total;i++){
+        gotoxy(0,(uint8_t)(8u+i));
+        printf("%c%s",selected==i?'>':' ',ship_actions[i]);
+    }
+    st_draw_ship_service_hint(g,selected);
+    ship_feedback_line(feedback);
+    gotoxy(0,16);printf("R: SERVICE SEL: GEAR");
+    gotoxy(0,17);printf("A SELECT  B BACK");
+}
+void st_draw_crew_contracts(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED {
+    uint8_t i;
+    gotoxy(0,3);printf("CREW CONTRACTS");
+    gotoxy(0,5);printf("Berths: %u/%u",(unsigned)st_crew_occupied_berths(g),
+                      (unsigned)st_crew_capacity(g->ship_type));
+    gotoxy(0,6);printf("Wages: %u cr/warp",(unsigned)st_crew_wages(g));
+    for(i=0;i<ST_CREW_ROLES;i++){
+        gotoxy(0,(uint8_t)(8u+i));printf("%c%s",i==selected?'>':' ',skill_names[i]);
+        gotoxy(11,(uint8_t)(8u+i));
+        if(st_crew_has_role(g,i))printf("ABOARD");
+    }
+    gotoxy(0,13);printf("Current skill: %u",(unsigned)st_game_effective_skill(g,selected));
+    ship_feedback_line(feedback);
+    gotoxy(0,17);printf("%s",st_crew_has_role(g,selected) ? "A DISMISS  B BACK" : "B BACK");
+}
+
 void st_draw_ship_service_hint(const STGame *g,uint8_t choice) ST_GAME_BANKED {
     STServiceQuote q;
     fill_bkg_rect(0,14,20,1,0u);
@@ -75,12 +127,26 @@ static void dock_focus(uint8_t row,uint8_t selected,uint8_t width){
     fill_bkg_rect_attributes(0u,row,width,1u,selected?6u:0u);
     VBK_REG=VBK_TILES;
 }
-/* Screen-local layout state, never saved. The other seven ports retain
- * their existing coordinates until the T7 visual design is approved. */
+/* Screen-local layout state, never saved: 0 legacy, 1 T7, 2 T0,
+ * 3..8 T1..6 in the opt-in full rollout. */
 static uint8_t terminal_active;
 void st_move_hub_cursor(uint8_t previous,uint8_t selected) ST_GAME_BANKED {
     if(previous==selected)return;
     if(terminal_active){
+#ifdef ST_ALL_PORTS_PREVIEW
+        if(terminal_active>=3u){
+            st_regional_focus(terminal_active-2u,previous,0u);
+            st_regional_focus(terminal_active-2u,selected,1u);
+            return;
+        }
+#endif
+#ifdef ST_FRONTIER_PREVIEW
+        if(terminal_active==2u){
+            st_frontier_sign_focus(previous,0u);
+            st_frontier_sign_focus(selected,1u);
+            return;
+        }
+#endif
         st_terminal_sign_focus(previous,0u);
         st_terminal_sign_focus(selected,1u);
         return;
@@ -149,8 +215,17 @@ static void hub_text(uint8_t row,const char *s,uint8_t menu){hub_text_at(0u,row,
 static const uint8_t credit_glyph[16]={
     0,0,0x60,0x60,0x80,0x80,0x8a,0x8a,0x8c,0x8c,0x68,0x68,0,0,0,0
 };
-static void terminal_hud(const STGame *g){
+static void terminal_hud(const STGame *g,uint8_t retained){
+#ifdef ST_UI_FONT_PREVIEW
+    /* The report installs these same glyphs; the saved-career title
+     * preloads them. Neither predecessor's departure overwrites bank 0
+     * tiles 128..180. Every other transition reloads them explicitly. */
+    if(!(retained&(ST_HUB_RETAIN_SCENE|ST_HUB_RETAIN_EMPHASIS)))st_ui_emphasis_load();
+    st_ui_emphasize_text(0u,0u,st_system_names[g->current]);
+#else
+    (void)retained;
     hub_text_at(0u,0u,st_system_names[g->current],0u);
+#endif
     gotoxy(11u,0u);printf("Day %u",(unsigned)g->days);
     set_bkg_data(213u,1u,credit_glyph);
     set_bkg_tile_xy(0u,1u,213u);
@@ -162,34 +237,58 @@ static void terminal_hud(const STGame *g){
     dock_gauge(4u,2u,g->fuel,st_game_fuel_tanks(g));
     dock_gauge(14u,2u,g->hull,st_game_hull_max(g));
     /* Owned ship name is precomposited into bank-1 deck tiles. */
-    hub_text_at(1u,17u,"SELECT: PORT INFO",0u);
 #ifdef ST_UI_FONT_PREVIEW
-    /* Do not change the compact sign artwork, gauge tiles or ship name. */
-    st_ui_emphasis_load();
-    st_ui_emphasize_text(0u,0u,st_system_names[g->current]);
     st_ui_emphasize_text(1u,17u,"SELECT: PORT INFO");
+#else
+    hub_text_at(1u,17u,"SELECT: PORT INFO",0u);
 #endif
 }
 /* Bank the hub renderer separately to leave room for new controller paths. */
 void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retained) ST_GAME_BANKED {
     static const char *const names[]={"MARKET","GALAXY MAP","SHIPYARD","SERVICE","BANK","CAREER"};
     uint8_t i;
-    terminal_active=g->galaxy.systems[g->current].market.tech==7u;
+    terminal_active=ST_HUB_FULL_SCENE(g->galaxy.systems[g->current].market.tech);
+#ifdef ST_FRONTIER_PREVIEW
+    if(g->galaxy.systems[g->current].market.tech==0u)terminal_active=2u;
+#endif
+#ifdef ST_ALL_PORTS_PREVIEW
+    if(g->galaxy.systems[g->current].market.tech>=1u && g->galaxy.systems[g->current].market.tech<=6u)
+        terminal_active=g->galaxy.systems[g->current].market.tech+2u;
+#endif
     if(terminal_active){
         st_ui_colors_begin(1u);
         /* Report never uploads bank-1 patterns, including the owned hull.
          * Restore the complete map and palettes rather than copying the
          * same 3.4 KiB of artwork again. Other pages take the full path. */
-        if(retained)st_restore_terminal_landscape();
-        else st_draw_dock_view(g,7u);
-        terminal_hud(g);
+        if(retained&ST_HUB_RETAIN_SCENE){
+#ifdef ST_ALL_PORTS_PREVIEW
+            if(terminal_active>=3u)st_regional_restore(terminal_active-2u);
+            else
+#endif
+#ifdef ST_FRONTIER_PREVIEW
+            if(terminal_active==2u)st_restore_frontier_landscape();
+            else
+#endif
+            st_restore_terminal_landscape();
+        }else st_draw_dock_view(g,7u);
+        terminal_hud(g,retained);
         if(feedback!=ST_ENC_OUTCOME_ADVANCED && feedback!=ST_ENC_OUTCOME_STILL_FIGHTING){
             fill_bkg_rect(0u,6u,20u,1u,0u);
             fill_bkg_rect_attributes(0u,6u,20u,1u,ST_UI_CAUTION);
             VBK_REG=VBK_TILES;
         }
         st_draw_encounter_notice(feedback,6u);
+#ifdef ST_ALL_PORTS_PREVIEW
+        if(terminal_active>=3u)st_regional_focus(terminal_active-2u,selected,1u);
+        else
+#endif
+#ifdef ST_FRONTIER_PREVIEW
+        if(terminal_active==2u)st_frontier_sign_focus(selected,1u);
+        else
+#endif
         st_terminal_sign_focus(selected,1u);
+        st_dock_fire_begin(g->ship_type,g->hull,st_game_hull_max(g),
+            st_cinematic_reduced_motion());
         return;
     }
     dock_screen_begin();
@@ -200,7 +299,7 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
     for(i=0u;i<sizeof(st_hub_rows);++i)
         hub_text(st_hub_rows[i],names[i],i==selected?2u:1u);
     hub_text(8u,"L:MKT R:MAP",0u);
-    hub_text(16u,"A: OPEN B:TITLE",0u);
+    hub_text(16u,"B:MAP HOLD ST:TITLE",0u);
     hub_text(17u,"START:SAVE SEL:INFO",0u);
     st_ui_color_row(3u,ST_UI_INFO);
     st_ui_color_row(8u,ST_UI_INFO);

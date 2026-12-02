@@ -1,5 +1,5 @@
 /* Original native quest art. GPL-2.0-or-later. */
-#pragma bank 44
+#pragma bank 62
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include "event_art.h"

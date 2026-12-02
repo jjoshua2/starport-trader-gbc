@@ -1,6 +1,7 @@
 name: V1 software acceptance
 # Explicit release-candidate verification; automatically exercise this
-# orchestrator only when its own definition or evidence writer changes.
+# orchestrator when its own definition, evidence writers, or the native
+# visual acceptance gates change.
 # The branch/tag selected by the dispatcher identifies github.sha. Each
 # local reusable workflow checks out that same event commit.
 on:
@@ -10,6 +11,11 @@ on:
       - '.github/workflows/release-acceptance.yml'
       - 'scripts/write_acceptance_record.py'
       - 'scripts/verify_visual_evidence.py'
+      - '.github/workflows/all-ui-review.yml'
+      - '.github/workflows/frontier-port-review.yml'
+      - 'scripts/emulator_all_ui_review.py'
+      - 'scripts/emulator_frontier_port.py'
+      - 'scripts/emulator_production_quests.py'
 permissions:
   contents: read
 concurrency:

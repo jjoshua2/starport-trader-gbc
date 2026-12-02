@@ -14,7 +14,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, save_and_exit_port
 
 BANK = 8192
 BANKS = 4
@@ -309,7 +309,7 @@ def main(rom, planner=None):
             open_hub_option(p, "BANK")
             press(p, "a", settle=1200)
             press(p, "start", settle=1200)
-            press(p, "b", settle=1200)
+            save_and_exit_port(p,settle=1200)
             select_bank(p, 3, 0)
             press(p, "start", settle=6000)
             assert "Credits: 1000" in screen_lines(p), screen_lines(p)

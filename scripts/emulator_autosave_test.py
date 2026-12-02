@@ -95,10 +95,45 @@ def check_port(rom):
     credits=buy_available(p)
     press(p,"b",settle=20)
     assert raw(p)==manual
-    press(p,"b",settle=100)
+    # A hold below threshold neither exits nor saves until release.
+    p.button_press("start")
+    p.tick(110,render=False)
+    assert screen_lines(p)[17] in HUB_FOOTERS
+    assert raw(p)==manual,"A long tap committed before release"
+    p.button_release("start")
+    p.tick(30)
+    tap_saved=raw(p)
+    assert sequence(tap_saved)==sequence(manual)+1
+    assert screen_lines(p)[17] in HUB_FOOTERS
+    # Cancel a chord without saving, opening the map, or exiting.
+    p.button_press("start");p.tick(30,render=False)
+    p.button_press("b");p.tick(150,render=False)
+    p.button_release("b");p.tick(20,render=False)
+    p.button_release("start");p.tick(20,render=False)
+    assert screen_lines(p)[17] in HUB_FOOTERS
+    assert raw(p)==tap_saved
+    open_hub_option(p,"MARKET")
+    credits=buy_available(p)
+    press(p,"b",settle=20)
+    assert raw(p)==tap_saved
+    # Long hold commits dirty state exactly once, then locks all inputs
+    # until released, even if START is held well into the title.
+    p.button_press("start")
+    p.tick(110,render=False)
+    assert raw(p)==tap_saved and screen_lines(p)[17] in HUB_FOOTERS
+    p.tick(100)
     assert "A: CONTINUE" in screen_lines(p),screen_lines(p)
     final=raw(p)
-    assert sequence(final)==sequence(manual)+1,"Returning to title didn't flush changes"
+    assert sequence(final)==sequence(tap_saved)+1
+    p.button_press("a");p.tick(60)
+    assert "A: CONTINUE" in screen_lines(p) and raw(p)==final
+    p.button_release("start");p.tick(40)
+    assert "A: CONTINUE" in screen_lines(p) and raw(p)==final
+    p.button_release("a");p.tick(10)
+    assert [raw(p,i) for i in range(1,4)]==other,"Another player's SRAM changed"
+    press(p,"a",settle=100)
+    assert f"Credits: {credits}" in screen_lines(p),screen_lines(p)
+    assert raw(p)==final,"Continuing unexpectedly saved again"
     p.stop()
     p=boot(rom)
     press(p,"a",settle=100)
@@ -111,6 +146,97 @@ def fixture(rom,planner,name):
     press(p,"a",settle=80)
     return p
 
+def check_landed_exit(rom,planner):
+    p=fixture(rom,planner,"--autosave-quiet-voyage")
+    try:
+        # Both map scales: a tap toggles scale, a hold does not change
+        # the chart or commit until the two-second threshold.
+        def local_title():
+            row=bytes(p.memory[0,0x9800:0x9814])
+            def ch(t):
+                if 191<=t<217:return chr(65+t-191)
+                if 96<=t<191:return chr(32+t-96)
+                return chr(t+32)
+            return "".join(ch(t) for t in row).strip().startswith("NAV / LOCAL")
+        def open_local():
+            press(p,"b")
+            assert local_title(),screen_lines(p)
+        def open_galaxy():
+            press(p,"right")
+            assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
+        def open_warp():
+            open_galaxy()
+            press(p,"a")
+            assert screen_lines(p)[3].startswith("Target:")
+        def open_report():
+            press(p,"select")
+            assert "PORT REPORT" in screen_lines(p)
+        def open_help():
+            open_report()
+            press(p,"up");press(p,"select")
+            assert "COMBAT OPTIONS" in screen_lines(p),screen_lines(p)
+        other=[raw(p,i) for i in range(1,4)]
+        home=screen_lines(p)[1]
+        balance=next(row for row in screen_lines(p) if row.startswith("Credits: "))
+        open_galaxy()
+        before=raw(p)
+        p.button_press("start");p.tick(30)
+        assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
+        assert raw(p)==before
+        p.button_release("start");p.tick(80)
+        assert local_title() and raw(p)==before
+        press(p,"start",settle=80)
+        assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW" and raw(p)==before
+        press(p,"b")
+        for label,opener in (
+            ("local map",open_local),("galaxy map",open_galaxy),
+            ("warp confirmation",open_warp),("market",lambda:open_hub_option(p,"MARKET")),
+            ("port report",open_report),("service",lambda:open_hub_option(p,"SERVICE SHIP")),
+            ("bank",lambda:open_hub_option(p,"BANK")),("career",lambda:open_hub_option(p,"CAREER")),
+            ("live-career help",open_help)):
+            before=raw(p)
+            opener()
+            screen=screen_lines(p)
+            p.button_press("start");p.tick(110)
+            assert screen_lines(p)==screen,(label,"short hold changed page")
+            assert raw(p)==before,(label,"early save")
+            p.tick(100)
+            assert "A: CONTINUE" in screen_lines(p),(label,screen_lines(p))
+            committed=raw(p)
+            assert sequence(committed)==sequence(before)+1,(label,"not exactly one save")
+            # Title has its own animated freighter sprites. Local chart
+            # uses OBJ 0 / tile 255; title replaces OBJ 0 with its ship.
+            assert p.memory[0xfe02]!=255,(label,"chart cursor leaked into title")
+            assert [raw(p,i) for i in range(1,4)]==other
+            p.button_release("start");p.tick(30)
+            press(p,"a",settle=100)
+            rows=screen_lines(p)
+            assert rows[1]==home and balance in rows,(label,rows)
+            assert rows[17] in HUB_FOOTERS
+            assert raw(p)==committed,(label,"resume changed save")
+        # No transaction just because an amount has been proposed. Choose
+        # an actually available good instead of assuming Water is stocked.
+        open_hub_option(p,"MARKET")
+        rows=screen_lines(p)
+        for row in range(4,14):
+            price,stock=rows[row].split()[-2:]
+            if price.isdecimal() and stock.isdecimal() and int(stock)>0 and 0<int(price)<=int(balance.split()[-1]):break
+        else:raise AssertionError(("No available goods",rows))
+        current=next(i for i in range(4,14) if rows[i].startswith(">"))
+        for _ in range((row-current)%10):press(p,"down",settle=12)
+        press(p,"a")
+        assert screen_lines(p)[3].startswith("Buy:")
+        before=raw(p)
+        p.button_press("start");p.tick(210)
+        assert "A: CONTINUE" in screen_lines(p)
+        committed=raw(p)
+        assert sequence(committed)==sequence(before)+1
+        p.button_release("start");p.tick(30)
+        press(p,"a",settle=100)
+        assert balance in screen_lines(p),"Save and exit bought proposed cargo"
+    finally:p.stop(save=False)
+    print("PASS: landed save/exit from both charts, warp confirmation, services, help and unconfirmed trade")
+
 def check_arrival(rom,planner):
     p=fixture(rom,planner,"--autosave-quiet-voyage")
     before=raw(p)
@@ -121,10 +247,14 @@ def check_arrival(rom,planner):
     rows=screen_lines(p)
     assert rows[1]==target and rows[17] in HUB_FOOTERS,rows
     assert sequence(raw(p))==sequence(before)+1,"Landing didn't save immediately"
+    landed=raw(p)
     p.stop()
     p=boot(rom)
     press(p,"a",settle=80)
-    assert screen_lines(p)[1]==target and "Day 1 " in screen_lines(p)[4],screen_lines(p)
+    rows=screen_lines(p)
+    assert rows[1]==target and (rows[4]=="Day 1" or rows[4].startswith("Day 1 Fuel ")),rows
+    assert rows[17] in HUB_FOOTERS,rows
+    assert raw(p)==landed,"Resume changed the immediately committed landing checkpoint"
     p.stop(save=False)
 
 def check_battle(rom,planner):
@@ -154,7 +284,9 @@ def check_battle(rom,planner):
     rows=screen_lines(p)
     assert ([rows[i] for i in (14,1,2)] if rows[0].startswith("AUTO ") else rows[7:10])==hulls,rows
     assert raw(p)==before
-    press(p,"start",settle=100)
+    p.button_press("start");p.tick(210)
+    assert "Battle round: 1" in screen_lines(p),screen_lines(p)
+    p.button_release("start");p.tick(30)
     committed=raw(p)
     assert sequence(committed)==sequence(before)+1
     p.stop()
@@ -169,6 +301,7 @@ def main(build,planner):
         rom=Path(tmp)/"port.gbc"
         shutil.copyfile(build,rom)
         check_port(rom)
+        check_landed_exit(rom,planner)
         check_arrival(rom,planner)
         check_battle(rom,planner)
     print("PASS: coalesced idle save, held-input reset, clean idle, four-bank isolation, manual/exit flush, immediate landing, RAM-only combat, explicit mid-battle save and checkpoint reboot")
