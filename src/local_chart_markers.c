@@ -30,10 +30,12 @@ static const uint8_t tech_tiles[5u*16u]={
 static const palette_color_t cursor_ink[4]={
     RGB(1,4,9),RGB(18,19,20),RGB(25,26,27),RGB(31,31,29)
 };
-/* White corner brackets with a transparent center; quest gold
- * square/diamond and tech hue remain visible underneath. */
+/* The coordinate pixel is sprite column/row 4. An 8x8 outline
+ * necessarily extends -4/+3 around it; instead use columns/rows
+ * 1..7 for a symmetric 7x7 reticle, exactly +/-3 on both axes.
+ * The transparent center and gold quest's +/-4 tips remain visible. */
 static const uint8_t cursor_tile[16]={
-    0xc3,0xc3,0x81,0x81,0,0,0,0,0,0,0,0,0x81,0x81,0xc3,0xc3
+    0,0,0x63,0x63,0x41,0x41,0,0,0,0,0,0,0x41,0x41,0x63,0x63
 };
 /* Four unused local BG palettes: blank/background cells using palette
  * zero retain the identical space color. The map raster remains palette
