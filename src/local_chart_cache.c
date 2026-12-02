@@ -2,6 +2,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #pragma bank 20
 #include <stdint.h>
+#include <gb/gb.h>
+#include <gb/cgb.h>
 #include <string.h>
 #include "local_chart_cache.h"
 #ifdef ST_LOCAL_CACHE_ENABLED
@@ -30,4 +32,83 @@ void st_local_cache_seal(uint8_t *key) ST_GAME_BANKED {
     st_local_cache_copy(key,ST_LOCAL_CACHE_KEY_OFFSET,ST_LOCAL_CACHE_KEY_BYTES,0u);
     valid=1u;
 }
+#ifndef ST_LOCAL_CACHE_DMA_REFERENCE
+/* One blocking CGB GDMA transaction, invoked only in an early VBlank
+ * with interrupts already disabled and VBK=1. Read every argument
+ * before switching the stack's WRAM window. No CALL, PUSH, POP or
+ * stack access until bank 1 is restored. Source and destination are
+ * 16-byte aligned, count 1..64. Export the entry for native ROM hooks. */
+void st_local_cache_dma_chunk(uint16_t source,uint16_t destination,
+                              uint16_t count) __sdcccall(0) __naked {
+    __asm
+        ldhl sp,#2
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld a,(hl)
+        dec a
+        ld l,a
+        ld a,d
+        ld (0xff51),a
+        ld a,e
+        ld (0xff52),a
+        ld a,b
+        and #0x1f
+        ld (0xff53),a
+        ld a,c
+        ld (0xff54),a
+        ld a,#4
+        ld (0xff70),a
+        ld a,l
+        ld (0xff55),a
+        ld a,#1
+        ld (0xff70),a
+        ret
+    __endasm;
+}
+static uint8_t local_dma_window(void){
+    uint8_t line=LY_REG;
+    return line>=144u && line<=146u;
+}
+/* Transfer the chart-owned 234 tile slots directly from bank 4.
+ * Unmapped slots need not contain initialized cache data: no chart
+ * cell references them (blank tile 234 is uploaded independently).
+ * Other pages establish their own patterns before displaying them.
+ * Four chunks avoid the signed BG addressing discontinuity at 128.
+ * At normal speed 64 blocks occupy ~4.5 scanlines, leaving margin
+ * even when starting on line 146. LCD remains enabled. A late or
+ * otherwise unsafe window uses the existing sparse CPU restore. */
+uint8_t st_local_cache_try_dma(void) ST_GAME_BANKED {
+    uint16_t tile,source,destination;
+    uint8_t count,done;
+    if(!valid || _cpu!=CGB_TYPE || (KEY1_REG&0x80u) ||
+       !(LCDC_REG&0x80u) || !(HDMA5_REG&0x80u) ||
+       (SVBK_REG&7u)>1u)return 0u;
+    for(tile=0u;tile<ST_LOCAL_CACHE_COLS*ST_LOCAL_CACHE_ROWS;tile+=64u){
+        count=(uint8_t)(ST_LOCAL_CACHE_COLS*ST_LOCAL_CACHE_ROWS-tile);
+        if(count>64u)count=64u;
+        source=0xd000u+(tile<<4u);
+        if(LCDC_REG&0x10u)destination=0x8000u+(tile<<4u);
+        else destination=(tile<128u?0x9000u:0x8800u)+((tile&127u)<<4u);
+        if(!local_dma_window())wait_vbl_done();
+        done=0u;
+        disable_interrupts();
+        if(local_dma_window() && (HDMA5_REG&0x80u) &&
+           (SVBK_REG&7u)<=1u){
+            VBK_REG=VBK_ATTRIBUTES;
+            st_local_cache_dma_chunk(source,destination,count);
+            done=(HDMA5_REG&0x80u)!=0u;
+        }
+        VBK_REG=VBK_TILES;
+        enable_interrupts();
+        if(!done)return 0u;
+    }
+    return 1u;
+}
+#endif
 #endif
