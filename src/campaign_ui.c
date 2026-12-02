@@ -10,6 +10,9 @@
 #include "experiment.h"
 #include "event_art.h"
 #include "ui_colors.h"
+#ifdef ST_STORY_MEDIUM_HEADINGS
+#include "ui_font.h"
+#endif
 #include "map_projection.h"
 
 /* Tribble counts and rewards are bounded by ST_TRIBBLE_MAX (100000).
@@ -37,9 +40,42 @@ static void line(uint8_t y,const char *s){
         set_bkg_tiles(0u,y,n,1u,tiles);
     }
 }
+#ifdef ST_STORY_MEDIUM_HEADINGS
+static void event_title(uint8_t row,const char *src){
+    char title[21];
+    uint8_t n=0u;
+    while(n<20u && *src)title[n++]=*src++;
+    title[n]=0;
+    st_ui_story_heading_ram(row,title,ST_UI_HEADING);
+}
+#define EVENT_TITLE(s) event_title(6u,s)
+#define EVENT_TITLE_AT(y,s) event_title(y,s)
+#else
+#define EVENT_TITLE(s) line(6,s)
+#define EVENT_TITLE_AT(y,s) line(y,s)
+#endif
 void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     uint8_t event=st_campaign_event(g);
+#ifdef ST_WIDE_MOON_OFFER
+#define WARNING_ROW (event==ST_EVENT_MOON_SALE?14u:13u)
+#else
+#define WARNING_ROW 13u
+#endif
     st_draw_event_art(event,feedback);
+#ifdef ST_WIDE_JAREK_OFFER
+    if(event==ST_EVENT_JAREK_PICKUP && feedback!=ST_TRADE_OK){
+        /* Static map already contains the exact quest text and controls. */
+        line(0,st_system_names[g->current]);
+        if(feedback==ST_TRADE_NO_SLOT){
+            fill_bkg_rect(0u,16u,20u,1u,0u);
+            line(16,"No free berth");st_ui_color_row(16u,ST_UI_DANGER);
+        }else if(feedback!=255u && feedback!=ST_TRADE_NONE){
+            fill_bkg_rect(0u,16u,20u,1u,0u);
+            line(16,"Unavailable");st_ui_color_row(16u,ST_UI_DANGER);
+        }
+        return;
+    }
+#endif
     line(0,"SPECIAL EVENT");
     if(feedback==ST_TRADE_OK){
         line(6,"Event completed");
@@ -49,115 +85,124 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     }
     switch(event){
         case ST_EVENT_MONSTER_OFFER:
-            line(6,"SPACE MONSTER");line(7,"Defend Acamar from");line(8,"the space monster.");line(10,"Reward: 15000 cr");break;
+            EVENT_TITLE("SPACE MONSTER");line(7,"Defend Acamar from");line(8,"the space monster.");line(10,"Reward: 15000 cr");break;
         case ST_EVENT_MONSTER_REWARD:
-            line(6,"MONSTER DEFEATED");line(7,"Acamar thanks you.");line(10,"Reward: 15000 cr");break;
+            EVENT_TITLE("MONSTER DEFEATED");line(7,"Acamar thanks you.");line(10,"Reward: 15000 cr");break;
         case ST_EVENT_DRAGONFLY_OFFER:
-            line(6,"STOLEN DRAGONFLY");line(7,"Follow the ship to");line(8,"Baratas.");break;
+            EVENT_TITLE("STOLEN DRAGONFLY");line(7,"Follow the ship to");line(8,"Baratas.");break;
         case ST_EVENT_DRAGONFLY_CLUE:
-            line(6,"DRAGONFLY SIGHTING");line(7,"Follow it to:");line(8,st_system_names[st_boss_dragonfly_target(g->dragonfly_status+1u)]);break;
+            EVENT_TITLE("DRAGONFLY SIGHTING");line(7,"Follow it to:");line(8,st_system_names[st_boss_dragonfly_target(g->dragonfly_status+1u)]);break;
         case ST_EVENT_DRAGONFLY_REWARD:
-            line(6,"DRAGONFLY DESTROYED");line(7,"Claim the reward.");break;
+            EVENT_TITLE("DRAGONFLY DESTROYED");line(7,"Claim the reward.");break;
         case ST_EVENT_LIGHTNING_SHIELD:
-            line(6,"LIGHTNING SHIELD");line(7,"Install the shield.");line(10,"Needs a shield slot");break;
+            EVENT_TITLE("LIGHTNING SHIELD");line(7,"Install the shield.");line(10,"Needs a shield slot");break;
         case ST_EVENT_LOTTERY:
-            line(6,"LOTTERY WINNER");line(7,"Claim your prize.");
+            EVENT_TITLE("LOTTERY WINNER");line(7,"Claim your prize.");
             line(10,"Reward: 1000 cr");break;
         case ST_EVENT_MOON_SALE:
-            line(6,"MOON FOR SALE");line(7,"Buy a private moon");line(8,"near Utopia.");
-            line(10,"Price: 500000 cr");break;
+#ifdef ST_WIDE_MOON_OFFER
+            EVENT_TITLE_AT(10u,"MOON FOR SALE");line(11,"Buy a private moon");line(12,"near Utopia.");
+            line(13,"Price: 500000 cr");
+#else
+            EVENT_TITLE("MOON FOR SALE");line(7,"Buy a private moon");line(8,"near Utopia.");
+            line(10,"Price: 500000 cr");
+#endif
+            break;
         case ST_EVENT_MOON_CLAIM:
-            line(6,"YOUR MOON");line(7,"Settle at Utopia");line(8,"and end your career.");break;
+            EVENT_TITLE("YOUR MOON");line(7,"Settle at Utopia");line(8,"and end your career.");break;
         case ST_EVENT_SKILL:
-            line(6,"SKILL INCREASE");line(7,"Improve a random");line(8,"commander skill.");
+            EVENT_TITLE("SKILL INCREASE");line(7,"Improve a random");line(8,"commander skill.");
             line(10,"Price: 3000 cr");break;
         case ST_EVENT_ERASE_RECORD:
-            line(6,"ERASE RECORD");line(7,"Clear your police");line(8,"record.");
+            EVENT_TITLE("ERASE RECORD");line(7,"Clear your police");line(8,"record.");
             line(10,"Price: 5000 cr");break;
         case ST_EVENT_CARGO:
-            line(6,"SEALED CARGO");line(7,"Three sealed crates.");line(8,"Contents unknown.");
+            EVENT_TITLE("SEALED CARGO");line(7,"Three sealed crates.");line(8,"Contents unknown.");
             line(10,"Price: 1000 cr");break;
         case ST_EVENT_MEDICINE_PICKUP:
-            line(6,"JAPORI DISEASE");line(7,"Deliver the antidote");line(8,"to Japori. Reserve");
+            EVENT_TITLE("JAPORI DISEASE");line(7,"Deliver the antidote");line(8,"to Japori. Reserve");
             line(9,"10 cargo bays.");break;
         case ST_EVENT_MEDICINE_DELIVERY:
-            line(6,"ANTIDOTE DELIVERY");line(7,"Deliver the medicine");
+            EVENT_TITLE("ANTIDOTE DELIVERY");line(7,"Deliver the medicine");
             line(8,"and improve skills.");break;
         case ST_EVENT_ARTIFACT_PICKUP:
-            line(6,"ALIEN ARTIFACT");line(7,"Take the artifact");line(8,"to Professor Berger");
+            EVENT_TITLE("ALIEN ARTIFACT");line(7,"Take the artifact");line(8,"to Professor Berger");
             line(9,"on a hi-tech world.");break;
         case ST_EVENT_ARTIFACT_DELIVERY:
-            line(6,"PROFESSOR BERGER");line(7,"Deliver the artifact.");
+            EVENT_TITLE("PROFESSOR BERGER");line(7,"Deliver the artifact.");
             line(10,"Reward: 20000 cr");break;
         case ST_EVENT_JAREK_PICKUP:
-            line(6,"AMBASSADOR JAREK");line(7,"Escort him safely");line(8,"to Devidia.");
+            EVENT_TITLE("AMBASSADOR JAREK");line(7,"Escort him safely");line(8,"to Devidia.");
             line(10,"Needs one free berth");break;
         case ST_EVENT_JAREK_DELIVERY:
-            line(6,"JAREK ARRIVES");line(7,"Return Jarek home.");
+            EVENT_TITLE("JAREK ARRIVES");line(7,"Return Jarek home.");
             line(10,"Trader skill +1");break;
         case ST_EVENT_INVASION_WARNING:
-            line(6,"ALIEN INVASION");line(7,"Warn Gemulon before");line(8,"the invasion begins.");
+            EVENT_TITLE("ALIEN INVASION");line(7,"Warn Gemulon before");line(8,"the invasion begins.");
             line(10,"Deadline: 6 warps");break;
         case ST_EVENT_INVASION_RESCUED:
-            line(6,"GEMULON RESCUED");line(7,"The warning arrived");line(8,"in time!");
+            EVENT_TITLE("GEMULON RESCUED");line(7,"The warning arrived");line(8,"in time!");
             line(10,"Claim your reward.");break;
         case ST_EVENT_INVASION_FAILED:
-            line(6,"GEMULON INVADED");line(7,"The warning came");line(8,"too late.");break;
+            EVENT_TITLE("GEMULON INVADED");line(7,"The warning came");line(8,"too late.");break;
         case ST_EVENT_COMPACTOR:
-            line(6,"FUEL COMPACTOR");line(7,"Install the reward.");
+            EVENT_TITLE("FUEL COMPACTOR");line(7,"Install the reward.");
             line(8,"Fuel capacity: 18");line(10,"Needs a gadget slot");break;
         case ST_EVENT_WILD_PICKUP:
-            line(6,"JONATHAN WILD");line(7,"Smuggle Wild to");line(8,"Kravat.");line(9,"Beware police!");
+            EVENT_TITLE("JONATHAN WILD");line(7,"Smuggle Wild to");line(8,"Kravat.");line(9,"Beware police!");
             line(10,"One berth required");line(11,"Beam laser or better");break;
         case ST_EVENT_WILD_DELIVERY:
-            line(6,"WILD ARRIVES");line(7,"Your record is clear.");
+            EVENT_TITLE("WILD ARRIVES");line(7,"Your record is clear.");
             line(9,"Zeethibal is now");line(10,"available for hire.");break;
         case ST_EVENT_REACTOR_PICKUP:
-            line(6,"MORGAN'S REACTOR");line(7,"Deliver to Nix.");
+            EVENT_TITLE("MORGAN'S REACTOR");line(7,"Deliver to Nix.");
             line(8,"Needs 15 cargo bays");line(10,"Dangerous cargo.");
             if(g->wild.status==1u)line(11,"Wild will leave");break;
         case ST_EVENT_REACTOR_DELIVER:
-            line(6,"REACTOR DELIVERED");line(7,"Morgan thanks you.");
+            EVENT_TITLE("REACTOR DELIVERED");line(7,"Morgan thanks you.");
             line(9,"Claim special laser");break;
         case ST_EVENT_MORGAN_LASER:
-            line(6,"MORGAN'S LASER");line(7,"Install the reward.");
+            EVENT_TITLE("MORGAN'S LASER");line(7,"Install the reward.");
             line(9,"Needs a weapon slot");break;
         case ST_EVENT_TRIBBLE_BUY:
-            line(6,"MERCHANT PRINCE");line(7,"A mysterious gift.");
+            EVENT_TITLE("MERCHANT PRINCE");line(7,"A mysterious gift.");
             line(10,"Price: 1000 cr");break;
         case ST_EVENT_TRIBBLE_SELL:
-            line(6,"TRIBBLE BUYER");line(7,"Sell all tribbles.");
+            EVENT_TITLE("TRIBBLE BUYER");line(7,"Sell all tribbles.");
             gotoxy(0,10);printf("Reward: ");amount(st_tribbles(g)>>1);printf(" cr");break;
         case ST_EVENT_SCARAB_OFFER:
-            line(6,"SCARAB STOLEN");line(7,"Find it at the exit");
+            EVENT_TITLE("SCARAB STOLEN");line(7,"Find it at the exit");
             line(8,"of a wormhole.");
             line(10,"Pulse/Morgan lasers");line(11,"can pierce its hull.");break;
         case ST_EVENT_SCARAB_DESTROYED:
-            line(6,"SCARAB DESTROYED");line(7,"Claim your reward.");break;
+            EVENT_TITLE("SCARAB DESTROYED");line(7,"Claim your reward.");break;
         case ST_EVENT_HULL_UPGRADE:
-            line(6,"UPGRADE HULL");line(7,"Strengthen this hull");
+            EVENT_TITLE("UPGRADE HULL");line(7,"Strengthen this hull");
             line(10,"Hull strength +50");break;
         case ST_EVENT_EXPERIMENT_OFFER:
-            line(6,"DANGEROUS EXPERIMENT");line(7,"Stop Dr. Fehler's");
+            EVENT_TITLE("DANGEROUS EXPERIMENT");line(7,"Stop Dr. Fehler's");
             line(8,"experiment at Daled.");line(10,"Deadline: 10 warps");break;
         case ST_EVENT_EXPERIMENT_STOP:
-            line(6,"EXPERIMENT STOPPED");line(7,"Claim a portable");
+            EVENT_TITLE("EXPERIMENT STOPPED");line(7,"Claim a portable");
             line(8,"singularity.");line(10,"One free warp");break;
         case ST_EVENT_EXPERIMENT_FAILED:
-            line(6,"EXPERIMENT FAILED");line(7,"Space-time is torn.");
+            EVENT_TITLE("EXPERIMENT FAILED");line(7,"Space-time is torn.");
             line(8,"Warps may redirect.");break;
         default:line(6,"No event available");line(17,"B: PORT REPORT");return;
     }
-    if(feedback==ST_TRADE_NO_FUNDS)line(13,"Not enough credits");
-    else if(feedback==ST_TRADE_NO_SPACE)line(13,"Not enough free bays");
-    else if(feedback==ST_TRADE_NO_SLOT)line(13,(event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_WILD_PICKUP) ? "No free berth" : event==ST_EVENT_MORGAN_LASER ? "No free weapon slot" : event==ST_EVENT_LIGHTNING_SHIELD ? "No free shield slot" : "No free gadget slot");
-    else if(feedback==ST_TRADE_UNAVAILABLE)line(13,event==ST_EVENT_WILD_PICKUP ? (st_reactor_active(g) ? "Reactor aboard" : "Needs beam laser") : "Unavailable");
+    if(feedback==ST_TRADE_NO_FUNDS)line(WARNING_ROW,"Not enough credits");
+    else if(feedback==ST_TRADE_NO_SPACE)line(WARNING_ROW,"Not enough free bays");
+    else if(feedback==ST_TRADE_NO_SLOT)line(WARNING_ROW,(event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_WILD_PICKUP) ? "No free berth" : event==ST_EVENT_MORGAN_LASER ? "No free weapon slot" : event==ST_EVENT_LIGHTNING_SHIELD ? "No free shield slot" : "No free gadget slot");
+    else if(feedback==ST_TRADE_UNAVAILABLE)line(WARNING_ROW,event==ST_EVENT_WILD_PICKUP ? (st_reactor_active(g) ? "Reactor aboard" : "Needs beam laser") : "Unavailable");
     if(feedback==ST_TRADE_NO_FUNDS || feedback==ST_TRADE_NO_SPACE ||
        feedback==ST_TRADE_NO_SLOT || feedback==ST_TRADE_UNAVAILABLE)
-        st_ui_color_row(13u,ST_UI_DANGER);
+        st_ui_color_row(WARNING_ROW,ST_UI_DANGER);
     line(15,"A: ACCEPT");
     line(17,"B: PORT REPORT");
 }
+#undef EVENT_TITLE
+#undef EVENT_TITLE_AT
+#undef WARNING_ROW
 /* Six two-row entries keep details together without a WRAM text buffer.
  * Count every entry, even off-screen, so nothing can silently disappear. */
 #define ST_QUESTS_PER_PAGE 6u

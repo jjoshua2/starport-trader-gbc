@@ -5,6 +5,7 @@ from functools import lru_cache
 import re
 import shutil
 import sys
+import os
 from tempfile import TemporaryDirectory
 
 from pyboy import PyBoy
@@ -122,6 +123,112 @@ def terminal_hud(p):
         return None
     return name,day[4:],credits,cargo[6:],ship
 
+# Match only the declared page-local art. Do not hide unexpected text,
+# half-drawn rows, incorrect bank attributes or a damaged frame.
+STORY_RAIL = bytes([244,242,242,243,242,242,242,242,242,243,243,242,242,242,242,242,243,242,242,244])
+STORY_RAIL_ATTR = bytes([8])*19+bytes([40])
+
+def story_frame_matches(p, first, last, rail):
+    for y in range(first,last+1):
+        offset=0x9800+32*y
+        tile=241 if y==first else 244 if y==last else 240
+        if (p.memory[0,offset],p.memory[0,offset+19])!=(tile,tile):
+            return False
+        if (p.memory[1,offset],p.memory[1,offset+19])!=(8,40):
+            return False
+    offset=0x9800+32*rail
+    return (bytes(p.memory[0,offset:offset+20])==STORY_RAIL and
+            bytes(p.memory[1,offset:offset+20])==STORY_RAIL_ATTR)
+
+def check_story_frame(p, first, last, rail):
+    assert story_frame_matches(p,first,last,rail), "Missing native story frame"
+    # Actual native pixels, rather than non-text tile IDs alone.
+    image=p.screen.image.convert("RGB")
+    assert len(image.crop((0,rail*8,160,(rail+1)*8)).getcolors())>=3
+    assert len(image.crop((0,first*8,8,(last+1)*8)).getcolors())>=3
+
+def story_font_data(name):
+    source=(Path(__file__).resolve().parents[1]/"src/ui_font_tiles.h").read_text()
+    match=re.search(r"\b"+name+r"\[\d+u\]=\{([^}]+)\}",source)
+    assert match, name
+    return bytes(map(int,re.findall(r"\d+",match.group(1))))
+
+def story_tile_bytes(p,bank,tile,count):
+    # The GBDK background tile addressing follows LCDC bit 4.
+    return b"".join(bytes(p.memory[bank,addr:addr+16])
+                    for i in range(tile,tile+count)
+                    for addr in [0x8000+16*i if p.memory[0xff40]&0x10
+                                 else 0x9000+16*(i if i<128 else i-256)])
+
+def check_story_heading(p,row,title):
+    preview=os.environ.get("STORY_FONT_REVIEW")=="1"
+    offset=0x9800+32*row
+    expected_tiles=bytes(200+ord(c)-65 if preview and "A"<=c<="Z" else ord(c)-32
+                         for c in title.ljust(20))
+    expected_attrs=bytes(9 if preview and "A"<=c<="Z" else 1 for c in title.ljust(20))
+    assert bytes(p.memory[0,offset:offset+20])==expected_tiles,title
+    assert bytes(p.memory[1,offset:offset+20])==expected_attrs,title
+    if preview:
+        assert story_tile_bytes(p,0,0,95)==story_font_data("ui_font_tiles")
+        assert story_tile_bytes(p,1,200,26)==story_font_data("ui_heading_tiles")[:26*16]
+
+def moon_offer_data(name):
+    source=(Path(__file__).resolve().parents[1]/"src/moon_offer_tiles.h").read_text()
+    match=re.search(r"\b"+name+r"\[\d+u\]=\{([^}]+)\}",source)
+    assert match,name
+    return bytes(map(int,re.findall(r"\d+",match.group(1))))
+
+def wide_moon_matches(p):
+    for y in range(2,10):
+        off=0x9800+32*y
+        if bytes(p.memory[1,off:off+20])!=bytes([14 if y<7 else 15])*20:
+            return False
+    return True
+
+def check_wide_moon(p):
+    assert wide_moon_matches(p)
+    tiles=moon_offer_data("moon_offer_tiles")
+    assert story_tile_bytes(p,1,0,len(tiles)//16)==tiles
+    assert bytes(v for y in range(2,10) for v in p.memory[0,0x9800+32*y:0x9800+32*y+20])==moon_offer_data("moon_offer_map")
+    assert bytes(v for y in range(2,10) for v in p.memory[1,0x9800+32*y:0x9800+32*y+20])==moon_offer_data("moon_offer_attrs")
+    image=p.screen.image.convert("RGB")
+    assert len(image.crop((0,16,160,56)).getcolors())==4
+    assert len(image.crop((0,56,160,80)).getcolors())==4
+    return image.crop((0,16,160,80)).tobytes()
+
+@lru_cache(maxsize=None)
+def jarek_offer_data(name):
+    source=(Path(__file__).resolve().parents[1]/"src/jarek_offer_tiles.h").read_text()
+    match=re.search(r"\b"+name+r"\[\d+u\]=\{([^}]+)\}",source)
+    assert match,name
+    return bytes(map(int,re.findall(r"\d+",match.group(1))))
+
+def wide_jarek_matches(p):
+    return bytes(p.memory[1,0x9800:0x9800+384])==jarek_offer_data("jarek_offer_attrs")[:384]
+
+def jarek_divider_matches(p):
+    offset=0x9800+16*32
+    return (bytes(p.memory[0,offset:offset+20])==jarek_offer_data("jarek_offer_map")[16*32:16*32+20]
+            and bytes(p.memory[1,offset:offset+20])==jarek_offer_data("jarek_offer_attrs")[16*32:16*32+20])
+
+def check_wide_jarek(p):
+    assert wide_jarek_matches(p)
+    tiles=jarek_offer_data("jarek_offer_tiles")
+    assert story_tile_bytes(p,1,0,len(tiles)//16)==tiles
+    assert bytes(p.memory[0,0x9800+12:0x9800+16*32])==jarek_offer_data("jarek_offer_map")[12:16*32]
+    assert bytes(p.memory[0,0x9800+17*32:0x9800+18*32])==jarek_offer_data("jarek_offer_map")[17*32:]
+    image=p.screen.image.convert("RGB")
+    offset=0x9800+16*32
+    if jarek_divider_matches(p):
+        assert len(image.crop((0,128,160,136)).getcolors())>=3
+    else:
+        warning=bytes(p.memory[0,offset:offset+20])
+        assert warning in tuple(bytes(ord(c)-32 for c in text.ljust(20)) for text in ("No free berth","Unavailable")),warning
+        assert bytes(p.memory[1,offset:offset+20])==bytes([5])*20
+    assert len(image.crop((96,24,136,64)).getcolors())==4
+    assert len(image.crop((0,16,80,64)).getcolors())==4
+    return image.crop((0,0,160,96)).tobytes()
+
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     preview=preview_font_active(emulator)
@@ -162,6 +269,38 @@ def screen_lines(emulator):
             attr=bytes(emulator.memory[1,offset:offset+w])
             if attr==bytes([15])*w and all(91<=v<=96 or 100<=v<=last for v in art):
                 rows[row]="".join(chr(v+0x20) for v in emulator.memory[0,offset-x:offset]).strip()
+    story=(4,15,16) if rows[0].startswith("FLIGHT ACADEMY ") else (2,5,14) if rows[0]=="SPECIAL EVENT" else None
+    if story and story_frame_matches(emulator,*story):
+        first,last,rail=story
+        for y in range(first,last+1):
+            offset=0x9800+32*y
+            rows[y]="".join(chr(v+0x20) for v in emulator.memory[0,offset+1:offset+19]).strip()
+        rows[rail]=""
+        # Decode only the declared medium heading cells, never arbitrary
+        # art or an incorrect palette. The exact tile/attribute/pattern
+        # checks above independently verify the real candidate font.
+        heading_row=2 if first==4 else 6
+        offset=0x9800+32*heading_row
+        rows[heading_row]="".join(
+            chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
+            for v,a in zip(emulator.memory[0,offset:offset+20],
+                           emulator.memory[1,offset:offset+20])).strip()
+    if rows[0]=="SPECIAL EVENT" and wide_moon_matches(emulator):
+        for y in range(2,10):
+            rows[y]=""
+        offset=0x9800+32*10
+        rows[10]="".join(
+            chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
+            for v,a in zip(emulator.memory[0,offset:offset+20],
+                           emulator.memory[1,offset:offset+20])).strip()
+    if os.environ.get("STORY_JAREK_REVIEW")=="1" and wide_jarek_matches(emulator):
+        rows[0]="".join(chr(v+32) for v in emulator.memory[0,0x9800:0x9800+12]).strip()
+        for y in range(1,12):rows[y]=""
+        if jarek_divider_matches(emulator):rows[16]=""
+        offset=0x9800+32*12
+        rows[12]="".join(chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
+            for v,a in zip(emulator.memory[0,offset:offset+20],
+                           emulator.memory[1,offset:offset+20])).strip()
     return rows
 
 

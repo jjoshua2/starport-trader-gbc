@@ -39,7 +39,7 @@ $(ROM): src/arrival_vista.c src/arrival_vista.h src/arrival_vista_draw.h src/arr
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h src/dock_hull.c src/dock_hull.h src/dock_hull_tiles.h src/dock_nameplate_tiles.h src/docked_landscape.c src/docked_landscape.h src/docked_landscape_tiles.h src/hub_terminal_data.c src/hub_landscape.c src/hub_landscape.h src/hub_landscape_tiles.h
 $(ROM): src/ship_showcase.c src/ship_showcase.h src/showcase_art_0.c src/showcase_art_1.c src/showcase_tiles_0.h src/showcase_tiles_1.h src/showcase_unpack.h
 $(ROM): src/crew.c src/crew.h
-$(ROM): src/flight_help.c src/flight_practice.c src/flight_practice.h
+$(ROM): src/flight_help.c src/flight_practice.c src/flight_practice.h src/story_frame.c src/story_frame.h
 $(ROM): src/port_ui.c src/port_ui.h src/bank_ui.c src/bank_ui.h src/finance_art.c src/bank_hall_tiles.h src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h src/service_tip_ui.c src/ui_font.h
 ifneq (,$(findstring -DST_UI_FONT_PREVIEW,$(GBC_CPPFLAGS)))
 $(ROM): src/ui_font.c src/ui_font_tiles.h
@@ -51,6 +51,15 @@ $(ROM): src/captain_names.c src/captain_names.h src/captain_name_ui.c
 $(ROM): src/recovery.c src/recovery.h
 $(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h
 $(ROM): src/event_art.c src/event_art.h src/event_tiles.h
+ifneq (,$(findstring -DST_WIDE_MOON_OFFER,$(GBC_CPPFLAGS)))
+ifeq ($(ROM_BANKS),32)
+$(error Wide moon offer review requires ROM_BANKS >= 64)
+endif
+$(ROM): src/moon_offer_data.c src/moon_offer_art.c src/moon_offer_tiles.h
+ifneq (,$(findstring -DST_WIDE_JAREK_OFFER,$(GBC_CPPFLAGS)))
+$(ROM): src/jarek_offer_data.c src/jarek_offer_art.c src/jarek_offer_tiles.h
+endif
+endif
 $(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h src/news_text.h src/news_personal.c
 $(ROM): src/mercenary.c src/mercenary.h src/mercenary_ui.c src/mercenary_ui.h src/personnel_art.c src/personnel_art.h src/personnel_tiles.h
 $(ROM): src/cargo_quests.c src/cargo_quests.h
@@ -354,3 +363,21 @@ test-bank-font-review: $(ROM) $(CAREER_REPLAY_PLANNER)
 	$(MAKE) ROM=build/bank-thin.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW"
 	$(MAKE) ROM=build/bank-medium.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_BANK_MEDIUM_HEADINGS"
 	$(PYTHON) scripts/emulator_bank_font_review.py $(ROM) build/bank-thin.gbc build/bank-medium.gbc $(CAREER_REPLAY_PLANNER) --output build/bank-font-review
+
+# Draft-only real-ROM narrative typography review; normal ROM unchanged.
+.PHONY: test-story-font-review
+test-story-font-review: $(ROM) $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/story-new-font.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS"
+	$(PYTHON) scripts/emulator_story_font_review.py $(ROM) build/story-new-font.gbc $(CAREER_REPLAY_PLANNER)
+
+.PHONY: test-moon-offer-review
+test-moon-offer-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/moon-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS"
+	$(MAKE) ROM=build/moon-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER"
+	$(PYTHON) scripts/emulator_moon_offer_review.py build/moon-small.gbc build/moon-wide.gbc $(CAREER_REPLAY_PLANNER)
+
+.PHONY: test-jarek-offer-review
+test-jarek-offer-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/jarek-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS"
+	$(MAKE) ROM=build/jarek-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER"
+	$(PYTHON) scripts/emulator_jarek_offer_review.py build/jarek-small.gbc build/jarek-wide.gbc $(CAREER_REPLAY_PLANNER)
