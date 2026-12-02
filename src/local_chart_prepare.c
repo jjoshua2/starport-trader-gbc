@@ -5,11 +5,15 @@
 #pragma bank 20
 #include <stddef.h>
 #include <string.h>
+#include <gb/gb.h>
+#include <gb/cgb.h>
 #include "local_chart_prepare.h"
 #include "local_chart_raster.h"
 #include "local_chart_markers.h"
 #if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
 #define ST_WRAM_COPY_BANK 5
+/* Independently native-tested optional four-byte ferry (#339). */
+#define ST_WRAM_COPY_BATCH4
 #define ST_WRAM_COPY_CHUNK prep_chunk
 #include "wram_copy.h"
 typedef struct {
@@ -152,11 +156,11 @@ void st_local_precache_work(const STGame *g,uint8_t tracked){
                     sizeof(STLocalLabel),0u);
             break;
         case PREP_BASE:
-            /* Regenerate the deterministic base for each half,
-             * store only nine tiles per controller interval. */
+            /* Regenerate the deterministic base, storing only six
+             * tiles per controller interval to reserve loop time. */
             LOAD(ring,ring,m.radius+1u);
             st_local_raster_base(&strip,m.row,m.radius,ring);
-            stop=m.index+9u;
+            stop=m.index+6u;
             prep_span(&strip,m.index,stop,0u);
             m.index=stop;
             if(stop==ST_RASTER_COLS){m.index=0u;phase=m.arrows?PREP_ARROWS:PREP_POINTS;}
@@ -220,7 +224,7 @@ void st_local_precache_work(const STGame *g,uint8_t tracked){
                 if(hi>8u)hi=8u;
                 first=l->x>>3u;
                 end=((l->x+l->width-1u)>>3u)+1u;
-                stop=lo+(end-first>=5u?1u:2u);
+                stop=lo+(end-first>=4u?1u:2u);
                 if(stop>hi)stop=hi;
                 prep_span(&strip,first,end,1u);
                 st_local_raster_label_rows(&strip,m.row,l,lo,stop);
@@ -303,11 +307,18 @@ void st_local_precache_work(const STGame *g,uint8_t tracked){
     STORE(meta,&m,sizeof(m));
 }
 void st_local_precache_tick(const STGame *g,uint8_t tracked,uint8_t arriving) ST_GAME_BANKED {
+    uint8_t line;
     if(st_local_cache_ready())return;
-    /* The measured init/range steps are the only work admitted during
-     * the arrival animation. Heavier raster layers wait for normal
-     * landed idle ticks. */
+    /* Only init/range steps run during arrival. Input, audio and
+     * visible scene work have already been serviced. VBlank or
+     * visible lines 0..8 leave >=135 scanlines (~61,560 cycles)
+     * until the next VBlank. Skip busy frames; do not wait.
+     * Native acceptance also requires <60,000 worker cycles and
+     * no missed main-loop audio/controller ticks. */
     if(arriving && phase>PREP_RANGE)return;
+    if(!(LCDC_REG&0x80u))return;
+    line=LY_REG;
+    if(line>=9u && line<144u)return;
     st_local_precache_work(g,tracked);
     st_local_precache_slice_end();
 }

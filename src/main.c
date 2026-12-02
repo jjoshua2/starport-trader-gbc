@@ -1246,8 +1246,7 @@ void st_main_loop(void) ST_MAIN_BANKED {
                  * auto-service pending, or late animation frame. */
                 if(page==PAGE_HUB && saved_game_status==ST_SAVE_ACTIVE &&
                    !enc_auto && !pending_save && !game.encounter.active &&
-                   !game.encounter.arrival_pending && !game.game_over &&
-                   LY_REG>=144u && LY_REG<=149u)
+                   !game.encounter.arrival_pending && !game.game_over)
                     st_local_precache_tick(&game,tracked_world,1u);
             }else if(!arrival_before && port_exit_allowed() &&
                      (page!=PAGE_MAP || !map_local) &&

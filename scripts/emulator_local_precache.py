@@ -150,8 +150,10 @@ def run(rom,initial,target,expected=None,preview=False):
                 # just the worker's own execution. An IRQ may shift entry
                 # slightly; two full VBlank intervals is a missed tick.
                 assert slice_audio_gaps
+                missed=sum(n>70224+2048 for n in slice_audio_gaps)
                 print(f"PRECACHE full-loop after worker max {max(slice_audio_gaps)} cycles; "
-                      f"missed-tick intervals {sum(n>70224+2048 for n in slice_audio_gaps)}",flush=True)
+                      f"missed-tick intervals {missed}",flush=True)
+                assert missed==0,("idle worker lost audio/input ticks",missed,max(slice_audio_gaps))
             assert guards(p)==protected and cartridge(p)==after_save
             if preview:
                 assert not starts
@@ -371,7 +373,7 @@ def arrival_continuity(rom,initial,expected=None,preview=False):
             first=transition(p,"b","local-direct",None if expected is None else expected[0])
             assert cartridge(p)==after and guards(p)==protected
             if preview:
-                assert len(hits)==1 and not starts and max(slices)<70224
+                assert len(hits)==1 and not starts and max(slices)<60000
                 assert after==expected[1]
                 print(f"PASS: {len(arriving)} bounded arrival slices, no stale destination or save writes; "
                       f"prepared opening {first}f",flush=True)
@@ -397,7 +399,7 @@ def main():
     print("PRECACHE worst idle slice",max(budgets),"cycles; frame budget 70224",flush=True)
     assert all(a[0]<=b[0]-5 and a[2]<=b[2]+1 and a[4]<=b[4]+1 for a,b in results),results
     # Not a soft metric: do not adopt work that consumes a full input frame.
-    assert max(budgets)<70224,budgets
+    assert max(budgets)<60000,("idle work exceeds safe remaining-frame budget",max(budgets))
     print("PASS: first-opening gain, exact native output, interrupted fallback and bounded idle work")
     initial=subprocess.check_output([planner.resolve(),"--compact-stock"])
     market_expected=market_continuity(reference,initial)
