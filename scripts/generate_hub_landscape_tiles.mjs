@@ -215,7 +215,7 @@ function terminalLandscape(){
  // Leave all other pixels of the architecture visible, even inside
  // the label cells. No opaque black rectangle or padding tiles.
  const font=UI_GLYPHS;
- const labels=[[1,1,"MARKET"],[7,3,"GALAXY MAP"],[0,5,"SHIPYARD"],[12,6,"SERVICE"],[15,7,"BANK"],[1,9,"CAREER"],[0,13,"B:LOCAL MAP"],[9,13,"HOLD START:TITLE"]];
+ const labels=[[1,1,"MARKET"],[7,3,"GALAXY MAP"],[0,5,"SHIPYARD"],[12,6,"SERVICE"],[15,7,"BANK"],[1,9,"CAREER"],[0,10,"B:LOCAL MAP"],[9,10,"HOLD START:TITLE"]];
  const signs=[];
  for(let k=0;k<labels.length;k++){
   const [x,y,label]=labels[k],pixels=[];let px=x*8+(k<6?6:1);
@@ -225,7 +225,7 @@ function terminalLandscape(){
    px+=glyph[0].length+1;
   }
   const w=Math.ceil((px-x*8)/8);
-  if(x+w>20)throw Error("Sign escapes screen");
+  if(x+w>20||y< -3||y+3>=14)throw Error("Sign escapes screen");
   for(const [i,j] of pixels)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)p(i+dx,j+dy,0);
   for(const [i,j] of pixels)p(i,j,3);
   // Common sign ramp; selected ink changes only its brightest color.

@@ -304,6 +304,7 @@ def check_tech_docks(rom,planner):
                     assert screen_lines(p)[7]=="> MARKET"
                     assert screen_lines(p)[8]=="B:LOCAL MAP"
                     assert screen_lines(p)[16]=="HOLD START:TITLE"
+                    assert terminal_data()[2][6:]==[(0,13,8),(9,13,11)] or tuple(terminal_data()[2][6:])==((0,13,8),(9,13,11))
                     assert screen_lines(p)[9]=="GALAXY MAP"
                     first=complete_map(p)
                     press(p,"down")
