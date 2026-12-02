@@ -30,16 +30,12 @@ export function damageFrames(clean){
  }
  const medium=light.slice();
  breach(medium,...a,2,2);breach(medium,...b,2,2);breach(medium,...c,2,1);
- // Freeze the previously reviewed pristine and heavy frames. In
- // particular medium is derived from the OLD light algorithm above,
- // not from the revised light state below.
+ // Two genuine breaches make even light damage obvious. The third
+ // breach and the independent fire overlay distinguish heavy damage.
+ // Preserve the reviewed heavy and critical frames byte-for-byte:
+ // medium above still derives from the original two-gouge base.
  const reviewedLight=light.slice();
- for(const [x,y] of [a,b]){
-  // A crisp, short gash with bright exposed metal on one side.
-  // A dark core against a bright lip reads as damage, not soft shading.
-  for(const [dx,dy] of [[-1,-1],[0,0],[1,0],[2,1]])if(inside(x+dx,y+dy))reviewedLight[at(x+dx,y+dy)]=0;
-  for(const [dx,dy] of [[-1,0],[0,1],[1,1]])if(inside(x+dx,y+dy)&&reviewedLight[at(x+dx,y+dy)])reviewedLight[at(x+dx,y+dy)]=3;
- }
+ breach(reviewedLight,...a,2,2);breach(reviewedLight,...b,2,2);
  // Keep actual holes in the critical frame and add a bounded amount
  // of missing metal. No diffuse full-hull recoloring or dotted noise.
  const critical=medium.slice();
