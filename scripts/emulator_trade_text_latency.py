@@ -43,7 +43,7 @@ def exercise(rom,initial,large,expected=None):
                 assert screen_lines(p)[13]=="Loss: 53190*"
             step("up","quantity")
             step("select","quantity")
-            step("down","quantity")
+            step("down" if large else "up","quantity")
             step("select","quantity")
             step("b","market-sell")
             assert cartridge(p)==before, "premature or read-only save"
