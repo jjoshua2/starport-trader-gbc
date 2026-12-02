@@ -624,10 +624,14 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             for(j=0u;j<ST_GOODS;j++)
                 world->stock[j]=(uint16_t)(256u+i*512u+j*257u);
         }
-    } else if (!strcmp(type, "--compact-stock")) {
+    } else if (!strcmp(type, "--compact-stock") || !strcmp(type, "--menu-clear-tech7")) {
         uint8_t next=(uint8_t)((game.current+1u)%ST_SYSTEMS);
         uint8_t other=(uint8_t)((game.current+ST_SYSTEMS-1u)%ST_SYSTEMS);
-        /* Save-codec fixture only; no travel or stock regeneration. */
+        /* Same compact stock and legal trade for the ordinary/T7 menu A/B. */
+        if(!strcmp(type,"--menu-clear-tech7")){
+            game.galaxy.systems[game.current].market.tech=7u;
+            st_game_quotes(&game);
+        }
         game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=512u;
         game.galaxy.systems[game.current].countdown=2u;
         game.galaxy.systems[next].stock[ST_GOOD_WATER]=1025u;

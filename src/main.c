@@ -232,7 +232,10 @@ static void draw(void){
         return;
     }
     apply_palette();
-    cls();
+    /* Ordinary fixed-screen pages need only clear their visible cells.
+     * Preserve the special T7 and finance paths above. */
+    if(page==PAGE_TITLE)cls();
+    else st_ui_clear_screen();
     if(arrival_frames){
         gotoxy(1,14);printf("ARRIVING AT");
         gotoxy(1,15);printf("%s",st_system_names[game.current]);
