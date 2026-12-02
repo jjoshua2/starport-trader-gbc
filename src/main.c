@@ -213,14 +213,15 @@ static void draw(void){
      * replace it, or install a palette that finance immediately replaces.
      * Keep the common art/attribute cleanup and full console clear. */
     if(!arrival_frames && (page==PAGE_BANK || page==PAGE_BANK_AMOUNT || page==PAGE_COVERAGE)){
-        cls();
+        st_ui_clear_screen();
         if(page==PAGE_BANK)st_draw_bank(&game,bank_feedback);
         else if(page==PAGE_BANK_AMOUNT)st_draw_bank_amount(&game,&bank_edit);
         else st_draw_coverage(&game,coverage_feedback);
         return;
     }
     apply_palette();
-    cls();
+    if(page==PAGE_TITLE)cls();
+    else st_ui_clear_screen();
     if(arrival_frames){
         gotoxy(1,14);printf("ARRIVING AT");
         gotoxy(1,15);printf("%s",st_system_names[game.current]);

@@ -116,7 +116,8 @@ TEST_OBJDIR := build/obj
 # in the recipe below; the tests are in-memory and take milliseconds, so
 # parallel runs would gain nothing and failures stay cleanly attributed.
 test: $(TEST_BINARIES)
-	@set -e; for t in $(TEST_BINARIES); do ./$$t; done
+	@set -e; for t in $(TEST_BINARIES); do ./$t; done
+	$(PYTHON) scripts/test_verify_generated_art.py
 
 $(TEST_OBJDIR)/%.o: src/%.c $(TEST_HEADERS)
 	mkdir -p $(TEST_OBJDIR)
