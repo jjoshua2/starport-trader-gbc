@@ -88,7 +88,7 @@ def run(rom, planner, out, expected, candidate):
                 if fixture=="ui-layout-extremes":
                     capture(p,"max-hud","Credits: 99999999","Day 65535","Termite 70/70 bays")
                     open_hub_option(p,"BANK")
-                    capture(p,"max-bank","Credits: 99999999")
+                    capture(p,"max-bank",f"Credits:{99999999:>10}",f"Debt:{99999999:>13}",f"Loan:{0:>13}")
                     press(p,"b")
                     press(p,"select")
                     press(p,"select") # paid fixture; opening news doesn't spend
