@@ -14,6 +14,8 @@
 #include "hangar.h"
 #include "encounter_game.h"
 #include "hub_landscape.h"
+#include "dock_hull.h"
+#include "cinematic.h"
 #include "condition_gauge.h"
 #ifdef ST_UI_FONT_PREVIEW
 #include "ui_font.h"
@@ -190,6 +192,8 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
         }
         st_draw_encounter_notice(feedback,6u);
         st_terminal_sign_focus(selected,1u);
+        st_dock_fire_begin(g->ship_type,g->hull,st_game_hull_max(g),
+            st_cinematic_reduced_motion());
         return;
     }
     dock_screen_begin();

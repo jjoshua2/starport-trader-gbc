@@ -96,6 +96,10 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.current=world;
         st_game_mark_visited(&game,world);
         st_game_quotes(&game);
+    } else if (!strcmp(type,"--dock-upgrade")) {
+        game.galaxy.systems[game.current].market.tech=7u;
+        game.credits=500000UL;
+        st_game_quotes(&game);
     } else if (!strcmp(type,"--dock-damage-99") || !strcmp(type,"--dock-damage-51") ||
                !strcmp(type,"--dock-damage-50") || !strcmp(type,"--dock-damage-26") ||
                !strcmp(type,"--dock-damage-25") || !strcmp(type,"--dock-damage-1")) {
