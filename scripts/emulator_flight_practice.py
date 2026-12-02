@@ -59,6 +59,9 @@ def check_panel(p, row):
 def check(p, before):
     press(p, "down")
     expect(p, "FLIGHT DRILL 1/6", "SIMULATION - NO SAVE", "TRAINING PORT A")
+    p.button_press("start");p.tick(210);p.button_release("start");p.tick(30)
+    expect(p,"SIMULATION - NO SAVE","TRAINING PORT A")
+    assert cartridge(p)==before,"Held START in simulation wrote real career"
     assert attrs(p,2)==bytes([1])*20 and attrs(p,17)==bytes([2])*20
     dock=check_panel(p,9)
     snap(p, "01-port")

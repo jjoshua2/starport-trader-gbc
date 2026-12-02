@@ -82,6 +82,13 @@ static void port_start(void){
     assert(st_ui_port_start(&held,START|RIGHT,RIGHT,1u,START)==ST_PORT_START_WAIT);
     assert(st_ui_port_start(&held,0u,0u,1u,START)==ST_PORT_START_WAIT);
     assert(st_ui_port_start(&held,B,B,1u,START)==ST_PORT_START_PASS);
+    /* Eligibility can disappear mid-gesture: never dispatch a tap or exit. */
+    assert(st_ui_port_start(&held,START,START,1u,START)==ST_PORT_START_WAIT);
+    assert(st_ui_port_start(&held,START,0u,0u,START)==ST_PORT_START_WAIT);
+    for(i=0;i<200u;i++)assert(st_ui_port_start(&held,START,0u,1u,START)==ST_PORT_START_WAIT);
+    assert(st_ui_port_start(&held,0u,0u,1u,START)==ST_PORT_START_WAIT);
+    assert(st_ui_port_start(&held,START,START,0u,START)==ST_PORT_START_PASS);
+    assert(st_ui_port_start(&held,START,0u,1u,START)==ST_PORT_START_PASS);
 }
 
 static void quantities(void){

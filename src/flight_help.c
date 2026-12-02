@@ -68,7 +68,7 @@ static const char *const guide_text[ST_GUIDE_LAST][12]={
     {"Buy low, sell high.","L/R: buy or sell","A: choose quantity","SELECT: max or one","Check cash and bays.","Profit = sale - cost","Shipyard: fuel/gear.","Bank: buy escape pod","Debt costs interest.","Keep cash for fees.","Law seizes Blasters","and Alien Crystals."},
     {"UP/DOWN pick action","A: confirm action","SELECT: attack","B: pass or flee","if offered.","Check hull and gear.","Dangerous choices","may ask to confirm.","A hit can destroy","a weak ship at once.","Retreat is not sure.",""},
     {"At port: SELECT, UP","Auto combat option","A: toggle ON / OFF","SEL: safety options","Fast 0.25s/round","Medium 0.50s/round","Slow 0.75s/round","Hold RIGHT: Fast","Release: set speed","B / other key: stop","A: one round only","No undo after reveal"},
-    {"Port START tap: save","Hold 2 sec: title","Arrival auto-saves.","Port trades save","after idle time.","Power off in flight","may lose progress.","Death is permanent","unless a pod saves.","Quest log / map Q","Aim to buy a moon","then reach Utopia."}
+    {"Port START tap: save","Docked: hold 2 sec","START to exit","Arrival auto-saves.","Trades save if idle.","Flight power-off may","lose progress.","Death is permanent","unless a pod saves.","Quest log / map Q","Aim to buy a moon","then reach Utopia."}
 };
 void st_flight_help_begin(uint8_t combat) __banked {
     st_practice_end();

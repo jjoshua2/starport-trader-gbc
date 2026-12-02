@@ -1091,6 +1091,30 @@ static uint8_t repeat_mask(void){
         return J_UP|J_DOWN;
     return 0u;
 }
+/* Save-and-exit belongs to the live, landed career, not to a particular
+ * menu. Explicit page allowlist prevents stale game data on the title,
+ * setup, rankings or result screens from arming the gesture. */
+static uint8_t port_exit_allowed(void){
+    if(saved_game_status!=ST_SAVE_ACTIVE || arrival_frames || enc_auto ||
+       game.encounter.active || game.encounter.arrival_pending || game.game_over)
+        return 0u;
+    switch(page){
+    case PAGE_HUB:case PAGE_MARKET:case PAGE_TRADE:
+    case PAGE_MAP:case PAGE_WARP:case PAGE_AVERAGE:
+    case PAGE_SHIP:case PAGE_SHIP_LIST:case PAGE_SHIP_CONFIRM:
+    case PAGE_GEAR_LIST:case PAGE_GEAR_CONFIRM:case PAGE_GEAR_SELL:case PAGE_GEAR_SELL_CONFIRM:
+    case PAGE_BANK:case PAGE_BANK_AMOUNT:case PAGE_COVERAGE:
+    case PAGE_CAREER:case PAGE_RETIRE:case PAGE_STATS:
+    case PAGE_PORT_REPORT:case PAGE_CREW:case PAGE_SPECIAL:
+    case PAGE_QUEST_LOG:case PAGE_NEWS:case PAGE_ROSTER:case PAGE_TRACK:
+    case PAGE_FLIGHT_OPTIONS:case PAGE_EQUIPMENT_OVERVIEW:
+    case PAGE_SERVICE:case PAGE_SERVICE_TIP:
+        return 1u;
+    case PAGE_FLIGHT_HELP:
+        return help_return!=PAGE_TITLE && !st_practice_active();
+    default:return 0u;
+    }
+}
 void st_main_loop(void) ST_MAIN_BANKED {
     DISPLAY_ON;
     st_audio_init();
@@ -1106,16 +1130,25 @@ void st_main_loop(void) ST_MAIN_BANKED {
         ++ticks;
         keys=joypad();
         hit=st_ui_input(&ui_input,keys,repeat_mask());
-        port_start=st_ui_port_start(&port_start_held,keys,hit,
-            (uint8_t)(page==PAGE_HUB && !arrival_frames && !game.encounter.active &&
-                      !game.encounter.arrival_pending && !game.game_over),J_START);
+        port_start=ST_PORT_START_PASS;
+        if(port_start_held || (hit&J_START))
+            port_start=st_ui_port_start(&port_start_held,keys,hit,port_exit_allowed(),J_START);
         if(port_start!=ST_PORT_START_PASS){
             /* Consume the entire gesture before dispatch, including a
              * START held through the title transition. No duplicate save. */
-            if(port_start==ST_PORT_START_TAP || port_start==ST_PORT_START_EXIT){
+            if(port_start==ST_PORT_START_EXIT){
                 st_audio_play(ST_AUDIO_CONFIRM);
+                if(page==PAGE_MAP && map_local)st_hide_local_chart();
+                /* Unconfirmed quantities, purchases, travel and retirement
+                 * are menu proposals only; save the actual career. */
                 save_active();
-                if(port_start==ST_PORT_START_EXIT){page=PAGE_TITLE;draw();}
+                page=PAGE_TITLE;draw();
+                st_ui_disarm(&ui_input);
+            }else if(port_start==ST_PORT_START_TAP){
+                if(page==PAGE_HUB){
+                    st_audio_play(ST_AUDIO_CONFIRM);
+                    save_active(); /* no unnecessary redraw */
+                }else press(J_START); /* preserve the original context action */
                 st_ui_disarm(&ui_input);
             }
         }else if(arrival_frames){

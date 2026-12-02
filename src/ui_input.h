@@ -38,9 +38,9 @@ static inline uint8_t st_ui_input(STUIInput *input,uint8_t keys,uint8_t allowed)
     return keys;
 }
 
-/* A lone START edge at the landed hub arms a two-second gesture.
+/* A lone START edge in an eligible landed career arms a two-second gesture.
  * Count sampled VBlanks, not repeats or elapsed work during redraw.
- * A short release saves once; a chord cancels; completed/cancelled
+ * A short release dispatches the usual context action; a chord cancels; completed/cancelled
  * gestures consume all input until every held key is released. */
 #define ST_PORT_EXIT_HOLD_FRAMES 120u
 #define ST_PORT_EXIT_BLOCKED 255u

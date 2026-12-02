@@ -143,6 +143,7 @@ void st_practice_begin(void) __banked {
     credits=3000u;rounds=flags=started=0u;
 }
 void st_practice_end(void) __banked {stage=OFF;}
+uint8_t st_practice_active(void) __banked {return stage!=OFF;}
 static uint8_t move_to(uint8_t next){
     stage=next;
     return 2u;
