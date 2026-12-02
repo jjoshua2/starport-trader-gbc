@@ -5,6 +5,7 @@
 #pragma bank 2
 #include <gb/gb.h>
 #include <gb/cgb.h>
+#include <gbdk/console.h>
 #include "ui_colors.h"
 
 #define PAPER RGB(31,30,25)
@@ -26,6 +27,22 @@ static const palette_color_t navigator[5][4]={
 /* One transient byte: zero cost to clear unaccented screens beyond the
  * call/branch. Clear only after a colorized screen, before drawing art. */
 static uint8_t active;
+/* GBDK 4.6.0 cls() clears the complete 32x32 map at 9800 and resets
+ * its cursor. The game presents fixed 20x18 pages at SCX=SCY=0.
+ * Title/loading still clear the whole map; no off-screen streaming.
+ * Preserve the library behavior for any nonstandard display state.
+ * The CGB-safe library VRAM writer waits for accessible STAT modes.
+ * No LCD blanking, speed switch, interrupts or new RAM state. */
+void st_ui_clear_screen(void) __banked {
+#ifndef ST_UI_CLEAR_REFERENCE
+    if(!SCX_REG && !SCY_REG && !(LCDC_REG&0x28u) && !(VBK_REG&1u)){
+        fill_bkg_rect(0u,0u,20u,18u,0u);
+        gotoxy(0u,0u);
+        return;
+    }
+#endif
+    cls();
+}
 void st_ui_colors_claim(void) __banked {active=1u;}
 void st_ui_colors_begin(uint8_t dark) __banked {
     set_bkg_palette(1u,5u,dark?navigator[0]:classic[0]);
