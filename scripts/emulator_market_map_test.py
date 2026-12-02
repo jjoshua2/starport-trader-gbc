@@ -933,6 +933,31 @@ def check_local_chart(build_rom,planner,directory):
         assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-5,0),(5,0),(0,-5),(0,5)))
         verify_markers()
         p.screen.image.save("build/smoke/navigator-local-objective.png")
+        # Track and select the same nearby goal. The selected mask
+        # must not erase the four extra tracked tips at radius five.
+        for _ in range(3):
+            if local_rows()[15].split()[0]=="*Utopia":break
+            press(p,"right")
+        else:raise AssertionError(("Tracked Utopia was not selectable",local_rows()))
+        verify_markers()
+        ux,uy,_=points["Utopia"]
+        image=p.screen.image.convert("RGB")
+        assert all(image.getpixel((8+ux+dx,16+uy+dy))==(248,208,72)
+                   for dx,dy in ((-5,0),(5,0),(0,-5),(0,5)))
+        selected_image=snapshot()
+        press(p,"down")
+        assert local_rows()[15].split()[0]!="*Utopia"
+        # Leaving the goal restores the original gold square/diamond
+        # without a stale white pixel or dark selection gap.
+        image=p.screen.image.convert("RGB")
+        for dy in range(-5,6):
+            for dx in range(-5,6):
+                if (max(abs(dx),abs(dy))==3 or abs(dx)+abs(dy)==4 or
+                    (abs(dx)+abs(dy)==5 and (dx==0 or dy==0))):
+                    assert image.getpixel((8+ux+dx,16+uy+dy))==(248,208,72),(dx,dy)
+        press(p,"up")
+        assert snapshot()==selected_image
+        p.screen.image.save("build/smoke/navigator-local-tracked-selected.png")
         press(p,"b");press(p,"b");press(p,"select");press(p,"right");press(p,"select");press(p,"select")
         press(p,"b");press(p,"b")
         open_hub_option(p,"GALAXY MAP");local_entry()
@@ -940,8 +965,8 @@ def check_local_chart(build_rom,planner,directory):
         verify_tech_key(True)
         p.screen.image.save("build/smoke/navigator-local-clear.png")
         # A reachable quest is simultaneously gold and selected white.
-        # The background star remains intact; a white-dominant overlay
-        # covers its square and four inner gold pixels without a redraw.
+        # The background star remains intact; the white/gold overlay
+        # separates the colors with space pixels without a redraw.
         for _ in range(3):
             press(p,"right")
             selected=local_rows()[15].split()[0].lstrip("*")
