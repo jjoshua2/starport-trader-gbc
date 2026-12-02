@@ -1,7 +1,7 @@
 // Original technology-specific terminal environments. GPL-2.0-or-later.
 // The shared compositor reinstalls the exact approved berth and labels.
 export function regionalPort(t,{p,rect,line,poly,palette}){
- if(t<1||t>6)throw Error("Invalid regional technology");
+ if(t<1||t>5)throw Error("Invalid regional technology");
  rect(0,-24,160,112,0);
  for(const [x,y] of [[4,-19],[19,-10],[37,-22],[63,-16],[78,-7],[98,-20],[151,-17],[155,2]]){p(x,y,2);if((x+t)%3===0)p(x+1,y,1);}
  const r=12+t;
@@ -107,19 +107,5 @@ export function regionalPort(t,{p,rect,line,poly,palette}){
   hangar(1,44,41,20,5);line(4,47,39,47,2);glass(101,44,29,16);line(107,59,107,65,3);line(108,65,117,65,3);
   vault(132,58,27,15);glass(9,66,31,15);rect(21,72,7,9,0);
   for(const y of [83,86])for(let x=4;x<156;x+=20)rect(x,y,9,1,2);
- }else{
-  // Advanced metropolis: spired arcologies and sweeping skybridge.
-  palette(0,-3,20,5,2);
-  for(const s of [[0,17,55,17],[55,17,64,11],[64,11,107,11],[107,11,122,17],[122,17,159,17]]){line(...s,3);line(s[0],s[1]+3,s[2],s[3]+3,2);}
-  function wing(x,y,w){
-   poly([[x,y+6],[x+12,y],[x+w-10,y],[x+w,y+6],[x+w,y+19],[x,y+19]],2);
-   for(const s of [[x,y+6,x+12,y],[x+12,y,x+w-10,y],[x+w-10,y,x+w,y+6]])line(...s,3);
-   for(let i=x+4;i<x+w-4;i+=9){rect(i,y+8,6,9,0);line(i,y+8,i,y+16,3);line(i+1,y+15,i+5,y+10,1);}
-  }
-  wing(0,21,48);wing(112,21,48);wing(58,22,45);hangar(0,44,43,20,6);
-  line(4,46,39,46,3);line(6,61,35,61,2);
-  rect(100,45,30,16,2);rect(104,49,22,8,0);line(104,49,125,49,3);for(const x of [108,115,122])rect(x,51,2,4,3);
-  vault(132,57,27,16);wing(9,64,31);
-  for(const x of [5,20,137,152]){rect(x,81,5,2,3);rect(x,85,5,1,2);}
  }
 }
