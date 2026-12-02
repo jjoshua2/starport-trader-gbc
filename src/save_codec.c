@@ -601,6 +601,7 @@ static void copy_bytes(volatile uint8_t *dst,const volatile uint8_t *src,uint16_
  * expensive indexed 16-bit loads and a banked copy call for each row.
  * Keep host C reference routines and test the actual ROM against them. */
 typedef char st_stock_fast_layout[(ST_SAVE_WORLD_PREFIX_BYTES==8u && ST_GOODS==10u)?1:-1];
+#ifdef ST_SAVE_RUN_REFERENCE
 static void write_world(volatile uint8_t *dst,const STSystem *w,uint8_t *high) __sdcccall(0) __naked {
     __asm
         ldhl sp,#2
@@ -709,6 +710,134 @@ static void write_world(volatile uint8_t *dst,const STSystem *w,uint8_t *high) _
         ret
     __endasm;
 }
+#else
+/* Copy consecutive compact world rows directly to the unpublished
+ * record. Stop AFTER the first row with a nonzero high stock byte.
+ * Oldcall: dst SP+2, source SP+4, count SP+6 (1..120).
+ * Return D=1 when a high row was encountered, E=remaining row count;
+ * DE=0 when all rows were written without overflow. C counts rows,
+ * B ORs the ten high bytes, HL/DE advance through both layouts.
+ * No calls, persistent scratch, IRQ masking or mapper changes.
+ */
+static uint16_t write_world_run(volatile uint8_t *dst,const STSystem *w,uint8_t count) __sdcccall(0) __naked {
+    __asm
+        ldhl sp,#2
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld a,(hl)
+        ld h,b
+        ld l,c
+        ld c,a
+001$:
+        ld b,#0
+        ; Copy the unchanged world metadata.
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ; Copy low bytes and OR all high bytes for sparse row detection.
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        ld a,(hl+)
+        ld (de),a
+        inc de
+        ld a,(hl+)
+        or b
+        ld b,a
+        dec c
+        ld a,b
+        or a
+        jr nz,002$
+        ld a,c
+        or a
+        jr nz,001$
+        ld de,#0
+        ret
+002$:
+        ld d,#1
+        ld e,c
+        ret
+    __endasm;
+}
+#endif
 static void read_world(STSystem *w,const volatile uint8_t *src) __sdcccall(0) __naked {
     __asm
         ldhl sp,#2
@@ -834,7 +963,30 @@ static uint8_t write_game(volatile uint8_t *dst,const STGame *g){
     const STSystem *w=g->galaxy.systems;
     volatile uint8_t *ext=dst+ST_SAVE_WORLD_BLOCK_BYTES;
     volatile uint8_t *tail=ext+ST_SAVE_STOCK_OVERFLOW_BYTES;
-    uint8_t i,j;
+    uint8_t j;
+#if defined(__SDCC) && !defined(ST_SAVE_RUN_REFERENCE)
+    uint8_t left=ST_SYSTEMS;
+    while(left){
+        uint16_t result=write_world_run(dst,w,left);
+        uint8_t remaining=(uint8_t)result;
+        if(result>>8){
+            uint8_t written=(uint8_t)(left-remaining);
+            const STSystem *overflow=w+(written-1u);
+            /* The last low row has already been written. Keep its exact
+             * ascending overflow index and reject an eighth high row
+             * before touching the tail/CRC/publication marker. */
+            if(ext==tail)return 0u;
+            *ext++=(uint8_t)(ST_SYSTEMS-remaining-1u);
+            for(j=0u;j<ST_GOODS;j++)*ext++=(uint8_t)(overflow->stock[j]>>8);
+            if(remaining){
+                w+=written;
+                dst+=(uint16_t)written*ST_SAVE_WORLD_BYTES;
+            }
+        }
+        left=remaining;
+    }
+#else
+    uint8_t i;
     for(i=0u;i<ST_SYSTEMS;i++,w++,dst+=ST_SAVE_WORLD_BYTES){
         uint8_t high;
         write_world(dst,w,&high);
@@ -846,6 +998,7 @@ static uint8_t write_game(volatile uint8_t *dst,const STGame *g){
             for(j=0u;j<ST_GOODS;j++)*ext++=(uint8_t)(w->stock[j]>>8);
         }
     }
+#endif
     while(ext<tail){
         *ext++=ST_SYSTEMS; /* unused row; outside the valid world range */
         for(j=0u;j<ST_GOODS;j++)*ext++=0u;
@@ -1208,7 +1361,11 @@ static void write_progress(volatile uint8_t *ram,uint8_t next,uint8_t previous,c
     uint8_t prior_ending=0u,ending=completed_ending(g->game_over);
     if(previous!=ST_SAVE_NO_SLOT){
         const volatile uint8_t *src=ram+ST_SAVE_PROGRESS_OFFSET(previous);
+#ifdef ST_SAVE_RUN_REFERENCE
         for(i=0u;i<ST_SAVE_PROGRESS_BYTES+ST_SAVE_LEGACY_BYTES;i++)dst[i]=src[i];
+#else
+        copy_bytes(dst,src,ST_SAVE_PROGRESS_BYTES+ST_SAVE_LEGACY_BYTES);
+#endif
         prior_ending=completed_ending(ram[ST_SAVE_FIELD_OFFSET(previous,game_over)]);
     }else{
         for(i=0u;i<ST_SAVE_PROGRESS_BYTES+ST_SAVE_LEGACY_BYTES;i++)dst[i]=0u;

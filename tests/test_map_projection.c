@@ -93,6 +93,16 @@ int main(void){
             assert(st_map_column(&s)==x && st_map_row(&s)==y);
         }
     }
+    /* Verify the fused index for all 65,536 possible coordinate pairs. */
+    {
+        STSystem s={0};
+        unsigned x,y;
+        for(x=0u;x<256u;x++)for(y=0u;y<256u;y++){
+            s.x=(uint8_t)x;s.y=(uint8_t)y;
+            assert(st_map_cell(&s)==(st_map_row(&s)-ST_MAP_Y0)*ST_MAP_COLUMNS+
+                                     st_map_column(&s)-ST_MAP_X0);
+        }
+    }
     test_voyage_preview();
     test_known_quests();
     test_public_tech();
@@ -127,6 +137,20 @@ int main(void){
                     expected_count+=expected;
                 }
                 assert(count==expected_count);
+                /* Independently walk the already-verified reachable set
+                 * in both directions, including complete wrap/no routes. */
+                for(dest=0u;dest<ST_SYSTEMS;dest++){
+                    uint8_t direction;
+                    for(direction=0u;direction<2u;direction++){
+                        uint8_t j=dest,n,expected=dest;
+                        for(n=0u;n<ST_SYSTEMS;n++){
+                            if(direction)j=(uint8_t)((j+1u)%ST_SYSTEMS);
+                            else j=j?j-1u:ST_SYSTEMS-1u;
+                            if(bits[j>>3]&(1u<<(j&7u))){expected=j;break;}
+                        }
+                        assert(st_map_next_target(&game,dest,direction)==expected);
+                    }
+                }
             }
         }
         game.current=initial_current;game.fuel=initial_fuel;

@@ -614,6 +614,16 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.encounter.session.opponent.kind=ST_ENC_PIRATE;
         game.encounter.session.opponent.ship.ship_type=ST_SHIP_GNAT;
         game.encounter.session.opponent.cargo[ST_GOOD_WATER]=1u;
+    } else if (!strcmp(type, "--save-seven-overflow")) {
+        /* Codec-only boundary fixture. Include both endpoints, adjacent
+         * rows and a long run, all seven canonical overflow entries. */
+        static const uint8_t worlds[]={0u,1u,2u,57u,58u,118u,119u};
+        uint8_t i,j;
+        for(i=0u;i<sizeof(worlds);i++){
+            STSystem *world=&game.galaxy.systems[worlds[i]];
+            for(j=0u;j<ST_GOODS;j++)
+                world->stock[j]=(uint16_t)(256u+i*512u+j*257u);
+        }
     } else if (!strcmp(type, "--compact-stock")) {
         uint8_t next=(uint8_t)((game.current+1u)%ST_SYSTEMS);
         uint8_t other=(uint8_t)((game.current+ST_SYSTEMS-1u)%ST_SYSTEMS);

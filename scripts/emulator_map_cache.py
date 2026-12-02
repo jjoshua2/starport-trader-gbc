@@ -114,19 +114,26 @@ def ordinary_data_bytes(rom):
 def main():
     candidate,reference,planner=map(Path,sys.argv[1:4])
     packed="--packed-reference" in sys.argv[4:]
+    same="--same-cache-reference" in sys.argv[4:]
+    assert not (packed and same)
     quest=subprocess.check_output([planner.resolve(),"--quest-navigator"])
     results=[]
     for name,fixture,delay in [("fresh-0",None,0),("fresh-59",None,59),
                                ("quest",quest,0)]:
         a,move_a,open_a,route_a,route_open_a=exercise(candidate,fixture,delay,2*CELLS)
-        b,move_b,open_b,route_b,route_open_b=exercise(reference,fixture,delay,CELLS if packed else 0)
+        b,move_b,open_b,route_b,route_open_b=exercise(reference,fixture,delay,2*CELLS if same else CELLS if packed else 0)
         assert a==b, f"pixel or tile/attribute mismatch: {name}"
         results.append((move_a,move_b,open_a,open_b,route_a,route_b,route_open_a,route_open_b))
         print(f"MAP_CACHE {name}: tech cursor {move_a}/{move_b}f; tech entry {open_a}/{open_b}f; route cursor {route_a}/{route_b}f; route entry {route_open_a}/{route_open_b}f (candidate/reference)",flush=True)
     assert all(x[0]<=x[1]+1 and x[2]<=x[3]+1 and x[0]<=12 and x[2]<=18
                and x[4]<=x[5]+1 and x[4]<=8 and x[6]<=x[7]+1 and x[6]<=16
                for x in results),results
-    if packed:
+    if same:
+        # Only keep an optimization that reduces actual repeated latency.
+        assert sum(x[0]+x[2]+x[4]+x[6] for x in results)<sum(x[1]+x[3]+x[5]+x[7] for x in results),results
+        assert ordinary_data_bytes(candidate)<=ordinary_data_bytes(reference)
+        print("PASS: same-cache Navigator A/B, exact pixels and SRAM, faster combined entry/cursor latency")
+    elif packed:
         # Memory relief is the main purpose of the raw base experiment.
         # Timing must not materially regress versus the already fast cache.
         saved=ordinary_data_bytes(reference)-ordinary_data_bytes(candidate)

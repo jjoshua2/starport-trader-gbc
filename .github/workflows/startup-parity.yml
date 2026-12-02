@@ -17,6 +17,7 @@ on:
       - 'src/original_market.h'
       - 'src/game.c'
       - 'scripts/emulator_startup_parity.py'
+      - 'scripts/profile_startup.py'
       - '.github/workflows/startup-parity.yml'
       - '.github/actions/setup-gbdk/action.yml'
   workflow_dispatch:
@@ -117,4 +118,36 @@ jobs:
           path: |
             build/quest-seed.log
             build/quest-seed-commit.txt
+          if-no-files-found: error
+
+  placement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' pillow
+      - name: Exact 32-start A/B and independent assembly row oracle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          git rev-parse HEAD > build/placement-parity-commit.txt
+          make test-placement-parity 2>&1 | tee build/placement-parity.log
+          python3 scripts/profile_startup.py build/starport-trader-preview.gbc | tee -a build/placement-parity.log
+          python3 scripts/profile_startup.py build/starport-trader-reference-placement.gbc | tee -a build/placement-parity.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/placement-parity.log; then
+            echo 'ROM bank overlap detected'
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: placement-parity-evidence
+          path: |
+            build/placement-parity.log
+            build/placement-parity-commit.txt
           if-no-files-found: error

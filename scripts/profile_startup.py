@@ -33,6 +33,7 @@ STAGES = {
 DETAIL = ("st_random", "st_initial_stock")
 STOCK_FAST = "st_stock_for_allowed"
 FAST_RNG = "st_rng_bounded8_fast"
+FAST_PLACEMENT = "st_placement_row_fast"
 
 
 def reference_rng(state, limit):
@@ -66,6 +67,10 @@ class Profile:
         self.p = p
         self.names = names
         self.detail = ("st_random", STOCK_FAST if STOCK_FAST in names else "st_initial_stock")
+        if FAST_PLACEMENT in names:
+            self.detail += (FAST_PLACEMENT,)
+        self.placement_expected = None
+        self.placement_verified = 0
         self.last = None
         self.stage_cycles = defaultdict(int)
         self.detail_cycles = defaultdict(int)
@@ -137,6 +142,33 @@ class Profile:
             assert 0xc000 <= state <= 0xdffc, hex(state)
             expected, value = reference_rng(bytes(self.p.memory[state:state + 4]), limit)
             self.rng_expected = (state, expected, value)
+        if name == FAST_PLACEMENT:
+            page, wx, wy, first, count, close = self.p.memory[sp+2:sp+8]
+            base = page << 8
+            assert 0xd000 <= base and base+512 <= 0xe000, (hex(base), sp)
+            assert 1 <= wx <= 148 and 1 <= wy <= 108
+            assert 1 <= count <= 3 and first//16 < 7 and first%16+count <= 10
+            assert close in (0, 1)
+            grid = bytes(self.p.memory[base:base+512])
+            # Independent squared-distance row oracle; no radius tables.
+            expected = close
+            for cell in range(first, first+count):
+                j = grid[cell]
+                visited = set()
+                while j < 120:
+                    assert j not in visited, ("spatial link cycle", j)
+                    visited.add(j)
+                    dx, dy = grid[256+j]-wx, grid[384+j]-wy
+                    sq = dx*dx+dy*dy
+                    if sq <= 49:
+                        expected = 2
+                        break
+                    if sq < 169:
+                        expected = 1
+                    j = grid[128+j]
+                if expected == 2:
+                    break
+            self.placement_expected = (base, grid, expected, sp)
         if ret not in self.return_hooks:
             self.p.hook_register(0, ret, self.checked(self.leave), ret)
             self.return_hooks.add(ret)
@@ -161,6 +193,14 @@ class Profile:
                     else:
                         self.extra_rng_verified += 1
                 else:
+                    if name == FAST_PLACEMENT:
+                        base, grid, expected, sp = self.placement_expected
+                        actual = (self.p.register_file.D << 8) | self.p.register_file.E
+                        assert actual == expected, ("placement row verdict", actual, expected)
+                        assert bytes(self.p.memory[base:base+512]) == grid, "placement mutated grid"
+                        assert self.p.register_file.SP == sp+2, "placement stack imbalance"
+                        self.placement_expected = None
+                        self.placement_verified += 1
                     self.detail_cycles[name] += self.p._cycles() - start
                 self.exits[name] += 1
                 del self.active[name]
@@ -194,6 +234,9 @@ def run(rom, names, delay):
                 assert profile.rng_verified == profile.calls["st_random"] + profile.direct_rng_calls
                 assert profile.rng_verified + profile.extra_rng_verified == profile.calls[FAST_RNG]
                 print(f'PASS: {profile.rng_verified} generation and {profile.extra_rng_verified} other startup ROM fast RNG draws match independent state/result reference')
+            if FAST_PLACEMENT in names:
+                assert profile.placement_verified == profile.calls[FAST_PLACEMENT] > 0
+                print(f"PASS: {profile.placement_verified} real ROM placement row verdicts, read-only grid and balanced stack")
             assert len(profile.stage_cycles) == len(STAGES) - 1, profile.stage_cycles
             total = sum(profile.stage_cycles.values())
             # Detail counters are inclusive within the generation stage,
