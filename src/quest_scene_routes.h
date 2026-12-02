@@ -75,3 +75,12 @@ ST_QUEST_SCENE(ST_EVENT_REACTOR_DELIVER,st_draw_reactor_delivery_offer_art)
 #ifdef ST_WIDE_QUEST_BATCH7
 ST_QUEST_SCENE(ST_EVENT_MORGAN_LASER,st_draw_morgan_laser_offer_art)
 #endif
+#ifdef ST_WIDE_QUEST_BATCH8
+ST_QUEST_SCENE(ST_EVENT_MONSTER_REWARD,st_draw_monster_reward_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH8
+ST_QUEST_SCENE(ST_EVENT_DRAGONFLY_REWARD,st_draw_dragonfly_reward_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH8
+ST_QUEST_SCENE(ST_EVENT_SCARAB_DESTROYED,st_draw_scarab_destroyed_offer_art)
+#endif

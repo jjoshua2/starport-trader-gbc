@@ -49,3 +49,9 @@ case ST_EVENT_REACTOR_DELIVER:
     EVENT_TITLE("REACTOR DELIVERED");line(7,"Morgan thanks you.");line(9,"Claim special laser");break;
 case ST_EVENT_MORGAN_LASER:
     EVENT_TITLE("MORGAN'S LASER");line(7,"Install the reward.");line(9,"Needs a weapon slot");break;
+case ST_EVENT_MONSTER_REWARD:
+    EVENT_TITLE("MONSTER DEFEATED");line(7,"Acamar thanks you.");line(10,"Reward: 15000 cr");break;
+case ST_EVENT_DRAGONFLY_REWARD:
+    EVENT_TITLE("DRAGONFLY DESTROYED");line(7,"Claim the reward.");break;
+case ST_EVENT_SCARAB_DESTROYED:
+    EVENT_TITLE("SCARAB DESTROYED");line(7,"Claim your reward.");break;
