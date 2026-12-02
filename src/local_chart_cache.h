@@ -19,6 +19,9 @@
 void st_local_marker_copy(uint8_t *live,uint16_t offset,uint16_t size,uint8_t restore) ST_GAME_BANKED;
 #endif
 void st_local_cache_reset(void) ST_GAME_BANKED;
+#ifdef ST_LOCAL_PRECACHE_PREVIEW
+uint8_t st_local_cache_ready(void) ST_GAME_BANKED;
+#endif
 uint8_t st_local_cache_match(const uint8_t *key) ST_GAME_BANKED;
 void st_local_cache_seal(uint8_t *key) ST_GAME_BANKED;
 void st_local_cache_copy(uint8_t *live,uint16_t offset,uint16_t size,uint8_t restore) ST_GAME_BANKED;

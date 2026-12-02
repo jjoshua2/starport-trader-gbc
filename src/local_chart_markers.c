@@ -79,30 +79,46 @@ static void local_markers_begin(void){
     set_sprite_tile(ST_LOCAL_CURSOR,ST_LOCAL_CURSOR_TILE);
     set_sprite_prop(ST_LOCAL_CURSOR,S_BANK|7u);
 }
+/* The exact same admission rule builds both live and prepared records.
+ * Output uses hardware OAM order: Y, X, tile, attributes. This function
+ * touches only caller scratch and immutable game data, never live OAM. */
+static inline uint8_t marker_record(const STGame *g,const STLocalPoint *p,uint8_t pass,uint8_t *lines,uint8_t *record){
+    uint8_t home=(uint8_t)(p->world==g->current);
+    uint8_t near=(uint8_t)((p->kind&3u)==2u),y,tech,tile;
+    if((home?0u:near?1u:2u)!=pass)return 0u;
+    if(p->x<4u || p->x>=ST_LOCAL_WIDTH-4u || p->y<4u || p->y>=ST_LOCAL_HEIGHT-4u)return 0u;
+    for(y=0u;y<8u;y++)if(lines[y]>=9u)return 0u;
+    for(y=0u;y<8u;y++)++lines[y];
+    tech=g->galaxy.systems[p->world].market.tech;
+    if(tech>=ST_TECH_LEVELS)tech=0u;
+    tile=home?(uint8_t)(TECH_TILE+2u+(tech&1u)):
+        near?(uint8_t)(TECH_TILE+(tech&1u)):TECH_TILE+4u;
+    record[0]=(uint8_t)(ST_LOCAL_Y+p->y+12u);
+    record[1]=(uint8_t)(ST_LOCAL_X+p->x+4u);
+    record[2]=tile;record[3]=tech>>1u;
+    return 1u;
+}
+#if defined(ST_LOCAL_MARKER_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
+uint8_t st_local_marker_record(const STGame *g,const STLocalPoint *p,uint8_t pass,uint8_t *lines,uint8_t *record) ST_GAME_BANKED {
+    return marker_record(g,p,pass,lines,record);
+}
+#endif
 void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n) ST_GAME_BANKED {
     uint8_t scanlines[ST_LOCAL_HEIGHT],i,pass,slot=1u;
+    uint8_t record[4];
     memset(scanlines,0,sizeof(scanlines));
     local_markers_begin();
-    /* Home first, then all reachable stops, then distant worlds.
-     * Reserve OAM slot zero and one slot on every scanline for the
-     * independent moving reticle. Never exceed the hardware limit of
-     * ten sprites per line. Clipped or crowded stars retain BG shape. */
+    /* Home, reachable, distant; reserve one sprite per scanline for
+     * the selection cursor. Invalid/edge points retain their BG mark. */
     for(pass=0u;pass<3u;pass++)for(i=0u;i<n && slot<40u;i++){
         const STLocalPoint *p=&points[i];
-        uint8_t home=(uint8_t)(p->world==g->current);
-        uint8_t near=(uint8_t)((p->kind&3u)==2u),y,tech,tile;
-        if((home?0u:near?1u:2u)!=pass)continue;
-        if(p->x<4u || p->x>=ST_LOCAL_WIDTH-4u || p->y<4u || p->y>=ST_LOCAL_HEIGHT-4u)continue;
-        for(y=p->y-4u;y<p->y+4u;y++)if(scanlines[y]>=9u)break;
-        if(y!=p->y+4u)continue;
-        for(y=p->y-4u;y<p->y+4u;y++)++scanlines[y];
-        tech=g->galaxy.systems[p->world].market.tech;
-        if(tech>=ST_TECH_LEVELS)tech=0u;
-        tile=home?(uint8_t)(TECH_TILE+2u+(tech&1u)):
-            near?(uint8_t)(TECH_TILE+(tech&1u)):TECH_TILE+4u;
-        set_sprite_tile(slot,tile);
-        set_sprite_prop(slot,tech>>1u);
-        move_sprite(slot,(uint8_t)(ST_LOCAL_X+p->x+4u),(uint8_t)(ST_LOCAL_Y+p->y+12u));
+        /* Check y before forming the scanline pointer. The shared helper
+         * repeats the edge check for its eight-byte-window contract. */
+        if(p->y<4u || p->y>=ST_LOCAL_HEIGHT-4u)continue;
+        if(!marker_record(g,p,pass,scanlines+p->y-4u,record))continue;
+        set_sprite_tile(slot,record[2]);
+        set_sprite_prop(slot,record[3]);
+        move_sprite(slot,record[1],record[0]);
         ++slot;
     }
 #ifdef ST_LOCAL_MARKER_CACHE_ENABLED

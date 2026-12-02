@@ -18,4 +18,8 @@ typedef struct {uint8_t x,y,kind,world;} STLocalPoint;
 void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n) ST_GAME_BANKED;
 /* Call only on a complete local raster cache key hit. */
 void st_local_markers_restore(void) ST_GAME_BANKED;
+#if defined(ST_LOCAL_PRECACHE_PREVIEW)
+/* lines is the eight scanline counters beginning at p->y-4. */
+uint8_t st_local_marker_record(const STGame *g,const STLocalPoint *p,uint8_t pass,uint8_t *lines,uint8_t *record) ST_GAME_BANKED;
+#endif
 #endif
