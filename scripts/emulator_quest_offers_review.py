@@ -117,7 +117,7 @@ def preview(rom,planner,wide,out,cases,batch):
                                 prior=purchase_state(planner,before)
                                 if scene["id"]=="jarek_delivery":
                                     assert (prior[9],actual[9])==(1,2),(prior,actual)
-                                    assert actual[12]==min(10,prior[12]+1),(prior,actual)
+                                    assert actual[12]==min(12,prior[12]+1),(prior,actual)
                                     assert actual[0]==prior[0],(prior,actual)
                                 elif scene["id"]=="medicine_delivery":
                                     assert (prior[10],actual[10])==(1,2),(prior,actual)
