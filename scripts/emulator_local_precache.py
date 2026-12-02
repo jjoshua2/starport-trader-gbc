@@ -70,14 +70,34 @@ def run(rom,initial,target,expected=None,preview=False):
             # returning to report; next idle preparation must rebuild it.
             press(p,"select")
             p.memory[4,0xd000]^=0xff
-            # Release B and open as soon as the hub is visible, including
-            # when only a prefix of the new plan has been built.
+            # Release B and reopen while the new plan is incomplete.
+            # A rendered footer can appear before the frame's input
+            # loop resumes, so don't re-press B until a released-key
+            # iteration has actually executed. The preview worker only
+            # starts after such an iteration; a completed first slice
+            # is positive evidence of both release and partial work.
+            before_slices=len(slices)
+            before_seals=len(seals)
             press(p,"b",settle=1)
             for _ in range(80):
                 try:page(p,"hub");break
                 except AssertionError:p.tick(1)
             else:raise AssertionError("report return never completed")
+            if preview:
+                for _ in range(12):
+                    if len(slices)>before_slices and not starts:break
+                    p.tick(1)
+                else:raise AssertionError(("no released-key idle slice after report",
+                                           len(slices)-before_slices,starts))
+                assert len(seals)==before_seals,"interruption must precede cache seal"
+                assert max(slices)<70224,("idle slice exceeds one frame",max(slices))
+                prior_hits=len(hits)
+            else:
+                # One complete no-key iteration in the synchronous
+                # reference; the controller is sampled each VBlank.
+                p.tick(2)
             step("b","local-interrupted")
+            if preview:assert len(hits)==prior_hits,"partial cache must take synchronous fallback"
             assert guards(p)==protected and cartridge(p)==before
             if preview:
                 assert not starts
