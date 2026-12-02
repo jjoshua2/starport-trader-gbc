@@ -61,3 +61,9 @@ case ST_EVENT_HULL_UPGRADE:
     EVENT_TITLE("UPGRADE HULL");line(7,"Strengthen this hull");line(10,"Hull strength +50");break;
 case ST_EVENT_LOTTERY:
     EVENT_TITLE("LOTTERY WINNER");line(7,"Claim your prize.");line(10,"Reward: 1000 cr");break;
+case ST_EVENT_EXPERIMENT_STOP:
+    EVENT_TITLE("EXPERIMENT STOPPED");line(7,"Claim a portable");line(8,"singularity.");line(10,"One free warp");break;
+case ST_EVENT_EXPERIMENT_FAILED:
+    EVENT_TITLE("EXPERIMENT FAILED");line(7,"Space-time is torn.");line(8,"Warps may redirect.");break;
+case ST_EVENT_MOON_CLAIM:
+    EVENT_TITLE("YOUR MOON");line(7,"Settle at Utopia");line(8,"and end your career.");break;

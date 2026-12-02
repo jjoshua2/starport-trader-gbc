@@ -93,3 +93,12 @@ ST_QUEST_SCENE(ST_EVENT_HULL_UPGRADE,st_draw_hull_upgrade_offer_art)
 #ifdef ST_WIDE_QUEST_BATCH9
 ST_QUEST_SCENE(ST_EVENT_LOTTERY,st_draw_lottery_offer_art)
 #endif
+#ifdef ST_WIDE_QUEST_BATCH10
+ST_QUEST_SCENE(ST_EVENT_EXPERIMENT_STOP,st_draw_experiment_stopped_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH10
+ST_QUEST_SCENE(ST_EVENT_EXPERIMENT_FAILED,st_draw_experiment_failed_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH10
+ST_QUEST_SCENE(ST_EVENT_MOON_CLAIM,st_draw_moon_claim_offer_art)
+#endif
