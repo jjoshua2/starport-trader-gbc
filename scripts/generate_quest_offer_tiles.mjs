@@ -8,6 +8,7 @@ import {drawBatch5} from './quest_scene_batch5.mjs';
 import {drawBatch6} from './quest_scene_batch6.mjs';
 import {drawBatch7} from './quest_scene_batch7.mjs';
 import {drawBatch8} from './quest_scene_batch8.mjs';
+import {drawBatch9} from './quest_scene_batch9.mjs';
 import {drawJarek} from './quest_scene_jarek.mjs';
 import {sceneById} from './quest_scene_layout.mjs';
 function drawOriginal(id){
@@ -119,7 +120,7 @@ for(const scene of scenes){
   if(slot && (t!=='' || !['wild_leaves','dragonfly_target','tribble_reward'].includes(slot) || y===6))throw Error('Invalid dynamic slot '+scene.id);
  }
  if(scene.generator==='generate_quest_offer_tiles.mjs'){
-   const art=pack(scene,scene.flag==='ST_WIDE_QUEST_BATCH8'?drawBatch8(scene,sceneById,drawOriginal,drawBatch3):scene.flag==='ST_WIDE_QUEST_BATCH7'?drawBatch7(scene,sceneById,drawBatch2,drawBatch3):scene.flag==='ST_WIDE_QUEST_BATCH6'?drawBatch6(scene):scene.flag==='ST_WIDE_QUEST_BATCH5'?drawBatch5(scene,sceneById,drawJarek,drawBatch2):scene.flag==='ST_WIDE_QUEST_BATCH4'?drawBatch4(scene):scene.flag==='ST_WIDE_QUEST_BATCH3'?drawBatch3(scene):scene.flag==='ST_WIDE_QUEST_BATCH2'?drawBatch2(scene):drawOriginal(scene.id));
+   const art=pack(scene,scene.flag==='ST_WIDE_QUEST_BATCH9'?drawBatch9(scene):scene.flag==='ST_WIDE_QUEST_BATCH8'?drawBatch8(scene,sceneById,drawOriginal,drawBatch3):scene.flag==='ST_WIDE_QUEST_BATCH7'?drawBatch7(scene,sceneById,drawBatch2,drawBatch3):scene.flag==='ST_WIDE_QUEST_BATCH6'?drawBatch6(scene):scene.flag==='ST_WIDE_QUEST_BATCH5'?drawBatch5(scene,sceneById,drawJarek,drawBatch2):scene.flag==='ST_WIDE_QUEST_BATCH4'?drawBatch4(scene):scene.flag==='ST_WIDE_QUEST_BATCH3'?drawBatch3(scene):scene.flag==='ST_WIDE_QUEST_BATCH2'?drawBatch2(scene):drawOriginal(scene.id));
    rawBytes.set(scene.id,art.patterns.length+1152);
    writeFileSync(new URL('../src/'+scene.id+'_offer_tiles.h',import.meta.url),art.header);
  }

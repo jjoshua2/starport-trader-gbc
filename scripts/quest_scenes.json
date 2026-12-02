@@ -2200,5 +2200,226 @@
     "review": "STORY_QUEST_BATCH8_REVIEW",
     "generator": "generate_quest_offer_tiles.mjs",
     "comment": "Original native boss reward scene"
+  },
+  {
+    "id": "lightning_shield",
+    "event": "ST_EVENT_LIGHTNING_SHIELD",
+    "rows": [
+      [
+        6,
+        "LIGHTNING SHIELD"
+      ],
+      [
+        7,
+        "Install the shield."
+      ],
+      [
+        10,
+        "Needs a shield slot"
+      ]
+    ],
+    "accent": [
+      3,
+      2,
+      16,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        16,
+        17,
+        29
+      ],
+      [
+        29,
+        31,
+        31
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "lightning-shield",
+    "verifyAcceptance": true,
+    "refusalFixture": "lightning-shield-no-slot",
+    "refusal": "No free shield slot",
+    "bank": 57,
+    "flag": "ST_WIDE_QUEST_BATCH9",
+    "review": "STORY_QUEST_BATCH9_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest reward scene"
+  },
+  {
+    "id": "hull_upgrade",
+    "event": "ST_EVENT_HULL_UPGRADE",
+    "rows": [
+      [
+        6,
+        "UPGRADE HULL"
+      ],
+      [
+        7,
+        "Strengthen this hull"
+      ],
+      [
+        10,
+        "Hull strength +50"
+      ]
+    ],
+    "accent": [
+      3,
+      3,
+      16,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        21,
+        14,
+        7
+      ],
+      [
+        31,
+        27,
+        16
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "hull-upgrade",
+    "verifyAcceptance": true,
+    "bank": 57,
+    "flag": "ST_WIDE_QUEST_BATCH9",
+    "review": "STORY_QUEST_BATCH9_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest reward scene"
+  },
+  {
+    "id": "lottery",
+    "event": "ST_EVENT_LOTTERY",
+    "rows": [
+      [
+        6,
+        "LOTTERY WINNER"
+      ],
+      [
+        7,
+        "Claim your prize."
+      ],
+      [
+        10,
+        "Reward: 1000 cr"
+      ]
+    ],
+    "accent": [
+      4,
+      2,
+      15,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        22,
+        16,
+        6
+      ],
+      [
+        31,
+        29,
+        17
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "lottery",
+    "verifyAcceptance": true,
+    "bank": 57,
+    "flag": "ST_WIDE_QUEST_BATCH9",
+    "review": "STORY_QUEST_BATCH9_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest reward scene"
   }
 ]

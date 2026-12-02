@@ -84,3 +84,12 @@ ST_QUEST_SCENE(ST_EVENT_DRAGONFLY_REWARD,st_draw_dragonfly_reward_offer_art)
 #ifdef ST_WIDE_QUEST_BATCH8
 ST_QUEST_SCENE(ST_EVENT_SCARAB_DESTROYED,st_draw_scarab_destroyed_offer_art)
 #endif
+#ifdef ST_WIDE_QUEST_BATCH9
+ST_QUEST_SCENE(ST_EVENT_LIGHTNING_SHIELD,st_draw_lightning_shield_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH9
+ST_QUEST_SCENE(ST_EVENT_HULL_UPGRADE,st_draw_hull_upgrade_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH9
+ST_QUEST_SCENE(ST_EVENT_LOTTERY,st_draw_lottery_offer_art)
+#endif

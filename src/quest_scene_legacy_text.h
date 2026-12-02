@@ -55,3 +55,9 @@ case ST_EVENT_DRAGONFLY_REWARD:
     EVENT_TITLE("DRAGONFLY DESTROYED");line(7,"Claim the reward.");break;
 case ST_EVENT_SCARAB_DESTROYED:
     EVENT_TITLE("SCARAB DESTROYED");line(7,"Claim your reward.");break;
+case ST_EVENT_LIGHTNING_SHIELD:
+    EVENT_TITLE("LIGHTNING SHIELD");line(7,"Install the shield.");line(10,"Needs a shield slot");break;
+case ST_EVENT_HULL_UPGRADE:
+    EVENT_TITLE("UPGRADE HULL");line(7,"Strengthen this hull");line(10,"Hull strength +50");break;
+case ST_EVENT_LOTTERY:
+    EVENT_TITLE("LOTTERY WINNER");line(7,"Claim your prize.");line(10,"Reward: 1000 cr");break;
