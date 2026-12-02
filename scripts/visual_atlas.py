@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
+from visual_gallery import write_gallery
 
 NATIVE = (160, 144)
 COLS, ROWS = 4, 3
@@ -79,6 +80,7 @@ def make_atlas(args):
                     draw.text((x + sw - 20, y + sh + 34), "...", fill="#a9c5d4", font=font)
             sheet.save(args.output_dir / f"atlas-{scale}x-{page:02d}.png")
     (args.output_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    write_gallery(manifest, args.capture_dir, args.output_dir / "review.html")
     print(f"PASS: visual atlas from {len(native)} native emulator captures, {len(excluded)} non-native flagged, scales 1x/3x")
 
 def main():
