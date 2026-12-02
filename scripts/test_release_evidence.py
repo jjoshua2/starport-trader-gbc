@@ -315,5 +315,47 @@ class EvidenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_manifest(m, "commit", "a"*64, required)
 
+    def test_offline_gallery_preserves_original_capture_bytes(self):
+        from base64 import b64decode
+        from html.parser import HTMLParser
+        from visual_gallery import write_gallery
+
+        class Review(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.images = []
+                self.groups = []
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == "img":
+                    self.images.append(b64decode(attrs["src"].split(",", 1)[1]))
+                if tag == "figure":
+                    self.groups.append(attrs["data-groups"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            names = ["first.png", "second.png"]
+            payloads = [b"test PNG one", b"test PNG two"]
+            for name, payload in zip(names, payloads):
+                (p/name).write_bytes(payload)
+            manifest = {
+                "source_commit": "exact", "rom_sha256": "a"*64,
+                "screens": [{"file": name, "sha256": digest(p/name), "page": 1, "cell": i+1}
+                            for i, name in enumerate(names)]
+            }
+            output = p/"review.html"
+            groups = {"market": ["first.png"], "other review": ["first.png"]}
+            write_gallery(manifest, p, output, groups)
+            review = Review()
+            review.feed(output.read_text())
+            self.assertEqual(review.images, payloads)
+            self.assertEqual(review.groups, ["market|other review", "other captured states"])
+            self.assertIn("exact", output.read_text())
+            self.assertIn("image-rendering:pixelated", output.read_text())
+            (p/"second.png").write_bytes(b"wrong")
+            with self.assertRaisesRegex(ValueError, "capture hash mismatch"):
+                write_gallery(manifest, p, output, groups)
+
+
 if __name__ == "__main__":
     unittest.main()
