@@ -732,6 +732,12 @@ def check_local_chart(build_rom,planner,directory):
                 tech,_=metadata[name]
                 expected_rgb=tuple(v*8 for v in hues[tech//2][tech%2 if reachable or name==home else 2])
                 assert image.getpixel((x+8,y+16))==expected_rgb,(name,tech,expected_rgb,image.getpixel((x+8,y+16)))
+                if not reachable and name!=home:
+                    # No asymmetric bottom/right pixels in the far dot.
+                    # No two generated world coordinates are adjacent.
+                    actual={(dx,dy) for dx in (-1,0,1) for dy in (-1,0,1)
+                            if image.getpixel((x+8+dx,y+16+dy))==expected_rgb}
+                    assert actual=={(0,0)},(name,actual)
             # Every reachable world within the safe chart is admitted
             # for these fixtures, independent of the current selection.
             assert all(any(name==n for n,_ in expected) for name,(x,y,near) in points.items()
@@ -743,14 +749,38 @@ def check_local_chart(build_rom,planner,directory):
                 tech,gov=metadata[selected]
                 assert local_rows()[16]==f"T{tech} {gov}",local_rows()
                 if 4<=x<140 and 4<=y<100:
-                    assert bytes(p.memory[0xfe00:0xfe04])==bytes([y+28,x+12,255,15])
+                    quest=local_rows()[15].startswith("*")
+                    assert bytes(p.memory[0xfe00:0xfe04])==bytes([y+28,x+12,254 if quest else 255,15])
+                    # Both selections have centered white L corners.
+                    # A selected quest also keeps two gold pixels in
+                    # each cardinal direction, separated by dark gaps.
+                    expected_white={(sx*3,sy*3) for sx in (-1,1) for sy in (-1,1)}
+                    expected_white|={(sx*2,sy*3) for sx in (-1,1) for sy in (-1,1)}
+                    expected_white|={(sx*3,sy*2) for sx in (-1,1) for sy in (-1,1)}
+                    actual_white={(dx,dy) for dy in range(-4,5) for dx in range(-4,5)
+                                  if image.getpixel((x+8+dx,y+16+dy))==(248,248,232)}
+                    assert actual_white==expected_white,(selected,actual_white,expected_white)
+                    if quest:
+                        gaps={(sx*3,sy) for sx in (-1,1) for sy in (-1,1)}
+                        gaps|={(sx,sy*3) for sx in (-1,1) for sy in (-1,1)}
+                        gaps|={(sx*2,sy*2) for sx in (-1,1) for sy in (-1,1)}
+                        for dx,dy in gaps:
+                            assert image.getpixel((x+8+dx,y+16+dy))==(8,32,72),(selected,dx,dy)
+                        expected_gold={(dx,dy) for radius in (3,4)
+                                       for dx,dy in ((-radius,0),(radius,0),(0,-radius),(0,radius))}
+                        actual_gold={(dx,dy) for dy in range(-4,5) for dx in range(-4,5)
+                                     if image.getpixel((x+8+dx,y+16+dy))==(248,208,72)}
+                        assert actual_gold==expected_gold,(selected,actual_gold,expected_gold)
                 else:assert p.memory[0xfe00]==0
-            assert bytes(p.memory[1,0x8ff0:0x9000])==bytes([195,195,129,129]+[0]*8+[129,129,195,195])
+            assert bytes(p.memory[1,0x8fe0:0x9000])==bytes([
+                0,0,119,99,99,65,65,0,0,0,65,0,99,65,119,99,
+                0,0,99,99,65,65,0,0,0,0,0,0,65,65,99,99])
+            assert bytes(p.memory[0,0x8f40:0x8f50])==bytes([0]*8+[8,8]+[0]*6)
             return expected
         verify_markers()
         x,y,_=points["Japori"]
         gold=(248,208,72)
-        assert img.getpixel((x+8-3,y+16-3))==gold
+        assert img.getpixel((x+8-4,y+16))==gold
         # Inspect the actual background bits as the cursor may cover a
         # corner. BG pattern address follows LCDC's signed/unsigned mode.
         def pixel_index(x,y):
@@ -911,6 +941,31 @@ def check_local_chart(build_rom,planner,directory):
         assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-5,0),(5,0),(0,-5),(0,5)))
         verify_markers()
         p.screen.image.save("build/smoke/navigator-local-objective.png")
+        # Track and select the same nearby goal. The selected mask
+        # must not erase the four extra tracked tips at radius five.
+        for _ in range(3):
+            if local_rows()[15].split()[0]=="*Utopia":break
+            press(p,"right")
+        else:raise AssertionError(("Tracked Utopia was not selectable",local_rows()))
+        verify_markers()
+        ux,uy,_=points["Utopia"]
+        image=p.screen.image.convert("RGB")
+        assert all(image.getpixel((8+ux+dx,16+uy+dy))==(248,208,72)
+                   for dx,dy in ((-5,0),(5,0),(0,-5),(0,5)))
+        selected_image=snapshot()
+        press(p,"down")
+        assert local_rows()[15].split()[0]!="*Utopia"
+        # Leaving the goal restores the original gold square/diamond
+        # without a stale white pixel or dark selection gap.
+        image=p.screen.image.convert("RGB")
+        for dy in range(-5,6):
+            for dx in range(-5,6):
+                if (max(abs(dx),abs(dy))==3 or abs(dx)+abs(dy)==4 or
+                    (abs(dx)+abs(dy)==5 and (dx==0 or dy==0))):
+                    assert image.getpixel((8+ux+dx,16+uy+dy))==(248,208,72),(dx,dy)
+        press(p,"up")
+        assert snapshot()==selected_image
+        p.screen.image.save("build/smoke/navigator-local-tracked-selected.png")
         press(p,"b");press(p,"select");press(p,"right");press(p,"select");press(p,"select")
         press(p,"b");press(p,"b")
         open_hub_option(p,"GALAXY MAP");local_entry()
@@ -918,7 +973,8 @@ def check_local_chart(build_rom,planner,directory):
         verify_tech_key(True)
         p.screen.image.save("build/smoke/navigator-local-clear.png")
         # A reachable quest is simultaneously gold and selected white.
-        # The background star is not replaced by the cursor sprite.
+        # The background star remains intact; the white/gold overlay
+        # separates the colors with space pixels without a redraw.
         for _ in range(3):
             press(p,"right")
             selected=local_rows()[15].split()[0].lstrip("*")
@@ -929,8 +985,10 @@ def check_local_chart(build_rom,planner,directory):
         assert reachable
         verify_markers()
         image=p.screen.image.convert("RGB")
-        assert image.getpixel((8+x-4,16+y-4))==(248,248,232),"White reticle corner missing"
-        assert image.getpixel((8+x+4,16+y))==(248,208,72),"Gold star tip hidden"
+        for dx,dy in ((-3,-3),(3,-3),(-3,3),(3,3)):
+            assert image.getpixel((8+x+dx,16+y+dy))==(248,248,232),"White quest corner missing"
+        for dx,dy in ((-4,0),(4,0),(0,-4),(0,4)):
+            assert image.getpixel((8+x+dx,16+y+dy))==(248,208,72),"Gold star tip hidden"
         assert pixel_index(x+3,y+3)==3
         p.screen.image.save("build/smoke/navigator-local-selected-quest.png")
         press(p,"a")
@@ -1028,6 +1086,53 @@ def check_local_chart(build_rom,planner,directory):
         assert screen_lines(p)[17] in HUB_FOOTERS
         assert banks()==initial
         print("PASS: distant visible quests remain gold without becoming selectable warps",flush=True)
+    finally:p.stop(save=False)
+    # Same quest galaxy at the boundary: Utopia costs 12pc and
+    # Japori 13pc. Select Utopia while Japori is just beyond the
+    # circle. This is an actual controller-driven native capture.
+    edgerom=directory/"local-edge-quest.gbc"
+    shutil.copyfile(build_rom,edgerom)
+    edgerom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+        [planner.resolve(),"--local-edge-quest"]))
+    p=boot(edgerom)
+    try:
+        press(p,"a",settle=1200)
+        initial=banks()
+        edgedata=subprocess.check_output([planner.resolve(),"--local-coordinates"],input=initial[0]).decode().splitlines()
+        _,edgehome,ehx,ehy,efuel,etank=edgedata[0].split()
+        assert (edgehome,int(ehx),int(ehy),int(efuel),int(etank))==(home,hx,hy,12,14)
+        edgepoints,edgemeta=decode_points(edgedata,hx,hy,3)
+        assert edgemeta==metadata and all(edgepoints[n][:2]==xy[:2] for n,xy in points.items())
+        points=edgepoints
+        assert points["Utopia"][2] and not points["Japori"][2]
+        x,y,_=points["Japori"]
+        assert 36**2<(x-72)**2+(y-52)**2<=39**2
+        open_hub_option(p,"GALAXY MAP")
+        local_entry()
+        assert local_rows()[0].endswith("12/14pc")
+        press(p,"right")
+        assert local_rows()[15].startswith("*Utopia"),local_rows()
+        verify_markers()
+        assert pixel_index(x,y)==1
+        for dx,dy in ((-4,0),(4,0),(0,-4),(0,4)):
+            assert pixel_index(x+dx,y+dy)==3
+        ux,uy,_=points["Utopia"]
+        image=p.screen.image.convert("RGB")
+        for dx,dy in ((-3,-3),(3,-3),(-3,3),(3,3)):
+            assert image.getpixel((8+ux+dx,16+uy+dy))==(248,248,232)
+        for dx,dy in ((-4,0),(4,0),(0,-4),(0,4)):
+            assert image.getpixel((8+ux+dx,16+uy+dy))==(248,208,72)
+        p.screen.image.save("build/smoke/navigator-local-edge-quest.png")
+        press(p,"right")
+        assert local_rows()[15].startswith("*Utopia"),"Unreachable Japori selected"
+        press(p,"a")
+        assert screen_lines(p)[3]=="Target: Utopia"
+        press(p,"b")
+        assert p.screen.image.convert("RGB").tobytes()==image.tobytes()
+        press(p,"b")
+        assert screen_lines(p)[17] in HUB_FOOTERS
+        assert banks()==initial
+        print("PASS: one centered white/gold selected goal and one gold goal just beyond fuel range",flush=True)
     finally:p.stop(save=False)
     # A real fitted compactor keeps the wider view.
     longrom=directory/"local-long-range.gbc"

@@ -304,7 +304,7 @@ def check_tech_docks(rom,planner):
                     assert screen_lines(p)[7]=="> MARKET"
                     assert screen_lines(p)[8]=="B:LOCAL MAP"
                     assert screen_lines(p)[16]=="HOLD START:TITLE"
-                    assert terminal_data()[2][6:]==[(0,13,8),(9,13,11)] or tuple(terminal_data()[2][6:])==((0,13,8),(9,13,11))
+                    assert tuple(terminal_data()[2][6:])==((0,13,8),(9,13,11))
                     assert screen_lines(p)[9]=="GALAXY MAP"
                     first=complete_map(p)
                     press(p,"down")
@@ -399,6 +399,45 @@ def check_tech_docks(rom,planner):
                 assert dock_art(p,7)==art
                 assert b"".join(tile(v) for v in art if (not 224<=v<=241 if is_scene else v>=100))==scenery
                 assert cartridge(p)==before,"Browsing local artwork changed the save"
+                if is_scene:
+                    from emulator_autosave_test import sequence
+                    # B enters the local chart without changing the selected
+                    # destination sign or saving. Return must restore the
+                    # exact banked scene, owned hull, text and original focus.
+                    prior_map=complete_map(p)
+                    press(p,"b")
+                    def local_title():
+                        tiles=p.memory[0,0x9800:0x9814]
+                        return "".join(chr(t-191+65) if 191<=t<217 else
+                                       chr(t-96+32) if 96<=t<191 else
+                                       chr(t+32) for t in tiles).startswith("NAV / LOCAL")
+                    assert local_title(),screen_lines(p)
+                    press(p,"b")
+                    assert complete_map(p)==prior_map
+                    assert dock_art(p,7)==art
+                    check_native_berth(p,1)
+                    assert cartridge(p)==before
+                    # Actual T7 -> local chart -> deliberate save/exit.
+                    # Releasing too soon would switch scale, so hold must
+                    # keep the local chart in place until the threshold.
+                    press(p,"b")
+                    assert local_title()
+                    p.button_press("start");p.tick(110,render=False)
+                    assert local_title() and cartridge(p)==before
+                    p.tick(100)
+                    assert "A: CONTINUE" in screen_lines(p),screen_lines(p)
+                    after=cartridge(p)
+                    assert sequence(after[:8192])==sequence(before[:8192])+1
+                    assert after[8192:]==before[8192:]
+                    p.tick(90)
+                    assert "A: CONTINUE" in screen_lines(p) and cartridge(p)==after
+                    p.button_release("start");p.tick(30)
+                    press(p,"a",settle=120)
+                    assert complete_map(p)==first and dock_art(p,7)==art
+                    check_native_berth(p,1)
+                    check_ui_font(p,font_at_title)
+                    assert cartridge(p)==after
+                    print("PASS: T7 direct B-map return, hold START, exact artwork and one same-slot save",flush=True)
             finally:p.stop(save=False)
     assert len(landscapes)==8
     print("PASS: eight distinct native persistent dock landscapes, actual ship, report/service return and unchanged SRAM")

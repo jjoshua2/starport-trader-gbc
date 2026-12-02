@@ -31,6 +31,7 @@ REQUIRED = {
         "navigator-local-objective.png", "navigator-local-long-range.png",
         "navigator-local-trading.png", "navigator-local-trading-next.png",
         "navigator-local-selected-quest.png", "navigator-local-out-of-range-quest.png",
+        "navigator-local-edge-quest.png",
         "destination-average-prices.png"],
     "bank and coverage": ["bank-color.png", "bank-debt-block-guidance.png",
         "release-bank-borrow.png", "release-bank-repay.png", "coverage-pod-guidance.png",
