@@ -28,6 +28,17 @@ endif
 # default to the legacy profile and propagate it to their recursive builds.
 QUEST_ART ?= $(if $(filter test-%-review,$(MAKECMDGOALS)),0,1)
 export QUEST_ART
+# Full-size production profile uses the approved title. Historical A/B
+# reviews keep the legacy title unless explicitly opting in.
+TITLE_ART ?= $(QUEST_ART)
+export TITLE_ART
+ifeq ($(ROM_BANKS),256)
+ifeq ($(TITLE_ART),1)
+ifeq (,$(findstring -DST_TITLE_ART_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_TITLE_ART_PREVIEW
+endif
+endif
+endif
 ifeq ($(ROM_BANKS),256)
 ifeq ($(QUEST_ART),1)
 ifeq (,$(findstring -DST_ALL_QUEST_ART,$(GBC_CPPFLAGS)))
