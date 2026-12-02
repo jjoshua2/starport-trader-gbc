@@ -17,19 +17,27 @@ def arrays(path,preview):
         return bytes(int(v,16) for v in re.findall(r"0x[0-9a-f]+",m.group(1)))
     return (get("title_patterns"),get("title_tiles"),get("title_attrs"),get("title_prompt_tiles") if preview else b"",get("title_prompt_attrs") if preview else b"")
 
-def verify_art(p,expected,prompt=0):
+def verify_art(p,expected,prompt=0,animated=True):
     patterns,tiles,attrs,pt,pa=expected
     if pt:
         tiles=tiles[:320]+pt[20*prompt:20*(prompt+1)]+tiles[340:]
         attrs=attrs[:320]+pa[20*prompt:20*(prompt+1)]+attrs[340:]
+    columns=set()
     for row in range(len(tiles)//20):
         addr=0x9800+32*row
-        assert bytes(p.memory[0,addr:addr+20])==tiles[20*row:20*(row+1)]
-        assert bytes(p.memory[1,addr:addr+20])==attrs[20*row:20*(row+1)]
+        assert bytes(p.memory[0,addr:addr+20])==tiles[20*row:20*(row+1)],("map",row)
+        actual=bytes(p.memory[1,addr:addr+20])
+        base=attrs[20*row:20*(row+1)]
+        for col,(a,b) in enumerate(zip(actual,base)):
+            if a!=b:
+                assert pt and animated and 1<=row<6 and a==((b&0xf8)|6),("attrs",row,col,a,b)
+                columns.add(col)
+    assert len(columns)<=2 and (len(columns)<2 or max(columns)-min(columns)==1),columns
     for tile in set(tiles):
         addr=glyph_address(p,tile)
         assert bytes(p.memory[1,addr:addr+16])==patterns[tile*16:(tile+1)*16]
     assert not p.memory[0xff4d]&0x80
+    return columns
 
 def capture(rom,planner,out,label,expected,preview):
     with TemporaryDirectory(prefix="title-review-") as d:
@@ -42,15 +50,21 @@ def capture(rom,planner,out,label,expected,preview):
             initial=cartridge(p)
             rows=screen_lines(p)[12:]
             frames=[]
-            for i in range(16):
-                p.tick(16,render=True)
-                verify_art(p,expected)
+            glints=set()
+            flames=set()
+            for i in range(64):
+                p.tick(4,render=True)
+                glints.update(verify_art(p,expected))
                 if not preview:assert screen_lines(p)[12:]==rows
+                flames.add((p.memory[0xfe00+12*4],p.memory[0xfe00+12*4+2]))
                 frames.append(p.screen.image.convert("RGB"))
             assert len({im.tobytes() for im in frames})>2,"Title shuttle no longer animates"
+            if preview:
+                assert len(glints)==20,("logo sweep did not cover width",glints)
+                assert len({tile for y,tile in flames if y})>=2 and any(y==0 for y,tile in flames),("missing engine sputter",flames)
             frames[0].save(out/(label+"-native.png"))
             frames[0].resize((480,432),Image.Resampling.NEAREST).save(out/(label+"-3x.png"))
-            frames[0].save(out/(label+"-motion.gif"),save_all=True,append_images=frames[1:],duration=268,loop=0)
+            frames[0].save(out/(label+"-motion.gif"),save_all=True,append_images=frames[1:],duration=67,loop=0)
             if preview:
                 press(p,"select");assert "CAREER MENU" in screen_lines(p)
                 p.screen.image.convert("RGB").save(out/"career-menu.png")
@@ -70,10 +84,11 @@ def capture(rom,planner,out,label,expected,preview):
             if preview:
                 assert "CAREER MENU" in screen_lines(p)
                 press(p,"left")
-            verify_art(p,expected)
+            verify_art(p,expected,animated=False)
             p.tick(1,render=True)
             still=p.screen.image.convert("RGB")
             p.tick(128,render=True)
+            verify_art(p,expected,animated=False)
             assert p.screen.image.convert("RGB").tobytes()==still.tobytes(),"Reduced-motion title animates"
             still.save(out/(label+"-reduced-motion.png"))
             changed=cartridge(p)

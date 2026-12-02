@@ -175,10 +175,47 @@ void st_cinematic_clear(void) __banked {
 }
 
 #ifdef ST_TITLE_ART_PREVIEW
+/* Five logo rows only: a gold highlight, with original flip bits retained.
+ * Background patterns, prompt, ground and all other scenes are untouched. */
+static const palette_color_t title_glint[4]={
+    SPACE,RGB(19,14,11),RGB(31,26,16),RGB(31,31,25)
+};
+static uint8_t title_glint_col;
+static void title_glint_column(uint8_t col,uint8_t bright){
+    uint8_t row,attr,span[5];
+    if(col>=20u)return;
+    for(row=0u;row<5u;row++){
+        attr=title_attrs[(uint16_t)(row+1u)*20u+col];
+        span[row]=bright?((attr&0xf8u)|6u):attr;
+    }
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_tiles(col,1u,1u,5u,span);
+    VBK_REG=VBK_TILES;
+}
+static void title_glint_tick(void){
+    uint8_t col=frame>>3u;
+    if(col==title_glint_col)return;
+    title_glint_column(title_glint_col,0u);
+    if(title_glint_col<20u)title_glint_column(title_glint_col+1u,0u);
+    title_glint_column(col,1u);
+    if(col<20u)title_glint_column(col+1u,1u);
+    title_glint_col=col;
+}
+static void title_freighter(uint8_t x,uint8_t y){
+    /* Short, long and briefly extinguished flame, no randomness or waits.
+     * Reduced motion shows a fixed short flame. */
+    static const uint8_t sputter[8]={0u,1u,1u,0u,2u,1u,0u,1u};
+    uint8_t phase=reduced_motion?0u:sputter[(frame>>2u)&7u];
+    draw_freighter(x,y);
+    if(phase==2u)hide_sprite(EXHAUST_SPRITE);
+    else set_sprite_tile(EXHAUST_SPRITE,EXHAUST_TILE+phase);
+}
 void st_cinematic_title_prompt(uint8_t prompt) __banked {
     frame=0u;
     scene=CINE_TITLE;
     paint_mural(18u,title_tiles,title_attrs,title_patterns,sizeof(title_patterns)/16u);
+    set_bkg_palette(6u,1u,title_glint);
+    title_glint_col=31u;
     if(prompt>3u)prompt=0u;
     set_bkg_tiles(0u,16u,20u,1u,title_prompt_tiles+(uint8_t)(20u*prompt));
     VBK_REG=VBK_ATTRIBUTES;
@@ -186,7 +223,7 @@ void st_cinematic_title_prompt(uint8_t prompt) __banked {
     VBK_REG=VBK_TILES;
     prepare_objects();
     ship_tiles(FIRST_SHIP,PLAYER_TILES,PAL_PLAYER,0);
-    draw_freighter(32u,78u);
+    title_freighter(32u,82u);
     SHOW_SPRITES;
 }
 /* Secondary navigation uses familiar shortcuts; the active career is
@@ -299,10 +336,11 @@ void st_cinematic_tick(void) __banked {
     if ((frame & 3u) != 0u) return;
     if (scene == CINE_TITLE) {
 #ifdef ST_TITLE_ART_PREVIEW
-        /* Slow 256-frame cruise; no background uploads or input delay. */
+        /* Slow hover, independent engine flicker, brief logo sweep. */
         drift=(frame>>3u)&31u;
         if(drift>16u)drift=32u-drift;
-        draw_freighter(32u+drift,78u-(drift>>2u));
+        title_freighter(32u+drift,82u-(drift>>2u));
+        title_glint_tick();
 #else
         drift = (frame >> 4u) & 7u;
         if (drift > 4u) drift = 8u - drift;
