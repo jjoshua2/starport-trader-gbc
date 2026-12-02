@@ -52,6 +52,9 @@ enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QU
 static STGame game;
 static STHighScores scores;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1;
+#ifdef ST_TITLE_ART_PREVIEW
+static uint8_t title_menu; /* secondary menu only; never saved */
+#endif
 static STUIInput ui_input;
 static uint8_t port_start_held; /* transient, never saved */
 static uint8_t jump_mode,average_difference,map_local,track_cursor,tracked_world=ST_SYSTEMS;
@@ -239,6 +242,13 @@ static void draw(void){
         return;
     }
     if(page==PAGE_TITLE){
+#ifdef ST_TITLE_ART_PREVIEW
+        if(!title_menu){
+            st_cinematic_title_prompt(resume_failed?3u:saved_game_status==ST_SAVE_RESULT?2u:saved_game_status?1u:0u);
+        }else{
+            st_draw_title_menu(saved_game_status,resume_failed,st_sram_selected_slot()+1u,st_audio_enabled());
+        }
+#else
         gotoxy(1,12);printf("START: NEW GAME");
         if(saved_game_status){
             gotoxy(1,13);printf("%s",resume_failed?"SAVE UNREADABLE":saved_game_status==ST_SAVE_RESULT ? "A: LAST RESULT" : "A: CONTINUE");
@@ -248,6 +258,7 @@ static void draw(void){
         gotoxy(1,16);printf("B: SOUND %s",st_audio_enabled() ? "ON" : "OFF");
         gotoxy(1,17);printf("UP:SLOTS %u R:HELP",(unsigned)(st_sram_selected_slot()+1u));
         st_cinematic_title();
+#endif
 #ifdef ST_UI_FONT_PREVIEW
         /* The title animation uses bank 1 only. Prepare the medium glyphs
          * while showing the title, not inside the time-critical resume. */
@@ -382,6 +393,9 @@ static void start_new(void){
     uint16_t preferences=ST_PREF_DEFAULT;
     uint8_t leave_empty=0u,combat_options=0u,service_tips=0u;
     pending_save=0u;
+#ifdef ST_TITLE_ART_PREVIEW
+    title_menu=0u;
+#endif
     st_cinematic_clear();
     cls();
     gotoxy(0,5);printf("Creating galaxy...");
@@ -466,6 +480,17 @@ static void enter_port_map(uint8_t local){
 }
 static void press(uint8_t key){
     uint8_t limit;
+#ifdef ST_TITLE_ART_PREVIEW
+    if(page==PAGE_TITLE){
+        if(!title_menu){
+            if(key&(J_A|J_START)){
+                if(resume_failed){title_menu=1u;draw();return;}
+                key=saved_game_status?J_A:J_START;
+            }else if(key&J_SELECT){title_menu=1u;draw();return;}
+            else return;
+        }else if(key&J_LEFT){title_menu=0u;draw();return;}
+    }
+#endif
     if(page==PAGE_TITLE && (key & J_B)){
         st_audio_toggle();
         st_save_cartridge_options();
@@ -531,6 +556,9 @@ static void press(uint8_t key){
             loading_speed(1u);
             restored=st_sram_load(&game);
             if(!restored){loading_speed(0u);resume_failed=1u;draw();return;}
+#ifdef ST_TITLE_ART_PREVIEW
+            title_menu=0u;
+#endif
             if(restored==ST_RESTORE_RECOVERED){
                 /* Scores were loaded before semantic recovery. Refresh
                  * before a pending defeat can commit its final result. */

@@ -21,7 +21,12 @@ void st_battle_wide_effects(uint8_t frame,uint8_t action,uint8_t flags,uint8_t r
 uint8_t st_cinematic_auto(const STGame *g,uint8_t action) __banked;
 
 void st_cinematic_clear(void) __banked;
+#ifdef ST_TITLE_ART_PREVIEW
+void st_cinematic_title_prompt(uint8_t prompt) __banked;
+void st_draw_title_menu(uint8_t status,uint8_t failed,uint8_t slot,uint8_t sound) __banked;
+#else
 void st_cinematic_title(void) __banked;
+#endif
 void st_cinematic_arrival(const STGame *g) __banked;
 /* wreck: 0 live, 1 settled wreck, 2 newly revealed wreck burst. */
 void st_cinematic_contact(const STGame *g,uint8_t action,uint8_t wreck) __banked;

@@ -23,7 +23,7 @@ def run(rom, delay):
         finally:
             p.stop(save=False)
 
-def run_matched_title(rom, delay):
+def run_matched_title(rom, delay, title_check=None):
     """Presentation A/B: synchronize actual title-loop samples, not boot frames.
 
     The optional font upload can take a different number of VBlanks
@@ -58,7 +58,8 @@ def run_matched_title(rom, delay):
                 if samples[0] >= target:
                     break
             assert samples[0] == target, ("title-loop synchronization", target, samples[0])
-            assert "START: NEW GAME" in screen_lines(p)
+            if title_check is None:assert "START: NEW GAME" in screen_lines(p)
+            else:title_check(p)
             assert not p.memory[0xff4d] & 0x80
             frames, _ = wait_hub(p, "start", 3600, expect_turbo=True)
             assert len(observed) == 1 and target <= observed[0] <= target + 1, (

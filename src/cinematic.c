@@ -5,6 +5,12 @@
 
 #include <gb/gb.h>
 #include <gb/cgb.h>
+#ifdef ST_TITLE_ART_PREVIEW
+#include <gbdk/console.h>
+#include <stdio.h>
+#include "ui_colors.h"
+#include "save_codec.h"
+#endif
 #include "cinematic.h"
 #include "cinematic_tiles.h"
 #ifdef ST_TITLE_ART_PREVIEW
@@ -168,6 +174,39 @@ void st_cinematic_clear(void) __banked {
     scene = CINE_NONE;
 }
 
+#ifdef ST_TITLE_ART_PREVIEW
+void st_cinematic_title_prompt(uint8_t prompt) __banked {
+    frame=0u;
+    scene=CINE_TITLE;
+    paint_mural(18u,title_tiles,title_attrs,title_patterns,sizeof(title_patterns)/16u);
+    if(prompt>3u)prompt=0u;
+    set_bkg_tiles(0u,16u,20u,1u,title_prompt_tiles+(uint8_t)(20u*prompt));
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_tiles(0u,16u,20u,1u,title_prompt_attrs+(uint8_t)(20u*prompt));
+    VBK_REG=VBK_TILES;
+    prepare_objects();
+    ship_tiles(FIRST_SHIP,PLAYER_TILES,PAL_PLAYER,0);
+    draw_freighter(32u,78u);
+    SHOW_SPRITES;
+}
+/* Secondary navigation uses familiar shortcuts; the active career is
+ * never replaced without the original explicit confirmation. */
+void st_draw_title_menu(uint8_t status,uint8_t failed,uint8_t slot,uint8_t sound) __banked {
+    st_ui_colors_begin(1u);
+    gotoxy(4u,1u);printf("CAREER MENU");
+    st_ui_color_row(1u,ST_UI_HEADING);
+    gotoxy(1u,3u);printf("Active slot: %u",(unsigned)slot);
+    gotoxy(1u,5u);printf("START: NEW GAME");
+    gotoxy(1u,7u);printf(failed?"SAVE UNREADABLE":status==ST_SAVE_RESULT?"A: LAST RESULT":status?"A: CONTINUE":"No saved career");
+    gotoxy(1u,9u);printf("SELECT: COMMANDER");
+    gotoxy(1u,10u);printf("UP: CAREER SLOTS");
+    gotoxy(1u,11u);printf("DOWN: RANKINGS");
+    gotoxy(1u,12u);printf("RIGHT: GUIDE");
+    gotoxy(1u,14u);printf(sound?"B: SOUND ON":"B: SOUND OFF");
+    gotoxy(1u,17u);printf("LEFT: TITLE");
+    st_ui_color_row(17u,ST_UI_INFO);
+}
+#else
 void st_cinematic_title(void) __banked {
     frame = 0;
     scene = CINE_TITLE;
@@ -177,6 +216,7 @@ void st_cinematic_title(void) __banked {
     draw_freighter(35, 61);
     SHOW_SPRITES;
 }
+#endif
 
 void st_cinematic_arrival(const STGame *g) __banked {
     const STWorldMarket *market=&g->galaxy.systems[g->current].market;
@@ -258,9 +298,16 @@ void st_cinematic_tick(void) __banked {
     ++frame;
     if ((frame & 3u) != 0u) return;
     if (scene == CINE_TITLE) {
+#ifdef ST_TITLE_ART_PREVIEW
+        /* Slow 256-frame cruise; no background uploads or input delay. */
+        drift=(frame>>3u)&31u;
+        if(drift>16u)drift=32u-drift;
+        draw_freighter(32u+drift,78u-(drift>>2u));
+#else
         drift = (frame >> 4u) & 7u;
         if (drift > 4u) drift = 8u - drift;
         draw_freighter(35u + drift * 2u, 61u - drift);
+#endif
     } else if (scene == CINE_ARRIVAL) {
         draw_freighter(13u + frame * 2u, 76u - frame / 3u);
     } else {
