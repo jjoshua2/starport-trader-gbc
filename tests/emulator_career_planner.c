@@ -343,21 +343,43 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             game.current=ST_EVENT_DEVIDIA;
             st_game_quotes(&game);
         }
-    } else if (!strcmp(type, "--campaign-wild") || !strcmp(type, "--campaign-wild-delivery")) {
+    } else if (!strcmp(type, "--campaign-wild") || !strcmp(type, "--campaign-wild-delivery") || !strcmp(type, "--campaign-wild-unarmed")) {
         if(!st_game_new_commander(&game,83837UL,2u,2u,3u,8u,7u))return 1;
         game.current=game.wild.location;
         if(game.current>=ST_SYSTEMS)return 1;
         game.credits=200000UL;
         game.galaxy.systems[game.current].market.tech=7u;
         st_game_quotes(&game);
-        if(st_game_purchase_ship(&game,4u)!=ST_TRADE_OK ||
-           st_game_buy_equipment(&game,ST_EQUIP_WEAPON,1u)!=ST_TRADE_OK)return 1;
+        if(st_game_purchase_ship(&game,4u)!=ST_TRADE_OK)return 1;
+        if(strcmp(type,"--campaign-wild-unarmed") && st_game_buy_equipment(&game,ST_EQUIP_WEAPON,1u)!=ST_TRADE_OK)return 1;
         st_game_set_police_score(&game,-6);
+        if(st_campaign_event(&game)!=ST_EVENT_WILD_PICKUP)return 1;
         if(!strcmp(type,"--campaign-wild-delivery")){
             if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
             game.current=ST_EVENT_KRAVAT;
             st_game_quotes(&game);
         }
+    } else if (!strcmp(type,"--campaign-medicine-offer") ||
+               !strcmp(type,"--campaign-medicine-no-space") ||
+               !strcmp(type,"--campaign-artifact-offer")) {
+        uint8_t wanted=!strcmp(type,"--campaign-artifact-offer")?ST_EVENT_ARTIFACT_PICKUP:ST_EVENT_MEDICINE_PICKUP;
+        uint8_t world,found=0u;
+        uint32_t seed;
+        for(seed=1u;seed<=128u && !found;seed++){
+            if(!st_game_new(&game,seed,2u))continue;
+            for(world=0u;world<ST_SYSTEMS;world++){
+                game.current=world;
+                if(st_campaign_event(&game)==wanted){found=1u;break;}
+            }
+        }
+        if(!found)return 1;
+        st_game_mark_visited(&game,game.current);
+        st_game_quotes(&game);
+        if(!strcmp(type,"--campaign-medicine-no-space")){
+            game.cargo[ST_GOOD_WATER]=st_game_cargo_bays(&game);
+            game.cost_basis[ST_GOOD_WATER]=10UL*game.cargo[ST_GOOD_WATER];
+        }
+        if(st_campaign_event(&game)!=wanted)return 1;
     } else if (!strcmp(type,"--campaign-sealed-cargo") ||
                !strcmp(type,"--campaign-sealed-cargo-poor") ||
                !strcmp(type,"--campaign-invasion-offer")) {
