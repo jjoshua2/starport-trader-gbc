@@ -35,14 +35,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/title-review
-          make ROM=build/title-before.gbc 2>&1 | tee build/title-review/before-link.log
-          make ROM=build/title-after.gbc GBC_CPPFLAGS=-DST_TITLE_ART_PREVIEW 2>&1 | tee build/title-review/after-link.log
+          make ROM=build/title-before.gbc QUEST_ART=1 2>&1 | tee build/title-review/before-link.log
+          make ROM=build/title-after.gbc QUEST_ART=1 GBC_CPPFLAGS=-DST_TITLE_ART_PREVIEW 2>&1 | tee build/title-review/after-link.log
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/title-review/*-link.log; then exit 1; fi
           make build/career-replay-planner
           python scripts/report_rom_banks.py build/title-after.map build/title-after.gbc --commit "$(git rev-parse HEAD)" --output build/title-review/bank-budget.json
           python scripts/verify_generated_art.py
       - name: Native before/after, actual motion and unchanged title controls
         run: python scripts/emulator_title_art_review.py build/title-before.gbc build/title-after.gbc build/career-replay-planner build/title-review
+      - name: Verify all production quest scenes coexist with the approved title
+        run: python scripts/emulator_production_quests.py build/title-after.gbc build/career-replay-planner build/title-review/production-quests
+      - name: Verify all eight native spaceports on the title-preview cartridge
+        run: python scripts/emulator_frontier_port.py build/title-after.gbc build/career-replay-planner build/title-review/production-ports
       - uses: actions/upload-artifact@v4
         if: always()
         with:

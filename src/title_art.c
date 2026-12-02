@@ -1,7 +1,8 @@
 /* Native title art, separate from the near-full combat bank.
- * Bank 60 is free in the combined quest/port build; bank 59 is reserved
- * for the moon finale. SPDX-License-Identifier: GPL-2.0-or-later */
-#pragma bank 60
+ * Bank 64 avoids the production quest art in bank 60, the moon finale
+ * in bank 59, and the proposed trade renderer in bank 63.
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+#pragma bank 64
 #ifdef ST_TITLE_ART_PREVIEW
 #include <gb/gb.h>
 #include <gb/cgb.h>
