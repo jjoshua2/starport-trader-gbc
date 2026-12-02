@@ -295,7 +295,7 @@ def check_cargo_quests(build_rom, planner, out):
         rom = fixture(build_rom, planner, temp, "tribble-sale")
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
-        open_event(emulator, "TRIBBLE BUYER")
+        open_event(emulator, "TRIBBLE BUYER",dynamic={"tribble_reward":"Reward: 50000 cr"})
         assert "Reward: 50000 cr" in screen_lines(emulator)
         press(emulator, "a", settle=1200)
         press(emulator, "b")

@@ -427,15 +427,44 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         for(i=0u;i<6u;i++)st_campaign_advance(&game);
         game.current=ST_EVENT_GEMULON;
         st_game_quotes(&game);
-    } else if (!strcmp(type, "--campaign-tribbles")) {
-        game.current=game.cargo_quests.locations[ST_TRIBBLE_OFFER];
-        game.credits=2000u;
+    } else if (!strcmp(type,"--campaign-skill-offer") || !strcmp(type,"--campaign-skill-poor") ||
+               !strcmp(type,"--campaign-record-offer") || !strcmp(type,"--campaign-record-poor")) {
+        uint8_t record=!strncmp(type,"--campaign-record-",18u);
+        uint8_t poor=strstr(type,"-poor")!=NULL;
+        uint8_t wanted=record?ST_EVENT_ERASE_RECORD:ST_EVENT_SKILL;
+        uint8_t world,found=0u;
+        uint32_t seed;
+        for(seed=1u;seed<=128u && !found;seed++){
+            if(!st_game_new(&game,seed,2u))continue;
+            game.credits=poor?(record?4999UL:2999UL):20000UL;
+            if(record)st_game_set_police_score(&game,-6);
+            for(world=0u;world<ST_SYSTEMS;world++){
+                game.current=world;
+                if(st_campaign_event(&game)==wanted){found=1u;break;}
+            }
+        }
+        if(!found)return 1;
+        st_game_mark_visited(&game,game.current);
         st_game_quotes(&game);
-    } else if (!strcmp(type, "--campaign-tribble-sale")) {
+        if(st_campaign_event(&game)!=wanted)return 1;
+    } else if (!strcmp(type, "--campaign-tribbles") || !strcmp(type,"--campaign-tribbles-poor")) {
+        game.current=game.cargo_quests.locations[ST_TRIBBLE_OFFER];
+        game.credits=!strcmp(type,"--campaign-tribbles-poor")?999UL:2000UL;
+        st_game_quotes(&game);
+        if(st_campaign_event(&game)!=ST_EVENT_TRIBBLE_BUY)return 1;
+    } else if (!strcmp(type, "--campaign-tribble-sale") ||
+               !strcmp(type,"--campaign-tribble-sale-odd") ||
+               !strcmp(type,"--campaign-tribble-sale-one") ||
+               !strcmp(type,"--campaign-tribble-sale-small")) {
+        uint32_t population=!strcmp(type,"--campaign-tribble-sale-odd")?99999UL:
+                            !strcmp(type,"--campaign-tribble-sale-one")?1UL:
+                            !strcmp(type,"--campaign-tribble-sale-small")?125UL:100000UL;
         game.current=game.cargo_quests.locations[ST_TRIBBLE_FIRST_BUYER];
         game.cargo_quests.locations[ST_TRIBBLE_OFFER]=ST_EVENT_NO_LOCATION;
-        st_tribbles_set(&game,100000UL);
+        game.credits=1000UL;
+        st_tribbles_set(&game,population);
         st_game_quotes(&game);
+        if(st_campaign_event(&game)!=ST_EVENT_TRIBBLE_SELL)return 1;
     } else if (!strcmp(type, "--campaign-reactor") ||
                !strcmp(type,"--campaign-reactor-with-wild") || !strcmp(type,"--campaign-reactor-no-space")) {
         uint32_t seed;

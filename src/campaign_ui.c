@@ -18,15 +18,21 @@
 /* Tribble counts and rewards are bounded by ST_TRIBBLE_MAX (100000).
  * Avoid repeated 32-bit division/modulo on the LR35902. Each decimal
  * position costs at most nine subtractions. Preserve internal zeros. */
-static void amount(uint32_t n){
+static uint8_t amount_digits(char *dest,uint32_t n){
     static const uint32_t places[]={100000UL,10000UL,1000UL,100UL,10UL,1UL};
-    uint8_t i,started=0u;
+    uint8_t i,used=0u;
     for(i=0u;i<6u;i++){
         uint32_t place=places[i];
         char digit='0';
         while(n>=place){n-=place;++digit;}
-        if(digit!='0'||started||i==5u){putchar(digit);started=1u;}
+        if(digit!='0'||used||i==5u)dest[used++]=digit;
     }
+    return used;
+}
+static void amount(uint32_t n){
+    char digits[6];
+    uint8_t used=amount_digits(digits,n),i;
+    for(i=0u;i<used;i++)putchar(digits[i]);
 }
 /* The existing console font maps printable ASCII to tile c-' '.
  * Publish literal dialogue in one bounded tilemap transfer, without
@@ -42,12 +48,26 @@ static void line(uint8_t y,const char *s){
 }
 /* Shared typed slots, resolved only from the event's disclosed state.
  * The precomposed map reserves a blank row for each dynamic value. */
-enum { ST_QUEST_SLOT_WILD_LEAVES, ST_QUEST_SLOT_DRAGONFLY_TARGET };
+enum { ST_QUEST_SLOT_WILD_LEAVES, ST_QUEST_SLOT_DRAGONFLY_TARGET,
+       ST_QUEST_SLOT_TRIBBLE_REWARD };
+/* Reward is the original floor(population/2), bounded by 50000.
+ * Construct one row in RAM, not repeated per-character VRAM writes. */
+static void quest_reward_line(uint8_t y,uint32_t reward){
+    char text[18];
+    const char *prefix="Reward: ";
+    uint8_t n=0u;
+    while(*prefix)text[n++]=*prefix++;
+    n+=amount_digits(text+n,reward);
+    text[n++]=' ';text[n++]='c';text[n++]='r';text[n]=0;
+    line(y,text);
+}
 static void quest_dynamic_line(const STGame *g,uint8_t y,uint8_t slot){
     if(slot==ST_QUEST_SLOT_WILD_LEAVES){
         if(g->wild.status==1u)line(y,"Wild will leave");
     }else if(slot==ST_QUEST_SLOT_DRAGONFLY_TARGET){
         line(y,st_system_names[st_boss_dragonfly_target(g->dragonfly_status+1u)]);
+    }else if(slot==ST_QUEST_SLOT_TRIBBLE_REWARD){
+        quest_reward_line(y,st_tribbles(g)>>1);
     }
 }
 #ifdef ST_STORY_MEDIUM_HEADINGS
@@ -120,12 +140,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             break;
         case ST_EVENT_MOON_CLAIM:
             EVENT_TITLE("YOUR MOON");line(7,"Settle at Utopia");line(8,"and end your career.");break;
-        case ST_EVENT_SKILL:
-            EVENT_TITLE("SKILL INCREASE");line(7,"Improve a random");line(8,"commander skill.");
-            line(10,"Price: 3000 cr");break;
-        case ST_EVENT_ERASE_RECORD:
-            EVENT_TITLE("ERASE RECORD");line(7,"Clear your police");line(8,"record.");
-            line(10,"Price: 5000 cr");break;
         case ST_EVENT_MEDICINE_DELIVERY:
             EVENT_TITLE("ANTIDOTE DELIVERY");line(7,"Deliver the medicine");
             line(8,"and improve skills.");break;
@@ -152,12 +166,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         case ST_EVENT_MORGAN_LASER:
             EVENT_TITLE("MORGAN'S LASER");line(7,"Install the reward.");
             line(9,"Needs a weapon slot");break;
-        case ST_EVENT_TRIBBLE_BUY:
-            EVENT_TITLE("MERCHANT PRINCE");line(7,"A mysterious gift.");
-            line(10,"Price: 1000 cr");break;
-        case ST_EVENT_TRIBBLE_SELL:
-            EVENT_TITLE("TRIBBLE BUYER");line(7,"Sell all tribbles.");
-            gotoxy(0,10);printf("Reward: ");amount(st_tribbles(g)>>1);printf(" cr");break;
         case ST_EVENT_SCARAB_DESTROYED:
             EVENT_TITLE("SCARAB DESTROYED");line(7,"Claim your reward.");break;
         case ST_EVENT_HULL_UPGRADE:
