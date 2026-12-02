@@ -1,7 +1,7 @@
 /* Original-inspired short-range chart at two or three pixels per parsec.
  * Independent native raster, no path solver, no save writes.
  * SPDX-License-Identifier: GPL-2.0-or-later */
-#pragma bank 19
+#pragma bank 21 /* Reserve bank 19 for native berth hull assets (#293). */
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
