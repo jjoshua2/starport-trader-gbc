@@ -128,6 +128,102 @@ def run(rom,initial,target,expected=None,preview=False):
             return out,slices
         finally:p.stop(save=False)
 
+def market_continuity(rom,initial,expected=None,preview=False):
+    """Real market controls: pause/resume partial plan; seal in market."""
+    with TemporaryDirectory(prefix="starport-precache-market-") as tmp:
+        local=Path(tmp)/"market.gbc"
+        shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(initial)
+        p=boot(local)
+        started=[];slices=[];inits=[];seals=[];hits=[]
+        try:
+            if preview:
+                names=symbols(rom.with_suffix(".noi"))
+                _,phase_addr=names["st_local_precache_phase"]
+                def hook(name,callback):
+                    bank,addr=names[name]
+                    p.hook_register(bank,addr,callback,None)
+                def begin(_):
+                    assert not started and not p.memory[0xff4d]&0x80
+                    started.append(p._cycles())
+                    if p.memory[phase_addr]==0:inits.append(p._cycles())
+                def end(_):
+                    assert len(started)==1
+                    slices.append(p._cycles()-started.pop())
+                hook("st_local_precache_work",begin)
+                hook("st_local_precache_slice_end",end)
+                hook("st_local_cache_seal",lambda _:seals.append(p._cycles()) if started else None)
+                hook("st_local_cache_try_dma",lambda _:hits.append(p._cycles()))
+            # Do not wait 1200 frames on the hub: enter the market with
+            # an actual incomplete plan, before the first idle seal.
+            press(p,"a",settle=36)
+            page(p,"hub")
+            before=cartridge(p)
+            protected=guards(p)
+            if preview:
+                assert len(inits)==1 and slices and not seals,(len(inits),len(slices),seals)
+            def market():
+                assert screen_lines(p)[0].startswith("MARKET"),screen_lines(p)
+            def idle_progress(frames):
+                old=len(slices)
+                p.tick(frames)
+                if preview:
+                    assert len(slices)>old,"worker paused in a safe market page"
+                    assert len(inits)==1,"safe menu discarded partial preparation"
+            press(p,"left",settle=24)
+            market()
+            idle_progress(20)
+            # Return to the port while the cache is still incomplete.
+            if preview:assert not seals
+            press(p,"b",settle=24)
+            page(p,"hub")
+            if preview:assert len(inits)==1 and not seals
+            press(p,"left",settle=24)
+            market()
+            if preview:assert len(inits)==1 and not seals
+            assert cartridge(p)==before,"market browsing wrote the career"
+            press(p,"a",settle=24)
+            assert screen_lines(p)[10].startswith("Quantity:"),screen_lines(p)
+            idle_progress(24)
+            assert cartridge(p)==before
+            # Buy the selected Water. The real autosave may pause the
+            # worker, but a cargo/stock/cash change must not restart it.
+            press(p,"a",settle=24)
+            market()
+            assert "HOLD 1/" in screen_lines(p)[0],screen_lines(p)
+            p.tick(360)
+            market()
+            after_purchase=cartridge(p)
+            assert after_purchase!=before,"legal purchase did not autosave"
+            if preview:
+                assert len(inits)==len(seals)==1,(len(inits),len(seals))
+                assert not started
+            # Both the first opening and an opening after another market
+            # visit must hit the already sealed raster. Exact reference
+            # tile maps, native RGB and OAM still govern timing.
+            if preview:prior=len(hits)
+            press(p,"b",settle=24)
+            page(p,"hub")
+            first=transition(p,"b","local-direct",None if expected is None else expected[0])
+            if preview:assert len(hits)==prior+1
+            press(p,"b",settle=100)
+            page(p,"hub")
+            press(p,"left",settle=40)
+            market()
+            press(p,"b",settle=40)
+            page(p,"hub")
+            second=transition(p,"b","local-repeat",None if expected is None else expected[1])
+            assert cartridge(p)==after_purchase,"read-only chart or menu changed SRAM"
+            assert guards(p)==protected
+            if preview:
+                assert len(inits)==len(seals)==1 and len(hits)==prior+2
+                assert max(slices)<70224,("market worker exceeds one frame",max(slices))
+                assert after_purchase==expected[2],"purchase SRAM differs from reference"
+                print(f"PASS: one uninterrupted market/hub/quantity plan, legal purchase and autosave; "
+                      f"first/repeat {first}/{second}f, max idle {max(slices)} cycles",flush=True)
+            return first,second,after_purchase
+        finally:p.stop(save=False)
+
 def main():
     candidate,reference,planner=map(Path,sys.argv[1:4])
     results=[];budgets=[]
@@ -149,4 +245,7 @@ def main():
     # Not a soft metric: do not adopt work that consumes a full input frame.
     assert max(budgets)<70224,budgets
     print("PASS: first-opening gain, exact native output, interrupted fallback and bounded idle work")
+    initial=subprocess.check_output([planner.resolve(),"--compact-stock"])
+    market_expected=market_continuity(reference,initial)
+    market_continuity(candidate,initial,market_expected,True)
 if __name__=="__main__":main()

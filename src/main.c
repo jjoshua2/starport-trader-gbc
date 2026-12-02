@@ -191,12 +191,22 @@ static void apply_palette(void) {
     else set_bkg_palette(0,1,palette_classic);
 }
 
+#if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
+/* Landed market transactions only change cargo, stock, basis and cash.
+ * None are inputs to the local chart raster, its geometry or markers.
+ * Orbital trades and encounter cargo dialogs deliberately do not qualify. */
+#define ST_PRECACHE_MARKET_PAGE (page==PAGE_MARKET || (page==PAGE_TRADE && dumping<2u))
+#endif
 static void draw(void){
 #ifdef ST_LOCAL_CACHE_ENABLED
-    /* Cache only uninterrupted landed map/hub/confirmation navigation.
+    /* Retain both partial preparation and sealed raster on safe pages.
      * Other pages may mutate equipment, fuel, quests or career identity. */
     if(arrival_frames || (page!=PAGE_MAP && page!=PAGE_HUB &&
-       page!=PAGE_WARP && page!=PAGE_AVERAGE))st_local_cache_reset();
+       page!=PAGE_WARP && page!=PAGE_AVERAGE
+#ifdef ST_LOCAL_PRECACHE_PREVIEW
+       && !ST_PRECACHE_MARKET_PAGE
+#endif
+       ))st_local_cache_reset();
 #endif
     if(arrival_frames || page==PAGE_TITLE || page==PAGE_SETUP || page==PAGE_ENDING ||
        page==PAGE_FLIGHT_HELP || page==PAGE_RANKINGS || page==PAGE_RESTART || page==PAGE_SLOT_SELECT)
@@ -1198,9 +1208,11 @@ void st_main_loop(void) ST_MAIN_BANKED {
         st_cinematic_tick();
         if(page==PAGE_HUB && !arrival_frames)st_dock_fire_tick();
 #if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
-        /* Never run inside input dispatch or delay landing publication.
-         * Stable landed hub/arrival state only; input gets first priority. */
-        if(page==PAGE_HUB && !keys && !hit && !pending_save && saved_game_status==ST_SAVE_ACTIVE &&
+        /* Use idle landed market/quantity time too. Input, ordinary
+         * audio and autosave still take priority. The existing partial
+         * cache survives safe menu transitions and ordinary cargo trades. */
+        if((page==PAGE_HUB || ST_PRECACHE_MARKET_PAGE) &&
+           !keys && !hit && !pending_save && saved_game_status==ST_SAVE_ACTIVE &&
            !game.encounter.active && !game.encounter.arrival_pending && !game.game_over)
             st_local_precache_tick(&game,tracked_world);
 #endif
