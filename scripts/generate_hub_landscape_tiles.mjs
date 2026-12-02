@@ -3,7 +3,7 @@ import {writeFileSync,readFileSync} from 'node:fs';
 import {UI_GLYPHS} from './ui_glyphs.mjs';
 import {frontierPort} from './frontier_port_art.mjs';
 import {regionalPort} from './regional_port_art.mjs';
-import {futurePort} from './future_port_art.mjs';
+import {orbitalSky} from './future_port_art.mjs';
 function hubLandscape(){
  const W=64,H=72;
  function render(t,g){
@@ -138,6 +138,7 @@ function terminalLandscape(tech=7){
   for(let j=y+4;j<end-2;j+=4)for(let i=x+3;i<x+w-1;i+=4)p(i,j,2);
  }
  line(0,23,43,23,2);line(41,23,54,16,2);line(54,16,109,16,2);line(109,16,132,27,2);line(132,27,159,27,2);
+ if(tech===7)orbitalSky({p,rect,line,palette});
  // Long terminal canopy: angled roof, thick silver ribbing and tinted glass.
  // The two wings wrap around the visiting ship's open foreground berth.
  palette(0,2,7,3,1);palette(7,2,7,3,2);palette(14,2,6,3,1);
@@ -214,10 +215,9 @@ function terminalLandscape(tech=7){
  // Career office: illuminated doorway and three slim glass panels.
  rect(9,65,29,7,0);line(9,65,37,65,2);
  for(const x of [12,20,28]){rect(x,66,5,5,1);line(x,66,x+4,66,3);p(x+2,69,2);}
- {
+ if(tech!==7){
   const standard=a.slice();
   if(tech===0)frontierPort({p,rect,line,poly,palette});
-  else if(tech>=6)futurePort(tech,{p,rect,line,poly,palette});
   else regionalPort(tech,{p,rect,line,poly,palette});
   // Identical underlay for the approved hulls and outlined nameplates.
   for(let y=72;y<96;y++)for(let x=48;x<96;x++)a[y*W+x]=standard[y*W+x];
