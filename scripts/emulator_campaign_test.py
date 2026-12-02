@@ -794,9 +794,7 @@ def main(build_rom, planner):
             press(emulator, "b" if hostile else "a", settle=150)
         else:
             raise AssertionError("Encounter did not resolve at Utopia")
-        press(emulator, "select")
-        press(emulator, "a")
-        assert "YOUR MOON" in screen_lines(emulator)
+        open_event(emulator, "YOUR MOON")
         press(emulator, "a", settle=1200)
         ending = screen_lines(emulator)
         assert "MOON CLAIMED" in ending, ending

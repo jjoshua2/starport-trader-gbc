@@ -16,7 +16,8 @@ ROOT=Path(__file__).resolve().parents[1]
 REVIEWS={1:"STORY_QUEST_OFFERS_REVIEW",2:"STORY_QUEST_BATCH2_REVIEW",
          3:"STORY_QUEST_BATCH3_REVIEW",4:"STORY_QUEST_BATCH4_REVIEW",
          5:"STORY_QUEST_BATCH5_REVIEW",6:"STORY_QUEST_BATCH6_REVIEW",7:"STORY_QUEST_BATCH7_REVIEW",
-         8:"STORY_QUEST_BATCH8_REVIEW",9:"STORY_QUEST_BATCH9_REVIEW"}
+         8:"STORY_QUEST_BATCH8_REVIEW",9:"STORY_QUEST_BATCH9_REVIEW",
+         10:"STORY_QUEST_BATCH10_REVIEW"}
 
 def configure(batch,wide):
     os.environ.update(STORY_FONT_REVIEW="1",STORY_WIDE_REVIEW="1",STORY_JAREK_REVIEW="1",
@@ -29,7 +30,8 @@ def fixture_cases(scene):
     first={"fixture":scene["fixture"],"dynamic":scene.get("dynamic",{}),
            "objective":scene.get("objective"),"refusal":None,
            "creditAfter":scene.get("creditAfter"),
-           "verifyAcceptance":scene.get("verifyAcceptance",False)}
+           "verifyAcceptance":scene.get("verifyAcceptance",False),
+           "verifyEnding":scene.get("verifyEnding",False)}
     yield first
     if scene.get("refusalFixture"):
         yield dict(first,fixture=scene["refusalFixture"],refusal=scene["refusal"],
@@ -82,7 +84,8 @@ def preview(rom,planner,wide,out,cases,batch):
                 name=case["fixture"]
                 dynamic=case["dynamic"]
                 os.environ["QUEST_OFFER_LATE_CAPTURE"]=str(out/(name+"-late.png"))
-                p=boot(fixture(rom,planner,tmp,name))
+                fixture_rom=fixture(rom,planner,tmp,name)
+                p=boot(fixture_rom)
                 try:
                     press(p,"a",settle=1200)
                     before=cartridge(p)
@@ -108,6 +111,33 @@ def preview(rom,planner,wide,out,cases,batch):
                         press(p,"a")
                         assert p.screen.image.convert("RGB").tobytes()==pixels
                         if wide:check_quest_offer(p,title,dynamic=dynamic)
+                    elif case["verifyEnding"]:
+                        press(p,"a",settle=1200)
+                        ending=screen_lines(p)
+                        assert "MOON CLAIMED" in ending,ending
+                        snapshot=cartridge(p)
+                        assert snapshot!=before,"Moon claim did not persist"
+                        expected=subprocess.check_output([str(planner),"--quest-expected-save"],input=before[:8192])
+                        if snapshot[:8192]!=expected:
+                            diagnose_acceptance(planner,before,snapshot,out,name)
+                        assert snapshot[:8192]==expected,"Moon result/score/profile differs from host finish"
+                        assert snapshot[8192:]==before[8192:],"Moon claim changed another career"
+                        progress=subprocess.check_output([str(planner),"--profile-progress"],input=snapshot[:8192]).splitlines()
+                        assert tuple(map(int,progress[0].split()))[:5][0]==1,progress
+                        assert tuple(map(int,progress[0].split()))[3:5]==(1,1),progress
+                        accepted[name]=snapshot
+                        p.screen.image.save(out/(name+"-ending.png"))
+                        press(p,"a")
+                        rankings=screen_lines(p)
+                        assert "1. MOON VICTORY" in rankings,rankings
+                        assert next(row for row in ending if row.startswith("Score: ")) in rankings
+                        p.stop()
+                        p=boot(fixture_rom)
+                        press(p,"a",settle=1200)
+                        assert screen_lines(p)==ending,"Cold resume lost moon result"
+                        press(p,"a")
+                        assert screen_lines(p)==rankings,"Cold resume lost moon ranking"
+                        assert cartridge(p)==snapshot,"Cold resume changed completed save"
                     elif case["objective"] or case["creditAfter"] is not None or case["verifyAcceptance"]:
                         press(p,"a",settle=1200)
                         assert "Event completed" in screen_lines(p)
@@ -192,6 +222,14 @@ def preview(rom,planner,wide,out,cases,batch):
                                 else:
                                     assert actual[0]==prior[0]+1000,(prior,actual)
                                     assert actual[32]==255 and prior[32]!=255,(prior,actual)
+                            elif scene["id"] in ("experiment_stopped","experiment_failed"):
+                                prior=purchase_state(planner,before)
+                                assert actual[0]==prior[0],(prior,actual)
+                                if scene["id"]=="experiment_stopped":
+                                    assert prior[33]==1 and actual[33:35]==(13,0),(prior,actual)
+                                else:
+                                    assert prior[33:35]==(12,25) and actual[33:35]==(15,25),(prior,actual)
+                                    assert actual[35]&1,actual
                             accepted[name]=snapshot
                         press(p,"b")
                         if case["objective"]:

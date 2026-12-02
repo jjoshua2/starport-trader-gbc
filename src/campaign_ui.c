@@ -129,14 +129,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             line(10,"Price: 500000 cr");
 #endif
             break;
-        case ST_EVENT_MOON_CLAIM:
-            EVENT_TITLE("YOUR MOON");line(7,"Settle at Utopia");line(8,"and end your career.");break;
-        case ST_EVENT_EXPERIMENT_STOP:
-            EVENT_TITLE("EXPERIMENT STOPPED");line(7,"Claim a portable");
-            line(8,"singularity.");line(10,"One free warp");break;
-        case ST_EVENT_EXPERIMENT_FAILED:
-            EVENT_TITLE("EXPERIMENT FAILED");line(7,"Space-time is torn.");
-            line(8,"Warps may redirect.");break;
         default:line(6,"No event available");line(17,"B: PORT REPORT");return;
     }
     if(feedback==ST_TRADE_NO_FUNDS)line(WARNING_ROW,"Not enough credits");

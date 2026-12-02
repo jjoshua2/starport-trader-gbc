@@ -284,16 +284,20 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         s->opponent.ship.hull=s->opponent.ship.max_hull=kind==ST_ENC_BOTTLE_GOOD?10u:200u;
         s->player.hull=s->player.max_hull=game.hull;s->player.ship_type=game.ship_type;
         if(kind==ST_ENC_MARIE)s->opponent.cargo[ST_GOOD_CRYSTALS]=5u;
-    } else if (!strcmp(type, "--campaign-experiment") || !strcmp(type, "--campaign-experiment-reward")) {
+    } else if (!strcmp(type, "--campaign-experiment") || !strcmp(type, "--campaign-experiment-reward") ||
+               !strcmp(type,"--campaign-experiment-failed")) {
         uint32_t seed;
         for(seed=1u;seed<=128u;seed++){
             if(st_game_new(&game,seed,0u) && game.experiment_offer<ST_SYSTEMS)break;
         }
         if(seed>128u)return 1;
         game.current=game.experiment_offer;
-        if(!strcmp(type,"--campaign-experiment-reward")){
+        if(strcmp(type,"--campaign-experiment")){
             if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+            if(!strcmp(type,"--campaign-experiment-failed"))st_experiment_advance(&game,11u);
             game.current=ST_EX_DALED;game.fuel=0u;
+            if(st_campaign_event(&game)!=(!strcmp(type,"--campaign-experiment-failed")?
+                    ST_EVENT_EXPERIMENT_FAILED:ST_EVENT_EXPERIMENT_STOP))return 1;
         }
         st_game_quotes(&game);
     } else if (!strcmp(type, "--campaign-scarab-reward") || !strcmp(type,"--campaign-hull-upgrade")) {
@@ -351,7 +355,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.fuel=0u;game.credits=49u;
         st_game_mark_visited(&game,game.current);st_game_quotes(&game);
         if(!st_map_is_reachable(&game,ST_EVENT_UTOPIA))return 1;
-    } else if (!strcmp(type, "--powercut-moon")) {
+    } else if (!strcmp(type, "--powercut-moon") || !strcmp(type,"--campaign-moon-claim")) {
         /* Isolate the final actual ROM claim, not a synthetic final result.
          * Begin from a valid generated offer and buy the moon via the real API. */
         if(!moon_fixture(&game) || st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
@@ -1058,13 +1062,20 @@ int main(int argc, char *argv[]) {
         return 1;
     }
     if(quest_save){
-        if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
-        st_save_store_slots(sram,&game);
+        if(st_campaign_event(&game)==ST_EVENT_MOON_CLAIM){
+            STHighScores scores;
+            if(!st_save_load_scores_slots(&scores,sram) ||
+               !st_career_finish(&game,&scores,ST_CAREER_CHARTERED))return 1;
+            st_save_store_profile_slots(sram,&game,&scores);
+        }else{
+            if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+            st_save_store_slots(sram,&game);
+        }
         return fwrite(sram,1,sizeof(sram),stdout)==sizeof(sram)?0:1;
     }
     if(quest_purchase || quest_accept){
         if(quest_accept && st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
-        printf("%lu %d %u %u %u %u %lu %lu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %d %u %u %u %u %u %d %u %u %u %u\n",
+        printf("%lu %d %u %u %u %u %lu %lu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %d %u %u %u %u %u %d %u %u %u %u %u %u %u %u\n",
             (unsigned long)game.credits,(int)game.police_score,
             (unsigned)game.commander_pilot,(unsigned)game.commander_fighter,
             (unsigned)game.commander_trader,(unsigned)game.commander_engineer,
@@ -1085,7 +1096,8 @@ int main(int argc, char *argv[]) {
             (unsigned)game.scarab_status,(unsigned)st_boss_monster_hull(&game),
             (int)game.shield[0],(unsigned)game.shield_strength[0],
             (unsigned)game.hull,(unsigned)st_game_hull_max(&game),
-            (unsigned)game.lottery_location);
+            (unsigned)game.lottery_location,(unsigned)game.experiment_status,
+            (unsigned)game.rip_probability,(unsigned)game.experiment_news,(unsigned)game.game_over);
         return 0;
     }
     if(read_stock){
