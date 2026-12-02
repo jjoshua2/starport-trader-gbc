@@ -1,0 +1,92 @@
+/* Technology hue overlays on the original-coordinate local chart.
+ * GPL-2.0-or-later. Each admitted marker is an exact 8x8 OBJ, with
+ * a dim/near raster fallback already present in BG bank 1.
+ */
+#pragma bank 20
+#include <gb/gb.h>
+#include <gb/cgb.h>
+#include <string.h>
+#include "local_chart_markers.h"
+#define TECH_TILE 240u
+#define CURSOR_TILE 255u
+/* Same four technology families as the full technology chart.
+ * Low/high levels differ in brightness. Far worlds use a muted
+ * family hue; their exact tech remains available in the full chart.
+ */
+static const palette_color_t tech_ink[4][4]={
+    {RGB(0,0,0),RGB(24,15,9),RGB(31,23,19),RGB(12,7,5)},
+    {RGB(0,0,0),RGB(13,24,14),RGB(22,31,21),RGB(6,12,7)},
+    {RGB(0,0,0),RGB(9,21,28),RGB(21,28,31),RGB(5,10,14)},
+    {RGB(0,0,0),RGB(24,14,29),RGB(31,24,31),RGB(12,7,15)}
+};
+/* BG0 local text ends at tile 216. OBJ0 240..244 are free. */
+static const uint8_t tech_tiles[5u*16u]={
+    0,0,0,0,0,0,8,0,28,0,8,0,0,0,0,0,
+    0,0,0,0,0,0,0,8,0,28,0,8,0,0,0,0,
+    0,0,0,0,8,0,28,0,62,0,28,0,8,0,0,0,
+    0,0,0,0,0,8,0,28,0,62,0,28,0,8,0,0,
+    0,0,0,0,0,0,0,0,12,12,12,12,0,0,0,0,
+};
+static const palette_color_t cursor_ink[4]={
+    RGB(1,4,9),RGB(18,19,20),RGB(25,26,27),RGB(31,31,29)
+};
+/* White corner brackets with a transparent center; quest gold
+ * square/diamond and tech hue remain visible underneath. */
+static const uint8_t cursor_tile[16]={
+    0xc3,0xc3,0x81,0x81,0,0,0,0,0,0,0,0,0x81,0x81,0xc3,0xc3
+};
+/* Four unused local BG palettes: blank/background cells using palette
+ * zero retain the identical space color. The map raster remains palette
+ * six, headings one, secondary text two and quest text four. */
+void st_local_tech_key(void) ST_GAME_BANKED {
+    static const uint8_t palette_ids[4]={0u,3u,5u,7u};
+    palette_color_t colors[4];
+    uint8_t i;
+    colors[0]=RGB(1,4,9);
+    for(i=0u;i<4u;i++){
+        colors[1]=tech_ink[i][1];
+        colors[2]=tech_ink[i][2];
+        colors[3]=tech_ink[i][3];
+        set_bkg_palette(palette_ids[i],1u,colors);
+        fill_bkg_rect_attributes(5u+i*2u,1u,2u,1u,palette_ids[i]);
+    }
+    VBK_REG=VBK_TILES;
+}
+void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n) ST_GAME_BANKED {
+    uint8_t scanlines[ST_LOCAL_HEIGHT],i,pass,slot=1u;
+    memset(scanlines,0,sizeof(scanlines));
+    for(i=0u;i<40u;i++)hide_sprite(i);
+    SPRITES_8x8;
+    VBK_REG=VBK_TILES;
+    set_sprite_data(TECH_TILE,5u,tech_tiles);
+    VBK_REG=VBK_ATTRIBUTES;
+    set_sprite_data(CURSOR_TILE,1u,cursor_tile);
+    VBK_REG=VBK_TILES;
+    set_sprite_palette(0u,4u,tech_ink[0]);
+    set_sprite_palette(7u,1u,cursor_ink);
+    set_sprite_tile(ST_LOCAL_CURSOR,CURSOR_TILE);
+    set_sprite_prop(ST_LOCAL_CURSOR,S_BANK|7u);
+    /* Home first, then all reachable stops, then distant worlds.
+     * Reserve OAM slot zero and one slot on every scanline for the
+     * independent moving reticle. Never exceed the hardware limit of
+     * ten sprites per line. Clipped or crowded stars retain BG shape. */
+    for(pass=0u;pass<3u;pass++)for(i=0u;i<n && slot<40u;i++){
+        const STLocalPoint *p=&points[i];
+        uint8_t home=(uint8_t)(p->world==g->current);
+        uint8_t near=(uint8_t)((p->kind&3u)==2u),y,tech,tile;
+        if((home?0u:near?1u:2u)!=pass)continue;
+        if(p->x<4u || p->x>=ST_LOCAL_WIDTH-4u || p->y<4u || p->y>=ST_LOCAL_HEIGHT-4u)continue;
+        for(y=p->y-4u;y<p->y+4u;y++)if(scanlines[y]>=9u)break;
+        if(y!=p->y+4u)continue;
+        for(y=p->y-4u;y<p->y+4u;y++)++scanlines[y];
+        tech=g->galaxy.systems[p->world].market.tech;
+        if(tech>=ST_TECH_LEVELS)tech=0u;
+        tile=home?(uint8_t)(TECH_TILE+2u+(tech&1u)):
+            near?(uint8_t)(TECH_TILE+(tech&1u)):TECH_TILE+4u;
+        set_sprite_tile(slot,tile);
+        set_sprite_prop(slot,tech>>1u);
+        move_sprite(slot,(uint8_t)(ST_LOCAL_X+p->x+4u),(uint8_t)(ST_LOCAL_Y+p->y+12u));
+        ++slot;
+    }
+    SHOW_SPRITES;
+}

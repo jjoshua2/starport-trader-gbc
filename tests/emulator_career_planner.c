@@ -683,7 +683,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=20u;
         game.galaxy.systems[game.current].stock[ST_GOOD_FURS]=0u;
         game.galaxy.systems[game.current].stock[ST_GOOD_ORE]=5u;
-    } else if (!strcmp(type, "--quest-navigator")) {
+    } else if (!strcmp(type, "--quest-navigator") || !strcmp(type, "--local-trade-chart") ||
+               !strcmp(type, "--local-low-fuel-quest")) {
         uint32_t seed;
         uint8_t home,found=0u;
         for(seed=1UL;seed<2000UL && !found;++seed){
@@ -700,8 +701,15 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             }
         }
         if(!found)return 1;
-        game.campaign.moon_bought=1u;game.campaign.medicine=1u;
-        game.experiment_status=1u;game.experiment_offer=ST_EVENT_NO_LOCATION;
+        /* Identical generated geometry for the normal-trading comparison,
+         * but do not activate quests merely to draw the chart. */
+        if(strcmp(type,"--local-trade-chart")){
+            game.campaign.moon_bought=1u;game.campaign.medicine=1u;
+            game.experiment_status=1u;game.experiment_offer=ST_EVENT_NO_LOCATION;
+            /* Retain the exact same generated galaxy and full tank
+             * capacity; only current fuel differs in this comparison. */
+            if(!strcmp(type,"--local-low-fuel-quest"))game.fuel=8u;
+        }
         st_game_mark_visited(&game,game.current);st_game_quotes(&game);
     } else if (!strcmp(type, "--voyage-fee-preview") ||
                !strcmp(type, "--voyage-fee-blocked") || !strcmp(type, "--voyage-debt-blocked")) {
@@ -831,10 +839,11 @@ int main(int argc, char *argv[]) {
     uint8_t read_progress=(uint8_t)(argc==2 && !strcmp(argv[1],"--profile-progress"));
     uint8_t read_stock=(uint8_t)(argc==2 && !strcmp(argv[1],"--stock-snapshot"));
     uint8_t quest_coordinates=(uint8_t)(argc==2 && !strcmp(argv[1],"--quest-coordinates"));
+    uint8_t local_coordinates=(uint8_t)(argc==2 && !strcmp(argv[1],"--local-coordinates"));
     uint8_t map_tech=(uint8_t)(argc==2 && !strcmp(argv[1],"--map-tech"));
     uint8_t map_layout=(uint8_t)(argc==2 && !strcmp(argv[1],"--map-layout"));
     uint8_t arrival_layout=(uint8_t)(argc==2 && !strcmp(argv[1],"--arrival-art-layout"));
-    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout && !map_tech && !quest_coordinates && !arrival_layout)
+    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout && !map_tech && !quest_coordinates && !arrival_layout && !local_coordinates)
         return write_fixture(argv[1], sram);
     if ((argc != 1 && argc != 2) || fread(sram, 1, sizeof(sram), stdin) != sizeof(sram) ||
         !st_save_load_slots(&game, sram)) {
@@ -848,6 +857,17 @@ int main(int argc, char *argv[]) {
             for(j=0u;j<ST_GOODS;j++)
                 printf("%s%u",j?" ":"",(unsigned)game.galaxy.systems[i].stock[j]);
             putchar('\n');
+        }
+        return 0;
+    }
+    if(local_coordinates){
+        const STSystem *home=&game.galaxy.systems[game.current];
+        printf("HOME %s %u %u %u %u\n",st_system_names[game.current],(unsigned)home->x,(unsigned)home->y,(unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game));
+        for(offset=0;offset<ST_SYSTEMS;offset++){
+            const STSystem *s=&game.galaxy.systems[offset];
+            printf("%s %u %u %u %u %s\n",st_system_names[offset],(unsigned)s->x,(unsigned)s->y,
+                (unsigned)st_map_is_reachable(&game,(uint8_t)offset),(unsigned)s->market.tech,
+                st_politics[s->market.politics].name);
         }
         return 0;
     }
