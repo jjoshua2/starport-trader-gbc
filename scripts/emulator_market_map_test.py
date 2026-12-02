@@ -7,7 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS
 
 
 def market_attributes(p):
@@ -893,7 +893,7 @@ def check_local_chart(build_rom,planner,directory):
         assert snapshot()==original and not p.memory[0xff40]&2
         press(p,"b")
         hub=screen_lines(p)
-        assert hub[17]=="START:SAVE SEL:INFO",hub
+        assert hub[17] in HUB_FOOTERS,hub
         press(p,"b")
         assert snapshot()==first,"Direct B local entry differs from START map scale"
         press(p,"b")
@@ -938,7 +938,7 @@ def check_local_chart(build_rom,planner,directory):
         press(p,"b")
         assert p.screen.image.convert("RGB").tobytes()==image.tobytes()
         press(p,"b")
-        assert screen_lines(p)[17]=="START:SAVE SEL:INFO"
+        assert screen_lines(p)[17] in HUB_FOOTERS
         assert banks()==initial,"Local chart or tracking wrote SRAM"
         print(f"LOCAL_CHART entry {frames}f; cursor {move}f; exact relative coordinates, tracking, confirmation, no SRAM writes",flush=True)
     finally:p.stop(save=False)
@@ -979,7 +979,7 @@ def check_local_chart(build_rom,planner,directory):
         verify_markers()
         assert snapshot()==first
         press(p,"b")
-        assert screen_lines(p)[17]=="START:SAVE SEL:INFO"
+        assert screen_lines(p)[17] in HUB_FOOTERS
         assert not p.memory[0xff40]&2 and banks()==initial
         print(f"LOCAL_CHART ordinary trading entry {ordinaryframes}f, technology hues, one cursor, no quest art or SRAM writes",flush=True)
     finally:p.stop(save=False)
@@ -1025,7 +1025,7 @@ def check_local_chart(build_rom,planner,directory):
             press(p,key)
             assert local_rows()[15].split()[0].lstrip("*") not in out
         press(p,"b")
-        assert screen_lines(p)[17]=="START:SAVE SEL:INFO"
+        assert screen_lines(p)[17] in HUB_FOOTERS
         assert banks()==initial
         print("PASS: distant visible quests remain gold without becoming selectable warps",flush=True)
     finally:p.stop(save=False)
@@ -1053,7 +1053,7 @@ def check_local_chart(build_rom,planner,directory):
                 assert pixel_index(x,y)==(2 if near else 1),(name,x,y,near)
         p.screen.image.save("build/smoke/navigator-local-long-range.png")
         press(p,"b")
-        assert screen_lines(p)[17]=="START:SAVE SEL:INFO"
+        assert screen_lines(p)[17] in HUB_FOOTERS
         assert not p.memory[0xff40]&2 and banks()==initial
         print(f"LOCAL_CHART long-range entry {longframes}f, stable 2px/pc capacity scale",flush=True)
     finally:p.stop(save=False)

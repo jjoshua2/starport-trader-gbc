@@ -302,7 +302,8 @@ def check_tech_docks(rom,planner):
                     assert all(p.memory[1,0x9800+16*32+x]&8 for x in range(20))
                     assert len(set(art))>=30
                     assert screen_lines(p)[7]=="> MARKET"
-                    assert screen_lines(p)[8]=="L:MKT R:MAP"
+                    assert screen_lines(p)[8]=="B:LOCAL MAP"
+                    assert screen_lines(p)[16]=="HOLD START:TITLE"
                     assert screen_lines(p)[9]=="GALAXY MAP"
                     first=complete_map(p)
                     press(p,"down")
