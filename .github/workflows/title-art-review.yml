@@ -52,18 +52,28 @@ jobs:
         run: python scripts/emulator_title_art_review.py build/title-before.gbc build/title-after.gbc build/career-replay-planner build/title-review
       - name: Four-family-slot title routing and unreadable-save safety
         run: python scripts/emulator_title_slots.py build/title-after.gbc build/career-replay-planner build/title-review/title-slots
-      - name: Production timing and save paths on approved title-on ROM
-        timeout-minutes: 6
+      - name: Full production controller regression suite on title-on ROM
+        timeout-minutes: 8
         env:
           STORY_FONT_REVIEW: '1'
+          STORY_WIDE_REVIEW: '1'
+          STORY_JAREK_REVIEW: '1'
+          STORY_EXPERIMENT_REVIEW: '1'
+          STORY_QUEST_OFFERS_REVIEW: '1'
+          STORY_QUEST_BATCH2_REVIEW: '1'
+          STORY_QUEST_BATCH3_REVIEW: '1'
+          STORY_QUEST_BATCH4_REVIEW: '1'
+          STORY_QUEST_BATCH5_REVIEW: '1'
+          STORY_QUEST_BATCH6_REVIEW: '1'
+          STORY_QUEST_BATCH7_REVIEW: '1'
+          STORY_QUEST_BATCH8_REVIEW: '1'
+          STORY_QUEST_BATCH9_REVIEW: '1'
+          STORY_QUEST_BATCH10_REVIEW: '1'
         run: |
           set -euo pipefail
-          python scripts/emulator_latency_test.py build/title-after.gbc
+          ROM=build/title-after.gbc PLANNER=build/career-replay-planner bash scripts/run-emulator-tests-parallel.sh 4
           python scripts/profile_startup.py build/title-after.gbc
-          python scripts/emulator_autosave_test.py build/title-after.gbc build/career-replay-planner
-          python scripts/emulator_compact_save_test.py build/title-after.gbc build/career-replay-planner
-          python scripts/emulator_service_test.py build/title-after.gbc build/career-replay-planner
-          python scripts/emulator_preview_career_test.py build/title-after.gbc build/career-replay-planner
+          python scripts/emulator_release_captures.py build/title-after.gbc build/career-replay-planner
       - name: Verify all production quest scenes coexist with the approved title
         run: python scripts/emulator_production_quests.py build/title-after.gbc build/career-replay-planner build/title-review/production-quests
       - name: Verify all eight native spaceports on the title-preview cartridge
