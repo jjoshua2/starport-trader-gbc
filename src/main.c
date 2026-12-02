@@ -25,6 +25,7 @@
 #include "sram_gb.h"
 #include "galaxy_render.h"
 #include "local_chart.h"
+#include "local_chart_cache.h"
 #include "trade_render.h"
 #include "trade_dialog_ui.h"
 #include "trade_screen.h"
@@ -196,6 +197,12 @@ static void apply_palette(void) {
 
 static void draw(void){
     uint8_t i;
+#ifdef ST_LOCAL_CACHE_ENABLED
+    /* Cache only uninterrupted landed map/hub/confirmation navigation.
+     * Other pages may mutate equipment, fuel, quests or career identity. */
+    if(arrival_frames || (page!=PAGE_MAP && page!=PAGE_HUB &&
+       page!=PAGE_WARP && page!=PAGE_AVERAGE))st_local_cache_reset();
+#endif
     if(arrival_frames || page==PAGE_TITLE || page==PAGE_SETUP || page==PAGE_ENDING ||
        page==PAGE_FLIGHT_HELP || page==PAGE_RANKINGS || page==PAGE_RESTART || page==PAGE_SLOT_SELECT)
         st_audio_set_scene(ST_MUSIC_NONE);
@@ -943,7 +950,11 @@ static void press(uint8_t key){
         if(key & J_B)page=PAGE_MAP;
         else if(key & J_SELECT){average_difference=(uint8_t)((game.preferences&ST_PREF_PRICE_DIFF)!=0u);page=PAGE_AVERAGE;}
         else if(key & J_A){
-            uint8_t rc=warp_error==ST_TRAVEL_WILD_UNARMED ? st_game_travel_dismiss_wild(&game,target,jump_mode) :
+            uint8_t rc;
+#ifdef ST_LOCAL_CACHE_ENABLED
+            st_local_cache_reset();
+#endif
+            rc=warp_error==ST_TRAVEL_WILD_UNARMED ? st_game_travel_dismiss_wild(&game,target,jump_mode) :
                 jump_mode ? st_game_singularity(&game,target) : st_game_travel(&game,target);
             if(rc==ST_TRADE_OK){
                 if(game.game_over){
