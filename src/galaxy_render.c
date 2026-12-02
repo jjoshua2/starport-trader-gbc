@@ -88,6 +88,11 @@ static const uint8_t tech_tiles[4u*16u]={
 #undef SHADE_FAR
 #undef SHADE_NEAR
 static uint8_t chart_index(uint8_t x,uint8_t y);
+#ifdef ST_MAP_NAV_REFERENCE
+#define MAP_CELL(system) chart_index(st_map_column(system),st_map_row(system))
+#else
+#define MAP_CELL(system) st_map_cell(system)
+#endif
 /* Reuse the original chart buffer, first as cell kind + technology,
  * then as attributes. Only one 18-byte temporary tile row is needed.
  * Reference per-draw scan. Respect reachable-star collision priority. */
@@ -96,7 +101,7 @@ static void color_tech_layer(const STGame *g,uint8_t *chart,const uint8_t *bits)
     uint8_t i;
     for(i=0u;i<ST_SYSTEMS;i++){
         const STSystem *s=&g->galaxy.systems[i];
-        uint8_t idx=chart_index(st_map_column(s),st_map_row(s)),old=chart[idx],code,near;
+        uint8_t idx=MAP_CELL(s),old=chart[idx],code,near;
         if(!(old&0x80u))continue;
         near=(uint8_t)!!(bits[i>>3]&(1u<<(i&7u)));
         if(near!=((old&0x40u)!=0u))continue;
@@ -263,11 +268,8 @@ static const uint8_t gauge_tiles[5u*16u]={
 static uint8_t chart_index(uint8_t x,uint8_t y){
     return (uint8_t)((y-ST_MAP_Y0)*ST_MAP_COLUMNS+x-ST_MAP_X0);
 }
-static void chart_mark(uint8_t *chart,uint8_t x,uint8_t y,uint8_t tile){
-    chart[chart_index(x,y)]=tile;
-}
 static void mark(uint8_t *chart,const STSystem *system,uint8_t tile){
-    chart_mark(chart,st_map_column(system),st_map_row(system),tile);
+    chart[MAP_CELL(system)]=tile;
 }
 
 static void draw_route(uint8_t *chart,const STSystem *from,const STSystem *to){
@@ -309,8 +311,7 @@ static uint8_t quest_overlay(const STGame *g,uint8_t *chart,const uint8_t *world
     *selected_quest=0u;
     for(i=0u;i<count;i++){
         uint8_t world=worlds[i];
-        uint8_t cell=chart_index(st_map_column(&g->galaxy.systems[world]),
-                                 st_map_row(&g->galaxy.systems[world]));
+        uint8_t cell=MAP_CELL(&g->galaxy.systems[world]);
         if(world==selected)*selected_quest=1u;
         if(st_map_is_reachable(g,world))near=1u;
         if(chart[cell]!=TILE_STAR_HOME && chart[cell]!=TILE_TRACKED)
@@ -417,7 +418,7 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8
          * disagreements become MIXED. Dynamic overlays come later. */
         for(i=0u;i<ST_SYSTEMS;i++,system++){
             if(i!=g->current){
-                uint8_t cell=chart_index(st_map_column(system),st_map_row(system));
+                uint8_t cell=MAP_CELL(system);
                 uint8_t kind=(*byte&mask)?0xc0u:0x80u,old=chart[cell];
                 if((old&0xc0u)<=kind){
                     uint8_t tech=system->market.tech<ST_TECH_LEVELS?
@@ -441,7 +442,7 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8
     {
         for(i=0;i<ST_SYSTEMS;i++,system++){
             if(i!=g->current){
-                uint8_t cell=chart_index(st_map_column(system),st_map_row(system));
+                uint8_t cell=MAP_CELL(system);
                 if(*byte&mask)chart[cell]=TILE_STAR_REACHABLE;
                 else if(!chart[cell])chart[cell]=TILE_STAR_FAR;
             }

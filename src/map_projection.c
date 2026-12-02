@@ -52,6 +52,31 @@ static const uint8_t row_for_y[256]={
 };
 uint8_t st_map_column(const STSystem *system){return column_for_x[system->x];}
 uint8_t st_map_row(const STSystem *system){return row_for_y[system->y];}
+#if !defined(__SDCC) || !defined(ST_MAP_NAV_REFERENCE)
+/* Direct linear chart offset, avoiding two calls and a multiplication for
+ * each of the 120 worlds. Same exact clamping as the original projection. */
+static const uint8_t cell_row_offset[256]={
+    0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,18u,18u,18u,
+    18u,18u,18u,18u,18u,18u,18u,18u,18u,36u,36u,36u,36u,36u,36u,36u,
+    36u,36u,36u,36u,36u,54u,54u,54u,54u,54u,54u,54u,54u,54u,54u,54u,
+    54u,72u,72u,72u,72u,72u,72u,72u,72u,72u,72u,72u,72u,72u,90u,90u,
+    90u,90u,90u,90u,90u,90u,90u,90u,90u,90u,108u,108u,108u,108u,108u,108u,
+    108u,108u,108u,108u,108u,108u,126u,126u,126u,126u,126u,126u,126u,126u,126u,126u,
+    126u,126u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,
+    144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,
+    144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,
+    144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,
+    144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,
+    144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,
+    144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,
+    144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,
+    144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,
+    144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,144u,
+};
+uint8_t st_map_cell(const STSystem *system){
+    return (uint8_t)(cell_row_offset[system->y]+column_for_x[system->x]-ST_MAP_X0);
+}
+#endif
 static inline uint8_t direct_range(const STSystem *a,const STSystem *b,uint8_t fuel){
     uint8_t dx=a->x>=b->x?a->x-b->x:b->x-a->x;
     uint8_t dy=a->y>=b->y?a->y-b->y:b->y-a->y;
@@ -63,6 +88,36 @@ uint8_t st_map_is_reachable(const STGame *g,uint8_t next) ST_MAP_BANKED {
     if(direct_range(&g->galaxy.systems[g->current],&g->galaxy.systems[next],g->fuel))return 1u;
     return st_is_wormhole_route(&g->galaxy,g->current,next);
 }
+
+#if !defined(__SDCC) || !defined(ST_MAP_NAV_REFERENCE)
+/* One banked entry per cursor move, rather than one per rejected world.
+ * Advance the existing index and pointer together, wrapping explicitly.
+ * Resolve the directed wormhole once; no persistent cache or mutation. */
+uint8_t st_map_next_target(const STGame *g,uint8_t previous,uint8_t forward) ST_MAP_BANKED {
+    uint8_t idx=previous,n,exit=ST_SYSTEMS;
+    const STSystem *world,*home;
+    if(g->current>=ST_SYSTEMS || previous>=ST_SYSTEMS)return previous;
+    home=&g->galaxy.systems[g->current];
+    world=&g->galaxy.systems[idx];
+    for(n=0u;n<ST_WORMHOLES;n++){
+        if(g->galaxy.wormholes[n]==g->current){
+            exit=g->galaxy.wormholes[n+1u==ST_WORMHOLES?0u:n+1u];
+            break;
+        }
+    }
+    for(n=0u;n<ST_SYSTEMS;n++){
+        if(forward){
+            if(++idx==ST_SYSTEMS){idx=0u;world=g->galaxy.systems;}
+            else ++world;
+        }else{
+            if(!idx){idx=ST_SYSTEMS-1u;world=&g->galaxy.systems[idx];}
+            else {--idx;--world;}
+        }
+        if(idx!=g->current && (idx==exit || direct_range(home,world,g->fuel)))return idx;
+    }
+    return previous;
+}
+#endif
 
 /* A full chart needs every reachable destination. Resolve the single
  * directed wormhole exit once instead of scanning six entries 120 times.

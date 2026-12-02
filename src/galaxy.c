@@ -499,8 +499,18 @@ uint8_t st_reachable_count(const STGalaxy *g,uint8_t index,uint8_t tank){
 #if ST_CLOSE_DIST != 13 || ST_MIN_DIST != 6
 #error Regenerate exact placement radius tables when changing distances
 #endif
+#if defined(__SDCC) && !defined(ST_PLACEMENT_REFERENCE) && !defined(ST_HEADROOM_REFERENCE) && !defined(ST_STARTUP_REFERENCE)
+#define ST_FAST_PLACEMENT 1
+#endif
+#ifndef ST_FAST_PLACEMENT
 static const uint8_t close_y[ST_CLOSE_DIST]={12,12,12,12,12,11,11,10,10,9,8,6,4};
 static const uint8_t reject_y[ST_MIN_DIST+2]={7,6,6,6,5,4,3,0};
+#endif
+#if defined(ST_FAST_PLACEMENT) || !defined(__SDCC)
+/* Low nibble: maximum close dy. High nibble: maximum reject dy + 1,
+ * or zero when no dy can collide. Shared with the SM83 routine. */
+const uint8_t st_placement_limits[ST_CLOSE_DIST]={0x8cu,0x7cu,0x7cu,0x7cu,0x6cu,0x5bu,0x4bu,0x1au,0x0au,0x09u,0x08u,0x06u,0x04u};
+#endif
 #ifndef __SDCC
 /* Exhaustive reference verification of the tables, excluded from the ROM. */
 uint8_t st_test_placement_limits(void){
@@ -510,6 +520,8 @@ uint8_t st_test_placement_limits(void){
             uint16_t sq=(uint16_t)(dx*dx+dy*dy);
             if((dx<ST_CLOSE_DIST && dy<=close_y[dx])!=(sq<ST_CLOSE_DIST*ST_CLOSE_DIST))return 0;
             if((dx<=ST_MIN_DIST+1 && dy<=reject_y[dx])!=(sq<=(ST_MIN_DIST+1)*(ST_MIN_DIST+1)))return 0;
+            if((dx<ST_CLOSE_DIST && dy<=(st_placement_limits[dx]&15u))!=(sq<ST_CLOSE_DIST*ST_CLOSE_DIST))return 0;
+            if((dx<ST_CLOSE_DIST && dy<(st_placement_limits[dx]>>4))!=(sq<=(ST_MIN_DIST+1)*(ST_MIN_DIST+1)))return 0;
         }
     }
     return 1;
@@ -533,13 +545,126 @@ uint8_t st_test_placement_limits(void){
 #define ST_PLACEMENT_CLOSE 1u
 #define ST_PLACEMENT_REJECT 2u
 typedef struct {
+#ifdef ST_FAST_PLACEMENT
+    /* Two aligned pages: head/next in page P; x/y in page P+1.
+     * Each 128-byte lane is addressed by setting/clearing bit 7 of L. */
+    uint8_t head[128],next[128],x[128],y[128];
+#else
     uint8_t head[ST_CELL_COUNT],next[ST_SYSTEMS];
 #ifndef ST_STARTUP_REFERENCE
     /* Temporary compact coordinate cache avoids stride-28 multiplication
      * to inspect each candidate neighbor. Never part of a saved galaxy. */
     uint8_t x[ST_SYSTEMS],y[ST_SYSTEMS];
 #endif
+#endif
 } STPlacementGrid;
+#ifdef ST_FAST_PLACEMENT
+typedef char st_placement_page_layout[(sizeof(STPlacementGrid)==512u && ST_CELL_COUNT<=128u && ST_SYSTEMS<=128u)?1:-1];
+
+/* Scan one contiguous row of grid cells. Caller aligns the two scratch
+ * pages; wx/wy are the candidate coordinates. Oldcall ABI, byte args at
+ * SP+2..7, result in DE (0 far, 1 close, 2 collision). No bank changes,
+ * no interrupt masking, no writes to the grid. A collision overrides
+ * closeness in any row. Stack arguments count/close are private copies.
+ * B/C keep candidate coordinates, H/L the current indexed lane, D/E
+ * are scratch. Only one cell and one neighbor pointer need saving.
+ */
+uint16_t st_placement_row_fast(uint8_t page,uint8_t wx,uint8_t wy,uint8_t first,uint8_t count,uint8_t close) __sdcccall(0) __naked {
+    __asm
+        ldhl sp,#2
+        ld d,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld l,(hl)
+        ld h,d
+001$:
+        push hl
+        ld a,(hl)
+        cp #120
+        jr nc,009$
+        ld l,a
+        inc h
+002$:
+        ; X lane: reject obviously distant neighbors before Y lookup.
+        ld a,(hl)
+        sub b
+        jr nc,003$
+        cpl
+        inc a
+003$:
+        cp #13
+        jr nc,008$
+        ld d,a
+        set 7,l
+        ld a,(hl)
+        sub c
+        jr nc,004$
+        cpl
+        inc a
+004$:
+        ld e,a
+        push hl
+        ld hl,#_st_placement_limits
+        ld a,l
+        add a,d
+        ld l,a
+        jr nc,005$
+        inc h
+005$:
+        ld a,(hl)
+        ld d,a
+        and #0x0f
+        cp e
+        jr c,007$
+        ld a,d
+        swap a
+        and #0x0f
+        cp e
+        jr c,006$
+        jr z,006$
+        ; Strict dy < reject limit. Discard both saved pointers.
+        pop hl
+        pop hl
+        ld de,#2
+        ret
+006$:
+        ; Two saved pointers (4 bytes) + original SP+7 = SP+11.
+        ldhl sp,#11
+        ld (hl),#1
+007$:
+        pop hl
+008$:
+        ; Next lane shares the neighbor index in the preceding page.
+        set 7,l
+        dec h
+        ld a,(hl)
+        cp #120
+        jr nc,009$
+        ld l,a
+        inc h
+        jr 002$
+009$:
+        pop hl
+        inc l
+        ld d,h
+        ld e,l
+        ldhl sp,#6
+        dec (hl)
+        jr z,010$
+        ld h,d
+        ld l,e
+        jr 001$
+010$:
+        inc hl
+        ld e,(hl)
+        ld d,#0
+        ret
+    __endasm;
+}
+#endif
 static uint8_t placement_cell(const STSystem *w){
     return (uint8_t)((w->y>>4)*ST_CELL_STRIDE+(w->x>>4));
 }
@@ -670,7 +795,10 @@ uint8_t st_find_start(STGalaxy *g){
     return find_start_fallback(g);
 }
 static uint8_t placement_check(const STGalaxy *g,const STPlacementGrid *grid,const STSystem *w){
-    uint8_t x,y,row,close=0u;
+    uint8_t y,row,close=0u;
+#ifndef ST_FAST_PLACEMENT
+    uint8_t x;
+#endif
 #ifndef ST_STARTUP_REFERENCE
     const uint8_t wx=w->x,wy=w->y;
     (void)g;
@@ -682,6 +810,16 @@ static uint8_t placement_check(const STGalaxy *g,const STPlacementGrid *grid,con
     if(maxx>=ST_CELL_COLS)maxx=ST_CELL_COLS-1u;
     if(maxy>=ST_CELL_ROWS)maxy=ST_CELL_ROWS-1u;
     row=(uint8_t)(miny*ST_CELL_STRIDE);
+#ifdef ST_FAST_PLACEMENT
+    {
+        uint8_t page=(uint8_t)((uint16_t)grid>>8);
+        uint8_t count=(uint8_t)(maxx-minx+1u);
+        for(y=miny;y<=maxy;y++,row+=ST_CELL_STRIDE){
+            close=(uint8_t)st_placement_row_fast(page,wx,wy,(uint8_t)(row+minx),count,close);
+            if(close==ST_PLACEMENT_REJECT)return close;
+        }
+    }
+#else
     for(y=miny;y<=maxy;y++,row+=ST_CELL_STRIDE){
         for(x=minx;x<=maxx;x++){
             uint8_t j=grid->head[row+x];
@@ -703,6 +841,7 @@ static uint8_t placement_check(const STGalaxy *g,const STPlacementGrid *grid,con
             }
         }
     }
+#endif
     return close;
 }
 #ifndef __SDCC
@@ -774,14 +913,22 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
         30u;
 #endif
 #endif
-    STPlacementGrid grid;
+#ifdef ST_FAST_PLACEMENT
+    /* Up to 255 bytes padding; lifetime is this startup call only.
+     * The stack remains in normal WRAM bank 1 throughout. */
+    uint8_t grid_storage[sizeof(STPlacementGrid)+255u];
+    STPlacementGrid *grid=(STPlacementGrid *)(((uint16_t)grid_storage+255u)&0xff00u);
+#else
+    STPlacementGrid grid_storage;
+    STPlacementGrid *grid=&grid_storage;
+#endif
     STSystem *w=g->systems;
 #if defined(__SDCC) && !defined(ST_RNG_LEGACY) && !defined(ST_RNG_C_REFERENCE) && !defined(ST_STARTUP_REFERENCE)
     uint8_t *rng=(uint8_t *)&g->rng_state;
 #endif
     if(difficulty>=ST_DIFFICULTIES)return 0;
     memset(g,0,sizeof(*g));
-    memset(grid.head,ST_SYSTEMS,sizeof(grid.head));
+    memset(grid->head,ST_SYSTEMS,sizeof(grid->head));
     g->rng_state=seed ? seed : 0x6d2b79f5UL;
     while(index<ST_SYSTEMS) {
         uint8_t cell;
@@ -810,7 +957,7 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
             w->x=(uint8_t)(1+GENERATION_ROLL(rng,g,ST_GALAXY_WIDTH-2));
             w->y=(uint8_t)(1+GENERATION_ROLL(rng,g,ST_GALAXY_HEIGHT-2));
             {
-                uint8_t verdict=placement_check(g,&grid,w);
+                uint8_t verdict=placement_check(g,grid,w);
 #ifndef __SDCC
                 assert(verdict==placement_reference(g,w,index));
 #endif
@@ -837,10 +984,10 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
              ? (uint8_t)(1+GENERATION_ROLL(rng,g,7)) : 0;
         init_stock(g,w,difficulty,1u);
         cell=placement_cell(w);
-        grid.next[index]=grid.head[cell];
-        grid.head[cell]=index;
+        grid->next[index]=grid->head[cell];
+        grid->head[cell]=index;
 #ifndef ST_STARTUP_REFERENCE
-        grid.x[index]=w->x;grid.y[index]=w->y;
+        grid->x[index]=w->x;grid->y[index]=w->y;
 #endif
         ++index;++w;
 #ifdef ST_HEADROOM_REFERENCE
@@ -887,24 +1034,24 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
         }
     }
 #else
-    memset(grid.next,ST_WORMHOLES,sizeof(grid.next));
-    for(i=0;i<ST_WORMHOLES;i++)grid.next[g->wormholes[i]]=i;
+    memset(grid->next,ST_WORMHOLES,sizeof(grid->next));
+    for(i=0;i<ST_WORMHOLES;i++)grid->next[g->wormholes[i]]=i;
     for(i=0;i<ST_SYSTEMS;i++){
         uint8_t x,y,wh;
         j=(uint8_t)GENERATION_ROLL(rng,g,ST_SYSTEMS);
-        if(grid.next[j]<ST_WORMHOLES)continue;
-        x=grid.x[i];y=grid.y[i];
-        grid.x[i]=grid.x[j];grid.y[i]=grid.y[j];
-        grid.x[j]=x;grid.y[j]=y;
-        wh=grid.next[i];
+        if(grid->next[j]<ST_WORMHOLES)continue;
+        x=grid->x[i];y=grid->y[i];
+        grid->x[i]=grid->x[j];grid->y[i]=grid->y[j];
+        grid->x[j]=x;grid->y[j]=y;
+        wh=grid->next[i];
         if(wh<ST_WORMHOLES){
-            grid.next[i]=ST_WORMHOLES;grid.next[j]=wh;
+            grid->next[i]=ST_WORMHOLES;grid->next[j]=wh;
             g->wormholes[wh]=j;
         }
     }
     w=g->systems;
     for(i=0;i<ST_SYSTEMS;i++,w++){
-        w->x=grid.x[i];w->y=grid.y[i];
+        w->x=grid->x[i];w->y=grid->y[i];
     }
 #endif
     for(i=0;i<ST_WORMHOLES;i++){
