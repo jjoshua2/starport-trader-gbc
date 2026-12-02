@@ -2,7 +2,8 @@
 #ifndef ST_HUB_LANDSCAPE_H
 #define ST_HUB_LANDSCAPE_H
 #include <stdint.h>
-/* The full rollout stays opt-in while native art and timing are reviewed. */
+/* Full-size builds enable all eight scenes; compact/legacy diagnostics
+ * may deliberately retain the smaller panorama. */
 #if defined(ST_ALL_PORTS_PREVIEW) && !defined(ST_FRONTIER_PREVIEW)
 #define ST_FRONTIER_PREVIEW
 #endif

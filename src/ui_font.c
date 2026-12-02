@@ -8,7 +8,6 @@
 #include <gb/cgb.h>
 #include <gbdk/console.h>
 #include "ui_font.h"
-#define ST_UI_FONT_EXTERN
 #include "ui_font_tiles.h"
 void st_load_ui_font(void) __banked {
     VBK_REG=VBK_TILES;
@@ -32,31 +31,6 @@ void st_load_ui_font(void) __banked {
  */
 void st_ui_emphasis_load(void) __banked {
     VBK_REG=VBK_TILES;
-    /* The data-only object is linked first in this same ROM bank. Copy
-     * 53 aligned blocks in one early VBlank (well below the native
-     * terminal renderer's checked 103-block maximum). Tile 128 is at
-     * 0x8800 with either LCDC tile-addressing mode. No LCD blanking,
-     * new WRAM state or bank switch during the transfer. */
-    {
-        uint16_t src=(uint16_t)ui_heading_tiles;
-        if(_cpu==CGB_TYPE && !(src&15u) && src>=0x4000u &&
-           src<=0x8000u-53u*16u && (LCDC_REG&0x80u) &&
-           (HDMA5_REG&0x80u)){
-            if(LY_REG<144u || LY_REG>145u)wait_vbl_done();
-            disable_interrupts();
-            if(LY_REG>=144u && LY_REG<=145u && (HDMA5_REG&0x80u)){
-                HDMA1_REG=(uint8_t)(src>>8u);
-                HDMA2_REG=(uint8_t)src;
-                HDMA3_REG=0x08u;
-                HDMA4_REG=0u;
-                HDMA5_REG=52u;
-                enable_interrupts();
-                return;
-            }
-            enable_interrupts();
-        }
-    }
-    /* Standard GBDK copy for non-CGB or if any DMA guard fails. */
     set_bkg_data(ST_UI_EMPHASIS_BASE,53u,ui_heading_tiles);
 }
 

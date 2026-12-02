@@ -33,6 +33,9 @@ def page(p,label):
     elif label=="hub":
         assert screen_lines(p)[17] in HUB_FOOTERS
         assert not p.memory[0xff40]&2
+    elif label=="report":
+        assert any(row.startswith("PORT REPORT") for row in (screen_lines(p)[0],screen_lines(p)[3])),screen_lines(p)
+        assert not p.memory[0xff40]&2
     else:raise AssertionError(label)
     assert p.memory[0xff42]==p.memory[0xff43]==0
     assert not p.memory[0xff40]&0x28
@@ -62,6 +65,16 @@ def transition(p,key,label,expected=None):
     assert state(p)==expected,(label,"display or OAM changed after completed frame")
     return frame
 
+def protected_wram(p):
+    # Bank 3 legitimately belongs to the galaxy map. Bank 4 owns only
+    # offsets 0..4006 in the cache build. Check all other spare banks and
+    # the unused tail, including the final byte of each WRAM region.
+    def region(bank,start):
+        return bytes(p.memory[bank,start:0xdfff])+bytes([p.memory[bank,0xdfff]])
+    assert (p.memory[0xff70]&7)<=1, "live stack bank was not restored"
+    return tuple(region(b,0xd000) for b in (2,5,6,7))+(region(4,0xd000+4007),)
+
+
 def exercise(rom,initial,target=None,expected=None):
     with TemporaryDirectory(prefix="starport-local-latency-") as tmp:
         local=Path(tmp)/"chart.gbc"
@@ -81,9 +94,12 @@ def exercise(rom,initial,target=None,expected=None):
                 press(p,"a");press(p,"b");press(p,"b")
             page(p,"hub")
             out=[]
+            guards=protected_wram(p) if "--cache" in sys.argv else None
             def step(key,label):
                 want=None if expected is None else expected[len(out)][1]
                 out.append((label,transition(p,key,label,want)))
+                if guards is not None:
+                    assert protected_wram(p)==guards,(label,"unrelated WRAM or bank-4 tail changed")
                 if label.startswith("local") and target:
                     assert local_rows(p)[1].startswith("Goal: "+target),local_rows(p)
             step("b","local-direct")
@@ -92,6 +108,15 @@ def exercise(rom,initial,target=None,expected=None):
             step("b","hub")
             step("b","local-repeat")
             step("b","hub")
+            if guards is not None:
+                step("select","report")
+                step("b","hub")
+                # Deliberately corrupt the cached top-border tile while
+                # outside its permitted lifetime. A miss must regenerate
+                # the border even though the chart key has not changed.
+                p.memory[4,0xd000]=p.memory[4,0xd000]^0xff
+                step("b","local-invalidated")
+                step("b","hub")
             assert cartridge(p)==before,"Read-only navigation wrote cartridge SRAM"
             return out
         finally:p.stop(save=False)
@@ -112,7 +137,12 @@ def main():
             print(f"LOCAL_LATENCY {fixture} {label}: {a}f vs {b}f",flush=True)
             if label.startswith("local"):
                 fast.append(a);slow.append(b)
-                assert a<=b+1,(fixture,label,a,b)
+                # A cold miss copies sparse patterns into spare WRAM.
+                # Warm entries must save substantial time; record cold cost.
+                if "--cache" in sys.argv:
+                    if label in ("local-direct","local-invalidated"):assert a<=b+4,(fixture,label,a,b)
+                    else:assert a<=b-5,(fixture,label,a,b)
+                else:assert a<=b+1,(fixture,label,a,b)
     print(f"LOCAL_LATENCY entry mean {statistics.mean(fast):.2f}f vs {statistics.mean(slow):.2f}f "
           f"({statistics.mean(fast)/FPS*1000:.1f} vs {statistics.mean(slow)/FPS*1000:.1f}ms), "
           f"max {max(fast)}f vs {max(slow)}f",flush=True)
