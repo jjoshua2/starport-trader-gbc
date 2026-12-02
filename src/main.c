@@ -192,7 +192,10 @@ static void draw(void){
     st_clear_ship_portrait();
     st_ui_colors_clear();
     apply_palette();
-    cls();
+    /* The title and new-career loading paths establish the full map.
+     * Ordinary fixed-screen pages need only clear their visible cells. */
+    if(page==PAGE_TITLE)cls();
+    else st_ui_clear_screen();
     if(arrival_frames){
         gotoxy(1,14);printf("ARRIVING AT");
         gotoxy(1,15);printf("%s",st_system_names[game.current]);
