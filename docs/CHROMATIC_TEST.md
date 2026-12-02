@@ -11,6 +11,28 @@
 
 Use a cartridge and programmer that support the build’s MBC5 mapper, the exact candidate ROM size (4 MiB by default) and 32 KiB battery-backed SRAM (four distinct 8 KiB banks). Download the ROM artifact from a successful Actions run for the exact candidate commit; extract the .gbc and compute its SHA-256 before programming. A passing emulator run is not a physical result. Follow the cartridge maker’s programming instructions and back up existing SRAM before replacing either the ROM or a saved career. Keep the checked ROM and a copy of its SRAM together.
 
+### Before programming: match the software-accepted candidate
+
+Download and extract `starport-trader-tested-gbc` and `v1-software-acceptance`
+from the **same successful aggregate acceptance run**. From the repository,
+run the read-only preflight (no programmer or SRAM dumps required):
+
+```sh
+python3 scripts/verify_chromatic_readback.py distribution \
+  --preflight --acceptance-record acceptance/software-acceptance.json
+```
+
+This checks the package SHA-256 manifest, declared mapper/size/header
+checksum, source commit, ROM and source ZIP hashes against the downloaded
+software acceptance record, all eight required workflows, and a nonempty
+capture count. A mismatch means stop and retrieve the matching artifacts.
+The result includes the record hash and run URL; keep it with the tester's
+log. It is a local consistency check, not authentication of the CI record,
+physical readback, or visual approval. Retrieve evidence directly from the
+trusted GitHub run. The later full readback command also accepts
+`--acceptance-record acceptance/software-acceptance.json` to bind both
+reports to the same candidate. Back up the cartridge before programming.
+
 | Check | Pass condition | Result |
 | --- | --- | --- |
 | CGB speed | Confirm title, ordinary play, audio, menu transitions and autosaves run normally. Create, replace and resume careers; verify both native double-speed transitions for flicker, freezes or lost input on Chromatic and original GBC if available. | |

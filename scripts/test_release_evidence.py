@@ -139,6 +139,58 @@ class EvidenceTest(unittest.TestCase):
             bank_budget(render(fixed[:-1]+[("_GSFINAL",0x171F,1)]+switch))
 
 
+    def test_chromatic_acceptance_preflight(self):
+        import subprocess
+        import sys
+        from verify_chromatic_readback import verify_package, verify_acceptance_record, sha
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            rom = bytearray(4096*1024)
+            rom[0x143] = 0xc0
+            rom[0x147:0x14a] = bytes((0x1b,7,3))
+            check = 0
+            for value in rom[0x134:0x14d]:
+                check = (check-value-1)&255
+            rom[0x14d] = check
+            source = b"source fixture"
+            (p/"starport-trader.gbc").write_bytes(rom)
+            (p/"source.zip").write_bytes(source)
+            (p/"source-commit.txt").write_text("a"*40+"\n")
+            (p/"SHA256SUMS").write_text(f"{sha(rom)}  starport-trader.gbc\n{sha(source)}  source.zip\n")
+            identity = verify_package(p)
+            evidence = {**identity, "passed_workflows": ["build","bank","encounter","score",
+                        "stress","generation","coverage","startup"], "native_screenshots":231,
+                        "workflow_run":"https://example.test/run", "hardware_verified":False,
+                        "visual_quality_accepted":False}
+            record_path = p/"software-acceptance.json"
+            record_path.write_text(json.dumps(evidence))
+            self.assertTrue(verify_acceptance_record(identity, record_path)["software_record_matches"])
+            script = Path(__file__).resolve().with_name("verify_chromatic_readback.py")
+            cmd = [sys.executable, str(script), str(p), "--preflight", "--acceptance-record", str(record_path)]
+            before = {path:path.read_bytes() for path in p.iterdir()}
+            result = json.loads(subprocess.check_output(cmd))
+            self.assertTrue(result["preflight_checks_pass"])
+            self.assertTrue(result["software_record_matches"])
+            self.assertFalse(result["hardware_verified"])
+            self.assertNotIn("readback_checks_pass", result)
+            self.assertEqual(before, {path:path.read_bytes() for path in p.iterdir()})
+            for edits in (
+                {"source_commit":"b"*40}, {"rom_sha256":"b"*64}, {"source_zip_sha256":"b"*64},
+                {"passed_workflows":evidence["passed_workflows"][:-1]},
+                {"passed_workflows":["build"]*8}, {"passed_workflows":[None]*8},
+                {"native_screenshots":0}, {"native_screenshots":True}, {"hardware_verified":True},
+                {"visual_quality_accepted":True}, {"workflow_run":""},
+            ):
+                record_path.write_text(json.dumps(dict(evidence, **edits)))
+                with self.assertRaises(ValueError):
+                    verify_acceptance_record(identity, record_path)
+            record_path.write_text(json.dumps(evidence))
+            for bad in (cmd+["--schema","17"], cmd[:-2], cmd[:3]):
+                self.assertNotEqual(subprocess.run(bad,capture_output=True).returncode, 0)
+            # A matching record cannot bypass package integrity or header checks.
+            (p/"SHA256SUMS").write_text("bad")
+            self.assertNotEqual(subprocess.run(cmd,capture_output=True).returncode, 0)
+
     def test_chromatic_readback_chain(self):
         from binascii import crc_hqx
         from verify_chromatic_readback import verify_rom, verify_sequence, sha
