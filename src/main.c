@@ -156,8 +156,20 @@ static uint8_t route_target(uint8_t from,uint8_t to){
 }
 static void choose_target(uint8_t direction){
     uint8_t n=0,idx=target;
+#ifndef ST_MAP_NAV_REFERENCE
+    if(!jump_mode){
+        target=st_map_next_target(&game,target,direction);
+        return;
+    }
+#endif
     while(n++ < ST_SYSTEMS) {
-        if(direction)idx=(uint8_t)((idx+1u)%ST_SYSTEMS);
+        if(direction){
+#ifdef ST_MAP_NAV_REFERENCE
+            idx=(uint8_t)((idx+1u)%ST_SYSTEMS);
+#else
+            if(++idx==ST_SYSTEMS)idx=0u;
+#endif
+        }
         else idx=(idx==0)?ST_SYSTEMS-1:idx-1;
         if(route_target(game.current,idx)){target=idx;return;}
     }
