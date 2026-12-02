@@ -24,11 +24,11 @@ for(const [x,y,c] of [[7,6,1],[145,6,2],[13,21,1],[148,35,1],[25,55,2],[12,77,1]
 line(25,53,25,57,2);line(23,55,27,55,1);p(25,55,3);
 // Single clean planet silhouette and orbit; one shared atmospheric ramp.
 ramp(48,48,112,80,3);
-const cx=117,cy=92,R=35;
+const cx=110,cy=91,R=36;
 function ellipse(front){
- for(let x=48;x<160;x++){
-  const dx=(x-110)/59;if(Math.abs(dx)>1)continue;
-  const y=Math.round(92+(x-110)*0.27+(front?1:-1)*12*Math.sqrt(1-dx*dx));
+ for(let x=59;x<=158;x++){
+  const dx=(x-109)/49;if(Math.abs(dx)>1)continue;
+  const y=Math.round(91-(x-109)*0.26+(front?1:-1)*12*Math.sqrt(1-dx*dx));
   p(x,y,front?3:1);if(front)p(x,y+1,2);
  }
 }
@@ -36,10 +36,14 @@ ellipse(false);
 for(let y=48;y<128;y++)for(let x=48;x<160;x++){
  const dx=x-cx,dy=y-cy,d=dx*dx+dy*dy;if(d>R*R)continue;
  const light=-dx*2-dy*2;
- let c=light>42?2:light>-10?1:0;
- const band=y+Math.floor(dx*dx/80)+Math.floor(dx/6);
- if(light>25&&((band>=79&&band<83)||(band>=99&&band<102)))c=3;
- if(d>=(R-2)*(R-2)&&light>0)c=3;
+ // Keep the dark side legible against space. Soften the terminator in
+ // a narrow band; no noisy full-field dithering.
+ let c=light>33?2:1;
+ if(light>=24&&light<=43)c=((x+y)&1)?2:1;
+ const band=y+Math.floor(dx*dx/100)+Math.floor(dx/8);
+ if(light>55&&((band>=76&&band<79)||(band>=96&&band<98)))c=3;
+ if(d>=(R-2)*(R-2)&&light>8)c=3;
+ else if(d>=(R-1)*(R-1)&&light<=8)c=2;
  p(x,y,c);
 }
 ellipse(true);
