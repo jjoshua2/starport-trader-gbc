@@ -13,6 +13,15 @@ ROM_BANKS ?= 256
 ifeq ($(filter $(ROM_BANKS),32 64 128 256),)
 $(error ROM_BANKS must be 32, 64, 128 or 256)
 endif
+# Full-size cartridges use the owner-approved eight landed spaceports.
+# Retain an explicit legacy diagnostic and the 32-bank development build.
+# Append even to command-line GBC_CPPFLAGS so unrelated A/B flags do not
+# silently revert the UI. An explicit T0-only preview remains available.
+ifneq ($(ROM_BANKS),32)
+ifeq (,$(findstring -DST_LEGACY_PORTS,$(GBC_CPPFLAGS))$(findstring -DST_FRONTIER_PREVIEW,$(GBC_CPPFLAGS))$(findstring -DST_ALL_PORTS_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_ALL_PORTS_PREVIEW
+endif
+endif
 ROM = build/starport-trader-preview.gbc
 GAME_SOURCES = src/original_market.c src/galaxy.c src/quest_seed.c src/quest_scan.c src/game.c src/bank_rules.c \
     src/encounter_game.c src/encounter_trade.c src/encounter_policy.c src/encounter_rules.c src/opponent.c src/encounter_session.c src/arrival.c \

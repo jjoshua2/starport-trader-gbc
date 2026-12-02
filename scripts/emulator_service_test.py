@@ -103,14 +103,24 @@ def check_dock_visuals(p):
     art=dock_art(p,7)
     p.tick(1,render=True)
     p.screen.image.save(out/"dock-hub.png")
-    check_condition_gauge(p,1,2,4,9*40//14)
-    check_condition_gauge(p,8,2,3,32)
+    scene=terminal_hud(p) is not None
+    if scene:
+        check_condition_gauge(p,4,2,4,9*40//14)
+        check_condition_gauge(p,14,2,3,32)
+        check_native_berth(p,1,1)
+        assert terminal_label(p,0) is True and terminal_label(p,1) is False
+    else:
+        check_condition_gauge(p,1,2,4,9*40//14)
+        check_condition_gauge(p,8,2,3,32)
+        assert p.memory[1,0x9800+7*32]==6
     assert len(p.screen.image.convert("RGB").crop((96,56,160,128)).getcolors())>=3
-    assert p.memory[1,0x9800+7*32]==6
     first=complete_map(p)
     press(p,"down")
     second=complete_map(p)
-    assert p.memory[1,0x9800+9*32]==6 and p.memory[1,0x9800+7*32]==0
+    if scene:
+        assert terminal_label(p,1) is True and terminal_label(p,0) is False
+    else:
+        assert p.memory[1,0x9800+9*32]==6 and p.memory[1,0x9800+7*32]==0
     assert dock_art(p,7)==art
     press(p,"up")
     assert complete_map(p)==first
@@ -213,7 +223,11 @@ def check_tips(rom,planner):
             rows=screen_lines(p)
             assert rows[3]=="Credits: 970" and read_hub_fuel(p)=="14/14",rows
             # Returned to the styled hub, not a blank attribute plane.
-            assert p.memory[1,0x9800+3*32]==2 and p.memory[1,0x9800+11*32]==0
+            if terminal_hud(p) is None:
+                assert p.memory[1,0x9800+3*32]==2 and p.memory[1,0x9800+11*32]==0
+            else:
+                assert terminal_label(p,0) is not None
+                check_native_berth(p,1)
             dock_art(p,7)
             press(p,"select");press(p,"up")
             rows=screen_lines(p)
@@ -276,7 +290,11 @@ def check_tech_docks(rom,planner):
                 def tile(v):
                     addr=0x8000+v*16 if unsigned else 0x9000+16*(v if v<128 else v-256)
                     return bytes(p.memory[1,addr:addr+16])
-                is_scene=tech==7
+                is_scene=terminal_hud(p) is not None
+                if is_scene:
+                    assert terminal_scene_data(p)==terminal_data(tech=tech)
+                else:
+                    assert tech!=7,"Missing mandatory high-tech terminal"
                 scenery=b"".join(tile(v) for v in art if (not 224<=v<=241 if is_scene else v>=100))
                 hull=b"".join(tile(v) for v in art if 91<=v<=96)
                 assert len(set(scenery[i:i+16] for i in range(0,len(scenery),16)))>=8
@@ -295,7 +313,7 @@ def check_tech_docks(rom,planner):
                     assert terminal_hud(p)[1:]==('0','1000','0/15','Gnat'),terminal_hud(p)
                     assert screen_lines(p)[17]=='SELECT: PORT INFO'
                     assert screen_lines(p)[4]=='Day 0'
-                    img.save(out/"dock-tech-7.png")
+                    img.save(out/f"dock-tech-{tech}.png")
                     check_ui_font(p,font_at_title)
                     assert screen_lines(p)[0]!="STARPORT TRADER"
                     assert all(p.memory[1,0x9800+3*32+x]&8 for x in range(20))
@@ -304,7 +322,7 @@ def check_tech_docks(rom,planner):
                     assert screen_lines(p)[7]=="> MARKET"
                     assert screen_lines(p)[8]=="B:LOCAL MAP"
                     assert screen_lines(p)[16]=="HOLD START:TITLE"
-                    assert tuple(terminal_data()[2][6:])==((0,13,8),(9,13,11))
+                    assert tuple(terminal_scene_data(p)[2][6:])==((0,13,8),(9,13,11))
                     assert screen_lines(p)[9]=="GALAXY MAP"
                     first=complete_map(p)
                     press(p,"down")
@@ -319,7 +337,7 @@ def check_tech_docks(rom,planner):
                         if elapsed==2:p.button_release("down")
                         assert not p.memory[0xff4d]&0x80
                         if complete_map(p)==second:break
-                    else:raise AssertionError("T7 cursor redraw exceeded 4 frames")
+                    else:raise AssertionError("Port cursor redraw exceeded 4 frames")
                     p.button_release("down");p.tick(3,render=False)
                     assert complete_map(p)==second
                     press(p,"up")
@@ -340,7 +358,7 @@ def check_tech_docks(rom,planner):
                     assert dock_art(p,7)==art
                     p.tick(1,render=True)
                     img=p.screen.image.convert("RGB")
-                    img.save(out/"dock-tech-7.png") # retain genuine visual evidence even if latency fails
+                    img.save(out/f"dock-tech-{tech}.png") # retain genuine visual evidence even if latency fails
                     # Complete T7 return and cold-resume frames, including art,
                     # signs and normal CPU speed. The map includes both banks.
                     press(p,"up") # Right shortcut selects Galaxy Map.
@@ -351,7 +369,7 @@ def check_tech_docks(rom,planner):
                         p.tick(1,render=False)
                         if returned==2:p.button_release("b")
                         if complete_map(p)==first and not p.memory[0xFF4D]&0x80:break
-                    else:raise AssertionError(("T7 full return exceeded 12 frames",
+                    else:raise AssertionError(("Port full return exceeded 12 frames",
                         screen_lines(p),hex(p.register_file.PC),
                         [(i,sum(a!=b for a,b in zip(x,y))) for i,(x,y) in enumerate(zip(complete_map(p),first)) if x!=y]))
                     p.button_release("b");p.tick(3,render=False)
@@ -378,10 +396,10 @@ def check_tech_docks(rom,planner):
                         p.tick(1,render=False)
                         if resumed==2:p.button_release("a")
                         if complete_map(p)==first and not p.memory[0xFF4D]&0x80:break
-                    else:raise AssertionError("T7 resume exceeded 12 frames")
+                    else:raise AssertionError("Port resume exceeded 12 frames")
                     p.button_release("a");p.tick(3,render=False)
                     check_native_berth(p,1)
-                    print(f"PASS: complete T7 return {returned}f, resume {resumed}f")
+                    print(f"PASS: complete T{tech} return {returned}f, resume {resumed}f")
                     p.tick(1,render=True)
                     img=p.screen.image.convert("RGB")
                 else:
@@ -394,7 +412,10 @@ def check_tech_docks(rom,planner):
                 assert b"".join(tile(v) for v in art if (not 224<=v<=241 if is_scene else v>=100))==scenery
                 open_hub_option(p,"SERVICE SHIP")
                 service_art=dock_art(p,5)
-                assert b"".join(tile(v) for v in service_art if 91<=v<=96)==ship
+                service_hull=b"".join(tile(v) for v in service_art if 91<=v<=96)
+                assert len(service_hull)==6*16
+                if ship is None:ship=service_hull
+                else:assert service_hull==ship,"Service view changed actual hull across tech levels"
                 press(p,"b")
                 assert dock_art(p,7)==art
                 assert b"".join(tile(v) for v in art if (not 224<=v<=241 if is_scene else v>=100))==scenery
@@ -417,7 +438,7 @@ def check_tech_docks(rom,planner):
                     assert dock_art(p,7)==art
                     check_native_berth(p,1)
                     assert cartridge(p)==before
-                    # Actual T7 -> local chart -> deliberate save/exit.
+                    # Actual full port -> local chart -> deliberate save/exit.
                     # Releasing too soon would switch scale, so hold must
                     # keep the local chart in place until the threshold.
                     press(p,"b")
@@ -437,7 +458,7 @@ def check_tech_docks(rom,planner):
                     check_native_berth(p,1)
                     check_ui_font(p,font_at_title)
                     assert cartridge(p)==after
-                    print("PASS: T7 direct B-map return, hold START, exact artwork and one same-slot save",flush=True)
+                    print(f"PASS: T{tech} direct B-map return, hold START, exact artwork and one same-slot save",flush=True)
             finally:p.stop(save=False)
     assert len(landscapes)==8
     print("PASS: eight distinct native persistent dock landscapes, actual ship, report/service return and unchanged SRAM")

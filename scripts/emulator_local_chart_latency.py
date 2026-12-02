@@ -7,7 +7,7 @@ import statistics
 import subprocess
 import sys
 
-from emulator_defeat_test import boot, press, screen_lines
+from emulator_defeat_test import boot, press, screen_lines, HUB_FOOTERS
 from emulator_interrupted_save import cartridge
 from emulator_latency_test import FPS
 from emulator_menu_clear_latency import planes, pixels
@@ -31,7 +31,7 @@ def page(p,label):
         assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
         assert not p.memory[0xff40]&2
     elif label=="hub":
-        assert screen_lines(p)[17]=="START:SAVE SEL:INFO"
+        assert screen_lines(p)[17] in HUB_FOOTERS
         assert not p.memory[0xff40]&2
     else:raise AssertionError(label)
     assert p.memory[0xff42]==p.memory[0xff43]==0

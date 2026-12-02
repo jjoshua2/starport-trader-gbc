@@ -1,4 +1,4 @@
-name: All eight native port previews
+name: All eight native production ports
 on:
   workflow_dispatch:
   workflow_call:
@@ -17,12 +17,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
-      - name: Build opt-in eight-port ROM
+      - name: Build ordinary production ROM
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build/frontier-review
-          make ROM=build/frontier-port.gbc GBC_CPPFLAGS=-DST_ALL_PORTS_PREVIEW 2>&1 | tee build/frontier-review/link.log
+          make ROM=build/frontier-port.gbc 2>&1 | tee build/frontier-review/link.log
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/frontier-review/link.log; then exit 1; fi
           make build/career-replay-planner
           python scripts/report_rom_banks.py build/frontier-port.map build/frontier-port.gbc --commit "$(git rev-parse HEAD)" --output build/frontier-review/rom-bank-budget.json

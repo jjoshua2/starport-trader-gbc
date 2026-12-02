@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import sys
 
-from emulator_defeat_test import boot, press, screen_lines
+from emulator_defeat_test import boot, press, screen_lines, HUB_FOOTERS
 from emulator_interrupted_save import cartridge
 from profile_startup import symbols
 
@@ -81,7 +81,7 @@ def run(rom, names, initial, fixture, target):
                     press(p,"down")
                 else:raise AssertionError(screen_lines(p))
                 press(p,"a");press(p,"b");press(p,"b")
-            assert screen_lines(p)[17] == "START:SAVE SEL:INFO"
+            assert screen_lines(p)[17] in HUB_FOOTERS
             profile = ChartProfile(p,names)
             press(p,"b",settle=100)
             assert p.memory[0xff40] & 2, "expected local chart sprites"
