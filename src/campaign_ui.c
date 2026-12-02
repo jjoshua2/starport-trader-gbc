@@ -120,10 +120,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     }
     switch(event){
 #include "quest_scene_legacy_text.h"
-        case ST_EVENT_MONSTER_REWARD:
-            EVENT_TITLE("MONSTER DEFEATED");line(7,"Acamar thanks you.");line(10,"Reward: 15000 cr");break;
-        case ST_EVENT_DRAGONFLY_REWARD:
-            EVENT_TITLE("DRAGONFLY DESTROYED");line(7,"Claim the reward.");break;
         case ST_EVENT_LIGHTNING_SHIELD:
             EVENT_TITLE("LIGHTNING SHIELD");line(7,"Install the shield.");line(10,"Needs a shield slot");break;
         case ST_EVENT_LOTTERY:
@@ -140,8 +136,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             break;
         case ST_EVENT_MOON_CLAIM:
             EVENT_TITLE("YOUR MOON");line(7,"Settle at Utopia");line(8,"and end your career.");break;
-        case ST_EVENT_SCARAB_DESTROYED:
-            EVENT_TITLE("SCARAB DESTROYED");line(7,"Claim your reward.");break;
         case ST_EVENT_HULL_UPGRADE:
             EVENT_TITLE("UPGRADE HULL");line(7,"Strengthen this hull");
             line(10,"Hull strength +50");break;

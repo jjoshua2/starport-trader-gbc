@@ -198,11 +198,13 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
     } else if (!strcmp(type,"--campaign-monster-offer")) {
         game.current=game.monster_offer;
         st_game_quotes(&game);
-    } else if (!strcmp(type,"--campaign-monster-fight") || !strcmp(type,"--campaign-dragonfly-fight")) {
+    } else if (!strcmp(type,"--campaign-monster-fight") || !strcmp(type,"--campaign-dragonfly-fight") ||
+               !strcmp(type,"--campaign-monster-reward") || !strcmp(type,"--campaign-dragonfly-reward")) {
         uint8_t i;
         uint32_t seed;
         STGame trial;
-        uint8_t monster=!strcmp(type,"--campaign-monster-fight");
+        uint8_t monster=!strcmp(type,"--campaign-monster-fight") || !strcmp(type,"--campaign-monster-reward");
+        uint8_t reward=!strcmp(type,"--campaign-monster-reward") || !strcmp(type,"--campaign-dragonfly-reward");
         if(!st_game_new_commander(&game,83837UL,0u,4u,10u,3u,3u))return 1;
         game.current=monster?ST_BOSS_ACAMAR:ST_BOSS_ZALKON;
         game.monster_offer=game.dragonfly_offer=ST_EVENT_NO_LOCATION;
@@ -219,6 +221,13 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(st_game_encounter_action(&trial,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_WON)break;
         }
         if(seed>256u)return 1;
+        if(reward){
+            /* Use the actual finishing volley rather than manufacturing
+             * a won flag. The full controller test still starts in combat. */
+            game=trial;
+            if(game.encounter.active || game.game_over ||
+               st_campaign_event(&game)!=(monster?ST_EVENT_MONSTER_REWARD:ST_EVENT_DRAGONFLY_REWARD))return 1;
+        }
     } else if (!strcmp(type,"--campaign-dragonfly-clue") ||
                !strcmp(type,"--campaign-dragonfly-clue-2") || !strcmp(type,"--campaign-dragonfly-clue-3")) {
         game.dragonfly_status=!strcmp(type,"--campaign-dragonfly-clue-3")?3u:
@@ -1035,7 +1044,7 @@ int main(int argc, char *argv[]) {
     }
     if(quest_purchase || quest_accept){
         if(quest_accept && st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
-        printf("%lu %d %u %u %u %u %lu %lu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %d %u\n",
+        printf("%lu %d %u %u %u %u %lu %lu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %d %u %u %u %u %u\n",
             (unsigned long)game.credits,(int)game.police_score,
             (unsigned)game.commander_pilot,(unsigned)game.commander_fighter,
             (unsigned)game.commander_trader,(unsigned)game.commander_engineer,
@@ -1051,7 +1060,9 @@ int main(int argc, char *argv[]) {
             (unsigned)game.galaxy.systems[ST_EVENT_GEMULON].market.politics,
             (unsigned)game.wild.status,(unsigned)game.wild.zeethibal[0],
             (unsigned)game.wild.zeethibal[1],(unsigned)game.cargo_quests.reactor,
-            (int)game.weapon[0],(unsigned)st_game_cargo_bays(&game));
+            (int)game.weapon[0],(unsigned)st_game_cargo_bays(&game),
+            (unsigned)game.monster_status,(unsigned)game.dragonfly_status,
+            (unsigned)game.scarab_status,(unsigned)st_boss_monster_hull(&game));
         return 0;
     }
     if(read_stock){

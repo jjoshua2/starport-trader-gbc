@@ -15,7 +15,8 @@ from emulator_interrupted_save import cartridge
 ROOT=Path(__file__).resolve().parents[1]
 REVIEWS={1:"STORY_QUEST_OFFERS_REVIEW",2:"STORY_QUEST_BATCH2_REVIEW",
          3:"STORY_QUEST_BATCH3_REVIEW",4:"STORY_QUEST_BATCH4_REVIEW",
-         5:"STORY_QUEST_BATCH5_REVIEW",6:"STORY_QUEST_BATCH6_REVIEW",7:"STORY_QUEST_BATCH7_REVIEW"}
+         5:"STORY_QUEST_BATCH5_REVIEW",6:"STORY_QUEST_BATCH6_REVIEW",7:"STORY_QUEST_BATCH7_REVIEW",
+         8:"STORY_QUEST_BATCH8_REVIEW"}
 
 def configure(batch,wide):
     os.environ.update(STORY_FONT_REVIEW="1",STORY_WIDE_REVIEW="1",STORY_JAREK_REVIEW="1",
@@ -150,6 +151,17 @@ def preview(rom,planner,wide,out,cases,batch):
                                 else:
                                     assert (prior[21],actual[21])==(21,22),(prior,actual)
                                     assert (prior[22],actual[22])==(-1,3),(prior,actual)
+                            elif scene["id"] in ("monster_reward","dragonfly_reward","scarab_destroyed"):
+                                prior=purchase_state(planner,before)
+                                if scene["id"]=="monster_reward":
+                                    assert (prior[24],actual[24])==(2,3),(prior,actual)
+                                    assert actual[27]==0 and actual[0]==prior[0]+15000,(prior,actual)
+                                elif scene["id"]=="dragonfly_reward":
+                                    assert (prior[25],actual[25])==(5,6),(prior,actual)
+                                    assert actual[0]==prior[0],(prior,actual)
+                                else:
+                                    assert (prior[26],actual[26])==(2,3),(prior,actual)
+                                    assert actual[0]==prior[0],(prior,actual)
                             accepted[name]=snapshot
                         press(p,"b")
                         if case["objective"]:
