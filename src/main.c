@@ -72,8 +72,9 @@ static uint8_t resume_failed;
 static uint8_t slot_cursor;
 static uint8_t restart_origin;
 static uint8_t arrival_frames;
-/* Only a direct hub -> text-only Port Report -> same hub round-trip
- * can retain the scene's bank-1 patterns. Any other page invalidates it. */
+/* Explicit predecessor ownership: direct report return retains bank-1
+ * scenery; title resume can retain only the already uploaded bank-0 heading.
+ * Consume on the first hub draw; other pages invalidate the hint. */
 static uint8_t terminal_report_roundtrip;
 static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
@@ -240,6 +241,11 @@ static void draw(void){
         gotoxy(1,16);printf("B: SOUND %s",st_audio_enabled() ? "ON" : "OFF");
         gotoxy(1,17);printf("UP:SLOTS %u R:HELP",(unsigned)(st_sram_selected_slot()+1u));
         st_cinematic_title();
+#ifdef ST_UI_FONT_PREVIEW
+        /* The title animation uses bank 1 only. Prepare the medium glyphs
+         * while showing the title, not inside the time-critical resume. */
+        if(saved_game_status)st_ui_emphasis_load();
+#endif
         return;
     }
     if(page==PAGE_FLIGHT_HELP){st_draw_flight_help(&game);return;}
@@ -537,6 +543,9 @@ static void press(uint8_t key){
             jump_mode=map_local=0u;tracked_world=ST_SYSTEMS;
             if(!game.game_over)target=game.current;
             if(page==PAGE_HUB)maybe_service_tip();
+#ifdef ST_UI_FONT_PREVIEW
+            if(page==PAGE_HUB)terminal_report_roundtrip=ST_HUB_RETAIN_EMPHASIS;
+#endif
             /* Include the first restored screen in the loading interval.
              * The main loop cannot sample another action until this returns.
              * Failed recovery still exits turbo before drawing the title. */

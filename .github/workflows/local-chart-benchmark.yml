@@ -28,7 +28,7 @@ jobs:
           set -euo pipefail
           mkdir -p build
           make ROM=build/local-fast.gbc 2>&1 | tee build/local-fast.log
-          make ROM=build/local-reference.gbc GBC_CPPFLAGS=-DST_LOCAL_CHART_REFERENCE 2>&1 | tee build/local-reference.log
+          make ROM=build/local-reference.gbc GBC_CPPFLAGS=-DST_LOCAL_STAMP_REFERENCE 2>&1 | tee build/local-reference.log
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/local-{fast,reference}.log; then exit 1; fi
           make build/career-replay-planner
       - name: Profile chart phases with real ROM hooks (diagnostic)
