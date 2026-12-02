@@ -14,7 +14,7 @@ from emulator_interrupted_save import cartridge
 
 ROOT=Path(__file__).resolve().parents[1]
 REVIEWS={1:"STORY_QUEST_OFFERS_REVIEW",2:"STORY_QUEST_BATCH2_REVIEW",
-         3:"STORY_QUEST_BATCH3_REVIEW"}
+         3:"STORY_QUEST_BATCH3_REVIEW",4:"STORY_QUEST_BATCH4_REVIEW"}
 
 def configure(batch,wide):
     os.environ.update(STORY_FONT_REVIEW="1",STORY_WIDE_REVIEW="1",STORY_JAREK_REVIEW="1",
@@ -25,7 +25,8 @@ def configure(batch,wide):
 def fixture_cases(scene):
     """Each additional case overrides only the disclosed state and expectations."""
     first={"fixture":scene["fixture"],"dynamic":scene.get("dynamic",{}),
-           "objective":scene.get("objective"),"refusal":None}
+           "objective":scene.get("objective"),"refusal":None,
+           "creditAfter":scene.get("creditAfter")}
     yield first
     if scene.get("refusalFixture"):
         yield dict(first,fixture=scene["refusalFixture"],refusal=scene["refusal"],
@@ -45,8 +46,16 @@ def assert_dialogue(p,scene,dynamic,wide):
     for y,detail in zip(positions,details):
         assert rows[y]==detail,(scene["id"],y,detail,rows)
 
+def purchase_state(planner,snapshot,accept=False):
+    # The host planner uses the production SRAM decoder and accept rules,
+    # not live emulator WRAM or a second implementation of the economy.
+    flag="--quest-expected-accept" if accept else "--quest-purchase-state"
+    return tuple(map(int,subprocess.check_output([str(planner),flag],
+                     input=snapshot[:8192]).split()))
+
 def preview(rom,planner,wide,out,cases,batch):
     configure(batch,wide)
+    accepted={}
     observed_scenes.clear()
     Path("build/smoke").mkdir(parents=True,exist_ok=True)
     with TemporaryDirectory() as tmp:
@@ -82,16 +91,36 @@ def preview(rom,planner,wide,out,cases,batch):
                         press(p,"a")
                         assert p.screen.image.convert("RGB").tobytes()==pixels
                         if wide:check_quest_offer(p,title,dynamic=dynamic)
-                    elif case["objective"]:
+                    elif case["objective"] or case["creditAfter"] is not None:
                         press(p,"a",settle=1200)
                         assert "Event completed" in screen_lines(p)
-                        press(p,"b");press(p,"right")
-                        rows=screen_lines(p)
-                        assert case["objective"] in rows,rows
-                        if dynamic.get("wild_leaves"):
-                            assert "Wild to Kravat" not in rows,rows
+                        if case["creditAfter"] is not None:
+                            snapshot=cartridge(p)
+                            assert snapshot!=before,"Accepted event did not persist"
+                            expected=purchase_state(planner,before,accept=True)
+                            actual=purchase_state(planner,snapshot)
+                            assert actual==expected,(name,actual,expected)
+                            assert actual[0]==case["creditAfter"],(name,actual)
+                            if scene["id"]=="skill":
+                                prior=purchase_state(planner,before)
+                                assert sum(actual[2:6])==sum(prior[2:6])+1,(prior,actual)
+                            elif scene["id"]=="record":
+                                assert actual[1]==0,actual
+                            elif scene["id"]=="merchant":
+                                assert actual[6]==1,actual
+                            elif scene["id"]=="tribble_buyer":
+                                assert actual[6]==0,actual
+                            accepted[name]=snapshot
+                        press(p,"b")
+                        if case["objective"]:
+                            press(p,"right")
+                            rows=screen_lines(p)
+                            assert case["objective"] in rows,rows
+                            if dynamic.get("wild_leaves"):
+                                assert "Wild to Kravat" not in rows,rows
                 finally:
                     p.stop(save=False)
+    return accepted
 
 def main():
     ap=argparse.ArgumentParser()
@@ -102,10 +131,14 @@ def main():
     batch=args.batch
     cases=[scene for scene in QUEST_SCENES.values() if scene["review"]==REVIEWS[batch]]
     out=ROOT/"build"/("quest-offers-review" if batch==1 else f"quest-batch{batch}-review")
+    snapshots={}
     for label,rom,wide in (("old",old,False),("new",new,True)):
         dest=out/label
         dest.mkdir(parents=True,exist_ok=True)
-        preview(rom,planner,wide,dest,cases,batch)
+        snapshots[label]=preview(rom,planner,wide,dest,cases,batch)
+    assert snapshots["old"]==snapshots["new"],"Accepted event changed four-bank save bytes"
+    if snapshots["new"]:
+        print(f"PASS: {len(snapshots['new'])} accepted fixtures with exact host-rule and four-bank save parity")
     for scene in cases:
         for case in fixture_cases(scene):
             name=screenshot_name(scene,case)

@@ -962,12 +962,24 @@ int main(int argc, char *argv[]) {
     uint8_t map_tech=(uint8_t)(argc==2 && !strcmp(argv[1],"--map-tech"));
     uint8_t map_layout=(uint8_t)(argc==2 && !strcmp(argv[1],"--map-layout"));
     uint8_t arrival_layout=(uint8_t)(argc==2 && !strcmp(argv[1],"--arrival-art-layout"));
-    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout && !map_tech && !quest_coordinates && !arrival_layout && !local_coordinates)
+    uint8_t quest_purchase=(uint8_t)(argc==2 && !strcmp(argv[1],"--quest-purchase-state"));
+    uint8_t quest_accept=(uint8_t)(argc==2 && !strcmp(argv[1],"--quest-expected-accept"));
+    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout && !map_tech && !quest_coordinates && !arrival_layout && !local_coordinates && !quest_purchase && !quest_accept)
         return write_fixture(argv[1], sram);
     if ((argc != 1 && argc != 2) || fread(sram, 1, sizeof(sram), stdin) != sizeof(sram) ||
         !st_save_load_slots(&game, sram)) {
         fputs("Could not load the cartridge snapshot with the packed Game Boy layout\n", stderr);
         return 1;
+    }
+    if(quest_purchase || quest_accept){
+        if(quest_accept && st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+        printf("%lu %d %u %u %u %u %lu %lu %u\n",
+            (unsigned long)game.credits,(int)game.police_score,
+            (unsigned)game.commander_pilot,(unsigned)game.commander_fighter,
+            (unsigned)game.commander_trader,(unsigned)game.commander_engineer,
+            (unsigned long)st_tribbles(&game),(unsigned long)game.galaxy.rng_state,
+            (unsigned)st_campaign_event(&game));
+        return 0;
     }
     if(read_stock){
         unsigned i,j;
