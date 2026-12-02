@@ -40,8 +40,8 @@ export function futurePort(tech,{p,rect,line,poly,palette}){
    for(let y=top+13;y<32;y+=5){p(mid-3,y,3);p(mid+3,y,3);}
   }
   spire(9,20,-13);spire(48,22,-20);spire(103,24,-12);
-  beam(0,8,39,8);beam(39,8,50,13);beam(50,13,108,13);beam(108,13,120,8);beam(120,8,159,8);
-  poly([[70,9],[72,6],[87,6],[92,9],[92,12],[70,12]],3);rect(74,8,13,2,1);p(89,9,2);
+  beam(0,1,39,1);beam(39,1,50,6);beam(50,6,108,6);beam(108,6,120,1);beam(120,1,159,1);
+  poly([[70,2],[72,-1],[87,-1],[92,2],[92,5],[70,5]],3);rect(74,1,13,2,1);p(89,2,2);
   terrace();
   palette(0,2,6,7,1);palette(14,2,6,7,1);palette(7,2,7,3,2);
   function wing(x,y,w){
@@ -68,13 +68,13 @@ export function futurePort(tech,{p,rect,line,poly,palette}){
    return d>42*42*42*42?3:(dx+dy<-22?2:1);
   });
 
-  for(let y=-24;y<=19;y++)for(let x=5;x<=125;x++){
-   const dx=x-65,dy=y+4,d=dx*dx*19*19+dy*dy*60*60;
-   const inner=dx*dx*15*15+dy*dy*56*56;
-   if(d<=60*60*19*19&&inner>=56*56*15*15)p(x,y,dy<0?2:3);
+  for(let y=-24;y<=6;y++)for(let x=5;x<=125;x++){
+   const dx=x-65,dy=y+8,d=dx*dx*14*14+dy*dy*60*60;
+   const inner=dx*dx*11*11+dy*dy*56*56;
+   if(d<=60*60*14*14&&inner>=56*56*11*11)p(x,y,dy<0?2:3);
   }
-  beam(29,-17,56,-8);beam(96,-17,75,-8);
-  ellipse(65,-3,18,7,1);ellipse(65,-5,18,5,2);ellipse(65,-5,13,3,3);rect(61,-5,9,2,0);
+  beam(29,-19,56,-11);beam(96,-19,75,-11);
+  ellipse(65,-7,18,6,1);ellipse(65,-9,18,4,2);ellipse(65,-9,13,2,3);rect(61,-9,9,2,0);
   terrace();rect(0,37,160,8,0);line(0,44,159,44,2);
   palette(0,2,6,3,1);palette(14,2,6,3,1);
   palette(7,2,7,3,2);palette(0,5,5,5,1);palette(15,5,5,5,1);
