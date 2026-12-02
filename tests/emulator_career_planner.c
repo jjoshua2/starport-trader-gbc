@@ -96,6 +96,16 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.current=world;
         st_game_mark_visited(&game,world);
         st_game_quotes(&game);
+    } else if (!strcmp(type,"--dock-frontier-damage")) {
+        uint8_t world;
+        for(world=0u;world<ST_SYSTEMS;world++)
+            if(game.galaxy.systems[world].market.tech==0u)break;
+        if(world>=ST_SYSTEMS)return 1;
+        game.current=world;
+        game.preferences &= (uint16_t)~ST_PREF_AUTO_REPAIR;
+        game.hull=25u;
+        st_game_mark_visited(&game,world);
+        st_game_quotes(&game);
     } else if (!strcmp(type,"--dock-upgrade")) {
         game.galaxy.systems[game.current].market.tech=7u;
         game.credits=500000UL;

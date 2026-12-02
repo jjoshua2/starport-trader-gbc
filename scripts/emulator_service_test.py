@@ -3,7 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil, subprocess, sys
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option, terminal_data, terminal_label, terminal_hud, read_hub_fuel, terminal_ship_name, dock_nameplate_data
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, terminal_data, terminal_label, terminal_hud, read_hub_fuel, terminal_ship_name, dock_nameplate_data, terminal_scene_data
 from emulator_autosave_test import raw
 
 def complete_map(p):
@@ -14,7 +14,7 @@ def dock_art(p,row):
     hub=row==7
     if hub and p.memory[1,0x9800+14*32]&8:
         # Check the actual map, attributes and uploaded art bytes.
-        m,attrs,signs,selected,patterns=terminal_data()
+        m,attrs,signs,selected,patterns=terminal_scene_data(p)
         states=[terminal_label(p,i) for i in range(8)]
         assert None not in states and states.count(True)==1,states
         focus=states.index(True)

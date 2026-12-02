@@ -12,6 +12,8 @@ concurrency:
   group: starport-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  all-port-native-review:
+    uses: ./.github/workflows/frontier-port-review.yml
   host-unit-tests:
     name: C unit tests / ${{ matrix.compiler }}
     runs-on: ubuntu-latest
