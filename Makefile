@@ -296,6 +296,12 @@ clean:
 	rm -rf build
 
 $(ROM): src/career_ui.c src/commander_setup.c src/career_ui.h src/ui_input.h src/shipyard_ui.c src/shipyard_ui.h src/equipment_ui.c src/equipment_ui.h
+ifneq (,$(findstring -DST_MOON_FINALE_PREVIEW,$(GBC_CPPFLAGS)))
+ifeq ($(ROM_BANKS),32)
+$(error Moon finale requires ROM_BANKS >= 64)
+endif
+$(ROM): src/moon_finale_data.c src/moon_finale.c src/moon_finale.h src/moon_finale_tiles.h
+endif
 
 # Host-only policy playtesting; no bot code is linked into the ROM.
 .PHONY: test-playthrough-smoke test-playthrough-stress test-playthrough-sanitize
@@ -472,3 +478,9 @@ test-quest-batch10-review: $(CAREER_REPLAY_PLANNER)
 	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch10-wide.gbc build/quest-batch10-wide.map 57
 	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch10-wide.gbc build/quest-batch10-wide.map 58
 	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-batch10-small.gbc build/quest-batch10-wide.gbc $(CAREER_REPLAY_PLANNER) --batch 10
+
+.PHONY: test-moon-finale-review
+test-moon-finale-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/moon-finale-old.gbc ROM_BANKS=64 GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6 -DST_WIDE_QUEST_BATCH7 -DST_WIDE_QUEST_BATCH8 -DST_WIDE_QUEST_BATCH9 -DST_WIDE_QUEST_BATCH10"
+	$(MAKE) ROM=build/moon-finale-new.gbc ROM_BANKS=64 GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6 -DST_WIDE_QUEST_BATCH7 -DST_WIDE_QUEST_BATCH8 -DST_WIDE_QUEST_BATCH9 -DST_WIDE_QUEST_BATCH10 -DST_MOON_FINALE_PREVIEW"
+	$(PYTHON) scripts/emulator_moon_finale_review.py build/moon-finale-old.gbc build/moon-finale-new.gbc $(CAREER_REPLAY_PLANNER)
