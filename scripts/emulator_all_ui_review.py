@@ -16,7 +16,7 @@ import emulator_font_review as font
 import emulator_moon_offer_review as moon
 import emulator_jarek_offer_review as jarek
 from emulator_campaign_test import observed_scenes
-from emulator_startup_parity import run as startup
+from emulator_startup_parity import run_matched_title as startup
 from emulator_latency_test import FPS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,15 +66,20 @@ def main(baseline, thin, combined, planner, out):
         subprocess.run([sys.executable, ROOT / "scripts" / name, *args],
                        env=env, check=True)
 
-    # All-on changes only presentation; exact fresh-career payload parity
-    # with the ordinary build and the existing sub-two-second startup goal.
-    starts = []
+    # The custom font changes boot drawing duration, so match actual title
+    # input samples (which seed the galaxy and captain), not wall-clock
+    # frames since power-on. Keep the full save record and timing gates.
+    starts, title_samples = [], []
     for delay in (0, 17, 59, 103):
-        frames, save = startup(combined, delay)
-        _, expected = startup(baseline, delay)
-        assert save == expected, ("all-on fresh career differs", delay)
+        frames, save, sample = startup(combined, delay)
+        _, expected, reference_sample = startup(baseline, delay)
+        assert sample == reference_sample, ("title input sample differs", delay, sample, reference_sample)
+        assert save == expected, ("all-on fresh career differs at matched title sample", sample,
+            next((i for i,(x,y) in enumerate(zip(save,expected)) if x!=y),None), len(save), len(expected))
         assert frames / FPS < 2.0, (delay, frames)
         starts.append(frames)
+        title_samples.append(sample)
+        print(f"PASS: matched title sample {sample}, complete {len(save)}-byte save identical; {frames}f startup", flush=True)
     manifest = {
         "roms": {label: hashlib.sha256(path.read_bytes()).hexdigest()
                  for label, path in (("baseline", baseline), ("thin", thin),
@@ -82,7 +87,7 @@ def main(baseline, thin, combined, planner, out):
         "flags": ["ST_ALL_PORTS_PREVIEW", "ST_UI_FONT_PREVIEW", "ST_BANK_MEDIUM_HEADINGS",
                   "ST_STORY_MEDIUM_HEADINGS", "ST_WIDE_MOON_OFFER",
                   "ST_WIDE_JAREK_OFFER"],
-        "port_screens": sorted(a), "startup_frames": starts,
+        "port_screens": sorted(a), "startup_frames": starts, "startup_title_samples": title_samples,
         "hardware_verified": False, "visual_quality_accepted": False,
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

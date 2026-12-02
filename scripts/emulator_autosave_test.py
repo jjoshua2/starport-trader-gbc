@@ -247,10 +247,14 @@ def check_arrival(rom,planner):
     rows=screen_lines(p)
     assert rows[1]==target and rows[17] in HUB_FOOTERS,rows
     assert sequence(raw(p))==sequence(before)+1,"Landing didn't save immediately"
+    landed=raw(p)
     p.stop()
     p=boot(rom)
     press(p,"a",settle=80)
-    assert screen_lines(p)[1]==target and "Day 1 " in screen_lines(p)[4],screen_lines(p)
+    rows=screen_lines(p)
+    assert rows[1]==target and (rows[4]=="Day 1" or rows[4].startswith("Day 1 Fuel ")),rows
+    assert rows[17] in HUB_FOOTERS,rows
+    assert raw(p)==landed,"Resume changed the immediately committed landing checkpoint"
     p.stop(save=False)
 
 def check_battle(rom,planner):
