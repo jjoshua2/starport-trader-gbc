@@ -1,4 +1,4 @@
-/* First data-only object in bank 34: aligned native tiles and maps. */
+/* Aligned scene data; link first in its dedicated ROM bank. */
 #pragma bank 34
 #include <stdint.h>
 #define ST_EXPERIMENT_OFFER_DEFINE

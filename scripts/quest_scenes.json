@@ -1,0 +1,631 @@
+[
+  {
+    "id": "jarek",
+    "event": "ST_EVENT_JAREK_PICKUP",
+    "flag": "ST_WIDE_JAREK_OFFER",
+    "review": "STORY_JAREK_REVIEW",
+    "bank": 33,
+    "generator": "generate_jarek_offer.mjs",
+    "comment": "Original native Jarek scene",
+    "rows": [
+      [
+        6,
+        "AMBASSADOR JAREK"
+      ],
+      [
+        7,
+        "Escort him safely"
+      ],
+      [
+        8,
+        "to Devidia."
+      ],
+      [
+        10,
+        "Needs one free berth"
+      ]
+    ],
+    "accent": [
+      12,
+      2,
+      17,
+      8
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        23,
+        17,
+        11
+      ],
+      [
+        31,
+        27,
+        20
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "jarek",
+    "objective": "Jarek to Devidia"
+  },
+  {
+    "id": "experiment",
+    "event": "ST_EVENT_EXPERIMENT_OFFER",
+    "flag": "ST_WIDE_EXPERIMENT_OFFER",
+    "review": "STORY_EXPERIMENT_REVIEW",
+    "bank": 34,
+    "generator": "generate_experiment_offer_tiles.mjs",
+    "comment": "Original native experiment scene",
+    "rows": [
+      [
+        6,
+        "DANGEROUS EXPERIMENT"
+      ],
+      [
+        7,
+        "Stop Dr. Fehler's"
+      ],
+      [
+        8,
+        "experiment at Daled."
+      ],
+      [
+        10,
+        "Deadline: 10 warps"
+      ]
+    ],
+    "accent": [
+      6,
+      2,
+      13,
+      8
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        18,
+        10,
+        27
+      ],
+      [
+        29,
+        23,
+        31
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "experiment",
+    "objective": "Daled: 10 warps left"
+  },
+  {
+    "id": "sealed_cargo",
+    "event": "ST_EVENT_CARGO",
+    "flag": "ST_WIDE_QUEST_OFFERS",
+    "review": "STORY_QUEST_OFFERS_REVIEW",
+    "bank": 35,
+    "rows": [
+      [
+        6,
+        "SEALED CARGO"
+      ],
+      [
+        7,
+        "Three sealed crates."
+      ],
+      [
+        8,
+        "Contents unknown."
+      ],
+      [
+        10,
+        "Price: 1000 cr"
+      ]
+    ],
+    "accent": [
+      3,
+      4,
+      16,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        21,
+        14,
+        8
+      ],
+      [
+        31,
+        25,
+        15
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "sealed-cargo",
+    "refusalFixture": "sealed-cargo-poor",
+    "refusal": "Not enough credits",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "invasion",
+    "event": "ST_EVENT_INVASION_WARNING",
+    "flag": "ST_WIDE_QUEST_OFFERS",
+    "review": "STORY_QUEST_OFFERS_REVIEW",
+    "bank": 36,
+    "rows": [
+      [
+        6,
+        "ALIEN INVASION"
+      ],
+      [
+        7,
+        "Warn Gemulon before"
+      ],
+      [
+        8,
+        "the invasion begins."
+      ],
+      [
+        10,
+        "Deadline: 6 warps"
+      ]
+    ],
+    "accent": [
+      9,
+      2,
+      19,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        23,
+        10,
+        14
+      ],
+      [
+        31,
+        22,
+        18
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "invasion-offer",
+    "objective": "Warn Gemulon",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "monster",
+    "event": "ST_EVENT_MONSTER_OFFER",
+    "flag": "ST_WIDE_QUEST_OFFERS",
+    "review": "STORY_QUEST_OFFERS_REVIEW",
+    "bank": 37,
+    "rows": [
+      [
+        6,
+        "SPACE MONSTER"
+      ],
+      [
+        7,
+        "Defend Acamar from"
+      ],
+      [
+        8,
+        "the space monster."
+      ],
+      [
+        10,
+        "Reward: 15000 cr"
+      ]
+    ],
+    "accent": [
+      6,
+      2,
+      19,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        11,
+        21,
+        11
+      ],
+      [
+        28,
+        31,
+        14
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "monster-offer",
+    "objective": "Monster at Acamar",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "wild",
+    "event": "ST_EVENT_WILD_PICKUP",
+    "flag": "ST_WIDE_QUEST_BATCH2",
+    "review": "STORY_QUEST_BATCH2_REVIEW",
+    "bank": 38,
+    "rows": [
+      [
+        6,
+        "JONATHAN WILD"
+      ],
+      [
+        7,
+        "Smuggle Wild to"
+      ],
+      [
+        8,
+        "Kravat."
+      ],
+      [
+        9,
+        "Beware police!"
+      ],
+      [
+        10,
+        "One berth required"
+      ],
+      [
+        11,
+        "Beam laser or better"
+      ]
+    ],
+    "accent": [
+      12,
+      2,
+      17,
+      7
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        19,
+        10,
+        22
+      ],
+      [
+        30,
+        22,
+        26
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        11,
+        20,
+        25
+      ],
+      [
+        23,
+        29,
+        30
+      ]
+    ],
+    "fixture": "wild",
+    "objective": "Wild to Kravat",
+    "refusalFixture": "wild-unarmed",
+    "refusal": "Needs beam laser",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "medicine",
+    "event": "ST_EVENT_MEDICINE_PICKUP",
+    "flag": "ST_WIDE_QUEST_BATCH2",
+    "review": "STORY_QUEST_BATCH2_REVIEW",
+    "bank": 39,
+    "rows": [
+      [
+        6,
+        "JAPORI DISEASE"
+      ],
+      [
+        7,
+        "Deliver the antidote"
+      ],
+      [
+        8,
+        "to Japori. Reserve"
+      ],
+      [
+        9,
+        "10 cargo bays."
+      ]
+    ],
+    "accent": [
+      5,
+      2,
+      14,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        8,
+        23,
+        16
+      ],
+      [
+        25,
+        31,
+        22
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "medicine-offer",
+    "objective": "Antidote to Japori",
+    "refusalFixture": "medicine-no-space",
+    "refusal": "Not enough free bays",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "artifact",
+    "event": "ST_EVENT_ARTIFACT_PICKUP",
+    "flag": "ST_WIDE_QUEST_BATCH2",
+    "review": "STORY_QUEST_BATCH2_REVIEW",
+    "bank": 40,
+    "rows": [
+      [
+        6,
+        "ALIEN ARTIFACT"
+      ],
+      [
+        7,
+        "Take the artifact"
+      ],
+      [
+        8,
+        "to Professor Berger"
+      ],
+      [
+        9,
+        "on a hi-tech world."
+      ]
+    ],
+    "accent": [
+      5,
+      2,
+      14,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        22,
+        15,
+        6
+      ],
+      [
+        31,
+        29,
+        16
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "artifact-offer",
+    "objective": "Find Prof. Berger",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  }
+]
