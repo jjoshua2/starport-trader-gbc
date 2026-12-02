@@ -7,7 +7,7 @@ on:
         type: boolean
         default: false
   pull_request:
-    paths: ['src/galaxy_render.c', 'src/wram_copy.h', 'scripts/emulator_map_cache.py', '.github/workflows/map-cache.yml']
+    paths: ['src/galaxy_render.c', 'src/map_projection.c', 'src/map_projection.h', 'src/wram_copy.h', 'scripts/emulator_map_cache.py', '.github/workflows/map-cache.yml']
   push:
     branches: [main]
     paths: ['src/galaxy_render.c', 'src/wram_copy.h', 'scripts/emulator_map_cache.py', '.github/workflows/map-cache.yml']
@@ -46,3 +46,25 @@ jobs:
           mode=--packed-reference
           if [ "$ORIGINAL_SCAN" = true ]; then mode=""; fi
           python scripts/emulator_map_cache.py build/map-cache.gbc build/map-reference.gbc build/career-replay-planner $mode
+
+  navigation:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build both navigation variants at normal gameplay speed
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/nav-fast.gbc 2>&1 | tee build/nav-fast.log
+          make ROM=build/nav-reference.gbc GBC_CPPFLAGS=-DST_MAP_NAV_REFERENCE 2>&1 | tee build/nav-reference.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/nav-{fast,reference}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Compare complete chart redraws, exact pixels and bank isolation
+        run: python scripts/emulator_map_cache.py build/nav-fast.gbc build/nav-reference.gbc build/career-replay-planner --same-cache-reference
