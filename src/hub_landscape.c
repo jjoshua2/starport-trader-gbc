@@ -38,6 +38,9 @@ void st_draw_hub_landscape(uint8_t tech,uint8_t politics) __banked {
 #ifdef ST_FRONTIER_PREVIEW
     if(tech==0u){st_draw_frontier_landscape(accent);return;}
 #endif
+#ifdef ST_ALL_PORTS_PREVIEW
+    st_regional_draw(tech,accent);return;
+#endif
     set_bkg_palette(7u,1u,dock_inks[tech]);
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(100u,hub_counts[tech],hub_patterns[tech]);

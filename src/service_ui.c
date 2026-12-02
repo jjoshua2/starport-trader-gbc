@@ -77,12 +77,19 @@ static void dock_focus(uint8_t row,uint8_t selected,uint8_t width){
     fill_bkg_rect_attributes(0u,row,width,1u,selected?6u:0u);
     VBK_REG=VBK_TILES;
 }
-/* Screen-local layout state, never saved. The other seven ports retain
- * their existing coordinates until the T7 visual design is approved. */
+/* Screen-local layout state, never saved: 0 legacy, 1 T7, 2 T0,
+ * 3..8 T1..6 in the opt-in full rollout. */
 static uint8_t terminal_active;
 void st_move_hub_cursor(uint8_t previous,uint8_t selected) ST_GAME_BANKED {
     if(previous==selected)return;
     if(terminal_active){
+#ifdef ST_ALL_PORTS_PREVIEW
+        if(terminal_active>=3u){
+            st_regional_focus(terminal_active-2u,previous,0u);
+            st_regional_focus(terminal_active-2u,selected,1u);
+            return;
+        }
+#endif
 #ifdef ST_FRONTIER_PREVIEW
         if(terminal_active==2u){
             st_frontier_sign_focus(previous,0u);
@@ -187,12 +194,20 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
 #ifdef ST_FRONTIER_PREVIEW
     if(g->galaxy.systems[g->current].market.tech==0u)terminal_active=2u;
 #endif
+#ifdef ST_ALL_PORTS_PREVIEW
+    if(g->galaxy.systems[g->current].market.tech>=1u && g->galaxy.systems[g->current].market.tech<=6u)
+        terminal_active=g->galaxy.systems[g->current].market.tech+2u;
+#endif
     if(terminal_active){
         st_ui_colors_begin(1u);
         /* Report never uploads bank-1 patterns, including the owned hull.
          * Restore the complete map and palettes rather than copying the
          * same 3.4 KiB of artwork again. Other pages take the full path. */
         if(retained){
+#ifdef ST_ALL_PORTS_PREVIEW
+            if(terminal_active>=3u)st_regional_restore(terminal_active-2u);
+            else
+#endif
 #ifdef ST_FRONTIER_PREVIEW
             if(terminal_active==2u)st_restore_frontier_landscape();
             else
@@ -206,6 +221,10 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
             VBK_REG=VBK_TILES;
         }
         st_draw_encounter_notice(feedback,6u);
+#ifdef ST_ALL_PORTS_PREVIEW
+        if(terminal_active>=3u)st_regional_focus(terminal_active-2u,selected,1u);
+        else
+#endif
 #ifdef ST_FRONTIER_PREVIEW
         if(terminal_active==2u)st_frontier_sign_focus(selected,1u);
         else

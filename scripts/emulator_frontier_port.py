@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native T0 preview, matched T7 control, actual damage/repair and latency."""
+"""Native T0–T7 port preview, actual damage/repair and latency."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import hashlib, json, shutil, subprocess, sys
@@ -40,7 +40,7 @@ def native_port(rom,planner,path,tech,out):
         font=ui_font_bytes(p)
         press(p,"a",settle=1200)
         before=cartridge(p)
-        assert terminal_scene_data(p)==terminal_data(tech==0)
+        assert terminal_scene_data(p)==terminal_data(tech=tech)
         assert terminal_hud(p)[1:]==("0","1000","0/15","Gnat")
         check_native_berth(p,1)
         art=dock_art(p,7); first=complete_map(p)
@@ -62,6 +62,11 @@ def native_port(rom,planner,path,tech,out):
             check_native_berth(p,1)
         press(p,"down")
         assert complete_map(p)==first
+        press(p,"left");assert screen_lines(p)[17]=="B: Back"
+        press(p,"b")
+        press(p,"right");assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
+        press(p,"b");assert dock_art(p,7)==art
+        press(p,"up");assert complete_map(p)==first
         press(p,"select")
         assert screen_lines(p)[6].startswith(f"Tech {tech}:")
         returned=measure(p,"b",first,12)
@@ -116,15 +121,21 @@ def main(rom,planner,out):
     Path("build/smoke").mkdir(parents=True,exist_ok=True)
     with TemporaryDirectory(prefix="frontier-port-") as d:
         path=Path(d)
-        results={str(tech):native_port(rom,planner,path,tech,out) for tech in (0,7)}
+        results={str(tech):native_port(rom,planner,path,tech,out) for tech in range(8)}
         damage(rom,planner,path,out)
+    from PIL import Image
+    atlas=Image.new("RGB",(4*160,2*144))
+    for tech in range(8):
+        with Image.open(out/f"tech-{tech}.png") as im:atlas.paste(im.convert("RGB"),((tech%4)*160,(tech//4)*144))
+    atlas.save(out/"all-eight-native.png")
+    atlas.resize((atlas.width*3,atlas.height*3),Image.Resampling.NEAREST).save(out/"all-eight-3x.png")
     for file in Path("build/smoke").glob("dock-fire-3*"):
         shutil.copyfile(file,out/file.name)
     manifest={"rom_sha256":hashlib.sha256(rom.read_bytes()).hexdigest(),
               "timing":results,"art":"exact native tile/attribute checks",
               "damage":"critical fire and actual repair","saved_state":"read-only browsing unchanged"}
     (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
-    print("PASS: native frontier and high-tech ports, identical control/latency gates, actual hull fire/repair",manifest)
+    print("PASS: all eight native technology ports, identical control/latency gates, actual hull fire/repair",manifest)
 
 
 if __name__=="__main__":

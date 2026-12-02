@@ -37,8 +37,20 @@ endif
 $(ROM): src/cinematic.c src/cinematic.h src/condition_gauge.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c src/battle_style.c src/battle_wide.c src/wide_battle_tiles.h src/wide_mask_decode.h src/tile_codec.h
 $(ROM): src/arrival_vista.c src/arrival_vista.h src/arrival_vista_draw.h src/arrival_vista_1.c src/arrival_vista_2.c src/arrival_vista_3.c src/arrival_vista_0_tiles.h src/arrival_vista_1_tiles.h src/arrival_vista_2_tiles.h src/arrival_vista_3_tiles.h
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h src/dock_hull.c src/dock_hull.h src/dock_hull_tiles.h src/dock_nameplate_tiles.h src/docked_landscape.c src/docked_landscape.h src/docked_landscape_tiles.h src/hub_terminal_data.c src/hub_landscape.c src/hub_landscape.h src/hub_landscape_tiles.h src/hub_terminal_renderer.h
-ifneq (,$(findstring -DST_FRONTIER_PREVIEW,$(GBC_CPPFLAGS)))
+ifneq (,$(findstring -DST_FRONTIER_PREVIEW,$(GBC_CPPFLAGS))$(findstring -DST_ALL_PORTS_PREVIEW,$(GBC_CPPFLAGS)))
 $(ROM): src/hub_frontier_data.c src/hub_frontier.c src/frontier_port_tiles.h
+endif
+ifneq (,$(findstring -DST_ALL_PORTS_PREVIEW,$(GBC_CPPFLAGS)))
+ifeq ($(ROM_BANKS),32)
+$(error All-port review requires ROM_BANKS >= 64)
+endif
+# Data precedes code within each bank to retain 16-byte DMA alignment.
+$(ROM): src/hub_regional_renderer.h src/hub_port_1_data.c src/hub_port_1.c src/port_1_tiles.h \
+    src/hub_port_2_data.c src/hub_port_2.c src/port_2_tiles.h \
+    src/hub_port_3_data.c src/hub_port_3.c src/port_3_tiles.h \
+    src/hub_port_4_data.c src/hub_port_4.c src/port_4_tiles.h \
+    src/hub_port_5_data.c src/hub_port_5.c src/port_5_tiles.h \
+    src/hub_port_6_data.c src/hub_port_6.c src/port_6_tiles.h src/hub_regional_dispatch.c
 endif
 $(ROM): src/ship_showcase.c src/ship_showcase.h src/showcase_art_0.c src/showcase_art_1.c src/showcase_tiles_0.h src/showcase_tiles_1.h src/showcase_unpack.h
 $(ROM): src/crew.c src/crew.h

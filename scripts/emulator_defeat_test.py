@@ -26,10 +26,12 @@ def press(emulator, button, settle=240):
     emulator.tick(settle)
 
 
-@lru_cache(maxsize=2)
-def terminal_data(frontier=False):
-    filename="frontier_port_tiles.h" if frontier else "hub_landscape_tiles.h"
-    prefix="frontier_" if frontier else "terminal_"
+@lru_cache(maxsize=16)
+def terminal_data(frontier=False, *, tech=None):
+    if tech is None:tech=0 if frontier else 7
+    if tech==0:filename,prefix="frontier_port_tiles.h","frontier_"
+    elif tech==7:filename,prefix="hub_landscape_tiles.h","terminal_"
+    else:filename,prefix=f"port_{tech}_tiles.h",f"port_{tech}_"
     header=(Path(__file__).resolve().parents[1]/"src"/filename).read_text()
     def data(name):
         body=re.search(r"(?:static )?const uint8_t "+prefix+name+r"\[.*?\]=\{(.*?)\};",header,re.S).group(1)
@@ -40,13 +42,20 @@ def terminal_data(frontier=False):
             data("selected"),data("patterns"))
 
 def terminal_scene_data(p):
-    # Distinguish the opt-in scene by the actual immutable top map and
-    # attribute row, not by an assumed tech value or screenshot filename.
-    candidate=terminal_data(True)
-    off=0x9800+3*32
-    if (tuple(p.memory[0,off:off+20])==candidate[0][:20]
-        and tuple(p.memory[1,off:off+20])==candidate[1][:20]):
-        return candidate
+    # Rows 0 and 2 of scenery never contain a selected sign, ship or
+    # arrival notice. Match actual VRAM patterns, not only interned IDs.
+    samples=[(y,tuple(p.memory[0,0x9800+(y+3)*32:0x9800+(y+3)*32+20]),
+                tuple(p.memory[1,0x9800+(y+3)*32:0x9800+(y+3)*32+20])) for y in (0,2)]
+    for tech in range(8):
+        candidate=terminal_data(tech=tech)
+        if any(m!=candidate[0][20*y:20*y+20] or a!=candidate[1][20*y:20*y+20]
+               for y,m,a in samples):continue
+        patterns=candidate[4]
+        for v in {v for _,m,_ in samples for v in m}:
+            k=v if v<91 else v-6
+            addr=glyph_address(p,v)
+            if tuple(p.memory[1,addr:addr+16])!=patterns[16*k:16*(k+1)]:break
+        else:return candidate
     return terminal_data()
 
 def terminal_label(p,item):
