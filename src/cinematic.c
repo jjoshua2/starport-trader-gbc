@@ -7,6 +7,9 @@
 #include <gb/cgb.h>
 #include "cinematic.h"
 #include "cinematic_tiles.h"
+#ifdef ST_TITLE_ART_PREVIEW
+#include "title_art_tiles.h"
+#endif
 #include "arrival_vista.h"
 #include "battle_tiles.h"
 /* Same special-contact order as the editable encounter-art source. */

@@ -47,7 +47,7 @@ ifneq (,$(findstring -DST_WIDE_DIRECT_DMA,$(GBC_CPPFLAGS)))
 # The data-only bank-17 module precedes the renderer in link order.
 $(ROM): src/battle_wide_data.c
 endif
-$(ROM): src/cinematic.c src/cinematic.h src/condition_gauge.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c src/battle_style.c src/battle_wide.c src/wide_battle_tiles.h src/wide_mask_decode.h src/tile_codec.h
+$(ROM): src/cinematic.c src/cinematic.h src/condition_gauge.h src/cinematic_tiles.h src/title_art_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c src/battle_style.c src/battle_wide.c src/wide_battle_tiles.h src/wide_mask_decode.h src/tile_codec.h
 $(ROM): src/arrival_vista.c src/arrival_vista.h src/arrival_vista_draw.h src/arrival_vista_1.c src/arrival_vista_2.c src/arrival_vista_3.c src/arrival_vista_0_tiles.h src/arrival_vista_1_tiles.h src/arrival_vista_2_tiles.h src/arrival_vista_3_tiles.h
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h src/dock_hull.c src/dock_hull.h src/dock_hull_tiles.h src/dock_nameplate_tiles.h src/docked_landscape.c src/docked_landscape.h src/docked_landscape_tiles.h src/hub_terminal_data.c src/hub_landscape.c src/hub_landscape.h src/hub_landscape_tiles.h src/hub_terminal_renderer.h
 ifneq (,$(findstring -DST_FRONTIER_PREVIEW,$(GBC_CPPFLAGS))$(findstring -DST_ALL_PORTS_PREVIEW,$(GBC_CPPFLAGS)))

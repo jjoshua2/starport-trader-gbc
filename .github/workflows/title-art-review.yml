@@ -1,0 +1,47 @@
+name: Native title art review
+on:
+  pull_request:
+    paths:
+      - 'src/cinematic.c'
+      - 'src/cinematic_tiles.h'
+      - 'src/title_art_tiles.h'
+      - 'scripts/generate_title_art_tiles.mjs'
+      - 'scripts/generate_cinematic_tiles.py'
+      - 'scripts/emulator_title_art_review.py'
+      - '.github/workflows/title-art-review.yml'
+      - 'Makefile'
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: title-review-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build ordinary and title-preview cartridges
+        run: |
+          set -euo pipefail
+          mkdir -p build/title-review
+          make ROM=build/title-before.gbc 2>&1 | tee build/title-review/before-link.log
+          make ROM=build/title-after.gbc GBC_CPPFLAGS=-DST_TITLE_ART_PREVIEW 2>&1 | tee build/title-review/after-link.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/title-review/*-link.log; then exit 1; fi
+          make build/career-replay-planner
+          python scripts/report_rom_banks.py build/title-after.map build/title-after.gbc --commit "$(git rev-parse HEAD)" --output build/title-review/bank-budget.json
+          python scripts/verify_generated_art.py
+      - name: Native before/after, actual motion and unchanged title controls
+        run: python scripts/emulator_title_art_review.py build/title-before.gbc build/title-after.gbc build/career-replay-planner build/title-review
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-title-art-review
+          path: build/title-review/
