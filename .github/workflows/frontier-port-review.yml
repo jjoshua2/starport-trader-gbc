@@ -5,7 +5,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: frontier-review-${{ github.event.pull_request.number || github.run_id }}
+  # Distinguish ordinary CI from the release orchestrator calling this gate.
+  group: frontier-review-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   review:

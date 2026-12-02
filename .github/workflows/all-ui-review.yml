@@ -5,7 +5,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: all-ui-review-${{ github.event.pull_request.number || github.run_id }}
+  # Distinguish ordinary CI from the release orchestrator calling this gate.
+  group: all-ui-review-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 jobs:
   review:
