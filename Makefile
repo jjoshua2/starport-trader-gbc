@@ -106,6 +106,7 @@ TEST_OBJDIR := build/obj
 # parallel runs would gain nothing and failures stay cleanly attributed.
 test: $(TEST_BINARIES)
 	@set -e; for t in $(TEST_BINARIES); do ./$$t; done
+	$(PYTHON) scripts/test_verify_generated_art.py
 
 $(TEST_OBJDIR)/%.o: src/%.c $(TEST_HEADERS)
 	mkdir -p $(TEST_OBJDIR)
