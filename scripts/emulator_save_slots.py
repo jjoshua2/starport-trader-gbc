@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
 import sys
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, HUB_FOOTERS
 from inspect_sram import inspect_dump, compare_dumps, newest_copy
 
 BANK=8192
@@ -37,7 +37,7 @@ def assert_combat_options(p, profile):
 def leave_combat_options(p):
     for _ in range(3):
         press(p,"b")
-    assert screen_lines(p)[0]=="STARPORT TRADER",screen_lines(p)
+    assert screen_lines(p)[17] in HUB_FOOTERS,screen_lines(p)
 
 def configure_combat(p, slot):
     open_combat_options(p)

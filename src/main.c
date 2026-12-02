@@ -42,6 +42,7 @@
 #include "ui_colors.h"
 #include "service_ui.h"
 #include "equipment_ui.h"
+#include "ui_font.h"
 
 enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP, PAGE_ENCOUNTER, PAGE_ENDING, PAGE_BANK, PAGE_CAREER, PAGE_RETIRE, PAGE_RANKINGS, PAGE_RESTART, PAGE_COVERAGE };
 enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QUEST_LOG, PAGE_NEWS, PAGE_ROSTER, PAGE_AVERAGE, PAGE_FLIGHT_OPTIONS, PAGE_NAME, PAGE_STATS, PAGE_SLOT_SELECT, PAGE_EQUIPMENT_OVERVIEW, PAGE_BANK_AMOUNT, PAGE_SERVICE, PAGE_SERVICE_TIP, PAGE_TRACK };
@@ -68,6 +69,9 @@ static uint8_t resume_failed;
 static uint8_t slot_cursor;
 static uint8_t restart_origin;
 static uint8_t arrival_frames;
+/* Only a direct hub -> text-only Port Report -> same hub round-trip
+ * can retain the scene's bank-1 patterns. Any other page invalidates it. */
+static uint8_t terminal_report_roundtrip;
 static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
 static uint8_t enc_choice=0u,enc_good=0u,enc_confirm=0u;
@@ -146,8 +150,10 @@ static uint16_t trade_price(void){
            dumping>=4u ? st_game_encounter_quote(&game,dumping==4u?ST_ENC_ACTION_BUY:ST_ENC_ACTION_SELL,selected) :
            dumping>=2u ? 0u : tab_sell?game.sell_price[selected]:game.buy_price[selected];
 }
+/* Keep useful location context. Each screen owns its actual heading;
+ * branding belongs to the title art and credits, not ordinary play. */
 static void header(void){
-    gotoxy(0,0);printf(page==PAGE_MAP && !jump_mode?"MAP START: LOCAL":"STARPORT TRADER");
+    if(page==PAGE_MAP && !jump_mode){gotoxy(0,0);printf("MAP START: LOCAL");}
     gotoxy(0,1);printf("%s",st_system_names[game.current]);
 }
 static uint8_t route_target(uint8_t from,uint8_t to){
@@ -190,6 +196,17 @@ static void draw(void){
     st_cinematic_clear();
     st_trade_render_clear();
     st_clear_ship_portrait();
+    /* The full T7 renderer overwrites all visible map/attribute cells,
+     * including blank HUD/footer cells. Do not erase them twice before
+     * uploading the scene. Other pages keep their existing clear paths.
+     */
+    if(!arrival_frames && page==PAGE_HUB && game.galaxy.systems[game.current].market.tech==7u){
+        uint8_t retained=terminal_report_roundtrip;
+        terminal_report_roundtrip=0u;
+        st_draw_hub(&game,menu_item,enc_feedback,retained);
+        return;
+    }
+    if(arrival_frames || page!=PAGE_PORT_REPORT)terminal_report_roundtrip=0u;
     st_ui_colors_clear();
     apply_palette();
     cls();
@@ -252,12 +269,17 @@ static void draw(void){
     }else if(page==PAGE_COVERAGE){
         st_draw_coverage(&game,coverage_feedback);
     }else if(page==PAGE_HUB){
-        st_draw_hub(&game,menu_item,enc_feedback);
+        st_draw_hub(&game,menu_item,enc_feedback,0u);
     }else if(page==PAGE_MARKET){
         gotoxy(0,2);printf("%s  Cr:",tab_sell?"SELL":"BUY");print_credits(game.credits);
         st_draw_market_prices(&game,good,tab_sell);
         gotoxy(0,15);printf("%s",tab_sell ? "L/R Tabs SEL: Dump" : "LEFT/RIGHT Buy/Sell");
         gotoxy(0,17);printf("B: Back");
+#ifdef ST_UI_FONT_PREVIEW
+        st_ui_emphasis_load();
+        st_ui_emphasize_text(0u,0u,"MARKET"); /* not hold figures */
+        st_ui_emphasize_text(0u,1u,st_system_names[game.current]);
+#endif
     }else if(page==PAGE_TRADE){
         st_draw_trade_dialog(&game,dumping>=2u?enc_good:good,dumping,tab_sell,quantity,max_trade_quantity(),trade_price());
     }else if(page==PAGE_MAP){
@@ -716,7 +738,10 @@ static void press(uint8_t key){
             }
             if(page==PAGE_BANK)bank_feedback=0u;
             if(page==PAGE_SERVICE){service_choice=2u;service_return=PAGE_HUB;service_done=0u;}
-        }else if(key & J_SELECT)page=PAGE_PORT_REPORT;
+        }else if(key & J_SELECT){
+            terminal_report_roundtrip=game.galaxy.systems[game.current].market.tech==7u;
+            page=PAGE_PORT_REPORT;
+        }
     }else if(page==PAGE_PORT_REPORT){
         if(key & J_B)page=PAGE_HUB;
         else if(key & J_RIGHT){quest_return=page;quest_page=0u;page=PAGE_QUEST_LOG;}
@@ -1083,6 +1108,9 @@ void st_main_loop(void) ST_MAIN_BANKED {
     st_sram_restore_selected_slot();
     st_restore_cartridge_options();
     saved_game_status=st_sram_load_status_scores(&scores);
+#ifdef ST_UI_FONT_PREVIEW
+    st_load_ui_font();
+#endif
     draw();
     st_audio_play(ST_AUDIO_TITLE);
     while(1){

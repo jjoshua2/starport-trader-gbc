@@ -6,7 +6,7 @@ from binascii import crc_hqx
 import shutil
 import subprocess
 import sys
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, HUB_FOOTERS
 
 BANK=8192
 
@@ -119,7 +119,7 @@ def check_arrival(rom,planner):
     target=next(row.removeprefix("Target: ") for row in screen_lines(p) if row.startswith("Target: "))
     press(p,"a",settle=180)
     rows=screen_lines(p)
-    assert rows[1]==target and rows[17]=="START:SAVE SEL:INFO",rows
+    assert rows[1]==target and rows[17] in HUB_FOOTERS,rows
     assert sequence(raw(p))==sequence(before)+1,"Landing didn't save immediately"
     p.stop()
     p=boot(rom)

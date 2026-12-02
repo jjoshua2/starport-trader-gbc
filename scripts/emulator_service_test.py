@@ -3,7 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil, subprocess, sys
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, terminal_data, terminal_label, terminal_hud, read_hub_fuel, terminal_ship_name, dock_nameplate_data
 from emulator_autosave_test import raw
 
 def complete_map(p):
@@ -12,6 +12,40 @@ def complete_map(p):
 
 def dock_art(p,row):
     hub=row==7
+    if hub and p.memory[1,0x9800+14*32]&8:
+        # Check the actual map, attributes and uploaded art bytes.
+        m,attrs,signs,selected,patterns=terminal_data()
+        states=[terminal_label(p,i) for i in range(8)]
+        assert None not in states and states.count(True)==1,states
+        focus=states.index(True)
+        sx,sy,sw=signs[focus]
+        unsigned=bool(p.memory[0xff40]&0x10)
+        def tile(v):
+            addr=0x8000+v*16 if unsigned else 0x9000+16*(v if v<128 else v-256)
+            return tuple(p.memory[1,addr:addr+16])
+        result=[]
+        hud=terminal_hud(p)
+        assert hud is not None,hud
+        for y in range(14):
+            for x in range(20):
+                i=y*20+x;pos=0x9800+32*(y+3)+x
+                attr=p.memory[1,pos]
+                if y==3 and not p.memory[1,0x9800+6*32]&8:
+                    assert attr==4,(x,y,attr)
+                    continue
+                active=y==sy and sx<=x<sx+sw
+                want=selected[focus] if active and x==sx else m[i]
+                assert p.memory[0,pos]==want,(x,y,want,p.memory[0,pos])
+                assert attr==(14 if active else attrs[i]),(x,y,attr)
+                if want!=255 and not 224<=want<=250:
+                    k=want if want<91 else want-6
+                    assert tile(want)==patterns[16*k:16*(k+1)],(x,y,want)
+                if not any(y==r and a<=x<a+w for a,r,w in signs):
+                    result.append(m[i])
+        assert p.memory[0,0x9800+10*32+19]==255
+        assert [v for v in result if 224<=v<=241]==list(range(224,242))
+        assert [v for v in result if 242<=v<=250]==list(range(242,251))
+        return tuple(result)
     x,w,h=(12,8,9) if hub else (15,5,6)
     data=[]
     for y in range(row,row+h):
@@ -27,12 +61,50 @@ def dock_art(p,row):
         assert data[11:14]==[91,92,93] and data[16:19]==[94,95,96]
     return tuple(data)
 
+def check_native_berth(p,ship_type,state=0):
+    import re
+    header=(Path(__file__).resolve().parents[1]/"src/dock_hull_tiles.h").read_text()
+    data=bytes(int(v,16) for v in re.findall(r"0x([0-9a-f]{2})",header))
+    stride=18*16
+    assert len(data)==10*4*stride
+    assert len({data[i:i+stride] for i in range(0,len(data),stride)})==40
+    assert [p.memory[0,0x9800+32*y+x] for y in range(12,15) for x in range(6,12)]==list(range(224,242))
+    assert all(p.memory[1,0x9800+32*y+x]==15 for y in range(12,15) for x in range(6,12))
+    start=0x8000+224*16
+    offset=(ship_type*4+state)*stride
+    assert bytes(p.memory[1,start:start+stride])==data[offset:offset+stride],"Wrong native owned hull/condition"
+    assert terminal_ship_name(p)==list(dock_nameplate_data())[ship_type],"Wrong outlined owned ship label"
+def check_condition_gauge(p,x,row,role,fill):
+    off=0x9800+32*row+x
+    assert tuple(p.memory[1,off:off+5])==(role,)*5
+    assert tuple(p.memory[0,off:off+5])==tuple(204+min(8,max(0,fill-8*i)) for i in range(5))
+    image=p.screen.image.convert("RGB")
+    x*=8;y=row*8
+    bg=image.getpixel((x,y))
+    for j in (0,1,6,7):
+        assert all(image.getpixel((i,y+j))==bg for i in range(x,x+40))
+    r,g,b=image.getpixel((x,y+2))
+    if role==3:assert g>r+30 and g>b+30,(r,g,b)
+    elif role==4:assert r>g+30 and g>b+30,(r,g,b)
+    elif role==5:assert r>g+50 and r>b+50,(r,g,b)
+    assert sum(image.getpixel((i,y+3))!=bg for i in range(x,x+40))==fill
+
+def ui_font_bytes(p):
+    # Both builds retain the 95 printable ASCII glyphs in bank 0.
+    address=0x8000 if p.memory[0xff40]&0x10 else 0x9000
+    return bytes(p.memory[0,address:address+95*16])
+
+def check_ui_font(p,expected):
+    assert ui_font_bytes(p)==expected,"Console font overwritten"
+
 def check_dock_visuals(p):
     before=raw(p)
     out=Path("build/smoke");out.mkdir(parents=True,exist_ok=True)
     art=dock_art(p,7)
     p.tick(1,render=True)
     p.screen.image.save(out/"dock-hub.png")
+    check_condition_gauge(p,1,2,4,9*40//14)
+    check_condition_gauge(p,8,2,3,32)
     assert len(p.screen.image.convert("RGB").crop((96,56,160,128)).getcolors())>=3
     assert p.memory[1,0x9800+7*32]==6
     first=complete_map(p)
@@ -139,7 +211,7 @@ def check_tips(rom,planner):
             p.screen.image.save("build/smoke/service-tip-repair.png")
             press(p,"a")
             rows=screen_lines(p)
-            assert rows[3]=="Credits: 970" and "Fuel 14/14" in rows[4],rows
+            assert rows[3]=="Credits: 970" and read_hub_fuel(p)=="14/14",rows
             # Returned to the styled hub, not a blank attribute plane.
             assert p.memory[1,0x9800+3*32]==2 and p.memory[1,0x9800+11*32]==0
             dock_art(p,7)
@@ -170,8 +242,9 @@ def check_smart_service(rom,planner):
             assert "SPACE ENCOUNTER" in screen_lines(p)
             press(p,"b",settle=1200)
             rows=screen_lines(p)
-            assert rows[3]=="Credits: 160" and "Fuel 0/" not in rows[4],rows
-            assert "Fuel 14/14" not in rows[4],rows
+            assert rows[3]=="Credits: 160",rows
+            current,maximum=map(int,read_hub_fuel(p).split("/"))
+            assert 0<current<maximum,(current,maximum)
             press(p,"left")
             press(p,"a")
             assert screen_lines(p)[10]=="Quantity: 1 / 8",screen_lines(p)
@@ -195,6 +268,7 @@ def check_tech_docks(rom,planner):
                 [str(planner.resolve()),f"--dock-tech-{tech}"]))
             p=boot(local)
             try:
+                font_at_title=ui_font_bytes(p)
                 press(p,"a",settle=1200)
                 before=cartridge(p)
                 art=dock_art(p,7)
@@ -202,32 +276,162 @@ def check_tech_docks(rom,planner):
                 def tile(v):
                     addr=0x8000+v*16 if unsigned else 0x9000+16*(v if v<128 else v-256)
                     return bytes(p.memory[1,addr:addr+16])
-                scenery=b"".join(tile(v) for v in art if v>=100)
+                is_scene=tech==7
+                scenery=b"".join(tile(v) for v in art if (not 224<=v<=241 if is_scene else v>=100))
                 hull=b"".join(tile(v) for v in art if 91<=v<=96)
                 assert len(set(scenery[i:i+16] for i in range(0,len(scenery),16)))>=8
                 assert scenery not in landscapes,"Tech levels share landscape geometry"
                 landscapes.add(scenery)
-                if ship is None:ship=hull
+                if is_scene:
+                    check_native_berth(p,1) # actual starting Gnat
+                elif ship is None:ship=hull
                 else:assert ship==hull,"Planet art changed actual hull patterns"
                 p.tick(1,render=True)
                 img=p.screen.image.convert("RGB")
-                assert len(img.crop((96,56,160,128)).getcolors())==4
+                if is_scene:
+                    assert len(img.crop((0,48,160,128)).getcolors())>=8
+                    check_condition_gauge(p,4,2,3,40)
+                    check_condition_gauge(p,14,2,3,40)
+                    assert terminal_hud(p)[1:]==('0','1000','0/15','Gnat'),terminal_hud(p)
+                    assert screen_lines(p)[17]=='SELECT: PORT INFO'
+                    assert screen_lines(p)[4]=='Day 0'
+                    img.save(out/"dock-tech-7.png")
+                    check_ui_font(p,font_at_title)
+                    assert screen_lines(p)[0]!="STARPORT TRADER"
+                    assert all(p.memory[1,0x9800+3*32+x]&8 for x in range(20))
+                    assert all(p.memory[1,0x9800+16*32+x]&8 for x in range(20))
+                    assert len(set(art))>=30
+                    assert screen_lines(p)[7]=="> MARKET"
+                    assert screen_lines(p)[8]=="L:MKT R:MAP"
+                    assert screen_lines(p)[9]=="GALAXY MAP"
+                    first=complete_map(p)
+                    press(p,"down")
+                    second=complete_map(p)
+                    assert screen_lines(p)[9]=="> GALAXY MAP"
+                    assert dock_art(p,7)==art
+                    press(p,"up")
+                    assert complete_map(p)==first
+                    p.button_press("down")
+                    for elapsed in range(1,5):
+                        p.tick(1,render=False)
+                        if elapsed==2:p.button_release("down")
+                        assert not p.memory[0xff4d]&0x80
+                        if complete_map(p)==second:break
+                    else:raise AssertionError("T7 cursor redraw exceeded 4 frames")
+                    p.button_release("down");p.tick(3,render=False)
+                    assert complete_map(p)==second
+                    press(p,"up")
+                    assert complete_map(p)==first
+                    for label in ("MARKET","GALAXY MAP","SHIPYARD","SERVICE SHIP","BANK","CAREER"):
+                        open_hub_option(p,label)
+                        check_ui_font(p,font_at_title)
+                        press(p,"b")
+                        check_ui_font(p,font_at_title)
+                        assert dock_art(p,7)==art
+                    press(p,"down") # Career wraps to Market.
+                    assert complete_map(p)==first
+                    # Existing direct shortcuts must work with the spatial signs.
+                    press(p,"left");assert screen_lines(p)[17]=="B: Back"
+                    press(p,"b")
+                    press(p,"right");assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
+                    press(p,"b")
+                    assert dock_art(p,7)==art
+                    p.tick(1,render=True)
+                    img=p.screen.image.convert("RGB")
+                    img.save(out/"dock-tech-7.png") # retain genuine visual evidence even if latency fails
+                    # Complete T7 return and cold-resume frames, including art,
+                    # signs and normal CPU speed. The map includes both banks.
+                    press(p,"up") # Right shortcut selects Galaxy Map.
+                    assert complete_map(p)==first
+                    press(p,"select")
+                    p.button_press("b")
+                    for returned in range(1,13):
+                        p.tick(1,render=False)
+                        if returned==2:p.button_release("b")
+                        if complete_map(p)==first and not p.memory[0xFF4D]&0x80:break
+                    else:raise AssertionError(("T7 full return exceeded 12 frames",
+                        screen_lines(p),hex(p.register_file.PC),
+                        [(i,sum(a!=b for a,b in zip(x,y))) for i,(x,y) in enumerate(zip(complete_map(p),first)) if x!=y]))
+                    p.button_release("b");p.tick(3,render=False)
+                    assert complete_map(p)==first
+                    assert dock_art(p,7)==art
+                    check_native_berth(p,1)
+                    assert cartridge(p)==before
+                    # A visit to the mercenary roster must invalidate the
+                    # direct-report optimization: other pages may replace
+                    # bank-1 tile patterns. Verify the full rebuilt scene.
+                    press(p,"select")
+                    press(p,"left")
+                    press(p,"b")
+                    assert screen_lines(p)[0]=="PORT REPORT"
+                    press(p,"b")
+                    assert complete_map(p)==first and dock_art(p,7)==art
+                    check_native_berth(p,1)
+                    check_ui_font(p,font_at_title)
+                    assert cartridge(p)==before
+                    p.stop(save=False)
+                    p=boot(local) # true cold resume without an explicit save
+                    p.button_press("a")
+                    for resumed in range(1,13):
+                        p.tick(1,render=False)
+                        if resumed==2:p.button_release("a")
+                        if complete_map(p)==first and not p.memory[0xFF4D]&0x80:break
+                    else:raise AssertionError("T7 resume exceeded 12 frames")
+                    p.button_release("a");p.tick(3,render=False)
+                    check_native_berth(p,1)
+                    print(f"PASS: complete T7 return {returned}f, resume {resumed}f")
+                    p.tick(1,render=True)
+                    img=p.screen.image.convert("RGB")
+                else:
+                    assert len(img.crop((96,56,160,128)).getcolors())==4
                 img.save(out/f"dock-tech-{tech}.png")
                 press(p,"select")
                 assert screen_lines(p)[6].startswith(f"Tech {tech}:")
                 press(p,"b")
                 assert dock_art(p,7)==art
-                assert b"".join(tile(v) for v in art if v>=100)==scenery
+                assert b"".join(tile(v) for v in art if (not 224<=v<=241 if is_scene else v>=100))==scenery
                 open_hub_option(p,"SERVICE SHIP")
                 service_art=dock_art(p,5)
-                assert b"".join(tile(v) for v in service_art if 91<=v<=96)==hull
+                assert b"".join(tile(v) for v in service_art if 91<=v<=96)==ship
                 press(p,"b")
                 assert dock_art(p,7)==art
-                assert b"".join(tile(v) for v in art if v>=100)==scenery
+                assert b"".join(tile(v) for v in art if (not 224<=v<=241 if is_scene else v>=100))==scenery
                 assert cartridge(p)==before,"Browsing local artwork changed the save"
             finally:p.stop(save=False)
     assert len(landscapes)==8
     print("PASS: eight distinct native persistent dock landscapes, actual ship, report/service return and unchanged SRAM")
+
+def check_dock_damage(rom,planner):
+    from emulator_interrupted_save import cartridge
+    out=Path("build/smoke")
+    with TemporaryDirectory(prefix="dock-damage-") as temp:
+        for hp,state in ((99,1),(51,1),(50,2),(26,2),(25,3),(1,3)):
+            local=Path(temp)/f"damage-{hp}.gbc"
+            shutil.copyfile(rom,local)
+            local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+                [str(planner.resolve()),f"--dock-damage-{hp}"]))
+            p=boot(local)
+            try:
+                press(p,"a",settle=1200)
+                before=cartridge(p)
+                art=dock_art(p,7)
+                check_native_berth(p,1,state)
+                p.tick(1,render=True)
+                p.screen.image.save(out/f"dock-damage-{hp}.png")
+                press(p,"select");press(p,"b")
+                assert dock_art(p,7)==art
+                check_native_berth(p,1,state)
+                assert cartridge(p)==before
+                open_hub_option(p,"SERVICE SHIP")
+                assert screen_lines(p)[6]==f"Hull: {hp}/100",screen_lines(p)
+                press(p,"a")
+                assert screen_lines(p)[6]=="Hull: 100/100",screen_lines(p)
+                press(p,"b")
+                check_native_berth(p,1,0)
+                p.tick(1,render=True)
+                p.screen.image.save(out/f"dock-repaired-{hp}.png")
+            finally:p.stop(save=False)
+    print("PASS: native damage at 99/51/50/26/25/1, direct report return, actual service restores pristine art")
 
 if __name__=="__main__":
     rom,planner=map(Path,sys.argv[1:3])
@@ -235,3 +439,4 @@ if __name__=="__main__":
     check_tips(rom,planner)
     check_smart_service(rom,planner)
     check_tech_docks(rom,planner)
+    check_dock_damage(rom,planner)
