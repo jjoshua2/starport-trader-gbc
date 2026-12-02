@@ -6,7 +6,7 @@ import shutil
 import statistics
 import subprocess
 import sys
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, HUB_FOOTERS
 from emulator_interrupted_save import cartridge
 from emulator_latency_test import FPS
 
@@ -28,7 +28,7 @@ def capture(p):
 
 def check_page(p,label):
     rows=screen_lines(p)
-    if label.startswith("hub"):assert rows[17]=="START:SAVE SEL:INFO",rows
+    if label.startswith("hub"):assert rows[17] in HUB_FOOTERS,rows
     elif label.startswith("market"):assert rows[0].startswith("MARKET  HOLD") and rows[17]=="B: Back",rows
     elif label=="quantity":assert rows[17]=="A: OK  B: Cancel",rows
     elif label=="navigator":assert rows[2]=="GALAXY MAP SEL:VIEW",rows
@@ -36,9 +36,9 @@ def check_page(p,label):
     elif label=="warp":assert rows[3].startswith("Target: ") and rows[16]=="A: WARP B: BACK",rows
     elif label=="shipyard":assert "SHIPYARD" in rows[2],rows
     elif label=="service":assert rows[3]=="SERVICE SHIP",rows
-    elif label=="bank":assert rows[3]=="GALACTIC BANK",rows
+    elif label=="bank":assert rows[0].endswith(" Bank") and rows[16]=="B:BACK START:SAVE",rows
     elif label=="coverage":assert rows[17]=="B: BANK",rows
-    elif label=="report":assert rows[3].startswith("PORT REPORT"),rows
+    elif label=="report":assert rows[0]=="PORT REPORT",rows
     else:raise AssertionError(label)
 
 def transition(p,key,label,expected=None):

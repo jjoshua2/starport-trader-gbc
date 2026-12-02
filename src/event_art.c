@@ -5,6 +5,7 @@
 #include "campaign.h"
 #include "ui_colors.h"
 #include "event_art.h"
+#include "story_frame.h"
 #include "event_tiles.h"
 #define SPACE RGB(1,4,9)
 static const palette_color_t base[4]={SPACE,RGB(3,14,17),RGB(8,22,23),RGB(27,31,28)};
@@ -46,16 +47,28 @@ static uint8_t event_kind(uint8_t e){
         default:return 5u;
     }
 }
-void st_draw_event_art(uint8_t event,uint8_t feedback) __banked{
-    uint8_t kind=feedback==ST_TRADE_OK?6u:event_kind(event);
+uint8_t st_draw_event_art(uint8_t event,uint8_t feedback) __banked{
+    uint8_t kind;
     st_ui_colors_begin(1u);
     set_bkg_palette(0u,1u,base);
+    if(feedback!=ST_TRADE_OK){
+#define ST_QUEST_SCENE(which,draw) if(event==which){draw();return 1u;}
+#include "quest_scene_routes.h"
+#undef ST_QUEST_SCENE
+    }
+    kind=feedback==ST_TRADE_OK?6u:event_kind(event);
     set_bkg_palette(6u,1u,ink[kind]);
     /* Replace the generic title with a full-width event heading, retaining
      * the current system on row 1. Scene occupies only the four blank/new
      * rows; all dialogue, requirements and choices stay visible. */
     fill_bkg_rect(0u,0u,20u,1u,0u);
     st_ui_color_row(0u,ST_UI_HEADING);
+#ifdef ST_WIDE_MOON_OFFER
+    if(event==ST_EVENT_MOON_SALE && feedback!=ST_TRADE_OK){
+        st_draw_moon_offer_art();
+        return 0u;
+    }
+#endif
     /* Expanded ROM bank 16 permits contiguous raw tiles. Deduplicate
      * within each scene at build time, then upload only that scene once.
      * No decoder, stack scratch or writes to unrelated VRAM patterns. */
@@ -65,5 +78,7 @@ void st_draw_event_art(uint8_t event,uint8_t feedback) __banked{
     set_bkg_tiles(1u,2u,18u,4u,event_maps[kind]);
     fill_bkg_rect_attributes(1u,2u,18u,4u,14u);
     VBK_REG=VBK_TILES;
+    st_story_frame(2u,5u,14u);
     st_ui_color_row(6u,feedback==ST_TRADE_OK?ST_UI_GOOD:ST_UI_HEADING);
+    return 0u;
 }

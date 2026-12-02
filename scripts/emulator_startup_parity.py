@@ -6,7 +6,7 @@ import shutil
 import sys
 import math
 import statistics
-from emulator_defeat_test import boot, screen_lines
+from emulator_defeat_test import boot, screen_lines, PyBoy
 from emulator_latency_test import wait_hub, check_record, FPS
 
 def run(rom, delay):
@@ -20,6 +20,52 @@ def run(rom, delay):
             frames,_=wait_hub(p,"start",3600,expect_turbo=True)
             stride=check_record(p,0xa000)
             return frames,bytes(p.memory[0,0xa000:0xa000+stride])
+        finally:
+            p.stop(save=False)
+
+def run_matched_title(rom, delay):
+    """Presentation A/B: synchronize actual title-loop samples, not boot frames.
+
+    The optional font upload can take a different number of VBlanks
+    before the first title input sample. main.c increments ticks once
+    per st_audio_tick, then uses ticks for both the galaxy and captain
+    name. Count calls to the existing ROM symbol from power-on; do not
+    write ticks, game data, or SRAM. Start with a real START edge after
+    exactly the same number of samples and compare the complete record.
+    """
+    from profile_startup import symbols
+    rom = Path(rom)
+    names = symbols(rom.with_suffix(".noi"))
+    audio = names["st_audio_tick"]
+    new_game = names["st_game_new_commander"]
+    with TemporaryDirectory(prefix="starport-matched-title-") as directory:
+        local = Path(directory)/"parity.gbc"
+        shutil.copyfile(rom, local)
+        p = PyBoy(str(local), window="null", sound_emulated=False, fast_mode=True)
+        p.set_emulation_speed(0)
+        samples = [0]
+        observed = []
+        def tick(_):
+            samples[0] += 1
+        def capture(_):
+            observed.append(samples[0])
+        try:
+            p.hook_register(*audio, tick, None)
+            p.hook_register(*new_game, capture, None)
+            target = 420 + delay
+            for _ in range(target + 600):
+                p.tick(1, render=False)
+                if samples[0] >= target:
+                    break
+            assert samples[0] == target, ("title-loop synchronization", target, samples[0])
+            assert "START: NEW GAME" in screen_lines(p)
+            assert not p.memory[0xff4d] & 0x80
+            frames, _ = wait_hub(p, "start", 3600, expect_turbo=True)
+            assert len(observed) == 1 and target <= observed[0] <= target + 1, (
+                "unexpected commander input sample", target, observed)
+            stride = check_record(p, 0xa000)
+            record = bytes(p.memory[0, 0xa000:0xa000+stride])
+            return frames, record, observed[0]
         finally:
             p.stop(save=False)
 

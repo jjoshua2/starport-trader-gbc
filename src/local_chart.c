@@ -13,6 +13,7 @@
 #include "ui_font_tiles.h"
 #include "local_chart_font.h"
 #include "local_chart_markers.h"
+#include "local_chart_cache.h"
 
 #define COLS 18u
 #define ROWS 13u
@@ -74,6 +75,43 @@ static void plot(Strip *strip,uint8_t row,uint8_t x,uint8_t y,uint8_t color){
     if(color&1u)p[0]|=mask;else p[0]&=(uint8_t)~mask;
     if(color&2u)p[1]|=mask;else p[1]&=(uint8_t)~mask;
 }
+#if !defined(ST_LOCAL_CHART_REFERENCE) && !defined(ST_LOCAL_STAMP_REFERENCE)
+/* Pre-shifted rows of the exact gold square + diamond, indexed by
+ * pixel alignment and |dy|. Row 5 and alternate row 6 (dy=0)
+ * are the tracked extensions. Fourth byte pads to a power of two.
+ * Only gold overlay pixels are set; underlying center/range is intact. */
+static const uint8_t quest_stamp[8][8][4]={
+    {{0x60,0xc0,0x00,0x00},{0x20,0x80,0x00,0x00},{0x31,0x80,0x00,0x00},{0x3f,0x80,0x00,0x00},{0x04,0x00,0x00,0x00},{0x04,0x00,0x00,0x00},{0xe0,0xe0,0x00,0x00},{0x00,0x00,0x00,0x00}},
+    {{0x30,0x60,0x00,0x00},{0x10,0x40,0x00,0x00},{0x18,0xc0,0x00,0x00},{0x1f,0xc0,0x00,0x00},{0x02,0x00,0x00,0x00},{0x02,0x00,0x00,0x00},{0x70,0x70,0x00,0x00},{0x00,0x00,0x00,0x00}},
+    {{0x18,0x30,0x00,0x00},{0x08,0x20,0x00,0x00},{0x0c,0x60,0x00,0x00},{0x0f,0xe0,0x00,0x00},{0x01,0x00,0x00,0x00},{0x01,0x00,0x00,0x00},{0x38,0x38,0x00,0x00},{0x00,0x00,0x00,0x00}},
+    {{0x0c,0x18,0x00,0x00},{0x04,0x10,0x00,0x00},{0x06,0x30,0x00,0x00},{0x07,0xf0,0x00,0x00},{0x00,0x80,0x00,0x00},{0x00,0x80,0x00,0x00},{0x1c,0x1c,0x00,0x00},{0x00,0x00,0x00,0x00}},
+    {{0x06,0x0c,0x00,0x00},{0x02,0x08,0x00,0x00},{0x03,0x18,0x00,0x00},{0x03,0xf8,0x00,0x00},{0x00,0x40,0x00,0x00},{0x00,0x40,0x00,0x00},{0x0e,0x0e,0x00,0x00},{0x00,0x00,0x00,0x00}},
+    {{0x03,0x06,0x00,0x00},{0x01,0x04,0x00,0x00},{0x01,0x8c,0x00,0x00},{0x01,0xfc,0x00,0x00},{0x00,0x20,0x00,0x00},{0x00,0x20,0x00,0x00},{0x07,0x07,0x00,0x00},{0x00,0x00,0x00,0x00}},
+    {{0x01,0x83,0x00,0x00},{0x00,0x82,0x00,0x00},{0x00,0xc6,0x00,0x00},{0x00,0xfe,0x00,0x00},{0x00,0x10,0x00,0x00},{0x00,0x10,0x00,0x00},{0x03,0x83,0x80,0x00},{0x00,0x00,0x00,0x00}},
+    {{0x00,0xc1,0x80,0x00},{0x00,0x41,0x00,0x00},{0x00,0x63,0x00,0x00},{0x00,0x7f,0x00,0x00},{0x00,0x08,0x00,0x00},{0x00,0x08,0x00,0x00},{0x01,0xc1,0xc0,0x00},{0x00,0x00,0x00,0x00}}
+};
+static void stamp_quest(Strip *strip,uint8_t row,const Point *p){
+    uint8_t left=(uint8_t)(p->x-5u),col=left>>3u;
+    const uint8_t (*masks)[4]=quest_stamp[left&7u];
+    uint8_t y=(uint8_t)(row<<3u),local,tracked=p->kind&POINT_TRACKED;
+    for(local=0u;local<8u;local++,y++){
+        uint8_t d=y>=p->y?y-p->y:p->y-y;
+        uint8_t i,c=col;
+        const uint8_t *mask;
+        if(d>5u || (d==5u && !tracked))continue;
+        if(!d && tracked)d=6u;
+        mask=masks[d];
+        for(i=0u;i<3u;i++,c=(uint8_t)((c+1u)&31u)){
+            uint8_t bits=mask[i];
+            if(bits && c<COLS){
+                uint8_t *dst=strip->pixels+((uint16_t)c<<4u)+(local<<1u);
+                strip->used[c]=1u;
+                dst[0]|=bits;dst[1]|=bits;
+            }
+        }
+    }
+}
+#endif
 static int16_t scaled_delta(int16_t d,uint8_t scale){
     return d+d+(scale==3u?d:0);
 }
@@ -93,12 +131,40 @@ static void publish_strip(Strip *strip,uint8_t row){
         start=i;
         do{strip->used[i]=(uint8_t)(base+i);++i;}
         while(i<COLS && strip->used[i]);
+#ifdef ST_LOCAL_CACHE_ENABLED
+        st_local_cache_copy(strip->pixels+((uint16_t)start<<4u),
+            (uint16_t)(base+start)<<4u,(uint16_t)(i-start)<<4u,0u);
+#endif
         set_bkg_data((uint8_t)(base+start),(uint8_t)(i-start),strip->pixels+((uint16_t)start<<4u));
     }
     VBK_REG=VBK_TILES;
     set_bkg_tiles(1u,2u+row,COLS,1u,strip->used);
+#ifdef ST_LOCAL_CACHE_ENABLED
+    st_local_cache_copy(strip->used,ST_LOCAL_CACHE_TILE_BYTES+base,COLS,0u);
+#endif
+#ifdef ST_LOCAL_CHART_REFERENCE
     fill_bkg_rect_attributes(1u,2u+row,COLS,1u,0x0eu);
+#endif
 }
+#ifdef ST_LOCAL_CACHE_ENABLED
+/* Restore exactly the occupied runs and tile IDs published on a miss.
+ * Unused tile patterns remain untouched, as in the ordinary renderer. */
+static void restore_strip(Strip *strip,uint8_t row){
+    uint8_t i=0u,start,base=(uint8_t)(row*COLS);
+    st_local_cache_copy(strip->used,ST_LOCAL_CACHE_TILE_BYTES+base,COLS,1u);
+    VBK_REG=VBK_ATTRIBUTES;
+    while(i<COLS){
+        if(strip->used[i]==BLANK_TILE){++i;continue;}
+        start=i;
+        do{++i;}while(i<COLS && strip->used[i]!=BLANK_TILE);
+        st_local_cache_copy(strip->pixels+((uint16_t)start<<4u),
+            (uint16_t)(base+start)<<4u,(uint16_t)(i-start)<<4u,1u);
+        set_bkg_data((uint8_t)(base+start),(uint8_t)(i-start),strip->pixels+((uint16_t)start<<4u));
+    }
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(1u,2u+row,COLS,1u,strip->used);
+}
+#endif
 /* Only offscreen tracked goals get a bearing marker at the edge of
  * the fuel circle. No shaft connecting home to a suggested next hop.
  * Use the actual direction, rounded distance and a small solid tip. */
@@ -296,9 +362,24 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     uint8_t bits[ST_MAP_REACHABLE_BYTES],ring[43];
     uint8_t quests[ST_MAP_QUEST_MAX],known=st_map_quest_targets(g,quests),q;
     uint8_t scale=local_scale(g),i,n=0u,arrows=0u,row,dy,rx,label_count;
+#ifdef ST_LOCAL_CHART_REFERENCE
     uint8_t has_track=track_valid(g,tracked);
+#else
+    const STSystem *w;
+    uint8_t has_track=0u;
+    uint16_t origin_x=(uint16_t)(CX-scaled_delta(home->x,scale));
+    uint16_t origin_y=(uint16_t)(CY-scaled_delta(home->y,scale));
+#endif
+#ifdef ST_LOCAL_CACHE_ENABLED
+    uint8_t key[ST_LOCAL_CACHE_KEY_BYTES],cached;
+    typedef char cache_geometry[(COLS==ST_LOCAL_CACHE_COLS && ROWS==ST_LOCAL_CACHE_ROWS)?1:-1];
+#endif
     uint8_t radius=g->fuel>20u?40u:(uint8_t)(scale*g->fuel);
     if(radius>42u)radius=42u;
+#ifndef ST_LOCAL_CHART_REFERENCE
+    /* The already disclosed target list also determines tracking validity. */
+    for(q=0u;q<known;q++)if(quests[q]==tracked){has_track=1u;break;}
+#endif
     st_ui_colors_begin(1u);
     set_bkg_palette(0u,1u,text_ink);
     set_bkg_palette(6u,1u,plot_ink);
@@ -323,10 +404,32 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     st_ui_color_row(1u,has_track?ST_UI_CAUTION:ST_UI_INFO);
     if(!has_track)local_tech_legend(known);
     st_map_reachable_set(g,bits);
+#ifdef ST_LOCAL_CACHE_ENABLED
+    /* Coordinates are immutable during this hub/chart session; the
+     * dispatcher invalidates at career/flight/other page boundaries.
+     * Compare every remaining raster input, not a hash. */
+    key[0]=g->current;key[1]=g->fuel;key[2]=scale;
+    key[3]=has_track?tracked:ST_SYSTEMS;key[4]=known;
+    memcpy(key+5u,bits,ST_MAP_REACHABLE_BYTES);
+    memset(key+5u+ST_MAP_REACHABLE_BYTES,0,ST_MAP_QUEST_MAX);
+    memcpy(key+5u+ST_MAP_REACHABLE_BYTES,quests,known);
+    cached=st_local_cache_match(key);
+#endif
+#ifdef ST_LOCAL_CHART_REFERENCE
     for(i=0u;i<ST_SYSTEMS;i++){
         const STSystem *w=&g->galaxy.systems[i];
         int16_t x=local_x(home,w,scale),y=local_y(home,w,scale);
         if(x<0 || x>=WIDTH || y<0 || y>=HEIGHT)continue;
+#else
+    /* Advance the world pointer once per planet, reject offscreen x
+     * before projecting y, and reuse the scaled origin. Unsigned wrap
+     * maps negative screen coordinates outside the visible rectangle. */
+    for(i=0u,w=g->galaxy.systems;i<ST_SYSTEMS;i++,++w){
+        uint16_t x=origin_x+((uint16_t)w->x<<1u)+(scale==3u?w->x:0u),y;
+        if(x>=WIDTH)continue;
+        y=origin_y+((uint16_t)w->y<<1u)+(scale==3u?w->y:0u);
+        if(y>=HEIGHT)continue;
+#endif
         points[n].x=(uint8_t)x;points[n].y=(uint8_t)y;
         points[n].world=i;
         points[n].kind=i==g->current?(2u|POINT_HOME):((bits[i>>3]&(1u<<(i&7u)))?2u:1u);
@@ -337,12 +440,18 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
         }
         ++n;
     }
+#ifdef ST_LOCAL_CACHE_ENABLED
+    if(!cached){
+#endif
     label_count=make_labels(points,n,arrow,arrows,labels);
     rx=radius;
     for(dy=0u;dy<=radius;dy++){
         while(rx && square[rx]+square[dy]>square[radius])--rx;
         ring[dy]=rx;
     }
+#ifdef ST_LOCAL_CACHE_ENABLED
+    }
+#endif
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(BLANK_TILE,1u,blank_tile);
     set_bkg_data(RAIL_TILE,1u,rail_tile);
@@ -351,9 +460,20 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     fill_bkg_rect(19u,2u,1u,ROWS,RAIL_TILE);
     fill_bkg_rect_attributes(0u,2u,1u,ROWS,0x0eu);
     fill_bkg_rect_attributes(19u,2u,1u,ROWS,0x2eu);
+#ifndef ST_LOCAL_CHART_REFERENCE
+    /* Every chart cell uses the same bank-1 palette, including blanks. */
+    fill_bkg_rect_attributes(1u,2u,COLS,ROWS,0x0eu);
+#endif
     VBK_REG=VBK_TILES;
     for(row=0u;row<ROWS;row++){
         uint8_t y;
+#ifndef ST_LOCAL_CHART_REFERENCE
+        const uint8_t top=(uint8_t)(row<<3u),end=(uint8_t)(top+8u);
+        const Point *p;
+#endif
+#ifdef ST_LOCAL_CACHE_ENABLED
+        if(cached){restore_strip(&strip,row);continue;}
+#endif
         memset(&strip,0,sizeof(strip));
         if(!row || row==ROWS-1u)for(i=0u;i<COLS;i++){
             strip.pixels[((uint16_t)i<<4u)+(row?14u:0u)]=255u;
@@ -366,11 +486,22 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
                 plot(&strip,row,CX+ring[dy],y,1u);
             }
         }
+#ifdef ST_LOCAL_CHART_REFERENCE
         for(i=0u;i<arrows;i++)plot(&strip,row,arrow[i].x,arrow[i].y,3u);
         for(i=0u;i<n;i++){
             const Point *p=&points[i];
             uint8_t kind=p->kind&3u;
             if((int16_t)p->y<(int16_t)row*8-5 || p->y>=row*8u+13u)continue;
+#else
+        /* Skip primitives whose vertical extent cannot touch this strip.
+         * Preserve planet ordering, exact pixels and draw priority. */
+        for(i=0u,p=arrow;i<arrows;i++,++p)
+            if(p->y>=top && p->y<end)plot(&strip,row,p->x,p->y,3u);
+        for(i=0u,p=points;i<n;i++,++p){
+            uint8_t kind=p->kind&3u;
+            uint8_t reach=(p->kind&POINT_QUEST)?((p->kind&POINT_TRACKED)?5u:4u):kind>1u?1u:0u;
+            if((uint8_t)(p->y+reach)<top || p->y>=(uint8_t)(end+reach))continue;
+#endif
             plot(&strip,row,p->x,p->y,kind);
             if(kind>1u){
                 plot(&strip,row,p->x-1,p->y,kind);
@@ -383,6 +514,7 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
             /* Gold eight-point quest star: a 7x7 square plus a
              * rotated square (diamond) with radius four. Preserve
              * the technology-colored center and range shape. */
+#if defined(ST_LOCAL_CHART_REFERENCE) || defined(ST_LOCAL_STAMP_REFERENCE)
             if(p->kind&POINT_QUEST){
                 int8_t k;
                 for(k=-3;k<=3;k++){
@@ -403,10 +535,16 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
                     plot(&strip,row,p->x,p->y-5,3u);plot(&strip,row,p->x,p->y+5,3u);
                 }
             }
+#else
+            if(p->kind&POINT_QUEST)stamp_quest(&strip,row,p);
+#endif
         }
         for(i=0u;i<label_count;i++)draw_label(&strip,row,&labels[i]);
         publish_strip(&strip,row);
     }
+#ifdef ST_LOCAL_CACHE_ENABLED
+    if(!cached)st_local_cache_seal(key);
+#endif
     st_local_markers_draw(g,points,n);
     st_move_local_target(g,selected);
 }

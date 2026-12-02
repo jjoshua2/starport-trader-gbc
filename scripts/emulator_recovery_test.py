@@ -9,9 +9,13 @@ from emulator_defeat_test import boot, open_hub_option, press, screen_lines
 
 
 def open_coverage(emulator):
+    from emulator_bank_ui_test import check_bank_heading
+    world=screen_lines(emulator)[1]
     open_hub_option(emulator, "BANK")
+    check_bank_heading(emulator,world)
     press(emulator, "right")
     assert "SHIP COVERAGE" in screen_lines(emulator)
+    check_bank_heading(emulator,world,True)
 
 
 def port_tech(emulator):
@@ -115,7 +119,7 @@ def main(build_rom):
         rows = screen_lines(emulator)
         assert "No pod: death final" in rows and "Pod saves captain" in rows, rows
         assert "New Flea; cargo lost" in rows and "Rescue: 500cr +3d" in rows, rows
-        assert rows[7]=="RECOVERY TERMS" and rows[0].startswith("FINANCE TERMINAL"),rows
+        assert rows[7]=="RECOVERY TERMS",rows
         attrs=lambda y:bytes(emulator.memory[1,0x9800+32*y:0x9800+32*y+20])
         assert attrs(0)==bytes([1])*17+bytes([14])*3
         assert attrs(4)==attrs(11)==bytes([4])*20
