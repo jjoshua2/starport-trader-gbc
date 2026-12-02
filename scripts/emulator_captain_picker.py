@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
 import sys
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, save_and_exit_port
 
 
 def options(p):
@@ -104,7 +104,7 @@ def main(build_rom):
         assert "COMMANDER" in screen_lines(p)
         press(p, "a", settle=6000)
         assert "Credits: 1000" in screen_lines(p)
-        press(p, "b")
+        save_and_exit_port(p)
         p.stop()
         ram = rom.with_suffix(".gbc.ram")
         before = ram.read_bytes()
@@ -139,7 +139,7 @@ def main(build_rom):
         open_hub_option(p, "CAREER")
         assert chosen in screen_lines(p)
         press(p, "b")
-        press(p, "b")
+        save_and_exit_port(p)
         p.stop()
         p = boot(rom)
         press(p, "a", settle=1200)
