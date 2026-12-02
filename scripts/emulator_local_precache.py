@@ -261,9 +261,9 @@ def planet_continuity(rom,initial,expected=None,preview=False):
             old=len(slices);p.tick(20)
             if preview:assert len(slices)>old and len(inits)==1 and not seals
             press(p,"a",settle=24)
-            assert screen_lines(p)[9]=="Debt: 500",screen_lines(p)
+            assert screen_lines(p)[9].split()==["Debt:", "500"],screen_lines(p)
             press(p,"select",settle=24)
-            assert screen_lines(p)[9]=="Debt: 0",screen_lines(p)
+            assert screen_lines(p)[9].split()==["Debt:", "0"],screen_lines(p)
             # The pending autosave countdown must not starve the worker.
             p.tick(360)
             bank_save=cartridge(p)
