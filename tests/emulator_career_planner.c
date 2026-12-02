@@ -446,19 +446,37 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         st_game_quotes(&game);
         if(!strcmp(type,"--campaign-sealed-cargo-poor"))game.credits=999UL;
         if(st_campaign_event(&game)!=wanted)return 1;
-    } else if (!strcmp(type, "--campaign-gemulon")) {
+    } else if (!strcmp(type, "--campaign-gemulon") ||
+               !strcmp(type,"--campaign-gemulon-failed") ||
+               !strcmp(type,"--campaign-compactor") ||
+               !strcmp(type,"--campaign-compactor-no-slot")) {
         uint32_t seed;
-        uint8_t i;
+        uint8_t i,failed=!strcmp(type,"--campaign-gemulon-failed");
+        uint8_t reward=!strncmp(type,"--campaign-compactor",20u);
         for(seed=1u;seed<=128u;seed++){
             if(st_game_new(&game,seed,2u) && game.campaign_extra.invasion_location<ST_SYSTEMS)break;
         }
         if(seed>128u)return 1;
         game.current=game.campaign_extra.invasion_location;
         st_game_quotes(&game);
-        if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
-        for(i=0u;i<6u;i++)st_campaign_advance(&game);
+        if(st_campaign_event(&game)!=ST_EVENT_INVASION_WARNING ||
+           st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+        for(i=0u;i<(failed?7u:6u);i++)st_campaign_advance(&game);
         game.current=ST_EVENT_GEMULON;
         st_game_quotes(&game);
+        if(st_campaign_event(&game)!=(failed?ST_EVENT_INVASION_FAILED:ST_EVENT_INVASION_RESCUED))return 1;
+        if(reward){
+            if(st_campaign_accept(&game)!=ST_TRADE_OK ||
+               st_campaign_event(&game)!=ST_EVENT_COMPACTOR)return 1;
+            if(!strcmp(type,"--campaign-compactor-no-slot")){
+                /* Starting Gnat has one gadget slot. Fill it with the
+                 * standard extra-bay gadget; reward must not overwrite it. */
+                if(!st_shiptypes[game.ship_type].gadget_slots)return 1;
+                for(i=0u;i<st_shiptypes[game.ship_type].gadget_slots;i++)game.gadget[i]=0;
+            }
+            game.fuel=3u;
+            st_game_quotes(&game);
+        }
     } else if (!strcmp(type,"--campaign-skill-offer") || !strcmp(type,"--campaign-skill-poor") ||
                !strcmp(type,"--campaign-record-offer") || !strcmp(type,"--campaign-record-poor")) {
         uint8_t record=!strncmp(type,"--campaign-record-",18u);
@@ -1005,7 +1023,7 @@ int main(int argc, char *argv[]) {
     }
     if(quest_purchase || quest_accept){
         if(quest_accept && st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
-        printf("%lu %d %u %u %u %u %lu %lu %u %u %u %u %u\n",
+        printf("%lu %d %u %u %u %u %lu %lu %u %u %u %u %u %u %u %u %u %u\n",
             (unsigned long)game.credits,(int)game.police_score,
             (unsigned)game.commander_pilot,(unsigned)game.commander_fighter,
             (unsigned)game.commander_trader,(unsigned)game.commander_engineer,
@@ -1014,7 +1032,11 @@ int main(int argc, char *argv[]) {
             (unsigned)game.campaign_extra.jarek,
             (unsigned)game.campaign.medicine,
             (unsigned)game.campaign.artifact,
-            (unsigned)game.trader_skill);
+            (unsigned)game.trader_skill,
+            (unsigned)game.campaign_extra.invasion,
+            (unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game),
+            (unsigned)game.galaxy.systems[ST_EVENT_GEMULON].market.tech,
+            (unsigned)game.galaxy.systems[ST_EVENT_GEMULON].market.politics);
         return 0;
     }
     if(read_stock){

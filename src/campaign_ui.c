@@ -103,7 +103,7 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             fill_bkg_rect(0u,16u,20u,1u,0u);
             if(feedback==ST_TRADE_NO_FUNDS)line(16,"Not enough credits");
             else if(feedback==ST_TRADE_NO_SPACE)line(16,"Not enough free bays");
-            else if(feedback==ST_TRADE_NO_SLOT)line(16,"No free berth");
+            else if(feedback==ST_TRADE_NO_SLOT)line(16,(event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_WILD_PICKUP) ? "No free berth" : event==ST_EVENT_MORGAN_LASER ? "No free weapon slot" : event==ST_EVENT_LIGHTNING_SHIELD ? "No free shield slot" : "No free gadget slot");
             else if(feedback==ST_TRADE_UNAVAILABLE && event==ST_EVENT_WILD_PICKUP)
                 line(16,st_reactor_active(g)?"Reactor aboard":"Needs beam laser");
             else line(16,"Unavailable");
@@ -140,14 +140,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             break;
         case ST_EVENT_MOON_CLAIM:
             EVENT_TITLE("YOUR MOON");line(7,"Settle at Utopia");line(8,"and end your career.");break;
-        case ST_EVENT_INVASION_RESCUED:
-            EVENT_TITLE("GEMULON RESCUED");line(7,"The warning arrived");line(8,"in time!");
-            line(10,"Claim your reward.");break;
-        case ST_EVENT_INVASION_FAILED:
-            EVENT_TITLE("GEMULON INVADED");line(7,"The warning came");line(8,"too late.");break;
-        case ST_EVENT_COMPACTOR:
-            EVENT_TITLE("FUEL COMPACTOR");line(7,"Install the reward.");
-            line(8,"Fuel capacity: 18");line(10,"Needs a gadget slot");break;
         case ST_EVENT_WILD_DELIVERY:
             EVENT_TITLE("WILD ARRIVES");line(7,"Your record is clear.");
             line(9,"Zeethibal is now");line(10,"available for hire.");break;
