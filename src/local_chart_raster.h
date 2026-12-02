@@ -23,6 +23,7 @@ uint8_t st_local_raster_label_next(const STLocalPoint *points,uint8_t n,const ST
 void st_local_raster_base(STLocalStrip *strip,uint8_t row,uint8_t radius,const uint8_t *ring) ST_GAME_BANKED;
 void st_local_raster_arrows(STLocalStrip *strip,uint8_t row,const STLocalPoint *arrow,uint8_t n) ST_GAME_BANKED;
 void st_local_raster_points(STLocalStrip *strip,uint8_t row,const STLocalPoint *points,uint8_t n) ST_GAME_BANKED;
-void st_local_raster_label_batch(STLocalStrip *strip,uint8_t row,const STLocalLabel *labels,uint8_t n) ST_GAME_BANKED;
+uint8_t st_local_raster_ring_slice(uint8_t *ring,uint8_t radius,uint8_t rx,uint8_t first,uint8_t end) ST_GAME_BANKED;
+void st_local_raster_label_rows(STLocalStrip *strip,uint8_t row,const STLocalLabel *label,uint8_t first,uint8_t end) ST_GAME_BANKED;
 #endif
 #endif

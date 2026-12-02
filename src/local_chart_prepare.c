@@ -12,7 +12,7 @@
 #define ST_WRAM_COPY_CHUNK prep_chunk
 #include "wram_copy.h"
 typedef struct {
-    uint8_t key[ST_LOCAL_CACHE_KEY_BYTES],radius,n,arrows,count,world,pass,index,side,row;
+    uint8_t key[ST_LOCAL_CACHE_KEY_BYTES],radius,n,arrows,count,world,pass,index,side,row,scan;
 } Meta;
 typedef struct {
     Meta meta;
@@ -37,6 +37,15 @@ static void prep_copy(uint8_t *live,uint16_t offset,uint16_t size,uint8_t restor
 #define LOAD(field,buf,size) prep_copy((uint8_t *)(buf),offsetof(Plan,field),(size),1u)
 #define STORE(field,buf,size) prep_copy((uint8_t *)(buf),offsetof(Plan,field),(size),0u)
 #define LOAD_RANGE(field,buf,start,n) prep_copy((uint8_t *)(buf),offsetof(Plan,field)+(uint16_t)(start)*sizeof(*(buf)),(uint16_t)(n)*sizeof(*(buf)),1u)
+/* Transfer only complete affected tile spans. Original tile offsets
+ * are retained so the shared renderer can address the strip normally. */
+static void prep_span(STLocalStrip *strip,uint8_t first,uint8_t end,uint8_t restore){
+    uint8_t n=end-first;
+    if(!n)return;
+    prep_copy(strip->pixels+(uint16_t)first*16u,
+        offsetof(Plan,strip)+(uint16_t)first*16u,(uint16_t)n*16u,restore);
+    prep_copy(strip->used+first,offsetof(Plan,strip)+offsetof(STLocalStrip,used)+first,n,restore);
+}
 void st_local_precache_reset(void) ST_GAME_BANKED {phase=PREP_INIT;}
 /* Separate entry and end symbols for emulator-only cycle measurements. */
 void st_local_precache_slice_end(void){__asm nop __endasm;}
@@ -48,7 +57,7 @@ void st_local_precache_work(const STGame *g,uint8_t tracked){
     Meta m;
     STLocalPoint points[ST_SYSTEMS],arrow[ST_RASTER_ARROW_MAX];
     STLocalLabel labels[ST_RASTER_LABEL_MAX];
-    uint8_t ring[ST_RASTER_RING_MAX],i,old_count,stop,added,n,draw;
+    uint8_t ring[ST_RASTER_RING_MAX],i,old_count,stop,added,n,first,end,top;
     STLocalStrip strip;
     const STSystem *home=&g->galaxy.systems[g->current];
     if(phase==PREP_INIT){
@@ -80,12 +89,15 @@ void st_local_precache_work(const STGame *g,uint8_t tracked){
                 m.arrows=st_local_raster_arrow(home,&g->galaxy.systems[m.key[3]],arrow,m.key[2],m.radius);
                 STORE(arrow,arrow,(uint16_t)m.arrows*sizeof(STLocalPoint));
             }
-            phase=PREP_RING;
+            m.index=0u;m.side=m.radius;phase=PREP_RING;
             break;
         case PREP_RING:
-            st_local_raster_ring(ring,m.radius);
-            STORE(ring,ring,m.radius+1u);
-            phase=PREP_PROJECT;
+            n=batch(m.index,m.radius+1u,8u);
+            stop=m.index+n;
+            m.side=st_local_raster_ring_slice(ring,m.radius,m.side,m.index,stop);
+            prep_copy(ring,offsetof(Plan,ring)+m.index,n,0u);
+            m.index=stop;
+            if(stop==m.radius+1u){m.index=m.side=0u;phase=PREP_PROJECT;}
             break;
         case PREP_PROJECT:
             stop=m.world+batch(m.world,ST_SYSTEMS,12u);
@@ -109,20 +121,29 @@ void st_local_precache_work(const STGame *g,uint8_t tracked){
                     sizeof(STLocalLabel),0u);
             break;
         case PREP_BASE:
+            /* Regenerate the deterministic base for each half,
+             * store only nine tiles per controller interval. */
             LOAD(ring,ring,m.radius+1u);
             st_local_raster_base(&strip,m.row,m.radius,ring);
-            STORE(strip,&strip,sizeof(strip));
-            m.index=0u;phase=m.arrows?PREP_ARROWS:PREP_POINTS;
+            stop=m.index+9u;
+            prep_span(&strip,m.index,stop,0u);
+            m.index=stop;
+            if(stop==ST_RASTER_COLS){m.index=0u;phase=m.arrows?PREP_ARROWS:PREP_POINTS;}
             break;
         case PREP_ARROWS:
             n=batch(m.index,m.arrows,8u);
             LOAD_RANGE(arrow,arrow,m.index,n);
-            draw=0u;
-            for(i=0u;i<n;i++)if((uint8_t)(arrow[i].y-(m.row<<3u))<8u)draw=1u;
-            if(draw){
-                LOAD(strip,&strip,sizeof(strip));
+            first=ST_RASTER_COLS;end=0u;
+            for(i=0u;i<n;i++)
+                if((uint8_t)(arrow[i].y-(m.row<<3u))<8u && arrow[i].x<ST_LOCAL_WIDTH){
+                    uint8_t tile=arrow[i].x>>3u;
+                    if(tile<first)first=tile;
+                    if(tile>=end)end=tile+1u;
+                }
+            if(first<end){
+                prep_span(&strip,first,end,1u);
                 st_local_raster_arrows(&strip,m.row,arrow,n);
-                STORE(strip,&strip,sizeof(strip));
+                prep_span(&strip,first,end,0u);
             }
             m.index+=n;
             if(m.index==m.arrows){m.index=0u;phase=PREP_POINTS;}
@@ -130,31 +151,53 @@ void st_local_precache_work(const STGame *g,uint8_t tracked){
         case PREP_POINTS:
             n=batch(m.index,m.n,12u);
             LOAD_RANGE(points,points,m.index,n);
-            draw=0u;
-            /* Conservative maximum extent; the shared renderer still
-             * performs the exact per-point clip and original order. */
-            for(i=0u;i<n;i++)
-                if((uint8_t)(points[i].y+5u)>=(m.row<<3u) && points[i].y<(m.row<<3u)+13u)draw=1u;
-            if(draw){
-                LOAD(strip,&strip,sizeof(strip));
-                st_local_raster_points(&strip,m.row,points,n);
-                STORE(strip,&strip,sizeof(strip));
+            top=m.row<<3u;
+            /* At most one intersecting primitive (three tiles).
+             * Skip off-strip entries, preserving world draw order. */
+            for(i=0u;i<n;i++){
+                const STLocalPoint *p=&points[i];
+                uint8_t reach=(p->kind&4u)?((p->kind&8u)?5u:4u):
+                    ((p->kind&3u)>1u?1u:0u);
+                if((uint8_t)(p->y+reach)<top || p->y>=top+8u+reach)continue;
+                first=p->x>=reach?(p->x-reach)>>3u:0u;
+                end=(p->x+reach)>>3u;
+                if(end>=ST_RASTER_COLS)end=ST_RASTER_COLS-1u;
+                ++end;
+                prep_span(&strip,first,end,1u);
+                st_local_raster_points(&strip,m.row,p,1u);
+                prep_span(&strip,first,end,0u);
+                ++i;
+                break;
             }
-            m.index+=n;
-            if(m.index==m.n){m.index=0u;phase=m.count?PREP_TEXT:PREP_PUBLISH;}
+            m.index+=i;
+            if(m.index==m.n){m.index=m.scan=0u;phase=m.count?PREP_TEXT:PREP_PUBLISH;}
             break;
         case PREP_TEXT:
-            n=batch(m.index,m.count,2u);
+            n=batch(m.index,m.count,4u);
             LOAD_RANGE(labels,labels,m.index,n);
-            draw=0u;
-            for(i=0u;i<n;i++)
-                if(labels[i].y+7u>(m.row<<3u) && labels[i].y<(m.row<<3u)+8u)draw=1u;
-            if(draw){
-                LOAD(strip,&strip,sizeof(strip));
-                st_local_raster_label_batch(&strip,m.row,labels,n);
-                STORE(strip,&strip,sizeof(strip));
+            top=m.row<<3u;
+            for(i=0u;i<n;i++){
+                const STLocalLabel *l=&labels[i];
+                uint8_t lo,hi;
+                if(l->y+7u<=top || l->y>=top+8u)continue;
+                /* Packed font padding is zero; the exact width bounds
+                 * all changed tiles. At most two scanlines per slice. */
+                lo=l->y>top?l->y-top:0u;
+                if(m.scan>lo)lo=m.scan;
+                hi=l->y+7u-top;
+                if(hi>8u)hi=8u;
+                stop=lo+2u;
+                if(stop>hi)stop=hi;
+                first=l->x>>3u;
+                end=((l->x+l->width-1u)>>3u)+1u;
+                prep_span(&strip,first,end,1u);
+                st_local_raster_label_rows(&strip,m.row,l,lo,stop);
+                prep_span(&strip,first,end,0u);
+                if(stop==hi){m.scan=0u;++i;}
+                else m.scan=stop;
+                break;
             }
-            m.index+=n;
+            m.index+=i;
             if(m.index==m.count){m.index=0u;phase=PREP_PUBLISH;}
             break;
         case PREP_PUBLISH:

@@ -189,14 +189,14 @@ uint8_t st_local_raster_label_next(const Point *points,uint8_t n,const Point *ar
  * tile-aligned strip; each destination byte is touched at most once.
  * Labels never overlap marker bounds. No per-glyph calls or lookups.
  * The same generated mask drives both width and pixels. */
-static void draw_label(Strip *strip,uint8_t row,const Label *label){
+static void draw_label_rows(Strip *strip,uint8_t row,const Label *label,uint8_t first,uint8_t end){
     uint8_t r,start=0u,stop=LABEL_HEIGHT,top=row<<3u;
     uint8_t col=label->x>>3u,shift=label->x&7u,stride=(label->width+7u)>>3u;
     const uint8_t *src;
     uint8_t offset;
-    if(label->y+LABEL_HEIGHT<=top || label->y>=top+8u)return;
-    if(label->y<top)start=top-label->y;
-    if(label->y+stop>top+8u)stop=top+8u-label->y;
+    if(label->y+LABEL_HEIGHT<=top+first || label->y>=top+end)return;
+    if(label->y<top+first)start=top+first-label->y;
+    if(label->y+stop>top+end)stop=top+end-label->y;
     src=label_pixels+label_offsets[label->world]+(uint16_t)start*stride;
     offset=(uint8_t)((label->y+start-top)*2u);
     for(r=start;r<stop;r++,offset+=2u){
@@ -258,12 +258,16 @@ uint8_t st_local_raster_project(const STGame *g,Point *points,uint8_t start,uint
     }
     return n;
 }
-void st_local_raster_ring(uint8_t *ring,uint8_t radius) ST_GAME_BANKED {
-    uint8_t rx=radius,dy;
-    for(dy=0u;dy<=radius;dy++){
+static uint8_t ring_slice(uint8_t *ring,uint8_t radius,uint8_t rx,uint8_t first,uint8_t end){
+    uint8_t dy;
+    for(dy=first;dy<end;dy++){
         while(rx && square[rx]+square[dy]>square[radius])--rx;
-        ring[dy]=rx;
+        *ring++=rx;
     }
+    return rx;
+}
+void st_local_raster_ring(uint8_t *ring,uint8_t radius) ST_GAME_BANKED {
+    (void)ring_slice(ring,radius,radius,0u,radius+1u);
 }
 /* Keep a single set of pixel operations for both paths. The idle
  * worker can apply the layers in bounded batches without publishing
@@ -353,7 +357,7 @@ static void strip_points(Strip *strip,uint8_t row,const Point *points,uint8_t n)
 }
 static void strip_labels(Strip *strip,uint8_t row,const Label *labels,uint8_t label_count){
     uint8_t i;
-    for(i=0u;i<label_count;i++)draw_label(strip,row,&labels[i]);
+    for(i=0u;i<label_count;i++)draw_label_rows(strip,row,&labels[i],0u,8u);
 }
 void st_local_raster_strip(Strip *strip,uint8_t row,uint8_t radius,const uint8_t *ring,
     const Point *points,uint8_t n,const Point *arrow,uint8_t arrows,const Label *labels,uint8_t label_count) ST_GAME_BANKED {
@@ -372,7 +376,10 @@ void st_local_raster_arrows(Strip *strip,uint8_t row,const Point *arrow,uint8_t 
 void st_local_raster_points(Strip *strip,uint8_t row,const Point *points,uint8_t n) ST_GAME_BANKED {
     strip_points(strip,row,points,n);
 }
-void st_local_raster_label_batch(Strip *strip,uint8_t row,const Label *labels,uint8_t n) ST_GAME_BANKED {
-    strip_labels(strip,row,labels,n);
+uint8_t st_local_raster_ring_slice(uint8_t *ring,uint8_t radius,uint8_t rx,uint8_t first,uint8_t end) ST_GAME_BANKED {
+    return ring_slice(ring,radius,rx,first,end);
+}
+void st_local_raster_label_rows(Strip *strip,uint8_t row,const Label *label,uint8_t first,uint8_t end) ST_GAME_BANKED {
+    draw_label_rows(strip,row,label,first,end);
 }
 #endif
