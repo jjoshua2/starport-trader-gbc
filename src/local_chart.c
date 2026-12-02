@@ -260,7 +260,9 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
     fill_bkg_rect(0u,FOOTER_ROW,20u,3u,0u);
     if(valid){
         const STSystem *dest=&g->galaxy.systems[selected];
-        sprintf(buf,"%s%s",track_valid(g,selected)?"*":"",st_system_names[selected]);
+        uint8_t quest=track_valid(g,selected);
+        sprintf(buf,"%s%s",quest?"*":"",st_system_names[selected]);
+        set_sprite_tile(CURSOR,quest?ST_LOCAL_QUEST_CURSOR_TILE:ST_LOCAL_CURSOR_TILE);
         local_text(0u,FOOTER_ROW,buf,0u);
         x=local_x(home,dest,scale);y=local_y(home,dest,scale);
         if(x>=4 && x<WIDTH-4 && y>=4 && y<HEIGHT-4)
@@ -276,10 +278,10 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
          * The longest canonical government name fits in 19 cells. */
         sprintf(buf,"T%u %s",(unsigned)dest->market.tech,st_politics[dest->market.politics].name);
         local_text(0u,16u,buf,0u);
-        local_text(0u,17u,"U/D Pick A:Go B:Map",0u);
+        local_text(0u,17u,"U/D Pick A:Go B:Port",0u);
     }else{
         local_text(0u,FOOTER_ROW,"NO ROUTES IN RANGE",0u);
-        local_text(0u,17u,"B: MAP",0u);
+        local_text(0u,17u,"B: PORT",0u);
     }
     st_ui_color_row(FOOTER_ROW,valid?ST_UI_HEADING:ST_UI_INFO);
     st_ui_color_row(16u,ST_UI_INFO);
@@ -376,11 +378,8 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
                 plot(&strip,row,p->x,p->y-1,kind);
                 plot(&strip,row,p->x,p->y+1,kind);
             }
-            if(kind==1u){
-                plot(&strip,row,p->x+1,p->y,1u);
-                plot(&strip,row,p->x,p->y+1,1u);
-                plot(&strip,row,p->x+1,p->y+1,1u);
-            }
+            /* Distant worlds use a centered single-pixel BG fallback.
+             * Reachable cross and home diamond keep their odd extents. */
             /* Gold eight-point quest star: a 7x7 square plus a
              * rotated square (diamond) with radius four. Preserve
              * the technology-colored center and range shape. */

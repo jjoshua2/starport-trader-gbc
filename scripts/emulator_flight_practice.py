@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import shutil
 import sys
 
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, save_and_exit_port
 from emulator_interrupted_save import cartridge, select_bank, newest, stride, HEADER, BANK
 
 
@@ -59,6 +59,9 @@ def check_panel(p, row):
 def check(p, before):
     press(p, "down")
     expect(p, "FLIGHT DRILL 1/6", "SIMULATION - NO SAVE", "TRAINING PORT A")
+    p.button_press("start");p.tick(210);p.button_release("start");p.tick(30)
+    expect(p,"SIMULATION - NO SAVE","TRAINING PORT A")
+    assert cartridge(p)==before,"Held START in simulation wrote real career"
     assert attrs(p,2)==bytes([1])*20 and attrs(p,17)==bytes([2])*20
     dock=check_panel(p,9)
     snap(p, "01-port")
@@ -221,7 +224,7 @@ def main(build_rom):
                 if slot:select_bank(p,slot-1,slot)
                 press(p,"start",settle=1000)
                 expect(p,"Credits: 1000")
-                press(p,"b",settle=1000)
+                save_and_exit_port(p,settle=1000)
                 expect(p,"A: CONTINUE")
             before=cartridge(p)
             assert all(before[n*8192:n*8192+4]==b"STG1" for n in range(4))
@@ -286,7 +289,7 @@ def main(build_rom):
             assert after_pending[:3*BANK]==before_pending[:3*BANK]
             for _ in range(4):press(p,"b")
             expect(p,"Credits: 1500")
-            press(p,"b",settle=1000)
+            save_and_exit_port(p,settle=1000)
             p.stop()
             p=boot(rom)
             expect(p,"A: CONTINUE")
