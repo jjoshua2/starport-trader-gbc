@@ -522,6 +522,7 @@ def open_hub_option(emulator, label):
 
 
 def fight_until_defeat(emulator):
+    open_title_menu(emulator)
     press(emulator, "select")
     press(emulator, "up")
     press(emulator, "right")

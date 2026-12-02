@@ -41,6 +41,7 @@ def main(build_rom, planner):
         press(emulator, "a")
         assert screen_lines(emulator) == rankings, screen_lines(emulator)
         press(emulator, "b")
+        open_title_menu(emulator)
         press(emulator, "start")
         assert "START A NEW CAREER" in screen_lines(emulator)
         press(emulator, "a", settle=2500)
