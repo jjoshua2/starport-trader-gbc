@@ -294,9 +294,9 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     if(!has_track)local_tech_legend(known);
     st_map_reachable_set(g,bits);
 #ifdef ST_LOCAL_CACHE_ENABLED
-    /* Coordinates are immutable during this hub/chart session; the
-     * dispatcher invalidates at career/flight/other page boundaries.
-     * Compare every remaining raster input, not a hash. */
+    /* Coordinates are immutable during a landed career visit.
+     * Career/flight boundaries reset; the opt-in worker rechecks
+     * navigation context after mutations. Compare the full raster key. */
     key[0]=g->current;key[1]=g->fuel;key[2]=scale;
     key[3]=has_track?tracked:ST_SYSTEMS;key[4]=known;
     memcpy(key+5u,bits,ST_MAP_REACHABLE_BYTES);

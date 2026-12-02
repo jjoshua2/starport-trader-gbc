@@ -6,7 +6,7 @@ import shutil
 import statistics
 import subprocess
 import sys
-from emulator_defeat_test import boot, press, screen_lines
+from emulator_defeat_test import boot, press, screen_lines, save_and_exit_port, open_hub_option
 from emulator_interrupted_save import cartridge
 from emulator_local_chart_latency import page, state, transition
 from emulator_latency_test import FPS
@@ -88,28 +88,30 @@ def run(rom,initial,target,expected=None,preview=False):
             step("b","hub")
             step("b","local-repeat")
             step("b","hub")
-            # Read-only report invalidates. Poison the old raster after
-            # returning to report; next idle preparation must rebuild it.
-            press(p,"select")
+            # A read-only report is no longer an invalidation boundary.
+            previous_seals=len(seals)
+            press(p,"select");page(p,"report")
+            press(p,"b");page(p,"hub")
+            if preview:assert len(seals)==previous_seals
+            assert cartridge(p)==before
+            # A real lifecycle boundary still resets the cache. Poison
+            # the old data only AFTER leaving the active career. Resume
+            # and reopen before idle preparation seals the new raster.
+            save_and_exit_port(p)
+            after_save=cartridge(p)
             p.memory[4,0xd000]^=0xff
-            # Release B and reopen while the new plan is incomplete.
-            # A rendered footer can appear before the frame's input
-            # loop resumes, so don't re-press B until a released-key
-            # iteration has actually executed. The preview worker only
-            # starts after such an iteration; a completed first slice
-            # is positive evidence of both release and partial work.
             before_slices=len(slices)
             before_seals=len(seals)
-            press(p,"b",settle=1)
+            press(p,"a",settle=20)
             for _ in range(80):
                 try:page(p,"hub");break
                 except AssertionError:p.tick(1)
-            else:raise AssertionError("report return never completed")
+            else:raise AssertionError("career resume never completed")
             if preview:
                 for _ in range(12):
                     if len(slices)>before_slices and not starts:break
                     p.tick(1)
-                else:raise AssertionError(("no released-key idle slice after report",
+                else:raise AssertionError(("no released-key idle slice after resume",
                                            len(slices)-before_slices,starts))
                 assert len(seals)==before_seals,"interruption must precede cache seal"
                 assert max(slices)<70224,("idle slice exceeds one frame",max(slices),{k:max(v) for k,v in by_phase.items()})
@@ -120,7 +122,7 @@ def run(rom,initial,target,expected=None,preview=False):
                 p.tick(2)
             step("b","local-interrupted")
             if preview:assert len(hits)==prior_hits,"partial cache must take synchronous fallback"
-            assert guards(p)==protected and cartridge(p)==before
+            assert guards(p)==protected and cartridge(p)==after_save
             if preview:
                 assert not starts
                 print(f"PRECACHE slices={len(slices)} max_cycles={max(slices)} "
@@ -224,6 +226,128 @@ def market_continuity(rom,initial,expected=None,preview=False):
             return first,second,after_purchase
         finally:p.stop(save=False)
 
+def planet_continuity(rom,initial,expected=None,preview=False):
+    """Keep a partial plan through banking, report and service browsing;
+    invalidate only after real refueling changes the map's reachability."""
+    with TemporaryDirectory(prefix="starport-precache-planet-") as tmp:
+        local=Path(tmp)/"planet.gbc"
+        shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(initial)
+        p=boot(local)
+        started=[];slices=[];inits=[];seals=[];hits=[]
+        try:
+            if preview:
+                names=symbols(rom.with_suffix(".noi"))
+                _,phase_addr=names["st_local_precache_phase"]
+                def hook(name,callback):
+                    bank,addr=names[name];p.hook_register(bank,addr,callback,None)
+                def begin(_):
+                    assert not started and not p.memory[0xff4d]&0x80
+                    started.append(p._cycles())
+                    if p.memory[phase_addr]==0:inits.append(p._cycles())
+                def end(_):
+                    assert len(started)==1
+                    slices.append(p._cycles()-started.pop())
+                hook("st_local_precache_work",begin)
+                hook("st_local_precache_slice_end",end)
+                hook("st_local_cache_seal",lambda _:seals.append(p._cycles()) if started else None)
+                hook("st_local_cache_try_dma",lambda _:hits.append(p._cycles()))
+            press(p,"a",settle=30);page(p,"hub")
+            protected=guards(p)
+            if preview:assert len(inits)==1 and slices and not seals
+            # From default MARKET focus, wrap through CAREER to BANK.
+            press(p,"up",settle=8);press(p,"up",settle=8);press(p,"a",settle=24)
+            assert screen_lines(p)[8].startswith("Credits:"),screen_lines(p)
+            old=len(slices);p.tick(20)
+            if preview:assert len(slices)>old and len(inits)==1 and not seals
+            press(p,"a",settle=24)
+            assert screen_lines(p)[9]=="Debt: 500",screen_lines(p)
+            press(p,"select",settle=24)
+            assert screen_lines(p)[9]=="Debt: 0",screen_lines(p)
+            # The pending autosave countdown must not starve the worker.
+            p.tick(360)
+            bank_save=cartridge(p)
+            if preview:assert len(inits)==len(seals)==1 and not started
+            press(p,"b",settle=24);page(p,"hub")
+            press(p,"select",settle=24);page(p,"report")
+            press(p,"right",settle=24)
+            press(p,"b",settle=24);page(p,"report")
+            press(p,"b",settle=24);page(p,"hub")
+            assert cartridge(p)==bank_save
+            first=transition(p,"b","local-direct",None if expected is None else expected[0])
+            if preview:assert len(hits)==1 and len(inits)==len(seals)==1
+            press(p,"b",settle=100);page(p,"hub")
+            open_hub_option(p,"SERVICE SHIP")
+            old_fuel=screen_lines(p)[5]
+            assert old_fuel.startswith("Fuel: "),screen_lines(p)
+            if preview:assert len(inits)==len(seals)==1
+            press(p,"a",settle=28)
+            assert screen_lines(p)[5].startswith("Fuel: ") and screen_lines(p)[5]!=old_fuel,screen_lines(p)
+            if preview:assert len(inits)==2 and len(seals)==1,(inits,seals)
+            press(p,"b",settle=24);page(p,"hub")
+            changed=transition(p,"b","local-interrupted",None if expected is None else expected[1])
+            if preview:assert len(hits)==1,"refuel reused a stale chart"
+            p.tick(360)
+            fuel_save=cartridge(p)
+            assert fuel_save!=bank_save
+            assert guards(p)==protected
+            if preview:
+                assert not started and max(slices)<70224
+                assert (bank_save,fuel_save)==expected[2:]
+                print(f"PASS: bank and report continuity, borrow/repay, service browsing, "
+                      f"real fuel invalidation and exact saves; warm/cold {first}/{changed}f",flush=True)
+            return first,changed,bank_save,fuel_save
+        finally:p.stop(save=False)
+
+def arrival_continuity(rom,initial,expected=None,preview=False):
+    """Begin only after the resolved quiet voyage's save is committed."""
+    with TemporaryDirectory(prefix="starport-precache-arrival-") as tmp:
+        local=Path(tmp)/"arrival.gbc"
+        shutil.copyfile(rom,local)
+        local.with_suffix(".gbc.ram").write_bytes(initial)
+        p=boot(local)
+        starts=[];slices=[];arriving=[];hits=[];seals=[]
+        try:
+            if preview:
+                names=symbols(rom.with_suffix(".noi"))
+                _,phase_addr=names["st_local_precache_phase"]
+                def hook(name,callback):
+                    bank,addr=names[name];p.hook_register(bank,addr,callback,None)
+                def begin(_):
+                    assert not starts and not p.memory[0xff4d]&0x80
+                    starts.append(p._cycles())
+                    if screen_lines(p)[14]=="ARRIVING AT":
+                        phase=p.memory[phase_addr]
+                        assert phase in (0,1),phase
+                        arriving.append(phase)
+                def end(_):
+                    assert len(starts)==1
+                    slices.append(p._cycles()-starts.pop())
+                hook("st_local_precache_work",begin)
+                hook("st_local_precache_slice_end",end)
+                hook("st_local_cache_try_dma",lambda _:hits.append(p._cycles()))
+                hook("st_local_cache_seal",lambda _:seals.append(p._cycles()) if starts else None)
+            press(p,"a",settle=1200);page(p,"hub")
+            before=cartridge(p);home=screen_lines(p)[1]
+            protected=guards(p)
+            press(p,"right",settle=80);page(p,"galaxy")
+            press(p,"a",settle=40)
+            assert screen_lines(p)[3].startswith("Target:"),screen_lines(p)
+            press(p,"a",settle=150);page(p,"hub")
+            assert screen_lines(p)[1]!=home and cartridge(p)!=before
+            if preview:assert arriving and 0 in arriving,(arriving,slices)
+            p.tick(360)
+            after=cartridge(p)
+            first=transition(p,"b","local-direct",None if expected is None else expected[0])
+            assert cartridge(p)==after and guards(p)==protected
+            if preview:
+                assert len(hits)==1 and not starts and max(slices)<70224
+                assert after==expected[1]
+                print(f"PASS: {len(arriving)} bounded arrival slices, no stale destination or save writes; "
+                      f"prepared opening {first}f",flush=True)
+            return first,after
+        finally:p.stop(save=False)
+
 def main():
     candidate,reference,planner=map(Path,sys.argv[1:4])
     results=[];budgets=[]
@@ -248,4 +372,10 @@ def main():
     initial=subprocess.check_output([planner.resolve(),"--compact-stock"])
     market_expected=market_continuity(reference,initial)
     market_continuity(candidate,initial,market_expected,True)
+    initial=subprocess.check_output([planner.resolve(),"--local-low-fuel-quest"])
+    expected=planet_continuity(reference,initial)
+    planet_continuity(candidate,initial,expected,True)
+    initial=subprocess.check_output([planner.resolve(),"--autosave-quiet-voyage"])
+    expected=arrival_continuity(reference,initial)
+    arrival_continuity(candidate,initial,expected,True)
 if __name__=="__main__":main()
