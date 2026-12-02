@@ -6,11 +6,11 @@ import re
 import subprocess
 from pathlib import Path
 from PIL import Image, ImageDraw
-from generate_hangar_tiles import HULLS, tile_rows
+from generate_hangar_tiles import HULLS, draw_hull, tile_rows
 
 # Pixel bounds by catalog hull, not price: compact fighters, broad freighters.
-SIZES=((17,10),(23,13),(26,15),(25,14),(34,20),
-       (42,22),(35,22),(39,22),(46,22),(43,22))
+SIZES=((23,13),(29,16),(31,17),(30,16),(35,19),
+       (40,21),(37,21),(39,22),(44,22),(43,22))
 
 
 def dock_hull(hull,index):
@@ -25,17 +25,7 @@ def dock_hull(hull,index):
         x,y=point
         return (round(23.5+(x-(x0+x1)/2)*scale),
                 round(11.5+(y-(y0+y1)/2)*scale))
-    # Intact metal panels are lit, with darker seams and glass. This
-    # gives scorched plating a visibly darker value at native resolution.
-    draw=ImageDraw.Draw(image)
-    draw.polygon(tuple(map(project,hull.outline)),fill=2,outline=3)
-    for panel in hull.panels:
-        draw.polygon(tuple(map(project,panel)),fill=2,outline=1)
-    draw.polygon(tuple(map(project,hull.glass)),fill=1,outline=3)
-    for drive in hull.drives:
-        x,y=project(drive)
-        draw.line((x,y-1,x,y+1),3)
-        draw.point((x+1,y),1)
+    draw_hull(ImageDraw.Draw(image),hull,project)
     return image
 
 
