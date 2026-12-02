@@ -91,7 +91,7 @@ class Playthrough:
 
     @staticmethod
     def is_hub(lines):
-        return lines[16].startswith("A: OPEN") and lines[17] == "START:SAVE SEL:INFO"
+        return lines[16]=="B:MAP HOLD ST:TITLE" and lines[17]=="START:SAVE SEL:INFO"
 
     def hub_option(self, label, settle=32):
         lines = self.wait_until(self.is_hub)

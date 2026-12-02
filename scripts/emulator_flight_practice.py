@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import shutil
 import sys
 
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, save_and_exit_port
 from emulator_interrupted_save import cartridge, select_bank, newest, stride, HEADER, BANK
 
 
@@ -221,7 +221,7 @@ def main(build_rom):
                 if slot:select_bank(p,slot-1,slot)
                 press(p,"start",settle=1000)
                 expect(p,"Credits: 1000")
-                press(p,"b",settle=1000)
+                save_and_exit_port(p,settle=1000)
                 expect(p,"A: CONTINUE")
             before=cartridge(p)
             assert all(before[n*8192:n*8192+4]==b"STG1" for n in range(4))

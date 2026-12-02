@@ -95,10 +95,45 @@ def check_port(rom):
     credits=buy_available(p)
     press(p,"b",settle=20)
     assert raw(p)==manual
-    press(p,"b",settle=100)
+    # A hold below threshold neither exits nor saves until release.
+    p.button_press("start")
+    p.tick(110,render=False)
+    assert screen_lines(p)[17]=="START:SAVE SEL:INFO"
+    assert raw(p)==manual,"A long tap committed before release"
+    p.button_release("start")
+    p.tick(30)
+    tap_saved=raw(p)
+    assert sequence(tap_saved)==sequence(manual)+1
+    assert screen_lines(p)[17]=="START:SAVE SEL:INFO"
+    # Cancel a chord without saving, opening the map, or exiting.
+    p.button_press("start");p.tick(30,render=False)
+    p.button_press("b");p.tick(150,render=False)
+    p.button_release("b");p.tick(20,render=False)
+    p.button_release("start");p.tick(20,render=False)
+    assert screen_lines(p)[17]=="START:SAVE SEL:INFO"
+    assert raw(p)==tap_saved
+    open_hub_option(p,"MARKET")
+    credits=buy_available(p)
+    press(p,"b",settle=20)
+    assert raw(p)==tap_saved
+    # Long hold commits dirty state exactly once, then locks all inputs
+    # until released, even if START is held well into the title.
+    p.button_press("start")
+    p.tick(110,render=False)
+    assert raw(p)==tap_saved and screen_lines(p)[17]=="START:SAVE SEL:INFO"
+    p.tick(100)
     assert "A: CONTINUE" in screen_lines(p),screen_lines(p)
     final=raw(p)
-    assert sequence(final)==sequence(manual)+1,"Returning to title didn't flush changes"
+    assert sequence(final)==sequence(tap_saved)+1
+    p.button_press("a");p.tick(60)
+    assert "A: CONTINUE" in screen_lines(p) and raw(p)==final
+    p.button_release("start");p.tick(40)
+    assert "A: CONTINUE" in screen_lines(p) and raw(p)==final
+    p.button_release("a");p.tick(10)
+    assert [raw(p,i) for i in range(1,4)]==other,"Another player's SRAM changed"
+    press(p,"a",settle=100)
+    assert f"Credits: {credits}" in screen_lines(p),screen_lines(p)
+    assert raw(p)==final,"Continuing unexpectedly saved again"
     p.stop()
     p=boot(rom)
     press(p,"a",settle=100)

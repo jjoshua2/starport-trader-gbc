@@ -23,6 +23,15 @@ def press(emulator, button, settle=240):
     emulator.tick(settle)
 
 
+def save_and_exit_port(p, settle=240):
+    """The actual landed-port shortcut, never a test-only state mutation."""
+    assert screen_lines(p)[17] == "START:SAVE SEL:INFO",screen_lines(p)
+    p.button_press("start")
+    p.tick(150,render=False)
+    p.button_release("start")
+    p.tick(settle)
+    assert "A: CONTINUE" in screen_lines(p),screen_lines(p)
+
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     rows = []

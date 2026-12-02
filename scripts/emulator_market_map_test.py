@@ -655,7 +655,7 @@ def check_local_chart(build_rom,planner,directory):
             if frames==2:p.button_release("start")
             assert not p.memory[0xff4d]&0x80,"Local map entered turbo"
             rows=local_rows()
-            if rows[0].startswith("NAV / LOCAL") and rows[17] in ("U/D Pick A:Go B:Map","B: MAP"):
+            if rows[0].startswith("NAV / LOCAL") and rows[17] in ("U/D Pick A:Go B:Port","B: PORT"):
                 p.button_release("start");p.tick(4)
                 return frames
         p.button_release("start")
@@ -889,9 +889,17 @@ def check_local_chart(build_rom,planner,directory):
         assert not p.memory[0xff40]&2,"Local sprite leaked into warp confirmation"
         press(p,"b")
         assert snapshot()==first
-        press(p,"b")
+        press(p,"start")
         assert snapshot()==original and not p.memory[0xff40]&2
-        press(p,"b");press(p,"select");press(p,"right");press(p,"select")
+        press(p,"b")
+        hub=screen_lines(p)
+        assert hub[17]=="START:SAVE SEL:INFO",hub
+        press(p,"b")
+        assert snapshot()==first,"Direct B local entry differs from START map scale"
+        press(p,"b")
+        assert screen_lines(p)==hub and not p.memory[0xff40]&2
+        assert banks()==initial,"Map browsing changed a career"
+        press(p,"select");press(p,"right");press(p,"select")
         for _ in range(9):
             if "> Utopia" in screen_lines(p):break
             press(p,"down")
@@ -903,7 +911,7 @@ def check_local_chart(build_rom,planner,directory):
         assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-5,0),(5,0),(0,-5),(0,5)))
         verify_markers()
         p.screen.image.save("build/smoke/navigator-local-objective.png")
-        press(p,"b");press(p,"b");press(p,"select");press(p,"right");press(p,"select");press(p,"select")
+        press(p,"b");press(p,"select");press(p,"right");press(p,"select");press(p,"select")
         press(p,"b");press(p,"b")
         open_hub_option(p,"GALAXY MAP");local_entry()
         assert local_rows()[1]=="Tech 01234567 *Quest"
@@ -929,7 +937,8 @@ def check_local_chart(build_rom,planner,directory):
         assert "Target: "+selected==screen_lines(p)[3]
         press(p,"b")
         assert p.screen.image.convert("RGB").tobytes()==image.tobytes()
-        press(p,"b");press(p,"b")
+        press(p,"b")
+        assert screen_lines(p)[17]=="START:SAVE SEL:INFO"
         assert banks()==initial,"Local chart or tracking wrote SRAM"
         print(f"LOCAL_CHART entry {frames}f; cursor {move}f; exact relative coordinates, tracking, confirmation, no SRAM writes",flush=True)
     finally:p.stop(save=False)
@@ -951,7 +960,7 @@ def check_local_chart(build_rom,planner,directory):
         open_hub_option(p,"GALAXY MAP")
         ordinaryframes=local_entry()
         assert local_rows()[1]=="Tech 01234567 + Warp"
-        assert local_rows()[17]=="U/D Pick A:Go B:Map"
+        assert local_rows()[17]=="U/D Pick A:Go B:Port"
         verify_tech_key(False)
         # No hidden or artificially activated quest art anywhere in the
         # background. Every actual star still uses the true range color.
@@ -969,7 +978,8 @@ def check_local_chart(build_rom,planner,directory):
         press(p,"up")
         verify_markers()
         assert snapshot()==first
-        press(p,"b");press(p,"b")
+        press(p,"b")
+        assert screen_lines(p)[17]=="START:SAVE SEL:INFO"
         assert not p.memory[0xff40]&2 and banks()==initial
         print(f"LOCAL_CHART ordinary trading entry {ordinaryframes}f, technology hues, one cursor, no quest art or SRAM writes",flush=True)
     finally:p.stop(save=False)
@@ -1014,7 +1024,8 @@ def check_local_chart(build_rom,planner,directory):
         for key in ("left","right"):
             press(p,key)
             assert local_rows()[15].split()[0].lstrip("*") not in out
-        press(p,"b");press(p,"b")
+        press(p,"b")
+        assert screen_lines(p)[17]=="START:SAVE SEL:INFO"
         assert banks()==initial
         print("PASS: distant visible quests remain gold without becoming selectable warps",flush=True)
     finally:p.stop(save=False)
@@ -1041,7 +1052,8 @@ def check_local_chart(build_rom,planner,directory):
             if name!=home and 0<=x<144 and 0<=y<104:
                 assert pixel_index(x,y)==(2 if near else 1),(name,x,y,near)
         p.screen.image.save("build/smoke/navigator-local-long-range.png")
-        press(p,"b");press(p,"b")
+        press(p,"b")
+        assert screen_lines(p)[17]=="START:SAVE SEL:INFO"
         assert not p.memory[0xff40]&2 and banks()==initial
         print(f"LOCAL_CHART long-range entry {longframes}f, stable 2px/pc capacity scale",flush=True)
     finally:p.stop(save=False)
