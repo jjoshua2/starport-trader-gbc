@@ -3,6 +3,7 @@
 from pathlib import Path
 from functools import lru_cache
 import re
+import json
 import shutil
 import sys
 import os
@@ -265,6 +266,94 @@ def save_and_exit_port(p, settle=240):
     p.tick(settle)
     assert "A: CONTINUE" in screen_lines(p),screen_lines(p)
 
+@lru_cache(maxsize=None)
+def experiment_offer_data(name):
+    source=(Path(__file__).resolve().parents[1]/"src/experiment_offer_tiles.h").read_text()
+    match=re.search(r"\b"+name+r"\[\d+u\]=\{([^}]+)\}",source)
+    assert match,name
+    return bytes(map(int,re.findall(r"\d+",match.group(1))))
+
+def wide_experiment_matches(p):
+    return bytes(p.memory[1,0x9800:0x9800+384])==experiment_offer_data("experiment_offer_attrs")[:384]
+
+def experiment_divider_matches(p):
+    off=16*32
+    return (bytes(p.memory[0,0x9800+off:0x9800+off+20])==experiment_offer_data("experiment_offer_map")[off:off+20]
+            and bytes(p.memory[1,0x9800+off:0x9800+off+20])==experiment_offer_data("experiment_offer_attrs")[off:off+20])
+
+def check_wide_experiment(p):
+    assert wide_experiment_matches(p)
+    tiles=experiment_offer_data("experiment_offer_tiles")
+    assert story_tile_bytes(p,1,0,len(tiles)//16)==tiles
+    expected=experiment_offer_data("experiment_offer_map")
+    assert bytes(p.memory[0,0x9800+12:0x9800+576])==expected[12:]
+    assert bytes(p.memory[1,0x9800:0x9800+576])==experiment_offer_data("experiment_offer_attrs")
+    assert experiment_divider_matches(p)
+    image=p.screen.image.convert("RGB")
+    assert len(image.crop((48,16,112,72)).getcolors())==4
+    assert len(image.crop((0,128,160,136)).getcolors())>=3
+    return image.crop((0,0,160,96)).tobytes()
+
+QUEST_SCENES={s["rows"][0][1]:s for s in json.loads(
+    (Path(__file__).resolve().parents[1]/"scripts/quest_scenes.json").read_text())}
+QUEST_OFFER_NAMES={title:s["id"] for title,s in QUEST_SCENES.items()}
+
+def active_quest_scene(title):
+    s=QUEST_SCENES.get(title)
+    return s if s and os.environ.get(s["review"])=="1" else None
+
+def quest_art_rows(scene):
+    return 16-len(scene["rows"])
+
+def quest_scene_details(scene,dynamic=None):
+    values=dynamic or {}
+    slots={row[2] for row in scene["rows"] if len(row)>2}
+    assert set(values)==slots,(scene["id"],values,slots)
+    assert all(isinstance(v,str) and len(v)<=20 and all(32<=ord(c)<127 for c in v) for v in values.values()),values
+    return [values[row[2]] if len(row)>2 else row[1] for row in scene["rows"]]
+
+@lru_cache(maxsize=None)
+def quest_offer_data(scene,suffix):
+    name=scene+"_offer_"+suffix
+    source=(Path(__file__).resolve().parents[1]/("src/"+scene+"_offer_tiles.h")).read_text()
+    match=re.search(r"\b"+name+r"\[\d+u\]=\{([^}]+)\}",source)
+    assert match,name
+    return bytes(map(int,re.findall(r"\d+",match.group(1))))
+
+def quest_offer_match(p):
+    for title,scene in QUEST_SCENES.items():
+        if not active_quest_scene(title):continue
+        n=quest_art_rows(scene)*32
+        name=scene["id"]
+        # Include the actual heading row to distinguish a shared art asset.
+        if bytes(p.memory[1,0x9800:0x9800+n+32])==quest_offer_data(name,"attrs")[:n+32]:
+            if bytes(p.memory[0,0x9800+12:0x9800+n+32])==quest_offer_data(name,"map")[12:n+32]:
+                return title,name
+    return None
+
+def check_quest_offer(p,title,warning=None,dynamic=None):
+    scene=QUEST_SCENES[title]
+    name=scene["id"]
+    assert quest_offer_match(p)==(title,name)
+    tiles=quest_offer_data(name,"tiles")
+    assert story_tile_bytes(p,1,0,len(tiles)//16)==tiles
+    expected=bytearray(quest_offer_data(name,"map"))
+    expected_attrs=bytearray(quest_offer_data(name,"attrs"))
+    details=quest_scene_details(scene,dynamic)
+    for i,row in enumerate(scene["rows"]):
+        if len(row)>2:
+            offset=(quest_art_rows(scene)+i)*32
+            expected[offset:offset+20]=bytes(ord(c)-32 for c in details[i].ljust(20))
+    if warning:
+        expected[512:532]=bytes(ord(c)-32 for c in warning.ljust(20))
+        expected_attrs[512:532]=bytes([5])*20
+    assert bytes(p.memory[0,0x9800+12:0x9800+576])==bytes(expected[12:])
+    assert bytes(p.memory[1,0x9800:0x9800+576])==bytes(expected_attrs)
+    image=p.screen.image.convert("RGB")
+    assert len(image.crop((0,8,160,quest_art_rows(scene)*8)).getcolors())>=5
+    if not warning:assert len(image.crop((0,128,160,136)).getcolors())>=3
+    return image.crop((0,0,160,quest_art_rows(scene)*8)).tobytes()
+
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     preview=preview_font_active(emulator)
@@ -329,12 +418,18 @@ def screen_lines(emulator):
             chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
             for v,a in zip(emulator.memory[0,offset:offset+20],
                            emulator.memory[1,offset:offset+20])).strip()
-    if os.environ.get("STORY_JAREK_REVIEW")=="1" and wide_jarek_matches(emulator):
+    offer=quest_offer_match(emulator)
+    if offer:
+        title,scene=offer
+        title_row=quest_art_rows(QUEST_SCENES[title])
         rows[0]="".join(chr(v+32) for v in emulator.memory[0,0x9800:0x9800+12]).strip()
-        for y in range(1,12):rows[y]=""
-        if jarek_divider_matches(emulator):rows[16]=""
-        offset=0x9800+32*12
-        rows[12]="".join(chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
+        for y in range(1,title_row):rows[y]=""
+        off=16*32
+        if (bytes(emulator.memory[0,0x9800+off:0x9800+off+20])==quest_offer_data(scene,"map")[off:off+20]
+            and bytes(emulator.memory[1,0x9800+off:0x9800+off+20])==quest_offer_data(scene,"attrs")[off:off+20]):
+            rows[16]=""
+        offset=0x9800+32*title_row
+        rows[title_row]="".join(chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
             for v,a in zip(emulator.memory[0,offset:offset+20],
                            emulator.memory[1,offset:offset+20])).strip()
     return rows

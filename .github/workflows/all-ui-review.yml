@@ -24,9 +24,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
-          make ROM=build/ui-ordinary.gbc 2>&1 | tee build/ui-ordinary.log
-          make ROM=build/ui-thin.gbc GBC_CPPFLAGS=-DST_UI_FONT_PREVIEW 2>&1 | tee build/ui-thin.log
-          make ROM=build/ui-all.gbc GBC_CPPFLAGS="-DST_UI_FONT_PREVIEW -DST_BANK_MEDIUM_HEADINGS -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER" 2>&1 | tee build/ui-all.log
+          make ROM=build/ui-ordinary.gbc QUEST_ART=0 2>&1 | tee build/ui-ordinary.log
+          make ROM=build/ui-thin.gbc QUEST_ART=0 GBC_CPPFLAGS=-DST_UI_FONT_PREVIEW 2>&1 | tee build/ui-thin.log
+          make ROM=build/ui-all.gbc QUEST_ART=0 GBC_CPPFLAGS="-DST_ALL_QUEST_ART -DST_BANK_MEDIUM_HEADINGS" 2>&1 | tee build/ui-all.log
           make build/career-replay-planner
           python scripts/validate_gbc_header.py build/ui-all.gbc
           python scripts/report_rom_banks.py build/ui-all.map build/ui-all.gbc --commit "$(git rev-parse HEAD)" --output build/ui-all-bank-budget.json
