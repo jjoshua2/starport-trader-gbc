@@ -66,6 +66,18 @@ uint16_t st_local_cache_dma_chunk(uint16_t source,uint16_t destination,
         ; 64 blocks take ~4.5 scanlines; a check at line 147
         ; leaves >1 scanline margin even if the write begins at 148.
         ld a,(0xff44)
+        cp #143
+        jr nz,st_local_cache_dma_check
+        ; The caller may enter on the final visible line. Wait at most
+        ; that one line with IME off, before the VBlank ISR can run.
+st_local_cache_dma_wait:
+        ld a,(0xff40)
+        bit 7,a
+        jr z,st_local_cache_dma_abort
+        ld a,(0xff44)
+        cp #143
+        jr z,st_local_cache_dma_wait
+st_local_cache_dma_check:
         cp #144
         jr c,st_local_cache_dma_abort
         cp #148
@@ -85,9 +97,25 @@ st_local_cache_dma_abort:
         ret
     __endasm;
 }
-static uint8_t local_dma_window(void){
+/* Wait with IME enabled until the last visible line or an already
+ * usable VBlank. Poll LY instead of waiting on the VBlank callback:
+ * the callback can return after the transfer window. IRQs are masked
+ * only for the final line, register setup and blocking GDMA.
+ * The LCD must remain on; leaving the window uses the CPU fallback. */
+static uint8_t local_dma_wait(void){
     uint8_t line=LY_REG;
-    return line>=144u && line<=147u;
+    if(line>=143u && line<=146u)return 1u;
+    if(line>=147u){
+        do{
+            if(!(LCDC_REG&0x80u))return 0u;
+            line=LY_REG;
+        }while(line>=147u);
+    }
+    while(line<143u){
+        if(!(LCDC_REG&0x80u))return 0u;
+        line=LY_REG;
+    }
+    return line<=147u;
 }
 /* Transfer the chart-owned 234 tile slots directly from bank 4.
  * Unmapped slots need not contain initialized cache data: no chart
@@ -109,14 +137,14 @@ uint8_t st_local_cache_try_dma(void) ST_GAME_BANKED {
         source=0xd000u+(tile<<4u);
         if(LCDC_REG&0x10u)destination=0x8000u+(tile<<4u);
         else destination=(tile<128u?0x9000u:0x8800u)+((tile&127u)<<4u);
-        /* wait_vbl_done can return late after the VBlank handler.
-         * Recheck after IRQ masking and register setup. One retry on
-         * the next VBlank is bounded; a second miss uses CPU restore. */
+        /* Recheck after IRQ masking and all register setup, not at
+         * VBlank callback return. If a window was interrupted/late,
+         * try once more; never delay or weaken the sparse CPU fallback. */
         done=0u;
         for(attempt=0u;attempt<2u && !done;attempt++){
-            if(attempt || !local_dma_window())wait_vbl_done();
+            if(!local_dma_wait())continue;
             disable_interrupts();
-            if(local_dma_window() && (HDMA5_REG&0x80u) &&
+            if((LCDC_REG&0x80u) && (HDMA5_REG&0x80u) &&
                (SVBK_REG&7u)<=1u){
                 VBK_REG=VBK_ATTRIBUTES;
                 done=st_local_cache_dma_chunk(source,destination,count)!=0u &&

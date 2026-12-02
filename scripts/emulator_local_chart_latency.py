@@ -108,6 +108,7 @@ def exercise(rom,initial,target=None,expected=None,dma_candidate=False):
             guards=protected_wram(p) if ("--cache" in sys.argv or "--dma" in sys.argv) else None
             transfers=[]
             attempts=[]
+            chunks=[]
             if dma_candidate:
                 names=symbols(rom.with_suffix(".noi"))
                 def registers():
@@ -118,7 +119,11 @@ def exercise(rom,initial,target=None,expected=None,dma_candidate=False):
                     # the assembly kernel's final scanline check.
                     transfers.append(registers())
                 def attempt_hook(_):
-                    attempts.append(registers())
+                    attempts.append(registers()+(p.memory[0xff40],p.memory[0xff4d]))
+                def chunk_hook(_):
+                    chunks.append(registers())
+                bank,addr=names["st_local_cache_dma_chunk"]
+                p.hook_register(bank,addr,chunk_hook,None)
                 bank,addr=names["st_local_cache_dma_write"]
                 p.hook_register(bank,addr,dma_hook,None)
                 bank,addr=names["st_local_cache_try_dma"]
@@ -127,13 +132,14 @@ def exercise(rom,initial,target=None,expected=None,dma_candidate=False):
                 want=None if expected is None else expected[len(out)][1]
                 prior=len(transfers)
                 prior_attempt=len(attempts)
+                prior_chunk=len(chunks)
                 out.append((label,transition(p,key,label,want)))
                 if dma_candidate:
                     observed=transfers[prior:]
                     count=4 if label in ("local-scale","local-repeat") else 0
                     entered=attempts[prior_attempt:]
                     assert len(entered)==(1 if count else 0),(label,entered,observed)
-                    assert len(observed)==count,(label,entered,observed)
+                    assert len(observed)==count,(label,entered,chunks[prior_chunk:],observed)
                     assert all(144<=ly<=148 and svbk==4 and vbk==1 and idle==0x80
                                for ly,svbk,vbk,idle in observed),(label,entered,observed)
                     assert (p.memory[0xff70]&7)<=1,(label,"stack bank not restored")
