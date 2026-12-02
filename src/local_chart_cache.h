@@ -12,6 +12,9 @@
 #define ST_LOCAL_CACHE_KEY_OFFSET (ST_LOCAL_CACHE_TILE_BYTES+ST_LOCAL_CACHE_COLS*ST_LOCAL_CACHE_ROWS)
 #define ST_LOCAL_CACHE_KEY_BYTES (5u+ST_MAP_REACHABLE_BYTES+ST_MAP_QUEST_MAX)
 void st_local_cache_reset(void) ST_GAME_BANKED;
+#ifdef ST_LOCAL_PRECACHE_PREVIEW
+uint8_t st_local_cache_ready(void) ST_GAME_BANKED;
+#endif
 uint8_t st_local_cache_match(const uint8_t *key) ST_GAME_BANKED;
 void st_local_cache_seal(uint8_t *key) ST_GAME_BANKED;
 void st_local_cache_copy(uint8_t *live,uint16_t offset,uint16_t size,uint8_t restore) ST_GAME_BANKED;

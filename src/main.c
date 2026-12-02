@@ -28,6 +28,7 @@
 #include "galaxy_render.h"
 #include "local_chart.h"
 #include "local_chart_cache.h"
+#include "local_chart_prepare.h"
 #include "trade_render.h"
 #include "trade_dialog_ui.h"
 #include "trade_screen.h"
@@ -1196,5 +1197,12 @@ void st_main_loop(void) ST_MAIN_BANKED {
         if(!enc_auto && !training)idle_autosave(keys);
         st_cinematic_tick();
         if(page==PAGE_HUB && !arrival_frames)st_dock_fire_tick();
+#if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
+        /* Never run inside input dispatch or delay landing publication.
+         * Stable landed hub/arrival state only; input gets first priority. */
+        if(page==PAGE_HUB && !keys && !hit && !pending_save && saved_game_status==ST_SAVE_ACTIVE &&
+           !game.encounter.active && !game.encounter.arrival_pending && !game.game_over)
+            st_local_precache_tick(&game,tracked_world);
+#endif
     }
 }

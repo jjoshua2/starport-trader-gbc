@@ -6,6 +6,7 @@
 #include <gb/cgb.h>
 #include <string.h>
 #include "local_chart_cache.h"
+#include "local_chart_prepare.h"
 #ifdef ST_LOCAL_CACHE_ENABLED
 typedef char cache_fits_bank[(ST_LOCAL_CACHE_KEY_OFFSET+ST_LOCAL_CACHE_KEY_BYTES<=4096u)?1:-1];
 static uint8_t valid;
@@ -20,7 +21,15 @@ void st_local_cache_copy(uint8_t *live,uint16_t offset,uint16_t size,uint8_t res
         size-=count;offset+=count;live+=count;
     }
 }
-void st_local_cache_reset(void) ST_GAME_BANKED {valid=0u;}
+void st_local_cache_reset(void) ST_GAME_BANKED {
+    valid=0u;
+#ifdef ST_LOCAL_PRECACHE_PREVIEW
+    st_local_precache_reset();
+#endif
+}
+#ifdef ST_LOCAL_PRECACHE_PREVIEW
+uint8_t st_local_cache_ready(void) ST_GAME_BANKED {return valid;}
+#endif
 uint8_t st_local_cache_match(const uint8_t *key) ST_GAME_BANKED {
     uint8_t stored[ST_LOCAL_CACHE_KEY_BYTES];
     if(!valid)return 0u;

@@ -1,0 +1,36 @@
+name: Local chart idle precache
+on:
+  pull_request:
+    paths:
+      - 'src/local_chart*.c'
+      - 'src/local_chart*.h'
+      - 'src/main.c'
+      - 'scripts/emulator_local_precache.py'
+      - '.github/workflows/local-precache-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: local-precache-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build opt-in and synchronous reference
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/precache-fast.gbc GBC_CPPFLAGS=-DST_LOCAL_PRECACHE_PREVIEW 2>&1 | tee build/precache-fast.log
+          make ROM=build/precache-reference.gbc 2>&1 | tee build/precache-reference.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/precache-{fast,reference}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Compare prepared first opening, cold interruption and slice budget
+        run: python scripts/emulator_local_precache.py build/precache-fast.gbc build/precache-reference.gbc build/career-replay-planner
