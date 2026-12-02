@@ -6,7 +6,7 @@ from binascii import crc_hqx
 import shutil
 import subprocess
 import sys
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, HUB_FOOTERS
 
 BANK=8192
 
@@ -98,19 +98,19 @@ def check_port(rom):
     # A hold below threshold neither exits nor saves until release.
     p.button_press("start")
     p.tick(110,render=False)
-    assert screen_lines(p)[17]=="START:SAVE SEL:INFO"
+    assert screen_lines(p)[17] in HUB_FOOTERS
     assert raw(p)==manual,"A long tap committed before release"
     p.button_release("start")
     p.tick(30)
     tap_saved=raw(p)
     assert sequence(tap_saved)==sequence(manual)+1
-    assert screen_lines(p)[17]=="START:SAVE SEL:INFO"
+    assert screen_lines(p)[17] in HUB_FOOTERS
     # Cancel a chord without saving, opening the map, or exiting.
     p.button_press("start");p.tick(30,render=False)
     p.button_press("b");p.tick(150,render=False)
     p.button_release("b");p.tick(20,render=False)
     p.button_release("start");p.tick(20,render=False)
-    assert screen_lines(p)[17]=="START:SAVE SEL:INFO"
+    assert screen_lines(p)[17] in HUB_FOOTERS
     assert raw(p)==tap_saved
     open_hub_option(p,"MARKET")
     credits=buy_available(p)
@@ -120,7 +120,7 @@ def check_port(rom):
     # until released, even if START is held well into the title.
     p.button_press("start")
     p.tick(110,render=False)
-    assert raw(p)==tap_saved and screen_lines(p)[17]=="START:SAVE SEL:INFO"
+    assert raw(p)==tap_saved and screen_lines(p)[17] in HUB_FOOTERS
     p.tick(100)
     assert "A: CONTINUE" in screen_lines(p),screen_lines(p)
     final=raw(p)
@@ -212,7 +212,7 @@ def check_landed_exit(rom,planner):
             press(p,"a",settle=100)
             rows=screen_lines(p)
             assert rows[1]==home and balance in rows,(label,rows)
-            assert rows[17]=="START:SAVE SEL:INFO"
+            assert rows[17] in HUB_FOOTERS
             assert raw(p)==committed,(label,"resume changed save")
         # No transaction just because an amount has been proposed. Choose
         # an actually available good instead of assuming Water is stocked.
@@ -245,12 +245,16 @@ def check_arrival(rom,planner):
     target=next(row.removeprefix("Target: ") for row in screen_lines(p) if row.startswith("Target: "))
     press(p,"a",settle=180)
     rows=screen_lines(p)
-    assert rows[1]==target and rows[17]=="START:SAVE SEL:INFO",rows
+    assert rows[1]==target and rows[17] in HUB_FOOTERS,rows
     assert sequence(raw(p))==sequence(before)+1,"Landing didn't save immediately"
+    landed=raw(p)
     p.stop()
     p=boot(rom)
     press(p,"a",settle=80)
-    assert screen_lines(p)[1]==target and "Day 1 " in screen_lines(p)[4],screen_lines(p)
+    rows=screen_lines(p)
+    assert rows[1]==target and (rows[4]=="Day 1" or rows[4].startswith("Day 1 Fuel ")),rows
+    assert rows[17] in HUB_FOOTERS,rows
+    assert raw(p)==landed,"Resume changed the immediately committed landing checkpoint"
     p.stop(save=False)
 
 def check_battle(rom,planner):

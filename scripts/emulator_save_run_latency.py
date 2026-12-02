@@ -7,7 +7,7 @@ import statistics
 import subprocess
 import sys
 
-from emulator_defeat_test import boot, press, screen_lines
+from emulator_defeat_test import boot, press, screen_lines, HUB_FOOTERS
 from emulator_interrupted_save import BANK, cartridge, newest, sequence, stride
 from emulator_latency_test import FPS
 
@@ -35,7 +35,7 @@ def save(p, label):
     finally:p.button_release("start")
     p.tick(30)
     assert cartridge(p)==raw, "unexpected additional commit"
-    assert screen_lines(p)[17]=="START:SAVE SEL:INFO",screen_lines(p)
+    assert screen_lines(p)[17] in HUB_FOOTERS,screen_lines(p)
     return frame,raw
 
 def exercise(rom, initial, fixture):
@@ -47,7 +47,7 @@ def exercise(rom, initial, fixture):
         p=boot(local)
         try:
             press(p,"a",settle=1200)
-            assert screen_lines(p)[17]=="START:SAVE SEL:INFO",screen_lines(p)
+            assert screen_lines(p)[17] in HUB_FOOTERS,screen_lines(p)
             frames,records=[],[]
             for i in range(3):
                 elapsed,raw=save(p,(fixture,i))

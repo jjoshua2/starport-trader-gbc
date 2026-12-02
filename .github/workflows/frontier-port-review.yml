@@ -1,0 +1,39 @@
+name: All eight native production ports
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  # Distinguish ordinary CI from the release orchestrator calling this gate.
+  group: frontier-review-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build ordinary production ROM
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/frontier-review
+          make ROM=build/frontier-port.gbc 2>&1 | tee build/frontier-review/link.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/frontier-review/link.log; then exit 1; fi
+          make build/career-replay-planner
+          python scripts/report_rom_banks.py build/frontier-port.map build/frontier-port.gbc --commit "$(git rev-parse HEAD)" --output build/frontier-review/rom-bank-budget.json
+          python scripts/verify_generated_art.py
+          python scripts/validate_gbc_header.py build/frontier-port.gbc
+      - name: Verify actual scenes, timing and repair
+        run: python scripts/emulator_frontier_port.py build/frontier-port.gbc build/career-replay-planner build/frontier-review
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: all-eight-ports-native
+          path: build/frontier-review/
+          if-no-files-found: error

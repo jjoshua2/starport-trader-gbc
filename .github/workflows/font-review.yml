@@ -1,0 +1,39 @@
+name: Native font A/B review (optional candidate)
+on:
+  pull_request:
+    paths:
+      - 'src/ui_font*'
+      - 'scripts/ui_glyphs.mjs'
+      - 'scripts/generate_ui_font_tiles.mjs'
+      - 'scripts/emulator_font_review.py'
+      - '.github/workflows/font-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: font-review-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Compare actual ROMs using identical saved careers
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make test-ui-font-review 2>&1 | tee build/font-review.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/font-review.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: font-review-native-and-enlarged
+          path: |
+            build/font-review/
+            build/font-review.log
+          if-no-files-found: error

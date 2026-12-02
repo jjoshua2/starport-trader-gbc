@@ -2,11 +2,12 @@
 """Buy the original moon, power-cycle, fly to Utopia, win and restore ranking."""
 from pathlib import Path
 import shutil
+import os
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS, read_hub_fuel, check_story_frame, check_story_heading, check_wide_moon, check_wide_jarek
 from generate_encounter_tiles import SPECIALS
 
 
@@ -50,7 +51,8 @@ def event_attributes(emulator):
 
 def check_event_art(emulator):
     attrs=event_attributes(emulator)
-    assert all(attrs[y]==bytes([0])+bytes([14])*18+bytes([0]) for y in range(2,6)),attrs
+    assert all(attrs[y]==bytes([8])+bytes([14])*18+bytes([40]) for y in range(2,6)),attrs
+    check_story_frame(emulator,2,5,14)
     assert attrs[0]==bytes([1])*20
     pixels=emulator.screen.image.convert("RGB").crop((8,16,152,48))
     assert len(pixels.getcolors())==4
@@ -69,6 +71,10 @@ observed_scenes = {}
 
 
 def open_event(emulator, title):
+    moon=title=="MOON FOR SALE" and os.environ.get("STORY_WIDE_REVIEW")=="1"
+    jarek=title=="AMBASSADOR JAREK" and os.environ.get("STORY_JAREK_REVIEW")=="1"
+    wide=moon or jarek
+    title_row=12 if jarek else 10 if moon else 6
     press(emulator, "select")
     # Measure full dialogue tilemap publication, not the first drawn
     # pixel. Art and attributes are published before the final footer.
@@ -79,22 +85,35 @@ def open_event(emulator, title):
             emulator.button_release("a")
         assert not emulator.memory[0xFF4D]&0x80,"Event entered turbo"
         rows=screen_lines(emulator)
-        if rows[6]==title and rows[15]=="A: ACCEPT" and rows[17]=="B: PORT REPORT":
+        complete=(rows[17]=="A: ACCEPT  B: BACK" and rows[15]=="Needs one free berth" and rows[16]=="" and rows[0].isalpha()) if jarek else (rows[15]=="A: ACCEPT" and rows[17]=="B: PORT REPORT")
+        if rows[title_row]==title and complete:
             emulator.button_release("a")
             emulator.tick(2,render=True)
             break
     else:
         emulator.button_release("a")
+        # Preserve late actual-ROM visual evidence, but never waive the
+        # original 12-frame gate or publish it as a passing screenshot.
+        diagnostic=os.environ.get("JAREK_LATE_CAPTURE" if jarek else "MOON_LATE_CAPTURE")
+        if wide and diagnostic:
+            emulator.tick(120,render=True)
+            emulator.screen.image.save(Path(diagnostic))
         raise AssertionError(f"Event {title} took more than 12 frames: {rows}")
     print(f"Complete event dialogue {title}: {frames} frames",flush=True)
     assert title in screen_lines(emulator), screen_lines(emulator)
-    assert screen_lines(emulator)[6]==title,screen_lines(emulator)
-    check_event_art(emulator)
+    assert screen_lines(emulator)[title_row]==title,screen_lines(emulator)
+    check_story_heading(emulator,title_row,title)
+    if moon:
+        check_wide_moon(emulator)
+    elif jarek:
+        check_wide_jarek(emulator)
+    else:
+        check_event_art(emulator)
     if title in DISTINCT_SCENES:
         # Compare actual displayed tile patterns, independent of palette and
         # tile numbering. A recolored copy alone must not pass this check.
-        cells=bytes(v for y in range(2,6)
-                    for v in emulator.memory[0,0x9800+32*y+1:0x9800+32*y+19])
+        cells=bytes(v for y in (range(1,12) if jarek else range(2,10) if moon else range(2,6))
+                    for v in emulator.memory[0,0x9800+32*y+(0 if wide else 1):0x9800+32*y+(20 if wide else 19)])
         # GBDK background writes follow LCDC.4; sprite memory's unsigned
         # base is not necessarily the background tile data address.
         def pattern(tile):
@@ -485,7 +504,8 @@ def check_experiment(build_rom, planner, out):
             press(emulator, "b" if hostile else "a", settle=150)
         else:
             raise AssertionError("Singularity voyage did not resolve")
-        assert any(line.startswith("Day 0 Fuel 0/14") for line in screen_lines(emulator)), screen_lines(emulator)
+        assert screen_lines(emulator)[4].startswith("Day 0"), screen_lines(emulator)
+        assert read_hub_fuel(emulator)=="0/14"
         emulator.stop()
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
@@ -517,7 +537,7 @@ def check_tonic(build_rom, planner, out):
             emulator = boot(rom)
             press(emulator, "a", settle=1200)
             rows = screen_lines(emulator)
-            assert "Credits: 1000" in rows and "START:SAVE SEL:INFO" in rows, rows
+            assert "Credits: 1000" in rows and rows[17] in HUB_FOOTERS, rows
             emulator.stop()
     print("PASS: indistinguishable tonics, drink controls, and cold resume after a hard-mode skill loss")
 
@@ -565,10 +585,10 @@ def check_port_alerts(build_rom, planner):
                 before=bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])
                 press(emulator,"select")
                 rows=screen_lines(emulator)
-                assert rows[3]=="PORT REPORT REACTOR!",rows
+                assert rows[0]=="PORT REPORT REACTOR!",rows
                 assert rows[10]==notice and rows[11]==debt,rows
                 attrs=event_attributes(emulator)
-                assert attrs[3]==attrs[10]==bytes([5])*20
+                assert attrs[0]==attrs[10]==bytes([5])*20
                 assert attrs[11]==bytes([role])*20
                 press(emulator,"right")
                 rows=screen_lines(emulator)
@@ -758,7 +778,7 @@ def main(build_rom, planner):
         for _ in range(200):
             rows = screen_lines(emulator)
             assert rows[1] == "Utopia", rows
-            if "START:SAVE SEL:INFO" in rows:
+            if rows[17] in HUB_FOOTERS:
                 break
             assert rows[0] == "SPACE ENCOUNTER", rows
             hostile = rows[3] == "PIRATE SHIP" or any(

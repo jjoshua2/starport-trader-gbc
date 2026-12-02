@@ -30,7 +30,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from pyboy import PyBoy
-from emulator_defeat_test import screen_lines
+from emulator_defeat_test import screen_lines, read_hub_fuel
 
 SAVE_SETTLE = 520
 OUT = Path("build/smoke")
@@ -342,7 +342,7 @@ def refuel(emulator):
     select_shipyard_action(emulator, "REPAIR HULL")
     press(emulator, "b", 120)
     state = wait_hub(emulator)
-    assert "Fuel 14/14" in screen_lines(emulator)[4], screen_lines(emulator)
+    assert read_hub_fuel(emulator)=="14/14", screen_lines(emulator)
     return state
 
 

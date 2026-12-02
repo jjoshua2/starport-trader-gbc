@@ -6,7 +6,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS
 from emulator_market_map_test import region, map_attributes
 
 CELLS = 18 * 9
@@ -46,7 +46,7 @@ def exercise(rom, fixture, delay, cache_bytes):
         try:
             p.tick(delay)
             press(p,"a" if fixture is not None else "start",settle=1200)
-            assert screen_lines(p)[17]=="START:SAVE SEL:INFO",screen_lines(p)
+            assert screen_lines(p)[17] in HUB_FOOTERS,screen_lines(p)
             saved=sram(p)
             # These banks have no live combat snapshot at the dock.
             # Cover the entire spare-bank windows including end bytes.

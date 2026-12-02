@@ -96,6 +96,31 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.current=world;
         st_game_mark_visited(&game,world);
         st_game_quotes(&game);
+    } else if (!strcmp(type,"--dock-frontier-damage")) {
+        uint8_t world;
+        for(world=0u;world<ST_SYSTEMS;world++)
+            if(game.galaxy.systems[world].market.tech==0u)break;
+        if(world>=ST_SYSTEMS)return 1;
+        game.current=world;
+        game.preferences &= (uint16_t)~ST_PREF_AUTO_REPAIR;
+        game.hull=25u;
+        st_game_mark_visited(&game,world);
+        st_game_quotes(&game);
+    } else if (!strcmp(type,"--dock-upgrade")) {
+        game.galaxy.systems[game.current].market.tech=7u;
+        game.credits=500000UL;
+        st_game_quotes(&game);
+    } else if (!strcmp(type,"--dock-damage-99") || !strcmp(type,"--dock-damage-51") ||
+               !strcmp(type,"--dock-damage-50") || !strcmp(type,"--dock-damage-26") ||
+               !strcmp(type,"--dock-damage-25") || !strcmp(type,"--dock-damage-1")) {
+        game.galaxy.systems[game.current].market.tech=7u;
+        game.preferences &= (uint16_t)~ST_PREF_AUTO_REPAIR;
+        game.hull=!strcmp(type,"--dock-damage-99")?99u:
+                  !strcmp(type,"--dock-damage-51")?51u:
+                  !strcmp(type,"--dock-damage-50")?50u:
+                  !strcmp(type,"--dock-damage-26")?26u:
+                  !strcmp(type,"--dock-damage-25")?25u:1u;
+        st_game_quotes(&game);
     } else if (!strcmp(type, "--preview-charter")) {
         STHighScore result = { "COMMANDER", ST_SCORE_MOON, game.difficulty, 173u, 0 };
         game.days = result.days;
@@ -119,6 +144,13 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         if(!st_career_copy_name(game.commander_name,result.name))return 1;
         (void)st_scores_insert(&scores,&result);
         (void)st_scores_insert(&scores,&loss);
+    } else if (!strcmp(type,"--bank-frolix") || !strcmp(type,"--bank-tarchannen")){
+        uint8_t w;
+        const char *name=!strcmp(type,"--bank-frolix")?"Frolix":"Tarchannen";
+        for(w=0u;w<ST_SYSTEMS;w++)if(!strcmp(st_system_names[w],name))break;
+        if(w>=ST_SYSTEMS)return 1;
+        game.current=w;
+        st_game_quotes(&game);
     } else if (!strcmp(type, "--ui-layout-extremes")) {
         STHighScore result={"ABCDEFGHIJKLMNOPQRST",ST_SCORE_RETIRED,2u,65535u,99999999L};
         /* Synthetic, current-format layout fixture. Not a claim of a
@@ -302,18 +334,24 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         st_game_mark_visited(&game,game.current);
         st_game_quotes(&game);
         if(st_campaign_event(&game)!=ST_EVENT_MOON_CLAIM)return 1;
-    } else if (!strcmp(type, "--campaign-moon")) {
+    } else if (!strcmp(type, "--campaign-moon") || !strcmp(type, "--campaign-moon-poor")) {
         if (!moon_fixture(&game)) {
             fputs("Could not generate reachable moon fixture\n", stderr);
             return 1;
         }
-    } else if (!strcmp(type, "--campaign-jarek") || !strcmp(type, "--campaign-jarek-delivery")) {
+        if(!strcmp(type,"--campaign-moon-poor")){
+            /* Offer unlocks at 400k net worth, but costs 500k cash. */
+            game.credits=450000UL;
+            if(st_campaign_event(&game)!=ST_EVENT_MOON_SALE)return 1;
+        }
+    } else if (!strcmp(type, "--campaign-jarek") || !strcmp(type, "--campaign-jarek-delivery") || !strcmp(type, "--campaign-jarek-no-berth")) {
         game.current=game.campaign_extra.jarek_location;
         if(game.current>=ST_SYSTEMS)return 1;
         game.credits=200000UL;
         game.galaxy.systems[game.current].market.tech=7u;
         st_game_quotes(&game);
-        if(st_game_purchase_ship(&game,4u)!=ST_TRADE_OK)return 1;
+        if(strcmp(type,"--campaign-jarek-no-berth") && st_game_purchase_ship(&game,4u)!=ST_TRADE_OK)return 1;
+        if(!strcmp(type,"--campaign-jarek-no-berth") && st_campaign_event(&game)!=ST_EVENT_JAREK_PICKUP)return 1;
         if(!strcmp(type,"--campaign-jarek-delivery")){
             if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
             game.current=ST_EVENT_DEVIDIA;

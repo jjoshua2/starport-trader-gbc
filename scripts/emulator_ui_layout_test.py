@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import sys
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, terminal_hud, read_hub_fuel
 from emulator_crew_test import select_shipyard
 
 NAME = "ABCDEFGHIJKLMNOPQRST"
@@ -161,8 +161,16 @@ def check(p, out):
     press(p, "a", settle=1200)
     rows = screen_lines(p)
     assert rows[3] == "Credits: 99999999", rows
-    assert rows[4] == "Day 65535 Fuel 13/13", rows
+    assert rows[4] == "Day 65535", rows
     assert rows[5] == "Termite 70/70 bays", rows
+    assert terminal_hud(p)[1:]==("65535","99999999","70/70","Termite"),terminal_hud(p)
+    from emulator_service_test import check_native_berth
+    check_native_berth(p,8)
+    p.tick(1,render=True)
+    p.screen.image.save(out / "dock-tech-7-termite.png")
+    assert rows[0]!="STARPORT TRADER"
+    assert read_hub_fuel(p)=="13/13"
+    assert screen_lines(p)[17]=="SELECT: PORT INFO"
     open_hub_option(p, "MARKET")
     assert screen_lines(p)[16] == "Repay debt first", screen_lines(p)
     for _ in range(10):
@@ -214,26 +222,26 @@ def check(p, out):
     press(p, "b")
     press(p, "b")
 
+    world=screen_lines(p)[1]
     open_hub_option(p, "BANK")
     rows = screen_lines(p)
-    assert "Credits: 99999999" in rows and "Debt: 99999999" in rows, rows
-    assert rows[4]=="ACCOUNT BALANCE" and rows[7] == "BUY/WARP BLOCKED", rows
-    assert rows[0].startswith("FINANCE TERMINAL"),rows
-    assert attributes(p)[0]==bytes([1])*17+bytes([14])*3
-    assert attributes(p)[10]==attributes(p)[13]==attributes(p)[17]==bytes([1])*20
-    assert max(p.screen.image.convert("RGB").getpixel((159,23)))<100
-    badge=p.screen.image.convert("RGB").crop((136,0,160,8))
-    assert len(badge.getcolors())==4
-    assert bytes(p.memory[1,0x9800+32*7:0x9800+32*7+20]) == bytes([5])*20
+    assert rows[8:11]==[f"Credits:{99999999:>10}",f"Debt:{99999999:>13}",f"Loan:{0:>13}"],rows
+    assert rows[12]=="BUY/WARP BLOCKED",rows
+    from emulator_bank_ui_test import check_hall, expect_hall_color, check_bank_heading
+    hall=check_hall(p,world)
+    expect_hall_color(p,9,5);expect_hall_color(p,12,5)
     p.screen.image.save(out / "bank-debt-block-guidance.png")
     press(p, "right")
     rows = screen_lines(p)
     assert rows[14] == "Fees paid 4294967295" and rows[7]=="RECOVERY TERMS", rows
+    check_bank_heading(p,world,True)
     assert attributes(p)[7]==attributes(p)[15]==attributes(p)[17]==bytes([1])*20
-    assert p.screen.image.convert("RGB").crop((136,0,160,8)).tobytes()==badge.tobytes()
+    assert attributes(p)[0]==bytes([1])*17+bytes([14])*3
+    assert len(p.screen.image.convert("RGB").crop((136,0,160,8)).getcolors())==4
     assert rows[17] == "B: BANK", rows
     p.screen.image.save(out / "layout-max-fees.png")
     press(p, "b")
+    assert check_hall(p,world)==hall
     press(p, "b")
     port=screen_lines(p)[1]
     open_hub_option(p, "CAREER")
@@ -496,6 +504,30 @@ def check_ship_quote(p, out, fixture):
     assert tuple(bank(p,i) for i in range(4))==original
     return int(quote.split()[1])
 
+def check_named_bank(p,out,world):
+    from emulator_bank_ui_test import check_hall, check_bank_heading
+    press(p,"a",settle=1200)
+    original=tuple(bank(p,i) for i in range(4))
+    assert screen_lines(p)[1]==world,screen_lines(p)
+    open_hub_option(p,"BANK")
+    hall=check_hall(p,world)
+    p.screen.image.save(out/f"bank-{world.lower()}.png")
+    press(p,"up")
+    assert screen_lines(p)[3]=="BORROW CREDITS"
+    check_bank_heading(p,world,True)
+    if world=="Frolix":p.screen.image.save(out/"bank-frolix-loan.png")
+    press(p,"b")
+    assert check_hall(p,world)==hall
+    press(p,"right")
+    assert screen_lines(p)[3]=="SHIP COVERAGE"
+    check_bank_heading(p,world,True)
+    if world=="Frolix":p.screen.image.save(out/"bank-frolix-coverage.png")
+    press(p,"b");assert check_hall(p,world)==hall
+    press(p,"b")
+    assert screen_lines(p)[1]==world
+    assert tuple(bank(p,i) for i in range(4))==original
+    print(f"PASS: {world} Bank, exact name and badge on all finance screens, no duplicate label or SRAM writes",flush=True)
+
 def main(rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -512,6 +544,14 @@ def main(rom, planner):
             check(p, out)
         finally:
             p.stop(save=False)
+        for world in ("Frolix","Tarchannen"):
+            local=Path(temp)/f"bank-{world.lower()}.gbc"
+            shutil.copyfile(rom,local)
+            local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+                [str(planner.resolve()),f"--bank-{world.lower()}"]))
+            p=boot(local)
+            try:check_named_bank(p,out,world)
+            finally:p.stop(save=False)
         restricted = Path(temp) / "market-restrictions.gbc"
         shutil.copyfile(rom, restricted)
         restricted.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(

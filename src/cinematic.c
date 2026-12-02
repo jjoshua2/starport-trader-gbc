@@ -14,6 +14,7 @@ enum { ART_MANTIS, ART_MONSTER, ART_DRAGONFLY, ART_SCARAB, ART_MARIE, ART_CAPTAI
 #include "encounter_rules.h"
 #include "encounter_session.h"
 #include "hangar.h"
+#include "condition_gauge.h"
 
 #define SHIP_TILES ST_FLIGHT_SHIP_TILES
 #define OBJECT_TILE 224u
@@ -275,56 +276,29 @@ void st_cinematic_toggle_motion(void) __banked {
 /* Native 8-pixel fill steps in CGB background bank 1, separate from
  * console font and sprite artwork. Upload palettes only on entry or a
  * revealed band change; never during private speculative preparation. */
-/* Two blank rows above/below; narrow track and two-pixel fill. */
-static const uint8_t gauge_patterns[9u*16u]={
-    0x00,0x00,0x00,0x00,0xff,0x00,0x00,0x00,0x00,0x00,0xff,0x00,0x00,0x00,0x00,0x00,
-    0x00,0x00,0x00,0x00,0xff,0x00,0x80,0x80,0x00,0x80,0xff,0x00,0x00,0x00,0x00,0x00,
-    0x00,0x00,0x00,0x00,0xff,0x00,0xc0,0xc0,0x00,0xc0,0xff,0x00,0x00,0x00,0x00,0x00,
-    0x00,0x00,0x00,0x00,0xff,0x00,0xe0,0xe0,0x00,0xe0,0xff,0x00,0x00,0x00,0x00,0x00,
-    0x00,0x00,0x00,0x00,0xff,0x00,0xf0,0xf0,0x00,0xf0,0xff,0x00,0x00,0x00,0x00,0x00,
-    0x00,0x00,0x00,0x00,0xff,0x00,0xf8,0xf8,0x00,0xf8,0xff,0x00,0x00,0x00,0x00,0x00,
-    0x00,0x00,0x00,0x00,0xff,0x00,0xfc,0xfc,0x00,0xfc,0xff,0x00,0x00,0x00,0x00,0x00,
-    0x00,0x00,0x00,0x00,0xff,0x00,0xfe,0xfe,0x00,0xfe,0xff,0x00,0x00,0x00,0x00,0x00,
-    0x00,0x00,0x00,0x00,0xff,0x00,0xff,0xff,0x00,0xff,0xff,0x00,0x00,0x00,0x00,0x00
-};
-static const palette_color_t hull_palettes[3][4]={
-    {SPACE,RGB(8,16,11),RGB(8,21,13),RGB(12,26,17)},  /* >50% */
-    {SPACE,RGB(18,11,3),RGB(23,16,5),RGB(28,21,9)},   /* >25%, <=50% */
-    {SPACE,RGB(18,5,6),RGB(23,8,9),RGB(28,12,12)}    /* <=25% */
-};
-static const palette_color_t shield_palettes[3][4]={
-    {SPACE,RGB(6,13,22),RGB(8,18,25),RGB(12,24,29)},  /* charged */
-    {SPACE,RGB(18,11,3),RGB(23,16,5),RGB(28,21,9)},   /* installed, drained */
-    {SPACE,RGB(9,10,12),RGB(13,15,17),RGB(19,21,23)}  /* none installed */
-};
 static uint8_t hull_band,shield_band;
-static void gauge_bar(uint8_t x,uint16_t value,uint16_t max){
-    uint8_t tiles[5],i,fill=max?(uint8_t)((uint32_t)(value>max?max:value)*40u/max):0u;
-    for(i=0u;i<5u;i++){tiles[i]=fill>=8u?8u:fill;fill=fill>=8u?fill-8u:0u;}
-    set_bkg_tiles(x,2u,5u,1u,tiles);
-}
 void st_cinematic_gauges(uint16_t hull,uint16_t maximum,uint16_t shield,uint16_t capacity,uint8_t init) __banked {
     /* These bands describe actual condition, not the configurable auto
      * stop threshold, survival odds, or the next enemy attack. */
-    uint8_t h=hull<=maximum/4u?2u:hull<=maximum/2u?1u:0u;
-    uint8_t s=!capacity?2u:!shield?1u:0u;
+    uint8_t h=st_gauge_band(hull,maximum);
+    uint8_t s=st_gauge_band(shield,capacity);
     if(init || h!=hull_band){
-        set_bkg_palette(1u,1u,hull_palettes[h]);
+        set_bkg_palette(1u,1u,st_gauge_inks[h]);
         hull_band=h;
     }
     if(init || s!=shield_band){
-        set_bkg_palette(2u,1u,shield_palettes[s]);
+        set_bkg_palette(2u,1u,st_gauge_inks[s]);
         shield_band=s;
     }
     if(init){
         VBK_REG=VBK_ATTRIBUTES;
-        set_bkg_data(0u,9u,gauge_patterns);
+        set_bkg_data(0u,9u,st_gauge_patterns);
         VBK_REG=VBK_TILES;
         fill_bkg_rect_attributes(4u,2u,5u,1u,0x09u);
         fill_bkg_rect_attributes(14u,2u,5u,1u,0x0au);
         /* Clear bank/attribute selection when leaving the encounter. */
         if(mural_rows<3u)mural_rows=3u;
     }
-    gauge_bar(4u,hull,maximum);
-    gauge_bar(14u,shield,capacity);
+    st_gauge_map(4u,2u,0u,hull,maximum);
+    st_gauge_map(14u,2u,0u,shield,capacity);
 }
