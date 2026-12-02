@@ -26,7 +26,32 @@ static const palette_color_t mural_palettes[6][4] = {
 static const palette_color_t title_glint[4]={
     SPACE,RGB(19,14,11),RGB(31,26,16),RGB(31,31,25)
 };
-static uint8_t title_glint_col,title_prompt,title_moon_phase;
+/* Main prompt stays readable at rest but its white-gold glint is
+ * markedly brighter than the secondary prompt. Only the splash uses 0.
+ * The normal draw path restores palette 0 on leaving the title. */
+static const palette_color_t title_primary[4]={
+    SPACE,RGB(13,10,22),RGB(25,18,10),RGB(24,17,7)
+};
+/* Landing apron palette 5, exactly matching its first three colors.
+ * Only the tiny light pixels dim. No geometry or whole tiles flash. */
+static const palette_color_t title_lamp_dim[4]={
+    SPACE,RGB(6,9,18),RGB(11,18,24),RGB(17,13,9)
+};
+static uint8_t title_glint_col,title_prompt,title_moon_phase,title_lamp_mask,title_lamp_phase;
+static void title_lamps_tick(void){
+    static const uint8_t masks[8]={0x04u,0x42u,0x10u,0x81u,0x08u,0x24u,0x02u,0x90u};
+    uint8_t mask=masks[title_lamp_phase],changed=mask^title_lamp_mask,i,col,attr;
+    title_lamp_phase=(title_lamp_phase+1u)&7u;
+    VBK_REG=VBK_ATTRIBUTES;
+    for(i=0u;i<ST_TITLE_LAMP_COUNT;i++)if(changed&(1u<<i)){
+        col=title_lamp_cols[i];
+        attr=title_attrs[300u+col];
+        if(mask&(1u<<i))attr=(attr&0xf8u)|7u;
+        set_bkg_tiles(col,15u,1u,1u,&attr);
+    }
+    VBK_REG=VBK_TILES;
+    title_lamp_mask=mask;
+}
 static void title_glint_column(uint8_t col,uint8_t bright){
     uint8_t row,attr,span[5];
     if(col>=20u)return;
@@ -55,7 +80,8 @@ void st_title_art_glint(uint8_t frame) __banked {
         if(col<20u)title_glint_column(col+1u,1u);
         title_glint_col=col;
     }
-    /* Sixteen spherical longitude phases. Only nine reserved cells
+    if((frame&15u)==4u)title_lamps_tick();
+    /* Sixteen spherical longitude phases. Only the reserved moon cells
      * receive new 2bpp patterns; fixed illumination, limb and ring. */
     if(!(frame&31u)){
         title_moon_phase=(title_moon_phase+1u)&(ST_TITLE_MOON_PHASES-1u);
@@ -72,7 +98,10 @@ void st_title_art_paint(uint8_t prompt) __banked {
     set_bkg_data(0u,sizeof(title_patterns)/16u,title_patterns);
     set_bkg_tiles(0u,0u,20u,18u,title_attrs);
     VBK_REG=VBK_TILES;
+    set_bkg_palette(0u,1u,title_primary);
     set_bkg_palette(6u,1u,title_glint);
+    set_bkg_palette(7u,1u,title_lamp_dim);
+    title_lamp_mask=title_lamp_phase=0u;
     title_glint_col=23u;
     title_moon_phase=0u;
     if(prompt>3u)prompt=0u;

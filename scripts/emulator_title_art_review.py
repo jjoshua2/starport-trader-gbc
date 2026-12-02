@@ -18,14 +18,17 @@ def arrays(path,preview):
     first=int(re.search(r"#define ST_TITLE_MOON_FIRST (\d+)u",s).group(1)) if preview else 0
     count=int(re.search(r"#define ST_TITLE_MOON_COUNT (\d+)u",s).group(1)) if preview else 0
     moon=get("title_moon_patterns") if preview else b""
-    return (get("title_patterns"),get("title_tiles"),get("title_attrs"),get("title_prompt_tiles") if preview else b"",get("title_prompt_attrs") if preview else b"",first,count,moon)
+    lamps=set(get("title_lamp_cols")) if preview else set()
+    return (get("title_patterns"),get("title_tiles"),get("title_attrs"),get("title_prompt_tiles") if preview else b"",get("title_prompt_attrs") if preview else b"",first,count,moon,lamps)
 
 def verify_art(p,expected,prompt=0,animated=True):
-    patterns,tiles,attrs,pt,pa,first,count,moon=expected
+    patterns,tiles,attrs,pt,pa,first,count,moon,lamps=expected
     if pt:
         tiles=tiles[:320]+pt[20*prompt:20*(prompt+1)]+tiles[340:]
         attrs=attrs[:320]+pa[20*prompt:20*(prompt+1)]+attrs[340:]
     columns=set()
+    lamp_dim=set()
+    prompt_glints={16:set(),17:set()}
     for row in range(len(tiles)//20):
         addr=0x9800+32*row
         assert bytes(p.memory[0,addr:addr+20])==tiles[20*row:20*(row+1)],("map",row)
@@ -33,9 +36,15 @@ def verify_art(p,expected,prompt=0,animated=True):
         base=attrs[20*row:20*(row+1)]
         for col,(a,b) in enumerate(zip(actual,base)):
             if a!=b:
+                if pt and animated and row==15 and col in lamps:
+                    assert a==((b&0xf8)|7),("lamp",row,col,a,b)
+                    lamp_dim.add(col)
+                    continue
                 assert pt and animated and (1<=row<6 or row in (16,17)) and a==((b&0xf8)|6),("attrs",row,col,a,b)
                 columns.add(col)
+                if row in prompt_glints:prompt_glints[row].add(col)
     assert len(columns)<=2 and (len(columns)<2 or max(columns)-min(columns)==1),columns
+    if pt:assert prompt_glints[16]==prompt_glints[17]==columns, (columns,prompt_glints)
     # The dynamic region must always match a generated moon phase;
     # every other pattern is immutable, including prompts and scenery.
     phase=0
@@ -51,7 +60,7 @@ def verify_art(p,expected,prompt=0,animated=True):
         addr=glyph_address(p,tile)
         assert bytes(p.memory[1,addr:addr+16])==patterns[tile*16:(tile+1)*16]
     assert not p.memory[0xff4d]&0x80
-    return columns,phase
+    return columns,phase,lamp_dim
 
 def capture(rom,planner,out,label,expected,preview):
     with TemporaryDirectory(prefix="title-review-") as d:
@@ -66,12 +75,13 @@ def capture(rom,planner,out,label,expected,preview):
             frames=[]
             glints=set()
             phases=set()
+            lamp_states=set()
             flames=set()
             positions=[]
             for i in range(160 if preview else 64):
                 p.tick(4,render=True)
-                cols,phase=verify_art(p,expected)
-                glints.update(cols);phases.add(phase)
+                cols,phase,dim=verify_art(p,expected)
+                glints.update(cols);phases.add(phase);lamp_states.add(frozenset(dim))
                 if not preview:assert screen_lines(p)[12:]==rows
                 flames.add((p.memory[0xfe00+12*4],p.memory[0xfe00+12*4+2]))
                 positions.append(p.memory[0xfe01])
@@ -80,6 +90,7 @@ def capture(rom,planner,out,label,expected,preview):
             if preview:
                 assert len(glints)==20,("logo sweep did not cover width",glints)
                 assert len(phases)>=12,("moon did not rotate",phases)
+                assert len(lamp_states)>=5 and len(set().union(*lamp_states))==len(expected[-1]), ("missing independent lamp flicker",lamp_states)
                 assert len({tile for y,tile in flames if y})>=2 and any(y==0 for y,tile in flames),("missing engine sputter",flames)
                 # No reversed motion while visible, and a fully offscreen interval.
                 visible=[x for x in positions if 8<=x<168]
