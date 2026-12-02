@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
 import sys
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option, HUB_FOOTERS
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, HUB_FOOTERS, save_and_exit_port
 from inspect_sram import inspect_dump, compare_dumps, newest_copy
 
 BANK=8192
@@ -108,7 +108,7 @@ def buy_one_good(p):
     return 1000-int(price)
 
 def save_to_title(p):
-    press(p,"b",settle=SETTLE)
+    save_and_exit_port(p,settle=SETTLE)
     assert "A: CONTINUE" in screen_lines(p),screen_lines(p)
 
 def main(build_rom):

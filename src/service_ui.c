@@ -200,7 +200,7 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
     for(i=0u;i<sizeof(st_hub_rows);++i)
         hub_text(st_hub_rows[i],names[i],i==selected?2u:1u);
     hub_text(8u,"L:MKT R:MAP",0u);
-    hub_text(16u,"A: OPEN B:TITLE",0u);
+    hub_text(16u,"B:MAP HOLD ST:TITLE",0u);
     hub_text(17u,"START:SAVE SEL:INFO",0u);
     st_ui_color_row(3u,ST_UI_INFO);
     st_ui_color_row(8u,ST_UI_INFO);

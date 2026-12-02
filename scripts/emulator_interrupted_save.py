@@ -14,7 +14,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, save_and_exit_port
 
 BANK = 8192
 BANKS = 4
@@ -132,21 +132,21 @@ def capture(p, action, size, label, manual_if_deferred=False, loading=False, car
     p.button_release(action)
     if manual:
         p.button_release("start")
-    assert first_cut is not None, f"{label}: no observed interrupted frame"
-    # Replacement commits in double-speed loading can now expose only
-    # one invalid record at frame boundaries. Test every available distinct
-    # representative cut, not an artificial minimum duration of the save.
-    # Ordinary-speed transactions still require at least two distinct cuts.
-    minimum = 1 if loading else 2
-    assert len(changed_cuts) >= minimum, (
-        label, f"fewer than {minimum} distinct intermediate SRAM snapshots"
-    )
-    if len(changed_cuts) >= 2:
+    # Ordinary normal-speed saves must still expose two distinct cuts.
+    # A turbo replacement can straddle a different number of sampled
+    # frame boundaries depending on the generated galaxy and timing.
+    # Its caller retries from the exact retired cartridge if necessary,
+    # and requires two cuts in a single real replacement before passing.
+    if not loading:
+        assert first_cut is not None, f"{label}: no observed interrupted frame"
+        assert len(changed_cuts) >= 2, f"{label}: fewer than two distinct intermediate SRAM snapshots"
+    if first_cut is not None:
         cuts["first-invalid"] = first_cut[1]
-        assert first_cut[1] != last_cut[1], label
     if len(changed_cuts) >= 3:
         cuts["middle-invalid"] = changed_cuts[len(changed_cuts) // 2][1]
-    cuts["last-invalid"] = last_cut[1]
+    if len(changed_cuts) >= 2:
+        cuts["last-invalid"] = last_cut[1]
+        assert cuts["first-invalid"] != cuts["last-invalid"], label
     for name, raw in cuts.items():
         assert len(raw) == BANKS * BANK, (label, name)
         # No foreign bank writes, including during the interrupted commit.
@@ -309,7 +309,7 @@ def main(rom, planner=None):
             open_hub_option(p, "BANK")
             press(p, "a", settle=1200)
             press(p, "start", settle=1200)
-            press(p, "b", settle=1200)
+            save_and_exit_port(p,settle=1200)
             select_bank(p, 3, 0)
             press(p, "start", settle=6000)
             assert "Credits: 1000" in screen_lines(p), screen_lines(p)
@@ -331,15 +331,42 @@ def main(rom, planner=None):
             assert "CONFIRM RETIREMENT" in screen_lines(p), screen_lines(p)
             cuts, target, count = capture(p, "a", size, "retire")
             scenarios.append(("retire", cuts, (1000, 0, False, False), (None, None, True, True), target, count))
+            retired_cartridge = cuts["committed"]
             press(p, "start", settle=1100)
             assert "START A NEW CAREER" in screen_lines(p), screen_lines(p)
             cuts, target, count = capture(p, "a", size, "replace retired career", loading=True)
             scenarios.append(("replace retired career", cuts, (None, None, True, True), (1000, 0, False, True), target, count))
+            replacement_count = count
         finally:
             p.stop(save=False)
+        # Do not let an arbitrary frame phase weaken atomicity coverage.
+        # Replay from the exact previously committed retired cartridge;
+        # use only the real controller and ordinary title idle time to
+        # vary the replacement seed/phase. Every observed cut from every
+        # attempt is still cold-booted below, not merely the best attempt.
+        for attempt, delay in enumerate((0, 17, 37, 61, 89, 127, 181, 239), 1):
+            if replacement_count >= 2:
+                break
+            retry = Path(temp) / f"replacement-retry-{attempt}.gbc"
+            shutil.copyfile(rom, retry)
+            retry.with_suffix(".gbc.ram").write_bytes(retired_cartridge)
+            p = boot(retry)
+            try:
+                assert "A: LAST RESULT" in screen_lines(p), screen_lines(p)
+                press(p, "a", settle=1200)
+                assert "CAREER COMPLETE" in screen_lines(p), screen_lines(p)
+                press(p, "start", settle=1100 + delay)
+                assert "START A NEW CAREER" in screen_lines(p), screen_lines(p)
+                assert cartridge(p) == retired_cartridge
+                label = f"replace retired career retry {attempt}"
+                cuts, target, replacement_count = capture(p, "a", size, label, loading=True)
+                scenarios.append((label, cuts, (None, None, True, True), (1000, 0, False, True), target, replacement_count))
+            finally:
+                p.stop(save=False)
         assert {case[4] for case in scenarios} == {0, 1}
         for label, cuts, old, new, _, _ in scenarios:
             cold_check(rom, cuts, label, old, new, size)
+        assert replacement_count >= 2, "Turbo replacement: insufficient distinct interrupted-frame coverage after bounded replay"
         print(f"PASS: {sum(len(case[1]) for case in scenarios)} cold boots from real SRAM cuts; "
               f"{sum(case[5] for case in scenarios)} distinct interrupted snapshots; "
               "both redundant records, atomic ranking and replacement, foreign-bank isolation", flush=True)

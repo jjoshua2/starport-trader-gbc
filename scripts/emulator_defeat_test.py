@@ -229,6 +229,15 @@ def check_wide_jarek(p):
     assert len(image.crop((0,16,80,64)).getcolors())==4
     return image.crop((0,0,160,96)).tobytes()
 
+def save_and_exit_port(p, settle=240):
+    """The actual landed-port shortcut, never a test-only state mutation."""
+    assert screen_lines(p)[17] in HUB_FOOTERS,screen_lines(p)
+    p.button_press("start")
+    p.tick(150,render=False)
+    p.button_release("start")
+    p.tick(settle)
+    assert "A: CONTINUE" in screen_lines(p),screen_lines(p)
+
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     preview=preview_font_active(emulator)
@@ -245,7 +254,7 @@ def screen_lines(emulator):
             attrs=emulator.memory[1,off:off+20]
             rows[row]="".join(" " if at&8 else chr(v+0x20)
                               for v,at in zip(cells,attrs)).strip()
-        labels=("MARKET","GALAXY MAP","SHIPYARD","SERVICE","BANK","CAREER","L:MKT R:MAP","A: OPEN B:TITLE")
+        labels=("MARKET","GALAXY MAP","SHIPYARD","SERVICE","BANK","CAREER","B:LOCAL MAP","HOLD START:TITLE")
         for item,(_,y,_) in enumerate(terminal_data()[2]):
             state=terminal_label(emulator,item)
             if state is not None:
