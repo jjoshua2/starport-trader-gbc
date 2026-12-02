@@ -19,16 +19,19 @@ static const palette_color_t gold[4]={
 static const palette_color_t lander[4]={
     RGB(0,0,0),RGB(6,9,14),RGB(19,24,25),RGB(31,28,18)
 };
-#ifndef ST_MOON_CPU_UPLOAD
+#ifndef ST_FINALE_CPU_UPLOAD
 static uint8_t early_vblank(void){
-    uint8_t ly=LY_REG;return ly>=144u && ly<=146u;
+    uint8_t ly=LY_REG;return ly>=144u && ly<=145u;
 }
 static uint8_t transfer(const uint8_t *src,uint16_t dst,uint8_t blocks){
     uint16_t a=(uint16_t)src;
     uint8_t copied=0u;
     if((a&15u) || a<0x4000u || a>0x8000u-(uint16_t)blocks*16u ||
        !(HDMA5_REG&0x80u) || !(LCDC_REG&0x80u))return 0u;
-    if(!early_vblank())wait_vbl_done();
+    /* Each transfer gets its own fresh VBlank. Do not start another
+     * batch merely because the previous batch returned on an early
+     * scanline: emulator/hardware DMA progress and ISR timing differ. */
+    wait_vbl_done();
     disable_interrupts();
     if(early_vblank() && (HDMA5_REG&0x80u)){
         HDMA1_REG=(uint8_t)(a>>8u);HDMA2_REG=(uint8_t)a;
@@ -45,12 +48,12 @@ static void upload(const uint8_t *tiles,uint8_t count,const uint8_t *map,const u
     st_ui_colors_claim();
     set_bkg_palette(0u,1u,gold);
     set_bkg_palette(6u,2u,lunar);
-    VBK_REG=VBK_ATTRIBUTES;
     while(done<count){
+        VBK_REG=VBK_ATTRIBUTES;
         uint8_t n=count-done;
         const uint8_t *src=tiles+(uint16_t)done*16u;
         if(n>64u)n=64u;
-#ifndef ST_MOON_CPU_UPLOAD
+#ifndef ST_FINALE_CPU_UPLOAD
         {
             uint16_t base=(LCDC_REG&0x10u)?0x8000u:(done>=128u?0x8800u:0x9000u);
             uint16_t dst=base+(uint16_t)((done>=128u && !(LCDC_REG&0x10u))?done-128u:done)*16u;
@@ -62,15 +65,15 @@ static void upload(const uint8_t *tiles,uint8_t count,const uint8_t *map,const u
 #endif
         done+=n;
     }
-#ifndef ST_MOON_CPU_UPLOAD
-    if(!transfer(attrs,(LCDC_REG&8u)?0x9c00u:0x9800u,rows*2u))
-#endif
-        set_bkg_tiles(0u,0u,32u,rows,attrs);
+    /* These short planes are published by the established blocking
+     * GBDK tile-map writer, not DMA. The previous 36-block attribute
+     * upload left 84 visible cells at zero in native CI. Explicitly
+     * reselect bank 1 after tile uploads and bank 0 before publishing
+     * indices. Keep the much larger pattern transfer accelerated. */
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_tiles(0u,0u,32u,rows,attrs);
     VBK_REG=VBK_TILES;
-#ifndef ST_MOON_CPU_UPLOAD
-    if(!transfer(map,(LCDC_REG&8u)?0x9c00u:0x9800u,rows*2u))
-#endif
-        set_bkg_tiles(0u,0u,32u,rows,map);
+    set_bkg_tiles(0u,0u,32u,rows,map);
 }
 static void position_lander(uint8_t phase){
     uint8_t i,x,y;
