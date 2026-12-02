@@ -117,6 +117,11 @@ static void feedback_line(uint8_t status){
 }
 
 
+#ifdef ST_MOON_FINALE_PREVIEW
+/* Share the existing bounded decimal writer in the career UI bank.
+ * Keep controller bank 5 below its native link limit. */
+#define print_credits st_draw_credit_amount
+#else
 /* GBDK's compact console printf does not reliably implement %lu.
  * Render full 32-bit credit totals ourselves rather than showing literal "lu".
  */
@@ -140,6 +145,8 @@ static void print_balance(int32_t amount){
     if(amount<0)printf("-");
     print_credits(amount<0 ? 0UL-(uint32_t)amount : (uint32_t)amount);
 }
+
+#endif
 
 static uint8_t max_trade_quantity(void){
     uint16_t n;

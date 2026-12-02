@@ -31,6 +31,12 @@ static void print_credits(uint32_t value) {
     }
 }
 
+#ifdef ST_MOON_FINALE_PREVIEW
+void st_draw_credit_amount(uint32_t value) __banked {
+    print_credits(value);
+}
+#endif
+
 static void print_balance(int32_t amount){
     if(amount<0)printf("-");
     print_credits(amount<0 ? 0UL-(uint32_t)amount : (uint32_t)amount);
