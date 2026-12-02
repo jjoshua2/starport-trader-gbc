@@ -64,8 +64,9 @@ def exercise(rom,initial,target,expected=None,candidate=False):
                 if candidate:
                     seen=calls[prior:]
                     assert len(seen)==(3 if local else 0),(label,seen)
-                    assert all(144<=ly<=146 and vbk==0 and svbk<=1 and idle==0x80
+                    assert all(144<=ly<=148 and vbk==0 and svbk<=1 and idle==0x80
                                for ly,vbk,svbk,idle in seen),(label,seen)
+                    assert (p.memory[0xff70]&7)<=1,(label,"stack bank not restored")
                     assert p.memory[0xff55]&0x80,(label,"DMA left active")
                 if local and target:
                     assert local_rows(p)[1].startswith("Goal: "+target),local_rows(p)

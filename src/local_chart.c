@@ -360,30 +360,38 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
  * Use three bounded foreground GDMA transfers, with a checked
  * early VBlank and the CPU fallback retained. */
 #ifndef ST_LOCAL_FONT_DMA_REFERENCE
-void st_local_font_dma_transfer(const uint8_t *src,uint16_t dest,uint8_t count){
-    uint16_t a=(uint16_t)src;
-    HDMA1_REG=(uint8_t)(a>>8u);
-    HDMA2_REG=(uint8_t)a;
-    HDMA3_REG=(uint8_t)(dest>>8u)&0x1fu;
-    HDMA4_REG=(uint8_t)dest;
+/* The hookable routine performs only the actual GDMA start; all
+ * register setup and the final LY guard precede this call. */
+void st_local_font_dma_transfer(uint8_t count){
     HDMA5_REG=count-1u;
 }
 static uint8_t font_dma_part(const uint8_t *src,uint8_t tile,uint8_t count){
     uint16_t a=(uint16_t)src,dest;
-    uint8_t line,done=0u;
+    uint8_t line,done=0u,attempt;
     if((a&15u) || a<0x4000u || a>0x8000u-(uint16_t)count*16u)return 0u;
     if(LCDC_REG&0x10u)dest=0x8000u+(uint16_t)tile*16u;
     else dest=(tile<128u?0x9000u:0x8800u)+(uint16_t)(tile&127u)*16u;
-    line=LY_REG;
-    if(line<144u || line>146u)wait_vbl_done();
-    disable_interrupts();
-    line=LY_REG;
-    if(line>=144u && line<=146u && (HDMA5_REG&0x80u)){
-        VBK_REG=VBK_TILES;
-        st_local_font_dma_transfer(src,dest,count);
-        done=(HDMA5_REG&0x80u)!=0u;
+    for(attempt=0u;attempt<2u && !done;attempt++){
+        line=LY_REG;
+        if(attempt || line<144u || line>147u)wait_vbl_done();
+        disable_interrupts();
+        if(HDMA5_REG&0x80u){
+            VBK_REG=VBK_TILES;
+            HDMA1_REG=(uint8_t)(a>>8u);
+            HDMA2_REG=(uint8_t)a;
+            HDMA3_REG=(uint8_t)(dest>>8u)&0x1fu;
+            HDMA4_REG=(uint8_t)dest;
+            /* Check AFTER setup. A maximum 63-block transfer takes
+             * <4.5 scanlines; even a write just across into line 148
+             * retains margin before the next visible scanline. */
+            line=LY_REG;
+            if(line>=144u && line<=147u){
+                st_local_font_dma_transfer(count);
+                done=(HDMA5_REG&0x80u)!=0u;
+            }
+        }
+        enable_interrupts();
     }
-    enable_interrupts();
     return done;
 }
 static uint8_t try_local_font_dma(void){
