@@ -74,15 +74,26 @@ $(ROM): src/ending_art.c src/ending_art.h src/ending_tiles.h
 $(ROM): src/captain_names.c src/captain_names.h src/captain_name_ui.c
 $(ROM): src/recovery.c src/recovery.h
 $(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h
-$(ROM): src/event_art.c src/event_art.h src/event_tiles.h
+$(ROM): src/event_art.c src/event_art.h src/event_tiles.h src/quest_scene_routes.h src/quest_scene_legacy_text.h src/quest_scene_dynamic.h
 ifneq (,$(findstring -DST_WIDE_MOON_OFFER,$(GBC_CPPFLAGS)))
 ifeq ($(ROM_BANKS),32)
 $(error Wide moon offer review requires ROM_BANKS >= 64)
 endif
 $(ROM): src/moon_offer_data.c src/moon_offer_art.c src/moon_offer_tiles.h
-ifneq (,$(findstring -DST_WIDE_JAREK_OFFER,$(GBC_CPPFLAGS)))
-$(ROM): src/jarek_offer_data.c src/jarek_offer_art.c src/jarek_offer_tiles.h
 endif
+include scripts/quest_scene_sources.mk
+QUEST_ENABLED_FLAGS := $(foreach flag,$(QUEST_SCENE_FLAGS),$(if $(findstring -D$(flag),$(GBC_CPPFLAGS)),$(flag)))
+ifneq ($(strip $(QUEST_ENABLED_FLAGS)),)
+ifeq ($(ROM_BANKS),32)
+$(error Wide quest scenes require ROM_BANKS >= 64)
+endif
+ifeq (,$(findstring -DST_STORY_MEDIUM_HEADINGS,$(GBC_CPPFLAGS)))
+$(error Wide quest scenes require ST_STORY_MEDIUM_HEADINGS)
+endif
+ifeq (,$(findstring -DST_UI_FONT_PREVIEW,$(GBC_CPPFLAGS)))
+$(error Wide quest scenes require ST_UI_FONT_PREVIEW)
+endif
+$(ROM): src/quest_offer_draw.h $(foreach flag,$(QUEST_ENABLED_FLAGS),$(QUEST_SOURCES_$(flag)))
 endif
 $(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h src/news_text.h src/news_personal.c
 $(ROM): src/mercenary.c src/mercenary.h src/mercenary_ui.c src/mercenary_ui.h src/personnel_art.c src/personnel_art.h src/personnel_tiles.h
@@ -410,3 +421,79 @@ test-jarek-offer-review: $(CAREER_REPLAY_PLANNER)
 	$(MAKE) ROM=build/jarek-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS"
 	$(MAKE) ROM=build/jarek-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER"
 	$(PYTHON) scripts/emulator_jarek_offer_review.py build/jarek-small.gbc build/jarek-wide.gbc $(CAREER_REPLAY_PLANNER)
+
+.PHONY: test-experiment-offer-review
+test-experiment-offer-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/experiment-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER"
+	$(MAKE) ROM=build/experiment-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER"
+	$(PYTHON) scripts/emulator_experiment_offer_review.py build/experiment-small.gbc build/experiment-wide.gbc $(CAREER_REPLAY_PLANNER)
+
+.PHONY: test-quest-offers-review
+test-quest-offers-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/quest-offers-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER"
+	$(MAKE) ROM=build/quest-offers-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS"
+	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-offers-small.gbc build/quest-offers-wide.gbc $(CAREER_REPLAY_PLANNER)
+
+.PHONY: test-quest-batch2-review
+test-quest-batch2-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/quest-batch2-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS"
+	$(MAKE) ROM=build/quest-batch2-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2"
+	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-batch2-small.gbc build/quest-batch2-wide.gbc $(CAREER_REPLAY_PLANNER) --batch 2
+
+.PHONY: test-quest-batch3-review
+test-quest-batch3-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/quest-batch3-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2"
+	$(MAKE) ROM=build/quest-batch3-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3"
+	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-batch3-small.gbc build/quest-batch3-wide.gbc $(CAREER_REPLAY_PLANNER) --batch 3
+
+.PHONY: test-quest-batch4-review
+test-quest-batch4-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/quest-batch4-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3"
+	$(MAKE) ROM=build/quest-batch4-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4"
+	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-batch4-small.gbc build/quest-batch4-wide.gbc $(CAREER_REPLAY_PLANNER) --batch 4
+
+.PHONY: test-quest-batch5-review
+test-quest-batch5-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/quest-batch5-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4"
+	$(MAKE) ROM=build/quest-batch5-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5"
+	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-batch5-small.gbc build/quest-batch5-wide.gbc $(CAREER_REPLAY_PLANNER) --batch 5
+
+.PHONY: test-quest-batch6-review
+test-quest-batch6-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/quest-batch6-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5"
+	$(MAKE) ROM=build/quest-batch6-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6"
+	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-batch6-small.gbc build/quest-batch6-wide.gbc $(CAREER_REPLAY_PLANNER) --batch 6
+
+.PHONY: test-quest-batch7-review
+test-quest-batch7-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/quest-batch7-small.gbc ROM_BANKS=64 GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6"
+	$(MAKE) ROM=build/quest-batch7-wide.gbc ROM_BANKS=64 GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6 -DST_WIDE_QUEST_BATCH7"
+	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch7-wide.gbc build/quest-batch7-wide.map 55
+	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-batch7-small.gbc build/quest-batch7-wide.gbc $(CAREER_REPLAY_PLANNER) --batch 7
+
+.PHONY: test-quest-batch8-review
+test-quest-batch8-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/quest-batch8-small.gbc ROM_BANKS=64 GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6 -DST_WIDE_QUEST_BATCH7"
+	$(MAKE) ROM=build/quest-batch8-wide.gbc ROM_BANKS=64 GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6 -DST_WIDE_QUEST_BATCH7 -DST_WIDE_QUEST_BATCH8"
+	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch8-wide.gbc build/quest-batch8-wide.map 55
+	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch8-wide.gbc build/quest-batch8-wide.map 56
+	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-batch8-small.gbc build/quest-batch8-wide.gbc $(CAREER_REPLAY_PLANNER) --batch 8
+
+.PHONY: test-quest-batch9-review
+test-quest-batch9-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/quest-batch9-small.gbc ROM_BANKS=64 GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6 -DST_WIDE_QUEST_BATCH7 -DST_WIDE_QUEST_BATCH8"
+	$(MAKE) ROM=build/quest-batch9-wide.gbc ROM_BANKS=64 GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6 -DST_WIDE_QUEST_BATCH7 -DST_WIDE_QUEST_BATCH8 -DST_WIDE_QUEST_BATCH9"
+	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch9-wide.gbc build/quest-batch9-wide.map 55
+	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch9-wide.gbc build/quest-batch9-wide.map 56
+	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch9-wide.gbc build/quest-batch9-wide.map 57
+	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-batch9-small.gbc build/quest-batch9-wide.gbc $(CAREER_REPLAY_PLANNER) --batch 9
+
+.PHONY: test-quest-batch10-review
+test-quest-batch10-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/quest-batch10-small.gbc ROM_BANKS=64 GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6 -DST_WIDE_QUEST_BATCH7 -DST_WIDE_QUEST_BATCH8 -DST_WIDE_QUEST_BATCH9"
+	$(MAKE) ROM=build/quest-batch10-wide.gbc ROM_BANKS=64 GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6 -DST_WIDE_QUEST_BATCH7 -DST_WIDE_QUEST_BATCH8 -DST_WIDE_QUEST_BATCH9 -DST_WIDE_QUEST_BATCH10"
+	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch10-wide.gbc build/quest-batch10-wide.map 55
+	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch10-wide.gbc build/quest-batch10-wide.map 56
+	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch10-wide.gbc build/quest-batch10-wide.map 57
+	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch10-wide.gbc build/quest-batch10-wide.map 58
+	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-batch10-small.gbc build/quest-batch10-wide.gbc $(CAREER_REPLAY_PLANNER) --batch 10
