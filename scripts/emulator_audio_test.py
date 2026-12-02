@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 from pyboy import PyBoy
 
-from emulator_defeat_test import open_hub_option, press, screen_lines
+from emulator_defeat_test import open_hub_option, press, screen_lines, save_and_exit_port
 from emulator_interrupted_save import cartridge
 
 
@@ -141,7 +141,7 @@ def check_persistence(rom):
     emu=start(rom)
     emu.tick(420)
     press(emu,"start",settle=6000)
-    press(emu,"b",settle=1200)
+    save_and_exit_port(emu,settle=1200)
     before=cartridge(emu)
     press(emu,"b")
     assert not (emu.memory[NR52]&MASTER_ENABLE)

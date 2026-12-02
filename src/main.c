@@ -49,6 +49,7 @@ static STGame game;
 static STHighScores scores;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1;
 static STUIInput ui_input;
+static uint8_t port_start_held; /* transient, never saved */
 static uint8_t jump_mode,average_difference,map_local,track_cursor,tracked_world=ST_SYSTEMS;
 static uint8_t dumping; /* 0 market, 1 dump, 2 jettison, 3 plunder, 4 orbit buy, 5 orbit sell */
 static uint32_t ticks=1UL;
@@ -456,6 +457,12 @@ static void resolve_encounter_action(uint8_t act){
     enc_feedback=st_game_encounter_action(&game,act);
     accept_encounter_action(act);
 }
+/* Both port map shortcuts preserve the current hub selection and
+ * revalidate the remembered normal destination against current fuel. */
+static void enter_port_map(uint8_t local){
+    page=PAGE_MAP;jump_mode=0u;map_local=local;st_map_view_reset();
+    if(!route_target(game.current,target)){target=game.current;choose_target(1);}
+}
 static void press(uint8_t key){
     uint8_t limit;
     if(page==PAGE_TITLE && (key & J_B)){
@@ -712,10 +719,7 @@ static void press(uint8_t key){
         page=game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;dumping=0u;draw();return;
     }
     if(page==PAGE_HUB){
-        if(key & J_B){
-            save_active();
-            page=PAGE_TITLE;draw();return;
-        }
+        if(key & J_B){enter_port_map(1u);draw();return;}
         if(key & (J_UP|J_DOWN|J_A))enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         if(key & J_UP)menu_item=menu_item?menu_item-1:HUB_ITEMS-1u;
         if(key & J_DOWN)menu_item=(uint8_t)((menu_item+1u)%HUB_ITEMS);
@@ -723,12 +727,7 @@ static void press(uint8_t key){
             if(key & J_LEFT)menu_item=0u;
             else if(key & J_RIGHT)menu_item=1u;
             page=menu_pages[menu_item];
-            if(page==PAGE_MAP){
-                jump_mode=map_local=0u;st_map_view_reset();
-                /* Keep a valid same-port selection, but recheck current fuel,
-                 * ship and normal warp rules before allowing confirmation. */
-                if(!route_target(game.current,target)){target=game.current;choose_target(1);}
-            }
+            if(page==PAGE_MAP)enter_port_map(0u);
             if(page==PAGE_BANK)bank_feedback=0u;
             if(page==PAGE_SERVICE){service_choice=2u;service_return=PAGE_HUB;service_done=0u;}
         }else if(key & J_SELECT)page=PAGE_PORT_REPORT;
@@ -905,8 +904,8 @@ static void press(uint8_t key){
     }else if(page==PAGE_MAP){
         uint8_t previous_target=target,previous_mode=jump_mode;
         if(key & J_B){
-            if(map_local){st_hide_local_chart();map_local=0u;draw();return;}
-            page=PAGE_HUB;jump_mode=0u;
+            if(map_local)st_hide_local_chart();
+            page=PAGE_HUB;jump_mode=map_local=0u;
         }
         else if((key & J_START) && !jump_mode){
             if(map_local)st_hide_local_chart();
@@ -1092,6 +1091,30 @@ static uint8_t repeat_mask(void){
         return J_UP|J_DOWN;
     return 0u;
 }
+/* Save-and-exit belongs to the live, landed career, not to a particular
+ * menu. Explicit page allowlist prevents stale game data on the title,
+ * setup, rankings or result screens from arming the gesture. */
+static uint8_t port_exit_allowed(void){
+    if(saved_game_status!=ST_SAVE_ACTIVE || arrival_frames || enc_auto ||
+       game.encounter.active || game.encounter.arrival_pending || game.game_over)
+        return 0u;
+    switch(page){
+    case PAGE_HUB:case PAGE_MARKET:case PAGE_TRADE:
+    case PAGE_MAP:case PAGE_WARP:case PAGE_AVERAGE:
+    case PAGE_SHIP:case PAGE_SHIP_LIST:case PAGE_SHIP_CONFIRM:
+    case PAGE_GEAR_LIST:case PAGE_GEAR_CONFIRM:case PAGE_GEAR_SELL:case PAGE_GEAR_SELL_CONFIRM:
+    case PAGE_BANK:case PAGE_BANK_AMOUNT:case PAGE_COVERAGE:
+    case PAGE_CAREER:case PAGE_RETIRE:case PAGE_STATS:
+    case PAGE_PORT_REPORT:case PAGE_CREW:case PAGE_SPECIAL:
+    case PAGE_QUEST_LOG:case PAGE_NEWS:case PAGE_ROSTER:case PAGE_TRACK:
+    case PAGE_FLIGHT_OPTIONS:case PAGE_EQUIPMENT_OVERVIEW:
+    case PAGE_SERVICE:case PAGE_SERVICE_TIP:
+        return 1u;
+    case PAGE_FLIGHT_HELP:
+        return help_return!=PAGE_TITLE && !st_practice_active();
+    default:return 0u;
+    }
+}
 void st_main_loop(void) ST_MAIN_BANKED {
     DISPLAY_ON;
     st_audio_init();
@@ -1101,13 +1124,34 @@ void st_main_loop(void) ST_MAIN_BANKED {
     draw();
     st_audio_play(ST_AUDIO_TITLE);
     while(1){
-        uint8_t keys,hit,training=0u;
+        uint8_t keys,hit,port_start,training=0u;
         wait_vbl_done();
         st_audio_tick();
         ++ticks;
         keys=joypad();
         hit=st_ui_input(&ui_input,keys,repeat_mask());
-        if(arrival_frames){
+        port_start=ST_PORT_START_PASS;
+        if(port_start_held || (hit&J_START))
+            port_start=st_ui_port_start(&port_start_held,keys,hit,port_exit_allowed(),J_START);
+        if(port_start!=ST_PORT_START_PASS){
+            /* Consume the entire gesture before dispatch, including a
+             * START held through the title transition. No duplicate save. */
+            if(port_start==ST_PORT_START_EXIT){
+                st_audio_play(ST_AUDIO_CONFIRM);
+                if(page==PAGE_MAP && map_local)st_hide_local_chart();
+                /* Unconfirmed quantities, purchases, travel and retirement
+                 * are menu proposals only; save the actual career. */
+                save_active();
+                page=PAGE_TITLE;draw();
+                st_ui_disarm(&ui_input);
+            }else if(port_start==ST_PORT_START_TAP){
+                if(page==PAGE_HUB){
+                    st_audio_play(ST_AUDIO_CONFIRM);
+                    save_active(); /* no unnecessary redraw */
+                }else press(J_START); /* preserve the original context action */
+                st_ui_disarm(&ui_input);
+            }
+        }else if(arrival_frames){
             --arrival_frames;
             if(!arrival_frames || (hit & (J_A|J_B))){
                 arrival_frames=0;
