@@ -32,6 +32,9 @@ class ChartProfile:
             bank, addr = names[name]
             assert (bank == 0 and addr < 0x4000) or (bank > 0 and 0x4000 <= addr < 0x8000)
             p.hook_register(bank, addr, self.record, name)
+        if "st_local_markers_restore" in names:
+            bank,addr=names["st_local_markers_restore"]
+            p.hook_register(bank,addr,self.record,"st_local_markers_draw")
 
     def record(self, name):
         # GBDK publishes several tiles and colors before/after the desired

@@ -216,6 +216,19 @@ static void draw(void){
         return;
     }
     if(arrival_frames || page!=PAGE_PORT_REPORT)terminal_report_roundtrip=0u;
+#if !defined(ST_LOCAL_REDRAW_REFERENCE) && !defined(ST_UI_CLEAR_REFERENCE)
+    /* The local chart owns all 20x18 visible BG tiles and attributes:
+     * its two HUD rows, complete raster/rails, and three footer rows.
+     * Like the full spaceport, publish directly rather than erase both
+     * planes and draw a generic heading/palette that it replaces.
+     * Keep all common art/sprite/audio/cache cleanup above. Only use
+     * this for the ordinary fixed-screen console configuration. */
+    if(!arrival_frames && page==PAGE_MAP && map_local &&
+       !SCX_REG && !SCY_REG && !(LCDC_REG&0x28u) && !(VBK_REG&1u)){
+        st_draw_local_chart(&game,target,tracked_world);
+        return;
+    }
+#endif
     st_ui_colors_clear();
     /* Finance owns its palette and complete heading, including the blank
      * second row. Do not print a generic title/world and immediately

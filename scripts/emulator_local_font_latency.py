@@ -40,7 +40,8 @@ def exercise(rom,initial,target,expected=None,candidate=False):
                 else:raise AssertionError(screen_lines(p))
                 press(p,"a");press(p,"b");press(p,"b")
             page(p,"hub")
-            guards=protected_wram(p)
+            marker_tail=157 if "st_local_markers_restore" in symbols(rom.with_suffix(".noi")) else 0
+            guards=protected_wram(p,marker_tail)
             out=[]
             calls=[]
             if candidate:
@@ -72,7 +73,7 @@ def exercise(rom,initial,target,expected=None,candidate=False):
                     assert local_rows(p)[1].startswith("Goal: "+target),local_rows(p)
                 if expected is not None:
                     assert glyphs==expected[index][2],(label,"font pattern changed")
-                assert protected_wram(p)==guards,(label,"unrelated WRAM changed")
+                assert protected_wram(p,marker_tail)==guards,(label,"unrelated WRAM changed")
                 out.append((label,timing,glyphs))
             step("b","local-direct")
             step("start","galaxy")

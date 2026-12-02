@@ -7,6 +7,7 @@
 #include <gb/cgb.h>
 #include <string.h>
 #include "local_chart_markers.h"
+#include "local_chart_cache.h"
 #define TECH_TILE 240u
 /* Same four technology families as the full technology chart.
  * Low/high levels differ in brightness. Far worlds use a muted
@@ -64,9 +65,8 @@ void st_local_tech_key(void) ST_GAME_BANKED {
     }
     VBK_REG=VBK_TILES;
 }
-void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n) ST_GAME_BANKED {
-    uint8_t scanlines[ST_LOCAL_HEIGHT],i,pass,slot=1u;
-    memset(scanlines,0,sizeof(scanlines));
+static void local_markers_begin(void){
+    uint8_t i;
     for(i=0u;i<40u;i++)hide_sprite(i);
     SPRITES_8x8;
     VBK_REG=VBK_TILES;
@@ -78,6 +78,11 @@ void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n)
     set_sprite_palette(7u,1u,cursor_ink);
     set_sprite_tile(ST_LOCAL_CURSOR,ST_LOCAL_CURSOR_TILE);
     set_sprite_prop(ST_LOCAL_CURSOR,S_BANK|7u);
+}
+void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n) ST_GAME_BANKED {
+    uint8_t scanlines[ST_LOCAL_HEIGHT],i,pass,slot=1u;
+    memset(scanlines,0,sizeof(scanlines));
+    local_markers_begin();
     /* Home first, then all reachable stops, then distant worlds.
      * Reserve OAM slot zero and one slot on every scanline for the
      * independent moving reticle. Never exceed the hardware limit of
@@ -100,5 +105,31 @@ void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n)
         move_sprite(slot,(uint8_t)(ST_LOCAL_X+p->x+4u),(uint8_t)(ST_LOCAL_Y+p->y+12u));
         ++slot;
     }
+#ifdef ST_LOCAL_MARKER_CACHE_ENABLED
+    /* Snapshot only admitted slots from GBDK's fixed C000 shadow OAM.
+     * No per-world record construction and no bank-1 ferry for pixels.
+     * Leave the moving selection (slot 0) and hidden suffix live. */
+    {
+        uint8_t count=slot-1u;
+        st_local_marker_copy(&count,0u,1u,0u);
+        st_local_marker_copy((uint8_t *)&shadow_OAM[1],1u,(uint16_t)count*4u,0u);
+    }
+#endif
     SHOW_SPRITES;
 }
+#ifdef ST_LOCAL_MARKER_CACHE_ENABLED
+/* The complete admitted OAM prefix is valid only under the raster
+ * cache's exact key and dispatcher lifetime. GBDK shadow OAM lives
+ * in fixed WRAM; the bank-6 copy never leaves the stack remapped.
+ * Hide all slots first just as on a miss, retain the existing hidden
+ * suffix's x/tile/attributes, then restore only the admitted prefix. */
+typedef char oam_record_size[(sizeof(shadow_OAM[0])==4u)?1:-1];
+void st_local_markers_restore(void) ST_GAME_BANKED {
+    uint8_t count;
+    st_local_marker_copy(&count,0u,1u,1u);
+    if(count>39u)count=39u;
+    local_markers_begin();
+    st_local_marker_copy((uint8_t *)&shadow_OAM[1],1u,(uint16_t)count*4u,1u);
+    SHOW_SPRITES;
+}
+#endif
