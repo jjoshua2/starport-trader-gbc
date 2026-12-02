@@ -9,11 +9,15 @@
 #include <stdio.h>
 #include <string.h>
 #include "service_ui.h"
+#include "crew.h"
+#include "galaxy_render.h"
 #include "encounter_ui.h"
 #include "ui_colors.h"
 #include "hangar.h"
 #include "encounter_game.h"
 #include "hub_landscape.h"
+#include "dock_hull.h"
+#include "cinematic.h"
 #include "condition_gauge.h"
 #ifdef ST_UI_FONT_PREVIEW
 #include "ui_font.h"
@@ -31,6 +35,54 @@ static void amount(uint32_t value){
         if(digit!='0'||started||i==9u){putchar(digit);started=1u;}
     }
 }
+static void ship_feedback_line(uint8_t status){
+    gotoxy(0,15);
+    if(status==ST_TRADE_OK)printf("DONE");
+    else if(status==ST_TRADE_NO_FUNDS)printf("NOT ENOUGH CREDITS");
+    else if(status==ST_TRADE_NO_SPACE)printf("CARGO TOO FULL");
+    else if(status==ST_TRADE_NO_SLOT)printf("NO EQUIPMENT SLOTS");
+    else if(status==ST_TRADE_DEBT)printf("REPAY DEBT FIRST");
+    else if(status==ST_TRADE_UNAVAILABLE)printf("NOT SOLD HERE");
+}
+
+static const char *const skill_names[4]={"PILOT","FIGHTER","TRADER","ENGINEER"};
+static const char *const ship_actions[ST_SHIPYARD_ACTION_COUNT]={"FILL FUEL","REPAIR HULL","BUY SHIP","BUY EQUIPMENT","SELL EQUIPMENT","CREW"};
+/* The controller passes only WRAM state and scalar selections. Keep these
+ * complete renderers in bank 30, not the near-full controller bank 5. */
+void st_draw_shipyard_menu(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t item_total) ST_GAME_BANKED {
+    const STShipType *ship=&st_shiptypes[g->ship_type];
+    uint8_t i;
+    gotoxy(0,2);printf("%s SHIPYARD",ship->name);
+    gotoxy(0,3);printf("Credits: ");amount(g->credits);
+    gotoxy(0,4);printf("Cargo %u/%u",(unsigned)st_game_hold(g),(unsigned)st_game_cargo_bays(g));
+    gotoxy(0,5);printf("Fuel  %u/%u",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
+    gotoxy(0,6);printf("Hull %u/%u",(unsigned)g->hull,(unsigned)st_game_hull_max(g));
+    st_draw_ship_gauges(g);
+    for(i=0;i<item_total;i++){
+        gotoxy(0,(uint8_t)(8u+i));
+        printf("%c%s",selected==i?'>':' ',ship_actions[i]);
+    }
+    st_draw_ship_service_hint(g,selected);
+    ship_feedback_line(feedback);
+    gotoxy(0,16);printf("R: SERVICE SEL: GEAR");
+    gotoxy(0,17);printf("A SELECT  B BACK");
+}
+void st_draw_crew_contracts(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED {
+    uint8_t i;
+    gotoxy(0,3);printf("CREW CONTRACTS");
+    gotoxy(0,5);printf("Berths: %u/%u",(unsigned)st_crew_occupied_berths(g),
+                      (unsigned)st_crew_capacity(g->ship_type));
+    gotoxy(0,6);printf("Wages: %u cr/warp",(unsigned)st_crew_wages(g));
+    for(i=0;i<ST_CREW_ROLES;i++){
+        gotoxy(0,(uint8_t)(8u+i));printf("%c%s",i==selected?'>':' ',skill_names[i]);
+        gotoxy(11,(uint8_t)(8u+i));
+        if(st_crew_has_role(g,i))printf("ABOARD");
+    }
+    gotoxy(0,13);printf("Current skill: %u",(unsigned)st_game_effective_skill(g,selected));
+    ship_feedback_line(feedback);
+    gotoxy(0,17);printf("%s",st_crew_has_role(g,selected) ? "A DISMISS  B BACK" : "B BACK");
+}
+
 void st_draw_ship_service_hint(const STGame *g,uint8_t choice) ST_GAME_BANKED {
     STServiceQuote q;
     fill_bkg_rect(0,14,20,1,0u);
@@ -190,6 +242,8 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
         }
         st_draw_encounter_notice(feedback,6u);
         st_terminal_sign_focus(selected,1u);
+        st_dock_fire_begin(g->ship_type,g->hull,st_game_hull_max(g),
+            st_cinematic_reduced_motion());
         return;
     }
     dock_screen_begin();

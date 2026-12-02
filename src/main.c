@@ -20,6 +20,7 @@
 #include "audio.h"
 #include "cinematic.h"
 #include "hangar.h"
+#include "dock_hull.h"
 #include "shipyard_ui.h"
 #include "ship_showcase.h"
 #include "sram_gb.h"
@@ -86,15 +87,13 @@ static uint8_t ship_keep,gear_return,ship_details;
 static uint8_t service_choice,service_return,service_done,tip_return,tip_yes;
 static uint8_t sell_category;
 static uint8_t crew_role;
-static const char *const skill_names[4]={"PILOT","FIGHTER","TRADER","ENGINEER"};
 static uint8_t campaign_feedback=255u,quest_return,quest_page,quest_pages;
 static uint8_t news_index,news_feedback,flight_option;
 static uint8_t roster_selected,roster_confirm,roster_feedback;
 static const uint8_t menu_pages[]={PAGE_MARKET,PAGE_MAP,PAGE_SHIP,PAGE_SERVICE,PAGE_BANK,PAGE_CAREER};
 
 #define HUB_ITEMS ((uint8_t)(sizeof(menu_pages)/sizeof(menu_pages[0])))
-static const char *const ship_actions[]={"FILL FUEL","REPAIR HULL","BUY SHIP","BUY EQUIPMENT","SELL EQUIPMENT","CREW"};
-#define SHIP_ITEMS ((uint8_t)(sizeof(ship_actions)/sizeof(ship_actions[0])))
+#define SHIP_ITEMS ST_SHIPYARD_ACTION_COUNT
 static uint8_t ship_item_count(void){
     return game.services.crew_roles ? SHIP_ITEMS : SHIP_ITEMS-1u;
 }
@@ -102,15 +101,6 @@ static uint8_t item_count(void){
     if(gear_category==ST_EQUIP_WEAPON)return ST_BUYABLE_WEAPONS;
     if(gear_category==ST_EQUIP_SHIELD)return ST_BUYABLE_SHIELDS;
     return ST_BUYABLE_GADGETS;
-}
-static void feedback_line(uint8_t status){
-    gotoxy(0,15);
-    if(status==ST_TRADE_OK)printf("DONE");
-    else if(status==ST_TRADE_NO_FUNDS)printf("NOT ENOUGH CREDITS");
-    else if(status==ST_TRADE_NO_SPACE)printf("CARGO TOO FULL");
-    else if(status==ST_TRADE_NO_SLOT)printf("NO EQUIPMENT SLOTS");
-    else if(status==ST_TRADE_DEBT)printf("REPAY DEBT FIRST");
-    else if(status==ST_TRADE_UNAVAILABLE)printf("NOT SOLD HERE");
 }
 
 
@@ -133,10 +123,7 @@ static void print_credits(uint32_t value) {
     printf("%s",digits);
 }
 
-static void print_balance(int32_t amount){
-    if(amount<0)printf("-");
-    print_credits(amount<0 ? 0UL-(uint32_t)amount : (uint32_t)amount);
-}
+
 
 static uint8_t max_trade_quantity(void){
     uint16_t n;
@@ -201,11 +188,11 @@ static void apply_palette(void) {
 }
 
 static void draw(void){
-    uint8_t i;
     if(arrival_frames || page==PAGE_TITLE || page==PAGE_SETUP || page==PAGE_ENDING ||
        page==PAGE_FLIGHT_HELP || page==PAGE_RANKINGS || page==PAGE_RESTART || page==PAGE_SLOT_SELECT)
         st_audio_set_scene(ST_MUSIC_NONE);
     else st_audio_set_scene(page==PAGE_ENCOUNTER ? ST_MUSIC_ENCOUNTER : ST_MUSIC_DOCK);
+    st_dock_fire_clear();
     st_cinematic_clear();
     st_trade_render_clear();
     st_clear_ship_portrait();
@@ -308,38 +295,13 @@ static void draw(void){
     }else if(page==PAGE_AVERAGE){
         st_draw_average_prices(&game,target,average_difference);
     }else if(page==PAGE_SHIP){
-        const STShipType *ship=&st_shiptypes[game.ship_type];
         uint8_t item_total=ship_item_count();
         if(ship_menu>=item_total)ship_menu=0u;
-        gotoxy(0,2);printf("%s SHIPYARD",ship->name);
-        gotoxy(0,3);printf("Credits: ");print_credits(game.credits);
-        gotoxy(0,4);printf("Cargo %u/%u",(unsigned)st_game_hold(&game),(unsigned)st_game_cargo_bays(&game));
-        gotoxy(0,5);printf("Fuel  %u/%u",(unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game));
-        gotoxy(0,6);printf("Hull %u/%u",(unsigned)game.hull,(unsigned)st_game_hull_max(&game));
-        st_draw_ship_gauges(&game);
-        for(i=0;i<item_total;i++){
-            gotoxy(0,(uint8_t)(8u+i));
-            printf("%c%s",ship_menu==i?'>':' ',ship_actions[i]);
-        }
-        st_draw_ship_service_hint(&game,ship_menu);
-        feedback_line(ship_feedback);
-        gotoxy(0,16);printf("R: SERVICE SEL: GEAR");
-        gotoxy(0,17);printf("A SELECT  B BACK");
+        st_draw_shipyard_menu(&game,ship_menu,ship_feedback,item_total);
     }else if(page==PAGE_EQUIPMENT_OVERVIEW){
         st_draw_installed_gear(&game);
     }else if(page==PAGE_CREW){
-        gotoxy(0,3);printf("CREW CONTRACTS");
-        gotoxy(0,5);printf("Berths: %u/%u",(unsigned)st_crew_occupied_berths(&game),
-                          (unsigned)st_crew_capacity(game.ship_type));
-        gotoxy(0,6);printf("Wages: %u cr/warp",(unsigned)st_crew_wages(&game));
-        for(i=0;i<ST_CREW_ROLES;i++){
-            gotoxy(0,(uint8_t)(8u+i));printf("%c%s",i==crew_role?'>':' ',skill_names[i]);
-            gotoxy(11,(uint8_t)(8u+i));
-            if(st_crew_has_role(&game,i))printf("ABOARD");
-        }
-        gotoxy(0,13);printf("Current skill: %u",(unsigned)st_game_effective_skill(&game,crew_role));
-        feedback_line(ship_feedback);
-        gotoxy(0,17);printf("%s",st_crew_has_role(&game,crew_role) ? "A DISMISS  B BACK" : "B BACK");
+        st_draw_crew_contracts(&game,crew_role,ship_feedback);
     }else if(page==PAGE_SHIP_LIST || page==PAGE_SHIP_CONFIRM){
         st_draw_ship_offer(&game,chosen_ship,page==PAGE_SHIP_CONFIRM,ship_keep);
     }else if(page==PAGE_GEAR_LIST || page==PAGE_GEAR_CONFIRM){
@@ -1211,5 +1173,6 @@ void st_main_loop(void) ST_MAIN_BANKED {
         /* The live buffer is private while automation is pending. */
         if(!enc_auto && !training)idle_autosave(keys);
         st_cinematic_tick();
+        if(page==PAGE_HUB && !arrival_frames)st_dock_fire_tick();
     }
 }
