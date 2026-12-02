@@ -67,9 +67,9 @@ uint16_t st_local_cache_dma_chunk(uint16_t source,uint16_t destination,
         ; leaves >1 scanline margin even if the write begins at 148.
         ld a,(0xff44)
         cp #144
-        jr c,001$
+        jr c,st_local_cache_dma_abort
         cp #148
-        jr nc,001$
+        jr nc,st_local_cache_dma_abort
         ld a,#4
         ld (0xff70),a
         ld a,l
@@ -80,7 +80,7 @@ _st_local_cache_dma_write::
         ld (0xff70),a
         ld de,#1
         ret
-001$:
+st_local_cache_dma_abort:
         ld de,#0
         ret
     __endasm;
