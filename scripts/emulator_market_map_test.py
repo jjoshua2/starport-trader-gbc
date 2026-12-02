@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check native commodity art, market quantities and Navigator route telemetry."""
 from pathlib import Path
+from math import isqrt
 import re
 import shutil
 import subprocess
@@ -629,6 +630,75 @@ def check_singularity_skip(build_rom, planner, directory):
     print("PASS: singularity skips ten legal destinations without committing travel")
 
 
+def check_map_header_width(build_rom,planner,directory):
+    """Exercise the legal worst case without inventing a trackable world."""
+    rom=directory/"map-header-width.gbc"
+    shutil.copyfile(build_rom,rom)
+    rom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+        [planner.resolve(),"--map-header-width"]))
+    p=boot(rom)
+
+    def banks():
+        return tuple(bytes(p.memory[b,0xa000:0xbfff])+bytes([p.memory[b,0xbfff]])
+                     for b in range(4))
+
+    def galaxy_header(view):
+        rows=screen_lines(p)
+        assert rows[1]=="Tarchannen T:Gemulon" and rows[2]==view,rows
+        assert map_attributes(p)[1][11:]==bytes([7])*9
+
+    try:
+        press(p,"a",settle=1200)
+        initial=banks()
+        coords=subprocess.check_output([planner.resolve(),"--quest-coordinates"],
+                                       input=initial[0]).decode().splitlines()
+        assert len(coords)==2 and coords[0].startswith("HOME ") and coords[1].startswith("Gemulon "),coords
+        hx,hy=map(int,coords[0].split()[1:])
+        gx,gy=map(int,coords[1].split()[1:])
+        sq=(hx-gx)**2+(hy-gy)**2
+        distance=isqrt(sq)
+        distance+=sq>distance*(distance+1)
+        assert 100<=distance<=187,distance
+        press(p,"select");press(p,"right");press(p,"select")
+        assert "TRACK DESTINATION" in screen_lines(p)
+        for _ in range(9):
+            if "> Gemulon" in screen_lines(p):break
+            press(p,"down")
+        else:raise AssertionError(screen_lines(p))
+        press(p,"a")
+        assert "QUEST LOG" in screen_lines(p)
+        press(p,"b");press(p,"b")
+        open_hub_option(p,"GALAXY MAP")
+        for mode,view in (("route","GALAXY MAP SEL:VIEW"),("tech","TECH LEVEL SEL:VIEW")):
+            if mode=="tech":press(p,"select")
+            galaxy_header(view)
+            p.screen.image.save(f"build/smoke/navigator-header-width-{mode}.png")
+            press(p,"down")
+            galaxy_header(view)
+            before=(region(p,0,0,20,18),map_attributes(p),p.screen.image.convert("RGB").tobytes())
+            press(p,"start")
+            # The full goal and independent distance use the thin font.
+            # Column 13 is the normal blank tile from the row clear,
+            # not the thin-font space used within the two text runs.
+            expected=f"Goal: Gemulon {distance} pc"
+            assert len(expected)==20 and expected[13]==" "
+            tiles=[96+ord(c)-32 for c in expected]
+            tiles[13]=0
+            actual=region(p,0,1,20,1)
+            assert actual==[tiles],(expected,tiles,actual)
+            assert map_attributes(p)[1]==bytes([4])*20
+            p.screen.image.save(f"build/smoke/navigator-header-width-local-{mode}.png")
+            press(p,"start")
+            galaxy_header(view)
+            assert (region(p,0,0,20,18),map_attributes(p),p.screen.image.convert("RGB").tobytes())==before
+            assert not p.memory[0xff40]&2
+        press(p,"b")
+        assert screen_lines(p)[17]=="START:SAVE SEL:INFO"
+        assert not p.memory[0xff40]&2 and banks()==initial
+    finally:p.stop(save=False)
+    print("PASS: longest legal chart headers, three-digit distance, both views, no SRAM writes",flush=True)
+
+
 def check_local_chart(build_rom,planner,directory):
     rom=directory/"local-chart.gbc"
     shutil.copyfile(build_rom,rom)
@@ -1186,6 +1256,7 @@ def main(build_rom, planner=None):
             check_blocked_voyage(build_rom,planner,Path(temp),"--voyage-debt-blocked","DEBT LIMIT: NO WARP")
             check_quest_navigation(build_rom, planner, Path(temp))
             check_local_chart(build_rom, planner, Path(temp))
+            check_map_header_width(build_rom, planner, Path(temp))
             check_unquoted_sale(build_rom, planner, Path(temp))
             check_wreck_jettison(build_rom, planner, Path(temp))
             check_boarding(build_rom, planner, Path(temp))
