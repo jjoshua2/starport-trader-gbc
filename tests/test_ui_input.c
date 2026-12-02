@@ -52,6 +52,38 @@ static void safety(void){
     assert(st_ui_input(&s,A|B,DIR)==(A|B)); /* retain caller's cancel precedence */
 }
 
+static void port_start(void){
+    uint8_t held=0u;
+    unsigned i,n;
+    for(n=1u;n<ST_PORT_EXIT_HOLD_FRAMES;n++){
+        assert(st_ui_port_start(&held,START,START,1u,START)==ST_PORT_START_WAIT);
+        for(i=1u;i<n;i++)
+            assert(st_ui_port_start(&held,START,0u,1u,START)==ST_PORT_START_WAIT);
+        assert(st_ui_port_start(&held,0u,0u,1u,START)==ST_PORT_START_TAP);
+        assert(st_ui_port_start(&held,0u,0u,1u,START)==ST_PORT_START_PASS);
+    }
+    assert(st_ui_port_start(&held,START,START,1u,START)==ST_PORT_START_WAIT);
+    for(i=1u;i<ST_PORT_EXIT_HOLD_FRAMES-1u;i++)
+        assert(st_ui_port_start(&held,START,0u,1u,START)==ST_PORT_START_WAIT);
+    assert(st_ui_port_start(&held,START,0u,1u,START)==ST_PORT_START_EXIT);
+    /* A long hold and any chord on title cannot start another action. */
+    for(i=0u;i<200u;i++)
+        assert(st_ui_port_start(&held,START|A,A,0u,START)==ST_PORT_START_WAIT);
+    assert(st_ui_port_start(&held,A,0u,0u,START)==ST_PORT_START_WAIT);
+    assert(st_ui_port_start(&held,0u,0u,0u,START)==ST_PORT_START_WAIT);
+    assert(st_ui_port_start(&held,START,START,0u,START)==ST_PORT_START_PASS);
+    /* Pressing START outside a landed hub, or holding it into one, must
+     * not arm a title exit. Other-key chords cancel without saving. */
+    assert(st_ui_port_start(&held,START,0u,1u,START)==ST_PORT_START_PASS);
+    assert(st_ui_port_start(&held,START|B,START|B,1u,START)==ST_PORT_START_WAIT);
+    assert(st_ui_port_start(&held,START,0u,1u,START)==ST_PORT_START_WAIT);
+    assert(st_ui_port_start(&held,0u,0u,1u,START)==ST_PORT_START_WAIT);
+    assert(st_ui_port_start(&held,START,START,1u,START)==ST_PORT_START_WAIT);
+    assert(st_ui_port_start(&held,START|RIGHT,RIGHT,1u,START)==ST_PORT_START_WAIT);
+    assert(st_ui_port_start(&held,0u,0u,1u,START)==ST_PORT_START_WAIT);
+    assert(st_ui_port_start(&held,B,B,1u,START)==ST_PORT_START_PASS);
+}
+
 static void quantities(void){
     unsigned q,limit;
     static const int8_t deltas[]={-5,-1,0,1,5};
@@ -82,7 +114,7 @@ static void amounts(void){
     assert(st_ui_amount(123,1000,10,0)==113);
 }
 int main(void){
-    cadence();safety();quantities();amounts();
+    cadence();safety();port_start();quantities();amounts();
     puts("PASS: input cadence, edge safety, and all quantity limits");
     return 0;
 }

@@ -38,6 +38,38 @@ static inline uint8_t st_ui_input(STUIInput *input,uint8_t keys,uint8_t allowed)
     return keys;
 }
 
+/* A lone START edge at the landed hub arms a two-second gesture.
+ * Count sampled VBlanks, not repeats or elapsed work during redraw.
+ * A short release saves once; a chord cancels; completed/cancelled
+ * gestures consume all input until every held key is released. */
+#define ST_PORT_EXIT_HOLD_FRAMES 120u
+#define ST_PORT_EXIT_BLOCKED 255u
+enum { ST_PORT_START_PASS, ST_PORT_START_WAIT, ST_PORT_START_TAP, ST_PORT_START_EXIT };
+static inline uint8_t st_ui_port_start(uint8_t *held,uint8_t keys,uint8_t hit,
+                                       uint8_t eligible,uint8_t start){
+    if(*held==ST_PORT_EXIT_BLOCKED){
+        if(!keys)*held=0u;
+        return ST_PORT_START_WAIT;
+    }
+    if(*held){
+        if(!eligible || (keys && keys!=start)){
+            *held=keys?ST_PORT_EXIT_BLOCKED:0u;
+            return ST_PORT_START_WAIT;
+        }
+        if(!keys){*held=0u;return ST_PORT_START_TAP;}
+        if(++*held>=ST_PORT_EXIT_HOLD_FRAMES){
+            *held=ST_PORT_EXIT_BLOCKED;
+            return ST_PORT_START_EXIT;
+        }
+        return ST_PORT_START_WAIT;
+    }
+    if(eligible && (hit&start)){
+        *held=keys==start?1u:ST_PORT_EXIT_BLOCKED;
+        return ST_PORT_START_WAIT;
+    }
+    return ST_PORT_START_PASS;
+}
+
 /* Clamp before and after adjusting. Zero is possible only with no legal trade. */
 static inline uint8_t st_ui_quantity(uint8_t quantity,uint8_t limit,int8_t delta){
     int16_t proposed;

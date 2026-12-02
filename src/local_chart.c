@@ -276,10 +276,10 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
          * The longest canonical government name fits in 19 cells. */
         sprintf(buf,"T%u %s",(unsigned)dest->market.tech,st_politics[dest->market.politics].name);
         local_text(0u,16u,buf,0u);
-        local_text(0u,17u,"U/D Pick A:Go B:Map",0u);
+        local_text(0u,17u,"U/D Pick A:Go B:Port",0u);
     }else{
         local_text(0u,FOOTER_ROW,"NO ROUTES IN RANGE",0u);
-        local_text(0u,17u,"B: MAP",0u);
+        local_text(0u,17u,"B: PORT",0u);
     }
     st_ui_color_row(FOOTER_ROW,valid?ST_UI_HEADING:ST_UI_INFO);
     st_ui_color_row(16u,ST_UI_INFO);
