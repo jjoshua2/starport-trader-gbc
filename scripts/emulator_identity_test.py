@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import sys
 from tempfile import TemporaryDirectory
+from emulator_defeat_test import open_title_menu
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines
 
 def main(build_rom):
@@ -11,6 +12,7 @@ def main(build_rom):
         rom=Path(temp)/"identity.gbc"
         shutil.copyfile(build_rom,rom)
         emulator=boot(rom)
+        open_title_menu(emulator)
         press(emulator,"select")
         assert "NEW COMMANDER" in screen_lines(emulator)
         # Holding direction edits skills without ever committing setup.

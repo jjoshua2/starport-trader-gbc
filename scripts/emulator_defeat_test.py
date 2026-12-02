@@ -90,6 +90,19 @@ def open_title_menu(p,settle=240):
     return screen_lines(p)[1]=="CAREER MENU"
 
 
+def assert_title_slot(p,slot,settle=240):
+    """Inspect actual selected family slot, leaving its real menu open."""
+    modern=open_title_menu(p,settle=settle)
+    rows=screen_lines(p)
+    label=f"Active slot: {slot+1}" if modern else f"UP:SLOTS {slot+1} R:HELP"
+    assert label in rows,(slot,rows)
+
+def return_to_splash(p,settle=240):
+    """Explicitly leave the modern career menu; legacy title needs no key."""
+    if screen_lines(p)[1]=="CAREER MENU":
+        press(p,"left",settle=settle)
+        assert splash_state(p) is not None,screen_lines(p)
+
 @lru_cache(maxsize=16)
 def terminal_data(frontier=False, *, tech=None):
     if tech is None:tech=0 if frontier else 7
