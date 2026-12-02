@@ -38,8 +38,8 @@ void st_local_cache_seal(uint8_t *key) ST_GAME_BANKED {
  * before switching the stack's WRAM window. No CALL, PUSH, POP or
  * stack access until bank 1 is restored. Source and destination are
  * 16-byte aligned, count 1..64. Export the entry for native ROM hooks. */
-void st_local_cache_dma_chunk(uint16_t source,uint16_t destination,
-                              uint16_t count) __sdcccall(0) __naked {
+uint16_t st_local_cache_dma_chunk(uint16_t source,uint16_t destination,
+                                  uint16_t count) __sdcccall(0) __naked {
     __asm
         ldhl sp,#2
         ld e,(hl)
@@ -62,18 +62,32 @@ void st_local_cache_dma_chunk(uint16_t source,uint16_t destination,
         ld (0xff53),a
         ld a,c
         ld (0xff54),a
+        ; Final LY check AFTER register setup, with IME still off.
+        ; 64 blocks take ~4.5 scanlines; a check at line 147
+        ; leaves >1 scanline margin even if the write begins at 148.
+        ld a,(0xff44)
+        cp #144
+        jr c,001$
+        cp #148
+        jr nc,001$
         ld a,#4
         ld (0xff70),a
         ld a,l
+        .globl _st_local_cache_dma_write
+_st_local_cache_dma_write::
         ld (0xff55),a
         ld a,#1
         ld (0xff70),a
+        ld de,#1
+        ret
+001$:
+        ld de,#0
         ret
     __endasm;
 }
 static uint8_t local_dma_window(void){
     uint8_t line=LY_REG;
-    return line>=144u && line<=146u;
+    return line>=144u && line<=147u;
 }
 /* Transfer the chart-owned 234 tile slots directly from bank 4.
  * Unmapped slots need not contain initialized cache data: no chart
@@ -81,11 +95,11 @@ static uint8_t local_dma_window(void){
  * Other pages establish their own patterns before displaying them.
  * Four chunks avoid the signed BG addressing discontinuity at 128.
  * At normal speed 64 blocks occupy ~4.5 scanlines, leaving margin
- * even when starting on line 146. LCD remains enabled. A late or
+ * even when the final checked line is 147. LCD remains enabled. A late or
  * otherwise unsafe window uses the existing sparse CPU restore. */
 uint8_t st_local_cache_try_dma(void) ST_GAME_BANKED {
     uint16_t tile,source,destination;
-    uint8_t count,done;
+    uint8_t count,done,attempt;
     if(!valid || _cpu!=CGB_TYPE || (KEY1_REG&0x80u) ||
        !(LCDC_REG&0x80u) || !(HDMA5_REG&0x80u) ||
        (SVBK_REG&7u)>1u)return 0u;
@@ -95,17 +109,22 @@ uint8_t st_local_cache_try_dma(void) ST_GAME_BANKED {
         source=0xd000u+(tile<<4u);
         if(LCDC_REG&0x10u)destination=0x8000u+(tile<<4u);
         else destination=(tile<128u?0x9000u:0x8800u)+((tile&127u)<<4u);
-        if(!local_dma_window())wait_vbl_done();
+        /* wait_vbl_done can return late after the VBlank handler.
+         * Recheck after IRQ masking and register setup. One retry on
+         * the next VBlank is bounded; a second miss uses CPU restore. */
         done=0u;
-        disable_interrupts();
-        if(local_dma_window() && (HDMA5_REG&0x80u) &&
-           (SVBK_REG&7u)<=1u){
-            VBK_REG=VBK_ATTRIBUTES;
-            st_local_cache_dma_chunk(source,destination,count);
-            done=(HDMA5_REG&0x80u)!=0u;
+        for(attempt=0u;attempt<2u && !done;attempt++){
+            if(attempt || !local_dma_window())wait_vbl_done();
+            disable_interrupts();
+            if(local_dma_window() && (HDMA5_REG&0x80u) &&
+               (SVBK_REG&7u)<=1u){
+                VBK_REG=VBK_ATTRIBUTES;
+                done=st_local_cache_dma_chunk(source,destination,count)!=0u &&
+                    (HDMA5_REG&0x80u)!=0u;
+            }
+            VBK_REG=VBK_TILES;
+            enable_interrupts();
         }
-        VBK_REG=VBK_TILES;
-        enable_interrupts();
         if(!done)return 0u;
     }
     return 1u;

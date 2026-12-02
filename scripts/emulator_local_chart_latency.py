@@ -107,24 +107,36 @@ def exercise(rom,initial,target=None,expected=None,dma_candidate=False):
             out=[]
             guards=protected_wram(p) if ("--cache" in sys.argv or "--dma" in sys.argv) else None
             transfers=[]
+            attempts=[]
             if dma_candidate:
-                bank,addr=symbols(rom.with_suffix(".noi"))["st_local_cache_dma_chunk"]
+                names=symbols(rom.with_suffix(".noi"))
+                def registers():
+                    return (p.memory[0xff44],p.memory[0xff70]&7,
+                            p.memory[0xff4f]&1,p.memory[0xff55]&0x80)
                 def dma_hook(_):
-                    # Called immediately before the register-only
-                    # transfer; the live stack bank must still be mapped.
-                    transfers.append((p.memory[0xff44],p.memory[0xff70]&7,
-                                      p.memory[0xff4f]&1,p.memory[0xff55]&0x80))
+                    # Actual HDMA5 write, after bank 4 is mapped and
+                    # the assembly kernel's final scanline check.
+                    transfers.append(registers())
+                def attempt_hook(_):
+                    attempts.append(registers())
+                bank,addr=names["st_local_cache_dma_write"]
                 p.hook_register(bank,addr,dma_hook,None)
+                bank,addr=names["st_local_cache_try_dma"]
+                p.hook_register(bank,addr,attempt_hook,None)
             def step(key,label):
                 want=None if expected is None else expected[len(out)][1]
                 prior=len(transfers)
+                prior_attempt=len(attempts)
                 out.append((label,transition(p,key,label,want)))
                 if dma_candidate:
                     observed=transfers[prior:]
                     count=4 if label in ("local-scale","local-repeat") else 0
-                    assert len(observed)==count,(label,observed)
-                    assert all(144<=ly<=146 and svbk<=1 and vbk==1 and idle==0x80
-                               for ly,svbk,vbk,idle in observed),(label,observed)
+                    entered=attempts[prior_attempt:]
+                    assert len(entered)==(1 if count else 0),(label,entered,observed)
+                    assert len(observed)==count,(label,entered,observed)
+                    assert all(144<=ly<=148 and svbk==4 and vbk==1 and idle==0x80
+                               for ly,svbk,vbk,idle in observed),(label,entered,observed)
+                    assert (p.memory[0xff70]&7)<=1,(label,"stack bank not restored")
                     assert p.memory[0xff55]&0x80,(label,"DMA left active")
                 if guards is not None:
                     assert protected_wram(p)==guards,(label,"unrelated WRAM or bank-4 tail changed")
