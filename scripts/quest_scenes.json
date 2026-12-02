@@ -627,5 +627,353 @@
     "objective": "Find Prof. Berger",
     "generator": "generate_quest_offer_tiles.mjs",
     "comment": "Original native quest scene"
+  },
+  {
+    "id": "reactor",
+    "event": "ST_EVENT_REACTOR_PICKUP",
+    "bank": 41,
+    "rows": [
+      [
+        6,
+        "MORGAN'S REACTOR"
+      ],
+      [
+        7,
+        "Deliver to Nix."
+      ],
+      [
+        8,
+        "Needs 15 cargo bays"
+      ],
+      [
+        10,
+        "Dangerous cargo."
+      ],
+      [
+        11,
+        "",
+        "wild_leaves"
+      ]
+    ],
+    "accent": [
+      5,
+      2,
+      14,
+      9
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        26,
+        13,
+        5
+      ],
+      [
+        31,
+        28,
+        14
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "reactor",
+    "objective": "Reactor to Nix",
+    "dynamic": {
+      "wild_leaves": ""
+    },
+    "variants": [
+      {
+        "fixture": "reactor-with-wild",
+        "dynamic": {
+          "wild_leaves": "Wild will leave"
+        }
+      },
+      {
+        "fixture": "reactor-no-space",
+        "dynamic": {
+          "wild_leaves": ""
+        },
+        "refusal": "Not enough free bays"
+      }
+    ],
+    "flag": "ST_WIDE_QUEST_BATCH3",
+    "review": "STORY_QUEST_BATCH3_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "dragonfly",
+    "event": "ST_EVENT_DRAGONFLY_OFFER",
+    "bank": 42,
+    "rows": [
+      [
+        6,
+        "STOLEN DRAGONFLY"
+      ],
+      [
+        7,
+        "Follow the ship to"
+      ],
+      [
+        8,
+        "Baratas."
+      ]
+    ],
+    "accent": [
+      3,
+      2,
+      16,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        15,
+        19,
+        28
+      ],
+      [
+        28,
+        31,
+        31
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "dragonfly-offer",
+    "objective": "Fly: Baratas",
+    "flag": "ST_WIDE_QUEST_BATCH3",
+    "review": "STORY_QUEST_BATCH3_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "dragonfly_clue",
+    "art": "dragonfly",
+    "event": "ST_EVENT_DRAGONFLY_CLUE",
+    "bank": 43,
+    "rows": [
+      [
+        6,
+        "DRAGONFLY SIGHTING"
+      ],
+      [
+        7,
+        "Follow it to:"
+      ],
+      [
+        8,
+        "",
+        "dragonfly_target"
+      ]
+    ],
+    "accent": [
+      3,
+      2,
+      16,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        15,
+        19,
+        28
+      ],
+      [
+        28,
+        31,
+        31
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "dragonfly-clue",
+    "objective": "Fly: Melina",
+    "dynamic": {
+      "dragonfly_target": "Melina"
+    },
+    "variants": [
+      {
+        "fixture": "dragonfly-clue-2",
+        "dynamic": {
+          "dragonfly_target": "Regulas"
+        },
+        "objective": "Fly: Regulas"
+      },
+      {
+        "fixture": "dragonfly-clue-3",
+        "dynamic": {
+          "dragonfly_target": "Zalkon"
+        },
+        "objective": "Fly: Zalkon"
+      }
+    ],
+    "flag": "ST_WIDE_QUEST_BATCH3",
+    "review": "STORY_QUEST_BATCH3_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "scarab",
+    "event": "ST_EVENT_SCARAB_OFFER",
+    "bank": 44,
+    "rows": [
+      [
+        6,
+        "SCARAB STOLEN"
+      ],
+      [
+        7,
+        "Find it at the exit"
+      ],
+      [
+        8,
+        "of a wormhole."
+      ],
+      [
+        10,
+        "Pulse/Morgan lasers"
+      ],
+      [
+        11,
+        "can pierce its hull."
+      ]
+    ],
+    "accent": [
+      6,
+      2,
+      17,
+      9
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        21,
+        14,
+        7
+      ],
+      [
+        31,
+        27,
+        16
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "scarab-offer",
+    "objective": "Scarab: wormholes",
+    "flag": "ST_WIDE_QUEST_BATCH3",
+    "review": "STORY_QUEST_BATCH3_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
   }
 ]

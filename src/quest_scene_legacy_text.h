@@ -15,3 +15,11 @@ case ST_EVENT_MEDICINE_PICKUP:
     EVENT_TITLE("JAPORI DISEASE");line(7,"Deliver the antidote");line(8,"to Japori. Reserve");line(9,"10 cargo bays.");break;
 case ST_EVENT_ARTIFACT_PICKUP:
     EVENT_TITLE("ALIEN ARTIFACT");line(7,"Take the artifact");line(8,"to Professor Berger");line(9,"on a hi-tech world.");break;
+case ST_EVENT_REACTOR_PICKUP:
+    EVENT_TITLE("MORGAN'S REACTOR");line(7,"Deliver to Nix.");line(8,"Needs 15 cargo bays");line(10,"Dangerous cargo.");quest_dynamic_line(g,11,ST_QUEST_SLOT_WILD_LEAVES);break;
+case ST_EVENT_DRAGONFLY_OFFER:
+    EVENT_TITLE("STOLEN DRAGONFLY");line(7,"Follow the ship to");line(8,"Baratas.");break;
+case ST_EVENT_DRAGONFLY_CLUE:
+    EVENT_TITLE("DRAGONFLY SIGHTING");line(7,"Follow it to:");quest_dynamic_line(g,8,ST_QUEST_SLOT_DRAGONFLY_TARGET);break;
+case ST_EVENT_SCARAB_OFFER:
+    EVENT_TITLE("SCARAB STOLEN");line(7,"Find it at the exit");line(8,"of a wormhole.");line(10,"Pulse/Morgan lasers");line(11,"can pierce its hull.");break;

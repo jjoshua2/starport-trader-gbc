@@ -24,3 +24,15 @@ ST_QUEST_SCENE(ST_EVENT_MEDICINE_PICKUP,st_draw_medicine_offer_art)
 #ifdef ST_WIDE_QUEST_BATCH2
 ST_QUEST_SCENE(ST_EVENT_ARTIFACT_PICKUP,st_draw_artifact_offer_art)
 #endif
+#ifdef ST_WIDE_QUEST_BATCH3
+ST_QUEST_SCENE(ST_EVENT_REACTOR_PICKUP,st_draw_reactor_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH3
+ST_QUEST_SCENE(ST_EVENT_DRAGONFLY_OFFER,st_draw_dragonfly_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH3
+ST_QUEST_SCENE(ST_EVENT_DRAGONFLY_CLUE,st_draw_dragonfly_clue_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH3
+ST_QUEST_SCENE(ST_EVENT_SCARAB_OFFER,st_draw_scarab_offer_art)
+#endif
