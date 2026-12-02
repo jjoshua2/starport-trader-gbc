@@ -15,5 +15,8 @@ void st_local_cache_reset(void) ST_GAME_BANKED;
 uint8_t st_local_cache_match(const uint8_t *key) ST_GAME_BANKED;
 void st_local_cache_seal(uint8_t *key) ST_GAME_BANKED;
 void st_local_cache_copy(uint8_t *live,uint16_t offset,uint16_t size,uint8_t restore) ST_GAME_BANKED;
+#ifndef ST_LOCAL_CACHE_DMA_REFERENCE
+uint8_t st_local_cache_try_dma(void) ST_GAME_BANKED;
+#endif
 #endif
 #endif

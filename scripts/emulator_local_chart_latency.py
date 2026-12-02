@@ -11,6 +11,7 @@ from emulator_defeat_test import boot, press, screen_lines, HUB_FOOTERS
 from emulator_interrupted_save import cartridge
 from emulator_latency_test import FPS
 from emulator_menu_clear_latency import planes, pixels
+from profile_startup import symbols
 
 def local_rows(p):
     def decode(tile):
@@ -44,7 +45,17 @@ def state(p):
     # Full map planes, native image and actual OAM must agree, not just
     # an early footer. Only compare the visible sprites when enabled.
     sprites=p.memory[0xff40]&2
-    return planes(p),pixels(p),sprites,bytes(p.memory[0xfe00:0xfea0]) if sprites else b""
+    tilemap,attrs=planes(p)
+    patterns=()
+    if sprites and "--dma" in sys.argv:
+        # Include every referenced local BG pattern, even partially
+        # obscured by OBJ. Unmapped slots are intentionally private.
+        unsigned=p.memory[0xff40]&0x10
+        slots={(attrs[y*32+x]&8, tilemap[y*32+x]) for y in range(18) for x in range(20)}
+        patterns=tuple((bank,tile,bytes(p.memory[bank>>3,addr:addr+16]))
+                       for bank,tile in sorted(slots)
+                       for addr in [0x8000+16*tile if unsigned else 0x9000+16*(tile if tile<128 else tile-256)])
+    return (tilemap,attrs),pixels(p),sprites,bytes(p.memory[0xfe00:0xfea0]) if sprites else b"",patterns
 
 def transition(p,key,label,expected=None):
     if expected is None:
@@ -75,7 +86,7 @@ def protected_wram(p):
     return tuple(region(b,0xd000) for b in (2,5,6,7))+(region(4,0xd000+4007),)
 
 
-def exercise(rom,initial,target=None,expected=None):
+def exercise(rom,initial,target=None,expected=None,dma_candidate=False):
     with TemporaryDirectory(prefix="starport-local-latency-") as tmp:
         local=Path(tmp)/"chart.gbc"
         shutil.copyfile(rom,local)
@@ -94,10 +105,45 @@ def exercise(rom,initial,target=None,expected=None):
                 press(p,"a");press(p,"b");press(p,"b")
             page(p,"hub")
             out=[]
-            guards=protected_wram(p) if "--cache" in sys.argv else None
+            guards=protected_wram(p) if ("--cache" in sys.argv or "--dma" in sys.argv) else None
+            transfers=[]
+            attempts=[]
+            chunks=[]
+            if dma_candidate:
+                names=symbols(rom.with_suffix(".noi"))
+                def registers():
+                    return (p.memory[0xff44],p.memory[0xff70]&7,
+                            p.memory[0xff4f]&1,p.memory[0xff55]&0x80)
+                def dma_hook(_):
+                    # Actual HDMA5 write, after bank 4 is mapped and
+                    # the assembly kernel's final scanline check.
+                    transfers.append(registers())
+                def attempt_hook(_):
+                    attempts.append(registers()+(p.memory[0xff40],p.memory[0xff4d]))
+                def chunk_hook(_):
+                    chunks.append(registers())
+                bank,addr=names["st_local_cache_dma_chunk"]
+                p.hook_register(bank,addr,chunk_hook,None)
+                bank,addr=names["st_local_cache_dma_write"]
+                p.hook_register(bank,addr,dma_hook,None)
+                bank,addr=names["st_local_cache_try_dma"]
+                p.hook_register(bank,addr,attempt_hook,None)
             def step(key,label):
                 want=None if expected is None else expected[len(out)][1]
+                prior=len(transfers)
+                prior_attempt=len(attempts)
+                prior_chunk=len(chunks)
                 out.append((label,transition(p,key,label,want)))
+                if dma_candidate:
+                    observed=transfers[prior:]
+                    count=4 if label in ("local-scale","local-repeat") else 0
+                    entered=attempts[prior_attempt:]
+                    assert len(entered)==(1 if count else 0),(label,entered,observed)
+                    assert len(observed)==count,(label,entered,chunks[prior_chunk:],observed)
+                    assert all(144<=ly<=148 and svbk==4 and vbk==1 and idle==0x80
+                               for ly,svbk,vbk,idle in observed),(label,entered,observed)
+                    assert (p.memory[0xff70]&7)<=1,(label,"stack bank not restored")
+                    assert p.memory[0xff55]&0x80,(label,"DMA left active")
                 if guards is not None:
                     assert protected_wram(p)==guards,(label,"unrelated WRAM or bank-4 tail changed")
                 if label.startswith("local") and target:
@@ -130,7 +176,7 @@ def main():
         initial=subprocess.check_output([planner.resolve(),fixture])
         expected=exercise(reference,initial,target)
         old=exercise(reference,initial,target,expected)
-        new=exercise(candidate,initial,target,expected)
+        new=exercise(candidate,initial,target,expected,dma_candidate="--dma" in sys.argv)
         assert len(new)==len(old)==len(expected)
         for (label,a),(other,b) in zip(new,old):
             assert label==other
@@ -139,7 +185,10 @@ def main():
                 fast.append(a);slow.append(b)
                 # A cold miss copies sparse patterns into spare WRAM.
                 # Warm entries must save substantial time; record cold cost.
-                if "--cache" in sys.argv:
+                if "--dma" in sys.argv:
+                    if label in ("local-direct","local-invalidated"):assert a<=b+1,(fixture,label,a,b)
+                    else:assert a<=b-3,(fixture,label,a,b)
+                elif "--cache" in sys.argv:
                     if label in ("local-direct","local-invalidated"):assert a<=b+4,(fixture,label,a,b)
                     else:assert a<=b-5,(fixture,label,a,b)
                 else:assert a<=b+1,(fixture,label,a,b)
@@ -148,5 +197,6 @@ def main():
           f"max {max(fast)}f vs {max(slow)}f",flush=True)
     assert sum(fast)<sum(slow),(fast,slow)
     print("PASS: exact full map, native pixels and OAM; six read-only fixtures; faster normal-speed local entries")
+    if "--dma" in sys.argv:print("PASS: four early-VBlank direct bank-4 DMA chunks on every warm opening, exact mapped patterns and untouched unrelated WRAM/SRAM")
 
 if __name__=="__main__":main()

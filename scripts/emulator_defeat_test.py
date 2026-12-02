@@ -78,8 +78,14 @@ EMPHASIS_CHARS="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz:"
 def font_preview_data():
     source=(Path(__file__).resolve().parents[1]/"src/ui_font_tiles.h").read_text()
     def read(name,size):
-        match=re.search(r"static const uint8_t "+name+r"\["+str(size)+r"u\]=\{(.*?)\};",source,re.S)
-        return bytes(map(int,match.group(1).replace(","," ").split()))
+        # The generated canonical font can be static or externally
+        # defined in the aligned local-chart ROM module.
+        match=re.search(r"\b(?:static const|ST_UI_FONT_STORAGE)\s+uint8_t\s+"+re.escape(name)+
+                        r"\["+str(size)+r"u\]\s*=\s*\{(.*?)\};",source,re.S)
+        assert match,(name,"missing canonical font array")
+        data=bytes(map(int,match.group(1).replace(","," ").split()))
+        assert len(data)==size,(name,len(data),size)
+        return data
     return read("ui_font_tiles",1520),read("ui_heading_tiles",848)
 
 def glyph_address(p,tile):
