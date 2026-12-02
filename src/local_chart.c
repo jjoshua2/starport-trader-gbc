@@ -229,14 +229,33 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
  * other pages may reuse BG0 VRAM. The data-only object precedes this
  * renderer in bank 21. Never round a misaligned source address down.
  * The CGB signed tile window wraps from 0x97ff to 0x8800 at tile 128.
- * Use three bounded foreground GDMA transfers, with a checked
- * early VBlank and the CPU fallback retained. */
+ * Coalesce the adjacent thin tail and medium capitals when their
+ * actual linked ROM addresses permit it. Keep the three-part and
+ * CPU fallbacks, with a stricter VBlank guard for the longer transfer. */
 #ifndef ST_LOCAL_FONT_DMA_REFERENCE
 /* The hookable routine performs only the actual GDMA start; all
  * register setup and the final LY guard precede this call. */
 void st_local_font_dma_transfer(uint8_t count){
     HDMA5_REG=count-1u;
 }
+#ifndef ST_LOCAL_FONT_COALESCE_REFERENCE
+/* The 89-block tail occupies about 6.25 scanlines at normal speed.
+ * Wait with IRQs enabled until the last visible line, not the end
+ * of an arbitrarily long VBlank callback. Never remap the live stack. */
+static uint8_t font_dma_wait_long(void){
+    uint8_t line=LY_REG;
+    if(line>=143u && line<=145u)return 1u;
+    while(line>=146u){
+        if(!(LCDC_REG&0x80u))return 0u;
+        line=LY_REG;
+    }
+    while(line<143u){
+        if(!(LCDC_REG&0x80u))return 0u;
+        line=LY_REG;
+    }
+    return line<=145u;
+}
+#endif
 static uint8_t font_dma_part(const uint8_t *src,uint8_t tile,uint8_t count){
     uint16_t a=(uint16_t)src,dest;
     uint8_t line,done=0u,attempt;
@@ -244,20 +263,34 @@ static uint8_t font_dma_part(const uint8_t *src,uint8_t tile,uint8_t count){
     if(LCDC_REG&0x10u)dest=0x8000u+(uint16_t)tile*16u;
     else dest=(tile<128u?0x9000u:0x8800u)+(uint16_t)(tile&127u)*16u;
     for(attempt=0u;attempt<2u && !done;attempt++){
-        line=LY_REG;
-        if(attempt || line<144u || line>147u)wait_vbl_done();
+#ifndef ST_LOCAL_FONT_COALESCE_REFERENCE
+        if(count>64u){
+            if(!font_dma_wait_long())continue;
+        }else
+#endif
+        {
+            line=LY_REG;
+            if(attempt || line<144u || line>147u)wait_vbl_done();
+        }
         disable_interrupts();
-        if(HDMA5_REG&0x80u){
+        if((LCDC_REG&0x80u) && (HDMA5_REG&0x80u)){
             VBK_REG=VBK_TILES;
             HDMA1_REG=(uint8_t)(a>>8u);
             HDMA2_REG=(uint8_t)a;
             HDMA3_REG=(uint8_t)(dest>>8u)&0x1fu;
             HDMA4_REG=(uint8_t)dest;
-            /* Check AFTER setup. A maximum 63-block transfer takes
-             * <4.5 scanlines; even a write just across into line 148
-             * retains margin before the next visible scanline. */
+            /* Final check AFTER register setup. For the coalesced
+             * 89 blocks only start in LY 144..145 (even crossing into
+             * 146 retains margin). For the original <=63 blocks keep
+             * the existing 144..147 guard. */
             line=LY_REG;
-            if(line>=144u && line<=147u){
+#ifndef ST_LOCAL_FONT_COALESCE_REFERENCE
+            if(count>64u){
+                while(line==143u && (LCDC_REG&0x80u))line=LY_REG;
+            }
+#endif
+            if((LCDC_REG&0x80u) && line>=144u &&
+               line<=(count>64u?145u:147u)){
                 st_local_font_dma_transfer(count);
                 done=(HDMA5_REG&0x80u)!=0u;
             }
@@ -269,6 +302,16 @@ static uint8_t font_dma_part(const uint8_t *src,uint8_t tile,uint8_t count){
 static uint8_t try_local_font_dma(void){
     if(_cpu!=CGB_TYPE || (KEY1_REG&0x80u) || !(LCDC_REG&0x80u) ||
        !(HDMA5_REG&0x80u) || (SVBK_REG&7u)>1u)return 0u;
+#ifndef ST_LOCAL_FONT_COALESCE_REFERENCE
+    /* The linker report from the tested #349 build places thin at
+     * 21:4000 and medium at 21:45f0, exactly adjacent. Check the
+     * actual linked addresses on every build; do not assume ordering
+     * or read a pointer beyond its C object (hardware DMA only). */
+    if((uint16_t)st_local_medium_tiles==(uint16_t)st_local_thin_tiles+1520u &&
+       font_dma_part(st_local_thin_tiles,96u,32u) &&
+       font_dma_part(st_local_thin_tiles+32u*16u,128u,89u))
+        return 1u;
+#endif
     return font_dma_part(st_local_thin_tiles,96u,32u) &&
            font_dma_part(st_local_thin_tiles+32u*16u,128u,63u) &&
            font_dma_part(st_local_medium_tiles,191u,26u);
