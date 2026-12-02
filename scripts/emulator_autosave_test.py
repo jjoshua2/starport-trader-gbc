@@ -204,7 +204,9 @@ def check_landed_exit(rom,planner):
             assert "A: CONTINUE" in screen_lines(p),(label,screen_lines(p))
             committed=raw(p)
             assert sequence(committed)==sequence(before)+1,(label,"not exactly one save")
-            assert not p.memory[0xff40]&2,(label,"chart cursor leaked into title")
+            # Title has its own animated freighter sprites. Local chart
+            # uses OBJ 0 / tile 255; title replaces OBJ 0 with its ship.
+            assert p.memory[0xfe02]!=255,(label,"chart cursor leaked into title")
             assert [raw(p,i) for i in range(1,4)]==other
             p.button_release("start");p.tick(30)
             press(p,"a",settle=100)
