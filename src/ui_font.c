@@ -22,6 +22,18 @@ void st_load_ui_font(void) __banked {
     set_bkg_data(0u,95u,ui_font_tiles);
 }
 
+/* Screen-local medium companion: bank-0 tiles 128..180.
+ * Only use on screens that explicitly reserve this range: title (mural
+ * and objects use bank 1), T7 hub (scenery bank 1, instruments 204+),
+ * Market (commodity art 226+) and Port Report (plain text). Other
+ * screens own and upload their own artwork. The ordinary ASCII font,
+ * palette attributes, and all numeric cells stay unchanged.
+ */
+void st_ui_emphasis_load(void) __banked {
+    VBK_REG=VBK_TILES;
+    set_bkg_data(ST_UI_EMPHASIS_BASE,53u,ui_heading_tiles);
+}
+
 /* Page-local bank-1 uppercase set; the caller owns the attributes and
  * claims cleanup through st_ui_colors_begin. Never use on a mural or
  * chart whose bank-1 tiles must remain resident. ASCII tile IDs remain

@@ -73,7 +73,7 @@ def check_story_heading(p,row,title):
     assert bytes(p.memory[1,offset:offset+20])==expected_attrs,title
     if preview:
         assert story_tile_bytes(p,0,0,95)==story_font_data("ui_font_tiles")
-        assert story_tile_bytes(p,1,200,26)==story_font_data("ui_heading_tiles")
+        assert story_tile_bytes(p,1,200,26)==story_font_data("ui_heading_tiles")[:26*16]
 
 def moon_offer_data(name):
     source=(Path(__file__).resolve().parents[1]/"src/moon_offer_tiles.h").read_text()
