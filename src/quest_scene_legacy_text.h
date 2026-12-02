@@ -37,3 +37,9 @@ case ST_EVENT_MEDICINE_DELIVERY:
     EVENT_TITLE("ANTIDOTE DELIVERY");line(7,"Deliver the medicine");line(8,"and improve skills.");break;
 case ST_EVENT_ARTIFACT_DELIVERY:
     EVENT_TITLE("PROFESSOR BERGER");line(7,"Deliver the artifact");line(10,"Reward: 20000 cr");break;
+case ST_EVENT_INVASION_RESCUED:
+    EVENT_TITLE("GEMULON RESCUED");line(7,"The warning arrived");line(8,"in time!");line(10,"Claim your reward.");break;
+case ST_EVENT_INVASION_FAILED:
+    EVENT_TITLE("GEMULON INVADED");line(7,"The warning came");line(8,"too late.");break;
+case ST_EVENT_COMPACTOR:
+    EVENT_TITLE("FUEL COMPACTOR");line(7,"Install the reward.");line(8,"Fuel capacity: 18");line(10,"Needs a gadget slot");break;

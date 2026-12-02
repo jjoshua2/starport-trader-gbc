@@ -1530,5 +1530,236 @@
     "review": "STORY_QUEST_BATCH5_REVIEW",
     "generator": "generate_quest_offer_tiles.mjs",
     "comment": "Original native quest scene"
+  },
+  {
+    "id": "gemulon_rescued",
+    "event": "ST_EVENT_INVASION_RESCUED",
+    "bank": 52,
+    "rows": [
+      [
+        6,
+        "GEMULON RESCUED"
+      ],
+      [
+        7,
+        "The warning arrived"
+      ],
+      [
+        8,
+        "in time!"
+      ],
+      [
+        10,
+        "Claim your reward."
+      ]
+    ],
+    "accent": [
+      1,
+      2,
+      18,
+      8
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        11,
+        23,
+        17
+      ],
+      [
+        29,
+        31,
+        20
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "gemulon",
+    "verifyAcceptance": true,
+    "objective": "Gemulon: get reward",
+    "flag": "ST_WIDE_QUEST_BATCH6",
+    "review": "STORY_QUEST_BATCH6_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "gemulon_failed",
+    "art": "gemulon_rescued",
+    "event": "ST_EVENT_INVASION_FAILED",
+    "bank": 53,
+    "rows": [
+      [
+        6,
+        "GEMULON INVADED"
+      ],
+      [
+        7,
+        "The warning came"
+      ],
+      [
+        8,
+        "too late."
+      ]
+    ],
+    "accent": [
+      1,
+      2,
+      18,
+      9
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        24,
+        9,
+        8
+      ],
+      [
+        31,
+        20,
+        11
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "gemulon-failed",
+    "verifyAcceptance": true,
+    "flag": "ST_WIDE_QUEST_BATCH6",
+    "review": "STORY_QUEST_BATCH6_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "compactor",
+    "event": "ST_EVENT_COMPACTOR",
+    "bank": 54,
+    "rows": [
+      [
+        6,
+        "FUEL COMPACTOR"
+      ],
+      [
+        7,
+        "Install the reward."
+      ],
+      [
+        8,
+        "Fuel capacity: 18"
+      ],
+      [
+        10,
+        "Needs a gadget slot"
+      ]
+    ],
+    "accent": [
+      5,
+      2,
+      14,
+      9
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        17,
+        22,
+        10
+      ],
+      [
+        30,
+        31,
+        19
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "compactor",
+    "verifyAcceptance": true,
+    "refusalFixture": "compactor-no-slot",
+    "refusal": "No free gadget slot",
+    "flag": "ST_WIDE_QUEST_BATCH6",
+    "review": "STORY_QUEST_BATCH6_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
   }
 ]

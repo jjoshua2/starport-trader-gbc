@@ -57,3 +57,12 @@ ST_QUEST_SCENE(ST_EVENT_MEDICINE_DELIVERY,st_draw_medicine_delivery_offer_art)
 #ifdef ST_WIDE_QUEST_BATCH5
 ST_QUEST_SCENE(ST_EVENT_ARTIFACT_DELIVERY,st_draw_artifact_delivery_offer_art)
 #endif
+#ifdef ST_WIDE_QUEST_BATCH6
+ST_QUEST_SCENE(ST_EVENT_INVASION_RESCUED,st_draw_gemulon_rescued_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH6
+ST_QUEST_SCENE(ST_EVENT_INVASION_FAILED,st_draw_gemulon_failed_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH6
+ST_QUEST_SCENE(ST_EVENT_COMPACTOR,st_draw_compactor_offer_art)
+#endif
