@@ -10,13 +10,13 @@ from PIL import Image, ImageDraw
 from emulator_campaign_test import fixture, open_event, observed_scenes
 from emulator_defeat_test import (boot, press, screen_lines, check_quest_offer,
                                   QUEST_SCENES, quest_scene_details, quest_art_rows)
-from emulator_interrupted_save import cartridge
+from emulator_interrupted_save import cartridge, stride, sequence
 
 ROOT=Path(__file__).resolve().parents[1]
 REVIEWS={1:"STORY_QUEST_OFFERS_REVIEW",2:"STORY_QUEST_BATCH2_REVIEW",
          3:"STORY_QUEST_BATCH3_REVIEW",4:"STORY_QUEST_BATCH4_REVIEW",
          5:"STORY_QUEST_BATCH5_REVIEW",6:"STORY_QUEST_BATCH6_REVIEW",7:"STORY_QUEST_BATCH7_REVIEW",
-         8:"STORY_QUEST_BATCH8_REVIEW"}
+         8:"STORY_QUEST_BATCH8_REVIEW",9:"STORY_QUEST_BATCH9_REVIEW"}
 
 def configure(batch,wide):
     os.environ.update(STORY_FONT_REVIEW="1",STORY_WIDE_REVIEW="1",STORY_JAREK_REVIEW="1",
@@ -55,6 +55,20 @@ def purchase_state(planner,snapshot,accept=False):
     flag="--quest-expected-accept" if accept else "--quest-purchase-state"
     return tuple(map(int,subprocess.check_output([str(planner),flag],
                      input=snapshot[:8192]).split()))
+
+def diagnose_acceptance(planner,before,snapshot,out,name):
+    """Only synthetic fixture SRAM; retain failing bytes for exact diagnosis."""
+    before_bank=before[:8192]
+    expected=subprocess.check_output([str(planner),"--quest-expected-save"],input=before_bank)
+    assert len(expected)==8192
+    size=stride(before_bank)
+    for label,raw in (("before",before_bank),("actual",snapshot[:8192]),("host",expected)):
+        (out/(name+"-"+label+".sram")).write_bytes(raw)
+        print(name,label,"slot sequences",
+              [sequence(raw[i*size:(i+1)*size],size) for i in range(2)],flush=True)
+    got=snapshot[:8192]
+    differences=[(i,got[i],expected[i]) for i in range(len(expected)) if got[i]!=expected[i]]
+    print(name,"actual vs host differing bytes:",len(differences),differences[:32],flush=True)
 
 def preview(rom,planner,wide,out,cases,batch):
     configure(batch,wide)
@@ -102,6 +116,8 @@ def preview(rom,planner,wide,out,cases,batch):
                             assert snapshot!=before,"Accepted event did not persist"
                             expected=purchase_state(planner,before,accept=True)
                             actual=purchase_state(planner,snapshot)
+                            if actual!=expected:
+                                diagnose_acceptance(planner,before,snapshot,out,name)
                             assert actual==expected,(name,actual,expected)
                             if case["creditAfter"] is not None:
                                 assert actual[0]==case["creditAfter"],(name,actual)
@@ -147,7 +163,8 @@ def preview(rom,planner,wide,out,cases,batch):
                                     assert actual[1]==0,actual
                                 elif scene["id"]=="reactor_delivery":
                                     assert (prior[21],actual[21])==(5,21),(prior,actual)
-                                    assert (prior[23],actual[23])==(0,15),(prior,actual)
+                                    # Reactor age 5 has consumed two of its original 15 bays.
+                                    assert (prior[23],actual[23])==(2,15),(prior,actual)
                                 else:
                                     assert (prior[21],actual[21])==(21,22),(prior,actual)
                                     assert (prior[22],actual[22])==(-1,3),(prior,actual)
@@ -162,6 +179,19 @@ def preview(rom,planner,wide,out,cases,batch):
                                 else:
                                     assert (prior[26],actual[26])==(2,3),(prior,actual)
                                     assert actual[0]==prior[0],(prior,actual)
+                            elif scene["id"] in ("lightning_shield","hull_upgrade","lottery"):
+                                prior=purchase_state(planner,before)
+                                if scene["id"]=="lightning_shield":
+                                    assert (prior[25],actual[25])==(6,7),(prior,actual)
+                                    assert (prior[28],actual[28],actual[29])==(-1,2,350),(prior,actual)
+                                    assert actual[0]==prior[0],(prior,actual)
+                                elif scene["id"]=="hull_upgrade":
+                                    assert (prior[26],actual[26])==(3,4),(prior,actual)
+                                    assert actual[30:32]==tuple(v+50 for v in prior[30:32]),(prior,actual)
+                                    assert actual[0]==prior[0],(prior,actual)
+                                else:
+                                    assert actual[0]==prior[0]+1000,(prior,actual)
+                                    assert actual[32]==255 and prior[32]!=255,(prior,actual)
                             accepted[name]=snapshot
                         press(p,"b")
                         if case["objective"]:

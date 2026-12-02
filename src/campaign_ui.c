@@ -120,11 +120,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     }
     switch(event){
 #include "quest_scene_legacy_text.h"
-        case ST_EVENT_LIGHTNING_SHIELD:
-            EVENT_TITLE("LIGHTNING SHIELD");line(7,"Install the shield.");line(10,"Needs a shield slot");break;
-        case ST_EVENT_LOTTERY:
-            EVENT_TITLE("LOTTERY WINNER");line(7,"Claim your prize.");
-            line(10,"Reward: 1000 cr");break;
         case ST_EVENT_MOON_SALE:
 #ifdef ST_WIDE_MOON_OFFER
             EVENT_TITLE_AT(10u,"MOON FOR SALE");line(11,"Buy a private moon");line(12,"near Utopia.");
@@ -136,9 +131,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             break;
         case ST_EVENT_MOON_CLAIM:
             EVENT_TITLE("YOUR MOON");line(7,"Settle at Utopia");line(8,"and end your career.");break;
-        case ST_EVENT_HULL_UPGRADE:
-            EVENT_TITLE("UPGRADE HULL");line(7,"Strengthen this hull");
-            line(10,"Hull strength +50");break;
         case ST_EVENT_EXPERIMENT_STOP:
             EVENT_TITLE("EXPERIMENT STOPPED");line(7,"Claim a portable");
             line(8,"singularity.");line(10,"One free warp");break;

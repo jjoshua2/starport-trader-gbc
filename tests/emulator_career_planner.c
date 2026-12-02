@@ -199,12 +199,14 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.current=game.monster_offer;
         st_game_quotes(&game);
     } else if (!strcmp(type,"--campaign-monster-fight") || !strcmp(type,"--campaign-dragonfly-fight") ||
-               !strcmp(type,"--campaign-monster-reward") || !strcmp(type,"--campaign-dragonfly-reward")) {
+               !strcmp(type,"--campaign-monster-reward") || !strcmp(type,"--campaign-dragonfly-reward") ||
+               !strcmp(type,"--campaign-lightning-shield") || !strcmp(type,"--campaign-lightning-shield-no-slot")) {
         uint8_t i;
         uint32_t seed;
         STGame trial;
         uint8_t monster=!strcmp(type,"--campaign-monster-fight") || !strcmp(type,"--campaign-monster-reward");
-        uint8_t reward=!strcmp(type,"--campaign-monster-reward") || !strcmp(type,"--campaign-dragonfly-reward");
+        uint8_t shield=!strcmp(type,"--campaign-lightning-shield") || !strcmp(type,"--campaign-lightning-shield-no-slot");
+        uint8_t reward=shield || !strcmp(type,"--campaign-monster-reward") || !strcmp(type,"--campaign-dragonfly-reward");
         if(!st_game_new_commander(&game,83837UL,0u,4u,10u,3u,3u))return 1;
         game.current=monster?ST_BOSS_ACAMAR:ST_BOSS_ZALKON;
         game.monster_offer=game.dragonfly_offer=ST_EVENT_NO_LOCATION;
@@ -227,6 +229,16 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             game=trial;
             if(game.encounter.active || game.game_over ||
                st_campaign_event(&game)!=(monster?ST_EVENT_MONSTER_REWARD:ST_EVENT_DRAGONFLY_REWARD))return 1;
+            if(shield){
+                if(st_campaign_accept(&game)!=ST_TRADE_OK ||
+                   st_campaign_event(&game)!=ST_EVENT_LIGHTNING_SHIELD)return 1;
+                if(!strcmp(type,"--campaign-lightning-shield-no-slot")){
+                    if(!st_shiptypes[game.ship_type].shield_slots)return 1;
+                    for(i=0u;i<st_shiptypes[game.ship_type].shield_slots;i++){
+                        game.shield[i]=0;game.shield_strength[i]=st_shields[0].power;
+                    }
+                }
+            }
         }
     } else if (!strcmp(type,"--campaign-dragonfly-clue") ||
                !strcmp(type,"--campaign-dragonfly-clue-2") || !strcmp(type,"--campaign-dragonfly-clue-3")) {
@@ -284,7 +296,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             game.current=ST_EX_DALED;game.fuel=0u;
         }
         st_game_quotes(&game);
-    } else if (!strcmp(type, "--campaign-scarab-reward")) {
+    } else if (!strcmp(type, "--campaign-scarab-reward") || !strcmp(type,"--campaign-hull-upgrade")) {
         uint32_t seed;
         for(seed=1u;seed<=128u;seed++){
             if(st_game_new(&game,seed,2u) && game.scarab_exit<ST_SYSTEMS)break;
@@ -293,6 +305,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.current=game.scarab_exit;game.scarab_offer=ST_EVENT_NO_LOCATION;
         game.scarab_status=ST_SCARAB_KILLED;
         st_game_quotes(&game);
+        if(!strcmp(type,"--campaign-hull-upgrade") &&
+           (st_campaign_accept(&game)!=ST_TRADE_OK || st_campaign_event(&game)!=ST_EVENT_HULL_UPGRADE))return 1;
     } else if (!strcmp(type, "--campaign-lottery")) {
         uint32_t seed;
         for(seed=1;seed<=128u;seed++){
@@ -1035,16 +1049,22 @@ int main(int argc, char *argv[]) {
     uint8_t arrival_layout=(uint8_t)(argc==2 && !strcmp(argv[1],"--arrival-art-layout"));
     uint8_t quest_purchase=(uint8_t)(argc==2 && !strcmp(argv[1],"--quest-purchase-state"));
     uint8_t quest_accept=(uint8_t)(argc==2 && !strcmp(argv[1],"--quest-expected-accept"));
-    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout && !map_tech && !quest_coordinates && !arrival_layout && !local_coordinates && !quest_purchase && !quest_accept)
+    uint8_t quest_save=(uint8_t)(argc==2 && !strcmp(argv[1],"--quest-expected-save"));
+    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout && !map_tech && !quest_coordinates && !arrival_layout && !local_coordinates && !quest_purchase && !quest_accept && !quest_save)
         return write_fixture(argv[1], sram);
     if ((argc != 1 && argc != 2) || fread(sram, 1, sizeof(sram), stdin) != sizeof(sram) ||
         !st_save_load_slots(&game, sram)) {
         fputs("Could not load the cartridge snapshot with the packed Game Boy layout\n", stderr);
         return 1;
     }
+    if(quest_save){
+        if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+        st_save_store_slots(sram,&game);
+        return fwrite(sram,1,sizeof(sram),stdout)==sizeof(sram)?0:1;
+    }
     if(quest_purchase || quest_accept){
         if(quest_accept && st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
-        printf("%lu %d %u %u %u %u %lu %lu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %d %u %u %u %u %u\n",
+        printf("%lu %d %u %u %u %u %lu %lu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %d %u %u %u %u %u %d %u %u %u %u\n",
             (unsigned long)game.credits,(int)game.police_score,
             (unsigned)game.commander_pilot,(unsigned)game.commander_fighter,
             (unsigned)game.commander_trader,(unsigned)game.commander_engineer,
@@ -1062,7 +1082,10 @@ int main(int argc, char *argv[]) {
             (unsigned)game.wild.zeethibal[1],(unsigned)game.cargo_quests.reactor,
             (int)game.weapon[0],(unsigned)st_game_cargo_bays(&game),
             (unsigned)game.monster_status,(unsigned)game.dragonfly_status,
-            (unsigned)game.scarab_status,(unsigned)st_boss_monster_hull(&game));
+            (unsigned)game.scarab_status,(unsigned)st_boss_monster_hull(&game),
+            (int)game.shield[0],(unsigned)game.shield_strength[0],
+            (unsigned)game.hull,(unsigned)st_game_hull_max(&game),
+            (unsigned)game.lottery_location);
         return 0;
     }
     if(read_stock){

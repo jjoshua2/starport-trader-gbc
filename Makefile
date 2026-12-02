@@ -453,3 +453,12 @@ test-quest-batch8-review: $(CAREER_REPLAY_PLANNER)
 	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch8-wide.gbc build/quest-batch8-wide.map 55
 	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch8-wide.gbc build/quest-batch8-wide.map 56
 	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-batch8-small.gbc build/quest-batch8-wide.gbc $(CAREER_REPLAY_PLANNER) --batch 8
+
+.PHONY: test-quest-batch9-review
+test-quest-batch9-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/quest-batch9-small.gbc ROM_BANKS=64 GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6 -DST_WIDE_QUEST_BATCH7 -DST_WIDE_QUEST_BATCH8"
+	$(MAKE) ROM=build/quest-batch9-wide.gbc ROM_BANKS=64 GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6 -DST_WIDE_QUEST_BATCH7 -DST_WIDE_QUEST_BATCH8 -DST_WIDE_QUEST_BATCH9"
+	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch9-wide.gbc build/quest-batch9-wide.map 55
+	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch9-wide.gbc build/quest-batch9-wide.map 56
+	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch9-wide.gbc build/quest-batch9-wide.map 57
+	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-batch9-small.gbc build/quest-batch9-wide.gbc $(CAREER_REPLAY_PLANNER) --batch 9
