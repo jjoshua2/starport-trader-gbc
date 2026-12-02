@@ -17,7 +17,7 @@ static const palette_color_t mural_palettes[6][4] = {
     {SPACE, RGB(13,10,22), RGB(25,18,10), RGB(31,28,18)},
     {SPACE, RGB(3,10,16), RGB(5,20,23), RGB(16,29,28)},
     {SPACE, RGB(9,5,4), RGB(19,11,7), RGB(28,18,12)},
-    {SPACE, RGB(7,10,18), RGB(13,16,24), RGB(25,23,19)},
+    {SPACE, RGB(6,9,18), RGB(11,18,24), RGB(28,22,13)},
     {SPACE, RGB(6,9,18), RGB(11,18,24), RGB(28,22,13)},
 };
 

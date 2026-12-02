@@ -31,9 +31,10 @@ const vista=readFileSync(new URL("../src/arrival_vista_0_tiles.h",import.meta.ur
 function numbers(name){
  const m=vista.match(new RegExp("static const uint8_t "+name+"\\[\\d+u?\\]=\\{([\\s\\S]*?)\\};"));
  if(!m)throw Error("Missing vista data "+name);
- return [...m[1].matchAll(/\\d+/g)].map(x=>Number(x[0]));
+ return [...m[1].matchAll(/\d+/g)].map(x=>Number(x[0]));
 }
 const vp=numbers("vista_common").concat(numbers("vista_extra_0"));
+if(vp.length<175*16||vp.length%16)throw Error("Frontier tile patterns are missing");
 const vm=[...vista.match(/vista_maps\[5\]\[280\]=\{\s*\{([\s\S]*?)\}/)[1].matchAll(/\d+/g)].map(x=>Number(x[0]));
 if(vm.length!==280)throw Error("Frontier map dimensions");
 function terrainPixel(x,y){
@@ -57,15 +58,25 @@ for(let y=88;y<128;y++){
   attrs[(y>>3)*20+(x>>3)]=y>=120?5:4;
  }
 }
+if(pixels.slice(88*W,128*W).filter(v=>v).length<1800)throw Error("Frontier scenery was not rendered");
 ramp(0,128,160,8,2);ramp(0,136,160,8,1);
-const prompts=["PRESS START","PRESS START TO RESUME","VIEW LAST RESULT","SAVE UNREADABLE"];
-centered(prompts[0],CONSOLE_GLYPHS,129,1,1,3);
-centered("SELECT: MENU",CONSOLE_GLYPHS,137,1,1,2);
+const prompts=["PRESS START","START: RESUME","VIEW LAST RESULT","SAVE UNREADABLE"];
+// Align native canonical thin lettering to reusable 8px cells. Keep
+// every prompt variant while freeing tiles for the full-color terrain.
+function promptLine(word,y,color){
+ const x=Math.floor((20-word.length)/2)*8;
+ for(let k=0;k<word.length;k++){
+  const g=CONSOLE_GLYPHS[word[k]],start=x+k*8+Math.floor((8-g[0].length)/2);
+  for(let j=0;j<g.length;j++)for(let i=0;i<g[j].length;i++)if(g[j][i]==="1")p(start+i,y+j,color);
+ }
+}
+promptLine(prompts[0],129,3);
+promptLine("SELECT: MENU",137,2);
 // Rotation uses longitude on a sphere, not rotation of the disk or ring.
 const moonPhases=16,moonBackdrop=pixels.slice();
 function moon(phase){
  pixels.set(moonBackdrop);
- const cx=119,cy=68,R=22,angle=phase*2*Math.PI/moonPhases;
+ const cx=119,cy=68,R=20,angle=phase*2*Math.PI/moonPhases;
  function orbit(front){
   for(let x=78;x<160;x++){
    const dx=(x-118)/41;if(Math.abs(dx)>1)continue;
@@ -113,7 +124,7 @@ function flip(t,f){let a=[];for(let y=0;y<8;y++){let src=(f&64)?7-y:y;for(let j=
 function intern(x,y){let t=raw(x,y),k=t.join(",");if(!lookup.has(k)){let n=data.length;data.push(t);for(let f of [0,32,64,96]){let q=flip(t,f).join(",");if(!lookup.has(q))lookup.set(q,[n,f]);}}let [n,f]=lookup.get(k);if(flip(data[n],f).join(",")!==k)throw Error("tile mismatch");return [n,attrs[y/8*20+x/8]|8|f];}
 for(let y=0;y<H;y+=8)for(let x=0;x<W;x+=8){let i=map.length;if(movingSet.has(i)){map.push(-1);outAttrs.push(attrs[i]|8);continue;}let [n,a]=intern(x,y);map.push(n);outAttrs.push(a);}
 const promptTiles=[],promptAttrs=[];
-for(const prompt of prompts){rect(0,128,160,8,0);centered(prompt,CONSOLE_GLYPHS,129,1,1,3);for(let x=0;x<W;x+=8){let [n,a]=intern(x,128);promptTiles.push(n);promptAttrs.push(a);}}
+for(const prompt of prompts){rect(0,128,160,8,0);promptLine(prompt,129,3);for(let x=0;x<W;x+=8){let [n,a]=intern(x,128);promptTiles.push(n);promptAttrs.push(a);}}
 const moonFirst=data.length;
 for(const i of moving){map[i]=data.length;data.push(frames[0][i]);}
 const moonPatterns=frames.flatMap(f=>moving.flatMap(i=>f[i]));
