@@ -693,6 +693,27 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=20u;
         game.galaxy.systems[game.current].stock[ST_GOOD_FURS]=0u;
         game.galaxy.systems[game.current].stock[ST_GOOD_ORE]=5u;
+    } else if (!strcmp(type, "--map-header-width")) {
+        uint32_t seed;
+        uint8_t home,found=0u,bits[ST_MAP_REACHABLE_BYTES];
+        /* The longest ordinary name is not a trackable quest. Use it as
+         * the current port and a real seven-character disclosed goal at
+         * a three-digit distance. Keep the generated geometry intact. */
+        for(home=0u;home<ST_SYSTEMS;home++)
+            if(!strcmp(st_system_names[home],"Tarchannen"))break;
+        if(home>=ST_SYSTEMS)return 1;
+        for(seed=1UL;seed<2000UL && !found;++seed){
+            if(!st_game_new(&game,seed,2u))continue;
+            if(st_travel_distance(&game.galaxy.systems[home],
+                                  &game.galaxy.systems[ST_EVENT_GEMULON])<100u)continue;
+            game.current=home;
+            if(!st_map_reachable_set(&game,bits))continue;
+            found=1u;
+        }
+        if(!found)return 1;
+        game.campaign_extra.invasion=1u;
+        game.campaign_extra.invasion_location=ST_EVENT_NO_LOCATION;
+        st_game_mark_visited(&game,home);st_game_quotes(&game);
     } else if (!strcmp(type, "--quest-navigator") || !strcmp(type, "--local-trade-chart") ||
                !strcmp(type, "--local-low-fuel-quest")) {
         uint32_t seed;
