@@ -1,8 +1,7 @@
-/* Keep the bank screens and 32-bit amount editing out of the crowded
- * controller bank (5); the finance art initializer is in bank 9.
+/* Keep bank screens, amount editor and their artwork in roomy ROM bank18.
  * Original Bank.c rules remain in the existing backend. GPL-2.0-or-later.
  */
-#pragma bank 2
+#pragma bank 18
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -13,13 +12,29 @@
 #include "recovery.h"
 #include "ui_input.h"
 
-static void amount(uint32_t value){
-    char digits[11];
-    uint8_t i=0u;
-    do{digits[i++]=(char)('0'+value%10UL);value/=10UL;}while(value);
-    while(i)putchar(digits[--i]);
+/* Bounded decimal conversion: at most nine subtractions per place.
+ * Shared by the hall and exact amount/coverage screens, full uint32_t. */
+static uint8_t decimal_tiles(uint8_t *out,uint32_t value){
+    static const uint32_t places[]={1000000000UL,100000000UL,10000000UL,
+        1000000UL,100000UL,10000UL,1000UL,100UL,10UL,1UL};
+    uint8_t i,n=0u;
+    for(i=0u;i<10u;i++){
+        uint8_t digit=0u;
+        uint32_t place=places[i];
+        while(value>=place){value-=place;++digit;}
+        if(digit||n||i==9u)out[n++]=(uint8_t)('0'-' '+digit);
+    }
+    return n;
 }
-void st_finance_begin(void) __banked;
+static void amount(uint32_t value){
+    uint8_t tiles[10],n=decimal_tiles(tiles,value),i;
+    for(i=0u;i<n;i++)putchar(tiles[i]+' ');
+}
+void st_finance_begin(const char *world) __banked;
+void st_finance_hall(const char *world) __banked;
+#ifdef ST_BANK_MEDIUM_HEADINGS
+void st_finance_medium_heading(const char *label) __banked;
+#endif
 
 static void balances(const STGame *g){
     gotoxy(0,4);printf("ACCOUNT BALANCE");
@@ -55,35 +70,67 @@ uint8_t st_bank_edit_commit(STGame *g,const STBankAmount *edit) ST_GAME_BANKED {
     uint32_t changed=edit->repay?st_game_repay(g,edit->amount):st_game_borrow(g,edit->amount);
     return changed?(edit->repay?2u:1u):0u;
 }
+/* The main bank is an illustrated location, not a second menu step.
+ * Only the existing amount/coverage pages retain their dense layout. */
+static void hall_color(uint8_t row,uint8_t role){
+    fill_bkg_rect_attributes(1u,row,18u,1u,role);
+    VBK_REG=VBK_TILES;
+}
+/* Publish only the reserved text cells, keeping the side rails untouched.
+ * Batch literal and decimal glyphs rather than waiting per printf glyph. */
+static uint8_t hall_label(uint8_t *tiles,const char *label){
+    uint8_t n=0u;
+    while(n<18u && *label)tiles[n++]=(uint8_t)(*label++-' ');
+    return n;
+}
+static void hall_text(uint8_t row,const char *label){
+    uint8_t tiles[18],n=hall_label(tiles,label);
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(1u,row,n,1u,tiles);
+}
+static void hall_amount(uint8_t row,const char *label,uint32_t value){
+    uint8_t tiles[18]={0},digits[10],n,i,x;
+    /* Fixed labels occupy at most eight cells. Right-align even the full
+     * uint32_t value in the remaining cells; no truncation or wrapping. */
+    hall_label(tiles,label);
+    n=decimal_tiles(digits,value);
+    x=18u-n;
+    for(i=0u;i<n;i++)tiles[x+i]=digits[i];
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(1u,row,18u,1u,tiles);
+}
 void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
-    st_finance_begin();
-    gotoxy(0,3);printf("GALACTIC BANK");
-    balances(g);
-    if(g->debt){
-        gotoxy(0,7);printf(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?"BUY/WARP BLOCKED":"Buy/warp max: 100k");
-        st_ui_color_row(7u,g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?ST_UI_DANGER:ST_UI_INFO);
-    }
-    gotoxy(0,8);printf("Loan available:");
-    gotoxy(0,9);amount(st_game_available_loan(g));
-    gotoxy(0,10);printf("UP: LOAN DN: REPAY");
-    gotoxy(0,11);printf("Debt: 10%% / warp");
-    gotoxy(0,12);
-    if(feedback==1u)printf("Loan received");
-    if(feedback==2u)printf("Debt repaid");
-    if(feedback==3u)printf("NO FUNDS / LIMIT");
-    gotoxy(0,13);printf("RIGHT: COVERAGE");
-    gotoxy(0,14);printf("A: BORROW 500");
-    gotoxy(0,15);printf("SELECT: PAY 500");
-    gotoxy(0,16);printf("B: BACK");
-    gotoxy(0,17);printf("START: SAVE");
-    st_ui_color_row(9u,ST_UI_INFO);
-    st_ui_color_row(10u,ST_UI_HEADING);
-    st_ui_color_row(13u,ST_UI_HEADING);
-    if(feedback)st_ui_color_row(12u,feedback==3u?ST_UI_DANGER:ST_UI_GOOD);
+    st_finance_hall(st_system_names[g->current]);
+    hall_amount(8u,"Credits:",g->credits);
+    hall_amount(9u,"Debt:",g->debt);
+    hall_amount(10u,"Loan:",st_game_available_loan(g));
+    hall_text(11u,"Debt: 10% / warp");
+    /* A zero balance already says there is no debt. Use the empty
+     * line to separate the ledger from controls; retain every warning. */
+    if(g->debt)hall_text(12u,g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?"BUY/WARP BLOCKED":"Buy/warp max: 100k");
+    hall_text(13u,"UP:LOAN DN:REPAY");
+    hall_text(14u,"A:+500 SEL:-500");
+    hall_text(15u,"RIGHT: COVERAGE");
+    hall_text(16u,"B:BACK START:SAVE");
+    if(feedback==1u)hall_text(17u,"Loan received");
+    if(feedback==2u)hall_text(17u,"Debt repaid");
+    if(feedback==3u)hall_text(17u,"NO FUNDS / LIMIT");
+    hall_color(8u,ST_UI_INFO);
+    hall_color(9u,g->debt>=ST_BANK_DEBT_WARNING?ST_UI_DANGER:g->debt?ST_UI_CAUTION:ST_UI_GOOD);
+    hall_color(10u,ST_UI_INFO);
+    if(g->debt)hall_color(12u,g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?ST_UI_DANGER:ST_UI_INFO);
+    hall_color(13u,ST_UI_HEADING);
+    hall_color(15u,ST_UI_HEADING);
+    hall_color(16u,ST_UI_INFO);
+    if(feedback)hall_color(17u,feedback==3u?ST_UI_DANGER:ST_UI_GOOD);
 }
 void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKED {
-    st_finance_begin();
+    st_finance_begin(st_system_names[g->current]);
+#ifdef ST_BANK_MEDIUM_HEADINGS
+    st_finance_medium_heading(edit->repay?"REPAY DEBT":"BORROW CREDITS");
+#else
     gotoxy(0,3);printf(edit->repay?"REPAY DEBT":"BORROW CREDITS");
+#endif
     balances(g);
     gotoxy(0,8);printf("Maximum: ");amount(edit->limit);
     gotoxy(0,9);printf(edit->repay?"PROPOSED PAYMENT":"PROPOSED LOAN");
@@ -101,8 +148,12 @@ void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKE
 
 /* Keep insurance display with the other infrequent bank screens. */
 void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
-    st_finance_begin();
+    st_finance_begin(st_system_names[g->current]);
+#ifdef ST_BANK_MEDIUM_HEADINGS
+    st_finance_medium_heading("SHIP COVERAGE");
+#else
     gotoxy(0,3);printf("SHIP COVERAGE");
+#endif
     gotoxy(0,4);printf(g->services.escape_pod?"Pod saves captain":"No pod: death final");
     gotoxy(0,5);printf("Escape pod: %s",g->services.escape_pod ? "READY" : "NONE");
     gotoxy(0,6);printf("Policy: %s",g->services.insurance ? "ACTIVE" : "OFF");

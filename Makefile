@@ -40,7 +40,7 @@ $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h src/dock_hull.c src/dock_hu
 $(ROM): src/ship_showcase.c src/ship_showcase.h src/showcase_art_0.c src/showcase_art_1.c src/showcase_tiles_0.h src/showcase_tiles_1.h src/showcase_unpack.h
 $(ROM): src/crew.c src/crew.h
 $(ROM): src/flight_help.c src/flight_practice.c src/flight_practice.h
-$(ROM): src/port_ui.c src/port_ui.h src/bank_ui.c src/bank_ui.h src/finance_art.c src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h src/service_tip_ui.c src/ui_font.h
+$(ROM): src/port_ui.c src/port_ui.h src/bank_ui.c src/bank_ui.h src/finance_art.c src/bank_hall_tiles.h src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h src/service_tip_ui.c src/ui_font.h
 ifneq (,$(findstring -DST_UI_FONT_PREVIEW,$(GBC_CPPFLAGS)))
 $(ROM): src/ui_font.c src/ui_font_tiles.h
 endif
@@ -347,3 +347,10 @@ build/test_quest_interactions: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_ques
 test-ui-font-review: $(ROM) $(CAREER_REPLAY_PLANNER)
 	$(MAKE) ROM=build/starport-trader-font-review.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW"
 	$(PYTHON) scripts/emulator_font_review.py $(ROM) build/starport-trader-font-review.gbc $(CAREER_REPLAY_PLANNER) --output build/font-review
+
+# Opt-in comparisons: ordinary ROM remains untouched.
+.PHONY: test-bank-font-review
+test-bank-font-review: $(ROM) $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/bank-thin.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW"
+	$(MAKE) ROM=build/bank-medium.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_BANK_MEDIUM_HEADINGS"
+	$(PYTHON) scripts/emulator_bank_font_review.py $(ROM) build/bank-thin.gbc build/bank-medium.gbc $(CAREER_REPLAY_PLANNER) --output build/bank-font-review

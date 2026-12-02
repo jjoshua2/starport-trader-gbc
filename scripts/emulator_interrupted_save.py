@@ -22,6 +22,16 @@ MAGIC = b"STG1"
 HEADER = 14
 
 
+def on_bank(p):
+    # Local branch heading replaces the old generic name. Require the
+    # full account controls and both balances before calling it a bank.
+    rows = screen_lines(p)
+    return (rows[0].endswith(" Bank")
+            and bytes(p.memory[1,0x9820:0x9834])==bytes([15])*6+bytes([14])*8+bytes([15])*6
+            and rows[8].startswith("Credits: ") and rows[9].startswith("Debt: ")
+            and rows[16] == "B:BACK START:SAVE")
+
+
 def bank(p, n=0):
     return bytes(p.memory[n, 0xA000:0xBFFF]) + bytes([p.memory[n, 0xBFFF]])
 
@@ -113,7 +123,7 @@ def capture(p, action, size, label, manual_if_deferred=False, loading=False, car
             if not changed_cuts or changed_cuts[-1][1] != snap:
                 changed_cuts.append((frame, snap))
         if manual_if_deferred and frame == 180 and first_cut is None:
-            assert "GALACTIC BANK" in screen_lines(p), (label, screen_lines(p))
+            assert on_bank(p), (label, screen_lines(p))
             p.button_press("start")
             manual = True
             action_frame = frame
@@ -173,7 +183,7 @@ def cold_check(rom, cuts, label, old, new, size):
                 else:
                     assert f"Credits: {credits}" in rows, (label, name, rows)
                     open_hub_option(p, "BANK")
-                    assert f"Debt: {debt}" in screen_lines(p), (label, name, screen_lines(p))
+                    assert screen_lines(p)[9]==f"Debt:{debt:>13}", (label, name, screen_lines(p))
                 assert not p.memory[0xFF4D] & 0x80, (label, name, "turbo leaked")
                 # Viewing or loading a checkpoint does not repair or rewrite it.
                 assert cartridge(p) == raw, (label, name, "cold boot altered SRAM")
@@ -302,11 +312,11 @@ def main(rom, planner=None):
             open_hub_option(p, "BANK")
             cuts, target, count = capture(p, "a", size, "borrow 500", manual_if_deferred=True)
             scenarios.append(("borrow 500", cuts, (1000, 0, False, False), (1500, 500, False, False), target, count))
-            if "GALACTIC BANK" not in screen_lines(p):
+            if not on_bank(p):
                 open_hub_option(p, "BANK")
             cuts, target, count = capture(p, "select", size, "repay 500", manual_if_deferred=True)
             scenarios.append(("repay 500", cuts, (1500, 500, False, False), (1000, 0, False, False), target, count))
-            if "GALACTIC BANK" in screen_lines(p):
+            if on_bank(p):
                 press(p, "b")
             open_hub_option(p, "CAREER")
             press(p, "a")

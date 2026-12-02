@@ -130,6 +130,13 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         if(!st_career_copy_name(game.commander_name,result.name))return 1;
         (void)st_scores_insert(&scores,&result);
         (void)st_scores_insert(&scores,&loss);
+    } else if (!strcmp(type,"--bank-frolix") || !strcmp(type,"--bank-tarchannen")){
+        uint8_t w;
+        const char *name=!strcmp(type,"--bank-frolix")?"Frolix":"Tarchannen";
+        for(w=0u;w<ST_SYSTEMS;w++)if(!strcmp(st_system_names[w],name))break;
+        if(w>=ST_SYSTEMS)return 1;
+        game.current=w;
+        st_game_quotes(&game);
     } else if (!strcmp(type, "--ui-layout-extremes")) {
         STHighScore result={"ABCDEFGHIJKLMNOPQRST",ST_SCORE_RETIRED,2u,65535u,99999999L};
         /* Synthetic, current-format layout fixture. Not a claim of a
