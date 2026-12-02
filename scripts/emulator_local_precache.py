@@ -24,7 +24,7 @@ def run(rom,initial,target,expected=None,preview=False):
         shutil.copyfile(rom,local)
         local.with_suffix(".gbc.ram").write_bytes(initial)
         p=boot(local)
-        starts=[];slices=[];hits=[];seals=[];by_phase={}
+        starts=[];slices=[];hits=[];seals=[];by_phase={};preparations=[];init_cycles=[]
         try:
             if preview:
                 names=symbols(rom.with_suffix(".noi"))
@@ -34,7 +34,10 @@ def run(rom,initial,target,expected=None,preview=False):
                 def begin(_):
                     assert not starts
                     assert not p.memory[0xff4d]&0x80
-                    starts.append((p._cycles(),p.memory[phase_addr]))
+                    phase=p.memory[phase_addr]
+                    cycle=p._cycles()
+                    if phase==0:init_cycles[:]=[cycle]
+                    starts.append((cycle,phase))
                 def end(_):
                     assert len(starts)==1
                     cycle,phase=starts.pop()
@@ -48,7 +51,14 @@ def run(rom,initial,target,expected=None,preview=False):
                 hook("st_local_precache_work",begin)
                 hook("st_local_precache_slice_end",end)
                 hook("st_local_cache_try_dma",lambda _:hits.append(p._cycles()))
-                hook("st_local_cache_seal",lambda _:seals.append(p._cycles()))
+                def seal(_):
+                    cycle=p._cycles()
+                    seals.append(cycle)
+                    # Only count cache seals performed by the idle worker,
+                    # not the ordinary synchronous fallback.
+                    if starts and init_cycles:
+                        preparations.append(cycle-init_cycles[-1])
+                hook("st_local_cache_seal",seal)
             press(p,"a",settle=1200)
             before=cartridge(p);protected=guards(p)
             if target:
@@ -64,7 +74,10 @@ def run(rom,initial,target,expected=None,preview=False):
             p.tick(180)
             if preview:
                 report_phases()
-                assert slices and seals and not starts,(len(slices),len(seals),starts)
+                assert slices and seals and preparations and not starts,(len(slices),len(seals),starts)
+                print(f"PRECACHE ready latest={preparations[-1]/70224:.2f} frames "
+                      f"({preparations[-1]/4194304*1000:.1f}ms), "
+                      f"all={[round(v/70224,2) for v in preparations]}",flush=True)
                 prior=len(hits)
             out=[]
             def step(key,label):

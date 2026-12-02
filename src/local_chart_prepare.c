@@ -181,15 +181,16 @@ void st_local_precache_work(const STGame *g,uint8_t tracked){
                 uint8_t lo,hi;
                 if(l->y+7u<=top || l->y>=top+8u)continue;
                 /* Packed font padding is zero; the exact width bounds
-                 * all changed tiles. At most two scanlines per slice. */
+                 * all changed tiles. Wide names use one scanline per
+                 * slice to bound transfer + shift/merge work. */
                 lo=l->y>top?l->y-top:0u;
                 if(m.scan>lo)lo=m.scan;
                 hi=l->y+7u-top;
                 if(hi>8u)hi=8u;
-                stop=lo+2u;
-                if(stop>hi)stop=hi;
                 first=l->x>>3u;
                 end=((l->x+l->width-1u)>>3u)+1u;
+                stop=lo+(end-first>=5u?1u:2u);
+                if(stop>hi)stop=hi;
                 prep_span(&strip,first,end,1u);
                 st_local_raster_label_rows(&strip,m.row,l,lo,stop);
                 prep_span(&strip,first,end,0u);
