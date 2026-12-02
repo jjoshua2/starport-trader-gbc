@@ -552,7 +552,7 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
         publish_strip(&strip,row);
     }
 #ifdef ST_LOCAL_MARKER_CACHE_ENABLED
-    if(cached)st_local_markers_restore(g,scale);
+    if(cached)st_local_markers_restore();
     else{
         st_local_markers_draw(g,points,n);
         /* Publish validity only after both raster and marker records. */

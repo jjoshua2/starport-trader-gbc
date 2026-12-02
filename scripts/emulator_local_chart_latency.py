@@ -66,14 +66,14 @@ def transition(p,key,label,expected=None):
     assert state(p)==expected,(label,"display or OAM changed after completed frame")
     return frame
 
-def protected_wram(p,tail=4007):
-    # Bank 3 legitimately belongs to the galaxy map. Bank 4 owns
-    # offsets 0..4006 (CPU cache) or 0..4085 (marker cache). Check
-    # the entire remaining tail and every unrelated spare bank.
+def protected_wram(p,marker_tail=0):
+    # Bank 3 belongs to the galaxy map. Bank 4 owns offsets 0..4006.
+    # Bank 6 owns 0..156 only in the complete-OAM candidate; protect
+    # all other bytes and every unrelated spare bank.
     def region(bank,start):
         return bytes(p.memory[bank,start:0xdfff])+bytes([p.memory[bank,0xdfff]])
     assert (p.memory[0xff70]&7)<=1, "live stack bank was not restored"
-    return tuple(region(b,0xd000) for b in (2,5,6,7))+(region(4,0xd000+tail),)
+    return tuple(region(b,0xd000) for b in (2,5,7))+(region(4,0xd000+4007),region(6,0xd000+marker_tail))
 
 
 def exercise(rom,initial,target=None,expected=None,marker_candidate=False):
@@ -95,7 +95,7 @@ def exercise(rom,initial,target=None,expected=None,marker_candidate=False):
                 press(p,"a");press(p,"b");press(p,"b")
             page(p,"hub")
             out=[]
-            tail=4086 if marker_candidate else 4007
+            tail=157 if marker_candidate else 0
             guards=protected_wram(p,tail) if "--cache" in sys.argv or "--markers" in sys.argv else None
             marker_calls=[]
             if marker_candidate and "--markers" in sys.argv:
@@ -112,15 +112,14 @@ def exercise(rom,initial,target=None,expected=None,marker_candidate=False):
                     if label.startswith("local"):
                         name="st_local_markers_restore" if label in ("local-scale","local-repeat") else "st_local_markers_draw"
                         assert observed==[name],(label,observed)
-                        count=p.memory[4,0xd000+4007]
+                        count=p.memory[6,0xd000]
                         assert 1<=count<=39,(label,count)
                         for slot in range(1,count+1):
-                            world=p.memory[4,0xd000+4007+2*slot-1]
-                            style=p.memory[4,0xd000+4007+2*slot]
-                            assert world<120 and (style&7)<=4 and (style>>3)<=3,(label,slot,world,style)
+                            start=0xd001+4*(slot-1)
+                            raw=bytes(p.memory[6,start:start+4])
                             addr=0xfe00+slot*4
-                            assert p.memory[addr]>0 and p.memory[addr+1]>0,(label,slot)
-                            assert p.memory[addr+2]==240+(style&7) and p.memory[addr+3]==style>>3,(label,slot,style)
+                            assert raw==bytes(p.memory[addr:addr+4]),(label,slot,raw)
+                            assert raw[0]>0 and raw[1]>0 and 240<=raw[2]<=244 and raw[3]<=3,(label,slot,raw)
                         assert all(p.memory[0xfe00+slot*4]==0 for slot in range(count+1,40)),(label,count)
                     else:assert not observed,(label,observed)
                 if guards is not None:
@@ -142,8 +141,8 @@ def exercise(rom,initial,target=None,expected=None,marker_candidate=False):
                 p.memory[4,0xd000]=p.memory[4,0xd000]^0xff
                 if marker_candidate and "--markers" in sys.argv:
                     # Invalidation must discard the admitted-marker list too.
-                    p.memory[4,0xd000+4007]=0xff
-                    p.memory[4,0xd000+4008]=0xff
+                    p.memory[6,0xd000]=0xff
+                    p.memory[6,0xd001]=0xff
                 step("b","local-invalidated")
                 step("b","hub")
             assert cartridge(p)==before,"Read-only navigation wrote cartridge SRAM"

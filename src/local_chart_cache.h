@@ -13,10 +13,10 @@
 #define ST_LOCAL_CACHE_KEY_BYTES (5u+ST_MAP_REACHABLE_BYTES+ST_MAP_QUEST_MAX)
 #ifndef ST_LOCAL_MARKER_CACHE_REFERENCE
 #define ST_LOCAL_MARKER_CACHE_ENABLED
-/* Count plus 39 (world, packed tile/palette) pairs. Only the raster's
- * exact key and uninterrupted-session validity authorize these records. */
-#define ST_LOCAL_MARKER_CACHE_OFFSET (ST_LOCAL_CACHE_KEY_OFFSET+ST_LOCAL_CACHE_KEY_BYTES)
-#define ST_LOCAL_MARKER_CACHE_BYTES (1u+39u*2u)
+/* Bank 6: count plus complete OAM prefix, y/x/tile/attributes.
+ * Bank 4 remains unchanged; slot 0 and unused slots are never cached. */
+#define ST_LOCAL_MARKER_CACHE_BYTES (1u+39u*4u)
+void st_local_marker_copy(uint8_t *live,uint16_t offset,uint16_t size,uint8_t restore) ST_GAME_BANKED;
 #endif
 void st_local_cache_reset(void) ST_GAME_BANKED;
 uint8_t st_local_cache_match(const uint8_t *key) ST_GAME_BANKED;

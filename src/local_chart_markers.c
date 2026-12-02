@@ -81,9 +81,6 @@ static void local_markers_begin(void){
 }
 void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n) ST_GAME_BANKED {
     uint8_t scanlines[ST_LOCAL_HEIGHT],i,pass,slot=1u;
-#ifdef ST_LOCAL_MARKER_CACHE_ENABLED
-    uint8_t records[ST_LOCAL_MARKER_CACHE_BYTES];
-#endif
     memset(scanlines,0,sizeof(scanlines));
     local_markers_begin();
     /* Home first, then all reachable stops, then distant worlds.
@@ -106,49 +103,33 @@ void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n)
         set_sprite_tile(slot,tile);
         set_sprite_prop(slot,tech>>1u);
         move_sprite(slot,(uint8_t)(ST_LOCAL_X+p->x+4u),(uint8_t)(ST_LOCAL_Y+p->y+12u));
-#ifdef ST_LOCAL_MARKER_CACHE_ENABLED
-        /* Preserve the admission order and exact tile/palette. Each
-         * world fits in one byte; five tile variants and four palettes
-         * require only five bits. Unadmitted slots remain hidden. */
-        records[slot*2u-1u]=p->world;
-        records[slot*2u]=(uint8_t)((tile-TECH_TILE)|((tech>>1u)<<3u));
-#endif
         ++slot;
     }
 #ifdef ST_LOCAL_MARKER_CACHE_ENABLED
-    records[0]=slot-1u;
-    /* Only the initialized prefix is live. Unused slots are always
-     * hidden and a stale suffix is never read by the restore loop. */
-    st_local_cache_copy(records,ST_LOCAL_MARKER_CACHE_OFFSET,(uint16_t)(slot*2u-1u),0u);
+    /* Snapshot only admitted slots from GBDK's fixed C000 shadow OAM.
+     * No per-world record construction and no bank-1 ferry for pixels.
+     * Leave the moving selection (slot 0) and hidden suffix live. */
+    {
+        uint8_t count=slot-1u;
+        st_local_marker_copy(&count,0u,1u,0u);
+        st_local_marker_copy((uint8_t *)&shadow_OAM[1],1u,(uint16_t)count*4u,0u);
+    }
 #endif
     SHOW_SPRITES;
 }
 #ifdef ST_LOCAL_MARKER_CACHE_ENABLED
-/* Only the already admitted markers are projected on a hit. The
- * raster key and dispatcher guarantee unchanged galaxy geometry,
- * technology, fuel, quests and scale. Keep normal sprite setup and
- * hide all unused slots exactly as on a miss; selection remains live. */
-void st_local_markers_restore(const STGame *g,uint8_t scale) ST_GAME_BANKED {
-    uint8_t records[ST_LOCAL_MARKER_CACHE_BYTES],slot,count;
-    const STSystem *home=&g->galaxy.systems[g->current];
-    st_local_cache_copy(records,ST_LOCAL_MARKER_CACHE_OFFSET,sizeof(records),1u);
-    count=records[0];
+/* The complete admitted OAM prefix is valid only under the raster
+ * cache's exact key and dispatcher lifetime. GBDK shadow OAM lives
+ * in fixed WRAM; the bank-6 copy never leaves the stack remapped.
+ * Hide all slots first just as on a miss, retain the existing hidden
+ * suffix's x/tile/attributes, then restore only the admitted prefix. */
+typedef char oam_record_size[(sizeof(shadow_OAM[0])==4u)?1:-1];
+void st_local_markers_restore(void) ST_GAME_BANKED {
+    uint8_t count;
+    st_local_marker_copy(&count,0u,1u,1u);
     if(count>39u)count=39u;
     local_markers_begin();
-    for(slot=1u;slot<=count;slot++){
-        uint8_t world=records[slot*2u-1u],style=records[slot*2u];
-        const STSystem *w;
-        int16_t dx,dy,x,y;
-        if(world>=ST_SYSTEMS || (style&7u)>4u || (style>>3u)>3u)continue;
-        w=&g->galaxy.systems[world];
-        dx=(int16_t)w->x-home->x;dy=(int16_t)w->y-home->y;
-        x=ST_LOCAL_WIDTH/2+dx+dx+(scale==3u?dx:0);
-        y=ST_LOCAL_HEIGHT/2+dy+dy+(scale==3u?dy:0);
-        if(x<4 || x>=ST_LOCAL_WIDTH-4 || y<4 || y>=ST_LOCAL_HEIGHT-4)continue;
-        set_sprite_tile(slot,TECH_TILE+(style&7u));
-        set_sprite_prop(slot,style>>3u);
-        move_sprite(slot,(uint8_t)(ST_LOCAL_X+x+4),(uint8_t)(ST_LOCAL_Y+y+12));
-    }
+    st_local_marker_copy((uint8_t *)&shadow_OAM[1],1u,(uint16_t)count*4u,1u);
     SHOW_SPRITES;
 }
 #endif
