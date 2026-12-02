@@ -429,6 +429,9 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
 #endif
 #ifdef ST_LOCAL_CACHE_ENABLED
     uint8_t key[ST_LOCAL_CACHE_KEY_BYTES],cached;
+#ifndef ST_LOCAL_CACHE_DMA_REFERENCE
+    uint8_t dma_restored=0u;
+#endif
     typedef char cache_geometry[(COLS==ST_LOCAL_CACHE_COLS && ROWS==ST_LOCAL_CACHE_ROWS)?1:-1];
 #endif
     uint8_t radius=g->fuel>20u?40u:(uint8_t)(scale*g->fuel);
@@ -520,6 +523,9 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     fill_bkg_rect_attributes(1u,2u,COLS,ROWS,0x0eu);
 #endif
     VBK_REG=VBK_TILES;
+#if defined(ST_LOCAL_CACHE_ENABLED) && !defined(ST_LOCAL_CACHE_DMA_REFERENCE)
+    if(cached)dma_restored=st_local_cache_try_dma();
+#endif
     for(row=0u;row<ROWS;row++){
         uint8_t y;
 #ifndef ST_LOCAL_CHART_REFERENCE
@@ -527,7 +533,16 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
         const Point *p;
 #endif
 #ifdef ST_LOCAL_CACHE_ENABLED
-        if(cached){restore_strip(&strip,row);continue;}
+        if(cached){
+#ifndef ST_LOCAL_CACHE_DMA_REFERENCE
+            if(dma_restored){
+                st_local_cache_copy(strip.used,ST_LOCAL_CACHE_TILE_BYTES+(uint16_t)row*COLS,COLS,1u);
+                set_bkg_tiles(1u,2u+row,COLS,1u,strip.used);
+                continue;
+            }
+#endif
+            restore_strip(&strip,row);continue;
+        }
 #endif
         memset(&strip,0,sizeof(strip));
         if(!row || row==ROWS-1u)for(i=0u;i<COLS;i++){
