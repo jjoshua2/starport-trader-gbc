@@ -50,7 +50,7 @@ $(ROM): src/ending_art.c src/ending_art.h src/ending_tiles.h
 $(ROM): src/captain_names.c src/captain_names.h src/captain_name_ui.c
 $(ROM): src/recovery.c src/recovery.h
 $(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h
-$(ROM): src/event_art.c src/event_art.h src/event_tiles.h src/quest_scene_routes.h src/quest_scene_legacy_text.h
+$(ROM): src/event_art.c src/event_art.h src/event_tiles.h src/quest_scene_routes.h src/quest_scene_legacy_text.h src/quest_scene_dynamic.h
 ifneq (,$(findstring -DST_WIDE_MOON_OFFER,$(GBC_CPPFLAGS)))
 ifeq ($(ROM_BANKS),32)
 $(error Wide moon offer review requires ROM_BANKS >= 64)
@@ -414,3 +414,9 @@ test-quest-batch2-review: $(CAREER_REPLAY_PLANNER)
 	$(MAKE) ROM=build/quest-batch2-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS"
 	$(MAKE) ROM=build/quest-batch2-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2"
 	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-batch2-small.gbc build/quest-batch2-wide.gbc $(CAREER_REPLAY_PLANNER) --batch 2
+
+.PHONY: test-quest-batch3-review
+test-quest-batch3-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/quest-batch3-small.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2"
+	$(MAKE) ROM=build/quest-batch3-wide.gbc GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3"
+	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-batch3-small.gbc build/quest-batch3-wide.gbc $(CAREER_REPLAY_PLANNER) --batch 3

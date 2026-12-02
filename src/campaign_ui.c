@@ -40,6 +40,16 @@ static void line(uint8_t y,const char *s){
         set_bkg_tiles(0u,y,n,1u,tiles);
     }
 }
+/* Shared typed slots, resolved only from the event's disclosed state.
+ * The precomposed map reserves a blank row for each dynamic value. */
+enum { ST_QUEST_SLOT_WILD_LEAVES, ST_QUEST_SLOT_DRAGONFLY_TARGET };
+static void quest_dynamic_line(const STGame *g,uint8_t y,uint8_t slot){
+    if(slot==ST_QUEST_SLOT_WILD_LEAVES){
+        if(g->wild.status==1u)line(y,"Wild will leave");
+    }else if(slot==ST_QUEST_SLOT_DRAGONFLY_TARGET){
+        line(y,st_system_names[st_boss_dragonfly_target(g->dragonfly_status+1u)]);
+    }
+}
 #ifdef ST_STORY_MEDIUM_HEADINGS
 static void event_title(uint8_t row,const char *src){
     char title[21];
@@ -65,6 +75,10 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         /* Every precomposed scene reserves the live world label and
          * row 16 for a refusal. Never draw a warning over art or text. */
         line(0,st_system_names[g->current]);
+        switch(event){
+#include "quest_scene_dynamic.h"
+            default:break;
+        }
         if(feedback!=255u && feedback!=ST_TRADE_NONE){
             fill_bkg_rect(0u,16u,20u,1u,0u);
             if(feedback==ST_TRADE_NO_FUNDS)line(16,"Not enough credits");
@@ -88,10 +102,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
 #include "quest_scene_legacy_text.h"
         case ST_EVENT_MONSTER_REWARD:
             EVENT_TITLE("MONSTER DEFEATED");line(7,"Acamar thanks you.");line(10,"Reward: 15000 cr");break;
-        case ST_EVENT_DRAGONFLY_OFFER:
-            EVENT_TITLE("STOLEN DRAGONFLY");line(7,"Follow the ship to");line(8,"Baratas.");break;
-        case ST_EVENT_DRAGONFLY_CLUE:
-            EVENT_TITLE("DRAGONFLY SIGHTING");line(7,"Follow it to:");line(8,st_system_names[st_boss_dragonfly_target(g->dragonfly_status+1u)]);break;
         case ST_EVENT_DRAGONFLY_REWARD:
             EVENT_TITLE("DRAGONFLY DESTROYED");line(7,"Claim the reward.");break;
         case ST_EVENT_LIGHTNING_SHIELD:
@@ -136,10 +146,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         case ST_EVENT_WILD_DELIVERY:
             EVENT_TITLE("WILD ARRIVES");line(7,"Your record is clear.");
             line(9,"Zeethibal is now");line(10,"available for hire.");break;
-        case ST_EVENT_REACTOR_PICKUP:
-            EVENT_TITLE("MORGAN'S REACTOR");line(7,"Deliver to Nix.");
-            line(8,"Needs 15 cargo bays");line(10,"Dangerous cargo.");
-            if(g->wild.status==1u)line(11,"Wild will leave");break;
         case ST_EVENT_REACTOR_DELIVER:
             EVENT_TITLE("REACTOR DELIVERED");line(7,"Morgan thanks you.");
             line(9,"Claim special laser");break;
@@ -152,10 +158,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         case ST_EVENT_TRIBBLE_SELL:
             EVENT_TITLE("TRIBBLE BUYER");line(7,"Sell all tribbles.");
             gotoxy(0,10);printf("Reward: ");amount(st_tribbles(g)>>1);printf(" cr");break;
-        case ST_EVENT_SCARAB_OFFER:
-            EVENT_TITLE("SCARAB STOLEN");line(7,"Find it at the exit");
-            line(8,"of a wormhole.");
-            line(10,"Pulse/Morgan lasers");line(11,"can pierce its hull.");break;
         case ST_EVENT_SCARAB_DESTROYED:
             EVENT_TITLE("SCARAB DESTROYED");line(7,"Claim your reward.");break;
         case ST_EVENT_HULL_UPGRADE:

@@ -269,6 +269,13 @@ def active_quest_scene(title):
 def quest_art_rows(scene):
     return 16-len(scene["rows"])
 
+def quest_scene_details(scene,dynamic=None):
+    values=dynamic or {}
+    slots={row[2] for row in scene["rows"] if len(row)>2}
+    assert set(values)==slots,(scene["id"],values,slots)
+    assert all(isinstance(v,str) and len(v)<=20 and all(32<=ord(c)<127 for c in v) for v in values.values()),values
+    return [values[row[2]] if len(row)>2 else row[1] for row in scene["rows"]]
+
 @lru_cache(maxsize=None)
 def quest_offer_data(scene,suffix):
     name=scene+"_offer_"+suffix
@@ -282,12 +289,13 @@ def quest_offer_match(p):
         if not active_quest_scene(title):continue
         n=quest_art_rows(scene)*32
         name=scene["id"]
-        if bytes(p.memory[1,0x9800:0x9800+n])==quest_offer_data(name,"attrs")[:n]:
-            if bytes(p.memory[0,0x9800+12:0x9800+n])==quest_offer_data(name,"map")[12:n]:
+        # Include the actual heading row to distinguish a shared art asset.
+        if bytes(p.memory[1,0x9800:0x9800+n+32])==quest_offer_data(name,"attrs")[:n+32]:
+            if bytes(p.memory[0,0x9800+12:0x9800+n+32])==quest_offer_data(name,"map")[12:n+32]:
                 return title,name
     return None
 
-def check_quest_offer(p,title,warning=None):
+def check_quest_offer(p,title,warning=None,dynamic=None):
     scene=QUEST_SCENES[title]
     name=scene["id"]
     assert quest_offer_match(p)==(title,name)
@@ -295,6 +303,11 @@ def check_quest_offer(p,title,warning=None):
     assert story_tile_bytes(p,1,0,len(tiles)//16)==tiles
     expected=bytearray(quest_offer_data(name,"map"))
     expected_attrs=bytearray(quest_offer_data(name,"attrs"))
+    details=quest_scene_details(scene,dynamic)
+    for i,row in enumerate(scene["rows"]):
+        if len(row)>2:
+            offset=(quest_art_rows(scene)+i)*32
+            expected[offset:offset+20]=bytes(ord(c)-32 for c in details[i].ljust(20))
     if warning:
         expected[512:532]=bytes(ord(c)-32 for c in warning.ljust(20))
         expected_attrs[512:532]=bytes([5])*20

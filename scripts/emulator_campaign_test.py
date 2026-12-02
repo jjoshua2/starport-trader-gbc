@@ -7,7 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS, read_hub_fuel, check_story_frame, check_story_heading, check_wide_moon, check_wide_jarek, check_wide_experiment, check_quest_offer, active_quest_scene, quest_art_rows
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS, read_hub_fuel, check_story_frame, check_story_heading, check_wide_moon, check_wide_jarek, check_wide_experiment, check_quest_offer, active_quest_scene, quest_art_rows, quest_scene_details
 from generate_encounter_tiles import SPECIALS
 
 
@@ -70,7 +70,7 @@ DISTINCT_SCENES = {
 observed_scenes = {}
 
 
-def open_event(emulator, title):
+def open_event(emulator, title, dynamic=None):
     moon=title=="MOON FOR SALE" and os.environ.get("STORY_WIDE_REVIEW")=="1"
     scene=active_quest_scene(title)
     immersive=scene is not None
@@ -87,7 +87,7 @@ def open_event(emulator, title):
         assert not emulator.memory[0xFF4D]&0x80,"Event entered turbo"
         rows=screen_lines(emulator)
         if immersive:
-            details=[r[1] for r in scene["rows"]]
+            details=quest_scene_details(scene,dynamic)
             complete=(rows[title_row:16]==details and rows[16]=="" and rows[17]=="A: ACCEPT  B: BACK" and rows[0].isalpha())
         else:
             complete=rows[15]=="A: ACCEPT" and rows[17]=="B: PORT REPORT"
@@ -112,7 +112,7 @@ def open_event(emulator, title):
     if moon:
         check_wide_moon(emulator)
     elif immersive:
-        check_quest_offer(emulator,title)
+        check_quest_offer(emulator,title,dynamic=dynamic)
     else:
         check_event_art(emulator)
     if title in DISTINCT_SCENES:
@@ -306,7 +306,7 @@ def check_cargo_quests(build_rom, planner, out):
         rom = fixture(build_rom, planner, temp, "reactor")
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
-        open_event(emulator, "MORGAN'S REACTOR")
+        open_event(emulator, "MORGAN'S REACTOR",dynamic={"wild_leaves":""})
         press(emulator, "a", settle=1200)
         assert "Event completed" in screen_lines(emulator)
         press(emulator, "b")
@@ -404,7 +404,7 @@ def check_boss_quests(build_rom, planner, out):
         rom = fixture(build_rom, planner, temp, "dragonfly-clue")
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
-        open_event(emulator, "DRAGONFLY SIGHTING")
+        open_event(emulator, "DRAGONFLY SIGHTING",dynamic={"dragonfly_target":"Melina"})
         assert "Melina" in screen_lines(emulator)
         press(emulator, "a", settle=1200)
         press(emulator, "b")

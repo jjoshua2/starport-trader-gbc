@@ -219,10 +219,26 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(st_game_encounter_action(&trial,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_WON)break;
         }
         if(seed>256u)return 1;
-    } else if (!strcmp(type,"--campaign-dragonfly-clue")) {
-        game.current=ST_BOSS_BARATAS;
+    } else if (!strcmp(type,"--campaign-dragonfly-clue") ||
+               !strcmp(type,"--campaign-dragonfly-clue-2") || !strcmp(type,"--campaign-dragonfly-clue-3")) {
+        game.dragonfly_status=!strcmp(type,"--campaign-dragonfly-clue-3")?3u:
+                              !strcmp(type,"--campaign-dragonfly-clue-2")?2u:1u;
+        game.current=st_boss_dragonfly_target(game.dragonfly_status);
         game.dragonfly_offer=ST_EVENT_NO_LOCATION;
-        game.dragonfly_status=1u;st_game_quotes(&game);
+        st_game_quotes(&game);
+        if(st_campaign_event(&game)!=ST_EVENT_DRAGONFLY_CLUE)return 1;
+    } else if (!strcmp(type,"--campaign-dragonfly-offer") || !strcmp(type,"--campaign-scarab-offer")) {
+        uint8_t scarab=!strcmp(type,"--campaign-scarab-offer");
+        uint32_t seed;
+        for(seed=1u;seed<=128u;seed++){
+            if(!st_game_new(&game,seed,2u))continue;
+            game.current=scarab?game.scarab_offer:game.dragonfly_offer;
+            if(game.current>=ST_SYSTEMS)continue;
+            if(scarab)game.reputation=40u;
+            st_game_quotes(&game);
+            if(st_campaign_event(&game)==(scarab?ST_EVENT_SCARAB_OFFER:ST_EVENT_DRAGONFLY_OFFER))break;
+        }
+        if(seed>128u)return 1;
     } else if (!strcmp(type, "--campaign-tonic-good") || !strcmp(type, "--campaign-tonic-old")) {
         uint32_t seed;
         uint8_t kind=!strcmp(type,"--campaign-tonic-good")?ST_ENC_BOTTLE_GOOD:ST_ENC_BOTTLE_OLD;
@@ -420,15 +436,31 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.cargo_quests.locations[ST_TRIBBLE_OFFER]=ST_EVENT_NO_LOCATION;
         st_tribbles_set(&game,100000UL);
         st_game_quotes(&game);
-    } else if (!strcmp(type, "--campaign-reactor")) {
+    } else if (!strcmp(type, "--campaign-reactor") ||
+               !strcmp(type,"--campaign-reactor-with-wild") || !strcmp(type,"--campaign-reactor-no-space")) {
         uint32_t seed;
+        uint8_t with_wild=!strcmp(type,"--campaign-reactor-with-wild");
         for(seed=1u;seed<=128u;seed++){
-            if(st_game_new(&game,seed,2u) && game.cargo_quests.locations[ST_REACTOR_OFFER]<ST_SYSTEMS)break;
+            if(st_game_new(&game,seed,2u) && game.cargo_quests.locations[ST_REACTOR_OFFER]<ST_SYSTEMS &&
+               (!with_wild || game.wild.location<ST_SYSTEMS))break;
         }
         if(seed>128u)return 1;
+        if(with_wild){
+            game.current=game.wild.location;game.credits=200000UL;
+            game.galaxy.systems[game.current].market.tech=7u;st_game_quotes(&game);
+            if(st_game_purchase_ship(&game,4u)!=ST_TRADE_OK ||
+               st_game_buy_equipment(&game,ST_EQUIP_WEAPON,1u)!=ST_TRADE_OK)return 1;
+            st_game_set_police_score(&game,-6);
+            if(st_campaign_event(&game)!=ST_EVENT_WILD_PICKUP || st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+        }
         game.current=game.cargo_quests.locations[ST_REACTOR_OFFER];
         game.police_score=-6;game.reputation=40u;
         st_game_quotes(&game);
+        if(!strcmp(type,"--campaign-reactor-no-space")){
+            game.cargo[ST_GOOD_WATER]=st_game_cargo_bays(&game);
+            game.cost_basis[ST_GOOD_WATER]=10UL*game.cargo[ST_GOOD_WATER];
+        }
+        if(st_campaign_event(&game)!=ST_EVENT_REACTOR_PICKUP)return 1;
     } else if (!strcmp(type,"--campaign-port-alerts") ||
                !strcmp(type,"--campaign-port-loan") ||
                !strcmp(type,"--campaign-port-last-warp")){
