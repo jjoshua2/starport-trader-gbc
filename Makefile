@@ -22,6 +22,10 @@ ifeq (,$(findstring -DST_LEGACY_PORTS,$(GBC_CPPFLAGS))$(findstring -DST_FRONTIER
 override GBC_CPPFLAGS += -DST_ALL_PORTS_PREVIEW
 endif
 endif
+# One explicit switch for the complete planetary art candidate.
+ifneq (,$(findstring -DST_ALL_QUEST_ART,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6 -DST_WIDE_QUEST_BATCH7 -DST_WIDE_QUEST_BATCH8 -DST_WIDE_QUEST_BATCH9 -DST_WIDE_QUEST_BATCH10
+endif
 ROM = build/starport-trader-preview.gbc
 GAME_SOURCES = src/original_market.c src/galaxy.c src/quest_seed.c src/quest_scan.c src/game.c src/bank_rules.c \
     src/encounter_game.c src/encounter_trade.c src/encounter_policy.c src/encounter_rules.c src/opponent.c src/encounter_session.c src/arrival.c \

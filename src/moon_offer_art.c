@@ -1,5 +1,5 @@
 /* Native art-first moon offer experiment. GPL-2.0-or-later. */
-#pragma bank 32
+#pragma bank 60
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include "event_art.h"
@@ -13,7 +13,7 @@ static const palette_color_t moon_palette[8]={
     RGB(5,9,15),RGB(10,14,20),RGB(21,22,20),RGB(31,27,19)
 };
 /* Same foreground, LCD-on GDMA policy as the opt-in wide combat
- * experiment. No persistent scratch or unbounded wait. Bank 32 contains
+ * experiment. No persistent scratch or unbounded wait. Bank 60 contains
  * the aligned source, and the current LCDC background addressing is
  * respected (unsigned $8000 or signed $9000 for tile 0). */
 #ifndef ST_MOON_CPU_UPLOAD

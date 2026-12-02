@@ -16,6 +16,8 @@ import emulator_font_review as font
 import emulator_moon_offer_review as moon
 import emulator_jarek_offer_review as jarek
 from emulator_campaign_test import observed_scenes
+from emulator_quest_offers_review import configure
+from verify_quest_bank import verify as verify_quest_bank
 from emulator_startup_parity import run_matched_title as startup
 from profile_startup import symbols
 from emulator_latency_test import FPS
@@ -55,8 +57,9 @@ def main(baseline, thin, combined, planner, out):
 
     # Keep the actual wide-offer/refusal screenshot and SRAM assertions.
     # The review helpers use process-local environment and scene registry.
-    os.environ.update(STORY_FONT_REVIEW="1", STORY_WIDE_REVIEW="1",
-                      STORY_JAREK_REVIEW="1")
+    configure(10,True)
+    for bank_id in (38,46,55,56,57,58,61,62):
+        verify_quest_bank(combined,combined.with_suffix(".map"),bank_id)
     Path("build/smoke").mkdir(parents=True, exist_ok=True)
     for label, review in (("moon", moon), ("jarek", jarek)):
         dest = out / label
@@ -64,8 +67,8 @@ def main(baseline, thin, combined, planner, out):
         observed_scenes.clear()
         review.preview(combined, planner, True, dest)
 
-    env = dict(os.environ, STORY_FONT_REVIEW="1", STORY_WIDE_REVIEW="1",
-               STORY_JAREK_REVIEW="1")
+    configure(10,True)
+    env = dict(os.environ)
     for name, args in (("emulator_flight_practice.py", [combined]),
                        ("emulator_campaign_test.py", [combined, planner])):
         subprocess.run([sys.executable, ROOT / "scripts" / name, *args],
@@ -91,12 +94,12 @@ def main(baseline, thin, combined, planner, out):
                                      ("combined", combined))},
         "flags": ["ST_ALL_PORTS_PREVIEW", "ST_UI_FONT_PREVIEW", "ST_BANK_MEDIUM_HEADINGS",
                   "ST_STORY_MEDIUM_HEADINGS", "ST_WIDE_MOON_OFFER",
-                  "ST_WIDE_JAREK_OFFER"],
+                  "ST_WIDE_JAREK_OFFER", "ST_ALL_QUEST_ART"],
         "port_screens": sorted(a), "startup_frames": starts, "startup_title_samples": title_samples,
         "hardware_verified": False, "visual_quality_accepted": False,
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    print("PASS: all six visual flags coexist in one ROM; exact port/bank maps, "
+    print("PASS: all planetary art and eight-port visual flags coexist in one ROM; exact port/bank maps, "
           "story and quest controller checks, SRAM and startup parity", flush=True)
 
 
