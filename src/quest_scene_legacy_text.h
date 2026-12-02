@@ -31,3 +31,9 @@ case ST_EVENT_SKILL:
     EVENT_TITLE("SKILL INCREASE");line(7,"Improve a random");line(8,"commander skill.");line(10,"Price: 3000 cr");break;
 case ST_EVENT_ERASE_RECORD:
     EVENT_TITLE("ERASE RECORD");line(7,"Clear your police");line(8,"record.");line(10,"Price: 5000 cr");break;
+case ST_EVENT_JAREK_DELIVERY:
+    EVENT_TITLE("JAREK ARRIVES");line(7,"Return Jarek home.");line(10,"Trader skill +1");break;
+case ST_EVENT_MEDICINE_DELIVERY:
+    EVENT_TITLE("ANTIDOTE DELIVERY");line(7,"Deliver the medicine");line(8,"and improve skills.");break;
+case ST_EVENT_ARTIFACT_DELIVERY:
+    EVENT_TITLE("PROFESSOR BERGER");line(7,"Deliver the artifact");line(10,"Reward: 20000 cr");break;

@@ -4,6 +4,9 @@ import {scenes,pack} from './quest_scene_layout.mjs';
 import {drawBatch2} from './quest_scene_batch2.mjs';
 import {drawBatch3} from './quest_scene_batch3.mjs';
 import {drawBatch4} from './quest_scene_batch4.mjs';
+import {drawBatch5} from './quest_scene_batch5.mjs';
+import {drawJarek} from './quest_scene_jarek.mjs';
+import {sceneById} from './quest_scene_layout.mjs';
 function drawOriginal(id){
  const W=160,H=96,a=new Uint8Array(W*H);
  const p=(x,y,c)=>{if(x>=0&&y>=0&&x<W&&y<H)a[y*W+x]=c;};
@@ -100,7 +103,7 @@ for(const scene of scenes){
   if(slot && (t!=='' || !['wild_leaves','dragonfly_target','tribble_reward'].includes(slot) || y===6))throw Error('Invalid dynamic slot '+scene.id);
  }
  if(scene.generator==='generate_quest_offer_tiles.mjs'){
-   const art=pack(scene,scene.flag==='ST_WIDE_QUEST_BATCH4'?drawBatch4(scene):scene.flag==='ST_WIDE_QUEST_BATCH3'?drawBatch3(scene):scene.flag==='ST_WIDE_QUEST_BATCH2'?drawBatch2(scene):drawOriginal(scene.id));
+   const art=pack(scene,scene.flag==='ST_WIDE_QUEST_BATCH5'?drawBatch5(scene,sceneById,drawJarek,drawBatch2):scene.flag==='ST_WIDE_QUEST_BATCH4'?drawBatch4(scene):scene.flag==='ST_WIDE_QUEST_BATCH3'?drawBatch3(scene):scene.flag==='ST_WIDE_QUEST_BATCH2'?drawBatch2(scene):drawOriginal(scene.id));
    writeFileSync(new URL('../src/'+scene.id+'_offer_tiles.h',import.meta.url),art.header);
  }
  writeFileSync(new URL('../src/'+scene.id+'_offer_data.c',import.meta.url),dataWrapper(scene));

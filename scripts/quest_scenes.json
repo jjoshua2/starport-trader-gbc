@@ -1310,5 +1310,225 @@
     "review": "STORY_QUEST_BATCH4_REVIEW",
     "generator": "generate_quest_offer_tiles.mjs",
     "comment": "Original native quest scene"
+  },
+  {
+    "id": "jarek_delivery",
+    "event": "ST_EVENT_JAREK_DELIVERY",
+    "bank": 49,
+    "rows": [
+      [
+        6,
+        "JAREK ARRIVES"
+      ],
+      [
+        7,
+        "Return Jarek home."
+      ],
+      [
+        10,
+        "Trader skill +1"
+      ]
+    ],
+    "accent": [
+      12,
+      2,
+      17,
+      8
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        23,
+        17,
+        11
+      ],
+      [
+        31,
+        27,
+        20
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "jarek-delivery",
+    "verifyAcceptance": true,
+    "flag": "ST_WIDE_QUEST_BATCH5",
+    "review": "STORY_QUEST_BATCH5_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "medicine_delivery",
+    "event": "ST_EVENT_MEDICINE_DELIVERY",
+    "bank": 50,
+    "rows": [
+      [
+        6,
+        "ANTIDOTE DELIVERY"
+      ],
+      [
+        7,
+        "Deliver the medicine"
+      ],
+      [
+        8,
+        "and improve skills."
+      ]
+    ],
+    "accent": [
+      1,
+      5,
+      10,
+      11
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        8,
+        23,
+        16
+      ],
+      [
+        25,
+        31,
+        22
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "medicine-delivery",
+    "verifyAcceptance": true,
+    "flag": "ST_WIDE_QUEST_BATCH5",
+    "review": "STORY_QUEST_BATCH5_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "artifact_delivery",
+    "event": "ST_EVENT_ARTIFACT_DELIVERY",
+    "bank": 51,
+    "rows": [
+      [
+        6,
+        "PROFESSOR BERGER"
+      ],
+      [
+        7,
+        "Deliver the artifact"
+      ],
+      [
+        10,
+        "Reward: 20000 cr"
+      ]
+    ],
+    "accent": [
+      2,
+      3,
+      17,
+      9
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        22,
+        15,
+        6
+      ],
+      [
+        31,
+        29,
+        16
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "artifact-delivery",
+    "creditAfter": 40000,
+    "verifyAcceptance": true,
+    "flag": "ST_WIDE_QUEST_BATCH5",
+    "review": "STORY_QUEST_BATCH5_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
   }
 ]

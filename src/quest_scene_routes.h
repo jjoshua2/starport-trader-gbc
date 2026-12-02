@@ -48,3 +48,12 @@ ST_QUEST_SCENE(ST_EVENT_SKILL,st_draw_skill_offer_art)
 #ifdef ST_WIDE_QUEST_BATCH4
 ST_QUEST_SCENE(ST_EVENT_ERASE_RECORD,st_draw_record_offer_art)
 #endif
+#ifdef ST_WIDE_QUEST_BATCH5
+ST_QUEST_SCENE(ST_EVENT_JAREK_DELIVERY,st_draw_jarek_delivery_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH5
+ST_QUEST_SCENE(ST_EVENT_MEDICINE_DELIVERY,st_draw_medicine_delivery_offer_art)
+#endif
+#ifdef ST_WIDE_QUEST_BATCH5
+ST_QUEST_SCENE(ST_EVENT_ARTIFACT_DELIVERY,st_draw_artifact_delivery_offer_art)
+#endif
