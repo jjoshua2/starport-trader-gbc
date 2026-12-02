@@ -11,6 +11,7 @@ on:
       - 'scripts/ui_glyphs.mjs'
       - 'scripts/generate_cinematic_tiles.py'
       - 'scripts/emulator_title_art_review.py'
+      - 'scripts/emulator_title_slots.py'
       - '.github/workflows/title-art-review.yml'
       - 'Makefile'
   workflow_dispatch:
@@ -43,6 +44,8 @@ jobs:
           python scripts/verify_generated_art.py
       - name: Native before/after, actual motion and unchanged title controls
         run: python scripts/emulator_title_art_review.py build/title-before.gbc build/title-after.gbc build/career-replay-planner build/title-review
+      - name: Four-family-slot title routing and unreadable-save safety
+        run: python scripts/emulator_title_slots.py build/title-after.gbc build/career-replay-planner build/title-review/title-slots
       - name: Verify all production quest scenes coexist with the approved title
         run: python scripts/emulator_production_quests.py build/title-after.gbc build/career-replay-planner build/title-review/production-quests
       - name: Verify all eight native spaceports on the title-preview cartridge
