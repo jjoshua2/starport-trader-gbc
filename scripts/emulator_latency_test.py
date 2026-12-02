@@ -108,7 +108,7 @@ def measure_interaction(p):
         increase=wait_screen(p,"up",lambda rows:rows[10]==f"Quantity: 2 / {maximum}" and rows[11]==f"Total: {2*price}")
         decrease=wait_screen(p,"down",lambda rows:rows[10]==f"Quantity: 1 / {maximum}" and rows[11]==f"Total: {price}")
         quantity_change=max(increase,decrease)
-    buy=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[2].startswith("BUY") and int(rows[2].split(":")[-1])==credits-price and rows[4+index].split()[-1]==str(stock-1))
+    buy=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[2]==f"BUY  Cr:{credits-price}" and rows[4+index].split()[-1:]==[str(stock-1)])
     # Market redraw latency is independent of the deferred save commit.
     check_record(p,0xA000)
     check_record(p,0xA000+check_record(p,0xA000))
