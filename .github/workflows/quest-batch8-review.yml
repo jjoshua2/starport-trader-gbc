@@ -1,0 +1,57 @@
+name: Art-first quest batch 8 native review
+on:
+  pull_request:
+    paths:
+      - 'src/monster_reward_offer*'
+      - 'src/dragonfly_reward_offer*'
+      - 'src/scarab_destroyed_offer*'
+      - 'src/quest_bank_*'
+      - 'scripts/verify_quest_bank.py'
+      - 'tests/emulator_career_planner.c'
+      - 'src/quest_scene*'
+      - 'scripts/quest_scene*'
+      - 'Makefile'
+      - 'src/event_art.c'
+      - 'src/campaign_ui.c'
+      - 'scripts/emulator_campaign_test.py'
+      - 'scripts/emulator_defeat_test.py'
+      - 'src/quest_offer_draw.h'
+      - 'scripts/emulator_quest_offers_review.py'
+      - 'scripts/generate_quest_offer_tiles.mjs'
+      - '.github/workflows/quest-batch8-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quest-batch8-review-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Check authored tile regeneration
+        run: |
+          node scripts/generate_quest_offer_tiles.mjs
+          node scripts/generate_jarek_offer.mjs
+          node scripts/generate_experiment_offer_tiles.mjs
+          git diff --exit-code -- src scripts
+      - name: Compare actual native ROMs
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make test-quest-batch8-review 2>&1 | tee build/quest-batch8-review.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/quest-batch8-review.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quest-batch8-native-review
+          path: |
+            build/quest-batch8-review/
+            build/quest-batch8-review.log
+          if-no-files-found: error

@@ -1,0 +1,2648 @@
+[
+  {
+    "id": "jarek",
+    "event": "ST_EVENT_JAREK_PICKUP",
+    "flag": "ST_WIDE_JAREK_OFFER",
+    "review": "STORY_JAREK_REVIEW",
+    "bank": 33,
+    "generator": "generate_jarek_offer.mjs",
+    "comment": "Original native Jarek scene",
+    "rows": [
+      [
+        6,
+        "AMBASSADOR JAREK"
+      ],
+      [
+        7,
+        "Escort him safely"
+      ],
+      [
+        8,
+        "to Devidia."
+      ],
+      [
+        10,
+        "Needs one free berth"
+      ]
+    ],
+    "accent": [
+      12,
+      2,
+      17,
+      8
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        23,
+        17,
+        11
+      ],
+      [
+        31,
+        27,
+        20
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "jarek",
+    "objective": "Jarek to Devidia"
+  },
+  {
+    "id": "experiment",
+    "event": "ST_EVENT_EXPERIMENT_OFFER",
+    "flag": "ST_WIDE_EXPERIMENT_OFFER",
+    "review": "STORY_EXPERIMENT_REVIEW",
+    "bank": 34,
+    "generator": "generate_experiment_offer_tiles.mjs",
+    "comment": "Original native experiment scene",
+    "rows": [
+      [
+        6,
+        "DANGEROUS EXPERIMENT"
+      ],
+      [
+        7,
+        "Stop Dr. Fehler's"
+      ],
+      [
+        8,
+        "experiment at Daled."
+      ],
+      [
+        10,
+        "Deadline: 10 warps"
+      ]
+    ],
+    "accent": [
+      6,
+      2,
+      13,
+      8
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        18,
+        10,
+        27
+      ],
+      [
+        29,
+        23,
+        31
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "experiment",
+    "objective": "Daled: 10 warps left"
+  },
+  {
+    "id": "sealed_cargo",
+    "event": "ST_EVENT_CARGO",
+    "flag": "ST_WIDE_QUEST_OFFERS",
+    "review": "STORY_QUEST_OFFERS_REVIEW",
+    "bank": 35,
+    "rows": [
+      [
+        6,
+        "SEALED CARGO"
+      ],
+      [
+        7,
+        "Three sealed crates."
+      ],
+      [
+        8,
+        "Contents unknown."
+      ],
+      [
+        10,
+        "Price: 1000 cr"
+      ]
+    ],
+    "accent": [
+      3,
+      4,
+      16,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        21,
+        14,
+        8
+      ],
+      [
+        31,
+        25,
+        15
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "sealed-cargo",
+    "refusalFixture": "sealed-cargo-poor",
+    "refusal": "Not enough credits",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "invasion",
+    "event": "ST_EVENT_INVASION_WARNING",
+    "flag": "ST_WIDE_QUEST_OFFERS",
+    "review": "STORY_QUEST_OFFERS_REVIEW",
+    "bank": 36,
+    "rows": [
+      [
+        6,
+        "ALIEN INVASION"
+      ],
+      [
+        7,
+        "Warn Gemulon before"
+      ],
+      [
+        8,
+        "the invasion begins."
+      ],
+      [
+        10,
+        "Deadline: 6 warps"
+      ]
+    ],
+    "accent": [
+      9,
+      2,
+      19,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        23,
+        10,
+        14
+      ],
+      [
+        31,
+        22,
+        18
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "invasion-offer",
+    "objective": "Warn Gemulon",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "monster",
+    "event": "ST_EVENT_MONSTER_OFFER",
+    "flag": "ST_WIDE_QUEST_OFFERS",
+    "review": "STORY_QUEST_OFFERS_REVIEW",
+    "bank": 37,
+    "rows": [
+      [
+        6,
+        "SPACE MONSTER"
+      ],
+      [
+        7,
+        "Defend Acamar from"
+      ],
+      [
+        8,
+        "the space monster."
+      ],
+      [
+        10,
+        "Reward: 15000 cr"
+      ]
+    ],
+    "accent": [
+      6,
+      2,
+      19,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        11,
+        21,
+        11
+      ],
+      [
+        28,
+        31,
+        14
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "monster-offer",
+    "objective": "Monster at Acamar",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "wild",
+    "event": "ST_EVENT_WILD_PICKUP",
+    "flag": "ST_WIDE_QUEST_BATCH2",
+    "review": "STORY_QUEST_BATCH2_REVIEW",
+    "bank": 38,
+    "rows": [
+      [
+        6,
+        "JONATHAN WILD"
+      ],
+      [
+        7,
+        "Smuggle Wild to"
+      ],
+      [
+        8,
+        "Kravat."
+      ],
+      [
+        9,
+        "Beware police!"
+      ],
+      [
+        10,
+        "One berth required"
+      ],
+      [
+        11,
+        "Beam laser or better"
+      ]
+    ],
+    "accent": [
+      12,
+      2,
+      17,
+      7
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        19,
+        10,
+        22
+      ],
+      [
+        30,
+        22,
+        26
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        11,
+        20,
+        25
+      ],
+      [
+        23,
+        29,
+        30
+      ]
+    ],
+    "fixture": "wild",
+    "objective": "Wild to Kravat",
+    "refusalFixture": "wild-unarmed",
+    "refusal": "Needs beam laser",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "medicine",
+    "event": "ST_EVENT_MEDICINE_PICKUP",
+    "flag": "ST_WIDE_QUEST_BATCH2",
+    "review": "STORY_QUEST_BATCH2_REVIEW",
+    "bank": 39,
+    "rows": [
+      [
+        6,
+        "JAPORI DISEASE"
+      ],
+      [
+        7,
+        "Deliver the antidote"
+      ],
+      [
+        8,
+        "to Japori. Reserve"
+      ],
+      [
+        9,
+        "10 cargo bays."
+      ]
+    ],
+    "accent": [
+      5,
+      2,
+      14,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        8,
+        23,
+        16
+      ],
+      [
+        25,
+        31,
+        22
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "medicine-offer",
+    "objective": "Antidote to Japori",
+    "refusalFixture": "medicine-no-space",
+    "refusal": "Not enough free bays",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "artifact",
+    "event": "ST_EVENT_ARTIFACT_PICKUP",
+    "flag": "ST_WIDE_QUEST_BATCH2",
+    "review": "STORY_QUEST_BATCH2_REVIEW",
+    "bank": 40,
+    "rows": [
+      [
+        6,
+        "ALIEN ARTIFACT"
+      ],
+      [
+        7,
+        "Take the artifact"
+      ],
+      [
+        8,
+        "to Professor Berger"
+      ],
+      [
+        9,
+        "on a hi-tech world."
+      ]
+    ],
+    "accent": [
+      5,
+      2,
+      14,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        22,
+        15,
+        6
+      ],
+      [
+        31,
+        29,
+        16
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "artifact-offer",
+    "objective": "Find Prof. Berger",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "reactor",
+    "event": "ST_EVENT_REACTOR_PICKUP",
+    "bank": 41,
+    "rows": [
+      [
+        6,
+        "MORGAN'S REACTOR"
+      ],
+      [
+        7,
+        "Deliver to Nix."
+      ],
+      [
+        8,
+        "Needs 15 cargo bays"
+      ],
+      [
+        10,
+        "Dangerous cargo."
+      ],
+      [
+        11,
+        "",
+        "wild_leaves"
+      ]
+    ],
+    "accent": [
+      5,
+      2,
+      14,
+      9
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        26,
+        13,
+        5
+      ],
+      [
+        31,
+        28,
+        14
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "reactor",
+    "objective": "Reactor to Nix",
+    "dynamic": {
+      "wild_leaves": ""
+    },
+    "variants": [
+      {
+        "fixture": "reactor-with-wild",
+        "dynamic": {
+          "wild_leaves": "Wild will leave"
+        }
+      },
+      {
+        "fixture": "reactor-no-space",
+        "dynamic": {
+          "wild_leaves": ""
+        },
+        "refusal": "Not enough free bays"
+      }
+    ],
+    "flag": "ST_WIDE_QUEST_BATCH3",
+    "review": "STORY_QUEST_BATCH3_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "dragonfly",
+    "event": "ST_EVENT_DRAGONFLY_OFFER",
+    "bank": 42,
+    "rows": [
+      [
+        6,
+        "STOLEN DRAGONFLY"
+      ],
+      [
+        7,
+        "Follow the ship to"
+      ],
+      [
+        8,
+        "Baratas."
+      ]
+    ],
+    "accent": [
+      3,
+      2,
+      16,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        15,
+        19,
+        28
+      ],
+      [
+        28,
+        31,
+        31
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "dragonfly-offer",
+    "objective": "Fly: Baratas",
+    "flag": "ST_WIDE_QUEST_BATCH3",
+    "review": "STORY_QUEST_BATCH3_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "dragonfly_clue",
+    "art": "dragonfly",
+    "event": "ST_EVENT_DRAGONFLY_CLUE",
+    "bank": 43,
+    "rows": [
+      [
+        6,
+        "DRAGONFLY SIGHTING"
+      ],
+      [
+        7,
+        "Follow it to:"
+      ],
+      [
+        8,
+        "",
+        "dragonfly_target"
+      ]
+    ],
+    "accent": [
+      3,
+      2,
+      16,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        15,
+        19,
+        28
+      ],
+      [
+        28,
+        31,
+        31
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "dragonfly-clue",
+    "objective": "Fly: Melina",
+    "dynamic": {
+      "dragonfly_target": "Melina"
+    },
+    "variants": [
+      {
+        "fixture": "dragonfly-clue-2",
+        "dynamic": {
+          "dragonfly_target": "Regulas"
+        },
+        "objective": "Fly: Regulas"
+      },
+      {
+        "fixture": "dragonfly-clue-3",
+        "dynamic": {
+          "dragonfly_target": "Zalkon"
+        },
+        "objective": "Fly: Zalkon"
+      }
+    ],
+    "flag": "ST_WIDE_QUEST_BATCH3",
+    "review": "STORY_QUEST_BATCH3_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "scarab",
+    "event": "ST_EVENT_SCARAB_OFFER",
+    "bank": 44,
+    "rows": [
+      [
+        6,
+        "SCARAB STOLEN"
+      ],
+      [
+        7,
+        "Find it at the exit"
+      ],
+      [
+        8,
+        "of a wormhole."
+      ],
+      [
+        10,
+        "Pulse/Morgan lasers"
+      ],
+      [
+        11,
+        "can pierce its hull."
+      ]
+    ],
+    "accent": [
+      6,
+      2,
+      17,
+      9
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        21,
+        14,
+        7
+      ],
+      [
+        31,
+        27,
+        16
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "scarab-offer",
+    "objective": "Scarab: wormholes",
+    "flag": "ST_WIDE_QUEST_BATCH3",
+    "review": "STORY_QUEST_BATCH3_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "merchant",
+    "event": "ST_EVENT_TRIBBLE_BUY",
+    "bank": 45,
+    "rows": [
+      [
+        6,
+        "MERCHANT PRINCE"
+      ],
+      [
+        7,
+        "A mysterious gift."
+      ],
+      [
+        10,
+        "Price: 1000 cr"
+      ]
+    ],
+    "accent": [
+      7,
+      3,
+      17,
+      11
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        23,
+        15,
+        7
+      ],
+      [
+        31,
+        27,
+        17
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "tribbles",
+    "objective": "Tribbles: 1",
+    "creditAfter": 1000,
+    "refusalFixture": "tribbles-poor",
+    "refusal": "Not enough credits",
+    "flag": "ST_WIDE_QUEST_BATCH4",
+    "review": "STORY_QUEST_BATCH4_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "tribble_buyer",
+    "art": "merchant",
+    "event": "ST_EVENT_TRIBBLE_SELL",
+    "bank": 46,
+    "rows": [
+      [
+        6,
+        "TRIBBLE BUYER"
+      ],
+      [
+        7,
+        "Sell all tribbles."
+      ],
+      [
+        10,
+        "",
+        "tribble_reward"
+      ]
+    ],
+    "accent": [
+      7,
+      3,
+      17,
+      11
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        23,
+        15,
+        7
+      ],
+      [
+        31,
+        27,
+        17
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "tribble-sale",
+    "dynamic": {
+      "tribble_reward": "Reward: 50000 cr"
+    },
+    "creditAfter": 51000,
+    "variants": [
+      {
+        "fixture": "tribble-sale-odd",
+        "dynamic": {
+          "tribble_reward": "Reward: 49999 cr"
+        },
+        "creditAfter": 50999
+      },
+      {
+        "fixture": "tribble-sale-one",
+        "dynamic": {
+          "tribble_reward": "Reward: 0 cr"
+        },
+        "creditAfter": 1000
+      },
+      {
+        "fixture": "tribble-sale-small",
+        "dynamic": {
+          "tribble_reward": "Reward: 62 cr"
+        },
+        "creditAfter": 1062
+      }
+    ],
+    "flag": "ST_WIDE_QUEST_BATCH4",
+    "review": "STORY_QUEST_BATCH4_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "skill",
+    "event": "ST_EVENT_SKILL",
+    "bank": 47,
+    "rows": [
+      [
+        6,
+        "SKILL INCREASE"
+      ],
+      [
+        7,
+        "Improve a random"
+      ],
+      [
+        8,
+        "commander skill."
+      ],
+      [
+        10,
+        "Price: 3000 cr"
+      ]
+    ],
+    "accent": [
+      5,
+      2,
+      14,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        14,
+        15,
+        28
+      ],
+      [
+        27,
+        26,
+        31
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "skill-offer",
+    "creditAfter": 17000,
+    "refusalFixture": "skill-poor",
+    "refusal": "Not enough credits",
+    "flag": "ST_WIDE_QUEST_BATCH4",
+    "review": "STORY_QUEST_BATCH4_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "record",
+    "event": "ST_EVENT_ERASE_RECORD",
+    "bank": 48,
+    "rows": [
+      [
+        6,
+        "ERASE RECORD"
+      ],
+      [
+        7,
+        "Clear your police"
+      ],
+      [
+        8,
+        "record."
+      ],
+      [
+        10,
+        "Price: 5000 cr"
+      ]
+    ],
+    "accent": [
+      5,
+      2,
+      14,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        15,
+        22,
+        11
+      ],
+      [
+        27,
+        31,
+        17
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "record-offer",
+    "creditAfter": 15000,
+    "refusalFixture": "record-poor",
+    "refusal": "Not enough credits",
+    "flag": "ST_WIDE_QUEST_BATCH4",
+    "review": "STORY_QUEST_BATCH4_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "jarek_delivery",
+    "event": "ST_EVENT_JAREK_DELIVERY",
+    "bank": 49,
+    "rows": [
+      [
+        6,
+        "JAREK ARRIVES"
+      ],
+      [
+        7,
+        "Return Jarek home."
+      ],
+      [
+        10,
+        "Trader skill +1"
+      ]
+    ],
+    "accent": [
+      12,
+      2,
+      17,
+      8
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        23,
+        17,
+        11
+      ],
+      [
+        31,
+        27,
+        20
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "jarek-delivery",
+    "verifyAcceptance": true,
+    "flag": "ST_WIDE_QUEST_BATCH5",
+    "review": "STORY_QUEST_BATCH5_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "medicine_delivery",
+    "event": "ST_EVENT_MEDICINE_DELIVERY",
+    "bank": 50,
+    "rows": [
+      [
+        6,
+        "ANTIDOTE DELIVERY"
+      ],
+      [
+        7,
+        "Deliver the medicine"
+      ],
+      [
+        8,
+        "and improve skills."
+      ]
+    ],
+    "accent": [
+      1,
+      5,
+      10,
+      11
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        8,
+        23,
+        16
+      ],
+      [
+        25,
+        31,
+        22
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "medicine-delivery",
+    "verifyAcceptance": true,
+    "flag": "ST_WIDE_QUEST_BATCH5",
+    "review": "STORY_QUEST_BATCH5_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "artifact_delivery",
+    "event": "ST_EVENT_ARTIFACT_DELIVERY",
+    "bank": 51,
+    "rows": [
+      [
+        6,
+        "PROFESSOR BERGER"
+      ],
+      [
+        7,
+        "Deliver the artifact"
+      ],
+      [
+        10,
+        "Reward: 20000 cr"
+      ]
+    ],
+    "accent": [
+      2,
+      3,
+      17,
+      9
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        22,
+        15,
+        6
+      ],
+      [
+        31,
+        29,
+        16
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "artifact-delivery",
+    "creditAfter": 40000,
+    "verifyAcceptance": true,
+    "flag": "ST_WIDE_QUEST_BATCH5",
+    "review": "STORY_QUEST_BATCH5_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "gemulon_rescued",
+    "event": "ST_EVENT_INVASION_RESCUED",
+    "bank": 52,
+    "rows": [
+      [
+        6,
+        "GEMULON RESCUED"
+      ],
+      [
+        7,
+        "The warning arrived"
+      ],
+      [
+        8,
+        "in time!"
+      ],
+      [
+        10,
+        "Claim your reward."
+      ]
+    ],
+    "accent": [
+      1,
+      2,
+      18,
+      8
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        11,
+        23,
+        17
+      ],
+      [
+        29,
+        31,
+        20
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "gemulon",
+    "verifyAcceptance": true,
+    "objective": "Gemulon: get reward",
+    "flag": "ST_WIDE_QUEST_BATCH6",
+    "review": "STORY_QUEST_BATCH6_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "gemulon_failed",
+    "art": "gemulon_rescued",
+    "event": "ST_EVENT_INVASION_FAILED",
+    "bank": 53,
+    "rows": [
+      [
+        6,
+        "GEMULON INVADED"
+      ],
+      [
+        7,
+        "The warning came"
+      ],
+      [
+        8,
+        "too late."
+      ]
+    ],
+    "accent": [
+      1,
+      2,
+      18,
+      9
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        24,
+        9,
+        8
+      ],
+      [
+        31,
+        20,
+        11
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "gemulon-failed",
+    "verifyAcceptance": true,
+    "flag": "ST_WIDE_QUEST_BATCH6",
+    "review": "STORY_QUEST_BATCH6_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "compactor",
+    "event": "ST_EVENT_COMPACTOR",
+    "bank": 54,
+    "rows": [
+      [
+        6,
+        "FUEL COMPACTOR"
+      ],
+      [
+        7,
+        "Install the reward."
+      ],
+      [
+        8,
+        "Fuel capacity: 18"
+      ],
+      [
+        10,
+        "Needs a gadget slot"
+      ]
+    ],
+    "accent": [
+      5,
+      2,
+      14,
+      9
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        17,
+        22,
+        10
+      ],
+      [
+        30,
+        31,
+        19
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "compactor",
+    "verifyAcceptance": true,
+    "refusalFixture": "compactor-no-slot",
+    "refusal": "No free gadget slot",
+    "flag": "ST_WIDE_QUEST_BATCH6",
+    "review": "STORY_QUEST_BATCH6_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "wild_delivery",
+    "event": "ST_EVENT_WILD_DELIVERY",
+    "rows": [
+      [
+        6,
+        "WILD ARRIVES"
+      ],
+      [
+        7,
+        "Your record is clear"
+      ],
+      [
+        9,
+        "Zeethibal is now"
+      ],
+      [
+        10,
+        "available for hire."
+      ]
+    ],
+    "accent": [
+      12,
+      2,
+      17,
+      8
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        19,
+        10,
+        22
+      ],
+      [
+        30,
+        22,
+        26
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        11,
+        20,
+        25
+      ],
+      [
+        23,
+        29,
+        30
+      ]
+    ],
+    "fixture": "wild-delivery",
+    "verifyAcceptance": true,
+    "bank": 55,
+    "flag": "ST_WIDE_QUEST_BATCH7",
+    "review": "STORY_QUEST_BATCH7_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "reactor_delivery",
+    "event": "ST_EVENT_REACTOR_DELIVER",
+    "rows": [
+      [
+        6,
+        "REACTOR DELIVERED"
+      ],
+      [
+        7,
+        "Morgan thanks you."
+      ],
+      [
+        9,
+        "Claim special laser"
+      ]
+    ],
+    "accent": [
+      1,
+      3,
+      10,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        26,
+        13,
+        5
+      ],
+      [
+        31,
+        28,
+        14
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "reactor-delivery",
+    "verifyAcceptance": true,
+    "bank": 55,
+    "flag": "ST_WIDE_QUEST_BATCH7",
+    "review": "STORY_QUEST_BATCH7_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "morgan_laser",
+    "event": "ST_EVENT_MORGAN_LASER",
+    "rows": [
+      [
+        6,
+        "MORGAN'S LASER"
+      ],
+      [
+        7,
+        "Install the reward."
+      ],
+      [
+        9,
+        "Needs a weapon slot"
+      ]
+    ],
+    "accent": [
+      2,
+      3,
+      17,
+      9
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        26,
+        13,
+        5
+      ],
+      [
+        31,
+        28,
+        14
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "morgan-laser",
+    "verifyAcceptance": true,
+    "refusalFixture": "morgan-laser-no-slot",
+    "refusal": "No free weapon slot",
+    "bank": 55,
+    "flag": "ST_WIDE_QUEST_BATCH7",
+    "review": "STORY_QUEST_BATCH7_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest scene"
+  },
+  {
+    "id": "monster_reward",
+    "event": "ST_EVENT_MONSTER_REWARD",
+    "rows": [
+      [
+        6,
+        "MONSTER DEFEATED"
+      ],
+      [
+        7,
+        "Acamar thanks you."
+      ],
+      [
+        10,
+        "Reward: 15000 cr"
+      ]
+    ],
+    "accent": [
+      1,
+      3,
+      10,
+      11
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        11,
+        21,
+        11
+      ],
+      [
+        28,
+        31,
+        14
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "monster-reward",
+    "creditAfter": 16000,
+    "verifyAcceptance": true,
+    "bank": 56,
+    "flag": "ST_WIDE_QUEST_BATCH8",
+    "review": "STORY_QUEST_BATCH8_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native boss reward scene"
+  },
+  {
+    "id": "dragonfly_reward",
+    "event": "ST_EVENT_DRAGONFLY_REWARD",
+    "rows": [
+      [
+        6,
+        "DRAGONFLY DESTROYED"
+      ],
+      [
+        7,
+        "Claim the reward."
+      ]
+    ],
+    "accent": [
+      2,
+      4,
+      17,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        15,
+        19,
+        28
+      ],
+      [
+        28,
+        31,
+        31
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "dragonfly-reward",
+    "verifyAcceptance": true,
+    "objective": "Zalkon: get shield",
+    "bank": 56,
+    "flag": "ST_WIDE_QUEST_BATCH8",
+    "review": "STORY_QUEST_BATCH8_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native boss reward scene"
+  },
+  {
+    "id": "scarab_destroyed",
+    "event": "ST_EVENT_SCARAB_DESTROYED",
+    "rows": [
+      [
+        6,
+        "SCARAB DESTROYED"
+      ],
+      [
+        7,
+        "Claim your reward."
+      ]
+    ],
+    "accent": [
+      3,
+      3,
+      16,
+      11
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        21,
+        14,
+        7
+      ],
+      [
+        31,
+        27,
+        16
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "scarab-reward",
+    "verifyAcceptance": true,
+    "objective": "Scarab: claim hull",
+    "bank": 56,
+    "flag": "ST_WIDE_QUEST_BATCH8",
+    "review": "STORY_QUEST_BATCH8_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native boss reward scene"
+  },
+  {
+    "id": "lightning_shield",
+    "event": "ST_EVENT_LIGHTNING_SHIELD",
+    "rows": [
+      [
+        6,
+        "LIGHTNING SHIELD"
+      ],
+      [
+        7,
+        "Install the shield."
+      ],
+      [
+        10,
+        "Needs a shield slot"
+      ]
+    ],
+    "accent": [
+      3,
+      2,
+      16,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        16,
+        17,
+        29
+      ],
+      [
+        29,
+        31,
+        31
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "lightning-shield",
+    "verifyAcceptance": true,
+    "refusalFixture": "lightning-shield-no-slot",
+    "refusal": "No free shield slot",
+    "bank": 57,
+    "flag": "ST_WIDE_QUEST_BATCH9",
+    "review": "STORY_QUEST_BATCH9_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest reward scene"
+  },
+  {
+    "id": "hull_upgrade",
+    "event": "ST_EVENT_HULL_UPGRADE",
+    "rows": [
+      [
+        6,
+        "UPGRADE HULL"
+      ],
+      [
+        7,
+        "Strengthen this hull"
+      ],
+      [
+        10,
+        "Hull strength +50"
+      ]
+    ],
+    "accent": [
+      3,
+      3,
+      16,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        21,
+        14,
+        7
+      ],
+      [
+        31,
+        27,
+        16
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "hull-upgrade",
+    "verifyAcceptance": true,
+    "bank": 57,
+    "flag": "ST_WIDE_QUEST_BATCH9",
+    "review": "STORY_QUEST_BATCH9_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest reward scene"
+  },
+  {
+    "id": "lottery",
+    "event": "ST_EVENT_LOTTERY",
+    "rows": [
+      [
+        6,
+        "LOTTERY WINNER"
+      ],
+      [
+        7,
+        "Claim your prize."
+      ],
+      [
+        10,
+        "Reward: 1000 cr"
+      ]
+    ],
+    "accent": [
+      4,
+      2,
+      15,
+      10
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        22,
+        16,
+        6
+      ],
+      [
+        31,
+        29,
+        17
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "lottery",
+    "verifyAcceptance": true,
+    "bank": 57,
+    "flag": "ST_WIDE_QUEST_BATCH9",
+    "review": "STORY_QUEST_BATCH9_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest reward scene"
+  },
+  {
+    "id": "experiment_stopped",
+    "event": "ST_EVENT_EXPERIMENT_STOP",
+    "rows": [
+      [
+        6,
+        "EXPERIMENT STOPPED"
+      ],
+      [
+        7,
+        "Claim a portable"
+      ],
+      [
+        8,
+        "singularity."
+      ],
+      [
+        10,
+        "One free warp"
+      ]
+    ],
+    "accent": [
+      6,
+      2,
+      13,
+      8
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        18,
+        10,
+        27
+      ],
+      [
+        29,
+        23,
+        31
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "experiment-reward",
+    "verifyAcceptance": true,
+    "bank": 58,
+    "flag": "ST_WIDE_QUEST_BATCH10",
+    "review": "STORY_QUEST_BATCH10_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest conclusion scene"
+  },
+  {
+    "id": "experiment_failed",
+    "event": "ST_EVENT_EXPERIMENT_FAILED",
+    "rows": [
+      [
+        6,
+        "EXPERIMENT FAILED"
+      ],
+      [
+        7,
+        "Space-time is torn."
+      ],
+      [
+        8,
+        "Warps may redirect."
+      ]
+    ],
+    "accent": [
+      5,
+      2,
+      14,
+      9
+    ],
+    "palette": [
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        23,
+        9,
+        17
+      ],
+      [
+        31,
+        22,
+        28
+      ],
+      [
+        2,
+        4,
+        9
+      ],
+      [
+        7,
+        12,
+        18
+      ],
+      [
+        12,
+        23,
+        25
+      ],
+      [
+        26,
+        31,
+        29
+      ]
+    ],
+    "fixture": "experiment-failed",
+    "verifyAcceptance": true,
+    "bank": 58,
+    "flag": "ST_WIDE_QUEST_BATCH10",
+    "review": "STORY_QUEST_BATCH10_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest conclusion scene"
+  },
+  {
+    "id": "moon_claim",
+    "event": "ST_EVENT_MOON_CLAIM",
+    "rows": [
+      [
+        6,
+        "YOUR MOON"
+      ],
+      [
+        7,
+        "Settle at Utopia"
+      ],
+      [
+        8,
+        "and end your career."
+      ]
+    ],
+    "accent": [
+      0,
+      0,
+      19,
+      6
+    ],
+    "palette": [
+      [
+        1,
+        4,
+        9
+      ],
+      [
+        6,
+        11,
+        19
+      ],
+      [
+        14,
+        23,
+        25
+      ],
+      [
+        27,
+        31,
+        29
+      ],
+      [
+        5,
+        9,
+        15
+      ],
+      [
+        10,
+        14,
+        20
+      ],
+      [
+        21,
+        22,
+        20
+      ],
+      [
+        31,
+        27,
+        19
+      ]
+    ],
+    "fixture": "moon-claim",
+    "verifyEnding": true,
+    "bank": 58,
+    "flag": "ST_WIDE_QUEST_BATCH10",
+    "review": "STORY_QUEST_BATCH10_REVIEW",
+    "generator": "generate_quest_offer_tiles.mjs",
+    "comment": "Original native quest conclusion scene"
+  }
+]
