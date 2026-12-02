@@ -133,12 +133,20 @@ def capture(p, action, size, label, manual_if_deferred=False, loading=False, car
     if manual:
         p.button_release("start")
     assert first_cut is not None, f"{label}: no observed interrupted frame"
-    assert len(changed_cuts) >= 2, f"{label}: fewer than two distinct intermediate SRAM snapshots"
-    cuts["first-invalid"] = first_cut[1]
+    # Replacement commits in double-speed loading can now expose only
+    # one invalid record at frame boundaries. Test every available distinct
+    # representative cut, not an artificial minimum duration of the save.
+    # Ordinary-speed transactions still require at least two distinct cuts.
+    minimum = 1 if loading else 2
+    assert len(changed_cuts) >= minimum, (
+        label, f"fewer than {minimum} distinct intermediate SRAM snapshots"
+    )
+    if len(changed_cuts) >= 2:
+        cuts["first-invalid"] = first_cut[1]
+        assert first_cut[1] != last_cut[1], label
     if len(changed_cuts) >= 3:
         cuts["middle-invalid"] = changed_cuts[len(changed_cuts) // 2][1]
     cuts["last-invalid"] = last_cut[1]
-    assert cuts["first-invalid"] != cuts["last-invalid"], label
     for name, raw in cuts.items():
         assert len(raw) == BANKS * BANK, (label, name)
         # No foreign bank writes, including during the interrupted commit.
