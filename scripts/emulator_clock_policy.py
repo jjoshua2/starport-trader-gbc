@@ -1,10 +1,15 @@
 """Explicit opt-in expectations for paired speed-policy diagnostics.
 Ordinary historical regression tests still require normal interactive speed.
 """
-EXPECT_FAST = False
+import os
+
+EXPECT_FAST = os.environ.get("ST_TEST_ALWAYS_DOUBLE_SPEED") == "1"
+
+def speed_matches(p):
+    return bool(p.memory[0xff4d] & 0x80) == EXPECT_FAST
 
 def assert_speed(p):
-    assert bool(p.memory[0xff4d] & 0x80) == EXPECT_FAST, (
+    assert speed_matches(p), (
         "unexpected KEY1 clock mode", hex(p.memory[0xff4d]), EXPECT_FAST)
 
 # Only the dedicated service comparison installs this monitor. The
@@ -18,7 +23,8 @@ class WorkerBankGuard:
         self.p=p
         self.active=False
         self.completed=0
-        self.resampled=0
+        self.sampled=0
+        self.pending=False
         def live():
             assert (p.memory[0xff70]&7)<=1, ("worker leaked WRAM bank",hex(p.memory[0xff70]))
         def begin(_):
@@ -30,6 +36,7 @@ class WorkerBankGuard:
             live()
             self.active=False
             self.completed+=1
+            self.pending=False
         def audio(_):
             live()
             assert not self.active
@@ -39,23 +46,22 @@ class WorkerBankGuard:
             bank,addr=names[name]
             p.hook_register(bank,addr,fn,None)
 
-    def settle(self):
+    def verify_sample(self):
+        # The VRAM planes and RGB framebuffer are independent of SVBK.
+        # Do not advance an extra frame or reject a legal private slice.
+        # Its actual exit and next audio/input boundary remain strict.
         p=self.p
-        if (p.memory[0xff70]&7)<=1:
-            return
-        assert self.active, ("spare bank outside private worker",hex(p.memory[0xff70]))
-        completed=self.completed
-        # This happens only AFTER the measured frame and ordinary 40f
-        # settle. Do not alter timing or skip the exact pixel comparison.
-        for _ in range(3):
-            p.tick(1)
-            if self.completed>completed and (p.memory[0xff70]&7)<=1:
-                self.resampled+=1
-                return
-        raise AssertionError(("worker failed to restore bank promptly",completed,self.completed))
+        if (p.memory[0xff70]&7)>1:
+            assert self.active, ("spare bank outside private worker",hex(p.memory[0xff70]))
+            self.sampled+=1
+            self.pending=True
+
+    def finish(self):
+        assert not self.pending, "sampled private worker did not reach its verified exit"
 
 def assert_live_bank(p):
     if BANK_GUARD is not None:
         assert BANK_GUARD.p is p
-        BANK_GUARD.settle()
-    assert (p.memory[0xff70]&7)<=1
+        BANK_GUARD.verify_sample()
+    else:
+        assert (p.memory[0xff70]&7)<=1

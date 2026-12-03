@@ -77,13 +77,14 @@ def exercise(rom,initial,rich,expected=None,*,clock_pair=False):
             press(p,"start",settle=120)
             saved=cartridge(p)
             assert saved!=before and saved[8192:]==before[8192:],"incorrect family-bank commit"
+            if clock_pair:clock.BANK_GUARD.finish()
             return out,saved
         finally:
             if clock_pair:
                 guard=clock.BANK_GUARD
                 clock.BANK_GUARD=None
                 if guard is not None:
-                    print(f"CLOCK_SERVICE_BANK completed={guard.completed} mid-worker resamples={guard.resampled}",flush=True)
+                    print(f"CLOCK_SERVICE_BANK completed={guard.completed} mid-worker samples={guard.sampled}",flush=True)
             p.stop(save=False)
 
 def main():

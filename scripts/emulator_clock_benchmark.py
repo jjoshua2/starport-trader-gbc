@@ -185,6 +185,17 @@ def run_save(fast, normal, planner):
         for a,b in zip(old,new):
             sample("save/durable-commit",a,b,name)
 
+def run_startup(fast, normal, planner):
+    # Synchronize the actual title-loop sample instead of comparing
+    # boot-frame delays: faster title rendering may change random seeds.
+    from emulator_startup_parity import run_matched_title
+    for delay in (0,17,59,103,113,142,171,200):
+        old,expected,old_input=call(False,run_matched_title,normal,delay)
+        new,actual,new_input=call(True,run_matched_title,fast,delay)
+        assert old_input==new_input,("title input sample mismatch",delay,old_input,new_input)
+        assert actual==expected,("fresh career bytes changed",delay,len(expected))
+        sample("startup/new-career",old,new,f"title-sample-{old_input}")
+
 def report():
     def p95(seq):return sorted(seq)[math.ceil(.95*len(seq))-1]
     for name,rows in sorted(results.items()):
@@ -197,5 +208,5 @@ def report():
 if __name__=="__main__":
     fast,normal,planner=map(Path,sys.argv[1:4])
     suite=sys.argv[4]
-    {"market":run_market,"hub":run_hub,"galaxy":run_galaxy,"local":run_local,"service":run_service,"save":run_save}[suite](fast,normal,planner)
+    {"market":run_market,"hub":run_hub,"galaxy":run_galaxy,"local":run_local,"service":run_service,"save":run_save,"startup":run_startup}[suite](fast,normal,planner)
     report()

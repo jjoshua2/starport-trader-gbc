@@ -7,6 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from emulator_clock_policy import assert_speed
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS, read_hub_fuel, check_story_frame, check_story_heading, check_wide_moon, check_wide_jarek, check_wide_experiment, check_quest_offer, active_quest_scene, quest_art_rows, quest_scene_details
 from generate_encounter_tiles import SPECIALS
 
@@ -84,7 +85,7 @@ def open_event(emulator, title, dynamic=None):
         emulator.tick(1,render=False)
         if frames==2:
             emulator.button_release("a")
-        assert not emulator.memory[0xFF4D]&0x80,"Event entered turbo"
+        assert_speed(emulator)
         rows=screen_lines(emulator)
         if immersive:
             details=quest_scene_details(scene,dynamic)

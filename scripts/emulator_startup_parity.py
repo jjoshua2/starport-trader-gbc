@@ -8,6 +8,7 @@ import math
 import statistics
 from emulator_defeat_test import boot, screen_lines, PyBoy, title_state, open_title_menu
 from emulator_latency_test import wait_hub, check_record, FPS
+from emulator_clock_policy import assert_speed
 
 def run(rom, delay):
     with TemporaryDirectory(prefix="starport-startup-parity-") as directory:
@@ -60,7 +61,7 @@ def run_matched_title(rom, delay, title_check=None):
             assert samples[0] == target, ("title-loop synchronization", target, samples[0])
             if title_check is None:assert title_state(p)=="empty"
             else:title_check(p)
-            assert not p.memory[0xff4d] & 0x80
+            assert_speed(p)
             frames, _ = wait_hub(p, "start", 3600, expect_turbo=True)
             assert len(observed) == 1 and target <= observed[0] <= target + 1, (
                 "unexpected commander input sample", target, observed)

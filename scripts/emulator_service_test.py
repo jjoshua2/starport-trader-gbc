@@ -3,6 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil, subprocess, sys
+from emulator_clock_policy import assert_speed, speed_matches
 from emulator_defeat_test import boot, press, screen_lines, open_hub_option, terminal_data, terminal_label, terminal_hud, read_hub_fuel, terminal_ship_name, dock_nameplate_data, terminal_scene_data, title_state, open_title_menu
 from emulator_autosave_test import raw
 
@@ -128,7 +129,7 @@ def check_dock_visuals(p):
     for elapsed in range(1,5):
         p.tick(1,render=False)
         if elapsed==2:p.button_release("down")
-        assert not p.memory[0xFF4D]&0x80
+        assert_speed(p)
         if complete_map(p)==second:break
     else:raise AssertionError("Complete dock cursor redraw exceeded 4 frames")
     p.button_release("down");p.tick(3,render=False)
@@ -335,7 +336,7 @@ def check_tech_docks(rom,planner):
                     for elapsed in range(1,5):
                         p.tick(1,render=False)
                         if elapsed==2:p.button_release("down")
-                        assert not p.memory[0xff4d]&0x80
+                        assert_speed(p)
                         if complete_map(p)==second:break
                     else:raise AssertionError("Port cursor redraw exceeded 4 frames")
                     p.button_release("down");p.tick(3,render=False)
@@ -368,7 +369,7 @@ def check_tech_docks(rom,planner):
                     for returned in range(1,13):
                         p.tick(1,render=False)
                         if returned==2:p.button_release("b")
-                        if complete_map(p)==first and not p.memory[0xFF4D]&0x80:break
+                        if complete_map(p)==first and speed_matches(p):break
                     else:raise AssertionError(("Port full return exceeded 12 frames",
                         screen_lines(p),hex(p.register_file.PC),
                         [(i,sum(a!=b for a,b in zip(x,y))) for i,(x,y) in enumerate(zip(complete_map(p),first)) if x!=y]))
@@ -395,7 +396,7 @@ def check_tech_docks(rom,planner):
                     for resumed in range(1,13):
                         p.tick(1,render=False)
                         if resumed==2:p.button_release("a")
-                        if complete_map(p)==first and not p.memory[0xFF4D]&0x80:break
+                        if complete_map(p)==first and speed_matches(p):break
                     else:raise AssertionError("Port resume exceeded 12 frames")
                     p.button_release("a");p.tick(3,render=False)
                     check_native_berth(p,1)

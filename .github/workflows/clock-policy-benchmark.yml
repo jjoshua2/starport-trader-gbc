@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [market, hub, galaxy, local, service, save, audio]
+        suite: [market, hub, galaxy, local, service, save, audio, startup, regression]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -35,10 +35,32 @@ jobs:
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/clock-{normal,double}.log; then exit 1; fi
           make build/career-replay-planner
       - name: Paired native ROM benchmark
-        if: matrix.suite != 'audio'
+        if: matrix.suite != 'audio' && matrix.suite != 'regression'
         run: python scripts/emulator_clock_benchmark.py build/clock-double.gbc build/clock-normal.gbc build/career-replay-planner ${{ matrix.suite }}
       - name: Real APU and audio settings at both speeds
         if: matrix.suite == 'audio'
         run: |
           python scripts/emulator_audio_test.py build/clock-normal.gbc
           python scripts/emulator_audio_test.py build/clock-double.gbc
+      - name: Full ordinary gameplay regression on permanent double speed
+        if: matrix.suite == 'regression'
+        env:
+          ST_TEST_ALWAYS_DOUBLE_SPEED: '1'
+        run: make ROM=build/clock-double.gbc GBC_CPPFLAGS=-DST_ALWAYS_DOUBLE_SPEED test-emulator-parallel
+      - uses: actions/upload-artifact@v4
+        if: matrix.suite == 'regression' && success()
+        with:
+          name: clock-double-tested-rom
+          path: |
+            build/clock-double.gbc
+            build/clock-double.noi
+            build/clock-double.log
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: matrix.suite == 'regression' && failure()
+        with:
+          name: clock-double-regression-failure
+          path: |
+            build/emu-logs/*.log
+            build/clock-double.log
+          if-no-files-found: ignore

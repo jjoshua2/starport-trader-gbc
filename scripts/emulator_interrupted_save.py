@@ -14,6 +14,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from emulator_clock_policy import assert_speed
 from emulator_defeat_test import open_title_menu, assert_title_slot, title_state
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, save_and_exit_port
 
@@ -105,7 +106,7 @@ def capture(p, action, size, label, manual_if_deferred=False, loading=False, car
         if frame == action_frame + 2:
             p.button_release("start" if manual else action)
         if not loading:
-            assert not p.memory[0xFF4D] & 0x80, f"{label}: routine commit used turbo"
+            assert_speed(p)
         raw = bank(p, career)
         assert raw[previous * size:(previous + 1) * size] == previous_bytes, (
             label, frame, "previous committed record changed during save"
@@ -159,7 +160,7 @@ def capture(p, action, size, label, manual_if_deferred=False, loading=False, car
             assert newest(raw[start:start + BANK], size) == (target, (seq + 1) % (1 << 32)), (label, name)
     p.tick(420, render=False)
     assert cartridge(p) == cuts["committed"], f"{label}: unexpected additional commit"
-    assert not p.memory[0xFF4D] & 0x80, f"{label}: remained in turbo"
+    assert_speed(p)
     print(f"{label}: slot {previous}->{target}, sequence {seq}->{(seq + 1) % (1 << 32)}, "
           f"{len(changed_cuts)} distinct interrupted frames, commit at frame {frame}"
           f"{' (manual START)' if manual else ''}", flush=True)
@@ -195,7 +196,7 @@ def cold_check(rom, cuts, label, old, new, size):
                     assert f"Credits: {credits}" in rows, (label, name, rows)
                     open_hub_option(p, "BANK")
                     assert screen_lines(p)[9]==f"Debt:{debt:>13}", (label, name, screen_lines(p))
-                assert not p.memory[0xFF4D] & 0x80, (label, name, "turbo leaked")
+                assert_speed(p)
                 # Viewing or loading a checkpoint does not repair or rewrite it.
                 assert cartridge(p) == raw, (label, name, "cold boot altered SRAM")
                 assert newest(raw[:BANK], size)[0] in (0, 1)
