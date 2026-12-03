@@ -14,6 +14,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from emulator_defeat_test import open_title_menu, assert_title_slot, title_state
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, save_and_exit_port
 
 BANK = 8192
@@ -66,13 +67,14 @@ def newest(raw, size):
 
 
 def select_bank(p, current, target):
+    open_title_menu(p,settle=1100)
     press(p, "up", settle=1100)
     assert "SELECT CAREER SLOT" in screen_lines(p), screen_lines(p)
     forward = (target - current) % BANKS
     for _ in range(min(forward, BANKS - forward)):
         press(p, "down" if forward <= BANKS // 2 else "up")
     press(p, "a", settle=1100)
-    assert any(f"UP:SLOTS {target + 1}" in row for row in screen_lines(p)), screen_lines(p)
+    assert_title_slot(p,target)
 
 
 def capture(p, action, size, label, manual_if_deferred=False, loading=False, career=0):
@@ -177,7 +179,8 @@ def cold_check(rom, cuts, label, old, new, size):
                 expected = new if name == "committed" else old
                 credits, debt, retired, ranked = expected
                 rows = screen_lines(p)
-                assert ("A: LAST RESULT" if retired else "A: CONTINUE") in rows, (label, name, rows)
+                assert title_state(p)==("result" if retired else "active"), (label, name, rows)
+                open_title_menu(p,settle=1100)
                 # Rankings are part of the same CRC record as the game.
                 press(p, "down", settle=1100)
                 rows = screen_lines(p)
@@ -261,8 +264,8 @@ def check_moon_cut(rom, planner):
             p = boot(local)
             try:
                 rows = screen_lines(p)
-                assert "UP:SLOTS 4 R:HELP" in rows, rows
-                assert ("A: LAST RESULT" if expected else "A: CONTINUE") in rows, (name, rows)
+                assert title_state(p)==("result" if expected else "active"), (name, rows)
+                assert_title_slot(p,3,settle=1100)
                 press(p, "down", settle=1100)
                 rows = screen_lines(p)
                 assert ("1. MOON VICTORY" if expected else "1. EMPTY") in rows, (name, rows)

@@ -11,11 +11,10 @@ from emulator_interrupted_save import cartridge
 from emulator_menu_clear_latency import transition, capture
 from emulator_latency_test import FPS
 from emulator_service_test import check_native_berth
+from emulator_local_chart_latency import local_rows
 
 def local_title(p):
-    tiles=p.memory[0,0x9800:0x9814]
-    return "".join(chr(t-191+65) if 191<=t<217 else
-                   chr(t-96+32) if 96<=t<191 else chr(t+32) for t in tiles)
+    return local_rows(p)[0]
 
 def exercise(rom,initial,fixture,expected=None):
     with TemporaryDirectory(prefix="starport-hub-resident-") as tmp:
@@ -104,8 +103,9 @@ def exercise(rom,initial,fixture,expected=None):
                 press(p,"start",settle=120)
                 committed=cartridge(p)
                 assert committed!=before and committed[8192:]==before[8192:]
-            # Local chart also overwrites bank-1 patterns and bank-0 font
-            # range. Then prove the new full hub draw reestablishes ownership.
+            # Packed local chart still overwrites bank-1 scenery.
+            # Prove the new full hub draw reestablishes ownership even
+            # with the production resident font/packed/partial renderer.
             press(p,"b",settle=120)
             assert local_title(p).startswith("NAV / LOCAL"),screen_lines(p)
             step("b","hub-local")

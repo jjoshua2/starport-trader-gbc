@@ -33,6 +33,47 @@ endif
 # default to the legacy profile and propagate it to their recursive builds.
 QUEST_ART ?= $(if $(filter test-%-review,$(MAKECMDGOALS)),0,1)
 export QUEST_ART
+# Full-size production profile uses the approved title. Historical A/B
+# reviews keep the legacy title unless explicitly opting in.
+TITLE_ART ?= $(QUEST_ART)
+export TITLE_ART
+# Enable verified planet-wide idle preparation on the full production
+# profile. Historical review builds retain their old feature selection;
+# LOCAL_PRECACHE=0 supplies a synchronous diagnostic/control cartridge.
+LOCAL_PRECACHE ?= $(QUEST_ART)
+export LOCAL_PRECACHE
+ifeq ($(ROM_BANKS),256)
+ifeq ($(LOCAL_PRECACHE),1)
+ifeq (,$(findstring -DST_LOCAL_PRECACHE_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_LOCAL_PRECACHE_PREVIEW
+endif
+endif
+endif
+# Full production uses the tested joint map renderer.
+# LOCAL_CHART_FAST=0 retains the previous layout and discard path;
+# historical microbenchmarks already set LOCAL_PRECACHE=0.
+LOCAL_CHART_FAST ?= $(LOCAL_PRECACHE)
+export LOCAL_CHART_FAST
+ifeq ($(ROM_BANKS),256)
+ifeq ($(LOCAL_CHART_FAST),1)
+ifeq (,$(findstring -DST_LOCAL_PACKED_CACHE_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_LOCAL_PACKED_CACHE_PREVIEW
+endif
+ifeq (,$(findstring -DST_LOCAL_PARTIAL_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_LOCAL_PARTIAL_PREVIEW
+endif
+ifeq (,$(findstring -DST_LOCAL_RESIDENT_FONT_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_LOCAL_RESIDENT_FONT_PREVIEW
+endif
+endif
+endif
+ifeq ($(ROM_BANKS),256)
+ifeq ($(TITLE_ART),1)
+ifeq (,$(findstring -DST_TITLE_ART_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_TITLE_ART_PREVIEW
+endif
+endif
+endif
 ifeq ($(ROM_BANKS),256)
 ifeq ($(QUEST_ART),1)
 ifeq (,$(findstring -DST_ALL_QUEST_ART,$(GBC_CPPFLAGS)))
@@ -47,6 +88,12 @@ override GBC_CPPFLAGS += -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WI
 # A/B scripts set their own per-variant environment as before.
 QUEST_TEST_ENV = STORY_FONT_REVIEW=1 STORY_WIDE_REVIEW=1 STORY_JAREK_REVIEW=1 STORY_EXPERIMENT_REVIEW=1 STORY_QUEST_OFFERS_REVIEW=1 $(foreach n,2 3 4 5 6 7 8 9 10,STORY_QUEST_BATCH$(n)_REVIEW=1)
 endif
+# Explicit font-layout expectation for gameplay tests.
+ifneq (,$(findstring -DST_LOCAL_RESIDENT_FONT_PREVIEW,$(GBC_CPPFLAGS)))
+ifneq (,$(findstring -DST_UI_FONT_PREVIEW,$(GBC_CPPFLAGS)))
+QUEST_TEST_ENV += ST_LOCAL_RESIDENT_FONT_TEST=1
+endif
+endif
 ROM = build/starport-trader-preview.gbc
 GAME_SOURCES = src/original_market.c src/galaxy.c src/quest_seed.c src/quest_scan.c src/game.c src/bank_rules.c \
     src/encounter_game.c src/encounter_trade.c src/encounter_policy.c src/encounter_rules.c src/opponent.c src/encounter_session.c src/arrival.c \
@@ -57,7 +104,7 @@ CAREER_REPLAY_PLANNER = build/career-replay-planner
 PYTHON ?= python3
 .PHONY: all test test-emulator-parallel profile-startup test-quest-hash-parity test-rng-register-latency test-start-grid-latency test-quest-distance-latency test-rng-latency test-career-replay test-preview-career clean reference-check
 all: $(ROM)
-$(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/local_chart_font_data.c src/local_chart_font_data.h src/local_chart.c src/local_chart.h src/local_chart_cache.c src/local_chart_cache.h src/local_chart_markers.c src/local_chart_markers.h src/local_chart_font.h src/ui_font_tiles.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
+$(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/local_chart_font_data.c src/local_chart_font_data.h src/local_chart.c src/local_chart.h src/local_chart_pack.h src/local_chart_raster.c src/local_chart_raster.h src/local_chart_prepare.c src/local_chart_prepare.h src/local_chart_cache.c src/local_chart_cache.h src/local_chart_markers.c src/local_chart_markers.h src/local_chart_font.h src/ui_font_tiles.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
 	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" $(GBC_CPPFLAGS) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo$(ROM_BANKS) -Wm-ya4 -o $(ROM) $(filter %.c,$^)
 $(ROM): scripts/build_gbc.py
@@ -69,6 +116,12 @@ ifneq (,$(findstring -DST_WIDE_DIRECT_DMA,$(GBC_CPPFLAGS)))
 $(ROM): src/battle_wide_data.c
 endif
 $(ROM): src/cinematic.c src/cinematic.h src/condition_gauge.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c src/battle_style.c src/battle_wide.c src/wide_battle_tiles.h src/wide_mask_decode.h src/tile_codec.h
+ifneq (,$(findstring -DST_TITLE_ART_PREVIEW,$(GBC_CPPFLAGS)))
+ifeq ($(filter $(ROM_BANKS),128 256),)
+$(error Title art preview requires ROM_BANKS >= 128)
+endif
+$(ROM): src/title_art.c src/title_art_tiles.h
+endif
 $(ROM): src/arrival_vista.c src/arrival_vista.h src/arrival_vista_draw.h src/arrival_vista_1.c src/arrival_vista_2.c src/arrival_vista_3.c src/arrival_vista_0_tiles.h src/arrival_vista_1_tiles.h src/arrival_vista_2_tiles.h src/arrival_vista_3_tiles.h
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h src/dock_hull.c src/dock_hull.h src/dock_hull_tiles.h src/dock_nameplate_tiles.h src/docked_landscape.c src/docked_landscape.h src/docked_landscape_tiles.h src/hub_terminal_data.c src/hub_landscape.c src/hub_landscape.h src/hub_landscape_tiles.h src/hub_terminal_renderer.h
 ifneq (,$(findstring -DST_FRONTIER_PREVIEW,$(GBC_CPPFLAGS))$(findstring -DST_ALL_PORTS_PREVIEW,$(GBC_CPPFLAGS)))
