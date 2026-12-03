@@ -1,0 +1,50 @@
+name: Newspaper text and regional scan publication
+on:
+  pull_request:
+    paths:
+      - 'src/news_ui.c'
+      - 'src/news.c'
+      - 'Makefile'
+      - 'tests/test_news_scan.c'
+      - 'src/news_personal.c'
+      - 'src/news_text.h'
+      - 'tests/emulator_career_planner.c'
+      - 'scripts/emulator_news_row_latency.py'
+      - '.github/workflows/news-row-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: news-row-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Check all regional story indices against original traversal
+        run: |
+          make build/test_news_scan
+          build/test_news_scan
+      - name: Build default production, row-only, and original controls
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/news-fast.gbc 2>&1 | tee build/news-fast.log
+          make ROM=build/news-row.gbc NEWS_SCAN=0 2>&1 | tee build/news-row.log
+          make ROM=build/news-reference.gbc NEWS_SCAN=0 NEWS_ROW=0 2>&1 | tee build/news-reference.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/news-{fast,row,reference}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Verify row-only gain against the original and scan gain independently
+        run: |
+          python scripts/emulator_news_row_latency.py build/news-row.gbc build/news-reference.gbc build/career-replay-planner
+          python scripts/emulator_news_row_latency.py build/news-fast.gbc build/news-row.gbc build/career-replay-planner
+      - name: Exercise ordinary production gameplay
+        timeout-minutes: 8
+        run: make ROM=build/news-fast.gbc test-emulator-parallel

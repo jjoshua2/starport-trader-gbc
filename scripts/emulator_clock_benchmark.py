@@ -196,6 +196,34 @@ def run_startup(fast, normal, planner):
         assert actual==expected,("fresh career bytes changed",delay,len(expected))
         sample("startup/new-career",old,new,f"title-sample-{old_input}")
 
+def run_news(fast, normal, planner):
+    import emulator_news_row_latency as news
+    for name in news.FIXTURES:
+        data=fixture(planner,name,True)
+        expected,saved=call(False,news.exercise,normal,data,name)
+        old,os=call(False,news.exercise,normal,data,name,expected)
+        new,ns=call(True,news.exercise,fast,data,name,expected)
+        assert saved==os==ns
+        for i,((label,measured,a),(other,measured2,b)) in enumerate(zip(old,new)):
+            assert (label,measured)==(other,measured2)
+            if measured:sample("news/"+label,a,b,f"{name}/{i}")
+
+def run_dense(fast, normal, planner):
+    import emulator_local_dense_limits as dense
+    sys.argv.append("--combined-layout")
+    try:
+        for name,target,chunks in dense.CASES:
+            data=fixture(planner,name,True)
+            expected,_=call(False,dense.run,normal,data,name,target,chunks,packed=True)
+            old,ot=call(False,dense.run,normal,data,name,target,chunks,expected,True)
+            new,nt=call(True,dense.run,fast,data,name,target,chunks,expected,True)
+            assert old==new==expected
+            assert len(ot)==len(nt)==3
+            for label,a,b in zip(("direct","scale","repeat"),ot,nt):
+                sample("dense/"+label,a,b,name)
+    finally:
+        sys.argv.remove("--combined-layout")
+
 def report():
     def p95(seq):return sorted(seq)[math.ceil(.95*len(seq))-1]
     for name,rows in sorted(results.items()):
@@ -208,5 +236,5 @@ def report():
 if __name__=="__main__":
     fast,normal,planner=map(Path,sys.argv[1:4])
     suite=sys.argv[4]
-    {"market":run_market,"hub":run_hub,"galaxy":run_galaxy,"local":run_local,"service":run_service,"save":run_save,"startup":run_startup}[suite](fast,normal,planner)
+    {"market":run_market,"hub":run_hub,"galaxy":run_galaxy,"local":run_local,"service":run_service,"save":run_save,"startup":run_startup,"news":run_news,"dense":run_dense}[suite](fast,normal,planner)
     report()

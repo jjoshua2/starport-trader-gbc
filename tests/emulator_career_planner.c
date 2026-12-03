@@ -175,6 +175,25 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         if(w>=ST_SYSTEMS)return 1;
         game.current=w;
         st_game_quotes(&game);
+    } else if (!strcmp(type,"--news-browse") ||
+               !strcmp(type,"--news-refusal") ||
+               !strcmp(type,"--news-auto") ||
+               !strcmp(type,"--news-paid-long")) {
+        STNewsStory story;
+        game.preferences &= (uint16_t)~ST_PREF_NEWS_AUTO;
+        if(!strcmp(type,"--news-auto"))game.preferences|=ST_PREF_NEWS_AUTO;
+        if(!strcmp(type,"--news-refusal"))game.credits=0u;
+        if(!strcmp(type,"--news-paid-long")){
+            /* Synthetic legal codec state exercising long, personalized
+             * headlines, a positive event, and reverse/last-page browsing. */
+            if(!st_career_copy_name(game.commander_name,"ABCDEFGHIJKLMNOPQRST"))return 1;
+            game.days=65535u;
+            st_game_set_police_score(&game,-30);
+            game.port_news|=ST_PORT_NEWS_BIT(ST_PORT_GEMULON_RESCUED)|
+                            ST_PORT_NEWS_BIT(ST_PORT_LITTER);
+            if(st_news_buy(&game)!=ST_TRADE_OK || !st_news_story(&game,2u,&story))return 1;
+        }
+        if(!st_news_story(&game,0u,&story))return 1;
     } else if (!strcmp(type, "--ui-layout-extremes")) {
         STHighScore result={"ABCDEFGHIJKLMNOPQRST",ST_SCORE_RETIRED,2u,65535u,99999999L};
         /* Synthetic, current-format layout fixture. Not a claim of a

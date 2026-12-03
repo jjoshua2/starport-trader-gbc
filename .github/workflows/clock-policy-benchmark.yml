@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [market, hub, galaxy, local, service, save, audio, startup, regression]
+        suite: [market, hub, galaxy, local, service, save, audio, startup, regression, news, dense]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
