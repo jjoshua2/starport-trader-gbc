@@ -10,6 +10,9 @@ on:
       - 'scripts/emulator_local_chart_latency.py'
       - '.github/workflows/local-marker-cache-benchmark.yml'
   workflow_dispatch:
+# Isolate this renderer/kernel A/B from opportunistic chart preparation.
+env:
+  LOCAL_PRECACHE: '0'
 permissions:
   contents: read
 concurrency:

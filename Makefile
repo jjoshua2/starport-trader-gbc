@@ -37,6 +37,18 @@ export QUEST_ART
 # reviews keep the legacy title unless explicitly opting in.
 TITLE_ART ?= $(QUEST_ART)
 export TITLE_ART
+# Enable verified planet-wide idle preparation on the full production
+# profile. Historical review builds retain their old feature selection;
+# LOCAL_PRECACHE=0 supplies a synchronous diagnostic/control cartridge.
+LOCAL_PRECACHE ?= $(QUEST_ART)
+export LOCAL_PRECACHE
+ifeq ($(ROM_BANKS),256)
+ifeq ($(LOCAL_PRECACHE),1)
+ifeq (,$(findstring -DST_LOCAL_PRECACHE_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_LOCAL_PRECACHE_PREVIEW
+endif
+endif
+endif
 ifeq ($(ROM_BANKS),256)
 ifeq ($(TITLE_ART),1)
 ifeq (,$(findstring -DST_TITLE_ART_PREVIEW,$(GBC_CPPFLAGS)))

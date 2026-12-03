@@ -23,6 +23,8 @@ on:
       - 'src/title_art_tiles.h'
       - '.github/workflows/local-chart-benchmark.yml'
       - '.github/workflows/local-font-benchmark.yml'
+      - '.github/workflows/local-precache-benchmark.yml'
+      - 'scripts/emulator_local_precache.py'
 permissions:
   contents: read
 concurrency:
