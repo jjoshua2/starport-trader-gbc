@@ -9,7 +9,7 @@ import sys
 from emulator_defeat_test import boot, press, screen_lines, open_hub_option, HUB_FOOTERS
 from emulator_interrupted_save import cartridge
 from emulator_latency_test import FPS
-from emulator_clock_policy import assert_speed
+from emulator_clock_policy import assert_speed, assert_live_bank
 
 # Full 32x32 background maps, including offscreen cells, plus native
 # screen pixels. The candidate is not allowed to leak stale hidden tiles
@@ -22,7 +22,7 @@ def pixels(p):
 
 def capture(p):
     assert_speed(p)
-    assert (p.memory[0xff70]&7)<=1
+    assert_live_bank(p)
     assert p.memory[0xff42]==p.memory[0xff43]==0
     assert not p.memory[0xff40]&0x28
     return planes(p),pixels(p)

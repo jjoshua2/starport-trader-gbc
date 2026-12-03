@@ -167,15 +167,16 @@ def run_local(fast, normal, planner):
     finally:
         sys.argv.remove("--clock-pair")
 
-def run_service_save(fast, normal, planner):
+def run_service(fast, normal, planner):
     for name in ("--quick-service","--service-rich"):
         data=fixture(planner,name,True)
         rich=name=="--service-rich"
-        expected,saved=call(False,service.exercise,normal,data,rich)
-        old,os=call(False,service.exercise,normal,data,rich,expected)
-        new,ns=call(True,service.exercise,fast,data,rich,expected)
+        expected,saved=call(False,service.exercise,normal,data,rich,clock_pair=True)
+        old,os=call(False,service.exercise,normal,data,rich,expected,clock_pair=True)
+        new,ns=call(True,service.exercise,fast,data,rich,expected,clock_pair=True)
         assert saved==os==ns
         menu_rows("service",name,old,new)
+def run_save(fast, normal, planner):
     for name in save.FIXTURES:
         data=fixture(planner,name,True)
         old,os=call(False,save.exercise,normal,data,name)
@@ -196,5 +197,5 @@ def report():
 if __name__=="__main__":
     fast,normal,planner=map(Path,sys.argv[1:4])
     suite=sys.argv[4]
-    {"market":run_market,"hub":run_hub,"galaxy":run_galaxy,"local":run_local,"service-save":run_service_save}[suite](fast,normal,planner)
+    {"market":run_market,"hub":run_hub,"galaxy":run_galaxy,"local":run_local,"service":run_service,"save":run_save}[suite](fast,normal,planner)
     report()

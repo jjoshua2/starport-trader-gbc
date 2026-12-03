@@ -10,14 +10,18 @@ from emulator_defeat_test import boot, press, screen_lines
 from emulator_interrupted_save import cartridge
 from emulator_menu_clear_latency import transition
 from emulator_latency_test import FPS
+import emulator_clock_policy as clock
+from profile_startup import symbols
 
-def exercise(rom,initial,rich,expected=None):
+def exercise(rom,initial,rich,expected=None,*,clock_pair=False):
     with TemporaryDirectory(prefix="starport-service-redraw-") as tmp:
         local=Path(tmp)/"service.gbc"
         shutil.copyfile(rom,local)
         local.with_suffix(".gbc.ram").write_bytes(initial)
         p=boot(local)
         try:
+            if clock_pair:
+                clock.BANK_GUARD=clock.WorkerBankGuard(p,symbols(rom.with_suffix(".noi")))
             press(p,"a",settle=1200)
             before=cartridge(p)
             out=[]
@@ -74,7 +78,13 @@ def exercise(rom,initial,rich,expected=None):
             saved=cartridge(p)
             assert saved!=before and saved[8192:]==before[8192:],"incorrect family-bank commit"
             return out,saved
-        finally:p.stop(save=False)
+        finally:
+            if clock_pair:
+                guard=clock.BANK_GUARD
+                clock.BANK_GUARD=None
+                if guard is not None:
+                    print(f"CLOCK_SERVICE_BANK completed={guard.completed} mid-worker resamples={guard.resampled}",flush=True)
+            p.stop(save=False)
 
 def main():
     candidate,reference,planner=map(Path,sys.argv[1:4])
