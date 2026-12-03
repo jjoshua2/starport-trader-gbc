@@ -9,6 +9,8 @@ on:
       - 'scripts/emulator_market_map_test.py'
       - '.github/workflows/local-resident-font.yml'
   workflow_dispatch:
+env:
+  LOCAL_CHART_FAST: '0'
 permissions:
   contents: read
 concurrency:

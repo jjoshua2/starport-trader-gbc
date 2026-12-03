@@ -26,6 +26,10 @@ on:
       - '.github/workflows/local-precache-benchmark.yml'
       - '.github/workflows/local-context-benchmark.yml'
       - 'scripts/emulator_local_precache.py'
+      - '.github/workflows/local-combined-benchmark.yml'
+      - '.github/workflows/local-partial-benchmark.yml'
+      - '.github/workflows/local-packed-benchmark.yml'
+      - '.github/workflows/local-resident-font.yml'
 permissions:
   contents: read
 concurrency:

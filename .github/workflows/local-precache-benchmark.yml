@@ -34,7 +34,7 @@ jobs:
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/precache-{fast,reference}.log; then exit 1; fi
           make build/career-replay-planner
       - name: Compare prepared first opening, cold interruption and slice budget
-        run: python scripts/emulator_local_precache.py build/precache-fast.gbc build/precache-reference.gbc build/career-replay-planner
+        run: python scripts/emulator_local_precache.py build/precache-fast.gbc build/precache-reference.gbc build/career-replay-planner --combined-layout
       - name: Run the ordinary gameplay regression suite with the idle worker enabled
         timeout-minutes: 8
         run: make ROM=build/precache-fast.gbc test-emulator-parallel

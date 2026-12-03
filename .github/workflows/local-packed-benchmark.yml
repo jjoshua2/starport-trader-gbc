@@ -7,6 +7,8 @@ on:
       - 'scripts/emulator_local_packed.py'
       - '.github/workflows/local-packed-benchmark.yml'
   workflow_dispatch:
+env:
+  LOCAL_CHART_FAST: '0'
 permissions:
   contents: read
 concurrency:
