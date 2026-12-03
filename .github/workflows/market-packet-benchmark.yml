@@ -8,6 +8,9 @@ on:
       - 'scripts/emulator_market_packet_latency.py'
       - '.github/workflows/market-packet-benchmark.yml'
   workflow_dispatch:
+# Isolate this renderer/kernel A/B from opportunistic chart preparation.
+env:
+  LOCAL_PRECACHE: '0'
 permissions:
   contents: read
 concurrency:

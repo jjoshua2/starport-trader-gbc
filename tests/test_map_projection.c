@@ -1,5 +1,6 @@
 /* Projected native 160x144 GBC map: coordinate and fuel range invariants. */
 #include "map_projection.h"
+#include "local_chart_pack.h"
 #include "bank_rules.h"
 #include "campaign.h"
 #include "experiment.h"
@@ -135,7 +136,41 @@ static void test_public_tech(void){
     game.galaxy.systems[far].market.tech=8u;
     assert(st_map_tech_code(&game,far)==ST_MAP_TECH_MIXED);
 }
+/* All combinations of blank, plain border, and dynamic patterns in
+ * six-tile idle batches. Verify in-place compaction and exact
+ * reconstruction, including the largest legal dense index. */
+static void test_dense_pack(void){
+    unsigned row,code,i,j;
+    static const uint8_t zero[16]={0};
+    for(row=0u;row<13u;row++)for(code=0u;code<729u;code++){
+        uint8_t before[96],pixels[96],used[6],original[6],n,next=228u;
+        unsigned c=code,count=0u;
+        for(i=0;i<6u;i++){
+            unsigned kind=c%3u;c/=3u;
+            original[i]=used[i]=kind!=0u;
+            for(j=0;j<16u;j++)before[i*16u+j]=(uint8_t)(1u+i*17u+j);
+            if(kind==0u)memcpy(before+i*16u,zero,16u);
+            if(kind==1u)memcpy(before+i*16u,row==12u?st_local_pack_bottom:st_local_pack_top,16u);
+        }
+        memcpy(pixels,before,sizeof(pixels));
+        n=st_local_pack_tiles(pixels,used,6u,(uint8_t)row,next);
+        for(i=0;i<6u;i++){
+            const uint8_t *actual;
+            if(!original[i]){assert(used[i]==234u);actual=zero;}
+            else if(used[i]==236u){assert(row==0u);actual=st_local_pack_top;}
+            else if(used[i]==237u){assert(row==12u);actual=st_local_pack_bottom;}
+            else{
+                assert(used[i]==next+count && count<n);
+                actual=pixels+16u*count++;
+            }
+            assert(!memcmp(actual,before+16u*i,16u));
+        }
+        assert(count==n && next+n<=234u);
+    }
+    puts("PASS: 9477 six-tile packing cases, exact decoded patterns and dense-ID bounds");
+}
 int main(void){
+    test_dense_pack();
     uint8_t i,old,neighbor=ST_SYSTEMS;
     /* Compare every possible input byte, including defensive clamps. */
     {

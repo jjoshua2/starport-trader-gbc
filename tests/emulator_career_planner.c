@@ -87,6 +87,30 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         }
         if(!found)return 1;
         game.credits=100000UL;
+    } else if (!strncmp(type,"--dock-politics-",16u) &&
+               type[16]>='0' && type[16]<='7' && type[17]=='-' &&
+               type[18]>='0' && type[18]<='1' &&
+               type[19]>='0' && type[19]<='9' && !type[20]) {
+        uint8_t tech=(uint8_t)(type[16]-'0');
+        uint8_t politics=(uint8_t)((type[18]-'0')*10u+type[19]-'0');
+        uint8_t world,found=0u;
+        uint32_t seed;
+        if(politics>=ST_POLITICS || tech<st_politics[politics].min_tech ||
+           tech>st_politics[politics].max_tech)return 1;
+        /* Choose an actual generated system. Do not edit its politics,
+         * tech, prices or resources, nor invent impossible combinations. */
+        for(seed=0u;seed<=128u && !found;seed++){
+            if(seed && !st_game_new(&game,seed,2u))continue;
+            for(world=0u;world<ST_SYSTEMS;world++){
+                const STWorldMarket *m=&game.galaxy.systems[world].market;
+                if(m->tech==tech && m->politics==politics){
+                    game.current=world;found=1u;break;
+                }
+            }
+        }
+        if(!found)return 1;
+        st_game_mark_visited(&game,game.current);
+        st_game_quotes(&game);
     } else if (!strncmp(type,"--dock-tech-",12u) &&
                type[12]>='0' && type[12]<='7' && !type[13]) {
         uint8_t wanted=(uint8_t)(type[12]-'0'),world;
@@ -884,8 +908,18 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.credits=1000u;game.fuel=9u;game.hull=80u;
         /* Two prior successful manual services of each type. */
         game.career_extension[ST_SERVICE_TIP_BYTE]=2u|(2u<<3);
+    } else if (!strcmp(type, "--service-rich")) {
+        /* Numeric/layout boundary fixture: maximum legal credits with
+         * damaged hull and depleted tank, no pending service tip. */
+        game.credits=ST_MAX_CREDITS;game.fuel=9u;game.hull=80u;
     } else if (!strcmp(type, "--quick-service")) {
         game.credits=25u;game.fuel=9u;game.hull=80u;
+    } else if (!strcmp(type, "--bank-ledger-large")) {
+        /* Cross the warp-debt limit and warning colors by actual input;
+         * exercise exact max-width cash, loan and unsigned fees. */
+        game.credits=ST_MAX_CREDITS;
+        game.debt=100001UL;
+        game.services.fees_paid=UINT32_MAX;
     } else if (!strcmp(type, "--market-packet-large")) {
         /* Full-width market display fixture; only the current world's
          * stock needs a sparse high-byte row. Preserve legal cargo basis. */
@@ -922,6 +956,22 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=20u;
         game.galaxy.systems[game.current].stock[ST_GOOD_FURS]=0u;
         game.galaxy.systems[game.current].stock[ST_GOOD_ORE]=5u;
+    } else if (!strcmp(type,"--local-dense-110") || !strcmp(type,"--local-dense-132")) {
+        /* Actual generated galaxies found by the host density audit.
+         * Both use the real 20pc Flea, with no incompatible equipment.
+         * The second fixture exposes the same three quests as Navigator. */
+        uint8_t tracked=(uint8_t)!strcmp(type,"--local-dense-132");
+        if(!st_game_new(&game,tracked?75UL:1UL,2u))return 1;
+        game.current=tracked?9u:58u;
+        game.ship_type=0u; /* Flea */
+        memset(game.weapon,-1,sizeof(game.weapon));
+        game.hull=st_game_hull_max(&game);
+        game.fuel=st_game_fuel_tanks(&game);
+        if(tracked){
+            game.campaign.moon_bought=1u;game.campaign.medicine=1u;
+            game.experiment_status=1u;game.experiment_offer=ST_EVENT_NO_LOCATION;
+        }
+        st_game_mark_visited(&game,game.current);st_game_quotes(&game);
     } else if (!strcmp(type, "--map-header-width")) {
         uint32_t seed;
         uint8_t home,found=0u,bits[ST_MAP_REACHABLE_BYTES];
@@ -1024,10 +1074,10 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         if(!st_save_slot_valid(sram+ST_SAVE_SLOT_BYTES,0) ||
            st_save_load_slots(&game,sram))return 1;
     }
-    if(!strncmp(type,"--continuous-",13u)){
+    if(!strncmp(type,"--continuous-",13u) || !strncmp(type,"--local-dense-",14u)){
         STGame restored;
         if(!st_save_load_slots(&restored,sram)){
-            fputs("Continuous combat fixture failed production decoder\\n",stderr);return 1;
+            fputs("Fixture failed production decoder\n",stderr);return 1;
         }
     }
     /* Fixtures populate career 1 and emit a full cartridge image.

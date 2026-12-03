@@ -3,7 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil, subprocess, sys
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option, terminal_data, terminal_label, terminal_hud, read_hub_fuel, terminal_ship_name, dock_nameplate_data, terminal_scene_data
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, terminal_data, terminal_label, terminal_hud, read_hub_fuel, terminal_ship_name, dock_nameplate_data, terminal_scene_data, title_state, open_title_menu
 from emulator_autosave_test import raw
 
 def complete_map(p):
@@ -446,12 +446,12 @@ def check_tech_docks(rom,planner):
                     p.button_press("start");p.tick(110,render=False)
                     assert local_title() and cartridge(p)==before
                     p.tick(100)
-                    assert "A: CONTINUE" in screen_lines(p),screen_lines(p)
+                    assert title_state(p)=="active",screen_lines(p)
                     after=cartridge(p)
                     assert sequence(after[:8192])==sequence(before[:8192])+1
                     assert after[8192:]==before[8192:]
                     p.tick(90)
-                    assert "A: CONTINUE" in screen_lines(p) and cartridge(p)==after
+                    assert title_state(p)=="active" and cartridge(p)==after
                     p.button_release("start");p.tick(30)
                     press(p,"a",settle=120)
                     assert complete_map(p)==first and dock_art(p,7)==art
@@ -519,6 +519,7 @@ def check_dock_damage(rom,planner):
             p=boot(local)
             try:
                 if reduced:
+                    open_title_menu(p)
                     press(p,"right");press(p,"a");press(p,"b")
                 press(p,"a",settle=1200)
                 before=cartridge(p)

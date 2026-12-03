@@ -10,6 +10,9 @@ on:
       - 'scripts/emulator_local_font_latency.py'
       - '.github/workflows/local-font-benchmark.yml'
   workflow_dispatch:
+# Isolate this renderer/kernel A/B from opportunistic chart preparation.
+env:
+  LOCAL_PRECACHE: '0'
 permissions:
   contents: read
 concurrency:
@@ -32,7 +35,10 @@ jobs:
           mkdir -p build
           make ROM=build/font-fast.gbc 2>&1 | tee build/font-fast.log
           make ROM=build/font-reference.gbc GBC_CPPFLAGS=-DST_LOCAL_FONT_DMA_REFERENCE 2>&1 | tee build/font-reference.log
-          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/font-{fast,reference}.log; then exit 1; fi
+          make ROM=build/font-three.gbc GBC_CPPFLAGS=-DST_LOCAL_FONT_COALESCE_REFERENCE 2>&1 | tee build/font-three.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/font-{fast,reference,three}.log; then exit 1; fi
           make build/career-replay-planner
       - name: Compare aligned font GDMA, full chart frames and native patterns
         run: python scripts/emulator_local_font_latency.py build/font-fast.gbc build/font-reference.gbc build/career-replay-planner
+      - name: Isolate coalesced versus the previously verified three-transfer font path
+        run: python scripts/emulator_local_font_latency.py build/font-fast.gbc build/font-three.gbc build/career-replay-planner

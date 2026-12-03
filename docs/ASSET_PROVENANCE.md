@@ -16,6 +16,8 @@
 | Persistent eight-tech dock landscapes | scripts/generate_docked_landscape_tiles.mjs, src/docked_landscape_tiles.h, src/docked_landscape.c; scripts/generate_hub_landscape_tiles.mjs, src/hub_landscape_tiles.h, src/hub_landscape.c |
 | Rare/special encounter art | scripts/generate_encounter_tiles.py, src/encounter_tiles.h, src/cinematic.c |
 | Special-event dialogue illustrations | scripts/generate_event_tiles.mjs, src/event_tiles.h, src/event_art.c |
+| Full-width planetary quest scenes | scripts/generate_quest_offer_tiles.mjs, scripts/quest_scene_*.mjs, scripts/generate_moon_offer.mjs, scripts/generate_jarek_offer.mjs, scripts/generate_experiment_offer_tiles.mjs and their generated src/*offer_tiles.h / quest_scene_*.h headers |
+| Canonical text and proportional Navigator labels | scripts/ui_glyphs.mjs, scripts/generate_ui_font_tiles.mjs, scripts/generate_local_chart_font.mjs, src/ui_font_tiles.h, src/local_chart_font.h; the latter also derives names from src/galaxy.c |
 | Larger asymmetric battle ships and revealed impact cues | scripts/generate_battle_tiles.mjs, src/battle_tiles.h, src/cinematic.c, src/encounter_ui.c (original catalog-derived and special silhouettes) |
 | Native 56×32 automatic combat hulls, projectiles and shield arcs | scripts/generate_wide_battle_tiles.mjs, src/wide_battle_tiles.h, src/battle_wide.c, src/battle_style.c (same original-to-this-port catalog silhouettes) |
 | Shared lossless native-art packers and SM83 unpackers | scripts/tile_codec.mjs, src/tile_codec.h, src/wide_mask_decode.h, src/showcase_unpack.h; editable in-house code, not a bundled third-party decoder |
