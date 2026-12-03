@@ -66,8 +66,12 @@ void st_local_tech_key(void) ST_GAME_BANKED {
     VBK_REG=VBK_TILES;
 }
 static void local_markers_begin(void){
-    uint8_t i;
-    for(i=0u;i<40u;i++)hide_sprite(i);
+    /* The chart owns the entire shadow OAM. Hiding just Y preserves the
+     * preceding animated scene's arbitrary X/tile/attribute bytes in
+     * unused slots. Clear all four bytes so warm and cold publication
+     * are independent of the title/arrival/ship animation phase. */
+    HIDE_SPRITES;
+    memset((uint8_t *)shadow_OAM,0,40u*sizeof(shadow_OAM[0]));
     SPRITES_8x8;
     VBK_REG=VBK_TILES;
     set_sprite_data(TECH_TILE,5u,tech_tiles);
@@ -137,8 +141,8 @@ void st_local_markers_draw(const STGame *g,const STLocalPoint *points,uint8_t n)
 /* The complete admitted OAM prefix is valid only under the raster
  * cache's exact key and dispatcher lifetime. GBDK shadow OAM lives
  * in fixed WRAM; the bank-6 copy never leaves the stack remapped.
- * Hide all slots first just as on a miss, retain the existing hidden
- * suffix's x/tile/attributes, then restore only the admitted prefix. */
+ * Clear every slot just as on a miss, then restore only the admitted
+ * prefix. Hidden slots have canonical zero records on both paths. */
 typedef char oam_record_size[(sizeof(shadow_OAM[0])==4u)?1:-1];
 void st_local_markers_restore(void) ST_GAME_BANKED {
     uint8_t count;

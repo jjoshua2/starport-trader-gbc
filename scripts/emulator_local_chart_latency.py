@@ -28,6 +28,12 @@ def page(p,label):
         assert rows[0].startswith("NAV / LOCAL"),rows
         assert rows[17] in ("U/D Pick A:Go B:Port","B: PORT"),rows
         assert p.memory[0xff40]&2,rows
+        # Chart-owned unused slots must not carry animation-dependent
+        # X/tile/attribute bytes from the preceding title or arrival.
+        for slot in range(1,40):
+            record=bytes(p.memory[0xfe00+4*slot:0xfe04+4*slot])
+            if not record[0]:
+                assert record==bytes(4),(label,slot,record)
     elif label=="galaxy":
         assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
         assert not p.memory[0xff40]&2
@@ -57,6 +63,21 @@ def state(p):
                        for addr in [0x8000+16*tile if unsigned else 0x9000+16*(tile if tile<128 else tile-256)])
     return (tilemap,attrs),pixels(p),sprites,bytes(p.memory[0xfe00:0xfea0]) if sprites else b"",patterns
 
+def mismatch(actual, expected):
+    """Identify the first failing plane instead of reporting only a footer."""
+    def diff(a,b):
+        offsets=[i for i,(x,y) in enumerate(zip(a,b)) if x!=y]
+        return {"lengths":(len(a),len(b)),"differences":len(offsets),
+                "first":[(i,a[i],b[i]) for i in offsets[:12]]}
+    return {
+        "tiles":diff(actual[0][0],expected[0][0]),
+        "attributes":diff(actual[0][1],expected[0][1]),
+        "rgb":diff(actual[1],expected[1]),
+        "sprite_flags":(actual[2],expected[2]),
+        "oam":diff(actual[3],expected[3]),
+        "patterns_match":actual[4]==expected[4],
+    }
+
 def transition(p,key,label,expected=None):
     if expected is None:
         press(p,key,settle=100)
@@ -69,11 +90,14 @@ def transition(p,key,label,expected=None):
             if frame==2:p.button_release(key)
             assert not p.memory[0xff4d]&0x80
             if state(p)==expected:break
-        else:raise AssertionError((label,key,"no exact completed frame",local_rows(p)[:2]))
+        else:raise AssertionError((label,key,"no exact completed frame",
+                                  local_rows(p)[:2],mismatch(state(p),expected)))
     finally:p.button_release(key)
     p.tick(100)
     page(p,label)
-    assert state(p)==expected,(label,"display or OAM changed after completed frame")
+    actual=state(p)
+    assert actual==expected,(label,"display or OAM changed after completed frame",
+                              mismatch(actual,expected))
     return frame
 
 def protected_wram(p,marker_tail=0):
