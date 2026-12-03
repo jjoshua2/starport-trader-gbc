@@ -67,6 +67,18 @@ override GBC_CPPFLAGS += -DST_LOCAL_RESIDENT_FONT_PREVIEW
 endif
 endif
 endif
+# Retain the galactic base planes during the same planet visit.
+# Historical renderer comparisons use LOCAL_PRECACHE=0 and therefore
+# keep the previous per-entry behavior; override explicitly if needed.
+GALAXY_VISIT_CACHE ?= $(LOCAL_PRECACHE)
+export GALAXY_VISIT_CACHE
+ifeq ($(ROM_BANKS),256)
+ifeq ($(GALAXY_VISIT_CACHE),1)
+ifeq (,$(findstring -DST_MAP_VISIT_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_MAP_VISIT_PREVIEW
+endif
+endif
+endif
 ifeq ($(ROM_BANKS),256)
 ifeq ($(TITLE_ART),1)
 ifeq (,$(findstring -DST_TITLE_ART_PREVIEW,$(GBC_CPPFLAGS)))

@@ -84,8 +84,8 @@ static void terminal_palettes(void){
     set_bkg_palette(7u,1u,terminal_sky);
     set_bkg_palette(6u,1u,terminal_selected_ink);
 }
-/* Direct report return only: tile patterns (including plaque and hull)
- * still belong to the same port. Reinstall palettes and the full map.
+/* Proven same-port return: tile patterns (including plaque and hull)
+ * still belong to the current port. Reinstall palettes and the full map.
  * The 72-block map transfer fits the existing guarded VBlank budget.
  * Never read VRAM to infer ownership, never retain dynamic game data. */
 void st_restore_terminal_landscape(void) __banked {

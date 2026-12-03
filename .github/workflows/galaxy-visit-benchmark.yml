@@ -24,16 +24,16 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
-      - name: Build visit preview and actual production reference
+      - name: Build ordinary production and explicit per-entry reference
         run: |
           set -euo pipefail
           mkdir -p build
-          make ROM=build/galaxy-visit.gbc GBC_CPPFLAGS=-DST_MAP_VISIT_PREVIEW 2>&1 | tee build/galaxy-visit.log
-          make ROM=build/galaxy-reference.gbc 2>&1 | tee build/galaxy-reference.log
+          make ROM=build/galaxy-visit.gbc 2>&1 | tee build/galaxy-visit.log
+          make ROM=build/galaxy-reference.gbc GALAXY_VISIT_CACHE=0 2>&1 | tee build/galaxy-reference.log
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/galaxy-{visit,reference}.log; then exit 1; fi
           make build/career-replay-planner
       - name: Compare genuine repeated openings, scan counts, and invalidation
         run: python scripts/emulator_galaxy_visit.py build/galaxy-visit.gbc build/galaxy-reference.gbc build/career-replay-planner
       - name: Run ordinary gameplay with galactic visit cache enabled
         timeout-minutes: 8
-        run: make ROM=build/galaxy-visit.gbc GBC_CPPFLAGS=-DST_MAP_VISIT_PREVIEW test-emulator-parallel
+        run: make ROM=build/galaxy-visit.gbc test-emulator-parallel
