@@ -886,6 +886,16 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.career_extension[ST_SERVICE_TIP_BYTE]=2u|(2u<<3);
     } else if (!strcmp(type, "--quick-service")) {
         game.credits=25u;game.fuel=9u;game.hull=80u;
+    } else if (!strcmp(type, "--market-packet-large")) {
+        /* Full-width market display fixture; only the current world's
+         * stock needs a sparse high-byte row. Preserve legal cargo basis. */
+        game.credits=ST_MAX_CREDITS;
+        game.cargo[ST_GOOD_WATER]=2u;
+        game.cost_basis[ST_GOOD_WATER]=131070UL;
+        game.buy_price[ST_GOOD_WATER]=65535u;
+        game.sell_price[ST_GOOD_WATER]=65535u;
+        game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=65535u;
+        game.galaxy.systems[game.current].stock[ST_GOOD_FURS]=9999u;
     } else if (!strcmp(type, "--market-local-event")) {
         /* UI-only fixture: current, visible crop failure and two valid
          * quotes; very cheap unaffected Water and expensive Food. */
