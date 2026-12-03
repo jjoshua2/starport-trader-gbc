@@ -352,6 +352,36 @@ class EvidenceTest(unittest.TestCase):
             self.assertEqual(review.groups, ["market|other review", "other captured states"])
             self.assertIn("exact", output.read_text())
             self.assertIn("image-rendering:pixelated", output.read_text())
+            # Supplemental production captures remain outside the acceptance
+            # manifest; only the HTML gallery gains the extra group.
+            import struct
+            import zlib
+            def chunk(kind, data):
+                return (struct.pack(">I", len(data)) + kind + data
+                        + struct.pack(">I", zlib.crc32(kind + data)))
+            native = (b"\x89PNG\r\n\x1a\n"
+                      + chunk(b"IHDR", struct.pack(">IIBBBBB", 160, 144, 8, 0, 0, 0, 0))
+                      + chunk(b"IDAT", zlib.compress(bytes(161 * 144)))
+                      + chunk(b"IEND", b""))
+            q = p/"quests"
+            for folder in ("catalog", "experiment", "jarek", "moon"):
+                (q/folder).mkdir(parents=True)
+                (q/folder/"offer.png").write_bytes(native)
+            (q/"manifest.json").write_text(json.dumps({"rom_sha256": "a"*64}))
+            write_gallery(manifest, p, output, groups, quest_dir=q)
+            review = Review()
+            review.feed(output.read_text())
+            self.assertEqual(review.images, payloads + [native]*4)
+            self.assertEqual(review.groups[2:], ["full production quest catalog"]*4)
+            self.assertEqual(len(manifest["screens"]), 2)
+            self.assertIn("dedicated controller fixture", output.read_text())
+            (q/"manifest.json").write_text(json.dumps({"rom_sha256": "b"*64}))
+            with self.assertRaisesRegex(ValueError, "Quest gallery ROM hash mismatch"):
+                write_gallery(manifest, p, output, groups, quest_dir=q)
+            (q/"manifest.json").write_text(json.dumps({"rom_sha256": "a"*64}))
+            (q/"moon"/"offer.png").write_bytes(b"wrong")
+            with self.assertRaisesRegex(ValueError, "Non-native quest gallery capture"):
+                write_gallery(manifest, p, output, groups, quest_dir=q)
             (p/"second.png").write_bytes(b"wrong")
             with self.assertRaisesRegex(ValueError, "capture hash mismatch"):
                 write_gallery(manifest, p, output, groups)
