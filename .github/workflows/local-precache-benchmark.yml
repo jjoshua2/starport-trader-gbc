@@ -16,7 +16,7 @@ concurrency:
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-gbdk
@@ -34,3 +34,20 @@ jobs:
           make build/career-replay-planner
       - name: Compare prepared first opening, cold interruption and slice budget
         run: python scripts/emulator_local_precache.py build/precache-fast.gbc build/precache-reference.gbc build/career-replay-planner
+      - name: Run the ordinary gameplay regression suite with the idle worker enabled
+        timeout-minutes: 8
+        run: make ROM=build/precache-fast.gbc GBC_CPPFLAGS=-DST_LOCAL_PRECACHE_PREVIEW test-emulator-parallel
+      - name: Verify animated title and family-slot routes with preparation enabled
+        run: python scripts/emulator_title_slots.py build/precache-fast.gbc build/career-replay-planner build/precache-title
+      - name: Exercise all production quest scenes with preparation enabled
+        timeout-minutes: 8
+        run: python scripts/emulator_production_quests.py build/precache-fast.gbc build/career-replay-planner build/precache-quests
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: local-precache-gameplay-failure-logs
+          path: |
+            build/emu-logs/*.log
+            build/precache-fast.log
+            build/precache-reference.log
+          if-no-files-found: ignore
