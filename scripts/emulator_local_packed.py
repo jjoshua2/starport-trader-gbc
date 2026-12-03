@@ -53,8 +53,16 @@ def run(rom,initial,target,expected=None,packed=None):
             out=[];frames=[]
             for key,label in (("b","local-direct"),("start","galaxy"),("start","local-scale"),
                               ("b","hub"),("b","local-repeat"),("b","hub")):
+                resident=packed is not None and "--resident-layout" in sys.argv
+                if resident and label.startswith("local"):
+                    from emulator_local_resident_font import canonical_thin, audit_font
+                    audit_font(p,target or "untracked",label+" predecessor",canonical_thin())
                 prior=len(calls)
                 result=transition(p,key,label,None if expected is None else expected[len(out)])
+                if label.startswith("local"):
+                    raw=p.memory[0,0x9804]
+                    assert raw==ord("/")-32+(0 if resident else 96),(label,raw,resident)
+                    if resident:audit_font(p,target or "untracked",label,canonical_thin())
                 observed=calls[prior:]
                 if label.startswith("local"):
                     if packed is not None:

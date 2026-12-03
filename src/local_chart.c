@@ -33,10 +33,17 @@
 #define FOOTER_ROW (2u+ROWS)
 #define LABEL_MAX 16u
 #define LABEL_HEIGHT 7u
+/* Opt-in experiment: the production console already owns the same
+ * canonical 95 thin glyphs in bank 0, tile IDs 0..94. Do not duplicate
+ * them in a page-local font. This is not enabled on legacy profiles. */
+#if defined(ST_LOCAL_RESIDENT_FONT_PREVIEW) && defined(ST_UI_FONT_PREVIEW)
+#define ST_LOCAL_RESIDENT_FONT
+#define LOCAL_THIN_BASE 0u
+#else
 #define LOCAL_THIN_BASE 96u
+#endif
 #define LOCAL_HEADING_BASE 191u
-/* Bank 0 local HUD only: do not replace global ASCII glyphs 0..94.
- * Bank 1 owns the chart raster. Other pages retain their normal fonts. */
+/* Bank 1 owns the chart raster. Other pages retain their normal fonts. */
 /* BG bank 1: sparse 234-tile raster, shared blank and rail.
  * Separate bounded OBJ technology overlays; no persistent scratch. */
 typedef STLocalPoint Point;
@@ -270,7 +277,7 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
  * Coalesce the adjacent thin tail and medium capitals when their
  * actual linked ROM addresses permit it. Keep the three-part and
  * CPU fallbacks, with a stricter VBlank guard for the longer transfer. */
-#ifndef ST_LOCAL_FONT_DMA_REFERENCE
+#if !defined(ST_LOCAL_FONT_DMA_REFERENCE) && !defined(ST_LOCAL_RESIDENT_FONT)
 /* The hookable routine performs only the actual GDMA start; all
  * register setup and the final LY guard precede this call. */
 void st_local_font_dma_transfer(uint8_t count){
@@ -357,10 +364,14 @@ static uint8_t try_local_font_dma(void){
 #endif
 static void load_local_font(void){
     VBK_REG=VBK_TILES;
+#ifndef ST_LOCAL_RESIDENT_FONT
 #ifndef ST_LOCAL_FONT_DMA_REFERENCE
     if(try_local_font_dma())return;
 #endif
     set_bkg_data(LOCAL_THIN_BASE,95u,st_local_thin_tiles);
+#endif
+    /* Upload only the page-local medium companion when the shared
+     * thin font is enabled. No added residency flag or cache state. */
     set_bkg_data(LOCAL_HEADING_BASE,26u,st_local_medium_tiles);
 }
 void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GAME_BANKED {

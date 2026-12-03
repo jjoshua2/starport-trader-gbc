@@ -53,10 +53,10 @@ def state(p):
     sprites=p.memory[0xff40]&2
     tilemap,attrs=planes(p)
     patterns=()
-    if sprites and "--packed-layout" in sys.argv:
-        # Only raster IDs are intentionally remapped. Compare actual
-        # patterns per visible cell, even behind sprites, and retain
-        # exact offscreen indices and the full attribute plane.
+    if sprites and ("--packed-layout" in sys.argv or "--resident-layout" in sys.argv):
+        # Normalize only explicitly selected raster and HUD remaps.
+        # Compare actual patterns per visible cell, even behind sprites,
+        # and retain exact offscreen IDs and full attribute plane.
         unsigned=p.memory[0xff40]&0x10
         normalized=bytearray(tilemap)
         cells=[]
@@ -67,8 +67,10 @@ def state(p):
                 bank=(attrs[i]>>3)&1
                 addr=0x8000+16*tile if unsigned else 0x9000+16*(tile if tile<128 else tile-256)
                 cells.append(bytes(p.memory[bank,addr:addr+16]))
-                if 2<=y<15 and 1<=x<19 and bank and tile!=234:
+                if "--packed-layout" in sys.argv and 2<=y<15 and 1<=x<19 and bank and tile!=234:
                     normalized[i]=(y-2)*18+x-1
+                if "--resident-layout" in sys.argv and y in (0,1,15,16,17) and not bank and 96<=tile<=190:
+                    normalized[i]=tile-96
         tilemap=bytes(normalized)
         patterns=tuple(cells)
     elif sprites and any(arg in sys.argv for arg in ("--dma","--markers","--redraw")):

@@ -2,6 +2,7 @@
 """Check native commodity art, market quantities and Navigator route telemetry."""
 from pathlib import Path
 from math import isqrt
+import os
 import re
 import shutil
 import subprocess
@@ -682,7 +683,8 @@ def check_map_header_width(build_rom,planner,directory):
             # not the thin-font space used within the two text runs.
             expected=f"Goal: Gemulon {distance} pc"
             assert len(expected)==20 and expected[13]==" "
-            tiles=[96+ord(c)-32 for c in expected]
+            thin_base=0 if os.environ.get("ST_LOCAL_RESIDENT_FONT_TEST")=="1" else 96
+            tiles=[thin_base+ord(c)-32 for c in expected]
             tiles[13]=0
             actual=region(p,0,1,20,1)
             assert actual==[tiles],(expected,tiles,actual)
@@ -920,8 +922,11 @@ def check_local_chart(build_rom,planner,directory):
                 value=int(line,2)<<(8-len(line)-(8-len(line))//2) if line else 0
                 data.extend((value,value))
             return bytes(data)
+        thin_base=0 if os.environ.get("ST_LOCAL_RESIDENT_FONT_TEST")=="1" else 96
         for ch,rows in font.items():
-            assert read_pattern(96+ord(ch)-32)==expected_pattern(rows,1),ch
+            assert read_pattern(thin_base+ord(ch)-32)==expected_pattern(rows,1),ch
+        # The slash is thin, unlike its neighboring heading letters.
+        assert region(p,4,0,1,1)[0][0]==thin_base+ord("/")-32
         for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
             assert read_pattern(191+ord(ch)-65)==expected_pattern(headings[ch],0),ch
         top=region(p,0,0,20,1)[0]

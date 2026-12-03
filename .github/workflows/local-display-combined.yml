@@ -1,0 +1,65 @@
+name: Local chart combined display preview
+on:
+  pull_request:
+    paths:
+      - 'src/local_chart*.c'
+      - 'src/local_chart*.h'
+      - 'src/ui_font*.c'
+      - 'src/ui_font*.h'
+      - 'scripts/emulator_local*.py'
+      - 'scripts/emulator_market_map_test.py'
+      - '.github/workflows/local-display-combined.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: local-display-combined-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      LOCAL_DISPLAY_FLAGS: '-DST_LOCAL_PACKED_CACHE_PREVIEW -DST_LOCAL_RESIDENT_FONT_PREVIEW -DST_LOCAL_PARTIAL_PREVIEW'
+      LOCAL_DISPLAY_NO_PARTIAL: '-DST_LOCAL_PACKED_CACHE_PREVIEW -DST_LOCAL_RESIDENT_FONT_PREVIEW'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build all-three preview and independent controls
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/display-fast.gbc GBC_CPPFLAGS="$LOCAL_DISPLAY_FLAGS" 2>&1 | tee build/display-fast.log
+          make ROM=build/display-reference.gbc 2>&1 | tee build/display-reference.log
+          make ROM=build/display-sync.gbc LOCAL_PRECACHE=0 2>&1 | tee build/display-sync.log
+          make ROM=build/display-no-partial.gbc GBC_CPPFLAGS="$LOCAL_DISPLAY_NO_PARTIAL" 2>&1 | tee build/display-no-partial.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/display-{fast,reference,sync,no-partial}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Measure prepared openings against current production
+        run: python scripts/emulator_local_packed.py build/display-fast.gbc build/display-reference.gbc build/career-replay-planner --packed-layout --resident-layout
+      - name: Verify complete idle lifecycle and input cadence with both remaps
+        run: python scripts/emulator_local_precache.py build/display-fast.gbc build/display-sync.gbc build/career-replay-planner --packed-layout --resident-layout
+      - name: Verify partial dense prefixes with resident font in both ROMs
+        run: python scripts/emulator_local_partial.py build/display-fast.gbc build/display-no-partial.gbc build/career-replay-planner --dma --packed
+      - name: Run all ordinary gameplay scripts with all three improvements
+        env:
+          ST_LOCAL_RESIDENT_FONT_TEST: '1'
+        timeout-minutes: 8
+        run: make ROM=build/display-fast.gbc GBC_CPPFLAGS="$LOCAL_DISPLAY_FLAGS" test-emulator-parallel
+      - name: Verify title and family-slot routes with combined renderer
+        run: python scripts/emulator_title_slots.py build/display-fast.gbc build/career-replay-planner build/display-title
+      - name: Verify all production quest scenes with combined renderer
+        timeout-minutes: 8
+        run: python scripts/emulator_production_quests.py build/display-fast.gbc build/career-replay-planner build/display-quests
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: local-display-combined-failure-logs
+          path: |
+            build/emu-logs/*.log
+            build/display-*.log
+          if-no-files-found: ignore
