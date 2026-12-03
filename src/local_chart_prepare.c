@@ -10,6 +10,9 @@
 #include "local_chart_prepare.h"
 #include "local_chart_raster.h"
 #include "local_chart_markers.h"
+#ifdef ST_LOCAL_PACKED_CACHE
+#include "local_chart_pack.h"
+#endif
 #if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
 #define ST_WRAM_COPY_BANK 5
 /* Independently native-tested optional four-byte ferry (#339). */
@@ -18,6 +21,9 @@
 #include "wram_copy.h"
 typedef struct {
     uint8_t key[ST_LOCAL_CACHE_KEY_BYTES],radius,n,arrows,count,world,pass,index,side,row,scan;
+#ifdef ST_LOCAL_PACKED_CACHE
+    uint8_t next_tile;
+#endif
 #ifdef ST_LOCAL_MARKER_CACHE_ENABLED
     uint8_t marker_count;
 #endif
@@ -243,8 +249,16 @@ void st_local_precache_work(const STGame *g,uint8_t tracked){
             prep_copy(strip.pixels,offsetof(Plan,strip)+(uint16_t)m.index*16u,(uint16_t)n*16u,1u);
             prep_copy(strip.used,offsetof(Plan,strip)+offsetof(STLocalStrip,used)+m.index,n,1u);
             stop=(uint8_t)(m.row*ST_RASTER_COLS+m.index);
+#ifdef ST_LOCAL_PACKED_CACHE
+            {
+                uint8_t packed=st_local_pack_tiles(strip.pixels,strip.used,n,m.row,m.next_tile);
+                if(packed)st_local_cache_copy(strip.pixels,(uint16_t)m.next_tile<<4u,(uint16_t)packed<<4u,0u);
+                m.next_tile+=packed;
+            }
+#else
             for(i=0u;i<n;i++)strip.used[i]=strip.used[i]?(uint8_t)(stop+i):ST_RASTER_COLS*ST_RASTER_ROWS;
             st_local_cache_copy(strip.pixels,(uint16_t)stop<<4u,(uint16_t)n*16u,0u);
+#endif
             st_local_cache_copy(strip.used,ST_LOCAL_CACHE_TILE_BYTES+stop,n,0u);
             m.index+=n;
             if(m.index==ST_RASTER_COLS){
@@ -253,7 +267,7 @@ void st_local_precache_work(const STGame *g,uint8_t tracked){
 #ifdef ST_LOCAL_MARKER_CACHE_ENABLED
                     phase=PREP_MARKERS_INIT;
 #else
-                    st_local_cache_seal(m.key);
+                    ST_LOCAL_SEAL(m.key,m.next_tile);
                     phase=PREP_INIT;
                     return;
 #endif
@@ -295,7 +309,7 @@ void st_local_precache_work(const STGame *g,uint8_t tracked){
             if(m.marker_count==39u || m.pass==3u){
                 st_local_marker_copy(&m.marker_count,0u,1u,0u);
                 /* A key is never valid while only the raster is ready. */
-                st_local_cache_seal(m.key);
+                ST_LOCAL_SEAL(m.key,m.next_tile);
                 phase=PREP_INIT;
                 return;
             }

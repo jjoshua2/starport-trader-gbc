@@ -53,7 +53,25 @@ def state(p):
     sprites=p.memory[0xff40]&2
     tilemap,attrs=planes(p)
     patterns=()
-    if sprites and any(arg in sys.argv for arg in ("--dma","--markers","--redraw")):
+    if sprites and "--packed-layout" in sys.argv:
+        # Only raster IDs are intentionally remapped. Compare actual
+        # patterns per visible cell, even behind sprites, and retain
+        # exact offscreen indices and the full attribute plane.
+        unsigned=p.memory[0xff40]&0x10
+        normalized=bytearray(tilemap)
+        cells=[]
+        for y in range(18):
+            for x in range(20):
+                i=y*32+x
+                tile=tilemap[i]
+                bank=(attrs[i]>>3)&1
+                addr=0x8000+16*tile if unsigned else 0x9000+16*(tile if tile<128 else tile-256)
+                cells.append(bytes(p.memory[bank,addr:addr+16]))
+                if 2<=y<15 and 1<=x<19 and bank and tile!=234:
+                    normalized[i]=(y-2)*18+x-1
+        tilemap=bytes(normalized)
+        patterns=tuple(cells)
+    elif sprites and any(arg in sys.argv for arg in ("--dma","--markers","--redraw")):
         # Include every referenced local BG pattern, even partially
         # obscured by OBJ. Unmapped slots are intentionally private.
         unsigned=p.memory[0xff40]&0x10

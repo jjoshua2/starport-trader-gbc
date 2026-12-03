@@ -13,6 +13,9 @@ typedef char cache_fits_bank[(ST_LOCAL_CACHE_KEY_OFFSET+ST_LOCAL_CACHE_KEY_BYTES
 typedef char markers_fit_bank[(ST_LOCAL_MARKER_CACHE_BYTES<=4096u)?1:-1];
 #endif
 static uint8_t valid;
+#ifdef ST_LOCAL_PACKED_CACHE
+static uint8_t packed_count;
+#endif
 #define ST_WRAM_COPY_BANK 4
 #define ST_WRAM_COPY_CHUNK local_cache_chunk
 #include "wram_copy.h"
@@ -70,7 +73,14 @@ uint8_t st_local_cache_match(const uint8_t *key) ST_GAME_BANKED {
     return 1u;
 }
 #endif
-void st_local_cache_seal(uint8_t *key) ST_GAME_BANKED {
+void st_local_cache_seal(uint8_t *key
+#ifdef ST_LOCAL_PACKED_CACHE
+    ,uint8_t count
+#endif
+) ST_GAME_BANKED {
+#ifdef ST_LOCAL_PACKED_CACHE
+    packed_count=count;
+#endif
     st_local_cache_copy(key,ST_LOCAL_CACHE_KEY_OFFSET,ST_LOCAL_CACHE_KEY_BYTES,0u);
     valid=1u;
 }
@@ -192,15 +202,26 @@ static uint8_t local_dma_wait(uint8_t count){
 uint8_t st_local_cache_try_dma(void) ST_GAME_BANKED {
     uint16_t tile,source,destination;
     uint8_t count,done,attempt;
+#ifdef ST_LOCAL_PACKED_CACHE
+    uint8_t total=packed_count;
+#else
+    const uint8_t total=ST_LOCAL_CACHE_COLS*ST_LOCAL_CACHE_ROWS;
+#endif
     if(!valid || _cpu!=CGB_TYPE || (KEY1_REG&0x80u) ||
        !(LCDC_REG&0x80u) || !(HDMA5_REG&0x80u) ||
        (SVBK_REG&7u)>1u)return 0u;
-    for(tile=0u;tile<ST_LOCAL_CACHE_COLS*ST_LOCAL_CACHE_ROWS;tile+=count){
-        count=(uint8_t)(ST_LOCAL_CACHE_COLS*ST_LOCAL_CACHE_ROWS-tile);
+    for(tile=0u;tile<total;tile+=count){
+        count=(uint8_t)(total-tile);
 #ifdef ST_LOCAL_CACHE_COALESCE_REFERENCE
         if(count>64u)count=64u;
 #else
+#ifdef ST_LOCAL_PACKED_CACHE
+        /* Dense prefix: use one window whenever <=106 tiles, and
+         * split safely at the signed BG addressing discontinuity. */
+        if(tile<128u && count>128u-tile)count=(uint8_t)(128u-tile);
+#else
         if(tile<128u && count>64u)count=64u;
+#endif
         if(count>106u)count=106u;
 #endif
         source=0xd000u+(tile<<4u);

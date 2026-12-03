@@ -6,6 +6,9 @@
 /* Keep all older A/B controls isolated from this experiment. */
 #if !defined(ST_LOCAL_CHART_REFERENCE) && !defined(ST_LOCAL_STAMP_REFERENCE) && !defined(ST_LOCAL_RASTER_CACHE_REFERENCE)
 #define ST_LOCAL_CACHE_ENABLED
+#ifdef ST_LOCAL_PACKED_CACHE_PREVIEW
+#define ST_LOCAL_PACKED_CACHE
+#endif
 #define ST_LOCAL_CACHE_COLS 18u
 #define ST_LOCAL_CACHE_ROWS 13u
 #define ST_LOCAL_CACHE_TILE_BYTES (ST_LOCAL_CACHE_COLS*ST_LOCAL_CACHE_ROWS*16u)
@@ -31,7 +34,13 @@ uint8_t st_local_cache_match_context(const uint8_t *key) ST_GAME_BANKED;
 #else
 uint8_t st_local_cache_match(const uint8_t *key) ST_GAME_BANKED;
 #endif
+#ifdef ST_LOCAL_PACKED_CACHE
+void st_local_cache_seal(uint8_t *key,uint8_t packed_count) ST_GAME_BANKED;
+#define ST_LOCAL_SEAL(key,count) st_local_cache_seal(key,count)
+#else
 void st_local_cache_seal(uint8_t *key) ST_GAME_BANKED;
+#define ST_LOCAL_SEAL(key,count) st_local_cache_seal(key)
+#endif
 void st_local_cache_copy(uint8_t *live,uint16_t offset,uint16_t size,uint8_t restore) ST_GAME_BANKED;
 #ifndef ST_LOCAL_CACHE_DMA_REFERENCE
 uint8_t st_local_cache_try_dma(void) ST_GAME_BANKED;
