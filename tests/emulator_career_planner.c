@@ -886,6 +886,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.career_extension[ST_SERVICE_TIP_BYTE]=2u|(2u<<3);
     } else if (!strcmp(type, "--quick-service")) {
         game.credits=25u;game.fuel=9u;game.hull=80u;
+    } else if (!strcmp(type, "--bank-ledger-large")) {
+        /* Cross the warp-debt limit and warning colors by actual input;
+         * exercise exact max-width cash, loan and unsigned fees. */
+        game.credits=ST_MAX_CREDITS;
+        game.debt=100001UL;
+        game.services.fees_paid=UINT32_MAX;
     } else if (!strcmp(type, "--market-packet-large")) {
         /* Full-width market display fixture; only the current world's
          * stock needs a sparse high-byte row. Preserve legal cargo basis. */
