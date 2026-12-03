@@ -150,7 +150,7 @@ def exercise(rom,initial,target=None,expected=None,dma_candidate=False,marker_ca
                 def dma_hook(_):
                     # Actual HDMA5 write, after bank 4 is mapped and
                     # the assembly kernel's final scanline check.
-                    transfers.append(registers())
+                    transfers.append(registers()+(p.register_file.A+1,))
                 def attempt_hook(_):
                     attempts.append(registers()+(p.memory[0xff40],p.memory[0xff4d]))
                 def chunk_hook(_):
@@ -185,12 +185,15 @@ def exercise(rom,initial,target=None,expected=None,dma_candidate=False,marker_ca
                     else:assert not observed,(label,observed)
                 if dma_candidate:
                     observed=transfers[prior:]
-                    count=4 if label in ("local-scale","local-repeat") else 0
+                    count=3 if label in ("local-scale","local-repeat") else 0
                     entered=attempts[prior_attempt:]
                     assert len(entered)==(1 if count else 0),(label,entered,observed)
                     assert len(observed)==count,(label,entered,chunks[prior_chunk:],observed)
                     assert all(144<=ly<=148 and svbk==4 and vbk==1 and idle==0x80
-                               for ly,svbk,vbk,idle in observed),(label,entered,observed)
+                               for ly,svbk,vbk,idle,blocks in observed),(label,entered,observed)
+                    if count:
+                        assert [entry[4] for entry in observed]==[64,64,106],(label,observed)
+                        assert 144<=observed[-1][0]<=145,(label,"long transfer started too late",observed)
                     assert (p.memory[0xff70]&7)<=1,(label,"stack bank not restored")
                     assert p.memory[0xff55]&0x80,(label,"DMA left active")
                 if guards is not None:
@@ -247,6 +250,10 @@ def main():
                     assert a<=b+1,(fixture,label,a,b)
                     if label in ("local-scale","local-repeat"):
                         warm_fast.append(a);warm_slow.append(b)
+                elif "--coalesced-dma" in sys.argv:
+                    assert a<=b+1,(fixture,label,a,b)
+                    if label in ("local-scale","local-repeat"):
+                        warm_fast.append(a);warm_slow.append(b)
                 elif "--dma" in sys.argv:
                     if label in ("local-direct","local-invalidated"):assert a<=b+1,(fixture,label,a,b)
                     else:assert a<=b-3,(fixture,label,a,b)
@@ -257,12 +264,12 @@ def main():
     print(f"LOCAL_LATENCY entry mean {statistics.mean(fast):.2f}f vs {statistics.mean(slow):.2f}f "
           f"({statistics.mean(fast)/FPS*1000:.1f} vs {statistics.mean(slow)/FPS*1000:.1f}ms), "
           f"max {max(fast)}f vs {max(slow)}f",flush=True)
-    if "--markers" in sys.argv or "--redraw" in sys.argv:
+    if "--markers" in sys.argv or "--redraw" in sys.argv or "--coalesced-dma" in sys.argv:
         assert len(warm_fast)==len(warm_slow)==12
         print(f"LOCAL_WARM {statistics.mean(warm_fast):.2f}f vs {statistics.mean(warm_slow):.2f}f",flush=True)
         assert sum(warm_fast)<sum(warm_slow),(warm_fast,warm_slow)
     if "--markers" not in sys.argv:assert sum(fast)<sum(slow),(fast,slow)
     print("PASS: exact full map, native pixels and OAM; six read-only fixtures; faster normal-speed local entries")
-    if "--dma" in sys.argv:print("PASS: four early-VBlank direct bank-4 DMA chunks on every warm opening, exact mapped patterns and untouched unrelated WRAM/SRAM")
+    if "--dma" in sys.argv:print("PASS: three guarded early-VBlank direct bank-4 DMA chunks on every warm opening, exact mapped patterns and untouched unrelated WRAM/SRAM")
 
 if __name__=="__main__":main()
