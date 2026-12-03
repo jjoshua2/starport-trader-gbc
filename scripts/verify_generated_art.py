@@ -11,11 +11,11 @@ import subprocess
 import sys
 import tempfile
 
-MARKER = re.compile(rb"scripts/(generate_[a-zA-Z0-9_]+_tiles\.(?:py|mjs))\b")
+MARKER = re.compile(rb"scripts/(generate_[a-zA-Z0-9_]+\.(?:py|mjs))\b")
 
 
 def inventory(root):
-    scripts = {p.name for p in (root / "scripts").glob("generate_*_tiles.*")
+    scripts = {p.name for p in (root / "scripts").glob("generate_*.*")
                if p.suffix in (".py", ".mjs")}
     owners = defaultdict(set)
     for header in (root / "src").glob("*.h"):
