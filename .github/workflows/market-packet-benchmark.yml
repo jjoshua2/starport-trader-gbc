@@ -1,0 +1,36 @@
+name: Batched market packet latency
+on:
+  pull_request:
+    paths:
+      - 'src/trade_render.c'
+      - 'src/trade_render.h'
+      - 'src/ui_text_row.h'
+      - 'scripts/emulator_market_packet_latency.py'
+      - '.github/workflows/market-packet-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: market-packet-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build both market variants in the same extended ROM bank
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/market-packet-fast.gbc 2>&1 | tee build/market-packet-fast.log
+          make ROM=build/market-packet-reference.gbc GBC_CPPFLAGS=-DST_MARKET_PACKET_REFERENCE 2>&1 | tee build/market-packet-reference.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/market-packet-{fast,reference}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Compare exact market entry, tabs, cursor, purchase and sale
+        run: python scripts/emulator_market_packet_latency.py build/market-packet-fast.gbc build/market-packet-reference.gbc build/career-replay-planner
