@@ -14,6 +14,7 @@
 #include "local_chart_raster.h"
 #include "local_chart_markers.h"
 #include "local_chart_cache.h"
+#include "local_chart_prepare.h"
 
 #define COLS 18u
 #define ROWS 13u
@@ -341,6 +342,9 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
 #endif
 #ifdef ST_LOCAL_CACHE_ENABLED
     uint8_t key[ST_LOCAL_CACHE_KEY_BYTES],cached;
+#ifdef ST_LOCAL_PARTIAL_ENABLED
+    uint8_t prepared=0u;
+#endif
 #ifndef ST_LOCAL_CACHE_DMA_REFERENCE
     uint8_t dma_restored=0u;
 #endif
@@ -406,8 +410,15 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
 #ifdef ST_LOCAL_CONTEXT_CACHE_ENABLED
     cached=st_local_cache_match_context(key);
     if(!cached){
-        st_map_reachable_set(g,bits);
-        memcpy(key+5u,bits,ST_MAP_REACHABLE_BYTES);
+#ifdef ST_LOCAL_PARTIAL_ENABLED
+        prepared=st_local_precache_take_plan(key,points,&n,arrow,&arrows,labels,&label_count,ring);
+        if(!prepared){
+#endif
+            st_map_reachable_set(g,bits);
+            memcpy(key+5u,bits,ST_MAP_REACHABLE_BYTES);
+#ifdef ST_LOCAL_PARTIAL_ENABLED
+        }
+#endif
     }
 #else
     memcpy(key+5u,bits,ST_MAP_REACHABLE_BYTES);
@@ -415,7 +426,11 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
 #endif
 #endif
 #ifdef ST_LOCAL_MARKER_CACHE_ENABLED
-    if(!cached){
+    if(!cached
+#ifdef ST_LOCAL_PARTIAL_ENABLED
+       && !prepared
+#endif
+    ){
         if(has_track)arrows=st_local_raster_arrow(home,&g->galaxy.systems[tracked],arrow,scale,radius);
 #endif
     n=st_local_raster_project(g,points,0u,ST_SYSTEMS,bits,quests,known,scale,tracked);
@@ -423,7 +438,11 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     }
 #endif
 #ifdef ST_LOCAL_CACHE_ENABLED
-    if(!cached){
+    if(!cached
+#ifdef ST_LOCAL_PARTIAL_ENABLED
+       && !prepared
+#endif
+    ){
 #endif
     label_count=st_local_raster_labels(points,n,arrow,arrows,labels);
     st_local_raster_ring(ring,radius);
@@ -469,6 +488,12 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
 #endif
             restore_strip(&strip,row);continue;
         }
+#endif
+#ifdef ST_LOCAL_PARTIAL_ENABLED
+        /* Completed rows already have their exact patterns and indices
+         * in bank 4. The normal CPU restore only reads those rows;
+         * recompute the interrupted row and all later rows as usual. */
+        if(prepared && row<prepared-1u){restore_strip(&strip,row);continue;}
 #endif
         st_local_raster_strip(&strip,row,radius,ring,points,n,arrow,arrows,labels,label_count);
         publish_strip(&strip,row);
