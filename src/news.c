@@ -114,12 +114,38 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
     }
     if(flags&ST_PORT_NEWS_BIT(ST_PORT_LITTER))
         if(emit(&index,out,g->current,ST_NEWS_EVENT,ST_PORT_LITTER))return 1u;
+#if !defined(ST_NEWS_SCAN_REFERENCE) && (!defined(__SDCC) || defined(ST_NEWS_SCAN_PREVIEW))
+    {
+    /* As with the galactic map, resolve the directed exit and bounding
+     * box once. Newspaper range is the ship's BASE tank, not live fuel
+     * or equipment bonuses. Keep original world order and RNG calls. */
+    const STSystem *home=&g->galaxy.systems[g->current];
+    const STSystem *world=g->galaxy.systems;
+    uint8_t fuel=st_shiptypes[g->ship_type].fuel_tanks,exit=ST_SYSTEMS;
+    uint8_t xlo=home->x>=fuel?home->x-fuel:0u;
+    uint8_t ylo=home->y>=fuel?home->y-fuel:0u;
+    uint16_t limit=(uint16_t)home->x+fuel;
+    uint8_t xhi=limit>255u?255u:(uint8_t)limit,yhi;
+    limit=(uint16_t)home->y+fuel;
+    yhi=limit>255u?255u:(uint8_t)limit;
+    for(i=0u;i<ST_WORMHOLES;i++)if(g->galaxy.wormholes[i]==g->current){
+        exit=g->galaxy.wormholes[i+1u==ST_WORMHOLES?0u:i+1u];
+        break;
+    }
+    for(i=0u;i<ST_SYSTEMS;i++,world++){
+        if(i==g->current)continue;
+        if(i!=exit && (world->x<xlo || world->x>xhi ||
+           world->y<ylo || world->y>yhi ||
+           !st_within_travel_range(home,world,fuel)))continue;
+        kind=world->market.status;
+#else
     for(i=0u;i<ST_SYSTEMS;i++){
         if(i==g->current)continue;
         kind=g->galaxy.systems[i].market.status;
         if(!st_is_wormhole_route(&g->galaxy,g->current,i) &&
            !st_within_travel_range(&g->galaxy.systems[g->current],
               &g->galaxy.systems[i],st_shiptypes[g->ship_type].fuel_tanks))continue;
+#endif
         if(is_moon_sale(g,i)){
             if(emit(&index,out,i,ST_NEWS_MOON,0u))return 1u;
         }
@@ -132,6 +158,9 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
             real_news=1u;
         }
     }
+#if !defined(ST_NEWS_SCAN_REFERENCE) && (!defined(__SDCC) || defined(ST_NEWS_SCAN_PREVIEW))
+    }
+#endif
     /* The Palm fallback draws a fresh loop bound each iteration and a
      * separate story roll. Skip duplicates; paginate instead of clipping. */
     if(!real_news){

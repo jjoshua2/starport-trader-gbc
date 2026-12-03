@@ -105,6 +105,21 @@ override GBC_CPPFLAGS += -DST_MARKET_DIRECT_PREVIEW
 endif
 endif
 endif
+# Newspaper row publication and regional scan are independently reversible.
+# Keep historical microbenchmark profiles unchanged.
+NEWS_ROW ?= $(LOCAL_PRECACHE)
+NEWS_SCAN ?= $(NEWS_ROW)
+export NEWS_ROW NEWS_SCAN
+ifeq ($(ROM_BANKS),256)
+ifeq ($(NEWS_ROW),1)
+ifeq (,$(findstring -DST_NEWS_ROW_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_NEWS_ROW_PREVIEW
+endif
+endif
+ifeq ($(NEWS_SCAN),1)
+override GBC_CPPFLAGS += -DST_NEWS_SCAN_PREVIEW
+endif
+endif
 # The same explicit switch still supports all-on compact diagnostic builds.
 ifneq (,$(findstring -DST_ALL_QUEST_ART,$(GBC_CPPFLAGS)))
 override GBC_CPPFLAGS += -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WIDE_MOON_OFFER -DST_WIDE_JAREK_OFFER -DST_WIDE_EXPERIMENT_OFFER -DST_WIDE_QUEST_OFFERS -DST_WIDE_QUEST_BATCH2 -DST_WIDE_QUEST_BATCH3 -DST_WIDE_QUEST_BATCH4 -DST_WIDE_QUEST_BATCH5 -DST_WIDE_QUEST_BATCH6 -DST_WIDE_QUEST_BATCH7 -DST_WIDE_QUEST_BATCH8 -DST_WIDE_QUEST_BATCH9 -DST_WIDE_QUEST_BATCH10
@@ -228,6 +243,7 @@ TEST_BINARIES := \
 	build/test_opponent \
 	build/test_campaign \
 	build/test_news \
+	build/test_news_scan \
 	build/test_advance_worlds \
 	build/test_mercenary \
 	build/test_wild \
@@ -353,6 +369,12 @@ build/test_mercenary: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_mercenary.o
 build/test_wild: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_wild.o
 	$(CC) $(CFLAGS) $^ -o $@
 build/test_cargo_quests: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_cargo_quests.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+# Compile the same source's untouched regional traversal as an independent
+# reference inside this host test; rebuild it on either implementation change.
+$(TEST_OBJDIR)/tests/test_news_scan.o: src/news.c
+build/test_news_scan: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_news_scan.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_boss_quests: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_boss_quests.o
