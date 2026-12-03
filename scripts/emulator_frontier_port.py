@@ -2,7 +2,7 @@
 """Native T0–T7 port preview, actual damage/repair and latency."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import hashlib, json, shutil, subprocess, sys
+import hashlib, json, re, shutil, subprocess, sys
 from emulator_defeat_test import (boot, press, screen_lines, open_hub_option,
                                   terminal_data, terminal_scene_data, terminal_hud,
                                   preview_font_active, font_preview_data,
@@ -107,6 +107,112 @@ def native_port(rom,planner,path,tech,out):
     finally:p.stop(save=False)
 
 
+# Independent public-government expectations, in original table order.
+# The production renderer's grouping is deliberately not imported:
+# a changed runtime dispatch must not silently change the reference.
+GOVERNMENTS=(
+    ("Anarchy",0,5,0), ("Capitalist State",4,7,1),
+    ("Communist State",1,5,0), ("Confederacy",1,6,0),
+    ("Corporate State",4,7,1), ("Cybernetic State",6,7,4),
+    ("Democracy",3,7,0), ("Dictatorship",0,7,3),
+    ("Fascist State",4,7,3), ("Feudal State",0,3,2),
+    ("Military State",2,7,3), ("Monarchy",0,5,2),
+    ("Pacifist State",0,3,0), ("Socialist State",0,5,0),
+    ("State of Satori",0,1,0), ("Technocracy",4,7,4),
+    ("Theocracy",0,4,2),
+)
+
+
+def government_samples():
+    """One legal world for every reachable tier/motif, plus every name."""
+    result=[]
+    seen=set()
+    reachable=set()
+    for tech in range(8):
+        for motif in range(5):
+            eligible=[i for i,(_,lo,hi,accent) in enumerate(GOVERNMENTS)
+                      if lo<=tech<=hi and accent==motif]
+            if not eligible:continue
+            reachable.add((tech,motif))
+            government=next((i for i in eligible if i not in seen),eligible[0])
+            result.append((tech,government))
+            seen.add(government)
+    for government,(_,lo,_,_) in enumerate(GOVERNMENTS):
+        if government not in seen:result.append((lo,government))
+    assert {g for _,g in result}==set(range(17))
+    assert {(t,GOVERNMENTS[g][3]) for t,g in result}==reachable
+    return result
+
+
+def expected_plaques(tech):
+    if tech==0:filename,prefix="frontier_port_tiles.h","frontier_"
+    elif tech==7:filename,prefix="hub_landscape_tiles.h","terminal_"
+    else:filename,prefix=f"port_{tech}_tiles.h",f"port_{tech}_"
+    header=(Path(__file__).resolve().parents[1]/"src"/filename).read_text()
+    match=re.search(r"(?:static )?const uint8_t "+prefix+r"plaques\[.*?\]=\{(.*?)\};",header,re.S)
+    assert match,(tech,filename)
+    data=bytes(map(int,re.findall(r"\d+",match.group(1))))
+    assert len(data)==80 and len({data[i:i+16] for i in range(0,80,16)})==5
+    return data
+
+
+def check_plaque(p,tech,motif):
+    # The exact visible tile is excluded from dock_art's generic pattern
+    # check because it is dynamic, so verify both ownership and its bytes.
+    off=0x9800+10*32+19
+    assert p.memory[0,off]==255
+    assert p.memory[1,off]==terminal_data(tech=tech)[1][7*20+19]
+    addr=glyph_address(p,255)
+    assert bytes(p.memory[1,addr:addr+16])==expected_plaques(tech)[16*motif:16*(motif+1)],(tech,motif,"wrong government plaque")
+
+
+def governments(rom,planner,path,out):
+    results=[]
+    reviewed=set()
+    for tech,government in government_samples():
+        name,_,_,motif=GOVERNMENTS[government]
+        local=fixture(rom,planner,path,f"dock-politics-{tech}-{government:02}")
+        p=boot(local)
+        try:
+            press(p,"a",settle=120)
+            before=cartridge(p)
+            assert terminal_scene_data(p)==terminal_data(tech=tech)
+            check_plaque(p,tech,motif)
+            first=complete_map(p)
+            art=dock_art(p,7)
+            # Exercise the retained-scene path, including the real public
+            # report, rather than merely verifying the boot-time upload.
+            press(p,"select",settle=60)
+            rows=screen_lines(p)
+            assert rows[4]==name and rows[6].startswith(f"Tech {tech}:"),rows
+            returned=measure(p,"b",first,12)
+            check_plaque(p,tech,motif)
+            assert dock_art(p,7)==art
+            # One per motif also exercises a full return from a distinct
+            # screen and cold restoration. Keep capture/CI growth bounded.
+            if motif not in reviewed:
+                p.tick(1,render=True)
+                p.screen.image.save(out/f"government-motif-{motif}-tech-{tech}.png")
+                press(p,"left",settle=60)
+                assert screen_lines(p)[17]=="B: Back"
+                press(p,"b",settle=60)
+                assert dock_art(p,7)==art
+                check_plaque(p,tech,motif)
+                assert cartridge(p)==before
+                p.stop(save=False);p=boot(local)
+                measure(p,"a",first,12)
+                check_plaque(p,tech,motif)
+                assert dock_art(p,7)==art
+                reviewed.add(motif)
+            assert cartridge(p)==before,"Read-only government review changed SRAM"
+            results.append({"tech":tech,"government":name,"motif":motif,
+                            "report_return_frames":returned})
+        finally:p.stop(save=False)
+    assert reviewed==set(range(5))
+    print(f"PASS: {len(results)} legal port/government samples, all 17 governments and every reachable tier/motif; exact plaque on return",flush=True)
+    return results
+
+
 def damage(rom,planner,path,out):
     local=fixture(rom,planner,path,"dock-frontier-damage")
     p=boot(local)
@@ -146,6 +252,7 @@ def main(rom,planner,out):
         path=Path(d)
         results={str(tech):native_port(rom,planner,path,tech,out) for tech in range(8)}
         damage(rom,planner,path,out)
+        government_results=governments(rom,planner,path,out)
     from PIL import Image
     atlas=Image.new("RGB",(4*160,2*144))
     for tech in range(8):
@@ -156,7 +263,8 @@ def main(rom,planner,out):
         shutil.copyfile(file,out/file.name)
     manifest={"rom_sha256":hashlib.sha256(rom.read_bytes()).hexdigest(),
               "timing":results,"art":"exact native tile/attribute checks",
-              "damage":"critical fire and actual repair","saved_state":"read-only browsing unchanged"}
+              "damage":"critical fire and actual repair","saved_state":"read-only browsing unchanged",
+              "government_samples":government_results}
     (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     print("PASS: all eight native technology ports, identical control/latency gates, actual hull fire/repair",manifest)
 
