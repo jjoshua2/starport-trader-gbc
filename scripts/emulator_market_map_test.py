@@ -683,7 +683,8 @@ def check_map_header_width(build_rom,planner,directory):
             # not the thin-font space used within the two text runs.
             expected=f"Goal: Gemulon {distance} pc"
             assert len(expected)==20 and expected[13]==" "
-            tiles=[96+ord(c)-32 for c in expected]
+            thin_base=0 if os.environ.get("ST_LOCAL_RESIDENT_FONT_TEST")=="1" else 96
+            tiles=[thin_base+ord(c)-32 for c in expected]
             tiles[13]=0
             actual=region(p,0,1,20,1)
             assert actual==[tiles],(expected,tiles,actual)
