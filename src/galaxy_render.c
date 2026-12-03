@@ -139,6 +139,38 @@ static void map_cache_copy(uint8_t *live,uint16_t offset,uint16_t size,uint8_t r
     }
 }
 #endif
+#if defined(ST_MAP_TECH_PACKET_PREVIEW) && !defined(ST_MAP_CACHE_REFERENCE)
+#define ST_MAP_TECH_PACKET
+/* The cache holds the exact priority-resolved code for each cell.
+ * Restore the whole code plane once, substitute the live overlays
+ * directly into those tile slots, and publish one rectangle. The
+ * caller's chart becomes the same attribute plane as before. */
+static void publish_tech_chart(const STGame *g,uint8_t *chart){
+    uint8_t tiles[MAP_CELLS],i;
+    (void)g;
+    map_cache_copy(tiles,0u,MAP_CELLS,1u);
+    for(i=0u;i<MAP_CELLS;i++){
+        uint8_t tile=chart[i];
+        if(tile==TILE_STAR_FAR || tile==TILE_STAR_REACHABLE){
+            uint8_t code=tiles[i],tech=code&15u;
+            uint8_t near=(uint8_t)!!(code&0x40u);
+            if(!tech || tech>=ST_MAP_TECH_MIXED){
+                tiles[i]=near?TILE_STAR_REACHABLE:TILE_STAR_FAR;
+                chart[i]=5u;
+            }else{
+                --tech;
+                tiles[i]=(uint8_t)(TILE_TECH_SHADE+2u*near+(tech&1u));
+                chart[i]=(uint8_t)(1u+(tech>>1));
+            }
+        }else{
+            tiles[i]=tile;
+            chart[i]=(tile==TILE_QUEST || tile==TILE_TRACKED)?7u:
+                tile==TILE_STAR_WORMHOLE?6u:0u;
+        }
+    }
+    set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,tiles);
+}
+#else
 static void encode_tech_chart(uint8_t *chart){
     uint8_t i;
     for(i=0u;i<MAP_CELLS;i++){
@@ -189,6 +221,7 @@ static void publish_tech_chart(const STGame *g,uint8_t *chart){
         set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0+row,ST_MAP_COLUMNS,1u,tiles);
     }
 }
+#endif /* ST_MAP_TECH_PACKET_PREVIEW */
 static void publish_chart(const STGame *g,uint8_t *chart){
     uint8_t i;
     if(map_view==ST_MAP_VIEW_TECH)publish_tech_chart(g,chart);

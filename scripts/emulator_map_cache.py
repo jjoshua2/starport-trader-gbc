@@ -114,7 +114,8 @@ def ordinary_data_bytes(rom):
 def main():
     candidate,reference,planner=map(Path,sys.argv[1:4])
     packed="--packed-reference" in sys.argv[4:]
-    same="--same-cache-reference" in sys.argv[4:]
+    packet="--tech-packet" in sys.argv[4:]
+    same="--same-cache-reference" in sys.argv[4:] or packet
     assert not (packed and same)
     quest=subprocess.check_output([planner.resolve(),"--quest-navigator"])
     results=[]
@@ -128,6 +129,11 @@ def main():
     assert all(x[0]<=x[1]+1 and x[2]<=x[3]+1 and x[0]<=12 and x[2]<=18
                and x[4]<=x[5]+1 and x[4]<=8 and x[6]<=x[7]+1 and x[6]<=16
                for x in results),results
+    if packet:
+        # A new publication path must benefit technology rendering
+        # itself, not merely move work into a different menu.
+        assert sum(x[0]+x[2] for x in results)<sum(x[1]+x[3] for x in results),results
+        assert ordinary_data_bytes(candidate)==ordinary_data_bytes(reference)
     if same:
         # Only keep an optimization that reduces actual repeated latency.
         assert sum(x[0]+x[2]+x[4]+x[6] for x in results)<sum(x[1]+x[3]+x[5]+x[7] for x in results),results
