@@ -1,0 +1,39 @@
+name: Market direct page publication
+on:
+  pull_request:
+    paths:
+      - 'src/main.c'
+      - 'src/trade_render.c'
+      - 'src/trade_render.h'
+      - 'scripts/emulator_market_packet_latency.py'
+      - '.github/workflows/market-direct-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: market-direct-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build direct market preview and ordinary production control
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/market-direct.gbc GBC_CPPFLAGS=-DST_MARKET_DIRECT_PREVIEW 2>&1 | tee build/market-direct.log
+          make ROM=build/market-reference.gbc 2>&1 | tee build/market-reference.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/market-{direct,reference}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Compare complete market entry, tabs, cancel, buy, sell and dump
+        run: python scripts/emulator_market_packet_latency.py build/market-direct.gbc build/market-reference.gbc build/career-replay-planner --direct
+      - name: Exercise ordinary gameplay with direct market publication
+        timeout-minutes: 8
+        run: make ROM=build/market-direct.gbc GBC_CPPFLAGS=-DST_MARKET_DIRECT_PREVIEW test-emulator-parallel

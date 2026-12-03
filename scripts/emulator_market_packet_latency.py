@@ -51,6 +51,10 @@ def exercise(rom,initial,fixture,expected=None):
             step("b","hub-market",False)
             step("a","market-buy")
             if fixture=="--compact-stock":
+                if "--direct" in sys.argv:
+                    step("a","quantity",False)
+                    step("b","market-cancel")
+                    assert cartridge(p)==before
                 step("a","quantity",False)
                 step("a","market-purchase")
                 assert "HOLD 1/" in screen_lines(p)[0]
@@ -58,6 +62,15 @@ def exercise(rom,initial,fixture,expected=None):
                 step("a","quantity",False)
                 step("a","market-sell")
                 assert "HOLD 0/" in screen_lines(p)[0]
+                if "--direct" in sys.argv:
+                    # Actual buy -> sell tab -> dump -> market return.
+                    step("left","market-buy")
+                    step("a","quantity",False)
+                    step("a","market-purchase")
+                    step("right","market-sell")
+                    step("select","quantity",False)
+                    step("a","market-sell")
+                    assert "HOLD 0/" in screen_lines(p)[0]
             assert cartridge(p)==before,"read-only or deferred trade unexpectedly wrote SRAM"
             return out
         finally:p.stop(save=False)

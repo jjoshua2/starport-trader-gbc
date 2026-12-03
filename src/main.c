@@ -258,9 +258,24 @@ static void draw(void){
         else st_draw_coverage(&game,coverage_feedback);
         return;
     }
-    apply_palette();
-    if(page==PAGE_TITLE)cls();
-    else st_ui_clear_screen();
+#if defined(ST_MARKET_DIRECT_PREVIEW) && defined(ST_MARKET_PACKET_FAST) && !defined(ST_UI_CLEAR_REFERENCE)
+    /* Market packet replaces row 0 and rows 2..13; its live footer
+     * replaces rows 14 and 16. Clear only the three remaining text
+     * rows before the existing header/controls publish. Palette 0 is
+     * established by the market renderer itself. The common ownership,
+     * attribute, audio and sprite cleanup above is unchanged. */
+    if(!arrival_frames && page==PAGE_MARKET &&
+       !SCX_REG && !SCY_REG && !(LCDC_REG&0x28u) && !(VBK_REG&1u)){
+        fill_bkg_rect(0u,1u,20u,1u,0u);
+        fill_bkg_rect(0u,15u,20u,1u,0u);
+        fill_bkg_rect(0u,17u,20u,1u,0u);
+    }else
+#endif
+    {
+        apply_palette();
+        if(page==PAGE_TITLE)cls();
+        else st_ui_clear_screen();
+    }
     if(arrival_frames){
         gotoxy(1,14);printf("ARRIVING AT");
         gotoxy(1,15);printf("%s",st_system_names[game.current]);
