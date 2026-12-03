@@ -422,6 +422,9 @@ static void start_new(void){
     uint16_t preferences=ST_PREF_DEFAULT;
     uint8_t leave_empty=0u,combat_options=0u,service_tips=0u;
     pending_save=0u;
+#ifdef ST_MAP_VISIT_CACHE
+    st_map_visit_reset();
+#endif
 #ifdef ST_TITLE_ART_PREVIEW
     title_menu=0u;
 #endif
@@ -582,6 +585,9 @@ static void press(uint8_t key){
         else if(key & J_RIGHT){help_return=PAGE_TITLE;st_flight_help_begin(0u);page=PAGE_FLIGHT_HELP;draw();}
         else if((key & J_A) && saved_game_status && !resume_failed){
             uint8_t restored;
+#ifdef ST_MAP_VISIT_CACHE
+            st_map_visit_reset();
+#endif
             loading_speed(1u);
             restored=st_sram_load(&game);
             if(!restored){loading_speed(0u);resume_failed=1u;draw();return;}
@@ -1023,6 +1029,9 @@ static void press(uint8_t key){
             rc=warp_error==ST_TRAVEL_WILD_UNARMED ? st_game_travel_dismiss_wild(&game,target,jump_mode) :
                 jump_mode ? st_game_singularity(&game,target) : st_game_travel(&game,target);
             if(rc==ST_TRADE_OK){
+#ifdef ST_MAP_VISIT_CACHE
+                st_map_visit_reset();
+#endif
 #if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
                 st_local_cache_reset();
 #endif
