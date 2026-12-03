@@ -86,6 +86,7 @@ jobs:
           assert "st_local_precache_work" in names
           assert "st_local_precache_take_plan" in names
           assert "st_local_font_dma_transfer" not in names
+          assert "st_map_visit_reset" in names
           PY
       - name: Verify original generated tile assets from editable sources
         run: |

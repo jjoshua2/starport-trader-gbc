@@ -24,16 +24,16 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
-      - name: Build direct market preview and ordinary production control
+      - name: Build ordinary production and explicit full-erase control
         run: |
           set -euo pipefail
           mkdir -p build
-          make ROM=build/market-direct.gbc GBC_CPPFLAGS=-DST_MARKET_DIRECT_PREVIEW 2>&1 | tee build/market-direct.log
-          make ROM=build/market-reference.gbc 2>&1 | tee build/market-reference.log
+          make ROM=build/market-direct.gbc 2>&1 | tee build/market-direct.log
+          make ROM=build/market-reference.gbc MARKET_DIRECT=0 2>&1 | tee build/market-reference.log
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/market-{direct,reference}.log; then exit 1; fi
           make build/career-replay-planner
       - name: Compare complete market entry, tabs, cancel, buy, sell and dump
         run: python scripts/emulator_market_packet_latency.py build/market-direct.gbc build/market-reference.gbc build/career-replay-planner --direct
       - name: Exercise ordinary gameplay with direct market publication
         timeout-minutes: 8
-        run: make ROM=build/market-direct.gbc GBC_CPPFLAGS=-DST_MARKET_DIRECT_PREVIEW test-emulator-parallel
+        run: make ROM=build/market-direct.gbc test-emulator-parallel
