@@ -107,6 +107,7 @@ static uint8_t item_count(void){
 }
 
 
+#ifndef ST_MARKET_PACKET_FAST
 /* GBDK's compact console printf does not reliably implement %lu.
  * Render full 32-bit credit totals ourselves rather than showing literal "lu".
  */
@@ -125,7 +126,7 @@ static void print_credits(uint32_t value) {
     digits[n]='\0';
     printf("%s",digits);
 }
-
+#endif
 
 
 static uint8_t max_trade_quantity(void){
@@ -291,7 +292,9 @@ static void draw(void){
     if(page==PAGE_HUB){
         st_draw_hub(&game,menu_item,enc_feedback,0u);
     }else if(page==PAGE_MARKET){
+#ifndef ST_MARKET_PACKET_FAST
         gotoxy(0,2);printf("%s  Cr:",tab_sell?"SELL":"BUY");print_credits(game.credits);
+#endif
         st_draw_market_prices(&game,good,tab_sell);
         gotoxy(0,15);printf("%s",tab_sell ? "L/R Tabs SEL: Dump" : "LEFT/RIGHT Buy/Sell");
         gotoxy(0,17);printf("B: Back");
