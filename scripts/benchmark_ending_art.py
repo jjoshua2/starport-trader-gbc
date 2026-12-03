@@ -7,7 +7,7 @@ import argparse
 import shutil
 import subprocess
 
-from emulator_defeat_test import boot, press, screen_lines
+from emulator_defeat_test import boot, press, screen_lines, title_state, open_title_menu
 from emulator_ending_art_test import check_ending_art
 from emulator_interrupted_save import cartridge
 from report_rom_banks import bank_budget, BANK_SIZE
@@ -46,7 +46,7 @@ def measure(rom,raw,kind,title,delay):
         local.with_suffix(".gbc.ram").write_bytes(raw)
         p=boot(local)
         try:
-            assert "A: LAST RESULT" in screen_lines(p)
+            assert title_state(p)=="result"
             p.tick(delay,render=False)
             cold=complete(p,"a",title,120,False)
             art=check_ending_art(p,kind)

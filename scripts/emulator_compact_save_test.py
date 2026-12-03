@@ -7,7 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, title_state, open_title_menu
 from emulator_interrupted_save import cartridge
 
 BANK=8192
@@ -37,7 +37,7 @@ def check_semantic_recovery(rom, planner, directory, fixture):
     p=boot(local)
     try:
         # The title summary is deliberately read-only and CRC-only.
-        assert "A: CONTINUE" in screen_lines(p)
+        assert title_state(p)=="active"
         assert cartridge(p)==initial
         press(p,"a",settle=1200)
         assert "Credits: 4321" in screen_lines(p),screen_lines(p)

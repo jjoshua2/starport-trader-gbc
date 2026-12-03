@@ -5,6 +5,7 @@ import shutil
 import sys
 from tempfile import TemporaryDirectory
 
+from emulator_defeat_test import open_title_menu, return_to_splash, title_state
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS
 from emulator_autosave_test import raw
 
@@ -229,6 +230,7 @@ def main(build_rom):
         shutil.copyfile(build_rom, rom)
         emulator = boot(rom)
         try:
+            open_title_menu(emulator)
             press(emulator, "right")
             rows = screen_lines(emulator)
             assert "FLIGHT CONTROLS" in rows and "Reduced motion: OFF" in rows, rows
@@ -246,13 +248,14 @@ def main(build_rom):
             assert "4. AUTO COMBAT" in screen_lines(emulator)
             press(emulator,"a")
             press(emulator,"a")
-            assert "START: NEW GAME" in screen_lines(emulator)
+            assert title_state(emulator)=="empty"
             assert [raw(emulator,i) for i in range(4)]==before_guide
             press(emulator,"right")
             press(emulator, "a")
             assert "Reduced motion: ON" in screen_lines(emulator)
             emulator.screen.image.save("build/smoke/flight-controls.png")
             press(emulator, "b")
+            return_to_splash(emulator)
             title = emulator.screen.image.tobytes()
             emulator.tick(36)
             assert title == emulator.screen.image.tobytes(), "Reduced-motion title drifted"

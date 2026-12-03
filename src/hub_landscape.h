@@ -23,7 +23,7 @@ void st_frontier_sign_focus(uint8_t item,uint8_t selected) __banked;
 #define ST_HUB_FULL_SCENE(tech) ((tech)==7u)
 #endif
 void st_draw_hub_landscape(uint8_t tech,uint8_t politics) __banked;
-/* Only call on a direct same-port return from the text-only report. */
+/* Only call when the controller proves same-port scene ownership. */
 void st_restore_terminal_landscape(void) __banked;
 void st_terminal_sign_focus(uint8_t item,uint8_t selected) __banked;
 #endif
