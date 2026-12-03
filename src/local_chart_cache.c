@@ -46,6 +46,22 @@ void st_local_cache_reset(void) ST_GAME_BANKED {
 #ifdef ST_LOCAL_PRECACHE_PREVIEW
 uint8_t st_local_cache_ready(void) ST_GAME_BANKED {return valid;}
 #endif
+#ifdef ST_LOCAL_CONTEXT_CACHE_ENABLED
+/* The caller supplies every non-derived byte of the exact raster key.
+ * Reuse is confined to the same landed visit: controller invalidation
+ * handles new/resumed careers, encounters and every successful voyage.
+ * The ordered quest list is compared byte-for-byte, never hashed. */
+uint8_t st_local_cache_match_context(const uint8_t *key) ST_GAME_BANKED {
+    uint8_t stored[ST_LOCAL_CACHE_KEY_BYTES];
+    if(!valid)return 0u;
+    st_local_cache_copy(stored,ST_LOCAL_CACHE_KEY_OFFSET,sizeof(stored),1u);
+    if(memcmp(stored,key,5u) ||
+       memcmp(stored+5u+ST_MAP_REACHABLE_BYTES,key+5u+ST_MAP_REACHABLE_BYTES,ST_MAP_QUEST_MAX)){
+        valid=0u;return 0u;
+    }
+    return 1u;
+}
+#else
 uint8_t st_local_cache_match(const uint8_t *key) ST_GAME_BANKED {
     uint8_t stored[ST_LOCAL_CACHE_KEY_BYTES];
     if(!valid)return 0u;
@@ -53,6 +69,7 @@ uint8_t st_local_cache_match(const uint8_t *key) ST_GAME_BANKED {
     if(memcmp(stored,key,sizeof(stored))){valid=0u;return 0u;}
     return 1u;
 }
+#endif
 void st_local_cache_seal(uint8_t *key) ST_GAME_BANKED {
     st_local_cache_copy(key,ST_LOCAL_CACHE_KEY_OFFSET,ST_LOCAL_CACHE_KEY_BYTES,0u);
     valid=1u;

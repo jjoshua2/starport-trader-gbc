@@ -22,7 +22,15 @@ void st_local_cache_reset(void) ST_GAME_BANKED;
 #ifdef ST_LOCAL_PRECACHE_PREVIEW
 uint8_t st_local_cache_ready(void) ST_GAME_BANKED;
 #endif
+/* Reachability is derived from immutable per-visit geometry, directed
+ * wormholes, current world and fuel. A complete admitted-marker hit can
+ * reuse the sealed bitset without scanning 120 worlds again. */
+#if defined(ST_LOCAL_MARKER_CACHE_ENABLED) && !defined(ST_LOCAL_CONTEXT_REFERENCE)
+#define ST_LOCAL_CONTEXT_CACHE_ENABLED
+uint8_t st_local_cache_match_context(const uint8_t *key) ST_GAME_BANKED;
+#else
 uint8_t st_local_cache_match(const uint8_t *key) ST_GAME_BANKED;
+#endif
 void st_local_cache_seal(uint8_t *key) ST_GAME_BANKED;
 void st_local_cache_copy(uint8_t *live,uint16_t offset,uint16_t size,uint8_t restore) ST_GAME_BANKED;
 #ifndef ST_LOCAL_CACHE_DMA_REFERENCE
