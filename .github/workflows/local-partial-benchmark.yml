@@ -1,0 +1,56 @@
+name: Local chart partial preparation reuse
+on:
+  pull_request:
+    paths:
+      - 'src/local_chart*.c'
+      - 'src/local_chart*.h'
+      - 'scripts/emulator_local_partial.py'
+      - '.github/workflows/local-partial-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: local-partial-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build opt-in partial reuse and current production reference
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/partial-fast.gbc GBC_CPPFLAGS=-DST_LOCAL_PARTIAL_PREVIEW 2>&1 | tee build/partial-fast.log
+          make ROM=build/partial-reference.gbc 2>&1 | tee build/partial-reference.log
+          make ROM=build/partial-packed.gbc GBC_CPPFLAGS="-DST_LOCAL_PARTIAL_PREVIEW -DST_LOCAL_PACKED_CACHE_PREVIEW" 2>&1 | tee build/partial-packed.log
+          make ROM=build/partial-packed-reference.gbc GBC_CPPFLAGS=-DST_LOCAL_PACKED_CACHE_PREVIEW 2>&1 | tee build/partial-packed-reference.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/partial-{fast,reference,packed,packed-reference}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Compare real incomplete plans against the existing cold path
+        run: python scripts/emulator_local_partial.py build/partial-fast.gbc build/partial-reference.gbc build/career-replay-planner --dma
+      - name: Compare partial packed rows including interrupted six-cell batches
+        run: python scripts/emulator_local_partial.py build/partial-packed.gbc build/partial-packed-reference.gbc build/career-replay-planner --dma --packed
+      - name: Run ordinary gameplay regression on the opt-in ROM
+        timeout-minutes: 8
+        run: make ROM=build/partial-fast.gbc GBC_CPPFLAGS=-DST_LOCAL_PARTIAL_PREVIEW test-emulator-parallel
+      - name: Run ordinary gameplay with both previews enabled
+        timeout-minutes: 8
+        run: make ROM=build/partial-packed.gbc GBC_CPPFLAGS="-DST_LOCAL_PARTIAL_PREVIEW -DST_LOCAL_PACKED_CACHE_PREVIEW" test-emulator-parallel
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: local-partial-failure-logs
+          path: |
+            build/emu-logs/*.log
+            build/partial-fast.log
+            build/partial-reference.log
+            build/partial-packed.log
+            build/partial-packed-reference.log
+          if-no-files-found: ignore

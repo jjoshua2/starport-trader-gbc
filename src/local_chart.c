@@ -14,6 +14,7 @@
 #include "local_chart_raster.h"
 #include "local_chart_markers.h"
 #include "local_chart_cache.h"
+#include "local_chart_prepare.h"
 #ifdef ST_LOCAL_PACKED_CACHE
 #include "local_chart_pack.h"
 #endif
@@ -378,6 +379,9 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
 #endif
 #ifdef ST_LOCAL_CACHE_ENABLED
     uint8_t key[ST_LOCAL_CACHE_KEY_BYTES],cached;
+#ifdef ST_LOCAL_PARTIAL_ENABLED
+    uint8_t prepared=0u;
+#endif
 #ifdef ST_LOCAL_PACKED_CACHE
     uint8_t next_tile=0u;
 #endif
@@ -446,8 +450,15 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
 #ifdef ST_LOCAL_CONTEXT_CACHE_ENABLED
     cached=st_local_cache_match_context(key);
     if(!cached){
-        st_map_reachable_set(g,bits);
-        memcpy(key+5u,bits,ST_MAP_REACHABLE_BYTES);
+#ifdef ST_LOCAL_PARTIAL_ENABLED
+        prepared=st_local_precache_take_plan(key,points,&n,arrow,&arrows,labels,&label_count,ring);
+        if(!prepared){
+#endif
+            st_map_reachable_set(g,bits);
+            memcpy(key+5u,bits,ST_MAP_REACHABLE_BYTES);
+#ifdef ST_LOCAL_PARTIAL_ENABLED
+        }
+#endif
     }
 #else
     memcpy(key+5u,bits,ST_MAP_REACHABLE_BYTES);
@@ -455,7 +466,11 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
 #endif
 #endif
 #ifdef ST_LOCAL_MARKER_CACHE_ENABLED
-    if(!cached){
+    if(!cached
+#ifdef ST_LOCAL_PARTIAL_ENABLED
+       && !prepared
+#endif
+    ){
         if(has_track)arrows=st_local_raster_arrow(home,&g->galaxy.systems[tracked],arrow,scale,radius);
 #endif
     n=st_local_raster_project(g,points,0u,ST_SYSTEMS,bits,quests,known,scale,tracked);
@@ -463,7 +478,11 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     }
 #endif
 #ifdef ST_LOCAL_CACHE_ENABLED
-    if(!cached){
+    if(!cached
+#ifdef ST_LOCAL_PARTIAL_ENABLED
+       && !prepared
+#endif
+    ){
 #endif
     label_count=st_local_raster_labels(points,n,arrow,arrows,labels);
     st_local_raster_ring(ring,radius);
@@ -512,6 +531,26 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
             }
 #endif
             restore_strip(&strip,row);continue;
+        }
+#endif
+#ifdef ST_LOCAL_PARTIAL_ENABLED
+        if(prepared && row<prepared-1u){
+            restore_strip(&strip,row);
+#ifdef ST_LOCAL_PACKED_CACHE
+            /* Dense IDs are assigned monotonically. Reconstruct the
+             * append cursor from the last dynamic ID of each COMPLETE
+             * row already read by restore_strip. Never use the idle
+             * Meta.next_tile: the incomplete row may have published
+             * one or two batches that must be overwritten. */
+            {
+                uint8_t i=COLS;
+                while(i){
+                    uint8_t id=strip.used[--i];
+                    if(id<BLANK_TILE){next_tile=id+1u;break;}
+                }
+            }
+#endif
+            continue;
         }
 #endif
         st_local_raster_strip(&strip,row,radius,ring,points,n,arrow,arrows,labels,label_count);

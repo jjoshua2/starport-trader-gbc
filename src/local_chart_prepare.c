@@ -93,6 +93,35 @@ void st_local_precache_validate(const STGame *g,uint8_t tracked) ST_GAME_BANKED 
        memcmp(key+5u+ST_MAP_REACHABLE_BYTES,stored+5u+ST_MAP_REACHABLE_BYTES,ST_MAP_QUEST_MAX))
         st_local_cache_reset();
 }
+#ifdef ST_LOCAL_PARTIAL_ENABLED
+/* No new idle checkpoints: Meta already records the completed row
+ * prefix, and the geometry remains in bank 5 until the plan seals.
+ * Consume only a fully prepared geometry plan, with the same exact
+ * context comparison as the ordinary cache. Never authorize the
+ * incomplete current strip or a partially admitted OAM prefix. */
+uint8_t st_local_precache_take_plan(uint8_t *key,STLocalPoint *points,uint8_t *n,
+    STLocalPoint *arrow,uint8_t *arrows,STLocalLabel *labels,uint8_t *count,
+    uint8_t *ring) ST_GAME_BANKED {
+    Meta m;
+    if(phase<PREP_BASE){phase=PREP_INIT;return 0u;}
+    LOAD(meta,&m,sizeof(m));
+    /* The synchronous renderer now owns this attempt; the idle worker
+     * must never resume the old phase if its cold draw seals the cache. */
+    phase=PREP_INIT;
+    if(memcmp(m.key,key,5u) ||
+       memcmp(m.key+5u+ST_MAP_REACHABLE_BYTES,key+5u+ST_MAP_REACHABLE_BYTES,ST_MAP_QUEST_MAX) ||
+       m.n>ST_SYSTEMS || m.arrows>ST_RASTER_ARROW_MAX ||
+       m.count>ST_RASTER_LABEL_MAX || m.radius>=ST_RASTER_RING_MAX ||
+       m.row>ST_RASTER_ROWS)return 0u;
+    LOAD(points,points,(uint16_t)m.n*sizeof(STLocalPoint));
+    LOAD(arrow,arrow,(uint16_t)m.arrows*sizeof(STLocalPoint));
+    LOAD(labels,labels,(uint16_t)m.count*sizeof(STLocalLabel));
+    LOAD(ring,ring,m.radius+1u);
+    *n=m.n;*arrows=m.arrows;*count=m.count;
+    memcpy(key,m.key,sizeof(m.key));
+    return m.row+1u;
+}
+#endif
 /* Separate entry and end symbols for emulator-only cycle measurements. */
 void st_local_precache_slice_end(void){__asm nop __endasm;}
 static uint8_t batch(uint8_t index,uint8_t count,uint8_t limit){
