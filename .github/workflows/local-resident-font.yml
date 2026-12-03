@@ -1,0 +1,50 @@
+name: Local chart resident font and payload audit
+on:
+  pull_request:
+    paths:
+      - 'src/local_chart.c'
+      - 'src/ui_font.c'
+      - 'src/ui_font_tiles.h'
+      - 'scripts/emulator_local_resident_font.py'
+      - 'scripts/emulator_market_map_test.py'
+      - '.github/workflows/local-resident-font.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: local-resident-font-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build ordinary production and opt-in resident font ROMs
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/resident-reference.gbc 2>&1 | tee build/resident-reference.log
+          make ROM=build/resident-fast.gbc GBC_CPPFLAGS=-DST_LOCAL_RESIDENT_FONT_PREVIEW 2>&1 | tee build/resident-fast.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/resident-{fast,reference}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Measure payload density and compare full prepared map states
+        run: python scripts/emulator_local_resident_font.py build/resident-fast.gbc build/resident-reference.gbc build/career-replay-planner
+      - name: Run ordinary gameplay with the resident font experiment
+        env:
+          ST_LOCAL_RESIDENT_FONT_TEST: '1'
+        run: make ROM=build/resident-fast.gbc test-emulator-parallel
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: local-resident-font-failure-logs
+          path: |
+            build/emu-logs/*.log
+            build/resident-fast.log
+            build/resident-reference.log
+          if-no-files-found: ignore
