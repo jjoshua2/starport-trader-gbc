@@ -15,6 +15,9 @@
 #include "local_chart_markers.h"
 #include "local_chart_cache.h"
 #include "local_chart_prepare.h"
+#ifdef ST_LOCAL_PACKED_CACHE
+#include "local_chart_pack.h"
+#endif
 
 #define COLS 18u
 #define ROWS 13u
@@ -30,10 +33,17 @@
 #define FOOTER_ROW (2u+ROWS)
 #define LABEL_MAX 16u
 #define LABEL_HEIGHT 7u
+/* Opt-in experiment: the production console already owns the same
+ * canonical 95 thin glyphs in bank 0, tile IDs 0..94. Do not duplicate
+ * them in a page-local font. This is not enabled on legacy profiles. */
+#if defined(ST_LOCAL_RESIDENT_FONT_PREVIEW) && defined(ST_UI_FONT_PREVIEW)
+#define ST_LOCAL_RESIDENT_FONT
+#define LOCAL_THIN_BASE 0u
+#else
 #define LOCAL_THIN_BASE 96u
+#endif
 #define LOCAL_HEADING_BASE 191u
-/* Bank 0 local HUD only: do not replace global ASCII glyphs 0..94.
- * Bank 1 owns the chart raster. Other pages retain their normal fonts. */
+/* Bank 1 owns the chart raster. Other pages retain their normal fonts. */
 /* BG bank 1: sparse 234-tile raster, shared blank and rail.
  * Separate bounded OBJ technology overlays; no persistent scratch. */
 typedef STLocalPoint Point;
@@ -48,8 +58,18 @@ static const palette_color_t text_ink[4]={
 static const palette_color_t plot_ink[4]={
     RGB(1,4,9),RGB(13,17,23),RGB(10,29,31),RGB(31,26,9)
 };
+#ifdef ST_LOCAL_PACKED_CACHE
+/* Four consecutive static patterns in chart-owned BG1 slots 234..237. */
+static const uint8_t fixed_tiles[64]={
+    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+    1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,
+    255,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+    0,0,0,0,0,0,0,0,0,0,0,0,0,0,255,0
+};
+#else
 static const uint8_t blank_tile[16]={0};
 static const uint8_t rail_tile[16]={1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0};
+#endif
 /* Capacity-based zoom remains stable through refueling. A 14pc tank
  * fits a 42px radius plus cursor; longer tanks use two pixels/parsec. */
 static uint8_t local_scale(const STGame *g){
@@ -71,6 +91,20 @@ static int16_t local_y(const STSystem *home,const STSystem *w,uint8_t scale){
 }
 /* Upload only occupied tiles, in adjacent runs. Every empty cell maps
  * to the same known zero tile, never a stale pattern from another page. */
+#ifdef ST_LOCAL_PACKED_CACHE
+static void publish_strip(Strip *strip,uint8_t row,uint8_t *next){
+    uint8_t n=st_local_pack_tiles(strip->pixels,strip->used,COLS,row,*next);
+    if(n){
+        st_local_cache_copy(strip->pixels,(uint16_t)*next<<4u,(uint16_t)n<<4u,0u);
+        VBK_REG=VBK_ATTRIBUTES;
+        set_bkg_data(*next,n,strip->pixels);
+        *next+=n;
+    }
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(1u,2u+row,COLS,1u,strip->used);
+    st_local_cache_copy(strip->used,ST_LOCAL_CACHE_TILE_BYTES+(uint16_t)row*COLS,COLS,0u);
+}
+#else
 static void publish_strip(Strip *strip,uint8_t row){
     uint8_t i=0u,start,base=(uint8_t)(row*COLS);
     VBK_REG=VBK_ATTRIBUTES;
@@ -94,6 +128,7 @@ static void publish_strip(Strip *strip,uint8_t row){
     fill_bkg_rect_attributes(1u,2u+row,COLS,1u,0x0eu);
 #endif
 }
+#endif
 #ifdef ST_LOCAL_CACHE_ENABLED
 /* Restore exactly the occupied runs and tile IDs published on a miss.
  * Unused tile patterns remain untouched, as in the ordinary renderer. */
@@ -102,12 +137,21 @@ static void restore_strip(Strip *strip,uint8_t row){
     st_local_cache_copy(strip->used,ST_LOCAL_CACHE_TILE_BYTES+base,COLS,1u);
     VBK_REG=VBK_ATTRIBUTES;
     while(i<COLS){
+#ifdef ST_LOCAL_PACKED_CACHE
+        if(strip->used[i]>=BLANK_TILE){++i;continue;}
+        start=i;
+        do{++i;}while(i<COLS && strip->used[i]<BLANK_TILE);
+        st_local_cache_copy(strip->pixels,(uint16_t)strip->used[start]<<4u,
+            (uint16_t)(i-start)<<4u,1u);
+        set_bkg_data(strip->used[start],(uint8_t)(i-start),strip->pixels);
+#else
         if(strip->used[i]==BLANK_TILE){++i;continue;}
         start=i;
         do{++i;}while(i<COLS && strip->used[i]!=BLANK_TILE);
         st_local_cache_copy(strip->pixels+((uint16_t)start<<4u),
             (uint16_t)(base+start)<<4u,(uint16_t)(i-start)<<4u,1u);
         set_bkg_data((uint8_t)(base+start),(uint8_t)(i-start),strip->pixels+((uint16_t)start<<4u));
+#endif
     }
     VBK_REG=VBK_TILES;
     set_bkg_tiles(1u,2u+row,COLS,1u,strip->used);
@@ -233,7 +277,7 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
  * Coalesce the adjacent thin tail and medium capitals when their
  * actual linked ROM addresses permit it. Keep the three-part and
  * CPU fallbacks, with a stricter VBlank guard for the longer transfer. */
-#ifndef ST_LOCAL_FONT_DMA_REFERENCE
+#if !defined(ST_LOCAL_FONT_DMA_REFERENCE) && !defined(ST_LOCAL_RESIDENT_FONT)
 /* The hookable routine performs only the actual GDMA start; all
  * register setup and the final LY guard precede this call. */
 void st_local_font_dma_transfer(uint8_t count){
@@ -320,10 +364,14 @@ static uint8_t try_local_font_dma(void){
 #endif
 static void load_local_font(void){
     VBK_REG=VBK_TILES;
+#ifndef ST_LOCAL_RESIDENT_FONT
 #ifndef ST_LOCAL_FONT_DMA_REFERENCE
     if(try_local_font_dma())return;
 #endif
     set_bkg_data(LOCAL_THIN_BASE,95u,st_local_thin_tiles);
+#endif
+    /* Upload only the page-local medium companion when the shared
+     * thin font is enabled. No added residency flag or cache state. */
     set_bkg_data(LOCAL_HEADING_BASE,26u,st_local_medium_tiles);
 }
 void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GAME_BANKED {
@@ -344,6 +392,9 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     uint8_t key[ST_LOCAL_CACHE_KEY_BYTES],cached;
 #ifdef ST_LOCAL_PARTIAL_ENABLED
     uint8_t prepared=0u;
+#endif
+#ifdef ST_LOCAL_PACKED_CACHE
+    uint8_t next_tile=0u;
 #endif
 #ifndef ST_LOCAL_CACHE_DMA_REFERENCE
     uint8_t dma_restored=0u;
@@ -450,8 +501,12 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     }
 #endif
     VBK_REG=VBK_ATTRIBUTES;
+#ifdef ST_LOCAL_PACKED_CACHE
+    set_bkg_data(BLANK_TILE,4u,fixed_tiles);
+#else
     set_bkg_data(BLANK_TILE,1u,blank_tile);
     set_bkg_data(RAIL_TILE,1u,rail_tile);
+#endif
     VBK_REG=VBK_TILES;
     fill_bkg_rect(0u,2u,1u,ROWS,RAIL_TILE);
     fill_bkg_rect(19u,2u,1u,ROWS,RAIL_TILE);
@@ -490,23 +545,41 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
         }
 #endif
 #ifdef ST_LOCAL_PARTIAL_ENABLED
-        /* Completed rows already have their exact patterns and indices
-         * in bank 4. The normal CPU restore only reads those rows;
-         * recompute the interrupted row and all later rows as usual. */
-        if(prepared && row<prepared-1u){restore_strip(&strip,row);continue;}
+        if(prepared && row<prepared-1u){
+            restore_strip(&strip,row);
+#ifdef ST_LOCAL_PACKED_CACHE
+            /* Dense IDs are assigned monotonically. Reconstruct the
+             * append cursor from the last dynamic ID of each COMPLETE
+             * row already read by restore_strip. Never use the idle
+             * Meta.next_tile: the incomplete row may have published
+             * one or two batches that must be overwritten. */
+            {
+                uint8_t i=COLS;
+                while(i){
+                    uint8_t id=strip.used[--i];
+                    if(id<BLANK_TILE){next_tile=id+1u;break;}
+                }
+            }
+#endif
+            continue;
+        }
 #endif
         st_local_raster_strip(&strip,row,radius,ring,points,n,arrow,arrows,labels,label_count);
+#ifdef ST_LOCAL_PACKED_CACHE
+        publish_strip(&strip,row,&next_tile);
+#else
         publish_strip(&strip,row);
+#endif
     }
 #ifdef ST_LOCAL_MARKER_CACHE_ENABLED
     if(cached)st_local_markers_restore();
     else{
         st_local_markers_draw(g,points,n);
-        st_local_cache_seal(key);
+        ST_LOCAL_SEAL(key,next_tile);
     }
 #else
 #ifdef ST_LOCAL_CACHE_ENABLED
-    if(!cached)st_local_cache_seal(key);
+    if(!cached)ST_LOCAL_SEAL(key,next_tile);
 #endif
     st_local_markers_draw(g,points,n);
 #endif

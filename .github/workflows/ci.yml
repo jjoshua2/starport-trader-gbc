@@ -77,8 +77,16 @@ jobs:
           python-version: '3.12'
       - name: Install headless Game Boy Color emulator
         run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
-      - name: Require the idle chart worker in the ordinary production ROM
-        run: PYTHONPATH=scripts python -c 'from pathlib import Path; from profile_startup import symbols; assert "st_local_precache_work" in symbols(Path("build/starport-trader-preview.noi"))'
+      - name: Require the integrated chart renderer in the ordinary production ROM
+        run: |
+          PYTHONPATH=scripts python - <<'PY'
+          from pathlib import Path
+          from profile_startup import symbols
+          names = symbols(Path("build/starport-trader-preview.noi"))
+          assert "st_local_precache_work" in names
+          assert "st_local_precache_take_plan" in names
+          assert "st_local_font_dma_transfer" not in names
+          PY
       - name: Verify original generated tile assets from editable sources
         run: |
           node --version
