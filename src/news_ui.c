@@ -16,7 +16,25 @@ static const char *const prefixes[]={
     "Reports of:", "News of:", "New rumors of:", "Sources say:",
     "Notice:", "Evidence suggests:"
 };
+#ifdef ST_NEWS_ROW_PREVIEW
+/* Publish the same ASCII console tiles as one bounded span. The ordinary
+ * full-screen clear, paper palette, ornaments and story selection stay
+ * unchanged. No persistent cache or cross-bank pointer. */
+static void news_span(uint8_t y,const char *s,uint8_t len){
+    uint8_t tiles[20],i;
+    for(i=0u;i<len;i++)tiles[i]=(uint8_t)(s[i]-' ');
+    VBK_REG=VBK_TILES;
+    if(len)set_bkg_tiles(0u,y,len,1u,tiles);
+}
+static void line(uint8_t y,const char *s){
+    uint8_t len=0u;
+    while(len<20u && s[len])++len;
+    if(s[len]){gotoxy(0,y);printf("%s",s);}
+    else news_span(y,s,len);
+}
+#else
 static void line(uint8_t y,const char *s){gotoxy(0,y);printf("%s",s);}
+#endif
 
 /* Original sci-fi newsprint: four purely decorative masthead inks and
  * an authored two-plane ornament, no economic or government ranking.
@@ -54,11 +72,18 @@ static void paper_header(const STGame *g,uint8_t paid){
 /* Wrap at whole words within the original 20-column text area. */
 static void wrapped(uint8_t y,const char *s,uint8_t rows){
     while(*s && rows--){
-        uint8_t len=0u,space=0u,i;
+        uint8_t len=0u,space=0u;
+#ifndef ST_NEWS_ROW_PREVIEW
+        uint8_t i;
+#endif
         while(len<20u && s[len]){if(s[len]==' ')space=len;len++;}
         if(s[len] && s[len]!=' ' && space)len=space;
+#ifdef ST_NEWS_ROW_PREVIEW
+        news_span(y++,s,len);
+#else
         gotoxy(0,y++);
         for(i=0u;i<len;i++)printf("%c",s[i]);
+#endif
         s+=len;while(*s==' ')s++;
     }
 }
