@@ -307,10 +307,22 @@ static uint8_t try_local_font_dma(void){
      * 21:4000 and medium at 21:45f0, exactly adjacent. Check the
      * actual linked addresses on every build; do not assume ordering
      * or read a pointer beyond its C object (hardware DMA only). */
-    if((uint16_t)st_local_medium_tiles==(uint16_t)st_local_thin_tiles+1520u &&
-       font_dma_part(st_local_thin_tiles,96u,32u) &&
-       font_dma_part(st_local_thin_tiles+32u*16u,128u,89u))
-        return 1u;
+    if((uint16_t)st_local_medium_tiles==(uint16_t)st_local_thin_tiles+1520u){
+#ifndef ST_LOCAL_FONT_HYBRID_REFERENCE
+        /* A 32-tile CPU upload can use accessible VRAM periods
+         * immediately, rather than waiting for a separate VBlank.
+         * Keep the long guarded tail unchanged. Same 121 tile bytes,
+         * no assumption about glyph residency or signed addressing. */
+        VBK_REG=VBK_TILES;
+        set_bkg_data(LOCAL_THIN_BASE,32u,st_local_thin_tiles);
+        if(font_dma_part(st_local_thin_tiles+32u*16u,128u,89u))
+            return 1u;
+#else
+        if(font_dma_part(st_local_thin_tiles,96u,32u) &&
+           font_dma_part(st_local_thin_tiles+32u*16u,128u,89u))
+            return 1u;
+#endif
+    }
 #endif
     return font_dma_part(st_local_thin_tiles,96u,32u) &&
            font_dma_part(st_local_thin_tiles+32u*16u,128u,63u) &&
