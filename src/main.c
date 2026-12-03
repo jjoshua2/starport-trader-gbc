@@ -77,9 +77,10 @@ static uint8_t resume_failed;
 static uint8_t slot_cursor;
 static uint8_t restart_origin;
 static uint8_t arrival_frames;
-/* Explicit predecessor ownership: direct report return retains bank-1
- * scenery; title resume can retain only the already uploaded bank-0 heading.
- * Consume on the first hub draw; other pages invalidate the hint. */
+/* Explicit VRAM ownership, not a saved/cache identity. The same landed
+ * visit may retain hub bank-1 scenery/hull and bank-0 medium glyphs
+ * across an audited allowlist of text-only/bank-0 pages. All other pages
+ * and actual travel invalidate it. Title resume retains glyphs only. */
 static uint8_t terminal_report_roundtrip;
 static uint16_t drawn_encounter_round;
 static uint8_t enc_feedback=ST_ENC_OUTCOME_ADVANCED;
@@ -230,9 +231,25 @@ static void draw(void){
         uint8_t retained=terminal_report_roundtrip;
         terminal_report_roundtrip=0u;
         st_draw_hub(&game,menu_item,enc_feedback,retained);
+#ifndef ST_HUB_RESIDENT_REFERENCE
+        /* A completed full-scene draw establishes ownership again. */
+        terminal_report_roundtrip=ST_HUB_RETAIN_SCENE|ST_HUB_RETAIN_EMPHASIS;
+#endif
         return;
     }
+#ifdef ST_HUB_RESIDENT_REFERENCE
     if(arrival_frames || page!=PAGE_PORT_REPORT)terminal_report_roundtrip=0u;
+#else
+    /* Market/icons, galactic map/gauges and report preserve BG1 scenery
+     * and the BG0 emphasis range. Packed local maps still own BG1.
+     * Invalidate before the direct local renderer below, not after it. */
+    if(arrival_frames || game.encounter.active ||
+       (page!=PAGE_PORT_REPORT && page!=PAGE_MARKET &&
+        (page!=PAGE_TRADE || dumping>=2u) &&
+        (page!=PAGE_MAP || map_local) &&
+        page!=PAGE_WARP && page!=PAGE_AVERAGE))
+        terminal_report_roundtrip=0u;
+#endif
 #if !defined(ST_LOCAL_REDRAW_REFERENCE) && !defined(ST_UI_CLEAR_REFERENCE)
     /* The local chart owns all 20x18 visible BG tiles and attributes:
      * its two HUD rows, complete raster/rails, and three footer rows.
@@ -336,7 +353,10 @@ static void draw(void){
         gotoxy(0,15);printf("%s",tab_sell ? "L/R Tabs SEL: Dump" : "LEFT/RIGHT Buy/Sell");
         gotoxy(0,17);printf("B: Back");
 #ifdef ST_UI_FONT_PREVIEW
-        st_ui_emphasis_load();
+#ifndef ST_HUB_RESIDENT_REFERENCE
+        if(!(terminal_report_roundtrip&ST_HUB_RETAIN_EMPHASIS))
+#endif
+            st_ui_emphasis_load();
         st_ui_emphasize_text(0u,0u,"MARKET"); /* not hold figures */
         st_ui_emphasize_text(0u,1u,st_system_names[game.current]);
 #endif
@@ -422,6 +442,9 @@ static void start_new(void){
     uint16_t preferences=ST_PREF_DEFAULT;
     uint8_t leave_empty=0u,combat_options=0u,service_tips=0u;
     pending_save=0u;
+#ifndef ST_HUB_RESIDENT_REFERENCE
+    terminal_report_roundtrip=0u;
+#endif
 #ifdef ST_TITLE_ART_PREVIEW
     title_menu=0u;
 #endif
@@ -792,7 +815,9 @@ static void press(uint8_t key){
             if(page==PAGE_BANK)bank_feedback=0u;
             if(page==PAGE_SERVICE){service_choice=2u;service_return=PAGE_HUB;service_done=0u;}
         }else if(key & J_SELECT){
+#ifdef ST_HUB_RESIDENT_REFERENCE
             terminal_report_roundtrip=ST_HUB_FULL_SCENE(game.galaxy.systems[game.current].market.tech);
+#endif
             page=PAGE_PORT_REPORT;
         }
     }else if(page==PAGE_PORT_REPORT){
@@ -1017,6 +1042,10 @@ static void press(uint8_t key){
         else if(key & J_SELECT){average_difference=(uint8_t)((game.preferences&ST_PREF_PRICE_DIFF)!=0u);page=PAGE_AVERAGE;}
         else if(key & J_A){
             uint8_t rc;
+#ifndef ST_HUB_RESIDENT_REFERENCE
+            /* Quiet voyages may skip the arrival draw completely. */
+            terminal_report_roundtrip=0u;
+#endif
 #if defined(ST_LOCAL_CACHE_ENABLED) && !defined(ST_LOCAL_PRECACHE_PREVIEW)
             st_local_cache_reset();
 #endif
