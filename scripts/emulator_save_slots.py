@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
 import sys
+from emulator_defeat_test import open_title_menu, assert_title_slot, title_state
 from emulator_defeat_test import boot, press, screen_lines, open_hub_option, HUB_FOOTERS, save_and_exit_port
 from inspect_sram import inspect_dump, compare_dumps, newest_copy
 
@@ -59,6 +60,7 @@ def verify_combat(p,slot):
     leave_combat_options(p)
 
 def select_slot(p, current, target):
+    modern=open_title_menu(p,settle=SETTLE)
     press(p,"up",settle=SETTLE)
     assert "SELECT CAREER SLOT" in screen_lines(p),screen_lines(p)
     forward=(target-current)%CAREERS
@@ -69,13 +71,13 @@ def select_slot(p, current, target):
     # status/ranking read. Preserve the original total button/settle
     # frame count so the rest of this four-player test stays deterministic.
     p.button_press("a")
-    footer=f"UP:SLOTS {target+1} R:HELP"
+    footer=f"Active slot: {target+1}" if modern else f"UP:SLOTS {target+1} R:HELP"
     for frame in range(1,121):
         p.tick(1,render=False)
         if frame==2:p.button_release("a")
         rows=screen_lines(p)
-        if frame>=2 and rows[12]=="START: NEW GAME" and rows[17]==footer:
-            print(f"TITLE_METADATA slot={target+1} frames={frame} status={rows[13]}",flush=True)
+        if frame>=2 and ((modern and rows[1]=="CAREER MENU" and rows[3]==footer) or (not modern and rows[12]=="START: NEW GAME" and rows[17]==footer)):
+            print(f"TITLE_METADATA slot={target+1} frames={frame} status={rows[7 if modern else 13]}",flush=True)
             p.tick(SETTLE+2-frame)
             break
     else:
@@ -109,7 +111,7 @@ def buy_one_good(p):
 
 def save_to_title(p):
     save_and_exit_port(p,settle=SETTLE)
-    assert "A: CONTINUE" in screen_lines(p),screen_lines(p)
+    assert title_state(p)=="active",screen_lines(p)
 
 def main(build_rom):
     with TemporaryDirectory(prefix="starport-slots-") as temp:
@@ -123,7 +125,8 @@ def main(build_rom):
         balances=[1000,1500,2000,0]
         for slot in range(CAREERS):
             if slot:select_slot(p,slot-1,slot)
-            assert "A: CONTINUE" not in screen_lines(p)
+            assert title_state(p)=="empty"
+            open_title_menu(p)
             press(p,"select")
             press(p,"select")
             press(p,"select")
@@ -159,7 +162,7 @@ def main(build_rom):
             base=slot*BANK
             assert raw[base:base+4]==b"STG1"
         p=boot(rom)
-        assert "UP:SLOTS 4 R:HELP" in screen_lines(p),screen_lines(p)
+        assert_title_slot(p,3)
         press(p,"a",settle=SETTLE);verify_credits(p,balances[3]);verify_combat(p,3);save_to_title(p)
         select_slot(p,3,0)
         press(p,"up",settle=SETTLE)
@@ -199,7 +202,7 @@ def main(build_rom):
         assert report["banks"][3]["newest_copy"]==2-bad,report
         ram.write_bytes(raw)
         p=boot(rom)
-        assert "UP:SLOTS 4 R:HELP" in screen_lines(p),screen_lines(p)
+        assert_title_slot(p,3)
         press(p,"a",settle=SETTLE);verify_credits(p,balances[3])
         verify_combat(p,3)
         save_to_title(p)
@@ -217,6 +220,7 @@ def main(build_rom):
         press(p,"b",settle=SETTLE)
         press(p,"a",settle=SETTLE);verify_credits(p,1500)
         save_to_title(p)
+        open_title_menu(p)
         press(p,"start",settle=SETTLE)
         press(p,"a",settle=6000);verify_credits(p,1000)
         verify_combat(p,1)
@@ -235,7 +239,7 @@ def main(build_rom):
         # Reboot and verify every balance, then retire slots 1 and 4. A
         # fourth-bank result must appear in the shared leaderboard exactly once.
         p=boot(rom)
-        assert "UP:SLOTS 2 R:HELP" in screen_lines(p),screen_lines(p)
+        assert_title_slot(p,1)
         select_slot(p,1,0)
         for slot,credits in enumerate((1000,1000,2000,balances[3])):
             if slot:select_slot(p,slot-1,slot)
@@ -250,6 +254,7 @@ def main(build_rom):
             press(p,"a",settle=SETTLE)
             assert "CAREER COMPLETE" in screen_lines(p),screen_lines(p)
             press(p,"b",settle=SETTLE)
+        open_title_menu(p)
         press(p,"down",settle=SETTLE)
         rows=screen_lines(p)
         assert "1. RETIRED" in rows and "2. RETIRED" in rows and "3. EMPTY" in rows,rows
@@ -261,7 +266,7 @@ def main(build_rom):
         # Invalid selector falls back to slot 1 without touching records.
         raw=bytearray(ram.read_bytes());raw[BANK-1]=0xff;ram.write_bytes(raw)
         p=boot(rom)
-        assert "UP:SLOTS 1 R:HELP" in screen_lines(p),screen_lines(p)
+        assert_title_slot(p,0)
         select_slot(p,0,1);p.stop()
         # CRC-valid but semantically invalid name: do not loop at CONTINUE,
         # erase the record or bypass the destructive-replacement prompt.
@@ -278,7 +283,8 @@ def main(build_rom):
         ram.write_bytes(raw)
         p=boot(rom)
         press(p,"a",settle=SETTLE)
-        assert "SAVE UNREADABLE" in screen_lines(p) and "A: CONTINUE" not in screen_lines(p),screen_lines(p)
+        assert title_state(p)=="unreadable",screen_lines(p)
+        open_title_menu(p)
         press(p,"start",settle=SETTLE)
         assert "career in slot 2?" in screen_lines(p),screen_lines(p)
         press(p,"b",settle=SETTLE);p.stop()

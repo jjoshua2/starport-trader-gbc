@@ -3,6 +3,7 @@
 from pathlib import Path
 from PIL import ImageChops
 from pyboy import PyBoy
+from emulator_defeat_test import open_title_menu, return_to_splash, splash_state, title_state
 from emulator_defeat_test import screen_lines
 import shutil
 import re
@@ -33,6 +34,11 @@ def press(emu,key,settle=4):
 p=PyBoy(str(rom),window="null",sound_emulated=False,fast_mode=True)
 p.set_emulation_speed(0)
 p.tick(120)
+# Full-screen title may still be uploading after the boot animation.
+for _ in range(12):
+    if title_state(p) is not None:break
+    p.tick(300)
+assert title_state(p)=="empty",screen_lines(p)
 title=img(p,"01-title.png")
 if len(set(title.get_flattened_data()))==1:
     print("Blank screen at 120 frames; checking delayed boot and LCD registers",flush=True)
@@ -48,6 +54,7 @@ assert len(set(title.crop((0,0,160,96)).get_flattened_data()))>12, (
     "Game Boy title did not render the full Game Boy Color mural"
 )
 print("PASS: ROM boots, LCD displays title artwork/text",flush=True)
+modern=open_title_menu(p)
 press(p,"select",settle=100)
 setup=img(p,"01b-commander-setup.png")
 assert changed(title,setup), "SELECT did not open original commander skill allocation"
@@ -56,13 +63,13 @@ changed_skills=img(p,"01c-skill-adjust.png")
 assert changed(setup,changed_skills), "LEFT did not decrement the selected Pilot skill"
 press(p,"right",settle=80)
 press(p,"b",settle=100)
+if modern:return_to_splash(p)
 returned_title=img(p,"01d-return-title.png")
-assert not changed(title.crop((0,0,160,48)),returned_title.crop((0,0,160,48))), (
-    "B did not return to the title mural"
-)
-assert not changed(title.crop((0,96,160,144)),returned_title.crop((0,96,160,144))), (
-    "B did not restore the title controls"
-)
+if modern:
+    assert splash_state(p)=="empty","B and LEFT did not restore the new title"
+else:
+    assert not changed(title.crop((0,0,160,48)),returned_title.crop((0,0,160,48))), "B did not return to the title mural"
+    assert not changed(title.crop((0,96,160,144)),returned_title.crop((0,96,160,144))), "B did not restore the title controls"
 print("PASS: controller skill allocation opens, edits and cancels",flush=True)
 p.button_press("start")
 p.tick(1)
@@ -417,6 +424,7 @@ shutil.copyfile(build_rom,career_rom)
 p=PyBoy(str(career_rom),window="null",sound_emulated=False,fast_mode=True)
 p.set_emulation_speed(0)
 p.tick(420)
+open_title_menu(p)
 press(p,"down",settle=80)
 empty_scores=img(p,"15-rankings-empty.png")
 press(p,"b",settle=80)
@@ -451,6 +459,7 @@ assert not changed(rankings,p.screen.image.convert("RGB")), (
 )
 print("PASS: retirement confirmation, career results and rankings persist across reset",flush=True)
 press(p,"b",settle=120)
+open_title_menu(p)
 press(p,"start",settle=120)
 replacement=img(p,"20-replace-career.png")
 assert changed(rankings,replacement), "Replacing a saved career did not open confirmation"
@@ -460,6 +469,7 @@ assert not changed(ending,p.screen.image.convert("RGB")), (
     "Canceling a new career replaced the saved career"
 )
 press(p,"b",settle=120)
+open_title_menu(p)
 press(p,"start",settle=120)
 assert not changed(replacement,p.screen.image.convert("RGB")), "New career confirmation did not reopen"
 press(p,"a",settle=2500)
@@ -468,6 +478,7 @@ p.stop()
 p=PyBoy(str(career_rom),window="null",sound_emulated=False,fast_mode=True)
 p.set_emulation_speed(0)
 p.tick(420)
+open_title_menu(p)
 press(p,"down",settle=120)
 assert not changed(rankings,p.screen.image.convert("RGB")), (
     "Starting a new career should preserve the rankings"

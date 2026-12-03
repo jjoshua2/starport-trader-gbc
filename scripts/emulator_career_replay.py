@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 from pyboy import PyBoy
 
+from emulator_defeat_test import splash_state
 from emulator_defeat_test import screen_lines, HUB_FOOTERS
 from emulator_ending_art_test import check_ending_art
 
@@ -62,6 +63,9 @@ class Playthrough:
         return result.stdout.decode().splitlines()
 
     def rankings(self, key="a"):
+        if key=="down" and splash_state(self.emulator) is not None:
+            self.press("select",settle=80)
+            assert "CAREER MENU" in self.rows(),self.rows()
         self.press(key)
         # A global top-three scan validates three independent banks before
         # drawing. Wait for the complete screen, not an arbitrary frame delay.
@@ -194,6 +198,9 @@ class Playthrough:
 
     def start_career(self):
         # Reduce animation wait time during replay through the normal option.
+        if splash_state(self.emulator) is not None:
+            self.press("select",settle=80)
+            assert "CAREER MENU" in self.rows(),self.rows()
         self.press("right", 40)
         self.press("a", 40)
         self.press("b", 80)
