@@ -21,7 +21,12 @@ from profile_startup import symbols
 BASE, PUBLISH, ROWS = 6, 10, 13
 
 
-def exercise(rom, initial, target, checkpoint, expected=None, candidate=False, poison=False, *, batch=0):
+class CheckpointDrift(Exception):
+    """Controller input reached the renderer at a different real idle boundary."""
+
+
+def exercise_once(rom, initial, target, checkpoint, expected=None, candidate=False,
+                  poison=False, *, batch=0, request_batch=0):
     with TemporaryDirectory(prefix="starport-partial-map-") as tmp:
         local=Path(tmp)/"chart.gbc"
         shutil.copyfile(rom,local)
@@ -80,11 +85,18 @@ def exercise(rom, initial, target, checkpoint, expected=None, candidate=False, p
                 done=len(publishes)//3
                 if not active and not seals:
                     if checkpoint<0 and 0<phase<BASE:break
-                    if checkpoint>=0 and phase>=BASE and done==checkpoint and len(publishes)%3==batch:break
+                    if (checkpoint>=0 and phase>=BASE and done==checkpoint
+                        and len(publishes)%3==request_batch and (not batch or phase==PUBLISH)):
+                        break
                 if seals or (checkpoint>=0 and done>checkpoint):
+                    if batch:
+                        raise CheckpointDrift(("request boundary passed",checkpoint,batch,request_batch,phase,done))
                     raise AssertionError(("missed incomplete checkpoint",checkpoint,phase,done,seals))
                 p.tick(1)
-            else:raise AssertionError(("checkpoint not reached",checkpoint,phase,done))
+            else:
+                if batch:
+                    raise CheckpointDrift(("request boundary not sampled",checkpoint,batch,request_batch,phase,done))
+                raise AssertionError(("checkpoint not reached",checkpoint,phase,done))
             if poison:
                 # A partial context mismatch must never authorize even
                 # already published rows. Make a visible prefix stale.
@@ -92,6 +104,13 @@ def exercise(rom, initial, target, checkpoint, expected=None, candidate=False, p
                 p.memory[4,0xd000]^=0xff
             measured=transition(p,"b","local-partial",None if expected is None else expected[0])
             phase,completed,ready,published_batches=entered[0]
+            if batch and (ready or phase!=PUBLISH or completed!=checkpoint or published_batches!=batch):
+                # A frame can already have sampled input before PyBoy
+                # returns from tick(). Require the EXACT renderer-entry
+                # checkpoint, but replay with the request one slice
+                # earlier rather than mistake input sampling for a bug.
+                raise CheckpointDrift(("actual renderer entry",phase,completed,published_batches,ready,
+                                       "wanted",checkpoint,batch,"requested",request_batch))
             assert not ready,(phase,completed)
             if checkpoint<0:assert phase<BASE and completed==0,(phase,completed)
             else:
@@ -122,6 +141,23 @@ def exercise(rom, initial, target, checkpoint, expected=None, candidate=False, p
             assert cartridge(p)==before and guards(p)==protected
             return (first,before,packed_state),measured,repeated,counters
         finally:p.stop(save=False)
+
+
+def exercise(rom, initial, target, checkpoint, expected=None, candidate=False, poison=False, *, batch=0):
+    # For a mid-row case only, replay the same genuine controller
+    # sequence from a fresh identical save if the first request was
+    # sampled a frame late. Neither output parity nor the exact entry
+    # checkpoint is relaxed; other assertions are never retried.
+    requests=(batch,batch-1) if batch else (0,)
+    drift=[]
+    for request in requests:
+        try:
+            return exercise_once(rom,initial,target,checkpoint,expected,candidate,poison,
+                                 batch=batch,request_batch=request)
+        except CheckpointDrift as e:
+            drift.append(e.args)
+            print(f"PARTIAL checkpoint replay: {e}",flush=True)
+    raise AssertionError(("could not reach exact mid-publication entry",checkpoint,batch,drift))
 
 
 def main():
