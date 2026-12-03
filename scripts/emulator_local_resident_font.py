@@ -160,19 +160,25 @@ def run(rom,initial,fixture,target,expected=None,resident=False):
 
 def main():
     candidate,reference,planner=map(Path,sys.argv[1:4])
-    fast=[];slow=[];payloads=[]
+    fast=[];slow=[];payloads=[];cases=[]
+    # Complete the independent baseline density audit for every case
+    # before testing the new font path. Even a residency failure must
+    # leave useful evidence for the alternative packing strategy.
     for fixture,target in FIXTURES:
         initial=subprocess.check_output([planner.resolve(),fixture])
         expected,_,payload=run(reference,initial,fixture,target)
+        payloads.append(payload)
+        cases.append((fixture,target,initial,expected))
+    print(f"PAYLOAD occupied range {min(n for n,u in payloads)}..{max(n for n,u in payloads)}, "
+          f"unique occupied {min(u for n,u in payloads)}..{max(u for n,u in payloads)}",flush=True)
+    for fixture,target,initial,expected in cases:
         _,old,_=run(reference,initial,fixture,target,expected)
         _,new,_=run(candidate,initial,fixture,target,expected,True)
         assert len(new)==len(old) and all(a<=b+1 for a,b in zip(new,old)),(fixture,new,old)
-        fast.extend(new);slow.extend(old);payloads.append(payload)
+        fast.extend(new);slow.extend(old)
         print(f"RESIDENT_FONT {fixture}: {new}f vs {old}f",flush=True)
     print(f"RESIDENT_FONT mean {statistics.mean(fast):.2f}f vs {statistics.mean(slow):.2f}f "
           f"({statistics.mean(fast)/FPS*1000:.1f} vs {statistics.mean(slow)/FPS*1000:.1f}ms)",flush=True)
-    print(f"PAYLOAD occupied range {min(n for n,u in payloads)}..{max(n for n,u in payloads)}, "
-          f"unique occupied {min(u for n,u in payloads)}..{max(u for n,u in payloads)}",flush=True)
     assert sum(fast)<sum(slow),(fast,slow)
     print("PASS: reused exact resident font, exact cell patterns, attributes, native RGB/OAM and saves; faster openings")
 if __name__=="__main__":main()
