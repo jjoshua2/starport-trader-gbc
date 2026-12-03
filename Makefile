@@ -449,6 +449,12 @@ clean:
 	rm -rf build
 
 $(ROM): src/career_ui.c src/commander_setup.c src/career_ui.h src/ui_input.h src/shipyard_ui.c src/shipyard_ui.h src/equipment_ui.c src/equipment_ui.h
+ifneq (,$(findstring -DST_MOON_FINALE_PREVIEW,$(GBC_CPPFLAGS)))
+ifeq ($(ROM_BANKS),32)
+$(error Moon finale requires ROM_BANKS >= 64)
+endif
+$(ROM): src/moon_finale_data.c src/moon_finale.c src/moon_finale.h src/moon_finale_tiles.h
+endif
 
 # Host-only policy playtesting; no bot code is linked into the ROM.
 .PHONY: test-playthrough-smoke test-playthrough-stress test-playthrough-sanitize
@@ -628,3 +634,16 @@ test-quest-batch10-review: $(CAREER_REPLAY_PLANNER)
 	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch10-wide.gbc build/quest-batch10-wide.map 57
 	$(PYTHON) scripts/verify_quest_bank.py build/quest-batch10-wide.gbc build/quest-batch10-wide.map 58
 	$(PYTHON) scripts/emulator_quest_offers_review.py build/quest-batch10-small.gbc build/quest-batch10-wide.gbc $(CAREER_REPLAY_PLANNER) --batch 10
+
+.PHONY: test-moon-finale-review
+# The CPU reference is diagnostic only, uses a distinct cartridge, and
+# retains the identical native map, glyph, save and animation assertions.
+MOON_FINALE_VARIANT ?= new
+MOON_FINALE_UPLOAD_FLAGS ?=
+# Historical review targets inherit legacy profile exports from their parent.
+# Both sides of this comparison must use the actual current production profile.
+MOON_FINALE_PROFILE = ROM_BANKS=256 QUEST_ART=1 TITLE_ART=1 LOCAL_PRECACHE=1 LOCAL_CHART_FAST=1 GALAXY_VISIT_CACHE=1 MARKET_DIRECT=1 NEWS_ROW=1 NEWS_SCAN=1
+test-moon-finale-review: $(CAREER_REPLAY_PLANNER)
+	$(MAKE) ROM=build/moon-finale-old.gbc $(MOON_FINALE_PROFILE) GBC_CPPFLAGS="$(GBC_CPPFLAGS)"
+	$(MAKE) ROM=build/moon-finale-$(MOON_FINALE_VARIANT).gbc $(MOON_FINALE_PROFILE) GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_MOON_FINALE_PREVIEW $(MOON_FINALE_UPLOAD_FLAGS)"
+	$(PYTHON) scripts/emulator_moon_finale_review.py build/moon-finale-old.gbc build/moon-finale-$(MOON_FINALE_VARIANT).gbc $(CAREER_REPLAY_PLANNER)

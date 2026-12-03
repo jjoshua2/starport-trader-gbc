@@ -1,0 +1,55 @@
+name: Utopia moon finale native review
+on:
+  pull_request:
+    paths:
+      - 'src/moon_finale*'
+      - 'src/main.c'
+      - 'src/career_ui.c'
+      - 'scripts/generate_moon_finale_tiles.mjs'
+      - 'scripts/quest_scene_moon.mjs'
+      - 'scripts/emulator_moon_finale_review.py'
+      - 'Makefile'
+      - '.github/workflows/moon-finale-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: moon-finale-review-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Check generated finale assets
+        run: |
+          node scripts/generate_moon_finale_tiles.mjs
+          git diff --exit-code -- src/moon_finale_tiles.h
+      - name: Actual ROM comparison and save checks
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make test-moon-finale-review 2>&1 | tee build/moon-finale-review.log
+      - name: CPU-copy reference with identical native and save checks
+        if: always()
+        env:
+          MOON_FINALE_OUT: build/moon-finale-cpu-review
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make test-moon-finale-review MOON_FINALE_VARIANT=cpu MOON_FINALE_UPLOAD_FLAGS=-DST_FINALE_CPU_UPLOAD 2>&1 | tee build/moon-finale-cpu-review.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: moon-finale-native-review
+          path: |
+            build/moon-finale-review/
+            build/moon-finale-review.log
+            build/moon-finale-cpu-review/
+            build/moon-finale-cpu-review.log
+          if-no-files-found: error
