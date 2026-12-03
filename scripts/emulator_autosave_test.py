@@ -6,7 +6,7 @@ from binascii import crc_hqx
 import shutil
 import subprocess
 import sys
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option, HUB_FOOTERS
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, HUB_FOOTERS, title_state, open_title_menu
 
 BANK=8192
 
@@ -122,13 +122,13 @@ def check_port(rom):
     p.tick(110,render=False)
     assert raw(p)==tap_saved and screen_lines(p)[17] in HUB_FOOTERS
     p.tick(100)
-    assert "A: CONTINUE" in screen_lines(p),screen_lines(p)
+    assert title_state(p)=="active",screen_lines(p)
     final=raw(p)
     assert sequence(final)==sequence(tap_saved)+1
     p.button_press("a");p.tick(60)
-    assert "A: CONTINUE" in screen_lines(p) and raw(p)==final
+    assert title_state(p)=="active" and raw(p)==final
     p.button_release("start");p.tick(40)
-    assert "A: CONTINUE" in screen_lines(p) and raw(p)==final
+    assert title_state(p)=="active" and raw(p)==final
     p.button_release("a");p.tick(10)
     assert [raw(p,i) for i in range(1,4)]==other,"Another player's SRAM changed"
     press(p,"a",settle=100)
@@ -201,7 +201,7 @@ def check_landed_exit(rom,planner):
             assert screen_lines(p)==screen,(label,"short hold changed page")
             assert raw(p)==before,(label,"early save")
             p.tick(100)
-            assert "A: CONTINUE" in screen_lines(p),(label,screen_lines(p))
+            assert title_state(p)=="active",(label,screen_lines(p))
             committed=raw(p)
             assert sequence(committed)==sequence(before)+1,(label,"not exactly one save")
             # Title has its own animated freighter sprites. Local chart
@@ -228,7 +228,7 @@ def check_landed_exit(rom,planner):
         assert screen_lines(p)[3].startswith("Buy:")
         before=raw(p)
         p.button_press("start");p.tick(210)
-        assert "A: CONTINUE" in screen_lines(p)
+        assert title_state(p)=="active"
         committed=raw(p)
         assert sequence(committed)==sequence(before)+1
         p.button_release("start");p.tick(30)

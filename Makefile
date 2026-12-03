@@ -22,12 +22,28 @@ ifeq (,$(findstring -DST_LEGACY_PORTS,$(GBC_CPPFLAGS))$(findstring -DST_FRONTIER
 override GBC_CPPFLAGS += -DST_ALL_PORTS_PREVIEW
 endif
 endif
+# The quantity renderer is independently banked. Move it out of the
+# crowded gameplay bank in extended builds, keeping the compact build.
+ifneq ($(ROM_BANKS),32)
+override GBC_CPPFLAGS += -DST_TRADE_DIALOG_BANK63
+endif
 # Full-size production cartridges use the integrated planetary scenes and
 # their shared thin/medium story font. Preserve small-ROM and explicitly
 # selected legacy builds. Historical single-feature A/B review targets
 # default to the legacy profile and propagate it to their recursive builds.
 QUEST_ART ?= $(if $(filter test-%-review,$(MAKECMDGOALS)),0,1)
 export QUEST_ART
+# Full-size production profile uses the approved title. Historical A/B
+# reviews keep the legacy title unless explicitly opting in.
+TITLE_ART ?= $(QUEST_ART)
+export TITLE_ART
+ifeq ($(ROM_BANKS),256)
+ifeq ($(TITLE_ART),1)
+ifeq (,$(findstring -DST_TITLE_ART_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_TITLE_ART_PREVIEW
+endif
+endif
+endif
 ifeq ($(ROM_BANKS),256)
 ifeq ($(QUEST_ART),1)
 ifeq (,$(findstring -DST_ALL_QUEST_ART,$(GBC_CPPFLAGS)))
@@ -64,6 +80,12 @@ ifneq (,$(findstring -DST_WIDE_DIRECT_DMA,$(GBC_CPPFLAGS)))
 $(ROM): src/battle_wide_data.c
 endif
 $(ROM): src/cinematic.c src/cinematic.h src/condition_gauge.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c src/battle_style.c src/battle_wide.c src/wide_battle_tiles.h src/wide_mask_decode.h src/tile_codec.h
+ifneq (,$(findstring -DST_TITLE_ART_PREVIEW,$(GBC_CPPFLAGS)))
+ifeq ($(filter $(ROM_BANKS),128 256),)
+$(error Title art preview requires ROM_BANKS >= 128)
+endif
+$(ROM): src/title_art.c src/title_art_tiles.h
+endif
 $(ROM): src/arrival_vista.c src/arrival_vista.h src/arrival_vista_draw.h src/arrival_vista_1.c src/arrival_vista_2.c src/arrival_vista_3.c src/arrival_vista_0_tiles.h src/arrival_vista_1_tiles.h src/arrival_vista_2_tiles.h src/arrival_vista_3_tiles.h
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h src/dock_hull.c src/dock_hull.h src/dock_hull_tiles.h src/dock_nameplate_tiles.h src/docked_landscape.c src/docked_landscape.h src/docked_landscape_tiles.h src/hub_terminal_data.c src/hub_landscape.c src/hub_landscape.h src/hub_landscape_tiles.h src/hub_terminal_renderer.h
 ifneq (,$(findstring -DST_FRONTIER_PREVIEW,$(GBC_CPPFLAGS))$(findstring -DST_ALL_PORTS_PREVIEW,$(GBC_CPPFLAGS)))
@@ -88,7 +110,7 @@ $(ROM): src/port_ui.c src/port_ui.h src/bank_ui.c src/bank_ui.h src/finance_art.
 ifneq (,$(findstring -DST_UI_FONT_PREVIEW,$(GBC_CPPFLAGS)))
 $(ROM): src/ui_font.c src/ui_font_tiles.h
 endif
-$(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h src/trade_dialog_ui.c src/trade_dialog_ui.h
+$(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h src/trade_dialog_ui.c src/trade_dialog_ui.h src/ui_text_row.h
 $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
 $(ROM): src/ending_art.c src/ending_art.h src/ending_tiles.h
 $(ROM): src/captain_names.c src/captain_names.h src/captain_name_ui.c
@@ -156,6 +178,7 @@ TEST_BINARIES := \
 	build/test_experiment \
 	build/test_rare_encounters \
 	build/test_ui_input \
+	build/test_ui_text_row \
 	build/test_playthrough \
 	build/test_live_profiles \
 	build/test_quest_routes \
@@ -282,6 +305,9 @@ build/test_rare_encounters: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_rare_en
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_ui_input: $(TEST_OBJDIR)/tests/test_ui_input.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_ui_text_row: $(TEST_OBJDIR)/tests/test_ui_text_row.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_quote_refresh: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quote_refresh.o
