@@ -10,6 +10,7 @@ import sys
 from emulator_defeat_test import boot, press, screen_lines, HUB_FOOTERS
 from emulator_interrupted_save import BANK, cartridge, newest, sequence, stride
 from emulator_latency_test import FPS
+from emulator_clock_policy import assert_speed
 
 FIXTURES=("--autosave-quiet-voyage","--compact-stock","--save-seven-overflow")
 
@@ -23,7 +24,7 @@ def save(p, label):
         for frame in range(1,61):
             p.tick(1,render=False)
             if frame==2:p.button_release("start")
-            assert not p.memory[0xff4d]&0x80, "normal save used turbo"
+            assert_speed(p)
             raw=cartridge(p)
             assert raw[BANK:]==before[BANK:], "another career changed"
             assert raw[previous*size:(previous+1)*size]==before[previous*size:(previous+1)*size]

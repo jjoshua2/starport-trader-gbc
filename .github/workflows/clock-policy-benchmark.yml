@@ -1,0 +1,44 @@
+name: Permanent double-speed native benchmark
+on:
+  pull_request:
+    paths:
+      - 'scripts/emulator_clock_benchmark.py'
+      - 'scripts/emulator_clock_policy.py'
+      - '.github/workflows/clock-policy-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: clock-policy-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [market, hub, galaxy, local, service-save, audio]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build identical production configuration with both clock policies
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/clock-normal.gbc 2>&1 | tee build/clock-normal.log
+          make ROM=build/clock-double.gbc GBC_CPPFLAGS=-DST_ALWAYS_DOUBLE_SPEED 2>&1 | tee build/clock-double.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/clock-{normal,double}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Paired native ROM benchmark
+        if: matrix.suite != 'audio'
+        run: python scripts/emulator_clock_benchmark.py build/clock-double.gbc build/clock-normal.gbc build/career-replay-planner ${{ matrix.suite }}
+      - name: Real APU and audio settings at both speeds
+        if: matrix.suite == 'audio'
+        run: |
+          python scripts/emulator_audio_test.py build/clock-normal.gbc
+          python scripts/emulator_audio_test.py build/clock-double.gbc

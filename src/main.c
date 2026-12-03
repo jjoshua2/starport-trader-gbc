@@ -409,6 +409,10 @@ static void draw(void){
 static void loading_speed(uint8_t fast){
 #ifndef ST_FORCE_NORMAL_SPEED
     uint8_t mask;
+#ifdef ST_ALWAYS_DOUBLE_SPEED
+    /* Opt-in experiment: all foreground calls retain native CGB turbo. */
+    fast=1u;
+#endif
     if(_cpu!=CGB_TYPE || ((KEY1_REG&0x80u)!=0u)==(fast!=0u))return;
     wait_vbl_done();
     mask=IE_REG;
@@ -1269,6 +1273,12 @@ static uint8_t port_exit_allowed(void){
 }
 void st_main_loop(void) ST_MAIN_BANKED {
     DISPLAY_ON;
+#if defined(ST_ALWAYS_DOUBLE_SPEED) && defined(ST_FORCE_NORMAL_SPEED)
+#error Conflicting CPU clock policies
+#endif
+#ifdef ST_ALWAYS_DOUBLE_SPEED
+    loading_speed(1u);
+#endif
     st_audio_init();
     st_sram_restore_selected_slot();
     st_restore_cartridge_options();
