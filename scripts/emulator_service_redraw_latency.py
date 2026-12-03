@@ -29,10 +29,15 @@ def exercise(rom,initial,rich,expected=None):
                 step("a","shipyard",False)
                 assert screen_lines(p)[3]=="Credits: 99999999"
                 step("a","shipyard")
-                assert screen_lines(p)[5].startswith("Fuel  14/14 "),screen_lines(p)
+                # Compare precisely the 12 text cells, not the gauge
+                # tiles that begin at column 12. Full visual parity is
+                # separately checked by transition().
+                assert screen_lines(p)[5][:12].rstrip()=="Fuel  14/14",screen_lines(p)
+                assert screen_lines(p)[14:16]==["Tank full","DONE"],screen_lines(p)
                 step("down","shipyard",False)
                 step("a","shipyard")
-                assert screen_lines(p)[6].startswith("Hull 100/100 "),screen_lines(p)
+                assert screen_lines(p)[6][:12].rstrip()=="Hull 100/100",screen_lines(p)
+                assert screen_lines(p)[14:16]==["Hull sound","DONE"],screen_lines(p)
                 step("right","service",False)
                 assert screen_lines(p)[4:7]==["Credits: 99999969","Fuel: 14/14","Hull: 100/100"]
                 step("up","service")
