@@ -1120,14 +1120,31 @@ static void press(uint8_t key){
                 mark_dirty();
                 if(ship_menu<2u){st_service_tip_note_manual(&game,ship_menu+1u);maybe_service_tip();}
             }
+#ifndef ST_SERVICE_REDRAW_REFERENCE
+            /* Combined direction+A can change the selected row; use
+             * full redraw for that input, keeping original action order. */
+            if(page==PAGE_SHIP && ship_menu<2u && !(key & (J_UP|J_DOWN))){
+                st_refresh_shipyard(&game,ship_menu,ship_feedback);
+                return;
+            }
+#endif
         }
     }else if(page==PAGE_SERVICE){
+        uint8_t changed=0u;
         if(key & J_B)page=service_return;
         else if(key & J_UP){service_choice=service_choice?service_choice-1u:2u;service_done=0u;}
         else if(key & J_DOWN){service_choice=(uint8_t)((service_choice+1u)%3u);service_done=0u;}
         else if(key & J_A){
-            if(st_game_service_apply(&game,service_choice+1u)){ST_PRECACHE_VALIDATE();mark_dirty();service_done=1u;maybe_service_tip();}
+            if((changed=st_game_service_apply(&game,service_choice+1u))){
+                ST_PRECACHE_VALIDATE();mark_dirty();service_done=1u;maybe_service_tip();
+            }
         }
+#ifndef ST_SERVICE_REDRAW_REFERENCE
+        if(page==PAGE_SERVICE){
+            st_refresh_service(&game,service_choice,service_done,changed);
+            return;
+        }
+#endif
     }else if(page==PAGE_EQUIPMENT_OVERVIEW){
         if(key & J_B)page=gear_return;
     }else if(page==PAGE_CREW){
