@@ -812,6 +812,13 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             for(j=0u;j<ST_GOODS;j++)
                 world->stock[j]=(uint16_t)(256u+i*512u+j*257u);
         }
+    } else if (!strcmp(type, "--trade-text-large")) {
+        /* Codec/UI boundary only: large valid historical basis, exact
+         * maximum price, and a capped-credit sale preview with asterisk. */
+        game.credits=ST_MAX_CREDITS-12345UL;
+        game.cargo[ST_GOOD_WATER]=10u;
+        game.cost_basis[ST_GOOD_WATER]=655350UL;
+        game.sell_price[ST_GOOD_WATER]=65535u;
     } else if (!strcmp(type, "--compact-stock")) {
         uint8_t next=(uint8_t)((game.current+1u)%ST_SYSTEMS);
         uint8_t other=(uint8_t)((game.current+ST_SYSTEMS-1u)%ST_SYSTEMS);
