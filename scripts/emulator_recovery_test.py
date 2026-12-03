@@ -5,6 +5,7 @@ import shutil
 import sys
 from tempfile import TemporaryDirectory
 
+from emulator_defeat_test import open_title_menu
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines
 
 
@@ -28,6 +29,7 @@ def port_tech(emulator):
 
 
 def play_into_rescue(emulator):
+    open_title_menu(emulator)
     press(emulator, "select")
     press(emulator, "up")
     press(emulator, "right")

@@ -1,0 +1,45 @@
+name: Art-first quest offers native review
+on:
+  pull_request:
+    paths:
+      - 'src/sealed_cargo_offer*'
+      - 'src/invasion_offer*'
+      - 'src/monster_offer*'
+      - 'src/quest_offer_draw.h'
+      - 'scripts/emulator_quest_offers_review.py'
+      - 'scripts/generate_quest_offer_tiles.mjs'
+      - '.github/workflows/quest-offers-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quest-offers-review-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Check authored tile regeneration
+        run: |
+          node scripts/generate_quest_offer_tiles.mjs
+          git diff --exit-code -- src/sealed_cargo_offer_tiles.h src/invasion_offer_tiles.h src/monster_offer_tiles.h
+      - name: Compare actual native ROMs
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make test-quest-offers-review 2>&1 | tee build/quest-offers-review.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/quest-offers-review.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quest-offers-native-review
+          path: |
+            build/quest-offers-review/
+            build/quest-offers-review.log
+          if-no-files-found: error

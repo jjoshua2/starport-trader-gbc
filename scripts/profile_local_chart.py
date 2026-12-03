@@ -32,6 +32,15 @@ class ChartProfile:
             bank, addr = names[name]
             assert (bank == 0 and addr < 0x4000) or (bank > 0 and 0x4000 <= addr < 0x8000)
             p.hook_register(bank, addr, self.record, name)
+        # Either the old live scan or the compact sealed-context lookup
+        # starts the geometry/cache-validation phase. On a cold miss the
+        # later range hook is ignored, so this remains a complete stage.
+        if "st_local_cache_match_context" in names:
+            bank,addr=names["st_local_cache_match_context"]
+            p.hook_register(bank,addr,self.record,"st_map_reachable_set")
+        if "st_local_markers_restore" in names:
+            bank,addr=names["st_local_markers_restore"]
+            p.hook_register(bank,addr,self.record,"st_local_markers_draw")
 
     def record(self, name):
         # GBDK publishes several tiles and colors before/after the desired
@@ -64,7 +73,7 @@ class ChartProfile:
             print(f"  {stage:39s} {cycles/CLOCK*1000:8.2f} ms {cycles/total*100:5.1f}%")
 
 
-def run(rom, names, initial, fixture, target):
+def run(rom, names, initial, fixture, target, warm=False):
     with TemporaryDirectory(prefix="starport-chart-profile-") as tmp:
         local = Path(tmp)/"chart.gbc"
         shutil.copyfile(rom,local)
@@ -82,11 +91,16 @@ def run(rom, names, initial, fixture, target):
                 else:raise AssertionError(screen_lines(p))
                 press(p,"a");press(p,"b");press(p,"b")
             assert screen_lines(p)[17] in HUB_FOOTERS
+            if warm:
+                press(p,"b",settle=100)
+                assert p.memory[0xff40] & 2, "warm-up failed"
+                press(p,"b",settle=100)
+                assert screen_lines(p)[17] in HUB_FOOTERS
             profile = ChartProfile(p,names)
             press(p,"b",settle=100)
             assert p.memory[0xff40] & 2, "expected local chart sprites"
             assert cartridge(p) == before
-            profile.report(f"{rom.stem} {fixture}")
+            profile.report(f"{rom.stem} {fixture} {'warm' if warm else 'cold'}")
         finally:p.stop(save=False)
 
 
@@ -100,7 +114,7 @@ def main():
             names = symbols(rom.with_suffix(".noi"))
             missing = {name for name,_ in STAGES}-names.keys()
             assert not missing, (rom,missing)
-            run(rom,names,initial,fixture,target)
+            run(rom,names,initial,fixture,target, "--warm" in sys.argv)
     print("PASS: all six chart stage profiles; no ROM instrumentation or SRAM writes")
 
 

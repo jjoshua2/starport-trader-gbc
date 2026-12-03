@@ -7,7 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS, read_hub_fuel, check_story_frame, check_story_heading, check_wide_moon, check_wide_jarek
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS, read_hub_fuel, check_story_frame, check_story_heading, check_wide_moon, check_wide_jarek, check_wide_experiment, check_quest_offer, active_quest_scene, quest_art_rows, quest_scene_details
 from generate_encounter_tiles import SPECIALS
 
 
@@ -70,11 +70,12 @@ DISTINCT_SCENES = {
 observed_scenes = {}
 
 
-def open_event(emulator, title):
+def open_event(emulator, title, dynamic=None):
     moon=title=="MOON FOR SALE" and os.environ.get("STORY_WIDE_REVIEW")=="1"
-    jarek=title=="AMBASSADOR JAREK" and os.environ.get("STORY_JAREK_REVIEW")=="1"
-    wide=moon or jarek
-    title_row=12 if jarek else 10 if moon else 6
+    scene=active_quest_scene(title)
+    immersive=scene is not None
+    wide=moon or immersive
+    title_row=quest_art_rows(scene) if immersive else 10 if moon else 6
     press(emulator, "select")
     # Measure full dialogue tilemap publication, not the first drawn
     # pixel. Art and attributes are published before the final footer.
@@ -85,7 +86,11 @@ def open_event(emulator, title):
             emulator.button_release("a")
         assert not emulator.memory[0xFF4D]&0x80,"Event entered turbo"
         rows=screen_lines(emulator)
-        complete=(rows[17]=="A: ACCEPT  B: BACK" and rows[15]=="Needs one free berth" and rows[16]=="" and rows[0].isalpha()) if jarek else (rows[15]=="A: ACCEPT" and rows[17]=="B: PORT REPORT")
+        if immersive:
+            details=quest_scene_details(scene,dynamic)
+            complete=(rows[title_row:16]==details and rows[16]=="" and rows[17]=="A: ACCEPT  B: BACK" and rows[0].isalpha())
+        else:
+            complete=rows[15]=="A: ACCEPT" and rows[17]=="B: PORT REPORT"
         if rows[title_row]==title and complete:
             emulator.button_release("a")
             emulator.tick(2,render=True)
@@ -94,7 +99,8 @@ def open_event(emulator, title):
         emulator.button_release("a")
         # Preserve late actual-ROM visual evidence, but never waive the
         # original 12-frame gate or publish it as a passing screenshot.
-        diagnostic=os.environ.get("JAREK_LATE_CAPTURE" if jarek else "MOON_LATE_CAPTURE")
+        key={"jarek":"JAREK_LATE_CAPTURE","experiment":"EXPERIMENT_LATE_CAPTURE"}.get(scene["id"],"QUEST_OFFER_LATE_CAPTURE") if immersive else "MOON_LATE_CAPTURE"
+        diagnostic=os.environ.get(key)
         if wide and diagnostic:
             emulator.tick(120,render=True)
             emulator.screen.image.save(Path(diagnostic))
@@ -105,14 +111,14 @@ def open_event(emulator, title):
     check_story_heading(emulator,title_row,title)
     if moon:
         check_wide_moon(emulator)
-    elif jarek:
-        check_wide_jarek(emulator)
+    elif immersive:
+        check_quest_offer(emulator,title,dynamic=dynamic)
     else:
         check_event_art(emulator)
     if title in DISTINCT_SCENES:
         # Compare actual displayed tile patterns, independent of palette and
         # tile numbering. A recolored copy alone must not pass this check.
-        cells=bytes(v for y in (range(1,12) if jarek else range(2,10) if moon else range(2,6))
+        cells=bytes(v for y in (range(1,title_row) if immersive else range(2,10) if moon else range(2,6))
                     for v in emulator.memory[0,0x9800+32*y+(0 if wide else 1):0x9800+32*y+(20 if wide else 19)])
         # GBDK background writes follow LCDC.4; sprite memory's unsigned
         # base is not necessarily the background tile data address.
@@ -128,7 +134,7 @@ def open_event(emulator, title):
         # the same quest illustration; the other categories differ.
         invasion_titles={"GEMULON RESCUED","ALIEN INVASION"}
         for name, prior in observed_scenes.items():
-            same_scene=name==title or {name,title}==invasion_titles
+            same_scene=name==title or ({name,title}==invasion_titles and os.environ.get("STORY_QUEST_OFFERS_REVIEW")!="1")
             assert (shape==prior)==same_scene,(title,name,"incorrect scene geometry")
         observed_scenes[title]=shape
     if title in DISTINCT_SCENES:
@@ -215,16 +221,17 @@ def check_wild(build_rom, planner, out):
         press(emulator, "a", settle=1200)
         open_event(emulator, "JONATHAN WILD")
         rows = screen_lines(emulator)
-        assert rows[7:10] == ["Smuggle Wild to", "Kravat.", "Beware police!"], rows
+        first=quest_art_rows(active_quest_scene("JONATHAN WILD"))+1 if active_quest_scene("JONATHAN WILD") else 7
+        assert rows[first:first+3] == ["Smuggle Wild to", "Kravat.", "Beware police!"], rows
         assert "Beam laser or better" in rows
         from emulator_interrupted_save import cartridge
         before=cartridge(emulator)
-        art=check_event_art(emulator)
+        art=check_quest_offer(emulator,"JONATHAN WILD") if active_quest_scene("JONATHAN WILD") else check_event_art(emulator)
         press(emulator,"b")
         assert all(not (v&8) for row in event_attributes(emulator) for v in row)
         assert cartridge(emulator)==before,"Canceling event changed SRAM"
         press(emulator,"a")
-        assert check_event_art(emulator)==art
+        assert (check_quest_offer(emulator,"JONATHAN WILD") if active_quest_scene("JONATHAN WILD") else check_event_art(emulator))==art
         press(emulator, "a", settle=1200)
         assert "Event completed" in screen_lines(emulator)
         assert event_attributes(emulator)[6]==bytes([3])*20
@@ -288,7 +295,7 @@ def check_cargo_quests(build_rom, planner, out):
         rom = fixture(build_rom, planner, temp, "tribble-sale")
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
-        open_event(emulator, "TRIBBLE BUYER")
+        open_event(emulator, "TRIBBLE BUYER",dynamic={"tribble_reward":"Reward: 50000 cr"})
         assert "Reward: 50000 cr" in screen_lines(emulator)
         press(emulator, "a", settle=1200)
         press(emulator, "b")
@@ -299,7 +306,7 @@ def check_cargo_quests(build_rom, planner, out):
         rom = fixture(build_rom, planner, temp, "reactor")
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
-        open_event(emulator, "MORGAN'S REACTOR")
+        open_event(emulator, "MORGAN'S REACTOR",dynamic={"wild_leaves":""})
         press(emulator, "a", settle=1200)
         assert "Event completed" in screen_lines(emulator)
         press(emulator, "b")
@@ -397,7 +404,7 @@ def check_boss_quests(build_rom, planner, out):
         rom = fixture(build_rom, planner, temp, "dragonfly-clue")
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
-        open_event(emulator, "DRAGONFLY SIGHTING")
+        open_event(emulator, "DRAGONFLY SIGHTING",dynamic={"dragonfly_target":"Melina"})
         assert "Melina" in screen_lines(emulator)
         press(emulator, "a", settle=1200)
         press(emulator, "b")
@@ -787,9 +794,7 @@ def main(build_rom, planner):
             press(emulator, "b" if hostile else "a", settle=150)
         else:
             raise AssertionError("Encounter did not resolve at Utopia")
-        press(emulator, "select")
-        press(emulator, "a")
-        assert "YOUR MOON" in screen_lines(emulator)
+        open_event(emulator, "YOUR MOON")
         press(emulator, "a", settle=1200)
         ending = screen_lines(emulator)
         assert "MOON CLAIMED" in ending, ending
@@ -820,7 +825,9 @@ def main(build_rom, planner):
     check_quest_route_cues(build_rom, planner, out)
     check_additional_event_art(build_rom,planner)
     assert DISTINCT_SCENES==observed_scenes.keys(),observed_scenes.keys()
-    print("PASS: eleven event states, ten distinct native quest illustrations and existing 12-frame dialogue gate")
+    distinct=len(set(observed_scenes.values()))
+    assert distinct==(11 if os.environ.get("STORY_QUEST_OFFERS_REVIEW")=="1" else 10),distinct
+    print(f"PASS: eleven event states, {distinct} distinct native quest illustrations and existing 12-frame dialogue gate")
     print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")
 
 

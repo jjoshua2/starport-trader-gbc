@@ -3,6 +3,7 @@
 from pathlib import Path
 from functools import lru_cache
 import re
+import json
 import shutil
 import sys
 import os
@@ -25,6 +26,82 @@ def press(emulator, button, settle=240):
     emulator.button_release(button)
     emulator.tick(settle)
 
+
+
+@lru_cache(maxsize=1)
+def splash_data():
+    header=Path(__file__).resolve().parents[1]/"src/title_art_tiles.h"
+    if not header.exists():return None
+    src=header.read_text()
+    def read(name):
+        m=re.search(r"static const uint8_t "+name+r"\[\d+\] = \{(.*?)\};",src,re.S)
+        assert m,name
+        return bytes(int(v,16) for v in re.findall(r"0x[0-9a-f]+",m.group(1)))
+    return tuple(read(n) for n in ("title_patterns","title_tiles","title_attrs","title_prompt_tiles","title_prompt_attrs"))
+
+def splash_state(p):
+    """Recognize actual published splash, including save-dependent prompt.
+    Never infer status from SRAM or change controller state."""
+    data=splash_data()
+    if data is None:return None
+    patterns,tiles,attrs,prompts,prompt_attrs=data
+    # First reject any other screen cheaply; then compare all visible
+    # map cells, and immutable prompt glyphs in their actual VRAM bank.
+    if bytes(p.memory[0,0x9800:0x9814])!=tiles[:20]:return None
+    prompt=bytes(p.memory[0,0x9a00:0x9a14])
+    for index,state in enumerate(("empty","active","result","unreadable")):
+        if prompt!=prompts[20*index:20*(index+1)]:continue
+        expected=tiles[:320]+prompt+tiles[340:]
+        for row in range(18):
+            address=0x9800+32*row
+            if bytes(p.memory[0,address:address+20])!=expected[20*row:20*(row+1)]:break
+            baseline=prompt_attrs[20*index:20*(index+1)] if row==16 else attrs[20*row:20*(row+1)]
+            actual=bytes(p.memory[1,address:address+20])
+            if any(a!=b and not ((a&0xf8)==(b&0xf8) and
+                   (((1<=row<6 or row in (16,17)) and a&7==6) or
+                    (row==15 and b&7==5 and a&7==7)))
+                   for a,b in zip(actual,baseline)):break
+        else:
+            for tile in set(prompt):
+                address=glyph_address(p,tile)
+                if bytes(p.memory[1,address:address+16])!=patterns[tile*16:(tile+1)*16]:break
+            else:return state
+    return None
+
+def title_state(p):
+    """Return actual title status on either diagnostic or shipping UI."""
+    state=splash_state(p)
+    if state is not None:return state
+    rows=screen_lines(p)
+    if rows[1]=="CAREER MENU" and rows[3].startswith("Active slot: "):
+        status=rows[7]
+    elif rows[12]=="START: NEW GAME" and rows[17].startswith("UP:SLOTS "):
+        status=rows[13]
+    else:return None
+    return {"A: CONTINUE":"active","A: LAST RESULT":"result","SAVE UNREADABLE":"unreadable",
+            "NEW? RIGHT: GUIDE":"empty","No saved career":"empty"}.get(status)
+
+def open_title_menu(p,settle=240):
+    """Enter the secondary menu explicitly; legacy title is its own menu."""
+    assert title_state(p) is not None,screen_lines(p)
+    if splash_state(p) is not None:
+        press(p,"select",settle=settle)
+        assert screen_lines(p)[1]=="CAREER MENU",screen_lines(p)
+    return screen_lines(p)[1]=="CAREER MENU"
+
+
+def assert_title_slot(p,slot,settle=240):
+    """Inspect actual selected family slot, leaving its real menu open."""
+    modern=open_title_menu(p,settle=settle)
+    rows=screen_lines(p)
+    label=f"Active slot: {slot+1}" if modern else f"UP:SLOTS {slot+1} R:HELP"
+    assert label in rows,(slot,rows)
+
+def return_to_splash(p,settle=240):
+    """Explicitly leave the modern career menu; legacy title needs no key."""
+    if screen_lines(p)[1]=="CAREER MENU":
+        press(p,"left",settle=settle)
+        assert splash_state(p) is not None,screen_lines(p)
 
 @lru_cache(maxsize=16)
 def terminal_data(frontier=False, *, tech=None):
@@ -77,8 +154,14 @@ EMPHASIS_CHARS="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz:"
 def font_preview_data():
     source=(Path(__file__).resolve().parents[1]/"src/ui_font_tiles.h").read_text()
     def read(name,size):
-        match=re.search(r"static const uint8_t "+name+r"\["+str(size)+r"u\]=\{(.*?)\};",source,re.S)
-        return bytes(map(int,match.group(1).replace(","," ").split()))
+        # The generated canonical font can be static or externally
+        # defined in the aligned local-chart ROM module.
+        match=re.search(r"\b(?:static const|ST_UI_FONT_STORAGE)\s+uint8_t\s+"+re.escape(name)+
+                        r"\["+str(size)+r"u\]\s*=\s*\{(.*?)\};",source,re.S)
+        assert match,(name,"missing canonical font array")
+        data=bytes(map(int,match.group(1).replace(","," ").split()))
+        assert len(data)==size,(name,len(data),size)
+        return data
     return read("ui_font_tiles",1520),read("ui_heading_tiles",848)
 
 def glyph_address(p,tile):
@@ -257,7 +340,95 @@ def save_and_exit_port(p, settle=240):
     p.tick(150,render=False)
     p.button_release("start")
     p.tick(settle)
-    assert "A: CONTINUE" in screen_lines(p),screen_lines(p)
+    assert title_state(p)=="active",screen_lines(p)
+
+@lru_cache(maxsize=None)
+def experiment_offer_data(name):
+    source=(Path(__file__).resolve().parents[1]/"src/experiment_offer_tiles.h").read_text()
+    match=re.search(r"\b"+name+r"\[\d+u\]=\{([^}]+)\}",source)
+    assert match,name
+    return bytes(map(int,re.findall(r"\d+",match.group(1))))
+
+def wide_experiment_matches(p):
+    return bytes(p.memory[1,0x9800:0x9800+384])==experiment_offer_data("experiment_offer_attrs")[:384]
+
+def experiment_divider_matches(p):
+    off=16*32
+    return (bytes(p.memory[0,0x9800+off:0x9800+off+20])==experiment_offer_data("experiment_offer_map")[off:off+20]
+            and bytes(p.memory[1,0x9800+off:0x9800+off+20])==experiment_offer_data("experiment_offer_attrs")[off:off+20])
+
+def check_wide_experiment(p):
+    assert wide_experiment_matches(p)
+    tiles=experiment_offer_data("experiment_offer_tiles")
+    assert story_tile_bytes(p,1,0,len(tiles)//16)==tiles
+    expected=experiment_offer_data("experiment_offer_map")
+    assert bytes(p.memory[0,0x9800+12:0x9800+576])==expected[12:]
+    assert bytes(p.memory[1,0x9800:0x9800+576])==experiment_offer_data("experiment_offer_attrs")
+    assert experiment_divider_matches(p)
+    image=p.screen.image.convert("RGB")
+    assert len(image.crop((48,16,112,72)).getcolors())==4
+    assert len(image.crop((0,128,160,136)).getcolors())>=3
+    return image.crop((0,0,160,96)).tobytes()
+
+QUEST_SCENES={s["rows"][0][1]:s for s in json.loads(
+    (Path(__file__).resolve().parents[1]/"scripts/quest_scenes.json").read_text())}
+QUEST_OFFER_NAMES={title:s["id"] for title,s in QUEST_SCENES.items()}
+
+def active_quest_scene(title):
+    s=QUEST_SCENES.get(title)
+    return s if s and os.environ.get(s["review"])=="1" else None
+
+def quest_art_rows(scene):
+    return 16-len(scene["rows"])
+
+def quest_scene_details(scene,dynamic=None):
+    values=dynamic or {}
+    slots={row[2] for row in scene["rows"] if len(row)>2}
+    assert set(values)==slots,(scene["id"],values,slots)
+    assert all(isinstance(v,str) and len(v)<=20 and all(32<=ord(c)<127 for c in v) for v in values.values()),values
+    return [values[row[2]] if len(row)>2 else row[1] for row in scene["rows"]]
+
+@lru_cache(maxsize=None)
+def quest_offer_data(scene,suffix):
+    name=scene+"_offer_"+suffix
+    source=(Path(__file__).resolve().parents[1]/("src/"+scene+"_offer_tiles.h")).read_text()
+    match=re.search(r"\b"+name+r"\[\d+u\]=\{([^}]+)\}",source)
+    assert match,name
+    return bytes(map(int,re.findall(r"\d+",match.group(1))))
+
+def quest_offer_match(p):
+    for title,scene in QUEST_SCENES.items():
+        if not active_quest_scene(title):continue
+        n=quest_art_rows(scene)*32
+        name=scene["id"]
+        # Include the actual heading row to distinguish a shared art asset.
+        if bytes(p.memory[1,0x9800:0x9800+n+32])==quest_offer_data(name,"attrs")[:n+32]:
+            if bytes(p.memory[0,0x9800+12:0x9800+n+32])==quest_offer_data(name,"map")[12:n+32]:
+                return title,name
+    return None
+
+def check_quest_offer(p,title,warning=None,dynamic=None):
+    scene=QUEST_SCENES[title]
+    name=scene["id"]
+    assert quest_offer_match(p)==(title,name)
+    tiles=quest_offer_data(name,"tiles")
+    assert story_tile_bytes(p,1,0,len(tiles)//16)==tiles
+    expected=bytearray(quest_offer_data(name,"map"))
+    expected_attrs=bytearray(quest_offer_data(name,"attrs"))
+    details=quest_scene_details(scene,dynamic)
+    for i,row in enumerate(scene["rows"]):
+        if len(row)>2:
+            offset=(quest_art_rows(scene)+i)*32
+            expected[offset:offset+20]=bytes(ord(c)-32 for c in details[i].ljust(20))
+    if warning:
+        expected[512:532]=bytes(ord(c)-32 for c in warning.ljust(20))
+        expected_attrs[512:532]=bytes([5])*20
+    assert bytes(p.memory[0,0x9800+12:0x9800+576])==bytes(expected[12:])
+    assert bytes(p.memory[1,0x9800:0x9800+576])==bytes(expected_attrs)
+    image=p.screen.image.convert("RGB")
+    assert len(image.crop((0,8,160,quest_art_rows(scene)*8)).getcolors())>=5
+    if not warning:assert len(image.crop((0,128,160,136)).getcolors())>=3
+    return image.crop((0,0,160,quest_art_rows(scene)*8)).tobytes()
 
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
@@ -323,12 +494,18 @@ def screen_lines(emulator):
             chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
             for v,a in zip(emulator.memory[0,offset:offset+20],
                            emulator.memory[1,offset:offset+20])).strip()
-    if os.environ.get("STORY_JAREK_REVIEW")=="1" and wide_jarek_matches(emulator):
+    offer=quest_offer_match(emulator)
+    if offer:
+        title,scene=offer
+        title_row=quest_art_rows(QUEST_SCENES[title])
         rows[0]="".join(chr(v+32) for v in emulator.memory[0,0x9800:0x9800+12]).strip()
-        for y in range(1,12):rows[y]=""
-        if jarek_divider_matches(emulator):rows[16]=""
-        offset=0x9800+32*12
-        rows[12]="".join(chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
+        for y in range(1,title_row):rows[y]=""
+        off=16*32
+        if (bytes(emulator.memory[0,0x9800+off:0x9800+off+20])==quest_offer_data(scene,"map")[off:off+20]
+            and bytes(emulator.memory[1,0x9800+off:0x9800+off+20])==quest_offer_data(scene,"attrs")[off:off+20]):
+            rows[16]=""
+        offset=0x9800+32*title_row
+        rows[title_row]="".join(chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
             for v,a in zip(emulator.memory[0,offset:offset+20],
                            emulator.memory[1,offset:offset+20])).strip()
     return rows
@@ -364,6 +541,7 @@ def open_hub_option(emulator, label):
 
 
 def fight_until_defeat(emulator):
+    open_title_menu(emulator)
     press(emulator, "select")
     press(emulator, "up")
     press(emulator, "right")
@@ -415,8 +593,8 @@ def main(build_rom):
         saved_result = ram.read_bytes()
 
         emulator = boot(rom)
-        assert "A: LAST RESULT" in screen_lines(emulator)
-        assert "A: CONTINUE" not in screen_lines(emulator)
+        assert title_state(emulator)=="result"
+        assert title_state(emulator)!="active"
         press(emulator, "a", settle=900)
         assert screen_lines(emulator) == ending, "Last Result did not restore the exact defeat result"
         assert check_ending_art(emulator,"defeat")==art

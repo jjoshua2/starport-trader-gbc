@@ -290,9 +290,13 @@ def main():
     for name, scene in (("title", title_scene), ("arrival", arrival_scene)):
         image, palette = scene()
         data, tiles, attrs = pack_scene(image, palette)
+        if name == "title":
+            output.append("#ifndef ST_TITLE_ART_PREVIEW\n")
         output.extend(c_array(f"{name}_{key}", value) for key, value in (
             ("patterns", data), ("tiles", tiles), ("attrs", attrs)
         ))
+        if name == "title":
+            output.append("#endif\n")
         if args.preview_dir:
             preview(image, palette, args.preview_dir / f"{name}.png")
     sprite_data = []

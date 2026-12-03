@@ -1,0 +1,40 @@
+name: Batched trade text latency
+on:
+  pull_request:
+    paths:
+      - 'src/trade_dialog_ui.c'
+      - 'src/ui_text_row.h'
+      - 'scripts/emulator_trade_text_latency.py'
+      - 'tests/test_ui_text_row.c'
+      - '.github/workflows/trade-text-benchmark.yml'
+  workflow_dispatch:
+# Isolate this renderer/kernel A/B from opportunistic chart preparation.
+env:
+  LOCAL_PRECACHE: '0'
+permissions:
+  contents: read
+concurrency:
+  group: trade-text-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build candidate and prior text renderer
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/trade-text-fast.gbc 2>&1 | tee build/trade-text-fast.log
+          make ROM=build/trade-text-reference.gbc GBC_CPPFLAGS=-DST_TRADE_TEXT_REFERENCE 2>&1 | tee build/trade-text-reference.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/trade-text-{fast,reference}.log; then exit 1; fi
+          make build/career-replay-planner build/test_ui_text_row
+          ./build/test_ui_text_row
+      - name: Compare complete real ROM quantity transitions
+        run: python scripts/emulator_trade_text_latency.py build/trade-text-fast.gbc build/trade-text-reference.gbc build/career-replay-planner

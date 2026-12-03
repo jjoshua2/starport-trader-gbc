@@ -15,6 +15,17 @@ on:
       - '.github/workflows/frontier-port-review.yml'
       - 'scripts/emulator_all_ui_review.py'
       - 'scripts/emulator_frontier_port.py'
+      - 'scripts/emulator_production_quests.py'
+      - '.github/workflows/title-art-review.yml'
+      - 'scripts/emulator_title_art_review.py'
+      - 'scripts/emulator_title_slots.py'
+      - 'src/title_art.c'
+      - 'src/title_art_tiles.h'
+      - '.github/workflows/local-chart-benchmark.yml'
+      - '.github/workflows/local-font-benchmark.yml'
+      - '.github/workflows/local-precache-benchmark.yml'
+      - '.github/workflows/local-context-benchmark.yml'
+      - 'scripts/emulator_local_precache.py'
 permissions:
   contents: read
 concurrency:

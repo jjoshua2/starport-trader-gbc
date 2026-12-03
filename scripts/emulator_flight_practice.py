@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import shutil
 import sys
 
+from emulator_defeat_test import open_title_menu, title_state
 from emulator_defeat_test import boot, press, screen_lines, open_hub_option, check_story_frame, check_story_heading, save_and_exit_port
 from emulator_interrupted_save import cartridge, select_bank, newest, stride, HEADER, BANK
 
@@ -204,6 +205,7 @@ def main(build_rom):
         p=boot(rom)
         try:
             blank=cartridge(p)
+            open_title_menu(p)
             press(p,"right")
             expect(p,"FLIGHT CONTROLS","DOWN: PRACTICE")
             muted=check_guide_art(p,0)
@@ -231,9 +233,10 @@ def main(build_rom):
                 press(p,"start",settle=1000)
                 expect(p,"Credits: 1000")
                 save_and_exit_port(p,settle=1000)
-                expect(p,"A: CONTINUE")
+                assert title_state(p)=="active",screen_lines(p)
             before=cartridge(p)
             assert all(before[n*8192:n*8192+4]==b"STG1" for n in range(4))
+            open_title_menu(p)
             press(p,"right")
             check(p,before)
             expect(p,"FLIGHT CONTROLS")
@@ -298,7 +301,7 @@ def main(build_rom):
             save_and_exit_port(p,settle=1000)
             p.stop()
             p=boot(rom)
-            expect(p,"A: CONTINUE")
+            assert title_state(p)=="active",screen_lines(p)
             press(p,"a",settle=1000)
             expect(p,"Credits: 1500")
         finally:

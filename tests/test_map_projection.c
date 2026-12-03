@@ -4,6 +4,7 @@
 #include "campaign.h"
 #include "experiment.h"
 #include "boss_quests.h"
+#include "cargo_quests.h"
 #include <string.h>
 #include <assert.h>
 #include <stdio.h>
@@ -33,6 +34,62 @@ static void test_known_quests(void){
     assert(!memcmp(&game,&before,sizeof(game)));
     game.campaign.moon_bought=0u;game.campaign.medicine=2u;
     assert(st_map_next_quest(&game,3u,1u)==3u);
+}
+/* The native chart reserves fixed 8x8 glyph columns. Guard the actual
+ * catalog and disclosed destinations, not a hypothetical trackable world.
+ * The controller regression checks pixels at the longest legal boundary. */
+static void test_navigator_name_widths(void){
+    static const uint8_t dragonfly_worlds[]={
+        ST_BOSS_BARATAS,ST_BOSS_MELINA,ST_BOSS_REGULAS,
+        ST_BOSS_ZALKON,ST_BOSS_ZALKON,ST_BOSS_ZALKON
+    };
+    uint8_t worlds[ST_MAP_QUEST_MAX],i,n,phase,stage;
+    for(i=0u;i<ST_SYSTEMS;i++){
+        /* Galaxy header: current name in columns 0..9, then a gap.
+         * Local footer: ordinary planet name before telemetry at 11. */
+        assert(strlen(st_system_names[i])+1u<=11u);
+    }
+    assert(st_game_new(&game,0xCAFE1234UL,2u));
+    /* Synthetic aggregate of individually disclosed quest states, solely
+     * for the pure target enumerator (not a legal simultaneous career). */
+    game.campaign.moon_bought=1u;
+    game.campaign.medicine=1u;
+    game.campaign_extra.jarek=1u;
+    game.campaign_extra.invasion=1u;
+    game.wild.status=1u;
+    game.cargo_quests.reactor=1u;
+    game.monster_status=1u;
+    game.experiment_status=1u;
+    for(stage=0u;stage<2u;stage++){
+        if(stage){
+            game.campaign_extra.invasion=ST_INVASION_REWARD;
+            game.cargo_quests.reactor=ST_REACTOR_REWARD;
+            game.monster_status=2u;
+            game.experiment_status=ST_EX_FAILED-1u;
+        }
+        for(phase=1u;phase<=6u;phase++){
+            game.dragonfly_status=phase;
+            n=st_map_quest_targets(&game,worlds);
+            assert(n==9u);
+            assert(worlds[0]==ST_EVENT_UTOPIA && worlds[1]==ST_EVENT_JAPORI &&
+                   worlds[2]==ST_EVENT_DEVIDIA && worlds[3]==ST_EVENT_GEMULON &&
+                   worlds[4]==ST_EVENT_KRAVAT && worlds[5]==ST_REACTOR_NIX &&
+                   worlds[6]==ST_BOSS_ACAMAR && worlds[7]==dragonfly_worlds[phase-1u] &&
+                   worlds[8]==ST_EX_DALED);
+            for(i=0u;i<n;i++){
+                size_t length;
+                assert(worlds[i]<ST_SYSTEMS);
+                length=strlen(st_system_names[worlds[i]]);
+                /* Galaxy: T: + name fits nine cells. Local header:
+                 * Goal: + name + gap fits 14 before up to "187 pc".
+                 * The local footer's quest star also fits before col 11. */
+                if(length+2u>9u || length+6u+1u>14u || length+1u+1u>11u)
+                    fprintf(stderr,"Navigator label too wide: %s\n",st_system_names[worlds[i]]);
+                assert(length+2u<=9u && length+6u+1u<=14u && length+1u+1u<=11u);
+            }
+        }
+    }
+    puts("PASS: native Navigator name widths across every disclosed quest destination");
 }
 static void test_voyage_preview(void){
     STVoyagePreview q;
@@ -105,6 +162,7 @@ int main(void){
     }
     test_voyage_preview();
     test_known_quests();
+    test_navigator_name_widths();
     test_public_tech();
     assert(st_game_new(&game,0xCAFE1234UL,2));
     for(i=0;i<ST_SYSTEMS;i++){

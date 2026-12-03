@@ -1,0 +1,41 @@
+name: Local chart exact-context cache hit
+on:
+  pull_request:
+    paths:
+      - 'src/local_chart*.c'
+      - 'src/local_chart*.h'
+      - 'src/main.c'
+      - 'scripts/emulator_local_chart_latency.py'
+      - 'scripts/profile_local_chart.py'
+      - '.github/workflows/local-context-benchmark.yml'
+  workflow_dispatch:
+env:
+  LOCAL_PRECACHE: '0'
+permissions:
+  contents: read
+concurrency:
+  group: local-context-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build context candidate and exact full-bitset reference
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/context-fast.gbc 2>&1 | tee build/context-fast.log
+          make ROM=build/context-reference.gbc GBC_CPPFLAGS=-DST_LOCAL_CONTEXT_REFERENCE 2>&1 | tee build/context-reference.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/context-{fast,reference}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Verify native parity and actual avoided scans
+        run: python scripts/emulator_local_chart_latency.py build/context-fast.gbc build/context-reference.gbc build/career-replay-planner --redraw --context
+      - name: Profile warm context lookup and publication
+        run: python scripts/profile_local_chart.py build/context-fast.gbc build/context-reference.gbc build/career-replay-planner --warm
