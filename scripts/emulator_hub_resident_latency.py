@@ -10,6 +10,7 @@ from emulator_defeat_test import boot, press, screen_lines, terminal_hud, HUB_FO
 from emulator_interrupted_save import cartridge
 from emulator_menu_clear_latency import transition, capture
 from emulator_latency_test import FPS
+from emulator_service_test import check_native_berth
 
 def local_title(p):
     tiles=p.memory[0,0x9800:0x9814]
@@ -67,6 +68,18 @@ def exercise(rom,initial,fixture,expected=None):
             step("select","technology")
             step("b","hub-map",True)
             assert terminal_hud(p)[0]==home
+            if fixture=="--compact-stock":
+                # An actual reachable normal route is guaranteed by this
+                # existing market/warp fixture. Average Prices must not
+                # overwrite either retained art or the medium font.
+                step("right","navigator")
+                step("a","warp")
+                press(p,"select",settle=40)
+                assert screen_lines(p)[2].startswith("AVG: "),screen_lines(p)
+                step("b","warp")
+                step("b","navigator")
+                step("b","hub-map",True)
+                assert terminal_hud(p)[0]==home
             # Direct report return was already optimized; retain parity.
             step("select","report")
             step("b","hub-report")
@@ -77,7 +90,20 @@ def exercise(rom,initial,fixture,expected=None):
             step("b","hub-bank")
             press(p,"up",settle=12)
             step("a","service")
+            if fixture=="--dock-frontier-damage":
+                assert screen_lines(p)[6]=="Hull: 25/100"
+                step("a","service")
+                assert screen_lines(p)[6]=="Hull: 100/100",screen_lines(p)
             step("b","hub-service")
+            if fixture=="--dock-frontier-damage":
+                # A genuine repair changes the native owned-hull tiles.
+                # Same-port identity alone cannot justify retention.
+                check_native_berth(p,1,0)
+                assert not p.memory[0xff40]&2,"stale heavy-damage fire"
+                assert cartridge(p)==before,"repair committed before idle"
+                press(p,"start",settle=120)
+                committed=cartridge(p)
+                assert committed!=before and committed[8192:]==before[8192:]
             # Local chart also overwrites bank-1 patterns and bank-0 font
             # range. Then prove the new full hub draw reestablishes ownership.
             press(p,"b",settle=120)
@@ -86,7 +112,8 @@ def exercise(rom,initial,fixture,expected=None):
             step("left","market-buy")
             step("b","hub-market",True)
             assert terminal_hud(p)[0]==home
-            if fixture=="--compact-stock":assert terminal_hud(p)[2]!=hud[2]
+            if fixture=="--dock-frontier-damage":check_native_berth(p,1,0)
+            if fixture in ("--compact-stock","--dock-frontier-damage"):assert terminal_hud(p)[2]!=hud[2]
             saved=cartridge(p)
             assert saved==committed,"read-only browsing wrote SRAM"
             return out,saved
@@ -122,6 +149,6 @@ def main():
         print(f"HUB_RESIDENT {fixture}: returns {a}f vs {b}f; all pixels and invalidating pages exact",flush=True)
     print(f"HUB_RESIDENT mean {statistics.mean(fast):.2f}f vs {statistics.mean(slow):.2f}f ({statistics.mean(fast)/FPS*1000:.1f} vs {statistics.mean(slow)/FPS*1000:.1f}ms)",flush=True)
     assert sum(fast)<sum(slow),(fast,slow)
-    print("PASS: eight tech levels, damaged hull, actual trade, invalidations, quiet arrival, exact cartridge and native pixel parity")
+    print("PASS: eight tech levels, actual repair/trade, warp/average preview, invalidations, quiet arrival, exact cartridge and native pixel parity")
 
 if __name__=="__main__":main()
