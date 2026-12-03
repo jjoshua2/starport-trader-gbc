@@ -110,7 +110,7 @@ def protected_wram(p,marker_tail=0):
     return tuple(region(b,0xd000) for b in (2,5,7))+(region(4,0xd000+4007),region(6,0xd000+marker_tail))
 
 
-def exercise(rom,initial,target=None,expected=None,dma_candidate=False,marker_candidate=False):
+def exercise(rom,initial,target=None,expected=None,dma_candidate=False,marker_candidate=False,context_candidate=False):
     with TemporaryDirectory(prefix="starport-local-latency-") as tmp:
         local=Path(tmp)/"chart.gbc"
         shutil.copyfile(rom,local)
@@ -139,6 +139,14 @@ def exercise(rom,initial,target=None,expected=None,dma_candidate=False,marker_ca
                 for name in ("st_local_markers_draw","st_local_markers_restore"):
                     bank,addr=names[name]
                     p.hook_register(bank,addr,marker_calls.append,name)
+            range_calls=[]
+            context_calls=[]
+            if context_candidate:
+                assert marker_enabled and "st_local_cache_match_context" in names
+                for name,events in (("st_map_reachable_set",range_calls),
+                                    ("st_local_cache_match_context",context_calls)):
+                    bank,addr=names[name]
+                    p.hook_register(bank,addr,lambda _,events=events:events.append(p._cycles()),None)
             transfers=[]
             attempts=[]
             chunks=[]
@@ -167,7 +175,14 @@ def exercise(rom,initial,target=None,expected=None,dma_candidate=False,marker_ca
                 prior_attempt=len(attempts)
                 prior_chunk=len(chunks)
                 prior_marker=len(marker_calls)
+                prior_range=len(range_calls)
+                prior_context=len(context_calls)
                 out.append((label,transition(p,key,label,want)))
+                if context_candidate and label.startswith("local"):
+                    warm=label in ("local-scale","local-repeat")
+                    assert len(context_calls)-prior_context==1,(label,context_calls)
+                    assert len(range_calls)-prior_range==(0 if warm else 1),(label,range_calls)
+                    print(f"LOCAL_CONTEXT {label}: {len(range_calls)-prior_range} range scans",flush=True)
                 if marker_candidate:
                     observed=marker_calls[prior_marker:]
                     if label.startswith("local"):
@@ -232,7 +247,7 @@ def main():
         initial=subprocess.check_output([planner.resolve(),fixture])
         expected=exercise(reference,initial,target)
         old=exercise(reference,initial,target,expected)
-        new=exercise(candidate,initial,target,expected,dma_candidate="--dma" in sys.argv,marker_candidate="--markers" in sys.argv)
+        new=exercise(candidate,initial,target,expected,dma_candidate="--dma" in sys.argv,marker_candidate="--markers" in sys.argv,context_candidate="--context" in sys.argv)
         assert len(new)==len(old)==len(expected)
         for (label,a),(other,b) in zip(new,old):
             assert label==other

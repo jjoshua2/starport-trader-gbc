@@ -391,17 +391,28 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     set_bkg_tiles(0u,0u,20u,2u,strip.pixels);
 #endif
 #undef HEAD_TEXT
+#ifndef ST_LOCAL_CONTEXT_CACHE_ENABLED
     st_map_reachable_set(g,bits);
+#endif
 #ifdef ST_LOCAL_CACHE_ENABLED
-    /* Coordinates are immutable during a landed career visit.
-     * Career/flight boundaries reset; the opt-in worker rechecks
-     * navigation context after mutations. Compare the full raster key. */
+    /* Geometry, tech and directed wormholes are immutable within a
+     * landed visit; lifecycle/flight boundaries reset the cache.
+     * The context contains every variable raster input. A prepared
+     * marker hit needs neither live projection nor another range scan. */
     key[0]=g->current;key[1]=g->fuel;key[2]=scale;
     key[3]=has_track?tracked:ST_SYSTEMS;key[4]=known;
-    memcpy(key+5u,bits,ST_MAP_REACHABLE_BYTES);
     memset(key+5u+ST_MAP_REACHABLE_BYTES,0,ST_MAP_QUEST_MAX);
     memcpy(key+5u+ST_MAP_REACHABLE_BYTES,quests,known);
+#ifdef ST_LOCAL_CONTEXT_CACHE_ENABLED
+    cached=st_local_cache_match_context(key);
+    if(!cached){
+        st_map_reachable_set(g,bits);
+        memcpy(key+5u,bits,ST_MAP_REACHABLE_BYTES);
+    }
+#else
+    memcpy(key+5u,bits,ST_MAP_REACHABLE_BYTES);
     cached=st_local_cache_match(key);
+#endif
 #endif
 #ifdef ST_LOCAL_MARKER_CACHE_ENABLED
     if(!cached){

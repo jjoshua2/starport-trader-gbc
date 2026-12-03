@@ -24,6 +24,7 @@ on:
       - '.github/workflows/local-chart-benchmark.yml'
       - '.github/workflows/local-font-benchmark.yml'
       - '.github/workflows/local-precache-benchmark.yml'
+      - '.github/workflows/local-context-benchmark.yml'
       - 'scripts/emulator_local_precache.py'
 permissions:
   contents: read
