@@ -1,0 +1,42 @@
+name: Local chart bounded HUD formatting
+on:
+  pull_request:
+    paths:
+      - 'src/local_chart.c'
+      - 'src/local_chart_hud.h'
+      - 'tests/test_ui_text_row.c'
+      - 'scripts/emulator_local_hud_latency.py'
+      - 'scripts/emulator_local_chart_latency.py'
+      - '.github/workflows/local-hud-benchmark.yml'
+  workflow_dispatch:
+# Isolate this renderer/kernel A/B from opportunistic chart preparation.
+env:
+  LOCAL_PRECACHE: '0'
+permissions:
+  contents: read
+concurrency:
+  group: local-hud-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build candidate and reference local chart
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/hud-fast.gbc 2>&1 | tee build/hud-fast.log
+          make ROM=build/hud-reference.gbc GBC_CPPFLAGS=-DST_LOCAL_HUD_REFERENCE 2>&1 | tee build/hud-reference.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/hud-{fast,reference}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Compare bounded HUD formatting against original printf
+        run: python scripts/emulator_local_chart_latency.py build/hud-fast.gbc build/hud-reference.gbc build/career-replay-planner --redraw
+      - name: Compare full cursor states and footer cycles
+        run: python scripts/emulator_local_hud_latency.py build/hud-fast.gbc build/hud-reference.gbc build/career-replay-planner --redraw
