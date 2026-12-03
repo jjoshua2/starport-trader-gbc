@@ -257,9 +257,9 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
 #endif
     if(terminal_active){
         st_ui_colors_begin(1u);
-        /* Report never uploads bank-1 patterns, including the owned hull.
-         * Restore the complete map and palettes rather than copying the
-         * same 3.4 KiB of artwork again. Other pages take the full path. */
+        /* Controller grants retention only after an audited same-port
+         * path preserving the bank-1 scenery and owned hull. Restore
+         * complete maps and palettes; all other paths upload patterns. */
         if(retained&ST_HUB_RETAIN_SCENE){
 #ifdef ST_ALL_PORTS_PREVIEW
             if(terminal_active>=3u)st_regional_restore(terminal_active-2u);
