@@ -898,6 +898,12 @@ static void press(uint8_t key){
             bank_feedback=amount ? (key & J_A ? 1u : 2u) : 3u;
             if(amount)mark_dirty();
         }
+#ifndef ST_BANK_LEDGER_REFERENCE
+        if(page==PAGE_BANK){
+            st_refresh_bank(&game,bank_feedback);
+            return;
+        }
+#endif
     }else if(page==PAGE_BANK_AMOUNT){
         if(key & J_B)page=PAGE_BANK;
         else if(key & J_A){
