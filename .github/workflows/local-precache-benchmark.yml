@@ -1,0 +1,54 @@
+name: Local chart idle precache
+on:
+  pull_request:
+    paths:
+      - 'src/local_chart*.c'
+      - 'src/local_chart*.h'
+      - 'src/main.c'
+      - 'Makefile'
+      - 'scripts/emulator_local_precache.py'
+      - '.github/workflows/local-precache-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: local-precache-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build ordinary production and explicit synchronous reference
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/precache-fast.gbc 2>&1 | tee build/precache-fast.log
+          make ROM=build/precache-reference.gbc LOCAL_PRECACHE=0 2>&1 | tee build/precache-reference.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/precache-{fast,reference}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Compare prepared first opening, cold interruption and slice budget
+        run: python scripts/emulator_local_precache.py build/precache-fast.gbc build/precache-reference.gbc build/career-replay-planner --combined-layout
+      - name: Run the ordinary gameplay regression suite with the idle worker enabled
+        timeout-minutes: 8
+        run: make ROM=build/precache-fast.gbc test-emulator-parallel
+      - name: Verify animated title and family-slot routes with preparation enabled
+        run: python scripts/emulator_title_slots.py build/precache-fast.gbc build/career-replay-planner build/precache-title
+      - name: Exercise all production quest scenes with preparation enabled
+        timeout-minutes: 8
+        run: python scripts/emulator_production_quests.py build/precache-fast.gbc build/career-replay-planner build/precache-quests
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: local-precache-gameplay-failure-logs
+          path: |
+            build/emu-logs/*.log
+            build/precache-fast.log
+            build/precache-reference.log
+          if-no-files-found: ignore

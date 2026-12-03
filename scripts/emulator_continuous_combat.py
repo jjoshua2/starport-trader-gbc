@@ -6,6 +6,7 @@ import shutil
 import re
 import subprocess
 import sys
+from emulator_defeat_test import open_title_menu
 from emulator_encounter_actions import boot, press, screen_lines
 from emulator_autosave_test import raw
 from emulator_interrupted_save import newest
@@ -355,6 +356,7 @@ def check_shield_only(rom,planner,reduced):
         p=boot(local)
         try:
             if reduced:
+                open_title_menu(p)
                 press(p,"right");press(p,"a");press(p,"b")
             press(p,"a",1200)
             initial=raw(p)
@@ -388,6 +390,7 @@ def check_wide_aura_motion(rom,planner,mode,tile,reduced=False):
         p=boot(local)
         try:
             if reduced:
+                open_title_menu(p)
                 press(p,"right");press(p,"a");press(p,"b")
             press(p,"a",1200)
             initial=raw(p)
@@ -502,6 +505,7 @@ def check_wreck(rom,planner,mode):
         p=boot(local)
         try:
             if mode=="reduced":
+                open_title_menu(p)
                 press(p,"right");press(p,"a");press(p,"b")
             press(p,"a",1200)
             initial=raw(p);foreign=[raw(p,i) for i in range(1,4)]

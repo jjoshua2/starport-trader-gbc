@@ -1,0 +1,85 @@
+name: Native title art review
+on:
+  pull_request:
+    paths:
+      - 'src/cinematic.c'
+      - 'src/cinematic_tiles.h'
+      - 'src/title_art_tiles.h'
+      - 'src/title_art.c'
+      - 'scripts/generate_title_art_tiles.mjs'
+      - 'src/arrival_vista_0_tiles.h'
+      - 'scripts/ui_glyphs.mjs'
+      - 'scripts/generate_cinematic_tiles.py'
+      - 'scripts/emulator_title_art_review.py'
+      - 'scripts/emulator_title_slots.py'
+      - 'scripts/emulator_defeat_test.py'
+      - 'scripts/emulator_latency_test.py'
+      - 'scripts/emulator_autosave_test.py'
+      - 'scripts/emulator_compact_save_test.py'
+      - 'scripts/emulator_service_test.py'
+      - 'scripts/profile_startup.py'
+      - '.github/workflows/title-art-review.yml'
+      - 'Makefile'
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: title-review-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build legacy-title reference and unflagged production cartridge
+        run: |
+          set -euo pipefail
+          mkdir -p build/title-review
+          make ROM=build/title-before.gbc QUEST_ART=1 TITLE_ART=0 2>&1 | tee build/title-review/before-link.log
+          make ROM=build/title-after.gbc 2>&1 | tee build/title-review/after-link.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/title-review/*-link.log; then exit 1; fi
+          make build/career-replay-planner
+          python scripts/report_rom_banks.py build/title-after.map build/title-after.gbc --commit "$(git rev-parse HEAD)" --output build/title-review/bank-budget.json
+          python scripts/verify_generated_art.py
+      - name: Native before/after, actual motion and unchanged title controls
+        run: python scripts/emulator_title_art_review.py build/title-before.gbc build/title-after.gbc build/career-replay-planner build/title-review
+      - name: Four-family-slot title routing and unreadable-save safety
+        run: python scripts/emulator_title_slots.py build/title-after.gbc build/career-replay-planner build/title-review/title-slots
+      - name: Full production controller regression suite on title-on ROM
+        timeout-minutes: 8
+        env:
+          STORY_FONT_REVIEW: '1'
+          STORY_WIDE_REVIEW: '1'
+          STORY_JAREK_REVIEW: '1'
+          STORY_EXPERIMENT_REVIEW: '1'
+          STORY_QUEST_OFFERS_REVIEW: '1'
+          STORY_QUEST_BATCH2_REVIEW: '1'
+          STORY_QUEST_BATCH3_REVIEW: '1'
+          STORY_QUEST_BATCH4_REVIEW: '1'
+          STORY_QUEST_BATCH5_REVIEW: '1'
+          STORY_QUEST_BATCH6_REVIEW: '1'
+          STORY_QUEST_BATCH7_REVIEW: '1'
+          STORY_QUEST_BATCH8_REVIEW: '1'
+          STORY_QUEST_BATCH9_REVIEW: '1'
+          STORY_QUEST_BATCH10_REVIEW: '1'
+        run: |
+          set -euo pipefail
+          make ROM=build/title-after.gbc test-emulator-parallel
+          python scripts/profile_startup.py build/title-after.gbc
+          python scripts/emulator_release_captures.py build/title-after.gbc build/career-replay-planner
+      - name: Verify all production quest scenes coexist with the approved title
+        run: python scripts/emulator_production_quests.py build/title-after.gbc build/career-replay-planner build/title-review/production-quests
+      - name: Verify all eight native spaceports on the title-preview cartridge
+        run: python scripts/emulator_frontier_port.py build/title-after.gbc build/career-replay-planner build/title-review/production-ports
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-title-art-review
+          path: build/title-review/

@@ -9,6 +9,10 @@ static const uint8_t st_hub_rows[]={7u,9u,11u,12u,13u,15u};
 void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retained) ST_GAME_BANKED;
 void st_move_hub_cursor(uint8_t previous,uint8_t selected) ST_GAME_BANKED;
 void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BANKED;
+#ifndef ST_SERVICE_REDRAW_REFERENCE
+void st_refresh_service(const STGame *g,uint8_t choice,uint8_t serviced,uint8_t changed) ST_GAME_BANKED;
+void st_refresh_shipyard(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED;
+#endif
 #define ST_SHIPYARD_ACTION_COUNT 6u
 void st_draw_shipyard_menu(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t item_total) ST_GAME_BANKED;
 void st_draw_crew_contracts(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED;

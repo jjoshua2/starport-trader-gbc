@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 import shutil
 import sys
 
-from emulator_defeat_test import boot, screen_lines
+from emulator_defeat_test import boot, screen_lines, title_state, open_title_menu
 
 CLOCK = 8388608
 SEEDS = (0, 17, 59, 103)
@@ -212,7 +212,7 @@ def run(rom, names, delay):
         shutil.copyfile(rom, local)
         p = boot(local)
         try:
-            assert "START: NEW GAME" in screen_lines(p)
+            assert title_state(p)=="empty"
             assert hasattr(p, "_cycles"), "Use pinned PyBoy 2.9.0"
             profile = Profile(p, names)
             p.tick(delay, render=False)

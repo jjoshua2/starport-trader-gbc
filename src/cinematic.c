@@ -55,6 +55,7 @@ static uint8_t reduced_motion;
 static uint8_t impact_flags;
 static uint8_t contact_wreck,contact_wide;
 
+#ifndef ST_TITLE_ART_PREVIEW
 static const palette_color_t mural_palettes[6][4] = {
     {SPACE, RGB(5,10,20), RGB(13,20,28), RGB(26,28,31)},
     {SPACE, RGB(13,10,22), RGB(25,18,10), RGB(31,28,18)},
@@ -74,6 +75,7 @@ static void paint_mural(uint8_t rows, const uint8_t *tiles, const uint8_t *attrs
     VBK_REG = VBK_TILES;
     mural_rows = rows;
 }
+#endif
 
 static void prepare_objects(void) {
     uint8_t sprite;
@@ -165,6 +167,29 @@ void st_cinematic_clear(void) __banked {
     scene = CINE_NONE;
 }
 
+#ifdef ST_TITLE_ART_PREVIEW
+static uint8_t title_ship_position;
+static void title_freighter(uint8_t x,uint8_t y){
+    /* Short, long and briefly extinguished flame, no randomness or waits.
+     * Reduced motion shows a fixed short flame. */
+    static const uint8_t sputter[8]={0u,1u,1u,0u,2u,1u,0u,1u};
+    uint8_t phase=reduced_motion?0u:sputter[(frame>>2u)&7u];
+    draw_freighter(x,y);
+    if(phase==2u)hide_sprite(EXHAUST_SPRITE);
+    else set_sprite_tile(EXHAUST_SPRITE,EXHAUST_TILE+phase);
+}
+void st_cinematic_title_prompt(uint8_t prompt) __banked {
+    frame=0u;
+    scene=CINE_TITLE;
+    st_title_art_paint(prompt);
+    mural_rows=18u;
+    prepare_objects();
+    ship_tiles(FIRST_SHIP,PLAYER_TILES,PAL_PLAYER,0);
+    title_ship_position=64u;
+    title_freighter(32u,70u);
+    SHOW_SPRITES;
+}
+#else
 void st_cinematic_title(void) __banked {
     frame = 0;
     scene = CINE_TITLE;
@@ -174,6 +199,7 @@ void st_cinematic_title(void) __banked {
     draw_freighter(35, 61);
     SHOW_SPRITES;
 }
+#endif
 
 void st_cinematic_arrival(const STGame *g) __banked {
     const STWorldMarket *market=&g->galaxy.systems[g->current].market;
@@ -255,9 +281,21 @@ void st_cinematic_tick(void) __banked {
     ++frame;
     if ((frame & 3u) != 0u) return;
     if (scene == CINE_TITLE) {
+#ifdef ST_TITLE_ART_PREVIEW
+        /* Fly left to right, including a fully offscreen interval.
+         * x=-32..167 maps to native OBJ coordinates with byte wrapping.
+         * At each wrap every part of the hull and exhaust is offscreen. */
+        title_ship_position+=2u;
+        if(title_ship_position>=200u)title_ship_position=0u;
+        drift=(frame>>5u)&3u;
+        if(drift>2u)drift=4u-drift;
+        title_freighter((uint8_t)(title_ship_position-32u),70u-drift);
+        st_title_art_glint(frame);
+#else
         drift = (frame >> 4u) & 7u;
         if (drift > 4u) drift = 8u - drift;
         draw_freighter(35u + drift * 2u, 61u - drift);
+#endif
     } else if (scene == CINE_ARRIVAL) {
         draw_freighter(13u + frame * 2u, 76u - frame / 3u);
     } else {

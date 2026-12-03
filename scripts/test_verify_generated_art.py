@@ -69,6 +69,21 @@ class GeneratedArtVerification(unittest.TestCase):
             self.run_verify()
         self.assertEqual(other.read_bytes(), data)
 
+    def test_generator_without_tiles_suffix(self):
+        self.generator(self.lf)
+        header = self.root / "src" / "label_font.h"
+        data = b"/* scripts/generate_label_font.py */\n#define WIDTH 6\n"
+        header.write_bytes(data)
+        generator = self.root / "scripts" / "generate_label_font.py"
+        generator.write_text(f"from pathlib import Path\nPath('src/label_font.h').write_bytes({data!r})\n")
+        self.run_verify()
+        header.write_bytes(data.replace(b"6", b"7"))
+        with self.assertRaisesRegex(ValueError, "changed=.*label_font.h"):
+            self.run_verify()
+        generator.unlink()
+        with self.assertRaisesRegex(ValueError, "missing generator generate_label_font.py"):
+            self.run_verify()
+
     def test_missing_and_extra_files_are_detected(self):
         self.generator(self.lf, "Path('src/fixture.h').unlink()\n")
         with self.assertRaisesRegex(ValueError, "missing=.*fixture.h"):

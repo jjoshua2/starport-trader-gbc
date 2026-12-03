@@ -33,11 +33,91 @@ endif
 # default to the legacy profile and propagate it to their recursive builds.
 QUEST_ART ?= $(if $(filter test-%-review,$(MAKECMDGOALS)),0,1)
 export QUEST_ART
+# Full-size production profile uses the approved title. Historical A/B
+# reviews keep the legacy title unless explicitly opting in.
+TITLE_ART ?= $(QUEST_ART)
+export TITLE_ART
+# Enable verified planet-wide idle preparation on the full production
+# profile. Historical review builds retain their old feature selection;
+# LOCAL_PRECACHE=0 supplies a synchronous diagnostic/control cartridge.
+LOCAL_PRECACHE ?= $(QUEST_ART)
+export LOCAL_PRECACHE
+ifeq ($(ROM_BANKS),256)
+ifeq ($(LOCAL_PRECACHE),1)
+ifeq (,$(findstring -DST_LOCAL_PRECACHE_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_LOCAL_PRECACHE_PREVIEW
+endif
+endif
+endif
+# Full production uses the tested joint map renderer.
+# LOCAL_CHART_FAST=0 retains the previous layout and discard path;
+# historical microbenchmarks already set LOCAL_PRECACHE=0.
+LOCAL_CHART_FAST ?= $(LOCAL_PRECACHE)
+export LOCAL_CHART_FAST
+ifeq ($(ROM_BANKS),256)
+ifeq ($(LOCAL_CHART_FAST),1)
+ifeq (,$(findstring -DST_LOCAL_PACKED_CACHE_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_LOCAL_PACKED_CACHE_PREVIEW
+endif
+ifeq (,$(findstring -DST_LOCAL_PARTIAL_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_LOCAL_PARTIAL_PREVIEW
+endif
+ifeq (,$(findstring -DST_LOCAL_RESIDENT_FONT_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_LOCAL_RESIDENT_FONT_PREVIEW
+endif
+endif
+endif
+# Retain the galactic base planes during the same planet visit.
+# Historical renderer comparisons use LOCAL_PRECACHE=0 and therefore
+# keep the previous per-entry behavior; override explicitly if needed.
+GALAXY_VISIT_CACHE ?= $(LOCAL_PRECACHE)
+export GALAXY_VISIT_CACHE
+ifeq ($(ROM_BANKS),256)
+ifeq ($(GALAXY_VISIT_CACHE),1)
+ifeq (,$(findstring -DST_MAP_VISIT_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_MAP_VISIT_PREVIEW
+endif
+endif
+endif
+ifeq ($(ROM_BANKS),256)
+ifeq ($(TITLE_ART),1)
+ifeq (,$(findstring -DST_TITLE_ART_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_TITLE_ART_PREVIEW
+endif
+endif
+endif
 ifeq ($(ROM_BANKS),256)
 ifeq ($(QUEST_ART),1)
 ifeq (,$(findstring -DST_ALL_QUEST_ART,$(GBC_CPPFLAGS)))
 override GBC_CPPFLAGS += -DST_ALL_QUEST_ART
 endif
+endif
+endif
+# Skip the redundant full tile-map erase for the complete market packet.
+# Explicit MARKET_DIRECT=0 retains the previous entry path.
+# Historical LOCAL_PRECACHE=0 microbenchmarks remain isolated.
+MARKET_DIRECT ?= $(LOCAL_PRECACHE)
+export MARKET_DIRECT
+ifeq ($(ROM_BANKS),256)
+ifeq ($(MARKET_DIRECT),1)
+ifeq (,$(findstring -DST_MARKET_DIRECT_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_MARKET_DIRECT_PREVIEW
+endif
+endif
+endif
+# Newspaper row publication and regional scan are independently reversible.
+# Keep historical microbenchmark profiles unchanged.
+NEWS_ROW ?= $(LOCAL_PRECACHE)
+NEWS_SCAN ?= $(NEWS_ROW)
+export NEWS_ROW NEWS_SCAN
+ifeq ($(ROM_BANKS),256)
+ifeq ($(NEWS_ROW),1)
+ifeq (,$(findstring -DST_NEWS_ROW_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_NEWS_ROW_PREVIEW
+endif
+endif
+ifeq ($(NEWS_SCAN),1)
+override GBC_CPPFLAGS += -DST_NEWS_SCAN_PREVIEW
 endif
 endif
 # The same explicit switch still supports all-on compact diagnostic builds.
@@ -46,6 +126,12 @@ override GBC_CPPFLAGS += -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WI
 # Explicit expectations, not inferred from the pixels under test. Dedicated
 # A/B scripts set their own per-variant environment as before.
 QUEST_TEST_ENV = STORY_FONT_REVIEW=1 STORY_WIDE_REVIEW=1 STORY_JAREK_REVIEW=1 STORY_EXPERIMENT_REVIEW=1 STORY_QUEST_OFFERS_REVIEW=1 $(foreach n,2 3 4 5 6 7 8 9 10,STORY_QUEST_BATCH$(n)_REVIEW=1)
+endif
+# Explicit font-layout expectation for gameplay tests.
+ifneq (,$(findstring -DST_LOCAL_RESIDENT_FONT_PREVIEW,$(GBC_CPPFLAGS)))
+ifneq (,$(findstring -DST_UI_FONT_PREVIEW,$(GBC_CPPFLAGS)))
+QUEST_TEST_ENV += ST_LOCAL_RESIDENT_FONT_TEST=1
+endif
 endif
 ROM = build/starport-trader-preview.gbc
 GAME_SOURCES = src/original_market.c src/galaxy.c src/quest_seed.c src/quest_scan.c src/game.c src/bank_rules.c \
@@ -57,7 +143,7 @@ CAREER_REPLAY_PLANNER = build/career-replay-planner
 PYTHON ?= python3
 .PHONY: all test test-emulator-parallel profile-startup test-quest-hash-parity test-rng-register-latency test-start-grid-latency test-quest-distance-latency test-rng-latency test-career-replay test-preview-career clean reference-check
 all: $(ROM)
-$(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/local_chart_font_data.c src/local_chart_font_data.h src/local_chart.c src/local_chart.h src/local_chart_cache.c src/local_chart_cache.h src/local_chart_markers.c src/local_chart_markers.h src/local_chart_font.h src/ui_font_tiles.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
+$(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/local_chart_font_data.c src/local_chart_font_data.h src/local_chart.c src/local_chart.h src/local_chart_pack.h src/local_chart_raster.c src/local_chart_raster.h src/local_chart_prepare.c src/local_chart_prepare.h src/local_chart_cache.c src/local_chart_cache.h src/local_chart_markers.c src/local_chart_markers.h src/local_chart_font.h src/ui_font_tiles.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
 	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" $(GBC_CPPFLAGS) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo$(ROM_BANKS) -Wm-ya4 -o $(ROM) $(filter %.c,$^)
 $(ROM): scripts/build_gbc.py
@@ -69,6 +155,12 @@ ifneq (,$(findstring -DST_WIDE_DIRECT_DMA,$(GBC_CPPFLAGS)))
 $(ROM): src/battle_wide_data.c
 endif
 $(ROM): src/cinematic.c src/cinematic.h src/condition_gauge.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c src/battle_style.c src/battle_wide.c src/wide_battle_tiles.h src/wide_mask_decode.h src/tile_codec.h
+ifneq (,$(findstring -DST_TITLE_ART_PREVIEW,$(GBC_CPPFLAGS)))
+ifeq ($(filter $(ROM_BANKS),128 256),)
+$(error Title art preview requires ROM_BANKS >= 128)
+endif
+$(ROM): src/title_art.c src/title_art_tiles.h
+endif
 $(ROM): src/arrival_vista.c src/arrival_vista.h src/arrival_vista_draw.h src/arrival_vista_1.c src/arrival_vista_2.c src/arrival_vista_3.c src/arrival_vista_0_tiles.h src/arrival_vista_1_tiles.h src/arrival_vista_2_tiles.h src/arrival_vista_3_tiles.h
 $(ROM): src/hangar.c src/hangar.h src/hangar_tiles.h src/dock_hull.c src/dock_hull.h src/dock_hull_tiles.h src/dock_nameplate_tiles.h src/docked_landscape.c src/docked_landscape.h src/docked_landscape_tiles.h src/hub_terminal_data.c src/hub_landscape.c src/hub_landscape.h src/hub_landscape_tiles.h src/hub_terminal_renderer.h
 ifneq (,$(findstring -DST_FRONTIER_PREVIEW,$(GBC_CPPFLAGS))$(findstring -DST_ALL_PORTS_PREVIEW,$(GBC_CPPFLAGS)))
@@ -151,6 +243,7 @@ TEST_BINARIES := \
 	build/test_opponent \
 	build/test_campaign \
 	build/test_news \
+	build/test_news_scan \
 	build/test_advance_worlds \
 	build/test_mercenary \
 	build/test_wild \
@@ -276,6 +369,12 @@ build/test_mercenary: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_mercenary.o
 build/test_wild: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_wild.o
 	$(CC) $(CFLAGS) $^ -o $@
 build/test_cargo_quests: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_cargo_quests.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+# Compile the same source's untouched regional traversal as an independent
+# reference inside this host test; rebuild it on either implementation change.
+$(TEST_OBJDIR)/tests/test_news_scan.o: src/news.c
+build/test_news_scan: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_news_scan.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_boss_quests: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_boss_quests.o
@@ -541,7 +640,10 @@ test-quest-batch10-review: $(CAREER_REPLAY_PLANNER)
 # retains the identical native map, glyph, save and animation assertions.
 MOON_FINALE_VARIANT ?= new
 MOON_FINALE_UPLOAD_FLAGS ?=
+# Historical review targets inherit legacy profile exports from their parent.
+# Both sides of this comparison must use the actual current production profile.
+MOON_FINALE_PROFILE = ROM_BANKS=256 QUEST_ART=1 TITLE_ART=1 LOCAL_PRECACHE=1 LOCAL_CHART_FAST=1 GALAXY_VISIT_CACHE=1 MARKET_DIRECT=1 NEWS_ROW=1 NEWS_SCAN=1
 test-moon-finale-review: $(CAREER_REPLAY_PLANNER)
-	$(MAKE) ROM=build/moon-finale-old.gbc ROM_BANKS=256 QUEST_ART=1 GBC_CPPFLAGS="$(GBC_CPPFLAGS)"
-	$(MAKE) ROM=build/moon-finale-$(MOON_FINALE_VARIANT).gbc ROM_BANKS=256 QUEST_ART=1 GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_MOON_FINALE_PREVIEW $(MOON_FINALE_UPLOAD_FLAGS)"
+	$(MAKE) ROM=build/moon-finale-old.gbc $(MOON_FINALE_PROFILE) GBC_CPPFLAGS="$(GBC_CPPFLAGS)"
+	$(MAKE) ROM=build/moon-finale-$(MOON_FINALE_VARIANT).gbc $(MOON_FINALE_PROFILE) GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_MOON_FINALE_PREVIEW $(MOON_FINALE_UPLOAD_FLAGS)"
 	$(PYTHON) scripts/emulator_moon_finale_review.py build/moon-finale-old.gbc build/moon-finale-$(MOON_FINALE_VARIANT).gbc $(CAREER_REPLAY_PLANNER)
