@@ -47,6 +47,10 @@
 #include "service_ui.h"
 #include "equipment_ui.h"
 #include "ui_font.h"
+#ifdef ST_MOON_FINALE_PREVIEW
+#include "moon_finale.h"
+#define PAGE_MOON_FINALE 47u
+#endif
 
 enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP, PAGE_ENCOUNTER, PAGE_ENDING, PAGE_BANK, PAGE_CAREER, PAGE_RETIRE, PAGE_RANKINGS, PAGE_RESTART, PAGE_COVERAGE };
 enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QUEST_LOG, PAGE_NEWS, PAGE_ROSTER, PAGE_AVERAGE, PAGE_FLIGHT_OPTIONS, PAGE_NAME, PAGE_STATS, PAGE_SLOT_SELECT, PAGE_EQUIPMENT_OVERVIEW, PAGE_BANK_AMOUNT, PAGE_SERVICE, PAGE_SERVICE_TIP, PAGE_TRACK };
@@ -113,6 +117,11 @@ static uint8_t item_count(void){
 
 
 #ifndef ST_MARKET_PACKET_FAST
+#ifdef ST_MOON_FINALE_PREVIEW
+/* Only the market reference path still needs the controller writer.
+ * Share career UI's bounded writer in a finale-enabled reference ROM. */
+#define print_credits st_draw_credit_amount
+#else
 /* GBDK's compact console printf does not reliably implement %lu.
  * Render full 32-bit credit totals ourselves rather than showing literal "lu".
  */
@@ -131,6 +140,7 @@ static void print_credits(uint32_t value) {
     digits[n]='\0';
     printf("%s",digits);
 }
+#endif
 #endif
 
 
@@ -216,6 +226,9 @@ static void draw(void){
 #endif
 #endif
     if(arrival_frames || page==PAGE_TITLE || page==PAGE_SETUP || page==PAGE_ENDING ||
+#ifdef ST_MOON_FINALE_PREVIEW
+       page==PAGE_MOON_FINALE ||
+#endif
        page==PAGE_FLIGHT_HELP || page==PAGE_RANKINGS || page==PAGE_RESTART || page==PAGE_SLOT_SELECT)
         st_audio_set_scene(ST_MUSIC_NONE);
     else st_audio_set_scene(page==PAGE_ENCOUNTER ? ST_MUSIC_ENCOUNTER : ST_MUSIC_DOCK);
@@ -355,6 +368,9 @@ static void draw(void){
         if(enc_auto){st_draw_auto_controls(&game,enc_auto);st_auto_begin(&game);}
         return;
     }
+#ifdef ST_MOON_FINALE_PREVIEW
+    if(page==PAGE_MOON_FINALE){st_moon_finale_begin();return;}
+#endif
     if(page==PAGE_ENDING){st_draw_career_ending(&game);return;}
     if(page==PAGE_CAREER || page==PAGE_RETIRE){st_draw_career(&game,page==PAGE_RETIRE);return;}
     if(page==PAGE_STATS){st_draw_commander_stats(&game);return;}
@@ -926,6 +942,9 @@ static void press(uint8_t key){
             if(st_campaign_event(&game)==ST_EVENT_MOON_CLAIM &&
                st_career_finish(&game,&scores,ST_CAREER_CHARTERED)){
                 save_result();page=PAGE_ENDING;
+#ifdef ST_MOON_FINALE_PREVIEW
+                if(game.campaign.moon_bought && !st_cinematic_reduced_motion())page=PAGE_MOON_FINALE;
+#endif
             }else{
                 campaign_feedback=st_campaign_accept(&game);
                 if(campaign_feedback==ST_TRADE_OK){
@@ -1325,7 +1344,16 @@ void st_main_loop(void) ST_MAIN_BANKED {
                 arrival_frames=0;
                 draw();
             }
-        }else if(page==PAGE_ENCOUNTER && enc_auto){
+        }
+#ifdef ST_MOON_FINALE_PREVIEW
+        else if(page==PAGE_MOON_FINALE){
+            if(st_moon_finale_poll(hit)){
+                page=PAGE_ENDING;draw();
+                ui_input.last_keys=joypad();st_ui_disarm(&ui_input);
+            }
+        }
+#endif
+        else if(page==PAGE_ENCOUNTER && enc_auto){
             uint8_t decision=st_auto_poll(&game,enc_auto,keys,hit,&enc_feedback);
             if(decision==ST_AUTO_STOP){
                 enc_auto=0u;draw();

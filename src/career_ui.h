@@ -1,6 +1,9 @@
 #ifndef ST_CAREER_UI_H
 #define ST_CAREER_UI_H
 #include "career.h"
+#ifdef ST_MOON_FINALE_PREVIEW
+void st_draw_credit_amount(uint32_t value) __banked;
+#endif
 void st_draw_save_slots(uint8_t selected) __banked;
 void st_draw_rankings(const STHighScores *scores) __banked;
 void st_draw_score_percent(int32_t points) __banked;

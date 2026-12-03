@@ -9,6 +9,9 @@
 #include "sram_gb.h"
 #include "ui_colors.h"
 #include "ending_art.h"
+#ifdef ST_MOON_FINALE_PREVIEW
+#include "moon_finale.h"
+#endif
 
 static const char *const skill_names[5]={"PILOT","FIGHTER","TRADER","ENGINEER","LEVEL"};
 static const char *const level_names[5]={"BEGINNER","EASY","NORMAL","HARD","IMPOSSIBLE"};
@@ -27,6 +30,12 @@ static void print_credits(uint32_t value) {
         if(digit!='0'||started||i==9u){putchar(digit);started=1u;}
     }
 }
+
+#ifdef ST_MOON_FINALE_PREVIEW
+void st_draw_credit_amount(uint32_t value) __banked {
+    print_credits(value);
+}
+#endif
 
 static void print_balance(int32_t amount){
     if(amount<0)printf("-");
@@ -301,6 +310,10 @@ void st_draw_installed_gear(const STGame *g) __banked{
 
 /* Result rendering belongs with career statistics, not the controller bank. */
 void st_draw_career_ending(const STGame *g) __banked {
+#ifdef ST_MOON_FINALE_PREVIEW
+    if(g->game_over==ST_CAREER_CHARTERED && g->campaign.moon_bought)st_moon_finale_summary();
+    else
+#endif
     st_draw_ending_art(g->game_over==ST_CAREER_CHARTERED?ST_ENDING_ART_MOON:
         g->game_over==ST_CAREER_RETIRED?ST_ENDING_ART_RETIRE:ST_ENDING_ART_DEFEAT);
     gotoxy(0,8);

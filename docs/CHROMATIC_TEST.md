@@ -36,14 +36,14 @@ reports to the same candidate. Back up the cartridge before programming.
 | Check | Pass condition | Result |
 | --- | --- | --- |
 | CGB speed | Confirm title, ordinary play, audio, menu transitions and autosaves run normally. Create, replace and resume careers; verify both native double-speed transitions for flicker, freezes or lost input on Chromatic and original GBC if available. | |
-| Cold boot | The title art and animation display. Title SELECT opens commander setup, Up opens the four-career selector, Down opens shared rankings, and B toggles audible sound. | |
-| Cartridge preferences | Disable sound, disable music, enable reduced motion (title RIGHT opens Flight Controls; A toggles motion, SELECT toggles music), select another career, and power cycle without START. Verify all three presentation preferences and selected career restore; re-enable sound without re-enabling music. Career records must remain unchanged by these global UI settings. | |
-| Start and trade | Allocate commander points and start a career. Buy water, confirm that the credits and cargo change, then sell it through the market’s Sell tab. | |
+| Cold boot | The title art and animation display. On the splash, A/START starts or resumes the selected career or views its completed result. SELECT opens Career Menu; there SELECT opens commander setup, UP opens the four-career selector, DOWN opens shared rankings, B toggles sound and LEFT returns to the splash. | |
+| Cartridge preferences | Disable sound, disable music, enable reduced motion (splash SELECT → Career Menu RIGHT opens Flight Controls; A toggles motion, SELECT toggles music), select another career, and power cycle without START. Verify all three presentation preferences and selected career restore; re-enable sound without re-enabling music. Career records must remain unchanged by these global UI settings. | |
+| Start and trade | From the splash, SELECT then SELECT opens commander setup; allocate all points, choose difficulty and start with A/START. Buy water, confirm that the credits and cargo change, then sell it through the market’s Sell tab. | |
 | Deferred autosave | Buy or sell twice quickly at a port; leave the controls untouched for at least six seconds. Power cycle without pressing START; verify both trades. Repeat with a manual START save or hold START for two seconds to save and return to title immediately after trading. Hold a direction during a pending save and check navigation remains responsive. | |
 | Port save | Record current system, credits, day, fuel and cargo. Press START at the spaceport, wait for the screen to settle, then turn the handheld off and back on. Continue restores the recorded values. | |
 | Warp | Confirm a reachable route. Observe the planetary approach, skip it with A or B on another trip, and verify the destination and fuel. | |
 | Encounter save | Play several rounds, power cycle without START and verify the last voyage checkpoint resumes (not unsaved rounds). Repeat using START, verify exact round/hulls and no automatic resume. Verify landing, arrest, escape pod and defeat persist without START. | |
-| Flight Academy | With an empty slot, verify the title advertises RIGHT: GUIDE. From title RIGHT then RIGHT, read each of five lessons with A/LEFT; B or Done returns to title. At port SELECT then UP, highlight Auto combat and press SELECT for Combat Options, then SELECT for its lesson. B returns through Combat Options to the same setting without a change. Check speed, hold Right, release and stop instructions at native size. | |
+| Flight Academy | From the splash, SELECT opens Career Menu; RIGHT opens Flight Controls, then RIGHT opens the Academy. Read each of five lessons with A/LEFT; B or Done returns to Career Menu. At port SELECT then UP, highlight Auto combat and press SELECT for Combat Options, then SELECT for its lesson. B returns through Combat Options to the same setting without a change. Check speed, hold Right, release and stop instructions at native size. | |
 | Combat art | Verify ordinary contacts display recognizable hull shapes with faction colors and special contacts keep unique art. Watch attack pulse and retreat turn/thrust in manual and automatic rounds; cancel before a round and verify no new effect. Reduced motion keeps ships static. Check long labels do not overlap art. | |
 | Combat safety | Choose all presets, edit 15/25/35/50% and both observed-event switches; verify per-career persistence and no auto bypass when holding RIGHT. A on a chosen action performs exactly one round. Verify H/S graphical bars and S current/max H-loss text match actual revealed values and pause reason; no false promise of survival. | |
 | Continuous combat timing | Select Fast/Medium/Slow on Auto combat. Measure successive visible results (~0.25/0.5/0.75 s). Hold D-pad Right to boost and release to restore speed. Tap another button during hidden WRAM preparation and just before reveal, including with Right held: no extra round or revealed damage may occur after a successful cancel. Verify low hull/surrender still stop. No mid-voyage SRAM writes or queued catch-up turns; manual/arrival/defeat saves persist. | |
@@ -64,13 +64,13 @@ After the four-career test, save each career at least twice and power-cycle the 
 
 ```sh
 python3 scripts/inspect_sram.py before.sav --schema 17 --record-bytes 2958 --require-redundant > before.json
-````
+```
 
 The JSON lists header/CRC status and the wrap-safe newest record for each career, the dump SHA-256, and decoded global settings. Then make a distinct, visible change to career 2, save it, power-cycle and read a second dump. With the same candidate schema and size:
 
 ```sh
 python3 scripts/inspect_sram.py after.sav --schema 17 --record-bytes 2958 --require-redundant --before before.sav --only-career 2 > after.json
-````
+```
 
 The second command fails if another career's bytes change (only the two documented global metadata bytes are excluded and reported separately), if career 2 did not change, or if a record fails its header/CRC check. Repeat for the other banks as needed. Attach the reports and record the visible captain names and balances; a CRC-valid record can still be semantically invalid, so verify cold Continue as well. The utility never writes to the dump or cartridge; it is not a programmer and cannot establish physical results without actual hardware readbacks. Use the exact candidate values, not these example numbers.
 
@@ -166,4 +166,4 @@ On a Chromatic, compare the same cartridge/firmware, brightness, volume, and sta
 
 ### Optional Flight Drill (pending physical)
 
-From title RIGHT, DOWN enters the simulation; it is also available from any Flight Academy lesson. Try a canceled purchase, held quantity, route selection/confirmation, partial sale, service/equipment, one-round A, auto SELECT/hold RIGHT/release/B stop, retreat and simulated START. B exits. Confirm all four saved careers, rankings and cartridge preferences are unchanged; repeat with reduced motion and from the live port's combat lesson. The physical test is not yet recorded.
+From the splash, SELECT then RIGHT opens Flight Controls; DOWN enters the simulation; it is also available from any Flight Academy lesson. Try a canceled purchase, held quantity, route selection/confirmation, partial sale, service/equipment, one-round A, auto SELECT/hold RIGHT/release/B stop, retreat and simulated START. B exits. Confirm all four saved careers, rankings and cartridge preferences are unchanged; repeat with reduced motion and from the live port's combat lesson. The physical test is not yet recorded.
