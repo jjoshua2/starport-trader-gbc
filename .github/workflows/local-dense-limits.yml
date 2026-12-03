@@ -1,0 +1,36 @@
+name: Local chart dense transfer boundaries
+on:
+  pull_request:
+    paths:
+      - 'src/local_chart*.c'
+      - 'src/local_chart*.h'
+      - 'tests/emulator_career_planner.c'
+      - 'scripts/emulator_local_dense_limits.py'
+      - '.github/workflows/local-dense-limits.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: local-dense-limits-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build default production and previous layout
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/dense-fast.gbc 2>&1 | tee build/dense-fast.log
+          make ROM=build/dense-reference.gbc LOCAL_CHART_FAST=0 2>&1 | tee build/dense-reference.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/dense-{fast,reference}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Verify generated 110 and 132 tile maps, exact DMA counts and native parity
+        run: python scripts/emulator_local_dense_limits.py build/dense-fast.gbc build/dense-reference.gbc build/career-replay-planner --combined-layout
