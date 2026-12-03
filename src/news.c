@@ -122,8 +122,8 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
     const STSystem *home=&g->galaxy.systems[g->current];
     const STSystem *world=g->galaxy.systems;
     uint8_t fuel=st_shiptypes[g->ship_type].fuel_tanks,exit=ST_SYSTEMS;
-    uint8_t xlo=home->x>=fuel?home->x-fuel:0u;
-    uint8_t ylo=home->y>=fuel?home->y-fuel:0u;
+    uint8_t xlo=home->x>=fuel?(uint8_t)(home->x-fuel):0u;
+    uint8_t ylo=home->y>=fuel?(uint8_t)(home->y-fuel):0u;
     uint16_t limit=(uint16_t)home->x+fuel;
     uint8_t xhi=limit>255u?255u:(uint8_t)limit,yhi;
     limit=(uint16_t)home->y+fuel;
