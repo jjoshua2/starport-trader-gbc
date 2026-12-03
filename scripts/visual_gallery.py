@@ -4,13 +4,45 @@
 from base64 import b64encode
 from hashlib import sha256
 from html import escape
+import json
 
 from verify_visual_evidence import REQUIRED
 
 
-def write_gallery(manifest, captures, destination, groups=REQUIRED):
+QUEST_GROUP = "full production quest catalog"
+
+
+def quest_captures(directory, rom_hash):
+    """Use only dedicated native scene captures from the same default ROM."""
+    metadata = json.loads((directory / "manifest.json").read_text())
+    if metadata.get("rom_sha256") != rom_hash:
+        raise ValueError("Quest gallery ROM hash mismatch")
+    result = {}
+    # Do not import the secondary build/smoke captures or opt-in ROM previews.
+    for folder in ("catalog", "experiment", "jarek", "moon"):
+        paths = sorted((directory / folder).glob("*.png"))
+        if not paths:
+            raise ValueError(f"Missing quest gallery captures: {folder}")
+        for path in paths:
+            raw = path.read_bytes()
+            # PNG signature and IHDR (160x144); retain the original file bytes.
+            if (raw[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+                    or raw[16:24] != b"\x00\x00\x00\xa0\x00\x00\x00\x90"):
+                raise ValueError(f"Non-native quest gallery capture: {path.name}")
+            result[f"quest-{folder}-{path.name}"] = raw
+    return result
+
+
+def write_gallery(manifest, captures, destination, groups=REQUIRED, quest_dir=None):
     """Embed the original PNG bytes; the contact-sheet evidence is unchanged."""
-    entries = manifest["screens"]
+    entries = list(manifest["screens"])
+    extra = quest_captures(quest_dir, manifest["rom_sha256"]) if quest_dir else {}
+    if extra.keys() & {entry["file"] for entry in entries}:
+        raise ValueError("Supplemental quest capture name conflicts with atlas")
+    if extra:
+        groups = {**groups, QUEST_GROUP: list(extra)}
+        entries += [{"file": name, "sha256": sha256(raw).hexdigest()}
+                    for name, raw in extra.items()]
     categories = {entry["file"]: [] for entry in entries}
     for group, names in groups.items():
         for name in names:
@@ -23,20 +55,25 @@ def write_gallery(manifest, captures, destination, groups=REQUIRED):
     cards = []
     for entry in entries:
         name = entry["file"]
-        raw = (captures / name).read_bytes()
+        raw = extra[name] if name in extra else (captures / name).read_bytes()
         if sha256(raw).hexdigest() != entry["sha256"]:
             raise ValueError(f"Gallery capture hash mismatch: {name}")
         tags = categories[name] or ["other captured states"]
         src = "data:image/png;base64," + b64encode(raw).decode("ascii")
         label = escape(name)
+        location = ("dedicated controller fixture" if name in extra else
+                    f'page {entry["page"]}, cell {entry["cell"]}')
         cards.append(
             f'<figure data-name="{escape(name, quote=True)}" '
             f'data-groups="{escape("|".join(tags), quote=True)}">'
             f'<a href="{src}" download="{label}" title="Download original native PNG">'
             f'<img src="{src}" alt="{label}" width="160" height="144" loading="lazy"></a>'
             f'<figcaption><strong>{label}</strong><small>{escape(" / ".join(tags))} · '
-            f'page {entry["page"]}, cell {entry["cell"]}</small></figcaption></figure>'
+            f'{location}</small></figcaption></figure>'
         )
+    supplemental_note = (f"<p>Includes {len(extra)} supplemental native quest captures from the same ROM. "
+                         "Select the full production quest catalog group to review them; "
+                         "these do not add numbered atlas cells.</p>" if extra else "")
     header = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Starport Trader — actual ROM gallery</title>
@@ -62,6 +99,7 @@ a:focus-visible,input:focus-visible,select:focus-visible{{outline:2px solid #f6d
 <p class="hash">Source commit: {escape(manifest["source_commit"])}<br>
 ROM SHA-256: {escape(manifest["rom_sha256"])}</p>
 <p>Native 160×144 pixels. Choose a screen group or search by filename. Zoom uses pixel-preserving scaling where the display fits; click a capture to download its original PNG. These are emulator captures, including test fixtures and story spoilers, not a visual-quality or physical-cartridge verdict.</p>
+{supplemental_note}
 <div class="controls">
 <label>Search<input id="search" type="search" placeholder="e.g. navigator or moon"></label>
 <label>Screen group<select id="group"><option value="">All screens</option>{options}</select></label>
