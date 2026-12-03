@@ -425,6 +425,8 @@ def arrival_continuity(rom,initial,expected=None,preview=False):
 
 def main():
     candidate,reference,planner=map(Path,sys.argv[1:4])
+    assert "st_local_precache_work" in symbols(candidate.with_suffix(".noi")), "production ROM lacks worker"
+    assert "st_local_precache_work" not in symbols(reference.with_suffix(".noi")), "synchronous control unexpectedly has worker"
     results=[];budgets=[]
     for fixture,target in (("--local-trade-chart",None),("--quest-navigator","Daled"),
                            ("--local-edge-quest",None),("--local-low-fuel-quest",None),

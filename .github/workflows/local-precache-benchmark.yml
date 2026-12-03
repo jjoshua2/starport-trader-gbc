@@ -5,6 +5,7 @@ on:
       - 'src/local_chart*.c'
       - 'src/local_chart*.h'
       - 'src/main.c'
+      - 'Makefile'
       - 'scripts/emulator_local_precache.py'
       - '.github/workflows/local-precache-benchmark.yml'
   workflow_dispatch:
@@ -24,19 +25,19 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
-      - name: Build opt-in and synchronous reference
+      - name: Build ordinary production and explicit synchronous reference
         run: |
           set -euo pipefail
           mkdir -p build
-          make ROM=build/precache-fast.gbc GBC_CPPFLAGS=-DST_LOCAL_PRECACHE_PREVIEW 2>&1 | tee build/precache-fast.log
-          make ROM=build/precache-reference.gbc 2>&1 | tee build/precache-reference.log
+          make ROM=build/precache-fast.gbc 2>&1 | tee build/precache-fast.log
+          make ROM=build/precache-reference.gbc LOCAL_PRECACHE=0 2>&1 | tee build/precache-reference.log
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/precache-{fast,reference}.log; then exit 1; fi
           make build/career-replay-planner
       - name: Compare prepared first opening, cold interruption and slice budget
         run: python scripts/emulator_local_precache.py build/precache-fast.gbc build/precache-reference.gbc build/career-replay-planner
       - name: Run the ordinary gameplay regression suite with the idle worker enabled
         timeout-minutes: 8
-        run: make ROM=build/precache-fast.gbc GBC_CPPFLAGS=-DST_LOCAL_PRECACHE_PREVIEW test-emulator-parallel
+        run: make ROM=build/precache-fast.gbc test-emulator-parallel
       - name: Verify animated title and family-slot routes with preparation enabled
         run: python scripts/emulator_title_slots.py build/precache-fast.gbc build/career-replay-planner build/precache-title
       - name: Exercise all production quest scenes with preparation enabled

@@ -10,6 +10,9 @@ on:
       - 'scripts/profile_local_chart.py'
       - '.github/workflows/local-chart-benchmark.yml'
   workflow_dispatch:
+# Isolate this renderer/kernel A/B from opportunistic chart preparation.
+env:
+  LOCAL_PRECACHE: '0'
 permissions:
   contents: read
 concurrency:
