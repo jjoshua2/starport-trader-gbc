@@ -10,22 +10,35 @@ from emulator_defeat_test import boot, press, screen_lines
 from emulator_interrupted_save import cartridge
 from emulator_menu_clear_latency import transition
 from emulator_latency_test import FPS
+from profile_startup import symbols
 
 FIXTURES=("--compact-stock","--market-local-event","--market-restrictions","--market-packet-large")
 
-def exercise(rom,initial,fixture,expected=None):
+def exercise(rom,initial,fixture,expected=None,*,direct_candidate=False):
     with TemporaryDirectory(prefix="starport-market-packet-") as tmp:
         local=Path(tmp)/"market.gbc"
         shutil.copyfile(rom,local)
         local.with_suffix(".gbc.ram").write_bytes(initial)
         p=boot(local)
         try:
+            clears=[];draws=[]
+            if "--direct" in sys.argv:
+                names=symbols(rom.with_suffix(".noi"))
+                for name,events in (("st_ui_clear_screen",clears),
+                                    ("st_draw_market_prices",draws)):
+                    bank,addr=names[name]
+                    p.hook_register(bank,addr,lambda _,events=events:events.append(p._cycles()),None)
             press(p,"a",settle=1200)
             before=cartridge(p)
             out=[]
             def step(key,label,full=True):
                 want=None if expected is None else expected[len(out)][2]
+                old_clears,old_draws=len(clears),len(draws)
                 result=transition(p,key,label,want)
+                if "--direct" in sys.argv and full and label.startswith("market"):
+                    assert len(draws)-old_draws==1,(fixture,label,draws[old_draws:])
+                    assert len(clears)-old_clears==(0 if direct_candidate else 1),(
+                        fixture,label,direct_candidate,clears[old_clears:])
                 out.append((label,full,result))
             step("a","market-buy")
             if fixture=="--market-packet-large":
@@ -51,6 +64,10 @@ def exercise(rom,initial,fixture,expected=None):
             step("b","hub-market",False)
             step("a","market-buy")
             if fixture=="--compact-stock":
+                if "--direct" in sys.argv:
+                    step("a","quantity",False)
+                    step("b","market-cancel")
+                    assert cartridge(p)==before
                 step("a","quantity",False)
                 step("a","market-purchase")
                 assert "HOLD 1/" in screen_lines(p)[0]
@@ -58,8 +75,23 @@ def exercise(rom,initial,fixture,expected=None):
                 step("a","quantity",False)
                 step("a","market-sell")
                 assert "HOLD 0/" in screen_lines(p)[0]
+                if "--direct" in sys.argv:
+                    # Actual buy -> sell tab -> dump -> market return.
+                    step("left","market-buy")
+                    step("a","quantity",False)
+                    step("a","market-purchase")
+                    step("right","market-sell")
+                    step("select","quantity",False)
+                    step("a","market-sell")
+                    assert "HOLD 0/" in screen_lines(p)[0]
             assert cartridge(p)==before,"read-only or deferred trade unexpectedly wrote SRAM"
-            return out
+            if "--direct" in sys.argv and fixture=="--compact-stock":
+                press(p,"b",settle=60)
+                press(p,"start",settle=120)
+                saved=cartridge(p)
+                assert saved!=before and saved[8192:]==before[8192:],"transaction commit mismatch"
+            else:saved=before
+            return out,saved
         finally:p.stop(save=False)
 
 def main():
@@ -67,9 +99,10 @@ def main():
     fast,slow=[],[]
     for fixture in FIXTURES:
         initial=subprocess.check_output([planner.resolve(),fixture])
-        expected=exercise(reference,initial,fixture)
-        old=exercise(reference,initial,fixture,expected)
-        new=exercise(candidate,initial,fixture,expected)
+        expected,saved=exercise(reference,initial,fixture)
+        old,old_saved=exercise(reference,initial,fixture,expected)
+        new,new_saved=exercise(candidate,initial,fixture,expected,direct_candidate=True)
+        assert saved==old_saved==new_saved,(fixture,"committed SRAM mismatch")
         assert len(old)==len(new)==len(expected)
         a,b=[],[]
         for (label,full,x),(old_label,old_full,y) in zip(new,old):

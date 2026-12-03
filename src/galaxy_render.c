@@ -43,6 +43,15 @@
 static uint8_t map_base[(MAP_CELLS+3u)/4u];
 #endif
 static uint8_t map_view;
+#ifdef ST_MAP_VISIT_CACHE
+/* The existing bank-3 planes are private to this renderer. Keep only
+ * exact current world/fuel, range count and which planes are populated.
+ * Galaxy creation/load and successful travel reset them explicitly. */
+#define VISIT_ROUTE 1u
+#define VISIT_TECH 2u
+static uint8_t visit_valid,visit_world,visit_fuel,visit_routes;
+void st_map_visit_reset(void) ST_RENDER_BANKED {visit_valid=0u;}
+#endif
 void st_map_view_reset(void) ST_RENDER_BANKED {map_view=ST_MAP_VIEW_ROUTE;}
 uint8_t st_map_view_next(uint8_t jump,uint8_t jump_ready) ST_RENDER_BANKED {
     /* Preserve the first SELECT as a direct singularity shortcut when ready. */
@@ -112,7 +121,8 @@ static void color_tech_layer(const STGame *g,uint8_t *chart,const uint8_t *bits)
 }
 #endif
 /* WRAM bank 3: offsets 0..161 technology codes, 162..323 base tiles.
- * Bank 2 belongs to automatic combat. Nothing here survives a map entry.
+ * Bank 2 belongs to automatic combat. Visit preview retains these same
+ * planes across compatible openings; reference rebuilds on every entry.
  * While bank 3 is selected, never touch the bank-1 stack or call C/ISR.
  * The established combat snapshot uses the same bounded-copy pattern.
  * All callers are foreground code with IRQs enabled and bank 1 mapped. */
@@ -408,8 +418,17 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8
     }
     fill_bkg_rect_attributes(0u,ST_MAP_Y0,1u,ST_MAP_ROWS,map_view==ST_MAP_VIEW_ROUTE?1u:5u);
     fill_bkg_rect_attributes(19u,ST_MAP_Y0,1u,ST_MAP_ROWS,map_view==ST_MAP_VIEW_ROUTE?1u:5u);
-    /* Build the target-independent chart once per full redraw. Reachable
-     * stars win projection collisions regardless of system index. */
+    /* Retain target-independent planes only inside the exact landed
+     * context. Quest and destination overlays, fees and HUD stay live.
+     * First technology entry may populate both planes, so the route
+     * base is also ready. No background work or new WRAM allocation. */
+#ifdef ST_MAP_VISIT_CACHE
+    if(visit_world!=g->current || visit_fuel!=g->fuel)visit_valid=0u;
+    if(visit_valid&(map_view==ST_MAP_VIEW_TECH?VISIT_TECH:VISIT_ROUTE)){
+        restore_chart(chart);
+        routes=visit_routes;
+    }else{
+#endif
     routes=st_map_reachable_set(g,bits);
 #ifndef ST_MAP_CACHE_REFERENCE
     if(map_view==ST_MAP_VIEW_TECH){
@@ -451,9 +470,13 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8
         }
     }
     mark(chart,&g->galaxy.systems[g->current],TILE_STAR_HOME);
-    /* Full map entry, mode switch, or return from another page refreshes
-     * the cache. Nothing is stored in the save or read from VRAM. */
     cache_chart(chart);
+#ifdef ST_MAP_VISIT_CACHE
+    visit_world=g->current;visit_fuel=g->fuel;visit_routes=routes;
+    visit_valid|=VISIT_ROUTE;
+    if(map_view==ST_MAP_VIEW_TECH)visit_valid|=VISIT_TECH;
+    }
+#endif
     gotoxy(0,13);
     if(jump)printf("SEL: TECH VIEW");
     else if(g->experiment_status==ST_EX_READY && map_view==ST_MAP_VIEW_ROUTE)printf("SEL: SINGULARITY");
@@ -464,8 +487,9 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8
 
 void st_move_galaxy_target(const STGame *g,uint8_t selected,uint8_t jump,uint8_t tracked) ST_RENDER_BANKED {
     uint8_t chart[ST_MAP_ROWS*ST_MAP_COLUMNS];
-    /* Only called for cursor moves on the already-drawn, stationary map.
-     * Never use this cache after leaving the page or changing travel mode. */
+    /* Target-only moves occur on an already-drawn, stationary map.
+     * Full entries validate the visit context before retaining either
+     * base plane; overlays are never cached. */
     restore_chart(chart);
     draw_map_target(g,selected,jump,tracked,chart,1u);
 }

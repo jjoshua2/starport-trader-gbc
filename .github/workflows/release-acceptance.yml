@@ -30,6 +30,9 @@ on:
       - '.github/workflows/local-partial-benchmark.yml'
       - '.github/workflows/local-packed-benchmark.yml'
       - '.github/workflows/local-resident-font.yml'
+      - '.github/workflows/galaxy-visit-benchmark.yml'
+      - '.github/workflows/hub-resident-benchmark.yml'
+      - '.github/workflows/market-direct-benchmark.yml'
 permissions:
   contents: read
 concurrency:

@@ -6,6 +6,10 @@
 #else
 #define ST_RENDER_BANKED
 #endif
+#if defined(ST_MAP_VISIT_PREVIEW) && !defined(ST_MAP_CACHE_REFERENCE) && !defined(ST_MAP_RAW_REFERENCE)
+#define ST_MAP_VISIT_CACHE
+void st_map_visit_reset(void) ST_RENDER_BANKED;
+#endif
 void st_map_view_reset(void) ST_RENDER_BANKED;
 uint8_t st_map_view_next(uint8_t jump,uint8_t jump_ready) ST_RENDER_BANKED;
 void st_draw_galaxy_map(const STGame *game,uint8_t destination) ST_RENDER_BANKED;
