@@ -1,6 +1,13 @@
 # V1 release acceptance
 
-The latest fully verified merged software baseline before this checklist update is `4b88b3aae19c22c32bf45fe82e6e55eb56829788` (identical Git tree to the tested #277 merge `2c44e6592dcdae02b7378a6ab4d03f5c24c8b1d3`). [43-job aggregate acceptance](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46715319628), [tested ROM/source](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46715319628/artifacts/15522954773), [231-capture atlas](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46715319628/artifacts/15522984876), [software-only record](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46715319628/artifacts/15524018916). See issue #1 for live integration status and the chosen exact playtest candidate. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Later changes require exact combined acceptance again.
+The December 3, 2026 software-accepted playtest checkpoint is merged main `5874ead3d61c23d4dbee6fe155678a531f7eb8b8` (#377), with the exact same Git tree as the tested PR merge `83dd179c4de0f13b9fb6891fdd887b9e2691ac77`. All 17 workflows and all 46 aggregate acceptance jobs passed. The ROM is 4 MiB, MBC5, 32 KiB SRAM; SHA-256 `d03c4fc7294514c4f43c49afaff43d4b6f100056508390f00d7d84faf7642aa3`.
+
+- [46-job aggregate acceptance](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/47215895209)
+- [Tested ROM/source ZIP](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/47215895209/artifacts/15779273459)
+- [Software-only acceptance record](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/47215895209/artifacts/15780576728)
+- [281-capture atlas with supplementary quest gallery](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/47215895209/artifacts/15779038701)
+
+Use the package's **tested merge SHA**, not the different but tree-identical main commit, when matching the acceptance record. See issue #1 for later candidates. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Neither the experimental permanent-double-speed branch nor the opt-in moon finale is in this checkpoint; later runtime changes require exact combined acceptance again. No physical acceptance or public v1 release is implied.
 
 ## Software evidence
 - [x] Original GPL source/attribution and two approved commodity display renames.
@@ -13,7 +20,7 @@ The latest fully verified merged software baseline before this checklist update 
 - [x] GCC, Clang, GBDK compile, bank-overlap and cartridge-header validation, headless PyBoy.
 - [x] Controller-only fresh-career retirement, defeat and moon victory, and cold-boot result/ranking restoration (#73).
 - [x] Four independent 8 KiB career banks on 32 KiB MBC5 SRAM; two CRC records per career, schema 17, semantic rollback, interrupted writes, power-cycle, rankings and permanent profile/NG+ reserves (no NG+ enabled). Physical readback remains unchecked.
-- [x] Sub-two-second startup across measured seeds; #277: 32/32 starts below 2 s, mean 1.505 s, max 1.607 s; resume 12f (200.9 ms), save 10f (167.4 ms). Normal gameplay is normal speed. 10,000-career stress evidence and directed generation audits are recorded in #126/#138.
+- [x] Sub-two-second startup across measured seeds; #377: 32/32 starts below 2 s, mean 1.476 s, p95/max 1.524 s; resume 12f (200.9 ms), save 10f (167.4 ms). Normal gameplay is normal speed. 10,000-career stress evidence and directed generation audits are recorded in #126/#138.
 - [ ] Complete visual-polish issues #184–#192 with actual-ROM native and nearest-neighbor atlas evidence; review readable hierarchy, palette/art consistency, animation and physical Chromatic contrast against [ART_DIRECTION.md](ART_DIRECTION.md).
 - [x] Six-part isolated Flight Academy practice and all low-friction convenience improvements (#197, #183, #158); controller tests verify exact live career and four-bank isolation.
 - [x] Contextual guidance (#157 closed, #203): rescue, insurance, debt and controlled cargo; separate art review remains #191.
