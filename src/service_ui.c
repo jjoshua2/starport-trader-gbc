@@ -19,6 +19,9 @@
 #include "dock_hull.h"
 #include "cinematic.h"
 #include "condition_gauge.h"
+#ifndef ST_SERVICE_REDRAW_REFERENCE
+#include "ui_text_row.h"
+#endif
 #ifdef ST_UI_FONT_PREVIEW
 #include "ui_font.h"
 #endif
@@ -35,6 +38,29 @@ static void amount(uint32_t value){
         if(digit!='0'||started||i==9u){putchar(digit);started=1u;}
     }
 }
+#ifndef ST_SERVICE_REDRAW_REFERENCE
+/* Complete padded fields replace old digits without clearing first.
+ * Restrict width where the adjacent cells belong to a gauge or mural. */
+static void service_number(uint8_t y,const char *label,uint32_t value){
+    uint8_t row[ST_TEXT_COLUMNS]={0};
+    st_text_u32(row,st_text_append(row,0u,label),value);
+    set_bkg_tiles(0u,y,ST_TEXT_COLUMNS,1u,row);
+}
+static void service_fraction(uint8_t y,uint8_t width,const char *label,uint16_t value,uint16_t cap){
+    uint8_t row[ST_TEXT_COLUMNS]={0},pos;
+    pos=st_text_u16(row,st_text_append(row,0u,label),value);
+    pos=st_text_append(row,pos,"/");
+    st_text_u16(row,pos,cap);
+    set_bkg_tiles(0u,y,width,1u,row);
+}
+static void shipyard_values(const STGame *g){
+    service_number(3u,"Credits: ",g->credits);
+    service_fraction(4u,12u,"Cargo ",st_game_hold(g),st_game_cargo_bays(g));
+    service_fraction(5u,12u,"Fuel  ",g->fuel,st_game_fuel_tanks(g));
+    service_fraction(6u,12u,"Hull ",g->hull,st_game_hull_max(g));
+    st_draw_ship_gauges(g);
+}
+#endif
 static void ship_feedback_line(uint8_t status){
     gotoxy(0,15);
     if(status==ST_TRADE_OK)printf("DONE");
@@ -53,11 +79,15 @@ void st_draw_shipyard_menu(const STGame *g,uint8_t selected,uint8_t feedback,uin
     const STShipType *ship=&st_shiptypes[g->ship_type];
     uint8_t i;
     gotoxy(0,2);printf("%s SHIPYARD",ship->name);
+#ifdef ST_SERVICE_REDRAW_REFERENCE
     gotoxy(0,3);printf("Credits: ");amount(g->credits);
     gotoxy(0,4);printf("Cargo %u/%u",(unsigned)st_game_hold(g),(unsigned)st_game_cargo_bays(g));
     gotoxy(0,5);printf("Fuel  %u/%u",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
     gotoxy(0,6);printf("Hull %u/%u",(unsigned)g->hull,(unsigned)st_game_hull_max(g));
     st_draw_ship_gauges(g);
+#else
+    shipyard_values(g);
+#endif
     for(i=0;i<item_total;i++){
         gotoxy(0,(uint8_t)(8u+i));
         printf("%c%s",selected==i?'>':' ',ship_actions[i]);
@@ -67,6 +97,16 @@ void st_draw_shipyard_menu(const STGame *g,uint8_t selected,uint8_t feedback,uin
     gotoxy(0,16);printf("R: SERVICE SEL: GEAR");
     gotoxy(0,17);printf("A SELECT  B BACK");
 }
+#ifndef ST_SERVICE_REDRAW_REFERENCE
+/* Same shipyard, after a direct fuel/repair command; the menu, header,
+ * cursor and palette remain valid. Modal tips still use the full draw. */
+void st_refresh_shipyard(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED {
+    shipyard_values(g);
+    st_draw_ship_service_hint(g,selected);
+    fill_bkg_rect(0u,15u,20u,1u,0u);
+    ship_feedback_line(feedback);
+}
+#endif
 void st_draw_crew_contracts(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED {
     uint8_t i;
     gotoxy(0,3);printf("CREW CONTRACTS");
@@ -156,6 +196,7 @@ void st_move_hub_cursor(uint8_t previous,uint8_t selected) ST_GAME_BANKED {
     dock_focus(st_hub_rows[previous],0u,12u);
     dock_focus(st_hub_rows[selected],1u,12u);
 }
+#ifdef ST_SERVICE_REDRAW_REFERENCE
 void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BANKED {
     static const char *const names[]={"REFUEL","REPAIR HULL","FUEL + REPAIR"};
     STServiceQuote q;
@@ -195,6 +236,88 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
     st_draw_dock_view(g,5u);
     dock_focus(8u+choice,1u,15u);
 }
+
+#else
+/* The service mural occupies columns 15..19 of rows 5..10. Its owned
+ * hull is the static flight silhouette, not the hub's damage artwork;
+ * refuel/repair do not change the ship type, scenery or palette 7. */
+static void service_status(const STGame *g){
+    service_number(4u,"Credits: ",g->credits);
+    service_fraction(5u,15u,"Fuel: ",g->fuel,st_game_fuel_tanks(g));
+    service_fraction(6u,15u,"Hull: ",g->hull,st_game_hull_max(g));
+}
+static void service_focus(uint8_t choice){
+    uint8_t i;
+    for(i=0u;i<3u;i++){
+        set_bkg_tile_xy(0u,8u+i,choice==i?'>'-' ':0u);
+        dock_focus(8u+i,choice==i,15u);
+    }
+}
+static void service_quote_row(uint8_t *row,const char *prefix,uint16_t units,uint32_t cost){
+    uint8_t pos=st_text_u16(row,st_text_append(row,0u,prefix),units);
+    pos=st_text_append(row,pos,": ");
+    pos=st_text_u32(row,pos,cost);
+    st_text_append(row,pos," cr");
+}
+static void service_quotes(const STGame *g,uint8_t choice,uint8_t serviced){
+    STServiceQuote q;
+    uint8_t rows[5u*ST_TEXT_COLUMNS]={0},pos;
+    const char *message="";
+    st_game_service_quote(g,choice+1u,&q);
+    service_quote_row(rows,"Fuel +",q.fuel,q.fuel_cost);
+    service_quote_row(rows+20u,"Hull +",q.hull,q.repair_cost);
+    pos=st_text_u32(rows+40u,st_text_append(rows+40u,0u,"Total: "),q.fuel_cost+q.repair_cost);
+    st_text_append(rows+40u,pos," cr");
+    if(serviced){
+        if(((choice+1u)&ST_SERVICE_FUEL) && g->fuel<st_game_fuel_tanks(g))message="Partial service";
+        else if(((choice+1u)&ST_SERVICE_REPAIR) && g->hull<st_game_hull_max(g))message="Partial service";
+        else message="Service complete";
+    }else if(choice==2u)message="Fuel, then repairs";
+    st_text_append(rows+60u,0u,message);
+    st_text_append(rows+80u,0u,q.fuel||q.hull?"A: CONFIRM SERVICE":
+        g->fuel>=st_game_fuel_tanks(g)&&g->hull>=st_game_hull_max(g)?"Ship fully serviced":"No selected service");
+    set_bkg_tiles(0u,12u,20u,5u,rows);
+    /* Explicitly remove the former success accent when the player
+     * changes the selection. st_ui_color_row intentionally rejects 0. */
+    fill_bkg_rect_attributes(0u,15u,20u,1u,serviced?ST_UI_GOOD:0u);
+    VBK_REG=VBK_TILES;
+    st_ui_color_row(16u,q.fuel||q.hull?ST_UI_GOOD:ST_UI_CAUTION);
+}
+void st_refresh_service(const STGame *g,uint8_t choice,uint8_t serviced,uint8_t changed) ST_GAME_BANKED {
+    service_quotes(g,choice,serviced);
+    service_focus(choice);
+    if(changed){
+        service_status(g);
+        /* The gauge glyphs and labels are already resident. */
+        dock_gauge(1u,7u,g->fuel,st_game_fuel_tanks(g));
+        dock_gauge(8u,7u,g->hull,st_game_hull_max(g));
+        VBK_REG=VBK_TILES;
+    }
+}
+void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BANKED {
+    static const char *const names[]={"REFUEL","REPAIR HULL","FUEL + REPAIR"};
+    uint8_t i;
+    dock_screen_begin();
+    gotoxy(0,3);printf("SERVICE SHIP");
+    st_ui_color_row(3u,ST_UI_HEADING);
+    service_status(g);
+    for(i=0u;i<3u;i++){
+        uint8_t row[ST_TEXT_COLUMNS]={0};
+        st_text_append(row,2u,names[i]);
+        set_bkg_tiles(0u,8u+i,15u,1u,row);
+    }
+    if(g->preferences&(ST_PREF_AUTO_FUEL|ST_PREF_AUTO_REPAIR)){
+        gotoxy(0,11);printf("Auto uses surplus");
+    }
+    service_quotes(g,choice,serviced);
+    gotoxy(0,17);printf("B: BACK");
+    st_ui_color_row(4u,ST_UI_INFO);
+    st_ui_color_row(14u,ST_UI_INFO);
+    dock_status(g,7u);
+    st_draw_dock_view(g,5u);
+    service_focus(choice);
+}
+#endif
 
 /* The console font maps ASCII to tile c-' '. Batch each unchanged
  * literal/menu row instead of printf and individual VRAM character writes.
