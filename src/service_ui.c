@@ -288,6 +288,12 @@ void st_refresh_service(const STGame *g,uint8_t choice,uint8_t serviced,uint8_t 
     service_focus(choice);
     if(changed){
         service_status(g);
+        /* Gauge bands temporarily replace shared semantic palettes 3..5.
+         * Restore their baseline colors before painting the new bands:
+         * the caution row must not inherit an unused previous yellow
+         * gauge after a repair/refuel crosses the threshold. This does
+         * not alter the resident dock palette (7) or focus palette (6). */
+        st_ui_colors_begin(1u);
         /* The gauge glyphs and labels are already resident. */
         dock_gauge(1u,7u,g->fuel,st_game_fuel_tanks(g));
         dock_gauge(8u,7u,g->hull,st_game_hull_max(g));

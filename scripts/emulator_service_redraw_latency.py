@@ -50,9 +50,15 @@ def exercise(rom,initial,rich,expected=None):
                 step("up","service")
                 assert screen_lines(p)[12:15]==["Fuel +5: 10 cr","Hull +0: 0 cr","Total: 10 cr"]
                 step("up","service")
+                # Initial fuel 9/14 uses the yellow gauge palette 4.
+                # After refuel both gauges use green; the caution text
+                # must use the original semantic yellow palette again.
                 step("a","service")
                 assert screen_lines(p)[4:7]==["Credits: 0","Fuel: 14/14","Hull: 95/100"]
                 assert screen_lines(p)[15]=="Partial service"
+                assert p.memory[1,0x9800+16*32]==4
+                assert p.memory[1,0x9800+7*32+1]==3
+                assert p.memory[1,0x9800+7*32+8]==3
                 step("up","service")
                 assert screen_lines(p)[15]==""
                 assert p.screen.image.convert("RGB").crop((120,40,160,88)).tobytes()==art
