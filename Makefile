@@ -67,6 +67,18 @@ override GBC_CPPFLAGS += -DST_LOCAL_RESIDENT_FONT_PREVIEW
 endif
 endif
 endif
+# Retain the galactic base planes during the same planet visit.
+# Historical renderer comparisons use LOCAL_PRECACHE=0 and therefore
+# keep the previous per-entry behavior; override explicitly if needed.
+GALAXY_VISIT_CACHE ?= $(LOCAL_PRECACHE)
+export GALAXY_VISIT_CACHE
+ifeq ($(ROM_BANKS),256)
+ifeq ($(GALAXY_VISIT_CACHE),1)
+ifeq (,$(findstring -DST_MAP_VISIT_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_MAP_VISIT_PREVIEW
+endif
+endif
+endif
 ifeq ($(ROM_BANKS),256)
 ifeq ($(TITLE_ART),1)
 ifeq (,$(findstring -DST_TITLE_ART_PREVIEW,$(GBC_CPPFLAGS)))
@@ -78,6 +90,18 @@ ifeq ($(ROM_BANKS),256)
 ifeq ($(QUEST_ART),1)
 ifeq (,$(findstring -DST_ALL_QUEST_ART,$(GBC_CPPFLAGS)))
 override GBC_CPPFLAGS += -DST_ALL_QUEST_ART
+endif
+endif
+endif
+# Skip the redundant full tile-map erase for the complete market packet.
+# Explicit MARKET_DIRECT=0 retains the previous entry path.
+# Historical LOCAL_PRECACHE=0 microbenchmarks remain isolated.
+MARKET_DIRECT ?= $(LOCAL_PRECACHE)
+export MARKET_DIRECT
+ifeq ($(ROM_BANKS),256)
+ifeq ($(MARKET_DIRECT),1)
+ifeq (,$(findstring -DST_MARKET_DIRECT_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_MARKET_DIRECT_PREVIEW
 endif
 endif
 endif

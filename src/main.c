@@ -275,9 +275,24 @@ static void draw(void){
         else st_draw_coverage(&game,coverage_feedback);
         return;
     }
-    apply_palette();
-    if(page==PAGE_TITLE)cls();
-    else st_ui_clear_screen();
+#if defined(ST_MARKET_DIRECT_PREVIEW) && defined(ST_MARKET_PACKET_FAST) && !defined(ST_UI_CLEAR_REFERENCE)
+    /* Market packet replaces row 0 and rows 2..13; its live footer
+     * replaces rows 14 and 16. Clear only the three remaining text
+     * rows before the existing header/controls publish. Palette 0 is
+     * established by the market renderer itself. The common ownership,
+     * attribute, audio and sprite cleanup above is unchanged. */
+    if(!arrival_frames && page==PAGE_MARKET &&
+       !SCX_REG && !SCY_REG && !(LCDC_REG&0x28u) && !(VBK_REG&1u)){
+        fill_bkg_rect(0u,1u,20u,1u,0u);
+        fill_bkg_rect(0u,15u,20u,1u,0u);
+        fill_bkg_rect(0u,17u,20u,1u,0u);
+    }else
+#endif
+    {
+        apply_palette();
+        if(page==PAGE_TITLE)cls();
+        else st_ui_clear_screen();
+    }
     if(arrival_frames){
         gotoxy(1,14);printf("ARRIVING AT");
         gotoxy(1,15);printf("%s",st_system_names[game.current]);
@@ -445,6 +460,9 @@ static void start_new(void){
 #ifndef ST_HUB_RESIDENT_REFERENCE
     terminal_report_roundtrip=0u;
 #endif
+#ifdef ST_MAP_VISIT_CACHE
+    st_map_visit_reset();
+#endif
 #ifdef ST_TITLE_ART_PREVIEW
     title_menu=0u;
 #endif
@@ -605,6 +623,9 @@ static void press(uint8_t key){
         else if(key & J_RIGHT){help_return=PAGE_TITLE;st_flight_help_begin(0u);page=PAGE_FLIGHT_HELP;draw();}
         else if((key & J_A) && saved_game_status && !resume_failed){
             uint8_t restored;
+#ifdef ST_MAP_VISIT_CACHE
+            st_map_visit_reset();
+#endif
             loading_speed(1u);
             restored=st_sram_load(&game);
             if(!restored){loading_speed(0u);resume_failed=1u;draw();return;}
@@ -1052,6 +1073,9 @@ static void press(uint8_t key){
             rc=warp_error==ST_TRAVEL_WILD_UNARMED ? st_game_travel_dismiss_wild(&game,target,jump_mode) :
                 jump_mode ? st_game_singularity(&game,target) : st_game_travel(&game,target);
             if(rc==ST_TRADE_OK){
+#ifdef ST_MAP_VISIT_CACHE
+                st_map_visit_reset();
+#endif
 #if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
                 st_local_cache_reset();
 #endif
