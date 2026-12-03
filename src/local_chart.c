@@ -43,6 +43,13 @@
 #define LOCAL_THIN_BASE 96u
 #endif
 #define LOCAL_HEADING_BASE 191u
+/* The resident font shares the canonical char-minus-32 tile IDs with
+ * the already-tested bounded trade/finance numeric row formatter.
+ * Keep the individual-packet and nonresident diagnostics unchanged. */
+#if defined(ST_LOCAL_RESIDENT_FONT) && !defined(ST_LOCAL_PACKET_REFERENCE) && !defined(ST_LOCAL_HUD_FORMAT_REFERENCE)
+#define ST_LOCAL_DIRECT_HUD
+#include "ui_text_row.h"
+#endif
 /* Bank 1 owns the chart raster. Other pages retain their normal fonts. */
 /* BG bank 1: sparse 234-tile raster, shared blank and rail.
  * Separate bounded OBJ technology overlays; no persistent scratch. */
@@ -224,7 +231,9 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
     const STSystem *home=&g->galaxy.systems[g->current];
     uint8_t valid=st_map_is_reachable(g,selected),scale=local_scale(g);
     int16_t x,y;
+#ifndef ST_LOCAL_DIRECT_HUD
     char buf[22];
+#endif
 #ifndef ST_LOCAL_PACKET_REFERENCE
     uint8_t rows[3u*20u];
 #endif
@@ -239,12 +248,32 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
     if(valid){
         const STSystem *dest=&g->galaxy.systems[selected];
         uint8_t quest=track_valid(g,selected);
+#ifdef ST_LOCAL_DIRECT_HUD
+        uint8_t pos;
+        st_text_append(rows,st_text_append(rows,0u,quest?"*":""),st_system_names[selected]);
+#else
         sprintf(buf,"%s%s",quest?"*":"",st_system_names[selected]);
-        set_sprite_tile(CURSOR,quest?ST_LOCAL_QUEST_CURSOR_TILE:ST_LOCAL_CURSOR_TILE);
         FOOT_TEXT(0u,FOOTER_ROW,buf);
+#endif
+        set_sprite_tile(CURSOR,quest?ST_LOCAL_QUEST_CURSOR_TILE:ST_LOCAL_CURSOR_TILE);
         x=local_x(home,dest,scale);y=local_y(home,dest,scale);
         if(x>=4 && x<WIDTH-4 && y>=4 && y<HEIGHT-4)
             move_sprite(CURSOR,(uint8_t)(CHART_X+x+4),(uint8_t)(CHART_Y+y+12));
+#ifdef ST_LOCAL_DIRECT_HUD
+        if(st_is_wormhole_route(&g->galaxy,g->current,selected)){
+            pos=st_text_append(rows,11u,"WH ");
+            pos=st_text_u16(rows,pos,(uint16_t)(25u*st_game_fuel_cost(g)));
+            st_text_append(rows,pos,"cr");
+        }else{
+            uint8_t cost=st_travel_distance(home,dest);
+            pos=st_text_u16(rows,11u,cost);
+            pos=st_text_append(rows,pos,"pc ");
+            pos=st_text_u16(rows,pos,(uint16_t)(g->fuel-cost));
+            st_text_append(rows,pos,"L");
+        }
+        pos=st_text_u16(rows+20u,st_text_append(rows+20u,0u,"T"),dest->market.tech);
+        st_text_append(rows+20u,st_text_append(rows+20u,pos," "),st_politics[dest->market.politics].name);
+#else
         if(st_is_wormhole_route(&g->galaxy,g->current,selected))
             sprintf(buf,"WH %ucr",(unsigned)(25u*st_game_fuel_cost(g)));
         else{
@@ -256,6 +285,7 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
          * The longest canonical government name fits in 19 cells. */
         sprintf(buf,"T%u %s",(unsigned)dest->market.tech,st_politics[dest->market.politics].name);
         FOOT_TEXT(0u,16u,buf);
+#endif
         FOOT_TEXT(0u,17u,"U/D Pick A:Go B:Port");
     }else{
         FOOT_TEXT(0u,FOOTER_ROW,"NO ROUTES IN RANGE");
@@ -379,7 +409,11 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     Point points[ST_SYSTEMS],arrow[31];
     Label labels[LABEL_MAX];
     Strip strip;
+#ifndef ST_LOCAL_DIRECT_HUD
     char buf[22];
+#else
+    uint8_t pos;
+#endif
     uint8_t bits[ST_MAP_REACHABLE_BYTES],ring[43];
     uint8_t quests[ST_MAP_QUEST_MAX],known=st_map_quest_targets(g,quests),q;
     uint8_t scale=local_scale(g),n=0u,arrows=0u,row,label_count;
@@ -420,14 +454,27 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     fill_bkg_rect(0u,0u,20u,2u,0u);
 #endif
     HEAD_TEXT(0u,0u,"NAV / LOCAL",1u);
+#ifdef ST_LOCAL_DIRECT_HUD
+    pos=st_text_u16(strip.pixels,12u,g->fuel);
+    pos=st_text_append(strip.pixels,pos,"/");
+    pos=st_text_u16(strip.pixels,pos,st_game_fuel_tanks(g));
+    st_text_append(strip.pixels,pos,"pc");
+#else
     sprintf(buf,"%u/%upc",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
     HEAD_TEXT(12u,0u,buf,0u);
+#endif
     if(has_track){
         const STSystem *goal=&g->galaxy.systems[tracked];
+#ifdef ST_LOCAL_DIRECT_HUD
+        st_text_append(strip.pixels+20u,st_text_append(strip.pixels+20u,0u,"Goal: "),st_system_names[tracked]);
+        pos=st_text_u16(strip.pixels+20u,14u,st_travel_distance(home,goal));
+        st_text_append(strip.pixels+20u,pos," pc");
+#else
         sprintf(buf,"Goal: %s",st_system_names[tracked]);
         HEAD_TEXT(0u,1u,buf,0u);
         sprintf(buf,"%u pc",(unsigned)st_travel_distance(home,goal));
         HEAD_TEXT(14u,1u,buf,0u);
+#endif
 #ifndef ST_LOCAL_MARKER_CACHE_ENABLED
         arrows=st_local_raster_arrow(home,goal,arrow,scale,radius);
 #endif
