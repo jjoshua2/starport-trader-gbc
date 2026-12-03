@@ -258,28 +258,36 @@ def market_continuity(rom,initial,expected=None,preview=False):
             return first,second,after_purchase
         finally:p.stop(save=False)
 
-def planet_continuity(rom,initial,expected=None,preview=False):
+def planet_continuity(rom,initial,expected=None,preview=False,*,rebuild=False):
     """Keep a partial plan through banking, report and service browsing;
-    invalidate only after real refueling changes the map's reachability."""
+    invalidate only after real refueling changes the map's reachability.
+    Test both immediate fallback and rebuilding while still in shipyard."""
     with TemporaryDirectory(prefix="starport-precache-planet-") as tmp:
         local=Path(tmp)/"planet.gbc"
         shutil.copyfile(rom,local)
         local.with_suffix(".gbc.ram").write_bytes(initial)
         p=boot(local)
-        started=[];slices=[];inits=[];seals=[];hits=[]
+        started=[];slices=[];inits=[];seals=[];hits=[];audio_cycles=[];gaps=[];await_audio=[]
         try:
             if preview:
                 names=symbols(rom.with_suffix(".noi"))
                 _,phase_addr=names["st_local_precache_phase"]
                 def hook(name,callback):
                     bank,addr=names[name];p.hook_register(bank,addr,callback,None)
+                def audio(_):
+                    cycle=p._cycles()
+                    if await_audio:gaps.append(cycle-await_audio.pop())
+                    audio_cycles[:]=[cycle]
+                hook("st_audio_tick",audio)
                 def begin(_):
-                    assert not started and not p.memory[0xff4d]&0x80
+                    assert not started and audio_cycles and not p.memory[0xff4d]&0x80
                     started.append(p._cycles())
                     if p.memory[phase_addr]==0:inits.append(p._cycles())
                 def end(_):
                     assert len(started)==1
                     slices.append(p._cycles()-started.pop())
+                    assert not await_audio
+                    await_audio.append(audio_cycles[-1])
                 hook("st_local_precache_work",begin)
                 hook("st_local_precache_slice_end",end)
                 hook("st_local_cache_seal",lambda _:seals.append(p._cycles()) if started else None)
@@ -309,25 +317,60 @@ def planet_continuity(rom,initial,expected=None,preview=False):
             first=transition(p,"b","local-direct",None if expected is None else expected[0])
             if preview:assert len(hits)==1 and len(inits)==len(seals)==1
             press(p,"b",settle=100);page(p,"hub")
-            open_hub_option(p,"SERVICE SHIP")
+            if rebuild:
+                open_hub_option(p,"SHIPYARD")
+                assert screen_lines(p)[2].endswith("SHIPYARD"),screen_lines(p)
+                # Browsing equipment is not a chart mutation.
+                press(p,"select",settle=30)
+                press(p,"b",settle=30)
+                assert screen_lines(p)[2].endswith("SHIPYARD"),screen_lines(p)
+                if preview:assert len(inits)==len(seals)==1,"shipyard browsing discarded chart"
+                press(p,"right",settle=40)
+                assert screen_lines(p)[3]=="SERVICE SHIP",screen_lines(p)
+            else:
+                open_hub_option(p,"SERVICE SHIP")
             old_fuel=screen_lines(p)[5]
             assert old_fuel.startswith("Fuel: "),screen_lines(p)
             if preview:assert len(inits)==len(seals)==1
             press(p,"a",settle=28)
-            assert screen_lines(p)[5].startswith("Fuel: ") and screen_lines(p)[5]!=old_fuel,screen_lines(p)
+            new_fuel=screen_lines(p)[5]
+            assert new_fuel.startswith("Fuel: ") and new_fuel!=old_fuel,screen_lines(p)
             if preview:assert len(inits)==2 and len(seals)==1,(inits,seals)
-            press(p,"b",settle=24);page(p,"hub")
-            changed=transition(p,"b","local-interrupted",None if expected is None else expected[1])
-            if preview:assert len(hits)==1,"refuel reused a stale chart"
+            press(p,"b",settle=24)
+            if rebuild:
+                assert screen_lines(p)[2].endswith("SHIPYARD"),screen_lines(p)
+                # Service returned to shipyard. The changed fuel key
+                # must be prepared here, not after opening navigation.
+                before_work=len(slices)
+                if preview:assert len(inits)==2 and len(seals)==1,(inits,seals)
+                p.tick(360)
+                if preview:
+                    assert len(slices)>before_work and len(inits)==len(seals)==2,(
+                        "no completed post-refuel plan in shipyard",len(inits),len(seals),len(slices)-before_work)
+                    assert len(hits)==1,"unexpected map publication during preparation"
+                assert screen_lines(p)[2].endswith("SHIPYARD"),screen_lines(p)
+                press(p,"b",settle=24)
+            page(p,"hub")
+            changed=transition(p,"b","local-refueled" if rebuild else "local-interrupted",
+                               None if expected is None else expected[1])
+            if preview:
+                assert len(hits)==(2 if rebuild else 1),("wrong post-refuel cache path",rebuild,hits)
+                if rebuild:
+                    assert changed<=first+1,(first,changed,"prepared refueled opening regressed")
+                    from emulator_local_chart_latency import local_rows
+                    fuel=new_fuel.split()[-1]
+                    assert local_rows(p)[0].endswith(fuel+"pc"),local_rows(p)
             p.tick(360)
             fuel_save=cartridge(p)
             assert fuel_save!=bank_save
             assert guards(p)==protected
             if preview:
-                assert not started and max(slices)<70224
+                assert not started and max(slices)<60000
+                assert gaps and max(gaps)<=70224+2048,("port-loop worker lost audio/input tick",max(gaps,default=0))
                 assert (bank_save,fuel_save)==expected[2:]
-                print(f"PASS: bank and report continuity, borrow/repay, service browsing, "
-                      f"real fuel invalidation and exact saves; warm/cold {first}/{changed}f",flush=True)
+                print(f"PASS: bank/report/shipyard continuity, real fuel invalidation and exact saves; "
+                      f"{'warm/rebuilt' if rebuild else 'warm/cold'} {first}/{changed}f; "
+                      f"max worker {max(slices)} cycles, max tick gap {max(gaps)}",flush=True)
             return first,changed,bank_save,fuel_save
         finally:p.stop(save=False)
 
@@ -407,6 +450,8 @@ def main():
     initial=subprocess.check_output([planner.resolve(),"--local-low-fuel-quest"])
     expected=planet_continuity(reference,initial)
     planet_continuity(candidate,initial,expected,True)
+    rebuilt=planet_continuity(reference,initial,rebuild=True)
+    planet_continuity(candidate,initial,rebuilt,True,rebuild=True)
     initial=subprocess.check_output([planner.resolve(),"--autosave-quiet-voyage"])
     expected=arrival_continuity(reference,initial)
     arrival_continuity(candidate,initial,expected,True)
