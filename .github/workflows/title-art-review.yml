@@ -71,7 +71,7 @@ jobs:
           STORY_QUEST_BATCH10_REVIEW: '1'
         run: |
           set -euo pipefail
-          ROM=build/title-after.gbc PLANNER=build/career-replay-planner bash scripts/run-emulator-tests-parallel.sh 4
+          make ROM=build/title-after.gbc test-emulator-parallel
           python scripts/profile_startup.py build/title-after.gbc
           python scripts/emulator_release_captures.py build/title-after.gbc build/career-replay-planner
       - name: Verify all production quest scenes coexist with the approved title
