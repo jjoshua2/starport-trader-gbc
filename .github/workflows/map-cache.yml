@@ -11,6 +11,9 @@ on:
   push:
     branches: [main]
     paths: ['src/galaxy_render.c', 'src/wram_copy.h', 'scripts/emulator_map_cache.py', '.github/workflows/map-cache.yml']
+# Isolate this renderer/kernel A/B from opportunistic chart preparation.
+env:
+  LOCAL_PRECACHE: '0'
 permissions:
   contents: read
 concurrency:

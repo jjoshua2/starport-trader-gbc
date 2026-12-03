@@ -28,6 +28,7 @@
 #include "galaxy_render.h"
 #include "local_chart.h"
 #include "local_chart_cache.h"
+#include "local_chart_prepare.h"
 #include "trade_render.h"
 #include "trade_dialog_ui.h"
 #include "trade_screen.h"
@@ -52,6 +53,9 @@ enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QU
 static STGame game;
 static STHighScores scores;
 static uint8_t page=PAGE_TITLE,menu_item=0,good=0,target=0,tab_sell=0,quantity=1;
+#ifdef ST_TITLE_ART_PREVIEW
+static uint8_t title_menu; /* secondary menu only; never saved */
+#endif
 static STUIInput ui_input;
 static uint8_t port_start_held; /* transient, never saved */
 static uint8_t jump_mode,average_difference,map_local,track_cursor,tracked_world=ST_SYSTEMS;
@@ -191,12 +195,24 @@ static void apply_palette(void) {
     else set_bkg_palette(0,1,palette_classic);
 }
 
+#if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
+/* The chart belongs to the landed planet, not the currently open menu.
+ * Recheck its exact context only after operations that can change it. */
+#define ST_PRECACHE_VALIDATE() st_local_precache_validate(&game,tracked_world)
+#else
+#define ST_PRECACHE_VALIDATE() ((void)0)
+#endif
 static void draw(void){
 #ifdef ST_LOCAL_CACHE_ENABLED
-    /* Cache only uninterrupted landed map/hub/confirmation navigation.
-     * Other pages may mutate equipment, fuel, quests or career identity. */
+#ifdef ST_LOCAL_PRECACHE_PREVIEW
+    /* All landed views share the plan. Title/ending/encounter are
+     * lifecycle boundaries; successful travel resets before arrival. */
+    if(page==PAGE_TITLE || page==PAGE_ENDING || page==PAGE_ENCOUNTER ||
+       (page==PAGE_TRADE && dumping>=2u))st_local_cache_reset();
+#else
     if(arrival_frames || (page!=PAGE_MAP && page!=PAGE_HUB &&
        page!=PAGE_WARP && page!=PAGE_AVERAGE))st_local_cache_reset();
+#endif
 #endif
     if(arrival_frames || page==PAGE_TITLE || page==PAGE_SETUP || page==PAGE_ENDING ||
        page==PAGE_FLIGHT_HELP || page==PAGE_RANKINGS || page==PAGE_RESTART || page==PAGE_SLOT_SELECT)
@@ -217,6 +233,19 @@ static void draw(void){
         return;
     }
     if(arrival_frames || page!=PAGE_PORT_REPORT)terminal_report_roundtrip=0u;
+#if !defined(ST_LOCAL_REDRAW_REFERENCE) && !defined(ST_UI_CLEAR_REFERENCE)
+    /* The local chart owns all 20x18 visible BG tiles and attributes:
+     * its two HUD rows, complete raster/rails, and three footer rows.
+     * Like the full spaceport, publish directly rather than erase both
+     * planes and draw a generic heading/palette that it replaces.
+     * Keep all common art/sprite/audio/cache cleanup above. Only use
+     * this for the ordinary fixed-screen console configuration. */
+    if(!arrival_frames && page==PAGE_MAP && map_local &&
+       !SCX_REG && !SCY_REG && !(LCDC_REG&0x28u) && !(VBK_REG&1u)){
+        st_draw_local_chart(&game,target,tracked_world);
+        return;
+    }
+#endif
     st_ui_colors_clear();
     /* Finance owns its palette and complete heading, including the blank
      * second row. Do not print a generic title/world and immediately
@@ -240,6 +269,13 @@ static void draw(void){
         return;
     }
     if(page==PAGE_TITLE){
+#ifdef ST_TITLE_ART_PREVIEW
+        if(!title_menu){
+            st_cinematic_title_prompt(resume_failed?3u:saved_game_status==ST_SAVE_RESULT?2u:saved_game_status?1u:0u);
+        }else{
+            st_draw_title_menu(saved_game_status,resume_failed,st_sram_selected_slot()+1u,st_audio_enabled());
+        }
+#else
         gotoxy(1,12);printf("START: NEW GAME");
         if(saved_game_status){
             gotoxy(1,13);printf("%s",resume_failed?"SAVE UNREADABLE":saved_game_status==ST_SAVE_RESULT ? "A: LAST RESULT" : "A: CONTINUE");
@@ -249,6 +285,7 @@ static void draw(void){
         gotoxy(1,16);printf("B: SOUND %s",st_audio_enabled() ? "ON" : "OFF");
         gotoxy(1,17);printf("UP:SLOTS %u R:HELP",(unsigned)(st_sram_selected_slot()+1u));
         st_cinematic_title();
+#endif
 #ifdef ST_UI_FONT_PREVIEW
         /* The title animation uses bank 1 only. Prepare the medium glyphs
          * while showing the title, not inside the time-critical resume. */
@@ -385,6 +422,9 @@ static void start_new(void){
     uint16_t preferences=ST_PREF_DEFAULT;
     uint8_t leave_empty=0u,combat_options=0u,service_tips=0u;
     pending_save=0u;
+#ifdef ST_TITLE_ART_PREVIEW
+    title_menu=0u;
+#endif
     st_cinematic_clear();
     cls();
     gotoxy(0,5);printf("Creating galaxy...");
@@ -469,6 +509,17 @@ static void enter_port_map(uint8_t local){
 }
 static void press(uint8_t key){
     uint8_t limit;
+#ifdef ST_TITLE_ART_PREVIEW
+    if(page==PAGE_TITLE){
+        if(!title_menu){
+            if(key&(J_A|J_START)){
+                if(resume_failed){title_menu=1u;draw();return;}
+                key=saved_game_status?J_A:J_START;
+            }else if(key&J_SELECT){title_menu=1u;draw();return;}
+            else return;
+        }else if(key&J_LEFT){title_menu=0u;draw();return;}
+    }
+#endif
     if(page==PAGE_TITLE && (key & J_B)){
         st_audio_toggle();
         st_save_cartridge_options();
@@ -534,6 +585,9 @@ static void press(uint8_t key){
             loading_speed(1u);
             restored=st_sram_load(&game);
             if(!restored){loading_speed(0u);resume_failed=1u;draw();return;}
+#ifdef ST_TITLE_ART_PREVIEW
+            title_menu=0u;
+#endif
             if(restored==ST_RESTORE_RECOVERED){
                 /* Scores were loaded before semantic recovery. Refresh
                  * before a pending defeat can commit its final result. */
@@ -813,7 +867,9 @@ static void press(uint8_t key){
         else if((key & J_UP) && quest_page)quest_page--;
         else if((key & J_DOWN) && quest_page+1u<quest_pages)quest_page++;
     }else if(page==PAGE_TRACK){
-        if(st_tracking_key(&game,key,&track_cursor,&tracked_world))page=PAGE_QUEST_LOG;
+        if(st_tracking_key(&game,key,&track_cursor,&tracked_world)){
+            ST_PRECACHE_VALIDATE();page=PAGE_QUEST_LOG;
+        }
     }else if(page==PAGE_SPECIAL){
         if(key & J_B)page=PAGE_PORT_REPORT;
         else if((key & J_A) && campaign_feedback!=ST_TRADE_OK){
@@ -823,6 +879,7 @@ static void press(uint8_t key){
             }else{
                 campaign_feedback=st_campaign_accept(&game);
                 if(campaign_feedback==ST_TRADE_OK){
+                    ST_PRECACHE_VALIDATE();
                     save_active();
                 }
             }
@@ -841,6 +898,12 @@ static void press(uint8_t key){
             bank_feedback=amount ? (key & J_A ? 1u : 2u) : 3u;
             if(amount)mark_dirty();
         }
+#ifndef ST_BANK_LEDGER_REFERENCE
+        if(page==PAGE_BANK){
+            st_refresh_bank(&game,bank_feedback);
+            return;
+        }
+#endif
     }else if(page==PAGE_BANK_AMOUNT){
         if(key & J_B)page=PAGE_BANK;
         else if(key & J_A){
@@ -954,12 +1017,15 @@ static void press(uint8_t key){
         else if(key & J_SELECT){average_difference=(uint8_t)((game.preferences&ST_PREF_PRICE_DIFF)!=0u);page=PAGE_AVERAGE;}
         else if(key & J_A){
             uint8_t rc;
-#ifdef ST_LOCAL_CACHE_ENABLED
+#if defined(ST_LOCAL_CACHE_ENABLED) && !defined(ST_LOCAL_PRECACHE_PREVIEW)
             st_local_cache_reset();
 #endif
             rc=warp_error==ST_TRAVEL_WILD_UNARMED ? st_game_travel_dismiss_wild(&game,target,jump_mode) :
                 jump_mode ? st_game_singularity(&game,target) : st_game_travel(&game,target);
             if(rc==ST_TRADE_OK){
+#if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
+                st_local_cache_reset();
+#endif
                 if(game.game_over){
                     (void)st_career_finish(&game,&scores,ST_CAREER_DEFEAT);
                     save_result();
@@ -997,6 +1063,7 @@ static void press(uint8_t key){
                 if(crew_role<ST_CREW_ROLES)page=PAGE_CREW;
             }
             if(ship_feedback==ST_TRADE_OK){
+                ST_PRECACHE_VALIDATE();
                 mark_dirty();
                 if(ship_menu<2u){st_service_tip_note_manual(&game,ship_menu+1u);maybe_service_tip();}
             }
@@ -1013,7 +1080,9 @@ static void press(uint8_t key){
         else if(key & J_UP){service_choice=service_choice?service_choice-1u:2u;service_done=0u;}
         else if(key & J_DOWN){service_choice=(uint8_t)((service_choice+1u)%3u);service_done=0u;}
         else if(key & J_A){
-            if((changed=st_game_service_apply(&game,service_choice+1u))){mark_dirty();service_done=1u;maybe_service_tip();}
+            if((changed=st_game_service_apply(&game,service_choice+1u))){
+                ST_PRECACHE_VALIDATE();mark_dirty();service_done=1u;maybe_service_tip();
+            }
         }
 #ifndef ST_SERVICE_REDRAW_REFERENCE
         if(page==PAGE_SERVICE){
@@ -1051,6 +1120,7 @@ static void press(uint8_t key){
         }else if(key & J_A){
             ship_feedback=st_game_purchase_ship_selected(&game,chosen_ship,ship_keep);
             if(ship_feedback==ST_TRADE_OK){
+                ST_PRECACHE_VALIDATE();
                 save_active();
                 /* Map entry revalidates the remembered destination. */
                 page=PAGE_SHIP;
@@ -1073,7 +1143,7 @@ static void press(uint8_t key){
         if(key & J_B)page=PAGE_GEAR_LIST;
         else if(key & J_A){
             ship_feedback=st_game_buy_equipment(&game,gear_category,gear_item);
-            if(ship_feedback==ST_TRADE_OK){save_active();}
+            if(ship_feedback==ST_TRADE_OK){ST_PRECACHE_VALIDATE();save_active();}
             page=PAGE_GEAR_LIST;
         }
     }else if(page==PAGE_GEAR_SELL){
@@ -1095,7 +1165,7 @@ static void press(uint8_t key){
         if(key & J_B)page=PAGE_GEAR_SELL;
         else if(key & J_A){
             ship_feedback=st_game_sell_equipment(&game,sell_category,gear_slot);
-            if(ship_feedback==ST_TRADE_OK){save_active();}
+            if(ship_feedback==ST_TRADE_OK){ST_PRECACHE_VALIDATE();save_active();}
             page=PAGE_GEAR_SELL;
         }
     }
@@ -1155,6 +1225,9 @@ void st_main_loop(void) ST_MAIN_BANKED {
     st_audio_play(ST_AUDIO_TITLE);
     while(1){
         uint8_t keys,hit,port_start,training=0u;
+#if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
+        uint8_t arrival_before=arrival_frames,save_due;
+#endif
         wait_vbl_done();
         st_audio_tick();
         ++ticks;
@@ -1209,8 +1282,29 @@ void st_main_loop(void) ST_MAIN_BANKED {
             if(page!=previous_page || arrival_frames)st_ui_disarm(&ui_input);
         }
         /* The live buffer is private while automation is pending. */
+#if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
+        save_due=(uint8_t)(pending_save==1u);
+#endif
         if(!enc_auto && !training)idle_autosave(keys);
         st_cinematic_tick();
         if(page==PAGE_HUB && !arrival_frames)st_dock_fire_tick();
+#if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
+        /* Input, music, actual save publication and combat win priority.
+         * The dirty-save countdown itself is not work; useful idle ticks
+         * in those five seconds are available for the chart. */
+        if(!keys && !hit && !training && !save_due && port_start==ST_PORT_START_PASS){
+            if(arrival_frames){
+                /* Only a committed, fully resolved arrival; no encounter,
+                 * auto-service pending, or late animation frame. */
+                if(page==PAGE_HUB && saved_game_status==ST_SAVE_ACTIVE &&
+                   !enc_auto && !pending_save && !game.encounter.active &&
+                   !game.encounter.arrival_pending && !game.game_over)
+                    st_local_precache_tick(&game,tracked_world,1u);
+            }else if(!arrival_before && port_exit_allowed() &&
+                     (page!=PAGE_MAP || !map_local) &&
+                     (page!=PAGE_TRADE || dumping<2u))
+                st_local_precache_tick(&game,tracked_world,0u);
+        }
+#endif
     }
 }

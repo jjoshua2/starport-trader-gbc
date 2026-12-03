@@ -29,10 +29,10 @@ def exercise(rom,initial,rich,expected=None):
                 step("a","shipyard",False)
                 assert screen_lines(p)[3]=="Credits: 99999999"
                 step("a","shipyard")
-                assert screen_lines(p)[5]=="Fuel  14/14",screen_lines(p)
+                assert screen_lines(p)[5].startswith("Fuel  14/14 "),screen_lines(p)
                 step("down","shipyard",False)
                 step("a","shipyard")
-                assert screen_lines(p)[6]=="Hull 100/100",screen_lines(p)
+                assert screen_lines(p)[6].startswith("Hull 100/100 "),screen_lines(p)
                 step("right","service",False)
                 assert screen_lines(p)[4:7]==["Credits: 99999969","Fuel: 14/14","Hull: 100/100"]
                 step("up","service")

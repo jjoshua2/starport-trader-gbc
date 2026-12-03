@@ -8,6 +8,9 @@ on:
       - 'src/wide_battle_tiles.h'
       - 'scripts/benchmark_wide_dma.py'
       - '.github/workflows/wide-dma-ab.yml'
+# Isolate this renderer/kernel A/B from opportunistic chart preparation.
+env:
+  LOCAL_PRECACHE: '0'
 permissions:
   contents: read
 concurrency:

@@ -7,7 +7,7 @@ import math
 import statistics
 from binascii import crc_hqx
 import sys
-from emulator_defeat_test import boot, screen_lines, HUB_FOOTERS
+from emulator_defeat_test import boot, screen_lines, HUB_FOOTERS, title_state, open_title_menu
 
 FPS=4194304/70224
 
@@ -78,16 +78,37 @@ def measure_interaction(p):
     open_market=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[14].split("!")[0]=="Water" and rows[4].startswith(">"))
     market_move=wait_screen(p,"down",lambda rows:rows[14].split("!")[0]=="Furs" and rows[5].startswith(">") and not rows[4].startswith(">"))
     market_back=wait_screen(p,"up",lambda rows:rows[14].split("!")[0]=="Water" and rows[4].startswith(">") and not rows[5].startswith(">"))
-    quantity=wait_screen(p,"a",lambda rows:rows[17]=="A: OK  B: Cancel" and rows[3]=="Buy: Water")
+    # Fresh galaxy seeds can legitimately have droughts or no Water.
+    # Choose a real, affordable offer from the visible market; prefer
+    # Water when possible to preserve the historical benchmark. Do not
+    # skip the transaction, quantity timing, or any startup seed.
+    goods=("Water","Furs","Food","Ore","Games","Blasters","Medicine","Machines","Crystals","Robots")
+    offers=[]
     rows=screen_lines(p)
-    price=int(rows[5].split()[1])  # Ignore the non-font commodity tile.
+    credits=int(rows[2].split(":")[-1])
+    for i,name in enumerate(goods):
+        price_text,stock_text=rows[4+i].split()[-2:]
+        if price_text.isdecimal() and stock_text.isdecimal():
+            price,stock=int(price_text),int(stock_text)
+            if 0<price<=credits and stock>0:
+                offers.append((i,price,stock))
+    assert offers,("No affordable goods at starting port",rows)
+    index,price,stock=min(offers,key=lambda a:(a[0]!=0,min(a[2],credits//a[1])<2,a[1],a[0]))
+    for j in range(1,index+1):
+        elapsed=wait_screen(p,"down",lambda rows,j=j:rows[4+j].startswith(">") and rows[14].split("!")[0]==goods[j])
+        market_move=max(market_move,elapsed)
+    name=goods[index]
+    quantity=wait_screen(p,"a",lambda rows:rows[17]=="A: OK  B: Cancel" and rows[3]==f"Buy: {name}")
+    rows=screen_lines(p)
+    assert int(rows[5].split()[1])==price,rows
     maximum=int(rows[10].split(" / ")[1])
+    assert 1<=maximum<=min(stock,credits//price),rows
     quantity_change=0
     if maximum>=2:
         increase=wait_screen(p,"up",lambda rows:rows[10]==f"Quantity: 2 / {maximum}" and rows[11]==f"Total: {2*price}")
         decrease=wait_screen(p,"down",lambda rows:rows[10]==f"Quantity: 1 / {maximum}" and rows[11]==f"Total: {price}")
         quantity_change=max(increase,decrease)
-    buy=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[2].startswith("BUY") and "Cr:1000" not in rows[2])
+    buy=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[2]==f"BUY  Cr:{credits-price}" and rows[4+index].split()[-1:]==[str(stock-1)])
     # Market redraw latency is independent of the deferred save commit.
     check_record(p,0xA000)
     check_record(p,0xA000+check_record(p,0xA000))
@@ -117,7 +138,7 @@ def measure(rom, require_fast):
             local=Path(temp)/"latency.gbc"
             shutil.copyfile(rom,local)
             p=boot(local)
-            assert "START: NEW GAME" in screen_lines(p)
+            assert title_state(p)=="empty"
             assert not p.memory[0xFF4D]&0x80,"Title must run at normal speed"
             p.tick(delay,render=False)
             new,new_turbo=wait_hub(p,"start",3600,expect_turbo=require_fast)
@@ -152,7 +173,7 @@ def startup_sweep(rom,core_results):
             shutil.copyfile(rom,local)
             p=boot(local)
             try:
-                assert "START: NEW GAME" in screen_lines(p)
+                assert title_state(p)=="empty"
                 assert not p.memory[0xFF4D]&0x80
                 p.tick(delay,render=False)
                 elapsed,_=wait_hub(p,"start",3600,expect_turbo=True)

@@ -7,6 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from emulator_defeat_test import open_title_menu
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines
 from emulator_interrupted_save import cartridge
 
@@ -25,6 +26,7 @@ def editors(rom):
     p = boot(rom)
     try:
         initial = cartridge(p)
+        open_title_menu(p)
         press(p, "right")
         press(p, "start")
         capture(p, "release-credits.png", "CREDITS & LICENSE", "Pieter Spronck",

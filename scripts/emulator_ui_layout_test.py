@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 
+from emulator_defeat_test import open_title_menu
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, terminal_hud, read_hub_fuel
 from emulator_crew_test import select_shipyard
 
@@ -50,6 +51,7 @@ def measure_setup(p,key,expected):
     raise AssertionError((key,screen_lines(p)))
 
 def check_setup_art(p, out):
+    open_title_menu(p)
     saved=tuple(bank(p,i) for i in range(4))
     press(p,"select")
     rows=screen_lines(p)
@@ -122,6 +124,7 @@ def measure_move(p, key, expected, budget):
 
 
 def check(p, out):
+    open_title_menu(p)
     before = [bank(p, i) for i in range(4)]
     press(p, "down", settle=1200)
     rows = screen_lines(p)
@@ -343,6 +346,7 @@ def check_market_restrictions(p):
 
 
 def check_impossible_width(p):
+    open_title_menu(p)
     press(p, "down")
     rows=screen_lines(p)
     assert rows[6]=="Day 65535 IMPOSSIBLE" and rows[3]==NAME, rows

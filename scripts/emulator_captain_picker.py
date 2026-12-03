@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
 import sys
+from emulator_defeat_test import open_title_menu
 from emulator_defeat_test import boot, press, screen_lines, open_hub_option, save_and_exit_port
 
 
@@ -52,6 +53,7 @@ def main(build_rom):
         rom = Path(temp) / "picker.gbc"
         shutil.copyfile(build_rom, rom)
         p = boot(rom)
+        open_title_menu(p)
         press(p, "select")
         assert "AUTO NAME" in screen_lines(p)
         press(p, "select")
@@ -109,6 +111,7 @@ def main(build_rom):
         ram = rom.with_suffix(".gbc.ram")
         before = ram.read_bytes()
         p = boot(rom)
+        open_title_menu(p)
         press(p, "select")
         press(p, "select")
         press(p, "select")
@@ -126,6 +129,7 @@ def main(build_rom):
         p.stop()
         assert ram.read_bytes() == before, "Cancelled picker changed saved state"
         p = boot(rom)
+        open_title_menu(p)
         press(p, "select")
         press(p, "select")
         options(p)
