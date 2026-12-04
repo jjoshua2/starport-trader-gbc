@@ -9,7 +9,8 @@ from tempfile import TemporaryDirectory
 
 from pyboy import PyBoy
 
-from emulator_defeat_test import screen_lines
+from emulator_defeat_test import splash_state
+from emulator_defeat_test import screen_lines, HUB_FOOTERS
 from emulator_ending_art_test import check_ending_art
 
 
@@ -62,6 +63,9 @@ class Playthrough:
         return result.stdout.decode().splitlines()
 
     def rankings(self, key="a"):
+        if key=="down" and splash_state(self.emulator) is not None:
+            self.press("select",settle=80)
+            assert "CAREER MENU" in self.rows(),self.rows()
         self.press(key)
         # A global top-three scan validates three independent banks before
         # drawing. Wait for the complete screen, not an arbitrary frame delay.
@@ -91,7 +95,7 @@ class Playthrough:
 
     @staticmethod
     def is_hub(lines):
-        return lines[16].startswith("A: OPEN") and lines[17] == "START:SAVE SEL:INFO"
+        return lines[16] in ("B:MAP HOLD ST:TITLE","HOLD START:TITLE") and lines[17] in HUB_FOOTERS
 
     def hub_option(self, label, settle=32):
         lines = self.wait_until(self.is_hub)
@@ -158,7 +162,7 @@ class Playthrough:
                 # Tile-map writes can straddle frame boundaries; wait for the
                 # destination header as well as the page's action controls.
                 lambda rows: rows[1] == world and (
-                    (rows[0] == "STARPORT TRADER" and self.is_hub(rows))
+                    self.is_hub(rows)
                     or (rows[0] == "SPACE ENCOUNTER" and rows[17].startswith("A OK B ")))
             )
             assert lines[1] == world, lines
@@ -194,6 +198,9 @@ class Playthrough:
 
     def start_career(self):
         # Reduce animation wait time during replay through the normal option.
+        if splash_state(self.emulator) is not None:
+            self.press("select",settle=80)
+            assert "CAREER MENU" in self.rows(),self.rows()
         self.press("right", 40)
         self.press("a", 40)
         self.press("b", 80)

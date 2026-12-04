@@ -1,0 +1,42 @@
+name: Local chart dense raster preview
+on:
+  pull_request:
+    paths:
+      - 'src/local_chart*.c'
+      - 'src/local_chart*.h'
+      - 'scripts/emulator_local_packed.py'
+      - '.github/workflows/local-packed-benchmark.yml'
+  workflow_dispatch:
+env:
+  LOCAL_CHART_FAST: '0'
+permissions:
+  contents: read
+concurrency:
+  group: local-packed-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build production, compact preview and synchronous reference
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/packed-reference.gbc 2>&1 | tee build/packed-reference.log
+          make ROM=build/packed-fast.gbc GBC_CPPFLAGS=-DST_LOCAL_PACKED_CACHE_PREVIEW 2>&1 | tee build/packed-fast.log
+          make ROM=build/packed-sync.gbc LOCAL_PRECACHE=0 2>&1 | tee build/packed-sync.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/packed-{fast,reference,sync}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Compare exact prepared maps and actual single transfers
+        run: python scripts/emulator_local_packed.py build/packed-fast.gbc build/packed-reference.gbc build/career-replay-planner --packed-layout
+      - name: Verify full idle lifecycle, interrupted fallback, market, fuel and cadence
+        run: python scripts/emulator_local_precache.py build/packed-fast.gbc build/packed-sync.gbc build/career-replay-planner --packed-layout
+      - name: Run ordinary production gameplay on compact preview
+        run: make ROM=build/packed-fast.gbc test-emulator-parallel

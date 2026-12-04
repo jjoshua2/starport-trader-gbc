@@ -14,12 +14,24 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from emulator_clock_policy import assert_speed
+from emulator_defeat_test import open_title_menu, assert_title_slot, title_state
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, save_and_exit_port
 
 BANK = 8192
 BANKS = 4
 MAGIC = b"STG1"
 HEADER = 14
+
+
+def on_bank(p):
+    # Local branch heading replaces the old generic name. Require the
+    # full account controls and both balances before calling it a bank.
+    rows = screen_lines(p)
+    return (rows[0].endswith(" Bank")
+            and bytes(p.memory[1,0x9820:0x9834])==bytes([15])*6+bytes([14])*8+bytes([15])*6
+            and rows[8].startswith("Credits: ") and rows[9].startswith("Debt: ")
+            and rows[16] == "B:BACK START:SAVE")
 
 
 def bank(p, n=0):
@@ -56,13 +68,14 @@ def newest(raw, size):
 
 
 def select_bank(p, current, target):
+    open_title_menu(p,settle=1100)
     press(p, "up", settle=1100)
     assert "SELECT CAREER SLOT" in screen_lines(p), screen_lines(p)
     forward = (target - current) % BANKS
     for _ in range(min(forward, BANKS - forward)):
         press(p, "down" if forward <= BANKS // 2 else "up")
     press(p, "a", settle=1100)
-    assert any(f"UP:SLOTS {target + 1}" in row for row in screen_lines(p)), screen_lines(p)
+    assert_title_slot(p,target)
 
 
 def capture(p, action, size, label, manual_if_deferred=False, loading=False, career=0):
@@ -93,7 +106,7 @@ def capture(p, action, size, label, manual_if_deferred=False, loading=False, car
         if frame == action_frame + 2:
             p.button_release("start" if manual else action)
         if not loading:
-            assert not p.memory[0xFF4D] & 0x80, f"{label}: routine commit used turbo"
+            assert_speed(p)
         raw = bank(p, career)
         assert raw[previous * size:(previous + 1) * size] == previous_bytes, (
             label, frame, "previous committed record changed during save"
@@ -113,7 +126,7 @@ def capture(p, action, size, label, manual_if_deferred=False, loading=False, car
             if not changed_cuts or changed_cuts[-1][1] != snap:
                 changed_cuts.append((frame, snap))
         if manual_if_deferred and frame == 180 and first_cut is None:
-            assert "GALACTIC BANK" in screen_lines(p), (label, screen_lines(p))
+            assert on_bank(p), (label, screen_lines(p))
             p.button_press("start")
             manual = True
             action_frame = frame
@@ -123,12 +136,20 @@ def capture(p, action, size, label, manual_if_deferred=False, loading=False, car
     if manual:
         p.button_release("start")
     assert first_cut is not None, f"{label}: no observed interrupted frame"
-    assert len(changed_cuts) >= 2, f"{label}: fewer than two distinct intermediate SRAM snapshots"
-    cuts["first-invalid"] = first_cut[1]
+    # Replacement commits in double-speed loading can now expose only
+    # one invalid record at frame boundaries. Test every available distinct
+    # representative cut, not an artificial minimum duration of the save.
+    # Ordinary-speed transactions still require at least two distinct cuts.
+    minimum = 1 if loading else 2
+    assert len(changed_cuts) >= minimum, (
+        label, f"fewer than {minimum} distinct intermediate SRAM snapshots"
+    )
+    if len(changed_cuts) >= 2:
+        cuts["first-invalid"] = first_cut[1]
+        assert first_cut[1] != last_cut[1], label
     if len(changed_cuts) >= 3:
         cuts["middle-invalid"] = changed_cuts[len(changed_cuts) // 2][1]
     cuts["last-invalid"] = last_cut[1]
-    assert cuts["first-invalid"] != cuts["last-invalid"], label
     for name, raw in cuts.items():
         assert len(raw) == BANKS * BANK, (label, name)
         # No foreign bank writes, including during the interrupted commit.
@@ -139,7 +160,7 @@ def capture(p, action, size, label, manual_if_deferred=False, loading=False, car
             assert newest(raw[start:start + BANK], size) == (target, (seq + 1) % (1 << 32)), (label, name)
     p.tick(420, render=False)
     assert cartridge(p) == cuts["committed"], f"{label}: unexpected additional commit"
-    assert not p.memory[0xFF4D] & 0x80, f"{label}: remained in turbo"
+    assert_speed(p)
     print(f"{label}: slot {previous}->{target}, sequence {seq}->{(seq + 1) % (1 << 32)}, "
           f"{len(changed_cuts)} distinct interrupted frames, commit at frame {frame}"
           f"{' (manual START)' if manual else ''}", flush=True)
@@ -159,7 +180,8 @@ def cold_check(rom, cuts, label, old, new, size):
                 expected = new if name == "committed" else old
                 credits, debt, retired, ranked = expected
                 rows = screen_lines(p)
-                assert ("A: LAST RESULT" if retired else "A: CONTINUE") in rows, (label, name, rows)
+                assert title_state(p)==("result" if retired else "active"), (label, name, rows)
+                open_title_menu(p,settle=1100)
                 # Rankings are part of the same CRC record as the game.
                 press(p, "down", settle=1100)
                 rows = screen_lines(p)
@@ -173,8 +195,8 @@ def cold_check(rom, cuts, label, old, new, size):
                 else:
                     assert f"Credits: {credits}" in rows, (label, name, rows)
                     open_hub_option(p, "BANK")
-                    assert f"Debt: {debt}" in screen_lines(p), (label, name, screen_lines(p))
-                assert not p.memory[0xFF4D] & 0x80, (label, name, "turbo leaked")
+                    assert screen_lines(p)[9]==f"Debt:{debt:>13}", (label, name, screen_lines(p))
+                assert_speed(p)
                 # Viewing or loading a checkpoint does not repair or rewrite it.
                 assert cartridge(p) == raw, (label, name, "cold boot altered SRAM")
                 assert newest(raw[:BANK], size)[0] in (0, 1)
@@ -243,8 +265,8 @@ def check_moon_cut(rom, planner):
             p = boot(local)
             try:
                 rows = screen_lines(p)
-                assert "UP:SLOTS 4 R:HELP" in rows, rows
-                assert ("A: LAST RESULT" if expected else "A: CONTINUE") in rows, (name, rows)
+                assert title_state(p)==("result" if expected else "active"), (name, rows)
+                assert_title_slot(p,3,settle=1100)
                 press(p, "down", settle=1100)
                 rows = screen_lines(p)
                 assert ("1. MOON VICTORY" if expected else "1. EMPTY") in rows, (name, rows)
@@ -291,7 +313,7 @@ def main(rom, planner=None):
             open_hub_option(p, "BANK")
             press(p, "a", settle=1200)
             press(p, "start", settle=1200)
-            press(p, "b", settle=1200)
+            save_and_exit_port(p,settle=1200)
             select_bank(p, 3, 0)
             press(p, "start", settle=6000)
             assert "Credits: 1000" in screen_lines(p), screen_lines(p)
@@ -302,11 +324,11 @@ def main(rom, planner=None):
             open_hub_option(p, "BANK")
             cuts, target, count = capture(p, "a", size, "borrow 500", manual_if_deferred=True)
             scenarios.append(("borrow 500", cuts, (1000, 0, False, False), (1500, 500, False, False), target, count))
-            if "GALACTIC BANK" not in screen_lines(p):
+            if not on_bank(p):
                 open_hub_option(p, "BANK")
             cuts, target, count = capture(p, "select", size, "repay 500", manual_if_deferred=True)
             scenarios.append(("repay 500", cuts, (1500, 500, False, False), (1000, 0, False, False), target, count))
-            if "GALACTIC BANK" in screen_lines(p):
+            if on_bank(p):
                 press(p, "b")
             open_hub_option(p, "CAREER")
             press(p, "a")

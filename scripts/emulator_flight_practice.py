@@ -5,7 +5,8 @@ from tempfile import TemporaryDirectory
 import shutil
 import sys
 
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option
+from emulator_defeat_test import open_title_menu, title_state
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, check_story_frame, check_story_heading, save_and_exit_port
 from emulator_interrupted_save import cartridge, select_bank, newest, stride, HEADER, BANK
 
 
@@ -41,9 +42,15 @@ def check_guide_art(p, lesson):
         emblems.append(emblem.tobytes())
     assert attrs(p,1)==bytes(expected), (lesson,attrs(p,1))
     assert len(set(emblems))==5
-    assert max(image.getpixel((159,4*8+7)))<100, "Guide body should be dark"
+    assert max(image.getpixel((151,4*8+7)))<100, "Guide body should be dark"
     if lesson:
-        assert attrs(p,2)==bytes([1])*20 and attrs(p,3)==bytes([2])*20
+        titles=("1. FIRST VOYAGE","2. TRADE & EQUIP","3. COMBAT BASICS","4. AUTO COMBAT","5. SAVE & EXPLORE")
+        check_story_heading(p,2,titles[lesson-1])
+        assert attrs(p,3)==bytes([2])*20
+        check_story_frame(p,4,15,16)
+        assert all(attrs(p,y)[1:19]==bytes(18) for y in range(4,16))
+    else:
+        assert attrs(p,4)==bytes(20), "Story frame leaked onto settings"
     return emblems
 
 
@@ -59,6 +66,9 @@ def check_panel(p, row):
 def check(p, before):
     press(p, "down")
     expect(p, "FLIGHT DRILL 1/6", "SIMULATION - NO SAVE", "TRAINING PORT A")
+    p.button_press("start");p.tick(210);p.button_release("start");p.tick(30)
+    expect(p,"SIMULATION - NO SAVE","TRAINING PORT A")
+    assert cartridge(p)==before,"Held START in simulation wrote real career"
     assert attrs(p,2)==bytes([1])*20 and attrs(p,17)==bytes([2])*20
     dock=check_panel(p,9)
     snap(p, "01-port")
@@ -162,6 +172,15 @@ def check(p, before):
     p.button_release("right")
     medium = next_round()
     assert 11 <= fast <= 18 and 25 <= medium <= 35, (fast, medium)
+    # Round digits are published before the status rows. An emulator
+    # frame may cut between those writes at either CPU speed. Preserve
+    # the measured reveal periods; require the matching flags to finish
+    # promptly, without allowing another round to substitute for this one.
+    revealed=current()
+    for _ in range(3):
+        if "Release: DONE" in screen_lines(p):break
+        p.tick(1,render=False)
+        assert current()==revealed, "Release status lagged into another round"
     expect(p, "Boost: DONE", "Release: DONE")
     snap(p, "07-auto")
     # A new B edge while Right remains held wins over the speed override.
@@ -195,6 +214,7 @@ def main(build_rom):
         p=boot(rom)
         try:
             blank=cartridge(p)
+            open_title_menu(p)
             press(p,"right")
             expect(p,"FLIGHT CONTROLS","DOWN: PRACTICE")
             muted=check_guide_art(p,0)
@@ -208,7 +228,7 @@ def main(build_rom):
                 icons=check_guide_art(p,lesson)
                 assert all((a!=b)==(i==lesson-1) for i,(a,b) in enumerate(zip(icons,muted)))
                 if lesson==2:
-                    expect(p,"Profit = sale - cost","and Alien Crystals.")
+                    expect(p,"Profit=sale-cost","and Alien Crystals")
                     press(p,"left")
                     expect(p,"FLIGHT ACADEMY 1/5")
                     press(p,"right")
@@ -221,10 +241,11 @@ def main(build_rom):
                 if slot:select_bank(p,slot-1,slot)
                 press(p,"start",settle=1000)
                 expect(p,"Credits: 1000")
-                press(p,"b",settle=1000)
-                expect(p,"A: CONTINUE")
+                save_and_exit_port(p,settle=1000)
+                assert title_state(p)=="active",screen_lines(p)
             before=cartridge(p)
             assert all(before[n*8192:n*8192+4]==b"STG1" for n in range(4))
+            open_title_menu(p)
             press(p,"right")
             check(p,before)
             expect(p,"FLIGHT CONTROLS")
@@ -286,10 +307,10 @@ def main(build_rom):
             assert after_pending[:3*BANK]==before_pending[:3*BANK]
             for _ in range(4):press(p,"b")
             expect(p,"Credits: 1500")
-            press(p,"b",settle=1000)
+            save_and_exit_port(p,settle=1000)
             p.stop()
             p=boot(rom)
-            expect(p,"A: CONTINUE")
+            assert title_state(p)=="active",screen_lines(p)
             press(p,"a",settle=1000)
             expect(p,"Credits: 1500")
         finally:

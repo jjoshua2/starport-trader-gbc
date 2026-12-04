@@ -1,0 +1,52 @@
+/* Larger persistent hub panorama. GPL-2.0-or-later. */
+#pragma bank 29
+#include <gb/gb.h>
+#include <gb/cgb.h>
+#include "hub_landscape.h"
+#include "hub_landscape_tiles.h"
+#define SPACE RGB(1,4,9)
+static const palette_color_t dock_inks[8][4]={
+    {SPACE,RGB(9,5,6),RGB(19,12,9),RGB(31,25,15)},
+    {SPACE,RGB(5,11,8),RGB(13,21,12),RGB(27,30,17)},
+    {SPACE,RGB(8,10,16),RGB(16,19,22),RGB(29,29,26)},
+    {SPACE,RGB(12,8,7),RGB(21,16,13),RGB(31,28,19)},
+    {SPACE,RGB(10,7,10),RGB(19,13,15),RGB(30,24,16)},
+    {SPACE,RGB(7,10,15),RGB(16,19,23),RGB(31,25,14)},
+    {SPACE,RGB(5,10,15),RGB(11,21,23),RGB(22,31,28)},
+    {SPACE,RGB(8,7,19),RGB(13,20,29),RGB(26,30,31)}
+};
+/* Same public government grouping as the approach-vista design. */
+static const uint8_t government_accent[17]={0,1,0,0,1,4,0,3,3,2,3,2,0,0,0,4,2};
+/* The interactive prototype uses three screen-local art ramps. 1 and 2
+ * also serve the heading and info HUD, so keep their text high contrast.
+ * 3..5 remain the condition gauges, 6 the selected sign. */
+static const palette_color_t terminal_inks[2][4]={
+    {SPACE,RGB(12,10,18),RGB(22,17,23),RGB(31,29,23)},
+    {SPACE,RGB(4,13,18),RGB(9,23,24),RGB(23,31,29)}
+};
+static const palette_color_t terminal_sky[4]={
+    SPACE,RGB(8,10,19),RGB(16,21,29),RGB(28,30,31)
+};
+static const palette_color_t terminal_selected_ink[4]={
+    SPACE,RGB(8,10,19),RGB(16,21,29),RGB(31,28,13)
+};
+#include "hub_terminal_renderer.h"
+void st_draw_hub_landscape(uint8_t tech,uint8_t politics) __banked {
+    uint8_t accent=politics<17u?government_accent[politics]:0u;
+    if(tech>=8u)tech=0u;
+    if(tech==7u){draw_terminal(accent);return;}
+#ifdef ST_FRONTIER_PREVIEW
+    if(tech==0u){st_draw_frontier_landscape(accent);return;}
+#endif
+#ifdef ST_ALL_PORTS_PREVIEW
+    st_regional_draw(tech,accent);return;
+#endif
+    set_bkg_palette(7u,1u,dock_inks[tech]);
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_data(100u,hub_counts[tech],hub_patterns[tech]);
+    set_bkg_data(166u,1u,hub_plaques[tech*5u+accent]);
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(12u,7u,8u,9u,hub_maps[tech]);
+    fill_bkg_rect_attributes(12u,7u,8u,9u,15u);
+    VBK_REG=VBK_TILES;
+}

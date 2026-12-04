@@ -30,15 +30,28 @@
 #define TILE_CHART_RIGHT 222u
 #define TILE_STAR_WORMHOLE 223u
 #define TILE_STAR_BOTH 224u
+#define TILE_TRACKED 225u /* gold corners and center: actual tracked world */
 /* Console Q glyph is a known quest destination, not a range assertion. */
 #define TILE_QUEST ('Q'-' ')
 #define GAUGE_WIDTH 8u
 #define GAUGE_STEPS 4u
-/* Four target-independent tile states fit in two bits per cell.
- * 162 cells need 41 bytes of session-only WRAM; no VRAM read race or
- * 162-byte permanent duplicate of the chart. */
+/* Bank 3 holds two 162-byte chart planes. Free the 41-byte packed
+ * ordinary WRAM allocation by keeping raw base tiles next to the existing
+ * technology codes. Reference builds retain the original packed base. */
 #define MAP_CELLS (ST_MAP_ROWS*ST_MAP_COLUMNS)
-static uint8_t map_base[(MAP_CELLS+3u)/4u],map_view;
+#if defined(ST_MAP_CACHE_REFERENCE) || defined(ST_MAP_RAW_REFERENCE)
+static uint8_t map_base[(MAP_CELLS+3u)/4u];
+#endif
+static uint8_t map_view;
+#ifdef ST_MAP_VISIT_CACHE
+/* The existing bank-3 planes are private to this renderer. Keep only
+ * exact current world/fuel, range count and which planes are populated.
+ * Galaxy creation/load and successful travel reset them explicitly. */
+#define VISIT_ROUTE 1u
+#define VISIT_TECH 2u
+static uint8_t visit_valid,visit_world,visit_fuel,visit_routes;
+void st_map_visit_reset(void) ST_RENDER_BANKED {visit_valid=0u;}
+#endif
 void st_map_view_reset(void) ST_RENDER_BANKED {map_view=ST_MAP_VIEW_ROUTE;}
 uint8_t st_map_view_next(uint8_t jump,uint8_t jump_ready) ST_RENDER_BANKED {
     /* Preserve the first SELECT as a direct singularity shortcut when ready. */
@@ -47,7 +60,9 @@ uint8_t st_map_view_next(uint8_t jump,uint8_t jump_ready) ST_RENDER_BANKED {
     map_view=map_view==ST_MAP_VIEW_TECH?ST_MAP_VIEW_ROUTE:ST_MAP_VIEW_TECH;
     return 0u;
 }
+#if defined(ST_MAP_CACHE_REFERENCE) || defined(ST_MAP_RAW_REFERENCE)
 static const uint8_t base_tiles[4]={0u,TILE_STAR_FAR,TILE_STAR_REACHABLE,TILE_STAR_HOME};
+#endif
 /* All seven custom background palettes share the chart's space color.
  * Unchanged 2bpp shapes remain legible without color perception. */
 #define CHART_SPACE RGB(1,4,9)
@@ -60,8 +75,8 @@ static const palette_color_t map_palettes[7][4]={
     {CHART_SPACE,RGB(12,7,19),RGB(22,13,29),RGB(29,22,31)},   /* wormhole */
     {CHART_SPACE,RGB(15,10,3),RGB(25,18,5),RGB(31,26,9)}     /* quest */
 };
-/* Tile indices 208..224. No gauge tiles are used in the chart. */
-static const uint8_t chart_palette[]={1,2,3,4,0,0,0,0,0,5,5,5,5,1,1,6,3};
+/* Tile indices 208..225. No gauge tiles are used in the chart. */
+static const uint8_t chart_palette[]={1,2,3,4,0,0,0,0,0,5,5,5,5,1,1,6,3,7};
 /* Four hues, two foreground shades each: all eight public tech
  * levels fit without extra symbols, labels or a government legend.
  * Reachability remains the original small-square/larger-diamond shape.
@@ -82,15 +97,20 @@ static const uint8_t tech_tiles[4u*16u]={
 #undef SHADE_FAR
 #undef SHADE_NEAR
 static uint8_t chart_index(uint8_t x,uint8_t y);
+#ifdef ST_MAP_NAV_REFERENCE
+#define MAP_CELL(system) chart_index(st_map_column(system),st_map_row(system))
+#else
+#define MAP_CELL(system) st_map_cell(system)
+#endif
 /* Reuse the original chart buffer, first as cell kind + technology,
  * then as attributes. Only one 18-byte temporary tile row is needed.
- * No extra persistent cache. Respect reachable-star collision priority. */
-static void color_tech_layer(const STGame *g,uint8_t *chart){
-    uint8_t i,bits[ST_MAP_REACHABLE_BYTES];
-    st_map_reachable_set(g,bits);
+ * Reference per-draw scan. Respect reachable-star collision priority. */
+#ifdef ST_MAP_CACHE_REFERENCE
+static void color_tech_layer(const STGame *g,uint8_t *chart,const uint8_t *bits){
+    uint8_t i;
     for(i=0u;i<ST_SYSTEMS;i++){
         const STSystem *s=&g->galaxy.systems[i];
-        uint8_t idx=chart_index(st_map_column(s),st_map_row(s)),old=chart[idx],code,near;
+        uint8_t idx=MAP_CELL(s),old=chart[idx],code,near;
         if(!(old&0x80u))continue;
         near=(uint8_t)!!(bits[i>>3]&(1u<<(i&7u)));
         if(near!=((old&0x40u)!=0u))continue;
@@ -99,19 +119,60 @@ static void color_tech_layer(const STGame *g,uint8_t *chart){
         chart[idx]=(uint8_t)((old&0xc0u)|code);
     }
 }
-static void publish_tech_chart(const STGame *g,uint8_t *chart){
-    uint8_t i,row,col,tiles[ST_MAP_COLUMNS],*cell=chart;
+#endif
+/* WRAM bank 3: offsets 0..161 technology codes, 162..323 base tiles.
+ * Bank 2 belongs to automatic combat. Visit preview retains these same
+ * planes across compatible openings; reference rebuilds on every entry.
+ * While bank 3 is selected, never touch the bank-1 stack or call C/ISR.
+ * The established combat snapshot uses the same bounded-copy pattern.
+ * All callers are foreground code with IRQs enabled and bank 1 mapped. */
+#ifndef ST_MAP_CACHE_REFERENCE
+#define ST_WRAM_COPY_BANK 3
+#define ST_WRAM_COPY_CHUNK map_cache_chunk
+#include "wram_copy.h"
+static void map_cache_copy(uint8_t *live,uint16_t offset,uint16_t size,uint8_t restore){
+    while(size){
+        uint16_t count=size>128u?128u:size,addr=(uint16_t)live;
+        if(addr<0xd000u && 0xd000u-addr<count)count=0xd000u-addr;
+        map_cache_chunk(live,(uint8_t *)(0xd000u+offset),count,restore);
+        size-=count;offset+=count;live+=count;
+    }
+}
+#endif
+static void encode_tech_chart(uint8_t *chart){
+    uint8_t i;
     for(i=0u;i<MAP_CELLS;i++){
         uint8_t tile=chart[i];
         chart[i]=tile==TILE_STAR_FAR?0x80u:tile==TILE_STAR_REACHABLE?0xc0u:
             tile==0u?0u:tile==TILE_QUEST?1u:(uint8_t)(tile-TILE_STAR_FAR+2u);
     }
-    color_tech_layer(g,chart);
+}
+static void publish_tech_chart(const STGame *g,uint8_t *chart){
+    uint8_t row,col,tiles[ST_MAP_COLUMNS],*cell=chart;
+    encode_tech_chart(chart);
+#ifdef ST_MAP_CACHE_REFERENCE
+    {
+        uint8_t bits[ST_MAP_REACHABLE_BYTES];
+        st_map_reachable_set(g,bits);
+        color_tech_layer(g,chart,bits);
+    }
+#else
+    (void)g;
+#endif
     for(row=0u;row<ST_MAP_ROWS;row++){
+#ifndef ST_MAP_CACHE_REFERENCE
+        map_cache_copy(tiles,(uint16_t)row*ST_MAP_COLUMNS,ST_MAP_COLUMNS,1u);
+#endif
         for(col=0u;col<ST_MAP_COLUMNS;col++,cell++){
             uint8_t code=*cell;
             if(code&0x80u){
-                uint8_t tech=code&15u,near=(uint8_t)!!(code&0x40u);
+                uint8_t tech,near;
+#ifndef ST_MAP_CACHE_REFERENCE
+                /* Dynamic route/quest/home/target overlays take priority.
+                 * Only surviving base stars consult the cached codes. */
+                code=tiles[col];
+#endif
+                tech=code&15u;near=(uint8_t)!!(code&0x40u);
                 if(!tech || tech>=ST_MAP_TECH_MIXED){
                     tiles[col]=near?TILE_STAR_REACHABLE:TILE_STAR_FAR;
                     *cell=5u;
@@ -122,7 +183,7 @@ static void publish_tech_chart(const STGame *g,uint8_t *chart){
                 }
             }else{
                 tiles[col]=code==0u?0u:code==1u?TILE_QUEST:code-2u+TILE_STAR_FAR;
-                *cell=code==1u?7u:tiles[col]==TILE_STAR_WORMHOLE?6u:0u;
+                *cell=(code==1u || tiles[col]==TILE_TRACKED)?7u:tiles[col]==TILE_STAR_WORMHOLE?6u:0u;
             }
         }
         set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0+row,ST_MAP_COLUMNS,1u,tiles);
@@ -143,7 +204,8 @@ static void publish_chart(const STGame *g,uint8_t *chart){
     set_bkg_tiles(ST_MAP_X0,ST_MAP_Y0,ST_MAP_COLUMNS,ST_MAP_ROWS,chart);
     VBK_REG=VBK_TILES;
 }
-static void cache_chart(const uint8_t *chart){
+static void cache_chart(uint8_t *chart){
+#if defined(ST_MAP_CACHE_REFERENCE) || defined(ST_MAP_RAW_REFERENCE)
     uint8_t i,j,index=0u;
     for(i=0u;i<sizeof(map_base);++i){
         uint8_t packed=0u;
@@ -154,8 +216,12 @@ static void cache_chart(const uint8_t *chart){
         }
         map_base[i]=packed;
     }
+#else
+    map_cache_copy(chart,MAP_CELLS,MAP_CELLS,0u);
+#endif
 }
 static void restore_chart(uint8_t *chart){
+#if defined(ST_MAP_CACHE_REFERENCE) || defined(ST_MAP_RAW_REFERENCE)
     uint8_t i,j,index=0u;
     for(i=0u;i<sizeof(map_base);++i){
         uint8_t packed=map_base[i];
@@ -164,6 +230,9 @@ static void restore_chart(uint8_t *chart){
             packed>>=2;
         }
     }
+#else
+    map_cache_copy(chart,MAP_CELLS,MAP_CELLS,1u);
+#endif
 }
 static const uint8_t map_tiles[64]={
     /* Dim 2x2 distant planet (palette index 1) */
@@ -177,7 +246,7 @@ static const uint8_t map_tiles[64]={
     0,0, 0x18,0x18, 0x3c,0x3c, 0x7e,0x7e,
     0x7e,0x7e, 0x3c,0x3c, 0x18,0x18, 0,0
 };
-static const uint8_t chart_tiles[8u*16u]={
+static const uint8_t chart_tiles[9u*16u]={
     /* Dashes for a 2bpp tile-map route overlay. */
     0,0, 0,0, 0,0, 0,0x66, 0,0, 0,0, 0,0, 0,0,
     0,0, 0,0x10, 0,0x10, 0,0, 0,0, 0,0x10, 0,0x10, 0,0,
@@ -190,7 +259,10 @@ static const uint8_t chart_tiles[8u*16u]={
     0x18,0x18, 0x24,0x24, 0x40,0x42, 0x18,0x81,
     0x18,0x81, 0x02,0x42, 0x24,0x24, 0x18,0x18,
     0x18,0x18, 0x24,0x24, 0x42,0x42, 0x99,0x99,
-    0x99,0x99, 0x42,0x42, 0x24,0x24, 0x18,0x18
+    0x99,0x99, 0x42,0x42, 0x24,0x24, 0x18,0x18,
+    /* Tracked known destination: four bright corners and center. */
+    0xc3,0xc3, 0x81,0x81, 0,0, 0x18,0x18,
+    0x18,0x18, 0,0, 0x81,0x81, 0xc3,0xc3
 };
 /* Repeating two-color segments with one-quarter fill increments. */
 static const uint8_t gauge_tiles[5u*16u]={
@@ -206,11 +278,8 @@ static const uint8_t gauge_tiles[5u*16u]={
 static uint8_t chart_index(uint8_t x,uint8_t y){
     return (uint8_t)((y-ST_MAP_Y0)*ST_MAP_COLUMNS+x-ST_MAP_X0);
 }
-static void chart_mark(uint8_t *chart,uint8_t x,uint8_t y,uint8_t tile){
-    chart[chart_index(x,y)]=tile;
-}
 static void mark(uint8_t *chart,const STSystem *system,uint8_t tile){
-    chart_mark(chart,st_map_column(system),st_map_row(system),tile);
+    chart[MAP_CELL(system)]=tile;
 }
 
 static void draw_route(uint8_t *chart,const STSystem *from,const STSystem *to){
@@ -247,21 +316,21 @@ static void draw_route(uint8_t *chart,const STSystem *from,const STSystem *to){
  * symbols. Q is deliberately independent of fuel range: L/R can only
  * select the subset actually reachable. The base chart cache is untouched. */
 static uint8_t quest_overlay(const STGame *g,uint8_t *chart,const uint8_t *worlds,
-                            uint8_t count,uint8_t selected,uint8_t *selected_quest){
+                            uint8_t count,uint8_t selected,uint8_t tracked,uint8_t *selected_quest){
     uint8_t i,near=0u;
     *selected_quest=0u;
     for(i=0u;i<count;i++){
         uint8_t world=worlds[i];
-        uint8_t cell=chart_index(st_map_column(&g->galaxy.systems[world]),
-                                 st_map_row(&g->galaxy.systems[world]));
+        uint8_t cell=MAP_CELL(&g->galaxy.systems[world]);
         if(world==selected)*selected_quest=1u;
         if(st_map_is_reachable(g,world))near=1u;
-        if(chart[cell]!=TILE_STAR_HOME)chart[cell]=TILE_QUEST;
+        if(chart[cell]!=TILE_STAR_HOME && chart[cell]!=TILE_TRACKED)
+            chart[cell]=world==tracked?TILE_TRACKED:TILE_QUEST;
     }
     return near;
 }
 static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
-                            uint8_t *chart,uint8_t partial){
+                            uint8_t tracked,uint8_t *chart,uint8_t partial){
     const STSystem *home=&g->galaxy.systems[g->current];
     uint8_t valid=jump ? selected<ST_SYSTEMS && selected!=g->current : st_map_is_reachable(g,selected);
     uint8_t worlds[ST_MAP_QUEST_MAX],known=st_map_quest_targets(g,worlds),near=0u,selected_quest=0u;
@@ -271,7 +340,7 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
         uint8_t overlap=st_map_column(home)==st_map_column(dest) &&
                         st_map_row(home)==st_map_row(dest);
         draw_route(chart,home,dest);
-        if(known)near=quest_overlay(g,chart,worlds,known,selected,&selected_quest);
+        if(known)near=quest_overlay(g,chart,worlds,known,selected,tracked,&selected_quest);
         mark(chart,dest,overlap ? TILE_STAR_BOTH : (wormhole ? TILE_STAR_WORMHOLE : TILE_STAR_TARGET));
         publish_chart(g,chart);
         if(partial)fill_bkg_rect(0,14,20,known?4u:2u,0u);
@@ -293,7 +362,7 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
             gotoxy(0,17);printf(jump?"U/D:1  L/R:10":known?(near?"U/D ALL L/R QUEST":"U/D ALL Q: FAR"):"UP/DN: NEXT PLANET");
         }
     }else{
-        if(known)(void)quest_overlay(g,chart,worlds,known,selected,&selected_quest);
+        if(known)(void)quest_overlay(g,chart,worlds,known,selected,tracked,&selected_quest);
         publish_chart(g,chart);
         if(partial)fill_bkg_rect(0,14,20,4,0u);
         fill_bkg_rect_attributes(0u,14u,20u,2u,0u);
@@ -303,7 +372,7 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
     }
 }
 
-void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_RENDER_BANKED {
+void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8_t tracked) ST_RENDER_BANKED {
     uint8_t i,routes,mask=1u,chart[ST_MAP_ROWS*ST_MAP_COLUMNS];
     uint8_t bits[ST_MAP_REACHABLE_BYTES],*byte=bits;
     const STSystem *system=g->galaxy.systems;
@@ -311,7 +380,14 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
     st_ui_colors_claim();
     set_bkg_palette(1u,7u,map_palettes[0]);
     set_bkg_data(TILE_STAR_FAR,4u,map_tiles);
-    set_bkg_data(TILE_ROUTE_HORIZONTAL,8u,chart_tiles);
+    set_bkg_data(TILE_ROUTE_HORIZONTAL,9u,chart_tiles);
+    if(tracked<ST_SYSTEMS){
+        uint8_t worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(g,worlds);
+        for(i=0u;i<n;i++)if(worlds[i]==tracked){
+            gotoxy(11u,1u);printf("T:%s",st_system_names[tracked]);
+            fill_bkg_rect_attributes(11u,1u,9u,1u,7u);VBK_REG=VBK_TILES;break;
+        }
+    }
     gotoxy(0,2);printf("%s",map_view==ST_MAP_VIEW_TECH?"TECH LEVEL SEL:VIEW":"GALAXY MAP SEL:VIEW");
     if(map_view==ST_MAP_VIEW_ROUTE){
         set_bkg_tile_xy(0,3,TILE_STAR_HOME);
@@ -342,40 +418,84 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump) ST_R
     }
     fill_bkg_rect_attributes(0u,ST_MAP_Y0,1u,ST_MAP_ROWS,map_view==ST_MAP_VIEW_ROUTE?1u:5u);
     fill_bkg_rect_attributes(19u,ST_MAP_Y0,1u,ST_MAP_ROWS,map_view==ST_MAP_VIEW_ROUTE?1u:5u);
-    /* Build the target-independent chart once per full redraw. Reachable
-     * stars win projection collisions regardless of system index. */
+    /* Retain target-independent planes only inside the exact landed
+     * context. Quest and destination overlays, fees and HUD stay live.
+     * First technology entry may populate both planes, so the route
+     * base is also ready. No background work or new WRAM allocation. */
+#ifdef ST_MAP_VISIT_CACHE
+    if(visit_world!=g->current || visit_fuel!=g->fuel)visit_valid=0u;
+    if(visit_valid&(map_view==ST_MAP_VIEW_TECH?VISIT_TECH:VISIT_ROUTE)){
+        restore_chart(chart);
+        routes=visit_routes;
+    }else{
+#endif
     routes=st_map_reachable_set(g,bits);
-    for(i=0;i<ST_SYSTEMS;i++,system++){
-        if(i!=g->current){
-            uint8_t cell=chart_index(st_map_column(system),st_map_row(system));
-            if(*byte&mask)chart[cell]=TILE_STAR_REACHABLE;
-            else if(!chart[cell])chart[cell]=TILE_STAR_FAR;
+#ifndef ST_MAP_CACHE_REFERENCE
+    if(map_view==ST_MAP_VIEW_TECH){
+        /* Build the base color codes in the same projection pass. A
+         * reachable star always displaces a distant one; equal-priority
+         * disagreements become MIXED. Dynamic overlays come later. */
+        for(i=0u;i<ST_SYSTEMS;i++,system++){
+            if(i!=g->current){
+                uint8_t cell=MAP_CELL(system);
+                uint8_t kind=(*byte&mask)?0xc0u:0x80u,old=chart[cell];
+                if((old&0xc0u)<=kind){
+                    uint8_t tech=system->market.tech<ST_TECH_LEVELS?
+                        (uint8_t)(system->market.tech+1u):ST_MAP_TECH_MIXED;
+                    if((old&0xc0u)==kind && (old&15u)!=tech)tech=ST_MAP_TECH_MIXED;
+                    chart[cell]=(uint8_t)(kind|tech);
+                }
+            }
+            mask<<=1;
+            if(!mask){mask=1u;++byte;}
         }
-        mask<<=1;
-        if(!mask){mask=1u;++byte;}
+        mark(chart,&g->galaxy.systems[g->current],0u);
+        map_cache_copy(chart,0u,MAP_CELLS,0u);
+        for(i=0u;i<MAP_CELLS;i++){
+            uint8_t code=chart[i];
+            chart[i]=(code&0x40u)?TILE_STAR_REACHABLE:
+                (code&0x80u)?TILE_STAR_FAR:0u;
+        }
+    }else
+#endif
+    {
+        for(i=0;i<ST_SYSTEMS;i++,system++){
+            if(i!=g->current){
+                uint8_t cell=MAP_CELL(system);
+                if(*byte&mask)chart[cell]=TILE_STAR_REACHABLE;
+                else if(!chart[cell])chart[cell]=TILE_STAR_FAR;
+            }
+            mask<<=1;
+            if(!mask){mask=1u;++byte;}
+        }
     }
     mark(chart,&g->galaxy.systems[g->current],TILE_STAR_HOME);
-    /* Full map entry, mode switch, or return from another page refreshes
-     * the cache. Nothing is stored in the save or read from VRAM. */
     cache_chart(chart);
+#ifdef ST_MAP_VISIT_CACHE
+    visit_world=g->current;visit_fuel=g->fuel;visit_routes=routes;
+    visit_valid|=VISIT_ROUTE;
+    if(map_view==ST_MAP_VIEW_TECH)visit_valid|=VISIT_TECH;
+    }
+#endif
     gotoxy(0,13);
     if(jump)printf("SEL: TECH VIEW");
     else if(g->experiment_status==ST_EX_READY && map_view==ST_MAP_VIEW_ROUTE)printf("SEL: SINGULARITY");
     else printf("Routes:%u  F:%u/%u",(unsigned)routes,
                         (unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
-    draw_map_target(g,selected,jump,chart,0u);
+    draw_map_target(g,selected,jump,tracked,chart,0u);
 }
 
-void st_move_galaxy_target(const STGame *g,uint8_t selected,uint8_t jump) ST_RENDER_BANKED {
+void st_move_galaxy_target(const STGame *g,uint8_t selected,uint8_t jump,uint8_t tracked) ST_RENDER_BANKED {
     uint8_t chart[ST_MAP_ROWS*ST_MAP_COLUMNS];
-    /* Only called for cursor moves on the already-drawn, stationary map.
-     * Never use this cache after leaving the page or changing travel mode. */
+    /* Target-only moves occur on an already-drawn, stationary map.
+     * Full entries validate the visit context before retaining either
+     * base plane; overlays are never cached. */
     restore_chart(chart);
-    draw_map_target(g,selected,jump,chart,1u);
+    draw_map_target(g,selected,jump,tracked,chart,1u);
 }
 
 void st_draw_galaxy_map(const STGame *g,uint8_t selected) ST_RENDER_BANKED {
-    st_draw_galaxy_map_mode(g,selected,0u);
+    st_draw_galaxy_map_mode(g,selected,0u,ST_SYSTEMS);
 }
 static void amount(uint32_t n){
     uint32_t div=100000000UL;

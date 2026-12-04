@@ -1,0 +1,54 @@
+name: Ending art compression A/B
+on:
+  pull_request:
+    paths:
+      - 'src/ending_art.c'
+      - 'src/ending_tiles.h'
+      - 'scripts/generate_ending_tiles.mjs'
+      - 'scripts/benchmark_ending_art.py'
+      - '.github/workflows/ending-art-compression.yml'
+  workflow_dispatch:
+# Isolate this renderer/kernel A/B from opportunistic chart preparation.
+env:
+  LOCAL_PRECACHE: '0'
+permissions:
+  contents: read
+concurrency:
+  group: ending-art-ab-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build same-source raw and packed ROMs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/ending-packed.gbc 2>&1 | tee build/ending-ab-build.log
+          make ROM=build/ending-raw.gbc GBC_CPPFLAGS=-DST_ENDING_RAW_ART 2>&1 | tee -a build/ending-ab-build.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/ending-ab-build.log; then
+            exit 1
+          fi
+          make build/career-replay-planner
+      - name: Compare complete screen timings and exact rendered pixels
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/benchmark_ending_art.py build/ending-packed.gbc build/ending-raw.gbc build/career-replay-planner | tee build/ending-ab.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ending-art-ab-evidence
+          path: |
+            build/ending-ab-build.log
+            build/ending-ab.log
+            build/ending-*.map
+          if-no-files-found: error

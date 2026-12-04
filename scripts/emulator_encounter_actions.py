@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ROM encounter action matrix: inspect, bribe, surrender, orbital trade.
 
-Default CI uses six independent production-SRAM fixtures; the old seeded
+Default CI uses independent production-SRAM fixtures; the old seeded
 long route is available via --route-stress for diagnostics.
 
 The host tests cover these contact actions, but only the ROM proves the
@@ -30,7 +30,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from pyboy import PyBoy
-from emulator_defeat_test import screen_lines
+from emulator_defeat_test import screen_lines, read_hub_fuel
 
 SAVE_SETTLE = 520
 OUT = Path("build/smoke")
@@ -342,7 +342,7 @@ def refuel(emulator):
     select_shipyard_action(emulator, "REPAIR HULL")
     press(emulator, "b", 120)
     state = wait_hub(emulator)
-    assert "Fuel 14/14" in screen_lines(emulator)[4], screen_lines(emulator)
+    assert read_hub_fuel(emulator)=="14/14", screen_lines(emulator)
     return state
 
 
@@ -545,12 +545,8 @@ def do_surrender(emulator):
     print("PASS: pirate surrender (cargo surrendered)", flush=True)
 
 
-def do_trade(emulator):
-    """Orbital trade: BUY or SELL one unit at the quoted price.
-
-    Returns (direction, price, good). The caller accounts the exact
-    credits/hold delta against the hub state when the route settles.
-    """
+def open_orbital_quantity(emulator):
+    """Open the actual quoted buy/sell dialog, without accepting it."""
     options = encounter_options(emulator)
     names = [option[0] for option in options]
     trade = next((name for name in ("BUY CARGO", "SELL CARGO") if name in names), None)
@@ -576,6 +572,12 @@ def do_trade(emulator):
     press(emulator, "a", 240)
     rows = screen_lines(emulator)
     assert rows[10].startswith("Quantity: 1 / "), rows
+    return direction, price, good
+
+
+def do_trade(emulator):
+    """Accept one unit; the caller accounts the exact credits/hold delta."""
+    direction, price, good = open_orbital_quantity(emulator)
     rows = press_a_confirm(emulator, notice="Cargo transferred")
     assert notice_in(rows) == "Cargo transferred", rows
     shot(emulator, "enc-trade.png")
@@ -799,6 +801,40 @@ def route_stress(build_rom):
     print("PASS: encounter action matrix (inspect, surrender, orbital trade, bribe) on the ROM")
 
 
+def active_bank_bytes(emulator):
+    # PyBoy's slice excludes the last address; include the entire 8 KiB bank.
+    return bytes(emulator.memory[0, 0xA000:0xBFFF]) + bytes([emulator.memory[0, 0xBFFF]])
+
+
+def decline_orbital_trade(emulator, case, mode):
+    """A proposed quantity never changes the checkpoint; declining is PASS."""
+    before = active_bank_bytes(emulator)
+    if mode == "pass":
+        select_option(emulator, "PASS")
+    else:
+        assert open_orbital_quantity(emulator) == (case.upper(), 30, "Water")
+        press(emulator, "select", 80)
+        rows = screen_lines(emulator)
+        assert rows[10] == "Quantity: 2 / 2", (case, mode, rows)
+        assert active_bank_bytes(emulator) == before, (case, mode, "proposal saved")
+        if mode == "cancel":
+            press(emulator, "b", SAVE_SETTLE)
+        else:
+            assert mode == "chord"
+            # Both fresh edges enter the same sampled controller frame.
+            emulator.button_press("a")
+            emulator.button_press("b")
+            emulator.tick(2)
+            emulator.button_release("a")
+            emulator.button_release("b")
+            emulator.tick(SAVE_SETTLE)
+    expected = (1000, 0 if case == "buy" else 2)
+    assert wait_hub(emulator) == expected, (case, mode, screen_lines(emulator))
+    after = active_bank_bytes(emulator)
+    assert after != before, (case, mode, "arrival not committed")
+    return expected, after
+
+
 def fixture_matrix(build_rom, planner):
     """Controller-level transaction checks, isolated from random route length.
 
@@ -806,8 +842,13 @@ def fixture_matrix(build_rom, planner):
     travel remains covered by the independent smoke/career replay suites.
     """
     OUT.mkdir(parents=True, exist_ok=True)
-    for case in ("inspect", "bribe", "bribe-poor", "surrender", "blackmail", "blackmail-poor", "buy", "sell"):
-        with TemporaryDirectory(prefix=f"starport-action-{case}-") as temp:
+    cases = [(case, "confirm") for case in
+             ("inspect", "bribe", "bribe-poor", "surrender", "blackmail", "blackmail-poor", "buy", "sell")]
+    cases += [(case, mode) for case in ("buy", "sell")
+              for mode in ("pass", "cancel", "chord")]
+    pass_records = {}
+    for case, mode in cases:
+        with TemporaryDirectory(prefix=f"starport-action-{case}-{mode}-") as temp:
             rom = Path(temp) / "action.gbc"
             shutil.copyfile(build_rom, rom)
             ram = rom.with_suffix(".gbc.ram")
@@ -818,7 +859,13 @@ def fixture_matrix(build_rom, planner):
             try:
                 press(emulator, "a", 1200)
                 assert "SPACE ENCOUNTER" in screen_lines(emulator), (case, screen_lines(emulator))
-                if case == "inspect":
+                if mode != "confirm":
+                    expected, record = decline_orbital_trade(emulator, case, mode)
+                    if mode == "pass":
+                        pass_records[case] = record
+                    else:
+                        assert record == pass_records[case], (case, mode, "save differs from PASS")
+                elif case == "inspect":
                     # SELECT opens the dangerous-action warning, not combat.
                     before = bytes(emulator.memory[0, 0xA000:0xBFFF])
                     press(emulator, "select", 180)
@@ -855,7 +902,7 @@ def fixture_matrix(build_rom, planner):
                     assert (direction.lower(), price, good) == (case, 30, "Water")
                     expected = (970, 1) if case == "buy" else (1030, 1)
                 assert wait_hub(emulator) == expected, (case, screen_lines(emulator))
-                if case in ("bribe", "buy", "sell"):
+                if mode == "confirm" and case in ("bribe", "buy", "sell"):
                     open_hub_option(emulator, "MARKET")
                     set_market_tab(emulator, sell=True)
                     inventory_row = 9 if case == "bribe" else 4
@@ -866,7 +913,9 @@ def fixture_matrix(build_rom, planner):
                 emulator = boot(rom)
                 press(emulator, "a", 1200)
                 assert wait_hub(emulator) == expected, (case, screen_lines(emulator))
-                print(f"PASS: {case} exact credits/cargo and cold resume {expected}", flush=True)
+                if mode != "confirm":
+                    assert active_bank_bytes(emulator) == pass_records[case], (case, mode, "cold resume changed save")
+                print(f"PASS: {case} {mode} exact credits/cargo and cold resume {expected}", flush=True)
             finally:
                 emulator.stop(save=False)
     print("PASS: deterministic ROM encounter action matrix")

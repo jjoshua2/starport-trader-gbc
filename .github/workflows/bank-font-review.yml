@@ -1,0 +1,41 @@
+name: Native bank font A/B/C review
+on:
+  pull_request:
+    paths:
+      - 'src/ui_font*'
+      - 'src/finance_art.c'
+      - 'src/bank_ui.c'
+      - 'scripts/ui_glyphs.mjs'
+      - 'scripts/generate_ui_font_tiles.mjs'
+      - 'scripts/emulator_bank_font_review.py'
+      - '.github/workflows/bank-font-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bank-font-review-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Compare actual ROMs from identical career fixtures
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make test-bank-font-review 2>&1 | tee build/bank-font-review.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/bank-font-review.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bank-font-review-native
+          path: |
+            build/bank-font-review/
+            build/bank-font-review.log
+          if-no-files-found: error

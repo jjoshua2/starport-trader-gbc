@@ -8,14 +8,29 @@ import subprocess
 import tempfile
 
 
+def link_checked(command, output):
+    # GBDK may emit an overlapping-bank warning but still exit successfully.
+    # Never hand a corrupt image to downstream emulator/capture tests.
+    result = subprocess.run(command, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True)
+    print(result.stdout, end="", flush=True)
+    overlap = any(marker in result.stdout for marker in (
+        "Write from one bank spans", "Multiple write of",
+        "Possible overflow from Bank"))
+    if result.returncode or overlap:
+        output.unlink(missing_ok=True)
+        result.check_returncode()
+        raise SystemExit("GBDK ROM bank overlap: refusing corrupt image")
+
+
 def build(jobs, command):
-    if jobs == 1:
-        # Exact original lcc path, including command-line flag order.
-        subprocess.run(command, check=True)
-        return
     driver, *args = command
     idx = args.index("-o")
     output = Path(args[idx + 1])
+    if jobs == 1:
+        # Exact original lcc path, including command-line flag order.
+        link_checked(command, output)
+        return
     sources = args[idx + 2:]
     if not sources or len(sources) != len(set(sources)) or not all(
             Path(s).suffix == ".c" and Path(s).is_file() for s in sources):
@@ -48,7 +63,7 @@ def build(jobs, command):
                     failed = True
         if failed:
             raise SystemExit(1)
-        subprocess.run([driver, *flags, "-o", str(output), *map(str, rels)], check=True)
+        link_checked([driver, *flags, "-o", str(output), *map(str, rels)], output)
 
 
 if __name__ == "__main__":

@@ -7,7 +7,8 @@ from tempfile import TemporaryDirectory
 
 from pyboy import PyBoy
 
-from emulator_defeat_test import open_hub_option, press, screen_lines
+from emulator_defeat_test import open_title_menu, assert_title_slot
+from emulator_defeat_test import open_hub_option, press, screen_lines, save_and_exit_port
 from emulator_interrupted_save import cartridge
 
 
@@ -74,6 +75,7 @@ def check_dock_and_encounter(rom):
         assert tick_for_audio(emu, 24), "Title motif produced no audio samples"
         emu.tick(45, render=False)
         assert not tick_for_audio(emu, 2), "Title motif did not end in silence"
+        open_title_menu(emu)
         tap(emu, "b")
         assert not (emu.memory[NR52] & MASTER_ENABLE), "Title B did not mute audio"
         assert not tap(emu, "select"), "Muted commander setup played a cue"
@@ -115,6 +117,7 @@ def check_music_off(rom):
     emu = start(rom)
     try:
         emu.tick(420, render=False)
+        open_title_menu(emu)
         press(emu, "right")
         assert "SEL: MUSIC ON" in screen_lines(emu)
         press(emu, "select")
@@ -141,8 +144,9 @@ def check_persistence(rom):
     emu=start(rom)
     emu.tick(420)
     press(emu,"start",settle=6000)
-    press(emu,"b",settle=1200)
+    save_and_exit_port(emu,settle=1200)
     before=cartridge(emu)
+    open_title_menu(emu)
     press(emu,"b")
     assert not (emu.memory[NR52]&MASTER_ENABLE)
     press(emu,"right")
@@ -154,7 +158,7 @@ def check_persistence(rom):
     press(emu,"up")
     press(emu,"down")
     press(emu,"a",settle=1200)
-    assert any("UP:SLOTS 2" in x for x in screen_lines(emu))
+    assert_title_slot(emu,1)
     after=cartridge(emu)
     assert after[:settings]==before[:settings] and after[bank:]==before[bank:]
     assert after[settings]==0x9c and after[selector]==0xa9, after[settings:bank]
@@ -162,9 +166,10 @@ def check_persistence(rom):
     ram.write_bytes(after)
     emu=start(rom)
     emu.tick(420)
+    open_title_menu(emu)
     assert "B: SOUND OFF" in screen_lines(emu)
     assert not (emu.memory[NR52]&MASTER_ENABLE)
-    assert any("UP:SLOTS 2" in x for x in screen_lines(emu))
+    assert_title_slot(emu,1)
     press(emu,"right")
     assert "SEL: MUSIC OFF" in screen_lines(emu)
     assert "Reduced motion: ON" in screen_lines(emu)
@@ -202,8 +207,8 @@ def check_persistence(rom):
             ram.write_bytes(raw)
             emu=start(rom)
             emu.tick(420)
+            assert_title_slot(emu,0 if offset==selector else 1)
             rows=screen_lines(emu)
-            assert any(f"UP:SLOTS {1 if offset==selector else 2}" in x for x in rows), rows
             assert ("B: SOUND ON" in rows)==(offset==settings),rows
             press(emu,"right")
             rows=screen_lines(emu)

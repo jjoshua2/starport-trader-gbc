@@ -22,7 +22,7 @@ static uint16_t enemy_shields(const STGame *g){
         n+=g->encounter.session.opponent.ship.shield_strength[i];
     return n;
 }
-static uint8_t last_pause,last_wreck;
+static uint8_t last_pause,last_wreck,auto_wide;
 void st_auto_note_before(const STGame *g) ST_GAME_BANKED {
     before_hull=g->hull;
     before_shields=st_game_shield_total(g,0u);
@@ -34,6 +34,8 @@ uint8_t st_auto_after_round(const STGame *g,uint8_t action,uint8_t one_round) ST
         (before_hull>g->hull?2u:0u)|(before_enemy_shields>enemy_shields(g)?4u:0u)|
         (before_enemy_hull>g->encounter.session.opponent.ship.hull?8u:0u));
     st_cinematic_impact(impacts);
+    /* The result has been accepted, never style the private next turn. */
+    st_battle_style(g,255u);
     last_loss=before_hull>g->hull?before_hull-g->hull:0u;
     last_pause=0u;
     if(one_round || !(g->preferences&ST_PREF_CONTINUOUS))return 0u;
@@ -149,15 +151,16 @@ void st_draw_encounter_menu(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *
 }
 
 void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
-    uint16_t *drawn_round,uint8_t confirm,uint8_t last_action) ST_GAME_BANKED {
+    uint16_t *drawn_round,uint8_t confirm,uint8_t last_action,uint8_t auto_action) ST_GAME_BANKED {
     uint8_t i;
     const STEncounterSession *enc=&g->encounter.session;
     uint8_t wreck=enc->phase==ST_ENC_WON;
+    auto_wide=auto_action && st_cinematic_auto(g,auto_action);
+    if(auto_wide){*drawn_round=enc->rounds;last_wreck=0u;return;}
     /* Only the live transition to a salvageable wreck animates. Resume,
      * START, trade dialogs and subsequent redraws show settled debris. */
-    st_cinematic_contact(g->encounter.kind,(feedback==ST_ENC_OUTCOME_STILL_FIGHTING &&
-                         enc->rounds>(*drawn_round))?last_action:0u,g->ship_type,
-                         enc->opponent.ship.ship_type,
+    st_cinematic_contact(g,(feedback==ST_ENC_OUTCOME_STILL_FIGHTING &&
+                         enc->rounds>(*drawn_round))?last_action:0u,
                          wreck && !last_wreck && feedback==ST_ENC_OUTCOME_WON?2u:wreck);
     last_wreck=wreck;
     (*drawn_round)=enc->rounds;
@@ -178,7 +181,7 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
     gotoxy(0,8);printf("Enemy hull: %u",(unsigned)enc->opponent.ship.hull);
     gotoxy(0,9);printf("Battle round: %u",(unsigned)enc->rounds);
     if(enc->hostile && enc->phase==ST_ENC_ACTIVE){
-        gotoxy(0,2);putchar('H');gotoxy(10,2);putchar('S');
+        gotoxy(0,2);printf("HULL");gotoxy(10,2);printf("SHLD");
         st_cinematic_gauges(g->hull,st_game_hull_max(g),
             st_game_shield_total(g,0u),st_game_shield_total(g,1u),1u);
     }
@@ -208,6 +211,12 @@ static void prepare_auto_hud(const STGame *g){
 }
 static void publish_auto_hud(const STGame *g){
     VBK_REG=VBK_TILES;
+    if(auto_wide){
+        set_bkg_tiles(0u,1u,20u,2u,auto_hud+20u);
+        set_bkg_tiles(0u,14u,20u,1u,auto_hud);
+        set_bkg_tiles(0u,15u,20u,1u,auto_hud+60u);
+        return;
+    }
     set_bkg_tiles(0u,7u,20u,4u,auto_hud);
     st_cinematic_gauges(g->hull,st_game_hull_max(g),st_game_shield_total(g,0u),st_game_shield_total(g,1u),0u);
 }
@@ -220,85 +229,9 @@ static void publish_auto_hud(const STGame *g){
  * before EI/RET. No SRAM, no second live game and no save layout changes.
  * Bank 0 and 1 map the same switchable WRAM; all callers run in bank 1. */
 typedef char st_auto_snapshot_fits[(sizeof(STGame)<=4096u)?1:-1];
-static void copy_auto_chunk(uint8_t *live,uint8_t *spare,uint16_t count,
-                            uint16_t restore) __sdcccall(0) __naked {
-    __asm
-        ldhl sp,#2
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
-        push de
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
-        ld b,(hl)
-        inc hl
-        inc hl
-        ld a,(hl)
-        pop hl
-        di
-        or a
-        jr nz,005$
-        ld a,h
-        cp #0xd0
-        jr nc,003$
-        ld a,#2
-        ld (0xff70),a
-001$:
-        ld a,(hl+)
-        ld (de),a
-        inc de
-        dec b
-        jr nz,001$
-        jr 009$
-003$:
-        ; Live bytes in bank 1; ferry through C to bank 2.
-        ld a,(hl+)
-        ld c,a
-        ld a,#2
-        ld (0xff70),a
-        ld a,c
-        ld (de),a
-        inc de
-        ld a,#1
-        ld (0xff70),a
-        dec b
-        jr nz,003$
-        jr 009$
-005$:
-        ld a,h
-        cp #0xd0
-        jr nc,007$
-        ld a,#2
-        ld (0xff70),a
-006$:
-        ld a,(de)
-        inc de
-        ld (hl+),a
-        dec b
-        jr nz,006$
-        jr 009$
-007$:
-        ld a,#2
-        ld (0xff70),a
-        ld a,(de)
-        inc de
-        ld c,a
-        ld a,#1
-        ld (0xff70),a
-        ld a,c
-        ld (hl+),a
-        dec b
-        jr nz,007$
-009$:
-        ld a,#1
-        ld (0xff70),a
-        ei
-        ret
-    __endasm;
-}
+#define ST_WRAM_COPY_BANK 2
+#define ST_WRAM_COPY_CHUNK copy_auto_chunk
+#include "wram_copy.h"
 static void copy_auto_game(STGame *g,uint8_t restore){
     uint8_t *live=(uint8_t *)g;
     uint16_t offset=0u;
@@ -422,6 +355,13 @@ uint8_t st_combat_options_key(STGame *g,uint8_t key) ST_GAME_BANKED {
     return 0u;
 }
 void st_draw_auto_controls(const STGame *g,uint8_t action) ST_GAME_BANKED {
+    if(auto_wide){
+        prepare_auto_hud(g);publish_auto_hud(g);
+        gotoxy(0u,0u);printf(action==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
+        gotoxy(0u,16u);printf("HOLD RIGHT: FAST");
+        gotoxy(0u,17u);printf("OTHER KEYS: STOP");
+        return;
+    }
     fill_bkg_rect(0,12,20,1,0u);
     gotoxy(0,12);printf(action==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
     fill_bkg_rect(0,10,20,2,0u);

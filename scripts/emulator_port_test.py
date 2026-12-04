@@ -5,7 +5,8 @@ import shutil
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from emulator_defeat_test import open_title_menu, return_to_splash, title_state
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS
 from emulator_autosave_test import raw
 
 
@@ -13,8 +14,9 @@ def check_port_report(emulator):
     hub = screen_lines(emulator)
     press(emulator, "select")
     report = screen_lines(emulator)
-    assert report[:2] == hub[:2] and "PORT REPORT" in report, report
-    assert report[4] and report[5] in {f"Size: {size}" for size in ("Tiny", "Small", "Medium", "Large", "Huge")}, report
+    assert report[1]==hub[1] and report[0]=="PORT REPORT" and "STARPORT TRADER" not in report, report
+    assert report[3]=="L CREW  UP OPTIONS" and not report[7],report
+    assert report[4] and report[5] in {f"Size:{size} Stock:{count}" for size in ("Tiny", "Small", "Medium", "Large", "Huge") for count in range(11)}, report
     tech=("Pre-agri.","Agricultural","Medieval","Renaissance","Early ind.","Industrial","Post-ind.","Hi-tech")
     activity=("Absent","Minimal","Few","Some","Moderate","Many","Abundant","Swarms")
     assert report[6] in {f"Tech {i}: {label}" for i,label in enumerate(tech)},report
@@ -23,20 +25,19 @@ def check_port_report(emulator):
     assert report[9] in {f"R: {resource}" for resource in ("Nothing special", "Mineral rich", "Mineral poor",
                          "Desert", "Sweetwater oceans", "Rich soil", "Poor soil", "Rich fauna", "Lifeless",
                          "Weird mushrooms", "Special herbs", "Artistic populace", "Warlike populace")}, report
-    assert report[13] in {f"Goods in stock: {count}" for count in range(11)}, report
-    assert report[11] in {f"Police {i}: {label}" for i,label in enumerate(activity)},report
-    assert report[12] in {f"Pirates {i}: {label}" for i,label in enumerate(activity)},report
+    assert report[12] in {f"Police {i}: {label}" for i,label in enumerate(activity)},report
+    assert report[13] in {f"Pirates {i}: {label}" for i,label in enumerate(activity)},report
     assert report[14] in {"OK: Blasters", "Ban: Blasters"}, report
     assert report[15] in {"OK: Alien Crystals", "Ban: Alien Crystals"}, report
     def attrs(row):
         return bytes(emulator.memory[1,0x9800+32*row:0x9800+32*row+20])
-    assert attrs(3)==bytes([1])*20
-    assert attrs(6)==attrs(11)==bytes([2])*20
-    pirates=int(report[12].split()[1].rstrip(":"))
-    assert attrs(12)==bytes([5 if pirates>=5 else 4 if pirates else 3])*20
+    assert attrs(0)==bytes([1])*20
+    assert attrs(6)==attrs(12)==bytes([2])*20
+    pirates=int(report[13].split()[1].rstrip(":"))
+    assert attrs(13)==bytes([5 if pirates>=5 else 4 if pirates else 3])*20
     for row in (14,15):
         assert attrs(row)==bytes([3 if report[row].startswith("OK:") else 5])*20
-    assert emulator.screen.image.getpixel((159,31))!=emulator.screen.image.getpixel((159,39))
+    assert emulator.screen.image.getpixel((159,0))!=emulator.screen.image.getpixel((159,8))
     emulator.screen.image.save("build/smoke/port-report.png")
     press(emulator, "up")
     options = screen_lines(emulator)
@@ -66,7 +67,7 @@ def check_port_report(emulator):
     assert [raw(emulator,i) for i in range(4)]==before_options
     press(emulator,"b")
     assert screen_lines(emulator)==report
-    assert attrs(3)==bytes([1])*20 and all(6 not in attrs(y) and 7 not in attrs(y) for y in range(18))
+    assert attrs(0)==bytes([1])*20 and all(6 not in attrs(y) and 7 not in attrs(y) for y in range(18))
     press(emulator,"up")
     assert screen_lines(emulator)==options
     assert tuple(attrs(y) for y in range(18))==original_attrs
@@ -122,7 +123,7 @@ def check_port_report(emulator):
     assert "COMBAT OPTIONS" in settings and ">Preset: Balanced" in settings and " Hull stop: 35%".strip() in settings,settings
     press(emulator,"select")
     lesson=screen_lines(emulator)
-    assert "4. AUTO COMBAT" in lesson and "Hold RIGHT: Fast" in lesson and "Release: set speed" in lesson and "B / other key: stop" in lesson,lesson
+    assert "4. AUTO COMBAT" in lesson and "Hold RIGHT: Fast" in lesson and "Release: set speed" in lesson and "B/other key: stop" in lesson,lesson
     press(emulator,"b")
     assert screen_lines(emulator)==settings
     assert [raw(emulator,i) for i in range(4)]==before_help,"Reading help changed SRAM"
@@ -200,7 +201,7 @@ def check_port_report(emulator):
     assert tuple(news_attrs(y) for y in range(18))==first_attrs
     assert emulator.screen.image.convert("RGB").tobytes()==first_pixels
     press(emulator, "b")
-    assert news_attrs(3)==bytes([1])*20 and 6 not in news_attrs(6),"News rule colors leaked into port report"
+    assert news_attrs(0)==bytes([1])*20 and 6 not in news_attrs(6),"News rule colors leaked into port report"
     press(emulator, "b")
     assert f"Credits: {credits-3}" in screen_lines(emulator), screen_lines(emulator)
 
@@ -217,7 +218,7 @@ def check_reduced_warp(emulator):
         emulator.tick(4)
         rows = screen_lines(emulator)
         assert "ARRIVING AT" not in rows, "Reduced motion still played the arrival cinematic"
-        if rows[0] in ("STARPORT TRADER", "SPACE ENCOUNTER") and rows[1] not in ("", origin):
+        if (rows[17] in HUB_FOOTERS or rows[0]=="SPACE ENCOUNTER") and rows[1] not in ("", origin):
             return
     raise AssertionError("Warp did not reach a new system with reduced motion")
 
@@ -229,6 +230,7 @@ def main(build_rom):
         shutil.copyfile(build_rom, rom)
         emulator = boot(rom)
         try:
+            open_title_menu(emulator)
             press(emulator, "right")
             rows = screen_lines(emulator)
             assert "FLIGHT CONTROLS" in rows and "Reduced motion: OFF" in rows, rows
@@ -246,13 +248,14 @@ def main(build_rom):
             assert "4. AUTO COMBAT" in screen_lines(emulator)
             press(emulator,"a")
             press(emulator,"a")
-            assert "START: NEW GAME" in screen_lines(emulator)
+            assert title_state(emulator)=="empty"
             assert [raw(emulator,i) for i in range(4)]==before_guide
             press(emulator,"right")
             press(emulator, "a")
             assert "Reduced motion: ON" in screen_lines(emulator)
             emulator.screen.image.save("build/smoke/flight-controls.png")
             press(emulator, "b")
+            return_to_splash(emulator)
             title = emulator.screen.image.tobytes()
             emulator.tick(36)
             assert title == emulator.screen.image.tobytes(), "Reduced-motion title drifted"

@@ -1,0 +1,38 @@
+name: Fixed-screen menu redraw benchmark
+on:
+  pull_request:
+    paths:
+      - 'src/ui_colors.c'
+      - 'src/ui_colors.h'
+      - 'scripts/emulator_menu_clear_latency.py'
+      - '.github/workflows/menu-clear-benchmark.yml'
+  workflow_dispatch:
+# Isolate this renderer/kernel A/B from opportunistic chart preparation.
+env:
+  LOCAL_PRECACHE: '0'
+permissions:
+  contents: read
+concurrency:
+  group: menu-clear-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build candidate and original full-map clear
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/menu-fast.gbc 2>&1 | tee build/menu-fast.log
+          make ROM=build/menu-reference.gbc GBC_CPPFLAGS=-DST_UI_CLEAR_REFERENCE 2>&1 | tee build/menu-reference.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/menu-{fast,reference}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Compare complete menu frames and full map parity
+        run: python scripts/emulator_menu_clear_latency.py build/menu-fast.gbc build/menu-reference.gbc build/career-replay-planner

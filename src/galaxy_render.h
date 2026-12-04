@@ -6,12 +6,16 @@
 #else
 #define ST_RENDER_BANKED
 #endif
+#if defined(ST_MAP_VISIT_PREVIEW) && !defined(ST_MAP_CACHE_REFERENCE) && !defined(ST_MAP_RAW_REFERENCE)
+#define ST_MAP_VISIT_CACHE
+void st_map_visit_reset(void) ST_RENDER_BANKED;
+#endif
 void st_map_view_reset(void) ST_RENDER_BANKED;
 uint8_t st_map_view_next(uint8_t jump,uint8_t jump_ready) ST_RENDER_BANKED;
 void st_draw_galaxy_map(const STGame *game,uint8_t destination) ST_RENDER_BANKED;
-void st_draw_galaxy_map_mode(const STGame *game,uint8_t destination,uint8_t jump) ST_RENDER_BANKED;
+void st_draw_galaxy_map_mode(const STGame *game,uint8_t destination,uint8_t jump,uint8_t tracked) ST_RENDER_BANKED;
 /* Only for target-only changes while a full Navigator remains displayed. */
-void st_move_galaxy_target(const STGame *game,uint8_t destination,uint8_t jump) ST_RENDER_BANKED;
+void st_move_galaxy_target(const STGame *game,uint8_t destination,uint8_t jump,uint8_t tracked) ST_RENDER_BANKED;
 void st_draw_warp_confirm(const STGame *game,uint8_t destination,uint8_t jump,uint8_t error) ST_RENDER_BANKED;
 void st_draw_ship_gauges(const STGame *game) ST_RENDER_BANKED;
 void st_draw_average_prices(const STGame *game,uint8_t target,uint8_t difference) ST_RENDER_BANKED;

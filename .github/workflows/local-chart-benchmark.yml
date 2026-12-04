@@ -1,0 +1,50 @@
+name: Local chart raster latency
+on:
+  pull_request:
+    paths:
+      - 'src/local_chart.c'
+      - 'src/local_chart_cache.c'
+      - 'src/local_chart_cache.h'
+      - 'src/main.c'
+      - 'scripts/emulator_local_chart_latency.py'
+      - 'scripts/profile_local_chart.py'
+      - '.github/workflows/local-chart-benchmark.yml'
+  workflow_dispatch:
+# Isolate this renderer/kernel A/B from opportunistic chart preparation.
+env:
+  LOCAL_PRECACHE: '0'
+permissions:
+  contents: read
+concurrency:
+  group: local-chart-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build candidate and reference local chart
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/local-fast.gbc 2>&1 | tee build/local-fast.log
+          make ROM=build/local-reference.gbc GBC_CPPFLAGS=-DST_LOCAL_CACHE_DMA_REFERENCE 2>&1 | tee build/local-reference.log
+          make ROM=build/local-four.gbc GBC_CPPFLAGS=-DST_LOCAL_CACHE_COALESCE_REFERENCE 2>&1 | tee build/local-four.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/local-{fast,reference,four}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Profile chart phases with real ROM hooks (diagnostic)
+        continue-on-error: true
+        run: python scripts/profile_local_chart.py build/local-fast.gbc build/local-reference.gbc build/career-replay-planner
+      - name: Profile warm chart phases with real ROM hooks (diagnostic)
+        continue-on-error: true
+        run: python scripts/profile_local_chart.py build/local-fast.gbc build/local-reference.gbc build/career-replay-planner --warm
+      - name: Compare complete local chart frames and native pixels
+        run: python scripts/emulator_local_chart_latency.py build/local-fast.gbc build/local-reference.gbc build/career-replay-planner --dma
+      - name: Isolate three-transfer publication against the existing four-transfer path
+        run: python scripts/emulator_local_chart_latency.py build/local-fast.gbc build/local-four.gbc build/career-replay-planner --dma --coalesced-dma

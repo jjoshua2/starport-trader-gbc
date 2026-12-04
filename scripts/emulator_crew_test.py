@@ -7,6 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from emulator_clock_policy import assert_speed
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines
 from generate_hangar_tiles import HULLS, flight_sprite, tile_rows
 from emulator_interrupted_save import cartridge
@@ -25,12 +26,11 @@ def browse_bumblebee(emulator):
     select_shipyard(emulator, "BUY SHIP")
     for _ in range(10):
         rows = screen_lines(emulator)
-        if rows[4][:12].strip() == "Bumblebee":
+        if rows[1] == "Bumblebee":
             break
         press(emulator, "down")
     rows = screen_lines(emulator)
-    # The tilemap also contains the portrait to the right of the name.
-    assert rows[4][:12].strip() == "Bumblebee" and "Crew berths: 1" in rows, rows
+    assert rows[1] == "Bumblebee" and rows[12].endswith("Crew:1"), rows
     return "NOT SOLD HERE" not in rows
 
 
@@ -114,11 +114,19 @@ def portrait_pixels(p):
 
 
 def panel_state(p):
-    return (
-        tuple(bytes(p.memory[0x9800+32*y:0x9800+32*y+20]) for y in range(18)),
-        tuple(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18)),
-        bytes(p.memory[1,0x8000:0x8000+28*16]),
-    )
+    tiles = tuple(bytes(p.memory[0x9800+32*y:0x9800+32*y+20]) for y in range(18))
+    attrs = tuple(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
+    # LCDC bit 4 selects unsigned 0x8000 or signed 0x9000 addressing.
+    # GBDK set_bkg_data honors it; compare only referenced bank-1 patterns,
+    # not inactive/unused tiles or the unrelated OBJ tile address space.
+    unsigned = bool(p.memory[0xff40] & 0x10)
+    used = sorted({tile for row, attributes in zip(tiles, attrs)
+                   for tile, attr in zip(row, attributes) if attr & 8})
+    patterns = []
+    for tile in used:
+        addr = 0x8000 + 16*tile if unsigned else 0x9000 + 16*(tile if tile < 128 else tile-256)
+        patterns.append((tile, bytes(p.memory[1,addr:addr+16])))
+    return tiles, attrs, tuple(patterns)
 
 
 def measure_recruit_return(p, expected):
@@ -128,7 +136,7 @@ def measure_recruit_return(p, expected):
             p.tick(1, render=False)
             if frame == 2:
                 p.button_release("up")
-            assert not p.memory[0xff4d]&0x80, "Roster entered loading turbo"
+            assert_speed(p)
             if panel_state(p)==expected:
                 p.button_release("up")
                 p.tick(3,render=True)
@@ -205,6 +213,14 @@ def verify_named_crew(build_rom, planner, out):
         emulator.stop()
 
 
+def gear_attrs(p):
+    return tuple(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
+
+def assert_gear_counts(rows, counts):
+    for row,label,count in zip((3,7,11),("LASERS","SHIELDS","GADGETS"),counts):
+        assert rows[row]==label.ljust(17)+count, rows
+    # Long names remain the full original 20-column text, not clipped.
+
 def check_equipment_overview(build_rom, planner, out):
     with TemporaryDirectory(prefix="starport-fitted-gear-") as temp:
         rom = Path(temp) / "equipment.gbc"
@@ -217,6 +233,12 @@ def check_equipment_overview(build_rom, planner, out):
         assert rows[2] == "INSTALLED EQUIPMENT", rows
         assert rows[4] == "1 Pulse laser" and rows[5] == "2 (not available)", rows
         assert rows[8] == "1 (not available)" and rows[12] == "1 (empty)", rows
+        assert_gear_counts(rows,("1/1","0/0","0/1"))
+        attrs=gear_attrs(emulator)
+        assert all(attrs[y]==bytes([1])*20 for y in (3,7,11)),attrs
+        assert attrs[4]==bytes([2])*20 and attrs[5]==attrs[8]==bytes([6])*20
+        assert attrs[12]==bytes(20), "Empty usable slot must differ from unavailable"
+        emulator.screen.image.save(out / "installed-equipment-starting.png")
         press(emulator, "a")
         assert screen_lines(emulator) == rows, "Read-only overview accepted A"
         press(emulator, "b")
@@ -249,7 +271,19 @@ def check_equipment_overview(build_rom, planner, out):
         assert rows[8:11] == ["1 Lightning 275/350", "2 Reflective 100/200", "3 (not available)"], rows
         assert rows[12:15] == ["1 5 extra cargo bays", "2 Auto-repair system", "3 Fuel compactor"], rows
         assert rows[16].endswith("/18"), rows
+        assert_gear_counts(rows,("2/2","2/2","3/3"))
+        attrs=gear_attrs(emulator)
+        assert attrs[4]==attrs[5]==attrs[12]==attrs[13]==attrs[14]==bytes([2])*20
+        assert attrs[6]==attrs[10]==bytes([6])*20
+        assert attrs[8]==bytes([3])*20 and attrs[9]==bytes([4])*20
+        assert attrs[15]==attrs[16]==bytes([3])*20
+        assert attrs[2]==attrs[17]==bytes([2])*20
+        pixels=emulator.screen.image.convert("RGB").tobytes()
         emulator.screen.image.save(out / "installed-equipment.png")
+        press(emulator,"b")
+        press(emulator,"select")
+        assert screen_lines(emulator)==rows and gear_attrs(emulator)==attrs
+        assert emulator.screen.image.convert("RGB").tobytes()==pixels
         press(emulator, "b")
         after = bytes(emulator.memory[0, 0xA000:0xBFFF]) + bytes([emulator.memory[0, 0xBFFF]])
         assert before == after, "Viewing equipment wrote SRAM"

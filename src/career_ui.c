@@ -9,25 +9,33 @@
 #include "sram_gb.h"
 #include "ui_colors.h"
 #include "ending_art.h"
+#ifdef ST_MOON_FINALE_PREVIEW
+#include "moon_finale.h"
+#endif
 
 static const char *const skill_names[5]={"PILOT","FIGHTER","TRADER","ENGINEER","LEVEL"};
 static const char *const level_names[5]={"BEGINNER","EASY","NORMAL","HARD","IMPOSSIBLE"};
 
+/* Render any uint32_t, including 0 and 4294967295, without the
+ * LR35902's expensive 32-bit division/modulo or string reversal.
+ * The fixed decimal places bound each loop to nine subtractions. */
 static void print_credits(uint32_t value) {
-    char digits[11];
-    uint8_t n=0,i;
-    do {
-        digits[n++]=(char)('0'+(uint8_t)(value%10UL));
-        value/=10UL;
-    }while(value && n<10);
-    for(i=0;i<n/2u;i++){
-        char swap=digits[i];
-        digits[i]=digits[n-1u-i];
-        digits[n-1u-i]=swap;
+    static const uint32_t places[]={1000000000UL,100000000UL,10000000UL,
+        1000000UL,100000UL,10000UL,1000UL,100UL,10UL,1UL};
+    uint8_t i,started=0u;
+    for(i=0u;i<10u;i++){
+        uint32_t place=places[i];
+        char digit='0';
+        while(value>=place){value-=place;++digit;}
+        if(digit!='0'||started||i==9u){putchar(digit);started=1u;}
     }
-    digits[n]='\0';
-    printf("%s",digits);
 }
+
+#ifdef ST_MOON_FINALE_PREVIEW
+void st_draw_credit_amount(uint32_t value) __banked {
+    print_credits(value);
+}
+#endif
 
 static void print_balance(int32_t amount){
     if(amount<0)printf("-");
@@ -46,23 +54,6 @@ static const palette_color_t family_ink[5][4]={
     {RGB(15,8,4),RGB(23,16,10),RGB(29,24,16),CAREER_PAPER},
     {RGB(5,7,11),RGB(13,16,21),RGB(23,26,28),CAREER_PAPER}
 };
-/* Native 8x8 instrument segments; tiles 236/237 are page-local, outside
- * the console font (other pages, including news, reload their own art). */
-#define SKILL_SEGMENT_TILE 236u
-static const uint8_t skill_segments[32]={
-    0,0,0,0,0,0x7e,0,0x42,0,0x42,0,0x7e,0,0,0,0,
-    0,0,0,0,0x7e,0x7e,0x7e,0x42,0x42,0x7e,0x7e,0x7e,0,0,0,0
-};
-static const palette_color_t skill_ink[4]={
-    CAREER_PAPER,RGB(15,29,26),RGB(4,16,17),RGB(2,7,12)
-};
-static void skill_gauge(uint8_t row,uint8_t value){
-    if(value>10u)value=10u;
-    if(value)fill_bkg_rect(1u,row,value,1u,SKILL_SEGMENT_TILE+1u);
-    if(value<10u)fill_bkg_rect((uint8_t)(1u+value),row,(uint8_t)(10u-value),1u,SKILL_SEGMENT_TILE);
-    fill_bkg_rect_attributes(1u,row,10u,1u,6u);
-    VBK_REG=VBK_TILES;
-}
 
 void st_draw_save_slots(uint8_t selected) __banked{
     uint8_t i,status,row;
@@ -117,31 +108,6 @@ void st_draw_rankings(const STHighScores *scores) __banked{
     gotoxy(0,17);printf("A/B: TITLE");
 }
 
-
-void st_draw_setup(const uint8_t setup_skills[4],uint8_t setup_difficulty,uint8_t setup_selection,uint8_t remaining,const char *name) __banked {
-        uint8_t i;
-        st_ui_colors_begin(0u);
-        set_bkg_palette(6u,1u,skill_ink);
-        set_bkg_data(SKILL_SEGMENT_TILE,2u,skill_segments);
-        gotoxy(0,0);printf("NEW COMMANDER");
-        st_ui_color_row(0u,ST_UI_HEADING);
-        gotoxy(0,1);printf("%s",name[0]?name:"AUTO NAME");
-        gotoxy(0,2);printf("Allocate 20 points");
-        gotoxy(0,3);printf("Left: %u",(unsigned)remaining);
-        st_ui_color_row(3u,remaining?ST_UI_CAUTION:ST_UI_GOOD);
-        for(i=0;i<5;i++){
-            gotoxy(0,(uint8_t)(5u+i*2u));
-            printf("%c%s: ",i==setup_selection?'>':' ',skill_names[i]);
-            if(i<4u){
-                printf("%u",(unsigned)setup_skills[i]);
-                skill_gauge((uint8_t)(6u+i*2u),setup_skills[i]);
-            }else printf("%s",level_names[setup_difficulty]);
-            if(i==setup_selection)st_ui_color_row((uint8_t)(5u+i*2u),ST_UI_HEADING);
-        }
-        gotoxy(0,15);printf("SELECT: PICK NAME");
-        gotoxy(0,16);printf("LR CHANGE  UD SELECT");
-        gotoxy(0,17);printf("A/START OK  B BACK");
-}
 
 /* Original neutral flight insignia, 80x24 native pixels. Not an earned
  * rank or a profile reward. Page-local VRAM bank 1 tiles 0..29; all three
@@ -273,40 +239,81 @@ void st_draw_commander_stats(const STGame *g) __banked {
     gotoxy(0,17);printf("B: BACK");
 }
 
-/* Nine physical slots and current hull/fuel fit without paging or artwork.
- * Short shield names reserve room for live/max strength at the 20-column edge. */
+/* Nine physical slots and current hull/fuel fit without paging.
+ * Group counts describe fitted equipment, not inferred upgrade advice.
+ * Charge colors follow the same quarter/half thresholds as combat.
+ * Unavailable slots have their own subdued ink; actual empty slots
+ * remain readable at normal contrast. Exact numbers are authoritative. */
+static const palette_color_t unavailable_ink[4]={
+    RGB(1,4,9),RGB(7,11,15),RGB(12,17,21),RGB(17,21,24)
+};
+static uint8_t gear_condition(uint16_t value,uint16_t maximum){
+    return value<=maximum/4u?ST_UI_DANGER:
+        value<=maximum/2u?ST_UI_CAUTION:ST_UI_GOOD;
+}
+static void gear_heading(uint8_t row,const char *label,const int8_t *items,uint8_t slots){
+    uint8_t i,used=0u;
+    for(i=0u;i<slots && i<ST_SLOTS;i++)if(items[i]>=0)++used;
+    gotoxy(0u,row);printf("%s",label);
+    gotoxy(17u,row);printf("%u/%u",(unsigned)used,(unsigned)slots);
+    st_ui_color_row(row,ST_UI_HEADING);
+}
+static void gear_unavailable(uint8_t row){
+    fill_bkg_rect_attributes(0u,row,20u,1u,6u);
+    VBK_REG=VBK_TILES;
+}
 void st_draw_installed_gear(const STGame *g) __banked{
     const STShipType *ship=&st_shiptypes[g->ship_type];
     static const char *const shield_short[]={"Energy","Reflective","Lightning"};
     uint8_t i;
+    set_bkg_palette(0u,1u,dossier_text);
+    st_ui_colors_begin(1u);
+    set_bkg_palette(6u,1u,unavailable_ink);
     gotoxy(0,2);printf("INSTALLED EQUIPMENT");
-    gotoxy(0,3);printf("LASERS");
+    st_ui_color_row(2u,ST_UI_INFO);
+    gear_heading(3u,"LASERS",g->weapon,ship->weapon_slots);
     for(i=0u;i<ST_SLOTS;i++){
         gotoxy(0,4u+i);printf("%u %s",(unsigned)(i+1u),
             i>=ship->weapon_slots?"(not available)":g->weapon[i]<0?"(empty)":st_weapons[(uint8_t)g->weapon[i]].name);
+        if(i>=ship->weapon_slots)gear_unavailable(4u+i);
+        else if(g->weapon[i]>=0)st_ui_color_row(4u+i,ST_UI_INFO);
     }
-    gotoxy(0,7);printf("SHIELDS");
+    gear_heading(7u,"SHIELDS",g->shield,ship->shield_slots);
     for(i=0u;i<ST_SLOTS;i++){
         gotoxy(0,8u+i);printf("%u ",(unsigned)(i+1u));
-        if(i>=ship->shield_slots)printf("(not available)");
+        if(i>=ship->shield_slots){printf("(not available)");gear_unavailable(8u+i);}
         else if(g->shield[i]<0)printf("(empty)");
         else{
             uint8_t item=(uint8_t)g->shield[i];
             printf("%s %u/%u",shield_short[item],(unsigned)g->shield_strength[i],(unsigned)st_shields[item].power);
+            st_ui_color_row(8u+i,gear_condition(g->shield_strength[i],st_shields[item].power));
         }
     }
-    gotoxy(0,11);printf("GADGETS");
+    gear_heading(11u,"GADGETS",g->gadget,ship->gadget_slots);
     for(i=0u;i<ST_SLOTS;i++){
         gotoxy(0,12u+i);printf("%u %s",(unsigned)(i+1u),
             i>=ship->gadget_slots?"(not available)":g->gadget[i]<0?"(empty)":st_gadgets[(uint8_t)g->gadget[i]].name);
+        if(i>=ship->gadget_slots)gear_unavailable(12u+i);
+        else if(g->gadget[i]>=0)st_ui_color_row(12u+i,ST_UI_INFO);
     }
-    gotoxy(0,15);printf("Hull %u/%u",(unsigned)g->hull,(unsigned)st_game_hull_max(g));
-    gotoxy(0,16);printf("Fuel %u/%u",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
+    {
+        uint16_t max=st_game_hull_max(g);
+        gotoxy(0,15);printf("Hull %u/%u",(unsigned)g->hull,(unsigned)max);
+        st_ui_color_row(15u,gear_condition(g->hull,max));
+        max=st_game_fuel_tanks(g);
+        gotoxy(0,16);printf("Fuel %u/%u",(unsigned)g->fuel,(unsigned)max);
+        st_ui_color_row(16u,gear_condition(g->fuel,max));
+    }
     gotoxy(0,17);printf("B: BACK");
+    st_ui_color_row(17u,ST_UI_INFO);
 }
 
 /* Result rendering belongs with career statistics, not the controller bank. */
 void st_draw_career_ending(const STGame *g) __banked {
+#ifdef ST_MOON_FINALE_PREVIEW
+    if(g->game_over==ST_CAREER_CHARTERED && g->campaign.moon_bought)st_moon_finale_summary();
+    else
+#endif
     st_draw_ending_art(g->game_over==ST_CAREER_CHARTERED?ST_ENDING_ART_MOON:
         g->game_over==ST_CAREER_RETIRED?ST_ENDING_ART_RETIRE:ST_ENDING_ART_DEFEAT);
     gotoxy(0,8);

@@ -1,7 +1,7 @@
 /* Starport Trader port report and control reference.
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
-#pragma bank 9
+#pragma bank 22 /* Dedicated port report/settings; keep preview font out of bank 9. */
 
 #include <gb/gb.h>
 #include <gb/cgb.h>
@@ -11,11 +11,15 @@
 #include "cinematic.h"
 #include "port_ui.h"
 #include "ui_colors.h"
+#ifdef ST_UI_FONT_PREVIEW
+#include "ui_font.h"
+#endif
 #include "encounter_ui.h"
 #include "sram_gb.h"
 #include "campaign.h"
 #include "cargo_quests.h"
 #include "experiment.h"
+#include "bank_rules.h"
 
 /* Render in this ROM bank; never return a bank-local string pointer to
  * a caller in the Navigator bank. Longest label plus prefix is 20 cells. */
@@ -25,6 +29,14 @@ void st_draw_resource_line(uint8_t row,uint8_t resource) __banked {
     printf("R: %s",resource<sizeof(resources)/sizeof(resources[0])?resources[resource]:"Unknown");
 }
 
+/* Same bounded decimal rendering as the banking UI; no printf long
+ * dependency, heap allocation or persistent scratch. */
+static void port_debt_amount(uint32_t value){
+    char digits[8];
+    uint8_t i=0u;
+    do{digits[i++]=(char)('0'+value%10UL);value/=10UL;}while(value && i<sizeof(digits));
+    while(i)putchar(digits[--i]);
+}
 void st_draw_port_report(const STGame *game) __banked {
     const STSystem *system = &game->galaxy.systems[game->current];
     const STWorldMarket *market = &system->market;
@@ -38,48 +50,73 @@ void st_draw_port_report(const STGame *game) __banked {
     static const char *const tech[]={"Pre-agri.","Agricultural","Medieval","Renaissance","Early ind.","Industrial","Post-ind.","Hi-tech"};
     static const char *const activity[]={"Absent","Minimal","Few","Some","Moderate","Many","Abundant","Swarms"};
     uint8_t good;
-    uint8_t stocked = 0u;
+    uint8_t stocked = 0u,notice_color=0u,debt_color=0u;
+    uint8_t reactor=game->cargo_quests.reactor;
+    uint8_t urgent=(uint8_t)(reactor>=16u && reactor<=ST_REACTOR_MELTDOWN);
 
     for (good = 0; good < ST_GOODS; ++good) {
         if (game->buy_price[good] && system->stock[good]) ++stocked;
     }
 
-    gotoxy(0, 3); printf("PORT REPORT");
+    gotoxy(0, 0); printf("PORT REPORT");
+    /* A persistent danger badge cannot be displaced by transient news. */
+    if(urgent){gotoxy(12u,0u);printf("REACTOR!");}
     gotoxy(0, 4); printf("%s", government->name);
-    gotoxy(0, 5); printf("Size: %s", sizes[market->size]);
+    gotoxy(0, 5); printf("Size:%s Stock:%u",sizes[market->size],(unsigned)stocked);
     gotoxy(0, 6); printf("Tech %u: %s",(unsigned)market->tech,tech[market->tech]);
-    gotoxy(0, 7); printf("L CREW  UP OPTIONS");
+    gotoxy(0, 3); printf("L CREW  UP OPTIONS");
     gotoxy(0, 8); printf("Market: %s", conditions[market->status]);
     st_draw_resource_line(9u,market->resource);
     gotoxy(0, 10);
-    if(game->experiment_news & ST_EX_NEWS_RIP)printf("Warp redirected!");
-    else if(game->experiment_news & ST_EX_NEWS_FAILURE)printf("Experiment failed!");
-    else if(game->experiment_news & ST_EX_NEWS_JUMP)printf("Singularity used");
-    else switch(game->cargo_quests.notice){
+    notice_color=ST_UI_CAUTION;
+    if(game->cargo_quests.notice==ST_CARGO_NOTICE_MELTDOWN){
+        printf("Reactor melted down");notice_color=ST_UI_DANGER;
+    }else if(game->experiment_news & ST_EX_NEWS_RIP)printf("Warp redirected!");
+    else if(game->experiment_news & ST_EX_NEWS_FAILURE){printf("Experiment failed!");notice_color=ST_UI_DANGER;}
+    else if(game->experiment_news & ST_EX_NEWS_JUMP){printf("Singularity used");notice_color=ST_UI_INFO;}
+    else if(urgent && (game->cargo_quests.notice==ST_CARGO_NOTICE_NONE ||
+                       game->cargo_quests.notice==ST_CARGO_NOTICE_DANGER)){
+        uint8_t left=reactor<19u?(uint8_t)(19u-reactor):0u;
+        printf("Reactor %u safe warp%s",(unsigned)left,left==1u?"":"s");notice_color=ST_UI_DANGER;
+    }else switch(game->cargo_quests.notice){
         case ST_CARGO_NOTICE_REACTOR:printf("Reactor uses fuel");break;
-        case ST_CARGO_NOTICE_DANGER:printf("REACTOR DANGER!");break;
-        case ST_CARGO_NOTICE_MELTDOWN:printf("Reactor melted down");break;
+        case ST_CARGO_NOTICE_DANGER:printf("REACTOR DANGER!");notice_color=ST_UI_DANGER;break;
         case ST_CARGO_NOTICE_FOOD:printf("Tribbles ate food");break;
         case ST_CARGO_NOTICE_CRYSTALS:printf("Tribbles ate crystal");break;
         case ST_CARGO_NOTICE_RADIATION:printf("Tribbles irradiated");break;
-        case ST_CARGO_NOTICE_OG:printf("Og: Lightning Shield");break;
-        default:if(game->debt>=75000UL)printf("DEBT WARNING");
-            else if((game->preferences&ST_PREF_LOAN_REMIND) && game->debt && game->days && game->days%5u==0u)printf("Loan payment due");break;
+        case ST_CARGO_NOTICE_OG:printf("Og: Lightning Shield");notice_color=ST_UI_GOOD;break;
+        default:notice_color=0u;break;
     }
-    gotoxy(0, 11); printf("Police %u: %s",(unsigned)government->police,activity[government->police]);
-    gotoxy(0, 12); printf("Pirates %u: %s",(unsigned)government->pirates,activity[government->pirates]);
-    gotoxy(0, 13); printf("Goods in stock: %u", (unsigned)stocked);
+    /* Debt is independent of arrival news; show the actual balance, even
+     * if the reminder preference is off or another alert is present. */
+    gotoxy(0,11);
+    if(game->debt>=ST_BANK_DEBT_WARNING){
+        printf("DEBT! ");debt_color=ST_UI_DANGER;
+    }else if((game->preferences&ST_PREF_LOAN_REMIND) && game->debt && game->days && game->days%5u==0u){
+        printf("Loan due: ");debt_color=ST_UI_CAUTION;
+    }
+    if(debt_color){port_debt_amount(game->debt);printf(" cr");}
+    gotoxy(0,12);printf("Police %u: %s",(unsigned)government->police,activity[government->police]);
+    gotoxy(0,13);printf("Pirates %u: %s",(unsigned)government->pirates,activity[government->pirates]);
     gotoxy(0, 14); printf("%s Blasters", government->blasters_ok ? "OK:" : "Ban:");
     gotoxy(0, 15); printf("%s Alien Crystals", government->crystals_ok ? "OK:" : "Ban:");
     gotoxy(0, 16); printf("%s",st_campaign_event(game) ? "A SPECIAL R QUESTS" : "RIGHT: QUEST LOG");
     gotoxy(0, 17); printf("SEL NEWS  B BACK");
 
     st_ui_colors_begin(1u);
-    st_ui_color_row(3u,ST_UI_HEADING);
+    st_ui_color_row(0u,urgent?ST_UI_DANGER:ST_UI_HEADING);
+#ifdef ST_UI_FONT_PREVIEW
+    /* One clear page heading. All body data and controls use the
+     * same thin reading weight. No palette or alert changes. */
+    st_ui_emphasis_load();
+    st_ui_emphasize_text(0u,0u,"PORT REPORT");
+#endif
     st_ui_color_row(6u,ST_UI_INFO);
     if(market->status)st_ui_color_row(8u,ST_UI_CAUTION);
-    st_ui_color_row(11u,ST_UI_INFO); /* Police presence is not intrinsically hostile. */
-    st_ui_color_row(12u,government->pirates>=5u?ST_UI_DANGER:government->pirates?ST_UI_CAUTION:ST_UI_GOOD);
+    if(notice_color)st_ui_color_row(10u,notice_color);
+    if(debt_color)st_ui_color_row(11u,debt_color);
+    st_ui_color_row(12u,ST_UI_INFO); /* Police presence is not intrinsically hostile. */
+    st_ui_color_row(13u,government->pirates>=5u?ST_UI_DANGER:government->pirates?ST_UI_CAUTION:ST_UI_GOOD);
     st_ui_color_row(14u,government->blasters_ok?ST_UI_GOOD:ST_UI_DANGER);
     st_ui_color_row(15u,government->crystals_ok?ST_UI_GOOD:ST_UI_DANGER);
 }

@@ -2,6 +2,7 @@
 #define STARPORT_CINEMATIC_H
 
 #include <stdint.h>
+#include "game.h"
 
 #define ST_CINEMATIC_DURATION 48u
 
@@ -9,13 +10,28 @@
 #define BATTLE_ENEMY_TILE 207u
 #define BATTLE_SPARK_TILE 219u
 #define BATTLE_WRECK_TILE 231u
-void st_battle_load_scene(uint8_t wreck,uint8_t animate) __banked;
+void st_battle_load_scene(uint8_t wreck,uint8_t animate,uint8_t enemy_ship) __banked;
+void st_battle_base_palettes(void) __banked;
+/* Full scene: faction ink 0..7; continuing revealed round: 255. */
+void st_battle_style(const STGame *g,uint8_t ink) __banked;
+void st_battle_effects(uint8_t frame,uint8_t action,uint8_t flags,uint8_t reduced,uint8_t wide) __banked;
+void st_battle_wide_open(const STGame *g) __banked;
+void st_battle_wide_effects(uint8_t frame,uint8_t action,uint8_t flags,uint8_t reduced,
+                            uint8_t own_shot,uint8_t enemy_shot,uint8_t own_ring) __banked;
+uint8_t st_cinematic_auto(const STGame *g,uint8_t action) __banked;
 
 void st_cinematic_clear(void) __banked;
+#ifdef ST_TITLE_ART_PREVIEW
+void st_cinematic_title_prompt(uint8_t prompt) __banked;
+void st_title_art_paint(uint8_t prompt) __banked;
+void st_title_art_glint(uint8_t frame) __banked;
+void st_draw_title_menu(uint8_t status,uint8_t failed,uint8_t slot,uint8_t sound) __banked;
+#else
 void st_cinematic_title(void) __banked;
-void st_cinematic_arrival(uint8_t world, uint8_t player_ship) __banked;
+#endif
+void st_cinematic_arrival(const STGame *g) __banked;
 /* wreck: 0 live, 1 settled wreck, 2 newly revealed wreck burst. */
-void st_cinematic_contact(uint8_t kind,uint8_t action,uint8_t player_ship,uint8_t enemy_ship,uint8_t wreck) __banked;
+void st_cinematic_contact(const STGame *g,uint8_t action,uint8_t wreck) __banked;
 void st_cinematic_round(uint8_t action) __banked;
 /* Two bits per ship: shield loss=1, hull loss=2; publish only on reveal. */
 void st_cinematic_impact(uint8_t flags) __banked;

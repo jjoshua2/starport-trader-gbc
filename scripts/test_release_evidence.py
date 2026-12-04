@@ -9,6 +9,7 @@ from summarize_playthrough import expected_matrix, load
 from write_acceptance_record import record, digest
 from verify_generated_art import verify as verify_art
 from report_rom_banks import bank_budget
+from verify_visual_evidence import verify_manifest, verify_bank_report
 
 
 class EvidenceTest(unittest.TestCase):
@@ -103,6 +104,31 @@ class EvidenceTest(unittest.TestCase):
         rows = bank_budget(render(fixed+switch))
         self.assertEqual(rows[0]["free_tail_bytes"],0x4000-0x1721)
         self.assertEqual(rows[15]["free_tail_bytes"],0x3000-15)
+        expanded = bank_budget(render(fixed+switch+[("_CODE_16",0x104000,0x1000),
+                                                   ("_CODE_255",0xff4000,0x2000)]),256)
+        self.assertEqual(len(expanded),256)
+        self.assertEqual(expanded[16]["free_tail_bytes"],0x3000)
+        self.assertEqual(expanded[17]["free_tail_bytes"],0x4000)
+        self.assertEqual(expanded[255]["free_tail_bytes"],0x2000)
+        # Derive capacity from the actual ROM, not the untrusted report.
+        legacy_map=render(fixed+switch)
+        expanded_map=render(fixed+switch+[("_CODE_16",0x104000,0x1000),
+                                         ("_CODE_255",0xff4000,0x2000)])
+        report={"source_commit":"commit","rom_sha256":"a"*64,"bank_size":0x4000,"banks":expanded}
+        verify_bank_report(report,expanded_map,"commit","a"*64,256*0x4000)
+        with self.assertRaises(ValueError):
+            verify_bank_report(report,expanded_map,"commit","a"*64,16*0x4000)
+        with self.assertRaises(ValueError):
+            verify_bank_report(report,expanded_map,"commit","a"*64,256*0x4000-1)
+        with self.assertRaises(ValueError):
+            verify_bank_report(dict(report,banks=expanded[:16]),expanded_map,"commit","a"*64,256*0x4000)
+        verify_bank_report(dict(report,banks=rows),legacy_map,"commit","a"*64,16*0x4000)
+        with self.assertRaises(ValueError):
+            verify_bank_report(dict(report,banks=rows),legacy_map,"commit","a"*64,256*0x4000)
+        for bad_extra in [("_CODE_256",0x1004000,1),("_CODE_17",0x114000,0x4001),
+                          ("_CODE_18",0x124001,1)]:
+            with self.assertRaises(ValueError):
+                bank_budget(render(fixed+switch+[bad_extra]),256)
         for bad in (switch[:-1],switch+[switch[0]],
                     switch[:-1]+[("_CODE_15",0xF4000,0x4001)],
                     switch[:-1]+[("_CODE_15",0xF4001,0x1000)],
@@ -112,6 +138,58 @@ class EvidenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             bank_budget(render(fixed[:-1]+[("_GSFINAL",0x171F,1)]+switch))
 
+
+    def test_chromatic_acceptance_preflight(self):
+        import subprocess
+        import sys
+        from verify_chromatic_readback import verify_package, verify_acceptance_record, sha
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            rom = bytearray(4096*1024)
+            rom[0x143] = 0xc0
+            rom[0x147:0x14a] = bytes((0x1b,7,3))
+            check = 0
+            for value in rom[0x134:0x14d]:
+                check = (check-value-1)&255
+            rom[0x14d] = check
+            source = b"source fixture"
+            (p/"starport-trader.gbc").write_bytes(rom)
+            (p/"source.zip").write_bytes(source)
+            (p/"source-commit.txt").write_text("a"*40+"\n")
+            (p/"SHA256SUMS").write_text(f"{sha(rom)}  starport-trader.gbc\n{sha(source)}  source.zip\n")
+            identity = verify_package(p)
+            evidence = {**identity, "passed_workflows": ["build","bank","encounter","score",
+                        "stress","generation","coverage","startup"], "native_screenshots":231,
+                        "workflow_run":"https://example.test/run", "hardware_verified":False,
+                        "visual_quality_accepted":False}
+            record_path = p/"software-acceptance.json"
+            record_path.write_text(json.dumps(evidence))
+            self.assertTrue(verify_acceptance_record(identity, record_path)["software_record_matches"])
+            script = Path(__file__).resolve().with_name("verify_chromatic_readback.py")
+            cmd = [sys.executable, str(script), str(p), "--preflight", "--acceptance-record", str(record_path)]
+            before = {path:path.read_bytes() for path in p.iterdir()}
+            result = json.loads(subprocess.check_output(cmd))
+            self.assertTrue(result["preflight_checks_pass"])
+            self.assertTrue(result["software_record_matches"])
+            self.assertFalse(result["hardware_verified"])
+            self.assertNotIn("readback_checks_pass", result)
+            self.assertEqual(before, {path:path.read_bytes() for path in p.iterdir()})
+            for edits in (
+                {"source_commit":"b"*40}, {"rom_sha256":"b"*64}, {"source_zip_sha256":"b"*64},
+                {"passed_workflows":evidence["passed_workflows"][:-1]},
+                {"passed_workflows":["build"]*8}, {"passed_workflows":[None]*8},
+                {"native_screenshots":0}, {"native_screenshots":True}, {"hardware_verified":True},
+                {"visual_quality_accepted":True}, {"workflow_run":""},
+            ):
+                record_path.write_text(json.dumps(dict(evidence, **edits)))
+                with self.assertRaises(ValueError):
+                    verify_acceptance_record(identity, record_path)
+            record_path.write_text(json.dumps(evidence))
+            for bad in (cmd+["--schema","17"], cmd[:-2], cmd[:3]):
+                self.assertNotEqual(subprocess.run(bad,capture_output=True).returncode, 0)
+            # A matching record cannot bypass package integrity or header checks.
+            (p/"SHA256SUMS").write_text("bad")
+            self.assertNotEqual(subprocess.run(cmd,capture_output=True).returncode, 0)
 
     def test_chromatic_readback_chain(self):
         from binascii import crc_hqx
@@ -210,6 +288,104 @@ class EvidenceTest(unittest.TestCase):
             cold.write_bytes(bad)
             with self.assertRaisesRegex(ValueError,"Cold readback"):
                 verify_sequence(baseline,steps,cold,schema,size)
+
+    def test_required_visual_inventory_and_candidate(self):
+        m = {"source_commit":"commit", "rom_sha256":"a"*64,
+             "native_size":[160,144], "scales":[1,3], "excluded":[],
+             "screens":[{"file":"title.png", "sha256":"b"*64, "page":1, "cell":1}]}
+        required = {"title":["title.png"]}
+        verify_manifest(m, "commit", "a"*64, required)
+        for wrong in ("other", ""):
+            with self.assertRaises(ValueError):
+                verify_manifest(m, wrong, "a"*64, required)
+        with self.assertRaises(ValueError):
+            verify_manifest(m, "commit", "c"*64, required)
+        with self.assertRaises(ValueError):
+            verify_manifest(m, "commit", "a"*64, {"title":["missing.png"]})
+        original = m["screens"][0].copy()
+        for edits in ({"file":"../title.png"}, {"sha256":"bad"}, {"page":2}, {"cell":2}):
+            m["screens"][0] = dict(original, **edits)
+            with self.assertRaises(ValueError):
+                verify_manifest(m, "commit", "a"*64, required)
+        m["screens"] = [original, dict(original, cell=2)]
+        with self.assertRaises(ValueError):
+            verify_manifest(m, "commit", "a"*64, required)
+        m["screens"] = [original]
+        m["excluded"] = [{"file":"scaled.png"}]
+        with self.assertRaises(ValueError):
+            verify_manifest(m, "commit", "a"*64, required)
+
+    def test_offline_gallery_preserves_original_capture_bytes(self):
+        from base64 import b64decode
+        from html.parser import HTMLParser
+        from visual_gallery import write_gallery
+
+        class Review(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.images = []
+                self.groups = []
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == "img":
+                    self.images.append(b64decode(attrs["src"].split(",", 1)[1]))
+                if tag == "figure":
+                    self.groups.append(attrs["data-groups"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            names = ["first.png", "second.png"]
+            payloads = [b"test PNG one", b"test PNG two"]
+            for name, payload in zip(names, payloads):
+                (p/name).write_bytes(payload)
+            manifest = {
+                "source_commit": "exact", "rom_sha256": "a"*64,
+                "screens": [{"file": name, "sha256": digest(p/name), "page": 1, "cell": i+1}
+                            for i, name in enumerate(names)]
+            }
+            output = p/"review.html"
+            groups = {"market": ["first.png"], "other review": ["first.png"]}
+            write_gallery(manifest, p, output, groups)
+            review = Review()
+            review.feed(output.read_text())
+            self.assertEqual(review.images, payloads)
+            self.assertEqual(review.groups, ["market|other review", "other captured states"])
+            self.assertIn("exact", output.read_text())
+            self.assertIn("image-rendering:pixelated", output.read_text())
+            # Supplemental production captures remain outside the acceptance
+            # manifest; only the HTML gallery gains the extra group.
+            import struct
+            import zlib
+            def chunk(kind, data):
+                return (struct.pack(">I", len(data)) + kind + data
+                        + struct.pack(">I", zlib.crc32(kind + data)))
+            native = (b"\x89PNG\r\n\x1a\n"
+                      + chunk(b"IHDR", struct.pack(">IIBBBBB", 160, 144, 8, 0, 0, 0, 0))
+                      + chunk(b"IDAT", zlib.compress(bytes(161 * 144)))
+                      + chunk(b"IEND", b""))
+            q = p/"quests"
+            for folder in ("catalog", "experiment", "jarek", "moon"):
+                (q/folder).mkdir(parents=True)
+                (q/folder/"offer.png").write_bytes(native)
+            (q/"manifest.json").write_text(json.dumps({"rom_sha256": "a"*64}))
+            write_gallery(manifest, p, output, groups, quest_dir=q)
+            review = Review()
+            review.feed(output.read_text())
+            self.assertEqual(review.images, payloads + [native]*4)
+            self.assertEqual(review.groups[2:], ["full production quest catalog"]*4)
+            self.assertEqual(len(manifest["screens"]), 2)
+            self.assertIn("dedicated controller fixture", output.read_text())
+            (q/"manifest.json").write_text(json.dumps({"rom_sha256": "b"*64}))
+            with self.assertRaisesRegex(ValueError, "Quest gallery ROM hash mismatch"):
+                write_gallery(manifest, p, output, groups, quest_dir=q)
+            (q/"manifest.json").write_text(json.dumps({"rom_sha256": "a"*64}))
+            (q/"moon"/"offer.png").write_bytes(b"wrong")
+            with self.assertRaisesRegex(ValueError, "Non-native quest gallery capture"):
+                write_gallery(manifest, p, output, groups, quest_dir=q)
+            (p/"second.png").write_bytes(b"wrong")
+            with self.assertRaisesRegex(ValueError, "capture hash mismatch"):
+                write_gallery(manifest, p, output, groups)
+
 
 if __name__ == "__main__":
     unittest.main()

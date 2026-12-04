@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Check native commodity art, market quantities and Navigator route telemetry."""
 from pathlib import Path
+from math import isqrt
+import os
 import re
 import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from emulator_clock_policy import assert_speed
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS
 
 
 def market_attributes(p):
@@ -176,7 +179,7 @@ def map_attributes(p,x=0,y=0,w=20,h=18):
 
 def assert_chart_colors(p):
     palette={208:1,209:2,210:3,211:4,217:5,218:5,219:5,220:5,
-             223:6,224:3,ord("Q")-32:7,0:0}
+             223:6,224:3,225:7,ord("Q")-32:7,0:0}
     chart=region(p,1,4,18,9)
     expected=tuple(bytes(palette[tile] for tile in row) for row in chart)
     assert map_attributes(p,1,4,18,9)==expected
@@ -189,7 +192,7 @@ def measure_map_move(emulator, expected, attrs):
         emulator.tick(1, render=False)
         if frame == 2:
             emulator.button_release("down")
-        assert not emulator.memory[0xFF4D] & 0x80, "Map movement entered turbo"
+        assert_speed(emulator)
         if region(emulator, 0, 0, 20, 18) == expected and map_attributes(emulator)==attrs:
             emulator.button_release("down")
             emulator.tick(3, render=False)
@@ -629,6 +632,614 @@ def check_singularity_skip(build_rom, planner, directory):
     print("PASS: singularity skips ten legal destinations without committing travel")
 
 
+def check_map_header_width(build_rom,planner,directory):
+    """Exercise the legal worst case without inventing a trackable world."""
+    rom=directory/"map-header-width.gbc"
+    shutil.copyfile(build_rom,rom)
+    rom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+        [planner.resolve(),"--map-header-width"]))
+    p=boot(rom)
+
+    def banks():
+        return tuple(bytes(p.memory[b,0xa000:0xbfff])+bytes([p.memory[b,0xbfff]])
+                     for b in range(4))
+
+    def galaxy_header(view):
+        rows=screen_lines(p)
+        assert rows[1]=="Tarchannen T:Gemulon" and rows[2]==view,rows
+        assert map_attributes(p)[1][11:]==bytes([7])*9
+
+    try:
+        press(p,"a",settle=1200)
+        initial=banks()
+        coords=subprocess.check_output([planner.resolve(),"--quest-coordinates"],
+                                       input=initial[0]).decode().splitlines()
+        assert len(coords)==2 and coords[0].startswith("HOME ") and coords[1].startswith("Gemulon "),coords
+        hx,hy=map(int,coords[0].split()[1:])
+        gx,gy=map(int,coords[1].split()[1:])
+        sq=(hx-gx)**2+(hy-gy)**2
+        distance=isqrt(sq)
+        distance+=sq>distance*(distance+1)
+        assert 100<=distance<=187,distance
+        press(p,"select");press(p,"right");press(p,"select")
+        assert "TRACK DESTINATION" in screen_lines(p)
+        for _ in range(9):
+            if "> Gemulon" in screen_lines(p):break
+            press(p,"down")
+        else:raise AssertionError(screen_lines(p))
+        press(p,"a")
+        assert "QUEST LOG" in screen_lines(p)
+        press(p,"b");press(p,"b")
+        open_hub_option(p,"GALAXY MAP")
+        for mode,view in (("route","GALAXY MAP SEL:VIEW"),("tech","TECH LEVEL SEL:VIEW")):
+            if mode=="tech":press(p,"select")
+            galaxy_header(view)
+            p.screen.image.save(f"build/smoke/navigator-header-width-{mode}.png")
+            press(p,"down")
+            galaxy_header(view)
+            before=(region(p,0,0,20,18),map_attributes(p),p.screen.image.convert("RGB").tobytes())
+            press(p,"start")
+            # The full goal and independent distance use the thin font.
+            # Column 13 is the normal blank tile from the row clear,
+            # not the thin-font space used within the two text runs.
+            expected=f"Goal: Gemulon {distance} pc"
+            assert len(expected)==20 and expected[13]==" "
+            thin_base=0 if os.environ.get("ST_LOCAL_RESIDENT_FONT_TEST")=="1" else 96
+            tiles=[thin_base+ord(c)-32 for c in expected]
+            tiles[13]=0
+            actual=region(p,0,1,20,1)
+            assert actual==[tiles],(expected,tiles,actual)
+            assert map_attributes(p)[1]==bytes([4])*20
+            p.screen.image.save(f"build/smoke/navigator-header-width-local-{mode}.png")
+            press(p,"start")
+            galaxy_header(view)
+            assert (region(p,0,0,20,18),map_attributes(p),p.screen.image.convert("RGB").tobytes())==before
+            assert not p.memory[0xff40]&2
+        press(p,"b")
+        assert screen_lines(p)[17] in HUB_FOOTERS
+        assert not p.memory[0xff40]&2 and banks()==initial
+    finally:p.stop(save=False)
+    print("PASS: longest legal chart headers, three-digit distance, both views, no SRAM writes",flush=True)
+
+
+def check_local_chart(build_rom,planner,directory):
+    rom=directory/"local-chart.gbc"
+    shutil.copyfile(build_rom,rom)
+    rom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+        [planner.resolve(),"--quest-navigator"]))
+    p=boot(rom)
+    def banks():
+        return tuple(bytes(p.memory[b,0xa000:0xbfff])+bytes([p.memory[b,0xbfff]]) for b in range(4))
+    def snapshot():
+        p.tick(1)
+        return (region(p,0,0,20,18),map_attributes(p),p.screen.image.convert("RGB").tobytes())
+    def local_rows():
+        def decode(tile):
+            if 191<=tile<217:return chr(ord("A")+tile-191)
+            if 96<=tile<191:return chr(32+tile-96)
+            if 217<=tile<225:return str(tile-217)
+            return chr(tile+32)
+        return ["".join(decode(tile) for tile in row).strip()
+                for row in region(p,0,0,20,18)]
+    def local_entry():
+        p.button_press("start")
+        for frames in range(1,61):
+            p.tick(1,render=False)
+            if frames==2:p.button_release("start")
+            assert_speed(p)
+            rows=local_rows()
+            if rows[0].startswith("NAV / LOCAL") and rows[17] in ("U/D Pick A:Go B:Port","B: PORT"):
+                p.button_release("start");p.tick(4)
+                return frames
+        p.button_release("start")
+        raise AssertionError(("local chart entry exceeded 60 frames",screen_lines(p)))
+    try:
+        press(p,"a",settle=1200)
+        initial=banks()
+        data=subprocess.check_output([planner.resolve(),"--local-coordinates"],input=initial[0]).decode().splitlines()
+        _,home,hx,hy,fuel,tank=data[0].split()
+        hx,hy,fuel,tank=map(int,(hx,hy,fuel,tank))
+        scale=3 if tank<=14 else 2
+        assert tank==14 and scale==3
+        points={}
+        metadata={}
+        def decode_points(rows,hx,hy,scale):
+            points,metadata={},{}
+            for item in rows[1:]:
+                name,x,y,near,tech,gov=item.split(maxsplit=5)
+                points[name]=(72+scale*(int(x)-hx),52+scale*(int(y)-hy),int(near))
+                metadata[name]=(int(tech),gov)
+            return points,metadata
+        points,metadata=decode_points(data,hx,hy,scale)
+        assert len(points)==120
+        press(p,"select");press(p,"right");press(p,"select")
+        assert "TRACK DESTINATION" in screen_lines(p)
+        assert any("Utopia" in s for s in screen_lines(p))
+        for _ in range(9):
+            if "> Daled" in screen_lines(p):break
+            press(p,"down")
+        else:raise AssertionError(screen_lines(p))
+        press(p,"a")
+        assert "QUEST LOG" in screen_lines(p)
+        press(p,"b");press(p,"b")
+        open_hub_option(p,"GALAXY MAP")
+        assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW",screen_lines(p)
+        assert screen_lines(p)[1].endswith("T:Daled"),screen_lines(p)
+        layout=read_map_layout(p,planner)
+        dx,dy,_,_=layout["Daled"]
+        assert region(p,1,4,18,9)[dy][dx]==225
+        assert map_attributes(p,1,4,18,9)[dy][dx]==7
+        original=snapshot()
+        frames=local_entry()
+        assert local_rows()[1].startswith("Goal: Daled") and local_rows()[1].endswith("97 pc"),local_rows()
+        attrs=map_attributes(p,1,2,18,13)
+        assert all(row==bytes([14])*18 for row in attrs),attrs
+        img=p.screen.image.convert("RGB")
+        # All actual rendered RGB centers, OBJ palette families and
+        # admission priorities are checked against the independent save
+        # planner. One slot/scanline is reserved for the white reticle.
+        def verify_markers():
+            used=[0]*104
+            expected=[]
+            for group in range(3):
+                for name,(x,y,reachable) in points.items():
+                    priority=0 if name==home else 1 if reachable else 2
+                    if priority!=group or len(expected)==39:continue
+                    if not (4<=x<140 and 4<=y<100):continue
+                    if any(v>=9 for v in used[y-4:y+4]):continue
+                    for yy in range(y-4,y+4):used[yy]+=1
+                    tech,gov=metadata[name]
+                    tile=242+tech%2 if name==home else 240+tech%2 if reachable else 244
+                    expected.append((name,bytes([y+28,x+12,tile,tech//2])))
+            visible=[bytes(p.memory[0xfe00+i*4:0xfe04+i*4]) for i in range(1,40)
+                     if 8<p.memory[0xfe00+i*4]<160 and 0<p.memory[0xfe01+i*4]<168]
+            assert visible==[v for _,v in expected],(visible,expected)
+            assert max(used)<=9
+            hues=(((24,15,9),(31,23,19),(12,7,5)),
+                  ((13,24,14),(22,31,21),(6,12,7)),
+                  ((9,21,28),(21,28,31),(5,10,14)),
+                  ((24,14,29),(31,24,31),(12,7,15)))
+            image=p.screen.image.convert("RGB")
+            for name,_ in expected:
+                x,y,reachable=points[name]
+                tech,_=metadata[name]
+                expected_rgb=tuple(v*8 for v in hues[tech//2][tech%2 if reachable or name==home else 2])
+                assert image.getpixel((x+8,y+16))==expected_rgb,(name,tech,expected_rgb,image.getpixel((x+8,y+16)))
+                if not reachable and name!=home:
+                    # No asymmetric bottom/right pixels in the far dot.
+                    # No two generated world coordinates are adjacent.
+                    actual={(dx,dy) for dx in (-1,0,1) for dy in (-1,0,1)
+                            if image.getpixel((x+8+dx,y+16+dy))==expected_rgb}
+                    assert actual=={(0,0)},(name,actual)
+            # Every reachable world within the safe chart is admitted
+            # for these fixtures, independent of the current selection.
+            assert all(any(name==n for n,_ in expected) for name,(x,y,near) in points.items()
+                       if near and 4<=x<140 and 4<=y<100)
+            selected=local_rows()[15].split()[0].lstrip("*")
+            if selected in points:
+                x,y,reachable=points[selected]
+                assert reachable
+                tech,gov=metadata[selected]
+                assert local_rows()[16]==f"T{tech} {gov}",local_rows()
+                if 4<=x<140 and 4<=y<100:
+                    quest=local_rows()[15].startswith("*")
+                    assert bytes(p.memory[0xfe00:0xfe04])==bytes([y+28,x+12,254 if quest else 255,15])
+                    # Both selections have centered white L corners.
+                    # A selected quest also keeps two gold pixels in
+                    # each cardinal direction, separated by dark gaps.
+                    expected_white={(sx*3,sy*3) for sx in (-1,1) for sy in (-1,1)}
+                    expected_white|={(sx*2,sy*3) for sx in (-1,1) for sy in (-1,1)}
+                    expected_white|={(sx*3,sy*2) for sx in (-1,1) for sy in (-1,1)}
+                    actual_white={(dx,dy) for dy in range(-4,5) for dx in range(-4,5)
+                                  if image.getpixel((x+8+dx,y+16+dy))==(248,248,232)}
+                    assert actual_white==expected_white,(selected,actual_white,expected_white)
+                    if quest:
+                        gaps={(sx*3,sy) for sx in (-1,1) for sy in (-1,1)}
+                        gaps|={(sx,sy*3) for sx in (-1,1) for sy in (-1,1)}
+                        gaps|={(sx*2,sy*2) for sx in (-1,1) for sy in (-1,1)}
+                        for dx,dy in gaps:
+                            assert image.getpixel((x+8+dx,y+16+dy))==(8,32,72),(selected,dx,dy)
+                        expected_gold={(dx,dy) for radius in (3,4)
+                                       for dx,dy in ((-radius,0),(radius,0),(0,-radius),(0,radius))}
+                        actual_gold={(dx,dy) for dy in range(-4,5) for dx in range(-4,5)
+                                     if image.getpixel((x+8+dx,y+16+dy))==(248,208,72)}
+                        assert actual_gold==expected_gold,(selected,actual_gold,expected_gold)
+                else:assert p.memory[0xfe00]==0
+            assert bytes(p.memory[1,0x8fe0:0x9000])==bytes([
+                0,0,119,99,99,65,65,0,0,0,65,0,99,65,119,99,
+                0,0,99,99,65,65,0,0,0,0,0,0,65,65,99,99])
+            assert bytes(p.memory[0,0x8f40:0x8f50])==bytes([0]*8+[8,8]+[0]*6)
+            return expected
+        verify_markers()
+        x,y,_=points["Japori"]
+        gold=(248,208,72)
+        assert img.getpixel((x+8-4,y+16))==gold
+        # Inspect the actual background bits as the cursor may cover a
+        # corner. BG pattern address follows LCDC's signed/unsigned mode.
+        def pixel_index(x,y):
+            tile=p.memory[0,0x9800+(2+y//8)*32+1+x//8]
+            if p.memory[0xff40]&0x10:
+                addr=0x8000+tile*16
+            else:
+                addr=0x9000+(tile if tile<128 else tile-256)*16
+            lo,hi=p.memory[1,addr+2*(y%8):addr+2*(y%8)+2]
+            bit=7-x%8
+            return ((lo>>bit)&1)|(((hi>>bit)&1)<<1)
+        for name in ("Japori","Utopia"):
+            x,y,reachable=points[name]
+            assert 4<=x<140 and 4<=y<100 and reachable
+            assert pixel_index(x,y)==2,(name,x,y)
+            assert all(pixel_index(x+dx,y+dy)==3 for dx in (-3,3) for dy in (-3,3)),name
+            assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-2,-3),(2,-3),(-3,2),(3,2))),name
+            assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-4,0),(4,0),(0,-4),(0,4),(-2,-2),(2,2))),name
+        ids=region(p,1,2,18,13)
+        assert sum(row.count(234) for row in ids)>30,"Sparse raster did not use shared blank tile"
+        assert bytes(p.memory[1,0x9800+12:0x9800+20])==bytes([2])*8
+        assert all(p.memory[0,0x9800+(2+y)*32]==235 and p.memory[0,0x9800+(2+y)*32+19]==235 for y in range(13))
+        # Use the canonical source, independently of the packed C atlas.
+        # Check both actual HUD VRAM patterns and proportional chart labels.
+        import json
+        source=(Path(__file__).resolve().parent/"ui_glyphs.mjs").read_text()
+        def glyphs(name):
+            start=source.index("{",source.index("export const "+name))
+            end=source.index("\n};",start)
+            return json.loads(source[start:end+2])
+        font=glyphs("CONSOLE_GLYPHS")
+        headings=glyphs("HEADING_GLYPHS")
+        # Audit all packed names, not just the handful visible in this
+        # fixture, independently from the JS generator and C renderer.
+        import re
+        packed_source=(Path(__file__).resolve().parent.parent/"src/local_chart_font.h").read_text()
+        def table(name):
+            start=packed_source.index("{",packed_source.index(name+"["))
+            end=packed_source.index("};",start)
+            return [int(v) for v in re.findall(r"\d+",re.sub(r"/\*.*?\*/","",packed_source[start+1:end]))]
+        widths=table("label_widths")
+        offsets=table("label_offsets")
+        masks=table("label_pixels")
+        assert len(widths)==len(offsets)==120
+        end=0
+        for index,name in enumerate(points):
+            width=sum(len(font[ch][0])+1 for ch in name)-1
+            stride=(width+7)//8
+            expected=[0]*(stride*7)
+            x=0
+            for ch in name:
+                for y,line in enumerate(font[ch]):
+                    for k,bit in enumerate(line):
+                        if bit=="1":expected[y*stride+(x+k)//8]|=128>>((x+k)%8)
+                x+=len(font[ch][0])+1
+            assert widths[index]==width and offsets[index]==end,name
+            assert masks[end:end+len(expected)]==expected,name
+            end+=len(expected)
+        assert end==len(masks)
+        def read_pattern(tile):
+            addr=0x8000+tile*16 if p.memory[0xff40]&0x10 else 0x9000+(tile if tile<128 else tile-256)*16
+            return bytes(p.memory[0,addr:addr+16])
+        def expected_pattern(rows,yoffset):
+            data=[]
+            for y in range(8):
+                line=rows[y-yoffset] if 0<=y-yoffset<len(rows) else ""
+                value=int(line,2)<<(8-len(line)-(8-len(line))//2) if line else 0
+                data.extend((value,value))
+            return bytes(data)
+        thin_base=0 if os.environ.get("ST_LOCAL_RESIDENT_FONT_TEST")=="1" else 96
+        for ch,rows in font.items():
+            assert read_pattern(thin_base+ord(ch)-32)==expected_pattern(rows,1),ch
+        # The slash is thin, unlike its neighboring heading letters.
+        assert region(p,4,0,1,1)[0][0]==thin_base+ord("/")-32
+        for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+            assert read_pattern(191+ord(ch)-65)==expected_pattern(headings[ch],0),ch
+        top=region(p,0,0,20,1)[0]
+        assert top[0:3]==[204,191,212],top
+        def verify_tech_key(known):
+            assert region(p,5,1,8,1)[0]==list(range(217,225))
+            expected=bytes([2]*5+[0,0,3,3,5,5,7,7]+[2]+[4 if known else 2]*6)
+            assert map_attributes(p)[1]==expected
+            hues=((24,15,9),(31,23,19),(13,24,14),(22,31,21),
+                  (9,21,28),(21,28,31),(24,14,29),(31,24,31))
+            image=p.screen.image.convert("RGB")
+            for n,hue in enumerate(hues):
+                pattern=expected_pattern(font[str(n)],1)
+                packed=bytes(value if (i%2)==(n%2) else 0 for i,value in enumerate(pattern))
+                assert read_pattern(217+n)==packed
+                expected_rgb=tuple(value*8 for value in hue)
+                for y in range(8):
+                    for x in range(8):
+                        if pattern[2*y]&(128>>x):
+                            assert image.getpixel((40+n*8+x,8+y))==expected_rgb,(n,x,y)
+        def has_label(name,ink):
+            x,y,_=points[name]
+            width=sum(len(font[ch][0])+1 for ch in name)-1
+            positions=((x+7,y-3),(x-width-6,y-3),(x-width//2,y-13),(x-width//2,y+7))
+            for lx,ly in positions:
+                if lx<2 or ly<2 or lx+width>142 or ly+7>102:continue
+                offset=0
+                good=True
+                for ch in name:
+                    for ry,line in enumerate(font[ch]):
+                        for k,bit in enumerate(line):
+                            if bit=="1" and pixel_index(lx+offset+k,ly+ry)!=ink:
+                                good=False
+                    offset+=len(font[ch][0])+1
+                if good:return True
+            return False
+        assert has_label(home,2),"Current system name missing from local raster"
+        assert has_label("Japori",3) and has_label("Utopia",3),"Known nearby objective names missing"
+        assert any(has_label(name,2) for name,(_,_,reachable) in points.items()
+                   if reachable and name not in ("Japori","Utopia")), "No labeled ordinary destination"
+        # Ring geometry is retained independently of the color overlays.
+        if fuel:assert pixel_index(72+scale*fuel,52) in (1,2,3)
+        assert sum(1 for y in range(16,120) for x in range(8,152)
+                   if img.getpixel((x,y))==gold)>9
+        p.screen.image.save("build/smoke/navigator-local-tracked.png")
+        first=snapshot()
+        press(p,"down")
+        second=snapshot()
+        assert second!=first,"No selectable local target change"
+        press(p,"up")
+        assert snapshot()==first
+        p.button_press("down")
+        for move in range(1,9):
+            p.tick(1,render=False)
+            if move==2:p.button_release("down")
+            if region(p,0,0,20,18)==second[0] and map_attributes(p)==second[1]:
+                p.button_release("down");p.tick(4)
+                assert snapshot()==second
+                break
+        else:raise AssertionError("Local cursor exceeded eight frames")
+        press(p,"up")
+        assert snapshot()==first
+        press(p,"a")
+        assert screen_lines(p)[3].startswith("Target:")
+        assert not p.memory[0xff40]&2,"Local sprite leaked into warp confirmation"
+        press(p,"b")
+        assert snapshot()==first
+        press(p,"start")
+        assert snapshot()==original and not p.memory[0xff40]&2
+        press(p,"b")
+        hub=screen_lines(p)
+        assert hub[17] in HUB_FOOTERS,hub
+        press(p,"b")
+        assert snapshot()==first,"Direct B local entry differs from START map scale"
+        press(p,"b")
+        assert screen_lines(p)==hub and not p.memory[0xff40]&2
+        assert banks()==initial,"Map browsing changed a career"
+        press(p,"select");press(p,"right");press(p,"select")
+        for _ in range(9):
+            if "> Utopia" in screen_lines(p):break
+            press(p,"down")
+        else:raise AssertionError(screen_lines(p))
+        press(p,"a");press(p,"b");press(p,"b")
+        open_hub_option(p,"GALAXY MAP");local_entry()
+        assert local_rows()[1].startswith("Goal: Utopia") and local_rows()[1].endswith("pc")
+        x,y,_=points["Utopia"]
+        assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-5,0),(5,0),(0,-5),(0,5)))
+        verify_markers()
+        p.screen.image.save("build/smoke/navigator-local-objective.png")
+        # Track and select the same nearby goal. The selected mask
+        # must not erase the four extra tracked tips at radius five.
+        for _ in range(3):
+            if local_rows()[15].split()[0]=="*Utopia":break
+            press(p,"right")
+        else:raise AssertionError(("Tracked Utopia was not selectable",local_rows()))
+        verify_markers()
+        ux,uy,_=points["Utopia"]
+        image=p.screen.image.convert("RGB")
+        assert all(image.getpixel((8+ux+dx,16+uy+dy))==(248,208,72)
+                   for dx,dy in ((-5,0),(5,0),(0,-5),(0,5)))
+        selected_image=snapshot()
+        press(p,"down")
+        assert local_rows()[15].split()[0]!="*Utopia"
+        # Leaving the goal restores the original gold square/diamond
+        # without a stale white pixel or dark selection gap.
+        image=p.screen.image.convert("RGB")
+        for dy in range(-5,6):
+            for dx in range(-5,6):
+                if (max(abs(dx),abs(dy))==3 or abs(dx)+abs(dy)==4 or
+                    (abs(dx)+abs(dy)==5 and (dx==0 or dy==0))):
+                    assert image.getpixel((8+ux+dx,16+uy+dy))==(248,208,72),(dx,dy)
+        press(p,"up")
+        assert snapshot()==selected_image
+        p.screen.image.save("build/smoke/navigator-local-tracked-selected.png")
+        press(p,"b");press(p,"select");press(p,"right");press(p,"select");press(p,"select")
+        press(p,"b");press(p,"b")
+        open_hub_option(p,"GALAXY MAP");local_entry()
+        assert local_rows()[1]=="Tech 01234567 *Quest"
+        verify_tech_key(True)
+        p.screen.image.save("build/smoke/navigator-local-clear.png")
+        # A reachable quest is simultaneously gold and selected white.
+        # The background star remains intact; the white/gold overlay
+        # separates the colors with space pixels without a redraw.
+        for _ in range(3):
+            press(p,"right")
+            selected=local_rows()[15].split()[0].lstrip("*")
+            if selected in ("Utopia","Japori"):break
+        else:raise AssertionError(("Quest shortcut did not select a nearby objective",local_rows()))
+        assert local_rows()[15].startswith("*"+selected)
+        x,y,reachable=points[selected]
+        assert reachable
+        verify_markers()
+        image=p.screen.image.convert("RGB")
+        for dx,dy in ((-3,-3),(3,-3),(-3,3),(3,3)):
+            assert image.getpixel((8+x+dx,16+y+dy))==(248,248,232),"White quest corner missing"
+        for dx,dy in ((-4,0),(4,0),(0,-4),(0,4)):
+            assert image.getpixel((8+x+dx,16+y+dy))==(248,208,72),"Gold star tip hidden"
+        assert pixel_index(x+3,y+3)==3
+        p.screen.image.save("build/smoke/navigator-local-selected-quest.png")
+        press(p,"a")
+        assert "Target: "+selected==screen_lines(p)[3]
+        press(p,"b")
+        assert p.screen.image.convert("RGB").tobytes()==image.tobytes()
+        press(p,"b")
+        assert screen_lines(p)[17] in HUB_FOOTERS
+        assert banks()==initial,"Local chart or tracking wrote SRAM"
+        print(f"LOCAL_CHART entry {frames}f; cursor {move}f; exact relative coordinates, tracking, confirmation, no SRAM writes",flush=True)
+    finally:p.stop(save=False)
+    # Compare the same generated galaxy and starting tank without any
+    # active missions. This is the ordinary trading map, not a cleared
+    # tracker on a save that still has three active objectives.
+    normalrom=directory/"local-trade-chart.gbc"
+    shutil.copyfile(build_rom,normalrom)
+    normalrom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+        [planner.resolve(),"--local-trade-chart"]))
+    p=boot(normalrom)
+    try:
+        press(p,"a",settle=1200)
+        initial=banks()
+        q=subprocess.check_output([planner.resolve(),"--quest-coordinates"],input=initial[0]).decode().splitlines()
+        assert len(q)==1 and q[0].startswith("HOME "),q
+        data2=subprocess.check_output([planner.resolve(),"--local-coordinates"],input=initial[0]).decode().splitlines()
+        assert data2==data,"Ordinary-trading comparison must preserve exact geometry and tank"
+        open_hub_option(p,"GALAXY MAP")
+        ordinaryframes=local_entry()
+        assert local_rows()[1]=="Tech 01234567 + Warp"
+        assert local_rows()[17]=="U/D Pick A:Go B:Port"
+        verify_tech_key(False)
+        # No hidden or artificially activated quest art anywhere in the
+        # background. Every actual star still uses the true range color.
+        assert all(pixel_index(x,y)!=3 for y in range(104) for x in range(144))
+        for name,(x,y,reachable) in points.items():
+            if 0<=x<144 and 0<=y<104:
+                assert pixel_index(x,y)==(2 if reachable or name==home else 1),(name,x,y)
+        verify_markers()
+        p.screen.image.save("build/smoke/navigator-local-trading.png")
+        first=snapshot()
+        press(p,"down")
+        verify_markers()
+        assert snapshot()!=first
+        p.screen.image.save("build/smoke/navigator-local-trading-next.png")
+        press(p,"up")
+        verify_markers()
+        assert snapshot()==first
+        press(p,"b")
+        assert screen_lines(p)[17] in HUB_FOOTERS
+        assert not p.memory[0xff40]&2 and banks()==initial
+        print(f"LOCAL_CHART ordinary trading entry {ordinaryframes}f, technology hues, one cursor, no quest art or SRAM writes",flush=True)
+    finally:p.stop(save=False)
+    # Same galaxy and tank, less remaining fuel: gold goals outside
+    # the ring stay visible. Neither U/D nor the quest shortcut may
+    # select an unaffordable-by-fuel normal hop. Wormholes retain their
+    # independent eligibility rule.
+    lowrom=directory/"local-low-fuel-quest.gbc"
+    shutil.copyfile(build_rom,lowrom)
+    lowrom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+        [planner.resolve(),"--local-low-fuel-quest"]))
+    p=boot(lowrom)
+    try:
+        press(p,"a",settle=1200)
+        initial=banks()
+        lowdata=subprocess.check_output([planner.resolve(),"--local-coordinates"],input=initial[0]).decode().splitlines()
+        _,lowhome,lhx,lhy,lfuel,ltank=lowdata[0].split()
+        assert (lowhome,int(lhx),int(lhy),int(lfuel),int(ltank))==(home,hx,hy,8,14)
+        lowpoints,lowmeta=decode_points(lowdata,hx,hy,3)
+        assert lowmeta==metadata and all(lowpoints[n][:2]==xy[:2] for n,xy in points.items())
+        points=lowpoints
+        out=[name for name in ("Utopia","Japori") if not points[name][2]]
+        assert out,"Expected an ordinary quest beyond the reduced fuel radius"
+        open_hub_option(p,"GALAXY MAP")
+        local_entry()
+        assert local_rows()[0].endswith("8/14pc")
+        assert local_rows()[1]=="Tech 01234567 *Quest"
+        verify_tech_key(True)
+        for name in out:
+            x,y,_=points[name]
+            assert 4<=x<140 and 4<=y<100
+            assert (x-72)**2+(y-52)**2>24**2
+            assert pixel_index(x,y)==1
+            assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-4,0),(4,0),(0,-4),(0,4)))
+        p.screen.image.save("build/smoke/navigator-local-out-of-range-quest.png")
+        # Walk a complete reachable-world cycle and exercise both
+        # quest shortcuts. No travel is committed.
+        for _ in range(sum(v[2] for v in points.values())+1):
+            selected=local_rows()[15].split()[0].lstrip("*")
+            assert selected not in out and points[selected][2],local_rows()
+            press(p,"down")
+        for key in ("left","right"):
+            press(p,key)
+            assert local_rows()[15].split()[0].lstrip("*") not in out
+        press(p,"b")
+        assert screen_lines(p)[17] in HUB_FOOTERS
+        assert banks()==initial
+        print("PASS: distant visible quests remain gold without becoming selectable warps",flush=True)
+    finally:p.stop(save=False)
+    # Same quest galaxy at the boundary: Utopia costs 12pc and
+    # Japori 13pc. Select Utopia while Japori is just beyond the
+    # circle. This is an actual controller-driven native capture.
+    edgerom=directory/"local-edge-quest.gbc"
+    shutil.copyfile(build_rom,edgerom)
+    edgerom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+        [planner.resolve(),"--local-edge-quest"]))
+    p=boot(edgerom)
+    try:
+        press(p,"a",settle=1200)
+        initial=banks()
+        edgedata=subprocess.check_output([planner.resolve(),"--local-coordinates"],input=initial[0]).decode().splitlines()
+        _,edgehome,ehx,ehy,efuel,etank=edgedata[0].split()
+        assert (edgehome,int(ehx),int(ehy),int(efuel),int(etank))==(home,hx,hy,12,14)
+        edgepoints,edgemeta=decode_points(edgedata,hx,hy,3)
+        assert edgemeta==metadata and all(edgepoints[n][:2]==xy[:2] for n,xy in points.items())
+        points=edgepoints
+        assert points["Utopia"][2] and not points["Japori"][2]
+        x,y,_=points["Japori"]
+        assert 36**2<(x-72)**2+(y-52)**2<=39**2
+        open_hub_option(p,"GALAXY MAP")
+        local_entry()
+        assert local_rows()[0].endswith("12/14pc")
+        press(p,"right")
+        assert local_rows()[15].startswith("*Utopia"),local_rows()
+        verify_markers()
+        assert pixel_index(x,y)==1
+        for dx,dy in ((-4,0),(4,0),(0,-4),(0,4)):
+            assert pixel_index(x+dx,y+dy)==3
+        ux,uy,_=points["Utopia"]
+        image=p.screen.image.convert("RGB")
+        for dx,dy in ((-3,-3),(3,-3),(-3,3),(3,3)):
+            assert image.getpixel((8+ux+dx,16+uy+dy))==(248,248,232)
+        for dx,dy in ((-4,0),(4,0),(0,-4),(0,4)):
+            assert image.getpixel((8+ux+dx,16+uy+dy))==(248,208,72)
+        p.screen.image.save("build/smoke/navigator-local-edge-quest.png")
+        press(p,"right")
+        assert local_rows()[15].startswith("*Utopia"),"Unreachable Japori selected"
+        press(p,"a")
+        assert screen_lines(p)[3]=="Target: Utopia"
+        press(p,"b")
+        assert p.screen.image.convert("RGB").tobytes()==image.tobytes()
+        press(p,"b")
+        assert screen_lines(p)[17] in HUB_FOOTERS
+        assert banks()==initial
+        print("PASS: one centered white/gold selected goal and one gold goal just beyond fuel range",flush=True)
+    finally:p.stop(save=False)
+    # A real fitted compactor keeps the wider view.
+    longrom=directory/"local-long-range.gbc"
+    shutil.copyfile(build_rom,longrom)
+    longrom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+        [planner.resolve(),"--equipment-overview"]))
+    p=boot(longrom)
+    try:
+        press(p,"a",settle=1200)
+        initial=banks()
+        data=subprocess.check_output([planner.resolve(),"--local-coordinates"],input=initial[0]).decode().splitlines()
+        _,home,hx,hy,fuel,tank=data[0].split()
+        hx,hy,fuel,tank=map(int,(hx,hy,fuel,tank))
+        assert tank==18
+        open_hub_option(p,"GALAXY MAP")
+        longframes=local_entry()
+        assert local_rows()[0].endswith(f"{fuel}/{tank}pc") and local_rows()[1]=="Tech 01234567 + Warp"
+        verify_tech_key(False)
+        points,metadata=decode_points(data,hx,hy,2)
+        verify_markers()
+        for name,(x,y,near) in points.items():
+            if name!=home and 0<=x<144 and 0<=y<104:
+                assert pixel_index(x,y)==(2 if near else 1),(name,x,y,near)
+        p.screen.image.save("build/smoke/navigator-local-long-range.png")
+        press(p,"b")
+        assert screen_lines(p)[17] in HUB_FOOTERS
+        assert not p.memory[0xff40]&2 and banks()==initial
+        print(f"LOCAL_CHART long-range entry {longframes}f, stable 2px/pc capacity scale",flush=True)
+    finally:p.stop(save=False)
+
+
 def main(build_rom, planner=None):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -650,6 +1261,8 @@ def main(build_rom, planner=None):
             check_blocked_voyage(build_rom,planner,Path(temp),"--voyage-fee-blocked","CANT PAY TRIP COSTS")
             check_blocked_voyage(build_rom,planner,Path(temp),"--voyage-debt-blocked","DEBT LIMIT: NO WARP")
             check_quest_navigation(build_rom, planner, Path(temp))
+            check_local_chart(build_rom, planner, Path(temp))
+            check_map_header_width(build_rom, planner, Path(temp))
             check_unquoted_sale(build_rom, planner, Path(temp))
             check_wreck_jettison(build_rom, planner, Path(temp))
             check_boarding(build_rom, planner, Path(temp))

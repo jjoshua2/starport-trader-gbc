@@ -64,6 +64,87 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
          * and packed GBC layout are genuine. The ROM must reject its state. */
         game.credits=4321u;
         game.leave_empty=3u;
+    } else if (!strcmp(type,"--ending-retired") || !strcmp(type,"--ending-defeated")){
+        game.days=173u;
+        if(!strcmp(type,"--ending-defeated")){
+            game.hull=0u;game.game_over=ST_CAREER_PENDING_DEFEAT;
+            if(!st_career_finish(&game,&scores,ST_CAREER_DEFEAT))return 1;
+        }else if(!st_career_finish(&game,&scores,ST_CAREER_RETIRED))return 1;
+    } else if (!strncmp(type,"--arrival-vista-",16u) &&
+               type[16]>='0' && type[16]<='7' &&
+               type[17]>='0' && type[17]<='4' && !type[18]) {
+        static const uint8_t groups[ST_POLITICS]={0,1,0,0,1,4,0,3,3,2,3,2,0,0,0,4,2};
+        uint8_t wanted=(uint8_t)(type[16]-'0'),accent=(uint8_t)(type[17]-'0');
+        uint8_t world,found=0u;
+        uint32_t seed;
+        for(seed=1u;seed<=128u && !found;seed++){
+            if(!st_game_new(&game,seed,0u))continue;
+            for(world=0u;world<ST_SYSTEMS;world++){
+                const STWorldMarket *m=&game.galaxy.systems[world].market;
+                if(m->tech==wanted && groups[m->politics]==accent &&
+                   st_map_is_reachable(&game,world)){found=1u;break;}
+            }
+        }
+        if(!found)return 1;
+        game.credits=100000UL;
+    } else if (!strncmp(type,"--dock-politics-",16u) &&
+               type[16]>='0' && type[16]<='7' && type[17]=='-' &&
+               type[18]>='0' && type[18]<='1' &&
+               type[19]>='0' && type[19]<='9' && !type[20]) {
+        uint8_t tech=(uint8_t)(type[16]-'0');
+        uint8_t politics=(uint8_t)((type[18]-'0')*10u+type[19]-'0');
+        uint8_t world,found=0u;
+        uint32_t seed;
+        if(politics>=ST_POLITICS || tech<st_politics[politics].min_tech ||
+           tech>st_politics[politics].max_tech)return 1;
+        /* Choose an actual generated system. Do not edit its politics,
+         * tech, prices or resources, nor invent impossible combinations. */
+        for(seed=0u;seed<=128u && !found;seed++){
+            if(seed && !st_game_new(&game,seed,2u))continue;
+            for(world=0u;world<ST_SYSTEMS;world++){
+                const STWorldMarket *m=&game.galaxy.systems[world].market;
+                if(m->tech==tech && m->politics==politics){
+                    game.current=world;found=1u;break;
+                }
+            }
+        }
+        if(!found)return 1;
+        st_game_mark_visited(&game,game.current);
+        st_game_quotes(&game);
+    } else if (!strncmp(type,"--dock-tech-",12u) &&
+               type[12]>='0' && type[12]<='7' && !type[13]) {
+        uint8_t wanted=(uint8_t)(type[12]-'0'),world;
+        for(world=0u;world<ST_SYSTEMS;world++)
+            if(game.galaxy.systems[world].market.tech==wanted)break;
+        if(world>=ST_SYSTEMS)return 1;
+        game.current=world;
+        st_game_mark_visited(&game,world);
+        st_game_quotes(&game);
+    } else if (!strcmp(type,"--dock-frontier-damage")) {
+        uint8_t world;
+        for(world=0u;world<ST_SYSTEMS;world++)
+            if(game.galaxy.systems[world].market.tech==0u)break;
+        if(world>=ST_SYSTEMS)return 1;
+        game.current=world;
+        game.preferences &= (uint16_t)~ST_PREF_AUTO_REPAIR;
+        game.hull=25u;
+        st_game_mark_visited(&game,world);
+        st_game_quotes(&game);
+    } else if (!strcmp(type,"--dock-upgrade")) {
+        game.galaxy.systems[game.current].market.tech=7u;
+        game.credits=500000UL;
+        st_game_quotes(&game);
+    } else if (!strcmp(type,"--dock-damage-99") || !strcmp(type,"--dock-damage-51") ||
+               !strcmp(type,"--dock-damage-50") || !strcmp(type,"--dock-damage-26") ||
+               !strcmp(type,"--dock-damage-25") || !strcmp(type,"--dock-damage-1")) {
+        game.galaxy.systems[game.current].market.tech=7u;
+        game.preferences &= (uint16_t)~ST_PREF_AUTO_REPAIR;
+        game.hull=!strcmp(type,"--dock-damage-99")?99u:
+                  !strcmp(type,"--dock-damage-51")?51u:
+                  !strcmp(type,"--dock-damage-50")?50u:
+                  !strcmp(type,"--dock-damage-26")?26u:
+                  !strcmp(type,"--dock-damage-25")?25u:1u;
+        st_game_quotes(&game);
     } else if (!strcmp(type, "--preview-charter")) {
         STHighScore result = { "COMMANDER", ST_SCORE_MOON, game.difficulty, 173u, 0 };
         game.days = result.days;
@@ -87,6 +168,32 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         if(!st_career_copy_name(game.commander_name,result.name))return 1;
         (void)st_scores_insert(&scores,&result);
         (void)st_scores_insert(&scores,&loss);
+    } else if (!strcmp(type,"--bank-frolix") || !strcmp(type,"--bank-tarchannen")){
+        uint8_t w;
+        const char *name=!strcmp(type,"--bank-frolix")?"Frolix":"Tarchannen";
+        for(w=0u;w<ST_SYSTEMS;w++)if(!strcmp(st_system_names[w],name))break;
+        if(w>=ST_SYSTEMS)return 1;
+        game.current=w;
+        st_game_quotes(&game);
+    } else if (!strcmp(type,"--news-browse") ||
+               !strcmp(type,"--news-refusal") ||
+               !strcmp(type,"--news-auto") ||
+               !strcmp(type,"--news-paid-long")) {
+        STNewsStory story;
+        game.preferences &= (uint16_t)~ST_PREF_NEWS_AUTO;
+        if(!strcmp(type,"--news-auto"))game.preferences|=ST_PREF_NEWS_AUTO;
+        if(!strcmp(type,"--news-refusal"))game.credits=0u;
+        if(!strcmp(type,"--news-paid-long")){
+            /* Synthetic legal codec state exercising long, personalized
+             * headlines, a positive event, and reverse/last-page browsing. */
+            if(!st_career_copy_name(game.commander_name,"ABCDEFGHIJKLMNOPQRST"))return 1;
+            game.days=65535u;
+            st_game_set_police_score(&game,-30);
+            game.port_news|=ST_PORT_NEWS_BIT(ST_PORT_GEMULON_RESCUED)|
+                            ST_PORT_NEWS_BIT(ST_PORT_LITTER);
+            if(st_news_buy(&game)!=ST_TRADE_OK || !st_news_story(&game,2u,&story))return 1;
+        }
+        if(!st_news_story(&game,0u,&story))return 1;
     } else if (!strcmp(type, "--ui-layout-extremes")) {
         STHighScore result={"ABCDEFGHIJKLMNOPQRST",ST_SCORE_RETIRED,2u,65535u,99999999L};
         /* Synthetic, current-format layout fixture. Not a claim of a
@@ -109,6 +216,19 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.news_paid=1u;
         game.port_news|=ST_PORT_NEWS_BIT(ST_PORT_GEMULON_RESCUED);
         (void)st_scores_insert(&scores,&result);
+    } else if (!strcmp(type,"--ship-quote-clean") ||
+               !strcmp(type,"--ship-quote-tribbles") ||
+               !strcmp(type,"--ship-quote-debt")){
+        /* Same generated Gnat, cash, condition, equipment and public
+         * market in each fixture. Only infestation/debt differ. */
+        game.credits=100000UL;
+        game.galaxy.systems[game.current].market.tech=7u;
+        st_game_quotes(&game);
+        if(strcmp(type,"--ship-quote-clean")){
+            game.cargo_quests.locations[ST_TRIBBLE_OFFER]=ST_EVENT_NO_LOCATION;
+            st_tribbles_set(&game,100u);
+        }
+        if(!strcmp(type,"--ship-quote-debt"))game.debt=100UL;
     } else if (!strcmp(type, "--equipment-sale-preview")) {
         game.credits=500000UL;
         game.galaxy.systems[game.current].market.tech=7u;
@@ -135,11 +255,15 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
     } else if (!strcmp(type,"--campaign-monster-offer")) {
         game.current=game.monster_offer;
         st_game_quotes(&game);
-    } else if (!strcmp(type,"--campaign-monster-fight") || !strcmp(type,"--campaign-dragonfly-fight")) {
+    } else if (!strcmp(type,"--campaign-monster-fight") || !strcmp(type,"--campaign-dragonfly-fight") ||
+               !strcmp(type,"--campaign-monster-reward") || !strcmp(type,"--campaign-dragonfly-reward") ||
+               !strcmp(type,"--campaign-lightning-shield") || !strcmp(type,"--campaign-lightning-shield-no-slot")) {
         uint8_t i;
         uint32_t seed;
         STGame trial;
-        uint8_t monster=!strcmp(type,"--campaign-monster-fight");
+        uint8_t monster=!strcmp(type,"--campaign-monster-fight") || !strcmp(type,"--campaign-monster-reward");
+        uint8_t shield=!strcmp(type,"--campaign-lightning-shield") || !strcmp(type,"--campaign-lightning-shield-no-slot");
+        uint8_t reward=shield || !strcmp(type,"--campaign-monster-reward") || !strcmp(type,"--campaign-dragonfly-reward");
         if(!st_game_new_commander(&game,83837UL,0u,4u,10u,3u,3u))return 1;
         game.current=monster?ST_BOSS_ACAMAR:ST_BOSS_ZALKON;
         game.monster_offer=game.dragonfly_offer=ST_EVENT_NO_LOCATION;
@@ -156,10 +280,43 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(st_game_encounter_action(&trial,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_WON)break;
         }
         if(seed>256u)return 1;
-    } else if (!strcmp(type,"--campaign-dragonfly-clue")) {
-        game.current=ST_BOSS_BARATAS;
+        if(reward){
+            /* Use the actual finishing volley rather than manufacturing
+             * a won flag. The full controller test still starts in combat. */
+            game=trial;
+            if(game.encounter.active || game.game_over ||
+               st_campaign_event(&game)!=(monster?ST_EVENT_MONSTER_REWARD:ST_EVENT_DRAGONFLY_REWARD))return 1;
+            if(shield){
+                if(st_campaign_accept(&game)!=ST_TRADE_OK ||
+                   st_campaign_event(&game)!=ST_EVENT_LIGHTNING_SHIELD)return 1;
+                if(!strcmp(type,"--campaign-lightning-shield-no-slot")){
+                    if(!st_shiptypes[game.ship_type].shield_slots)return 1;
+                    for(i=0u;i<st_shiptypes[game.ship_type].shield_slots;i++){
+                        game.shield[i]=0;game.shield_strength[i]=st_shields[0].power;
+                    }
+                }
+            }
+        }
+    } else if (!strcmp(type,"--campaign-dragonfly-clue") ||
+               !strcmp(type,"--campaign-dragonfly-clue-2") || !strcmp(type,"--campaign-dragonfly-clue-3")) {
+        game.dragonfly_status=!strcmp(type,"--campaign-dragonfly-clue-3")?3u:
+                              !strcmp(type,"--campaign-dragonfly-clue-2")?2u:1u;
+        game.current=st_boss_dragonfly_target(game.dragonfly_status);
         game.dragonfly_offer=ST_EVENT_NO_LOCATION;
-        game.dragonfly_status=1u;st_game_quotes(&game);
+        st_game_quotes(&game);
+        if(st_campaign_event(&game)!=ST_EVENT_DRAGONFLY_CLUE)return 1;
+    } else if (!strcmp(type,"--campaign-dragonfly-offer") || !strcmp(type,"--campaign-scarab-offer")) {
+        uint8_t scarab=!strcmp(type,"--campaign-scarab-offer");
+        uint32_t seed;
+        for(seed=1u;seed<=128u;seed++){
+            if(!st_game_new(&game,seed,2u))continue;
+            game.current=scarab?game.scarab_offer:game.dragonfly_offer;
+            if(game.current>=ST_SYSTEMS)continue;
+            if(scarab)game.reputation=40u;
+            st_game_quotes(&game);
+            if(st_campaign_event(&game)==(scarab?ST_EVENT_SCARAB_OFFER:ST_EVENT_DRAGONFLY_OFFER))break;
+        }
+        if(seed>128u)return 1;
     } else if (!strcmp(type, "--campaign-tonic-good") || !strcmp(type, "--campaign-tonic-old")) {
         uint32_t seed;
         uint8_t kind=!strcmp(type,"--campaign-tonic-good")?ST_ENC_BOTTLE_GOOD:ST_ENC_BOTTLE_OLD;
@@ -184,19 +341,23 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         s->opponent.ship.hull=s->opponent.ship.max_hull=kind==ST_ENC_BOTTLE_GOOD?10u:200u;
         s->player.hull=s->player.max_hull=game.hull;s->player.ship_type=game.ship_type;
         if(kind==ST_ENC_MARIE)s->opponent.cargo[ST_GOOD_CRYSTALS]=5u;
-    } else if (!strcmp(type, "--campaign-experiment") || !strcmp(type, "--campaign-experiment-reward")) {
+    } else if (!strcmp(type, "--campaign-experiment") || !strcmp(type, "--campaign-experiment-reward") ||
+               !strcmp(type,"--campaign-experiment-failed")) {
         uint32_t seed;
         for(seed=1u;seed<=128u;seed++){
             if(st_game_new(&game,seed,0u) && game.experiment_offer<ST_SYSTEMS)break;
         }
         if(seed>128u)return 1;
         game.current=game.experiment_offer;
-        if(!strcmp(type,"--campaign-experiment-reward")){
+        if(strcmp(type,"--campaign-experiment")){
             if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+            if(!strcmp(type,"--campaign-experiment-failed"))st_experiment_advance(&game,11u);
             game.current=ST_EX_DALED;game.fuel=0u;
+            if(st_campaign_event(&game)!=(!strcmp(type,"--campaign-experiment-failed")?
+                    ST_EVENT_EXPERIMENT_FAILED:ST_EVENT_EXPERIMENT_STOP))return 1;
         }
         st_game_quotes(&game);
-    } else if (!strcmp(type, "--campaign-scarab-reward")) {
+    } else if (!strcmp(type, "--campaign-scarab-reward") || !strcmp(type,"--campaign-hull-upgrade")) {
         uint32_t seed;
         for(seed=1u;seed<=128u;seed++){
             if(st_game_new(&game,seed,2u) && game.scarab_exit<ST_SYSTEMS)break;
@@ -205,6 +366,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.current=game.scarab_exit;game.scarab_offer=ST_EVENT_NO_LOCATION;
         game.scarab_status=ST_SCARAB_KILLED;
         st_game_quotes(&game);
+        if(!strcmp(type,"--campaign-hull-upgrade") &&
+           (st_campaign_accept(&game)!=ST_TRADE_OK || st_campaign_event(&game)!=ST_EVENT_HULL_UPGRADE))return 1;
     } else if (!strcmp(type, "--campaign-lottery")) {
         uint32_t seed;
         for(seed=1;seed<=128u;seed++){
@@ -231,7 +394,25 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         st_boss_set_monster_hull(&game,0u);
         game.dragonfly_status=5u;game.dragonfly_offer=ST_EVENT_NO_LOCATION;
         game.experiment_status=ST_EX_READY;game.experiment_offer=ST_EVENT_NO_LOCATION;
-    } else if (!strcmp(type, "--powercut-moon")) {
+    } else if (!strcmp(type, "--campaign-quest-wormhole")) {
+        /* A revealed moon destination at the exit of a generated directed
+         * wormhole. Zero fuel and insufficient fees distinguish map
+         * selectability from geometric distance and affordability. */
+        uint32_t seed;
+        uint8_t i,found=0u;
+        for(seed=1u;seed<=1024u && !found;++seed){
+            if(!st_game_new(&game,seed,2u))return 1;
+            for(i=0u;i<ST_WORMHOLES;i++){
+                if(game.galaxy.wormholes[(i+1u)%ST_WORMHOLES]!=ST_EVENT_UTOPIA)continue;
+                game.current=game.galaxy.wormholes[i];found=1u;break;
+            }
+        }
+        if(!found)return 1;
+        game.campaign.moon_bought=1u;
+        game.fuel=0u;game.credits=49u;
+        st_game_mark_visited(&game,game.current);st_game_quotes(&game);
+        if(!st_map_is_reachable(&game,ST_EVENT_UTOPIA))return 1;
+    } else if (!strcmp(type, "--powercut-moon") || !strcmp(type,"--campaign-moon-claim")) {
         /* Isolate the final actual ROM claim, not a synthetic final result.
          * Begin from a valid generated offer and buy the moon via the real API. */
         if(!moon_fixture(&game) || st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
@@ -239,75 +420,245 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         st_game_mark_visited(&game,game.current);
         st_game_quotes(&game);
         if(st_campaign_event(&game)!=ST_EVENT_MOON_CLAIM)return 1;
-    } else if (!strcmp(type, "--campaign-moon")) {
+    } else if (!strcmp(type, "--campaign-moon") || !strcmp(type, "--campaign-moon-poor")) {
         if (!moon_fixture(&game)) {
             fputs("Could not generate reachable moon fixture\n", stderr);
             return 1;
         }
-    } else if (!strcmp(type, "--campaign-jarek") || !strcmp(type, "--campaign-jarek-delivery")) {
+        if(!strcmp(type,"--campaign-moon-poor")){
+            /* Offer unlocks at 400k net worth, but costs 500k cash. */
+            game.credits=450000UL;
+            if(st_campaign_event(&game)!=ST_EVENT_MOON_SALE)return 1;
+        }
+    } else if (!strcmp(type, "--campaign-jarek") || !strcmp(type, "--campaign-jarek-delivery") || !strcmp(type, "--campaign-jarek-no-berth")) {
         game.current=game.campaign_extra.jarek_location;
         if(game.current>=ST_SYSTEMS)return 1;
         game.credits=200000UL;
         game.galaxy.systems[game.current].market.tech=7u;
         st_game_quotes(&game);
-        if(st_game_purchase_ship(&game,4u)!=ST_TRADE_OK)return 1;
+        if(strcmp(type,"--campaign-jarek-no-berth") && st_game_purchase_ship(&game,4u)!=ST_TRADE_OK)return 1;
+        if(!strcmp(type,"--campaign-jarek-no-berth") && st_campaign_event(&game)!=ST_EVENT_JAREK_PICKUP)return 1;
         if(!strcmp(type,"--campaign-jarek-delivery")){
             if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
             game.current=ST_EVENT_DEVIDIA;
             st_game_quotes(&game);
         }
-    } else if (!strcmp(type, "--campaign-wild") || !strcmp(type, "--campaign-wild-delivery")) {
+    } else if (!strcmp(type, "--campaign-wild") || !strcmp(type, "--campaign-wild-delivery") || !strcmp(type, "--campaign-wild-unarmed")) {
         if(!st_game_new_commander(&game,83837UL,2u,2u,3u,8u,7u))return 1;
         game.current=game.wild.location;
         if(game.current>=ST_SYSTEMS)return 1;
         game.credits=200000UL;
         game.galaxy.systems[game.current].market.tech=7u;
         st_game_quotes(&game);
-        if(st_game_purchase_ship(&game,4u)!=ST_TRADE_OK ||
-           st_game_buy_equipment(&game,ST_EQUIP_WEAPON,1u)!=ST_TRADE_OK)return 1;
+        if(st_game_purchase_ship(&game,4u)!=ST_TRADE_OK)return 1;
+        if(strcmp(type,"--campaign-wild-unarmed") && st_game_buy_equipment(&game,ST_EQUIP_WEAPON,1u)!=ST_TRADE_OK)return 1;
         st_game_set_police_score(&game,-6);
+        if(st_campaign_event(&game)!=ST_EVENT_WILD_PICKUP)return 1;
         if(!strcmp(type,"--campaign-wild-delivery")){
             if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
             game.current=ST_EVENT_KRAVAT;
             st_game_quotes(&game);
         }
-    } else if (!strcmp(type, "--campaign-gemulon")) {
+    } else if (!strcmp(type,"--campaign-medicine-delivery") ||
+               !strcmp(type,"--campaign-artifact-delivery")) {
+        uint8_t artifact=!strcmp(type,"--campaign-artifact-delivery");
+        uint8_t pickup=artifact?ST_EVENT_ARTIFACT_PICKUP:ST_EVENT_MEDICINE_PICKUP;
+        uint8_t delivery=artifact?ST_EVENT_ARTIFACT_DELIVERY:ST_EVENT_MEDICINE_DELIVERY;
+        uint8_t world,found=0u;
         uint32_t seed;
-        uint8_t i;
+        /* Start a legal generated offer, accept it via the production
+         * rules, then place the fixture at the disclosed delivery world. */
+        for(seed=1u;seed<=128u && !found;seed++){
+            if(!st_game_new(&game,seed,2u))continue;
+            game.credits=20000UL;
+            for(world=0u;world<ST_SYSTEMS;world++){
+                game.current=world;
+                if(st_campaign_event(&game)==pickup)break;
+            }
+            if(world==ST_SYSTEMS)continue;
+            st_game_mark_visited(&game,game.current);
+            st_game_quotes(&game);
+            if(st_campaign_accept(&game)!=ST_TRADE_OK)continue;
+            if(artifact){
+                for(world=0u;world<ST_SYSTEMS;world++){
+                    game.current=world;
+                    if(st_campaign_event(&game)==delivery)break;
+                }
+                if(world==ST_SYSTEMS)continue;
+            }else game.current=ST_EVENT_JAPORI;
+            if(st_campaign_event(&game)==delivery)found=1u;
+        }
+        if(!found)return 1;
+        st_game_mark_visited(&game,game.current);
+        st_game_quotes(&game);
+    } else if (!strcmp(type,"--campaign-medicine-offer") ||
+               !strcmp(type,"--campaign-medicine-no-space") ||
+               !strcmp(type,"--campaign-artifact-offer")) {
+        uint8_t wanted=!strcmp(type,"--campaign-artifact-offer")?ST_EVENT_ARTIFACT_PICKUP:ST_EVENT_MEDICINE_PICKUP;
+        uint8_t world,found=0u;
+        uint32_t seed;
+        for(seed=1u;seed<=128u && !found;seed++){
+            if(!st_game_new(&game,seed,2u))continue;
+            for(world=0u;world<ST_SYSTEMS;world++){
+                game.current=world;
+                if(st_campaign_event(&game)==wanted){found=1u;break;}
+            }
+        }
+        if(!found)return 1;
+        st_game_mark_visited(&game,game.current);
+        st_game_quotes(&game);
+        if(!strcmp(type,"--campaign-medicine-no-space")){
+            game.cargo[ST_GOOD_WATER]=st_game_cargo_bays(&game);
+            game.cost_basis[ST_GOOD_WATER]=10UL*game.cargo[ST_GOOD_WATER];
+        }
+        if(st_campaign_event(&game)!=wanted)return 1;
+    } else if (!strcmp(type,"--campaign-sealed-cargo") ||
+               !strcmp(type,"--campaign-sealed-cargo-poor") ||
+               !strcmp(type,"--campaign-invasion-offer")) {
+        uint8_t wanted=!strcmp(type,"--campaign-invasion-offer")?ST_EVENT_INVASION_WARNING:ST_EVENT_CARGO;
+        uint8_t world,found=0u;
+        uint32_t seed;
+        for(seed=1u;seed<=128u && !found;seed++){
+            if(!st_game_new(&game,seed,2u))continue;
+            for(world=0u;world<ST_SYSTEMS;world++){
+                game.current=world;
+                if(st_campaign_event(&game)==wanted){found=1u;break;}
+            }
+        }
+        if(!found)return 1;
+        st_game_mark_visited(&game,game.current);
+        st_game_quotes(&game);
+        if(!strcmp(type,"--campaign-sealed-cargo-poor"))game.credits=999UL;
+        if(st_campaign_event(&game)!=wanted)return 1;
+    } else if (!strcmp(type, "--campaign-gemulon") ||
+               !strcmp(type,"--campaign-gemulon-failed") ||
+               !strcmp(type,"--campaign-compactor") ||
+               !strcmp(type,"--campaign-compactor-no-slot")) {
+        uint32_t seed;
+        uint8_t i,failed=!strcmp(type,"--campaign-gemulon-failed");
+        uint8_t reward=!strncmp(type,"--campaign-compactor",20u);
         for(seed=1u;seed<=128u;seed++){
             if(st_game_new(&game,seed,2u) && game.campaign_extra.invasion_location<ST_SYSTEMS)break;
         }
         if(seed>128u)return 1;
         game.current=game.campaign_extra.invasion_location;
         st_game_quotes(&game);
-        if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
-        for(i=0u;i<6u;i++)st_campaign_advance(&game);
+        if(st_campaign_event(&game)!=ST_EVENT_INVASION_WARNING ||
+           st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+        for(i=0u;i<(failed?7u:6u);i++)st_campaign_advance(&game);
         game.current=ST_EVENT_GEMULON;
         st_game_quotes(&game);
-    } else if (!strcmp(type, "--campaign-tribbles")) {
-        game.current=game.cargo_quests.locations[ST_TRIBBLE_OFFER];
-        game.credits=2000u;
+        if(st_campaign_event(&game)!=(failed?ST_EVENT_INVASION_FAILED:ST_EVENT_INVASION_RESCUED))return 1;
+        if(reward){
+            if(st_campaign_accept(&game)!=ST_TRADE_OK ||
+               st_campaign_event(&game)!=ST_EVENT_COMPACTOR)return 1;
+            if(!strcmp(type,"--campaign-compactor-no-slot")){
+                /* Starting Gnat has one gadget slot. Fill it with the
+                 * standard extra-bay gadget; reward must not overwrite it. */
+                if(!st_shiptypes[game.ship_type].gadget_slots)return 1;
+                for(i=0u;i<st_shiptypes[game.ship_type].gadget_slots;i++)game.gadget[i]=0;
+            }
+            game.fuel=3u;
+            st_game_quotes(&game);
+        }
+    } else if (!strcmp(type,"--campaign-skill-offer") || !strcmp(type,"--campaign-skill-poor") ||
+               !strcmp(type,"--campaign-record-offer") || !strcmp(type,"--campaign-record-poor")) {
+        uint8_t record=!strncmp(type,"--campaign-record-",18u);
+        uint8_t poor=strstr(type,"-poor")!=NULL;
+        uint8_t wanted=record?ST_EVENT_ERASE_RECORD:ST_EVENT_SKILL;
+        uint8_t world,found=0u;
+        uint32_t seed;
+        for(seed=1u;seed<=128u && !found;seed++){
+            if(!st_game_new(&game,seed,2u))continue;
+            game.credits=poor?(record?4999UL:2999UL):20000UL;
+            if(record)st_game_set_police_score(&game,-6);
+            for(world=0u;world<ST_SYSTEMS;world++){
+                game.current=world;
+                if(st_campaign_event(&game)==wanted){found=1u;break;}
+            }
+        }
+        if(!found)return 1;
+        st_game_mark_visited(&game,game.current);
         st_game_quotes(&game);
-    } else if (!strcmp(type, "--campaign-tribble-sale")) {
+        if(st_campaign_event(&game)!=wanted)return 1;
+    } else if (!strcmp(type, "--campaign-tribbles") || !strcmp(type,"--campaign-tribbles-poor")) {
+        game.current=game.cargo_quests.locations[ST_TRIBBLE_OFFER];
+        game.credits=!strcmp(type,"--campaign-tribbles-poor")?999UL:2000UL;
+        st_game_quotes(&game);
+        if(st_campaign_event(&game)!=ST_EVENT_TRIBBLE_BUY)return 1;
+    } else if (!strcmp(type, "--campaign-tribble-sale") ||
+               !strcmp(type,"--campaign-tribble-sale-odd") ||
+               !strcmp(type,"--campaign-tribble-sale-one") ||
+               !strcmp(type,"--campaign-tribble-sale-small")) {
+        uint32_t population=!strcmp(type,"--campaign-tribble-sale-odd")?99999UL:
+                            !strcmp(type,"--campaign-tribble-sale-one")?1UL:
+                            !strcmp(type,"--campaign-tribble-sale-small")?125UL:100000UL;
         game.current=game.cargo_quests.locations[ST_TRIBBLE_FIRST_BUYER];
         game.cargo_quests.locations[ST_TRIBBLE_OFFER]=ST_EVENT_NO_LOCATION;
-        st_tribbles_set(&game,100000UL);
+        game.credits=1000UL;
+        st_tribbles_set(&game,population);
         st_game_quotes(&game);
-    } else if (!strcmp(type, "--campaign-reactor")) {
+        if(st_campaign_event(&game)!=ST_EVENT_TRIBBLE_SELL)return 1;
+    } else if (!strcmp(type, "--campaign-reactor") ||
+               !strcmp(type,"--campaign-reactor-with-wild") || !strcmp(type,"--campaign-reactor-no-space")) {
         uint32_t seed;
+        uint8_t with_wild=!strcmp(type,"--campaign-reactor-with-wild");
         for(seed=1u;seed<=128u;seed++){
-            if(st_game_new(&game,seed,2u) && game.cargo_quests.locations[ST_REACTOR_OFFER]<ST_SYSTEMS)break;
+            if(st_game_new(&game,seed,2u) && game.cargo_quests.locations[ST_REACTOR_OFFER]<ST_SYSTEMS &&
+               (!with_wild || game.wild.location<ST_SYSTEMS))break;
         }
         if(seed>128u)return 1;
+        if(with_wild){
+            game.current=game.wild.location;game.credits=200000UL;
+            game.galaxy.systems[game.current].market.tech=7u;st_game_quotes(&game);
+            if(st_game_purchase_ship(&game,4u)!=ST_TRADE_OK ||
+               st_game_buy_equipment(&game,ST_EQUIP_WEAPON,1u)!=ST_TRADE_OK)return 1;
+            st_game_set_police_score(&game,-6);
+            if(st_campaign_event(&game)!=ST_EVENT_WILD_PICKUP || st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+        }
         game.current=game.cargo_quests.locations[ST_REACTOR_OFFER];
         game.police_score=-6;game.reputation=40u;
         st_game_quotes(&game);
-    } else if (!strcmp(type, "--campaign-reactor-delivery")) {
+        if(!strcmp(type,"--campaign-reactor-no-space")){
+            game.cargo[ST_GOOD_WATER]=st_game_cargo_bays(&game);
+            game.cost_basis[ST_GOOD_WATER]=10UL*game.cargo[ST_GOOD_WATER];
+        }
+        if(st_campaign_event(&game)!=ST_EVENT_REACTOR_PICKUP)return 1;
+    } else if (!strcmp(type,"--campaign-port-alerts") ||
+               !strcmp(type,"--campaign-port-loan") ||
+               !strcmp(type,"--campaign-port-last-warp")){
+        game.days=5u;game.cargo_quests.reactor=18u;
+        game.cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
+        game.cargo_quests.notice=ST_CARGO_NOTICE_DANGER;
+        game.debt=74999UL;
+        if(!strcmp(type,"--campaign-port-alerts")){
+            game.debt=ST_MAX_CREDITS;
+            game.preferences&=(uint16_t)~ST_PREF_LOAN_REMIND;
+            game.experiment_status=ST_EX_FAILED;game.experiment_offer=ST_EVENT_NO_LOCATION;
+            game.experiment_news=ST_EX_NEWS_FAILURE;
+        }else if(!strcmp(type,"--campaign-port-last-warp")){
+            game.cargo_quests.reactor=19u;
+            game.cargo_quests.notice=ST_CARGO_NOTICE_NONE;
+            game.preferences&=(uint16_t)~ST_PREF_LOAN_REMIND;
+        }
+    } else if (!strcmp(type, "--campaign-reactor-delivery") ||
+               !strcmp(type,"--campaign-morgan-laser") ||
+               !strcmp(type,"--campaign-morgan-laser-no-slot")) {
         game.cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
         game.cargo_quests.reactor=5u;
         game.current=ST_REACTOR_NIX;
         game.weapon[0]=-1;
         st_game_quotes(&game);
+        if(st_campaign_event(&game)!=ST_EVENT_REACTOR_DELIVER)return 1;
+        if(strcmp(type,"--campaign-reactor-delivery")){
+            if(st_campaign_accept(&game)!=ST_TRADE_OK ||
+               st_campaign_event(&game)!=ST_EVENT_MORGAN_LASER)return 1;
+            if(!strcmp(type,"--campaign-morgan-laser-no-slot")){
+                uint8_t i;
+                if(!st_shiptypes[game.ship_type].weapon_slots)return 1;
+                for(i=0u;i<st_shiptypes[game.ship_type].weapon_slots;i++)game.weapon[i]=0;
+            }
+        }
     } else if (!strncmp(type, "--enc-action-", 13u)) {
         STEncounterSession *s=&game.encounter.session;
         const char *action=type+13u;
@@ -357,13 +708,19 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                !strcmp(type,"--continuous-expected") ||
                !strcmp(type,"--continuous-shield-stop") || !strcmp(type,"--continuous-heavy-stop") ||
                !strcmp(type,"--continuous-shield-only") ||
-               !strcmp(type,"--continuous-wreck") || !strcmp(type,"--continuous-wreck-auto")) {
+               !strcmp(type,"--continuous-wreck") || !strcmp(type,"--continuous-wreck-auto") ||
+               !strcmp(type,"--continuous-wreck-small") || !strcmp(type,"--continuous-wreck-medium") ||
+               !strcmp(type,"--continuous-style-beam") || !strcmp(type,"--continuous-style-military") ||
+               !strcmp(type,"--continuous-style-morgan") || !strcmp(type,"--continuous-style-wear")) {
         STGame trial;
         STEncounterSession *s=&game.encounter.session;
         uint8_t act=!strcmp(type,"--continuous-flee")?ST_ENC_ACTION_FLEE:ST_ENC_ACTION_ATTACK;
         uint8_t low=(uint8_t)(!strcmp(type,"--continuous-low-hull"));
         uint8_t shield_only=(uint8_t)(!strcmp(type,"--continuous-shield-only"));
-        uint8_t wreck=!strcmp(type,"--continuous-wreck-auto")?2u:!strcmp(type,"--continuous-wreck")?1u:0u;
+        uint8_t wreck=!strcmp(type,"--continuous-wreck-auto")?2u:!strncmp(type,"--continuous-wreck",18u)?1u:0u;
+        uint8_t style=!strcmp(type,"--continuous-style-beam")?1u:!strcmp(type,"--continuous-style-military")?2u:
+                      !strcmp(type,"--continuous-style-morgan")?3u:!strcmp(type,"--continuous-style-wear")?4u:0u;
+        uint8_t opponent=!strcmp(type,"--continuous-wreck-small")?1u:!strcmp(type,"--continuous-wreck-medium")?5u:8u;
         uint8_t safety=!strcmp(type,"--continuous-shield-stop")?ST_AUTO_PAUSE_SHIELD:
                        !strcmp(type,"--continuous-heavy-stop")?ST_AUTO_PAUSE_HEAVY:0u;
         unsigned seed;
@@ -372,10 +729,10 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         if(!strcmp(type,"--continuous-slow"))game.preferences|=ST_PREF_SPEED_SLOW;
         game.encounter.active=1u;game.encounter.kind=ST_ENC_PIRATE;
         s->hostile=1u;s->difficulty=game.difficulty;
-        s->opponent.kind=ST_ENC_PIRATE;s->opponent.ship.ship_type=8u;
-        s->opponent.ship.max_hull=st_shiptypes[8].hull_strength;
+        s->opponent.kind=ST_ENC_PIRATE;s->opponent.ship.ship_type=opponent;
+        s->opponent.ship.max_hull=st_shiptypes[opponent].hull_strength;
         s->opponent.ship.hull=s->opponent.ship.max_hull;
-        s->opponent.ship.ship_size=st_shiptypes[8].size;
+        s->opponent.ship.ship_size=st_shiptypes[opponent].size;
         s->opponent.ship.pilot=10u;s->opponent.ship.fighter=1u;s->opponent.ship.engineer=1u;
         memset(s->opponent.ship.weapon,-1,sizeof(s->opponent.ship.weapon));
         memset(s->opponent.ship.shield,-1,sizeof(s->opponent.ship.shield));
@@ -389,6 +746,17 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                 /* Legal one-shield Firefly: full for shield-only impact,
                  * nearly drained for the original safety-pause fixture. */
                 game.ship_type=2u;game.shield[0]=0;game.shield_strength[0]=shield_only?100u:4u;
+            }
+        }
+        if(style){
+            game.ship_type=2u;game.weapon[0]=style==4u?1u:style;
+            s->opponent.ship.fighter=7u;s->opponent.ship.weapon[0]=style==4u?2u:0u;
+            if(style==4u){
+                game.hull=51u;s->opponent.ship.hull=101u;
+                s->opponent.ship.shield[0]=-1;s->opponent.ship.shield_strength[0]=0u;
+            }else{
+                game.shield[0]=style==3u?0u:style;
+                game.shield_strength[0]=style==3u?25u:st_shields[style].power;
             }
         }
         s->player.ship_type=game.ship_type;
@@ -418,10 +786,23 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                    st_game_encounter_wreck_good(&trial)<ST_GOODS)break;
                 continue;
             }
+            if(style){
+                uint16_t charge=st_game_shield_total(&game,0u);
+                if(st_game_encounter_action(&trial,act)!=ST_ENC_OUTCOME_STILL_FIGHTING)continue;
+                if(style!=4u && (!st_game_encounter_can_repeat(&trial,act) ||
+                    st_game_auto_pause(&trial,game.hull,charge)))continue;
+                if(style==4u){
+                    if(trial.hull>25u && trial.hull<=50u && trial.encounter.session.opponent.ship.hull>50u &&
+                       trial.encounter.session.opponent.ship.hull<=100u)break;
+                }else if(trial.hull==game.hull && st_game_shield_total(&trial,0u)>0u &&
+                    st_game_shield_total(&trial,0u)<charge && trial.encounter.session.opponent.ship.shield_strength[0]<350u)break;
+                continue;
+            }
             if(shield_only){
                 /* A real mutual shield-only exchange, not fabricated FX. */
                 if(st_game_encounter_action(&trial,act)==ST_ENC_OUTCOME_STILL_FIGHTING &&
-                   trial.hull==game.hull && st_game_shield_total(&trial,0u)<100u &&
+                   st_game_encounter_can_repeat(&trial,act) && !st_game_auto_pause(&trial,game.hull,100u) &&
+                   trial.hull==game.hull && st_game_shield_total(&trial,0u)>25u && st_game_shield_total(&trial,0u)<100u &&
                    trial.encounter.session.opponent.ship.hull==s->opponent.ship.hull &&
                    trial.encounter.session.opponent.ship.shield_strength[0]<350u)break;
                 continue;
@@ -464,6 +845,23 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.encounter.session.opponent.kind=ST_ENC_PIRATE;
         game.encounter.session.opponent.ship.ship_type=ST_SHIP_GNAT;
         game.encounter.session.opponent.cargo[ST_GOOD_WATER]=1u;
+    } else if (!strcmp(type, "--save-seven-overflow")) {
+        /* Codec-only boundary fixture. Include both endpoints, adjacent
+         * rows and a long run, all seven canonical overflow entries. */
+        static const uint8_t worlds[]={0u,1u,2u,57u,58u,118u,119u};
+        uint8_t i,j;
+        for(i=0u;i<sizeof(worlds);i++){
+            STSystem *world=&game.galaxy.systems[worlds[i]];
+            for(j=0u;j<ST_GOODS;j++)
+                world->stock[j]=(uint16_t)(256u+i*512u+j*257u);
+        }
+    } else if (!strcmp(type, "--trade-text-large")) {
+        /* Codec/UI boundary only: large valid historical basis, exact
+         * maximum price, and a capped-credit sale preview with asterisk. */
+        game.credits=ST_MAX_CREDITS-12345UL;
+        game.cargo[ST_GOOD_WATER]=10u;
+        game.cost_basis[ST_GOOD_WATER]=655350UL;
+        game.sell_price[ST_GOOD_WATER]=65535u;
     } else if (!strcmp(type, "--compact-stock")) {
         uint8_t next=(uint8_t)((game.current+1u)%ST_SYSTEMS);
         uint8_t other=(uint8_t)((game.current+ST_SYSTEMS-1u)%ST_SYSTEMS);
@@ -529,8 +927,28 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.credits=1000u;game.fuel=9u;game.hull=80u;
         /* Two prior successful manual services of each type. */
         game.career_extension[ST_SERVICE_TIP_BYTE]=2u|(2u<<3);
+    } else if (!strcmp(type, "--service-rich")) {
+        /* Numeric/layout boundary fixture: maximum legal credits with
+         * damaged hull and depleted tank, no pending service tip. */
+        game.credits=ST_MAX_CREDITS;game.fuel=9u;game.hull=80u;
     } else if (!strcmp(type, "--quick-service")) {
         game.credits=25u;game.fuel=9u;game.hull=80u;
+    } else if (!strcmp(type, "--bank-ledger-large")) {
+        /* Cross the warp-debt limit and warning colors by actual input;
+         * exercise exact max-width cash, loan and unsigned fees. */
+        game.credits=ST_MAX_CREDITS;
+        game.debt=100001UL;
+        game.services.fees_paid=UINT32_MAX;
+    } else if (!strcmp(type, "--market-packet-large")) {
+        /* Full-width market display fixture; only the current world's
+         * stock needs a sparse high-byte row. Preserve legal cargo basis. */
+        game.credits=ST_MAX_CREDITS;
+        game.cargo[ST_GOOD_WATER]=2u;
+        game.cost_basis[ST_GOOD_WATER]=131070UL;
+        game.buy_price[ST_GOOD_WATER]=65535u;
+        game.sell_price[ST_GOOD_WATER]=65535u;
+        game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=65535u;
+        game.galaxy.systems[game.current].stock[ST_GOOD_FURS]=9999u;
     } else if (!strcmp(type, "--market-local-event")) {
         /* UI-only fixture: current, visible crop failure and two valid
          * quotes; very cheap unaffected Water and expensive Food. */
@@ -557,7 +975,45 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=20u;
         game.galaxy.systems[game.current].stock[ST_GOOD_FURS]=0u;
         game.galaxy.systems[game.current].stock[ST_GOOD_ORE]=5u;
-    } else if (!strcmp(type, "--quest-navigator")) {
+    } else if (!strcmp(type,"--local-dense-110") || !strcmp(type,"--local-dense-132")) {
+        /* Actual generated galaxies found by the host density audit.
+         * Both use the real 20pc Flea, with no incompatible equipment.
+         * The second fixture exposes the same three quests as Navigator. */
+        uint8_t tracked=(uint8_t)!strcmp(type,"--local-dense-132");
+        if(!st_game_new(&game,tracked?75UL:1UL,2u))return 1;
+        game.current=tracked?9u:58u;
+        game.ship_type=0u; /* Flea */
+        memset(game.weapon,-1,sizeof(game.weapon));
+        game.hull=st_game_hull_max(&game);
+        game.fuel=st_game_fuel_tanks(&game);
+        if(tracked){
+            game.campaign.moon_bought=1u;game.campaign.medicine=1u;
+            game.experiment_status=1u;game.experiment_offer=ST_EVENT_NO_LOCATION;
+        }
+        st_game_mark_visited(&game,game.current);st_game_quotes(&game);
+    } else if (!strcmp(type, "--map-header-width")) {
+        uint32_t seed;
+        uint8_t home,found=0u,bits[ST_MAP_REACHABLE_BYTES];
+        /* The longest ordinary name is not a trackable quest. Use it as
+         * the current port and a real seven-character disclosed goal at
+         * a three-digit distance. Keep the generated geometry intact. */
+        for(home=0u;home<ST_SYSTEMS;home++)
+            if(!strcmp(st_system_names[home],"Tarchannen"))break;
+        if(home>=ST_SYSTEMS)return 1;
+        for(seed=1UL;seed<2000UL && !found;++seed){
+            if(!st_game_new(&game,seed,2u))continue;
+            if(st_travel_distance(&game.galaxy.systems[home],
+                                  &game.galaxy.systems[ST_EVENT_GEMULON])<100u)continue;
+            game.current=home;
+            if(!st_map_reachable_set(&game,bits))continue;
+            found=1u;
+        }
+        if(!found)return 1;
+        game.campaign_extra.invasion=1u;
+        game.campaign_extra.invasion_location=ST_EVENT_NO_LOCATION;
+        st_game_mark_visited(&game,home);st_game_quotes(&game);
+    } else if (!strcmp(type, "--quest-navigator") || !strcmp(type, "--local-trade-chart") ||
+               !strcmp(type, "--local-low-fuel-quest") || !strcmp(type, "--local-edge-quest")) {
         uint32_t seed;
         uint8_t home,found=0u;
         for(seed=1UL;seed<2000UL && !found;++seed){
@@ -574,8 +1030,16 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             }
         }
         if(!found)return 1;
-        game.campaign.moon_bought=1u;game.campaign.medicine=1u;
-        game.experiment_status=1u;game.experiment_offer=ST_EVENT_NO_LOCATION;
+        /* Identical generated geometry for the normal-trading comparison,
+         * but do not activate quests merely to draw the chart. */
+        if(strcmp(type,"--local-trade-chart")){
+            game.campaign.moon_bought=1u;game.campaign.medicine=1u;
+            game.experiment_status=1u;game.experiment_offer=ST_EVENT_NO_LOCATION;
+            /* Retain the exact same generated galaxy and full tank
+             * capacity; only current fuel differs in this comparison. */
+            if(!strcmp(type,"--local-low-fuel-quest"))game.fuel=8u;
+            if(!strcmp(type,"--local-edge-quest"))game.fuel=12u;
+        }
         st_game_mark_visited(&game,game.current);st_game_quotes(&game);
     } else if (!strcmp(type, "--voyage-fee-preview") ||
                !strcmp(type, "--voyage-fee-blocked") || !strcmp(type, "--voyage-debt-blocked")) {
@@ -629,10 +1093,10 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         if(!st_save_slot_valid(sram+ST_SAVE_SLOT_BYTES,0) ||
            st_save_load_slots(&game,sram))return 1;
     }
-    if(!strncmp(type,"--continuous-",13u)){
+    if(!strncmp(type,"--continuous-",13u) || !strncmp(type,"--local-dense-",14u)){
         STGame restored;
         if(!st_save_load_slots(&restored,sram)){
-            fputs("Continuous combat fixture failed production decoder\\n",stderr);return 1;
+            fputs("Fixture failed production decoder\n",stderr);return 1;
         }
     }
     /* Fixtures populate career 1 and emit a full cartridge image.
@@ -705,14 +1169,58 @@ int main(int argc, char *argv[]) {
     uint8_t read_progress=(uint8_t)(argc==2 && !strcmp(argv[1],"--profile-progress"));
     uint8_t read_stock=(uint8_t)(argc==2 && !strcmp(argv[1],"--stock-snapshot"));
     uint8_t quest_coordinates=(uint8_t)(argc==2 && !strcmp(argv[1],"--quest-coordinates"));
+    uint8_t local_coordinates=(uint8_t)(argc==2 && !strcmp(argv[1],"--local-coordinates"));
     uint8_t map_tech=(uint8_t)(argc==2 && !strcmp(argv[1],"--map-tech"));
     uint8_t map_layout=(uint8_t)(argc==2 && !strcmp(argv[1],"--map-layout"));
-    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout && !map_tech && !quest_coordinates)
+    uint8_t arrival_layout=(uint8_t)(argc==2 && !strcmp(argv[1],"--arrival-art-layout"));
+    uint8_t quest_purchase=(uint8_t)(argc==2 && !strcmp(argv[1],"--quest-purchase-state"));
+    uint8_t quest_accept=(uint8_t)(argc==2 && !strcmp(argv[1],"--quest-expected-accept"));
+    uint8_t quest_save=(uint8_t)(argc==2 && !strcmp(argv[1],"--quest-expected-save"));
+    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout && !map_tech && !quest_coordinates && !arrival_layout && !local_coordinates && !quest_purchase && !quest_accept && !quest_save)
         return write_fixture(argv[1], sram);
     if ((argc != 1 && argc != 2) || fread(sram, 1, sizeof(sram), stdin) != sizeof(sram) ||
         !st_save_load_slots(&game, sram)) {
         fputs("Could not load the cartridge snapshot with the packed Game Boy layout\n", stderr);
         return 1;
+    }
+    if(quest_save){
+        if(st_campaign_event(&game)==ST_EVENT_MOON_CLAIM){
+            STHighScores scores;
+            if(!st_save_load_scores_slots(&scores,sram) ||
+               !st_career_finish(&game,&scores,ST_CAREER_CHARTERED))return 1;
+            st_save_store_profile_slots(sram,&game,&scores);
+        }else{
+            if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+            st_save_store_slots(sram,&game);
+        }
+        return fwrite(sram,1,sizeof(sram),stdout)==sizeof(sram)?0:1;
+    }
+    if(quest_purchase || quest_accept){
+        if(quest_accept && st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+        printf("%lu %d %u %u %u %u %lu %lu %u %u %u %u %u %u %u %u %u %u %u %u %u %u %d %u %u %u %u %u %d %u %u %u %u %u %u %u %u\n",
+            (unsigned long)game.credits,(int)game.police_score,
+            (unsigned)game.commander_pilot,(unsigned)game.commander_fighter,
+            (unsigned)game.commander_trader,(unsigned)game.commander_engineer,
+            (unsigned long)st_tribbles(&game),(unsigned long)game.galaxy.rng_state,
+            (unsigned)st_campaign_event(&game),
+            (unsigned)game.campaign_extra.jarek,
+            (unsigned)game.campaign.medicine,
+            (unsigned)game.campaign.artifact,
+            (unsigned)game.trader_skill,
+            (unsigned)game.campaign_extra.invasion,
+            (unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game),
+            (unsigned)game.galaxy.systems[ST_EVENT_GEMULON].market.tech,
+            (unsigned)game.galaxy.systems[ST_EVENT_GEMULON].market.politics,
+            (unsigned)game.wild.status,(unsigned)game.wild.zeethibal[0],
+            (unsigned)game.wild.zeethibal[1],(unsigned)game.cargo_quests.reactor,
+            (int)game.weapon[0],(unsigned)st_game_cargo_bays(&game),
+            (unsigned)game.monster_status,(unsigned)game.dragonfly_status,
+            (unsigned)game.scarab_status,(unsigned)st_boss_monster_hull(&game),
+            (int)game.shield[0],(unsigned)game.shield_strength[0],
+            (unsigned)game.hull,(unsigned)st_game_hull_max(&game),
+            (unsigned)game.lottery_location,(unsigned)game.experiment_status,
+            (unsigned)game.rip_probability,(unsigned)game.experiment_news,(unsigned)game.game_over);
+        return 0;
     }
     if(read_stock){
         unsigned i,j;
@@ -724,12 +1232,32 @@ int main(int argc, char *argv[]) {
         }
         return 0;
     }
+    if(local_coordinates){
+        const STSystem *home=&game.galaxy.systems[game.current];
+        printf("HOME %s %u %u %u %u\n",st_system_names[game.current],(unsigned)home->x,(unsigned)home->y,(unsigned)game.fuel,(unsigned)st_game_fuel_tanks(&game));
+        for(offset=0;offset<ST_SYSTEMS;offset++){
+            const STSystem *s=&game.galaxy.systems[offset];
+            printf("%s %u %u %u %u %s\n",st_system_names[offset],(unsigned)s->x,(unsigned)s->y,
+                (unsigned)st_map_is_reachable(&game,(uint8_t)offset),(unsigned)s->market.tech,
+                st_politics[s->market.politics].name);
+        }
+        return 0;
+    }
     if(quest_coordinates){
         uint8_t worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(&game,worlds),i;
         printf("HOME %u %u\n",(unsigned)game.galaxy.systems[game.current].x,(unsigned)game.galaxy.systems[game.current].y);
         for(i=0u;i<n;i++){
             const STSystem *s=&game.galaxy.systems[worlds[i]];
             printf("%s %u %u\n",st_system_names[worlds[i]],(unsigned)s->x,(unsigned)s->y);
+        }
+        return 0;
+    }
+    if(arrival_layout){
+        for(offset=0;offset<ST_SYSTEMS;offset++){
+            const STWorldMarket *m=&game.galaxy.systems[offset].market;
+            printf("%s %u %u %u\n",st_system_names[offset],
+                (unsigned)m->tech,(unsigned)m->politics,
+                (unsigned)st_map_is_reachable(&game,(uint8_t)offset));
         }
         return 0;
     }

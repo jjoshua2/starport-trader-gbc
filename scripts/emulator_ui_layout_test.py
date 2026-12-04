@@ -11,7 +11,9 @@ import shutil
 import subprocess
 import sys
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from emulator_clock_policy import assert_speed
+from emulator_defeat_test import open_title_menu
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, terminal_hud, read_hub_fuel
 from emulator_crew_test import select_shipyard
 
 NAME = "ABCDEFGHIJKLMNOPQRST"
@@ -31,24 +33,78 @@ def attributes(p):
     return tuple(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
 
 
+def setup_screen(p):
+    p.tick(1)
+    return tilemap(p),attributes(p),p.screen.image.convert("RGB").tobytes()
+
+def measure_setup(p,key,expected):
+    p.button_press(key)
+    for frame in range(1,13):
+        p.tick(1,render=False)
+        if frame==2:p.button_release(key)
+        assert_speed(p)
+        if tilemap(p)==expected[0] and attributes(p)==expected[1]:
+            p.button_release(key)
+            p.tick(4)
+            assert setup_screen(p)==expected,"setup partial redraw did not settle"
+            return frame
+    p.button_release(key)
+    raise AssertionError((key,screen_lines(p)))
+
 def check_setup_art(p, out):
+    open_title_menu(p)
+    saved=tuple(bank(p,i) for i in range(4))
     press(p,"select")
     rows=screen_lines(p)
     assert rows[0]=="NEW COMMANDER" and rows[3]=="Left: 0",rows
     attrs=attributes(p)
     assert attrs[0]==bytes([1])*20 and attrs[3]==bytes([3])*20
     assert attrs[5]==bytes([1])*20
+    assert rows[4]=="All points assigned" and rows[14]=="Dodge and escape"
+    assert rows[17]=="A/START OK  B BACK",rows
     original=tilemap(p)
     for row in (6,8,10,12):
         assert original[row][1:11]==bytes([237])*5+bytes([236])*5
         assert attrs[row]==bytes([0])+bytes([6])*10+bytes(9)
     p.screen.image.save(out/"commander-skill-gauges.png")
+    initial=setup_screen(p)
     press(p,"left")
-    assert screen_lines(p)[3]=="Left: 1" and screen_lines(p)[5]==">PILOT: 4"
-    assert attributes(p)[3]==bytes([4])*20
+    rows=screen_lines(p)
+    assert rows[3]=="Left: 1" and rows[5]==">PILOT: 4"
+    assert rows[4]=="Spend remaining pts" and rows[17]=="SPEND POINTS  B BACK",rows
+    assert attributes(p)[3]==attributes(p)[4]==attributes(p)[17]==bytes([4])*20
     assert tilemap(p)[6][1:11]==bytes([237])*4+bytes([236])*6
+    pending=setup_screen(p)
+    p.screen.image.save(out/"commander-unspent-points.png")
+    press(p,"a")
+    assert setup_screen(p)==pending,"Unspent skill points allowed launch"
     press(p,"right")
-    assert tilemap(p)==original and attributes(p)==attrs
+    assert setup_screen(p)==initial
+    edit=measure_setup(p,"left",pending)
+    assert edit<=8,edit
+    press(p,"right")
+    assert setup_screen(p)==initial
+    press(p,"down")
+    assert screen_lines(p)[14]=="Laser hit chance"
+    moved=setup_screen(p)
+    press(p,"up")
+    assert setup_screen(p)==initial
+    move=measure_setup(p,"down",moved)
+    assert move<=6,move
+    for help_text in ("Better trade prices","Damage and repairs","Sets game challenge"):
+        press(p,"down")
+        assert screen_lines(p)[14]==help_text,screen_lines(p)
+    press(p,"right")
+    assert screen_lines(p)[13]==">LEVEL: HARD"
+    partial=setup_screen(p)
+    press(p,"b")
+    press(p,"select")
+    assert setup_screen(p)==partial,"Full and partial setup differ"
+    press(p,"left")
+    press(p,"down")
+    assert setup_screen(p)==initial and tilemap(p)==original and attributes(p)==attrs
+    assert tuple(bank(p,i) for i in range(4))==saved,"Setup browsing wrote SRAM"
+    print(f"COMMANDER_SETUP cursor {move}f; point edit {edit}f",flush=True)
     press(p,"b")
 
 
@@ -58,7 +114,7 @@ def measure_move(p, key, expected, budget):
         p.tick(1, render=False)
         if frame == 2:
             p.button_release(key)
-        assert not p.memory[0xFF4D] & 0x80, "Ordinary browsing entered turbo"
+        assert_speed(p)
         if tilemap(p) == expected:
             p.button_release(key)
             p.tick(3, render=False)
@@ -69,6 +125,7 @@ def measure_move(p, key, expected, budget):
 
 
 def check(p, out):
+    open_title_menu(p)
     before = [bank(p, i) for i in range(4)]
     press(p, "down", settle=1200)
     rows = screen_lines(p)
@@ -108,8 +165,16 @@ def check(p, out):
     press(p, "a", settle=1200)
     rows = screen_lines(p)
     assert rows[3] == "Credits: 99999999", rows
-    assert rows[4] == "Day 65535 Fuel 13/13", rows
+    assert rows[4] == "Day 65535", rows
     assert rows[5] == "Termite 70/70 bays", rows
+    assert terminal_hud(p)[1:]==("65535","99999999","70/70","Termite"),terminal_hud(p)
+    from emulator_service_test import check_native_berth
+    check_native_berth(p,8)
+    p.tick(1,render=True)
+    p.screen.image.save(out / "dock-tech-7-termite.png")
+    assert rows[0]!="STARPORT TRADER"
+    assert read_hub_fuel(p)=="13/13"
+    assert screen_lines(p)[17]=="SELECT: PORT INFO"
     open_hub_option(p, "MARKET")
     assert screen_lines(p)[16] == "Repay debt first", screen_lines(p)
     for _ in range(10):
@@ -161,18 +226,26 @@ def check(p, out):
     press(p, "b")
     press(p, "b")
 
+    world=screen_lines(p)[1]
     open_hub_option(p, "BANK")
     rows = screen_lines(p)
-    assert "Credits: 99999999" in rows and "Debt: 99999999" in rows, rows
-    assert rows[7] == "BUY/WARP BLOCKED", rows
-    assert bytes(p.memory[1,0x9800+32*7:0x9800+32*7+20]) == bytes([5])*20
+    assert rows[8:11]==[f"Credits:{99999999:>10}",f"Debt:{99999999:>13}",f"Loan:{0:>13}"],rows
+    assert rows[12]=="BUY/WARP BLOCKED",rows
+    from emulator_bank_ui_test import check_hall, expect_hall_color, check_bank_heading
+    hall=check_hall(p,world)
+    expect_hall_color(p,9,5);expect_hall_color(p,12,5)
     p.screen.image.save(out / "bank-debt-block-guidance.png")
     press(p, "right")
     rows = screen_lines(p)
-    assert rows[14] == "Fees paid 4294967295", rows
+    assert rows[14] == "Fees paid 4294967295" and rows[7]=="RECOVERY TERMS", rows
+    check_bank_heading(p,world,True)
+    assert attributes(p)[7]==attributes(p)[15]==attributes(p)[17]==bytes([1])*20
+    assert attributes(p)[0]==bytes([1])*17+bytes([14])*3
+    assert len(p.screen.image.convert("RGB").crop((136,0,160,8)).getcolors())==4
     assert rows[17] == "B: BANK", rows
     p.screen.image.save(out / "layout-max-fees.png")
     press(p, "b")
+    assert check_hall(p,world)==hall
     press(p, "b")
     port=screen_lines(p)[1]
     open_hub_option(p, "CAREER")
@@ -274,6 +347,7 @@ def check_market_restrictions(p):
 
 
 def check_impossible_width(p):
+    open_title_menu(p)
     press(p, "down")
     rows=screen_lines(p)
     assert rows[6]=="Day 65535 IMPOSSIBLE" and rows[3]==NAME, rows
@@ -361,6 +435,10 @@ def check_equipment_sale(p,out):
     assert tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))==attrs
     press(p,"select")
     assert screen_lines(p)[2]=="INSTALLED EQUIPMENT"
+    assert screen_lines(p)[8]=="1 Energy 22/100",screen_lines(p)
+    condition=bytes(p.memory[1,0x9800+8*32:0x9800+8*32+20])
+    assert condition==bytes([5])*20,"Low installed shield charge must be red"
+    p.screen.image.save(out/"installed-equipment-low-charge.png")
     press(p,"b")
     assert screen_lines(p)==rows and tilemap(p)==expected
     assert tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))==attrs
@@ -393,6 +471,68 @@ def check_equipment_sale(p,out):
     assert bank(p)!=initial
     print("PASS: catalog power/slots, fitted inspection return, exact sale preview, blocked cargo bay sale, confirmed proceeds",flush=True)
 
+def check_ship_quote(p, out, fixture):
+    press(p,"a",settle=1200)
+    original=tuple(bank(p,i) for i in range(4))
+    open_hub_option(p,"SHIPYARD")
+    select_shipyard(p,"BUY SHIP")
+    rows=screen_lines(p)
+    assert rows[0].startswith("SHOWROOM") and rows[1]=="Gnat",rows
+    press(p,"down")
+    rows=screen_lines(p)
+    infested=fixture!="clean"
+    assert rows[0].startswith("TRIBBLE CUT" if infested else "SHOWROOM"),rows
+    assert rows[1].startswith("Firefly"),rows
+    assert rows[1].endswith("Base 25%")==infested,rows
+    assert attributes(p)[0]==bytes([4 if infested else 1])*20
+    assert rows[13].startswith("Cost: "),rows
+    quote=rows[13]
+    if fixture=="debt":
+        assert rows[15]=="REPAY DEBT FIRST",rows
+    if infested:
+        p.screen.image.save(out/f"ship-quote-{fixture}.png")
+    press(p,"select")
+    details=screen_lines(p)
+    assert details[11]==quote,details
+    assert details[3].endswith("TRIBBLES")==infested,details
+    # Only the first twelve cells are text; the rest are portrait art.
+    assert details[5].startswith("Hull base25%")==infested,details
+    press(p,"a")
+    confirm=screen_lines(p)
+    assert confirm[11]==quote and confirm[16]=="A: CONFIRM TRADE",confirm
+    assert confirm[5].startswith("Hull base25%")==infested,confirm
+    press(p,"b")
+    press(p,"select")
+    assert screen_lines(p)==rows
+    press(p,"up")
+    assert screen_lines(p)[0].startswith("SHOWROOM") and screen_lines(p)[1]=="Gnat"
+    assert tuple(bank(p,i) for i in range(4))==original
+    return int(quote.split()[1])
+
+def check_named_bank(p,out,world):
+    from emulator_bank_ui_test import check_hall, check_bank_heading
+    press(p,"a",settle=1200)
+    original=tuple(bank(p,i) for i in range(4))
+    assert screen_lines(p)[1]==world,screen_lines(p)
+    open_hub_option(p,"BANK")
+    hall=check_hall(p,world)
+    p.screen.image.save(out/f"bank-{world.lower()}.png")
+    press(p,"up")
+    assert screen_lines(p)[3]=="BORROW CREDITS"
+    check_bank_heading(p,world,True)
+    if world=="Frolix":p.screen.image.save(out/"bank-frolix-loan.png")
+    press(p,"b")
+    assert check_hall(p,world)==hall
+    press(p,"right")
+    assert screen_lines(p)[3]=="SHIP COVERAGE"
+    check_bank_heading(p,world,True)
+    if world=="Frolix":p.screen.image.save(out/"bank-frolix-coverage.png")
+    press(p,"b");assert check_hall(p,world)==hall
+    press(p,"b")
+    assert screen_lines(p)[1]==world
+    assert tuple(bank(p,i) for i in range(4))==original
+    print(f"PASS: {world} Bank, exact name and badge on all finance screens, no duplicate label or SRAM writes",flush=True)
+
 def main(rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -409,6 +549,14 @@ def main(rom, planner):
             check(p, out)
         finally:
             p.stop(save=False)
+        for world in ("Frolix","Tarchannen"):
+            local=Path(temp)/f"bank-{world.lower()}.gbc"
+            shutil.copyfile(rom,local)
+            local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+                [str(planner.resolve()),f"--bank-{world.lower()}"]))
+            p=boot(local)
+            try:check_named_bank(p,out,world)
+            finally:p.stop(save=False)
         restricted = Path(temp) / "market-restrictions.gbc"
         shutil.copyfile(rom, restricted)
         restricted.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
@@ -434,6 +582,19 @@ def main(rom, planner):
         p=boot(equipment)
         try:check_equipment_sale(p,out)
         finally:p.stop(save=False)
+        quotes={}
+        for name in ("clean","tribbles","debt"):
+            local=Path(temp)/f"ship-quote-{name}.gbc"
+            shutil.copyfile(rom,local)
+            local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+                [str(planner.resolve()),f"--ship-quote-{name}"]))
+            p=boot(local)
+            try:quotes[name]=check_ship_quote(p,out,name)
+            finally:p.stop(save=False)
+        # Original Gnat base 10000; 75% -> 25% increases cost by 5000.
+        # Gear, trader discount, damage and fuel are identical.
+        assert quotes["tribbles"]==quotes["clean"]+5000==quotes["debt"],quotes
+        print("PASS: exact tribble hull penalty, debt warning, details and confirmation, no SRAM writes",flush=True)
         extreme = Path(temp) / "impossible-width.gbc"
         shutil.copyfile(rom, extreme)
         extreme.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(

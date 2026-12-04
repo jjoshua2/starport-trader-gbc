@@ -1,6 +1,13 @@
 # V1 release acceptance
 
-The verified merged pre-v1 baseline is `38de7463ca38cc334010669fb9683a0a7d1e35ac` (the identical tested #235 merge tree `79e7914a`; [full build and ROM/source/atlas](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46590451286)). All nine combined workflows passed; see issue #1 for live integration status and the eventual final candidate. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Later art changes must pass again.
+The December 3, 2026 software-accepted playtest checkpoint is merged main `5874ead3d61c23d4dbee6fe155678a531f7eb8b8` (#377), with the exact same Git tree as the tested PR merge `83dd179c4de0f13b9fb6891fdd887b9e2691ac77`. All 17 workflows and all 46 aggregate acceptance jobs passed. The ROM is 4 MiB, MBC5, 32 KiB SRAM; SHA-256 `d03c4fc7294514c4f43c49afaff43d4b6f100056508390f00d7d84faf7642aa3`.
+
+- [46-job aggregate acceptance](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/47215895209)
+- [Tested ROM/source ZIP](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/47215895209/artifacts/15779273459)
+- [Software-only acceptance record](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/47215895209/artifacts/15780576728)
+- [281-capture atlas with supplementary quest gallery](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/47215895209/artifacts/15779038701)
+
+Use the package's **tested merge SHA**, not the different but tree-identical main commit, when matching the acceptance record. See issue #1 for later candidates. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Neither the experimental permanent-double-speed branch nor the opt-in moon finale is in this checkpoint; later runtime changes require exact combined acceptance again. No physical acceptance or public v1 release is implied.
 
 ## Software evidence
 - [x] Original GPL source/attribution and two approved commodity display renames.
@@ -13,14 +20,16 @@ The verified merged pre-v1 baseline is `38de7463ca38cc334010669fb9683a0a7d1e35ac
 - [x] GCC, Clang, GBDK compile, bank-overlap and cartridge-header validation, headless PyBoy.
 - [x] Controller-only fresh-career retirement, defeat and moon victory, and cold-boot result/ranking restoration (#73).
 - [x] Four independent 8 KiB career banks on 32 KiB MBC5 SRAM; two CRC records per career, schema 17, semantic rollback, interrupted writes, power-cycle, rankings and permanent profile/NG+ reserves (no NG+ enabled). Physical readback remains unchecked.
-- [x] Sub-two-second startup across measured seeds; #235: 32/32 starts below 2 s, mean 1.581 s, max 1.691 s; resume 11f (184 ms), save 10f (167 ms). Normal gameplay is normal speed. 10,000-career stress evidence and directed generation audits are recorded in #126/#138.
+- [x] Sub-two-second startup across measured seeds; #377: 32/32 starts below 2 s, mean 1.476 s, p95/max 1.524 s; resume 12f (200.9 ms), save 10f (167.4 ms). Normal gameplay is normal speed. 10,000-career stress evidence and directed generation audits are recorded in #126/#138.
 - [ ] Complete visual-polish issues #184–#192 with actual-ROM native and nearest-neighbor atlas evidence; review readable hierarchy, palette/art consistency, animation and physical Chromatic contrast against [ART_DIRECTION.md](ART_DIRECTION.md).
 - [x] Six-part isolated Flight Academy practice and all low-friction convenience improvements (#197, #183, #158); controller tests verify exact live career and four-bank isolation.
 - [x] Contextual guidance (#157 closed, #203): rescue, insurance, debt and controlled cargo; separate art review remains #191.
 - [ ] Final source/quest exception audit. No speculative NG+ content in v1.
 - [ ] Run the [V1 software acceptance workflow](../.github/workflows/release-acceptance.yml) on the chosen exact final revision (Actions → V1 software acceptance → Run workflow). It invokes all eight standard and extended checks at one SHA, validates the full expected career matrices and exact ROM/source bundle, and emits a commit-bound software-only acceptance record. The record is not a physical pass or release tag.
 - [ ] Review [source and asset provenance](ASSET_PROVENANCE.md) for the exact final revision, verify accessible in-game credits, original artwork exclusion, license, source archive and SHA-256. Public publication follows the hardware gate; upstream courtesy notification is not recorded.
+- [ ] Before programming, use the read-only [candidate preflight](CHROMATIC_TEST.md#before-programming-match-the-software-accepted-candidate) to match the downloaded ROM/source package to its exact aggregate software acceptance record. Preserve the verified package and result with the tester's notes.
 - [ ] Physical Chromatic flash-cartridge verification, including mid-flight and completed-career power cycles: [CHROMATIC_TEST.md](CHROMATIC_TEST.md).
+- [ ] Record actual family playtesting and difficulty observations (#257), including any reproducible blockers; do not treat an emulator run as a human playtest.
 - [ ] Freeze first released save ABI and tag v1.0.0 only after acceptance.
 
 Pre-v1 saves remain deliberately disposable: no migration branches, one current format, four independent career banks with two redundant CRC copies each. Historical preview versions are incompatible. The final compatibility baseline starts at actual v1. Exact Palm random-number sequences are not a release gate. Document deliberate behavior corrections in [ORIGINAL_BUG_FIXES.md](ORIGINAL_BUG_FIXES.md); keep original constants and defer post-v1 content.

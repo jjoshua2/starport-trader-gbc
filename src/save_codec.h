@@ -119,6 +119,9 @@ enum { ST_RESTORE_FAILED, ST_RESTORE_OK, ST_RESTORE_RECOVERED };
  * retire only the bad record, so rankings/history and future writes agree.
  * On failure neither record is changed. A passive status scan never repairs. */
 uint8_t st_save_recover_slots(STGame *g, volatile uint8_t *ram) ST_SAVE_BANKED;
+/* Read-only title status and rankings from one CRC-selected record.
+ * Returns ST_SAVE_EMPTY/ACTIVE/RESULT; zeroes scores for an empty bank. */
+uint8_t st_save_load_status_scores_slots(STHighScores *scores, const volatile uint8_t *ram) ST_SAVE_BANKED;
 uint8_t st_save_load_scores_slots(STHighScores *scores, const volatile uint8_t *ram) ST_SAVE_BANKED;
 /* Independent of the top three scores: record every completed career once.
  * Return 0 and a zero profile if no compatible slot exists. */

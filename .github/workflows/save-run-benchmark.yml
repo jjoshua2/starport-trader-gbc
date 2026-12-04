@@ -1,0 +1,48 @@
+name: Save encoder latency and exact cartridge parity
+on:
+  pull_request:
+    paths:
+      - 'src/save_codec.c'
+      - 'src/save_codec.h'
+      - 'scripts/emulator_save_run_latency.py'
+      - 'tests/emulator_career_planner.c'
+      - '.github/workflows/save-run-benchmark.yml'
+  workflow_dispatch:
+# Isolate this renderer/kernel A/B from opportunistic chart preparation.
+env:
+  LOCAL_PRECACHE: '0'
+permissions:
+  contents: read
+concurrency:
+  group: save-run-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build candidate and previous exact encoder
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/save-fast.gbc 2>&1 | tee build/save-fast.log
+          make ROM=build/save-reference.gbc GBC_CPPFLAGS=-DST_SAVE_RUN_REFERENCE 2>&1 | tee build/save-reference.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/save-{fast,reference}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Compare real frame commits on ordinary and overflow stocks
+        run: python scripts/emulator_save_run_latency.py build/save-fast.gbc build/save-reference.gbc build/career-replay-planner
+      - name: Verify interrupted publication and high stock roundtrip
+        # These are full-size production-profile ROMs. Decode the actual
+        # illustrated moon claim instead of the legacy special-event page.
+        env:
+          STORY_QUEST_BATCH10_REVIEW: '1'
+          STORY_FONT_REVIEW: '1'
+        run: |
+          python scripts/emulator_interrupted_save.py build/save-fast.gbc build/career-replay-planner
+          python scripts/emulator_compact_save_test.py build/save-fast.gbc build/career-replay-planner

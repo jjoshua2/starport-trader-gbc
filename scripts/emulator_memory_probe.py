@@ -25,6 +25,18 @@ with TemporaryDirectory(prefix="starport-memory-probe-") as tmp:
         rows=["".join(chr(v+32) for v in p.memory[0x9800+y*32:0x9800+y*32+20]).strip()
               for y in range(18)]
         assert "WRAM 2-7: PASS" in rows,rows
+        assert "COPY 2-7: PASS" in rows,rows
+        # Check every byte, including the untouched address-dependent
+        # guards and bank-end writes, independently of the ROM's readback.
+        for bank in range(2,8):
+            expected=bytearray(((0xd000+i)>>8 ^ (i&255) ^ bank)&255 for i in range(4096))
+            fixed=bytes((bank*29+i*7+0x31)&255 for i in range(128))
+            stack=bytes((bank*47+i*11+0x62)&255 for i in range(128))
+            expected[0]=fixed[0]
+            expected[0x100:0x180]=fixed
+            expected[0xf80:]=stack
+            observed=bytes(p.memory[bank,0xd000:0xdfff])+bytes([p.memory[bank,0xdfff]])
+            assert observed==expected, f"Shared WRAM kernel bank {bank} data/guard mismatch"
         assert "ROM 16,31: PASS" in rows,rows
         assert "NO SRAM WRITES" in rows,rows
         assert (p.memory[0xff70]&7)<=1
@@ -39,4 +51,4 @@ with TemporaryDirectory(prefix="starport-memory-probe-") as tmp:
     finally:
         p.stop()
     assert ram.read_bytes()==initial
-print("PASS: all six spare WRAM banks, restored live stack bank, MBC5 upper ROM banks 16/31, four untouched SRAM banks")
+print("PASS: all six spare WRAM banks and shared copy kernels, exact full-bank guards, restored live stack bank, MBC5 upper ROM banks 16/31, four untouched SRAM banks")

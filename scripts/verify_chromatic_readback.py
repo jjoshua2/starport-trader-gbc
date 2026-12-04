@@ -25,23 +25,56 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def verify_rom(package, readback):
+def verify_package(package):
     commit = (package / "source-commit.txt").read_text().strip()
     require(re.fullmatch(r"[0-9a-f]{40}", commit), "Invalid package source commit")
     rom = (package / "starport-trader.gbc").read_bytes()
     source = (package / "source.zip").read_bytes()
     expected = f"{sha(rom)}  starport-trader.gbc\n{sha(source)}  source.zip\n"
     require((package / "SHA256SUMS").read_text() == expected, "Package checksum mismatch")
-    require(len(rom) == 256 * 1024, "Expected current production 256 KiB ROM")
-    require(rom[0x143] in (0x80, 0xc0) and rom[0x147:0x14a] == bytes((0x1b, 3, 3)),
-            "Expected CGB MBC5+RAM+battery, 16 ROM banks and 32 KiB SRAM")
+    require(len(rom) in (256*1024,512*1024,1024*1024,2048*1024,4096*1024),
+            "Unsupported candidate ROM size")
+    require(rom[0x143] in (0x80, 0xc0) and rom[0x147] == 0x1b and rom[0x149] == 3,
+            "Expected CGB MBC5+RAM+battery and 32 KiB SRAM")
+    require(3 <= rom[0x148] <= 7 and len(rom) == (32768 << rom[0x148]),
+            "ROM header/size mismatch")
     check = 0
     for value in rom[0x134:0x14d]:
         check = (check - value - 1) & 255
     require(rom[0x14d] == check, "Invalid cartridge header checksum")
-    require(readback.read_bytes() == rom, "Programmed ROM readback differs from candidate")
     return {"source_commit": commit, "rom_sha256": sha(rom),
             "source_zip_sha256": sha(source), "rom_bytes": len(rom)}
+
+
+def verify_rom(package, readback):
+    identity = verify_package(package)
+    require(readback.read_bytes() == (package / "starport-trader.gbc").read_bytes(),
+            "Programmed ROM readback differs from candidate")
+    return identity
+
+
+def verify_acceptance_record(identity, path):
+    """Cross-check downloaded software evidence; not an authenticity proof."""
+    raw = path.read_bytes()
+    evidence = json.loads(raw)
+    require(isinstance(evidence, dict), "Expected a software acceptance object")
+    for key in ("source_commit", "rom_sha256", "source_zip_sha256"):
+        require(evidence.get(key) == identity[key], f"Acceptance record {key} mismatch")
+    required = {"build", "bank", "encounter", "score", "stress",
+                "generation", "coverage", "startup"}
+    workflows = evidence.get("passed_workflows")
+    require(isinstance(workflows, list) and len(workflows) == len(required)
+            and all(isinstance(name, str) for name in workflows)
+            and set(workflows) == required, "Incomplete software acceptance workflows")
+    count = evidence.get("native_screenshots")
+    require(type(count) is int and count > 0, "Invalid acceptance screenshot count")
+    require(evidence.get("hardware_verified") is False
+            and evidence.get("visual_quality_accepted") is False,
+            "Expected software-only acceptance, not a physical or visual-quality claim")
+    run = evidence.get("workflow_run")
+    require(isinstance(run, str) and bool(run.strip()), "Missing acceptance workflow run")
+    return {"software_record_matches": True, "software_record_sha256": sha(raw),
+            "workflow_run": run, "native_screenshots": count}
 
 
 def validated(raw, schema, record_bytes):
@@ -96,26 +129,41 @@ def verify_sequence(baseline, steps, cold, schema, record_bytes):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", type=Path, help="extracted tested ROM/source artifact")
-    parser.add_argument("--rom-readback", type=Path, required=True)
-    parser.add_argument("--baseline", type=Path, required=True)
-    parser.add_argument("--step", nargs=2, action="append", required=True,
+    parser.add_argument("--preflight", action="store_true",
+                        help="check the package and acceptance record before programming")
+    parser.add_argument("--acceptance-record", type=Path,
+                        help="software-acceptance.json from the same aggregate CI run")
+    parser.add_argument("--rom-readback", type=Path)
+    parser.add_argument("--baseline", type=Path)
+    parser.add_argument("--step", nargs=2, action="append",
                         metavar=("CAREER", "DUMP"), help="one isolated change, in capture order")
-    parser.add_argument("--cold", type=Path, required=True, help="final dump after cold boot with no changes")
-    parser.add_argument("--schema", type=int, required=True, help="exact candidate SRAM BUDGET")
-    parser.add_argument("--record-bytes", type=int, required=True, help="exact candidate SRAM BUDGET")
+    parser.add_argument("--cold", type=Path, help="final dump after cold boot with no changes")
+    parser.add_argument("--schema", type=int, help="exact candidate SRAM BUDGET")
+    parser.add_argument("--record-bytes", type=int, help="exact candidate SRAM BUDGET")
     args = parser.parse_args()
+    readback_args = (args.rom_readback, args.baseline, args.step, args.cold,
+                     args.schema, args.record_bytes)
+    if args.preflight:
+        if args.acceptance_record is None or any(v is not None for v in readback_args):
+            parser.error("--preflight requires --acceptance-record and no readback/SRAM arguments")
+    elif any(v is None for v in readback_args):
+        parser.error("readback mode requires --rom-readback, --baseline, four --step entries, "
+                     "--cold, --schema and --record-bytes")
     try:
-        identity = verify_rom(args.package, args.rom_readback)
-        steps = [(int(career), Path(path)) for career, path in args.step]
-        sequence = verify_sequence(args.baseline, steps, args.cold, args.schema, args.record_bytes)
+        identity = verify_package(args.package) if args.preflight else verify_rom(args.package, args.rom_readback)
+        acceptance = verify_acceptance_record(identity, args.acceptance_record) if args.acceptance_record else {}
+        if args.preflight:
+            result = {"scope": "downloaded package and software-record consistency only; no physical readback",
+                      "preflight_checks_pass": True, **identity, **acceptance}
+        else:
+            steps = [(int(career), Path(path)) for career, path in args.step]
+            sequence = verify_sequence(args.baseline, steps, args.cold, args.schema, args.record_bytes)
+            result = {"scope": "supplied ROM/SRAM byte evidence only; tester must establish physical origin and finish checklist",
+                      "readback_checks_pass": True, **identity, **acceptance, **sequence}
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
-    print(json.dumps({
-        "scope": "supplied ROM/SRAM byte evidence only; tester must establish physical origin and finish checklist",
-        "readback_checks_pass": True,
-        "hardware_verified": False,
-        **identity, **sequence,
-    }, indent=2))
+    print(json.dumps({**result, "hardware_verified": False,
+                      "visual_quality_accepted": False}, indent=2))
     return 0
 
 

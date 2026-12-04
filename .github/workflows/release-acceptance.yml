@@ -1,6 +1,7 @@
 name: V1 software acceptance
 # Explicit release-candidate verification; automatically exercise this
-# orchestrator only when its own definition or evidence writer changes.
+# orchestrator when its own definition, evidence writers, or the native
+# visual acceptance gates change.
 # The branch/tag selected by the dispatcher identifies github.sha. Each
 # local reusable workflow checks out that same event commit.
 on:
@@ -9,8 +10,37 @@ on:
     paths:
       - '.github/workflows/release-acceptance.yml'
       - 'scripts/write_acceptance_record.py'
+      - 'scripts/verify_visual_evidence.py'
+      - '.github/workflows/all-ui-review.yml'
+      - '.github/workflows/frontier-port-review.yml'
+      - 'scripts/emulator_all_ui_review.py'
+      - 'scripts/emulator_frontier_port.py'
+      - 'scripts/emulator_production_quests.py'
+      - '.github/workflows/title-art-review.yml'
+      - 'scripts/emulator_title_art_review.py'
+      - 'scripts/emulator_title_slots.py'
+      - 'src/title_art.c'
+      - 'src/title_art_tiles.h'
+      - '.github/workflows/local-chart-benchmark.yml'
+      - '.github/workflows/local-font-benchmark.yml'
+      - '.github/workflows/local-precache-benchmark.yml'
+      - '.github/workflows/local-context-benchmark.yml'
+      - 'scripts/emulator_local_precache.py'
+      - '.github/workflows/local-combined-benchmark.yml'
+      - '.github/workflows/local-partial-benchmark.yml'
+      - '.github/workflows/local-packed-benchmark.yml'
+      - '.github/workflows/local-resident-font.yml'
+      - '.github/workflows/galaxy-visit-benchmark.yml'
+      - '.github/workflows/hub-resident-benchmark.yml'
+      - '.github/workflows/market-direct-benchmark.yml'
+      - '.github/workflows/news-row-benchmark.yml'
+      - 'src/news.c'
+      - 'src/news_ui.c'
 permissions:
   contents: read
+concurrency:
+  group: starport-release-acceptance-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     uses: ./.github/workflows/ci.yml
@@ -41,6 +71,19 @@ jobs:
         with:
           name: starport-trader-visual-atlas
           path: build/accepted-atlas
+      - uses: actions/download-artifact@v4
+        with:
+          name: starport-trader-emulator-screenshots
+          path: build/accepted-captures
+      - uses: actions/download-artifact@v4
+        with:
+          name: starport-gbc-linker-debug
+          path: build/accepted-linker
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned native-image verifier dependency
+        run: python -m pip install 'pillow==13.0.0'
       - name: Verify candidate provenance and write software-only evidence
         shell: bash
         run: |
@@ -49,6 +92,9 @@ jobs:
           python3 scripts/verify_release_package.py build/accepted-package --rom build/accepted-package/starport-trader.gbc --commit "$GITHUB_SHA"
           python3 scripts/validate_gbc_header.py build/accepted-package/starport-trader.gbc
           mkdir -p build/acceptance
+          python3 scripts/verify_visual_evidence.py --rom build/accepted-package/starport-trader.gbc --atlas build/accepted-atlas --captures build/accepted-captures --linker build/accepted-linker --commit "$GITHUB_SHA" --output build/acceptance/visual-evidence.json
+          cmp build/accepted-atlas/verified-evidence.json build/acceptance/visual-evidence.json
+          cp build/accepted-linker/rom-bank-budget.json build/acceptance/
           python3 scripts/write_acceptance_record.py build/accepted-package build/accepted-atlas build/acceptance "$GITHUB_SHA" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           cat build/acceptance/software-acceptance.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

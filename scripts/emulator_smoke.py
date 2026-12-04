@@ -2,9 +2,12 @@
 """Headless GBC runtime smoke test. Does not establish original-game parity."""
 from pathlib import Path
 from PIL import ImageChops
+from emulator_clock_policy import assert_speed
 from pyboy import PyBoy
+from emulator_defeat_test import open_title_menu, return_to_splash, splash_state, title_state
 from emulator_defeat_test import screen_lines
 import shutil
+import re
 import sys
 from tempfile import TemporaryDirectory
 
@@ -32,6 +35,11 @@ def press(emu,key,settle=4):
 p=PyBoy(str(rom),window="null",sound_emulated=False,fast_mode=True)
 p.set_emulation_speed(0)
 p.tick(120)
+# Full-screen title may still be uploading after the boot animation.
+for _ in range(12):
+    if title_state(p) is not None:break
+    p.tick(300)
+assert title_state(p)=="empty",screen_lines(p)
 title=img(p,"01-title.png")
 if len(set(title.get_flattened_data()))==1:
     print("Blank screen at 120 frames; checking delayed boot and LCD registers",flush=True)
@@ -47,6 +55,7 @@ assert len(set(title.crop((0,0,160,96)).get_flattened_data()))>12, (
     "Game Boy title did not render the full Game Boy Color mural"
 )
 print("PASS: ROM boots, LCD displays title artwork/text",flush=True)
+modern=open_title_menu(p)
 press(p,"select",settle=100)
 setup=img(p,"01b-commander-setup.png")
 assert changed(title,setup), "SELECT did not open original commander skill allocation"
@@ -55,13 +64,13 @@ changed_skills=img(p,"01c-skill-adjust.png")
 assert changed(setup,changed_skills), "LEFT did not decrement the selected Pilot skill"
 press(p,"right",settle=80)
 press(p,"b",settle=100)
+if modern:return_to_splash(p)
 returned_title=img(p,"01d-return-title.png")
-assert not changed(title.crop((0,0,160,48)),returned_title.crop((0,0,160,48))), (
-    "B did not return to the title mural"
-)
-assert not changed(title.crop((0,96,160,144)),returned_title.crop((0,96,160,144))), (
-    "B did not restore the title controls"
-)
+if modern:
+    assert splash_state(p)=="empty","B and LEFT did not restore the new title"
+else:
+    assert not changed(title.crop((0,0,160,48)),returned_title.crop((0,0,160,48))), "B did not return to the title mural"
+    assert not changed(title.crop((0,96,160,144)),returned_title.crop((0,96,160,144))), "B did not restore the title controls"
 print("PASS: controller skill allocation opens, edits and cancels",flush=True)
 p.button_press("start")
 p.tick(1)
@@ -146,31 +155,109 @@ assert changed(shipyard,catalog), "Ship list did not open"
 press(p,"down",settle=160)
 next_ship=img(p,"05d-next-ship.png")
 assert changed(catalog,next_ship), "Ship selection does not scroll"
-portrait_box=(96,32,160,88)
+portrait_box=(8,16,152,80)
 portraits=[catalog.crop(portrait_box),next_ship.crop(portrait_box)]
-for _ in range(8):
+# Entire native panel must have both room and ship palettes, not one
+# tiny sprite or a flat fill. Capture all ten unique catalog models.
+def showroom_attrs(p):
+    return tuple(bytes(p.memory[1,0x9800+32*y+1:0x9800+32*y+19]) for y in range(2,10))
+def showroom_pattern(p, tile):
+    # LCDC bit 4 selects unsigned $8000 or signed $9000 addressing.
+    # GBDK's background upload follows LCDC, not sprite addressing.
+    if p.memory[0xff40]&0x10:
+        addr=0x8000+16*tile
+    else:
+        addr=0x9000+16*(tile if tile<128 else tile-256)
+    return bytes(p.memory[1,addr:addr+16])
+def showroom_signature(p):
+    tilemap=tuple(bytes(p.memory[0,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
+    used={tile for row in tilemap[2:10] for tile in row[1:19]}
+    return (tilemap,showroom_attrs(p),tuple((tile,showroom_pattern(p,tile)) for tile in sorted(used)))
+def check_showroom(p):
+    # Decode the exact regenerated reference bytes independently of the
+    # cartridge's C decoder and compare every published tile/attribute.
+    hull=int(screen_lines(p)[0].split()[-1].split("/")[0])-1
+    group,index=(0,hull) if hull<4 else (1,hull-4)
+    data=(Path(__file__).resolve().parents[1]/"src"/f"showcase_tiles_{group}.h").read_text()
+    def arr(label, indexed=True):
+        name=f"{label}_{index}" if indexed else label
+        pattern=rf"static const uint8_t {name}\[\]=\{{(.*?)\}};"
+        match=re.search(pattern,data,re.S)
+        assert match,(group,index,label)
+        return bytes(int(v) for v in re.findall(r"(\d+)u",match[1]))
+    packed=arr("showroom_patterns",False)
+    cursor=tile=0
+    used=set()
+    while cursor<len(packed):
+        use,count,low,high=packed[cursor:cursor+4]
+        cursor+=4
+        end=cursor+low+256*high
+        assert count and end<=len(packed)
+        expected=bytearray()
+        while cursor<end:
+            mask=packed[cursor];cursor+=1
+            for bit in range(8):
+                if mask&(1<<bit):
+                    assert cursor<end
+                    expected.append(packed[cursor]);cursor+=1
+                else:expected.append(0)
+        assert cursor==end and len(expected)==count*16
+        if use&(1<<index):
+            actual=b"".join(showroom_pattern(p,i) for i in range(tile,tile+count))
+            if actual!=expected:
+                mismatch=next(i for i,(a,b) in enumerate(zip(actual,expected)) if a!=b)
+                raise AssertionError(("showroom tile decode",hull,tile,mismatch,actual[mismatch],expected[mismatch],p.memory[0xff40]))
+            used.update(range(tile,tile+count))
+            tile+=count
+    assert tile<128
+    tilemap=arr("map")
+    assert set(tilemap)==used,("showroom group coverage",hull)
+    actual=b"".join(bytes(p.memory[0,0x9800+32*y+1:0x9800+32*y+19]) for y in range(2,10))
+    assert len(tilemap)==144 and actual==tilemap,("showroom map",hull)
+    bits=arr("attrs")
+    expected_attrs=bytes(14|((bits[i//8]>>(i%8))&1) for i in range(144))
+    attrs=showroom_attrs(p)
+    assert b"".join(attrs)==expected_attrs,("showroom attribute decode",hull)
+    flat=b"".join(attrs)
+    assert set(flat)=={0x0e,0x0f} and flat.count(0x0f)>=20,attrs
+    pic=p.screen.image.convert("RGB").crop(portrait_box)
+    assert len(set(pic.get_flattened_data()))>=5
+    return pic
+check_showroom(p)
+for i in range(8):
     press(p,"down",settle=160)
-    portraits.append(p.screen.image.convert("RGB").crop(portrait_box))
-assert all(len(set(portrait.get_flattened_data()))==4 for portrait in portraits), (
-    "A catalog portrait failed to use its native four-color panel"
-)
-silhouettes=set()
-for portrait in portraits:
-    background=portrait.getpixel((0,0))
-    silhouettes.add(bytes(pixel != background for pixel in portrait.get_flattened_data()))
-assert len(silhouettes)==10, (
-    "Two ship models shared the same catalog silhouette"
-)
-press(p,"down",settle=160)  # Wrap to current hull; do not offer to buy it.
+    portraits.append(check_showroom(p))
+    img(p,f"05c-showroom-{i+2}.png")
+assert len({portrait.tobytes() for portrait in portraits})==10,"Two ship models shared a catalog illustration"
+press(p,"down",settle=160)  # Wrap to current hull.
+check_showroom(p)
 press(p,"a",settle=160)
-assert not changed(catalog,p.screen.image.convert("RGB")), "A offered to buy current hull"
-press(p,"down",settle=160)  # Choose a different ship before confirming.
+assert not changed(catalog,p.screen.image.convert("RGB")),"A offered to buy current hull"
+press(p,"down",settle=160)
+expected=showroom_signature(p)
+press(p,"up",settle=160)
+p.button_press("down")
+for frames in range(1,25):
+    p.tick(1,render=False)
+    if frames==2:p.button_release("down")
+    assert_speed(p)
+    if showroom_signature(p)==expected:break
+else:raise AssertionError("Showroom redraw exceeded 24 frames")
+p.button_release("down")
+p.tick(3,render=True)
+assert showroom_signature(p)==expected
+print(f"Showroom full tile/attribute/pattern redraw: {frames} frames",flush=True)
+# Details are optional and do not buy. A on the showroom still opens
+# the original explicit trade confirmation.
+press(p,"select",settle=160)
+details=img(p,"05d-ship-details.png")
+assert "Needs tech" in " ".join(screen_lines(p)) and "SEL: SHOWROOM" in screen_lines(p)
+press(p,"select",settle=160)
+assert not changed(next_ship,p.screen.image.convert("RGB"))
 press(p,"a",settle=160)
 confirmation=img(p,"05dd-confirm-ship.png")
-assert changed(next_ship,confirmation), "A did not open ship purchase confirmation"
-assert not changed(portraits[1],confirmation.crop(portrait_box)), (
-    "The confirmation screen did not preserve the selected portrait"
-)
+assert changed(next_ship,confirmation),"A did not open ship purchase confirmation"
+assert "A: CONFIRM TRADE" in screen_lines(p)
 press(p,"b",settle=120)
 press(p,"b",settle=120)
 assert not changed(shipyard.crop((96,32,160,56)),
@@ -270,30 +357,33 @@ for _ in range(6):
     arrival=img(p,"10-post-warp-or-contact.png")
 assert p.memory[0xFF40] & 0x02, "No encounter after traveling seven reachable routes"
 
-# SELECT initiates a combat round even against a non-hostile trader/patrol.
-# This exercises real ROM-bank 2/3/4 calls rather than only the host tests.
-press(p,"select")
-# A banked console redraw can take more than four frames. Wait for the
-# confirmation menu, then acknowledge it. Observe each animation frame so
-# the eight-frame beam cannot be missed while the SRAM write settles.
+# SELECT may first request confirmation against a neutral contact.
+# Observe the actual projectile OAM slot, not an arbitrary colorful crop:
+# a different seed can put an ordinary enemy hull in that same crop.
+before_round=next(line for line in screen_lines(p) if line.startswith("Battle round: "))
+before_round=int(before_round.split()[-1])
+press(p,"select",settle=0)
 confirmed=False
+beam_seen=False
 for _ in range(1600):
     p.tick(1)
     rows=screen_lines(p)
     if not confirmed and "A ATTACK? B CANCEL" in rows:
         confirmed=True
-        p.tick(30)  # allow the remaining menu rows and input loop to finish
+        p.tick(30)
         press(p,"a",settle=0)
-    strike=p.screen.image.convert("RGB")
-    if len(set(strike.crop((112,45,128,53)).get_flattened_data()))>1:
-        strike.save(out/"11a-laser-strike.png")
+    shot=bytes(p.memory[0xfe00+28*4:0xfe00+29*4])
+    if 0<shot[0]<160 and 0<shot[1]<168 and shot[2] in (221,250,222,223):
+        img(p,"11a-laser-strike.png")
+        beam_seen=True
         break
-else:
-    raise AssertionError(f"The Game Boy did not render the combat beam: {screen_lines(p)}")
+assert beam_seen, f"The Game Boy did not publish a real combat projectile: {screen_lines(p)}"
 p.tick(520)
 combat=img(p,"11-first-combat-round.png")
+assert f"Battle round: {before_round+1}" in screen_lines(p),screen_lines(p)
+assert "A ATTACK? B CANCEL" not in screen_lines(p),screen_lines(p)
 assert changed(arrival,combat), "SELECT did not perform an encounter combat action"
-print("PASS: Game Boy input executes a live ship-combat round and shows its beam",flush=True)
+print("PASS: Game Boy input executes a committed live ship-combat round and shows its beam",flush=True)
 
 # START explicitly saves an encounter while it remains unresolved.
 press(p,"start",settle=SAVE_SETTLE)
@@ -335,6 +425,7 @@ shutil.copyfile(build_rom,career_rom)
 p=PyBoy(str(career_rom),window="null",sound_emulated=False,fast_mode=True)
 p.set_emulation_speed(0)
 p.tick(420)
+open_title_menu(p)
 press(p,"down",settle=80)
 empty_scores=img(p,"15-rankings-empty.png")
 press(p,"b",settle=80)
@@ -369,6 +460,7 @@ assert not changed(rankings,p.screen.image.convert("RGB")), (
 )
 print("PASS: retirement confirmation, career results and rankings persist across reset",flush=True)
 press(p,"b",settle=120)
+open_title_menu(p)
 press(p,"start",settle=120)
 replacement=img(p,"20-replace-career.png")
 assert changed(rankings,replacement), "Replacing a saved career did not open confirmation"
@@ -378,6 +470,7 @@ assert not changed(ending,p.screen.image.convert("RGB")), (
     "Canceling a new career replaced the saved career"
 )
 press(p,"b",settle=120)
+open_title_menu(p)
 press(p,"start",settle=120)
 assert not changed(replacement,p.screen.image.convert("RGB")), "New career confirmation did not reopen"
 press(p,"a",settle=2500)
@@ -386,6 +479,7 @@ p.stop()
 p=PyBoy(str(career_rom),window="null",sound_emulated=False,fast_mode=True)
 p.set_emulation_speed(0)
 p.tick(420)
+open_title_menu(p)
 press(p,"down",settle=120)
 assert not changed(rankings,p.screen.image.convert("RGB")), (
     "Starting a new career should preserve the rankings"

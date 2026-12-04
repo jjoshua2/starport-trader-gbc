@@ -16,6 +16,10 @@ static const palette_color_t text_palette[3][4]={
     {SPACE,RGB(13,8,18),RGB(25,15,19),RGB(31,24,19)},
     {SPACE,RGB(6,13,20),RGB(15,23,28),RGB(25,30,31)}
 };
+#ifndef ST_ENDING_RAW_ART
+#define ST_TILE_CODEC_BYTES
+#include "tile_codec.h"
+#endif
 void st_draw_ending_art(uint8_t kind) __banked {
     if(kind>2u)kind=2u;
     /* Bank 1 patterns, palette 6: never overwrite the console font.
@@ -24,7 +28,28 @@ void st_draw_ending_art(uint8_t kind) __banked {
     set_bkg_palette(0u,1u,text_palette[kind]);
     set_bkg_palette(6u,1u,art_palette[kind]);
     VBK_REG=VBK_ATTRIBUTES;
+#ifdef ST_ENDING_RAW_ART
+    /* Diagnostic reference: exact original uncompressed renderer. */
     set_bkg_data(0u,ST_ENDING_TILE_COUNT,ending_patterns);
+#else
+    {
+        const uint8_t *src=ending_patterns;
+        uint8_t tiles[128],base=0u,groups=ST_ENDING_GROUP_COUNT;
+        uint8_t scene=(uint8_t)(1u<<kind);
+        while(groups--){
+            uint8_t use=*src++,count=*src++;
+            uint16_t bytes=*src++;
+            bytes|=(uint16_t)*src++<<8;
+            if(!(use&scene)){src+=bytes;base+=count;continue;}
+            while(count){
+                uint8_t n=count>8u?8u:count;
+                src=st_tile_decode_bytes(src,tiles,(uint8_t)(n*2u));
+                set_bkg_data(base,n,tiles);
+                base+=n;count-=n;
+            }
+        }
+    }
+#endif
     VBK_REG=VBK_TILES;
     set_bkg_tiles(1u,2u,18u,6u,ending_maps[kind]);
     fill_bkg_rect_attributes(1u,2u,18u,6u,14u);

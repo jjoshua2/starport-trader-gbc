@@ -12,6 +12,11 @@
 #endif
 #include "galaxy.h"
 
+#if defined(ST_QUEST_SEED_REFERENCE) || defined(ST_COORD_HASH_REFERENCE) || defined(ST_GENERATION_REFERENCE) || defined(ST_SUB2_REFERENCE) || defined(ST_RNG_LEGACY)
+#define ST_FULL_QUEST_SEED 1
+#endif
+#if !defined(__SDCC) || defined(ST_FULL_QUEST_SEED)
+
 #ifndef ST_COORD_HASH_REFERENCE
 static const uint8_t product_low[256]={
     0x00u,0x93u,0x26u,0xb9u,0x4cu,0xdfu,0x72u,0x05u,0x98u,0x2bu,0xbeu,0x51u,0xe4u,0x77u,0x0au,0x9du,
@@ -80,5 +85,39 @@ uint32_t st_quest_coordinate_hash(const STGalaxy *g,uint32_t seed,uint8_t first)
         a=next_a;b=next_b;c=next_c;
     }
     return (uint32_t)a|((uint32_t)b<<8)|((uint32_t)c<<16)|((uint32_t)d<<24);
+#endif
+}
+#endif /* host/reference full coordinate hash */
+
+uint32_t st_quest_init_seed(const STGalaxy *g,uint32_t salt,uint8_t first) ST_GALAXY_HASH_BANKED {
+#ifdef ST_FULL_QUEST_SEED
+    return st_quest_coordinate_hash(g,salt,first);
+#else
+    /* Pre-v1 seed mapping may change; the saved map and quest placements
+     * remain authoritative. Eight widely spaced named worlds provide 16
+     * coordinate bytes from the existing procedurally shuffled map.
+     * No mutable gameplay state or extra saved seed is needed. Mix the
+     * independent domain salt after the common fingerprint, including
+     * the old first-index distinction (Wild and cargo share a salt).
+     */
+#if ST_SYSTEMS != 120
+#error Update quest seed sample positions for changed galaxy size
+#endif
+    static const uint8_t sample[8]={0u,17u,34u,51u,68u,85u,102u,119u};
+    uint32_t x=2166136261UL;
+    uint8_t i;
+    for(i=0u;i<sizeof(sample);i++){
+        const STSystem *w=&g->systems[sample[i]];
+        x=(x^w->x^((uint32_t)w->y<<8))*16777619UL;
+    }
+    x^=salt;
+    if(first)x^=0xa511e9b3UL;
+    /* Bijective avalanche on 32-bit words; odd multipliers and xor-shifts.
+     * Distinct domain inputs remain distinct, unlike raw XOR seeding
+     * of the linear game generator. This is not a cryptographic hash. */
+    x^=x>>16;x*=0x7feb352dUL;
+    x^=x>>15;x*=0x846ca68bUL;
+    x^=x>>16;
+    return x;
 #endif
 }

@@ -2,7 +2,11 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 #ifdef __SDCC
+#ifdef ST_TRADE_DIALOG_BANK63
+#pragma bank 63 /* Same bank as quantity rendering; free bank-12 headroom. */
+#else
 #pragma bank 12
+#endif
 #endif
 #include <gb/gb.h>
 #include <gb/cgb.h>
@@ -10,6 +14,10 @@
 #include <stdio.h>
 #include "trade_render.h"
 #include "trade_screen.h"
+#ifdef ST_MARKET_PACKET_FAST
+#include <string.h>
+#include "ui_text_row.h"
+#endif
 
 #define TILE_COMMODITY 226u
 #define MARKET_FIRST_ROW 4u
@@ -159,19 +167,45 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
     const uint16_t *prices=selling ? g->sell_price : g->buy_price;
     const uint16_t *counts=selling ? g->cargo : g->galaxy.systems[g->current].stock;
     uint8_t i;
+#ifdef ST_MARKET_PACKET_FAST
+    /* One reusable 240-byte stack packet: credit/header and ten goods
+     * rows (2..13), then the ten rows of attributes in the same buffer.
+     * Preserve row 1's system name and never touch offscreen cells. */
+    uint8_t packet[(ST_GOODS+2u)*ST_TEXT_COLUMNS],*row_tiles=packet;
+    uint8_t pos;
+#endif
     event_mask=0u;
     set_bkg_palette(0u,1u,inventory_text);
+#ifdef ST_MARKET_PACKET_FAST
+    memset(packet,0,sizeof(packet));
+    pos=st_text_u16(packet,st_text_append(packet,0u,"MARKET  HOLD "),st_game_hold(g));
+    pos=st_text_append(packet,pos,"/");
+    st_text_u16(packet,pos,st_game_cargo_bays(g));
+    set_bkg_tiles(0u,0u,ST_TEXT_COLUMNS,1u,packet);
+    memset(packet,0,ST_TEXT_COLUMNS);
+    pos=st_text_append(packet,0u,selling?"SELL  Cr:":"BUY  Cr:");
+    st_text_u32(packet,pos,g->credits);
+    st_text_append(packet+ST_TEXT_COLUMNS,2u,"GOODS");
+    st_text_append(packet+ST_TEXT_COLUMNS,9u,"PRICE");
+    st_text_append(packet+ST_TEXT_COLUMNS,15u,selling?"OWNED":"STOCK");
+    row_tiles=packet+2u*ST_TEXT_COLUMNS;
+#else
     fill_bkg_rect(0u,0u,20u,1u,0u);
     gotoxy(0,0);printf("MARKET  HOLD %u/%u",(unsigned)st_game_hold(g),(unsigned)st_game_cargo_bays(g));
-    set_bkg_data(TILE_COMMODITY,ST_GOODS,commodity_tiles);
-    set_bkg_palette(ICON_PALETTE_START,5u,icon_palettes[0]);
     gotoxy(2,3);printf("GOODS");
     gotoxy(9,3);printf("PRICE");
     gotoxy(15,3);printf("%s",selling ? "OWNED" : "STOCK");
+#endif
+    set_bkg_data(TILE_COMMODITY,ST_GOODS,commodity_tiles);
+    set_bkg_palette(ICON_PALETTE_START,5u,icon_palettes[0]);
     for(i=0;i<ST_GOODS;i++){
-        uint8_t row=(uint8_t)(MARKET_FIRST_ROW+i);
         const char *name=i==ST_GOOD_CRYSTALS ? "Crystals" : st_goods[i].name;
+#ifdef ST_MARKET_PACKET_FAST
+        uint8_t *tiles=row_tiles,j=2u;
+#else
+        uint8_t row=(uint8_t)(MARKET_FIRST_ROW+i);
         uint8_t tiles[20]={0},j=2u;
+#endif
         uint8_t event=st_trade_local_event(g,i,selling);
         if(event)event_mask|=(uint16_t)(1u<<i);
         tiles[0]=i==selected ? '>'-' ' : event?'!'-' ':0u;
@@ -183,20 +217,43 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
             decimal_tiles(tiles+16u,(uint16_t)(counts[i]/1000u),3u);
             tiles[19]='K'-' ';
         }else decimal_tiles(tiles+16u,counts[i],4u);
+#ifdef ST_MARKET_PACKET_FAST
+        row_tiles+=ST_TEXT_COLUMNS;
+#else
         set_bkg_tiles(0,row,20u,1u,tiles);
         set_bkg_attribute_xy(1,row,palette_for_good[i]);
         if(event){
             set_bkg_attribute_xy(0u,row,7u);
             fill_bkg_rect_attributes(10u,row,5u,1u,7u);
         }
+#endif
     }
+#ifdef ST_MARKET_PACKET_FAST
+    set_bkg_tiles(0u,2u,ST_TEXT_COLUMNS,ST_GOODS+2u,packet);
+    /* Encode the final color ownership directly instead of painting
+     * icon/event/selection spans in separate VRAM operations. */
+    row_tiles=packet;
+    for(i=0u;i<ST_GOODS;i++,row_tiles+=ST_TEXT_COLUMNS){
+        memset(row_tiles,i==selected?1u:0u,ST_TEXT_COLUMNS);
+        row_tiles[1]=palette_for_good[i];
+        if(event_mask&(1u<<i)){
+            row_tiles[0]=7u;
+            memset(row_tiles+10u,7u,5u);
+        }
+    }
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_tiles(0u,MARKET_FIRST_ROW,ST_TEXT_COLUMNS,ST_GOODS,packet);
+    VBK_REG=VBK_TILES;
+#endif
     icons_active=ICONS_MARKET;
     market_selected=selected;
     set_bkg_palette(1u,1u,trade_headers[selling?1u:0u]);
     fill_bkg_rect_attributes(0u,0u,20u,1u,1u);
     fill_bkg_rect_attributes(0u,2u,20u,2u,1u);
     fill_bkg_rect_attributes(0u,14u,20u,1u,1u);
+#ifndef ST_MARKET_PACKET_FAST
     market_focus(selected,1u);
+#endif
     if(event_mask)status_palette(3u);
     fill_bkg_rect_attributes(0u,16u,20u,1u,7u);
     market_footer(g,selected,selling);

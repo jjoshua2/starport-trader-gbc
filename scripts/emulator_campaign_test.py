@@ -2,11 +2,13 @@
 """Buy the original moon, power-cycle, fly to Utopia, win and restore ranking."""
 from pathlib import Path
 import shutil
+import os
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from emulator_clock_policy import assert_speed
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS, read_hub_fuel, check_story_frame, check_story_heading, check_wide_moon, check_wide_jarek, check_wide_experiment, check_quest_offer, active_quest_scene, quest_art_rows, quest_scene_details
 from generate_encounter_tiles import SPECIALS
 
 
@@ -44,10 +46,119 @@ def fixture(build_rom, planner, directory, name):
     return rom
 
 
-def open_event(emulator, title):
+def event_attributes(emulator):
+    return tuple(bytes(emulator.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
+
+
+def check_event_art(emulator):
+    attrs=event_attributes(emulator)
+    assert all(attrs[y]==bytes([8])+bytes([14])*18+bytes([40]) for y in range(2,6)),attrs
+    check_story_frame(emulator,2,5,14)
+    assert attrs[0]==bytes([1])*20
+    pixels=emulator.screen.image.convert("RGB").crop((8,16,152,48))
+    assert len(pixels.getcolors())==4
+    assert len({pixels.crop((x,y,x+8,y+8)).tobytes() for y in range(0,32,8) for x in range(0,144,8)})>=12
+    return pixels.tobytes()
+
+
+# These are actual different disclosed scenes, not just recolored repeats.
+DISTINCT_SCENES = {
+    "AMBASSADOR JAREK", "JONATHAN WILD", "MORGAN'S REACTOR",
+    "GEMULON RESCUED", "SPACE MONSTER", "DRAGONFLY SIGHTING",
+    "SCARAB DESTROYED", "DANGEROUS EXPERIMENT", "MERCHANT PRINCE",
+    "SEALED CARGO", "ALIEN INVASION",
+}
+observed_scenes = {}
+
+
+def open_event(emulator, title, dynamic=None):
+    moon=title=="MOON FOR SALE" and os.environ.get("STORY_WIDE_REVIEW")=="1"
+    scene=active_quest_scene(title)
+    immersive=scene is not None
+    wide=moon or immersive
+    title_row=quest_art_rows(scene) if immersive else 10 if moon else 6
     press(emulator, "select")
-    press(emulator, "a")
+    # Measure full dialogue tilemap publication, not the first drawn
+    # pixel. Art and attributes are published before the final footer.
+    emulator.button_press("a")
+    for frames in range(1,13):
+        emulator.tick(1,render=False)
+        if frames==2:
+            emulator.button_release("a")
+        assert_speed(emulator)
+        rows=screen_lines(emulator)
+        if immersive:
+            details=quest_scene_details(scene,dynamic)
+            complete=(rows[title_row:16]==details and rows[16]=="" and rows[17]=="A: ACCEPT  B: BACK" and rows[0].isalpha())
+        else:
+            complete=rows[15]=="A: ACCEPT" and rows[17]=="B: PORT REPORT"
+        if rows[title_row]==title and complete:
+            emulator.button_release("a")
+            emulator.tick(2,render=True)
+            break
+    else:
+        emulator.button_release("a")
+        # Preserve late actual-ROM visual evidence, but never waive the
+        # original 12-frame gate or publish it as a passing screenshot.
+        key={"jarek":"JAREK_LATE_CAPTURE","experiment":"EXPERIMENT_LATE_CAPTURE"}.get(scene["id"],"QUEST_OFFER_LATE_CAPTURE") if immersive else "MOON_LATE_CAPTURE"
+        diagnostic=os.environ.get(key)
+        if wide and diagnostic:
+            emulator.tick(120,render=True)
+            emulator.screen.image.save(Path(diagnostic))
+        raise AssertionError(f"Event {title} took more than 12 frames: {rows}")
+    print(f"Complete event dialogue {title}: {frames} frames",flush=True)
     assert title in screen_lines(emulator), screen_lines(emulator)
+    assert screen_lines(emulator)[title_row]==title,screen_lines(emulator)
+    check_story_heading(emulator,title_row,title)
+    if moon:
+        check_wide_moon(emulator)
+    elif immersive:
+        check_quest_offer(emulator,title,dynamic=dynamic)
+    else:
+        check_event_art(emulator)
+    if title in DISTINCT_SCENES:
+        # Compare actual displayed tile patterns, independent of palette and
+        # tile numbering. A recolored copy alone must not pass this check.
+        cells=bytes(v for y in (range(1,title_row) if immersive else range(2,10) if moon else range(2,6))
+                    for v in emulator.memory[0,0x9800+32*y+(0 if wide else 1):0x9800+32*y+(20 if wide else 19)])
+        # GBDK background writes follow LCDC.4; sprite memory's unsigned
+        # base is not necessarily the background tile data address.
+        def pattern(tile):
+            if emulator.memory[0xff40]&0x10:
+                addr=0x8000+16*tile
+            else:
+                addr=0x9000+16*(tile if tile<128 else tile-256)
+            return bytes(emulator.memory[1,addr:addr+16])
+        shape=b"".join(pattern(v) for v in cells)
+        assert len(set(shape[i:i+16] for i in range(0,len(shape),16)))>=12
+        # The invasion offer and successful warning intentionally share
+        # the same quest illustration; the other categories differ.
+        invasion_titles={"GEMULON RESCUED","ALIEN INVASION"}
+        for name, prior in observed_scenes.items():
+            same_scene=name==title or ({name,title}==invasion_titles and os.environ.get("STORY_QUEST_OFFERS_REVIEW")!="1")
+            assert (shape==prior)==same_scene,(title,name,"incorrect scene geometry")
+        observed_scenes[title]=shape
+    if title in DISTINCT_SCENES:
+        emulator.screen.image.save(Path("build/smoke")/("event-"+title.lower().replace(" ","-").replace("'","")+".png"))
+
+
+def check_additional_event_art(build_rom,planner):
+    from emulator_interrupted_save import cartridge
+    with TemporaryDirectory(prefix="starport-additional-event-art-") as temp:
+        for fixture_name,title,detail in (
+            ("sealed-cargo","SEALED CARGO","Contents unknown."),
+            ("invasion-offer","ALIEN INVASION","Deadline: 6 warps"),
+        ):
+            p=boot(fixture(build_rom,planner,temp,fixture_name))
+            try:
+                press(p,"a",settle=1200)
+                before=cartridge(p)
+                open_event(p,title)
+                assert detail in screen_lines(p),screen_lines(p)
+                press(p,"b")
+                assert cartridge(p)==before,"Browsing an illustrated offer changed SRAM"
+            finally:
+                p.stop(save=False)
 
 
 def check_passenger_and_invasion(build_rom, planner, out):
@@ -111,10 +222,21 @@ def check_wild(build_rom, planner, out):
         press(emulator, "a", settle=1200)
         open_event(emulator, "JONATHAN WILD")
         rows = screen_lines(emulator)
-        assert rows[7:10] == ["Smuggle Wild to", "Kravat.", "Beware police!"], rows
+        first=quest_art_rows(active_quest_scene("JONATHAN WILD"))+1 if active_quest_scene("JONATHAN WILD") else 7
+        assert rows[first:first+3] == ["Smuggle Wild to", "Kravat.", "Beware police!"], rows
         assert "Beam laser or better" in rows
+        from emulator_interrupted_save import cartridge
+        before=cartridge(emulator)
+        art=check_quest_offer(emulator,"JONATHAN WILD") if active_quest_scene("JONATHAN WILD") else check_event_art(emulator)
+        press(emulator,"b")
+        assert all(not (v&8) for row in event_attributes(emulator) for v in row)
+        assert cartridge(emulator)==before,"Canceling event changed SRAM"
+        press(emulator,"a")
+        assert (check_quest_offer(emulator,"JONATHAN WILD") if active_quest_scene("JONATHAN WILD") else check_event_art(emulator))==art
         press(emulator, "a", settle=1200)
         assert "Event completed" in screen_lines(emulator)
+        assert event_attributes(emulator)[6]==bytes([3])*20
+        assert check_event_art(emulator)!=art
         press(emulator, "b")
         press(emulator, "right")
         assert "Wild to Kravat" in screen_lines(emulator)
@@ -174,7 +296,7 @@ def check_cargo_quests(build_rom, planner, out):
         rom = fixture(build_rom, planner, temp, "tribble-sale")
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
-        open_event(emulator, "TRIBBLE BUYER")
+        open_event(emulator, "TRIBBLE BUYER",dynamic={"tribble_reward":"Reward: 50000 cr"})
         assert "Reward: 50000 cr" in screen_lines(emulator)
         press(emulator, "a", settle=1200)
         press(emulator, "b")
@@ -185,7 +307,7 @@ def check_cargo_quests(build_rom, planner, out):
         rom = fixture(build_rom, planner, temp, "reactor")
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
-        open_event(emulator, "MORGAN'S REACTOR")
+        open_event(emulator, "MORGAN'S REACTOR",dynamic={"wild_leaves":""})
         press(emulator, "a", settle=1200)
         assert "Event completed" in screen_lines(emulator)
         press(emulator, "b")
@@ -283,7 +405,7 @@ def check_boss_quests(build_rom, planner, out):
         rom = fixture(build_rom, planner, temp, "dragonfly-clue")
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
-        open_event(emulator, "DRAGONFLY SIGHTING")
+        open_event(emulator, "DRAGONFLY SIGHTING",dynamic={"dragonfly_target":"Melina"})
         assert "Melina" in screen_lines(emulator)
         press(emulator, "a", settle=1200)
         press(emulator, "b")
@@ -390,7 +512,8 @@ def check_experiment(build_rom, planner, out):
             press(emulator, "b" if hostile else "a", settle=150)
         else:
             raise AssertionError("Singularity voyage did not resolve")
-        assert any(line.startswith("Day 0 Fuel 0/14") for line in screen_lines(emulator)), screen_lines(emulator)
+        assert screen_lines(emulator)[4].startswith("Day 0"), screen_lines(emulator)
+        assert read_hub_fuel(emulator)=="0/14"
         emulator.stop()
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
@@ -422,7 +545,7 @@ def check_tonic(build_rom, planner, out):
             emulator = boot(rom)
             press(emulator, "a", settle=1200)
             rows = screen_lines(emulator)
-            assert "Credits: 1000" in rows and "START:SAVE SEL:INFO" in rows, rows
+            assert "Credits: 1000" in rows and rows[17] in HUB_FOOTERS, rows
             emulator.stop()
     print("PASS: indistinguishable tonics, drink controls, and cold resume after a hard-mode skill loss")
 
@@ -455,6 +578,40 @@ def check_rare(build_rom, planner, out):
             assert "SPACE ENCOUNTER" not in screen_lines(emulator)
             emulator.stop()
 
+def check_port_alerts(build_rom, planner):
+    # Current-schema fixtures, read-only display: a dangerous reactor
+    # remains visible even when experiment news and high debt coexist.
+    cases=(("port-alerts","Experiment failed!","DEBT! 99999999 cr",5,"1 safe warp"),
+           ("port-loan","Reactor 1 safe warp","Loan due: 74999 cr",4,"1 safe warp"),
+           ("port-last-warp","Reactor 0 safe warps","",0,"0 safe warps"))
+    with TemporaryDirectory(prefix="starport-port-alerts-") as temp:
+        for name,notice,debt,role,deadline in cases:
+            rom=fixture(build_rom,planner,temp,name)
+            emulator=boot(rom)
+            try:
+                press(emulator,"a",settle=1200)
+                before=bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])
+                press(emulator,"select")
+                rows=screen_lines(emulator)
+                assert rows[0]=="PORT REPORT REACTOR!",rows
+                assert rows[10]==notice and rows[11]==debt,rows
+                attrs=event_attributes(emulator)
+                assert attrs[0]==attrs[10]==bytes([5])*20
+                assert attrs[11]==bytes([role])*20
+                press(emulator,"right")
+                rows=screen_lines(emulator)
+                y=rows.index("Reactor to Nix")+1
+                assert rows[y].startswith(deadline+" "),rows
+                detail=event_attributes(emulator)[y]
+                assert detail[:13]==bytes([5])*13,detail
+                assert detail[13:] in (bytes([2])*7,bytes([3])*7),detail
+                press(emulator,"b")
+                assert screen_lines(emulator)[10:12]==[notice,debt],screen_lines(emulator)
+                assert bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])==before
+            finally:
+                emulator.stop(save=False)
+    print("PASS: concurrent reactor/experiment/debt warnings, reminder balance, singular and zero safe warps, no SRAM mutation")
+
 def check_quest_pagination(build_rom, planner, out):
     with TemporaryDirectory(prefix="starport-quest-pages-") as temp:
         rom = fixture(build_rom, planner, temp, "quest-overflow")
@@ -463,6 +620,8 @@ def check_quest_pagination(build_rom, planner, out):
         press(emulator, "select")
         press(emulator, "right")
         first = screen_lines(emulator)
+        assert event_attributes(emulator)[3]==bytes([1])*20
+        assert event_attributes(emulator)[4]==bytes([2])*20
         from math import isqrt
         snapshot=bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])
         coordinates={}
@@ -515,6 +674,72 @@ def check_quest_pagination(build_rom, planner, out):
         emulator.stop()
     print("PASS: crowded quest log exposes every mission and direct geometric distances, retains details, no mutation")
 
+def check_quest_route_cues(build_rom, planner, out):
+    # Existing legal controller fixture, a real moon-claim state, and a
+    # generated zero-fuel wormhole case; never patch live game memory.
+    cases=(
+        ("--quest-navigator","route-cues",(
+            ("Claim moon at Utopia","Utopia",True,False),
+            ("Antidote to Japori","Japori",True,False),
+            ("Daled: 10 warps left","Daled",False,False))),
+        ("--powercut-moon","here",(
+            ("Claim moon at Utopia","Utopia",False,True),)),
+        ("--campaign-quest-wormhole","wormhole",(
+            ("Claim moon at Utopia","Utopia",True,False),)),
+    )
+    def all_banks(p):
+        return tuple(bytes(p.memory[b,0xa000:0xbfff])+bytes([p.memory[b,0xbfff]])
+                     for b in range(4))
+    with TemporaryDirectory(prefix="starport-quest-route-cues-") as temp:
+        for flag,suffix,entries in cases:
+            rom=Path(temp)/(suffix+".gbc")
+            shutil.copyfile(build_rom,rom)
+            rom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
+                [str(Path(planner).resolve()),flag]))
+            p=boot(rom)
+            try:
+                press(p,"a",settle=1200)
+                before=all_banks(p)
+                if flag=="--campaign-quest-wormhole":
+                    layout=subprocess.check_output(
+                        [str(Path(planner).resolve()),"--map-layout"],input=before[0]).decode().splitlines()
+                    utopia=next(row.split() for row in layout if row.startswith("Utopia "))
+                    assert utopia[-2:]==["1","1"],utopia
+                press(p,"select")
+                report=screen_lines(p)
+                report_attrs=event_attributes(p)
+                press(p,"right")
+                rows=screen_lines(p)
+                attrs=event_attributes(p)
+                assert rows[2]=="*: DIRECT MAP ROUTE",rows
+                assert attrs[2]==bytes([2])*20
+                for label,name,reachable,here in entries:
+                    y=rows.index(label)+1
+                    mark=p.memory[0,0x9800+y*32+13]
+                    assert mark==(ord("*")-32 if reachable else 0),(label,rows)
+                    assert attrs[y][13:]==bytes([3 if reachable or here else 2])*7,(label,attrs[y])
+                    assert rows[y].endswith("HERE") if here else rows[y].endswith(" pc"),rows
+                    if name=="Daled":
+                        # Do not recolor the actual timed quest's warning.
+                        assert attrs[y-1]==bytes([4])*20
+                p.screen.image.save(out/("campaign-quest-"+suffix+".png"))
+                press(p,"b")
+                assert screen_lines(p)==report and event_attributes(p)==report_attrs
+                if flag=="--quest-navigator":
+                    press(p,"b")
+                    open_hub_option(p,"GALAXY MAP")
+                    assert screen_lines(p)[17]=="U/D ALL L/R QUEST"
+                    press(p,"right")
+                    first=screen_lines(p)[14]
+                    press(p,"right")
+                    assert {first,screen_lines(p)[14]}=={"Utopia","Japori"}
+                    press(p,"b")
+                assert all_banks(p)==before,"Read-only quest navigation changed SRAM"
+            finally:
+                p.stop(save=False)
+    print("PASS: quest log distinguishes map-selectable routes, distant objectives, current location, and zero-fuel wormholes without changing saves",flush=True)
+
+
 def main(build_rom, planner):
     out = Path("build/smoke")
     out.mkdir(parents=True, exist_ok=True)
@@ -529,10 +754,7 @@ def main(build_rom, planner):
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
         assert "Credits: 600000" in screen_lines(emulator)
-        press(emulator, "select")
-        assert "A SPECIAL R QUESTS" in screen_lines(emulator)
-        press(emulator, "a")
-        assert "MOON FOR SALE" in screen_lines(emulator)
+        open_event(emulator, "MOON FOR SALE")
         assert "Price: 500000 cr" in screen_lines(emulator)
         emulator.screen.image.save(out / "campaign-moon-offer.png")
         press(emulator, "a", settle=1200)
@@ -564,7 +786,7 @@ def main(build_rom, planner):
         for _ in range(200):
             rows = screen_lines(emulator)
             assert rows[1] == "Utopia", rows
-            if "START:SAVE SEL:INFO" in rows:
+            if rows[17] in HUB_FOOTERS:
                 break
             assert rows[0] == "SPACE ENCOUNTER", rows
             hostile = rows[3] == "PIRATE SHIP" or any(
@@ -573,9 +795,7 @@ def main(build_rom, planner):
             press(emulator, "b" if hostile else "a", settle=150)
         else:
             raise AssertionError("Encounter did not resolve at Utopia")
-        press(emulator, "select")
-        press(emulator, "a")
-        assert "YOUR MOON" in screen_lines(emulator)
+        open_event(emulator, "YOUR MOON")
         press(emulator, "a", settle=1200)
         ending = screen_lines(emulator)
         assert "MOON CLAIMED" in ending, ending
@@ -601,7 +821,14 @@ def main(build_rom, planner):
     check_tonic(build_rom, planner, out)
     check_rare(build_rom, planner, out)
     check_boss_quests(build_rom, planner, out)
+    check_port_alerts(build_rom, planner)
     check_quest_pagination(build_rom, planner, out)
+    check_quest_route_cues(build_rom, planner, out)
+    check_additional_event_art(build_rom,planner)
+    assert DISTINCT_SCENES==observed_scenes.keys(),observed_scenes.keys()
+    distinct=len(set(observed_scenes.values()))
+    assert distinct==(11 if os.environ.get("STORY_QUEST_OFFERS_REVIEW")=="1" else 10),distinct
+    print(f"PASS: eleven event states, {distinct} distinct native quest illustrations and existing 12-frame dialogue gate")
     print("PASS: moon victory, Jarek, Gemulon, Wild, Zeethibal and quest restart")
 
 

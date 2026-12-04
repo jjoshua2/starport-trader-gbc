@@ -7,7 +7,9 @@ import math
 import statistics
 from binascii import crc_hqx
 import sys
-from emulator_defeat_test import boot, screen_lines
+from emulator_defeat_test import boot, screen_lines, HUB_FOOTERS, title_state, open_title_menu
+
+import emulator_clock_policy as clock
 
 FPS=4194304/70224
 
@@ -18,12 +20,13 @@ def wait_hub(p,button,max_frames,expect_turbo=False):
         p.tick(1,render=False)
         if frame==2:p.button_release(button)
         turbo_frames+=bool(p.memory[0xFF4D]&0x80)
+        if clock.EXPECT_FAST:clock.assert_speed(p)
         rows=screen_lines(p)
-        if "Credits: 1000" in rows and any("MARKET" in row for row in rows) and rows[17] == "START:SAVE SEL:INFO":
+        if "Credits: 1000" in rows and any("MARKET" in row for row in rows) and rows[17] in HUB_FOOTERS:
             # The complete frame may be visible just before the final
             # VBlank-synchronized speed transition. Measure until both
             # rendering and restoration of normal speed are complete.
-            if p.memory[0xFF4D]&0x80:
+            if not clock.speed_matches(p):
                 continue
             assert bool(turbo_frames)==expect_turbo, (button,turbo_frames)
             return frame,turbo_frames
@@ -43,7 +46,7 @@ def wait_autosave(p):
     for frame in range(1,601):
         p.tick(1,render=False)
         if frame==2:p.button_release("start")
-        assert not p.memory[0xFF4D]&0x80, "Ordinary save entered turbo"
+        clock.assert_speed(p)
         if bytes(p.memory[0,second:second+4])==b"STG1":
             assert bytes(p.memory[0,second+8:second+12])==b"\x02\x00\x00\x00"
             return frame
@@ -62,7 +65,7 @@ def wait_screen(p,button,condition,limit=180):
     for frame in range(1,limit+1):
         p.tick(1,render=False)
         if frame==2:p.button_release(button)
-        assert not p.memory[0xFF4D]&0x80,"Ordinary menu interaction entered turbo"
+        clock.assert_speed(p)
         rows=screen_lines(p)
         if condition(rows):
             p.button_release(button)
@@ -78,20 +81,41 @@ def measure_interaction(p):
     open_market=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[14].split("!")[0]=="Water" and rows[4].startswith(">"))
     market_move=wait_screen(p,"down",lambda rows:rows[14].split("!")[0]=="Furs" and rows[5].startswith(">") and not rows[4].startswith(">"))
     market_back=wait_screen(p,"up",lambda rows:rows[14].split("!")[0]=="Water" and rows[4].startswith(">") and not rows[5].startswith(">"))
-    quantity=wait_screen(p,"a",lambda rows:rows[17]=="A: OK  B: Cancel" and rows[3]=="Buy: Water")
+    # Fresh galaxy seeds can legitimately have droughts or no Water.
+    # Choose a real, affordable offer from the visible market; prefer
+    # Water when possible to preserve the historical benchmark. Do not
+    # skip the transaction, quantity timing, or any startup seed.
+    goods=("Water","Furs","Food","Ore","Games","Blasters","Medicine","Machines","Crystals","Robots")
+    offers=[]
     rows=screen_lines(p)
-    price=int(rows[5].split()[1])  # Ignore the non-font commodity tile.
+    credits=int(rows[2].split(":")[-1])
+    for i,name in enumerate(goods):
+        price_text,stock_text=rows[4+i].split()[-2:]
+        if price_text.isdecimal() and stock_text.isdecimal():
+            price,stock=int(price_text),int(stock_text)
+            if 0<price<=credits and stock>0:
+                offers.append((i,price,stock))
+    assert offers,("No affordable goods at starting port",rows)
+    index,price,stock=min(offers,key=lambda a:(a[0]!=0,min(a[2],credits//a[1])<2,a[1],a[0]))
+    for j in range(1,index+1):
+        elapsed=wait_screen(p,"down",lambda rows,j=j:rows[4+j].startswith(">") and rows[14].split("!")[0]==goods[j])
+        market_move=max(market_move,elapsed)
+    name=goods[index]
+    quantity=wait_screen(p,"a",lambda rows:rows[17]=="A: OK  B: Cancel" and rows[3]==f"Buy: {name}")
+    rows=screen_lines(p)
+    assert int(rows[5].split()[1])==price,rows
     maximum=int(rows[10].split(" / ")[1])
+    assert 1<=maximum<=min(stock,credits//price),rows
     quantity_change=0
     if maximum>=2:
         increase=wait_screen(p,"up",lambda rows:rows[10]==f"Quantity: 2 / {maximum}" and rows[11]==f"Total: {2*price}")
         decrease=wait_screen(p,"down",lambda rows:rows[10]==f"Quantity: 1 / {maximum}" and rows[11]==f"Total: {price}")
         quantity_change=max(increase,decrease)
-    buy=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[2].startswith("BUY") and "Cr:1000" not in rows[2])
+    buy=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[2]==f"BUY  Cr:{credits-price}" and rows[4+index].split()[-1:]==[str(stock-1)])
     # Market redraw latency is independent of the deferred save commit.
     check_record(p,0xA000)
     check_record(p,0xA000+check_record(p,0xA000))
-    wait_screen(p,"b",lambda rows:rows[7]=="> MARKET" and rows[17]=="START:SAVE SEL:INFO")
+    wait_screen(p,"b",lambda rows:rows[7]=="> MARKET" and rows[17] in HUB_FOOTERS)
     wait_screen(p,"down",lambda rows:rows[9]=="> GALAXY MAP")
     map_open=wait_screen(p,"a",lambda rows:rows[2]=="GALAXY MAP SEL:VIEW" and rows[17]=="UP/DN: NEXT PLANET")
     # Establish both fully drawn maps, then measure every visible tile.
@@ -117,8 +141,8 @@ def measure(rom, require_fast):
             local=Path(temp)/"latency.gbc"
             shutil.copyfile(rom,local)
             p=boot(local)
-            assert "START: NEW GAME" in screen_lines(p)
-            assert not p.memory[0xFF4D]&0x80,"Title must run at normal speed"
+            assert title_state(p)=="empty"
+            clock.assert_speed(p)
             p.tick(delay,render=False)
             new,new_turbo=wait_hub(p,"start",3600,expect_turbo=require_fast)
             p.tick(120,render=False)
@@ -128,7 +152,7 @@ def measure(rom, require_fast):
             p.tick(120,render=False)
             p.stop()
             p=boot(local)
-            assert not p.memory[0xFF4D]&0x80,"Cold boot must run at normal speed"
+            clock.assert_speed(p)
             load,load_turbo=wait_hub(p,"a",1200,expect_turbo=require_fast)
             p.tick(3,render=False)
             hub_cursor,market_open,market_cursor,quantity_open,buy,map_open,map_cursor,map_warp,quantity_change=measure_interaction(p)
@@ -152,8 +176,8 @@ def startup_sweep(rom,core_results):
             shutil.copyfile(rom,local)
             p=boot(local)
             try:
-                assert "START: NEW GAME" in screen_lines(p)
-                assert not p.memory[0xFF4D]&0x80
+                assert title_state(p)=="empty"
+                clock.assert_speed(p)
                 p.tick(delay,render=False)
                 elapsed,_=wait_hub(p,"start",3600,expect_turbo=True)
                 check_record(p,0xA000)
@@ -215,4 +239,4 @@ if __name__=="__main__":
     # Ordinary CI verifies the shipping candidate across 32 delays.
     if len(sys.argv)==2:
         startup_sweep(rom,candidate)
-    print("PASS: loading-only turbo, independent save CRC, cursor, menu and transaction latency checks")
+    print(f"PASS: {'permanent double speed' if clock.EXPECT_FAST else 'loading-only turbo'}, independent save CRC, cursor, menu and transaction latency checks")
