@@ -56,6 +56,30 @@ jobs:
             build/clock-double.noi
             build/clock-double.log
           if-no-files-found: error
+      - name: Record same-build physical A/B ROM identities
+        if: matrix.suite == 'regression' && success()
+        run: |
+          set -euo pipefail
+          cd build
+          test "$(wc -c < clock-normal.gbc)" -eq 4194304
+          test "$(wc -c < clock-double.gbc)" -eq 4194304
+          if cmp -s clock-normal.gbc clock-double.gbc; then
+            echo 'Clock-policy ROMs must be distinct'
+            exit 1
+          fi
+          sha256sum clock-normal.gbc clock-double.gbc > clock-roms.sha256
+          printf 'source_commit=%s\nnormal_policy=loading-only\ndouble_policy=permanent-native-CGB-double-speed\nmoon_finale=off\n' "$(git rev-parse HEAD)" > clock-pair.txt
+          sha256sum -c clock-roms.sha256
+      - uses: actions/upload-artifact@v4
+        if: matrix.suite == 'regression' && success()
+        with:
+          name: clock-policy-tested-pair
+          path: |
+            build/clock-normal.gbc
+            build/clock-double.gbc
+            build/clock-roms.sha256
+            build/clock-pair.txt
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: matrix.suite == 'regression' && failure()
         with:
