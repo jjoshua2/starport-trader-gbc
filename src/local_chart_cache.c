@@ -207,7 +207,10 @@ uint8_t st_local_cache_try_dma(void) ST_GAME_BANKED {
 #else
     const uint8_t total=ST_LOCAL_CACHE_COLS*ST_LOCAL_CACHE_ROWS;
 #endif
-    if(!valid || _cpu!=CGB_TYPE || (KEY1_REG&0x80u) ||
+    if(!valid || _cpu!=CGB_TYPE ||
+#ifndef ST_ALWAYS_DOUBLE_SPEED
+       (KEY1_REG&0x80u) ||
+#endif
        !(LCDC_REG&0x80u) || !(HDMA5_REG&0x80u) ||
        (SVBK_REG&7u)>1u)return 0u;
     for(tile=0u;tile<total;tile+=count){

@@ -7,6 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from emulator_clock_policy import assert_speed
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines
 from generate_hangar_tiles import HULLS, flight_sprite, tile_rows
 from emulator_interrupted_save import cartridge
@@ -135,7 +136,7 @@ def measure_recruit_return(p, expected):
             p.tick(1, render=False)
             if frame == 2:
                 p.button_release("up")
-            assert not p.memory[0xff4d]&0x80, "Roster entered loading turbo"
+            assert_speed(p)
             if panel_state(p)==expected:
                 p.button_release("up")
                 p.tick(3,render=True)

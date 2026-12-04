@@ -10,6 +10,7 @@ import sys
 from emulator_defeat_test import boot, press, screen_lines, HUB_FOOTERS
 from emulator_interrupted_save import cartridge
 from emulator_latency_test import FPS
+from emulator_clock_policy import assert_speed
 from emulator_menu_clear_latency import planes, pixels
 from profile_startup import symbols
 
@@ -73,7 +74,7 @@ def state(p):
                     normalized[i]=tile-96
         tilemap=bytes(normalized)
         patterns=tuple(cells)
-    elif sprites and any(arg in sys.argv for arg in ("--dma","--markers","--redraw")):
+    elif sprites and any(arg in sys.argv for arg in ("--dma","--markers","--redraw","--clock-pair")):
         # Include every referenced local BG pattern, even partially
         # obscured by OBJ. Unmapped slots are intentionally private.
         unsigned=p.memory[0xff40]&0x10
@@ -108,7 +109,7 @@ def transition(p,key,label,expected=None):
         for frame in range(1,61):
             p.tick(1)
             if frame==2:p.button_release(key)
-            assert not p.memory[0xff4d]&0x80
+            assert_speed(p)
             if state(p)==expected:break
         else:raise AssertionError((label,key,"no exact completed frame",
                                   local_rows(p)[:2],mismatch(state(p),expected)))

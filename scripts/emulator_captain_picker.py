@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
 import sys
+from emulator_clock_policy import assert_speed
 from emulator_defeat_test import open_title_menu
 from emulator_defeat_test import boot, press, screen_lines, open_hub_option, save_and_exit_port
 
@@ -39,7 +40,7 @@ def measure(p,key,expected):
     for frame in range(1,25):
         p.tick(1,render=False)
         if frame==2:p.button_release(key)
-        assert not p.memory[0xff4d]&0x80, "editor entered turbo"
+        assert_speed(p)
         if tiles(p,0)==expected[0] and tiles(p,1)==expected[1]:
             p.button_release(key)
             p.tick(4)

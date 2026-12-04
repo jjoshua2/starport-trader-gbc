@@ -2,6 +2,7 @@
 """Headless GBC runtime smoke test. Does not establish original-game parity."""
 from pathlib import Path
 from PIL import ImageChops
+from emulator_clock_policy import assert_speed
 from pyboy import PyBoy
 from emulator_defeat_test import open_title_menu, return_to_splash, splash_state, title_state
 from emulator_defeat_test import screen_lines
@@ -239,7 +240,7 @@ p.button_press("down")
 for frames in range(1,25):
     p.tick(1,render=False)
     if frames==2:p.button_release("down")
-    assert not p.memory[0xFF4D]&0x80,"Showroom browsing entered turbo"
+    assert_speed(p)
     if showroom_signature(p)==expected:break
 else:raise AssertionError("Showroom redraw exceeded 24 frames")
 p.button_release("down")

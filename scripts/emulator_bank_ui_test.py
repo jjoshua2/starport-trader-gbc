@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
 import sys
+from emulator_clock_policy import assert_speed
 from emulator_encounter_actions import boot, press, screen_lines, open_hub_option
 
 def bank_rows(p):
@@ -63,7 +64,7 @@ def measure(p, key, target, budget=6):
     for frame in range(1,budget+1):
         p.tick(1,render=False)
         if frame==2:p.button_release(key)
-        assert not p.memory[0xFF4D]&0x80
+        assert_speed(p)
         if tilemap(p)==target:
             p.button_release(key)
             p.tick(3,render=False)
@@ -96,7 +97,7 @@ def check(p):
     for frames in range(1,13):
         p.tick(1,render=False)
         if frames==2:p.button_release("a")
-        assert not p.memory[0xff4d]&0x80
+        assert_speed(p)
         if screen_lines(p)[16]=="B:BACK START:SAVE" and attributes(p,16)[1:19]==bytes([2])*18:
             p.button_release("a");p.tick(2,render=True);break
     else:

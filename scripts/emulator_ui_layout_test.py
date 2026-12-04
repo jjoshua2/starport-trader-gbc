@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 
+from emulator_clock_policy import assert_speed
 from emulator_defeat_test import open_title_menu
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, terminal_hud, read_hub_fuel
 from emulator_crew_test import select_shipyard
@@ -41,7 +42,7 @@ def measure_setup(p,key,expected):
     for frame in range(1,13):
         p.tick(1,render=False)
         if frame==2:p.button_release(key)
-        assert not p.memory[0xff4d]&0x80, "setup entered turbo"
+        assert_speed(p)
         if tilemap(p)==expected[0] and attributes(p)==expected[1]:
             p.button_release(key)
             p.tick(4)
@@ -113,7 +114,7 @@ def measure_move(p, key, expected, budget):
         p.tick(1, render=False)
         if frame == 2:
             p.button_release(key)
-        assert not p.memory[0xFF4D] & 0x80, "Ordinary browsing entered turbo"
+        assert_speed(p)
         if tilemap(p) == expected:
             p.button_release(key)
             p.tick(3, render=False)

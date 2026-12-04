@@ -172,6 +172,15 @@ def check(p, before):
     p.button_release("right")
     medium = next_round()
     assert 11 <= fast <= 18 and 25 <= medium <= 35, (fast, medium)
+    # Round digits are published before the status rows. An emulator
+    # frame may cut between those writes at either CPU speed. Preserve
+    # the measured reveal periods; require the matching flags to finish
+    # promptly, without allowing another round to substitute for this one.
+    revealed=current()
+    for _ in range(3):
+        if "Release: DONE" in screen_lines(p):break
+        p.tick(1,render=False)
+        assert current()==revealed, "Release status lagged into another round"
     expect(p, "Boost: DONE", "Release: DONE")
     snap(p, "07-auto")
     # A new B edge while Right remains held wins over the speed override.

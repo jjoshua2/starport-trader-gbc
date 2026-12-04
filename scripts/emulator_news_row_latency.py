@@ -11,6 +11,7 @@ from emulator_defeat_test import boot, press, screen_lines
 from emulator_interrupted_save import cartridge
 from emulator_menu_clear_latency import capture, planes, pixels
 from emulator_latency_test import FPS
+from emulator_clock_policy import assert_speed
 
 FIXTURES=("--news-browse","--news-refusal","--news-auto","--news-paid-long")
 
@@ -39,7 +40,7 @@ def exercise(rom,initial,fixture,expected=None):
                         for frame in range(1,181):
                             p.tick(1)
                             if frame==2:p.button_release(key)
-                            assert not p.memory[0xff4d]&0x80
+                            assert_speed(p)
                             if planes(p)==want[0] and pixels(p)==want[1]:break
                         else:raise AssertionError((fixture,label,screen_lines(p),"no exact frame"))
                     finally:p.button_release(key)

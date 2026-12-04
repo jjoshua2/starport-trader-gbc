@@ -9,6 +9,8 @@ from binascii import crc_hqx
 import sys
 from emulator_defeat_test import boot, screen_lines, HUB_FOOTERS, title_state, open_title_menu
 
+import emulator_clock_policy as clock
+
 FPS=4194304/70224
 
 def wait_hub(p,button,max_frames,expect_turbo=False):
@@ -18,12 +20,13 @@ def wait_hub(p,button,max_frames,expect_turbo=False):
         p.tick(1,render=False)
         if frame==2:p.button_release(button)
         turbo_frames+=bool(p.memory[0xFF4D]&0x80)
+        if clock.EXPECT_FAST:clock.assert_speed(p)
         rows=screen_lines(p)
         if "Credits: 1000" in rows and any("MARKET" in row for row in rows) and rows[17] in HUB_FOOTERS:
             # The complete frame may be visible just before the final
             # VBlank-synchronized speed transition. Measure until both
             # rendering and restoration of normal speed are complete.
-            if p.memory[0xFF4D]&0x80:
+            if not clock.speed_matches(p):
                 continue
             assert bool(turbo_frames)==expect_turbo, (button,turbo_frames)
             return frame,turbo_frames
@@ -43,7 +46,7 @@ def wait_autosave(p):
     for frame in range(1,601):
         p.tick(1,render=False)
         if frame==2:p.button_release("start")
-        assert not p.memory[0xFF4D]&0x80, "Ordinary save entered turbo"
+        clock.assert_speed(p)
         if bytes(p.memory[0,second:second+4])==b"STG1":
             assert bytes(p.memory[0,second+8:second+12])==b"\x02\x00\x00\x00"
             return frame
@@ -62,7 +65,7 @@ def wait_screen(p,button,condition,limit=180):
     for frame in range(1,limit+1):
         p.tick(1,render=False)
         if frame==2:p.button_release(button)
-        assert not p.memory[0xFF4D]&0x80,"Ordinary menu interaction entered turbo"
+        clock.assert_speed(p)
         rows=screen_lines(p)
         if condition(rows):
             p.button_release(button)
@@ -139,7 +142,7 @@ def measure(rom, require_fast):
             shutil.copyfile(rom,local)
             p=boot(local)
             assert title_state(p)=="empty"
-            assert not p.memory[0xFF4D]&0x80,"Title must run at normal speed"
+            clock.assert_speed(p)
             p.tick(delay,render=False)
             new,new_turbo=wait_hub(p,"start",3600,expect_turbo=require_fast)
             p.tick(120,render=False)
@@ -149,7 +152,7 @@ def measure(rom, require_fast):
             p.tick(120,render=False)
             p.stop()
             p=boot(local)
-            assert not p.memory[0xFF4D]&0x80,"Cold boot must run at normal speed"
+            clock.assert_speed(p)
             load,load_turbo=wait_hub(p,"a",1200,expect_turbo=require_fast)
             p.tick(3,render=False)
             hub_cursor,market_open,market_cursor,quantity_open,buy,map_open,map_cursor,map_warp,quantity_change=measure_interaction(p)
@@ -174,7 +177,7 @@ def startup_sweep(rom,core_results):
             p=boot(local)
             try:
                 assert title_state(p)=="empty"
-                assert not p.memory[0xFF4D]&0x80
+                clock.assert_speed(p)
                 p.tick(delay,render=False)
                 elapsed,_=wait_hub(p,"start",3600,expect_turbo=True)
                 check_record(p,0xA000)
@@ -236,4 +239,4 @@ if __name__=="__main__":
     # Ordinary CI verifies the shipping candidate across 32 delays.
     if len(sys.argv)==2:
         startup_sweep(rom,candidate)
-    print("PASS: loading-only turbo, independent save CRC, cursor, menu and transaction latency checks")
+    print(f"PASS: {'permanent double speed' if clock.EXPECT_FAST else 'loading-only turbo'}, independent save CRC, cursor, menu and transaction latency checks")

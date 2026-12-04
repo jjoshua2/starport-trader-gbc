@@ -9,6 +9,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from emulator_clock_policy import assert_speed
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS
 
 
@@ -191,7 +192,7 @@ def measure_map_move(emulator, expected, attrs):
         emulator.tick(1, render=False)
         if frame == 2:
             emulator.button_release("down")
-        assert not emulator.memory[0xFF4D] & 0x80, "Map movement entered turbo"
+        assert_speed(emulator)
         if region(emulator, 0, 0, 20, 18) == expected and map_attributes(emulator)==attrs:
             emulator.button_release("down")
             emulator.tick(3, render=False)
@@ -725,7 +726,7 @@ def check_local_chart(build_rom,planner,directory):
         for frames in range(1,61):
             p.tick(1,render=False)
             if frames==2:p.button_release("start")
-            assert not p.memory[0xff4d]&0x80,"Local map entered turbo"
+            assert_speed(p)
             rows=local_rows()
             if rows[0].startswith("NAV / LOCAL") and rows[17] in ("U/D Pick A:Go B:Port","B: PORT"):
                 p.button_release("start");p.tick(4)

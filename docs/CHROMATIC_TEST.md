@@ -129,6 +129,23 @@ python3 scripts/emulator_latency_test.py build/starport-fast.gbc build/starport-
 
 On a Chromatic, compare the same cartridge/firmware, brightness, volume, and starting state. Use a USB power meter with batteries removed and direct USB-C power (supported by ModRetro), so battery charging does not confound the measurement. Record average watts over a stable title, idle spaceport and repeatable trading/warp sequence; separately record new-game and resume wall time and energy per operation (including the first completed restored screen and return to normal speed). USB input power is a proxy, not a direct battery-runtime measurement. Do not infer a Chromatic power delta from original GBC silicon. Only loading intervals should differ in speed, so compare energy per new career and resume rather than extrapolating a continuous turbo penalty. Retest audio, display, input and SRAM on the physical device.
 
+### Permanent double-speed experiment (separate from release acceptance)
+
+Compare the loading-only production clock policy against the permanent native CGB double-speed preview (`ST_ALWAYS_DOUBLE_SPEED`), **not** the `ST_FORCE_NORMAL_SPEED` diagnostic above. The preview does not change the production default. From a successful [Permanent double-speed native benchmark](https://github.com/jjoshua2/starport-trader-gbc/actions/workflows/clock-policy-benchmark.yml) run, download `clock-policy-tested-pair` after all eleven matrix jobs pass. It contains the two same-build 4 MiB ROMs, their SHA-256 checksums and the tested checkout commit; both use the production feature profile with the optional moon finale off. From the extracted directory:
+
+```sh
+sha256sum -c clock-roms.sha256
+cat clock-pair.txt
+```
+
+Use `clock-normal.gbc` for the loading-only control and `clock-double.gbc` for permanent double speed. For a local build, use the same checkout and toolchain with fresh, distinct ROM paths: `make ROM=build/clock-normal.gbc` and `make ROM=build/clock-double.gbc GBC_CPPFLAGS=-DST_ALWAYS_DOUBLE_SPEED`. Do not mix older reference cartridges or different feature profiles.
+
+- Back up the cartridge and use the same disposable initial SRAM state for both runs; power off before removing or reprogramming it. Match device/firmware, brightness, audio settings, cartridge and power source.
+- Alternate A/B/A/B/A/B to reduce warm-up and measurement drift. With a USB power meter (if available), record average power over identical 60-second idle title and landed-port intervals, then energy and elapsed time for the same repeatable trading, navigation and service sequence. Restore the initial state for each trial. Record raw measurements and units; compare median watts for idle and median energy per completed sequence. USB input power is only a proxy for battery draw.
+- On both ROMs, check cold start/resume, market/shipyard/port transitions, immediate and prepared local-chart entry, held input, audio cadence, ordinary save/cold resume and four-career isolation. Note any flicker, missed input, audio change, freeze or save mismatch. Repeat on original GBC if available.
+- Record tester/device/firmware, run link, both verified hashes, power measurements and observations in [#301](https://github.com/jjoshua2/starport-trader-gbc/issues/301). Missing meter readings are unmeasured, not zero; emulator timings are not hardware measurements. Do not promote the clock policy on this checklist alone, or treat the pair as the software-accepted release package.
+
+
 ### Controller repeat and quantity shortcut (pending physical verification)
 - [ ] Check tap vs held D-pad in the market, map, catalogs and name editor; release and reverse without overshoot. Verify market tabs toggle once per hold.
 - [ ] Hold A/B/START/SELECT across screens; actions must remain single-shot. Verify SELECT max/one in quantity dialogs, B cancellation and confirmed quantities within available stock, credits and cargo space.
