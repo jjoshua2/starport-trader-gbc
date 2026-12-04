@@ -2,6 +2,7 @@ name: Permanent double-speed native benchmark
 on:
   pull_request:
     paths:
+      - 'Makefile'
       - 'scripts/emulator_clock_benchmark.py'
       - 'scripts/emulator_clock_policy.py'
       - '.github/workflows/clock-policy-benchmark.yml'
@@ -22,6 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-gbdk
+        with:
+          clock-policy: build-default
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -30,8 +33,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
-          make ROM=build/clock-normal.gbc 2>&1 | tee build/clock-normal.log
-          make ROM=build/clock-double.gbc GBC_CPPFLAGS=-DST_ALWAYS_DOUBLE_SPEED 2>&1 | tee build/clock-double.log
+          make ROM=build/clock-normal.gbc CLOCK_POLICY=loading-only 2>&1 | tee build/clock-normal.log
+          make ROM=build/clock-double.gbc 2>&1 | tee build/clock-double.log
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/clock-{normal,double}.log; then exit 1; fi
           make build/career-replay-planner
       - name: Paired native ROM benchmark
@@ -46,7 +49,15 @@ jobs:
         if: matrix.suite == 'regression'
         env:
           ST_TEST_ALWAYS_DOUBLE_SPEED: '1'
-        run: make ROM=build/clock-double.gbc GBC_CPPFLAGS=-DST_ALWAYS_DOUBLE_SPEED test-emulator-parallel
+        run: make ROM=build/clock-double.gbc test-emulator-parallel
+      - name: Verify default ROM exactly matches the explicit native double-speed flag
+        if: matrix.suite == 'regression'
+        run: |
+          set -euo pipefail
+          make ROM=build/clock-explicit.gbc CLOCK_POLICY=loading-only GBC_CPPFLAGS=-DST_ALWAYS_DOUBLE_SPEED 2>&1 | tee build/clock-explicit.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/clock-explicit.log; then exit 1; fi
+          cmp build/clock-double.gbc build/clock-explicit.gbc
+          sha256sum build/clock-double.gbc build/clock-explicit.gbc
       - uses: actions/upload-artifact@v4
         if: matrix.suite == 'regression' && success()
         with:

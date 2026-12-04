@@ -35,7 +35,7 @@ reports to the same candidate. Back up the cartridge before programming.
 
 | Check | Pass condition | Result |
 | --- | --- | --- |
-| CGB speed | Confirm title, ordinary play, audio, menu transitions and autosaves run normally. Create, replace and resume careers; verify both native double-speed transitions for flicker, freezes or lost input on Chromatic and original GBC if available. | |
+| CGB speed | Confirm title, ordinary play, audio, menu transitions and autosaves run normally. Create, replace and resume careers; verify the selected clock policy for flicker, freezes or lost input on Chromatic and original GBC if available. For loading-only, cover both transitions; for permanent double speed, cover startup and sustained ordinary play. | |
 | Cold boot | The title art and animation display. On the splash, A/START starts or resumes the selected career or views its completed result. SELECT opens Career Menu; there SELECT opens commander setup, UP opens the four-career selector, DOWN opens shared rankings, B toggles sound and LEFT returns to the splash. | |
 | Cartridge preferences | Disable sound, disable music, enable reduced motion (splash SELECT → Career Menu RIGHT opens Flight Controls; A toggles motion, SELECT toggles music), select another career, and power cycle without START. Verify all three presentation preferences and selected career restore; re-enable sound without re-enabling music. Career records must remain unchanged by these global UI settings. | |
 | Start and trade | From the splash, SELECT then SELECT opens commander setup; allocate all points, choose difficulty and start with A/START. Buy water, confirm that the credits and cargo change, then sell it through the market’s Sell tab. | |
@@ -119,11 +119,11 @@ private family SRAM files publicly without the owner's permission.
 
 ## Optional double-speed A/B power measurement
 
-The production ROM temporarily uses native CGB double-speed mode during new-career initialization and resume, not a firmware overclock. Boot, ordinary play and routine autosaves run at normal speed. Switch near VBlank, restore normal speed even when loading fails. Original CGB hardware can briefly disrupt video during a switch; Chromatic FPGA behavior requires physical verification. For a diagnostic normal-speed ROM from the **same commit and save schema**, use:
+The loading-only control temporarily uses native CGB double-speed mode during new-career initialization and resume, not a firmware overclock. Boot, ordinary play and routine autosaves run at normal speed in that control. Switch near VBlank, restore normal speed even when loading fails. Original CGB hardware can briefly disrupt video during a switch; Chromatic FPGA behavior requires physical verification. For a diagnostic normal-speed ROM from the **same commit and save schema**, use:
 
 ```sh
 make ROM=build/starport-normal.gbc GBC_CPPFLAGS=-DST_FORCE_NORMAL_SPEED
-make ROM=build/starport-fast.gbc
+make ROM=build/starport-fast.gbc CLOCK_POLICY=loading-only
 python3 scripts/emulator_latency_test.py build/starport-fast.gbc build/starport-normal.gbc
 ```
 
@@ -131,14 +131,14 @@ On a Chromatic, compare the same cartridge/firmware, brightness, volume, and sta
 
 ### Permanent double-speed experiment (separate from release acceptance)
 
-Compare the loading-only production clock policy against the permanent native CGB double-speed preview (`ST_ALWAYS_DOUBLE_SPEED`), **not** the `ST_FORCE_NORMAL_SPEED` diagnostic above. The preview does not change the production default. From a successful [Permanent double-speed native benchmark](https://github.com/jjoshua2/starport-trader-gbc/actions/workflows/clock-policy-benchmark.yml) run, download `clock-policy-tested-pair` after all eleven matrix jobs pass. It contains the two same-build 4 MiB ROMs, their SHA-256 checksums and the tested checkout commit; both use the production feature profile with the optional moon finale off. From the extracted directory:
+Compare the loading-only control against permanent native CGB double speed (`ST_ALWAYS_DOUBLE_SPEED`), **not** the `ST_FORCE_NORMAL_SPEED` diagnostic above. The proposed 4 MiB default is permanent double speed; do not merge the activation change until physical compatibility and power have been accepted. From a successful [Permanent double-speed native benchmark](https://github.com/jjoshua2/starport-trader-gbc/actions/workflows/clock-policy-benchmark.yml) run, download `clock-policy-tested-pair` after all eleven matrix jobs pass. It contains the two same-build 4 MiB ROMs, their SHA-256 checksums and the tested checkout commit; both use the production feature profile with the optional moon finale off. From the extracted directory:
 
 ```sh
 sha256sum -c clock-roms.sha256
 cat clock-pair.txt
 ```
 
-Use `clock-normal.gbc` for the loading-only control and `clock-double.gbc` for permanent double speed. For a local build, use the same checkout and toolchain with fresh, distinct ROM paths: `make ROM=build/clock-normal.gbc` and `make ROM=build/clock-double.gbc GBC_CPPFLAGS=-DST_ALWAYS_DOUBLE_SPEED`. Do not mix older reference cartridges or different feature profiles.
+Use `clock-normal.gbc` for the loading-only control and `clock-double.gbc` for permanent double speed. For a local build, use the same checkout and toolchain with fresh, distinct ROM paths: `make ROM=build/clock-normal.gbc CLOCK_POLICY=loading-only` and `make ROM=build/clock-double.gbc CLOCK_POLICY=double`. Do not mix older reference cartridges or different feature profiles.
 
 - Back up the cartridge and use the same disposable initial SRAM state for both runs; power off before removing or reprogramming it. Match device/firmware, brightness, audio settings, cartridge and power source.
 - Alternate A/B/A/B/A/B to reduce warm-up and measurement drift. With a USB power meter (if available), record average power over identical 60-second idle title and landed-port intervals, then energy and elapsed time for the same repeatable trading, navigation and service sequence. Restore the initial state for each trial. Record raw measurements and units; compare median watts for idle and median energy per completed sequence. USB input power is only a proxy for battery draw.

@@ -11,9 +11,13 @@ concurrency:
 jobs:
   review:
     runs-on: ubuntu-latest
+    env:
+      ST_TEST_ALWAYS_DOUBLE_SPEED: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-gbdk
+        with:
+          clock-policy: build-default
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

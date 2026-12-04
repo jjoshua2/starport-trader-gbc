@@ -3,6 +3,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import hashlib, json, re, shutil, subprocess, sys
+from emulator_clock_policy import speed_matches
 from emulator_defeat_test import (boot, press, screen_lines, open_hub_option,
                                   terminal_data, terminal_scene_data, terminal_hud,
                                   preview_font_active, font_preview_data,
@@ -26,7 +27,7 @@ def measure(p, button, expected, budget):
     for elapsed in range(1,budget+1):
         p.tick(1,render=False)
         if elapsed==2:p.button_release(button)
-        if complete_map(p)==expected and not p.memory[0xff4d]&0x80:
+        if complete_map(p)==expected and speed_matches(p):
             break
     else:raise AssertionError((button,budget,screen_lines(p)))
     p.button_release(button)

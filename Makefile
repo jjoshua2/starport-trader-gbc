@@ -13,6 +13,22 @@ ROM_BANKS ?= 256
 ifeq ($(filter $(ROM_BANKS),32 64 128 256),)
 $(error ROM_BANKS must be 32, 64, 128 or 256)
 endif
+# Proposed shipping clock: permanent native CGB double speed on the full
+# 4 MiB profile. Historical test-* comparison targets and smaller diagnostic
+# builds retain loading-only turbo unless explicitly overridden.
+# Use distinct ROM paths for different flags/policies, as with other A/B builds.
+CLOCK_POLICY ?= $(if $(filter 256,$(ROM_BANKS)),$(if $(filter-out test-emulator-parallel test-career-replay test-preview-career,$(filter test-%,$(MAKECMDGOALS))),loading-only,double),loading-only)
+export CLOCK_POLICY
+ifeq ($(CLOCK_POLICY),double)
+# Preserve the existing explicit forced-normal diagnostic and legacy
+# ST_ALWAYS_DOUBLE_SPEED flag. Neither introduces a runtime setting.
+ifeq (,$(filter -DST_FORCE_NORMAL_SPEED -DST_ALWAYS_DOUBLE_SPEED,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_ALWAYS_DOUBLE_SPEED
+endif
+else ifneq ($(CLOCK_POLICY),loading-only)
+$(error CLOCK_POLICY must be double or loading-only)
+endif
+CLOCK_TEST_ENV = ST_TEST_ALWAYS_DOUBLE_SPEED=$(if $(filter -DST_ALWAYS_DOUBLE_SPEED,$(GBC_CPPFLAGS)),1,0)
 # Full-size cartridges use the owner-approved eight landed spaceports.
 # Retain an explicit legacy diagnostic and the 32-bank development build.
 # Append even to command-line GBC_CPPFLAGS so unrelated A/B flags do not
@@ -146,7 +162,7 @@ all: $(ROM)
 $(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/local_chart_font_data.c src/local_chart_font_data.h src/local_chart.c src/local_chart.h src/local_chart_pack.h src/local_chart_raster.c src/local_chart_raster.h src/local_chart_prepare.c src/local_chart_prepare.h src/local_chart_cache.c src/local_chart_cache.h src/local_chart_markers.c src/local_chart_markers.h src/local_chart_font.h src/ui_font_tiles.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
 	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" $(GBC_CPPFLAGS) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo$(ROM_BANKS) -Wm-ya4 -o $(ROM) $(filter %.c,$^)
-$(ROM): scripts/build_gbc.py
+$(ROM): scripts/build_gbc.py Makefile
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
 $(ROM): src/audio.c src/audio.h
 $(ROM): src/encounter_ui.c src/encounter_ui.h src/wram_copy.h
@@ -399,7 +415,7 @@ build/test_quote_refresh: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quote_refres
 # names into build/smoke/, so parallel runs do not clobber each other.
 # Logs land in build/emu-logs/; the run fails if any script fails.
 test-emulator-parallel: $(ROM) $(CAREER_REPLAY_PLANNER)
-	$(QUEST_TEST_ENV) ROM="$(ROM)" PLANNER="$(CAREER_REPLAY_PLANNER)" PYTHON="$(PYTHON)" bash scripts/run-emulator-tests-parallel.sh 4
+	$(CLOCK_TEST_ENV) $(QUEST_TEST_ENV) ROM="$(ROM)" PLANNER="$(CAREER_REPLAY_PLANNER)" PYTHON="$(PYTHON)" bash scripts/run-emulator-tests-parallel.sh 4
 	$(PYTHON) scripts/profile_startup.py $(ROM)
 test-rng-latency: $(ROM)
 	$(MAKE) ROM=build/starport-trader-legacy-rng.gbc GBC_CPPFLAGS=-DST_RNG_LEGACY

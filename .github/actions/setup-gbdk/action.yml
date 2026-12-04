@@ -1,5 +1,9 @@
 name: Verified GBDK-2020 4.6.0
 description: Restore or download the pinned Linux x86-64 GBDK archive and verify its upstream SHA-256 before use.
+inputs:
+  clock-policy:
+    description: "Pin historical CI comparisons to loading-only, or leave the shipping build default unmodified."
+    default: loading-only
 runs:
   using: composite
   steps:
@@ -40,3 +44,14 @@ runs:
         test -n "$LCC_PATH" && test -x "$LCC_PATH"
         echo "LCC_PATH=$LCC_PATH" >> "$GITHUB_ENV"
         echo "GBDK_HOME=$(dirname "$(dirname "$LCC_PATH")")" >> "$GITHUB_ENV"
+    - name: Select historical or shipping build clock policy
+      shell: bash
+      env:
+        REQUESTED_CLOCK_POLICY: ${{ inputs.clock-policy }}
+      run: |
+        set -euo pipefail
+        case "$REQUESTED_CLOCK_POLICY" in
+          loading-only) echo 'CLOCK_POLICY=loading-only' >> "$GITHUB_ENV" ;;
+          build-default) ;;
+          *) echo "Invalid CI clock policy: $REQUESTED_CLOCK_POLICY"; exit 1 ;;
+        esac
