@@ -16,7 +16,8 @@ endif
 # Proposed shipping clock: permanent native CGB double speed on the full
 # 4 MiB profile. Historical test-* comparison targets and smaller diagnostic
 # builds retain loading-only turbo unless explicitly overridden.
-# Use distinct ROM paths for different flags/policies, as with other A/B builds.
+# Prefer distinct ROM paths for A/B evidence; reused paths are checked
+# against their effective compiler configuration before every ROM build.
 CLOCK_POLICY ?= $(if $(filter 256,$(ROM_BANKS)),$(if $(filter-out test-emulator-parallel test-career-replay test-preview-career,$(filter test-%,$(MAKECMDGOALS))),loading-only,double),loading-only)
 export CLOCK_POLICY
 ifeq ($(CLOCK_POLICY),double)
@@ -162,7 +163,17 @@ all: $(ROM)
 $(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/local_chart_font_data.c src/local_chart_font_data.h src/local_chart.c src/local_chart.h src/local_chart_pack.h src/local_chart_raster.c src/local_chart_raster.h src/local_chart_prepare.c src/local_chart_prepare.h src/local_chart_cache.c src/local_chart_cache.h src/local_chart_markers.c src/local_chart_markers.h src/local_chart_font.h src/ui_font_tiles.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
 	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" $(GBC_CPPFLAGS) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo$(ROM_BANKS) -Wm-ya4 -o $(ROM) $(filter %.c,$^)
-$(ROM): scripts/build_gbc.py Makefile
+# Reusing one output across ordinary and historical test targets must not
+# silently reuse a cartridge built with different effective flags. A real
+# per-output stamp changes mtime only when the compiler command changes.
+# The phony prerequisite checks it on every invocation; identical config
+# leaves ROM and linker outputs untouched. The stamp is not a C source.
+.PHONY: FORCE_ROM_CONFIG
+$(ROM).build-config: FORCE_ROM_CONFIG
+	@mkdir -p "$(@D)"
+	@printf '%s\n' "$(LCC)" $(GBC_CPPFLAGS) -Wm-yo$(ROM_BANKS) > "$@.tmp"
+	@if cmp -s "$@.tmp" "$@"; then rm "$@.tmp"; else mv -f "$@.tmp" "$@"; fi
+$(ROM): $(ROM).build-config scripts/build_gbc.py Makefile
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
 $(ROM): src/audio.c src/audio.h
 $(ROM): src/encounter_ui.c src/encounter_ui.h src/wram_copy.h

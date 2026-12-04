@@ -138,7 +138,7 @@ sha256sum -c clock-roms.sha256
 cat clock-pair.txt
 ```
 
-Use `clock-normal.gbc` for the loading-only control and `clock-double.gbc` for permanent double speed. For a local build, use the same checkout and toolchain with fresh, distinct ROM paths: `make ROM=build/clock-normal.gbc CLOCK_POLICY=loading-only` and `make ROM=build/clock-double.gbc CLOCK_POLICY=double`. Do not mix older reference cartridges or different feature profiles.
+Use `clock-normal.gbc` for the loading-only control and `clock-double.gbc` for permanent double speed. For a local build, use the same checkout and toolchain with fresh, distinct ROM paths: `make ROM=build/clock-normal.gbc CLOCK_POLICY=loading-only` and `make ROM=build/clock-double.gbc CLOCK_POLICY=double`. Do not mix older reference cartridges or different feature profiles. Each ROM path has a build-configuration stamp: changing effective compiler flags or ROM bank count rebuilds the same output, while identical configuration retains it. Separate paths are still preferred for preserving both physical A/B cartridges.
 
 - Back up the cartridge and use the same disposable initial SRAM state for both runs; power off before removing or reprogramming it. Match device/firmware, brightness, audio settings, cartridge and power source.
 - Alternate A/B/A/B/A/B to reduce warm-up and measurement drift. With a USB power meter (if available), record average power over identical 60-second idle title and landed-port intervals, then energy and elapsed time for the same repeatable trading, navigation and service sequence. Restore the initial state for each trial. Record raw measurements and units; compare median watts for idle and median energy per completed sequence. USB input power is only a proxy for battery draw.

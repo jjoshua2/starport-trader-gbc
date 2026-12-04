@@ -7,10 +7,17 @@ import shutil
 import subprocess
 import sys
 from emulator_defeat_test import boot, press, screen_lines, open_hub_option
+from emulator_interrupted_save import cartridge
 
 GROUPS=(0,1,0,0,1,4,0,3,3,2,3,2,0,0,0,4,2)
-# All eight levels; extra same-tech sample proves government geometry.
-SAMPLES=((0,0),(1,2),(2,0),(3,3),(4,1),(5,4),(6,3),(7,4),(4,3))
+# Retain the nine reviewed native captures and cover every remaining
+# reachable architecture-tier/motif combination. Original government
+# min/max technology bounds exclude commercial/research in tiers 0/1
+# and ceremonial in tier 3.
+SAMPLES=((0,0),(1,2),(2,0),(3,3),(4,1),(5,4),(6,3),(7,4),(4,3),
+         (0,3),(2,2),(4,0),(4,2),(6,0),(6,1))
+EXPECTED_PAIRS={(tier,motif) for tier, motifs in enumerate(
+    ((0,2,3),(0,2,3),(0,1,2,3,4),(0,1,3,4))) for motif in motifs}
 
 
 def expected_art(tier,accent):
@@ -27,7 +34,7 @@ def expected_art(tier,accent):
     return common+extra,maps[accent*280:(accent+1)*280],attrs
 
 
-def capture(rom,planner,tech,accent,out):
+def capture(rom,planner,tech,accent,out,*,finish="b"):
     with TemporaryDirectory(prefix="starport-arrival-vista-") as temp:
         local=Path(temp)/"vista.gbc"
         shutil.copyfile(rom,local)
@@ -78,12 +85,23 @@ def capture(rom,planner,tech,accent,out):
             assert geometry==b"".join(patterns[v*16:(v+1)*16] for v in maps),(tech,accent,"wrong VRAM pixels")
             pixels=p.screen.image.convert("RGB")
             assert len(pixels.crop((0,0,160,112)).getcolors())>12
-            pixels.save(out/f"arrival-tech-{tech}-accent-{accent}.png")
-            press(p,"b",settle=120)
+            if finish=="b":
+                pixels.save(out/f"arrival-tech-{tech}-accent-{accent}.png")
+            # The controller has already durably saved the generated voyage
+            # before presenting the optional animation. Finishing it must
+            # not spend money, accept an encounter, or write another save.
+            checkpoint=cartridge(p)
+            if finish=="timeout":
+                p.tick(122,render=True)
+            else:
+                assert finish in ("a","b")
+                press(p,finish,settle=120)
             rows=screen_lines(p)
             assert rows[14]!="ARRIVING AT" and target in rows,rows
-            print(f"Tech {tech} government {layout[target][1]} accent {accent}: {frames} frames including warp; B skipped",flush=True)
-            return geometry
+            after=cartridge(p)
+            assert after==checkpoint,(tech,accent,finish,"arrival changed committed cartridge state")
+            print(f"Tech {tech} government {layout[target][1]} accent {accent}: {frames} frames including warp; finish={finish}",flush=True)
+            return geometry,target,tuple(rows),after
         finally:
             p.stop(save=False)
 
@@ -91,9 +109,18 @@ def capture(rom,planner,tech,accent,out):
 def main(rom,planner):
     out=Path("build/smoke")
     out.mkdir(parents=True,exist_ok=True)
-    scenes=[capture(rom,planner,t,a,out) for t,a in SAMPLES]
+    assert {(t//2,a) for t,a in SAMPLES}==EXPECTED_PAIRS
+    results=[capture(rom,planner,t,a,out) for t,a in SAMPLES]
+    scenes=[result[0] for result in results]
     assert len(set(scenes))==len(scenes),"Different sampled tier/accent combinations share geometry"
-    print("PASS: all 8 public tech levels, 5 government motifs, exact 280-cell VRAM and normal skip")
+    # Identical real fixture, route and pre-warp input sequence. Compare
+    # the complete committed four-bank SRAM and visible next page with
+    # the B-skip control, not merely the same destination name.
+    tech,accent=SAMPLES[0]
+    for finish in ("a","timeout"):
+        actual=capture(rom,planner,tech,accent,out,finish=finish)
+        assert actual==results[0],(finish,"arrival finish path changed the scene, destination, next page or saved voyage")
+    print("PASS: all 8 public tech levels, all 15 legal tier/motif combinations, exact 280-cell VRAM, A/B/timeout voyage parity")
 
 
 if __name__=="__main__":

@@ -58,6 +58,25 @@ jobs:
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/clock-explicit.log; then exit 1; fi
           cmp build/clock-double.gbc build/clock-explicit.gbc
           sha256sum build/clock-double.gbc build/clock-explicit.gbc
+      - name: Verify reused ROM path follows effective target-selected policy
+        if: matrix.suite == 'regression'
+        run: |
+          set -euo pipefail
+          # Synthetic historical test goal exercises the same MAKECMDGOALS
+          # policy selection without rerunning an unrelated RNG benchmark.
+          # Start from an actual double-speed ROM at the reused output.
+          rom=build/clock-explicit.gbc
+          cmp "$rom" build/clock-double.gbc
+          make ROM="$rom" --eval="test-clock-policy-probe: $rom" test-clock-policy-probe
+          cmp "$rom" build/clock-normal.gbc
+          before="$(stat -c '%y' "$rom")"
+          make ROM="$rom" --eval="test-clock-policy-probe: $rom" test-clock-policy-probe
+          test "$(stat -c '%y' "$rom")" = "$before"
+          make ROM="$rom" all
+          cmp "$rom" build/clock-double.gbc
+          before="$(stat -c '%y' "$rom")"
+          make ROM="$rom" all
+          test "$(stat -c '%y' "$rom")" = "$before"
       - uses: actions/upload-artifact@v4
         if: matrix.suite == 'regression' && success()
         with:
