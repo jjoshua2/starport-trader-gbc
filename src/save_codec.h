@@ -14,7 +14,15 @@
 /* Only the current ABI-specific layout is supported. No preview migrations.
  * Keep one format marker; change it on incompatible layout changes, including
  * same-size changes. The final v1 release is the first compatibility baseline. */
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+/* Private native format; intentionally incompatible with cartridge saves. */
+#include "../tests/achievement_lab.h"
+#define ST_SAVE_VERSION 0xa517u
+#define ST_SAVE_ACH_BYTES (ST_ACH_STATE_BYTES+ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES)
+#else
 #define ST_SAVE_VERSION 17u /* Independent per-career combat options. */
+#define ST_SAVE_ACH_BYTES 0u
+#endif
 #define ST_SAVE_HEADER_BYTES 14u
 /* Full world snapshots: preserve all non-stock fields and all 16-bit
  * quantities. Every world has ten low bytes. A sparse, fixed high-byte
@@ -79,7 +87,7 @@ typedef struct {
     uint8_t ending,world,difficulty,ship,standing,achievements;
     uint16_t reputation,days,career_sequence;
 } STLegacyEntry;
-#define ST_SAVE_PAYLOAD_BYTES (ST_SAVE_GAME_BYTES+ST_SAVE_SCORE_BYTES+ST_SAVE_PROGRESS_BYTES+ST_SAVE_LEGACY_BYTES)
+#define ST_SAVE_PAYLOAD_BYTES (ST_SAVE_GAME_BYTES+ST_SAVE_SCORE_BYTES+ST_SAVE_PROGRESS_BYTES+ST_SAVE_LEGACY_BYTES+ST_SAVE_ACH_BYTES)
 #define ST_SAVE_SLOT_BYTES (ST_SAVE_HEADER_BYTES+ST_SAVE_PAYLOAD_BYTES)
 #define ST_SAVE_RAM_BANK_BYTES 8192u
 #define ST_SAVE_RAM_BANKS 4u
@@ -91,6 +99,9 @@ typedef struct {
 #define ST_SAVE_SCORE_OFFSET(index) ((index)*ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES+ST_SAVE_GAME_BYTES)
 #define ST_SAVE_PROGRESS_OFFSET(index) (ST_SAVE_SCORE_OFFSET(index)+ST_SAVE_SCORE_BYTES)
 #define ST_SAVE_LEGACY_OFFSET(index) (ST_SAVE_PROGRESS_OFFSET(index)+ST_SAVE_PROGRESS_BYTES)
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+#define ST_SAVE_ACH_OFFSET(index) (ST_SAVE_LEGACY_OFFSET(index)+ST_SAVE_LEGACY_BYTES)
+#endif
 typedef char st_save_two_slots_fit[(2u*ST_SAVE_SLOT_BYTES <= ST_SAVE_RAM_BANK_BYTES) ? 1 : -1];
 enum { ST_SAVE_EMPTY, ST_SAVE_ACTIVE, ST_SAVE_RESULT };
 /* Lightweight title-menu summary; no full STGame allocation or restore. */
@@ -119,7 +130,22 @@ uint8_t st_save_load_progress_slots(STProfileProgress *progress,const volatile u
 uint8_t st_save_load_legacy_entry(STLegacyEntry *entry,const volatile uint8_t *ram,uint8_t position) ST_SAVE_BANKED;
 /* With no scores argument, retain the latest committed rankings.
  * Progress always carries forward and is committed atomically with the result. */
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+/* Explicit achievement snapshot, written inside the same CRC transaction.
+ * Read after successful game load/recovery, not before semantic fallback. */
+uint8_t st_save_load_achievements(STAchievementState *out,const volatile uint8_t *ram);
+/* Offline same-native-ABI rehearsal only. A real cartridge record has a
+ * different layout and must not be interpreted as this native fixture.
+ * Both full-image buffers must be distinct/nonoverlapping. Destination
+ * remains untouched unless all four banks can be imported. */
+uint8_t st_save_import_native_v17_image(const uint8_t *source,size_t source_bytes,
+                                        uint8_t *destination,size_t destination_bytes);
+uint8_t st_save_load_achievement_story(STAchievementStory *out,const volatile uint8_t *ram,uint8_t position);
+void st_save_store_achievement_slots(volatile uint8_t *ram,const STGame *g,
+                                    const STHighScores *scores,const STAchievementState *achievement);
+#else
 void st_save_store_profile_slots(volatile uint8_t *ram, const STGame *g,
                                  const STHighScores *scores) ST_SAVE_BANKED;
 void st_save_store_slots(volatile uint8_t *ram, const STGame *g) ST_SAVE_BANKED;
+#endif
 #endif

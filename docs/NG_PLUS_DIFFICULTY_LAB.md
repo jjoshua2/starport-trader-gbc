@@ -67,3 +67,71 @@ within a build; 20 vs 25 also changes the allocation intentionally.
 The current bots still struggle with financial recovery and piracy.
 A profile that wins less is not automatically fair or appropriately
 balanced. Validate on several policy families and human playtests.
+
+## Distinct modifiers and randomized Hard+ (experimental)
+
+The older Veteran/Elite presets remain diagnostics, not menu tiers. Six
+independent knobs now exist: Warzone uses Elite fleet and equipment rules;
+Trade War adds three percentage points to port purchase spread (not sale
+quotes or RNG); Police State halves the ordinary inspection roll range
+(still at most once per voyage, respecting cloak); Hostile Frontier adds
+two pirate-strength points only in systems already having pirates;
+Scarce Resources increases paid fuel and hull repair unit prices by
+25%, rounded up (nominal resale/insurance valuation unchanged);
+High Stakes raises escape-pod Flea recovery cost from 500 to 1500 credits.
+All values are exploratory. Hard+ selects exactly one of six using an
+independent seed mix before galaxy initialization. A native custom mode
+accepts a bitmask 1..63 on Hard or Impossible. The old Impossible+ combat
+candidate remains reproducible; `impossible-plus-mix` tests a curated
+Warzone/Trade War/High Stakes combination on Impossible with stronger
+crew. Never change original Impossible. Combined achievement-lab binaries
+persist the selected challenge metadata for the career and verify
+challenge completion awards, not classic clears. The engine still uses
+process-local experiment configuration; these are not portable resume
+files or real NG+ unlocks. The CLI and benchmarks deliberately permit
+fresh experimental runs for calibration.
+
+## Simplified scenarios and ultimate candidates (latest experiment)
+
+The previous six-knob product proposal is superseded. The legacy profiles
+remain selectable by explicit diagnostic names (including warzone-legacy,
+trade-war, police-state-legacy, hostile-frontier, scarce-resources,
+high-stakes, hard-plus-six, impossible-plus and impossible-plus-mix).
+These are not player-facing options or achievement modes.
+
+- Warzone: dangerous governments (original pirate strength >=4) get one
+  extra pirate-strength point and stronger ordinary pirate fleets/equipment;
+  quieter systems are unchanged. Police are not made stronger by Warzone.
+- Police State: halve ordinary pirate strength, raise existing police
+  strength by two up to seven, double the usual inspection chances.
+  Lawful traders may benefit. No police introduced into original zero-police
+  governments; existing cloak and once-per-voyage rules remain.
+- Trade Embargo: the western half of the map cannot export Robots; the
+  eastern half cannot export Machines. Existing imports, prices, stock,
+  orbital trade and quest cargo are not changed. The market shows unavailable
+  purchases; future UI must label the public regional rules, not expose hidden
+  prices. Other goods and routes remain viable in principle; measure them.
+- Bonus Wormhole Network: the original directed six-world ring gains its
+  reverse edges, adding route choices with ordinary fuel tax and encounters.
+  Unlock via Time and Space (successful singularity experiment), separate
+  from the Hard+ core draw; ordinary wormhole use is insufficient.
+
+Hard+ discovery is a profile-level unlock on confirmed creation, not a win.
+The strict access model uses actual committed moon victories: one for NG+,
+Hard+ and original Impossible in the post-v1 menu, two for Impossible+.
+The 25-point cap remains. No repeat draws among undiscovered core scenarios.
+
+Impossible+ v2 and v3 are experimental standalone presets on original
+Impossible: tougher enemy gear/crew, increased pirate presence in already
+dangerous systems and regional embargo rules. v3 adds another opponent ship
+trial. Neither is a final balance commitment. Compare 20/22/25-point merchant
+builds and 20/25-point navy builds plus explorer25 on 200 fresh matched seeds.
+Measure stalls separately from defeat. The bot now estimates public scenario
+route risks and export restrictions; do not compare directly to old six-knob
+rates without matching the policy. No automatic stacking or arbitrary fuel,
+repair or escape-pod cost inflation in the intended preset. A genuinely harder
+but solvable ultimate mode with a useful skill-budget benefit is still the goal.
+
+The owner's expert-human Impossible+ design target is about 50% moon wins
+with 25 starting points. Native bot win rates are not human estimates; use
+solvency and strategy diagnostics before tuning candidate rules further.

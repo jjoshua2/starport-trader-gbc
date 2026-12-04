@@ -10,6 +10,9 @@
 #pragma bank 1
 #endif
 #include "game.h"
+#ifdef ST_CHALLENGE_LAB
+#include "challenge_lab.h"
+#endif
 #include "news.h"
 #include "recovery.h"
 #include "cargo_quests.h"
@@ -401,7 +404,18 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
         }else{
             die=(uint8_t)st_random(&g->galaxy,(uint16_t)(44u-2u*g->difficulty));
             kind=st_enc_roll_kind(die,g->difficulty,g->ship_type==0u,
-                                  e->raided,p->pirates,p->police,p->traders,g->police_score);
+                                  e->raided,
+#ifdef ST_CHALLENGE_LAB
+                                  st_lab_pirates(p->pirates),
+#else
+                                  p->pirates,
+#endif
+ #ifdef ST_CHALLENGE_LAB
+                                  st_lab_police(p->police),
+ #else
+                                  p->police,
+ #endif
+                                  p->traders,g->police_score);
             if(kind==ST_ENC_NONE && g->wild.status==1u && g->current==ST_EVENT_KRAVAT &&
                st_random(&g->galaxy,100u)<(g->difficulty<=1u ? 25u : (g->difficulty==2u ? 33u : 50u)))
                 kind=ST_ENC_POLICE;

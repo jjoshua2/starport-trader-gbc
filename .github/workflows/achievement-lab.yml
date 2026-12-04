@@ -1,0 +1,93 @@
+name: Experimental achievement lab
+on:
+  pull_request:
+    paths:
+      - 'tests/achievement*'
+      - 'tests/test_achievement_lab.c'
+      - 'tests/test_achievement_save.c'
+      - 'tests/test_achievement_import.c'
+      - 'tests/test_achievement_experience.c'
+      - 'src/save_codec.c'
+      - 'src/save_codec.h'
+      - 'tests/test_playthrough.c'
+      - 'scripts/summarize_achievements.py'
+      - '.github/workflows/achievement-lab.yml'
+      - 'Makefile'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build tests and isolated observer
+        run: make -j4 CC=${{ matrix.compiler }} build/test_achievement_lab build/test_achievement_save build/test_achievement_experience build/achievement-browser build/test_playthrough build/test_playthrough-achievements build/test_playthrough-achievements-persist
+      - name: Verify achievement conditions
+        run: |
+          build/test_achievement_lab
+          build/test_achievement_save
+          build/test_achievement_experience
+      - name: Rehearse offline migration using actual native v17 codec
+        run: make -j4 CC=${{ matrix.compiler }} test-achievement-migration
+      - name: Compare actual classic careers with and without observer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/achievement
+          args=(--competitive --seed 96000 --seeds 50 --max-voyages 600 --max-days 1000 --max-commands 60000 --save-every 0 --corrupt-every 0)
+          build/test_playthrough "${args[@]}" > build/achievement/control.jsonl
+          build/test_playthrough-achievements "${args[@]}" > build/achievement/observed.jsonl
+          python3 scripts/summarize_achievements.py build/achievement/observed.jsonl --compare build/achievement/control.jsonl | tee build/achievement/summary.txt
+          build/test_playthrough-achievements-persist "${args[@]}" > build/achievement/persisted.jsonl
+          cmp build/achievement/observed.jsonl build/achievement/persisted.jsonl
+          echo "PASS: 1000 persisted careers match in-memory achievements"
+          args=(--competitive --seed 97000 --seeds 5 --max-voyages 100 --max-days 200 --save-every 53 --corrupt-every 3)
+          build/test_playthrough-achievements "${args[@]}" > build/achievement/rollback-control.jsonl
+          build/test_playthrough-achievements-persist "${args[@]}" > build/achievement/rollback-persisted.jsonl
+          cmp build/achievement/rollback-control.jsonl build/achievement/rollback-persisted.jsonl
+          echo "PASS: 100 careers with repeated checkpoints, corruption and torn-write fallback match in-memory achievements"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: achievement-observer-${{ matrix.compiler }}
+          path: build/achievement/
+  modifiers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: merchant20, policy: merchant, skills: '10,1,5,4', budget: 20}
+          - {name: merchant22, policy: merchant, skills: '10,1,7,4', budget: 22}
+          - {name: merchant25, policy: merchant, skills: '10,1,10,4', budget: 25}
+          - {name: navy20, policy: navy, skills: '7,7,2,4', budget: 20}
+          - {name: navy25, policy: navy, skills: '9,8,3,5', budget: 25}
+          - {name: explorer25, policy: explorer, skills: '9,5,5,6', budget: 25}
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -j4 build/test_playthrough-challenge-achievements
+      - name: Measure distinct modifiers on matched seeds
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/modifiers
+          args=(--competitive --policy ${{ matrix.policy }} --skills "${{ matrix.skills }}" --skill-budget ${{ matrix.budget }} --seed 99000 --seeds 200 --max-voyages 1000 --max-days 1500 --max-commands 100000 --save-every 0 --corrupt-every 0)
+          build/test_playthrough-challenge-achievements "${args[@]}" --difficulty 3 > build/modifiers/hard.jsonl
+          build/test_playthrough-challenge-achievements "${args[@]}" --difficulty 4 > build/modifiers/impossible.jsonl
+          for mode in warzone trade-embargo police-state wormhole-network hard-plus impossible-plus-v2 impossible-plus-v3; do
+            build/test_playthrough-challenge-achievements "${args[@]}" --challenge "$mode" > "build/modifiers/$mode.jsonl"
+          done
+          build/test_playthrough-challenge-achievements "${args[@]}" --challenge warzone --difficulty 1 > build/modifiers/warzone-easy.jsonl
+          python3 scripts/summarize_modifier_achievements.py build/modifiers/*.jsonl | tee build/modifiers/summary.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: modifier-achievements-${{ matrix.name }}
+          path: build/modifiers/

@@ -1215,6 +1215,12 @@ static uint8_t load_record(STGame *g,const volatile uint8_t *slot){
          left-=(uint8_t)qty;
      }
     }
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+    {STAchievementState decoded;
+     if(!st_ach_decode(&decoded,slot+ST_SAVE_ACH_OFFSET(0u)) ||
+         (decoded.mode && decoded.mode_difficulty!=g->difficulty))return 0u;
+    }
+#endif
     /* Defensive normalization: never restore fuel beyond installed tanks. */
     tanks=st_game_fuel_tanks(g);
     if(g->fuel>tanks)g->fuel=tanks;
@@ -1401,14 +1407,179 @@ static void write_scores(volatile uint8_t *dst,const STHighScores *scores){
         dst+=ST_SAVE_SCORE_ENTRY_BYTES;
     }
 }
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+
+/* Private, offline migration rehearsal. Old and new raw game payloads use
+ * the SAME host ABI. A real SDCC image is not supported by this function.
+ * Never write the input image, never infer missing action history, and
+ * never run the usual result-counting save path during conversion. */
+#define ST_NATIVE_V17_STRIDE (ST_SAVE_SLOT_BYTES-ST_SAVE_ACH_BYTES)
+#define ST_NATIVE_V17_PAYLOAD (ST_SAVE_PAYLOAD_BYTES-ST_SAVE_ACH_BYTES)
+static uint8_t native_v17_valid(const uint8_t *src){
+    uint16_t crc;
+    if(src[0]!='S' || src[1]!='T' || src[2]!='G' || src[3]!='1' ||
+       read16(src,4u)!=17u || read16(src,6u)!=ST_NATIVE_V17_PAYLOAD)return 0u;
+    crc=crc_block(src+4u,8u,0xffffu);
+    return crc_block(src+ST_SAVE_HEADER_BYTES,ST_NATIVE_V17_PAYLOAD,crc)==read16(src,12u);
+}
+static void imported_flag(uint8_t *mask,unsigned id){
+    mask[id>>3u]|=(uint8_t)(1u<<(id&7u));
+}
+static void imported_fact(STAchievementState *state,uint8_t *facts,unsigned id){
+    imported_flag(state->profile,id);
+    if(facts && st_ach_catalog[id].story)imported_flag(facts,id);
+}
+static void imported_quests(STAchievementState *state,uint8_t *facts,uint8_t legacy){
+    static const uint8_t ids[8]={ST_ACH_MONSTER,ST_ACH_DRAGONFLY,ST_ACH_SCARAB,
+        ST_ACH_GEMULON,ST_ACH_REACTOR,ST_ACH_JAREK,ST_ACH_WILD,ST_ACH_EXPERIMENT};
+    unsigned i;
+    for(i=0u;i<8u;i++)if(legacy&(1u<<i))imported_fact(state,facts,ids[i]);
+}
+static uint8_t migrate_native_record(const uint8_t *old,uint8_t *dst){
+    uint8_t scratch[ST_SAVE_RAM_BANK_BYTES]={0};
+    STGame g;
+    STProfileProgress progress;
+    STAchievementState state={0};
+    unsigned i;
+    if(!native_v17_valid(old))return 0u;
+    /* Construct one isolated new-format record, with valid empty evidence,
+     * so the ordinary semantic decoder and trailer readers can validate it. */
+    memcpy(scratch,old,ST_NATIVE_V17_STRIDE);
+    write16(scratch,4u,ST_SAVE_VERSION);
+    write16(scratch,6u,(uint16_t)ST_SAVE_PAYLOAD_BYTES);
+    write16(scratch,12u,slot_checksum(scratch));
+    if(!load_record(&g,scratch) || !st_save_load_progress_slots(&progress,scratch) ||
+       progress.legacy_count>progress.completed ||
+       (progress.moon_victories && !(progress.endings&ST_PROFILE_MOON)))return 0u;
+    state.history_incomplete=1u;
+    if(progress.moon_victories)imported_flag(state.profile,ST_ACH_FIRST_MOON);
+    for(i=0u;i<progress.legacy_count;i++){
+        STLegacyEntry entry;
+        uint8_t *facts=scratch+ST_SAVE_ACH_OFFSET(0u)+ST_ACH_STATE_BYTES+i*2u*ST_ACH_MASK_BYTES;
+        if(!st_save_load_legacy_entry(&entry,scratch,(uint8_t)i))return 0u;
+        imported_quests(&state,facts,entry.achievements);
+        if(entry.ending==ST_SCORE_MOON){
+            if(!progress.moon_victories || entry.world!=ST_EVENT_UTOPIA)return 0u;
+            imported_fact(&state,facts,ST_ACH_FIRST_MOON);
+            imported_fact(&state,facts,ST_ACH_MOON_BEGINNER+entry.difficulty);
+        }
+    }
+    /* Current captain's provable quest facts are separate from archive
+     * names and lifetime unlocks. Do not invent retrospective firsts. */
+    imported_quests(&state,state.career,legacy_achievements(&g));
+    if(g.game_over==ST_CAREER_CHARTERED && g.campaign.moon_bought &&
+       g.current==ST_EVENT_UTOPIA && progress.moon_victories){
+        imported_flag(state.career,ST_ACH_FIRST_MOON);
+        imported_flag(state.career,ST_ACH_MOON_BEGINNER+g.difficulty);
+        imported_flag(state.profile,ST_ACH_FIRST_MOON);
+        imported_flag(state.profile,ST_ACH_MOON_BEGINNER+g.difficulty);
+    }
+    for(i=ST_ACH_MOON_BEGINNER;i<=ST_ACH_MOON_IMPOSSIBLE;i++)
+        if(!st_ach_has(state.profile,i))break;
+    if(i>ST_ACH_MOON_IMPOSSIBLE)imported_flag(state.profile,ST_ACH_ALL_DIFFICULTIES);
+    memcpy(state.acknowledged,state.profile,ST_ACH_MASK_BYTES);
+    if(!st_ach_state_valid(&state))return 0u;
+    st_ach_encode(scratch+ST_SAVE_ACH_OFFSET(0u),&state);
+    write16(scratch,12u,slot_checksum(scratch));
+    if(!st_save_slot_valid(scratch,0) || !load_record(&g,scratch))return 0u;
+    memcpy(dst,scratch,ST_SAVE_SLOT_BYTES);
+    return 1u;
+}
+uint8_t st_save_import_native_v17_image(const uint8_t *source,size_t source_bytes,
+                                        uint8_t *destination,size_t destination_bytes){
+    uint8_t staged[ST_SAVE_RAM_BYTES]={0};
+    unsigned bank,i;
+    uintptr_t a=(uintptr_t)source,b=(uintptr_t)destination;
+    if(!source || !destination || source_bytes!=ST_SAVE_RAM_BYTES || destination_bytes!=ST_SAVE_RAM_BYTES ||
+       (a<=b?b-a:a-b)<ST_SAVE_RAM_BYTES)return 0u;
+    for(bank=0u;bank<ST_SAVE_RAM_BANKS;bank++){
+        const uint8_t *src=source+bank*ST_SAVE_RAM_BANK_BYTES;
+        uint8_t *dst=staged+bank*ST_SAVE_RAM_BANK_BYTES;
+        uint8_t valid0=migrate_native_record(src,dst);
+        uint8_t valid1=migrate_native_record(src+ST_NATIVE_V17_STRIDE,dst+ST_SAVE_SLOT_BYTES);
+        if(!valid0 && !valid1){
+            /* Empty/erased bank is allowed. Unknown or unreadable nonempty
+             * bank aborts the entire import instead of deleting a career. */
+            for(i=0u;i<ST_SAVE_RAM_BANK_BYTES-2u;i++)
+                if(src[i]!=0u && src[i]!=0xffu)return 0u;
+            memcpy(dst,src,ST_SAVE_RAM_BANK_BYTES);
+            continue;
+        }
+        if(!valid0)memcpy(dst,dst+ST_SAVE_SLOT_BYTES,ST_SAVE_SLOT_BYTES);
+        if(!valid1)memcpy(dst+ST_SAVE_SLOT_BYTES,dst,ST_SAVE_SLOT_BYTES);
+        /* Preserve the exact sequence numbers and both independently valid
+         * snapshots. If one was invalid, duplicate the good snapshot. */
+        memcpy(dst+ST_SAVE_RAM_BANK_BYTES-2u,src+ST_SAVE_RAM_BANK_BYTES-2u,2u);
+    }
+    memcpy(destination,staged,sizeof(staged));
+    return 1u;
+}
+
+uint8_t st_save_load_achievements(STAchievementState *out,const volatile uint8_t *ram){
+    uint8_t index=newest_slot(ram,0);
+    memset(out,0,sizeof(*out));
+    return index!=ST_SAVE_NO_SLOT && st_ach_decode(out,ram+ST_SAVE_ACH_OFFSET(index));
+}
+uint8_t st_save_load_achievement_story(STAchievementStory *out,const volatile uint8_t *ram,uint8_t position){
+    STLegacyEntry entry;
+    uint8_t index=newest_slot(ram,0),i;
+    const volatile uint8_t *src;
+    memset(out,0,sizeof(*out));
+    if(index==ST_SAVE_NO_SLOT || !st_save_load_legacy_entry(&entry,ram,position))return 0u;
+    src=ram+ST_SAVE_ACH_OFFSET(index)+ST_ACH_STATE_BYTES+(uint16_t)position*2u*ST_ACH_MASK_BYTES;
+    strcpy(out->name,entry.name);
+    out->ending=entry.ending==ST_SCORE_MOON?ST_CAREER_CHARTERED:ST_CAREER_DEFEAT;
+    for(i=0u;i<ST_ACH_MASK_BYTES;i++){
+        out->facts[i]=src[i];out->new_facts[i]=src[ST_ACH_MASK_BYTES+i];
+    }
+    if(!st_ach_story_valid(out)){memset(out,0,sizeof(*out));return 0u;}
+    return 1u;
+}
+static void write_achievement(volatile uint8_t *ram,uint8_t next,uint8_t previous,const STGame *g,
+                              const STAchievementState *achievement){
+    volatile uint8_t *dst=ram+ST_SAVE_ACH_OFFSET(next);
+    volatile uint8_t *history=dst+ST_ACH_STATE_BYTES;
+    uint16_t i;
+    uint8_t prior_ending=0u;
+    st_ach_encode(dst,achievement);
+    if(previous!=ST_SAVE_NO_SLOT){
+        const volatile uint8_t *src=ram+ST_SAVE_ACH_OFFSET(previous)+ST_ACH_STATE_BYTES;
+        for(i=0u;i<ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES;i++)history[i]=src[i];
+        prior_ending=completed_ending(ram[ST_SAVE_FIELD_OFFSET(previous,game_over)]);
+    }else{
+        for(i=0u;i<ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES;i++)history[i]=0u;
+    }
+    /* Rotate exactly when write_progress archives a captain, never on a
+     * repeated result save or retirement. Names remain in the existing
+     * parallel legacy entry, so no new identifier or duplicated name. */
+    if(!prior_ending && (g->game_over==ST_CAREER_DEFEAT ||
+        (g->game_over==ST_CAREER_CHARTERED && g->campaign.moon_bought && g->current==ST_EVENT_UTOPIA))){
+        STAchievementStory story;
+        st_ach_story(achievement,g,&story);
+        for(i=ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES;i>2u*ST_ACH_MASK_BYTES;i--)
+            history[i-1u]=history[i-1u-2u*ST_ACH_MASK_BYTES];
+        for(i=0u;i<ST_ACH_MASK_BYTES;i++){
+            history[i]=story.facts[i];history[ST_ACH_MASK_BYTES+i]=story.new_facts[i];
+        }
+    }
+}
+void st_save_store_achievement_slots(volatile uint8_t *ram,const STGame *g,
+                                    const STHighScores *scores,const STAchievementState *achievement){
+#else
 void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
                                  const STHighScores *scores) ST_SAVE_BANKED {
+#endif
     uint32_t last=0;
     uint8_t previous=newest_slot(ram,&last);
     uint8_t next=previous==0u?1u:0u;
     volatile uint8_t *slot=ram+next*ST_SAVE_SLOT_BYTES;
     volatile uint8_t *trailer=ram+ST_SAVE_SCORE_OFFSET(next);
     uint16_t i;
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+    /* Refuse bad evidence before invalidating even the older copy. */
+    if(!achievement || !st_ach_state_valid(achievement) ||
+       (achievement->mode && achievement->mode_difficulty!=g->difficulty))return;
+#endif
     /* Publish the entire game, rankings and permanent progress with one commit marker. */
     for(i=0;i<4u;i++)slot[i]=0;
     if(!write_game(slot+ST_SAVE_HEADER_BYTES,g))return;
@@ -1420,12 +1591,17 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
         for(i=0;i<ST_SAVE_SCORE_BYTES;i++)trailer[i]=0;
     }
     write_progress(ram,next,previous,g);
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+    write_achievement(ram,next,previous,g,achievement);
+#endif
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_PAYLOAD_BYTES);
     write32(slot,8u,last+1u);
     write16(slot,12u,slot_checksum(slot));
     slot[0]='S';slot[1]='T';slot[2]='G';slot[3]='1';
 }
+#ifndef ST_ACHIEVEMENT_SAVE_LAB
 void st_save_store_slots(volatile uint8_t *ram,const STGame *g) ST_SAVE_BANKED {
     st_save_store_profile_slots(ram,g,0);
 }
+#endif
