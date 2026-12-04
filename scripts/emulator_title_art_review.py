@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import hashlib, json, re, shutil, subprocess, sys
 from PIL import Image
+from emulator_clock_policy import assert_speed
 from emulator_defeat_test import boot, press, screen_lines, glyph_address, HUB_FOOTERS
 from emulator_interrupted_save import cartridge
 from emulator_startup_parity import run_matched_title
@@ -59,7 +60,7 @@ def verify_art(p,expected,prompt=0,animated=True):
         if first<=tile<first+count:continue
         addr=glyph_address(p,tile)
         assert bytes(p.memory[1,addr:addr+16])==patterns[tile*16:(tile+1)*16]
-    assert not p.memory[0xff4d]&0x80
+    assert_speed(p)
     return columns,phase,lamp_dim
 
 def capture(rom,planner,out,label,expected,preview):
