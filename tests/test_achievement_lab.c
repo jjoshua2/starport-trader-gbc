@@ -1,0 +1,208 @@
+/* Unit tests and actual command evidence for host prototype. */
+#include "achievement_lab.h"
+#include "career.h"
+#include "campaign.h"
+#include "boss_quests.h"
+#include "cargo_quests.h"
+#include "experiment.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+static STGame g,before;
+static STAchievementState players[4];
+static STHighScores scores;
+/* Synthetic threshold fixtures are not frequency samples. All positive
+ * cases use the real ending API, and a purchase alone cannot qualify. */
+static void test_moonshot(void){
+    unsigned i;
+    static const struct {uint16_t days;uint8_t mode,mask,difficulty,expected;} cases[]={
+        {199u,0u,0u,0u,1u},{200u,0u,0u,2u,1u},{201u,0u,0u,2u,0u},
+        {200u,1u,4u,3u,1u},{200u,2u,1u,3u,1u},{200u,3u,0u,4u,1u},
+        {200u,4u,0u,3u,0u}
+    };
+    for(i=0u;i<sizeof(cases)/sizeof(cases[0]);i++){
+        STAchievementState s={0};
+        STAchievementStory story;
+        assert(st_game_new(&g,93010u+i,cases[i].difficulty));
+        assert(st_career_copy_name(g.commander_name,"MOONSHOT TEST"));
+        assert(st_ach_mode(&s,cases[i].mode,cases[i].mask,cases[i].difficulty));
+        g.days=cases[i].days;g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
+        st_ach_observe(&s,&g);assert(!st_ach_has(s.profile,ST_ACH_QUICK_MOON));
+        st_scores_clear(&scores);assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
+        st_ach_observe(&s,&g);
+        assert(st_ach_has(s.profile,ST_ACH_QUICK_MOON)==cases[i].expected);
+        assert(st_ach_has(s.career,ST_ACH_QUICK_MOON)==cases[i].expected);
+        assert(st_ach_has(s.new_this_career,ST_ACH_QUICK_MOON)==cases[i].expected);
+        st_ach_story(&s,&g,&story);
+        assert(st_ach_has(story.facts,ST_ACH_QUICK_MOON)==cases[i].expected);
+        assert(st_ach_state_valid(&s));
+        st_ach_observe(&s,&g); /* idempotent observation of the same result */
+        assert(st_ach_has(s.profile,ST_ACH_QUICK_MOON)==cases[i].expected);
+        st_ach_begin(&s);
+        assert(st_ach_has(s.profile,ST_ACH_QUICK_MOON)==cases[i].expected);
+        assert(!st_ach_has(s.career,ST_ACH_QUICK_MOON) && !st_ach_has(s.new_this_career,ST_ACH_QUICK_MOON));
+    }
+    for(i=0u;i<2u;i++){
+        STAchievementState s={0};
+        assert(st_game_new(&g,93030u+i,2u));
+        g.days=200u;g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
+        if(i){g.hull=0u;g.game_over=ST_CAREER_PENDING_DEFEAT;}
+        st_scores_clear(&scores);
+        assert(st_career_finish(&g,&scores,i?ST_CAREER_DEFEAT:ST_CAREER_RETIRED));
+        st_ach_observe(&s,&g);assert(!st_ach_has(s.profile,ST_ACH_QUICK_MOON));
+    }
+}
+int main(void){
+    unsigned i,j,active=0;
+    STAchievementState *s=&players[0];
+    STAchievementStory story;
+    for(i=0;i<ST_ACH_COUNT;i++){
+        assert(st_ach_catalog[i].title && strlen(st_ach_catalog[i].title)<=20u);
+        for(j=0;j<i;j++)assert(strcmp(st_ach_catalog[i].title,st_ach_catalog[j].title));
+        active+=st_ach_catalog[i].active;
+    }
+    assert(!st_ach_record(s,ST_ACH_FLIGHT_SCHOOL));
+    assert(!st_ach_record(s,128u));
+    assert(!st_ach_record(s,ST_ACH_ALL_DIFFICULTIES));
+    assert(!st_ach_record(s,ST_ACH_LEGEND));
+    assert(active==59u);
+    assert(!strcmp(st_ach_title(s->profile,ST_ACH_GOOD_TONIC),"???"));
+    assert(!strcmp(st_ach_requirement(s->profile,ST_ACH_GOOD_TONIC),"Hidden achievement"));
+    assert(!st_ach_title(s->profile,ST_ACH_FLIGHT_SCHOOL));
+    assert(st_game_new(&g,93000u,2u));
+    assert(st_career_copy_name(g.commander_name,"MIRA VOSS"));
+    before=g;st_ach_observe(s,&g);assert(!memcmp(&g,&before,sizeof(g)));
+    assert(!st_ach_has(s->profile,ST_ACH_FIRST_FLIGHT));
+    assert(!st_ach_has(s->profile,ST_ACH_WELL_EQUIPPED));
+    assert(st_game_borrow(&g,100u)==100u);
+    assert(st_game_repay(&g,50u)==50u && g.debt==50u);
+    assert(!st_ach_has(s->profile,ST_ACH_DEBT_FREE));
+    assert(st_game_repay(&g,50u)==50u && !g.debt);
+    assert(st_ach_record(s,ST_ACH_DEBT_FREE));
+    assert(!st_ach_record(s,ST_ACH_DEBT_FREE));
+    for(i=0;i<ST_GOODS;i++)if(st_game_buy(&g,(uint8_t)i,1u)==ST_TRADE_OK)break;
+    assert(i<ST_GOODS);assert(st_ach_record(s,ST_ACH_OPEN_BUSINESS));
+    before=g;assert(st_game_sell(&g,(uint8_t)i,1u)==ST_TRADE_OK);
+    st_ach_sale(s,&before,&g,(uint8_t)i);
+    assert(!st_ach_has(s->profile,ST_ACH_PROFIT));
+    assert(!st_ach_has(players[1].profile,ST_ACH_DEBT_FREE));
+    /* Synthetic threshold fixtures are not simulated playthroughs. */
+    for(i=0;i<ST_SYSTEMS;i++)st_game_mark_visited(&g,(uint8_t)i);
+    g.encounter.arrival_pending=1u;st_ach_observe(s,&g);
+    assert(!st_ach_has(s->profile,ST_ACH_CARTOGRAPHER));
+    g.encounter.arrival_pending=0u;st_ach_observe(s,&g);
+    assert(st_ach_has(s->profile,ST_ACH_CARTOGRAPHER));
+    g.police_score=-71;st_ach_observe(s,&g);
+    g.police_score=-5;st_ach_observe(s,&g);
+    assert(st_ach_has(s->profile,ST_ACH_REFORMED));
+    g.campaign_extra.invasion=ST_INVASION_FAILED;
+    g.cargo_quests.reactor=ST_REACTOR_MELTDOWN;
+    g.experiment_status=ST_EX_FAILED;st_ach_observe(s,&g);
+    assert(!st_ach_has(s->profile,ST_ACH_GEMULON));
+    assert(!st_ach_has(s->profile,ST_ACH_REACTOR));
+    assert(!st_ach_has(s->profile,ST_ACH_EXPERIMENT));
+    g.campaign.moon_bought=1u;st_ach_observe(s,&g);
+    assert(!st_ach_has(s->profile,ST_ACH_FIRST_MOON));
+    st_ach_story(s,&g,&story);assert(!story.name[0]);
+    g.game_over=ST_CAREER_RETIRED;st_ach_story(s,&g,&story);assert(!story.name[0]);
+    g.game_over=ST_CAREER_DEFEAT;st_ach_story(s,&g,&story);
+    assert(!strcmp(story.name,"MIRA VOSS"));
+    assert(st_ach_has(story.facts,ST_ACH_CARTOGRAPHER));
+    assert(st_ach_has(story.new_facts,ST_ACH_CARTOGRAPHER));
+    assert(!st_ach_has(story.facts,ST_ACH_DEBT_FREE));
+    assert(!st_ach_has(story.facts,ST_ACH_FIRST_MOON));
+    st_ach_begin(s);assert(!st_ach_has(s->career,ST_ACH_CARTOGRAPHER));
+    assert(st_ach_has(s->profile,ST_ACH_CARTOGRAPHER));
+    assert(!st_ach_record(s,ST_ACH_CARTOGRAPHER));
+    assert(st_ach_has(s->career,ST_ACH_CARTOGRAPHER));
+    assert(!st_ach_has(s->new_this_career,ST_ACH_CARTOGRAPHER));
+    st_ach_encounter(s,&g,&g,ST_ENC_OUTCOME_TONIC_GOOD);
+    assert(!strcmp(st_ach_title(s->profile,ST_ACH_GOOD_TONIC),"Bottled Fortune"));
+    for(i=0;i<5;i++){
+        st_ach_begin(s);assert(st_game_new(&g,93001u,(uint8_t)i));
+        assert(st_career_copy_name(g.commander_name,"ORION VALE"));
+        g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
+        st_scores_clear(&scores);
+        assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
+        st_ach_observe(s,&g);
+        assert(st_ach_has(s->profile,ST_ACH_MOON_BEGINNER+i));
+        assert(st_ach_has(s->profile,ST_ACH_ALL_DIFFICULTIES)==(i==4));
+        st_ach_story(s,&g,&story);
+        assert(!strcmp(story.name,"ORION VALE"));
+        assert(!st_ach_has(story.facts,ST_ACH_CARTOGRAPHER));
+        assert(!st_ach_has(story.facts,ST_ACH_ALL_DIFFICULTIES));
+    }
+    before=g;st_ach_observe(s,&g);assert(!memcmp(&g,&before,sizeof(g)));
+    for(i=1;i<4;i++)assert(!st_ach_has(players[i].profile,ST_ACH_FIRST_MOON));
+    s=&players[1];
+    for(i=0u;i<3u;i++){
+        STAchievementState candidate;
+        uint8_t offer=st_ach_discovery_offer(s,1u,93005u);
+        assert(offer && !(s->discovered_core&offer));
+        assert(!st_ach_discovery_offer(s,0u,93005u));
+        assert(!st_ach_prepare_career(s,&candidate,0u,2u,offer,3u,20u,93005u));
+        assert(st_ach_prepare_career(s,&candidate,1u,2u,offer,3u,21u,93005u));
+        assert(!(s->discovered_core&offer)); /* cancel leaves original intact */
+        *s=candidate; /* simulate committing the fresh career */
+        assert(s->discovered_core&offer);
+        assert(st_ach_available_scenarios(s,1u)&offer);
+        assert(!st_ach_has(s->profile,ST_ACH_HARD_PLUS));
+        assert(st_game_new(&g,93005u,3u));
+        g.game_over=ST_CAREER_DEFEAT;st_ach_observe(s,&g);
+        assert(!st_ach_has(s->profile,ST_ACH_HARD_PLUS));
+    }
+    assert(s->discovered_core==7u && !st_ach_discovery_offer(s,1u,93005u));
+    for(i=0u;i<3u;i++){
+        STAchievementState candidate;
+        assert(st_ach_prepare_career(s,&candidate,1u,1u,(uint8_t)(1u<<i),1u,21u,0u));
+        *s=candidate;
+        assert(st_game_new(&g,93005u,1u));
+        g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
+        st_scores_clear(&scores);assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
+        st_ach_observe(s,&g);assert(st_ach_has(s->career,ST_ACH_WARZONE+i));
+        assert(s->scenario_best[i]==2u && !st_ach_has(s->career,ST_ACH_MOON_EASY));
+        assert(st_ach_has(s->profile,ST_ACH_ALL_MODIFIERS)==(i==2u));
+        assert(st_ach_state_valid(s));
+    }
+    {STAchievementState candidate;
+     assert(!st_ach_prepare_career(s,&candidate,0u,0u,0u,4u,20u,0u));
+     assert(st_ach_prepare_career(s,&candidate,1u,0u,0u,4u,20u,0u));
+     assert(!st_ach_prepare_career(s,&candidate,1u,3u,0u,4u,21u,0u));
+     assert(st_ach_prepare_career(s,&candidate,2u,3u,0u,4u,22u,0u));
+     assert(!st_ach_prepare_career(s,&candidate,2u,3u,0u,4u,25u,0u));
+     assert(st_ach_prepare_career(s,&candidate,5u,3u,0u,4u,25u,0u));
+     assert(!st_ach_prepare_career(s,&candidate,1u,1u,8u,0u,21u,0u));
+     st_ach_record(s,ST_ACH_WORMHOLE);
+     assert(!(st_ach_available_scenarios(s,1u)&ST_ACH_BONUS_NETWORK));
+     assert(!st_ach_prepare_career(s,&candidate,1u,1u,8u,0u,21u,0u));
+     assert(st_game_new(&g,93009u,2u));
+     g.experiment_status=ST_EX_FAILED;st_ach_observe(s,&g);
+     assert(!(st_ach_available_scenarios(s,1u)&ST_ACH_BONUS_NETWORK));
+     g.experiment_status=ST_EX_READY;st_ach_observe(s,&g);
+     assert(st_ach_has(s->profile,ST_ACH_EXPERIMENT));
+     assert(!st_ach_available_scenarios(s,0u));
+     assert(st_ach_prepare_career(s,&candidate,1u,1u,8u,0u,21u,0u));
+     assert(!st_ach_prepare_career(s,&candidate,1u,2u,8u,3u,21u,0u));
+     assert(st_ach_prepare_career(s,&candidate,2u,3u,0u,4u,22u,0u));
+     *s=candidate;
+    }
+    assert(st_game_new(&g,93006u,4u));
+    g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
+    st_scores_clear(&scores);assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
+    st_ach_observe(s,&g);assert(st_ach_has(s->career,ST_ACH_IMPOSSIBLE_PLUS));
+    assert(!st_ach_has(s->career,ST_ACH_MOON_IMPOSSIBLE));
+    assert(!st_ach_has(s->career,ST_ACH_TRADE_EMBARGO));
+    assert(st_ach_state_valid(s));
+    /* Aggregate progress is not a per-captain or named story feat. */
+    s=&players[3];
+    for(i=0u;i<5u;i++){st_ach_sync_progress(s,(uint16_t)i);assert(!st_ach_has(s->profile,ST_ACH_LEGEND));}
+    st_ach_sync_progress(s,5u);
+    assert(st_ach_has(s->profile,ST_ACH_LEGEND) && st_ach_has(s->new_this_career,ST_ACH_LEGEND));
+    assert(!st_ach_has(s->career,ST_ACH_LEGEND) && st_ach_state_valid(s));
+    st_ach_begin(s);st_ach_sync_progress(s,UINT16_MAX);
+    assert(st_ach_has(s->profile,ST_ACH_LEGEND) && !st_ach_has(s->new_this_career,ST_ACH_LEGEND));
+    assert(!st_ach_has(players[0].profile,ST_ACH_LEGEND));
+    test_moonshot();
+    printf("PASS: %u achievement definitions, %u implemented in host lab; profile isolation, named story facts and victory gates\n",ST_ACH_COUNT,active);
+    return 0;
+}

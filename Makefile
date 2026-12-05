@@ -226,6 +226,9 @@ TEST_BINARIES := \
 	build/test_trader_spread \
 	build/test_commander \
 	build/test_captain_names \
+	build/test_achievement_lab \
+	build/test_achievement_save \
+	build/test_achievement_experience \
 	build/test_map_projection \
 	build/test_live_encounter \
 	build/test_bank_integration \
@@ -461,6 +464,53 @@ endif
 PLAYTHROUGH_ARGS ?= --seeds 50 --max-voyages 300 --max-days 500
 build/test_playthrough: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_playthrough.o
 	$(CC) $(CFLAGS) $^ -o $@
+ACHIEVEMENT_LAB_FILES = tests/achievement_lab.c tests/achievement_lab.h tests/achievement_catalog.def
+build/test_achievement_lab: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_achievement_lab.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@
+
+build/test_playthrough-achievements: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_playthrough.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_LAB $(filter %.c,$^) -o $@
+# Isolated host-only lab; never share objects with the ordinary test or ROM.
+# Private expanded codec; neither target can be linked into the ROM.
+build/test_achievement_save: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_achievement_save.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
+
+ACHIEVEMENT_EXPERIENCE_FILES = tests/achievement_experience.c tests/achievement_experience.h
+build/test_achievement_experience: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_EXPERIENCE_FILES) tests/test_achievement_experience.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
+
+build/achievement-browser: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_EXPERIENCE_FILES) tests/achievement_browser.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
+
+build/test_playthrough-achievements-persist: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_playthrough.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_LAB -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
+
+# Offline native v17 conversion rehearsal; no SDCC or actual cartridge input.
+build/achievement-v17-fixture: $(PROFILE_SOURCES) tests/achievement_v17_fixture.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@
+
+build/test_achievement_import: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_achievement_import.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
+
+.PHONY: test-achievement-migration
+test-achievement-migration: build/achievement-v17-fixture build/test_achievement_import
+	./build/achievement-v17-fixture build/achievement-v17-fixture.sav
+	./build/test_achievement_import build/achievement-v17-fixture.sav
+	./build/achievement-v17-fixture build/achievement-v17-legend.sav --legend
+	./build/test_achievement_import build/achievement-v17-legend.sav --legend
+
+build/test_playthrough-challenge-achievements: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_playthrough.c tests/challenge_lab.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_CHALLENGE_LAB -DST_ACHIEVEMENT_LAB -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
+
 # Isolated host-only lab; never share objects with the ordinary test or ROM.
 build/test_playthrough-lab: $(PROFILE_SOURCES) tests/test_playthrough.c tests/challenge_lab.c $(TEST_HEADERS)
 	mkdir -p build

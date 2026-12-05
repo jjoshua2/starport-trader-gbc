@@ -36,7 +36,11 @@ static uint16_t clean_quote(const STGame *g,uint8_t good){
                       ((g->criminal_quote_bits>>good)&1u));
 }
 static uint16_t buy_quote(const STGame *g,int32_t base,int32_t sell){
-    int32_t buy=(base*(int32_t)(113u-g->trader_skill))/100L;
+    int32_t buy=(base*(int32_t)(113u-g->trader_skill
+#ifdef ST_CHALLENGE_LAB
+        +((st_lab_mask()&ST_LAB_TRADE_WAR)?3u:0u)
+#endif
+        ))/100L;
     if(buy<=sell)buy=sell+1L;
     return (uint16_t)buy;
 }
@@ -100,6 +104,9 @@ void st_game_quotes(STGame *g) ST_GAME_BANKED {
             g->sell_price[i]=(uint16_t)sell;
             if(g->police_score < -5)record_rounding(g,i,(uint16_t)price);
             if(market.tech<st_goods[i].tech_production ||
+#ifdef ST_CHALLENGE_LAB
+               !st_lab_export_allowed(g->galaxy.systems[g->current].x,i) ||
+#endif
                (i==ST_GOOD_CRYSTALS && !st_politics[market.politics].crystals_ok) ||
                (i==ST_GOOD_BLASTERS && !st_politics[market.politics].blasters_ok)){
                 g->buy_price[i]=0;
