@@ -1437,6 +1437,7 @@ static void imported_quests(STAchievementState *state,uint8_t *facts,uint8_t leg
 }
 static uint8_t migrate_native_record(const uint8_t *old,uint8_t *dst){
     uint8_t scratch[ST_SAVE_RAM_BANK_BYTES]={0};
+    uint8_t stories[ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES]={0};
     STGame g;
     STProfileProgress progress;
     STAchievementState state={0};
@@ -1453,9 +1454,12 @@ static uint8_t migrate_native_record(const uint8_t *old,uint8_t *dst){
        (progress.moon_victories && !(progress.endings&ST_PROFILE_MOON)))return 0u;
     state.history_incomplete=1u;
     if(progress.moon_victories)imported_flag(state.profile,ST_ACH_FIRST_MOON);
+    if(st_ach_max_budget(progress.moon_victories)==25u)imported_flag(state.profile,ST_ACH_LEGEND);
     for(i=0u;i<progress.legacy_count;i++){
         STLegacyEntry entry;
-        uint8_t *facts=scratch+ST_SAVE_ACH_OFFSET(0u)+ST_ACH_STATE_BYTES+i*2u*ST_ACH_MASK_BYTES;
+        /* Keep scratch CRC-valid for every checked legacy-entry read.
+         * Publish the separately staged story facts only after validation. */
+        uint8_t *facts=stories+i*2u*ST_ACH_MASK_BYTES;
         if(!st_save_load_legacy_entry(&entry,scratch,(uint8_t)i))return 0u;
         imported_quests(&state,facts,entry.achievements);
         if(entry.ending==ST_SCORE_MOON){
@@ -1480,6 +1484,7 @@ static uint8_t migrate_native_record(const uint8_t *old,uint8_t *dst){
     memcpy(state.acknowledged,state.profile,ST_ACH_MASK_BYTES);
     if(!st_ach_state_valid(&state))return 0u;
     st_ach_encode(scratch+ST_SAVE_ACH_OFFSET(0u),&state);
+    memcpy(scratch+ST_SAVE_ACH_OFFSET(0u)+ST_ACH_STATE_BYTES,stories,sizeof(stories));
     write16(scratch,12u,slot_checksum(scratch));
     if(!st_save_slot_valid(scratch,0) || !load_record(&g,scratch))return 0u;
     memcpy(dst,scratch,ST_SAVE_SLOT_BYTES);
@@ -1564,7 +1569,7 @@ static void write_achievement(volatile uint8_t *ram,uint8_t next,uint8_t previou
     }
 }
 void st_save_store_achievement_slots(volatile uint8_t *ram,const STGame *g,
-                                    const STHighScores *scores,const STAchievementState *achievement){
+                                    const STHighScores *scores,STAchievementState *achievement){
 #else
 void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
                                  const STHighScores *scores) ST_SAVE_BANKED {
@@ -1576,6 +1581,7 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     volatile uint8_t *trailer=ram+ST_SAVE_SCORE_OFFSET(next);
     uint16_t i;
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
+    STAchievementState staged;
     /* Refuse bad evidence before invalidating even the older copy. */
     if(!achievement || !st_ach_state_valid(achievement) ||
        (achievement->mode && achievement->mode_difficulty!=g->difficulty))return;
@@ -1592,13 +1598,20 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     }
     write_progress(ram,next,previous,g);
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
-    write_achievement(ram,next,previous,g,achievement);
+    /* Derive the lifetime award from the same progress bytes being sealed,
+     * not from a moon purchase, repeated observation, or archive length. */
+    staged=*achievement;
+    st_ach_sync_progress(&staged,read16(ram+ST_SAVE_PROGRESS_OFFSET(next),4u));
+    write_achievement(ram,next,previous,g,&staged);
 #endif
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_PAYLOAD_BYTES);
     write32(slot,8u,last+1u);
     write16(slot,12u,slot_checksum(slot));
     slot[0]='S';slot[1]='T';slot[2]='G';slot[3]='1';
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+    *achievement=staged;
+#endif
 }
 #ifndef ST_ACHIEVEMENT_SAVE_LAB
 void st_save_store_slots(volatile uint8_t *ram,const STGame *g) ST_SAVE_BANKED {

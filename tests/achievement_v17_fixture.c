@@ -19,7 +19,8 @@ int main(int argc,char **argv){
     FILE *out;
     uint8_t *b1=ram+ST_SAVE_RAM_BANK_BYTES,*b2=b1+ST_SAVE_RAM_BANK_BYTES;
     uint8_t *b3=b2+ST_SAVE_RAM_BANK_BYTES;
-    if(argc!=2)return 2;
+    if(argc!=2 && argc!=3)return 2;
+    if(argc==3 && strcmp(argv[2],"--legend"))return 2;
     assert(ST_SAVE_VERSION==17u);
     st_scores_clear(&scores);
     start(ram,110000u,4u,"MIRA VOSS");
@@ -41,6 +42,20 @@ int main(int argc,char **argv){
     memset(b3,0xff,ST_SAVE_RAM_BANK_BYTES);
     ram[ST_SAVE_RAM_BANK_BYTES-2u]=0x42u;
     ram[ST_SAVE_RAM_BANK_BYTES-1u]=0x01u;
+    if(argc==3){
+        unsigned i;
+        memset(ram,0,sizeof(ram));st_scores_clear(&scores);
+        /* Real old-codec publication of synthetic ending fixtures. The
+         * fifth result and its active four-win predecessor are both valid. */
+        for(i=0u;i<5u;i++){
+            char name[21];
+            snprintf(name,sizeof(name),"LEGEND TEST %u",i+1u);
+            start(ram,110010u+i,2u,name);
+            g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
+            assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
+            st_save_store_profile_slots(ram,&g,&scores);
+        }
+    }
     out=fopen(argv[1],"wb");
     if(!out)return 2;
     if(fwrite(ram,1,sizeof(ram),out)!=sizeof(ram)){fclose(out);return 2;}

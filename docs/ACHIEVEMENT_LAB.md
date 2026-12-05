@@ -3,8 +3,9 @@
 Host-only experiment. No changes to v1 gameplay, save bytes, SRAM ownership,
 career IDs, ROM menus or NG+ unlock rules. The 64 proposed IDs in
 tests/achievement_catalog.def are stable within this experiment, not a
-released compatibility contract. 57 have prototype criteria; 7
-are pending and cannot be awarded. Titles fit 20 columns. Hidden titles
+released compatibility contract. 58 have prototype criteria; four
+are pending and two scenario IDs are retired. Neither pending nor retired
+IDs can be awarded. Titles fit 20 columns. Hidden titles
 and descriptions are revealed only after earning the achievement.
 
 Three 16-byte masks distinguish lifetime unlocks, accomplishments by this
@@ -20,8 +21,9 @@ Use confirmed living arrival for visited/wealth milestones and proven quest
 states, or accepted delivery events where terminal flags are ambiguous.
 Use actual successful commands for trade, repayment, equipment, newspaper,
 and encounter outcomes. A purchased moon is not a completed victory. Only
-the classic observer binary can award base-difficulty clears. Modifier
-and tutorial criteria require future production evidence and remain pending.
+an unmodified career can award base-difficulty clears. Actual modifier
+victories are tested in the separate host lab; tutorial completion still
+requires production evidence.
 Wormhole completion waits for surviving arrival; pirate bounty and pirate kills use the accepted ordinary pirate victory outcome and pre-kill eligibility. Fleet mastery uses actual purchased models, not the starting Gnat.
 
 Build: make -j4 build/test_achievement_lab build/test_playthrough-achievements
@@ -33,14 +35,16 @@ against the uninstrumented runner; excluding new achievement fields, all
 telemetry must match. GCC and Clang use the same seeds, not 2000 independent
 careers. Unit fixtures test thresholds and ending gates; synthetic fixtures
 are never used as frequency samples. Profiles are in memory, four isolated
-roles, not persisted through power loss. Save checkpoints still test the
-unchanged v1 game. No new gameplay RNG calls or rules.
+roles. The separate private persistence runner below compares the same
+observations across CRC checkpoints. No new gameplay RNG calls or rules.
 
 After the v1 acceptance gate: settle released IDs, design CRC-atomic
 persistence and migration, add production event hooks, browser/toasts,
 tutorial and challenge completion, then optional achievement-driven legacy
-stories. Preserve the four player banks and both save copies. #168 measured
-2958 bytes per record and 1137 bytes of expansion headroom per copy.
+stories. Preserve the four player banks and both save copies. #168 historically
+measured 2958 cartridge bytes per record and 1137 bytes of headroom per
+copy; current native host fixtures measure 2971 bytes before the trailer.
+These are different ABIs, not a cartridge layout promise.
 
 ## Private CRC persistence experiment
 
@@ -72,6 +76,14 @@ New criteria: Fleet Collector (all ten actual ship purchases across the
 profile), Through the Gate (completed wormhole, not rescued/arrested/lost),
 First Bounty, Ace (25 ordinary pirate victories, not aggregate kills),
 and Small Ship Big Dream (moon win without ever buying beyond Flea/Gnat).
+Living Legend unlocks at the fifth committed moon victory using the existing
+progress count and the 25-point budget rule. The private writer stages the
+profile-only award with the same CRC/commit marker as the fifth result,
+never on a purchase or re-observation. Retirement, repeat result saves,
+rollback to four wins and other profiles cannot earn it. The ordinary
+observer derives it from the committed count too. Native import backfills
+it as acknowledged when the prior count proves five wins. No extra bytes
+or named-career story fact.
 The achievement catalog is still provisional; do not treat these
 thresholds or the private layout as final production commitments.
 
@@ -112,8 +124,8 @@ uses real selected modifier mechanics from the difficulty lab and stores
 the selected mode, modifier mask and base difficulty with achievement
 state. A completed modified moon victory awards only its actual modifier
 flags plus the appropriate Hard+/Impossible+ achievement; no classic
-difficulty clear. Completing all six flags unlocks profile-wide
-All-Rounder, not a single captain's accomplishment. Legacy diagnostic
+difficulty clear. Completing the three core scenarios unlocks profile-wide
+All-Rounder, not a single captain's accomplishment; the bonus network is separate. Legacy diagnostic
 profiles do not award modifier or classic mastery. Final tuning and live
 NG+ access/migration still require the accepted v1 baseline and human
 playtesting. No automatic rewards for achievements.
@@ -160,6 +172,9 @@ rewraps the existing complete game/ranking/progress/history prefix with
 an explicit achievement trailer. Both valid snapshots keep their original
 sequence numbers; a single surviving record is duplicated. Unreadable
 nonempty banks abort the entire import, leaving the output untouched.
+Stage all five story masks separately from the checked native record: each
+legacy-entry read revalidates its CRC, so writing converted masks into the
+record before the last read would reject otherwise valid multi-entry history.
 Preserve the two end-of-bank metadata bytes and erased/empty banks. No
 ordinary ending save is executed during import, so completed-career and
 moon counts cannot increment merely because a result is imported.

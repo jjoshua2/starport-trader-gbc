@@ -41,11 +41,39 @@ static void rejected(void){
 int main(int argc,char **argv){
     unsigned bank,slot,i;
     FILE *f;
-    if(argc!=2)return 2;
+    if(argc!=2 && argc!=3)return 2;
+    if(argc==3 && strcmp(argv[2],"--legend"))return 2;
     f=fopen(argv[1],"rb");if(!f)return 2;
     if(fread(source,1,sizeof(source),f)!=sizeof(source) || fgetc(f)!=EOF){fclose(f);return 2;}
     fclose(f);
     memcpy(copy,source,sizeof(copy));
+    if(argc==3){
+        uint32_t seq[2];
+        unsigned newest;
+        assert(st_save_import_native_v17_image(source,sizeof(source),out,sizeof(out)));
+        assert(!memcmp(source,copy,sizeof(source)));
+        for(slot=0u;slot<2u;slot++){
+            verify_prefix(source+slot*OLD_STRIDE,out+slot*ST_SAVE_SLOT_BYTES);
+            assert(st_save_slot_valid(out+slot*ST_SAVE_SLOT_BYTES,&seq[slot]));
+        }
+        assert(st_save_load_progress_slots(&progress,out) && progress.moon_victories==5u);
+        assert(st_save_load_achievements(&state,out) && st_ach_has(state.profile,ST_ACH_LEGEND));
+        assert(st_ach_has(state.acknowledged,ST_ACH_LEGEND) && !st_ach_has(state.new_this_career,ST_ACH_LEGEND));
+        assert(!st_ach_has(state.career,ST_ACH_LEGEND));
+        assert(progress.legacy_count==5u);
+        for(i=0u;i<5u;i++){
+            char expected[21];
+            snprintf(expected,sizeof(expected),"LEGEND TEST %u",5u-i);
+            assert(st_save_load_achievement_story(&story,out,(uint8_t)i));
+            assert(!strcmp(story.name,expected) && st_ach_has(story.facts,ST_ACH_FIRST_MOON));
+            assert(!st_ach_has(story.facts,ST_ACH_LEGEND));
+        }
+        newest=seq[1]>seq[0];out[newest*ST_SAVE_SLOT_BYTES+3u]=0u;
+        assert(st_save_load_progress_slots(&progress,out) && progress.moon_victories==4u);
+        assert(st_save_load_achievements(&state,out) && !st_ach_has(state.profile,ST_ACH_LEGEND));
+        puts("PASS: imported fifth moon awards only the proven profile fact; rollback to four wins has no award");
+        return 0;
+    }
     assert(ST_SAVE_ACH_BYTES==275u);
     assert(st_save_import_native_v17_image(source,sizeof(source),out,sizeof(out)));
     assert(!memcmp(source,copy,sizeof(source)));
@@ -65,6 +93,7 @@ int main(int argc,char **argv){
     assert(st_ach_has(state.profile,ST_ACH_EXPERIMENT) && st_ach_has(state.profile,ST_ACH_FIRST_MOON));
     assert(st_ach_available_scenarios(&state,progress.moon_victories)==ST_ACH_BONUS_NETWORK);
     assert(st_ach_max_budget(progress.moon_victories)==21u);
+    assert(!st_ach_has(state.profile,ST_ACH_LEGEND));
     assert(!st_ach_has(state.career,ST_ACH_EXPERIMENT));
     assert(!st_ach_has(state.profile,ST_ACH_LOW_COST_MOON) && !st_ach_has(state.profile,ST_ACH_MERCHANT));
     assert(!state.purchased_models && !state.pirate_victories && !state.discovered_core);

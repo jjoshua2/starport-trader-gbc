@@ -23,6 +23,8 @@ int main(void){
     assert(!st_ach_record(s,ST_ACH_FLIGHT_SCHOOL));
     assert(!st_ach_record(s,128u));
     assert(!st_ach_record(s,ST_ACH_ALL_DIFFICULTIES));
+    assert(!st_ach_record(s,ST_ACH_LEGEND));
+    assert(active==58u);
     assert(!strcmp(st_ach_title(s->profile,ST_ACH_GOOD_TONIC),"???"));
     assert(!strcmp(st_ach_requirement(s->profile,ST_ACH_GOOD_TONIC),"Hidden achievement"));
     assert(!st_ach_title(s->profile,ST_ACH_FLIGHT_SCHOOL));
@@ -150,6 +152,15 @@ int main(void){
     assert(!st_ach_has(s->career,ST_ACH_MOON_IMPOSSIBLE));
     assert(!st_ach_has(s->career,ST_ACH_TRADE_EMBARGO));
     assert(st_ach_state_valid(s));
+    /* Aggregate progress is not a per-captain or named story feat. */
+    s=&players[3];
+    for(i=0u;i<5u;i++){st_ach_sync_progress(s,(uint16_t)i);assert(!st_ach_has(s->profile,ST_ACH_LEGEND));}
+    st_ach_sync_progress(s,5u);
+    assert(st_ach_has(s->profile,ST_ACH_LEGEND) && st_ach_has(s->new_this_career,ST_ACH_LEGEND));
+    assert(!st_ach_has(s->career,ST_ACH_LEGEND) && st_ach_state_valid(s));
+    st_ach_begin(s);st_ach_sync_progress(s,UINT16_MAX);
+    assert(st_ach_has(s->profile,ST_ACH_LEGEND) && !st_ach_has(s->new_this_career,ST_ACH_LEGEND));
+    assert(!st_ach_has(players[0].profile,ST_ACH_LEGEND));
     printf("PASS: %u achievement definitions, %u implemented in host lab; profile isolation, named story facts and victory gates\n",ST_ACH_COUNT,active);
     return 0;
 }

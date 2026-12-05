@@ -132,6 +132,8 @@ uint8_t st_save_load_legacy_entry(STLegacyEntry *entry,const volatile uint8_t *r
  * Progress always carries forward and is committed atomically with the result. */
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
 /* Explicit achievement snapshot, written inside the same CRC transaction.
+ * The private writer updates the supplied state only after publication,
+ * including any profile award derived from the committed moon count.
  * Read after successful game load/recovery, not before semantic fallback. */
 uint8_t st_save_load_achievements(STAchievementState *out,const volatile uint8_t *ram);
 /* Offline same-native-ABI rehearsal only. A real cartridge record has a
@@ -142,7 +144,7 @@ uint8_t st_save_import_native_v17_image(const uint8_t *source,size_t source_byte
                                         uint8_t *destination,size_t destination_bytes);
 uint8_t st_save_load_achievement_story(STAchievementStory *out,const volatile uint8_t *ram,uint8_t position);
 void st_save_store_achievement_slots(volatile uint8_t *ram,const STGame *g,
-                                    const STHighScores *scores,const STAchievementState *achievement);
+                                    const STHighScores *scores,STAchievementState *achievement);
 #else
 void st_save_store_profile_slots(volatile uint8_t *ram, const STGame *g,
                                  const STHighScores *scores) ST_SAVE_BANKED;

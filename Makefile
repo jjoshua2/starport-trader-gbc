@@ -504,6 +504,8 @@ build/test_achievement_import: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests
 test-achievement-migration: build/achievement-v17-fixture build/test_achievement_import
 	./build/achievement-v17-fixture build/achievement-v17-fixture.sav
 	./build/test_achievement_import build/achievement-v17-fixture.sav
+	./build/achievement-v17-fixture build/achievement-v17-legend.sav --legend
+	./build/test_achievement_import build/achievement-v17-legend.sav --legend
 
 build/test_playthrough-challenge-achievements: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_playthrough.c tests/challenge_lab.c $(TEST_HEADERS)
 	mkdir -p build

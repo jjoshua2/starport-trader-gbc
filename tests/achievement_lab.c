@@ -18,7 +18,7 @@ uint8_t st_ach_has(const uint8_t *mask,unsigned id){
 }
 static void set(uint8_t *mask,unsigned id){mask[id>>3]|=(uint8_t)(1u<<(id&7u));}
 uint8_t st_ach_record(STAchievementState *s,unsigned id){
-    if(id>=ST_ACH_COUNT || !st_ach_catalog[id].active || id==ST_ACH_ALL_DIFFICULTIES || id==ST_ACH_FLEET || id==ST_ACH_ALL_MODIFIERS)return 0u;
+    if(id>=ST_ACH_COUNT || !st_ach_catalog[id].active || id==ST_ACH_ALL_DIFFICULTIES || id==ST_ACH_FLEET || id==ST_ACH_ALL_MODIFIERS || id==ST_ACH_LEGEND)return 0u;
     set(s->career,id);
     if(st_ach_has(s->profile,id))return 0u;
     set(s->profile,id);set(s->new_this_career,id);return 1u;
@@ -78,6 +78,9 @@ uint8_t st_ach_prepare_career(const STAchievementState *s,STAchievementState *ou
 }
 static void profile_award(STAchievementState *s,unsigned id){
     if(!st_ach_has(s->profile,id)){set(s->profile,id);set(s->new_this_career,id);}
+}
+void st_ach_sync_progress(STAchievementState *s,uint16_t moon_wins){
+    if(st_ach_max_budget(moon_wins)==25u)profile_award(s,ST_ACH_LEGEND);
 }
 void st_ach_ship(STAchievementState *s,uint8_t ship){
     if(ship>=ST_BUYABLE_SHIPS)return;
@@ -244,7 +247,7 @@ uint8_t st_ach_state_valid(const STAchievementState *s){
         uint8_t ack=s->acknowledged[i>>3]&bit;
         if(!(p || c || n || ack))continue;
         if(i>=ST_ACH_COUNT || !st_ach_catalog[i].active || !p)return 0u;
-        if(i==ST_ACH_ALL_DIFFICULTIES || i==ST_ACH_FLEET || i==ST_ACH_ALL_MODIFIERS){if(c)return 0u;}
+        if(i==ST_ACH_ALL_DIFFICULTIES || i==ST_ACH_FLEET || i==ST_ACH_ALL_MODIFIERS || i==ST_ACH_LEGEND){if(c)return 0u;}
         else if(n && !c)return 0u;
     }
     return 1u;

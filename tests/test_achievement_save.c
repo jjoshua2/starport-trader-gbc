@@ -77,7 +77,35 @@ int main(void){
     assert(st_career_finish(&g,&scores,ST_CAREER_RETIRED));
     st_save_store_achievement_slots(ram[0],&g,&scores,&state);
     assert(st_save_load_progress_slots(&progress,ram[0]) && progress.legacy_count==2u);
-    for(i=3u;i<=7u;i++){fresh(i);win();}
+    /* First two moons above, one retirement, then two more moons. */
+    for(i=3u;i<=4u;i++){fresh(i);win();}
+    assert(st_save_load_progress_slots(&progress,ram[0]) && progress.moon_victories==4u);
+    assert(!st_ach_has(state.profile,ST_ACH_LEGEND));
+    fresh(5u);prior=state;
+    g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
+    st_ach_observe(&state,&g);
+    assert(!st_ach_has(state.profile,ST_ACH_LEGEND)); /* purchase alone */
+    assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
+    st_ach_observe(&state,&g);
+    assert(!st_ach_has(state.profile,ST_ACH_LEGEND)); /* before commit */
+    st_save_store_achievement_slots(ram[0],&g,&scores,&state);verify();
+    assert(st_save_load_progress_slots(&progress,ram[0]) && progress.moon_victories==5u);
+    assert(st_ach_has(state.profile,ST_ACH_LEGEND) && st_ach_has(state.new_this_career,ST_ACH_LEGEND));
+    assert(!st_ach_has(state.career,ST_ACH_LEGEND));
+    assert(st_save_load_achievement_story(&story,ram[0],0u) && !st_ach_has(story.facts,ST_ACH_LEGEND));
+    n=latest();memcpy(backup,ram[0],sizeof(backup));
+    ram[0][n*ST_SAVE_SLOT_BYTES+3u]=0u;
+    assert(st_save_load_progress_slots(&progress,ram[0]) && progress.moon_victories==4u);
+    assert(st_save_load_achievements(&decoded,ram[0]) && st_ach_equal(&decoded,&prior));
+    memcpy(ram[0],backup,sizeof(backup));
+    ram[0][ST_SAVE_ACH_OFFSET(n)]^=1u;
+    assert(st_save_load_progress_slots(&progress,ram[0]) && progress.moon_victories==4u);
+    assert(st_save_load_achievements(&decoded,ram[0]) && st_ach_equal(&decoded,&prior));
+    memcpy(ram[0],backup,sizeof(backup));
+    st_save_store_achievement_slots(ram[0],&g,&scores,&state);verify();
+    assert(st_save_load_progress_slots(&progress,ram[0]) && progress.moon_victories==5u);
+    fresh(6u);assert(st_ach_has(state.profile,ST_ACH_LEGEND) && !st_ach_has(state.new_this_career,ST_ACH_LEGEND));win();
+    fresh(7u);win();
     assert(st_save_load_progress_slots(&progress,ram[0]) && progress.legacy_count==5u);
     assert(st_save_load_achievement_story(&story,ram[0],4u) && !strcmp(story.name,"CAPTAIN 3"));
     assert(!st_save_load_achievement_story(&story,ram[0],5u));

@@ -256,6 +256,9 @@ static void checkpoint(void){
     require(st_save_load_scores_slots(&loaded_scores,bank) && scores_equal(&loaded_scores,&scores),
         "SRAM changed rankings");
     require(st_save_load_progress_slots(&progress,bank),"fresh profile progress rejected");
+#if defined(ST_ACHIEVEMENT_LAB) && !defined(ST_ACHIEVEMENT_SAVE_LAB)
+    st_ach_sync_progress(&achievement[policy],progress.moon_victories);
+#endif
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
     require(st_save_load_achievements(&restored_ach,bank) && st_ach_equal(&restored_ach,&achievement[policy]),"achievement round trip changed evidence");
     achievement[policy]=restored_ach;
