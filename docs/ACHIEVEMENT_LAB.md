@@ -3,7 +3,7 @@
 Host-only experiment. No changes to v1 gameplay, save bytes, SRAM ownership,
 career IDs, ROM menus or NG+ unlock rules. The 64 proposed IDs in
 tests/achievement_catalog.def are stable within this experiment, not a
-released compatibility contract. 58 have prototype criteria; four
+released compatibility contract. 59 have prototype criteria; three
 are pending and two scenario IDs are retired. Neither pending nor retired
 IDs can be awarded. Titles fit 20 columns. Hidden titles
 and descriptions are revealed only after earning the achievement.
@@ -86,6 +86,42 @@ it as acknowledged when the prior count proves five wins. No extra bytes
 or named-career story fact.
 The achievement catalog is still provisional; do not treat these
 thresholds or the private layout as final production commitments.
+
+## Moonshot (speed-victory calibration)
+
+Provisional **200 days inclusive**, any original difficulty or supported
+scenario (not obsolete diagnostic variants). This is a completed moon
+victory, not buying the moon, retirement, or defeat. Existing recorded days
+prove the milestone; no extra timer, save bytes, economy or RNG changes.
+The offline native importer backfills only proven archived/current moon
+results with qualifying days, already acknowledged, without fabricating
+first-time facts. The normal atomic result commit and rollback carry the
+award and named story together.
+
+Measured on the corrected engine at `56fe30d`, before enabling the award.
+Use the provisional risk-reserve/news/finance merchant (`--focus-growth 19`),
+`--competitive --diagnose-stalls --policy merchant --seeds 200 --max-voyages 1000
+--max-days 1500 --max-commands 100000 --save-every 0 --corrupt-every 0`.
+Calibration block 120000 used Beginner/Normal/Hard (20 points, skills
+10,1,5,4) and classic Impossible (25 points, 10,1,5,9). Victories and
+qualifying quick wins: 192/37, 147/0, 84/0, 126/9 respectively, each
+out of 200 careers. Choose 200 days for an optional attainable but distinct
+speed objective. The separate 121000 block adds Easy; each row uses the same
+200 seeds within that block (not five independent seed populations).
+
+| Original difficulty | Starting points | Victories | Within 200 days | Unfinished |
+| --- | ---: | ---: | ---: | ---: |
+| Beginner | 20 | 195 | 41 | 5 |
+| Easy | 20 | 184 | 10 | 16 |
+| Normal | 20 | 138 | 0 | 62 |
+| Hard | 20 | 86 | 0 | 114 |
+| Impossible | 25 | 125 | 20 | 75 |
+
+The existing achievement workflow reruns the fixed holdout, requiring
+actual per-career award bits to agree with ending and days. Do not tune the
+threshold repeatedly on this holdout. Stalls and budget stops are unfinished
+runs, not deaths; the policy's rates are not human completion probabilities.
+The owner can revise the provisional threshold after human playtesting.
 
 ## Browser, notifications and first returning-captain quest
 

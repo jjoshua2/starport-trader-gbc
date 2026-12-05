@@ -26,6 +26,8 @@ def main():
         profiles[row["policy"]]=row["achievement_profile"]
         mask=row["achievement_career"]
         assert len(mask)==16
+        # Independent literal contract: classic speed victory includes day 200.
+        assert bool(mask[51//8] & (1 << (51%8))) == (row["ending"]==4 and row["days"]<=200)
         for idx,title,active in defs:
             if mask[idx//8]&(1<<(idx%8)):
                 assert active

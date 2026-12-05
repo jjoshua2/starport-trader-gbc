@@ -11,6 +11,47 @@
 static STGame g,before;
 static STAchievementState players[4];
 static STHighScores scores;
+/* Synthetic threshold fixtures are not frequency samples. All positive
+ * cases use the real ending API, and a purchase alone cannot qualify. */
+static void test_moonshot(void){
+    unsigned i;
+    static const struct {uint16_t days;uint8_t mode,mask,difficulty,expected;} cases[]={
+        {199u,0u,0u,0u,1u},{200u,0u,0u,2u,1u},{201u,0u,0u,2u,0u},
+        {200u,1u,4u,3u,1u},{200u,2u,1u,3u,1u},{200u,3u,0u,4u,1u},
+        {200u,4u,0u,3u,0u}
+    };
+    for(i=0u;i<sizeof(cases)/sizeof(cases[0]);i++){
+        STAchievementState s={0};
+        STAchievementStory story;
+        assert(st_game_new(&g,93010u+i,cases[i].difficulty));
+        assert(st_career_copy_name(g.commander_name,"MOONSHOT TEST"));
+        assert(st_ach_mode(&s,cases[i].mode,cases[i].mask,cases[i].difficulty));
+        g.days=cases[i].days;g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
+        st_ach_observe(&s,&g);assert(!st_ach_has(s.profile,ST_ACH_QUICK_MOON));
+        st_scores_clear(&scores);assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
+        st_ach_observe(&s,&g);
+        assert(st_ach_has(s.profile,ST_ACH_QUICK_MOON)==cases[i].expected);
+        assert(st_ach_has(s.career,ST_ACH_QUICK_MOON)==cases[i].expected);
+        assert(st_ach_has(s.new_this_career,ST_ACH_QUICK_MOON)==cases[i].expected);
+        st_ach_story(&s,&g,&story);
+        assert(st_ach_has(story.facts,ST_ACH_QUICK_MOON)==cases[i].expected);
+        assert(st_ach_state_valid(&s));
+        st_ach_observe(&s,&g); /* idempotent observation of the same result */
+        assert(st_ach_has(s.profile,ST_ACH_QUICK_MOON)==cases[i].expected);
+        st_ach_begin(&s);
+        assert(st_ach_has(s.profile,ST_ACH_QUICK_MOON)==cases[i].expected);
+        assert(!st_ach_has(s.career,ST_ACH_QUICK_MOON) && !st_ach_has(s.new_this_career,ST_ACH_QUICK_MOON));
+    }
+    for(i=0u;i<2u;i++){
+        STAchievementState s={0};
+        assert(st_game_new(&g,93030u+i,2u));
+        g.days=200u;g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
+        if(i){g.hull=0u;g.game_over=ST_CAREER_PENDING_DEFEAT;}
+        st_scores_clear(&scores);
+        assert(st_career_finish(&g,&scores,i?ST_CAREER_DEFEAT:ST_CAREER_RETIRED));
+        st_ach_observe(&s,&g);assert(!st_ach_has(s.profile,ST_ACH_QUICK_MOON));
+    }
+}
 int main(void){
     unsigned i,j,active=0;
     STAchievementState *s=&players[0];
@@ -24,7 +65,7 @@ int main(void){
     assert(!st_ach_record(s,128u));
     assert(!st_ach_record(s,ST_ACH_ALL_DIFFICULTIES));
     assert(!st_ach_record(s,ST_ACH_LEGEND));
-    assert(active==58u);
+    assert(active==59u);
     assert(!strcmp(st_ach_title(s->profile,ST_ACH_GOOD_TONIC),"???"));
     assert(!strcmp(st_ach_requirement(s->profile,ST_ACH_GOOD_TONIC),"Hidden achievement"));
     assert(!st_ach_title(s->profile,ST_ACH_FLIGHT_SCHOOL));
@@ -161,6 +202,7 @@ int main(void){
     st_ach_begin(s);st_ach_sync_progress(s,UINT16_MAX);
     assert(st_ach_has(s->profile,ST_ACH_LEGEND) && !st_ach_has(s->new_this_career,ST_ACH_LEGEND));
     assert(!st_ach_has(players[0].profile,ST_ACH_LEGEND));
+    test_moonshot();
     printf("PASS: %u achievement definitions, %u implemented in host lab; profile isolation, named story facts and victory gates\n",ST_ACH_COUNT,active);
     return 0;
 }

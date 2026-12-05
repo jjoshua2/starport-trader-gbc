@@ -25,6 +25,7 @@ int main(int argc,char **argv){
     st_scores_clear(&scores);
     start(ram,110000u,4u,"MIRA VOSS");
     g.experiment_offer=ST_EVENT_NO_LOCATION;g.experiment_status=ST_EX_READY;
+    g.days=199u;
     g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
     assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
     st_save_store_profile_slots(ram,&g,&scores);
@@ -51,6 +52,7 @@ int main(int argc,char **argv){
             char name[21];
             snprintf(name,sizeof(name),"LEGEND TEST %u",i+1u);
             start(ram,110010u+i,2u,name);
+            g.days=(uint16_t)(i==4u?200u:201u);
             g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
             assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
             st_save_store_profile_slots(ram,&g,&scores);

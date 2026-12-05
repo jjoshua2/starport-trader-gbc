@@ -7,6 +7,7 @@
 #include "game.h"
 #define ST_ACH_MASK_BYTES 16u
 #define ST_ACH_COUNT 64u
+#define ST_ACH_MOONSHOT_DAYS 200u
 enum {
 #define ST_ACH(id,symbol,title,requirement,active,hidden,story) ST_ACH_##symbol=id,
 #include "achievement_catalog.def"

@@ -199,6 +199,11 @@ void st_ach_observe(STAchievementState *s,const STGame *g){
        g->current==ST_EVENT_UTOPIA && g->difficulty<ST_DIFFICULTIES){
         if(!s->history_incomplete && !(s->career_models & ~3u))st_ach_record(s,ST_ACH_LOW_COST_MOON);
         st_ach_record(s,ST_ACH_FIRST_MOON);
+        /* The ending API and actual day count prove a speed victory. Do not
+         * award experimental diagnostic rules or inconsistent mode metadata. */
+        if(g->days<=ST_ACH_MOONSHOT_DAYS &&
+           (!s->mode || (s->mode<=3u && s->mode_difficulty==g->difficulty)))
+            st_ach_record(s,ST_ACH_QUICK_MOON);
         if(s->mode){
             if(s->mode_difficulty!=g->difficulty || s->mode==4u)return;
             if(s->mode==2u)st_ach_record(s,ST_ACH_HARD_PLUS);

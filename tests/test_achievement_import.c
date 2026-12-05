@@ -60,6 +60,8 @@ int main(int argc,char **argv){
         assert(st_save_load_achievements(&state,out) && st_ach_has(state.profile,ST_ACH_LEGEND));
         assert(st_ach_has(state.acknowledged,ST_ACH_LEGEND) && !st_ach_has(state.new_this_career,ST_ACH_LEGEND));
         assert(!st_ach_has(state.career,ST_ACH_LEGEND));
+        assert(st_ach_has(state.profile,ST_ACH_QUICK_MOON) && st_ach_has(state.career,ST_ACH_QUICK_MOON));
+        assert(st_ach_has(state.acknowledged,ST_ACH_QUICK_MOON) && !st_ach_has(state.new_this_career,ST_ACH_QUICK_MOON));
         assert(progress.legacy_count==5u);
         for(i=0u;i<5u;i++){
             char expected[21];
@@ -67,10 +69,13 @@ int main(int argc,char **argv){
             assert(st_save_load_achievement_story(&story,out,(uint8_t)i));
             assert(!strcmp(story.name,expected) && st_ach_has(story.facts,ST_ACH_FIRST_MOON));
             assert(!st_ach_has(story.facts,ST_ACH_LEGEND));
+            assert(st_ach_has(story.facts,ST_ACH_QUICK_MOON)==(i==0u));
+            assert(!st_ach_has(story.new_facts,ST_ACH_QUICK_MOON));
         }
         newest=seq[1]>seq[0];out[newest*ST_SAVE_SLOT_BYTES+3u]=0u;
         assert(st_save_load_progress_slots(&progress,out) && progress.moon_victories==4u);
         assert(st_save_load_achievements(&state,out) && !st_ach_has(state.profile,ST_ACH_LEGEND));
+        assert(!st_ach_has(state.profile,ST_ACH_QUICK_MOON));
         puts("PASS: imported fifth moon awards only the proven profile fact; rollback to four wins has no award");
         return 0;
     }
@@ -95,6 +100,9 @@ int main(int argc,char **argv){
     assert(st_ach_max_budget(progress.moon_victories)==21u);
     assert(!st_ach_has(state.profile,ST_ACH_LEGEND));
     assert(!st_ach_has(state.career,ST_ACH_EXPERIMENT));
+    assert(st_ach_has(story.facts,ST_ACH_QUICK_MOON));
+    assert(st_ach_has(state.profile,ST_ACH_QUICK_MOON) && !st_ach_has(state.career,ST_ACH_QUICK_MOON));
+    assert(st_ach_has(state.acknowledged,ST_ACH_QUICK_MOON) && !st_ach_has(state.new_this_career,ST_ACH_QUICK_MOON));
     assert(!st_ach_has(state.profile,ST_ACH_LOW_COST_MOON) && !st_ach_has(state.profile,ST_ACH_MERCHANT));
     assert(!state.purchased_models && !state.pirate_victories && !state.discovered_core);
     for(i=0u;i<ST_ACH_MASK_BYTES;i++){
@@ -106,6 +114,7 @@ int main(int argc,char **argv){
         assert(st_save_load_progress_slots(&progress,p) && progress.completed==1u && !progress.moon_victories);
         assert(st_save_load_achievements(&state,p) && !st_ach_has(state.profile,ST_ACH_FIRST_MOON));
         assert(st_ach_available_scenarios(&state,0u)==0u);
+        assert(!st_ach_has(state.profile,ST_ACH_QUICK_MOON));
     }
     assert(!st_save_has_slots(out+3u*ST_SAVE_RAM_BANK_BYTES));
     /* A CRC-bad newer record must fall back to its real predecessor,

@@ -50,7 +50,7 @@ ST_ACH(47, RETIRED_HIGH_STAKES, "High Stakes", "Retired experimental scenario ID
 ST_ACH(48, ALL_MODIFIERS, "All-Rounder", "Win each of the three core scenarios.", 1, 0, 0)
 ST_ACH(49, IMPOSSIBLE_PLUS, "Beyond Impossible", "Complete Impossible+.", 1, 0, 1)
 ST_ACH(50, LEGEND, "Living Legend", "Unlock the full 25-point starting budget.", 1, 0, 0)
-ST_ACH(51, QUICK_MOON, "Moonshot", "Win within a calibrated day limit.", 0, 0, 1)
+ST_ACH(51, QUICK_MOON, "Moonshot", "Win a moon victory within 200 days.", 1, 0, 1)
 ST_ACH(52, LOW_COST_MOON, "Small Ship Big Dream", "Win without buying beyond Flea or Gnat.", 1, 0, 1)
 ST_ACH(53, OG, "A Strange Gift", "Earn Og's unusual reward.", 1, 1, 1)
 ST_ACH(54, GOOD_TONIC, "Bottled Fortune", "Drink the beneficial tonic.", 1, 1, 1)

@@ -11,6 +11,7 @@ on:
       - 'src/save_codec.h'
       - 'tests/test_playthrough.c'
       - 'scripts/summarize_achievements.py'
+      - 'scripts/summarize_modifier_achievements.py'
       - '.github/workflows/achievement-lab.yml'
       - 'Makefile'
   workflow_dispatch:
@@ -57,6 +58,28 @@ jobs:
         with:
           name: achievement-observer-${{ matrix.compiler }}
           path: build/achievement/
+  moonshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -j4 build/test_playthrough-challenge-achievements
+      - name: Verify speed-victory awards on the fixed held-out calibration block
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/moonshot
+          args=(--competitive --diagnose-stalls --policy merchant --focus-growth 19 --seed 121000 --seeds 200 --max-voyages 1000 --max-days 1500 --max-commands 100000 --save-every 0 --corrupt-every 0)
+          for spec in 'beginner20 0 20 10,1,5,4' 'easy20 1 20 10,1,5,4' 'normal20 2 20 10,1,5,4' 'hard20 3 20 10,1,5,4' 'impossible25 4 25 10,1,5,9'; do
+            read -r name difficulty budget skills <<< "$spec"
+            build/test_playthrough-challenge-achievements "${args[@]}" --difficulty "$difficulty" --skill-budget "$budget" --skills "$skills" > "build/moonshot/$name.jsonl"
+          done
+          python3 scripts/summarize_modifier_achievements.py build/moonshot/*.jsonl | tee build/moonshot/summary.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: moonshot-holdout
+          path: build/moonshot/
   modifiers:
     runs-on: ubuntu-latest
     timeout-minutes: 15

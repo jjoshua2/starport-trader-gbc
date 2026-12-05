@@ -18,7 +18,7 @@ def main():
         assert len(keys) == len(rows)
         if seeds is None: seeds = keys
         assert keys == seeds
-        wins = 0
+        wins = quick = 0
         masks = Counter()
         for r in rows:
             mode = r.get("challenge_mode", 0)
@@ -28,6 +28,9 @@ def main():
             masks[mask] += 1
             career = r["achievement_career"]
             assert has(career, 34) == win
+            eligible_quick = win and mode in (0,1,2,3) and r["days"]<=200
+            assert has(career,51) == eligible_quick
+            quick += eligible_quick
             for d in range(5):
                 assert has(career, 35+d) == (win and mode == 0 and d == r["difficulty"])
             for j in range(4):
@@ -40,7 +43,8 @@ def main():
         if path.stem == "hard-plus": assert set(masks) == {1,2,4}, masks
         stalls = sum(r["stop"] == "port_stalled" for r in rows)
         deaths = sum(r["ending"] == 3 for r in rows)
-        print(f"{path.stem:22} {wins:3}/{len(rows)} {wilson(wins,len(rows))} stalls={stalls} deaths={deaths} masks={dict(masks)}")
+        unfinished = sum(r["ending"] not in (2,3,4) for r in rows)
+        print(f"{path.stem:22} {wins:3}/{len(rows)} {wilson(wins,len(rows))} moonshot={quick} unfinished={unfinished} stalls={stalls} deaths={deaths} masks={dict(masks)}")
     print("PASS: matched seeds, actual modifier victories, no classic mastery contamination")
 if __name__ == "__main__":
     main()

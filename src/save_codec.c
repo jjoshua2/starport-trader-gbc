@@ -1466,6 +1466,7 @@ static uint8_t migrate_native_record(const uint8_t *old,uint8_t *dst){
             if(!progress.moon_victories || entry.world!=ST_EVENT_UTOPIA)return 0u;
             imported_fact(&state,facts,ST_ACH_FIRST_MOON);
             imported_fact(&state,facts,ST_ACH_MOON_BEGINNER+entry.difficulty);
+            if(entry.days<=ST_ACH_MOONSHOT_DAYS)imported_fact(&state,facts,ST_ACH_QUICK_MOON);
         }
     }
     /* Current captain's provable quest facts are separate from archive
@@ -1477,6 +1478,10 @@ static uint8_t migrate_native_record(const uint8_t *old,uint8_t *dst){
         imported_flag(state.career,ST_ACH_MOON_BEGINNER+g.difficulty);
         imported_flag(state.profile,ST_ACH_FIRST_MOON);
         imported_flag(state.profile,ST_ACH_MOON_BEGINNER+g.difficulty);
+        if(g.days<=ST_ACH_MOONSHOT_DAYS){
+            imported_flag(state.career,ST_ACH_QUICK_MOON);
+            imported_flag(state.profile,ST_ACH_QUICK_MOON);
+        }
     }
     for(i=ST_ACH_MOON_BEGINNER;i<=ST_ACH_MOON_IMPOSSIBLE;i++)
         if(!st_ach_has(state.profile,i))break;
