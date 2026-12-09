@@ -357,9 +357,9 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
             printf("Fuel:%u  Left:%u",(unsigned)fuel_cost,(unsigned)(g->fuel-fuel_cost));
         }
         if(!partial || known){
-            gotoxy(0,16);printf(jump?(selected_quest?"A:JUMP B:BACK QUEST":"A: JUMP  B: BACK"):
-                                     (selected_quest?"A:WARP B:BACK QUEST":"A: WARP  B: BACK"));
-            gotoxy(0,17);printf(jump?"U/D:1  L/R:10":known?(near?"U/D: ALL L/R: QUEST":"U/D: ALL Q: FAR"):"UP/DN: NEXT PLANET");
+            gotoxy(0,16);printf(jump?(selected_quest?"A:Jump B:Back Quest":"A: Jump      B: Back"):
+                                     (selected_quest?"A:Warp B:Back Quest":"A: Warp      B: Back"));
+            gotoxy(0,17);printf(jump?"U/D:1  L/R:10":known?(near?"U/D: All L/R: Quest":"U/D: All Q: Far"):"Up/Dn: Next planet");
         }
     }else{
         if(known)(void)quest_overlay(g,chart,worlds,known,selected,tracked,&selected_quest);
@@ -368,7 +368,7 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
         fill_bkg_rect_attributes(0u,14u,20u,2u,0u);
         gotoxy(0,14);printf("NO ROUTES IN RANGE");
         if(known){gotoxy(0,16);printf("Q: QUEST DEST.");}
-        gotoxy(0,17);printf("B: BACK");
+        gotoxy(0,17);printf("             B: Back");
     }
 }
 
@@ -478,8 +478,8 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8
     }
 #endif
     gotoxy(0,13);
-    if(jump)printf("SEL: TECH VIEW");
-    else if(g->experiment_status==ST_EX_READY && map_view==ST_MAP_VIEW_ROUTE)printf("SEL: SINGULARITY");
+    if(jump)printf("SEL: Tech view");
+    else if(g->experiment_status==ST_EX_READY && map_view==ST_MAP_VIEW_ROUTE)printf("SEL: Singularity");
     else printf("Routes:%u  F:%u/%u",(unsigned)routes,
                         (unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
     draw_map_target(g,selected,jump,tracked,chart,0u);
@@ -553,8 +553,8 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
     if(shown_error!=ST_TRADE_OK)st_ui_color_row(13u,ST_UI_DANGER);
     else if(!jump && preview.interest)st_ui_color_row(13u,ST_UI_CAUTION);
     gotoxy(0,14);printf(error==ST_TRAVEL_WILD_UNARMED?"Leave Wild behind?":jump?"Use singularity?":"Confirm voyage?");
-    gotoxy(0,15);printf("SELECT: AVG PRICES");
-    gotoxy(0,16);printf(error==ST_TRAVEL_WILD_UNARMED?"A: LEAVE B: BACK":jump?"A: JUMP B: BACK":"A: WARP B: BACK");
+    gotoxy(0,15);printf("SELECT: Avg prices");
+    gotoxy(0,16);printf(error==ST_TRAVEL_WILD_UNARMED?"A: Leave   B: Cancel":jump?"A: Jump    B: Cancel":"A: Warp    B: Cancel");
     if(preview.status==ST_TRADE_OK){
         st_ui_color_row(17u,preview.debt_added?ST_UI_CAUTION:ST_UI_INFO);
         gotoxy(0,17);
@@ -615,6 +615,6 @@ void st_draw_average_prices(const STGame *g,uint8_t target,uint8_t difference) S
         }
     }
     gotoxy(0,15);printf("* Buy below average");
-    gotoxy(0,16);printf("A: PRICE / DIFF");
-    gotoxy(0,17);printf("B: BACK  FREE: %u",(unsigned)(st_game_cargo_bays(g)-st_game_hold(g)));
+    gotoxy(0,16);printf("A: Price / diff");
+    gotoxy(0,17);printf("B: Back  Free: %u",(unsigned)(st_game_cargo_bays(g)-st_game_hold(g)));
 }

@@ -51,7 +51,7 @@ static void setup_summary(uint8_t remaining){
     gotoxy(0u,4u);printf("%s",remaining?"Spend remaining pts":"All points assigned");
     st_ui_color_row(4u,remaining?ST_UI_CAUTION:ST_UI_INFO);
     setup_text_row(17u,remaining?"Spend pts    B: Back":"A/START: OK  B: Back");
-    st_ui_color_row(17u,remaining?ST_UI_CAUTION:ST_UI_INFO);
+    /* Warning remains on rows 3/4; control colors do not change. */
 }
 static void setup_help(uint8_t selected){
     fill_bkg_rect(0u,14u,20u,1u,0u);
@@ -74,6 +74,7 @@ void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selected,u
     set_bkg_data(SKILL_SEGMENT_TILE,2u,skill_segments);
     gotoxy(0u,0u);printf("NEW COMMANDER");
     st_ui_color_row(0u,ST_UI_HEADING);
+    st_ui_footer_color(7u); /* Skill meter owns 6. */
     setup_text_row(1u,name[0]?name:"AUTO NAME");
     gotoxy(0u,2u);printf("Allocate 20 points");
     for(i=0u;i<5u;i++){

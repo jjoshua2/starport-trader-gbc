@@ -329,6 +329,6 @@ void st_draw_career_ending(const STGame *g) __banked {
     gotoxy(0,12);printf("%s",g->commander_name);
     gotoxy(0,14);printf("Level: %s",level_names[g->difficulty]);
     gotoxy(0,15);printf("A: Rankings");
-    gotoxy(0,16);printf("START: New game");
+    gotoxy(0,16);printf("START: NEW GAME");
     gotoxy(0,17);printf("            B: Title");
 }

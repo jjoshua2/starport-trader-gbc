@@ -203,14 +203,14 @@ uint8_t st_practice_draw(void) __banked {
         line(8u,"purchase of Water.");
         practice_panel(ART_DOCK,9u);
         line(11u,"Keep cash and space.");
-        line(14u,"LEFT / A: MARKET");
+        line(14u,"Left / A: Market");
         break;
     case BUY:
         line(2u,"BUY MARKET");cash_line();cargo_line();
         line(8u,"> Water       20 cr");
         line(10u,"Stock: 10");
         practice_panel(ART_WATER,11u);
-        line(14u,"A: CHOOSE QUANTITY");
+        line(14u,"A: Choose quantity");
         break;
     case BUY_QTY: case SELL_QTY:
         line(2u,stage==BUY_QTY?"BUY WATER":"SELL WATER");
@@ -219,9 +219,9 @@ uint8_t st_practice_draw(void) __banked {
         qty_values();
         line(12u,"UP/DOWN: +/-1");
         line(13u,"LEFT/RIGHT: +/-5");
-        line(14u,"SELECT: MAX / ONE");
-        line(16u,"A: CONFIRM");
-        line(17u,"B: CANCEL");
+        line(14u,"SELECT: Max / one");
+        line(16u,"A: Confirm");
+        line(17u,"           B: Cancel");
         if(stage==SELL_QTY)st_ui_color_row(10u,ST_UI_GOOD);
         return 1u;
     case DEPART:
@@ -230,7 +230,7 @@ uint8_t st_practice_draw(void) __banked {
         line(9u,"Cargo aboard!");
         line(11u,"Pick a reachable");
         line(12u,"world, check fuel.");
-        line(14u,"RIGHT / A: MAP");
+        line(14u,"Right / A: Map");
         break;
     case MAP:
         line(2u,"TRAINING NAVIGATOR");
@@ -242,7 +242,7 @@ uint8_t st_practice_draw(void) __banked {
         line(12u,"Only reachable");
         line(13u,"worlds selectable.");
         line(15u,"UP/DOWN: TARGET");
-        line(16u,"A: CHECK ROUTE");
+        line(16u,"A: Check route");
         st_ui_color_row(7u+choice,ST_UI_INFO);
         st_ui_color_row(10u,ST_UI_CAUTION);
         break;
@@ -254,23 +254,23 @@ uint8_t st_practice_draw(void) __banked {
         line(11u,"Actual encounters");
         line(12u,"can change a voyage.");
         practice_panel(ART_ROUTE,9u);
-        line(16u,"A: WARP");
-        line(17u,"B: CANCEL");
+        line(16u,"A: Warp");
+        line(17u,"           B: Cancel");
         return 1u;
     case PORT_B:
         line(2u,"TRAINING PORT B");cash_line();cargo_line();
         line(9u,"You've arrived.");
         practice_panel(ART_DOCK,6u);
         line(11u,"Open local market.");
-        line(14u,"LEFT / A: MARKET");
+        line(14u,"Left / A: Market");
         break;
     case SELL:
         line(2u,choice?"SELL MARKET":"BUY MARKET");cash_line();cargo_line();
         line(8u,choice?"> Water       35 cr":"  Water       40 cr");
         practice_panel(ART_WATER,6u);
         line(10u,"Paid: 20 cr/unit");
-        line(12u,"R: SELL   L: BUY");
-        line(14u,choice?"A: CHOOSE QUANTITY":"RIGHT: SELL FIRST");
+        line(12u,"R: Sell   L: Buy");
+        line(14u,choice?"A: Choose quantity":"Right: Sell first");
         break;
     case SERVICE:
         line(2u,"SERVICE SHIP");cash_line();
@@ -285,7 +285,7 @@ uint8_t st_practice_draw(void) __banked {
             gotoxy(0,9);printf("%c Repair",choice==1u?'>':' ');
             gotoxy(0,10);printf("%c Fuel + repair",choice==2u?'>':' ');
             gotoxy(0,12);printf("Total: %u cr",(unsigned)service_cost());
-            line(14u,"A: BUY SERVICE");
+            line(14u,"A: Buy service");
             line(16u,"UP/DOWN: SELECT");
             st_ui_color_row(8u+choice,ST_UI_INFO);
         }
@@ -297,15 +297,15 @@ uint8_t st_practice_draw(void) __banked {
         line(9u,"Price: 2000 cr");
         line(11u,"Fit a practice");
         line(12u,"weapon for combat.");
-        line(14u,"A: CHECK PURCHASE");
+        line(14u,"A: Check purchase");
         break;
     case FIT:
         line(2u,"BUY PULSE LASER?");
         line(6u,"Cost: 2000 cr");
         gotoxy(0,8);printf("Left: %u cr",(unsigned)(credits-LASER_PRICE));
         practice_panel(ART_LASER,10u);
-        line(16u,"A: CONFIRM");
-        line(17u,"B: CANCEL");
+        line(16u,"A: Confirm");
+        line(17u,"           B: Cancel");
         return 1u;
     case COMBAT:
         line(2u,"PRACTICE CONTACT");
@@ -316,24 +316,24 @@ uint8_t st_practice_draw(void) __banked {
         gotoxy(0,9);printf("%c Retreat",choice?'>':' ');
         line(10u,"UP/DOWN: ACTION");
         st_ui_color_row(8u+choice,ST_UI_INFO);
-        line(11u,"A: ONE ROUND");
-        line(12u,"B: RETREAT");
+        line(11u,"A: One round");
+        line(12u,"B: Retreat");
         line(14u,"No real damage.");
-        line(16u,"SELECT: AUTO ATTACK");
+        line(16u,"SELECT: Auto attack");
         line(17u,"Auto enabled here.");
         return 1u;
     case AUTO_READY: case AUTO_RUN:
         line(2u,stage==AUTO_RUN?"AUTO ATTACK":"AUTO PAUSED");
         line(4u,"Round: 00");auto_round();auto_status();
-        line(6u,"HOLD RIGHT: FAST");
+        line(6u,"Hold Right: Fast");
         line(7u,"RELEASE: MEDIUM");
         line(8u,"OTHER KEYS: STOP");
         if(stage==AUTO_RUN){
-            line(14u,"B: STOP REPEATING");
+            line(14u,"B: Stop repeating");
         }else{
-            line(13u,"SELECT: AUTO ATTACK");
-            line(14u,"A: ONE ROUND");
-            line(16u,"B: RETREAT / NEXT");
+            line(13u,"SELECT: Auto attack");
+            line(14u,"A: One round");
+            line(16u,"B: Retreat / next");
         }
         st_ui_color_row(2u,stage==AUTO_RUN?ST_UI_INFO:ST_UI_CAUTION);
         return 1u;
@@ -344,7 +344,7 @@ uint8_t st_practice_draw(void) __banked {
         line(10u,"Practice never");
         line(11u,"writes the cartridge.");
         practice_panel(ART_SAVE,12u);
-        line(15u,"START: SAVE (SIM)");
+        line(15u,"START: Save (sim)");
         break;
     case DONE:
         line(2u,"DRILL COMPLETE");
@@ -353,12 +353,12 @@ uint8_t st_practice_draw(void) __banked {
         line(8u,"Trade, travel and");
         line(9u,"combat controls.");
         line(11u,"Replay any time.");
-        line(15u,"A / B: BACK TO HELP");
+        line(15u,"A / B: Back to help");
         st_ui_color_row(2u,ST_UI_GOOD);
         return 1u;
     default: break;
     }
-    line(17u,"B: BACK / EXIT");
+    line(17u,"      B: Back / exit");
     return 1u;
 }
 uint8_t st_practice_repeat(void) __banked {

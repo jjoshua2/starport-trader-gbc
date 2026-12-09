@@ -205,7 +205,7 @@ void st_draw_flight_options(const STGame *game,uint8_t selected) __banked {
     st_ui_color_row(0u,ST_UI_HEADING);
     st_ui_color_row(3u,ST_UI_HEADING);
     st_ui_color_row(16u,ST_UI_INFO);
-    st_ui_color_row(17u,ST_UI_HEADING);
+    st_ui_footer_color(3u); /* 6/7 are ON/OFF; 1 remains selection. */
     for(i=0u;i<=ST_PREF_COUNT;i++){
         gotoxy(0,(uint8_t)(4u+i));
         printf("%c%s",selected==i?'>':' ',i==ST_PREF_COUNT?"Leave bays empty":option_labels[i]);

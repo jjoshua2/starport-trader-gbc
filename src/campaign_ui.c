@@ -115,7 +115,7 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     if(feedback==ST_TRADE_OK){
         line(6,"Event completed");
         line(8,"See your quest log.");
-        line(17,"B: PORT REPORT");
+        line(17,"             B: Back");
         return;
     }
     switch(event){
@@ -129,7 +129,7 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             line(10,"Price: 500000 cr");
 #endif
             break;
-        default:line(6,"No event available");line(17,"B: PORT REPORT");return;
+        default:line(6,"No event available");line(17,"             B: Back");return;
     }
     if(feedback==ST_TRADE_NO_FUNDS)line(WARNING_ROW,"Not enough credits");
     else if(feedback==ST_TRADE_NO_SPACE)line(WARNING_ROW,"Not enough free bays");
@@ -138,8 +138,8 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     if(feedback==ST_TRADE_NO_FUNDS || feedback==ST_TRADE_NO_SPACE ||
        feedback==ST_TRADE_NO_SLOT || feedback==ST_TRADE_UNAVAILABLE)
         st_ui_color_row(WARNING_ROW,ST_UI_DANGER);
-    line(15,"A: ACCEPT");
-    line(17,"B: PORT REPORT");
+    line(15,"A: Accept");
+    line(17,"             B: Back");
 }
 #undef EVENT_TITLE
 #undef EVENT_TITLE_AT
@@ -184,7 +184,7 @@ uint8_t st_draw_campaign_log(const STGame *g,uint8_t page) ST_GAME_BANKED {
     uint8_t entry=0u,y,pages;
     set_bkg_palette(0u,1u,quest_ink);
     st_ui_colors_begin(1u);
-    line(0,"QUESTS SEL: TRACK");
+    line(0,"Quests SEL: Track");
     line(3,"QUEST LOG");st_ui_color_row(3u,ST_UI_HEADING);
     if(g->campaign.moon_bought)quest_destination(g,&entry,page,"Claim moon at Utopia",ST_EVENT_UTOPIA);
     if(g->campaign.medicine==1u){
@@ -245,6 +245,6 @@ uint8_t st_draw_campaign_log(const STGame *g,uint8_t page) ST_GAME_BANKED {
     else {line(2,"*: DIRECT MAP ROUTE");st_ui_color_row(2u,ST_UI_INFO);}
     gotoxy(0,4);printf("Page %u/%u",(unsigned)(page+1u),(unsigned)pages);
     st_ui_color_row(4u,ST_UI_INFO);
-    line(17,pages>1u?"U/D: PAGE  B: BACK":"B: BACK");
+    line(17,pages>1u?"U/D: Page    B: Back":"             B: Back");
     return pages;
 }

@@ -128,7 +128,7 @@ void st_draw_flight_help(const STGame *g) __banked {
         gotoxy(0,13);printf("No warranty.");
         gotoxy(0,14);printf("Source with ROM.");
         gotoxy(0,15);printf("Built with GBDK");
-        gotoxy(0,17);printf("B / LEFT: BACK");
+        gotoxy(0,17);printf("      B / Left: Back");
         return;
     }
     if(help_page){
@@ -147,13 +147,13 @@ void st_draw_flight_help(const STGame *g) __banked {
 #else
         gotoxy(0,2);printf("%s",guide_title[help_page-1u]);
 #endif
-        gotoxy(0,3);printf("DOWN: PRACTICE");
+        gotoxy(0,3);printf("Down: Practice");
         st_ui_color_row(3u,ST_UI_INFO);
         st_story_frame(4u,15u,16u);
         for(i=0u;i<12u;i++){
             gotoxy(1u,4u+i);printf("%s",guide_text[help_page-1u][i]);
         }
-        gotoxy(0,17);printf("%s",help_page==ST_GUIDE_LAST?"L:PREV A:DONE B:BACK":"L:PREV A:NEXT B:BACK");
+        gotoxy(0,17);printf("%s",help_page==ST_GUIDE_LAST?"L:Prev A:Done B:Back":"L:Prev A:Next B:Back");
         return;
     }
     gotoxy(0, 0); printf("FLIGHT CONTROLS");
@@ -167,14 +167,14 @@ void st_draw_flight_help(const STGame *g) __banked {
     gotoxy(0, 8); printf("Port SELECT: report");
     gotoxy(0, 9); printf("Market L/R: buy/sell");
     gotoxy(0, 10); printf("Port B: local map");
-    gotoxy(0, 11); printf("RIGHT: FLIGHT GUIDE");
-    gotoxy(0, 12); printf("START: CREDITS");
+    gotoxy(0, 11); printf("Right: Flight guide");
+    gotoxy(0, 12); printf("START: Credits");
     gotoxy(0, 13); printf("Reduced motion: %s",
                           st_cinematic_reduced_motion() ? "ON" : "OFF");
-    gotoxy(0, 14); printf("A: TOGGLE MOTION");
-    gotoxy(0, 15); printf("SEL: MUSIC %s", st_audio_music_enabled() ? "ON" : "OFF");
-    gotoxy(0, 16); printf("DOWN: PRACTICE");
-    gotoxy(0, 17); printf("B: BACK");
+    gotoxy(0, 14); printf("A: Toggle motion");
+    gotoxy(0, 15); printf("SEL: Music %s", st_audio_music_enabled() ? "ON" : "OFF");
+    gotoxy(0, 16); printf("Down: Practice");
+    gotoxy(0, 17); printf("             B: Back");
     st_ui_color_row(11u,ST_UI_HEADING);
     st_ui_color_row(13u,ST_UI_INFO);
     st_ui_color_row(15u,ST_UI_INFO);

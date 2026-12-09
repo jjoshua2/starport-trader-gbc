@@ -27,6 +27,17 @@ static const palette_color_t navigator[5][4]={
 /* One transient byte: zero cost to clear unaccented screens beyond the
  * call/branch. Clear only after a colorized screen, before drawing art. */
 static uint8_t active;
+static const palette_color_t control_footer[4]={
+    RGB(2,4,10),RGB(8,12,19),RGB(19,22,24),PAPER
+};
+/* Caller chooses an unused screen-local palette. Never recolor a live
+ * illustration, gauge, selected row or semantic alert. */
+void st_ui_footer_color(uint8_t slot) __banked {
+    set_bkg_palette(slot,1u,control_footer);
+    fill_bkg_rect_attributes(0u,17u,20u,1u,slot);
+    VBK_REG=VBK_TILES;
+    active=1u;
+}
 /* GBDK 4.6.0 cls() clears the complete 32x32 map at 9800 and resets
  * its cursor. The game presents fixed 20x18 pages at SCX=SCY=0.
  * Title/loading still clear the whole map; no off-screen streaming.
