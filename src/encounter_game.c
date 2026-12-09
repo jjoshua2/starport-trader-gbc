@@ -620,6 +620,9 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     if(!t.accepted)return ST_ENC_OUTCOME_INVALID;
     sync_player(g);
     phase=t.phase;
+#ifdef ST_ACHIEVEMENT_LAB
+    if(evidence)evidence->opponent_destroyed=(uint8_t)(phase==ST_ENC_WON || phase==ST_ENC_BOTH_LOST);
+#endif
     if(phase==ST_ENC_ACTIVE)return ST_ENC_OUTCOME_STILL_FIGHTING;
     if(phase==ST_ENC_LOST || phase==ST_ENC_BOTH_LOST){
         if(st_recovery_on_loss(g))return ST_ENC_OUTCOME_RESCUED;

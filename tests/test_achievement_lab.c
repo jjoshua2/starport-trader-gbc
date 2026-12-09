@@ -5,7 +5,6 @@
 #include "boss_quests.h"
 #include "cargo_quests.h"
 #include "experiment.h"
-#include "mercenary.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -37,7 +36,7 @@ static void test_close_call(void){
         assert(st_game_encounter_action(&before,ST_ENC_ACTION_FLEE)==ST_ENC_OUTCOME_ESCAPED);
         assert(!memcmp(&g,&before,sizeof(g)));
         assert(st_game_encounter_action_evidence(&g,ST_ENC_ACTION_FLEE,&ev)==ST_ENC_OUTCOME_INVALID);
-        assert(!ev.escape_hull && !ev.escape_max_hull && !ev.hostile_escape);
+        assert(!ev.escape_hull && !ev.escape_max_hull && !ev.hostile_escape && !ev.opponent_destroyed);
     }
 }
 /* Synthetic threshold fixtures are not frequency samples. All positive
@@ -122,35 +121,104 @@ static void test_silent_cargo(void){
         assert(st_ach_has(s.profile,ST_ACH_SMUGGLER));
     }
 }
-/* Use the real hire command at two real mercenary home ports. The port
- * position and ship are fixture setup; this is not a frequency sample. */
-static void test_crew_and_trust(void){
-    STAchievementState s={0},other={0};
-    assert(st_game_new(&g,93210u,2u));
-    g.ship_type=ST_SHIP_GRASSHOPPER;
-    g.current=g.mercenaries.home[0];
-    assert(st_mercenary_hire(&g,2u)!=ST_TRADE_OK);
-    st_ach_observe(&s,&g);assert(!st_ach_has(s.profile,ST_ACH_FULL_CREW));
-    assert(st_mercenary_hire(&g,1u)==ST_TRADE_OK);
-    st_ach_observe(&s,&g);assert(!st_ach_has(s.profile,ST_ACH_FULL_CREW));
-    g.current=g.mercenaries.home[1];
-    assert(st_mercenary_hire(&g,2u)==ST_TRADE_OK);
-    g.encounter.arrival_pending=1u;st_ach_observe(&s,&g);
-    assert(!st_ach_has(s.profile,ST_ACH_FULL_CREW));
-    g.encounter.arrival_pending=0u;st_ach_observe(&s,&g);
-    assert(st_ach_has(s.profile,ST_ACH_FULL_CREW) && st_ach_has(s.career,ST_ACH_FULL_CREW));
-    assert(st_mercenary_dismiss(&g,1u)==ST_TRADE_OK);
-    st_ach_observe(&s,&g);assert(st_ach_has(s.profile,ST_ACH_FULL_CREW));
-    st_game_set_police_score(&g,ST_ACH_TRUSTED_RECORD-1);
-    st_ach_observe(&s,&g);assert(!st_ach_has(s.profile,ST_ACH_TRUSTED));
-    st_game_set_police_score(&g,ST_ACH_TRUSTED_RECORD);
-    g.encounter.arrival_pending=1u;st_ach_observe(&s,&g);
-    assert(!st_ach_has(s.profile,ST_ACH_TRUSTED));
-    g.encounter.arrival_pending=0u;st_ach_observe(&s,&g);
-    assert(st_ach_has(s.profile,ST_ACH_TRUSTED) && st_ach_has(s.career,ST_ACH_TRUSTED));
-    assert(!st_ach_has(other.profile,ST_ACH_FULL_CREW) && !st_ach_has(other.profile,ST_ACH_TRUSTED));
-    st_ach_begin(&s);assert(!st_ach_has(s.career,ST_ACH_FULL_CREW) && !st_ach_has(s.career,ST_ACH_TRUSTED));
-    assert(st_ach_has(s.profile,ST_ACH_FULL_CREW) && st_ach_has(s.profile,ST_ACH_TRUSTED));
+/* Real combat round with both hulls critically damaged and a rescue.
+ * Palm's displayed kill counter does not count mutual destruction. */
+static void test_mutual_destruction(void){
+    unsigned seed;
+    for(seed=93210u;seed<93338u;seed++){
+        STAchievementState s={0};STEncounterEvidence ev;
+        STEncounterSession *session;
+        assert(st_game_new(&g,seed,4u));
+        assert(st_ach_capture_start(&s,&g,20u));
+        g.credits=2000u;g.hull=1u;g.services.escape_pod=1u;
+        g.encounter.active=g.encounter.arrival_pending=1u;g.encounter.kind=ST_ENC_PIRATE;
+        session=&g.encounter.session;session->difficulty=4u;session->phase=ST_ENC_ACTIVE;
+        session->hostile=1u;session->opponent.kind=ST_ENC_PIRATE;
+        session->player.hull=session->opponent.ship.hull=1u;
+        session->player.max_hull=session->opponent.ship.max_hull=100u;
+        session->player.fighter=session->opponent.ship.fighter=10u;
+        session->player.ship_type=session->opponent.ship.ship_type=ST_SHIP_GNAT;
+        memset(session->player.weapon,-1,sizeof(session->player.weapon));
+        memset(session->opponent.ship.weapon,-1,sizeof(session->opponent.ship.weapon));
+        memset(session->player.shield,-1,sizeof(session->player.shield));
+        memset(session->opponent.ship.shield,-1,sizeof(session->opponent.ship.shield));
+        session->player.weapon[0]=session->opponent.ship.weapon[0]=2;
+        before=g;
+        if(st_game_encounter_action_evidence(&g,ST_ENC_ACTION_ATTACK,&ev)!=ST_ENC_OUTCOME_RESCUED || !ev.opponent_destroyed)continue;
+        assert(!g.kills && g.hull && !g.game_over);
+        st_ach_encounter(&s,&before,ST_ENC_OUTCOME_RESCUED,&ev);
+        assert(s.opponent_destroyed && st_ach_has(s.profile,ST_ACH_SECOND_CHANCE));
+        g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
+        st_scores_clear(&scores);assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
+        st_ach_observe(&s,&g);
+        assert(!st_ach_has(s.profile,ST_ACH_PEACEFUL) && st_ach_has(s.profile,ST_ACH_PURIST));
+        break;
+    }
+    assert(seed<93338u);
+}
+/* Ending fixtures use the actual ending API. The 21/25-point starting
+ * snapshots are synthetic here; the full challenge runner creates genuine
+ * higher-budget careers and independently verifies the award predicates. */
+static void test_victory_styles(void){
+    static const struct {uint8_t difficulty,mode,mask,budget,kill,peace,purist;} cases[]={
+        {0,0,0,20,0,1,0},{4,0,0,20,0,1,1},{4,0,0,20,1,0,1},
+        {4,0,0,20,2,0,1},{4,0,0,21,0,1,0},{4,0,0,25,0,1,0},
+        {4,1,1,20,0,1,0},{4,3,0,20,0,1,0},{4,4,0,20,0,0,0},{4,0,0,0,0,0,0}
+    };
+    unsigned i;
+    for(i=0u;i<sizeof(cases)/sizeof(cases[0]);i++){
+        STAchievementState s={0},decoded;STAchievementStory story;
+        uint8_t wire[ST_ACH_STATE_BYTES];
+        assert(st_game_new(&g,93340u+i,cases[i].difficulty));
+        assert(st_ach_mode(&s,cases[i].mode,cases[i].mask,cases[i].difficulty));
+        if(cases[i].budget){
+            g.commander_fighter=(uint8_t)(5u+cases[i].budget-20u);
+            assert(!st_ach_capture_start(&s,&g,19u));
+            assert(st_ach_capture_start(&s,&g,cases[i].budget));
+            assert(!st_ach_capture_start(&s,&g,cases[i].budget));
+            assert(!st_ach_mode(&s,0u,0u,0u));
+            /* Training or old tonic can change the sum after creation. */
+            g.commander_fighter=cases[i].budget==20u?6u:5u;
+        }
+        if(cases[i].kill==1u)g.kills=1u;
+        if(cases[i].kill==2u)st_ach_encounter(&s,&g,ST_ENC_OUTCOME_WON,0); /* uncounted rare-ship victory */
+        g.days=250u;g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
+        st_ach_observe(&s,&g);
+        assert(!st_ach_has(s.profile,ST_ACH_PEACEFUL) && !st_ach_has(s.profile,ST_ACH_PURIST));
+        st_ach_encode(wire,&s);assert(st_ach_decode(&decoded,wire) && st_ach_equal(&s,&decoded));s=decoded;
+        st_scores_clear(&scores);assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
+        st_ach_observe(&s,&g);
+        assert(st_ach_has(s.career,ST_ACH_PEACEFUL)==cases[i].peace);
+        assert(st_ach_has(s.career,ST_ACH_PURIST)==cases[i].purist);
+        st_ach_story(&s,&g,&story);assert(st_ach_has(story.facts,ST_ACH_PEACEFUL)==cases[i].peace);
+        assert(st_ach_has(story.facts,ST_ACH_PURIST)==cases[i].purist);
+        st_ach_begin(&s);assert(!s.starting_budget && !s.opponent_destroyed);
+        assert(st_ach_has(s.profile,ST_ACH_PEACEFUL)==cases[i].peace);
+        assert(st_ach_has(s.profile,ST_ACH_PURIST)==cases[i].purist);
+    }
+    for(i=0u;i<2u;i++){
+        STAchievementState s={0};assert(st_game_new(&g,93400u+i,4u));
+        assert(st_ach_capture_start(&s,&g,20u));
+        if(i){g.hull=0u;g.game_over=ST_CAREER_PENDING_DEFEAT;}
+        st_scores_clear(&scores);assert(st_career_finish(&g,&scores,i?ST_CAREER_DEFEAT:ST_CAREER_RETIRED));
+        st_ach_observe(&s,&g);assert(!st_ach_has(s.profile,ST_ACH_PEACEFUL) && !st_ach_has(s.profile,ST_ACH_PURIST));
+    }
+}
+/* Lottery is a deterministic starting-port event, not a wager. Exercise
+ * the actual new-game and accepted-quest paths across all difficulties. */
+static void test_lucky_day(void){
+    unsigned seed,d;
+    for(seed=93410u;seed<93474u;seed++)for(d=0u;d<ST_DIFFICULTIES;d++){
+        STAchievementState s={0};uint32_t cash;
+        assert(st_game_new(&g,seed,(uint8_t)d));
+        st_ach_observe(&s,&g);assert(!st_ach_has(s.profile,ST_ACH_LOTTERY));
+        if(d<2u){
+            assert(g.lottery_location==g.current && st_campaign_event(&g)==ST_EVENT_LOTTERY);
+            cash=g.credits;assert(st_campaign_accept(&g)==ST_TRADE_OK && g.credits==cash+ST_EVENT_LOTTERY_REWARD);
+            st_ach_quest(&s,ST_EVENT_LOTTERY);assert(st_ach_has(s.profile,ST_ACH_LOTTERY));
+            assert(st_campaign_event(&g)!=ST_EVENT_LOTTERY);
+        }else assert(g.lottery_location==ST_EVENT_NO_LOCATION && st_campaign_event(&g)!=ST_EVENT_LOTTERY);
+    }
 }
 void test_flight_school(void);
 /* Synthetic aggregate fixtures: leave each possible prerequisite missing. */
@@ -347,7 +415,7 @@ int main(void){
     st_ach_begin(s);st_ach_sync_progress(s,UINT16_MAX);
     assert(st_ach_has(s->profile,ST_ACH_LEGEND) && !st_ach_has(s->new_this_career,ST_ACH_LEGEND));
     assert(!st_ach_has(players[0].profile,ST_ACH_LEGEND));
-    test_close_call();test_moonshot();test_silent_cargo();test_flight_school();test_completionist();test_crew_and_trust();
+    test_close_call();test_moonshot();test_silent_cargo();test_flight_school();test_completionist();test_victory_styles();test_mutual_destruction();test_lucky_day();
     printf("PASS: %u achievement definitions, %u implemented in host lab; profile isolation, named story facts and victory gates\n",ST_ACH_COUNT,ST_ACH_COUNT);
     return 0;
 }

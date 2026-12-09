@@ -93,6 +93,7 @@ static Command last;
 static uint8_t skill_override[4];
 #ifdef ST_ACHIEVEMENT_LAB
 static STAchievementState achievement[POLICIES];
+static unsigned destroyed_opponents;
 #endif
 static const uint8_t *starting_skills(void){return skill_override[0]?skill_override:skills[policy];}
 static unsigned initial_budget(void){
@@ -375,7 +376,7 @@ static int run(unsigned op,unsigned a,unsigned b,uint32_t qty){
         r=st_game_encounter_action_evidence(&g,(uint8_t)a,&evidence);
         require(st_game_encounter_action_evidence(&twin,(uint8_t)a,&restored_evidence)==r,"restored twin returned another result");
         require(evidence.escape_hull==restored_evidence.escape_hull && evidence.escape_max_hull==restored_evidence.escape_max_hull &&
-            evidence.hostile_escape==restored_evidence.hostile_escape,"restored encounter evidence diverged");
+            evidence.hostile_escape==restored_evidence.hostile_escape && evidence.opponent_destroyed==restored_evidence.opponent_destroyed,"restored encounter evidence diverged");
     }else
 #endif
     {
@@ -410,7 +411,10 @@ static int run(unsigned op,unsigned a,unsigned b,uint32_t qty){
          if(op==REPAY && before.debt && !g.debt)st_ach_record(as,ST_ACH_DEBT_FREE);
          if(op==QUEST)st_ach_quest(as,st_campaign_event(&before));
          if(op==JUMP)st_ach_record(as,ST_ACH_SINGULARITY);
-         if(op>=ACT && op<=JETTISON)st_ach_encounter(as,&before,(uint8_t)r,&evidence);
+         if(op>=ACT && op<=JETTISON){
+             destroyed_opponents+=evidence.opponent_destroyed;
+             st_ach_encounter(as,&before,(uint8_t)r,&evidence);
+         }
          st_ach_observe(as,&g);
         }
 #endif
@@ -1849,10 +1853,11 @@ static void play(void){
  #ifdef ST_ACHIEVEMENT_SAVE_LAB
     (void)st_save_load_achievements(&achievement[policy],bank);
  #endif
-    st_ach_begin(&achievement[policy]);
+    st_ach_begin(&achievement[policy]);destroyed_opponents=0u;
  #ifdef ST_CHALLENGE_LAB
     require(st_ach_mode(&achievement[policy],st_lab_mode(),st_lab_scenario(),(uint8_t)difficulty),"bad achievement challenge metadata");
  #endif
+    require(st_ach_capture_start(&achievement[policy],&g,(uint8_t)initial_budget()),"bad achievement start budget");
 #endif
     if(!st_save_load_scores_slots(&scores,bank))st_scores_clear(&scores);
     (void)st_save_load_progress_slots(&progress,bank);base_completed=progress.completed;base_moons=progress.moon_victories;
@@ -1947,7 +1952,7 @@ static void play(void){
     {unsigned i;
      STAchievementStory story;
      STAchievementState *as=&achievement[policy];
-     printf(",\"achievement_career\":[");
+     printf(",\"achievement_destroyed_opponents\":%u,\"achievement_career\":[",destroyed_opponents);
      for(i=0;i<ST_ACH_MASK_BYTES;i++)printf("%s%u",i?",":"",(unsigned)as->career[i]);
      printf("],\"achievement_profile\":[");
      for(i=0;i<ST_ACH_MASK_BYTES;i++)printf("%s%u",i?",":"",(unsigned)as->profile[i]);

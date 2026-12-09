@@ -5,7 +5,6 @@
 #include "boss_quests.h"
 #include "cargo_quests.h"
 #include "experiment.h"
-#include "mercenary.h"
 #include <string.h>
 #include <limits.h>
 
@@ -48,6 +47,7 @@ void st_ach_begin(STAchievementState *s){
     s->net_port_margin=0;s->career_models=0u;s->pirate_victories=0u;s->pending_wormhole=0u;s->cargo_proof=0u;
     memset(&s->assignment,0,sizeof(s->assignment));
     s->mode=s->modifier_mask=s->mode_difficulty=0u;
+    s->starting_budget=s->opponent_destroyed=0u;
 }
 static uint8_t valid_mode(uint8_t mode,uint8_t mask,uint8_t difficulty){
     if(mode>4u)return 0u;
@@ -61,12 +61,21 @@ static uint8_t valid_mode(uint8_t mode,uint8_t mask,uint8_t difficulty){
 }
 uint8_t st_ach_mode(STAchievementState *s,uint8_t mode,uint8_t mask,uint8_t difficulty){
     if(!mode)difficulty=0u;
-    if(!valid_mode(mode,mask,difficulty) || s->mode || s->modifier_mask)return 0u;
+    if(!valid_mode(mode,mask,difficulty) || s->mode || s->modifier_mask || s->starting_budget)return 0u;
     s->mode=mode;s->modifier_mask=mask;s->mode_difficulty=difficulty;
     /* Native benchmarks can bypass unlock requirements. The strict setup
      * function below enforces profile discovery and moon progression. */
     if(mode==1u || mode==2u)s->discovered_core|=(uint8_t)(mask&ST_ACH_CORE_SCENARIOS);
     return 1u;
+}
+uint8_t st_ach_capture_start(STAchievementState *s,const STGame *g,uint8_t selected_budget){
+    unsigned sum;
+    if(!g || s->starting_budget || s->opponent_destroyed || selected_budget<20u || selected_budget>25u ||
+       g->days || g->kills || g->game_over || !g->hull || g->encounter.active || g->encounter.arrival_pending ||
+       g->difficulty>=ST_DIFFICULTIES || (s->mode && s->mode_difficulty!=g->difficulty))return 0u;
+    sum=(unsigned)g->commander_pilot+g->commander_fighter+g->commander_trader+g->commander_engineer;
+    if(sum!=selected_budget)return 0u;
+    s->starting_budget=selected_budget;return 1u;
 }
 uint8_t st_ach_max_budget(uint16_t moon_wins){return (uint8_t)(20u+(moon_wins>=5u?5u:moon_wins));}
 uint8_t st_ach_available_scenarios(const STAchievementState *s,uint16_t moon_wins){
@@ -175,6 +184,9 @@ void st_ach_quest(STAchievementState *s,uint8_t event){
     }
 }
 void st_ach_encounter(STAchievementState *s,const STGame *before,uint8_t outcome,const STEncounterEvidence *evidence){
+    /* Rare captains and simultaneous destruction can be absent from the
+     * original displayed kill counter. Observe the accepted combat round. */
+    if(outcome==ST_ENC_OUTCOME_WON || (evidence && evidence->opponent_destroyed))s->opponent_destroyed=1u;
     switch(outcome){
     case ST_ENC_OUTCOME_WON:
         /* Actual victorious ordinary pirate outcome. Do not confuse the
@@ -218,6 +230,7 @@ static uint8_t fully_equipped(const STGame *g){
 void st_ach_observe(STAchievementState *s,const STGame *g){
     unsigned i,worlds=0;
     int32_t worth;
+    if(g->kills)s->opponent_destroyed=1u;
     if(g->police_score< -70)st_ach_record(s,ST_ACH_PUBLIC_ENEMY);
     if(st_ach_has(s->career,ST_ACH_PUBLIC_ENEMY) && g->police_score>=-5)
         st_ach_record(s,ST_ACH_REFORMED);
@@ -247,13 +260,18 @@ void st_ach_observe(STAchievementState *s,const STGame *g){
         if(worth>=100000L)st_ach_record(s,ST_ACH_TYCOON);
         if(worth>=1000000L)st_ach_record(s,ST_ACH_MILLIONAIRE);
         if(fully_equipped(g))st_ach_record(s,ST_ACH_WELL_EQUIPPED);
-        if(!g->game_over && st_mercenary_count(g)==ST_ACH_CREW_GOAL)st_ach_record(s,ST_ACH_FULL_CREW);
-        if(!g->game_over && g->police_score>=ST_ACH_TRUSTED_RECORD)st_ach_record(s,ST_ACH_TRUSTED);
     }
     if(g->game_over==ST_CAREER_CHARTERED && g->campaign.moon_bought &&
        g->current==ST_EVENT_UTOPIA && g->difficulty<ST_DIFFICULTIES){
         if(!(s->career_models & ~3u))st_ach_record(s,ST_ACH_LOW_COST_MOON);
         st_ach_record(s,ST_ACH_FIRST_MOON);
+        /* Only a known, committed start proves a whole-career challenge.
+         * Skill training and tonics may change the live skill sum later. */
+        if(s->starting_budget && g->hull && !g->encounter.active && !g->encounter.arrival_pending &&
+           (!s->mode || (s->mode<=3u && s->mode_difficulty==g->difficulty))){
+            if(!s->opponent_destroyed)st_ach_record(s,ST_ACH_PEACEFUL);
+            if(!s->mode && g->difficulty==4u && s->starting_budget==20u)st_ach_record(s,ST_ACH_PURIST);
+        }
         /* The ending API and actual day count prove a speed victory. Do not
          * award experimental diagnostic rules or inconsistent mode metadata. */
         if(g->days<=ST_ACH_MOONSHOT_DAYS &&
@@ -298,6 +316,7 @@ uint8_t st_ach_state_valid(const STAchievementState *s){
     earned=st_ach_completion_progress(s,&goal);
     if(st_ach_has(s->profile,ST_ACH_COMPLETIONIST)!=(earned==goal))return 0u;
     if(!valid_mode(s->mode,s->modifier_mask,s->mode_difficulty) || !st_legacy_assignment_valid(&s->assignment) || s->pending_wormhole>1u || s->cargo_proof>3u ||
+       (s->starting_budget && (s->starting_budget<20u || s->starting_budget>25u)) || s->opponent_destroyed>1u ||
        (s->purchased_models & ~((1u<<ST_BUYABLE_SHIPS)-1u)) ||
        (s->career_models & ~s->purchased_models) || (s->discovered_core & ~ST_ACH_CORE_SCENARIOS))return 0u;
     for(i=0u;i<4u;i++)if(s->scenario_best[i]>ST_DIFFICULTIES ||
@@ -322,7 +341,7 @@ uint8_t st_ach_equal(const STAchievementState *a,const STAchievementState *b){
            a->career_models==b->career_models && a->pirate_victories==b->pirate_victories &&
            a->pending_wormhole==b->pending_wormhole && a->mode==b->mode &&
            a->modifier_mask==b->modifier_mask && a->mode_difficulty==b->mode_difficulty &&
-           a->cargo_proof==b->cargo_proof && a->discovered_core==b->discovered_core && !memcmp(a->scenario_best,b->scenario_best,4u) &&
+           a->cargo_proof==b->cargo_proof && a->starting_budget==b->starting_budget && a->opponent_destroyed==b->opponent_destroyed && a->discovered_core==b->discovered_core && !memcmp(a->scenario_best,b->scenario_best,4u) &&
            !memcmp(a->acknowledged,b->acknowledged,ST_ACH_MASK_BYTES) &&
            !memcmp(&a->assignment,&b->assignment,sizeof(a->assignment));
 }
@@ -348,7 +367,7 @@ void st_ach_encode(volatile uint8_t *dst,const STAchievementState *s){
     dst[4]=s->assignment.phase;dst[5]=s->assignment.read;
     dst[6]=s->mode;dst[7]=s->modifier_mask;dst[8]=s->mode_difficulty;
     dst[9]=s->discovered_core;for(i=0u;i<4u;i++)dst[10u+i]=s->scenario_best[i];
-    dst[14]=s->cargo_proof;
+    dst[14]=s->cargo_proof;dst[15]=s->starting_budget;dst[16]=s->opponent_destroyed;
 }
 uint8_t st_ach_decode(STAchievementState *s,const volatile uint8_t *src){
     uint64_t margin=0u;
@@ -374,7 +393,7 @@ uint8_t st_ach_decode(STAchievementState *s,const volatile uint8_t *src){
     s->assignment.phase=src[4];s->assignment.read=src[5];
     s->mode=src[6];s->modifier_mask=src[7];s->mode_difficulty=src[8];
     s->discovered_core=src[9];for(i=0u;i<4u;i++)s->scenario_best[i]=src[10u+i];
-    s->cargo_proof=src[14];
+    s->cargo_proof=src[14];s->starting_budget=src[15];s->opponent_destroyed=src[16];
     if(!st_ach_state_valid(s)){memset(s,0,sizeof(*s));return 0u;}
     return 1u;
 }

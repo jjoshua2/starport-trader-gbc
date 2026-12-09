@@ -2,8 +2,7 @@
 
 Host-only experiment. No changes to v1 gameplay, save bytes, SRAM ownership,
 career IDs, ROM menus or NG+ unlock rules. The 64 IDs in tests/achievement_catalog.def are all meaningful player goals.
-There are no disabled, retired, or experimental achievements. The two obsolete modifier badges are replaced with Crewed Up (two
-named mercenaries aboard) and Trusted Captain (Trusted police rank, 10+).
+There are no disabled, retired, or experimental achievements. The two obsolete modifier badges are replaced with Peaceful Prosperity (a moon victory without destroying a ship) and The Purist (unmodified Impossible with a 20-point starting allocation).
 No released save exists, so there is no compatibility obligation. Titles fit 20 columns. Hidden titles
 and descriptions are revealed only after earning the achievement.
 
@@ -51,10 +50,10 @@ These are different ABIs, not a cartridge layout promise.
 ## Private CRC persistence experiment
 
 A second host executable uses an explicitly non-cartridge format marker
-0xA717 and appends 163 bytes to each CRC-covered record: 83 bytes of
+0xA817 and appends 165 bytes to each CRC-covered record: 85 bytes of
 explicit little-endian achievement state (three 8-byte masks, signed
 64-bit port margin, two purchased-model masks, pirate count, pending
-wormhole flag, 8-byte acknowledged mask and 27-byte assignment snapshot and 3-byte mode metadata, one discovery mask, four highest-difficulty bytes and controlled-cargo proof byte), plus 80 bytes for five pairs of story/new-story masks.
+wormhole flag, 8-byte acknowledged mask and 27-byte assignment snapshot and 3-byte mode metadata, one discovery mask, four highest-difficulty bytes, controlled-cargo proof byte, immutable starting budget and sticky opponent-destroyed proof), plus 80 bytes for five pairs of story/new-story masks.
 The archive uses the existing corresponding captain names and rotates
 with the existing five-entry legacy history. There is no new captain ID.
 The real schema-17 cartridge and default host codec retain their existing
@@ -71,7 +70,7 @@ One thousand full careers must produce identical in-memory versus
 persisted achievement telemetry, plus 100 careers with repeated
 checkpoints and simulated interrupted writes. These runs use the same
 rules and seed pairs, not extra independent samples. The proposed
-163-byte addition fits the measured 1,137-byte per-copy headroom, but
+165-byte addition fits the measured 1,137-byte per-copy headroom, but
 actual SDCC encoding and UI integration still require validation.
 
 New criteria: Fleet Collector (all ten actual ship purchases across the
@@ -122,6 +121,25 @@ journey can qualify previously acquired cargo, including zero-basis salvage.
 The private CRC trailer gains one byte; old experimental saves are intentionally
 not compatible; no old-format migration or speculative backfill is needed. No production hooks or cartridge changes.
 
+## Victory-style fairness calibration
+
+Keep exactly 64 achievements. Peaceful Prosperity and The Purist replace the simpler crew/trust milestones, since the victory styles reward meaningful alternative play. Capture the starting skill allocation once at successful career creation, independently of later training; Purist requires unmodified Impossible and exactly 20 starting points. Peaceful Prosperity uses committed encounter evidence, including rare ships and mutual destruction (even if the player survives via an escape pod); relying on the original kill counter alone would be insufficient. Both require a legitimate moon victory.
+
+Matched seeds 122000–122079, mask-19 merchant policy, actual engine commands:
+
+| Build | Wins / 80 | Peaceful | Purist |
+| --- | ---: | ---: | ---: |
+| Beginner 20 | 79 | 9 | 0 |
+| Impossible 20 (engineer) | 47 | 47 | 47 |
+| Impossible 20 (trader) | 48 | 48 | 48 |
+| Impossible 25 (engineer) | 52 | 52 | 0 |
+
+All 320 replayed careers retained identical gameplay results and other 62 achievement flags. Unfinished careers are not deaths, and matched-seed bot results are not human completion-rate estimates. A new CI job repeats the victory-style test with explicit award predicates. Native tests cover lottery availability and claim semantics for 64 seeds at each of the five difficulties (128 guaranteed eligible starts and 192 ineligible starts), immutable start evidence, mutual destruction/rescue, retirement/defeat, and CRC rollback.
+
+Lucky Day is a scripted starting-port reward below Normal, not a random lottery roll. Keep original rarity rules: generic merchant runs demonstrate frequent bottle encounters, but cannot establish attainable rare-captain training because of skill, gear and record requirements. Target those eligible playstyles explicitly.
+
+A 32-career ordinary Beginner explorer sample reached a maximum of 86/120 worlds (median 68.5); this is not an all-world exploration policy and does not prove the goal impossible. Require targeted legitimate full-map completion evidence before release. The real cartridge chart should clearly distinguish visited worlds, show remaining count, and support finding reachable unvisited destinations without exposing hidden quest or price information.
+
 ## Moonshot (speed-victory calibration)
 
 Provisional **200 days inclusive**, any original difficulty or supported
@@ -161,7 +179,7 @@ The native read-only browser accepts a private lab save (one bank or the
 full four-bank dump): `make build/achievement-browser`, then
 `build/achievement-browser SAVE [1..4]`. The view model uses 20-column
 rows, categories, unlocked/implemented totals, hidden requirements,
-and progress on tracked goals. Every catalog entry is shown exactly once. Mastery and hidden discoveries
+and progress on tracked goals. Every catalog entry is shown exactly once. Victories, challenges and hidden discoveries
 have distinct categories; unearned secrets show only ??? with no numeric hints.
 It never writes the save. Safe-port notification batches distinguish
 unseen lifetime unlocks from repeated feats, and their acknowledgment

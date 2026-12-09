@@ -28,6 +28,10 @@ def main():
         assert len(mask)==8
         # Independent literal contract: classic speed victory includes day 200.
         assert bool(mask[51//8] & (1 << (51%8))) == (row["ending"]==4 and row["days"]<=200)
+        assert sum(row["skills"])==20
+        assert row["achievement_destroyed_opponents"]>=row["outcomes"][3]
+        assert bool(mask[46//8] & (1 << (46%8))) == (row["ending"]==4 and not row["kills"] and not row["achievement_destroyed_opponents"])
+        assert bool(mask[47//8] & (1 << (47%8))) == (row["ending"]==4 and row["difficulty"]==4)
         for idx,title in defs:
             if mask[idx//8]&(1<<(idx%8)):
                 counts[idx]+=1

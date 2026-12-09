@@ -7,7 +7,7 @@ static uint8_t ram[ST_SAVE_RAM_BANK_BYTES];
 static STGame game;
 static STAchievementState state;
 int main(int argc,char **argv){
-    static const char *const labels[]={"Getting started","Economy","Exploration","Combat","Mastery","Discoveries"};
+    static const char *const labels[]={"Getting started","Economy","Exploration","Combat","Victories","Challenges","Discoveries"};
     FILE *f;
     unsigned cat=0,page=0,i,goal,n,slot=1u;
     char cmd[32],headline[96];
@@ -23,7 +23,8 @@ int main(int argc,char **argv){
     }
     for(;;){
         st_ach_page(&state,(uint8_t)cat,page,&view);
-        printf("\n%s %u/%u\n",labels[cat],view.earned,view.total);
+        n=st_ach_completion_progress(&state,&goal)+st_ach_has(state.profile,ST_ACH_COMPLETIONIST);
+        printf("\nACHIEVEMENTS %u/%u\n%s %u/%u\n",n,ST_ACH_COUNT,labels[cat],view.earned,view.total);
         for(i=0;i<view.count;i++)printf("%u %s\n",i+1u,view.rows[i]);
         puts("n/p: page  c: category  1-8: details  q: quit");
         if(!fgets(cmd,sizeof(cmd),stdin) || cmd[0]=='q')break;

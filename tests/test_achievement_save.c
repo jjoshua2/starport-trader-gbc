@@ -13,6 +13,7 @@ static void fresh(unsigned n){
     char name[21];
     st_ach_begin(&state);
     assert(st_game_new(&g,97000u+n,2u));
+    assert(st_ach_capture_start(&state,&g,20u));
     snprintf(name,sizeof(name),"CAPTAIN %u",n);
     assert(st_career_copy_name(g.commander_name,name));
     st_save_store_achievement_slots(ram[0],&g,&scores,&state);
@@ -64,7 +65,11 @@ int main(void){
     assert(!memcmp(ram[0],backup,sizeof(backup)));state.pending_wormhole=0u;
     state.cargo_proof=4u;st_save_store_achievement_slots(ram[0],&g,&scores,&state);
     assert(!memcmp(ram[0],backup,sizeof(backup)));state.cargo_proof=0u;
-    win();verify();
+    state.starting_budget=26u;st_save_store_achievement_slots(ram[0],&g,&scores,&state);
+    assert(!memcmp(ram[0],backup,sizeof(backup)));state.starting_budget=20u;
+    state.opponent_destroyed=2u;st_save_store_achievement_slots(ram[0],&g,&scores,&state);
+    assert(!memcmp(ram[0],backup,sizeof(backup)));state.opponent_destroyed=0u;
+    win();verify();assert(st_ach_has(state.profile,ST_ACH_PEACEFUL) && !st_ach_has(state.profile,ST_ACH_PURIST));
     assert(st_save_load_achievement_story(&story,ram[0],0u));
     assert(!strcmp(story.name,"CAPTAIN 0") && st_ach_has(story.facts,ST_ACH_TYCOON));
     assert(st_ach_has(story.new_facts,ST_ACH_TYCOON));old=story;
@@ -166,7 +171,7 @@ int main(void){
         assert(st_save_load_achievements(&decoded,ram[i]));
         assert(!st_ach_has(decoded.profile,ST_ACH_FLIGHT_SCHOOL) && !st_ach_has(decoded.profile,ST_ACH_COMPLETIONIST));
     }
-    assert(ST_SAVE_ACH_BYTES==163u && ST_SAVE_SLOT_BYTES*2u<=ST_SAVE_RAM_BANK_BYTES-2u);
+    assert(ST_SAVE_ACH_BYTES==165u && ST_SAVE_SLOT_BYTES*2u<=ST_SAVE_RAM_BANK_BYTES-2u);
     printf("PASS: %u-byte CRC achievement extension; signed counters, four profiles, torn writes and five named archive snapshots\n",(unsigned)ST_SAVE_ACH_BYTES);
     return 0;
 }

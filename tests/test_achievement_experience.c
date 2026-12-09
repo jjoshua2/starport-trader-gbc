@@ -57,9 +57,11 @@ int main(void){
         }
     }
     for(i=0u;i<ST_ACH_COUNT;i++)assert(seen[i]==1u);
-    st_ach_page(&base,1u,0u,&page);assert(page.total==6u);
-    st_ach_page(&base,3u,0u,&page);assert(page.total==9u);
-    st_ach_page(&base,5u,0u,&page);assert(page.total==10u);
+    st_ach_page(&base,1u,0u,&page);assert(page.total==5u);
+    st_ach_page(&base,3u,0u,&page);assert(page.total==8u);
+    st_ach_page(&base,4u,0u,&page);assert(page.total==9u);
+    st_ach_page(&base,5u,0u,&page);assert(page.total==11u);
+    st_ach_page(&base,6u,0u,&page);assert(page.total==10u);
     /* Choose a deterministic legal start from ordinary generated galaxies.
      * Failed travel attempts use disposable copies, never the live record. */
     for(seed=97002u;seed<97102u;seed++){

@@ -80,6 +80,36 @@ jobs:
         with:
           name: moonshot-holdout
           path: build/moonshot/
+  victory-styles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -j4 build/test_playthrough-challenge-achievements
+      - name: Verify real pacifist and 20-point Impossible wins
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/victory-styles
+          args=(--competitive --diagnose-stalls --policy merchant --focus-growth 19 --seed 122000 --seeds 80 --max-voyages 1000 --max-days 1500 --max-commands 100000 --save-every 0 --corrupt-every 0)
+          for spec in 'beginner 0 20 10,1,5,4' 'impossible20 4 20 10,1,5,4' 'impossible25 4 25 10,1,5,9' 'impossible20trader 4 20 8,1,7,4'; do
+            read -r name difficulty budget skills <<< "$spec"
+            build/test_playthrough-challenge-achievements "${args[@]}" --difficulty "$difficulty" --skill-budget "$budget" --skills "$skills" > "build/victory-styles/$name.jsonl"
+          done
+          python3 scripts/summarize_modifier_achievements.py build/victory-styles/*.jsonl | tee build/victory-styles/summary.txt
+          python3 - <<'PYTEST'
+          import json
+          from pathlib import Path
+          for name in ('impossible20','impossible20trader'):
+              rows=[json.loads(line) for line in Path(f'build/victory-styles/{name}.jsonl').read_text().splitlines()]
+              assert any(r['achievement_career'][5] & 128 for r in rows), 'no real Purist win'
+          assert any(json.loads(line)['achievement_career'][5] & 64 for line in Path('build/victory-styles/beginner.jsonl').read_text().splitlines()), 'no real peaceful win'
+          PYTEST
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: victory-style-holdout
+          path: build/victory-styles/
   modifiers:
     runs-on: ubuntu-latest
     timeout-minutes: 15

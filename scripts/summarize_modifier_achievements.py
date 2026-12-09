@@ -18,7 +18,7 @@ def main():
         assert len(keys) == len(rows)
         if seeds is None: seeds = keys
         assert keys == seeds
-        wins = quick = 0
+        wins = quick = peaceful = purist = 0
         masks = Counter()
         for r in rows:
             mode = r.get("challenge_mode", 0)
@@ -32,6 +32,13 @@ def main():
             eligible_quick = win and mode in (0,1,2,3) and r["days"]<=200
             assert has(career,51) == eligible_quick
             quick += eligible_quick
+            assert sum(r["skills"])==r["skill_budget"]
+            assert r["achievement_destroyed_opponents"]>=r["outcomes"][3]
+            eligible_peaceful=win and mode in (0,1,2,3) and not r["kills"] and not r["achievement_destroyed_opponents"]
+            eligible_purist=win and mode==0 and r["difficulty"]==4 and r["skill_budget"]==20
+            assert has(career,46)==eligible_peaceful
+            assert has(career,47)==eligible_purist
+            peaceful+=eligible_peaceful;purist+=eligible_purist
             for d in range(5):
                 assert has(career, 35+d) == (win and mode == 0 and d == r["difficulty"])
             for j in range(4):
@@ -44,7 +51,7 @@ def main():
         stalls = sum(r["stop"] == "port_stalled" for r in rows)
         deaths = sum(r["ending"] == 3 for r in rows)
         unfinished = sum(r["ending"] not in (2,3,4) for r in rows)
-        print(f"{path.stem:22} {wins:3}/{len(rows)} {wilson(wins,len(rows))} moonshot={quick} unfinished={unfinished} stalls={stalls} deaths={deaths} masks={dict(masks)}")
+        print(f"{path.stem:22} {wins:3}/{len(rows)} {wilson(wins,len(rows))} moonshot={quick} peaceful={peaceful} purist={purist} unfinished={unfinished} stalls={stalls} deaths={deaths} masks={dict(masks)}")
     print("PASS: matched seeds, actual modifier victories, no classic mastery contamination")
 if __name__ == "__main__":
     main()

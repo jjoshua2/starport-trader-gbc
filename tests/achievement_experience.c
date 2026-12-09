@@ -1,19 +1,17 @@
 /* Host-only presentation and opt-in legacy gameplay. GPL-2.0-or-later */
 #include "achievement_experience.h"
 #include "career.h"
-#include "mercenary.h"
 #include <stdio.h>
 #include <string.h>
 
 static unsigned category(unsigned id){
-    if(st_ach_catalog[id].hidden)return 5u;
-    if(id==ST_ACH_FULL_CREW)return 1u;
-    if(id==ST_ACH_TRUSTED)return 3u;
+    if(st_ach_catalog[id].hidden)return 6u;
     if(id<=8u)return 0u;
     if(id<=13u)return 1u;
     if(id<=25u)return 2u;
     if(id<=33u)return 3u;
-    return 4u;
+    if(id<=40u || id==ST_ACH_LEGEND || id==ST_ACH_COMPLETIONIST)return 4u;
+    return 5u;
 }
 void st_ach_page(const STAchievementState *s,uint8_t cat,unsigned page,STAchievementPage *out){
     unsigned i,index=0;
@@ -38,8 +36,6 @@ unsigned st_ach_progress(const STAchievementState *s,const STGame *g,unsigned id
     if(st_ach_catalog[id].hidden && !st_ach_has(s->profile,id))return 0u;
     switch(id){
     case ST_ACH_COMPLETIONIST:n=st_ach_completion_progress(s,goal);break;
-    case ST_ACH_FULL_CREW:*goal=ST_ACH_CREW_GOAL;n=g?st_mercenary_count(g):0u;break;
-    case ST_ACH_TRUSTED:*goal=ST_ACH_TRUSTED_RECORD;n=g && g->police_score>0?(unsigned)g->police_score:0u;break;
     case ST_ACH_FLEET:
         *goal=ST_BUYABLE_SHIPS;
         for(i=0u;i<ST_BUYABLE_SHIPS;i++)n+=(s->purchased_models>>i)&1u;

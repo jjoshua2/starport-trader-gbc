@@ -163,7 +163,7 @@ void st_game_begin_encounter_route_via(STGame *g,uint8_t wormhole) ST_ENC_GAME_B
 uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
 /* Accepted encounter events are captured before advancing the route. */
-typedef struct { uint16_t escape_hull,escape_max_hull; uint8_t hostile_escape; } STEncounterEvidence;
+typedef struct { uint16_t escape_hull,escape_max_hull; uint8_t hostile_escape,opponent_destroyed; } STEncounterEvidence;
 #ifdef ST_ACHIEVEMENT_LAB
 uint8_t st_game_encounter_action_evidence(STGame *g,uint8_t action,STEncounterEvidence *evidence) ST_ENC_GAME_BANKED;
 #endif
