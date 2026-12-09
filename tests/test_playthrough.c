@@ -387,6 +387,8 @@ static int run(unsigned op,unsigned a,unsigned b,uint32_t qty){
         {STAchievementState *as=&achievement[policy];
          if(op==BUY || op==SELL)st_ach_record(as,ST_ACH_OPEN_BUSINESS);
          if(op==SELL)st_ach_sale(as,&before,&g,(uint8_t)a);
+         st_ach_cargo_transition(as,&before,&g,(uint8_t)(op==WARP || op==JUMP),
+             op==SELL?(uint8_t)a:ST_GOODS);
          if(op==EQUIP)st_ach_record(as,ST_ACH_UPGRADE);
          if(op==SHIP)st_ach_ship(as,g.ship_type);
          if(op==WARP)st_ach_depart(as,&before,(uint8_t)a);

@@ -3,7 +3,7 @@
 Host-only experiment. No changes to v1 gameplay, save bytes, SRAM ownership,
 career IDs, ROM menus or NG+ unlock rules. The 64 proposed IDs in
 tests/achievement_catalog.def are stable within this experiment, not a
-released compatibility contract. 59 have prototype criteria; three
+released compatibility contract. 60 have prototype criteria; two
 are pending and two scenario IDs are retired. Neither pending nor retired
 IDs can be awarded. Titles fit 20 columns. Hidden titles
 and descriptions are revealed only after earning the achievement.
@@ -49,10 +49,11 @@ These are different ABIs, not a cartridge layout promise.
 ## Private CRC persistence experiment
 
 A second host executable uses an explicitly non-cartridge format marker
-0xA517 and appends 275 bytes to each CRC-covered record: 115 bytes of
+0xA617 and appends 276 bytes to each CRC-covered record: 116 bytes of
 explicit little-endian achievement state (three 16-byte masks, signed
 64-bit port margin, two purchased-model masks, pirate count, pending
-wormhole flag, 16-byte acknowledged mask and 27-byte assignment snapshot and 3-byte mode metadata, one discovery mask and four highest-difficulty bytes), plus 160 bytes for five pairs of story/new-story masks.
+wormhole flag, 16-byte acknowledged mask and 27-byte assignment snapshot and 3-byte mode metadata, one discovery mask, four highest-difficulty bytes, incomplete-history marker
+and controlled-cargo proof byte), plus 160 bytes for five pairs of story/new-story masks.
 The archive uses the existing corresponding captain names and rotates
 with the existing five-entry legacy history. There is no new captain ID.
 The real schema-17 cartridge and default host codec retain their existing
@@ -69,7 +70,7 @@ One thousand full careers must produce identical in-memory versus
 persisted achievement telemetry, plus 100 careers with repeated
 checkpoints and simulated interrupted writes. These runs use the same
 rules and seed pairs, not extra independent samples. The proposed
-275-byte addition fits the measured 1,137-byte per-copy headroom, but
+276-byte addition fits the measured 1,137-byte per-copy headroom, but
 actual SDCC encoding, migration and UI remain future work.
 
 New criteria: Fleet Collector (all ten actual ship purchases across the
@@ -86,6 +87,22 @@ it as acknowledged when the prior count proves five wins. No extra bytes
 or named-career story fact.
 The achievement catalog is still provisional; do not treat these
 thresholds or the private layout as final production commitments.
+
+## Silent Cargo (transport evidence)
+
+Blasters and Crystals are controlled cargo during orbital police inspections
+even where port trade is legal. The provisional criterion is a positive
+realized port-sale margin on a stack demonstrably aboard when departing
+a different living port. A surviving arrival must be complete before selling.
+The two proof bits track unchanged quantity and cost basis from the accepted
+warp or singularity jump, clearing on mixing, loss, seizure, arrest, rescue
+or destruction; accepted partial port sales preserve proof for the remainder.
+This is cargo margin, not total voyage profit after fees or bribes. No award
+for merely buying, same-port resale, or an in-flight trade. A later proven
+journey can qualify previously acquired cargo, including zero-basis salvage.
+The private CRC trailer gains one byte; old experimental saves are intentionally
+not compatible, and native v17 import initializes proof to zero without
+backfilling speculative history. No production hooks or cartridge changes.
 
 ## Moonshot (speed-victory calibration)
 
@@ -221,7 +238,7 @@ first-time story flags, prior purchases, full trade profit or hidden feats
 from incomplete history. Imported flags are already acknowledged. An
 explicit one-byte incomplete-history marker blocks full-career net-profit
 and small-ship victory awards until the next genuinely new career. The
-private trailer is now 275 bytes (version 0xA517); earlier lab files are
+private trailer is now 276 bytes (version 0xA617); earlier lab files are
 not release saves. Actual cartridge schema-17 has a different raw ABI
 and is deliberately rejected, as are unknown versions. A real in-place
 power-loss-safe cartridge migration still needs the accepted final v1

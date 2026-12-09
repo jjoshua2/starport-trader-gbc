@@ -31,7 +31,7 @@ ST_ACH(28, PUBLIC_ENEMY, "Public Enemy", "Reach a police record below -70.", 1, 
 ST_ACH(29, CLOSE_CALL, "Close Call", "Escape a hostile encounter at 15% hull or less.", 1, 0, 1)
 ST_ACH(30, SECOND_CHANCE, "Second Chance", "Survive a ship loss with an escape pod.", 1, 0, 1)
 ST_ACH(31, REFORMED, "Reformed", "Return to noncriminal standing after serious crime.", 1, 0, 1)
-ST_ACH(32, SMUGGLER, "Silent Cargo", "Complete a profitable illegal-cargo delivery.", 0, 0, 1)
+ST_ACH(32, SMUGGLER, "Silent Cargo", "Sell transported Blasters or Crystals at a profit.", 1, 0, 1)
 ST_ACH(33, BOARD, "Boarding Party", "Successfully board an opponent.", 1, 0, 0)
 ST_ACH(34, FIRST_MOON, "A World of Your Own", "Complete a moon victory.", 1, 0, 1)
 ST_ACH(35, MOON_BEGINNER, "First Frontier", "Win unmodified Beginner.", 1, 0, 0)

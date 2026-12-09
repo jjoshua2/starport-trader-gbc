@@ -52,6 +52,46 @@ static void test_moonshot(void){
         st_ach_observe(&s,&g);assert(!st_ach_has(s.profile,ST_ACH_QUICK_MOON));
     }
 }
+/* Synthetic voyage-state boundaries with genuine port sale commands. */
+static void test_silent_cargo(void){
+    unsigned i;
+    for(i=0u;i<2u;i++){
+        STAchievementState s={0},saved;
+        STAchievementStory story;
+        uint8_t wire[ST_ACH_STATE_BYTES],good=i?ST_GOOD_CRYSTALS:ST_GOOD_BLASTERS;
+        uint8_t bit=(uint8_t)(1u<<i);
+        assert(st_game_new(&g,93040u+i,2u));
+        assert(st_career_copy_name(g.commander_name,"CARGO TEST"));
+        g.cargo[good]=2u;g.cost_basis[good]=100u;g.sell_price[good]=70u;
+        before=g;assert(st_game_sell(&g,good,1u)==ST_TRADE_OK);
+        st_ach_sale(&s,&before,&g,good);
+        assert(!st_ach_has(s.profile,ST_ACH_SMUGGLER)); /* same-port profit */
+        g=before;g.current=(uint8_t)((g.current+1u)%ST_SYSTEMS);g.encounter.arrival_pending=1u;
+        st_ach_cargo_transition(&s,&before,&g,1u,ST_GOODS);
+        assert(s.cargo_proof==bit && !st_ach_has(s.profile,ST_ACH_SMUGGLER));
+        st_ach_encode(wire,&s);assert(st_ach_decode(&saved,wire) && st_ach_equal(&s,&saved));
+        before=g;assert(st_game_sell(&g,good,1u)==ST_TRADE_OK);
+        st_ach_sale(&s,&before,&g,good);assert(!st_ach_has(s.profile,ST_ACH_SMUGGLER));
+        g=before;g.encounter.arrival_pending=0u;
+        before=g;g.cargo[good]++;g.cost_basis[good]+=50u;
+        st_ach_cargo_transition(&s,&before,&g,0u,ST_GOODS);assert(!s.cargo_proof);
+        g=before;s=saved; /* alternate intact arrival */
+        st_ach_encounter(&s,&g,&g,ST_ENC_OUTCOME_RESCUED);assert(!s.cargo_proof);
+        s=saved;st_ach_encounter(&s,&g,&g,ST_ENC_OUTCOME_SEIZED);assert(!s.cargo_proof);
+        s=saved;g.sell_price[good]=40u;before=g;
+        assert(st_game_sell(&g,good,1u)==ST_TRADE_OK);st_ach_sale(&s,&before,&g,good);
+        st_ach_cargo_transition(&s,&before,&g,0u,good);
+        assert(s.cargo_proof==bit && !st_ach_has(s.profile,ST_ACH_SMUGGLER));
+        g.sell_price[good]=70u;before=g;assert(st_game_sell(&g,good,1u)==ST_TRADE_OK);
+        st_ach_sale(&s,&before,&g,good);st_ach_cargo_transition(&s,&before,&g,0u,good);
+        assert(!s.cargo_proof && st_ach_has(s.profile,ST_ACH_SMUGGLER));
+        assert(st_ach_has(s.career,ST_ACH_SMUGGLER) && st_ach_has(s.new_this_career,ST_ACH_SMUGGLER));
+        g.game_over=ST_CAREER_DEFEAT;st_ach_story(&s,&g,&story);
+        assert(st_ach_has(story.facts,ST_ACH_SMUGGLER));
+        st_ach_begin(&s);assert(!s.cargo_proof && !st_ach_has(s.career,ST_ACH_SMUGGLER));
+        assert(st_ach_has(s.profile,ST_ACH_SMUGGLER));
+    }
+}
 int main(void){
     unsigned i,j,active=0;
     STAchievementState *s=&players[0];
@@ -65,7 +105,7 @@ int main(void){
     assert(!st_ach_record(s,128u));
     assert(!st_ach_record(s,ST_ACH_ALL_DIFFICULTIES));
     assert(!st_ach_record(s,ST_ACH_LEGEND));
-    assert(active==59u);
+    assert(active==60u);
     assert(!strcmp(st_ach_title(s->profile,ST_ACH_GOOD_TONIC),"???"));
     assert(!strcmp(st_ach_requirement(s->profile,ST_ACH_GOOD_TONIC),"Hidden achievement"));
     assert(!st_ach_title(s->profile,ST_ACH_FLIGHT_SCHOOL));
@@ -202,7 +242,7 @@ int main(void){
     st_ach_begin(s);st_ach_sync_progress(s,UINT16_MAX);
     assert(st_ach_has(s->profile,ST_ACH_LEGEND) && !st_ach_has(s->new_this_career,ST_ACH_LEGEND));
     assert(!st_ach_has(players[0].profile,ST_ACH_LEGEND));
-    test_moonshot();
+    test_moonshot();test_silent_cargo();
     printf("PASS: %u achievement definitions, %u implemented in host lab; profile isolation, named story facts and victory gates\n",ST_ACH_COUNT,active);
     return 0;
 }

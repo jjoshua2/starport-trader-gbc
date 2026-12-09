@@ -28,11 +28,12 @@ typedef struct {
     uint16_t purchased_models,career_models,pirate_victories;
     uint8_t pending_wormhole,mode,modifier_mask,mode_difficulty;
     uint8_t discovered_core,scenario_best[4];
-    uint8_t history_incomplete; /* imported career lacks complete action history */ /* 0=never won, 1..5=base difficulty+1 */
+    uint8_t history_incomplete; /* imported career lacks complete action history */
+    uint8_t cargo_proof; /* bits 0/1: unchanged Blasters/Crystals from a known departure */
 } STAchievementState;
 /* Three masks + signed little-endian margin + three 16-bit counters + flag.
  * No native padding or compiler-dependent struct bytes in the trailer. */
-#define ST_ACH_STATE_BYTES (4u*ST_ACH_MASK_BYTES+8u+6u+1u+ST_SCORE_MAX_NAME+1u+6u+3u+5u+1u)
+#define ST_ACH_STATE_BYTES (4u*ST_ACH_MASK_BYTES+8u+6u+1u+ST_SCORE_MAX_NAME+1u+6u+3u+5u+2u)
 #define ST_ACH_CORE_SCENARIOS 7u
 #define ST_ACH_BONUS_NETWORK 8u
 uint8_t st_ach_max_budget(uint16_t moon_wins);
@@ -62,6 +63,10 @@ uint8_t st_ach_has(const uint8_t *mask,unsigned id);
 uint8_t st_ach_record(STAchievementState *state,unsigned id);
 void st_ach_begin(STAchievementState *state);
 void st_ach_sale(STAchievementState *state,const STGame *before,const STGame *after,uint8_t good);
+/* After every accepted action, after recording a port sale if any.
+ * departed is true only for accepted travel/jump; sold_good=ST_GOODS otherwise. */
+void st_ach_cargo_transition(STAchievementState *state,const STGame *before,const STGame *after,
+    uint8_t departed,uint8_t sold_good);
 void st_ach_quest(STAchievementState *state,uint8_t accepted_event);
 void st_ach_encounter(STAchievementState *state,const STGame *before,const STGame *after,uint8_t outcome);
 void st_ach_observe(STAchievementState *state,const STGame *g);

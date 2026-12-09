@@ -79,7 +79,7 @@ int main(int argc,char **argv){
         puts("PASS: imported fifth moon awards only the proven profile fact; rollback to four wins has no award");
         return 0;
     }
-    assert(ST_SAVE_ACH_BYTES==275u);
+    assert(ST_SAVE_ACH_BYTES==276u);
     assert(st_save_import_native_v17_image(source,sizeof(source),out,sizeof(out)));
     assert(!memcmp(source,copy,sizeof(source)));
     for(bank=0u;bank<3u;bank++)for(slot=0u;slot<2u;slot++)
@@ -105,6 +105,7 @@ int main(int argc,char **argv){
     assert(st_ach_has(state.acknowledged,ST_ACH_QUICK_MOON) && !st_ach_has(state.new_this_career,ST_ACH_QUICK_MOON));
     assert(!st_ach_has(state.profile,ST_ACH_LOW_COST_MOON) && !st_ach_has(state.profile,ST_ACH_MERCHANT));
     assert(!state.purchased_models && !state.pirate_victories && !state.discovered_core);
+    assert(!state.cargo_proof && !st_ach_has(state.profile,ST_ACH_SMUGGLER));
     for(i=0u;i<ST_ACH_MASK_BYTES;i++){
         assert(!state.new_this_career[i] && !story.new_facts[i]);
         assert(state.acknowledged[i]==state.profile[i]);

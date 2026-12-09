@@ -26,7 +26,7 @@ uint8_t st_ach_record(STAchievementState *s,unsigned id){
 void st_ach_begin(STAchievementState *s){
     memset(s->career,0,sizeof(s->career));
     memset(s->new_this_career,0,sizeof(s->new_this_career));
-    s->net_port_margin=0;s->career_models=0u;s->pirate_victories=0u;s->pending_wormhole=0u;
+    s->net_port_margin=0;s->career_models=0u;s->pirate_victories=0u;s->pending_wormhole=0u;s->cargo_proof=0u;
     memset(&s->assignment,0,sizeof(s->assignment));
     s->mode=s->modifier_mask=s->mode_difficulty=0u;s->history_incomplete=0u;
 }
@@ -100,6 +100,33 @@ const char *st_ach_requirement(const uint8_t *profile,unsigned id){
     if(id>=ST_ACH_COUNT || !st_ach_catalog[id].active)return 0;
     return st_ach_catalog[id].hidden && !st_ach_has(profile,id)?"Hidden achievement":st_ach_catalog[id].requirement;
 }
+static uint8_t cargo_bit(uint8_t good){
+    return good==ST_GOOD_BLASTERS?1u:good==ST_GOOD_CRYSTALS?2u:0u;
+}
+static uint8_t living_port(const STGame *g){
+    return !g->game_over && g->hull && !g->encounter.active && !g->encounter.arrival_pending;
+}
+void st_ach_cargo_transition(STAchievementState *s,const STGame *before,const STGame *after,
+    uint8_t departed,uint8_t sold_good){
+    uint8_t i,good,bit;
+    if(after->game_over || !after->hull){s->cargo_proof=0u;return;}
+    if(departed){
+        s->cargo_proof=0u;
+        if(!living_port(before) || before->current==after->current)return;
+    }else if(before->current!=after->current){s->cargo_proof=0u;return;}
+    for(i=0u;i<2u;i++){
+        good=i?ST_GOOD_CRYSTALS:ST_GOOD_BLASTERS;bit=cargo_bit(good);
+        if(!before->cargo[good] || !after->cargo[good]){s->cargo_proof&=(uint8_t)~bit;continue;}
+        if(before->cargo[good]==after->cargo[good] && before->cost_basis[good]==after->cost_basis[good]){
+            if(departed)s->cargo_proof|=bit;
+        }else if(departed || sold_good!=good || !living_port(before) || !living_port(after) ||
+                 after->cargo[good]>=before->cargo[good] || after->cost_basis[good]>before->cost_basis[good]){
+            /* Mixed, lost, confiscated or replaced cargo cannot prove a delivery.
+             * An accepted partial port sale leaves the remaining stack proven. */
+            s->cargo_proof&=(uint8_t)~bit;
+        }
+    }
+}
 void st_ach_sale(STAchievementState *s,const STGame *before,const STGame *after,uint8_t good){
     int64_t margin;
     if(good>=ST_GOODS || before->cargo[good]<=after->cargo[good] ||
@@ -110,7 +137,11 @@ void st_ach_sale(STAchievementState *s,const STGame *before,const STGame *after,
     if(margin>0 && s->net_port_margin>INT64_MAX-margin)s->net_port_margin=INT64_MAX;
     else if(margin<0 && s->net_port_margin<INT64_MIN-margin)s->net_port_margin=INT64_MIN;
     else s->net_port_margin+=margin;
-    if(margin>0)st_ach_record(s,ST_ACH_PROFIT);
+    if(margin>0){
+        st_ach_record(s,ST_ACH_PROFIT);
+        if((s->cargo_proof&cargo_bit(good)) && living_port(before) && living_port(after) &&
+           before->current==after->current)st_ach_record(s,ST_ACH_SMUGGLER);
+    }
     if(!s->history_incomplete && s->net_port_margin>=10000)st_ach_record(s,ST_ACH_MERCHANT);
 }
 void st_ach_quest(STAchievementState *s,uint8_t event){
@@ -139,13 +170,14 @@ void st_ach_encounter(STAchievementState *s,const STGame *before,const STGame *a
         }
         break;
     case ST_ENC_OUTCOME_ARRESTED:
-    case ST_ENC_OUTCOME_DESTROYED:s->pending_wormhole=0u;break;
+    case ST_ENC_OUTCOME_DESTROYED:s->pending_wormhole=0u;s->cargo_proof=0u;break;
+    case ST_ENC_OUTCOME_SEIZED:s->cargo_proof=0u;break;
     case ST_ENC_OUTCOME_ESCAPED:
         if(before->encounter.session.hostile && !before->encounter.session.opponent_fleeing &&
            after->hull && !after->game_over && (uint32_t)after->hull*100u<=
             (uint32_t)st_game_hull_max(after)*15u)st_ach_record(s,ST_ACH_CLOSE_CALL);
         break;
-    case ST_ENC_OUTCOME_RESCUED:s->pending_wormhole=0u;st_ach_record(s,ST_ACH_SECOND_CHANCE);break;
+    case ST_ENC_OUTCOME_RESCUED:s->pending_wormhole=0u;s->cargo_proof=0u;st_ach_record(s,ST_ACH_SECOND_CHANCE);break;
     case ST_ENC_OUTCOME_BOARDED:st_ach_record(s,ST_ACH_BOARD);break;
     case ST_ENC_OUTCOME_TRAINED:st_ach_record(s,ST_ACH_CAPTAIN_TRAINING);break;
     case ST_ENC_OUTCOME_TONIC_GOOD:st_ach_record(s,ST_ACH_GOOD_TONIC);break;
@@ -240,7 +272,7 @@ void st_ach_story(const STAchievementState *s,const STGame *g,STAchievementStory
 
 uint8_t st_ach_state_valid(const STAchievementState *s){
     unsigned i;
-    if(!valid_mode(s->mode,s->modifier_mask,s->mode_difficulty) || !st_legacy_assignment_valid(&s->assignment) || s->pending_wormhole>1u || s->history_incomplete>1u ||
+    if(!valid_mode(s->mode,s->modifier_mask,s->mode_difficulty) || !st_legacy_assignment_valid(&s->assignment) || s->pending_wormhole>1u || s->history_incomplete>1u || s->cargo_proof>3u ||
        (s->purchased_models & ~((1u<<ST_BUYABLE_SHIPS)-1u)) ||
        (s->career_models & ~s->purchased_models) || (s->discovered_core & ~ST_ACH_CORE_SCENARIOS))return 0u;
     for(i=0u;i<4u;i++)if(s->scenario_best[i]>ST_DIFFICULTIES ||
@@ -265,7 +297,7 @@ uint8_t st_ach_equal(const STAchievementState *a,const STAchievementState *b){
            a->career_models==b->career_models && a->pirate_victories==b->pirate_victories &&
            a->pending_wormhole==b->pending_wormhole && a->mode==b->mode &&
            a->modifier_mask==b->modifier_mask && a->mode_difficulty==b->mode_difficulty &&
-           a->history_incomplete==b->history_incomplete && a->discovered_core==b->discovered_core && !memcmp(a->scenario_best,b->scenario_best,4u) &&
+           a->history_incomplete==b->history_incomplete && a->cargo_proof==b->cargo_proof && a->discovered_core==b->discovered_core && !memcmp(a->scenario_best,b->scenario_best,4u) &&
            !memcmp(a->acknowledged,b->acknowledged,ST_ACH_MASK_BYTES) &&
            !memcmp(&a->assignment,&b->assignment,sizeof(a->assignment));
 }
@@ -291,7 +323,7 @@ void st_ach_encode(volatile uint8_t *dst,const STAchievementState *s){
     dst[4]=s->assignment.phase;dst[5]=s->assignment.read;
     dst[6]=s->mode;dst[7]=s->modifier_mask;dst[8]=s->mode_difficulty;
     dst[9]=s->discovered_core;for(i=0u;i<4u;i++)dst[10u+i]=s->scenario_best[i];
-    dst[14]=s->history_incomplete;
+    dst[14]=s->history_incomplete;dst[15]=s->cargo_proof;
 }
 uint8_t st_ach_decode(STAchievementState *s,const volatile uint8_t *src){
     uint64_t margin=0u;
@@ -317,7 +349,7 @@ uint8_t st_ach_decode(STAchievementState *s,const volatile uint8_t *src){
     s->assignment.phase=src[4];s->assignment.read=src[5];
     s->mode=src[6];s->modifier_mask=src[7];s->mode_difficulty=src[8];
     s->discovered_core=src[9];for(i=0u;i<4u;i++)s->scenario_best[i]=src[10u+i];
-    s->history_incomplete=src[14];
+    s->history_incomplete=src[14];s->cargo_proof=src[15];
     if(!st_ach_state_valid(s)){memset(s,0,sizeof(*s));return 0u;}
     return 1u;
 }

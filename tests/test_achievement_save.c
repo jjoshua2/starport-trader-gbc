@@ -43,12 +43,13 @@ int main(void){
     assert(!st_save_load_achievements(&decoded,ram[1]));
     fresh(0u);verify();
     state.net_port_margin=-123456789012LL;
+    g.cargo[ST_GOOD_BLASTERS]=1u;g.cost_basis[ST_GOOD_BLASTERS]=100u;state.cargo_proof=1u;
     st_ach_ship(&state,0u);
     st_ach_record(&state,ST_ACH_TYCOON);
     st_save_store_achievement_slots(ram[0],&g,&scores,&state);verify();
     prior=state;
     st_ach_record(&state,ST_ACH_EXPLORER);
-    state.net_port_margin=INT64_MIN;
+    state.net_port_margin=INT64_MIN;state.cargo_proof=0u;
     st_save_store_achievement_slots(ram[0],&g,&scores,&state);verify();
     n=latest();start=n*ST_SAVE_SLOT_BYTES;
     memcpy(backup,ram[0],sizeof(backup));
@@ -61,6 +62,8 @@ int main(void){
     state.pending_wormhole=2u;
     st_save_store_achievement_slots(ram[0],&g,&scores,&state);
     assert(!memcmp(ram[0],backup,sizeof(backup)));state.pending_wormhole=0u;
+    state.cargo_proof=4u;st_save_store_achievement_slots(ram[0],&g,&scores,&state);
+    assert(!memcmp(ram[0],backup,sizeof(backup)));state.cargo_proof=0u;
     win();verify();
     assert(st_save_load_achievement_story(&story,ram[0],0u));
     assert(!strcmp(story.name,"CAPTAIN 0") && st_ach_has(story.facts,ST_ACH_TYCOON));
@@ -146,7 +149,7 @@ int main(void){
         assert(st_save_load_achievements(&prior,ram[i]) && st_ach_equal(&prior,&decoded));
         assert(!memcmp(backup,ram[0],sizeof(backup)));
     }
-    assert(ST_SAVE_ACH_BYTES==275u && ST_SAVE_SLOT_BYTES*2u<=ST_SAVE_RAM_BANK_BYTES-2u);
+    assert(ST_SAVE_ACH_BYTES==276u && ST_SAVE_SLOT_BYTES*2u<=ST_SAVE_RAM_BANK_BYTES-2u);
     printf("PASS: %u-byte CRC achievement extension; signed counters, four profiles, torn writes and five named archive snapshots\n",(unsigned)ST_SAVE_ACH_BYTES);
     return 0;
 }
