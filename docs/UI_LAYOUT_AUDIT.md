@@ -19,3 +19,9 @@ The #90 debt message and partial cursor update are reconciled by merged #130.
 The normal/Impossible maximum-width career fixtures and #131 bank, shipyard,
 reserve and skill controls are additional ROM acceptance coverage. Physical
 cartridge checks and remaining exact-screen cases are not waived.
+
+## Text contrast (#385)
+
+The service consent focus, service/legacy hub focus and enabled Options state used backgrounds with normalized 5-bit sRGB contrast of 2.94:1, 3.67:1 and 4.46:1. Darkened only their color-0 entries: (4,11,10), (4,11,15), (4,11,14), respectively. Their new ratios are 7.73:1, 7.25:1 and 6.86:1. Production T0–T7 signs use a separate outlined gold palette; no change there.
+
+Run `python scripts/audit_text_contrast.py` for the broad static palette-ramp check (including the local map's 0/1 and 0/2 legend digits, not its deliberately dim far markers). This is not a proof of every dynamic palette assignment or text layout. Native A/B review uses `scripts/emulator_contrast_review.py`: four fuel/repair consent states, three service selections, both auto-fuel setting states, all six signs across eight production ports, and six legacy-hub rows. It compares actual screenshots with strict changed-pixel masks and foreground glyph identity. The existing production visual atlas and layout fixtures still cover other screen families; review those independently for clipping, wording, hierarchy and readability. Actual-ROM and physical/owner approval remain required; static ratios are a screening proxy, not measured Chromatic contrast.

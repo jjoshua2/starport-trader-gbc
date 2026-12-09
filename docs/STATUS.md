@@ -76,3 +76,5 @@ Current saves preserve both active bottle encounter kinds, once-per-career occur
 - #77: depreciated insured hull/equipment value, three-day escape-pod rescue, Flea replacement and 500-credit charge/debt.
 
 The complete release still requires the hardware results documented in CHROMATIC_TEST.md, final software acceptance and a frozen v1 schema. Do not call any earlier preview save compatible.
+
+- #385 candidate: higher contrast service-tip/service selection and enabled flight-option colors; static and actual-ROM A/B checks added. Pending CI, owner visual review and physical display validation. See [UI layout audit](UI_LAYOUT_AUDIT.md#text-contrast-385).

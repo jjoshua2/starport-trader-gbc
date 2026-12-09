@@ -13,6 +13,7 @@ PLANNER=${PLANNER:-build/career-replay-planner}
 PYTHON=${PYTHON:-python3}
 mkdir -p build/emu-logs
 rm -f build/emu-logs/*.failed
+"$PYTHON" scripts/audit_text_contrast.py --output build/text-contrast-static.json || exit 1
 printf '%s\n' \
   "smoke:$PYTHON scripts/emulator_smoke.py $ROM" \
   "latency:$PYTHON scripts/emulator_latency_test.py $ROM" \
@@ -35,6 +36,7 @@ printf '%s\n' \
   "navigation:$PYTHON scripts/emulator_navigation_test.py $ROM" \
   "bank-ui:$PYTHON scripts/emulator_bank_ui_test.py $ROM" \
   "service-ui:$PYTHON scripts/emulator_service_test.py $ROM $PLANNER" \
+  "contrast-review:$PYTHON scripts/emulator_contrast_review.py capture $ROM $PLANNER build/contrast-review" \
   "ui-layout:$PYTHON scripts/emulator_ui_layout_test.py $ROM $PLANNER" \
   "campaign:$PYTHON scripts/emulator_campaign_test.py $ROM $PLANNER" \
   "arrival-vistas:$PYTHON scripts/emulator_arrival_vistas.py $ROM $PLANNER" \
