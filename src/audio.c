@@ -111,10 +111,101 @@ static const STMusicNote encounter_bass[] = {
     {WAVE_E3,40u}, {WAVE_F3,20u}, {WAVE_B2,20u},
     {0u,0u}
 };
+/* Original four-bar scene themes; both voices have exactly equal loop lengths. */
+static const STMusicNote title_melody[] = {
+    {PULSE_D4,25u}, {PULSE_A4,25u}, {PULSE_D5,25u}, {PULSE_E5,25u},
+    {PULSE_F4,25u}, {PULSE_A4,25u}, {PULSE_C5,25u}, {PULSE_A4,25u},
+    {PULSE_G4,25u}, {PULSE_BB4,25u}, {PULSE_D5,25u}, {PULSE_C5,25u},
+    {PULSE_E4,25u}, {PULSE_CS4,25u}, {PULSE_D4,35u}, {0u,15u},
+    {0u,0u}
+};
+static const STMusicNote title_bass[] = {
+    {WAVE_D3,50u}, {WAVE_A2,50u},
+    {WAVE_F3,50u}, {WAVE_C3,50u},
+    {WAVE_G3,50u}, {WAVE_BB2,50u},
+    {WAVE_A2,50u}, {WAVE_D3,50u},
+    {0u,0u}
+};
+static const STMusicNote navigation_melody[] = {
+    {PULSE_A4,36u}, {0u,12u}, {PULSE_D5,24u}, {PULSE_E5,24u},
+    {PULSE_C5,24u}, {PULSE_A4,24u}, {0u,24u}, {PULSE_G4,24u},
+    {PULSE_F4,36u}, {0u,12u}, {PULSE_A4,24u}, {PULSE_D5,24u},
+    {PULSE_E5,24u}, {PULSE_B4,24u}, {PULSE_A4,36u}, {0u,12u},
+    {0u,0u}
+};
+static const STMusicNote navigation_bass[] = {
+    {WAVE_D3,48u}, {WAVE_A2,48u},
+    {WAVE_C3,48u}, {WAVE_G3,48u},
+    {WAVE_BB2,48u}, {WAVE_F3,48u},
+    {WAVE_A2,48u}, {WAVE_E3,48u},
+    {0u,0u}
+};
+static const STMusicNote quest_melody[] = {
+    {PULSE_E4,28u}, {0u,14u}, {PULSE_B4,14u}, {PULSE_BB4,28u}, {0u,28u},
+    {PULSE_G4,28u}, {PULSE_D5,28u}, {PULSE_C5,28u}, {0u,28u},
+    {PULSE_F4,28u}, {PULSE_A4,28u}, {PULSE_EB5,28u}, {0u,28u},
+    {PULSE_B4,28u}, {PULSE_F4,28u}, {PULSE_E4,42u}, {0u,14u},
+    {0u,0u}
+};
+static const STMusicNote quest_bass[] = {
+    {WAVE_E3,56u}, {WAVE_B2,56u},
+    {WAVE_C3,56u}, {WAVE_G3,56u},
+    {WAVE_F3,56u}, {WAVE_C3,56u},
+    {WAVE_B2,56u}, {WAVE_E3,56u},
+    {0u,0u}
+};
+static const STMusicNote victory_melody[] = {
+    {PULSE_D4,18u}, {PULSE_G4,18u}, {PULSE_B4,18u}, {PULSE_D5,18u}, {PULSE_E5,24u},
+    {PULSE_E5,24u}, {PULSE_D5,24u}, {PULSE_B4,24u}, {PULSE_G4,24u},
+    {PULSE_A4,24u}, {PULSE_C5,24u}, {PULSE_E5,24u}, {PULSE_D5,24u},
+    {PULSE_B4,24u}, {PULSE_A4,12u}, {PULSE_G4,48u}, {0u,12u},
+    {0u,0u}
+};
+static const STMusicNote victory_bass[] = {
+    {WAVE_G3,48u}, {WAVE_D3,48u},
+    {WAVE_C3,48u}, {WAVE_G3,48u},
+    {WAVE_A2,48u}, {WAVE_D3,48u},
+    {WAVE_G3,48u}, {WAVE_G3,48u},
+    {0u,0u}
+};
+static const STMusicNote retirement_melody[] = {
+    {PULSE_G4,32u}, {PULSE_E4,32u}, {PULSE_D4,32u}, {0u,32u},
+    {PULSE_E4,32u}, {PULSE_G4,32u}, {PULSE_C5,48u}, {0u,16u},
+    {PULSE_A4,32u}, {PULSE_F4,32u}, {PULSE_D4,48u}, {0u,16u},
+    {PULSE_E4,32u}, {PULSE_D4,32u}, {PULSE_C5,48u}, {0u,16u},
+    {0u,0u}
+};
+static const STMusicNote retirement_bass[] = {
+    {WAVE_C3,64u}, {WAVE_G3,64u},
+    {WAVE_C3,64u}, {WAVE_E3,64u},
+    {WAVE_F3,64u}, {WAVE_D3,64u},
+    {WAVE_G3,64u}, {WAVE_C3,64u},
+    {0u,0u}
+};
+static const STMusicNote defeat_melody[] = {
+    {PULSE_A4,32u}, {PULSE_F4,32u}, {PULSE_E4,32u}, {0u,32u},
+    {PULSE_G4,32u}, {PULSE_EB5,32u}, {PULSE_D5,32u}, {0u,32u},
+    {PULSE_BB4,32u}, {PULSE_F4,32u}, {PULSE_E4,32u}, {0u,32u},
+    {PULSE_F4,32u}, {PULSE_E4,32u}, {PULSE_D4,48u}, {0u,16u},
+    {0u,0u}
+};
+static const STMusicNote defeat_bass[] = {
+    {WAVE_D3,64u}, {WAVE_A2,64u},
+    {WAVE_C3,64u}, {WAVE_G3,64u},
+    {WAVE_BB2,64u}, {WAVE_F3,64u},
+    {WAVE_A2,64u}, {WAVE_D3,64u},
+    {0u,0u}
+};
 static const STTheme themes[ST_MUSIC_SCENE_COUNT] = {
     {0, 0, 0u},
     {dock_melody, dock_bass, 0x35u},
-    {encounter_melody, encounter_bass, 0x23u}
+    {encounter_melody, encounter_bass, 0x23u},
+    {title_melody, title_bass, 0x34u},
+    {navigation_melody, navigation_bass, 0x24u},
+    {quest_melody, quest_bass, 0x33u},
+    {victory_melody, victory_bass, 0x45u},
+    {retirement_melody, retirement_bass, 0x36u},
+    {defeat_melody, defeat_bass, 0x32u}
 };
 static const uint8_t bass_wave[16] = {
     0x89u, 0xabu, 0xcdu, 0xeeu, 0xfeu, 0xedu, 0xcau, 0x98u,
@@ -163,8 +254,8 @@ static void restart_music(void) {
         const STTheme *theme = &themes[music_scene];
         lead.next = lead.loop = theme->melody;
         bass.next = bass.loop = theme->bass;
-        lead.frames = 1u;
-        bass.frames = 1u;
+        /* Leave the short boot motif room before the title loop enters. */
+        lead.frames = bass.frames = (music_scene == ST_MUSIC_TITLE ? 44u : 1u);
     }
 }
 

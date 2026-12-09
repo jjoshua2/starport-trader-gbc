@@ -225,13 +225,25 @@ static void draw(void){
        page!=PAGE_WARP && page!=PAGE_AVERAGE))st_local_cache_reset();
 #endif
 #endif
-    if(arrival_frames || page==PAGE_TITLE || page==PAGE_SETUP || page==PAGE_ENDING ||
-#ifdef ST_MOON_FINALE_PREVIEW
-       page==PAGE_MOON_FINALE ||
-#endif
-       page==PAGE_FLIGHT_HELP || page==PAGE_RANKINGS || page==PAGE_RESTART || page==PAGE_SLOT_SELECT)
+    /* Route music by location and narrative state, not every redraw. */
+    if(arrival_frames || page==PAGE_FLIGHT_HELP)
         st_audio_set_scene(ST_MUSIC_NONE);
-    else st_audio_set_scene(page==PAGE_ENCOUNTER ? ST_MUSIC_ENCOUNTER : ST_MUSIC_DOCK);
+    else if(page==PAGE_ENDING || (page==PAGE_RESTART && restart_origin==PAGE_ENDING)
+#ifdef ST_MOON_FINALE_PREVIEW
+         || page==PAGE_MOON_FINALE
+#endif
+    )st_audio_set_scene(game.game_over==ST_CAREER_CHARTERED ? ST_MUSIC_VICTORY :
+                        game.game_over==ST_CAREER_RETIRED ? ST_MUSIC_RETIREMENT : ST_MUSIC_DEFEAT);
+    else if(page==PAGE_TITLE || page==PAGE_SETUP || page==PAGE_NAME ||
+            page==PAGE_RANKINGS || page==PAGE_SLOT_SELECT ||
+            (page==PAGE_RESTART && (restart_origin==PAGE_TITLE || restart_origin==PAGE_SETUP)))
+        st_audio_set_scene(ST_MUSIC_TITLE);
+    else if(page==PAGE_ENCOUNTER || (page==PAGE_TRADE && dumping>=2u))
+        st_audio_set_scene(ST_MUSIC_ENCOUNTER);
+    else if(page==PAGE_MAP || page==PAGE_WARP || page==PAGE_AVERAGE)
+        st_audio_set_scene(ST_MUSIC_NAVIGATION);
+    else if(page==PAGE_SPECIAL)st_audio_set_scene(ST_MUSIC_QUEST);
+    else st_audio_set_scene(ST_MUSIC_DOCK);
     st_dock_fire_clear();
     st_cinematic_clear();
     st_trade_render_clear();
