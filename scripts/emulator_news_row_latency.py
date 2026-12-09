@@ -52,7 +52,7 @@ def exercise(rom,initial,fixture,expected=None):
             rows=step("select","entry")
             assert rows[17]=="B: PORT REPORT",rows
             if fixture in ("--news-browse","--news-refusal"):
-                assert rows[6]=="Buy today\'s edition?" and rows[15]=="A: BUY",rows
+                assert rows[6]=="THE GALAXY IN PRINT" and rows[15]=="A: BUY",rows
                 rows=step("a","purchase")
             if fixture=="--news-refusal":
                 assert rows[13]=="Not enough credits" and rows[15]=="A: BUY",rows
@@ -83,7 +83,7 @@ def exercise(rom,initial,fixture,expected=None):
             assert rows[0]=="PORT REPORT",rows
             rows=step("select","reopen")
             if fixture=="--news-refusal":
-                assert rows[6]=="Buy today\'s edition?",rows
+                assert rows[6]=="THE GALAXY IN PRINT",rows
             else:
                 assert rows[5]=="HEADLINE 1",rows
             if fixture in ("--news-refusal","--news-paid-long"):
@@ -100,8 +100,68 @@ def exercise(rom,initial,fixture,expected=None):
         finally:p.stop(save=False)
 
 
+def check_cover_and_purchase(rom,planner):
+    """Two different hidden stories must produce an identical public cover.
+
+    Exercise actual A/B controller routes, the final-page exit, the exact
+    one-time charge, and paid rereading after a saved power cycle.
+    """
+    covers=[];articles=[]
+    with TemporaryDirectory(prefix="starport-news-cover-") as tmp:
+        for suffix in ("a","b"):
+            local=Path(tmp)/("cover-"+suffix+".gbc")
+            shutil.copyfile(rom,local)
+            initial=subprocess.check_output([planner.resolve(),"--news-cover-"+suffix])
+            local.with_suffix(".gbc.ram").write_bytes(initial)
+            p=boot(local)
+            try:
+                press(p,"a",settle=1200)
+                hub=screen_lines(p)
+                credits=int(next(row.split()[1] for row in hub if row.startswith("Credits: ")))
+                before=cartridge(p)
+                press(p,"select");press(p,"select")
+                rows=screen_lines(p)
+                assert rows[6]=="THE GALAXY IN PRINT" and rows[7]=="Price: 3 cr" and rows[15]=="A: BUY",rows
+                covers.append(capture(p))
+                for key in ("up","down"):
+                    press(p,key);assert capture(p)==covers[-1]
+                press(p,"b");assert screen_lines(p)[0]=="PORT REPORT"
+                press(p,"b");assert screen_lines(p)==hub
+                assert cartridge(p)==before,"Declining changed cartridge state"
+                press(p,"select");press(p,"select");assert capture(p)==covers[-1]
+                press(p,"a",settle=1200)
+                first=screen_lines(p)
+                assert first[5]=="HEADLINE 1" and first[9:11]==(
+                    ["Experimental craft","stolen!"] if suffix=="a" else
+                    ["Investigators spot","strange craft."]),first
+                articles.append(first[9:11])
+                count=1
+                while screen_lines(p)[15]=="A/DOWN: NEXT":
+                    press(p,"a",settle=120)
+                    count+=1;assert count<=255
+                    assert screen_lines(p)[5]==f"HEADLINE {count}"
+                assert screen_lines(p)[15]=="A: CLOSE"
+                press(p,"a");assert screen_lines(p)[0]=="PORT REPORT"
+                press(p,"b");assert f"Credits: {credits-3}" in screen_lines(p)
+                # Reopen without charging even if A is pressed to turn pages.
+                press(p,"select");press(p,"select");assert screen_lines(p)==first
+                press(p,"b");press(p,"b")
+                assert f"Credits: {credits-3}" in screen_lines(p)
+                press(p,"start",settle=1200)
+                p.stop();p=boot(local)
+                press(p,"a",settle=1200)
+                assert f"Credits: {credits-3}" in screen_lines(p)
+                press(p,"select");press(p,"select");assert screen_lines(p)==first
+                press(p,"b");press(p,"b");assert f"Credits: {credits-3}" in screen_lines(p)
+            finally:p.stop(save=False)
+    assert covers[0]==covers[1],"Unpaid cover reveals hidden paid-news state"
+    assert articles[0]!=articles[1],"Fixture did not change the paid story"
+    print("PASS: identical unpaid covers for different paid reports; decline, one charge, A page turns, free reread after reboot")
+
+
 def main():
     candidate,reference,planner=map(Path,sys.argv[1:4])
+    check_cover_and_purchase(candidate,planner)
     fast,slow=[],[]
     for fixture in FIXTURES:
         initial=subprocess.check_output([planner.resolve(),fixture])

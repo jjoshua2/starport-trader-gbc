@@ -139,7 +139,10 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
     draw_masthead(g);
     article_end=8u;
     if(!g->news_paid){
-        line(6,"Buy today's edition?");
+        /* The cover is an advertisement, not a free report. Do not call
+         * st_news_story or use any story-dependent text/art before payment.
+         * Publication name, edition day and price are already public. */
+        news_span(6u,"THE GALAXY IN PRINT",19u,1u);
         gotoxy(0,7);printf("Price: %u cr",(unsigned)(g->difficulty+1u));
         st_news_art(0u,8u);
         /* Ordinary body text here must not use paid headline weight. */

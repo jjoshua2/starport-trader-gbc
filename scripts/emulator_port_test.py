@@ -173,7 +173,7 @@ def check_port_report(emulator):
     press(emulator, "select")
     press(emulator, "select")
     rows = screen_lines(emulator)
-    assert rows[15]=="A: BUY" and "Price: 3 cr" in rows and rows[6]=="Buy today's edition?", rows
+    assert rows[15]=="A: BUY" and "Price: 3 cr" in rows and rows[6]=="THE GALAXY IN PRINT", rows
     def news_attrs(row):
         return bytes(emulator.memory[1,0x9800+32*row:0x9800+32*row+20])
     assert news_attrs(3)==news_attrs(4)==bytes([1])*20

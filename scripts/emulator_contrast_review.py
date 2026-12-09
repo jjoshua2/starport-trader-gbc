@@ -187,7 +187,7 @@ def compare(before, after, out):
             assert new_rows[17]=="B: PORT REPORT",name
             if old_rows[15]=="A: BUY":
                 assert new_rows[15]=="A: BUY",name
-                assert old_rows[6]==new_rows[6] and old_rows[8]==new_rows[7],name
+                assert new_rows[6]=="THE GALAXY IN PRINT" and old_rows[8]==new_rows[7],name
                 assert old_rows[10:12]==new_rows[11:13],name
                 assert old_rows[13]==new_rows[13],name
             else:

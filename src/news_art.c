@@ -26,6 +26,9 @@ void st_news_art(uint8_t kind,uint8_t row) ST_GAME_BANKED {
 /* Four-color triangular corner of a turning paper. Three expanding
  * diagonal stages, each held one VBlank. No persistent buffer, no
  * display blanking, no animation for reduced motion or D-pad browsing. */
+static const palette_color_t fold_ink[4]={
+    RGB(31,30,25),RGB(24,23,19),RGB(12,14,19),RGB(2,4,10)
+};
 static const uint8_t fold[3u*16u]={
     1,1,3,3,7,5,15,9,31,17,63,33,127,65,255,129,
     255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,
@@ -34,6 +37,7 @@ static const uint8_t fold[3u*16u]={
 void st_news_turn(void) ST_GAME_BANKED {
     uint8_t stage,i,j;
     if(st_cinematic_reduced_motion())return;
+    set_bkg_palette(6u,1u,fold_ink);
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(32u,3u,fold);
     VBK_REG=VBK_TILES;
