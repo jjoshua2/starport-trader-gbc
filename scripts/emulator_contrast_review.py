@@ -129,7 +129,7 @@ def run(rom, planner, out, baseline, legacy):
                     press(p,"a",settle=1200)
                     press(p,"select");press(p,"select")
                     rows=screen_lines(p)
-                    if rows[15]=="A: BUY":
+                    if (rows[15]=="A: BUY" if baseline else rows[17]=="A: Buy     B: Cancel"):
                         capture(p,case+"-purchase")
                         press(p,"a")
                         rows=screen_lines(p)
@@ -141,7 +141,7 @@ def run(rom, planner, out, baseline, legacy):
                         while True:
                             assert rows[5]==f"HEADLINE {count}",rows
                             capture(p,case+f"-{count:03d}")
-                            if rows[15] not in ("DOWN: NEXT","A/DOWN: NEXT"):break
+                            if not (rows[15]=="DOWN: NEXT" if baseline else rows[17]=="A: Next      B: Back"):break
                             press(p,"down");rows=screen_lines(p);count+=1
                             assert count<=128
                     press(p,"b")
@@ -184,18 +184,17 @@ def compare(before, after, out):
             # original paid article words and ordering, not palette bytes.
             old_rows,new_rows=old["rows"],new["rows"]
             assert new_rows[0]=="LOCAL EDITION" and "Day " in new_rows[1],name
-            assert new_rows[17]=="B: PORT REPORT",name
             if old_rows[15]=="A: BUY":
-                assert new_rows[15]=="A: BUY",name
+                assert new_rows[17]=="A: Buy     B: Cancel",name
                 assert new_rows[6]=="THE GALAXY IN PRINT" and old_rows[8]==new_rows[7],name
                 assert old_rows[10:12]==new_rows[11:13],name
                 assert old_rows[13]==new_rows[13],name
             else:
                 assert old_rows[3:5]==new_rows[3:5],(name,old_rows,new_rows)
-                assert old_rows[5]==new_rows[5] and old_rows[7]==new_rows[7],name
-                assert old_rows[9:14]==new_rows[9:14],(name,old_rows,new_rows)
-                assert old_rows[14]==new_rows[16],name
-                assert (old_rows[15]=="DOWN: NEXT")== (new_rows[15]=="A/DOWN: NEXT"),name
+                assert old_rows[5]==new_rows[5] and old_rows[7]==new_rows[6],name
+                assert old_rows[9:14]==new_rows[7:12],(name,old_rows,new_rows)
+                assert (old_rows[15]=="DOWN: NEXT")== (new_rows[17]=="A: Next      B: Back"),name
+                assert new_rows[17] in ("A: Next      B: Back","A: Close     B: Back"),name
             mask.paste(255,(0,0,160,144))
         # The approved label normalization changes only the Options
         # command footer on these focus captures. Verify the exact new

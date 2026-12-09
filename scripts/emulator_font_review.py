@@ -52,7 +52,7 @@ def run(rom, planner, out, expected, candidate):
             # glyphs, not the bank-1 editorial cut. Normalize only verified
             # medium glyph bytes, retaining actual article/ornament cells.
             heading=font_preview_data()[1]
-            for y in (3,4,9,10,11,12,13):
+            for y in (3,4,7,8,9,10,11):
                 tiles=bytearray(planes[y])
                 for x,t in enumerate(tiles):
                     if not planes[18+y][x]&8 and EMPHASIS_BASE<=t<EMPHASIS_BASE+len(EMPHASIS_CHARS):

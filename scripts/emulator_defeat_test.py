@@ -435,13 +435,14 @@ def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     preview=preview_font_active(emulator)
     rows=[read_console_span(emulator,row,preview=preview).strip() for row in range(18)]
-    if rows[0]=="LOCAL EDITION" and rows[17]=="B: PORT REPORT":
+    if rows[0]=="LOCAL EDITION" and rows[17] in (
+            "A: Buy     B: Cancel","A: Next      B: Back","A: Close     B: Back"):
         # Ignore only the known picture/rule cells, with exact native
         # bank and tile sequence. Do not mask ordinary headline glyphs.
-        for y in (2,5,6,14,16):
+        for y in (2,15):
             off=0x9800+32*y
             if bytes(emulator.memory[1,off:off+20])==bytes([6])*20:rows[y]=""
-        for first in (8,11):
+        for first in (8,12):
             offsets=[0x9800+32*y+5 for y in range(first,first+3)]
             if all(bytes(emulator.memory[1,off:off+10])==bytes([11])*10 and
                    list(emulator.memory[0,off:off+10])==list(range(i*10,i*10+10))
