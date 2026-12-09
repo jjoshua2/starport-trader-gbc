@@ -132,6 +132,34 @@ static void draw_masthead(const STGame *g){
         masthead(buf);
     }else masthead(name);
 }
+/* Broad editorial subject only. No prefix, world, price, quantity,
+ * coordinates or quest outcome reaches the cover. The owner explicitly
+ * approved a broad visual hint; the paid text remains the useful report. */
+static uint8_t news_topic(uint8_t kind){
+    switch(kind){
+        case ST_NEWS_MOON: case ST_NEWS_MONSTER: case ST_NEWS_DRAGONFLY:
+        case ST_NEWS_SCARAB: case ST_NEWS_EXPERIMENT: case ST_NEWS_BOSS_WIN:return 1u;
+        case 2u: case 3u: case 5u: case 6u:return 2u;
+        case 1u: case 4u: case ST_NEWS_VILLAIN: case ST_NEWS_HERO:
+        case ST_NEWS_CAPTAIN: case ST_NEWS_EVENT:return 3u;
+        default:return 0u;
+    }
+}
+/* Distinct cuts for up to four reports of each broad subject, shifted
+ * deterministically by edition. No duplicate illustration within a paper:
+ * after the fourth report of a subject, print text without another cut.
+ * Bound the scan to the first sixteen story positions to keep late pages
+ * inexpensive. Count earlier reports conservatively even if too long
+ * for a picture. No mutable cache, SRAM, extra RNG or world disclosure. */
+static void article_art(const STGame *g,uint8_t index,uint8_t topic){
+    STNewsStory prior;
+    uint8_t i,n=0u;
+    if(index>=16u)return;
+    for(i=0u;i<index;i++){
+        if(st_news_story(g,i,&prior) && news_topic(prior.kind)==topic && ++n>=4u)return;
+    }
+    st_news_art((uint8_t)(4u+4u*topic+((g->days+g->current+n)&3u)),11u);
+}
 void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED {
     STNewsStory story;
     char detail[ST_NEWS_DETAIL_BYTES];
@@ -139,12 +167,11 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
     draw_masthead(g);
     article_end=8u;
     if(!g->news_paid){
-        /* The cover is an advertisement, not a free report. Do not call
-         * st_news_story or use any story-dependent text/art before payment.
-         * Publication name, edition day and price are already public. */
+        /* Fixed cover text; only the illustration hints at a broad subject.
+         * Two stories in the same family always use the same cover cut. */
         news_span(6u,"THE GALAXY IN PRINT",19u,1u);
         gotoxy(0,7);printf("Price: %u cr",(unsigned)(g->difficulty+1u));
-        st_news_art(0u,8u);
+        st_news_art(st_news_story(g,0u,&story)?news_topic(story.kind):0u,8u);
         /* Ordinary body text here must not use paid headline weight. */
         news_span(11u,"Free to reread until",20u,0u);
         news_span(12u,"your next voyage.",17u,0u);
@@ -213,10 +240,7 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
     }
     /* Short headlines get a small printed editorial cut in otherwise
      * unused space. Longer ones keep every text line; no new story facts. */
-    if(article_end<=10u)
-        st_news_art(story.kind==ST_NEWS_MOON?1u:
-            (story.kind==ST_NEWS_DRAGONFLY || story.kind==ST_NEWS_SCARAB ||
-             story.kind==ST_NEWS_EXPERIMENT || story.kind==ST_NEWS_BOSS_WIN)?2u:0u,11u);
+    if(article_end<=10u)article_art(g,index,news_topic(story.kind));
     if(index)line(14,"UP: PREVIOUS");
     line(15,st_news_story(g,(uint8_t)(index+1u),&story)?"A/DOWN: NEXT":"A: CLOSE");
     line(17,"B: PORT REPORT");

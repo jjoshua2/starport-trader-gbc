@@ -101,12 +101,12 @@ def exercise(rom,initial,fixture,expected=None):
 
 
 def check_cover_and_purchase(rom,planner):
-    """Two different hidden stories must produce an identical public cover.
+    """Two different hidden reports in one subject family share a cover.
 
     Exercise actual A/B controller routes, the final-page exit, the exact
     one-time charge, and paid rereading after a saved power cycle.
     """
-    covers=[];articles=[]
+    covers=[];articles=[];photos=[]
     with TemporaryDirectory(prefix="starport-news-cover-") as tmp:
         for suffix in ("a","b"):
             local=Path(tmp)/("cover-"+suffix+".gbc")
@@ -123,6 +123,17 @@ def check_cover_and_purchase(rom,planner):
                 rows=screen_lines(p)
                 assert rows[6]=="THE GALAXY IN PRINT" and rows[7]=="Price: 3 cr" and rows[15]=="A: BUY",rows
                 covers.append(capture(p))
+                cover_photo=p.screen.image.convert("RGB").crop((40,64,120,88)).tobytes()
+                issue_photos=set()
+                def verify_photo():
+                    # The paid artwork is always on rows 11..13; verify
+                    # the declared tile ownership before treating it as art.
+                    pos=0x9800+32*11+5
+                    if bytes(p.memory[1,pos:pos+10])!=bytes([11])*10:return
+                    p.tick(1,render=True)
+                    photo=p.screen.image.convert("RGB").crop((40,88,120,112)).tobytes()
+                    assert photo!=cover_photo and photo not in issue_photos,"Reused picture in this edition"
+                    issue_photos.add(photo)
                 for key in ("up","down"):
                     press(p,key);assert capture(p)==covers[-1]
                 press(p,"b");assert screen_lines(p)[0]=="PORT REPORT"
@@ -135,11 +146,13 @@ def check_cover_and_purchase(rom,planner):
                     ["Experimental craft","stolen!"] if suffix=="a" else
                     ["Investigators spot","strange craft."]),first
                 articles.append(first[9:11])
+                verify_photo()
                 count=1
                 while screen_lines(p)[15]=="A/DOWN: NEXT":
                     press(p,"a",settle=120)
                     count+=1;assert count<=255
                     assert screen_lines(p)[5]==f"HEADLINE {count}"
+                    verify_photo()
                 assert screen_lines(p)[15]=="A: CLOSE"
                 press(p,"a");assert screen_lines(p)[0]=="PORT REPORT"
                 press(p,"b");assert f"Credits: {credits-3}" in screen_lines(p)
@@ -154,9 +167,9 @@ def check_cover_and_purchase(rom,planner):
                 press(p,"select");press(p,"select");assert screen_lines(p)==first
                 press(p,"b");press(p,"b");assert f"Credits: {credits-3}" in screen_lines(p)
             finally:p.stop(save=False)
-    assert covers[0]==covers[1],"Unpaid cover reveals hidden paid-news state"
+    assert covers[0]==covers[1],"Cover revealed more than the broad subject"
     assert articles[0]!=articles[1],"Fixture did not change the paid story"
-    print("PASS: identical unpaid covers for different paid reports; decline, one charge, A page turns, free reread after reboot")
+    print("PASS: same-topic cover hides report details; no repeated illustrations within edition; decline, one charge, page turns, free reread after reboot")
 
 
 def main():

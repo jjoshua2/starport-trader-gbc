@@ -8,14 +8,17 @@
 #include "news_art_tiles.h"
 #include "cinematic.h"
 #include "audio.h"
-static const palette_color_t photo_ink[4]={
-    RGB(31,30,25),RGB(14,22,25),RGB(20,25,14),RGB(2,4,10)
+static const palette_color_t photo_ink[4][4]={
+    {RGB(31,30,25),RGB(14,22,25),RGB(24,19,11),RGB(2,4,10)},
+    {RGB(31,30,25),RGB(10,16,25),RGB(18,24,28),RGB(2,4,10)},
+    {RGB(31,30,25),RGB(16,22,25),RGB(15,23,12),RGB(2,4,10)},
+    {RGB(31,30,25),RGB(15,20,24),RGB(24,17,13),RGB(2,4,10)}
 };
 void st_news_art(uint8_t kind,uint8_t row) ST_GAME_BANKED {
     uint8_t i,tiles[30];
-    if(kind>2u || row>13u)return;
+    if(kind>=ST_NEWS_CUTS || row>13u)return;
     for(i=0;i<30u;++i)tiles[i]=i;
-    set_bkg_palette(3u,1u,photo_ink);
+    set_bkg_palette(3u,1u,photo_ink[kind<4u?kind:(kind-4u)/4u]);
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(0u,30u,news_cuts[kind]);
     VBK_REG=VBK_TILES;
