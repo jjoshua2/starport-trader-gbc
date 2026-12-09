@@ -8,6 +8,11 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 #include <string.h>
+#include "interaction_profile.h"
+ST_PROFILE_POINT(hub_scene)
+ST_PROFILE_POINT(hub_hud)
+ST_PROFILE_POINT(hub_done)
+
 #include "service_ui.h"
 #include "crew.h"
 #include "galaxy_render.h"
@@ -400,7 +405,9 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
 #endif
             st_restore_terminal_landscape();
         }else st_draw_dock_view(g,7u);
+        ST_PROFILE_MARK(hub_scene);
         terminal_hud(g,retained);
+        ST_PROFILE_MARK(hub_hud);
         if(feedback!=ST_ENC_OUTCOME_ADVANCED && feedback!=ST_ENC_OUTCOME_STILL_FIGHTING){
             fill_bkg_rect(0u,6u,20u,1u,0u);
             fill_bkg_rect_attributes(0u,6u,20u,1u,ST_UI_CAUTION);
@@ -418,6 +425,7 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
         st_terminal_sign_focus(selected,1u);
         st_dock_fire_begin(g->ship_type,g->hull,st_game_hull_max(g),
             st_cinematic_reduced_motion());
+        ST_PROFILE_MARK(hub_done);
         return;
     }
     dock_screen_begin();

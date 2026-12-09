@@ -10,6 +10,12 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 #include <string.h>
+#include "interaction_profile.h"
+ST_PROFILE_POINT(warp_rules)
+ST_PROFILE_POINT(warp_target)
+ST_PROFILE_POINT(warp_gauge)
+ST_PROFILE_POINT(warp_done)
+
 #include "galaxy_render.h"
 #include "map_projection.h"
 #include "experiment.h"
@@ -514,6 +520,7 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
     uint8_t dist=st_travel_distance(&g->galaxy.systems[g->current],world);
     st_map_voyage_preview(g,target,jump,&preview);
     shown_error=error!=ST_TRADE_OK?error:preview.status;
+    ST_PROFILE_MARK(warp_rules);
     st_ui_colors_begin(1u);
     set_bkg_palette(0u,1u,voyage_base);
     st_ui_color_row(3u,ST_UI_HEADING);
@@ -529,6 +536,7 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
     gotoxy(0,6);printf("Tech %u  Govt %u",(unsigned)world->market.tech,
                         (unsigned)world->market.politics);
     gotoxy(0,7);printf("%s",st_politics[world->market.politics].name);
+    ST_PROFILE_MARK(warp_target);
     gotoxy(0,8);
     if(preview.status==ST_TRAVEL_NO_FUNDS || jump){
         printf("Need cash: ");amount(preview.required_cash);
@@ -540,6 +548,7 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
     /* The gauge describes the current tank, not an unknown arrival outcome. */
     set_bkg_data(TILE_GAUGE_EMPTY,5u,gauge_tiles);
     draw_gauge(10u,g->fuel,st_game_fuel_tanks(g));
+    ST_PROFILE_MARK(warp_gauge);
     if(jump){gotoxy(0,11);printf("No fuel or time cost");}
     else if(wormhole){gotoxy(0,11);printf("Wormhole: %u cr",(unsigned)(25u*st_game_fuel_cost(g)));}
     else {gotoxy(0,11);printf("Fuel cost: %u",(unsigned)dist);}
@@ -562,6 +571,7 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
         else if(jump)printf("Cash charge: 0");
         else {printf("After fees: ");amount(g->credits-preview.cash_paid);}
     }
+    ST_PROFILE_MARK(warp_done);
 }
 
 static void draw_gauge(uint8_t row,uint16_t value,uint16_t capacity){

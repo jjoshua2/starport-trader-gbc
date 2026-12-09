@@ -1,0 +1,38 @@
+name: Remaining interactive latency stage profile
+on:
+  pull_request:
+    paths:
+      - 'scripts/emulator_interaction_profile.py'
+      - 'src/interaction_profile.h'
+      - '.github/workflows/interaction-profile.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: interaction-profile-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ST_TEST_ALWAYS_DOUBLE_SPEED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+        with:
+          clock-policy: build-default
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build shipping reference and diagnostic with stage markers
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/interactions-control.gbc CLOCK_POLICY=double 2>&1 | tee build/interactions-control.log
+          make ROM=build/interactions-profile.gbc CLOCK_POLICY=double GBC_CPPFLAGS=-DST_INTERACTION_PROFILE 2>&1 | tee build/interactions-profile.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/interactions-{control,profile}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Profile native stages with exact parity to the shipping clock control
+        run: python scripts/emulator_interaction_profile.py build/interactions-profile.gbc build/interactions-control.gbc build/career-replay-planner
