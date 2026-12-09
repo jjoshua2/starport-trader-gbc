@@ -438,7 +438,7 @@ def screen_lines(emulator):
     if rows[0]=="LOCAL EDITION" and rows[17]=="B: PORT REPORT":
         # Ignore only the known picture/rule cells, with exact native
         # bank and tile sequence. Do not mask ordinary headline glyphs.
-        for y in (2,5,6,16):
+        for y in (2,5,6,14,16):
             off=0x9800+32*y
             if bytes(emulator.memory[1,off:off+20])==bytes([6])*20:rows[y]=""
         for first in (8,11):

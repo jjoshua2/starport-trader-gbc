@@ -194,7 +194,7 @@ def compare(before, after, out):
                 assert old_rows[3:5]==new_rows[3:5],(name,old_rows,new_rows)
                 assert old_rows[5]==new_rows[5] and old_rows[7]==new_rows[7],name
                 assert old_rows[9:14]==new_rows[9:14],(name,old_rows,new_rows)
-                assert old_rows[14]==new_rows[14],name
+                assert old_rows[14]==new_rows[16],name
                 assert (old_rows[15]=="DOWN: NEXT")== (new_rows[15]=="A/DOWN: NEXT"),name
             mask.paste(255,(0,0,160,144))
         # The approved label normalization changes only the Options

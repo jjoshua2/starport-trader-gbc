@@ -182,8 +182,8 @@ def check_port_report(emulator):
         assert news_attrs(y)[5:15]==bytes([11])*10
     assert len(emulator.screen.image.convert("RGB").crop((40,64,120,88)).getcolors())==4
     assert rows[0]=="LOCAL EDITION" and "Day " in rows[1],rows
-    assert news_attrs(2)==news_attrs(16)==bytes([6])*20
-    assert news_attrs(17)==bytes([7])*20
+    assert news_attrs(2)==news_attrs(14)==bytes([6])*20
+    assert all(news_attrs(y)==bytes([7])*20 for y in (15,16,17))
     emulator.screen.image.save("build/smoke/port-newspaper-purchase.png")
     press(emulator, "a", settle=1200)
     first = screen_lines(emulator)
@@ -195,10 +195,16 @@ def check_port_report(emulator):
     pixels=emulator.screen.image.convert("RGB")
     assert pixels.getpixel((159,31))==pixels.getpixel((159,71)), "Masthead must be ink on paper"
     assert pixels.getpixel((159,143))!=pixels.getpixel((159,71)), "Game footer must be dark"
+    # A and B use exactly the same light-on-dark native colors.
+    from audit_text_contrast import contrast
+    a_colors={color for _,color in pixels.crop((0,120,160,128)).getcolors()}
+    b_colors={color for _,color in pixels.crop((0,136,160,144)).getcolors()}
+    assert len(a_colors)==2 and a_colors==b_colors,(a_colors,b_colors)
+    assert contrast(*tuple(a_colors),255)>=12.0
     assert first[0]=="LOCAL EDITION" and "Day " in first[1],first
-    assert news_attrs(2)==news_attrs(16)==bytes([6])*20
-    assert news_attrs(17)==bytes([7])*20
-    for y in (2,16):
+    assert news_attrs(2)==news_attrs(14)==bytes([6])*20
+    assert all(news_attrs(y)==bytes([7])*20 for y in (15,16,17))
+    for y in (2,14):
         assert bytes(emulator.memory[0,0x9800+32*y:0x9800+32*y+20])==bytes([239])*20
     assert len(pixels.crop((0,48,160,56)).getcolors())>=3
     first_pixels=pixels.tobytes()

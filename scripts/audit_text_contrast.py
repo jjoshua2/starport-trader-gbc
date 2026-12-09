@@ -67,6 +67,33 @@ def audit(root):
     assert required <= {(r["file"], r["palette"], r["index"]) for r in records}
     return records
 
+# A focused, permanent typography contract for the audited screens.
+# Dense legends use compact colons but do not silently change control semantics.
+CONTROL_LABELS = {
+    "service_tip_ui.c": (20, ("A: OK   B: NO",)),
+    "service_ui.c": (20, ("A: SELECT  B: BACK", "A: DISMISS  B: BACK", "B: BACK")),
+    "port_ui.c": (20, ("L: CREW  UP: OPTIONS", "SEL: NEWS  B: BACK",
+                         "A: TOGGLE  B: BACK", "A: SPECIAL R: QUESTS")),
+    "mercenary_ui.c": (20, ("A: YES  B: CANCEL", "A: HIRE  B: BACK")),
+    "commander_setup.c": (20, ("A/START: OK B: BACK", "SPEND PTS  B: BACK")),
+    "encounter_ui.c": (20, ("A: ATTACK? B: CANCEL", "A: FLEE? B: CANCEL",
+                             "A: BRIBE? B: CANCEL", "A:OK B:PASS ST:SAVE",
+                             "A:OK B:FLEE ST:SAVE")),
+    "bank_ui.c": (18, ("UP: LOAN DN: REPAY", "A: +500 SEL: -500", "B: BACK START:SAVE")),
+    "trade_dialog_ui.c": (20, ("A: OK  B: CANCEL", "SEL: MAX / 1")),
+    "trade_render.c": (20, ("A: QUANTITY",)),
+    "main.c": (20, ("B: BACK", "L/R: TABS SEL: DUMP")),
+    "news_ui.c": (20, ("A: BUY", "A/DOWN: NEXT", "A: CLOSE", "B: PORT REPORT", "UP: PREVIOUS")),
+}
+
+def audit_controls(root):
+    for filename,(width,labels) in CONTROL_LABELS.items():
+        source=(root/"src"/filename).read_text()
+        for label in labels:
+            assert len(label)<=width,(filename,label,width)
+            assert '"' + label + '"' in source,(filename,"control text drift",label)
+    return sum(len(labels) for _,labels in CONTROL_LABELS.values())
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
@@ -83,7 +110,9 @@ def main():
         args.output.write_text(json.dumps({"records": records, "below_target": failures}, indent=2)+"\n")
     print(f"{len(records)} palette-pair checks, {len(failures)} below target")
     if not args.baseline:
+        assert set(FOCUS) <= {(r["file"],r["palette"],r["index"]) for r in records}
         assert not failures, failures
+        print(f"PASS: {audit_controls(args.root)} audited control labels fit their native rows")
 
 if __name__ == "__main__":
     main()

@@ -80,9 +80,11 @@ static void paper_header(const STGame *g,uint8_t paid){
     gotoxy(11u,1u);printf("Day %u",(unsigned)g->days);
     fill_bkg_rect(0u,2u,20u,1u,NEWS_RULE_TILE+3u);
     fill_bkg_rect_attributes(0u,2u,20u,1u,6u);
-    fill_bkg_rect(0u,16u,20u,1u,NEWS_RULE_TILE+3u);
-    fill_bkg_rect_attributes(0u,16u,20u,1u,6u);
-    fill_bkg_rect_attributes(0u,17u,20u,1u,7u);
+    /* A, B and the optional previous-page key all live in one neutral
+     * game-control strip, never in the printed article or photo. */
+    fill_bkg_rect(0u,14u,20u,1u,NEWS_RULE_TILE+3u);
+    fill_bkg_rect_attributes(0u,14u,20u,1u,6u);
+    fill_bkg_rect_attributes(0u,15u,20u,3u,7u);
     st_ui_color_row(3u,ST_UI_HEADING);
     st_ui_color_row(4u,ST_UI_HEADING);
     set_bkg_tile_xy(0u,row,NEWS_RULE_TILE);
@@ -241,7 +243,7 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
     /* Short headlines get a small printed editorial cut in otherwise
      * unused space. Longer ones keep every text line; no new story facts. */
     if(article_end<=10u)article_art(g,index,news_topic(story.kind));
-    if(index)line(14,"UP: PREVIOUS");
+    if(index)line(16,"UP: PREVIOUS");
     line(15,st_news_story(g,(uint8_t)(index+1u),&story)?"A/DOWN: NEXT":"A: CLOSE");
     line(17,"B: PORT REPORT");
 }
