@@ -133,7 +133,9 @@ int main(int argc,char **argv){
     st_save_store_achievement_slots(out,&g,0,&state);
     assert(st_save_load_progress_slots(&progress,out) && progress.completed==1u && progress.moon_victories==1u &&
            progress.legacy_count==1u);
-    before=g;after=g;
+    /* The sale observer requires a living port; use a fresh synthetic sale
+     * snapshot to isolate incomplete-history behavior from the prior ending. */
+    assert(st_game_new(&before,97019u,2u));after=before;
     before.cargo[0]=1u;before.cost_basis[0]=100u;before.credits=1000u;
     after.cargo[0]=0u;after.cost_basis[0]=0u;after.credits=12000u;
     st_ach_sale(&state,&before,&after,0u);

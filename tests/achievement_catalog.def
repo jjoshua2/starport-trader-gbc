@@ -1,5 +1,5 @@
 /* Host experiment: ID, symbol, title, requirement, implemented, hidden, story-worthy. */
-ST_ACH(0, FLIGHT_SCHOOL, "Flight School", "Finish hands-on flight training.", 0, 0, 0)
+ST_ACH(0, FLIGHT_SCHOOL, "Flight School", "Finish hands-on flight training.", 1, 0, 0)
 ST_ACH(1, FIRST_FLIGHT, "First Flight", "Reach another port alive.", 1, 0, 0)
 ST_ACH(2, OPEN_BUSINESS, "Open for Business", "Complete a market purchase or sale.", 1, 0, 0)
 ST_ACH(3, PROFIT, "Turning a Profit", "Sell cargo for more than its recorded cost.", 1, 0, 0)
@@ -62,4 +62,4 @@ ST_ACH(59, ARTIFACT, "Ancient Mystery", "Complete the artifact delivery.", 1, 1,
 ST_ACH(60, LOTTERY, "Lucky Day", "Claim the lottery reward.", 1, 1, 0)
 ST_ACH(61, LEGACY_NEWS, "Familiar Name", "Read a headline about an earlier captain.", 1, 1, 0)
 ST_ACH(62, LEGACY_QUEST, "Echoes of the Past", "Complete a quest inspired by an earlier captain.", 1, 1, 1)
-ST_ACH(63, COMPLETIONIST, "Starport Legend", "Earn every released achievement except this one.", 0, 0, 0)
+ST_ACH(63, COMPLETIONIST, "Starport Legend", "Earn every released achievement except this one.", 1, 0, 0)

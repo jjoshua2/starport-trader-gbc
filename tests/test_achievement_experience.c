@@ -25,6 +25,7 @@ static int voyage(uint8_t dest){
 int main(void){
     STAchievementPage page;
     unsigned i,j,goal,seed;
+    uint8_t seen[ST_ACH_COUNT]={0};
     uint8_t first,origin,target;
     uint32_t cash;
     char headline[96],again[96];
@@ -40,11 +41,21 @@ int main(void){
     st_ach_observe(&s,&g);st_save_store_achievement_slots(ram,&g,&scores,&s);
     base=s;st_ach_begin(&base);
     assert(st_ach_progress(&base,&g,ST_ACH_CARTOGRAPHER,&goal)==ST_SYSTEMS && goal==ST_SYSTEMS);
+    assert(st_ach_progress(&base,&g,ST_ACH_COMPLETIONIST,&goal)>0u && goal==61u);
     for(i=0u;i<ST_ACH_CATEGORIES;i++)for(j=0u;j<8u;j++){
         unsigned k;st_ach_page(&base,(uint8_t)i,j,&page);
         assert(page.earned<=page.total && page.count<=ST_ACH_PAGE_ROWS);
-        for(k=0u;k<page.count;k++)assert(strlen(page.rows[k])<=20u);
+        for(k=0u;k<page.count;k++){
+            unsigned id=page.ids[k];
+            assert(id<ST_ACH_COUNT && st_ach_catalog[id].active && !seen[id]++);
+            assert(strlen(page.rows[k])<=20u);
+            if(st_ach_catalog[id].hidden && !st_ach_has(base.profile,id)){
+                assert(!strcmp(page.rows[k],"- ???"));
+                assert(!strcmp(st_ach_requirement(base.profile,id),"Hidden achievement"));
+            }
+        }
     }
+    for(i=0u;i<ST_ACH_COUNT;i++)assert(seen[i]==st_ach_catalog[i].active);
     /* Choose a deterministic legal start from ordinary generated galaxies.
      * Failed travel attempts use disposable copies, never the live record. */
     for(seed=97002u;seed<97102u;seed++){

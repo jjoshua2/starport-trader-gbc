@@ -72,6 +72,7 @@ static void test_silent_cargo(void){
         st_ach_encode(wire,&s);assert(st_ach_decode(&saved,wire) && st_ach_equal(&s,&saved));
         before=g;assert(st_game_sell(&g,good,1u)==ST_TRADE_OK);
         st_ach_sale(&s,&before,&g,good);assert(!st_ach_has(s.profile,ST_ACH_SMUGGLER));
+        assert(s.net_port_margin==20); /* no margin from in-flight sale */
         g=before;g.encounter.arrival_pending=0u;
         before=g;g.cargo[good]++;g.cost_basis[good]+=50u;
         st_ach_cargo_transition(&s,&before,&g,0u,ST_GOODS);assert(!s.cargo_proof);
@@ -92,6 +93,38 @@ static void test_silent_cargo(void){
         assert(st_ach_has(s.profile,ST_ACH_SMUGGLER));
     }
 }
+void test_flight_school(void);
+/* Synthetic aggregate fixtures: leave each possible prerequisite missing. */
+static void test_completionist(void){
+    unsigned missing,i,goal;
+    for(missing=0u;missing<ST_ACH_COUNT;missing++){
+        STAchievementState s={0},bad;
+        uint8_t wire[ST_ACH_STATE_BYTES];
+        if(!st_ach_catalog[missing].active || missing==ST_ACH_COMPLETIONIST)continue;
+        for(i=0u;i<ST_ACH_COUNT;i++)if(i!=missing && i!=ST_ACH_COMPLETIONIST && st_ach_catalog[i].active)
+            s.profile[i>>3]|=(uint8_t)(1u<<(i&7u));
+        assert(st_ach_completion_progress(&s,&goal)==60u && goal==61u);
+        assert(st_ach_state_valid(&s) && !st_ach_record(&s,ST_ACH_COMPLETIONIST));
+        bad=s;bad.profile[ST_ACH_COMPLETIONIST>>3]|=1u<<(ST_ACH_COMPLETIONIST&7u);
+        assert(!st_ach_state_valid(&bad));
+        st_ach_encode(wire,&bad);assert(!st_ach_decode(&bad,wire));
+        if(missing==ST_ACH_FLIGHT_SCHOOL)st_ach_training_complete(&s);
+        else if(missing==ST_ACH_LEGEND)st_ach_sync_progress(&s,5u);
+        else if(missing==ST_ACH_FLEET){for(i=0u;i<ST_BUYABLE_SHIPS;i++)st_ach_ship(&s,(uint8_t)i);}
+        else if(missing==ST_ACH_ALL_MODIFIERS || missing==ST_ACH_ALL_DIFFICULTIES){
+            assert(st_game_new(&g,93100u,3u));
+            if(missing==ST_ACH_ALL_MODIFIERS)assert(st_ach_mode(&s,1u,1u,3u));
+            g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
+            st_scores_clear(&scores);assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
+            st_ach_observe(&s,&g);
+        }else assert(st_ach_record(&s,missing));
+        assert(st_ach_has(s.profile,ST_ACH_COMPLETIONIST) && st_ach_has(s.new_this_career,ST_ACH_COMPLETIONIST));
+        assert(!st_ach_has(s.career,ST_ACH_COMPLETIONIST) && st_ach_state_valid(&s));
+        st_ach_encode(wire,&s);assert(st_ach_decode(&bad,wire) && st_ach_equal(&s,&bad));
+        st_ach_begin(&s);st_ach_training_complete(&s);
+        assert(st_ach_has(s.profile,ST_ACH_COMPLETIONIST) && !st_ach_has(s.new_this_career,ST_ACH_COMPLETIONIST));
+    }
+}
 int main(void){
     unsigned i,j,active=0;
     STAchievementState *s=&players[0];
@@ -105,10 +138,12 @@ int main(void){
     assert(!st_ach_record(s,128u));
     assert(!st_ach_record(s,ST_ACH_ALL_DIFFICULTIES));
     assert(!st_ach_record(s,ST_ACH_LEGEND));
-    assert(active==60u);
+    assert(active==62u);
     assert(!strcmp(st_ach_title(s->profile,ST_ACH_GOOD_TONIC),"???"));
     assert(!strcmp(st_ach_requirement(s->profile,ST_ACH_GOOD_TONIC),"Hidden achievement"));
-    assert(!st_ach_title(s->profile,ST_ACH_FLIGHT_SCHOOL));
+    assert(!strcmp(st_ach_title(s->profile,ST_ACH_FLIGHT_SCHOOL),"Flight School"));
+    assert(!st_ach_record(s,ST_ACH_COMPLETIONIST));
+    assert(!st_ach_title(s->profile,ST_ACH_RETIRED_SCARCE));
     assert(st_game_new(&g,93000u,2u));
     assert(st_career_copy_name(g.commander_name,"MIRA VOSS"));
     before=g;st_ach_observe(s,&g);assert(!memcmp(&g,&before,sizeof(g)));
@@ -242,7 +277,7 @@ int main(void){
     st_ach_begin(s);st_ach_sync_progress(s,UINT16_MAX);
     assert(st_ach_has(s->profile,ST_ACH_LEGEND) && !st_ach_has(s->new_this_career,ST_ACH_LEGEND));
     assert(!st_ach_has(players[0].profile,ST_ACH_LEGEND));
-    test_moonshot();test_silent_cargo();
+    test_moonshot();test_silent_cargo();test_flight_school();test_completionist();
     printf("PASS: %u achievement definitions, %u implemented in host lab; profile isolation, named story facts and victory gates\n",ST_ACH_COUNT,active);
     return 0;
 }

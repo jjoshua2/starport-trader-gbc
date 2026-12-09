@@ -39,6 +39,9 @@ typedef struct {
 uint8_t st_ach_max_budget(uint16_t moon_wins);
 /* Profile-only award from authoritative committed moon-victory progress. */
 void st_ach_sync_progress(STAchievementState *s,uint16_t moon_wins);
+/* Verified transition into DRILL COMPLETE; caller commits the selected profile. */
+void st_ach_training_complete(STAchievementState *s);
+unsigned st_ach_completion_progress(const STAchievementState *s,unsigned *goal);
 uint8_t st_ach_available_scenarios(const STAchievementState *s,uint16_t moon_wins);
 uint8_t st_ach_discovery_offer(const STAchievementState *s,uint16_t moon_wins,uint32_t seed);
 /* Pure staging: commit the returned candidate with the actual new game, or

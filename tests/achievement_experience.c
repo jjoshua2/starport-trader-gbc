@@ -32,6 +32,7 @@ unsigned st_ach_progress(const STAchievementState *s,const STGame *g,unsigned id
     *goal=1u;
     if(id>=ST_ACH_COUNT || !st_ach_catalog[id].active)return 0u;
     switch(id){
+    case ST_ACH_COMPLETIONIST:n=st_ach_completion_progress(s,goal);break;
     case ST_ACH_FLEET:
         *goal=ST_BUYABLE_SHIPS;
         for(i=0u;i<ST_BUYABLE_SHIPS;i++)n+=(s->purchased_models>>i)&1u;

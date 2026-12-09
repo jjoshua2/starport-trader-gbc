@@ -35,7 +35,7 @@ def main():
     print(f"{len(rows)} careers; {sum(x[2] for x in defs)} implemented achievements")
     for idx,title,active in defs:
         if not active:continue
-        if idx in (13,40,48,50,63):
+        if idx in (0,13,40,48,50,63):
             earned=sum(bool(mask[idx//8]&(1<<(idx%8))) for mask in profiles.values())
             print(f"{title:20} {earned}/{len(profiles)} simulated profiles (aggregate)")
         else:print(f"{title:20} {counts[idx]:5}/{len(rows)} ({100*counts[idx]/len(rows):5.1f}%)")

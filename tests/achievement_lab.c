@@ -17,11 +17,29 @@ uint8_t st_ach_has(const uint8_t *mask,unsigned id){
     return id<ST_ACH_COUNT && (mask[id>>3]&(1u<<(id&7u)))!=0;
 }
 static void set(uint8_t *mask,unsigned id){mask[id>>3]|=(uint8_t)(1u<<(id&7u));}
+static uint8_t profile_only(unsigned id){
+    return id==ST_ACH_ALL_DIFFICULTIES || id==ST_ACH_FLEET || id==ST_ACH_ALL_MODIFIERS ||
+           id==ST_ACH_LEGEND || id==ST_ACH_FLIGHT_SCHOOL || id==ST_ACH_COMPLETIONIST;
+}
+unsigned st_ach_completion_progress(const STAchievementState *s,unsigned *goal){
+    unsigned i,earned=0u;
+    *goal=0u;
+    for(i=0u;i<ST_ACH_COUNT;i++)if(i!=ST_ACH_COMPLETIONIST && st_ach_catalog[i].active){
+        ++*goal;earned+=st_ach_has(s->profile,i);
+    }
+    return earned;
+}
+static void check_completion(STAchievementState *s){
+    unsigned goal,earned;
+    if(st_ach_has(s->profile,ST_ACH_COMPLETIONIST))return;
+    earned=st_ach_completion_progress(s,&goal);
+    if(earned==goal){set(s->profile,ST_ACH_COMPLETIONIST);set(s->new_this_career,ST_ACH_COMPLETIONIST);}
+}
 uint8_t st_ach_record(STAchievementState *s,unsigned id){
-    if(id>=ST_ACH_COUNT || !st_ach_catalog[id].active || id==ST_ACH_ALL_DIFFICULTIES || id==ST_ACH_FLEET || id==ST_ACH_ALL_MODIFIERS || id==ST_ACH_LEGEND)return 0u;
+    if(id>=ST_ACH_COUNT || !st_ach_catalog[id].active || profile_only(id))return 0u;
     set(s->career,id);
     if(st_ach_has(s->profile,id))return 0u;
-    set(s->profile,id);set(s->new_this_career,id);return 1u;
+    set(s->profile,id);set(s->new_this_career,id);check_completion(s);return 1u;
 }
 void st_ach_begin(STAchievementState *s){
     memset(s->career,0,sizeof(s->career));
@@ -77,8 +95,9 @@ uint8_t st_ach_prepare_career(const STAchievementState *s,STAchievementState *ou
     *out=candidate;return 1u;
 }
 static void profile_award(STAchievementState *s,unsigned id){
-    if(!st_ach_has(s->profile,id)){set(s->profile,id);set(s->new_this_career,id);}
+    if(!st_ach_has(s->profile,id)){set(s->profile,id);set(s->new_this_career,id);check_completion(s);}
 }
+void st_ach_training_complete(STAchievementState *s){profile_award(s,ST_ACH_FLIGHT_SCHOOL);}
 void st_ach_sync_progress(STAchievementState *s,uint16_t moon_wins){
     if(st_ach_max_budget(moon_wins)==25u)profile_award(s,ST_ACH_LEGEND);
 }
@@ -129,7 +148,8 @@ void st_ach_cargo_transition(STAchievementState *s,const STGame *before,const ST
 }
 void st_ach_sale(STAchievementState *s,const STGame *before,const STGame *after,uint8_t good){
     int64_t margin;
-    if(good>=ST_GOODS || before->cargo[good]<=after->cargo[good] ||
+    if(good>=ST_GOODS || !living_port(before) || !living_port(after) || before->current!=after->current ||
+       before->cargo[good]<=after->cargo[good] ||
        before->cost_basis[good]<after->cost_basis[good] || after->credits<before->credits)return;
     /* Accepted port sale only; zero-cost acquired cargo also counts. */
     margin=(int64_t)(after->credits-before->credits)-
@@ -139,8 +159,7 @@ void st_ach_sale(STAchievementState *s,const STGame *before,const STGame *after,
     else s->net_port_margin+=margin;
     if(margin>0){
         st_ach_record(s,ST_ACH_PROFIT);
-        if((s->cargo_proof&cargo_bit(good)) && living_port(before) && living_port(after) &&
-           before->current==after->current)st_ach_record(s,ST_ACH_SMUGGLER);
+        if(s->cargo_proof&cargo_bit(good))st_ach_record(s,ST_ACH_SMUGGLER);
     }
     if(!s->history_incomplete && s->net_port_margin>=10000)st_ach_record(s,ST_ACH_MERCHANT);
 }
@@ -271,7 +290,9 @@ void st_ach_story(const STAchievementState *s,const STGame *g,STAchievementStory
 }
 
 uint8_t st_ach_state_valid(const STAchievementState *s){
-    unsigned i;
+    unsigned i,goal,earned;
+    earned=st_ach_completion_progress(s,&goal);
+    if(st_ach_has(s->profile,ST_ACH_COMPLETIONIST)!=(earned==goal))return 0u;
     if(!valid_mode(s->mode,s->modifier_mask,s->mode_difficulty) || !st_legacy_assignment_valid(&s->assignment) || s->pending_wormhole>1u || s->history_incomplete>1u || s->cargo_proof>3u ||
        (s->purchased_models & ~((1u<<ST_BUYABLE_SHIPS)-1u)) ||
        (s->career_models & ~s->purchased_models) || (s->discovered_core & ~ST_ACH_CORE_SCENARIOS))return 0u;
@@ -284,7 +305,7 @@ uint8_t st_ach_state_valid(const STAchievementState *s){
         uint8_t ack=s->acknowledged[i>>3]&bit;
         if(!(p || c || n || ack))continue;
         if(i>=ST_ACH_COUNT || !st_ach_catalog[i].active || !p)return 0u;
-        if(i==ST_ACH_ALL_DIFFICULTIES || i==ST_ACH_FLEET || i==ST_ACH_ALL_MODIFIERS || i==ST_ACH_LEGEND){if(c)return 0u;}
+        if(profile_only(i)){if(c)return 0u;}
         else if(n && !c)return 0u;
     }
     return 1u;

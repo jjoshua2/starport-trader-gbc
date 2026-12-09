@@ -3,9 +3,8 @@
 Host-only experiment. No changes to v1 gameplay, save bytes, SRAM ownership,
 career IDs, ROM menus or NG+ unlock rules. The 64 proposed IDs in
 tests/achievement_catalog.def are stable within this experiment, not a
-released compatibility contract. 60 have prototype criteria; two
-are pending and two scenario IDs are retired. Neither pending nor retired
-IDs can be awarded. Titles fit 20 columns. Hidden titles
+released compatibility contract. All 62 nonretired IDs have prototype criteria; two scenario IDs are retired
+and cannot be awarded. Titles fit 20 columns. Hidden titles
 and descriptions are revealed only after earning the achievement.
 
 Three 16-byte masks distinguish lifetime unlocks, accomplishments by this
@@ -22,8 +21,8 @@ states, or accepted delivery events where terminal flags are ambiguous.
 Use actual successful commands for trade, repayment, equipment, newspaper,
 and encounter outcomes. A purchased moon is not a completed victory. Only
 an unmodified career can award base-difficulty clears. Actual modifier
-victories are tested in the separate host lab; tutorial completion still
-requires production evidence.
+victories are tested in the separate host lab. Tutorial completion is tested
+with the actual flight-practice controller in a native fixture.
 Wormhole completion waits for surviving arrival; pirate bounty and pirate kills use the accepted ordinary pirate victory outcome and pre-kill eligibility. Fleet mastery uses actual purchased models, not the starting Gnat.
 
 Build: make -j4 build/test_achievement_lab build/test_playthrough-achievements
@@ -39,9 +38,12 @@ roles. The separate private persistence runner below compares the same
 observations across CRC checkpoints. No new gameplay RNG calls or rules.
 
 After the v1 acceptance gate: settle released IDs, design CRC-atomic
-persistence and migration, add production event hooks, browser/toasts,
+persistence, add production event hooks, browser/toasts,
 tutorial and challenge completion, then optional achievement-driven legacy
-stories. Preserve the four player banks and both save copies. #168 historically
+stories. The owner confirmed there are no existing player saves: pre-release
+format migration is not required. Retain the native import rehearsal as a
+regression fixture, not a release gate; protect released saves after release.
+Preserve the four player banks and both save copies. #168 historically
 measured 2958 cartridge bytes per record and 1137 bytes of headroom per
 copy; current native host fixtures measure 2971 bytes before the trailer.
 These are different ABIs, not a cartridge layout promise.
@@ -87,6 +89,25 @@ it as acknowledged when the prior count proves five wins. No extra bytes
 or named-career story fact.
 The achievement catalog is still provisional; do not treat these
 thresholds or the private layout as final production commitments.
+
+## Flight School and Starport Legend
+
+Flight School is a profile-only award from the actual transition into DRILL
+COMPLETE, not opening help, skipping out or replaying a finished drill. A
+native input fixture includes the real practice controller with no-op video
+and simulated button/time inputs. Tests cover cancellation, trade, flight,
+service, equipment, auto-combat and retreat, simulated save and replay. The
+future cartridge adapter must commit the selected profile even before a real
+career exists. This is not yet a live ROM hook.
+
+Starport Legend automatically unlocks when all 61 other active achievements
+are present in one profile, excluding the two retired IDs and itself. Both
+career and profile-wide award paths update this aggregate. Browser progress
+shows the earned prerequisite count. Neither new achievement is a named
+career fact. Tests leave each possible prerequisite missing in turn and
+check repeat awards, decoding and profile isolation. These synthetic complete
+profiles test the aggregate, not the rarity or balance of individual goals.
+No new save bytes or gameplay rewards.
 
 ## Silent Cargo (transport evidence)
 

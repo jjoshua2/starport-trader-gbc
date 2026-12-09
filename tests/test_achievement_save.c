@@ -149,6 +149,23 @@ int main(void){
         assert(st_save_load_achievements(&prior,ram[i]) && st_ach_equal(&prior,&decoded));
         assert(!memcmp(backup,ram[0],sizeof(backup)));
     }
+    /* Synthetic all-but-one profile: tutorial and completionist publish
+     * together, and neither survives rollback to the old copy. */
+    memset(ram[0],0,sizeof(ram[0]));memset(&state,0,sizeof(state));
+    assert(st_game_new(&g,97020u,2u));
+    assert(st_career_copy_name(g.commander_name,"COMPLETE TEST"));
+    for(i=0u;i<ST_ACH_COUNT;i++)if(st_ach_catalog[i].active && i!=ST_ACH_FLIGHT_SCHOOL && i!=ST_ACH_COMPLETIONIST)
+        state.profile[i>>3]|=(uint8_t)(1u<<(i&7u));
+    st_save_store_achievement_slots(ram[0],&g,&scores,&state);verify();prior=state;
+    st_ach_training_complete(&state);
+    st_save_store_achievement_slots(ram[0],&g,&scores,&state);verify();
+    assert(st_ach_has(state.profile,ST_ACH_FLIGHT_SCHOOL) && st_ach_has(state.profile,ST_ACH_COMPLETIONIST));
+    n=latest();ram[0][n*ST_SAVE_SLOT_BYTES+3u]=0u;
+    assert(st_save_load_achievements(&decoded,ram[0]) && st_ach_equal(&decoded,&prior));
+    for(i=1u;i<ST_SAVE_RAM_BANKS;i++){
+        assert(st_save_load_achievements(&decoded,ram[i]));
+        assert(!st_ach_has(decoded.profile,ST_ACH_FLIGHT_SCHOOL) && !st_ach_has(decoded.profile,ST_ACH_COMPLETIONIST));
+    }
     assert(ST_SAVE_ACH_BYTES==276u && ST_SAVE_SLOT_BYTES*2u<=ST_SAVE_RAM_BANK_BYTES-2u);
     printf("PASS: %u-byte CRC achievement extension; signed counters, four profiles, torn writes and five named archive snapshots\n",(unsigned)ST_SAVE_ACH_BYTES);
     return 0;
