@@ -64,7 +64,7 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0, 4); printf("%s", government->name);
     gotoxy(0, 5); printf("Size:%s Stock:%u",sizes[market->size],(unsigned)stocked);
     gotoxy(0, 6); printf("Tech %u: %s",(unsigned)market->tech,tech[market->tech]);
-    gotoxy(0, 3); printf("L CREW  UP OPTIONS");
+    gotoxy(0, 3); printf("L: CREW  UP: OPTIONS");
     gotoxy(0, 8); printf("Market: %s", conditions[market->status]);
     st_draw_resource_line(9u,market->resource);
     gotoxy(0, 10);
@@ -100,8 +100,8 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0,13);printf("Pirates %u: %s",(unsigned)government->pirates,activity[government->pirates]);
     gotoxy(0, 14); printf("%s Blasters", government->blasters_ok ? "OK:" : "Ban:");
     gotoxy(0, 15); printf("%s Alien Crystals", government->crystals_ok ? "OK:" : "Ban:");
-    gotoxy(0, 16); printf("%s",st_campaign_event(game) ? "A SPECIAL R QUESTS" : "RIGHT: QUEST LOG");
-    gotoxy(0, 17); printf("SEL NEWS  B BACK");
+    gotoxy(0, 16); printf("%s",st_campaign_event(game) ? "A: SPECIAL R: QUESTS" : "RIGHT: QUEST LOG");
+    gotoxy(0, 17); printf("SEL: NEWS  B: BACK");
 
     st_ui_colors_begin(1u);
     st_ui_color_row(0u,urgent?ST_UI_DANGER:ST_UI_HEADING);
@@ -166,12 +166,12 @@ static void option_footer(const STGame *g,uint8_t selected){
     if(selected==ST_PREF_COUNT-1u){
         uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;
         gotoxy(0,16);printf("Speed: %s",speed==ST_PREF_SPEED_FAST?"Fast":speed==ST_PREF_SPEED_SLOW?"Slow":"Medium");
-        gotoxy(0,17);printf("A TOG L/R SEL OPT");return;
+        gotoxy(0,17);printf("A: TOG L/R SEL: OPT");return;
     }
     gotoxy(0,16);
-    printf("%s",selected==ST_PREF_COUNT?"L/R CHANGE  A RESET":option_help[selected]);
+    printf("%s",selected==ST_PREF_COUNT?"L/R: CHANGE A: RESET":option_help[selected]);
     gotoxy(0,17);
-    printf("%s",selected==ST_PREF_COUNT?"B BACK":"A TOGGLE  B BACK");
+    printf("%s",selected==ST_PREF_COUNT?"B: BACK":"A: TOGGLE  B: BACK");
 }
 void st_update_flight_option(const STGame *g,uint8_t selected) __banked {
     fill_bkg_rect(17,4u+selected,3u,1u,0u);

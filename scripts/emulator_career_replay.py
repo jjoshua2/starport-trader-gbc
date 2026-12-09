@@ -176,7 +176,7 @@ class Playthrough:
 
     def service_ship(self):
         self.hub_option("SHIPYARD")
-        lines = self.wait_until(lambda rows: "SHIPYARD" in rows[2] and rows[17] == "A SELECT  B BACK")
+        lines = self.wait_until(lambda rows: "SHIPYARD" in rows[2] and rows[17] == "A: SELECT  B: BACK")
         if self.needs_service(lines[5]):
             if not lines[8].startswith(">"):
                 assert lines[9].startswith(">"), lines

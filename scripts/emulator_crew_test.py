@@ -346,11 +346,11 @@ def main(build_rom, planner):
         rows = screen_lines(emulator)
         assert "Berths: 1/1" in rows and "Wages: 24 cr/warp" in rows, rows
         assert ">PILOT     ABOARD" in rows and "Current skill: 7" in rows, rows
-        assert "A DISMISS  B BACK" in rows, rows
+        assert "A: DISMISS  B: BACK" in rows, rows
         emulator.screen.image.save(out / "saved-crew-contract.png")
         press(emulator, "down")
         vacant_role = screen_lines(emulator)
-        assert vacant_role[17] == "B BACK", vacant_role
+        assert vacant_role[17] == "B: BACK", vacant_role
         press(emulator, "a")
         assert screen_lines(emulator) == vacant_role, "A on a vacant role must do nothing"
         press(emulator, "up")

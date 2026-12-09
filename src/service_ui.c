@@ -95,7 +95,7 @@ void st_draw_shipyard_menu(const STGame *g,uint8_t selected,uint8_t feedback,uin
     st_draw_ship_service_hint(g,selected);
     ship_feedback_line(feedback);
     gotoxy(0,16);printf("R: SERVICE SEL: GEAR");
-    gotoxy(0,17);printf("A SELECT  B BACK");
+    gotoxy(0,17);printf("A: SELECT  B: BACK");
 }
 #ifndef ST_SERVICE_REDRAW_REFERENCE
 /* Same shipyard, after a direct fuel/repair command; the menu, header,
@@ -120,7 +120,7 @@ void st_draw_crew_contracts(const STGame *g,uint8_t selected,uint8_t feedback) S
     }
     gotoxy(0,13);printf("Current skill: %u",(unsigned)st_game_effective_skill(g,selected));
     ship_feedback_line(feedback);
-    gotoxy(0,17);printf("%s",st_crew_has_role(g,selected) ? "A DISMISS  B BACK" : "B BACK");
+    gotoxy(0,17);printf("%s",st_crew_has_role(g,selected) ? "A: DISMISS  B: BACK" : "B: BACK");
 }
 
 void st_draw_ship_service_hint(const STGame *g,uint8_t choice) ST_GAME_BANKED {

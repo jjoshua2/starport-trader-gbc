@@ -61,7 +61,7 @@ def check_setup_art(p, out):
     assert attrs[0]==bytes([1])*20 and attrs[3]==bytes([3])*20
     assert attrs[5]==bytes([1])*20
     assert rows[4]=="All points assigned" and rows[14]=="Dodge and escape"
-    assert rows[17]=="A/START OK  B BACK",rows
+    assert rows[17]=="A/START: OK B: BACK",rows
     original=tilemap(p)
     for row in (6,8,10,12):
         assert original[row][1:11]==bytes([237])*5+bytes([236])*5
@@ -71,7 +71,7 @@ def check_setup_art(p, out):
     press(p,"left")
     rows=screen_lines(p)
     assert rows[3]=="Left: 1" and rows[5]==">PILOT: 4"
-    assert rows[4]=="Spend remaining pts" and rows[17]=="SPEND POINTS  B BACK",rows
+    assert rows[4]=="Spend remaining pts" and rows[17]=="SPEND PTS  B: BACK",rows
     assert attributes(p)[3]==attributes(p)[4]==attributes(p)[17]==bytes([4])*20
     assert tilemap(p)[6][1:11]==bytes([237])*4+bytes([236])*6
     pending=setup_screen(p)

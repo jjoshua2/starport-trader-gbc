@@ -197,6 +197,13 @@ def compare(before, after, out):
                 assert old_rows[14]==new_rows[14],name
                 assert (old_rows[15]=="DOWN: NEXT")== (new_rows[15]=="A/DOWN: NEXT"),name
             mask.paste(255,(0,0,160,144))
+        # The approved label normalization changes only the Options
+        # command footer on these focus captures. Verify the exact new
+        # string and keep every other unaffected pixel under comparison.
+        if name.startswith("options-"):
+            assert old["rows"][17]=="A TOGGLE  B BACK",old["rows"]
+            assert new["rows"][17]=="A: TOGGLE  B: BACK",new["rows"]
+            d.rectangle((0,136,159,143),fill=255)
         for box in new["boxes"]:
             d.rectangle((box[0],box[1],box[2]-1,box[3]-1),fill=255)
             # The two foreground/background colors and glyph shapes are
@@ -209,7 +216,7 @@ def compare(before, after, out):
         diff=ImageChops.difference(x,y)
         outside=Image.composite(diff,Image.new("RGB",x.size),ImageChops.invert(mask))
         assert outside.getbbox() is None, (name, "unexpected changed pixels",outside.getbbox())
-        assert bool(diff.getbbox())==bool(new["boxes"] or is_news or is_tip),name
+        assert bool(diff.getbbox())==bool(new["boxes"] or is_news or is_tip or name.startswith("options-")),name
         report[name]={"before":old["ratios"],"after":new["ratios"],"outside_unchanged":True}
         # Exact nearest-neighbor diagnostic image, original PNGs retained.
         sheet=Image.new("RGB",(976,466),"#111923")
