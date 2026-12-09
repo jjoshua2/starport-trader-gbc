@@ -30,16 +30,16 @@ def editors(rom):
         press(p, "right")
         press(p, "start")
         capture(p, "release-credits.png", "CREDITS & LICENSE", "Pieter Spronck",
-                "GPL-2.0-or-later", "B / LEFT: BACK")
+                "GPL-2.0-or-later", "B / Left: Back")
         press(p, "b")
         press(p, "b")
         press(p, "select")
         press(p, "select")
         capture(p, "release-captain-picker.png", "CHOOSE CAPTAIN",
-                "FIRST     SURNAME", "SELECT: CUSTOM")
+                "FIRST     SURNAME", "SELECT: Custom")
         press(p, "select")
-        capture(p, "release-custom-name.png", "COMMANDER NAME", "U/D: CHANGE LETTER",
-                "A: ACCEPT NAME")
+        capture(p, "release-custom-name.png", "COMMANDER NAME", "U/D: Change letter",
+                "A: Accept name")
         press(p, "down")
         press(p, "b")
         press(p, "b")
@@ -64,19 +64,19 @@ def service_and_bank(rom):
         initial = cartridge(p)
         open_hub_option(p, "SERVICE SHIP")
         capture(p, "release-manual-service.png", "SERVICE SHIP", "Fuel +5: 10 cr",
-                "Hull +15: 15 cr", "Total: 25 cr", "A: CONFIRM SERVICE")
+                "Hull +15: 15 cr", "Total: 25 cr", "A: Confirm service")
         press(p, "b")
         open_hub_option(p, "BANK")
         press(p, "up")
         capture(p, "release-bank-borrow.png", "BORROW CREDITS", "Amount: 500",
-                "Step: 100", "A: OK  B: CANCEL")
+                "Step: 100", "A: OK      B: Cancel")
         press(p, "b")
         assert cartridge(p) == initial, "Canceled quotes or editor wrote SRAM"
         press(p, "a")
         assert screen_lines(p)[9]==f"Debt:{500:>13}"
         press(p, "down")
         capture(p, "release-bank-repay.png", "REPAY DEBT", "Amount: 500",
-                "A: OK  B: CANCEL")
+                "A: OK      B: Cancel")
         press(p, "b")
     finally:
         p.stop(save=False)

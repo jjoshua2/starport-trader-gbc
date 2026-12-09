@@ -78,7 +78,7 @@ def measure_interaction(p):
     # Controller-only menu moves; validate the actual tile-map output.
     down=wait_screen(p,"down",lambda rows:rows[9]=="> GALAXY MAP" and not rows[7].startswith(">"))
     up=wait_screen(p,"up",lambda rows:rows[7]=="> MARKET" and not rows[9].startswith(">"))
-    open_market=wait_screen(p,"a",lambda rows:rows[17]=="B: BACK" and rows[14].split("!")[0]=="Water" and rows[4].startswith(">"))
+    open_market=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[14].split("!")[0]=="Water" and rows[4].startswith(">"))
     market_move=wait_screen(p,"down",lambda rows:rows[14].split("!")[0]=="Furs" and rows[5].startswith(">") and not rows[4].startswith(">"))
     market_back=wait_screen(p,"up",lambda rows:rows[14].split("!")[0]=="Water" and rows[4].startswith(">") and not rows[5].startswith(">"))
     # Fresh galaxy seeds can legitimately have droughts or no Water.
@@ -101,7 +101,7 @@ def measure_interaction(p):
         elapsed=wait_screen(p,"down",lambda rows,j=j:rows[4+j].startswith(">") and rows[14].split("!")[0]==goods[j])
         market_move=max(market_move,elapsed)
     name=goods[index]
-    quantity=wait_screen(p,"a",lambda rows:rows[17]=="A: OK  B: CANCEL" and rows[3]==f"Buy: {name}")
+    quantity=wait_screen(p,"a",lambda rows:rows[17]=="A: OK      B: Cancel" and rows[3]==f"Buy: {name}")
     rows=screen_lines(p)
     assert int(rows[5].split()[1])==price,rows
     maximum=int(rows[10].split(" / ")[1])
@@ -111,24 +111,24 @@ def measure_interaction(p):
         increase=wait_screen(p,"up",lambda rows:rows[10]==f"Quantity: 2 / {maximum}" and rows[11]==f"Total: {2*price}")
         decrease=wait_screen(p,"down",lambda rows:rows[10]==f"Quantity: 1 / {maximum}" and rows[11]==f"Total: {price}")
         quantity_change=max(increase,decrease)
-    buy=wait_screen(p,"a",lambda rows:rows[17]=="B: BACK" and rows[2]==f"BUY  Cr:{credits-price}" and rows[4+index].split()[-1:]==[str(stock-1)])
+    buy=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[2]==f"BUY  Cr:{credits-price}" and rows[4+index].split()[-1:]==[str(stock-1)])
     # Market redraw latency is independent of the deferred save commit.
     check_record(p,0xA000)
     check_record(p,0xA000+check_record(p,0xA000))
     wait_screen(p,"b",lambda rows:rows[7]=="> MARKET" and rows[17] in HUB_FOOTERS)
     wait_screen(p,"down",lambda rows:rows[9]=="> GALAXY MAP")
-    map_open=wait_screen(p,"a",lambda rows:rows[2]=="GALAXY MAP SEL:VIEW" and rows[17]=="UP/DN: NEXT PLANET")
+    map_open=wait_screen(p,"a",lambda rows:rows[2]=="GALAXY MAP SEL:VIEW" and rows[17]=="Up/Dn: Next planet")
     # Establish both fully drawn maps, then measure every visible tile.
     # The partial renderer keeps the footer, so a changed label alone is
     # not proof that the destination's fuel telemetry has finished.
     old_map=screen_lines(p)
-    wait_screen(p,"down",lambda rows:rows[2]=="GALAXY MAP SEL:VIEW" and rows[17]=="UP/DN: NEXT PLANET" and rows[14] and rows[14]!=old_map[14])
+    wait_screen(p,"down",lambda rows:rows[2]=="GALAXY MAP SEL:VIEW" and rows[17]=="Up/Dn: Next planet" and rows[14] and rows[14]!=old_map[14])
     p.tick(30,render=False)
     next_map=screen_lines(p)
     wait_screen(p,"up",lambda rows:rows==old_map)
     map_cursor=wait_screen(p,"down",lambda rows:rows==next_map)
     assert screen_lines(p)==next_map
-    map_warp=wait_screen(p,"a",lambda rows:rows[3].startswith("Target: ") and rows[16]=="A: WARP B: BACK")
+    map_warp=wait_screen(p,"a",lambda rows:rows[3].startswith("Target: ") and rows[16]=="A: Warp    B: Cancel")
     return max(up,down),open_market,max(market_move,market_back),quantity,buy,map_open,map_cursor,map_warp,quantity_change
 
 CORE_DELAYS=(0,17,59,103)

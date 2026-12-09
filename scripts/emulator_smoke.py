@@ -251,13 +251,13 @@ print(f"Showroom full tile/attribute/pattern redraw: {frames} frames",flush=True
 # the original explicit trade confirmation.
 press(p,"select",settle=160)
 details=img(p,"05d-ship-details.png")
-assert "Needs tech" in " ".join(screen_lines(p)) and "SEL: SHOWROOM" in screen_lines(p)
+assert "Needs tech" in " ".join(screen_lines(p)) and "SEL: Showroom" in screen_lines(p)
 press(p,"select",settle=160)
 assert not changed(next_ship,p.screen.image.convert("RGB"))
 press(p,"a",settle=160)
 confirmation=img(p,"05dd-confirm-ship.png")
 assert changed(next_ship,confirmation),"A did not open ship purchase confirmation"
-assert "A: CONFIRM TRADE" in screen_lines(p)
+assert "A: Confirm trade" in screen_lines(p)
 press(p,"b",settle=120)
 press(p,"b",settle=120)
 assert not changed(shipyard.crop((96,32,160,56)),
@@ -368,7 +368,7 @@ beam_seen=False
 for _ in range(1600):
     p.tick(1)
     rows=screen_lines(p)
-    if not confirmed and "A: ATTACK? B: CANCEL" in rows:
+    if not confirmed and "A: Attack  B: Cancel" in rows:
         confirmed=True
         p.tick(30)
         press(p,"a",settle=0)
@@ -381,7 +381,7 @@ assert beam_seen, f"The Game Boy did not publish a real combat projectile: {scre
 p.tick(520)
 combat=img(p,"11-first-combat-round.png")
 assert f"Battle round: {before_round+1}" in screen_lines(p),screen_lines(p)
-assert "A: ATTACK? B: CANCEL" not in screen_lines(p),screen_lines(p)
+assert "A: Attack  B: Cancel" not in screen_lines(p),screen_lines(p)
 assert changed(arrival,combat), "SELECT did not perform an encounter combat action"
 print("PASS: Game Boy input executes a committed live ship-combat round and shows its beam",flush=True)
 

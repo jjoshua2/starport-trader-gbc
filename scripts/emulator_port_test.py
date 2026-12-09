@@ -15,7 +15,7 @@ def check_port_report(emulator):
     press(emulator, "select")
     report = screen_lines(emulator)
     assert report[1]==hub[1] and report[0]=="PORT REPORT" and "STARPORT TRADER" not in report, report
-    assert report[3]=="L: CREW  UP: OPTIONS" and not report[7],report
+    assert report[3]=="L: Crew  Up: Options" and not report[7],report
     assert report[4] and report[5] in {f"Size:{size} Stock:{count}" for size in ("Tiny", "Small", "Medium", "Large", "Huge") for count in range(11)}, report
     tech=("Pre-agri.","Agricultural","Medieval","Renaissance","Early ind.","Industrial","Post-ind.","Hi-tech")
     activity=("Absent","Minimal","Few","Some","Moderate","Many","Abundant","Swarms")
@@ -45,7 +45,8 @@ def check_port_report(emulator):
     assert options[0]=="CAPTAIN SETTINGS" and options[2]=="Saved per career",options
     def check_option_attrs(selected):
         current=screen_lines(emulator)
-        assert attrs(0)==attrs(3)==attrs(17)==bytes([1])*20
+        assert attrs(0)==attrs(3)==bytes([1])*20
+        assert attrs(17)==bytes([3])*20
         assert attrs(1)==attrs(2)==bytes(20)
         assert attrs(16)==bytes([2])*20
         for i,row in enumerate(current[4:16]):
@@ -116,7 +117,7 @@ def check_port_report(emulator):
     check_option_attrs(10)
     option_pixels=emulator.screen.image.convert("RGB").tobytes()
     option_attributes=tuple(attrs(y) for y in range(18))
-    assert "A: TOG L/R SEL: OPT" in options
+    assert "A: Tog L/R SEL: Opt" in options
     before_help=[raw(emulator,i) for i in range(4)]
     press(emulator,"select")
     settings=screen_lines(emulator)
@@ -252,7 +253,7 @@ def main(build_rom):
             press(emulator, "right")
             rows = screen_lines(emulator)
             assert "FLIGHT CONTROLS" in rows and "Reduced motion: OFF" in rows, rows
-            assert "RIGHT: FLIGHT GUIDE" in rows
+            assert "Right: Flight guide" in rows
             # Each lesson is accessible without starting a career. A
             # advances, Left revisits, B exits without changing settings.
             before_guide=[raw(emulator,i) for i in range(4)]

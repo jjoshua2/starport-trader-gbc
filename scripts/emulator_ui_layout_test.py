@@ -61,7 +61,7 @@ def check_setup_art(p, out):
     assert attrs[0]==bytes([1])*20 and attrs[3]==bytes([3])*20
     assert attrs[5]==bytes([1])*20
     assert rows[4]=="All points assigned" and rows[14]=="Dodge and escape"
-    assert rows[17]=="A/START: OK B: BACK",rows
+    assert rows[17]=="A/START: OK  B: Back",rows
     original=tilemap(p)
     for row in (6,8,10,12):
         assert original[row][1:11]==bytes([237])*5+bytes([236])*5
@@ -71,8 +71,8 @@ def check_setup_art(p, out):
     press(p,"left")
     rows=screen_lines(p)
     assert rows[3]=="Left: 1" and rows[5]==">PILOT: 4"
-    assert rows[4]=="Spend remaining pts" and rows[17]=="SPEND PTS  B: BACK",rows
-    assert attributes(p)[3]==attributes(p)[4]==attributes(p)[17]==bytes([4])*20
+    assert rows[4]=="Spend remaining pts" and rows[17]=="Spend pts    B: Back",rows
+    assert attributes(p)[3]==attributes(p)[4]==attributes(p)[17]==bytes([7])*20
     assert tilemap(p)[6][1:11]==bytes([237])*4+bytes([236])*6
     pending=setup_screen(p)
     p.screen.image.save(out/"commander-unspent-points.png")
@@ -144,7 +144,7 @@ def check(p, out):
         row = 3 + 3 * slot
         assert f"SLOT {slot + 1}: ACTIVE" in rows[row], rows
         assert rows[row + 1:row + 3] == [NAME, "Day 65535"], rows
-    assert rows[17] == "A: SELECT  B: BACK"
+    assert rows[17] == "A: Select    B: Back"
     slot_attrs=attributes(p)
     assert slot_attrs[1]==bytes([5])*20
     for slot in range(4):
@@ -242,7 +242,7 @@ def check(p, out):
     assert attributes(p)[7]==attributes(p)[15]==attributes(p)[17]==bytes([1])*20
     assert attributes(p)[0]==bytes([1])*17+bytes([14])*3
     assert len(p.screen.image.convert("RGB").crop((136,0,160,8)).getcolors())==4
-    assert rows[17] == "B: BANK", rows
+    assert rows[17] == "B: Back", rows
     p.screen.image.save(out / "layout-max-fees.png")
     press(p, "b")
     assert check_hall(p,world)==hall
@@ -335,14 +335,14 @@ def check_market_restrictions(p):
     press(p, "up")
     press(p, "up")
     press(p, "up")
-    assert screen_lines(p)[16] == "A: QUANTITY"
+    assert screen_lines(p)[16] == "A: Quantity"
     press(p, "a")
     press(p, "select")
     assert screen_lines(p)[10] == "Quantity: 14 / 14"
     press(p, "a", settle=520)
     assert screen_lines(p)[16] == "Cargo hold full", screen_lines(p)
     press(p, "right")
-    assert screen_lines(p)[16] == "A: QUANTITY", screen_lines(p)
+    assert screen_lines(p)[16] == "A: Quantity", screen_lines(p)
     print("PASS: market footer restrictions, reserve reset, no-op actions and full hold", flush=True)
 
 
@@ -449,7 +449,7 @@ def check_equipment_sale(p,out):
     rows=screen_lines(p)
     assert rows[6]=="Beam laser" and rows[9:11]==["Refund: 9375","After: 10375"],rows
     press(p,"a")
-    assert screen_lines(p)[16]=="A: CONFIRM SELL"
+    assert screen_lines(p)[16]=="A: Confirm sell"
     press(p,"b")
     assert screen_lines(p)==rows
     press(p,"right")
@@ -459,7 +459,7 @@ def check_equipment_sale(p,out):
     p.screen.image.save(out/"equipment-sell-quote.png")
     press(p,"right")
     rows=screen_lines(p)
-    assert rows[15]=="CARGO TOO FULL" and rows[17]=="B: BACK",rows
+    assert rows[15]=="CARGO TOO FULL" and rows[17]=="B: Back",rows
     press(p,"a")
     assert screen_lines(p)==rows and bank(p)==initial
     press(p,"select");press(p,"b")
@@ -499,7 +499,7 @@ def check_ship_quote(p, out, fixture):
     assert details[5].startswith("Hull base25%")==infested,details
     press(p,"a")
     confirm=screen_lines(p)
-    assert confirm[11]==quote and confirm[16]=="A: CONFIRM TRADE",confirm
+    assert confirm[11]==quote and confirm[16]=="A: Confirm trade",confirm
     assert confirm[5].startswith("Hull base25%")==infested,confirm
     press(p,"b")
     press(p,"select")
