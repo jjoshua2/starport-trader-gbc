@@ -14,6 +14,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   compare:
+    # Exact pixel comparisons against this fixed baseline are specific to issue #385.
+    # General future PRs still run the normal palette audit and capture checks.
+    if: github.head_ref == 'fix/385-text-contrast-review' || (github.event_name == 'workflow_dispatch' && github.ref_name == 'fix/385-text-contrast-review')
     strategy:
       fail-fast: false
       matrix:
