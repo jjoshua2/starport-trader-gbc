@@ -467,7 +467,7 @@ build/test_playthrough: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_playthrough
 ACHIEVEMENT_LAB_FILES = tests/achievement_lab.c tests/achievement_lab.h tests/achievement_catalog.def
 build/test_achievement_lab: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_achievement_lab.c tests/achievement_practice.c tests/practice_host/gb/gb.h tests/practice_host/gb/cgb.h tests/practice_host/gbdk/console.h src/flight_practice.c $(TEST_HEADERS)
 	mkdir -p build
-	$(CC) $(CFLAGS) -Wno-unknown-pragmas -Itests/practice_host $(filter-out src/flight_practice.c,$(filter %.c,$^)) -o $@
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_LAB -Wno-unknown-pragmas -Itests/practice_host $(filter-out src/flight_practice.c,$(filter %.c,$^)) -o $@
 
 build/test_playthrough-achievements: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_playthrough.c $(TEST_HEADERS)
 	mkdir -p build

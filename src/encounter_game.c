@@ -531,11 +531,18 @@ static uint8_t surrender_to_pirate(STGame *g){
     (void)st_game_encounter_next(g);
     return outcome;
 }
+#ifdef ST_ACHIEVEMENT_LAB
+uint8_t st_game_encounter_action_evidence(STGame *g,uint8_t action,STEncounterEvidence *evidence) ST_ENC_GAME_BANKED {
+#else
 uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
+#endif
     uint16_t quote;
     STEncounterState *e;
     STEncounterTurn t;
     uint8_t phase,result;
+#ifdef ST_ACHIEVEMENT_LAB
+    if(evidence)memset(evidence,0,sizeof(*evidence));
+#endif
     if(!g || !g->encounter.active || g->game_over)return ST_ENC_OUTCOME_INVALID;
     e=&g->encounter;
     /* Palm Attack refuses a weaponless commander before provocation,
@@ -635,6 +642,13 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     }
     if(phase==ST_ENC_IGNORED || phase==ST_ENC_ESCAPED ||
        phase==ST_ENC_OPPONENT_ESCAPED){
+#ifdef ST_ACHIEVEMENT_LAB
+        if(evidence && phase==ST_ENC_ESCAPED){
+            evidence->escape_hull=g->hull;
+            evidence->escape_max_hull=st_game_hull_max(g);
+            evidence->hostile_escape=(uint8_t)(e->session.hostile && !e->session.opponent_fleeing);
+        }
+#endif
         if(phase==ST_ENC_ESCAPED && e->kind==ST_ENC_MONSTER)
             st_boss_set_monster_hull(g,e->session.opponent.ship.hull);
         (void)st_game_encounter_next(g);
@@ -642,6 +656,12 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     }
     return ST_ENC_OUTCOME_INVALID;
 }
+
+#ifdef ST_ACHIEVEMENT_LAB
+uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
+    return st_game_encounter_action_evidence(g,action,0);
+}
+#endif
 
 /* Shared host-testable encounter menu; keep this out of the nearly full UI bank. */
 uint8_t st_game_encounter_select_good(const STGame *game,uint8_t action,uint8_t direction,uint8_t next,uint8_t *selected) ST_ENC_GAME_BANKED {

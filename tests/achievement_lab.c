@@ -77,7 +77,8 @@ uint8_t st_ach_discovery_offer(const STAchievementState *s,uint16_t moon_wins,ui
     uint8_t options[3],n=0u,i;
     if(!moon_wins)return 0u;
     for(i=0u;i<3u;i++)if(!(s->discovered_core&(1u<<i)))options[n++]=(uint8_t)(1u<<i);
-    if(!n)return 0u;
+    /* Once all scenarios are discovered, Hard+ remains replayable. */
+    if(!n){options[0]=1u;options[1]=2u;options[2]=4u;n=3u;}
     seed^=UINT32_C(0x6d2b79f5);seed^=seed>>16;seed*=UINT32_C(0x7feb352d);seed^=seed>>15;
     return options[seed%n];
 }
@@ -173,7 +174,7 @@ void st_ach_quest(STAchievementState *s,uint8_t event){
     default:break;
     }
 }
-void st_ach_encounter(STAchievementState *s,const STGame *before,const STGame *after,uint8_t outcome){
+void st_ach_encounter(STAchievementState *s,const STGame *before,uint8_t outcome,const STEncounterEvidence *evidence){
     switch(outcome){
     case ST_ENC_OUTCOME_WON:
         /* Actual victorious ordinary pirate outcome. Do not confuse the
@@ -193,9 +194,9 @@ void st_ach_encounter(STAchievementState *s,const STGame *before,const STGame *a
     case ST_ENC_OUTCOME_DESTROYED:s->pending_wormhole=0u;s->cargo_proof=0u;break;
     case ST_ENC_OUTCOME_SEIZED:s->cargo_proof=0u;break;
     case ST_ENC_OUTCOME_ESCAPED:
-        if(before->encounter.session.hostile && !before->encounter.session.opponent_fleeing &&
-           after->hull && !after->game_over && (uint32_t)after->hull*100u<=
-            (uint32_t)st_game_hull_max(after)*15u)st_ach_record(s,ST_ACH_CLOSE_CALL);
+        if(evidence && evidence->hostile_escape && evidence->escape_hull && evidence->escape_max_hull &&
+           (uint32_t)evidence->escape_hull*100u<=(uint32_t)evidence->escape_max_hull*15u)
+            st_ach_record(s,ST_ACH_CLOSE_CALL);
         break;
     case ST_ENC_OUTCOME_RESCUED:s->pending_wormhole=0u;s->cargo_proof=0u;st_ach_record(s,ST_ACH_SECOND_CHANCE);break;
     case ST_ENC_OUTCOME_BOARDED:st_ach_record(s,ST_ACH_BOARD);break;

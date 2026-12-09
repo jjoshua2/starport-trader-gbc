@@ -213,9 +213,9 @@ points. The original v1 cartridge continues to expose all five difficulties.
 
 Hard+ previews one undiscovered core scenario selected independently of game
 RNG. A committed start discovers it even if the career later loses or is
-abandoned. No repeats until exhausted; after all three, the offer function
-returns none and the player may pick an unlocked scenario at any original
-difficulty. The optional Wormhole Network is unlocked by Time and Space (successful
+abandoned. No repeats until exhausted; after all three, Hard+ draws from
+all three core scenarios again. A player who loses every initial discovery
+can still earn Roll the Dice. Custom mode also remains available. The optional Wormhole Network is unlocked by Time and Space (successful
 singularity experiment), once NG+ is available. Ordinary wormhole traversal
 remains an introductory achievement and does not unlock the scenario. It is not in the Hard+ random pool.
 Four per-scenario highest clear fields distinguish discovery from victory;

@@ -12,6 +12,34 @@
 static STGame g,before;
 static STAchievementState players[4];
 static STHighScores scores;
+/* Genuine escape action, including automatic port repair after the round. */
+static void test_close_call(void){
+    static const uint8_t hulls[]={10u,15u,16u,10u};
+    unsigned i;
+    for(i=0u;i<sizeof(hulls);i++){
+        STAchievementState s={0};STEncounterEvidence ev;
+        STEncounterSession *session;
+        assert(st_game_new(&g,93220u,0u));
+        g.credits=50000u;g.preferences|=ST_PREF_AUTO_REPAIR;g.hull=hulls[i];
+        g.encounter.active=1u;g.encounter.arrival_pending=1u;g.encounter.kind=ST_ENC_PIRATE;
+        session=&g.encounter.session;session->difficulty=0u;session->phase=ST_ENC_ACTIVE;
+        session->hostile=(uint8_t)(i<3u);session->opponent.kind=ST_ENC_PIRATE;
+        session->opponent.ship.ship_type=ST_SHIP_GNAT;
+        session->opponent.ship.hull=100u;session->player.hull=g.hull;
+        session->player.max_hull=st_game_hull_max(&g);
+        memset(session->opponent.ship.weapon,-1,sizeof(session->opponent.ship.weapon));
+        before=g;
+        assert(st_game_encounter_action_evidence(&g,ST_ENC_ACTION_FLEE,&ev)==ST_ENC_OUTCOME_ESCAPED);
+        assert(ev.escape_hull==hulls[i] && ev.escape_max_hull==100u && ev.hostile_escape==(i<3u));
+        assert(g.hull==st_game_hull_max(&g));
+        st_ach_encounter(&s,&before,ST_ENC_OUTCOME_ESCAPED,&ev);
+        assert(st_ach_has(s.profile,ST_ACH_CLOSE_CALL)==(i<2u));
+        assert(st_game_encounter_action(&before,ST_ENC_ACTION_FLEE)==ST_ENC_OUTCOME_ESCAPED);
+        assert(!memcmp(&g,&before,sizeof(g)));
+        assert(st_game_encounter_action_evidence(&g,ST_ENC_ACTION_FLEE,&ev)==ST_ENC_OUTCOME_INVALID);
+        assert(!ev.escape_hull && !ev.escape_max_hull && !ev.hostile_escape);
+    }
+}
 /* Synthetic threshold fixtures are not frequency samples. All positive
  * cases use the real ending API, and a purchase alone cannot qualify. */
 static void test_moonshot(void){
@@ -78,8 +106,8 @@ static void test_silent_cargo(void){
         before=g;g.cargo[good]++;g.cost_basis[good]+=50u;
         st_ach_cargo_transition(&s,&before,&g,0u,ST_GOODS);assert(!s.cargo_proof);
         g=before;s=saved; /* alternate intact arrival */
-        st_ach_encounter(&s,&g,&g,ST_ENC_OUTCOME_RESCUED);assert(!s.cargo_proof);
-        s=saved;st_ach_encounter(&s,&g,&g,ST_ENC_OUTCOME_SEIZED);assert(!s.cargo_proof);
+        st_ach_encounter(&s,&g,ST_ENC_OUTCOME_RESCUED,0);assert(!s.cargo_proof);
+        s=saved;st_ach_encounter(&s,&g,ST_ENC_OUTCOME_SEIZED,0);assert(!s.cargo_proof);
         s=saved;g.sell_price[good]=40u;before=g;
         assert(st_game_sell(&g,good,1u)==ST_TRADE_OK);st_ach_sale(&s,&before,&g,good);
         st_ach_cargo_transition(&s,&before,&g,0u,good);
@@ -222,7 +250,7 @@ int main(void){
     assert(!st_ach_record(s,ST_ACH_CARTOGRAPHER));
     assert(st_ach_has(s->career,ST_ACH_CARTOGRAPHER));
     assert(!st_ach_has(s->new_this_career,ST_ACH_CARTOGRAPHER));
-    st_ach_encounter(s,&g,&g,ST_ENC_OUTCOME_TONIC_GOOD);
+    st_ach_encounter(s,&g,ST_ENC_OUTCOME_TONIC_GOOD,0);
     assert(!strcmp(st_ach_title(s->profile,ST_ACH_GOOD_TONIC),"Bottled Fortune"));
     for(i=0;i<5;i++){
         st_ach_begin(s);assert(st_game_new(&g,93001u,(uint8_t)i));
@@ -257,7 +285,18 @@ int main(void){
         g.game_over=ST_CAREER_DEFEAT;st_ach_observe(s,&g);
         assert(!st_ach_has(s->profile,ST_ACH_HARD_PLUS));
     }
-    assert(s->discovered_core==7u && !st_ach_discovery_offer(s,1u,93005u));
+    assert(s->discovered_core==7u);
+    {STAchievementState candidate;unsigned seed;uint8_t seen=0u,offer=st_ach_discovery_offer(s,1u,93005u);
+     for(seed=0u;seed<100u;seed++)seen|=st_ach_discovery_offer(s,1u,seed);
+     assert(seen==7u && offer && !st_ach_discovery_offer(s,0u,93005u));
+     assert(!st_ach_prepare_career(s,&candidate,1u,2u,0u,3u,21u,93005u));
+     assert(!st_ach_prepare_career(s,&candidate,1u,2u,offer==1u?2u:1u,3u,21u,93005u));
+     assert(st_ach_prepare_career(s,&candidate,1u,2u,offer,3u,21u,93005u));
+     assert(st_game_new(&g,93005u,3u));g.campaign.moon_bought=1u;g.current=ST_EVENT_UTOPIA;
+     st_scores_clear(&scores);assert(st_career_finish(&g,&scores,ST_CAREER_CHARTERED));
+     st_ach_observe(&candidate,&g);assert(st_ach_has(candidate.profile,ST_ACH_HARD_PLUS));
+     assert(!st_ach_has(s->profile,ST_ACH_HARD_PLUS));
+    }
     for(i=0u;i<3u;i++){
         STAchievementState candidate;
         assert(st_ach_prepare_career(s,&candidate,1u,1u,(uint8_t)(1u<<i),1u,21u,0u));
@@ -308,7 +347,7 @@ int main(void){
     st_ach_begin(s);st_ach_sync_progress(s,UINT16_MAX);
     assert(st_ach_has(s->profile,ST_ACH_LEGEND) && !st_ach_has(s->new_this_career,ST_ACH_LEGEND));
     assert(!st_ach_has(players[0].profile,ST_ACH_LEGEND));
-    test_moonshot();test_silent_cargo();test_flight_school();test_completionist();test_crew_and_trust();
+    test_close_call();test_moonshot();test_silent_cargo();test_flight_school();test_completionist();test_crew_and_trust();
     printf("PASS: %u achievement definitions, %u implemented in host lab; profile isolation, named story facts and victory gates\n",ST_ACH_COUNT,ST_ACH_COUNT);
     return 0;
 }

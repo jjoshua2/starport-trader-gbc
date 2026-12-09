@@ -119,7 +119,8 @@ These are not player-facing options or achievement modes.
 Hard+ discovery is a profile-level unlock on confirmed creation, not a win.
 The strict access model uses actual committed moon victories: one for NG+,
 Hard+ and original Impossible in the post-v1 menu, two for Impossible+.
-The 25-point cap remains. No repeat draws among undiscovered core scenarios.
+The 25-point cap remains. No repeat draws among undiscovered core scenarios;
+when all three are discovered, Hard+ draws from all three so it remains replayable.
 
 Impossible+ v2 and v3 are experimental standalone presets on original
 Impossible: tougher enemy gear/crew, increased pirate presence in already

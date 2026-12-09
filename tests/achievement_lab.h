@@ -72,7 +72,7 @@ void st_ach_sale(STAchievementState *state,const STGame *before,const STGame *af
 void st_ach_cargo_transition(STAchievementState *state,const STGame *before,const STGame *after,
     uint8_t departed,uint8_t sold_good);
 void st_ach_quest(STAchievementState *state,uint8_t accepted_event);
-void st_ach_encounter(STAchievementState *state,const STGame *before,const STGame *after,uint8_t outcome);
+void st_ach_encounter(STAchievementState *state,const STGame *before,uint8_t outcome,const STEncounterEvidence *evidence);
 void st_ach_observe(STAchievementState *state,const STGame *g);
 void st_ach_story(const STAchievementState *state,const STGame *g,STAchievementStory *out);
 uint8_t st_ach_story_valid(const STAchievementStory *story);

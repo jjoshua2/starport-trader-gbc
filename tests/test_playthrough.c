@@ -360,6 +360,9 @@ static uint32_t apply(STGame *s,STHighScores *rank,Command c){
 static int run(unsigned op,unsigned a,unsigned b,uint32_t qty){
     uint32_t r;
     int ok;
+#ifdef ST_ACHIEVEMENT_LAB
+    STEncounterEvidence evidence={0},restored_evidence={0};
+#endif
     if(stats.attempted>=cfg.max_commands && op!=FINISH)return 0;
     last=(Command){op,a,b,qty};
     memcpy(&before,&g,sizeof(g));
@@ -367,8 +370,18 @@ static int run(unsigned op,unsigned a,unsigned b,uint32_t qty){
     if(cfg.trace)fprintf(stderr,"TRACE seed=%" PRIu32 " %s d=%u #%u day=%u world=%u cash=%" PRIu32
         " hull=%u rng=%" PRIu32 " %s %u %u %" PRIu32 "\n",seed,names[policy],difficulty,
         stats.attempted,g.days,g.current,g.credits,g.hull,g.galaxy.rng_state,commands[op],a,b,qty);
-    r=apply(&g,&scores,last);
-    require(apply(&twin,&twin_scores,last)==r,"restored twin returned another result");
+#ifdef ST_ACHIEVEMENT_LAB
+    if(op==ACT){
+        r=st_game_encounter_action_evidence(&g,(uint8_t)a,&evidence);
+        require(st_game_encounter_action_evidence(&twin,(uint8_t)a,&restored_evidence)==r,"restored twin returned another result");
+        require(evidence.escape_hull==restored_evidence.escape_hull && evidence.escape_max_hull==restored_evidence.escape_max_hull &&
+            evidence.hostile_escape==restored_evidence.hostile_escape,"restored encounter evidence diverged");
+    }else
+#endif
+    {
+        r=apply(&g,&scores,last);
+        require(apply(&twin,&twin_scores,last)==r,"restored twin returned another result");
+    }
     require(!memcmp(&g,&twin,sizeof(g)) && scores_equal(&scores,&twin_scores),"restored twin diverged");
     ok=op==BORROW || op==REPAY || op==FINISH ? r!=0 :
         op>=ACT && op<=JETTISON ? r!=ST_ENC_OUTCOME_INVALID : r==ST_TRADE_OK;
@@ -397,7 +410,7 @@ static int run(unsigned op,unsigned a,unsigned b,uint32_t qty){
          if(op==REPAY && before.debt && !g.debt)st_ach_record(as,ST_ACH_DEBT_FREE);
          if(op==QUEST)st_ach_quest(as,st_campaign_event(&before));
          if(op==JUMP)st_ach_record(as,ST_ACH_SINGULARITY);
-         if(op>=ACT && op<=JETTISON)st_ach_encounter(as,&before,&g,(uint8_t)r);
+         if(op>=ACT && op<=JETTISON)st_ach_encounter(as,&before,(uint8_t)r,&evidence);
          st_ach_observe(as,&g);
         }
 #endif
