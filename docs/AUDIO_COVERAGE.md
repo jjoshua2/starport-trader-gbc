@@ -18,14 +18,15 @@ Original title motif, dock/encounter loops, menu move/confirm/cancel, warp and s
 | Failed quest acknowledgement, police fines/arrest, surrender, artifact loss, ransom, automatic safety stop | Alert |
 | Attack attempt, flee attempt, revealed hull/shield damage | Combat, evade, hit or shield |
 | Opponent defeated, player destroyed, escape pod rescue | Win, loss, rescue |
-| End of animated approach | Landing or contact |
+| End of animated approach; passive pass to next contact or port | Landing or contact |
 | Manual save | Save |
 | Jettison and dumping | Discard |
 
 Result cues replace generic button beeps; one effects voice is intentional. Reduced-motion travel uses the warp cue without a second arrival cue. Idle autosaves and automatic service/news remain quiet. No audio for unpublished combat rounds or redraws.
 
 ## Remaining work / listening acceptance
-- Flight Academy simulated actions and achievement jingle when the achievement branch lands (not on base main at audit time).
+- Flight Academy now uses the same navigation, transaction, warp, service, equipment, combat and simulated-save cues, with no writes to gameplay or SRAM.
+- Achievement jingle when the achievement branch lands (not on base main at audit time).
 - Consider hardware noise effects for laser/impact and continuous warp sequencing after bank and listening tests.
 - Measure soundtrack cadence during blocking render/save/generation work: foreground loop advances audio once per sampled VBlank, so long work can stretch playback.
 - Emulator tests check title/menu, settings, dock/encounter tracks and actual bank success, denial and manual save sound. Add scenario coverage for other effects and all endings.

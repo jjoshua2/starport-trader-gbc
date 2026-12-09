@@ -540,7 +540,12 @@ static void accept_encounter_action(uint8_t act){
         enc_choice=enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING?st_game_encounter_round_focus(&game,act):0u;
         enc_last_action=act;
     }
-    st_audio_encounter(enc_feedback,act);
+    /* Passive progress into a fresh contact or port also gets a cue.
+     * Preserve meaningful combat/trade/rescue outcomes instead of
+     * overriding their result with a landing sound. */
+    if(enc_feedback==ST_ENC_OUTCOME_ADVANCED && act==ST_ENC_ACTION_IGNORE)
+        st_audio_play(game.encounter.active?ST_AUDIO_CONTACT:ST_AUDIO_LAND);
+    else st_audio_encounter(enc_feedback,act);
     if(enc_feedback!=ST_ENC_OUTCOME_INVALID){
         if(game.game_over){
             (void)st_career_finish(&game,&scores,ST_CAREER_DEFEAT);
@@ -1119,6 +1124,7 @@ static void press(uint8_t key){
                 if(game.game_over){
                     (void)st_career_finish(&game,&scores,ST_CAREER_DEFEAT);
                     save_result();
+                    st_audio_play(ST_AUDIO_LOSS);
                     page=PAGE_ENDING;draw();return;
                 }
                 jump_mode=map_local=0u;
