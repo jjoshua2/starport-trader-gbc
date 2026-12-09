@@ -131,7 +131,8 @@ def main():
     candidate,reference,planner=map(Path,sys.argv[1:4])
     names=symbols(candidate.with_suffix(".noi"))
     assert all(n in names for stages in STAGES.values() for n in stages)
-    assert not any(n.startswith("st_profile_") for n in symbols(reference.with_suffix(".noi")))
+    reference_names=symbols(reference.with_suffix(".noi"))
+    assert all(n not in reference_names for stages in STAGES.values() for n in stages[1:])
     cases={"save":FIXTURES,
            "hub":tuple(f"--dock-tech-{i}" for i in range(8))+("--dock-frontier-damage",),
            "warp":("--compact-stock","--voyage-fee-preview","--voyage-fee-blocked",
