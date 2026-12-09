@@ -43,6 +43,12 @@ static void amount(uint32_t value){
         if(digit!='0'||started||i==9u){putchar(digit);started=1u;}
     }
 }
+#ifdef ST_VOYAGE_AMOUNT_FAST
+/* Reuse the existing bank-local decimal kernel, including the GBDK
+ * cursor advancement. No string or switchable-bank pointer crosses
+ * this interface. */
+void st_service_print_amount(uint32_t value) ST_GAME_BANKED {amount(value);}
+#endif
 #ifndef ST_SERVICE_REDRAW_REFERENCE
 /* Complete padded fields replace old digits without clearing first.
  * Restrict width where the adjacent cells belong to a gauge or mural. */

@@ -22,9 +22,6 @@ ST_PROFILE_POINT(warp_done)
 #include "trade_screen.h"
 #include "port_ui.h"
 #include "ui_colors.h"
-#ifdef ST_VOYAGE_AMOUNT_PACKET
-#include "ui_text_row.h"
-#endif
 #define TILE_TECH_SHADE 204u /* low/high far, low/high reachable */
 #define TILE_STAR_FAR 208u
 #define TILE_STAR_REACHABLE 209u
@@ -506,24 +503,20 @@ void st_move_galaxy_target(const STGame *g,uint8_t selected,uint8_t jump,uint8_t
 void st_draw_galaxy_map(const STGame *g,uint8_t selected) ST_RENDER_BANKED {
     st_draw_galaxy_map_mode(g,selected,0u,ST_SYSTEMS);
 }
+#ifdef ST_VOYAGE_AMOUNT_FAST
+/* Bank 3 is nearly full. Share the already-proven division-free
+ * console formatter in service bank 30 instead of emitting another
+ * decimal tile-packet implementation here. The banked call receives
+ * only a scalar, uses the existing console position, and restores
+ * the caller's ROM bank. All labels, coordinates, colors and wrapping
+ * retain the original renderer. */
+extern void st_service_print_amount(uint32_t value) ST_RENDER_BANKED;
+#define amount st_service_print_amount
+#else
 static void amount(uint32_t n){
     uint32_t div=100000000UL;
     while(div>1UL && n<div)div/=10UL;
     while(div){putchar((char)('0'+n/div));n%=div;div/=10UL;}
-}
-#ifdef ST_VOYAGE_AMOUNT_PACKET
-/* Existing bounded integer tile formatter, no software division.
- * Fall back to the exact console behavior if a field would overflow. */
-static void voyage_amount_row(uint8_t y,const char *label,uint32_t value){
-    uint8_t row[ST_TEXT_COLUMNS],n=st_text_u32(row,0u,value);
-    uint8_t len=(uint8_t)strlen(label),i;
-    if((uint16_t)len+n>ST_TEXT_COLUMNS){
-        gotoxy(0u,y);printf("%s",label);amount(value);return;
-    }
-    for(i=n;i>0u;--i)row[len+i-1u]=row[i-1u];
-    st_text_append(row,0u,label);
-    VBK_REG=VBK_TILES;
-    set_bkg_tiles(0u,y,len+n,1u,row);
 }
 #endif
 static void draw_gauge(uint8_t row,uint16_t value,uint16_t capacity);
@@ -557,17 +550,9 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
     ST_PROFILE_MARK(warp_target);
     gotoxy(0,8);
     if(preview.status==ST_TRAVEL_NO_FUNDS || jump){
-#ifdef ST_VOYAGE_AMOUNT_PACKET
-        voyage_amount_row(8u,"Need cash: ",preview.required_cash);
-#else
         printf("Need cash: ");amount(preview.required_cash);
-#endif
     }else{
-#ifdef ST_VOYAGE_AMOUNT_PACKET
-        voyage_amount_row(8u,"Cash charge: ",preview.cash_paid);
-#else
         printf("Cash charge: ");amount(preview.cash_paid);
-#endif
     }
     gotoxy(0,9);printf("Distance: %u",(unsigned)dist);
     gotoxy(0,10);printf("Fuel: %u/%u",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
@@ -578,21 +563,13 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
     if(jump){gotoxy(0,11);printf("No fuel or time cost");}
     else if(wormhole){gotoxy(0,11);printf("Wormhole: %u cr",(unsigned)(25u*st_game_fuel_cost(g)));}
     else {gotoxy(0,11);printf("Fuel cost: %u",(unsigned)dist);}
-#ifdef ST_VOYAGE_AMOUNT_PACKET
-    if(services)voyage_amount_row(12u,jump?"Reserve: ":"Crew/cover: ",services);
-#else
     if(services){gotoxy(0,12);printf(jump?"Reserve: ":"Crew/cover: ");amount(services);}
-#endif
     gotoxy(0,13);
     if(shown_error==ST_TRAVEL_DEBT_LIMIT)printf("DEBT LIMIT: NO WARP");
     else if(shown_error==ST_TRAVEL_NO_FUNDS)printf("CANT PAY TRIP COSTS");
     else if(shown_error==ST_TRAVEL_WILD_UNARMED)printf("WILD NEEDS BEAM");
     else if(shown_error!=ST_TRADE_OK)printf("TRAVEL UNAVAILABLE");
-#ifdef ST_VOYAGE_AMOUNT_PACKET
-    else if(!jump && preview.interest)voyage_amount_row(13u,"Interest: ",preview.interest);
-#else
     else if(!jump && preview.interest){printf("Interest: ");amount(preview.interest);}
-#endif
     if(shown_error!=ST_TRADE_OK)st_ui_color_row(13u,ST_UI_DANGER);
     else if(!jump && preview.interest)st_ui_color_row(13u,ST_UI_CAUTION);
     gotoxy(0,14);printf(error==ST_TRAVEL_WILD_UNARMED?"Leave Wild behind?":jump?"Use singularity?":"Confirm voyage?");
@@ -601,17 +578,9 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
     if(preview.status==ST_TRADE_OK){
         st_ui_color_row(17u,preview.debt_added?ST_UI_CAUTION:ST_UI_INFO);
         gotoxy(0,17);
-#ifdef ST_VOYAGE_AMOUNT_PACKET
-        if(preview.debt_added)voyage_amount_row(17u,"Debt added: ",preview.debt_added);
-#else
         if(preview.debt_added){printf("Debt added: ");amount(preview.debt_added);}
-#endif
         else if(jump)printf("Cash charge: 0");
-#ifdef ST_VOYAGE_AMOUNT_PACKET
-        else voyage_amount_row(17u,"After fees: ",g->credits-preview.cash_paid);
-#else
         else {printf("After fees: ");amount(g->credits-preview.cash_paid);}
-#endif
     }
     ST_PROFILE_MARK(warp_done);
 }
