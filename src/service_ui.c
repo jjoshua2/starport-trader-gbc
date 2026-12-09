@@ -140,7 +140,7 @@ void st_draw_ship_service_hint(const STGame *g,uint8_t choice) ST_GAME_BANKED {
 }
 /* Shared slim gauges, bank-0 tiles 204..212; landscape owns bank 1. */
 static const palette_color_t dock_selected[4]={
-    RGB(7,17,22),RGB(13,22,25),RGB(25,28,27),RGB(31,31,26)
+    RGB(4,11,15),RGB(13,22,25),RGB(25,28,27),RGB(31,31,26)
 };
 static void dock_gauge(uint8_t x,uint8_t row,uint16_t value,uint16_t cap){
     uint8_t band=st_gauge_band(value,cap);
