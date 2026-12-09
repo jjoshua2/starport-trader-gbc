@@ -145,7 +145,7 @@ void st_trade_render_clear(void) ST_TRADE_RENDER_BANKED {
 /* Full render and arrow-only render always use the same footer policy. */
 static void market_footer(const STGame *g,uint8_t selected,uint8_t selling){
     static const char *const labels[]={
-        "A: Quantity","No local quote","None aboard","Out of stock",
+        "A: QUANTITY","No local quote","None aboard","Out of stock",
         "Repay debt first","Cargo hold full","Cargo bays reserved","Not enough credits"
     };
     uint8_t status=st_trade_screen_status(g,selected,selling);

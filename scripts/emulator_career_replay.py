@@ -122,7 +122,7 @@ class Playthrough:
         self.choose(goods, current, good)
         lines = self.rows()
         assert lines[2].startswith(mode) and lines[first + good].startswith(">"), lines
-        assert lines[16] == "A: Quantity", lines
+        assert lines[16] == "A: QUANTITY", lines
         prior_cash = int(lines[2].split(":")[-1])
         price, available = map(int, lines[first + good].split()[-2:])
         self.press("a")
@@ -136,7 +136,7 @@ class Playthrough:
         # the last owned unit. Wait for the completed market, not a promise
         # that another transaction is possible.
         after = self.wait_until(lambda rows: rows[2].startswith(mode)
-            and rows[17] == "B: Back" and rows[first + good].startswith(">"))
+            and rows[17] == "B: BACK" and rows[first + good].startswith(">"))
         assert int(after[first + good].split()[-1]) == available - maximum, after
         expected_cash = prior_cash + (price * maximum if mode == "SELL" else -price * maximum)
         assert int(after[2].split(":")[-1]) == min(99999999, expected_cash), after

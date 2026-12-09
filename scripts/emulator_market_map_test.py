@@ -340,7 +340,7 @@ def check_quest_navigation(build_rom,planner,directory):
         layout=read_map_layout(emulator,planner)
         snapshot=bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])
         open_hub_option(emulator,"GALAXY MAP")
-        assert screen_lines(emulator)[17]=="U/D ALL L/R QUEST"
+        assert screen_lines(emulator)[17]=="U/D: ALL L/R: QUEST"
         press(emulator,"right")
         first=screen_lines(emulator)
         assert first[14] in ("Japori","Utopia") and first[16]=="A:WARP B:BACK QUEST",first

@@ -124,6 +124,6 @@ void st_draw_trade_dialog(const STGame *g,uint8_t selected,uint8_t dumping,uint8
         st_draw_trade_values(g,selected,(uint8_t)(dumping==5u || (!dumping && tab_sell)),quantity,maxq,0u,price);
         gotoxy(0,14);printf("UP/DN +/-1");
         gotoxy(0,15);printf("LEFT/RIGHT +/-5");
-        gotoxy(0,16);printf("SEL: Max / 1");
-        gotoxy(0,17);printf("A: OK  B: Cancel");
+        gotoxy(0,16);printf("SEL: MAX / 1");
+        gotoxy(0,17);printf("A: OK  B: CANCEL");
 }

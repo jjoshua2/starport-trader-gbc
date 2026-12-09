@@ -352,7 +352,7 @@ def check_tech_docks(rom,planner):
                     press(p,"down") # Career wraps to Market.
                     assert complete_map(p)==first
                     # Existing direct shortcuts must work with the spatial signs.
-                    press(p,"left");assert screen_lines(p)[17]=="B: Back"
+                    press(p,"left");assert screen_lines(p)[17]=="B: BACK"
                     press(p,"b")
                     press(p,"right");assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
                     press(p,"b")

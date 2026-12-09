@@ -728,7 +728,7 @@ def check_quest_route_cues(build_rom, planner, out):
                 if flag=="--quest-navigator":
                     press(p,"b")
                     open_hub_option(p,"GALAXY MAP")
-                    assert screen_lines(p)[17]=="U/D ALL L/R QUEST"
+                    assert screen_lines(p)[17]=="U/D: ALL L/R: QUEST"
                     press(p,"right")
                     first=screen_lines(p)[14]
                     press(p,"right")

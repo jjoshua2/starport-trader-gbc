@@ -381,8 +381,8 @@ static void draw(void){
         gotoxy(0,2);printf("%s  Cr:",tab_sell?"SELL":"BUY");print_credits(game.credits);
 #endif
         st_draw_market_prices(&game,good,tab_sell);
-        gotoxy(0,15);printf("%s",tab_sell ? "L/R Tabs SEL: Dump" : "LEFT/RIGHT Buy/Sell");
-        gotoxy(0,17);printf("B: Back");
+        gotoxy(0,15);printf("%s",tab_sell ? "L/R: TABS SEL: DUMP" : "L/R: BUY / SELL");
+        gotoxy(0,17);printf("B: BACK");
 #ifdef ST_UI_FONT_PREVIEW
 #ifndef ST_HUB_RESIDENT_REFERENCE
         if(!(terminal_report_roundtrip&ST_HUB_RETAIN_EMPHASIS))

@@ -171,7 +171,7 @@ void st_draw_name_editor(void) __banked {
     gotoxy(0,4);printf("FIRST     SURNAME");
     st_ui_color_row(4u,ST_UI_HEADING);
     draw_column(0u);draw_column(1u);
-    gotoxy(0,11);printf("L/R COLUMN U/D NAME");
+    gotoxy(0,11);printf("L/R:COL U/D:NAME");
     gotoxy(0,12);printf("START: REFRESH");
     gotoxy(0,13);printf("SELECT: CUSTOM");
     draw_duplicate(15u);
