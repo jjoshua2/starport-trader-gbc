@@ -199,15 +199,23 @@ static uint8_t local_dma_wait(uint8_t count){
  * BG boundary at 128. Short chunks retain the old window; the long
  * chunk may start only in the much earlier checked window. LCD stays
  * enabled. Any failure takes the existing sparse CPU fallback. */
+#ifdef ST_LOCAL_COLD_DMA_ENABLED
+static uint8_t local_cache_dma_transfer(uint8_t total){
+#else
 uint8_t st_local_cache_try_dma(void) ST_GAME_BANKED {
+#endif
     uint16_t tile,source,destination;
     uint8_t count,done,attempt;
+#ifndef ST_LOCAL_COLD_DMA_ENABLED
 #ifdef ST_LOCAL_PACKED_CACHE
     uint8_t total=packed_count;
 #else
     const uint8_t total=ST_LOCAL_CACHE_COLS*ST_LOCAL_CACHE_ROWS;
 #endif
     if(!valid || _cpu!=CGB_TYPE ||
+#else
+    if(_cpu!=CGB_TYPE ||
+#endif
 #ifndef ST_ALWAYS_DOUBLE_SPEED
        (KEY1_REG&0x80u) ||
 #endif
@@ -250,5 +258,14 @@ uint8_t st_local_cache_try_dma(void) ST_GAME_BANKED {
     }
     return 1u;
 }
+#ifdef ST_LOCAL_COLD_DMA_ENABLED
+uint8_t st_local_cache_try_dma(void) ST_GAME_BANKED {
+    return valid && local_cache_dma_transfer(packed_count);
+}
+uint8_t st_local_cache_publish_raster(uint8_t count) ST_GAME_BANKED {
+    if(valid || count>ST_LOCAL_CACHE_COLS*ST_LOCAL_CACHE_ROWS)return 0u;
+    return local_cache_dma_transfer(count);
+}
+#endif
 #endif
 #endif

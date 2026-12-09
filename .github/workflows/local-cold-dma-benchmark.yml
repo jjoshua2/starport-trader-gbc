@@ -1,0 +1,52 @@
+name: Cold local chart cache-first raster publication
+on:
+  pull_request:
+    paths:
+      - 'src/local_chart.c'
+      - 'src/local_chart_cache.c'
+      - 'src/local_chart_cache.h'
+      - 'scripts/emulator_local_cold_dma.py'
+      - '.github/workflows/local-cold-dma-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: local-cold-dma-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ST_TEST_ALWAYS_DOUBLE_SPEED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+        with:
+          clock-policy: build-default
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build identical scheduler and clock policy, with and without cold DMA
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/cold-control.gbc CLOCK_POLICY=double LOCAL_PRECACHE_SLICES=3 2>&1 | tee build/cold-control.log
+          make ROM=build/cold-dma.gbc CLOCK_POLICY=double LOCAL_PRECACHE_SLICES=3 GBC_CPPFLAGS=-DST_LOCAL_COLD_DMA 2>&1 | tee build/cold-dma.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/cold-{control,dma}.log; then exit 1; fi
+          make build/career-replay-planner
+      - name: Immediate, partial, prepared and dense native parity
+        run: python scripts/emulator_local_cold_dma.py build/cold-dma.gbc build/cold-control.gbc build/career-replay-planner --clock-pair
+      - name: Full emulator regression on opt-in cold DMA candidate
+        timeout-minutes: 8
+        run: make ROM=build/cold-dma.gbc CLOCK_POLICY=double LOCAL_PRECACHE_SLICES=3 GBC_CPPFLAGS=-DST_LOCAL_COLD_DMA test-emulator-parallel
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: local-cold-dma-failure-logs
+          path: |
+            build/emu-logs/*.log
+            build/cold-control.log
+            build/cold-dma.log
+          if-no-files-found: ignore

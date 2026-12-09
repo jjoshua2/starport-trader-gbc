@@ -44,6 +44,13 @@ void st_local_cache_seal(uint8_t *key) ST_GAME_BANKED;
 void st_local_cache_copy(uint8_t *live,uint16_t offset,uint16_t size,uint8_t restore) ST_GAME_BANKED;
 #ifndef ST_LOCAL_CACHE_DMA_REFERENCE
 uint8_t st_local_cache_try_dma(void) ST_GAME_BANKED;
+#if defined(ST_LOCAL_COLD_DMA) && defined(ST_ALWAYS_DOUBLE_SPEED) && defined(ST_LOCAL_PACKED_CACHE) && defined(ST_LOCAL_MARKER_CACHE_ENABLED) && !defined(ST_LOCAL_PACKET_REFERENCE)
+#define ST_LOCAL_COLD_DMA_ENABLED
+/* Only the foreground renderer may use this before sealing. All rows
+ * and their dense IDs must already be complete; no valid cache or
+ * marker record is published by the transfer itself. */
+uint8_t st_local_cache_publish_raster(uint8_t count) ST_GAME_BANKED;
+#endif
 #endif
 #endif
 #endif

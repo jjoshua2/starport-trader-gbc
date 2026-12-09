@@ -96,12 +96,16 @@ static void publish_strip(Strip *strip,uint8_t row,uint8_t *next){
     uint8_t n=st_local_pack_tiles(strip->pixels,strip->used,COLS,row,*next);
     if(n){
         st_local_cache_copy(strip->pixels,(uint16_t)*next<<4u,(uint16_t)n<<4u,0u);
+#ifndef ST_LOCAL_COLD_DMA_ENABLED
         VBK_REG=VBK_ATTRIBUTES;
         set_bkg_data(*next,n,strip->pixels);
+#endif
         *next+=n;
     }
+#ifndef ST_LOCAL_COLD_DMA_ENABLED
     VBK_REG=VBK_TILES;
     set_bkg_tiles(1u,2u+row,COLS,1u,strip->used);
+#endif
     st_local_cache_copy(strip->used,ST_LOCAL_CACHE_TILE_BYTES+(uint16_t)row*COLS,COLS,0u);
 }
 #else
@@ -546,7 +550,13 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
 #endif
 #ifdef ST_LOCAL_PARTIAL_ENABLED
         if(prepared && row<prepared-1u){
+#ifdef ST_LOCAL_COLD_DMA_ENABLED
+            /* Completed prefix patterns already live in WRAM4. Only
+             * read the row IDs to recover the dense append cursor. */
+            st_local_cache_copy(strip.used,ST_LOCAL_CACHE_TILE_BYTES+(uint16_t)row*COLS,COLS,1u);
+#else
             restore_strip(&strip,row);
+#endif
 #ifdef ST_LOCAL_PACKED_CACHE
             /* Dense IDs are assigned monotonically. Reconstruct the
              * append cursor from the last dynamic ID of each COMPLETE
@@ -571,6 +581,20 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
         publish_strip(&strip,row);
 #endif
     }
+#ifdef ST_LOCAL_COLD_DMA_ENABLED
+    if(!cached){
+        /* Finish all packed patterns and indices before exposing a
+         * new raster. Reuse the same guarded VBlank DMA implementation
+         * as a warm hit. Do not seal until marker records are complete.
+         * If a transfer is unavailable or interrupted, restore EVERY
+         * row by the existing CPU path (including any prior prefix). */
+        if(st_local_cache_publish_raster(next_tile)){
+            st_local_cache_copy(strip.pixels,ST_LOCAL_CACHE_TILE_BYTES,COLS*ROWS,1u);
+            VBK_REG=VBK_TILES;
+            set_bkg_tiles(1u,2u,COLS,ROWS,strip.pixels);
+        }else for(row=0u;row<ROWS;row++)restore_strip(&strip,row);
+    }
+#endif
 #ifdef ST_LOCAL_MARKER_CACHE_ENABLED
     if(cached)st_local_markers_restore();
     else{
