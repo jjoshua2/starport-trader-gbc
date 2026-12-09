@@ -41,11 +41,17 @@ def trial(rom, initial, delay, expected=None, candidate=False):
             last_audio=None
             units=0
             auditing=True
+            errors=[]
             def live_bank():
                 assert (p.memory[0xff70]&7)<=1,("spare bank escaped worker",p.memory[0xff70])
             def hook(name,fn):
                 bank,addr=names[name]
-                p.hook_register(bank,addr,fn,None)
+                # PyBoy Cython callbacks may swallow raised exceptions.
+                def checked(context):
+                    if errors:return
+                    try:fn(context)
+                    except Exception as error:errors.append(error)
+                p.hook_register(bank,addr,checked,None)
             def audio(_):
                 nonlocal last_audio,units
                 live_bank()
@@ -85,6 +91,7 @@ def trial(rom, initial, delay, expected=None, candidate=False):
             ready=None
             for frame in range(1,721):
                 p.tick(1)
+                if errors:raise RuntimeError('native worker hook failed') from errors[0]
                 if frame==2:p.button_release("a")
                 if seals and ready is None:ready=frame
                 if frame>=22 and (delay is None and ready is not None or
@@ -94,12 +101,14 @@ def trial(rom, initial, delay, expected=None, candidate=False):
             if delay is None:
                 # Let the last worker and its next audio boundary finish.
                 p.tick(2)
+                if errors:raise RuntimeError('native worker hook failed') from errors[0]
                 assert not active and gaps and seals
             page(p,"hub")
             before=cartridge(p);wram=protected(p)
             was_ready=bool(seals);prior=len(transfers)
             auditing=False  # Ordinary synchronous chart rendering may take several frames.
             result=transition(p,"b","local-direct",expected)
+            if errors:raise RuntimeError('native worker hook failed') from errors[0]
             if delay is None:
                 assert was_ready and len(transfers)>prior,"prepared cache must use DMA"
                 assert all(144<=ly<=148 for ly in transfers[prior:]),transfers[prior:]
