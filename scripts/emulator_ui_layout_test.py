@@ -289,7 +289,7 @@ def check(p, out):
         rows = screen_lines(p)
         if " ".join(row for row in rows[9:14] if row) == HEADLINE:
             break
-        assert "DOWN: NEXT" in rows, rows
+        assert "A/DOWN: NEXT" in rows, rows
         press(p, "down")
     else:
         raise AssertionError("Long headline was missing")

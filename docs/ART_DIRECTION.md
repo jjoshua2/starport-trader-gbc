@@ -118,3 +118,7 @@ Owner-approved staged approach (#187/#266): T0–1 frontier, T2–3 masonry trad
 ### Owner text-theme clarification (December 9, #385)
 
 Use the Navigator dark background for service consent/flight-tip screens, including the icon backing and unselected answer; do not treat tips as paper. The newspaper is an intentional in-world paper exception: a centered medium original publication masthead in dark printed ink, warm ivory paper, dated local edition and printed rules, with a dark game-control footer. Preserve every original story, publication name, charge, controls and headline wrapping; no extra press or fictional news. Owner approved the earlier focus color previews, not the new complete ROM or these new designs yet.
+
+### Newspaper front-page and page-turn direction
+
+Owner prefers yellowed ivory paper and near-black blue ink with restrained colored editorial cuts, not strict grayscale. Use original publication mastheads, a 20-column readable font, strong article typography and printed rules. Unpaid cover has generic original port/planet art and real edition price; no paid headline, hidden state or new facts before purchase. Paid pages show each original headline in full and add a small illustration only in unused rows. A buys/turns the next page/returns to Port Report after the last story, B always leaves, Up/Down remain direct browsing. The three-stage corner fold is limited to deliberate A turns, skipped in reduced motion; no extra fee, RNG or save state. Actual ROM, latency and physical/owner review required.

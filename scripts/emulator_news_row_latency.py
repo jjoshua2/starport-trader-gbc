@@ -52,7 +52,7 @@ def exercise(rom,initial,fixture,expected=None):
             rows=step("select","entry")
             assert rows[17]=="B: PORT REPORT",rows
             if fixture in ("--news-browse","--news-refusal"):
-                assert rows[3]=="PORT NEWSPAPER" and rows[15]=="A: BUY",rows
+                assert rows[6]=="Buy today\'s edition?" and rows[15]=="A: BUY",rows
                 rows=step("a","purchase")
             if fixture=="--news-refusal":
                 assert rows[13]=="Not enough credits" and rows[15]=="A: BUY",rows
@@ -61,7 +61,7 @@ def exercise(rom,initial,fixture,expected=None):
                 assert rows[5]=="HEADLINE 1",rows
                 count=1
                 # Visit every available page; compare both forward and reverse.
-                while rows[15]=="DOWN: NEXT":
+                while rows[15]=="A/DOWN: NEXT":
                     count+=1
                     assert count<=128
                     rows=step("down",f"next-{count}")
@@ -83,7 +83,7 @@ def exercise(rom,initial,fixture,expected=None):
             assert rows[0]=="PORT REPORT",rows
             rows=step("select","reopen")
             if fixture=="--news-refusal":
-                assert rows[3]=="PORT NEWSPAPER",rows
+                assert rows[6]=="Buy today\'s edition?",rows
             else:
                 assert rows[5]=="HEADLINE 1",rows
             if fixture in ("--news-refusal","--news-paid-long"):

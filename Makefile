@@ -239,7 +239,7 @@ $(error Wide quest scenes require ST_UI_FONT_PREVIEW)
 endif
 $(ROM): src/quest_offer_draw.h $(foreach flag,$(QUEST_ENABLED_FLAGS),$(QUEST_SOURCES_$(flag)))
 endif
-$(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h src/news_text.h src/news_personal.c
+$(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h src/news_text.h src/news_personal.c src/news_art.c src/news_art.h src/news_art_tiles.h
 $(ROM): src/mercenary.c src/mercenary.h src/mercenary_ui.c src/mercenary_ui.h src/personnel_art.c src/personnel_art.h src/personnel_tiles.h
 $(ROM): src/cargo_quests.c src/cargo_quests.h
 $(ROM): src/boss_quests.c src/boss_quests.h src/experiment.c src/experiment.h src/rare_encounters.c src/rare_encounters.h src/rare_ui.c src/rare_ui.h

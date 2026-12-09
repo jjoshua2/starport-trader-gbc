@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include "news_ui.h"
 #include "news_text.h"
+#include "news_art.h"
 #include <string.h>
 static const char *const status_headlines[]={
     "", "War intensifies", "Plague spreads", "Severe drought",
@@ -17,40 +18,46 @@ static const char *const prefixes[]={
     "Reports of:", "News of:", "New rumors of:", "Sources say:",
     "Notice:", "Evidence suggests:"
 };
+/* Track occupied headline rows; never place a decorative cut over text. */
+static uint8_t article_end;
+static uint8_t print_tile(char c,uint8_t heavy){
+#ifdef ST_UI_FONT_PREVIEW
+    if(heavy){
+        if(c>='A' && c<='Z')return ST_UI_EMPHASIS_BASE+c-'A';
+        if(c>='a' && c<='z')return ST_UI_EMPHASIS_BASE+26u+c-'a';
+        if(c==':')return ST_UI_EMPHASIS_BASE+52u;
+    }
+#else
+    (void)heavy;
+#endif
+    return (uint8_t)(c-' ');
+}
+static void news_span(uint8_t y,const char *s,uint8_t len,uint8_t heavy){
+    uint8_t i;
 #ifdef ST_NEWS_ROW_PREVIEW
-/* Publish the same ASCII console tiles as one bounded span. The ordinary
- * full-screen clear, paper palette, ornaments and story selection stay
- * unchanged. No persistent cache or cross-bank pointer. */
-static void news_span(uint8_t y,const char *s,uint8_t len){
-    uint8_t tiles[20],i;
-    for(i=0u;i<len;i++)tiles[i]=(uint8_t)(s[i]-' ');
+    uint8_t tiles[20];
+    for(i=0u;i<len;++i)tiles[i]=print_tile(s[i],heavy);
     VBK_REG=VBK_TILES;
     if(len)set_bkg_tiles(0u,y,len,1u,tiles);
+#else
+    VBK_REG=VBK_TILES;
+    for(i=0u;i<len;++i)set_bkg_tile_xy(i,y,print_tile(s[i],heavy));
+#endif
+    if(heavy && y>=9u && y<=13u && len && y>article_end)article_end=y;
 }
 static void line(uint8_t y,const char *s){
     uint8_t len=0u;
     while(len<20u && s[len])++len;
-    if(s[len]){gotoxy(0,y);printf("%s",s);}
-    else news_span(y,s,len);
+    news_span(y,s,len,(uint8_t)(y>=9u && y<=13u));
 }
-#else
-static void line(uint8_t y,const char *s){gotoxy(0,y);printf("%s",s);}
-#endif
-
-/* In-world printed edition: warm paper, dark editorial inks, centered
- * medium masthead and ruled dateline. Decorative hue conveys no gameplay
- * data. Palette 7 separates the game control footer from the newsprint.
- * Tiles 236..239 belong to this page, outside the console font. */
+/* Cream stock, near-black blue ink, and muted photo ink. Accent hue
+ * belongs only to editorial artwork, not market or quest signals. */
 #define NEWS_RULE_TILE 236u
 #define NEWS_PAPER RGB(31,30,25)
-static const palette_color_t masthead_ink[4][4]={
-    {NEWS_PAPER,RGB(21,27,31),RGB(9,17,25),RGB(3,8,15)},
-    {NEWS_PAPER,RGB(21,29,25),RGB(10,21,17),RGB(5,12,10)},
-    {NEWS_PAPER,RGB(27,22,29),RGB(22,12,24),RGB(13,5,16)},
-    {NEWS_PAPER,RGB(29,25,17),RGB(23,16,7),RGB(15,8,3)}
-};
-static const palette_color_t rule_ink[4]={NEWS_PAPER,RGB(26,22,12),RGB(13,18,21),RGB(4,10,15)};
-static const palette_color_t news_footer[4]={RGB(1,4,9),RGB(3,14,17),RGB(8,22,23),NEWS_PAPER};
+#define NEWS_INK RGB(2,4,10)
+static const palette_color_t masthead_ink[4]={NEWS_PAPER,RGB(24,23,19),RGB(13,14,17),NEWS_INK};
+static const palette_color_t rule_ink[4]={NEWS_PAPER,RGB(25,23,18),RGB(12,14,19),NEWS_INK};
+static const palette_color_t news_footer[4]={NEWS_INK,RGB(8,12,19),RGB(19,22,24),NEWS_PAPER};
 static const uint8_t rule_tiles[4u*16u]={
     /* left cap, repeating fine double rule, right cap */
     0,0,0,0,0x18,0x18,0x3f,0x20,0x3f,0x20,0x18,0x18,0,0,0,0,
@@ -62,7 +69,9 @@ static const uint8_t rule_tiles[4u*16u]={
 static void paper_header(const STGame *g,uint8_t paid){
     uint8_t row=paid?6u:5u;
     st_ui_colors_begin(0u);
-    set_bkg_palette(1u,1u,masthead_ink[g->current&3u]);
+    set_bkg_palette(0u,1u,masthead_ink);
+    set_bkg_palette(1u,1u,masthead_ink);
+    set_bkg_palette(2u,1u,masthead_ink);
     set_bkg_palette(6u,1u,rule_ink);
     set_bkg_palette(7u,1u,news_footer);
     set_bkg_data(NEWS_RULE_TILE,4u,rule_tiles);
@@ -86,18 +95,10 @@ static void paper_header(const STGame *g,uint8_t paid){
 static void wrapped(uint8_t y,const char *s,uint8_t rows){
     while(*s && rows--){
         uint8_t len=0u,space=0u;
-#ifndef ST_NEWS_ROW_PREVIEW
-        uint8_t i;
-#endif
-        while(len<20u && s[len]){if(s[len]==' ')space=len;len++;}
+        while(len<20u && s[len]){if(s[len]==' ')space=len;++len;}
         if(s[len] && s[len]!=' ' && space)len=space;
-#ifdef ST_NEWS_ROW_PREVIEW
-        news_span(y++,s,len);
-#else
-        gotoxy(0,y++);
-        for(i=0u;i<len;i++)printf("%c",s[i]);
-#endif
-        s+=len;while(*s==' ')s++;
+        news_span(y++,s,len,1u);
+        s+=len;while(*s==' ')++s;
     }
 }
 /* Entry is exclusively from Port Report, which already loads the 53
@@ -135,34 +136,28 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
     STNewsStory story;
     char detail[ST_NEWS_DETAIL_BYTES];
     paper_header(g,g->news_paid);
+    draw_masthead(g);
+    article_end=8u;
     if(!g->news_paid){
-        masthead("PORT NEWSPAPER");
         line(6,"Buy today's edition?");
-        gotoxy(0,8);printf("Price: %u cr",(unsigned)(g->difficulty+1u));
-        line(10,"Free to reread until");
-        line(11,"your next voyage.");
-        st_ui_color_row(8u,ST_UI_INFO);
+        gotoxy(0,7);printf("Price: %u cr",(unsigned)(g->difficulty+1u));
+        st_news_art(0u,8u);
+        /* Ordinary body text here must not use paid headline weight. */
+        news_span(11u,"Free to reread until",20u,0u);
+        news_span(12u,"your next voyage.",17u,0u);
         if(feedback==ST_TRADE_NO_FUNDS){
-            line(13,"Not enough credits");st_ui_color_row(13u,ST_UI_DANGER);
+            news_span(13u,"Not enough credits",18u,0u);st_ui_color_row(13u,ST_UI_DANGER);
         }
         line(15,"A: BUY");line(17,"B: PORT REPORT");return;
     }
-    draw_masthead(g);
-    if(!st_news_story(g,index,&story))return;
+    if(!st_news_story(g,index,&story)){
+        line(9,"No major reports.");
+        line(15,"A: CLOSE");line(17,"B: PORT REPORT");return;
+    }
     gotoxy(0,5);printf("HEADLINE %u",(unsigned)index+1u);
     line(7,st_system_names[story.world]);
     st_ui_color_row(5u,ST_UI_INFO);
     st_ui_color_row(7u,ST_UI_INFO);
-    /* Only style explicit, already-displayed stories. No quote/price or
-     * remote world fields are consulted; economic events stay neutral. */
-    if(story.kind==ST_NEWS_BOSS_WIN ||
-       (story.kind==ST_NEWS_EVENT && story.prefix==ST_PORT_MEDICINE_DELIVERY)){
-        st_ui_color_row(9u,ST_UI_GOOD);st_ui_color_row(10u,ST_UI_GOOD);
-    }else if(story.kind==ST_NEWS_MONSTER ||
-       (story.kind==ST_NEWS_EVENT && (story.prefix==ST_PORT_JAPORI ||
-        story.prefix==ST_PORT_INVASION || story.prefix==ST_PORT_GEMULON_FAILED))){
-        st_ui_color_row(9u,ST_UI_CAUTION);st_ui_color_row(10u,ST_UI_CAUTION);
-    }
     if(st_news_detail_text(g,&story,detail)){
         wrapped(9u,detail,5u);
     }else if(story.kind==ST_NEWS_MOON){
@@ -213,7 +208,13 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
         if(story.world!=g->current)line(9,prefixes[story.prefix]);
         line(10,status_headlines[story.kind]);
     }
+    /* Short headlines get a small printed editorial cut in otherwise
+     * unused space. Longer ones keep every text line; no new story facts. */
+    if(article_end<=10u)
+        st_news_art(story.kind==ST_NEWS_MOON?1u:
+            (story.kind==ST_NEWS_DRAGONFLY || story.kind==ST_NEWS_SCARAB ||
+             story.kind==ST_NEWS_EXPERIMENT || story.kind==ST_NEWS_BOSS_WIN)?2u:0u,11u);
     if(index)line(14,"UP: PREVIOUS");
-    if(st_news_story(g,(uint8_t)(index+1u),&story))line(15,"DOWN: NEXT");
+    line(15,st_news_story(g,(uint8_t)(index+1u),&story)?"A/DOWN: NEXT":"A: CLOSE");
     line(17,"B: PORT REPORT");
 }

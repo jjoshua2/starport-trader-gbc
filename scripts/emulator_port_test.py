@@ -173,11 +173,14 @@ def check_port_report(emulator):
     press(emulator, "select")
     press(emulator, "select")
     rows = screen_lines(emulator)
-    assert "PORT NEWSPAPER" in rows and "Price: 3 cr" in rows, rows
+    assert rows[15]=="A: BUY" and "Price: 3 cr" in rows and rows[6]=="Buy today's edition?", rows
     def news_attrs(row):
         return bytes(emulator.memory[1,0x9800+32*row:0x9800+32*row+20])
     assert news_attrs(3)==news_attrs(4)==bytes([1])*20
-    assert news_attrs(5)==bytes([6])*20 and news_attrs(8)==bytes([2])*20
+    assert news_attrs(5)==bytes([6])*20
+    for y in range(8,11):
+        assert news_attrs(y)[5:15]==bytes([11])*10
+    assert len(emulator.screen.image.convert("RGB").crop((40,64,120,88)).getcolors())==4
     assert rows[0]=="LOCAL EDITION" and "Day " in rows[1],rows
     assert news_attrs(2)==news_attrs(16)==bytes([6])*20
     assert news_attrs(17)==bytes([7])*20

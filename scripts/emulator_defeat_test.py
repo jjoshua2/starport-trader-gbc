@@ -181,6 +181,7 @@ def read_console_span(p,row,x=0,width=20,preview=None):
     _,heading=font_preview_data()
     result=[]
     for tile,at in zip(tiles,attrs):
+        # Actual bank-1 newspaper art is masked by screen_lines below.
         i=tile-EMPHASIS_BASE
         if not at&8 and 0<=i<len(EMPHASIS_CHARS):
             addr=glyph_address(p,tile)
@@ -434,6 +435,18 @@ def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     preview=preview_font_active(emulator)
     rows=[read_console_span(emulator,row,preview=preview).strip() for row in range(18)]
+    if rows[0]=="LOCAL EDITION" and rows[17]=="B: PORT REPORT":
+        # Ignore only the known picture/rule cells, with exact native
+        # bank and tile sequence. Do not mask ordinary headline glyphs.
+        for y in (2,5,6,16):
+            off=0x9800+32*y
+            if bytes(emulator.memory[1,off:off+20])==bytes([6])*20:rows[y]=""
+        for first in (8,11):
+            offsets=[0x9800+32*y+5 for y in range(first,first+3)]
+            if all(bytes(emulator.memory[1,off:off+10])==bytes([11])*10 and
+                   list(emulator.memory[0,off:off+10])==list(range(i*10,i*10+10))
+                   for i,off in enumerate(offsets)):
+                for y in range(first,first+3):rows[y]=""
     # Only mask actual published bank-1 dock tiles, not text or partial
     # screen data. Hub has a larger 8x9 viewport; service keeps 5x6.
     # Recover logical labels only from the actual native glyph tile

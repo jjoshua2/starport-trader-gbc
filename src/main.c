@@ -921,11 +921,13 @@ static void press(uint8_t key){
         if(key & J_B)page=PAGE_PORT_REPORT;
         else if(!game.news_paid && (key & J_A)){
             news_feedback=st_news_buy(&game);
-            if(news_feedback==ST_TRADE_OK)mark_dirty();
+            if(news_feedback==ST_TRADE_OK){mark_dirty();st_news_turn();}
         }else if(game.news_paid){
             STNewsStory story;
             if((key & J_UP) && news_index)--news_index;
-            else if((key & J_DOWN) && st_news_story(&game,(uint8_t)(news_index+1u),&story))++news_index;
+            else if((key & (J_DOWN|J_A)) && st_news_story(&game,(uint8_t)(news_index+1u),&story)){
+                ++news_index;if(key & J_A)st_news_turn();
+            }else if(key & J_A)page=PAGE_PORT_REPORT;
         }
     }else if(page==PAGE_QUEST_LOG){
         if(key & J_B)page=quest_return;
