@@ -8,7 +8,6 @@ on:
       - 'src/flight_practice.h'
       - 'tests/test_achievement_lab.c'
       - 'tests/test_achievement_save.c'
-      - 'tests/test_achievement_import.c'
       - 'tests/test_achievement_experience.c'
       - 'src/save_codec.c'
       - 'src/save_codec.h'
@@ -37,8 +36,6 @@ jobs:
           build/test_achievement_lab
           build/test_achievement_save
           build/test_achievement_experience
-      - name: Rehearse offline migration using actual native v17 codec
-        run: make -j4 CC=${{ matrix.compiler }} test-achievement-migration
       - name: Compare actual classic careers with and without observer
         shell: bash
         run: |

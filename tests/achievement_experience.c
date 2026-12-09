@@ -1,11 +1,14 @@
 /* Host-only presentation and opt-in legacy gameplay. GPL-2.0-or-later */
 #include "achievement_experience.h"
 #include "career.h"
+#include "mercenary.h"
 #include <stdio.h>
 #include <string.h>
 
 static unsigned category(unsigned id){
-    if(st_ach_catalog[id].hidden)return 4u;
+    if(st_ach_catalog[id].hidden)return 5u;
+    if(id==ST_ACH_FULL_CREW)return 1u;
+    if(id==ST_ACH_TRUSTED)return 3u;
     if(id<=8u)return 0u;
     if(id<=13u)return 1u;
     if(id<=25u)return 2u;
@@ -16,7 +19,7 @@ void st_ach_page(const STAchievementState *s,uint8_t cat,unsigned page,STAchieve
     unsigned i,index=0;
     memset(out,0,sizeof(*out));
     if(cat>=ST_ACH_CATEGORIES)return;
-    for(i=0u;i<ST_ACH_COUNT;i++)if(st_ach_catalog[i].active && category(i)==cat){
+    for(i=0u;i<ST_ACH_COUNT;i++)if(category(i)==cat){
         uint8_t earned=st_ach_has(s->profile,i);
         ++out->total;out->earned+=earned;
         if(index++/ST_ACH_PAGE_ROWS==page){
@@ -30,9 +33,13 @@ void st_ach_page(const STAchievementState *s,uint8_t cat,unsigned page,STAchieve
 unsigned st_ach_progress(const STAchievementState *s,const STGame *g,unsigned id,unsigned *goal){
     unsigned n=0,i;
     *goal=1u;
-    if(id>=ST_ACH_COUNT || !st_ach_catalog[id].active)return 0u;
+    if(id>=ST_ACH_COUNT)return 0u;
+    /* No numerical hints about unearned hidden goals. */
+    if(st_ach_catalog[id].hidden && !st_ach_has(s->profile,id))return 0u;
     switch(id){
     case ST_ACH_COMPLETIONIST:n=st_ach_completion_progress(s,goal);break;
+    case ST_ACH_FULL_CREW:*goal=ST_ACH_CREW_GOAL;n=g?st_mercenary_count(g):0u;break;
+    case ST_ACH_TRUSTED:*goal=ST_ACH_TRUSTED_RECORD;n=g && g->police_score>0?(unsigned)g->police_score:0u;break;
     case ST_ACH_FLEET:
         *goal=ST_BUYABLE_SHIPS;
         for(i=0u;i<ST_BUYABLE_SHIPS;i++)n+=(s->purchased_models>>i)&1u;
@@ -40,7 +47,7 @@ unsigned st_ach_progress(const STAchievementState *s,const STGame *g,unsigned id
     case ST_ACH_ACE:*goal=25u;n=s->pirate_victories;break;
     case ST_ACH_EXPLORER:case ST_ACH_CARTOGRAPHER:
         *goal=id==ST_ACH_EXPLORER?30u:ST_SYSTEMS;
-        for(i=0u;i<ST_SYSTEMS;i++)n+=st_game_visited(g,(uint8_t)i)!=0u;
+        if(g)for(i=0u;i<ST_SYSTEMS;i++)n+=st_game_visited(g,(uint8_t)i)!=0u;
         break;
     case ST_ACH_ALL_DIFFICULTIES:
         *goal=ST_DIFFICULTIES;

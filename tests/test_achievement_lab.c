@@ -5,6 +5,7 @@
 #include "boss_quests.h"
 #include "cargo_quests.h"
 #include "experiment.h"
+#include "mercenary.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -93,6 +94,36 @@ static void test_silent_cargo(void){
         assert(st_ach_has(s.profile,ST_ACH_SMUGGLER));
     }
 }
+/* Use the real hire command at two real mercenary home ports. The port
+ * position and ship are fixture setup; this is not a frequency sample. */
+static void test_crew_and_trust(void){
+    STAchievementState s={0},other={0};
+    assert(st_game_new(&g,93210u,2u));
+    g.ship_type=ST_SHIP_GRASSHOPPER;
+    g.current=g.mercenaries.home[0];
+    assert(st_mercenary_hire(&g,2u)!=ST_TRADE_OK);
+    st_ach_observe(&s,&g);assert(!st_ach_has(s.profile,ST_ACH_FULL_CREW));
+    assert(st_mercenary_hire(&g,1u)==ST_TRADE_OK);
+    st_ach_observe(&s,&g);assert(!st_ach_has(s.profile,ST_ACH_FULL_CREW));
+    g.current=g.mercenaries.home[1];
+    assert(st_mercenary_hire(&g,2u)==ST_TRADE_OK);
+    g.encounter.arrival_pending=1u;st_ach_observe(&s,&g);
+    assert(!st_ach_has(s.profile,ST_ACH_FULL_CREW));
+    g.encounter.arrival_pending=0u;st_ach_observe(&s,&g);
+    assert(st_ach_has(s.profile,ST_ACH_FULL_CREW) && st_ach_has(s.career,ST_ACH_FULL_CREW));
+    assert(st_mercenary_dismiss(&g,1u)==ST_TRADE_OK);
+    st_ach_observe(&s,&g);assert(st_ach_has(s.profile,ST_ACH_FULL_CREW));
+    st_game_set_police_score(&g,ST_ACH_TRUSTED_RECORD-1);
+    st_ach_observe(&s,&g);assert(!st_ach_has(s.profile,ST_ACH_TRUSTED));
+    st_game_set_police_score(&g,ST_ACH_TRUSTED_RECORD);
+    g.encounter.arrival_pending=1u;st_ach_observe(&s,&g);
+    assert(!st_ach_has(s.profile,ST_ACH_TRUSTED));
+    g.encounter.arrival_pending=0u;st_ach_observe(&s,&g);
+    assert(st_ach_has(s.profile,ST_ACH_TRUSTED) && st_ach_has(s.career,ST_ACH_TRUSTED));
+    assert(!st_ach_has(other.profile,ST_ACH_FULL_CREW) && !st_ach_has(other.profile,ST_ACH_TRUSTED));
+    st_ach_begin(&s);assert(!st_ach_has(s.career,ST_ACH_FULL_CREW) && !st_ach_has(s.career,ST_ACH_TRUSTED));
+    assert(st_ach_has(s.profile,ST_ACH_FULL_CREW) && st_ach_has(s.profile,ST_ACH_TRUSTED));
+}
 void test_flight_school(void);
 /* Synthetic aggregate fixtures: leave each possible prerequisite missing. */
 static void test_completionist(void){
@@ -100,10 +131,10 @@ static void test_completionist(void){
     for(missing=0u;missing<ST_ACH_COUNT;missing++){
         STAchievementState s={0},bad;
         uint8_t wire[ST_ACH_STATE_BYTES];
-        if(!st_ach_catalog[missing].active || missing==ST_ACH_COMPLETIONIST)continue;
-        for(i=0u;i<ST_ACH_COUNT;i++)if(i!=missing && i!=ST_ACH_COMPLETIONIST && st_ach_catalog[i].active)
+        if(missing==ST_ACH_COMPLETIONIST)continue;
+        for(i=0u;i<ST_ACH_COUNT;i++)if(i!=missing && i!=ST_ACH_COMPLETIONIST)
             s.profile[i>>3]|=(uint8_t)(1u<<(i&7u));
-        assert(st_ach_completion_progress(&s,&goal)==60u && goal==61u);
+        assert(st_ach_completion_progress(&s,&goal)==62u && goal==63u);
         assert(st_ach_state_valid(&s) && !st_ach_record(&s,ST_ACH_COMPLETIONIST));
         bad=s;bad.profile[ST_ACH_COMPLETIONIST>>3]|=1u<<(ST_ACH_COMPLETIONIST&7u);
         assert(!st_ach_state_valid(&bad));
@@ -126,24 +157,24 @@ static void test_completionist(void){
     }
 }
 int main(void){
-    unsigned i,j,active=0;
+    unsigned i,j;
     STAchievementState *s=&players[0];
     STAchievementStory story;
     for(i=0;i<ST_ACH_COUNT;i++){
         assert(st_ach_catalog[i].title && strlen(st_ach_catalog[i].title)<=20u);
         for(j=0;j<i;j++)assert(strcmp(st_ach_catalog[i].title,st_ach_catalog[j].title));
-        active+=st_ach_catalog[i].active;
+        assert(st_ach_catalog[i].requirement && *st_ach_catalog[i].requirement);
     }
     assert(!st_ach_record(s,ST_ACH_FLIGHT_SCHOOL));
     assert(!st_ach_record(s,128u));
     assert(!st_ach_record(s,ST_ACH_ALL_DIFFICULTIES));
     assert(!st_ach_record(s,ST_ACH_LEGEND));
-    assert(active==62u);
+    assert(ST_ACH_COUNT==64u && ST_ACH_MASK_BYTES==8u);
     assert(!strcmp(st_ach_title(s->profile,ST_ACH_GOOD_TONIC),"???"));
     assert(!strcmp(st_ach_requirement(s->profile,ST_ACH_GOOD_TONIC),"Hidden achievement"));
     assert(!strcmp(st_ach_title(s->profile,ST_ACH_FLIGHT_SCHOOL),"Flight School"));
     assert(!st_ach_record(s,ST_ACH_COMPLETIONIST));
-    assert(!st_ach_title(s->profile,ST_ACH_RETIRED_SCARCE));
+    assert(!st_ach_title(s->profile,ST_ACH_COUNT));
     assert(st_game_new(&g,93000u,2u));
     assert(st_career_copy_name(g.commander_name,"MIRA VOSS"));
     before=g;st_ach_observe(s,&g);assert(!memcmp(&g,&before,sizeof(g)));
@@ -277,7 +308,7 @@ int main(void){
     st_ach_begin(s);st_ach_sync_progress(s,UINT16_MAX);
     assert(st_ach_has(s->profile,ST_ACH_LEGEND) && !st_ach_has(s->new_this_career,ST_ACH_LEGEND));
     assert(!st_ach_has(players[0].profile,ST_ACH_LEGEND));
-    test_moonshot();test_silent_cargo();test_flight_school();test_completionist();
-    printf("PASS: %u achievement definitions, %u implemented in host lab; profile isolation, named story facts and victory gates\n",ST_ACH_COUNT,active);
+    test_moonshot();test_silent_cargo();test_flight_school();test_completionist();test_crew_and_trust();
+    printf("PASS: %u achievement definitions, %u implemented in host lab; profile isolation, named story facts and victory gates\n",ST_ACH_COUNT,ST_ACH_COUNT);
     return 0;
 }

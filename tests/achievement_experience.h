@@ -2,7 +2,7 @@
 #ifndef ST_ACHIEVEMENT_EXPERIENCE_H
 #define ST_ACHIEVEMENT_EXPERIENCE_H
 #include "save_codec.h"
-#define ST_ACH_CATEGORIES 5u
+#define ST_ACH_CATEGORIES 6u
 #define ST_ACH_COLUMNS 20u
 #define ST_ACH_PAGE_ROWS 8u
 #define ST_LEGACY_REWARD 600u

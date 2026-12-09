@@ -491,22 +491,6 @@ build/test_playthrough-achievements-persist: $(PROFILE_SOURCES) $(ACHIEVEMENT_LA
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_LAB -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
 
-# Offline native v17 conversion rehearsal; no SDCC or actual cartridge input.
-build/achievement-v17-fixture: $(PROFILE_SOURCES) tests/achievement_v17_fixture.c $(TEST_HEADERS)
-	mkdir -p build
-	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@
-
-build/test_achievement_import: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_achievement_import.c $(TEST_HEADERS)
-	mkdir -p build
-	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
-
-.PHONY: test-achievement-migration
-test-achievement-migration: build/achievement-v17-fixture build/test_achievement_import
-	./build/achievement-v17-fixture build/achievement-v17-fixture.sav
-	./build/test_achievement_import build/achievement-v17-fixture.sav
-	./build/achievement-v17-fixture build/achievement-v17-legend.sav --legend
-	./build/test_achievement_import build/achievement-v17-legend.sav --legend
-
 build/test_playthrough-challenge-achievements: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_playthrough.c tests/challenge_lab.c $(TEST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_CHALLENGE_LAB -DST_ACHIEVEMENT_LAB -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@

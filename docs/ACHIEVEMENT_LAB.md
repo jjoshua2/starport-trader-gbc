@@ -1,13 +1,13 @@
 # Achievement prototype (#159, #79)
 
 Host-only experiment. No changes to v1 gameplay, save bytes, SRAM ownership,
-career IDs, ROM menus or NG+ unlock rules. The 64 proposed IDs in
-tests/achievement_catalog.def are stable within this experiment, not a
-released compatibility contract. All 62 nonretired IDs have prototype criteria; two scenario IDs are retired
-and cannot be awarded. Titles fit 20 columns. Hidden titles
+career IDs, ROM menus or NG+ unlock rules. The 64 IDs in tests/achievement_catalog.def are all meaningful player goals.
+There are no disabled, retired, or experimental achievements. The two obsolete modifier badges are replaced with Crewed Up (two
+named mercenaries aboard) and Trusted Captain (Trusted police rank, 10+).
+No released save exists, so there is no compatibility obligation. Titles fit 20 columns. Hidden titles
 and descriptions are revealed only after earning the achievement.
 
-Three 16-byte masks distinguish lifetime unlocks, accomplishments by this
+Three 8-byte masks distinguish lifetime unlocks, accomplishments by this
 captain, and first-ever unlocks in this career. A repeat feat can matter in
 news even when the achievement is already unlocked. An in-memory signed
 counter tracks net port-sale margin (including zero-cost acquired cargo).
@@ -37,12 +37,12 @@ are never used as frequency samples. Profiles are in memory, four isolated
 roles. The separate private persistence runner below compares the same
 observations across CRC checkpoints. No new gameplay RNG calls or rules.
 
-After the v1 acceptance gate: settle released IDs, design CRC-atomic
-persistence, add production event hooks, browser/toasts,
-tutorial and challenge completion, then optional achievement-driven legacy
-stories. The owner confirmed there are no existing player saves: pre-release
-format migration is not required. Retain the native import rehearsal as a
-regression fixture, not a release gate; protect released saves after release.
+The owner requested the complete achievement experience directly, without
+waiting for v1 acceptance or maintaining pre-release compatibility.
+Use the final catalog, atomic persistence, actual controller UI, gameplay
+event hooks, challenge completion and named legacy integration on this PR.
+No existing saves need migration; remove the offline importer and its
+extra history-incomplete state. Protect released saves after release.
 Preserve the four player banks and both save copies. #168 historically
 measured 2958 cartridge bytes per record and 1137 bytes of headroom per
 copy; current native host fixtures measure 2971 bytes before the trailer.
@@ -51,20 +51,19 @@ These are different ABIs, not a cartridge layout promise.
 ## Private CRC persistence experiment
 
 A second host executable uses an explicitly non-cartridge format marker
-0xA617 and appends 276 bytes to each CRC-covered record: 116 bytes of
-explicit little-endian achievement state (three 16-byte masks, signed
+0xA717 and appends 163 bytes to each CRC-covered record: 83 bytes of
+explicit little-endian achievement state (three 8-byte masks, signed
 64-bit port margin, two purchased-model masks, pirate count, pending
-wormhole flag, 16-byte acknowledged mask and 27-byte assignment snapshot and 3-byte mode metadata, one discovery mask, four highest-difficulty bytes, incomplete-history marker
-and controlled-cargo proof byte), plus 160 bytes for five pairs of story/new-story masks.
+wormhole flag, 8-byte acknowledged mask and 27-byte assignment snapshot and 3-byte mode metadata, one discovery mask, four highest-difficulty bytes and controlled-cargo proof byte), plus 80 bytes for five pairs of story/new-story masks.
 The archive uses the existing corresponding captain names and rotates
 with the existing five-entry legacy history. There is no new captain ID.
 The real schema-17 cartridge and default host codec retain their existing
-layout; the private test format is deliberately not a v1 migration.
+layout; the current achievement format is separate until integrated.
 
 The experiment serializes achievements with the same record CRC and
 commit magic as the game, rankings and progress. An invalid proposed
 achievement state cannot publish a new record. The decoder rejects
-pending/unknown flags and inconsistent mask subsets; read state only
+invalid aggregate flags and inconsistent mask subsets; read state only
 after successful game recovery. Test both CRC copies, cancelled commits,
 corruption in the achievement bytes, replay of final results, profile
 isolation, signed margin, bounded history rotation and repeated feats.
@@ -72,8 +71,8 @@ One thousand full careers must produce identical in-memory versus
 persisted achievement telemetry, plus 100 careers with repeated
 checkpoints and simulated interrupted writes. These runs use the same
 rules and seed pairs, not extra independent samples. The proposed
-276-byte addition fits the measured 1,137-byte per-copy headroom, but
-actual SDCC encoding, migration and UI remain future work.
+163-byte addition fits the measured 1,137-byte per-copy headroom, but
+actual SDCC encoding and UI integration still require validation.
 
 New criteria: Fleet Collector (all ten actual ship purchases across the
 profile), Through the Gate (completed wormhole, not rescued/arrested/lost),
@@ -84,11 +83,10 @@ progress count and the 25-point budget rule. The private writer stages the
 profile-only award with the same CRC/commit marker as the fifth result,
 never on a purchase or re-observation. Retirement, repeat result saves,
 rollback to four wins and other profiles cannot earn it. The ordinary
-observer derives it from the committed count too. Native import backfills
-it as acknowledged when the prior count proves five wins. No extra bytes
+observer derives it from the committed count too. No extra bytes
 or named-career story fact.
-The achievement catalog is still provisional; do not treat these
-thresholds or the private layout as final production commitments.
+This is the complete intended catalog; balance thresholds remain subject to
+measured attainability and playtesting, not compatibility constraints.
 
 ## Flight School and Starport Legend
 
@@ -100,8 +98,8 @@ service, equipment, auto-combat and retreat, simulated save and replay. The
 future cartridge adapter must commit the selected profile even before a real
 career exists. This is not yet a live ROM hook.
 
-Starport Legend automatically unlocks when all 61 other active achievements
-are present in one profile, excluding the two retired IDs and itself. Both
+Starport Legend automatically unlocks when all 63 other achievements
+are present in one profile, excluding only itself. Both
 career and profile-wide award paths update this aggregate. Browser progress
 shows the earned prerequisite count. Neither new achievement is a named
 career fact. Tests leave each possible prerequisite missing in turn and
@@ -122,8 +120,7 @@ This is cargo margin, not total voyage profit after fees or bribes. No award
 for merely buying, same-port resale, or an in-flight trade. A later proven
 journey can qualify previously acquired cargo, including zero-basis salvage.
 The private CRC trailer gains one byte; old experimental saves are intentionally
-not compatible, and native v17 import initializes proof to zero without
-backfilling speculative history. No production hooks or cartridge changes.
+not compatible; no old-format migration or speculative backfill is needed. No production hooks or cartridge changes.
 
 ## Moonshot (speed-victory calibration)
 
@@ -131,10 +128,7 @@ Provisional **200 days inclusive**, any original difficulty or supported
 scenario (not obsolete diagnostic variants). This is a completed moon
 victory, not buying the moon, retirement, or defeat. Existing recorded days
 prove the milestone; no extra timer, save bytes, economy or RNG changes.
-The offline native importer backfills only proven archived/current moon
-results with qualifying days, already acknowledged, without fabricating
-first-time facts. The normal atomic result commit and rollback carry the
-award and named story together.
+The atomic result commit and rollback carry the award and named story together.
 
 Measured on the corrected engine at `56fe30d`, before enabling the award.
 Use the provisional risk-reserve/news/finance merchant (`--focus-growth 19`),
@@ -167,7 +161,8 @@ The native read-only browser accepts a private lab save (one bank or the
 full four-bank dump): `make build/achievement-browser`, then
 `build/achievement-browser SAVE [1..4]`. The view model uses 20-column
 rows, categories, unlocked/implemented totals, hidden requirements,
-and progress on tracked goals. Pending catalog IDs are not shown.
+and progress on tracked goals. Every catalog entry is shown exactly once. Mastery and hidden discoveries
+have distinct categories; unearned secrets show only ??? with no numeric hints.
 It never writes the save. Safe-port notification batches distinguish
 unseen lifetime unlocks from repeated feats, and their acknowledgment
 mask is CRC-covered. The caller must acknowledge only after displaying
@@ -201,7 +196,7 @@ flags plus the appropriate Hard+/Impossible+ achievement; no classic
 difficulty clear. Completing the three core scenarios unlocks profile-wide
 All-Rounder, not a single captain's accomplishment; the bonus network is separate. Legacy diagnostic
 profiles do not award modifier or classic mastery. Final tuning and live
-NG+ access/migration still require the accepted v1 baseline and human
+NG+ access and balance still require cartridge integration and human
 playtesting. No automatic rewards for achievements.
 
 ## Revised scenario progression (supersedes the six-knob product proposal)
@@ -235,33 +230,4 @@ independently for matched-seed experiments. They do not simulate the unlock
 progression or a live cartridge menu. The production adapter must read the
 actual committed moon count, verify the staged game allocation and scenario,
 and commit both together. Resume must restore rules from the saved metadata
-rather than rerolling. No released save migration is implemented yet.
-
-## Offline native schema-17 migration rehearsal
-
-The separate host-only importer accepts exactly four 8 KiB banks of the
-same native ABI's schema-17 records. It reads the source without modifying
-it, validates original CRC and current semantic game/legacy bounds, and
-rewraps the existing complete game/ranking/progress/history prefix with
-an explicit achievement trailer. Both valid snapshots keep their original
-sequence numbers; a single surviving record is duplicated. Unreadable
-nonempty banks abort the entire import, leaving the output untouched.
-Stage all five story masks separately from the checked native record: each
-legacy-entry read revalidates its CRC, so writing converted masks into the
-record before the last read would reject otherwise valid multi-entry history.
-Preserve the two end-of-bank metadata bytes and erased/empty banks. No
-ordinary ending save is executed during import, so completed-career and
-moon counts cannot increment merely because a result is imported.
-
-Backfill only the archived proven quest bits and unambiguous moon wins,
-plus current captain's proven quest facts. Do not infer action counters,
-first-time story flags, prior purchases, full trade profit or hidden feats
-from incomplete history. Imported flags are already acknowledged. An
-explicit one-byte incomplete-history marker blocks full-career net-profit
-and small-ship victory awards until the next genuinely new career. The
-private trailer is now 276 bytes (version 0xA617); earlier lab files are
-not release saves. Actual cartridge schema-17 has a different raw ABI
-and is deliberately rejected, as are unknown versions. A real in-place
-power-loss-safe cartridge migration still needs the accepted final v1
-layout, SDCC-specific validation and hardware tests. This is an offline
-rehearsal, not a released converter or authorization to overwrite SRAM.
+rather than rerolling. No pre-release save migration is needed.

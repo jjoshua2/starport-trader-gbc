@@ -7,7 +7,7 @@ static uint8_t ram[ST_SAVE_RAM_BANK_BYTES];
 static STGame game;
 static STAchievementState state;
 int main(int argc,char **argv){
-    static const char *const labels[]={"Getting started","Economy","Exploration","Combat","Mastery / secrets"};
+    static const char *const labels[]={"Getting started","Economy","Exploration","Combat","Mastery","Discoveries"};
     FILE *f;
     unsigned cat=0,page=0,i,goal,n,slot=1u;
     char cmd[32],headline[96];
@@ -33,7 +33,8 @@ int main(int argc,char **argv){
         else if(cmd[0]>='1' && cmd[0]<='8' && (i=(unsigned)(cmd[0]-'1'))<view.count){
             unsigned id=view.ids[i];
             n=st_ach_progress(&state,&game,id,&goal);
-            printf("%s\n%s\n%u/%u\n",st_ach_title(state.profile,id),st_ach_requirement(state.profile,id),n,goal);
+            printf("%s\n%s\n",st_ach_title(state.profile,id),st_ach_requirement(state.profile,id));
+            if(!st_ach_catalog[id].hidden || st_ach_has(state.profile,id))printf("%u/%u\n",n,goal);
         }
     }
     if(st_legacy_headline(&state,headline))printf("%s\n",headline);

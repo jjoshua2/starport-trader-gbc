@@ -5,15 +5,17 @@
 #error Achievement lab is not part of the v1 cartridge
 #endif
 #include "game.h"
-#define ST_ACH_MASK_BYTES 16u
+#define ST_ACH_MASK_BYTES 8u
 #define ST_ACH_COUNT 64u
 #define ST_ACH_MOONSHOT_DAYS 200u
+#define ST_ACH_TRUSTED_RECORD 10
+#define ST_ACH_CREW_GOAL 2u
 enum {
-#define ST_ACH(id,symbol,title,requirement,active,hidden,story) ST_ACH_##symbol=id,
+#define ST_ACH(id,symbol,title,requirement,hidden,story) ST_ACH_##symbol=id,
 #include "achievement_catalog.def"
 #undef ST_ACH
 };
-typedef struct { const char *title,*requirement; uint8_t active,hidden,story; } STAchievementInfo;
+typedef struct { const char *title,*requirement; uint8_t hidden,story; } STAchievementInfo;
 extern const STAchievementInfo st_ach_catalog[ST_ACH_COUNT];
 enum { ST_LEGACY_NONE, ST_LEGACY_OFFER, ST_LEGACY_ACCEPTED, ST_LEGACY_REPORT, ST_LEGACY_DONE };
 typedef struct {
@@ -28,12 +30,11 @@ typedef struct {
     uint16_t purchased_models,career_models,pirate_victories;
     uint8_t pending_wormhole,mode,modifier_mask,mode_difficulty;
     uint8_t discovered_core,scenario_best[4];
-    uint8_t history_incomplete; /* imported career lacks complete action history */
     uint8_t cargo_proof; /* bits 0/1: unchanged Blasters/Crystals from a known departure */
 } STAchievementState;
 /* Three masks + signed little-endian margin + three 16-bit counters + flag.
  * No native padding or compiler-dependent struct bytes in the trailer. */
-#define ST_ACH_STATE_BYTES (4u*ST_ACH_MASK_BYTES+8u+6u+1u+ST_SCORE_MAX_NAME+1u+6u+3u+5u+2u)
+#define ST_ACH_STATE_BYTES (4u*ST_ACH_MASK_BYTES+8u+6u+1u+ST_SCORE_MAX_NAME+1u+6u+3u+5u+1u)
 #define ST_ACH_CORE_SCENARIOS 7u
 #define ST_ACH_BONUS_NETWORK 8u
 uint8_t st_ach_max_budget(uint16_t moon_wins);
@@ -61,7 +62,7 @@ typedef struct {
     uint8_t facts[ST_ACH_MASK_BYTES],new_facts[ST_ACH_MASK_BYTES],ending;
 } STAchievementStory;
 uint8_t st_ach_has(const uint8_t *mask,unsigned id);
-/* Caller must supply a verified gameplay event. Pending IDs cannot be awarded.
+/* Caller must supply a verified gameplay event. Only verified catalog events may be awarded.
  * Returns one only on the first lifetime award. */
 uint8_t st_ach_record(STAchievementState *state,unsigned id);
 void st_ach_begin(STAchievementState *state);

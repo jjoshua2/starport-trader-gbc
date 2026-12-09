@@ -27,6 +27,7 @@ def main():
             wins += win
             masks[mask] += 1
             career = r["achievement_career"]
+            assert len(career)==8
             assert has(career, 34) == win
             eligible_quick = win and mode in (0,1,2,3) and r["days"]<=200
             assert has(career,51) == eligible_quick
@@ -35,7 +36,6 @@ def main():
                 assert has(career, 35+d) == (win and mode == 0 and d == r["difficulty"])
             for j in range(4):
                 assert has(career, 42+j) == (win and mode in (1,2) and mask == (1<<j))
-            assert not has(career,46) and not has(career,47)
             assert has(career, 41) == (win and mode == 2)
             assert has(career, 49) == (win and mode == 3)
             assert not has(career, 48)
