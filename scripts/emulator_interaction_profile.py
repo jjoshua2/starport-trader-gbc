@@ -134,6 +134,9 @@ def main():
     assert all((n in names)==marked for stages in STAGES.values() for n in stages[1:])
     reference_names=symbols(reference.with_suffix(".noi"))
     assert all(n not in reference_names for stages in STAGES.values() for n in stages[1:])
+    if "--require-warp-gain" in sys.argv:
+        assert "st_service_print_amount" in names,"shipping fast formatter missing"
+        assert "st_service_print_amount" not in reference_names,"reference must retain original formatter"
     cases={"save":FIXTURES,
            "hub":tuple(f"--dock-tech-{i}" for i in range(8))+("--dock-frontier-damage","--ui-layout-extremes"),
            "warp":("--compact-stock","--voyage-fee-preview","--voyage-fee-blocked",
@@ -154,6 +157,13 @@ def main():
     for kind,pairs in totals.items():
         print(f"FRAME_MEAN {kind} n={len(pairs)} old={statistics.mean(a for a,b in pairs):.3f}f new={statistics.mean(b for a,b in pairs):.3f}f max={max(a for a,b in pairs)}->{max(b for a,b in pairs)}f",flush=True)
     if not marked:
+        if "--require-warp-gain" in sys.argv:
+            warp=totals["warp"]
+            assert statistics.mean(a-b for a,b in warp)>=1.0,("insufficient warp gain",warp)
+            assert max(b for a,b in warp)<=6,("warp stretch goal missed",warp)
+            for kind,pairs in totals.items():
+                assert all(b<=a for a,b in pairs),(kind,"frame regression",pairs)
+            print("PASS: shipping default meets warp target without frame regressions",flush=True)
         print("PASS: uninstrumented candidate, exact screen/SRAM parity and frame bounds",flush=True)
         return
     for kind in STAGES:

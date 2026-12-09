@@ -503,13 +503,15 @@ void st_move_galaxy_target(const STGame *g,uint8_t selected,uint8_t jump,uint8_t
 void st_draw_galaxy_map(const STGame *g,uint8_t selected) ST_RENDER_BANKED {
     st_draw_galaxy_map_mode(g,selected,0u,ST_SYSTEMS);
 }
-#ifdef ST_VOYAGE_AMOUNT_FAST
+#if defined(ST_ALWAYS_DOUBLE_SPEED) && !defined(ST_VOYAGE_AMOUNT_REFERENCE)
 /* Bank 3 is nearly full. Share the already-proven division-free
  * console formatter in service bank 30 instead of emitting another
  * decimal tile-packet implementation here. The banked call receives
  * only a scalar, uses the existing console position, and restores
  * the caller's ROM bank. All labels, coordinates, colors and wrapping
- * retain the original renderer. */
+ * retain the original renderer. Enable on the measured permanent
+ * double-speed profile; loading-only and explicit A/B controls keep
+ * their original formatter. */
 extern void st_service_print_amount(uint32_t value) ST_RENDER_BANKED;
 #define amount st_service_print_amount
 #else

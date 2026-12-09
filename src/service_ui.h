@@ -13,7 +13,7 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
 void st_refresh_service(const STGame *g,uint8_t choice,uint8_t serviced,uint8_t changed) ST_GAME_BANKED;
 void st_refresh_shipyard(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED;
 #endif
-#ifdef ST_VOYAGE_AMOUNT_FAST
+#if defined(ST_ALWAYS_DOUBLE_SPEED) && !defined(ST_VOYAGE_AMOUNT_REFERENCE)
 void st_service_print_amount(uint32_t value) ST_GAME_BANKED;
 #endif
 #define ST_SHIPYARD_ACTION_COUNT 6u

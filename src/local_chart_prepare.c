@@ -364,5 +364,27 @@ void st_local_precache_tick(const STGame *g,uint8_t tracked,uint8_t arriving) ST
     if(line>=9u && line<144u)return;
     st_local_precache_work(g,tracked);
     st_local_precache_slice_end();
+#if defined(ST_LOCAL_PRECACHE_MULTISLICE) && defined(ST_ALWAYS_DOUBLE_SPEED)
+    /* Native CGB double speed supplies
+     * 912 CPU clocks per visible scanline instead of 456. Keep the
+     * original first-slice gate, original work units and publication
+     * order. At most two additional units may start before line 64:
+     * 80 lines leave 72,960 CPU clocks, above the existing measured
+     * 60,000-clock single-unit ceiling, with margin for loop/IRQ
+     * overhead. Never start a new unit in a later VBlank, and never
+     * expand the committed-arrival workload. The native benchmark
+     * must independently verify the complete audio/input tick gap.
+     * No extra WRAM, speculative gameplay writes, or busy waiting. */
+    if(!arriving){
+        uint8_t extra=2u;
+        while(extra-- && !st_local_cache_ready()){
+            uint8_t next=LY_REG;
+            if(next>=64u && (next<144u || line<144u || next<line))break;
+            line=next;
+            st_local_precache_work(g,tracked);
+            st_local_precache_slice_end();
+        }
+    }
+#endif
 }
 #endif
