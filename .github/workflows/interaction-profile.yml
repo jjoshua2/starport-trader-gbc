@@ -4,6 +4,9 @@ on:
     paths:
       - 'scripts/emulator_interaction_profile.py'
       - 'src/interaction_profile.h'
+      - 'src/service_ui.c'
+      - 'src/galaxy_render.c'
+      - 'src/save_codec.c'
       - '.github/workflows/interaction-profile.yml'
   workflow_dispatch:
 permissions:
@@ -14,7 +17,7 @@ concurrency:
 jobs:
   profile:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       ST_TEST_ALWAYS_DOUBLE_SPEED: '1'
     steps:
@@ -36,3 +39,18 @@ jobs:
           make build/career-replay-planner
       - name: Profile native stages with exact parity to the shipping clock control
         run: python scripts/emulator_interaction_profile.py build/interactions-profile.gbc build/interactions-control.gbc build/career-replay-planner
+
+      - name: Build opt-in measured kernels with and without stage markers
+        run: |
+          set -euo pipefail
+          flags="-DST_HUB_HUD_PACKET -DST_VOYAGE_AMOUNT_PACKET -DST_SAVE_CRC_ALT_PAGES"
+          make ROM=build/interactions-fast-profile.gbc CLOCK_POLICY=double GBC_CPPFLAGS="$flags -DST_INTERACTION_PROFILE" 2>&1 | tee build/interactions-fast-profile.log
+          make ROM=build/interactions-fast.gbc CLOCK_POLICY=double GBC_CPPFLAGS="$flags" 2>&1 | tee build/interactions-fast.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/interactions-fast*.log; then exit 1; fi
+      - name: Measure candidate stage costs against uninstrumented shipping control
+        run: python scripts/emulator_interaction_profile.py build/interactions-fast-profile.gbc build/interactions-control.gbc build/career-replay-planner
+      - name: Measure uninstrumented candidate frame costs and exact output
+        run: python scripts/emulator_interaction_profile.py build/interactions-fast.gbc build/interactions-control.gbc build/career-replay-planner --unmarked
+      - name: Full emulator suite on opt-in kernels (including interrupted saves)
+        timeout-minutes: 8
+        run: make ROM=build/interactions-fast.gbc CLOCK_POLICY=double GBC_CPPFLAGS="-DST_HUB_HUD_PACKET -DST_VOYAGE_AMOUNT_PACKET -DST_SAVE_CRC_ALT_PAGES" test-emulator-parallel

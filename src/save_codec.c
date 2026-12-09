@@ -77,6 +77,155 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         ; Fast path: D stays on the low-byte page between lookups.
         ; Alternate CRC register roles; after every even byte B is high.
 030$:
+#ifdef ST_SAVE_CRC_ALT_PAGES
+        ; Alternate low/high and high/low lookup order.
+        ; At every pair boundary B=high, C=low, D=low page.
+        ; Same volatile reads and CRC, two fewer page changes.
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(de)
+        ld c,a
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(de)
+        ld c,a
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(de)
+        ld c,a
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(de)
+        ld c,a
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(de)
+        ld c,a
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(de)
+        ld c,a
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(de)
+        ld c,a
+        ld a,(hl+)
+        xor b
+        ld e,a
+        ld a,(de)
+        ld b,a
+        inc d
+        ld a,(de)
+        xor c
+        ld c,a
+        ld a,(hl+)
+        xor c
+        ld e,a
+        ld a,(de)
+        xor b
+        ld b,a
+        dec d
+        ld a,(de)
+        ld c,a
+#else
         ld a,(hl+)
         xor b
         ld e,a
@@ -237,6 +386,7 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         xor b
         ld b,a
         dec d
+#endif
         ; Decrement the group counter on stack, preserving input and CRC.
         push hl
         ldhl sp,#2

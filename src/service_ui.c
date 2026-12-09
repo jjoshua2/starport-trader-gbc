@@ -24,7 +24,7 @@ ST_PROFILE_POINT(hub_done)
 #include "dock_hull.h"
 #include "cinematic.h"
 #include "condition_gauge.h"
-#ifndef ST_SERVICE_REDRAW_REFERENCE
+#if !defined(ST_SERVICE_REDRAW_REFERENCE) || defined(ST_HUB_HUD_PACKET)
 #include "ui_text_row.h"
 #endif
 #ifdef ST_UI_FONT_PREVIEW
@@ -360,11 +360,32 @@ static void terminal_hud(const STGame *g,uint8_t retained){
     (void)retained;
     hub_text_at(0u,0u,st_system_names[g->current],0u);
 #endif
+#ifdef ST_HUB_HUD_PACKET
+    /* Publish only the occupied numeric spans using the existing
+     * thin glyph IDs. Preserve the ligature, art, and blank cells. */
+    {
+        uint8_t row[ST_TEXT_COLUMNS],n;
+        uint16_t hold=st_game_hold(g),cap=st_game_cargo_bays(g);
+        n=st_text_u16(row,st_text_append(row,0u,"Day "),g->days);
+        set_bkg_tiles(11u,0u,n,1u,row);
+        set_bkg_data(213u,1u,credit_glyph);
+        set_bkg_tile_xy(0u,1u,213u);
+        n=st_text_u32(row,0u,g->credits);
+        if(n<=8u)set_bkg_tiles(1u,1u,n,1u,row);
+        else {gotoxy(1u,1u);amount(g->credits);}
+        n=st_text_u16(row,st_text_append(row,0u,"Cargo "),hold);
+        n=st_text_append(row,n,"/");
+        n=st_text_u16(row,n,cap);
+        if(n<=11u)set_bkg_tiles(9u,1u,n,1u,row);
+        else {gotoxy(9u,1u);printf("Cargo %u/%u",(unsigned)hold,(unsigned)cap);}
+    }
+#else
     gotoxy(11u,0u);printf("Day %u",(unsigned)g->days);
     set_bkg_data(213u,1u,credit_glyph);
     set_bkg_tile_xy(0u,1u,213u);
     gotoxy(1u,1u);amount(g->credits);
     gotoxy(9u,1u);printf("Cargo %u/%u",(unsigned)st_game_hold(g),(unsigned)st_game_cargo_bays(g));
+#endif
     set_bkg_data(204u,9u,st_gauge_patterns);
     hub_text_at(0u,2u,"FUEL",0u);
     hub_text_at(10u,2u,"HULL",0u);

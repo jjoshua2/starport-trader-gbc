@@ -130,24 +130,32 @@ def run(rom,data,kind,fixture,expected=None,profile=False):
 def main():
     candidate,reference,planner=map(Path,sys.argv[1:4])
     names=symbols(candidate.with_suffix(".noi"))
-    assert all(n in names for stages in STAGES.values() for n in stages)
+    marked="--unmarked" not in sys.argv
+    assert all((n in names)==marked for stages in STAGES.values() for n in stages[1:])
     reference_names=symbols(reference.with_suffix(".noi"))
     assert all(n not in reference_names for stages in STAGES.values() for n in stages[1:])
     cases={"save":FIXTURES,
-           "hub":tuple(f"--dock-tech-{i}" for i in range(8))+("--dock-frontier-damage",),
+           "hub":tuple(f"--dock-tech-{i}" for i in range(8))+("--dock-frontier-damage","--ui-layout-extremes"),
            "warp":("--compact-stock","--voyage-fee-preview","--voyage-fee-blocked",
-                   "--voyage-debt-blocked")}
+                   "--voyage-debt-blocked","--ui-layout-extremes")}
+    totals=defaultdict(list)
     for kind,fixtures in cases.items():
         for fixture in fixtures:
             data=initial(planner,fixture)
             expected,old_frames,old_sram=run(reference,data,kind,fixture)
             if kind!="save":
                 expected,old_frames,old_sram=run(reference,data,kind,fixture,expected)
-            actual,new_frames,new_sram=run(candidate,data,kind,fixture,expected,True)
+            actual,new_frames,new_sram=run(candidate,data,kind,fixture,expected,marked)
             assert actual==expected and new_sram==old_sram,(kind,fixture,"diagnostic parity")
             assert len(new_frames)==len(old_frames) and all(b<=a+1 for a,b in zip(old_frames,new_frames)),(
                 kind,fixture,"instrumentation perturbed frame latency",old_frames,new_frames)
+            totals[kind].extend(zip(old_frames,new_frames))
             print(f"PROFILE_PARITY {kind} {fixture}: {old_frames} -> {new_frames}f",flush=True)
+    for kind,pairs in totals.items():
+        print(f"FRAME_MEAN {kind} n={len(pairs)} old={statistics.mean(a for a,b in pairs):.3f}f new={statistics.mean(b for a,b in pairs):.3f}f max={max(a for a,b in pairs)}->{max(b for a,b in pairs)}f",flush=True)
+    if not marked:
+        print("PASS: uninstrumented candidate, exact screen/SRAM parity and frame bounds",flush=True)
+        return
     for kind in STAGES:
         data=[v for (group,_),rows in samples.items() if group==kind for v in rows]
         assert data
