@@ -41,3 +41,5 @@ A green emulator build is software evidence, not a physical cartridge pass. Neve
 CI's `starport-gbc-linker-debug` artifact includes `rom-bank-budget.json`, with the exact linked code length and contiguous tail space for every 16 KiB ROM bank, tied to the tested ROM hash and source commit. Use those per-bank limits when integrating art; the fixed-bank tail excludes unused header/vector gaps and is not total free ROM. Linker warnings remain fatal.
 
 - [ ] Review #385 actual native before/after focus screenshots, full visual atlas and physical text readability; do not infer human visual approval from static contrast or emulator CI.
+
+- [ ] #385: verify every newspaper template's art routing, full headline and illustration, source contrast targets, and native title-case A/B footer alignment; audit remaining dense/art-embedded legends and scene-specific control palettes. Preserve one purchase per arrival. Review actual before/after ROM and physical Chromatic images.

@@ -78,3 +78,5 @@ Current saves preserve both active bottle encounter kinds, once-per-career occur
 The complete release still requires the hardware results documented in CHROMATIC_TEST.md, final software acceptance and a frozen v1 schema. Do not call any earlier preview save compatible.
 
 - #385 candidate: higher contrast service-tip/service selection and enabled flight-option colors; static and actual-ROM A/B checks added. Pending CI, owner visual review and physical display validation. See [UI layout audit](UI_LAYOUT_AUDIT.md#text-contrast-385).
+
+- #385 follow-up: 158 headline-specific cover/interior pairs (316 distinct native cuts) on full visual ROMs, title-case edge-aligned A/B prompts, shared neutral footer on newspaper/tip/options/setup; native build and screenshot acceptance still pending. Small diagnostic ROMs retain compact art.

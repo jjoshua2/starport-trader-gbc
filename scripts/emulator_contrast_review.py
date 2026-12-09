@@ -176,8 +176,11 @@ def compare(before, after, out):
                           (72,160,136):(32,88,80)}
             expected=x.copy()
             expected.putdata([replacements.get(v,v) for v in x.getdata()])
-            assert expected.tobytes()==y.tobytes(),(name,"tip palette-only change")
-            assert old["rows"]==new["rows"],name
+            assert expected.crop((0,0,160,128)).tobytes()==y.crop((0,0,160,128)).tobytes(),(name,"tip palette-only body change")
+            assert old["rows"][:16]==new["rows"][:16],name
+            assert new["rows"][16:18]==["D-pad: Select","A: Confirm     B: No"],new["rows"]
+            colors=y.crop((0,136,160,144)).getcolors()
+            assert len(colors)==2 and contrast(colors[0][1],colors[1][1],255)>=12.0,name
             mask.paste(255,(0,0,160,144))
         elif is_news:
             # Printed edition is deliberately redesigned; compare exact
@@ -201,8 +204,14 @@ def compare(before, after, out):
         # string and keep every other unaffected pixel under comparison.
         if name.startswith("options-"):
             assert old["rows"][17]=="A TOGGLE  B BACK",old["rows"]
-            assert new["rows"][17]=="A: TOGGLE  B: BACK",new["rows"]
+            assert new["rows"][17]=="A: Toggle    B: Back",new["rows"]
+            colors=y.crop((0,136,160,144)).getcolors()
+            assert len(colors)==2 and contrast(colors[0][1],colors[1][1],255)>=12.0,name
             d.rectangle((0,136,159,143),fill=255)
+        if name.startswith("service-"):
+            assert new["rows"][17]=="B: Back",new["rows"]
+            assert new["rows"][16]==old["rows"][16].replace("A: CONFIRM SERVICE","A: Confirm service"),name
+            d.rectangle((0,128,159,143),fill=255)
         for box in new["boxes"]:
             d.rectangle((box[0],box[1],box[2]-1,box[3]-1),fill=255)
             # The two foreground/background colors and glyph shapes are

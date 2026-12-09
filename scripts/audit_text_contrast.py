@@ -19,6 +19,7 @@ FOCUS = {
     ("port_ui.c", "option_states", 0): 6.5,
     ("news_ui.c", "masthead_ink", 0): 12.0,
     ("news_ui.c", "news_footer", 0): 12.0,
+    ("ui_colors.c", "control_footer", 0): 12.0,
 }
 # Deliberately dim light pixels, never labels.
 ART_ONLY = {("title_art.c", "title_lamp_dim", 0)}
@@ -63,27 +64,30 @@ def audit(root):
                     records.append(dict(file=key[0], palette=name, index=key[2],
                         role=role, background=background, foreground=foreground,
                         ratio=contrast(background, foreground), minimum=minimum))
-    required={key for key in FOCUS if key[0]!="news_ui.c"}
+    required={key for key in FOCUS if key[0] not in ("news_ui.c","ui_colors.c")}
     assert required <= {(r["file"], r["palette"], r["index"]) for r in records}
     return records
 
 # A focused, permanent typography contract for the audited screens.
 # Dense legends use compact colons but do not silently change control semantics.
+# Exact native row strings; ordinary paired prompts use both edges of
+# the 20-column screen. This tests the authored labels rather than OCR.
 CONTROL_LABELS = {
-    "service_tip_ui.c": (20, ("A: OK   B: NO",)),
-    "service_ui.c": (20, ("A: SELECT  B: BACK", "A: DISMISS  B: BACK", "B: BACK")),
-    "port_ui.c": (20, ("L: CREW  UP: OPTIONS", "SEL: NEWS  B: BACK",
-                         "A: TOGGLE  B: BACK", "A: SPECIAL R: QUESTS")),
-    "mercenary_ui.c": (20, ("A: YES  B: CANCEL", "A: HIRE  B: BACK")),
-    "commander_setup.c": (20, ("A/START: OK B: BACK", "SPEND PTS  B: BACK")),
-    "encounter_ui.c": (20, ("A: ATTACK? B: CANCEL", "A: FLEE? B: CANCEL",
-                             "A: BRIBE? B: CANCEL", "A:OK B:PASS ST:SAVE",
-                             "A:OK B:FLEE ST:SAVE")),
-    "bank_ui.c": (18, ("UP: LOAN DN: REPAY", "A: +500 SEL: -500", "B: BACK START:SAVE")),
-    "trade_dialog_ui.c": (20, ("A: OK  B: CANCEL", "SEL: MAX / 1")),
-    "trade_render.c": (20, ("A: QUANTITY",)),
-    "main.c": (20, ("B: BACK", "L/R: TABS SEL: DUMP")),
-    "news_ui.c": (20, ("A: BUY", "A/DOWN: NEXT", "A: CLOSE", "B: PORT REPORT", "UP: PREVIOUS")),
+    "service_tip_ui.c": (20, ("A: Confirm     B: No", "D-pad: Select")),
+    "service_ui.c": (20, ("A: Select    B: Back", "A: Dismiss   B: Back", "             B: Back")),
+    "port_ui.c": (20, ("L: Crew  Up: Options", "SEL: News    B: Back",
+                         "A: Toggle    B: Back", "A: Special R: Quests")),
+    "mercenary_ui.c": (20, ("A: Yes     B: Cancel", "A: Hire      B: Back")),
+    "commander_setup.c": (20, ("A/START: OK  B: Back", "Spend pts    B: Back")),
+    "encounter_ui.c": (20, ("A: Attack  B: Cancel", "A: Flee    B: Cancel",
+                             "A: Bribe   B: Cancel", "A:OK B:Pass ST:Save",
+                             "A:OK B:Flee ST:Save")),
+    "bank_ui.c": (18, ("Up: Loan Dn: Repay", "A: +500 SEL: -500", "START: Save B:Back")),
+    "trade_dialog_ui.c": (20, ("A: OK      B: Cancel", "SEL: Max / 1")),
+    "trade_render.c": (20, ("A: Quantity",)),
+    "main.c": (20, ("             B: Back", "L/R: Tabs SEL: Dump")),
+    "news_ui.c": (20, ("A: Buy     B: Cancel", "A: Next      B: Back",
+                        "A: Close     B: Back", "Up/Down: Browse")),
 }
 
 def audit_controls(root):
@@ -92,6 +96,9 @@ def audit_controls(root):
         for label in labels:
             assert len(label)<=width,(filename,label,width)
             assert '"' + label + '"' in source,(filename,"control text drift",label)
+            if re.match(r"A(?:/START)?: .+ B: (Back|Cancel|No)$",label):
+                assert len(label)==20 and label.rsplit("B: ",1)[0].endswith(" "),(filename,label)
+            assert not label.rstrip().endswith((".", "?", "!")),(filename,label)
     return sum(len(labels) for _,labels in CONTROL_LABELS.values())
 
 def main():
