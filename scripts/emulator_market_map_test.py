@@ -343,7 +343,7 @@ def check_quest_navigation(build_rom,planner,directory):
         assert screen_lines(emulator)[17]=="U/D ALL L/R QUEST"
         press(emulator,"right")
         first=screen_lines(emulator)
-        assert first[14] in ("Japori","Utopia") and first[16]=="A WARP B BACK QUEST",first
+        assert first[14] in ("Japori","Utopia") and first[16]=="A:WARP B:BACK QUEST",first
         chart=region(emulator,1,4,18,9)
         dx,dy,reachable,_=layout["Daled"]
         assert not reachable and chart[dy][dx]==ord("Q")-32,chart

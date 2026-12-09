@@ -132,8 +132,8 @@ void st_draw_encounter_menu(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *
     }
     if(g->encounter.kind>=ST_ENC_MARIE)st_draw_rare_contact(g,action);
     if(confirm){gotoxy(0,12);printf("%s",confirm==ST_ENC_ACTION_ATTACK+1u ?
-        "A ATTACK? B CANCEL" : confirm==ST_ENC_ACTION_FLEE+1u ?
-        "A FLEE? B CANCEL" : "A BRIBE? B CANCEL");}
+        "A: ATTACK? B: CANCEL" : confirm==ST_ENC_ACTION_FLEE+1u ?
+        "A: FLEE? B: CANCEL" : "A: BRIBE? B: CANCEL");}
     else if(notice){gotoxy(0,12);printf("%s",notice);}
     for(i=0;i<count;i++){
         gotoxy(0,(uint8_t)(13u+i));printf("%c %s",i==(*choice)?'>':' ',
@@ -145,9 +145,9 @@ void st_draw_encounter_menu(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *
     gotoxy(0,17);
     if((g->preferences&ST_PREF_CONTINUOUS) && enc->hostile && enc->phase==ST_ENC_ACTIVE &&
        !enc->opponent_fleeing && !enc->opponent_surrendered)
-        printf("%s",action==ST_ENC_ACTION_FLEE?"A ONCE SEL/B AUTO":"A ONCE SEL AUTO");
-    else printf("%s",action==ST_ENC_ACTION_IGNORE ? "A OK B PASS ST SAVE" :
-        action==ST_ENC_ACTION_FLEE ? "A OK B FLEE ST SAVE" : "A OK ST SAVE");
+        printf("%s",action==ST_ENC_ACTION_FLEE?"A: ONCE SEL/B: AUTO":"A: ONCE  SEL: AUTO");
+    else printf("%s",action==ST_ENC_ACTION_IGNORE ? "A:OK B:PASS ST:SAVE" :
+        action==ST_ENC_ACTION_FLEE ? "A:OK B:FLEE ST:SAVE" : "A: OK  ST: SAVE");
 }
 
 void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
@@ -329,7 +329,7 @@ void st_draw_combat_options(const STGame *g) ST_GAME_BANKED {
     gotoxy(0,14);printf("Release: set speed");
     gotoxy(0,15);printf("Other keys: stop");
     gotoxy(0,16);printf("A: ONE ROUND");
-    gotoxy(0,17);printf("SEL GUIDE  B BACK");
+    gotoxy(0,17);printf("SEL: GUIDE  B: BACK");
 }
 uint8_t st_combat_options_key(STGame *g,uint8_t key) ST_GAME_BANKED {
     uint8_t forward=(uint8_t)!(key&J_LEFT);

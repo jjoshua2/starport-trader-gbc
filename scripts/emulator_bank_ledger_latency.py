@@ -14,7 +14,7 @@ from emulator_latency_test import FPS
 def check_page(p,label):
     rows=screen_lines(p)
     if label.startswith("hall"):
-        assert rows[0].endswith(" Bank") and rows[16]=="B:BACK START:SAVE",rows
+        assert rows[0].endswith(" Bank") and rows[16]=="B: BACK START:SAVE",rows
     elif label.startswith("edit"):
         assert rows[3] in ("BORROW CREDITS","REPAY DEBT") and rows[17]=="A: OK  B: CANCEL",rows
     elif label=="coverage":assert rows[17]=="B: BANK",rows

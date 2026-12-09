@@ -262,7 +262,7 @@ def check_battle(rom,planner):
     before=raw(p)
     assert "Battle round: 0" in screen_lines(p),screen_lines(p)
     press(p,"select",settle=40)
-    if "A ATTACK? B CANCEL" in screen_lines(p):
+    if "A: ATTACK? B: CANCEL" in screen_lines(p):
         press(p,"a",settle=40)
     rows=screen_lines(p)
     assert "Battle round: 1" in rows,rows
@@ -279,7 +279,7 @@ def check_battle(rom,planner):
     assert raw(p)==before
     # Repeating the same round from the checkpoint has the same RNG result.
     press(p,"select",settle=40)
-    if "A ATTACK? B CANCEL" in screen_lines(p):
+    if "A: ATTACK? B: CANCEL" in screen_lines(p):
         press(p,"a",settle=40)
     rows=screen_lines(p)
     assert ([rows[i] for i in (14,1,2)] if rows[0].startswith("AUTO ") else rows[7:10])==hulls,rows

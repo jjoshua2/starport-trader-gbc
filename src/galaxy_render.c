@@ -357,8 +357,8 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
             printf("Fuel:%u  Left:%u",(unsigned)fuel_cost,(unsigned)(g->fuel-fuel_cost));
         }
         if(!partial || known){
-            gotoxy(0,16);printf(jump?(selected_quest?"A JUMP B BACK QUEST":"A: JUMP  B: BACK"):
-                                     (selected_quest?"A WARP B BACK QUEST":"A: WARP  B: BACK"));
+            gotoxy(0,16);printf(jump?(selected_quest?"A:JUMP B:BACK QUEST":"A: JUMP  B: BACK"):
+                                     (selected_quest?"A:WARP B:BACK QUEST":"A: WARP  B: BACK"));
             gotoxy(0,17);printf(jump?"U/D:1  L/R:10":known?(near?"U/D ALL L/R QUEST":"U/D ALL Q: FAR"):"UP/DN: NEXT PLANET");
         }
     }else{

@@ -576,10 +576,10 @@ def fight_until_defeat(emulator):
                 return voyage
             if "SPACE ENCOUNTER" not in rows:
                 break
-            if rows[12].endswith("B CANCEL"):
+            if rows[12].endswith("B: CANCEL"):
                 press(emulator, "a")
             else:
-                press(emulator, "b" if "A OK B PASS ST SAVE" in rows else "select")
+                press(emulator, "b" if "A:OK B:PASS ST:SAVE" in rows else "select")
         else:
             raise AssertionError(f"Encounter never resolved on voyage {voyage}: {rows}")
     raise AssertionError("Fighting through twenty voyages never destroyed the ship")

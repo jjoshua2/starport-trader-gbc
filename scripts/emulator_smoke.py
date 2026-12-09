@@ -368,7 +368,7 @@ beam_seen=False
 for _ in range(1600):
     p.tick(1)
     rows=screen_lines(p)
-    if not confirmed and "A ATTACK? B CANCEL" in rows:
+    if not confirmed and "A: ATTACK? B: CANCEL" in rows:
         confirmed=True
         p.tick(30)
         press(p,"a",settle=0)
@@ -381,7 +381,7 @@ assert beam_seen, f"The Game Boy did not publish a real combat projectile: {scre
 p.tick(520)
 combat=img(p,"11-first-combat-round.png")
 assert f"Battle round: {before_round+1}" in screen_lines(p),screen_lines(p)
-assert "A ATTACK? B CANCEL" not in screen_lines(p),screen_lines(p)
+assert "A: ATTACK? B: CANCEL" not in screen_lines(p),screen_lines(p)
 assert changed(arrival,combat), "SELECT did not perform an encounter combat action"
 print("PASS: Game Boy input executes a committed live ship-combat round and shows its beam",flush=True)
 

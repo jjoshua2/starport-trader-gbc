@@ -129,10 +129,10 @@ void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     /* A zero balance already says there is no debt. Use the empty
      * line to separate the ledger from controls; retain every warning. */
     if(g->debt)hall_text(12u,g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?"BUY/WARP BLOCKED":"Buy/warp max: 100k");
-    hall_text(13u,"UP:LOAN DN:REPAY");
-    hall_text(14u,"A:+500 SEL:-500");
+    hall_text(13u,"UP: LOAN DN: REPAY");
+    hall_text(14u,"A: +500 SEL: -500");
     hall_text(15u,"RIGHT: COVERAGE");
-    hall_text(16u,"B:BACK START:SAVE");
+    hall_text(16u,"B: BACK START:SAVE");
     if(feedback==1u)hall_text(17u,"Loan received");
     if(feedback==2u)hall_text(17u,"Debt repaid");
     if(feedback==3u)hall_text(17u,"NO FUNDS / LIMIT");
@@ -182,10 +182,10 @@ void st_refresh_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
 void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     st_finance_hall(st_system_names[g->current]);
     hall_text(11u,"Debt: 10% / warp");
-    hall_text(13u,"UP:LOAN DN:REPAY");
-    hall_text(14u,"A:+500 SEL:-500");
+    hall_text(13u,"UP: LOAN DN: REPAY");
+    hall_text(14u,"A: +500 SEL: -500");
     hall_text(15u,"RIGHT: COVERAGE");
-    hall_text(16u,"B:BACK START:SAVE");
+    hall_text(16u,"B: BACK START:SAVE");
     hall_color(13u,ST_UI_HEADING);
     hall_color(15u,ST_UI_HEADING);
     hall_color(16u,ST_UI_INFO);

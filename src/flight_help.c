@@ -153,7 +153,7 @@ void st_draw_flight_help(const STGame *g) __banked {
         for(i=0u;i<12u;i++){
             gotoxy(1u,4u+i);printf("%s",guide_text[help_page-1u][i]);
         }
-        gotoxy(0,17);printf("%s",help_page==ST_GUIDE_LAST?"L PREV A DONE B:BK":"L PREV A NEXT B:BK");
+        gotoxy(0,17);printf("%s",help_page==ST_GUIDE_LAST?"L:PREV A:DONE B:BACK":"L:PREV A:NEXT B:BACK");
         return;
     }
     gotoxy(0, 0); printf("FLIGHT CONTROLS");

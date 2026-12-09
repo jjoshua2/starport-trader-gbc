@@ -37,7 +37,7 @@ def check_page(p,label):
     elif label=="warp":assert rows[3].startswith("Target: ") and rows[16]=="A: WARP B: BACK",rows
     elif label=="shipyard":assert "SHIPYARD" in rows[2],rows
     elif label=="service":assert rows[3]=="SERVICE SHIP",rows
-    elif label=="bank":assert rows[0].endswith(" Bank") and rows[16]=="B:BACK START:SAVE",rows
+    elif label=="bank":assert rows[0].endswith(" Bank") and rows[16]=="B: BACK START:SAVE",rows
     elif label=="coverage":assert rows[17]=="B: BANK",rows
     elif label=="report":assert rows[0]=="PORT REPORT",rows
     else:raise AssertionError(label)
