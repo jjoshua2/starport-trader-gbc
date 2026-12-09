@@ -178,6 +178,9 @@ def check_port_report(emulator):
         return bytes(emulator.memory[1,0x9800+32*row:0x9800+32*row+20])
     assert news_attrs(3)==news_attrs(4)==bytes([1])*20
     assert news_attrs(5)==bytes([6])*20 and news_attrs(8)==bytes([2])*20
+    assert rows[0]=="LOCAL EDITION" and "Day " in rows[1],rows
+    assert news_attrs(2)==news_attrs(16)==bytes([6])*20
+    assert news_attrs(17)==bytes([7])*20
     emulator.screen.image.save("build/smoke/port-newspaper-purchase.png")
     press(emulator, "a", settle=1200)
     first = screen_lines(emulator)
@@ -187,7 +190,13 @@ def check_port_report(emulator):
     assert news_attrs(6)==bytes([6])*20
     assert bytes(emulator.memory[0,0x9800+6*32:0x9800+6*32+20])==bytes([236]+[237]*18+[238])
     pixels=emulator.screen.image.convert("RGB")
-    assert pixels.getpixel((159,31))!=pixels.getpixel((159,71))
+    assert pixels.getpixel((159,31))==pixels.getpixel((159,71)), "Masthead must be ink on paper"
+    assert pixels.getpixel((159,143))!=pixels.getpixel((159,71)), "Game footer must be dark"
+    assert first[0]=="LOCAL EDITION" and "Day " in first[1],first
+    assert news_attrs(2)==news_attrs(16)==bytes([6])*20
+    assert news_attrs(17)==bytes([7])*20
+    for y in (2,16):
+        assert bytes(emulator.memory[0,0x9800+32*y:0x9800+32*y+20])==bytes([239])*20
     assert len(pixels.crop((0,48,160,56)).getcolors())>=3
     first_pixels=pixels.tobytes()
     first_attrs=tuple(news_attrs(y) for y in range(18))

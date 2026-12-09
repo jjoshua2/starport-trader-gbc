@@ -39,7 +39,8 @@ def run(rom, planner, out, baseline, legacy):
         filename = name+".png"
         screen.save(out/filename)
         captures[name] = {"file":filename, "boxes":boxes, "ratios":ratios,
-                          "sha256":hashlib.sha256((out/filename).read_bytes()).hexdigest()}
+                          "sha256":hashlib.sha256((out/filename).read_bytes()).hexdigest(),
+                          "rows":screen_lines(p)}
     def fixture(root, name):
         local = root/(name+".gbc")
         shutil.copyfile(rom, local)
@@ -104,6 +105,8 @@ def run(rom, planner, out, baseline, legacy):
                     rows=screen_lines(p)
                     assert rows[3]=="FLIGHT TIP" and label in rows[5] and rows[11]=="> YES",rows
                     capture(p,f"tip-{tip}-yes",[row_box(11)])
+                    if not baseline:
+                        assert p.screen.image.convert("RGB").getpixel((159,63))==(8,32,72), "Tip must use Navigator dark background"
                     press(p,"down")
                     assert screen_lines(p)[12]=="> NO"
                     capture(p,f"tip-{tip}-no",[row_box(12)])
@@ -117,6 +120,33 @@ def run(rom, planner, out, baseline, legacy):
                         press(p,"b")
             finally:
                 p.stop(save=False)
+        if not legacy:
+            # Deterministic newspaper fixtures cover purchase, refusal, auto-buy,
+            # long personalized headlines, and navigation across every article.
+            for case in ("news-browse","news-refusal","news-auto","news-paid-long"):
+                p=fixture(root,case)
+                try:
+                    press(p,"a",settle=1200)
+                    press(p,"select");press(p,"select")
+                    rows=screen_lines(p)
+                    if rows[3]=="PORT NEWSPAPER":
+                        capture(p,case+"-purchase")
+                        press(p,"a")
+                        rows=screen_lines(p)
+                    if case=="news-refusal":
+                        assert rows[13]=="Not enough credits",rows
+                        capture(p,case+"-refused")
+                    else:
+                        count=1
+                        while True:
+                            assert rows[5]==f"HEADLINE {count}",rows
+                            capture(p,case+f"-{count:03d}")
+                            if rows[15]!="DOWN: NEXT":break
+                            press(p,"down");rows=screen_lines(p);count+=1
+                            assert count<=128
+                    press(p,"b")
+                    assert screen_lines(p)[0]=="PORT REPORT"
+                finally:p.stop(save=False)
     (out/"manifest.json").write_text(json.dumps({
         "rom_sha256":hashlib.sha256(rom.read_bytes()).hexdigest(),
         "baseline":baseline,"legacy":legacy,"captures":captures},indent=2)+"\n")
@@ -134,8 +164,31 @@ def compare(before, after, out):
         assert old["boxes"]==new["boxes"],name
         x=Image.open(before/old["file"]).convert("RGB")
         y=Image.open(after/new["file"]).convert("RGB")
+        is_tip=name.startswith("tip-")
+        is_news=name.startswith("news-")
         mask=Image.new("L",x.size)
         d=ImageDraw.Draw(mask)
+        if is_tip:
+            # Palette 0 is shared by the world, body and unselected answer;
+            # the icon has its own ramp. Match exact native pixel changes.
+            replacements={(248,240,200):(8,32,72), (16,48,104):(216,248,224),
+                          (224,240,216):(8,32,72), (24,56,96):(216,248,224),
+                          (72,160,136):(32,88,80)}
+            expected=x.copy()
+            expected.putdata([replacements.get(v,v) for v in x.getdata()])
+            assert expected.tobytes()==y.tobytes(),(name,"tip palette-only change")
+            assert old["rows"]==new["rows"],name
+            mask.paste(255,(0,0,160,144))
+        elif is_news:
+            # The paper redesign changes the header and game footer only.
+            # All published text, its order, the original masthead words and
+            # the article region must remain exact, not merely similar.
+            old_rows,new_rows=old["rows"],new["rows"]
+            assert new_rows[0]=="LOCAL EDITION" and new_rows[1].startswith(old_rows[1]+" "),name
+            assert "Day " in new_rows[1],name
+            assert old_rows[3:16]==new_rows[3:16] and old_rows[17]==new_rows[17],(name,old_rows,new_rows)
+            assert x.crop((0,7*8,160,16*8)).tobytes()==y.crop((0,7*8,160,16*8)).tobytes(),name
+            mask.paste(255,(0,0,160,7*8));mask.paste(255,(0,16*8,160,144))
         for box in new["boxes"]:
             d.rectangle((box[0],box[1],box[2]-1,box[3]-1),fill=255)
             # The two foreground/background colors and glyph shapes are
@@ -148,7 +201,7 @@ def compare(before, after, out):
         diff=ImageChops.difference(x,y)
         outside=Image.composite(diff,Image.new("RGB",x.size),ImageChops.invert(mask))
         assert outside.getbbox() is None, (name, "unexpected changed pixels",outside.getbbox())
-        assert bool(diff.getbbox())==bool(new["boxes"]),name
+        assert bool(diff.getbbox())==bool(new["boxes"] or is_news or is_tip),name
         report[name]={"before":old["ratios"],"after":new["ratios"],"outside_unchanged":True}
         # Exact nearest-neighbor diagnostic image, original PNGs retained.
         sheet=Image.new("RGB",(976,466),"#111923")
@@ -158,7 +211,7 @@ def compare(before, after, out):
             sheet.paste(im.resize((480,432),Image.Resampling.NEAREST),(8+480*i,26))
         sheet.save(out/(name+".png"))
     (out/"comparison.json").write_text(json.dumps(report,indent=2)+"\n")
-    print(f"PASS: {len(report)} matched native screens; no pixels outside intended cells changed")
+    print(f"PASS: {len(report)} matched native screens; exact tip recolor, newspaper semantics/article pixels, no changes outside allowed regions")
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)

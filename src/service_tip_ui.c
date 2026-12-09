@@ -16,7 +16,7 @@ static const uint8_t tip_icons[128]={
 };
 static const palette_color_t tip_colors[3][4]={
     {RGB(3,8,13),RGB(12,19,23),RGB(23,27,28),RGB(31,31,27)},
-    {RGB(28,30,27),RGB(8,20,20),RGB(29,19,5),RGB(3,7,12)},
+    {RGB(1,4,9),RGB(8,20,20),RGB(29,19,5),RGB(27,31,28)},
     {RGB(4,11,10),RGB(14,23,20),RGB(24,29,20),RGB(31,31,27)}
 };
 void st_clear_service_tip(void) ST_GAME_BANKED {

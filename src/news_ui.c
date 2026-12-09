@@ -4,6 +4,7 @@
 #include <gb/cgb.h>
 #include <gbdk/console.h>
 #include "ui_colors.h"
+#include "ui_font.h"
 #include <stdio.h>
 #include "news_ui.h"
 #include "news_text.h"
@@ -36,31 +37,43 @@ static void line(uint8_t y,const char *s){
 static void line(uint8_t y,const char *s){gotoxy(0,y);printf("%s",s);}
 #endif
 
-/* Original sci-fi newsprint: four purely decorative masthead inks and
- * an authored two-plane ornament, no economic or government ranking.
- * Uses slots 1 (banner) and 6 (rule), with shared cleanup ownership.
- * Tile 236 is local to this page, outside the console font. */
+/* In-world printed edition: warm paper, dark editorial inks, centered
+ * medium masthead and ruled dateline. Decorative hue conveys no gameplay
+ * data. Palette 7 separates the game control footer from the newsprint.
+ * Tiles 236..239 belong to this page, outside the console font. */
 #define NEWS_RULE_TILE 236u
 #define NEWS_PAPER RGB(31,30,25)
 static const palette_color_t masthead_ink[4][4]={
-    {RGB(3,8,15),RGB(9,17,25),RGB(21,27,31),NEWS_PAPER},
-    {RGB(5,12,10),RGB(10,21,17),RGB(21,29,25),NEWS_PAPER},
-    {RGB(13,5,16),RGB(22,12,24),RGB(27,22,29),NEWS_PAPER},
-    {RGB(15,8,3),RGB(23,16,7),RGB(29,25,17),NEWS_PAPER}
+    {NEWS_PAPER,RGB(21,27,31),RGB(9,17,25),RGB(3,8,15)},
+    {NEWS_PAPER,RGB(21,29,25),RGB(10,21,17),RGB(5,12,10)},
+    {NEWS_PAPER,RGB(27,22,29),RGB(22,12,24),RGB(13,5,16)},
+    {NEWS_PAPER,RGB(29,25,17),RGB(23,16,7),RGB(15,8,3)}
 };
 static const palette_color_t rule_ink[4]={NEWS_PAPER,RGB(26,22,12),RGB(13,18,21),RGB(4,10,15)};
-static const uint8_t rule_tiles[3u*16u]={
+static const palette_color_t news_footer[4]={RGB(1,4,9),RGB(3,14,17),RGB(8,22,23),NEWS_PAPER};
+static const uint8_t rule_tiles[4u*16u]={
     /* left cap, repeating fine double rule, right cap */
     0,0,0,0,0x18,0x18,0x3f,0x20,0x3f,0x20,0x18,0x18,0,0,0,0,
     0,0,0,0,0,0,0xff,0,0,0xff,0,0,0,0,0,0,
-    0,0,0,0,0x18,0x18,0xfc,0x04,0xfc,0x04,0x18,0x18,0,0,0,0
+    0,0,0,0,0x18,0x18,0xfc,0x04,0xfc,0x04,0x18,0x18,0,0,0,0,
+    /* fine printed hairline above the masthead and above game controls */
+    0,0,0,0,0,0,0xff,0xff,0,0,0,0,0,0,0,0
 };
 static void paper_header(const STGame *g,uint8_t paid){
     uint8_t row=paid?6u:5u;
     st_ui_colors_begin(0u);
     set_bkg_palette(1u,1u,masthead_ink[g->current&3u]);
     set_bkg_palette(6u,1u,rule_ink);
-    set_bkg_data(NEWS_RULE_TILE,3u,rule_tiles);
+    set_bkg_palette(7u,1u,news_footer);
+    set_bkg_data(NEWS_RULE_TILE,4u,rule_tiles);
+    gotoxy(3u,0u);printf("LOCAL EDITION");
+    /* All 120 original system names occupy at most ten columns. */
+    gotoxy(11u,1u);printf("Day %u",(unsigned)g->days);
+    fill_bkg_rect(0u,2u,20u,1u,NEWS_RULE_TILE+3u);
+    fill_bkg_rect_attributes(0u,2u,20u,1u,6u);
+    fill_bkg_rect(0u,16u,20u,1u,NEWS_RULE_TILE+3u);
+    fill_bkg_rect_attributes(0u,16u,20u,1u,6u);
+    fill_bkg_rect_attributes(0u,17u,20u,1u,7u);
     st_ui_color_row(3u,ST_UI_HEADING);
     st_ui_color_row(4u,ST_UI_HEADING);
     set_bkg_tile_xy(0u,row,NEWS_RULE_TILE);
@@ -87,6 +100,27 @@ static void wrapped(uint8_t y,const char *s,uint8_t rows){
         s+=len;while(*s==' ')s++;
     }
 }
+/* Entry is exclusively from Port Report, which already loads the 53
+ * medium glyphs in BG0 128..180. Newspaper navigation preserves them.
+ * Do not re-upload 848 bytes for each headline. Non-preview builds use
+ * the same centered original lettering with their ordinary font. */
+static void masthead(const char *s){
+    uint8_t y=3u;
+    char chunk[21];
+    while(*s && y<5u){
+        uint8_t len=0u,space=0u,x;
+        while(len<20u && s[len]){if(s[len]==' ')space=len;++len;}
+        if(s[len] && s[len]!=' ' && space)len=space;
+        memcpy(chunk,s,len);chunk[len]=0;
+        x=(20u-len)/2u;
+#ifdef ST_UI_FONT_PREVIEW
+        st_ui_emphasize_text(x,y,chunk);
+#else
+        gotoxy(x,y);printf("%s",chunk);
+#endif
+        ++y;s+=len;while(*s==' ')++s;
+    }
+}
 static void draw_masthead(const STGame *g){
     const char *name=mastheads[g->galaxy.systems[g->current].market.politics][g->current%3u];
     char buf[48];
@@ -94,15 +128,15 @@ static void draw_masthead(const STGame *g){
         buf[0]=0;
         if(*name=='*')strcpy(buf,"The ");
         strcat(buf,st_system_names[g->current]);strcat(buf,name+1);
-        wrapped(3u,buf,2u);
-    }else wrapped(3u,name,2u);
+        masthead(buf);
+    }else masthead(name);
 }
 void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED {
     STNewsStory story;
     char detail[ST_NEWS_DETAIL_BYTES];
     paper_header(g,g->news_paid);
     if(!g->news_paid){
-        line(3,"PORT NEWSPAPER");
+        masthead("PORT NEWSPAPER");
         line(6,"Buy today's edition?");
         gotoxy(0,8);printf("Price: %u cr",(unsigned)(g->difficulty+1u));
         line(10,"Free to reread until");
