@@ -26,6 +26,8 @@ on:
       - '.github/workflows/local-chart-benchmark.yml'
       - '.github/workflows/local-font-benchmark.yml'
       - '.github/workflows/local-precache-benchmark.yml'
+      - '.github/workflows/local-multislice-benchmark.yml'
+      - 'scripts/emulator_local_multislice.py'
       - '.github/workflows/local-context-benchmark.yml'
       - 'scripts/emulator_local_precache.py'
       - '.github/workflows/local-combined-benchmark.yml'

@@ -66,6 +66,26 @@ override GBC_CPPFLAGS += -DST_LOCAL_PRECACHE_PREVIEW
 endif
 endif
 endif
+# The same-clock native benchmark validated up to three bounded work
+# units per idle frame. Preserve the historical one-slice control and
+# loading-only fallback. Derive from the effective flag, including the
+# explicit ST_ALWAYS_DOUBLE_SPEED diagnostic, not just CLOCK_POLICY.
+LOCAL_PRECACHE_SLICES ?= $(if $(filter -DST_ALWAYS_DOUBLE_SPEED,$(GBC_CPPFLAGS)),3,1)
+export LOCAL_PRECACHE_SLICES
+ifeq ($(filter $(LOCAL_PRECACHE_SLICES),1 3),)
+$(error LOCAL_PRECACHE_SLICES must be 1 or 3)
+endif
+ifeq ($(LOCAL_PRECACHE_SLICES),3)
+ifeq ($(ROM_BANKS),256)
+ifeq ($(LOCAL_PRECACHE),1)
+ifneq (,$(filter -DST_ALWAYS_DOUBLE_SPEED,$(GBC_CPPFLAGS)))
+ifeq (,$(filter -DST_LOCAL_PRECACHE_MULTISLICE,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_LOCAL_PRECACHE_MULTISLICE
+endif
+endif
+endif
+endif
+endif
 # Full production uses the tested joint map renderer.
 # LOCAL_CHART_FAST=0 retains the previous layout and discard path;
 # historical microbenchmarks already set LOCAL_PRECACHE=0.

@@ -365,7 +365,7 @@ void st_local_precache_tick(const STGame *g,uint8_t tracked,uint8_t arriving) ST
     st_local_precache_work(g,tracked);
     st_local_precache_slice_end();
 #if defined(ST_LOCAL_PRECACHE_MULTISLICE) && defined(ST_ALWAYS_DOUBLE_SPEED)
-    /* Experimental same-clock A/B: native CGB double speed supplies
+    /* Native CGB double speed supplies
      * 912 CPU clocks per visible scanline instead of 456. Keep the
      * original first-slice gate, original work units and publication
      * order. At most two additional units may start before line 64:
