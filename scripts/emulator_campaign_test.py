@@ -91,7 +91,7 @@ def open_event(emulator, title, dynamic=None):
             details=quest_scene_details(scene,dynamic)
             complete=(rows[title_row:16]==details and rows[16]=="" and rows[17]=="A: ACCEPT  B: BACK" and rows[0].isalpha())
         else:
-            complete=rows[15]=="A: ACCEPT" and rows[17]=="B: PORT REPORT"
+            complete=rows[15]=="A: Accept" and rows[17]=="B: Back"
         if rows[title_row]==title and complete:
             emulator.button_release("a")
             emulator.tick(2,render=True)
@@ -399,7 +399,7 @@ def check_boss_quests(build_rom, planner, out):
         press(emulator, "a", settle=1200)
         assert "Credits: 16000" in screen_lines(emulator)
         press(emulator, "select")
-        assert "RIGHT: QUEST LOG" in screen_lines(emulator)
+        assert "Right: Quest log" in screen_lines(emulator)
         emulator.stop()
 
         rom = fixture(build_rom, planner, temp, "dragonfly-clue")
@@ -443,7 +443,7 @@ def check_boss_quests(build_rom, planner, out):
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
         press(emulator, "select")
-        assert "RIGHT: QUEST LOG" in screen_lines(emulator)
+        assert "Right: Quest log" in screen_lines(emulator)
         press(emulator, "right")
         assert "No open quests" in screen_lines(emulator)
         emulator.stop()
@@ -492,16 +492,16 @@ def check_experiment(build_rom, planner, out):
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
         open_hub_option(emulator, "GALAXY MAP")
-        assert "SEL: SINGULARITY" in screen_lines(emulator)
+        assert "SEL: Singularity" in screen_lines(emulator)
         press(emulator, "select")
-        assert "SEL: TECH VIEW" in screen_lines(emulator)
+        assert "SEL: Tech view" in screen_lines(emulator)
         press(emulator, "down")
         press(emulator, "a")
         assert "Use singularity?" in screen_lines(emulator)
         assert "No fuel or time cost" in screen_lines(emulator)
         emulator.screen.image.save(out / "campaign-singularity.png")
         press(emulator, "b")
-        assert "SEL: TECH VIEW" in screen_lines(emulator)
+        assert "SEL: Tech view" in screen_lines(emulator)
         press(emulator, "a")
         press(emulator, "a", settle=1200)
         for _ in range(100):
@@ -518,7 +518,7 @@ def check_experiment(build_rom, planner, out):
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
         open_hub_option(emulator, "GALAXY MAP")
-        assert "SEL: SINGULARITY" not in screen_lines(emulator)
+        assert "SEL: Singularity" not in screen_lines(emulator)
         emulator.stop()
 
 def check_tonic(build_rom, planner, out):
@@ -649,7 +649,7 @@ def check_quest_pagination(build_rom, planner, out):
         assert "Gemulon: get reward" in first
         assert "Nix: claim laser" in first
         assert "Tribbles: 100000" in first
-        assert first[17] == "U/D: PAGE  B: BACK"
+        assert first[17] == "U/D: Page    B: Back"
         emulator.screen.image.save(out / "campaign-quest-page-1.png")
         press(emulator, "up")
         assert screen_lines(emulator) == first
@@ -728,7 +728,7 @@ def check_quest_route_cues(build_rom, planner, out):
                 if flag=="--quest-navigator":
                     press(p,"b")
                     open_hub_option(p,"GALAXY MAP")
-                    assert screen_lines(p)[17]=="U/D: ALL L/R: QUEST"
+                    assert screen_lines(p)[17]=="U/D: All L/R: Quest"
                     press(p,"right")
                     first=screen_lines(p)[14]
                     press(p,"right")

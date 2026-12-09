@@ -74,7 +74,7 @@ def native_port(rom,planner,path,tech,out):
             check_heading(p)
         press(p,"down")
         assert complete_map(p)==first
-        press(p,"left");assert screen_lines(p)[17]=="B: BACK"
+        press(p,"left");assert screen_lines(p)[17]=="B: Back"
         press(p,"b")
         press(p,"right");assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
         press(p,"b");assert dock_art(p,7)==art
@@ -195,7 +195,7 @@ def governments(rom,planner,path,out):
                 p.tick(1,render=True)
                 p.screen.image.save(out/f"government-motif-{motif}-tech-{tech}.png")
                 press(p,"left",settle=60)
-                assert screen_lines(p)[17]=="B: BACK"
+                assert screen_lines(p)[17]=="B: Back"
                 press(p,"b",settle=60)
                 assert dock_art(p,7)==art
                 check_plaque(p,tech,motif)

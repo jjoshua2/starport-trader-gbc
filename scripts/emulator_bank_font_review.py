@@ -91,7 +91,7 @@ def run(rom,planner,out,kind):
                     p.tick(1,render=False)
                     if frame==2:p.button_release("a")
                     assert not p.memory[0xff4d]&0x80
-                    if (screen_lines(p)[16]=="B: BACK START:SAVE" and
+                    if (screen_lines(p)[16]=="START: Save B:Back" and
                         complete_map(p)[34][1:19]==bytes([2])*18):
                         p.button_release("a")
                         break

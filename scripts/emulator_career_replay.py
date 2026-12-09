@@ -69,7 +69,7 @@ class Playthrough:
         self.press(key)
         # A global top-three scan validates three independent banks before
         # drawing. Wait for the complete screen, not an arbitrary frame delay.
-        return self.wait_until(lambda rows: rows[1] == "CAREER RANKINGS" and rows[17] == "A/B: TITLE")
+        return self.wait_until(lambda rows: rows[1] == "CAREER RANKINGS" and rows[17] == "A/B: Title")
 
     def progress(self):
         return tuple(map(int, self.planner_output("--profile-progress")[0].split()))
@@ -122,7 +122,7 @@ class Playthrough:
         self.choose(goods, current, good)
         lines = self.rows()
         assert lines[2].startswith(mode) and lines[first + good].startswith(">"), lines
-        assert lines[16] == "A: QUANTITY", lines
+        assert lines[16] == "A: Quantity", lines
         prior_cash = int(lines[2].split(":")[-1])
         price, available = map(int, lines[first + good].split()[-2:])
         self.press("a")
@@ -136,7 +136,7 @@ class Playthrough:
         # the last owned unit. Wait for the completed market, not a promise
         # that another transaction is possible.
         after = self.wait_until(lambda rows: rows[2].startswith(mode)
-            and rows[17] == "B: BACK" and rows[first + good].startswith(">"))
+            and rows[17] == "B: Back" and rows[first + good].startswith(">"))
         assert int(after[first + good].split()[-1]) == available - maximum, after
         expected_cash = prior_cash + (price * maximum if mode == "SELL" else -price * maximum)
         assert int(after[2].split(":")[-1]) == min(99999999, expected_cash), after
@@ -176,7 +176,7 @@ class Playthrough:
 
     def service_ship(self):
         self.hub_option("SHIPYARD")
-        lines = self.wait_until(lambda rows: "SHIPYARD" in rows[2] and rows[17] == "A: SELECT  B: BACK")
+        lines = self.wait_until(lambda rows: "SHIPYARD" in rows[2] and rows[17] == "A: Select    B: Back")
         if self.needs_service(lines[5]):
             if not lines[8].startswith(">"):
                 assert lines[9].startswith(">"), lines
@@ -309,7 +309,7 @@ class Playthrough:
     def retire_and_resume(self, voyage, out):
         self.hub_option("CAREER")
         career = self.rows()
-        assert "A: RETIRE" in career, career
+        assert "A: Retire" in career, career
         self.press("select", 40)
         assert "QUEST LOG" in self.rows() and "No open quests" in self.rows(), self.rows()
         self.press("b", 40)

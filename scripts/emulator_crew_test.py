@@ -289,7 +289,7 @@ def check_equipment_overview(build_rom, planner, out):
         assert before == after, "Viewing equipment wrote SRAM"
         select_shipyard(emulator, "BUY EQUIPMENT")
         full_lasers = screen_lines(emulator)
-        assert "NO EQUIPMENT SLOTS" in full_lasers and full_lasers[17] == "B: BACK", full_lasers
+        assert "NO EQUIPMENT SLOTS" in full_lasers and full_lasers[17] == "B: Back", full_lasers
         press(emulator, "a")
         assert screen_lines(emulator) == full_lasers, "Impossible purchase opened confirmation"
         press(emulator, "right")
@@ -304,7 +304,7 @@ def check_equipment_overview(build_rom, planner, out):
         press(emulator, "down")
         press(emulator, "down")
         unavailable = screen_lines(emulator)
-        assert "(not available)" in unavailable and unavailable[17] == "B: BACK", unavailable
+        assert "(not available)" in unavailable and unavailable[17] == "B: Back", unavailable
         press(emulator, "a")
         assert screen_lines(emulator) == unavailable
         after = bytes(emulator.memory[0, 0xA000:0xBFFF]) + bytes([emulator.memory[0, 0xBFFF]])
@@ -346,11 +346,11 @@ def main(build_rom, planner):
         rows = screen_lines(emulator)
         assert "Berths: 1/1" in rows and "Wages: 24 cr/warp" in rows, rows
         assert ">PILOT     ABOARD" in rows and "Current skill: 7" in rows, rows
-        assert "A: DISMISS  B: BACK" in rows, rows
+        assert "A: Dismiss   B: Back" in rows, rows
         emulator.screen.image.save(out / "saved-crew-contract.png")
         press(emulator, "down")
         vacant_role = screen_lines(emulator)
-        assert vacant_role[17] == "B: BACK", vacant_role
+        assert vacant_role[17] == "B: Back", vacant_role
         press(emulator, "a")
         assert screen_lines(emulator) == vacant_role, "A on a vacant role must do nothing"
         press(emulator, "up")
