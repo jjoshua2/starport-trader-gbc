@@ -70,7 +70,7 @@ void st_draw_ship_showcase(const STGame *g,uint8_t hull) ST_GAME_BANKED {
     st_ui_color_row(13u,role);
     gotoxy(0,14);printf("Cr: ");amount(g->credits);
     if(warning){gotoxy(0,15);printf("%s",warning);st_ui_color_row(15u,ST_UI_CAUTION);}
-    gotoxy(0,16);printf("UP/DN  SEL: DETAILS");
-    gotoxy(0,17);printf(hull==g->ship_type?"B: BACK":"A: TRADE   B: BACK");
+    gotoxy(0,16);printf("Up/Dn  SEL: Details");
+    gotoxy(0,17);printf(hull==g->ship_type?"             B: Back":"A: Trade     B: Back");
     st_ui_color_row(17u,ST_UI_INFO);
 }

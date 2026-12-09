@@ -49,7 +49,7 @@ static void issue(uint8_t status){
 }
 static void begin(uint8_t confirm,const char *title){
     st_ui_colors_begin(1u);
-    if(!confirm){gotoxy(0,2);printf("SEL: FITTED GEAR");}
+    if(!confirm){gotoxy(0,2);printf("SEL: Fitted gear");}
     gotoxy(0,3);printf("%s",title);
     st_ui_color_row(3u,ST_UI_HEADING);
     st_ui_color_row(17u,ST_UI_HEADING);
@@ -104,10 +104,10 @@ void st_draw_equipment_buy(const STGame *g,uint8_t cat,uint8_t item,uint8_t conf
         gotoxy(0,15);printf("ALREADY INSTALLED");st_ui_color_row(15u,ST_UI_CAUTION);
     }else if(status!=ST_TRADE_OK)issue(status);
     if(!partial){
-        gotoxy(0,16);printf(confirm?"A: CONFIRM BUY":"L/R:TYPE UP/DN:ITEM");
+        gotoxy(0,16);printf(confirm?"A: Confirm buy":"L/R:Type Up/Dn:Item");
         st_ui_color_row(8u,ST_UI_INFO);
     }
-    gotoxy(0,17);printf(status==ST_TRADE_OK?"A: OK   B: BACK":"B: BACK");
+    gotoxy(0,17);printf(status==ST_TRADE_OK?"A: OK        B: Back":"             B: Back");
 }
 void st_draw_equipment_sell(const STGame *g,uint8_t cat,uint8_t slot,uint8_t confirm,uint8_t feedback,uint8_t partial) ST_GAME_BANKED {
     uint8_t cap=capacity(g,cat);
@@ -146,6 +146,6 @@ void st_draw_equipment_sell(const STGame *g,uint8_t cat,uint8_t slot,uint8_t con
     }
     if(feedback==ST_TRADE_OK){gotoxy(0,14);printf("DONE");st_ui_color_row(14u,ST_UI_GOOD);}
     if(status==ST_TRADE_NO_SPACE)issue(status);
-    if(!partial){gotoxy(0,16);printf(confirm?"A: CONFIRM SELL":"L/R:TYPE UP/DN:SLOT");}
-    gotoxy(0,17);printf(status==ST_TRADE_OK?"A: OK   B: BACK":"B: BACK");
+    if(!partial){gotoxy(0,16);printf(confirm?"A: Confirm sell":"L/R:Type Up/Dn:Slot");}
+    gotoxy(0,17);printf(status==ST_TRADE_OK?"A: OK        B: Back":"             B: Back");
 }

@@ -129,10 +129,10 @@ void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     /* A zero balance already says there is no debt. Use the empty
      * line to separate the ledger from controls; retain every warning. */
     if(g->debt)hall_text(12u,g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?"BUY/WARP BLOCKED":"Buy/warp max: 100k");
-    hall_text(13u,"UP: LOAN DN: REPAY");
+    hall_text(13u,"Up: Loan Dn: Repay");
     hall_text(14u,"A: +500 SEL: -500");
-    hall_text(15u,"RIGHT: COVERAGE");
-    hall_text(16u,"B: BACK START:SAVE");
+    hall_text(15u,"Right: Coverage");
+    hall_text(16u,"START: Save B:Back");
     if(feedback==1u)hall_text(17u,"Loan received");
     if(feedback==2u)hall_text(17u,"Debt repaid");
     if(feedback==3u)hall_text(17u,"NO FUNDS / LIMIT");
@@ -182,10 +182,10 @@ void st_refresh_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
 void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     st_finance_hall(st_system_names[g->current]);
     hall_text(11u,"Debt: 10% / warp");
-    hall_text(13u,"UP: LOAN DN: REPAY");
+    hall_text(13u,"Up: Loan Dn: Repay");
     hall_text(14u,"A: +500 SEL: -500");
-    hall_text(15u,"RIGHT: COVERAGE");
-    hall_text(16u,"B: BACK START:SAVE");
+    hall_text(15u,"Right: Coverage");
+    hall_text(16u,"START: Save B:Back");
     hall_color(13u,ST_UI_HEADING);
     hall_color(15u,ST_UI_HEADING);
     hall_color(16u,ST_UI_INFO);
@@ -204,10 +204,10 @@ void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKE
     gotoxy(0,9);printf(edit->repay?"PROPOSED PAYMENT":"PROPOSED LOAN");
     bank_field(10u,"Amount: ",edit->amount,0u);
     bank_field(12u,"Step: ",edit->step,0u);
-    gotoxy(0,14);printf("UP/DN: +/- STEP");
-    gotoxy(0,15);printf("L/R: STEP SIZE");
-    gotoxy(0,16);printf("SEL: MAX / ZERO");
-    gotoxy(0,17);printf("A: OK  B: CANCEL");
+    gotoxy(0,14);printf("Up/Dn: +/- step");
+    gotoxy(0,15);printf("L/R: Step size");
+    gotoxy(0,16);printf("SEL: Max / zero");
+    gotoxy(0,17);printf("A: OK      B: Cancel");
     st_ui_color_row(8u,ST_UI_INFO);
     st_ui_color_row(9u,ST_UI_HEADING);
     st_ui_color_row(10u,ST_UI_INFO);
@@ -248,10 +248,10 @@ void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     else if(feedback==ST_TRADE_UNAVAILABLE){gotoxy(0,13);printf("NOT SOLD HERE");}
     bank_field(14u,"Fees paid ",g->services.fees_paid,0u);
     gotoxy(0,15);
-    if(!g->services.escape_pod)printf("A: INSTALL POD");
-    else printf("A: %s POLICY",g->services.insurance ? "CANCEL" : "ENABLE");
+    if(!g->services.escape_pod)printf("A: Install pod");
+    else printf("A: %s policy",g->services.insurance ? "CANCEL" : "ENABLE");
     gotoxy(0,16);printf("Rescue: 500cr +3d");
-    gotoxy(0,17);printf("B: BANK");
+    gotoxy(0,17);printf("             B: Back");
     st_ui_color_row(4u,g->services.escape_pod?ST_UI_INFO:ST_UI_CAUTION);
     st_ui_color_row(7u,ST_UI_HEADING);
     st_ui_color_row(11u,ST_UI_CAUTION);

@@ -74,7 +74,7 @@ void st_draw_save_slots(uint8_t selected) __banked{
             gotoxy(0,row+2u);printf("Day %u",(unsigned)days);
         }
     }
-    gotoxy(0,17);printf("A: SELECT  B: BACK");
+    gotoxy(0,17);printf("A: Select    B: Back");
 }
 /* Palm ViewHighScores and EndOfGame display points / 50 as percent.
  * Keep raw scoring and ranking order untouched, including negative worth. */
@@ -105,7 +105,7 @@ void st_draw_rankings(const STHighScores *scores) __banked{
             gotoxy(0,(uint8_t)(row+4u));printf("Day %u %s",(unsigned)entry->days,level_names[entry->difficulty]);
         }else printf("EMPTY");
     }
-    gotoxy(0,17);printf("A/B: TITLE");
+    gotoxy(0,17);printf("A/B: Title");
 }
 
 
@@ -192,10 +192,10 @@ void st_draw_career(const STGame *game,uint8_t retire) __banked {
             st_ui_color_row(14u,ST_UI_CAUTION);
             st_ui_color_row(15u,ST_UI_DANGER);
         }
-        else {gotoxy(0,13);printf("RIGHT: STATS");}
-        gotoxy(0,15);printf("%s",retire ? "A: END CAREER" : "A: RETIRE");
-        if(!retire){gotoxy(0,16);printf("SEL: QUEST LOG");}
-        gotoxy(0,17);printf("B: BACK");
+        else {gotoxy(0,13);printf("Right: Stats");}
+        gotoxy(0,15);printf("%s",retire ? "A: End career" : "A: Retire");
+        if(!retire){gotoxy(0,16);printf("SEL: Quest log");}
+        gotoxy(0,17);printf("             B: Back");
 }
 
 static const char *record_label(int16_t score){
@@ -236,7 +236,7 @@ void st_draw_commander_stats(const STGame *g) __banked {
     gotoxy(0,13);printf("Record: %s",record_label(g->police_score));
     if(g->police_score< -5)st_ui_color_row(13u,ST_UI_CAUTION);
     gotoxy(0,14);printf("Rep: %s",reputation_label(g->reputation));
-    gotoxy(0,17);printf("B: BACK");
+    gotoxy(0,17);printf("             B: Back");
 }
 
 /* Nine physical slots and current hull/fuel fit without paging.
@@ -304,7 +304,7 @@ void st_draw_installed_gear(const STGame *g) __banked{
         gotoxy(0,16);printf("Fuel %u/%u",(unsigned)g->fuel,(unsigned)max);
         st_ui_color_row(16u,gear_condition(g->fuel,max));
     }
-    gotoxy(0,17);printf("B: BACK");
+    gotoxy(0,17);printf("             B: Back");
     st_ui_color_row(17u,ST_UI_INFO);
 }
 
@@ -328,7 +328,7 @@ void st_draw_career_ending(const STGame *g) __banked {
     }
     gotoxy(0,12);printf("%s",g->commander_name);
     gotoxy(0,14);printf("Level: %s",level_names[g->difficulty]);
-    gotoxy(0,15);printf("A: RANKINGS");
-    gotoxy(0,16);printf("START: NEW GAME");
-    gotoxy(0,17);printf("B: TITLE");
+    gotoxy(0,15);printf("A: Rankings");
+    gotoxy(0,16);printf("START: New game");
+    gotoxy(0,17);printf("            B: Title");
 }

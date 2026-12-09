@@ -94,8 +94,8 @@ void st_draw_shipyard_menu(const STGame *g,uint8_t selected,uint8_t feedback,uin
     }
     st_draw_ship_service_hint(g,selected);
     ship_feedback_line(feedback);
-    gotoxy(0,16);printf("R: SERVICE SEL: GEAR");
-    gotoxy(0,17);printf("A: SELECT  B: BACK");
+    gotoxy(0,16);printf("R: Service SEL: Gear");
+    gotoxy(0,17);printf("A: Select    B: Back");
 }
 #ifndef ST_SERVICE_REDRAW_REFERENCE
 /* Same shipyard, after a direct fuel/repair command; the menu, header,
@@ -120,7 +120,7 @@ void st_draw_crew_contracts(const STGame *g,uint8_t selected,uint8_t feedback) S
     }
     gotoxy(0,13);printf("Current skill: %u",(unsigned)st_game_effective_skill(g,selected));
     ship_feedback_line(feedback);
-    gotoxy(0,17);printf("%s",st_crew_has_role(g,selected) ? "A: DISMISS  B: BACK" : "B: BACK");
+    gotoxy(0,17);printf("%s",st_crew_has_role(g,selected) ? "A: Dismiss   B: Back" : "             B: Back");
 }
 
 void st_draw_ship_service_hint(const STGame *g,uint8_t choice) ST_GAME_BANKED {
@@ -224,10 +224,10 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
         else printf("Service complete");
     }else if(choice==2u)printf("Fuel, then repairs");
     gotoxy(0,16);
-    if(q.fuel||q.hull)printf("A: CONFIRM SERVICE");
+    if(q.fuel||q.hull)printf("A: Confirm service");
     else if(g->fuel>=st_game_fuel_tanks(g)&&g->hull>=st_game_hull_max(g))printf("Ship fully serviced");
     else printf("No selected service");
-    gotoxy(0,17);printf("B: BACK");
+    gotoxy(0,17);printf("             B: Back");
     st_ui_color_row(4u,ST_UI_INFO);
     st_ui_color_row(14u,ST_UI_INFO);
     if(serviced)st_ui_color_row(15u,ST_UI_GOOD);
@@ -274,7 +274,7 @@ static void service_quotes(const STGame *g,uint8_t choice,uint8_t serviced){
         else message="Service complete";
     }else if(choice==2u)message="Fuel, then repairs";
     st_text_append(rows+60u,0u,message);
-    st_text_append(rows+80u,0u,q.fuel||q.hull?"A: CONFIRM SERVICE":
+    st_text_append(rows+80u,0u,q.fuel||q.hull?"A: Confirm service":
         g->fuel>=st_game_fuel_tanks(g)&&g->hull>=st_game_hull_max(g)?"Ship fully serviced":"No selected service");
     set_bkg_tiles(0u,12u,20u,5u,rows);
     /* Explicitly remove the former success accent when the player
@@ -316,7 +316,7 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
         gotoxy(0,11);printf("Auto uses surplus");
     }
     service_quotes(g,choice,serviced);
-    gotoxy(0,17);printf("B: BACK");
+    gotoxy(0,17);printf("             B: Back");
     st_ui_color_row(4u,ST_UI_INFO);
     st_ui_color_row(14u,ST_UI_INFO);
     dock_status(g,7u);

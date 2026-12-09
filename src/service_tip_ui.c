@@ -43,8 +43,8 @@ void st_draw_service_tip(const STGame *g,uint8_t yes) ST_GAME_BANKED {
     fill_bkg_rect_attributes(0u,yes?11u:12u,20u,1u,7u);
     fill_bkg_rect_attributes(0u,yes?12u:11u,20u,1u,0u);
     gotoxy(0,13);printf("Change in Options.");
-    gotoxy(0,16);printf("D-PAD: SELECT");
-    gotoxy(0,17);printf("A: OK   B: NO");
+    gotoxy(0,16);printf("D-pad: Select");
+    gotoxy(0,17);printf("A: Confirm     B: No");
     fill_bkg_rect_attributes(0u,17u,20u,1u,5u);
     VBK_REG=VBK_TILES;
 }
