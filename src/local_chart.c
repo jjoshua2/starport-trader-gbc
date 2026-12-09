@@ -521,6 +521,12 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     fill_bkg_rect_attributes(1u,2u,COLS,ROWS,0x0eu);
 #endif
     VBK_REG=VBK_TILES;
+#ifdef ST_LOCAL_COLD_DMA_ENABLED
+    /* During a cold build, do not leave predecessor art indices
+     * visible with the chart's palette while staging the new raster.
+     * The final map is published only after its patterns are ready. */
+    if(!cached)fill_bkg_rect(1u,2u,COLS,ROWS,BLANK_TILE);
+#endif
 #if defined(ST_LOCAL_CACHE_ENABLED) && !defined(ST_LOCAL_CACHE_DMA_REFERENCE)
     if(cached)dma_restored=st_local_cache_try_dma();
 #ifndef ST_LOCAL_PACKET_REFERENCE

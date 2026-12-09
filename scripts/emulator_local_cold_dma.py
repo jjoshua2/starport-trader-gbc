@@ -66,6 +66,15 @@ def run(rom,initial,delay,expected=None,experimental=False):
             hook("st_local_cache_dma_write",dma)
             hook("st_local_cache_seal",lambda:events.append(("seal",0)))
             hook("st_draw_local_chart",lambda:events.append(("draw",0)))
+            if experimental:
+                def before_publish():
+                    # No inherited scene tile IDs may be visible in the
+                    # plotting rectangle during the staged cold render.
+                    for y in range(2,15):
+                        a=0x9800+32*y+1
+                        assert bytes(p.memory[0,a:a+18])==bytes([234])*18,(y,"unblanked plot")
+                    events.append(("publish",0))
+                hook("st_local_cache_publish_raster",before_publish)
             p.button_press("a")
             for frame in range(1,721):
                 p.tick(1)
@@ -95,6 +104,7 @@ def run(rom,initial,delay,expected=None,experimental=False):
                 assert sum(k=="seal" for k,_ in after)==1,after
                 if experimental:
                     seal=next(i for i,(k,_) in enumerate(after) if k=="seal")
+                    assert sum(k=="publish" for k,_ in after)==1,after
                     assert all(k!="dma" for k,_ in after[seal+1:]),after
             else:assert not any(k=="seal" for k,_ in after),after
             print(f"COLD_DMA delay={delay} candidate={experimental} prepared={prepared} "
