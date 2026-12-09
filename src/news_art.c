@@ -5,7 +5,12 @@
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include "news_art.h"
+#include "news_picture.h"
+#ifdef ST_NEWS_FULL_ART
+#include "news_catalog_index.h"
+#else
 #include "news_art_tiles.h"
+#endif
 #include "cinematic.h"
 #include "audio.h"
 static const palette_color_t photo_ink[4][4]={
@@ -14,13 +19,62 @@ static const palette_color_t photo_ink[4][4]={
     {RGB(31,30,25),RGB(16,22,25),RGB(15,23,12),RGB(2,4,10)},
     {RGB(31,30,25),RGB(15,20,24),RGB(24,17,13),RGB(2,4,10)}
 };
-void st_news_art(uint8_t kind,uint8_t row) ST_GAME_BANKED {
-    uint8_t i,tiles[30];
-    if(kind>=ST_NEWS_CUTS || row>13u)return;
+#ifdef ST_NEWS_FULL_ART
+/* Each image is 30 native patterns. Direct banked entry points keep all
+ * ROM pointers in their owning bank; no global bank state or WRAM photo. */
+static void upload_picture(uint16_t picture){
+    uint8_t bank=0u;
+    while(picture>=30u){picture-=30u;++bank;}
+    switch(bank){
+        case 0u:st_news_catalog_0((uint8_t)picture);break;
+        case 1u:st_news_catalog_1((uint8_t)picture);break;
+        case 2u:st_news_catalog_2((uint8_t)picture);break;
+        case 3u:st_news_catalog_3((uint8_t)picture);break;
+        case 4u:st_news_catalog_4((uint8_t)picture);break;
+        case 5u:st_news_catalog_5((uint8_t)picture);break;
+        case 6u:st_news_catalog_6((uint8_t)picture);break;
+        case 7u:st_news_catalog_7((uint8_t)picture);break;
+        case 8u:st_news_catalog_8((uint8_t)picture);break;
+        case 9u:st_news_catalog_9((uint8_t)picture);break;
+        case 10u:st_news_catalog_10((uint8_t)picture);break;
+    }
+}
+/* A small planet inset gives repeated wire-service templates a different
+ * world-specific editorial photograph. Never publish this inset on the
+ * unpaid cover. Seven visible surface features distinguish 120 worlds.
+ * This uses no hidden planet property, RNG or gameplay change. */
+static void remote_planet(uint8_t world){
+    static const uint8_t disc[8]={0x18u,0x3cu,0x7eu,0x7eu,0x7eu,0x7eu,0x3cu,0x18u};
+    uint8_t tile[16],i;
+    for(i=0u;i<8u;++i){
+        uint8_t land=(uint8_t)((world & (1u<<(i%7u)))?0x24u:0x18u);
+        tile[2u*i]=disc[i] & (uint8_t)~land;
+        tile[2u*i+1u]=disc[i];
+    }
+    set_bkg_data(14u,1u,tile);
+}
+#endif
+void st_news_art(const STGame *g,const STNewsStory *story,uint8_t cover,uint8_t row) ST_GAME_BANKED {
+    uint8_t i,tiles[30],id=st_news_picture_id(story->kind,story->prefix,
+        g->galaxy.systems[g->current].market.politics,story->world==g->current);
+    if(row>13u)return;
     for(i=0;i<30u;++i)tiles[i]=i;
-    set_bkg_palette(3u,1u,photo_ink[kind<4u?kind:(kind-4u)/4u]);
+#ifdef ST_NEWS_FULL_ART
+    set_bkg_palette(3u,1u,photo_ink[news_catalog_inks[id]]);
     VBK_REG=VBK_ATTRIBUTES;
-    set_bkg_data(0u,30u,news_cuts[kind]);
+    upload_picture((uint16_t)id*2u+(cover?0u:1u));
+    if(!cover && story->world!=g->current)remote_planet(story->world);
+#else
+    /* Explicit smaller diagnostic cartridges retain the compact art
+     * library. Full 128/256-bank ROMs always use the complete catalog. */
+    {
+        uint8_t topic=(id>=49u && id<74u)?1u:id<49u?2u:id>=74u?3u:0u;
+        uint8_t kind=cover?topic:(uint8_t)(4u+4u*topic+(id&3u));
+        set_bkg_palette(3u,1u,photo_ink[topic]);
+        VBK_REG=VBK_ATTRIBUTES;
+        set_bkg_data(0u,30u,news_cuts[kind]);
+    }
+#endif
     VBK_REG=VBK_TILES;
     set_bkg_tiles(5u,row,10u,3u,tiles);
     fill_bkg_rect_attributes(5u,row,10u,3u,11u);
@@ -47,7 +101,7 @@ void st_news_turn(void) ST_GAME_BANKED {
     for(stage=1u;stage<=3u;++stage){
         wait_vbl_done();
         for(i=0u;i<stage;++i)for(j=0u;j<stage-i;++j){
-            uint8_t x=19u-j,y=16u-i;
+            uint8_t x=19u-j,y=14u-i;
             set_bkg_tile_xy(x,y,(uint8_t)(i+j==stage-1u?32u:33u));
             fill_bkg_rect_attributes(x,y,1u,1u,14u);
         }
