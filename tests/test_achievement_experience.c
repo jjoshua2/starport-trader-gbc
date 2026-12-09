@@ -26,7 +26,8 @@ int main(void){
     STAchievementPage page;
     unsigned i,j,goal,seed;
     uint8_t seen[ST_ACH_COUNT]={0};
-    uint8_t first,origin,target;
+    uint8_t origin,target;
+    STAchToast toast={0};STAchView view;
     uint32_t cash;
     char headline[96],again[96];
     st_scores_clear(&scores);
@@ -82,15 +83,20 @@ int main(void){
     assert(st_legacy_accept(&s,&g) && !st_legacy_accept(&s,&g));
     assert(!st_legacy_advance(&s,&g));
     /* No toast during flight, then acknowledgment at a safe point. */
-    g.encounter.arrival_pending=1u;assert(!st_ach_notice(&s,&g,&first));
-    st_ach_acknowledge(&s,&g);g.encounter.arrival_pending=0u;
-    assert(st_ach_notice(&s,&g,&first)>0u);
-    st_ach_acknowledge(&s,&g);assert(!st_ach_notice(&s,&g,&first));
+    g.encounter.arrival_pending=1u;st_ach_view(&view,&s,&g,1u,0u);
+    assert(!st_ach_ui_toast_start(&toast,&view,st_ach_notice_safe(&g)));
+    g.encounter.arrival_pending=0u;st_ach_view(&view,&s,&g,1u,0u);
+    assert(st_ach_ui_toast_start(&toast,&view,st_ach_notice_safe(&g)));
+    do {
+        for(i=0u;i<ST_ACH_UI_TOAST_FRAMES;i++)assert(st_ach_ui_toast_tick(&toast,1u)==(i+1u==ST_ACH_UI_TOAST_FRAMES));
+        assert(st_ach_ui_toast_ack(&toast,0u,s.profile,s.acknowledged));
+        st_ach_view(&view,&s,&g,1u,0u);
+    }while(st_ach_ui_toast_start(&toast,&view,1u));
     st_save_store_achievement_slots(ram,&g,&scores,&s);
     memset(&reload,0,sizeof(reload));
     assert(st_save_load_slots(&loaded,ram));g=loaded;
     assert(st_save_load_achievements(&reload,ram) && st_ach_equal(&s,&reload));s=reload;
-    assert(!st_ach_notice(&s,&g,&first));
+    st_ach_view(&view,&s,&g,1u,0u);assert(!st_ach_ui_toast_start(&toast,&view,st_ach_notice_safe(&g)));
     assert(st_legacy_headline(&s,again) && !strcmp(headline,again));
     assert(voyage(target));assert(st_legacy_advance(&s,&g));
     assert(!st_legacy_advance(&s,&g));
@@ -103,7 +109,7 @@ int main(void){
     assert(st_save_load_slots(&loaded,ram) && st_save_load_achievements(&reload,ram));
     assert(!st_legacy_advance(&reload,&loaded) && loaded.credits==g.credits);
     assert(!st_legacy_offer(&reload,&loaded,ram));
-    assert(st_ach_notice(&reload,&loaded,&first)==1u && first==ST_ACH_LEGACY_QUEST);
+    st_ach_view(&view,&reload,&loaded,1u,0u);assert(st_ach_ui_toast_start(&toast,&view,st_ach_notice_safe(&loaded))==1u && toast.ids[0]==ST_ACH_LEGACY_QUEST);
     puts("PASS: 20-column achievement browser, safe persistent notifications, named newspaper and real round-trip legacy quest with one payment");
     printf("Example headline: %s\n",headline);
     return 0;

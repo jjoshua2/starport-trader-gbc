@@ -1,0 +1,158 @@
+/* Controller browser shared by the cartridge renderer and native tests.
+ * No gameplay mutation, dynamic allocation, RNG or save access. GPL-2.0-or-later */
+#ifdef __SDCC
+#pragma bank 65
+#endif
+#include "achievement_ui.h"
+#include <string.h>
+typedef struct { const char *title,*description; uint8_t hidden; } Entry;
+static const Entry entries[ST_ACH_COUNT]={
+#define ST_ACH(id,symbol,title,requirement,hidden,story) {title,requirement,hidden},
+#include "achievement_catalog.def"
+#undef ST_ACH
+};
+static const char *const categories[]={"Getting Started","Economy","Exploration","Combat","Victories","Challenges","Discoveries"};
+static const char *const filters[]={"All","Unfinished","Earned","New"};
+static uint8_t bit(const uint8_t *mask,uint8_t id){return (mask[id>>3]>>(id&7u))&1u;}
+static uint8_t category(uint8_t id){
+    if(entries[id].hidden)return 6u;
+    if(id<=8u)return 0u;
+    if(id<=13u)return 1u;
+    if(id<=25u)return 2u;
+    if(id<=33u)return 3u;
+    if(id<=40u || id==ST_ACH_LEGEND || id==ST_ACH_COMPLETIONIST)return 4u;
+    return 5u;
+}
+static uint8_t earned_count(const STAchView *v){uint8_t i,n=0;for(i=0;i<ST_ACH_COUNT;i++)n+=bit(v->earned,i);return n;}
+static uint8_t matches(const STAchUI *u,const STAchView *v,uint8_t id){
+    uint8_t earned=bit(v->earned,id);
+    if(category(id)!=u->category)return 0u;
+    if(u->filter==ST_ACH_UI_UNFINISHED)return !earned;
+    if(u->filter==ST_ACH_UI_EARNED)return earned;
+    if(u->filter==ST_ACH_UI_NEW)return earned && !bit(v->acknowledged,id);
+    return 1u;
+}
+static uint8_t count(const STAchUI *u,const STAchView *v){uint8_t i,n=0;for(i=0;i<ST_ACH_COUNT;i++)n+=matches(u,v,i);return n;}
+static uint8_t nth(const STAchUI *u,const STAchView *v,uint8_t n){uint8_t i;for(i=0;i<ST_ACH_COUNT;i++)if(matches(u,v,i)){if(!n)return i;--n;}return ST_ACH_COUNT;}
+/* Row strings are bounded even when a future catalog string is too long. */
+static void add(char *out,const char *s){uint8_t n=(uint8_t)strlen(out);while(n<20u && *s)out[n++]=*s++;out[n]=0;}
+static void number(char *out,uint16_t n){char rev[6];uint8_t i=0,len=(uint8_t)strlen(out);do{rev[i++]=(char)('0'+n%10u);n/=10u;}while(n);while(i && len<20u)out[len++]=rev[--i];out[len]=0;}
+static void fraction(char *out,uint16_t n,uint16_t goal){number(out,n);add(out,"/");number(out,goal);}
+static void wrap(char *out,const char *s,uint8_t line){
+    uint8_t n,k;while(*s){n=0;while(n<20u && s[n])++n;k=n;if(s[n] && s[n]!=' '){while(k && s[k]!=' ')--k;if(!k)k=n;}if(!line){memcpy(out,s,k);out[k]=0;return;}--line;s+=k;while(*s==' ')++s;}
+}
+void st_ach_ui_open(STAchUI *u) ST_ACH_UI_BANKED {memset(u,0,sizeof(*u));}
+uint8_t st_ach_ui_key(STAchUI *u,const STAchView *v,uint8_t hit) ST_ACH_UI_BANKED {
+    uint8_t n;
+    /* B wins chords; other chords cannot accidentally confirm. */
+    if(hit&ST_ACH_UI_B){if(u->screen==2u)u->screen=1u;else if(u->screen==1u)u->screen=0u;else return ST_ACH_UI_EXIT;return ST_ACH_UI_REDRAW;}
+    if(!hit || (hit&(hit-1u)))return ST_ACH_UI_STAY;
+    if(!u->screen){
+        if(hit==ST_ACH_UI_UP)u->category=u->category?u->category-1u:ST_ACH_UI_CATEGORIES-1u;
+        else if(hit==ST_ACH_UI_DOWN)u->category=(u->category+1u)%ST_ACH_UI_CATEGORIES;
+        else if(hit==ST_ACH_UI_A){u->screen=1u;u->cursor=0u;}
+        else return ST_ACH_UI_STAY;
+    }else if(u->screen==1u){
+        n=count(u,v);if(u->cursor>=n)u->cursor=n?n-1u:0u;
+        if(hit==ST_ACH_UI_SELECT){u->filter=(u->filter+1u)%4u;u->cursor=0u;}
+        else if(!n)return ST_ACH_UI_STAY;
+        else if(hit==ST_ACH_UI_UP)u->cursor=u->cursor?u->cursor-1u:n-1u;
+        else if(hit==ST_ACH_UI_DOWN)u->cursor=(u->cursor+1u)%n;
+        else if(hit==ST_ACH_UI_LEFT)u->cursor=u->cursor>=ST_ACH_UI_PAGE?u->cursor-ST_ACH_UI_PAGE:0u;
+        else if(hit==ST_ACH_UI_RIGHT)u->cursor=u->cursor+ST_ACH_UI_PAGE<n?u->cursor+ST_ACH_UI_PAGE:n-1u;
+        else if(hit==ST_ACH_UI_A)u->screen=2u;
+        else return ST_ACH_UI_STAY;
+    }else return ST_ACH_UI_STAY;
+    return ST_ACH_UI_REDRAW;
+}
+static uint8_t detail(uint8_t id,const STAchView *v,uint8_t row,char out[21]){
+    uint8_t e=bit(v->earned,id);uint16_t n=0,goal=0;
+    if(row==0u){add(out,"ACHIEVEMENT DETAILS");return 1u;}
+    if(row==2u){add(out,entries[id].hidden&&!e?"???":entries[id].title);return 2u;}
+    if(row==3u){add(out,e?"EARNED":"NOT YET EARNED");return e?3u:4u;}
+    if(row==17u){add(out,"B: BACK");return 2u;}
+    if(entries[id].hidden&&!e){if(row==5u)add(out,"Hidden achievement");if(row==6u)add(out,"Discover in play.");return 0u;}
+    if(row>=5u && row<=8u){wrap(out,entries[id].description,row-5u);return 0u;}
+    switch(id){
+    case ST_ACH_EXPLORER:n=v->visited;goal=30u;break;
+    case ST_ACH_CARTOGRAPHER:n=v->visited;goal=120u;break;
+    case ST_ACH_ACE:n=v->pirates;goal=25u;break;
+    case ST_ACH_MERCHANT:n=v->margin;goal=10000u;break;
+    case ST_ACH_FLEET:n=v->ships;goal=10u;break;
+    case ST_ACH_ALL_DIFFICULTIES:n=v->classic_clears;goal=5u;break;
+    case ST_ACH_ALL_MODIFIERS:n=v->core_clears;goal=3u;break;
+    case ST_ACH_LEGEND:n=v->moon_wins;goal=5u;break;
+    case ST_ACH_COMPLETIONIST:n=earned_count(v)-e;goal=63u;break;
+    default:break;
+    }
+    if(goal){
+        uint8_t lifetime=(uint8_t)(id==ST_ACH_FLEET || id==ST_ACH_ALL_DIFFICULTIES || id==ST_ACH_ALL_MODIFIERS || id==ST_ACH_LEGEND || id==ST_ACH_COMPLETIONIST);
+        if(row==10u){add(out,lifetime?"Lifetime progress":"Current career");return 2u;}
+        if(row==11u){if(e)add(out,"Completed");else if(!lifetime&&!v->active)add(out,"No active career");else fraction(out,n>goal?goal:n,goal);return e?3u:0u;}
+    }
+    if(e || row<10u || row>13u)return 0u;
+    if(id==ST_ACH_PEACEFUL || id==ST_ACH_PURIST || id==ST_ACH_QUICK_MOON || id==ST_ACH_LOW_COST_MOON){
+        uint8_t eligible=(uint8_t)(v->active && v->budget>=20u && v->budget<=25u && v->mode<=3u);
+        if(id==ST_ACH_PEACEFUL)eligible&=!v->destroyed;
+        if(id==ST_ACH_PURIST)eligible&=(v->difficulty==4u && !v->mode && v->budget==20u);
+        if(id==ST_ACH_QUICK_MOON)eligible&=v->days<=ST_ACH_MOONSHOT_DAYS;
+        if(id==ST_ACH_LOW_COST_MOON)eligible&=!v->large_ship;
+        if(row==10u){add(out,!v->active?"No active career":eligible?"Still eligible":"Try a new career");return eligible?3u:4u;}
+        if(row==11u && v->active){
+            if(id==ST_ACH_QUICK_MOON){add(out,"Day ");fraction(out,v->days,ST_ACH_MOONSHOT_DAYS);}
+            else if(id==ST_ACH_PEACEFUL)add(out,v->destroyed?"Ship destroyed":"No ships destroyed");
+            else if(id==ST_ACH_PURIST){add(out,"Start points: ");number(out,v->budget);}
+            else add(out,v->large_ship?"Larger ship bought":"Flea/Gnat only");
+        }
+        if(row==13u){add(out,id==ST_ACH_PEACEFUL?"Trade and evade.":id==ST_ACH_PURIST?"Select 20 points.":id==ST_ACH_QUICK_MOON?"Keep routes short.":"Trade in small ships");return 2u;}
+    }
+    return 0u;
+}
+uint8_t st_ach_ui_row(const STAchUI *u,const STAchView *v,uint8_t row,char out[21]) ST_ACH_UI_BANKED {
+    uint8_t i,n=0,e=0,id,k,cat;out[0]=0;
+    if(row>=ST_ACH_UI_ROWS)return 0u;
+    if(u->screen==2u){id=nth(u,v,u->cursor);if(id<ST_ACH_COUNT)return detail(id,v,row,out);}
+    if(row==0u){add(out,"ACHIEVEMENTS");return 1u;}
+    if(!u->screen){
+        if(row==1u){add(out,"Earned: ");fraction(out,earned_count(v),ST_ACH_COUNT);return 2u;}
+        if(row==2u){n=earned_count(v);for(i=0;i<16u;i++)out[i]=(i<n/4u)?'#':'-';out[16]=0;return 3u;}
+        if(row>=4u && row<11u){cat=row-4u;for(i=0;i<ST_ACH_COUNT;i++)if(category(i)==cat){++n;e+=bit(v->earned,i);}add(out,cat==u->category?">":" ");add(out,categories[cat]);add(out," ");fraction(out,e,n);return cat==u->category?2u:0u;}
+        if(row==17u){add(out,"A: OPEN  B: BACK");return 2u;}
+        return 0u;
+    }
+    if(row==1u){add(out,categories[u->category]);return 1u;}
+    if(row==2u){add(out,filters[u->filter]);add(out," ");n=count(u,v);fraction(out,n?u->cursor+1u:0u,n);return 2u;}
+    if(row>=3u && row<=14u){
+        k=(uint8_t)((u->cursor/ST_ACH_UI_PAGE)*ST_ACH_UI_PAGE+(row-3u)/2u);id=nth(u,v,k);
+        if(id>=ST_ACH_COUNT){if(row==3u)add(out,"No matching goals");return 0u;}
+        e=bit(v->earned,id);
+        if((row-3u)%2u==0u){add(out,entries[id].hidden&&!e?"???":entries[id].title);return k==u->cursor?2u:0u;}
+        add(out,k==u->cursor?"> ":"  ");add(out,e?"* Earned":"- Locked");if(e&&!bit(v->acknowledged,id))add(out," NEW");return e?3u:0u;
+    }
+    if(row==16u){add(out,"SELECT: FILTER");return 2u;}
+    if(row==17u){add(out,"A: INFO  B: BACK");return 2u;}
+    return 0u;
+}
+uint8_t st_ach_ui_toast_start(STAchToast *t,const STAchView *v,uint8_t safe) ST_ACH_UI_BANKED {
+    uint8_t i;if(!safe || t->count)return 0u;
+    t->frames=0u;t->slot=v->slot;for(i=0u;i<ST_ACH_COUNT && t->count<2u;i++)if(bit(v->earned,i)&&!bit(v->acknowledged,i))t->ids[t->count++]=i;
+    return t->count;
+}
+uint8_t st_ach_ui_toast_tick(STAchToast *t,uint8_t safe) ST_ACH_UI_BANKED {
+    if(!safe){t->count=t->frames=0u;return 0u;}
+    if(!t->count || t->frames>=ST_ACH_UI_TOAST_FRAMES)return 0u;
+    return ++t->frames==ST_ACH_UI_TOAST_FRAMES;
+}
+uint8_t st_ach_ui_toast_ack(STAchToast *t,uint8_t slot,const uint8_t *earned,uint8_t *ack) ST_ACH_UI_BANKED {
+    uint8_t i,id,n=0;if(t->slot!=slot){t->count=t->frames=0u;return 0u;}
+    if(t->frames!=ST_ACH_UI_TOAST_FRAMES)return 0u;
+    for(i=0u;i<t->count && i<2u;i++){id=t->ids[i];if(id<ST_ACH_COUNT && bit(earned,id) && !bit(ack,id)){ack[id>>3]|=(uint8_t)(1u<<(id&7u));++n;}}
+    t->count=t->frames=0u;return n;
+}
+uint8_t st_ach_ui_toast_row(const STAchToast *t,const STAchView *v,uint8_t row,char out[21]) ST_ACH_UI_BANKED {
+    out[0]=0;if(!t->count || t->slot!=v->slot || row>=4u)return 0u;
+    if(row==0u)add(out,t->count>1u?"* 2 ACHIEVEMENTS! *":"* ACHIEVEMENT! *");
+    else if(row<=t->count && t->ids[row-1u]<ST_ACH_COUNT)add(out,entries[t->ids[row-1u]].title);
+    else if(row==3u){fraction(out,earned_count(v),ST_ACH_COUNT);add(out," earned");}
+    return 4u;
+}

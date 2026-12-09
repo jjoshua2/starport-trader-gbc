@@ -7,11 +7,10 @@ static uint8_t ram[ST_SAVE_RAM_BANK_BYTES];
 static STGame game;
 static STAchievementState state;
 int main(int argc,char **argv){
-    static const char *const labels[]={"Getting started","Economy","Exploration","Combat","Victories","Challenges","Discoveries"};
     FILE *f;
-    unsigned cat=0,page=0,i,goal,n,slot=1u;
+    unsigned i,slot=1u;uint8_t hit;
     char cmd[32],headline[96];
-    STAchievementPage view;
+    STAchView view;STAchUI ui;STProfileProgress progress={0};char row[21];
     if(argc<2 || argc>3){fprintf(stderr,"Usage: %s PRIVATE_SAVE [1..4]\n",argv[0]);return 2;}
     if(argc==3)slot=(unsigned)strtoul(argv[2],0,10);
     if(slot<1u || slot>4u)return 2;
@@ -21,22 +20,15 @@ int main(int argc,char **argv){
     if(!st_save_recover_slots(&game,ram) || !st_save_load_achievements(&state,ram)){
         fputs("Not a readable private achievement save.\n",stderr);return 1;
     }
+    (void)st_save_load_progress_slots(&progress,ram);
+    st_ach_view(&view,&state,&game,progress.moon_victories,(uint8_t)(slot-1u));st_ach_ui_open(&ui);
     for(;;){
-        st_ach_page(&state,(uint8_t)cat,page,&view);
-        n=st_ach_completion_progress(&state,&goal)+st_ach_has(state.profile,ST_ACH_COMPLETIONIST);
-        printf("\nACHIEVEMENTS %u/%u\n%s %u/%u\n",n,ST_ACH_COUNT,labels[cat],view.earned,view.total);
-        for(i=0;i<view.count;i++)printf("%u %s\n",i+1u,view.rows[i]);
-        puts("n/p: page  c: category  1-8: details  q: quit");
+        puts("");
+        for(i=0;i<ST_ACH_UI_ROWS;i++){st_ach_ui_row(&ui,&view,(uint8_t)i,row);printf("|%-20s|\n",row);}
+        puts("w/s: up/down  a/d: page  e: A  b: B  f: SELECT  q: quit");
         if(!fgets(cmd,sizeof(cmd),stdin) || cmd[0]=='q')break;
-        if(cmd[0]=='c'){cat=(cat+1u)%ST_ACH_CATEGORIES;page=0;}
-        else if(cmd[0]=='n' && (page+1u)*ST_ACH_PAGE_ROWS<view.total)++page;
-        else if(cmd[0]=='p' && page)--page;
-        else if(cmd[0]>='1' && cmd[0]<='8' && (i=(unsigned)(cmd[0]-'1'))<view.count){
-            unsigned id=view.ids[i];
-            n=st_ach_progress(&state,&game,id,&goal);
-            printf("%s\n%s\n",st_ach_title(state.profile,id),st_ach_requirement(state.profile,id));
-            if(!st_ach_catalog[id].hidden || st_ach_has(state.profile,id))printf("%u/%u\n",n,goal);
-        }
+        hit=cmd[0]=='w'?ST_ACH_UI_UP:cmd[0]=='s'?ST_ACH_UI_DOWN:cmd[0]=='a'?ST_ACH_UI_LEFT:cmd[0]=='d'?ST_ACH_UI_RIGHT:cmd[0]=='e'?ST_ACH_UI_A:cmd[0]=='b'?ST_ACH_UI_B:cmd[0]=='f'?ST_ACH_UI_SELECT:0u;
+        if(st_ach_ui_key(&ui,&view,hit)==ST_ACH_UI_EXIT)break;
     }
     if(st_legacy_headline(&state,headline))printf("%s\n",headline);
     return 0;

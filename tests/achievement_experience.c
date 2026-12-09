@@ -62,19 +62,22 @@ unsigned st_ach_progress(const STAchievementState *s,const STGame *g,unsigned id
 static uint8_t port(const STGame *g){
     return g && g->hull && !g->game_over && !g->encounter.active && !g->encounter.arrival_pending;
 }
-unsigned st_ach_notice(const STAchievementState *s,const STGame *g,uint8_t *first){
-    unsigned i,n=0;
-    *first=255u;
-    if(!port(g) && !(g && (g->game_over==ST_CAREER_CHARTERED || g->game_over==ST_CAREER_DEFEAT || g->game_over==ST_CAREER_RETIRED) && !g->encounter.active))return 0u;
-    for(i=0u;i<ST_ACH_COUNT;i++)if(st_ach_has(s->profile,i) && !st_ach_has(s->acknowledged,i)){
-        if(!n)*first=(uint8_t)i;
-        ++n;
-    }
-    return n;
+void st_ach_view(STAchView *v,const STAchievementState *s,const STGame *g,uint16_t moon_wins,uint8_t slot){
+    unsigned i;
+    memset(v,0,sizeof(*v));v->slot=slot;v->moon_wins=moon_wins;
+    memcpy(v->earned,s->profile,ST_ACH_MASK_BYTES);memcpy(v->acknowledged,s->acknowledged,ST_ACH_MASK_BYTES);
+    for(i=0u;i<ST_BUYABLE_SHIPS;i++)v->ships+=(s->purchased_models>>i)&1u;
+    for(i=0u;i<ST_DIFFICULTIES;i++)v->classic_clears+=st_ach_has(s->profile,ST_ACH_MOON_BEGINNER+i);
+    for(i=0u;i<3u;i++)v->core_clears+=s->scenario_best[i]!=0u;
+    if(!port(g))return;
+    v->active=1u;v->difficulty=g->difficulty;v->mode=s->mode;v->budget=s->starting_budget;
+    v->destroyed=s->opponent_destroyed || g->kills;v->large_ship=(s->career_models & ~3u)!=0u;
+    v->days=g->days;v->pirates=s->pirate_victories;
+    v->margin=s->net_port_margin<=0?0u:s->net_port_margin>=10000?10000u:(uint16_t)s->net_port_margin;
+    for(i=0u;i<ST_SYSTEMS;i++)v->visited+=st_game_visited(g,(uint8_t)i)!=0u;
 }
-void st_ach_acknowledge(STAchievementState *s,const STGame *g){
-    uint8_t first;
-    if(st_ach_notice(s,g,&first))memcpy(s->acknowledged,s->profile,ST_ACH_MASK_BYTES);
+uint8_t st_ach_notice_safe(const STGame *g){
+    return port(g) || (g && (g->game_over==ST_CAREER_CHARTERED || g->game_over==ST_CAREER_DEFEAT || g->game_over==ST_CAREER_RETIRED) && !g->encounter.active && !g->encounter.arrival_pending);
 }
 uint8_t st_legacy_offer(STAchievementState *s,const STGame *g,const volatile uint8_t *ram){
     STProfileProgress progress;

@@ -464,7 +464,7 @@ endif
 PLAYTHROUGH_ARGS ?= --seeds 50 --max-voyages 300 --max-days 500
 build/test_playthrough: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_playthrough.o
 	$(CC) $(CFLAGS) $^ -o $@
-ACHIEVEMENT_LAB_FILES = tests/achievement_lab.c tests/achievement_lab.h tests/achievement_catalog.def
+ACHIEVEMENT_LAB_FILES = tests/achievement_lab.c tests/achievement_lab.h src/achievement_catalog.h src/achievement_catalog.def
 build/test_achievement_lab: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_achievement_lab.c tests/achievement_practice.c tests/practice_host/gb/gb.h tests/practice_host/gb/cgb.h tests/practice_host/gbdk/console.h src/flight_practice.c $(TEST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_LAB -Wno-unknown-pragmas -Itests/practice_host $(filter-out src/flight_practice.c,$(filter %.c,$^)) -o $@
@@ -478,7 +478,17 @@ build/test_achievement_save: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/t
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
 
-ACHIEVEMENT_EXPERIENCE_FILES = tests/achievement_experience.c tests/achievement_experience.h
+ACHIEVEMENT_UI_FILES = src/achievement_ui.c src/achievement_ui.h src/achievement_catalog.h src/achievement_catalog.def
+ACHIEVEMENT_EXPERIENCE_FILES = tests/achievement_experience.c tests/achievement_experience.h $(ACHIEVEMENT_UI_FILES)
+build/test_achievement_ui: $(ACHIEVEMENT_UI_FILES) tests/test_achievement_ui.c
+	mkdir -p build
+	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@
+
+# Real GBDK renderer with a disposable fixture, not a shipping ROM.
+build/achievement-ui-review.gbc: $(ACHIEVEMENT_UI_FILES) src/achievement_ui_gb.c src/achievement_ui_gb.h src/ui_colors.c src/ui_colors.h src/audio.c src/audio.h src/ui_input.h tests/achievement_ui_rom.c
+	mkdir -p build
+	$(LCC) -Isrc -Wm-yC -Wm-yt0x19 -Wm-yo128 -o $@ $(filter %.c,$^)
+
 build/test_achievement_experience: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_EXPERIENCE_FILES) tests/test_achievement_experience.c $(TEST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@

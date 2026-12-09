@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - 'tests/achievement*'
+      - 'src/achievement*'
+      - 'tests/test_achievement_ui.c'
+      - 'scripts/emulator_achievement_ui.py'
+      - 'src/audio.c'
+      - 'src/audio.h'
       - 'tests/practice_host/**'
       - 'src/flight_practice.c'
       - 'src/flight_practice.h'
@@ -30,12 +35,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build tests and isolated observer
-        run: make -j4 CC=${{ matrix.compiler }} build/test_achievement_lab build/test_achievement_save build/test_achievement_experience build/achievement-browser build/test_playthrough build/test_playthrough-achievements build/test_playthrough-achievements-persist
+        run: make -j4 CC=${{ matrix.compiler }} build/test_achievement_lab build/test_achievement_save build/test_achievement_experience build/test_achievement_ui build/achievement-browser build/test_playthrough build/test_playthrough-achievements build/test_playthrough-achievements-persist
       - name: Verify achievement conditions
         run: |
           build/test_achievement_lab
           build/test_achievement_save
           build/test_achievement_experience
+          build/test_achievement_ui
       - name: Compare actual classic careers with and without observer
         shell: bash
         run: |
@@ -58,6 +64,23 @@ jobs:
         with:
           name: achievement-observer-${{ matrix.compiler }}
           path: build/achievement/
+  native-achievement-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - run: make build/achievement-ui-review.gbc
+      - run: python scripts/emulator_achievement_ui.py build/achievement-ui-review.gbc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: achievement-ui-native-screens
+          path: build/achievement-ui/
   moonshot:
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -18,7 +18,7 @@ def main():
         assert baseline==[{k:v for k,v in row.items() if not k.startswith("achievement_")} for row in rows], "observer changed gameplay"
         print(f"PASS: {len(rows)} instrumented careers produced identical gameplay telemetry")
     pattern=r'^ST_ACH\((\d+), (\w+), "([^"]+)", "[^"]+", (\d), (\d)\)$'
-    defs=[(int(m[1]),m[3]) for line in (Path(__file__).resolve().parents[1]/"tests/achievement_catalog.def").read_text().splitlines() if (m:=re.match(pattern,line))]
+    defs=[(int(m[1]),m[3]) for line in (Path(__file__).resolve().parents[1]/"src/achievement_catalog.def").read_text().splitlines() if (m:=re.match(pattern,line))]
     assert [idx for idx,_ in defs]==list(range(64))
     counts=Counter()
     profiles={}

@@ -1,7 +1,7 @@
 # Achievement prototype (#159, #79)
 
 Host-only experiment. No changes to v1 gameplay, save bytes, SRAM ownership,
-career IDs, ROM menus or NG+ unlock rules. The 64 IDs in tests/achievement_catalog.def are all meaningful player goals.
+career IDs, ROM menus or NG+ unlock rules. The 64 IDs in src/achievement_catalog.def are all meaningful player goals.
 There are no disabled, retired, or experimental achievements. The two obsolete modifier badges are replaced with Peaceful Prosperity (a moon victory without destroying a ship) and The Purist (unmodified Impossible with a 20-point starting allocation).
 No released save exists, so there is no compatibility obligation. Titles fit 20 columns. Hidden titles
 and descriptions are revealed only after earning the achievement.
@@ -249,3 +249,11 @@ progression or a live cartridge menu. The production adapter must read the
 actual committed moon count, verify the staged game allocation and scenario,
 and commit both together. Resume must restore rules from the saved metadata
 rather than rerolling. No pre-release save migration is needed.
+
+## Cartridge-facing achievement UI implementation
+
+The shared production-facing controller and row renderer live in src/achievement_ui.c and src/achievement_ui.h. The terminal browser now uses these exact functions instead of a second navigation implementation. The compact view copies the selected profile's earned/acknowledged flags and relevant progress only; it never requires copying STGame or reading SRAM from a drawing routine. The seven categories provide full 20-column titles and word-wrapped descriptions, All/Unfinished/Earned/New filters, and career eligibility for Peaceful Prosperity, The Purist, Moonshot and Small Ship Big Dream. B returns through the detail/list/overview hierarchy, and an overview exit is returned to the caller.
+
+Timed notices capture at most two named awards at a time. They require 180 safe displayed VBlanks before acknowledgment; aborting or changing profiles leaves the awards unseen. Later awards are not implicitly acknowledged with the displayed pair. The existing CRC-backed acknowledgement bits are reused; no additional saved bytes. The GBC renderer has a gold-accented text banner and uses the original achievement chime on the effects channel. The caller must provide a safe text-only region and restore its prior screen on cancellation or expiry.
+
+The actual native renderer has a dedicated disposable GBDK fixture, build/achievement-ui-review.gbc, with controller-driven emulator coverage and screenshots in the achievement workflow. It is **not** the shipping game or proof of live gameplay integration. Host GCC/Clang controller and experience tests passed; the real GBDK fixture still needs CI verification. Actual menu entries, selected-profile SRAM loading and committed gameplay awards, tutorial/NG+ wiring, safe overlay restoration within live port scenes, and final trophy art remain part of this PR's integrated acceptance gate.

@@ -5,14 +5,7 @@
 #error Achievement lab is not part of the v1 cartridge
 #endif
 #include "game.h"
-#define ST_ACH_MASK_BYTES 8u
-#define ST_ACH_COUNT 64u
-#define ST_ACH_MOONSHOT_DAYS 200u
-enum {
-#define ST_ACH(id,symbol,title,requirement,hidden,story) ST_ACH_##symbol=id,
-#include "achievement_catalog.def"
-#undef ST_ACH
-};
+#include "achievement_catalog.h"
 typedef struct { const char *title,*requirement; uint8_t hidden,story; } STAchievementInfo;
 extern const STAchievementInfo st_ach_catalog[ST_ACH_COUNT];
 enum { ST_LEGACY_NONE, ST_LEGACY_OFFER, ST_LEGACY_ACCEPTED, ST_LEGACY_REPORT, ST_LEGACY_DONE };

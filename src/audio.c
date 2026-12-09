@@ -28,8 +28,12 @@ static const STNote warp[] = {
 static const STNote combat[] = {
     {1650u,3u,0x82u}, {1452u,4u,0x72u}, {1379u,7u,0x62u}, {0u,0u,0u}
 };
+/* Original short rising fanfare on the separate effects channel. */
+static const STNote achievement[] = {
+    {1798u,5u,0x62u}, {1849u,5u,0x62u}, {1881u,5u,0x62u}, {1923u,14u,0x64u}, {0u,0u,0u}
+};
 static const STNote *const cues[ST_AUDIO_CUE_COUNT] = {
-    title, move, confirm, cancel, warp, combat
+    title, move, confirm, cancel, warp, combat, achievement
 };
 
 typedef struct {
