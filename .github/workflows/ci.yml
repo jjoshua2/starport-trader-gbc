@@ -36,9 +36,13 @@ jobs:
   gbc-build:
     name: GBDK-2020 v4.6.0 ROM build
     runs-on: ubuntu-latest
+    env:
+      ST_TEST_ALWAYS_DOUBLE_SPEED: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-gbdk
+        with:
+          clock-policy: build-default
       - name: Compile .gbc (bank-overlap is fatal)
         shell: bash
         run: |
