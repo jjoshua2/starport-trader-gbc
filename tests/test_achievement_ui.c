@@ -1,11 +1,48 @@
 /* Tests the same row renderer/controller that the GBC renderer calls. */
 #include "achievement_ui.h"
+#include "achievement_skin.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 static void set(uint8_t *mask,unsigned id){mask[id>>3]|=(uint8_t)(1u<<(id&7u));}
 static void expect(const STAchUI *u,const STAchView *v,uint8_t row,const char *text){char buf[21];st_ach_ui_row(u,v,row,buf);assert(!strcmp(buf,text));}
 static void detail(STAchUI *u,const STAchView *v,uint8_t cat,uint8_t cursor){st_ach_ui_open(u);u->category=cat;assert(st_ach_ui_key(u,v,ST_ACH_UI_A)==ST_ACH_UI_REDRAW);u->cursor=cursor;assert(st_ach_ui_key(u,v,ST_ACH_UI_A)==ST_ACH_UI_REDRAW);}
+/* The exact tile packet used by the GBC renderer. Check every row and
+ * every detail, independent of font rendering or screenshot sampling. */
+static void skin_tests(void){
+    STAchView v={0};STAchUI u={0};uint8_t t[22],a[22],art[16];unsigned cat,row,col,pass,n=0;
+    v.earned[0]=10u;v.active=1u;v.visited=74u;v.budget=20u;v.difficulty=4u;
+    st_ach_skin_row(&u,&v,0u,t+1,a+1);assert(t[1]==ACH_TROPHY);
+    st_ach_skin_row(&u,&v,2u,t+1,a+1);assert(t[2]==ACH_BAR_LEFT && t[3]==ACH_BAR_0+4u && t[4]==ACH_BAR_0 && t[19]==ACH_BAR_RIGHT);
+    st_ach_skin_row(&u,&v,4u,t+1,a+1);assert(t[1]==ACH_CURSOR && t[2]==ACH_ROCKET && a[1]==ACH_SELECTED);
+    st_ach_skin_row(&u,&v,17u,t+1,a+1);assert(t[2]==ACH_A && t[13]==ACH_B);
+    detail(&u,&v,2u,1u);assert(st_ach_skin_icon(&u,&v)==ACH_PLANET);
+    st_ach_skin_row(&u,&v,12u,t+1,a+1);assert(t[2]==ACH_BAR_LEFT && t[3]==ACH_BAR_8 && t[12]==ACH_BAR_0+6u && t[13]==ACH_BAR_0);
+    for(pass=0;pass<2;pass++){
+        if(pass)memset(v.earned,255,sizeof(v.earned));
+        for(cat=0;cat<ST_ACH_UI_CATEGORIES;cat++){
+            st_ach_ui_open(&u);u.category=(uint8_t)cat;st_ach_ui_key(&u,&v,ST_ACH_UI_A);
+            do{
+                for(row=0;row<18;row++){
+                    t[0]=t[21]=a[0]=a[21]=0x5au;st_ach_skin_row(&u,&v,(uint8_t)row,t+1,a+1);
+                    assert(t[0]==0x5au && t[21]==0x5au && a[0]==0x5au && a[21]==0x5au);
+                    for(col=1;col<=20;col++)assert(a[col]<8u);
+                }
+                st_ach_ui_key(&u,&v,ST_ACH_UI_A);assert(u.screen==2u);++n;
+                if(cat==6u && !pass)assert(st_ach_skin_icon(&u,&v)==ACH_QUESTION);
+                for(row=0;row<18;row++){
+                    t[0]=t[21]=a[0]=a[21]=0x5au;st_ach_skin_row(&u,&v,(uint8_t)row,t+1,a+1);
+                    assert(t[0]==0x5au && t[21]==0x5au && a[0]==0x5au && a[21]==0x5au);
+                    for(col=1;col<=20;col++)assert(a[col]<8u);
+                    if(row>=2u && row<=4u)assert(t[1]==ACH_BADGE_FIRST+(row-2u)*3u);
+                }
+                st_ach_ui_key(&u,&v,ST_ACH_UI_B);st_ach_ui_key(&u,&v,ST_ACH_UI_DOWN);
+            }while(u.cursor);
+        }
+    }
+    assert(n==128u);
+    st_ach_skin_tile(ACH_A,0u,art);assert(art[0]==0x3cu && art[1]==0x3cu);
+}
 int main(void){
     STAchView v={0};STAchUI u;STAchToast t={0};unsigned i,j,cat,seen=0;char row[21];
     st_ach_ui_open(&u);expect(&u,&v,1u,"Earned: 0/64");expect(&u,&v,4u,">Getting Started 0/9");
@@ -52,5 +89,7 @@ int main(void){
     assert(st_ach_ui_toast_ack(&t,0u,v.earned,v.acknowledged)==2u);
     assert(!st_ach_ui_toast_start(&t,&v,1u));
     memset(v.earned,255,sizeof(v.earned));st_ach_ui_open(&u);expect(&u,&v,1u,"Earned: 64/64");
+    skin_tests();
+    puts("PASS: tile packets, 128 detail states, graphical footer, category icons and pixel progress");
     puts("PASS: all 64 controller details, filters, challenge eligibility and profile-scoped timed notification batches");return 0;
 }

@@ -157,3 +157,128 @@ uint8_t st_ach_ui_toast_row(const STAchToast *t,const STAchView *v,uint8_t row,c
     else if(row==3u){fraction(out,earned_count(v),ST_ACH_COUNT);add(out," earned");}
     return 4u;
 }
+
+/* Visual layout uses the same authoritative catalog and selection state as
+ * the text model. No hidden description is passed to the tile renderer. */
+#include "achievement_skin.h"
+static const uint8_t category_icons[]={ACH_ROCKET,ACH_COINS,ACH_PLANET,ACH_SWORDS,ACH_MEDAL,ACH_STAR,ACH_SEARCH};
+static void skin_text(uint8_t *tiles,uint8_t x,const char *s,uint8_t bold){
+    uint8_t c;
+    while(x<20u && *s){
+        c=(uint8_t)*s++;
+        if(bold && c>='A' && c<='Z')tiles[x++]=128u+c-'A';
+        else if(bold && c>='a' && c<='z')tiles[x++]=154u+c-'a';
+        else if(bold && c==':')tiles[x++]=180u;
+        else tiles[x++]=(c>=32u && c<=126u)?c-32u:0u;
+    }
+}
+static void skin_init(uint8_t *tiles,uint8_t *attrs,uint8_t pal){memset(tiles,0,20u);memset(attrs,pal,20u);}
+static void skin_rule(uint8_t *tiles,uint8_t *attrs){memset(tiles,ACH_LINE,20u);memset(attrs,ACH_RULE,20u);}
+static void skin_header(uint8_t *tiles,uint8_t *attrs,const char *title){
+    skin_init(tiles,attrs,ACH_HEADER);tiles[0]=ACH_TROPHY;attrs[0]=ACH_TOAST;skin_text(tiles,2u,title,1u);
+}
+static void skin_footer(uint8_t *tiles,uint8_t *attrs,const char *action){
+    skin_init(tiles,attrs,ACH_HEADER);
+    if(action){tiles[1]=ACH_A;skin_text(tiles,3u,action,1u);}
+    tiles[12]=ACH_B;skin_text(tiles,14u,"BACK",1u);
+}
+static void skin_bar(uint8_t *tiles,uint8_t *attrs,uint16_t n,uint16_t goal){
+    uint8_t i,px,fill;
+    if(!goal)return;
+    if(n>goal)n=goal;
+    px=(uint8_t)(((uint32_t)n*128u)/goal);
+    tiles[1]=ACH_BAR_LEFT;tiles[18]=ACH_BAR_RIGHT;
+    for(i=0u;i<16u;i++){fill=px>=(i+1u)*8u?8u:px>i*8u?px-i*8u:0u;tiles[i+2u]=ACH_BAR_0+fill;}
+    for(i=1u;i<=18u;i++)attrs[i]=ACH_RULE;
+}
+static void skin_wrap_title(uint8_t *tiles,uint8_t x,const char *s,uint8_t line,uint8_t bold){
+    char piece[21];uint8_t width=20u-x,n,k;
+    n=0u;while(n<width && s[n])++n;k=n;
+    if(s[n] && s[n]!=' '){while(k && s[k]!=' ')--k;if(!k)k=n;}
+    if(line){s+=k;while(*s==' ')++s;n=0u;while(n<width && s[n])++n;k=n;}
+    memcpy(piece,s,k);piece[k]=0;skin_text(tiles,x,piece,bold);
+}
+static uint8_t skin_fraction(const char *s,uint16_t *n,uint16_t *goal){
+    *n=*goal=0u;
+    if(*s<'0' || *s>'9')return 0u;
+    while(*s>='0' && *s<='9')*n=(uint16_t)(*n*10u+*s++-'0');
+    if(*s++!='/')return 0u;
+    while(*s>='0' && *s<='9')*goal=(uint16_t)(*goal*10u+*s++-'0');
+    return !*s && *goal;
+}
+uint8_t st_ach_skin_icon(const STAchUI *u,const STAchView *v) ST_ACH_UI_BANKED {
+    uint8_t id=nth(u,v,u->cursor);
+    if(u->screen!=2u || id>=ST_ACH_COUNT)return ACH_TROPHY;
+    if(entries[id].hidden && !bit(v->earned,id))return ACH_QUESTION;
+    if(id==ST_ACH_PEACEFUL)return ACH_ROCKET;
+    if(id==ST_ACH_PURIST || id==ST_ACH_COMPLETIONIST)return ACH_MEDAL;
+    return category_icons[category(id)];
+}
+void st_ach_skin_row(const STAchUI *u,const STAchView *v,uint8_t row,uint8_t tiles[20],uint8_t attrs[20]) ST_ACH_UI_BANKED {
+    uint8_t i,cat,id,e,n,k,role,selected;uint16_t cur,goal;char text[21];const char *title;
+    skin_init(tiles,attrs,ACH_BODY);
+    if(row>=18u)return;
+    if(!row){skin_header(tiles,attrs,u->screen==2u?"ACHIEVEMENT":"ACHIEVEMENTS");return;}
+    if(row==17u){skin_footer(tiles,attrs,u->screen==2u?0:u->screen?"INFO":"OPEN");return;}
+    if(!u->screen){
+        if(row==1u){st_ach_ui_row(u,v,1u,text);skin_text(tiles,1u,text,1u);return;}
+        if(row==2u){skin_bar(tiles,attrs,earned_count(v),ST_ACH_COUNT);return;}
+        if(row==3u){skin_rule(tiles,attrs);return;}
+        if(row>=4u && !(row&1u)){
+            cat=(row-4u)/2u;if(cat>=ST_ACH_UI_CATEGORIES)return;
+            n=e=0u;for(i=0u;i<ST_ACH_COUNT;i++)if(category(i)==cat){++n;e+=bit(v->earned,i);}
+            selected=cat==u->category;
+            if(selected){memset(attrs,ACH_SELECTED,20u);tiles[0]=ACH_CURSOR;}
+            tiles[1]=category_icons[cat];if(!selected)attrs[1]=ACH_GOLD;
+            skin_text(tiles,3u,cat==0u?"First Steps":categories[cat],selected);
+            text[0]=0;fraction(text,e,n);skin_text(tiles,(uint8_t)(19u-strlen(text)),text,0u);
+        }
+        return;
+    }
+    if(u->screen==1u){
+        if(row==1u){skin_init(tiles,attrs,ACH_SELECTED);tiles[0]=category_icons[u->category];skin_text(tiles,2u,categories[u->category],1u);return;}
+        if(row==2u){st_ach_ui_row(u,v,2u,text);skin_text(tiles,1u,text,0u);return;}
+        if(row==15u){skin_rule(tiles,attrs);return;}
+        if(row==16u){skin_text(tiles,1u,"SELECT: FILTER",0u);return;}
+        if(row<3u || row>14u)return;
+        k=(uint8_t)((u->cursor/ST_ACH_UI_PAGE)*ST_ACH_UI_PAGE+(row-3u)/2u);id=nth(u,v,k);
+        if(id>=ST_ACH_COUNT){if(row==3u)skin_text(tiles,1u,"No matching goals",0u);return;}
+        e=bit(v->earned,id);selected=k==u->cursor;
+        if(selected)memset(attrs,ACH_SELECTED,20u);
+        title=entries[id].hidden&&!e?"???":entries[id].title;
+        if(!((row-3u)&1u)){
+            if(selected)tiles[0]=ACH_CURSOR;
+            tiles[1]=e?ACH_CHECK:ACH_BOX;if(!selected)attrs[1]=e?ACH_EARNED:ACH_MUTED;
+            skin_wrap_title(tiles,2u,title,0u,selected);
+        }else{
+            if(strlen(title)>18u)skin_wrap_title(tiles,2u,title,1u,selected);
+            else{skin_text(tiles,2u,e?(bit(v->acknowledged,id)?"Earned":"Earned / NEW"):"Locked",0u);if(!selected)memset(attrs, e?ACH_EARNED:ACH_MUTED,20u);}
+        }
+        return;
+    }
+    id=nth(u,v,u->cursor);if(id>=ST_ACH_COUNT)return;
+    e=bit(v->earned,id);title=entries[id].hidden&&!e?"???":entries[id].title;
+    if(row==1u || row==9u || row==15u){skin_rule(tiles,attrs);return;}
+    if(row>=2u && row<=4u){
+        for(i=0u;i<3u;i++){tiles[i]=ACH_BADGE_FIRST+(row-2u)*3u+i;attrs[i]=e?ACH_GOLD:ACH_MUTED;}
+        if(row<4u)skin_wrap_title(tiles,4u,title,row-2u,1u);
+        else {for(i=4u;i<20u;i++)attrs[i]=e?ACH_EARNED:ACH_GOLD;skin_text(tiles,4u,e?"EARNED":"NOT YET EARNED",1u);}
+        return;
+    }
+    text[0]=0;role=detail(id,v,row,text);
+    if(row==12u && !text[0]){
+        text[0]=0;detail(id,v,11u,text);
+        if(skin_fraction(text,&cur,&goal))skin_bar(tiles,attrs,cur,goal);
+        else if(!strcmp(text,"Completed"))skin_bar(tiles,attrs,1u,1u);
+        return;
+    }
+    if(role==3u)memset(attrs,ACH_EARNED,20u);
+    else if(role==4u)memset(attrs,ACH_GOLD,20u);
+    skin_text(tiles,0u,text,role==2u || role==3u || role==4u);
+}
+void st_ach_skin_toast(const STAchToast *t,const STAchView *v,uint8_t row,uint8_t tiles[20],uint8_t attrs[20]) ST_ACH_UI_BANKED {
+    char text[21];skin_init(tiles,attrs,ACH_TOAST);
+    if(!t->count || t->slot!=v->slot || row>=4u)return;
+    if(!row){tiles[0]=ACH_TROPHY;skin_text(tiles,2u,t->count>1u?"2 ACHIEVEMENTS!":"ACHIEVEMENT!",1u);return;}
+    st_ach_ui_toast_row(t,v,row,text);skin_text(tiles,0u,text,0u);
+}

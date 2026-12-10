@@ -11,7 +11,7 @@ static void seed_view(void){
     view.earned[0]=10u;view.active=1u;view.visited=74u;view.days=132u;view.budget=20u;view.difficulty=4u;
 }
 void main(void){
-    DISPLAY_ON;st_audio_init();seed_view();st_ach_ui_open(&ui);st_ach_gb_draw(&ui,&view);
+    DISPLAY_ON;st_audio_init();seed_view();st_ach_ui_open(&ui);st_ach_gb_begin(&ui,&view);
     for(;;){
         uint8_t keys,hit;
         wait_vbl_done();st_audio_tick();keys=joypad();hit=st_ui_input(&input,keys,J_UP|J_DOWN|J_LEFT|J_RIGHT);

@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import shutil
 import sys
 from emulator_defeat_test import boot, press, screen_lines, open_title_menu, open_hub_option, title_state
+from achievement_screen import achievement_active, achievement_rows
 from emulator_interrupted_save import cartridge, select_bank, BANK
 from emulator_autosave_test import buy_available
 
@@ -13,7 +14,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 
 def expect(p, *labels):
-    rows = screen_lines(p)
+    rows = achievement_rows(p) if achievement_active(p) else screen_lines(p)
     for label in labels:
         assert label in rows, (label, rows)
 
@@ -93,7 +94,7 @@ def main(source):
             expect(p, "ACHIEVEMENTS", "Earned: 2/64")
             snap(p, "live-career")
             press(p, "a"); press(p, "down"); press(p, "down"); press(p, "a")
-            expect(p, "Open for Business", "EARNED")
+            expect(p, "Open for", "Business", "EARNED")
             snap(p, "real-trade")
             press(p, "b"); press(p, "b"); press(p, "b")
             expect(p, "COMMANDER CAREER")

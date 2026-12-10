@@ -10,6 +10,7 @@ on:
       - 'src/sram_gb.c'
       - 'src/sram_gb.h'
       - 'scripts/emulator_achievement_ui.py'
+      - 'scripts/achievement_screen.py'
       - 'scripts/emulator_achievement_core.py'
       - 'scripts/emulator_achievement_integrated.py'
       - 'src/main.c'

@@ -2,6 +2,8 @@
 #ifndef ST_ACHIEVEMENT_UI_GB_H
 #define ST_ACHIEVEMENT_UI_GB_H
 #include "achievement_ui.h"
+/* Claim the page-local font, palettes and icons once per browser entry. */
+void st_ach_gb_begin(const STAchUI *ui,const STAchView *view) ST_ACH_UI_BANKED;
 void st_ach_gb_draw(const STAchUI *ui,const STAchView *view) ST_ACH_UI_BANKED;
 /* Caller owns a text-only safe region and redraws the prior screen on
  * expiry/cancel. Never use over a confirmation, animation or combat. */

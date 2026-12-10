@@ -201,7 +201,7 @@ ifneq ($(ROM_BANKS),256)
 $(error ACHIEVEMENT_REVIEW requires ROM_BANKS=256)
 endif
 override GBC_CPPFLAGS += -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW
-$(ROM): src/achievement_state.c src/achievement_state.h src/achievement_catalog.h src/achievement_catalog.def src/achievement_save.c src/achievement_save.h src/achievement_ui.c src/achievement_ui.h src/achievement_ui_gb.c src/achievement_ui_gb.h src/achievement_live.c src/achievement_live.h src/achievement_browser_gb.c
+$(ROM): src/achievement_state.c src/achievement_state.h src/achievement_catalog.h src/achievement_catalog.def src/achievement_save.c src/achievement_save.h src/achievement_ui.c src/achievement_ui.h src/achievement_skin.c src/achievement_skin.h src/achievement_ui_gb.c src/achievement_ui_gb.h src/achievement_live.c src/achievement_live.h src/achievement_browser_gb.c
 endif
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
 $(ROM): src/audio.c src/audio.h
@@ -534,14 +534,14 @@ build/test_achievement_save: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/t
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
 
-ACHIEVEMENT_UI_FILES = src/achievement_ui.c src/achievement_ui.h src/achievement_catalog.h src/achievement_catalog.def
+ACHIEVEMENT_UI_FILES = src/achievement_ui.c src/achievement_ui.h src/achievement_skin.c src/achievement_skin.h src/achievement_catalog.h src/achievement_catalog.def
 ACHIEVEMENT_EXPERIENCE_FILES = tests/achievement_experience.c tests/achievement_experience.h $(ACHIEVEMENT_UI_FILES)
 build/test_achievement_ui: $(ACHIEVEMENT_UI_FILES) tests/test_achievement_ui.c
 	mkdir -p build
 	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@
 
 # Real GBDK renderer with a disposable fixture, not a shipping ROM.
-build/achievement-ui-review.gbc: $(ACHIEVEMENT_UI_FILES) src/achievement_ui_gb.c src/achievement_ui_gb.h src/ui_colors.c src/ui_colors.h src/audio.c src/audio.h src/ui_input.h tests/achievement_ui_rom.c
+build/achievement-ui-review.gbc: $(ACHIEVEMENT_UI_FILES) src/achievement_ui_gb.c src/achievement_ui_gb.h src/ui_colors.c src/ui_colors.h src/ui_font.c src/ui_font.h src/ui_font_tiles.h src/audio.c src/audio.h src/ui_input.h tests/achievement_ui_rom.c
 	mkdir -p build
 	$(LCC) -Isrc -Wm-yC -Wm-yt0x19 -Wm-yo128 -o $@ $(filter %.c,$^)
 
