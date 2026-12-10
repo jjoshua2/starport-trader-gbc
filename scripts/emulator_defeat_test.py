@@ -483,12 +483,26 @@ def screen_lines(emulator):
             assert bytes(emulator.memory[0,off:off+4])==expected,("trade panel",y,rows)
             assert bytes(emulator.memory[1,off:off+4])==bytes([3])*4
             rows[y]=" ".join(read_console_span(emulator,y,5,15,preview=preview).split())
-        for y in (2,13):
+        for y in (2,13,16):
             off=0x9800+32*y
             if (bytes(emulator.memory[0,off:off+20])==bytes([208])*20 and
                 bytes(emulator.memory[1,off:off+20])==bytes([2])*20):
                 rows[y]=""
-        for y in range(10,14):rows[y]=" ".join(rows[y].split())
+        # The two-column summary is decoded from the actual physical
+        # title/value spans, never a guessed quantity or game memory.
+        # Preserve logical quantity and total rows for controller tests.
+        for y in (10,11):
+            off=0x9800+32*y
+            assert emulator.memory[0,off+10]==209,("summary divider",y,rows)
+            assert bytes(emulator.memory[1,off:off+20])==bytes([1])*10+bytes([2])+bytes([6])*9
+        assert read_console_span(emulator,10,0,10,preview=preview).strip()=="Quantity"
+        assert read_console_span(emulator,10,11,9,preview=preview).strip()=="Total"
+        quantity=read_console_span(emulator,11,0,10,preview=preview).strip()
+        total=read_console_span(emulator,11,11,9,preview=preview).strip()
+        assert re.fullmatch(r"\d+ / \d+",quantity) and total.isdecimal(),(quantity,total,rows)
+        rows[10]="Quantity: "+quantity
+        rows[11]="Total: "+total
+        for y in (12,13):rows[y]=" ".join(rows[y].split())
         return rows
     # Only mask actual published bank-1 dock tiles, not text or partial
     # screen data. Hub has a larger 8x9 viewport; service keeps 5x6.

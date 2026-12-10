@@ -72,6 +72,16 @@ static const palette_color_t panel_headers[3][4]={
     {RGB(3,13,13),RGB(10,21,19),RGB(23,28,24),RGB(31,30,25)},
     {RGB(13,7,3),RGB(22,15,5),RGB(29,24,16),RGB(31,30,25)}
 };
+/* Bright command banner and a separate light total card. Font
+ * indices 0/3 are deliberately reversed on the light surfaces. */
+static const palette_color_t panel_commands[3][4]={
+    {RGB(23,31,25),RGB(19,26,22),RGB(8,14,17),RGB(1,4,9)},
+    {RGB(20,29,31),RGB(16,24,26),RGB(8,14,17),RGB(1,4,9)},
+    {RGB(31,26,13),RGB(26,20,10),RGB(12,8,5),RGB(1,4,9)}
+};
+static const palette_color_t panel_total[4]={
+    RGB(31,30,25),RGB(24,25,22),RGB(12,17,19),RGB(1,4,9)
+};
 static const palette_color_t trade_headers[3][4]={
     {RGB(5,11,19),RGB(12,19,25),RGB(24,27,29),PAPER}, /* BUY: navy */
     {RGB(3,13,13),RGB(10,21,19),RGB(23,28,24),PAPER}, /* SELL: teal */
@@ -102,8 +112,12 @@ void st_trade_dialog_accent(uint8_t tone) ST_TRADE_RENDER_BANKED {
     set_bkg_palette(0u,1u,panel_body);
     set_bkg_palette(1u,1u,panel_headers[tone]);
     fill_bkg_rect_attributes(0u,1u,20u,1u,1u);
-    fill_bkg_rect_attributes(0u,3u,20u,1u,1u);
-    fill_bkg_rect_attributes(0u,10u,20u,2u,1u);
+    set_bkg_palette(5u,1u,panel_commands[tone]);
+    set_bkg_palette(6u,1u,panel_total);
+    fill_bkg_rect_attributes(0u,3u,20u,1u,5u);
+    fill_bkg_rect_attributes(0u,10u,10u,2u,1u);
+    fill_bkg_rect_attributes(10u,10u,1u,2u,2u);
+    fill_bkg_rect_attributes(11u,10u,9u,2u,6u);
     fill_bkg_rect_attributes(0u,17u,20u,1u,1u);
 }
 void st_trade_profit_accent(int8_t sign,uint8_t init) ST_TRADE_RENDER_BANKED {

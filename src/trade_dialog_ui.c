@@ -20,8 +20,8 @@
 #include "ui_text_row.h"
 
 /* Every value finishes at column 19. All rows are prepared in RAM;
- * the item illustration owns columns 0..3, rows 5..8. The single
- * blank column 4 is a permanent gutter. No text enters the artwork. */
+ * the item illustration owns columns 0..3, rows 5..8. Column 4
+ * carries a thin separator. No text enters the artwork. */
 static void trade_field(uint8_t *row,uint8_t x,const char *label,uint32_t value,uint8_t star){
     uint8_t digits[20],n,i,at;
     n=st_text_u32(digits,0u,value);
@@ -46,9 +46,20 @@ void st_draw_trade_values(const STGame *g,uint8_t selected,uint8_t selling,uint8
     n=st_text_u16(digits,0u,quantity);
     n=st_text_append(digits,n," / ");
     n=st_text_u16(digits,n,limit);
-    st_text_append(tiles,0u,"Quantity:");
-    for(i=0u;i<n;++i)tiles[20u-n+i]=digits[i];
-    trade_field(tiles+20u,0u,"Total:",total,0u);
+    /* Split the two dynamic rows into a 10-column quantity panel and
+     * a nine-column total panel, with a single divider tile. Even
+     * 255 / 255 and the maximum eight-digit gross fit without clipping. */
+    st_text_append(tiles,1u,"Quantity");
+    st_text_append(tiles,13u,"Total");
+    tiles[10u]=ST_TRADE_PANEL_DIVIDER_TILE;
+    tiles[30u]=ST_TRADE_PANEL_DIVIDER_TILE;
+    {
+        uint8_t at=(uint8_t)((10u-n)/2u);
+        for(i=0u;i<n;++i)tiles[20u+at+i]=digits[i];
+        n=st_text_u32(digits,0u,total);
+        at=(uint8_t)(11u+(9u-n)/2u);
+        for(i=0u;i<n;++i)tiles[20u+at+i]=digits[i];
+    }
     if(selling){
         st_trade_sale_preview(g,selected,quantity,price,&basis,&proceeds);
         trade_field(tiles+40u,0u,"Basis:",basis,0u);
@@ -114,8 +125,8 @@ void st_draw_trade_dialog(const STGame *g,uint8_t selected,uint8_t dumping,uint8
     }
     st_draw_trade_values(g,selected,selling,quantity,maxq,0u,price);
     if(!selling)st_trade_panel_rule(13u);
-    gotoxy(0u,14u);printf("Up/Dn: +/-1");
-    gotoxy(0u,15u);printf("Left/Right: +/-5");
-    gotoxy(0u,16u);printf("Select: Max / 1");
+    gotoxy(0u,14u);printf("U/D:+/-1 L/R:+/-5");
+    gotoxy(0u,15u);printf("Select: Max / 1");
+    st_trade_panel_rule(16u);
     st_ui_action_footer(maxq && quantity?action:ST_CTL_NONE,ST_CTL_CANCEL,4u);
 }
