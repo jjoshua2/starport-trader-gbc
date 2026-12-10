@@ -1,0 +1,39 @@
+name: Native unified market comparison
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'Makefile'
+      - '.github/workflows/unified-market-review.yml'
+jobs:
+  compare:
+    if: github.head_ref == 'experiment/native-unified-market'
+    runs-on: ubuntu-latest
+    env:
+      ST_TEST_ALWAYS_DOUBLE_SPEED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/setup-gbdk
+        with:
+          clock-policy: build-default
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pyboy==2.9.0 pillow==11.3.0
+      - run: node scripts/generate_market_profit_tiles.mjs && git diff --exit-code -- src/market_profit_tiles.h
+      - name: Build identical-clock old and redesigned market variants
+        run: |
+          make -j2 ROM=build/unified-reference.gbc CLOCK_POLICY=double
+          make -j2 ROM=build/unified-candidate.gbc CLOCK_POLICY=double GBC_CPPFLAGS=-DST_MARKET_TERMINAL_PREVIEW
+          make build/career-replay-planner
+      - name: Capture and compare both actual ROMs
+        run: python scripts/emulator_unified_market_review.py build/unified-reference.gbc build/unified-candidate.gbc build/career-replay-planner review
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-unified-market-review
+          path: review/
