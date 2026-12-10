@@ -8,6 +8,7 @@ patches, direct APU writes, generated substitute music or normalized audio.
 import argparse
 from contextlib import contextmanager
 import hashlib
+from html import escape
 import importlib.metadata
 import json
 from pathlib import Path
@@ -139,7 +140,18 @@ class Atlas:
             assert data.any(), (name, "silent recording")
         samples = data.astype(np.int16)
         peak = int(np.max(np.abs(samples)))
-        rms = float(np.sqrt(np.mean(samples.astype(np.float64) ** 2)))
+        # Whole-clip RMS includes intentional silence after short effects.
+        # Also calculate an active-window RMS: contiguous 20 ms windows
+        # with any nonzero PCM. Retain genuine zero crossings within each.
+        squared = samples.astype(np.float64) ** 2
+        rms = float(np.sqrt(np.mean(squared)))
+        window = max(1, p.sound.sample_rate // 50)
+        starts = np.arange(0, len(samples), window)
+        energy = np.add.reduceat(squared.sum(axis=1), starts)
+        counts = np.diff(np.append(starts, len(samples)))
+        audible = energy > 0
+        active_rms = float(np.sqrt(energy[audible].sum() / (2 * counts[audible].sum()))) if audible.any() else 0.0
+        active_seconds = float(counts[audible].sum() / p.sound.sample_rate)
         rails = int(np.count_nonzero((samples == -128) | (samples == 127)))
         # WAV is signed 16-bit little endian, preserving the original 8-bit
         # amplitude on both channels. No normalization, fades or DC removal.
@@ -158,6 +170,8 @@ class Atlas:
             "sample_rate": p.sound.sample_rate, "sample_frames": len(data),
             "seconds": round(len(data) / p.sound.sample_rate, 4), "emulator_ticks": frames,
             "peak_dbfs": dbfs(peak), "rms_dbfs": dbfs(rms),
+            "active_rms_dbfs": dbfs(active_rms),
+            "active_seconds": round(active_seconds, 4),
             "rail_samples": rails, "rail_fraction": round(rails / samples.size, 8),
             "mean_pcm8": [round(float(v), 4) for v in samples.mean(axis=0)],
             "active_channel_ticks": active, "sha256": sha(path),
@@ -165,7 +179,8 @@ class Atlas:
         }
         self.entries.append(entry)
         print(f"{name}: {entry['seconds']:.2f}s, peak {entry['peak_dbfs']} dBFS, "
-              f"RMS {entry['rms_dbfs']} dBFS, rails {rails}, APU {active}", flush=True)
+              f"RMS {entry['rms_dbfs']} dBFS, active RMS {entry['active_rms_dbfs']} dBFS, "
+              f"rails {rails}, APU {active}", flush=True)
         return entry
 
     def theme(self, p, name, scenario):
@@ -185,6 +200,7 @@ class Atlas:
         expected = {"music-" + name for name in THEMES}
         assert expected == {e["name"] for e in self.entries if e["category"] == "music"}
         assert len({e["sha256"] for e in self.entries if e["category"] == "music"}) == len(THEMES)
+        assert {p.name for p in self.out.glob("*.wav")} == {e["file"] for e in self.entries}
         manifest = {
             "source_commit": self.commit, "rom_sha256": sha(self.rom),
             "emulator": "PyBoy " + importlib.metadata.version("pyboy"),
@@ -193,24 +209,99 @@ class Atlas:
             "clips": self.entries,
         }
         (self.out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+        write_listening_page(self.out, manifest)
         lines = [
             "# Starport Trader — actual ROM audio atlas", "",
             f"Source: {self.commit}", f"ROM SHA-256: {manifest['rom_sha256']}", "",
-            "Download the WAVs and listen at the same player volume. Each music clip spans at least one",
+            "Extract the complete artifact ZIP, then open [listen.html](listen.html) in your browser.",
+            "The page uses only the local WAVs; no internet, external scripts or normalization.",
+            "Listen at the same player volume. Each music clip spans at least one",
             "complete loop, starting at the actual current phase. Effects include real controller input",
             "and redraw timing; the drill is explicitly a simulation. No audio normalization.",
-            "Peak/RMS are relative to the emulator PCM range; rail hits are a screening signal,",
-            "not proof of physical speaker clipping. Human listening and Chromatic verification remain open.", "",
-            "| Clip | Scenario | Seconds | Peak dBFS | RMS dBFS | Rail samples |",
-            "| --- | --- | ---: | ---: | ---: | ---: |",
+            "Peak/RMS are relative to the emulator PCM range. Active RMS excludes completely silent",
+            "20 ms windows, so short effects can be compared without their trailing silence.",
+            "Rail hits are a screening signal, not proof of physical speaker clipping.",
+            "Human listening and Chromatic verification remain open.", "",
+            "| Clip | Scenario | Seconds | Peak dBFS | RMS dBFS | Active RMS dBFS | Rail samples |",
+            "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
         ]
         for e in self.entries:
             peak = e["peak_dbfs"] if e["peak_dbfs"] is not None else "silence"
             rms = e["rms_dbfs"] if e["rms_dbfs"] is not None else "silence"
+            active_rms = e["active_rms_dbfs"] if e["active_rms_dbfs"] is not None else "silence"
             lines.append(f"| [{e['name']}]({e['file']}) | {e['scenario']} | {e['seconds']:.2f} | "
-                         f"{peak} | {rms} | {e['rail_samples']} |")
+                         f"{peak} | {rms} | {active_rms} | {e['rail_samples']} |")
         (self.out / "README.md").write_text("\n".join(lines) + "\n")
         print(f"PASS: captured {len(self.entries)} actual-ROM clips, including all eight music scenes", flush=True)
+
+
+def write_listening_page(out, manifest):
+    """A self-contained offline player using relative WAV links."""
+    categories = (
+        ("music", "Background music"),
+        ("transition", "Title and transitions"),
+        ("mixed", "Music and effects together"),
+        ("effect", "Isolated sound effects"),
+        ("control", "Mute control"),
+    )
+    lines = [
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        '<title>Starport Trader — Audio review</title>',
+        '<style>',
+        ':root{color-scheme:dark;background:#101723;color:#e6edf5;font:16px/1.55 system-ui,sans-serif}',
+        'body{max-width:1000px;margin:0 auto;padding:24px} h1,h2,h3{line-height:1.2}',
+        'h1{font-size:2rem} h2{margin-top:2rem;border-bottom:1px solid #465366;padding-bottom:8px}',
+        'h3{font-size:1.05rem;margin:0 0 8px} a{color:#a5dcff}',
+        '.clips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}',
+        'article{padding:14px;border:1px solid #3c495a;border-radius:10px;background:#1a2432}',
+        'audio{width:100%;margin-top:10px} .meta{font-size:.85rem;color:#becddd}',
+        'code{overflow-wrap:anywhere} dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px}',
+        'dt,dd{margin:0} dd{font-variant-numeric:tabular-nums} .rail{color:#ffd08c}',
+        '</style></head><body>',
+        '<h1>Starport Trader audio review</h1>',
+        '<p>Actual Game Boy Color ROM recordings. Keep the player volume the same for comparisons; '
+        'the audio has not been normalized. Extract the whole ZIP before opening this page.</p>',
+        '<p class="meta">Commit <code>' + escape(manifest["source_commit"]) + '</code><br>ROM SHA-256 <code>'
+        + escape(manifest["rom_sha256"]) + '</code><br>' + escape(manifest["emulator"]) + '</p>',
+        '<p><a href="manifest.json">Clip hashes and full diagnostics</a> · <a href="README.md">Text index</a></p>',
+    ]
+
+    def fmt(value):
+        return "silent" if value is None else f"{value:.1f} dBFS"
+
+    for category, heading in categories:
+        lines.append("<h2>" + escape(heading) + '</h2><div class="clips">')
+        for entry in manifest["clips"]:
+            if entry["category"] != category:
+                continue
+            name = escape(entry["name"])
+            file = escape(entry["file"], quote=True)
+            assert Path(entry["file"]).name == entry["file"] and (out / entry["file"]).is_file()
+            rails = entry["rail_samples"]
+            lines.extend([
+                '<article><h3>' + name + '</h3>',
+                '<div class="meta">' + escape(entry["scenario"]) + '</div>',
+                '<audio controls preload="none" aria-label="' + name + '" src="' + file + '">'
+                '<a href="' + file + '">Download WAV</a></audio>',
+                '<dl><dt>Duration</dt><dd>' + f'{entry["seconds"]:.2f} s</dd>',
+                '<dt>Peak</dt><dd>' + fmt(entry["peak_dbfs"]) + '</dd>',
+                '<dt>Whole-clip RMS</dt><dd>' + fmt(entry["rms_dbfs"]) + '</dd>',
+                '<dt>Active RMS</dt><dd>' + fmt(entry["active_rms_dbfs"]) + '</dd>',
+                '<dt>Rail samples</dt><dd class="' + ('rail' if rails else '') + '">' + str(rails) + '</dd></dl>',
+                '<a href="' + file + '" download>Download original WAV</a></article>',
+            ])
+        lines.append('</div>')
+    lines.extend([
+        '<p class="meta">Active RMS ignores wholly silent 20 ms windows. Rail samples flag possible '
+        'digital saturation, not measured hardware clipping. Human and physical Chromatic acceptance remain open.</p>',
+        # Avoid overlapping clips if a listener starts another one. Native
+        # audio controls remain functional without JavaScript.
+        '<script>document.addEventListener("play",e=>{if(e.target.tagName==="AUDIO")'
+        'document.querySelectorAll("audio").forEach(a=>{if(a!==e.target)a.pause()})},true)</script>',
+        '</body></html>',
+    ])
+    (out / "listen.html").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def capture_music(atlas):
@@ -269,6 +360,41 @@ def capture_effects(atlas):
         atlas.effect(p, "denied", "select", "Repayment refused with zero debt", envelope=0x61)
         press(p, "b")
         atlas.effect(p, "save", "start", "Actual manual port save", envelope=0x46)
+    # Use real game transactions in addition to the deterministic drill.
+    # The established market fixture has a legal quote of 2/1 for water
+    # and 20 units in stock. The one-unit purchase and sale change the
+    # actual cargo hold and stock, never an injected UI state.
+    with atlas.session("--market-local-event") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        open_hub_option(p, "MARKET")
+        rows = screen_lines(p)
+        assert rows[4].split()[-2:] == ["2", "20"], rows
+        press(p, "a")
+        atlas.effect(p, "real-market-buy", "a", "Committed real market purchase of one Water", envelope=0x53)
+        assert screen_lines(p)[4].split()[-1] == "19", screen_lines(p)
+        press(p, "right")
+        assert screen_lines(p)[4].split()[-1] == "1", screen_lines(p)
+        press(p, "a")
+        atlas.effect(p, "real-market-sell", "a", "Committed real market sale of one Water", envelope=0x53)
+        assert screen_lines(p)[4].split()[-1] == "0", screen_lines(p)
+    with atlas.session("--quick-service") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        open_hub_option(p, "SERVICE SHIP")
+        require(p, "Total: 25 cr")
+        atlas.effect(p, "real-service", "a", "Actual affordable combined fuel and repair", polynomial=0x3B)
+        assert screen_lines(p)[4:7] == ["Credits: 0", "Fuel: 14/14", "Hull: 95/100"], screen_lines(p)
+    with atlas.session("--campaign-lottery") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        require(p, "Credits: 1000")
+        buttons(p, "select", "a")
+        require(p, "LOTTERY WINNER")
+        atlas.effect(p, "quest-reward", "a", "Actual lottery event reward", envelope=0x63)
+        require(p, "Event completed")
+        buttons(p, "b", "b")
+        require(p, "Credits: 2000")
     with atlas.session() as p:
         music_off(p)
         press(p, "right")

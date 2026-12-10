@@ -52,3 +52,5 @@ python scripts/emulator_audio_atlas.py build/starport-trader-preview.gbc build/c
 ```
 
 Human listening on the generated files and physical Chromatic acceptance remain separate gates. The first atlas run is pending.
+
+The atlas also includes real market buy/sell, real combined service and a real quest reward, with the resulting stock, cargo, condition or credit change asserted. Extract the ZIP and open `listen.html` for a local-only listening page with original WAV playback and per-clip level diagnostics. Active RMS excludes entirely silent 20 ms windows to compare short effects without trailing-silence bias. Whole-clip RMS, PCM rail counts and exact SHA-256 provenance remain available. The page never autoplays or normalizes a clip. Native capture CI is still required.
