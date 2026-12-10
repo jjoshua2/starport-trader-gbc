@@ -19,6 +19,8 @@ static const char *const actions[ST_CTL_COUNT]={
 void st_ui_action_footer(uint8_t a,uint8_t b,uint8_t slot) ST_GAME_BANKED {
     uint8_t row[20]={0},n=0u,i,x;
     const char *label;
+    uint8_t preserve=slot&0x80u;
+    slot&=0x7fu;
     if(a>=ST_CTL_COUNT || b>=ST_CTL_COUNT || slot>7u)return;
     if(a){
         row[0]=ST_CTL_A_TILE;n=2u;
@@ -34,11 +36,11 @@ void st_ui_action_footer(uint8_t a,uint8_t b,uint8_t slot) ST_GAME_BANKED {
     }
     VBK_REG=VBK_TILES;
     set_bkg_data(ST_CTL_A_TILE,2u,control_cap_tiles);
-    set_bkg_palette(slot,1u,control_footer);
+    if(!preserve)set_bkg_palette(slot,1u,control_footer);
     set_bkg_tiles(0u,17u,20u,1u,row);
     fill_bkg_rect_attributes(0u,17u,20u,1u,slot);
     VBK_REG=VBK_TILES;
-    st_ui_colors_claim();
+    if(slot || !preserve)st_ui_colors_claim();
 }
 /* Each portrait occupies 16 BG0 patterns (192..207); the rule is
  * 208. None overlaps the console, medium font, or mini market icons. */

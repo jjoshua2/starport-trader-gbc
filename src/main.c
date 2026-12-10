@@ -31,6 +31,7 @@
 #include "local_chart_prepare.h"
 #include "trade_render.h"
 #include "trade_dialog_ui.h"
+#include "ui_controls.h"
 #include "trade_screen.h"
 #include "map_projection.h"
 #include "port_ui.h"
@@ -382,7 +383,7 @@ static void draw(void){
 #endif
         st_draw_market_prices(&game,good,tab_sell);
         gotoxy(0,15);printf("%s",tab_sell ? "L/R Tabs SEL: Dump" : "LEFT/RIGHT Buy/Sell");
-        gotoxy(0,17);printf("B: Back");
+        st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x80u);
 #ifdef ST_UI_FONT_PREVIEW
 #ifndef ST_HUB_RESIDENT_REFERENCE
         if(!(terminal_report_roundtrip&ST_HUB_RETAIN_EMPHASIS))

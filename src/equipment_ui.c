@@ -1,5 +1,6 @@
 /* Native equipment shop and read-only comparisons. GPL-2.0-or-later. */
 #pragma bank 4
+#include "ui_controls.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -107,7 +108,8 @@ void st_draw_equipment_buy(const STGame *g,uint8_t cat,uint8_t item,uint8_t conf
         gotoxy(0,16);printf(confirm?"A: CONFIRM BUY":"LR: TYPE UP/DN: ITEM");
         st_ui_color_row(8u,ST_UI_INFO);
     }
-    gotoxy(0,17);printf(status==ST_TRADE_OK?"A: OK   B: BACK":"B: BACK");
+    st_ui_action_footer(status==ST_TRADE_OK?(confirm?ST_CTL_CONFIRM:ST_CTL_SELECT):ST_CTL_NONE,
+        confirm?ST_CTL_CANCEL:ST_CTL_BACK,7u);
 }
 void st_draw_equipment_sell(const STGame *g,uint8_t cat,uint8_t slot,uint8_t confirm,uint8_t feedback,uint8_t partial) ST_GAME_BANKED {
     uint8_t cap=capacity(g,cat);
@@ -147,5 +149,6 @@ void st_draw_equipment_sell(const STGame *g,uint8_t cat,uint8_t slot,uint8_t con
     if(feedback==ST_TRADE_OK){gotoxy(0,14);printf("DONE");st_ui_color_row(14u,ST_UI_GOOD);}
     if(status==ST_TRADE_NO_SPACE)issue(status);
     if(!partial){gotoxy(0,16);printf(confirm?"A: CONFIRM SELL":"LR: TYPE UP/DN: SLOT");}
-    gotoxy(0,17);printf(status==ST_TRADE_OK?"A: OK   B: BACK":"B: BACK");
+    st_ui_action_footer(status==ST_TRADE_OK?(confirm?ST_CTL_CONFIRM:ST_CTL_SELECT):ST_CTL_NONE,
+        confirm?ST_CTL_CANCEL:ST_CTL_BACK,7u);
 }

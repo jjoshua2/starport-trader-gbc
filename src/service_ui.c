@@ -3,6 +3,7 @@
  * overflow of bank 2 in both production and the full quest-seed reference.
  * Rare service tips remain in their separate bank-4 module. */
 #pragma bank 30
+#include "ui_controls.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -105,7 +106,7 @@ void st_draw_shipyard_menu(const STGame *g,uint8_t selected,uint8_t feedback,uin
     st_draw_ship_service_hint(g,selected);
     ship_feedback_line(feedback);
     gotoxy(0,16);printf("R: SERVICE SEL: GEAR");
-    gotoxy(0,17);printf("A SELECT  B BACK");
+    st_ui_action_footer(ST_CTL_SELECT,ST_CTL_BACK,6u);
 }
 #ifndef ST_SERVICE_REDRAW_REFERENCE
 /* Same shipyard, after a direct fuel/repair command; the menu, header,
@@ -130,7 +131,7 @@ void st_draw_crew_contracts(const STGame *g,uint8_t selected,uint8_t feedback) S
     }
     gotoxy(0,13);printf("Current skill: %u",(unsigned)st_game_effective_skill(g,selected));
     ship_feedback_line(feedback);
-    gotoxy(0,17);printf("%s",st_crew_has_role(g,selected) ? "A DISMISS  B BACK" : "B BACK");
+    st_ui_action_footer(st_crew_has_role(g,selected)?ST_CTL_DISMISS:ST_CTL_NONE,ST_CTL_BACK,6u);
 }
 
 void st_draw_ship_service_hint(const STGame *g,uint8_t choice) ST_GAME_BANKED {

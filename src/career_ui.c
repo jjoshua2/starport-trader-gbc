@@ -1,5 +1,6 @@
 /* Banked commander screens. SPDX-License-Identifier: GPL-2.0-or-later */
 #pragma bank 9
+#include "ui_controls.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -74,7 +75,7 @@ void st_draw_save_slots(uint8_t selected) __banked{
             gotoxy(0,row+2u);printf("Day %u",(unsigned)days);
         }
     }
-    gotoxy(0,17);printf("A: SELECT  B: BACK");
+    st_ui_action_footer(ST_CTL_SELECT,ST_CTL_BACK,6u);
 }
 /* Palm ViewHighScores and EndOfGame display points / 50 as percent.
  * Keep raw scoring and ranking order untouched, including negative worth. */
@@ -195,7 +196,7 @@ void st_draw_career(const STGame *game,uint8_t retire) __banked {
         else {gotoxy(0,13);printf("RIGHT: STATS");}
         gotoxy(0,15);printf("%s",retire ? "A: END CAREER" : "A: RETIRE");
         if(!retire){gotoxy(0,16);printf("SEL: QUEST LOG");}
-        gotoxy(0,17);printf("B: BACK");
+        st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,7u);
 }
 
 static const char *record_label(int16_t score){
@@ -236,7 +237,7 @@ void st_draw_commander_stats(const STGame *g) __banked {
     gotoxy(0,13);printf("Record: %s",record_label(g->police_score));
     if(g->police_score< -5)st_ui_color_row(13u,ST_UI_CAUTION);
     gotoxy(0,14);printf("Rep: %s",reputation_label(g->reputation));
-    gotoxy(0,17);printf("B: BACK");
+    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,7u);
 }
 
 /* Nine physical slots and current hull/fuel fit without paging.
@@ -304,8 +305,7 @@ void st_draw_installed_gear(const STGame *g) __banked{
         gotoxy(0,16);printf("Fuel %u/%u",(unsigned)g->fuel,(unsigned)max);
         st_ui_color_row(16u,gear_condition(g->fuel,max));
     }
-    gotoxy(0,17);printf("B: BACK");
-    st_ui_color_row(17u,ST_UI_INFO);
+    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,7u);
 }
 
 /* Result rendering belongs with career statistics, not the controller bank. */

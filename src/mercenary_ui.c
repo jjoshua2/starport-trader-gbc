@@ -3,6 +3,7 @@
  * GPL-2.0-or-later.
  */
 #pragma bank 13
+#include "ui_controls.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -64,13 +65,12 @@ void st_draw_mercenary_roster(const STGame *g,uint8_t selected,uint8_t confirm,u
     }
     if(confirm){
         line(15,"Confirm dismissal?");st_ui_color_row(15u,ST_UI_CAUTION);
-        line(17,"A YES  B CANCEL");
+        st_ui_action_footer(ST_CTL_CONFIRM,ST_CTL_CANCEL,3u);
     }else{
         if(feedback==ST_TRADE_NO_SLOT){line(15,"No free berth");st_ui_color_row(15u,ST_UI_DANGER);}
         else if(feedback==ST_TRADE_OK){line(15,"Roster updated");st_ui_color_row(15u,ST_UI_GOOD);}
         else if(feedback==ST_TRADE_UNAVAILABLE){line(15,"Unavailable");st_ui_color_row(15u,ST_UI_CAUTION);}
-        line(17,id ? (selected==0u?"A HIRE  B BACK":"A DISMISS  B BACK"):"B: BACK");
+        st_ui_action_footer(id?(selected==0u?ST_CTL_HIRE:ST_CTL_DISMISS):ST_CTL_NONE,ST_CTL_BACK,3u);
     }
-    st_ui_color_row(17u,ST_UI_INFO);
     VBK_REG=VBK_TILES;
 }

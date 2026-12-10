@@ -12,6 +12,8 @@ enum {
 #define ST_CTL_A_TILE 95u
 #define ST_CTL_B_TILE 96u
 /* Only call on console pages which own BG0 95/96 and have a free
- * palette. Do not call on the chart, murals or art-integrated legends. */
+ * palette. Bit 7 requests the existing slot without recoloring it;
+ * this is useful on the market whose eight palette slots are occupied.
+ * Do not call on the chart, murals or art-integrated legends. */
 void st_ui_action_footer(uint8_t a,uint8_t b,uint8_t slot) ST_GAME_BANKED;
 #endif
