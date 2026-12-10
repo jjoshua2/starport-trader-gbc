@@ -368,7 +368,7 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
         fill_bkg_rect_attributes(0u,14u,20u,2u,0u);
         gotoxy(0,14);printf("NO ROUTES IN RANGE");
         if(known){gotoxy(0,16);printf("Q: QUEST DEST.");}
-        gotoxy(0,17);printf("             B: Back");
+        st_ui_footer_text("             B: Back");
     }
 }
 

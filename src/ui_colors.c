@@ -38,6 +38,18 @@ void st_ui_footer_color(uint8_t slot) __banked {
     VBK_REG=VBK_TILES;
     active=1u;
 }
+/* Printing column 19 of row 17 through the console can wrap and
+ * scroll the entire page, corrupting scene art, focus and text.
+ * The fixed-bank helper reads the caller's ROM literal directly,
+ * writes only the ordinary 20 ASCII font tile IDs, and leaves all
+ * attributes, scroll registers and console cursor state untouched. */
+void st_ui_footer_text(const char *text) __nonbanked {
+    uint8_t tiles[20],i=0u;
+    while(i<20u && *text)tiles[i++]=(uint8_t)(*text++-' ');
+    while(i<20u)tiles[i++]=0u;
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(0u,17u,20u,1u,tiles);
+}
 /* GBDK 4.6.0 cls() clears the complete 32x32 map at 9800 and resets
  * its cursor. The game presents fixed 20x18 pages at SCX=SCY=0.
  * Title/loading still clear the whole map; no off-screen streaming.

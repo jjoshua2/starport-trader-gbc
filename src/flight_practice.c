@@ -221,7 +221,7 @@ uint8_t st_practice_draw(void) __banked {
         line(13u,"LEFT/RIGHT: +/-5");
         line(14u,"SELECT: Max / one");
         line(16u,"A: Confirm");
-        line(17u,"           B: Cancel");
+        st_ui_footer_text("           B: Cancel");
         if(stage==SELL_QTY)st_ui_color_row(10u,ST_UI_GOOD);
         return 1u;
     case DEPART:
@@ -255,7 +255,7 @@ uint8_t st_practice_draw(void) __banked {
         line(12u,"can change a voyage.");
         practice_panel(ART_ROUTE,9u);
         line(16u,"A: Warp");
-        line(17u,"           B: Cancel");
+        st_ui_footer_text("           B: Cancel");
         return 1u;
     case PORT_B:
         line(2u,"TRAINING PORT B");cash_line();cargo_line();
@@ -305,7 +305,7 @@ uint8_t st_practice_draw(void) __banked {
         gotoxy(0,8);printf("Left: %u cr",(unsigned)(credits-LASER_PRICE));
         practice_panel(ART_LASER,10u);
         line(16u,"A: Confirm");
-        line(17u,"           B: Cancel");
+        st_ui_footer_text("           B: Cancel");
         return 1u;
     case COMBAT:
         line(2u,"PRACTICE CONTACT");
@@ -358,7 +358,7 @@ uint8_t st_practice_draw(void) __banked {
         return 1u;
     default: break;
     }
-    line(17u,"      B: Back / exit");
+    st_ui_footer_text("      B: Back / exit");
     return 1u;
 }
 uint8_t st_practice_repeat(void) __banked {

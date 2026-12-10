@@ -329,7 +329,7 @@ void st_draw_combat_options(const STGame *g) ST_GAME_BANKED {
     gotoxy(0,14);printf("Release: set speed");
     gotoxy(0,15);printf("Other keys: stop");
     gotoxy(0,16);printf("A: One round");
-    gotoxy(0,17);printf("SEL: Guide   B: Back");
+    st_ui_footer_text("SEL: Guide   B: Back");
 }
 uint8_t st_combat_options_key(STGame *g,uint8_t key) ST_GAME_BANKED {
     uint8_t forward=(uint8_t)!(key&J_LEFT);

@@ -101,7 +101,7 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0, 14); printf("%s Blasters", government->blasters_ok ? "OK:" : "Ban:");
     gotoxy(0, 15); printf("%s Alien Crystals", government->crystals_ok ? "OK:" : "Ban:");
     gotoxy(0, 16); printf("%s",st_campaign_event(game) ? "A: Special R: Quests" : "Right: Quest log");
-    gotoxy(0, 17); printf("SEL: News    B: Back");
+    st_ui_footer_text("SEL: News    B: Back");
 
     st_ui_colors_begin(1u);
     st_ui_color_row(0u,urgent?ST_UI_DANGER:ST_UI_HEADING);
@@ -170,8 +170,7 @@ static void option_footer(const STGame *g,uint8_t selected){
     }
     gotoxy(0,16);
     printf("%s",selected==ST_PREF_COUNT?"L/R: Change A: Reset":option_help[selected]);
-    gotoxy(0,17);
-    printf("%s",selected==ST_PREF_COUNT?"             B: Back":"A: Toggle    B: Back");
+    st_ui_footer_text(selected==ST_PREF_COUNT?"             B: Back":"A: Toggle    B: Back");
 }
 void st_update_flight_option(const STGame *g,uint8_t selected) __banked {
     fill_bkg_rect(17,4u+selected,3u,1u,0u);

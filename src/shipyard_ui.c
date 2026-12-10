@@ -3,6 +3,7 @@
 #pragma bank 15
 #endif
 #include <gbdk/console.h>
+#include "ui_colors.h"
 #include <stdio.h>
 #include "shipyard_ui.h"
 #include "crew.h"
@@ -66,6 +67,6 @@ void st_draw_ship_offer(const STGame *g,uint8_t chosen_ship,uint8_t confirm,uint
         gotoxy(0,16);
         if(confirm)printf("A: Confirm trade");
         else printf("SEL: Showroom");
-        gotoxy(0,17);printf("A: OK        B: Back");
+        st_ui_footer_text("A: OK        B: Back");
         if(!choosing)st_draw_ship_portrait(chosen_ship);
 }

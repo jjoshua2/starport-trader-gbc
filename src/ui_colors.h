@@ -12,4 +12,7 @@ void st_ui_colors_begin(uint8_t dark) __banked;
 void st_ui_color_row(uint8_t row,uint8_t role) __banked;
 void st_ui_colors_clear(void) __banked;
 void st_ui_footer_color(uint8_t slot) __banked;
+/* Publish a full bottom row without the console's last-cell scroll.
+ * Caller ROM literals are accessible because this helper is fixed-bank. */
+void st_ui_footer_text(const char *text) __nonbanked;
 #endif

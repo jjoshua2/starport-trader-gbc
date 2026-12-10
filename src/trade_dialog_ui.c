@@ -8,6 +8,7 @@
 #endif
 #include <gb/gb.h>
 #include <gbdk/console.h>
+#include "ui_colors.h"
 #include <stdio.h>
 #include "trade_dialog_ui.h"
 #include "trade_render.h"
@@ -125,5 +126,5 @@ void st_draw_trade_dialog(const STGame *g,uint8_t selected,uint8_t dumping,uint8
         gotoxy(0,14);printf("Up/Dn: +/-1");
         gotoxy(0,15);printf("Left/Right: +/-5");
         gotoxy(0,16);printf("SEL: Max / 1");
-        gotoxy(0,17);printf("A: OK      B: Cancel");
+        st_ui_footer_text("A: OK      B: Cancel");
 }

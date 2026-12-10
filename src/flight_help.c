@@ -128,7 +128,7 @@ void st_draw_flight_help(const STGame *g) __banked {
         gotoxy(0,13);printf("No warranty.");
         gotoxy(0,14);printf("Source with ROM.");
         gotoxy(0,15);printf("Built with GBDK");
-        gotoxy(0,17);printf("      B / Left: Back");
+        st_ui_footer_text("      B / Left: Back");
         return;
     }
     if(help_page){
@@ -153,7 +153,7 @@ void st_draw_flight_help(const STGame *g) __banked {
         for(i=0u;i<12u;i++){
             gotoxy(1u,4u+i);printf("%s",guide_text[help_page-1u][i]);
         }
-        gotoxy(0,17);printf("%s",help_page==ST_GUIDE_LAST?"L:Prev A:Done B:Back":"L:Prev A:Next B:Back");
+        st_ui_footer_text(help_page==ST_GUIDE_LAST?"L:Prev A:Done B:Back":"L:Prev A:Next B:Back");
         return;
     }
     gotoxy(0, 0); printf("FLIGHT CONTROLS");
@@ -174,7 +174,7 @@ void st_draw_flight_help(const STGame *g) __banked {
     gotoxy(0, 14); printf("A: Toggle motion");
     gotoxy(0, 15); printf("SEL: Music %s", st_audio_music_enabled() ? "ON" : "OFF");
     gotoxy(0, 16); printf("Down: Practice");
-    gotoxy(0, 17); printf("             B: Back");
+    st_ui_footer_text("             B: Back");
     st_ui_color_row(11u,ST_UI_HEADING);
     st_ui_color_row(13u,ST_UI_INFO);
     st_ui_color_row(15u,ST_UI_INFO);
