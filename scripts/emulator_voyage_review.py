@@ -10,7 +10,7 @@ from PIL import Image
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, read_console_span
 from emulator_interrupted_save import cartridge
 
-FIXTURES=("compact-stock","voyage-fee-preview","voyage-fee-blocked","voyage-debt-blocked","voyage-jump","voyage-wild")
+FIXTURES=("compact-stock","voyage-fee-preview","voyage-fee-blocked","voyage-debt-blocked","voyage-jump","voyage-wild","voyage-large-balance")
 def capture(rom,planner,out,candidate):
     out.mkdir(parents=True,exist_ok=True)
     results={}
@@ -39,6 +39,18 @@ def capture(rom,planner,out,candidate):
                     assert r[17]==("B: Back" if blocked else f"A: {action} B: Back"),r
                     if fixture=="voyage-jump":assert r[9]=="No fuel or time cost" and r[15]=="Use singularity?",r
                     if fixture=="voyage-wild":assert r[13]=="WILD NEEDS BEAM" and r[15]=="Leave Wild behind?",r
+                    if blocked:
+                        assert r[11]=="Need cash: 50" and not r[14],r
+                    if fixture=="voyage-large-balance":
+                        assert r[11]=="Cash charge: 10050" and r[13]=="Interest: 10000",r
+                        assert r[14]=="After fees: 99989949",r
+                    # Read the physical last cells as well as semantic text.
+                    # Each right-aligned numeric field must end at column 19.
+                    for y in (7,11,12,13,14):
+                        if r[y] and r[y][-1].isdigit():
+                            assert 16<=p.memory[0,0x9800+32*y+19]<=25,(fixture,y,r)
+                    if r[9].startswith("Wormhole:"):
+                        assert read_console_span(p,9,17,3)==" cr",r
                     fuel=r[8]
                     val,cap=map(int,fuel.split()[-1].split("/"))
                     fill=min(40,val*40//cap) if cap else 0
@@ -53,6 +65,15 @@ def capture(rom,planner,out,candidate):
                     fuel=read_console_span(p,10,0,12).strip()
                     results[fixture]=(r[1],r[3],r[7],r[6],r[4],r[9],fuel,r[11],r[8],r[12],r[13],r[17])
                 results[fixture]=tuple(" ".join(x.split()) for x in results[fixture])
+                if not candidate and fixture=="voyage-debt-blocked":
+                    # Deliberate presentation correction: the old ROM
+                    # reports a zero charge while its displayed mandatory
+                    # wormhole fee is 50. Preserve and compare every other
+                    # field; require the new exact fee independently above.
+                    assert r[8]=="Cash charge: 0" and r[11]=="Wormhole: 50 cr" and not r[12],r
+                    fields=list(results[fixture])
+                    fields[8]="Need cash: 50"
+                    results[fixture]=tuple(fields)
                 press(p,"select");press(p,"b")
                 assert p.screen.image.convert("RGB").tobytes()==image.tobytes()
                 if candidate and fixture.endswith("-blocked"):
@@ -76,4 +97,4 @@ if __name__=="__main__":
             sheet.paste(im,(320*x,288*i))
     sheet.save(a.output/"voyage-before-left-after-right.png")
     assert old==new,(old,new)
-    print("PASS: six matched native voyage previews, exact fields, correct gauge/footer, roundtrip and no cartridge writes")
+    print("PASS: seven matched native voyage previews, exact fields, correct gauge/footer, roundtrip and no cartridge writes")

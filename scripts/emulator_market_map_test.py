@@ -430,6 +430,7 @@ def check_blocked_voyage(build_rom,planner,directory,fixture,warning):
         press(p,"a")
         rows=screen_lines(p)
         assert rows[13]==warning and rows[17]=="B: Back",rows
+        assert rows[11]=="Need cash: 50" and not rows[14],rows
         assert map_attributes(p)[13]==bytes([5])*20
         p.screen.image.save("build/smoke/"+fixture[2:]+".png")
         press(p,"a",settle=1200)

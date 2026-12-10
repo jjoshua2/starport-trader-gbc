@@ -4,6 +4,7 @@
  * size, CRC, and key state fields before the planner uses the snapshot.
  */
 #include "career.h"
+#include "bank_rules.h"
 #include "campaign.h"
 #include "boss_quests.h"
 #include "experiment.h"
@@ -1062,10 +1063,13 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         }
         st_game_mark_visited(&game,game.current);st_game_quotes(&game);
     } else if (!strcmp(type, "--voyage-fee-preview") ||
-               !strcmp(type, "--voyage-fee-blocked") || !strcmp(type, "--voyage-debt-blocked")) {
+               !strcmp(type, "--voyage-fee-blocked") || !strcmp(type, "--voyage-debt-blocked") ||
+               !strcmp(type,"--voyage-large-balance")) {
         game.current=game.galaxy.wormholes[0];game.fuel=0u;
-        game.credits=!strcmp(type,"--voyage-fee-blocked")?49u:56u;
-        game.debt=!strcmp(type,"--voyage-debt-blocked")?100001u:100u;
+        game.credits=!strcmp(type,"--voyage-large-balance")?ST_MAX_CREDITS:
+            !strcmp(type,"--voyage-fee-blocked")?49u:56u;
+        game.debt=!strcmp(type,"--voyage-large-balance")?ST_BANK_MAX_DEBT_FOR_TRAVEL:
+            !strcmp(type,"--voyage-debt-blocked")?100001u:100u;
         st_game_mark_visited(&game,game.current);st_game_quotes(&game);
     } else if (!strcmp(type, "--average-resource")) {
         /* All target systems have already been visited in this UI fixture.

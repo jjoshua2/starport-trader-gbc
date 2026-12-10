@@ -102,7 +102,10 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
     }else number(9u,"Fuel cost:",dist);
     ST_PROFILE_MARK(warp_gauge);
     label(10u,"VOYAGE COSTS");st_ui_color_row(10u,ST_UI_HEADING);
-    if(preview.status==ST_TRAVEL_NO_FUNDS || jump)
+    /* A rejected preflight has no actual charge yet. Display its exact
+     * minimum cash requirement instead of a misleading zero charge.
+     * The debt warning remains independent of whether cash is sufficient. */
+    if(preview.status!=ST_TRADE_OK || jump)
         number(11u,"Need cash:",preview.required_cash);
     else
         number(11u,preview.cash_paid>9999999UL?"Charge:":"Cash charge:",preview.cash_paid);
