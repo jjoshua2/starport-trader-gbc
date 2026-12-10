@@ -82,7 +82,7 @@ void st_trade_panel_rule(uint8_t y) ST_GAME_BANKED {
 }
 
 /* Equipment pages exclusively reserve BG0 192..207, palette 6,
- * cols 0..3 / rows 7..10. The shop text begins in col 5.
+ * cols 0..3 / rows 5..8. The shop text begins in col 5.
  * All 13 catalog items (including rare fitted gear) plus empty and
  * unavailable slots have deterministic original 32x32 portraits. */
 static const palette_color_t equipment_ink[4][4]={
@@ -91,7 +91,7 @@ static const palette_color_t equipment_ink[4][4]={
     {RGB(1,4,9),RGB(7,13,10),RGB(14,24,17),RGB(29,31,25)},
     {RGB(1,4,9),RGB(8,12,17),RGB(17,20,23),RGB(25,27,27)}
 };
-void st_ui_equipment_panel(uint8_t cat,uint8_t item) ST_GAME_BANKED {
+void st_ui_equipment_panel(uint8_t cat,uint8_t item,uint8_t init) ST_GAME_BANKED {
     uint8_t index,palette=cat;
     if(item==255u || item==254u){index=item==255u?13u:14u;palette=3u;}
     else if(cat==0u && item<ST_WEAPONS)index=item;
@@ -101,8 +101,10 @@ void st_ui_equipment_panel(uint8_t cat,uint8_t item) ST_GAME_BANKED {
     VBK_REG=VBK_TILES;
     set_bkg_data(192u,16u,equipment_panel_tiles[index]);
     set_bkg_palette(6u,1u,equipment_ink[palette]);
-    set_bkg_tiles(0u,7u,4u,4u,panel_map);
-    fill_bkg_rect_attributes(0u,7u,4u,4u,6u);
+    if(init){
+        set_bkg_tiles(0u,5u,4u,4u,panel_map);
+        fill_bkg_rect_attributes(0u,5u,4u,4u,6u);
+    }
     VBK_REG=VBK_TILES;
     st_ui_colors_claim();
 }

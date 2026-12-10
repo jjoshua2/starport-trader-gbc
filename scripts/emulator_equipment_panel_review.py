@@ -28,15 +28,31 @@ def artwork():
 
 def check_art(p, expected, panels, image):
     assert image.size==(160,144)
-    for y in range(7,11):
+    for y in range(5,9):
         off=0x9800+32*y
-        assert bytes(p.memory[0,off:off+4])==bytes(range(192+4*(y-7),196+4*(y-7)))
+        assert bytes(p.memory[0,off:off+4])==bytes(range(192+4*(y-5),196+4*(y-5)))
         assert bytes(p.memory[1,off:off+4])==bytes([6])*4
         assert p.memory[0,off+4]==0
     at=glyph_address(p,192)
     assert bytes(p.memory[0,at:at+256])==panels[expected], (expected,screen_lines(p))
-    assert len(set(image.crop((0,56,32,88)).getdata()))>=3
+    assert len(set(image.crop((0,40,32,72)).getdata()))>=3
     assert "B:" in screen_lines(p)[17]
+
+def compare_fields(rows,buying,candidate):
+    """Compare actually decoded gameplay fields, not their old row positions."""
+    if candidate:
+        common=(rows[0].rsplit(" ",2)[0],rows[4],
+                "18 fuel capacity" if rows[5]=="Fuel cap: 18" else rows[5],rows[17])
+        if buying:
+            return common+(rows[3].split()[-1],rows[6],rows[7],
+                           rows[8].replace("Local tech:","Tech level:"),rows[10],rows[11],rows[12],rows[15])
+        return common+(rows[3].split()[-1].split("/")[0],rows[10],rows[11],rows[12],
+                       rows[6] if rows[6].startswith("Charge:") else rows[15] if rows[15].startswith("Fuel cap becomes") else "",
+                       rows[15] if rows[15]=="CARGO TOO FULL" else "")
+    common=(rows[1],rows[6],rows[7],rows[17])
+    if buying:
+        return common+(rows[4].split()[-1],rows[8],rows[12],rows[11],rows[9],rows[10],rows[13],rows[15])
+    return common+(rows[4].split()[-1],rows[8].replace("Cr:","Credits:"),rows[9],rows[10],rows[11],rows[15])
 
 def capture(rom, planner, out, candidate):
     out.mkdir(parents=True,exist_ok=True)
@@ -58,7 +74,7 @@ def capture(rom, planner, out, candidate):
                     for cat in range(3):
                         for item in range(BUYABLE[cat] if buying else 3):
                             rows=screen_lines(p)
-                            name=rows[6]
+                            name=rows[4] if candidate else rows[6]
                             if buying:
                                 assert name==NAMES[cat][item],rows
                                 index=OFFSETS[cat]+item
@@ -69,9 +85,15 @@ def capture(rom, planner, out, candidate):
                             image.save(out/(key+".png"))
                             if candidate:
                                 check_art(p,index,panels,image)
-                                if buying:rows[9],rows[11]=rows[11],rows[9]
-                                if rows[7]=="Fuel cap: 18":rows[7]="18 fuel capacity"
-                            results[key]=rows
+                                off=0x9800+32*2
+                                attrs=bytes(p.memory[1,off:off+20])
+                                assert attrs==bytes(2 if cat*7<=x<cat*7+6 else 0 for x in range(20)),(key,attrs)
+                                assert rows[3]==f"{'Catalog' if buying else 'Slot'} {item+1}/{BUYABLE[cat] if buying else 3}",rows
+                                if buying:
+                                    free,cap=map(int,rows[11].split()[-1].split("/"))
+                                    cells=bytes(p.memory[0,0x9800+32*11+12:0x9800+32*11+15])
+                                    assert cells.count(210)==free and cells.count(211)==cap-free,cells
+                            results[key]=compare_fields(rows,buying,candidate)
                             if item+1<(BUYABLE[cat] if buying else 3):
                                 press(p,"down")
                         if cat<2:press(p,"right")

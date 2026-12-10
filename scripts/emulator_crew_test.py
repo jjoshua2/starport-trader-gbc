@@ -249,7 +249,7 @@ def check_equipment_overview(build_rom, planner, out):
         press(emulator, "right")
         press(emulator, "down")
         remembered = screen_lines(emulator)
-        assert remembered[4] == "SHIELDS 2/2" and remembered[6] == "Reflective shield", remembered
+        assert remembered[3] == "Catalog 2/2" and remembered[4] == "Reflective shield", remembered
         press(emulator, "b")
         select_shipyard(emulator, "SELL EQUIPMENT")
         press(emulator, "right")

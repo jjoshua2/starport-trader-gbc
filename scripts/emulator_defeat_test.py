@@ -490,13 +490,28 @@ def screen_lines(emulator):
                 rows[y]=""
         for y in range(10,14):rows[y]=" ".join(rows[y].split())
         return rows
-    if rows[3] in ('EQUIPMENT BUY','EQUIPMENT SELL'):
-        for y in range(7,11):
+    if rows[0].endswith(("BUY GEAR","SELL GEAR")) and rows[3].startswith(("Catalog","Slot")):
+        for y in range(5,9):
             off=0x9800+32*y
-            if (bytes(emulator.memory[0,off:off+4]) == bytes(range(192+4*(y-7),196+4*(y-7))) and
-                bytes(emulator.memory[1,off:off+4]) == bytes([6])*4):
-                assert emulator.memory[0,off+4]==0, ('equipment gutter',y,rows)
-                rows[y]=read_console_span(emulator,y,5,15,preview=preview).strip()
+            assert bytes(emulator.memory[0,off:off+4])==bytes(range(192+4*(y-5),196+4*(y-5))), rows
+            assert bytes(emulator.memory[1,off:off+4])==bytes([6])*4
+            assert emulator.memory[0,off+4]==0
+            x=5
+            if y==8 and all(212<=v<=220 for v in emulator.memory[0,off+5:off+10]):
+                x=10
+            rows[y]=" ".join(read_console_span(emulator,y,x,20-x,preview=preview).split())
+        for y in (9,13):
+            off=0x9800+32*y
+            assert bytes(emulator.memory[0,off:off+20])==bytes([208]*9+[209]*2+[208]*9)
+            rows[y]=""
+        if rows[0].endswith("BUY GEAR"):
+            off=0x9800+32*11
+            cells=bytes(emulator.memory[0,off+12:off+15])
+            assert all(v in (0,210,211) for v in cells), cells
+            rows[11]=read_console_span(emulator,11,0,12,preview=preview).strip()+" "+read_console_span(emulator,11,15,5,preview=preview).strip()
+        for y in (0,3,5,6,7,8,10,11,12,15):
+            rows[y]=" ".join(rows[y].split())
+        return rows
     # Only mask actual published bank-1 dock tiles, not text or partial
     # screen data. Hub has a larger 8x9 viewport; service keeps 5x6.
     # Recover logical labels only from the actual native glyph tile

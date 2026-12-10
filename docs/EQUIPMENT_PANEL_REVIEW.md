@@ -1,10 +1,8 @@
-# Equipment catalog portrait candidate
+# Equipment terminal — owner-approved composition
+Stacked on #393; the owner approved the compact classic D + minimal terminal B redesign after reviewing the native 160×144 static comparison. Replaces the initial icon-in-text layout without changing transactions, controls, saves, RNG or navigation.
 
-Stacked on native trade panels/keycaps (#393); no changes to mechanics or saves.
-Each catalog entry has unique native 32×32 four-index art, including the three quest-only items and explicit empty/unavailable slot panels. The selected item name retains its full-width row. Rows 7–10 reserve cols 0–3 for art, col 4 for a gutter, cols 5–19 for exact text. Buy credits use the full row 11 (was 9); local technology moves to row 9. Sell quotes keep their original rows; the 8-digit credit cap fits the 15-cell right column including “After: ”. No extra pages, confirmations, or navigation changes. Existing shared A/B graphical footer retains row 17.
-
-BG bank 0 tiles 192–207 and palette 6 are page-local, footer remains palette 7. One 256-byte upload per changed item; no upload per frame. Art lives in bank 31 beside shared controls and trade panels; check linker/bank budgets before adoption. The checked-in generator validates 15 distinct legal 2bpp panels (3,840 bytes before code/palettes).
-
-Validation: existing controller-driven equipment sale/overview and redraw-latency fixtures, plus explicit portrait-map/palette and rendered-color assertions. Compare 160×144 native baseline and candidate, inspect all normal, empty, rare and blocked states, measure the existing 12-frame browse gate, and inspect Chromatic before merge. Current draft is not evidence of actual ROM acceptance.
-
-Owner feedback: mirror bottom corner brackets vertically, center the shield core and reticle on the 32×32 pixel grid, retain asymmetric directional lighting only where intentional. Generator checks all four mirrored corners and reticle/core symmetry. Full-screen native comparison remains mandatory before merge.
+- Row 0: world and BUY/SELL GEAR. Row 1: Select fitted gear or explicit confirmation context. Row 2: category tabs (L/R), row 3 catalog/slot index (U/D), row 4 full-width item name.
+- Rows 5–8: corrected 32×32 portrait, one-cell gutter and right-aligned details. Exact shield charge and a shared 40-pixel condition gauge on shield sales. Row 9: divider.
+- Rows 10–12: exact credit/slot/fitted or refund/after fields; used/empty slots use distinct shapes. Row 13: divider. Rows 14–15: feedback, confirmation, warnings, fuel-compactor capacity. Row 16: actual navigation hint, row 17: graphical A/B footer. No unavailable A action, new pages or extra clicks.
+- BG0 192–207 portraits, 208–211 chrome/slots, 212–220 shared gauge patterns; 95/96 keycaps. Palettes 0–5 terminal, 6 portrait, 7 footer. Native 2bpp, no sprites. The 15 unique images use 3,840 bytes. Artwork symmetry remains tested; partial browsing preserves fixed chrome and credit fields, uploads only changed art and data. No per-frame uploads.
+- Controller-driven native comparison captures 38 states across two fixtures; exact gameplay fields compared against baseline, plus raw tile and palette assertions, blocked actions, no writes during browsing, confirmation/cancel and existing 12-frame browse gate. Require actual ROM captures, linker/bank and latency validation, plus physical Chromatic review before merge. Static concept approval is not ROM acceptance.
