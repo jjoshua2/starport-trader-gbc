@@ -277,8 +277,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
             gotoxy(0u,8u);printf("Bonus points stay");
             gotoxy(0u,9u);printf("available next run.");
         }
-        gotoxy(0u,15u);printf("A: CONTINUE");st_ui_color_row(15u,ST_UI_INFO);
-        gotoxy(0u,17u);printf("B: EDIT POINTS");st_ui_color_row(17u,ST_UI_INFO);
+        st_draw_setup_action_footer(ST_SETUP_FOOTER_UNUSED);
         return;
     }
 #endif

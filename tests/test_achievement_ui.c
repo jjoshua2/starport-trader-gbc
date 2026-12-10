@@ -52,7 +52,11 @@ static void skin_tests(void){
      detail(&u,&v,6u,0u);assert(st_ach_skin_badge(&u,&v)==ST_ACH_COUNT);
      set(v.earned,ST_ACH_OG);assert(st_ach_skin_badge(&u,&v)==ST_ACH_OG);
     }
-    st_ach_skin_tile(ACH_A,0u,art);assert(art[0]==0x3cu && art[1]==0x3cu);
+    /* Exact shared action keycaps from the native trade-panel design. */
+    {static const uint8_t caps[32]={60,60,102,102,219,219,219,219,195,195,219,219,90,90,60,60,
+        60,60,70,70,219,219,199,199,219,219,219,219,70,70,60,60};
+     st_ach_skin_tile(ACH_A,0u,art);assert(!memcmp(art,caps,16u));
+     st_ach_skin_tile(ACH_B,0u,art);assert(!memcmp(art,caps+16u,16u));}
 }
 int main(void){
     STAchView v={0};STAchUI u;STAchToast t={0};unsigned i,j,cat,seen=0;char row[21];
