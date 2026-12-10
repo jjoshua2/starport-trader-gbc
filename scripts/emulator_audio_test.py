@@ -119,9 +119,9 @@ def check_music_off(rom):
         emu.tick(420, render=False)
         open_title_menu(emu)
         press(emu, "right")
-        assert "SEL: MUSIC ON" in screen_lines(emu)
+        assert "SEL: Music ON" in screen_lines(emu)
         press(emu, "select")
-        assert "SEL: MUSIC OFF" in screen_lines(emu)
+        assert "SEL: Music OFF" in screen_lines(emu)
         press(emu, "b")
         tap(emu, "b")  # Master mute and unmute must preserve music-off.
         tap(emu, "b")
@@ -152,7 +152,7 @@ def check_persistence(rom):
     press(emu,"right")
     press(emu,"select")
     press(emu,"a")
-    assert "SEL: MUSIC OFF" in screen_lines(emu)
+    assert "SEL: Music OFF" in screen_lines(emu)
     assert "Reduced motion: ON" in screen_lines(emu)
     press(emu,"b")
     press(emu,"up")
@@ -171,14 +171,14 @@ def check_persistence(rom):
     assert not (emu.memory[NR52]&MASTER_ENABLE)
     assert_title_slot(emu,1)
     press(emu,"right")
-    assert "SEL: MUSIC OFF" in screen_lines(emu)
+    assert "SEL: Music OFF" in screen_lines(emu)
     assert "Reduced motion: ON" in screen_lines(emu)
-    assert "START: CREDITS" in screen_lines(emu)
+    assert "START: Credits" in screen_lines(emu)
     press(emu,"start")
     rows=screen_lines(emu)
     for label in ("CREDITS & LICENSE","STARPORT TRADER","Trader, Palm 1.2.2",
                   "(C) 2000-2005","Pieter Spronck","GPL-2.0-or-later",
-                  "No warranty.","Source with ROM.","B / LEFT: BACK"):
+                  "No warranty.","Source with ROM.","B / Left: Back"):
         assert label in rows, (label,rows)
     press(emu,"a")  # Credits cannot start a game or toggle settings.
     assert "CREDITS & LICENSE" in screen_lines(emu)
@@ -189,14 +189,14 @@ def check_persistence(rom):
     press(emu,"start")
     press(emu,"b")
     assert "FLIGHT CONTROLS" in screen_lines(emu)
-    assert "SEL: MUSIC OFF" in screen_lines(emu)
+    assert "SEL: Music OFF" in screen_lines(emu)
     assert "Reduced motion: ON" in screen_lines(emu)
     assert cartridge(emu)==after, "Passive boot/credits/browsing wrote SRAM"
     press(emu,"b")
     press(emu,"b")
     assert emu.memory[NR52]&MASTER_ENABLE
     press(emu,"right")
-    assert "SEL: MUSIC OFF" in screen_lines(emu), "Unmute changed music"
+    assert "SEL: Music OFF" in screen_lines(emu), "Unmute changed music"
     emu.stop(save=False)
     # Any one flipped bit in either codeword must be rejected. The other
     # field remains independent and neither fault may repair/write on boot.
@@ -212,7 +212,7 @@ def check_persistence(rom):
             assert ("B: SOUND ON" in rows)==(offset==settings),rows
             press(emu,"right")
             rows=screen_lines(emu)
-            assert ("SEL: MUSIC ON" in rows)==(offset==settings),rows
+            assert ("SEL: Music ON" in rows)==(offset==settings),rows
             assert ("Reduced motion: ON" in rows)==(offset==selector),rows
             assert cartridge(emu)==bytes(raw), "Invalid metadata changed SRAM on boot"
             emu.stop(save=False)

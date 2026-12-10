@@ -216,7 +216,7 @@ def main(build_rom):
             blank=cartridge(p)
             open_title_menu(p)
             press(p,"right")
-            expect(p,"FLIGHT CONTROLS","DOWN: PRACTICE")
+            expect(p,"FLIGHT CONTROLS","Down: Practice")
             muted=check_guide_art(p,0)
             snap(p,"controls-panel")
             press(p,"down")
@@ -224,7 +224,7 @@ def main(build_rom):
             expect(p,"FLIGHT CONTROLS")
             press(p,"right")
             for lesson,label in enumerate(("1. FIRST VOYAGE","2. TRADE & EQUIP","3. COMBAT BASICS","4. AUTO COMBAT","5. SAVE & EXPLORE"),1):
-                expect(p,f"FLIGHT ACADEMY {lesson}/5",label,"DOWN: PRACTICE")
+                expect(p,f"FLIGHT ACADEMY {lesson}/5",label,"Down: Practice")
                 icons=check_guide_art(p,lesson)
                 assert all((a!=b)==(i==lesson-1) for i,(a,b) in enumerate(zip(icons,muted)))
                 if lesson==2:

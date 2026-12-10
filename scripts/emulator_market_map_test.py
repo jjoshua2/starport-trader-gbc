@@ -443,11 +443,11 @@ def check_known_resource(build_rom, planner, directory):
         press(emulator,"select")
         rows=screen_lines(emulator)
         assert rows[3]=="R: Sweetwater oceans" and rows[4]=="Average price (est.)",rows
-        assert rows[17]=="B: BACK  FREE: 12",rows
+        assert rows[17]=="B: Back  Free: 12",rows
         press(emulator,"a")
         rows=screen_lines(emulator)
         assert rows[3]=="R: Sweetwater oceans" and rows[4]=="Vs local buy (est.)",rows
-        assert rows[17]=="B: BACK  FREE: 12",rows
+        assert rows[17]=="B: Back  Free: 12",rows
     finally:
         emulator.stop(save=False)
     print("PASS: explored resources named in both price modes and port report; unknown targets covered separately")

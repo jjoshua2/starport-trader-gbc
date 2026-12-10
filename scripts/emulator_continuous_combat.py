@@ -55,7 +55,7 @@ def check(rom,planner,mode,button,label,target):
                 p.screen.image.save("build/smoke/combat-low-hull-color.png")
                 assert raw(p)==initial
                 return
-            wait_for(p,lambda: label in screen_lines(p) and "HOLD RIGHT: FAST" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+            wait_for(p,lambda: label in screen_lines(p) and "Hold Right: Fast" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
             assert "Battle round: 1" in screen_lines(p)
             assert raw(p)==initial
             periods=[]
@@ -99,9 +99,9 @@ def check_boost(rom,planner,mode,button,label,base_period):
             press(p,"a",1200)
             initial=raw(p)
             p.button_press(button);p.tick(2,render=False);p.button_release(button)
-            wait_for(p,lambda: label in screen_lines(p) and "HOLD RIGHT: FAST" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+            wait_for(p,lambda: label in screen_lines(p) and "Hold Right: Fast" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
             assert "Battle round: 1" in screen_lines(p)
-            assert "HOLD RIGHT: FAST" in screen_lines(p)
+            assert "Hold Right: Fast" in screen_lines(p)
             p.button_press("right")
             fast=[]
             for n in (2,3):
@@ -141,7 +141,7 @@ def check_cancel(rom,planner,when):
             initial=raw(p)
             size=14+int.from_bytes(initial[6:8],"little")
             p.button_press("select");p.tick(2,render=False);p.button_release("select")
-            wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "HOLD RIGHT: FAST" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+            wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "Hold Right: Fast" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
             assert "Battle round: 1" in screen_lines(p)
             p.tick(when,render=False)
             p.button_press("b");p.tick(2,render=False);p.button_release("b")
@@ -213,7 +213,7 @@ def check_art(rom,planner,mode,button,label):
             rows=screen_lines(p)
             assert rows[0]==label and rows[1].startswith("Enemy hull:") and rows[2]=="Battle round: 2"
             assert rows[3].startswith("Termite") and rows[14].startswith("Your hull:") and rows[15].startswith("S ")
-            assert rows[16:18]==["HOLD RIGHT: FAST","OTHER KEYS: STOP"]
+            assert rows[16:18]==["Hold Right: Fast","OTHER KEYS: STOP"]
             im=p.screen.image.convert("RGB")
             assert len(im.crop((8,80,64,112)).getcolors())>=3 and len(im.crop((96,24,152,56)).getcolors())>=3
             Path("build/smoke").mkdir(parents=True,exist_ok=True)

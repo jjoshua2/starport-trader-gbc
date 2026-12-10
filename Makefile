@@ -152,6 +152,9 @@ endif
 endif
 # Full-size visual ROMs have a dedicated banked illustration for every
 # original news template. Smaller diagnostic ROMs keep the compact art.
+# Recursive A/B recipes pass the parent's effective flags; recompute this
+# capacity-dependent flag so a 256-bank parent cannot leak it into 64/32.
+override GBC_CPPFLAGS := $(filter-out -DST_NEWS_FULL_ART,$(GBC_CPPFLAGS))
 ifneq (,$(filter $(ROM_BANKS),128 256))
 override GBC_CPPFLAGS += -DST_NEWS_FULL_ART
 endif

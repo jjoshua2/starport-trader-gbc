@@ -72,7 +72,8 @@ def check_setup_art(p, out):
     rows=screen_lines(p)
     assert rows[3]=="Left: 1" and rows[5]==">PILOT: 4"
     assert rows[4]=="Spend remaining pts" and rows[17]=="Spend pts    B: Back",rows
-    assert attributes(p)[3]==attributes(p)[4]==attributes(p)[17]==bytes([7])*20
+    assert attributes(p)[3]==attributes(p)[4]==bytes([4])*20
+    assert attributes(p)[17]==bytes([7])*20
     assert tilemap(p)[6][1:11]==bytes([237])*4+bytes([236])*6
     pending=setup_screen(p)
     p.screen.image.save(out/"commander-unspent-points.png")
