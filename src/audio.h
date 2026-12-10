@@ -13,6 +13,23 @@ enum {
     ST_AUDIO_CANCEL,
     ST_AUDIO_WARP,
     ST_AUDIO_COMBAT,
+    ST_AUDIO_TRADE,
+    ST_AUDIO_DENIED,
+    ST_AUDIO_SERVICE,
+    ST_AUDIO_EQUIP,
+    ST_AUDIO_QUEST,
+    ST_AUDIO_ALERT,
+    ST_AUDIO_EVADE,
+    ST_AUDIO_WIN,
+    ST_AUDIO_LOSS,
+    ST_AUDIO_RESCUE,
+    ST_AUDIO_LAND,
+    ST_AUDIO_CONTACT,
+    ST_AUDIO_SAVE,
+    ST_AUDIO_DISCARD,
+    ST_AUDIO_HIT,
+    ST_AUDIO_SHIELD,
+    ST_AUDIO_PAPER,
     ST_AUDIO_CUE_COUNT
 };
 
@@ -20,6 +37,12 @@ enum {
     ST_MUSIC_NONE,
     ST_MUSIC_DOCK,
     ST_MUSIC_ENCOUNTER,
+    ST_MUSIC_TITLE,
+    ST_MUSIC_NAVIGATION,
+    ST_MUSIC_QUEST,
+    ST_MUSIC_VICTORY,
+    ST_MUSIC_RETIREMENT,
+    ST_MUSIC_DEFEAT,
     ST_MUSIC_SCENE_COUNT
 };
 
@@ -31,6 +54,10 @@ uint8_t st_audio_music_enabled(void) ST_AUDIO_BANKED;
 void st_audio_set_music(uint8_t enabled) ST_AUDIO_BANKED;
 void st_audio_set_scene(uint8_t scene) ST_AUDIO_BANKED;
 void st_audio_play(uint8_t cue) ST_AUDIO_BANKED;
+/* Call after actual visible results, never during speculative auto combat. */
+void st_audio_result(uint8_t cue, uint8_t succeeded) ST_AUDIO_BANKED;
+void st_audio_encounter(uint8_t outcome, uint8_t action) ST_AUDIO_BANKED;
+void st_audio_quest(uint8_t event, uint8_t result) ST_AUDIO_BANKED;
 void st_audio_tick(void) ST_AUDIO_BANKED;
 
 #endif

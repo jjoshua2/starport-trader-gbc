@@ -1,0 +1,325 @@
+/* Screen renderer extracted from main.c to give the controller ROM bank room.
+ * Space Trader 1.2.2 Copyright (C) 2000-2005 Pieter Spronck.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+#ifdef __SDCC
+#pragma bank 31
+#endif
+#include <gb/gb.h>
+#include <gb/cgb.h>
+#include <gbdk/console.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include "game.h"
+#include "recovery.h"
+#include "career.h"
+#include "career_ui.h"
+#include "crew.h"
+#include "main_game.h"
+#include "audio.h"
+#include "cinematic.h"
+#include "hangar.h"
+#include "hub_landscape.h"
+#include "dock_hull.h"
+#include "shipyard_ui.h"
+#include "ship_showcase.h"
+#include "sram_gb.h"
+#include "galaxy_render.h"
+#include "local_chart.h"
+#include "local_chart_cache.h"
+#include "local_chart_prepare.h"
+#include "trade_render.h"
+#include "trade_dialog_ui.h"
+#include "ui_controls.h"
+#include "trade_screen.h"
+#include "map_projection.h"
+#include "port_ui.h"
+#include "flight_practice.h"
+#include "campaign_ui.h"
+#include "cargo_quests.h"
+#include "experiment.h"
+#include "encounter_ui.h"
+#include "news_ui.h"
+#include "mercenary_ui.h"
+#include "ui_input.h"
+#include "bank_ui.h"
+#include "ui_colors.h"
+#include "service_ui.h"
+#include "equipment_ui.h"
+#include "ui_font.h"
+#ifdef ST_MOON_FINALE_PREVIEW
+#include "moon_finale.h"
+#define PAGE_MOON_FINALE 47u
+#endif
+
+#include "main_screen.h"
+
+#ifndef ST_MARKET_PACKET_FAST
+#ifdef ST_MOON_FINALE_PREVIEW
+/* Only the market reference path still needs the controller writer.
+ * Share career UI's bounded writer in a finale-enabled reference ROM. */
+#define print_credits st_draw_credit_amount
+#else
+/* GBDK's compact console printf does not reliably implement %lu.
+ * Render full 32-bit credit totals ourselves rather than showing literal "lu".
+ */
+static void print_credits(uint32_t value) {
+    char digits[11];
+    uint8_t n=0,i;
+    do {
+        digits[n++]=(char)('0'+(uint8_t)(value%10UL));
+        value/=10UL;
+    }while(value && n<10);
+    for(i=0;i<n/2u;i++){
+        char swap=digits[i];
+        digits[i]=digits[n-1u-i];
+        digits[n-1u-i]=swap;
+    }
+    digits[n]='\0';
+    printf("%s",digits);
+}
+#endif
+#endif
+
+
+/* Keep useful location context. Each screen owns its actual heading;
+ * branding belongs to the title art and credits, not ordinary play. */
+static void header(void){
+    if(st_main_page==PAGE_MAP && !st_main_jump_mode){gotoxy(0,0);printf("MAP START: LOCAL");}
+    gotoxy(0,1);printf("%s",st_system_names[st_main_game.current]);
+}
+/* Palette zero is reserved for console characters. */
+static const palette_color_t palette_classic[4] = {
+    RGB(31,30,25), RGB(23,26,25), RGB(10,18,22), RGB(2,6,13)
+};
+static const palette_color_t palette_navigator[4] = {
+    RGB(1,4,9), RGB(3,14,17), RGB(8,22,23), RGB(27,31,28)
+};
+static const palette_color_t palette_cinematic[4] = {
+    RGB(2,4,10), RGB(13,9,23), RGB(23,18,28), RGB(31,27,17)
+};
+static void apply_palette(void) {
+    if(st_main_arrival_frames || st_main_page==PAGE_TITLE || st_main_page==PAGE_WARP || st_main_page==PAGE_ENCOUNTER || st_main_page==PAGE_ENDING)
+        set_bkg_palette(0,1,palette_cinematic);
+    else if(st_main_page==PAGE_HUB || st_main_page==PAGE_MAP || st_main_page==PAGE_PORT_REPORT || st_main_page==PAGE_CREW || st_main_page==PAGE_SERVICE || st_main_page==PAGE_SERVICE_TIP ||
+            (st_main_page>=PAGE_SHIP && st_main_page<=PAGE_GEAR_SELL_CONFIRM) || st_main_page==PAGE_EQUIPMENT_OVERVIEW)
+        set_bkg_palette(0,1,palette_navigator);
+    else set_bkg_palette(0,1,palette_classic);
+}
+
+void st_main_draw(void) ST_MAIN_BANKED {
+#ifdef ST_LOCAL_CACHE_ENABLED
+#ifdef ST_LOCAL_PRECACHE_PREVIEW
+    /* All landed views share the plan. Title/ending/encounter are
+     * lifecycle boundaries; successful travel resets before arrival. */
+    if(st_main_page==PAGE_TITLE || st_main_page==PAGE_ENDING || st_main_page==PAGE_ENCOUNTER ||
+       (st_main_page==PAGE_TRADE && st_main_dumping>=2u))st_local_cache_reset();
+#else
+    if(st_main_arrival_frames || (st_main_page!=PAGE_MAP && st_main_page!=PAGE_HUB &&
+       st_main_page!=PAGE_WARP && st_main_page!=PAGE_AVERAGE))st_local_cache_reset();
+#endif
+#endif
+    /* Route music by location and narrative state, not every redraw. */
+    if(st_main_arrival_frames || st_main_page==PAGE_FLIGHT_HELP)
+        st_audio_set_scene(ST_MUSIC_NONE);
+    else if(st_main_page==PAGE_ENDING || (st_main_page==PAGE_RESTART && st_main_restart_origin==PAGE_ENDING)
+#ifdef ST_MOON_FINALE_PREVIEW
+         || st_main_page==PAGE_MOON_FINALE
+#endif
+    )st_audio_set_scene(st_main_game.game_over==ST_CAREER_CHARTERED ? ST_MUSIC_VICTORY :
+                        st_main_game.game_over==ST_CAREER_RETIRED ? ST_MUSIC_RETIREMENT : ST_MUSIC_DEFEAT);
+    else if(st_main_page==PAGE_TITLE || st_main_page==PAGE_SETUP || st_main_page==PAGE_NAME ||
+            st_main_page==PAGE_RANKINGS || st_main_page==PAGE_SLOT_SELECT ||
+            (st_main_page==PAGE_RESTART && (st_main_restart_origin==PAGE_TITLE || st_main_restart_origin==PAGE_SETUP)))
+        st_audio_set_scene(ST_MUSIC_TITLE);
+    else if(st_main_page==PAGE_ENCOUNTER || (st_main_page==PAGE_TRADE && st_main_dumping>=2u))
+        st_audio_set_scene(ST_MUSIC_ENCOUNTER);
+    else if(st_main_page==PAGE_MAP || st_main_page==PAGE_WARP || st_main_page==PAGE_AVERAGE)
+        st_audio_set_scene(ST_MUSIC_NAVIGATION);
+    else if(st_main_page==PAGE_SPECIAL)st_audio_set_scene(ST_MUSIC_QUEST);
+    else st_audio_set_scene(ST_MUSIC_DOCK);
+    st_dock_fire_clear();
+    st_cinematic_clear();
+    st_trade_render_clear();
+    st_clear_ship_portrait();
+    /* The full T7 renderer overwrites all visible map/attribute cells,
+     * including blank HUD/footer cells. Do not erase them twice before
+     * uploading the scene. Other pages keep their existing clear paths.
+     */
+    if(!st_main_arrival_frames && st_main_page==PAGE_HUB && ST_HUB_FULL_SCENE(st_main_game.galaxy.systems[st_main_game.current].market.tech)){
+        uint8_t retained=st_main_terminal_report_roundtrip;
+        st_main_terminal_report_roundtrip=0u;
+        st_draw_hub(&st_main_game,st_main_menu_item,st_main_enc_feedback,retained);
+#ifndef ST_HUB_RESIDENT_REFERENCE
+        /* A completed full-scene draw establishes ownership again. */
+        st_main_terminal_report_roundtrip=ST_HUB_RETAIN_SCENE|ST_HUB_RETAIN_EMPHASIS;
+#endif
+        return;
+    }
+#ifdef ST_HUB_RESIDENT_REFERENCE
+    if(st_main_arrival_frames || st_main_page!=PAGE_PORT_REPORT)st_main_terminal_report_roundtrip=0u;
+#else
+    /* Market/icons, galactic map/gauges and report preserve BG1 scenery
+     * and the BG0 emphasis range. Packed local maps still own BG1.
+     * Invalidate before the direct local renderer below, not after it. */
+    if(st_main_arrival_frames || st_main_game.encounter.active ||
+       (st_main_page!=PAGE_PORT_REPORT && st_main_page!=PAGE_MARKET &&
+        (st_main_page!=PAGE_TRADE || st_main_dumping>=2u) &&
+        (st_main_page!=PAGE_MAP || st_main_map_local) &&
+        st_main_page!=PAGE_WARP && st_main_page!=PAGE_AVERAGE))
+        st_main_terminal_report_roundtrip=0u;
+#endif
+#if !defined(ST_LOCAL_REDRAW_REFERENCE) && !defined(ST_UI_CLEAR_REFERENCE)
+    /* The local chart owns all 20x18 visible BG tiles and attributes:
+     * its two HUD rows, complete raster/rails, and three footer rows.
+     * Like the full spaceport, publish directly rather than erase both
+     * planes and draw a generic heading/palette that it replaces.
+     * Keep all common art/sprite/audio/cache cleanup above. Only use
+     * this for the ordinary fixed-screen console configuration. */
+    if(!st_main_arrival_frames && st_main_page==PAGE_MAP && st_main_map_local &&
+       !SCX_REG && !SCY_REG && !(LCDC_REG&0x28u) && !(VBK_REG&1u)){
+        st_draw_local_chart(&st_main_game,st_main_target,st_main_tracked_world);
+        return;
+    }
+#endif
+    st_ui_colors_clear();
+    /* Finance owns its palette and complete heading, including the blank
+     * second row. Do not print a generic title/world and immediately
+     * replace it, or install a palette that finance immediately replaces.
+     * Keep the common art/attribute cleanup and full console clear. */
+    if(!st_main_arrival_frames && (st_main_page==PAGE_BANK || st_main_page==PAGE_BANK_AMOUNT || st_main_page==PAGE_COVERAGE)){
+        st_ui_clear_screen();
+        if(st_main_page==PAGE_BANK)st_draw_bank(&st_main_game,st_main_bank_feedback);
+        else if(st_main_page==PAGE_BANK_AMOUNT)st_draw_bank_amount(&st_main_game,&st_main_bank_edit);
+        else st_draw_coverage(&st_main_game,st_main_coverage_feedback);
+        return;
+    }
+#if defined(ST_MARKET_DIRECT_PREVIEW) && defined(ST_MARKET_PACKET_FAST) && !defined(ST_UI_CLEAR_REFERENCE)
+    /* Market packet replaces row 0 and rows 2..13; its live footer
+     * replaces rows 14 and 16. Clear only the three remaining text
+     * rows before the existing header/controls publish. Palette 0 is
+     * established by the market renderer itself. The common ownership,
+     * attribute, audio and sprite cleanup above is unchanged. */
+    if(!st_main_arrival_frames && st_main_page==PAGE_MARKET &&
+       !SCX_REG && !SCY_REG && !(LCDC_REG&0x28u) && !(VBK_REG&1u)){
+        fill_bkg_rect(0u,1u,20u,1u,0u);
+        fill_bkg_rect(0u,15u,20u,1u,0u);
+        fill_bkg_rect(0u,17u,20u,1u,0u);
+    }else
+#endif
+    {
+        apply_palette();
+        if(st_main_page==PAGE_TITLE)cls();
+        else st_ui_clear_screen();
+    }
+    if(st_main_arrival_frames){
+        gotoxy(1,14);printf("ARRIVING AT");
+        gotoxy(1,15);printf("%s",st_system_names[st_main_game.current]);
+        gotoxy(1,17);printf("A/B: SKIP");
+        st_cinematic_arrival(&st_main_game);
+        return;
+    }
+    if(st_main_page==PAGE_TITLE){
+#ifdef ST_TITLE_ART_PREVIEW
+        if(!st_main_title_menu){
+            st_cinematic_title_prompt(st_main_resume_failed?3u:st_main_saved_game_status==ST_SAVE_RESULT?2u:st_main_saved_game_status?1u:0u);
+        }else{
+            st_draw_title_menu(st_main_saved_game_status,st_main_resume_failed,st_sram_selected_slot()+1u,st_audio_enabled());
+        }
+#else
+        gotoxy(1,12);printf("START: NEW GAME");
+        if(st_main_saved_game_status){
+            gotoxy(1,13);printf("%s",st_main_resume_failed?"SAVE UNREADABLE":st_main_saved_game_status==ST_SAVE_RESULT ? "A: LAST RESULT" : "A: CONTINUE");
+        }else{gotoxy(1,13);printf("NEW? RIGHT: GUIDE");}
+        gotoxy(1,14);printf("SELECT: COMMANDER");
+        gotoxy(1,15);printf("DOWN: RANKINGS");
+        gotoxy(1,16);printf("B: SOUND %s",st_audio_enabled() ? "ON" : "OFF");
+        gotoxy(1,17);printf("UP:SLOTS %u R:HELP",(unsigned)(st_sram_selected_slot()+1u));
+        st_cinematic_title();
+#endif
+#ifdef ST_UI_FONT_PREVIEW
+        /* The title animation uses bank 1 only. Prepare the medium glyphs
+         * while showing the title, not inside the time-critical resume. */
+        if(st_main_saved_game_status)st_ui_emphasis_load();
+#endif
+        return;
+    }
+    if(st_main_page==PAGE_FLIGHT_HELP){st_draw_flight_help(&st_main_game);return;}
+    if(st_main_page==PAGE_SETUP){st_draw_setup(st_main_setup_skills,st_main_setup_difficulty,st_main_setup_selection,st_main_setup_points_remaining(),st_main_setup_name);return;}
+    if(st_main_page==PAGE_NAME){st_draw_name_editor();return;}
+    if(st_main_page==PAGE_SLOT_SELECT){st_draw_save_slots(st_main_slot_cursor);return;}
+    if(st_main_page==PAGE_RANKINGS){st_sram_load_all_scores(&st_main_scores);st_draw_rankings(&st_main_scores);return;}
+    if(st_main_page==PAGE_RESTART){
+        gotoxy(0,2);printf("START A NEW CAREER");
+        gotoxy(0,6);printf("Replace the saved");
+        gotoxy(0,7);printf("career in slot %u?",(unsigned)(st_sram_selected_slot()+1u));
+        gotoxy(0,10);printf("Rankings are kept.");
+        gotoxy(0,15);printf("A: START NEW CAREER");
+        gotoxy(0,17);printf("B: CANCEL");
+        return;
+    }
+    if(st_main_page==PAGE_SHIP_LIST && !st_main_ship_details){st_draw_ship_showcase(&st_main_game,st_main_chosen_ship);return;}
+    header();
+    if(st_main_page==PAGE_SERVICE_TIP){st_draw_service_tip(&st_main_game,st_main_tip_yes);return;}
+    if(st_main_page==PAGE_SERVICE){st_draw_service(&st_main_game,st_main_service_choice,st_main_service_done);return;}
+    if(st_main_page==PAGE_PORT_REPORT){st_draw_port_report(&st_main_game);return;}
+    if(st_main_page==PAGE_FLIGHT_OPTIONS){st_draw_flight_options(&st_main_game,st_main_flight_option);return;}
+    if(st_main_page==PAGE_SPECIAL){st_draw_campaign_event(&st_main_game,st_main_campaign_feedback);return;}
+    if(st_main_page==PAGE_QUEST_LOG){st_main_quest_pages=st_draw_campaign_log(&st_main_game,st_main_quest_page);return;}
+    if(st_main_page==PAGE_TRACK){st_draw_tracking(&st_main_game,st_main_track_cursor,st_main_tracked_world);return;}
+    if(st_main_page==PAGE_NEWS){st_draw_news(&st_main_game,st_main_news_index,st_main_news_feedback);return;}
+    if(st_main_page==PAGE_ROSTER){st_draw_mercenary_roster(&st_main_game,st_main_roster_selected,st_main_roster_confirm,st_main_roster_feedback);return;}
+    if(st_main_page==PAGE_ENCOUNTER){
+        st_draw_encounter(&st_main_game,st_main_enc_feedback,&st_main_enc_choice,&st_main_enc_good,&st_main_drawn_encounter_round,st_main_enc_confirm,st_main_enc_last_action,st_main_enc_auto);
+        if(st_main_enc_auto){st_draw_auto_controls(&st_main_game,st_main_enc_auto);st_auto_begin(&st_main_game);}
+        return;
+    }
+#ifdef ST_MOON_FINALE_PREVIEW
+    if(st_main_page==PAGE_MOON_FINALE){st_moon_finale_begin();return;}
+#endif
+    if(st_main_page==PAGE_ENDING){st_draw_career_ending(&st_main_game);return;}
+    if(st_main_page==PAGE_CAREER || st_main_page==PAGE_RETIRE){st_draw_career(&st_main_game,st_main_page==PAGE_RETIRE);return;}
+    if(st_main_page==PAGE_STATS){st_draw_commander_stats(&st_main_game);return;}
+    if(st_main_page==PAGE_HUB){
+        st_draw_hub(&st_main_game,st_main_menu_item,st_main_enc_feedback,0u);
+    }else if(st_main_page==PAGE_MARKET){
+#ifndef ST_MARKET_PACKET_FAST
+        gotoxy(0,2);printf("%s  Cr:",st_main_tab_sell?"SELL":"BUY");print_credits(st_main_game.credits);
+#endif
+        st_draw_market_prices(&st_main_game,st_main_good,st_main_tab_sell);
+        gotoxy(0,15);printf("%s",st_main_tab_sell ? "L/R Tabs SEL: Dump" : "LEFT/RIGHT Buy/Sell");
+        st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x80u);
+#ifdef ST_UI_FONT_PREVIEW
+#ifndef ST_HUB_RESIDENT_REFERENCE
+        if(!(st_main_terminal_report_roundtrip&ST_HUB_RETAIN_EMPHASIS))
+#endif
+            st_ui_emphasis_load();
+        st_ui_emphasize_text(0u,0u,"MARKET"); /* not hold figures */
+        st_ui_emphasize_text(0u,1u,st_system_names[st_main_game.current]);
+#endif
+    }else if(st_main_page==PAGE_TRADE){
+        st_draw_trade_dialog(&st_main_game,st_main_dumping>=2u?st_main_enc_good:st_main_good,st_main_dumping,st_main_tab_sell,st_main_quantity,st_main_max_trade_quantity(),st_main_trade_price());
+    }else if(st_main_page==PAGE_MAP){
+        if(st_main_map_local)st_draw_local_chart(&st_main_game,st_main_target,st_main_tracked_world);
+        else st_draw_galaxy_map_mode(&st_main_game,st_main_target,st_main_jump_mode,st_main_tracked_world);
+    }else if(st_main_page==PAGE_WARP){
+        st_draw_warp_confirm(&st_main_game,st_main_target,st_main_jump_mode,st_main_warp_error);
+    }else if(st_main_page==PAGE_AVERAGE){
+        st_draw_average_prices(&st_main_game,st_main_target,st_main_average_difference);
+    }else if(st_main_page==PAGE_SHIP){
+        uint8_t item_total=st_main_ship_item_count();
+        if(st_main_ship_menu>=item_total)st_main_ship_menu=0u;
+        st_draw_shipyard_menu(&st_main_game,st_main_ship_menu,st_main_ship_feedback,item_total);
+    }else if(st_main_page==PAGE_EQUIPMENT_OVERVIEW){
+        st_draw_installed_gear(&st_main_game);
+    }else if(st_main_page==PAGE_CREW){
+        st_draw_crew_contracts(&st_main_game,st_main_crew_role,st_main_ship_feedback);
+    }else if(st_main_page==PAGE_SHIP_LIST || st_main_page==PAGE_SHIP_CONFIRM){
+        st_draw_ship_offer(&st_main_game,st_main_chosen_ship,st_main_page==PAGE_SHIP_CONFIRM,st_main_ship_keep);
+    }else if(st_main_page==PAGE_GEAR_LIST || st_main_page==PAGE_GEAR_CONFIRM){
+        st_draw_equipment_buy(&st_main_game,st_main_gear_category,st_main_gear_item,st_main_page==PAGE_GEAR_CONFIRM,st_main_ship_feedback,0u);
+    }else if(st_main_page==PAGE_GEAR_SELL || st_main_page==PAGE_GEAR_SELL_CONFIRM){
+        st_draw_equipment_sell(&st_main_game,st_main_sell_category,st_main_gear_slot,st_main_page==PAGE_GEAR_SELL_CONFIRM,st_main_ship_feedback,0u);
+    }
+}
