@@ -13,6 +13,7 @@ on:
       - 'scripts/achievement_screen.py'
       - 'scripts/emulator_achievement_core.py'
       - 'scripts/emulator_achievement_integrated.py'
+      - 'scripts/emulator_achievement_audio.py'
       - 'scripts/emulator_achievement_legacy.py'
       - 'scripts/emulator_achievement_ng.py'
       - 'src/commander_setup.c'

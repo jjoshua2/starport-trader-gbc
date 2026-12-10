@@ -10,6 +10,9 @@
 #include "news.h"
 #include "recovery.h"
 #include "trade_screen.h"
+#include "scenario_rules.h"
+#include "map_projection.h"
+#include "opponent.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -276,6 +279,99 @@ static void test_live_ng(void){
     assert(st_sram_load_ng_scores(&ranks) && !memcmp(&old_ranks,&ranks,sizeof(ranks)));
     puts("PASS: committed moon unlocks, optional 20..25 skill budget, Purist, separate top-three NG+ ranks, idempotence and player isolation");
 }
+/* The historical moon endings below use the actual ending API and CRC
+ * writer with a labeled ending fixture. Challenge rules use real engine
+ * queries/commands and never a process-global configuration. */
+static void scenario_win(void){
+    game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;game.days=200u;
+    assert(st_ach_live_finish(&game,&scores,ST_CAREER_CHARTERED));
+    assert(st_ach_live_save(&game,&scores));
+}
+static void test_live_scenarios(void){
+    static const uint8_t skills[4]={5u,5u,5u,5u};
+    STGame control;STNGScores ranks;STAchView view;uint8_t seen=0u,r,prev,origin,bits[ST_MAP_REACHABLE_BYTES],world,good;unsigned i,d;
+    STOpponentParams params={0};
+    memset(ram,0,sizeof(ram));select_player(0u);st_scores_clear(&scores);
+    assert(st_game_new(&game,98500u,3u));control=game;
+    assert(!st_ach_live_create_mode(&game,98501u,3u,skills,"LOCKED",2u,0u));
+    assert(!memcmp(&game,&control,sizeof(game)));
+    assert(st_ach_live_create(&game,98501u,3u,skills,"CLASSIC"));assert(st_ach_live_save(&game,&scores));scenario_win();
+    assert(!st_ach_live_create_mode(&game,98502u,4u,skills,"PLUS LOCKED",3u,0u));
+    assert(!st_ach_live_create_mode(&game,98502u,3u,skills,"NETWORK LOCKED",1u,ST_RULE_NETWORK));
+    /* Three confirmed starts discover all core modes without repeats.
+     * Retiring each run must still permit a fourth Hard+ attempt. */
+    for(i=0u;i<4u;i++){
+        assert(st_ach_live_create_mode(&game,98510u+i,3u,skills,"HARD PLUS",2u,0u));r=game.galaxy.scenario;
+        assert(r && r<=ST_RULE_POLICE && !(r&(r-1u)));
+        if(i<3u)assert(!(seen&r));
+        seen|=r;
+        assert(st_ach_live_save(&game,&scores));assert(st_ach_live_load(&loaded)==ST_RESTORE_OK);
+        assert(loaded.galaxy.scenario==r && !memcmp(&loaded,&game,sizeof(game)));
+        assert(st_sram_read_achievements(&state) && state.mode==2u && state.modifier_mask==r);
+        /* Even valid achievements cannot be paired with another engine rule. */
+        control=game;control.galaxy.scenario=0u;memcpy(before,ram,sizeof(ram));
+        assert(!st_sram_save_achievement_profile(0u,&control,&scores,&state));assert(!memcmp(before,ram,sizeof(ram)));
+        assert(st_ach_live_finish(&game,&scores,ST_CAREER_RETIRED));assert(st_ach_live_save(&game,&scores));
+    }
+    assert(seen==7u);
+    assert(st_ach_live_create_mode(&game,98520u,3u,skills,"EMBARGO",1u,ST_RULE_EMBARGO));
+    assert(st_game_new(&control,98520u,3u));
+    assert(game.galaxy.scenario==ST_RULE_EMBARGO && !control.galaxy.scenario);
+    assert(!memcmp(game.galaxy.systems,control.galaxy.systems,sizeof(game.galaxy.systems)));
+    assert(game.galaxy.rng_state==control.galaxy.rng_state);
+    /* Compare refreshed quotes on every actual high-tech world. The embargo
+     * must not alter any import price, stock, other export or RNG draw. */
+    for(world=0u;world<ST_SYSTEMS;world++){
+        game.current=control.current=world;st_game_quotes(&game);st_game_quotes(&control);
+        assert(game.galaxy.rng_state==control.galaxy.rng_state);
+        for(good=0u;good<ST_GOODS;good++){
+            assert(game.sell_price[good]==control.sell_price[good]);
+            assert(game.buy_price[good]==(st_scenario_export(ST_RULE_EMBARGO,game.galaxy.systems[world].x,good)?control.buy_price[good]:0u));
+        }
+    }
+    /* An attempted blocked export remains blocked even with a stale quote. */
+    good=game.galaxy.systems[game.current].x<ST_GALAXY_WIDTH/2u?ST_GOOD_ROBOTS:ST_GOOD_MACHINES;
+    game.buy_price[good]=1u;game.galaxy.systems[game.current].stock[good]=3u;control=game;
+    assert(st_game_buy(&game,good,1u)==ST_TRADE_NONE && !memcmp(&game,&control,sizeof(game)));
+    game.buy_price[good]=0u;
+    assert(st_ach_live_save(&game,&scores));scenario_win();
+    assert(live_has(&game,ST_ACH_TRADE_EMBARGO));assert(!live_has(&game,ST_ACH_PURIST));
+    assert(st_sram_load_ng_scores(&ranks) && ranks.entries[0].mode==1u && ranks.entries[0].scenario==ST_RULE_EMBARGO);
+    assert(st_ach_live_create_mode(&game,98521u,4u,skills,"ULTIMATE",3u,0u));
+    assert(game.galaxy.scenario==ST_RULE_IMPOSSIBLE_PLUS && st_ach_live_save(&game,&scores));
+    assert(st_ach_live_load(&loaded)==ST_RESTORE_OK && loaded.galaxy.scenario==ST_RULE_IMPOSSIBLE_PLUS);
+    scenario_win();assert(live_has(&game,ST_ACH_IMPOSSIBLE_PLUS));
+    /* Network unlock evidence is granted by the actual observer, not just
+     * the presence of a wormhole. This fixture isolates the earned flag. */
+    assert(st_sram_read_achievements(&state));st_ach_record(&state,ST_ACH_EXPERIMENT);
+    assert(st_sram_save_achievement_profile(0u,&game,&scores,&state));
+    assert(st_ach_live_create_mode(&game,98522u,3u,skills,"NETWORK",1u,ST_RULE_NETWORK));
+    origin=game.galaxy.wormholes[0];prev=game.galaxy.wormholes[ST_WORMHOLES-1u];game.current=origin;game.fuel=0u;
+    control=game;control.galaxy.scenario=0u;
+    assert(st_is_wormhole_route(&game.galaxy,origin,prev) && !st_is_wormhole_route(&control.galaxy,origin,prev));
+    assert(st_map_is_reachable(&game,prev) && !st_map_is_reachable(&control,prev));
+    assert(st_map_reachable_set(&game,bits)==2u && (bits[prev>>3]&(1u<<(prev&7u))));
+    assert(st_reachable_count(&game.galaxy,origin,0u)==2u);
+    assert(st_map_next_target(&game,prev?prev-1u:ST_SYSTEMS-1u,1u)==prev);
+    assert(st_map_next_target(&game,prev+1u==ST_SYSTEMS?0u:prev+1u,0u)==prev);
+    /* Actual encounter generator gets an extra ship trial only for eligible
+     * opponents. Police-state population rules do not alter zero-police worlds. */
+    params.kind=ST_ENC_PIRATE;params.difficulty=3u;params.player_worth=100000u;
+    for(i=0u;i<ST_POLITICS;i++){
+        uint16_t classic;
+        params.politics=i;params.scenario=0u;classic=st_enc_ship_trials(&params);
+        params.scenario=ST_RULE_WARZONE;assert(st_enc_ship_trials(&params)==classic+(st_politics[i].pirates>=4u));
+    }
+    for(d=0u;d<=7u;d++){
+        assert(st_scenario_pirates(ST_RULE_POLICE,d)==d/2u);
+        assert(st_scenario_police(ST_RULE_POLICE,d)==(d?(d>=5u?7u:d+2u):0u));
+    }
+    select_player(1u);assert(st_ach_live_create(&control,98522u,3u,skills,"OTHER"));
+    assert(!control.galaxy.scenario);assert(!st_ach_live_create_mode(&control,98523u,3u,skills,"LOCKED",2u,0u));
+    select_player(0u);assert(st_ach_live_load(&loaded)==ST_RESTORE_OK && loaded.galaxy.scenario==ST_RULE_IMPOSSIBLE_PLUS);
+    st_ach_live_view(&view,&loaded);assert(view.mode==3u || !view.active);
+    puts("PASS: actual career-local NG+ rules, nonrepeating Hard+ retry, embargo quotes/purchases, network routes, scenario rankings and profile guards");
+}
 int main(void){
     unsigned slot,good;STAchAction action;
     st_sram_restore_selected_slot();assert(st_sram_selected_slot()==0u && !enabled);
@@ -400,6 +496,6 @@ int main(void){
     puts("PASS: real selected-player SRAM adapter; four profiles, CRC-valid semantic fallback, torn commits, rejection and restore");
     puts("PASS: actual review runtime training, real trade, durable title view, live view and career replacement");
     puts("PASS: live notice waits for committed awards, cancel/profile guard, timed acknowledgment, durable reload");
-    test_live_actions();test_live_legacy();test_live_ng();
+    test_live_actions();test_live_legacy();test_live_ng();test_live_scenarios();
     return 0;
 }

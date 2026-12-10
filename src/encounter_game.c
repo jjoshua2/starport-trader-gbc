@@ -12,6 +12,8 @@
 #include "game.h"
 #ifdef ST_CHALLENGE_LAB
 #include "challenge_lab.h"
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+#include "scenario_rules.h"
 #endif
 #include "news.h"
 #include "recovery.h"
@@ -407,11 +409,15 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
                                   e->raided,
 #ifdef ST_CHALLENGE_LAB
                                   st_lab_pirates(p->pirates),
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+                                  st_scenario_pirates(g->galaxy.scenario,p->pirates),
 #else
                                   p->pirates,
 #endif
  #ifdef ST_CHALLENGE_LAB
                                   st_lab_police(p->police),
+ #elif defined(ST_ACHIEVEMENT_REVIEW)
+                                  st_scenario_police(g->galaxy.scenario,p->police),
  #else
                                   p->police,
  #endif
@@ -425,6 +431,9 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
         if(kind==ST_ENC_NONE)kind=st_rare_pick(g);
         if(kind==ST_ENC_NONE)continue;
         params.kind=kind;
+#ifdef ST_ACHIEVEMENT_REVIEW
+        params.scenario=g->galaxy.scenario;
+#endif
         params.difficulty=g->difficulty;
         params.politics=g->galaxy.systems[g->current].market.politics;
         params.player_worth=worth(g);
@@ -436,8 +445,13 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
             continue;
         }
         if(st_enc_session_start(&e->session,&player,&params,groll,g)){
+#ifdef ST_ACHIEVEMENT_REVIEW
+            if(kind==ST_ENC_POLICE && !st_enc_session_patrol_rule(&e->session,g->reputation,
+               st_game_has_gadget(g,ST_GADGET_CLOAKING),&e->inspected,groll,g,g->galaxy.scenario))continue;
+#else
             if(kind==ST_ENC_POLICE && !st_enc_session_patrol(&e->session,g->reputation,
                st_game_has_gadget(g,ST_GADGET_CLOAKING),&e->inspected,groll,g))continue;
+#endif
             if((kind==ST_ENC_PIRATE || kind==ST_ENC_TRADER || kind==ST_ENC_MANTIS) &&
                !st_enc_session_civilian(&e->session,g->reputation,
                    st_game_has_gadget(g,ST_GADGET_CLOAKING),groll,g))continue;

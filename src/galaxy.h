@@ -24,6 +24,9 @@ typedef struct {
 typedef struct {
     STSystem systems[ST_SYSTEMS];
     uint8_t wormholes[ST_WORMHOLES];
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+    uint8_t scenario; /* immutable engine rules; checked against achievement metadata */
+#endif
     uint32_t rng_state; /* serialized nonzero four-lane PRNG state */
 } STGalaxy;
 extern const char *const st_system_names[ST_SYSTEMS];

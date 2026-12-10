@@ -159,6 +159,9 @@ uint8_t st_game_new(STGame *g, uint32_t seed, uint8_t difficulty) ST_GAME_BANKED
 /* Caller must authorize the budget against the selected profile first. */
 uint8_t st_game_new_commander_budget(STGame *g,uint32_t seed,uint8_t difficulty,
     uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer,uint8_t budget) ST_GAME_BANKED;
+/* Internal constructor; selected-profile authorization is in achievement_live. */
+uint8_t st_game_new_commander_scenario(STGame *g,uint32_t seed,uint8_t difficulty,
+    uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer,uint8_t budget,uint8_t rule) ST_GAME_BANKED;
 #endif
 void st_game_repair_tick(STGame *g,uint8_t engineer_roll) ST_GAME_BANKED;
 uint8_t st_game_og_reward(STGame *g) ST_GAME_BANKED;

@@ -76,6 +76,44 @@ def configure(p, muted):
         assert not (p.memory[NR52] & MASTER)
 
 
+def check_cold_resume(p, names, muted):
+    """Observe every delivered frame, including the initial A press.
+
+    The controller emits its one ordinary confirmation BEFORE loading
+    the saved career. Use that read-only symbol boundary, not the tone
+    envelope alone, to distinguish it from any later achievement
+    request, including a request suppressed by master mute.
+    """
+    probe = AudioProbe(p, muted)
+    audio_addr = names["st_audio_play"]
+    load_addr = names["st_ach_live_load"]
+    calls_at_load = []
+
+    def loaded(_):
+        calls_at_load.append(probe.calls)
+
+    p.hook_register(*audio_addr, probe.called, None)
+    p.hook_register(*load_addr, loaded, None)
+    p.button_press("a")
+    try:
+        for frame in range(1200 + 450):
+            probe.tick()
+            if frame == 1:
+                p.button_release("a")
+            assert not port_notice(p), ("Acknowledged award replayed on cold resume", frame)
+            assert probe.calls <= 1 and not probe.heard, (
+                "Unexpected fanfare or extra audio request on cold resume", frame, probe.calls)
+        assert calls_at_load == [1], ("Resume must load once after its ordinary confirmation", calls_at_load)
+        assert probe.calls == 1, ("Missing ordinary confirmation or replay", probe.calls)
+        rows = screen_lines(p)
+        assert any(row.startswith("Credits:") for row in rows), ("Career did not resume to port", rows)
+        assert not (p.memory[NR52] & PULSE2), "Effect channel remained on after cold resume"
+    finally:
+        p.button_release("a")
+        p.hook_deregister(*load_addr)
+        p.hook_deregister(*audio_addr)
+
+
 def scenario(source, names, muted):
     mode = "mute" if muted else "sound-on"
     with TemporaryDirectory(prefix="achievement-audio-" + mode) as tmp:
@@ -134,17 +172,7 @@ def scenario(source, names, muted):
                 p.hook_deregister(*addr)
             p.stop(save=True)
             p = audio_boot(local)
-            press(p, "a", settle=1200)
-            assert not port_notice(p), "Acknowledged award replayed on cold resume"
-            # The title/resume confirmation is allowed. After it settles,
-            # no achievement audio request may occur while remaining idle.
-            probe = AudioProbe(p, muted)
-            p.hook_register(*addr, probe.called, None)
-            try:
-                probe.settle(450)
-                assert not port_notice(p) and probe.calls == 0 and not probe.heard
-            finally:
-                p.hook_deregister(*addr)
+            check_cold_resume(p, names, muted)
             print(f"PASS: {mode} genuine committed award, one request, correct PCM, "
                   "interruption/resume/acknowledgment and cold-resume silence", flush=True)
         finally:
@@ -153,7 +181,7 @@ def scenario(source, names, muted):
 
 def main(source):
     names = symbols(source.with_suffix(".noi"))
-    assert "st_audio_play" in names
+    assert "st_audio_play" in names and "st_ach_live_load" in names
     scenario(source, names, False)
     scenario(source, names, True)
 
