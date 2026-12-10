@@ -2,11 +2,14 @@ name: Double-speed local chart idle scheduler
 on:
   pull_request:
     paths:
-      - 'Makefile'
+      - 'scripts/build_gbc.py'
+      - '.github/actions/setup-gbdk/action.yml'
       - 'src/local_chart_prepare.c'
       - 'scripts/emulator_local_multislice.py'
       - '.github/workflows/local-multislice-benchmark.yml'
   workflow_dispatch:
+  schedule:
+    - cron: '51 7 * * 0'
 permissions:
   contents: read
 concurrency:

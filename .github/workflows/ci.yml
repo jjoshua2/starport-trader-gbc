@@ -12,8 +12,6 @@ concurrency:
   group: starport-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  all-port-native-review:
-    uses: ./.github/workflows/frontier-port-review.yml
   combined-ui-native-review:
     uses: ./.github/workflows/all-ui-review.yml
   host-unit-tests:
@@ -157,4 +155,19 @@ jobs:
           name: starport-trader-emulator-screenshots
           path: build/smoke/*.png
           if-no-files-found: ignore
-
+      # Use the already-built production cartridge rather than compile a
+      # second identical ROM. Run after the ordinary screenshot uploads so
+      # additional frontier captures cannot alter the verified atlas inputs.
+      - name: Exercise all eight native production ports
+        run: |
+          set -euo pipefail
+          mkdir -p build/frontier-review
+          cp build/gbdk-link.log build/frontier-review/link.log
+          cp build/rom-bank-budget.json build/frontier-review/
+          python scripts/emulator_frontier_port.py build/starport-trader-preview.gbc build/career-replay-planner build/frontier-review
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: all-eight-ports-native
+          path: build/frontier-review/
+          if-no-files-found: ignore
