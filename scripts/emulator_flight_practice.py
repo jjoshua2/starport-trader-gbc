@@ -8,6 +8,8 @@ import sys
 from emulator_defeat_test import open_title_menu, title_state
 from emulator_defeat_test import boot, press, screen_lines, open_hub_option, check_story_frame, check_story_heading, save_and_exit_port
 from emulator_interrupted_save import cartridge, select_bank, newest, stride, HEADER, BANK
+from emulator_defeat_test import graphical_footer
+from emulator_trade_panel_review import luminance
 
 
 def expect(p, *labels):
@@ -27,10 +29,26 @@ def attrs(p, row):
     return bytes(p.memory[1,0x9800+32*row:0x9800+32*row+20])
 
 
+def check_action_footer(p,label,slot=7):
+    p.tick(1,render=True)
+    assert graphical_footer(p)==label,(label,screen_lines(p))
+    assert attrs(p,17)==bytes([slot])*20
+    tiles=bytes(p.memory[0,0x9800+32*17:0x9800+32*17+20])
+    right=18-len(label.rsplit("B: ",1)[1])
+    assert tiles[right:right+2]==bytes([96,0]),(label,tiles)
+    if label.startswith("A: "):assert tiles[:2]==bytes([95,0])
+    else:assert 95 not in tiles
+    colors=p.screen.image.convert("RGB").crop((0,136,160,144)).getcolors()
+    assert len(colors)==2,(label,colors)
+    lo,hi=sorted(luminance(rgb) for _,rgb in colors)
+    assert (hi+.05)/(lo+.05)>=12.0,(label,colors)
+
+
 def check_guide_art(p, lesson):
     p.tick(1, render=True)
     assert attrs(p,0)==bytes([1])*20
-    assert attrs(p,17)==bytes([2])*20
+    check_action_footer(p,"A: Toggle B: Back" if not lesson else
+                        "A: Done B: Back" if lesson==5 else "A: Next B: Back",3)
     expected=bytearray(20)
     image=p.screen.image.convert("RGB")
     emblems=[]
@@ -69,16 +87,19 @@ def check(p, before):
     p.button_press("start");p.tick(210);p.button_release("start");p.tick(30)
     expect(p,"SIMULATION - NO SAVE","TRAINING PORT A")
     assert cartridge(p)==before,"Held START in simulation wrote real career"
-    assert attrs(p,2)==bytes([1])*20 and attrs(p,17)==bytes([2])*20
+    assert attrs(p,2)==bytes([1])*20
+    check_action_footer(p,"A: Market B: Exit")
     dock=check_panel(p,9)
     snap(p, "01-port")
     press(p, "left")
     expect(p, "BUY MARKET")
+    check_action_footer(p,"A: Quantity B: Back")
     water=check_panel(p,11)
     assert dock!=water
     snap(p,"market-panel")
     press(p, "a")
     expect(p, "BUY WATER", "Quantity: 1/5", "Total: 20 cr")
+    check_action_footer(p,"A: Buy B: Cancel")
     press(p, "right")
     expect(p, "Quantity: 5/5", "Total: 100 cr")
     press(p, "b")
@@ -96,14 +117,18 @@ def check(p, before):
     snap(p, "02-buy")
     press(p, "a")
     expect(p, "Credits: 2900", "Water: 5/5 bays")
+    check_action_footer(p,"A: Map B: Exit")
     press(p, "right")
     expect(p, "TRAINING NAVIGATOR", "Fuel range: 10 pc", "Distant     17 OUT")
+    check_action_footer(p,"A: Route B: Back")
     route=check_panel(p,5)
     assert route not in (dock,water)
     snap(p, "03-route")
     press(p, "down")
     press(p, "a")
     expect(p, "WARP TO CINDER", "Fuel left: 1 pc")
+    check_action_footer(p,"A: Warp B: Cancel")
+    snap(p,"warp-confirm")
     press(p, "b")
     expect(p, "TRAINING NAVIGATOR", "Fuel range: 10 pc")
     press(p, "up")
@@ -112,12 +137,16 @@ def check(p, before):
     assert check_panel(p,9)==route
     press(p, "a")
     expect(p, "TRAINING PORT B")
+    check_action_footer(p,"A: Market B: Exit")
     press(p, "left")
     expect(p, "BUY MARKET")
+    check_action_footer(p,"B: Back")
     press(p, "right")
     expect(p, "SELL MARKET")
+    check_action_footer(p,"A: Quantity B: Back")
     press(p, "a")
     expect(p, "SELL WATER", "Quantity: 1/5", "Profit: +15 cr")
+    check_action_footer(p,"A: Sell B: Cancel")
     press(p, "a")
     expect(p, "SELL MARKET", "Credits: 2935", "Water: 4/5 bays")
     press(p, "a")
@@ -126,13 +155,17 @@ def check(p, before):
     snap(p, "04-sale")
     press(p, "a")
     expect(p, "SERVICE SHIP", "Credits: 3075", "Fuel: 4/14", "Hull: 80/100", "Total: 40 cr")
+    check_action_footer(p,"A: Service B: Exit")
     snap(p, "05-service")
     press(p, "a")
     expect(p, "Credits: 3035", "Fuel: 14/14", "Hull: 100/100", "Service complete.")
+    check_action_footer(p,"A: Next B: Exit")
     press(p, "a")
     expect(p, "SHIPYARD EQUIPMENT")
+    check_action_footer(p,"A: Select B: Exit")
     press(p, "a")
     expect(p, "BUY PULSE LASER?", "Left: 1035 cr")
+    check_action_footer(p,"A: Buy B: Cancel")
     laser=check_panel(p,10)
     assert laser not in (dock,water,route)
     snap(p,"laser-panel")
@@ -141,8 +174,10 @@ def check(p, before):
     press(p, "a")
     press(p, "a")
     expect(p, "PRACTICE CONTACT")
+    check_action_footer(p,"A: Attack B: Retreat")
     press(p, "down")
     expect(p, "> Retreat")
+    check_action_footer(p,"A: Retreat B: Retreat")
     press(p, "up")
     expect(p, "> Attack")
     drone=check_panel(p,5)
@@ -150,6 +185,7 @@ def check(p, before):
     snap(p, "06-manual")
     press(p, "a")
     expect(p, "AUTO PAUSED", "Round: 01")
+    check_action_footer(p,"A: Attack B: Retreat")
     press(p, "select", settle=8)
     # Observe actual revealed rounds, not a fixed screenshot delay.
     def current():
@@ -166,6 +202,7 @@ def check(p, before):
         raise AssertionError("Practice round did not advance")
     p.tick(6)
     expect(p, "AUTO ATTACK")
+    check_action_footer(p,"B: Stop")
     p.button_press("right")
     next_round()
     fast = next_round()
@@ -196,10 +233,12 @@ def check(p, before):
     snap(p, "08-paused")
     press(p, "b")
     expect(p, "SAFE AT PORT", "Credits: 1035")
+    check_action_footer(p,"B: Exit")
     save=check_panel(p,12)
     assert save not in (dock,water,route,laser,drone)
     press(p, "start")
     expect(p, "DRILL COMPLETE", "No career changed.")
+    check_action_footer(p,"A: Done B: Back")
     assert check_panel(p,3)==save
     snap(p, "09-done")
     assert cartridge(p)==before, "Practice wrote one of the four SRAM banks"
@@ -216,7 +255,7 @@ def main(build_rom):
             blank=cartridge(p)
             open_title_menu(p)
             press(p,"right")
-            expect(p,"FLIGHT CONTROLS","DOWN: PRACTICE")
+            expect(p,"FLIGHT CONTROLS","Down: Practice")
             muted=check_guide_art(p,0)
             snap(p,"controls-panel")
             press(p,"down")
@@ -224,7 +263,7 @@ def main(build_rom):
             expect(p,"FLIGHT CONTROLS")
             press(p,"right")
             for lesson,label in enumerate(("1. FIRST VOYAGE","2. TRADE & EQUIP","3. COMBAT BASICS","4. AUTO COMBAT","5. SAVE & EXPLORE"),1):
-                expect(p,f"FLIGHT ACADEMY {lesson}/5",label,"DOWN: PRACTICE")
+                expect(p,f"FLIGHT ACADEMY {lesson}/5",label,"L: Prev Dn: Practice")
                 icons=check_guide_art(p,lesson)
                 assert all((a!=b)==(i==lesson-1) for i,(a,b) in enumerate(zip(icons,muted)))
                 if lesson==2:
