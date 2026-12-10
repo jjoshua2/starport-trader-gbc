@@ -855,6 +855,19 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             for(j=0u;j<ST_GOODS;j++)
                 world->stock[j]=(uint16_t)(256u+i*512u+j*257u);
         }
+    } else if (!strcmp(type, "--market-profit-terminal")) {
+        /* Synthetic but valid UI boundary: all four shade classes,
+         * fractional signs, exact zero, free cargo, empty and unquoted. */
+        static const uint8_t owned[ST_GOODS]={2,2,2,2,1,1,1,1,0,1};
+        static const uint16_t basis[ST_GOODS]={180,250,199,201,0,100,60,120,0,100};
+        uint8_t i;
+        game.credits=50000UL;game.debt=100u;
+        game.galaxy.systems[game.current].market.status=0u;
+        for(i=0;i<ST_GOODS;i++){
+            game.buy_price[i]=game.sell_price[i]=(i==ST_GOOD_ROBOTS?0u:100u);
+            game.cargo[i]=owned[i];game.cost_basis[i]=basis[i];
+        }
+        if(st_game_hold(&game)!=13u)return 1;
     } else if (!strcmp(type, "--trade-panel-review")) {
         /* UI-only valid codec fixture: every commodity has a live quote,
          * stock and one owned unit. Both Buy and Sell paths can be read

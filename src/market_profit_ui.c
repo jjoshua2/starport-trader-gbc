@@ -78,7 +78,7 @@ static void detail(const STGame *g,uint8_t good){
     STMarketMargin m=st_market_margin(owned,price,g->cost_basis[good]);
     uint32_t services=st_game_next_service_cost(g),interest=0u;
     if(owned){
-        n=st_text_append(r,0u,"Paid:");
+        n=st_text_append(r,0u,"Paid: ");
         st_text_u32(r,n,g->cost_basis[good]/owned);
         st_text_append(r,12u,"Held:");
         right(r,20u,owned);
