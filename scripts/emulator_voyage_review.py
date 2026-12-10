@@ -10,7 +10,7 @@ from PIL import Image
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, read_console_span
 from emulator_interrupted_save import cartridge
 
-FIXTURES=("compact-stock","voyage-fee-preview","voyage-fee-blocked","voyage-debt-blocked")
+FIXTURES=("compact-stock","voyage-fee-preview","voyage-fee-blocked","voyage-debt-blocked","voyage-jump","voyage-wild")
 def capture(rom,planner,out,candidate):
     out.mkdir(parents=True,exist_ok=True)
     results={}
@@ -23,7 +23,11 @@ def capture(rom,planner,out,candidate):
             try:
                 press(p,"a",settle=1200);saved=cartridge(p)
                 open_hub_option(p,"GALAXY MAP")
+                if fixture=="voyage-jump":press(p,"select")
                 press(p,"a")
+                if fixture=="voyage-wild":
+                    press(p,"a")
+                    assert "WILD NEEDS BEAM" in screen_lines(p),screen_lines(p)
                 r=screen_lines(p)
                 image=p.screen.image.convert("RGB")
                 assert image.size==(160,144)
@@ -31,7 +35,10 @@ def capture(rom,planner,out,candidate):
                 if candidate:
                     assert r[0].startswith("NAVIGATOR") and r[3].startswith("Target: "),r
                     blocked=fixture.endswith("-blocked")
-                    assert r[17]==("B: Back" if blocked else "A: Warp B: Back"),r
+                    action="Jump" if fixture=="voyage-jump" else "Leave" if fixture=="voyage-wild" else "Warp"
+                    assert r[17]==("B: Back" if blocked else f"A: {action} B: Back"),r
+                    if fixture=="voyage-jump":assert r[9]=="No fuel or time cost" and r[15]=="Use singularity?",r
+                    if fixture=="voyage-wild":assert r[13]=="WILD NEEDS BEAM" and r[15]=="Leave Wild behind?",r
                     fuel=r[8]
                     val,cap=map(int,fuel.split()[-1].split("/"))
                     fill=min(40,val*40//cap) if cap else 0
@@ -41,6 +48,8 @@ def capture(rom,planner,out,candidate):
                     assert bytes(p.memory[1,0x9800+32*17:0x9800+32*17+20])==bytes([7])*20
                     results[fixture]=(r[1].removeprefix("From: "),r[3],r[4],r[5],r[6],r[7],fuel,r[9],r[11],r[12],r[13],r[14])
                 else:
+                    if fixture=="voyage-jump":assert r[14]=="Use singularity?" and r[16]=="A: JUMP B: BACK",r
+                    if fixture=="voyage-wild":assert r[14]=="Leave Wild behind?" and r[16]=="A: LEAVE B: BACK",r
                     fuel=read_console_span(p,10,0,12).strip()
                     results[fixture]=(r[1],r[3],r[7],r[6],r[4],r[9],fuel,r[11],r[8],r[12],r[13],r[17])
                 results[fixture]=tuple(" ".join(x.split()) for x in results[fixture])
@@ -67,4 +76,4 @@ if __name__=="__main__":
             sheet.paste(im,(320*x,288*i))
     sheet.save(a.output/"voyage-before-left-after-right.png")
     assert old==new,(old,new)
-    print("PASS: four matched native voyage previews, exact fields, correct gauge/footer, roundtrip and no cartridge writes")
+    print("PASS: six matched native voyage previews, exact fields, correct gauge/footer, roundtrip and no cartridge writes")
