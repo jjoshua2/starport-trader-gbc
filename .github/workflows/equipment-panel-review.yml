@@ -8,7 +8,7 @@ on:
       - '.github/workflows/equipment-panel-review.yml'
 jobs:
   comparison:
-    if: github.head_ref == 'ui/native-equipment-panels'
+    if: github.head_ref == 'ui/native-equipment-panels' || github.head_ref == 'ui/native-ship-loadout'
     runs-on: ubuntu-latest
     env:
       ST_TEST_ALWAYS_DOUBLE_SPEED: '1'
