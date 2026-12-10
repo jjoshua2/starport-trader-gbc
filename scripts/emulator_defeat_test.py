@@ -469,6 +469,23 @@ def screen_lines(emulator):
     rows=[read_console_span(emulator,row,preview=preview).strip() for row in range(18)]
     footer=graphical_footer(emulator,preview)
     if footer is not None:rows[17]=footer
+    if rows[0] in ("PORT REPORT","PORT REPORT REACTOR!"):
+        # Decode only the exact two-by-two native crest, never arbitrary
+        # high tile IDs in the world/government text.
+        if all(bytes(emulator.memory[0,0x9800+32*y+18:0x9800+32*y+20])
+               ==bytes((192+2*(y-1),193+2*(y-1))) and
+               bytes(emulator.memory[1,0x9800+32*y+18:0x9800+32*y+20])==bytes([7])*2
+               for y in (1,2)):
+            for y in (1,2):
+                rows[y]=read_console_span(emulator,y,0,18,preview=preview).strip()
+        off=0x9800+32*7
+        if all(all(196<=v<=199 for v in emulator.memory[0,off+x:off+x+2])
+               and 200<=emulator.memory[0,off+x+2]<=201
+               and len(set(emulator.memory[1,off+x:off+x+3]))==1
+               and emulator.memory[1,off+x] in (2,3,4,5)
+               for x in (4,10,16)):
+            rows[7]=" ".join(read_console_span(emulator,7,x,w,preview=preview)
+                            for x,w in ((0,4),(7,3),(13,3)))
     if (footer is not None and rows[0].endswith("Quantity") and
         rows[3].startswith(("Buy: ","Sell: ","Dump: ","Jettison: ","Take: ")) and
         all(bytes(emulator.memory[0,0x9800+32*y:0x9804+32*y]) ==

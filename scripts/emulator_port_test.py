@@ -1,13 +1,66 @@
 #!/usr/bin/env python3
 """Verify controller navigation, live port data, and reduced motion in the GBC ROM."""
 from pathlib import Path
+from functools import lru_cache
+import re
 import shutil
 import sys
 from tempfile import TemporaryDirectory
 
 from emulator_defeat_test import open_title_menu, return_to_splash, title_state
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS, glyph_address, read_console_span
 from emulator_autosave_test import raw
+
+
+GOVERNMENT_NAMES=("Anarchy","Capitalist State","Communist State","Confederacy",
+                  "Corporate State","Cybernetic State","Democracy","Dictatorship",
+                  "Fascist State","Feudal State","Military State","Monarchy",
+                  "Pacifist State","Socialist State","State of Satori","Technocracy","Theocracy")
+
+
+@lru_cache(maxsize=1)
+def report_art_data():
+    src=(Path(__file__).resolve().parents[1]/"src/port_report_tiles.h").read_text()
+    def data(name):
+        match=re.search(name+r"\[.*?\]=\{(.*?)\};",src,re.S)
+        assert match,name
+        return bytes(int(v,16) for v in re.findall(r"0x[0-9a-fA-F]+",match[1]))
+    crests=data("port_report_crests")
+    meters=data("port_report_pips")
+    assert len(crests)==17*64 and len({crests[i:i+64] for i in range(0,len(crests),64)})==17
+    assert len(meters)==6*16
+    return crests,meters
+
+
+def assert_port_instruments(p,expected_government=None):
+    rows=screen_lines(p)
+    assert rows[0] in ("PORT REPORT","PORT REPORT REACTOR!"),rows
+    assert rows[2] in GOVERNMENT_NAMES and rows[4]=="WORLD DATA",rows
+    if expected_government is not None:
+        assert rows[2]==expected_government,rows
+    government=GOVERNMENT_NAMES.index(rows[2])
+    crests,meters=report_art_data()
+    for i in range(4):
+        off=0x9800+32*(1+i//2)+18+i%2
+        tile=192+i
+        assert p.memory[0,off]==tile and p.memory[1,off]==7
+        address=glyph_address(p,tile)
+        at=government*64+i*16
+        assert bytes(p.memory[0,address:address+16])==crests[at:at+16]
+    tech,police,pirates=(int(rows[y].split()[1].rstrip(":")) for y in (6,12,13))
+    role=5 if pirates>=5 else 4 if pirates else 3
+    for x,value,palette in ((4,tech,2),(10,police,2),(16,pirates,role)):
+        off=0x9800+32*7+x
+        expected=bytes((196+min(3,value),196+min(3,max(0,value-3)),200+int(value==7)))
+        assert bytes(p.memory[0,off:off+3])==expected,(rows,x,value)
+        assert bytes(p.memory[1,off:off+3])==bytes([palette])*3
+        for tile in expected:
+            address=glyph_address(p,tile)
+            i=(tile-196)*16
+            assert bytes(p.memory[0,address:address+16])==meters[i:i+16]
+    assert [read_console_span(p,7,x,w) for x,w in ((0,4),(7,3),(13,3))]==["Tech","Pol","Pir"]
+    assert p.memory[0xff4f]&1==0
+    assert all(not(v&8) for y in range(18) for v in p.memory[1,0x9800+32*y:0x9800+32*y+20])
 
 
 def check_port_report(emulator):
@@ -15,8 +68,9 @@ def check_port_report(emulator):
     press(emulator, "select")
     report = screen_lines(emulator)
     assert report[1]==hub[1] and report[0]=="PORT REPORT" and "STARPORT TRADER" not in report, report
-    assert report[3]=="L CREW  UP OPTIONS" and not report[7],report
-    assert report[4] and report[5] in {f"Size:{size} Stock:{count}" for size in ("Tiny", "Small", "Medium", "Large", "Huge") for count in range(11)}, report
+    assert report[3]=="L CREW  UP OPTIONS" and report[7]=="Tech Pol Pir",report
+    assert_port_instruments(emulator)
+    assert report[2] and report[5] in {f"Size:{size} Stock:{count}" for size in ("Tiny", "Small", "Medium", "Large", "Huge") for count in range(11)}, report
     tech=("Pre-agri.","Agricultural","Medieval","Renaissance","Early ind.","Industrial","Post-ind.","Hi-tech")
     activity=("Absent","Minimal","Few","Some","Moderate","Many","Abundant","Swarms")
     assert report[6] in {f"Tech {i}: {label}" for i,label in enumerate(tech)},report
@@ -32,10 +86,11 @@ def check_port_report(emulator):
     def attrs(row):
         return bytes(emulator.memory[1,0x9800+32*row:0x9800+32*row+20])
     assert attrs(0)==bytes([1])*20
-    # The report owns palette 6 exclusively for the graphical Back footer.
-    # Verify that no option-state palette survives in its other rows.
+    # Report owns palette 6 only for the footer and 7 only for the crest.
     assert attrs(17)==bytes([6])*20
-    assert all(6 not in attrs(y) and 7 not in attrs(y) for y in range(17))
+    for y in range(17):
+        assert 6 not in attrs(y)
+        assert [x for x,v in enumerate(attrs(y)) if v==7]==([18,19] if y in (1,2) else [])
     assert bytes(emulator.memory[0,0x9800+32*17+14:0x9800+32*17+20])==bytes([96,0,34,65,67,75])
     report_attrs=tuple(attrs(y) for y in range(18))
     report_pixels=emulator.screen.image.convert("RGB").tobytes()

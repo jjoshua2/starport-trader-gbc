@@ -11,6 +11,7 @@
 #include "audio.h"
 #include "cinematic.h"
 #include "port_ui.h"
+#include "port_report_tiles.h"
 #include "ui_colors.h"
 #ifdef ST_UI_FONT_PREVIEW
 #include "ui_font.h"
@@ -38,6 +39,44 @@ static void port_debt_amount(uint32_t value){
     do{digits[i++]=(char)('0'+value%10UL);value/=10UL;}while(value && i<sizeof(digits));
     while(i)putchar(digits[--i]);
 }
+/* Report stays on BG0 (192..201): no writes to resident port scenery
+ * in BG1, the console, action caps or emphasis tiles 128..180.
+ * Palette 7 belongs only to the two-by-two emblem on this page. */
+static const palette_color_t port_crest_ink[4]={
+    RGB(1,4,9),RGB(8,13,18),RGB(14,22,27),RGB(31,28,16)
+};
+static void port_meter(uint8_t x,uint8_t value,uint8_t role){
+    uint8_t tiles[3],i,n;
+    if(value>7u)value=7u;
+    for(i=0u;i<2u;i++){
+        n=value>3u?3u:value;
+        tiles[i]=196u+n;value-=n;
+    }
+    tiles[2]=200u+(value!=0u);
+    set_bkg_tiles(x,7u,3u,1u,tiles);
+    fill_bkg_rect_attributes(x,7u,3u,1u,role);
+    VBK_REG=VBK_TILES;
+}
+static void port_report_art(uint8_t politics,uint8_t tech,uint8_t police,uint8_t pirates){
+    static const uint8_t crest_map[4]={192u,193u,194u,195u};
+    uint8_t pirate_role=pirates>=5u?ST_UI_DANGER:pirates?ST_UI_CAUTION:ST_UI_GOOD;
+    VBK_REG=VBK_TILES;
+    if(politics<17u){
+        set_bkg_data(192u,4u,port_report_crests[politics]);
+        set_bkg_palette(7u,1u,port_crest_ink);
+        set_bkg_tiles(18u,1u,2u,2u,crest_map);
+        fill_bkg_rect_attributes(18u,1u,2u,2u,7u);
+        VBK_REG=VBK_TILES;
+    }
+    set_bkg_data(196u,6u,port_report_pips);
+    gotoxy(0u,7u);printf("Tech");
+    gotoxy(7u,7u);printf("Pol");
+    gotoxy(13u,7u);printf("Pir");
+    st_ui_color_row(7u,ST_UI_INFO);
+    port_meter(4u,tech,ST_UI_INFO);
+    port_meter(10u,police,ST_UI_INFO);
+    port_meter(16u,pirates,pirate_role);
+}
 void st_draw_port_report(const STGame *game) __banked {
     const STSystem *system = &game->galaxy.systems[game->current];
     const STWorldMarket *market = &system->market;
@@ -62,7 +101,8 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0, 0); printf("PORT REPORT");
     /* A persistent danger badge cannot be displaced by transient news. */
     if(urgent){gotoxy(12u,0u);printf("REACTOR!");}
-    gotoxy(0, 4); printf("%s", government->name);
+    gotoxy(0, 2); printf("%s", government->name);
+    gotoxy(0, 4); printf("WORLD DATA");
     gotoxy(0, 5); printf("Size:%s Stock:%u",sizes[market->size],(unsigned)stocked);
     gotoxy(0, 6); printf("Tech %u: %s",(unsigned)market->tech,tech[market->tech]);
     gotoxy(0, 3); printf("L CREW  UP OPTIONS");
@@ -114,6 +154,9 @@ void st_draw_port_report(const STGame *game) __banked {
     st_ui_emphasis_load();
     st_ui_emphasize_text(0u,0u,"PORT REPORT");
 #endif
+    st_ui_color_row(1u,ST_UI_INFO);
+    st_ui_color_row(3u,ST_UI_INFO);
+    st_ui_color_row(4u,ST_UI_HEADING);
     st_ui_color_row(6u,ST_UI_INFO);
     if(market->status)st_ui_color_row(8u,ST_UI_CAUTION);
     if(notice_color)st_ui_color_row(10u,notice_color);
@@ -122,6 +165,7 @@ void st_draw_port_report(const STGame *game) __banked {
     st_ui_color_row(13u,government->pirates>=5u?ST_UI_DANGER:government->pirates?ST_UI_CAUTION:ST_UI_GOOD);
     st_ui_color_row(14u,government->blasters_ok?ST_UI_GOOD:ST_UI_DANGER);
     st_ui_color_row(15u,government->crystals_ok?ST_UI_GOOD:ST_UI_DANGER);
+    port_report_art(market->politics,market->tech,government->police,government->pirates);
 }
 
 void st_restore_cartridge_options(void) __banked {

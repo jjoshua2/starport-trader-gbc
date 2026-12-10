@@ -595,6 +595,9 @@ def check_port_alerts(build_rom, planner):
                 rows=screen_lines(emulator)
                 assert rows[0]=="PORT REPORT REACTOR!",rows
                 assert rows[10]==notice and rows[11]==debt,rows
+                from emulator_port_test import assert_port_instruments
+                assert_port_instruments(emulator)
+                emulator.screen.image.save(f"build/smoke/{name}-report.png")
                 attrs=event_attributes(emulator)
                 assert attrs[0]==attrs[10]==bytes([5])*20
                 assert attrs[11]==bytes([role])*20
