@@ -389,7 +389,11 @@ static void press(uint8_t key){
             old=st_main_good;
             st_main_good=key==J_UP?(st_main_good?st_main_good-1u:ST_GOODS-1u):(uint8_t)((st_main_good+1u)%ST_GOODS);
             if(st_main_market_profit)st_move_market_profit(&st_main_game,old,st_main_good);
+#ifdef ST_MARKET_TERMINAL_PREVIEW
+            else st_move_market_terminal(&st_main_game,old,st_main_good,st_main_tab_sell);
+#else
             else st_move_market_cursor(&st_main_game,old,st_main_good,st_main_tab_sell);
+#endif
             return;
         }
         if(st_main_page==PAGE_SHIP_LIST && !st_main_ship_details){

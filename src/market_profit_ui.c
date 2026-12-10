@@ -105,23 +105,35 @@ static void detail(const STGame *g,uint8_t good){
     label(16u,"SEL:Dump Hold:Prices");
     st_ui_action_footer(status==ST_MARKET_READY?ST_CTL_SELL:ST_CTL_NONE,ST_CTL_BACK,0x80u);
 }
-void st_draw_market_profit(const STGame *g,uint8_t selected) ST_GAME_BANKED {
+static void terminal_header(const STGame *g,uint8_t selling,uint8_t profit){
     uint8_t r[20]={0},i,n,fill,step,cap=st_game_cargo_bays(g),used=(uint8_t)st_game_hold(g);
     VBK_REG=VBK_TILES;
     set_bkg_palette(0u,1u,body);set_bkg_palette(1u,1u,gain);set_bkg_palette(7u,1u,loss);
     st_ui_colors_claim();
-    set_bkg_data(MILD,13u,profit_mild);
+    if(profit)set_bkg_data(MILD,13u,profit_mild);
     set_bkg_data(GAUGE,9u,profit_gauge);
-    set_bkg_data(TAB,6u,profit_tab);
+    if(selling)set_bkg_data(TAB,6u,profit_tab);
+    else set_bkg_data(TAB,5u,profit_buy_tab);
     st_text_append(r,0u,"MARKET H:");
     fill=!cap?0u:used>=cap?40u:(uint8_t)((uint16_t)used*40u/cap);
     for(i=0u;i<5u;i++){step=fill>=8u?8u:fill;r[9u+i]=GAUGE+step;fill-=step;}
     n=st_text_u16(r,15u,used);r[n++]='/'-' ';st_text_u16(r,n,cap);publish(0u,r);
-    memset(r,0,sizeof(r));st_text_append(r,0u,st_system_names[g->current]);st_text_append(r,13u,"VS PAID");publish(1u,r);
-    memset(r,0,sizeof(r));st_text_append(r,0u,"BUY");
-    for(i=0u;i<6u;i++)r[3u+i]=TAB+i;
+    memset(r,0,sizeof(r));st_text_append(r,0u,st_system_names[g->current]);
+    st_text_append(r,13u,profit?"VS PAID":" PRICES");publish(1u,r);
+    memset(r,0,sizeof(r));
+    if(selling){
+        st_text_append(r,0u,"BUY");
+        for(i=0u;i<6u;i++)r[3u+i]=TAB+i;
+    }else{
+        for(i=0u;i<5u;i++)r[i]=TAB+i;
+        st_text_append(r,5u,"SELL");
+    }
     st_text_append(r,9u,"Cr:");right(r,20u,g->credits);publish(2u,r);
-    label(3u," GOODS   PRICE P/L/u");
+    label(3u,profit?" GOODS   PRICE P/L/u":selling?" GOODS   PRICE OWNED":" GOODS   PRICE STOCK");
+}
+void st_draw_market_profit(const STGame *g,uint8_t selected) ST_GAME_BANKED {
+    uint8_t i;
+    terminal_header(g,1u,1u);
     for(i=0u;i<ST_GOODS;i++)paint_good(g,i);
     st_draw_profit_icons();
     paint_name(selected,1u);
@@ -131,3 +143,77 @@ void st_move_market_profit(const STGame *g,uint8_t old,uint8_t selected) ST_GAME
     if(old==selected)return;
     paint_name(old,0u);paint_name(selected,1u);detail(g,selected);
 }
+
+#ifdef ST_MARKET_TERMINAL_PREVIEW
+/* Ordinary Buy/Sell candidate. Stock is the exact uint16 value, not K
+ * notation. The six-cell final field reserves col 14 for an explicit
+ * local-event marker and still fits five digits. Batch the map/attribute
+ * rectangles, then use the same icon/selection/detail path as profit. */
+static void normal_detail(const STGame *g,uint8_t good,uint8_t selling){
+    uint8_t r[20]={0},n,status=st_trade_screen_status(g,good,selling);
+    uint8_t event=st_trade_local_event(g,good,selling);
+    uint16_t owned=g->cargo[good],quote=selling?g->sell_price[good]:g->buy_price[good];
+    uint32_t services=st_game_next_service_cost(g),interest=0u;
+    STMarketMargin m=st_market_margin(owned,quote,g->cost_basis[good]);
+    if(selling && owned){
+        n=st_text_append(r,0u,g->cost_basis[good]%owned?"Paid~:":"Paid: ");
+        st_text_u32(r,n,g->cost_basis[good]/owned);
+        st_text_append(r,12u,"Held:");right(r,20u,owned);
+    }else{
+        n=st_text_append(r,0u,"Held: ");st_text_u16(r,n,owned);
+        st_text_append(r,11u,"Max:");right(r,20u,st_trade_screen_max_quantity(g,good,selling));
+    }
+    publish(14u,r);
+    fill_bkg_rect_attributes(0u,15u,20u,1u,0u);VBK_REG=VBK_TILES;
+    if(status!=ST_MARKET_READY){
+        label(15u,status_text[status]);fill_bkg_rect_attributes(0u,15u,20u,1u,7u);
+    }else if(selling && (uint32_t)owned*quote>ST_MAX_CREDITS-g->credits){
+        label(15u,"Credit cap applies");fill_bkg_rect_attributes(0u,15u,20u,1u,7u);
+    }else if(event){
+        label(15u,events[event]);fill_bkg_rect_attributes(0u,15u,20u,1u,7u);
+    }else if(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL){
+        label(15u,"Warp debt blocked");fill_bkg_rect_attributes(0u,15u,20u,1u,7u);
+    }else{
+        if(g->debt){interest=g->debt/10u;if(!interest)interest=1u;}
+        if(interest)number(15u,"Base warp:",services+interest,0u);
+        else if(services)number(15u,"Crew/cover:",services,0u);
+        else if(selling)number(15u,m.sign<0?"Loss:":"Gain:",m.total,m.sign<0?7u:m.sign>0?1u:0u);
+        else number(15u,"Free bays:",st_game_cargo_bays(g)-st_game_hold(g),0u);
+    }
+    VBK_REG=VBK_TILES;
+    label(16u,selling?"SEL:Dump Hold:Profit":"L/R Tabs SEL:Sell");
+    st_ui_action_footer(status==ST_MARKET_READY?(selling?ST_CTL_SELL:ST_CTL_BUY):ST_CTL_NONE,ST_CTL_BACK,0x80u);
+}
+void st_draw_market_terminal(const STGame *g,uint8_t selected,uint8_t selling) ST_GAME_BANKED {
+    uint8_t packet[ST_GOODS*ST_TEXT_COLUMNS],*row,i;
+    const uint16_t *price=selling?g->sell_price:g->buy_price;
+    const uint16_t *count=selling?g->cargo:g->galaxy.systems[g->current].stock;
+    uint16_t events_mask=0u;
+    terminal_header(g,selling,0u);
+    memset(packet,0,sizeof(packet));
+    for(i=0u,row=packet;i<ST_GOODS;i++,row+=ST_TEXT_COLUMNS){
+        st_text_append(row,1u,name(i));
+        if(price[i])right(row,14u,price[i]);
+        else st_text_append(row,11u,"---");
+        if(st_trade_local_event(g,i,selling)){
+            events_mask|=(uint16_t)(1u<<i);row[14u]='!'-' ';
+        }
+        right(row,20u,count[i]);
+    }
+    set_bkg_tiles(0u,4u,20u,ST_GOODS,packet);
+    memset(packet,0,sizeof(packet));
+    for(i=0u,row=packet;i<ST_GOODS;i++,row+=ST_TEXT_COLUMNS){
+        if(events_mask&(uint16_t)(1u<<i))memset(row+9u,7u,6u);
+    }
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_tiles(0u,4u,20u,ST_GOODS,packet);
+    VBK_REG=VBK_TILES;
+    st_draw_profit_icons();
+    paint_name(selected,1u);
+    normal_detail(g,selected,selling);
+}
+void st_move_market_terminal(const STGame *g,uint8_t old,uint8_t selected,uint8_t selling) ST_GAME_BANKED {
+    if(old==selected)return;
+    paint_name(old,0u);paint_name(selected,1u);normal_detail(g,selected,selling);
+}
+#endif

@@ -287,6 +287,9 @@ void st_main_draw(void) ST_MAIN_BANKED {
         st_draw_hub(&st_main_game,st_main_menu_item,st_main_enc_feedback,0u);
     }else if(st_main_page==PAGE_MARKET){
         if(st_main_market_profit){st_draw_market_profit(&st_main_game,st_main_good);return;}
+#ifdef ST_MARKET_TERMINAL_PREVIEW
+        st_draw_market_terminal(&st_main_game,st_main_good,st_main_tab_sell);return;
+#endif
 #ifndef ST_MARKET_PACKET_FAST
         gotoxy(0,2);printf("%s  Cr:",st_main_tab_sell?"SELL":"BUY");print_credits(st_main_game.credits);
 #endif
