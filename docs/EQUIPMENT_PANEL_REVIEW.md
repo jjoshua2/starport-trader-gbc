@@ -6,3 +6,5 @@ Each catalog entry has unique native 32×32 four-index art, including the three 
 BG bank 0 tiles 192–207 and palette 6 are page-local, footer remains palette 7. One 256-byte upload per changed item; no upload per frame. Art lives in bank 31 beside shared controls and trade panels; check linker/bank budgets before adoption. The checked-in generator validates 15 distinct legal 2bpp panels (3,840 bytes before code/palettes).
 
 Validation: existing controller-driven equipment sale/overview and redraw-latency fixtures, plus explicit portrait-map/palette and rendered-color assertions. Compare 160×144 native baseline and candidate, inspect all normal, empty, rare and blocked states, measure the existing 12-frame browse gate, and inspect Chromatic before merge. Current draft is not evidence of actual ROM acceptance.
+
+Owner feedback: mirror bottom corner brackets vertically, center the shield core and reticle on the 32×32 pixel grid, retain asymmetric directional lighting only where intentional. Generator checks all four mirrored corners and reticle/core symmetry. Full-screen native comparison remains mandatory before merge.
