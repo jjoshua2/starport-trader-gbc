@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""NG+ actual setup/retirement/rankings; only prior moon win is fixture evidence."""
+import shutil
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from emulator_defeat_test import boot, press, screen_lines, open_title_menu, open_hub_option, title_state
+from emulator_interrupted_save import select_bank, BANK, cartridge
+
+OUT = Path('build/achievement-ui')
+OUT.mkdir(parents=True, exist_ok=True)
+
+
+def expect(p, *labels):
+    rows = screen_lines(p)
+    for label in labels:
+        assert label in rows, (label, rows)
+    return rows
+
+
+def snap(p, label):
+    p.tick(1, render=True)
+    p.screen.image.save(OUT / f'ng-{label}.png')
+
+
+def setup(p):
+    open_title_menu(p)
+    press(p, 'select')
+    expect(p, 'NEW COMMANDER')
+
+
+def rankings(p):
+    open_title_menu(p)
+    press(p, 'down')
+    expect(p, 'CAREER RANKINGS')
+    press(p, 'right')
+    expect(p, 'NG+ RANKINGS', 'Selected player')
+
+
+def main(source, fixture):
+    initial=fixture.read_bytes()
+    assert len(initial)==4*BANK
+    with TemporaryDirectory(prefix='ng-setup-') as tmp:
+        rom=Path(tmp)/'ng.gbc'
+        shutil.copyfile(source,rom)
+        Path(f'{rom}.ram').write_bytes(initial)
+        p=boot(rom)
+        try:
+            select_bank(p,0,1)
+            setup(p)
+            expect(p,'Allocate 20 points','Left: 0')
+            press(p,'up');press(p,'right');press(p,'right')
+            expect(p,'>LEVEL: HARD','Moon unlocks IMP.')
+            snap(p,'locked')
+            press(p,'b');rankings(p);expect(p,'1. EMPTY');press(p,'b');press(p,'b')
+            select_bank(p,1,0)
+            setup(p)
+            expect(p,'NG+ 21 points max','Used: 20/21','Bonus pts optional')
+            snap(p,'optional')
+            press(p,'right');expect(p,'Used: 21/21')
+            press(p,'up');press(p,'right');press(p,'right');expect(p,'>LEVEL: IMPOSSIBLE')
+            snap(p,'bonus')
+            press(p,'a');expect(p,'START A NEW CAREER');press(p,'a',settle=6000)
+            expect(p,'Credits: 1000','SELECT: PORT INFO')
+            open_hub_option(p,'CAREER');press(p,'a');expect(p,'CONFIRM RETIREMENT')
+            press(p,'a',settle=1200);expect(p,'CAREER COMPLETE')
+            press(p,'b',settle=300);assert title_state(p)=='result',screen_lines(p)
+            rankings(p);expect(p,'1. RETIRED','Impossible / 21 pts','2. EMPTY')
+            snap(p,'rank')
+            p.stop();p=boot(rom);rankings(p)
+            expect(p,'1. RETIRED','Impossible / 21 pts','2. EMPTY')
+            # Slot selector is global; all other career banks are untouched.
+            assert cartridge(p)[BANK:]==initial[BANK:]
+            print('PASS: selected-profile NG+ setup, 21-point Impossible creation, real retirement, separate rank and cold reboot')
+        finally:
+            p.stop(save=False)
+
+
+if __name__=='__main__':
+    main(Path(sys.argv[1]),Path(sys.argv[2]))

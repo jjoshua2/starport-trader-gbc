@@ -132,6 +132,9 @@ void st_main_draw(void) ST_MAIN_BANKED {
     )st_audio_set_scene(st_main_game.game_over==ST_CAREER_CHARTERED ? ST_MUSIC_VICTORY :
                         st_main_game.game_over==ST_CAREER_RETIRED ? ST_MUSIC_RETIREMENT : ST_MUSIC_DEFEAT);
     else if(st_main_page==PAGE_TITLE || st_main_page==PAGE_SETUP || st_main_page==PAGE_NAME ||
+#ifdef ST_ACHIEVEMENT_REVIEW
+            st_main_page==PAGE_NG_RANKINGS ||
+#endif
             st_main_page==PAGE_RANKINGS || st_main_page==PAGE_SLOT_SELECT ||
             (st_main_page==PAGE_RESTART && (st_main_restart_origin==PAGE_TITLE || st_main_restart_origin==PAGE_SETUP)))
         st_audio_set_scene(ST_MUSIC_TITLE);
@@ -252,6 +255,9 @@ void st_main_draw(void) ST_MAIN_BANKED {
     if(st_main_page==PAGE_NAME){st_draw_name_editor();return;}
     if(st_main_page==PAGE_SLOT_SELECT){st_draw_save_slots(st_main_slot_cursor);return;}
     if(st_main_page==PAGE_RANKINGS){st_sram_load_all_scores(&st_main_scores);st_draw_rankings(&st_main_scores);return;}
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_main_page==PAGE_NG_RANKINGS){st_ach_draw_ng_rankings();return;}
+#endif
     if(st_main_page==PAGE_RESTART){
         gotoxy(0,2);printf("START A NEW CAREER");
         gotoxy(0,6);printf("Replace the saved");

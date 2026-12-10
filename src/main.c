@@ -59,6 +59,7 @@
 #define st_recovery_buy_pod st_ach_live_pod
 #define st_news_buy st_ach_live_news
 #define st_game_repay st_ach_live_repay
+#define st_career_finish st_ach_live_finish
 #define st_campaign_accept st_ach_live_quest
 #define st_game_encounter_action st_ach_live_encounter
 #define st_game_encounter_trade_amount st_ach_live_orbit_trade
@@ -95,10 +96,29 @@ uint8_t st_main_setup_difficulty=2u;
 uint8_t st_main_setup_selection=0u;
 uint8_t st_main_setup_skills[4]={5u,5u,5u,5u};
 char st_main_setup_name[ST_SCORE_MAX_NAME+1u];
+#ifdef ST_ACHIEVEMENT_REVIEW
+uint8_t st_main_setup_budget=20u,st_main_setup_max_difficulty=3u;
+static void refresh_setup_limits(void){
+    uint8_t i,total=0u;
+    st_main_setup_budget=st_ach_live_budget(&st_main_setup_max_difficulty);
+    if(st_main_setup_difficulty>st_main_setup_max_difficulty)st_main_setup_difficulty=st_main_setup_max_difficulty;
+    for(i=0u;i<4u;i++)total+=st_main_setup_skills[i];
+    if(total>st_main_setup_budget)memset(st_main_setup_skills,5,sizeof(st_main_setup_skills));
+}
+static uint8_t setup_valid(void){
+    uint8_t i,total=0u;
+    for(i=0u;i<4u;i++)total+=st_main_setup_skills[i];
+    return total>=20u && total<=st_main_setup_budget && st_main_setup_difficulty<=st_main_setup_max_difficulty;
+}
+#endif
 uint8_t st_main_setup_points_remaining(void) ST_MAIN_BANKED {
     uint8_t i,sum=0;
     for(i=0;i<4;i++)sum=(uint8_t)(sum+st_main_setup_skills[i]);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    return sum<=st_main_setup_budget?(uint8_t)(st_main_setup_budget-sum):0u;
+#else
     return (uint8_t)(20u-sum);
+#endif
 }
 uint8_t st_main_saved_game_status=ST_SAVE_EMPTY;
 /* Dirty-only port autosave: approximately five seconds of idle VBlanks. */
@@ -294,6 +314,10 @@ static void maybe_service_tip(void){
 static void start_new(void){
     uint16_t preferences=ST_PREF_DEFAULT;
     uint8_t leave_empty=0u,combat_options=0u,service_tips=0u;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    refresh_setup_limits();
+    if(!setup_valid()){st_main_page=PAGE_SETUP;draw();return;}
+#endif
     pending_save=0u;
 #ifndef ST_HUB_RESIDENT_REFERENCE
     st_main_terminal_report_roundtrip=0u;
@@ -317,11 +341,17 @@ static void start_new(void){
         }
     }
     st_name_picker_prepare(st_main_setup_name,ticks,st_main_saved_game_status);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_ach_live_create(&st_main_game,ticks ^ 0xBEEF1234UL,st_main_setup_difficulty,st_main_setup_skills,st_main_setup_name)){
+#else
     if(st_game_new_commander(&st_main_game,ticks ^ 0xBEEF1234UL,st_main_setup_difficulty,
           st_main_setup_skills[0],st_main_setup_skills[1],st_main_setup_skills[2],st_main_setup_skills[3])){
+#endif
         st_main_game.preferences=preferences;st_main_game.leave_empty=leave_empty;st_main_game.combat_options=combat_options;
         st_main_game.career_extension[ST_SERVICE_TIP_BYTE]=service_tips;st_main_resume_failed=0u;
+#ifndef ST_ACHIEVEMENT_REVIEW
         (void)st_career_copy_name(st_main_game.commander_name,st_main_setup_name);
+#endif
         st_main_setup_name[0]=0;
         st_main_good=0;st_main_menu_item=0;st_main_tab_sell=0;st_main_ship_menu=0;st_main_ship_feedback=255;
         st_main_gear_category=st_main_gear_item=st_main_sell_category=st_main_gear_slot=0u;
@@ -329,9 +359,6 @@ static void start_new(void){
         st_main_enc_confirm=0u;st_main_enc_choice=0u;st_main_enc_good=0u;st_main_enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         st_main_jump_mode=st_main_map_local=0u;st_main_tracked_world=ST_SYSTEMS;st_main_target=st_main_game.current;
         st_main_page=PAGE_HUB;
-#ifdef ST_ACHIEVEMENT_REVIEW
-        st_ach_live_start(&st_main_game);
-#endif
         save_active();maybe_service_tip();
     }else{
         st_main_page=PAGE_TITLE;
@@ -342,6 +369,10 @@ static void start_new(void){
     draw();
 }
 static void request_new(void){
+#ifdef ST_ACHIEVEMENT_REVIEW
+    refresh_setup_limits();
+    if(!setup_valid()){st_main_page=PAGE_SETUP;draw();return;}
+#endif
     if(!st_main_saved_game_status){start_new();return;}
     st_main_restart_origin=st_main_page;
     st_main_page=PAGE_RESTART;
@@ -397,6 +428,8 @@ static void enter_port_map(uint8_t local){
 static void press(uint8_t key){
     uint8_t limit;
 #ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_main_page==PAGE_NG_RANKINGS){if(key&J_B){st_main_page=PAGE_RANKINGS;draw();}return;}
+    if(st_main_page==PAGE_RANKINGS && key==J_RIGHT){st_main_page=PAGE_NG_RANKINGS;draw();return;}
     if((st_main_page==PAGE_RANKINGS && key==J_SELECT) || (st_main_page==PAGE_CAREER && key==J_LEFT)){
         st_ach_live_browse(st_main_page==PAGE_CAREER?&st_main_game:0);
         ui_input.last_keys=joypad();st_ui_disarm(&ui_input);draw();return;
@@ -469,7 +502,11 @@ static void press(uint8_t key){
     }
     if(st_main_page==PAGE_TITLE){
         if(key & J_START)request_new();
-        else if(key & J_SELECT){st_main_page=PAGE_SETUP;draw();}
+        else if(key & J_SELECT){
+#ifdef ST_ACHIEVEMENT_REVIEW
+            refresh_setup_limits();
+#endif
+            st_main_page=PAGE_SETUP;draw();}
         else if(key & J_UP){st_main_slot_cursor=st_sram_selected_slot();st_main_page=PAGE_SLOT_SELECT;draw();}
         else if(key & J_DOWN){st_main_page=PAGE_RANKINGS;draw();}
         else if(key & J_RIGHT){help_return=PAGE_TITLE;st_flight_help_begin(0u);st_main_page=PAGE_FLIGHT_HELP;draw();}
@@ -532,6 +569,9 @@ static void press(uint8_t key){
                 st_main_setup_selection=0u;st_main_setup_difficulty=2u;
                 memset(st_main_setup_skills,5,sizeof(st_main_setup_skills));
                 st_main_setup_name[0]=0;
+#ifdef ST_ACHIEVEMENT_REVIEW
+                refresh_setup_limits();
+#endif
             }
             st_main_page=PAGE_TITLE;
         }
@@ -567,10 +607,18 @@ static void press(uint8_t key){
                 st_main_setup_points_remaining()>0u)st_main_setup_skills[st_main_setup_selection]++;
         }else{
             if((key & J_LEFT) && st_main_setup_difficulty>0u)st_main_setup_difficulty--;
+#ifdef ST_ACHIEVEMENT_REVIEW
+            if((key & J_RIGHT) && st_main_setup_difficulty<st_main_setup_max_difficulty)st_main_setup_difficulty++;
+#else
             if((key & J_RIGHT) && st_main_setup_difficulty<4u)st_main_setup_difficulty++;
+#endif
         }
         remaining=st_main_setup_points_remaining();
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if((key & (J_A|J_START)) && setup_valid()){
+#else
         if((key & (J_A|J_START)) && remaining==0u){
+#endif
             request_new();return;
         }
         if(previous!=st_main_setup_selection || remaining!=old_remaining || old_difficulty!=st_main_setup_difficulty)

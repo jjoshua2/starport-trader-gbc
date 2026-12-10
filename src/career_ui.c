@@ -108,7 +108,11 @@ void st_draw_rankings(const STHighScores *scores) __banked{
 #ifdef ST_ACHIEVEMENT_REVIEW
     gotoxy(0,0);printf("SEL: ACHIEVEMENTS");
 #endif
+#ifdef ST_ACHIEVEMENT_REVIEW
+    gotoxy(0,17);printf("R: NG+  B: BACK");
+#else
     gotoxy(0,17);printf("A/B: TITLE");
+#endif
 }
 
 

@@ -212,6 +212,70 @@ static void test_live_legacy(void){
     assert(!st_ach_live_legacy_action(&game) && game.credits==cash+ST_LEGACY_REWARD);
     puts("PASS: real live legacy story, paid read, accept, actual round-trip, explicit single claim, slot guard and reload");
 }
+/* The victory location/purchase are fixtures. The actual completion API,
+ * save writer, selected-player limits and career constructor do the rest. */
+static void test_live_ng(void){
+    static const uint8_t classic[4]={5,5,5,5},extra[4]={6,5,5,5},maximum[4]={10,5,5,5},bad[4]={10,6,5,5};
+    STGame old,control;STNGScores ranks,old_ranks;
+    STProfileProgress progress;STAchView v;STHighScores classic_scores;
+    uint8_t difficulty;unsigned wins;
+    memset(ram,0,sizeof(ram));select_player(0u);st_scores_clear(&scores);
+    assert(st_ach_live_budget(&difficulty)==20u && difficulty==3u);
+    assert(st_game_new(&game,98200u,2u));old=game;memcpy(before,ram,sizeof(ram));
+    assert(!st_ach_live_create(&game,98201u,4u,classic,"FIRST"));
+    assert(!st_ach_live_create(&game,98201u,3u,extra,"FIRST"));
+    assert(!memcmp(&old,&game,sizeof(game)) && !memcmp(before,ram,sizeof(ram)));
+    assert(st_ach_live_create(&game,98201u,3u,classic,"FIRST"));
+    assert(st_game_new_commander(&control,98201u,3u,5,5,5,5));
+    assert(st_career_copy_name(control.commander_name,"FIRST"));assert(!memcmp(&game,&control,sizeof(game)));
+    assert(st_ach_live_save(&game,&scores));
+    game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;game.days=190u;
+    assert(st_ach_live_save(&game,&scores));assert(st_ach_live_budget(&difficulty)==20u);
+    assert(st_ach_live_finish(&game,&scores,ST_CAREER_CHARTERED));
+    assert(st_ach_live_budget(&difficulty)==20u); /* ending not yet committed */
+    assert(st_ach_live_save(&game,&scores));assert(st_ach_live_budget(&difficulty)==21u && difficulty==4u);
+    classic_scores=scores;
+    assert(st_sram_load_ng_scores(&ranks) && !ranks.entries[0].score.name[0]);
+    assert(st_ach_live_save(&game,&scores) && st_ach_live_budget(&difficulty)==21u);
+    old=game;assert(!st_ach_live_create(&game,98202u,4u,maximum,"TOO MANY"));assert(!memcmp(&old,&game,sizeof(game)));
+    /* Exactly 20 points still allowed after the cap rises. */
+    assert(st_ach_live_create(&game,98202u,4u,classic,"PURIST"));
+    st_ach_live_view(&v,&game);assert(v.budget==20u && v.difficulty==4u);
+    assert(st_ach_live_save(&game,&scores));game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;game.days=200u;
+    assert(st_ach_live_finish(&game,&scores,ST_CAREER_CHARTERED));assert(st_ach_live_save(&game,&scores));
+    assert(live_has(&game,ST_ACH_PURIST));classic_scores=scores;
+    /* More points are optional and do not contaminate the classic board. */
+    for(wins=2u;wins<=5u;wins++){
+        assert(st_ach_live_budget(&difficulty)==20u+wins);
+        assert(st_ach_live_create(&game,98210u+wins,4u,extra,"NG CAPTAIN"));
+        assert(game.commander_pilot==6u && game.credits==1000u);
+        assert(st_ach_live_save(&game,&scores));
+        assert(st_ach_live_load(&loaded)==ST_RESTORE_OK && !memcmp(&game,&loaded,sizeof(game)));
+        st_ach_live_view(&v,&loaded);assert(v.budget==21u);
+        game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;game.days=(uint16_t)(250u-wins);
+        assert(st_ach_live_finish(&game,&scores,ST_CAREER_CHARTERED));assert(!memcmp(&scores,&classic_scores,sizeof(scores)));
+        assert(st_ach_live_save(&game,&scores));assert(st_sram_load_ng_scores(&ranks));
+        assert(!strcmp(ranks.entries[0].score.name,"NG CAPTAIN") && ranks.entries[0].budget==21u && !ranks.entries[0].mode);
+        old_ranks=ranks;assert(st_ach_live_save(&game,&scores));assert(st_sram_load_ng_scores(&ranks) && !memcmp(&old_ranks,&ranks,sizeof(ranks)));
+        assert((wins>=3u)==!!ranks.entries[1].score.name[0]);
+        assert((wins>=4u)==!!ranks.entries[2].score.name[0]);
+        /* All values strictly improve with these matched day counts. */
+        if(wins>=4u)assert(ranks.entries[0].score.days<ranks.entries[1].score.days && ranks.entries[1].score.days<ranks.entries[2].score.days);
+    }
+    assert(st_sram_load_progress(&progress) && progress.moon_victories==6u);
+    assert(st_ach_live_budget(&difficulty)==25u && difficulty==4u);
+    old=game;assert(!st_ach_live_create(&game,98230u,4u,bad,"TOO MANY"));assert(!memcmp(&old,&game,sizeof(game)));
+    assert(st_ach_live_create(&game,98230u,4u,maximum,"FIVE BONUS"));
+    assert(st_ach_live_save(&game,&scores));st_ach_live_view(&v,&game);assert(v.budget==25u);
+    assert(st_sram_load_ng_scores(&ranks) && !memcmp(&old_ranks,&ranks,sizeof(ranks)));
+    select_player(1u);assert(st_ach_live_budget(&difficulty)==20u && difficulty==3u);
+    assert(!st_sram_load_ng_scores(&ranks));assert(!ranks.entries[0].score.name[0]);
+    assert(!st_ach_live_finish(&game,&scores,ST_CAREER_RETIRED));
+    old=game;assert(!st_ach_live_create(&game,98230u,4u,maximum,"WRONG PLAYER"));assert(!memcmp(&old,&game,sizeof(game)));
+    select_player(0u);assert(st_ach_live_load(&loaded)==ST_RESTORE_OK);st_ach_live_view(&v,&loaded);assert(v.budget==25u);
+    assert(st_sram_load_ng_scores(&ranks) && !memcmp(&old_ranks,&ranks,sizeof(ranks)));
+    puts("PASS: committed moon unlocks, optional 20..25 skill budget, Purist, separate top-three NG+ ranks, idempotence and player isolation");
+}
 int main(void){
     unsigned slot,good;STAchAction action;
     st_sram_restore_selected_slot();assert(st_sram_selected_slot()==0u && !enabled);
@@ -336,6 +400,6 @@ int main(void){
     puts("PASS: real selected-player SRAM adapter; four profiles, CRC-valid semantic fallback, torn commits, rejection and restore");
     puts("PASS: actual review runtime training, real trade, durable title view, live view and career replacement");
     puts("PASS: live notice waits for committed awards, cancel/profile guard, timed acknowledgment, durable reload");
-    test_live_actions();test_live_legacy();
+    test_live_actions();test_live_legacy();test_live_ng();
     return 0;
 }

@@ -8,6 +8,9 @@
 #include <stdio.h>
 #include "career_ui.h"
 #include "ui_colors.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "main_screen.h"
+#endif
 #define CAREER_PAPER RGB(31,30,25)
 static const char *const skill_names[5]={"PILOT","FIGHTER","TRADER","ENGINEER","LEVEL"};
 static const char *const level_names[5]={"BEGINNER","EASY","NORMAL","HARD","IMPOSSIBLE"};
@@ -46,6 +49,18 @@ static void setup_text_row(uint8_t y,const char *s){
 }
 static void setup_summary(uint8_t remaining){
     fill_bkg_rect(0u,3u,20u,2u,0u);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_main_setup_budget>20u){
+        uint8_t valid=remaining<=st_main_setup_budget-20u;
+        gotoxy(0u,3u);printf("Used: %u/%u",(unsigned)(st_main_setup_budget-remaining),(unsigned)st_main_setup_budget);
+        st_ui_color_row(3u,valid?ST_UI_GOOD:ST_UI_CAUTION);
+        setup_text_row(4u,valid?(remaining?"Bonus pts optional":"All points assigned"):"Assign at least 20");
+        st_ui_color_row(4u,valid?ST_UI_INFO:ST_UI_CAUTION);
+        setup_text_row(17u,valid?"A/START OK  B BACK":"SPEND POINTS  B BACK");
+        st_ui_color_row(17u,valid?ST_UI_INFO:ST_UI_CAUTION);
+        return;
+    }
+#endif
     gotoxy(0u,3u);printf("Left: %u",(unsigned)remaining);
     st_ui_color_row(3u,remaining?ST_UI_CAUTION:ST_UI_GOOD);
     gotoxy(0u,4u);printf("%s",remaining?"Spend remaining pts":"All points assigned");
@@ -55,7 +70,12 @@ static void setup_summary(uint8_t remaining){
 }
 static void setup_help(uint8_t selected){
     fill_bkg_rect(0u,14u,20u,1u,0u);
-    gotoxy(0u,14u);printf("%s",skill_help[selected]);
+    gotoxy(0u,14u);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(selected==4u && st_main_setup_max_difficulty==3u)printf("Moon unlocks IMP.");
+    else
+#endif
+    printf("%s",skill_help[selected]);
     st_ui_color_row(14u,ST_UI_INFO);
 }
 static void setup_label(const uint8_t skills[4],uint8_t difficulty,uint8_t row,uint8_t selected){
@@ -75,7 +95,12 @@ void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selected,u
     gotoxy(0u,0u);printf("NEW COMMANDER");
     st_ui_color_row(0u,ST_UI_HEADING);
     setup_text_row(1u,name[0]?name:"AUTO NAME");
-    gotoxy(0u,2u);printf("Allocate 20 points");
+    gotoxy(0u,2u);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_main_setup_budget>20u)printf("NG+ %u points max",(unsigned)st_main_setup_budget);
+    else
+#endif
+    printf("Allocate 20 points");
     for(i=0u;i<5u;i++){
         setup_label(skills,difficulty,i,selected);
         if(i<4u)skill_gauge(6u+i*2u,skills[i]);

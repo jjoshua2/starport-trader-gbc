@@ -155,6 +155,11 @@ uint8_t st_game_effective_skill(const STGame *g,uint8_t skill) ST_GAME_BANKED;
 uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
                               uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer) ST_GAME_BANKED;
 uint8_t st_game_new(STGame *g, uint32_t seed, uint8_t difficulty) ST_GAME_BANKED;
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* Caller must authorize the budget against the selected profile first. */
+uint8_t st_game_new_commander_budget(STGame *g,uint32_t seed,uint8_t difficulty,
+    uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer,uint8_t budget) ST_GAME_BANKED;
+#endif
 void st_game_repair_tick(STGame *g,uint8_t engineer_roll) ST_GAME_BANKED;
 uint8_t st_game_og_reward(STGame *g) ST_GAME_BANKED;
 void st_game_finish_arrival(STGame *g) ST_GAME_BANKED;

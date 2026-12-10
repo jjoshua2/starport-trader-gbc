@@ -8,6 +8,7 @@
 #include "save_codec.h"
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
 #include "achievement_save.h"
+#include "achievement_rank.h"
 #endif
 #include "career.h"
 #include "news.h"
@@ -1464,6 +1465,9 @@ uint8_t st_save_load_achievements(STAchievementState *out,const volatile uint8_t
     memset(out,0,sizeof(*out));
     return index!=ST_SAVE_NO_SLOT && st_ach_decode(out,ram+ST_SAVE_ACH_OFFSET(index));
 }
+uint8_t st_save_load_ng_scores(STNGScores *out,const volatile uint8_t *ram) ST_SAVE_BANKED {
+    return st_ng_read_scores(out,ram,newest_slot(ram,0));
+}
 uint8_t st_save_load_achievement_story(STAchievementStory *out,const volatile uint8_t *ram,uint8_t position) ST_SAVE_BANKED {
     return st_ach_save_read_story(out,ram,position,newest_slot(ram,0));
 }
@@ -1519,6 +1523,8 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     staged=*achievement;
     st_ach_sync_progress(&staged,read16(ram+ST_SAVE_PROGRESS_OFFSET(next),4u));
     st_ach_save_write(ram,next,previous,g,&staged,previous!=ST_SAVE_NO_SLOT?
+        completed_ending(ram[ST_SAVE_FIELD_OFFSET(previous,game_over)]):0u);
+    st_ng_write_scores(ram,next,previous,g,&staged,previous!=ST_SAVE_NO_SLOT?
         completed_ending(ram[ST_SAVE_FIELD_OFFSET(previous,game_over)]):0u);
 #endif
     write16(slot,4u,ST_SAVE_VERSION);

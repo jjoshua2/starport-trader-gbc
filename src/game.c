@@ -148,6 +148,13 @@ uint8_t st_game_new(STGame *g,uint32_t seed,uint8_t difficulty) ST_GAME_BANKED {
 }
 uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
                               uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer) ST_GAME_BANKED {
+#ifdef ST_ACHIEVEMENT_REVIEW
+    return st_game_new_commander_budget(g,seed,difficulty,pilot,fighter,trader,engineer,20u);
+}
+uint8_t st_game_new_commander_budget(STGame *g,uint32_t seed,uint8_t difficulty,
+    uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer,uint8_t budget) ST_GAME_BANKED {
+    if(budget<20u || budget>25u)return 0u;
+#endif
     uint8_t start;
     if(!g || difficulty>=ST_DIFFICULTIES)return 0;
     if(pilot<1u || pilot>10u || fighter<1u || fighter>10u ||
@@ -155,6 +162,8 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
        (uint16_t)pilot+fighter+trader+engineer!=
 #ifdef ST_CHALLENGE_LAB
            st_lab_skill_budget
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+           budget
 #else
            20u
 #endif

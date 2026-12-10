@@ -27,6 +27,7 @@ uint8_t st_sram_save_achievement_profile(uint8_t expected_slot,const STGame *g,c
 uint8_t st_sram_training_complete(uint8_t expected_slot) __banked;
 /* Passive title/profile read; not a substitute for semantic resume recovery. */
 uint8_t st_sram_read_achievements(STAchievementState *achievement) __banked;
+uint8_t st_sram_load_ng_scores(STNGScores *scores) __banked;
 uint8_t st_sram_offer_legacy(uint8_t expected_slot,STAchievementState *achievement,const STGame *g) __banked;
 #else
 uint8_t st_sram_load(STGame *g) __banked;

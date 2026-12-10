@@ -280,3 +280,40 @@ The disposable achievement-core-review.gbc fixture links the actual gameplay eng
 Flight School has an independent profile-local one-byte completion journal in spare SRAM (bank offset 8189, outside both CRC copies and the global selector/settings bytes). A valid codeword is written only on the real drill's SAVE-to-DONE transition. The drill's game/credits/RNG/rankings are never saved. Replaying an already completed drill does not sound a new chime or rewrite the journal. Passive profile reads include the award even on an otherwise empty profile; later saves incorporate it in the 165-byte CRC trailer. Because training is independent of a career, rolling back a career does not revoke the verified tutorial. Any eventual explicit profile reset must clear the journal as well. The DONE screen displays the actual first award with the achievement chime. Ordinary timed toasts and acknowledgment still need live integration.
 
 GCC and Clang tests exercise the real selected-player mapper adapter and live game wrapper, including empty-profile completion, initial career adoption, accepted versus rejected trade, unsaved/live versus durable/title views, cold resume, career replacement, stale-profile write rejection and the existing four-bank corruption recovery. The full actual-game GBDK build and new controller/emulator screenshot job are pending; this is not a native acceptance or shipping claim. The standalone native fixture's cross-bank commander name copy was fixed on the concurrent branch at 8bb6712 and is retained.
+
+## Live NG+ starting allocation and ranking separation
+
+The real commander setup now reads the selected player's committed moon count,
+not the current captain's flags or an experimental process-wide budget. A
+fresh profile has 20 points and Beginner through Hard; the first saved moon
+victory opens original Impossible and one additional optional point. Each
+further victory raises the cap by one, up to 25. Players can still allocate
+exactly 20 points for a classic run and The Purist. The setup displays used
+versus available points and rejects starts under 20, above the earned cap,
+or at a locked level. The creation wrapper revalidates the actual sum and
+selected profile before generating the galaxy, captures the immutable starting
+budget, and uses the genuine constructor with its ordinary initial ship and
+credits. A canceled replacement does not update progress or unlock anything.
+
+Original 20-point unmodified results continue to use the existing rankings.
+An extra-point result is not inserted into the original table. Instead the
+selected profile has a separate top-three NG+ board (Records, Right), with
+the original score calculation, starting budget and difficulty visible. The
+wire format also reserves explicit mode/scenario metadata for real future
+scenario rows; those modes are not selectable yet. The ranking trailer uses
+96 additional bytes per CRC record (192 per physical player bank), not the
+165-byte achievement history allocation. Review format 0xA917 replaces the
+unreleased 0xA817, with no migration. Ordinary schema 17 remains unchanged.
+The result is inserted only on first final publication, copied cheaply on
+ordinary saves, and rolls back atomically with the career.
+
+Native host regression tests exercise the actual selected-profile constructor,
+first committed moon unlock, pre-commit denial, optional 20-point Purist,
+21-point assisted wins, six victories saturating the cap, distinct ranking
+order and no duplicate results, cold reload and family isolation. The native
+controller test uses the existing codec-generated prior-victory fixture,
+checks the locked and unlocked setup, creates a 21-point Impossible career,
+retires it through the real career page and checks the separate board after
+cold reboot. Native verification remains pending. Hard+/Impossible+ and
+scenario mechanics are not enabled by this slice; never grant scenario
+achievements merely for a label.

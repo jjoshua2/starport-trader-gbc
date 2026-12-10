@@ -11,6 +11,7 @@
 #include "sram_gb.h"
 #include "audio.h"
 #include "campaign.h"
+#include "career.h"
 #include "news.h"
 #include "recovery.h"
 #include "trade_screen.h"
@@ -47,6 +48,41 @@ void st_ach_live_start(const STGame *g) ST_ACH_BANKED {
     /* Actual new commander uses the original 20-point allocation. */
     (void)st_ach_capture_start(&live,g,20u);
     (void)st_sram_offer_legacy(live_slot,&live,g);
+}
+uint8_t st_ach_live_budget(uint8_t *max_difficulty) ST_ACH_BANKED {
+    STProfileProgress progress;
+    uint16_t wins=0u;
+    if(st_sram_load_progress(&progress))wins=progress.moon_victories;
+    *max_difficulty=wins?4u:3u;
+    return st_ach_max_budget(wins);
+}
+uint8_t st_ach_live_create(STGame *g,uint32_t seed,uint8_t difficulty,const uint8_t skills[4],const char *name) ST_ACH_BANKED {
+    STAchievementState prior,candidate;
+    STProfileProgress progress;
+    uint16_t wins=0u;
+    uint8_t i,slot=st_sram_selected_slot(),budget=0u;
+    if(!g || !skills || !name || !st_career_name_valid(name))return 0u;
+    for(i=0u;i<4u;i++){if(skills[i]<1u || skills[i]>10u)return 0u;budget+=skills[i];}
+    if(st_sram_load_progress(&progress))wins=progress.moon_victories;
+    (void)st_sram_read_achievements(&prior);
+    if(!st_ach_prepare_career(&prior,&candidate,wins,0u,0u,difficulty,budget,seed))return 0u;
+    if(!st_game_new_commander_budget(g,seed,difficulty,skills[0],skills[1],skills[2],skills[3],budget))return 0u;
+    if(!st_career_copy_name(g->commander_name,name) || !st_ach_capture_start(&candidate,g,budget))return 0u;
+    live=candidate;live_slot=slot;prepared=0u;
+    memset(durable,0,sizeof(durable));
+    (void)st_sram_offer_legacy(slot,&live,g);
+    return 1u;
+}
+uint8_t st_ach_live_finish(STGame *g,STHighScores *scores,uint8_t ending) ST_ACH_BANKED {
+    if(live_slot!=st_sram_selected_slot() || prepared)return 0u;
+    /* Assisted and scenario careers must never displace classic scores.
+     * The CRC writer independently publishes the NG+ result on first save. */
+    if(live.mode || live.starting_budget!=20u){
+        STHighScores ignored;
+        st_scores_clear(&ignored);
+        return st_career_finish(g,&ignored,ending);
+    }
+    return st_career_finish(g,scores,ending);
 }
 uint8_t st_ach_live_save(const STGame *g,const STHighScores *scores) ST_ACH_BANKED {
     uint8_t result;

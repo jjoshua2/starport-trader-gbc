@@ -17,11 +17,13 @@
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
 /* Achievement review format; incompatible with the ordinary pre-release format. */
 #include "achievement_state.h"
-#define ST_SAVE_VERSION 0xa817u
+#define ST_SAVE_VERSION 0xa917u
 #define ST_SAVE_ACH_BYTES (ST_ACH_STATE_BYTES+ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES)
+#define ST_SAVE_NG_BYTES (ST_SCORE_HIGHSCORES*(ST_SAVE_SCORE_ENTRY_BYTES+3u))
 #else
 #define ST_SAVE_VERSION 17u /* Independent per-career combat options. */
 #define ST_SAVE_ACH_BYTES 0u
+#define ST_SAVE_NG_BYTES 0u
 #endif
 #define ST_SAVE_HEADER_BYTES 14u
 /* Full world snapshots: preserve all non-stock fields and all 16-bit
@@ -87,7 +89,7 @@ typedef struct {
     uint8_t ending,world,difficulty,ship,standing,achievements;
     uint16_t reputation,days,career_sequence;
 } STLegacyEntry;
-#define ST_SAVE_PAYLOAD_BYTES (ST_SAVE_GAME_BYTES+ST_SAVE_SCORE_BYTES+ST_SAVE_PROGRESS_BYTES+ST_SAVE_LEGACY_BYTES+ST_SAVE_ACH_BYTES)
+#define ST_SAVE_PAYLOAD_BYTES (ST_SAVE_GAME_BYTES+ST_SAVE_SCORE_BYTES+ST_SAVE_PROGRESS_BYTES+ST_SAVE_LEGACY_BYTES+ST_SAVE_ACH_BYTES+ST_SAVE_NG_BYTES)
 #define ST_SAVE_SLOT_BYTES (ST_SAVE_HEADER_BYTES+ST_SAVE_PAYLOAD_BYTES)
 #define ST_SAVE_RAM_BANK_BYTES 8192u
 #define ST_SAVE_RAM_BANKS 4u
@@ -101,6 +103,7 @@ typedef struct {
 #define ST_SAVE_LEGACY_OFFSET(index) (ST_SAVE_PROGRESS_OFFSET(index)+ST_SAVE_PROGRESS_BYTES)
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
 #define ST_SAVE_ACH_OFFSET(index) (ST_SAVE_LEGACY_OFFSET(index)+ST_SAVE_LEGACY_BYTES)
+#define ST_SAVE_NG_OFFSET(index) (ST_SAVE_ACH_OFFSET(index)+ST_SAVE_ACH_BYTES)
 #endif
 typedef char st_save_two_slots_fit[(2u*ST_SAVE_SLOT_BYTES <= ST_SAVE_RAM_BANK_BYTES) ? 1 : -1];
 enum { ST_SAVE_EMPTY, ST_SAVE_ACTIVE, ST_SAVE_RESULT };
@@ -136,6 +139,9 @@ uint8_t st_save_load_legacy_entry(STLegacyEntry *entry,const volatile uint8_t *r
  * including any profile award derived from the committed moon count.
  * Read after successful game load/recovery, not before semantic fallback. */
 uint8_t st_save_load_achievements(STAchievementState *out,const volatile uint8_t *ram) ST_SAVE_BANKED;
+typedef struct { STHighScore score; uint8_t budget,mode,scenario; } STNGScore;
+typedef struct { STNGScore entries[ST_SCORE_HIGHSCORES]; } STNGScores;
+uint8_t st_save_load_ng_scores(STNGScores *out,const volatile uint8_t *ram) ST_SAVE_BANKED;
 /* Selected career and achievements recover together; clears out on failure. */
 uint8_t st_save_recover_achievements(STGame *g,STAchievementState *out,volatile uint8_t *ram) ST_SAVE_BANKED;
 uint8_t st_save_load_achievement_story(STAchievementStory *out,const volatile uint8_t *ram,uint8_t position) ST_SAVE_BANKED;

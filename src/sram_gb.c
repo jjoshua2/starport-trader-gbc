@@ -94,6 +94,12 @@ uint8_t st_sram_read_achievements(STAchievementState *achievement) __banked {
     DISABLE_RAM;
     return result;
 }
+uint8_t st_sram_load_ng_scores(STNGScores *scores) __banked {
+    uint8_t result;
+    ENABLE_RAM;SWITCH_RAM(selected_slot);
+    result=st_save_load_ng_scores(scores,ST_SRAM_BASE);
+    DISABLE_RAM;return result;
+}
 uint8_t st_sram_offer_legacy(uint8_t expected_slot,STAchievementState *achievement,const STGame *g) __banked {
     uint8_t result;
     if(expected_slot!=selected_slot || !achievement || !g)return 0u;
