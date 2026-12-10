@@ -434,7 +434,7 @@ def check_equipment_sale(p,out):
     frames=measure_move(p,"down",expected,12)
     assert tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))==attrs
     press(p,"select")
-    assert screen_lines(p)[2]=="INSTALLED EQUIPMENT"
+    assert screen_lines(p)[0]=="INSTALLED EQUIPMENT"
     assert screen_lines(p)[8]=="1 Energy 22/100",screen_lines(p)
     condition=bytes(p.memory[1,0x9800+8*32:0x9800+8*32+20])
     assert condition==bytes([5])*20,"Low installed shield charge must be red"

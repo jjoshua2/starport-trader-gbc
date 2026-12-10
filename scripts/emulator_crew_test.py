@@ -221,6 +221,26 @@ def assert_gear_counts(rows, counts):
         assert rows[row]==label.ljust(17)+count, rows
     # Long names remain the full original 20-column text, not clipped.
 
+def assert_loadout_diagrams(p, rows):
+    for y in (3,7,11):
+        used,cap=map(int,rows[y][-3:].split("/"))
+        off=0x9800+32*y+12
+        cells=bytes(p.memory[0,off:off+3])
+        assert cells.count(222)==used and cells.count(221)==cap-used
+        assert cells[cap:]==bytes([223])*(3-cap), (y,cells,rows)
+        for slot in range(3):
+            text=rows[y+1+slot]
+            expected=223 if "(not available)" in text else 221 if "(empty)" in text else 222
+            assert cells[slot]==expected,(y,slot,cells,text)
+    for y in (15,16):
+        value,cap=map(int,rows[y].split()[-1].split("/"))
+        fill=min(40,value*40//cap) if cap else 0
+        expected=bytes(225+max(0,min(8,fill-i*8)) for i in range(5))
+        off=0x9800+32*y+15
+        assert bytes(p.memory[0,off:off+5])==expected,(y,rows)
+        role=2 if not cap else 5 if value<=cap//4 else 3 if value>=cap-cap//4 else 4
+        assert bytes(p.memory[1,off:off+5])==bytes([role])*5
+
 def check_equipment_overview(build_rom, planner, out):
     with TemporaryDirectory(prefix="starport-fitted-gear-") as temp:
         rom = Path(temp) / "equipment.gbc"
@@ -230,10 +250,11 @@ def check_equipment_overview(build_rom, planner, out):
         open_hub_option(emulator, "SHIPYARD")
         press(emulator, "select")
         rows = screen_lines(emulator)
-        assert rows[2] == "INSTALLED EQUIPMENT", rows
+        assert rows[0] == "INSTALLED EQUIPMENT", rows
         assert rows[4] == "1 Pulse laser" and rows[5] == "2 (not available)", rows
         assert rows[8] == "1 (not available)" and rows[12] == "1 (empty)", rows
         assert_gear_counts(rows,("1/1","0/0","0/1"))
+        assert_loadout_diagrams(emulator,rows)
         attrs=gear_attrs(emulator)
         assert all(attrs[y]==bytes([1])*20 for y in (3,7,11)),attrs
         assert attrs[4]==bytes([2])*20 and attrs[5]==attrs[8]==bytes([6])*20
@@ -272,6 +293,7 @@ def check_equipment_overview(build_rom, planner, out):
         assert rows[12:15] == ["1 5 extra cargo bays", "2 Auto-repair system", "3 Fuel compactor"], rows
         assert rows[16].endswith("/18"), rows
         assert_gear_counts(rows,("2/2","2/2","3/3"))
+        assert_loadout_diagrams(emulator,rows)
         attrs=gear_attrs(emulator)
         assert attrs[4]==attrs[5]==attrs[12]==attrs[13]==attrs[14]==bytes([2])*20
         assert attrs[6]==attrs[10]==bytes([6])*20
