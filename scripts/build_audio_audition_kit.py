@@ -8,6 +8,7 @@ from binascii import crc_hqx
 import hashlib
 import io
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
@@ -70,8 +71,24 @@ def validate_sram(raw):
     return schema, size
 
 
+def stable_member(archive, name, data):
+    """Keep timestamps and platform-dependent ZIP metadata out of the kit."""
+    info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+    info.create_system = 3  # Unix metadata, independent of the build host
+    info.external_attr = (stat.S_IFREG | 0o644) << 16
+    archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+
+
+def publish(target, output):
+    # The staging directory lives on the destination filesystem. A hard
+    # link publishes the completed archive atomically and fails if any
+    # file or symlink already exists at output. Unlike rename(), it never
+    # replaces another writer's result. Unsupported filesystems fail safely.
+    os.link(target, output)
+
+
 def build(distribution, atlas_path, output):
-    require(not output.exists(), 'Output exists; choose a new path')
+    require(not os.path.lexists(output), 'Output exists; choose a new path')
     with zipfile.ZipFile(distribution) as dist, zipfile.ZipFile(atlas_path) as atlas:
         names(dist); names(atlas)
         payload = {n: dist.read(n) for n in ('starport-trader.gbc', 'source.zip', 'source-commit.txt', 'SHA256SUMS', 'LICENSE', 'STATUS.txt')}
@@ -120,7 +137,7 @@ def build(distribution, atlas_path, output):
                 with zipfile.ZipFile(target,'w',zipfile.ZIP_DEFLATED) as out:
                     def write(name,data):
                         if isinstance(data,str): data = data.encode()
-                        out.writestr(name,data); inventory[name] = sha(data)
+                        stable_member(out,name,data); inventory[name] = sha(data)
                     for name,data in payload.items(): write(name,data)
                     write('README.md','# Disposable audio audition kit\n\nExtract to a NEW folder. Never overwrite family careers. Each folder contains the identical tested ROM and, where applicable, a disposable 32 KiB battery save. PyBoy uses .gbc.ram instead of .sav. Use a spare compatible MBC5 cartridge; back up ROM/SRAM and follow programmer instructions. Never write a powered cartridge. Review speaker and headphones at fixed volume. Keep a pristine copy. This kit has not itself been replayed in an emulator or on hardware.\n\n'+'\n'.join(f"- `{c['folder']}`: {c['steps']} Expected: {c['expected']}" for c in cases)+'\n')
                     for c in cases:
@@ -129,12 +146,11 @@ def build(distribution, atlas_path, output):
                         write(folder+'/README.txt',c['steps']+'\nExpected: '+c['expected']+'\n')
                     write('review-notes.csv','scenario,device/firmware,speaker,headphones,music-off,mute,observations\n'+''.join(c['folder']+',,,,,,\n' for c in cases))
                     info['files_sha256'] = inventory
-                    out.writestr('manifest.json',json.dumps(info,indent=2)+'\n')
+                    stable_member(out,'manifest.json',(json.dumps(info,indent=2)+'\n').encode())
                 with zipfile.ZipFile(target) as check:
                     require(check.testzip() is None and names(check) == set(inventory)|{'manifest.json'}, 'Generated ZIP invalid')
                     for name,digest in inventory.items(): require(sha(check.read(name)) == digest, 'Generated checksum mismatch')
-                require(not output.exists(), 'Output appeared during build')
-                target.rename(output)
+                publish(target, output)
     print(f'PASS: {len(cases)} scenarios, {len(saves)} unique deterministic CRC-checked saves, {len(clips)} matching native clips; physical acceptance pending')
 
 
@@ -144,7 +160,10 @@ def main():
     parser.add_argument('atlas', type=Path)
     parser.add_argument('output', type=Path)
     args = parser.parse_args()
-    build(args.distribution.resolve(),args.atlas.resolve(),args.output.resolve())
+    # Do not resolve the output's final component: a dangling symlink is
+    # still an occupied output path and must never redirect publication.
+    output = args.output.absolute()
+    build(args.distribution.resolve(),args.atlas.resolve(),output)
 
 
 if __name__ == '__main__':
