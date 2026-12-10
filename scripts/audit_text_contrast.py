@@ -86,16 +86,44 @@ CONTROL_LABELS = {
     "trade_dialog_ui.c": (20, ("A: OK      B: Cancel", "SEL: Max / 1")),
     "trade_render.c": (20, ("A: Quantity",)),
     "main.c": (20, ("             B: Back", "L/R: Tabs SEL: Dump")),
+    "local_chart.c": (20, ("A: Track     B: Back",)),
     "news_ui.c": (20, ("A: Buy     B: Cancel", "A: Next      B: Back",
                         "A: Close     B: Back", "Up/Down: Browse")),
 }
 
+def audit_footer_packets(root):
+    header=(root/"src"/"ui_footer.h").read_text()
+    packets={}
+    for name,encoded,label in re.findall(
+            r'#define (ST_FOOTER_\w+) "([^"]+)" /\* "([^"]+)" \*/',header):
+        assert name not in packets.values() and label not in packets,(name,label)
+        assert len(label)==20 and all(32<=ord(c)<=126 for c in label),(name,label)
+        expected="".join("\\x%02x"%(ord(c)-32) for c in label)
+        assert encoded==expected,(name,label,encoded,expected)
+        packets[label]=name
+    declarations=re.findall(r'^#define (ST_FOOTER_\w+)\s',header,re.M)
+    assert len(declarations)==len(packets) and len(packets)>=20,(declarations,packets)
+    # Audit every packet's use, and reject a regression to the fixed-bank
+    # string helper which overflowed ROM0. Includes the tracking screen.
+    sources=list((root/"src").glob("*.c"))
+    used=set()
+    for path in sources:
+        source=path.read_text()
+        assert "st_ui_footer_text(" not in source,path
+        for match in re.finditer(r'\bST_FOOTER_\w+\b',source):
+            used.add(match.group())
+    assert used==set(packets.values()),(used,packets)
+    return packets
+
 def audit_controls(root):
+    packets=audit_footer_packets(root)
     for filename,(width,labels) in CONTROL_LABELS.items():
         source=(root/"src"/filename).read_text()
         for label in labels:
             assert len(label)<=width,(filename,label,width)
-            assert '"' + label + '"' in source,(filename,"control text drift",label)
+            assert ('"' + label + '"' in source or
+                    (label in packets and re.search(r'\b'+packets[label]+r'\b',source))),(
+                        filename,"control text drift",label)
             if re.match(r"A(?:/START)?: .+ B: (Back|Cancel|No)$",label):
                 assert len(label)==20 and label.rsplit("B: ",1)[0].endswith(" "),(filename,label)
             assert not label.rstrip().endswith((".", "?", "!")),(filename,label)

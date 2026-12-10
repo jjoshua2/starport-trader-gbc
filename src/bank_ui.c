@@ -207,7 +207,7 @@ void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKE
     gotoxy(0,14);printf("Up/Dn: +/- step");
     gotoxy(0,15);printf("L/R: Step size");
     gotoxy(0,16);printf("SEL: Max / zero");
-    st_ui_footer_text("A: OK      B: Cancel");
+    ST_UI_FOOTER(ST_FOOTER_OK_CANCEL);
     st_ui_color_row(8u,ST_UI_INFO);
     st_ui_color_row(9u,ST_UI_HEADING);
     st_ui_color_row(10u,ST_UI_INFO);
@@ -251,7 +251,7 @@ void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     if(!g->services.escape_pod)printf("A: Install pod");
     else printf("A: %s policy",g->services.insurance ? "CANCEL" : "ENABLE");
     gotoxy(0,16);printf("Rescue: 500cr +3d");
-    st_ui_footer_text("             B: Back");
+    ST_UI_FOOTER(ST_FOOTER_BACK);
     st_ui_color_row(4u,g->services.escape_pod?ST_UI_INFO:ST_UI_CAUTION);
     st_ui_color_row(7u,ST_UI_HEADING);
     st_ui_color_row(11u,ST_UI_CAUTION);

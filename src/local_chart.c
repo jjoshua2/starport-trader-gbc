@@ -599,7 +599,7 @@ void st_draw_tracking(const STGame *g,uint8_t cursor,uint8_t tracked) ST_GAME_BA
     }
     gotoxy(0u,15u);printf("START on map: local");
     gotoxy(0u,16u);printf("SELECT: Clear");
-    gotoxy(0u,17u);printf("A: Track     B: Back");
+    ST_UI_FOOTER(ST_FOOTER_TRACK_BACK);
 }
 uint8_t st_tracking_key(const STGame *g,uint8_t key,uint8_t *cursor,uint8_t *tracked) ST_GAME_BANKED {
     uint8_t worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(g,worlds);

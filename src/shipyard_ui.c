@@ -67,6 +67,6 @@ void st_draw_ship_offer(const STGame *g,uint8_t chosen_ship,uint8_t confirm,uint
         gotoxy(0,16);
         if(confirm)printf("A: Confirm trade");
         else printf("SEL: Showroom");
-        st_ui_footer_text("A: OK        B: Back");
+        ST_UI_FOOTER(ST_FOOTER_OK_BACK);
         if(!choosing)st_draw_ship_portrait(chosen_ship);
 }

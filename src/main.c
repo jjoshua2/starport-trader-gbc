@@ -349,7 +349,7 @@ static void draw(void){
         gotoxy(0,7);printf("career in slot %u?",(unsigned)(st_sram_selected_slot()+1u));
         gotoxy(0,10);printf("Rankings are kept.");
         gotoxy(0,15);printf("A: Start new career");
-        st_ui_footer_text("           B: Cancel");
+        ST_UI_FOOTER(ST_FOOTER_CANCEL);
         return;
     }
     if(page==PAGE_SHIP_LIST && !ship_details){st_draw_ship_showcase(&game,chosen_ship);return;}
@@ -382,7 +382,7 @@ static void draw(void){
 #endif
         st_draw_market_prices(&game,good,tab_sell);
         gotoxy(0,15);printf("%s",tab_sell ? "L/R: Tabs SEL: Dump" : "L/R: Buy / sell");
-        st_ui_footer_text("             B: Back");
+        ST_UI_FOOTER(ST_FOOTER_BACK);
 #ifdef ST_UI_FONT_PREVIEW
 #ifndef ST_HUB_RESIDENT_REFERENCE
         if(!(terminal_report_roundtrip&ST_HUB_RETAIN_EMPHASIS))

@@ -162,7 +162,7 @@ void st_draw_name_editor(void) __banked {
         gotoxy(0,12);printf("U/D: Change letter");
         draw_duplicate(14u);
         gotoxy(0,15);printf("A: Accept name");
-        st_ui_footer_text("           B: Cancel");
+        ST_UI_FOOTER(ST_FOOTER_CANCEL);
         return;
     }
     gotoxy(0,0);printf("CHOOSE CAPTAIN");
@@ -175,7 +175,7 @@ void st_draw_name_editor(void) __banked {
     gotoxy(0,12);printf("START: Refresh");
     gotoxy(0,13);printf("SELECT: Custom");
     draw_duplicate(15u);
-    st_ui_footer_text("A: Accept    B: Back");
+    ST_UI_FOOTER(ST_FOOTER_ACCEPT_BACK);
 }
 void st_name_picker_prepare(char *name,uint32_t seed,uint8_t has_save) __banked {
     uint8_t f[ST_CAPTAIN_NAME_CHOICES],l[ST_CAPTAIN_NAME_CHOICES],i;

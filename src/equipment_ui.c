@@ -107,7 +107,7 @@ void st_draw_equipment_buy(const STGame *g,uint8_t cat,uint8_t item,uint8_t conf
         gotoxy(0,16);printf(confirm?"A: Confirm buy":"L/R:Type Up/Dn:Item");
         st_ui_color_row(8u,ST_UI_INFO);
     }
-    st_ui_footer_text(status==ST_TRADE_OK?"A: OK        B: Back":"             B: Back");
+    ST_UI_FOOTER(status==ST_TRADE_OK?ST_FOOTER_OK_BACK:ST_FOOTER_BACK);
 }
 void st_draw_equipment_sell(const STGame *g,uint8_t cat,uint8_t slot,uint8_t confirm,uint8_t feedback,uint8_t partial) ST_GAME_BANKED {
     uint8_t cap=capacity(g,cat);
@@ -147,5 +147,5 @@ void st_draw_equipment_sell(const STGame *g,uint8_t cat,uint8_t slot,uint8_t con
     if(feedback==ST_TRADE_OK){gotoxy(0,14);printf("DONE");st_ui_color_row(14u,ST_UI_GOOD);}
     if(status==ST_TRADE_NO_SPACE)issue(status);
     if(!partial){gotoxy(0,16);printf(confirm?"A: Confirm sell":"L/R:Type Up/Dn:Slot");}
-    st_ui_footer_text(status==ST_TRADE_OK?"A: OK        B: Back":"             B: Back");
+    ST_UI_FOOTER(status==ST_TRADE_OK?ST_FOOTER_OK_BACK:ST_FOOTER_BACK);
 }

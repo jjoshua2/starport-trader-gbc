@@ -44,7 +44,7 @@ void st_draw_service_tip(const STGame *g,uint8_t yes) ST_GAME_BANKED {
     fill_bkg_rect_attributes(0u,yes?12u:11u,20u,1u,0u);
     gotoxy(0,13);printf("Change in Options.");
     gotoxy(0,16);printf("D-pad: Select");
-    st_ui_footer_text("A: Confirm     B: No");
+    ST_UI_FOOTER(ST_FOOTER_CONFIRM_NO);
     st_ui_footer_color(4u); /* 5..7 belong to header, icon, selection. */
     VBK_REG=VBK_TILES;
 }

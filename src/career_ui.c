@@ -74,7 +74,7 @@ void st_draw_save_slots(uint8_t selected) __banked{
             gotoxy(0,row+2u);printf("Day %u",(unsigned)days);
         }
     }
-    st_ui_footer_text("A: Select    B: Back");
+    ST_UI_FOOTER(ST_FOOTER_SELECT_BACK);
 }
 /* Palm ViewHighScores and EndOfGame display points / 50 as percent.
  * Keep raw scoring and ranking order untouched, including negative worth. */
@@ -195,7 +195,7 @@ void st_draw_career(const STGame *game,uint8_t retire) __banked {
         else {gotoxy(0,13);printf("Right: Stats");}
         gotoxy(0,15);printf("%s",retire ? "A: End career" : "A: Retire");
         if(!retire){gotoxy(0,16);printf("SEL: Quest log");}
-        st_ui_footer_text("             B: Back");
+        ST_UI_FOOTER(ST_FOOTER_BACK);
 }
 
 static const char *record_label(int16_t score){
@@ -236,7 +236,7 @@ void st_draw_commander_stats(const STGame *g) __banked {
     gotoxy(0,13);printf("Record: %s",record_label(g->police_score));
     if(g->police_score< -5)st_ui_color_row(13u,ST_UI_CAUTION);
     gotoxy(0,14);printf("Rep: %s",reputation_label(g->reputation));
-    st_ui_footer_text("             B: Back");
+    ST_UI_FOOTER(ST_FOOTER_BACK);
 }
 
 /* Nine physical slots and current hull/fuel fit without paging.
@@ -304,7 +304,7 @@ void st_draw_installed_gear(const STGame *g) __banked{
         gotoxy(0,16);printf("Fuel %u/%u",(unsigned)g->fuel,(unsigned)max);
         st_ui_color_row(16u,gear_condition(g->fuel,max));
     }
-    st_ui_footer_text("             B: Back");
+    ST_UI_FOOTER(ST_FOOTER_BACK);
     st_ui_color_row(17u,ST_UI_INFO);
 }
 
@@ -330,5 +330,5 @@ void st_draw_career_ending(const STGame *g) __banked {
     gotoxy(0,14);printf("Level: %s",level_names[g->difficulty]);
     gotoxy(0,15);printf("A: Rankings");
     gotoxy(0,16);printf("START: NEW GAME");
-    st_ui_footer_text("            B: Title");
+    ST_UI_FOOTER(ST_FOOTER_TITLE);
 }
