@@ -94,26 +94,38 @@ typedef struct {
 
 /* Channel 4 adds mechanical texture while the pulse and wave voices keep
  * their own envelopes. No noise on ordinary cursor/confirmation clicks. */
+static const STNoise noise_cues[ST_AUDIO_CUE_COUNT] = {
+    {0u, 0u, 0u}, /* ST_AUDIO_TITLE */
+    {0u, 0u, 0u}, /* ST_AUDIO_MOVE */
+    {0u, 0u, 0u}, /* ST_AUDIO_CONFIRM */
+    {0u, 0u, 0u}, /* ST_AUDIO_CANCEL */
+    {48u, 0x43u, 0x55u}, /* ST_AUDIO_WARP */
+    {16u, 0x53u, 0x2bu}, /* ST_AUDIO_COMBAT */
+    {0u, 0u, 0u}, /* ST_AUDIO_TRADE */
+    {0u, 0u, 0u}, /* ST_AUDIO_DENIED */
+    {16u, 0x32u, 0x3bu}, /* ST_AUDIO_SERVICE */
+    {8u, 0x32u, 0x2au}, /* ST_AUDIO_EQUIP */
+    {0u, 0u, 0u}, /* ST_AUDIO_QUEST */
+    {0u, 0u, 0u}, /* ST_AUDIO_ALERT */
+    {32u, 0x43u, 0x65u}, /* ST_AUDIO_EVADE */
+    {40u, 0x53u, 0x66u}, /* ST_AUDIO_WIN */
+    {56u, 0x73u, 0x75u}, /* ST_AUDIO_LOSS */
+    {0u, 0u, 0u}, /* ST_AUDIO_RESCUE */
+    {28u, 0x32u, 0x64u}, /* ST_AUDIO_LAND */
+    {0u, 0u, 0u}, /* ST_AUDIO_CONTACT */
+    {0u, 0u, 0u}, /* ST_AUDIO_SAVE */
+    {24u, 0x32u, 0x54u}, /* ST_AUDIO_DISCARD */
+    {25u, 0x63u, 0x45u}, /* ST_AUDIO_HIT */
+    {12u, 0x42u, 0x19u}, /* ST_AUDIO_SHIELD */
+    {12u, 0x21u, 0x12u}, /* ST_AUDIO_PAPER */
+};
+
 static void noise_for_cue(uint8_t cue) {
-    STNoise n;
-    switch (cue) {
-        case ST_AUDIO_WARP:    n.length=48u; n.envelope=0x43u; n.polynomial=0x55u; break;
-        case ST_AUDIO_COMBAT:  n.length=16u; n.envelope=0x53u; n.polynomial=0x2bu; break;
-        case ST_AUDIO_HIT:     n.length=25u; n.envelope=0x63u; n.polynomial=0x45u; break;
-        case ST_AUDIO_SHIELD:  n.length=12u; n.envelope=0x42u; n.polynomial=0x19u; break;
-        case ST_AUDIO_EVADE:   n.length=32u; n.envelope=0x43u; n.polynomial=0x65u; break;
-        case ST_AUDIO_WIN:     n.length=40u; n.envelope=0x53u; n.polynomial=0x66u; break;
-        case ST_AUDIO_LOSS:    n.length=56u; n.envelope=0x73u; n.polynomial=0x75u; break;
-        case ST_AUDIO_LAND:    n.length=28u; n.envelope=0x32u; n.polynomial=0x64u; break;
-        case ST_AUDIO_SERVICE: n.length=16u; n.envelope=0x32u; n.polynomial=0x3bu; break;
-        case ST_AUDIO_EQUIP:   n.length=8u;  n.envelope=0x32u; n.polynomial=0x2au; break;
-        case ST_AUDIO_DISCARD: n.length=24u; n.envelope=0x32u; n.polynomial=0x54u; break;
-        case ST_AUDIO_PAPER:   n.length=12u; n.envelope=0x21u; n.polynomial=0x12u; break;
-        default: return;
-    }
-    NR41_REG = (uint8_t)(64u - n.length);
-    NR42_REG = n.envelope;
-    NR43_REG = n.polynomial;
+    const STNoise *n = &noise_cues[cue];
+    if (!n->length) return;
+    NR41_REG = (uint8_t)(64u - n->length);
+    NR42_REG = n->envelope;
+    NR43_REG = n->polynomial;
     NR44_REG = AUDHIGH_RESTART | AUDHIGH_LENGTH_ON;
 }
 
@@ -468,6 +480,10 @@ void st_audio_set_scene(uint8_t scene) ST_AUDIO_BANKED {
 void st_audio_play(uint8_t cue) ST_AUDIO_BANKED {
     if (!sound_on || cue >= ST_AUDIO_CUE_COUNT) return;
     effects_clock = audio_now();
+    if (cue == ST_AUDIO_TITLE && music_scene == ST_MUSIC_TITLE && music_on) {
+        music_clock = effects_clock;
+        lead.frames = bass.frames = 44u;
+    }
     note = cues[cue];
     start_note();
     noise_for_cue(cue);
@@ -523,6 +539,13 @@ void st_audio_tick(void) ST_AUDIO_BANKED {
     elapsed = (uint16_t)(now - music_clock);
     music_clock = now;
     if (!elapsed || !sound_on || !music_on || music_scene == ST_MUSIC_NONE) return;
+    /* Most frames are inside the current note in both voices. Keep
+     * that hot path compact; call the catch-up walker only at a boundary. */
+    if (elapsed < lead.frames && elapsed < bass.frames) {
+        lead.frames -= (uint8_t)elapsed;
+        bass.frames -= (uint8_t)elapsed;
+        return;
+    }
     if (advance_track(&lead, elapsed, themes[music_scene].loop_frames, &period)) {
         NR12_REG = 0u;
         if (period != 0u) {

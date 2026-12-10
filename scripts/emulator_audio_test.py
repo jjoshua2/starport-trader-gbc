@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the Game Boy Color soundtrack, effects and sound settings."""
 from pathlib import Path
+import re
 import shutil
 import sys
 from tempfile import TemporaryDirectory
@@ -31,6 +32,23 @@ DOCK_ENVELOPE = 0x35
 ENCOUNTER_ENVELOPE = 0x23
 TITLE_ENVELOPE = 0x34
 NAVIGATION_ENVELOPE = 0x24
+
+
+def check_score_lengths():
+    """Each scene has a bounded, phase-aligned lead/bass loop."""
+    source = (Path(__file__).resolve().parents[1] / "src/audio.c").read_text()
+    themes = re.findall(r"\{(\w+)_melody,\s*\1_bass,\s*0x[0-9a-f]+u,\s*(\d+)u\}", source)
+    assert len(themes) == 8, themes
+    for name, total in themes:
+        for voice in ("melody", "bass"):
+            score = re.search(r"static const STMusicNote " + name + "_" + voice +
+                              r"\[\] = \{([\s\S]*?)\};", source)
+            assert score is not None, (name, voice)
+            notes = re.findall(r"\{([^,]+),\s*(\d+)u\}", score[1])
+            assert notes[-1] == ("0u", "0"), (name, voice, notes[-1])
+            durations = [int(duration) for _, duration in notes[:-1]]
+            assert all(1 <= n <= 64 for n in durations), (name, voice, durations)
+            assert sum(durations) == int(total), (name, voice, sum(durations), total)
 
 
 def tick_for_audio(emu, frames):
@@ -193,12 +211,15 @@ def expect_noise(emu, button, polynomial):
     assert not (emu.memory[NR52] & CHANNEL_4_ACTIVE), "Noise channel stuck on"
 
 
-def check_practice_noise(rom):
+def check_practice_noise(rom, muted=False):
     """Deterministic flight drill, no fabricated encounter or memory writes."""
     emu = start(rom)
     try:
         emu.tick(420, render=False)
         open_title_menu(emu)
+        if muted:
+            press(emu, "b")
+            assert not (emu.memory[NR52] & MASTER_ENABLE)
         press(emu, "right")
         press(emu, "select")
         assert "SEL: MUSIC OFF" in screen_lines(emu)
@@ -206,6 +227,13 @@ def check_practice_noise(rom):
         for button in ("down", "left", "a", "a", "right", "a"):
             press(emu, button)
         assert any("WARP TO" in line for line in screen_lines(emu))
+        if muted:
+            assert not tap(emu, "a"), "Muted warp produced audio"
+            assert not (emu.memory[NR52] & (MASTER_ENABLE | CHANNEL_4_ACTIVE))
+            emu.tick(180, render=False)
+            assert "TRAINING PORT B" in screen_lines(emu)
+            assert cartridge(emu) == before
+            return
         expect_noise(emu, "a", WARP_NOISE)
         assert "TRAINING PORT B" in screen_lines(emu)
         # Sell the one unit, service the training ship, fit the laser.
@@ -306,12 +334,14 @@ def check_persistence(rom):
 
 
 def main(build_rom):
+    check_score_lengths()
     with TemporaryDirectory(prefix="starport-audio-") as temp:
         rom = Path(temp) / "soundtrack.gbc"
         shutil.copyfile(build_rom, rom)
         check_dock_and_encounter(rom)
         check_music_off(rom)
         check_practice_noise(rom)
+        check_practice_noise(rom, muted=True)
         persistent=Path(temp)/"persistent.gbc"
         shutil.copyfile(build_rom,persistent)
         check_persistence(persistent)
