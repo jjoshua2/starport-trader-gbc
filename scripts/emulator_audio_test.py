@@ -25,6 +25,8 @@ MUSIC_ACTIVE = 0x05
 MASTER_ENABLE = 0x80
 DOCK_ENVELOPE = 0x35
 ENCOUNTER_ENVELOPE = 0x23
+TITLE_ENVELOPE = 0x34
+NAVIGATION_ENVELOPE = 0x24
 
 
 def tick_for_audio(emu, frames):
@@ -93,7 +95,10 @@ def check_dock_and_encounter(rom):
 
         assert tick_for_audio(emu, 24), "Title motif produced no audio samples"
         emu.tick(45, render=False)
-        assert not tick_for_audio(emu, 2), "Title motif did not end in silence"
+        assert not (emu.memory[NR52] & CHANNEL_2_ACTIVE), "Title motif did not finish"
+        check_music(emu, TITLE_ENVELOPE)
+        emu.tick(410, render=False)
+        check_music(emu, TITLE_ENVELOPE)
         open_title_menu(emu)
         tap(emu, "b")
         assert not (emu.memory[NR52] & MASTER_ENABLE), "Title B did not mute audio"
@@ -118,7 +123,9 @@ def check_dock_and_encounter(rom):
         press(emu, "b")
         for _ in range(12):
             open_hub_option(emu, "GALAXY MAP")
+            check_music(emu, NAVIGATION_ENVELOPE)
             press(emu, "a")
+            check_music(emu, NAVIGATION_ENVELOPE)
             press(emu, "a", settle=900)
             if "SPACE ENCOUNTER" in screen_lines(emu):
                 check_music(emu, ENCOUNTER_ENVELOPE)
@@ -255,7 +262,7 @@ def main(build_rom):
         persistent=Path(temp)/"persistent.gbc"
         shutil.copyfile(build_rom,persistent)
         check_persistence(persistent)
-    print("PASS: title and menu cues, looping dock and encounter music, music toggle and mute")
+    print("PASS: title/menu cues, title/navigation/dock/encounter music, bank/save effects, music toggle and mute")
 
 
 if __name__ == "__main__":
