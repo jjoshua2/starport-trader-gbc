@@ -15,12 +15,14 @@ from pathlib import Path
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
+import traceback
 import wave
 
 import numpy as np
 from pyboy import PyBoy
 from emulator_defeat_test import open_title_menu, open_hub_option, press, screen_lines, title_state
 from emulator_interrupted_save import cartridge
+from emulator_quest_offers_review import configure as configure_production_story
 
 NR12, NR22, NR43, NR51, NR52 = 0xFF12, 0xFF17, 0xFF22, 0xFF25, 0xFF26
 MUSIC, EFFECT, NOISE, MASTER = 0x05, 0x02, 0x08, 0x80
@@ -67,11 +69,16 @@ class Atlas:
         self.out = out
         self.commit = commit
         self.entries = []
+        self.failures = []
+        self.session_number = 0
         out.mkdir(parents=True, exist_ok=True)
         assert not (out / "manifest.json").exists(), "Choose a new audio atlas directory"
 
     @contextmanager
     def session(self, fixture=None, boot=True):
+        self.session_number += 1
+        first_entry = len(self.entries)
+        session_id = f"{self.session_number}: {fixture or 'fresh career'}"
         with TemporaryDirectory(prefix="starport-audio-atlas-") as tmp:
             rom = Path(tmp) / "capture.gbc"
             shutil.copyfile(self.rom, rom)
@@ -85,7 +92,20 @@ class Atlas:
                 if boot:
                     p.tick(420, render=False)
                     assert title_state(p) is not None, screen_lines(p)
-                yield p
+                try:
+                    yield p
+                except Exception as exc:
+                    # Keep independent later scenarios runnable. A failed
+                    # session is explicitly provisional, not a pass.
+                    self.failures.append({"session": session_id, "error": str(exc)})
+                    traceback.print_exc()
+                    for entry in self.entries[first_entry:]:
+                        entry["scenario_verified"] = False
+                else:
+                    for entry in self.entries[first_entry:]:
+                        entry["scenario_verified"] = True
+                for entry in self.entries[first_entry:]:
+                    entry["session"] = session_id
             finally:
                 p.stop(save=False)
 
@@ -197,11 +217,29 @@ class Atlas:
                            button=button, effect=envelope, noise=polynomial)
 
     def finish(self):
-        expected = {"music-" + name for name in THEMES}
-        assert expected == {e["name"] for e in self.entries if e["category"] == "music"}
-        assert len({e["sha256"] for e in self.entries if e["category"] == "music"}) == len(THEMES)
-        assert {p.name for p in self.out.glob("*.wav")} == {e["file"] for e in self.entries}
+        expected_music = {"music-" + name for name in THEMES}
+        expected = expected_music | {"title-motif-and-entrance", "mix-continuous-combat", "mute-warp"} | {
+            "sfx-" + name for name in (
+                "bank-borrow", "bank-repay", "denied", "save",
+                "real-market-buy", "real-market-sell", "real-service", "quest-reward",
+                "navigation-click", "buy", "warp", "sell", "service",
+                "equipment", "laser", "shield-impact", "opponent-destruction",
+            )
+        }
+        actual = {e["name"] for e in self.entries}
+        missing = sorted(expected - actual)
+        unexpected = sorted(actual - expected)
+        if missing or unexpected or len(actual) != len(self.entries):
+            self.failures.append({"session": "atlas inventory", "error":
+                f"missing={missing}, unexpected={unexpected}, duplicates={len(self.entries)-len(actual)}"})
+        if len({e["sha256"] for e in self.entries if e["category"] == "music"}) != len(THEMES):
+            self.failures.append({"session": "music inventory", "error": "Eight distinct theme hashes required"})
+        if {p.name for p in self.out.glob("*.wav")} != {e["file"] for e in self.entries}:
+            self.failures.append({"session": "WAV inventory", "error": "Extra or missing WAV files"})
+        complete = not self.failures and all(e.get("scenario_verified") is True for e in self.entries)
         manifest = {
+            "complete": complete, "expected_clip_count": len(expected),
+            "missing_clips": missing, "failures": self.failures,
             "source_commit": self.commit, "rom_sha256": sha(self.rom),
             "emulator": "PyBoy " + importlib.metadata.version("pyboy"),
             "audio_format": "stereo 16-bit PCM WAV, unnormalized signed 8-bit emulator samples scaled by 256",
@@ -212,6 +250,9 @@ class Atlas:
         write_listening_page(self.out, manifest)
         lines = [
             "# Starport Trader — actual ROM audio atlas", "",
+            "**Complete native capture**" if complete else
+            "**PARTIAL DIAGNOSTIC CAPTURE — not a passing audio atlas.**",
+            f"Captured {len(self.entries)} of {len(expected)} planned clips.", "",
             f"Source: {self.commit}", f"ROM SHA-256: {manifest['rom_sha256']}", "",
             "Extract the complete artifact ZIP, then open [listen.html](listen.html) in your browser.",
             "The page uses only the local WAVs; no internet, external scripts or normalization.",
@@ -222,16 +263,24 @@ class Atlas:
             "20 ms windows, so short effects can be compared without their trailing silence.",
             "Rail hits are a screening signal, not proof of physical speaker clipping.",
             "Human listening and Chromatic verification remain open.", "",
-            "| Clip | Scenario | Seconds | Peak dBFS | RMS dBFS | Active RMS dBFS | Rail samples |",
-            "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
+            "| Clip | Scenario | Session verified | Seconds | Peak dBFS | RMS dBFS | Active RMS dBFS | Rail samples |",
+            "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |",
         ]
         for e in self.entries:
             peak = e["peak_dbfs"] if e["peak_dbfs"] is not None else "silence"
             rms = e["rms_dbfs"] if e["rms_dbfs"] is not None else "silence"
             active_rms = e["active_rms_dbfs"] if e["active_rms_dbfs"] is not None else "silence"
-            lines.append(f"| [{e['name']}]({e['file']}) | {e['scenario']} | {e['seconds']:.2f} | "
+            verified = "yes" if e.get("scenario_verified") else "incomplete"
+            lines.append(f"| [{e['name']}]({e['file']}) | {e['scenario']} | {verified} | {e['seconds']:.2f} | "
                          f"{peak} | {rms} | {active_rms} | {e['rail_samples']} |")
+        if self.failures:
+            lines.extend(["", "## Capture failures", ""])
+            for failure in self.failures:
+                lines.append(f"- {failure['session']}: {failure['error']}")
         (self.out / "README.md").write_text("\n".join(lines) + "\n")
+        if not complete:
+            raise AssertionError(f"PARTIAL audio atlas: {len(self.entries)}/{len(expected)} clips; "
+                                 f"{len(self.failures)} failures; see manifest.json")
         print(f"PASS: captured {len(self.entries)} actual-ROM clips, including all eight music scenes", flush=True)
 
 
@@ -260,6 +309,9 @@ def write_listening_page(out, manifest):
         'dt,dd{margin:0} dd{font-variant-numeric:tabular-nums} .rail{color:#ffd08c}',
         '</style></head><body>',
         '<h1>Starport Trader audio review</h1>',
+        '<p><strong>Complete native capture.</strong></p>' if manifest["complete"] else
+        '<p class="rail"><strong>PARTIAL DIAGNOSTIC CAPTURE.</strong> '
+        'Some scenarios failed. Only listen for debugging; this is not a passing atlas.</p>',
         '<p>Actual Game Boy Color ROM recordings. Keep the player volume the same for comparisons; '
         'the audio has not been normalized. Extract the whole ZIP before opening this page.</p>',
         '<p class="meta">Commit <code>' + escape(manifest["source_commit"]) + '</code><br>ROM SHA-256 <code>'
@@ -282,6 +334,7 @@ def write_listening_page(out, manifest):
             lines.extend([
                 '<article><h3>' + name + '</h3>',
                 '<div class="meta">' + escape(entry["scenario"]) + '</div>',
+                '<div class="rail">Incomplete scenario; not verified.</div>' if not entry.get("scenario_verified") else '',
                 '<audio controls preload="none" aria-label="' + name + '" src="' + file + '">'
                 '<a href="' + file + '">Download WAV</a></audio>',
                 '<dl><dt>Duration</dt><dd>' + f'{entry["seconds"]:.2f} s</dd>',
@@ -447,9 +500,18 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--commit", required=True)
     args = parser.parse_args()
+    # The default production ROM contains all ten batches of native
+    # illustrated quest dialogues. Use the exact same expected decoder
+    # configuration as emulator_production_quests.py; never infer labels
+    # from an arbitrary map or disable the actual tile/art assertions.
+    configure_production_story(10, True)
     atlas = Atlas(args.rom, args.planner, args.output, args.commit)
-    capture_music(atlas)
-    capture_effects(atlas)
+    try:
+        capture_music(atlas)
+        capture_effects(atlas)
+    except Exception as exc:
+        atlas.failures.append({"session": "capture setup", "error": str(exc)})
+        traceback.print_exc()
     atlas.finish()
 
 
