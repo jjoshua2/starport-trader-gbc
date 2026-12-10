@@ -21,6 +21,10 @@ uint8_t st_sram_load_legacy_entry(STLegacyEntry *entry,uint8_t position) __banke
  * A save must name the originating player; stale selections are refused. */
 uint8_t st_sram_load_achievement_profile(STGame *g,STAchievementState *achievement) __banked;
 uint8_t st_sram_save_achievement_profile(uint8_t expected_slot,const STGame *g,const STHighScores *scores,STAchievementState *achievement) __banked;
+/* Atomic, profile-local Flight School journal outside both career records.
+ * This sandbox completion is independent of any current career. */
+#define ST_SRAM_TRAINING_OFFSET (ST_SAVE_RAM_BANK_BYTES-3u)
+uint8_t st_sram_training_complete(uint8_t expected_slot) __banked;
 /* Passive title/profile read; not a substitute for semantic resume recovery. */
 uint8_t st_sram_read_achievements(STAchievementState *achievement) __banked;
 #else

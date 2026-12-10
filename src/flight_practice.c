@@ -11,6 +11,10 @@
 #include "ui_input.h"
 #include "ui_colors.h"
 #include "game.h" /* share actual fast-cadence constant only */
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "achievement_live.h"
+static uint8_t new_award;
+#endif
 
 enum { OFF, PORT_A, BUY, BUY_QTY, DEPART, MAP, WARP, PORT_B, SELL,
        SELL_QTY, SERVICE, EQUIP, FIT, COMBAT, AUTO_READY, AUTO_RUN,
@@ -19,6 +23,10 @@ enum { BOOST_SEEN=1u, RELEASE_SEEN=2u };
 /* Eleven bytes of transient state; deliberately not a saved career. */
 static uint8_t stage,choice,quantity,cargo,fuel,hull,rounds,flags,started;
 static uint16_t credits;
+#if defined(ST_ACHIEVEMENT_SAVE_LAB) || defined(ST_ACHIEVEMENT_LAB)
+static uint8_t completed;
+uint8_t st_practice_take_completed(void) __banked {uint8_t result=completed;completed=0u;return result;}
+#endif
 static const palette_color_t practice_palette[4]={
     RGB(1,4,9),RGB(8,14,20),RGB(19,23,25),RGB(31,29,22)
 };
@@ -139,12 +147,26 @@ static void practice_panel(uint8_t art,uint8_t row){
 #define LASER_PRICE 2000u
 
 void st_practice_begin(void) __banked {
+#if defined(ST_ACHIEVEMENT_SAVE_LAB) || defined(ST_ACHIEVEMENT_LAB)
+    completed=0u;
+#endif
+#ifdef ST_ACHIEVEMENT_REVIEW
+    new_award=0u;
+#endif
     stage=PORT_A;choice=0u;quantity=1u;cargo=0u;fuel=10u;hull=100u;
     credits=3000u;rounds=flags=started=0u;
 }
 void st_practice_end(void) __banked {stage=OFF;}
 uint8_t st_practice_active(void) __banked {return stage!=OFF;}
 static uint8_t move_to(uint8_t next){
+#if defined(ST_ACHIEVEMENT_SAVE_LAB) || defined(ST_ACHIEVEMENT_LAB)
+    if(stage==SAVE && next==DONE){
+        completed=1u;
+#ifdef ST_ACHIEVEMENT_REVIEW
+        new_award=st_ach_live_training();completed=0u;
+#endif
+    }
+#endif
     stage=next;
     return 2u;
 }
@@ -341,8 +363,13 @@ uint8_t st_practice_draw(void) __banked {
         line(2u,"SAFE AT PORT");cash_line();
         line(7u,"START saves a real");
         line(8u,"career at the port.");
+#ifdef ST_ACHIEVEMENT_REVIEW
+        line(10u,"Only Flight School");
+        line(11u,"uses real storage.");
+#else
         line(10u,"Practice never");
         line(11u,"writes the cartridge.");
+#endif
         practice_panel(ART_SAVE,12u);
         line(15u,"START: SAVE (SIM)");
         break;
@@ -352,6 +379,10 @@ uint8_t st_practice_draw(void) __banked {
         line(6u,"No career changed.");
         line(8u,"Trade, travel and");
         line(9u,"combat controls.");
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(new_award){line(11u,"* FLIGHT SCHOOL! *");line(12u,"Achievement earned");st_ui_color_row(11u,ST_UI_CAUTION);}
+        else
+#endif
         line(11u,"Replay any time.");
         line(15u,"A / B: BACK TO HELP");
         st_ui_color_row(2u,ST_UI_GOOD);

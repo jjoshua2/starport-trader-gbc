@@ -41,10 +41,26 @@ uint8_t st_sram_select_slot(uint8_t slot) __banked {
 /* Hot accessor is callable from any selected ROM bank. */
 uint8_t st_sram_selected_slot(void) __nonbanked {return selected_slot;}
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
+/* The codeword has four set bits and is distinct from erased RAM. A
+ * single-bit error cannot turn an empty or valid token into another award.
+ * Separate from the career CRC because training can occur with no career.
+ * Every later career write also incorporates the award in the CRC record.
+ * Explicit profile reset must clear this byte along with the two records. */
+#define ST_TRAINING_COMPLETE 0xa5u
+typedef char st_training_fits[(2u*ST_SAVE_SLOT_BYTES<=ST_SRAM_TRAINING_OFFSET)?1:-1];
+static uint8_t training_earned(void){return ST_SRAM_BASE[ST_SRAM_TRAINING_OFFSET]==ST_TRAINING_COMPLETE;}
+uint8_t st_sram_training_complete(uint8_t expected_slot) __banked {
+    if(expected_slot!=selected_slot)return 0u;
+    ENABLE_RAM; SWITCH_RAM(selected_slot);
+    if(!training_earned())ST_SRAM_BASE[ST_SRAM_TRAINING_OFFSET]=ST_TRAINING_COMPLETE;
+    DISABLE_RAM;
+    return 1u;
+}
 uint8_t st_sram_load_achievement_profile(STGame *g,STAchievementState *achievement) __banked {
     uint8_t result;
     ENABLE_RAM; SWITCH_RAM(selected_slot);
     result=st_save_recover_achievements(g,achievement,ST_SRAM_BASE);
+    if(result && training_earned())st_ach_training_complete(achievement);
     DISABLE_RAM;
     return result;
 }
@@ -53,7 +69,16 @@ uint8_t st_sram_save_achievement_profile(uint8_t expected_slot,const STGame *g,c
     /* Refuse a delayed save from a previously selected player. */
     if(expected_slot!=selected_slot || !g || !achievement)return 0u;
     ENABLE_RAM; SWITCH_RAM(selected_slot);
-    result=st_save_store_achievement_slots(ST_SRAM_BASE,g,scores,achievement);
+    if(training_earned() && !st_ach_has(achievement->profile,ST_ACH_FLIGHT_SCHOOL)){
+        STAchievementState staged=*achievement;
+        /* Preserve failed-save semantics: do not modify the caller on error. */
+        if(!st_ach_state_valid(&staged))result=0u;
+        else{
+            st_ach_training_complete(&staged);
+            result=st_save_store_achievement_slots(ST_SRAM_BASE,g,scores,&staged);
+            if(result)*achievement=staged;
+        }
+    }else result=st_save_store_achievement_slots(ST_SRAM_BASE,g,scores,achievement);
     DISABLE_RAM;
     return result;
 }
@@ -62,6 +87,7 @@ uint8_t st_sram_read_achievements(STAchievementState *achievement) __banked {
     if(!achievement)return 0u;
     ENABLE_RAM; SWITCH_RAM(selected_slot);
     result=st_save_load_achievements(achievement,ST_SRAM_BASE);
+    if(training_earned()){st_ach_training_complete(achievement);result=1u;}
     DISABLE_RAM;
     return result;
 }

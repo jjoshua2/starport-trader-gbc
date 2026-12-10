@@ -194,6 +194,15 @@ $(ROM).build-config: FORCE_ROM_CONFIG
 	@printf '%s\n' "$(LCC)" $(GBC_CPPFLAGS) -Wm-yo$(ROM_BANKS) > "$@.tmp"
 	@if cmp -s "$@.tmp" "$@"; then rm "$@.tmp"; else mv -f "$@.tmp" "$@"; fi
 $(ROM): $(ROM).build-config scripts/build_gbc.py Makefile
+# Actual title/career/menu and SRAM integration review build. Never silently
+# enable the incomplete achievement event wiring in the ordinary game.
+ifeq ($(ACHIEVEMENT_REVIEW),1)
+ifneq ($(ROM_BANKS),256)
+$(error ACHIEVEMENT_REVIEW requires ROM_BANKS=256)
+endif
+override GBC_CPPFLAGS += -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW
+$(ROM): src/achievement_state.c src/achievement_state.h src/achievement_catalog.h src/achievement_catalog.def src/achievement_save.c src/achievement_save.h src/achievement_ui.c src/achievement_ui.h src/achievement_ui_gb.c src/achievement_ui_gb.h src/achievement_live.c src/achievement_live.h src/achievement_browser_gb.c
+endif
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
 $(ROM): src/audio.c src/audio.h
 $(ROM): src/encounter_ui.c src/encounter_ui.h src/wram_copy.h
@@ -541,9 +550,9 @@ build/achievement-core-review.gbc: src/save_crc_table.c $(PROFILE_SOURCES) $(ACH
 	mkdir -p build
 	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" -Isrc -DST_ACHIEVEMENT_SAVE_LAB -Wl-m -Wm-yC -Wm-yt0x1B -Wm-yo128 -Wm-ya4 -o $@ $(filter %.c,$^)
 
-build/test_achievement_sram: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/sram_gb.c src/sram_gb.h tests/test_achievement_sram.c tests/achievement_sram_host/gb/gb.h $(TEST_HEADERS)
+build/test_achievement_sram: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/sram_gb.c src/sram_gb.h src/achievement_live.c src/achievement_live.h tests/test_achievement_sram.c tests/achievement_sram_host/gb/gb.h $(TEST_HEADERS)
 	mkdir -p build
-	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB -Itests/achievement_sram_host $(filter %.c,$^) -o $@
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW -Itests/achievement_sram_host $(filter %.c,$^) -o $@
 
 build/test_achievement_experience: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_EXPERIENCE_FILES) tests/test_achievement_experience.c $(TEST_HEADERS)
 	mkdir -p build

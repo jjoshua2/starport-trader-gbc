@@ -97,7 +97,8 @@ static uint8_t detail(uint8_t id,const STAchView *v,uint8_t row,char out[21]){
         if(id==ST_ACH_PURIST)eligible&=(v->difficulty==4u && !v->mode && v->budget==20u);
         if(id==ST_ACH_QUICK_MOON)eligible&=v->days<=ST_ACH_MOONSHOT_DAYS;
         if(id==ST_ACH_LOW_COST_MOON)eligible&=!v->large_ship;
-        if(row==10u){add(out,!v->active?"No active career":eligible?"Still eligible":"Try a new career");return eligible?3u:4u;}
+        if(row==10u){add(out,!v->active?"No active career":!v->budget?"Tracking pending":eligible?"Still eligible":"Try a new career");return eligible?3u:4u;}
+        if(v->active && !v->budget)return 0u;
         if(row==11u && v->active){
             if(id==ST_ACH_QUICK_MOON){add(out,"Day ");fraction(out,v->days,ST_ACH_MOONSHOT_DAYS);}
             else if(id==ST_ACH_PEACEFUL)add(out,v->destroyed?"Ship destroyed":"No ships destroyed");

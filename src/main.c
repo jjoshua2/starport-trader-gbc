@@ -25,6 +25,10 @@
 #include "shipyard_ui.h"
 #include "ship_showcase.h"
 #include "sram_gb.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "achievement_live.h"
+#define st_sram_load(g) st_ach_live_load(g)
+#endif
 #include "galaxy_render.h"
 #include "local_chart.h"
 #include "local_chart_cache.h"
@@ -445,12 +449,20 @@ static void loading_speed(uint8_t fast){
 /* Every explicit checkpoint also flushes the pending port changes.
  * Do not alter the CRC writer, record sequence or family-bank selection. */
 static void save_active(void){
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(!st_ach_live_save(&game,0))return;
+#else
     st_sram_save(&game);
+#endif
     saved_game_status=ST_SAVE_ACTIVE;
     pending_save=0u;
 }
 static void save_result(void){
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(!st_ach_live_save(&game,&scores))return;
+#else
     st_sram_save_profile(&game,&scores);
+#endif
     saved_game_status=ST_SAVE_RESULT;
     pending_save=0u;
 }
@@ -511,6 +523,9 @@ static void start_new(void){
         enc_confirm=0u;enc_choice=0u;enc_good=0u;enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         jump_mode=map_local=0u;tracked_world=ST_SYSTEMS;target=game.current;
         page=PAGE_HUB;
+#ifdef ST_ACHIEVEMENT_REVIEW
+        st_ach_live_start();
+#endif
         save_active();maybe_service_tip();
     }else{
         page=PAGE_TITLE;
@@ -570,6 +585,12 @@ static void enter_port_map(uint8_t local){
 }
 static void press(uint8_t key){
     uint8_t limit;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if((page==PAGE_RANKINGS && key==J_SELECT) || (page==PAGE_CAREER && key==J_LEFT)){
+        st_ach_live_browse(page==PAGE_CAREER?&game:0);
+        ui_input.last_keys=joypad();st_ui_disarm(&ui_input);draw();return;
+    }
+#endif
 #ifdef ST_TITLE_ART_PREVIEW
     if(page==PAGE_TITLE){
         if(!title_menu){
@@ -1026,8 +1047,12 @@ static void press(uint8_t key){
                   if(enc_feedback!=ST_ENC_OUTCOME_INVALID && !game.encounter.active)save_active();
               }else{
                   if(dumping==1u)rc=st_game_dump(&game,good,quantity);
+#ifdef ST_ACHIEVEMENT_REVIEW
+                  else rc=st_ach_live_trade(&game,good,quantity,tab_sell);
+#else
                   else if(tab_sell)rc=st_game_sell(&game,good,quantity);
                   else rc=st_game_buy(&game,good,quantity);
+#endif
                   if(rc==ST_TRADE_OK)mark_dirty();
               }
            }

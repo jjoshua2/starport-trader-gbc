@@ -3,12 +3,15 @@
 #include <gb/gb.h>
 #include "sram_gb.h"
 #include "career.h"
+#include "achievement_live.h"
+#include "audio.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 static uint8_t ram[ST_SAVE_CAREERS][ST_SAVE_RAM_BANK_BYTES];
 static uint8_t before[ST_SAVE_CAREERS][ST_SAVE_RAM_BANK_BYTES];
 static uint8_t selected,enabled;
+static unsigned chimes;
 static STGame game,loaded;
 static STAchievementState state,first,second;
 static STHighScores scores;
@@ -16,6 +19,15 @@ void st_mock_enable_ram(void){assert(!enabled);enabled=1u;}
 void st_mock_disable_ram(void){assert(enabled);enabled=0u;}
 void st_mock_switch_ram(uint8_t bank){assert(enabled && bank<ST_SAVE_CAREERS);selected=bank;}
 volatile uint8_t *st_mock_ram_window(void){assert(enabled);return ram[selected];}
+/* Native test substitutes only mapper and audio hardware; runtime and
+ * game/codec functions are the actual review implementation. */
+void st_audio_play(uint8_t cue){assert(cue==ST_AUDIO_ACHIEVEMENT);++chimes;}
+uint8_t st_sram_load_progress(STProfileProgress *progress){
+    uint8_t result;
+    ENABLE_RAM;SWITCH_RAM(st_sram_selected_slot());
+    result=st_save_load_progress_slots(progress,ST_SRAM_BASE);
+    DISABLE_RAM;return result;
+}
 static void select_player(uint8_t player){
     assert(st_sram_select_slot(player));assert(!enabled);
     st_sram_restore_selected_slot();assert(!enabled && st_sram_selected_slot()==player);
@@ -35,6 +47,30 @@ int main(void){
     st_sram_restore_selected_slot();assert(st_sram_selected_slot()==0u && !enabled);
     st_scores_clear(&scores);
     assert(!st_sram_select_slot(ST_SAVE_CAREERS));
+    /* A genuinely empty selected profile earns training without a fake
+     * STGame, rankings, or a CRC career record. Save adoption is automatic. */
+    select_player(2u);
+    assert(!st_sram_training_complete(1u) && !enabled);
+    assert(st_sram_training_complete(2u) && !enabled);
+    assert(!st_save_has_slots(ram[2]));
+    memset(&state,0xff,sizeof(state));
+    assert(st_sram_read_achievements(&state) && st_ach_has(state.profile,ST_ACH_FLIGHT_SCHOOL));
+    assert(!st_ach_has(state.career,ST_ACH_FLIGHT_SCHOOL) && st_ach_state_valid(&state));
+    memcpy(before,ram,sizeof(ram));
+    assert(st_sram_training_complete(2u) && !memcmp(before,ram,sizeof(ram)));
+    select_player(1u);assert(!st_sram_read_achievements(&state));
+    select_player(2u);assert(st_sram_read_achievements(&state));
+    assert(st_game_new(&game,94999u,0u));memset(&state,0,sizeof(state));
+    assert(st_ach_capture_start(&state,&game,20u));
+    assert(st_sram_save_achievement_profile(2u,&game,&scores,&state));
+    assert(st_ach_has(state.profile,ST_ACH_FLIGHT_SCHOOL));
+    assert(st_save_load_achievements(&first,ram[2]) && st_ach_equal(&first,&state));
+    /* The journal is independent of career rollback, but a single bit
+     * corruption in an empty journal cannot fabricate an award. */
+    memset(ram[2],0,sizeof(ram[2]));ram[2][ST_SRAM_TRAINING_OFFSET]=0xa4u;
+    assert(!st_sram_read_achievements(&state));
+    memset(ram[2],0,sizeof(ram[2]));
+    select_player(0u);
     for(slot=0u;slot<ST_SAVE_CAREERS;slot++){
         select_player((uint8_t)slot);memset(&state,0xff,sizeof(state));
         assert(!st_sram_read_achievements(&state) && !enabled && st_ach_state_valid(&state));
@@ -82,6 +118,34 @@ int main(void){
         assert(st_ach_has(state.profile,ST_ACH_FLIGHT_SCHOOL)==(slot&1u));
         assert(st_ach_has(state.profile,ST_ACH_OPEN_BUSINESS)==!(slot&1u));
     }
+    /* Test the actual game-facing review runtime, not the isolated observer. */
+    memset(ram,0,sizeof(ram));select_player(0u);
+    {STAchView view;
+     st_ach_live_view(&view,0);assert(!view.active && !view.earned[0]);
+     assert(st_ach_live_training() && chimes==1u);
+     assert(!st_ach_live_training() && chimes==1u);
+     st_ach_live_view(&view,0);assert(view.earned[0]==1u && !view.active);
+     assert(!st_save_has_slots(ram[0]));
+     assert(st_game_new(&game,95600u,0u));st_ach_live_start();
+     assert(st_ach_live_save(&game,&scores));
+     assert(st_ach_live_trade(&game,ST_GOODS,1u,0u)!=ST_TRADE_OK);
+     st_ach_live_view(&view,&game);assert(view.earned[0]==1u && view.active);
+     for(good=0u;good<ST_GOODS;good++)if(st_ach_live_trade(&game,(uint8_t)good,1u,0u)==ST_TRADE_OK)break;
+     assert(good<ST_GOODS);
+     st_ach_live_view(&view,&game);assert(view.earned[0]==5u);
+     st_ach_live_view(&view,0);assert(view.earned[0]==1u); /* title shows only durable facts */
+     assert(st_ach_live_save(&game,&scores));
+     assert(st_ach_live_load(&loaded)==ST_RESTORE_OK && !memcmp(&game,&loaded,sizeof(game)));
+     st_ach_live_view(&view,&loaded);assert(view.earned[0]==5u);
+     select_player(1u);st_ach_live_view(&view,0);assert(!view.earned[0]);
+     assert(!st_ach_live_save(&game,&scores));
+     select_player(0u);assert(st_ach_live_load(&loaded)==ST_RESTORE_OK);
+     assert(st_game_new(&game,95601u,0u));st_ach_live_start();
+     assert(st_ach_live_save(&game,&scores));
+     st_ach_live_view(&view,&game);assert(view.earned[0]==5u && view.active);
+     assert(st_sram_read_achievements(&state) && !st_ach_has(state.career,ST_ACH_OPEN_BUSINESS));
+    }
     puts("PASS: real selected-player SRAM adapter; four profiles, CRC-valid semantic fallback, torn commits, rejection and restore");
+    puts("PASS: actual review runtime training, real trade, durable title view, live view and career replacement");
     return 0;
 }

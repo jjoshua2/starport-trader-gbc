@@ -12,12 +12,12 @@ static int mock_putchar(int c){return c;}
 #undef putchar
 void st_ui_colors_begin(uint8_t dark){(void)dark;}
 void st_ui_color_row(uint8_t row,uint8_t role){(void)row;(void)role;}
-/* Model the future adapter at the authoritative transition, not the button. */
+/* Exercise the same one-shot completion event consumed by the game. */
 static void input(STAchievementState *s,uint8_t key,uint8_t hit){
-    uint8_t prior=stage;
     mock_keys=key;
     st_practice_poll(key,hit);
-    if(prior!=DONE && stage==DONE)st_ach_training_complete(s);
+    if(st_practice_take_completed())st_ach_training_complete(s);
+    assert(!st_practice_take_completed());
 }
 static void tap(STAchievementState *s,uint8_t key){input(s,key,key);input(s,0u,0u);}
 void test_flight_school(void){

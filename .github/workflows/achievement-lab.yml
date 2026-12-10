@@ -11,6 +11,10 @@ on:
       - 'src/sram_gb.h'
       - 'scripts/emulator_achievement_ui.py'
       - 'scripts/emulator_achievement_core.py'
+      - 'scripts/emulator_achievement_integrated.py'
+      - 'src/main.c'
+      - 'src/career_ui.c'
+      - 'src/title_art.c'
       - 'src/audio.c'
       - 'src/audio.h'
       - 'tests/practice_host/**'
@@ -88,6 +92,23 @@ jobs:
         if: always()
         with:
           name: achievement-ui-native-screens
+          path: build/achievement-ui/
+  integrated-achievement-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - run: make ACHIEVEMENT_REVIEW=1 ROM=build/achievement-integrated-review.gbc
+      - run: python scripts/emulator_achievement_integrated.py build/achievement-integrated-review.gbc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-achievement-native-screens
           path: build/achievement-ui/
   moonshot:
     runs-on: ubuntu-latest

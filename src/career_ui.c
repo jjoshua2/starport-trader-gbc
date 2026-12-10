@@ -105,6 +105,9 @@ void st_draw_rankings(const STHighScores *scores) __banked{
             gotoxy(0,(uint8_t)(row+4u));printf("Day %u %s",(unsigned)entry->days,level_names[entry->difficulty]);
         }else printf("EMPTY");
     }
+#ifdef ST_ACHIEVEMENT_REVIEW
+    gotoxy(0,0);printf("SEL: ACHIEVEMENTS");
+#endif
     gotoxy(0,17);printf("A/B: TITLE");
 }
 
@@ -192,7 +195,11 @@ void st_draw_career(const STGame *game,uint8_t retire) __banked {
             st_ui_color_row(14u,ST_UI_CAUTION);
             st_ui_color_row(15u,ST_UI_DANGER);
         }
-        else {gotoxy(0,13);printf("RIGHT: STATS");}
+        else {gotoxy(0,13);printf("RIGHT: STATS");
+#ifdef ST_ACHIEVEMENT_REVIEW
+            gotoxy(0,14);printf("LEFT: ACHIEVEMENTS");
+#endif
+        }
         gotoxy(0,15);printf("%s",retire ? "A: END CAREER" : "A: RETIRE");
         if(!retire){gotoxy(0,16);printf("SEL: QUEST LOG");}
         gotoxy(0,17);printf("B: BACK");
