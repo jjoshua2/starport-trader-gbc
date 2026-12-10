@@ -29,7 +29,7 @@ jobs:
         run: make -j2 build/starport-trader-preview.gbc build/career-replay-planner
       - uses: actions/checkout@v4
         with:
-          ref: 479336a017fa1ddb48e1ded5511219195d89e3b8
+          ref: 6a53bcfa13ef2d36bae2d2e74d9ff7eaaee4f711
           path: baseline
       - name: Build comparison baseline
         run: make -C baseline -j2

@@ -125,7 +125,10 @@ def main(build_rom):
         attrs=lambda y:bytes(emulator.memory[1,0x9800+32*y:0x9800+32*y+20])
         assert attrs(0)==bytes([1])*17+bytes([14])*3
         assert attrs(4)==attrs(11)==bytes([4])*20
-        assert attrs(7)==attrs(15)==attrs(17)==bytes([1])*20
+        assert attrs(7)==attrs(15)==bytes([1])*20
+        assert attrs(17)==bytes([7])*20
+        assert bytes(emulator.memory[0,0x9800+32*17+14:0x9800+32*17+20])==bytes([96,0,34,65,67,75])
+        assert screen_lines(emulator)[17]=="B: Back",rows
         assert max(emulator.screen.image.convert("RGB").getpixel((159,23)))<100
         emulator.screen.image.save(out / "coverage-pod-guidance.png")
         press(emulator, "a")
