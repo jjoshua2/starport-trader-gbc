@@ -111,3 +111,28 @@ void st_news_turn(void) ST_GAME_BANKED {
     wait_vbl_done();
     st_audio_tick();
 }
+
+/* Dedicated newspaper controller, extracted unchanged from bank 5.
+ * B takes precedence even if A is pressed simultaneously. Up/Down never
+ * reveal an unpaid article; only a successful purchase marks the career
+ * dirty in the caller. Reaching the last paid story and pressing A closes
+ * the newspaper. No new saved fields, RNG, charge, or animation waits. */
+uint8_t st_news_input(STGame *g,uint8_t key,uint8_t *index,uint8_t *feedback) ST_GAME_BANKED {
+    if(key & J_B)return ST_NEWS_INPUT_EXIT;
+    if(!g->news_paid){
+        if(key & J_A){
+            *feedback=st_news_buy(g);
+            if(*feedback==ST_TRADE_OK)return ST_NEWS_INPUT_BOUGHT;
+        }
+        return ST_NEWS_INPUT_STAY;
+    }
+    {
+        STNewsStory story;
+        if((key & J_UP) && *index)--*index;
+        else if((key & (J_DOWN|J_A)) && st_news_story(g,(uint8_t)(*index+1u),&story)){
+            ++*index;
+            if(key & J_A)return ST_NEWS_INPUT_TURN;
+        }else if(key & J_A)return ST_NEWS_INPUT_EXIT;
+    }
+    return ST_NEWS_INPUT_STAY;
+}

@@ -43,3 +43,5 @@ CI's `starport-gbc-linker-debug` artifact includes `rom-bank-budget.json`, with 
 - [ ] Review #385 actual native before/after focus screenshots, full visual atlas and physical text readability; do not infer human visual approval from static contrast or emulator CI.
 
 - [ ] #385: verify every newspaper template's art routing, full headline and illustration, source contrast targets, and native title-case A/B footer alignment; audit remaining dense/art-embedded legends and scene-specific control palettes. Preserve one purchase per arrival. Review actual before/after ROM and physical Chromatic images.
+
+- [ ] #388 legacy-title diagnostic: confirm bank-5 headroom after moving newspaper key handling to bank 31; retain all original payment, page-turn, read-only navigation, save/reboot and screenshot assertions. Do not accept an overlap warning.

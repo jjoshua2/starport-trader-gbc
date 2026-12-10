@@ -4,4 +4,9 @@
 #include "news.h"
 void st_news_art(const STGame *g,const STNewsStory *story,uint8_t cover,uint8_t row) ST_GAME_BANKED;
 void st_news_turn(void) ST_GAME_BANKED;
+/* Keep newspaper navigation in its own bank. Main retains ownership of
+ * the active page and the autosave timer; BOUGHT marks dirty before the
+ * animation, TURN animates without touching persistent state. */
+enum { ST_NEWS_INPUT_STAY, ST_NEWS_INPUT_TURN, ST_NEWS_INPUT_BOUGHT, ST_NEWS_INPUT_EXIT };
+uint8_t st_news_input(STGame *g,uint8_t key,uint8_t *index,uint8_t *feedback) ST_GAME_BANKED;
 #endif

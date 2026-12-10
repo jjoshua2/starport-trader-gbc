@@ -80,3 +80,5 @@ The complete release still requires the hardware results documented in CHROMATIC
 - #385 candidate: higher contrast service-tip/service selection and enabled flight-option colors; static and actual-ROM A/B checks added. Pending CI, owner visual review and physical display validation. See [UI layout audit](UI_LAYOUT_AUDIT.md#text-contrast-385).
 
 - #385 follow-up: 158 headline-specific cover/interior pairs (316 distinct native cuts) on full visual ROMs, title-case edge-aligned A/B prompts, shared neutral footer on newspaper/tip/options/setup; native build and screenshot acceptance still pending. Small diagnostic ROMs retain compact art.
+
+- #388 legacy-title diagnostic follow-up: the prior run reported 49 overlapping bytes at 0x18000 (bank 6 boundary, after the crowded bank-5 gameplay controller). Extracted newspaper key dispatch into its existing bank-31 module, leaving page selection and dirty-before-animation ordering in main. No change to the paid edition, B priority, page navigation or animation policy. Production/legacy screenshot comparison had passed at 5ab9366; this new code still requires a fresh linker and controller run.
