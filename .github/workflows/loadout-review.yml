@@ -26,7 +26,7 @@ jobs:
       - run: make -j2 build/starport-trader-preview.gbc build/career-replay-planner
       - uses: actions/checkout@v4
         with:
-          ref: eaf99e6d4dffacf2eab8c469a94b25c95cfced1c
+          ref: 7af7dfb34675b0446d85adc235115ce0e0dc46b9
           path: baseline
       - run: make -C baseline -j2
       - run: python scripts/emulator_loadout_review.py baseline/build/starport-trader-preview.gbc build/starport-trader-preview.gbc build/career-replay-planner review
