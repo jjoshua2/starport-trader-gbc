@@ -1,0 +1,42 @@
+name: Native equipment panel comparison
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'Makefile'
+      - '.github/workflows/equipment-panel-review.yml'
+jobs:
+  comparison:
+    if: github.head_ref == 'ui/native-equipment-panels'
+    runs-on: ubuntu-latest
+    env:
+      ST_TEST_ALWAYS_DOUBLE_SPEED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/setup-gbdk
+        with:
+          clock-policy: build-default
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pyboy==2.9.0 pillow==11.3.0
+      - name: Verify deterministic native artwork
+        run: node scripts/generate_equipment_panels.mjs && git diff --exit-code -- src/equipment_panel_tiles.h
+      - name: Build candidate and fixture planner
+        run: make -j2 build/starport-trader-preview.gbc build/career-replay-planner
+      - uses: actions/checkout@v4
+        with:
+          ref: 479336a017fa1ddb48e1ded5511219195d89e3b8
+          path: baseline
+      - name: Build comparison baseline
+        run: make -C baseline -j2
+      - name: Capture and compare native equipment states
+        run: python scripts/emulator_equipment_panel_review.py baseline/build/starport-trader-preview.gbc build/starport-trader-preview.gbc build/career-replay-planner review
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-equipment-before-after
+          path: review/
