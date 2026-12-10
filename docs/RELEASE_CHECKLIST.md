@@ -54,4 +54,8 @@ CI's `starport-gbc-linker-debug` artifact includes `rom-bank-budget.json`, with 
 
 - #399 verified at `1736566`: 20 native newspaper comparisons and 20 unchanged trade panels; page/scan gains and one-payment rereads. Latest candidate also requires independent original-traversal and guard-byte checks plus native per-row newspaper contrast and all eight original #385 focus-state pixel comparisons. Do not substitute a prior green run for the new head or claim physical-display verification.
 
+- #399 focus test correction: preserve the inherited service heading footer (palette 1, measured 6.796:1) exactly; tips and Options must meet the stronger shared neutral-footer 12:1 standard. Do not lower the original selected-row thresholds or relax pixel parity. Fresh native result pending; eventual neutral service footer is a separate review.
+
 - [ ] Flight Academy action-footer follow-up: fresh native ROM and full controller practice route; verify exact graphical glyphs, per-stage labels, palette/contrast, no-op/Cancel semantics, original guide/art, simulated timing and live four-bank SRAM isolation. Inspect actual screenshot atlas before merging; no hardware approval inferred.
+
+- #403 `1bfc80fe`: both complete native practice routes passed, with 14/30-frame fast/medium cadence, four-bank SRAM isolation, pending-save preservation and cold resume. The combined UI and all-port reviews and GCC/Clang jobs also passed. Release capture failed only at its old credits footer label; updated the assertion to the actual Left: Back and graphical B: Back prompts. Integrated the parent's exact focus-test correction without changing runtime code. Fresh full CI remains required.

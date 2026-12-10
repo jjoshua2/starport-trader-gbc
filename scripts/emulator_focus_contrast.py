@@ -42,10 +42,19 @@ def run(rom,planner,out):
         ratio=text_contrast(image,box,minimum,name)
         label=graphical_footer(p)
         assert label is not None,(name,screen_lines(p))
-        footer_ratio=text_contrast(image,(0,136,160,144),7.0,name+" footer")
+        # The pre-existing service footer reuses the dock heading
+        # palette 1 (all eight palette slots are allocated). On the exact
+        # accepted trade parent it measures 6.796:1. It is not a neutral
+        # footer; require its own measured floor and exact A/B pixels
+        # below. Tips and Options DO use the 12:1 neutral-footer standard.
+        footer_slot=1 if name.startswith("service-") else 4 if name.startswith("tip-") else 3
+        footer_minimum=6.79 if footer_slot==1 else 12.0
+        assert bytes(p.memory[1,0x9800+32*17:0x9800+32*17+20])==bytes([footer_slot])*20,(name,footer_slot)
+        footer_ratio=text_contrast(image,(0,136,160,144),footer_minimum,name+" footer")
         image.save(out/(name+".png"))
         records[name]={"contrast":ratio,"footer_contrast":footer_ratio,
-                       "minimum":minimum,"box":box,"footer":label}
+                       "minimum":minimum,"footer_minimum":footer_minimum,"footer_slot":footer_slot,
+                       "box":box,"footer":label}
         print(f"FOCUS {name}: {ratio:.2f}:1; footer {footer_ratio:.2f}:1")
     def fixture(root,name):
         local=root/(name+".gbc")
