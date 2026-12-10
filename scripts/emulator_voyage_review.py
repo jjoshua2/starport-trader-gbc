@@ -65,6 +65,18 @@ def capture(rom,planner,out,candidate):
                 image.save(out/(fixture+".png"))
                 if candidate:
                     assert r[0].startswith("NAVIGATOR") and r[3].startswith("Target: "),r
+                    assert r[10]=="VOYAGE COSTS" and r[16]=="SELECT: AVG PRICES",r
+                    for y in (0,3,10):
+                        off=0x9800+32*y
+                        assert bytes(p.memory[1,off:off+20])==bytes([1])*20
+                    for y in (2,6):
+                        off=0x9800+32*y
+                        if y==2 or not r[6]:
+                            assert bytes(p.memory[0,off:off+20])==bytes([208])*20,(fixture,y,r)
+                            assert bytes(p.memory[1,off:off+20])==bytes([2])*20
+                        else:
+                            assert r[6]=="KNOWN QUEST TARGET" and bytes(p.memory[1,off:off+20])==bytes([4])*20
+                    assert bytes(p.memory[1,0x9800+32*8:0x9800+32*8+20])==bytes([2])*15+bytes([6])*5
                     blocked=fixture.endswith("-blocked")
                     action="Jump" if fixture=="voyage-jump" else "Leave" if fixture=="voyage-wild" else "Warp"
                     assert r[17]==("B: Back" if blocked else f"A: {action} B: Back"),r

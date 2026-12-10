@@ -542,6 +542,26 @@ def screen_lines(emulator):
             rows[y]=read_console_span(emulator,y,0,15,preview=preview).strip()
         return rows
     if (footer is not None and rows[0].startswith("NAVIGATOR") and rows[3].startswith("Target: ")):
+        # Frame-by-frame arrival polls can observe old tiles after their
+        # attributes have been cleared (before the new vista is drawn).
+        # Recognize the completed navigator by its actual ownership
+        # signature, not lingering text and keycaps alone. Do not decode
+        # mixed frames; the dedicated settled-screen tests independently
+        # require all of these physical cells and exact logical fields.
+        def voyage_attrs(y):
+            off=0x9800+32*y
+            return bytes(emulator.memory[1,off:off+20])
+        gauge_off=0x9800+32*8+15
+        rule_off=0x9800+32*2
+        if (rows[10]!="VOYAGE COSTS" or rows[16]!="SELECT: AVG PRICES" or
+            any(voyage_attrs(y)!=bytes([1])*20 for y in (0,3,10)) or
+            voyage_attrs(2)!=bytes([2])*20 or voyage_attrs(17)!=bytes([7])*20 or
+            voyage_attrs(8)!=bytes([2])*15+bytes([6])*5 or
+            bytes(emulator.memory[0,rule_off:rule_off+20])!=bytes([208])*20 or
+            not all(212<=v<=220 for v in emulator.memory[0,gauge_off:gauge_off+5])):
+            return rows
+        if bytes(emulator.memory[0,0x9800+32*6:0x9800+32*6+20])==bytes([208])*20 and voyage_attrs(6)!=bytes([2])*20:
+            return rows
         for y in (2,6):
             off=0x9800+32*y
             if bytes(emulator.memory[0,off:off+20])==bytes([208])*20:
