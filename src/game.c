@@ -6,6 +6,9 @@
  * Port diverges until full ship/skill/quest/pirate systems have been added.
  */
 #include "game.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "scenario_rules.h"
+#endif
 #ifdef ST_CHALLENGE_LAB
 #include "challenge_lab.h"
 #endif
@@ -106,6 +109,8 @@ void st_game_quotes(STGame *g) ST_GAME_BANKED {
             if(market.tech<st_goods[i].tech_production ||
 #ifdef ST_CHALLENGE_LAB
                !st_lab_export_allowed(g->galaxy.systems[g->current].x,i) ||
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+               !st_scenario_export(g->galaxy.scenario,g->galaxy.systems[g->current].x,i) ||
 #endif
                (i==ST_GOOD_CRYSTALS && !st_politics[market.politics].crystals_ok) ||
                (i==ST_GOOD_BLASTERS && !st_politics[market.politics].blasters_ok)){
@@ -153,7 +158,11 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
 }
 uint8_t st_game_new_commander_budget(STGame *g,uint32_t seed,uint8_t difficulty,
     uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer,uint8_t budget) ST_GAME_BANKED {
-    if(budget<20u || budget>25u)return 0u;
+    return st_game_new_commander_scenario(g,seed,difficulty,pilot,fighter,trader,engineer,budget,ST_RULE_CLASSIC);
+}
+uint8_t st_game_new_commander_scenario(STGame *g,uint32_t seed,uint8_t difficulty,
+    uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer,uint8_t budget,uint8_t rule) ST_GAME_BANKED {
+    if(budget<20u || budget>25u || !st_scenario_valid(rule) || (rule==ST_RULE_IMPOSSIBLE_PLUS && difficulty!=4u))return 0u;
 #endif
     uint8_t start;
     if(!g || difficulty>=ST_DIFFICULTIES)return 0;
@@ -172,6 +181,9 @@ uint8_t st_game_new_commander_budget(STGame *g,uint32_t seed,uint8_t difficulty,
     strcpy(g->commander_name,"COMMANDER");
     g->preferences=ST_PREF_DEFAULT;
     if(!st_generate_galaxy(&g->galaxy,seed,difficulty))return 0;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    g->galaxy.scenario=rule;
+#endif
     start=st_find_start(&g->galaxy);
     if(start>=ST_SYSTEMS)return 0;
     g->current=start;g->credits=1000UL;st_game_mark_visited(g,start);
@@ -215,6 +227,10 @@ uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     /* Palm Cargo.c: only debt strictly above the ceiling bars a port purchase. */
     if(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL)return ST_TRADE_DEBT;
     sys=&g->galaxy.systems[g->current];price=g->buy_price[good];
+#ifdef ST_ACHIEVEMENT_REVIEW
+    /* Enforce even if a stale or externally constructed quote says otherwise. */
+    if(!st_scenario_export(g->galaxy.scenario,sys->x,good))return ST_TRADE_NONE;
+#endif
     if(!price || !sys->stock[good])return ST_TRADE_NONE;
     space=st_game_market_buy_space(g);
     if(!space)return ST_TRADE_NO_SPACE;

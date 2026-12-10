@@ -11,6 +11,9 @@
 #ifdef ST_CHALLENGE_LAB
 #include "challenge_lab.h"
 #define ST_PATROL_RANGE(n) st_lab_patrol_range(n)
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+#include "scenario_rules.h"
+#define ST_PATROL_RANGE(n) (scenario==ST_RULE_POLICE?(n)/2u:(n))
 #else
 #define ST_PATROL_RANGE(n) (n)
 #endif
@@ -67,6 +70,12 @@ uint8_t st_enc_session_civilian(STEncounterSession *s,uint16_t reputation,
 }
 uint8_t st_enc_session_patrol(STEncounterSession *s,uint16_t reputation,
     uint8_t player_cloak,uint8_t *inspected,STEncounterRoll roll,void *rng) ST_SESSION_BANKED {
+#ifdef ST_ACHIEVEMENT_REVIEW
+    return st_enc_session_patrol_rule(s,reputation,player_cloak,inspected,roll,rng,ST_RULE_CLASSIC);
+}
+uint8_t st_enc_session_patrol_rule(STEncounterSession *s,uint16_t reputation,
+    uint8_t player_cloak,uint8_t *inspected,STEncounterRoll roll,void *rng,uint8_t scenario) ST_SESSION_BANKED {
+#endif
     uint8_t enemy_cloak=opponent_cloaked(s);
     /* Traveler.c: a cloak works only against a weaker engineer.
      * An unarmed patrol's tentative disposition in Palm is overwritten by

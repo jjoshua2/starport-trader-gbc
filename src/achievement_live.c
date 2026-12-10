@@ -16,6 +16,7 @@
 #include "recovery.h"
 #include "trade_screen.h"
 #include "achievement_legacy.h"
+#include "scenario_rules.h"
 static STAchievementState live;
 /* The last successfully published record (plus the independent training
  * journal). Never celebrate a live-only award after a failed save. */
@@ -57,6 +58,9 @@ uint8_t st_ach_live_budget(uint8_t *max_difficulty) ST_ACH_BANKED {
     return st_ach_max_budget(wins);
 }
 uint8_t st_ach_live_create(STGame *g,uint32_t seed,uint8_t difficulty,const uint8_t skills[4],const char *name) ST_ACH_BANKED {
+    return st_ach_live_create_mode(g,seed,difficulty,skills,name,0u,0u);
+}
+uint8_t st_ach_live_create_mode(STGame *g,uint32_t seed,uint8_t difficulty,const uint8_t skills[4],const char *name,uint8_t mode,uint8_t scenario) ST_ACH_BANKED {
     STAchievementState prior,candidate;
     STProfileProgress progress;
     uint16_t wins=0u;
@@ -65,8 +69,10 @@ uint8_t st_ach_live_create(STGame *g,uint32_t seed,uint8_t difficulty,const uint
     for(i=0u;i<4u;i++){if(skills[i]<1u || skills[i]>10u)return 0u;budget+=skills[i];}
     if(st_sram_load_progress(&progress))wins=progress.moon_victories;
     (void)st_sram_read_achievements(&prior);
-    if(!st_ach_prepare_career(&prior,&candidate,wins,0u,0u,difficulty,budget,seed))return 0u;
-    if(!st_game_new_commander_budget(g,seed,difficulty,skills[0],skills[1],skills[2],skills[3],budget))return 0u;
+    if(mode==2u && !scenario)scenario=st_ach_discovery_offer(&prior,wins,seed);
+    if(!st_ach_prepare_career(&prior,&candidate,wins,mode,scenario,difficulty,budget,seed))return 0u;
+    if(!st_game_new_commander_scenario(g,seed,difficulty,skills[0],skills[1],skills[2],skills[3],budget,
+        st_scenario_engine_rule(candidate.mode,candidate.modifier_mask)))return 0u;
     if(!st_career_copy_name(g->commander_name,name) || !st_ach_capture_start(&candidate,g,budget))return 0u;
     live=candidate;live_slot=slot;prepared=0u;
     memset(durable,0,sizeof(durable));

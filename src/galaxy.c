@@ -10,6 +10,8 @@
 #include "galaxy.h"
 #ifdef ST_CHALLENGE_LAB
 #include "challenge_lab.h"
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+#include "scenario_rules.h"
 #endif
 #include <string.h>
 #ifndef __SDCC
@@ -465,6 +467,8 @@ uint8_t st_is_wormhole_route(const STGalaxy *g, uint8_t from, uint8_t to) ST_GAL
         if(g->wormholes[i]==from){
 #ifdef ST_CHALLENGE_LAB
             if(st_lab_reverse_wormholes() && g->wormholes[(uint8_t)((i+ST_WORMHOLES-1u)%ST_WORMHOLES)]==to)return 1u;
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+            if(g->scenario==ST_RULE_NETWORK && g->wormholes[i?i-1u:ST_WORMHOLES-1u]==to)return 1u;
 #endif
             return g->wormholes[(uint8_t)((i+1u)%ST_WORMHOLES)]==to;
         }
@@ -498,10 +502,14 @@ static uint8_t reachable_count_limit(const STGalaxy *g,uint8_t index,uint8_t tan
     return count;
 }
 uint8_t st_reachable_count(const STGalaxy *g,uint8_t index,uint8_t tank){
-#ifdef ST_CHALLENGE_LAB
+#if defined(ST_CHALLENGE_LAB) || defined(ST_ACHIEVEMENT_REVIEW)
     /* Count direct and both directed wormhole edges only once, using the
      * current Palm-correct rounded geometry. Keep the ROM path unchanged. */
+#ifdef ST_CHALLENGE_LAB
     if(st_lab_reverse_wormholes() && index<ST_SYSTEMS){
+#else
+    if(g->scenario==ST_RULE_NETWORK && index<ST_SYSTEMS){
+#endif
         uint8_t i,count=0u;
         for(i=0u;i<ST_SYSTEMS;i++)if(i!=index &&
            (st_is_wormhole_route(g,index,i) || st_within_travel_range(&g->systems[index],&g->systems[i],tank)))++count;

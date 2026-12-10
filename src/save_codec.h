@@ -17,7 +17,7 @@
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
 /* Achievement review format; incompatible with the ordinary pre-release format. */
 #include "achievement_state.h"
-#define ST_SAVE_VERSION 0xa917u
+#define ST_SAVE_VERSION 0xaa17u
 #define ST_SAVE_ACH_BYTES (ST_ACH_STATE_BYTES+ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES)
 #define ST_SAVE_NG_BYTES (ST_SCORE_HIGHSCORES*(ST_SAVE_SCORE_ENTRY_BYTES+3u))
 #else

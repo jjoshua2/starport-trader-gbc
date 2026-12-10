@@ -9,6 +9,9 @@
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
 #include "achievement_save.h"
 #include "achievement_rank.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "scenario_rules.h"
+#endif
 #endif
 #include "career.h"
 #include "news.h"
@@ -1238,6 +1241,10 @@ static uint8_t load_record(STGame *g,const volatile uint8_t *slot ST_LOAD_ACH_AR
      STAchievementState *decoded=achievement?achievement:&scratch;
      if(!st_ach_decode(decoded,&slot[(uint16_t)ST_SAVE_ACH_OFFSET(0u)]) ||
          (decoded->mode && decoded->mode_difficulty!=g->difficulty))return 0u;
+#ifdef ST_ACHIEVEMENT_REVIEW
+     if(decoded->mode>3u || !st_scenario_valid(g->galaxy.scenario) ||
+        g->galaxy.scenario!=st_scenario_engine_rule(decoded->mode,decoded->modifier_mask))return 0u;
+#endif
     }
 #endif
     /* Defensive normalization: never restore fuel beyond installed tanks. */
@@ -1497,6 +1504,10 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     /* Refuse bad evidence before invalidating even the older copy. */
     if(!g || !achievement || !st_ach_state_valid(achievement) ||
        (achievement->mode && achievement->mode_difficulty!=g->difficulty))return 0u;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(achievement->mode>3u || !st_scenario_valid(g->galaxy.scenario) ||
+       g->galaxy.scenario!=st_scenario_engine_rule(achievement->mode,achievement->modifier_mask))return 0u;
+#endif
 #endif
     ST_PROFILE_MARK(save_validated);
     /* Publish the entire game, rankings and permanent progress with one commit marker. */

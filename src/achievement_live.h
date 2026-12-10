@@ -10,6 +10,8 @@ void st_ach_live_start(const STGame *g) ST_ACH_BANKED;
 uint8_t st_ach_live_budget(uint8_t *max_difficulty) ST_ACH_BANKED;
 uint8_t st_ach_live_create(STGame *g,uint32_t seed,uint8_t difficulty,
     const uint8_t skills[4],const char *name) ST_ACH_BANKED;
+uint8_t st_ach_live_create_mode(STGame *g,uint32_t seed,uint8_t difficulty,
+    const uint8_t skills[4],const char *name,uint8_t mode,uint8_t scenario) ST_ACH_BANKED;
 uint8_t st_ach_live_finish(STGame *g,STHighScores *scores,uint8_t ending) ST_ACH_BANKED;
 void st_ach_draw_ng_rankings(void) ST_ACH_BANKED;
 uint8_t st_ach_live_save(const STGame *g,const STHighScores *scores) ST_ACH_BANKED;
