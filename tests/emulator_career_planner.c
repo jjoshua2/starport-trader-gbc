@@ -710,6 +710,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                !strcmp(type,"--continuous-shield-only") ||
                !strcmp(type,"--continuous-wreck") || !strcmp(type,"--continuous-wreck-auto") ||
                !strcmp(type,"--continuous-wreck-small") || !strcmp(type,"--continuous-wreck-medium") ||
+               !strcmp(type,"--continuous-audio-rescue") || !strcmp(type,"--continuous-audio-defeat") ||
                !strcmp(type,"--continuous-style-beam") || !strcmp(type,"--continuous-style-military") ||
                !strcmp(type,"--continuous-style-morgan") || !strcmp(type,"--continuous-style-wear")) {
         STGame trial;
@@ -717,6 +718,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         uint8_t act=!strcmp(type,"--continuous-flee")?ST_ENC_ACTION_FLEE:ST_ENC_ACTION_ATTACK;
         uint8_t low=(uint8_t)(!strcmp(type,"--continuous-low-hull"));
         uint8_t shield_only=(uint8_t)(!strcmp(type,"--continuous-shield-only"));
+        uint8_t fatal=!strcmp(type,"--continuous-audio-rescue")?1u:
+                      !strcmp(type,"--continuous-audio-defeat")?2u:0u;
         uint8_t wreck=!strcmp(type,"--continuous-wreck-auto")?2u:!strncmp(type,"--continuous-wreck",18u)?1u:0u;
         uint8_t style=!strcmp(type,"--continuous-style-beam")?1u:!strcmp(type,"--continuous-style-military")?2u:
                       !strcmp(type,"--continuous-style-morgan")?3u:!strcmp(type,"--continuous-style-wear")?4u:0u;
@@ -748,6 +751,15 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                 game.ship_type=2u;game.shield[0]=0;game.shield_strength[0]=shield_only?100u:4u;
             }
         }
+        if(fatal){
+            /* Select a legal initial state using the actual combat rules.
+             * The cartridge must still execute the terminal round itself. */
+            game.hull=1u;
+            game.services.escape_pod=(uint8_t)(fatal==1u);
+            game.services.insurance=0u;
+            s->opponent.ship.fighter=7u;
+            s->opponent.ship.weapon[0]=2;
+        }
         if(style){
             game.ship_type=2u;game.weapon[0]=style==4u?1u:style;
             s->opponent.ship.fighter=7u;s->opponent.ship.weapon[0]=style==4u?2u:0u;
@@ -775,6 +787,16 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         for(seed=1u;seed<10000u;seed++){
             uint8_t j;
             game.galaxy.rng_state=seed;trial=game;
+            if(fatal){
+                uint8_t result=st_game_encounter_action(&trial,act);
+                if(fatal==1u && result==ST_ENC_OUTCOME_RESCUED &&
+                   !trial.encounter.active && !trial.game_over &&
+                   !trial.services.escape_pod && trial.ship_type==0u &&
+                   trial.credits==500u)break;
+                if(fatal==2u && result==ST_ENC_OUTCOME_DESTROYED &&
+                   !trial.encounter.active && trial.game_over && !trial.hull)break;
+                continue;
+            }
             if(wreck){
                 /* For the auto case, first miss, then destroy through the
                  * actual privately prepared second round. Require cargo
