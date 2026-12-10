@@ -1,0 +1,14 @@
+// Rebuild the exact market variants from the checked-in native font.
+import {readFileSync,writeFileSync} from "node:fs";
+const file=new URL("../src/ui_font_tiles.h",import.meta.url);
+const font=Array.from(readFileSync(file,"utf8").match(/ui_font_tiles\[1520u\]\s*=\s*\{([\s\S]*?)\}/)[1].matchAll(/\d+/g),m=>Number(m[0]));
+if(font.length!==1520)throw Error("font length");
+const names=["Water","Furs","Food","Ore","Games","Blasters","Medicine","Machines","Crystals","Robots"];
+const remap=(c,invert)=>{const off=(c.charCodeAt(0)-32)*16,bytes=font.slice(off,off+16);if(bytes.length!==16||bytes.some((b,i)=>i%2===0&&b!==bytes[i+1]))throw Error("font bitplanes");return bytes.map((b,i)=>i%2===0?0:invert?(255-b):b)};
+const mild=Array.from("0123456789+-<").flatMap(c=>remap(c,false));
+const selected=names.map(n=>Array.from(n.padEnd(8)).flatMap(c=>remap(c,true)));
+const tab=Array.from(" SELL ").flatMap(c=>remap(c,true));
+const gauge=Array.from({length:9},(_,n)=>[0,0,0,0,255,0,0,((255<<(8-n))&255),0,((255<<(8-n))&255),255,0,0,0,0,0]).flat();
+const hex=arr=>Array.from({length:arr.length/16},(_,i)=>"    "+arr.slice(i*16,i*16+16).join(",")+",").join("\n");
+const header="/* Generated from the existing console font; no new artwork design.\n * GPL-2.0-or-later. See scripts/generate_market_profit_tiles.mjs. */\n#ifndef ST_MARKET_PROFIT_TILES_H\n#define ST_MARKET_PROFIT_TILES_H\nstatic const uint8_t profit_mild[13u*16u]={\n"+hex(mild)+"\n};\nstatic const uint8_t profit_selected[10][8u*16u]={\n"+selected.map((a,i)=>"    { /* "+names[i]+" */\n"+hex(a)+"\n    },").join("\n")+"\n};\nstatic const uint8_t profit_tab[6u*16u]={\n"+hex(tab)+"\n};\nstatic const uint8_t profit_gauge[9u*16u]={\n"+hex(gauge)+"\n};\n#endif\n";
+writeFileSync(new URL("../src/market_profit_tiles.h",import.meta.url),header);

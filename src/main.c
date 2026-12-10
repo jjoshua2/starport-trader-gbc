@@ -30,6 +30,7 @@
 #include "local_chart_cache.h"
 #include "local_chart_prepare.h"
 #include "trade_render.h"
+#include "market_profit_ui.h"
 #include "trade_dialog_ui.h"
 #include "trade_screen.h"
 #include "map_projection.h"
@@ -60,6 +61,8 @@ uint8_t st_main_menu_item=0;
 uint8_t st_main_good=0;
 uint8_t st_main_target=0;
 uint8_t st_main_tab_sell=0;
+uint8_t st_main_market_profit;
+static uint8_t market_select_held;
 uint8_t st_main_quantity=1;
 #ifdef ST_TITLE_ART_PREVIEW
 uint8_t st_main_title_menu; /* secondary menu only; never saved */
@@ -385,7 +388,8 @@ static void press(uint8_t key){
         if(st_main_page==PAGE_MARKET){
             old=st_main_good;
             st_main_good=key==J_UP?(st_main_good?st_main_good-1u:ST_GOODS-1u):(uint8_t)((st_main_good+1u)%ST_GOODS);
-            st_move_market_cursor(&st_main_game,old,st_main_good,st_main_tab_sell);
+            if(st_main_market_profit)st_move_market_profit(&st_main_game,old,st_main_good);
+            else st_move_market_cursor(&st_main_game,old,st_main_good,st_main_tab_sell);
             return;
         }
         if(st_main_page==PAGE_SHIP_LIST && !st_main_ship_details){
@@ -781,8 +785,8 @@ static void press(uint8_t key){
     }else if(st_main_page==PAGE_MARKET){
         if(key & J_UP)st_main_good=st_main_good?st_main_good-1:ST_GOODS-1;
         if(key & J_DOWN)st_main_good=(uint8_t)((st_main_good+1u)%ST_GOODS);
-        if(key & (J_LEFT|J_RIGHT))st_main_tab_sell^=1u;
-        if(key & J_B)st_main_page=PAGE_HUB;
+        if(key & (J_LEFT|J_RIGHT)){st_main_tab_sell^=1u;st_main_market_profit=0u;}
+        if(key & J_B){if(st_main_market_profit)st_main_market_profit=0u;else st_main_page=PAGE_HUB;}
         else if((key & J_SELECT) && st_main_tab_sell){
             if(st_game_dump_limit(&st_main_game,st_main_good)){st_main_dumping=1u;st_main_quantity=1u;st_main_page=PAGE_TRADE;}
             else st_audio_play(ST_AUDIO_DENIED);
@@ -1120,7 +1124,7 @@ void st_main_loop(void) ST_MAIN_BANKED {
     draw();
     st_audio_play(ST_AUDIO_TITLE);
     while(1){
-        uint8_t keys,hit,port_start,training=0u;
+        uint8_t keys,hit,port_start,market_select=ST_PORT_START_PASS,training=0u;
 #if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
         uint8_t arrival_before=st_main_arrival_frames,save_due;
 #endif
@@ -1130,9 +1134,16 @@ void st_main_loop(void) ST_MAIN_BANKED {
         keys=joypad();
         hit=st_ui_input(&ui_input,keys,repeat_mask());
         port_start=ST_PORT_START_PASS;
-        if(port_start_held || (hit&J_START))
+        if(market_select_held || (!port_start_held && (hit&J_SELECT) && st_main_page==PAGE_MARKET && st_main_tab_sell))
+            market_select=st_ui_market_select(&market_select_held,keys,hit,
+                st_main_page==PAGE_MARKET && st_main_tab_sell,J_SELECT);
+        if(market_select==ST_PORT_START_PASS && (port_start_held || (hit&J_START)))
             port_start=st_ui_port_start(&port_start_held,keys,hit,port_exit_allowed(),J_START);
-        if(port_start!=ST_PORT_START_PASS){
+        if(market_select!=ST_PORT_START_PASS){
+            if(market_select==ST_PORT_START_EXIT){
+                st_main_market_profit^=1u;st_audio_play(ST_AUDIO_CONFIRM);draw();st_ui_disarm(&ui_input);
+            }else if(market_select==ST_PORT_START_TAP){press(J_SELECT);st_ui_disarm(&ui_input);}
+        }else if(port_start!=ST_PORT_START_PASS){
             /* Consume the entire gesture before dispatch, including a
              * START held through the title transition. No duplicate save. */
             if(port_start==ST_PORT_START_EXIT){
@@ -1197,7 +1208,7 @@ void st_main_loop(void) ST_MAIN_BANKED {
         /* Input, music, actual save publication and combat win priority.
          * The dirty-save countdown itself is not work; useful idle ticks
          * in those five seconds are available for the chart. */
-        if(!keys && !hit && !training && !save_due && port_start==ST_PORT_START_PASS){
+        if(!keys && !hit && !training && !save_due && port_start==ST_PORT_START_PASS && market_select==ST_PORT_START_PASS){
             if(st_main_arrival_frames){
                 /* Only a committed, fully resolved arrival; no encounter,
                  * auto-service pending, or late animation frame. */
