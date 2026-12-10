@@ -18,10 +18,9 @@ static const char *const names[ST_MERC_ZEETHIBAL]={
     "Milete","Muri-L","Mystyc","Nandi","Orestes","Pancho","PS37","Quarck",
     "Sosumi","Uma","Wesley","Wonton","Yorvick","Zeethibal"
 };
-/* Six distinct original portrait silhouettes, each in five fixed ink
- * treatments, give every named crew member a stable unique identity.
- * No relationship between portrait/ink and skills, loyalty or quest state.
- * Art uses BG bank 1, tiles 0..27 and palettes 6/7 only on this page. */
+/* Thirty stable individual portraits: six base silhouettes with unique
+ * identity-specific features, not just palette changes. No relationship
+ * to skills, loyalty or quest state. BG1 tiles 0..55, palettes 6/7. */
 static const palette_color_t personnel_text[4]={RGB(1,4,9),RGB(8,13,19),RGB(20,23,25),RGB(31,29,22)};
 static const char *const skill_labels[4]={"Pilot","Fighter","Trade","Repair"};
 static void line(uint8_t y,const char *s){gotoxy(0,y);printf("%s",s);}
@@ -52,6 +51,7 @@ void st_draw_mercenary_roster(const STGame *g,uint8_t selected,uint8_t confirm,u
     st_ui_color_row(7u+selected,ST_UI_HEADING);
     id=selected==0u ? offer : g->mercenaries.aboard[selected-1u];
     st_personnel_draw_portrait(id);
+    st_personnel_draw_berths(4u,st_crew_occupied_berths(g),st_crew_capacity(g->ship_type),6u);
     if(id){
         for(i=0u;i<4u;i++){
             value=st_mercenary_skill(g,id,i);

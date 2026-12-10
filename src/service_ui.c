@@ -16,6 +16,7 @@ ST_PROFILE_POINT(hub_done)
 
 #include "service_ui.h"
 #include "crew.h"
+#include "personnel_art.h"
 #include "galaxy_render.h"
 #include "encounter_ui.h"
 #include "ui_colors.h"
@@ -119,18 +120,44 @@ void st_refresh_shipyard(const STGame *g,uint8_t selected,uint8_t feedback) ST_G
 }
 #endif
 void st_draw_crew_contracts(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED {
-    uint8_t i;
+    uint8_t i,j,row,value,remaining,aboard,used=st_crew_occupied_berths(g);
+    uint8_t cap=st_crew_capacity(g->ship_type);
+    st_ui_colors_begin(1u);
     gotoxy(0,3);printf("CREW CONTRACTS");
-    gotoxy(0,5);printf("Berths: %u/%u",(unsigned)st_crew_occupied_berths(g),
-                      (unsigned)st_crew_capacity(g->ship_type));
+    st_ui_color_row(3u,ST_UI_HEADING);
+    gotoxy(0,5);printf("Berths: %u/%u",(unsigned)used,(unsigned)cap);
+    st_personnel_draw_berths(5u,used,cap,ST_UI_INFO);
     gotoxy(0,6);printf("Wages: %u cr/warp",(unsigned)st_crew_wages(g));
-    for(i=0;i<ST_CREW_ROLES;i++){
-        gotoxy(0,(uint8_t)(8u+i));printf("%c%s",i==selected?'>':' ',skill_names[i]);
-        gotoxy(11,(uint8_t)(8u+i));
-        if(st_crew_has_role(g,i))printf("ABOARD");
+    st_ui_color_row(6u,ST_UI_INFO);
+    st_personnel_load_roles();
+    for(i=0u;i<ST_CREW_ROLES;i++){
+        row=7u+2u*i;
+        value=st_game_effective_skill(g,i);
+        aboard=st_crew_has_role(g,i);
+        gotoxy(0,row);putchar(i==selected?'>':' ');
+        gotoxy(2u,row);printf("%s",skill_names[i]);
+        gotoxy(11u,row);printf("%s",aboard?"ABOARD":"Vacant");
+        gotoxy(18u,row);printf("%2u",(unsigned)value);
+        if(i==selected)st_ui_color_row(row,ST_UI_HEADING);
+        else if(aboard)fill_bkg_rect_attributes(11u,row,6u,1u,ST_UI_GOOD);
+        VBK_REG=VBK_TILES;
+        set_bkg_tile_xy(1u,row,56u+i);
+        set_bkg_attribute_xy(1u,row,0x08u|(i==selected?ST_UI_HEADING:ST_UI_INFO));
+        /* Each lit pip is one actual effective skill point, including
+         * equipment/difficulty bonuses; no artificial 10-point ceiling. */
+        remaining=value;
+        for(j=0u;j<10u;j++){
+            uint8_t n=remaining>=2u?2u:remaining;
+            set_bkg_tile_xy(2u+j,row+1u,25u+n);
+            set_bkg_attribute_xy(2u+j,row+1u,0x08u|ST_UI_INFO);
+            remaining-=n;
+        }
+        VBK_REG=VBK_TILES;
     }
-    gotoxy(0,13);printf("Current skill: %u",(unsigned)st_game_effective_skill(g,selected));
     ship_feedback_line(feedback);
+    if(feedback==ST_TRADE_OK)st_ui_color_row(15u,ST_UI_GOOD);
+    else if(feedback!=ST_TRADE_NONE)st_ui_color_row(15u,ST_UI_CAUTION);
+    gotoxy(0,16);printf("Current skill: %u",(unsigned)st_game_effective_skill(g,selected));
     st_ui_action_footer(st_crew_has_role(g,selected)?ST_CTL_DISMISS:ST_CTL_NONE,ST_CTL_BACK,6u);
 }
 

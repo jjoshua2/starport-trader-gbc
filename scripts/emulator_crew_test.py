@@ -8,7 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from emulator_clock_policy import assert_speed
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, read_console_span
 from generate_hangar_tiles import HULLS, flight_sprite, tile_rows
 from emulator_interrupted_save import cartridge
 
@@ -95,6 +95,29 @@ def open_roster(emulator):
     assert "PERSONNEL ROSTER" in screen_lines(emulator), screen_lines(emulator)
 
 
+def assert_berth_icons(p,y,used,cap,palette):
+    off=0x9800+32*y+18
+    expected=bytes(55 if i>=cap else 54 if i<used else 53 for i in range(2))
+    assert bytes(p.memory[0,off:off+2])==expected
+    assert bytes(p.memory[1,off:off+2])==bytes([8|palette])*2
+
+
+def assert_contract_panel(p,selected,skills,occupied):
+    for i,value in enumerate(skills):
+        y=7+2*i
+        off=0x9800+32*y
+        assert p.memory[0,off+1]==56+i
+        assert p.memory[1,off+1]==(9 if i==selected else 10)
+        assert read_console_span(p,y,0,1)==(">" if i==selected else " ")
+        assert read_console_span(p,y,2,8).strip()==("PILOT","FIGHTER","TRADER","ENGINEER")[i]
+        assert read_console_span(p,y,11,6)==("ABOARD" if i in occupied else "Vacant")
+        assert int(read_console_span(p,y,18,2))==value
+        meter=0x9800+32*(y+1)+2
+        assert bytes(p.memory[0,meter:meter+10])==bytes(25+min(2,max(0,value-2*j)) for j in range(10))
+        assert bytes(p.memory[1,meter:meter+10])==bytes([10])*10
+    assert p.memory[0xff4f]&1==0
+
+
 def verify_personnel_panel(p, skills):
     """Actual background tiles, numeric meter values, and native pixels."""
     for i, value in enumerate(skills):
@@ -165,6 +188,7 @@ def verify_named_crew(build_rom, planner, out):
         wage = 3 * sum(skills)
         assert rows[14][:15].strip() == f"Pay: {wage} cr", rows
         verify_personnel_panel(emulator, skills)
+        assert_berth_icons(emulator,4,0,1,6)
         emulator.screen.image.save(out / "mercenary-hire.png")
         portrait=portrait_pixels(emulator)
         expected=panel_state(emulator)
@@ -180,6 +204,7 @@ def verify_named_crew(build_rom, planner, out):
         rows = screen_lines(emulator)
         assert "Crew: Alyssa" in rows and "Berths: 1/1" in rows, rows
         assert f"Wages: {wage} cr/warp" in rows, rows
+        assert_berth_icons(emulator,4,1,1,6)
         press(emulator, "b")
         assert "PORT REPORT" in screen_lines(emulator)
         # Report owns its normal palettes; no portrait or gauge bank-1 attrs.
@@ -367,12 +392,18 @@ def main(build_rom, planner):
         select_shipyard(emulator, "CREW")
         rows = screen_lines(emulator)
         assert "Berths: 1/1" in rows and "Wages: 24 cr/warp" in rows, rows
-        assert ">PILOT     ABOARD" in rows and "Current skill: 7" in rows, rows
+        assert "Current skill: 7" in rows, rows
+        assert_berth_icons(emulator,5,1,1,2)
+        assert_contract_panel(emulator,0,[7,5,5,5],{0})
+        before=cartridge(emulator)
         assert "A: Dismiss B: Back" in rows, rows
         emulator.screen.image.save(out / "saved-crew-contract.png")
         press(emulator, "down")
         vacant_role = screen_lines(emulator)
         assert vacant_role[17] == "B: Back", vacant_role
+        assert_contract_panel(emulator,1,[7,5,5,5],{0})
+        assert cartridge(emulator)==before, "Contract browsing wrote SRAM"
+        emulator.screen.image.save(out / "saved-crew-vacant-role.png")
         press(emulator, "a")
         assert screen_lines(emulator) == vacant_role, "A on a vacant role must do nothing"
         press(emulator, "up")
