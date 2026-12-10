@@ -101,7 +101,7 @@ void st_ach_core_fixture(void) __banked {
     prepare_legacy();
     DISABLE_RAM;gotoxy(0,1);printf("ACH CORE PASS");
     gotoxy(0,3);printf("4 SLOTS / 2 COPIES");gotoxy(0,5);printf("165 BYTE EXTENSION");
-    gotoxy(0,7);printf("LEGACY READY");
+    gotoxy(0,7);printf("LEGACY READY        "); /* erase galaxy progress suffix */
     for(;;)wait_vbl_done();
 }
 
