@@ -9,6 +9,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/release-acceptance.yml'
+      - 'Makefile'
+      - '.github/actions/setup-gbdk/action.yml'
       - 'scripts/write_acceptance_record.py'
       - 'scripts/verify_visual_evidence.py'
       - '.github/workflows/all-ui-review.yml'
@@ -24,6 +26,8 @@ on:
       - '.github/workflows/local-chart-benchmark.yml'
       - '.github/workflows/local-font-benchmark.yml'
       - '.github/workflows/local-precache-benchmark.yml'
+      - '.github/workflows/local-multislice-benchmark.yml'
+      - 'scripts/emulator_local_multislice.py'
       - '.github/workflows/local-context-benchmark.yml'
       - 'scripts/emulator_local_precache.py'
       - '.github/workflows/local-combined-benchmark.yml'

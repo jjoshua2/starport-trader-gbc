@@ -1,0 +1,57 @@
+name: Double-speed local chart idle scheduler
+on:
+  pull_request:
+    paths:
+      - 'Makefile'
+      - 'src/local_chart_prepare.c'
+      - 'scripts/emulator_local_multislice.py'
+      - '.github/workflows/local-multislice-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: local-multislice-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ST_TEST_ALWAYS_DOUBLE_SPEED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+        with:
+          clock-policy: build-default
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build same-clock single-slice control and shipping default
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          make ROM=build/local-single.gbc CLOCK_POLICY=double LOCAL_PRECACHE_SLICES=1 2>&1 | tee build/local-single.log
+          make ROM=build/local-multi.gbc CLOCK_POLICY=double 2>&1 | tee build/local-multi.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/local-{single,multi}.log; then exit 1; fi
+          if cmp -s build/local-single.gbc build/local-multi.gbc; then exit 1; fi
+          make build/career-replay-planner
+      - name: Explicit preview flag matches shipping default exactly
+        run: |
+          set -euo pipefail
+          make ROM=build/local-explicit.gbc CLOCK_POLICY=double LOCAL_PRECACHE_SLICES=1 GBC_CPPFLAGS=-DST_LOCAL_PRECACHE_MULTISLICE
+          cmp build/local-multi.gbc build/local-explicit.gbc
+      - name: Real-ROM readiness and exact interrupted/prepared chart comparison
+        run: python scripts/emulator_local_multislice.py build/local-multi.gbc build/local-single.gbc build/career-replay-planner --clock-pair
+      - name: Full ordinary gameplay regression on shipping default
+        timeout-minutes: 8
+        run: make ROM=build/local-multi.gbc CLOCK_POLICY=double test-emulator-parallel
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: local-multislice-failure-logs
+          path: |
+            build/emu-logs/*.log
+            build/local-single.log
+            build/local-multi.log
+          if-no-files-found: ignore

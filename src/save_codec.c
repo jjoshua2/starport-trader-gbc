@@ -20,6 +20,13 @@
 #include "cargo_quests.h"
 #include <stdint.h>
 #include <string.h>
+#include "interaction_profile.h"
+ST_PROFILE_POINT(save_validated)
+ST_PROFILE_POINT(save_encoded)
+ST_PROFILE_POINT(save_metadata)
+ST_PROFILE_POINT(save_crc_done)
+ST_PROFILE_POINT(save_published)
+
 
 #define ST_SAVE_NO_SLOT 2u
 #define ST_SCORE_ENDING_OFFSET (ST_SCORE_MAX_NAME+1u)
@@ -1438,9 +1445,11 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     if(!achievement || !st_ach_state_valid(achievement) ||
        (achievement->mode && achievement->mode_difficulty!=g->difficulty))return;
 #endif
+    ST_PROFILE_MARK(save_validated);
     /* Publish the entire game, rankings and permanent progress with one commit marker. */
     for(i=0;i<4u;i++)slot[i]=0;
     if(!write_game(slot+ST_SAVE_HEADER_BYTES,g))return;
+    ST_PROFILE_MARK(save_encoded);
     if(scores)write_scores(trailer,scores);
     else if(previous!=ST_SAVE_NO_SLOT){
         const volatile uint8_t *prev_trailer=ram+ST_SAVE_SCORE_OFFSET(previous);
@@ -1460,8 +1469,11 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     write16(slot,4u,ST_SAVE_VERSION);
     write16(slot,6u,(uint16_t)ST_SAVE_PAYLOAD_BYTES);
     write32(slot,8u,last+1u);
+    ST_PROFILE_MARK(save_metadata);
     write16(slot,12u,slot_checksum(slot));
+    ST_PROFILE_MARK(save_crc_done);
     slot[0]='S';slot[1]='T';slot[2]='G';slot[3]='1';
+    ST_PROFILE_MARK(save_published);
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
     *achievement=staged;
 #endif

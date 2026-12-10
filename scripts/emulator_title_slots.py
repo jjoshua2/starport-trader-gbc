@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 
+from emulator_clock_policy import speed_matches
 from emulator_defeat_test import boot, press, screen_lines, HUB_FOOTERS
 from emulator_interrupted_save import BANK, cartridge
 from emulator_title_art_review import arrays, verify_art, ROOT
@@ -67,7 +68,7 @@ def direct_resume(p,key):
             p.tick(1,render=False)
             if frame==2:p.button_release(key)
             rows=screen_lines(p)
-            if rows[17] in HUB_FOOTERS and "> MARKET" in rows and not p.memory[0xff4d]&0x80:
+            if rows[17] in HUB_FOOTERS and "> MARKET" in rows and speed_matches(p):
                 return frame
         raise AssertionError((key,"direct resume exceeded 12 frames",rows))
     finally:p.button_release(key)
