@@ -133,7 +133,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
                         st_main_game.game_over==ST_CAREER_RETIRED ? ST_MUSIC_RETIREMENT : ST_MUSIC_DEFEAT);
     else if(st_main_page==PAGE_TITLE || st_main_page==PAGE_SETUP || st_main_page==PAGE_NAME ||
 #ifdef ST_ACHIEVEMENT_REVIEW
-            st_main_page==PAGE_NG_RANKINGS ||
+            st_main_page==PAGE_NG_RANKINGS || st_main_page==PAGE_BONUS_CONFIRM ||
 #endif
             st_main_page==PAGE_RANKINGS || st_main_page==PAGE_SLOT_SELECT ||
             (st_main_page==PAGE_RESTART && (st_main_restart_origin==PAGE_TITLE || st_main_restart_origin==PAGE_SETUP)))
@@ -257,6 +257,29 @@ void st_main_draw(void) ST_MAIN_BANKED {
     if(st_main_page==PAGE_RANKINGS){st_sram_load_all_scores(&st_main_scores);st_draw_rankings(&st_main_scores);return;}
 #ifdef ST_ACHIEVEMENT_REVIEW
     if(st_main_page==PAGE_NG_RANKINGS){st_ach_draw_ng_rankings();return;}
+    if(st_main_page==PAGE_BONUS_CONFIRM){
+        uint8_t remaining=st_main_setup_points_remaining();
+        uint8_t used=(uint8_t)(st_main_setup_budget-remaining);
+        st_ui_colors_begin(0u);
+        gotoxy(0u,0u);printf("UNUSED SKILL POINTS");st_ui_color_row(0u,ST_UI_HEADING);
+        gotoxy(0u,3u);printf("Used: %u/%u",(unsigned)used,(unsigned)st_main_setup_budget);
+        gotoxy(0u,4u);printf("%u point%s unused",(unsigned)remaining,remaining==1u?"":"s");
+        st_ui_color_row(4u,ST_UI_CAUTION);
+        gotoxy(0u,6u);printf("Start without them?");
+        /* This build currently offers classic rules only. When scenario
+         * selection is wired, require unmodified mode here too. */
+        if(used==20u && st_main_setup_difficulty==4u){
+            gotoxy(0u,8u);printf("THE PURIST");st_ui_color_row(8u,ST_UI_GOOD);
+            gotoxy(0u,9u);printf("Eligible: win on");
+            gotoxy(0u,10u);printf("Impossible with 20");
+            gotoxy(0u,11u);printf("starting points.");
+        }else{
+            gotoxy(0u,8u);printf("Bonus points stay");
+            gotoxy(0u,9u);printf("available next run.");
+        }
+        st_draw_setup_action_footer(ST_SETUP_FOOTER_UNUSED);
+        return;
+    }
 #endif
     if(st_main_page==PAGE_RESTART){
         gotoxy(0,2);printf("START A NEW CAREER");

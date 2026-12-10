@@ -12,6 +12,7 @@ enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QU
 #ifdef ST_ACHIEVEMENT_REVIEW
 #define PAGE_LEGACY 48u
 #define PAGE_NG_RANKINGS 49u
+#define PAGE_BONUS_CONFIRM 50u
 extern uint8_t st_main_setup_budget,st_main_setup_max_difficulty;
 #endif
 extern STGame st_main_game;

@@ -4,7 +4,7 @@ import shutil
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from emulator_defeat_test import boot, press, screen_lines, open_title_menu, open_hub_option, title_state
+from emulator_defeat_test import boot, press, screen_lines, open_title_menu, open_hub_option, title_state, glyph_address, read_console_span
 from emulator_interrupted_save import select_bank, BANK, cartridge
 
 OUT = Path('build/achievement-ui')
@@ -16,6 +16,23 @@ def expect(p, *labels):
     for label in labels:
         assert label in rows, (label, rows)
     return rows
+
+
+def expect_footer(p, left, right):
+    """Check exact BG0 cap art, both label spans and the full dark footer."""
+    caps=bytes([60,60,102,102,219,219,219,219,195,195,219,219,90,90,60,60,
+                60,60,70,70,219,219,199,199,219,219,219,219,70,70,60,60])
+    row=bytes(p.memory[0,0x9a20:0x9a34])
+    attrs=bytes(p.memory[1,0x9a20:0x9a34])
+    assert attrs==bytes([7])*20,attrs
+    assert row[0]==(95 if left else 0),row
+    x=18-len(right)
+    assert row[x]==96,row
+    assert read_console_span(p,17,2,len(left))==left if left else 95 not in row
+    assert read_console_span(p,17,x+2,len(right))==right,row
+    for tile in (95,96):
+        at=glyph_address(p,tile);i=(tile-95)*16
+        assert bytes(p.memory[0,at:at+16])==caps[i:i+16],tile
 
 
 def snap(p, label):
@@ -49,6 +66,13 @@ def main(source, fixture):
             select_bank(p,0,1)
             setup(p)
             expect(p,'Allocate 20 points','Left: 0')
+            expect_footer(p,'Confirm','Back')
+            untouched=cartridge(p)
+            press(p,'left');expect(p,'Left: 1','Spend remaining pts')
+            expect_footer(p,'','Back')
+            press(p,'a');expect(p,'NEW COMMANDER','Left: 1')
+            assert cartridge(p)==untouched, 'under-20 allocation changed SRAM'
+            press(p,'right');expect(p,'Left: 0')
             press(p,'up');press(p,'right');press(p,'right')
             expect(p,'>LEVEL: HARD','Moon unlocks IMP.')
             snap(p,'locked')
@@ -56,9 +80,30 @@ def main(source, fixture):
             select_bank(p,1,0)
             setup(p)
             expect(p,'NG+ 21 points max','Used: 20/21','Bonus pts optional')
+            expect_footer(p,'Review','Back')
             snap(p,'optional')
-            press(p,'right');expect(p,'Used: 21/21')
+            untouched=cartridge(p)
+            press(p,'a')
+            rows=expect(p,'UNUSED SKILL POINTS','Used: 20/21','1 point unused','Bonus points stay')
+            expect_footer(p,'Continue','Edit')
+            assert 'THE PURIST' not in rows
+            press(p,'b');expect(p,'NEW COMMANDER','Used: 20/21')
             press(p,'up');press(p,'right');press(p,'right');expect(p,'>LEVEL: IMPOSSIBLE')
+            # Holding START must never accept the confirmation implicitly.
+            p.button_press('start');p.tick(120);p.button_release('start');p.tick(30)
+            expect(p,'UNUSED SKILL POINTS','THE PURIST','Eligible: win on','Impossible with 20')
+            expect_footer(p,'Continue','Edit')
+            snap(p,'purist-confirm')
+            press(p,'b');expect(p,'NEW COMMANDER','Used: 20/21','>LEVEL: IMPOSSIBLE')
+            # Title shortcut must not bypass the same unused-points prompt.
+            press(p,'b');open_title_menu(p);press(p,'start')
+            expect(p,'UNUSED SKILL POINTS','THE PURIST')
+            press(p,'a');expect(p,'START A NEW CAREER')
+            press(p,'b');expect(p,'NEW COMMANDER','Used: 20/21','>LEVEL: IMPOSSIBLE')
+            assert cartridge(p)==untouched, 'cancelled allocations changed SRAM'
+            press(p,'down');press(p,'right');expect(p,'Used: 21/21')
+            press(p,'up');expect(p,'>LEVEL: IMPOSSIBLE')
+            expect_footer(p,'Confirm','Back')
             snap(p,'bonus')
             press(p,'a');expect(p,'START A NEW CAREER');press(p,'a',settle=6000)
             expect(p,'Credits: 1000','SELECT: PORT INFO')
@@ -71,7 +116,7 @@ def main(source, fixture):
             expect(p,'1. RETIRED','Impossible / 21 pts','2. EMPTY')
             # Slot selector is global; all other career banks are untouched.
             assert cartridge(p)[BANK:]==initial[BANK:]
-            print('PASS: selected-profile NG+ setup, 21-point Impossible creation, real retirement, separate rank and cold reboot')
+            print('PASS: NG+ minimum/optional allocation confirmation, Purist hint, 21-point Impossible creation, real retirement, separate rank and cold reboot')
         finally:
             p.stop(save=False)
 

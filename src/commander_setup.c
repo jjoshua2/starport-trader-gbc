@@ -10,6 +10,8 @@
 #include "ui_colors.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
 #include "main_screen.h"
+#include "achievement_skin.h"
+#include <string.h>
 #endif
 #define CAREER_PAPER RGB(31,30,25)
 static const char *const skill_names[5]={"PILOT","FIGHTER","TRADER","ENGINEER","LEVEL"};
@@ -47,6 +49,29 @@ static void setup_text_row(uint8_t y,const char *s){
     VBK_REG=VBK_TILES;
     set_bkg_tiles(0u,y,20u,1u,tiles);
 }
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* Same native 8x8 caps, dark ink, spacing, and BG0 95/96 reservation
+ * as the shared action footer in PR #393. This text-only page owns
+ * palette 7 and the two tiles; its skill gauges use palette 6. */
+void st_draw_setup_action_footer(uint8_t prompt) __banked {
+    static const palette_color_t footer_ink[4]={RGB(2,4,10),RGB(8,12,19),RGB(19,22,24),RGB(31,30,25)};
+    static const char *const left[]={"","Review","Confirm","Continue"};
+    uint8_t row[20]={0},caps[32],n=2u,x;
+    const char *label,*right;
+    if(prompt>ST_SETUP_FOOTER_UNUSED)return;
+    right=prompt==ST_SETUP_FOOTER_UNUSED?"Edit":"Back";
+    label=left[prompt];
+    if(*label){row[0]=95u;while(*label)row[n++]=(uint8_t)(*label++-' ');}
+    x=(uint8_t)(18u-strlen(right));row[x]=96u;x+=2u;
+    while(*right)row[x++]=(uint8_t)(*right++-' ');
+    st_ach_skin_tile(ACH_A,0u,caps);st_ach_skin_tile(ACH_B,0u,caps+16u);
+    VBK_REG=VBK_TILES;set_bkg_data(95u,2u,caps);
+    set_bkg_palette(7u,1u,footer_ink);
+    set_bkg_tiles(0u,17u,20u,1u,row);
+    fill_bkg_rect_attributes(0u,17u,20u,1u,7u);
+    VBK_REG=VBK_TILES;st_ui_colors_claim();
+}
+#endif
 static void setup_summary(uint8_t remaining){
     fill_bkg_rect(0u,3u,20u,2u,0u);
 #ifdef ST_ACHIEVEMENT_REVIEW
@@ -56,8 +81,8 @@ static void setup_summary(uint8_t remaining){
         st_ui_color_row(3u,valid?ST_UI_GOOD:ST_UI_CAUTION);
         setup_text_row(4u,valid?(remaining?"Bonus pts optional":"All points assigned"):"Assign at least 20");
         st_ui_color_row(4u,valid?ST_UI_INFO:ST_UI_CAUTION);
-        setup_text_row(17u,valid?"A/START OK  B BACK":"SPEND POINTS  B BACK");
-        st_ui_color_row(17u,valid?ST_UI_INFO:ST_UI_CAUTION);
+        setup_text_row(15u,valid?"SEL: Name Start: OK":"SELECT: PICK NAME");
+        st_draw_setup_action_footer(!valid?ST_SETUP_FOOTER_BLOCKED:remaining?ST_SETUP_FOOTER_REVIEW:ST_SETUP_FOOTER_CONFIRM);
         return;
     }
 #endif
@@ -65,8 +90,13 @@ static void setup_summary(uint8_t remaining){
     st_ui_color_row(3u,remaining?ST_UI_CAUTION:ST_UI_GOOD);
     gotoxy(0u,4u);printf("%s",remaining?"Spend remaining pts":"All points assigned");
     st_ui_color_row(4u,remaining?ST_UI_CAUTION:ST_UI_INFO);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    setup_text_row(15u,remaining?"SELECT: PICK NAME":"SEL: Name Start: OK");
+    st_draw_setup_action_footer(remaining?ST_SETUP_FOOTER_BLOCKED:ST_SETUP_FOOTER_CONFIRM);
+#else
     setup_text_row(17u,remaining?"SPEND POINTS  B BACK":"A/START OK  B BACK");
     st_ui_color_row(17u,remaining?ST_UI_CAUTION:ST_UI_INFO);
+#endif
 }
 static void setup_help(uint8_t selected){
     fill_bkg_rect(0u,14u,20u,1u,0u);
@@ -107,7 +137,9 @@ void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selected,u
     }
     setup_summary(remaining);
     setup_help(selected);
+#ifndef ST_ACHIEVEMENT_REVIEW
     gotoxy(0u,15u);printf("SELECT: PICK NAME");
+#endif
     setup_text_row(16u,"LR CHANGE  UD SELECT");
 }
 /* Only selection or allocation changes; no console reset, asset load,
