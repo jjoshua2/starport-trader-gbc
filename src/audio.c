@@ -3,6 +3,7 @@
 /* Original Starport Trader audio. SPDX-License-Identifier: GPL-2.0-or-later */
 #include <gb/gb.h>
 #include "audio.h"
+#include "campaign.h" /* UI result codes only. */
 
 typedef struct {
     uint16_t period;
@@ -28,8 +29,61 @@ static const STNote warp[] = {
 static const STNote combat[] = {
     {1650u,3u,0x82u}, {1452u,4u,0x72u}, {1379u,7u,0x62u}, {0u,0u,0u}
 };
+/* Short native effects, independent of music and limited to channel 2. */
+static const STNote trade[] = {
+    {1849u,3u,0x53u}, {1923u,5u,0x52u}, {1990u,5u,0x42u}, {0u,0u,0u}
+};
+static const STNote denied[] = {
+    {1517u,5u,0x61u}, {1452u,8u,0x42u}, {0u,0u,0u}
+};
+static const STNote service[] = {
+    {1452u,3u,0x44u}, {1650u,3u,0x44u}, {1798u,8u,0x43u}, {0u,0u,0u}
+};
+static const STNote equip[] = {
+    {1602u,3u,0x55u}, {0u,2u,0x00u}, {1798u,3u,0x55u}, {1881u,7u,0x53u}, {0u,0u,0u}
+};
+static const STNote quest[] = {
+    {1547u,6u,0x63u}, {1714u,6u,0x53u}, {1798u,6u,0x53u}, {1849u,11u,0x54u}, {0u,0u,0u}
+};
+static const STNote alert[] = {
+    {1714u,5u,0x74u}, {0u,3u,0x00u}, {1547u,5u,0x64u}, {0u,3u,0x00u}, {1452u,8u,0x53u}, {0u,0u,0u}
+};
+static const STNote evade[] = {
+    {1379u,3u,0x65u}, {1547u,3u,0x54u}, {1714u,3u,0x53u}, {1849u,5u,0x42u}, {0u,0u,0u}
+};
+static const STNote win[] = {
+    {1650u,4u,0x64u}, {1750u,4u,0x64u}, {1849u,4u,0x64u}, {1923u,10u,0x54u}, {0u,0u,0u}
+};
+static const STNote loss[] = {
+    {1714u,5u,0x75u}, {1452u,5u,0x65u}, {1176u,14u,0x54u}, {0u,0u,0u}
+};
+static const STNote rescue[] = {
+    {1452u,6u,0x56u}, {0u,3u,0x00u}, {1798u,6u,0x56u}, {0u,3u,0x00u}, {1881u,8u,0x54u}, {0u,0u,0u}
+};
+static const STNote land[] = {
+    {1798u,5u,0x45u}, {1650u,5u,0x44u}, {1547u,8u,0x43u}, {0u,0u,0u}
+};
+static const STNote contact[] = {
+    {1750u,4u,0x66u}, {0u,3u,0x00u}, {1750u,6u,0x56u}, {0u,0u,0u}
+};
+static const STNote saved[] = {
+    {1714u,4u,0x46u}, {1849u,7u,0x45u}, {0u,0u,0u}
+};
+static const STNote discard[] = {
+    {1798u,3u,0x47u}, {1602u,3u,0x46u}, {1379u,6u,0x43u}, {0u,0u,0u}
+};
+static const STNote hit[] = {
+    {1379u,3u,0x76u}, {1176u,6u,0x55u}, {0u,0u,0u}
+};
+static const STNote shield[] = {
+    {1923u,3u,0x67u}, {1750u,4u,0x46u}, {0u,0u,0u}
+};
+static const STNote paper[] = {
+    {1881u,2u,0x37u}, {1650u,2u,0x36u}, {1849u,4u,0x35u}, {0u,0u,0u}
+};
 static const STNote *const cues[ST_AUDIO_CUE_COUNT] = {
-    title, move, confirm, cancel, warp, combat
+    title, move, confirm, cancel, warp, combat,
+    trade, denied, service, equip, quest, alert, evade, win, loss, rescue, land, contact, saved, discard, hit, shield, paper
 };
 
 typedef struct {
@@ -316,6 +370,48 @@ void st_audio_play(uint8_t cue) ST_AUDIO_BANKED {
     if (!sound_on || cue >= ST_AUDIO_CUE_COUNT) return;
     note = cues[cue];
     start_note();
+}
+
+void st_audio_result(uint8_t cue, uint8_t succeeded) ST_AUDIO_BANKED {
+    st_audio_play(succeeded ? cue : ST_AUDIO_DENIED);
+}
+
+void st_audio_encounter(uint8_t outcome, uint8_t action) ST_AUDIO_BANKED {
+    uint8_t cue;
+    switch (outcome) {
+        case ST_ENC_OUTCOME_INVALID: cue=ST_AUDIO_DENIED; break;
+        case ST_ENC_OUTCOME_WON: cue=ST_AUDIO_WIN; break;
+        case ST_ENC_OUTCOME_DESTROYED: cue=ST_AUDIO_LOSS; break;
+        case ST_ENC_OUTCOME_RESCUED: cue=ST_AUDIO_RESCUE; break;
+        case ST_ENC_OUTCOME_ESCAPED: cue=ST_AUDIO_EVADE; break;
+        case ST_ENC_OUTCOME_SEIZED:
+        case ST_ENC_OUTCOME_SURRENDERED:
+        case ST_ENC_OUTCOME_ARRESTED:
+        case ST_ENC_OUTCOME_ARTIFACT_LOST:
+        case ST_ENC_OUTCOME_LITTERING:
+        case ST_ENC_OUTCOME_BLACKMAIL: cue=ST_AUDIO_ALERT; break;
+        case ST_ENC_OUTCOME_BRIBED:
+        case ST_ENC_OUTCOME_TRADED:
+        case ST_ENC_OUTCOME_SALVAGED:
+        case ST_ENC_OUTCOME_BOARDED: cue=ST_AUDIO_TRADE; break;
+        case ST_ENC_OUTCOME_JETTISONED: cue=ST_AUDIO_DISCARD; break;
+        case ST_ENC_OUTCOME_TRAINED:
+        case ST_ENC_OUTCOME_TONIC_GOOD:
+        case ST_ENC_OUTCOME_TONIC_OLD: cue=ST_AUDIO_QUEST; break;
+        case ST_ENC_OUTCOME_CLEARED: cue=ST_AUDIO_CONFIRM; break;
+        default:
+            if(action==ST_ENC_ACTION_ATTACK)cue=ST_AUDIO_COMBAT;
+            else if(action==ST_ENC_ACTION_FLEE)cue=ST_AUDIO_EVADE;
+            else return;
+    }
+    st_audio_play(cue);
+}
+
+void st_audio_quest(uint8_t event, uint8_t result) ST_AUDIO_BANKED {
+    if(result!=ST_TRADE_OK)st_audio_play(ST_AUDIO_DENIED);
+    else if(event==ST_EVENT_INVASION_FAILED || event==ST_EVENT_EXPERIMENT_FAILED ||
+            event==ST_EVENT_WILD_LEAVE)st_audio_play(ST_AUDIO_ALERT);
+    else st_audio_play(ST_AUDIO_QUEST);
 }
 
 void st_audio_tick(void) ST_AUDIO_BANKED {
