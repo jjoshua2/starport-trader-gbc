@@ -178,11 +178,21 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
     } else if (!strcmp(type,"--news-browse") ||
                !strcmp(type,"--news-refusal") ||
                !strcmp(type,"--news-auto") ||
-               !strcmp(type,"--news-paid-long")) {
+               !strcmp(type,"--news-paid-long") ||
+               !strcmp(type,"--news-cover-a") ||
+               !strcmp(type,"--news-cover-b")) {
         STNewsStory story;
         game.preferences &= (uint16_t)~ST_PREF_NEWS_AUTO;
         if(!strcmp(type,"--news-auto"))game.preferences|=ST_PREF_NEWS_AUTO;
         if(!strcmp(type,"--news-refusal"))game.credits=0u;
+        if(!strcmp(type,"--news-cover-a") || !strcmp(type,"--news-cover-b")){
+            /* Same public port, day, difficulty, ship, cash and name; only
+             * the hidden paid news changes. Text must remain identical; illustrations should differ. */
+            game.port_news=ST_PORT_NEWS_BIT(!strcmp(type,"--news-cover-a")?
+                ST_PORT_DRAGONFLY_OFFER:ST_PORT_DRAGONFLY_CLUE_1);
+            if(!st_news_story(&game,0u,&story) || story.kind!=ST_NEWS_DRAGONFLY ||
+                story.prefix!=(!strcmp(type,"--news-cover-a")?0u:1u))return 1;
+        }
         if(!strcmp(type,"--news-paid-long")){
             /* Synthetic legal codec state exercising long, personalized
              * headlines, a positive event, and reverse/last-page browsing. */

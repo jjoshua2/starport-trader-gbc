@@ -181,22 +181,47 @@ def check_port_report(emulator):
     press(emulator, "select")
     press(emulator, "select")
     rows = screen_lines(emulator)
-    assert "PORT NEWSPAPER" in rows and "Price: 3 cr" in rows, rows
+    assert rows[17]=="A: Buy B: Cancel" and "Price: 3 cr" in rows and rows[6]=="THE GALAXY IN PRINT", rows
     def news_attrs(row):
         return bytes(emulator.memory[1,0x9800+32*row:0x9800+32*row+20])
+    def check_news_footer():
+        assert all(news_attrs(y)==bytes([7])*20 for y in (16,17))
+        assert news_attrs(2)==news_attrs(15)==bytes([6])*20
+        for y in (2,15):
+            assert bytes(emulator.memory[0,0x9800+32*y:0x9800+32*y+20])==bytes([239])*20
+        pixels=emulator.screen.image.convert("RGB")
+        from emulator_trade_panel_review import luminance
+        from emulator_defeat_test import graphical_footer
+        assert graphical_footer(emulator)==screen_lines(emulator)[17]
+        footer=bytes(emulator.memory[0,0x9800+32*17:0x9800+32*17+20])
+        assert footer[0]==95 and footer[1]==0
+        right=12 if screen_lines(emulator)[17].endswith("Cancel") else 14
+        assert footer[right]==96 and footer[right+1]==0
+        a_colors={color for _,color in pixels.crop((0,136,80,144)).getcolors()}
+        b_colors={color for _,color in pixels.crop((80,136,160,144)).getcolors()}
+        assert len(a_colors)==2 and a_colors==b_colors,(a_colors,b_colors)
+        dark,light=sorted(luminance(v) for v in a_colors)
+        assert (light+.05)/(dark+.05)>=12.0
+        assert screen_lines(emulator)[0]=="LOCAL EDITION" and "Day " in screen_lines(emulator)[1],screen_lines(emulator)
     assert news_attrs(3)==news_attrs(4)==bytes([1])*20
-    assert news_attrs(5)==bytes([6])*20 and news_attrs(8)==bytes([2])*20
+    for y in range(8,11):
+        assert news_attrs(y)[5:15]==bytes([11])*10
+    assert len(emulator.screen.image.convert("RGB").crop((40,64,120,88)).getcolors())==4
+    check_news_footer()
     emulator.screen.image.save("build/smoke/port-newspaper-purchase.png")
-    press(emulator, "a", settle=1200)
-    first = screen_lines(emulator)
-    assert "HEADLINE 1" in first, first
+    press(emulator,"a",settle=1200)
+    first=screen_lines(emulator)
+    assert first[5]=="HEADLINE 1",first
+    assert first[17] in ("A: Next B: Back","A: Close B: Back"),first
     assert news_attrs(3)==news_attrs(4)==bytes([1])*20
-    assert news_attrs(5)==news_attrs(7)==bytes([2])*20
-    assert news_attrs(6)==bytes([6])*20
-    assert bytes(emulator.memory[0,0x9800+6*32:0x9800+6*32+20])==bytes([236]+[237]*18+[238])
+    assert news_attrs(5)==news_attrs(6)==bytes([2])*20
+    for y in range(12,15):
+        assert news_attrs(y)[5:15]==bytes([11])*10
     pixels=emulator.screen.image.convert("RGB")
-    assert pixels.getpixel((159,31))!=pixels.getpixel((159,71))
-    assert len(pixels.crop((0,48,160,56)).getcolors())>=3
+    assert pixels.getpixel((159,31))==pixels.getpixel((159,71)),"Masthead must be ink on paper"
+    assert pixels.getpixel((159,143))!=pixels.getpixel((159,71)),"Game footer must be dark"
+    assert len(pixels.crop((40,96,120,120)).getcolors())==4
+    check_news_footer()
     first_pixels=pixels.tobytes()
     first_attrs=tuple(news_attrs(y) for y in range(18))
     emulator.screen.image.save("build/smoke/port-newspaper.png")
