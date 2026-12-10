@@ -113,6 +113,7 @@ jobs:
       - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
       - run: make ACHIEVEMENT_REVIEW=1 ROM=build/achievement-integrated-review.gbc
       - run: python scripts/emulator_achievement_integrated.py build/achievement-integrated-review.gbc
+      - run: python scripts/emulator_achievement_audio.py build/achievement-integrated-review.gbc
       - run: make build/achievement-core-review.gbc
       - run: python scripts/emulator_achievement_core.py build/achievement-core-review.gbc build/legacy-fixture.ram
       - run: python scripts/emulator_achievement_legacy.py build/achievement-integrated-review.gbc build/legacy-fixture.ram

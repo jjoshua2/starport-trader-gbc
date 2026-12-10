@@ -1,0 +1,7 @@
+# Achievement audio acceptance
+
+The existing achievement branch (#174) already implements a four-note rising fanfare when a durable, coalesced port notification becomes visible. Do not add a second fanfare or play it from the underlying speculative achievement rules.
+
+The separate native test drives the actual review ROM, completes Flight School, creates a real career and buys cargo. With music off, it observes the existing `st_audio_play` symbol using a read-only emulator hook and checks channel-2 status/envelope plus real nonzero PCM. The same test runs under master mute (a request may occur but PCM must stay silent). Interrupt the banner with the D-pad, show the same unacknowledged banner again, let it acknowledge, and cold resume the saved career: none may replay the fanfare. It also verifies durable award checkpoint, foreign-slot isolation and normal header/scenery preservation. Existing visual regression remains unchanged.
+
+When #174 integrates current main, retain the modern channel-4 noise, VBlank sequencing, expanded A/B score tables, 40-clip atlas, combat authorization and reactor-arrival fix. The achievement branch currently predates those audio engine changes; carry its existing appended cue/enum and notice call into the modern engine, with an explicitly silent noise entry for the new cue. Re-run all integrated native checks. Physical listening remains a separate gate. First new test run pending.
