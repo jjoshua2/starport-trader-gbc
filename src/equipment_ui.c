@@ -1,6 +1,6 @@
 /* Native equipment terminal, approved compact classic/terminal layout.
  * Exact mechanics remain in shipyard.c. GPL-2.0-or-later. */
-#pragma bank 4
+#pragma bank 22 /* Move out of crowded gameplay bank 4; verified prior ROM has ample bank-22 space. */
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <string.h>
