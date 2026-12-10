@@ -443,7 +443,14 @@ def check_equipment_sale(p,out):
     assert screen_lines(p)==rows and tilemap(p)==expected
     assert tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))==attrs
     print(f"Equipment full item redraw: {frames}f",flush=True)
-    p.screen.image.save(out/"equipment-buy-comparison.png")
+    image=p.screen.image.convert("RGB")
+    assert image.size==(160,144)
+    assert len(set(image.crop((0,56,32,88)).getdata()))>=3
+    for y in range(7,11):
+        off=0x9800+32*y
+        assert bytes(p.memory[0,off:off+4])==bytes(range(192+4*(y-7),196+4*(y-7)))
+        assert bytes(p.memory[1,off:off+4])==bytes([6])*4
+    image.save(out/"equipment-buy-comparison.png")
     press(p,"b")
     select_shipyard(p,"SELL EQUIPMENT")
     rows=screen_lines(p)
