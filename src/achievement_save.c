@@ -14,7 +14,8 @@ uint8_t st_ach_save_read_story(STAchievementStory *out,const volatile uint8_t *r
     const volatile uint8_t *src;
     memset(out,0,sizeof(*out));
     if(index>=2u || !st_save_load_legacy_entry(&entry,ram,position))return 0u;
-    src=ram+ST_SAVE_ACH_OFFSET(index)+ST_ACH_STATE_BYTES+(uint16_t)position*2u*ST_ACH_MASK_BYTES;
+    {uint16_t offset=(uint16_t)(ST_SAVE_ACH_OFFSET(index)+ST_ACH_STATE_BYTES+(uint16_t)position*2u*ST_ACH_MASK_BYTES);
+     src=&ram[offset];}
     strcpy(out->name,entry.name);
     out->ending=entry.ending==ST_SCORE_MOON?ST_CAREER_CHARTERED:ST_CAREER_DEFEAT;
     for(i=0u;i<ST_ACH_MASK_BYTES;i++){
@@ -25,12 +26,14 @@ uint8_t st_ach_save_read_story(STAchievementStory *out,const volatile uint8_t *r
 }
 void st_ach_save_write(volatile uint8_t *ram,uint8_t next,uint8_t previous,const STGame *g,
                        const STAchievementState *achievement,uint8_t prior_ending) ST_SAVE_BANKED {
-    volatile uint8_t *dst=ram+ST_SAVE_ACH_OFFSET(next);
+    uint16_t offset=(uint16_t)ST_SAVE_ACH_OFFSET(next);
+    volatile uint8_t *dst=&ram[offset];
     volatile uint8_t *history=dst+ST_ACH_STATE_BYTES;
     uint16_t i;
     st_ach_encode(dst,achievement);
     if(previous<2u){
-        const volatile uint8_t *src=ram+ST_SAVE_ACH_OFFSET(previous)+ST_ACH_STATE_BYTES;
+        uint16_t prior_offset=(uint16_t)(ST_SAVE_ACH_OFFSET(previous)+ST_ACH_STATE_BYTES);
+        const volatile uint8_t *src=&ram[prior_offset];
         for(i=0u;i<ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES;i++)history[i]=src[i];
     }else{
         for(i=0u;i<ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES;i++)history[i]=0u;

@@ -16,10 +16,19 @@ void st_sram_save_settings(uint8_t flags) __banked;
 uint8_t st_sram_slot_summary(uint8_t slot,char name[ST_SCORE_MAX_NAME+1u],uint16_t *days) __banked;
 void st_sram_load_all_scores(STHighScores *scores) __banked;
 uint8_t st_sram_load_legacy_entry(STLegacyEntry *entry,uint8_t position) __banked;
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+/* Always use the selected player and the combined CRC transaction.
+ * A save must name the originating player; stale selections are refused. */
+uint8_t st_sram_load_achievement_profile(STGame *g,STAchievementState *achievement) __banked;
+uint8_t st_sram_save_achievement_profile(uint8_t expected_slot,const STGame *g,const STHighScores *scores,STAchievementState *achievement) __banked;
+/* Passive title/profile read; not a substitute for semantic resume recovery. */
+uint8_t st_sram_read_achievements(STAchievementState *achievement) __banked;
+#else
 uint8_t st_sram_load(STGame *g) __banked;
+void st_sram_save(const STGame *g) __banked;
+void st_sram_save_profile(const STGame *g, const STHighScores *scores) __banked;
+#endif
 uint8_t st_sram_load_scores(STHighScores *scores) __banked;
 uint8_t st_sram_load_progress(STProfileProgress *progress) __banked;
 uint8_t st_sram_load_status_scores(STHighScores *scores) __banked;
-void st_sram_save(const STGame *g) __banked;
-void st_sram_save_profile(const STGame *g, const STHighScores *scores) __banked;
 #endif

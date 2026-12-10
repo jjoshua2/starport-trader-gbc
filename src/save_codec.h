@@ -136,8 +136,10 @@ uint8_t st_save_load_legacy_entry(STLegacyEntry *entry,const volatile uint8_t *r
  * including any profile award derived from the committed moon count.
  * Read after successful game load/recovery, not before semantic fallback. */
 uint8_t st_save_load_achievements(STAchievementState *out,const volatile uint8_t *ram) ST_SAVE_BANKED;
+/* Selected career and achievements recover together; clears out on failure. */
+uint8_t st_save_recover_achievements(STGame *g,STAchievementState *out,volatile uint8_t *ram) ST_SAVE_BANKED;
 uint8_t st_save_load_achievement_story(STAchievementStory *out,const volatile uint8_t *ram,uint8_t position) ST_SAVE_BANKED;
-void st_save_store_achievement_slots(volatile uint8_t *ram,const STGame *g,
+uint8_t st_save_store_achievement_slots(volatile uint8_t *ram,const STGame *g,
                                     const STHighScores *scores,STAchievementState *achievement) ST_SAVE_BANKED;
 #else
 void st_save_store_profile_slots(volatile uint8_t *ram, const STGame *g,

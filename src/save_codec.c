@@ -1158,7 +1158,14 @@ uint8_t st_save_name_used_slots(const volatile uint8_t *ram,const char *name) ST
 }
 /* The caller has verified the candidate header and CRC. Decode directly
  * into the existing game buffer, including on a fallback; no second STGame. */
-static uint8_t load_record(STGame *g,const volatile uint8_t *slot){
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+#define ST_LOAD_ACH_ARG ,STAchievementState *achievement
+#define ST_LOAD_ACH(out) ,out
+#else
+#define ST_LOAD_ACH_ARG
+#define ST_LOAD_ACH(out)
+#endif
+static uint8_t load_record(STGame *g,const volatile uint8_t *slot ST_LOAD_ACH_ARG){
     uint8_t tanks;
     if(!read_game(g,slot+ST_SAVE_HEADER_BYTES))return 0;
     if(g->criminal_quote_bits>>ST_GOODS || (g->preferences&~ST_PREF_MASK) ||
@@ -1226,9 +1233,10 @@ static uint8_t load_record(STGame *g,const volatile uint8_t *slot){
      }
     }
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
-    {STAchievementState decoded;
-     if(!st_ach_decode(&decoded,slot+ST_SAVE_ACH_OFFSET(0u)) ||
-         (decoded.mode && decoded.mode_difficulty!=g->difficulty))return 0u;
+    {STAchievementState scratch;
+     STAchievementState *decoded=achievement?achievement:&scratch;
+     if(!st_ach_decode(decoded,&slot[(uint16_t)ST_SAVE_ACH_OFFSET(0u)]) ||
+         (decoded->mode && decoded->mode_difficulty!=g->difficulty))return 0u;
     }
 #endif
     /* Defensive normalization: never restore fuel beyond installed tanks. */
@@ -1238,17 +1246,21 @@ static uint8_t load_record(STGame *g,const volatile uint8_t *slot){
 }
 uint8_t st_save_load_slots(STGame *g,const volatile uint8_t *ram) ST_SAVE_BANKED {
     uint8_t index=newest_slot(ram,0);
-    return index!=ST_SAVE_NO_SLOT && load_record(g,ram+index*ST_SAVE_SLOT_BYTES);
+    return index!=ST_SAVE_NO_SLOT && load_record(g,ram+index*ST_SAVE_SLOT_BYTES ST_LOAD_ACH(0));
 }
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+static uint8_t recover_record(STGame *g,volatile uint8_t *ram,STAchievementState *achievement){
+#else
 uint8_t st_save_recover_slots(STGame *g,volatile uint8_t *ram) ST_SAVE_BANKED {
+#endif
     uint8_t index=newest_slot(ram,0);
     volatile uint8_t *bad;
     const volatile uint8_t *backup;
     if(index==ST_SAVE_NO_SLOT)return ST_RESTORE_FAILED;
     bad=ram+index*ST_SAVE_SLOT_BYTES;
-    if(load_record(g,bad))return ST_RESTORE_OK;
+    if(load_record(g,bad ST_LOAD_ACH(achievement)))return ST_RESTORE_OK;
     backup=ram+(uint8_t)(index^1u)*ST_SAVE_SLOT_BYTES;
-    if(!st_save_slot_valid(backup,0) || !load_record(g,backup))
+    if(!st_save_slot_valid(backup,0) || !load_record(g,backup ST_LOAD_ACH(achievement)))
         return ST_RESTORE_FAILED;
     /* Only after a fully decoded backup succeeds, retire the rejected
      * record with a single-byte magic invalidation. All subsequent reads
@@ -1258,6 +1270,24 @@ uint8_t st_save_recover_slots(STGame *g,volatile uint8_t *ram) ST_SAVE_BANKED {
     bad[0]=0u;
     return ST_RESTORE_RECOVERED;
 }
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+uint8_t st_save_recover_slots(STGame *g,volatile uint8_t *ram) ST_SAVE_BANKED {
+    return recover_record(g,ram,0);
+}
+uint8_t st_save_recover_achievements(STGame *g,STAchievementState *out,volatile uint8_t *ram) ST_SAVE_BANKED {
+    uint8_t result;
+    if(!out)return ST_RESTORE_FAILED;
+    memset(out,0,sizeof(*out));
+    if(!g)return ST_RESTORE_FAILED;
+    /* Decode the achievement trailer from the exact same CRC-selected
+     * record as the game; no second CRC scan or slot selection. */
+    result=recover_record(g,ram,out);
+    if(!result)memset(out,0,sizeof(*out));
+    return result;
+}
+#endif
+#undef ST_LOAD_ACH_ARG
+#undef ST_LOAD_ACH
 /* Title status and rankings must describe the same CRC-validated record.
  * Selecting that record once also avoids a second full payload checksum. */
 uint8_t st_save_load_status_scores_slots(STHighScores *scores,const volatile uint8_t *ram) ST_SAVE_BANKED {
@@ -1427,7 +1457,7 @@ uint8_t st_save_load_achievements(STAchievementState *out,const volatile uint8_t
 uint8_t st_save_load_achievement_story(STAchievementStory *out,const volatile uint8_t *ram,uint8_t position) ST_SAVE_BANKED {
     return st_ach_save_read_story(out,ram,position,newest_slot(ram,0));
 }
-void st_save_store_achievement_slots(volatile uint8_t *ram,const STGame *g,
+uint8_t st_save_store_achievement_slots(volatile uint8_t *ram,const STGame *g,
                                     const STHighScores *scores,STAchievementState *achievement) ST_SAVE_BANKED {
 #else
 void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
@@ -1442,13 +1472,19 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
     STAchievementState staged;
     /* Refuse bad evidence before invalidating even the older copy. */
-    if(!achievement || !st_ach_state_valid(achievement) ||
-       (achievement->mode && achievement->mode_difficulty!=g->difficulty))return;
+    if(!g || !achievement || !st_ach_state_valid(achievement) ||
+       (achievement->mode && achievement->mode_difficulty!=g->difficulty))return 0u;
 #endif
     ST_PROFILE_MARK(save_validated);
     /* Publish the entire game, rankings and permanent progress with one commit marker. */
     for(i=0;i<4u;i++)slot[i]=0;
-    if(!write_game(slot+ST_SAVE_HEADER_BYTES,g))return;
+    if(!write_game(slot+ST_SAVE_HEADER_BYTES,g)){
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+        return 0u;
+#else
+        return;
+#endif
+    }
     ST_PROFILE_MARK(save_encoded);
     if(scores)write_scores(trailer,scores);
     else if(previous!=ST_SAVE_NO_SLOT){
@@ -1476,6 +1512,7 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     ST_PROFILE_MARK(save_published);
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
     *achievement=staged;
+    return 1u;
 #endif
 }
 #ifndef ST_ACHIEVEMENT_SAVE_LAB

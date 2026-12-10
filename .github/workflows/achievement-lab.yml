@@ -5,6 +5,10 @@ on:
       - 'tests/achievement*'
       - 'src/achievement*'
       - 'tests/test_achievement_ui.c'
+      - 'tests/test_achievement_sram.c'
+      - 'tests/achievement_sram_host/**'
+      - 'src/sram_gb.c'
+      - 'src/sram_gb.h'
       - 'scripts/emulator_achievement_ui.py'
       - 'scripts/emulator_achievement_core.py'
       - 'src/audio.c'
@@ -36,13 +40,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build tests and isolated observer
-        run: make -j4 CC=${{ matrix.compiler }} build/test_achievement_lab build/test_achievement_save build/test_achievement_experience build/test_achievement_ui build/achievement-browser build/test_playthrough build/test_playthrough-achievements build/test_playthrough-achievements-persist
+        run: make -j4 CC=${{ matrix.compiler }} build/test_achievement_lab build/test_achievement_save build/test_achievement_experience build/test_achievement_ui build/test_achievement_sram build/achievement-browser build/test_playthrough build/test_playthrough-achievements build/test_playthrough-achievements-persist
       - name: Verify achievement conditions
         run: |
           build/test_achievement_lab
           build/test_achievement_save
           build/test_achievement_experience
           build/test_achievement_ui
+          build/test_achievement_sram
       - name: Compare actual classic careers with and without observer
         shell: bash
         run: |

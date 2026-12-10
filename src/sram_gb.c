@@ -7,7 +7,9 @@
 #include <gb/gb.h>
 #include "sram_gb.h"
 #include "save_codec.h"
+#ifndef ST_SRAM_BASE
 #define ST_SRAM_BASE ((volatile uint8_t *)0xA000u)
+#endif
 /* Two independent cartridge-wide metadata bytes outside both records
  * in bank zero. Each codeword includes its complemented data bits, so
  * every single-bit error is detected. No multi-byte publication window.
@@ -38,6 +40,32 @@ uint8_t st_sram_select_slot(uint8_t slot) __banked {
 }
 /* Hot accessor is callable from any selected ROM bank. */
 uint8_t st_sram_selected_slot(void) __nonbanked {return selected_slot;}
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+uint8_t st_sram_load_achievement_profile(STGame *g,STAchievementState *achievement) __banked {
+    uint8_t result;
+    ENABLE_RAM; SWITCH_RAM(selected_slot);
+    result=st_save_recover_achievements(g,achievement,ST_SRAM_BASE);
+    DISABLE_RAM;
+    return result;
+}
+uint8_t st_sram_save_achievement_profile(uint8_t expected_slot,const STGame *g,const STHighScores *scores,STAchievementState *achievement) __banked {
+    uint8_t result;
+    /* Refuse a delayed save from a previously selected player. */
+    if(expected_slot!=selected_slot || !g || !achievement)return 0u;
+    ENABLE_RAM; SWITCH_RAM(selected_slot);
+    result=st_save_store_achievement_slots(ST_SRAM_BASE,g,scores,achievement);
+    DISABLE_RAM;
+    return result;
+}
+uint8_t st_sram_read_achievements(STAchievementState *achievement) __banked {
+    uint8_t result;
+    if(!achievement)return 0u;
+    ENABLE_RAM; SWITCH_RAM(selected_slot);
+    result=st_save_load_achievements(achievement,ST_SRAM_BASE);
+    DISABLE_RAM;
+    return result;
+}
+#else
 uint8_t st_sram_load(STGame *g) __banked {
     uint8_t success;
     ENABLE_RAM; SWITCH_RAM(selected_slot);
@@ -56,3 +84,4 @@ void st_sram_save_profile(const STGame *g,const STHighScores *scores) __banked {
 void st_sram_save(const STGame *g) __banked {
     save_profile(g,0);
 }
+#endif
