@@ -1,0 +1,64 @@
+name: Integrated newspaper and trade native review
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'tests/emulator_career_planner.c'
+      - 'Makefile'
+      - '.github/workflows/newspaper-keycaps-review.yml'
+permissions:
+  contents: read
+concurrency:
+  group: newspaper-keycaps-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    if: github.head_ref == 'ui/newspaper-on-native-keycaps'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ST_TEST_ALWAYS_DOUBLE_SPEED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-gbdk
+        with:
+          clock-policy: build-default
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Build integrated native ROM and fixture planner
+        run: make -j2 build/starport-trader-preview.gbc build/career-replay-planner build/test_news_scan
+      - run: build/test_news_scan
+      - uses: actions/checkout@v4
+        with:
+          ref: 15be8d55c31e5acaa86bff53614f49bf0f387191
+          path: baseline
+          persist-credentials: false
+      - run: make -C baseline -j2
+      - name: Compare native newspaper semantics and controls
+        run: python scripts/emulator_news_combined_review.py build/starport-trader-preview.gbc baseline/build/starport-trader-preview.gbc build/career-replay-planner review/news
+      - name: Confirm all trade panels retain their actual native pixels
+        run: |
+          python scripts/emulator_trade_panel_review.py baseline/build/starport-trader-preview.gbc build/career-replay-planner review/trade-before
+          python scripts/emulator_trade_panel_review.py build/starport-trader-preview.gbc build/career-replay-planner review/trade-after
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          before=Path("review/trade-before")
+          after=Path("review/trade-after")
+          names=sorted(p.name for p in before.glob("*.png"))
+          assert len(names)==20 and names==sorted(p.name for p in after.glob("*.png"))
+          for name in names:
+              assert Image.open(before/name).convert("RGB").tobytes()==Image.open(after/name).convert("RGB").tobytes(),name
+          print("PASS: all 20 native trade screens pixel-identical")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-newspaper-and-trade-native
+          path: review/
