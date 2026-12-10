@@ -1,4 +1,7 @@
-/* Real GBDK gameplay and SRAM transaction fixture; not the shipping game. */
+/* Real GBDK gameplay and SRAM transaction fixture; not the shipping game.
+ * Keep its driver in a disposable switchable bank. The fixed ROM is
+ * already crowded by the real game rules, and crt0 only needs a thunk. */
+#pragma bank 68
 #include <gb/gb.h>
 #include <gbdk/console.h>
 #include <stdio.h>
@@ -12,7 +15,7 @@ static STHighScores scores;
 #define RAM ((volatile uint8_t *)0xA000u)
 static void fail(uint8_t stage){gotoxy(0,1);printf("FAIL: %u",(unsigned)stage);for(;;)wait_vbl_done();}
 static void check(uint8_t condition,uint8_t stage){if(!condition)fail(stage);}
-void main(void){
+void st_ach_core_fixture(void) __banked {
     uint8_t slot,good,marker;uint32_t first,second;
     DISPLAY_ON;
     check(sizeof(STAchAction)<=36u && ST_SAVE_ACH_BYTES==165u && 2u*ST_SAVE_SLOT_BYTES<=8190u,1u);
@@ -57,5 +60,10 @@ void main(void){
     }
     DISABLE_RAM;gotoxy(0,1);printf("ACH CORE PASS");
     gotoxy(0,3);printf("4 PROFILES / 2 COPIES");gotoxy(0,5);printf("165 BYTE EXTENSION");
+    for(;;)wait_vbl_done();
+}
+
+void main(void) __nonbanked {
+    st_ach_core_fixture();
     for(;;)wait_vbl_done();
 }
