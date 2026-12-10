@@ -26,11 +26,11 @@ void st_ach_gb_begin(const STAchUI *ui,const STAchView *view) ST_ACH_UI_BANKED {
     st_ui_colors_clear();st_ui_clear_screen();st_ui_colors_claim();
     st_load_ui_font();st_ui_emphasis_load();
     set_bkg_palette(0u,8u,st_ach_skin_palettes[0]);
-    loaded_badge=0u;upload_icons();st_ach_gb_draw(ui,view);
+    loaded_badge=255u;upload_icons();st_ach_gb_draw(ui,view);
 }
 void st_ach_gb_draw(const STAchUI *ui,const STAchView *view) ST_ACH_UI_BANKED {
     uint8_t row,tiles[20],attrs[20];
-    if(ui->screen==2u)upload_badge(st_ach_skin_icon(ui,view));
+    if(ui->screen==2u)upload_badge(st_ach_skin_badge(ui,view));
     for(row=0u;row<ST_ACH_UI_ROWS;row++){st_ach_skin_row(ui,view,row,tiles,attrs);publish(row,tiles,attrs);}
 }
 uint8_t st_ach_gb_toast(const STAchToast *toast,const STAchView *view,uint8_t top) ST_ACH_UI_BANKED {

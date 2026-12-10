@@ -16,7 +16,7 @@ static void skin_tests(void){
     st_ach_skin_row(&u,&v,2u,t+1,a+1);assert(t[2]==ACH_BAR_LEFT && t[3]==ACH_BAR_0+4u && t[4]==ACH_BAR_0 && t[19]==ACH_BAR_RIGHT);
     st_ach_skin_row(&u,&v,4u,t+1,a+1);assert(t[1]==ACH_CURSOR && t[2]==ACH_ROCKET && a[1]==ACH_SELECTED);
     st_ach_skin_row(&u,&v,17u,t+1,a+1);assert(t[2]==ACH_A && t[13]==ACH_B);
-    detail(&u,&v,2u,1u);assert(st_ach_skin_icon(&u,&v)==ACH_PLANET);
+    detail(&u,&v,2u,1u);assert(st_ach_skin_badge(&u,&v)==ST_ACH_CARTOGRAPHER);
     st_ach_skin_row(&u,&v,12u,t+1,a+1);assert(t[2]==ACH_BAR_LEFT && t[3]==ACH_BAR_8 && t[12]==ACH_BAR_0+6u && t[13]==ACH_BAR_0);
     for(pass=0;pass<2;pass++){
         if(pass)memset(v.earned,255,sizeof(v.earned));
@@ -29,7 +29,7 @@ static void skin_tests(void){
                     for(col=1;col<=20;col++)assert(a[col]<8u);
                 }
                 st_ach_ui_key(&u,&v,ST_ACH_UI_A);assert(u.screen==2u);++n;
-                if(cat==6u && !pass)assert(st_ach_skin_icon(&u,&v)==ACH_QUESTION);
+                if(cat==6u && !pass)assert(st_ach_skin_badge(&u,&v)==ST_ACH_COUNT);
                 for(row=0;row<18;row++){
                     t[0]=t[21]=a[0]=a[21]=0x5au;st_ach_skin_row(&u,&v,(uint8_t)row,t+1,a+1);
                     assert(t[0]==0x5au && t[21]==0x5au && a[0]==0x5au && a[21]==0x5au);
@@ -41,6 +41,17 @@ static void skin_tests(void){
         }
     }
     assert(n==128u);
+    /* Every actual catalog badge has distinct art. Unknown secrets all use
+     * the same sentinel before unlock; no artwork or save-state side channel. */
+    {uint8_t pictures[ST_ACH_COUNT+1u][144];unsigned i,j,k;
+     for(i=0u;i<=ST_ACH_COUNT;i++){
+         for(k=0u;k<9u;k++)st_ach_skin_tile((uint8_t)(ACH_BADGE_FIRST+k),(uint8_t)i,pictures[i]+16u*k);
+         for(j=0u;j<i;j++)assert(memcmp(pictures[i],pictures[j],144u)!=0);
+     }
+     memset(v.earned,0,sizeof(v.earned));
+     detail(&u,&v,6u,0u);assert(st_ach_skin_badge(&u,&v)==ST_ACH_COUNT);
+     set(v.earned,ST_ACH_OG);assert(st_ach_skin_badge(&u,&v)==ST_ACH_OG);
+    }
     st_ach_skin_tile(ACH_A,0u,art);assert(art[0]==0x3cu && art[1]==0x3cu);
 }
 int main(void){

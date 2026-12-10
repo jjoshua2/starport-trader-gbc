@@ -37,14 +37,9 @@ static uint8_t icon_bit(uint8_t icon,uint8_t x,uint8_t y){
     if(icon<ACH_TROPHY || icon>ACH_SEARCH)icon=ACH_TROPHY;
     return (icons[icon-ACH_TROPHY][y]>>(7u-x))&1u;
 }
-static uint8_t badge_bit(uint8_t icon,uint8_t x,uint8_t y){
-    if(icon==ACH_PLANET){static const uint16_t pattern[16]={0x0000u,0x1000u,0x3804u,0x1018u,0x0030u,0x0050u,0x0890u,0x1d10u,0x0a20u,0x0440u,0x0880u,0x1110u,0x2638u,0x3810u,0x0000u,0x0000u};return (pattern[y]>>(15u-x))&1u;}
-    if(icon==ACH_ROCKET){static const uint16_t pattern[16]={0x0180u,0x03c0u,0x03c0u,0x07e0u,0x0660u,0x0660u,0x07e0u,0x07e0u,0x0ff0u,0x1db8u,0x1998u,0x1188u,0x03c0u,0x0180u,0x0180u,0x0000u};return (pattern[y]>>(15u-x))&1u;}
-    if(icon==ACH_QUESTION){static const uint16_t pattern[16]={0x0000u,0x0ff0u,0x1ff8u,0x1c38u,0x0038u,0x0070u,0x00e0u,0x01c0u,0x0380u,0x0380u,0x0000u,0x0000u,0x0380u,0x0380u,0x0000u,0x0000u};return (pattern[y]>>(15u-x))&1u;}
-    return icon_bit(icon,x/2u,y/2u);
-}
 void st_ach_skin_tile(uint8_t tile,uint8_t badge,uint8_t out[16]) ST_ACH_UI_BANKED {
     uint8_t y,x,c,lo,hi;
+    if(tile>=ACH_BADGE_FIRST && tile<ACH_BADGE_END){st_ach_badge_tile(badge,tile,out);return;}
     for(y=0u;y<8u;y++){
         lo=hi=0u;
         for(x=0u;x<8u;x++){
@@ -55,13 +50,6 @@ void st_ach_skin_tile(uint8_t tile,uint8_t badge,uint8_t out[16]) ST_ACH_UI_BANK
             else if(tile>=ACH_BAR_0 && tile<=ACH_BAR_8)c=(y==1u || y==6u)?3u:(y>1u && y<6u && x<tile-ACH_BAR_0)?2u:0u;
             else if(tile==ACH_QUESTION)c=icon_bit(tile,x,y)?3u:0u;
             else if(tile==ACH_NEW)c=(x==3u || x==4u || y==3u || y==4u) && x>0u && x<7u && y>0u && y<7u?3u:0u;
-            else if(tile>=ACH_BADGE_FIRST && tile<ACH_BADGE_END){
-                uint8_t k=tile-ACH_BADGE_FIRST,px=(uint8_t)((k%3u)*8u+x),py=(uint8_t)((k/3u)*8u+y);
-                if((px==1u || px==22u) && py>=3u && py<=20u)c=3u;
-                else if((py==1u || py==22u) && px>=3u && px<=20u)c=3u;
-                else if((px==2u || px==21u) && (py==2u || py==21u))c=3u;
-                else if(px>=4u && px<20u && py>=4u && py<20u)c=badge_bit(badge,px-4u,py-4u)?3u:0u;
-            }
             lo=(uint8_t)((lo<<1)|(c&1u));hi=(uint8_t)((hi<<1)|(c>>1));
         }
         out[y*2u]=lo;out[y*2u+1u]=hi;

@@ -8,7 +8,10 @@ enum { ACH_TROPHY=96,ACH_ROCKET,ACH_COINS,ACH_PLANET,ACH_SWORDS,ACH_MEDAL,ACH_ST
        ACH_BAR_8=ACH_BAR_0+8,ACH_QUESTION,ACH_NEW,ACH_ICON_END,
        ACH_BADGE_FIRST=181,ACH_BADGE_END=190 };
 extern const uint16_t st_ach_skin_palettes[8][4];
-uint8_t st_ach_skin_icon(const STAchUI *u,const STAchView *v) ST_ACH_UI_BANKED;
+/* Catalog ID, or ST_ACH_COUNT for an unearned secret/invalid selection.
+ * The mystery sentinel must not reveal an individual secret's artwork. */
+uint8_t st_ach_skin_badge(const STAchUI *u,const STAchView *v) ST_ACH_UI_BANKED;
+void st_ach_badge_tile(uint8_t badge,uint8_t tile,uint8_t out[16]) ST_ACH_UI_BANKED;
 void st_ach_skin_row(const STAchUI *u,const STAchView *v,uint8_t row,uint8_t tiles[20],uint8_t attrs[20]) ST_ACH_UI_BANKED;
 void st_ach_skin_toast(const STAchToast *toast,const STAchView *v,uint8_t row,uint8_t tiles[20],uint8_t attrs[20]) ST_ACH_UI_BANKED;
 void st_ach_skin_tile(uint8_t tile,uint8_t badge,uint8_t out[16]) ST_ACH_UI_BANKED;

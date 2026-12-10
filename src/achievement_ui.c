@@ -206,13 +206,10 @@ static uint8_t skin_fraction(const char *s,uint16_t *n,uint16_t *goal){
     while(*s>='0' && *s<='9')*goal=(uint16_t)(*goal*10u+*s++-'0');
     return !*s && *goal;
 }
-uint8_t st_ach_skin_icon(const STAchUI *u,const STAchView *v) ST_ACH_UI_BANKED {
+uint8_t st_ach_skin_badge(const STAchUI *u,const STAchView *v) ST_ACH_UI_BANKED {
     uint8_t id=nth(u,v,u->cursor);
-    if(u->screen!=2u || id>=ST_ACH_COUNT)return ACH_TROPHY;
-    if(entries[id].hidden && !bit(v->earned,id))return ACH_QUESTION;
-    if(id==ST_ACH_PEACEFUL)return ACH_ROCKET;
-    if(id==ST_ACH_PURIST || id==ST_ACH_COMPLETIONIST)return ACH_MEDAL;
-    return category_icons[category(id)];
+    if(u->screen!=2u || id>=ST_ACH_COUNT || (entries[id].hidden && !bit(v->earned,id)))return ST_ACH_COUNT;
+    return id;
 }
 void st_ach_skin_row(const STAchUI *u,const STAchView *v,uint8_t row,uint8_t tiles[20],uint8_t attrs[20]) ST_ACH_UI_BANKED {
     uint8_t i,cat,id,e,n,k,role,selected;uint16_t cur,goal;char text[21];const char *title;
