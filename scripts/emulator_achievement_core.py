@@ -10,7 +10,7 @@ try:
         rows = screen_lines(p)
         assert not any(row.startswith("FAIL:") for row in rows), rows
         if "ACH CORE PASS" in rows:
-            assert "4 PROFILES / 2 COPIES" in rows and "165 BYTE EXTENSION" in rows, rows
+            assert "4 SLOTS / 2 COPIES" in rows and "165 BYTE EXTENSION" in rows, rows
             print("PASS: actual GBDK game commands, banked achievement codec, four SRAM profiles and torn commit recovery")
             break
         p.tick(120)

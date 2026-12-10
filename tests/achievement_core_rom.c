@@ -70,7 +70,7 @@ void st_ach_core_fixture(void) __banked {
               st_ach_has(ach.profile,ST_ACH_OPEN_BUSINESS)==!(slot&1u),17u);
     }
     DISABLE_RAM;gotoxy(0,1);printf("ACH CORE PASS");
-    gotoxy(0,3);printf("4 PROFILES / 2 COPIES");gotoxy(0,5);printf("165 BYTE EXTENSION");
+    gotoxy(0,3);printf("4 SLOTS / 2 COPIES");gotoxy(0,5);printf("165 BYTE EXTENSION");
     for(;;)wait_vbl_done();
 }
 

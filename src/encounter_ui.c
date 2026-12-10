@@ -1,6 +1,12 @@
 /* Controller encounter rendering, original GBC interface. GPL-2.0-or-later. */
 #ifdef __SDCC
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* The expanded achievement codec shares bank 7 with the CRC table.
+ * Keep it intact; relocate only the independently banked encounter UI. */
+#pragma bank 70
+#else
 #pragma bank 7
+#endif
 #endif
 #include <gb/gb.h>
 #include <gb/cgb.h>
