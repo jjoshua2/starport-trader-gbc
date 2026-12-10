@@ -49,6 +49,11 @@ def main(source, fixture):
             select_bank(p,0,1)
             setup(p)
             expect(p,'Allocate 20 points','Left: 0')
+            untouched=cartridge(p)
+            press(p,'left');expect(p,'Left: 1','Spend remaining pts')
+            press(p,'a');expect(p,'NEW COMMANDER','Left: 1')
+            assert cartridge(p)==untouched, 'under-20 allocation changed SRAM'
+            press(p,'right');expect(p,'Left: 0')
             press(p,'up');press(p,'right');press(p,'right')
             expect(p,'>LEVEL: HARD','Moon unlocks IMP.')
             snap(p,'locked')
@@ -57,8 +62,25 @@ def main(source, fixture):
             setup(p)
             expect(p,'NG+ 21 points max','Used: 20/21','Bonus pts optional')
             snap(p,'optional')
-            press(p,'right');expect(p,'Used: 21/21')
+            untouched=cartridge(p)
+            press(p,'a')
+            rows=expect(p,'UNUSED SKILL POINTS','Used: 20/21','1 point unused','Bonus points stay','A: CONTINUE','B: EDIT POINTS')
+            assert 'THE PURIST' not in rows
+            press(p,'b');expect(p,'NEW COMMANDER','Used: 20/21')
             press(p,'up');press(p,'right');press(p,'right');expect(p,'>LEVEL: IMPOSSIBLE')
+            # Holding START must never accept the confirmation implicitly.
+            p.button_press('start');p.tick(120);p.button_release('start');p.tick(30)
+            expect(p,'UNUSED SKILL POINTS','THE PURIST','Eligible: win on','Impossible with 20')
+            snap(p,'purist-confirm')
+            press(p,'b');expect(p,'NEW COMMANDER','Used: 20/21','>LEVEL: IMPOSSIBLE')
+            # Title shortcut must not bypass the same unused-points prompt.
+            press(p,'b');open_title_menu(p);press(p,'start')
+            expect(p,'UNUSED SKILL POINTS','THE PURIST')
+            press(p,'a');expect(p,'START A NEW CAREER')
+            press(p,'b');expect(p,'NEW COMMANDER','Used: 20/21','>LEVEL: IMPOSSIBLE')
+            assert cartridge(p)==untouched, 'cancelled allocations changed SRAM'
+            press(p,'down');press(p,'right');expect(p,'Used: 21/21')
+            press(p,'up');expect(p,'>LEVEL: IMPOSSIBLE')
             snap(p,'bonus')
             press(p,'a');expect(p,'START A NEW CAREER');press(p,'a',settle=6000)
             expect(p,'Credits: 1000','SELECT: PORT INFO')
@@ -71,7 +93,7 @@ def main(source, fixture):
             expect(p,'1. RETIRED','Impossible / 21 pts','2. EMPTY')
             # Slot selector is global; all other career banks are untouched.
             assert cartridge(p)[BANK:]==initial[BANK:]
-            print('PASS: selected-profile NG+ setup, 21-point Impossible creation, real retirement, separate rank and cold reboot')
+            print('PASS: NG+ minimum/optional allocation confirmation, Purist hint, 21-point Impossible creation, real retirement, separate rank and cold reboot')
         finally:
             p.stop(save=False)
 

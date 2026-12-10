@@ -368,15 +368,25 @@ static void start_new(void){
     loading_speed(0u);
     draw();
 }
-static void request_new(void){
-#ifdef ST_ACHIEVEMENT_REVIEW
-    refresh_setup_limits();
-    if(!setup_valid()){st_main_page=PAGE_SETUP;draw();return;}
-#endif
+/* Do not touch the old career until the allocation and, if applicable,
+ * replacement confirmations have both been accepted. */
+static void request_new_confirmed(void){
     if(!st_main_saved_game_status){start_new();return;}
     st_main_restart_origin=st_main_page;
     st_main_page=PAGE_RESTART;
     draw();
+}
+static void request_new(void){
+#ifdef ST_ACHIEVEMENT_REVIEW
+    refresh_setup_limits();
+    if(!setup_valid()){st_main_page=PAGE_SETUP;draw();return;}
+    /* Covers setup, title START and ending START alike. The minimum
+     * is not optional, only the points above the classic allocation. */
+    if(st_main_setup_points_remaining()){
+        st_main_page=PAGE_BONUS_CONFIRM;draw();return;
+    }
+#endif
+    request_new_confirmed();
 }
 static void move_cursor(uint8_t old_row,uint8_t new_row){
     if(old_row==new_row)return;
@@ -583,6 +593,19 @@ static void press(uint8_t key){
         else if(result==2u)mark_dirty();
         draw();return;
     }
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_main_page==PAGE_BONUS_CONFIRM){
+        /* A fresh A edge is required; START/directions cannot confirm.
+         * B always returns to editing, not to the destructive prompt. */
+        if(key & J_B){st_main_page=PAGE_SETUP;draw();}
+        else if(key==J_A){
+            st_main_page=PAGE_SETUP;
+            if(!setup_valid()){draw();return;}
+            request_new_confirmed();
+        }
+        return;
+    }
+#endif
     if(st_main_page==PAGE_RESTART){
         if(key & J_B){st_main_page=st_main_restart_origin;draw();}
         else if(key & (J_A|J_START))start_new();

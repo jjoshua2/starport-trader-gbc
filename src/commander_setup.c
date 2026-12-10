@@ -56,7 +56,7 @@ static void setup_summary(uint8_t remaining){
         st_ui_color_row(3u,valid?ST_UI_GOOD:ST_UI_CAUTION);
         setup_text_row(4u,valid?(remaining?"Bonus pts optional":"All points assigned"):"Assign at least 20");
         st_ui_color_row(4u,valid?ST_UI_INFO:ST_UI_CAUTION);
-        setup_text_row(17u,valid?"A/START OK  B BACK":"SPEND POINTS  B BACK");
+        setup_text_row(17u,valid?(remaining?"A: REVIEW  B: BACK":"A/START OK  B BACK"):"SPEND POINTS  B BACK");
         st_ui_color_row(17u,valid?ST_UI_INFO:ST_UI_CAUTION);
         return;
     }

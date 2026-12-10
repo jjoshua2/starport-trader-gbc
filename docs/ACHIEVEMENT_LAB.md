@@ -317,3 +317,7 @@ retires it through the real career page and checks the separate board after
 cold reboot. Native verification remains pending. Hard+/Impossible+ and
 scenario mechanics are not enabled by this slice; never grant scenario
 achievements merely for a label.
+
+### Confirming optional NG+ points
+
+The original 20 skill points are mandatory. A legal allocation of 20 through the selected profile's earned maximum can begin a career, but leaving any bonus points unused requires a separate A confirmation before the existing career-replacement prompt. B returns to edit without touching SRAM. The setup, title START and ending START paths share the same gate; a fully allocated setup needs no extra prompt. Show The Purist eligibility only for an exact 20-point unmodified Impossible start, not for a lower difficulty or any allocation above 20. A future scenario selector must also check mode=0 before displaying that hint. Unused bonus points remain available for subsequent careers. The controller emulator regression checks denial below 20, normal and Purist confirmation, held START, cancellation, title shortcut, and the fully allocated start/ranking path.
