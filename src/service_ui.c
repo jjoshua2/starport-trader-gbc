@@ -137,7 +137,7 @@ void st_draw_crew_contracts(const STGame *g,uint8_t selected,uint8_t feedback) S
         gotoxy(0,row);putchar(i==selected?'>':' ');
         gotoxy(2u,row);printf("%s",skill_names[i]);
         gotoxy(11u,row);printf("%s",aboard?"ABOARD":"Vacant");
-        gotoxy(18u,row);printf("%2u",(unsigned)value);
+        gotoxy(value<10u?19u:18u,row);printf("%u",(unsigned)value);
         if(i==selected)st_ui_color_row(row,ST_UI_HEADING);
         else if(aboard)fill_bkg_rect_attributes(11u,row,6u,1u,ST_UI_GOOD);
         VBK_REG=VBK_TILES;

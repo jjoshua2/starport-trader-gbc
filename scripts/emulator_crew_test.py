@@ -238,6 +238,52 @@ def verify_named_crew(build_rom, planner, out):
         emulator.stop()
 
 
+def verify_identity_overlay(build_rom,planner,out):
+    # Check a real, maximum-size individual overlay, not just the six
+    # unchanged base archetypes. The ordinary save codec supplies Sosumi's
+    # actual home world and the controller opens his recruitment offer.
+    root=Path(__file__).resolve().parents[1]
+    identity=(root/"src/personnel_identities.h").read_text()
+    base=(root/"src/personnel_tiles.h").read_text()
+    def pattern(source,name):
+        match=re.search(r"\b"+name+r"\[\]=\{([^}]+)\}",source)
+        assert match,name
+        return bytes(int(v,16) for v in re.findall(r"0x[0-9a-fA-F]+",match[1]))
+    maps=re.search(r"personnel_identity_maps\[30\]\[25\]=\{([\s\S]*?)\};",identity)[1]
+    expected_map=bytes(int(v) for v in re.findall(r"\d+",re.findall(r"\{([^}]+)\}",maps)[24]))
+    overlay=pattern(identity,"identity_24")
+    archetype=pattern(base,"personnel_0")
+    assert len(overlay)==12*16 and len(archetype)==25*16
+    with TemporaryDirectory(prefix="starport-personnel-identity-") as temp:
+        rom=Path(temp)/"identity.gbc"
+        shutil.copyfile(build_rom,rom)
+        ram=subprocess.check_output([str(planner.resolve()),"--named-crew-sosumi"])
+        assert len(ram)==32768
+        rom.with_suffix(".gbc.ram").write_bytes(ram)
+        p=boot(rom)
+        press(p,"a",settle=1200)
+        open_roster(p)
+        assert ">Hire: Sosumi" in screen_lines(p),screen_lines(p)
+        actual_map=bytes(p.memory[0,0x9800+32*y+x]
+                         for y in range(10,15) for x in range(15,20))
+        assert actual_map==expected_map
+        assert all(p.memory[1,0x9800+32*y+x]==0x0f
+                   for y in range(10,15) for x in range(15,20))
+        unsigned=bool(p.memory[0xff40]&0x10)
+        for tile in set(expected_map):
+            address=0x8000+16*tile if unsigned else 0x9000+16*(tile if tile<128 else tile-256)
+            data,index=(overlay,tile-28) if tile>=28 else (archetype,tile)
+            assert bytes(p.memory[1,address:address+16])==data[16*index:16*(index+1)]
+        p.screen.image.save(out/"mercenary-sosumi-identity.png")
+        expected=panel_state(p)
+        before=cartridge(p)
+        press(p,"down")
+        frames=measure_recruit_return(p,expected)
+        assert cartridge(p)==before
+        print(f"Maximum-overlay recruit return: {frames} frames",flush=True)
+        p.stop(save=False)
+
+
 def gear_attrs(p):
     return tuple(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
 
@@ -419,6 +465,7 @@ def main(build_rom, planner):
         assert cash_line in screen_lines(emulator)
         emulator.stop()
     verify_named_crew(build_rom, planner, out)
+    verify_identity_overlay(build_rom,planner,out)
     check_equipment_overview(build_rom, planner, out)
     print("PASS: ship sprites, saved crew restoration, named hiring and persistent dismissal")
 

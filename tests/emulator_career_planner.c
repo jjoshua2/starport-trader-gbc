@@ -246,8 +246,9 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.shield[0]=2;game.shield[1]=1;
         game.shield_strength[0]=275u;game.shield_strength[1]=100u;
         game.gadget[0]=0;game.gadget[1]=1;game.gadget[2]=5;
-    } else if (!strcmp(type, "--named-crew")) {
-        game.current=game.mercenaries.home[0];
+    } else if (!strcmp(type, "--named-crew") || !strcmp(type,"--named-crew-sosumi")) {
+        /* Sosumi uses the maximum 12-tile individual identity overlay. */
+        game.current=game.mercenaries.home[!strcmp(type,"--named-crew")?0u:24u];
         game.credits=200000UL;
         game.galaxy.systems[game.current].market.tech=7u;
         st_game_quotes(&game);
