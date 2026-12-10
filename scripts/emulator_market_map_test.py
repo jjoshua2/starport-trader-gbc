@@ -44,9 +44,11 @@ def check_market(emulator, out):
 
     press(emulator, "a")
     attrs=market_attributes(emulator)
-    assert attrs[3]==bytes([1])*20 and attrs[5][19]==2
-    assert not any(attrs[0]) and not any(attrs[2]) and not any(attrs[14]) and not any(attrs[16]),"Market attributes leaked into confirmation"
-    assert attrs[10]==attrs[11]==attrs[17]==bytes([1])*20
+    assert attrs[1]==attrs[3]==bytes([1])*20
+    assert attrs[2]==attrs[13]==bytes([2])*20
+    assert all(attrs[y][:4]==bytes([3])*4 and attrs[y][4:]==bytes(16) for y in range(5,9))
+    assert not any(attrs[0]) and not any(attrs[14]) and not any(attrs[16]),"Market attributes leaked into confirmation"
+    assert attrs[10]==attrs[11]==bytes([1])*20 and attrs[17]==bytes([4])*20
     emulator.screen.image.save(out / "market-dark-buy-quantity.png")
     quantity = screen_lines(emulator)
     quote = re.match(r"Price: (\d+)", quantity[5])

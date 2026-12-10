@@ -61,7 +61,7 @@ def check_setup_art(p, out):
     assert attrs[0]==bytes([1])*20 and attrs[3]==bytes([3])*20
     assert attrs[5]==bytes([1])*20
     assert rows[4]=="All points assigned" and rows[14]=="Dodge and escape"
-    assert rows[17]=="A/START OK  B BACK",rows
+    assert rows[17]=="A: Confirm B: Back",rows
     original=tilemap(p)
     for row in (6,8,10,12):
         assert original[row][1:11]==bytes([237])*5+bytes([236])*5
@@ -71,8 +71,8 @@ def check_setup_art(p, out):
     press(p,"left")
     rows=screen_lines(p)
     assert rows[3]=="Left: 1" and rows[5]==">PILOT: 4"
-    assert rows[4]=="Spend remaining pts" and rows[17]=="SPEND POINTS  B BACK",rows
-    assert attributes(p)[3]==attributes(p)[4]==attributes(p)[17]==bytes([4])*20
+    assert rows[4]=="Spend remaining pts" and rows[17]=="B: Back",rows
+    assert attributes(p)[3]==attributes(p)[4]==bytes([4])*20 and attributes(p)[17]==bytes([7])*20
     assert tilemap(p)[6][1:11]==bytes([237])*4+bytes([236])*6
     pending=setup_screen(p)
     p.screen.image.save(out/"commander-unspent-points.png")
@@ -144,7 +144,7 @@ def check(p, out):
         row = 3 + 3 * slot
         assert f"SLOT {slot + 1}: ACTIVE" in rows[row], rows
         assert rows[row + 1:row + 3] == [NAME, "Day 65535"], rows
-    assert rows[17] == "A: SELECT  B: BACK"
+    assert rows[17] == "A: Select B: Back"
     slot_attrs=attributes(p)
     assert slot_attrs[1]==bytes([5])*20
     for slot in range(4):
@@ -239,10 +239,10 @@ def check(p, out):
     rows = screen_lines(p)
     assert rows[14] == "Fees paid 4294967295" and rows[7]=="RECOVERY TERMS", rows
     check_bank_heading(p,world,True)
-    assert attributes(p)[7]==attributes(p)[15]==attributes(p)[17]==bytes([1])*20
+    assert attributes(p)[7]==attributes(p)[15]==bytes([1])*20 and attributes(p)[17]==bytes([7])*20
     assert attributes(p)[0]==bytes([1])*17+bytes([14])*3
     assert len(p.screen.image.convert("RGB").crop((136,0,160,8)).getcolors())==4
-    assert rows[17] == "B: BANK", rows
+    assert rows[17] == "B: Back", rows
     p.screen.image.save(out / "layout-max-fees.png")
     press(p, "b")
     assert check_hall(p,world)==hall
@@ -459,7 +459,7 @@ def check_equipment_sale(p,out):
     p.screen.image.save(out/"equipment-sell-quote.png")
     press(p,"right")
     rows=screen_lines(p)
-    assert rows[15]=="CARGO TOO FULL" and rows[17]=="B: BACK",rows
+    assert rows[15]=="CARGO TOO FULL" and rows[17]=="B: Back",rows
     press(p,"a")
     assert screen_lines(p)==rows and bank(p)==initial
     press(p,"select");press(p,"b")

@@ -168,7 +168,7 @@ def main(build_rom):
         press(p,"up",settle=SETTLE)
         rows=screen_lines(p)
         assert all(name in rows for name in NAMES),rows
-        assert rows[17]=="A: SELECT  B: BACK",rows
+        assert rows[17]=="A: Select B: Back",rows
         # Up wraps from slot 1 to slot 4, and Down wraps back.
         press(p,"up",settle=SETTLE)
         assert "> SLOT 4: ACTIVE" in screen_lines(p),screen_lines(p)

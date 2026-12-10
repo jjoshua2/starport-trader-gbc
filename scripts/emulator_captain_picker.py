@@ -29,7 +29,7 @@ def screen(p):
 def assert_focus(p, first, last, active):
     attrs=tiles(p,1)
     assert attrs[0]==attrs[4]==bytes([1])*20
-    assert attrs[2]==attrs[17]==bytes([2])*20
+    assert attrs[2]==bytes([2])*20 and attrs[17]==bytes([7])*20
     for row in range(5):
         assert attrs[5+row][:10]==bytes([1 if active==0 else 2] if row==first else [0])*10
         assert attrs[5+row][10:]==bytes([1 if active==1 else 2] if row==last else [0])*10

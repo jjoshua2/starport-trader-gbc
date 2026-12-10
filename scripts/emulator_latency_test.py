@@ -101,7 +101,7 @@ def measure_interaction(p):
         elapsed=wait_screen(p,"down",lambda rows,j=j:rows[4+j].startswith(">") and rows[14].split("!")[0]==goods[j])
         market_move=max(market_move,elapsed)
     name=goods[index]
-    quantity=wait_screen(p,"a",lambda rows:rows[17]=="A: OK  B: Cancel" and rows[3]==f"Buy: {name}")
+    quantity=wait_screen(p,"a",lambda rows:rows[17]=="A: Buy B: Cancel" and rows[3]==f"Buy: {name}")
     rows=screen_lines(p)
     assert int(rows[5].split()[1])==price,rows
     maximum=int(rows[10].split(" / ")[1])

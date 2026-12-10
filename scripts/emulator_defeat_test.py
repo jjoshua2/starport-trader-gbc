@@ -434,7 +434,7 @@ def check_quest_offer(p,title,warning=None,dynamic=None):
 def trade_panel_data():
     source=(Path(__file__).resolve().parents[1]/"src/trade_panel_tiles.h").read_text()
     def arr(name):
-        return bytes(map(int,re.search(name+r"[^=]*=\{(.*?)\};",source,re.S).group(1).replace(","," ").split()))
+        return bytes(map(int,re.findall(r"\b\d+\b",re.search(name+r"[^=]*=\{(.*?)\};",source,re.S).group(1))))
     # Strip only the generated comments containing commodity names.
     source=re.sub(r"/\*.*?\*/","",source,flags=re.S)
     return arr("trade_panel_tiles"),arr("control_cap_tiles")
@@ -444,10 +444,12 @@ def graphical_footer(p,preview=None):
     """Read actual keycap patterns in bank 0 and their neighboring text.
     The semantic colon is a test decoder representation, not a rendered
     colon. Keep the precise cell positions for dedicated footer checks."""
-    _,caps=trade_panel_data()
     off=0x9800+32*17
     tiles=p.memory[0,off:off+20]
+    if 95 not in tiles and 96 not in tiles:return None
     attrs=p.memory[1,off:off+20]
+    _,caps=trade_panel_data()
+    raw=read_console_span(p,17,preview=preview)
     parts=[];found=False
     for x,(tile,attr) in enumerate(zip(tiles,attrs)):
         if tile in (95,96) and not attr&8:
@@ -457,7 +459,7 @@ def graphical_footer(p,preview=None):
                 parts.append("A:" if tile==95 else "B:")
                 found=True
                 continue
-        parts.append(read_console_span(p,17,x,1,preview=preview))
+        parts.append(raw[x])
     return " ".join("".join(parts).split()) if found else None
 
 

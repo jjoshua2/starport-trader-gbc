@@ -45,7 +45,7 @@ def check_port_report(emulator):
     assert options[0]=="CAPTAIN SETTINGS" and options[2]=="Saved per career",options
     def check_option_attrs(selected):
         current=screen_lines(emulator)
-        assert attrs(0)==attrs(3)==attrs(17)==bytes([1])*20
+        assert attrs(0)==attrs(3)==bytes([1])*20 and attrs(17)==bytes([3])*20
         assert attrs(1)==attrs(2)==bytes(20)
         assert attrs(16)==bytes([2])*20
         for i,row in enumerate(current[4:16]):
@@ -116,7 +116,7 @@ def check_port_report(emulator):
     check_option_attrs(10)
     option_pixels=emulator.screen.image.convert("RGB").tobytes()
     option_attributes=tuple(attrs(y) for y in range(18))
-    assert "A TOG L/R SEL OPT" in options
+    assert "A: Tog L/R SEL: Opt" in options
     before_help=[raw(emulator,i) for i in range(4)]
     press(emulator,"select")
     settings=screen_lines(emulator)
