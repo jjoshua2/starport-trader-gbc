@@ -72,5 +72,5 @@ void st_draw_ship_showcase(const STGame *g,uint8_t hull) ST_GAME_BANKED {
     gotoxy(0,14);printf("Cr: ");amount(g->credits);
     if(warning){gotoxy(0,15);printf("%s",warning);st_ui_color_row(15u,ST_UI_CAUTION);}
     gotoxy(0,16);printf("UP/DN  SEL: DETAILS");
-    st_ui_action_footer(hull==g->ship_type?ST_CTL_NONE:ST_CTL_TRADE,ST_CTL_BACK,4u);
+    st_ui_action_footer(hull==g->ship_type?ST_CTL_NONE:ST_CTL_TRADE,ST_CTL_BACK,0x80u);
 }

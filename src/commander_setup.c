@@ -51,6 +51,7 @@ static void setup_summary(uint8_t remaining){
     st_ui_color_row(3u,remaining?ST_UI_CAUTION:ST_UI_GOOD);
     gotoxy(0u,4u);printf("%s",remaining?"Spend remaining pts":"All points assigned");
     st_ui_color_row(4u,remaining?ST_UI_CAUTION:ST_UI_INFO);
+    setup_text_row(15u,remaining?"Select: Name":"SEL: Name Start: OK");
     st_ui_action_footer(remaining?ST_CTL_NONE:ST_CTL_CONFIRM,ST_CTL_BACK,7u);
 }
 static void setup_help(uint8_t selected){
@@ -82,7 +83,6 @@ void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selected,u
     }
     setup_summary(remaining);
     setup_help(selected);
-    gotoxy(0u,15u);printf("SEL: Name Start: OK");
     setup_text_row(16u,"LR CHANGE  UD SELECT");
 }
 /* Only selection or allocation changes; no console reset, asset load,

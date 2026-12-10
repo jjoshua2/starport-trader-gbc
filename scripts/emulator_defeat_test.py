@@ -430,10 +430,59 @@ def check_quest_offer(p,title,warning=None,dynamic=None):
     if not warning:assert len(image.crop((0,128,160,136)).getcolors())>=3
     return image.crop((0,0,160,quest_art_rows(scene)*8)).tobytes()
 
+@lru_cache(maxsize=1)
+def trade_panel_data():
+    source=(Path(__file__).resolve().parents[1]/"src/trade_panel_tiles.h").read_text()
+    def arr(name):
+        return bytes(map(int,re.search(name+r"[^=]*=\{(.*?)\};",source,re.S).group(1).replace(","," ").split()))
+    # Strip only the generated comments containing commodity names.
+    source=re.sub(r"/\*.*?\*/","",source,flags=re.S)
+    return arr("trade_panel_tiles"),arr("control_cap_tiles")
+
+
+def graphical_footer(p,preview=None):
+    """Read actual keycap patterns in bank 0 and their neighboring text.
+    The semantic colon is a test decoder representation, not a rendered
+    colon. Keep the precise cell positions for dedicated footer checks."""
+    _,caps=trade_panel_data()
+    off=0x9800+32*17
+    tiles=p.memory[0,off:off+20]
+    attrs=p.memory[1,off:off+20]
+    parts=[];found=False
+    for x,(tile,attr) in enumerate(zip(tiles,attrs)):
+        if tile in (95,96) and not attr&8:
+            at=glyph_address(p,tile)
+            start=16*(tile-95)
+            if bytes(p.memory[0,at:at+16])==caps[start:start+16]:
+                parts.append("A:" if tile==95 else "B:")
+                found=True
+                continue
+        parts.append(read_console_span(p,17,x,1,preview=preview))
+    return " ".join("".join(parts).split()) if found else None
+
+
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     preview=preview_font_active(emulator)
     rows=[read_console_span(emulator,row,preview=preview).strip() for row in range(18)]
+    footer=graphical_footer(emulator,preview)
+    if footer is not None:rows[17]=footer
+    if rows[0].endswith("Quantity") and rows[3].startswith(("Buy: ","Sell: ","Dump: ","Jettison: ","Take: ")):
+        # Decode the actual right-side numeric cells. Only mask the exact
+        # declared native portrait rectangle, never unexpected text.
+        for y in range(5,9):
+            off=0x9800+32*y
+            expected=bytes(range(192+4*(y-5),196+4*(y-5)))
+            assert bytes(emulator.memory[0,off:off+4])==expected,("trade panel",y,rows)
+            assert bytes(emulator.memory[1,off:off+4])==bytes([3])*4
+            rows[y]=" ".join(read_console_span(emulator,y,5,15,preview=preview).split())
+        for y in (2,13):
+            off=0x9800+32*y
+            if (bytes(emulator.memory[0,off:off+20])==bytes([208])*20 and
+                bytes(emulator.memory[1,off:off+20])==bytes([2])*20):
+                rows[y]=""
+        for y in range(10,14):rows[y]=" ".join(rows[y].split())
+        return rows
     # Only mask actual published bank-1 dock tiles, not text or partial
     # screen data. Hub has a larger 8x9 viewport; service keeps 5x6.
     # Recover logical labels only from the actual native glyph tile

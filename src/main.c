@@ -201,7 +201,7 @@ static const palette_color_t palette_cinematic[4] = {
 static void apply_palette(void) {
     if(arrival_frames || page==PAGE_TITLE || page==PAGE_WARP || page==PAGE_ENCOUNTER || page==PAGE_ENDING)
         set_bkg_palette(0,1,palette_cinematic);
-    else if(page==PAGE_HUB || page==PAGE_MAP || page==PAGE_PORT_REPORT || page==PAGE_CREW || page==PAGE_SERVICE ||
+    else if(page==PAGE_HUB || page==PAGE_MAP || page==PAGE_PORT_REPORT || page==PAGE_CREW || page==PAGE_SERVICE || page==PAGE_SERVICE_TIP ||
             (page>=PAGE_SHIP && page<=PAGE_GEAR_SELL_CONFIRM) || page==PAGE_EQUIPMENT_OVERVIEW)
         set_bkg_palette(0,1,palette_navigator);
     else set_bkg_palette(0,1,palette_classic);

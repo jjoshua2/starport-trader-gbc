@@ -102,7 +102,9 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0, 14); printf("%s Blasters", government->blasters_ok ? "OK:" : "Ban:");
     gotoxy(0, 15); printf("%s Alien Crystals", government->crystals_ok ? "OK:" : "Ban:");
     gotoxy(0, 16); printf("%s",st_campaign_event(game) ? "A SPECIAL R QUESTS" : "RIGHT: QUEST LOG");
-    gotoxy(0, 17); printf("SEL NEWS  B BACK");
+    /* The SELECT shortcut is a literal name, B uses the common keycap. */
+    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,6u);
+    gotoxy(0,17);printf("Select: News");
 
     st_ui_colors_begin(1u);
     st_ui_color_row(0u,urgent?ST_UI_DANGER:ST_UI_HEADING);
@@ -155,7 +157,7 @@ static const palette_color_t option_text[4]={
     RGB(1,4,9),RGB(7,13,19),RGB(20,23,25),RGB(31,29,22)
 };
 static const palette_color_t option_states[2][4]={
-    {RGB(4,15,17),RGB(8,21,23),RGB(17,26,27),RGB(25,31,29)},
+    {RGB(4,11,14),RGB(8,21,23),RGB(17,26,27),RGB(25,31,29)},
     {RGB(3,7,12),RGB(9,14,19),RGB(16,21,24),RGB(24,26,27)}
 };
 static void option_focus(uint8_t selected,uint8_t active){
