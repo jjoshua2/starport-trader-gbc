@@ -1341,6 +1341,11 @@ void st_main_loop(void) ST_MAIN_BANKED {
         st_audio_tick();
         ++ticks;
         keys=joypad();
+#ifdef ST_ACHIEVEMENT_REVIEW
+        /* The overlay restores the HUD before any input can change pages.
+         * Acknowledgment uses the ordinary dirty-save timer. */
+        if(page==PAGE_HUB && st_ach_live_notice_gb(&game,(uint8_t)(!keys && !arrival_frames && !pending_save && saved_game_status==ST_SAVE_ACTIVE)))mark_dirty();
+#endif
         hit=st_ui_input(&ui_input,keys,repeat_mask());
         port_start=ST_PORT_START_PASS;
         if(port_start_held || (hit&J_START))

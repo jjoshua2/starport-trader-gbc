@@ -60,3 +60,8 @@ void st_ui_colors_clear(void) __banked {
         active=0u;
     }
 }
+
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* Restore the one temporary palette, not the scene's other seven. */
+void st_ui_restore_dark_danger(void) __banked {set_bkg_palette(ST_UI_DANGER,1u,navigator[ST_UI_DANGER-1u]);}
+#endif

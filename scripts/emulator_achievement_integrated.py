@@ -5,7 +5,8 @@ from tempfile import TemporaryDirectory
 import shutil
 import sys
 from emulator_defeat_test import boot, press, screen_lines, open_title_menu, open_hub_option, title_state
-from achievement_screen import achievement_active, achievement_rows
+from achievement_screen import achievement_active, achievement_rows, tile_row
+from emulator_defeat_test import read_console_span
 from emulator_interrupted_save import cartridge, select_bank, BANK
 from emulator_autosave_test import buy_available
 
@@ -53,6 +54,49 @@ def practice(p):
     expect(p, "DRILL COMPLETE", "No career changed.")
 
 
+def visible_map(p, first, last):
+    return tuple(bytes(p.memory[bank,0x9800+32*row:0x9814+32*row])
+                 for bank in (0,1) for row in range(first,last))
+
+
+def port_notice(p):
+    return tile_row(p,0)[0]==96 and bytes(p.memory[1,0x9800:0x9814])==bytes([5])*20
+
+
+def wait_notice(p):
+    for _ in range(100):
+        if port_notice(p):
+            assert read_console_span(p,1,preview=True).strip()=="Open for Business"
+            return
+        p.tick(5)
+    raise AssertionError(("no committed trade notification",screen_lines(p)))
+
+
+def check_trade_notice(p):
+    # A normal port purchase has a dirty-save countdown. Do not manufacture
+    # a notification: await the real save and the next quiet safe frame.
+    header=visible_map(p,0,3)
+    scenery=visible_map(p,3,18)
+    assert not port_notice(p)
+    wait_notice(p)
+    assert visible_map(p,3,18)==scenery, "banner damaged port art/controls"
+    snap(p,"trade-unlock")
+    # Normal direction input must still change the hub selection, after
+    # restoring the header, without acknowledging the interrupted award.
+    press(p,"down",settle=15)
+    assert not port_notice(p) and visible_map(p,0,3)==header
+    assert visible_map(p,3,18)!=scenery, "direction consumed by notification"
+    scenery=visible_map(p,3,18)
+    wait_notice(p)
+    assert visible_map(p,3,18)==scenery
+    p.tick(210)
+    assert not port_notice(p) and visible_map(p,0,3)==header
+    assert visible_map(p,3,18)==scenery
+    p.tick(450)
+    assert not port_notice(p), "acknowledged achievement replayed"
+    snap(p,"restored-port")
+
+
 def main(source):
     with TemporaryDirectory(prefix="achievement-integrated-") as tmp:
         rom = Path(tmp) / "review.gbc"
@@ -87,7 +131,8 @@ def main(source):
             expect(p, "Credits: 1000")
             open_hub_option(p, "MARKET")
             buy_available(p)
-            press(p, "b")
+            press(p, "b", settle=40)
+            check_trade_notice(p)
             open_hub_option(p, "CAREER")
             expect(p, "LEFT: ACHIEVEMENTS")
             press(p, "left")

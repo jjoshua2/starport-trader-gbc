@@ -11,10 +11,15 @@
 #include "sram_gb.h"
 #include "audio.h"
 static STAchievementState live;
+/* The last successfully published record (plus the independent training
+ * journal). Never celebrate a live-only award after a failed save. */
+static uint8_t durable[ST_ACH_MASK_BYTES];
 static uint8_t live_slot=ST_SAVE_CAREERS;
 uint8_t st_ach_live_load(STGame *g) ST_ACH_BANKED {
     uint8_t result=st_sram_load_achievement_profile(g,&live);
     live_slot=result?st_sram_selected_slot():ST_SAVE_CAREERS;
+    if(result)memcpy(durable,live.profile,sizeof(durable));
+    else memset(durable,0,sizeof(durable));
     return result;
 }
 void st_ach_live_start(void) ST_ACH_BANKED {
@@ -22,10 +27,13 @@ void st_ach_live_start(void) ST_ACH_BANKED {
      * Preserve lifetime data, not any prior captain's career evidence. */
     st_sram_read_achievements(&live);
     st_ach_begin(&live);
+    memset(durable,0,sizeof(durable));
     live_slot=st_sram_selected_slot();
 }
 uint8_t st_ach_live_save(const STGame *g,const STHighScores *scores) ST_ACH_BANKED {
-    return st_sram_save_achievement_profile(live_slot,g,scores,&live);
+    uint8_t result=st_sram_save_achievement_profile(live_slot,g,scores,&live);
+    if(result)memcpy(durable,live.profile,sizeof(durable));
+    return result;
 }
 uint8_t st_ach_live_trade(STGame *g,uint8_t good,uint16_t quantity,uint8_t sell) ST_ACH_BANKED {
     STAchAction evidence;
@@ -43,7 +51,7 @@ uint8_t st_ach_live_training(void) ST_ACH_BANKED {
     st_sram_read_achievements(&saved);
     fresh=!st_ach_has(saved.profile,ST_ACH_FLIGHT_SCHOOL);
     if(!st_sram_training_complete(slot))return 0u;
-    if(live_slot==slot)st_ach_training_complete(&live);
+    if(live_slot==slot){st_ach_training_complete(&live);durable[0]|=1u;}
     if(fresh)st_audio_play(ST_AUDIO_ACHIEVEMENT);
     return fresh;
 }
@@ -67,5 +75,29 @@ void st_ach_live_view(STAchView *v,const STGame *g) ST_ACH_BANKED {
     v->pirates=s->pirate_victories;v->margin=st_ach_margin_progress(s);
     v->destroyed=s->opponent_destroyed || g->kills;v->large_ship=(s->career_models & ~3u)!=0u;
     for(i=0u;i<ST_SYSTEMS;i++)v->visited+=(g->visited[i>>3]>>(i&7u))&1u;
+}
+uint8_t st_ach_live_notice_step(STAchNotice *n,STAchView *v,uint8_t safe) ST_ACH_BANKED {
+    uint8_t i,slot=st_sram_selected_slot();
+    STAchToast *t=&n->toast;
+    if(!safe || live_slot!=slot || (t->count && t->slot!=slot)){
+        uint8_t was_visible=t->count;
+        n->quiet=0u;st_ach_ui_toast_tick(t,0u);
+        return was_visible?ST_ACH_NOTICE_RESTORE:ST_ACH_NOTICE_NONE;
+    }
+    if(t->count){
+        if(!st_ach_ui_toast_tick(t,1u))return ST_ACH_NOTICE_NONE;
+        n->quiet=0u;
+        return st_ach_ui_toast_ack(t,slot,live.profile,live.acknowledged)?ST_ACH_NOTICE_ACK:ST_ACH_NOTICE_RESTORE;
+    }
+    /* Only scan the eight durable flag bytes. No CRC, save or galaxy walk. */
+    for(i=0u;i<ST_ACH_MASK_BYTES;i++)
+        if(durable[i]&live.profile[i]&(uint8_t)~live.acknowledged[i])break;
+    if(i==ST_ACH_MASK_BYTES){n->quiet=0u;return ST_ACH_NOTICE_NONE;}
+    if(++n->quiet<ST_ACH_NOTICE_QUIET)return ST_ACH_NOTICE_NONE;
+    n->quiet=0u;
+    memset(v,0,sizeof(*v));v->slot=slot;
+    for(i=0u;i<ST_ACH_MASK_BYTES;i++)v->earned[i]=durable[i]&live.profile[i];
+    memcpy(v->acknowledged,live.acknowledged,ST_ACH_MASK_BYTES);
+    return st_ach_ui_toast_start(t,v,1u)?ST_ACH_NOTICE_SHOW:ST_ACH_NOTICE_NONE;
 }
 #endif

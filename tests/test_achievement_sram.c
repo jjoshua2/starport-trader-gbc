@@ -42,6 +42,16 @@ static void seal(uint8_t *slot){
     }
     slot[12]=(uint8_t)crc;slot[13]=(uint8_t)(crc>>8);
 }
+static void notice_wait(STAchNotice *n,STAchView *v){
+    unsigned i;
+    for(i=0u;i<ST_ACH_NOTICE_QUIET-1u;i++)assert(st_ach_live_notice_step(n,v,1u)==ST_ACH_NOTICE_NONE);
+    assert(st_ach_live_notice_step(n,v,1u)==ST_ACH_NOTICE_SHOW);
+}
+static void notice_finish(STAchNotice *n,STAchView *v){
+    unsigned i;
+    for(i=0u;i<ST_ACH_UI_TOAST_FRAMES-1u;i++)assert(st_ach_live_notice_step(n,v,1u)==ST_ACH_NOTICE_NONE);
+    assert(st_ach_live_notice_step(n,v,1u)==ST_ACH_NOTICE_ACK);
+}
 int main(void){
     unsigned slot,good;STAchAction action;
     st_sram_restore_selected_slot();assert(st_sram_selected_slot()==0u && !enabled);
@@ -120,7 +130,7 @@ int main(void){
     }
     /* Test the actual game-facing review runtime, not the isolated observer. */
     memset(ram,0,sizeof(ram));select_player(0u);
-    {STAchView view;
+    {STAchView view,notice_view;STAchNotice notice={0};unsigned tick;
      st_ach_live_view(&view,0);assert(!view.active && !view.earned[0]);
      assert(st_ach_live_training() && chimes==1u);
      assert(!st_ach_live_training() && chimes==1u);
@@ -128,15 +138,33 @@ int main(void){
      assert(!st_save_has_slots(ram[0]));
      assert(st_game_new(&game,95600u,0u));st_ach_live_start();
      assert(st_ach_live_save(&game,&scores));
+     /* Pending journal completion is offered only from a durable profile. */
+     notice_wait(&notice,&notice_view);assert(notice.toast.count==1u && notice.toast.ids[0]==ST_ACH_FLIGHT_SCHOOL);
+     notice_finish(&notice,&notice_view);assert(st_ach_live_save(&game,&scores));
      assert(st_ach_live_trade(&game,ST_GOODS,1u,0u)!=ST_TRADE_OK);
      st_ach_live_view(&view,&game);assert(view.earned[0]==1u && view.active);
      for(good=0u;good<ST_GOODS;good++)if(st_ach_live_trade(&game,(uint8_t)good,1u,0u)==ST_TRADE_OK)break;
      assert(good<ST_GOODS);
      st_ach_live_view(&view,&game);assert(view.earned[0]==5u);
      st_ach_live_view(&view,0);assert(view.earned[0]==1u); /* title shows only durable facts */
+     /* Unsaved market awards must not start a notice, even after quiet time. */
+     for(tick=0u;tick<2u*ST_ACH_NOTICE_QUIET;tick++)assert(st_ach_live_notice_step(&notice,&notice_view,1u)==ST_ACH_NOTICE_NONE);
+     assert(st_ach_live_save(&game,&scores));
+     notice_wait(&notice,&notice_view);assert(notice.toast.count==1u && notice.toast.ids[0]==ST_ACH_OPEN_BUSINESS);
+     for(tick=0u;tick<ST_ACH_UI_TOAST_FRAMES-1u;tick++)assert(st_ach_live_notice_step(&notice,&notice_view,1u)==ST_ACH_NOTICE_NONE);
+     assert(st_ach_live_notice_step(&notice,&notice_view,0u)==ST_ACH_NOTICE_RESTORE);
+     st_ach_live_view(&view,&game);assert(view.acknowledged[0]==1u);
+     notice_wait(&notice,&notice_view);
+     select_player(1u);
+     assert(st_ach_live_notice_step(&notice,&notice_view,1u)==ST_ACH_NOTICE_RESTORE);
+     select_player(0u);notice_wait(&notice,&notice_view);notice_finish(&notice,&notice_view);
+     st_ach_live_view(&view,&game);assert(view.acknowledged[0]==5u);
+     /* Completion is in RAM until the normal dirty-save checkpoint. */
+     st_ach_live_view(&view,0);assert(view.acknowledged[0]==1u);
      assert(st_ach_live_save(&game,&scores));
      assert(st_ach_live_load(&loaded)==ST_RESTORE_OK && !memcmp(&game,&loaded,sizeof(game)));
-     st_ach_live_view(&view,&loaded);assert(view.earned[0]==5u);
+     st_ach_live_view(&view,&loaded);assert(view.earned[0]==5u && view.acknowledged[0]==5u);
+     for(tick=0u;tick<2u*ST_ACH_NOTICE_QUIET;tick++)assert(st_ach_live_notice_step(&notice,&notice_view,1u)==ST_ACH_NOTICE_NONE);
      select_player(1u);st_ach_live_view(&view,0);assert(!view.earned[0]);
      assert(!st_ach_live_save(&game,&scores));
      select_player(0u);assert(st_ach_live_load(&loaded)==ST_RESTORE_OK);
@@ -147,5 +175,6 @@ int main(void){
     }
     puts("PASS: real selected-player SRAM adapter; four profiles, CRC-valid semantic fallback, torn commits, rejection and restore");
     puts("PASS: actual review runtime training, real trade, durable title view, live view and career replacement");
+    puts("PASS: live notice waits for committed awards, cancel/profile guard, timed acknowledgment, durable reload");
     return 0;
 }
