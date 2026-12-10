@@ -4,6 +4,7 @@ on:
     paths:
       - 'src/news_ui.c'
       - 'src/news.c'
+      - 'src/news.h'
       - 'Makefile'
       - 'tests/test_news_scan.c'
       - 'src/news_personal.c'
@@ -32,7 +33,7 @@ jobs:
         run: |
           make build/test_news_scan
           build/test_news_scan
-      - name: Build default production, row-only, and original controls
+      - name: Build default production, page-publication-only, and reference controls
         run: |
           set -euo pipefail
           mkdir -p build
@@ -41,7 +42,7 @@ jobs:
           make ROM=build/news-reference.gbc NEWS_SCAN=0 NEWS_ROW=0 2>&1 | tee build/news-reference.log
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/news-{fast,row,reference}.log; then exit 1; fi
           make build/career-replay-planner
-      - name: Verify row-only gain against the original and scan gain independently
+      - name: Verify page publication gain and regional scan gain independently
         run: |
           python scripts/emulator_news_row_latency.py build/news-row.gbc build/news-reference.gbc build/career-replay-planner
           python scripts/emulator_news_row_latency.py build/news-fast.gbc build/news-row.gbc build/career-replay-planner

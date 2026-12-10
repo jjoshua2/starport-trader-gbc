@@ -4,10 +4,12 @@
 #include "news.h"
 #define ST_NEWS_SCAN_REFERENCE
 #define st_news_story st_news_story_reference
+#define st_news_story_pair st_news_story_pair_reference
 #define st_news_note_local st_news_note_local_reference
 #define st_news_buy st_news_buy_reference
 #include "../src/news.c"
 #undef st_news_story
+#undef st_news_story_pair
 #undef st_news_note_local
 #undef st_news_buy
 #include <assert.h>
@@ -34,8 +36,18 @@ int main(void){
                 for(index=0u;index<255u;index++){
                     uint8_t aa=st_news_story(&game,(uint8_t)index,&a);
                     uint8_t bb=st_news_story_reference(&game,(uint8_t)index,&b);
+                    STNewsStory pair[2],following;
+                    uint8_t count=st_news_story_pair(&game,(uint8_t)index,pair);
                     assert(aa==bb);
+                    assert(count<=2u);
+                    assert((count!=0u)==(bb!=0u));
                     if(!aa)break;
+                    assert(pair[0].world==b.world && pair[0].kind==b.kind &&
+                           pair[0].prefix==b.prefix);
+                    assert((count==2u)==(st_news_story_reference(&game,
+                           (uint8_t)(index+1u),&following)!=0u));
+                    if(count==2u)assert(pair[1].world==following.world &&
+                        pair[1].kind==following.kind && pair[1].prefix==following.prefix);
                     assert(a.world==b.world && a.kind==b.kind && a.prefix==b.prefix);
                     ++stories;
                 }
@@ -45,6 +57,6 @@ int main(void){
             }
         }
     }
-    printf("PASS: regional news scan exact across %lu generated-world contexts and %lu stories; unchanged state and RNG\n",(unsigned long)states,(unsigned long)stories);
+    printf("PASS: regional news scan and consecutive story pairs exact across %lu generated-world contexts and %lu stories; unchanged state and RNG\n",(unsigned long)states,(unsigned long)stories);
     return 0;
 }

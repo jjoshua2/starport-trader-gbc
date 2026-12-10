@@ -47,3 +47,5 @@ CI's `starport-gbc-linker-debug` artifact includes `rom-bank-budget.json`, with 
 - [ ] #388 legacy-title diagnostic: confirm bank-5 headroom after moving newspaper key handling to bank 31; retain all original payment, page-turn, read-only navigation, save/reboot and screenshot assertions. Do not accept an overlap warning.
 
 - [ ] #388: rerun independent newspaper row and scan timing gates after direct numeric tile formatting; no claim of speedup from the previous tied result. Confirm resident-font gameplay test executes the same build profile as its measured candidate.
+
+- [ ] #388: verify paired story retrieval matches both independent single-story lookups, and demonstrate strict page-publication and scan gains on the new native benchmark. The slower numeric optimization was removed; do not claim it was successful.

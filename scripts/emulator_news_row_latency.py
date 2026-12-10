@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Same-fixture native A/B of newspaper text spans; no story-rule changes."""
+"""Same-fixture native A/B of newspaper page publication; no story-rule changes."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
@@ -192,7 +192,7 @@ def main():
             if measured:fast.append(a);slow.append(b)
     print(f"NEWS_ROW mean {statistics.mean(fast):.2f}f vs {statistics.mean(slow):.2f}f ({statistics.mean(fast)/FPS*1000:.1f} vs {statistics.mean(slow)/FPS*1000:.1f}ms)",flush=True)
     assert sum(fast)<sum(slow),(fast,slow)
-    print("PASS: exact full tile/attribute maps and native pixels, paid/refused/auto news, navigation and save isolation with faster news publication")
+    print("PASS: exact full tile/attribute maps and native pixels, paid/refused/auto news, navigation and save isolation with faster news page publication")
 
 
 if __name__=="__main__":main()

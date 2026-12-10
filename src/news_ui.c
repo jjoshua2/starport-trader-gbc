@@ -10,9 +10,6 @@
 #include "news_text.h"
 #include "news_art.h"
 #include <string.h>
-#ifdef ST_NEWS_ROW_PREVIEW
-#include "ui_text_row.h"
-#endif
 static const char *const status_headlines[]={
     "", "War intensifies", "Plague spreads", "Severe drought",
     "Boredom strikes", "Cold weather", "Crop failures", "Labor shortages"
@@ -21,13 +18,7 @@ static const char *const prefixes[]={
     "Reports of:", "News of:", "New rumors of:", "Sources say:",
     "Notice:", "Evidence suggests:"
 };
-#ifdef ST_NEWS_ROW_PREVIEW
-/* Inline the glyph transform into the row encoder. The reference still
- * publishes each cell via the original function and VRAM writer. */
-static inline uint8_t print_tile(char c,uint8_t heavy){
-#else
 static uint8_t print_tile(char c,uint8_t heavy){
-#endif
 #ifdef ST_UI_FONT_PREVIEW
     if(heavy){
         if(c>='A' && c<='Z')return ST_UI_EMPHASIS_BASE+c-'A';
@@ -51,20 +42,6 @@ static void news_span(uint8_t y,const char *s,uint8_t len,uint8_t heavy){
     for(i=0u;i<len;++i)set_bkg_tile_xy(i,y,print_tile(s[i],heavy));
 #endif
 }
-#ifdef ST_NEWS_ROW_PREVIEW
-/* All newspaper number labels are unsigned 16-bit or smaller.
- * Build the bounded native tile span directly, preserving exactly the
- * old printf glyphs and offsets, including day 65535 and headline 256.
- * No extra saved state, offscreen map writes or long division. */
-static void news_number(uint8_t x,uint8_t y,const char *prefix,uint16_t value,const char *suffix){
-    uint8_t row[20],len;
-    len=st_text_append(row,0u,prefix);
-    len=st_text_u16(row,len,value);
-    len=st_text_append(row,len,suffix);
-    VBK_REG=VBK_TILES;
-    if(len && x+len<=20u)set_bkg_tiles(x,y,len,1u,row);
-}
-#endif
 static void line(uint8_t y,const char *s){
     uint8_t len=0u;
     while(len<20u && s[len])++len;
@@ -94,18 +71,9 @@ static void paper_header(const STGame *g){
     set_bkg_palette(6u,1u,rule_ink);
     set_bkg_palette(7u,1u,news_footer);
     set_bkg_data(NEWS_RULE_TILE,4u,rule_tiles);
-    /* All 120 original system names occupy at most ten columns. */
-#ifdef ST_NEWS_ROW_PREVIEW
-    {
-        static const uint8_t edition_tiles[]={44,47,35,33,44,0,37,36,41,52,41,47,46};
-        VBK_REG=VBK_TILES;
-        set_bkg_tiles(3u,0u,13u,1u,edition_tiles);
-    }
-    news_number(11u,1u,"Day ",g->days,"");
-#else
     gotoxy(3u,0u);printf("LOCAL EDITION");
+    /* All 120 original system names occupy at most ten columns. */
     gotoxy(11u,1u);printf("Day %u",(unsigned)g->days);
-#endif
     fill_bkg_rect(0u,2u,20u,1u,NEWS_RULE_TILE+3u);
     fill_bkg_rect_attributes(0u,2u,20u,1u,6u);
     /* A, B and the optional previous-page key all live in one neutral
@@ -161,17 +129,17 @@ static void draw_masthead(const STGame *g){
 void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED {
     STNewsStory story;
     char detail[ST_NEWS_DETAIL_BYTES];
+#ifdef ST_NEWS_ROW_PREVIEW
+    STNewsStory pages[2];
+    uint8_t page_count;
+#endif
     paper_header(g);
     draw_masthead(g);
     if(!g->news_paid){
         /* Fixed promotional text and a headline-specific editorial
          * illustration. Actual story wording and world remain paid. */
         news_span(6u,"THE GALAXY IN PRINT",19u,1u);
-#ifdef ST_NEWS_ROW_PREVIEW
-        news_number(0u,7u,"Price: ",(uint16_t)(g->difficulty+1u)," cr");
-#else
         gotoxy(0,7);printf("Price: %u cr",(unsigned)(g->difficulty+1u));
-#endif
         if(!st_news_story(g,0u,&story)){story.kind=ST_NEWS_QUIET;story.prefix=0u;story.world=g->current;}
         st_news_art(g,&story,1u,8u);
         /* Ordinary body text here must not use paid headline weight. */
@@ -182,14 +150,19 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
         }
         news_span(17u,"A: Buy     B: Cancel",20u,0u);return;
     }
-    if(!st_news_story(g,index,&story)){
+#ifdef ST_NEWS_ROW_PREVIEW
+    /* Retrieve the next-page indicator with the article, avoiding a
+     * second complete scripted/regional/canned scan on every paid page. */
+    page_count=st_news_story_pair(g,index,pages);
+    if(page_count)story=pages[0];
+    else
+#else
+    if(!st_news_story(g,index,&story))
+#endif
+    {
         story.kind=ST_NEWS_QUIET;story.prefix=0u;story.world=g->current;
     }
-#ifdef ST_NEWS_ROW_PREVIEW
-    news_number(0u,5u,"HEADLINE ",(uint16_t)index+1u,"");
-#else
     gotoxy(0,5);printf("HEADLINE %u",(unsigned)index+1u);
-#endif
     news_span(6u,st_system_names[story.world],(uint8_t)strlen(st_system_names[story.world]),0u);
     st_ui_color_row(5u,ST_UI_INFO);
     st_ui_color_row(6u,ST_UI_INFO);
@@ -247,7 +220,11 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
      * Every article gets a dedicated interior cut, including long ones. */
     st_news_art(g,&story,0u,12u);
     if(index)news_span(16u,"Up/Down: Browse",15u,0u);
+#ifdef ST_NEWS_ROW_PREVIEW
+    if(page_count==2u){
+#else
     if(st_news_story(g,(uint8_t)(index+1u),&story)){
+#endif
         if(!index)news_span(16u,"Down: Next",10u,0u);
         news_span(17u,"A: Next      B: Back",20u,0u);
     }else news_span(17u,"A: Close     B: Back",20u,0u);
