@@ -258,6 +258,14 @@ def main(build_rom):
             expect(p,"FLIGHT CONTROLS","Down: Practice")
             muted=check_guide_art(p,0)
             snap(p,"controls-panel")
+            # Both advertised ways to leave credits are navigation only.
+            press(p,"start")
+            expect(p,"CREDITS & LICENSE","Left: Back")
+            check_action_footer(p,"B: Back",3)
+            snap(p,"credits-panel")
+            press(p,"left")
+            expect(p,"FLIGHT CONTROLS")
+            assert cartridge(p)==blank
             press(p,"down")
             press(p,"b")
             expect(p,"FLIGHT CONTROLS")
