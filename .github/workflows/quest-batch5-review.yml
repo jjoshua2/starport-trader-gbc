@@ -6,19 +6,19 @@ on:
       - 'src/medicine_delivery_offer*'
       - 'src/artifact_delivery_offer*'
       - 'scripts/generate_jarek_offer.mjs'
-      - 'tests/emulator_career_planner.c'
       - 'src/quest_scene*'
       - 'scripts/quest_scene*'
-      - 'Makefile'
       - 'src/event_art.c'
       - 'src/campaign_ui.c'
-      - 'scripts/emulator_campaign_test.py'
-      - 'scripts/emulator_defeat_test.py'
       - 'src/quest_offer_draw.h'
       - 'scripts/emulator_quest_offers_review.py'
       - 'scripts/generate_quest_offer_tiles.mjs'
       - '.github/workflows/quest-batch5-review.yml'
   workflow_dispatch:
+  # The ordinary production suite exercises every quest on each PR;
+  # historical A/B profiles get a staggered weekly audit of shared changes.
+  schedule:
+    - cron: '18 8 * * 0'
 permissions:
   contents: read
 concurrency:
