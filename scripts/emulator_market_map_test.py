@@ -271,11 +271,17 @@ def check_map(emulator, out, planner):
     assert rows[2].startswith("AVG: ") and rows[3] == "Resources unknown" and rows[4] == "Average price (est.)", rows
     assert "Water" in rows[5] and "Robots" in rows[14], rows
     average_attrs=map_attributes(emulator)
-    assert average_attrs[2]==bytes([1])*20 and average_attrs[4]==average_attrs[15]==bytes([2])*20
-    assert all(not any(average_attrs[y]) for y in range(5,15)),"Estimates must stay neutral"
+    assert average_attrs[2]==average_attrs[4]==average_attrs[15]==bytes([1])*20
+    assert rows[0]=="TRADE ESTIMATES" and rows[17]=="A: Compare B: Back",rows
+    for i,palette in enumerate((2,3,3,3,2,4,5,4,6,4)):
+        assert average_attrs[5+i]==bytes([0,palette])+bytes(18),"Only icons may use commodity colors"
+        assert region(emulator,1,5+i,1,1)==[[226+i]]
+        assert region(emulator,19,5+i,1,1)[0][0] in tuple(range(16,26))+(13,)
+    assert average_attrs[17]==bytes([7])*20
     emulator.screen.image.save(out / "destination-average-prices.png")
     press(emulator, "a")
     assert "Vs local buy (est.)" in screen_lines(emulator)
+    assert screen_lines(emulator)[17]=="A: Prices B: Back"
     press(emulator, "b")
     assert f"Fuel cost: {cost}" in screen_lines(emulator)
     assert map_attributes(emulator)==warp_attrs,"Average Prices leaked attributes into warp confirmation"
@@ -456,11 +462,11 @@ def check_known_resource(build_rom, planner, directory):
         press(emulator,"select")
         rows=screen_lines(emulator)
         assert rows[3]=="R: Sweetwater oceans" and rows[4]=="Average price (est.)",rows
-        assert rows[17]=="B: BACK  FREE: 12",rows
+        assert rows[16]=="Free bays: 12" and rows[17]=="A: Compare B: Back",rows
         press(emulator,"a")
         rows=screen_lines(emulator)
         assert rows[3]=="R: Sweetwater oceans" and rows[4]=="Vs local buy (est.)",rows
-        assert rows[17]=="B: BACK  FREE: 12",rows
+        assert rows[16]=="Free bays: 12" and rows[17]=="A: Prices B: Back",rows
     finally:
         emulator.stop(save=False)
     print("PASS: explored resources named in both price modes and port report; unknown targets covered separately")

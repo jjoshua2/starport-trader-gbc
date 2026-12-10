@@ -19,7 +19,7 @@
 #include "ui_text_row.h"
 #endif
 
-#define TILE_COMMODITY 226u
+#define TILE_COMMODITY ST_TRADE_ICON_BASE
 #define MARKET_FIRST_ROW 4u
 #define ICON_PALETTE_START 2u
 #define PAPER RGB(31,29,22)
@@ -301,4 +301,16 @@ void st_draw_trade_icon(uint8_t commodity) ST_TRADE_RENDER_BANKED {
     set_bkg_tile_xy(19,5,TILE_COMMODITY);
     set_bkg_attribute_xy(19,5,palette);
     icons_active=ICONS_CONFIRM;
+}
+
+void st_draw_average_icons(void) ST_TRADE_RENDER_BANKED {
+    uint8_t i,tiles[ST_GOODS];
+    VBK_REG=VBK_TILES;
+    set_bkg_data(TILE_COMMODITY,ST_GOODS,commodity_tiles);
+    set_bkg_palette(ICON_PALETTE_START,5u,icon_palettes[0]);
+    for(i=0u;i<ST_GOODS;i++)tiles[i]=TILE_COMMODITY+i;
+    set_bkg_tiles(1u,5u,1u,ST_GOODS,tiles);
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_tiles(1u,5u,1u,ST_GOODS,palette_for_good);
+    VBK_REG=VBK_TILES;
 }

@@ -553,6 +553,16 @@ def screen_lines(emulator):
         rows[8]=read_console_span(emulator,8,0,15,preview=preview).strip()
         for y in (0,5,7,8,9,11,12,13,14):rows[y]=" ".join(rows[y].split())
         return rows
+    if footer is not None and rows[0]=="TRADE ESTIMATES" and rows[2].startswith("AVG: "):
+        for i,palette in enumerate((2,3,3,3,2,4,5,4,6,4)):
+            y=5+i;off=0x9800+32*y
+            assert emulator.memory[0,off+1]==226+i,(y,rows)
+            assert bytes(emulator.memory[1,off:off+20])==bytes([0,palette])+bytes(18)
+            marker=read_console_span(emulator,y,0,1,preview=preview)
+            fields=read_console_span(emulator,y,2,18,preview=preview)
+            rows[y]=" ".join((marker+fields).split())
+        rows[16]=" ".join(rows[16].split())
+        return rows
     # Only mask actual published bank-1 dock tiles, not text or partial
     # screen data. Hub has a larger 8x9 viewport; service keeps 5x6.
     # Recover logical labels only from the actual native glyph tile
