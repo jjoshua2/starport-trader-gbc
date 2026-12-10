@@ -32,6 +32,7 @@ printf '%s\n' \
   "recovery:$PYTHON scripts/emulator_recovery_test.py $ROM" \
   "port:$PYTHON scripts/emulator_port_test.py $ROM" \
   "market-map:$PYTHON scripts/emulator_market_map_test.py $ROM $PLANNER" \
+  "trade-panels:$PYTHON scripts/emulator_trade_panel_review.py $ROM $PLANNER build/smoke" \
   "navigation:$PYTHON scripts/emulator_navigation_test.py $ROM" \
   "bank-ui:$PYTHON scripts/emulator_bank_ui_test.py $ROM" \
   "service-ui:$PYTHON scripts/emulator_service_test.py $ROM $PLANNER" \

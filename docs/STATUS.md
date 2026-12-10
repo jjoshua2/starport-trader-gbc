@@ -76,3 +76,6 @@ Current saves preserve both active bottle encounter kinds, once-per-career occur
 - #77: depreciated insured hull/equipment value, three-day escape-pod rescue, Flea replacement and 500-credit charge/debt.
 
 The complete release still requires the hardware results documented in CHROMATIC_TEST.md, final software acceptance and a frozen v1 schema. Do not call any earlier preview save compatible.
+
+### Draft visual candidate #393 (December 10)
+Ten distinct 32×32 native trade portraits and a common live quantity layout; shared circular A/B action footer on ordinary menus and confirmations; original #385 tip/service/options contrast corrections preserved. Start/Select retain readable text and title/art-dependent exceptions remain intact. Native compilation, bank budget, controller tests and before/after screenshots are pending; this is not a verified or merged release. Coordinate with overlapping draft #388.

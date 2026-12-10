@@ -469,7 +469,12 @@ def screen_lines(emulator):
     rows=[read_console_span(emulator,row,preview=preview).strip() for row in range(18)]
     footer=graphical_footer(emulator,preview)
     if footer is not None:rows[17]=footer
-    if rows[0].endswith("Quantity") and rows[3].startswith(("Buy: ","Sell: ","Dump: ","Jettison: ","Take: ")):
+    if (footer is not None and rows[0].endswith("Quantity") and
+        rows[3].startswith(("Buy: ","Sell: ","Dump: ","Jettison: ","Take: ")) and
+        all(bytes(emulator.memory[0,0x9800+32*y:0x9804+32*y]) ==
+            bytes(range(192+4*(y-5),196+4*(y-5))) and
+            bytes(emulator.memory[1,0x9800+32*y:0x9804+32*y]) == bytes([3])*4
+            for y in range(5,9))):
         # Decode the actual right-side numeric cells. Only mask the exact
         # declared native portrait rectangle, never unexpected text.
         for y in range(5,9):

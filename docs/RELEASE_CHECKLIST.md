@@ -39,3 +39,9 @@ A green emulator build is software evidence, not a physical cartridge pass. Neve
 - [ ] Physical verification of all four independent SRAM banks: controller selection, isolation, shared rankings, per-slot legacy, reboot, replacement and corruption rollback. These are already exercised in software tests.
 
 CI's `starport-gbc-linker-debug` artifact includes `rom-bank-budget.json`, with the exact linked code length and contiguous tail space for every 16 KiB ROM bank, tied to the tested ROM hash and source commit. Use those per-bank limits when integrating art; the fixed-bank tail excludes unused header/vector gaps and is not total free ROM. Linker warnings remain fatal.
+
+
+### #393 trade and graphical action review (pending)
+- [ ] Exact candidate builds without bank overlap and passes the unchanged gameplay/controller acceptance suite.
+- [ ] Native screenshots for all ten buy and sell panels, checking distinct art, full labels and numeric alignment; quantity-only updates preserve static art and footer; Cancel changes neither market data nor SRAM.
+- [ ] Shared action footer review on migrated menus; check palette ownership and title/map/dock/story exceptions individually. Coordinate overlapping #388 changes before merge.
