@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 
 from emulator_defeat_test import (
     boot, open_hub_option, press, screen_lines, trade_panel_data, glyph_address,
+    read_console_span,
 )
 from emulator_interrupted_save import cartridge
 
@@ -87,8 +88,15 @@ def capture(rom, planner, output, baseline):
                     press(p, "a")
                     rows = screen_lines(p)
                     assert rows[3] == f"{mode}: {name}", rows
-                    assert int(rows[5].split()[-1]) == price, rows
                     if baseline:
+                        # The legacy dialog places one commodity icon at
+                        # column 19, row 5. Validate its map/attribute
+                        # ownership and decode only the other 19 cells.
+                        pos = 0x9800 + 32*5 + 19
+                        assert p.memory[0,pos] == 226, rows
+                        assert p.memory[1,pos] == (2,3,3,3,2,4,5,4,6,4)[good], rows
+                        legacy_price = read_console_span(p,5,0,19).strip()
+                        assert legacy_price == f"Price: {price}", (legacy_price,rows)
                         image = p.screen.image.convert("RGB")
                     else:
                         image = check_panel(p, good, mode, price)

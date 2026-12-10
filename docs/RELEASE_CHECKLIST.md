@@ -45,3 +45,5 @@ CI's `starport-gbc-linker-debug` artifact includes `rom-bank-budget.json`, with 
 - [ ] Exact candidate builds without bank overlap and passes the unchanged gameplay/controller acceptance suite.
 - [ ] Native screenshots for all ten buy and sell panels, checking distinct art, full labels and numeric alignment; quantity-only updates preserve static art and footer; Cancel changes neither market data nor SRAM.
 - [ ] Shared action footer review on migrated menus; check palette ownership and title/map/dock/story exceptions individually. Coordinate overlapping #388 changes before merge.
+
+- #393 evidence at `64dcf538`: all 20 candidate panels captured and controller checks passed. The baseline decoder and ordinary-font linker dependency were fixed subsequently; require a successful fresh comparison and combined-font build before acceptance. See [native capture run](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/48573012544).
