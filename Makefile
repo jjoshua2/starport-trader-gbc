@@ -239,7 +239,7 @@ $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
 $(ROM): src/ending_art.c src/ending_art.h src/ending_tiles.h
 $(ROM): src/captain_names.c src/captain_names.h src/captain_name_ui.c
 $(ROM): src/recovery.c src/recovery.h
-$(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h
+$(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h src/quest_log_tiles.h
 $(ROM): src/event_art.c src/event_art.h src/event_tiles.h src/quest_scene_routes.h src/quest_scene_legacy_text.h src/quest_scene_dynamic.h
 ifneq (,$(findstring -DST_WIDE_MOON_OFFER,$(GBC_CPPFLAGS)))
 ifeq ($(ROM_BANKS),32)

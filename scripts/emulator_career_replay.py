@@ -249,7 +249,7 @@ class Playthrough:
                 assert "Event completed" in self.rows(), self.rows()
                 self.press("b")
                 self.press("right")
-                assert "Claim moon at Utopia" in self.rows(), self.rows()
+                assert "Claim moon: Utopia" in self.rows(), self.rows()
                 self.emulator.tick(1, render=True)
                 self.emulator.screen.image.save(out / "career-full-moon-purchase.png")
                 self.emulator.stop()

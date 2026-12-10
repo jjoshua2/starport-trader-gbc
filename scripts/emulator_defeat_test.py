@@ -469,6 +469,14 @@ def screen_lines(emulator):
     rows=[read_console_span(emulator,row,preview=preview).strip() for row in range(18)]
     footer=graphical_footer(emulator,preview)
     if footer is not None:rows[17]=footer
+    if rows[0]=="QUEST LOG" and rows[3]=="MISSIONS  SEL: Track":
+        # Decode the actual label span only when a declared quest icon
+        # and its title/warning palette occupy column zero.
+        for y in range(5,17,2):
+            off=0x9800+32*y
+            if (192<=emulator.memory[0,off]<205 and
+                emulator.memory[1,off] in (4,5,7)):
+                rows[y]=read_console_span(emulator,y,1,19,preview=preview).strip()
     if (footer is not None and rows[0].endswith("Quantity") and
         rows[3].startswith(("Buy: ","Sell: ","Dump: ","Jettison: ","Take: ")) and
         all(bytes(emulator.memory[0,0x9800+32*y:0x9804+32*y]) ==

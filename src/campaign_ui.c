@@ -5,6 +5,8 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "campaign_ui.h"
+#include "ui_controls.h"
+#include "quest_log_tiles.h"
 #include "cargo_quests.h"
 #include "boss_quests.h"
 #include "experiment.h"
@@ -147,13 +149,23 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
 /* Six two-row entries keep details together without a WRAM text buffer.
  * Count every entry, even off-screen, so nothing can silently disappear. */
 #define ST_QUESTS_PER_PAGE 6u
-static uint8_t quest_row(uint8_t *entry,uint8_t page){
-    uint8_t i=(*entry)++;
-    return i/ST_QUESTS_PER_PAGE==page ? (uint8_t)(5u+2u*(i%ST_QUESTS_PER_PAGE)) : 0u;
+/* A native icon and a subtle title band distinguish each entry without
+ * taking a detail cell or reducing the six-entry page capacity. */
+static uint8_t quest_row(uint8_t *entry,uint8_t page,uint8_t kind){
+    uint8_t i=(*entry)++,y;
+    if(i/ST_QUESTS_PER_PAGE!=page)return 0u;
+    y=(uint8_t)(5u+2u*(i%ST_QUESTS_PER_PAGE));
+    set_bkg_tile_xy(0u,y,ST_QUEST_ICON_BASE+kind);
+    fill_bkg_rect_attributes(0u,y,20u,1u,7u);
+    VBK_REG=VBK_TILES;
+    return y;
 }
-static uint8_t quest_line(uint8_t *entry,uint8_t page,const char *label){
-    uint8_t y=quest_row(entry,page);
-    if(y)line(y,label);
+static uint8_t quest_line(uint8_t *entry,uint8_t page,const char *label,uint8_t kind){
+    uint8_t y=quest_row(entry,page,kind),tiles[19],n=0u;
+    if(y){
+        while(n<19u && *label)tiles[n++]=(uint8_t)(*label++-' ');
+        if(n)set_bkg_tiles(1u,y,n,1u,tiles);
+    }
     return y;
 }
 /* Keep the geometric distance and separate the route-selection cue.
@@ -174,77 +186,84 @@ static void quest_distance(const STGame *g,uint8_t y,uint8_t world){
     fill_bkg_rect_attributes(13u,y+1u,7u,1u,(here || route)?ST_UI_GOOD:ST_UI_INFO);
     VBK_REG=VBK_TILES;
 }
-static void quest_destination(const STGame *g,uint8_t *entry,uint8_t page,const char *label,uint8_t world){
-    quest_distance(g,quest_line(entry,page,label),world);
+static void quest_destination(const STGame *g,uint8_t *entry,uint8_t page,const char *label,uint8_t world,uint8_t kind){
+    quest_distance(g,quest_line(entry,page,label,kind),world);
 }
 static const palette_color_t quest_ink[4]={
     RGB(1,4,9),RGB(8,14,20),RGB(19,23,25),RGB(31,29,22)
+};
+static const palette_color_t quest_title_ink[4]={
+    RGB(3,9,15),RGB(7,14,21),RGB(14,23,27),RGB(29,31,30)
 };
 uint8_t st_draw_campaign_log(const STGame *g,uint8_t page) ST_GAME_BANKED {
     uint8_t entry=0u,y,pages;
     set_bkg_palette(0u,1u,quest_ink);
     st_ui_colors_begin(1u);
-    line(0,"QUESTS SEL: TRACK");
-    line(3,"QUEST LOG");st_ui_color_row(3u,ST_UI_HEADING);
-    if(g->campaign.moon_bought)quest_destination(g,&entry,page,"Claim moon at Utopia",ST_EVENT_UTOPIA);
+    set_bkg_palette(7u,1u,quest_title_ink);
+    VBK_REG=VBK_TILES;
+    set_bkg_data(ST_QUEST_ICON_BASE,ST_QUEST_ICON_COUNT,quest_log_tiles);
+    line(0,"QUEST LOG");st_ui_color_row(0u,ST_UI_HEADING);
+    line(3,"MISSIONS  SEL: Track");st_ui_color_row(3u,ST_UI_HEADING);
+    if(g->campaign.moon_bought)quest_destination(g,&entry,page,"Claim moon: Utopia",ST_EVENT_UTOPIA,ST_QUEST_ICON_MOON);
     if(g->campaign.medicine==1u){
-        y=quest_line(&entry,page,"Antidote to Japori");if(y)line(y+1u,"10 bays res.");
+        y=quest_line(&entry,page,"Antidote to Japori",ST_QUEST_ICON_MEDICINE);if(y)line(y+1u,"10 bays res.");
         quest_distance(g,y,ST_EVENT_JAPORI);
     }
     if(g->campaign.artifact){
-        y=quest_line(&entry,page,"Find Prof. Berger");if(y)line(y+1u,"on a hi-tech world");
+        y=quest_line(&entry,page,"Find Prof. Berger",ST_QUEST_ICON_SEARCH);if(y)line(y+1u,"on a hi-tech world");
     }
     if(g->campaign_extra.jarek==1u){
-        y=quest_line(&entry,page,"Jarek to Devidia");if(y)line(y+1u,"1 berth res.");
+        y=quest_line(&entry,page,"Jarek to Devidia",ST_QUEST_ICON_PASSENGER);if(y)line(y+1u,"1 berth res.");
         quest_distance(g,y,ST_EVENT_DEVIDIA);
     }
     if(g->campaign_extra.invasion>=1u && g->campaign_extra.invasion<ST_INVASION_FAILED){
-        y=quest_line(&entry,page,"Warn Gemulon");
+        y=quest_line(&entry,page,"Warn Gemulon",ST_QUEST_ICON_ALERT);
         if(y){uint8_t left=(uint8_t)(7u-g->campaign_extra.invasion);
             gotoxy(0,y+1u);printf("%u safe warp%s",(unsigned)left,left==1u?"":"s");
             st_ui_color_row(y+1u,g->campaign_extra.invasion>=5u?ST_UI_DANGER:ST_UI_CAUTION);}
         quest_distance(g,y,ST_EVENT_GEMULON);
-    }else if(g->campaign_extra.invasion==ST_INVASION_REWARD)quest_destination(g,&entry,page,"Gemulon: get reward",ST_EVENT_GEMULON);
-    else if(g->campaign_extra.invasion==ST_INVASION_FAILED)quest_line(&entry,page,"Gemulon invaded");
+    }else if(g->campaign_extra.invasion==ST_INVASION_REWARD)quest_destination(g,&entry,page,"Gemulon: get reward",ST_EVENT_GEMULON,ST_QUEST_ICON_REWARD);
+    else if(g->campaign_extra.invasion==ST_INVASION_FAILED)quest_line(&entry,page,"Gemulon invaded",ST_QUEST_ICON_ALERT);
     if(g->wild.status==1u){
-        y=quest_line(&entry,page,"Wild to Kravat");if(y)line(y+1u,"1 berth res.");
+        y=quest_line(&entry,page,"Wild to Kravat",ST_QUEST_ICON_PASSENGER);if(y)line(y+1u,"1 berth res.");
         quest_distance(g,y,ST_EVENT_KRAVAT);
     }
     if(st_reactor_active(g)){
-        y=quest_line(&entry,page,"Reactor to Nix");
+        y=quest_line(&entry,page,"Reactor to Nix",ST_QUEST_ICON_REACTOR);
         if(y){uint8_t left=g->cargo_quests.reactor<19u?(uint8_t)(19u-g->cargo_quests.reactor):0u;
             gotoxy(0,y+1u);printf("%u safe warp%s",(unsigned)left,left==1u?"":"s");
             st_ui_color_row(y+1u,g->cargo_quests.reactor>=17u?ST_UI_DANGER:ST_UI_CAUTION);}
         quest_distance(g,y,ST_REACTOR_NIX);
-    }else if(g->cargo_quests.reactor==ST_REACTOR_REWARD)quest_destination(g,&entry,page,"Nix: claim laser",ST_REACTOR_NIX);
+    }else if(g->cargo_quests.reactor==ST_REACTOR_REWARD)quest_destination(g,&entry,page,"Nix: claim laser",ST_REACTOR_NIX,ST_QUEST_ICON_REWARD);
     if(st_tribbles(g)){
-        y=quest_row(&entry,page);
-        if(y){gotoxy(0,y);printf("Tribbles: ");amount(st_tribbles(g));}
+        y=quest_row(&entry,page,ST_QUEST_ICON_TRIBBLE);
+        if(y){gotoxy(1,y);printf("Tribbles: ");amount(st_tribbles(g));}
     }
-    if(g->monster_status==1u)quest_destination(g,&entry,page,"Monster at Acamar",ST_BOSS_ACAMAR);
-    if(g->monster_status==2u)quest_destination(g,&entry,page,"Acamar: get reward",ST_BOSS_ACAMAR);
+    if(g->monster_status==1u)quest_destination(g,&entry,page,"Monster at Acamar",ST_BOSS_ACAMAR,ST_QUEST_ICON_COMBAT);
+    if(g->monster_status==2u)quest_destination(g,&entry,page,"Acamar: get reward",ST_BOSS_ACAMAR,ST_QUEST_ICON_REWARD);
     if(g->dragonfly_status>=1u && g->dragonfly_status<=4u){
-        y=quest_row(&entry,page);
-        if(y){gotoxy(0,y);printf("Fly: %s",st_system_names[st_boss_dragonfly_target(g->dragonfly_status)]);}
+        y=quest_row(&entry,page,ST_QUEST_ICON_PURSUIT);
+        if(y){gotoxy(1,y);printf("Fly: %s",st_system_names[st_boss_dragonfly_target(g->dragonfly_status)]);}
         quest_distance(g,y,st_boss_dragonfly_target(g->dragonfly_status));
-    }else if(g->dragonfly_status==5u)quest_destination(g,&entry,page,"Zalkon: get reward",st_boss_dragonfly_target(5u));
-    else if(g->dragonfly_status==6u)quest_destination(g,&entry,page,"Zalkon: get shield",st_boss_dragonfly_target(6u));
-    if(g->scarab_status==ST_SCARAB_HUNT)quest_line(&entry,page,"Scarab: wormholes");
+    }else if(g->dragonfly_status==5u)quest_destination(g,&entry,page,"Zalkon: get reward",st_boss_dragonfly_target(5u),ST_QUEST_ICON_REWARD);
+    else if(g->dragonfly_status==6u)quest_destination(g,&entry,page,"Zalkon: get shield",st_boss_dragonfly_target(6u),ST_QUEST_ICON_REWARD);
+    if(g->scarab_status==ST_SCARAB_HUNT)quest_line(&entry,page,"Scarab: wormholes",ST_QUEST_ICON_WORMHOLE);
     else if(g->scarab_status==ST_SCARAB_KILLED || g->scarab_status==ST_SCARAB_REWARD)
-        quest_line(&entry,page,"Scarab: claim hull");
+        quest_line(&entry,page,"Scarab: claim hull",ST_QUEST_ICON_REWARD);
     if(st_experiment_open(g)){
-        y=quest_row(&entry,page);
+        y=quest_row(&entry,page,ST_QUEST_ICON_SCIENCE);
         if(y){uint8_t left=(uint8_t)(11u-g->experiment_status);
-            gotoxy(0,y);printf("Daled: %u warp%s left",(unsigned)left,left==1u?"":"s");
+            gotoxy(1,y);printf("Daled %u warp%s left",(unsigned)left,left==1u?"":"s");
             st_ui_color_row(y,g->experiment_status>=9u?ST_UI_DANGER:ST_UI_CAUTION);}
         quest_distance(g,y,ST_EX_DALED);
-    }else if(g->experiment_status==ST_EX_READY)quest_line(&entry,page,"Singularity ready");
-    else if(g->rip_probability)quest_line(&entry,page,"Space-time unstable");
+    }else if(g->experiment_status==ST_EX_READY)quest_line(&entry,page,"Singularity ready",ST_QUEST_ICON_SCIENCE);
+    else if(g->rip_probability)quest_line(&entry,page,"Space-time unstable",ST_QUEST_ICON_INSTABILITY);
     pages=entry?(uint8_t)((entry+ST_QUESTS_PER_PAGE-1u)/ST_QUESTS_PER_PAGE):1u;
     if(!entry)line(5,"No open quests");
     else {line(2,"*: DIRECT MAP ROUTE");st_ui_color_row(2u,ST_UI_INFO);}
     gotoxy(0,4);printf("Page %u/%u",(unsigned)(page+1u),(unsigned)pages);
     st_ui_color_row(4u,ST_UI_INFO);
-    line(17,pages>1u?"U/D: PAGE  B: BACK":"B: BACK");
+    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,6u);
+    if(pages>1u)line(17,"U/D: PAGE");
     return pages;
 }

@@ -479,7 +479,7 @@ def check_experiment(build_rom, planner, out):
         press(emulator, "a", settle=1200)
         press(emulator, "b")
         press(emulator, "right")
-        assert "Daled: 10 warps left" in screen_lines(emulator), screen_lines(emulator)
+        assert "Daled 10 warps left" in screen_lines(emulator), screen_lines(emulator)
         emulator.stop()
 
         rom = fixture(build_rom, planner, temp, "experiment-reward")
@@ -612,6 +612,48 @@ def check_port_alerts(build_rom, planner):
                 emulator.stop(save=False)
     print("PASS: concurrent reactor/experiment/debt warnings, reminder balance, singular and zero safe warps, no SRAM mutation")
 
+def assert_quest_panel(p,rows):
+    from emulator_defeat_test import glyph_address, read_console_span
+    import re
+    header=(Path(__file__).resolve().parents[1]/"src/quest_log_tiles.h").read_text()
+    match=re.search(r"quest_log_tiles\[\d+\]=\{([\s\S]*?)\};",header)
+    patterns=bytes(int(v,16) for v in re.findall(r"0x[0-9a-fA-F]+",match[1]))
+    assert len(patterns)==13*16 and len({patterns[i:i+16] for i in range(0,len(patterns),16)})==13
+    assert rows[0]=="QUEST LOG" and rows[3]=="MISSIONS  SEL: Track",rows
+    attrs=event_attributes(p)
+    assert attrs[0]==attrs[3]==bytes([1])*20
+    assert attrs[17]==bytes([6])*20
+    assert p.memory[0,0x9800+32*17+14]==96
+    def kind(label):
+        if label.startswith("Claim moon:"):return 0
+        if label.startswith("Antidote"):return 1
+        if label.startswith("Find Prof."):return 2
+        if label.startswith(("Jarek ","Wild ")):return 3
+        if label.startswith(("Warn Gemulon","Gemulon invaded")):return 4
+        if label.startswith(("Gemulon: get","Nix: claim","Acamar: get","Zalkon: get","Scarab: claim")):return 5
+        if label.startswith("Reactor to"):return 6
+        if label.startswith("Tribbles:"):return 7
+        if label.startswith("Monster at"):return 8
+        if label.startswith("Fly:"):return 9
+        if label.startswith("Scarab: wormholes"):return 10
+        if label.startswith(("Daled ","Singularity ready")):return 11
+        if label.startswith("Space-time unstable"):return 12
+        raise AssertionError(("unknown mission",label))
+    for y in range(5,17,2):
+        label=rows[y]
+        if not label or label=="No open quests":continue
+        i=kind(label)
+        tile=192+i
+        assert p.memory[0,0x9800+32*y]==tile,(y,label)
+        assert attrs[y]==bytes([attrs[y][0]])*20
+        assert attrs[y][0] in ((4,5) if label.startswith("Daled ") else (7,))
+        assert read_console_span(p,y,1,19).strip()==label
+        address=glyph_address(p,tile)
+        assert bytes(p.memory[0,address:address+16])==patterns[16*i:16*(i+1)]
+    assert all(not(v&8) for row in attrs for v in row)
+    assert p.memory[0xff4f]&1==0
+
+
 def check_quest_pagination(build_rom, planner, out):
     with TemporaryDirectory(prefix="starport-quest-pages-") as temp:
         rom = fixture(build_rom, planner, temp, "quest-overflow")
@@ -620,6 +662,7 @@ def check_quest_pagination(build_rom, planner, out):
         press(emulator, "select")
         press(emulator, "right")
         first = screen_lines(emulator)
+        assert_quest_panel(emulator,first)
         assert event_attributes(emulator)[3]==bytes([1])*20
         assert event_attributes(emulator)[4]==bytes([2])*20
         from math import isqrt
@@ -638,23 +681,24 @@ def check_quest_pagination(build_rom, planner, out):
             distance=lower+int((lower+1)**2-squared < squared-lower**2)
             expected="HERE" if not squared else f"{distance} pc"
             assert rows[row].endswith(expected),(label,expected,rows[row])
-        for label,target in (("Claim moon at Utopia","Utopia"),("Antidote to Japori","Japori"),
+        for label,target in (("Claim moon: Utopia","Utopia"),("Antidote to Japori","Japori"),
                              ("Jarek to Devidia","Devidia"),("Gemulon: get reward","Gemulon"),
                              ("Nix: claim laser","Nix")):
             check_distance(first,label,target)
         assert "Page 1/2" in first, first
-        assert "Claim moon at Utopia" in first
+        assert "Claim moon: Utopia" in first
         assert "Antidote to Japori" in first and any(row.startswith("10 bays res.") for row in first)
         assert "Jarek to Devidia" in first and any(row.startswith("1 berth res.") for row in first)
         assert "Gemulon: get reward" in first
         assert "Nix: claim laser" in first
         assert "Tribbles: 100000" in first
-        assert first[17] == "U/D: PAGE  B: BACK"
+        assert first[17] == "U/D: PAGE B: Back"
         emulator.screen.image.save(out / "campaign-quest-page-1.png")
         press(emulator, "up")
         assert screen_lines(emulator) == first
         press(emulator, "down")
         second = screen_lines(emulator)
+        assert_quest_panel(emulator,second)
         assert "Page 2/2" in second, second
         assert "Acamar: get reward" in second
         assert "Zalkon: get reward" in second  # status 5: reward, not installed shield
@@ -679,13 +723,13 @@ def check_quest_route_cues(build_rom, planner, out):
     # generated zero-fuel wormhole case; never patch live game memory.
     cases=(
         ("--quest-navigator","route-cues",(
-            ("Claim moon at Utopia","Utopia",True,False),
+            ("Claim moon: Utopia","Utopia",True,False),
             ("Antidote to Japori","Japori",True,False),
-            ("Daled: 10 warps left","Daled",False,False))),
+            ("Daled 10 warps left","Daled",False,False))),
         ("--powercut-moon","here",(
-            ("Claim moon at Utopia","Utopia",False,True),)),
+            ("Claim moon: Utopia","Utopia",False,True),)),
         ("--campaign-quest-wormhole","wormhole",(
-            ("Claim moon at Utopia","Utopia",True,False),)),
+            ("Claim moon: Utopia","Utopia",True,False),)),
     )
     def all_banks(p):
         return tuple(bytes(p.memory[b,0xa000:0xbfff])+bytes([p.memory[b,0xbfff]])
@@ -711,6 +755,7 @@ def check_quest_route_cues(build_rom, planner, out):
                 press(p,"right")
                 rows=screen_lines(p)
                 attrs=event_attributes(p)
+                assert_quest_panel(p,rows)
                 assert rows[2]=="*: DIRECT MAP ROUTE",rows
                 assert attrs[2]==bytes([2])*20
                 for label,name,reachable,here in entries:
@@ -761,7 +806,7 @@ def main(build_rom, planner):
         assert "Event completed" in screen_lines(emulator)
         press(emulator, "b")
         press(emulator, "right")
-        assert "Claim moon at Utopia" in screen_lines(emulator)
+        assert "Claim moon: Utopia" in screen_lines(emulator)
         emulator.screen.image.save(out / "campaign-quest-log.png")
         emulator.stop()
 
@@ -770,7 +815,7 @@ def main(build_rom, planner):
         assert "Credits: 100000" in screen_lines(emulator)
         press(emulator, "select")
         press(emulator, "right")
-        assert "Claim moon at Utopia" in screen_lines(emulator)
+        assert "Claim moon: Utopia" in screen_lines(emulator)
         press(emulator, "b")
         press(emulator, "b")
         open_hub_option(emulator, "GALAXY MAP")
