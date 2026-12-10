@@ -1,0 +1,11 @@
+# Disposable audio hardware audition kit
+
+Use this optional offline tool to review audio without replaying an entire career. Download the matching `starport-trader-tested-gbc` and complete `starport-trader-audio-atlas` ZIP artifacts directly from successful, trusted GitHub Actions runs for the same source commit. **Only use trusted source archives**: the tool compiles and executes their host planner using `make` and a C compiler. The checksum and identity checks provide consistency, not authentication. No GBDK or emulator is required to generate the kit.
+
+```sh
+python3 scripts/build_audio_audition_kit.py tested-build.zip audio-atlas.zip new-audition-kit.zip
+```
+
+The generator refuses mismatched commit/ROM hashes, incomplete captures, incorrect WAV hashes, and existing output paths. It rebuilds the exact candidate's host scenario planner, generates each unique fixture twice, checks the 32 KiB initial record's schema, size and CRC, and verifies every ZIP payload checksum before publication. The kit includes 27 independent playable scenarios (26 prepared saves, 24 distinct fixtures), the original corresponding source and GPL license, controls and expected sounds, and a blank hardware review worksheet. Use a spare compatible cartridge, back up existing ROM/SRAM, and follow the manufacturer's instructions. Never overwrite a family career. The kit is not physical acceptance and the generator does not program hardware or execute the ROM.
+
+Local evidence: the integrated #402 distribution ([build](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/48662399204), [40-clip atlas](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/48662399070)) at exact source `43bd70d86763394f173f2e68fd278609569c8bc8` generated all 27 scenarios. All 24 distinct fixture arguments produced identical results twice, first-record CRC valid, schema 17 / record 2958 bytes. Every packaged file hash passed; pairing the older 32-clip atlas failed before compilation. Record actual speaker/headphone observations using the worksheet. The complete generated kit still needs emulator/manual hardware audition. Use the existing release acceptance procedure in [CHROMATIC_TEST.md](CHROMATIC_TEST.md); do not mark release acceptance complete from this kit alone.
