@@ -78,7 +78,7 @@ static void detail(const STGame *g,uint8_t good){
     STMarketMargin m=st_market_margin(owned,price,g->cost_basis[good]);
     uint32_t services=st_game_next_service_cost(g),interest=0u;
     if(owned){
-        n=st_text_append(r,0u,"Paid: ");
+        n=st_text_append(r,0u,g->cost_basis[good]%owned?"Paid~:":"Paid: ");
         st_text_u32(r,n,g->cost_basis[good]/owned);
         st_text_append(r,12u,"Held:");
         right(r,20u,owned);
@@ -121,7 +121,7 @@ void st_draw_market_profit(const STGame *g,uint8_t selected) ST_GAME_BANKED {
     memset(r,0,sizeof(r));st_text_append(r,0u,"BUY");
     for(i=0u;i<6u;i++)r[3u+i]=TAB+i;
     st_text_append(r,9u,"Cr:");right(r,20u,g->credits);publish(2u,r);
-    label(3u," GOODS   PRICE   P/L");
+    label(3u," GOODS   PRICE P/L/u");
     for(i=0u;i<ST_GOODS;i++)paint_good(g,i);
     st_draw_profit_icons();
     paint_name(selected,1u);

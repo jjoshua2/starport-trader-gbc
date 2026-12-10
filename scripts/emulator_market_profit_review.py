@@ -43,6 +43,7 @@ def expect_name(p,index,selected):
 def expect_values(p,selected,icons):
     font,_=font_preview_data()
     assert read_console_span(p,1,13,7)=="VS PAID"
+    assert screen_lines(p)[3]=="GOODS   PRICE P/L/u"
     assert read_console_span(p,0,15,5)=="13/15"
     assert read_console_span(p,2,12,8).strip()=="50000"
     assert screen_lines(p)[17]==("B: Back" if selected>=8 else "A: Sell B: Back")
@@ -100,6 +101,9 @@ def check(rom,planner,out):
             for i in range(1,10):
                 press(p,"down",settle=20)
                 image=expect_values(p,i,icons)
+                if i in (2,3):
+                    assert " ".join(screen_lines(p)[14].split())==(
+                        "Paid~:99 Held: 2" if i==2 else "Paid~:100 Held: 2")
                 if i in (1,2,3,8,9):image.save(out/(f"profit-{i}.png"))
             assert screen_lines(p)[15]=="No local quote"
             press(p,"down")
@@ -116,8 +120,43 @@ def check(rom,planner,out):
             press(p,"b")
             assert p.screen.image.convert("RGB").tobytes()==ordinary.tobytes()
             assert cartridge(p)==saved,"Read-only comparison/Cancel wrote cartridge"
+            # Commit an actual one-unit sale using the same quantity UI.
+            # The aggregate historical cost must be reduced proportionally,
+            # and the active comparison view must immediately reflect it.
+            hold(p);expect_values(p,0,icons)
+            press(p,"a")
+            rows=screen_lines(p)
+            assert rows[3]=="Sell: Water" and " ".join(rows[12].split())=="Basis: 90",rows
+            assert " ".join(rows[13].split())=="Profit: 10",rows
+            press(p,"a")
+            def after_sale(p):
+                assert read_console_span(p,1,13,7)=="VS PAID"
+                assert read_console_span(p,0,15,5)=="12/15"
+                assert read_console_span(p,2,12,8).strip()=="50100"
+                assert " ".join(screen_lines(p)[14].split())=="Paid: 90 Held: 1"
+                assert " ".join(screen_lines(p)[15].split())=="Base warp: 10"
+                off=0x9800+32*4+14
+                raw=bytes(p.memory[0,off:off+6])
+                assert raw==bytes([0,0,0,202,193,192]),raw
+                assert bytes(p.memory[1,off:off+6])==bytes([1])*6
+            after_sale(p)
+            p.screen.image.save(out/"profit-after-one-unit-sale.png")
+            press(p,"start",settle=1200)
+            committed=cartridge(p)
+            assert committed!=saved,"Committed sale was not saved"
         finally:p.stop(save=False)
-    print("PASS: full-color 10-commodity profit view, exact signed shades, expenses, gesture/cancel and no cartridge writes")
+        local.with_suffix(".gbc.ram").write_bytes(committed)
+        # A fresh emulator boots the real saved career. The view itself
+        # is transient; the actual prices, cost basis and cargo are not.
+        p=boot(local)
+        try:
+            press(p,"a",settle=1200)
+            open_hub_option(p,"MARKET")
+            press(p,"right")
+            hold(p)
+            after_sale(p)
+        finally:p.stop(save=False)
+    print("PASS: full-color margins and controls, read-only SRAM parity, actual sale and fresh-resume cost basis")
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
