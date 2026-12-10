@@ -18,7 +18,7 @@ import emulator_jarek_offer_review as jarek
 from emulator_campaign_test import observed_scenes
 from emulator_quest_offers_review import configure
 from verify_quest_bank import verify as verify_quest_bank
-from emulator_startup_parity import run_matched_title as startup
+from emulator_startup_parity import run_matched_title_pair as startup
 from emulator_latency_test import FPS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,8 +74,7 @@ def main(baseline, thin, combined, planner, out):
     # frames since power-on. Keep the full save record and timing gates.
     starts, title_samples = [], []
     for delay in (0, 17, 59, 103):
-        frames, save, sample = startup(combined, delay)
-        _, expected, reference_sample = startup(baseline, delay)
+        (frames, save, sample), (_, expected, reference_sample) = startup(combined, baseline, delay)
         assert sample == reference_sample, ("title input sample differs", delay, sample, reference_sample)
         assert save == expected, ("all-on fresh career differs at matched title sample", sample,
             next((i for i,(x,y) in enumerate(zip(save,expected)) if x!=y),None), len(save), len(expected))
@@ -83,6 +82,7 @@ def main(baseline, thin, combined, planner, out):
         starts.append(frames)
         title_samples.append(sample)
         print(f"PASS: matched title sample {sample}, complete {len(save)}-byte save identical; {frames}f startup", flush=True)
+    assert len(set(title_samples)) == len(title_samples), "Duplicate synchronized seed sample"
     manifest = {
         "roms": {label: hashlib.sha256(path.read_bytes()).hexdigest()
                  for label, path in (("baseline", baseline), ("thin", thin),
