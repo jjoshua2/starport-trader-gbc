@@ -17,7 +17,6 @@
 #include "bank_rules.h"
 
 #define MILD 192u
-#define SELECTED 205u
 #define GAUGE 213u
 #define TAB 236u
 /* Existing colored commodity palettes stay at 2..6. Foreground index
@@ -42,12 +41,22 @@ static void number(uint8_t y,const char *s,uint32_t n,uint8_t color){
     fill_bkg_rect_attributes(0u,y,20u,1u,color);VBK_REG=VBK_TILES;
 }
 static void paint_name(uint8_t good,uint8_t active){
-    uint8_t r[20]={0},i;
+    uint8_t r[20]={0};
     if(active){
-        set_bkg_data(SELECTED,8u,profit_selected[good]);
-        for(i=0u;i<8u;i++)r[i]=SELECTED+i;
-    }else st_text_append(r,0u,name(good));
-    set_bkg_tiles(1u,4u+good,8u,1u,r);
+        /* Resident selected alphabet: no pattern uploads, and no
+         * transient repaint of the former row with the new name. */
+        set_bkg_tiles(1u,4u+good,8u,1u,profit_selected_map[good]);
+    }else{
+        st_text_append(r,0u,name(good));
+        set_bkg_tiles(1u,4u+good,8u,1u,r);
+    }
+}
+static uint8_t published_action;
+static void terminal_action(uint8_t action){
+    if(published_action!=action){
+        st_ui_action_footer(action,ST_CTL_BACK,0x80u);
+        published_action=action;
+    }
 }
 static void paint_good(const STGame *g,uint8_t good){
     uint8_t r[20]={0},start=14u,i;
@@ -102,8 +111,7 @@ static void detail(const STGame *g,uint8_t good){
         else number(15u,m.sign<0?"Loss:":"Gain:",m.total,m.sign<0?7u:m.sign>0?1u:0u);
     }
     VBK_REG=VBK_TILES;
-    label(16u,"SEL:Dump Hold:Prices");
-    st_ui_action_footer(status==ST_MARKET_READY?ST_CTL_SELL:ST_CTL_NONE,ST_CTL_BACK,0x80u);
+    terminal_action(status==ST_MARKET_READY?ST_CTL_SELL:ST_CTL_NONE);
 }
 static void terminal_header(const STGame *g,uint8_t selling,uint8_t profit){
     uint8_t r[20]={0},i,n,fill,step,cap=st_game_cargo_bays(g),used=(uint8_t)st_game_hold(g);
@@ -111,7 +119,9 @@ static void terminal_header(const STGame *g,uint8_t selling,uint8_t profit){
     set_bkg_palette(0u,1u,body);set_bkg_palette(1u,1u,gain);set_bkg_palette(7u,1u,loss);
     st_ui_colors_claim();
     if(profit)set_bkg_data(MILD,13u,profit_mild);
+    set_bkg_data(ST_MARKET_SELECTED_BASE,ST_MARKET_SELECTED_COUNT,profit_selected_glyphs);
     set_bkg_data(GAUGE,9u,profit_gauge);
+    published_action=255u; /* Every full page publishes its own footer. */
     if(selling)set_bkg_data(TAB,6u,profit_tab);
     else set_bkg_data(TAB,5u,profit_buy_tab);
     st_text_append(r,0u,"MARKET H:");
@@ -130,6 +140,7 @@ static void terminal_header(const STGame *g,uint8_t selling,uint8_t profit){
     }
     st_text_append(r,9u,"Cr:");right(r,20u,g->credits);publish(2u,r);
     label(3u,profit?" GOODS   PRICE P/L/u":selling?" GOODS   PRICE OWNED":" GOODS   PRICE STOCK");
+    label(16u,profit?"SEL:Dump Hold:Prices":selling?"SEL:Dump Hold:Profit":"L/R Tabs SEL:Sell");
 }
 void st_draw_market_profit(const STGame *g,uint8_t selected) ST_GAME_BANKED {
     uint8_t i;
@@ -181,8 +192,7 @@ static void normal_detail(const STGame *g,uint8_t good,uint8_t selling){
         else number(15u,"Free bays:",st_game_cargo_bays(g)-st_game_hold(g),0u);
     }
     VBK_REG=VBK_TILES;
-    label(16u,selling?"SEL:Dump Hold:Profit":"L/R Tabs SEL:Sell");
-    st_ui_action_footer(status==ST_MARKET_READY?(selling?ST_CTL_SELL:ST_CTL_BUY):ST_CTL_NONE,ST_CTL_BACK,0x80u);
+    terminal_action(status==ST_MARKET_READY?(selling?ST_CTL_SELL:ST_CTL_BUY):ST_CTL_NONE);
 }
 void st_draw_market_terminal(const STGame *g,uint8_t selected,uint8_t selling) ST_GAME_BANKED {
     uint8_t packet[ST_GOODS*ST_TEXT_COLUMNS],*row,i;

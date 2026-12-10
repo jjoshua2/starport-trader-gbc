@@ -12,6 +12,8 @@ from emulator_interrupted_save import cartridge
 NAMES=("Water","Furs","Food","Ore","Games","Blasters","Medicine","Machines","Crystals","Robots")
 PALETTES=(2,3,3,3,2,4,5,4,6,4)
 MILD="0123456789+-<"
+SELECTED_BASE=97
+SELECTED_CHARS="".join(sorted(set(" ".join(NAMES))))
 MARGINS=("+10","-25","+<1","-<1","+100","0","+40","-20","---","---")
 ROLES=(1,7,1,7,1,0,1,7,0,0)
 WEAK=(True,False,True,True,False,False,False,True,False,False)
@@ -31,13 +33,13 @@ def expect_name(p,index,selected):
     tiles=bytes(p.memory[0,off:off+8])
     label=NAMES[index].ljust(8)
     if selected:
-        assert tiles==bytes(range(205,213)),(index,tiles)
+        assert tiles==bytes(SELECTED_BASE+SELECTED_CHARS.index(ch) for ch in label),(index,tiles)
         font,_=font_preview_data()
         for i,ch in enumerate(label):
             a=(ord(ch)-32)*16
             raw=font[a:a+16]
             inverted=bytes(0 if j%2==0 else 255-v for j,v in enumerate(raw))
-            assert glyph(p,205+i)==inverted,(index,i,ch)
+            assert glyph(p,tiles[i])==inverted,(index,i,ch)
     else:assert tiles==bytes(ord(c)-32 for c in label),(index,tiles)
 
 def expect_values(p,selected,icons):
