@@ -48,5 +48,8 @@ typedef struct {
 uint8_t st_news_detail_text(const STGame *g,const STNewsStory *story,char text[ST_NEWS_DETAIL_BYTES]) ST_GAME_BANKED;
 /* Read one headline by index without advancing the galaxy's RNG. */
 uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BANKED;
+/* Read the current story and, when present, its immediate successor in
+ * one deterministic traversal. Return the initialized entry count. */
+uint8_t st_news_story_pair(const STGame *g,uint8_t index,STNewsStory out[2]) ST_GAME_BANKED;
 uint8_t st_news_buy(STGame *g) ST_GAME_BANKED;
 #endif

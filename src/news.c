@@ -24,10 +24,21 @@ static uint8_t is_moon_sale(const STGame *g,uint8_t world){
     for(i=0;i<4u;i++)if(g->campaign.locations[i]==world)return 1u;
     return 0u;
 }
-static uint8_t emit(uint8_t *index,STNewsStory *out,uint8_t world,uint8_t kind,uint8_t prefix){
-    if(*index){--*index;return 0u;}
+typedef struct {
+    STNewsStory *out;
+    uint8_t index,remaining;
+} STNewsQuery;
+/* Stop only when the requested consecutive records have been filled.
+ * For one record this has exactly the original early-return semantics.
+ * A two-record request continues the SAME RNG and regional traversal. */
+static uint8_t emit(STNewsQuery *query,uint8_t world,uint8_t kind,uint8_t prefix){
+    STNewsStory *out;
+    if(query->index){--query->index;return 0u;}
+    out=query->out;
     out->world=world;out->kind=kind;out->prefix=prefix;
-    return 1u;
+    if(!--query->remaining)return 1u;
+    ++query->out;
+    return 0u;
 }
 static uint32_t local_flags(const STGame *g,uint8_t event){
     switch(event){
@@ -56,7 +67,8 @@ static uint32_t local_flags(const STGame *g,uint8_t event){
 void st_news_note_local(STGame *g,uint8_t event) ST_GAME_BANKED {
     g->port_news|=local_flags(g,event);
 }
-uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BANKED {
+static uint8_t collect_stories(const STGame *g,uint8_t index,STNewsStory *out,uint8_t count){
+    STNewsQuery query;
     uint16_t seed=g->days ? g->days : (uint16_t)362436069UL;
     uint8_t i,kind,prefix,real_news=0u,seen=0u;
     uint32_t flags;
@@ -65,55 +77,56 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
     /* Local scripted headlines from SystemInfoEvent.c, derived from the
      * current quest state. Hide the stolen-ship offer when the player
      * cannot accept it (the documented Android correction). */
+    query.out=out;query.index=index;query.remaining=count;
     kind=st_campaign_event(g);
     flags=g->port_news|local_flags(g,kind);
     for(i=0u;i<4u;i++)if(flags&ST_PORT_NEWS_BIT(ST_PORT_DRAGONFLY_OFFER+i)){
-        if(emit(&index,out,g->current,ST_NEWS_DRAGONFLY,i))return 1u;
+        if(emit(&query,g->current,ST_NEWS_DRAGONFLY,i))return count;
     }
     if(g->current==ST_BOSS_ZALKON && g->dragonfly_status==4u)
-        if(emit(&index,out,g->current,ST_NEWS_DRAGONFLY,4u))return 1u;
+        if(emit(&query,g->current,ST_NEWS_DRAGONFLY,4u))return count;
     if(g->current==ST_BOSS_ACAMAR && g->monster_status==1u)
-        if(emit(&index,out,g->current,ST_NEWS_MONSTER,0u))return 1u;
+        if(emit(&query,g->current,ST_NEWS_MONSTER,0u))return count;
     if(flags&ST_PORT_NEWS_BIT(ST_PORT_MONSTER_REWARD))
-        if(emit(&index,out,g->current,ST_NEWS_BOSS_WIN,0u))return 1u;
+        if(emit(&query,g->current,ST_NEWS_BOSS_WIN,0u))return count;
     if(flags&ST_PORT_NEWS_BIT(ST_PORT_DRAGONFLY_REWARD))
-        if(emit(&index,out,g->current,ST_NEWS_BOSS_WIN,1u))return 1u;
+        if(emit(&query,g->current,ST_NEWS_BOSS_WIN,1u))return count;
     if(flags&ST_PORT_NEWS_BIT(ST_PORT_SCARAB_OFFER))
-        if(emit(&index,out,g->current,ST_NEWS_SCARAB,0u))return 1u;
+        if(emit(&query,g->current,ST_NEWS_SCARAB,0u))return count;
     if(g->current==g->scarab_exit && g->scarab_status==ST_SCARAB_HUNT)
-        if(emit(&index,out,g->current,ST_NEWS_SCARAB,1u))return 1u;
+        if(emit(&query,g->current,ST_NEWS_SCARAB,1u))return count;
     if(flags&ST_PORT_NEWS_BIT(ST_PORT_SCARAB_DESTROYED))
-        if(emit(&index,out,g->current,ST_NEWS_SCARAB,2u))return 1u;
+        if(emit(&query,g->current,ST_NEWS_SCARAB,2u))return count;
     if(flags&ST_PORT_NEWS_BIT(ST_PORT_EXPERIMENT_STOP))
-        if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,0u))return 1u;
+        if(emit(&query,g->current,ST_NEWS_EXPERIMENT,0u))return count;
     if(flags&ST_PORT_NEWS_BIT(ST_PORT_EXPERIMENT_FAILED))
-        if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,1u))return 1u;
+        if(emit(&query,g->current,ST_NEWS_EXPERIMENT,1u))return count;
     /* Traveler.c adds EXPERIMENTPERFORMED on expiry; this is distinct
      * from Daled's local EXPERIMENTNOTSTOPPED story. */
     if(g->experiment_news&ST_EX_NEWS_FAILURE)
-        if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,3u))return 1u;
+        if(emit(&query,g->current,ST_NEWS_EXPERIMENT,3u))return count;
     if(g->experiment_news&ST_EX_NEWS_JUMP){
-        if(emit(&index,out,g->current,ST_NEWS_EXPERIMENT,2u))return 1u;
+        if(emit(&query,g->current,ST_NEWS_EXPERIMENT,2u))return count;
     }
     for(i=0u;i<6u;i++)if(g->rare_news&(1u<<i)){
-        if(emit(&index,out,g->current,ST_NEWS_CAPTAIN,i))return 1u;
+        if(emit(&query,g->current,ST_NEWS_CAPTAIN,i))return count;
     }
     if(g->current==ST_EVENT_GEMULON && (g->campaign_extra.invasion==ST_INVASION_FAILED ||
        g->campaign_extra.invasion==ST_INVASION_ACKNOWLEDGED))
         flags|=ST_PORT_NEWS_BIT(ST_PORT_GEMULON_FAILED);
     for(i=0u;i<ST_PORT_LITTER;i++)if(flags&ST_PORT_NEWS_BIT(i))
-        if(emit(&index,out,g->current,ST_NEWS_EVENT,i))return 1u;
+        if(emit(&query,g->current,ST_NEWS_EVENT,i))return count;
     kind=g->galaxy.systems[g->current].market.status;
     if(kind && kind<=7u){
-        if(emit(&index,out,g->current,kind,0u))return 1u;
+        if(emit(&query,g->current,kind,0u))return count;
     }
     if(g->police_score<=-30 || g->police_score>=75){
         kind=g->police_score<=-30 ? ST_NEWS_VILLAIN : ST_NEWS_HERO;
         prefix=(uint8_t)roll(&seed,kind==ST_NEWS_VILLAIN ? 4u : 3u);
-        if(emit(&index,out,g->current,kind,prefix))return 1u;
+        if(emit(&query,g->current,kind,prefix))return count;
     }
     if(flags&ST_PORT_NEWS_BIT(ST_PORT_LITTER))
-        if(emit(&index,out,g->current,ST_NEWS_EVENT,ST_PORT_LITTER))return 1u;
+        if(emit(&query,g->current,ST_NEWS_EVENT,ST_PORT_LITTER))return count;
 #if !defined(ST_NEWS_SCAN_REFERENCE) && (!defined(__SDCC) || defined(ST_NEWS_SCAN_PREVIEW))
     {
     /* As with the galactic map, resolve the directed exit and bounding
@@ -147,14 +160,14 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
               &g->galaxy.systems[i],st_shiptypes[g->ship_type].fuel_tanks))continue;
 #endif
         if(is_moon_sale(g,i)){
-            if(emit(&index,out,i,ST_NEWS_MOON,0u))return 1u;
+            if(emit(&query,i,ST_NEWS_MOON,0u))return count;
         }
         if(st_tribble_buyer_at(g,i)){
-            if(emit(&index,out,i,ST_NEWS_TRIBBLE_BUYER,0u))return 1u;
+            if(emit(&query,i,ST_NEWS_TRIBBLE_BUYER,0u))return count;
         }
         if(kind && kind<=7u && roll(&seed,100u)<=threshold){
             prefix=(uint8_t)roll(&seed,6u);
-            if(emit(&index,out,i,kind,prefix))return 1u;
+            if(emit(&query,i,kind,prefix))return count;
             real_news=1u;
         }
     }
@@ -168,10 +181,17 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
             prefix=(uint8_t)roll(&seed,4u);
             if(seen&(1u<<prefix))continue;
             seen|=(uint8_t)(1u<<prefix);
-            if(emit(&index,out,g->current,ST_NEWS_CANNED,prefix))return 1u;
+            if(emit(&query,g->current,ST_NEWS_CANNED,prefix))return count;
         }
     }
-    return 0u;
+    return (uint8_t)(count-query.remaining);
+}
+uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BANKED {
+    return collect_stories(g,index,out,1u);
+}
+/* Return 0, 1 or 2 initialized entries; no cache or saved state. */
+uint8_t st_news_story_pair(const STGame *g,uint8_t index,STNewsStory out[2]) ST_GAME_BANKED {
+    return collect_stories(g,index,out,2u);
 }
 uint8_t st_news_buy(STGame *g) ST_GAME_BANKED {
     uint32_t cost=(uint32_t)g->difficulty+1u;

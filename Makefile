@@ -170,6 +170,11 @@ ifneq (,$(findstring -DST_UI_FONT_PREVIEW,$(GBC_CPPFLAGS)))
 QUEST_TEST_ENV += ST_LOCAL_RESIDENT_FONT_TEST=1
 endif
 endif
+# Full art is capacity-dependent even in recursive A/B builds.
+override GBC_CPPFLAGS := $(filter-out -DST_NEWS_FULL_ART,$(GBC_CPPFLAGS))
+ifneq (,$(filter $(ROM_BANKS),128 256))
+override GBC_CPPFLAGS += -DST_NEWS_FULL_ART
+endif
 ROM = build/starport-trader-preview.gbc
 GAME_SOURCES = src/original_market.c src/galaxy.c src/quest_seed.c src/quest_scan.c src/game.c src/bank_rules.c \
     src/encounter_game.c src/encounter_trade.c src/encounter_policy.c src/encounter_rules.c src/opponent.c src/encounter_session.c src/arrival.c \
@@ -261,7 +266,10 @@ $(error Wide quest scenes require ST_UI_FONT_PREVIEW)
 endif
 $(ROM): src/quest_offer_draw.h $(foreach flag,$(QUEST_ENABLED_FLAGS),$(QUEST_SOURCES_$(flag)))
 endif
-$(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h src/news_text.h src/news_personal.c
+$(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h src/news_text.h src/news_personal.c src/news_art.c src/news_art.h src/news_art_tiles.h src/news_picture.h
+ifneq (,$(findstring -DST_NEWS_FULL_ART,$(GBC_CPPFLAGS)))
+$(ROM): src/news_catalog_index.h $(foreach n,0 1 2 3 4 5 6 7 8 9 10,src/news_catalog_$(n).c src/news_catalog_$(n)_tiles.h)
+endif
 $(ROM): src/mercenary.c src/mercenary.h src/mercenary_ui.c src/mercenary_ui.h src/personnel_art.c src/personnel_art.h src/personnel_tiles.h
 $(ROM): src/cargo_quests.c src/cargo_quests.h
 $(ROM): src/boss_quests.c src/boss_quests.h src/experiment.c src/experiment.h src/rare_encounters.c src/rare_encounters.h src/rare_ui.c src/rare_ui.h
