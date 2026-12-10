@@ -64,6 +64,14 @@ static const char *const event_names[8]={"","War","Plague","Drought","Boredom","
  * Slot 1 identifies the mode and focused row; slot 7 is the live status.
  * The color-zero/three entries preserve strong console-font contrast. */
 static const palette_color_t inventory_text[4]={INK,RGB(7,13,19),RGB(20,23,25),PAPER};
+static const palette_color_t panel_body[4]={
+    RGB(1,3,8),RGB(5,9,16),RGB(16,21,26),RGB(31,30,25)
+};
+static const palette_color_t panel_headers[3][4]={
+    {RGB(5,11,19),RGB(11,18,25),RGB(20,26,31),RGB(31,30,25)},
+    {RGB(3,13,13),RGB(10,21,19),RGB(23,28,24),RGB(31,30,25)},
+    {RGB(13,7,3),RGB(22,15,5),RGB(29,24,16),RGB(31,30,25)}
+};
 static const palette_color_t trade_headers[3][4]={
     {RGB(5,11,19),RGB(12,19,25),RGB(24,27,29),PAPER}, /* BUY: navy */
     {RGB(3,13,13),RGB(10,21,19),RGB(23,28,24),PAPER}, /* SELL: teal */
@@ -91,8 +99,9 @@ static void status_palette(uint8_t status){
     set_bkg_palette(7u,1u,trade_status[status]);
 }
 void st_trade_dialog_accent(uint8_t tone) ST_TRADE_RENDER_BANKED {
-    set_bkg_palette(0u,1u,inventory_text);
-    set_bkg_palette(1u,1u,trade_headers[tone]);
+    set_bkg_palette(0u,1u,panel_body);
+    set_bkg_palette(1u,1u,panel_headers[tone]);
+    fill_bkg_rect_attributes(0u,1u,20u,1u,1u);
     fill_bkg_rect_attributes(0u,3u,20u,1u,1u);
     fill_bkg_rect_attributes(0u,10u,20u,2u,1u);
     fill_bkg_rect_attributes(0u,17u,20u,1u,1u);
