@@ -29,7 +29,7 @@ static const STNote warp[] = {
 static const STNote combat[] = {
     {1650u,3u,0x82u}, {1452u,4u,0x72u}, {1379u,7u,0x62u}, {0u,0u,0u}
 };
-/* Short native effects, independent of music and limited to channel 2. */
+/* Short native melodic effects on channel 2, with optional noise accents. */
 static const STNote trade[] = {
     {1849u,3u,0x53u}, {1923u,5u,0x52u}, {1990u,5u,0x42u}, {0u,0u,0u}
 };
@@ -87,6 +87,49 @@ static const STNote *const cues[ST_AUDIO_CUE_COUNT] = {
 };
 
 typedef struct {
+    uint8_t length;     /* hardware 256-Hz length ticks, 1..64 */
+    uint8_t envelope;
+    uint8_t polynomial;
+} STNoise;
+
+/* Channel 4 adds mechanical texture while the pulse and wave voices keep
+ * their own envelopes. No noise on ordinary cursor/confirmation clicks. */
+static const STNoise noise_cues[ST_AUDIO_CUE_COUNT] = {
+    {0u, 0u, 0u}, /* ST_AUDIO_TITLE */
+    {0u, 0u, 0u}, /* ST_AUDIO_MOVE */
+    {0u, 0u, 0u}, /* ST_AUDIO_CONFIRM */
+    {0u, 0u, 0u}, /* ST_AUDIO_CANCEL */
+    {48u, 0x43u, 0x55u}, /* ST_AUDIO_WARP */
+    {16u, 0x53u, 0x2bu}, /* ST_AUDIO_COMBAT */
+    {0u, 0u, 0u}, /* ST_AUDIO_TRADE */
+    {0u, 0u, 0u}, /* ST_AUDIO_DENIED */
+    {16u, 0x32u, 0x3bu}, /* ST_AUDIO_SERVICE */
+    {8u, 0x32u, 0x2au}, /* ST_AUDIO_EQUIP */
+    {0u, 0u, 0u}, /* ST_AUDIO_QUEST */
+    {0u, 0u, 0u}, /* ST_AUDIO_ALERT */
+    {32u, 0x43u, 0x65u}, /* ST_AUDIO_EVADE */
+    {40u, 0x53u, 0x66u}, /* ST_AUDIO_WIN */
+    {56u, 0x73u, 0x75u}, /* ST_AUDIO_LOSS */
+    {0u, 0u, 0u}, /* ST_AUDIO_RESCUE */
+    {28u, 0x32u, 0x64u}, /* ST_AUDIO_LAND */
+    {0u, 0u, 0u}, /* ST_AUDIO_CONTACT */
+    {0u, 0u, 0u}, /* ST_AUDIO_SAVE */
+    {24u, 0x32u, 0x54u}, /* ST_AUDIO_DISCARD */
+    {25u, 0x63u, 0x45u}, /* ST_AUDIO_HIT */
+    {12u, 0x42u, 0x19u}, /* ST_AUDIO_SHIELD */
+    {12u, 0x21u, 0x12u}, /* ST_AUDIO_PAPER */
+};
+
+static void noise_for_cue(uint8_t cue) {
+    const STNoise *n = &noise_cues[cue];
+    if (!n->length) return;
+    NR41_REG = (uint8_t)(64u - n->length);
+    NR42_REG = n->envelope;
+    NR43_REG = n->polynomial;
+    NR44_REG = AUDHIGH_RESTART | AUDHIGH_LENGTH_ON;
+}
+
+typedef struct {
     uint16_t period;
     uint8_t frames;
 } STMusicNote;
@@ -101,6 +144,7 @@ typedef struct {
     const STMusicNote *melody;
     const STMusicNote *bass;
     uint8_t pulse_envelope;
+    uint16_t loop_frames;
 } STTheme;
 
 /* APU register periods for a 440 Hz A4. The bass pitches use the wave channel. */
@@ -251,15 +295,15 @@ static const STMusicNote defeat_bass[] = {
     {0u,0u}
 };
 static const STTheme themes[ST_MUSIC_SCENE_COUNT] = {
-    {0, 0, 0u},
-    {dock_melody, dock_bass, 0x35u},
-    {encounter_melody, encounter_bass, 0x23u},
-    {title_melody, title_bass, 0x34u},
-    {navigation_melody, navigation_bass, 0x24u},
-    {quest_melody, quest_bass, 0x33u},
-    {victory_melody, victory_bass, 0x45u},
-    {retirement_melody, retirement_bass, 0x36u},
-    {defeat_melody, defeat_bass, 0x32u}
+    {0, 0, 0u, 0u},
+    {dock_melody, dock_bass, 0x35u, 960u},
+    {encounter_melody, encounter_bass, 0x23u, 320u},
+    {title_melody, title_bass, 0x34u, 400u},
+    {navigation_melody, navigation_bass, 0x24u, 384u},
+    {quest_melody, quest_bass, 0x33u, 448u},
+    {victory_melody, victory_bass, 0x45u, 384u},
+    {retirement_melody, retirement_bass, 0x36u, 512u},
+    {defeat_melody, defeat_bass, 0x32u, 512u}
 };
 static const uint8_t bass_wave[16] = {
     0x89u, 0xabu, 0xcdu, 0xeeu, 0xfeu, 0xedu, 0xcau, 0x98u,
@@ -273,16 +317,59 @@ static uint8_t music_on;
 static uint8_t music_scene;
 static STTrack lead;
 static STTrack bass;
+static uint16_t effects_clock, music_clock;
 
-static void start_note(void) {
-    frames_left = note->frames;
-    if (note->period == 0u) {
+/* sys_time counts delivered VBlanks at either CPU speed. A double read
+ * avoids a torn 16-bit value across a VBlank without masking interrupts.
+ * Audio remains foreground-only: never bank-switch from the input ISR. */
+static uint16_t audio_now(void) {
+    uint16_t first, second;
+    do {
+        first = sys_time;
+        second = sys_time;
+    } while (first != second);
+    return first;
+}
+
+/* A pulse length is at most 64 hardware ticks (~16 frames). Longer
+ * melody notes keep the original envelope; short notes/rests cannot
+ * remain active indefinitely if a renderer temporarily blocks. */
+static uint8_t pulse_length(uint8_t frames) {
+    return frames <= 16u ? (uint8_t)(64u - (uint8_t)(frames * 4u)) : 0u;
+}
+
+static void sound_effect_note(void) {
+    if (!frames_left || note->period == 0u) {
         NR22_REG = 0u;
         return;
     }
+    NR21_REG = AUDLEN_DUTY_25 | pulse_length(frames_left);
     NR22_REG = note->envelope;
     NR23_REG = (uint8_t)note->period;
-    NR24_REG = (uint8_t)(AUDHIGH_RESTART | (note->period >> 8));
+    NR24_REG = (uint8_t)(AUDHIGH_RESTART | (frames_left <= 16u ? AUDHIGH_LENGTH_ON : 0u) |
+                         (note->period >> 8));
+}
+
+static void start_note(void) {
+    frames_left = note->frames;
+    sound_effect_note();
+}
+
+/* Skip expired notes rather than play a burst of late sounds. Only
+ * retrigger the note that is current at the next foreground tick. */
+static void advance_effect(uint16_t elapsed) {
+    if (!frames_left || !elapsed) return;
+    if (elapsed < frames_left) {
+        frames_left -= (uint8_t)elapsed;
+        return;
+    }
+    do {
+        elapsed -= frames_left;
+        ++note;
+        frames_left = note->frames;
+    } while (frames_left && elapsed >= frames_left);
+    if (frames_left) frames_left -= (uint8_t)elapsed;
+    sound_effect_note();
 }
 
 static void enable_apu(void) {
@@ -291,7 +378,7 @@ static void enable_apu(void) {
     NR52_REG = AUDENA_ON;
     NR50_REG = AUDVOL_VOL_LEFT(4u) | AUDVOL_VOL_RIGHT(4u);
     NR51_REG = AUDTERM_1_LEFT | AUDTERM_1_RIGHT | AUDTERM_2_LEFT | AUDTERM_2_RIGHT |
-               AUDTERM_3_LEFT | AUDTERM_3_RIGHT;
+               AUDTERM_3_LEFT | AUDTERM_3_RIGHT | AUDTERM_4_LEFT | AUDTERM_4_RIGHT;
     NR10_REG = 0u;
     NR11_REG = AUDLEN_DUTY_25;
     NR21_REG = AUDLEN_DUTY_25;
@@ -300,6 +387,7 @@ static void enable_apu(void) {
 }
 
 static void restart_music(void) {
+    music_clock = audio_now();
     lead.frames = 0u;
     bass.frames = 0u;
     NR12_REG = 0u;
@@ -321,7 +409,29 @@ static uint16_t next_music_note(STTrack *track) {
     return next->period;
 }
 
+/* Advance past whole loops in constant time, then at most one loop of
+ * note records. Both voices share exactly the same loop frame count.
+ * Return 1 only if the current hardware note needs changing. */
+static uint8_t advance_track(STTrack *track, uint16_t elapsed,
+                             uint16_t loop_frames, uint16_t *period) {
+    if (!track->frames || !elapsed) return 0u;
+    if (elapsed < track->frames) {
+        track->frames -= (uint8_t)elapsed;
+        return 0u;
+    }
+    elapsed -= track->frames;
+    if (elapsed >= loop_frames) elapsed %= loop_frames;
+    do {
+        *period = next_music_note(track);
+        if (elapsed < track->frames) break;
+        elapsed -= track->frames;
+    } while (1);
+    track->frames -= (uint8_t)elapsed;
+    return 1u;
+}
+
 void st_audio_init(void) ST_AUDIO_BANKED {
+    effects_clock = audio_now();
     frames_left = 0u;
     music_scene = ST_MUSIC_NONE;
     music_on = 1u;
@@ -338,6 +448,7 @@ void st_audio_set_enabled(uint8_t enabled) ST_AUDIO_BANKED {
     enabled = (enabled != 0u);
     if (sound_on == enabled) return;
     sound_on = enabled;
+    effects_clock = audio_now();
     frames_left = 0u;
     if (sound_on) enable_apu();
     else NR52_REG = AUDENA_OFF;
@@ -368,8 +479,14 @@ void st_audio_set_scene(uint8_t scene) ST_AUDIO_BANKED {
 
 void st_audio_play(uint8_t cue) ST_AUDIO_BANKED {
     if (!sound_on || cue >= ST_AUDIO_CUE_COUNT) return;
+    effects_clock = audio_now();
+    if (cue == ST_AUDIO_TITLE && music_scene == ST_MUSIC_TITLE && music_on) {
+        music_clock = effects_clock;
+        lead.frames = bass.frames = 44u;
+    }
     note = cues[cue];
     start_note();
+    noise_for_cue(cue);
 }
 
 void st_audio_result(uint8_t cue, uint8_t succeeded) ST_AUDIO_BANKED {
@@ -415,25 +532,35 @@ void st_audio_quest(uint8_t event, uint8_t result) ST_AUDIO_BANKED {
 }
 
 void st_audio_tick(void) ST_AUDIO_BANKED {
-    if (frames_left != 0u && --frames_left == 0u) {
-        ++note;
-        start_note();
+    uint16_t now = audio_now(), elapsed, period;
+    elapsed = (uint16_t)(now - effects_clock);
+    effects_clock = now;
+    advance_effect(elapsed);
+    elapsed = (uint16_t)(now - music_clock);
+    music_clock = now;
+    if (!elapsed || !sound_on || !music_on || music_scene == ST_MUSIC_NONE) return;
+    /* Most frames are inside the current note in both voices. Keep
+     * that hot path compact; call the catch-up walker only at a boundary. */
+    if (elapsed < lead.frames && elapsed < bass.frames) {
+        lead.frames -= (uint8_t)elapsed;
+        bass.frames -= (uint8_t)elapsed;
+        return;
     }
-    if (lead.frames != 0u && --lead.frames == 0u) {
-        uint16_t period = next_music_note(&lead);
+    if (advance_track(&lead, elapsed, themes[music_scene].loop_frames, &period)) {
         NR12_REG = 0u;
         if (period != 0u) {
+            NR11_REG = AUDLEN_DUTY_25 | pulse_length(lead.frames);
             NR12_REG = themes[music_scene].pulse_envelope;
             NR13_REG = (uint8_t)period;
-            NR14_REG = (uint8_t)(AUDHIGH_RESTART | (period >> 8));
+            NR14_REG = (uint8_t)(AUDHIGH_RESTART | (lead.frames <= 16u ? AUDHIGH_LENGTH_ON : 0u) |
+                                 (period >> 8));
         }
     }
-    if (bass.frames != 0u && --bass.frames == 0u) {
-        uint16_t period = next_music_note(&bass);
+    if (advance_track(&bass, elapsed, themes[music_scene].loop_frames, &period)) {
         NR30_REG = 0u;
         if (period != 0u) {
             NR30_REG = 0x80u;
-            /* Limit notes in hardware if a menu redraw spans multiple frames. */
+            /* 64 video frames fit the wave channel's 256 length ticks. */
             NR31_REG = (uint8_t)(256u - (uint16_t)bass.frames * 4u);
             NR32_REG = 0x60u;
             NR33_REG = (uint8_t)period;
