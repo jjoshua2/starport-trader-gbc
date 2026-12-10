@@ -6,6 +6,7 @@ on:
       - 'src/achievement*'
       - 'tests/test_achievement_ui.c'
       - 'scripts/emulator_achievement_ui.py'
+      - 'scripts/emulator_achievement_core.py'
       - 'src/audio.c'
       - 'src/audio.h'
       - 'tests/practice_host/**'
@@ -76,6 +77,8 @@ jobs:
       - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
       - run: make build/achievement-ui-review.gbc
       - run: python scripts/emulator_achievement_ui.py build/achievement-ui-review.gbc
+      - run: make build/achievement-core-review.gbc
+      - run: python scripts/emulator_achievement_core.py build/achievement-core-review.gbc
       - uses: actions/upload-artifact@v4
         if: always()
         with:

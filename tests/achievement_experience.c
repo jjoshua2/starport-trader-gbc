@@ -53,7 +53,7 @@ unsigned st_ach_progress(const STAchievementState *s,const STGame *g,unsigned id
         *goal=3u;
         for(i=0u;i<3u;i++)n+=s->scenario_best[i]!=0u;
         break;
-    case ST_ACH_MERCHANT:*goal=10000u;n=s->net_port_margin<=0?0u:s->net_port_margin>=10000?10000u:(unsigned)s->net_port_margin;break;
+    case ST_ACH_MERCHANT:*goal=10000u;n=st_ach_margin_progress(s);break;
     default:n=st_ach_has(s->profile,id);break;
     }
     if(st_ach_has(s->profile,id))return *goal;
@@ -73,7 +73,7 @@ void st_ach_view(STAchView *v,const STAchievementState *s,const STGame *g,uint16
     v->active=1u;v->difficulty=g->difficulty;v->mode=s->mode;v->budget=s->starting_budget;
     v->destroyed=s->opponent_destroyed || g->kills;v->large_ship=(s->career_models & ~3u)!=0u;
     v->days=g->days;v->pirates=s->pirate_victories;
-    v->margin=s->net_port_margin<=0?0u:s->net_port_margin>=10000?10000u:(uint16_t)s->net_port_margin;
+    v->margin=st_ach_margin_progress(s);
     for(i=0u;i<ST_SYSTEMS;i++)v->visited+=st_game_visited(g,(uint8_t)i)!=0u;
 }
 uint8_t st_ach_notice_safe(const STGame *g){

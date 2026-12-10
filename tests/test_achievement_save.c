@@ -43,14 +43,14 @@ int main(void){
     st_scores_clear(&scores);
     assert(!st_save_load_achievements(&decoded,ram[1]));
     fresh(0u);verify();
-    state.net_port_margin=-123456789012LL;
+    state.margin_lo=(uint32_t)(uint64_t)-123456789012LL;state.margin_hi=(uint32_t)((uint64_t)-123456789012LL>>32);
     g.cargo[ST_GOOD_BLASTERS]=1u;g.cost_basis[ST_GOOD_BLASTERS]=100u;state.cargo_proof=1u;
     st_ach_ship(&state,0u);
     st_ach_record(&state,ST_ACH_TYCOON);
     st_save_store_achievement_slots(ram[0],&g,&scores,&state);verify();
     prior=state;
     st_ach_record(&state,ST_ACH_EXPLORER);
-    state.net_port_margin=INT64_MIN;state.cargo_proof=0u;
+    state.margin_lo=0u;state.margin_hi=0x80000000UL;state.cargo_proof=0u;
     st_save_store_achievement_slots(ram[0],&g,&scores,&state);verify();
     n=latest();start=n*ST_SAVE_SLOT_BYTES;
     memcpy(backup,ram[0],sizeof(backup));

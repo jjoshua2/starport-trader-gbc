@@ -100,7 +100,7 @@ static void test_silent_cargo(void){
         st_ach_encode(wire,&s);assert(st_ach_decode(&saved,wire) && st_ach_equal(&s,&saved));
         before=g;assert(st_game_sell(&g,good,1u)==ST_TRADE_OK);
         st_ach_sale(&s,&before,&g,good);assert(!st_ach_has(s.profile,ST_ACH_SMUGGLER));
-        assert(s.net_port_margin==20); /* no margin from in-flight sale */
+        assert(!s.margin_hi && s.margin_lo==20u); /* no margin from in-flight sale */
         g=before;g.encounter.arrival_pending=0u;
         before=g;g.cargo[good]++;g.cost_basis[good]+=50u;
         st_ach_cargo_transition(&s,&before,&g,0u,ST_GOODS);assert(!s.cargo_proof);
@@ -251,6 +251,46 @@ static void test_completionist(void){
         st_ach_begin(&s);st_ach_training_complete(&s);
         assert(st_ach_has(s.profile,ST_ACH_COMPLETIONIST) && !st_ach_has(s.new_this_career,ST_ACH_COMPLETIONIST));
     }
+}
+/* Native oracle: exact signed two-word accumulation with carry, borrow,
+ * cancellation and both saturation limits. No signed-overflow UB. */
+static void test_margin_words(void){
+    STAchievementState s={0};int64_t oracle=0;uint32_t rng=1234567u;
+    unsigned i;
+    assert(sizeof(STAchAction)<=36u);
+    for(i=0u;i<20000u;i++){
+        uint32_t proceeds,cost;int64_t delta;uint16_t expected;
+        rng=rng*1664525u+1013904223u;proceeds=rng;
+        rng=rng*1664525u+1013904223u;cost=rng;
+        if(i%97u==0u)oracle=i&1u?INT64_MAX-123:INT64_MIN+123;
+        s.margin_lo=(uint32_t)(uint64_t)oracle;s.margin_hi=(uint32_t)((uint64_t)oracle>>32);
+        delta=(int64_t)proceeds-cost;
+        if(delta>0 && oracle>INT64_MAX-delta)oracle=INT64_MAX;
+        else if(delta<0 && oracle<INT64_MIN-delta)oracle=INT64_MIN;
+        else oracle+=delta;
+        st_ach_margin_add(&s,proceeds,cost);
+        assert(s.margin_lo==(uint32_t)(uint64_t)oracle && s.margin_hi==(uint32_t)((uint64_t)oracle>>32));
+        expected=oracle<=0?0u:oracle>=10000?10000u:(uint16_t)oracle;
+        assert(st_ach_margin_progress(&s)==expected);
+    }
+}
+static void test_compact_commands(void){
+    STAchievementState s={0},prior;STAchAction a;
+    unsigned good;
+    assert(st_game_new(&g,93490u,0u));assert(st_ach_capture_start(&s,&g,20u));
+    prior=s;st_ach_action_capture(&a,&g,ST_ACH_ACT_SELL,ST_GOODS);
+    assert(st_game_sell(&g,ST_GOODS,1u)!=ST_TRADE_OK);
+    st_ach_action_commit(&s,&a,&g,0u,0u,0);assert(st_ach_equal(&s,&prior));
+    for(good=0u;good<ST_GOODS;good++){
+        st_ach_action_capture(&a,&g,ST_ACH_ACT_BUY,(uint8_t)good);
+        if(st_game_buy(&g,(uint8_t)good,1u)==ST_TRADE_OK)break;
+    }
+    assert(good<ST_GOODS);st_ach_action_commit(&s,&a,&g,1u,0u,0);
+    assert(st_ach_has(s.profile,ST_ACH_OPEN_BUSINESS));
+    st_ach_action_capture(&a,&g,ST_ACH_ACT_SELL,(uint8_t)good);
+    assert(st_game_sell(&g,(uint8_t)good,1u)==ST_TRADE_OK);
+    st_ach_action_commit(&s,&a,&g,1u,0u,0);
+    assert(st_ach_state_valid(&s));
 }
 int main(void){
     unsigned i,j;
@@ -415,7 +455,7 @@ int main(void){
     st_ach_begin(s);st_ach_sync_progress(s,UINT16_MAX);
     assert(st_ach_has(s->profile,ST_ACH_LEGEND) && !st_ach_has(s->new_this_career,ST_ACH_LEGEND));
     assert(!st_ach_has(players[0].profile,ST_ACH_LEGEND));
-    test_close_call();test_moonshot();test_silent_cargo();test_flight_school();test_completionist();test_victory_styles();test_mutual_destruction();test_lucky_day();
+    test_margin_words();test_compact_commands();test_close_call();test_moonshot();test_silent_cargo();test_flight_school();test_completionist();test_victory_styles();test_mutual_destruction();test_lucky_day();
     printf("PASS: %u achievement definitions, %u implemented in host lab; profile isolation, named story facts and victory gates\n",ST_ACH_COUNT,ST_ACH_COUNT);
     return 0;
 }

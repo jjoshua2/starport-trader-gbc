@@ -464,7 +464,7 @@ endif
 PLAYTHROUGH_ARGS ?= --seeds 50 --max-voyages 300 --max-days 500
 build/test_playthrough: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_playthrough.o
 	$(CC) $(CFLAGS) $^ -o $@
-ACHIEVEMENT_LAB_FILES = tests/achievement_lab.c tests/achievement_lab.h src/achievement_catalog.h src/achievement_catalog.def
+ACHIEVEMENT_LAB_FILES = src/achievement_state.c src/achievement_state.h src/achievement_save.c src/achievement_save.h tests/achievement_lab.h src/achievement_catalog.h src/achievement_catalog.def
 build/test_achievement_lab: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_achievement_lab.c tests/achievement_practice.c tests/practice_host/gb/gb.h tests/practice_host/gb/cgb.h tests/practice_host/gbdk/console.h src/flight_practice.c $(TEST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_LAB -Wno-unknown-pragmas -Itests/practice_host $(filter-out src/flight_practice.c,$(filter %.c,$^)) -o $@
@@ -488,6 +488,11 @@ build/test_achievement_ui: $(ACHIEVEMENT_UI_FILES) tests/test_achievement_ui.c
 build/achievement-ui-review.gbc: $(ACHIEVEMENT_UI_FILES) src/achievement_ui_gb.c src/achievement_ui_gb.h src/ui_colors.c src/ui_colors.h src/audio.c src/audio.h src/ui_input.h tests/achievement_ui_rom.c
 	mkdir -p build
 	$(LCC) -Isrc -Wm-yC -Wm-yt0x19 -Wm-yo128 -o $@ $(filter %.c,$^)
+
+# Banked rules and CRC codec exercised on actual emulated MBC5 SRAM.
+build/achievement-core-review.gbc: src/save_crc_table.c $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/achievement_core_rom.c $(TEST_HEADERS)
+	mkdir -p build
+	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" -Isrc -DST_ACHIEVEMENT_SAVE_LAB -Wl-m -Wm-yC -Wm-yt0x1B -Wm-yo128 -Wm-ya4 -o $@ $(filter %.c,$^)
 
 build/test_achievement_experience: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_EXPERIENCE_FILES) tests/test_achievement_experience.c $(TEST_HEADERS)
 	mkdir -p build

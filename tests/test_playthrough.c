@@ -363,10 +363,18 @@ static int run(unsigned op,unsigned a,unsigned b,uint32_t qty){
     int ok;
 #ifdef ST_ACHIEVEMENT_LAB
     STEncounterEvidence evidence={0},restored_evidence={0};
+    STAchAction observed;
+    uint8_t action=op==BUY?ST_ACH_ACT_BUY:op==SELL?ST_ACH_ACT_SELL:op==EQUIP?ST_ACH_ACT_EQUIP:
+        op==SHIP?ST_ACH_ACT_SHIP:op==WARP?ST_ACH_ACT_WARP:op==JUMP?ST_ACH_ACT_JUMP:
+        op==POD?ST_ACH_ACT_POD:op==NEWS?ST_ACH_ACT_NEWS:op==REPAY?ST_ACH_ACT_REPAY:
+        op==QUEST?ST_ACH_ACT_QUEST:op>=ACT && op<=JETTISON?ST_ACH_ACT_ENCOUNTER:ST_ACH_ACT_OTHER;
 #endif
     if(stats.attempted>=cfg.max_commands && op!=FINISH)return 0;
     last=(Command){op,a,b,qty};
     memcpy(&before,&g,sizeof(g));
+#ifdef ST_ACHIEVEMENT_LAB
+    st_ach_action_capture(&observed,&g,action,(uint8_t)a);
+#endif
     ++stats.attempted;
     if(cfg.trace)fprintf(stderr,"TRACE seed=%" PRIu32 " %s d=%u #%u day=%u world=%u cash=%" PRIu32
         " hull=%u rng=%" PRIu32 " %s %u %u %" PRIu32 "\n",seed,names[policy],difficulty,
@@ -398,25 +406,8 @@ static int run(unsigned op,unsigned a,unsigned b,uint32_t qty){
             stats.surrender_basis+=removed;
         }
 #ifdef ST_ACHIEVEMENT_LAB
-        {STAchievementState *as=&achievement[policy];
-         if(op==BUY || op==SELL)st_ach_record(as,ST_ACH_OPEN_BUSINESS);
-         if(op==SELL)st_ach_sale(as,&before,&g,(uint8_t)a);
-         st_ach_cargo_transition(as,&before,&g,(uint8_t)(op==WARP || op==JUMP),
-             op==SELL?(uint8_t)a:ST_GOODS);
-         if(op==EQUIP)st_ach_record(as,ST_ACH_UPGRADE);
-         if(op==SHIP)st_ach_ship(as,g.ship_type);
-         if(op==WARP)st_ach_depart(as,&before,(uint8_t)a);
-         if(op==POD)st_ach_record(as,ST_ACH_POD);
-         if(op==NEWS)st_ach_record(as,ST_ACH_NEWS);
-         if(op==REPAY && before.debt && !g.debt)st_ach_record(as,ST_ACH_DEBT_FREE);
-         if(op==QUEST)st_ach_quest(as,st_campaign_event(&before));
-         if(op==JUMP)st_ach_record(as,ST_ACH_SINGULARITY);
-         if(op>=ACT && op<=JETTISON){
-             destroyed_opponents+=evidence.opponent_destroyed;
-             st_ach_encounter(as,&before,(uint8_t)r,&evidence);
-         }
-         st_ach_observe(as,&g);
-        }
+        destroyed_opponents+=evidence.opponent_destroyed;
+        st_ach_action_commit(&achievement[policy],&observed,&g,1u,(uint8_t)r,&evidence);
 #endif
         if(op==BUY){
             uint32_t n=g.cargo[a]-before.cargo[a],cost=n*before.buy_price[a];

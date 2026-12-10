@@ -15,8 +15,8 @@
  * Keep one format marker; change it on incompatible layout changes, including
  * same-size changes. The final v1 release is the first compatibility baseline. */
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
-/* Private native format; intentionally incompatible with cartridge saves. */
-#include "../tests/achievement_lab.h"
+/* Achievement review format; incompatible with the ordinary pre-release format. */
+#include "achievement_state.h"
 #define ST_SAVE_VERSION 0xa817u
 #define ST_SAVE_ACH_BYTES (ST_ACH_STATE_BYTES+ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES)
 #else
@@ -135,10 +135,10 @@ uint8_t st_save_load_legacy_entry(STLegacyEntry *entry,const volatile uint8_t *r
  * The private writer updates the supplied state only after publication,
  * including any profile award derived from the committed moon count.
  * Read after successful game load/recovery, not before semantic fallback. */
-uint8_t st_save_load_achievements(STAchievementState *out,const volatile uint8_t *ram);
-uint8_t st_save_load_achievement_story(STAchievementStory *out,const volatile uint8_t *ram,uint8_t position);
+uint8_t st_save_load_achievements(STAchievementState *out,const volatile uint8_t *ram) ST_SAVE_BANKED;
+uint8_t st_save_load_achievement_story(STAchievementStory *out,const volatile uint8_t *ram,uint8_t position) ST_SAVE_BANKED;
 void st_save_store_achievement_slots(volatile uint8_t *ram,const STGame *g,
-                                    const STHighScores *scores,STAchievementState *achievement);
+                                    const STHighScores *scores,STAchievementState *achievement) ST_SAVE_BANKED;
 #else
 void st_save_store_profile_slots(volatile uint8_t *ram, const STGame *g,
                                  const STHighScores *scores) ST_SAVE_BANKED;
