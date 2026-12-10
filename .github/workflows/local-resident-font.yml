@@ -38,9 +38,11 @@ jobs:
       - name: Measure payload density and compare full prepared map states
         run: python scripts/emulator_local_resident_font.py build/resident-fast.gbc build/resident-reference.gbc build/career-replay-planner
       - name: Run ordinary gameplay with the resident font experiment
-        env:
-          ST_LOCAL_RESIDENT_FONT_TEST: '1'
-        run: make ROM=build/resident-fast.gbc test-emulator-parallel
+        # test-emulator-parallel has a ROM prerequisite and the build
+        # config stamp deliberately rebuilds if flags differ. Keep the
+        # experiment enabled on the second make invocation; derive the
+        # test's expected glyph base from that actual compiler profile.
+        run: make ROM=build/resident-fast.gbc GBC_CPPFLAGS=-DST_LOCAL_RESIDENT_FONT_PREVIEW test-emulator-parallel
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

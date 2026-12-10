@@ -45,3 +45,5 @@ CI's `starport-gbc-linker-debug` artifact includes `rom-bank-budget.json`, with 
 - [ ] #385: verify every newspaper template's art routing, full headline and illustration, source contrast targets, and native title-case A/B footer alignment; audit remaining dense/art-embedded legends and scene-specific control palettes. Preserve one purchase per arrival. Review actual before/after ROM and physical Chromatic images.
 
 - [ ] #388 legacy-title diagnostic: confirm bank-5 headroom after moving newspaper key handling to bank 31; retain all original payment, page-turn, read-only navigation, save/reboot and screenshot assertions. Do not accept an overlap warning.
+
+- [ ] #388: rerun independent newspaper row and scan timing gates after direct numeric tile formatting; no claim of speedup from the previous tied result. Confirm resident-font gameplay test executes the same build profile as its measured candidate.
