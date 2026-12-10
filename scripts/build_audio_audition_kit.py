@@ -31,7 +31,7 @@ SCENARIOS = (
     ('paper', '--news-browse', 'Resume; SELECT, SELECT, A buys newspaper.', 'Paper cue only on purchase.'),
     ('disposal', '--market-unquoted-good', 'Resume; MARKET, RIGHT, UP, SELECT, A.', 'Cargo disposal cue.'),
     ('surrender', '--enc-action-surrender', 'Resume; choose SURRENDER CARGO; A.', 'Alert, not victory.'),
-    ('police', '--enc-action-bribe-poor', 'Resume; OFFER BRIBE; A. ALLOW INSPECTION; A.', 'Denial then seizure alert.'),
+    ('police', '--enc-action-bribe-poor', 'Resume; select OFFER BRIBE; press A to open A BRIBE? B CANCEL, then A to confirm. Wait for Action unavailable; select ALLOW INSPECTION; A; expect Cargo seized / fine.', 'Denial then seizure alert.'),
     ('reward', '--campaign-lottery', 'Resume; SELECT, A opens LOTTERY WINNER; A claims.', 'Quest theme and reward.'),
     ('victory', '--powercut-moon', 'Resume; SELECT, A opens moon claim; A accepts.', 'Quest-to-victory music.'),
     ('retirement', '--ending-retired', 'A views LAST RESULT; listen for a full loop.', 'Retirement music.'),
