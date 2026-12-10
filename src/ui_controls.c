@@ -1,7 +1,7 @@
 /* Shared graphical controls + trade panel art in a dedicated bank.
  * All patterns are page-local. No pointer into a caller's ROM bank.
  * GPL-2.0-or-later. */
-#pragma bank 31
+#pragma bank 28 /* Main screen renderer now owns bank 31. Bank 28 has room for shared UI assets. */
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <string.h>

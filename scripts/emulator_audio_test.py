@@ -15,12 +15,18 @@ from emulator_interrupted_save import cartridge
 NR51 = 0xFF25
 NR52 = 0xFF26
 NR12 = 0xFF12
+NR22 = 0xFF17
+TRADE_ENVELOPE = 0x53
+DENIED_ENVELOPE = 0x61
+SAVE_ENVELOPE = 0x46
 STEREO_CHANNELS_1_TO_3 = 0x77
 CHANNEL_2_ACTIVE = 0x02
 MUSIC_ACTIVE = 0x05
 MASTER_ENABLE = 0x80
 DOCK_ENVELOPE = 0x35
 ENCOUNTER_ENVELOPE = 0x23
+TITLE_ENVELOPE = 0x34
+NAVIGATION_ENVELOPE = 0x24
 
 
 def tick_for_audio(emu, frames):
@@ -37,6 +43,21 @@ def tap(emu, button):
     emu.button_release(button)
     # A title redraw uploads background tiles across multiple frames.
     return tick_for_audio(emu, 45) or audible
+
+
+def expect_effect(emu, button, envelope):
+    """Observe a particular result envelope while the action redraws."""
+    seen = False
+    audible = False
+    emu.button_press(button)
+    for i in range(180):
+        emu.tick(render=False)
+        if i == 2:
+            emu.button_release(button)
+        if emu.memory[NR22] == envelope:
+            seen = True
+            audible |= bool(emu.sound.ndarray.any())
+    assert seen and audible, (button, hex(envelope), screen_lines(emu))
 
 
 def start(rom):
@@ -74,7 +95,10 @@ def check_dock_and_encounter(rom):
 
         assert tick_for_audio(emu, 24), "Title motif produced no audio samples"
         emu.tick(45, render=False)
-        assert not tick_for_audio(emu, 2), "Title motif did not end in silence"
+        assert not (emu.memory[NR52] & CHANNEL_2_ACTIVE), "Title motif did not finish"
+        check_music(emu, TITLE_ENVELOPE)
+        emu.tick(410, render=False)
+        check_music(emu, TITLE_ENVELOPE)
         open_title_menu(emu)
         tap(emu, "b")
         assert not (emu.memory[NR52] & MASTER_ENABLE), "Title B did not mute audio"
@@ -99,7 +123,9 @@ def check_dock_and_encounter(rom):
         press(emu, "b")
         for _ in range(12):
             open_hub_option(emu, "GALAXY MAP")
+            check_music(emu, NAVIGATION_ENVELOPE)
             press(emu, "a")
+            check_music(emu, NAVIGATION_ENVELOPE)
             press(emu, "a", settle=900)
             if "SPACE ENCOUNTER" in screen_lines(emu):
                 check_music(emu, ENCOUNTER_ENVELOPE)
@@ -130,6 +156,14 @@ def check_music_off(rom):
         assert not tick_for_audio(emu, 90), "Music still played with the music setting off"
         assert tap(emu, "down"), "Turning off music removed menu effects"
         assert not (emu.memory[NR52] & MUSIC_ACTIVE), "Music channels stayed active"
+        open_hub_option(emu, "BANK")
+        # A real borrow, then repayment; a further repayment is unavailable.
+        expect_effect(emu, "a", TRADE_ENVELOPE)
+        expect_effect(emu, "select", TRADE_ENVELOPE)
+        expect_effect(emu, "select", DENIED_ENVELOPE)
+        press(emu, "b")
+        expect_effect(emu, "start", SAVE_ENVELOPE)
+        assert not (emu.memory[NR52] & MUSIC_ACTIVE)
     finally:
         emu.stop(save=False)
 
@@ -228,7 +262,7 @@ def main(build_rom):
         persistent=Path(temp)/"persistent.gbc"
         shutil.copyfile(build_rom,persistent)
         check_persistence(persistent)
-    print("PASS: title and menu cues, looping dock and encounter music, music toggle and mute")
+    print("PASS: title/menu cues, title/navigation/dock/encounter music, bank/save effects, music toggle and mute")
 
 
 if __name__ == "__main__":
