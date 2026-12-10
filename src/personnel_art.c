@@ -1,7 +1,9 @@
 /* Original port-authored art, separate bank from the personnel UI.
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
-#pragma bank 12
+/* Bank 27 fits the expanded portraits in both full and legacy ROMs.
+ * Keep all identity tables and their readers in this same ROM bank. */
+#pragma bank 27
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include "personnel_art.h"
