@@ -1,0 +1,5 @@
+# Committed combat audio regression
+
+This test complements the actual-ROM listening atlas. The existing two-round wreck fixture is selected by the real combat rules; after a genuinely prepared terminal round is cancelled, require no private audio call, no explosion, unchanged visible hull/round, and identical complete SRAM. Authorize that same round and require the real pulse/noise sound and visible wreck. An independent automatic run verifies the automatic reveal path. Read-only linked-symbol hooks identify preparation boundaries; no live game/APU/seed writes.
+
+New one-hull fixtures with/without an escape pod select initial RNG states via real production combat rules, not stored terminal outcomes. The ordinary ROM must execute the attack and produce distinct rescue/defeat cues, exact visible outcome and durable save, with other slots unchanged. Cold resume the committed bytes and require no repeat of the terminal cue. The standard parallel emulator test runs this against the shipping ROM and matching host planner. First native CI and physical listening remain pending.
