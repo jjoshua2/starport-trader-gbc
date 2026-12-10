@@ -13,7 +13,7 @@ uint8_t st_ach_save_read_story(STAchievementStory *out,const volatile uint8_t *r
     uint8_t i;
     const volatile uint8_t *src;
     memset(out,0,sizeof(*out));
-    if(index>=2u || !st_save_load_legacy_entry(&entry,ram,position))return 0u;
+    if(index>=2u || !st_save_read_legacy_entry_at(&entry,ram,position,index))return 0u;
     {uint16_t offset=(uint16_t)(ST_SAVE_ACH_OFFSET(index)+ST_ACH_STATE_BYTES+(uint16_t)position*2u*ST_ACH_MASK_BYTES);
      src=&ram[offset];}
     strcpy(out->name,entry.name);
@@ -23,6 +23,14 @@ uint8_t st_ach_save_read_story(STAchievementStory *out,const volatile uint8_t *r
     }
     if(!st_ach_story_valid(out)){memset(out,0,sizeof(*out));return 0u;}
     return 1u;
+}
+uint8_t st_ach_save_choose_story(STAchievementStory *out,const volatile uint8_t *ram,const char *name,uint8_t *fact,uint8_t index,uint8_t count) ST_SAVE_BANKED {
+    uint8_t pass,i,j;
+    for(pass=0u;pass<2u;pass++)for(i=0u;i<count;i++){
+        if(!st_ach_save_read_story(out,ram,i,index) || !strcmp(out->name,name))continue;
+        for(j=0u;j<ST_ACH_COUNT;j++)if((pass?out->facts:out->new_facts)[j>>3]&(1u<<(j&7u))){*fact=j;return 1u;}
+    }
+    memset(out,0,sizeof(*out));return 0u;
 }
 void st_ach_save_write(volatile uint8_t *ram,uint8_t next,uint8_t previous,const STGame *g,
                        const STAchievementState *achievement,uint8_t prior_ending) ST_SAVE_BANKED {

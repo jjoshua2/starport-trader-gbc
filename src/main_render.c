@@ -25,6 +25,9 @@
 #include "shipyard_ui.h"
 #include "ship_showcase.h"
 #include "sram_gb.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "achievement_live.h"
+#endif
 #include "galaxy_render.h"
 #include "local_chart.h"
 #include "local_chart_cache.h"
@@ -265,9 +268,24 @@ void st_main_draw(void) ST_MAIN_BANKED {
     if(st_main_page==PAGE_PORT_REPORT){st_draw_port_report(&st_main_game);return;}
     if(st_main_page==PAGE_FLIGHT_OPTIONS){st_draw_flight_options(&st_main_game,st_main_flight_option);return;}
     if(st_main_page==PAGE_SPECIAL){st_draw_campaign_event(&st_main_game,st_main_campaign_feedback);return;}
-    if(st_main_page==PAGE_QUEST_LOG){st_main_quest_pages=st_draw_campaign_log(&st_main_game,st_main_quest_page);return;}
+    if(st_main_page==PAGE_QUEST_LOG){
+        st_main_quest_pages=st_draw_campaign_log(&st_main_game,st_main_quest_page);
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(st_ach_live_legacy_available(&st_main_game,0u)){gotoxy(0u,0u);printf("L:LEGACY SEL:TRACK ");}
+#endif
+        return;
+    }
     if(st_main_page==PAGE_TRACK){st_draw_tracking(&st_main_game,st_main_track_cursor,st_main_tracked_world);return;}
-    if(st_main_page==PAGE_NEWS){st_draw_news(&st_main_game,st_main_news_index,st_main_news_feedback);return;}
+    if(st_main_page==PAGE_NEWS){
+        st_draw_news(&st_main_game,st_main_news_index,st_main_news_feedback);
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(st_ach_live_legacy_available(&st_main_game,1u)){gotoxy(0u,16u);printf("SEL: LEGACY STORY");}
+#endif
+        return;
+    }
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_main_page==PAGE_LEGACY){st_ach_draw_legacy(&st_main_game);return;}
+#endif
     if(st_main_page==PAGE_ROSTER){st_draw_mercenary_roster(&st_main_game,st_main_roster_selected,st_main_roster_confirm,st_main_roster_feedback);return;}
     if(st_main_page==PAGE_ENCOUNTER){
         st_draw_encounter(&st_main_game,st_main_enc_feedback,&st_main_enc_choice,&st_main_enc_good,&st_main_drawn_encounter_round,st_main_enc_confirm,st_main_enc_last_action,st_main_enc_auto);

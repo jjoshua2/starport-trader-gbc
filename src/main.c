@@ -145,6 +145,9 @@ uint8_t st_main_sell_category;
 uint8_t st_main_crew_role;
 uint8_t st_main_campaign_feedback=255u;
 static uint8_t quest_return;
+#ifdef ST_ACHIEVEMENT_REVIEW
+static uint8_t legacy_return;
+#endif
 uint8_t st_main_quest_page;
 uint8_t st_main_quest_pages;
 uint8_t st_main_news_index;
@@ -756,10 +759,26 @@ static void press(uint8_t key){
             if(st_main_news_feedback==ST_TRADE_OK)mark_dirty();
         }else if(st_main_game.news_paid){
             STNewsStory story;
+#ifdef ST_ACHIEVEMENT_REVIEW
+            if(key==J_SELECT && st_ach_live_legacy_available(&st_main_game,1u)){
+                if(st_ach_live_legacy_open(&st_main_game,1u))mark_dirty();
+                legacy_return=PAGE_NEWS;st_main_page=PAGE_LEGACY;draw();return;
+            }
+#endif
             if((key & J_UP) && st_main_news_index)--st_main_news_index;
             else if((key & J_DOWN) && st_news_story(&st_main_game,(uint8_t)(st_main_news_index+1u),&story))++st_main_news_index;
         }
+#ifdef ST_ACHIEVEMENT_REVIEW
+    }else if(st_main_page==PAGE_LEGACY){
+        if(key & J_B)st_main_page=legacy_return;
+        else if(key==J_A && st_ach_live_legacy_action(&st_main_game)){mark_dirty();st_audio_play(ST_AUDIO_QUEST);}
+#endif
     }else if(st_main_page==PAGE_QUEST_LOG){
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(key==J_LEFT && st_ach_live_legacy_available(&st_main_game,0u)){
+            legacy_return=PAGE_QUEST_LOG;st_main_page=PAGE_LEGACY;draw();return;
+        }
+#endif
         if(key & J_B)st_main_page=quest_return;
         else if(key & J_SELECT){st_main_track_cursor=0u;st_main_page=PAGE_TRACK;}
         else if((key & J_UP) && st_main_quest_page)st_main_quest_page--;
@@ -1150,6 +1169,9 @@ static uint8_t port_exit_allowed(void){
     case PAGE_QUEST_LOG:case PAGE_NEWS:case PAGE_ROSTER:case PAGE_TRACK:
     case PAGE_FLIGHT_OPTIONS:case PAGE_EQUIPMENT_OVERVIEW:
     case PAGE_SERVICE:case PAGE_SERVICE_TIP:
+#ifdef ST_ACHIEVEMENT_REVIEW
+    case PAGE_LEGACY:
+#endif
         return 1u;
     case PAGE_FLIGHT_HELP:
         return help_return!=PAGE_TITLE && !st_practice_active();

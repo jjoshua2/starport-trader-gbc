@@ -139,6 +139,8 @@ uint8_t st_save_load_achievements(STAchievementState *out,const volatile uint8_t
 /* Selected career and achievements recover together; clears out on failure. */
 uint8_t st_save_recover_achievements(STGame *g,STAchievementState *out,volatile uint8_t *ram) ST_SAVE_BANKED;
 uint8_t st_save_load_achievement_story(STAchievementStory *out,const volatile uint8_t *ram,uint8_t position) ST_SAVE_BANKED;
+/* Choose a verified prior story from one CRC-selected record, new facts first. */
+uint8_t st_save_find_achievement_story(STAchievementStory *out,const volatile uint8_t *ram,const char *name,uint8_t *fact) ST_SAVE_BANKED;
 uint8_t st_save_store_achievement_slots(volatile uint8_t *ram,const STGame *g,
                                     const STHighScores *scores,STAchievementState *achievement) ST_SAVE_BANKED;
 #else

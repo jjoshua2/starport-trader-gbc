@@ -201,7 +201,7 @@ ifneq ($(ROM_BANKS),256)
 $(error ACHIEVEMENT_REVIEW requires ROM_BANKS=256)
 endif
 override GBC_CPPFLAGS += -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW
-$(ROM): src/achievement_state.c src/achievement_state.h src/achievement_catalog.h src/achievement_catalog.def src/achievement_save.c src/achievement_save.h src/achievement_ui.c src/achievement_ui.h src/achievement_skin.c src/achievement_skin.h src/achievement_badges.c src/achievement_ui_gb.c src/achievement_ui_gb.h src/achievement_live.c src/achievement_live.h src/achievement_browser_gb.c src/achievement_notice_gb.c src/achievement_controller.c src/achievement_controller.h
+$(ROM): src/achievement_state.c src/achievement_state.h src/achievement_catalog.h src/achievement_catalog.def src/achievement_save.c src/achievement_save.h src/achievement_ui.c src/achievement_ui.h src/achievement_skin.c src/achievement_skin.h src/achievement_badges.c src/achievement_ui_gb.c src/achievement_ui_gb.h src/achievement_live.c src/achievement_live.h src/achievement_browser_gb.c src/achievement_notice_gb.c src/achievement_controller.c src/achievement_controller.h src/achievement_legacy.c src/achievement_legacy.h src/achievement_legacy_gb.c
 endif
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
 $(ROM): src/audio.c src/audio.h src/main_screen.h src/main_render.c
@@ -535,7 +535,8 @@ build/test_achievement_save: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/t
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
 
 ACHIEVEMENT_UI_FILES = src/achievement_ui.c src/achievement_ui.h src/achievement_skin.c src/achievement_skin.h src/achievement_badges.c src/achievement_catalog.h src/achievement_catalog.def
-ACHIEVEMENT_EXPERIENCE_FILES = tests/achievement_experience.c tests/achievement_experience.h $(ACHIEVEMENT_UI_FILES)
+ACHIEVEMENT_LEGACY_FILES = src/achievement_legacy.c src/achievement_legacy.h
+ACHIEVEMENT_EXPERIENCE_FILES = $(ACHIEVEMENT_LEGACY_FILES) tests/achievement_experience.c tests/achievement_experience.h $(ACHIEVEMENT_UI_FILES)
 build/test_achievement_ui: $(ACHIEVEMENT_UI_FILES) tests/test_achievement_ui.c
 	mkdir -p build
 	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@
@@ -546,11 +547,11 @@ build/achievement-ui-review.gbc: $(ACHIEVEMENT_UI_FILES) src/achievement_ui_gb.c
 	$(LCC) -Isrc -Wm-yC -Wm-yt0x19 -Wm-yo128 -o $@ $(filter %.c,$^)
 
 # Banked rules and CRC codec exercised on actual emulated MBC5 SRAM.
-build/achievement-core-review.gbc: src/save_crc_table.c $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/sram_gb.c src/sram_gb.h tests/achievement_core_rom.c $(TEST_HEADERS)
+build/achievement-core-review.gbc: src/save_crc_table.c $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_LEGACY_FILES) src/sram_gb.c src/sram_gb.h tests/achievement_core_rom.c $(TEST_HEADERS)
 	mkdir -p build
 	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" -Isrc -DST_ACHIEVEMENT_SAVE_LAB -Wl-m -Wm-yC -Wm-yt0x1B -Wm-yo128 -Wm-ya4 -o $@ $(filter %.c,$^)
 
-build/test_achievement_sram: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_UI_FILES) src/sram_gb.c src/sram_gb.h src/achievement_live.c src/achievement_live.h tests/test_achievement_sram.c tests/achievement_sram_host/gb/gb.h $(TEST_HEADERS)
+build/test_achievement_sram: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_UI_FILES) $(ACHIEVEMENT_LEGACY_FILES) src/sram_gb.c src/sram_gb.h src/achievement_live.c src/achievement_live.h tests/test_achievement_sram.c tests/achievement_sram_host/gb/gb.h $(TEST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW -Itests/achievement_sram_host $(filter %.c,$^) -o $@
 

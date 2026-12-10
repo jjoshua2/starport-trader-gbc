@@ -1331,8 +1331,13 @@ uint8_t st_save_load_progress_slots(STProfileProgress *progress,const volatile u
     for(i=0u;i<sizeof(progress->reserved);i++)progress->reserved[i]=src[7u+i];
     return 1;
 }
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+uint8_t st_save_read_legacy_entry_at(STLegacyEntry *entry,const volatile uint8_t *ram,uint8_t position,uint8_t index) ST_SAVE_BANKED {
+    uint8_t i,count,ship_level;
+#else
 uint8_t st_save_load_legacy_entry(STLegacyEntry *entry,const volatile uint8_t *ram,uint8_t position) ST_SAVE_BANKED {
     uint8_t index=newest_slot(ram,0),i,count,ship_level;
+#endif
     const volatile uint8_t *src;
     memset(entry,0,sizeof(*entry));
     if(index==ST_SAVE_NO_SLOT || position>=ST_LEGACY_ENTRIES)return 0u;
@@ -1359,6 +1364,11 @@ uint8_t st_save_load_legacy_entry(STLegacyEntry *entry,const volatile uint8_t *r
     }
     return 1u;
 }
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+uint8_t st_save_load_legacy_entry(STLegacyEntry *entry,const volatile uint8_t *ram,uint8_t position) ST_SAVE_BANKED {
+    return st_save_read_legacy_entry_at(entry,ram,position,newest_slot(ram,0));
+}
+#endif
 static uint8_t completed_ending(uint8_t state){
     if(state==ST_CAREER_RETIRED)return ST_PROFILE_RETIRED;
     if(state==ST_CAREER_DEFEAT)return ST_PROFILE_DEFEAT;
@@ -1456,6 +1466,15 @@ uint8_t st_save_load_achievements(STAchievementState *out,const volatile uint8_t
 }
 uint8_t st_save_load_achievement_story(STAchievementStory *out,const volatile uint8_t *ram,uint8_t position) ST_SAVE_BANKED {
     return st_ach_save_read_story(out,ram,position,newest_slot(ram,0));
+}
+uint8_t st_save_find_achievement_story(STAchievementStory *out,const volatile uint8_t *ram,const char *name,uint8_t *fact) ST_SAVE_BANKED {
+    uint8_t index=newest_slot(ram,0),count;
+    const volatile uint8_t *progress;
+    memset(out,0,sizeof(*out));*fact=255u;
+    if(index==ST_SAVE_NO_SLOT)return 0u;
+    progress=&ram[(uint16_t)ST_SAVE_PROGRESS_OFFSET(index)];count=progress[6u];
+    if(count>ST_LEGACY_ENTRIES || !read16(progress,4u) || read16(progress,4u)>read16(progress,0u))return 0u;
+    return st_ach_save_choose_story(out,ram,name,fact,index,count);
 }
 uint8_t st_save_store_achievement_slots(volatile uint8_t *ram,const STGame *g,
                                     const STHighScores *scores,STAchievementState *achievement) ST_SAVE_BANKED {

@@ -30,6 +30,8 @@ enum { ST_ACH_UI_STAY,ST_ACH_UI_REDRAW,ST_ACH_UI_EXIT };
 enum { ST_ACH_UI_ALL,ST_ACH_UI_UNFINISHED,ST_ACH_UI_EARNED,ST_ACH_UI_NEW };
 /* UI color roles match ui_colors.h: 0 default, 1 heading, 2 info,
  * 3 earned, 4 gold/caution, 5 danger. */
+/* Copy an archived, already verified fact title into caller RAM. */
+void st_ach_ui_fact_title(uint8_t id,char out[21]) ST_ACH_UI_BANKED;
 void st_ach_ui_open(STAchUI *ui) ST_ACH_UI_BANKED;
 uint8_t st_ach_ui_key(STAchUI *ui,const STAchView *v,uint8_t hit) ST_ACH_UI_BANKED;
 uint8_t st_ach_ui_row(const STAchUI *ui,const STAchView *v,uint8_t row,char out[21]) ST_ACH_UI_BANKED;

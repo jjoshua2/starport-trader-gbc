@@ -8,6 +8,8 @@
 #include <string.h>
 #include "sram_gb.h"
 #include "career.h"
+#include "campaign.h"
+#include "achievement_legacy.h"
 static STGame game;
 static STAchievementState ach;
 static STAchAction action;
@@ -15,6 +17,33 @@ static STHighScores scores;
 #define RAM ((volatile uint8_t *)0xA000u)
 static void fail(uint8_t stage){gotoxy(0,1);printf("FAIL: %u",(unsigned)stage);for(;;)wait_vbl_done();}
 static void check(uint8_t condition,uint8_t stage){if(!condition)fail(stage);}
+/* A separate, disposable history fixture for the actual game's legacy
+ * menu test. Prior accomplishment is seeded; the new career must read,
+ * accept, fly and claim through real controls. */
+static void prepare_legacy(void){
+    uint32_t seed;char name[21];
+    check(st_sram_select_slot(0u),20u);
+    check(st_sram_load_achievement_profile(&game,&ach)==ST_RESTORE_OK,21u);
+    memcpy(name,"MIRA VOSS",10u);check(st_career_copy_name(game.commander_name,name),22u);
+    st_ach_record(&ach,ST_ACH_CARTOGRAPHER);
+    game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;
+    check(st_career_finish(&game,&scores,ST_CAREER_CHARTERED),23u);
+    st_ach_observe(&ach,&game);
+    /* Prior awards have already been viewed; fixture tests the new story. */
+    memcpy(ach.acknowledged,ach.profile,ST_ACH_MASK_BYTES);
+    check(st_sram_save_achievement_profile(0u,&game,&scores,&ach),24u);
+    for(seed=97002UL;seed<97022UL;seed++){
+        check(st_game_new(&game,seed,0u),25u);
+        memcpy(name,"ORION VALE",11u);check(st_career_copy_name(game.commander_name,name),26u);
+        st_ach_begin(&ach);
+        if(st_sram_offer_legacy(0u,&ach,&game))break;
+    }
+    check(seed<97022UL && ach.assignment.phase==ST_LEGACY_OFFER && !ach.assignment.read,27u);
+    check(st_ach_capture_start(&ach,&game,20u),28u);
+    game.preferences|=ST_PREF_IGNORE_POLICE|ST_PREF_IGNORE_PIRATES|ST_PREF_IGNORE_TRADERS|ST_PREF_IGNORE_ORBIT;
+    check(st_sram_save_achievement_profile(0u,&game,&scores,&ach),29u);
+    check(st_sram_load_achievement_profile(&game,&ach)==ST_RESTORE_OK && ach.assignment.phase==ST_LEGACY_OFFER,30u);
+}
 void st_ach_core_fixture(void) __banked {
     uint8_t slot,good,marker;uint32_t first,second;
     DISPLAY_ON;
@@ -69,8 +98,10 @@ void st_ach_core_fixture(void) __banked {
         check(st_ach_has(ach.profile,ST_ACH_FLIGHT_SCHOOL)==(slot&1u) &&
               st_ach_has(ach.profile,ST_ACH_OPEN_BUSINESS)==!(slot&1u),17u);
     }
+    prepare_legacy();
     DISABLE_RAM;gotoxy(0,1);printf("ACH CORE PASS");
     gotoxy(0,3);printf("4 SLOTS / 2 COPIES");gotoxy(0,5);printf("165 BYTE EXTENSION");
+    gotoxy(0,7);printf("LEGACY READY");
     for(;;)wait_vbl_done();
 }
 

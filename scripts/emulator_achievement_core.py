@@ -3,15 +3,17 @@
 import sys
 from pathlib import Path
 from emulator_defeat_test import boot, screen_lines
+from emulator_interrupted_save import cartridge
 
 p = boot(Path(sys.argv[1]))
 try:
-    for _ in range(40):
+    for _ in range(100):
         rows = screen_lines(p)
         assert not any(row.startswith("FAIL:") for row in rows), rows
         if "ACH CORE PASS" in rows:
-            assert "4 SLOTS / 2 COPIES" in rows and "165 BYTE EXTENSION" in rows, rows
-            print("PASS: actual GBDK game commands, banked achievement codec, four SRAM profiles and torn commit recovery")
+            assert "4 SLOTS / 2 COPIES" in rows and "165 BYTE EXTENSION" in rows and "LEGACY READY" in rows, rows
+            if len(sys.argv)>2:Path(sys.argv[2]).write_bytes(cartridge(p))
+            print("PASS: actual GBDK game commands, banked achievement codec, four SRAM profiles torn commit recovery and prepared legacy history")
             break
         p.tick(120)
     else:

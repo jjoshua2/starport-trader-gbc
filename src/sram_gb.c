@@ -7,6 +7,9 @@
 #include <gb/gb.h>
 #include "sram_gb.h"
 #include "save_codec.h"
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+#include "achievement_legacy.h"
+#endif
 #ifndef ST_SRAM_BASE
 #define ST_SRAM_BASE ((volatile uint8_t *)0xA000u)
 #endif
@@ -90,6 +93,13 @@ uint8_t st_sram_read_achievements(STAchievementState *achievement) __banked {
     if(training_earned()){st_ach_training_complete(achievement);result=1u;}
     DISABLE_RAM;
     return result;
+}
+uint8_t st_sram_offer_legacy(uint8_t expected_slot,STAchievementState *achievement,const STGame *g) __banked {
+    uint8_t result;
+    if(expected_slot!=selected_slot || !achievement || !g)return 0u;
+    ENABLE_RAM;SWITCH_RAM(selected_slot);
+    result=st_legacy_offer(achievement,g,ST_SRAM_BASE);
+    DISABLE_RAM;return result;
 }
 #else
 uint8_t st_sram_load(STGame *g) __banked {

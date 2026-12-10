@@ -41,6 +41,9 @@ static void fraction(char *out,uint16_t n,uint16_t goal){number(out,n);add(out,"
 static void wrap(char *out,const char *s,uint8_t line){
     uint8_t n,k;while(*s){n=0;while(n<20u && s[n])++n;k=n;if(s[n] && s[n]!=' '){while(k && s[k]!=' ')--k;if(!k)k=n;}if(!line){memcpy(out,s,k);out[k]=0;return;}--line;s+=k;while(*s==' ')++s;}
 }
+void st_ach_ui_fact_title(uint8_t id,char out[21]) ST_ACH_UI_BANKED {
+    out[0]=0;add(out,id<ST_ACH_COUNT?entries[id].title:"Unknown fact");
+}
 void st_ach_ui_open(STAchUI *u) ST_ACH_UI_BANKED {memset(u,0,sizeof(*u));}
 uint8_t st_ach_ui_key(STAchUI *u,const STAchView *v,uint8_t hit) ST_ACH_UI_BANKED {
     uint8_t n;

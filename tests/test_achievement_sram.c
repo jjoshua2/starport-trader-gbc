@@ -4,6 +4,7 @@
 #include "sram_gb.h"
 #include "career.h"
 #include "achievement_live.h"
+#include "achievement_legacy.h"
 #include "audio.h"
 #include "campaign.h"
 #include "news.h"
@@ -142,6 +143,75 @@ static void test_live_actions(void){
     for(n=0u;n<ST_ACH_COUNT;n++)assert(st_ach_has(state.profile,n)==live_has(&loaded,n));
     puts("PASS: actual command wrapper parity, known start, canceled vs revealed combat, and committed moon victory");
 }
+/* A real prior-result transaction, followed by actual accepted travel and
+ * a separately accepted/claimed survey. The archived accomplishment is
+ * a fixture; the new career never receives injected achievement flags. */
+static uint8_t travel_legacy(uint8_t dest,uint8_t live_run){
+    unsigned i,j;
+    if((live_run?st_ach_live_travel(&game,dest,0u,0u):st_game_travel(&game,dest))!=ST_TRADE_OK)return 0u;
+    for(i=0u;i<200u && game.encounter.active && !game.game_over;i++){
+        uint8_t actions[4],sel=0u,n=st_game_encounter_options(&game,actions,&sel),act=255u;
+        for(j=0u;j<n;j++)if(actions[j]==ST_ENC_ACTION_IGNORE || actions[j]==ST_ENC_ACTION_INSPECT){act=actions[j];break;}
+        if(act==255u)for(j=0u;j<n;j++)if(actions[j]==ST_ENC_ACTION_FLEE){act=actions[j];break;}
+        if(act==255u)return 0u;
+        if((live_run?st_ach_live_encounter(&game,act):st_game_encounter_action(&game,act))==ST_ENC_OUTCOME_INVALID)return 0u;
+    }
+    return !game.game_over && !game.encounter.active && !game.encounter.arrival_pending && game.current==dest;
+}
+static void test_live_legacy(void){
+    unsigned seed;
+    STLegacyAssignment q;
+    STAchievementStory story;
+    uint8_t fact,origin,target;uint32_t cash;
+    char title[21];
+    memset(ram,0,sizeof(ram));select_player(0u);st_scores_clear(&scores);
+    memset(&state,0,sizeof(state));
+    assert(st_game_new(&game,97001u,0u));assert(st_career_copy_name(game.commander_name,"MIRA VOSS"));
+    st_ach_record(&state,ST_ACH_CARTOGRAPHER);
+    assert(st_sram_save_achievement_profile(0u,&game,&scores,&state));
+    assert(!st_save_find_achievement_story(&story,ram[0],"ORION VALE",&fact));
+    game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;
+    assert(st_career_finish(&game,&scores,ST_CAREER_CHARTERED));st_ach_observe(&state,&game);
+    assert(st_sram_save_achievement_profile(0u,&game,&scores,&state));
+    assert(st_save_find_achievement_story(&story,ram[0],"ORION VALE",&fact) && !strcmp(story.name,"MIRA VOSS"));
+    assert(!st_save_find_achievement_story(&story,ram[0],"MIRA VOSS",&fact));
+    /* Find a naturally generated route that the ordinary engine survives.
+     * The real command wrapper then executes the same route. */
+    for(seed=97002u;seed<97102u;seed++){
+        assert(st_game_new(&game,seed,0u));assert(st_career_copy_name(game.commander_name,"ORION VALE"));
+        st_ach_begin(&state);assert(!st_sram_offer_legacy(1u,&state,&game));
+        if(!st_sram_offer_legacy(0u,&state,&game))continue;
+        origin=state.assignment.origin;target=state.assignment.target;loaded=game;
+        if(travel_legacy(target,0u) && travel_legacy(origin,0u)){game=loaded;break;}
+    }
+    assert(seed<97102u);st_ach_live_start(&game);
+    assert(!st_ach_live_legacy_available(&game,1u) && !st_ach_live_legacy_available(&game,0u));
+    assert(!st_ach_live_legacy_open(&game,1u) && !st_ach_live_legacy_action(&game));
+    assert(st_ach_live_save(&game,&scores));
+    assert(st_ach_live_news(&game)==ST_TRADE_OK);
+    assert(st_ach_live_legacy_available(&game,1u) && !st_ach_live_legacy_available(&game,0u));
+    assert(st_ach_live_legacy_open(&game,1u) && !st_ach_live_legacy_open(&game,1u));
+    assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_OFFER && !strcmp(q.name,"MIRA VOSS"));
+    assert(q.origin==origin && q.target==target);
+    st_ach_ui_fact_title(q.fact,title);assert(*title && !strcmp(title,st_ach_title(state.profile,q.fact)));
+    assert(live_has(&game,ST_ACH_LEGACY_NEWS) && !live_has(&game,ST_ACH_LEGACY_QUEST));
+    assert(st_ach_live_legacy_action(&game) && !st_ach_live_legacy_action(&game));
+    assert(st_ach_live_save(&game,&scores));assert(st_ach_live_load(&game)==ST_RESTORE_OK);
+    assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_ACCEPTED);
+    select_player(1u);assert(!st_ach_live_legacy_available(&game,0u) && !st_ach_live_legacy_action(&game));
+    select_player(0u);assert(st_ach_live_load(&game)==ST_RESTORE_OK);
+    assert(travel_legacy(target,1u));assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_REPORT);
+    assert(!st_ach_live_legacy_action(&game));
+    assert(st_ach_live_save(&game,&scores));assert(st_ach_live_load(&game)==ST_RESTORE_OK);
+    assert(travel_legacy(origin,1u));cash=game.credits;
+    assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_REPORT && !live_has(&game,ST_ACH_LEGACY_QUEST));
+    assert(st_ach_live_legacy_action(&game) && game.credits==cash+ST_LEGACY_REWARD);
+    assert(!st_ach_live_legacy_action(&game) && game.credits==cash+ST_LEGACY_REWARD);
+    assert(st_ach_live_save(&game,&scores));assert(st_ach_live_load(&game)==ST_RESTORE_OK);
+    assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_DONE && live_has(&game,ST_ACH_LEGACY_QUEST));
+    assert(!st_ach_live_legacy_action(&game) && game.credits==cash+ST_LEGACY_REWARD);
+    puts("PASS: real live legacy story, paid read, accept, actual round-trip, explicit single claim, slot guard and reload");
+}
 int main(void){
     unsigned slot,good;STAchAction action;
     st_sram_restore_selected_slot();assert(st_sram_selected_slot()==0u && !enabled);
@@ -266,6 +336,6 @@ int main(void){
     puts("PASS: real selected-player SRAM adapter; four profiles, CRC-valid semantic fallback, torn commits, rejection and restore");
     puts("PASS: actual review runtime training, real trade, durable title view, live view and career replacement");
     puts("PASS: live notice waits for committed awards, cancel/profile guard, timed acknowledgment, durable reload");
-    test_live_actions();
+    test_live_actions();test_live_legacy();
     return 0;
 }

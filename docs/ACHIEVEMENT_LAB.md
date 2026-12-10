@@ -187,22 +187,29 @@ mask is CRC-covered. The caller must acknowledge only after displaying
 the batch; rollback may naturally replay an uncommitted notification.
 No notices interrupt an unresolved encounter.
 
-The isolated legacy experience offers one story/assignment per career.
+The shared legacy implementation offers one story/assignment per career in the achievement-enabled review build.
 Require a prior committed moon victory, a fresh named captain in port,
 and a verified named archive entry different from the new captain.
 Prefer newly earned story facts over repeated facts, then newer entries,
 and choose a non-wormhole nearby round-trip target using current galaxy
 geometry, not the old world's coordinates. The newspaper must actually
 be purchased and read at the offer port. Accept, travel to the target
-for a report, return to the origin, and claim a provisional 600-credit
+for a report, return to the origin, and explicitly claim a 600-credit
 payment once; all steps check living port state and real location.
 The offer copies the source full name, achievement and ending into the
 current state, so archive changes cannot rewrite its story. No inherited
-stats/gear, automatic payments or extra captain identifier. This is a
-small narrative survey/delivery prototype, not a live NG+ quest chain.
-The test uses genuine engine travel commands; prior victory/accomplishment
-history is a labeled fixture. Default playthroughs never invoke the
-assignment; original rules/telemetry remain unchanged.
+stats/gear, automatic payments or extra captain identifier. The shared code resides in bank 74 and the native dispatch page in bank 75.
+The new career reads the selected CRC snapshot once when choosing its story,
+not once per archived captain. The paid newspaper offers `SEL: LEGACY STORY`
+at the original port; after reading, the quest log exposes `L:LEGACY` at any
+landed port. Real accepted voyage/encounter resolution at the survey target
+marks the report ready; a separate A-confirmed action at the origin pays the
+reward, never a speculative encounter, passive draw or repeat claim. No new
+persistent fields or changes to the ordinary build. Tests drive the same
+live wrappers, profile selection and save/reload; the prior accomplishment
+is a labeled fixture. The native emulator regression uses an SRAM snapshot
+written by the actual GBDK fixture and drives paid newspaper, acceptance,
+real voyages, claim and cold resume. Native verification remains pending.
 
 ## Challenge mastery
 

@@ -14,6 +14,7 @@
 #include "news.h"
 #include "recovery.h"
 #include "trade_screen.h"
+#include "achievement_legacy.h"
 static STAchievementState live;
 /* The last successfully published record (plus the independent training
  * journal). Never celebrate a live-only award after a failed save. */
@@ -22,8 +23,11 @@ static uint8_t live_slot=ST_SAVE_CAREERS;
 static STAchAction prepared_action;
 static STEncounterEvidence prepared_evidence;
 static uint8_t prepared_slot,prepared_result,prepared;
-static void commit(const STAchAction *a,const STGame *g,uint8_t accepted,uint8_t outcome,const STEncounterEvidence *ev){
-    if(live_slot==st_sram_selected_slot())st_ach_action_commit(&live,a,g,accepted,outcome,ev);
+static void commit(const STAchAction *a,STGame *g,uint8_t accepted,uint8_t outcome,const STEncounterEvidence *ev){
+    if(live_slot==st_sram_selected_slot()){
+        st_ach_action_commit(&live,a,g,accepted,outcome,ev);
+        if(accepted && live.assignment.phase==ST_LEGACY_ACCEPTED)(void)st_legacy_advance(&live,g);
+    }
 }
 uint8_t st_ach_live_load(STGame *g) ST_ACH_BANKED {
     uint8_t result;
@@ -42,6 +46,7 @@ void st_ach_live_start(const STGame *g) ST_ACH_BANKED {
     live_slot=st_sram_selected_slot();prepared=0u;
     /* Actual new commander uses the original 20-point allocation. */
     (void)st_ach_capture_start(&live,g,20u);
+    (void)st_sram_offer_legacy(live_slot,&live,g);
 }
 uint8_t st_ach_live_save(const STGame *g,const STHighScores *scores) ST_ACH_BANKED {
     uint8_t result;
@@ -108,7 +113,7 @@ uint8_t st_ach_live_prepare_encounter(STGame *g,uint8_t action) ST_ACH_BANKED {
     prepared_result=st_game_encounter_action_evidence(g,action,&prepared_evidence);
     prepared=1u;return prepared_result;
 }
-void st_ach_live_commit_encounter(const STGame *g) ST_ACH_BANKED {
+void st_ach_live_commit_encounter(STGame *g) ST_ACH_BANKED {
     if(!prepared)return;
     prepared=0u;
     if(prepared_slot==live_slot)commit(&prepared_action,g,prepared_result!=ST_ENC_OUTCOME_INVALID,prepared_result,&prepared_evidence);
@@ -132,6 +137,28 @@ uint8_t st_ach_live_plunder(STGame *g,uint8_t good,uint16_t quantity) ST_ACH_BAN
     STAchAction a;uint8_t result;
     st_ach_action_capture(&a,g,ST_ACH_ACT_ENCOUNTER,0u);result=st_game_encounter_plunder(g,good,quantity);
     commit(&a,g,result!=ST_ENC_OUTCOME_INVALID,result,0);return result;
+}
+static uint8_t legacy_safe(const STGame *g){
+    return g && live_slot==st_sram_selected_slot() && !prepared && g->hull && !g->game_over && !g->encounter.active && !g->encounter.arrival_pending;
+}
+uint8_t st_ach_live_legacy_available(const STGame *g,uint8_t from_news) ST_ACH_BANKED {
+    if(!legacy_safe(g) || !live.assignment.phase)return 0u;
+    return from_news?(uint8_t)(g->news_paid && g->current==live.assignment.origin):live.assignment.read;
+}
+uint8_t st_ach_live_legacy_open(const STGame *g,uint8_t from_news) ST_ACH_BANKED {
+    if(!st_ach_live_legacy_available(g,from_news))return 0u;
+    return from_news?st_legacy_read(&live,g):0u;
+}
+uint8_t st_ach_live_legacy_view(const STGame *g,STLegacyAssignment *out) ST_ACH_BANKED {
+    memset(out,0,sizeof(*out));
+    if(!legacy_safe(g) || !live.assignment.read)return 0u;
+    *out=live.assignment;return out->phase;
+}
+uint8_t st_ach_live_legacy_action(STGame *g) ST_ACH_BANKED {
+    if(!legacy_safe(g))return 0u;
+    if(live.assignment.phase==ST_LEGACY_OFFER)return st_legacy_accept(&live,g);
+    if(live.assignment.phase==ST_LEGACY_REPORT)return st_legacy_advance(&live,g);
+    return 0u;
 }
 uint8_t st_ach_live_training(void) ST_ACH_BANKED {
     STAchievementState saved;

@@ -23,11 +23,18 @@ uint8_t st_ach_live_jettison(STGame *g,uint8_t good,uint16_t quantity) ST_ACH_BA
 uint8_t st_ach_live_plunder(STGame *g,uint8_t good,uint16_t quantity) ST_ACH_BANKED;
 /* Prepared auto rounds are private until the actual reveal boundary. */
 uint8_t st_ach_live_prepare_encounter(STGame *g,uint8_t action) ST_ACH_BANKED;
-void st_ach_live_commit_encounter(const STGame *g) ST_ACH_BANKED;
+void st_ach_live_commit_encounter(STGame *g) ST_ACH_BANKED;
 void st_ach_live_cancel_encounter(void) ST_ACH_BANKED;
 uint8_t st_ach_live_training(void) ST_ACH_BANKED;
 void st_ach_live_view(STAchView *view,const STGame *g) ST_ACH_BANKED;
 void st_ach_live_browse(const STGame *g) ST_ACH_BANKED;
+/* News entry requires a paid edition at the original offer port; the
+ * quest log remains available after reading, even away from that port. */
+uint8_t st_ach_live_legacy_available(const STGame *g,uint8_t from_news) ST_ACH_BANKED;
+uint8_t st_ach_live_legacy_open(const STGame *g,uint8_t from_news) ST_ACH_BANKED;
+uint8_t st_ach_live_legacy_view(const STGame *g,STLegacyAssignment *out) ST_ACH_BANKED;
+uint8_t st_ach_live_legacy_action(STGame *g) ST_ACH_BANKED;
+void st_ach_draw_legacy(const STGame *g) ST_ACH_BANKED;
 /* Quiet-time notification controller. No SRAM or game mutation per frame.
  * Only the displayed, durably earned batch is eligible for acknowledgment. */
 #define ST_ACH_NOTICE_QUIET 30u
