@@ -40,3 +40,15 @@ Original score tables were checked for equal melody/bass lengths (dock 960, enco
 
 ### Follow-up on the first APU CI run
 The initial all-on visual review passed its native art, quest, and training checks but one START edge was captured at sample 480 in the combined build and 479 in the baseline at nominal delay 59. The test now logs a one-sample boundary mismatch and retries at a neighboring delay to match the *actual captured* START sample. Every tested neighborhood must still produce identical complete save records at an identical sample, preserve the two-second startup gate, and use distinct samples; no seed/SRAM writes or tolerance of mismatched saves. The note sequencer's normal-frame fast path and compact channel-4 cue lookup also reduce foreground work. Title music's initial delay starts when the title cue actually plays after loading the mural. New regressions validate every score loop's length and confirm noise is muted by master sound. Fresh CI is required.
+
+## Actual ROM listening atlas
+The **Actual ROM audio listening atlas** workflow builds the ordinary production ROM and existing deterministic scenario planner. It exports original stereo APU samples as unnormalized 16-bit PCM WAV from PyBoy 2.9.0 (signed 8-bit samples scaled by 256). No alternate score synthesizer or test-only ROM is used. All eight music scenes are recorded for at least one loop; bank actions, menu navigation, Flight Academy simulated buy/sell/warp/service/equipment/laser, actual shield impact and destruction, mixed automatic combat, and master-mute warp are recorded separately. Production-codec fixtures identify prepared encounter/ending boundaries rather than claiming a fresh-career playthrough.
+
+Download **starport-trader-audio-atlas** from the Actions run and open its README and manifest. The manifest binds every clip hash, sample count, peak/RMS, PCM rail counts, APU channel activity, and before/after screen labels to the exact source commit and ROM checksum. PCM rail counts are diagnostics, not physical clipping or subjective quality acceptance. No new ROM code or save fields. Locally, after installing the pinned emulator and building the default ROM and planner:
+
+```sh
+make all build/career-replay-planner
+python scripts/emulator_audio_atlas.py build/starport-trader-preview.gbc build/career-replay-planner build/audio-atlas --commit "$(git rev-parse HEAD)"
+```
+
+Human listening on the generated files and physical Chromatic acceptance remain separate gates. The first atlas run is pending.

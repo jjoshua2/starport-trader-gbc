@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""Record original Starport Trader APU output from the shipping ROM.
+
+Use real controller input and existing production-codec fixtures. No ROM
+patches, direct APU writes, generated substitute music or normalized audio.
+"""
+# SPDX-License-Identifier: GPL-2.0-or-later
+import argparse
+from contextlib import contextmanager
+import hashlib
+import importlib.metadata
+import json
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+import wave
+
+import numpy as np
+from pyboy import PyBoy
+from emulator_defeat_test import open_title_menu, open_hub_option, press, screen_lines, title_state
+from emulator_interrupted_save import cartridge
+
+NR12, NR22, NR43, NR51, NR52 = 0xFF12, 0xFF17, 0xFF22, 0xFF25, 0xFF26
+MUSIC, EFFECT, NOISE, MASTER = 0x05, 0x02, 0x08, 0x80
+# Full loop lengths in delivered VBlanks, plus a little boundary padding.
+THEMES = {
+    "title": (0x34, 400), "dock": (0x35, 960),
+    "navigation": (0x24, 384), "encounter": (0x23, 320),
+    "quest": (0x33, 448), "victory": (0x45, 384),
+    "retirement": (0x36, 512), "defeat": (0x32, 512),
+}
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def require(p, label):
+    rows = screen_lines(p)
+    assert label in rows, (label, rows)
+
+
+def buttons(p, *keys):
+    for key in keys:
+        press(p, key)
+
+
+def music_off(p):
+    open_title_menu(p)
+    press(p, "right")
+    require(p, "SEL: MUSIC ON")
+    press(p, "select")
+    require(p, "SEL: MUSIC OFF")
+    press(p, "b")
+
+
+def dbfs(value):
+    return round(20 * float(np.log10(value / 128)), 2) if value else None
+
+
+class Atlas:
+    def __init__(self, rom, planner, out, commit):
+        self.rom = rom.resolve()
+        self.planner = planner.resolve()
+        self.out = out
+        self.commit = commit
+        self.entries = []
+        out.mkdir(parents=True, exist_ok=True)
+        assert not (out / "manifest.json").exists(), "Choose a new audio atlas directory"
+
+    @contextmanager
+    def session(self, fixture=None, boot=True):
+        with TemporaryDirectory(prefix="starport-audio-atlas-") as tmp:
+            rom = Path(tmp) / "capture.gbc"
+            shutil.copyfile(self.rom, rom)
+            if fixture:
+                data = subprocess.check_output([str(self.planner), fixture])
+                assert len(data) == 32768, (fixture, len(data))
+                rom.with_suffix(".gbc.ram").write_bytes(data)
+            p = PyBoy(str(rom), window="null", sound_emulated=True, sound_sample_rate=48000)
+            p.set_emulation_speed(0)
+            try:
+                if boot:
+                    p.tick(420, render=False)
+                    assert title_state(p) is not None, screen_lines(p)
+                yield p
+            finally:
+                p.stop(save=False)
+
+    def record(self, p, name, frames, *, category, scenario, button=None,
+               music=None, effect=None, noise=None, silence=False):
+        """Copy only valid stereo samples immediately after each emulator tick."""
+        assert name not in {e["name"] for e in self.entries}
+        assert p.sound.raw_buffer_format == "b"
+        before = screen_lines(p)
+        chunks, active = [], [0, 0, 0, 0]
+        music_seen = effect_seen = noise_seen = False
+        if button:
+            p.button_press(button)
+        try:
+            for i in range(frames):
+                p.tick(1, render=False)
+                if button and i == 1:
+                    p.button_release(button)
+                data = p.sound.ndarray
+                assert data.ndim == 2 and data.shape[1] == 2 and data.dtype == np.int8
+                # ndarray is a view of the valid part of PyBoy's signed 8-bit
+                # buffer; LCD transitions can generate short frames. Preserve
+                # those samples and do not include stale buffer capacity.
+                chunks.append(data.copy())
+                state = p.memory[NR52]
+                for ch in range(4):
+                    active[ch] += bool(state & (1 << ch))
+                if music is not None:
+                    music_seen |= bool((state & MUSIC) == MUSIC and p.memory[NR12] == music)
+                if effect is not None:
+                    effect_seen |= bool(state & EFFECT and p.memory[NR22] == effect)
+                if noise is not None:
+                    noise_seen |= bool(state & NOISE and p.memory[NR43] == noise)
+                if silence:
+                    assert not (state & MASTER), "Master sound unexpectedly enabled"
+        finally:
+            if button:
+                p.button_release(button)
+        data = np.concatenate(chunks, axis=0)
+        assert len(data) > 0
+        assert music is None or music_seen, (name, "expected music not observed", screen_lines(p))
+        assert effect is None or effect_seen, (name, "expected pulse effect not observed", screen_lines(p))
+        assert noise is None or noise_seen, (name, "expected noise effect not observed", screen_lines(p))
+        if category == "music":
+            assert not active[1] and not active[3], (name, "effect leaked into isolated theme", active)
+        if category == "effect":
+            assert not active[0] and not active[2], (name, "music leaked into isolated effect", active)
+            assert not (p.memory[NR52] & (EFFECT | NOISE)), (name, "effect stuck on")
+        if silence:
+            assert not data.any(), "Muted capture contained nonzero PCM"
+        else:
+            assert data.any(), (name, "silent recording")
+        samples = data.astype(np.int16)
+        peak = int(np.max(np.abs(samples)))
+        rms = float(np.sqrt(np.mean(samples.astype(np.float64) ** 2)))
+        rails = int(np.count_nonzero((samples == -128) | (samples == 127)))
+        # WAV is signed 16-bit little endian, preserving the original 8-bit
+        # amplitude on both channels. No normalization, fades or DC removal.
+        pcm = (samples * 256).astype("<i2", copy=False)
+        path = self.out / (name + ".wav")
+        with wave.open(str(path), "wb") as wav:
+            wav.setnchannels(2)
+            wav.setsampwidth(2)
+            wav.setframerate(p.sound.sample_rate)
+            wav.writeframes(pcm.tobytes())
+        with wave.open(str(path), "rb") as wav:
+            assert wav.getnchannels() == 2 and wav.getsampwidth() == 2
+            assert wav.getframerate() == p.sound.sample_rate and wav.getnframes() == len(data)
+        entry = {
+            "name": name, "file": path.name, "category": category, "scenario": scenario,
+            "sample_rate": p.sound.sample_rate, "sample_frames": len(data),
+            "seconds": round(len(data) / p.sound.sample_rate, 4), "emulator_ticks": frames,
+            "peak_dbfs": dbfs(peak), "rms_dbfs": dbfs(rms),
+            "rail_samples": rails, "rail_fraction": round(rails / samples.size, 8),
+            "mean_pcm8": [round(float(v), 4) for v in samples.mean(axis=0)],
+            "active_channel_ticks": active, "sha256": sha(path),
+            "screen_before": before, "screen_after": screen_lines(p),
+        }
+        self.entries.append(entry)
+        print(f"{name}: {entry['seconds']:.2f}s, peak {entry['peak_dbfs']} dBFS, "
+              f"RMS {entry['rms_dbfs']} dBFS, rails {rails}, APU {active}", flush=True)
+        return entry
+
+    def theme(self, p, name, scenario):
+        envelope, loop = THEMES[name]
+        # Let transition effects settle, but keep the actual loop phase.
+        p.tick(180, render=False)
+        self.record(p, "music-" + name, loop + 60, category="music",
+                    scenario=scenario, music=envelope)
+
+    def effect(self, p, name, button, scenario, *, envelope=None, polynomial=None):
+        p.tick(90, render=False)
+        assert not (p.memory[NR52] & (MUSIC | EFFECT | NOISE)), (name, "previous audio still active")
+        return self.record(p, "sfx-" + name, 120, category="effect", scenario=scenario,
+                           button=button, effect=envelope, noise=polynomial)
+
+    def finish(self):
+        expected = {"music-" + name for name in THEMES}
+        assert expected == {e["name"] for e in self.entries if e["category"] == "music"}
+        assert len({e["sha256"] for e in self.entries if e["category"] == "music"}) == len(THEMES)
+        manifest = {
+            "source_commit": self.commit, "rom_sha256": sha(self.rom),
+            "emulator": "PyBoy " + importlib.metadata.version("pyboy"),
+            "audio_format": "stereo 16-bit PCM WAV, unnormalized signed 8-bit emulator samples scaled by 256",
+            "physical_hardware_verified": False, "human_listening_accepted": False,
+            "clips": self.entries,
+        }
+        (self.out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+        lines = [
+            "# Starport Trader — actual ROM audio atlas", "",
+            f"Source: {self.commit}", f"ROM SHA-256: {manifest['rom_sha256']}", "",
+            "Download the WAVs and listen at the same player volume. Each music clip spans at least one",
+            "complete loop, starting at the actual current phase. Effects include real controller input",
+            "and redraw timing; the drill is explicitly a simulation. No audio normalization.",
+            "Peak/RMS are relative to the emulator PCM range; rail hits are a screening signal,",
+            "not proof of physical speaker clipping. Human listening and Chromatic verification remain open.", "",
+            "| Clip | Scenario | Seconds | Peak dBFS | RMS dBFS | Rail samples |",
+            "| --- | --- | ---: | ---: | ---: | ---: |",
+        ]
+        for e in self.entries:
+            peak = e["peak_dbfs"] if e["peak_dbfs"] is not None else "silence"
+            rms = e["rms_dbfs"] if e["rms_dbfs"] is not None else "silence"
+            lines.append(f"| [{e['name']}]({e['file']}) | {e['scenario']} | {e['seconds']:.2f} | "
+                         f"{peak} | {rms} | {e['rail_samples']} |")
+        (self.out / "README.md").write_text("\n".join(lines) + "\n")
+        print(f"PASS: captured {len(self.entries)} actual-ROM clips, including all eight music scenes", flush=True)
+
+
+def capture_music(atlas):
+    with atlas.session(boot=False) as p:
+        for _ in range(420):
+            p.tick(1, render=False)
+            if p.memory[NR51] == 0xFF:
+                break
+        else:
+            raise AssertionError("APU did not initialize")
+        atlas.record(p, "title-motif-and-entrance", 180, category="transition",
+                     scenario="Cold boot after APU initialization", effect=0x62)
+        assert title_state(p) == "empty"
+        atlas.theme(p, "title", "Cold title screen")
+        press(p, "start", settle=6000)
+        require(p, "Credits: 1000")
+        atlas.theme(p, "dock", "New career landed at the spaceport")
+        open_hub_option(p, "GALAXY MAP")
+        atlas.theme(p, "navigation", "Actual galaxy chart")
+    with atlas.session("--continuous-attack") as p:
+        press(p, "a", settle=1200)
+        require(p, "Battle round: 0")
+        atlas.theme(p, "encounter", "Resume prepared hostile encounter")
+        atlas.record(p, "mix-continuous-combat", 150, category="mixed",
+                     scenario="Real automatic combat with encounter music", button="select",
+                     music=THEMES["encounter"][0], noise=0x2B)
+        assert "Battle round: 0" not in screen_lines(p)
+    with atlas.session("--powercut-moon") as p:
+        press(p, "a", settle=1200)
+        buttons(p, "select", "a")
+        require(p, "YOUR MOON")
+        atlas.theme(p, "quest", "Prepared Utopia claim dialogue")
+        press(p, "a", settle=1200)
+        require(p, "MOON CLAIMED")
+        atlas.theme(p, "victory", "Actual moon victory committed by A")
+    for name, fixture, label in (
+        ("retirement", "--ending-retired", "CAREER COMPLETE"),
+        ("defeat", "--ending-defeated", "SHIP DESTROYED"),
+    ):
+        with atlas.session(fixture) as p:
+            press(p, "a", settle=1200)
+            require(p, label)
+            atlas.theme(p, name, "Resume production-codec " + name + " result")
+
+
+def capture_effects(atlas):
+    with atlas.session() as p:
+        music_off(p)
+        press(p, "start", settle=6000)
+        require(p, "Credits: 1000")
+        open_hub_option(p, "BANK")
+        atlas.effect(p, "bank-borrow", "a", "Real 500-credit loan", envelope=0x53)
+        assert any(row.startswith("Debt:") and row.endswith("500") for row in screen_lines(p))
+        atlas.effect(p, "bank-repay", "select", "Real loan repayment", envelope=0x53)
+        assert any(row.startswith("Debt:") and row.endswith("0") for row in screen_lines(p))
+        atlas.effect(p, "denied", "select", "Repayment refused with zero debt", envelope=0x61)
+        press(p, "b")
+        atlas.effect(p, "save", "start", "Actual manual port save", envelope=0x46)
+    with atlas.session() as p:
+        music_off(p)
+        press(p, "right")
+        require(p, "SEL: MUSIC OFF")
+        before = cartridge(p)
+        press(p, "down")
+        atlas.effect(p, "navigation-click", "left", "Flight Academy menu navigation", envelope=0x31)
+        press(p, "a")
+        atlas.effect(p, "buy", "a", "Flight Academy simulated cargo buy", envelope=0x53)
+        buttons(p, "right", "a")
+        atlas.effect(p, "warp", "a", "Flight Academy simulated warp", polynomial=0x55)
+        require(p, "TRAINING PORT B")
+        buttons(p, "left", "right", "a")
+        atlas.effect(p, "sell", "a", "Flight Academy simulated cargo sale", envelope=0x53)
+        require(p, "SERVICE SHIP")
+        atlas.effect(p, "service", "a", "Flight Academy simulated fuel and repair", polynomial=0x3B)
+        buttons(p, "a", "a")
+        atlas.effect(p, "equipment", "a", "Flight Academy simulated laser fitting", polynomial=0x2A)
+        require(p, "PRACTICE CONTACT")
+        atlas.effect(p, "laser", "a", "Flight Academy simulated attack", polynomial=0x2B)
+        require(p, "AUTO PAUSED")
+        assert cartridge(p) == before, "Practice recording changed a career"
+    for name, fixture, polynomial, label in (
+        ("shield-impact", "--continuous-shield-only", 0x19, "Battle round: 1"),
+        ("opponent-destruction", "--continuous-wreck", 0x66, "Opponent defeated"),
+    ):
+        with atlas.session(fixture) as p:
+            music_off(p)
+            press(p, "a", settle=1200)
+            require(p, "Battle round: 0")
+            atlas.effect(p, name, "a", "Real committed encounter round from " + fixture,
+                         polynomial=polynomial)
+            require(p, label)
+    with atlas.session() as p:
+        open_title_menu(p)
+        press(p, "b")
+        press(p, "right")
+        press(p, "down")
+        buttons(p, "left", "a", "a", "right", "a")
+        atlas.record(p, "mute-warp", 120, category="control",
+                     scenario="Flight Academy warp with master sound disabled",
+                     button="a", silence=True)
+        require(p, "TRAINING PORT B")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("rom", type=Path)
+    parser.add_argument("planner", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--commit", required=True)
+    args = parser.parse_args()
+    atlas = Atlas(args.rom, args.planner, args.output, args.commit)
+    capture_music(atlas)
+    capture_effects(atlas)
+    atlas.finish()
+
+
+if __name__ == "__main__":
+    main()
