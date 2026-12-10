@@ -105,7 +105,7 @@ static void begin(const STGame *g,uint8_t selling,uint8_t confirm){
     set_bkg_data(EQ_RULE,4u,chrome);
     if(selling)set_bkg_data(EQ_GAUGE,9u,st_gauge_patterns);
     st_ui_colors_claim();
-    /* Longest world name is nine glyphs; the two fields do not touch. */
+    /* Longest world name is ten glyphs; the two fields do not touch. */
     st_text_append(row,0u,st_system_names[g->current]);
     st_text_append(row,selling?11u:12u,selling?"SELL GEAR":"BUY GEAR");
     publish(0u,0u,row);color(0u,0u,20u,1u);

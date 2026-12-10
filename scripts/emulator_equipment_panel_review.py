@@ -89,6 +89,20 @@ def capture(rom, planner, out, candidate):
                                 attrs=bytes(p.memory[1,off:off+20])
                                 assert attrs==bytes(2 if cat*7<=x<cat*7+6 else 0 for x in range(20)),(key,attrs)
                                 assert rows[3]==f"{'Catalog' if buying else 'Slot'} {item+1}/{BUYABLE[cat] if buying else 3}",rows
+                                # Financial and item numeric fields end in column 19.
+                                for y in ((3,6,7,8,10,11) if buying else
+                                          (3,10,11,12) if rows[11].startswith("Refund:") else (3,10)):
+                                    tile=p.memory[0,0x9800+32*y+19]
+                                    assert 16<=tile<=25,(key,y,tile,rows)
+                                if not buying and rows[6].startswith("Charge:"):
+                                    value,cap=map(int,rows[6].split()[-1].split("/"))
+                                    fill=min(40,value*40//cap)
+                                    expected=bytes(212+max(0,min(8,fill-8*i)) for i in range(5))
+                                    off=0x9800+32*8+5
+                                    assert bytes(p.memory[0,off:off+5])==expected,(key,rows)
+                                    role=5 if value<=cap//4 else 3 if value>=cap-cap//4 else 4
+                                    assert bytes(p.memory[1,off:off+5])==bytes([role])*5
+                                    assert rows[8]==f"{value*100//cap}%",rows
                                 if buying:
                                     free,cap=map(int,rows[11].split()[-1].split("/"))
                                     cells=bytes(p.memory[0,0x9800+32*11+12:0x9800+32*11+15])
