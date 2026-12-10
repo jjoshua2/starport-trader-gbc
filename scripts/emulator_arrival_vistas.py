@@ -65,8 +65,9 @@ def capture(rom,planner,tech,accent,out,*,finish="b"):
             # and public technology index in its declared cells.
             new_layout=rows[0].startswith("NAVIGATOR") and rows[10]=="VOYAGE COSTS"
             tech_row=5 if new_layout else 6
-            assert rows[3]==f"Target: {target}" and rows[tech_row].startswith(f"Tech {tech} Govt "),rows
-            assert int(rows[tech_row].split()[-1])==layout[target][1],rows
+            fields=rows[tech_row].split()
+            assert rows[3]==f"Target: {target}" and fields==[
+                "Tech",str(tech),"Govt",str(layout[target][1])],rows
             p.button_press("a")
             for frames in range(1,121):
                 p.tick(1,render=False)
