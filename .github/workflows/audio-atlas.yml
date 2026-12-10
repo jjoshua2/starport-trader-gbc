@@ -9,6 +9,7 @@ on:
       - 'src/encounter_ui.c'
       - 'scripts/emulator_audio_atlas.py'
       - 'scripts/verify_audio_atlas.py'
+      - 'scripts/test_verify_audio_atlas.py'
       - 'scripts/emulator_audio_test.py'
       - 'tests/emulator_career_planner.c'
       - '.github/workflows/audio-atlas.yml'
@@ -22,6 +23,7 @@ on:
       - 'src/encounter_ui.c'
       - 'scripts/emulator_audio_atlas.py'
       - 'scripts/verify_audio_atlas.py'
+      - 'scripts/test_verify_audio_atlas.py'
       - 'scripts/emulator_audio_test.py'
       - 'tests/emulator_career_planner.c'
       - '.github/workflows/audio-atlas.yml'
@@ -47,6 +49,8 @@ jobs:
           python-version: '3.12'
       - name: Install pinned emulator
         run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Test independent verifier with analytic and corrupted fixtures
+        run: python scripts/test_verify_audio_atlas.py -v
       - name: Build ordinary production ROM and scenario planner
         run: make all build/career-replay-planner
       - name: Verify ROM header and bank placement
