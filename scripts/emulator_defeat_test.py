@@ -470,22 +470,37 @@ def screen_lines(emulator):
     footer=graphical_footer(emulator,preview)
     if footer is not None:rows[17]=footer
     if rows[0] in ("PORT REPORT","PORT REPORT REACTOR!"):
-        # Decode only the exact two-by-two native crest, never arbitrary
-        # high tile IDs in the world/government text.
-        if all(bytes(emulator.memory[0,0x9800+32*y+18:0x9800+32*y+20])
-               ==bytes((192+2*(y-1),193+2*(y-1))) and
-               bytes(emulator.memory[1,0x9800+32*y+18:0x9800+32*y+20])==bytes([7])*2
-               for y in (1,2)):
-            for y in (1,2):
-                rows[y]=read_console_span(emulator,y,0,18,preview=preview).strip()
-        off=0x9800+32*7
-        if all(all(196<=v<=199 for v in emulator.memory[0,off+x:off+x+2])
-               and 200<=emulator.memory[0,off+x+2]<=201
-               and len(set(emulator.memory[1,off+x:off+x+3]))==1
-               and emulator.memory[1,off+x] in (2,3,4,5)
-               for x in (4,10,16)):
-            rows[7]=" ".join(read_console_span(emulator,7,x,w,preview=preview)
-                            for x,w in ((0,4),(7,3),(13,3)))
+        # Read the actual native dashboard spans, then expose the established
+        # logical report fields to existing navigation and parity tests.
+        # Exact physical coordinates/patterns are independently asserted by
+        # emulator_port_test; never substitute a missing value.
+        if (all(bytes(emulator.memory[0,0x9800+32*y:0x9802+32*y])
+                ==bytes((192+2*(y-1),193+2*(y-1))) and
+                bytes(emulator.memory[1,0x9800+32*y:0x9802+32*y])==bytes([7])*2
+                for y in (1,2))
+            and read_console_span(emulator,3,0,10,preview=preview)=="WORLD DATA"
+            and read_console_span(emulator,8,1,6,preview=preview)=="POLICE"
+            and read_console_span(emulator,8,11,7,preview=preview)=="PIRATES"):
+            span=lambda y,x,w:read_console_span(emulator,y,x,w,preview=preview).strip()
+            logical=rows[:]
+            logical[1]=span(1,3,17)
+            logical[2]=span(2,3,17)
+            logical[3]=rows[15]
+            logical[4]=span(3,0,10)
+            size,stock=span(4,0,12),span(4,12,8)
+            logical[5]=size+" "+stock.replace(": ",":").replace(":  ",":")
+            logical[6]=rows[5]
+            logical[7]="POLICE PIRATES"
+            logical[8]=rows[6]
+            logical[9]=rows[7]
+            logical[10],logical[11]=rows[13],rows[14]
+            for i,(x,label) in enumerate(((0,"Police"),(10,"Pirates"))):
+                value=span(9,x,10)
+                parts=value.split(" ",1)
+                logical[12+i]=label+" "+parts[0]+": "+parts[1] if len(parts)==2 else value
+            for i,y in enumerate((11,12)):
+                logical[14+i]=span(y,17,3)+": "+span(y,0,17)
+            rows=logical
     if (footer is not None and rows[0].endswith("Quantity") and
         rows[3].startswith(("Buy: ","Sell: ","Dump: ","Jettison: ","Take: ")) and
         all(bytes(emulator.memory[0,0x9800+32*y:0x9804+32*y]) ==

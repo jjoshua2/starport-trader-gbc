@@ -599,8 +599,8 @@ def check_port_alerts(build_rom, planner):
                 assert_port_instruments(emulator)
                 emulator.screen.image.save(f"build/smoke/{name}-report.png")
                 attrs=event_attributes(emulator)
-                assert attrs[0]==attrs[10]==bytes([5])*20
-                assert attrs[11]==bytes([role])*20
+                assert attrs[0]==attrs[13]==bytes([5])*20
+                assert attrs[14]==bytes([role])*20
                 press(emulator,"right")
                 rows=screen_lines(emulator)
                 y=rows.index("Reactor to Nix")+1

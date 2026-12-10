@@ -26,10 +26,13 @@ def report_art_data():
         assert match,name
         return bytes(int(v,16) for v in re.findall(r"0x[0-9a-fA-F]+",match[1]))
     crests=data("port_report_crests")
-    meters=data("port_report_pips")
+    meters=data("port_report_meters")
+    icons=data("port_report_icons")
     assert len(crests)==17*64 and len({crests[i:i+64] for i in range(0,len(crests),64)})==17
-    assert len(meters)==6*16
-    return crests,meters
+    maps=re.search(r"port_report_meter_maps\[8\]\[6\]=\{(.*?)\};",src,re.S)[1]
+    maps=bytes(map(int,re.findall(r"\d+",maps)))
+    assert len(maps)==48 and len(icons)==48 and len(meters)%16==0
+    return crests,meters,maps,icons
 
 
 def assert_port_instruments(p,expected_government=None):
@@ -39,28 +42,50 @@ def assert_port_instruments(p,expected_government=None):
     if expected_government is not None:
         assert rows[2]==expected_government,rows
     government=GOVERNMENT_NAMES.index(rows[2])
-    crests,meters=report_art_data()
+    crests,meters,maps,icons=report_art_data()
+    def attrs(y):
+        return bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20])
+    def pattern(tile):
+        address=glyph_address(p,tile)
+        return bytes(p.memory[0,address:address+16])
     for i in range(4):
-        off=0x9800+32*(1+i//2)+18+i%2
+        off=0x9800+32*(1+i//2)+i%2
         tile=192+i
         assert p.memory[0,off]==tile and p.memory[1,off]==7
-        address=glyph_address(p,tile)
         at=government*64+i*16
-        assert bytes(p.memory[0,address:address+16])==crests[at:at+16]
-    tech,police,pirates=(int(rows[y].split()[1].rstrip(":")) for y in (6,12,13))
+        assert pattern(tile)==crests[at:at+16]
+    police,pirates=(int(rows[y].split()[1].rstrip(":")) for y in (12,13))
     role=5 if pirates>=5 else 4 if pirates else 3
-    for x,value,palette in ((4,tech,2),(10,police,2),(16,pirates,role)):
-        off=0x9800+32*7+x
-        expected=bytes((196+min(3,value),196+min(3,max(0,value-3)),200+int(value==7)))
-        assert bytes(p.memory[0,off:off+3])==expected,(rows,x,value)
-        assert bytes(p.memory[1,off:off+3])==bytes([palette])*3
+    for x,value,palette in ((0,police,2),(10,pirates,role)):
+        off=0x9800+32*10+x
+        expected=maps[value*6:value*6+6]
+        assert bytes(p.memory[0,off:off+6])==expected,(rows,x,value)
+        assert bytes(p.memory[1,off:off+6])==bytes([palette])*6
         for tile in expected:
-            address=glyph_address(p,tile)
             i=(tile-196)*16
-            assert bytes(p.memory[0,address:address+16])==meters[i:i+16]
-    assert [read_console_span(p,7,x,w) for x,w in ((0,4),(7,3),(13,3))]==["Tech","Pol","Pir"]
+            assert pattern(tile)==meters[i:i+16]
+        # Verify the rendered seven pips, not just the generated lookup.
+        for j in range(7):
+            pix=6*j
+            b=pattern(expected[pix//8])
+            mask=1<<(7-pix%8)
+            assert (bool(b[4]&mask),bool(b[5]&mask))==(True,j<value)
+    first=196+len(meters)//16
+    for i,(x,y) in enumerate(((0,8),(10,8),(19,3))):
+        assert p.memory[0,0x9800+32*y+x]==first+i
+        assert p.memory[1,0x9800+32*y+x]==1
+        assert pattern(first+i)==icons[16*i:16*i+16]
+    assert read_console_span(p,3,0,10)=="WORLD DATA"
+    assert read_console_span(p,8,1,6)=="POLICE"
+    assert read_console_span(p,8,11,7)=="PIRATES"
+    assert attrs(8)==bytes([1])*9+bytes([0])+bytes([1])*10
+    assert attrs(9)==bytes([2])*10+bytes([role])*10
+    assert attrs(4)==bytes([2])*5+bytes([0])*7+bytes([2])*6+bytes([0])*2
+    assert all(v<95 for v in p.memory[0,0x9800+32*4:0x9800+32*4+20]),"Size/Stock must use ordinary font"
+    for y,i in ((11,14),(12,15)):
+        assert attrs(y)==bytes([0])*17+bytes([3 if rows[i].startswith("OK:") else 5])*3
     assert p.memory[0xff4f]&1==0
-    assert all(not(v&8) for y in range(18) for v in p.memory[1,0x9800+32*y:0x9800+32*y+20])
+    assert all(not(v&8) for y in range(18) for v in attrs(y))
 
 
 def check_port_report(emulator):
@@ -68,7 +93,7 @@ def check_port_report(emulator):
     press(emulator, "select")
     report = screen_lines(emulator)
     assert report[1]==hub[1] and report[0]=="PORT REPORT" and "STARPORT TRADER" not in report, report
-    assert report[3]=="L CREW  UP OPTIONS" and report[7]=="Tech Pol Pir",report
+    assert report[3]=="L CREW  UP OPTIONS" and report[7]=="POLICE PIRATES",report
     assert_port_instruments(emulator)
     assert report[2] and report[5] in {f"Size:{size} Stock:{count}" for size in ("Tiny", "Small", "Medium", "Large", "Huge") for count in range(11)}, report
     tech=("Pre-agri.","Agricultural","Medieval","Renaissance","Early ind.","Industrial","Post-ind.","Hi-tech")
@@ -90,15 +115,12 @@ def check_port_report(emulator):
     assert attrs(17)==bytes([6])*20
     for y in range(17):
         assert 6 not in attrs(y)
-        assert [x for x,v in enumerate(attrs(y)) if v==7]==([18,19] if y in (1,2) else [])
+        assert [x for x,v in enumerate(attrs(y)) if v==7]==([0,1] if y in (1,2) else [])
     assert bytes(emulator.memory[0,0x9800+32*17+14:0x9800+32*17+20])==bytes([96,0,34,65,67,75])
     report_attrs=tuple(attrs(y) for y in range(18))
     report_pixels=emulator.screen.image.convert("RGB").tobytes()
-    assert attrs(6)==attrs(12)==bytes([2])*20
-    pirates=int(report[13].split()[1].rstrip(":"))
-    assert attrs(13)==bytes([5 if pirates>=5 else 4 if pirates else 3])*20
-    for row in (14,15):
-        assert attrs(row)==bytes([3 if report[row].startswith("OK:") else 5])*20
+    assert attrs(5)==bytes([2])*20
+    assert attrs(15)==attrs(16)==bytes([2])*20
     assert emulator.screen.image.getpixel((159,0))!=emulator.screen.image.getpixel((159,8))
     emulator.screen.image.save("build/smoke/port-report.png")
     press(emulator, "up")

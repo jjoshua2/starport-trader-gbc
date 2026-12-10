@@ -87,7 +87,8 @@ static void print_credits(uint32_t value) {
  * branding belongs to the title art and credits, not ordinary play. */
 static void header(void){
     if(st_main_page==PAGE_MAP && !st_main_jump_mode){gotoxy(0,0);printf("MAP START: LOCAL");}
-    gotoxy(0,1);printf("%s",st_system_names[st_main_game.current]);
+    /* The report owns its full left-crest identity block. */
+    if(st_main_page!=PAGE_PORT_REPORT){gotoxy(0,1);printf("%s",st_system_names[st_main_game.current]);}
 }
 /* Palette zero is reserved for console characters. */
 static const palette_color_t palette_classic[4] = {
