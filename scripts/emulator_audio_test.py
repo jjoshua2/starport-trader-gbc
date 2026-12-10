@@ -19,7 +19,11 @@ NR22 = 0xFF17
 TRADE_ENVELOPE = 0x53
 DENIED_ENVELOPE = 0x61
 SAVE_ENVELOPE = 0x46
-STEREO_CHANNELS_1_TO_3 = 0x77
+STEREO_CHANNELS_ALL = 0xFF
+CHANNEL_4_ACTIVE = 0x08
+NR43 = 0xFF22
+WARP_NOISE = 0x55
+COMBAT_NOISE = 0x2B
 CHANNEL_2_ACTIVE = 0x02
 MUSIC_ACTIVE = 0x05
 MASTER_ENABLE = 0x80
@@ -80,7 +84,7 @@ def check_dock_and_encounter(rom):
     try:
         for _ in range(420):
             emu.tick(render=False)
-            if emu.memory[NR51] == STEREO_CHANNELS_1_TO_3:
+            if emu.memory[NR51] == STEREO_CHANNELS_ALL:
                 break
         else:
             raise AssertionError("Title did not initialize Game Boy audio")
@@ -164,6 +168,54 @@ def check_music_off(rom):
         press(emu, "b")
         expect_effect(emu, "start", SAVE_ENVELOPE)
         assert not (emu.memory[NR52] & MUSIC_ACTIVE)
+    finally:
+        emu.stop(save=False)
+
+
+def expect_noise(emu, button, polynomial):
+    """Real controller action, independently active pulse/noise channels."""
+    active = 0
+    overlap = audible = False
+    emu.button_press(button)
+    for i in range(120):
+        emu.tick(render=False)
+        if i == 2:
+            emu.button_release(button)
+        state = emu.memory[NR52]
+        if state & CHANNEL_4_ACTIVE:
+            active += 1
+            assert emu.memory[NR43] == polynomial, (hex(emu.memory[NR43]), hex(polynomial))
+            overlap |= bool(state & CHANNEL_2_ACTIVE)
+            audible |= bool(emu.sound.ndarray.any())
+        assert not (state & MUSIC_ACTIVE), "Music leaked into the practice drill"
+    assert 1 <= active <= 20, ("Noise length", active)
+    assert overlap and audible, "Noise did not layer with the pulse effect"
+    assert not (emu.memory[NR52] & CHANNEL_4_ACTIVE), "Noise channel stuck on"
+
+
+def check_practice_noise(rom):
+    """Deterministic flight drill, no fabricated encounter or memory writes."""
+    emu = start(rom)
+    try:
+        emu.tick(420, render=False)
+        open_title_menu(emu)
+        press(emu, "right")
+        press(emu, "select")
+        assert "SEL: MUSIC OFF" in screen_lines(emu)
+        before = cartridge(emu)
+        for button in ("down", "left", "a", "a", "right", "a"):
+            press(emu, button)
+        assert any("WARP TO" in line for line in screen_lines(emu))
+        expect_noise(emu, "a", WARP_NOISE)
+        assert "TRAINING PORT B" in screen_lines(emu)
+        # Sell the one unit, service the training ship, fit the laser.
+        for button in ("left", "right", "a", "a", "a", "a", "a", "a"):
+            press(emu, button)
+        assert "PRACTICE CONTACT" in screen_lines(emu), screen_lines(emu)
+        expect_noise(emu, "a", COMBAT_NOISE)
+        assert "AUTO PAUSED" in screen_lines(emu)
+        assert cartridge(emu) == before, "Audio practice changed a real save"
+        assert not tick_for_audio(emu, 30), "Effects stayed audible after the drill action"
     finally:
         emu.stop(save=False)
 
@@ -259,10 +311,11 @@ def main(build_rom):
         shutil.copyfile(build_rom, rom)
         check_dock_and_encounter(rom)
         check_music_off(rom)
+        check_practice_noise(rom)
         persistent=Path(temp)/"persistent.gbc"
         shutil.copyfile(build_rom,persistent)
         check_persistence(persistent)
-    print("PASS: title/menu cues, title/navigation/dock/encounter music, bank/save effects, music toggle and mute")
+    print("PASS: title/menu cues, looping scene music, bank/save effects, pulse+noise drill, music toggle and mute")
 
 
 if __name__ == "__main__":

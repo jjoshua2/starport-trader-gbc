@@ -3,7 +3,7 @@
 Presentation only: preserve original gameplay, RNG, checkpoint boundaries, save layout and separate music/master sound options. Never emit sound from controller-neutral rules or speculative auto-combat preparation.
 
 ## Existing base
-Original title motif, dock/encounter loops, menu move/confirm/cancel, warp and shared attack/flee. Pulse 1 + wave 3 for music; pulse 2 for effects. Noise channel 4 is available. PR #390 expands scene coverage; its exact green head is included as a second parent here so the combined audio and bank budget are tested.
+Original title motif, dock/encounter loops, menu move/confirm/cancel, warp and shared attack/flee. Pulse 1 + wave 3 for music; pulse 2 for effects, with channel 4 noise accents in the APU pass. PR #390 expands scene coverage; its exact green head is included as a second parent here so the combined audio and bank budget are tested.
 
 ## Added action effects
 
@@ -27,10 +27,13 @@ Result cues replace generic button beeps; one effects voice is intentional. Redu
 ## Remaining work / listening acceptance
 - Flight Academy now uses the same navigation, transaction, warp, service, equipment, combat and simulated-save cues, with no writes to gameplay or SRAM.
 - Achievement jingle when the achievement branch lands (not on base main at audit time).
-- Consider hardware noise effects for laser/impact and continuous warp sequencing after bank and listening tests.
-- Measure soundtrack cadence during blocking render/save/generation work: foreground loop advances audio once per sampled VBlank, so long work can stretch playback.
+- Channel 4 now adds short original noise bursts for lasers, shield/hull impacts, explosions, warp/retreat, landing, service, equipment, cargo ejection and newspaper. The 256-Hz length counter stops noise even if the foreground stalls.
+- The sequencer now advances by delivered VBlank deltas, not sampled main-loop calls. It discards expired notes (and skips whole music loops) without replaying a backlog or changing ROM banks in an interrupt. Short pulse and noise sounds have hardware length limits. A render/save can still leave an audible gap; continuous ISR music is not implemented. Measure real cadence and latency in CI and on hardware.
 - Emulator tests check title/menu, settings, dock/encounter tracks and actual bank success, denial and manual save sound. Add scenario coverage for other effects and all endings.
 - Listen on Chromatic speaker and headphones: distinctness, volume, fast combat, reduced motion, mute and resumed careers. Intended coverage is not listening acceptance.
 
 ## Bank placement
 The controller bank (5) exceeded 16 KiB by about 300 bytes after the result cues. The renderer now lives in bank 31, which had 13,090 contiguous free bytes in the green soundtrack build. Shared transient UI fields stay in one instance in main.c; no save layout change or extra copy of STGame. The existing fatal bank-overlap check and all latency comparisons remain enabled. Combined ROM/latency verification pending.
+
+## APU pass verification
+Original score tables were checked for equal melody/bass lengths (dock 960, encounter 320, title 400, navigation 384, quest 448, victory 384, retirement/defeat 512 frames). The expanded actual-ROM test exercises noise/pulse overlap, bounded noise length and no music/SRAM changes through the deterministic warp/combat practice actions. CI and real listening remain outstanding.
