@@ -2,6 +2,10 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## Pending visual candidate: quest log (#408)
+
+The draft quest-log revision adds framed 16×16 mission badges, right-aligned distance panels, an ornamented title and a consolidated page footer, while retaining six two-row entries and the original route, deadline and reservation values. Compact wording accommodates the artwork. Source/layout checks are not native acceptance: the updated ROM, bank fit, emulator captures and owner visual/physical review are still required. Main is unchanged.
+
 ## Latest verified software baseline
 
 The verified merged revision `38de7463ca38cc334010669fb9683a0a7d1e35ac` (the identical tested #235 merge tree `79e7914a`; [full build and ROM/source/atlas](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46590451286)) passed all nine workflows, including GCC/Clang, full GBDK/real-ROM controller suite, extended stress, generation, coverage, startup snapshot parity/quest-scan comparison and the separate memory-capability diagnostic. All 32 sampled new careers were below 2 seconds (mean 1.581 s, min 1.507 s, p95/max 1.691 s); both optimized/reference comparisons reproduced each complete 2,958-byte save. Resume 11 frames (184 ms), durable save 10 frames (167 ms). [Startup evidence](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46590451257). This is a verified pre-v1 baseline, not release acceptance. Schema 17 and production 256 KiB ROM/32 KiB SRAM remain unchanged. #216/#217/#220/#222/#223/#224/#226/#236 are integrated through #235. Final combined candidate needs another complete acceptance run after the visual work. See issue #1 for live status and #184–#192 for art; #157 and #158 are closed. [ASSET_PROVENANCE.md](ASSET_PROVENANCE.md) covers final distribution review.

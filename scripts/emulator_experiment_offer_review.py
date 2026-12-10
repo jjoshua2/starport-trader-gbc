@@ -37,7 +37,7 @@ def preview(rom,planner,wide,out):
             assert "Event completed" in screen_lines(p)
             press(p,"b")
             press(p,"right")
-            assert "Daled: 10 warps left" in screen_lines(p),screen_lines(p)
+            assert "Daled 10 wps left" in screen_lines(p),screen_lines(p)
         finally:
             p.stop(save=False)
 

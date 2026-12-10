@@ -38,7 +38,7 @@ def preview(rom,planner,wide,out):
                     assert "Event completed" in screen_lines(p)
                     press(p,"b")
                     press(p,"right")
-                    assert "Claim moon at Utopia" in screen_lines(p)
+                    assert "Claim moon: Utopia" in screen_lines(p)
                 else:
                     press(p,"a",settle=1200)
                     rows=screen_lines(p)

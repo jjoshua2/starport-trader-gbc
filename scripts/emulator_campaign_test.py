@@ -173,7 +173,7 @@ def check_passenger_and_invasion(build_rom, planner, out):
         press(emulator, "b")
         press(emulator, "right")
         assert "Jarek to Devidia" in screen_lines(emulator)
-        assert any(row.startswith("1 berth res.") for row in screen_lines(emulator))
+        assert any(row.startswith("1 berth res") for row in screen_lines(emulator))
         emulator.screen.image.save(out / "campaign-jarek.png")
         emulator.stop()
         emulator = boot(rom)
@@ -313,7 +313,7 @@ def check_cargo_quests(build_rom, planner, out):
         press(emulator, "b")
         press(emulator, "right")
         assert "Reactor to Nix" in screen_lines(emulator)
-        assert any(row.startswith("18 safe warps") for row in screen_lines(emulator))
+        assert any(row.startswith("Safe wps:18") for row in screen_lines(emulator))
         emulator.screen.image.save(out / "campaign-reactor.png")
         emulator.stop()
         emulator = boot(rom)
@@ -479,7 +479,7 @@ def check_experiment(build_rom, planner, out):
         press(emulator, "a", settle=1200)
         press(emulator, "b")
         press(emulator, "right")
-        assert "Daled 10 warps left" in screen_lines(emulator), screen_lines(emulator)
+        assert "Daled 10 wps left" in screen_lines(emulator), screen_lines(emulator)
         emulator.stop()
 
         rom = fixture(build_rom, planner, temp, "experiment-reward")
@@ -601,9 +601,9 @@ def check_port_alerts(build_rom, planner):
                 press(emulator,"right")
                 rows=screen_lines(emulator)
                 y=rows.index("Reactor to Nix")+1
-                assert rows[y].startswith(deadline+" "),rows
+                assert rows[y].startswith("Safe wps:"+deadline.split()[0]+" "),rows
                 detail=event_attributes(emulator)[y]
-                assert detail[:13]==bytes([5])*13,detail
+                assert detail[:2]==bytes([7])*2 and detail[2:13]==bytes([5])*11,detail
                 assert detail[13:] in (bytes([2])*7,bytes([3])*7),detail
                 press(emulator,"b")
                 assert screen_lines(emulator)[10:12]==[notice,debt],screen_lines(emulator)
@@ -618,38 +618,56 @@ def assert_quest_panel(p,rows):
     header=(Path(__file__).resolve().parents[1]/"src/quest_log_tiles.h").read_text()
     match=re.search(r"quest_log_tiles\[\d+\]=\{([\s\S]*?)\};",header)
     patterns=bytes(int(v,16) for v in re.findall(r"0x[0-9a-fA-F]+",match[1]))
-    assert len(patterns)==13*16 and len({patterns[i:i+16] for i in range(0,len(patterns),16)})==13
+    maps=re.search(r"quest_badge_maps\[13\]\[4\]=\{([\s\S]*?)\};",header)[1]
+    maps=bytes(map(int,re.findall(r"\d+",maps)))
+    assert len(patterns)==54*16
+    assert len(maps)==52 and len({maps[i:i+4] for i in range(0,52,4)})==13
     assert rows[0]=="QUEST LOG" and rows[3]=="MISSIONS  SEL: Track",rows
     attrs=event_attributes(p)
     assert attrs[0]==attrs[3]==bytes([1])*20
     assert attrs[17]==bytes([6])*20
     assert p.memory[0,0x9800+32*17+14]==96
+    assert rows[4].startswith("Entries: ") and re.fullmatch(r"(?:U/D )?Page \d+/\d+ B: Back",rows[17]),rows
+    def pattern(tile):
+        address=glyph_address(p,tile)
+        return bytes(p.memory[0,address:address+16])
+    for x,tile in ((0,244),(1,244),(17,245),(18,245),(19,245)):
+        assert p.memory[0,0x9800+x]==tile
+        assert pattern(tile)==patterns[16*(tile-192):16*(tile-191)]
+    assert read_console_span(p,0,5,9)=="QUEST LOG"
     def kind(label):
         if label.startswith("Claim moon:"):return 0
         if label.startswith("Antidote"):return 1
         if label.startswith("Find Prof."):return 2
         if label.startswith(("Jarek ","Wild ")):return 3
         if label.startswith(("Warn Gemulon","Gemulon invaded")):return 4
-        if label.startswith(("Gemulon: get","Nix: claim","Acamar: get","Zalkon: get","Scarab: claim")):return 5
+        if label.startswith(("Gemulon: reward","Nix: claim","Acamar: get","Zalkon: get","Scarab: claim")):return 5
         if label.startswith("Reactor to"):return 6
         if label.startswith("Tribbles:"):return 7
         if label.startswith("Monster at"):return 8
         if label.startswith("Fly:"):return 9
         if label.startswith("Scarab: wormholes"):return 10
         if label.startswith(("Daled ","Singularity ready")):return 11
-        if label.startswith("Space-time unstable"):return 12
+        if label.startswith("Spacetime unstable"):return 12
         raise AssertionError(("unknown mission",label))
     for y in range(5,17,2):
         label=rows[y]
         if not label or label=="No open quests":continue
         i=kind(label)
-        tile=192+i
-        assert p.memory[0,0x9800+32*y]==tile,(y,label)
-        assert attrs[y]==bytes([attrs[y][0]])*20
-        assert attrs[y][0] in ((4,5) if label.startswith("Daled ") else (7,))
-        assert read_console_span(p,y,1,19).strip()==label
-        address=glyph_address(p,tile)
-        assert bytes(p.memory[0,address:address+16])==patterns[16*i:16*(i+1)]
+        expected=maps[4*i:4*i+4]
+        for j,tile in enumerate(expected):
+            off=0x9800+32*(y+j//2)+j%2
+            assert p.memory[0,off]==tile and p.memory[1,off]==7,(y,label,j)
+            assert pattern(tile)==patterns[16*(tile-192):16*(tile-191)]
+        assert attrs[y][:2]==attrs[y+1][:2]==bytes([7])*2
+        assert attrs[y][2:]==bytes([attrs[y][2]])*18
+        assert attrs[y][2] in ((4,5) if label.startswith("Daled ") else (7,))
+        assert read_console_span(p,y,2,18).strip()==label
+        if rows[y+1].endswith((" pc","HERE")):
+            distance=read_console_span(p,y+1,14,6)
+            assert distance.endswith((" pc","HERE")),(y,rows)
+            assert attrs[y+1][13:]==bytes([attrs[y+1][13]])*7
+            assert attrs[y+1][13] in (2,3)
     assert all(not(v&8) for row in attrs for v in row)
     assert p.memory[0xff4f]&1==0
 
@@ -682,30 +700,30 @@ def check_quest_pagination(build_rom, planner, out):
             expected="HERE" if not squared else f"{distance} pc"
             assert rows[row].endswith(expected),(label,expected,rows[row])
         for label,target in (("Claim moon: Utopia","Utopia"),("Antidote to Japori","Japori"),
-                             ("Jarek to Devidia","Devidia"),("Gemulon: get reward","Gemulon"),
+                             ("Jarek to Devidia","Devidia"),("Gemulon: reward","Gemulon"),
                              ("Nix: claim laser","Nix")):
             check_distance(first,label,target)
-        assert "Page 1/2" in first, first
+        assert first[4]=="Entries: 9" and first[17]=="U/D Page 1/2 B: Back",first
         assert "Claim moon: Utopia" in first
-        assert "Antidote to Japori" in first and any(row.startswith("10 bays res.") for row in first)
-        assert "Jarek to Devidia" in first and any(row.startswith("1 berth res.") for row in first)
-        assert "Gemulon: get reward" in first
+        assert "Antidote to Japori" in first and any(row.startswith("10 bays res") for row in first)
+        assert "Jarek to Devidia" in first and any(row.startswith("1 berth res") for row in first)
+        assert "Gemulon: reward" in first
         assert "Nix: claim laser" in first
         assert "Tribbles: 100000" in first
-        assert first[17] == "U/D: PAGE B: Back"
+        assert first[17] == "U/D Page 1/2 B: Back"
         emulator.screen.image.save(out / "campaign-quest-page-1.png")
         press(emulator, "up")
         assert screen_lines(emulator) == first
         press(emulator, "down")
         second = screen_lines(emulator)
         assert_quest_panel(emulator,second)
-        assert "Page 2/2" in second, second
+        assert second[4]=="Entries: 9" and second[17]=="U/D Page 2/2 B: Back",second
         assert "Acamar: get reward" in second
         assert "Zalkon: get reward" in second  # status 5: reward, not installed shield
         check_distance(second,"Acamar: get reward","Acamar")
         check_distance(second,"Zalkon: get reward","Zalkon")
         assert "Singularity ready" in second
-        assert second[17] == first[17]
+        assert second[17] == "U/D Page 2/2 B: Back"
         emulator.screen.image.save(out / "campaign-quest-page-2.png")
         press(emulator, "down")
         assert screen_lines(emulator) == second
@@ -725,7 +743,7 @@ def check_quest_route_cues(build_rom, planner, out):
         ("--quest-navigator","route-cues",(
             ("Claim moon: Utopia","Utopia",True,False),
             ("Antidote to Japori","Japori",True,False),
-            ("Daled 10 warps left","Daled",False,False))),
+            ("Daled 10 wps left","Daled",False,False))),
         ("--powercut-moon","here",(
             ("Claim moon: Utopia","Utopia",False,True),)),
         ("--campaign-quest-wormhole","wormhole",(
@@ -766,7 +784,7 @@ def check_quest_route_cues(build_rom, planner, out):
                     assert rows[y].endswith("HERE") if here else rows[y].endswith(" pc"),rows
                     if name=="Daled":
                         # Do not recolor the actual timed quest's warning.
-                        assert attrs[y-1]==bytes([4])*20
+                        assert attrs[y-1]==bytes([7])*2+bytes([4])*18
                 p.screen.image.save(out/("campaign-quest-"+suffix+".png"))
                 press(p,"b")
                 assert screen_lines(p)==report and event_attributes(p)==report_attrs
