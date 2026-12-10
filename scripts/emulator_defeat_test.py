@@ -541,6 +541,18 @@ def screen_lines(emulator):
             assert all(225<=t<=233 for t in emulator.memory[0,off+15:off+20]),(y,rows)
             rows[y]=read_console_span(emulator,y,0,15,preview=preview).strip()
         return rows
+    if (footer is not None and rows[0].startswith("NAVIGATOR") and rows[3].startswith("Target: ")):
+        for y in (2,6):
+            off=0x9800+32*y
+            if bytes(emulator.memory[0,off:off+20])==bytes([208])*20:
+                assert bytes(emulator.memory[1,off:off+20])==bytes([2])*20
+                rows[y]=""
+        off=0x9800+32*8
+        assert all(212<=v<=220 for v in emulator.memory[0,off+15:off+20]),rows
+        assert bytes(emulator.memory[1,off+15:off+20])==bytes([6])*5
+        rows[8]=read_console_span(emulator,8,0,15,preview=preview).strip()
+        for y in (0,5,7,8,9,11,12,13,14):rows[y]=" ".join(rows[y].split())
+        return rows
     # Only mask actual published bank-1 dock tiles, not text or partial
     # screen data. Hub has a larger 8x9 viewport; service keeps 5x6.
     # Recover logical labels only from the actual native glyph tile

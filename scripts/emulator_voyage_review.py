@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Compare actual old/new voyage terminal fields and native pixels."""
+import argparse
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import shutil
+import subprocess
+import re
+from PIL import Image
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, read_console_span
+from emulator_interrupted_save import cartridge
+
+FIXTURES=("compact-stock","voyage-fee-preview","voyage-fee-blocked","voyage-debt-blocked")
+def capture(rom,planner,out,candidate):
+    out.mkdir(parents=True,exist_ok=True)
+    results={}
+    for fixture in FIXTURES:
+        with TemporaryDirectory() as tmp:
+            local=Path(tmp)/"review.gbc"
+            shutil.copyfile(rom,local)
+            local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output([str(planner.resolve()),"--"+fixture]))
+            p=boot(local)
+            try:
+                press(p,"a",settle=1200);saved=cartridge(p)
+                open_hub_option(p,"GALAXY MAP")
+                press(p,"a")
+                r=screen_lines(p)
+                image=p.screen.image.convert("RGB")
+                assert image.size==(160,144)
+                image.save(out/(fixture+".png"))
+                if candidate:
+                    assert r[0].startswith("NAVIGATOR") and r[3].startswith("Target: "),r
+                    blocked=fixture.endswith("-blocked")
+                    assert r[17]==("B: Back" if blocked else "A: Warp B: Back"),r
+                    fuel=r[8]
+                    val,cap=map(int,fuel.split()[-1].split("/"))
+                    fill=min(40,val*40//cap) if cap else 0
+                    off=0x9800+32*8+15
+                    assert bytes(p.memory[0,off:off+5])==bytes(212+max(0,min(8,fill-i*8)) for i in range(5))
+                    assert bytes(p.memory[1,off:off+5])==bytes([6])*5
+                    assert bytes(p.memory[1,0x9800+32*17:0x9800+32*17+20])==bytes([7])*20
+                    results[fixture]=(r[1].removeprefix("From: "),r[3],r[4],r[5],r[6],r[7],fuel,r[9],r[11],r[12],r[13],r[14])
+                else:
+                    fuel=read_console_span(p,10,0,12).strip()
+                    results[fixture]=(r[1],r[3],r[7],r[6],r[4],r[9],fuel,r[11],r[8],r[12],r[13],r[17])
+                results[fixture]=tuple(" ".join(x.split()) for x in results[fixture])
+                press(p,"select");press(p,"b")
+                assert p.screen.image.convert("RGB").tobytes()==image.tobytes()
+                if candidate and fixture.endswith("-blocked"):
+                    press(p,"a",settle=1200)
+                    assert screen_lines(p)==r
+                press(p,"b");press(p,"b")
+                assert cartridge(p)==saved
+            finally:p.stop(save=False)
+    return results
+
+if __name__=="__main__":
+    cli=argparse.ArgumentParser()
+    for arg in ("baseline","candidate","planner","output"):cli.add_argument(arg,type=Path)
+    a=cli.parse_args()
+    old=capture(a.baseline,a.planner,a.output/"before",False)
+    new=capture(a.candidate,a.planner,a.output/"after",True)
+    sheet=Image.new("RGB",(640,288*len(FIXTURES)),(8,20,38))
+    for i,key in enumerate(FIXTURES):
+        for x,side in enumerate(("before","after")):
+            im=Image.open(a.output/side/(key+".png")).convert("RGB").resize((320,288),Image.Resampling.NEAREST)
+            sheet.paste(im,(320*x,288*i))
+    sheet.save(a.output/"voyage-before-left-after-right.png")
+    assert old==new,(old,new)
+    print("PASS: four matched native voyage previews, exact fields, correct gauge/footer, roundtrip and no cartridge writes")
