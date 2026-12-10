@@ -30,7 +30,14 @@ void st_ach_core_fixture(void) __banked {
         check(!st_sram_read_achievements(&ach) && st_ach_state_valid(&ach),2u);
         check(st_game_new(&game,93490u+slot,0u),3u);
         check(st_ach_capture_start(&ach,&game,20u),4u);
-        check(st_career_copy_name(game.commander_name,"CORE TEST"),5u);
+        /* The banked name helper cannot read a literal in bank 68.
+         * Stage it in caller WRAM, then verify the actual copied bytes. */
+        {
+            char name[10];
+            memcpy(name,"CORE TEST",sizeof(name));
+            check(st_career_copy_name(game.commander_name,name) &&
+                  strcmp(game.commander_name,name)==0,5u);
+        }
         check(st_sram_save_achievement_profile((uint8_t)slot,&game,&scores,&ach),6u);
         ENABLE_RAM;SWITCH_RAM(slot);check(st_save_slot_valid(RAM,&first),6u);DISABLE_RAM;
         st_ach_action_capture(&action,&game,ST_ACH_ACT_SELL,ST_GOODS);
