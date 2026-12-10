@@ -8,6 +8,7 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "flight_practice.h"
+#include "audio.h"
 #include "ui_input.h"
 #include "ui_colors.h"
 #include "game.h" /* share actual fast-cadence constant only */
@@ -401,7 +402,7 @@ uint8_t st_practice_poll(uint8_t keys,uint8_t hit) __banked {
     if(stage==AUTO_RUN){
         /* Same momentary override / fresh edge priority as real combat.
          * No speculative result exists: publish only a scripted counter. */
-        if(hit & (uint8_t)~J_RIGHT)return move_to(AUTO_READY);
+        if(hit & (uint8_t)~J_RIGHT){st_audio_play(ST_AUDIO_CANCEL);return move_to(AUTO_READY);}
         if(keys & (uint8_t)~J_RIGHT)return 1u;
         if((uint8_t)((uint8_t)sys_time-started)<((keys&J_RIGHT)?ST_AUTO_FAST_FRAMES:30u))return 1u;
         keys=joypad();
@@ -409,6 +410,7 @@ uint8_t st_practice_poll(uint8_t keys,uint8_t hit) __banked {
         if((uint8_t)((uint8_t)sys_time-started)<((keys&J_RIGHT)?ST_AUTO_FAST_FRAMES:30u))return 1u;
         if(rounds>=99u)return move_to(AUTO_READY);
         ++rounds;started=(uint8_t)sys_time;
+        st_audio_play(ST_AUDIO_COMBAT);
         limit=flags;
         if(keys&J_RIGHT)flags|=BOOST_SEEN;
         else if(flags&BOOST_SEEN)flags|=RELEASE_SEEN;
@@ -417,6 +419,9 @@ uint8_t st_practice_poll(uint8_t keys,uint8_t hit) __banked {
         return 1u;
     }
     if(!hit)return 1u;
+    if(hit&J_B)st_audio_play(ST_AUDIO_CANCEL);
+    else if(hit&(J_A|J_SELECT|J_START))st_audio_play(ST_AUDIO_CONFIRM);
+    else if(hit&(J_UP|J_DOWN|J_LEFT|J_RIGHT))st_audio_play(ST_AUDIO_MOVE);
     if(hit&J_B){
         switch(stage){
         case BUY: return move_to(PORT_A);
@@ -436,6 +441,7 @@ uint8_t st_practice_poll(uint8_t keys,uint8_t hit) __banked {
     case BUY_QTY:case SELL_QTY:
         limit=stage==BUY_QTY?CAPACITY:cargo;
         if(hit&J_A){
+            st_audio_play(ST_AUDIO_TRADE);
             if(stage==BUY_QTY){cargo=quantity;credits-=quantity*BUY_PRICE;return move_to(DEPART);}
             cargo-=quantity;credits+=quantity*SELL_PRICE;
             if(cargo)return move_to(SELL);
@@ -453,7 +459,7 @@ uint8_t st_practice_poll(uint8_t keys,uint8_t hit) __banked {
         if(hit&J_A)return move_to(WARP);
         if(hit&(J_UP|J_DOWN)){choice^=1u;return 2u;}break;
     case WARP:
-        if(hit&J_A){fuel-=distance();choice=0u;return move_to(PORT_B);}break;
+        if(hit&J_A){fuel-=distance();choice=0u;st_audio_play(ST_AUDIO_WARP);return move_to(PORT_B);}break;
     case PORT_B:if(hit&(J_LEFT|J_A))return move_to(SELL);break;
     case SELL:
         if(hit&J_RIGHT){choice=1u;return 2u;}
@@ -463,6 +469,7 @@ uint8_t st_practice_poll(uint8_t keys,uint8_t hit) __banked {
         if(hit&J_A){
             if(fuel==FULL_FUEL && hull==FULL_HULL)return move_to(EQUIP);
             credits-=service_cost();
+            st_audio_play(ST_AUDIO_SERVICE);
             if(choice!=1u)fuel=FULL_FUEL;
             if(choice!=0u)hull=FULL_HULL;
             return 2u;
@@ -470,15 +477,19 @@ uint8_t st_practice_poll(uint8_t keys,uint8_t hit) __banked {
         if(hit&J_UP){choice=choice?choice-1u:2u;return 2u;}
         if(hit&J_DOWN){choice=(choice+1u)%3u;return 2u;}break;
     case EQUIP:if(hit&J_A)return move_to(FIT);break;
-    case FIT:if(hit&J_A){credits-=LASER_PRICE;choice=0u;return move_to(COMBAT);}break;
+    case FIT:if(hit&J_A){credits-=LASER_PRICE;choice=0u;st_audio_play(ST_AUDIO_EQUIP);return move_to(COMBAT);}break;
     case COMBAT:
-        if(hit&J_A){if(choice)return move_to(SAVE);rounds=1u;return move_to(AUTO_READY);}
-        if(hit&J_SELECT){rounds=1u;started=(uint8_t)sys_time;return move_to(AUTO_RUN);}
+        if(hit&J_A){
+            st_audio_play(choice?ST_AUDIO_EVADE:ST_AUDIO_COMBAT);
+            if(choice)return move_to(SAVE);
+            rounds=1u;return move_to(AUTO_READY);
+        }
+        if(hit&J_SELECT){rounds=1u;started=(uint8_t)sys_time;st_audio_play(ST_AUDIO_COMBAT);return move_to(AUTO_RUN);}
         if(hit&(J_UP|J_DOWN)){choice^=1u;return 2u;}break;
     case AUTO_READY:
         if(hit&J_SELECT){started=(uint8_t)sys_time;return move_to(AUTO_RUN);}
-        if(hit&J_A){if(rounds<99u)++rounds;auto_round();}break;
-    case SAVE:if(hit&J_START)return move_to(DONE);break;
+        if(hit&J_A){if(rounds<99u){++rounds;st_audio_play(ST_AUDIO_COMBAT);}auto_round();}break;
+    case SAVE:if(hit&J_START){st_audio_play(ST_AUDIO_SAVE);return move_to(DONE);}break;
     case DONE:if(hit&J_A)return move_to(OFF);break;
     default:break;
     }

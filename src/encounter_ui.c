@@ -14,6 +14,7 @@
 #include <string.h>
 #include <stdio.h>
 #include "encounter_ui.h"
+#include "audio.h"
 #include "main_game.h"
 #include "cinematic.h"
 #include "rare_ui.h"
@@ -43,12 +44,16 @@ uint8_t st_auto_after_round(const STGame *g,uint8_t action,uint8_t one_round) ST
         (before_hull>g->hull?2u:0u)|(before_enemy_shields>enemy_shields(g)?4u:0u)|
         (before_enemy_hull>g->encounter.session.opponent.ship.hull?8u:0u));
     st_cinematic_impact(impacts);
+    /* Only audible at the revealed round; hull damage takes precedence. */
+    if(impacts&2u)st_audio_play(ST_AUDIO_HIT);
+    else if(impacts&1u)st_audio_play(ST_AUDIO_SHIELD);
     /* The result has been accepted, never style the private next turn. */
     st_battle_style(g,255u);
     last_loss=before_hull>g->hull?before_hull-g->hull:0u;
     last_pause=0u;
     if(one_round || !(g->preferences&ST_PREF_CONTINUOUS))return 0u;
     last_pause=st_game_auto_pause(g,before_hull,before_shields);
+    if(last_pause)st_audio_play(ST_AUDIO_ALERT);
     return !last_pause && st_game_encounter_can_repeat(g,action);
 }
 static const char *pause_text(uint8_t reason){
