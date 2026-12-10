@@ -9,6 +9,7 @@
 #include "ui_colors.h"
 #include "trade_panels.h"
 #include "trade_panel_tiles.h"
+#include "equipment_panel_tiles.h"
 static const palette_color_t control_footer[4]={
     RGB(2,4,10),RGB(8,12,19),RGB(19,22,24),RGB(31,30,25)
 };
@@ -87,4 +88,32 @@ void st_trade_panel_rule(uint8_t y) ST_GAME_BANKED {
     fill_bkg_rect(0u,y,20u,1u,208u);
     fill_bkg_rect_attributes(0u,y,20u,1u,2u);
     VBK_REG=VBK_TILES;
+}
+
+/* Equipment pages exclusively reserve BG0 192..207, palette 6,
+ * cols 0..3 / rows 5..8. The shop text begins in col 5.
+ * All 13 catalog items (including rare fitted gear) plus empty and
+ * unavailable slots have deterministic original 32x32 portraits. */
+static const palette_color_t equipment_ink[4][4]={
+    {RGB(1,4,9),RGB(7,13,19),RGB(17,22,26),RGB(31,30,25)},
+    {RGB(1,4,9),RGB(5,14,21),RGB(10,23,29),RGB(25,31,31)},
+    {RGB(1,4,9),RGB(7,13,10),RGB(14,24,17),RGB(29,31,25)},
+    {RGB(1,4,9),RGB(8,12,17),RGB(17,20,23),RGB(25,27,27)}
+};
+void st_ui_equipment_panel(uint8_t cat,uint8_t item,uint8_t init) ST_GAME_BANKED {
+    uint8_t index,palette=cat;
+    if(item==255u || item==254u){index=item==255u?13u:14u;palette=3u;}
+    else if(cat==0u && item<ST_WEAPONS)index=item;
+    else if(cat==1u && item<ST_SHIELDS)index=4u+item;
+    else if(cat==2u && item<ST_GADGETS)index=7u+item;
+    else return;
+    VBK_REG=VBK_TILES;
+    set_bkg_data(192u,16u,equipment_panel_tiles[index]);
+    set_bkg_palette(6u,1u,equipment_ink[palette]);
+    if(init){
+        set_bkg_tiles(0u,5u,4u,4u,panel_map);
+        fill_bkg_rect_attributes(0u,5u,4u,4u,6u);
+    }
+    VBK_REG=VBK_TILES;
+    st_ui_colors_claim();
 }

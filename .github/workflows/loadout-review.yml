@@ -1,0 +1,37 @@
+name: Native installed loadout comparison
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'Makefile'
+      - '.github/workflows/loadout-review.yml'
+jobs:
+  comparison:
+    if: github.head_ref == 'ui/native-ship-loadout'
+    runs-on: ubuntu-latest
+    env:
+      ST_TEST_ALWAYS_DOUBLE_SPEED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/setup-gbdk
+        with:
+          clock-policy: build-default
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pyboy==2.9.0 pillow==11.3.0
+      - run: make -j2 build/starport-trader-preview.gbc build/career-replay-planner
+      - uses: actions/checkout@v4
+        with:
+          ref: 4d4edbd81450ff64c17df7799145b103823ad23b
+          path: baseline
+      - run: make -C baseline -j2
+      - run: python scripts/emulator_loadout_review.py baseline/build/starport-trader-preview.gbc build/starport-trader-preview.gbc build/career-replay-planner review
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-loadout-before-after
+          path: review/

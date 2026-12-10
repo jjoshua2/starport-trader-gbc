@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   compare:
-    if: github.head_ref == 'ui/newspaper-on-native-keycaps'
+    if: github.head_ref == 'ui/newspaper-on-native-keycaps' || github.head_ref == 'ui/academy-action-footers'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -59,6 +59,20 @@ jobs:
               assert Image.open(before/name).convert("RGB").tobytes()==Image.open(after/name).convert("RGB").tobytes(),name
           print("PASS: all 20 native trade screens pixel-identical")
           PY
+      # On the consolidated Academy branch, also compare the exact
+      # equipment/loadout parent using real saved fixtures.
+      - uses: actions/checkout@v4
+        if: github.head_ref == 'ui/academy-action-footers'
+        with:
+          ref: 9f1327e7b5e51fd0e57eb66db387a0884805a0e3
+          path: equipment-base
+          persist-credentials: false
+      - name: Build exact equipment and loadout parent
+        if: github.head_ref == 'ui/academy-action-footers'
+        run: make -C equipment-base -j2
+      - name: Preserve native equipment and loadout screens
+        if: github.head_ref == 'ui/academy-action-footers'
+        run: python scripts/emulator_combined_equipment_review.py equipment-base/build/starport-trader-preview.gbc build/starport-trader-preview.gbc build/career-replay-planner review/equipment
       - uses: actions/upload-artifact@v4
         if: always()
         with:

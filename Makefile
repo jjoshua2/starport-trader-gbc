@@ -238,7 +238,7 @@ ifneq (,$(findstring -DST_UI_FONT_PREVIEW,$(GBC_CPPFLAGS)))
 $(ROM): src/ui_font.c src/ui_font_tiles.h
 endif
 # Graphical action prompts and trade panels are used by both fonts.
-$(ROM): src/ui_controls.c src/ui_controls.h src/trade_panels.h src/trade_panel_tiles.h
+$(ROM): src/ui_controls.c src/ui_controls.h src/trade_panels.h src/trade_panel_tiles.h src/equipment_panel_tiles.h
 $(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h src/trade_dialog_ui.c src/trade_dialog_ui.h src/ui_text_row.h
 $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
 $(ROM): src/ending_art.c src/ending_art.h src/ending_tiles.h

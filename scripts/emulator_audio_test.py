@@ -39,6 +39,7 @@ def check_score_lengths():
     source = (Path(__file__).resolve().parents[1] / "src/audio.c").read_text()
     themes = re.findall(r"\{(\w+)_melody,\s*\1_bass,\s*0x[0-9a-f]+u,\s*(\d+)u\}", source)
     assert len(themes) == 8, themes
+    extended = {"dock": 960, "encounter": 320, "title": 400, "navigation": 384, "quest": 448}
     for name, total in themes:
         for voice in ("melody", "bass"):
             score = re.search(r"static const STMusicNote " + name + "_" + voice +
@@ -49,6 +50,17 @@ def check_score_lengths():
             durations = [int(duration) for _, duration in notes[:-1]]
             assert all(1 <= n <= 64 for n in durations), (name, voice, durations)
             assert sum(durations) == int(total), (name, voice, sum(durations), total)
+            if name in extended:
+                boundary = extended[name]
+                assert int(total) == 2 * boundary, (name, total)
+                elapsed, split = 0, None
+                for i, duration in enumerate(durations):
+                    elapsed += duration
+                    if elapsed == boundary:
+                        split = i + 1
+                        break
+                assert split is not None, (name, voice, "missing A/B boundary")
+                assert notes[:split] != notes[split:-1], (name, voice, "B is just a repeated A")
 
 
 def tick_for_audio(emu, frames):
@@ -119,7 +131,7 @@ def check_dock_and_encounter(rom):
         emu.tick(45, render=False)
         assert not (emu.memory[NR52] & CHANNEL_2_ACTIVE), "Title motif did not finish"
         check_music(emu, TITLE_ENVELOPE)
-        emu.tick(410, render=False)
+        emu.tick(810, render=False)  # Complete extended 800-frame title loop.
         check_music(emu, TITLE_ENVELOPE)
         open_title_menu(emu)
         tap(emu, "b")
@@ -137,7 +149,7 @@ def check_dock_and_encounter(rom):
         press(emu, "a", settle=6000)
         assert "Credits: 1000" in screen_lines(emu)
         check_music(emu, DOCK_ENVELOPE)
-        emu.tick(970, render=False)  # One complete 960-frame loop.
+        emu.tick(1930, render=False)  # One complete extended 1920-frame dock loop.
         check_music(emu, DOCK_ENVELOPE)
 
         open_hub_option(emu, "MARKET")

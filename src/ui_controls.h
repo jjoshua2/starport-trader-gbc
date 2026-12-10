@@ -18,4 +18,6 @@ enum {
  * this is useful on the market whose eight palette slots are occupied.
  * Do not call on the chart, murals or art-integrated legends. */
 void st_ui_action_footer(uint8_t a,uint8_t b,uint8_t slot) ST_GAME_BANKED;
+/* Equipment shop only: item 255 = empty, 254 = unavailable. */
+void st_ui_equipment_panel(uint8_t cat,uint8_t item,uint8_t init) ST_GAME_BANKED;
 #endif

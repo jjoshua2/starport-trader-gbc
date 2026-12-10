@@ -504,6 +504,43 @@ def screen_lines(emulator):
         rows[11]="Total: "+total
         for y in (12,13):rows[y]=" ".join(rows[y].split())
         return rows
+    if rows[0].endswith(("BUY GEAR","SELL GEAR")) and rows[3].startswith(("Catalog","Slot")):
+        for y in range(5,9):
+            off=0x9800+32*y
+            assert bytes(emulator.memory[0,off:off+4])==bytes(range(192+4*(y-5),196+4*(y-5))), rows
+            assert bytes(emulator.memory[1,off:off+4])==bytes([6])*4
+            assert emulator.memory[0,off+4]==0
+            x=5
+            if y==8 and all(212<=v<=220 for v in emulator.memory[0,off+5:off+10]):
+                x=10
+            rows[y]=" ".join(read_console_span(emulator,y,x,20-x,preview=preview).split())
+        for y in (9,13):
+            off=0x9800+32*y
+            assert bytes(emulator.memory[0,off:off+20])==bytes([208]*9+[209]*2+[208]*9)
+            rows[y]=""
+        if rows[0].endswith("BUY GEAR"):
+            off=0x9800+32*11
+            cells=bytes(emulator.memory[0,off+12:off+15])
+            assert all(v in (0,210,211) for v in cells), cells
+            rows[11]=read_console_span(emulator,11,0,12,preview=preview).strip()+" "+read_console_span(emulator,11,15,5,preview=preview).strip()
+        for y in (0,3,5,6,7,8,10,11,12,15):
+            rows[y]=" ".join(rows[y].split())
+        return rows
+    if rows[0]=="INSTALLED EQUIPMENT":
+        off=0x9800+32*2
+        assert bytes(emulator.memory[0,off:off+20])==bytes([224])*20, rows
+        rows[2]=""
+        for y in (3,7,11):
+            off=0x9800+32*y
+            tiles=bytes(emulator.memory[0,off+12:off+15])
+            assert all(t in (221,222,223) for t in tiles), (y,tiles,rows)
+            assert bytes(emulator.memory[1,off+12:off+15])==bytes([1])*3
+            rows[y]=read_console_span(emulator,y,0,12,preview=preview).rstrip().ljust(17)+read_console_span(emulator,y,17,3,preview=preview)
+        for y in (15,16):
+            off=0x9800+32*y
+            assert all(225<=t<=233 for t in emulator.memory[0,off+15:off+20]),(y,rows)
+            rows[y]=read_console_span(emulator,y,0,15,preview=preview).strip()
+        return rows
     if rows[0]=="LOCAL EDITION" and rows[17] in (
             "A: Buy B: Cancel","A: Next B: Back","A: Close B: Back"):
         # Ignore only the known picture/rule cells, with exact native

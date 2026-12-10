@@ -427,15 +427,15 @@ def check_equipment_sale(p,out):
     select_shipyard(p,"BUY EQUIPMENT")
     press(p,"down")
     rows=screen_lines(p)
-    assert rows[6]=="Beam laser" and rows[7]=="Laser power: 25",rows
-    assert rows[10]=="Free slots: 0/1" and rows[13]=="Fitted power: 25",rows
+    assert rows[4]=="Beam laser" and rows[5]=="Laser power: 25",rows
+    assert rows[11]=="Free slots: 0/1" and rows[12]=="Fitted power: 25",rows
     expected=tilemap(p)
     attrs=tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))
     press(p,"up")
     frames=measure_move(p,"down",expected,12)
     assert tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))==attrs
     press(p,"select")
-    assert screen_lines(p)[2]=="INSTALLED EQUIPMENT"
+    assert screen_lines(p)[0]=="INSTALLED EQUIPMENT"
     assert screen_lines(p)[8]=="1 Energy 22/100",screen_lines(p)
     condition=bytes(p.memory[1,0x9800+8*32:0x9800+8*32+20])
     assert condition==bytes([5])*20,"Low installed shield charge must be red"
@@ -444,19 +444,26 @@ def check_equipment_sale(p,out):
     assert screen_lines(p)==rows and tilemap(p)==expected
     assert tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))==attrs
     print(f"Equipment full item redraw: {frames}f",flush=True)
-    p.screen.image.save(out/"equipment-buy-comparison.png")
+    image=p.screen.image.convert("RGB")
+    assert image.size==(160,144)
+    assert len(set(image.crop((0,40,32,72)).getdata()))>=3
+    for y in range(5,9):
+        off=0x9800+32*y
+        assert bytes(p.memory[0,off:off+4])==bytes(range(192+4*(y-5),196+4*(y-5)))
+        assert bytes(p.memory[1,off:off+4])==bytes([6])*4
+    image.save(out/"equipment-buy-comparison.png")
     press(p,"b")
     select_shipyard(p,"SELL EQUIPMENT")
     rows=screen_lines(p)
-    assert rows[6]=="Beam laser" and rows[9:11]==["Refund: 9375","After: 10375"],rows
+    assert rows[4]=="Beam laser" and rows[11:13]==["Refund: 9375","After: 10375"],rows
     press(p,"a")
     assert screen_lines(p)[16]=="A: CONFIRM SELL"
     press(p,"b")
     assert screen_lines(p)==rows
     press(p,"right")
     rows=screen_lines(p)
-    assert rows[7]=="Shield max: 100" and rows[11]=="Charge: 22/100",rows
-    assert rows[9:11]==["Refund: 3750","After: 4750"],rows
+    assert rows[5]=="Shield max: 100" and rows[6]=="Charge: 22/100" and rows[8]=="22%",rows
+    assert rows[11:13]==["Refund: 3750","After: 4750"],rows
     p.screen.image.save(out/"equipment-sell-quote.png")
     press(p,"right")
     rows=screen_lines(p)
@@ -468,7 +475,7 @@ def check_equipment_sale(p,out):
     press(p,"left");press(p,"left")
     press(p,"a");press(p,"a",settle=520)
     rows=screen_lines(p)
-    assert rows[6]=="(empty slot)" and rows[8]=="Cr: 10375" and rows[14]=="DONE",rows
+    assert rows[4]=="(empty slot)" and rows[10]=="Credits: 10375" and rows[14]=="DONE",rows
     assert bank(p)!=initial
     print("PASS: catalog power/slots, fitted inspection return, exact sale preview, blocked cargo bay sale, confirmed proceeds",flush=True)
 

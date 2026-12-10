@@ -56,9 +56,14 @@ def play_into_rescue(emulator):
     for _ in range(4):
         press(emulator, "down")
     press(emulator, "a")
-    assert "EQUIPMENT SELL" in screen_lines(emulator)
+    rows=screen_lines(emulator)
+    assert rows[0].endswith("SELL GEAR") and rows[3]=="Slot 1/3",rows
+    assert rows[4]=="Pulse laser" and rows[17]=="A: Select B: Back",rows
     press(emulator, "a")
+    assert screen_lines(emulator)[17]=="A: Confirm B: Cancel"
     press(emulator, "a")
+    rows=screen_lines(emulator)
+    assert rows[4]=="(empty slot)" and rows[14]=="DONE",rows
     press(emulator, "b")
     press(emulator, "b")
     open_coverage(emulator)
