@@ -316,17 +316,27 @@ static void move_cursor(uint8_t old_row,uint8_t new_row){
  * the voyage when it finishes (including arrest/rescue), or at a durable
  * career ending. Automatic turns are privately prepared in WRAM and
  * accepted only at their reveal boundary. */
+/* A route may finish with a reactor meltdown even if the last encounter
+ * action returned ADVANCED, TRADED, or another ordinary result. Only
+ * consult this notice at the actual arrival/reveal boundary. */
+static uint8_t arrival_cue(uint8_t fallback){
+    if(!st_main_game.encounter.active &&
+       st_main_game.cargo_quests.notice==ST_CARGO_NOTICE_MELTDOWN)
+        return st_main_game.game_over?ST_AUDIO_LOSS:ST_AUDIO_RESCUE;
+    return fallback;
+}
+static void encounter_result_audio(uint8_t act){
+    uint8_t cue=arrival_cue(ST_AUDIO_CUE_COUNT);
+    if(cue!=ST_AUDIO_CUE_COUNT)st_audio_play(cue);
+    else if(st_main_enc_feedback==ST_ENC_OUTCOME_ADVANCED && act==ST_ENC_ACTION_IGNORE)
+        st_audio_play(st_main_game.encounter.active?ST_AUDIO_CONTACT:ST_AUDIO_LAND);
+    else st_audio_encounter(st_main_enc_feedback,act);
+}
 static void accept_encounter_action(uint8_t act){
     if(st_main_enc_feedback!=ST_ENC_OUTCOME_INVALID){
         st_main_enc_choice=st_main_enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING?st_game_encounter_round_focus(&st_main_game,act):0u;
         st_main_enc_last_action=act;
     }
-    /* Passive progress into a fresh contact or port also gets a cue.
-     * Preserve meaningful combat/trade/rescue outcomes instead of
-     * overriding their result with a landing sound. */
-    if(st_main_enc_feedback==ST_ENC_OUTCOME_ADVANCED && act==ST_ENC_ACTION_IGNORE)
-        st_audio_play(st_main_game.encounter.active?ST_AUDIO_CONTACT:ST_AUDIO_LAND);
-    else st_audio_encounter(st_main_enc_feedback,act);
     if(st_main_enc_feedback!=ST_ENC_OUTCOME_INVALID){
         if(st_main_game.game_over){
             (void)st_career_finish(&st_main_game,&st_main_scores,ST_CAREER_DEFEAT);
@@ -337,6 +347,9 @@ static void accept_encounter_action(uint8_t act){
             st_main_page=st_main_game.encounter.active ? PAGE_ENCOUNTER : PAGE_HUB;
         }
     }
+    /* Publish the terminal cue after any durable checkpoint, so save
+     * latency cannot consume the beginning of the rescue/defeat sound. */
+    encounter_result_audio(act);
     st_main_enc_auto=0u;
     if(st_main_enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING && st_main_page==PAGE_ENCOUNTER &&
        st_auto_after_round(&st_main_game,act,enc_one)){
@@ -802,11 +815,12 @@ static void press(uint8_t key){
         st_main_quantity=st_ui_quantity(st_main_quantity,limit,0);
         if(key & (J_B|J_A)){
            if(st_main_dumping>=4u){
+               uint8_t act=ST_ENC_ACTION_IGNORE;
                if((key & J_A) && !(key & J_B) && limit && st_main_quantity){
-                   st_main_enc_feedback=st_game_encounter_trade_amount(&st_main_game,st_main_dumping==4u?ST_ENC_ACTION_BUY:ST_ENC_ACTION_SELL,st_main_enc_good,st_main_quantity);
-                   st_audio_encounter(st_main_enc_feedback,st_main_dumping==4u?ST_ENC_ACTION_BUY:ST_ENC_ACTION_SELL);
+                   act=st_main_dumping==4u?ST_ENC_ACTION_BUY:ST_ENC_ACTION_SELL;
+                   st_main_enc_feedback=st_game_encounter_trade_amount(&st_main_game,act,st_main_enc_good,st_main_quantity);
                }
-               else st_main_enc_feedback=st_game_encounter_action(&st_main_game,ST_ENC_ACTION_IGNORE);
+               else st_main_enc_feedback=st_game_encounter_action(&st_main_game,act);
                st_main_dumping=0u;st_main_enc_choice=0u;
                if(st_main_game.game_over){
                    (void)st_career_finish(&st_main_game,&st_main_scores,ST_CAREER_DEFEAT);
@@ -815,6 +829,11 @@ static void press(uint8_t key){
                    if(st_main_enc_feedback!=ST_ENC_OUTCOME_INVALID && !st_main_game.encounter.active)save_active();
                    st_main_page=st_main_game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
                }
+               /* Preserve ordinary cancel feedback; a real terminal
+                * arrival overrides even a cancelled trade proposal. */
+               if(act!=ST_ENC_ACTION_IGNORE ||
+                  arrival_cue(ST_AUDIO_CUE_COUNT)!=ST_AUDIO_CUE_COUNT)
+                   encounter_result_audio(act);
                draw();return;
            }
            if((key & J_A) && !(key & J_B) && limit && st_main_quantity>0){
@@ -916,8 +935,8 @@ static void press(uint8_t key){
                 /* Save the generated voyage/contact before player input. */
                 save_active();
                 st_main_drawn_encounter_round=0;
-                st_audio_play(ST_AUDIO_WARP);
                 st_main_arrival_frames=st_cinematic_reduced_motion() ? 0u : ST_CINEMATIC_DURATION;
+                st_audio_play(st_main_arrival_frames?ST_AUDIO_WARP:arrival_cue(ST_AUDIO_WARP));
             }
             else {
                 st_audio_play(ST_AUDIO_DENIED);
@@ -1164,7 +1183,7 @@ void st_main_loop(void) ST_MAIN_BANKED {
             --st_main_arrival_frames;
             if(!st_main_arrival_frames || (hit & (J_A|J_B))){
                 st_main_arrival_frames=0;
-                st_audio_play(st_main_page==PAGE_ENCOUNTER?ST_AUDIO_CONTACT:ST_AUDIO_LAND);
+                st_audio_play(arrival_cue(st_main_page==PAGE_ENCOUNTER?ST_AUDIO_CONTACT:ST_AUDIO_LAND));
                 draw();
             }
         }
