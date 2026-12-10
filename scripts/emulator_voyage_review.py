@@ -9,11 +9,31 @@ import re
 from PIL import Image
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, read_console_span
 from emulator_interrupted_save import cartridge
+from emulator_menu_clear_latency import capture as frame_state, planes, pixels
+from emulator_clock_policy import assert_speed
+from emulator_latency_test import FPS
 
 FIXTURES=("compact-stock","voyage-fee-preview","voyage-fee-blocked","voyage-debt-blocked","voyage-jump","voyage-wild","voyage-large-balance")
+def measure(p,key,expected):
+    """Measure the first full map, attribute and pixel match to this ROM's
+    own settled screen. Never time an early matching text fragment."""
+    p.button_press(key)
+    try:
+        for frame in range(1,61):
+            p.tick(1)
+            if frame==2:p.button_release(key)
+            assert_speed(p)
+            if planes(p)==expected[0] and pixels(p)==expected[1]:break
+        else:raise AssertionError((key,screen_lines(p),"no complete frame"))
+    finally:p.button_release(key)
+    p.tick(40)
+    assert frame_state(p)==expected,(key,"unstable redraw")
+    return frame
+
 def capture(rom,planner,out,candidate):
     out.mkdir(parents=True,exist_ok=True)
     results={}
+    timings={}
     for fixture in FIXTURES:
         with TemporaryDirectory() as tmp:
             local=Path(tmp)/"review.gbc"
@@ -74,7 +94,18 @@ def capture(rom,planner,out,candidate):
                     fields=list(results[fixture])
                     fields[8]="Need cash: 50"
                     results[fixture]=tuple(fields)
-                press(p,"select");press(p,"b")
+                expected=frame_state(p)
+                # Measure the map-to-preview entry and the average-price
+                # return. Wild dismissal is reached only after a denied
+                # departure, so measure its return instead of resetting
+                # the error by going through map selection again.
+                timing={}
+                if fixture!="voyage-wild":
+                    press(p,"b",settle=80)
+                    timing["map"]=measure(p,"a",expected)
+                press(p,"select",settle=80)
+                timing["prices"]=measure(p,"b",expected)
+                timings[fixture]=timing
                 assert p.screen.image.convert("RGB").tobytes()==image.tobytes()
                 if candidate and fixture.endswith("-blocked"):
                     press(p,"a",settle=1200)
@@ -82,14 +113,14 @@ def capture(rom,planner,out,candidate):
                 press(p,"b");press(p,"b")
                 assert cartridge(p)==saved
             finally:p.stop(save=False)
-    return results
+    return results,timings
 
 if __name__=="__main__":
     cli=argparse.ArgumentParser()
     for arg in ("baseline","candidate","planner","output"):cli.add_argument(arg,type=Path)
     a=cli.parse_args()
-    old=capture(a.baseline,a.planner,a.output/"before",False)
-    new=capture(a.candidate,a.planner,a.output/"after",True)
+    old,old_times=capture(a.baseline,a.planner,a.output/"before",False)
+    new,new_times=capture(a.candidate,a.planner,a.output/"after",True)
     sheet=Image.new("RGB",(640,288*len(FIXTURES)),(8,20,38))
     for i,key in enumerate(FIXTURES):
         for x,side in enumerate(("before","after")):
@@ -97,4 +128,19 @@ if __name__=="__main__":
             sheet.paste(im,(320*x,288*i))
     sheet.save(a.output/"voyage-before-left-after-right.png")
     assert old==new,(old,new)
-    print("PASS: seven matched native voyage previews, exact fields, correct gauge/footer, roundtrip and no cartridge writes")
+    import json
+    pairs=[]
+    for fixture in FIXTURES:
+        assert old_times[fixture].keys()==new_times[fixture].keys()
+        for entry,b in new_times[fixture].items():
+            a_frames=old_times[fixture][entry]
+            pairs.append((fixture,entry,a_frames,b))
+            print(f"VOYAGE {fixture}/{entry}: {a_frames}f -> {b}f ({a_frames/FPS*1000:.1f} -> {b/FPS*1000:.1f}ms)",flush=True)
+    (a.output/"voyage-latency.json").write_text(json.dumps({
+        "baseline":old_times,"candidate":new_times},indent=2)+"\n")
+    # Preserve the shipping six-frame ceiling and prohibit regressions
+    # against the actual already-optimized predecessor, not an artificial
+    # slow formatter reference. Both measurements require exact final maps.
+    assert all(b<=6 for _,_,a_frames,b in pairs),("six-frame shipping budget",pairs)
+    assert all(b<=a_frames for _,_,a_frames,b in pairs),("voyage latency regression",pairs)
+    print("PASS: seven matched native voyage previews, exact fields, gauge/footer, no writes and no complete-screen latency regression")
