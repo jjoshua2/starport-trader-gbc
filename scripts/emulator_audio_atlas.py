@@ -23,14 +23,16 @@ from pyboy import PyBoy
 from emulator_defeat_test import open_title_menu, open_hub_option, press, screen_lines, title_state
 from emulator_interrupted_save import cartridge
 from emulator_quest_offers_review import configure as configure_production_story
+from emulator_encounter_actions import encounter_options, hub_state
+from emulator_audio_test import check_score_lengths
 
 NR12, NR22, NR43, NR51, NR52 = 0xFF12, 0xFF17, 0xFF22, 0xFF25, 0xFF26
 MUSIC, EFFECT, NOISE, MASTER = 0x05, 0x02, 0x08, 0x80
 # Full loop lengths in delivered VBlanks, plus a little boundary padding.
 THEMES = {
-    "title": (0x34, 400), "dock": (0x35, 960),
-    "navigation": (0x24, 384), "encounter": (0x23, 320),
-    "quest": (0x33, 448), "victory": (0x45, 384),
+    "title": (0x34, 800), "dock": (0x35, 1920),
+    "navigation": (0x24, 768), "encounter": (0x23, 640),
+    "quest": (0x33, 896), "victory": (0x45, 384),
     "retirement": (0x36, 512), "defeat": (0x32, 512),
 }
 
@@ -224,6 +226,7 @@ class Atlas:
                 "real-market-buy", "real-market-sell", "real-service", "quest-reward",
                 "navigation-click", "buy", "warp", "sell", "service",
                 "equipment", "laser", "shield-impact", "opponent-destruction",
+                "newspaper", "cargo-disposal", "manual-retreat", "pirate-surrender",
             )
         }
         actual = {e["name"] for e in self.entries}
@@ -400,6 +403,20 @@ def capture_music(atlas):
             atlas.theme(p, name, "Resume production-codec " + name + " result")
 
 
+def focus_encounter_option(p, name):
+    """Move to a displayed option without executing the recorded action."""
+    for _ in range(5):
+        options = encounter_options(p)
+        names = [option[0] for option in options]
+        assert name in names, (name, names, screen_lines(p))
+        selected = [option[1] for option in options].index(True)
+        target = names.index(name)
+        if selected == target:
+            return
+        press(p, "down" if target > selected else "up")
+    raise AssertionError(("encounter option not focused", name, screen_lines(p)))
+
+
 def capture_effects(atlas):
     with atlas.session() as p:
         music_off(p)
@@ -438,6 +455,45 @@ def capture_effects(atlas):
         require(p, "Total: 25 cr")
         atlas.effect(p, "real-service", "a", "Actual affordable combined fuel and repair", polynomial=0x3B)
         assert screen_lines(p)[4:7] == ["Credits: 0", "Fuel: 14/14", "Hull: 95/100"], screen_lines(p)
+    # Actual uncommon outcomes, isolated from random travel length by the
+    # same production-codec fixtures already used by the gameplay tests.
+    with atlas.session("--news-browse") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        buttons(p, "select", "select")
+        require(p, "PORT NEWSPAPER")
+        require(p, "A: BUY")
+        atlas.effect(p, "newspaper", "a", "Actual manual newspaper purchase", polynomial=0x12)
+        require(p, "HEADLINE 1")
+    with atlas.session("--market-unquoted-good") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        open_hub_option(p, "MARKET")
+        buttons(p, "right", "up")
+        rows = screen_lines(p)
+        assert rows[13].startswith(">") and rows[13].split()[-1] == "1", rows
+        credits = int(rows[2].split(":")[-1])
+        press(p, "select")
+        require(p, "Dump: Robots")
+        atlas.effect(p, "cargo-disposal", "a", "Paid disposal of an unquoted commodity", polynomial=0x54)
+        rows = screen_lines(p)
+        assert rows[13].split()[-1] == "0" and int(rows[2].split(":")[-1]) == credits - 15, rows
+    with atlas.session("--continuous-flee") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        require(p, "Battle round: 0")
+        focus_encounter_option(p, "FLEE")
+        atlas.effect(p, "manual-retreat", "a", "Actual manual retreat attempt", polynomial=0x65)
+        require(p, "Battle round: 1")
+        require(p, "> FLEE")
+    with atlas.session("--enc-action-surrender") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        require(p, "PIRATE SHIP")
+        focus_encounter_option(p, "SURRENDER CARGO")
+        atlas.effect(p, "pirate-surrender", "a", "Actual cargo surrender to a pirate", envelope=0x74)
+        require(p, "Cargo surrendered")
+        assert hub_state(p) == (1000, 0), screen_lines(p)
     with atlas.session("--campaign-lottery") as p:
         music_off(p)
         press(p, "a", settle=1200)
@@ -505,6 +561,13 @@ def main():
     # configuration as emulator_production_quests.py; never infer labels
     # from an arbitrary map or disable the actual tile/art assertions.
     configure_production_story(10, True)
+    check_score_lengths()
+    # Ensure capture lengths stay synchronized with the exact source score.
+    import re
+    score = (Path(__file__).resolve().parents[1] / "src/audio.c").read_text()
+    declared = {name: (int(envelope, 16), int(length)) for name, envelope, length in
+                re.findall(r"\{(\w+)_melody,\s*\1_bass,\s*(0x[0-9a-f]+)u,\s*(\d+)u\}", score)}
+    assert THEMES == declared, ("stale atlas loop metadata", THEMES, declared)
     atlas = Atlas(args.rom, args.planner, args.output, args.commit)
     try:
         capture_music(atlas)

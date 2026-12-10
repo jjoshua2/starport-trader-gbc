@@ -160,6 +160,9 @@ typedef struct {
 #define PULSE_D5  1825u
 #define PULSE_EB5 1837u
 #define PULSE_E5  1849u
+#define PULSE_F5  1860u
+#define PULSE_G5  1881u
+#define PULSE_A5  1899u
 
 #define WAVE_A2  1452u
 #define WAVE_BB2 1486u
@@ -170,7 +173,7 @@ typedef struct {
 #define WAVE_F3  1673u
 #define WAVE_G3  1714u
 
-/* Eight bars of dock music, four 30-frame beats per bar in both voices. */
+/* Sixteen bars of dock music, four 30-frame beats per bar; A/B phrases. */
 static const STMusicNote dock_melody[] = {
     {PULSE_D4,30u}, {PULSE_F4,15u}, {PULSE_A4,15u}, {PULSE_E5,45u}, {0u,15u},
     {PULSE_D5,30u}, {PULSE_C5,30u}, {PULSE_A4,30u}, {0u,30u},
@@ -180,6 +183,15 @@ static const STMusicNote dock_melody[] = {
     {PULSE_E5,30u}, {PULSE_D5,15u}, {PULSE_A4,15u}, {PULSE_C5,45u}, {0u,15u},
     {PULSE_BB4,30u}, {PULSE_A4,30u}, {PULSE_G4,30u}, {PULSE_E4,30u},
     {PULSE_CS4,30u}, {PULSE_E4,30u}, {PULSE_A4,30u}, {0u,30u},
+    /* B section: original contrasting phrase, then return to A. */
+    {PULSE_F4,15u}, {PULSE_A4,15u}, {PULSE_C5,30u}, {PULSE_D5,30u}, {PULSE_F5,30u},
+    {PULSE_E5,30u}, {PULSE_D5,15u}, {PULSE_C5,15u}, {PULSE_A4,45u}, {0u,15u},
+    {PULSE_G4,30u}, {PULSE_BB4,15u}, {PULSE_D5,15u}, {PULSE_G5,30u}, {PULSE_F5,30u},
+    {PULSE_E5,30u}, {PULSE_C5,30u}, {PULSE_G4,30u}, {0u,30u},
+    {PULSE_A4,15u}, {PULSE_C5,15u}, {PULSE_D5,30u}, {PULSE_F5,30u}, {PULSE_E5,30u},
+    {PULSE_D5,30u}, {PULSE_BB4,30u}, {PULSE_G4,45u}, {0u,15u},
+    {PULSE_CS4,30u}, {PULSE_E4,30u}, {PULSE_A4,30u}, {PULSE_BB4,15u}, {PULSE_A4,15u},
+    {PULSE_F4,30u}, {PULSE_E4,15u}, {PULSE_D4,15u}, {PULSE_A4,30u}, {0u,30u},
     {0u,0u}
 };
 static const STMusicNote dock_bass[] = {
@@ -191,15 +203,29 @@ static const STMusicNote dock_bass[] = {
     {WAVE_F3,60u}, {WAVE_C3,30u}, {WAVE_F3,30u},
     {WAVE_BB2,60u}, {WAVE_G3,30u}, {WAVE_E3,30u},
     {WAVE_A2,60u}, {WAVE_E3,30u}, {WAVE_A2,30u},
+    /* B section: original contrasting phrase, then return to A. */
+    {WAVE_D3,60u}, {WAVE_F3,30u}, {WAVE_A2,30u},
+    {WAVE_F3,60u}, {WAVE_C3,30u}, {WAVE_E3,30u},
+    {WAVE_G3,60u}, {WAVE_D3,30u}, {WAVE_BB2,30u},
+    {WAVE_C3,60u}, {WAVE_G3,30u}, {WAVE_E3,30u},
+    {WAVE_D3,60u}, {WAVE_A2,30u}, {WAVE_F3,30u},
+    {WAVE_G3,60u}, {WAVE_BB2,30u}, {WAVE_D3,30u},
+    {WAVE_A2,60u}, {WAVE_E3,30u}, {WAVE_A2,30u},
+    {WAVE_D3,60u}, {WAVE_A2,30u}, {WAVE_A2,30u},
     {0u,0u}
 };
 
-/* Four bars of encounter music, four 20-frame beats per bar. */
+/* Eight bars of encounter music, four 20-frame beats per bar. */
 static const STMusicNote encounter_melody[] = {
     {PULSE_E4,20u}, {0u,10u}, {PULSE_BB4,10u}, {PULSE_A4,20u}, {0u,20u},
     {PULSE_E4,20u}, {0u,20u}, {PULSE_D5,10u}, {PULSE_B4,10u}, {0u,20u},
     {PULSE_G4,20u}, {0u,10u}, {PULSE_C5,10u}, {PULSE_EB5,20u}, {0u,20u},
     {PULSE_E4,20u}, {0u,20u}, {PULSE_F4,10u}, {PULSE_B4,10u}, {0u,20u},
+    /* B section: original contrasting phrase, then return to A. */
+    {PULSE_E4,10u}, {0u,10u}, {PULSE_E4,10u}, {PULSE_B4,10u}, {PULSE_C5,20u}, {PULSE_BB4,10u}, {0u,10u},
+    {PULSE_G4,20u}, {PULSE_D5,10u}, {PULSE_EB5,10u}, {PULSE_D5,20u}, {0u,20u},
+    {PULSE_F4,10u}, {0u,10u}, {PULSE_C5,20u}, {PULSE_B4,10u}, {PULSE_BB4,10u}, {PULSE_A4,20u},
+    {PULSE_B4,20u}, {PULSE_F4,10u}, {PULSE_B4,10u}, {PULSE_E4,20u}, {0u,20u},
     {0u,0u}
 };
 static const STMusicNote encounter_bass[] = {
@@ -207,19 +233,36 @@ static const STMusicNote encounter_bass[] = {
     {WAVE_E3,40u}, {WAVE_B2,20u}, {WAVE_D3,20u},
     {WAVE_G3,40u}, {WAVE_F3,20u}, {WAVE_G3,20u},
     {WAVE_E3,40u}, {WAVE_F3,20u}, {WAVE_B2,20u},
+    /* B section: original contrasting phrase, then return to A. */
+    {WAVE_E3,20u}, {WAVE_B2,20u}, {WAVE_C3,20u}, {WAVE_E3,20u},
+    {WAVE_G3,40u}, {WAVE_D3,20u}, {WAVE_F3,20u},
+    {WAVE_F3,40u}, {WAVE_C3,20u}, {WAVE_B2,20u},
+    {WAVE_E3,40u}, {WAVE_B2,20u}, {WAVE_F3,20u},
     {0u,0u}
 };
-/* Original four-bar scene themes; both voices have exactly equal loop lengths. */
+/* Original scene themes; both voices have exactly equal loop lengths.
+ * Title, navigation and quest have contrasting A/B sections (eight bars).
+ * Ending themes retain their short, intentional four-bar resolution. */
 static const STMusicNote title_melody[] = {
     {PULSE_D4,25u}, {PULSE_A4,25u}, {PULSE_D5,25u}, {PULSE_E5,25u},
     {PULSE_F4,25u}, {PULSE_A4,25u}, {PULSE_C5,25u}, {PULSE_A4,25u},
     {PULSE_G4,25u}, {PULSE_BB4,25u}, {PULSE_D5,25u}, {PULSE_C5,25u},
     {PULSE_E4,25u}, {PULSE_CS4,25u}, {PULSE_D4,35u}, {0u,15u},
+    /* B section: original contrasting phrase, then return to A. */
+    {PULSE_A4,25u}, {PULSE_D5,12u}, {PULSE_F5,13u}, {PULSE_E5,25u}, {PULSE_D5,25u},
+    {PULSE_C5,25u}, {PULSE_A4,25u}, {PULSE_G4,25u}, {PULSE_F4,25u},
+    {PULSE_BB4,25u}, {PULSE_D5,25u}, {PULSE_G5,25u}, {PULSE_F5,25u},
+    {PULSE_E5,25u}, {PULSE_CS4,25u}, {PULSE_D4,35u}, {0u,15u},
     {0u,0u}
 };
 static const STMusicNote title_bass[] = {
     {WAVE_D3,50u}, {WAVE_A2,50u},
     {WAVE_F3,50u}, {WAVE_C3,50u},
+    {WAVE_G3,50u}, {WAVE_BB2,50u},
+    {WAVE_A2,50u}, {WAVE_D3,50u},
+    /* B section: original contrasting phrase, then return to A. */
+    {WAVE_D3,50u}, {WAVE_F3,50u},
+    {WAVE_C3,50u}, {WAVE_F3,50u},
     {WAVE_G3,50u}, {WAVE_BB2,50u},
     {WAVE_A2,50u}, {WAVE_D3,50u},
     {0u,0u}
@@ -229,12 +272,22 @@ static const STMusicNote navigation_melody[] = {
     {PULSE_C5,24u}, {PULSE_A4,24u}, {0u,24u}, {PULSE_G4,24u},
     {PULSE_F4,36u}, {0u,12u}, {PULSE_A4,24u}, {PULSE_D5,24u},
     {PULSE_E5,24u}, {PULSE_B4,24u}, {PULSE_A4,36u}, {0u,12u},
+    /* B section: original contrasting phrase, then return to A. */
+    {PULSE_D5,24u}, {PULSE_A4,12u}, {PULSE_C5,12u}, {PULSE_E5,24u}, {0u,24u},
+    {PULSE_F5,36u}, {PULSE_E5,12u}, {PULSE_D5,24u}, {PULSE_C5,24u},
+    {PULSE_BB4,24u}, {PULSE_G4,24u}, {PULSE_D5,36u}, {0u,12u},
+    {PULSE_E5,24u}, {PULSE_B4,24u}, {PULSE_A4,36u}, {0u,12u},
     {0u,0u}
 };
 static const STMusicNote navigation_bass[] = {
     {WAVE_D3,48u}, {WAVE_A2,48u},
     {WAVE_C3,48u}, {WAVE_G3,48u},
     {WAVE_BB2,48u}, {WAVE_F3,48u},
+    {WAVE_A2,48u}, {WAVE_E3,48u},
+    /* B section: original contrasting phrase, then return to A. */
+    {WAVE_D3,48u}, {WAVE_A2,48u},
+    {WAVE_F3,48u}, {WAVE_C3,48u},
+    {WAVE_G3,48u}, {WAVE_BB2,48u},
     {WAVE_A2,48u}, {WAVE_E3,48u},
     {0u,0u}
 };
@@ -243,12 +296,22 @@ static const STMusicNote quest_melody[] = {
     {PULSE_G4,28u}, {PULSE_D5,28u}, {PULSE_C5,28u}, {0u,28u},
     {PULSE_F4,28u}, {PULSE_A4,28u}, {PULSE_EB5,28u}, {0u,28u},
     {PULSE_B4,28u}, {PULSE_F4,28u}, {PULSE_E4,42u}, {0u,14u},
+    /* B section: original contrasting phrase, then return to A. */
+    {PULSE_B4,28u}, {PULSE_E5,14u}, {PULSE_G5,14u}, {PULSE_F5,28u}, {0u,28u},
+    {PULSE_EB5,28u}, {PULSE_D5,28u}, {PULSE_C5,28u}, {0u,28u},
+    {PULSE_G4,28u}, {PULSE_BB4,14u}, {PULSE_C5,14u}, {PULSE_F5,28u}, {PULSE_E5,28u},
+    {PULSE_B4,28u}, {PULSE_F4,28u}, {PULSE_E4,42u}, {0u,14u},
     {0u,0u}
 };
 static const STMusicNote quest_bass[] = {
     {WAVE_E3,56u}, {WAVE_B2,56u},
     {WAVE_C3,56u}, {WAVE_G3,56u},
     {WAVE_F3,56u}, {WAVE_C3,56u},
+    {WAVE_B2,56u}, {WAVE_E3,56u},
+    /* B section: original contrasting phrase, then return to A. */
+    {WAVE_E3,56u}, {WAVE_B2,56u},
+    {WAVE_C3,56u}, {WAVE_G3,56u},
+    {WAVE_BB2,56u}, {WAVE_F3,56u},
     {WAVE_B2,56u}, {WAVE_E3,56u},
     {0u,0u}
 };
@@ -296,11 +359,11 @@ static const STMusicNote defeat_bass[] = {
 };
 static const STTheme themes[ST_MUSIC_SCENE_COUNT] = {
     {0, 0, 0u, 0u},
-    {dock_melody, dock_bass, 0x35u, 960u},
-    {encounter_melody, encounter_bass, 0x23u, 320u},
-    {title_melody, title_bass, 0x34u, 400u},
-    {navigation_melody, navigation_bass, 0x24u, 384u},
-    {quest_melody, quest_bass, 0x33u, 448u},
+    {dock_melody, dock_bass, 0x35u, 1920u},
+    {encounter_melody, encounter_bass, 0x23u, 640u},
+    {title_melody, title_bass, 0x34u, 800u},
+    {navigation_melody, navigation_bass, 0x24u, 768u},
+    {quest_melody, quest_bass, 0x33u, 896u},
     {victory_melody, victory_bass, 0x45u, 384u},
     {retirement_melody, retirement_bass, 0x36u, 512u},
     {defeat_melody, defeat_bass, 0x32u, 512u}
