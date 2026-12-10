@@ -8,6 +8,11 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 #include <string.h>
+#include "interaction_profile.h"
+ST_PROFILE_POINT(hub_scene)
+ST_PROFILE_POINT(hub_hud)
+ST_PROFILE_POINT(hub_done)
+
 #include "service_ui.h"
 #include "crew.h"
 #include "galaxy_render.h"
@@ -38,6 +43,11 @@ static void amount(uint32_t value){
         if(digit!='0'||started||i==9u){putchar(digit);started=1u;}
     }
 }
+#if defined(ST_ALWAYS_DOUBLE_SPEED) && !defined(ST_VOYAGE_AMOUNT_REFERENCE)
+/* Reuse the existing decimal kernel and GBDK console position across
+ * banks. The interface accepts only a scalar, never a banked pointer. */
+void st_service_print_amount(uint32_t value) ST_GAME_BANKED {amount(value);}
+#endif
 #ifndef ST_SERVICE_REDRAW_REFERENCE
 /* Complete padded fields replace old digits without clearing first.
  * Restrict width where the adjacent cells belong to a gauge or mural. */
@@ -400,7 +410,9 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
 #endif
             st_restore_terminal_landscape();
         }else st_draw_dock_view(g,7u);
+        ST_PROFILE_MARK(hub_scene);
         terminal_hud(g,retained);
+        ST_PROFILE_MARK(hub_hud);
         if(feedback!=ST_ENC_OUTCOME_ADVANCED && feedback!=ST_ENC_OUTCOME_STILL_FIGHTING){
             fill_bkg_rect(0u,6u,20u,1u,0u);
             fill_bkg_rect_attributes(0u,6u,20u,1u,ST_UI_CAUTION);
@@ -418,6 +430,7 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
         st_terminal_sign_focus(selected,1u);
         st_dock_fire_begin(g->ship_type,g->hull,st_game_hull_max(g),
             st_cinematic_reduced_motion());
+        ST_PROFILE_MARK(hub_done);
         return;
     }
     dock_screen_begin();
