@@ -5,6 +5,10 @@
 #include "career.h"
 #include "achievement_live.h"
 #include "audio.h"
+#include "campaign.h"
+#include "news.h"
+#include "recovery.h"
+#include "trade_screen.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -51,6 +55,92 @@ static void notice_finish(STAchNotice *n,STAchView *v){
     unsigned i;
     for(i=0u;i<ST_ACH_UI_TOAST_FRAMES-1u;i++)assert(st_ach_live_notice_step(n,v,1u)==ST_ACH_NOTICE_NONE);
     assert(st_ach_live_notice_step(n,v,1u)==ST_ACH_NOTICE_ACK);
+}
+/* Test the actual review wrappers against the uninstrumented engine.
+ * Fixture money/contact states isolate action predicates; no synthetic
+ * success return or award is injected. */
+static uint8_t live_has(const STGame *g,unsigned id){
+    STAchView view;
+    st_ach_live_view(&view,g);return (uint8_t)((view.earned[id>>3]>>(id&7u))&1u);
+}
+static void test_live_actions(void){
+    uint8_t good,target,rc;unsigned n;
+    STGame control;
+    STEncounterSession *session;
+    STAchView view;
+    memset(ram,0,sizeof(ram));select_player(0u);st_scores_clear(&scores);
+    assert(st_game_new(&game,93220u,0u));st_ach_live_start(&game);
+    st_ach_live_view(&view,&game);assert(view.budget==20u);
+    /* Failed pod purchase leaves gameplay and all achievement flags intact. */
+    control=game;assert(st_ach_live_pod(&game)==st_recovery_buy_pod(&control));
+    assert(!memcmp(&control,&game,sizeof(game)) && !live_has(&game,ST_ACH_POD));
+    assert(st_campaign_event(&game)==ST_EVENT_LOTTERY);
+    control=game;assert(st_ach_live_quest(&game)==ST_TRADE_OK && st_campaign_accept(&control)==ST_TRADE_OK);
+    assert(!memcmp(&control,&game,sizeof(game)) && live_has(&game,ST_ACH_LOTTERY));
+    control=game;assert(st_ach_live_news(&game)==ST_TRADE_OK && st_news_buy(&control)==ST_TRADE_OK);
+    assert(!memcmp(&control,&game,sizeof(game)) && live_has(&game,ST_ACH_NEWS));
+    control=game;assert(st_ach_live_news(&game)==ST_TRADE_OK && !memcmp(&control,&game,sizeof(game)));
+    assert(st_game_borrow(&game,500u));control=game;
+    assert(st_ach_live_repay(&game,UINT32_MAX)==st_game_repay(&control,UINT32_MAX));
+    assert(!memcmp(&control,&game,sizeof(game)) && !game.debt && live_has(&game,ST_ACH_DEBT_FREE));
+    game.credits=500000u;game.galaxy.systems[game.current].market.tech=7u;
+    control=game;assert(st_ach_live_pod(&game)==ST_TRADE_OK && st_recovery_buy_pod(&control)==ST_TRADE_OK);
+    assert(!memcmp(&control,&game,sizeof(game)) && live_has(&game,ST_ACH_POD));
+    control=game;
+    assert(st_ach_live_ship(&game,ST_SHIP_GRASSHOPPER,0u)==ST_TRADE_OK && st_game_purchase_ship_selected(&control,ST_SHIP_GRASSHOPPER,0u)==ST_TRADE_OK);
+    assert(!memcmp(&control,&game,sizeof(game)) && live_has(&game,ST_ACH_SHIPWRIGHT));
+    control=game;assert(st_ach_live_equip(&game,ST_EQUIP_WEAPON,0u)==ST_TRADE_OK && st_game_buy_equipment(&control,ST_EQUIP_WEAPON,0u)==ST_TRADE_OK);
+    assert(!memcmp(&control,&game,sizeof(game)) && live_has(&game,ST_ACH_UPGRADE));
+    /* Real warp and real encounter resolution, including arrival deferral. */
+    for(n=0u;n<32u;n++){
+        assert(st_game_new(&game,93220u+n,0u));
+        game.preferences|=ST_PREF_IGNORE_POLICE|ST_PREF_IGNORE_PIRATES|ST_PREF_IGNORE_TRADERS|ST_PREF_IGNORE_ORBIT;
+        for(target=0u;target<ST_SYSTEMS;target++){
+            if(target==game.current || st_is_wormhole_route(&game.galaxy,game.current,target) || !st_within_travel_range(&game.galaxy.systems[game.current],&game.galaxy.systems[target],game.fuel))continue;
+            control=game;rc=st_game_travel(&control,target);
+            if(rc==ST_TRADE_OK && !control.encounter.active && !control.game_over)break;
+        }
+        if(target<ST_SYSTEMS)break;
+    }
+    assert(n<32u && target<ST_SYSTEMS);st_ach_live_start(&game);
+    assert(st_ach_live_travel(&game,target,0u,0u)==ST_TRADE_OK && !memcmp(&control,&game,sizeof(game)));
+    assert(live_has(&game,ST_ACH_FIRST_FLIGHT));
+    /* Rejected warp and cargo actions cannot award or perturb gameplay. */
+    control=game;assert(st_ach_live_travel(&game,game.current,0u,0u)==ST_TRAVEL_INVALID && !memcmp(&control,&game,sizeof(game)));
+    good=ST_GOODS;assert(st_ach_live_dump(&game,good,1u)!=ST_TRADE_OK && !memcmp(&control,&game,sizeof(game)));
+    assert(st_ach_live_save(&game,&scores));
+    assert(st_ach_live_load(&loaded)==ST_RESTORE_OK && !memcmp(&game,&loaded,sizeof(game)));
+    /* A real flee command escapes at low hull then repairs on arrival.
+     * Prepare/cancel rolls back the game and never publishes a flag. */
+    assert(st_game_new(&game,93220u,0u));st_ach_live_start(&game);
+    game.credits=50000u;game.preferences|=ST_PREF_AUTO_REPAIR;game.hull=10u;
+    game.encounter.active=1u;game.encounter.arrival_pending=1u;game.encounter.kind=ST_ENC_PIRATE;
+    session=&game.encounter.session;session->difficulty=0u;session->phase=ST_ENC_ACTIVE;session->hostile=1u;
+    session->opponent.kind=ST_ENC_PIRATE;session->opponent.ship.ship_type=ST_SHIP_GNAT;
+    session->opponent.ship.hull=100u;session->player.hull=game.hull;session->player.max_hull=st_game_hull_max(&game);
+    memset(session->opponent.ship.weapon,-1,sizeof(session->opponent.ship.weapon));
+    loaded=game;control=game;
+    assert(st_game_encounter_action(&control,ST_ENC_ACTION_FLEE)==ST_ENC_OUTCOME_ESCAPED);
+    assert(st_ach_live_prepare_encounter(&game,ST_ENC_ACTION_FLEE)==ST_ENC_OUTCOME_ESCAPED);
+    assert(!memcmp(&control,&game,sizeof(game)) && !live_has(&game,ST_ACH_CLOSE_CALL));
+    assert(!st_ach_live_save(&game,&scores));
+    game=loaded;st_ach_live_cancel_encounter();st_ach_live_commit_encounter(&game);
+    assert(!live_has(&game,ST_ACH_CLOSE_CALL));
+    assert(st_ach_live_prepare_encounter(&game,ST_ENC_ACTION_FLEE)==ST_ENC_OUTCOME_ESCAPED);
+    st_ach_live_commit_encounter(&game);assert(live_has(&game,ST_ACH_CLOSE_CALL));
+    st_ach_live_commit_encounter(&game);assert(!memcmp(&control,&game,sizeof(game)));
+    /* Final result observes the committed ending, not merely a moon purchase. */
+    game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;game.days=199u;
+    assert(st_ach_live_save(&game,&scores) && !live_has(&game,ST_ACH_FIRST_MOON));
+    assert(st_career_finish(&game,&scores,ST_CAREER_CHARTERED));
+    assert(st_ach_live_save(&game,&scores));
+    assert(st_ach_live_load(&loaded)==ST_RESTORE_OK);
+    assert(live_has(&loaded,ST_ACH_FIRST_MOON) && live_has(&loaded,ST_ACH_MOON_BEGINNER) && live_has(&loaded,ST_ACH_QUICK_MOON));
+    assert(live_has(&loaded,ST_ACH_PEACEFUL) && live_has(&loaded,ST_ACH_LOW_COST_MOON));
+    /* The saved flags reflect the same committed record. */
+    assert(st_sram_read_achievements(&state));
+    for(n=0u;n<ST_ACH_COUNT;n++)assert(st_ach_has(state.profile,n)==live_has(&loaded,n));
+    puts("PASS: actual command wrapper parity, known start, canceled vs revealed combat, and committed moon victory");
 }
 int main(void){
     unsigned slot,good;STAchAction action;
@@ -136,7 +226,7 @@ int main(void){
      assert(!st_ach_live_training() && chimes==1u);
      st_ach_live_view(&view,0);assert(view.earned[0]==1u && !view.active);
      assert(!st_save_has_slots(ram[0]));
-     assert(st_game_new(&game,95600u,0u));st_ach_live_start();
+     assert(st_game_new(&game,95600u,0u));st_ach_live_start(&game);
      assert(st_ach_live_save(&game,&scores));
      /* Pending journal completion is offered only from a durable profile. */
      notice_wait(&notice,&notice_view);assert(notice.toast.count==1u && notice.toast.ids[0]==ST_ACH_FLIGHT_SCHOOL);
@@ -168,7 +258,7 @@ int main(void){
      select_player(1u);st_ach_live_view(&view,0);assert(!view.earned[0]);
      assert(!st_ach_live_save(&game,&scores));
      select_player(0u);assert(st_ach_live_load(&loaded)==ST_RESTORE_OK);
-     assert(st_game_new(&game,95601u,0u));st_ach_live_start();
+     assert(st_game_new(&game,95601u,0u));st_ach_live_start(&game);
      assert(st_ach_live_save(&game,&scores));
      st_ach_live_view(&view,&game);assert(view.earned[0]==5u && view.active);
      assert(st_sram_read_achievements(&state) && !st_ach_has(state.career,ST_ACH_OPEN_BUSINESS));
@@ -176,5 +266,6 @@ int main(void){
     puts("PASS: real selected-player SRAM adapter; four profiles, CRC-valid semantic fallback, torn commits, rejection and restore");
     puts("PASS: actual review runtime training, real trade, durable title view, live view and career replacement");
     puts("PASS: live notice waits for committed awards, cancel/profile guard, timed acknowledgment, durable reload");
+    test_live_actions();
     return 0;
 }

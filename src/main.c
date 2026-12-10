@@ -51,6 +51,20 @@
 #include "service_ui.h"
 #include "equipment_ui.h"
 #include "ui_font.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "achievement_controller.h"
+#define st_game_purchase_ship_selected st_ach_live_ship
+#define st_game_buy_equipment st_ach_live_equip
+#define st_game_dump st_ach_live_dump
+#define st_recovery_buy_pod st_ach_live_pod
+#define st_news_buy st_ach_live_news
+#define st_game_repay st_ach_live_repay
+#define st_campaign_accept st_ach_live_quest
+#define st_game_encounter_action st_ach_live_encounter
+#define st_game_encounter_trade_amount st_ach_live_orbit_trade
+#define st_game_encounter_jettison st_ach_live_jettison
+#define st_game_encounter_plunder st_ach_live_plunder
+#endif
 #ifdef ST_MOON_FINALE_PREVIEW
 #include "moon_finale.h"
 #define PAGE_MOON_FINALE 47u
@@ -148,6 +162,10 @@ static void print_credits(uint32_t value) {
 #endif
 
 
+#ifdef ST_ACHIEVEMENT_REVIEW
+#define max_trade_quantity() st_ach_review_quantity(&game,good,enc_good,dumping,tab_sell)
+#define trade_price() st_ach_review_price(&game,good,enc_good,dumping,tab_sell)
+#else
 static uint8_t max_trade_quantity(void){
     uint16_t n;
     if(!dumping)return st_trade_screen_max_quantity(&game,good,tab_sell);
@@ -161,12 +179,17 @@ static uint16_t trade_price(void){
            dumping>=4u ? st_game_encounter_quote(&game,dumping==4u?ST_ENC_ACTION_BUY:ST_ENC_ACTION_SELL,selected) :
            dumping>=2u ? 0u : tab_sell?game.sell_price[selected]:game.buy_price[selected];
 }
+#endif
 /* Keep useful location context. Each screen owns its actual heading;
  * branding belongs to the title art and credits, not ordinary play. */
 static void header(void){
     if(page==PAGE_MAP && !jump_mode){gotoxy(0,0);printf("MAP START: LOCAL");}
     gotoxy(0,1);printf("%s",st_system_names[game.current]);
 }
+#ifdef ST_ACHIEVEMENT_REVIEW
+#define route_target(from,to) st_ach_review_route(&game,jump_mode,to)
+#define choose_target(direction) (target=st_ach_review_target(&game,jump_mode,target,direction))
+#else
 static uint8_t route_target(uint8_t from,uint8_t to){
     (void)from;
     return jump_mode ? to<ST_SYSTEMS && to!=game.current : st_map_is_reachable(&game,to);
@@ -191,6 +214,7 @@ static void choose_target(uint8_t direction){
         if(route_target(game.current,idx)){target=idx;return;}
     }
 }
+#endif
 /* Palette zero is reserved for console characters. */
 static const palette_color_t palette_classic[4] = {
     RGB(31,30,25), RGB(23,26,25), RGB(10,18,22), RGB(2,6,13)
@@ -229,13 +253,25 @@ static void draw(void){
        page!=PAGE_WARP && page!=PAGE_AVERAGE))st_local_cache_reset();
 #endif
 #endif
-    if(arrival_frames || page==PAGE_TITLE || page==PAGE_SETUP || page==PAGE_ENDING ||
-#ifdef ST_MOON_FINALE_PREVIEW
-       page==PAGE_MOON_FINALE ||
-#endif
-       page==PAGE_FLIGHT_HELP || page==PAGE_RANKINGS || page==PAGE_RESTART || page==PAGE_SLOT_SELECT)
+    /* Route music by location and narrative state, not every redraw. */
+    if(arrival_frames || page==PAGE_FLIGHT_HELP)
         st_audio_set_scene(ST_MUSIC_NONE);
-    else st_audio_set_scene(page==PAGE_ENCOUNTER ? ST_MUSIC_ENCOUNTER : ST_MUSIC_DOCK);
+    else if(page==PAGE_ENDING || (page==PAGE_RESTART && restart_origin==PAGE_ENDING)
+#ifdef ST_MOON_FINALE_PREVIEW
+         || page==PAGE_MOON_FINALE
+#endif
+    )st_audio_set_scene(game.game_over==ST_CAREER_CHARTERED ? ST_MUSIC_VICTORY :
+                        game.game_over==ST_CAREER_RETIRED ? ST_MUSIC_RETIREMENT : ST_MUSIC_DEFEAT);
+    else if(page==PAGE_TITLE || page==PAGE_SETUP || page==PAGE_NAME ||
+            page==PAGE_RANKINGS || page==PAGE_SLOT_SELECT ||
+            (page==PAGE_RESTART && (restart_origin==PAGE_TITLE || restart_origin==PAGE_SETUP)))
+        st_audio_set_scene(ST_MUSIC_TITLE);
+    else if(page==PAGE_ENCOUNTER || (page==PAGE_TRADE && dumping>=2u))
+        st_audio_set_scene(ST_MUSIC_ENCOUNTER);
+    else if(page==PAGE_MAP || page==PAGE_WARP || page==PAGE_AVERAGE)
+        st_audio_set_scene(ST_MUSIC_NAVIGATION);
+    else if(page==PAGE_SPECIAL)st_audio_set_scene(ST_MUSIC_QUEST);
+    else st_audio_set_scene(ST_MUSIC_DOCK);
     st_dock_fire_clear();
     st_cinematic_clear();
     st_trade_render_clear();
@@ -524,7 +560,7 @@ static void start_new(void){
         jump_mode=map_local=0u;tracked_world=ST_SYSTEMS;target=game.current;
         page=PAGE_HUB;
 #ifdef ST_ACHIEVEMENT_REVIEW
-        st_ach_live_start();
+        st_ach_live_start(&game);
 #endif
         save_active();maybe_service_tip();
     }else{
@@ -1118,8 +1154,12 @@ static void press(uint8_t key){
 #if defined(ST_LOCAL_CACHE_ENABLED) && !defined(ST_LOCAL_PRECACHE_PREVIEW)
             st_local_cache_reset();
 #endif
+#ifdef ST_ACHIEVEMENT_REVIEW
+            rc=st_ach_live_travel(&game,target,jump_mode,warp_error==ST_TRAVEL_WILD_UNARMED);
+#else
             rc=warp_error==ST_TRAVEL_WILD_UNARMED ? st_game_travel_dismiss_wild(&game,target,jump_mode) :
                 jump_mode ? st_game_singularity(&game,target) : st_game_travel(&game,target);
+#endif
             if(rc==ST_TRADE_OK){
 #ifdef ST_MAP_VISIT_CACHE
                 st_map_visit_reset();

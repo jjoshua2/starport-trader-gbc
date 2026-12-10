@@ -531,7 +531,7 @@ static uint8_t surrender_to_pirate(STGame *g){
     (void)st_game_encounter_next(g);
     return outcome;
 }
-#ifdef ST_ACHIEVEMENT_LAB
+#if defined(ST_ACHIEVEMENT_LAB) || defined(ST_ACHIEVEMENT_REVIEW)
 uint8_t st_game_encounter_action_evidence(STGame *g,uint8_t action,STEncounterEvidence *evidence) ST_ENC_GAME_BANKED {
 #else
 uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
@@ -540,7 +540,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     STEncounterState *e;
     STEncounterTurn t;
     uint8_t phase,result;
-#ifdef ST_ACHIEVEMENT_LAB
+#if defined(ST_ACHIEVEMENT_LAB) || defined(ST_ACHIEVEMENT_REVIEW)
     if(evidence)memset(evidence,0,sizeof(*evidence));
 #endif
     if(!g || !g->encounter.active || g->game_over)return ST_ENC_OUTCOME_INVALID;
@@ -620,7 +620,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     if(!t.accepted)return ST_ENC_OUTCOME_INVALID;
     sync_player(g);
     phase=t.phase;
-#ifdef ST_ACHIEVEMENT_LAB
+#if defined(ST_ACHIEVEMENT_LAB) || defined(ST_ACHIEVEMENT_REVIEW)
     if(evidence)evidence->opponent_destroyed=(uint8_t)(phase==ST_ENC_WON || phase==ST_ENC_BOTH_LOST);
 #endif
     if(phase==ST_ENC_ACTIVE)return ST_ENC_OUTCOME_STILL_FIGHTING;
@@ -645,7 +645,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     }
     if(phase==ST_ENC_IGNORED || phase==ST_ENC_ESCAPED ||
        phase==ST_ENC_OPPONENT_ESCAPED){
-#ifdef ST_ACHIEVEMENT_LAB
+#if defined(ST_ACHIEVEMENT_LAB) || defined(ST_ACHIEVEMENT_REVIEW)
         if(evidence && phase==ST_ENC_ESCAPED){
             evidence->escape_hull=g->hull;
             evidence->escape_max_hull=st_game_hull_max(g);
@@ -660,7 +660,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     return ST_ENC_OUTCOME_INVALID;
 }
 
-#ifdef ST_ACHIEVEMENT_LAB
+#if defined(ST_ACHIEVEMENT_LAB) || defined(ST_ACHIEVEMENT_REVIEW)
 uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     return st_game_encounter_action_evidence(g,action,0);
 }

@@ -110,7 +110,10 @@ jobs:
         if: always()
         with:
           name: integrated-achievement-native-screens
-          path: build/achievement-ui/
+          path: |
+            build/achievement-ui/
+            build/achievement-integrated-review.map
+            build/achievement-integrated-review.noi
   moonshot:
     runs-on: ubuntu-latest
     timeout-minutes: 10

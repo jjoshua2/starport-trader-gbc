@@ -1,5 +1,5 @@
-/* Live selected-profile state. Only accepted market actions are wired in
- * this review build; do not infer victory-style or encounter evidence.
+/* Live selected-profile state and accepted real-command evidence.
+ * Auto combat is explicitly staged until the controller reveals it.
  * GPL-2.0-or-later */
 #ifdef ST_ACHIEVEMENT_REVIEW
 #ifdef __SDCC
@@ -10,28 +10,46 @@
 #include "achievement_live.h"
 #include "sram_gb.h"
 #include "audio.h"
+#include "campaign.h"
+#include "news.h"
+#include "recovery.h"
+#include "trade_screen.h"
 static STAchievementState live;
 /* The last successfully published record (plus the independent training
  * journal). Never celebrate a live-only award after a failed save. */
 static uint8_t durable[ST_ACH_MASK_BYTES];
 static uint8_t live_slot=ST_SAVE_CAREERS;
+static STAchAction prepared_action;
+static STEncounterEvidence prepared_evidence;
+static uint8_t prepared_slot,prepared_result,prepared;
+static void commit(const STAchAction *a,const STGame *g,uint8_t accepted,uint8_t outcome,const STEncounterEvidence *ev){
+    if(live_slot==st_sram_selected_slot())st_ach_action_commit(&live,a,g,accepted,outcome,ev);
+}
 uint8_t st_ach_live_load(STGame *g) ST_ACH_BANKED {
-    uint8_t result=st_sram_load_achievement_profile(g,&live);
+    uint8_t result;
+    prepared=0u;result=st_sram_load_achievement_profile(g,&live);
     live_slot=result?st_sram_selected_slot():ST_SAVE_CAREERS;
     if(result)memcpy(durable,live.profile,sizeof(durable));
     else memset(durable,0,sizeof(durable));
     return result;
 }
-void st_ach_live_start(void) ST_ACH_BANKED {
+void st_ach_live_start(const STGame *g) ST_ACH_BANKED {
     /* The existing replacement path has already attempted semantic recovery.
      * Preserve lifetime data, not any prior captain's career evidence. */
     st_sram_read_achievements(&live);
     st_ach_begin(&live);
     memset(durable,0,sizeof(durable));
-    live_slot=st_sram_selected_slot();
+    live_slot=st_sram_selected_slot();prepared=0u;
+    /* Actual new commander uses the original 20-point allocation. */
+    (void)st_ach_capture_start(&live,g,20u);
 }
 uint8_t st_ach_live_save(const STGame *g,const STHighScores *scores) ST_ACH_BANKED {
-    uint8_t result=st_sram_save_achievement_profile(live_slot,g,scores,&live);
+    uint8_t result;
+    if(!g || prepared || live_slot!=st_sram_selected_slot())return 0u;
+    /* Authoritative completed endings and passive port milestones are
+     * observed before the atomic career+achievement publication. */
+    st_ach_observe(&live,g);
+    result=st_sram_save_achievement_profile(live_slot,g,scores,&live);
     if(result)memcpy(durable,live.profile,sizeof(durable));
     return result;
 }
@@ -40,9 +58,80 @@ uint8_t st_ach_live_trade(STGame *g,uint8_t good,uint16_t quantity,uint8_t sell)
     uint8_t result;
     st_ach_action_capture(&evidence,g,sell?ST_ACH_ACT_SELL:ST_ACH_ACT_BUY,good);
     result=sell?st_game_sell(g,good,quantity):st_game_buy(g,good,quantity);
-    if(live_slot==st_sram_selected_slot())
-        st_ach_action_commit(&live,&evidence,g,result==ST_TRADE_OK,0u,0);
+    commit(&evidence,g,result==ST_TRADE_OK,0u,0);
     return result;
+}
+uint8_t st_ach_live_travel(STGame *g,uint8_t target,uint8_t jump,uint8_t dismiss) ST_ACH_BANKED {
+    STAchAction a;uint8_t result;
+    st_ach_action_capture(&a,g,jump?ST_ACH_ACT_JUMP:ST_ACH_ACT_WARP,target);
+    result=dismiss?st_game_travel_dismiss_wild(g,target,jump):jump?st_game_singularity(g,target):st_game_travel(g,target);
+    commit(&a,g,result==ST_TRADE_OK,0u,0);return result;
+}
+uint8_t st_ach_live_ship(STGame *g,uint8_t ship,uint8_t keep) ST_ACH_BANKED {
+    STAchAction a;uint8_t result;
+    st_ach_action_capture(&a,g,ST_ACH_ACT_SHIP,ship);result=st_game_purchase_ship_selected(g,ship,keep);
+    commit(&a,g,result==ST_TRADE_OK,0u,0);return result;
+}
+uint8_t st_ach_live_equip(STGame *g,uint8_t category,uint8_t item) ST_ACH_BANKED {
+    STAchAction a;uint8_t result;
+    st_ach_action_capture(&a,g,ST_ACH_ACT_EQUIP,item);result=st_game_buy_equipment(g,category,item);
+    commit(&a,g,result==ST_TRADE_OK,0u,0);return result;
+}
+uint8_t st_ach_live_dump(STGame *g,uint8_t good,uint16_t quantity) ST_ACH_BANKED {
+    STAchAction a;uint8_t result;
+    st_ach_action_capture(&a,g,ST_ACH_ACT_OTHER,good);result=st_game_dump(g,good,quantity);
+    commit(&a,g,result==ST_TRADE_OK,0u,0);return result;
+}
+uint8_t st_ach_live_pod(STGame *g) ST_ACH_BANKED {
+    STAchAction a;uint8_t result;
+    st_ach_action_capture(&a,g,ST_ACH_ACT_POD,0u);result=st_recovery_buy_pod(g);
+    commit(&a,g,result==ST_TRADE_OK,0u,0);return result;
+}
+uint8_t st_ach_live_news(STGame *g) ST_ACH_BANKED {
+    STAchAction a;uint8_t result,paid=g->news_paid;
+    st_ach_action_capture(&a,g,ST_ACH_ACT_NEWS,0u);result=st_news_buy(g);
+    commit(&a,g,result==ST_TRADE_OK && !paid && g->news_paid,0u,0);return result;
+}
+uint8_t st_ach_live_quest(STGame *g) ST_ACH_BANKED {
+    STAchAction a;uint8_t result;
+    st_ach_action_capture(&a,g,ST_ACH_ACT_QUEST,0u);result=st_campaign_accept(g);
+    commit(&a,g,result==ST_TRADE_OK,0u,0);return result;
+}
+uint32_t st_ach_live_repay(STGame *g,uint32_t amount) ST_ACH_BANKED {
+    STAchAction a;uint32_t result;
+    st_ach_action_capture(&a,g,ST_ACH_ACT_REPAY,0u);result=st_game_repay(g,amount);
+    commit(&a,g,result!=0u,0u,0);return result;
+}
+uint8_t st_ach_live_prepare_encounter(STGame *g,uint8_t action) ST_ACH_BANKED {
+    st_ach_action_capture(&prepared_action,g,ST_ACH_ACT_ENCOUNTER,0u);
+    prepared_slot=live_slot;
+    prepared_result=st_game_encounter_action_evidence(g,action,&prepared_evidence);
+    prepared=1u;return prepared_result;
+}
+void st_ach_live_commit_encounter(const STGame *g) ST_ACH_BANKED {
+    if(!prepared)return;
+    prepared=0u;
+    if(prepared_slot==live_slot)commit(&prepared_action,g,prepared_result!=ST_ENC_OUTCOME_INVALID,prepared_result,&prepared_evidence);
+}
+void st_ach_live_cancel_encounter(void) ST_ACH_BANKED {prepared=0u;}
+uint8_t st_ach_live_encounter(STGame *g,uint8_t action) ST_ACH_BANKED {
+    uint8_t result=st_ach_live_prepare_encounter(g,action);
+    st_ach_live_commit_encounter(g);return result;
+}
+uint8_t st_ach_live_orbit_trade(STGame *g,uint8_t action,uint8_t good,uint16_t quantity) ST_ACH_BANKED {
+    STAchAction a;uint8_t result;
+    st_ach_action_capture(&a,g,ST_ACH_ACT_ENCOUNTER,0u);result=st_game_encounter_trade_amount(g,action,good,quantity);
+    commit(&a,g,result!=ST_ENC_OUTCOME_INVALID,result,0);return result;
+}
+uint8_t st_ach_live_jettison(STGame *g,uint8_t good,uint16_t quantity) ST_ACH_BANKED {
+    STAchAction a;uint8_t result;
+    st_ach_action_capture(&a,g,ST_ACH_ACT_ENCOUNTER,0u);result=st_game_encounter_jettison(g,good,quantity);
+    commit(&a,g,result!=ST_ENC_OUTCOME_INVALID,result,0);return result;
+}
+uint8_t st_ach_live_plunder(STGame *g,uint8_t good,uint16_t quantity) ST_ACH_BANKED {
+    STAchAction a;uint8_t result;
+    st_ach_action_capture(&a,g,ST_ACH_ACT_ENCOUNTER,0u);result=st_game_encounter_plunder(g,good,quantity);
+    commit(&a,g,result!=ST_ENC_OUTCOME_INVALID,result,0);return result;
 }
 uint8_t st_ach_live_training(void) ST_ACH_BANKED {
     STAchievementState saved;
@@ -70,7 +159,7 @@ void st_ach_live_view(STAchView *v,const STGame *g) ST_ACH_BANKED {
     for(i=0u;i<3u;i++)v->core_clears+=s->scenario_best[i]!=0u;
     if(!g || !g->hull || g->game_over || g->encounter.active || g->encounter.arrival_pending)return;
     v->active=1u;v->difficulty=g->difficulty;v->mode=s->mode;
-    /* No starting-budget proof until all real command paths are wired. */
+    /* Older incomplete review careers retain unknown starting proof. */
     v->budget=s->starting_budget;v->days=g->days;
     v->pirates=s->pirate_victories;v->margin=st_ach_margin_progress(s);
     v->destroyed=s->opponent_destroyed || g->kills;v->large_ship=(s->career_models & ~3u)!=0u;

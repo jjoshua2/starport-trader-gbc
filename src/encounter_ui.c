@@ -18,6 +18,9 @@
 #include "cinematic.h"
 #include "rare_ui.h"
 #include "ui_colors.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "achievement_live.h"
+#endif
 
 /* Last revealed values and private preparation baseline. Canceling an
  * unpublished turn leaves last_loss/last_pause untouched. */
@@ -259,6 +262,9 @@ void st_auto_begin(const STGame *g) ST_GAME_BANKED {
 static uint8_t stop_auto(STGame *g){
     if(auto_pending)copy_auto_game(g,1u);
     auto_pending=0u;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    st_ach_live_cancel_encounter();
+#endif
     return ST_AUTO_STOP;
 }
 uint8_t st_auto_poll(STGame *g,uint8_t act,uint8_t keys,uint8_t hit,
@@ -272,7 +278,11 @@ uint8_t st_auto_poll(STGame *g,uint8_t act,uint8_t keys,uint8_t hit,
         st_auto_capture_begin();
         copy_auto_game(g,0u);
         auto_pending=1u;
+#ifdef ST_ACHIEVEMENT_REVIEW
+        auto_feedback=st_ach_live_prepare_encounter(g,act);
+#else
         auto_feedback=st_game_encounter_action(g,act);
+#endif
         if(auto_feedback==ST_ENC_OUTCOME_STILL_FIGHTING)prepare_auto_hud(g);
         if(st_auto_capture_end() & (uint8_t)~J_RIGHT)return stop_auto(g);
         /* Always take a fresh input sample after potentially lengthy work. */
@@ -288,6 +298,9 @@ uint8_t st_auto_poll(STGame *g,uint8_t act,uint8_t keys,uint8_t hit,
        ((keys&J_RIGHT)?ST_AUTO_FAST_FRAMES:auto_period))return ST_AUTO_WAIT;
     auto_pending=0u;
     *feedback=auto_feedback;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    st_ach_live_commit_encounter(g);
+#endif
     /* This is the authorization/reveal boundary. Continuing results
      * are already formatted. For terminal actions visibly close the stop
      * window before the durable arrival/defeat write and full redraw. */

@@ -5,9 +5,26 @@
 #include "achievement_ui.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
 uint8_t st_ach_live_load(STGame *g) ST_ACH_BANKED;
-void st_ach_live_start(void) ST_ACH_BANKED;
+void st_ach_live_start(const STGame *g) ST_ACH_BANKED;
 uint8_t st_ach_live_save(const STGame *g,const STHighScores *scores) ST_ACH_BANKED;
 uint8_t st_ach_live_trade(STGame *g,uint8_t good,uint16_t quantity,uint8_t sell) ST_ACH_BANKED;
+/* Real command wrappers: preserve the engine's result and use only accepted evidence. */
+uint8_t st_ach_live_travel(STGame *g,uint8_t target,uint8_t jump,uint8_t dismiss) ST_ACH_BANKED;
+uint8_t st_ach_live_ship(STGame *g,uint8_t ship,uint8_t keep) ST_ACH_BANKED;
+uint8_t st_ach_live_equip(STGame *g,uint8_t category,uint8_t item) ST_ACH_BANKED;
+uint8_t st_ach_live_dump(STGame *g,uint8_t good,uint16_t quantity) ST_ACH_BANKED;
+uint8_t st_ach_live_pod(STGame *g) ST_ACH_BANKED;
+uint8_t st_ach_live_news(STGame *g) ST_ACH_BANKED;
+uint32_t st_ach_live_repay(STGame *g,uint32_t amount) ST_ACH_BANKED;
+uint8_t st_ach_live_quest(STGame *g) ST_ACH_BANKED;
+uint8_t st_ach_live_encounter(STGame *g,uint8_t action) ST_ACH_BANKED;
+uint8_t st_ach_live_orbit_trade(STGame *g,uint8_t action,uint8_t good,uint16_t quantity) ST_ACH_BANKED;
+uint8_t st_ach_live_jettison(STGame *g,uint8_t good,uint16_t quantity) ST_ACH_BANKED;
+uint8_t st_ach_live_plunder(STGame *g,uint8_t good,uint16_t quantity) ST_ACH_BANKED;
+/* Prepared auto rounds are private until the actual reveal boundary. */
+uint8_t st_ach_live_prepare_encounter(STGame *g,uint8_t action) ST_ACH_BANKED;
+void st_ach_live_commit_encounter(const STGame *g) ST_ACH_BANKED;
+void st_ach_live_cancel_encounter(void) ST_ACH_BANKED;
 uint8_t st_ach_live_training(void) ST_ACH_BANKED;
 void st_ach_live_view(STAchView *view,const STGame *g) ST_ACH_BANKED;
 void st_ach_live_browse(const STGame *g) ST_ACH_BANKED;

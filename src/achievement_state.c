@@ -324,7 +324,7 @@ void st_ach_observe(STAchievementState *s,const STGame *g) ST_ACH_BANKED {
     }
     if(g->game_over==ST_CAREER_CHARTERED && g->campaign.moon_bought &&
        g->current==ST_EVENT_UTOPIA && g->difficulty<ST_DIFFICULTIES){
-        if(!(s->career_models & ~3u))st_ach_record(s,ST_ACH_LOW_COST_MOON);
+        if(s->starting_budget && !(s->career_models & ~3u))st_ach_record(s,ST_ACH_LOW_COST_MOON);
         st_ach_record(s,ST_ACH_FIRST_MOON);
         /* Only a known, committed start proves a whole-career challenge.
          * Skill training and tonics may change the live skill sum later. */

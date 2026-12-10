@@ -11,6 +11,10 @@
 #include "ui_colors.h"
 #include "recovery.h"
 #include "ui_input.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "achievement_live.h"
+#define st_game_repay st_ach_live_repay
+#endif
 #ifndef ST_BANK_LEDGER_REFERENCE
 #include <string.h>
 #include "ui_text_row.h"
