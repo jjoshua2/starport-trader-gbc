@@ -469,12 +469,21 @@ def screen_lines(emulator):
     rows=[read_console_span(emulator,row,preview=preview).strip() for row in range(18)]
     footer=graphical_footer(emulator,preview)
     if footer is not None:rows[17]=footer
-    if rows[3] in ("CREW CONTRACTS","PERSONNEL ROSTER"):
-        y,palette=(5,2) if rows[3]=="CREW CONTRACTS" else (4,6)
+    if rows[0] in ("CREW CONTRACTS","PERSONNEL ROSTER"):
+        y,palette=3,2 if rows[0]=="CREW CONTRACTS" else 6
         off=0x9800+32*y+18
         if (bytes(emulator.memory[1,off:off+2])==bytes([8|palette])*2
             and all(53<=t<=55 for t in emulator.memory[0,off:off+2])):
             rows[y]=read_console_span(emulator,y,0,18,preview=preview).strip()
+        if rows[0]=="PERSONNEL ROSTER":
+            for y in range(10,15):
+                off=0x9800+32*y
+                if bytes(emulator.memory[1,off:off+5])==bytes([15])*5:
+                    # Only exclude exact declared graphic cells. Empty
+                    # state messages may occupy the entire right span.
+                    has_meter=(bytes(emulator.memory[1,off+15:off+20])==bytes([14])*5
+                               and all(25<=v<=27 for v in emulator.memory[0,off+15:off+20]))
+                    rows[y]=read_console_span(emulator,y,6,9 if has_meter else 14,preview=preview).strip()
     if (footer is not None and rows[0].endswith("Quantity") and
         rows[3].startswith(("Buy: ","Sell: ","Dump: ","Jettison: ","Take: ")) and
         all(bytes(emulator.memory[0,0x9800+32*y:0x9804+32*y]) ==
