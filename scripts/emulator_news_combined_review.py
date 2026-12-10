@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageDraw
 from emulator_defeat_test import boot, press, screen_lines, graphical_footer
-from emulator_trade_panel_review import luminance
+from emulator_focus_contrast import text_contrast
 
 FIXTURES=("news-browse","news-refusal","news-auto","news-paid-long",
           "news-cover-a","news-cover-b")
@@ -33,12 +33,21 @@ def footer(p, label):
     assert tiles[0:2]==bytes([95,0]) and tiles[right:right+2]==bytes([96,0])
     assert attrs==bytes([7])*20
     img=p.screen.image.convert("RGB")
-    colors={color for _,color in img.crop((0,136,160,144)).getcolors()}
-    assert len(colors)==2
-    a,b=sorted(luminance(c) for c in colors)
-    ratio=(b+.05)/(a+.05)
-    assert ratio>=12.0
-    return ratio
+    return text_contrast(img,(0,136,160,144),12.0,label)
+
+
+def newspaper_text_contrast(image,rows):
+    """Measure real pixels in each decoded text row, not decorative art.
+
+    The decoder masks only known bank-1 photo tiles and exact rules.
+    Text rows here contain no photos or ornaments and use two colors.
+    """
+    result={}
+    for y,row in enumerate(rows):
+        if not row:continue
+        minimum=7.0 if row=="Not enough credits" else 12.0
+        result[str(y)]=text_contrast(image,(0,y*8,160,(y+1)*8),minimum,row)
+    return result
 
 
 def run(rom, planner, out, old):
@@ -62,12 +71,14 @@ def run(rom, planner, out, old):
                     image=p.screen.image.convert("RGB")
                     assert image.size==(160,144)
                     ratio=None
+                    text_rows={}
                     if not old:
                         ratio=footer(p,expected)
                         assert rows[0]=="LOCAL EDITION"
+                        text_rows=newspaper_text_contrast(image,rows)
                     file=case+"-"+name+".png"
                     image.save(out/file)
-                    records[case+"-"+name]={"file":file,"rows":rows,"contrast":ratio}
+                    records[case+"-"+name]={"file":file,"rows":rows,"contrast":ratio,"text_contrast":text_rows}
                     return rows
                 if case not in ("news-auto","news-paid-long"):
                     rows=capture("cover",COVER)
@@ -120,7 +131,10 @@ def compare(before, after, out, a, b):
             with Image.open(folder/item["file"]) as img:
                 sheet.paste(img.resize((480,432),Image.Resampling.NEAREST),(8+480*i,26))
         sheet.save(out/(name+".png"))
+    ratios=[ratio for record in b.values() for ratio in record["text_contrast"].values()]
+    assert ratios
     print(f"PASS: {len(a)} matched native newspaper screens, original text/order/cost, shared keycaps and one payment")
+    print(f"PASS: {len(ratios)} native newspaper text rows, minimum {min(ratios):.2f}:1")
 
 
 if __name__=="__main__":

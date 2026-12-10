@@ -42,6 +42,8 @@ jobs:
       - run: make -C baseline -j2
       - name: Compare native newspaper semantics and controls
         run: python scripts/emulator_news_combined_review.py build/starport-trader-preview.gbc baseline/build/starport-trader-preview.gbc build/career-replay-planner review/news
+      - name: Preserve original issue 385 native focus contrast
+        run: python scripts/emulator_focus_contrast.py build/starport-trader-preview.gbc baseline/build/starport-trader-preview.gbc build/career-replay-planner review/focus
       - name: Confirm all trade panels retain their actual native pixels
         run: |
           python scripts/emulator_trade_panel_review.py baseline/build/starport-trader-preview.gbc build/career-replay-planner review/trade-before
