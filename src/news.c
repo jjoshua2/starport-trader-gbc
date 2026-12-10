@@ -24,6 +24,14 @@ static uint8_t is_moon_sale(const STGame *g,uint8_t world){
     for(i=0;i<4u;i++)if(g->campaign.locations[i]==world)return 1u;
     return 0u;
 }
+/* Keep the exact single-story path for NEWS_ROW=0 and the host oracle.
+ * The paired collector is a separate page-publication optimization. */
+#if (!defined(__SDCC) || defined(ST_NEWS_ROW_PREVIEW)) && !defined(ST_NEWS_PAIR_REFERENCE)
+#define ST_NEWS_PAIR_ENABLED 1
+#else
+#define ST_NEWS_PAIR_ENABLED 0
+#endif
+#if ST_NEWS_PAIR_ENABLED
 typedef struct {
     STNewsStory *out;
     uint8_t index,remaining;
@@ -40,6 +48,17 @@ static uint8_t emit(STNewsQuery *query,uint8_t world,uint8_t kind,uint8_t prefix
     ++query->out;
     return 0u;
 }
+#define NEWS_EMIT(world,kind,prefix) emit(&query,world,kind,prefix)
+#define NEWS_DONE count
+#else
+static uint8_t emit(uint8_t *index,STNewsStory *out,uint8_t world,uint8_t kind,uint8_t prefix){
+    if(*index){--*index;return 0u;}
+    out->world=world;out->kind=kind;out->prefix=prefix;
+    return 1u;
+}
+#define NEWS_EMIT(world,kind,prefix) emit(&index,out,world,kind,prefix)
+#define NEWS_DONE 1u
+#endif
 static uint32_t local_flags(const STGame *g,uint8_t event){
     switch(event){
         case ST_EVENT_MEDICINE_DELIVERY:return ST_PORT_NEWS_BIT(ST_PORT_MEDICINE_DELIVERY);
@@ -67,8 +86,12 @@ static uint32_t local_flags(const STGame *g,uint8_t event){
 void st_news_note_local(STGame *g,uint8_t event) ST_GAME_BANKED {
     g->port_news|=local_flags(g,event);
 }
+#if ST_NEWS_PAIR_ENABLED
 static uint8_t collect_stories(const STGame *g,uint8_t index,STNewsStory *out,uint8_t count){
     STNewsQuery query;
+#else
+uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BANKED {
+#endif
     uint16_t seed=g->days ? g->days : (uint16_t)362436069UL;
     uint8_t i,kind,prefix,real_news=0u,seen=0u;
     uint32_t flags;
@@ -77,56 +100,58 @@ static uint8_t collect_stories(const STGame *g,uint8_t index,STNewsStory *out,ui
     /* Local scripted headlines from SystemInfoEvent.c, derived from the
      * current quest state. Hide the stolen-ship offer when the player
      * cannot accept it (the documented Android correction). */
+#if ST_NEWS_PAIR_ENABLED
     query.out=out;query.index=index;query.remaining=count;
+#endif
     kind=st_campaign_event(g);
     flags=g->port_news|local_flags(g,kind);
     for(i=0u;i<4u;i++)if(flags&ST_PORT_NEWS_BIT(ST_PORT_DRAGONFLY_OFFER+i)){
-        if(emit(&query,g->current,ST_NEWS_DRAGONFLY,i))return count;
+        if(NEWS_EMIT(g->current,ST_NEWS_DRAGONFLY,i))return NEWS_DONE;
     }
     if(g->current==ST_BOSS_ZALKON && g->dragonfly_status==4u)
-        if(emit(&query,g->current,ST_NEWS_DRAGONFLY,4u))return count;
+        if(NEWS_EMIT(g->current,ST_NEWS_DRAGONFLY,4u))return NEWS_DONE;
     if(g->current==ST_BOSS_ACAMAR && g->monster_status==1u)
-        if(emit(&query,g->current,ST_NEWS_MONSTER,0u))return count;
+        if(NEWS_EMIT(g->current,ST_NEWS_MONSTER,0u))return NEWS_DONE;
     if(flags&ST_PORT_NEWS_BIT(ST_PORT_MONSTER_REWARD))
-        if(emit(&query,g->current,ST_NEWS_BOSS_WIN,0u))return count;
+        if(NEWS_EMIT(g->current,ST_NEWS_BOSS_WIN,0u))return NEWS_DONE;
     if(flags&ST_PORT_NEWS_BIT(ST_PORT_DRAGONFLY_REWARD))
-        if(emit(&query,g->current,ST_NEWS_BOSS_WIN,1u))return count;
+        if(NEWS_EMIT(g->current,ST_NEWS_BOSS_WIN,1u))return NEWS_DONE;
     if(flags&ST_PORT_NEWS_BIT(ST_PORT_SCARAB_OFFER))
-        if(emit(&query,g->current,ST_NEWS_SCARAB,0u))return count;
+        if(NEWS_EMIT(g->current,ST_NEWS_SCARAB,0u))return NEWS_DONE;
     if(g->current==g->scarab_exit && g->scarab_status==ST_SCARAB_HUNT)
-        if(emit(&query,g->current,ST_NEWS_SCARAB,1u))return count;
+        if(NEWS_EMIT(g->current,ST_NEWS_SCARAB,1u))return NEWS_DONE;
     if(flags&ST_PORT_NEWS_BIT(ST_PORT_SCARAB_DESTROYED))
-        if(emit(&query,g->current,ST_NEWS_SCARAB,2u))return count;
+        if(NEWS_EMIT(g->current,ST_NEWS_SCARAB,2u))return NEWS_DONE;
     if(flags&ST_PORT_NEWS_BIT(ST_PORT_EXPERIMENT_STOP))
-        if(emit(&query,g->current,ST_NEWS_EXPERIMENT,0u))return count;
+        if(NEWS_EMIT(g->current,ST_NEWS_EXPERIMENT,0u))return NEWS_DONE;
     if(flags&ST_PORT_NEWS_BIT(ST_PORT_EXPERIMENT_FAILED))
-        if(emit(&query,g->current,ST_NEWS_EXPERIMENT,1u))return count;
+        if(NEWS_EMIT(g->current,ST_NEWS_EXPERIMENT,1u))return NEWS_DONE;
     /* Traveler.c adds EXPERIMENTPERFORMED on expiry; this is distinct
      * from Daled's local EXPERIMENTNOTSTOPPED story. */
     if(g->experiment_news&ST_EX_NEWS_FAILURE)
-        if(emit(&query,g->current,ST_NEWS_EXPERIMENT,3u))return count;
+        if(NEWS_EMIT(g->current,ST_NEWS_EXPERIMENT,3u))return NEWS_DONE;
     if(g->experiment_news&ST_EX_NEWS_JUMP){
-        if(emit(&query,g->current,ST_NEWS_EXPERIMENT,2u))return count;
+        if(NEWS_EMIT(g->current,ST_NEWS_EXPERIMENT,2u))return NEWS_DONE;
     }
     for(i=0u;i<6u;i++)if(g->rare_news&(1u<<i)){
-        if(emit(&query,g->current,ST_NEWS_CAPTAIN,i))return count;
+        if(NEWS_EMIT(g->current,ST_NEWS_CAPTAIN,i))return NEWS_DONE;
     }
     if(g->current==ST_EVENT_GEMULON && (g->campaign_extra.invasion==ST_INVASION_FAILED ||
        g->campaign_extra.invasion==ST_INVASION_ACKNOWLEDGED))
         flags|=ST_PORT_NEWS_BIT(ST_PORT_GEMULON_FAILED);
     for(i=0u;i<ST_PORT_LITTER;i++)if(flags&ST_PORT_NEWS_BIT(i))
-        if(emit(&query,g->current,ST_NEWS_EVENT,i))return count;
+        if(NEWS_EMIT(g->current,ST_NEWS_EVENT,i))return NEWS_DONE;
     kind=g->galaxy.systems[g->current].market.status;
     if(kind && kind<=7u){
-        if(emit(&query,g->current,kind,0u))return count;
+        if(NEWS_EMIT(g->current,kind,0u))return NEWS_DONE;
     }
     if(g->police_score<=-30 || g->police_score>=75){
         kind=g->police_score<=-30 ? ST_NEWS_VILLAIN : ST_NEWS_HERO;
         prefix=(uint8_t)roll(&seed,kind==ST_NEWS_VILLAIN ? 4u : 3u);
-        if(emit(&query,g->current,kind,prefix))return count;
+        if(NEWS_EMIT(g->current,kind,prefix))return NEWS_DONE;
     }
     if(flags&ST_PORT_NEWS_BIT(ST_PORT_LITTER))
-        if(emit(&query,g->current,ST_NEWS_EVENT,ST_PORT_LITTER))return count;
+        if(NEWS_EMIT(g->current,ST_NEWS_EVENT,ST_PORT_LITTER))return NEWS_DONE;
 #if !defined(ST_NEWS_SCAN_REFERENCE) && (!defined(__SDCC) || defined(ST_NEWS_SCAN_PREVIEW))
     {
     /* As with the galactic map, resolve the directed exit and bounding
@@ -160,14 +185,14 @@ static uint8_t collect_stories(const STGame *g,uint8_t index,STNewsStory *out,ui
               &g->galaxy.systems[i],st_shiptypes[g->ship_type].fuel_tanks))continue;
 #endif
         if(is_moon_sale(g,i)){
-            if(emit(&query,i,ST_NEWS_MOON,0u))return count;
+            if(NEWS_EMIT(i,ST_NEWS_MOON,0u))return NEWS_DONE;
         }
         if(st_tribble_buyer_at(g,i)){
-            if(emit(&query,i,ST_NEWS_TRIBBLE_BUYER,0u))return count;
+            if(NEWS_EMIT(i,ST_NEWS_TRIBBLE_BUYER,0u))return NEWS_DONE;
         }
         if(kind && kind<=7u && roll(&seed,100u)<=threshold){
             prefix=(uint8_t)roll(&seed,6u);
-            if(emit(&query,i,kind,prefix))return count;
+            if(NEWS_EMIT(i,kind,prefix))return NEWS_DONE;
             real_news=1u;
         }
     }
@@ -181,9 +206,10 @@ static uint8_t collect_stories(const STGame *g,uint8_t index,STNewsStory *out,ui
             prefix=(uint8_t)roll(&seed,4u);
             if(seen&(1u<<prefix))continue;
             seen|=(uint8_t)(1u<<prefix);
-            if(emit(&query,g->current,ST_NEWS_CANNED,prefix))return count;
+            if(NEWS_EMIT(g->current,ST_NEWS_CANNED,prefix))return NEWS_DONE;
         }
     }
+#if ST_NEWS_PAIR_ENABLED
     return (uint8_t)(count-query.remaining);
 }
 uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BANKED {
@@ -193,6 +219,13 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
 uint8_t st_news_story_pair(const STGame *g,uint8_t index,STNewsStory out[2]) ST_GAME_BANKED {
     return collect_stories(g,index,out,2u);
 }
+#else
+    return 0u;
+}
+#endif
+#undef NEWS_EMIT
+#undef NEWS_DONE
+#undef ST_NEWS_PAIR_ENABLED
 uint8_t st_news_buy(STGame *g) ST_GAME_BANKED {
     uint32_t cost=(uint32_t)g->difficulty+1u;
     if(g->game_over || g->encounter.active)return ST_TRADE_UNAVAILABLE;

@@ -3,13 +3,13 @@
  * Reference keeps the original per-world route and distance queries. */
 #include "news.h"
 #define ST_NEWS_SCAN_REFERENCE
+#define ST_NEWS_PAIR_REFERENCE
 #define st_news_story st_news_story_reference
-#define st_news_story_pair st_news_story_pair_reference
 #define st_news_note_local st_news_note_local_reference
 #define st_news_buy st_news_buy_reference
 #include "../src/news.c"
 #undef st_news_story
-#undef st_news_story_pair
+#undef ST_NEWS_PAIR_REFERENCE
 #undef st_news_note_local
 #undef st_news_buy
 #include <assert.h>
@@ -36,18 +36,24 @@ int main(void){
                 for(index=0u;index<255u;index++){
                     uint8_t aa=st_news_story(&game,(uint8_t)index,&a);
                     uint8_t bb=st_news_story_reference(&game,(uint8_t)index,&b);
-                    STNewsStory pair[2],following;
-                    uint8_t count=st_news_story_pair(&game,(uint8_t)index,pair);
+                    STNewsStory pair[4],following;
+                    uint8_t count;
+                    memset(pair,0xa5,sizeof(pair));
+                    count=st_news_story_pair(&game,(uint8_t)index,pair+1);
+                    assert(pair[0].world==0xa5u && pair[0].kind==0xa5u && pair[0].prefix==0xa5u);
+                    assert(pair[3].world==0xa5u && pair[3].kind==0xa5u && pair[3].prefix==0xa5u);
+                    if(count<2u)assert(pair[2].world==0xa5u && pair[2].kind==0xa5u && pair[2].prefix==0xa5u);
+                    if(!count)assert(pair[1].world==0xa5u && pair[1].kind==0xa5u && pair[1].prefix==0xa5u);
                     assert(aa==bb);
                     assert(count<=2u);
                     assert((count!=0u)==(bb!=0u));
                     if(!aa)break;
-                    assert(pair[0].world==b.world && pair[0].kind==b.kind &&
-                           pair[0].prefix==b.prefix);
+                    assert(pair[1].world==b.world && pair[1].kind==b.kind &&
+                           pair[1].prefix==b.prefix);
                     assert((count==2u)==(st_news_story_reference(&game,
                            (uint8_t)(index+1u),&following)!=0u));
-                    if(count==2u)assert(pair[1].world==following.world &&
-                        pair[1].kind==following.kind && pair[1].prefix==following.prefix);
+                    if(count==2u)assert(pair[2].world==following.world &&
+                        pair[2].kind==following.kind && pair[2].prefix==following.prefix);
                     assert(a.world==b.world && a.kind==b.kind && a.prefix==b.prefix);
                     ++stories;
                 }
