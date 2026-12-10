@@ -44,7 +44,8 @@ void st_ui_action_footer(uint8_t a,uint8_t b,uint8_t slot) ST_GAME_BANKED {
     if(slot || !preserve)st_ui_colors_claim();
 }
 /* Each portrait occupies 16 BG0 patterns (192..207); the rule is
- * 208. None overlaps the console, medium font, or mini market icons. */
+ * 208, vertical divider 209. None overlaps the console, medium
+ * font, or mini market icons. */
 static const palette_color_t panel_inks[10][4]={
     {RGB(2,4,10),RGB(6,13,21),RGB(12,23,29),RGB(31,30,25)},
     {RGB(2,4,10),RGB(12,8,7),RGB(23,17,12),RGB(31,27,21)},
@@ -60,6 +61,9 @@ static const palette_color_t panel_inks[10][4]={
 static const palette_color_t panel_rule_ink[4]={RGB(1,3,8),RGB(8,14,23),RGB(12,20,30),RGB(31,30,25)};
 static const uint8_t panel_map[16]={192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207};
 static const uint8_t panel_rule[16]={0,0,0,0,0,0,0,0,0,0,0,0,0,255,0,0};
+static const uint8_t panel_divider[16]={
+    0,16,0,16,0,16,0,16,0,16,0,16,0,16,0,16
+};
 void st_trade_panel_art(uint8_t good) ST_GAME_BANKED {
     if(good>=ST_GOODS)return;
     VBK_REG=VBK_TILES;
@@ -69,7 +73,11 @@ void st_trade_panel_art(uint8_t good) ST_GAME_BANKED {
     fill_bkg_rect_attributes(0u,5u,4u,4u,3u);
     VBK_REG=VBK_TILES;
     set_bkg_data(208u,1u,panel_rule);
+    set_bkg_data(ST_TRADE_PANEL_DIVIDER_TILE,1u,panel_divider);
     set_bkg_palette(2u,1u,panel_rule_ink);
+    fill_bkg_rect(4u,5u,1u,4u,ST_TRADE_PANEL_DIVIDER_TILE);
+    fill_bkg_rect_attributes(4u,5u,1u,4u,2u);
+    VBK_REG=VBK_TILES;
     fill_bkg_rect(0u,2u,20u,1u,208u);
     fill_bkg_rect_attributes(0u,2u,20u,1u,2u);
     VBK_REG=VBK_TILES;

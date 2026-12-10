@@ -373,7 +373,8 @@ def check_impossible_width(p):
 
 
 def sale_colors(p,positive):
-    assert all(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20])==bytes([1])*20 for y in (10,11,17))
+    assert all(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20])==bytes([1])*10+bytes([2])+bytes([6])*9 for y in (10,11))
+    assert bytes(p.memory[1,0x9800+32*17:0x9800+32*17+20])==bytes([4])*20
     attrs=bytes(p.memory[1,0x9800+32*13:0x9800+32*13+20])
     assert attrs==bytes([7])*20,attrs
     colors=p.screen.image.convert("RGB").crop((0,104,160,112)).getcolors()

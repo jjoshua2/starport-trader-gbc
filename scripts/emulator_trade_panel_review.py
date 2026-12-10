@@ -38,8 +38,20 @@ def check_panel(p, good, mode, price):
         off = 0x9800 + 32 * y
         assert bytes(p.memory[0, off:off+4]) == bytes(range(192+4*(y-5), 196+4*(y-5)))
         assert bytes(p.memory[1, off:off+4]) == bytes([3])*4
-        assert p.memory[0, off+4] == 0, "No gutter beside portrait"
+        assert p.memory[0, off+4] == 209 and p.memory[1,off+4]==2, "Portrait divider missing"
         assert 16 <= p.memory[0, off+19] <= 25, "Rightmost digit missing"
+    # Verify exact tile ownership and the split card's labels/attributes.
+    divider = glyph_address(p,209)
+    assert bytes(p.memory[0,divider:divider+16])==bytes((0,16))*8
+    for y in (10,11):
+        off=0x9800+32*y
+        assert p.memory[0,off+10]==209
+        assert bytes(p.memory[1,off:off+20])==bytes([1])*10+bytes([2])+bytes([6])*9
+    assert read_console_span(p,10,0,10).strip()=="Quantity"
+    assert read_console_span(p,10,11,9).strip()=="Total"
+    assert bytes(p.memory[1,0x9800+32*3:0x9800+32*3+20])==bytes([5])*20
+    assert bytes(p.memory[0,0x9800+32*16:0x9800+32*16+20])==bytes([208])*20
+    assert bytes(p.memory[1,0x9800+32*16:0x9800+32*16+20])==bytes([2])*20
     at = glyph_address(p, 192)
     assert bytes(p.memory[0, at:at+256]) == patterns[good*256:(good+1)*256]
     off = 0x9800 + 32*17
@@ -59,6 +71,12 @@ def check_panel(p, good, mode, price):
     dark, light = sorted(luminance(c) for c in colors)
     assert (light+.05)/(dark+.05) >= 7, colors
     assert len(set(image.crop((0,40,32,72)).getdata())) >= 3
+    # A genuinely light title/total panel, not just a palette ID.
+    for box in ((0,24,160,32),(88,80,160,96)):
+        colors=image.crop(box).getcolors()
+        background=max(colors)[1]
+        assert luminance(background)>.55,(box,colors)
+        assert max((luminance(background)+.05)/(luminance(c)+.05) for _,c in colors)>=7,(box,colors)
     return image
 
 
@@ -109,7 +127,7 @@ def capture(rom, planner, output, baseline):
                                 assert updated[10] == f"Quantity: 2 / {limit}", updated
                                 assert updated[11] == f"Total: {price*2}", updated
                                 current = p.screen.image.convert("RGB")
-                                for box in ((0,40,32,72),(0,136,160,144)):
+                                for box in ((0,24,160,32),(0,40,40,72),(0,80,160,88),(0,112,160,144)):
                                     assert current.crop(box).tobytes() == image.crop(box).tobytes()
                     assert image.size == (160,144)
                     image.save(output/f"trade-panel-{mode.lower()}-{good:02d}.png")
