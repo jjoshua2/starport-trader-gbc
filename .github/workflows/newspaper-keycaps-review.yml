@@ -1,12 +1,8 @@
 name: Integrated newspaper and trade native review
+# Invoked by the established trade-panel workflow on the consolidated PR.
+# The original #399 branch retains its standalone pull_request trigger.
 on:
-  pull_request:
-    paths:
-      - 'src/**'
-      - 'scripts/**'
-      - 'tests/emulator_career_planner.c'
-      - 'Makefile'
-      - '.github/workflows/newspaper-keycaps-review.yml'
+  workflow_call:
 permissions:
   contents: read
 concurrency:
@@ -14,7 +10,6 @@ concurrency:
   cancel-in-progress: true
 jobs:
   compare:
-    if: github.head_ref == 'ui/newspaper-on-native-keycaps' || github.head_ref == 'ui/academy-action-footers'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
