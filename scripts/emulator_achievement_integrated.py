@@ -6,7 +6,7 @@ import shutil
 import sys
 from emulator_defeat_test import boot, press, screen_lines, open_title_menu, open_hub_option, title_state
 from achievement_screen import achievement_active, achievement_rows, tile_row
-from emulator_defeat_test import read_console_span
+from emulator_defeat_test import read_console_span, glyph_address
 from emulator_interrupted_save import cartridge, select_bank, BANK
 from emulator_autosave_test import buy_available
 
@@ -97,6 +97,69 @@ def check_trade_notice(p):
     snap(p,"restored-port")
 
 
+def exploration(p, seen, visited_name=None):
+    """Check actual chart tile/attribute packets, controls and read-only state."""
+    # Settle unrelated arrival saves and any durable notification acknowledgment.
+    p.tick(1200)
+    open_hub_option(p, "GALAXY MAP")
+    assert screen_lines(p)[2] == "GALAXY MAP SEL:VIEW"
+    route_target = screen_lines(p)[14]
+    before = cartridge(p)
+    press(p, "select")
+    assert screen_lines(p)[2] == "TECH LEVEL SEL:VIEW"
+    press(p, "select")
+    expect(p, "EXPLORE SEL:VIEW", f"Seen:{seen}/120 Left:{120-seen}", "A: Warp B: Back")
+    assert screen_lines(p)[14].startswith(route_target + " ")
+    # Native shape distinctions and independently assigned range palettes.
+    patterns = (
+        "00000000000018001800000000000000", "00000000180024002400180000000000",
+        "000000000018003c003c001800000000", "00000018002400420042002400180000",
+        "000018183c3c7e7e7e7e3c3c18180000", "81814242000018181818000042428181",
+        "8181424218183c3c3c3c181842428181")
+    for tile, pattern in enumerate(patterns, 208):
+        at = glyph_address(p, tile)
+        assert bytes(p.memory[0,at:at+16]) == bytes.fromhex(pattern), tile
+    assert [p.memory[0,0x9860+x] for x in (0,5,11,17)] == [211,210,212,213]
+    assert [p.memory[1,0x9860+x] for x in (0,5,11,17)] == [2,2,3,4]
+    kinds = set()
+    for row in range(4,13):
+        for x in range(1,19):
+            addr = 0x9800+32*row+x
+            tile,attr=p.memory[0,addr],p.memory[1,addr]
+            assert tile in (0,208,209,210,211,212,213,214), (tile,row,x)
+            assert attr == (0 if tile==0 else (1,1,2,2,3,4,4)[tile-208]), (tile,attr)
+            kinds.add(tile)
+    assert kinds & {213,214} and kinds & {212,214}, kinds
+    if seen==1:
+        assert 208 not in kinds and 210 not in kinds and screen_lines(p)[14].endswith(" NEW")
+    if visited_name:
+        for _ in range(120):
+            if screen_lines(p)[14]==visited_name+" SEEN":break
+            press(p,"down",settle=80)
+        else:raise AssertionError((visited_name,screen_lines(p)))
+        snap(p,"explore-visited")
+        if screen_lines(p)[16]=="U/D All  L/R New":
+            press(p,"right")
+            assert screen_lines(p)[14].endswith(" NEW"),screen_lines(p)
+    label=screen_lines(p)[14]
+    if screen_lines(p)[16]=="U/D All  L/R New":
+        assert label.endswith(" NEW"),label
+        press(p,"right");assert screen_lines(p)[14].endswith(" NEW")
+        press(p,"left");assert screen_lines(p)[14]==label,screen_lines(p)
+    else:
+        expect(p,"U/D All  No new")
+        press(p,"right");press(p,"left");assert screen_lines(p)[14]==label,screen_lines(p)
+    snap(p,"explore-"+str(seen))
+    # START still changes scale and preserves the exploration selection.
+    snapshot=visible_map(p,0,18)
+    press(p,"start");assert p.memory[0xff40]&2
+    press(p,"start");assert not p.memory[0xff40]&2 and visible_map(p,0,18)==snapshot
+    press(p,"select");assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
+    press(p,"b");expect(p,"SELECT: PORT INFO")
+    assert cartridge(p)==before,"exploration changed SRAM"
+    print(f"PASS: native exploration chart, {seen}/120 count, reachable unvisited cycling, scale/view return and no writes")
+
+
 def main(source):
     with TemporaryDirectory(prefix="achievement-integrated-") as tmp:
         rom = Path(tmp) / "review.gbc"
@@ -129,6 +192,7 @@ def main(source):
             select_bank(p, 1, 0)
             press(p, "start", settle=6000)
             expect(p, "Credits: 1000")
+            exploration(p,1)
             open_hub_option(p, "MARKET")
             buy_available(p)
             press(p, "b", settle=40)

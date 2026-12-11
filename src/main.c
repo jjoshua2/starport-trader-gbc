@@ -1085,7 +1085,11 @@ static void press(uint8_t key){
             if(st_main_jump_mode){
                 uint8_t count=10u;
                 while(count--)choose_target((key & J_RIGHT)!=0u);
+#ifdef ST_ACHIEVEMENT_REVIEW
+            }else st_main_target=st_map_side_target(&st_main_game,st_main_target,(key & J_RIGHT)!=0u,st_main_map_local);
+#else
             }else st_main_target=st_map_next_quest(&st_main_game,st_main_target,(key & J_RIGHT)!=0u);
+#endif
         }
         else if((key & J_A) && route_target(st_main_game.current,st_main_target)){
             if(st_main_map_local)st_hide_local_chart();

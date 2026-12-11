@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 from emulator_defeat_test import boot, press, screen_lines, title_state, open_hub_option, save_and_exit_port
 from emulator_encounter_actions import wait_encounter_or_hub, safe_handle, wait_hub
 from emulator_interrupted_save import cartridge, BANK
+from emulator_achievement_integrated import exploration
 
 OUT = Path('build/achievement-ui')
 OUT.mkdir(parents=True, exist_ok=True)
@@ -92,7 +93,7 @@ def main(rom, fixture):
             save_and_exit_port(p);p.stop();p = boot(local)
             press(p, 'a', settle=1200)
             open_log(p);expect(p, 'SURVEY IN PROGRESS', target, origin);close_log(p)
-            warp(p, target);open_log(p);expect(p, 'REPORT READY', 'Return to origin');snap(p, 'report');close_log(p)
+            warp(p, target);exploration(p,2,origin);open_log(p);expect(p, 'REPORT READY', 'Return to origin');snap(p, 'report');close_log(p)
             warp(p, origin);cash, _ = wait_hub(p)
             open_log(p);expect(p, 'REPORT READY', 'A: CLAIM 600 CR')
             press(p, 'a');expect(p, 'ASSIGNMENT COMPLETE', 'Reward received');snap(p, 'claimed')

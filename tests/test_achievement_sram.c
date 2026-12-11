@@ -12,6 +12,7 @@
 #include "trade_screen.h"
 #include "scenario_rules.h"
 #include "map_projection.h"
+#include "achievement_explore.h"
 #include "opponent.h"
 #include <assert.h>
 #include <stdio.h>
@@ -467,6 +468,100 @@ static void test_live_scenarios(void){
     st_ach_live_view(&view,&loaded);assert(view.mode==3u || !view.active);
     puts("PASS: actual career-local NG+ rules, nonrepeating Hard+ retry, embargo quotes/purchases, network routes, scenario rankings and profile guards");
 }
+/* Compare every projected byte coordinate and every reachable-cycle
+ * choice against the ordinary engine, including the reverse network.
+ * Synthetic visited patterns test collision priority independently of
+ * the separate real-command full-map completion below. */
+static void test_explore_chart(void){
+    STExploreChart chart;STSystem s={0};uint8_t expected[ST_EXPLORE_CELLS];
+    unsigned x,y,seed,w,t,d,k,seen,near,at,kind,valid;
+    for(x=0u;x<256u;x++)for(y=0u;y<256u;y++){
+        s.x=(uint8_t)x;s.y=(uint8_t)y;assert(st_explore_cell(&s)==st_map_cell(&s));
+    }
+    for(seed=0u;seed<32u;seed++){
+        assert(st_game_new(&game,98700u+seed,0u));
+        game.current=game.galaxy.wormholes[seed%ST_WORMHOLES];
+        game.galaxy.scenario=seed&1u?ST_RULE_NETWORK:ST_RULE_CLASSIC;
+        game.fuel=(uint8_t)(seed%15u);
+        memset(game.visited,0,sizeof(game.visited));
+        for(w=0u;w<ST_SYSTEMS;w++)if((w+seed)%3u==0u || w==game.current)st_game_mark_visited(&game,(uint8_t)w);
+        loaded=game;
+        for(t=0u;t<=ST_SYSTEMS;t++){
+            memset(expected,0,sizeof(expected));seen=near=0u;
+            for(w=0u;w<ST_SYSTEMS;w++){
+                unsigned v=!!st_game_visited(&game,(uint8_t)w),r=st_map_is_reachable(&game,(uint8_t)w);
+                seen+=v;if(w==game.current)continue;
+                near+=r&&!v;
+                kind=r?(v?ST_EXPLORE_NEAR_SEEN:ST_EXPLORE_NEAR_NEW):(v?ST_EXPLORE_FAR_SEEN:ST_EXPLORE_FAR_NEW);
+                at=st_map_cell(&game.galaxy.systems[w]);if(kind>expected[at])expected[at]=(uint8_t)kind;
+            }
+            at=st_map_cell(&game.galaxy.systems[game.current]);expected[at]=ST_EXPLORE_HOME;
+            valid=t<ST_SYSTEMS && st_map_is_reachable(&game,(uint8_t)t);
+            if(valid){unsigned a=st_map_cell(&game.galaxy.systems[t]);expected[a]=a==at?ST_EXPLORE_BOTH:ST_EXPLORE_TARGET;}
+            st_explore_chart(&game,(uint8_t)t,&chart);
+            assert(chart.seen==seen && chart.reachable_new==near && chart.selected_valid==valid);
+            assert(chart.selected_seen==(valid && !!st_game_visited(&game,(uint8_t)t)));
+            assert(!memcmp(expected,chart.cells,sizeof(expected)));
+            for(d=0u;d<2u;d++){
+                unsigned prev=t<ST_SYSTEMS?t:game.current,result=t;
+                for(k=1u;k<=ST_SYSTEMS;k++){
+                    w=(prev+ST_SYSTEMS+(d?k:ST_SYSTEMS-k))%ST_SYSTEMS;
+                    if(st_map_is_reachable(&game,(uint8_t)w) && !st_game_visited(&game,(uint8_t)w)){result=w;break;}
+                }
+                assert(st_explore_next(&game,(uint8_t)t,(uint8_t)d)==result);
+            }
+        }
+        assert(!memcmp(&game,&loaded,sizeof(game)));
+    }
+    memset(game.visited,255,sizeof(game.visited));
+    st_explore_chart(&game,game.current,&chart);
+    assert(chart.seen==ST_SYSTEMS && !chart.reachable_new && !chart.selected_valid);
+    assert(st_explore_next(&game,game.current,1u)==game.current);
+    puts("PASS: exploration projection 65,536 coordinates; 3,872 exact chart/target states, both directions and network, immutable game, all-seen no-op");
+}
+/* Test-only BFS to nearest unseen world. The game exposes only a single
+ * reachable destination selector; it does not implement a route solver. */
+static uint8_t exploration_step(const STGame *g){
+    uint8_t queue[ST_SYSTEMS],first_step[ST_SYSTEMS],head=0u,tail=0u;
+    unsigned w;uint8_t here;
+    memset(first_step,ST_SYSTEMS,sizeof(first_step));
+    queue[tail++]=g->current;first_step[g->current]=g->current;
+    while(head<tail){
+        here=queue[head++];
+        if(here!=g->current && !st_game_visited(g,here))return first_step[here];
+        for(w=0u;w<ST_SYSTEMS;w++)if(first_step[w]==ST_SYSTEMS &&
+            (st_within_travel_range(&g->galaxy.systems[here],&g->galaxy.systems[w],st_game_fuel_tanks(g)) ||
+             st_is_wormhole_route(&g->galaxy,here,(uint8_t)w))){
+            first_step[w]=here==g->current?(uint8_t)w:first_step[here];queue[tail++]=(uint8_t)w;
+        }
+    }
+    return ST_SYSTEMS;
+}
+static void test_explore_completion(void){
+    unsigned count=0u;uint8_t target,need;STExploreChart chart;
+    memset(ram,0,sizeof(ram));select_player(0u);st_scores_clear(&scores);
+    assert(st_game_new_commander(&game,98800u,0u,10u,1u,1u,8u));
+    assert(st_career_copy_name(game.commander_name,"EXPLORER"));
+    /* Funded survival fixture, not an ordinary economic playthrough. No
+     * visited flags, achievement bits, movement or travel outcome injected. */
+    game.credits=100000UL;game.preferences|=ST_PREF_IGNORE_POLICE|ST_PREF_IGNORE_PIRATES|ST_PREF_IGNORE_TRADERS|ST_PREF_IGNORE_ORBIT;
+    st_ach_live_start(&game);assert(st_ach_live_save(&game,&scores));
+    st_explore_chart(&game,game.current,&chart);assert(chart.seen==1u);
+    while(chart.seen<ST_SYSTEMS && count<1000u){
+        need=st_game_fuel_tanks(&game)-game.fuel;if(need)assert(st_game_refuel(&game,need)==ST_TRADE_OK);
+        if(game.hull<st_game_hull_max(&game))assert(st_game_repair(&game,st_game_hull_max(&game)-game.hull)==ST_TRADE_OK);
+        target=exploration_step(&game);assert(target<ST_SYSTEMS && st_map_is_reachable(&game,target));
+        assert(travel_legacy(target,1u));count++;
+        st_explore_chart(&game,game.current,&chart);
+        assert(st_ach_live_save(&game,&scores));
+        assert(live_has(&game,ST_ACH_CARTOGRAPHER)==(chart.seen==ST_SYSTEMS));
+    }
+    assert(chart.seen==ST_SYSTEMS && !chart.reachable_new);
+    assert(st_ach_live_load(&loaded)==ST_RESTORE_OK && live_has(&loaded,ST_ACH_CARTOGRAPHER));
+    st_explore_chart(&loaded,loaded.current,&chart);assert(chart.seen==ST_SYSTEMS);
+    select_player(1u);assert(!live_has(0,ST_ACH_CARTOGRAPHER));
+    printf("PASS: funded actual travel/encounter/maintenance fixture visited 120/120 in %u voyages, durable Cartographer and profile isolation\n",count);
+}
 int main(void){
     unsigned slot,good;STAchAction action;
     st_sram_restore_selected_slot();assert(st_sram_selected_slot()==0u && !enabled);
@@ -591,6 +686,6 @@ int main(void){
     puts("PASS: real selected-player SRAM adapter; four profiles, CRC-valid semantic fallback, torn commits, rejection and restore");
     puts("PASS: actual review runtime training, real trade, durable title view, live view and career replacement");
     puts("PASS: live notice waits for committed awards, cancel/profile guard, timed acknowledgment, durable reload");
-    test_live_actions();test_live_legacy();test_live_ng();test_port_only_exports();test_live_scenarios();
+    test_live_actions();test_live_legacy();test_live_ng();test_port_only_exports();test_live_scenarios();test_explore_chart();test_explore_completion();
     return 0;
 }
