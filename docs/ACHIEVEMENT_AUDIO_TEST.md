@@ -1,0 +1,15 @@
+# Achievement audio acceptance
+
+The existing achievement branch (#174) already implements a four-note rising fanfare when a durable, coalesced port notification becomes visible. Do not add a second fanfare or play it from the underlying speculative achievement rules.
+
+The separate native test drives the actual review ROM, completes Flight School, creates a real career and buys cargo. With music off, it observes the existing `st_audio_play` symbol using a read-only emulator hook and checks channel-2 status/envelope plus real nonzero PCM. The same test runs under master mute (a request may occur but PCM must stay silent). Interrupt the banner with the D-pad, show the same unacknowledged banner again, let it acknowledge, and cold resume the saved career: none may replay the fanfare. It also verifies durable award checkpoint, foreign-slot isolation and normal header/scenery preservation. Existing visual regression remains unchanged.
+
+When #174 integrates current main, retain the modern channel-4 noise, VBlank sequencing, expanded A/B score tables, 40-clip atlas, combat authorization and reactor-arrival fix. The achievement branch currently predates those audio engine changes; carry its existing appended cue/enum and notice call into the modern engine, with an explicitly silent noise entry for the new cue. Re-run all integrated native checks. Physical listening remains a separate gate. First new test run pending.
+
+### Cold-resume observation and CI follow-up
+
+The earlier native test passed sound-on and master mute on `4e53cc0` ([integrated native log](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/48665445721/job/149577217764)), but its 1,200-frame settling interval was unobserved. The regression now registers both read-only hooks before the resume A input. It requires the single ordinary confirmation to occur before the one actual `st_ach_live_load` call, then monitors every one of the 1,650 frames for a replayed banner, extra audio request, or audible fanfare. Thus a transient replay cannot disappear before observation, even if muted. The achievement workflow now triggers on changes to the test itself. Synchronized the three test-only paths with parent `0d8389c`, whose twenty intervening changed paths were disjoint; the parent branch was not edited. New native CI required.
+
+### Native bank-fit recovery candidate
+
+The strengthened audio test at `04716a5` did not execute: both its integrated review build and the parent build exceeded fixed ROM0 by 336 bytes. The previous 11 achievement jobs and ordinary build passed. This stacked branch now incorporates the exact host-tested relocation `e47e579`, moving only the cold initial-port search and private helpers to bank 77 in achievement review builds; the normal game retains the implementation in galaxy.c. The six relocation blobs are preserved without modification and the parent branch is untouched. Native bank-fit, stack/WRAM, startup timing and actual audio acceptance remain pending. Do not merge into the parent until native acceptance and coordination with its outstanding embargo and current-main integration are complete.
