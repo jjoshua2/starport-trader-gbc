@@ -7,6 +7,8 @@ on:
       - 'src/service_ui.c'
       - 'src/service_ui.h'
       - 'src/galaxy_render.c'
+      - 'src/voyage_ui.c'
+      - 'scripts/emulator_menu_clear_latency.py'
       - 'src/save_codec.c'
       - '.github/workflows/interaction-profile.yml'
   workflow_dispatch:
@@ -30,24 +32,25 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
-      - name: Build current shipping default and identical-clock reference
+      # The old ST_VOYAGE_AMOUNT_REFERENCE flag only affects the
+      # remaining average-price console writer, not the new voyage
+      # tile-packet renderer. Use the exact uninstrumented shipping
+      # layout as the profile control. Real old-ROM speed comparison
+      # is enforced separately by native-voyage-terminal-review.
+      - name: Build current shipping default
         run: |
           set -euo pipefail
           mkdir -p build
-          make ROM=build/interactions-control.gbc CLOCK_POLICY=double GBC_CPPFLAGS=-DST_VOYAGE_AMOUNT_REFERENCE 2>&1 | tee build/interactions-control.log
           make ROM=build/interactions-fast.gbc CLOCK_POLICY=double 2>&1 | tee build/interactions-fast.log
-          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/interactions-{control,fast}.log; then exit 1; fi
-          if cmp -s build/interactions-control.gbc build/interactions-fast.gbc; then exit 1; fi
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/interactions-fast.log; then exit 1; fi
           make build/career-replay-planner
-      - name: Verify selected shipping optimization and exact state parity
-        run: python scripts/emulator_interaction_profile.py build/interactions-fast.gbc build/interactions-control.gbc build/career-replay-planner --unmarked --require-warp-gain
       - name: Build diagnostic markers for the retained shipping path
         run: |
           set -euo pipefail
           make ROM=build/interactions-profile.gbc CLOCK_POLICY=double GBC_CPPFLAGS=-DST_INTERACTION_PROFILE 2>&1 | tee build/interactions-profile.log
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/interactions-profile.log; then exit 1; fi
       - name: Profile shipping native stages without changing hard frame budgets
-        run: python scripts/emulator_interaction_profile.py build/interactions-profile.gbc build/interactions-control.gbc build/career-replay-planner
+        run: python scripts/emulator_interaction_profile.py build/interactions-profile.gbc build/interactions-fast.gbc build/career-replay-planner --voyage-budget
       - name: Full ordinary gameplay regression on shipping default
         timeout-minutes: 8
         run: make ROM=build/interactions-fast.gbc CLOCK_POLICY=double test-emulator-parallel
