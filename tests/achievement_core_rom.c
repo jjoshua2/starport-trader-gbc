@@ -44,6 +44,38 @@ static void prepare_legacy(void){
     check(st_sram_save_achievement_profile(0u,&game,&scores,&ach),29u);
     check(st_sram_load_achievement_profile(&game,&ach)==ST_RESTORE_OK && ach.assignment.phase==ST_LEGACY_OFFER,30u);
 }
+/* Independent two-victory history in family slot 2. Prior victories are
+ * fixture evidence, not claimed controller-driven wins. Publish each new
+ * active career before its real ending so the CRC codec counts it once. */
+static void prepare_impossible_plus(void){
+    STProfileProgress progress;
+    uint8_t run;
+    char name[10];
+    check(st_sram_select_slot(2u),31u);
+    check(st_sram_load_achievement_profile(&game,&ach)==ST_RESTORE_OK,32u);
+    st_scores_clear(&scores);
+    memcpy(name,"PLUS TEST",sizeof(name));
+    for(run=0u;run<3u;run++){
+        check(st_game_new(&game,97100UL+run,0u),33u);
+        check(st_career_copy_name(game.commander_name,name),34u);
+        st_ach_begin(&ach);
+        check(st_ach_capture_start(&ach,&game,20u),35u);
+        memcpy(ach.acknowledged,ach.profile,ST_ACH_MASK_BYTES);
+        check(st_sram_save_achievement_profile(2u,&game,&scores,&ach),36u);
+        if(run<2u){
+            game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;
+            game.days=200u;
+            check(st_career_finish(&game,&scores,ST_CAREER_CHARTERED),37u);
+            st_ach_observe(&ach,&game);
+            check(st_sram_save_achievement_profile(2u,&game,&scores,&ach),38u);
+        }
+    }
+    ENABLE_RAM;SWITCH_RAM(2u);
+    check(st_save_load_progress_slots(&progress,RAM) && progress.moon_victories==2u,39u);
+    DISABLE_RAM;
+    check(st_sram_load_achievement_profile(&game,&ach)==ST_RESTORE_OK && !game.game_over,40u);
+    check(st_sram_select_slot(0u),41u);
+}
 void st_ach_core_fixture(void) __banked {
     uint8_t slot,good,marker;uint32_t first,second;
     DISPLAY_ON;
@@ -99,9 +131,11 @@ void st_ach_core_fixture(void) __banked {
               st_ach_has(ach.profile,ST_ACH_OPEN_BUSINESS)==!(slot&1u),17u);
     }
     prepare_legacy();
+    prepare_impossible_plus();
     DISABLE_RAM;gotoxy(0,1);printf("ACH CORE PASS");
     gotoxy(0,3);printf("4 SLOTS / 2 COPIES");gotoxy(0,5);printf("165 BYTE EXTENSION");
     gotoxy(0,7);printf("LEGACY READY        "); /* erase galaxy progress suffix */
+    gotoxy(0,9);printf("IMP+ READY          ");
     for(;;)wait_vbl_done();
 }
 

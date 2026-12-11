@@ -10,10 +10,10 @@ try:
     for _ in range(100):
         rows = screen_lines(p)
         assert not any(row.startswith("FAIL:") for row in rows), rows
-        if "ACH CORE PASS" in rows:
+        if "ACH CORE PASS" in rows and "IMP+ READY" in rows:
             assert "4 SLOTS / 2 COPIES" in rows and "165 BYTE EXTENSION" in rows and "LEGACY READY" in rows, rows
             if len(sys.argv)>2:Path(sys.argv[2]).write_bytes(cartridge(p))
-            print("PASS: actual GBDK game commands, banked achievement codec, four SRAM profiles torn commit recovery and prepared legacy history")
+            print("PASS: actual GBDK game commands, banked achievement codec, four SRAM profiles torn commit recovery and prepared legacy and two-victory histories")
             break
         p.tick(120)
     else:

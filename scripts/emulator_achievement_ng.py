@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""NG+ actual setup/retirement/rankings; only prior moon win is fixture evidence."""
+"""NG+ actual setup/retirement/rankings; prior moon wins are fixture evidence."""
 import shutil
 import sys
 from pathlib import Path
@@ -138,6 +138,9 @@ def challenge(source, fixture):
             expect(p,'>LEVEL: IMPOSSIBLE')
             press(p,'up');press(p,'right')
             expect(p,'>RULE: Hard+','LEVEL: HARD')
+            # One victory must not expose Impossible+ yet.
+            press(p,'right');expect(p,'>RULE: Classic','LEVEL: IMPOSSIBLE')
+            press(p,'right');expect(p,'>RULE: Hard+','LEVEL: HARD')
             expect_footer(p,'Review','Back')
             snap(p,'challenge-setup')
             press(p,'down');press(p,'right')
@@ -178,6 +181,58 @@ def challenge(source, fixture):
             p.stop(save=False)
 
 
+def impossible_plus(source, fixture):
+    """Two seeded wins; all new selection, retirement and reload use controls."""
+    initial=fixture.read_bytes()
+    with TemporaryDirectory(prefix='ng-impossible-plus-') as tmp:
+        rom=Path(tmp)/'impossible-plus.gbc'
+        shutil.copyfile(source,rom)
+        Path(f'{rom}.ram').write_bytes(initial)
+        p=boot(rom)
+        try:
+            select_bank(p,0,2)
+            press(p,'down');classic_board=expect(p,'CAREER RANKINGS')
+            press(p,'right');expect(p,'NG+ RANKINGS','1. EMPTY')
+            press(p,'b');press(p,'b');setup(p)
+            expect(p,'NG+ 22 points max','Used: 20/22','RULE: Classic')
+            untouched=cartridge(p)
+            press(p,'up');press(p,'up');press(p,'right');expect(p,'>RULE: Hard+')
+            press(p,'right');expect(p,'>RULE: Impossible+','LEVEL: IMPOSSIBLE')
+            expect_footer(p,'Review','Back');snap(p,'impossible-plus-setup')
+            press(p,'down');press(p,'left')
+            expect(p,'>LEVEL: IMPOSSIBLE','Fixed by challenge')
+            press(p,'a');expect(p,'CHALLENGE BRIEF','Impossible+','IMPOSSIBLE+',
+                                'Level: IMPOSSIBLE','Rules last all run.')
+            expect_footer(p,'Continue','Edit');snap(p,'impossible-plus-brief')
+            press(p,'a');rows=expect(p,'UNUSED SKILL POINTS','Used: 20/22','2 points unused','Bonus points stay')
+            assert 'THE PURIST' not in rows,rows
+            press(p,'b');expect(p,'NEW COMMANDER','Used: 20/22')
+            assert cartridge(p)==untouched,'cancelled Impossible+ changed SRAM'
+            # Spend both optional points; no unused-points dialog should follow.
+            press(p,'down');press(p,'right');press(p,'right')
+            expect(p,'Used: 22/22','All points assigned')
+            expect_footer(p,'Review','Back');snap(p,'impossible-plus-full')
+            press(p,'a');expect(p,'CHALLENGE BRIEF','IMPOSSIBLE+')
+            press(p,'a');expect(p,'START A NEW CAREER','career in slot 3?')
+            press(p,'a',settle=6000);expect(p,'Credits: 1000','SELECT: PORT INFO')
+            p.stop();p=boot(rom)
+            press(p,'a',settle=1200);expect(p,'Credits: 1000','SELECT: PORT INFO')
+            open_hub_option(p,'CAREER');press(p,'a');expect(p,'CONFIRM RETIREMENT')
+            press(p,'a',settle=1200);expect(p,'CAREER COMPLETE')
+            press(p,'b',settle=300);rankings(p)
+            expect(p,'1. RETIRED','Impossible+ / 22 pts','2. EMPTY')
+            snap(p,'impossible-plus-ranking')
+            press(p,'b');assert screen_lines(p)==classic_board,screen_lines(p)
+            p.stop();p=boot(rom);rankings(p)
+            expect(p,'1. RETIRED','Impossible+ / 22 pts','2. EMPTY')
+            after=cartridge(p)
+            assert after[:2*BANK]==untouched[:2*BANK] and after[3*BANK:]==untouched[3*BANK:], 'Impossible+ changed another profile'
+            print('PASS: two-win Impossible+ unlock, forced level, cancellation, full 22-point start, cold resume and isolated separate ranking')
+        finally:
+            p.stop(save=False)
+
+
 if __name__=='__main__':
     main(Path(sys.argv[1]),Path(sys.argv[2]))
     challenge(Path(sys.argv[1]),Path(sys.argv[2]))
+    impossible_plus(Path(sys.argv[1]),Path(sys.argv[2]))
