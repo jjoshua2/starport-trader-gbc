@@ -566,7 +566,7 @@ def screen_lines(emulator):
         and bytes(emulator.memory[0,0x9800:0x9803])==bytes([240])*3
         and bytes(emulator.memory[0,0x9811:0x9814])==bytes([240])*3
         and packed_quest_header_ready(emulator)
-        and rows[16]=="U/D Move SEL: Track"
+        and rows[16] in ("U/D Move SEL: Track","L:Legacy SEL: Track")
         and rows[17] in ("A: Track B: Back","A: Untrack B: Back","B: Back")):
         rows[0]=read_console_span(emulator,0,5,9,preview=preview)
         rows[1]=packed_quest_span(emulator,1,0,14,180)+" "+packed_quest_span(emulator,1,14,6,194)

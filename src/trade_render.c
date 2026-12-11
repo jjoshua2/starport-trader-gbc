@@ -187,7 +187,9 @@ static void market_footer(const STGame *g,uint8_t selected,uint8_t selling){
         status==ST_MARKET_DEBT || status==ST_MARKET_NO_FUNDS?3u:2u);
 }
 void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED {
+#ifndef ST_ACHIEVEMENT_REVIEW
     const uint16_t *prices=selling ? g->sell_price : g->buy_price;
+#endif
     const uint16_t *counts=selling ? g->cargo : g->galaxy.systems[g->current].stock;
     uint8_t i;
 #ifdef ST_MARKET_PACKET_FAST
@@ -229,12 +231,19 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
         uint8_t row=(uint8_t)(MARKET_FIRST_ROW+i);
         uint8_t tiles[20]={0},j=2u;
 #endif
+#ifdef ST_ACHIEVEMENT_REVIEW
+        uint16_t port_price=selling?g->sell_price[i]:st_game_port_buy_price(g,i);
+#endif
         uint8_t event=st_trade_local_event(g,i,selling);
         if(event)event_mask|=(uint16_t)(1u<<i);
         tiles[0]=i==selected ? '>'-' ' : event?'!'-' ':0u;
         tiles[1]=(uint8_t)(TILE_COMMODITY+i);
         while(*name && j<10u)tiles[j++]=(uint8_t)(*name++-' ');
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(port_price)decimal_tiles(tiles+10u,port_price,5u);
+#else
         if(prices[i])decimal_tiles(tiles+10u,prices[i],5u);
+#endif
         else tiles[13]=tiles[14]='-'-' ';
         if(counts[i]>=10000u){
             decimal_tiles(tiles+16u,(uint16_t)(counts[i]/1000u),3u);

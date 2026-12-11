@@ -202,7 +202,7 @@ static void market_right5(uint8_t *out,uint16_t value){
 static void normal_detail(const STGame *g,uint8_t good,uint8_t selling){
     uint8_t r[20]={0},n,status=st_trade_screen_status(g,good,selling);
     uint8_t event=st_trade_local_event(g,good,selling);
-    uint16_t owned=g->cargo[good],quote=selling?g->sell_price[good]:g->buy_price[good];
+    uint16_t owned=g->cargo[good],quote=selling?g->sell_price[good]:st_game_port_buy_price(g,good);
     uint32_t interest=0u;
     if(selling && owned){
         uint32_t paid=g->cost_basis[good]/owned;
@@ -237,15 +237,24 @@ static void normal_detail(const STGame *g,uint8_t good,uint8_t selling){
 }
 void st_draw_market_terminal(const STGame *g,uint8_t selected,uint8_t selling,uint8_t resident) ST_GAME_BANKED {
     uint8_t packet[ST_GOODS*ST_TEXT_COLUMNS],*row,i;
+#ifndef ST_ACHIEVEMENT_REVIEW
     const uint16_t *price=selling?g->sell_price:g->buy_price;
+#endif
     const uint16_t *count=selling?g->cargo:g->galaxy.systems[g->current].stock;
     uint16_t events_mask=0u;
     terminal_header(g,selling,0u,resident);
     memset(packet,0,sizeof(packet));
     for(i=0u,row=packet;i<ST_GOODS;i++,row+=ST_TEXT_COLUMNS){
+#ifdef ST_ACHIEVEMENT_REVIEW
+        uint16_t port_price=selling?g->sell_price[i]:st_game_port_buy_price(g,i);
+#endif
         if(i==selected)memcpy(row+1u,profit_selected_map[i],8u);
         else st_text_append(row,1u,name(i));
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(port_price)market_right5(row+9u,port_price);
+#else
         if(price[i])market_right5(row+9u,price[i]);
+#endif
         else st_text_append(row,11u,"---");
         if(st_trade_local_event(g,i,selling)){
             events_mask|=(uint16_t)(1u<<i);row[14u]='!'-' ';

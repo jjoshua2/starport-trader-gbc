@@ -155,6 +155,14 @@ uint8_t st_game_effective_skill(const STGame *g,uint8_t skill) ST_GAME_BANKED;
 uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
                               uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer) ST_GAME_BANKED;
 uint8_t st_game_new(STGame *g, uint32_t seed, uint8_t difficulty) ST_GAME_BANKED;
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* Caller must authorize the budget against the selected profile first. */
+uint8_t st_game_new_commander_budget(STGame *g,uint32_t seed,uint8_t difficulty,
+    uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer,uint8_t budget) ST_GAME_BANKED;
+/* Internal constructor; selected-profile authorization is in achievement_live. */
+uint8_t st_game_new_commander_scenario(STGame *g,uint32_t seed,uint8_t difficulty,
+    uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer,uint8_t budget,uint8_t rule) ST_GAME_BANKED;
+#endif
 void st_game_repair_tick(STGame *g,uint8_t engineer_roll) ST_GAME_BANKED;
 uint8_t st_game_og_reward(STGame *g) ST_GAME_BANKED;
 void st_game_finish_arrival(STGame *g) ST_GAME_BANKED;
@@ -162,6 +170,11 @@ void st_game_begin_encounter_route(STGame *g) ST_ENC_GAME_BANKED;
 void st_game_begin_encounter_route_via(STGame *g,uint8_t wormhole) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
+/* Accepted encounter events are captured before advancing the route. */
+typedef struct { uint16_t escape_hull,escape_max_hull; uint8_t hostile_escape,opponent_destroyed; } STEncounterEvidence;
+#if defined(ST_ACHIEVEMENT_LAB) || defined(ST_ACHIEVEMENT_REVIEW)
+uint8_t st_game_encounter_action_evidence(STGame *g,uint8_t action,STEncounterEvidence *evidence) ST_ENC_GAME_BANKED;
+#endif
 uint8_t st_game_encounter_needs_confirmation(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_back_action(const uint8_t actions[4],uint8_t count) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_action_index(const uint8_t actions[4],uint8_t count,uint8_t action) ST_ENC_GAME_BANKED;
@@ -193,6 +206,14 @@ uint16_t st_game_encounter_trade_limit(const STGame *g,uint8_t action,uint8_t go
 uint8_t st_game_encounter_trade_amount(STGame *g,uint8_t action,uint8_t good,uint16_t amount) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED;
 void st_game_quotes(STGame *g) ST_GAME_BANKED;
+/* Regional export restrictions apply at ports only. Orbital offers and
+ * quote refreshes use the unmasked cached price. Classic builds retain
+ * their original direct access with no extra banked call. */
+#ifdef ST_ACHIEVEMENT_REVIEW
+uint16_t st_game_port_buy_price(const STGame *g,uint8_t good) ST_GAME_BANKED;
+#else
+#define st_game_port_buy_price(g,good) ((g)->buy_price[(good)])
+#endif
 uint8_t st_game_visited(const STGame *g,uint8_t world) ST_GAME_BANKED;
 void st_game_mark_visited(STGame *g,uint8_t world) ST_GAME_BANKED;
 /* Set the police record and update current quotes when its price band changes. */

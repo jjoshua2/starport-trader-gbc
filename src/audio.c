@@ -81,9 +81,13 @@ static const STNote shield[] = {
 static const STNote paper[] = {
     {1881u,2u,0x37u}, {1650u,2u,0x36u}, {1849u,4u,0x35u}, {0u,0u,0u}
 };
+/* Original short rising fanfare on the separate effects channel. */
+static const STNote achievement[] = {
+    {1798u,5u,0x62u}, {1849u,5u,0x62u}, {1881u,5u,0x62u}, {1923u,14u,0x64u}, {0u,0u,0u}
+};
 static const STNote *const cues[ST_AUDIO_CUE_COUNT] = {
     title, move, confirm, cancel, warp, combat,
-    trade, denied, service, equip, quest, alert, evade, win, loss, rescue, land, contact, saved, discard, hit, shield, paper
+    trade, denied, service, equip, quest, alert, evade, win, loss, rescue, land, contact, saved, discard, hit, shield, paper, achievement
 };
 
 typedef struct {
@@ -118,6 +122,7 @@ static const STNoise noise_cues[ST_AUDIO_CUE_COUNT] = {
     {25u, 0x63u, 0x45u}, /* ST_AUDIO_HIT */
     {12u, 0x42u, 0x19u}, /* ST_AUDIO_SHIELD */
     {12u, 0x21u, 0x12u}, /* ST_AUDIO_PAPER */
+    {0u, 0u, 0u}, /* ST_AUDIO_ACHIEVEMENT */
 };
 
 static void noise_for_cue(uint8_t cue) {

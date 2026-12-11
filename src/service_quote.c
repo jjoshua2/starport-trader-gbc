@@ -3,6 +3,9 @@
 #pragma bank 2
 #endif
 #include "service_quote.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "scenario_rules.h"
+#endif
 #include "bank_rules.h"
 #include "crew.h"
 void st_game_service_quote(const STGame *g,uint8_t mode,STServiceQuote *q) ST_GAME_BANKED {
@@ -80,7 +83,7 @@ static uint32_t cargo_reserve(const STGame *g){
     while(left){
         best=0u;chosen=ST_GOODS;
         for(i=0u;i<ST_GOODS;i++){
-            uint16_t price=g->buy_price[i];
+            uint16_t price=st_game_port_buy_price(g,i);
             if(!(seen&(1u<<i)) && world->stock[i] && price && (!best || price<best)){
                 best=price;chosen=i;
             }
@@ -103,17 +106,28 @@ static uint32_t cargo_reserve(const STGame *g){
 static uint16_t departure_cash(const STGame *g,uint8_t *fuel_needed){
     uint8_t i,nearest=ST_SYSTEMS,wormhole=ST_SYSTEMS,cap=st_game_fuel_tanks(g),unit=st_game_fuel_cost(g);
     uint16_t best=(uint16_t)cap*(cap+1u)+1u,cost=UINT16_MAX;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    uint8_t reverse=ST_SYSTEMS;
+#endif
     const STSystem *home=&g->galaxy.systems[g->current];
     *fuel_needed=0u;
     for(i=0u;i<ST_WORMHOLES;i++)if(g->galaxy.wormholes[i]==g->current){
-        wormhole=g->galaxy.wormholes[i+1u==ST_WORMHOLES?0u:i+1u];break;
+        wormhole=g->galaxy.wormholes[i+1u==ST_WORMHOLES?0u:i+1u];
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(g->galaxy.scenario==ST_RULE_NETWORK)reverse=g->galaxy.wormholes[i?i-1u:ST_WORMHOLES-1u];
+#endif
+        break;
     }
     for(i=0u;i<ST_SYSTEMS;i++){
         const STSystem *s=&g->galaxy.systems[i];
         uint8_t dx=home->x>=s->x?home->x-s->x:s->x-home->x;
         uint8_t dy=home->y>=s->y?home->y-s->y:s->y-home->y;
         uint16_t sq;
-        if(i==g->current || i==wormhole || dx>cap || dy>cap)continue;
+        if(i==g->current || i==wormhole ||
+#ifdef ST_ACHIEVEMENT_REVIEW
+            i==reverse ||
+#endif
+            dx>cap || dy>cap)continue;
         sq=st_squared_distance(home,s);
         if(sq<best){best=sq;nearest=i;}
     }

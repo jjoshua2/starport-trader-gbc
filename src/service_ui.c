@@ -529,6 +529,17 @@ static void terminal_hud(const STGame *g,uint8_t retained){
     hub_text_at(1u,17u,"SELECT: PORT INFO",0u);
 #endif
 }
+#ifdef ST_ACHIEVEMENT_REVIEW
+void st_restore_hub_header(const STGame *g) ST_GAME_BANKED {
+    /* No live VRAM reads or scenery uploads. Palette 5 is unused by the
+     * eight terminal maps and the encounter feedback row uses palette 4. */
+    st_ui_restore_dark_danger();
+    VBK_REG=VBK_TILES;
+    fill_bkg_rect_attributes(0u,0u,20u,3u,0u);
+    VBK_REG=VBK_TILES;fill_bkg_rect(0u,0u,20u,3u,0u);
+    terminal_hud(g,ST_HUB_RETAIN_EMPHASIS);
+}
+#endif
 /* Bank the hub renderer separately to leave room for new controller paths. */
 void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retained) ST_GAME_BANKED {
     static const char *const names[]={"MARKET","GALAXY MAP","SHIPYARD","SERVICE","BANK","CAREER"};

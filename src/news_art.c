@@ -11,6 +11,9 @@
 #endif
 #include "cinematic.h"
 #include "audio.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "achievement_live.h"
+#endif
 static const palette_color_t photo_ink[4][4]={
     {RGB(31,30,25),RGB(14,22,25),RGB(24,19,11),RGB(2,4,10)},
     {RGB(31,30,25),RGB(10,16,25),RGB(18,24,28),RGB(2,4,10)},
@@ -119,7 +122,11 @@ uint8_t st_news_input(STGame *g,uint8_t key,uint8_t *index,uint8_t *feedback) ST
     if(key & J_B)return ST_NEWS_INPUT_EXIT;
     if(!g->news_paid){
         if(key & J_A){
+#ifdef ST_ACHIEVEMENT_REVIEW
+            *feedback=st_ach_live_news(g);
+#else
             *feedback=st_news_buy(g);
+#endif
             return *feedback==ST_TRADE_OK?ST_NEWS_INPUT_BOUGHT:ST_NEWS_INPUT_REFUSED;
         }
         return ST_NEWS_INPUT_STAY;

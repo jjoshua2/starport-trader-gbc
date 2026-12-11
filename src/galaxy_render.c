@@ -18,6 +18,9 @@
 #include "trade_screen.h"
 #include "port_ui.h"
 #include "ui_colors.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "achievement_explore.h"
+#endif
 #define TILE_TECH_SHADE 204u /* low/high far, low/high reachable */
 #define TILE_STAR_FAR 208u
 #define TILE_STAR_REACHABLE 209u
@@ -56,7 +59,12 @@ uint8_t st_map_view_next(uint8_t jump,uint8_t jump_ready) ST_RENDER_BANKED {
     /* Preserve the first SELECT as a direct singularity shortcut when ready. */
     if(jump){map_view=ST_MAP_VIEW_TECH;return 0u;}
     if(map_view==ST_MAP_VIEW_ROUTE && jump_ready)return 1u;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(map_view==ST_MAP_VIEW_TECH)map_view=ST_MAP_VIEW_EXPLORE;
+    else map_view=map_view==ST_MAP_VIEW_EXPLORE?ST_MAP_VIEW_ROUTE:ST_MAP_VIEW_TECH;
+#else
     map_view=map_view==ST_MAP_VIEW_TECH?ST_MAP_VIEW_ROUTE:ST_MAP_VIEW_TECH;
+#endif
     return 0u;
 }
 #if defined(ST_MAP_CACHE_REFERENCE) || defined(ST_MAP_RAW_REFERENCE)
@@ -363,7 +371,11 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
     }
 }
 
+#ifdef ST_ACHIEVEMENT_REVIEW
+static void draw_galaxy_base(const STGame *g,uint8_t selected,uint8_t jump,uint8_t tracked){
+#else
 void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8_t tracked) ST_RENDER_BANKED {
+#endif
     uint8_t i,routes,mask=1u,chart[ST_MAP_ROWS*ST_MAP_COLUMNS];
     uint8_t bits[ST_MAP_REACHABLE_BYTES],*byte=bits;
     const STSystem *system=g->galaxy.systems;
@@ -476,7 +488,11 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8
     draw_map_target(g,selected,jump,tracked,chart,0u);
 }
 
+#ifdef ST_ACHIEVEMENT_REVIEW
+static void move_galaxy_base(const STGame *g,uint8_t selected,uint8_t jump,uint8_t tracked){
+#else
 void st_move_galaxy_target(const STGame *g,uint8_t selected,uint8_t jump,uint8_t tracked) ST_RENDER_BANKED {
+#endif
     uint8_t chart[ST_MAP_ROWS*ST_MAP_COLUMNS];
     /* Target-only moves occur on an already-drawn, stationary map.
      * Full entries validate the visit context before retaining either
@@ -485,6 +501,22 @@ void st_move_galaxy_target(const STGame *g,uint8_t selected,uint8_t jump,uint8_t
     draw_map_target(g,selected,jump,tracked,chart,1u);
 }
 
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* Separate stack frames: the exploration view never nests its chart
+ * scratch buffer inside the ordinary route/tech renderer. */
+void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8_t tracked) ST_RENDER_BANKED {
+    if(map_view==ST_MAP_VIEW_EXPLORE)st_draw_explore(g,selected,1u);
+    else draw_galaxy_base(g,selected,jump,tracked);
+}
+void st_move_galaxy_target(const STGame *g,uint8_t selected,uint8_t jump,uint8_t tracked) ST_RENDER_BANKED {
+    if(map_view==ST_MAP_VIEW_EXPLORE)st_draw_explore(g,selected,0u);
+    else move_galaxy_base(g,selected,jump,tracked);
+}
+uint8_t st_map_side_target(const STGame *g,uint8_t selected,uint8_t forward,uint8_t local) ST_RENDER_BANKED {
+    if(!local && map_view==ST_MAP_VIEW_EXPLORE)return st_explore_next(g,selected,forward);
+    return st_map_next_quest(g,selected,forward);
+}
+#endif
 void st_draw_galaxy_map(const STGame *g,uint8_t selected) ST_RENDER_BANKED {
     st_draw_galaxy_map_mode(g,selected,0u,ST_SYSTEMS);
 }
@@ -520,20 +552,28 @@ void st_draw_average_prices(const STGame *g,uint8_t target,uint8_t difference) S
     else {gotoxy(0,3);printf("Resources unknown");}
     gotoxy(0,4);printf(difference?"Vs local buy (est.)":"Average price (est.)");
     for(good=0u;good<ST_GOODS;good++){
+#ifdef ST_ACHIEVEMENT_REVIEW
+        uint16_t port_price=st_game_port_buy_price(g,good);
+#else
+#define port_price (g->buy_price[good])
+#endif
         price=st_game_average_price(g,target,good);
         gotoxy(0,(uint8_t)(5u+good));
-        putchar(price>g->buy_price[good] && g->buy_price[good] &&
+        putchar(price>port_price && port_price &&
             g->galaxy.systems[g->current].stock[good] ? '*' : ' ');
         printf("%s",good==ST_GOOD_CRYSTALS?"Crystals":st_goods[good].name);
         gotoxy(12,(uint8_t)(5u+good));
-        if(!price || (difference && !g->buy_price[good]))printf("---");
+        if(!price || (difference && !port_price))printf("---");
         else {
-            value=(int32_t)price-(difference?g->buy_price[good]:0u);
+            value=(int32_t)price-(difference?port_price:0u);
             if(value<0){putchar('-');value=-value;}
             else if(difference && value)putchar('+');
             amount((uint32_t)value);
         }
     }
+#ifndef ST_ACHIEVEMENT_REVIEW
+#undef port_price
+#endif
     gotoxy(0,15);printf("* Buy below average");
     gotoxy(0,16);printf("A: PRICE / DIFF");
     gotoxy(0,17);printf("B: BACK  FREE: %u",(unsigned)(st_game_cargo_bays(g)-st_game_hold(g)));

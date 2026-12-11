@@ -19,6 +19,9 @@
 #include "ui_font.h"
 #include "map_projection.h"
 #include "quest_log_tiles.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "achievement_live.h"
+#endif
 
 #define ST_QUESTS_PER_PAGE 4u
 #define QUEST_FIRST_ROW 3u
@@ -250,6 +253,12 @@ uint8_t st_draw_campaign_log(const STGame *g,uint8_t cursor,uint8_t tracked,uint
     sprintf(page,"Page %u/%u",(unsigned)((cursor>>2u)+1u),(unsigned)pages);
     sprintf(count,"%u quests",(unsigned)v.count);
     pack_line(0u,15u,20u,220u,page,count,13u,ST_UI_HEADING,ST_UI_HEADING,0u);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    /* Use the existing legend, never overwrite the packed title or art.
+     * Legacy remains a read-only shortcut until the separate dispatch opens. */
+    if(st_ach_live_legacy_available(g,0u))console_text(0u,16u,"L:Legacy SEL: Track");
+    else
+#endif
     console_text(0u,16u,"U/D Move SEL: Track");
     st_ui_color_row(16u,ST_UI_INFO);
     st_ui_action_footer(goal>=ST_SYSTEMS?ST_CTL_NONE:goal==v.tracked?ST_CTL_UNTRACK:ST_CTL_TRACK,ST_CTL_BACK,6u);

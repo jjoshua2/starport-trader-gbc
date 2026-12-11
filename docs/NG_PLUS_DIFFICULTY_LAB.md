@@ -67,3 +67,113 @@ within a build; 20 vs 25 also changes the allocation intentionally.
 The current bots still struggle with financial recovery and piracy.
 A profile that wins less is not automatically fair or appropriately
 balanced. Validate on several policy families and human playtests.
+
+## Distinct modifiers and randomized Hard+ (experimental)
+
+The older Veteran/Elite presets remain diagnostics, not menu tiers. Six
+independent knobs now exist: Warzone uses Elite fleet and equipment rules;
+Trade War adds three percentage points to port purchase spread (not sale
+quotes or RNG); Police State halves the ordinary inspection roll range
+(still at most once per voyage, respecting cloak); Hostile Frontier adds
+two pirate-strength points only in systems already having pirates;
+Scarce Resources increases paid fuel and hull repair unit prices by
+25%, rounded up (nominal resale/insurance valuation unchanged);
+High Stakes raises escape-pod Flea recovery cost from 500 to 1500 credits.
+All values are exploratory. Hard+ selects exactly one of six using an
+independent seed mix before galaxy initialization. A native custom mode
+accepts a bitmask 1..63 on Hard or Impossible. The old Impossible+ combat
+candidate remains reproducible; `impossible-plus-mix` tests a curated
+Warzone/Trade War/High Stakes combination on Impossible with stronger
+crew. Never change original Impossible. Combined achievement-lab binaries
+persist the selected challenge metadata for the career and verify
+challenge completion awards, not classic clears. The engine still uses
+process-local experiment configuration; these are not portable resume
+files or real NG+ unlocks. The CLI and benchmarks deliberately permit
+fresh experimental runs for calibration.
+
+## Simplified scenarios and ultimate candidates (latest experiment)
+
+The previous six-knob product proposal is superseded. The legacy profiles
+remain selectable by explicit diagnostic names (including warzone-legacy,
+trade-war, police-state-legacy, hostile-frontier, scarce-resources,
+high-stakes, hard-plus-six, impossible-plus and impossible-plus-mix).
+These are not player-facing options or achievement modes.
+
+- Warzone: dangerous governments (original pirate strength >=4) get one
+  extra pirate-strength point and stronger ordinary pirate fleets/equipment;
+  quieter systems are unchanged. Police are not made stronger by Warzone.
+- Police State: halve ordinary pirate strength, raise existing police
+  strength by two up to seven, double the usual inspection chances.
+  Lawful traders may benefit. No police introduced into original zero-police
+  governments; existing cloak and once-per-voyage rules remain.
+- Trade Embargo: the western half of the map cannot export Robots; the
+  eastern half cannot export Machines. Existing imports, prices, stock,
+  orbital trade and quest cargo are not changed. The market shows unavailable
+  purchases; future UI must label the public regional rules, not expose hidden
+  prices. Other goods and routes remain viable in principle; measure them.
+- Bonus Wormhole Network: the original directed six-world ring gains its
+  reverse edges, adding route choices with ordinary fuel tax and encounters.
+  Unlock via Time and Space (successful singularity experiment), separate
+  from the Hard+ core draw; ordinary wormhole use is insufficient.
+
+Hard+ discovery is a profile-level unlock on confirmed creation, not a win.
+The strict access model uses actual committed moon victories: one for NG+,
+Hard+ and original Impossible in the post-v1 menu, two for Impossible+.
+The 25-point cap remains. No repeat draws among undiscovered core scenarios;
+when all three are discovered, Hard+ draws from all three so it remains replayable.
+
+Impossible+ v2 and v3 are experimental standalone presets on original
+Impossible: tougher enemy gear/crew, increased pirate presence in already
+dangerous systems and regional embargo rules. v3 adds another opponent ship
+trial. Neither is a final balance commitment. Compare 20/22/25-point merchant
+builds and 20/25-point navy builds plus explorer25 on 200 fresh matched seeds.
+Measure stalls separately from defeat. The bot now estimates public scenario
+route risks and export restrictions; do not compare directly to old six-knob
+rates without matching the policy. No automatic stacking or arbitrary fuel,
+repair or escape-pod cost inflation in the intended preset. A genuinely harder
+but solvable ultimate mode with a useful skill-budget benefit is still the goal.
+
+The owner's expert-human Impossible+ design target is about 50% moon wins
+with 25 starting points. Native bot win rates are not human estimates; use
+solvency and strategy diagnostics before tuning candidate rules further.
+
+## Live career-local rule implementation
+
+The achievement review engine now uses the immutable scenario byte in its own STGalaxy, not the experimental process-global profile. Classic starts have rule zero. The selected-profile constructor authorizes the budget, mode and discovered scenario using committed moon victories; random Hard+ draws undiscovered core scenarios first, then retries among all three indefinitely. Scenario and achievement metadata must agree in the actual review save writer and recovery decoder. The ordinary game's build is unchanged. The unpublished A917 layout is replaced by AA17 (one additional serialized byte on SDCC, no migration).
+
+Warzone applies the documented extra pirate strength in already dangerous governments plus extra ship/gear trials, exclusive ship weights and a chance of filling one spare slot. Police State halves pirate strength, raises existing police presence and halves inspection roll ranges. Trade Embargo blocks the documented regional exports without changing imports, stock or quote RNG, including a defensive check at purchase. Wormhole Network adds reverse edges to travel validation, navigator cursor and bitset, range count, regional newspaper scan and departure-reserve calculation. Impossible+ provisionally implements the v2 candidate (one extra ship and gear trial, stronger ordinary pirate/police crew, regional embargo and increased piracy in dangerous governments); human balance is not established. The separate host diagnostic profiles remain reproducible.
+
+GCC and Clang passed actual selected-player constructor/save, achievement, save-integrity and challenge-lab suites. New fixture tests cover four consecutive Hard+ starts, locked modes, mismatched rule/save rejection, all 120 worlds' quotes and RNG parity, stale-quote rejection, reverse map edges, scenario ranking/ending award separation and family-profile isolation. The moon-endings and experiment achievement used to unlock the test modes are explicitly fixtures. Native GBDK link/resource budgets, controller selection and explicit in-game rule explanations remain to be verified; the existing game menu still selects classic mode only. Do not advertise challenge availability in the ordinary cartridge until these are implemented and accepted.
+
+### Commander setup candidate
+
+The review build now exposes unlocked Rules on a sixth setup row between Engineer and Level. Classic retains the existing difficulty/point controls. Hard+ forces Hard and presents the actual offered core modifier before the unused-points and replacement confirmations; Impossible+ forces Impossible. Discovered individual modifiers remain selectable with the original difficulty control. The preview is read-only and the same setup seed/offer survives cancellation and reopening within that session; confirmed creation or a family-slot switch clears it. The constructor independently validates the offer, access and budget. No persistent bytes or ordinary-build changes. NG+ rankings identify the mode and modifier. Native CI still must validate the controller, ROM banking, cold resume and visual acceptance; the Impossible+ balance remains provisional.
+
+
+### Exploration / Cartographer candidate
+
+In the achievement review build, SELECT cycles the galactic Route, Tech and Explore views (preserving the available singularity shortcut). Explore displays exact visited/remaining world counts and solid/hollow markers, brighter for in-range worlds. Overlapping projected cells prefer reachable, then unseen worlds; the current/selected markers have final priority. Left/Right cycles only reachable unvisited worlds; Up/Down still cycles all reachable worlds. The ordinary local chart and the existing two classic-build views retain their controls. The renderer uses a separate bank-77 scratch frame, no new saved fields, and never changes travel eligibility or discovers hidden resources.
+
+GCC and Clang each passed 65,536 exact coordinate projections, 3,872 chart/target cases, both directions including reverse wormholes, immutable game state and the all-visited no-op. A fixed, funded beginner fixture with 100,000 starting credits and the safe-contact preferences used real travel, encounter, maintenance and save commands to visit all 120 worlds in 171 voyages. Cartographer is absent until the last visit, then persists through cold restore without leaking to another profile. The BFS is test-only; no route solver, grants or changed achievement threshold are added to the game. This establishes functional attainability, not the economics of an ordinary career. Native GBDK link, 160×144 captures and controller/latency acceptance remain pending; no physical-hardware claim.
+
+### Targeted rare-captain and bottle acceptance
+
+A deterministic, funded beginner career (generated seed 98903; 500,000 starting credits) travels to a naturally reachable T7 port, purchases a Hornet, two military lasers and a reflective shield, then chooses long reachable ordinary flights. Original encounter eligibility and random rolls are untouched. GCC and Clang both observe all three captains and both bottles in 164 further voyages: Ahab 11, Conrad 31, Huie 164, old bottle 60, good bottle 51. The live wrapper is compared byte-for-byte with the uninstrumented engine for every reward; inappropriate actions are rejected without changing game state or awards. The test verifies the consumed gift, skill gain, tonic skill-total effect, no award before the accepted action, no repeat eligibility, active-contact save/reload, durable awards and other-profile isolation. This proves naturally rolled encounter availability and accepted reward wiring under an eligible setup, not the time or money required for ordinary careers. No probability, reward, threshold or save-schema changes. Native controller acceptance and broader encounter-rate calibration remain separate.
+
+### Production-clock review cartridge distribution
+
+The `Experimental achievement lab` integrated-native job now tests both
+loading-only and production double-speed clock policies, explicitly checking
+KEY1 on title, after career creation and after cold restore. Keep the ordinary
+ROM and its schema 17 unchanged until full review acceptance. The double-speed
+job publishes `starport-trader-achievement-review-tested-gbc` only after its
+real controller, notification/audio, legacy and NG+ tests pass and the ROM
+SHA-256 still matches the binary compiled before testing. The review artifact
+contains a distinctly named 4 MiB ROM, exact tracked GPL source and license,
+SHA-256 manifest, tested commit, ROM bank budget, CRC-validated review SRAM
+layout summary and rebuild instructions. It does not contain any test SRAM.
+Use a separate emulator save or a backed-up disposable compatible cartridge;
+review schema 0xaa17 is incompatible with the ordinary pre-release format.
+The package is an experimental review build, not v1 software or physical
+acceptance. Actual double-speed native results, visual polish and hardware
+inspection remain required.

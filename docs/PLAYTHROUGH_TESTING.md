@@ -344,6 +344,248 @@ cannot enable these rules; the standard simulator and all five legacy
 modes remain unchanged. The lab uses an ephemeral in-memory save and
 ranking for the existing invariants, not a released NG+ save format.
 
+## Revision 3 — liquidity and mixed cargo experiment (#137)
+
+The opt-in `--competitive --resilient` policy is tested against unchanged
+competitive revision 2. Both use ordinary game commands, the same RNG,
+same shipyard/market accounting assertions, and real fresh careers.
+The new policy cancels recurring costs earlier, uses visible refund and
+trade-in quotes to sell ordinary gear or downgrade a distressed ship,
+borrows only small legal shortfalls, and maintains adaptive liquidity.
+A cautious merchant can keep the Flea longer on higher difficulties.
+Use actual departure fees/toll and current fuel to distinguish a legal
+warp from a projected refueling expense. Consider two greedy mixed-cargo
+allocations (net gain per credit or per bay), including forecast margin
+and public route risk. No hidden market prices, remote stock, RNG
+lookahead or injected funds. These are hand-authored heuristics, not
+human-equivalent agents, and the existing quest-target shortcuts remain.
+
+Both revisions support `--diagnose-stalls` to report whether a final
+port stall still has an immediately legal warp, or is blocked by
+debt, insufficient fuel/range, fees/toll, or unarmed Wild. These are
+current-state categories, not proof that no recovery is possible.
+Report recovery equipment sales, ship downgrades, loans and mixed loads.
+Default v2 output and policy stay unchanged when the new options are off.
+
+The paired recovery benchmark compares the same policies, allocations,
+Flea request and seeds at 20/22/25 points on Hard, Impossible and both
+current ultimate candidates. Use distinct fresh blocks for exploratory
+and confirmatory comparisons. Count actual Flea purchases, not merely
+the request. The owner wants roughly 50% success for a highly skilled
+25-point human on Impossible+; bot results alone cannot establish this.
+
+## Revision 4 — capital-first experiment
+
+`--competitive --capital-first` extends opt-in revision 3, which remains
+available independently. Try an early legitimate Flea downgrade when a
+merchant with little cash can actually buy one, retain it longer, delay
+discretionary spending and reserve cash for a minimal onward hop using
+visible geometry, fuel and tolls. Estimate ordinary pirate exposure
+from public government strength, voyage ticks and the Flea's halved
+roll. Use that estimate in route and mixed-cargo risk; favor surrender
+of cheap cargo when expected flight repair cost is greater, and avoid
+selling the last inexpensive cargo in a risky orbital encounter.
+These are provisional heuristics, not guaranteed survival estimates.
+No game-engine rules or default v2/v3 behavior changed.
+
+Diagnostic output includes fuel/repair spending, quoted empty-hold
+ransom charges, removed cargo acquisition basis, voluntary early Flea
+purchases and cheap surrender decisions. At a stop it reports minimum
+visible onward refueling/toll outlay, available bank loan, sum of
+individual equipment refund quotes and largest compatible trade-in
+credit. The refund sum is not a guarantee that every item can be sold
+simultaneously; financing quotes are not proof of a recoverable career.
+Do not confuse immediate onward cost with the total cost of surviving
+the next voyage. Compare v3/v4 on seeds 101000–101149, same builds,
+starting requests and four difficulty profiles; report actual results
+before selecting another policy. Keep #137 and #135's human target
+separate from the simulation.
+
+## Revision 5 — adaptive growth (#137)
+
+Opt in with `--competitive --adaptive-growth`. Retain v3 on Hard and
+nonmerchant roles because v4 regressed in several of those cells. On
+Impossible merchants, start with v4 capital preservation and legal
+Flea conversion. Once shielded with adequate working capital, use the
+less conservative v3 trading risk estimates; fall back if liquidity,
+debt or defenses deteriorate. No rule changes or future RNG access.
+
+Evaluate larger shield-capable merchant hulls using current visible
+local stock, own price quotes, known geography and estimated destination
+prices. Budget the ship, first shield, basic weapon and two plausible
+cargo loads before buying, with at least 10k or 25% of cash remaining.
+Require positive estimated incremental voyage profit and payback within
+100 profitable legs. Prefer estimated improvement per invested credit,
+not size alone. This is a deliberately approximate one-leg ROI model,
+not guaranteed future revenue. Actual purchases must pass production
+engine accounting and gear transfer checks. Avoid unnecessary expensive
+weapons, favor an extra cargo bay and retain defense upgrades.
+
+Record actual liquid gains/losses between departure and arrival at the
+intended system (same hull, after actual cargo sales, less estimated
+missing fuel/repair costs), using a bounded rolling mean. Reset the
+route memory on growth purchases; redirected/rescued voyages with a
+different hull do not become route samples. Use this alongside current
+forecast and recent visits to escape bad trading loops without permanent
+blacklists. No remote stock, copied RNG execution or fixture credits in
+frequency samples.
+
+Diagnostic outputs include first cash milestones (10/50/100/250/500k,
+voyage index plus one; zero means never observed at a port), growth
+upgrades, growth-phase voyages and observed route legs. Compare win
+counts, winner median days/voyages, paired voyage deltas among mutual
+wins and censored budget wealth. Winner medians are conditional on
+winning and not a population time-to-win estimate.
+
+CI uses 150 fresh seeds 102000–102149 for v3/v4/v5 across five builds
+and three modes (6,750 executed careers), plus 300 careers at double
+the voyage cap on the same 25-point ultimate A seeds as a censoring
+diagnostic. This is not independent evidence or approval of a 2,000-
+voyage grind. The owner's target remains approximately 50% win chance
+for a highly skilled human at 25 points, not a mandatory bot threshold.
+
+## Revision 6 — informed growth and moon financing
+
+`--competitive --informed-growth` adds an isolated merchant experiment
+on Impossible and ultimate candidates. Keep v5 available as before.
+When sufficiently solvent, buy ordinary newspapers and remember only
+published status reports, using the original 15% daily disappearance
+chance to discount temporary 50% price increases. Old observed market
+quotes also decay toward average price. Do not read unpublished remote
+status, exact quotes or inventory, and do not sample live RNG.
+
+Allow ROI evaluation of larger shielded weaponless cargo ships (Beetle).
+Take offered artifact delivery contracts when a solvent captain has a
+shield-capable hull; use the existing accepted-quest route policy and
+original 20k reward. Artifact risk remains real. At an actual local moon
+offer, a debt-free captain with at least 565k net worth but insufficient
+cash may trade down to a compatible shield-capable hull using exact
+quotes, budgeting moon price, ordinary basic defense and 15k onward
+cash. Do not liquidate before reaching an actual offer. At that worth
+threshold pursue advertised moon sellers or exploration and avoid
+further discretionary upgrades. No new rules, quest rewards or schema.
+
+Compare v5/v6 on Impossible and Impossible+ A at 20/22/25 points on
+150 fresh seeds 103000–103149, and the predeclared replication block
+104000–104149 for trader-heavy and engineer-heavy 25-point builds
+(4,800 executed careers). Report wins by 250/500/750/1000 voyages,
+conditional winner medians and paired voyage changes. Bot rates are
+not human probabilities. The earlier extended budgets are diagnostic,
+not targets for enjoyable play.
+
 ## Exact acceptance matrix
 
 The extended workflows require the exact Cartesian product of requested seeds, policies and difficulties, including mode (coverage, baseline, competitive), classic challenge and 20-point skill budget. Equal row counts or two equally truncated runs are insufficient. Reports reject missing/unexpected/duplicate keys and incomplete directed graph runs. Run the single V1 software acceptance workflow from Actions on a selected candidate branch/tag to collect all eight checks against the same commit; it never publishes or freezes a release. Individual extended workflows remain available independently.
+
+
+## Revision 7 — isolated informed-policy ablations
+
+Revision 6 regressed all 16 matched build/mode comparisons at the 1000
+voyage cap despite faster conditional wins and higher wealth among many
+budget-limited careers. Keep v5 the reference. The focus-mask experiment
+`--competitive --focus-growth N` uses v5 plus explicitly selected options:
+1 = feasible moon financing, 2 = news/decaying quotes, 4 = shielded
+weaponless cargo hulls, 8 = artifact contract. 15 combines all four.
+V6 remains available as a separate historical control. Compare one
+factor at a time rather than assuming the combined result identifies
+which factor caused the regression.
+
+For the finance option, remember actual advertised/encountered moon
+sellers. Only pursue them before cash is sufficient when public
+technology and conservative trade-in estimates allow a shielded
+replacement, basic outfit, moon and onward reserve. Low-tech or
+otherwise infeasible moon ports do not freeze the merchant's trading
+plan. Exact local quote and actual campaign offer gate the trade-down.
+Do not liquidate special equipment, committed cargo/passengers, or
+replace a reactor ship. Budget a small token cargo on funded final
+voyages rather than risking the entire moon fund. No new game rule,
+quest reward, hidden market read or fixture funds in frequency samples.
+Diagnostic counts record moon offer visits, blocked attempts and funded
+travel. These hypotheses need matched results, not assumed improvements.
+
+Compare v5 and each isolated focus option on two skill allocations at 25
+points and a 22-point build, both classic Impossible and ultimate A,
+150 fresh matched seeds per cell. The combined mask is a separate
+exploratory condition. Repeat promising individual options on new
+seeds before recommending a production calibration. Historical original
+rules and schema remain unchanged; main's semantic save validation and
+acceptance-matrix documentation are included in the branch.
+
+## Shortlisted merchant validation
+
+The 5,400-career isolated feature comparison on 105000–105149 found
+news/price decay improved victory counts in all six cells. The revised
+financing feature was near-neutral, weaponless cargo upgrades regressed,
+and artifact contracts made little difference. Do not adopt the bundled
+v6 or all-feature mask merely because some winners were faster.
+
+Compare v5 against `--focus-growth 2` and `--focus-growth 3` (news,
+and news plus corrected financing) on a new exact 200-seed block
+106000–106199, with 107000–107199 predeclared replication for the two
+main 25-point builds. Test a fixed pilot/trader/fighter allocation
+with engineering increasing at 20/22/23/24/25 points, additional
+25-point allocations and original Impossible control. Eleven jobs,
+6,600 executed careers. No Beetle or artifact changes in the shortlist.
+Validate exact expected seed/build/difficulty/profile/revision/mask,
+not just equal paired counts. Compare cumulative actual wins at
+250/500/750/1000 voyages and paired time among mutual wins. No change to
+game rules, access requirements or the ~50% expert-human target.
+
+## Shortlist result and candidate A reference
+
+All 11 jobs in workflow 46539720824 passed on 0433189. In the
+predeclared replication block (107000–107199), news plus corrected
+financing won 96/200 trader-heavy and 98/200 engineer-heavy 25-point
+Impossible+ A careers at the 1000-voyage cap. Original block:
+79/200 and 88/200 respectively. Across the two blocks these are
+175/400 (43.75%) and 186/400 (46.5%). The engineering ladder
+(106000–106199) gave 67,85,83,90,88 wins at 20/22/23/24/25 points.
+Do not overinterpret adjacent nonmonotonic rates. Classic controls
+won 105 and 107 out of 200; quicker wins did not always improve
+final classic win counts. Keep candidate A's rules as a provisional
+human-playtest reference; no further increases or reductions on this
+evidence alone. Preserve mask 3 as a confirmed stronger ultimate
+merchant policy, and all historical variants. A 49% result in one
+replication block is not a measured expert-human success rate.
+
+## Bounded capital exposure experiment
+
+Mask 16 is a single optional bot change; mask 19 combines it with
+confirmed news + financing (mask 3). Reserve up to 35% of otherwise
+tradable cash for vulnerable captains on pirate-exposed routes,
+reduced for an energy shield and tapered at 15–30k cash. Exempt
+routes with estimated pirate exposure <=30%, shields >=200, cash
+>=30k, and funded final voyages. Estimates are public-data heuristics,
+not true future encounter odds. Never change engine rules or force
+a merchant to take an otherwise illegal trip. Record selected
+risk-limited legs and reserved funds; these are decision budgets,
+not realized losses avoided.
+
+Compare reference and candidate on 200 new seeds per cell, 7 cells
+(2,800 careers), including two predeclared 25-point replication cells,
+22-point progression and classic Impossible control. Count actual
+wins within 250/500/750/1000 voyages, port stalls and paired winning
+times, not survival alone. Preserve the same lab engine baseline
+for a clean comparison. Current main has moved significantly,
+including overlapping galaxy/encounter/recovery/save files; reconcile
+those changes separately and rerun balance validation before any
+integration. No final cartridge rules, unlocks or migration in this
+experiment.
+
+## Corrected-engine balance revalidation
+
+All 15 workflows on 29df7e9 passed. Re-running the shortlist on the
+Palm-correct geometry yielded 182/400 (45.5%) engineer-heavy and
+155/400 (38.75%) trader-heavy 25-point ultimate A wins with mask 3
+on the earlier validation/replication blocks. The separate risk-budget
+comparison (46680087986) improved all seven matched cells. Ultimate A
+25-point engineer: 201/400 to 211/400 (50.25% to 52.75%); trader:
+180/400 to 188/400 (45% to 47%). Balanced 25: 104/200 to 108/200;
+22-point engineer: 95/200 to 99/200. Classic engineer control:
+121/200 to 126/200. Across all seven matched cells wins 701 to 732,
+port stalls 480 to 439. No deaths. The risk cap helps modestly,
+not universally faster: conditional winning voyage medians vary and
+median change among mutual winners is zero in each cell. These are
+repeated builds/seed blocks, not independent human observations.
+Keep mask 19 as a provisional stronger merchant reference, mask 3 as
+control; stop tuning ultimate A's rules until real human feedback.
