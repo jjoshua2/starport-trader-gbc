@@ -463,6 +463,35 @@ def graphical_footer(p,preview=None):
     return " ".join("".join(parts).split()) if found else None
 
 
+@lru_cache(maxsize=1)
+def packed_quest_glyphs():
+    body,_=font_preview_data()
+    result={tuple(body[i*16:i*16+16:2]):chr(i+32) for i in range(95)}
+    assert len(result)==95
+    return result
+
+
+def packed_quest_span(p,row,x,width,base):
+    """Read six-pixel glyphs from actual BG1 2bpp patterns, not WRAM.
+    The low plane contains glyph ink; the high-only divider is not text."""
+    off=0x9800+32*row+x
+    assert bytes(p.memory[0,off:off+width])==bytes(range(base,base+width)),(row,x,base)
+    assert all(v&8 for v in p.memory[1,off:off+width]),(row,x)
+    scan=[0]*8
+    for tile in range(base,base+width):
+        address=glyph_address(p,tile)
+        pattern=bytes(p.memory[1,address:address+16])
+        for r in range(8):
+            scan[r]=(scan[r]<<8)|pattern[2*r]
+    total=width*8
+    out=[]
+    for col in range(0,total-5,6):
+        glyph=tuple(((v>>(total-col-6))&63)<<2 for v in scan)
+        assert glyph in packed_quest_glyphs(),(row,x,col,glyph)
+        out.append(packed_quest_glyphs()[glyph])
+    return "".join(out).strip()
+
+
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     preview=preview_font_active(emulator)
@@ -470,20 +499,28 @@ def screen_lines(emulator):
     footer=graphical_footer(emulator,preview)
     if footer is not None:rows[17]=footer
     if (read_console_span(emulator,0,5,9,preview=preview)=="QUEST LOG"
-        and rows[3]=="U/D: Move SEL: Track"
-        and bytes(emulator.memory[0,0x9800:0x9802])==bytes([216])*2
-        and bytes(emulator.memory[0,0x9811:0x9814])==bytes([217])*3):
+        and bytes(emulator.memory[0,0x9800:0x9803])==bytes([240])*3
+        and bytes(emulator.memory[0,0x9811:0x9814])==bytes([240])*3):
         rows[0]=read_console_span(emulator,0,5,9,preview=preview)
-        for y in range(4,16,3):
-            base=192+6*((y-4)//3)
-            # Only mask the six real vignette cells with their exact page-local
-            # tile IDs and attributes. Cursor, title and all data are real.
-            if all(bytes(emulator.memory[0,0x9800+32*(y+1+j):0x9803+32*(y+1+j)])
-                   ==bytes(range(base+3*j,base+3*j+3)) and
-                   bytes(emulator.memory[1,0x9800+32*(y+1+j):0x9803+32*(y+1+j)])==bytes([7])*3
-                   for j in (0,1)):
-                for detail in (y+1,y+2):
-                    rows[detail]=read_console_span(emulator,detail,4,16,preview=preview).strip()
+        rows[1]=packed_quest_span(emulator,1,0,14,180)+" "+packed_quest_span(emulator,1,14,6,194)
+        rows[2]=packed_quest_span(emulator,2,0,20,200)
+        rows[15]=packed_quest_span(emulator,15,0,13,220)+"  "+packed_quest_span(emulator,15,13,7,233)
+        for y in range(3,15,3):
+            base=192+12*((y-3)//3)
+            text_base=15*(y-3)
+            # Decode only rows owning the actual declared three-row
+            # illustration and bank-1 packed text. No game-state inference.
+            if all(bytes(emulator.memory[0,0x9800+32*(y+j):0x9804+32*(y+j)])
+                   ==bytes(range(base+4*j,base+4*j+4)) and
+                   bytes(emulator.memory[1,0x9800+32*(y+j):0x9804+32*(y+j)])==bytes([7])*4
+                   for j in range(3)):
+                rows[y]=packed_quest_span(emulator,y,5,15,text_base)
+                rows[y+1]=packed_quest_span(emulator,y+1,5,15,text_base+15)
+                rows[y+2]=packed_quest_span(emulator,y+2,5,9,text_base+30)
+                tail=packed_quest_span(emulator,y+2,14,6,text_base+39)
+                if tail:rows[y+2]+=" "+tail
+        if rows[15].endswith("  0 quests"):
+            rows[4]=packed_quest_span(emulator,4,5,15,15)
     if (footer is not None and rows[0].endswith("Quantity") and
         rows[3].startswith(("Buy: ","Sell: ","Dump: ","Jettison: ","Take: ")) and
         all(bytes(emulator.memory[0,0x9800+32*y:0x9804+32*y]) ==

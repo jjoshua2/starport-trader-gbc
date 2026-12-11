@@ -37,7 +37,8 @@ def preview(rom,planner,wide,out):
             assert "Event completed" in screen_lines(p)
             press(p,"b")
             press(p,"right")
-            assert "Daled: 10 warps left" in screen_lines(p),screen_lines(p)
+            rows=screen_lines(p)
+            assert "Experiment at Daled" in rows and "10 warps left" in rows,rows
         finally:
             p.stop(save=False)
 

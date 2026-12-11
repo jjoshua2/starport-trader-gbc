@@ -479,7 +479,8 @@ def check_experiment(build_rom, planner, out):
         press(emulator, "a", settle=1200)
         press(emulator, "b")
         press(emulator, "right")
-        assert "Daled: 10 warps left" in screen_lines(emulator), screen_lines(emulator)
+        rows=screen_lines(emulator)
+        assert "Experiment at Daled" in rows and "10 warps left" in rows,rows
         emulator.stop()
 
         rom = fixture(build_rom, planner, temp, "experiment-reward")
@@ -603,8 +604,8 @@ def check_port_alerts(build_rom, planner):
                 y=rows.index("Reactor to Nix")+1
                 assert rows[y]==deadline,rows
                 detail=event_attributes(emulator)[y]
-                assert detail[:3]==bytes([7])*3 and detail[4:]==bytes([5])*16,detail
-                assert event_attributes(emulator)[y+1][13:] in (bytes([2])*7,bytes([3])*7)
+                assert detail[:4]==bytes([7])*4 and detail[5:]==bytes([13])*15,detail
+                assert event_attributes(emulator)[y+1][5:] in (bytes([10])*15,bytes([11])*15)
                 press(emulator,"b")
                 assert screen_lines(emulator)[10:12]==[notice,debt],screen_lines(emulator)
                 assert bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])==before
@@ -613,29 +614,29 @@ def check_port_alerts(build_rom, planner):
     print("PASS: concurrent reactor/experiment/debt warnings, reminder balance, singular and zero safe warps, no SRAM mutation")
 
 def assert_quest_panel(p,rows):
-    from emulator_defeat_test import glyph_address, read_console_span
+    from emulator_defeat_test import glyph_address, packed_quest_span
     import re
     header=(Path(__file__).resolve().parents[1]/"src/quest_log_tiles.h").read_text()
-    match=re.search(r"quest_log_tiles\[13\]\[96\]=\{([\s\S]*?)\};",header)
+    match=re.search(r"quest_log_tiles\[13\]\[192\]=\{([\s\S]*?)\};",header)
     patterns=bytes(int(v,16) for v in re.findall(r"0x[0-9a-fA-F]+",match[1]))
-    head=re.search(r"quest_log_header\[32\]=\{([\s\S]*?)\};",header)
-    ornaments=bytes(int(v,16) for v in re.findall(r"0x[0-9a-fA-F]+",head[1]))
-    assert len(patterns)==13*96 and len({patterns[i:i+96] for i in range(0,len(patterns),96)})==13
-    assert rows[0]=="QUEST LOG" and rows[3]=="U/D: Move SEL: Track",rows
+    head=re.search(r"quest_log_header\[16\]=\{([\s\S]*?)\};",header)
+    stripe=bytes(int(v,16) for v in re.findall(r"0x[0-9a-fA-F]+",head[1]))
+    assert len(patterns)==13*192 and len({patterns[i:i+192] for i in range(0,len(patterns),192)})==13
+    assert rows[0]=="QUEST LOG" and rows[16]=="U/D Move SEL: Track",rows
     assert rows[1].endswith(("Nav:All","Nav:One")),rows
     attrs=event_attributes(p)
-    assert attrs[0]==bytes([1])*20 and attrs[3]==attrs[16]==bytes([2])*20
+    assert attrs[0]==bytes([1])*20 and attrs[16]==bytes([2])*20
+    assert attrs[1]==bytes([10])*14+bytes([8])*6
+    assert attrs[2]==bytes([10])*20 and attrs[15]==bytes([9])*20
     assert attrs[17]==bytes([6])*20
     assert p.memory[0,0x9800+32*17+14]==96
-    assert re.fullmatch(r"Page \d+/\d+  \d+ quests",rows[16]),rows
+    assert re.fullmatch(r"Page \d+/\d+  \d+ quests",rows[15]),rows
     assert rows[17] in ("A: Track B: Back","A: Untrack B: Back","B: Back"),rows
-    def pattern(tile):
+    def pattern(tile,bank=0):
         address=glyph_address(p,tile)
-        return bytes(p.memory[0,address:address+16])
-    for x,tile in ((0,216),(1,216),(17,217),(18,217),(19,217)):
-        assert p.memory[0,0x9800+x]==tile
-        assert pattern(tile)==ornaments[16*(tile-216):16*(tile-215)]
-    assert read_console_span(p,0,5,9)=="QUEST LOG"
+        return bytes(p.memory[bank,address:address+16])
+    for x in (0,1,2,17,18,19):
+        assert p.memory[0,0x9800+x]==240 and pattern(240)==stripe
     def kind(label):
         if label.startswith("Claim moon at "):return 0
         if label.startswith("Antidote"):return 1
@@ -648,36 +649,46 @@ def assert_quest_panel(p,rows):
         if label.startswith("Monster at"):return 8
         if label.startswith("Fly:"):return 9
         if label.startswith("Scarab: wormholes"):return 10
-        if label.startswith(("Daled: ","Singularity ready")):return 11
+        if label.startswith(("Experiment at Daled","Singularity ready")):return 11
         if label.startswith("Space-time unstable"):return 12
         raise AssertionError(("unknown mission",label))
+    count=int(rows[15].split()[-2])
+    visible=min(4,count-(int(rows[15].split()[1].split("/")[0])-1)*4)
     selected=[]
-    for y in range(4,16,3):
+    for i in range(visible):
+        y=3+3*i
         label=rows[y]
-        if not label:continue
-        i=kind(label)
-        base=192+6*((y-4)//3)
-        for j in range(6):
-            off=0x9800+32*(y+1+j//3)+j%3
+        k=kind(label)
+        base=192+12*i
+        text_base=45*i
+        for j in range(12):
+            off=0x9800+32*(y+j//4)+j%4
             assert p.memory[0,off]==base+j and p.memory[1,off]==7,(y,label,j)
-            assert pattern(base+j)==patterns[96*i+16*j:96*i+16*(j+1)]
-        assert attrs[y+1][:3]==attrs[y+2][:3]==bytes([7])*3
-        assert attrs[y] in (bytes(20),bytes([1])*20),(label,attrs[y])
-        assert read_console_span(p,y,0,20).strip()==label
-        cursor=p.memory[0,0x9800+32*(y+1)+3]
-        assert cursor==ord(">")-32 if attrs[y][0]==1 else cursor==0
-        if attrs[y][0]==1:selected.append(y)
-        if rows[y+2].endswith((" pc","HERE")):
-            distance=read_console_span(p,y+2,14,6)
-            assert distance.endswith((" pc","HERE")),(y,rows)
-            assert attrs[y+2][13:]==bytes([attrs[y+2][13]])*7
-            assert attrs[y+2][13] in (2,3)
-        if rows[y+2].startswith("TRACKED"):
-            assert rows[1].endswith("Nav:One")
-            assert attrs[y+2][4:11]==bytes([7])*7
-    count=int(rows[16].split()[-2])
+            assert pattern(base+j)==patterns[192*k+16*j:192*k+16*(j+1)]
+        for j in range(3):
+            assert attrs[y+j][:4]==bytes([7])*4
+            off=0x9800+32*(y+j)+5
+            assert bytes(p.memory[0,off:off+15])==bytes(range(text_base+15*j,text_base+15*j+15))
+            for t in range(text_base+15*j,text_base+15*j+15):
+                b=pattern(t,1)
+                for scan in range(8):
+                    assert b[2*scan+1]==(255 if j==2 and scan==7 and i+1<visible else b[2*scan]),(y,j,t,scan)
+        focused=attrs[y][4]==1
+        assert attrs[y][5:]==bytes([9 if focused else 8])*15
+        assert p.memory[0,0x9800+32*y+4]==(ord("|")-32 if focused else 0)
+        if focused:selected.append(y)
+        assert packed_quest_span(p,y,5,15,text_base)==label
+        assert attrs[y+1][5:] in tuple(bytes([v])*15 for v in (10,12,13))
+        dist=packed_quest_span(p,y+2,5,9,text_base+30)
+        tail=packed_quest_span(p,y+2,14,6,text_base+39)
+        if dist:
+            assert re.fullmatch(r"(?:\*?\d+ pc|HERE)",dist),rows
+        role=11 if dist.startswith("*") or dist=="HERE" else 10
+        assert attrs[y+2][5:14]==bytes([role])*9
+        assert tail in ("","TRACKED"),rows
+        assert attrs[y+2][14:]==bytes([15 if tail else role])*6
+        if tail:assert rows[1].endswith("Nav:One")
     assert len(selected)==int(count!=0),rows
-    assert all(not(v&8) for row in attrs for v in row)
     assert p.memory[0xff4f]&1==0
     return selected[0] if selected else None
 
@@ -704,8 +715,8 @@ def check_quest_pagination(build_rom, planner, out):
             expected="HERE" if not squared else f"{distance} pc"
             assert rows[row].endswith(expected),(label,expected,rows[row])
         first=screen_lines(p)
-        assert assert_quest_panel(p,first)==4
-        assert first[16]=="Page 1/3  9 quests",first
+        assert assert_quest_panel(p,first)==3
+        assert first[15]=="Page 1/3  9 quests",first
         for label,target in (("Claim moon at Utopia","Utopia"),("Antidote to Japori","Japori"),
                              ("Jarek to Devidia","Devidia"),("Gemulon: get reward","Gemulon")):
             check_distance(first,label,target)
@@ -714,15 +725,15 @@ def check_quest_pagination(build_rom, planner, out):
         press(p,"up");assert screen_lines(p)==first
         # Down moves individual entries, crossing the page boundary only
         # after the fourth. Moving the cursor does not track anything.
-        for y in (7,10,13):
+        for y in (6,9,12):
             press(p,"down")
             rows=screen_lines(p)
             assert assert_quest_panel(p,rows)==y
-            assert rows[1].endswith("Nav:All") and rows[16]==first[16],rows
+            assert rows[1].endswith("Nav:All") and rows[15]==first[15],rows
         press(p,"down")
         second=screen_lines(p)
-        assert assert_quest_panel(p,second)==4
-        assert second[16]=="Page 2/3  9 quests",second
+        assert assert_quest_panel(p,second)==3
+        assert second[15]=="Page 2/3  9 quests",second
         for label,target in (("Nix: claim laser","Nix"),("Acamar: get reward","Acamar"),
                              ("Zalkon: get reward","Zalkon")):
             check_distance(second,label,target)
@@ -731,17 +742,17 @@ def check_quest_pagination(build_rom, planner, out):
         # A on the non-trackable Tribbles must not change navigation.
         press(p,"down")
         no_target=screen_lines(p)
-        assert no_target[17]=="B: Back" and assert_quest_panel(p,no_target)==7
+        assert no_target[17]=="B: Back" and assert_quest_panel(p,no_target)==6
         press(p,"a")
         assert screen_lines(p)==no_target
         for _ in range(3):press(p,"down")
         third=screen_lines(p)
-        assert assert_quest_panel(p,third)==4
-        assert third[16]=="Page 3/3  9 quests" and "Singularity ready" in third
+        assert assert_quest_panel(p,third)==3
+        assert third[15]=="Page 3/3  9 quests" and "Singularity ready" in third
         p.screen.image.save(out/"campaign-quest-page-3.png")
         press(p,"down");assert screen_lines(p)==third
-        press(p,"up");assert assert_quest_panel(p,screen_lines(p))==13
-        assert screen_lines(p)[16]=="Page 2/3  9 quests"
+        press(p,"up");assert assert_quest_panel(p,screen_lines(p))==12
+        assert screen_lines(p)[15]=="Page 2/3  9 quests"
         press(p,"b");press(p,"right")
         assert screen_lines(p)==first
         assert bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])==snapshot
@@ -754,7 +765,7 @@ def check_quest_route_cues(build_rom, planner, out):
         ("--quest-navigator","route-cues",(
             ("Claim moon at Utopia","Utopia",True,False),
             ("Antidote to Japori","Japori",True,False),
-            ("Daled: 10 warps left","Daled",False,False))),
+            ("Experiment at Daled","Daled",False,False))),
         ("--powercut-moon","here",(
             ("Claim moon at Utopia","Utopia",False,True),)),
         ("--campaign-quest-wormhole","wormhole",(
@@ -784,32 +795,31 @@ def check_quest_route_cues(build_rom, planner, out):
                 press(p,"right")
                 rows=screen_lines(p)
                 attrs=event_attributes(p)
-                assert assert_quest_panel(p,rows)==4
-                assert rows[2]=="*: DIRECT MAP ROUTE" and attrs[2]==bytes([2])*20
+                assert assert_quest_panel(p,rows)==3
+                assert rows[2]=="*: Direct map route" and attrs[2]==bytes([10])*20
                 for label,name,reachable,here in entries:
                     y=rows.index(label)+2
-                    mark=p.memory[0,0x9800+y*32+13]
-                    assert mark==(ord("*")-32 if reachable else 0),(label,rows)
-                    assert attrs[y][13:]==bytes([3 if reachable or here else 2])*7,(label,attrs[y])
+                    assert rows[y].startswith("*")==reachable,(label,rows)
+                    assert attrs[y][5:]==bytes([11 if reachable or here else 10])*15,(label,attrs[y])
                     assert rows[y].endswith("HERE") if here else rows[y].endswith(" pc"),rows
                     if name=="Daled":
-                        assert attrs[y-1][4:]==bytes([4])*16
+                        assert rows[y-1]=="10 warps left" and attrs[y-1][5:]==bytes([12])*15
                 p.screen.image.save(out/("campaign-quest-"+suffix+".png"))
                 # Direct tracking uses the same existing map state. Cursor
                 # movement alone does not change it; A toggles it explicitly.
                 press(p,"a")
                 tracked=screen_lines(p)
                 assert tracked[1].endswith("Nav:One") and tracked[17]=="A: Untrack B: Back",tracked
-                assert tracked[6].startswith("TRACKED"),tracked
-                assert assert_quest_panel(p,tracked)==4
+                assert tracked[5].endswith("TRACKED"),tracked
+                assert assert_quest_panel(p,tracked)==3
                 p.screen.image.save(out/("campaign-quest-"+suffix+"-tracked.png"))
                 if flag=="--quest-navigator":
                     press(p,"down")
                     focus=screen_lines(p)
-                    assert focus[6].startswith("TRACKED") and focus[17]=="A: Track B: Back",focus
+                    assert focus[5].endswith("TRACKED") and focus[17]=="A: Track B: Back",focus
                     press(p,"a")
                     focus=screen_lines(p)
-                    assert focus[9].startswith("TRACKED") and not focus[6].startswith("TRACKED"),focus
+                    assert focus[8].endswith("TRACKED") and not focus[5].endswith("TRACKED"),focus
                     assert focus[17]=="A: Untrack B: Back"
                     # Existing galaxy map gets exactly the newly chosen world.
                     press(p,"b");press(p,"b")
@@ -822,7 +832,7 @@ def check_quest_route_cues(build_rom, planner, out):
                 press(p,"a")
                 cleared=screen_lines(p)
                 assert cleared[1].endswith("Nav:All") and cleared[17]=="A: Track B: Back",cleared
-                assert not any(s.startswith("TRACKED") for s in cleared),cleared
+                assert not any(s.endswith("TRACKED") for s in cleared),cleared
                 press(p,"b")
                 assert screen_lines(p)==report and event_attributes(p)==report_attrs
                 if flag=="--quest-navigator":

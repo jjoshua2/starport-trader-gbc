@@ -4,7 +4,7 @@
 
 ## Pending visual candidate: quest log (#408)
 
-The draft quest-log revision follows the owner-preferred N/O direction: full-width titles, thirteen original 24×16 four-color mission vignettes, four three-row entries, a real cursor and direct Track/Untrack action. Original full objective titles, deadline/reservation/distance values and separate direct-route markers are retained. The existing single-world map tracker and cache invalidation are reused; SELECT still opens its destination picker. Nav:All retains normal known-quest markers; Nav:One adds only one focused bearing. The renderer is isolated in ROM bank 20, with only 24 vignette patterns and two header ornaments uploaded at a time. Source/layout checks are not native acceptance: the updated ROM, bank fit, emulator captures and owner visual/physical review are still required. Main is unchanged.
+The draft quest-log revision now follows the owner-approved A+B composition: original 32×24 mission vignettes on the left, full titles followed by reservation/deadline/status and the distance last. Five preview vignettes are preserved exactly; eight other original scenes are enlarged and unframed. Four entries per page, direct Track/Untrack, the existing SELECT picker, exact deadlines and distances, Nav:All/One and the single-world bearing are retained. Six-pixel body advance uses the canonical glyph shapes, with page-local BG1 text patterns and BG0 art. The renderer moves to bank 24 (10,903 bytes of free tail in the preceding tested linker artifact). Updated emulator assertions read the actual packed VRAM glyphs and tiles. New native compilation, bank fit, performance and actual-ROM visual review remain required; main is unchanged.
 
 ## Latest verified software baseline
 
