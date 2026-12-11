@@ -16,6 +16,17 @@ on:
       - 'scripts/emulator_achievement_audio.py'
       - 'scripts/emulator_achievement_legacy.py'
       - 'scripts/emulator_achievement_ng.py'
+      - 'scripts/package_achievement_review.py'
+      - 'scripts/test_achievement_review_package.py'
+      - 'scripts/verify_release_package.py'
+      - 'scripts/report_rom_banks.py'
+      - 'scripts/validate_gbc_header.py'
+      - 'scripts/emulator_clock_policy.py'
+      - 'scripts/inspect_sram.py'
+      - 'src/map_projection.*'
+      - 'src/galaxy_render.*'
+      - 'src/service_ui.*'
+      - 'src/dry_dock*'
       - 'src/commander_setup.c'
       - 'src/game.c'
       - 'src/game.h'
@@ -103,26 +114,54 @@ jobs:
           name: achievement-ui-native-screens
           path: build/achievement-ui/
   integrated-achievement-review:
+    name: integrated-achievement-review (${{ matrix.clock }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        clock: [loading-only, double]
+    env:
+      ST_TEST_ALWAYS_DOUBLE_SPEED: ${{ matrix.clock == 'double' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-gbdk
+        with:
+          clock-policy: build-default
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
-      - run: make ACHIEVEMENT_REVIEW=1 ROM=build/achievement-integrated-review.gbc
-      - run: python scripts/emulator_achievement_integrated.py build/achievement-integrated-review.gbc
+      - run: python3 scripts/test_achievement_review_package.py
+      - run: make ACHIEVEMENT_REVIEW=1 CLOCK_POLICY=${{ matrix.clock }} ROM=build/achievement-integrated-review.gbc
+      - name: Bind subsequent controller tests to the compiled ROM
+        run: sha256sum build/achievement-integrated-review.gbc > build/achievement-review-tested.sha256
+      - run: python scripts/emulator_achievement_integrated.py build/achievement-integrated-review.gbc build/private-achievement-budget.ram
       - run: python scripts/emulator_achievement_audio.py build/achievement-integrated-review.gbc
       - run: make build/achievement-core-review.gbc
       - run: python scripts/emulator_achievement_core.py build/achievement-core-review.gbc build/legacy-fixture.ram
       - run: python scripts/emulator_achievement_legacy.py build/achievement-integrated-review.gbc build/legacy-fixture.ram
       - run: python scripts/emulator_achievement_ng.py build/achievement-integrated-review.gbc build/legacy-fixture.ram
+      - name: Verify the emulator-tested ROM did not change
+        run: sha256sum -c build/achievement-review-tested.sha256
+      - name: Package tested production-clock review cartridge and matching GPL source
+        if: matrix.clock == 'double'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/package_achievement_review.py build/achievement-integrated-review.gbc \
+            --tested-sha "$(cut -d' ' -f1 build/achievement-review-tested.sha256)" \
+            --ram build/private-achievement-budget.ram --output build/achievement-distribution
+      - uses: actions/upload-artifact@v4
+        if: success() && matrix.clock == 'double'
+        with:
+          name: starport-trader-achievement-review-tested-gbc
+          path: build/achievement-distribution/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: integrated-achievement-native-screens
+          name: integrated-achievement-native-screens-${{ matrix.clock }}
           path: |
             build/achievement-ui/
             build/achievement-integrated-review.map

@@ -9,6 +9,7 @@ from achievement_screen import achievement_active, achievement_rows, tile_row
 from emulator_defeat_test import read_console_span, glyph_address
 from emulator_interrupted_save import cartridge, select_bank, BANK
 from emulator_autosave_test import buy_available
+from emulator_clock_policy import assert_speed
 
 OUT = Path("build/achievement-ui")
 OUT.mkdir(parents=True, exist_ok=True)
@@ -160,12 +161,13 @@ def exploration(p, seen, visited_name=None):
     print(f"PASS: native exploration chart, {seen}/120 count, reachable unvisited cycling, scale/view return and no writes")
 
 
-def main(source):
+def main(source, budget_save=None):
     with TemporaryDirectory(prefix="achievement-integrated-") as tmp:
         rom = Path(tmp) / "review.gbc"
         shutil.copyfile(source, rom)
         p = boot(rom)
         try:
+            assert_speed(p)
             browser(p, 0)
             snap(p, "empty-profile")
             leave_browser(p)
@@ -192,6 +194,7 @@ def main(source):
             select_bank(p, 1, 0)
             press(p, "start", settle=6000)
             expect(p, "Credits: 1000")
+            assert_speed(p)
             exploration(p,1)
             open_hub_option(p, "MARKET")
             buy_available(p)
@@ -211,11 +214,14 @@ def main(source):
             p.stop()
             p = boot(rom)
             assert title_state(p) == "active"
+            assert_speed(p)
             browser(p, 2)
+            if budget_save is not None:
+                budget_save.write_bytes(cartridge(p))
             print("PASS: real title/career menu browser, empty-profile training, accepted market trade, selected-player isolation and cold resume")
         finally:
             p.stop(save=False)
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]) if len(sys.argv) > 2 else None)

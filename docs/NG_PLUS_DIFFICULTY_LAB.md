@@ -159,3 +159,21 @@ GCC and Clang each passed 65,536 exact coordinate projections, 3,872 chart/targe
 ### Targeted rare-captain and bottle acceptance
 
 A deterministic, funded beginner career (generated seed 98903; 500,000 starting credits) travels to a naturally reachable T7 port, purchases a Hornet, two military lasers and a reflective shield, then chooses long reachable ordinary flights. Original encounter eligibility and random rolls are untouched. GCC and Clang both observe all three captains and both bottles in 164 further voyages: Ahab 11, Conrad 31, Huie 164, old bottle 60, good bottle 51. The live wrapper is compared byte-for-byte with the uninstrumented engine for every reward; inappropriate actions are rejected without changing game state or awards. The test verifies the consumed gift, skill gain, tonic skill-total effect, no award before the accepted action, no repeat eligibility, active-contact save/reload, durable awards and other-profile isolation. This proves naturally rolled encounter availability and accepted reward wiring under an eligible setup, not the time or money required for ordinary careers. No probability, reward, threshold or save-schema changes. Native controller acceptance and broader encounter-rate calibration remain separate.
+
+### Production-clock review cartridge distribution
+
+The `Experimental achievement lab` integrated-native job now tests both
+loading-only and production double-speed clock policies, explicitly checking
+KEY1 on title, after career creation and after cold restore. Keep the ordinary
+ROM and its schema 17 unchanged until full review acceptance. The double-speed
+job publishes `starport-trader-achievement-review-tested-gbc` only after its
+real controller, notification/audio, legacy and NG+ tests pass and the ROM
+SHA-256 still matches the binary compiled before testing. The review artifact
+contains a distinctly named 4 MiB ROM, exact tracked GPL source and license,
+SHA-256 manifest, tested commit, ROM bank budget, CRC-validated review SRAM
+layout summary and rebuild instructions. It does not contain any test SRAM.
+Use a separate emulator save or a backed-up disposable compatible cartridge;
+review schema 0xaa17 is incompatible with the ordinary pre-release format.
+The package is an experimental review build, not v1 software or physical
+acceptance. Actual double-speed native results, visual polish and hardware
+inspection remain required.
