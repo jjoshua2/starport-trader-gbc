@@ -12,6 +12,7 @@ import sys
 import tempfile
 
 MARKER = re.compile(rb"scripts/(generate_[a-zA-Z0-9_]+\.(?:py|mjs))\b")
+QUEST_SOURCES = Path("scripts/quest_scene_sources.mk")
 
 
 def inventory(root):
@@ -34,6 +35,19 @@ def inventory(root):
         raise ValueError(f"Generators without declared output headers: {sorted(scripts-owners.keys())}")
     if not owners:
         raise ValueError("No generated art inventory")
+    # The generated Make fragment lists the quest generator's C wrappers
+    # alongside headers that may belong to other generators.
+    manifest = root / QUEST_SOURCES
+    if manifest.is_file():
+        data = manifest.read_bytes()
+        marker = MARKER.search(data.partition(b"\n")[0])
+        if not marker or marker[1].decode("ascii") not in owners:
+            raise ValueError(f"{QUEST_SOURCES}: missing or unknown generator")
+        outputs = owners[marker[1].decode("ascii")]
+        outputs.add(QUEST_SOURCES)
+        for token in data.split():
+            if re.fullmatch(rb"src/[a-zA-Z0-9_]+\.c", token):
+                outputs.add(Path(token.decode("ascii")))
     return dict(owners)
 
 
@@ -56,8 +70,7 @@ def verify(root):
     owners = inventory(root)
     original = snapshot(root)
     for name, outputs in sorted(owners.items()):
-        # Only this generator's declared text headers may differ in CRLF/LF.
-        # Other sources and other generators' headers remain byte-exact.
+        # Only this generator's declared text outputs may differ in CRLF/LF.
         expected = dict(original)
         expected.update({rel: digest(root / rel, True) for rel in outputs})
         # Use a fresh isolated checkout subset for each generator. Delete
@@ -85,7 +98,7 @@ def verify(root):
             print(f"PASS: {name} reproduced {', '.join(map(str,sorted(outputs)))}")
     if snapshot(root) != original:
         raise ValueError("Working tree was unexpectedly modified")
-    print(f"PASS: {sum(map(len,owners.values()))} native-art headers identical after CRLF normalization "
+    print(f"PASS: {sum(map(len,owners.values()))} generated files identical after CRLF normalization "
           f"from {len(owners)} editable generators")
 
 
