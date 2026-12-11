@@ -171,7 +171,7 @@ QUEST_TEST_ENV += ST_LOCAL_RESIDENT_FONT_TEST=1
 endif
 endif
 ROM = build/starport-trader-preview.gbc
-GAME_SOURCES = src/original_market.c src/galaxy.c src/quest_seed.c src/quest_scan.c src/game.c src/bank_rules.c \
+GAME_SOURCES = src/original_market.c src/galaxy.c src/galaxy_start.c src/quest_seed.c src/quest_scan.c src/game.c src/bank_rules.c \
     src/encounter_game.c src/encounter_trade.c src/encounter_policy.c src/encounter_rules.c src/opponent.c src/encounter_session.c src/arrival.c \
     src/ship_catalog.c src/shipyard.c src/service_quote.c src/crew.c src/recovery.c src/campaign.c src/news.c src/news_personal.c src/mercenary.c src/cargo_quests.c src/trade_screen.c src/boss_quests.c src/experiment.c src/rare_encounters.c
 PROFILE_SOURCES = $(GAME_SOURCES) src/save_codec.c src/score_rules.c src/career.c
@@ -193,7 +193,7 @@ $(ROM).build-config: FORCE_ROM_CONFIG
 	@mkdir -p "$(@D)"
 	@printf '%s\n' "$(LCC)" $(GBC_CPPFLAGS) -Wm-yo$(ROM_BANKS) > "$@.tmp"
 	@if cmp -s "$@.tmp" "$@"; then rm "$@.tmp"; else mv -f "$@.tmp" "$@"; fi
-$(ROM): $(ROM).build-config scripts/build_gbc.py Makefile
+$(ROM): $(ROM).build-config scripts/build_gbc.py Makefile src/galaxy_grid_internal.h src/galaxy_start_impl.h
 # Actual title/career/menu and SRAM integration review build. Never silently
 # enable the incomplete achievement event wiring in the ordinary game.
 ifeq ($(ACHIEVEMENT_REVIEW),1)
@@ -201,6 +201,7 @@ ifneq ($(ROM_BANKS),256)
 $(error ACHIEVEMENT_REVIEW requires ROM_BANKS=256)
 endif
 override GBC_CPPFLAGS += -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW
+$(ROM): src/galaxy_start.c
 $(ROM): src/achievement_state.c src/achievement_state.h src/achievement_catalog.h src/achievement_catalog.def src/achievement_save.c src/achievement_save.h src/achievement_ui.c src/achievement_ui.h src/achievement_skin.c src/achievement_skin.h src/achievement_badges.c src/achievement_ui_gb.c src/achievement_ui_gb.h src/achievement_live.c src/achievement_live.h src/achievement_browser_gb.c src/achievement_notice_gb.c src/achievement_controller.c src/achievement_controller.h src/achievement_legacy.c src/achievement_legacy.h src/achievement_legacy_gb.c src/achievement_rank.c src/achievement_rank.h src/achievement_rank_gb.c
 endif
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
