@@ -13,7 +13,7 @@ import sys
 
 from emulator_clock_policy import assert_speed
 from emulator_defeat_test import open_title_menu
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines, terminal_hud, read_hub_fuel
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, terminal_hud, read_hub_fuel, glyph_address, read_console_span
 from emulator_crew_test import select_shipyard
 
 NAME = "ABCDEFGHIJKLMNOPQRST"
@@ -280,6 +280,7 @@ def check(p, out):
     p.tick(1,render=True)
     assert p.screen.image.convert("RGB").crop((40,0,120,24)).tobytes()==crest.tobytes()
     assert attributes(p)[6]==bytes([1])*20 and attributes(p)[13]==bytes([4])*20
+    check_skill_pips(p,[5]*4,[5]*4)
     p.screen.image.save(out / "layout-max-stats.png")
     press(p, "b")
     press(p, "b")
@@ -346,6 +347,30 @@ def check_market_restrictions(p):
     print("PASS: market footer restrictions, reserve reset, no-op actions and full hold", flush=True)
 
 
+def check_skill_pips(p,base_values,ship_values):
+    for i,(base,effective) in enumerate(zip(base_values,ship_values)):
+        y=7+i;off=0x9800+32*y
+        role=3 if effective>base else 4 if effective<base else 2
+        assert read_console_span(p,y,14,6).strip()==f"{base}/{effective}"
+        assert bytes(p.memory[0,off+9:off+14])==bytes(range(192+5*i,197+5*i))
+        assert bytes(p.memory[1,off:off+20])==bytes(9)+bytes([role])*5+bytes([role if base!=effective else 0])*6
+        for t in range(5):
+            address=glyph_address(p,192+5*i+t)
+            pattern=bytes(p.memory[0,address:address+16])
+            for yy in range(8):
+                for x in range(8):
+                    pt=4*t+x//2
+                    if x%2 or pt>=17 or yy in (0,7):want=0
+                    elif pt<min(base,effective):want=2
+                    elif pt<effective:want=3
+                    elif pt<base:want=3 if yy in (1,6) else 0
+                    else:want=1 if yy in (3,4) else 0
+                    bit=7-x
+                    actual=((pattern[2*yy]>>bit)&1)+2*((pattern[2*yy+1]>>bit)&1)
+                    assert actual==want,(i,t,yy,x,actual,want)
+    assert screen_lines(p)[11]=="1 pip = 1 skill pt"
+    assert screen_lines(p)[15:17]==["Cyan: base","Green + / Amber -"]
+
 def check_impossible_width(p):
     open_title_menu(p)
     press(p, "down")
@@ -363,9 +388,8 @@ def check_impossible_width(p):
     initial=bank(p)
     press(p,"right")
     rows=screen_lines(p)
-    for y in range(7,11):
-        assert "5 / 4" in rows[y],rows
-        assert attributes(p)[y]==bytes(10)+bytes([4])*10
+    for y in range(7,11):assert "5 / 4" in rows[y],rows
+    check_skill_pips(p,[5]*4,[4]*4)
     p.screen.image.save("build/smoke/career-effective-skills-impossible.png")
     press(p,"b");press(p,"b")
     assert bank(p)==initial

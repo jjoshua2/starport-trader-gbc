@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include "ui_input.h"
+#include "commander_skill_pips.h"
 
 enum { RIGHT=1, LEFT=2, UP=4, DOWN=8, A=16, B=32, SELECT=64, START=128 };
 #define UD (UP|DOWN)
@@ -120,8 +121,28 @@ static void amounts(void){
     assert(st_ui_amount(123,1000,100,1)==223);
     assert(st_ui_amount(123,1000,10,0)==113);
 }
+static void skill_pips(void){
+    unsigned b,e,t,y,x;
+    uint8_t bytes[ST_SKILL_PIP_BYTES+2];
+    for(b=1;b<=10;b++)for(e=1;e<=17;e++){
+        bytes[0]=0x5a;bytes[sizeof(bytes)-1]=0xa5;
+        st_skill_pip_strip(bytes+1,b,e);
+        assert(bytes[0]==0x5a && bytes[sizeof(bytes)-1]==0xa5);
+        for(t=0;t<5;t++)for(y=0;y<8;y++)for(x=0;x<8;x++){
+            unsigned point=4*t+x/2,want=0,bit=7-x;
+            unsigned actual=((bytes[1+t*16+2*y]>>bit)&1)+2*((bytes[2+t*16+2*y]>>bit)&1);
+            if(!(x&1)&&point<17&&y>0&&y<7){
+                if(point<b&&point<e)want=2;
+                else if(point<e)want=3;
+                else if(point<b)want=(y==1||y==6)?3:0;
+                else want=(y==3||y==4)?1:0;
+            }
+            assert(actual==want);
+        }
+    }
+}
 int main(void){
-    cadence();safety();port_start();quantities();amounts();
+    cadence();safety();port_start();quantities();amounts();skill_pips();
     puts("PASS: input cadence, edge safety, and all quantity limits");
     return 0;
 }

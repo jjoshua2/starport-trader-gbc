@@ -11,6 +11,8 @@
 #include "ui_colors.h"
 #include "ending_art.h"
 #include "condition_gauge.h"
+#include "commander_skill_pips.h"
+#include "ui_text_row.h"
 #ifdef ST_MOON_FINALE_PREVIEW
 #include "moon_finale.h"
 #endif
@@ -214,30 +216,54 @@ static const char *reputation_label(uint16_t score){
     while(i<8u && score>=limits[i])i++;
     return names[i];
 }
+/* Stats page owns BG0 192..211. The crest remains in BG1, palette 6.
+ * Override only the three semantic accents on this page; foreground
+ * and background of existing labels/warnings remain unchanged. */
+#define STATS_PIPS 192u
+static const palette_color_t stats_pip_inks[3][4]={
+    {RGB(1,4,9),RGB(7,12,18),RGB(15,24,28),RGB(20,29,31)},
+    {RGB(1,4,9),RGB(7,12,18),RGB(15,24,28),RGB(17,31,21)},
+    {RGB(1,4,9),RGB(7,12,18),RGB(15,24,28),RGB(31,26,12)}
+};
 void st_draw_commander_stats(const STGame *g) __banked {
     uint8_t i;
     const uint8_t skills[4]={g->commander_pilot,g->commander_fighter,g->commander_trader,g->commander_engineer};
     dossier_begin(0u);
+    set_bkg_palette(2u,3u,stats_pip_inks[0]);
     gotoxy(0,3);printf("COMMANDER STATS");
     gotoxy(0,4);printf("%s",g->commander_name);
     gotoxy(0,5);printf("At: %s",st_system_names[g->current]);
-    gotoxy(0,6);printf("SKILL     BASE/SHIP");
+    gotoxy(0,6);printf("SKILL      BASE/SHIP");
     st_ui_color_row(6u,ST_UI_HEADING);
     for(i=0u;i<4u;i++){
         uint8_t effective=st_game_effective_skill(g,i);
-        gotoxy(0,7u+i);printf("%s",skill_names[i]);
-        gotoxy(10,7u+i);printf("%u / %u",(unsigned)skills[i],(unsigned)effective);
-        /* Exact base/effective numbers stay authoritative; use an accent
-         * only for a real crew/difficulty/equipment skill difference. */
-        if(effective!=skills[i]){
-            fill_bkg_rect_attributes(10u,7u+i,10u,1u,effective>skills[i]?ST_UI_GOOD:ST_UI_CAUTION);
-            VBK_REG=VBK_TILES;
-        }
+        uint8_t role=effective>skills[i]?ST_UI_GOOD:effective<skills[i]?ST_UI_CAUTION:ST_UI_INFO;
+        uint8_t row[20]={0},number[20],patterns[ST_SKILL_PIP_BYTES],n,j;
+        uint8_t first=STATS_PIPS+i*ST_SKILL_PIP_TILES;
+        st_text_append(row,0u,skill_names[i]);
+        n=st_text_u16(number,0u,skills[i]);number[n++]='/'-' ';
+        n=st_text_u16(number,n,effective);
+        memcpy(row+20u-n,number,n);
+        st_skill_pip_strip(patterns,skills[i],effective);
+        VBK_REG=VBK_TILES;
+        set_bkg_data(first,ST_SKILL_PIP_TILES,patterns);
+        for(j=0u;j<ST_SKILL_PIP_TILES;j++)row[9u+j]=first+j;
+        set_bkg_tiles(0u,7u+i,20u,1u,row);
+        fill_bkg_rect_attributes(9u,7u+i,5u,1u,role);
+        if(effective!=skills[i])fill_bkg_rect_attributes(14u,7u+i,6u,1u,role);
+        VBK_REG=VBK_TILES;
     }
+    gotoxy(0,11);printf("1 pip = 1 skill pt");
     gotoxy(0,12);printf("Kills: ");print_credits(g->kills);
     gotoxy(0,13);printf("Record: %s",record_label(g->police_score));
     if(g->police_score< -5)st_ui_color_row(13u,ST_UI_CAUTION);
     gotoxy(0,14);printf("Rep: %s",reputation_label(g->reputation));
+    gotoxy(0,15);printf("Cyan: base");
+    gotoxy(0,16);printf("Green + / Amber -");
+    fill_bkg_rect_attributes(0u,15u,4u,1u,ST_UI_INFO);
+    fill_bkg_rect_attributes(0u,16u,7u,1u,ST_UI_GOOD);
+    fill_bkg_rect_attributes(10u,16u,7u,1u,ST_UI_CAUTION);
+    VBK_REG=VBK_TILES;
     st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,7u);
 }
 
