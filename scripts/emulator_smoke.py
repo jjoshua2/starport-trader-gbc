@@ -137,6 +137,10 @@ star_next=img(p,"05aa-star-target.png")
 assert changed(star_map,star_next), "Planet selection does not update map/target"
 press(p,"b",settle=100)
 print("PASS: GBC-native 120-system star chart renders and destination cursor moves",flush=True)
+# The title and clock variants can generate different starting worlds.
+# Compare the actual post-purchase, post-loan hub values across the transition.
+dock=screen_lines(p)
+assert dock[1] and re.fullmatch(r"Credits: [0-9]+",dock[3]),dock
 # Open shipyard from the third hub option (current selection is Galaxy Map).
 press(p,"down",settle=80)
 press(p,"a",settle=160)
@@ -146,7 +150,7 @@ empty_gauge=shipyard.crop((0,24,96,32))
 full_gauge=shipyard.crop((0,40,96,48))
 assert changed(empty_gauge,full_gauge), "Partly filled cargo and full fuel gauges looked identical"
 yard=screen_lines(p)
-assert yard[1:7]==["Terosa","Gnat SHIPYARD","Credits: 1461","Cargo 1/15","Fuel  14/14","Hull 100/100"],yard
+assert yard[1:7]==[dock[1],"Gnat SHIPYARD",dock[3],"Cargo 1/15","Fuel  14/14","Hull 100/100"],yard
 assert yard[8:15]==[">FILL FUEL","REPAIR HULL","BUY SHIP","BUY EQUIPMENT","SELL EQUIPMENT","","Tank full"],yard
 assert yard[16:]==["R: SERVICE SEL: GEAR","A: Select B: Back"],yard
 for y,filled in ((27,6),(43,86),(59,86)):
