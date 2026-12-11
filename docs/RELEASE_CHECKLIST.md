@@ -10,6 +10,9 @@ The December 3, 2026 software-accepted playtest checkpoint is merged main `5874e
 Use the package's **tested merge SHA**, not the different but tree-identical main commit, when matching the acceptance record. See issue #1 for later candidates. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Neither the experimental permanent-double-speed branch nor the opt-in moon finale is in this checkpoint; later runtime changes require exact combined acceptance again. No physical acceptance or public v1 release is implied.
 
 ## Software evidence
+
+The [merchant benchmark](MERCHANT_OPENING.md) measures automated play only. Family observations remain a separate release check under #257.
+
 - [x] Original GPL source/attribution and two approved commodity display renames.
 - [x] Original 120-system galaxy, 17 governments, 10 commodities, six directional wormholes and five difficulty levels.
 - [x] Source market/ship/equipment data comparison; host arithmetic, travel, bank, stock, cargo and crew regression tests.

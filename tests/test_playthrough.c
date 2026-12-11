@@ -78,7 +78,8 @@ static unsigned route_last_seen[ST_SYSTEMS];
 static uint8_t reported_status[ST_SYSTEMS];
 static unsigned reported_at[ST_SYSTEMS],price_seen_at[ST_SYSTEMS];
 static uint8_t known_moon_seller[ST_SYSTEMS];
-enum { FOCUS_FINANCE=1u, FOCUS_NEWS=2u, FOCUS_HULLS=4u, FOCUS_ARTIFACT=8u, FOCUS_RISK_BUDGET=16u };
+enum { FOCUS_FINANCE=1u, FOCUS_NEWS=2u, FOCUS_HULLS=4u, FOCUS_ARTIFACT=8u, FOCUS_RISK_BUDGET=16u,
+       FOCUS_TRADE_LANE=64u }; /* 32 was used by the archived forward-market experiment. */
 static uint8_t journey_pending,journey_origin,journey_target,journey_ship;
 static int64_t journey_cash;
 static void reset_trade_memory(void){
@@ -622,7 +623,10 @@ static uint32_t shield_capacity(void){
 /* Keep revision 3 for roles/levels where v4 was not reliably stronger.
  * For an Impossible merchant, return to the cautious policy if a rescue,
  * low cash or equipment loss destroys the ability to trade at scale. */
-static int growth_policy(void){return cfg.adaptive && policy==MERCHANT && difficulty>=4u;}
+static int growth_policy(void){
+    return cfg.adaptive && policy==MERCHANT &&
+        (difficulty>=4u || (difficulty==3u && (cfg.focused&FOCUS_TRADE_LANE)));
+}
 static int informed_policy(void){return cfg.informed && growth_policy();}
 static int focused_option(unsigned flag){return growth_policy() && (cfg.focused&flag)!=0u;}
 static int news_policy(void){return informed_policy() || focused_option(FOCUS_NEWS);}
@@ -1069,6 +1073,10 @@ static uint32_t cargo_risk(unsigned world,uint32_t value){
         /* Estimate expected surrender/loss fraction, not certain loss.
          * Fragile ships and poor captains need a bigger safety margin. */
         uint32_t p=pirate_exposure(world),loss=400u;
+        /* An unshielded merchant often surrenders the entire load. Price
+         * that exposure directly instead of assuming a partial loss. */
+        if(focused_option(FOCUS_TRADE_LANE) && !shield_capacity())
+            return (uint32_t)((uint64_t)value*p/10000u);
         if(g.ship_type==0u)loss=550u;
         else if(shield_capacity()>=200u)loss=120u;
         else if(shield_capacity()>=100u)loss=220u;
@@ -1413,6 +1421,62 @@ static uint32_t risk_trade_funds(uint32_t funds,uint32_t cash,unsigned exposure,
     if(cash>15000u)keep=(uint32_t)((uint64_t)keep*(30000u-cash)/15000u);
     return funds-keep;
 }
+/* Pick a provisional trading pair for the Flea once per career. A return
+ * trip may be risky, so prefer to carry the valuable load on the leg with
+ * no ordinary pirates. Price against a representative 18k trading budget,
+ * never an injected balance. Only the local market can authorize a buy. */
+typedef struct { unsigned supplier,buyer,good; } TradeLane;
+static TradeLane opening_lane;
+static TradeLane choose_trade_lane(void){
+    const STShipType *flea=&st_shiptypes[0];
+    TradeLane best={ST_SYSTEMS,ST_SYSTEMS,ST_GOODS};
+    unsigned from,to,i;
+    uint32_t best_profit=0;
+    for(to=0;to<ST_SYSTEMS;to++){
+        if(pirate_exposure(to))continue;
+        for(from=0;from<ST_SYSTEMS;from++){
+            STWorldMarket w;
+            if(!can_warp(from,to,flea->fuel_tanks) || !can_warp(to,from,flea->fuel_tanks))continue;
+            w=g.galaxy.systems[from].market;
+            w.status=ST_STATUS_UNEVENTFUL;
+            if(!visits[from])w.resource=0u;
+            for(i=0;i<ST_GOODS;i++){
+                int32_t ask,bid;
+                uint32_t profit;
+                if(controlled(i) || w.tech<st_goods[i].tech_production)continue;
+#ifdef ST_CHALLENGE_LAB
+                if(!st_lab_export_allowed(g.galaxy.systems[from].x,(uint8_t)i))continue;
+#endif
+                ask=st_standard_price((uint8_t)i,w);
+                if(ask<=0)continue;
+                ask=ask*(113-g.trader_skill)/100+1;
+                bid=forecast_bid(to,i);
+                if(bid<=ask)continue;
+                profit=(uint32_t)(bid-ask)*min32(flea->cargo_bays,18000u/(uint32_t)ask);
+                if(profit>best_profit){
+                    best_profit=profit;
+                    best=(TradeLane){from,to,i};
+                }
+            }
+        }
+    }
+    return best;
+}
+
+static unsigned opening_hop(TradeLane lane){
+    if(g.ship_type!=0u || lane.supplier>=ST_SYSTEMS || stats.voyages>=140u ||
+       g.campaign.moon_bought)return ST_SYSTEMS;
+    if(g.current==lane.supplier){
+        uint32_t ask=st_game_port_buy_price(&g,lane.good);
+        if(ask && g.galaxy.systems[g.current].stock[lane.good] && g.credits>ask &&
+           forecast_bid(lane.buyer,lane.good)>(int32_t)ask)return lane.buyer;
+    }else if(!visits[lane.supplier] || g.current==lane.buyer ||
+             stats.voyages<40u || g.credits>5000u){
+        return first_hop(lane.supplier);
+    }
+    return ST_SYSTEMS;
+}
+
 static int resilient_depart(unsigned preferred){
     unsigned to,i,pass,dest=ST_SYSTEMS,items=0u;
     uint16_t cargo[ST_GOODS]={0},plan[ST_GOODS];
@@ -1421,6 +1485,8 @@ static int resilient_depart(unsigned preferred){
     int growing=growth_ready();
     int final_trip=focused_option(FOCUS_FINANCE) && preferred<ST_SYSTEMS &&
         (g.campaign.moon_bought || moon_finance_ready()) && g.credits>=15000u;
+    int use_lane=focused_option(FOCUS_TRADE_LANE);
+    if(use_lane && preferred>=ST_SYSTEMS)preferred=opening_hop(opening_lane);
     if(preferred<ST_SYSTEMS && !legal_departure(preferred))preferred=ST_SYSTEMS;
     for(to=0u;to<ST_SYSTEMS;to++)if(legal_departure(to) &&
         (preferred>=ST_SYSTEMS || to==preferred)){
@@ -1448,6 +1514,9 @@ static int resilient_depart(unsigned preferred){
             funds=risk_trade_funds(funds,g.credits,pirate_exposure(to),shield_capacity());
         int64_t score=(int64_t)draw(7u)-travel-(int64_t)min32(visits[to],12u)*8;
         score-=route_danger(to);
+        /* Reach a shipyard that can actually offer the early trade-down. */
+        if(use_lane && g.ship_type==ST_SHIP_GNAT && g.days<40u &&
+           g.galaxy.systems[to].market.tech>=st_shiptypes[0].min_tech)score+=800;
         score+=future_margin(to,g.credits)/(growing?4u:2u);
         if(growing){
             unsigned n=route_samples[g.current][to];
@@ -1533,6 +1602,7 @@ static int port(void){
     if(focused_option(FOCUS_FINANCE) && st_campaign_event(&g)==ST_EVENT_MOON_SALE)
         known_moon_seller[g.current]=1u;
     maintain();
+    if(focused_option(FOCUS_TRADE_LANE) && !stats.voyages)opening_lane=choose_trade_lane();
     if(informed_policy() || focused_option(FOCUS_FINANCE)){
         if(st_campaign_event(&g)==ST_EVENT_MOON_SALE){
             ++stats.moon_offer_visits;
@@ -1784,6 +1854,9 @@ static int contact(void){
                 if(!quote || (controlled(i) && policy!=PIRATE))continue;
                 if(cfg.competitive){
                     int32_t bid=forecast_bid(g.current,i);
+                    /* Avoid refilling an exposed hold mid-voyage. */
+                    if(act==ST_ENC_ACTION_BUY && focused_option(FOCUS_TRADE_LANE) &&
+                       capital_style() && !g.encounter.raided && pirate_exposure(g.current))continue;
                     if(act==ST_ENC_ACTION_BUY && (g.credits<quote+voyage_reserve() ||
                         bid<=(int32_t)quote || controlled(i)))continue;
                     if(act==ST_ENC_ACTION_SELL && bid>(int32_t)quote)continue;
@@ -1999,6 +2072,33 @@ static int recovery_selftest(void){
     puts("PASS: zero-cash prepaid warp, debt gate, actual emergency Flea downgrade and exact trade-in accounting");
     cfg.adaptive=cfg.capital=1u;
     require(capital_style() && growth_ship_choice()==ST_BUYABLE_SHIPS,"poor Flea should not be upgraded");
+    {
+        TradeLane lane,changed;
+        unsigned range=st_game_fuel_tanks(&g);
+        cfg.focused=FOCUS_TRADE_LANE;
+        lane=choose_trade_lane();
+        require(lane.supplier<ST_SYSTEMS && lane.buyer<ST_SYSTEMS && lane.good<ST_GOODS,
+                "missing opening trade pair");
+        require(can_warp(lane.supplier,lane.buyer,range) && can_warp(lane.buyer,lane.supplier,range) &&
+                !controlled(lane.good) && !pirate_exposure(lane.buyer),"unsuitable trade pair");
+        require(!memcmp(&g,&twin,sizeof(g)),"trade scan mutated career or RNG");
+        /* Hidden stock, unreported crises and undiscovered resources must
+         * have no influence on the route. Restore the fixture afterwards. */
+        for(to=0u;to<ST_SYSTEMS;to++)if(to!=g.current){
+            memset(g.galaxy.systems[to].stock,0,sizeof(g.galaxy.systems[to].stock));
+            g.galaxy.systems[to].market.status=ST_STATUS_WAR;
+            g.galaxy.systems[to].market.resource=1u;
+        }
+        changed=choose_trade_lane();
+        require(changed.supplier==lane.supplier && changed.buyer==lane.buyer &&
+                changed.good==lane.good,"trade scan leaked hidden market data");
+        g.current=(uint8_t)lane.supplier;
+        g.galaxy.systems[g.current].stock[lane.good]=0u;
+        require(opening_hop(lane)==ST_SYSTEMS,"out-of-stock supplier forced a trip");
+        g=twin;
+        cfg.focused=0u;
+        puts("PASS: legal opening trade pair, hidden-market independence and empty-stock fallback");
+    }
     /* Explicit test fixture, never used in the frequency benchmark.
      * Find a real generated local market where the estimated payoff is
      * adequate, then test the actual shipyard and shield purchase. */
@@ -2132,7 +2232,7 @@ int main(int argc,char **argv){
         }
         if(!strcmp(arg,"--difficulty") && !strcmp(v,"all")){cfg.difficulty=ST_DIFFICULTIES;continue;}
         n=number(v);
-        if(!strcmp(arg,"--focus-growth") && n>=1u && n<=31u){cfg.focused=n;cfg.adaptive=cfg.capital=cfg.resilient=1u;}
+        if(!strcmp(arg,"--focus-growth") && n>=1u && !(n & ~(31u|FOCUS_TRADE_LANE))){cfg.focused=n;cfg.adaptive=cfg.capital=cfg.resilient=1u;}
         else if(!strcmp(arg,"--seed"))cfg.seed=n;
         else if(!strcmp(arg,"--seeds"))cfg.seeds=n;
         else if(!strcmp(arg,"--difficulty") && n<ST_DIFFICULTIES)cfg.difficulty=n;
