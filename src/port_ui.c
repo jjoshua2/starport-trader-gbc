@@ -11,6 +11,7 @@
 #include "audio.h"
 #include "cinematic.h"
 #include "port_ui.h"
+#include "port_report_tiles.h"
 #include "ui_colors.h"
 #ifdef ST_UI_FONT_PREVIEW
 #include "ui_font.h"
@@ -38,6 +39,36 @@ static void port_debt_amount(uint32_t value){
     do{digits[i++]=(char)('0'+value%10UL);value/=10UL;}while(value && i<sizeof(digits));
     while(i)putchar(digits[--i]);
 }
+/* Owner-selected split dashboard. BG0 only, no resident BG1 writes.
+ * The shared font/emphasis and keycap patterns remain untouched. */
+static const palette_color_t port_crest_ink[4]={
+    RGB(1,4,9),RGB(8,13,18),RGB(14,22,27),RGB(31,28,16)
+};
+static void port_meter(uint8_t x,uint8_t value,uint8_t role){
+    if(value>7u)value=7u;
+    set_bkg_tiles(x,10u,6u,1u,port_report_meter_maps[value]);
+    fill_bkg_rect_attributes(x,10u,6u,1u,role);
+    VBK_REG=VBK_TILES;
+}
+static void port_report_art(uint8_t politics,uint8_t police,uint8_t pirates){
+    static const uint8_t crest_map[4]={192u,193u,194u,195u};
+    uint8_t pirate_role=pirates>=5u?ST_UI_DANGER:pirates?ST_UI_CAUTION:ST_UI_GOOD;
+    VBK_REG=VBK_TILES;
+    if(politics<17u){
+        set_bkg_data(192u,4u,port_report_crests[politics]);
+        set_bkg_palette(7u,1u,port_crest_ink);
+        set_bkg_tiles(0u,1u,2u,2u,crest_map);
+        fill_bkg_rect_attributes(0u,1u,2u,2u,7u);
+        VBK_REG=VBK_TILES;
+    }
+    set_bkg_data(196u,ST_PORT_METER_COUNT,port_report_meters);
+    set_bkg_data(ST_PORT_POLICE_ICON,3u,port_report_icons);
+    set_bkg_tile_xy(19u,3u,ST_PORT_HEADING_TRIM);
+    set_bkg_tile_xy(0u,8u,ST_PORT_POLICE_ICON);
+    set_bkg_tile_xy(10u,8u,ST_PORT_PIRATE_ICON);
+    port_meter(0u,police,ST_UI_INFO);
+    port_meter(10u,pirates,pirate_role);
+}
 void st_draw_port_report(const STGame *game) __banked {
     const STSystem *system = &game->galaxy.systems[game->current];
     const STWorldMarket *market = &system->market;
@@ -62,13 +93,26 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0, 0); printf("PORT REPORT");
     /* A persistent danger badge cannot be displaced by transient news. */
     if(urgent){gotoxy(12u,0u);printf("REACTOR!");}
-    gotoxy(0, 4); printf("%s", government->name);
-    gotoxy(0, 5); printf("Size:%s Stock:%u",sizes[market->size],(unsigned)stocked);
-    gotoxy(0, 6); printf("Tech %u: %s",(unsigned)market->tech,tech[market->tech]);
-    gotoxy(0, 3); printf("L CREW  UP OPTIONS");
-    gotoxy(0, 8); printf("Market: %s", conditions[market->status]);
-    st_draw_resource_line(9u,market->resource);
-    gotoxy(0, 10);
+    gotoxy(3u,1u);printf("%s",st_system_names[game->current]);
+    gotoxy(3u,2u);printf("%s",government->name);
+    gotoxy(0u,3u);printf("WORLD DATA");
+    /* Ordinary labels; max-width Medium and Stock:10 fit together. */
+    gotoxy(0u,4u);printf("Size:%s",sizes[market->size]);
+    gotoxy(12u,4u);printf("Stock:");
+    gotoxy(stocked<10u?19u:18u,4u);printf("%u",(unsigned)stocked);
+    gotoxy(0u,5u);printf("Tech %u: %s",(unsigned)market->tech,tech[market->tech]);
+    gotoxy(0u,6u);printf("Market: %s",conditions[market->status]);
+    st_draw_resource_line(7u,market->resource);
+    gotoxy(1u,8u);printf("POLICE");
+    gotoxy(11u,8u);printf("PIRATES");
+    /* The full ten-character activity descriptions fit each half. */
+    gotoxy(0u,9u);printf("%u %s",(unsigned)government->police,activity[government->police]);
+    gotoxy(10u,9u);printf("%u %s",(unsigned)government->pirates,activity[government->pirates]);
+    gotoxy(0u,11u);printf("Blasters");
+    gotoxy(government->blasters_ok?18u:17u,11u);printf("%s",government->blasters_ok?"OK":"Ban");
+    gotoxy(0u,12u);printf("Alien Crystals");
+    gotoxy(government->crystals_ok?18u:17u,12u);printf("%s",government->crystals_ok?"OK":"Ban");
+    gotoxy(0u,13u);
     notice_color=ST_UI_CAUTION;
     if(game->cargo_quests.notice==ST_CARGO_NOTICE_MELTDOWN){
         printf("Reactor melted down");notice_color=ST_UI_DANGER;
@@ -90,17 +134,14 @@ void st_draw_port_report(const STGame *game) __banked {
     }
     /* Debt is independent of arrival news; show the actual balance, even
      * if the reminder preference is off or another alert is present. */
-    gotoxy(0,11);
+    gotoxy(0,14);
     if(game->debt>=ST_BANK_DEBT_WARNING){
         printf("DEBT! ");debt_color=ST_UI_DANGER;
     }else if((game->preferences&ST_PREF_LOAN_REMIND) && game->debt && game->days && game->days%5u==0u){
         printf("Loan due: ");debt_color=ST_UI_CAUTION;
     }
     if(debt_color){port_debt_amount(game->debt);printf(" cr");}
-    gotoxy(0,12);printf("Police %u: %s",(unsigned)government->police,activity[government->police]);
-    gotoxy(0,13);printf("Pirates %u: %s",(unsigned)government->pirates,activity[government->pirates]);
-    gotoxy(0, 14); printf("%s Blasters", government->blasters_ok ? "OK:" : "Ban:");
-    gotoxy(0, 15); printf("%s Alien Crystals", government->crystals_ok ? "OK:" : "Ban:");
+    gotoxy(0u,15u);printf("L CREW  UP OPTIONS");
     gotoxy(0, 16); printf("%s",st_campaign_event(game) ? "A SPECIAL R QUESTS" : "RIGHT: QUEST LOG");
     /* The SELECT shortcut is a literal name, B uses the common keycap. */
     st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,6u);
@@ -108,20 +149,37 @@ void st_draw_port_report(const STGame *game) __banked {
 
     st_ui_colors_begin(1u);
     st_ui_color_row(0u,urgent?ST_UI_DANGER:ST_UI_HEADING);
+    st_ui_color_row(1u,ST_UI_INFO);
+    st_ui_color_row(3u,ST_UI_HEADING);
+    /* Normal font labels; only these five/six cells get the data accent. */
+    fill_bkg_rect_attributes(0u,4u,5u,1u,ST_UI_INFO);
+    fill_bkg_rect_attributes(12u,4u,6u,1u,ST_UI_INFO);
+    VBK_REG=VBK_TILES;
+    st_ui_color_row(5u,ST_UI_INFO);
+    if(market->status)st_ui_color_row(6u,ST_UI_CAUTION);
+    /* A one-cell gap separates the headings without truncating either
+     * of the full-width activity values below them. */
+    fill_bkg_rect_attributes(0u,8u,9u,1u,ST_UI_HEADING);
+    fill_bkg_rect_attributes(10u,8u,10u,1u,ST_UI_HEADING);
+    fill_bkg_rect_attributes(0u,9u,10u,1u,ST_UI_INFO);
+    fill_bkg_rect_attributes(10u,9u,10u,1u,
+        government->pirates>=5u?ST_UI_DANGER:government->pirates?ST_UI_CAUTION:ST_UI_GOOD);
+    fill_bkg_rect_attributes(17u,11u,3u,1u,government->blasters_ok?ST_UI_GOOD:ST_UI_DANGER);
+    fill_bkg_rect_attributes(17u,12u,3u,1u,government->crystals_ok?ST_UI_GOOD:ST_UI_DANGER);
+    VBK_REG=VBK_TILES;
+    if(notice_color)st_ui_color_row(13u,notice_color);
+    if(debt_color)st_ui_color_row(14u,debt_color);
+    st_ui_color_row(15u,ST_UI_INFO);
+    st_ui_color_row(16u,ST_UI_INFO);
 #ifdef ST_UI_FONT_PREVIEW
-    /* One clear page heading. All body data and controls use the
-     * same thin reading weight. No palette or alert changes. */
     st_ui_emphasis_load();
     st_ui_emphasize_text(0u,0u,"PORT REPORT");
+    st_ui_emphasize_text(3u,1u,st_system_names[game->current]);
+    st_ui_emphasize_text(0u,3u,"WORLD DATA");
+    st_ui_emphasize_text(1u,8u,"POLICE");
+    st_ui_emphasize_text(11u,8u,"PIRATES");
 #endif
-    st_ui_color_row(6u,ST_UI_INFO);
-    if(market->status)st_ui_color_row(8u,ST_UI_CAUTION);
-    if(notice_color)st_ui_color_row(10u,notice_color);
-    if(debt_color)st_ui_color_row(11u,debt_color);
-    st_ui_color_row(12u,ST_UI_INFO); /* Police presence is not intrinsically hostile. */
-    st_ui_color_row(13u,government->pirates>=5u?ST_UI_DANGER:government->pirates?ST_UI_CAUTION:ST_UI_GOOD);
-    st_ui_color_row(14u,government->blasters_ok?ST_UI_GOOD:ST_UI_DANGER);
-    st_ui_color_row(15u,government->crystals_ok?ST_UI_GOOD:ST_UI_DANGER);
+    port_report_art(market->politics,government->police,government->pirates);
 }
 
 void st_restore_cartridge_options(void) __banked {

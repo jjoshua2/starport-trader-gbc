@@ -233,7 +233,7 @@ endif
 $(ROM): src/ship_showcase.c src/ship_showcase.h src/showcase_art_0.c src/showcase_art_1.c src/showcase_tiles_0.h src/showcase_tiles_1.h src/showcase_unpack.h
 $(ROM): src/crew.c src/crew.h
 $(ROM): src/flight_help.c src/flight_practice.c src/flight_practice.h src/story_frame.c src/story_frame.h
-$(ROM): src/port_ui.c src/port_ui.h src/bank_ui.c src/bank_ui.h src/finance_art.c src/bank_hall_tiles.h src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h src/service_tip_ui.c src/ui_font.h
+$(ROM): src/port_ui.c src/port_ui.h src/port_report_tiles.h src/bank_ui.c src/bank_ui.h src/finance_art.c src/bank_hall_tiles.h src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h src/service_tip_ui.c src/ui_font.h
 ifneq (,$(findstring -DST_UI_FONT_PREVIEW,$(GBC_CPPFLAGS)))
 $(ROM): src/ui_font.c src/ui_font_tiles.h
 endif
@@ -273,7 +273,7 @@ $(ROM): src/news_catalog_index.h $(foreach n,0 1 2 3 4 5 6 7 8 9 10,src/news_cat
 else
 $(ROM): src/news_art_compact.c src/news_art_tiles.h
 endif
-$(ROM): src/mercenary.c src/mercenary.h src/mercenary_ui.c src/mercenary_ui.h src/personnel_art.c src/personnel_art.h src/personnel_tiles.h
+$(ROM): src/mercenary.c src/mercenary.h src/mercenary_ui.c src/mercenary_ui.h src/personnel_art.c src/personnel_art.h src/personnel_tiles.h src/personnel_identities.h
 $(ROM): src/cargo_quests.c src/cargo_quests.h
 $(ROM): src/boss_quests.c src/boss_quests.h src/experiment.c src/experiment.h src/rare_encounters.c src/rare_encounters.h src/rare_ui.c src/rare_ui.h
 TEST_BINARIES := \

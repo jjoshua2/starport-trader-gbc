@@ -168,8 +168,10 @@ def check_plaque(p,tech,motif):
 
 
 def governments(rom,planner,path,out):
+    from emulator_port_test import assert_port_instruments
     results=[]
     reviewed=set()
+    report_reviewed=set()
     for tech,government in government_samples():
         name,_,_,motif=GOVERNMENTS[government]
         local=fixture(rom,planner,path,f"dock-politics-{tech}-{government:02}")
@@ -185,7 +187,11 @@ def governments(rom,planner,path,out):
             # report, rather than merely verifying the boot-time upload.
             press(p,"select",settle=60)
             rows=screen_lines(p)
-            assert rows[4]==name and rows[6].startswith(f"Tech {tech}:"),rows
+            assert rows[2]==name and rows[6].startswith(f"Tech {tech}:"),rows
+            assert_port_instruments(p,name)
+            if government not in report_reviewed:
+                p.screen.image.save(out/f"port-report-government-{government:02}.png")
+                report_reviewed.add(government)
             returned=measure(p,"b",first,12)
             check_plaque(p,tech,motif)
             assert dock_art(p,7)==art
@@ -209,7 +215,7 @@ def governments(rom,planner,path,out):
             results.append({"tech":tech,"government":name,"motif":motif,
                             "report_return_frames":returned})
         finally:p.stop(save=False)
-    assert reviewed==set(range(5))
+    assert reviewed==set(range(5)) and report_reviewed==set(range(17))
     print(f"PASS: {len(results)} legal port/government samples, all 17 governments and every reachable tier/motif; exact plaque on return",flush=True)
     return results
 
