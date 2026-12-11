@@ -235,7 +235,10 @@ def preview(rom,planner,wide,out,cases,batch):
                         if case["objective"]:
                             press(p,"right")
                             rows=screen_lines(p)
-                            assert case["objective"] in rows,rows
+                            if case["objective"]=="Daled: 10 warps left":
+                                assert "Experiment at Daled" in rows,rows
+                                assert rows[rows.index("Experiment at Daled")+1]=="10 warps left",rows
+                            else:assert case["objective"] in rows,rows
                             if dynamic.get("wild_leaves"):
                                 assert "Wild to Kravat" not in rows,rows
                 finally:

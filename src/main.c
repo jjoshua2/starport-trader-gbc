@@ -130,8 +130,9 @@ uint8_t st_main_sell_category;
 uint8_t st_main_crew_role;
 uint8_t st_main_campaign_feedback=255u;
 static uint8_t quest_return;
-uint8_t st_main_quest_page;
-uint8_t st_main_quest_pages;
+uint8_t st_main_quest_cursor;
+uint8_t st_main_quest_count;
+uint8_t st_main_quest_world;
 uint8_t st_main_news_index;
 uint8_t st_main_news_feedback;
 uint8_t st_main_flight_option;
@@ -565,7 +566,7 @@ static void press(uint8_t key){
     if(st_main_page==PAGE_CAREER || st_main_page==PAGE_RETIRE){
         if(st_main_page==PAGE_CAREER && (key & J_RIGHT)){st_main_page=PAGE_STATS;draw();return;}
         if(key & J_B)st_main_page=st_main_page==PAGE_CAREER ? PAGE_HUB : PAGE_CAREER;
-        else if(st_main_page==PAGE_CAREER && (key & J_SELECT)){quest_return=st_main_page;st_main_quest_page=0u;st_main_page=PAGE_QUEST_LOG;}
+        else if(st_main_page==PAGE_CAREER && (key & J_SELECT)){quest_return=st_main_page;st_main_quest_cursor=0u;st_main_page=PAGE_QUEST_LOG;}
         else if(key & J_A){
             if(st_main_page==PAGE_CAREER)st_main_page=PAGE_RETIRE;
             else if(st_career_finish(&st_main_game,&st_main_scores,ST_CAREER_RETIRED)){
@@ -667,7 +668,7 @@ static void press(uint8_t key){
         }
     }else if(st_main_page==PAGE_PORT_REPORT){
         if(key & J_B)st_main_page=PAGE_HUB;
-        else if(key & J_RIGHT){quest_return=st_main_page;st_main_quest_page=0u;st_main_page=PAGE_QUEST_LOG;}
+        else if(key & J_RIGHT){quest_return=st_main_page;st_main_quest_cursor=0u;st_main_page=PAGE_QUEST_LOG;}
         else if(key & J_UP){st_main_flight_option=0u;st_main_page=PAGE_FLIGHT_OPTIONS;}
         else if(key & J_SELECT){
             st_main_news_index=0u;st_main_news_feedback=ST_TRADE_NONE;st_main_page=PAGE_NEWS;
@@ -734,8 +735,12 @@ static void press(uint8_t key){
     }else if(st_main_page==PAGE_QUEST_LOG){
         if(key & J_B)st_main_page=quest_return;
         else if(key & J_SELECT){st_main_track_cursor=0u;st_main_page=PAGE_TRACK;}
-        else if((key & J_UP) && st_main_quest_page)st_main_quest_page--;
-        else if((key & J_DOWN) && st_main_quest_page+1u<st_main_quest_pages)st_main_quest_page++;
+        else if((key & J_UP) && st_main_quest_cursor)st_main_quest_cursor--;
+        else if((key & J_DOWN) && st_main_quest_cursor+1u<st_main_quest_count)st_main_quest_cursor++;
+        else if((key & J_A) && st_main_quest_world<ST_SYSTEMS){
+            st_main_tracked_world=st_main_tracked_world==st_main_quest_world?ST_SYSTEMS:st_main_quest_world;
+            ST_PRECACHE_VALIDATE();
+        }
     }else if(st_main_page==PAGE_TRACK){
         if(st_tracking_key(&st_main_game,key,&st_main_track_cursor,&st_main_tracked_world)){
             ST_PRECACHE_VALIDATE();st_main_page=PAGE_QUEST_LOG;
