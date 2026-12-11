@@ -305,10 +305,10 @@ void st_draw_trade_icon(uint8_t commodity) ST_TRADE_RENDER_BANKED {
 
 /* Profit page owns col 0, rows 4..13 and the existing icon palette family.
  * Its caller claims full attribute cleanup with st_ui_colors_claim. */
-void st_draw_profit_icons(void) ST_TRADE_RENDER_BANKED {
+void st_draw_profit_icons(uint8_t resident) ST_TRADE_RENDER_BANKED {
     uint8_t i,tiles[ST_GOODS];
     VBK_REG=VBK_TILES;
-    set_bkg_data(TILE_COMMODITY,ST_GOODS,commodity_tiles);
+    if(!resident)set_bkg_data(TILE_COMMODITY,ST_GOODS,commodity_tiles);
     set_bkg_palette(ICON_PALETTE_START,5u,icon_palettes[0]);
     for(i=0u;i<ST_GOODS;i++)tiles[i]=TILE_COMMODITY+i;
     set_bkg_tiles(0u,4u,1u,ST_GOODS,tiles);

@@ -76,7 +76,7 @@ def expect_values(p,selected,icons):
         assert decoded.strip()==MARGINS[i],(i,decoded)
     return image
 
-def check(rom,planner,out):
+def check(rom,planner,out,unified=False):
     out.mkdir(parents=True,exist_ok=True)
     with TemporaryDirectory() as tmp:
         local=Path(tmp)/"profit.gbc"
@@ -88,10 +88,15 @@ def check(rom,planner,out):
             open_hub_option(p,"MARKET")
             press(p,"right")
             ordinary=p.screen.image.convert("RGB")
-            assert screen_lines(p)[2].startswith("SELL"),screen_lines(p)
-            assert screen_lines(p)[15]=="SEL:Dump Hold:Profit",screen_lines(p)
+            if unified:
+                assert read_console_span(p,1,13,7).strip()=="PRICES" and screen_lines(p)[3]=="GOODS   PRICE OWNED"
+                assert screen_lines(p)[16]=="SEL:Dump Hold:Profit",screen_lines(p)
+            else:
+                assert screen_lines(p)[2].startswith("SELL"),screen_lines(p)
+                assert screen_lines(p)[15]=="SEL:Dump Hold:Profit",screen_lines(p)
             saved=cartridge(p)
-            icons=[(glyph(p,226+i),ordinary.crop((8,(4+i)*8,16,(5+i)*8)).tobytes()) for i in range(10)]
+            x=0 if unified else 8
+            icons=[(glyph(p,226+i),ordinary.crop((x,(4+i)*8,x+8,(5+i)*8)).tobytes()) for i in range(10)]
             ordinary.save(out/"normal-sell.png")
             hold(p)
             image=expect_values(p,0,icons)
@@ -163,4 +168,5 @@ def check(rom,planner,out):
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     for name in ("rom","planner","output"):parser.add_argument(name,type=Path)
-    a=parser.parse_args();check(a.rom,a.planner,a.output)
+    parser.add_argument("--unified",action="store_true")
+    a=parser.parse_args();check(a.rom,a.planner,a.output,a.unified)

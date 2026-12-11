@@ -30,6 +30,10 @@ jobs:
           make -j2 ROM=build/unified-reference.gbc CLOCK_POLICY=double
           make -j2 ROM=build/unified-candidate.gbc CLOCK_POLICY=double GBC_CPPFLAGS=-DST_MARKET_TERMINAL_PREVIEW
           make build/career-replay-planner
+      - name: Verify profit mode on both layouts
+        run: |
+          python scripts/emulator_market_profit_review.py build/unified-reference.gbc build/career-replay-planner review/profit-reference
+          python scripts/emulator_market_profit_review.py build/unified-candidate.gbc build/career-replay-planner review/profit-candidate --unified
       - name: Capture and compare both actual ROMs
         run: python scripts/emulator_unified_market_review.py build/unified-reference.gbc build/unified-candidate.gbc build/career-replay-planner review
       - uses: actions/upload-artifact@v4
