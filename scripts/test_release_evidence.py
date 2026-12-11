@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Small negative tests for exact-matrix and software-evidence validation."""
+from contextlib import redirect_stdout
+import io
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
-from summarize_playthrough import expected_matrix, load
+from summarize_playthrough import balance_compare, expected_matrix, load, stop_counts
 from write_acceptance_record import record, digest
 from verify_generated_art import verify as verify_art
 from report_rom_banks import bank_budget
@@ -48,6 +50,31 @@ class EvidenceTest(unittest.TestCase):
             path.write_text((json.dumps(row)+"\n")*2)
             with self.assertRaises(ValueError):
                 load([path])
+
+    def test_stalls_and_budgets_are_separate(self):
+        reasons = ("port_stalled", "port_stalled", "contact_stalled", "budget",
+                   "contact_budget", "voyage_budget", "day_budget", "moon", "defeat")
+        self.assertEqual(stop_counts({"stop": reason} for reason in reasons), (2, 1, 4))
+
+    def test_paired_budget_stops_and_retirement(self):
+        key = (10, "merchant", 3)
+        row = dict(policy="merchant", difficulty=3, skills=[7, 2, 8, 3],
+                   coverage_mode=0, competitive_mode=0, ending=0,
+                   stop="contact_stalled", peak_port_worth=1000)
+        candidate = dict(row, competitive_mode=1, stop="contact_budget")
+        output = io.StringIO()
+        with redirect_stdout(output):
+            balance_compare({key: candidate}, {key: row})
+        header, values = output.getvalue().splitlines()[:2]
+        report = dict(zip(header.split(" | "), values.split(" | ")))
+        self.assertEqual(report["deaths old/new"], "0/0")
+        self.assertEqual(report["contact stalls old/new"], "1/0")
+        self.assertEqual(report["budget stops old/new"], "0/1")
+        for retired in (row, candidate):
+            retired["ending"] = 2
+            with self.assertRaisesRegex(ValueError, "retirement"):
+                balance_compare({key: candidate}, {key: row})
+            retired["ending"] = 0
 
     def test_commit_and_rom_atlas_identity(self):
         with tempfile.TemporaryDirectory() as tmp:
