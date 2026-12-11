@@ -454,7 +454,7 @@ static void press(uint8_t key){
 #endif
             loading_speed(1u);
             restored=st_sram_load(&st_main_game);
-            if(!restored){loading_speed(0u);st_main_resume_failed=1u;draw();return;}
+            if(!restored){loading_speed(0u);st_main_resume_failed=1u;st_audio_play(ST_AUDIO_DENIED);draw();return;}
 #ifdef ST_TITLE_ART_PREVIEW
             st_main_title_menu=0u;
 #endif
@@ -544,8 +544,9 @@ static void press(uint8_t key){
             if((key & J_RIGHT) && st_main_setup_difficulty<4u)st_main_setup_difficulty++;
         }
         remaining=st_main_setup_points_remaining();
-        if((key & (J_A|J_START)) && remaining==0u){
-            request_new();return;
+        if(key & (J_A|J_START)){
+            if(!remaining){request_new();return;}
+            st_audio_play(ST_AUDIO_DENIED);
         }
         if(previous!=st_main_setup_selection || remaining!=old_remaining || old_difficulty!=st_main_setup_difficulty)
             st_update_setup(st_main_setup_skills,st_main_setup_difficulty,previous,st_main_setup_selection,remaining,old_remaining);
@@ -572,6 +573,7 @@ static void press(uint8_t key){
             if(st_main_page==PAGE_CAREER)st_main_page=PAGE_RETIRE;
             else if(st_career_finish(&st_main_game,&st_main_scores,ST_CAREER_RETIRED)){
                 save_result();
+                st_audio_play(ST_AUDIO_RETIRE);
                 st_main_page=PAGE_ENDING;
             }
         }
@@ -699,7 +701,9 @@ static void press(uint8_t key){
             st_game_cycle_auto_speed(&st_main_game,(key & J_RIGHT)!=0u);
             mark_dirty();st_update_flight_option(&st_main_game,st_main_flight_option);return;
         }else if(key & J_A){
-            st_main_game.preferences^=(uint16_t)(1u<<st_main_flight_option);mark_dirty();
+            uint16_t mask=(uint16_t)(1u<<st_main_flight_option);
+            st_main_game.preferences^=mask;mark_dirty();
+            st_audio_play((st_main_game.preferences&mask)?ST_AUDIO_SWITCH_ON:ST_AUDIO_SWITCH_OFF);
             if(st_main_flight_option<2u && (st_main_game.preferences&(1u<<st_main_flight_option)))
                 st_service_tip_answer(&st_main_game,st_main_flight_option+1u,1u);
             st_update_flight_option(&st_main_game,st_main_flight_option);return;
@@ -757,6 +761,7 @@ static void press(uint8_t key){
             if(event==ST_EVENT_MOON_CLAIM &&
                st_career_finish(&st_main_game,&st_main_scores,ST_CAREER_CHARTERED)){
                 save_result();st_main_page=PAGE_ENDING;
+                st_audio_play(ST_AUDIO_MOON);
 #ifdef ST_MOON_FINALE_PREVIEW
                 if(st_main_game.campaign.moon_bought && !st_cinematic_reduced_motion())st_main_page=PAGE_MOON_FINALE;
 #endif
@@ -813,9 +818,12 @@ static void press_trade_and_travel(uint8_t key){
     }else if(st_main_page==PAGE_COVERAGE){
         if(key & J_B)st_main_page=PAGE_BANK;
         else if(key & J_A){
-            if(st_main_game.services.escape_pod)st_main_coverage_feedback=st_recovery_toggle_insurance(&st_main_game);
-            else st_main_coverage_feedback=st_recovery_buy_pod(&st_main_game);
-            st_audio_result(ST_AUDIO_EQUIP,st_main_coverage_feedback==ST_TRADE_OK);
+            uint8_t cue=ST_AUDIO_POD;
+            if(st_main_game.services.escape_pod){
+                st_main_coverage_feedback=st_recovery_toggle_insurance(&st_main_game);
+                cue=st_main_game.services.insurance?ST_AUDIO_SWITCH_ON:ST_AUDIO_SWITCH_OFF;
+            }else st_main_coverage_feedback=st_recovery_buy_pod(&st_main_game);
+            st_audio_result(cue,st_main_coverage_feedback==ST_TRADE_OK);
             if(st_main_coverage_feedback==ST_TRADE_OK){save_active();}
         }
     }else if(st_main_page==PAGE_MARKET){
@@ -929,7 +937,7 @@ static void press_trade_and_travel(uint8_t key){
         if(key & J_B)st_main_page=PAGE_MAP;
         else if(key & J_SELECT){st_main_average_difference=(uint8_t)((st_main_game.preferences&ST_PREF_PRICE_DIFF)!=0u);st_main_page=PAGE_AVERAGE;}
         else if(key & J_A){
-            uint8_t rc;
+            uint8_t rc,engine=st_main_jump_mode?ST_AUDIO_SINGULARITY:ST_AUDIO_WARP;
 #ifndef ST_HUB_RESIDENT_REFERENCE
             /* Quiet voyages may skip the arrival draw completely. */
             st_main_terminal_report_roundtrip=0u;
@@ -960,7 +968,7 @@ static void press_trade_and_travel(uint8_t key){
                 save_active();
                 st_main_drawn_encounter_round=0;
                 st_main_arrival_frames=st_cinematic_reduced_motion() ? 0u : ST_CINEMATIC_DURATION;
-                st_audio_play(st_main_arrival_frames?ST_AUDIO_WARP:arrival_cue(ST_AUDIO_WARP));
+                st_audio_play(st_main_arrival_frames?engine:arrival_cue(engine));
             }
             else {
                 st_audio_play(ST_AUDIO_DENIED);

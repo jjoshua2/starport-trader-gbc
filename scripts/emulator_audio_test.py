@@ -63,7 +63,11 @@ def check_score_lengths():
     cues = re.findall(r"static const STFx (\w+)\[\] = \{([^}]+)\}", effects)
     table = effects.split("static const STCue cues")[1].split("};")[0]
     entries = re.findall(r"CUE\((\w+),", table)
-    assert len(entries) == 34 and sorted(entries) == sorted(name for name, _ in cues)
+    assert len(entries) == 53 and sorted(entries) == sorted(name for name, _ in cues)
+    # Reject a reordered directory even if the cue count still matches.
+    ids = re.findall(r"^    ST_AUDIO_(\w+),", (src / "audio.h").read_text(), re.M)
+    aliases = {"TITLE": "title_call", "QUEST": "quest_call", "SAVE": "saved"}
+    assert entries == [aliases.get(name, name.lower()) for name in ids]
     for name, body in cues:
         gates = re.findall(r"(?:PIN|BELL|BODY|GAP|GLIDE)\((?:\w+,)?(\d+)(?:,0x\w+)?\)", body)
         assert 0 < len(gates) == body.count("(") < 256, name

@@ -21,31 +21,41 @@ Edit the bars directly in `src/audio_score.h`. Each bar shares one clock across 
 
 The cursor, confirm and cancel sounds wait until the next foreground tick so an actual result can replace the generic click. Held scrolling is limited to one tick every ten frames. Routine input leaves screen drawing the full VBlank budget. A result takes priority over navigation while it plays.
 
-Longer effects start immediately. A temporary VBlank callback reads their notes and pitches directly from fixed ROM through redraws and saves. It never switches banks or accesses gameplay. The foreground removes the callback when idle. Hardware length limits bound noise tails. Master mute cancels playback. Music off leaves effects available.
+Longer effects start immediately. The foreground copies up to three six-byte cue descriptors from bank 2 before arming the interrupt. A temporary VBlank callback reads their notes and pitches directly from fixed ROM through redraws and saves. It never switches banks or accesses gameplay. The foreground removes the callback when idle. Hardware length limits bound noise tails. Master mute cancels playback. Music off leaves effects available.
 
-The listening atlas records 56 scenarios covering all 34 cue types. It includes a two-second held scroll, real loans and payments, crew and ship changes, setting and clearing a route, salvage, separate fuel and repair work, and two automatic combat stops. Arrival clips include the preceding warp. The verifier expects all four voices in each new theme and preserves the original two-voice checks on archived captures. Use `--minimum-clips 56` with this score. Speaker and headphone listening on the target hardware remain open.
+The listening atlas records 76 scenarios covering all 53 cue types. It includes a two-second held scroll, real loans and payments, crew and ship changes, setting and clearing a route, salvage, separate fuel and repair work, and two automatic combat stops. Arrival clips include the preceding warp. The verifier expects all four voices in each new theme and preserves the original two-voice checks on archived captures. Use `--minimum-clips 76` with this score. Speaker and headphone listening on the target hardware remain open.
 
 ## Added action effects
 
 | Event | Cue |
 | --- | --- |
-| Market and orbital purchases, bribes | Trade |
+| Market and orbital purchases | Trade |
 | Market and orbital sales, equipment sale | Sell |
 | Loan, payment | Borrow, repay |
 | Wreck salvage, boarding | Salvage |
 | Blocked trade/equipment/warp, invalid encounter | Denied |
 | Manual fuel, repair, combined service | Fuel, repair, service |
-| Equipment and coverage changes | Equipment |
+| Fitted equipment, upgrades | Equipment |
+| Escape pod installation | Pod |
+| Insurance, music, reduced motion, flight and combat switches | Rising on or falling off pair |
 | Ship purchase, crew changes | Ship, hire, dismiss |
 | Route target set or cleared | Track, untrack |
 | Manual newspaper purchase and page turns | Paper |
-| Accepted quest/event and positive rare encounter | Quest |
-| Failed quest acknowledgement, police fines/arrest, surrender, artifact loss, ransom, automatic safety stop | Alert |
-| Attack attempt, flee attempt, revealed hull/shield damage | Combat, evade, hit or shield |
+| Patrol inspection, seizure, bribe, blackmail | Clearance, fine, bribe, ransom |
+| Captain training and beneficial tonic | Skill |
+| Strange tonic | Unstable pitch after the same two opening notes |
+| Quest pickup, Dragonfly clue, ordinary reward, lottery, failed quest | Assignment, clue, quest, jackpot, failed |
+| Arrest, surrender, artifact loss, littering, automatic safety stop | Alert |
+| Committed attack with pulse, beam, military or Morgan laser | Descending chirp, sustained beam, broken pulse or rising sweep |
+| Retreat and revealed damage | Evade, hit or shield |
+| Singularity transport | Falling sweep, pause and two high pulses |
+| First moon claim and retirement | Major resolution and reversed launch call |
 | Opponent defeated, player destroyed, escape pod rescue | Win, loss, rescue |
 | End of animated approach; passive pass to next contact or port | Landing or contact |
 | Manual save | Save |
 | Jettison and dumping | Discard |
+
+The strongest fitted class selects the attack sound, matching the displayed volley. The two bottles give no hint about their contents before the drink action. Moon, retirement and defeat themes wait for the corresponding ending cue to finish. Restoring a completed career starts the theme without replaying the cue.
 
 In a continuing round, the attack or retreat leads into a shield or hull impact, then the safety alert when applicable. Hull damage takes priority over shield damage. A decisive outcome has its own cue after the checkpoint. Reduced-motion travel uses the warp cue without a second arrival cue. Idle autosaves and automatic service/news remain quiet. No audio for unpublished combat rounds or redraws.
 

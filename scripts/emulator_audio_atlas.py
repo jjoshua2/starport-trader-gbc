@@ -159,7 +159,8 @@ class Atlas:
         if name == "sfx-held-scroll":
             assert len(starts) >= 5 and min(np.diff(starts)) >= 9, starts
         if name in ("sfx-shield-impact", "sfx-hull-impact", "sfx-heavy-stop", "sfx-shield-stop"):
-            assert hits[:2] == [0x2b, noise], (name, hits)
+            shot = 0x39 if name == "sfx-hull-impact" else 0x2b
+            assert hits[:2] == [shot, noise], (name, hits)
             if name.endswith("-stop"):
                 assert 0x54 in patches, (name, patches)
         data = np.concatenate(chunks, axis=0)
@@ -238,6 +239,9 @@ class Atlas:
         expected_music = {"music-" + name for name in THEMES}
         expected = expected_music | {"title-motif-and-entrance", "mix-continuous-combat", "mute-warp"} | {
             "sfx-" + name for name in (
+                "beam", "burst", "morgan", "clearance", "fine", "bribe", "ransom",
+                "skill", "strange", "training", "assignment", "clue", "failed", "jackpot",
+                "pod", "switch-on", "switch-off", "moon", "retire", "singularity",
                 "fuel", "repair", "ship", "track", "untrack", "hire", "dismiss",
                 "salvage", "shield-stop", "heavy-stop", "held-scroll",
                 "confirm", "cancel", "landing", "contact", "hull-impact",
@@ -584,6 +588,98 @@ def capture_context(atlas):
         assert before == cartridge(p)
 
 
+def capture_details(atlas):
+    # Record actual decisions. The open bottle must not give away the outcome.
+    initial = None
+    for variant, name, result in (("good", "skill", "Skill tonic taken"),
+                                  ("old", "strange", "Strange tonic taken")):
+        with atlas.session("--campaign-tonic-" + variant) as p:
+            music_off(p)
+            press(p, "a", settle=1200)
+            press(p, "down")
+            require(p, "> DRINK TONIC")
+            if initial is None:
+                initial = screen_lines(p)
+            assert screen_lines(p) == initial
+            atlas.effect(p, name, "a", result, envelope=0x44 if variant == "good" else 0x32)
+            require(p, result)
+    with atlas.session("--campaign-ahab") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        press(p, "down")
+        require(p, "> MEET CAPTAIN")
+        atlas.effect(p, "training", "a", "Captain Ahab teaches a skill", envelope=0x44)
+        assert hub_state(p) is not None, screen_lines(p)
+    for fixture, name, menu, result, patch in (
+        ("inspect", "clearance", "ALLOW INSPECTION", "Inspection cleared", 0x45),
+        ("bribe-poor", "fine", "ALLOW INSPECTION", "Cargo seized / fine", 0x55),
+        ("bribe", "bribe", "OFFER BRIBE", "Patrol let you pass", 0x35),
+        ("blackmail", "ransom", "PAY RANSOM", "Ransom paid/owed", 0x55),
+    ):
+        with atlas.session("--enc-action-" + fixture) as p:
+            music_off(p)
+            press(p, "a", settle=1200)
+            focus_encounter_option(p, menu)
+            if name == "bribe":
+                press(p, "a")
+                assert screen_lines(p)[12].endswith("B CANCEL")
+            atlas.effect(p, name, "a", result, envelope=patch)
+            require(p, result)
+    for variant, name, noise in (("beam", "beam", 0x39), ("military", "burst", 0x3B),
+                                 ("morgan", "morgan", 0x47)):
+        with atlas.session("--continuous-style-" + variant) as p:
+            music_off(p)
+            press(p, "a", settle=1200)
+            require(p, "Battle round: 0")
+            atlas.effect(p, name, "a", variant.title() + " volley and impact", polynomial=noise)
+            require(p, "Battle round: 1")
+    for fixture, name, patch in (
+        ("monster-offer", "assignment", 0x45), ("monster-reward", "quest-reward", 0x63),
+        ("dragonfly-clue", "clue", 0x34), ("experiment-failed", "failed", 0x55),
+    ):
+        with atlas.session("--campaign-" + fixture) as p:
+            music_off(p)
+            press(p, "a", settle=1200)
+            buttons(p, "select", "a")
+            atlas.effect(p, name, "a", "Quest event " + fixture, envelope=patch)
+            require(p, "Event completed")
+    with atlas.session("--campaign-experiment-reward") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        buttons(p, "select", "a", "a", "b", "b")
+        open_hub_option(p, "GALAXY MAP")
+        buttons(p, "select", "down", "a")
+        require(p, "Use singularity?")
+        atlas.record(p, "sfx-singularity", 240, button="a", category="effect",
+                     scenario="Use the singularity after stopping the experiment", noise=0x58)
+    with atlas.session("--ship-quote-clean") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        open_hub_option(p, "BANK")
+        press(p, "right")
+        require(p, "SHIP COVERAGE")
+        atlas.effect(p, "pod", "a", "Install escape pod", polynomial=0x4B)
+        require(p, "Escape pod: READY")
+        for state, status in (("on", "ACTIVE"), ("off", "OFF")):
+            atlas.effect(p, "switch-" + state, "a", "Insurance " + state, envelope=0x34)
+            require(p, "Policy: " + status)
+    with atlas.session("--powercut-moon") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        buttons(p, "select", "a")
+        require(p, "YOUR MOON")
+        atlas.effect(p, "moon", "a", "Claim a moon at Utopia", envelope=0x56)
+        require(p, "MOON CLAIMED")
+    with atlas.session("--market-local-event") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        open_hub_option(p, "CAREER")
+        press(p, "a")
+        require(p, "CONFIRM RETIREMENT")
+        atlas.effect(p, "retire", "a", "Retirement sign-off", envelope=0x45)
+        require(p, "CAREER COMPLETE")
+
+
 def capture_effects(atlas):
     with atlas.session() as p:
         music_off(p)
@@ -668,7 +764,7 @@ def capture_effects(atlas):
         require(p, "Credits: 1000")
         buttons(p, "select", "a")
         require(p, "LOTTERY WINNER")
-        atlas.effect(p, "quest-reward", "a", "Actual lottery event reward", envelope=0x63)
+        atlas.effect(p, "jackpot", "a", "Actual lottery event reward", envelope=0x63)
         require(p, "Event completed")
         buttons(p, "b", "b")
         require(p, "Credits: 2000")
@@ -736,6 +832,7 @@ def main():
         capture_music(atlas)
         capture_arrivals(atlas)
         capture_context(atlas)
+        capture_details(atlas)
         capture_effects(atlas)
         capture_reactor_outcomes(atlas)
     except Exception as exc:

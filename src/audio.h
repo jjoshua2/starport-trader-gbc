@@ -41,6 +41,25 @@ enum {
     ST_AUDIO_UNTRACK,
     ST_AUDIO_HIRE,
     ST_AUDIO_DISMISS,
+    ST_AUDIO_BEAM,
+    ST_AUDIO_BURST,
+    ST_AUDIO_MORGAN,
+    ST_AUDIO_CLEARANCE,
+    ST_AUDIO_FINE,
+    ST_AUDIO_BRIBE,
+    ST_AUDIO_RANSOM,
+    ST_AUDIO_SKILL,
+    ST_AUDIO_STRANGE,
+    ST_AUDIO_ASSIGNMENT,
+    ST_AUDIO_CLUE,
+    ST_AUDIO_JACKPOT,
+    ST_AUDIO_FAILED,
+    ST_AUDIO_SINGULARITY,
+    ST_AUDIO_POD,
+    ST_AUDIO_SWITCH_ON,
+    ST_AUDIO_SWITCH_OFF,
+    ST_AUDIO_RETIRE,
+    ST_AUDIO_MOON,
     ST_AUDIO_CUE_COUNT
 };
 
@@ -68,7 +87,7 @@ void st_audio_play(uint8_t cue) ST_AUDIO_BANKED;
 /* Call after actual visible results, never during speculative auto combat. */
 void st_audio_result(uint8_t cue, uint8_t succeeded) ST_AUDIO_BANKED;
 void st_audio_encounter(uint8_t outcome, uint8_t action) ST_AUDIO_BANKED;
-void st_audio_round(uint8_t action, uint8_t impacts, uint8_t paused) ST_AUDIO_BANKED;
+void st_audio_round(uint8_t cue, uint8_t impacts, uint8_t paused) ST_AUDIO_BANKED;
 void st_audio_quest(uint8_t event, uint8_t result) ST_AUDIO_BANKED;
 void st_audio_tick(void) ST_AUDIO_BANKED;
 

@@ -124,36 +124,71 @@ static const STFx untrack[] = { BELL(E5,3,0x32), GAP(2), PIN(A4,5,0x32) };
 static const STFx hire[] = { BELL(D4,4,0x43), BELL(F4,4,0x42), BODY(A4,7,0x33) };
 static const STFx dismiss[] = { BODY(A4,4,0x33), BELL(F4,4,0x32), BELL(D4,7,0x32) };
 
+/* Opening three steps identify the shot even when an impact follows. */
+static const STFx beam[] = {
+    BODY(E5,2,0x53), GLIDE(B4,1), GLIDE(E4,2), GLIDE(D4,2), GLIDE(A3,4)
+};
+static const STFx burst[] = {
+    BELL(D5,1,0x61), GAP(1), BELL(A4,2,0x61), GLIDE(D4,2), GAP(1), BELL(A3,3,0x41)
+};
+static const STFx morgan[] = {
+    BODY(D3,1,0x64), GLIDE(A4,1), PIN(F5,2,0x62), GLIDE(C5,1), GLIDE(A4,2),
+    GLIDE(D4,3), PIN(D3,4,0x31)
+};
+
+/* Patrol transponder and two different debits. */
+static const STFx clearance[] = { PIN(A4,3,0x45), GAP(2), BELL(E5,4,0x33), BELL(A5,6,0x23) };
+static const STFx fine[] = { BODY(Bb3,4,0x55), GLIDE(E3,3), GAP(3), BODY(Bb2,7,0x43) };
+static const STFx bribe[] = { PIN(A4,2,0x35), PIN(E4,2,0x32), GAP(3), BODY(B3,5,0x42) };
+static const STFx ransom[] = { BODY(F4,3,0x55), BODY(B3,3,0x43), BODY(F3,4,0x42), GLIDE(E3,6) };
+/* The two bottles give no information until DRINK commits. */
+static const STFx skill[] = {
+    PIN(E4,2,0x45), PIN(A4,2,0x42), BELL(C5,4,0x43), BELL(E5,7,0x44), PIN(A5,6,0x22)
+};
+static const STFx strange[] = {
+    PIN(E4,2,0x45), PIN(A4,2,0x42), BODY(Bb4,3,0x43), GLIDE(A4,2),
+    GLIDE(Bb4,2), GLIDE(F4,3), BODY(Eb4,7,0x32)
+};
+static const STFx assignment[] = {
+    BELL(D4,3,0x45), BELL(A4,4,0x43), GAP(2), PIN(E5,6,0x42), PIN(A4,4,0x21)
+};
+static const STFx clue[] = { PIN(E5,3,0x34), GAP(3), PIN(F5,3,0x33), GAP(3), BELL(A5,7,0x24) };
+static const STFx jackpot[] = {
+    BELL(D4,3,0x63), BELL(Fs4,3,0x52), BELL(A4,3,0x43), PIN(D5,4,0x43),
+    GAP(2), BELL(Fs5,4,0x42), PIN(A5,5,0x33), BELL(D5,9,0x34)
+};
+static const STFx failed[] = {
+    BELL(D4,5,0x55), BELL(Bb3,5,0x43), BODY(A3,7,0x43), GAP(3), BODY(D3,10,0x33)
+};
+static const STFx singularity[] = {
+    PIN(A5,2,0x54), GLIDE(E5,2), GLIDE(A4,2), GLIDE(E4,2), GLIDE(A3,3),
+    GLIDE(E3,3), GAP(3), BELL(D5,5,0x42), PIN(A5,7,0x23)
+};
+static const STFx pod[] = {
+    BODY(D3,4,0x53), GAP(2), BODY(D4,4,0x42), GAP(2), BELL(A4,4,0x43), BELL(D5,6,0x32)
+};
+static const STFx switch_on[] = { BELL(E4,2,0x34), PIN(B4,5,0x32) };
+static const STFx switch_off[] = { PIN(B4,2,0x34), BODY(E4,5,0x32) };
+/* Sign off with the launch call reversed, or resolve it in D major. */
+static const STFx retire[] = {
+    BELL(E5,5,0x45), BELL(A4,5,0x44), BODY(D4,9,0x44), GAP(3), PIN(A3,10,0x23)
+};
+static const STFx moon[] = {
+    BELL(D4,4,0x56), BELL(A4,4,0x55), PIN(E5,5,0x45), BELL(Fs5,7,0x44),
+    GAP(2), BELL(A5,5,0x33), BELL(D5,12,0x35)
+};
+
 typedef struct {
     const STFx *notes;
     uint8_t count, length, envelope, polynomial;
 } STCue;
 
-/* Hardware-length noise layers in 256 Hz ticks. */
-#define CUE(n,l,e,p) {n, sizeof(n)/sizeof(STFx), l, e, p}
-static const STCue cues[ST_AUDIO_CUE_COUNT] = {
-    CUE(title_call,0,0,0), CUE(move,0,0,0), CUE(confirm,0,0,0), CUE(cancel,0,0,0),
-    CUE(warp,60,0x53,0x55), CUE(combat,14,0x51,0x2b),
-    CUE(trade,0,0,0), CUE(denied,0,0,0),
-    CUE(service,19,0x32,0x3b), CUE(equip,10,0x42,0x2a),
-    CUE(quest_call,0,0,0), CUE(alert,0,0,0),
-    CUE(evade,40,0x43,0x65), CUE(win,48,0x63,0x66),
-    CUE(loss,64,0x74,0x75), CUE(rescue,0,0,0),
-    CUE(land,32,0x42,0x64), CUE(contact,0,0,0), CUE(saved,0,0,0),
-    CUE(discard,28,0x33,0x54), CUE(hit,28,0x62,0x45),
-    CUE(shield,12,0x31,0x19), CUE(paper,15,0x21,0x12),
-    CUE(sell,0,0,0), CUE(borrow,0,0,0), CUE(repay,0,0,0),
-    CUE(fuel,30,0x32,0x52), CUE(repair,9,0x42,0x3a), CUE(ship,32,0x43,0x63),
-    CUE(salvage,14,0x32,0x49), CUE(track,0,0,0), CUE(untrack,0,0,0),
-    CUE(hire,0,0,0), CUE(dismiss,0,0,0)
-};
-
-/* These short effects and their pitch table live in fixed ROM: SDCC
- * emits file-scope data with the next function. The VBlank reader never
- * changes banks, accesses game state or copies a sequence on a keypress.
- * remaining is the publication flag. A replacement disarms it first.
- * Only committed rounds may chain an impact and a safety alert. */
-static volatile uint8_t remaining, active_cue, index_fx, impact, warning;
+/* SDCC places the notes and pitch table with the next function in
+ * fixed ROM. Keep the directory in bank 2 and publish only the active
+ * descriptors to VBlank. An action, impact and warning fit in 18 bytes. */
+static STCue chain[3];
+static volatile uint8_t remaining, part, parts, index_fx;
+static uint8_t active_cue;
 static uint16_t last_move;
 static uint8_t attached;
 
@@ -165,21 +200,15 @@ static void noise(uint8_t length, uint8_t envelope, uint8_t polynomial) NONBANKE
 }
 
 static void fire_step(void) NONBANKED {
-    const STCue *cue = &cues[active_cue];
+    const STCue *cue = &chain[part];
     const STFx *n;
     uint16_t pitch;
-    if (index_fx == cue->count || (impact && index_fx == 3u)) {
-        if (impact) {
-            active_cue = impact;
-            impact = 0u;
-        } else if (warning) {
-            active_cue = ST_AUDIO_ALERT;
-            warning = 0u;
-        } else {
+    if (index_fx == cue->count) {
+        if (++part == parts) {
             NR22_REG = 0u;
             return;
         }
-        cue = &cues[active_cue];
+        ++cue;
         index_fx = 0u;
     }
     if (!index_fx && cue->length) noise(cue->length, cue->envelope, cue->polynomial);
@@ -201,6 +230,31 @@ static void fire_step(void) NONBANKED {
 static void tick_effect(void) NONBANKED {
     if (remaining && !--remaining) fire_step();
 }
+
+/* Hardware-length noise layers in 256 Hz ticks. */
+#define CUE(n,l,e,p) {n, sizeof(n)/sizeof(STFx), l, e, p}
+static const STCue cues[ST_AUDIO_CUE_COUNT] = {
+    CUE(title_call,0,0,0), CUE(move,0,0,0), CUE(confirm,0,0,0), CUE(cancel,0,0,0),
+    CUE(warp,60,0x53,0x55), CUE(combat,14,0x51,0x2b),
+    CUE(trade,0,0,0), CUE(denied,0,0,0),
+    CUE(service,19,0x32,0x3b), CUE(equip,10,0x42,0x2a),
+    CUE(quest_call,0,0,0), CUE(alert,0,0,0),
+    CUE(evade,40,0x43,0x65), CUE(win,48,0x63,0x66),
+    CUE(loss,64,0x74,0x75), CUE(rescue,0,0,0),
+    CUE(land,32,0x42,0x64), CUE(contact,0,0,0), CUE(saved,0,0,0),
+    CUE(discard,28,0x33,0x54), CUE(hit,28,0x62,0x45),
+    CUE(shield,12,0x31,0x19), CUE(paper,15,0x21,0x12),
+    CUE(sell,0,0,0), CUE(borrow,0,0,0), CUE(repay,0,0,0),
+    CUE(fuel,30,0x32,0x52), CUE(repair,9,0x42,0x3a), CUE(ship,32,0x43,0x63),
+    CUE(salvage,14,0x32,0x49), CUE(track,0,0,0), CUE(untrack,0,0,0),
+    CUE(hire,0,0,0), CUE(dismiss,0,0,0),
+    CUE(beam,17,0x32,0x39), CUE(burst,20,0x42,0x3b), CUE(morgan,23,0x53,0x47),
+    CUE(clearance,0,0,0), CUE(fine,15,0x32,0x44), CUE(bribe,0,0,0), CUE(ransom,0,0,0),
+    CUE(skill,0,0,0), CUE(strange,0,0,0), CUE(assignment,0,0,0), CUE(clue,0,0,0),
+    CUE(jackpot,0,0,0), CUE(failed,0,0,0), CUE(singularity,53,0x43,0x58),
+    CUE(pod,13,0x43,0x4b), CUE(switch_on,0,0,0), CUE(switch_off,0,0,0),
+    CUE(retire,0,0,0), CUE(moon,0,0,0)
+};
 
 #include "audio_score.h"
 
@@ -313,10 +367,19 @@ static void cue_start(uint8_t cue, uint8_t hit_cue, uint8_t paused) {
         if ((uint16_t)(now - last_move) < 10u) return;
         last_move = now;
     }
+    /* Disarm the interrupt before replacing the descriptors. Publish
+     * remaining last, once even a three-part round is ready. */
     remaining = 0u;
     active_cue = cue;
-    impact = hit_cue;
-    warning = paused;
+    part = 0u;
+    parts = 1u;
+    chain[0] = cues[cue];
+    if (hit_cue) {
+        chain[0].count = 3u;
+        chain[1] = cues[hit_cue];
+        parts = 2u;
+    }
+    if (paused) chain[parts++] = cues[ST_AUDIO_ALERT];
     index_fx = 0u;
     /* Sample generic keys on the next foreground tick. This lets a
      * result replace the key click, and leaves the entire VBlank
@@ -340,10 +403,9 @@ void st_audio_play(uint8_t cue) ST_AUDIO_BANKED {
     }
 }
 
-void st_audio_round(uint8_t action, uint8_t impacts, uint8_t paused) ST_AUDIO_BANKED {
+void st_audio_round(uint8_t cue, uint8_t impacts, uint8_t paused) ST_AUDIO_BANKED {
     uint8_t hit_cue = (impacts & 2u) ? ST_AUDIO_HIT : (impacts & 1u) ? ST_AUDIO_SHIELD : 0u;
-    if (action == ST_ENC_ACTION_ATTACK || action == ST_ENC_ACTION_FLEE)
-        cue_start(action == ST_ENC_ACTION_ATTACK ? ST_AUDIO_COMBAT : ST_AUDIO_EVADE, hit_cue, paused);
+    if (cue != ST_AUDIO_CUE_COUNT) cue_start(cue, hit_cue, paused);
     else if (hit_cue) cue_start(hit_cue, 0u, paused);
     else if (paused) st_audio_play(ST_AUDIO_ALERT);
 }
@@ -360,22 +422,21 @@ void st_audio_encounter(uint8_t outcome, uint8_t action) ST_AUDIO_BANKED {
         case ST_ENC_OUTCOME_DESTROYED: cue=ST_AUDIO_LOSS; break;
         case ST_ENC_OUTCOME_RESCUED: cue=ST_AUDIO_RESCUE; break;
         case ST_ENC_OUTCOME_ESCAPED: cue=ST_AUDIO_EVADE; break;
-        case ST_ENC_OUTCOME_SEIZED:
+        case ST_ENC_OUTCOME_SEIZED: cue=ST_AUDIO_FINE; break;
         case ST_ENC_OUTCOME_SURRENDERED:
         case ST_ENC_OUTCOME_ARRESTED:
         case ST_ENC_OUTCOME_ARTIFACT_LOST:
-        case ST_ENC_OUTCOME_LITTERING:
-        case ST_ENC_OUTCOME_BLACKMAIL: cue=ST_AUDIO_ALERT; break;
-        case ST_ENC_OUTCOME_BRIBED:
-            cue=ST_AUDIO_TRADE; break;
+        case ST_ENC_OUTCOME_LITTERING: cue=ST_AUDIO_ALERT; break;
+        case ST_ENC_OUTCOME_BLACKMAIL: cue=ST_AUDIO_RANSOM; break;
+        case ST_ENC_OUTCOME_BRIBED: cue=ST_AUDIO_BRIBE; break;
         case ST_ENC_OUTCOME_TRADED: cue=action==ST_ENC_ACTION_SELL?ST_AUDIO_SELL:ST_AUDIO_TRADE; break;
         case ST_ENC_OUTCOME_SALVAGED:
         case ST_ENC_OUTCOME_BOARDED: cue=ST_AUDIO_SALVAGE; break;
         case ST_ENC_OUTCOME_JETTISONED: cue=ST_AUDIO_DISCARD; break;
         case ST_ENC_OUTCOME_TRAINED:
-        case ST_ENC_OUTCOME_TONIC_GOOD:
-        case ST_ENC_OUTCOME_TONIC_OLD: cue=ST_AUDIO_QUEST; break;
-        case ST_ENC_OUTCOME_CLEARED: cue=ST_AUDIO_CONFIRM; break;
+        case ST_ENC_OUTCOME_TONIC_GOOD: cue=ST_AUDIO_SKILL; break;
+        case ST_ENC_OUTCOME_TONIC_OLD: cue=ST_AUDIO_STRANGE; break;
+        case ST_ENC_OUTCOME_CLEARED: cue=ST_AUDIO_CLEARANCE; break;
         default:
             if(action==ST_ENC_ACTION_ATTACK)cue=ST_AUDIO_COMBAT;
             else if(action==ST_ENC_ACTION_FLEE)cue=ST_AUDIO_EVADE;
@@ -385,13 +446,27 @@ void st_audio_encounter(uint8_t outcome, uint8_t action) ST_AUDIO_BANKED {
 }
 
 void st_audio_quest(uint8_t event, uint8_t result) ST_AUDIO_BANKED {
-    if(result!=ST_TRADE_OK)st_audio_play(ST_AUDIO_DENIED);
-    else if(event==ST_EVENT_INVASION_FAILED || event==ST_EVENT_EXPERIMENT_FAILED ||
-            event==ST_EVENT_WILD_LEAVE)st_audio_play(ST_AUDIO_ALERT);
-    else st_audio_play(ST_AUDIO_QUEST);
+    uint8_t cue;
+    if(result!=ST_TRADE_OK)cue=ST_AUDIO_DENIED;
+    else switch(event) {
+        case ST_EVENT_INVASION_FAILED: case ST_EVENT_EXPERIMENT_FAILED:
+        case ST_EVENT_WILD_LEAVE: cue=ST_AUDIO_FAILED; break;
+        case ST_EVENT_LOTTERY: cue=ST_AUDIO_JACKPOT; break;
+        case ST_EVENT_SKILL: cue=ST_AUDIO_SKILL; break;
+        case ST_EVENT_DRAGONFLY_CLUE: cue=ST_AUDIO_CLUE; break;
+        case ST_EVENT_CARGO: case ST_EVENT_COMPACTOR: case ST_EVENT_MORGAN_LASER:
+        case ST_EVENT_LIGHTNING_SHIELD: case ST_EVENT_HULL_UPGRADE: cue=ST_AUDIO_EQUIP; break;
+        case ST_EVENT_TRIBBLE_BUY: cue=ST_AUDIO_TRADE; break;
+        case ST_EVENT_TRIBBLE_SELL: cue=ST_AUDIO_SELL; break;
+        case ST_EVENT_MEDICINE_PICKUP: case ST_EVENT_ARTIFACT_PICKUP:
+        case ST_EVENT_JAREK_PICKUP: case ST_EVENT_WILD_PICKUP: case ST_EVENT_REACTOR_PICKUP:
+        case ST_EVENT_MONSTER_OFFER: case ST_EVENT_DRAGONFLY_OFFER: case ST_EVENT_SCARAB_OFFER:
+        case ST_EVENT_INVASION_WARNING: case ST_EVENT_EXPERIMENT_OFFER: cue=ST_AUDIO_ASSIGNMENT; break;
+        default: cue=ST_AUDIO_QUEST; break;
+    }
+    st_audio_play(cue);
 }
 
-/* Length-limited drum patches, quieter than the effects on the same voice. */
 static const uint8_t kit[][3] = {
     {0,0,0}, {24,0x41,0x67}, {16,0x31,0x35}, {5,0x11,0x15},
     {14,0x21,0x24}, {21,0x32,0x5c}
@@ -473,6 +548,13 @@ void st_audio_tick(void) ST_AUDIO_BANKED {
     if (!attached) tick_effect();
     if (!sound_on || !music_on || music_scene == ST_MUSIC_NONE) return;
     now = audio_now();
+    /* A committed ending gets a short solo before its downbeat.
+     * Restoring the same screen from SRAM plays only the theme. */
+    if (remaining && music_scene >= ST_MUSIC_VICTORY &&
+        (active_cue == ST_AUDIO_MOON || active_cue == ST_AUDIO_RETIRE || active_cue == ST_AUDIO_LOSS)) {
+        music_clock = now;
+        return;
+    }
     elapsed = now - music_clock;
     music_clock = now;
     if (elapsed < until_step) {

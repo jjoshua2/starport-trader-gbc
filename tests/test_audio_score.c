@@ -30,6 +30,7 @@ static void expect_tick(uint8_t scene,unsigned origin,unsigned missed,uint8_t bu
     }
     reset_registers();
     sound_on=music_on=1u;music_scene=scene;remaining=attached=busy;
+    active_cue=ST_AUDIO_COMBAT; /* Ordinary overlay, independent of the ending intro test. */
     bar=(uint8_t)(origin/16u);step=(uint8_t)(origin%16u);until_step=3u;
     music_clock=65530u;sys_time=(uint16_t)(music_clock+until_step+missed*song->step_frames+fraction);
     st_audio_tick();
@@ -86,9 +87,64 @@ static void check_effects(void) {
     assert(!remaining && !vblank && NR52_REG==AUDENA_OFF);
 }
 
+/* Observe actual VBlank dispatch, including interleaved redraw ticks. */
+static void check_rounds(void) {
+    static const uint8_t shots[]={ST_AUDIO_COMBAT,ST_AUDIO_BEAM,ST_AUDIO_BURST,
+                                  ST_AUDIO_MORGAN,ST_AUDIO_EVADE};
+    unsigned i,damage,stop,frames;
+    st_audio_set_enabled(1u);
+    for(i=0u;i<sizeof(shots);i++)for(damage=0u;damage<4u;damage++)for(stop=0u;stop<2u;stop++){
+        uint8_t seen=0u;
+        st_audio_round(shots[i],damage,stop);
+        assert(cues[shots[i]].count>=3u);
+        while(remaining){
+            const STFx *expected=part==0u?cues[shots[i]].notes:
+                part==1u && damage?(damage&2u?hit:shield):alert;
+            assert(part<3u && chain[part].notes==expected);
+            seen|=1u<<part;
+            vblank();
+        }
+        assert(seen==(1u<<(1u+!!damage+stop))-1u);
+        st_audio_tick();
+        assert(!vblank);
+    }
+    st_audio_round(ST_AUDIO_BURST,3u,1u);
+    st_audio_play(ST_AUDIO_RESCUE);
+    for(frames=0u;remaining && frames<90u;frames++){
+        assert(!part && chain[0].notes==rescue);
+        vblank();
+    }
+    st_audio_tick();
+    assert(!remaining && !vblank);
+}
+
+static void check_ending(uint8_t scene,uint8_t cue) {
+    st_audio_set_music(1u);
+    st_audio_play(cue);
+    st_audio_set_scene(scene);
+    while(remaining){
+        ++sys_time;
+        st_audio_tick();
+        assert(!bar && !step && !NR12_REG && !NR30_REG);
+        vblank();
+    }
+    ++sys_time;
+    st_audio_tick();
+    assert(!vblank && !bar && step==1u);
+    st_audio_set_scene(ST_MUSIC_TITLE);
+    st_audio_set_scene(scene);
+    ++sys_time;
+    st_audio_tick();
+    assert(!vblank && !remaining && step==1u);
+}
+
 int main(void) {
     unsigned scene,b,origin,missed,total,cases=0u;
     check_effects();
+    check_rounds();
+    check_ending(ST_MUSIC_VICTORY,ST_AUDIO_MOON);
+    check_ending(ST_MUSIC_RETIREMENT,ST_AUDIO_RETIRE);
+    check_ending(ST_MUSIC_DEFEAT,ST_AUDIO_LOSS);
     /* The bank-local search can stop at the start of a bar because both
      * voices explicitly attack or release there. Enforce on future music. */
     for(scene=1u;scene<ST_MUSIC_SCENE_COUNT;scene++){
