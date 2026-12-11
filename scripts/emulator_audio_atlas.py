@@ -54,9 +54,9 @@ def buttons(p, *keys):
 def music_off(p):
     open_title_menu(p)
     press(p, "right")
-    require(p, "SEL: MUSIC ON")
+    require(p, "Select: Music ON")
     press(p, "select")
-    require(p, "SEL: MUSIC OFF")
+    require(p, "Select: Music OFF")
     press(p, "b")
 
 
@@ -559,7 +559,7 @@ def capture_effects(atlas):
     with atlas.session() as p:
         music_off(p)
         press(p, "right")
-        require(p, "SEL: MUSIC OFF")
+        require(p, "Select: Music OFF")
         before = cartridge(p)
         press(p, "down")
         atlas.effect(p, "navigation-click", "left", "Flight Academy menu navigation", envelope=0x31)

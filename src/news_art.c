@@ -8,8 +8,6 @@
 #include "news_picture.h"
 #ifdef ST_NEWS_FULL_ART
 #include "news_catalog_index.h"
-#else
-#include "news_art_tiles.h"
 #endif
 #include "cinematic.h"
 #include "audio.h"
@@ -72,7 +70,7 @@ void st_news_art(const STGame *g,const STNewsStory *story,uint8_t cover,uint8_t 
         uint8_t kind=cover?topic:(uint8_t)(4u+4u*topic+(id&3u));
         set_bkg_palette(3u,1u,photo_ink[topic]);
         VBK_REG=VBK_ATTRIBUTES;
-        set_bkg_data(0u,30u,news_cuts[kind]);
+        st_news_compact_upload(kind);
     }
 #endif
     VBK_REG=VBK_TILES;

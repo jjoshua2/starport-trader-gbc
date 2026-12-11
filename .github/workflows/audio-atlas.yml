@@ -8,6 +8,10 @@ on:
       - 'src/flight_practice.c'
       - 'src/encounter_ui.c'
       - 'scripts/emulator_audio_atlas.py'
+      - 'scripts/verify_audio_atlas.py'
+      - 'scripts/test_verify_audio_atlas.py'
+      - 'scripts/emulator_audio_test.py'
+      - 'tests/emulator_career_planner.c'
       - '.github/workflows/audio-atlas.yml'
   push:
     branches: [main]
@@ -18,6 +22,10 @@ on:
       - 'src/flight_practice.c'
       - 'src/encounter_ui.c'
       - 'scripts/emulator_audio_atlas.py'
+      - 'scripts/verify_audio_atlas.py'
+      - 'scripts/test_verify_audio_atlas.py'
+      - 'scripts/emulator_audio_test.py'
+      - 'tests/emulator_career_planner.c'
       - '.github/workflows/audio-atlas.yml'
   workflow_dispatch:
 permissions:
@@ -41,6 +49,8 @@ jobs:
           python-version: '3.12'
       - name: Install pinned emulator
         run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Test independent verifier with analytic and corrupted fixtures
+        run: python scripts/test_verify_audio_atlas.py -v
       - name: Build ordinary production ROM and scenario planner
         run: make all build/career-replay-planner
       - name: Verify ROM header and bank placement
@@ -49,6 +59,9 @@ jobs:
           python scripts/report_rom_banks.py build/starport-trader-preview.map build/starport-trader-preview.gbc --commit "$(git rev-parse HEAD)" --output build/audio-atlas-bank-budget.json
       - name: Capture actual stereo APU samples
         run: python scripts/emulator_audio_atlas.py build/starport-trader-preview.gbc build/career-replay-planner build/audio-atlas --commit "$(git rev-parse HEAD)"
+      - name: Independently verify captured WAVs and ROM provenance
+        run: |
+          python scripts/verify_audio_atlas.py build/audio-atlas --rom build/starport-trader-preview.gbc --commit "$(git rev-parse HEAD)" --minimum-clips 40 --report build/audio-atlas/verification.json
       - uses: actions/upload-artifact@v4
         with:
           name: starport-trader-audio-atlas

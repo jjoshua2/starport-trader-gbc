@@ -269,6 +269,8 @@ endif
 $(ROM): src/news.c src/news.h src/news_ui.c src/news_ui.h src/news_text.h src/news_personal.c src/news_art.c src/news_art.h src/news_art_tiles.h src/news_picture.h
 ifneq (,$(findstring -DST_NEWS_FULL_ART,$(GBC_CPPFLAGS)))
 $(ROM): src/news_catalog_index.h $(foreach n,0 1 2 3 4 5 6 7 8 9 10,src/news_catalog_$(n).c src/news_catalog_$(n)_tiles.h)
+else
+$(ROM): src/news_art_compact.c src/news_art_tiles.h
 endif
 $(ROM): src/mercenary.c src/mercenary.h src/mercenary_ui.c src/mercenary_ui.h src/personnel_art.c src/personnel_art.h src/personnel_tiles.h
 $(ROM): src/cargo_quests.c src/cargo_quests.h
