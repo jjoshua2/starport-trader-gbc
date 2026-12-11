@@ -4,6 +4,7 @@
  * size, CRC, and key state fields before the planner uses the snapshot.
  */
 #include "career.h"
+#include "bank_rules.h"
 #include "campaign.h"
 #include "boss_quests.h"
 #include "experiment.h"
@@ -178,11 +179,21 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
     } else if (!strcmp(type,"--news-browse") ||
                !strcmp(type,"--news-refusal") ||
                !strcmp(type,"--news-auto") ||
-               !strcmp(type,"--news-paid-long")) {
+               !strcmp(type,"--news-paid-long") ||
+               !strcmp(type,"--news-cover-a") ||
+               !strcmp(type,"--news-cover-b")) {
         STNewsStory story;
         game.preferences &= (uint16_t)~ST_PREF_NEWS_AUTO;
         if(!strcmp(type,"--news-auto"))game.preferences|=ST_PREF_NEWS_AUTO;
         if(!strcmp(type,"--news-refusal"))game.credits=0u;
+        if(!strcmp(type,"--news-cover-a") || !strcmp(type,"--news-cover-b")){
+            /* Same public port, day, difficulty, ship, cash and name; only
+             * the hidden paid news changes. Text must remain identical; illustrations should differ. */
+            game.port_news=ST_PORT_NEWS_BIT(!strcmp(type,"--news-cover-a")?
+                ST_PORT_DRAGONFLY_OFFER:ST_PORT_DRAGONFLY_CLUE_1);
+            if(!st_news_story(&game,0u,&story) || story.kind!=ST_NEWS_DRAGONFLY ||
+                story.prefix!=(!strcmp(type,"--news-cover-a")?0u:1u))return 1;
+        }
         if(!strcmp(type,"--news-paid-long")){
             /* Synthetic legal codec state exercising long, personalized
              * headlines, a positive event, and reverse/last-page browsing. */
@@ -246,8 +257,9 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.shield[0]=2;game.shield[1]=1;
         game.shield_strength[0]=275u;game.shield_strength[1]=100u;
         game.gadget[0]=0;game.gadget[1]=1;game.gadget[2]=5;
-    } else if (!strcmp(type, "--named-crew")) {
-        game.current=game.mercenaries.home[0];
+    } else if (!strcmp(type, "--named-crew") || !strcmp(type,"--named-crew-sosumi")) {
+        /* Sosumi uses the maximum 12-tile individual identity overlay. */
+        game.current=game.mercenaries.home[!strcmp(type,"--named-crew")?0u:24u];
         game.credits=200000UL;
         game.galaxy.systems[game.current].market.tech=7u;
         st_game_quotes(&game);
@@ -342,7 +354,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         s->player.hull=s->player.max_hull=game.hull;s->player.ship_type=game.ship_type;
         if(kind==ST_ENC_MARIE)s->opponent.cargo[ST_GOOD_CRYSTALS]=5u;
     } else if (!strcmp(type, "--campaign-experiment") || !strcmp(type, "--campaign-experiment-reward") ||
-               !strcmp(type,"--campaign-experiment-failed")) {
+               !strcmp(type,"--campaign-experiment-failed") || !strcmp(type,"--voyage-jump")) {
         uint32_t seed;
         for(seed=1u;seed<=128u;seed++){
             if(st_game_new(&game,seed,0u) && game.experiment_offer<ST_SYSTEMS)break;
@@ -355,6 +367,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             game.current=ST_EX_DALED;game.fuel=0u;
             if(st_campaign_event(&game)!=(!strcmp(type,"--campaign-experiment-failed")?
                     ST_EVENT_EXPERIMENT_FAILED:ST_EVENT_EXPERIMENT_STOP))return 1;
+            if(!strcmp(type,"--voyage-jump") && st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
         }
         st_game_quotes(&game);
     } else if (!strcmp(type, "--campaign-scarab-reward") || !strcmp(type,"--campaign-hull-upgrade")) {
@@ -443,7 +456,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             game.current=ST_EVENT_DEVIDIA;
             st_game_quotes(&game);
         }
-    } else if (!strcmp(type, "--campaign-wild") || !strcmp(type, "--campaign-wild-delivery") || !strcmp(type, "--campaign-wild-unarmed")) {
+    } else if (!strcmp(type, "--campaign-wild") || !strcmp(type, "--campaign-wild-delivery") || !strcmp(type, "--campaign-wild-unarmed") || !strcmp(type,"--voyage-wild")) {
         if(!st_game_new_commander(&game,83837UL,2u,2u,3u,8u,7u))return 1;
         game.current=game.wild.location;
         if(game.current>=ST_SYSTEMS)return 1;
@@ -458,6 +471,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
             game.current=ST_EVENT_KRAVAT;
             st_game_quotes(&game);
+        }else if(!strcmp(type,"--voyage-wild")){
+            /* Accept the passenger legally, then sell the qualifying
+             * laser using the actual shop rule before taking the snapshot. */
+            if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+            if(st_game_sell_equipment(&game,ST_EQUIP_WEAPON,0u)!=ST_TRADE_OK ||
+               st_campaign_wild_armed(&game))return 1;
         }
     } else if (!strcmp(type,"--campaign-medicine-delivery") ||
                !strcmp(type,"--campaign-artifact-delivery")) {
@@ -663,6 +682,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         STEncounterSession *s=&game.encounter.session;
         const char *action=type+13u;
         uint8_t kind,direction=ST_ENC_ACTION_IGNORE;
+        uint8_t meltdown=(uint8_t)(!strncmp(action,"meltdown-",9u));
+        uint8_t pod=(uint8_t)(meltdown && strstr(action,"-pod")!=NULL);
         game.galaxy.systems[game.current].market.politics=12u; /* Blasters illegal, bribe permitted. */
         game.encounter.active=1u;
         if(!strcmp(action,"inspect") || !strcmp(action,"bribe") || !strcmp(action,"bribe-poor")){
@@ -678,9 +699,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                 game.cargo[ST_GOOD_WATER]=3u;
                 game.cost_basis[ST_GOOD_WATER]=90u;
             }else if(!strcmp(action,"blackmail-poor"))game.credits=100u;
-        }else if(!strcmp(action,"buy") || !strcmp(action,"sell")){
+        }else if(!strcmp(action,"meltdown-pass") || !strcmp(action,"meltdown-pass-pod")){
             kind=ST_ENC_TRADER;
-            direction=!strcmp(action,"buy") ? ST_ENC_ACTION_BUY : ST_ENC_ACTION_SELL;
+        }else if(!strcmp(action,"buy") || !strcmp(action,"sell") ||
+                 !strcmp(action,"meltdown-buy") || !strcmp(action,"meltdown-buy-pod")){
+            kind=ST_ENC_TRADER;
+            direction=strcmp(action,"sell") ? ST_ENC_ACTION_BUY : ST_ENC_ACTION_SELL;
             /* Both possible orbital factors clamp these Water quotes to the
              * original 30-credit minimum, independent of the contact hash. */
             game.buy_price[ST_GOOD_WATER]=25u;
@@ -700,6 +724,23 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         if(direction!=ST_ENC_ACTION_IGNORE){
             game.encounter.orbit_offer=st_game_choose_orbit_offer(&game,0u);
             if(game.encounter.orbit_offer!=direction || st_game_encounter_quote(&game,direction,ST_GOOD_WATER)!=30u)return 1;
+        }
+        if(meltdown){
+            STGame trial;
+            /* Last contact on an already-departed reactor voyage. The
+             * original rules must produce the terminal result, not the
+             * fixture writer. Validate a host twin before saving. */
+            game.cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
+            game.cargo_quests.reactor=ST_REACTOR_MELTDOWN;
+            game.cargo_quests.arrival_pending=game.encounter.arrival_pending=1u;
+            game.cargo_quests.notice=ST_CARGO_NOTICE_NONE;
+            game.services.escape_pod=pod;game.services.insurance=0u;
+            trial=game;
+            if(direction==ST_ENC_ACTION_BUY){
+                if(st_game_encounter_trade_amount(&trial,direction,ST_GOOD_WATER,1u)!=ST_ENC_OUTCOME_TRADED)return 1;
+            }else if(st_game_encounter_action(&trial,ST_ENC_ACTION_IGNORE)!=ST_ENC_OUTCOME_ADVANCED)return 1;
+            if(trial.encounter.active || trial.cargo_quests.notice!=ST_CARGO_NOTICE_MELTDOWN ||
+               (pod?trial.game_over || trial.ship_type!=0u || trial.services.escape_pod:!trial.game_over))return 1;
         }
     } else if (!strcmp(type, "--continuous-attack") || !strcmp(type, "--continuous-flee") ||
                !strcmp(type, "--continuous-low-hull") ||
@@ -877,6 +918,19 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             for(j=0u;j<ST_GOODS;j++)
                 world->stock[j]=(uint16_t)(256u+i*512u+j*257u);
         }
+    } else if (!strcmp(type, "--market-profit-terminal")) {
+        /* Synthetic but valid UI boundary: all four shade classes,
+         * fractional signs, exact zero, free cargo, empty and unquoted. */
+        static const uint8_t owned[ST_GOODS]={2,2,2,2,1,1,1,1,0,1};
+        static const uint16_t basis[ST_GOODS]={180,250,199,201,0,100,60,120,0,100};
+        uint8_t i;
+        game.credits=50000UL;game.debt=100u;
+        game.galaxy.systems[game.current].market.status=0u;
+        for(i=0;i<ST_GOODS;i++){
+            game.buy_price[i]=game.sell_price[i]=(i==ST_GOOD_ROBOTS?0u:100u);
+            game.cargo[i]=owned[i];game.cost_basis[i]=basis[i];
+        }
+        if(st_game_hold(&game)!=13u)return 1;
     } else if (!strcmp(type, "--trade-panel-review")) {
         /* UI-only valid codec fixture: every commodity has a live quote,
          * stock and one owned unit. Both Buy and Sell paths can be read
@@ -908,6 +962,28 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.galaxy.systems[other].stock[ST_GOOD_FURS]=300u;
         game.galaxy.systems[other].countdown=3u;
         if(!game.buy_price[ST_GOOD_WATER])return 1;
+    } else if (!strcmp(type,"--audio-meltdown-quiet") || !strcmp(type,"--audio-meltdown-quiet-pod")) {
+        uint8_t pod=(uint8_t)!strcmp(type,"--audio-meltdown-quiet-pod"),found=0u;
+        uint32_t seed;
+        STGame trial;
+        for(seed=1u;seed<=128u && !found;seed++){
+            unsigned off;
+            if(!st_game_new(&game,seed,2u))continue;
+            game.cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
+            game.cargo_quests.reactor=19u;
+            game.services.escape_pod=pod;game.services.insurance=0u;
+            for(off=1u;off<ST_SYSTEMS;off++){
+                uint8_t target=(uint8_t)((game.current+off)%ST_SYSTEMS);
+                if(!st_map_is_reachable(&game,target))continue;
+                trial=game;
+                if(st_game_travel(&trial,target)==ST_TRADE_OK && !trial.encounter.active &&
+                   trial.cargo_quests.notice==ST_CARGO_NOTICE_MELTDOWN &&
+                   (pod?(!trial.game_over && trial.ship_type==0u && !trial.services.escape_pod):trial.game_over))
+                    found=1u;
+                break; /* same first reachable target as ordinary UI */
+            }
+        }
+        if(!found)return 1;
     } else if (!strcmp(type,"--autosave-quiet-voyage") || !strcmp(type,"--autosave-battle")) {
         /* Choose an actual seeded legal route. Validate its outcome in a
          * host twin, then save either the starting port or pending battle. */
@@ -1077,10 +1153,13 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         }
         st_game_mark_visited(&game,game.current);st_game_quotes(&game);
     } else if (!strcmp(type, "--voyage-fee-preview") ||
-               !strcmp(type, "--voyage-fee-blocked") || !strcmp(type, "--voyage-debt-blocked")) {
+               !strcmp(type, "--voyage-fee-blocked") || !strcmp(type, "--voyage-debt-blocked") ||
+               !strcmp(type,"--voyage-large-balance")) {
         game.current=game.galaxy.wormholes[0];game.fuel=0u;
-        game.credits=!strcmp(type,"--voyage-fee-blocked")?49u:56u;
-        game.debt=!strcmp(type,"--voyage-debt-blocked")?100001u:100u;
+        game.credits=!strcmp(type,"--voyage-large-balance")?ST_MAX_CREDITS:
+            !strcmp(type,"--voyage-fee-blocked")?49u:56u;
+        game.debt=!strcmp(type,"--voyage-large-balance")?ST_BANK_MAX_DEBT_FOR_TRAVEL:
+            !strcmp(type,"--voyage-debt-blocked")?100001u:100u;
         st_game_mark_visited(&game,game.current);st_game_quotes(&game);
     } else if (!strcmp(type, "--average-resource")) {
         /* All target systems have already been visited in this UI fixture.

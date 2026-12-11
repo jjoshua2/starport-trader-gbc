@@ -8,7 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from emulator_clock_policy import assert_speed
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS, read_hub_fuel, check_story_frame, check_story_heading, check_wide_moon, check_wide_jarek, check_wide_experiment, check_quest_offer, active_quest_scene, quest_art_rows, quest_scene_details
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, read_console_span, HUB_FOOTERS, read_hub_fuel, check_story_frame, check_story_heading, check_wide_moon, check_wide_jarek, check_wide_experiment, check_quest_offer, active_quest_scene, quest_art_rows, quest_scene_details
 from generate_encounter_tiles import SPECIALS
 
 
@@ -258,7 +258,12 @@ def check_wild(build_rom, planner, out):
         press(emulator, "left")
         rows = screen_lines(emulator)
         assert ">Hire: Zeethibal" in rows and rows[14][:15].strip()=="Pay: 0 cr", rows
-        assert rows[10][:10].strip()=="Pilot 10" and rows[11][:10].strip()=="Fighter 8", rows
+        # Verify the actual label and right-aligned numeric cells separately.
+        # A two-digit skill has two spaces after Pilot in the new roster.
+        assert read_console_span(emulator,10,6,7).strip()=="Pilot", rows
+        assert read_console_span(emulator,10,13,2)=="10", rows
+        assert read_console_span(emulator,11,6,7).strip()=="Fighter", rows
+        assert read_console_span(emulator,11,13,2).strip()=="8", rows
         emulator.screen.image.save(out / "campaign-zeethibal.png")
         press(emulator, "a", settle=1200)
         assert "Crew: Zeethibal" in screen_lines(emulator)
@@ -596,9 +601,12 @@ def check_port_alerts(build_rom, planner):
                 rows=screen_lines(emulator)
                 assert rows[0]=="PORT REPORT REACTOR!",rows
                 assert rows[10]==notice and rows[11]==debt,rows
+                from emulator_port_test import assert_port_instruments
+                assert_port_instruments(emulator)
+                emulator.screen.image.save(f"build/smoke/{name}-report.png")
                 attrs=event_attributes(emulator)
-                assert attrs[0]==attrs[10]==bytes([5])*20
-                assert attrs[11]==bytes([role])*20
+                assert attrs[0]==attrs[13]==bytes([5])*20
+                assert attrs[14]==bytes([role])*20
                 press(emulator,"right")
                 rows=screen_lines(emulator)
                 y=rows.index("Reactor to Nix")+1

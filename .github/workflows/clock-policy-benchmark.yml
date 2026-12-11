@@ -2,22 +2,22 @@ name: Permanent double-speed native benchmark
 on:
   pull_request:
     paths:
-      - 'Makefile'
+      - 'scripts/build_gbc.py'
+      - '.github/actions/setup-gbdk/action.yml'
       - 'scripts/emulator_clock_benchmark.py'
       - 'scripts/emulator_clock_policy.py'
       - '.github/workflows/clock-policy-benchmark.yml'
   workflow_dispatch:
+  schedule:
+    - cron: '43 7 * * 0'
 permissions:
   contents: read
 concurrency:
   group: clock-policy-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 jobs:
-  compare:
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: [market, hub, galaxy, local, service, save, audio, startup, regression, news, dense]
+  build-pair:
+    name: Build pair and run full clock-policy regression
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -37,21 +37,28 @@ jobs:
           make ROM=build/clock-double.gbc 2>&1 | tee build/clock-double.log
           if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/clock-{normal,double}.log; then exit 1; fi
           make build/career-replay-planner
-      - name: Paired native ROM benchmark
-        if: matrix.suite != 'audio' && matrix.suite != 'regression'
-        run: python scripts/emulator_clock_benchmark.py build/clock-double.gbc build/clock-normal.gbc build/career-replay-planner ${{ matrix.suite }}
-      - name: Real APU and audio settings at both speeds
-        if: matrix.suite == 'audio'
+      - name: Hash immutable benchmark inputs
         run: |
-          python scripts/emulator_audio_test.py build/clock-normal.gbc
-          python scripts/emulator_audio_test.py build/clock-double.gbc
+          cd build
+          sha256sum clock-normal.gbc clock-normal.noi clock-double.gbc clock-double.noi career-replay-planner > clock-inputs.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clock-pair-inputs
+          path: |
+            build/clock-normal.gbc
+            build/clock-normal.noi
+            build/clock-double.gbc
+            build/clock-double.noi
+            build/career-replay-planner
+            build/clock-inputs.sha256
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
       - name: Full ordinary gameplay regression on permanent double speed
-        if: matrix.suite == 'regression'
         env:
           ST_TEST_ALWAYS_DOUBLE_SPEED: '1'
         run: make ROM=build/clock-double.gbc test-emulator-parallel
       - name: Verify default ROM exactly matches the explicit native double-speed flag
-        if: matrix.suite == 'regression'
         run: |
           set -euo pipefail
           make ROM=build/clock-explicit.gbc CLOCK_POLICY=loading-only GBC_CPPFLAGS=-DST_ALWAYS_DOUBLE_SPEED 2>&1 | tee build/clock-explicit.log
@@ -59,7 +66,6 @@ jobs:
           cmp build/clock-double.gbc build/clock-explicit.gbc
           sha256sum build/clock-double.gbc build/clock-explicit.gbc
       - name: Verify reused ROM path follows effective target-selected policy
-        if: matrix.suite == 'regression'
         run: |
           set -euo pipefail
           # Synthetic historical test goal exercises the same MAKECMDGOALS
@@ -78,7 +84,7 @@ jobs:
           make ROM="$rom" all
           test "$(stat -c '%y' "$rom")" = "$before"
       - uses: actions/upload-artifact@v4
-        if: matrix.suite == 'regression' && success()
+        if: success()
         with:
           name: clock-double-tested-rom
           path: |
@@ -87,7 +93,7 @@ jobs:
             build/clock-double.log
           if-no-files-found: error
       - name: Record same-build physical A/B ROM identities
-        if: matrix.suite == 'regression' && success()
+        if: success()
         run: |
           set -euo pipefail
           cd build
@@ -101,7 +107,7 @@ jobs:
           printf 'source_commit=%s\nnormal_policy=loading-only\ndouble_policy=permanent-native-CGB-double-speed\nmoon_finale=off\n' "$(git rev-parse HEAD)" > clock-pair.txt
           sha256sum -c clock-roms.sha256
       - uses: actions/upload-artifact@v4
-        if: matrix.suite == 'regression' && success()
+        if: success()
         with:
           name: clock-policy-tested-pair
           path: |
@@ -111,10 +117,58 @@ jobs:
             build/clock-pair.txt
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: matrix.suite == 'regression' && failure()
+        if: failure()
         with:
           name: clock-double-regression-failure
           path: |
             build/emu-logs/*.log
             build/clock-double.log
           if-no-files-found: ignore
+  compare:
+    name: Clock comparison / ${{ matrix.group }}
+    needs: build-pair
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: navigation
+            suites: 'market hub galaxy local'
+          - group: persistence-and-display
+            suites: 'service save startup news dense'
+          - group: audio
+            suites: 'audio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: clock-pair-inputs
+          path: build
+      - name: Verify and prepare shared inputs
+        run: |
+          cd build
+          sha256sum -c clock-inputs.sha256
+          chmod +x career-replay-planner
+      - name: Run every assigned native benchmark
+        env:
+          SUITES: ${{ matrix.suites }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          status=0
+          for suite in $SUITES; do
+            echo "::group::Clock comparison: $suite"
+            if [ "$suite" = audio ]; then
+              python scripts/emulator_audio_test.py build/clock-normal.gbc || status=1
+              python scripts/emulator_audio_test.py build/clock-double.gbc || status=1
+            else
+              python scripts/emulator_clock_benchmark.py build/clock-double.gbc build/clock-normal.gbc build/career-replay-planner "$suite" || status=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$status"

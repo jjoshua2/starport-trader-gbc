@@ -23,7 +23,7 @@ from pyboy import PyBoy
 from emulator_defeat_test import open_title_menu, open_hub_option, press, screen_lines, title_state
 from emulator_interrupted_save import cartridge
 from emulator_quest_offers_review import configure as configure_production_story
-from emulator_encounter_actions import encounter_options, hub_state
+from emulator_encounter_actions import encounter_options, hub_state, open_orbital_quantity
 from emulator_audio_test import check_score_lengths
 
 NR12, NR22, NR43, NR51, NR52 = 0xFF12, 0xFF17, 0xFF22, 0xFF25, 0xFF26
@@ -54,9 +54,9 @@ def buttons(p, *keys):
 def music_off(p):
     open_title_menu(p)
     press(p, "right")
-    require(p, "SEL: MUSIC ON")
+    require(p, "Select: Music ON")
     press(p, "select")
-    require(p, "SEL: MUSIC OFF")
+    require(p, "Select: Music OFF")
     press(p, "b")
 
 
@@ -227,6 +227,9 @@ class Atlas:
                 "navigation-click", "buy", "warp", "sell", "service",
                 "equipment", "laser", "shield-impact", "opponent-destruction",
                 "newspaper", "cargo-disposal", "manual-retreat", "pirate-surrender",
+                "reactor-pass-loss", "reactor-pass-rescue",
+                "reactor-orbit-loss", "reactor-orbit-rescue", "reactor-orbit-cancel-rescue",
+                "reactor-warp-loss", "reactor-warp-rescue", "reactor-warp-rescue-reduced",
             )
         }
         actual = {e["name"] for e in self.entries}
@@ -417,6 +420,55 @@ def focus_encounter_option(p, name):
     raise AssertionError(("encounter option not focused", name, screen_lines(p)))
 
 
+def capture_reactor_outcomes(atlas):
+    # Prepared initial voyage states; every final action runs through
+    # the normal controller and real game rules, not an injected ending.
+    for name, fixture, action, rescue, reduced in (
+        ("pass-loss", "--enc-action-meltdown-pass", "pass", False, False),
+        ("pass-rescue", "--enc-action-meltdown-pass-pod", "pass", True, False),
+        ("orbit-loss", "--enc-action-meltdown-buy", "buy", False, False),
+        ("orbit-rescue", "--enc-action-meltdown-buy-pod", "buy", True, False),
+        ("orbit-cancel-rescue", "--enc-action-meltdown-buy-pod", "cancel", True, False),
+        ("warp-loss", "--audio-meltdown-quiet", "warp", False, False),
+        ("warp-rescue", "--audio-meltdown-quiet-pod", "warp", True, False),
+        ("warp-rescue-reduced", "--audio-meltdown-quiet-pod", "warp", True, True),
+    ):
+        with atlas.session(fixture) as p:
+            music_off(p)
+            if reduced:
+                press(p, "right")
+                require(p, "Reduced motion: OFF")
+                press(p, "a")
+                require(p, "Reduced motion: ON")
+                press(p, "b")
+            press(p, "a", settle=1200)
+            before = cartridge(p)
+            button = "a"
+            if action == "warp":
+                open_hub_option(p, "GALAXY MAP")
+                press(p, "a")
+            elif action == "pass":
+                require(p, "SPACE ENCOUNTER")
+                focus_encounter_option(p, "PASS")
+            else:
+                assert open_orbital_quantity(p) == ("BUY", 30, "Water")
+                if action == "cancel":
+                    button = "b"
+            p.tick(90, render=False)
+            atlas.record(p, "sfx-reactor-" + name, 240, category="effect",
+                         scenario="Committed reactor meltdown: " + name,
+                         button=button, effect=0x56 if rescue else None,
+                         noise=None if rescue else 0x75)
+            committed = cartridge(p)
+            assert committed[:8192] != before[:8192] and committed[8192:] == before[8192:]
+            if rescue:
+                assert any(row.startswith("Flea ") for row in screen_lines(p)), screen_lines(p)
+                press(p, "select")
+                require(p, "Reactor melted down")
+            else:
+                require(p, "SHIP DESTROYED")
+
+
 def capture_effects(atlas):
     with atlas.session() as p:
         music_off(p)
@@ -461,8 +513,9 @@ def capture_effects(atlas):
         music_off(p)
         press(p, "a", settle=1200)
         buttons(p, "select", "select")
-        require(p, "PORT NEWSPAPER")
-        require(p, "A: BUY")
+        require(p, "LOCAL EDITION")
+        require(p, "THE GALAXY IN PRINT")
+        require(p, "A: Buy B: Cancel")
         atlas.effect(p, "newspaper", "a", "Actual manual newspaper purchase", polynomial=0x12)
         require(p, "HEADLINE 1")
     with atlas.session("--market-unquoted-good") as p:
@@ -507,7 +560,7 @@ def capture_effects(atlas):
     with atlas.session() as p:
         music_off(p)
         press(p, "right")
-        require(p, "SEL: MUSIC OFF")
+        require(p, "Select: Music OFF")
         before = cartridge(p)
         press(p, "down")
         atlas.effect(p, "navigation-click", "left", "Flight Academy menu navigation", envelope=0x31)
@@ -572,6 +625,7 @@ def main():
     try:
         capture_music(atlas)
         capture_effects(atlas)
+        capture_reactor_outcomes(atlas)
     except Exception as exc:
         atlas.failures.append({"session": "capture setup", "error": str(exc)})
         traceback.print_exc()

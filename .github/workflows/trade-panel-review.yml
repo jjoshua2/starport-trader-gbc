@@ -6,6 +6,7 @@ on:
       - 'scripts/**'
       - 'Makefile'
       - '.github/workflows/trade-panel-review.yml'
+      - '.github/workflows/newspaper-keycaps-review.yml'
 jobs:
   comparison:
     if: github.head_ref == 'ui/native-trade-panels-keycaps' || github.head_ref == 'ui/native-ship-loadout'
@@ -40,3 +41,9 @@ jobs:
         with:
           name: native-trade-panel-before-after
           path: review/
+
+  consolidated:
+    if: github.head_ref == 'ui/academy-action-footers'
+    uses: ./.github/workflows/newspaper-keycaps-review.yml
+    permissions:
+      contents: read

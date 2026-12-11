@@ -45,8 +45,8 @@ static inline uint8_t st_ui_input(STUIInput *input,uint8_t keys,uint8_t allowed)
 #define ST_PORT_EXIT_HOLD_FRAMES 120u
 #define ST_PORT_EXIT_BLOCKED 255u
 enum { ST_PORT_START_PASS, ST_PORT_START_WAIT, ST_PORT_START_TAP, ST_PORT_START_EXIT };
-static inline uint8_t st_ui_port_start(uint8_t *held,uint8_t keys,uint8_t hit,
-                                       uint8_t eligible,uint8_t start){
+static inline uint8_t st_ui_hold_action(uint8_t *held,uint8_t keys,uint8_t hit,
+                                       uint8_t eligible,uint8_t start,uint8_t frames){
     if(*held==ST_PORT_EXIT_BLOCKED){
         if(!keys)*held=0u;
         return ST_PORT_START_WAIT;
@@ -57,7 +57,7 @@ static inline uint8_t st_ui_port_start(uint8_t *held,uint8_t keys,uint8_t hit,
             return ST_PORT_START_WAIT;
         }
         if(!keys){*held=0u;return ST_PORT_START_TAP;}
-        if(++*held>=ST_PORT_EXIT_HOLD_FRAMES){
+        if(++*held>=frames){
             *held=ST_PORT_EXIT_BLOCKED;
             return ST_PORT_START_EXIT;
         }
@@ -68,6 +68,18 @@ static inline uint8_t st_ui_port_start(uint8_t *held,uint8_t keys,uint8_t hit,
         return ST_PORT_START_WAIT;
     }
     return ST_PORT_START_PASS;
+}
+
+static inline uint8_t st_ui_port_start(uint8_t *held,uint8_t keys,uint8_t hit,
+                                       uint8_t eligible,uint8_t start){
+    return st_ui_hold_action(held,keys,hit,eligible,start,ST_PORT_EXIT_HOLD_FRAMES);
+}
+#define ST_MARKET_PROFIT_HOLD_FRAMES 24u
+/* Tap keeps the existing Select action; a deliberate hold toggles a
+ * read-only market display. Chords cancel, and release cannot dump. */
+static inline uint8_t st_ui_market_select(uint8_t *held,uint8_t keys,uint8_t hit,
+                                       uint8_t eligible,uint8_t select){
+    return st_ui_hold_action(held,keys,hit,eligible,select,ST_MARKET_PROFIT_HOLD_FRAMES);
 }
 
 /* Clamp before and after adjusting. Zero is possible only with no legal trade. */

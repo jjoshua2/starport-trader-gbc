@@ -30,6 +30,7 @@
 #include "local_chart_cache.h"
 #include "local_chart_prepare.h"
 #include "trade_render.h"
+#include "market_profit_ui.h"
 #include "trade_dialog_ui.h"
 #include "trade_screen.h"
 #include "map_projection.h"
@@ -60,6 +61,8 @@ uint8_t st_main_menu_item=0;
 uint8_t st_main_good=0;
 uint8_t st_main_target=0;
 uint8_t st_main_tab_sell=0;
+uint8_t st_main_market_profit;
+static uint8_t market_select_held;
 uint8_t st_main_quantity=1;
 #ifdef ST_TITLE_ART_PREVIEW
 uint8_t st_main_title_menu; /* secondary menu only; never saved */
@@ -314,17 +317,27 @@ static void move_cursor(uint8_t old_row,uint8_t new_row){
  * the voyage when it finishes (including arrest/rescue), or at a durable
  * career ending. Automatic turns are privately prepared in WRAM and
  * accepted only at their reveal boundary. */
+/* A route may finish with a reactor meltdown even if the last encounter
+ * action returned ADVANCED, TRADED, or another ordinary result. Only
+ * consult this notice at the actual arrival/reveal boundary. */
+static uint8_t arrival_cue(uint8_t fallback){
+    if(!st_main_game.encounter.active &&
+       st_main_game.cargo_quests.notice==ST_CARGO_NOTICE_MELTDOWN)
+        return st_main_game.game_over?ST_AUDIO_LOSS:ST_AUDIO_RESCUE;
+    return fallback;
+}
+static void encounter_result_audio(uint8_t act){
+    uint8_t cue=arrival_cue(ST_AUDIO_CUE_COUNT);
+    if(cue!=ST_AUDIO_CUE_COUNT)st_audio_play(cue);
+    else if(st_main_enc_feedback==ST_ENC_OUTCOME_ADVANCED && act==ST_ENC_ACTION_IGNORE)
+        st_audio_play(st_main_game.encounter.active?ST_AUDIO_CONTACT:ST_AUDIO_LAND);
+    else st_audio_encounter(st_main_enc_feedback,act);
+}
 static void accept_encounter_action(uint8_t act){
     if(st_main_enc_feedback!=ST_ENC_OUTCOME_INVALID){
         st_main_enc_choice=st_main_enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING?st_game_encounter_round_focus(&st_main_game,act):0u;
         st_main_enc_last_action=act;
     }
-    /* Passive progress into a fresh contact or port also gets a cue.
-     * Preserve meaningful combat/trade/rescue outcomes instead of
-     * overriding their result with a landing sound. */
-    if(st_main_enc_feedback==ST_ENC_OUTCOME_ADVANCED && act==ST_ENC_ACTION_IGNORE)
-        st_audio_play(st_main_game.encounter.active?ST_AUDIO_CONTACT:ST_AUDIO_LAND);
-    else st_audio_encounter(st_main_enc_feedback,act);
     if(st_main_enc_feedback!=ST_ENC_OUTCOME_INVALID){
         if(st_main_game.game_over){
             (void)st_career_finish(&st_main_game,&st_main_scores,ST_CAREER_DEFEAT);
@@ -335,6 +348,9 @@ static void accept_encounter_action(uint8_t act){
             st_main_page=st_main_game.encounter.active ? PAGE_ENCOUNTER : PAGE_HUB;
         }
     }
+    /* Publish the terminal cue after any durable checkpoint, so save
+     * latency cannot consume the beginning of the rescue/defeat sound. */
+    encounter_result_audio(act);
     st_main_enc_auto=0u;
     if(st_main_enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING && st_main_page==PAGE_ENCOUNTER &&
        st_auto_after_round(&st_main_game,act,enc_one)){
@@ -386,7 +402,12 @@ static void press(uint8_t key){
         if(st_main_page==PAGE_MARKET){
             old=st_main_good;
             st_main_good=key==J_UP?(st_main_good?st_main_good-1u:ST_GOODS-1u):(uint8_t)((st_main_good+1u)%ST_GOODS);
-            st_move_market_cursor(&st_main_game,old,st_main_good,st_main_tab_sell);
+            if(st_main_market_profit)st_move_market_profit(&st_main_game,old,st_main_good);
+#ifdef ST_MARKET_TERMINAL_PREVIEW
+            else st_move_market_terminal(&st_main_game,old,st_main_good,st_main_tab_sell);
+#else
+            else st_move_market_cursor(&st_main_game,old,st_main_good,st_main_tab_sell);
+#endif
             return;
         }
         if(st_main_page==PAGE_SHIP_LIST && !st_main_ship_details){
@@ -704,16 +725,13 @@ static void press(uint8_t key){
             }
         }
     }else if(st_main_page==PAGE_NEWS){
-        if(key & J_B)st_main_page=PAGE_PORT_REPORT;
-        else if(!st_main_game.news_paid && (key & J_A)){
-            st_main_news_feedback=st_news_buy(&st_main_game);
-            st_audio_result(ST_AUDIO_PAPER,st_main_news_feedback==ST_TRADE_OK);
-            if(st_main_news_feedback==ST_TRADE_OK)mark_dirty();
-        }else if(st_main_game.news_paid){
-            STNewsStory story;
-            if((key & J_UP) && st_main_news_index)--st_main_news_index;
-            else if((key & J_DOWN) && st_news_story(&st_main_game,(uint8_t)(st_main_news_index+1u),&story))++st_main_news_index;
-        }
+        uint8_t action=st_news_input(&st_main_game,key,&st_main_news_index,&st_main_news_feedback);
+        if(action==ST_NEWS_INPUT_EXIT)st_main_page=PAGE_PORT_REPORT;
+        else if(action==ST_NEWS_INPUT_BOUGHT){
+            st_audio_result(ST_AUDIO_PAPER,1u);
+            mark_dirty();st_news_turn();
+        }else if(action==ST_NEWS_INPUT_REFUSED)st_audio_result(ST_AUDIO_PAPER,0u);
+        else if(action==ST_NEWS_INPUT_TURN){st_audio_play(ST_AUDIO_PAPER);st_news_turn();}
     }else if(st_main_page==PAGE_QUEST_LOG){
         if(key & J_B)st_main_page=quest_return;
         else if(key & J_SELECT){st_main_track_cursor=0u;st_main_page=PAGE_TRACK;}
@@ -786,8 +804,8 @@ static void press(uint8_t key){
     }else if(st_main_page==PAGE_MARKET){
         if(key & J_UP)st_main_good=st_main_good?st_main_good-1:ST_GOODS-1;
         if(key & J_DOWN)st_main_good=(uint8_t)((st_main_good+1u)%ST_GOODS);
-        if(key & (J_LEFT|J_RIGHT))st_main_tab_sell^=1u;
-        if(key & J_B)st_main_page=PAGE_HUB;
+        if(key & (J_LEFT|J_RIGHT)){st_main_tab_sell^=1u;st_main_market_profit=0u;}
+        if(key & J_B){if(st_main_market_profit)st_main_market_profit=0u;else st_main_page=PAGE_HUB;}
         else if((key & J_SELECT) && st_main_tab_sell){
             if(st_game_dump_limit(&st_main_game,st_main_good)){st_main_dumping=1u;st_main_quantity=1u;st_main_page=PAGE_TRADE;}
             else st_audio_play(ST_AUDIO_DENIED);
@@ -803,11 +821,12 @@ static void press(uint8_t key){
         st_main_quantity=st_ui_quantity(st_main_quantity,limit,0);
         if(key & (J_B|J_A)){
            if(st_main_dumping>=4u){
+               uint8_t act=ST_ENC_ACTION_IGNORE;
                if((key & J_A) && !(key & J_B) && limit && st_main_quantity){
-                   st_main_enc_feedback=st_game_encounter_trade_amount(&st_main_game,st_main_dumping==4u?ST_ENC_ACTION_BUY:ST_ENC_ACTION_SELL,st_main_enc_good,st_main_quantity);
-                   st_audio_encounter(st_main_enc_feedback,st_main_dumping==4u?ST_ENC_ACTION_BUY:ST_ENC_ACTION_SELL);
+                   act=st_main_dumping==4u?ST_ENC_ACTION_BUY:ST_ENC_ACTION_SELL;
+                   st_main_enc_feedback=st_game_encounter_trade_amount(&st_main_game,act,st_main_enc_good,st_main_quantity);
                }
-               else st_main_enc_feedback=st_game_encounter_action(&st_main_game,ST_ENC_ACTION_IGNORE);
+               else st_main_enc_feedback=st_game_encounter_action(&st_main_game,act);
                st_main_dumping=0u;st_main_enc_choice=0u;
                if(st_main_game.game_over){
                    (void)st_career_finish(&st_main_game,&st_main_scores,ST_CAREER_DEFEAT);
@@ -816,6 +835,11 @@ static void press(uint8_t key){
                    if(st_main_enc_feedback!=ST_ENC_OUTCOME_INVALID && !st_main_game.encounter.active)save_active();
                    st_main_page=st_main_game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
                }
+               /* Preserve ordinary cancel feedback; a real terminal
+                * arrival overrides even a cancelled trade proposal. */
+               if(act!=ST_ENC_ACTION_IGNORE ||
+                  arrival_cue(ST_AUDIO_CUE_COUNT)!=ST_AUDIO_CUE_COUNT)
+                   encounter_result_audio(act);
                draw();return;
            }
            if((key & J_A) && !(key & J_B) && limit && st_main_quantity>0){
@@ -917,8 +941,8 @@ static void press(uint8_t key){
                 /* Save the generated voyage/contact before player input. */
                 save_active();
                 st_main_drawn_encounter_round=0;
-                st_audio_play(ST_AUDIO_WARP);
                 st_main_arrival_frames=st_cinematic_reduced_motion() ? 0u : ST_CINEMATIC_DURATION;
+                st_audio_play(st_main_arrival_frames?ST_AUDIO_WARP:arrival_cue(ST_AUDIO_WARP));
             }
             else {
                 st_audio_play(ST_AUDIO_DENIED);
@@ -1125,7 +1149,7 @@ void st_main_loop(void) ST_MAIN_BANKED {
     draw();
     st_audio_play(ST_AUDIO_TITLE);
     while(1){
-        uint8_t keys,hit,port_start,training=0u;
+        uint8_t keys,hit,port_start,market_select=ST_PORT_START_PASS,training=0u;
 #if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
         uint8_t arrival_before=st_main_arrival_frames,save_due;
 #endif
@@ -1135,9 +1159,16 @@ void st_main_loop(void) ST_MAIN_BANKED {
         keys=joypad();
         hit=st_ui_input(&ui_input,keys,repeat_mask());
         port_start=ST_PORT_START_PASS;
-        if(port_start_held || (hit&J_START))
+        if(market_select_held || (!port_start_held && (hit&J_SELECT) && st_main_page==PAGE_MARKET && st_main_tab_sell))
+            market_select=st_ui_market_select(&market_select_held,keys,hit,
+                st_main_page==PAGE_MARKET && st_main_tab_sell,J_SELECT);
+        if(market_select==ST_PORT_START_PASS && (port_start_held || (hit&J_START)))
             port_start=st_ui_port_start(&port_start_held,keys,hit,port_exit_allowed(),J_START);
-        if(port_start!=ST_PORT_START_PASS){
+        if(market_select!=ST_PORT_START_PASS){
+            if(market_select==ST_PORT_START_EXIT){
+                st_main_market_profit^=1u;st_audio_play(ST_AUDIO_CONFIRM);draw();st_ui_disarm(&ui_input);
+            }else if(market_select==ST_PORT_START_TAP){press(J_SELECT);st_ui_disarm(&ui_input);}
+        }else if(port_start!=ST_PORT_START_PASS){
             /* Consume the entire gesture before dispatch, including a
              * START held through the title transition. No duplicate save. */
             if(port_start==ST_PORT_START_EXIT){
@@ -1158,7 +1189,7 @@ void st_main_loop(void) ST_MAIN_BANKED {
             --st_main_arrival_frames;
             if(!st_main_arrival_frames || (hit & (J_A|J_B))){
                 st_main_arrival_frames=0;
-                st_audio_play(st_main_page==PAGE_ENCOUNTER?ST_AUDIO_CONTACT:ST_AUDIO_LAND);
+                st_audio_play(arrival_cue(st_main_page==PAGE_ENCOUNTER?ST_AUDIO_CONTACT:ST_AUDIO_LAND));
                 draw();
             }
         }
@@ -1202,7 +1233,7 @@ void st_main_loop(void) ST_MAIN_BANKED {
         /* Input, music, actual save publication and combat win priority.
          * The dirty-save countdown itself is not work; useful idle ticks
          * in those five seconds are available for the chart. */
-        if(!keys && !hit && !training && !save_due && port_start==ST_PORT_START_PASS){
+        if(!keys && !hit && !training && !save_due && port_start==ST_PORT_START_PASS && market_select==ST_PORT_START_PASS){
             if(st_main_arrival_frames){
                 /* Only a committed, fully resolved arrival; no encounter,
                  * auto-service pending, or late animation frame. */

@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include "ui_input.h"
+#include "market_profit_math.h"
 
 enum { RIGHT=1, LEFT=2, UP=4, DOWN=8, A=16, B=32, SELECT=64, START=128 };
 #define UD (UP|DOWN)
@@ -120,8 +121,39 @@ static void amounts(void){
     assert(st_ui_amount(123,1000,100,1)==223);
     assert(st_ui_amount(123,1000,10,0)==113);
 }
+static void market_profit(void){
+    unsigned n,i;
+    uint8_t held=0;
+    STMarketMargin m;
+    for(n=1;n<ST_MARKET_PROFIT_HOLD_FRAMES;n++){
+        assert(st_ui_market_select(&held,SELECT,SELECT,1,SELECT)==ST_PORT_START_WAIT);
+        for(i=1;i<n;i++)assert(st_ui_market_select(&held,SELECT,0,1,SELECT)==ST_PORT_START_WAIT);
+        assert(st_ui_market_select(&held,0,0,1,SELECT)==ST_PORT_START_TAP);
+    }
+    assert(st_ui_market_select(&held,SELECT,SELECT,1,SELECT)==ST_PORT_START_WAIT);
+    for(i=1;i<ST_MARKET_PROFIT_HOLD_FRAMES-1;i++)
+        assert(st_ui_market_select(&held,SELECT,0,1,SELECT)==ST_PORT_START_WAIT);
+    assert(st_ui_market_select(&held,SELECT,0,1,SELECT)==ST_PORT_START_EXIT);
+    for(i=0;i<100;i++)assert(st_ui_market_select(&held,SELECT,0,1,SELECT)==ST_PORT_START_WAIT);
+    assert(st_ui_market_select(&held,0,0,1,SELECT)==ST_PORT_START_WAIT);
+    assert(st_ui_market_select(&held,SELECT,SELECT,1,SELECT)==ST_PORT_START_WAIT);
+    assert(st_ui_market_select(&held,SELECT|A,A,1,SELECT)==ST_PORT_START_WAIT);
+    assert(st_ui_market_select(&held,0,0,1,SELECT)==ST_PORT_START_WAIT);
+    assert(st_ui_market_select(&held,SELECT,SELECT,0,SELECT)==ST_PORT_START_PASS);
+    m=st_market_margin(0,10,0);assert(!m.known);
+    m=st_market_margin(1,0,100);assert(!m.known);
+    m=st_market_margin(5,100,500);assert(m.known&&!m.sign&&!m.total);
+    m=st_market_margin(5,100,499);assert(m.sign==1&&!m.unit&&m.total==1&&!m.strong);
+    m=st_market_margin(5,100,501);assert(m.sign==-1&&!m.unit&&m.total==1&&!m.strong);
+    m=st_market_margin(5,120,500);assert(m.sign==1&&m.unit==20&&m.strong);
+    m=st_market_margin(5,119,500);assert(m.sign==1&&m.unit==19&&!m.strong);
+    m=st_market_margin(5,80,500);assert(m.sign==-1&&m.unit==20&&m.strong);
+    m=st_market_margin(5,81,500);assert(m.sign==-1&&m.unit==19&&!m.strong);
+    m=st_market_margin(75,65535,0);assert(m.sign==1&&m.unit==65535&&m.total==4915125UL&&m.strong);
+    m=st_market_margin(75,1,4915125UL);assert(m.sign==-1&&m.unit==65534&&m.strong);
+}
 int main(void){
-    cadence();safety();port_start();quantities();amounts();
+    cadence();safety();port_start();quantities();amounts();market_profit();
     puts("PASS: input cadence, edge safety, and all quantity limits");
     return 0;
 }
