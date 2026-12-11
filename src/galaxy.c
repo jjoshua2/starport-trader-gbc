@@ -13,6 +13,7 @@
 #elif defined(ST_ACHIEVEMENT_REVIEW)
 #include "scenario_rules.h"
 #endif
+#include "galaxy_grid.h"
 #include <string.h>
 #ifndef __SDCC
 #include <assert.h>
@@ -475,7 +476,6 @@ uint8_t st_is_wormhole_route(const STGalaxy *g, uint8_t from, uint8_t to) ST_GAL
     }
     return 0;
 }
-#include "galaxy_grid_internal.h"
 static uint8_t reachable_count_limit(const STGalaxy *g,uint8_t index,uint8_t tank,uint8_t limit){
     uint8_t i,count=0,dest=ST_SYSTEMS;
     const STSystem *a,*b=g->systems;
@@ -546,6 +546,7 @@ uint8_t st_test_placement_limits(void){
     return 1;
 }
 #endif
+
 #ifdef ST_FAST_PLACEMENT
 typedef char st_placement_page_layout[(sizeof(STPlacementGrid)==512u && ST_CELL_COUNT<=128u && ST_SYSTEMS<=128u)?1:-1];
 
@@ -659,9 +660,6 @@ uint8_t st_fixed_quest_world(uint8_t world){
     static const uint8_t bits[15]={65u,0u,66u,0u,1u,2u,4u,8u,8u,0u,4u,0u,0u,32u,64u};
     return world<ST_SYSTEMS && (bits[world>>3]&(1u<<(world&7u)))!=0u;
 }
-#ifndef ST_ACHIEVEMENT_REVIEW
-#include "galaxy_start_impl.h"
-#endif
 static uint8_t placement_check(const STGalaxy *g,const STPlacementGrid *grid,const STSystem *w){
     uint8_t y,row,close=0u;
 #ifndef ST_FAST_PLACEMENT

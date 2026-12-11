@@ -32,13 +32,16 @@ def snap(p, label):
 def open_log(p):
     press(p, 'select')  # port report
     press(p, 'right')  # quest log
-    expect(p, 'L:LEGACY SEL:TRACK')
+    expect(p, 'QUEST LOG', 'L:Legacy SEL: Track')
+    snap(p, 'quest-log')
     press(p, 'left')
     expect(p, 'LEGACY DISPATCH', 'MIRA VOSS')
 
 
 def close_log(p):
-    press(p, 'b'); press(p, 'b'); press(p, 'b')
+    press(p, 'b')
+    expect(p, 'QUEST LOG', 'L:Legacy SEL: Track')
+    press(p, 'b'); press(p, 'b')
     expect(p, 'SELECT: PORT INFO')
 
 

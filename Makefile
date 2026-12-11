@@ -185,7 +185,7 @@ CAREER_REPLAY_PLANNER = build/career-replay-planner
 PYTHON ?= python3
 .PHONY: all test test-emulator-parallel profile-startup test-quest-hash-parity test-rng-register-latency test-start-grid-latency test-quest-distance-latency test-rng-latency test-career-replay test-preview-career clean reference-check
 all: $(ROM)
-$(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/local_chart_font_data.c src/local_chart_font_data.h src/local_chart.c src/local_chart.h src/local_chart_pack.h src/local_chart_raster.c src/local_chart_raster.h src/local_chart_prepare.c src/local_chart_prepare.h src/local_chart_cache.c src/local_chart_cache.h src/local_chart_markers.c src/local_chart_markers.h src/local_chart_font.h src/ui_font_tiles.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
+$(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy_start.c src/galaxy.h src/galaxy_grid.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/local_chart_font_data.c src/local_chart_font_data.h src/local_chart.c src/local_chart.h src/local_chart_pack.h src/local_chart_raster.c src/local_chart_raster.h src/local_chart_prepare.c src/local_chart_prepare.h src/local_chart_cache.c src/local_chart_cache.h src/local_chart_markers.c src/local_chart_markers.h src/local_chart_font.h src/ui_font_tiles.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
 	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" $(GBC_CPPFLAGS) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo$(ROM_BANKS) -Wm-ya4 -o $(ROM) $(filter %.c,$^)
 # Reusing one output across ordinary and historical test targets must not
@@ -198,7 +198,7 @@ $(ROM).build-config: FORCE_ROM_CONFIG
 	@mkdir -p "$(@D)"
 	@printf '%s\n' "$(LCC)" $(GBC_CPPFLAGS) -Wm-yo$(ROM_BANKS) > "$@.tmp"
 	@if cmp -s "$@.tmp" "$@"; then rm "$@.tmp"; else mv -f "$@.tmp" "$@"; fi
-$(ROM): $(ROM).build-config scripts/build_gbc.py Makefile src/galaxy_grid_internal.h src/galaxy_start_impl.h
+$(ROM): $(ROM).build-config scripts/build_gbc.py Makefile
 # Actual title/career/menu and SRAM integration review build. Never silently
 # enable the incomplete achievement event wiring in the ordinary game.
 ifeq ($(ACHIEVEMENT_REVIEW),1)
@@ -206,7 +206,6 @@ ifneq ($(ROM_BANKS),256)
 $(error ACHIEVEMENT_REVIEW requires ROM_BANKS=256)
 endif
 override GBC_CPPFLAGS += -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW
-$(ROM): src/galaxy_start.c
 $(ROM): src/achievement_state.c src/achievement_state.h src/achievement_catalog.h src/achievement_catalog.def src/achievement_save.c src/achievement_save.h src/achievement_ui.c src/achievement_ui.h src/achievement_skin.c src/achievement_skin.h src/achievement_badges.c src/achievement_ui_gb.c src/achievement_ui_gb.h src/achievement_live.c src/achievement_live.h src/achievement_browser_gb.c src/achievement_notice_gb.c src/achievement_controller.c src/achievement_controller.h src/achievement_legacy.c src/achievement_legacy.h src/achievement_legacy_gb.c src/achievement_rank.c src/achievement_rank.h src/achievement_rank_gb.c
 endif
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
@@ -256,7 +255,7 @@ $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
 $(ROM): src/ending_art.c src/ending_art.h src/ending_tiles.h
 $(ROM): src/captain_names.c src/captain_names.h src/captain_name_ui.c
 $(ROM): src/recovery.c src/recovery.h
-$(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h
+$(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h src/quest_log_ui.c src/quest_log_tiles.h
 $(ROM): src/event_art.c src/event_art.h src/event_tiles.h src/quest_scene_routes.h src/quest_scene_legacy_text.h src/quest_scene_dynamic.h
 ifneq (,$(findstring -DST_WIDE_MOON_OFFER,$(GBC_CPPFLAGS)))
 ifeq ($(ROM_BANKS),32)
@@ -361,7 +360,7 @@ PROFILE_OBJECTS := $(PROFILE_SOURCES:src/%.c=$(TEST_OBJDIR)/%.o)
 build/test_original_market: $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/tests/test_original_market.o
 	$(CC) $(CFLAGS) $^ -o $@
 
-build/test_galaxy: $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/quest_seed.o $(TEST_OBJDIR)/tests/test_galaxy.o
+build/test_galaxy: $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/galaxy_start.o $(TEST_OBJDIR)/quest_seed.o $(TEST_OBJDIR)/tests/test_galaxy.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_advance_worlds: $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/tests/test_advance_worlds.o

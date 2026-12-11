@@ -1,7 +1,7 @@
 /* Native navigation confirmation terminal. Travel rules, map selection,
  * cache and controller are deliberately unchanged. GPL-2.0-or-later. */
 #ifdef __SDCC
-#pragma bank 24
+#pragma bank 21 /* Keep bank 24 for packed quest log and arrival vista. */
 #endif
 #include <gb/gb.h>
 #include <gb/cgb.h>

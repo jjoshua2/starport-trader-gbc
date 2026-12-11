@@ -1,10 +1,14 @@
-/* Shared private placement grid. SPDX-License-Identifier: GPL-2.0-or-later */
-#ifndef ST_GALAXY_GRID_INTERNAL_H
-#define ST_GALAXY_GRID_INTERNAL_H
+/* Shared temporary spatial grid for generation and starting-port search.
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ * No persistent state or ROM-bank-local data. */
+#ifndef ST_GALAXY_GRID_H
+#define ST_GALAXY_GRID_H
 #include "galaxy.h"
+
 #if defined(__SDCC) && !defined(ST_PLACEMENT_REFERENCE) && !defined(ST_HEADROOM_REFERENCE) && !defined(ST_STARTUP_REFERENCE)
 #define ST_FAST_PLACEMENT 1
 #endif
+
 /* Placement-only spatial index, not part of STGalaxy or the save schema.
  * A cell is 16x16; all worlds closer than 13 lie in the candidate's
  * intersecting cells. Use 8-bit indices and a sentinel, not pointers.
@@ -36,6 +40,7 @@ typedef struct {
 #endif
 #endif
 } STPlacementGrid;
+
 /* Cheap axis prefilter; keep unsigned differences exact on the 8-bit CPU. */
 static inline uint8_t coord_delta(uint8_t a,uint8_t b){
     return a>=b ? (uint8_t)(a-b) : (uint8_t)(b-a);
@@ -43,4 +48,5 @@ static inline uint8_t coord_delta(uint8_t a,uint8_t b){
 static uint8_t placement_cell(const STSystem *w){
     return (uint8_t)((w->y>>4)*ST_CELL_STRIDE+(w->x>>4));
 }
+
 #endif

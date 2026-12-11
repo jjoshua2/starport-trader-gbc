@@ -8,7 +8,7 @@ on:
       - '.github/workflows/voyage-terminal-review.yml'
 jobs:
   comparison:
-    if: github.head_ref == 'ui/native-voyage-terminal'
+    if: github.head_ref == 'ui/native-voyage-terminal' || github.head_ref == 'ui/native-quest-log'
     runs-on: ubuntu-latest
     env:
       ST_TEST_ALWAYS_DOUBLE_SPEED: '1'

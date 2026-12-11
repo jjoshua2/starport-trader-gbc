@@ -4,6 +4,7 @@ on:
     paths:
       - 'src/news_ui.c'
       - 'src/news.c'
+      - 'src/news.h'
       - 'Makefile'
       - 'tests/test_news_scan.c'
       - 'src/news_personal.c'
