@@ -62,19 +62,27 @@ def expected_matrix(rows, spec, mode=None):
     print(f"PASS: exact {len(wanted)}-career matrix ({mode or 'any mode'})")
 
 
+def stop_counts(group):
+    """Return port stalls, encounter stalls and exhausted simulation budgets."""
+    stops = Counter(r["stop"] for r in group)
+    budgets = sum(stops[k] for k in ("budget", "voyage_budget", "day_budget", "contact_budget"))
+    return stops["port_stalled"], stops["contact_stalled"], budgets
+
+
 def summarize(rows):
     grouped = defaultdict(list)
     for row in rows.values():
         grouped[row["policy"], row["difficulty"]].append(row)
-    print("policy/difficulty    n    voyages    accepted   quests   retired defeat moon   stalls   peak cash")
+    print("policy/difficulty    n    voyages    accepted   quests   retired defeat moon   port stalls   contact stalls   budget stops   max end cash")
     for (policy, difficulty), group in sorted(grouped.items()):
         total = lambda k: sum(r[k] for r in group)
         ends = Counter(r["ending"] for r in group)
-        stalls = sum(r["stop"] in ("port_stalled", "contact_stalled", "contact_budget") for r in group)
+        port, contact, budgets = stop_counts(group)
         pct = 100 * total("accepted") / max(1, total("commands"))
         quests = sum(sum(r["quests"]) for r in group)
         print(f"{policy:10} {difficulty} {len(group):6} {total('voyages'):10} {pct:9.2f}%"
-              f" {quests:8} {ends[2]:9} {ends[3]:6} {ends[4]:4} {stalls:8} {max(r['cash'] for r in group):11,}")
+              f" {quests:8} {ends[2]:9} {ends[3]:6} {ends[4]:4} {port:13} {contact:16}"
+              f" {budgets:14} {max(r['cash'] for r in group):14,}")
     print("\nTotals:", len(rows), "careers;", ", ".join(
         f"{sum(r.get(key, 0) for r in rows.values()):,} {key}" for key in FIELDS))
     print("Stock peaks:", ", ".join(f"{key}={max(r.get(key, 0) for r in rows.values())}"
@@ -123,21 +131,26 @@ def balance_compare(rows, reference):
         raise ValueError("Expected baseline non-coverage rows")
     groups = defaultdict(list)
     for key, row in rows.items():
-        groups[row["policy"], row["difficulty"]].append((reference[key], row))
-    print("Policy/difficulty | n | baseline moon [95% CI] | competitive moon [95% CI] | new-only / old-only wins | deaths old/new | stalls old/new | median days to win old/new")
+        old = reference[key]
+        if 2 in (old["ending"], row["ending"]):
+            raise ValueError(f"Balance comparison excludes forced retirement: {key}")
+        if old["skills"] != row["skills"]:
+            raise ValueError("Paired policy comparison must keep starting skills fixed")
+        groups[row["policy"], row["difficulty"]].append((old, row))
+    print("Policy/difficulty | n | baseline moon [95% CI] | competitive moon [95% CI] | new-only / old-only wins | deaths old/new | port stalls old/new | contact stalls old/new | budget stops old/new | median days to win old/new")
     for (policy, difficulty), pairs in sorted(groups.items()):
         old, new = zip(*pairs)
         wins = lambda rs: sum(r["ending"] == 4 for r in rs)
         died = lambda rs: sum(r["ending"] == 3 for r in rs)
-        stalls = lambda rs: sum(r["stop"] in ("port_stalled", "contact_stalled", "contact_budget") for r in rs)
+        old_port, old_contact, old_budget = stop_counts(old)
+        new_port, new_contact, new_budget = stop_counts(new)
         days = lambda rs: median(r["days"] for r in rs if r["ending"] == 4) if wins(rs) else "-"
         better = sum(a["ending"] != 4 and b["ending"] == 4 for a,b in pairs)
         worse = sum(a["ending"] == 4 and b["ending"] != 4 for a,b in pairs)
-        if any(a["skills"] != b["skills"] for a,b in pairs):
-            raise ValueError("Paired policy comparison must keep starting skills fixed")
         print(f"{policy:10} {difficulty} | {len(pairs)} | {wilson(wins(old),len(pairs))} | "
               f"{wilson(wins(new),len(pairs))} | {better}/{worse} | {died(old)}/{died(new)} | "
-              f"{stalls(old)}/{stalls(new)} | {days(old)}/{days(new)}")
+              f"{old_port}/{new_port} | {old_contact}/{new_contact} | "
+              f"{old_budget}/{new_budget} | {days(old)}/{days(new)}")
         for name, rs in (("baseline",old),("competitive",new)):
             print(f"  {name}: stops={dict(Counter(r['stop'] for r in rs))}; "
                   f"median peak port worth={median(r['peak_port_worth'] for r in rs):,.0f}; "
