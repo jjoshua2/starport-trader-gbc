@@ -76,3 +76,13 @@ Current saves preserve both active bottle encounter kinds, once-per-career occur
 - #77: depreciated insured hull/equipment value, three-day escape-pod rescue, Flea replacement and 500-credit charge/debt.
 
 The complete release still requires the hardware results documented in CHROMATIC_TEST.md, final software acceptance and a frozen v1 schema. Do not call any earlier preview save compatible.
+
+### Draft visual candidate #393 (December 10)
+Ten distinct 32×32 native trade portraits and a common live quantity layout; shared circular A/B action footer on ordinary menus and confirmations; original #385 tip/service/options contrast corrections preserved. Start/Select retain readable text and title/art-dependent exceptions remain intact. Native compilation, bank budget, controller tests and before/after screenshots are pending; this is not a verified or merged release. Coordinate with overlapping draft #388.
+
+- #393 native review at `64dcf538`: compiled candidate and original baseline; all twenty candidate 160x144 panels passed exact portrait/keycap, quantity redraw and Cancel/no-SRAM checks ([capture artifact](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/48573012544/artifacts/16418736697)). Old-ROM price decoder failed because the legacy 8x8 icon occupied its last cell. Combined-font build also exposed the conditional control-renderer dependency. Both identified defects corrected; full candidate and matched baseline review must rerun. No merge or hardware acceptance claimed.
+
+- Native comparison at `63f531a`: passed, and full ordinary build/controller suite passed; remaining market benchmark failures traced to stale Dump footer expectation. Main subsequently split the renderer into bank 31 and merged audio. Reapply both UI call sites in `main_render.c` and move shared control art to bank 28; the integrated candidate must be compiled and revalidated.
+
+### Combined visual stack (December 10, 2026)
+Trade #393, equipment #394 and installed loadout #396 are being validated together on the current merged soundtrack. Their previously accepted native screen comparisons remain evidence for the individual changes, not for the combined revision. Require all three new native comparisons, ordinary controller regression, complete software acceptance, ROM-bank limits, clock-policy/latency checks, and independent review before merging. Physical Chromatic approval remains separate. No gameplay or save changes in this integration.

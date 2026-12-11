@@ -31,6 +31,7 @@
 #include "local_chart_prepare.h"
 #include "trade_render.h"
 #include "trade_dialog_ui.h"
+#include "ui_controls.h"
 #include "trade_screen.h"
 #include "map_projection.h"
 #include "port_ui.h"
@@ -101,7 +102,7 @@ static const palette_color_t palette_cinematic[4] = {
 static void apply_palette(void) {
     if(st_main_arrival_frames || st_main_page==PAGE_TITLE || st_main_page==PAGE_WARP || st_main_page==PAGE_ENCOUNTER || st_main_page==PAGE_ENDING)
         set_bkg_palette(0,1,palette_cinematic);
-    else if(st_main_page==PAGE_HUB || st_main_page==PAGE_MAP || st_main_page==PAGE_PORT_REPORT || st_main_page==PAGE_CREW || st_main_page==PAGE_SERVICE ||
+    else if(st_main_page==PAGE_HUB || st_main_page==PAGE_MAP || st_main_page==PAGE_PORT_REPORT || st_main_page==PAGE_CREW || st_main_page==PAGE_SERVICE || st_main_page==PAGE_SERVICE_TIP ||
             (st_main_page>=PAGE_SHIP && st_main_page<=PAGE_GEAR_SELL_CONFIRM) || st_main_page==PAGE_EQUIPMENT_OVERVIEW)
         set_bkg_palette(0,1,palette_navigator);
     else set_bkg_palette(0,1,palette_classic);
@@ -288,7 +289,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
 #endif
         st_draw_market_prices(&st_main_game,st_main_good,st_main_tab_sell);
         gotoxy(0,15);printf("%s",st_main_tab_sell ? "L/R Tabs SEL: Dump" : "LEFT/RIGHT Buy/Sell");
-        gotoxy(0,17);printf("B: Back");
+        st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x80u);
 #ifdef ST_UI_FONT_PREVIEW
 #ifndef ST_HUB_RESIDENT_REFERENCE
         if(!(st_main_terminal_report_roundtrip&ST_HUB_RETAIN_EMPHASIS))

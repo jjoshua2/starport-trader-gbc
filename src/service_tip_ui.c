@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 #pragma bank 4
+#include "ui_controls.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -16,8 +17,8 @@ static const uint8_t tip_icons[128]={
 };
 static const palette_color_t tip_colors[3][4]={
     {RGB(3,8,13),RGB(12,19,23),RGB(23,27,28),RGB(31,31,27)},
-    {RGB(28,30,27),RGB(8,20,20),RGB(29,19,5),RGB(3,7,12)},
-    {RGB(9,20,17),RGB(14,23,20),RGB(24,29,20),RGB(31,31,27)}
+    {RGB(1,4,9),RGB(8,20,20),RGB(29,19,5),RGB(27,31,28)},
+    {RGB(4,11,10),RGB(14,23,20),RGB(24,29,20),RGB(31,31,27)}
 };
 void st_clear_service_tip(void) ST_GAME_BANKED {
     fill_bkg_rect_attributes(0u,2u,20u,16u,0u);
@@ -44,7 +45,6 @@ void st_draw_service_tip(const STGame *g,uint8_t yes) ST_GAME_BANKED {
     fill_bkg_rect_attributes(0u,yes?12u:11u,20u,1u,0u);
     gotoxy(0,13);printf("Change in Options.");
     gotoxy(0,16);printf("D-PAD: SELECT");
-    gotoxy(0,17);printf("A: OK   B: NO");
-    fill_bkg_rect_attributes(0u,17u,20u,1u,5u);
+    st_ui_action_footer(ST_CTL_CONFIRM,ST_CTL_NO,4u); /* 5..7 own the tip artwork and selection. */
     VBK_REG=VBK_TILES;
 }

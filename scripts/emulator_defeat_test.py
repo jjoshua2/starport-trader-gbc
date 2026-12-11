@@ -430,10 +430,117 @@ def check_quest_offer(p,title,warning=None,dynamic=None):
     if not warning:assert len(image.crop((0,128,160,136)).getcolors())>=3
     return image.crop((0,0,160,quest_art_rows(scene)*8)).tobytes()
 
+@lru_cache(maxsize=1)
+def trade_panel_data():
+    source=(Path(__file__).resolve().parents[1]/"src/trade_panel_tiles.h").read_text()
+    def arr(name):
+        return bytes(map(int,re.findall(r"\b\d+\b",re.search(name+r"[^=]*=\{(.*?)\};",source,re.S).group(1))))
+    # Strip only the generated comments containing commodity names.
+    source=re.sub(r"/\*.*?\*/","",source,flags=re.S)
+    return arr("trade_panel_tiles"),arr("control_cap_tiles")
+
+
+def graphical_footer(p,preview=None):
+    """Read actual keycap patterns in bank 0 and their neighboring text.
+    The semantic colon is a test decoder representation, not a rendered
+    colon. Keep the precise cell positions for dedicated footer checks."""
+    off=0x9800+32*17
+    tiles=p.memory[0,off:off+20]
+    if 95 not in tiles and 96 not in tiles:return None
+    attrs=p.memory[1,off:off+20]
+    _,caps=trade_panel_data()
+    raw=read_console_span(p,17,preview=preview)
+    parts=[];found=False
+    for x,(tile,attr) in enumerate(zip(tiles,attrs)):
+        if tile in (95,96) and not attr&8:
+            at=glyph_address(p,tile)
+            start=16*(tile-95)
+            if bytes(p.memory[0,at:at+16])==caps[start:start+16]:
+                parts.append("A:" if tile==95 else "B:")
+                found=True
+                continue
+        parts.append(raw[x])
+    return " ".join("".join(parts).split()) if found else None
+
+
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     preview=preview_font_active(emulator)
     rows=[read_console_span(emulator,row,preview=preview).strip() for row in range(18)]
+    footer=graphical_footer(emulator,preview)
+    if footer is not None:rows[17]=footer
+    if (footer is not None and rows[0].endswith("Quantity") and
+        rows[3].startswith(("Buy: ","Sell: ","Dump: ","Jettison: ","Take: ")) and
+        all(bytes(emulator.memory[0,0x9800+32*y:0x9804+32*y]) ==
+            bytes(range(192+4*(y-5),196+4*(y-5))) and
+            bytes(emulator.memory[1,0x9800+32*y:0x9804+32*y]) == bytes([3])*4
+            for y in range(5,9))):
+        # Decode the actual right-side numeric cells. Only mask the exact
+        # declared native portrait rectangle, never unexpected text.
+        for y in range(5,9):
+            off=0x9800+32*y
+            expected=bytes(range(192+4*(y-5),196+4*(y-5)))
+            assert bytes(emulator.memory[0,off:off+4])==expected,("trade panel",y,rows)
+            assert bytes(emulator.memory[1,off:off+4])==bytes([3])*4
+            rows[y]=" ".join(read_console_span(emulator,y,5,15,preview=preview).split())
+        for y in (2,13,16):
+            off=0x9800+32*y
+            if (bytes(emulator.memory[0,off:off+20])==bytes([208])*20 and
+                bytes(emulator.memory[1,off:off+20])==bytes([2])*20):
+                rows[y]=""
+        # The two-column summary is decoded from the actual physical
+        # title/value spans, never a guessed quantity or game memory.
+        # Preserve logical quantity and total rows for controller tests.
+        for y in (10,11):
+            off=0x9800+32*y
+            assert emulator.memory[0,off+10]==209,("summary divider",y,rows)
+            assert bytes(emulator.memory[1,off:off+20])==bytes([1])*10+bytes([2])+bytes([6])*9
+        assert read_console_span(emulator,10,0,10,preview=preview).strip()=="Quantity"
+        assert read_console_span(emulator,10,11,9,preview=preview).strip()=="Total"
+        quantity=read_console_span(emulator,11,0,10,preview=preview).strip()
+        total=read_console_span(emulator,11,11,9,preview=preview).strip()
+        assert re.fullmatch(r"\d+ / \d+",quantity) and total.isdecimal(),(quantity,total,rows)
+        rows[10]="Quantity: "+quantity
+        rows[11]="Total: "+total
+        for y in (12,13):rows[y]=" ".join(rows[y].split())
+        return rows
+    if rows[0].endswith(("BUY GEAR","SELL GEAR")) and rows[3].startswith(("Catalog","Slot")):
+        for y in range(5,9):
+            off=0x9800+32*y
+            assert bytes(emulator.memory[0,off:off+4])==bytes(range(192+4*(y-5),196+4*(y-5))), rows
+            assert bytes(emulator.memory[1,off:off+4])==bytes([6])*4
+            assert emulator.memory[0,off+4]==0
+            x=5
+            if y==8 and all(212<=v<=220 for v in emulator.memory[0,off+5:off+10]):
+                x=10
+            rows[y]=" ".join(read_console_span(emulator,y,x,20-x,preview=preview).split())
+        for y in (9,13):
+            off=0x9800+32*y
+            assert bytes(emulator.memory[0,off:off+20])==bytes([208]*9+[209]*2+[208]*9)
+            rows[y]=""
+        if rows[0].endswith("BUY GEAR"):
+            off=0x9800+32*11
+            cells=bytes(emulator.memory[0,off+12:off+15])
+            assert all(v in (0,210,211) for v in cells), cells
+            rows[11]=read_console_span(emulator,11,0,12,preview=preview).strip()+" "+read_console_span(emulator,11,15,5,preview=preview).strip()
+        for y in (0,3,5,6,7,8,10,11,12,15):
+            rows[y]=" ".join(rows[y].split())
+        return rows
+    if rows[0]=="INSTALLED EQUIPMENT":
+        off=0x9800+32*2
+        assert bytes(emulator.memory[0,off:off+20])==bytes([224])*20, rows
+        rows[2]=""
+        for y in (3,7,11):
+            off=0x9800+32*y
+            tiles=bytes(emulator.memory[0,off+12:off+15])
+            assert all(t in (221,222,223) for t in tiles), (y,tiles,rows)
+            assert bytes(emulator.memory[1,off+12:off+15])==bytes([1])*3
+            rows[y]=read_console_span(emulator,y,0,12,preview=preview).rstrip().ljust(17)+read_console_span(emulator,y,17,3,preview=preview)
+        for y in (15,16):
+            off=0x9800+32*y
+            assert all(225<=t<=233 for t in emulator.memory[0,off+15:off+20]),(y,rows)
+            rows[y]=read_console_span(emulator,y,0,15,preview=preview).strip()
+        return rows
     # Only mask actual published bank-1 dock tiles, not text or partial
     # screen data. Hub has a larger 8x9 viewport; service keeps 5x6.
     # Recover logical labels only from the actual native glyph tile

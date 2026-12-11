@@ -3,6 +3,7 @@
  * overflow of bank 2 in both production and the full quest-seed reference.
  * Rare service tips remain in their separate bank-4 module. */
 #pragma bank 30
+#include "ui_controls.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -105,7 +106,7 @@ void st_draw_shipyard_menu(const STGame *g,uint8_t selected,uint8_t feedback,uin
     st_draw_ship_service_hint(g,selected);
     ship_feedback_line(feedback);
     gotoxy(0,16);printf("R: SERVICE SEL: GEAR");
-    gotoxy(0,17);printf("A SELECT  B BACK");
+    st_ui_action_footer(ST_CTL_SELECT,ST_CTL_BACK,6u);
 }
 #ifndef ST_SERVICE_REDRAW_REFERENCE
 /* Same shipyard, after a direct fuel/repair command; the menu, header,
@@ -130,7 +131,7 @@ void st_draw_crew_contracts(const STGame *g,uint8_t selected,uint8_t feedback) S
     }
     gotoxy(0,13);printf("Current skill: %u",(unsigned)st_game_effective_skill(g,selected));
     ship_feedback_line(feedback);
-    gotoxy(0,17);printf("%s",st_crew_has_role(g,selected) ? "A DISMISS  B BACK" : "B BACK");
+    st_ui_action_footer(st_crew_has_role(g,selected)?ST_CTL_DISMISS:ST_CTL_NONE,ST_CTL_BACK,6u);
 }
 
 void st_draw_ship_service_hint(const STGame *g,uint8_t choice) ST_GAME_BANKED {
@@ -150,7 +151,7 @@ void st_draw_ship_service_hint(const STGame *g,uint8_t choice) ST_GAME_BANKED {
 }
 /* Shared slim gauges, bank-0 tiles 204..212; landscape owns bank 1. */
 static const palette_color_t dock_selected[4]={
-    RGB(7,17,22),RGB(13,22,25),RGB(25,28,27),RGB(31,31,26)
+    RGB(4,11,15),RGB(13,22,25),RGB(25,28,27),RGB(31,31,26)
 };
 static void dock_gauge(uint8_t x,uint8_t row,uint16_t value,uint16_t cap){
     uint8_t band=st_gauge_band(value,cap);
@@ -237,7 +238,7 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
     if(q.fuel||q.hull)printf("A: CONFIRM SERVICE");
     else if(g->fuel>=st_game_fuel_tanks(g)&&g->hull>=st_game_hull_max(g))printf("Ship fully serviced");
     else printf("No selected service");
-    gotoxy(0,17);printf("B: BACK");
+    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x81u);
     st_ui_color_row(4u,ST_UI_INFO);
     st_ui_color_row(14u,ST_UI_INFO);
     if(serviced)st_ui_color_row(15u,ST_UI_GOOD);
@@ -326,7 +327,7 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
         gotoxy(0,11);printf("Auto uses surplus");
     }
     service_quotes(g,choice,serviced);
-    gotoxy(0,17);printf("B: BACK");
+    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x81u);
     st_ui_color_row(4u,ST_UI_INFO);
     st_ui_color_row(14u,ST_UI_INFO);
     dock_status(g,7u);

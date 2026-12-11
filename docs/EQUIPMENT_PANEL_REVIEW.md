@@ -1,0 +1,11 @@
+# Equipment terminal — owner-approved composition
+Stacked on #393; the owner approved the compact classic D + minimal terminal B redesign after reviewing the native 160×144 static comparison. Replaces the initial icon-in-text layout without changing transactions, controls, saves, RNG or navigation.
+
+- Row 0: world and BUY/SELL GEAR. Row 1: Select fitted gear or explicit confirmation context. Row 2: category tabs (L/R), row 3 catalog/slot index (U/D), row 4 full-width item name.
+- Rows 5–8: corrected 32×32 portrait, one-cell gutter and right-aligned details. Exact shield charge and a shared 40-pixel condition gauge on shield sales. Row 9: divider.
+- Rows 10–12: exact credit/slot/fitted or refund/after fields; used/empty slots use distinct shapes. Row 13: divider. Rows 14–15: feedback, confirmation, warnings, fuel-compactor capacity. Row 16: actual navigation hint, row 17: graphical A/B footer. No unavailable A action, new pages or extra clicks.
+- BG0 192–207 portraits, 208–211 chrome/slots, 212–220 shared gauge patterns; 95/96 keycaps. Palettes 0–5 terminal, 6 portrait, 7 footer. Native 2bpp, no sprites. The 15 unique images use 3,840 bytes. Artwork symmetry remains tested; partial browsing preserves fixed chrome and credit fields, uploads only changed art and data. No per-frame uploads.
+- Controller-driven native comparison captures 38 states across two fixtures; exact gameplay fields compared against baseline, plus raw tile and palette assertions, blocked actions, no writes during browsing, confirmation/cancel and existing 12-frame browse gate. Require actual ROM captures, linker/bank and latency validation, plus physical Chromatic review before merge. Static concept approval is not ROM acceptance.
+
+## Linker correction
+The a5edc890 native comparison failed safely on ROM bank 4 overflow (the new code reached bank 5). Move the entire independently banked equipment renderer to bank 22, which had 11,722 contiguous free bytes in the prior successful production build. Bank 22 is available in all supported 32+ bank profiles; the unchanged banked function interfaces let the linker resolve calls. Recheck actual linked headroom and compact profiles; the earlier measurement is not evidence that the new build passes.

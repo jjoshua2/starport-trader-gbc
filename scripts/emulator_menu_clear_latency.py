@@ -31,14 +31,19 @@ def check_page(p,label):
     rows=screen_lines(p)
     if label.startswith("hub"):assert rows[17] in HUB_FOOTERS,rows
     elif label.startswith("market"):assert rows[0].startswith("MARKET  HOLD") and rows[17]=="B: Back",rows
-    elif label=="quantity":assert rows[17]=="A: OK  B: Cancel",rows
+    elif label=="quantity":
+        # Match the actual transaction type, including Select-to-dump.
+        # Retain the exact graphical footer/verb and complete-state parity.
+        verb=rows[3].split(": ",1)[0]
+        assert verb in ("Buy","Sell","Dump"),rows
+        assert rows[17]==f"A: {verb} B: Cancel",rows
     elif label=="navigator":assert rows[2]=="GALAXY MAP SEL:VIEW",rows
     elif label=="technology":assert rows[2]=="TECH LEVEL SEL:VIEW",rows
     elif label=="warp":assert rows[3].startswith("Target: ") and rows[16]=="A: WARP B: BACK",rows
     elif label=="shipyard":assert "SHIPYARD" in rows[2],rows
     elif label=="service":assert rows[3]=="SERVICE SHIP",rows
     elif label=="bank":assert rows[0].endswith(" Bank") and rows[16]=="B:BACK START:SAVE",rows
-    elif label=="coverage":assert rows[17]=="B: BANK",rows
+    elif label=="coverage":assert rows[17]=="B: Back",rows
     elif label=="report":assert rows[0]=="PORT REPORT",rows
     else:raise AssertionError(label)
 

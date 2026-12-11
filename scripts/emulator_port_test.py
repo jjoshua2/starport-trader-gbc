@@ -32,6 +32,13 @@ def check_port_report(emulator):
     def attrs(row):
         return bytes(emulator.memory[1,0x9800+32*row:0x9800+32*row+20])
     assert attrs(0)==bytes([1])*20
+    # The report owns palette 6 exclusively for the graphical Back footer.
+    # Verify that no option-state palette survives in its other rows.
+    assert attrs(17)==bytes([6])*20
+    assert all(6 not in attrs(y) and 7 not in attrs(y) for y in range(17))
+    assert bytes(emulator.memory[0,0x9800+32*17+14:0x9800+32*17+20])==bytes([96,0,34,65,67,75])
+    report_attrs=tuple(attrs(y) for y in range(18))
+    report_pixels=emulator.screen.image.convert("RGB").tobytes()
     assert attrs(6)==attrs(12)==bytes([2])*20
     pirates=int(report[13].split()[1].rstrip(":"))
     assert attrs(13)==bytes([5 if pirates>=5 else 4 if pirates else 3])*20
@@ -45,7 +52,7 @@ def check_port_report(emulator):
     assert options[0]=="CAPTAIN SETTINGS" and options[2]=="Saved per career",options
     def check_option_attrs(selected):
         current=screen_lines(emulator)
-        assert attrs(0)==attrs(3)==attrs(17)==bytes([1])*20
+        assert attrs(0)==attrs(3)==bytes([1])*20 and attrs(17)==bytes([3])*20
         assert attrs(1)==attrs(2)==bytes(20)
         assert attrs(16)==bytes([2])*20
         for i,row in enumerate(current[4:16]):
@@ -67,7 +74,8 @@ def check_port_report(emulator):
     assert [raw(emulator,i) for i in range(4)]==before_options
     press(emulator,"b")
     assert screen_lines(emulator)==report
-    assert attrs(0)==bytes([1])*20 and all(6 not in attrs(y) and 7 not in attrs(y) for y in range(18))
+    assert tuple(attrs(y) for y in range(18))==report_attrs
+    assert emulator.screen.image.convert("RGB").tobytes()==report_pixels
     press(emulator,"up")
     assert screen_lines(emulator)==options
     assert tuple(attrs(y) for y in range(18))==original_attrs
@@ -116,7 +124,7 @@ def check_port_report(emulator):
     check_option_attrs(10)
     option_pixels=emulator.screen.image.convert("RGB").tobytes()
     option_attributes=tuple(attrs(y) for y in range(18))
-    assert "A TOG L/R SEL OPT" in options
+    assert "A: Tog L/R SEL: Opt" in options
     before_help=[raw(emulator,i) for i in range(4)]
     press(emulator,"select")
     settings=screen_lines(emulator)

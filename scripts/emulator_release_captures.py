@@ -69,14 +69,14 @@ def service_and_bank(rom):
         open_hub_option(p, "BANK")
         press(p, "up")
         capture(p, "release-bank-borrow.png", "BORROW CREDITS", "Amount: 500",
-                "Step: 100", "A: OK  B: CANCEL")
+                "Step: 100", "A: Confirm B: Cancel")
         press(p, "b")
         assert cartridge(p) == initial, "Canceled quotes or editor wrote SRAM"
         press(p, "a")
         assert screen_lines(p)[9]==f"Debt:{500:>13}"
         press(p, "down")
         capture(p, "release-bank-repay.png", "REPAY DEBT", "Amount: 500",
-                "A: OK  B: CANCEL")
+                "A: Confirm B: Cancel")
         press(p, "b")
     finally:
         p.stop(save=False)

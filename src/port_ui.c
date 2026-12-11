@@ -3,6 +3,7 @@
  */
 #pragma bank 22 /* Dedicated port report/settings; keep preview font out of bank 9. */
 
+#include "ui_controls.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -101,7 +102,9 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(0, 14); printf("%s Blasters", government->blasters_ok ? "OK:" : "Ban:");
     gotoxy(0, 15); printf("%s Alien Crystals", government->crystals_ok ? "OK:" : "Ban:");
     gotoxy(0, 16); printf("%s",st_campaign_event(game) ? "A SPECIAL R QUESTS" : "RIGHT: QUEST LOG");
-    gotoxy(0, 17); printf("SEL NEWS  B BACK");
+    /* The SELECT shortcut is a literal name, B uses the common keycap. */
+    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,6u);
+    gotoxy(0,17);printf("Select: News");
 
     st_ui_colors_begin(1u);
     st_ui_color_row(0u,urgent?ST_UI_DANGER:ST_UI_HEADING);
@@ -154,7 +157,7 @@ static const palette_color_t option_text[4]={
     RGB(1,4,9),RGB(7,13,19),RGB(20,23,25),RGB(31,29,22)
 };
 static const palette_color_t option_states[2][4]={
-    {RGB(4,15,17),RGB(8,21,23),RGB(17,26,27),RGB(25,31,29)},
+    {RGB(4,11,14),RGB(8,21,23),RGB(17,26,27),RGB(25,31,29)},
     {RGB(3,7,12),RGB(9,14,19),RGB(16,21,24),RGB(24,26,27)}
 };
 static void option_focus(uint8_t selected,uint8_t active){
@@ -166,12 +169,14 @@ static void option_footer(const STGame *g,uint8_t selected){
     if(selected==ST_PREF_COUNT-1u){
         uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;
         gotoxy(0,16);printf("Speed: %s",speed==ST_PREF_SPEED_FAST?"Fast":speed==ST_PREF_SPEED_SLOW?"Slow":"Medium");
-        gotoxy(0,17);printf("A TOG L/R SEL OPT");return;
+        gotoxy(0,17);printf("A: Tog L/R SEL: Opt");
+        /* Dense three-action row: keep literal keys and the same palette. */
+        fill_bkg_rect_attributes(0u,17u,20u,1u,3u);
+        VBK_REG=VBK_TILES;return;
     }
     gotoxy(0,16);
     printf("%s",selected==ST_PREF_COUNT?"L/R CHANGE  A RESET":option_help[selected]);
-    gotoxy(0,17);
-    printf("%s",selected==ST_PREF_COUNT?"B BACK":"A TOGGLE  B BACK");
+    st_ui_action_footer(selected==ST_PREF_COUNT?ST_CTL_NONE:ST_CTL_TOGGLE,ST_CTL_BACK,3u);
 }
 void st_update_flight_option(const STGame *g,uint8_t selected) __banked {
     fill_bkg_rect(17,4u+selected,3u,1u,0u);
@@ -205,7 +210,8 @@ void st_draw_flight_options(const STGame *game,uint8_t selected) __banked {
     st_ui_color_row(0u,ST_UI_HEADING);
     st_ui_color_row(3u,ST_UI_HEADING);
     st_ui_color_row(16u,ST_UI_INFO);
-    st_ui_color_row(17u,ST_UI_HEADING);
+    /* Initialize the shared footer before any partial option redraw. */
+    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,3u);
     for(i=0u;i<=ST_PREF_COUNT;i++){
         gotoxy(0,(uint8_t)(4u+i));
         printf("%c%s",selected==i?'>':' ',i==ST_PREF_COUNT?"Leave bays empty":option_labels[i]);

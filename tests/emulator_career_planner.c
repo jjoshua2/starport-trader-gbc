@@ -899,6 +899,19 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             for(j=0u;j<ST_GOODS;j++)
                 world->stock[j]=(uint16_t)(256u+i*512u+j*257u);
         }
+    } else if (!strcmp(type, "--trade-panel-review")) {
+        /* UI-only valid codec fixture: every commodity has a live quote,
+         * stock and one owned unit. Both Buy and Sell paths can be read
+         * without actually spending anything. No production rule changes. */
+        uint8_t i;
+        game.credits=50000UL;game.debt=0u;game.leave_empty=0u;
+        for(i=0u;i<ST_GOODS;++i){
+            game.buy_price[i]=(uint16_t)(32u+23u*i);
+            game.sell_price[i]=(uint16_t)(38u+23u*i);
+            game.galaxy.systems[game.current].stock[i]=9u+i;
+            game.cargo[i]=1u;game.cost_basis[i]=(uint32_t)game.buy_price[i];
+        }
+        if(st_game_hold(&game)>=st_game_cargo_bays(&game))return 1;
     } else if (!strcmp(type, "--trade-text-large")) {
         /* Codec/UI boundary only: large valid historical basis, exact
          * maximum price, and a capped-credit sale preview with asterisk. */

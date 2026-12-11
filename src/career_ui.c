@@ -1,5 +1,6 @@
 /* Banked commander screens. SPDX-License-Identifier: GPL-2.0-or-later */
 #pragma bank 9
+#include "ui_controls.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -9,6 +10,7 @@
 #include "sram_gb.h"
 #include "ui_colors.h"
 #include "ending_art.h"
+#include "condition_gauge.h"
 #ifdef ST_MOON_FINALE_PREVIEW
 #include "moon_finale.h"
 #endif
@@ -74,7 +76,7 @@ void st_draw_save_slots(uint8_t selected) __banked{
             gotoxy(0,row+2u);printf("Day %u",(unsigned)days);
         }
     }
-    gotoxy(0,17);printf("A: SELECT  B: BACK");
+    st_ui_action_footer(ST_CTL_SELECT,ST_CTL_BACK,6u);
 }
 /* Palm ViewHighScores and EndOfGame display points / 50 as percent.
  * Keep raw scoring and ranking order untouched, including negative worth. */
@@ -195,7 +197,7 @@ void st_draw_career(const STGame *game,uint8_t retire) __banked {
         else {gotoxy(0,13);printf("RIGHT: STATS");}
         gotoxy(0,15);printf("%s",retire ? "A: END CAREER" : "A: RETIRE");
         if(!retire){gotoxy(0,16);printf("SEL: QUEST LOG");}
-        gotoxy(0,17);printf("B: BACK");
+        st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,7u);
 }
 
 static const char *record_label(int16_t score){
@@ -236,7 +238,7 @@ void st_draw_commander_stats(const STGame *g) __banked {
     gotoxy(0,13);printf("Record: %s",record_label(g->police_score));
     if(g->police_score< -5)st_ui_color_row(13u,ST_UI_CAUTION);
     gotoxy(0,14);printf("Rep: %s",reputation_label(g->reputation));
-    gotoxy(0,17);printf("B: BACK");
+    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,7u);
 }
 
 /* Nine physical slots and current hull/fuel fit without paging.
@@ -247,14 +249,35 @@ void st_draw_commander_stats(const STGame *g) __banked {
 static const palette_color_t unavailable_ink[4]={
     RGB(1,4,9),RGB(7,11,15),RGB(12,17,21),RGB(17,21,24)
 };
+/* Page-local BG0 patterns, disjoint from console and keycaps.
+ * Header diagrams expose all three physical positions, including
+ * unsupported ones, without displacing full-width equipment names. */
+#define GEAR_SLOT_EMPTY 221u
+#define GEAR_SLOT_USED 222u
+#define GEAR_SLOT_NA 223u
+#define GEAR_RULE 224u
+#define GEAR_GAUGE 225u
+static const uint8_t gear_chrome[4u*16u]={
+    0,0,0,0,126,126,66,66,66,66,66,66,126,126,0,0,
+    0,0,0,0,126,126,126,126,126,126,126,126,126,126,0,0,
+    0,0,0,0,0,0,36,36,24,24,36,36,0,0,0,0,
+    0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0
+};
 static uint8_t gear_condition(uint16_t value,uint16_t maximum){
-    return value<=maximum/4u?ST_UI_DANGER:
-        value<=maximum/2u?ST_UI_CAUTION:ST_UI_GOOD;
+    uint8_t band=st_gauge_band(value,maximum);
+    return band==ST_GAUGE_RED?ST_UI_DANGER:
+        band==ST_GAUGE_YELLOW?ST_UI_CAUTION:
+        band==ST_GAUGE_GREEN?ST_UI_GOOD:ST_UI_INFO;
 }
 static void gear_heading(uint8_t row,const char *label,const int8_t *items,uint8_t slots){
-    uint8_t i,used=0u;
-    for(i=0u;i<slots && i<ST_SLOTS;i++)if(items[i]>=0)++used;
+    uint8_t i,used=0u,icons[ST_SLOTS];
+    for(i=0u;i<ST_SLOTS;i++){
+        if(i>=slots)icons[i]=GEAR_SLOT_NA;
+        else if(items[i]<0)icons[i]=GEAR_SLOT_EMPTY;
+        else{icons[i]=GEAR_SLOT_USED;++used;}
+    }
     gotoxy(0u,row);printf("%s",label);
+    set_bkg_tiles(12u,row,ST_SLOTS,1u,icons);
     gotoxy(17u,row);printf("%u/%u",(unsigned)used,(unsigned)slots);
     st_ui_color_row(row,ST_UI_HEADING);
 }
@@ -269,7 +292,20 @@ void st_draw_installed_gear(const STGame *g) __banked{
     set_bkg_palette(0u,1u,dossier_text);
     st_ui_colors_begin(1u);
     set_bkg_palette(6u,1u,unavailable_ink);
-    gotoxy(0,2);printf("INSTALLED EQUIPMENT");
+    VBK_REG=VBK_TILES;
+    set_bkg_data(GEAR_SLOT_EMPTY,4u,gear_chrome);
+    set_bkg_data(GEAR_GAUGE,9u,st_gauge_patterns);
+    gotoxy(0,0);printf("INSTALLED EQUIPMENT");
+    st_ui_color_row(0u,ST_UI_HEADING);
+    /* The controller already drew the exact world on row 1. Only
+     * append the hull name if there is at least one whole-cell gap. */
+    {
+        const char *hull=ship->name;
+        uint8_t n=(uint8_t)strlen(hull),w=(uint8_t)strlen(st_system_names[g->current]);
+        if(n+w>=20u && g->ship_type==ST_SHIP_GRASSHOPPER){hull="Grasshop.";n=9u;}
+        if(n+w<20u){gotoxy(20u-n,1u);printf("%s",hull);}
+    }
+    fill_bkg_rect(0u,2u,20u,1u,GEAR_RULE);
     st_ui_color_row(2u,ST_UI_INFO);
     gear_heading(3u,"LASERS",g->weapon,ship->weapon_slots);
     for(i=0u;i<ST_SLOTS;i++){
@@ -299,13 +335,14 @@ void st_draw_installed_gear(const STGame *g) __banked{
     {
         uint16_t max=st_game_hull_max(g);
         gotoxy(0,15);printf("Hull %u/%u",(unsigned)g->hull,(unsigned)max);
+        st_gauge_map(15u,15u,GEAR_GAUGE,g->hull,max);
         st_ui_color_row(15u,gear_condition(g->hull,max));
         max=st_game_fuel_tanks(g);
         gotoxy(0,16);printf("Fuel %u/%u",(unsigned)g->fuel,(unsigned)max);
+        st_gauge_map(15u,16u,GEAR_GAUGE,g->fuel,max);
         st_ui_color_row(16u,gear_condition(g->fuel,max));
     }
-    gotoxy(0,17);printf("B: BACK");
-    st_ui_color_row(17u,ST_UI_INFO);
+    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,7u);
 }
 
 /* Result rendering belongs with career statistics, not the controller bank. */

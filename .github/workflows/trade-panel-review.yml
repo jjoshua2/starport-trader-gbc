@@ -1,0 +1,42 @@
+name: Native trade panel comparison
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'Makefile'
+      - '.github/workflows/trade-panel-review.yml'
+jobs:
+  comparison:
+    if: github.head_ref == 'ui/native-trade-panels-keycaps' || github.head_ref == 'ui/native-ship-loadout'
+    runs-on: ubuntu-latest
+    env:
+      ST_TEST_ALWAYS_DOUBLE_SPEED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./.github/actions/setup-gbdk
+        with:
+          clock-policy: build-default
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pyboy==2.9.0 pillow==11.3.0
+      - name: Build candidate and fixture planner
+        run: make -j2 build/starport-trader-preview.gbc build/career-replay-planner
+      - uses: actions/checkout@v4
+        with:
+          ref: f05b22f7537d2d5d9e8e7dcfe2012670ba9106d8
+          path: baseline
+      - name: Build comparison baseline
+        run: make -C baseline -j2
+      - name: Capture both versions at native resolution
+        run: |
+          python scripts/emulator_trade_panel_review.py build/starport-trader-preview.gbc build/career-replay-planner review/after
+          python scripts/emulator_trade_panel_review.py baseline/build/starport-trader-preview.gbc build/career-replay-planner review/before --baseline
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-trade-panel-before-after
+          path: review/

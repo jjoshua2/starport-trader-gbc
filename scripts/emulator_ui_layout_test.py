@@ -61,7 +61,7 @@ def check_setup_art(p, out):
     assert attrs[0]==bytes([1])*20 and attrs[3]==bytes([3])*20
     assert attrs[5]==bytes([1])*20
     assert rows[4]=="All points assigned" and rows[14]=="Dodge and escape"
-    assert rows[17]=="A/START OK  B BACK",rows
+    assert rows[17]=="A: Confirm B: Back",rows
     original=tilemap(p)
     for row in (6,8,10,12):
         assert original[row][1:11]==bytes([237])*5+bytes([236])*5
@@ -71,8 +71,8 @@ def check_setup_art(p, out):
     press(p,"left")
     rows=screen_lines(p)
     assert rows[3]=="Left: 1" and rows[5]==">PILOT: 4"
-    assert rows[4]=="Spend remaining pts" and rows[17]=="SPEND POINTS  B BACK",rows
-    assert attributes(p)[3]==attributes(p)[4]==attributes(p)[17]==bytes([4])*20
+    assert rows[4]=="Spend remaining pts" and rows[17]=="B: Back",rows
+    assert attributes(p)[3]==attributes(p)[4]==bytes([4])*20 and attributes(p)[17]==bytes([7])*20
     assert tilemap(p)[6][1:11]==bytes([237])*4+bytes([236])*6
     pending=setup_screen(p)
     p.screen.image.save(out/"commander-unspent-points.png")
@@ -144,7 +144,7 @@ def check(p, out):
         row = 3 + 3 * slot
         assert f"SLOT {slot + 1}: ACTIVE" in rows[row], rows
         assert rows[row + 1:row + 3] == [NAME, "Day 65535"], rows
-    assert rows[17] == "A: SELECT  B: BACK"
+    assert rows[17] == "A: Select B: Back"
     slot_attrs=attributes(p)
     assert slot_attrs[1]==bytes([5])*20
     for slot in range(4):
@@ -239,10 +239,10 @@ def check(p, out):
     rows = screen_lines(p)
     assert rows[14] == "Fees paid 4294967295" and rows[7]=="RECOVERY TERMS", rows
     check_bank_heading(p,world,True)
-    assert attributes(p)[7]==attributes(p)[15]==attributes(p)[17]==bytes([1])*20
+    assert attributes(p)[7]==attributes(p)[15]==bytes([1])*20 and attributes(p)[17]==bytes([7])*20
     assert attributes(p)[0]==bytes([1])*17+bytes([14])*3
     assert len(p.screen.image.convert("RGB").crop((136,0,160,8)).getcolors())==4
-    assert rows[17] == "B: BANK", rows
+    assert rows[17] == "B: Back", rows
     p.screen.image.save(out / "layout-max-fees.png")
     press(p, "b")
     assert check_hall(p,world)==hall
@@ -373,7 +373,8 @@ def check_impossible_width(p):
 
 
 def sale_colors(p,positive):
-    assert all(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20])==bytes([1])*20 for y in (10,11,17))
+    assert all(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20])==bytes([1])*10+bytes([2])+bytes([6])*9 for y in (10,11))
+    assert bytes(p.memory[1,0x9800+32*17:0x9800+32*17+20])==bytes([4])*20
     attrs=bytes(p.memory[1,0x9800+32*13:0x9800+32*13+20])
     assert attrs==bytes([7])*20,attrs
     colors=p.screen.image.convert("RGB").crop((0,104,160,112)).getcolors()
@@ -426,15 +427,15 @@ def check_equipment_sale(p,out):
     select_shipyard(p,"BUY EQUIPMENT")
     press(p,"down")
     rows=screen_lines(p)
-    assert rows[6]=="Beam laser" and rows[7]=="Laser power: 25",rows
-    assert rows[10]=="Free slots: 0/1" and rows[13]=="Fitted power: 25",rows
+    assert rows[4]=="Beam laser" and rows[5]=="Laser power: 25",rows
+    assert rows[11]=="Free slots: 0/1" and rows[12]=="Fitted power: 25",rows
     expected=tilemap(p)
     attrs=tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))
     press(p,"up")
     frames=measure_move(p,"down",expected,12)
     assert tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))==attrs
     press(p,"select")
-    assert screen_lines(p)[2]=="INSTALLED EQUIPMENT"
+    assert screen_lines(p)[0]=="INSTALLED EQUIPMENT"
     assert screen_lines(p)[8]=="1 Energy 22/100",screen_lines(p)
     condition=bytes(p.memory[1,0x9800+8*32:0x9800+8*32+20])
     assert condition==bytes([5])*20,"Low installed shield charge must be red"
@@ -443,23 +444,30 @@ def check_equipment_sale(p,out):
     assert screen_lines(p)==rows and tilemap(p)==expected
     assert tuple(bytes(p.memory[1,0x9800+y*32:0x9800+y*32+20]) for y in range(18))==attrs
     print(f"Equipment full item redraw: {frames}f",flush=True)
-    p.screen.image.save(out/"equipment-buy-comparison.png")
+    image=p.screen.image.convert("RGB")
+    assert image.size==(160,144)
+    assert len(set(image.crop((0,40,32,72)).getdata()))>=3
+    for y in range(5,9):
+        off=0x9800+32*y
+        assert bytes(p.memory[0,off:off+4])==bytes(range(192+4*(y-5),196+4*(y-5)))
+        assert bytes(p.memory[1,off:off+4])==bytes([6])*4
+    image.save(out/"equipment-buy-comparison.png")
     press(p,"b")
     select_shipyard(p,"SELL EQUIPMENT")
     rows=screen_lines(p)
-    assert rows[6]=="Beam laser" and rows[9:11]==["Refund: 9375","After: 10375"],rows
+    assert rows[4]=="Beam laser" and rows[11:13]==["Refund: 9375","After: 10375"],rows
     press(p,"a")
     assert screen_lines(p)[16]=="A: CONFIRM SELL"
     press(p,"b")
     assert screen_lines(p)==rows
     press(p,"right")
     rows=screen_lines(p)
-    assert rows[7]=="Shield max: 100" and rows[11]=="Charge: 22/100",rows
-    assert rows[9:11]==["Refund: 3750","After: 4750"],rows
+    assert rows[5]=="Shield max: 100" and rows[6]=="Charge: 22/100" and rows[8]=="22%",rows
+    assert rows[11:13]==["Refund: 3750","After: 4750"],rows
     p.screen.image.save(out/"equipment-sell-quote.png")
     press(p,"right")
     rows=screen_lines(p)
-    assert rows[15]=="CARGO TOO FULL" and rows[17]=="B: BACK",rows
+    assert rows[15]=="CARGO TOO FULL" and rows[17]=="B: Back",rows
     press(p,"a")
     assert screen_lines(p)==rows and bank(p)==initial
     press(p,"select");press(p,"b")
@@ -467,7 +475,7 @@ def check_equipment_sale(p,out):
     press(p,"left");press(p,"left")
     press(p,"a");press(p,"a",settle=520)
     rows=screen_lines(p)
-    assert rows[6]=="(empty slot)" and rows[8]=="Cr: 10375" and rows[14]=="DONE",rows
+    assert rows[4]=="(empty slot)" and rows[10]=="Credits: 10375" and rows[14]=="DONE",rows
     assert bank(p)!=initial
     print("PASS: catalog power/slots, fitted inspection return, exact sale preview, blocked cargo bay sale, confirmed proceeds",flush=True)
 

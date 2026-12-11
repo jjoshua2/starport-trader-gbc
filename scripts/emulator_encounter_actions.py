@@ -241,7 +241,7 @@ def buy_units(emulator, good_name, count):
         match = re.match(r"^Price: (\d+)", rows[5])
         assert match, f"Buy price missing: {rows}"
         price = int(match.group(1))
-        match = re.match(r"^Available: (\d+)", rows[7])
+        match = re.match(r"^(?:Available|Stock): (\d+)", rows[7])
         assert match, f"Buy availability missing: {rows}"
         assert int(match.group(1)) > 0, f"{good_name} shows Available 0: {rows}"
         press(emulator, "a", 120)  # Confirm one unit.
@@ -652,7 +652,7 @@ def try_buy_blaster(emulator, state):
     match = re.match(r"^Price: (\d+)", rows[5])
     assert match, f"Blaster price missing: {rows}"
     price = int(match.group(1))
-    match = re.match(r"^Available: (\d+)", rows[7])
+    match = re.match(r"^(?:Available|Stock): (\d+)", rows[7])
     assert match, f"Blaster availability missing: {rows}"
     if price == 0 or int(match.group(1)) == 0:
         return "unavailable", back_to_hub(emulator)

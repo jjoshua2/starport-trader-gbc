@@ -1,6 +1,7 @@
 /* Original art-first ship catalog. Gameplay quotes remain authoritative.
  * GPL-2.0-or-later. */
 #pragma bank 10
+#include "ui_controls.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -71,6 +72,5 @@ void st_draw_ship_showcase(const STGame *g,uint8_t hull) ST_GAME_BANKED {
     gotoxy(0,14);printf("Cr: ");amount(g->credits);
     if(warning){gotoxy(0,15);printf("%s",warning);st_ui_color_row(15u,ST_UI_CAUTION);}
     gotoxy(0,16);printf("UP/DN  SEL: DETAILS");
-    gotoxy(0,17);printf(hull==g->ship_type?"B: BACK":"A: TRADE   B: BACK");
-    st_ui_color_row(17u,ST_UI_INFO);
+    st_ui_action_footer(hull==g->ship_type?ST_CTL_NONE:ST_CTL_TRADE,ST_CTL_BACK,0x80u);
 }
