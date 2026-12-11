@@ -92,13 +92,16 @@ static void yard_strip(uint8_t x,uint8_t y,uint8_t width,uint8_t base,uint8_t at
 
 /* Compose the canonical six-pixel glyphs. Normal fields end at the
  * right inset, ship names start at x=3. Blue quotes have a dim rule. */
-static void yard_text(uint8_t base,uint8_t width,const uint8_t *text,uint8_t n,uint8_t step,uint8_t inset){
-    uint8_t tiles[16u*16u],i,r,x,shift,quote=(width==16u);
+enum { YARD_WORLD, YARD_NAME, YARD_CASH, YARD_RATIO, YARD_FUEL, YARD_REPAIR };
+static void yard_text(uint8_t base,uint8_t width,const uint8_t *text,uint8_t n,uint8_t field){
+    uint8_t step=field==YARD_NAME?7u:(field==YARD_WORLD && n<=8u?8u:6u);
+    uint8_t inset=field==YARD_WORLD?1u:(field==YARD_RATIO?5u:3u);
+    uint8_t tiles[16u*16u],i,r,x,shift,quote=(field==YARD_FUEL || field==YARD_REPAIR);
     uint8_t *dst;
     const uint8_t *glyph;
     uint16_t bits;
     memset(tiles,0,(uint16_t)width<<4);
-    x=(quote || base==201u)?3u:(uint8_t)(width*8u-inset-n*step);
+    x=(quote || field==YARD_NAME)?3u:(uint8_t)(width*8u-inset-n*step);
     while(n-- && x+6u<=width*8u){
         glyph=yard_font+((uint16_t)*text++<<3);
         dst=tiles+((uint16_t)(x&0xf8u)<<1)+1u;
@@ -116,7 +119,10 @@ static void yard_text(uint8_t base,uint8_t width,const uint8_t *text,uint8_t n,u
         if(quote){*dst=0xffu;dst+=16u;}
         else for(r=8u;r;r--){*dst=dst[1];dst+=2u;}
     }
-    VBK_REG=base==233u?VBK_ATTRIBUTES:VBK_TILES;
+    /* The third slash ends at x=88, one pixel into the world strip.
+     * Fuel quote BG1 and hull digits BG0 both start at pattern 233. */
+    if(field==YARD_WORLD)tiles[2]|=0x80u;
+    VBK_REG=field==YARD_FUEL?VBK_ATTRIBUTES:VBK_TILES;
     set_bkg_data(base,width,tiles);
     VBK_REG=VBK_TILES;
 }
@@ -127,7 +133,7 @@ static void yard_stat(uint8_t index,uint16_t value,uint16_t cap){
     n=st_text_u16(text,0u,value);
     n=st_text_append(text,n,"/");
     n=st_text_u16(text,n,cap);
-    yard_text(221u+index*6u,6u,text,n,6u,5u);
+    yard_text(221u+index*6u,6u,text,n,YARD_RATIO);
     if(cap && value){
         fill=value>=cap?86u:(uint8_t)((value*86u+cap/2u)/cap);
         if(!fill)fill=1u;
@@ -156,7 +162,7 @@ static void yard_quote(const STGame *g,uint8_t repair,uint8_t full){
         n=st_text_append(text,n," cr");
     }else if(repair)n=st_text_append(text,0u,full?"Hull sound":"Cannot afford repair");
     else n=st_text_append(text,0u,full?"Tank full":"Cannot afford fuel");
-    yard_text(repair?239u:233u,16u,text,n,6u,0u);
+    yard_text(repair?239u:233u,16u,text,n,repair?YARD_REPAIR:YARD_FUEL);
 }
 
 static void yard_service(const STGame *g,uint8_t feedback){
@@ -164,7 +170,7 @@ static void yard_service(const STGame *g,uint8_t feedback){
     uint16_t tank=st_game_fuel_tanks(g),hull=st_game_hull_max(g);
     n=st_text_append(text,0u,"Cr ");
     n=st_text_u32(text,n,g->credits);
-    yard_text(211u,10u,text,n,6u,3u);
+    yard_text(211u,10u,text,n,YARD_CASH);
     yard_stat(1u,g->fuel,tank);
     yard_stat(2u,g->hull,hull);
     yard_quote(g,0u,g->fuel>=tank);
@@ -195,9 +201,9 @@ void st_draw_shipyard_menu(const STGame *g,uint8_t selected,uint8_t feedback,uin
     uint8_t text[ST_TEXT_COLUMNS],n,i;
     st_draw_dry_dock(g->ship_type);
     n=st_text_append(text,0u,st_system_names[g->current]);
-    yard_text(192u,9u,text,n,n>8u?6u:8u,1u);
+    yard_text(192u,9u,text,n,YARD_WORLD);
     n=st_text_append(text,0u,st_shiptypes[g->ship_type].name);
-    yard_text(201u,10u,text,n,7u,0u);
+    yard_text(201u,10u,text,n,YARD_NAME);
     yard_strip(0u,0u,11u,189u,9u);
     yard_strip(11u,0u,9u,192u,1u);
     yard_strip(0u,1u,20u,201u,0u);
