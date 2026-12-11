@@ -387,6 +387,11 @@ chance to discount temporary 50% price increases. Old observed market
 quotes also decay toward average price. Do not read unpublished remote
 status, exact quotes or inventory, and do not sample live RNG.
 
+**Historical routing note.** The artifact experiments below predate the
+[clue-based route planner](SPECIALIST_STRATEGIES.md). The old competitive
+runner could route directly to the hidden buyer. Replays with the current
+runner search high-tech systems and can give different results.
+
 Allow ROI evaluation of larger shielded weaponless cargo ships (Beetle).
 Take offered artifact delivery contracts when a solvent captain has a
 shield-capable hull; use the existing accepted-quest route policy and
