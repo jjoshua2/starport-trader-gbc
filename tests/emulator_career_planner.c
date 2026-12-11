@@ -671,6 +671,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         STEncounterSession *s=&game.encounter.session;
         const char *action=type+13u;
         uint8_t kind,direction=ST_ENC_ACTION_IGNORE;
+        uint8_t meltdown=(uint8_t)(!strncmp(action,"meltdown-",9u));
+        uint8_t pod=(uint8_t)(meltdown && strstr(action,"-pod")!=NULL);
         game.galaxy.systems[game.current].market.politics=12u; /* Blasters illegal, bribe permitted. */
         game.encounter.active=1u;
         if(!strcmp(action,"inspect") || !strcmp(action,"bribe") || !strcmp(action,"bribe-poor")){
@@ -686,9 +688,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                 game.cargo[ST_GOOD_WATER]=3u;
                 game.cost_basis[ST_GOOD_WATER]=90u;
             }else if(!strcmp(action,"blackmail-poor"))game.credits=100u;
-        }else if(!strcmp(action,"buy") || !strcmp(action,"sell")){
+        }else if(!strcmp(action,"meltdown-pass") || !strcmp(action,"meltdown-pass-pod")){
             kind=ST_ENC_TRADER;
-            direction=!strcmp(action,"buy") ? ST_ENC_ACTION_BUY : ST_ENC_ACTION_SELL;
+        }else if(!strcmp(action,"buy") || !strcmp(action,"sell") ||
+                 !strcmp(action,"meltdown-buy") || !strcmp(action,"meltdown-buy-pod")){
+            kind=ST_ENC_TRADER;
+            direction=strcmp(action,"sell") ? ST_ENC_ACTION_BUY : ST_ENC_ACTION_SELL;
             /* Both possible orbital factors clamp these Water quotes to the
              * original 30-credit minimum, independent of the contact hash. */
             game.buy_price[ST_GOOD_WATER]=25u;
@@ -709,6 +714,23 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             game.encounter.orbit_offer=st_game_choose_orbit_offer(&game,0u);
             if(game.encounter.orbit_offer!=direction || st_game_encounter_quote(&game,direction,ST_GOOD_WATER)!=30u)return 1;
         }
+        if(meltdown){
+            STGame trial;
+            /* Last contact on an already-departed reactor voyage. The
+             * original rules must produce the terminal result, not the
+             * fixture writer. Validate a host twin before saving. */
+            game.cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
+            game.cargo_quests.reactor=ST_REACTOR_MELTDOWN;
+            game.cargo_quests.arrival_pending=game.encounter.arrival_pending=1u;
+            game.cargo_quests.notice=ST_CARGO_NOTICE_NONE;
+            game.services.escape_pod=pod;game.services.insurance=0u;
+            trial=game;
+            if(direction==ST_ENC_ACTION_BUY){
+                if(st_game_encounter_trade_amount(&trial,direction,ST_GOOD_WATER,1u)!=ST_ENC_OUTCOME_TRADED)return 1;
+            }else if(st_game_encounter_action(&trial,ST_ENC_ACTION_IGNORE)!=ST_ENC_OUTCOME_ADVANCED)return 1;
+            if(trial.encounter.active || trial.cargo_quests.notice!=ST_CARGO_NOTICE_MELTDOWN ||
+               (pod?trial.game_over || trial.ship_type!=0u || trial.services.escape_pod:!trial.game_over))return 1;
+        }
     } else if (!strcmp(type, "--continuous-attack") || !strcmp(type, "--continuous-flee") ||
                !strcmp(type, "--continuous-low-hull") ||
                !strcmp(type, "--continuous-amber-hull") ||
@@ -718,6 +740,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                !strcmp(type,"--continuous-shield-only") ||
                !strcmp(type,"--continuous-wreck") || !strcmp(type,"--continuous-wreck-auto") ||
                !strcmp(type,"--continuous-wreck-small") || !strcmp(type,"--continuous-wreck-medium") ||
+               !strcmp(type,"--continuous-audio-rescue") || !strcmp(type,"--continuous-audio-defeat") ||
                !strcmp(type,"--continuous-style-beam") || !strcmp(type,"--continuous-style-military") ||
                !strcmp(type,"--continuous-style-morgan") || !strcmp(type,"--continuous-style-wear")) {
         STGame trial;
@@ -725,6 +748,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         uint8_t act=!strcmp(type,"--continuous-flee")?ST_ENC_ACTION_FLEE:ST_ENC_ACTION_ATTACK;
         uint8_t low=(uint8_t)(!strcmp(type,"--continuous-low-hull"));
         uint8_t shield_only=(uint8_t)(!strcmp(type,"--continuous-shield-only"));
+        uint8_t fatal=!strcmp(type,"--continuous-audio-rescue")?1u:
+                      !strcmp(type,"--continuous-audio-defeat")?2u:0u;
         uint8_t wreck=!strcmp(type,"--continuous-wreck-auto")?2u:!strncmp(type,"--continuous-wreck",18u)?1u:0u;
         uint8_t style=!strcmp(type,"--continuous-style-beam")?1u:!strcmp(type,"--continuous-style-military")?2u:
                       !strcmp(type,"--continuous-style-morgan")?3u:!strcmp(type,"--continuous-style-wear")?4u:0u;
@@ -756,6 +781,15 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                 game.ship_type=2u;game.shield[0]=0;game.shield_strength[0]=shield_only?100u:4u;
             }
         }
+        if(fatal){
+            /* Select a legal initial state using the actual combat rules.
+             * The cartridge must still execute the terminal round itself. */
+            game.hull=1u;
+            game.services.escape_pod=(uint8_t)(fatal==1u);
+            game.services.insurance=0u;
+            s->opponent.ship.fighter=7u;
+            s->opponent.ship.weapon[0]=2;
+        }
         if(style){
             game.ship_type=2u;game.weapon[0]=style==4u?1u:style;
             s->opponent.ship.fighter=7u;s->opponent.ship.weapon[0]=style==4u?2u:0u;
@@ -783,6 +817,16 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         for(seed=1u;seed<10000u;seed++){
             uint8_t j;
             game.galaxy.rng_state=seed;trial=game;
+            if(fatal){
+                uint8_t result=st_game_encounter_action(&trial,act);
+                if(fatal==1u && result==ST_ENC_OUTCOME_RESCUED &&
+                   !trial.encounter.active && !trial.game_over &&
+                   !trial.services.escape_pod && trial.ship_type==0u &&
+                   trial.credits==500u)break;
+                if(fatal==2u && result==ST_ENC_OUTCOME_DESTROYED &&
+                   !trial.encounter.active && trial.game_over && !trial.hull)break;
+                continue;
+            }
             if(wreck){
                 /* For the auto case, first miss, then destroy through the
                  * actual privately prepared second round. Require cargo
@@ -894,6 +938,28 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.galaxy.systems[other].stock[ST_GOOD_FURS]=300u;
         game.galaxy.systems[other].countdown=3u;
         if(!game.buy_price[ST_GOOD_WATER])return 1;
+    } else if (!strcmp(type,"--audio-meltdown-quiet") || !strcmp(type,"--audio-meltdown-quiet-pod")) {
+        uint8_t pod=(uint8_t)!strcmp(type,"--audio-meltdown-quiet-pod"),found=0u;
+        uint32_t seed;
+        STGame trial;
+        for(seed=1u;seed<=128u && !found;seed++){
+            unsigned off;
+            if(!st_game_new(&game,seed,2u))continue;
+            game.cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
+            game.cargo_quests.reactor=19u;
+            game.services.escape_pod=pod;game.services.insurance=0u;
+            for(off=1u;off<ST_SYSTEMS;off++){
+                uint8_t target=(uint8_t)((game.current+off)%ST_SYSTEMS);
+                if(!st_map_is_reachable(&game,target))continue;
+                trial=game;
+                if(st_game_travel(&trial,target)==ST_TRADE_OK && !trial.encounter.active &&
+                   trial.cargo_quests.notice==ST_CARGO_NOTICE_MELTDOWN &&
+                   (pod?(!trial.game_over && trial.ship_type==0u && !trial.services.escape_pod):trial.game_over))
+                    found=1u;
+                break; /* same first reachable target as ordinary UI */
+            }
+        }
+        if(!found)return 1;
     } else if (!strcmp(type,"--autosave-quiet-voyage") || !strcmp(type,"--autosave-battle")) {
         /* Choose an actual seeded legal route. Validate its outcome in a
          * host twin, then save either the starting port or pending battle. */
