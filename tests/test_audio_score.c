@@ -43,7 +43,10 @@ static void expect_tick(uint8_t scene,unsigned origin,unsigned missed,uint8_t bu
         assert(NR11_REG==song->duty && NR12_REG==(lead&64u?0x22u:song->envelope));
         assert(NR13_REG==(uint8_t)pitch && NR14_REG==(AUDHIGH_RESTART|(pitch>>8)));
     }
-    if(bass==H)assert(NR30_REG==UNTOUCHED && NR31_REG==UNTOUCHED && NR32_REG==UNTOUCHED && NR33_REG==UNTOUCHED && NR34_REG==UNTOUCHED);
+    if(bass==H){
+        assert(NR31_REG==((!(row&1u)||missed)?0u:UNTOUCHED));
+        assert(NR30_REG==UNTOUCHED && NR32_REG==UNTOUCHED && NR33_REG==UNTOUCHED && NR34_REG==UNTOUCHED);
+    }
     else if(bass==R)assert(NR30_REG==0u && NR33_REG==UNTOUCHED && NR34_REG==UNTOUCHED);
     else{
         pitch=periods[bass+12u];

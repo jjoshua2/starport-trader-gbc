@@ -44,7 +44,9 @@ def check_score_lengths():
     source = (src / "audio_score.h").read_text()
     songs = re.findall(r"SONG\((\w+),\s*(\d+),\s*(0x[\da-f]+),", source)
     assert [name for name, _, _ in songs] == list(THEMES)
+    bass_frames = {}
     for name, speed, envelope in songs:
+        bass_frames[name] = 0
         body = source.split("static const STBar " + name + "[] = {")[1].split("};")[0]
         bars = re.findall(r"\{\{([^}]+)\},\s*\{([^}]+)\},\s*\{([^}]+)\}, (\w+)\}", body)
         assert len(bars) == body.count("{{"), name
@@ -57,6 +59,14 @@ def check_score_lengths():
                 notes = [note.strip() for note in voice.split(",")]
                 assert len(notes) == length and notes[0] != "H", (name, i, notes)
                 assert all(re.fullmatch(pattern, note) for note in notes), (name, i, notes)
+            # Each bass slot covers two steps. A tie preserves either a
+            # sounding note or a rest. Each bar starts with an explicit slot.
+            sounding = False
+            for key in map(str.strip, bass.split(",")):
+                if key != "H":
+                    sounding = key != "R"
+                if sounding:
+                    bass_frames[name] += 2 * int(speed)
         for voice in zip(*bars):
             assert voice[:len(bars)//2] != voice[len(bars)//2:], (name, "repeated part", voice)
     effects = (src / "audio.c").read_text()
@@ -72,6 +82,7 @@ def check_score_lengths():
         gates = re.findall(r"(?:PIN|BELL|BODY|GAP|GLIDE)\((?:\w+,)?(\d+)(?:,0x\w+)?\)", body)
         assert 0 < len(gates) == body.count("(") < 256, name
         assert all(0 < int(t) < 64 for t in gates), name
+    return bass_frames
 
 
 def tick_for_audio(emu, frames):

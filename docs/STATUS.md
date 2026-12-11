@@ -4,6 +4,8 @@
 
 ## Four-channel soundtrack candidate
 
+The wave channel refreshes its length counter on ties. The emulator checks the sounding bass frames in one complete loop of every theme against the notes and rests in the score.
+
 The [audio coverage notes](AUDIO_COVERAGE.md) describe the eight new arrangements and 53 effects. Menu feedback waits for the action result. A temporary fixed-ROM VBlank routine carries longer cues through redraws. Normal-speed tests measured 12 frames for direct resume and 9 for the Moon offer. Local emulator checks cover music, muting, preferences, combat cancellation, endings, transactions, crew, navigation, held scrolling, safety alerts, arrival sounds, patrols, rare contacts, quest outcomes and equipment-specific attacks. The physical speaker and headphone listening checks remain open.
 
 ## Pending visual candidate: quest log (#408)

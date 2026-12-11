@@ -506,7 +506,12 @@ static void play_row(const STTheme *song, uint8_t row, uint8_t skipped) {
         if (key == H && skipped)
             key = overdue_key(measure->bass, row >> 1,
                               (uint8_t)((skipped - (row & 1u)) >> 1));
-        if (key != H) {
+        /* A wave length of 256 ticks lasts about 60 frames, but a tied
+         * note can run for 96. Reload the counter at each tie without
+         * retriggering the waveform. A stalled player still times out. */
+        if (key == H) {
+            NR31_REG = 0u;
+        } else {
             if (key == R) NR30_REG = 0u;
             else {
                 pitch = periods[key + 12u];

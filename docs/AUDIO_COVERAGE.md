@@ -6,6 +6,8 @@ Presentation only: preserve original gameplay, RNG, checkpoint boundaries, save 
 
 All eight scenes have new, original music. The boot interval D–A–E is a radio call that returns in the title, chart and dock music. The moon ending answers it in D major. The shared pulse and noise voices yield to effects on the first frame, including any rests in the effect. The melody and bass stay independent. Both outputs carry the complete mix.
 
+Some bass notes last 96 frames. The wave channel’s length timer expires in about 60, so ties refresh the timer without restarting the waveform. The capture checks channel 3 against the total sounding frames written into each loop, including holds and rests.
+
 | Scene | Piece | Bars | Frames per sixteenth | Loop at 59.73 Hz |
 | --- | --- | ---: | ---: | ---: |
 | Title | Beacon Rising | 16 | 7 | 30.0 s |

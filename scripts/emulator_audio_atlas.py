@@ -28,7 +28,7 @@ from emulator_audio_test import THEMES, check_score_lengths
 from emulator_crew_test import select_shipyard
 
 NR12, NR22, NR43, NR51, NR52 = 0xFF12, 0xFF17, 0xFF22, 0xFF25, 0xFF26
-MUSIC, EFFECT, NOISE, MASTER = 0x05, 0x02, 0x08, 0x80
+MUSIC, EFFECT, BASS, NOISE, MASTER = 0x05, 0x02, 0x04, 0x08, 0x80
 
 
 def sha(path):
@@ -60,6 +60,7 @@ def dbfs(value):
 
 class Atlas:
     def __init__(self, rom, planner, out, commit):
+        self.bass_frames = check_score_lengths()
         self.rom = rom.resolve()
         self.planner = planner.resolve()
         self.out = out
@@ -110,6 +111,10 @@ class Atlas:
         """Copy only valid stereo samples immediately after each emulator tick."""
         assert name not in {e["name"] for e in self.entries}
         assert p.sound.raw_buffer_format == "b"
+        if category == "music":
+            theme = name.removeprefix("music-")
+            loop = THEMES[theme][1]
+            bass_frames = 0
         before = screen_lines(p)
         chunks, active = [], [0, 0, 0, 0]
         music_seen = effect_seen = noise_seen = False
@@ -141,6 +146,8 @@ class Atlas:
                             patches.append(p.memory[NR22])
                     was_playing = bool(state & EFFECT)
                 if category == "music":
+                    if i < loop and state & BASS:
+                        bass_frames += 1
                     if state & EFFECT:
                         assert p.memory[NR22] == 0x23, (name, "unexpected pulse patch")
                     if state & NOISE:
@@ -156,6 +163,8 @@ class Atlas:
         finally:
             if button:
                 p.button_release(button)
+        if category == "music":
+            assert bass_frames == self.bass_frames[theme], (theme, bass_frames, self.bass_frames[theme])
         if name == "sfx-held-scroll":
             assert len(starts) >= 5 and min(np.diff(starts)) >= 9, starts
         if name in ("sfx-shield-impact", "sfx-hull-impact", "sfx-heavy-stop", "sfx-shield-stop"):
@@ -826,7 +835,6 @@ def main():
     # configuration as emulator_production_quests.py; never infer labels
     # from an arbitrary map or disable the actual tile/art assertions.
     configure_production_story(10, True)
-    check_score_lengths()
     atlas = Atlas(args.rom, args.planner, args.output, args.commit)
     try:
         capture_music(atlas)
