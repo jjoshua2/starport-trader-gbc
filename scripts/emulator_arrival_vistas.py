@@ -59,7 +59,15 @@ def capture(rom,planner,tech,accent,out,*,finish="b"):
             else:raise AssertionError("reachable variant missing")
             press(p,"a")
             rows=screen_lines(p)
-            assert f"Target: {target}" in rows and f"Tech {tech}" in rows[6],rows
+            # The native terminal moved tech/government to row 5;
+            # legacy cartridges still use row 6. Identify the layout
+            # from its real header, then require the exact destination
+            # and public technology index in its declared cells.
+            new_layout=rows[0].startswith("NAVIGATOR") and rows[10]=="VOYAGE COSTS"
+            tech_row=5 if new_layout else 6
+            fields=rows[tech_row].split()
+            assert rows[3]==f"Target: {target}" and fields==[
+                "Tech",str(tech),"Govt",str(layout[target][1])],rows
             p.button_press("a")
             for frames in range(1,121):
                 p.tick(1,render=False)

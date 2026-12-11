@@ -1,0 +1,130 @@
+/* Native navigation confirmation terminal. Travel rules, map selection,
+ * cache and controller are deliberately unchanged. GPL-2.0-or-later. */
+#ifdef __SDCC
+#pragma bank 24
+#endif
+#include <gb/gb.h>
+#include <gb/cgb.h>
+#include <string.h>
+#include "galaxy_render.h"
+#include "map_projection.h"
+#include "ui_colors.h"
+#include "ui_controls.h"
+#include "ui_text_row.h"
+#include "condition_gauge.h"
+#include "interaction_profile.h"
+ST_PROFILE_POINT(warp_rules)
+ST_PROFILE_POINT(warp_target)
+ST_PROFILE_POINT(warp_gauge)
+ST_PROFILE_POINT(warp_done)
+
+#define VOYAGE_RULE 208u
+#define VOYAGE_GAUGE 212u
+static const palette_color_t base[4]={RGB(1,4,9),RGB(3,14,17),RGB(8,22,23),RGB(27,31,28)};
+static const uint8_t rule[16]={0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0};
+static void publish(uint8_t y,const uint8_t *row){
+    set_bkg_tiles(0u,y,20u,1u,row);
+}
+static void label(uint8_t y,const char *s){
+    uint8_t row[20]={0};
+    st_text_append(row,0u,s);publish(y,row);
+}
+static void append_number(uint8_t *row,uint32_t n,uint8_t suffix){
+    uint8_t digits[20],i,count=st_text_u32(digits,0u,n);
+    for(i=0u;i<count;i++)row[20u-suffix-count+i]=digits[i];
+}
+static void number(uint8_t y,const char *s,uint32_t n){
+    uint8_t row[20]={0};
+    st_text_append(row,0u,s);append_number(row,n,0u);publish(y,row);
+}
+static void divider(uint8_t y){
+    fill_bkg_rect(0u,y,20u,1u,VOYAGE_RULE);
+    st_ui_color_row(y,ST_UI_INFO);
+}
+static const char *warning(uint8_t status){
+    if(status==ST_TRAVEL_DEBT_LIMIT)return "DEBT LIMIT: NO WARP";
+    if(status==ST_TRAVEL_NO_FUNDS)return "CANT PAY TRIP COSTS";
+    if(status==ST_TRAVEL_WILD_UNARMED)return "WILD NEEDS BEAM";
+    return "TRAVEL UNAVAILABLE";
+}
+void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t error) ST_RENDER_BANKED {
+    const STSystem *world=&g->galaxy.systems[target];
+    uint32_t services=st_game_next_service_cost(g);
+    STVoyagePreview preview;
+    uint8_t row[20]={0},n,i,worlds[ST_MAP_QUEST_MAX],known=0u;
+    uint8_t wormhole=st_is_wormhole_route(&g->galaxy,g->current,target);
+    uint8_t dist=st_travel_distance(&g->galaxy.systems[g->current],world);
+    uint8_t capacity=st_game_fuel_tanks(g),shown_error,action;
+    st_map_voyage_preview(g,target,jump,&preview);
+    shown_error=error!=ST_TRADE_OK?error:preview.status;
+    /* A can still perform the explicitly requested passenger dismissal.
+     * No A action is advertised when even that preflight cannot succeed. */
+    action=shown_error==ST_TRADE_OK?(jump?ST_CTL_JUMP:ST_CTL_WARP):
+        error==ST_TRAVEL_WILD_UNARMED && preview.status==ST_TRADE_OK?ST_CTL_LEAVE:ST_CTL_NONE;
+    ST_PROFILE_MARK(warp_rules);
+    st_ui_colors_begin(1u);
+    set_bkg_palette(0u,1u,base);
+    VBK_REG=VBK_TILES;
+    set_bkg_data(VOYAGE_RULE,1u,rule);
+    set_bkg_data(VOYAGE_GAUGE,9u,st_gauge_patterns);
+    st_text_append(row,0u,"NAVIGATOR");
+    n=st_text_u16(row,target>=99u?13u:target>=9u?14u:15u,(uint16_t)target+1u);
+    st_text_append(row,n,"/120");publish(0u,row);
+    st_ui_color_row(0u,ST_UI_HEADING);
+    memset(row,0,sizeof(row));n=st_text_append(row,0u,"From: ");
+    st_text_append(row,n,st_system_names[g->current]);publish(1u,row);
+    divider(2u);
+    memset(row,0,sizeof(row));n=st_text_append(row,0u,"Target: ");
+    st_text_append(row,n,st_system_names[target]);publish(3u,row);st_ui_color_row(3u,ST_UI_HEADING);
+    label(4u,st_politics[world->market.politics].name);
+    memset(row,0,sizeof(row));n=st_text_append(row,0u,"Tech ");
+    n=st_text_u16(row,n,world->market.tech);
+    n=st_text_append(row,n,"  Govt ");st_text_u16(row,n,world->market.politics);
+    publish(5u,row);
+    n=st_map_quest_targets(g,worlds);
+    for(i=0u;i<n;i++)if(worlds[i]==target){known=1u;break;}
+    if(known){label(6u,"KNOWN QUEST TARGET");st_ui_color_row(6u,ST_UI_CAUTION);}
+    else divider(6u);
+    ST_PROFILE_MARK(warp_target);
+    number(7u,"Distance:",dist);
+    memset(row,0,sizeof(row));n=st_text_append(row,0u,"Fuel: ");
+    n=st_text_u16(row,n,g->fuel);row[n++]='/'-' ';st_text_u16(row,n,capacity);
+    publish(8u,row);st_ui_color_row(8u,ST_UI_INFO);
+    i=st_gauge_band(g->fuel,capacity);
+    set_bkg_palette(6u,1u,st_gauge_inks[i]);
+    st_gauge_map(15u,8u,VOYAGE_GAUGE,g->fuel,capacity);
+    fill_bkg_rect_attributes(15u,8u,5u,1u,6u);VBK_REG=VBK_TILES;
+    if(jump)label(9u,"No fuel or time cost");
+    else if(wormhole){
+        memset(row,0,sizeof(row));st_text_append(row,0u,"Wormhole:");
+        append_number(row,(uint32_t)25u*st_game_fuel_cost(g),3u);
+        st_text_append(row,17u," cr");publish(9u,row);
+    }else number(9u,"Fuel cost:",dist);
+    ST_PROFILE_MARK(warp_gauge);
+    label(10u,"VOYAGE COSTS");st_ui_color_row(10u,ST_UI_HEADING);
+    /* A rejected preflight has no actual charge yet. Display its exact
+     * minimum cash requirement instead of a misleading zero charge.
+     * The debt warning remains independent of whether cash is sufficient. */
+    if(preview.status!=ST_TRADE_OK || jump)
+        number(11u,"Need cash:",preview.required_cash);
+    else
+        number(11u,preview.cash_paid>9999999UL?"Charge:":"Cash charge:",preview.cash_paid);
+    st_ui_color_row(11u,preview.status==ST_TRAVEL_NO_FUNDS?ST_UI_DANGER:ST_UI_INFO);
+    if(services)number(12u,jump?"Reserve:":"Crew/cover:",services);
+    if(shown_error!=ST_TRADE_OK){
+        label(13u,warning(shown_error));st_ui_color_row(13u,ST_UI_DANGER);
+    }else if(!jump && preview.interest){
+        number(13u,"Interest:",preview.interest);st_ui_color_row(13u,ST_UI_CAUTION);
+    }
+    if(preview.status==ST_TRADE_OK){
+        if(preview.debt_added){number(14u,"Debt added:",preview.debt_added);st_ui_color_row(14u,ST_UI_CAUTION);}
+        else if(jump){number(14u,"Cash charge:",0u);st_ui_color_row(14u,ST_UI_INFO);}
+        else {number(14u,"After fees:",g->credits-preview.cash_paid);st_ui_color_row(14u,ST_UI_INFO);}
+    }else if(shown_error!=preview.status){
+        label(14u,warning(preview.status));st_ui_color_row(14u,ST_UI_DANGER);
+    }
+    label(15u,action==ST_CTL_LEAVE?"Leave Wild behind?":action==ST_CTL_NONE?"Voyage blocked":jump?"Use singularity?":"Confirm voyage?");
+    label(16u,"SELECT: AVG PRICES");
+    st_ui_action_footer(action,ST_CTL_BACK,7u);
+    ST_PROFILE_MARK(warp_done);
+}
