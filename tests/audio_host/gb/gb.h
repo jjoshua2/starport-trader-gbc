@@ -2,6 +2,7 @@
 #ifndef ST_TEST_AUDIO_GB_H
 #define ST_TEST_AUDIO_GB_H
 #include <stdint.h>
+#include <assert.h>
 #define __banked
 #define NONBANKED
 #define __critical
@@ -20,5 +21,13 @@ static uint8_t NR21_REG, NR22_REG, NR23_REG, NR24_REG;
 static uint8_t NR30_REG, NR31_REG, NR32_REG, NR33_REG, NR34_REG;
 static uint8_t NR41_REG, NR42_REG, NR43_REG, NR44_REG;
 static uint8_t NR50_REG, NR51_REG, NR52_REG, AUD3WAVE[16];
-static inline void add_VBL(void (*handler)(void)) {(void)handler;}
+static void (*vblank)(void);
+static inline void add_VBL(void (*handler)(void)) {
+    assert(!vblank);
+    vblank = handler;
+}
+static inline void remove_VBL(void (*handler)(void)) {
+    assert(vblank == handler);
+    vblank = 0;
+}
 #endif

@@ -19,19 +19,26 @@ All eight scenes have new, original music. The boot interval D–A–E is a radi
 
 Edit the bars directly in `src/audio_score.h`. Each bar shares one clock across the melody, wave bass, answering pulse and noise pattern. The chart and dock remember the next bar when you leave. Returning to the title resets both bookmarks. Music uses elapsed VBlanks in the foreground and skips stale rows after a long render or save. Long blocking work can still cause gaps in the backing music.
 
-Effects use a separate clock. The foreground stages a single cue in a 40-byte buffer and plays the first step immediately. The fixed-ROM VBlank callback advances the rest without reading switchable ROM, touching a game object or requesting a bank change. Noise tails use hardware length limits. A new cue replaces the previous pulse sequence. Master mute cancels the packet. Music off leaves effects available.
+The cursor, confirm and cancel sounds wait until the next foreground tick so an actual result can replace the generic click. Held scrolling is limited to one tick every ten frames. Routine input leaves screen drawing the full VBlank budget. A result takes priority over navigation while it plays.
 
-The current listening atlas records 45 scenarios, covering all 23 cue types. The five additions capture confirm, cancel, quiet landing, first contact and hull damage. Arrival clips include the preceding warp. The verifier expects all four voices in each new theme and preserves the original two-voice checks on archived captures. Use `--minimum-clips 45` with this score. Headphones and speaker listening on the target hardware remain open.
+Longer effects start immediately. A temporary VBlank callback reads their notes and pitches directly from fixed ROM through redraws and saves. It never switches banks or accesses gameplay. The foreground removes the callback when idle. Hardware length limits bound noise tails. Master mute cancels playback. Music off leaves effects available.
+
+The listening atlas records 56 scenarios covering all 34 cue types. It includes a two-second held scroll, real loans and payments, crew and ship changes, setting and clearing a route, salvage, separate fuel and repair work, and two automatic combat stops. Arrival clips include the preceding warp. The verifier expects all four voices in each new theme and preserves the original two-voice checks on archived captures. Use `--minimum-clips 56` with this score. Speaker and headphone listening on the target hardware remain open.
 
 ## Added action effects
 
 | Event | Cue |
 | --- | --- |
-| Committed market/orbit trade, bank borrow/repay, salvage, boarding, bribe | Trade |
+| Market and orbital purchases, bribes | Trade |
+| Market and orbital sales, equipment sale | Sell |
+| Loan, payment | Borrow, repay |
+| Wreck salvage, boarding | Salvage |
 | Blocked trade/equipment/warp, invalid encounter | Denied |
-| Manual fuel/repair/combined service | Service |
-| Ship/equipment purchase, crew and coverage changes | Equipment |
-| Manual newspaper purchase | Paper |
+| Manual fuel, repair, combined service | Fuel, repair, service |
+| Equipment and coverage changes | Equipment |
+| Ship purchase, crew changes | Ship, hire, dismiss |
+| Route target set or cleared | Track, untrack |
+| Manual newspaper purchase and page turns | Paper |
 | Accepted quest/event and positive rare encounter | Quest |
 | Failed quest acknowledgement, police fines/arrest, surrender, artifact loss, ransom, automatic safety stop | Alert |
 | Attack attempt, flee attempt, revealed hull/shield damage | Combat, evade, hit or shield |
@@ -40,7 +47,7 @@ The current listening atlas records 45 scenarios, covering all 23 cue types. The
 | Manual save | Save |
 | Jettison and dumping | Discard |
 
-Result cues replace generic button beeps; one effects voice is intentional. Reduced-motion travel uses the warp cue without a second arrival cue. Idle autosaves and automatic service/news remain quiet. No audio for unpublished combat rounds or redraws.
+In a continuing round, the attack or retreat leads into a shield or hull impact, then the safety alert when applicable. Hull damage takes priority over shield damage. A decisive outcome has its own cue after the checkpoint. Reduced-motion travel uses the warp cue without a second arrival cue. Idle autosaves and automatic service/news remain quiet. No audio for unpublished combat rounds or redraws.
 
 ## Historical development notes
 

@@ -17,7 +17,8 @@ NR51 = 0xFF25
 NR52 = 0xFF26
 NR12 = 0xFF12
 NR22 = 0xFF17
-TRADE_ENVELOPE = 0x53
+BORROW_ENVELOPE = 0x42
+REPAY_ENVELOPE = 0x43
 DENIED_ENVELOPE = 0x61
 SAVE_ENVELOPE = 0x46
 STEREO_CHANNELS_ALL = 0xFF
@@ -59,12 +60,13 @@ def check_score_lengths():
         for voice in zip(*bars):
             assert voice[:len(bars)//2] != voice[len(bars)//2:], (name, "repeated part", voice)
     effects = (src / "audio.c").read_text()
-    capacity = int(re.search(r"STStep packet\[(\d+)\]", effects)[1])
     cues = re.findall(r"static const STFx (\w+)\[\] = \{([^}]+)\}", effects)
-    assert len(cues) == 23
+    table = effects.split("static const STCue cues")[1].split("};")[0]
+    entries = re.findall(r"CUE\((\w+),", table)
+    assert len(entries) == 34 and sorted(entries) == sorted(name for name, _ in cues)
     for name, body in cues:
         gates = re.findall(r"(?:PIN|BELL|BODY|GAP|GLIDE)\((?:\w+,)?(\d+)(?:,0x\w+)?\)", body)
-        assert 0 < len(gates) == body.count("(") < capacity, name
+        assert 0 < len(gates) == body.count("(") < 256, name
         assert all(0 < int(t) < 64 for t in gates), name
 
 
@@ -101,9 +103,11 @@ def expect_effect(emu, button, envelope):
             seen = True
             audible |= bool(emu.sound.ndarray.any())
     assert seen and audible, (button, hex(envelope), screen_lines(emu))
-    if envelope == TRADE_ENVELOPE:
-        # A foreground-only player can lose the middle notes during redraw.
-        assert patches[-4:] == [0x53, 0x42, 0x43, 0x21], (button, patches)
+    # A foreground-only player can lose middle notes during redraw.
+    if envelope == BORROW_ENVELOPE:
+        assert patches == [0x42, 0x32, 0x21], (button, patches)
+    if envelope == REPAY_ENVELOPE:
+        assert patches == [0x43, 0x32, 0x31], (button, patches)
 
 
 def start(rom):
@@ -204,8 +208,8 @@ def check_music_off(rom):
         assert not (emu.memory[NR52] & MUSIC_ACTIVE), "Music channels stayed active"
         open_hub_option(emu, "BANK")
         # A real borrow, then repayment; a further repayment is unavailable.
-        expect_effect(emu, "a", TRADE_ENVELOPE)
-        expect_effect(emu, "select", TRADE_ENVELOPE)
+        expect_effect(emu, "a", BORROW_ENVELOPE)
+        expect_effect(emu, "select", REPAY_ENVELOPE)
         expect_effect(emu, "select", DENIED_ENVELOPE)
         press(emu, "b")
         expect_effect(emu, "start", SAVE_ENVELOPE)

@@ -30,6 +30,17 @@ enum {
     ST_AUDIO_HIT,
     ST_AUDIO_SHIELD,
     ST_AUDIO_PAPER,
+    ST_AUDIO_SELL,
+    ST_AUDIO_BORROW,
+    ST_AUDIO_REPAY,
+    ST_AUDIO_FUEL,
+    ST_AUDIO_REPAIR,
+    ST_AUDIO_SHIP,
+    ST_AUDIO_SALVAGE,
+    ST_AUDIO_TRACK,
+    ST_AUDIO_UNTRACK,
+    ST_AUDIO_HIRE,
+    ST_AUDIO_DISMISS,
     ST_AUDIO_CUE_COUNT
 };
 
@@ -57,6 +68,7 @@ void st_audio_play(uint8_t cue) ST_AUDIO_BANKED;
 /* Call after actual visible results, never during speculative auto combat. */
 void st_audio_result(uint8_t cue, uint8_t succeeded) ST_AUDIO_BANKED;
 void st_audio_encounter(uint8_t outcome, uint8_t action) ST_AUDIO_BANKED;
+void st_audio_round(uint8_t action, uint8_t impacts, uint8_t paused) ST_AUDIO_BANKED;
 void st_audio_quest(uint8_t event, uint8_t result) ST_AUDIO_BANKED;
 void st_audio_tick(void) ST_AUDIO_BANKED;
 

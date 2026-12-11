@@ -29,7 +29,7 @@ static void expect_tick(uint8_t scene,unsigned origin,unsigned missed,uint8_t bu
         if(!(n&1u)){key=b->bass[(n%16u)/2u];if(key!=H)bass=key;}
     }
     reset_registers();
-    sound_on=music_on=1u;music_scene=scene;remaining=busy;
+    sound_on=music_on=1u;music_scene=scene;remaining=attached=busy;
     bar=(uint8_t)(origin/16u);step=(uint8_t)(origin%16u);until_step=3u;
     music_clock=65530u;sys_time=(uint16_t)(music_clock+until_step+missed*song->step_frames+fraction);
     st_audio_tick();
@@ -59,8 +59,36 @@ static void expect_tick(uint8_t scene,unsigned origin,unsigned missed,uint8_t bu
     else assert(NR41_REG==UNTOUCHED && NR42_REG==UNTOUCHED && NR43_REG==UNTOUCHED && NR44_REG==UNTOUCHED);
 }
 
+static void check_effects(void) {
+    unsigned id, frames;
+    st_audio_init();
+    st_audio_set_music(0u);
+    for (id=0; id<ST_AUDIO_CUE_COUNT; ++id) {
+        st_audio_play(id);
+        for (frames=0; remaining && frames<90; ++frames) {
+            if (id>=ST_AUDIO_MOVE && id<=ST_AUDIO_CANCEL) assert(!vblank);
+            else assert(vblank);
+            if (vblank) vblank();
+            ++sys_time;
+            st_audio_tick();
+        }
+        assert(frames && !remaining && !vblank && !NR22_REG);
+    }
+    st_audio_play(ST_AUDIO_CONFIRM);
+    assert(!vblank && !NR22_REG);
+    st_audio_play(ST_AUDIO_SHIP);
+    st_audio_play(ST_AUDIO_MOVE);
+    assert(active_cue==ST_AUDIO_SHIP && vblank);
+    st_audio_play(ST_AUDIO_REPAIR);
+    assert(active_cue==ST_AUDIO_REPAIR && vblank);
+    st_audio_set_enabled(0u);
+    st_audio_tick();
+    assert(!remaining && !vblank && NR52_REG==AUDENA_OFF);
+}
+
 int main(void) {
     unsigned scene,b,origin,missed,total,cases=0u;
+    check_effects();
     /* The bank-local search can stop at the start of a bar because both
      * voices explicitly attack or release there. Enforce on future music. */
     for(scene=1u;scene<ST_MUSIC_SCENE_COUNT;scene++){

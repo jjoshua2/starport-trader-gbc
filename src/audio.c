@@ -5,35 +5,23 @@
 #include "audio.h"
 #include "campaign.h" /* UI result codes only. */
 
-/* Keep the two fixed-ROM routines before all banked constants. SDCC
- * places preceding file-scope initializers with the next function. */
-/* Stage only the current effect in WRAM so even a full-screen redraw
- * cannot eat the second note. No ROM banking or game access in VBlank.
- * The foreground disarms the countdown before replacing the packet. */
-typedef struct { uint8_t gate, envelope, low, high; } STStep;
-static volatile STStep packet[10]; /* longest cue + zero terminator */
-static volatile uint8_t remaining, index_fx;
+enum {
+    H, R,
+    C2, Cs2, D2, Eb2, E2, F2, Fs2, G2, Ab2, A2, Bb2, B2,
+    C3, Cs3, D3, Eb3, E3, F3, Fs3, G3, Ab3, A3, Bb3, B3,
+    C4, Cs4, D4, Eb4, E4, F4, Fs4, G4, Ab4, A4, Bb4, B4,
+    C5, Cs5, D5, Eb5, E5, F5, Fs5, G5, Ab5, A5, Bb5, B5
+};
 
-static void fire_step(void) NONBANKED {
-    volatile STStep *step = &packet[index_fx++];
-    if (!step->gate || !(step->low | step->high)) {
-        NR22_REG = 0u;
-    } else {
-        if (step->envelope) {
-            NR21_REG = step->gate & 0xc0u;
-            NR22_REG = step->envelope;
-        }
-        NR23_REG = step->low;
-        NR24_REG = step->high;
-    }
-    remaining = step->gate & 63u;
-}
-
-static void tick_effect(void) NONBANKED {
-    if (remaining && !--remaining) fire_step();
-}
-
-#include "audio_score.h"
+/* Round 2048 - 131072 / f once, with A4 = 440 Hz. Wave indexes
+ * one octave higher since its 32-sample period is twice as long. */
+static const uint16_t periods[] = {
+    0, 0,
+    44, 157, 263, 363, 457, 547, 631, 711, 786, 856, 923, 986,
+    1046, 1102, 1155, 1205, 1253, 1297, 1339, 1379, 1417, 1452, 1486, 1517,
+    1547, 1575, 1602, 1627, 1650, 1673, 1694, 1714, 1732, 1750, 1767, 1783,
+    1798, 1812, 1825, 1837, 1849, 1860, 1871, 1881, 1890, 1899, 1907, 1915
+};
 
 /* Pulse 2 patches. Duration in VBlanks, duty in the upper two bits.
  * A glide changes pitch without restarting the phase/envelope. */
@@ -61,7 +49,7 @@ static const STFx combat[] = {
     GLIDE(D4,1), GLIDE(A3,2), GLIDE(E3,3)
 };
 static const STFx trade[] = {
-    BELL(A4,3,0x53), BELL(D5,3,0x42), BELL(E5,7,0x43), PIN(A4,4,0x21)
+    BELL(A4,3,0x53), BELL(E4,3,0x42), BODY(D4,5,0x32), PIN(A3,3,0x21)
 };
 static const STFx denied[] = { PIN(E3,4,0x61), GAP(2), BODY(Eb3,6,0x32) };
 static const STFx service[] = {
@@ -75,7 +63,7 @@ static const STFx quest_call[] = {
     GAP(2), PIN(E5,5,0x22), PIN(D5,8,0x23)
 };
 static const STFx alert[] = {
-    PIN(B4,4,0x74), GLIDE(F4,3), GAP(3), PIN(B4,4,0x53), GLIDE(F4,5)
+    BELL(B4,4,0x54), GLIDE(F4,3), GAP(3), BELL(B4,4,0x43), GLIDE(F4,5)
 };
 static const STFx evade[] = {
     BODY(A3,2,0x53), GLIDE(D4,2), GLIDE(A4,2), GLIDE(D5,1), GLIDE(A4,1),
@@ -106,10 +94,35 @@ static const STFx hit[] = {
     BODY(E3,2,0x72), GLIDE(A2,3), BODY(D3,2,0x41), GLIDE(D2,4)
 };
 static const STFx shield[] = {
-    PIN(D5,2,0x53), GLIDE(Ab5,1), GLIDE(D5,1), GLIDE(Ab5,1),
+    BELL(D5,2,0x53), GLIDE(A5,1), GLIDE(D5,1), GLIDE(A5,1),
     GLIDE(D5,2), PIN(A4,4,0x21)
 };
 static const STFx paper[] = { BELL(A3,2,0x31), GAP(2), BELL(D4,3,0x21) };
+
+/* Cash out descends, cash in rises. The ledger uses a separate, softer
+ * two-part response so settling debt never sounds like a market sale. */
+static const STFx sell[] = {
+    BELL(D4,3,0x52), BELL(A4,3,0x43), PIN(E5,5,0x42), BELL(D5,6,0x33)
+};
+static const STFx borrow[] = { BODY(D4,3,0x42), GAP(1), BELL(A4,4,0x32), PIN(A4,4,0x21) };
+static const STFx repay[] = { BELL(A4,3,0x43), GAP(1), BODY(E4,3,0x32), BODY(D4,5,0x31) };
+static const STFx fuel[] = {
+    BODY(A2,2,0x54), GLIDE(D3,2), GLIDE(F3,2), GLIDE(A3,2), GLIDE(D4,2), PIN(A4,5,0x32)
+};
+static const STFx repair[] = {
+    BODY(D3,3,0x52), GAP(2), BODY(A3,2,0x42), GAP(2), BELL(D4,6,0x43)
+};
+static const STFx ship[] = {
+    BODY(D3,5,0x54), GLIDE(A3,3), GAP(2), BELL(D4,4,0x53), BELL(A4,4,0x43),
+    BELL(E5,5,0x42), BELL(D5,9,0x43), GAP(2), PIN(A4,5,0x22)
+};
+static const STFx salvage[] = {
+    BODY(D3,3,0x43), GAP(2), PIN(F4,2,0x42), BELL(A4,3,0x43), BELL(D5,6,0x33)
+};
+static const STFx track[] = { PIN(A4,3,0x43), GAP(2), BELL(E5,5,0x42), PIN(E5,4,0x21) };
+static const STFx untrack[] = { BELL(E5,3,0x32), GAP(2), PIN(A4,5,0x32) };
+static const STFx hire[] = { BELL(D4,4,0x43), BELL(F4,4,0x42), BODY(A4,7,0x33) };
+static const STFx dismiss[] = { BODY(A4,4,0x33), BELL(F4,4,0x32), BELL(D4,7,0x32) };
 
 typedef struct {
     const STFx *notes;
@@ -128,8 +141,68 @@ static const STCue cues[ST_AUDIO_CUE_COUNT] = {
     CUE(loss,64,0x74,0x75), CUE(rescue,0,0,0),
     CUE(land,32,0x42,0x64), CUE(contact,0,0,0), CUE(saved,0,0,0),
     CUE(discard,28,0x33,0x54), CUE(hit,28,0x62,0x45),
-    CUE(shield,16,0x42,0x19), CUE(paper,18,0x22,0x12)
+    CUE(shield,12,0x31,0x19), CUE(paper,15,0x21,0x12),
+    CUE(sell,0,0,0), CUE(borrow,0,0,0), CUE(repay,0,0,0),
+    CUE(fuel,30,0x32,0x52), CUE(repair,9,0x42,0x3a), CUE(ship,32,0x43,0x63),
+    CUE(salvage,14,0x32,0x49), CUE(track,0,0,0), CUE(untrack,0,0,0),
+    CUE(hire,0,0,0), CUE(dismiss,0,0,0)
 };
+
+/* These short effects and their pitch table live in fixed ROM: SDCC
+ * emits file-scope data with the next function. The VBlank reader never
+ * changes banks, accesses game state or copies a sequence on a keypress.
+ * remaining is the publication flag. A replacement disarms it first.
+ * Only committed rounds may chain an impact and a safety alert. */
+static volatile uint8_t remaining, active_cue, index_fx, impact, warning;
+static uint16_t last_move;
+static uint8_t attached;
+
+static void noise(uint8_t length, uint8_t envelope, uint8_t polynomial) NONBANKED {
+    NR41_REG = (uint8_t)(64u - length);
+    NR42_REG = envelope;
+    NR43_REG = polynomial;
+    NR44_REG = AUDHIGH_RESTART | AUDHIGH_LENGTH_ON;
+}
+
+static void fire_step(void) NONBANKED {
+    const STCue *cue = &cues[active_cue];
+    const STFx *n;
+    uint16_t pitch;
+    if (index_fx == cue->count || (impact && index_fx == 3u)) {
+        if (impact) {
+            active_cue = impact;
+            impact = 0u;
+        } else if (warning) {
+            active_cue = ST_AUDIO_ALERT;
+            warning = 0u;
+        } else {
+            NR22_REG = 0u;
+            return;
+        }
+        cue = &cues[active_cue];
+        index_fx = 0u;
+    }
+    if (!index_fx && cue->length) noise(cue->length, cue->envelope, cue->polynomial);
+    n = &cue->notes[index_fx++];
+    if (n->pitch == R) NR22_REG = 0u;
+    else {
+        pitch = periods[n->pitch];
+        if (n->envelope) {
+            NR21_REG = n->gate & 0xc0u;
+            NR22_REG = n->envelope;
+            pitch |= 0x8000u;
+        }
+        NR23_REG = (uint8_t)pitch;
+        NR24_REG = (uint8_t)(pitch >> 8);
+    }
+    remaining = n->gate & 63u;
+}
+
+static void tick_effect(void) NONBANKED {
+    if (remaining && !--remaining) fire_step();
+}
+
+#include "audio_score.h"
 
 static uint8_t sound_on, music_on, music_scene;
 static uint16_t music_clock;
@@ -143,13 +216,6 @@ static uint16_t audio_now(void) {
         b = sys_time;
     } while (a != b);
     return a;
-}
-
-static void noise(uint8_t length, uint8_t envelope, uint8_t polynomial) {
-    NR41_REG = (uint8_t)(64u - length);
-    NR42_REG = envelope;
-    NR43_REG = polynomial;
-    NR44_REG = AUDHIGH_RESTART | AUDHIGH_LENGTH_ON;
 }
 
 /* Rounded bass with a shoulder on each half cycle so its harmonics
@@ -186,11 +252,12 @@ static void restart_music(void) {
 
 void st_audio_init(void) ST_AUDIO_BANKED {
     remaining = dock_bar = chart_bar = 0u;
+    last_move = audio_now() - 12u;
     music_scene = ST_MUSIC_NONE;
     music_on = sound_on = 1u;
     enable_apu();
     restart_music();
-    __critical { add_VBL(tick_effect); }
+    attached = 0u;
 }
 
 uint8_t st_audio_enabled(void) ST_AUDIO_BANKED {
@@ -237,29 +304,48 @@ void st_audio_set_scene(uint8_t scene) ST_AUDIO_BANKED {
     restart_music();
 }
 
-void st_audio_play(uint8_t cue) ST_AUDIO_BANKED {
-    const STCue *fx;
-    const STFx *n;
-    uint8_t i;
+static void cue_start(uint8_t cue, uint8_t hit_cue, uint8_t paused) {
+    uint8_t menu = cue >= ST_AUDIO_MOVE && cue <= ST_AUDIO_CANCEL;
     if (!sound_on || cue >= ST_AUDIO_CUE_COUNT) return;
-    fx = &cues[cue];
-    if (fx->count >= sizeof(packet) / sizeof(packet[0])) return;
-    remaining = 0u;
-    for (i = 0u, n = fx->notes; i < fx->count; ++i, ++n) {
-        uint16_t pitch = periods[n->pitch];
-        packet[i].gate = n->gate;
-        packet[i].envelope = n->envelope;
-        packet[i].low = (uint8_t)pitch;
-        packet[i].high = (uint8_t)((pitch >> 8) | (n->envelope ? AUDHIGH_RESTART : 0u));
+    if (menu && remaining && active_cue >= ST_AUDIO_WARP) return;
+    if (cue == ST_AUDIO_MOVE) {
+        uint16_t now = audio_now();
+        if ((uint16_t)(now - last_move) < 10u) return;
+        last_move = now;
     }
-    packet[i].gate = 0u;
+    remaining = 0u;
+    active_cue = cue;
+    impact = hit_cue;
+    warning = paused;
     index_fx = 0u;
-    fire_step();
-    if (fx->length) noise(fx->length, fx->envelope, fx->polynomial);
+    /* Sample generic keys on the next foreground tick. This lets a
+     * result replace the key click, and leaves the entire VBlank
+     * budget available to redraw menus at normal speed. */
+    if (menu) {
+        remaining = 1u;
+    } else {
+        if (!attached) {
+            __critical { add_VBL(tick_effect); }
+            attached = 1u;
+        }
+        fire_step();
+    }
+}
+
+void st_audio_play(uint8_t cue) ST_AUDIO_BANKED {
+    cue_start(cue, 0u, 0u);
     if (cue == ST_AUDIO_TITLE && music_scene == ST_MUSIC_TITLE && music_on) {
         music_clock = audio_now();
         until_step = 44u;
     }
+}
+
+void st_audio_round(uint8_t action, uint8_t impacts, uint8_t paused) ST_AUDIO_BANKED {
+    uint8_t hit_cue = (impacts & 2u) ? ST_AUDIO_HIT : (impacts & 1u) ? ST_AUDIO_SHIELD : 0u;
+    if (action == ST_ENC_ACTION_ATTACK || action == ST_ENC_ACTION_FLEE)
+        cue_start(action == ST_ENC_ACTION_ATTACK ? ST_AUDIO_COMBAT : ST_AUDIO_EVADE, hit_cue, paused);
+    else if (hit_cue) cue_start(hit_cue, 0u, paused);
+    else if (paused) st_audio_play(ST_AUDIO_ALERT);
 }
 
 void st_audio_result(uint8_t cue, uint8_t succeeded) ST_AUDIO_BANKED {
@@ -281,9 +367,10 @@ void st_audio_encounter(uint8_t outcome, uint8_t action) ST_AUDIO_BANKED {
         case ST_ENC_OUTCOME_LITTERING:
         case ST_ENC_OUTCOME_BLACKMAIL: cue=ST_AUDIO_ALERT; break;
         case ST_ENC_OUTCOME_BRIBED:
-        case ST_ENC_OUTCOME_TRADED:
+            cue=ST_AUDIO_TRADE; break;
+        case ST_ENC_OUTCOME_TRADED: cue=action==ST_ENC_ACTION_SELL?ST_AUDIO_SELL:ST_AUDIO_TRADE; break;
         case ST_ENC_OUTCOME_SALVAGED:
-        case ST_ENC_OUTCOME_BOARDED: cue=ST_AUDIO_TRADE; break;
+        case ST_ENC_OUTCOME_BOARDED: cue=ST_AUDIO_SALVAGE; break;
         case ST_ENC_OUTCOME_JETTISONED: cue=ST_AUDIO_DISCARD; break;
         case ST_ENC_OUTCOME_TRAINED:
         case ST_ENC_OUTCOME_TONIC_GOOD:
@@ -377,6 +464,13 @@ void st_audio_tick(void) ST_AUDIO_BANKED {
     const STTheme *song;
     uint16_t now, elapsed;
     uint8_t skipped = 0u;
+    /* Long results keep time through blocking saves and screen changes.
+     * Detach in the foreground, never from inside the interrupt list. */
+    if (attached && !remaining) {
+        __critical { remove_VBL(tick_effect); }
+        attached = 0u;
+    }
+    if (!attached) tick_effect();
     if (!sound_on || !music_on || music_scene == ST_MUSIC_NONE) return;
     now = audio_now();
     elapsed = now - music_clock;

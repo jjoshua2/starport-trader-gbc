@@ -4,7 +4,7 @@
 
 ## Four-channel soundtrack candidate
 
-The [audio coverage notes](AUDIO_COVERAGE.md) describe the eight new arrangements and 23 effects. The new fixed-ROM VBlank routine advances just the active cue through redraws. Local emulator checks cover music, muting, preferences, combat cancellation, endings and arrival sounds. The physical speaker and headphone listening checks remain open.
+The [audio coverage notes](AUDIO_COVERAGE.md) describe the eight new arrangements and 34 effects. Menu feedback waits for the action result. A temporary fixed-ROM VBlank routine carries longer cues through redraws. Normal-speed tests measured 12 frames for direct resume and 9 for the Moon offer. Local emulator checks cover music, muting, preferences, combat cancellation, endings, transactions, crew, navigation, held scrolling, safety alerts and arrival sounds. The physical speaker and headphone listening checks remain open.
 
 ## Pending visual candidate: quest log (#408)
 

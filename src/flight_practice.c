@@ -409,7 +409,7 @@ uint8_t st_practice_poll(uint8_t keys,uint8_t hit) __banked {
     case BUY_QTY:case SELL_QTY:
         limit=stage==BUY_QTY?CAPACITY:cargo;
         if(hit&J_A){
-            st_audio_play(ST_AUDIO_TRADE);
+            st_audio_play(stage==BUY_QTY?ST_AUDIO_TRADE:ST_AUDIO_SELL);
             if(stage==BUY_QTY){cargo=quantity;credits-=quantity*BUY_PRICE;return move_to(DEPART);}
             cargo-=quantity;credits+=quantity*SELL_PRICE;
             if(cargo)return move_to(SELL);
@@ -437,7 +437,7 @@ uint8_t st_practice_poll(uint8_t keys,uint8_t hit) __banked {
         if(hit&J_A){
             if(fuel==FULL_FUEL && hull==FULL_HULL)return move_to(EQUIP);
             credits-=service_cost();
-            st_audio_play(ST_AUDIO_SERVICE);
+            st_audio_play(choice==2u?ST_AUDIO_SERVICE:(choice?ST_AUDIO_REPAIR:ST_AUDIO_FUEL));
             if(choice!=1u)fuel=FULL_FUEL;
             if(choice!=0u)hull=FULL_HULL;
             return 2u;

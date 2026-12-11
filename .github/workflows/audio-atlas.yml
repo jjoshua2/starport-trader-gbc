@@ -63,7 +63,7 @@ jobs:
         run: python scripts/emulator_audio_atlas.py build/starport-trader-preview.gbc build/career-replay-planner build/audio-atlas --commit "$(git rev-parse HEAD)"
       - name: Independently verify captured WAVs and ROM provenance
         run: |
-          python scripts/verify_audio_atlas.py build/audio-atlas --rom build/starport-trader-preview.gbc --commit "$(git rev-parse HEAD)" --minimum-clips 45 --report build/audio-atlas/verification.json
+          python scripts/verify_audio_atlas.py build/audio-atlas --rom build/starport-trader-preview.gbc --commit "$(git rev-parse HEAD)" --minimum-clips 56 --report build/audio-atlas/verification.json
       - uses: actions/upload-artifact@v4
         with:
           name: starport-trader-audio-atlas
