@@ -6,7 +6,9 @@ import path from "node:path";
 import {packByteMasks} from "./tile_codec.mjs";
 function buildShowcase(source){
   const W=144,H=64,TW=18,TH=8;
-  const block=source.slice(source.indexOf("HULLS = ("),source.indexOf("\n\n\ndef draw_hull"));
+  const start=source.indexOf("HULLS = ("),end=source.indexOf("def draw_hull(");
+  if(start<0||end<=start)throw Error("Missing hull catalog boundaries");
+  const block=source.slice(start,end);
   const hulls=block.split(/\bHull\(/).slice(1).map(x=>JSON.parse("["+x.slice(0,x.lastIndexOf("),")).trim().replace(/\(/g,"[").replace(/\)/g,"]").replace(/,\s*([}\]])/g,"$1")+"]"));
   if(hulls.length!==10)throw Error("Catalog shape list changed");
   const bg=[1,4,9],roomColors=[bg,[4,9,15],[8,16,22],[15,24,27]];

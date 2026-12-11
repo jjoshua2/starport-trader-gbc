@@ -211,7 +211,7 @@ def check_passenger_and_invasion(build_rom, planner, out):
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
         open_hub_option(emulator, "SHIPYARD")
-        assert screen_lines(emulator)[5].startswith("Fuel  18/18 "), screen_lines(emulator)
+        assert screen_lines(emulator)[5]=="Fuel  18/18", screen_lines(emulator)
         emulator.stop()
 
 

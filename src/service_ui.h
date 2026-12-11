@@ -23,7 +23,8 @@ void st_service_print_amount(uint32_t value) ST_GAME_BANKED;
 #define ST_SHIPYARD_ACTION_COUNT 6u
 void st_draw_shipyard_menu(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t item_total) ST_GAME_BANKED;
 void st_draw_crew_contracts(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED;
-void st_draw_ship_service_hint(const STGame *g,uint8_t choice) ST_GAME_BANKED;
+void st_draw_dry_dock(uint8_t ship) ST_GAME_BANKED;
+void st_move_shipyard(uint8_t old,uint8_t selected) ST_GAME_BANKED;
 void st_draw_service_tip(const STGame *g,uint8_t yes) ST_GAME_BANKED;
 void st_clear_service_tip(void) ST_GAME_BANKED;
 #endif

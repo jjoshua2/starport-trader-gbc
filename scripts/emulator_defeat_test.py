@@ -507,12 +507,61 @@ def packed_quest_header_ready(p):
     return True
 
 
+def dry_dock_rows(p, rows):
+    """Recover the logical menu from its visible 2bpp strips in both banks."""
+    def scan(y, width):
+        off=0x9800+32*y
+        values=[0]*8
+        for tile,attr in zip(p.memory[0,off:off+width],p.memory[1,off:off+width]):
+            addr=glyph_address(p,tile)
+            bits=p.memory[(attr>>3)&1,addr:addr+16]
+            for r in range(8):
+                values[r]=(values[r]<<8)|bits[2*r+1]
+        return values
+
+    def read(bits, x, count, step=6, width=160):
+        chars=[]
+        for i in range(count):
+            shift=width-x-6-step*i
+            key=tuple(((v>>shift)&63)<<2 for v in bits)
+            chars.append(packed_quest_glyphs().get(key,"?"))
+        return "".join(chars).strip()
+
+    logical=[""]*18
+    heading=scan(0,20)
+    title=read(heading,3,8,8)
+    world=read(heading,95,8,8)
+    if "?" in world:
+        world=read(heading,93,11)
+    logical[1]=world
+    name=scan(1,20)
+    logical[2]=read(name,3,11,7)+" "+title
+    logical[3]=read(name,85,12).replace("Cr ","Credits: ",1)
+    for i in range(3):
+        line=scan(2+2*i,12)
+        logical[4+i]=read(line,3,5,width=96)+("  " if i==1 else " ")+read(line,49,7,width=96)
+    for y in range(8,14):
+        line=scan(y,12)
+        arrow=tuple(v>>88 for v in line)==(32,48,56,60,56,48,32,0)
+        logical[y]=(">" if arrow else "")+read(line,9,14,width=96).upper()
+    logical[14]=read(scan(14,16),3,20,width=128)
+    logical[15]=rows[15]
+    shortcuts=scan(16,20)
+    logical[16]=(read(shortcuts,0,10,7)+" "+read(shortcuts,97,9,7)).upper()
+    logical[17]=rows[17]
+    return logical
+
+
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     preview=preview_font_active(emulator)
     rows=[read_console_span(emulator,row,preview=preview).strip() for row in range(18)]
     footer=graphical_footer(emulator,preview)
     if footer is not None:rows[17]=footer
+    if (footer=="A: Select B: Back" and
+        bytes(emulator.memory[0,0x9800:0x980b])==bytes(range(189,200)) and
+        bytes(emulator.memory[0,0x9a00:0x9a14])==bytes(range(169,189))):
+        return dry_dock_rows(emulator,rows)
     if (read_console_span(emulator,0,5,9,preview=preview)=="QUEST LOG"
         and bytes(emulator.memory[0,0x9800:0x9803])==bytes([240])*3
         and bytes(emulator.memory[0,0x9811:0x9814])==bytes([240])*3

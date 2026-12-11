@@ -445,6 +445,8 @@ def main(build_rom, planner):
         open_hub_option(emulator, "SHIPYARD")
         shipyard = screen_lines(emulator)
         assert "Bumblebee SHIPYARD" in shipyard, shipyard
+        assert shipyard[13].lstrip(">")=="CREW",shipyard
+        emulator.screen.image.save(out/"shipyard-crew.png")
         cash_line = shipyard[3]
         select_shipyard(emulator, "CREW")
         rows = screen_lines(emulator)
