@@ -620,6 +620,22 @@ def screen_lines(emulator):
         rows[8]=read_console_span(emulator,8,0,15,preview=preview).strip()
         for y in (0,5,7,8,9,11,12,13,14):rows[y]=" ".join(rows[y].split())
         return rows
+    if rows[0]=="LOCAL EDITION" and rows[17] in (
+            "A: Buy B: Cancel","A: Next B: Back","A: Close B: Back"):
+        # Ignore only the known picture/rule cells, with exact native
+        # bank and tile sequence. Do not mask ordinary headline glyphs.
+        for y in (2,15):
+            off=0x9800+32*y
+            if (bytes(emulator.memory[1,off:off+20])==bytes([6])*20 and
+                bytes(emulator.memory[0,off:off+20])==bytes([239])*20):rows[y]=""
+        for first in (8,12):
+            offsets=[0x9800+32*y+5 for y in range(first,first+3)]
+            if all(bytes(emulator.memory[1,off:off+10])==bytes([11])*10 and
+                   list(emulator.memory[0,off:off+10])==list(range(i*10,i*10+10))
+                   for i,off in enumerate(offsets)):
+                for y in range(first,first+3):
+                    rows[y]=(read_console_span(emulator,y,0,5,preview=preview)+
+                             read_console_span(emulator,y,15,5,preview=preview)).strip()
     # Only mask actual published bank-1 dock tiles, not text or partial
     # screen data. Hub has a larger 8x9 viewport; service keeps 5x6.
     # Recover logical labels only from the actual native glyph tile

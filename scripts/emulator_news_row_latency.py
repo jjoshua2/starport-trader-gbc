@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Same-fixture native A/B of newspaper text spans; no story-rule changes."""
+"""Same-fixture native A/B of newspaper page publication; no story-rule changes."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import shutil
@@ -7,7 +7,7 @@ import statistics
 import subprocess
 import sys
 
-from emulator_defeat_test import boot, press, screen_lines
+from emulator_defeat_test import boot, press, screen_lines, graphical_footer
 from emulator_interrupted_save import cartridge
 from emulator_menu_clear_latency import capture, planes, pixels
 from emulator_latency_test import FPS
@@ -50,18 +50,18 @@ def exercise(rom,initial,fixture,expected=None):
                 out.append((label,measured,result))
                 return screen_lines(p)
             rows=step("select","entry")
-            assert rows[17]=="B: PORT REPORT",rows
+            assert rows[17] in ("A: Buy B: Cancel","A: Next B: Back","A: Close B: Back"),rows
             if fixture in ("--news-browse","--news-refusal"):
-                assert rows[3]=="PORT NEWSPAPER" and rows[15]=="A: BUY",rows
+                assert rows[6]=="THE GALAXY IN PRINT" and rows[17]=="A: Buy B: Cancel",rows
                 rows=step("a","purchase")
             if fixture=="--news-refusal":
-                assert rows[13]=="Not enough credits" and rows[15]=="A: BUY",rows
+                assert rows[13]=="Not enough credits" and rows[17]=="A: Buy B: Cancel",rows
                 assert cartridge(p)==before
             else:
                 assert rows[5]=="HEADLINE 1",rows
                 count=1
                 # Visit every available page; compare both forward and reverse.
-                while rows[15]=="DOWN: NEXT":
+                while rows[17]=="A: Next B: Back":
                     count+=1
                     assert count<=128
                     rows=step("down",f"next-{count}")
@@ -83,7 +83,7 @@ def exercise(rom,initial,fixture,expected=None):
             assert rows[0]=="PORT REPORT",rows
             rows=step("select","reopen")
             if fixture=="--news-refusal":
-                assert rows[3]=="PORT NEWSPAPER",rows
+                assert rows[6]=="THE GALAXY IN PRINT",rows
             else:
                 assert rows[5]=="HEADLINE 1",rows
             if fixture in ("--news-refusal","--news-paid-long"):
@@ -100,8 +100,86 @@ def exercise(rom,initial,fixture,expected=None):
         finally:p.stop(save=False)
 
 
+def check_cover_and_purchase(rom,planner):
+    """Two different reports have distinct editorial pictures, not free text.
+
+    Exercise actual A/B controller routes, the final-page exit, the exact
+    one-time charge, and paid rereading after a saved power cycle.
+    """
+    covers=[];articles=[];cover_text=[];cover_photos=[]
+    with TemporaryDirectory(prefix="starport-news-cover-") as tmp:
+        for suffix in ("a","b"):
+            local=Path(tmp)/("cover-"+suffix+".gbc")
+            shutil.copyfile(rom,local)
+            initial=subprocess.check_output([planner.resolve(),"--news-cover-"+suffix])
+            local.with_suffix(".gbc.ram").write_bytes(initial)
+            p=boot(local)
+            try:
+                press(p,"a",settle=1200)
+                hub=screen_lines(p)
+                credits=int(next(row.split()[1] for row in hub if row.startswith("Credits: ")))
+                before=cartridge(p)
+                press(p,"select");press(p,"select")
+                rows=screen_lines(p)
+                assert rows[6]=="THE GALAXY IN PRINT" and rows[7]=="Price: 3 cr" and rows[17]=="A: Buy B: Cancel",rows
+                assert graphical_footer(p)==rows[17]
+                covers.append(capture(p))
+                cover_photo=p.screen.image.convert("RGB").crop((40,64,120,88)).tobytes()
+                cover_text.append(rows)
+                cover_photos.append(cover_photo)
+                issue_photos=set()
+                def verify_photo():
+                    assert graphical_footer(p)==screen_lines(p)[17]
+                    # The paid artwork is always on rows 12..14; verify
+                    # the declared tile ownership before treating it as art.
+                    pos=0x9800+32*12+5
+                    assert bytes(p.memory[1,pos:pos+10])==bytes([11])*10,"Every paid page must have a picture"
+                    p.tick(1,render=True)
+                    photo=p.screen.image.convert("RGB").crop((40,96,120,120)).tobytes()
+                    assert photo!=cover_photo and photo not in issue_photos,"Reused picture in this edition"
+                    issue_photos.add(photo)
+                for key in ("up","down"):
+                    press(p,key);assert capture(p)==covers[-1]
+                press(p,"b");assert screen_lines(p)[0]=="PORT REPORT"
+                press(p,"b");assert screen_lines(p)==hub
+                assert cartridge(p)==before,"Declining changed cartridge state"
+                press(p,"select");press(p,"select");assert capture(p)==covers[-1]
+                press(p,"a",settle=1200)
+                first=screen_lines(p)
+                assert first[5]=="HEADLINE 1" and first[7:9]==(
+                    ["Experimental craft","stolen!"] if suffix=="a" else
+                    ["Investigators spot","strange craft."]),first
+                articles.append(first[7:9])
+                verify_photo()
+                count=1
+                while screen_lines(p)[17]=="A: Next B: Back":
+                    press(p,"a",settle=120)
+                    count+=1;assert count<=255
+                    assert screen_lines(p)[5]==f"HEADLINE {count}"
+                    verify_photo()
+                assert screen_lines(p)[17]=="A: Close B: Back"
+                press(p,"a");assert screen_lines(p)[0]=="PORT REPORT"
+                press(p,"b");assert f"Credits: {credits-3}" in screen_lines(p)
+                # Reopen without charging even if A is pressed to turn pages.
+                press(p,"select");press(p,"select");assert screen_lines(p)==first
+                press(p,"b");press(p,"b")
+                assert f"Credits: {credits-3}" in screen_lines(p)
+                press(p,"start",settle=1200)
+                p.stop();p=boot(local)
+                press(p,"a",settle=1200)
+                assert f"Credits: {credits-3}" in screen_lines(p)
+                press(p,"select");press(p,"select");assert screen_lines(p)==first
+                press(p,"b");press(p,"b");assert f"Credits: {credits-3}" in screen_lines(p)
+            finally:p.stop(save=False)
+    assert cover_text[0]==cover_text[1],"Unpaid cover text exposed paid news"
+    assert cover_photos[0]!=cover_photos[1],"Different headlines reused a cover picture"
+    assert articles[0]!=articles[1],"Fixture did not change the paid story"
+    print("PASS: distinct covers hide paid headline text; no repeated illustrations within edition; decline, one charge, page turns, free reread after reboot")
+
+
 def main():
     candidate,reference,planner=map(Path,sys.argv[1:4])
+    check_cover_and_purchase(candidate,planner)
     fast,slow=[],[]
     for fixture in FIXTURES:
         initial=subprocess.check_output([planner.resolve(),fixture])
@@ -116,7 +194,7 @@ def main():
             if measured:fast.append(a);slow.append(b)
     print(f"NEWS_ROW mean {statistics.mean(fast):.2f}f vs {statistics.mean(slow):.2f}f ({statistics.mean(fast)/FPS*1000:.1f} vs {statistics.mean(slow)/FPS*1000:.1f}ms)",flush=True)
     assert sum(fast)<sum(slow),(fast,slow)
-    print("PASS: exact full tile/attribute maps and native pixels, paid/refused/auto news, navigation and save isolation with faster news publication")
+    print("PASS: exact full tile/attribute maps and native pixels, paid/refused/auto news, navigation and save isolation with faster news page publication")
 
 
 if __name__=="__main__":main()
