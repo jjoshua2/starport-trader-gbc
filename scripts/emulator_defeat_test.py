@@ -492,6 +492,21 @@ def packed_quest_span(p,row,x,width,base):
     return "".join(out).strip()
 
 
+def packed_quest_header_ready(p):
+    """Reject transitional screens before the packed decoder reads them.
+    Header wings alone appear before the bottom summary is published.
+    Dedicated settled-screen tests still assert every tile and palette.
+    """
+    for row,base,attrs in ((1,180,bytes([10])*14+bytes([8])*6),
+                           (2,200,bytes([10])*20),
+                           (15,220,bytes([9])*20)):
+        off=0x9800+32*row
+        if (bytes(p.memory[0,off:off+20])!=bytes(range(base,base+20)) or
+                bytes(p.memory[1,off:off+20])!=attrs):
+            return False
+    return True
+
+
 def screen_lines(emulator):
     # GBDK's console map stores ASCII glyphs starting at tile 0 for space.
     preview=preview_font_active(emulator)
@@ -500,7 +515,10 @@ def screen_lines(emulator):
     if footer is not None:rows[17]=footer
     if (read_console_span(emulator,0,5,9,preview=preview)=="QUEST LOG"
         and bytes(emulator.memory[0,0x9800:0x9803])==bytes([240])*3
-        and bytes(emulator.memory[0,0x9811:0x9814])==bytes([240])*3):
+        and bytes(emulator.memory[0,0x9811:0x9814])==bytes([240])*3
+        and packed_quest_header_ready(emulator)
+        and rows[16]=="U/D Move SEL: Track"
+        and rows[17] in ("A: Track B: Back","A: Untrack B: Back","B: Back")):
         rows[0]=read_console_span(emulator,0,5,9,preview=preview)
         rows[1]=packed_quest_span(emulator,1,0,14,180)+" "+packed_quest_span(emulator,1,14,6,194)
         rows[2]=packed_quest_span(emulator,2,0,20,200)

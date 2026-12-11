@@ -43,19 +43,31 @@ typedef struct {
  * bleed into neighboring text. A divider uses ink 2 on the bottom scan
  * line, preserving any descenders (ink 3). */
 static void pack_span(uint8_t *tiles,uint8_t end,uint8_t px,const char *s){
-    uint8_t ch,shift,base,r,b;
+    uint8_t ch,r,b;
     const uint8_t *glyph;
+    uint8_t *dst;
+    /* Each span starts on a tile boundary and advances six pixels.
+     * The only shifts are 0, 2, 4 and 6. Constant shifts avoid the
+     * SDCC variable-shift loops and recomputed 16-bit offsets per scan.
+     * The generator guarantees zero low two bits for every glyph. */
     while(*s && (uint16_t)px+6u<=end){
         ch=(uint8_t)*s++;
         if(ch<32u || ch>126u)ch='?';
         glyph=quest_compact_glyphs+((uint16_t)(ch-32u)<<3u);
-        base=px>>3u;
-        shift=px&7u;
-        for(r=0u;r<8u;r++){
-            b=glyph[r];
-            tiles[((uint16_t)base<<4u)+2u*r]|=b>>shift;
-            if(shift && (uint16_t)(base+1u)*8u<end)
-                tiles[((uint16_t)(base+1u)<<4u)+2u*r]|=(uint8_t)(b<<(8u-shift));
+        dst=tiles+((uint16_t)(px&0xf8u)<<1u);
+        switch(px&7u){
+        case 0u:
+            for(r=8u;r;--r){*dst|=*glyph++;dst+=2u;}
+            break;
+        case 2u:
+            for(r=8u;r;--r){*dst|=*glyph++>>2u;dst+=2u;}
+            break;
+        case 4u:
+            for(r=8u;r;--r){b=*glyph++;*dst|=b>>4u;dst[16]|=(uint8_t)(b<<4u);dst+=2u;}
+            break;
+        case 6u:
+            for(r=8u;r;--r){b=*glyph++;*dst|=b>>6u;dst[16]|=(uint8_t)(b<<2u);dst+=2u;}
+            break;
         }
         px+=6u;
     }
@@ -64,14 +76,13 @@ static void pack_line(uint8_t x,uint8_t y,uint8_t width,uint8_t base,
                       const char *text,const char *tail,uint8_t split,
                       uint8_t role,uint8_t tail_role,uint8_t divider){
     uint8_t tiles[20u*16u],map[20],attrs[20],i,r;
-    uint16_t off;
+    uint8_t *dst=tiles;
     memset(tiles,0,(uint16_t)width<<4u);
     pack_span(tiles,(uint8_t)((tail?split:width)*8u),0u,text);
     if(tail)pack_span(tiles,(uint8_t)(width*8u),(uint8_t)(split*8u),tail);
     for(i=0u;i<width;i++){
-        off=(uint16_t)i<<4u;
-        for(r=0u;r<8u;r++)tiles[off+2u*r+1u]=tiles[off+2u*r];
-        if(divider)tiles[off+15u]=0xffu;
+        for(r=8u;r;--r){dst[1]=dst[0];dst+=2u;}
+        if(divider)dst[-1]=0xffu;
         map[i]=base+i;
         attrs[i]=(uint8_t)(8u|((tail && i>=split)?tail_role:role));
     }
