@@ -310,10 +310,22 @@ static const uint8_t kit[][3] = {
     {14,0x21,0x24}, {21,0x32,0x5c}
 };
 
-static void play_row(const STTheme *song, uint8_t row) {
+/* Every authored bar starts with an explicit attack or rest in both
+ * sustained voices. Only restore an event that was actually skipped;
+ * an uninterrupted hold must not restart its envelope. */
+static uint8_t overdue_key(const uint8_t *keys, uint8_t slot, uint8_t missed) {
+    while (keys[slot] == H && missed && slot) {
+        --slot;
+        --missed;
+    }
+    return keys[slot];
+}
+
+static void play_row(const STTheme *song, uint8_t row, uint8_t skipped) {
     const STBar *measure = &song->score[bar];
     uint8_t key = measure->lead[row];
     uint16_t pitch;
+    if (key == H && skipped) key = overdue_key(measure->lead, row, skipped);
     if (key != H) {
         if (key == R) NR12_REG = 0u;
         else {
@@ -324,8 +336,14 @@ static void play_row(const STTheme *song, uint8_t row) {
             NR14_REG = AUDHIGH_RESTART | (uint8_t)(pitch >> 8);
         }
     }
-    if (!(row & 1u)) {
+    if (!(row & 1u) || skipped) {
+        /* Bass events are on even rows. On an odd destination row its
+         * previous even row was missed only when at least one row was
+         * skipped; narrow the search window in units of bass slots. */
         key = measure->bass[row >> 1];
+        if (key == H && skipped)
+            key = overdue_key(measure->bass, row >> 1,
+                              (uint8_t)((skipped - (row & 1u)) >> 1));
         if (key != H) {
             if (key == R) NR30_REG = 0u;
             else {
@@ -358,6 +376,7 @@ static void play_row(const STTheme *song, uint8_t row) {
 void st_audio_tick(void) ST_AUDIO_BANKED {
     const STTheme *song;
     uint16_t now, elapsed;
+    uint8_t skipped = 0u;
     if (!sound_on || !music_on || music_scene == ST_MUSIC_NONE) return;
     now = audio_now();
     elapsed = now - music_clock;
@@ -374,16 +393,18 @@ void st_audio_tick(void) ST_AUDIO_BANKED {
         uint16_t span = (uint16_t)song->step_frames * 16u;
         bar = (uint8_t)((bar + elapsed / span) % song->bars);
         elapsed %= span;
+        skipped = 16u;
     }
     while (elapsed >= song->step_frames) {
         elapsed -= song->step_frames;
+        if (skipped < 16u) ++skipped;
         if (++step == 16u) {
             step = 0u;
             if (++bar == song->bars) bar = 0u;
         }
     }
     until_step = song->step_frames - (uint8_t)elapsed;
-    play_row(song, step);
+    play_row(song, step, skipped);
     if (++step == 16u) {
         step = 0u;
         if (++bar == song->bars) bar = 0u;
