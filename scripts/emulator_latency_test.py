@@ -101,7 +101,7 @@ def measure_interaction(p):
         elapsed=wait_screen(p,"down",lambda rows,j=j:rows[4+j].startswith(">") and rows[14].split("!")[0]==goods[j])
         market_move=max(market_move,elapsed)
     name=goods[index]
-    quantity=wait_screen(p,"a",lambda rows:rows[17]=="A: OK  B: Cancel" and rows[3]==f"Buy: {name}")
+    quantity=wait_screen(p,"a",lambda rows:rows[17]=="A: Buy B: Cancel" and rows[3]==f"Buy: {name}")
     rows=screen_lines(p)
     assert int(rows[5].split()[1])==price,rows
     maximum=int(rows[10].split(" / ")[1])
@@ -128,7 +128,7 @@ def measure_interaction(p):
     wait_screen(p,"up",lambda rows:rows==old_map)
     map_cursor=wait_screen(p,"down",lambda rows:rows==next_map)
     assert screen_lines(p)==next_map
-    map_warp=wait_screen(p,"a",lambda rows:rows[3].startswith("Target: ") and rows[16]=="A: WARP B: BACK")
+    map_warp=wait_screen(p,"a",lambda rows:rows[3].startswith("Target: ") and rows[17]=="A: Warp B: Back")
     return max(up,down),open_market,max(market_move,market_back),quantity,buy,map_open,map_cursor,map_warp,quantity_change
 
 CORE_DELAYS=(0,17,59,103)

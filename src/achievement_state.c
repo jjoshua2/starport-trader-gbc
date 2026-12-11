@@ -1,6 +1,6 @@
 /* Read-only observer and event recorder. SPDX-License-Identifier: GPL-2.0-or-later */
 #ifdef __SDCC
-#pragma bank 66
+#pragma bank 81
 #endif
 #include "achievement_state.h"
 #include "career.h"

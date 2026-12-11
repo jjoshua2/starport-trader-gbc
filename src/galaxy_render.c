@@ -11,10 +11,6 @@
 #include <stdio.h>
 #include <string.h>
 #include "interaction_profile.h"
-ST_PROFILE_POINT(warp_rules)
-ST_PROFILE_POINT(warp_target)
-ST_PROFILE_POINT(warp_gauge)
-ST_PROFILE_POINT(warp_done)
 
 #include "galaxy_render.h"
 #include "map_projection.h"
@@ -521,72 +517,6 @@ static void amount(uint32_t n){
     while(div){putchar((char)('0'+n/div));n%=div;div/=10UL;}
 }
 #endif
-static void draw_gauge(uint8_t row,uint16_t value,uint16_t capacity);
-static const palette_color_t voyage_base[4]={CHART_SPACE,RGB(3,14,17),RGB(8,22,23),RGB(27,31,28)};
-
-void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t error) ST_RENDER_BANKED {
-    const STSystem *world=&g->galaxy.systems[target];
-    uint32_t services=st_game_next_service_cost(g);
-    STVoyagePreview preview;
-    uint8_t shown_error;
-    uint8_t wormhole=st_is_wormhole_route(&g->galaxy,g->current,target);
-    uint8_t dist=st_travel_distance(&g->galaxy.systems[g->current],world);
-    st_map_voyage_preview(g,target,jump,&preview);
-    shown_error=error!=ST_TRADE_OK?error:preview.status;
-    ST_PROFILE_MARK(warp_rules);
-    st_ui_colors_begin(1u);
-    set_bkg_palette(0u,1u,voyage_base);
-    st_ui_color_row(3u,ST_UI_HEADING);
-    st_ui_color_row(8u,shown_error==ST_TRAVEL_NO_FUNDS?ST_UI_DANGER:ST_UI_INFO);
-    st_ui_color_row(10u,ST_UI_INFO);
-    st_ui_color_row(11u,ST_UI_INFO);
-    gotoxy(0,3);printf("Target: %s",st_system_names[target]);
-    {
-        uint8_t worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(g,worlds),i;
-        for(i=0u;i<n;i++)if(worlds[i]==target){gotoxy(0,4);printf("KNOWN QUEST TARGET");st_ui_color_row(4u,ST_UI_CAUTION);break;}
-    }
-    gotoxy(0,5);printf("World %u / 120",(unsigned)(target+1u));
-    gotoxy(0,6);printf("Tech %u  Govt %u",(unsigned)world->market.tech,
-                        (unsigned)world->market.politics);
-    gotoxy(0,7);printf("%s",st_politics[world->market.politics].name);
-    ST_PROFILE_MARK(warp_target);
-    gotoxy(0,8);
-    if(preview.status==ST_TRAVEL_NO_FUNDS || jump){
-        printf("Need cash: ");amount(preview.required_cash);
-    }else{
-        printf("Cash charge: ");amount(preview.cash_paid);
-    }
-    gotoxy(0,9);printf("Distance: %u",(unsigned)dist);
-    gotoxy(0,10);printf("Fuel: %u/%u",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
-    /* The gauge describes the current tank, not an unknown arrival outcome. */
-    set_bkg_data(TILE_GAUGE_EMPTY,5u,gauge_tiles);
-    draw_gauge(10u,g->fuel,st_game_fuel_tanks(g));
-    ST_PROFILE_MARK(warp_gauge);
-    if(jump){gotoxy(0,11);printf("No fuel or time cost");}
-    else if(wormhole){gotoxy(0,11);printf("Wormhole: %u cr",(unsigned)(25u*st_game_fuel_cost(g)));}
-    else {gotoxy(0,11);printf("Fuel cost: %u",(unsigned)dist);}
-    if(services){gotoxy(0,12);printf(jump?"Reserve: ":"Crew/cover: ");amount(services);}
-    gotoxy(0,13);
-    if(shown_error==ST_TRAVEL_DEBT_LIMIT)printf("DEBT LIMIT: NO WARP");
-    else if(shown_error==ST_TRAVEL_NO_FUNDS)printf("CANT PAY TRIP COSTS");
-    else if(shown_error==ST_TRAVEL_WILD_UNARMED)printf("WILD NEEDS BEAM");
-    else if(shown_error!=ST_TRADE_OK)printf("TRAVEL UNAVAILABLE");
-    else if(!jump && preview.interest){printf("Interest: ");amount(preview.interest);}
-    if(shown_error!=ST_TRADE_OK)st_ui_color_row(13u,ST_UI_DANGER);
-    else if(!jump && preview.interest)st_ui_color_row(13u,ST_UI_CAUTION);
-    gotoxy(0,14);printf(error==ST_TRAVEL_WILD_UNARMED?"Leave Wild behind?":jump?"Use singularity?":"Confirm voyage?");
-    gotoxy(0,15);printf("SELECT: AVG PRICES");
-    gotoxy(0,16);printf(error==ST_TRAVEL_WILD_UNARMED?"A: LEAVE B: BACK":jump?"A: JUMP B: BACK":"A: WARP B: BACK");
-    if(preview.status==ST_TRADE_OK){
-        st_ui_color_row(17u,preview.debt_added?ST_UI_CAUTION:ST_UI_INFO);
-        gotoxy(0,17);
-        if(preview.debt_added){printf("Debt added: ");amount(preview.debt_added);}
-        else if(jump)printf("Cash charge: 0");
-        else {printf("After fees: ");amount(g->credits-preview.cash_paid);}
-    }
-    ST_PROFILE_MARK(warp_done);
-}
-
 static void draw_gauge(uint8_t row,uint16_t value,uint16_t capacity){
     uint8_t tiles[GAUGE_WIDTH],i;
     uint8_t filled=0;

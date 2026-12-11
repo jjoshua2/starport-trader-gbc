@@ -1,0 +1,75 @@
+name: Actual ROM audio listening atlas
+on:
+  pull_request:
+    paths:
+      - 'src/audio.*'
+      - 'src/main_render.c'
+      - 'src/main.c'
+      - 'src/flight_practice.c'
+      - 'src/encounter_ui.c'
+      - 'scripts/emulator_audio_atlas.py'
+      - 'scripts/verify_audio_atlas.py'
+      - 'scripts/test_verify_audio_atlas.py'
+      - 'scripts/emulator_audio_test.py'
+      - 'tests/emulator_career_planner.c'
+      - '.github/workflows/audio-atlas.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/audio.*'
+      - 'src/main_render.c'
+      - 'src/main.c'
+      - 'src/flight_practice.c'
+      - 'src/encounter_ui.c'
+      - 'scripts/emulator_audio_atlas.py'
+      - 'scripts/verify_audio_atlas.py'
+      - 'scripts/test_verify_audio_atlas.py'
+      - 'scripts/emulator_audio_test.py'
+      - 'tests/emulator_career_planner.c'
+      - '.github/workflows/audio-atlas.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: starport-audio-atlas-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      ST_TEST_ALWAYS_DOUBLE_SPEED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-gbdk
+        with:
+          clock-policy: build-default
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned emulator
+        run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
+      - name: Test independent verifier with analytic and corrupted fixtures
+        run: python scripts/test_verify_audio_atlas.py -v
+      - name: Build ordinary production ROM and scenario planner
+        run: make all build/career-replay-planner
+      - name: Verify ROM header and bank placement
+        run: |
+          python scripts/validate_gbc_header.py build/starport-trader-preview.gbc
+          python scripts/report_rom_banks.py build/starport-trader-preview.map build/starport-trader-preview.gbc --commit "$(git rev-parse HEAD)" --output build/audio-atlas-bank-budget.json
+      - name: Capture actual stereo APU samples
+        run: python scripts/emulator_audio_atlas.py build/starport-trader-preview.gbc build/career-replay-planner build/audio-atlas --commit "$(git rev-parse HEAD)"
+      - name: Independently verify captured WAVs and ROM provenance
+        run: |
+          python scripts/verify_audio_atlas.py build/audio-atlas --rom build/starport-trader-preview.gbc --commit "$(git rev-parse HEAD)" --minimum-clips 40 --report build/audio-atlas/verification.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starport-trader-audio-atlas
+          path: build/audio-atlas/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: starport-trader-audio-atlas-PARTIAL-diagnostics
+          path: build/audio-atlas/
+          if-no-files-found: ignore

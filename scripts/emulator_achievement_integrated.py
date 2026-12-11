@@ -44,7 +44,7 @@ def leave_browser(p):
 def practice(p):
     open_title_menu(p)
     press(p, "right")
-    expect(p, "FLIGHT CONTROLS", "DOWN: PRACTICE")
+    expect(p, "FLIGHT CONTROLS", "Down: Practice")
     press(p, "down")
     expect(p, "TRAINING PORT A")
     # The genuine controller's trade, flight, service, equipment, combat,

@@ -1,6 +1,6 @@
 /* Native dispatch page, reached from the paid newspaper and quest log. */
 #ifdef ST_ACHIEVEMENT_REVIEW
-#pragma bank 75
+#pragma bank 90
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>

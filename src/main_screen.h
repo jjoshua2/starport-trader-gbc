@@ -22,6 +22,7 @@ extern uint8_t st_main_menu_item;
 extern uint8_t st_main_good;
 extern uint8_t st_main_target;
 extern uint8_t st_main_tab_sell;
+extern uint8_t st_main_market_profit;
 extern uint8_t st_main_quantity;
 #ifdef ST_TITLE_ART_PREVIEW
 extern uint8_t st_main_title_menu;

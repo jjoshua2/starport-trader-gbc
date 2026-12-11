@@ -2,7 +2,7 @@
  * palette 5 are borrowed; the scenery, menu signs and controls stay live.
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #ifdef ST_ACHIEVEMENT_REVIEW
-#pragma bank 72
+#pragma bank 87
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <string.h>

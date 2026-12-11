@@ -16,8 +16,8 @@ def check_page(p,label):
     if label.startswith("hall"):
         assert rows[0].endswith(" Bank") and rows[16]=="B:BACK START:SAVE",rows
     elif label.startswith("edit"):
-        assert rows[3] in ("BORROW CREDITS","REPAY DEBT") and rows[17]=="A: OK  B: CANCEL",rows
-    elif label=="coverage":assert rows[17]=="B: BANK",rows
+        assert rows[3] in ("BORROW CREDITS","REPAY DEBT") and rows[17]=="A: Confirm B: Cancel",rows
+    elif label=="coverage":assert rows[17]=="B: Back",rows
     elif label=="hub":assert rows[17] in HUB_FOOTERS,rows
     else:raise AssertionError(label)
 

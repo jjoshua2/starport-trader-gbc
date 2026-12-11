@@ -1,7 +1,7 @@
 /* Same controller quote and navigation helpers, in an independent ROM bank.
  * GPL-2.0-or-later */
 #ifdef __SDCC
-#pragma bank 73
+#pragma bank 88
 #endif
 #include "achievement_controller.h"
 #include "trade_screen.h"

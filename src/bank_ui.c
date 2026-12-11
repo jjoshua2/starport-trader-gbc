@@ -2,6 +2,7 @@
  * Original Bank.c rules remain in the existing backend. GPL-2.0-or-later.
  */
 #pragma bank 18
+#include "ui_controls.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -211,7 +212,7 @@ void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKE
     gotoxy(0,14);printf("UP/DN: +/- STEP");
     gotoxy(0,15);printf("L/R: STEP SIZE");
     gotoxy(0,16);printf("SEL: MAX / ZERO");
-    gotoxy(0,17);printf("A: OK  B: CANCEL");
+    st_ui_action_footer(ST_CTL_CONFIRM,ST_CTL_CANCEL,7u);
     st_ui_color_row(8u,ST_UI_INFO);
     st_ui_color_row(9u,ST_UI_HEADING);
     st_ui_color_row(10u,ST_UI_INFO);
@@ -255,7 +256,7 @@ void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     if(!g->services.escape_pod)printf("A: INSTALL POD");
     else printf("A: %s POLICY",g->services.insurance ? "CANCEL" : "ENABLE");
     gotoxy(0,16);printf("Rescue: 500cr +3d");
-    gotoxy(0,17);printf("B: BANK");
+    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,7u);
     st_ui_color_row(4u,g->services.escape_pod?ST_UI_INFO:ST_UI_CAUTION);
     st_ui_color_row(7u,ST_UI_HEADING);
     st_ui_color_row(11u,ST_UI_CAUTION);

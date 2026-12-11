@@ -3,7 +3,7 @@
  * Bank 71 keeps the art out of the shared browser and crowded game banks.
  * GPL-2.0-or-later */
 #ifdef __SDCC
-#pragma bank 71
+#pragma bank 86
 #endif
 #include "achievement_skin.h"
 static const uint16_t motifs[ST_ACH_COUNT+1u][32]={

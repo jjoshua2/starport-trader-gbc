@@ -1,7 +1,7 @@
 /* Controller browser shared by the cartridge renderer and native tests.
  * No gameplay mutation, dynamic allocation, RNG or save access. GPL-2.0-or-later */
 #ifdef __SDCC
-#pragma bank 65
+#pragma bank 80
 #endif
 #include "achievement_ui.h"
 #include <string.h>

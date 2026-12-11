@@ -8,7 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from emulator_clock_policy import assert_speed
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, read_console_span
 from generate_hangar_tiles import HULLS, flight_sprite, tile_rows
 from emulator_interrupted_save import cartridge
 
@@ -95,22 +95,56 @@ def open_roster(emulator):
     assert "PERSONNEL ROSTER" in screen_lines(emulator), screen_lines(emulator)
 
 
+def assert_berth_icons(p,y,used,cap,palette):
+    off=0x9800+32*y+18
+    expected=bytes(55 if i>=cap else 54 if i<used else 53 for i in range(2))
+    assert bytes(p.memory[0,off:off+2])==expected
+    assert bytes(p.memory[1,off:off+2])==bytes([8|palette])*2
+
+
+def assert_contract_panel(p,selected,skills,occupied):
+    rows=screen_lines(p)
+    assert rows[0]=="CREW CONTRACTS",rows
+    for i,value in enumerate(skills):
+        y=6+2*i
+        off=0x9800+32*y
+        role=9 if i==selected else 15
+        for j in range(4):
+            pos=off+32*(j//2)+1+j%2
+            assert p.memory[0,pos]==60+4*i+j
+            assert p.memory[1,pos]==role
+        assert read_console_span(p,y,0,1)==(">" if i==selected else " ")
+        assert read_console_span(p,y,3,8).strip()==("Pilot","Fighter","Trader","Engineer")[i]
+        assert read_console_span(p,y,13,6)==("ABOARD" if i in occupied else "Vacant")
+        assert int(read_console_span(p,y+1,8,2))==value
+        meter=0x9800+32*(y+1)+10
+        assert bytes(p.memory[0,meter:meter+10])==bytes(25+min(2,max(0,value-2*j)) for j in range(10))
+        assert bytes(p.memory[1,meter:meter+10])==bytes([13 if i==selected else 11])*10
+        assert p.memory[1,off]==(1 if i==selected else 0)
+        assert p.memory[1,off+32+3]==(1 if i==selected else 0)
+    assert p.memory[0xff4f]&1==0
+
+
 def verify_personnel_panel(p, skills):
     """Actual background tiles, numeric meter values, and native pixels."""
+    assert screen_lines(p)[0]=="PERSONNEL ROSTER"
+    assert p.memory[1,0x9800+32*6]==3
     for i, value in enumerate(skills):
-        start = 0x9800 + 32 * (10+i) + 10
+        start = 0x9800 + 32 * (10+i) + 15
         expected = bytes(25+min(2,max(0,value-2*j)) for j in range(5))
         assert bytes(p.memory[start:start+5]) == expected
         assert bytes(p.memory[1,start:start+5]) == bytes([0x0e])*5
+        assert read_console_span(p,10+i,6,7).strip()==("Pilot","Fighter","Trade","Repair")[i]
+        assert int(read_console_span(p,10+i,13,2))==value
     for y in range(10,15):
-        start=0x9800+32*y+15
+        start=0x9800+32*y
         assert bytes(p.memory[1,start:start+5]) == bytes([0x0f])*5
-    assert len(p.screen.image.crop((120,80,160,120)).getcolors(maxcolors=1600)) >= 4
+    assert len(p.screen.image.crop((0,80,40,120)).getcolors(maxcolors=1600)) >= 4
     assert p.memory[0xff4f]&1 == 0
 
 
 def portrait_pixels(p):
-    return p.screen.image.crop((120,80,160,120)).tobytes()
+    return p.screen.image.crop((0,80,40,120)).tobytes()
 
 
 def panel_state(p):
@@ -160,11 +194,12 @@ def verify_named_crew(build_rom, planner, out):
         open_roster(emulator)
         rows = screen_lines(emulator)
         assert ">Hire: Alyssa" in rows and "Berths: 0/1" in rows, rows
-        skills = [int(row[:10].split()[-1]) for row in rows[10:14]]
+        skills = [int(read_console_span(emulator,y,13,2)) for y in range(10,14)]
         assert len(skills) == 4 and all(1 <= s <= 10 for s in skills), rows
         wage = 3 * sum(skills)
-        assert rows[14][:15].strip() == f"Pay: {wage} cr", rows
+        assert rows[14] == f"Pay: {wage} cr", rows
         verify_personnel_panel(emulator, skills)
+        assert_berth_icons(emulator,3,0,1,6)
         emulator.screen.image.save(out / "mercenary-hire.png")
         portrait=portrait_pixels(emulator)
         expected=panel_state(emulator)
@@ -180,6 +215,7 @@ def verify_named_crew(build_rom, planner, out):
         rows = screen_lines(emulator)
         assert "Crew: Alyssa" in rows and "Berths: 1/1" in rows, rows
         assert f"Wages: {wage} cr/warp" in rows, rows
+        assert_berth_icons(emulator,3,1,1,6)
         press(emulator, "b")
         assert "PORT REPORT" in screen_lines(emulator)
         # Report owns its normal palettes; no portrait or gauge bank-1 attrs.
@@ -213,6 +249,52 @@ def verify_named_crew(build_rom, planner, out):
         emulator.stop()
 
 
+def verify_identity_overlay(build_rom,planner,out):
+    # Check a real, maximum-size individual overlay, not just the six
+    # unchanged base archetypes. The ordinary save codec supplies Sosumi's
+    # actual home world and the controller opens his recruitment offer.
+    root=Path(__file__).resolve().parents[1]
+    identity=(root/"src/personnel_identities.h").read_text()
+    base=(root/"src/personnel_tiles.h").read_text()
+    def pattern(source,name):
+        match=re.search(r"\b"+name+r"\[\]=\{([^}]+)\}",source)
+        assert match,name
+        return bytes(int(v,16) for v in re.findall(r"0x[0-9a-fA-F]+",match[1]))
+    maps=re.search(r"personnel_identity_maps\[30\]\[25\]=\{([\s\S]*?)\};",identity)[1]
+    expected_map=bytes(int(v) for v in re.findall(r"\d+",re.findall(r"\{([^}]+)\}",maps)[24]))
+    overlay=pattern(identity,"identity_24")
+    archetype=pattern(base,"personnel_0")
+    assert len(overlay)==12*16 and len(archetype)==25*16
+    with TemporaryDirectory(prefix="starport-personnel-identity-") as temp:
+        rom=Path(temp)/"identity.gbc"
+        shutil.copyfile(build_rom,rom)
+        ram=subprocess.check_output([str(planner.resolve()),"--named-crew-sosumi"])
+        assert len(ram)==32768
+        rom.with_suffix(".gbc.ram").write_bytes(ram)
+        p=boot(rom)
+        press(p,"a",settle=1200)
+        open_roster(p)
+        assert ">Hire: Sosumi" in screen_lines(p),screen_lines(p)
+        actual_map=bytes(p.memory[0,0x9800+32*y+x]
+                         for y in range(10,15) for x in range(0,5))
+        assert actual_map==expected_map
+        assert all(p.memory[1,0x9800+32*y+x]==0x0f
+                   for y in range(10,15) for x in range(0,5))
+        unsigned=bool(p.memory[0xff40]&0x10)
+        for tile in set(expected_map):
+            address=0x8000+16*tile if unsigned else 0x9000+16*(tile if tile<128 else tile-256)
+            data,index=(overlay,tile-28) if tile>=28 else (archetype,tile)
+            assert bytes(p.memory[1,address:address+16])==data[16*index:16*(index+1)]
+        p.screen.image.save(out/"mercenary-sosumi-identity.png")
+        expected=panel_state(p)
+        before=cartridge(p)
+        press(p,"down")
+        frames=measure_recruit_return(p,expected)
+        assert cartridge(p)==before
+        print(f"Maximum-overlay recruit return: {frames} frames",flush=True)
+        p.stop(save=False)
+
+
 def gear_attrs(p):
     return tuple(bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20]) for y in range(18))
 
@@ -220,6 +302,26 @@ def assert_gear_counts(rows, counts):
     for row,label,count in zip((3,7,11),("LASERS","SHIELDS","GADGETS"),counts):
         assert rows[row]==label.ljust(17)+count, rows
     # Long names remain the full original 20-column text, not clipped.
+
+def assert_loadout_diagrams(p, rows):
+    for y in (3,7,11):
+        used,cap=map(int,rows[y][-3:].split("/"))
+        off=0x9800+32*y+12
+        cells=bytes(p.memory[0,off:off+3])
+        assert cells.count(222)==used and cells.count(221)==cap-used
+        assert cells[cap:]==bytes([223])*(3-cap), (y,cells,rows)
+        for slot in range(3):
+            text=rows[y+1+slot]
+            expected=223 if "(not available)" in text else 221 if "(empty)" in text else 222
+            assert cells[slot]==expected,(y,slot,cells,text)
+    for y in (15,16):
+        value,cap=map(int,rows[y].split()[-1].split("/"))
+        fill=min(40,value*40//cap) if cap else 0
+        expected=bytes(225+max(0,min(8,fill-i*8)) for i in range(5))
+        off=0x9800+32*y+15
+        assert bytes(p.memory[0,off:off+5])==expected,(y,rows)
+        role=2 if not cap else 5 if value<=cap//4 else 3 if value>=cap-cap//4 else 4
+        assert bytes(p.memory[1,off:off+5])==bytes([role])*5
 
 def check_equipment_overview(build_rom, planner, out):
     with TemporaryDirectory(prefix="starport-fitted-gear-") as temp:
@@ -230,10 +332,11 @@ def check_equipment_overview(build_rom, planner, out):
         open_hub_option(emulator, "SHIPYARD")
         press(emulator, "select")
         rows = screen_lines(emulator)
-        assert rows[2] == "INSTALLED EQUIPMENT", rows
+        assert rows[0] == "INSTALLED EQUIPMENT", rows
         assert rows[4] == "1 Pulse laser" and rows[5] == "2 (not available)", rows
         assert rows[8] == "1 (not available)" and rows[12] == "1 (empty)", rows
         assert_gear_counts(rows,("1/1","0/0","0/1"))
+        assert_loadout_diagrams(emulator,rows)
         attrs=gear_attrs(emulator)
         assert all(attrs[y]==bytes([1])*20 for y in (3,7,11)),attrs
         assert attrs[4]==bytes([2])*20 and attrs[5]==attrs[8]==bytes([6])*20
@@ -249,7 +352,7 @@ def check_equipment_overview(build_rom, planner, out):
         press(emulator, "right")
         press(emulator, "down")
         remembered = screen_lines(emulator)
-        assert remembered[4] == "SHIELDS 2/2" and remembered[6] == "Reflective shield", remembered
+        assert remembered[3] == "Catalog 2/2" and remembered[4] == "Reflective shield", remembered
         press(emulator, "b")
         select_shipyard(emulator, "SELL EQUIPMENT")
         press(emulator, "right")
@@ -272,12 +375,13 @@ def check_equipment_overview(build_rom, planner, out):
         assert rows[12:15] == ["1 5 extra cargo bays", "2 Auto-repair system", "3 Fuel compactor"], rows
         assert rows[16].endswith("/18"), rows
         assert_gear_counts(rows,("2/2","2/2","3/3"))
+        assert_loadout_diagrams(emulator,rows)
         attrs=gear_attrs(emulator)
         assert attrs[4]==attrs[5]==attrs[12]==attrs[13]==attrs[14]==bytes([2])*20
         assert attrs[6]==attrs[10]==bytes([6])*20
         assert attrs[8]==bytes([3])*20 and attrs[9]==bytes([4])*20
         assert attrs[15]==attrs[16]==bytes([3])*20
-        assert attrs[2]==attrs[17]==bytes([2])*20
+        assert attrs[2]==bytes([2])*20 and attrs[17]==bytes([7])*20
         pixels=emulator.screen.image.convert("RGB").tobytes()
         emulator.screen.image.save(out / "installed-equipment.png")
         press(emulator,"b")
@@ -289,7 +393,7 @@ def check_equipment_overview(build_rom, planner, out):
         assert before == after, "Viewing equipment wrote SRAM"
         select_shipyard(emulator, "BUY EQUIPMENT")
         full_lasers = screen_lines(emulator)
-        assert "NO EQUIPMENT SLOTS" in full_lasers and full_lasers[17] == "B: BACK", full_lasers
+        assert "NO EQUIPMENT SLOTS" in full_lasers and full_lasers[17] == "B: Back", full_lasers
         press(emulator, "a")
         assert screen_lines(emulator) == full_lasers, "Impossible purchase opened confirmation"
         press(emulator, "right")
@@ -304,7 +408,7 @@ def check_equipment_overview(build_rom, planner, out):
         press(emulator, "down")
         press(emulator, "down")
         unavailable = screen_lines(emulator)
-        assert "(not available)" in unavailable and unavailable[17] == "B: BACK", unavailable
+        assert "(not available)" in unavailable and unavailable[17] == "B: Back", unavailable
         press(emulator, "a")
         assert screen_lines(emulator) == unavailable
         after = bytes(emulator.memory[0, 0xA000:0xBFFF]) + bytes([emulator.memory[0, 0xBFFF]])
@@ -345,12 +449,18 @@ def main(build_rom, planner):
         select_shipyard(emulator, "CREW")
         rows = screen_lines(emulator)
         assert "Berths: 1/1" in rows and "Wages: 24 cr/warp" in rows, rows
-        assert ">PILOT     ABOARD" in rows and "Current skill: 7" in rows, rows
-        assert "A DISMISS  B BACK" in rows, rows
+        assert "Current skill: 7" in rows, rows
+        assert_berth_icons(emulator,3,1,1,2)
+        assert_contract_panel(emulator,0,[7,5,5,5],{0})
+        before=cartridge(emulator)
+        assert "A: Dismiss B: Back" in rows, rows
         emulator.screen.image.save(out / "saved-crew-contract.png")
         press(emulator, "down")
         vacant_role = screen_lines(emulator)
-        assert vacant_role[17] == "B BACK", vacant_role
+        assert vacant_role[17] == "B: Back", vacant_role
+        assert_contract_panel(emulator,1,[7,5,5,5],{0})
+        assert cartridge(emulator)==before, "Contract browsing wrote SRAM"
+        emulator.screen.image.save(out / "saved-crew-vacant-role.png")
         press(emulator, "a")
         assert screen_lines(emulator) == vacant_role, "A on a vacant role must do nothing"
         press(emulator, "up")
@@ -366,6 +476,7 @@ def main(build_rom, planner):
         assert cash_line in screen_lines(emulator)
         emulator.stop()
     verify_named_crew(build_rom, planner, out)
+    verify_identity_overlay(build_rom,planner,out)
     check_equipment_overview(build_rom, planner, out)
     print("PASS: ship sprites, saved crew restoration, named hiring and persistent dismissal")
 

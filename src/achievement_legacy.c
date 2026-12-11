@@ -1,6 +1,6 @@
 /* Shared cartridge/host legacy survey rules. GPL-2.0-or-later */
 #ifdef __SDCC
-#pragma bank 74
+#pragma bank 89
 #endif
 #include "achievement_legacy.h"
 #include "career.h"

@@ -155,7 +155,13 @@ class Playthrough:
             self.press("down", settle=64)
         assert self.rows()[14] == world, self.rows()
         self.press("a", settle=28)
-        self.wait_until(lambda rows: rows[3] == f"Target: {world}" and rows[14] == "Confirm voyage?")
+        # Read the completed terminal, not a stale target row. The
+        # legacy confirmation has its prompt at 14; the new layout has
+        # an explicit cost section and graphical action row.
+        self.wait_until(lambda rows: rows[3] == f"Target: {world}" and (
+            (rows[0].startswith("NAVIGATOR") and rows[10]=="VOYAGE COSTS"
+             and rows[15]=="Confirm voyage?" and rows[17]=="A: Warp B: Back")
+            or (rows[14]=="Confirm voyage?" and rows[16]=="A: WARP B: BACK")))
         self.press("a", settle=100)
         for _ in range(200):
             lines = self.wait_until(
@@ -176,7 +182,7 @@ class Playthrough:
 
     def service_ship(self):
         self.hub_option("SHIPYARD")
-        lines = self.wait_until(lambda rows: "SHIPYARD" in rows[2] and rows[17] == "A SELECT  B BACK")
+        lines = self.wait_until(lambda rows: "SHIPYARD" in rows[2] and rows[17] == "A: Select B: Back")
         if self.needs_service(lines[5]):
             if not lines[8].startswith(">"):
                 assert lines[9].startswith(">"), lines

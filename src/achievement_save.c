@@ -1,7 +1,7 @@
 /* Achievement record helpers in a dedicated bank; the codec owns CRC and
  * publication order. GPL-2.0-or-later */
 #ifdef __SDCC
-#pragma bank 67
+#pragma bank 82
 #endif
 #include "achievement_save.h"
 #include "career.h"

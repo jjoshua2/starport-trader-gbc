@@ -2,6 +2,7 @@
 #ifdef __SDCC
 #pragma bank 15
 #endif
+#include "ui_controls.h"
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "shipyard_ui.h"
@@ -66,6 +67,6 @@ void st_draw_ship_offer(const STGame *g,uint8_t chosen_ship,uint8_t confirm,uint
         gotoxy(0,16);
         if(confirm)printf("A: CONFIRM TRADE");
         else printf("SEL: SHOWROOM");
-        gotoxy(0,17);printf("A: OK   B: BACK");
+        st_ui_action_footer(confirm?ST_CTL_CONFIRM:ST_CTL_SELECT,confirm?ST_CTL_CANCEL:ST_CTL_BACK,6u);
         if(!choosing)st_draw_ship_portrait(chosen_ship);
 }

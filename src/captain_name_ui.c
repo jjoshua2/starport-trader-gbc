@@ -1,5 +1,6 @@
 /* Banked name picker and retained custom editor. GPL-2.0-or-later */
 #pragma bank 13
+#include "ui_controls.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -162,7 +163,7 @@ void st_draw_name_editor(void) __banked {
         gotoxy(0,12);printf("U/D: CHANGE LETTER");
         draw_duplicate(14u);
         gotoxy(0,15);printf("A: ACCEPT NAME");
-        gotoxy(0,17);printf("B: CANCEL");
+        st_ui_action_footer(ST_CTL_NONE,ST_CTL_CANCEL,7u);
         return;
     }
     gotoxy(0,0);printf("CHOOSE CAPTAIN");
@@ -175,7 +176,7 @@ void st_draw_name_editor(void) __banked {
     gotoxy(0,12);printf("START: REFRESH");
     gotoxy(0,13);printf("SELECT: CUSTOM");
     draw_duplicate(15u);
-    gotoxy(0,17);printf("A: ACCEPT B: BACK");
+    st_ui_action_footer(ST_CTL_ACCEPT,ST_CTL_BACK,7u);
 }
 void st_name_picker_prepare(char *name,uint32_t seed,uint8_t has_save) __banked {
     uint8_t f[ST_CAPTAIN_NAME_CHOICES],l[ST_CAPTAIN_NAME_CHOICES],i;

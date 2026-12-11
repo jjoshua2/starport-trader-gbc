@@ -2,24 +2,26 @@ name: Art-first quest batch 8 native review
 on:
   pull_request:
     paths:
+      - 'src/news_art_compact.c'
+      - 'src/news_art_tiles.h'
       - 'src/monster_reward_offer*'
       - 'src/dragonfly_reward_offer*'
       - 'src/scarab_destroyed_offer*'
       - 'src/quest_bank_*'
       - 'scripts/verify_quest_bank.py'
-      - 'tests/emulator_career_planner.c'
       - 'src/quest_scene*'
       - 'scripts/quest_scene*'
-      - 'Makefile'
       - 'src/event_art.c'
       - 'src/campaign_ui.c'
-      - 'scripts/emulator_campaign_test.py'
-      - 'scripts/emulator_defeat_test.py'
       - 'src/quest_offer_draw.h'
       - 'scripts/emulator_quest_offers_review.py'
       - 'scripts/generate_quest_offer_tiles.mjs'
       - '.github/workflows/quest-batch8-review.yml'
   workflow_dispatch:
+  # The ordinary production suite exercises every quest on each PR;
+  # historical A/B profiles get a staggered weekly audit of shared changes.
+  schedule:
+    - cron: '33 8 * * 0'
 permissions:
   contents: read
 concurrency:

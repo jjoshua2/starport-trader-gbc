@@ -1,5 +1,5 @@
 /* Native GBC achievement pages. GPL-2.0-or-later */
-#pragma bank 65
+#pragma bank 80
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include "achievement_ui_gb.h"

@@ -40,3 +40,22 @@ A green emulator build is software evidence, not a physical cartridge pass. Neve
 - [ ] Physical verification of all four independent SRAM banks: controller selection, isolation, shared rankings, per-slot legacy, reboot, replacement and corruption rollback. These are already exercised in software tests.
 
 CI's `starport-gbc-linker-debug` artifact includes `rom-bank-budget.json`, with the exact linked code length and contiguous tail space for every 16 KiB ROM bank, tied to the tested ROM hash and source commit. Use those per-bank limits when integrating art; the fixed-bank tail excludes unused header/vector gaps and is not total free ROM. Linker warnings remain fatal.
+
+### #393 trade and graphical action review (pending)
+- [ ] Exact candidate builds without bank overlap and passes the unchanged gameplay/controller acceptance suite.
+- [ ] Native screenshots for all ten buy and sell panels, checking distinct art, full labels and numeric alignment; quantity-only updates preserve static art and footer; Cancel changes neither market data nor SRAM.
+- [ ] Shared action footer review on migrated menus; check palette ownership and title/map/dock/story exceptions individually. Coordinate overlapping #388 changes before merge.
+
+- #393 evidence at `64dcf538`: all 20 candidate panels captured and controller checks passed. The baseline decoder and ordinary-font linker dependency were fixed subsequently; require a successful fresh comparison and combined-font build before acceptance. See [native capture run](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/48573012544).
+
+- Native comparison at `63f531a`: passed, and full ordinary build/controller suite passed; remaining market benchmark failures traced to stale Dump footer expectation. Main subsequently split the renderer into bank 31 and merged audio. Reapply both UI call sites in `main_render.c` and move shared control art to bank 28; the integrated candidate must be compiled and revalidated.
+
+- [ ] Stacked newspaper candidate: verify original #385 focus contrast, twenty pixel-identical trade panels, actual newspaper cover/article keycaps and paired original semantics, one-charge/reboot route, font variants, page/scan latency and bank budget. Reconcile remaining #388-wide label changes and stacked equipment PRs explicitly before final acceptance.
+
+- #399 verified at `1736566`: 20 native newspaper comparisons and 20 unchanged trade panels; page/scan gains and one-payment rereads. Latest candidate also requires independent original-traversal and guard-byte checks plus native per-row newspaper contrast and all eight original #385 focus-state pixel comparisons. Do not substitute a prior green run for the new head or claim physical-display verification.
+
+- #399 focus test correction: preserve the inherited service heading footer (palette 1, measured 6.796:1) exactly; tips and Options must meet the stronger shared neutral-footer 12:1 standard. Do not lower the original selected-row thresholds or relax pixel parity. Fresh native result pending; eventual neutral service footer is a separate review.
+
+- [ ] Flight Academy action-footer follow-up: fresh native ROM and full controller practice route; verify exact graphical glyphs, per-stage labels, palette/contrast, no-op/Cancel semantics, original guide/art, simulated timing and live four-bank SRAM isolation. Inspect actual screenshot atlas before merging; no hardware approval inferred.
+
+- #403 `1bfc80fe`: both complete native practice routes passed, with 14/30-frame fast/medium cadence, four-bank SRAM isolation, pending-save preservation and cold resume. The combined UI and all-port reviews and GCC/Clang jobs also passed. Release capture failed only at its old credits footer label; updated the assertion to the actual Left: Back and graphical B: Back prompts. Integrated the parent's exact focus-test correction without changing runtime code. Fresh full CI remains required.

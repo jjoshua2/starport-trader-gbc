@@ -3,7 +3,7 @@
 #ifdef ST_ACHIEVEMENT_REVIEW
 /* The expanded achievement codec shares bank 7 with the CRC table.
  * Keep it intact; relocate only the independently banked encounter UI. */
-#pragma bank 70
+#pragma bank 85
 #else
 #pragma bank 7
 #endif

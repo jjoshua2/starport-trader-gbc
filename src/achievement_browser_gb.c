@@ -1,7 +1,7 @@
 /* Actual game menu adapter; input is private to the modal browser and
  * the caller redraws its original page on return. GPL-2.0-or-later */
 #ifdef ST_ACHIEVEMENT_REVIEW
-#pragma bank 69
+#pragma bank 84
 #include <gb/gb.h>
 #include "achievement_live.h"
 #include "achievement_ui_gb.h"

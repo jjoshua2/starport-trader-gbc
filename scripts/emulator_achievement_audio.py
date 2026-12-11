@@ -66,9 +66,9 @@ def audio_boot(rom):
 def configure(p, muted):
     open_title_menu(p)
     press(p, "right")
-    expect(p, "SEL: MUSIC ON")
+    expect(p, "Select: Music ON")
     press(p, "select")
-    expect(p, "SEL: MUSIC OFF")
+    expect(p, "Select: Music OFF")
     press(p, "b")
     if muted:
         open_title_menu(p)

@@ -13,6 +13,7 @@ static int mock_putchar(int c){return c;}
 void st_audio_play(uint8_t cue){(void)cue;}
 void st_ui_colors_begin(uint8_t dark){(void)dark;}
 void st_ui_color_row(uint8_t row,uint8_t role){(void)row;(void)role;}
+void st_ui_action_footer(uint8_t a,uint8_t b,uint8_t slot){(void)a;(void)b;(void)slot;}
 /* Exercise the same one-shot completion event consumed by the game. */
 static void input(STAchievementState *s,uint8_t key,uint8_t hit){
     mock_keys=key;

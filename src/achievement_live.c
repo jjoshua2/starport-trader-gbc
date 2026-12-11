@@ -3,7 +3,7 @@
  * GPL-2.0-or-later */
 #ifdef ST_ACHIEVEMENT_REVIEW
 #ifdef __SDCC
-#pragma bank 69
+#pragma bank 84
 #endif
 #include <string.h>
 #include <gb/gb.h>

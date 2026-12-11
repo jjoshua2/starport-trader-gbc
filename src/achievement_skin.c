@@ -1,6 +1,6 @@
 /* Original native 2bpp icon set and decorative tiles. GPL-2.0-or-later */
 #ifdef __SDCC
-#pragma bank 65
+#pragma bank 80
 #endif
 #include "achievement_skin.h"
 #define C(r,g,b) ((r)|((g)<<5)|((b)<<10))

@@ -3,6 +3,7 @@
  * overflow of bank 2 in both production and the full quest-seed reference.
  * Rare service tips remain in their separate bank-4 module. */
 #pragma bank 30
+#include "ui_controls.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -15,6 +16,7 @@ ST_PROFILE_POINT(hub_done)
 
 #include "service_ui.h"
 #include "crew.h"
+#include "personnel_art.h"
 #include "galaxy_render.h"
 #include "encounter_ui.h"
 #include "ui_colors.h"
@@ -71,8 +73,8 @@ static void shipyard_values(const STGame *g){
     st_draw_ship_gauges(g);
 }
 #endif
-static void ship_feedback_line(uint8_t status){
-    gotoxy(0,15);
+static void ship_feedback_at(uint8_t row,uint8_t status){
+    gotoxy(0,row);
     if(status==ST_TRADE_OK)printf("DONE");
     else if(status==ST_TRADE_NO_FUNDS)printf("NOT ENOUGH CREDITS");
     else if(status==ST_TRADE_NO_SPACE)printf("CARGO TOO FULL");
@@ -81,7 +83,9 @@ static void ship_feedback_line(uint8_t status){
     else if(status==ST_TRADE_UNAVAILABLE)printf("NOT SOLD HERE");
 }
 
-static const char *const skill_names[4]={"PILOT","FIGHTER","TRADER","ENGINEER"};
+static void ship_feedback_line(uint8_t status){ship_feedback_at(15u,status);}
+
+static const char *const skill_names[4]={"Pilot","Fighter","Trader","Engineer"};
 static const char *const ship_actions[ST_SHIPYARD_ACTION_COUNT]={"FILL FUEL","REPAIR HULL","BUY SHIP","BUY EQUIPMENT","SELL EQUIPMENT","CREW"};
 /* The controller passes only WRAM state and scalar selections. Keep these
  * complete renderers in bank 30, not the near-full controller bank 5. */
@@ -105,7 +109,7 @@ void st_draw_shipyard_menu(const STGame *g,uint8_t selected,uint8_t feedback,uin
     st_draw_ship_service_hint(g,selected);
     ship_feedback_line(feedback);
     gotoxy(0,16);printf("R: SERVICE SEL: GEAR");
-    gotoxy(0,17);printf("A SELECT  B BACK");
+    st_ui_action_footer(ST_CTL_SELECT,ST_CTL_BACK,6u);
 }
 #ifndef ST_SERVICE_REDRAW_REFERENCE
 /* Same shipyard, after a direct fuel/repair command; the menu, header,
@@ -117,20 +121,68 @@ void st_refresh_shipyard(const STGame *g,uint8_t selected,uint8_t feedback) ST_G
     ship_feedback_line(feedback);
 }
 #endif
+/* Owner-selected B: bordered role badges and aligned two-line instruments. */
+static const palette_color_t crew_card[4]={
+    RGB(1,4,9),RGB(4,10,16),RGB(9,19,25),RGB(20,29,31)
+};
+static const palette_color_t crew_selected_meter[4]={
+    RGB(4,11,17),RGB(10,18,24),RGB(17,31,21),RGB(17,31,21)
+};
 void st_draw_crew_contracts(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED {
-    uint8_t i;
-    gotoxy(0,3);printf("CREW CONTRACTS");
-    gotoxy(0,5);printf("Berths: %u/%u",(unsigned)st_crew_occupied_berths(g),
-                      (unsigned)st_crew_capacity(g->ship_type));
-    gotoxy(0,6);printf("Wages: %u cr/warp",(unsigned)st_crew_wages(g));
-    for(i=0;i<ST_CREW_ROLES;i++){
-        gotoxy(0,(uint8_t)(8u+i));printf("%c%s",i==selected?'>':' ',skill_names[i]);
-        gotoxy(11,(uint8_t)(8u+i));
-        if(st_crew_has_role(g,i))printf("ABOARD");
+    uint8_t i,j,row,value,remaining,aboard,role,tile,used=st_crew_occupied_berths(g);
+    uint8_t cap=st_crew_capacity(g->ship_type);
+    st_ui_colors_begin(1u);
+    set_bkg_palette(7u,1u,crew_card);
+    set_bkg_palette(5u,1u,crew_selected_meter);
+    gotoxy(0,0);printf("CREW CONTRACTS");
+    st_ui_color_row(0u,ST_UI_HEADING);
+    st_ui_color_row(1u,ST_UI_INFO);
+    gotoxy(0,3);printf("Berths: %u/%u",(unsigned)used,(unsigned)cap);
+    st_ui_color_row(3u,ST_UI_INFO);
+    st_personnel_draw_berths(3u,used,cap,ST_UI_INFO);
+    gotoxy(0,4);printf("Wages: %u cr/warp",(unsigned)st_crew_wages(g));
+    st_ui_color_row(4u,ST_UI_CAUTION);
+    st_personnel_load_roles();
+    fill_bkg_rect(0u,5u,20u,1u,76u);
+    fill_bkg_rect_attributes(0u,5u,20u,1u,0x0fu);
+    VBK_REG=VBK_TILES;
+    for(i=0u;i<ST_CREW_ROLES;i++){
+        row=6u+2u*i;
+        value=st_game_effective_skill(g,i);
+        aboard=st_crew_has_role(g,i);
+        gotoxy(0,row);putchar(i==selected?'>':' ');
+        gotoxy(3u,row);printf("%s",skill_names[i]);
+        gotoxy(13u,row);printf("%s",aboard?"ABOARD":"Vacant");
+        gotoxy(3u,row+1u);printf("Skill");
+        gotoxy(value<10u?9u:8u,row+1u);printf("%u",(unsigned)value);
+        if(i==selected){
+            st_ui_color_row(row,ST_UI_HEADING);
+            st_ui_color_row(row+1u,ST_UI_HEADING);
+        }
+        if(aboard)fill_bkg_rect_attributes(13u,row,6u,1u,i==selected?5u:ST_UI_GOOD);
+        role=i==selected?ST_UI_HEADING:7u;
+        tile=60u+4u*i;
+        VBK_REG=VBK_TILES;
+        for(j=0u;j<4u;j++){
+            set_bkg_tile_xy(1u+(j&1u),row+(j>>1),tile+j);
+            set_bkg_attribute_xy(1u+(j&1u),row+(j>>1),0x08u|role);
+        }
+        remaining=value;
+        role=i==selected?5u:ST_UI_GOOD;
+        for(j=0u;j<10u;j++){
+            uint8_t n=remaining>=2u?2u:remaining;
+            set_bkg_tile_xy(10u+j,row+1u,25u+n);
+            set_bkg_attribute_xy(10u+j,row+1u,0x08u|role);
+            remaining-=n;
+        }
+        VBK_REG=VBK_TILES;
     }
-    gotoxy(0,13);printf("Current skill: %u",(unsigned)st_game_effective_skill(g,selected));
-    ship_feedback_line(feedback);
-    gotoxy(0,17);printf("%s",st_crew_has_role(g,selected) ? "A DISMISS  B BACK" : "B BACK");
+    gotoxy(0,15);printf("Current skill: %u",(unsigned)st_game_effective_skill(g,selected));
+    st_ui_color_row(15u,ST_UI_INFO);
+    ship_feedback_at(16u,feedback);
+    if(feedback==ST_TRADE_OK)st_ui_color_row(16u,ST_UI_GOOD);
+    else if(feedback!=ST_TRADE_NONE)st_ui_color_row(16u,ST_UI_CAUTION);
+    st_ui_action_footer(st_crew_has_role(g,selected)?ST_CTL_DISMISS:ST_CTL_NONE,ST_CTL_BACK,6u);
 }
 
 void st_draw_ship_service_hint(const STGame *g,uint8_t choice) ST_GAME_BANKED {
@@ -150,7 +202,7 @@ void st_draw_ship_service_hint(const STGame *g,uint8_t choice) ST_GAME_BANKED {
 }
 /* Shared slim gauges, bank-0 tiles 204..212; landscape owns bank 1. */
 static const palette_color_t dock_selected[4]={
-    RGB(7,17,22),RGB(13,22,25),RGB(25,28,27),RGB(31,31,26)
+    RGB(4,11,15),RGB(13,22,25),RGB(25,28,27),RGB(31,31,26)
 };
 static void dock_gauge(uint8_t x,uint8_t row,uint16_t value,uint16_t cap){
     uint8_t band=st_gauge_band(value,cap);
@@ -237,7 +289,7 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
     if(q.fuel||q.hull)printf("A: CONFIRM SERVICE");
     else if(g->fuel>=st_game_fuel_tanks(g)&&g->hull>=st_game_hull_max(g))printf("Ship fully serviced");
     else printf("No selected service");
-    gotoxy(0,17);printf("B: BACK");
+    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x81u);
     st_ui_color_row(4u,ST_UI_INFO);
     st_ui_color_row(14u,ST_UI_INFO);
     if(serviced)st_ui_color_row(15u,ST_UI_GOOD);
@@ -326,7 +378,7 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
         gotoxy(0,11);printf("Auto uses surplus");
     }
     service_quotes(g,choice,serviced);
-    gotoxy(0,17);printf("B: BACK");
+    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x81u);
     st_ui_color_row(4u,ST_UI_INFO);
     st_ui_color_row(14u,ST_UI_INFO);
     dock_status(g,7u);

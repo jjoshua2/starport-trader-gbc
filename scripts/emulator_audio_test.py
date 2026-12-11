@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the Game Boy Color soundtrack, effects and sound settings."""
 from pathlib import Path
+import re
 import shutil
 import sys
 from tempfile import TemporaryDirectory
@@ -19,7 +20,11 @@ NR22 = 0xFF17
 TRADE_ENVELOPE = 0x53
 DENIED_ENVELOPE = 0x61
 SAVE_ENVELOPE = 0x46
-STEREO_CHANNELS_1_TO_3 = 0x77
+STEREO_CHANNELS_ALL = 0xFF
+CHANNEL_4_ACTIVE = 0x08
+NR43 = 0xFF22
+WARP_NOISE = 0x55
+COMBAT_NOISE = 0x2B
 CHANNEL_2_ACTIVE = 0x02
 MUSIC_ACTIVE = 0x05
 MASTER_ENABLE = 0x80
@@ -27,6 +32,35 @@ DOCK_ENVELOPE = 0x35
 ENCOUNTER_ENVELOPE = 0x23
 TITLE_ENVELOPE = 0x34
 NAVIGATION_ENVELOPE = 0x24
+
+
+def check_score_lengths():
+    """Each scene has a bounded, phase-aligned lead/bass loop."""
+    source = (Path(__file__).resolve().parents[1] / "src/audio.c").read_text()
+    themes = re.findall(r"\{(\w+)_melody,\s*\1_bass,\s*0x[0-9a-f]+u,\s*(\d+)u\}", source)
+    assert len(themes) == 8, themes
+    extended = {"dock": 960, "encounter": 320, "title": 400, "navigation": 384, "quest": 448}
+    for name, total in themes:
+        for voice in ("melody", "bass"):
+            score = re.search(r"static const STMusicNote " + name + "_" + voice +
+                              r"\[\] = \{([\s\S]*?)\};", source)
+            assert score is not None, (name, voice)
+            notes = re.findall(r"\{([^,]+),\s*(\d+)u\}", score[1])
+            assert notes[-1] == ("0u", "0"), (name, voice, notes[-1])
+            durations = [int(duration) for _, duration in notes[:-1]]
+            assert all(1 <= n <= 64 for n in durations), (name, voice, durations)
+            assert sum(durations) == int(total), (name, voice, sum(durations), total)
+            if name in extended:
+                boundary = extended[name]
+                assert int(total) == 2 * boundary, (name, total)
+                elapsed, split = 0, None
+                for i, duration in enumerate(durations):
+                    elapsed += duration
+                    if elapsed == boundary:
+                        split = i + 1
+                        break
+                assert split is not None, (name, voice, "missing A/B boundary")
+                assert notes[:split] != notes[split:-1], (name, voice, "B is just a repeated A")
 
 
 def tick_for_audio(emu, frames):
@@ -80,7 +114,7 @@ def check_dock_and_encounter(rom):
     try:
         for _ in range(420):
             emu.tick(render=False)
-            if emu.memory[NR51] == STEREO_CHANNELS_1_TO_3:
+            if emu.memory[NR51] == STEREO_CHANNELS_ALL:
                 break
         else:
             raise AssertionError("Title did not initialize Game Boy audio")
@@ -97,7 +131,7 @@ def check_dock_and_encounter(rom):
         emu.tick(45, render=False)
         assert not (emu.memory[NR52] & CHANNEL_2_ACTIVE), "Title motif did not finish"
         check_music(emu, TITLE_ENVELOPE)
-        emu.tick(410, render=False)
+        emu.tick(810, render=False)  # Complete extended 800-frame title loop.
         check_music(emu, TITLE_ENVELOPE)
         open_title_menu(emu)
         tap(emu, "b")
@@ -115,7 +149,7 @@ def check_dock_and_encounter(rom):
         press(emu, "a", settle=6000)
         assert "Credits: 1000" in screen_lines(emu)
         check_music(emu, DOCK_ENVELOPE)
-        emu.tick(970, render=False)  # One complete 960-frame loop.
+        emu.tick(1930, render=False)  # One complete extended 1920-frame dock loop.
         check_music(emu, DOCK_ENVELOPE)
 
         open_hub_option(emu, "MARKET")
@@ -145,9 +179,9 @@ def check_music_off(rom):
         emu.tick(420, render=False)
         open_title_menu(emu)
         press(emu, "right")
-        assert "SEL: MUSIC ON" in screen_lines(emu)
+        assert "Select: Music ON" in screen_lines(emu)
         press(emu, "select")
-        assert "SEL: MUSIC OFF" in screen_lines(emu)
+        assert "Select: Music OFF" in screen_lines(emu)
         press(emu, "b")
         tap(emu, "b")  # Master mute and unmute must preserve music-off.
         tap(emu, "b")
@@ -164,6 +198,64 @@ def check_music_off(rom):
         press(emu, "b")
         expect_effect(emu, "start", SAVE_ENVELOPE)
         assert not (emu.memory[NR52] & MUSIC_ACTIVE)
+    finally:
+        emu.stop(save=False)
+
+
+def expect_noise(emu, button, polynomial):
+    """Real controller action, independently active pulse/noise channels."""
+    active = 0
+    overlap = audible = False
+    emu.button_press(button)
+    for i in range(120):
+        emu.tick(render=False)
+        if i == 2:
+            emu.button_release(button)
+        state = emu.memory[NR52]
+        if state & CHANNEL_4_ACTIVE:
+            active += 1
+            assert emu.memory[NR43] == polynomial, (hex(emu.memory[NR43]), hex(polynomial))
+            overlap |= bool(state & CHANNEL_2_ACTIVE)
+            audible |= bool(emu.sound.ndarray.any())
+        assert not (state & MUSIC_ACTIVE), "Music leaked into the practice drill"
+    assert 1 <= active <= 20, ("Noise length", active)
+    assert overlap and audible, "Noise did not layer with the pulse effect"
+    assert not (emu.memory[NR52] & CHANNEL_4_ACTIVE), "Noise channel stuck on"
+
+
+def check_practice_noise(rom, muted=False):
+    """Deterministic flight drill, no fabricated encounter or memory writes."""
+    emu = start(rom)
+    try:
+        emu.tick(420, render=False)
+        open_title_menu(emu)
+        if muted:
+            press(emu, "b")
+            assert not (emu.memory[NR52] & MASTER_ENABLE)
+        press(emu, "right")
+        press(emu, "select")
+        assert "Select: Music OFF" in screen_lines(emu)
+        before = cartridge(emu)
+        for button in ("down", "left", "a", "a", "right", "a"):
+            press(emu, button)
+        assert any("WARP TO" in line for line in screen_lines(emu))
+        if muted:
+            assert not tap(emu, "a"), "Muted warp produced audio"
+            assert not (emu.memory[NR52] & (MASTER_ENABLE | CHANNEL_4_ACTIVE))
+            emu.tick(180, render=False)
+            assert "TRAINING PORT B" in screen_lines(emu)
+            assert cartridge(emu) == before
+            return
+        expect_noise(emu, "a", WARP_NOISE)
+        assert "TRAINING PORT B" in screen_lines(emu)
+        # Sell the one unit, service the training ship, fit the laser.
+        for button in ("left", "right", "a", "a", "a", "a", "a", "a"):
+            press(emu, button)
+        assert "PRACTICE CONTACT" in screen_lines(emu), screen_lines(emu)
+        expect_noise(emu, "a", COMBAT_NOISE)
+        assert "AUTO PAUSED" in screen_lines(emu)
+        assert cartridge(emu) == before, "Audio practice changed a real save"
+        assert not tick_for_audio(emu, 30), "Effects stayed audible after the drill action"
     finally:
         emu.stop(save=False)
 
@@ -186,7 +278,7 @@ def check_persistence(rom):
     press(emu,"right")
     press(emu,"select")
     press(emu,"a")
-    assert "SEL: MUSIC OFF" in screen_lines(emu)
+    assert "Select: Music OFF" in screen_lines(emu)
     assert "Reduced motion: ON" in screen_lines(emu)
     press(emu,"b")
     press(emu,"up")
@@ -205,14 +297,14 @@ def check_persistence(rom):
     assert not (emu.memory[NR52]&MASTER_ENABLE)
     assert_title_slot(emu,1)
     press(emu,"right")
-    assert "SEL: MUSIC OFF" in screen_lines(emu)
+    assert "Select: Music OFF" in screen_lines(emu)
     assert "Reduced motion: ON" in screen_lines(emu)
-    assert "START: CREDITS" in screen_lines(emu)
+    assert "Start: Credits" in screen_lines(emu)
     press(emu,"start")
     rows=screen_lines(emu)
     for label in ("CREDITS & LICENSE","STARPORT TRADER","Trader, Palm 1.2.2",
                   "(C) 2000-2005","Pieter Spronck","GPL-2.0-or-later",
-                  "No warranty.","Source with ROM.","B / LEFT: BACK"):
+                  "No warranty.","Source with ROM.","Left: Back","B: Back"):
         assert label in rows, (label,rows)
     press(emu,"a")  # Credits cannot start a game or toggle settings.
     assert "CREDITS & LICENSE" in screen_lines(emu)
@@ -223,14 +315,14 @@ def check_persistence(rom):
     press(emu,"start")
     press(emu,"b")
     assert "FLIGHT CONTROLS" in screen_lines(emu)
-    assert "SEL: MUSIC OFF" in screen_lines(emu)
+    assert "Select: Music OFF" in screen_lines(emu)
     assert "Reduced motion: ON" in screen_lines(emu)
     assert cartridge(emu)==after, "Passive boot/credits/browsing wrote SRAM"
     press(emu,"b")
     press(emu,"b")
     assert emu.memory[NR52]&MASTER_ENABLE
     press(emu,"right")
-    assert "SEL: MUSIC OFF" in screen_lines(emu), "Unmute changed music"
+    assert "Select: Music OFF" in screen_lines(emu), "Unmute changed music"
     emu.stop(save=False)
     # Any one flipped bit in either codeword must be rejected. The other
     # field remains independent and neither fault may repair/write on boot.
@@ -246,7 +338,7 @@ def check_persistence(rom):
             assert ("B: SOUND ON" in rows)==(offset==settings),rows
             press(emu,"right")
             rows=screen_lines(emu)
-            assert ("SEL: MUSIC ON" in rows)==(offset==settings),rows
+            assert ("Select: Music ON" in rows)==(offset==settings),rows
             assert ("Reduced motion: ON" in rows)==(offset==selector),rows
             assert cartridge(emu)==bytes(raw), "Invalid metadata changed SRAM on boot"
             emu.stop(save=False)
@@ -254,15 +346,18 @@ def check_persistence(rom):
 
 
 def main(build_rom):
+    check_score_lengths()
     with TemporaryDirectory(prefix="starport-audio-") as temp:
         rom = Path(temp) / "soundtrack.gbc"
         shutil.copyfile(build_rom, rom)
         check_dock_and_encounter(rom)
         check_music_off(rom)
+        check_practice_noise(rom)
+        check_practice_noise(rom, muted=True)
         persistent=Path(temp)/"persistent.gbc"
         shutil.copyfile(build_rom,persistent)
         check_persistence(persistent)
-    print("PASS: title/menu cues, title/navigation/dock/encounter music, bank/save effects, music toggle and mute")
+    print("PASS: title/menu cues, looping scene music, bank/save effects, pulse+noise drill, music toggle and mute")
 
 
 if __name__ == "__main__":
