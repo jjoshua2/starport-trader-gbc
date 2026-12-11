@@ -83,7 +83,7 @@ static uint32_t cargo_reserve(const STGame *g){
     while(left){
         best=0u;chosen=ST_GOODS;
         for(i=0u;i<ST_GOODS;i++){
-            uint16_t price=g->buy_price[i];
+            uint16_t price=st_game_port_buy_price(g,i);
             if(!(seen&(1u<<i)) && world->stock[i] && price && (!best || price<best)){
                 best=price;chosen=i;
             }

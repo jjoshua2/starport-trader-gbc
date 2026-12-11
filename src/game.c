@@ -109,8 +109,6 @@ void st_game_quotes(STGame *g) ST_GAME_BANKED {
             if(market.tech<st_goods[i].tech_production ||
 #ifdef ST_CHALLENGE_LAB
                !st_lab_export_allowed(g->galaxy.systems[g->current].x,i) ||
-#elif defined(ST_ACHIEVEMENT_REVIEW)
-               !st_scenario_export(g->galaxy.scenario,g->galaxy.systems[g->current].x,i) ||
 #endif
                (i==ST_GOOD_CRYSTALS && !st_politics[market.politics].crystals_ok) ||
                (i==ST_GOOD_BLASTERS && !st_politics[market.politics].blasters_ok)){

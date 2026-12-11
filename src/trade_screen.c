@@ -12,7 +12,7 @@ static uint8_t market_offer(const STGame *g,uint8_t good,uint8_t selling,
     uint16_t price,space;
     if(!g || good>=ST_GOODS)return ST_MARKET_NO_QUOTE;
     if(!selling && g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL)return ST_MARKET_DEBT;
-    price=selling?g->sell_price[good]:g->buy_price[good];
+    price=selling?g->sell_price[good]:st_game_port_buy_price(g,good);
     if(!price)return ST_MARKET_NO_QUOTE;
     if(selling){
         *units=g->cargo[good];
@@ -37,7 +37,7 @@ uint8_t st_trade_screen_max_quantity(const STGame *g,uint8_t good,uint8_t sellin
     uint32_t funds;
     if(market_offer(g,good,selling,&n,&funds)!=ST_MARKET_READY)return 0u;
     if(!selling){
-        price=g->buy_price[good];
+        price=st_game_port_buy_price(g,good);
         /* Avoid a 32-bit division when all selected units are affordable;
          * otherwise the quotient is already strictly below n. */
         if(funds<(uint32_t)n*price)n=(uint16_t)(funds/price);

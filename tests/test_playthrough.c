@@ -1096,7 +1096,7 @@ static uint32_t hull_margin(unsigned model,unsigned bays,uint32_t cash,unsigned 
         uint16_t remaining[ST_GOODS];
         int64_t profit[ST_GOODS];
         for(i=0u;i<ST_GOODS;i++){
-            uint32_t ask=g.buy_price[i];
+            uint32_t ask=st_game_port_buy_price(&g,i);
             remaining[i]=g.galaxy.systems[g.current].stock[i];
             profit[i]=!ask || controlled(i)?0:
                 (int64_t)forecast_bid(to,i)-ask-(int64_t)ask*chance*loss/10000000;
@@ -1104,12 +1104,12 @@ static uint32_t hull_margin(unsigned model,unsigned bays,uint32_t cash,unsigned 
         while(room && funds){
             unsigned good=ST_GOODS;
             int64_t gain=0;
-            for(i=0u;i<ST_GOODS;i++)if(remaining[i] && profit[i]>gain && g.buy_price[i]<=funds){
+            for(i=0u;i<ST_GOODS;i++)if(remaining[i] && profit[i]>gain && st_game_port_buy_price(&g,i)<=funds){
                 gain=profit[i];good=i;
             }
             if(good==ST_GOODS)break;
-            {uint32_t n=min32(room,min32(remaining[good],funds/g.buy_price[good]));
-             room-=n;funds-=n*g.buy_price[good];remaining[good]-=(uint16_t)n;total+=gain*n;}
+            {uint32_t n=min32(room,min32(remaining[good],funds/st_game_port_buy_price(&g,good)));
+             room-=n;funds-=n*st_game_port_buy_price(&g,good);remaining[good]-=(uint16_t)n;total+=gain*n;}
         }
         total-=cost+st_game_next_service_cost(&g)+chance/80u;
         if(total>best)best=(uint32_t)total;
@@ -1373,7 +1373,7 @@ static int64_t mixed_plan(unsigned to,uint32_t funds,uint16_t out[ST_GOODS],unsi
     unsigned i;
     memset(out,0,ST_GOODS*sizeof(*out));
     for(i=0u;i<ST_GOODS;i++){
-        uint32_t ask=g.buy_price[i];
+        uint32_t ask=st_game_port_buy_price(&g,i);
         unit[i]=0;
         if(!ask || !g.galaxy.systems[g.current].stock[i] ||
            (controlled(i) && (policy!=PIRATE || g.credits<8000u)))continue;
@@ -1383,15 +1383,15 @@ static int64_t mixed_plan(unsigned to,uint32_t funds,uint16_t out[ST_GOODS],unsi
     while(room && funds){
         unsigned best=ST_GOODS;
         int64_t best_value=0;
-        for(i=0u;i<ST_GOODS;i++)if(unit[i]>0 && g.buy_price[i]<=funds &&
+        for(i=0u;i<ST_GOODS;i++)if(unit[i]>0 && st_game_port_buy_price(&g,i)<=funds &&
            out[i]<g.galaxy.systems[g.current].stock[i]){
-            int64_t value=ratio?unit[i]*65536/g.buy_price[i]:unit[i];
+            int64_t value=ratio?unit[i]*65536/st_game_port_buy_price(&g,i):unit[i];
             if(value>best_value){best_value=value;best=i;}
         }
         if(best==ST_GOODS)break;
-        {uint32_t n=min32(room,funds/g.buy_price[best]);
+        {uint32_t n=min32(room,funds/st_game_port_buy_price(&g,best));
          n=min32(n,g.galaxy.systems[g.current].stock[best]-out[best]);
-         out[best]+=(uint16_t)n;room-=n;funds-=n*g.buy_price[best];
+         out[best]+=(uint16_t)n;room-=n;funds-=n*st_game_port_buy_price(&g,best);
          total+=unit[best]*n;used+=n;
         }
     }
@@ -1488,9 +1488,9 @@ static int resilient_depart(unsigned preferred){
        route_exposure(dest) && g.credits>departure_fee(dest)+g.debt/10u+50u){
         /* Cheap ordinary cargo can avoid an empty-hold ransom. */
         unsigned cheap=ST_GOODS;
-        for(i=0u;i<ST_GOODS;i++)if(!controlled(i) && g.buy_price[i] && g.buy_price[i]<=(capital_style()?150u:50u) &&
-           (!capital_style() || g.credits>departure_fee(dest)+g.debt/10u+g.buy_price[i]+30u) &&
-           g.galaxy.systems[g.current].stock[i] && (cheap==ST_GOODS || g.buy_price[i]<g.buy_price[cheap]))cheap=i;
+        for(i=0u;i<ST_GOODS;i++)if(!controlled(i) && st_game_port_buy_price(&g,i) && st_game_port_buy_price(&g,i)<=(capital_style()?150u:50u) &&
+           (!capital_style() || g.credits>departure_fee(dest)+g.debt/10u+st_game_port_buy_price(&g,i)+30u) &&
+           g.galaxy.systems[g.current].stock[i] && (cheap==ST_GOODS || st_game_port_buy_price(&g,i)<st_game_port_buy_price(&g,cheap)))cheap=i;
         if(cheap<ST_GOODS)run(BUY,cheap,0,1u);
     }
     if(run(WARP,dest,0,0)){
@@ -1603,7 +1603,7 @@ static int port(void){
         if(score>best){best=score;dest=to;good=ST_GOODS;qty=0;}
         if(available<=reserve+travel_cost)continue;
         for(i=0;i<ST_GOODS;i++){
-            uint32_t n,ask=g.buy_price[i];
+            uint32_t n,ask=st_game_port_buy_price(&g,i);
             int32_t bid;
             STWorldMarket estimate=g.galaxy.systems[to].market;
             if(!ask || (controlled(i) && policy!=PIRATE))continue;
@@ -1640,8 +1640,8 @@ static int port(void){
         st_game_market_buy_space(&g) && st_politics[g.galaxy.systems[dest].market.politics].pirates &&
         available>route_cost(dest)+reserve+50u){
         unsigned cheap=ST_GOODS;
-        for(i=0;i<ST_GOODS;i++)if(!controlled(i) && g.buy_price[i] && g.buy_price[i]<=50u &&
-            g.galaxy.systems[g.current].stock[i] && (cheap==ST_GOODS || g.buy_price[i]<g.buy_price[cheap]))cheap=i;
+        for(i=0;i<ST_GOODS;i++)if(!controlled(i) && st_game_port_buy_price(&g,i) && st_game_port_buy_price(&g,i)<=50u &&
+            g.galaxy.systems[g.current].stock[i] && (cheap==ST_GOODS || st_game_port_buy_price(&g,i)<st_game_port_buy_price(&g,cheap)))cheap=i;
         if(cheap<ST_GOODS){good=cheap;qty=1u;}
     }
     if(good<ST_GOODS)run(BUY,good,0,qty);
