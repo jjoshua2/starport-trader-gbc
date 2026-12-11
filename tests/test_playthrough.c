@@ -32,6 +32,7 @@
 #include <string.h>
 
 enum { MERCHANT, PIRATE, NAVY, EXPLORER, POLICIES };
+enum { HORNET=6 }; /* Ship catalog index for the patrol policy. */
 static const char *const names[]={"merchant","pirate","navy","explorer"};
 static const uint8_t skills[POLICIES][4]={{7,2,8,3},{7,7,3,3},{7,7,2,4},{7,4,4,5}};
 enum { BUY, SELL, FUEL, REPAIR, BORROW, REPAY, SHIP, EQUIP, HIRE, DISMISS,
@@ -46,6 +47,8 @@ static const char *const commands[]={"buy","sell","fuel","repair","borrow","repa
 #define OUTCOMES (ST_ENC_OUTCOME_BLACKMAIL+1u)
 typedef struct { unsigned op,a,b; uint32_t qty; } Command;
 typedef struct {
+    unsigned bounties;
+    uint64_t bounty_credits;
     unsigned attempted,accepted,rejected,voyages,contacts,saves,rollbacks,torn_writes,headlines;
     unsigned stock_checks,overflow_saves,peak_stock,peak_countdown_worlds,peak_overflow_worlds;
     unsigned ops[COMMANDS],refused[COMMANDS],offers[EVENTS],quests[EVENTS];
@@ -61,9 +64,9 @@ typedef struct {
 } Stats;
 typedef struct {
     uint32_t seed,seeds,max_voyages,max_days,max_commands,save_every,corrupt_every;
-    unsigned policy,difficulty,trace,retire,smoke,coverage,competitive,flea_start,resilient,diagnose,capital,adaptive,informed,focused;
+    unsigned policy,difficulty,trace,retire,smoke,coverage,competitive,flea_start,resilient,diagnose,capital,adaptive,informed,focused,hunter;
 } Config;
-static Config cfg={83837u,1u,100u,200u,12000u,53u,3u,POLICIES,ST_DIFFICULTIES,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u};
+static Config cfg={83837u,1u,100u,200u,12000u,53u,3u,POLICIES,ST_DIFFICULTIES,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u};
 static STGame g,twin,before,prior,loaded;
 static STHighScores scores,twin_scores,prior_scores,loaded_scores;
 static uint8_t ram[ST_SAVE_RAM_BYTES],ram_before[ST_SAVE_RAM_BYTES],torn[ST_SAVE_RAM_BANK_BYTES];
@@ -129,12 +132,13 @@ static void require(int ok,const char *why){
     if(skill_override[0])fprintf(stderr,"Additional replay option: --skills %u,%u,%u,%u\n",
         skill_override[0],skill_override[1],skill_override[2],skill_override[3]);
     if(cfg.flea_start)fputs("Additional replay option: --flea-start\n",stderr);
-    if(cfg.resilient)fputs("Additional replay option: --resilient\n",stderr);
+    if(cfg.resilient && !cfg.hunter)fputs("Additional replay option: --resilient\n",stderr);
     if(cfg.diagnose)fputs("Additional replay option: --diagnose-stalls\n",stderr);
-    if(cfg.capital)fputs("Additional replay option: --capital-first\n",stderr);
-    if(cfg.adaptive)fputs("Additional replay option: --adaptive-growth\n",stderr);
+    if(cfg.capital && !cfg.hunter)fputs("Additional replay option: --capital-first\n",stderr);
+    if(cfg.adaptive && !cfg.hunter)fputs("Additional replay option: --adaptive-growth\n",stderr);
     if(cfg.informed)fputs("Additional replay option: --informed-growth\n",stderr);
-    if(cfg.focused)fprintf(stderr,"Additional replay option: --focus-growth %u\n",cfg.focused);
+    if(cfg.hunter)fprintf(stderr,"Additional replay option: --bounty-hunter\n");
+    else if(cfg.focused)fprintf(stderr,"Additional replay option: --focus-growth %u\n",cfg.focused);
 #ifdef ST_CHALLENGE_LAB
     fprintf(stderr,"Experimental binary: build/test_playthrough-lab --challenge %s --skill-budget %u\n",challenge_name(),initial_budget());
     if(!strcmp(challenge_name(),"custom"))fprintf(stderr,"Use --modifiers %u instead of --challenge custom\n",st_lab_mask());
@@ -397,6 +401,12 @@ static int run(unsigned op,unsigned a,unsigned b,uint32_t qty){
         op>=ACT && op<=JETTISON ? r!=ST_ENC_OUTCOME_INVALID : r==ST_TRADE_OK;
     if(ok){
         ++stats.accepted;++stats.ops[op];
+        /* A pirate victory pays immediately. Other enemies, later
+         * salvage and unpaid victories do not count as bounties. */
+        if(op==ACT && r==ST_ENC_OUTCOME_WON && before.encounter.kind==ST_ENC_PIRATE && g.credits>before.credits){
+            ++stats.bounties;
+            stats.bounty_credits+=g.credits-before.credits;
+        }
         if(op==FUEL)stats.fuel_spend+=before.credits-g.credits;
         if(op==REPAIR)stats.repair_spend+=before.credits-g.credits;
         if(op==ACT && r==ST_ENC_OUTCOME_BLACKMAIL)
@@ -598,9 +608,11 @@ static int wants_event(unsigned event){
         case ST_EVENT_ARTIFACT_DELIVERY:case ST_EVENT_EXPERIMENT_STOP:case ST_EVENT_EXPERIMENT_FAILED:
         case ST_EVENT_MONSTER_REWARD:case ST_EVENT_DRAGONFLY_CLUE:case ST_EVENT_DRAGONFLY_REWARD:
         case ST_EVENT_LIGHTNING_SHIELD:case ST_EVENT_SCARAB_DESTROYED:case ST_EVENT_HULL_UPGRADE:return 1;
-        case ST_EVENT_MONSTER_OFFER:return (policy==NAVY || policy==EXPLORER) && ready_for(ST_ENC_MONSTER);
-        case ST_EVENT_DRAGONFLY_OFFER:return (policy==NAVY || policy==EXPLORER) && ready_for(ST_ENC_DRAGONFLY);
-        case ST_EVENT_SCARAB_OFFER:return (policy==NAVY || policy==EXPLORER) && ready_for(ST_ENC_SCARAB);
+        /* A paid patrol skips optional boss hunts. They can trap
+         * the captain in a costly cycle of retries after rescue. */
+        case ST_EVENT_MONSTER_OFFER:return !cfg.hunter && (policy==NAVY || policy==EXPLORER) && ready_for(ST_ENC_MONSTER);
+        case ST_EVENT_DRAGONFLY_OFFER:return !cfg.hunter && (policy==NAVY || policy==EXPLORER) && ready_for(ST_ENC_DRAGONFLY);
+        case ST_EVENT_SCARAB_OFFER:return !cfg.hunter && (policy==NAVY || policy==EXPLORER) && ready_for(ST_ENC_SCARAB);
         default:return 0;
         }
     }
@@ -624,6 +636,7 @@ static uint32_t shield_capacity(void){
  * For an Impossible merchant, return to the cautious policy if a rescue,
  * low cash or equipment loss destroys the ability to trade at scale. */
 static int growth_policy(void){
+    if(cfg.hunter)return 1;
     return cfg.adaptive && policy==MERCHANT &&
         (difficulty>=4u || (difficulty==3u && (cfg.focused&FOCUS_TRADE_LANE)));
 }
@@ -728,7 +741,7 @@ static void recover_liquidity(void){
             }
          }
          if(best_ship<ST_BUYABLE_SHIPS && (uint32_t)(-best_delta)>=1000u &&
-            ((policy==MERCHANT && difficulty>=3u && best_ship==0u) ||
+            (((policy==MERCHANT || cfg.hunter) && difficulty>=3u && best_ship==0u) ||
              best_cat==3u || (best_rank>=5u && (uint32_t)(-best_delta)>best_refund))){
              if(run(SHIP,best_ship,0,0)){++stats.recovery_ships;continue;}
          }
@@ -749,6 +762,24 @@ static void recover_liquidity(void){
         run(REPAY,0,0,min32(g.credits,excess));
     }
 }
+/* Upgrade at most one ordinary item per category per visit. The price
+ * and reserve must fit even without the refund. Do not sell special gear
+ * or leave a slot empty at the command limit. */
+static void patrol_upgrade(unsigned category){
+    int shield=category==ST_EQUIP_SHIELD;
+    unsigned i,item=(shield?ST_BUYABLE_SHIELDS:ST_BUYABLE_WEAPONS)-1u;
+    const STWeaponType *upgrade=shield?&st_shields[item]:&st_weapons[item];
+    const STShipType *ship=&st_shiptypes[g.ship_type];
+    const int8_t *slots=shield?g.shield:g.weapon;
+    unsigned count=shield?ship->shield_slots:ship->weapon_slots;
+    if(g.debt || g.galaxy.systems[g.current].market.tech<upgrade->min_tech ||
+       st_game_spendable(&g)<=upgrade->price+(shield?25000u:30000u) ||
+       cfg.max_commands-stats.attempted<2u)return;
+    for(i=0;i<count;i++)if(slots[i]>=0 && (unsigned)slots[i]<item){
+        if(run(SELL_EQUIP,category,i,0))require(run(EQUIP,category,item,0),"patrol refit unavailable");
+        break;
+    }
+}
 static void maintain_competitive(void){
     const STShipType *ship=&st_shiptypes[g.ship_type];
     unsigned i,j,offer,best=ST_BUYABLE_SHIPS;
@@ -762,7 +793,10 @@ static void maintain_competitive(void){
             ship=&st_shiptypes[g.ship_type];stats.flea_start_applied=1u;
         }
     }
-    if(capital_style() && policy==MERCHANT && difficulty>=3u && g.ship_type==ST_SHIP_GNAT &&
+    /* On Beginner and Easy, the patrol keeps the starting Gnat unless
+     * forced to liquidate. A voluntary Flea trade can strand it on Easy. */
+    if(capital_style() && ((policy==MERCHANT && difficulty>=3u) || (cfg.hunter && difficulty>=2u)) &&
+       g.ship_type==ST_SHIP_GNAT &&
        g.days<40u && g.credits<12000u && !st_game_hold(&g) && !st_reactor_active(&g) &&
        g.wild.status!=1u && st_crew_occupied_berths(&g)<=1u &&
        st_game_ship_gear_fits(&g,0u) && st_game_ship_delta(&g,0u)<-1000L){
@@ -796,7 +830,7 @@ static void maintain_competitive(void){
     }
     /* A pod costs 2k and makes catastrophic loss recoverable. Do not use
      * all early working capital to buy one. */
-    if(!g.services.escape_pod && g.credits>=(capital_style() && policy==MERCHANT?10000u:4500u) && g.credits>ST_ESCAPE_POD_COST+working_capital())
+    if(!g.services.escape_pod && g.credits>=(capital_style() && (policy==MERCHANT || cfg.hunter)?10000u:4500u) && g.credits>ST_ESCAPE_POD_COST+working_capital())
         run(POD,0,0,0);
     if(g.services.escape_pod && !g.services.insurance && g.credits>10000u &&
         st_game_ship_tradein(&g)>15000L)run(INSURANCE,0,0,0);
@@ -816,7 +850,7 @@ static void maintain_competitive(void){
             /* Budgeted together with the hull. Respect actual shipyard
              * eligibility; do not inject gear or cash. */
             if(g.shield[0]<0)run(EQUIP,ST_EQUIP_SHIELD,0u,0u);
-            if(st_shiptypes[g.ship_type].weapon_slots && g.weapon[0]<0)run(EQUIP,ST_EQUIP_WEAPON,0u,0u);
+            if(!cfg.hunter && st_shiptypes[g.ship_type].weapon_slots && g.weapon[0]<0)run(EQUIP,ST_EQUIP_WEAPON,0u,0u);
         }
     }else if(!growth_policy() && !st_game_hold(&g) && g.credits<350000u){
         for(i=0;i<ST_BUYABLE_SHIPS;i++){
@@ -845,6 +879,10 @@ static void maintain_competitive(void){
     }
     ship=&st_shiptypes[g.ship_type];
     if(g.credits>=450000u)return;
+    if(cfg.hunter){
+        patrol_upgrade(ST_EQUIP_SHIELD);
+        patrol_upgrade(ST_EQUIP_WEAPON);
+    }
     /* Fill another shield slot after a purchase; invest in better weapons
      * only with a comfortable cash buffer. */
     for(i=0;i<ship->shield_slots;i++)if(g.shield[i]<0){
@@ -854,9 +892,8 @@ static void maintain_competitive(void){
     }
     if(policy!=MERCHANT || g.credits>=30000u || (ship->weapon_slots && g.weapon[0]<0)){
         for(i=0;i<ship->weapon_slots;i++)if(g.weapon[i]<0){
-            if(growth_policy()){
-                /* A merchant needs credible defense, not a 35k military
-                 * laser in every empty slot at the expense of trade stock. */
+            if(growth_policy() && !cfg.hunter){
+                /* A merchant needs credible defense while retaining trade capital. */
                 if(!i)buy_for_survival(ST_EQUIP_WEAPON,0u,st_weapons[0].price);
             }else for(j=ST_BUYABLE_WEAPONS;j>0;j--)
                 if(buy_for_survival(ST_EQUIP_WEAPON,j-1u,st_weapons[j-1u].price))break;
@@ -1128,6 +1165,15 @@ static unsigned growth_ship_choice(void){
     unsigned i,best=ST_BUYABLE_SHIPS,bays=st_game_cargo_bays(&g);
     uint32_t old_margin,best_rate=0u;
     if(g.debt || g.campaign.moon_bought || g.credits<25000u || st_game_hold(&g))return best;
+    if(cfg.hunter){
+        /* Keep 150k for outfitting and stock after switching to a
+         * Hornet. A cargo-only upgrade would displace the patrol ship. */
+        const STShipType *patrol=&st_shiptypes[HORNET];
+        if(g.ship_type==HORNET)return best;
+        if(g.galaxy.systems[g.current].market.tech>=patrol->min_tech &&
+           st_game_ship_gear_fits(&g,HORNET) && st_crew_occupied_berths(&g)<=st_crew_capacity(HORNET) &&
+           (int64_t)st_game_spendable(&g)>st_game_ship_delta(&g,HORNET)+150000L)return HORNET;
+    }
     old_margin=hull_margin(g.ship_type,bays,g.credits,st_game_fuel_tanks(&g),g.hull+shield_capacity());
     for(i=0u;i<ST_BUYABLE_SHIPS;i++){
         const STShipType *next=&st_shiptypes[i];
@@ -1514,8 +1560,13 @@ static int resilient_depart(unsigned preferred){
             funds=risk_trade_funds(funds,g.credits,pirate_exposure(to),shield_capacity());
         int64_t score=(int64_t)draw(7u)-travel-(int64_t)min32(visits[to],12u)*8;
         score-=route_danger(to);
+        /* Prefer a few patrols once equipped. Mission routing, liquidity
+         * limits and cargo risk still apply. */
+        if(cfg.hunter && stats.bounties<5u && growing && shield_capacity()>=200u &&
+           st_enc_total_weapons(g.weapon,-1,-1)>=30u)
+            score+=pirate_exposure(to)*1500u/10000u;
         /* Reach a shipyard that can actually offer the early trade-down. */
-        if(use_lane && g.ship_type==ST_SHIP_GNAT && g.days<40u &&
+        if(use_lane && difficulty>=2u && g.ship_type==ST_SHIP_GNAT && g.days<40u &&
            g.galaxy.systems[to].market.tech>=st_shiptypes[0].min_tech)score+=800;
         score+=future_margin(to,g.credits)/(growing?4u:2u);
         if(growing){
@@ -1792,10 +1843,12 @@ static int contact(void){
         dangerous=difficulty!=0u && max_damage && (lethal>=threshold ||
             (hp<=max_damage && g.hull<=st_game_hull_max(&g)/4u && escape<45u));
         if(policy==MERCHANT && s->hostile && kind==ST_ENC_PIRATE)combat=1;
+        /* Patrols can take an even estimated matchup against a pirate.
+         * Preserve the lethal-hit, low hull and pursuit limits. */
         combat=combat && ours && !dangerous &&
             (s->opponent_fleeing || !incoming ||
              (uint64_t)hp*ours*our_hit >= (uint64_t)enemy_hp*incoming*
-                 estimated_hit(assumed_pilot,st_shiptypes[g.ship_type].size,pilot,0u)*2u);
+                 estimated_hit(assumed_pilot,st_shiptypes[g.ship_type].size,pilot,0u)*(cfg.hunter && kind==ST_ENC_PIRATE?1u:2u));
         if(kind==ST_ENC_TRADER && !s->hostile && g.credits<15000u)combat=0;
         if(s->opponent_fleeing && (policy==MERCHANT || s->rounds>=8u))combat=0;
         if(g.hull<st_game_hull_max(&g)/2u && hp<g.hull+100u)combat=0;
@@ -1974,7 +2027,9 @@ static void play(void){
         stats.contacts,stats.saves,stats.rollbacks,stats.torn_writes,stats.headlines,g.credits,g.debt,st_career_worth(&g),
         g.ship_type,g.police_score,g.reputation,g.kills);
     printf(",\"competitive_mode\":%u,\"policy_revision\":%u,\"flea_start\":%u,\"peak_port_worth\":%" PRId32 ",\"defeat_kind\":%u",
-        cfg.competitive,cfg.focused?7u:(cfg.informed?6u:(cfg.adaptive?5u:(cfg.capital?4u:(cfg.resilient?3u:(cfg.competitive?2u:0u))))),cfg.flea_start,stats.peak_port_worth,stats.defeat_kind);
+        cfg.competitive,cfg.hunter?8u:cfg.focused?7u:(cfg.informed?6u:(cfg.adaptive?5u:(cfg.capital?4u:(cfg.resilient?3u:(cfg.competitive?2u:0u))))),cfg.flea_start,stats.peak_port_worth,stats.defeat_kind);
+    if(cfg.diagnose || cfg.hunter)
+        printf(",\"bounties\":%u,\"bounty_credits\":%" PRIu64,stats.bounties,stats.bounty_credits);
     if(cfg.diagnose || cfg.resilient)printf(",\"port_detail\":\"%s\",\"recovery_sales\":%u,\"recovery_ships\":%u,\"recovery_loans\":%u,\"mixed_loads\":%u,\"unfiltered_departures\":%u",
         !strcmp(reason,"port_stalled")?port_diagnostic():"not_stalled",stats.recovery_sales,stats.recovery_ships,stats.recovery_loans,stats.mixed_loads,stats.unfiltered_departures);
     if(cfg.diagnose || cfg.adaptive){
@@ -2182,6 +2237,30 @@ static int recovery_selftest(void){
     require(risk_trade_funds(1000u,30000u,10000u,0u)==1000u,"established trader unnecessarily capped");
     require(!risk_trade_funds(0u,1u,10000u,0u),"risk budget underflow");
     puts("PASS: bounded capital exposure, safe-route and shield exemptions, liquidity taper");
+    /* This generated yard and fixture cash are confined to the self-test. */
+    cfg.hunter=1u;
+    policy=NAVY;
+    require(st_game_new_commander(&g,103600u,4u,7u,7u,2u,4u),"patrol fixture generation");
+    for(to=0u;to<ST_SYSTEMS;to++)
+        if(g.galaxy.systems[to].market.tech>=st_weapons[ST_BUYABLE_WEAPONS-1u].min_tech)break;
+    require(to<ST_SYSTEMS,"no high-tech patrol fixture");
+    g.current=(uint8_t)to;
+    g.credits=320000u;
+    twin=g;twin_scores=scores;
+    require(growth_ship_choice()==HORNET && run(SHIP,HORNET,0,0),"patrol purchase rejected");
+    require(run(EQUIP,ST_EQUIP_SHIELD,0,0),"patrol shield unavailable");
+    require(growth_ship_choice()==ST_BUYABLE_SHIPS,"patrol ship immediately replaced");
+    g.credits=10000u;twin=g;
+    patrol_upgrade(ST_EQUIP_SHIELD);
+    require(g.shield[0]==0 && g.credits==10000u,"refit spent working capital");
+    g.credits=100000u;twin=g;
+    patrol_upgrade(ST_EQUIP_SHIELD);
+    require(g.shield[0]==ST_BUYABLE_SHIELDS-1 && g.credits<100000u,"funded refit failed");
+    require(run(EQUIP,ST_EQUIP_WEAPON,2u,0) && run(EQUIP,ST_EQUIP_WEAPON,2u,0) &&
+        ready_for(ST_ENC_MONSTER),"patrol fixture cannot qualify for boss hunts");
+    require(!wants_event(ST_EVENT_MONSTER_OFFER) && !wants_event(ST_EVENT_DRAGONFLY_OFFER) &&
+        !wants_event(ST_EVENT_SCARAB_OFFER),"patrol took a boss quest");
+    puts("PASS: patrol ship retained, refit reserve respected and optional boss hunts declined");
     return 0;
 }
 int main(int argc,char **argv){
@@ -2194,6 +2273,7 @@ int main(int argc,char **argv){
 #endif
     for(i=1;i<(unsigned)argc;i++){
         const char *arg=argv[i],*v;
+        if(!strcmp(arg,"--bounty-hunter")){cfg.hunter=1;continue;}
         if(!strcmp(arg,"--trace")){cfg.trace=1;continue;}
         if(!strcmp(arg,"--coverage")){cfg.coverage=1;continue;}
         if(!strcmp(arg,"--competitive")){cfg.competitive=1;continue;}
@@ -2247,6 +2327,14 @@ int main(int argc,char **argv){
         else if(!strcmp(arg,"--save-every"))cfg.save_every=n;
         else if(!strcmp(arg,"--corrupt-every"))cfg.corrupt_every=n;
         else{fprintf(stderr,"Unknown option or invalid value: %s %s\n",arg,v);return 2;}
+    }
+    if(cfg.hunter){
+        if(!cfg.competitive || cfg.policy!=NAVY || cfg.resilient || cfg.retire){
+            fputs("--bounty-hunter requires --competitive --policy navy without retirement or other strategies\n",stderr);
+            return 2;
+        }
+        cfg.focused=FOCUS_FINANCE|FOCUS_NEWS|FOCUS_RISK_BUDGET|FOCUS_TRADE_LANE|FOCUS_EXPLORE;
+        cfg.adaptive=cfg.capital=cfg.resilient=1u;
     }
     if(cfg.focused && cfg.informed){fputs("--focus-growth and --informed-growth are exclusive\n",stderr);return 2;}
     if(!cfg.seeds || !cfg.max_commands || !cfg.max_voyages || !cfg.max_days || cfg.max_days>65000u)return 2;

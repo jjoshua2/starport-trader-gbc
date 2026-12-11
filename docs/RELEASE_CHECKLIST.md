@@ -11,7 +11,7 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 
 ## Software evidence
 
-The [merchant benchmark](MERCHANT_OPENING.md) measures automated play only. Family observations remain a separate release check under #257.
+The [merchant](MERCHANT_OPENING.md) and [bounty hunter](BOUNTY_HUNTER.md) benchmarks measure automated play only. Family observations remain a separate release check under #257.
 
 - [x] Original GPL source/attribution and two approved commodity display renames.
 - [x] Original 120-system galaxy, 17 governments, 10 commodities, six directional wormholes and five difficulty levels.

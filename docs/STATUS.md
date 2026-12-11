@@ -8,6 +8,10 @@ The owner selected the shadowed chamfer with twin highlights (G) and the continu
 
 The integrated `15984d3` candidate subsequently passed 28 relevant hosted workflows. Its exact tested linker budget had 17 B left in fixed bank 0, 5,964 B in bank 2, 5,595 B in bank 21 and 2,640 B in bank 24. The next revision extracts the cold starting-port search into bank 2 without changing selection, RNG, geometry, saves or the quest renderer. Shared scratch-grid layout and helpers remain identical across native and reference configurations. Host before/after comparisons matched 32,000 starting-world/RNG results; full GCC tests passed. New native bank savings, startup latency, exact visual captures and owner acceptance remain pending.
 
+## Navy benchmark (#137)
+
+The [optional bounty hunter](BOUNTY_HUNTER.md) won 484 of 500 Impossible careers within 1,000 voyages. Of those winners, 479 collected a pirate bounty. The comparison uses 20 points and the same seeds for the Navy and merchant controls. The change is confined to the host simulator.
+
 ## Merchant benchmark (#137)
 
 The [optional merchant strategy](MERCHANT_OPENING.md) won 407 of 500 Classic Impossible careers within 300 voyages and 487 within 1,000. The previous strategy won 53 and 254 on the same seeds. This host benchmark used the default 20-point build.
