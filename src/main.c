@@ -369,8 +369,8 @@ static void enter_port_map(uint8_t local){
     st_main_page=PAGE_MAP;st_main_jump_mode=0u;st_main_map_local=local;st_map_view_reset();
     if(!route_target(st_main_game.current,st_main_target)){st_main_target=st_main_game.current;choose_target(1);}
 }
+static void press_trade_and_travel(uint8_t key);
 static void press(uint8_t key){
-    uint8_t limit;
 #ifdef ST_TITLE_ART_PREVIEW
     if(st_main_page==PAGE_TITLE){
         if(!st_main_title_menu){
@@ -769,7 +769,19 @@ static void press(uint8_t key){
                 }
             }
         }
-    }else if(st_main_page==PAGE_BANK){
+    }else{
+        press_trade_and_travel(key);
+        return;
+    }
+    draw();
+}
+
+/* Keep the transaction and travel branches in a separate function so
+ * SDCC can allocate registers for each half of the dispatcher separately.
+ * The caller already queued the generic button sound. */
+static void press_trade_and_travel(uint8_t key){
+    uint8_t limit;
+    if(st_main_page==PAGE_BANK){
         if(key & J_B)st_main_page=PAGE_HUB;
         else if(key & J_RIGHT){st_main_coverage_feedback=ST_TRADE_NONE;st_main_page=PAGE_COVERAGE;}
         else if(key & (J_UP|J_DOWN)){
