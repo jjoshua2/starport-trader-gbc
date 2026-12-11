@@ -142,10 +142,16 @@ press(p,"down",settle=80)
 press(p,"a",settle=160)
 shipyard=img(p,"05b-shipyard.png")
 assert changed(back,shipyard), "A did not open shipyard"
-empty_gauge=shipyard.crop((96,32,160,40))
-full_gauge=shipyard.crop((96,40,160,48))
+empty_gauge=shipyard.crop((0,24,96,32))
+full_gauge=shipyard.crop((0,40,96,48))
 assert changed(empty_gauge,full_gauge), "Partly filled cargo and full fuel gauges looked identical"
-print("PASS: Game Boy controller opens shipyard and shows ship stats",flush=True)
+yard=screen_lines(p)
+assert yard[1:7]==["Terosa","Gnat SHIPYARD","Credits: 1461","Cargo 1/15","Fuel  14/14","Hull 100/100"],yard
+assert yard[8:15]==[">FILL FUEL","REPAIR HULL","BUY SHIP","BUY EQUIPMENT","SELL EQUIPMENT","","Tank full"],yard
+assert yard[16:]==["R: SERVICE SEL: GEAR","A: Select B: Back"],yard
+for y,filled in ((27,6),(43,86),(59,86)):
+    assert [x for x in range(96) if shipyard.getpixel((x,y))==(120,240,184)]==list(range(4,4+filled)),y
+print("PASS: shipyard balances, native meter lengths, actions and shortcuts",flush=True)
 # Shipyard: third option opens buyable ship catalog; B backs out safely.
 press(p,"down",settle=50)
 press(p,"down",settle=50)
@@ -260,10 +266,11 @@ assert changed(next_ship,confirmation),"A did not open ship purchase confirmatio
 assert "A: CONFIRM TRADE" in screen_lines(p)
 press(p,"b",settle=120)
 press(p,"b",settle=120)
-assert not changed(shipyard.crop((96,32,160,56)),
-                   p.screen.image.convert("RGB").crop((96,32,160,56))), (
+assert not changed(shipyard.crop((96,16,160,112)),
+                   p.screen.image.convert("RGB").crop((96,16,160,112))), (
     "Returning from the catalog left portrait attributes behind in the shipyard"
 )
+assert not changed(shipyard.crop((0,0,96,64)),p.screen.image.convert("RGB").crop((0,0,96,64)))
 # Fourth option browses equipment, without purchasing anything.
 press(p,"down",settle=60)
 press(p,"a",settle=140)

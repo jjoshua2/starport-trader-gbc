@@ -23,7 +23,6 @@
 #define TILE_STAR_REACHABLE 209u
 #define TILE_STAR_TARGET 210u
 #define TILE_STAR_HOME 211u
-#define TILE_GAUGE_EMPTY 212u
 #define TILE_ROUTE_HORIZONTAL 217u
 #define TILE_ROUTE_VERTICAL 218u
 #define TILE_ROUTE_DOWN 219u
@@ -35,8 +34,6 @@
 #define TILE_TRACKED 225u /* gold corners and center: actual tracked world */
 /* Console Q glyph is a known quest destination, not a range assertion. */
 #define TILE_QUEST ('Q'-' ')
-#define GAUGE_WIDTH 8u
-#define GAUGE_STEPS 4u
 /* Bank 3 holds two 162-byte chart planes. Free the 41-byte packed
  * ordinary WRAM allocation by keeping raw base tiles next to the existing
  * technology codes. Reference builds retain the original packed base. */
@@ -265,14 +262,6 @@ static const uint8_t chart_tiles[9u*16u]={
     /* Tracked known destination: four bright corners and center. */
     0xc3,0xc3, 0x81,0x81, 0,0, 0x18,0x18,
     0x18,0x18, 0,0, 0x81,0x81, 0xc3,0xc3
-};
-/* Repeating two-color segments with one-quarter fill increments. */
-static const uint8_t gauge_tiles[5u*16u]={
-    0,0, 0,0, 0x7e,0, 0,0, 0,0, 0x7e,0, 0,0, 0,0,
-    0,0, 0,0, 0x7e,0, 0x40,0x40, 0,0x40, 0x7e,0, 0,0, 0,0,
-    0,0, 0,0, 0x7e,0, 0x70,0x70, 0,0x70, 0x7e,0, 0,0, 0,0,
-    0,0, 0,0, 0x7e,0, 0x7c,0x7c, 0,0x7c, 0x7e,0, 0,0, 0,0,
-    0,0, 0,0, 0x7e,0, 0x7e,0x7e, 0,0x7e, 0x7e,0, 0,0, 0,0
 };
 /* Build the nine chart rows in temporary stack space, then perform one
  * tile-map transfer. The draw order is unchanged (distant, route,
@@ -517,28 +506,6 @@ static void amount(uint32_t n){
     while(div){putchar((char)('0'+n/div));n%=div;div/=10UL;}
 }
 #endif
-static void draw_gauge(uint8_t row,uint16_t value,uint16_t capacity){
-    uint8_t tiles[GAUGE_WIDTH],i;
-    uint8_t filled=0;
-    if(capacity){
-        if(value>capacity)value=capacity;
-        filled=(uint8_t)((value*(GAUGE_WIDTH*GAUGE_STEPS)+capacity/2u)/capacity);
-    }
-    for(i=0;i<GAUGE_WIDTH;i++){
-        uint8_t segments=filled>GAUGE_STEPS ? GAUGE_STEPS : filled;
-        tiles[i]=(uint8_t)(TILE_GAUGE_EMPTY+segments);
-        filled-=segments;
-    }
-    set_bkg_tiles(12u,row,GAUGE_WIDTH,1u,tiles);
-}
-
-void st_draw_ship_gauges(const STGame *g) ST_RENDER_BANKED {
-    set_bkg_data(TILE_GAUGE_EMPTY,5u,gauge_tiles);
-    draw_gauge(4u,st_game_hold(g),st_game_cargo_bays(g));
-    draw_gauge(5u,g->fuel,st_game_fuel_tanks(g));
-    draw_gauge(6u,g->hull,st_game_hull_max(g));
-}
-
 void st_draw_average_prices(const STGame *g,uint8_t target,uint8_t difference) ST_RENDER_BANKED {
     uint8_t good;
     uint16_t price;

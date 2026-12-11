@@ -285,7 +285,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
         return;
     }
     if(st_main_page==PAGE_SHIP_LIST && !st_main_ship_details){st_draw_ship_showcase(&st_main_game,st_main_chosen_ship);return;}
-    header();
+    if(st_main_page!=PAGE_SHIP)header();
     if(st_main_page==PAGE_SERVICE_TIP){st_draw_service_tip(&st_main_game,st_main_tip_yes);return;}
     if(st_main_page==PAGE_SERVICE){st_draw_service(&st_main_game,st_main_service_choice,st_main_service_done);return;}
     if(st_main_page==PAGE_PORT_REPORT){st_draw_port_report(&st_main_game);return;}

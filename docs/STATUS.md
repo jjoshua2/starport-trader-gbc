@@ -111,3 +111,7 @@ Integration follow-up: trade/equipment/loadout #396 is merged; #409's native bui
 
 
 Market integration follow-up: the optional profit renderer shares bank 25 with the second approach vista (12,925 bytes used, only 3,459 tail bytes in the tested full-profile market ROM). Compact newspaper art would overrun that bank in the historical 32/64-bank profiles. Relocate only its existing banked uploader and 9,600-byte table to bank 26, which uses 5,708 bytes for the third vista in the tested production map. Estimated 1,076 bytes before uploader overhead; require fresh compact native link/test evidence. Full-profile code and catalog remain unchanged. The maximal 64-bank quest comparison now explicitly watches the market and affected vista code/art so changes cannot silently reintroduce this collision.
+
+## Orbital shipyard (#188)
+
+The approved B layout pairs a 64×96 dry dock with the owned hull, exact readouts and three 86-pixel meters. The optional sixth action still requires an active crew contract. Both service quotes are resident for cursor moves and refreshed together after a payment. No transaction, save or control changes. Native capture review and physical Chromatic checks remain open.
