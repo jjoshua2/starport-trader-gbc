@@ -79,7 +79,7 @@ static uint8_t reported_status[ST_SYSTEMS];
 static unsigned reported_at[ST_SYSTEMS],price_seen_at[ST_SYSTEMS];
 static uint8_t known_moon_seller[ST_SYSTEMS];
 enum { FOCUS_FINANCE=1u, FOCUS_NEWS=2u, FOCUS_HULLS=4u, FOCUS_ARTIFACT=8u, FOCUS_RISK_BUDGET=16u,
-       FOCUS_TRADE_LANE=64u }; /* 32 was used by the archived forward-market experiment. */
+       FOCUS_TRADE_LANE=64u, FOCUS_EXPLORE=128u }; /* 32 was used by the archived forward-market experiment. */
 static uint8_t journey_pending,journey_origin,journey_target,journey_ship;
 static int64_t journey_cash;
 static void reset_trade_memory(void){
@@ -1519,18 +1519,23 @@ static int resilient_depart(unsigned preferred){
            g.galaxy.systems[to].market.tech>=st_shiptypes[0].min_tech)score+=800;
         score+=future_margin(to,g.credits)/(growing?4u:2u);
         if(growing){
+            int explore=focused_option(FOCUS_EXPLORE);
             unsigned n=route_samples[g.current][to];
             int32_t realized=route_return[g.current][to];
             unsigned age=route_last_seen[to]?stats.voyages+1u-route_last_seen[to]:999u;
             /* Actual losses should break a bad two-port loop. Limit the
              * correction so one pirate encounter cannot blacklist a route. */
             if(n>=2u){
-                int32_t adjustment=realized/3;
+                /* Give unsampled legs a chance against repeated ones.
+                 * A high observed profit can still outweigh this penalty. */
+                int32_t adjustment=realized/3-(explore?2200:0);
                 if(adjustment>1000)adjustment=1000;
                 if(adjustment< -2000)adjustment=-2000;
                 score+=adjustment;
             }
-            if(age<3u && (!n || realized<=0))score-=100u*(3u-age);
+            /* Avoid immediate backtracking after weak returns. */
+            if(age<3u && (!n || realized<=(explore?2000:0)))
+                score-=(explore?2000u:100u)*(3u-age);
         }
         if(!visits[to])score+=policy==EXPLORER?60:15;
         for(pass=0u;pass<2u;pass++){
@@ -2232,7 +2237,7 @@ int main(int argc,char **argv){
         }
         if(!strcmp(arg,"--difficulty") && !strcmp(v,"all")){cfg.difficulty=ST_DIFFICULTIES;continue;}
         n=number(v);
-        if(!strcmp(arg,"--focus-growth") && n>=1u && !(n & ~(31u|FOCUS_TRADE_LANE))){cfg.focused=n;cfg.adaptive=cfg.capital=cfg.resilient=1u;}
+        if(!strcmp(arg,"--focus-growth") && n>=1u && !(n & ~(31u|FOCUS_TRADE_LANE|FOCUS_EXPLORE))){cfg.focused=n;cfg.adaptive=cfg.capital=cfg.resilient=1u;}
         else if(!strcmp(arg,"--seed"))cfg.seed=n;
         else if(!strcmp(arg,"--seeds"))cfg.seeds=n;
         else if(!strcmp(arg,"--difficulty") && n<ST_DIFFICULTIES)cfg.difficulty=n;

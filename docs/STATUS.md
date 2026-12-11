@@ -10,7 +10,7 @@ The integrated `15984d3` candidate subsequently passed 28 relevant hosted workfl
 
 ## Merchant benchmark (#137)
 
-The [optional merchant opening](MERCHANT_OPENING.md) won 483 of 500 Classic Impossible careers with the default 20-point build, up from 244 with the previous strategy. The comparison used the host simulator and a 1,000-voyage cap.
+The [optional merchant strategy](MERCHANT_OPENING.md) won 407 of 500 Classic Impossible careers within 300 voyages and 487 within 1,000. The previous strategy won 53 and 254 on the same seeds. This host benchmark used the default 20-point build.
 
 ## Latest verified software baseline
 

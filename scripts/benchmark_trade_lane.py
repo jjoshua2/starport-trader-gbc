@@ -20,6 +20,9 @@ BUILDS = (
 )
 
 
+PLUS20 = ("engineer20", 4, (10, 1, 5, 4), "impossible-plus-v2")
+
+
 def run_block(args, build, first, count, mask):
     name, difficulty, skills, profile = build
     path = args.output / f"{name}-{first}-{mask}.jsonl"
@@ -45,8 +48,8 @@ def run_block(args, build, first, count, mask):
     return rows
 
 
-def report(name, old, new):
-    for mask, rows in ((19, old), (83, new)):
+def report(name, old, new, masks):
+    for mask, rows in zip(masks, (old, new)):
         wins = [r["voyages"] for r in rows.values() if r["ending"] == 4]
         stops = Counter(r["stop"] for r in rows.values())
         print(f"{name} mask {mask}: {len(wins)}/{len(rows)} {wilson(len(wins), len(rows))}"
@@ -68,17 +71,22 @@ def main():
     parser.add_argument("--runner", type=Path, default=Path("build/test_playthrough-lab"))
     parser.add_argument("--seed", type=int, default=13900000)
     parser.add_argument("--seeds", type=int, default=500)
+    parser.add_argument("--compare-loops", action="store_true",
+                        help="compare masks 19, 83 and 211 and include 20-point Impossible+ v2")
     args = parser.parse_args()
+    masks = (19, 83, 211) if args.compare_loops else (19, 83)
     if args.seed < 0 or args.seeds < 1 or args.seed + args.seeds > 2**32:
         parser.error("invalid seed interval")
     args.output.mkdir(parents=True)
-    for build in BUILDS:
-        old, new = {}, {}
+    builds = BUILDS + (PLUS20,) if args.compare_loops else BUILDS
+    for build in builds:
+        results = {mask: {} for mask in masks}
         for offset in range(0, args.seeds, 50):
             first, count = args.seed + offset, min(50, args.seeds - offset)
-            for mask, rows in ((19, old), (83, new)):
+            for mask, rows in results.items():
                 rows.update(run_block(args, build, first, count, mask))
-        report(build[0], old, new)
+        for before, after in zip(masks, masks[1:]):
+            report(build[0], results[before], results[after], (before, after))
 
 
 if __name__ == "__main__":
