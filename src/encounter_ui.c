@@ -30,21 +30,31 @@ void st_auto_note_before(const STGame *g) ST_GAME_BANKED {
     before_enemy_hull=g->encounter.session.opponent.ship.hull;
     before_enemy_shields=enemy_shields(g);
 }
+/* Match the strongest fitted class used by the visible volley. */
+static uint8_t round_cue(const STGame *g,uint8_t action){
+    static const uint8_t volley[]={ST_AUDIO_COMBAT,ST_AUDIO_BEAM,ST_AUDIO_BURST,ST_AUDIO_MORGAN};
+    uint8_t i,best=0u;
+    if(action==ST_ENC_ACTION_FLEE)return ST_AUDIO_EVADE;
+    if(action!=ST_ENC_ACTION_ATTACK)return ST_AUDIO_CUE_COUNT;
+    for(i=0u;i<ST_SLOTS;i++){
+        uint8_t kind=(uint8_t)g->weapon[i];
+        if(kind<sizeof(volley) && kind>best)best=kind;
+    }
+    return volley[best];
+}
 uint8_t st_auto_after_round(const STGame *g,uint8_t action,uint8_t one_round) ST_GAME_BANKED {
     uint8_t impacts=(uint8_t)((before_shields>st_game_shield_total(g,0u)?1u:0u)|
         (before_hull>g->hull?2u:0u)|(before_enemy_shields>enemy_shields(g)?4u:0u)|
         (before_enemy_hull>g->encounter.session.opponent.ship.hull?8u:0u));
     st_cinematic_impact(impacts);
-    /* Only audible at the revealed round; hull damage takes precedence. */
-    if(impacts&2u)st_audio_play(ST_AUDIO_HIT);
-    else if(impacts&1u)st_audio_play(ST_AUDIO_SHIELD);
     /* The result has been accepted, never style the private next turn. */
     st_battle_style(g,255u);
     last_loss=before_hull>g->hull?before_hull-g->hull:0u;
     last_pause=0u;
+    if(!one_round && (g->preferences&ST_PREF_CONTINUOUS))
+        last_pause=st_game_auto_pause(g,before_hull,before_shields);
+    st_audio_round(round_cue(g,action),impacts,last_pause);
     if(one_round || !(g->preferences&ST_PREF_CONTINUOUS))return 0u;
-    last_pause=st_game_auto_pause(g,before_hull,before_shields);
-    if(last_pause)st_audio_play(ST_AUDIO_ALERT);
     return !last_pause && st_game_encounter_can_repeat(g,action);
 }
 static const char *pause_text(uint8_t reason){
@@ -352,9 +362,14 @@ uint8_t st_combat_options_key(STGame *g,uint8_t key) ST_GAME_BANKED {
             /* 15,25,35,50 in display order. */
             static const uint8_t next[]={3u,2u,0u,1u},prev[]={2u,3u,1u,0u};
             g->combat_options=(uint8_t)((g->combat_options&~ST_COMBAT_HULL_MASK)|(forward?next[v]:prev[v]));
-        }else if(combat_cursor==3u)g->combat_options^=ST_COMBAT_NO_SHIELD_STOP;
-        else if(combat_cursor==4u)g->combat_options^=ST_COMBAT_NO_HEAVY_STOP;
-        else g->preferences^=ST_PREF_CONTINUOUS;
+        }else if(combat_cursor==3u || combat_cursor==4u){
+            uint8_t mask=combat_cursor==3u?ST_COMBAT_NO_SHIELD_STOP:ST_COMBAT_NO_HEAVY_STOP;
+            g->combat_options^=mask;
+            st_audio_play((g->combat_options&mask)?ST_AUDIO_SWITCH_OFF:ST_AUDIO_SWITCH_ON);
+        }else{
+            g->preferences^=ST_PREF_CONTINUOUS;
+            st_audio_play((g->preferences&ST_PREF_CONTINUOUS)?ST_AUDIO_SWITCH_ON:ST_AUDIO_SWITCH_OFF);
+        }
         return 2u;
     }
     return 0u;

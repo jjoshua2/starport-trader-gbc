@@ -24,17 +24,11 @@ from emulator_defeat_test import open_title_menu, open_hub_option, press, screen
 from emulator_interrupted_save import cartridge
 from emulator_quest_offers_review import configure as configure_production_story
 from emulator_encounter_actions import encounter_options, hub_state, open_orbital_quantity
-from emulator_audio_test import check_score_lengths
+from emulator_audio_test import THEMES, check_score_lengths
+from emulator_crew_test import select_shipyard
 
 NR12, NR22, NR43, NR51, NR52 = 0xFF12, 0xFF17, 0xFF22, 0xFF25, 0xFF26
-MUSIC, EFFECT, NOISE, MASTER = 0x05, 0x02, 0x08, 0x80
-# Full loop lengths in delivered VBlanks, plus a little boundary padding.
-THEMES = {
-    "title": (0x34, 800), "dock": (0x35, 1920),
-    "navigation": (0x24, 768), "encounter": (0x23, 640),
-    "quest": (0x33, 896), "victory": (0x45, 384),
-    "retirement": (0x36, 512), "defeat": (0x32, 512),
-}
+MUSIC, EFFECT, BASS, NOISE, MASTER = 0x05, 0x02, 0x04, 0x08, 0x80
 
 
 def sha(path):
@@ -66,6 +60,7 @@ def dbfs(value):
 
 class Atlas:
     def __init__(self, rom, planner, out, commit):
+        self.bass_frames = check_score_lengths()
         self.rom = rom.resolve()
         self.planner = planner.resolve()
         self.out = out
@@ -112,19 +107,25 @@ class Atlas:
                 p.stop(save=False)
 
     def record(self, p, name, frames, *, category, scenario, button=None,
-               music=None, effect=None, noise=None, silence=False):
+               music=None, effect=None, noise=None, silence=False, hold=2):
         """Copy only valid stereo samples immediately after each emulator tick."""
         assert name not in {e["name"] for e in self.entries}
         assert p.sound.raw_buffer_format == "b"
+        if category == "music":
+            theme = name.removeprefix("music-")
+            loop = THEMES[theme][1]
+            bass_frames = 0
         before = screen_lines(p)
         chunks, active = [], [0, 0, 0, 0]
         music_seen = effect_seen = noise_seen = False
+        hits, patches, starts = [], [], []
+        was_playing = False
         if button:
             p.button_press(button)
         try:
             for i in range(frames):
                 p.tick(1, render=False)
-                if button and i == 1:
+                if button and i == hold - 1:
                     p.button_release(button)
                 data = p.sound.ndarray
                 assert data.ndim == 2 and data.shape[1] == 2 and data.dtype == np.int8
@@ -135,6 +136,22 @@ class Atlas:
                 state = p.memory[NR52]
                 for ch in range(4):
                     active[ch] += bool(state & (1 << ch))
+                if category == "effect":
+                    if state & NOISE and (not hits or hits[-1] != p.memory[NR43]):
+                        hits.append(p.memory[NR43])
+                    if state & EFFECT:
+                        if not was_playing:
+                            starts.append(i)
+                        if not patches or patches[-1] != p.memory[NR22]:
+                            patches.append(p.memory[NR22])
+                    was_playing = bool(state & EFFECT)
+                if category == "music":
+                    if i < loop and state & BASS:
+                        bass_frames += 1
+                    if state & EFFECT:
+                        assert p.memory[NR22] == 0x23, (name, "unexpected pulse patch")
+                    if state & NOISE:
+                        assert p.memory[NR43] in (0x67, 0x35, 0x15, 0x24, 0x5C), (name, "unexpected drum")
                 if music is not None:
                     music_seen |= bool((state & MUSIC) == MUSIC and p.memory[NR12] == music)
                 if effect is not None:
@@ -146,13 +163,22 @@ class Atlas:
         finally:
             if button:
                 p.button_release(button)
+        if category == "music":
+            assert bass_frames == self.bass_frames[theme], (theme, bass_frames, self.bass_frames[theme])
+        if name == "sfx-held-scroll":
+            assert len(starts) >= 5 and min(np.diff(starts)) >= 9, starts
+        if name in ("sfx-shield-impact", "sfx-hull-impact", "sfx-heavy-stop", "sfx-shield-stop"):
+            shot = 0x39 if name == "sfx-hull-impact" else 0x2b
+            assert hits[:2] == [shot, noise], (name, hits)
+            if name.endswith("-stop"):
+                assert 0x54 in patches, (name, patches)
         data = np.concatenate(chunks, axis=0)
         assert len(data) > 0
         assert music is None or music_seen, (name, "expected music not observed", screen_lines(p))
         assert effect is None or effect_seen, (name, "expected pulse effect not observed", screen_lines(p))
         assert noise is None or noise_seen, (name, "expected noise effect not observed", screen_lines(p))
         if category == "music":
-            assert not active[1] and not active[3], (name, "effect leaked into isolated theme", active)
+            assert all(active), (name, "missing music voice", active)
         if category == "effect":
             assert not active[0] and not active[2], (name, "music leaked into isolated effect", active)
             assert not (p.memory[NR52] & (EFFECT | NOISE)), (name, "effect stuck on")
@@ -222,6 +248,12 @@ class Atlas:
         expected_music = {"music-" + name for name in THEMES}
         expected = expected_music | {"title-motif-and-entrance", "mix-continuous-combat", "mute-warp"} | {
             "sfx-" + name for name in (
+                "beam", "burst", "morgan", "clearance", "fine", "bribe", "ransom",
+                "skill", "strange", "training", "assignment", "clue", "failed", "jackpot",
+                "pod", "switch-on", "switch-off", "moon", "retire", "singularity",
+                "fuel", "repair", "ship", "track", "untrack", "hire", "dismiss",
+                "salvage", "shield-stop", "heavy-stop", "held-scroll",
+                "confirm", "cancel", "landing", "contact", "hull-impact",
                 "bank-borrow", "bank-repay", "denied", "save",
                 "real-market-buy", "real-market-sell", "real-service", "quest-reward",
                 "navigation-click", "buy", "warp", "sell", "service",
@@ -249,6 +281,7 @@ class Atlas:
             "source_commit": self.commit, "rom_sha256": sha(self.rom),
             "emulator": "PyBoy " + importlib.metadata.version("pyboy"),
             "audio_format": "stereo 16-bit PCM WAV, unnormalized signed 8-bit emulator samples scaled by 256",
+            "music_channels": 4,
             "physical_hardware_verified": False, "human_listening_accepted": False,
             "clips": self.entries,
         }
@@ -469,15 +502,202 @@ def capture_reactor_outcomes(atlas):
                 require(p, "SHIP DESTROYED")
 
 
+def capture_arrivals(atlas):
+    for name, fixture in (("landing", "--autosave-quiet-voyage"), ("contact", "--audio-first-contact")):
+        with atlas.session(fixture) as p:
+            music_off(p)
+            press(p, "a", settle=1200)
+            open_hub_option(p, "GALAXY MAP")
+            if name == "landing":
+                atlas.effect(p, "confirm", "a", "Open warp confirmation", envelope=0x52)
+                assert any(row.startswith("Target:") for row in screen_lines(p))
+                atlas.effect(p, "cancel", "b", "Return to galaxy chart", envelope=0x32)
+                require(p, "GALAXY MAP SEL:VIEW")
+            press(p, "a")
+            # The approach itself is 48 ticks. Record through the checkpoint
+            # and the destination cue, which has a distinct patch from warp.
+            atlas.record(p, "sfx-" + name, 240, category="effect",
+                         scenario="Real warp through " + name, button="a",
+                         effect=0x44 if name == "landing" else 0x43,
+                         noise=0x64 if name == "landing" else None)
+            if name == "landing":
+                assert hub_state(p) is not None, screen_lines(p)
+            else:
+                require(p, "SPACE ENCOUNTER")
+
+
+def capture_context(atlas):
+    with atlas.session("--quick-service") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        open_hub_option(p, "SERVICE SHIP")
+        buttons(p, "up", "up")
+        atlas.effect(p, "fuel", "a", "Fill tank only", polynomial=0x52)
+        require(p, "Fuel: 14/14")
+        require(p, "Hull: 80/100")
+        press(p, "down")
+        atlas.effect(p, "repair", "a", "Repair with remaining credits", polynomial=0x3A)
+        require(p, "Hull: 95/100")
+        require(p, "Credits: 0")
+    with atlas.session("--dock-upgrade") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        open_hub_option(p, "SHIPYARD")
+        select_shipyard(p, "BUY SHIP")
+        for _ in range(7):
+            if screen_lines(p)[1] == "Termite":
+                break
+            press(p, "down")
+        press(p, "a")
+        require(p, "A: CONFIRM TRADE")
+        atlas.effect(p, "ship", "a", "Trade Gnat for Termite", polynomial=0x63)
+        require(p, "Termite SHIPYARD")
+    with atlas.session("--quest-navigator") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        before = cartridge(p)
+        buttons(p, "select", "right")
+        atlas.effect(p, "track", "a", "Lock navigation onto Utopia", envelope=0x43)
+        assert screen_lines(p)[5].endswith("TRACKED")
+        atlas.effect(p, "untrack", "a", "Clear navigation target", envelope=0x32)
+        assert screen_lines(p)[1].endswith("Nav:All")
+        assert before == cartridge(p)
+    with atlas.session("--named-crew") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        buttons(p, "select", "left")
+        atlas.effect(p, "hire", "a", "Welcome Alyssa aboard", envelope=0x43)
+        require(p, "Berths: 1/1")
+        buttons(p, "down", "a")
+        require(p, "Confirm dismissal?")
+        atlas.effect(p, "dismiss", "a", "Confirm crew departure", envelope=0x33)
+        require(p, "Berths: 0/1")
+    with atlas.session("--continuous-wreck") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        buttons(p, "a", "down")
+        require(p, "> SALVAGE HOLD")
+        atlas.effect(p, "salvage", "a", "Recover cargo from a wreck", polynomial=0x49)
+        assert hub_state(p) is not None, screen_lines(p)
+    for kind, reason, noise in (("shield", "SHIELDS DOWN", 0x19), ("heavy", "HEAVY HIT", 0x45)):
+        with atlas.session("--continuous-" + kind + "-stop") as p:
+            music_off(p)
+            press(p, "a", settle=1200)
+            atlas.effect(p, kind + "-stop", "select", "Auto pause after " + reason.lower(),
+                         polynomial=noise, envelope=0x54)
+            require(p, "PAUSED: " + reason)
+    with atlas.session("--market-local-event") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        open_hub_option(p, "MARKET")
+        p.tick(90, render=False)
+        before = cartridge(p)
+        atlas.record(p, "sfx-held-scroll", 150, category="effect", button="down", hold=120,
+                     effect=0x31, scenario="Hold Down through accelerated market scrolling")
+        assert before == cartridge(p)
+
+
+def capture_details(atlas):
+    # Record actual decisions. The open bottle must not give away the outcome.
+    initial = None
+    for variant, name, result in (("good", "skill", "Skill tonic taken"),
+                                  ("old", "strange", "Strange tonic taken")):
+        with atlas.session("--campaign-tonic-" + variant) as p:
+            music_off(p)
+            press(p, "a", settle=1200)
+            press(p, "down")
+            require(p, "> DRINK TONIC")
+            if initial is None:
+                initial = screen_lines(p)
+            assert screen_lines(p) == initial
+            atlas.effect(p, name, "a", result, envelope=0x44 if variant == "good" else 0x32)
+            require(p, result)
+    with atlas.session("--campaign-ahab") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        press(p, "down")
+        require(p, "> MEET CAPTAIN")
+        atlas.effect(p, "training", "a", "Captain Ahab teaches a skill", envelope=0x44)
+        assert hub_state(p) is not None, screen_lines(p)
+    for fixture, name, menu, result, patch in (
+        ("inspect", "clearance", "ALLOW INSPECTION", "Inspection cleared", 0x45),
+        ("bribe-poor", "fine", "ALLOW INSPECTION", "Cargo seized / fine", 0x55),
+        ("bribe", "bribe", "OFFER BRIBE", "Patrol let you pass", 0x35),
+        ("blackmail", "ransom", "PAY RANSOM", "Ransom paid/owed", 0x55),
+    ):
+        with atlas.session("--enc-action-" + fixture) as p:
+            music_off(p)
+            press(p, "a", settle=1200)
+            focus_encounter_option(p, menu)
+            if name == "bribe":
+                press(p, "a")
+                assert screen_lines(p)[12].endswith("B CANCEL")
+            atlas.effect(p, name, "a", result, envelope=patch)
+            require(p, result)
+    for variant, name, noise in (("beam", "beam", 0x39), ("military", "burst", 0x3B),
+                                 ("morgan", "morgan", 0x47)):
+        with atlas.session("--continuous-style-" + variant) as p:
+            music_off(p)
+            press(p, "a", settle=1200)
+            require(p, "Battle round: 0")
+            atlas.effect(p, name, "a", variant.title() + " volley and impact", polynomial=noise)
+            require(p, "Battle round: 1")
+    for fixture, name, patch in (
+        ("monster-offer", "assignment", 0x45), ("monster-reward", "quest-reward", 0x63),
+        ("dragonfly-clue", "clue", 0x34), ("experiment-failed", "failed", 0x55),
+    ):
+        with atlas.session("--campaign-" + fixture) as p:
+            music_off(p)
+            press(p, "a", settle=1200)
+            buttons(p, "select", "a")
+            atlas.effect(p, name, "a", "Quest event " + fixture, envelope=patch)
+            require(p, "Event completed")
+    with atlas.session("--campaign-experiment-reward") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        buttons(p, "select", "a", "a", "b", "b")
+        open_hub_option(p, "GALAXY MAP")
+        buttons(p, "select", "down", "a")
+        require(p, "Use singularity?")
+        atlas.record(p, "sfx-singularity", 240, button="a", category="effect",
+                     scenario="Use the singularity after stopping the experiment", noise=0x58)
+    with atlas.session("--ship-quote-clean") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        open_hub_option(p, "BANK")
+        press(p, "right")
+        require(p, "SHIP COVERAGE")
+        atlas.effect(p, "pod", "a", "Install escape pod", polynomial=0x4B)
+        require(p, "Escape pod: READY")
+        for state, status in (("on", "ACTIVE"), ("off", "OFF")):
+            atlas.effect(p, "switch-" + state, "a", "Insurance " + state, envelope=0x34)
+            require(p, "Policy: " + status)
+    with atlas.session("--powercut-moon") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        buttons(p, "select", "a")
+        require(p, "YOUR MOON")
+        atlas.effect(p, "moon", "a", "Claim a moon at Utopia", envelope=0x56)
+        require(p, "MOON CLAIMED")
+    with atlas.session("--market-local-event") as p:
+        music_off(p)
+        press(p, "a", settle=1200)
+        open_hub_option(p, "CAREER")
+        press(p, "a")
+        require(p, "CONFIRM RETIREMENT")
+        atlas.effect(p, "retire", "a", "Retirement sign-off", envelope=0x45)
+        require(p, "CAREER COMPLETE")
+
+
 def capture_effects(atlas):
     with atlas.session() as p:
         music_off(p)
         press(p, "start", settle=6000)
         require(p, "Credits: 1000")
         open_hub_option(p, "BANK")
-        atlas.effect(p, "bank-borrow", "a", "Real 500-credit loan", envelope=0x53)
+        atlas.effect(p, "bank-borrow", "a", "Real 500-credit loan", envelope=0x42)
         assert any(row.startswith("Debt:") and row.endswith("500") for row in screen_lines(p))
-        atlas.effect(p, "bank-repay", "select", "Real loan repayment", envelope=0x53)
+        atlas.effect(p, "bank-repay", "select", "Real loan repayment", envelope=0x43)
         assert any(row.startswith("Debt:") and row.endswith("0") for row in screen_lines(p))
         atlas.effect(p, "denied", "select", "Repayment refused with zero debt", envelope=0x61)
         press(p, "b")
@@ -498,7 +718,7 @@ def capture_effects(atlas):
         press(p, "right")
         assert screen_lines(p)[4].split()[-1] == "1", screen_lines(p)
         press(p, "a")
-        atlas.effect(p, "real-market-sell", "a", "Committed real market sale of one Water", envelope=0x53)
+        atlas.effect(p, "real-market-sell", "a", "Committed real market sale of one Water", envelope=0x52)
         assert screen_lines(p)[4].split()[-1] == "0", screen_lines(p)
     with atlas.session("--quick-service") as p:
         music_off(p)
@@ -544,7 +764,7 @@ def capture_effects(atlas):
         press(p, "a", settle=1200)
         require(p, "PIRATE SHIP")
         focus_encounter_option(p, "SURRENDER CARGO")
-        atlas.effect(p, "pirate-surrender", "a", "Actual cargo surrender to a pirate", envelope=0x74)
+        atlas.effect(p, "pirate-surrender", "a", "Actual cargo surrender to a pirate", envelope=0x54)
         require(p, "Cargo surrendered")
         assert hub_state(p) == (1000, 0), screen_lines(p)
     with atlas.session("--campaign-lottery") as p:
@@ -553,7 +773,7 @@ def capture_effects(atlas):
         require(p, "Credits: 1000")
         buttons(p, "select", "a")
         require(p, "LOTTERY WINNER")
-        atlas.effect(p, "quest-reward", "a", "Actual lottery event reward", envelope=0x63)
+        atlas.effect(p, "jackpot", "a", "Actual lottery event reward", envelope=0x63)
         require(p, "Event completed")
         buttons(p, "b", "b")
         require(p, "Credits: 2000")
@@ -570,7 +790,7 @@ def capture_effects(atlas):
         atlas.effect(p, "warp", "a", "Flight Academy simulated warp", polynomial=0x55)
         require(p, "TRAINING PORT B")
         buttons(p, "left", "right", "a")
-        atlas.effect(p, "sell", "a", "Flight Academy simulated cargo sale", envelope=0x53)
+        atlas.effect(p, "sell", "a", "Flight Academy simulated cargo sale", envelope=0x52)
         require(p, "SERVICE SHIP")
         atlas.effect(p, "service", "a", "Flight Academy simulated fuel and repair", polynomial=0x3B)
         buttons(p, "a", "a")
@@ -580,6 +800,7 @@ def capture_effects(atlas):
         require(p, "AUTO PAUSED")
         assert cartridge(p) == before, "Practice recording changed a career"
     for name, fixture, polynomial, label in (
+        ("hull-impact", "--continuous-style-wear", 0x45, "Battle round: 1"),
         ("shield-impact", "--continuous-shield-only", 0x19, "Battle round: 1"),
         ("opponent-destruction", "--continuous-wreck", 0x66, "Opponent defeated"),
     ):
@@ -614,16 +835,12 @@ def main():
     # configuration as emulator_production_quests.py; never infer labels
     # from an arbitrary map or disable the actual tile/art assertions.
     configure_production_story(10, True)
-    check_score_lengths()
-    # Ensure capture lengths stay synchronized with the exact source score.
-    import re
-    score = (Path(__file__).resolve().parents[1] / "src/audio.c").read_text()
-    declared = {name: (int(envelope, 16), int(length)) for name, envelope, length in
-                re.findall(r"\{(\w+)_melody,\s*\1_bass,\s*(0x[0-9a-f]+)u,\s*(\d+)u\}", score)}
-    assert THEMES == declared, ("stale atlas loop metadata", THEMES, declared)
     atlas = Atlas(args.rom, args.planner, args.output, args.commit)
     try:
         capture_music(atlas)
+        capture_arrivals(atlas)
+        capture_context(atlas)
+        capture_details(atlas)
         capture_effects(atlas)
         capture_reactor_outcomes(atlas)
     except Exception as exc:

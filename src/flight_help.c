@@ -102,8 +102,10 @@ uint8_t st_flight_help_key(STGame *g,uint8_t key) __banked {
         help_page=ST_HELP_CREDITS;
     }else if(!help_page && (key&J_A)){
         st_cinematic_toggle_motion();st_save_cartridge_options();
+        st_audio_play(st_cinematic_reduced_motion()?ST_AUDIO_SWITCH_ON:ST_AUDIO_SWITCH_OFF);
     }else if(!help_page && (key&J_SELECT)){
         st_audio_set_music(!st_audio_music_enabled());st_save_cartridge_options();
+        st_audio_play(st_audio_music_enabled()?ST_AUDIO_SWITCH_ON:ST_AUDIO_SWITCH_OFF);
     }
     return 0u;
 }

@@ -3,8 +3,10 @@ on:
   pull_request:
     paths:
       - 'src/audio.*'
+      - 'src/audio_score.h'
       - 'src/main_render.c'
       - 'src/main.c'
+      - 'src/flight_help.c'
       - 'src/flight_practice.c'
       - 'src/encounter_ui.c'
       - 'scripts/emulator_audio_atlas.py'
@@ -17,8 +19,10 @@ on:
     branches: [main]
     paths:
       - 'src/audio.*'
+      - 'src/audio_score.h'
       - 'src/main_render.c'
       - 'src/main.c'
+      - 'src/flight_help.c'
       - 'src/flight_practice.c'
       - 'src/encounter_ui.c'
       - 'scripts/emulator_audio_atlas.py'
@@ -61,7 +65,7 @@ jobs:
         run: python scripts/emulator_audio_atlas.py build/starport-trader-preview.gbc build/career-replay-planner build/audio-atlas --commit "$(git rev-parse HEAD)"
       - name: Independently verify captured WAVs and ROM provenance
         run: |
-          python scripts/verify_audio_atlas.py build/audio-atlas --rom build/starport-trader-preview.gbc --commit "$(git rev-parse HEAD)" --minimum-clips 40 --report build/audio-atlas/verification.json
+          python scripts/verify_audio_atlas.py build/audio-atlas --rom build/starport-trader-preview.gbc --commit "$(git rev-parse HEAD)" --minimum-clips 76 --report build/audio-atlas/verification.json
       - uses: actions/upload-artifact@v4
         with:
           name: starport-trader-audio-atlas

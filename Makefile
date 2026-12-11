@@ -200,7 +200,7 @@ $(ROM).build-config: FORCE_ROM_CONFIG
 	@if cmp -s "$@.tmp" "$@"; then rm "$@.tmp"; else mv -f "$@.tmp" "$@"; fi
 $(ROM): $(ROM).build-config scripts/build_gbc.py Makefile
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
-$(ROM): src/audio.c src/audio.h src/main_screen.h src/main_render.c
+$(ROM): src/audio.c src/audio.h src/audio_score.h src/main_screen.h src/main_render.c
 $(ROM): src/encounter_ui.c src/encounter_ui.h src/wram_copy.h
 ifneq (,$(findstring -DST_WIDE_DIRECT_DMA,$(GBC_CPPFLAGS)))
 # The data-only bank-17 module precedes the renderer in link order.
@@ -279,6 +279,7 @@ $(ROM): src/mercenary.c src/mercenary.h src/mercenary_ui.c src/mercenary_ui.h sr
 $(ROM): src/cargo_quests.c src/cargo_quests.h
 $(ROM): src/boss_quests.c src/boss_quests.h src/experiment.c src/experiment.h src/rare_encounters.c src/rare_encounters.h src/rare_ui.c src/rare_ui.h
 TEST_BINARIES := \
+	build/test_audio_score \
 	build/test_original_market \
 	build/test_galaxy \
 	build/test_game \
@@ -345,6 +346,11 @@ $(TEST_OBJDIR)/tests/%.o: tests/%.c $(TEST_HEADERS)
 
 GAME_OBJECTS := $(GAME_SOURCES:src/%.c=$(TEST_OBJDIR)/%.o)
 PROFILE_OBJECTS := $(PROFILE_SOURCES:src/%.c=$(TEST_OBJDIR)/%.o)
+
+# Real music sequencer, host register shim; no GBDK dependency.
+build/test_audio_score: tests/test_audio_score.c tests/audio_host/gb/gb.h src/audio.c src/audio.h src/audio_score.h $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -Wno-unknown-pragmas -Itests/audio_host $< -o $@
 
 build/test_original_market: $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/tests/test_original_market.o
 	$(CC) $(CFLAGS) $^ -o $@
