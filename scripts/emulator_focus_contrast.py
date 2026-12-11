@@ -4,6 +4,8 @@
 Use the same real controller states on the already-tested trade base and
 the integrated newspaper ROM. Preserve exact visible pixels on these
 unaffected screens; do not infer contrast from source RGB constants.
+With no baseline argument, independently enforce the same eight native
+state and contrast checks on the ordinary production ROM.
 """
 # SPDX-License-Identifier: GPL-2.0-or-later
 import argparse
@@ -116,10 +118,19 @@ def run(rom,planner,out):
     return records
 
 
-if __name__=="__main__":
-    parser=argparse.ArgumentParser()
-    for name in ("candidate","baseline","planner","output"):parser.add_argument(name,type=Path)
-    args=parser.parse_args()
+def main(argv=None):
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("candidate",type=Path)
+    parser.add_argument("baseline",type=Path,nargs="?",
+                        help="optional reference ROM for exact before/after comparison")
+    parser.add_argument("planner",type=Path)
+    parser.add_argument("output",type=Path)
+    args=parser.parse_args(argv)
+    if args.baseline is None:
+        records=run(args.candidate,args.planner,args.output)
+        assert len(records)==8,records
+        print("PASS: all eight native focus states meet contrast and control requirements")
+        return
     a=run(args.baseline,args.planner,args.output/"trade-base")
     b=run(args.candidate,args.planner,args.output/"combined")
     assert a.keys()==b.keys() and len(b)==8
@@ -129,3 +140,7 @@ if __name__=="__main__":
         assert old.tobytes()==new.tobytes(),name
     assert a==b
     print("PASS: all eight original focus states pixel-identical after newspaper integration")
+
+
+if __name__=="__main__":
+    main()

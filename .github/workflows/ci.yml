@@ -97,6 +97,16 @@ jobs:
       - name: Run emulator tests in parallel (4 workers)
         timeout-minutes: 8
         run: make test-emulator-parallel
+      # Reuse the production ROM and planner; no historical ROM rebuild.
+      - name: Verify native focus and action-footer contrast (#385)
+        timeout-minutes: 3
+        run: python scripts/emulator_focus_contrast.py build/starport-trader-preview.gbc build/career-replay-planner build/focus-contrast
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-focus-contrast
+          path: build/focus-contrast/
+          if-no-files-found: ignore
       - name: Verify default animated title and all four family-slot routes
         run: python scripts/emulator_title_slots.py build/starport-trader-preview.gbc build/career-replay-planner build/production-title
       - uses: actions/upload-artifact@v4
