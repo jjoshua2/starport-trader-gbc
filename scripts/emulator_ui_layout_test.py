@@ -203,11 +203,17 @@ def check(p, out):
     rows = screen_lines(p)
     assert rows[4][:12].strip() == "Cargo 70/70", rows
     assert rows[6][:12].strip() == "Hull 200/200", rows
+    p.screen.image.save(out/"shipyard-full-cargo.png")
     start_ship=tilemap(p)
+    start_attrs=attributes(p)
+    assert start_attrs[8][:12]==bytes([9])*12 and start_attrs[9][:12]==bytes([8])*12
     press(p,"down")
     next_ship=tilemap(p)
+    moved=attributes(p)
+    assert moved[9][:12]==bytes([9])*12 and moved[8][:12]==bytes([8])*12
+    assert all(moved[y][12:]==start_attrs[y][12:] for y in range(2,14))
     press(p,"up")
-    assert tilemap(p)==start_ship
+    assert tilemap(p)==start_ship and attributes(p)==start_attrs
     ship_frames=measure_move(p,"down",next_ship,4)
     press(p,"up")
     press(p, "select")

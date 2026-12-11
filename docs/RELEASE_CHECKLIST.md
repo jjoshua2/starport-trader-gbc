@@ -61,3 +61,5 @@ CI's `starport-gbc-linker-debug` artifact includes `rom-bank-budget.json`, with 
 - [ ] Flight Academy action-footer follow-up: fresh native ROM and full controller practice route; verify exact graphical glyphs, per-stage labels, palette/contrast, no-op/Cancel semantics, original guide/art, simulated timing and live four-bank SRAM isolation. Inspect actual screenshot atlas before merging; no hardware approval inferred.
 
 - #403 `1bfc80fe`: both complete native practice routes passed, with 14/30-frame fast/medium cadence, four-bank SRAM isolation, pending-save preservation and cold resume. The combined UI and all-port reviews and GCC/Clang jobs also passed. Release capture failed only at its old credits footer label; updated the assertion to the actual Left: Back and graphical B: Back prompts. Integrated the parent's exact focus-test correction without changing runtime code. Fresh full CI remains required.
+
+- [ ] Shipyard (#188) — review `05b-shipyard.png`, `shipyard-full-cargo.png` and `shipyard-crew.png` at native size. On Chromatic check the long meters, cursor, partial service prices and return from the catalog and local map.

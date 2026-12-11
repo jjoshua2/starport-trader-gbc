@@ -419,8 +419,7 @@ static void press(uint8_t key){
             old=st_main_ship_menu;
             st_main_ship_menu=key==J_UP?(st_main_ship_menu?st_main_ship_menu-1u:st_main_ship_item_count()-1u):
                 (uint8_t)((st_main_ship_menu+1u)%st_main_ship_item_count());
-            move_cursor((uint8_t)(8u+old),(uint8_t)(8u+st_main_ship_menu));
-            st_draw_ship_service_hint(&st_main_game,st_main_ship_menu);
+            st_move_shipyard(old,st_main_ship_menu);
             if(st_main_ship_feedback!=255u){
                 st_main_ship_feedback=255u;fill_bkg_rect(0,15,20,1,0u);
             }

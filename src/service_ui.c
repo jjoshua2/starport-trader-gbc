@@ -26,9 +26,7 @@ ST_PROFILE_POINT(hub_done)
 #include "dock_hull.h"
 #include "cinematic.h"
 #include "condition_gauge.h"
-#ifndef ST_SERVICE_REDRAW_REFERENCE
 #include "ui_text_row.h"
-#endif
 #ifdef ST_UI_FONT_PREVIEW
 #include "ui_font.h"
 #endif
@@ -65,13 +63,6 @@ static void service_fraction(uint8_t y,uint8_t width,const char *label,uint16_t 
     st_text_u16(row,pos,cap);
     set_bkg_tiles(0u,y,width,1u,row);
 }
-static void shipyard_values(const STGame *g){
-    service_number(3u,"Credits: ",g->credits);
-    service_fraction(4u,12u,"Cargo ",st_game_hold(g),st_game_cargo_bays(g));
-    service_fraction(5u,12u,"Fuel  ",g->fuel,st_game_fuel_tanks(g));
-    service_fraction(6u,12u,"Hull ",g->hull,st_game_hull_max(g));
-    st_draw_ship_gauges(g);
-}
 #endif
 static void ship_feedback_at(uint8_t row,uint8_t status){
     gotoxy(0,row);
@@ -83,44 +74,163 @@ static void ship_feedback_at(uint8_t row,uint8_t status){
     else if(status==ST_TRADE_UNAVAILABLE)printf("NOT SOLD HERE");
 }
 
-static void ship_feedback_line(uint8_t status){ship_feedback_at(15u,status);}
+/* Shipyard B. BG1: 0..95 bay, 96..167 actions, 168 pointer,
+ * 169..188 shortcuts, 189..199 heading, 200..214 labels,
+ * 215..231 meters, 232 rule, 233..248 fuel quote.
+ * BG0: 192..200 world, 201..210 ship, 211..220 cash, 221..238
+ * fractions, 239..254 repair quote. Console and keycaps stay resident.
+ * Both independent quotes are rebuilt when cash changes. Cursor input
+ * only changes the selected strips and maps the matching quote. */
+#include "dry_dock_font.h"
+static void yard_strip(uint8_t x,uint8_t y,uint8_t width,uint8_t base,uint8_t attr){
+    uint8_t ids[20],i;
+    for(i=0u;i<width;i++)ids[i]=base+i;
+    set_bkg_tiles(x,y,width,1u,ids);
+    fill_bkg_rect_attributes(x,y,width,1u,attr);
+    VBK_REG=VBK_TILES;
+}
 
-static const char *const skill_names[4]={"Pilot","Fighter","Trader","Engineer"};
-static const char *const ship_actions[ST_SHIPYARD_ACTION_COUNT]={"FILL FUEL","REPAIR HULL","BUY SHIP","BUY EQUIPMENT","SELL EQUIPMENT","CREW"};
-/* The controller passes only WRAM state and scalar selections. Keep these
- * complete renderers in bank 30, not the near-full controller bank 5. */
-void st_draw_shipyard_menu(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t item_total) ST_GAME_BANKED {
-    const STShipType *ship=&st_shiptypes[g->ship_type];
-    uint8_t i;
-    gotoxy(0,2);printf("%s SHIPYARD",ship->name);
-#ifdef ST_SERVICE_REDRAW_REFERENCE
-    gotoxy(0,3);printf("Credits: ");amount(g->credits);
-    gotoxy(0,4);printf("Cargo %u/%u",(unsigned)st_game_hold(g),(unsigned)st_game_cargo_bays(g));
-    gotoxy(0,5);printf("Fuel  %u/%u",(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
-    gotoxy(0,6);printf("Hull %u/%u",(unsigned)g->hull,(unsigned)st_game_hull_max(g));
-    st_draw_ship_gauges(g);
-#else
-    shipyard_values(g);
-#endif
-    for(i=0;i<item_total;i++){
-        gotoxy(0,(uint8_t)(8u+i));
-        printf("%c%s",selected==i?'>':' ',ship_actions[i]);
+/* Compose the canonical six-pixel glyphs. Normal fields end at the
+ * right inset, ship names start at x=3. Blue quotes have a dim rule. */
+enum { YARD_WORLD, YARD_NAME, YARD_CASH, YARD_RATIO, YARD_FUEL, YARD_REPAIR };
+static void yard_text(uint8_t base,uint8_t width,const uint8_t *text,uint8_t n,uint8_t field){
+    uint8_t step=field==YARD_NAME?7u:(field==YARD_WORLD && n<=8u?8u:6u);
+    uint8_t inset=field==YARD_WORLD?1u:(field==YARD_RATIO?5u:3u);
+    uint8_t tiles[16u*16u],i,r,x,shift,quote=(field==YARD_FUEL || field==YARD_REPAIR);
+    uint8_t *dst;
+    const uint8_t *glyph;
+    uint16_t bits;
+    memset(tiles,0,(uint16_t)width<<4);
+    x=(quote || field==YARD_NAME)?3u:(uint8_t)(width*8u-inset-n*step);
+    while(n-- && x+6u<=width*8u){
+        glyph=yard_font+((uint16_t)*text++<<3);
+        dst=tiles+((uint16_t)(x&0xf8u)<<1)+1u;
+        shift=8u-(x&7u);
+        for(r=8u;r;r--){
+            bits=(uint16_t)*glyph++<<shift;
+            *dst|=(uint8_t)(bits>>8);
+            if((uint8_t)bits)dst[16]|=(uint8_t)bits;
+            dst+=2u;
+        }
+        x+=step;
     }
-    st_draw_ship_service_hint(g,selected);
-    ship_feedback_line(feedback);
-    gotoxy(0,16);printf("R: SERVICE SEL: GEAR");
-    st_ui_action_footer(ST_CTL_SELECT,ST_CTL_BACK,6u);
+    dst=tiles;
+    for(i=0u;i<width;i++){
+        if(quote){*dst=0xffu;dst+=16u;}
+        else for(r=8u;r;r--){*dst=dst[1];dst+=2u;}
+    }
+    /* The third slash ends at x=88, one pixel into the world strip.
+     * Fuel quote BG1 and hull digits BG0 both start at pattern 233. */
+    if(field==YARD_WORLD)tiles[2]|=0x80u;
+    VBK_REG=field==YARD_FUEL?VBK_ATTRIBUTES:VBK_TILES;
+    set_bkg_data(base,width,tiles);
+    VBK_REG=VBK_TILES;
+}
+
+static void yard_stat(uint8_t index,uint16_t value,uint16_t cap){
+    uint8_t text[ST_TEXT_COLUMNS],n,bar[12],i,fill=0u;
+    uint8_t y=2u+index*2u;
+    n=st_text_u16(text,0u,value);
+    n=st_text_append(text,n,"/");
+    n=st_text_u16(text,n,cap);
+    yard_text(221u+index*6u,6u,text,n,YARD_RATIO);
+    if(cap && value){
+        fill=value>=cap?86u:(uint8_t)((value*86u+cap/2u)/cap);
+        if(!fill)fill=1u;
+    }
+    bar[0]=215u+(fill<4u?fill:4u);
+    fill=fill<4u?0u:fill-4u;
+    for(i=1u;i<11u;i++){
+        bar[i]=220u+(fill<8u?fill:8u);
+        fill=fill<8u?0u:fill-8u;
+    }
+    bar[11]=229u+fill;
+    set_bkg_tiles(0u,y+1u,12u,1u,bar);
+}
+
+static void yard_quote(const STGame *g,uint8_t repair,uint8_t full){
+    STServiceQuote q;
+    uint8_t text[ST_TEXT_COLUMNS],n;
+    uint16_t units;
+    st_game_service_quote(g,repair?ST_SERVICE_REPAIR:ST_SERVICE_FUEL,&q);
+    units=repair?q.hull:q.fuel;
+    if(units){
+        n=st_text_append(text,0u,"+");
+        n=st_text_u16(text,n,units);
+        n=st_text_append(text,n,repair?" hull: ":" fuel: ");
+        n=st_text_u32(text,n,repair?q.repair_cost:q.fuel_cost);
+        n=st_text_append(text,n," cr");
+    }else if(repair)n=st_text_append(text,0u,full?"Hull sound":"Cannot afford repair");
+    else n=st_text_append(text,0u,full?"Tank full":"Cannot afford fuel");
+    yard_text(repair?239u:233u,16u,text,n,repair?YARD_REPAIR:YARD_FUEL);
+}
+
+static void yard_service(const STGame *g,uint8_t feedback){
+    uint8_t text[ST_TEXT_COLUMNS],n;
+    uint16_t tank=st_game_fuel_tanks(g),hull=st_game_hull_max(g);
+    n=st_text_append(text,0u,"Cr ");
+    n=st_text_u32(text,n,g->credits);
+    yard_text(211u,10u,text,n,YARD_CASH);
+    yard_stat(1u,g->fuel,tank);
+    yard_stat(2u,g->hull,hull);
+    yard_quote(g,0u,g->fuel>=tank);
+    yard_quote(g,1u,g->hull>=hull);
+    fill_bkg_rect(0u,15u,20u,1u,0u);
+    ship_feedback_at(15u,feedback);
+}
+
+void st_move_shipyard(uint8_t old,uint8_t selected) ST_GAME_BANKED {
+    uint8_t arrow=168u,blank=96u+old*12u;
+    if(old!=selected){
+        set_bkg_tiles(0u,8u+old,1u,1u,&blank);
+        fill_bkg_rect_attributes(0u,8u+old,12u,1u,8u);
+        VBK_REG=VBK_TILES;
+    }
+    set_bkg_tiles(0u,8u+selected,1u,1u,&arrow);
+    fill_bkg_rect_attributes(0u,8u+selected,12u,1u,9u);
+    VBK_REG=VBK_TILES;
+    if(selected<2u)yard_strip(0u,14u,16u,selected?239u:233u,selected?0u:8u);
+    else{
+        fill_bkg_rect(0u,14u,16u,1u,232u);
+        fill_bkg_rect_attributes(0u,14u,16u,1u,8u);
+        VBK_REG=VBK_TILES;
+    }
+}
+
+void st_draw_shipyard_menu(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t item_total) ST_GAME_BANKED {
+    uint8_t text[ST_TEXT_COLUMNS],n,i;
+    st_draw_dry_dock(g->ship_type);
+    n=st_text_append(text,0u,st_system_names[g->current]);
+    yard_text(192u,9u,text,n,YARD_WORLD);
+    n=st_text_append(text,0u,st_shiptypes[g->ship_type].name);
+    yard_text(201u,10u,text,n,YARD_NAME);
+    yard_strip(0u,0u,11u,189u,9u);
+    yard_strip(11u,0u,9u,192u,1u);
+    yard_strip(0u,1u,20u,201u,0u);
+    for(i=0u;i<3u;i++){
+        uint8_t y=2u+i*2u;
+        yard_strip(0u,y,5u,200u+i*5u,8u);
+        yard_strip(6u,y,6u,221u+i*6u,0u);
+        fill_bkg_rect_attributes(0u,y+1u,12u,1u,14u);
+        VBK_REG=VBK_TILES;
+    }
+    yard_stat(0u,st_game_hold(g),st_game_cargo_bays(g));
+    for(i=0u;i<item_total;i++)yard_strip(0u,8u+i,12u,96u+i*12u,8u);
+    fill_bkg_rect(16u,14u,4u,1u,232u);
+    fill_bkg_rect_attributes(16u,14u,4u,1u,8u);
+    VBK_REG=VBK_TILES;
+    yard_service(g,feedback);
+    st_move_shipyard(selected,selected);
+    yard_strip(0u,16u,20u,169u,8u);
+    st_ui_action_footer(ST_CTL_SELECT,ST_CTL_BACK,7u);
 }
 #ifndef ST_SERVICE_REDRAW_REFERENCE
-/* Same shipyard, after a direct fuel/repair command; the menu, header,
- * cursor and palette remain valid. Modal tips still use the full draw. */
 void st_refresh_shipyard(const STGame *g,uint8_t selected,uint8_t feedback) ST_GAME_BANKED {
-    shipyard_values(g);
-    st_draw_ship_service_hint(g,selected);
-    fill_bkg_rect(0u,15u,20u,1u,0u);
-    ship_feedback_line(feedback);
+    (void)selected;
+    yard_service(g,feedback);
 }
 #endif
+static const char *const skill_names[4]={"Pilot","Fighter","Trader","Engineer"};
 /* Owner-selected B: bordered role badges and aligned two-line instruments. */
 static const palette_color_t crew_card[4]={
     RGB(1,4,9),RGB(4,10,16),RGB(9,19,25),RGB(20,29,31)
@@ -185,21 +295,6 @@ void st_draw_crew_contracts(const STGame *g,uint8_t selected,uint8_t feedback) S
     st_ui_action_footer(st_crew_has_role(g,selected)?ST_CTL_DISMISS:ST_CTL_NONE,ST_CTL_BACK,6u);
 }
 
-void st_draw_ship_service_hint(const STGame *g,uint8_t choice) ST_GAME_BANKED {
-    STServiceQuote q;
-    fill_bkg_rect(0,14,20,1,0u);
-    if(choice>1u)return;
-    st_game_service_quote(g,choice+1u,&q);
-    gotoxy(0,14);
-    if(choice==0u){
-        if(!q.fuel){printf(g->fuel>=st_game_fuel_tanks(g)?"Tank full":"Cannot afford fuel");return;}
-        printf("+%u fuel: ",(unsigned)q.fuel);amount(q.fuel_cost);
-    }else{
-        if(!q.hull){printf(g->hull>=st_game_hull_max(g)?"Hull sound":"Cannot afford repair");return;}
-        printf("+%u hull: ",(unsigned)q.hull);amount(q.repair_cost);
-    }
-    printf(" cr");
-}
 /* Shared slim gauges, bank-0 tiles 204..212; landscape owns bank 1. */
 static const palette_color_t dock_selected[4]={
     RGB(4,11,15),RGB(13,22,25),RGB(25,28,27),RGB(31,31,26)
