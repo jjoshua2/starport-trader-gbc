@@ -30,6 +30,7 @@
 #include "local_chart_cache.h"
 #include "local_chart_prepare.h"
 #include "trade_render.h"
+#include "market_profit_ui.h"
 #include "trade_dialog_ui.h"
 #include "ui_controls.h"
 #include "trade_screen.h"
@@ -109,7 +110,17 @@ static void apply_palette(void) {
     else set_bkg_palette(0,1,palette_classic);
 }
 
+#ifdef ST_MARKET_TERMINAL_PREVIEW
+/* Only consecutive completed terminal draws may share BG0 assets.
+ * Any other draw (including quantity, title, or arrival) invalidates. */
+static uint8_t market_terminal_resident;
+#endif
 void st_main_draw(void) ST_MAIN_BANKED {
+#ifdef ST_MARKET_TERMINAL_PREVIEW
+    uint8_t terminal_resident=market_terminal_resident;
+    market_terminal_resident=0u;
+#endif
+    if(st_main_page!=PAGE_MARKET && st_main_page!=PAGE_TRADE)st_main_market_profit=0u;
 #ifdef ST_LOCAL_CACHE_ENABLED
 #ifdef ST_LOCAL_PRECACHE_PREVIEW
     /* All landed views share the plan. Title/ending/encounter are
@@ -185,6 +196,19 @@ void st_main_draw(void) ST_MAIN_BANKED {
     }
 #endif
     st_ui_colors_clear();
+#if defined(ST_MARKET_TERMINAL_PREVIEW) && !defined(ST_UI_CLEAR_REFERENCE)
+    /* Terminal publishes every visible cell itself: avoid generic
+     * header/blank rows. All common art, audio, cache and attribute
+     * cleanup above still runs. Only reuse patterns when the prior
+     * full draw was this exact terminal, never after another page. */
+    if(!st_main_arrival_frames && st_main_page==PAGE_MARKET &&
+       !SCX_REG && !SCY_REG && !(LCDC_REG&0x28u) && !(VBK_REG&1u)){
+        if(st_main_market_profit)st_draw_market_profit(&st_main_game,st_main_good,terminal_resident);
+        else st_draw_market_terminal(&st_main_game,st_main_good,st_main_tab_sell,terminal_resident);
+        market_terminal_resident=1u;
+        return;
+    }
+#endif
     /* Finance owns its palette and complete heading, including the blank
      * second row. Do not print a generic title/world and immediately
      * replace it, or install a palette that finance immediately replaces.
@@ -285,11 +309,15 @@ void st_main_draw(void) ST_MAIN_BANKED {
     if(st_main_page==PAGE_HUB){
         st_draw_hub(&st_main_game,st_main_menu_item,st_main_enc_feedback,0u);
     }else if(st_main_page==PAGE_MARKET){
+        if(st_main_market_profit){st_draw_market_profit(&st_main_game,st_main_good,0u);return;}
+#ifdef ST_MARKET_TERMINAL_PREVIEW
+        st_draw_market_terminal(&st_main_game,st_main_good,st_main_tab_sell,0u);return;
+#endif
 #ifndef ST_MARKET_PACKET_FAST
         gotoxy(0,2);printf("%s  Cr:",st_main_tab_sell?"SELL":"BUY");print_credits(st_main_game.credits);
 #endif
         st_draw_market_prices(&st_main_game,st_main_good,st_main_tab_sell);
-        gotoxy(0,15);printf("%s",st_main_tab_sell ? "L/R Tabs SEL: Dump" : "LEFT/RIGHT Buy/Sell");
+        gotoxy(0,15);printf("%s",st_main_tab_sell ? "SEL:Dump Hold:Profit" : "LEFT/RIGHT Buy/Sell");
         st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x80u);
 #ifdef ST_UI_FONT_PREVIEW
 #ifndef ST_HUB_RESIDENT_REFERENCE
