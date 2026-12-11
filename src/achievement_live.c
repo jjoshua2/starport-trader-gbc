@@ -50,12 +50,46 @@ void st_ach_live_start(const STGame *g) ST_ACH_BANKED {
     (void)st_ach_capture_start(&live,g,20u);
     (void)st_sram_offer_legacy(live_slot,&live,g);
 }
-uint8_t st_ach_live_budget(uint8_t *max_difficulty) ST_ACH_BANKED {
+static uint8_t setup_choices(const STAchievementState *saved,uint16_t wins){
+    if(!wins)return 1u;
+    return (uint8_t)(3u|(wins>=2u?4u:0u)|(st_ach_available_scenarios(saved,wins)<<3));
+}
+uint8_t st_ach_live_setup_options(uint8_t *max_difficulty,uint8_t *choices) ST_ACH_BANKED {
     STProfileProgress progress;
     uint16_t wins=0u;
     if(st_sram_load_progress(&progress))wins=progress.moon_victories;
     *max_difficulty=wins?4u:3u;
+    if(choices){
+        STAchievementState saved;
+        if(wins)(void)st_sram_read_achievements(&saved);
+        *choices=setup_choices(&saved,wins);
+    }
     return st_ach_max_budget(wins);
+}
+uint8_t st_ach_live_budget(uint8_t *max_difficulty) ST_ACH_BANKED {
+    return st_ach_live_setup_options(max_difficulty,0);
+}
+uint8_t st_ach_setup_next(uint8_t choices,uint8_t current,uint8_t right) ST_ACH_BANKED {
+    uint8_t i;
+    if(current>=ST_SETUP_CHOICE_COUNT)current=0u;
+    for(i=0u;i<ST_SETUP_CHOICE_COUNT;i++){
+        if(right){if(++current==ST_SETUP_CHOICE_COUNT)current=0u;}
+        else current=current?current-1u:ST_SETUP_CHOICE_COUNT-1u;
+        if(choices&(1u<<current))return current;
+    }
+    return 0u;
+}
+uint8_t st_ach_live_setup_preview(uint8_t choice,uint32_t seed,uint8_t *scenario) ST_ACH_BANKED {
+    STProfileProgress progress;
+    STAchievementState saved;
+    uint16_t wins=0u;
+    if(!scenario || choice>=ST_SETUP_CHOICE_COUNT)return 0u;
+    if(st_sram_load_progress(&progress))wins=progress.moon_victories;
+    if(wins)(void)st_sram_read_achievements(&saved);
+    if(!(setup_choices(&saved,wins)&(1u<<choice)))return 0u;
+    *scenario=choice==ST_SETUP_HARD_PLUS?st_ach_discovery_offer(&saved,wins,seed):
+              choice>=ST_SETUP_WARZONE?(uint8_t)(1u<<(choice-ST_SETUP_WARZONE)):0u;
+    return 1u;
 }
 uint8_t st_ach_live_create(STGame *g,uint32_t seed,uint8_t difficulty,const uint8_t skills[4],const char *name) ST_ACH_BANKED {
     return st_ach_live_create_mode(g,seed,difficulty,skills,name,0u,0u);

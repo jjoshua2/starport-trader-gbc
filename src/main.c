@@ -101,9 +101,14 @@ uint8_t st_main_setup_skills[4]={5u,5u,5u,5u};
 char st_main_setup_name[ST_SCORE_MAX_NAME+1u];
 #ifdef ST_ACHIEVEMENT_REVIEW
 uint8_t st_main_setup_budget=20u,st_main_setup_max_difficulty=3u;
+uint8_t st_main_setup_choices=1u,st_main_setup_choice,st_main_setup_scenario;
+static uint32_t setup_scenario_seed;
+static uint8_t setup_scenario_seed_valid;
 static void refresh_setup_limits(void){
     uint8_t i,total=0u;
-    st_main_setup_budget=st_ach_live_budget(&st_main_setup_max_difficulty);
+    st_main_setup_budget=st_ach_live_setup_options(&st_main_setup_max_difficulty,&st_main_setup_choices);
+    if(!(st_main_setup_choices&(1u<<st_main_setup_choice)))st_main_setup_choice=0u;
+    if(st_main_setup_choices==1u && st_main_setup_selection==5u)st_main_setup_selection=4u;
     if(st_main_setup_difficulty>st_main_setup_max_difficulty)st_main_setup_difficulty=st_main_setup_max_difficulty;
     for(i=0u;i<4u;i++)total+=st_main_setup_skills[i];
     if(total>st_main_setup_budget)memset(st_main_setup_skills,5,sizeof(st_main_setup_skills));
@@ -318,8 +323,9 @@ static void start_new(void){
     uint16_t preferences=ST_PREF_DEFAULT;
     uint8_t leave_empty=0u,combat_options=0u,service_tips=0u;
 #ifdef ST_ACHIEVEMENT_REVIEW
+    uint8_t choice=st_main_setup_choice;
     refresh_setup_limits();
-    if(!setup_valid()){st_main_page=PAGE_SETUP;draw();return;}
+    if(!setup_valid() || choice!=st_main_setup_choice){st_main_page=PAGE_SETUP;draw();return;}
 #endif
     pending_save=0u;
 #ifndef ST_HUB_RESIDENT_REFERENCE
@@ -345,7 +351,9 @@ static void start_new(void){
     }
     st_name_picker_prepare(st_main_setup_name,ticks,st_main_saved_game_status);
 #ifdef ST_ACHIEVEMENT_REVIEW
-    if(st_ach_live_create(&st_main_game,ticks ^ 0xBEEF1234UL,st_main_setup_difficulty,st_main_setup_skills,st_main_setup_name)){
+    if(st_ach_live_create_mode(&st_main_game,choice?setup_scenario_seed:ticks ^ 0xBEEF1234UL,
+            st_ach_setup_level(choice,st_main_setup_difficulty),st_main_setup_skills,st_main_setup_name,
+            st_ach_setup_mode(choice),choice?st_main_setup_scenario:0u)){
 #else
     if(st_game_new_commander(&st_main_game,ticks ^ 0xBEEF1234UL,st_main_setup_difficulty,
           st_main_setup_skills[0],st_main_setup_skills[1],st_main_setup_skills[2],st_main_setup_skills[3])){
@@ -356,6 +364,9 @@ static void start_new(void){
         (void)st_career_copy_name(st_main_game.commander_name,st_main_setup_name);
 #endif
         st_main_setup_name[0]=0;
+#ifdef ST_ACHIEVEMENT_REVIEW
+        setup_scenario_seed_valid=0u;
+#endif
         st_main_good=0;st_main_menu_item=0;st_main_tab_sell=0;st_main_ship_menu=0;st_main_ship_feedback=255;
         st_main_gear_category=st_main_gear_item=st_main_sell_category=st_main_gear_slot=0u;
         st_main_enc_auto=0u;
@@ -379,17 +390,32 @@ static void request_new_confirmed(void){
     st_main_page=PAGE_RESTART;
     draw();
 }
-static void request_new(void){
 #ifdef ST_ACHIEVEMENT_REVIEW
-    refresh_setup_limits();
-    if(!setup_valid()){st_main_page=PAGE_SETUP;draw();return;}
-    /* Covers setup, title START and ending START alike. The minimum
-     * is not optional, only the points above the classic allocation. */
+static void request_new_reviewed(void){
     if(st_main_setup_points_remaining()){
         st_main_page=PAGE_BONUS_CONFIRM;draw();return;
     }
-#endif
     request_new_confirmed();
+}
+#endif
+static void request_new(void){
+#ifdef ST_ACHIEVEMENT_REVIEW
+    uint8_t choice=st_main_setup_choice;
+    refresh_setup_limits();
+    if(!setup_valid() || choice!=st_main_setup_choice){st_main_page=PAGE_SETUP;draw();return;}
+    if(choice){
+        /* Freeze the seed across both subsequent confirmations. A cancelled
+         * brief never enters the constructor or publishes a discovery. */
+        if(!setup_scenario_seed_valid){setup_scenario_seed=ticks ^ 0xBEEF1234UL;setup_scenario_seed_valid=1u;}
+        if(!st_ach_live_setup_preview(choice,setup_scenario_seed,&st_main_setup_scenario)){
+            st_main_page=PAGE_SETUP;draw();return;
+        }
+        st_main_page=PAGE_CHALLENGE_CONFIRM;draw();return;
+    }
+    request_new_reviewed();
+#else
+    request_new_confirmed();
+#endif
 }
 static void move_cursor(uint8_t old_row,uint8_t new_row){
     if(old_row==new_row)return;
@@ -601,6 +627,7 @@ static void press(uint8_t key){
                 memset(st_main_setup_skills,5,sizeof(st_main_setup_skills));
                 st_main_setup_name[0]=0;
 #ifdef ST_ACHIEVEMENT_REVIEW
+                st_main_setup_choice=st_main_setup_scenario=setup_scenario_seed_valid=0u;
                 refresh_setup_limits();
 #endif
             }
@@ -615,6 +642,15 @@ static void press(uint8_t key){
         draw();return;
     }
 #ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_main_page==PAGE_CHALLENGE_CONFIRM){
+        if(key & J_B){st_main_page=PAGE_SETUP;draw();}
+        else if(key==J_A){
+            st_main_page=PAGE_SETUP;
+            if(!setup_valid()){draw();return;}
+            request_new_reviewed();
+        }
+        return;
+    }
     if(st_main_page==PAGE_BONUS_CONFIRM){
         /* A fresh A edge is required; START/directions cannot confirm.
          * B always returns to editing, not to the destructive prompt. */
@@ -643,17 +679,34 @@ static void press(uint8_t key){
                 old_difficulty=st_main_setup_difficulty,remaining;
         if(key & J_SELECT){st_name_editor_begin(ticks);st_main_page=PAGE_NAME;draw();return;}
         if(key & J_B){st_main_page=PAGE_TITLE;draw();return;}
-        if(key & J_UP)st_main_setup_selection=st_main_setup_selection?st_main_setup_selection-1u:4u;
-        if(key & J_DOWN)st_main_setup_selection=(uint8_t)((st_main_setup_selection+1u)%5u);
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(st_main_setup_choices!=1u){
+            /* Preserve the quick UP-from-Pilot route to Level. Rules is
+             * inserted between Engineer and Level, not after Level. */
+            if(key & J_UP)st_main_setup_selection=previous==4u?5u:previous==5u?3u:previous?previous-1u:4u;
+            if(key & J_DOWN)st_main_setup_selection=previous==3u?5u:previous==5u?4u:previous==4u?0u:previous+1u;
+        }else
+#endif
+        {
+            if(key & J_UP)st_main_setup_selection=st_main_setup_selection?st_main_setup_selection-1u:4u;
+            if(key & J_DOWN)st_main_setup_selection=(uint8_t)((st_main_setup_selection+1u)%5u);
+        }
         if(st_main_setup_selection<4u){
             if((key & J_LEFT) && st_main_setup_skills[st_main_setup_selection]>1u)st_main_setup_skills[st_main_setup_selection]--;
             if((key & J_RIGHT) && st_main_setup_skills[st_main_setup_selection]<10u &&
                 st_main_setup_points_remaining()>0u)st_main_setup_skills[st_main_setup_selection]++;
         }else{
-            if((key & J_LEFT) && st_main_setup_difficulty>0u)st_main_setup_difficulty--;
 #ifdef ST_ACHIEVEMENT_REVIEW
-            if((key & J_RIGHT) && st_main_setup_difficulty<st_main_setup_max_difficulty)st_main_setup_difficulty++;
+            if(st_main_setup_selection==5u && (key & (J_LEFT|J_RIGHT))){
+                st_main_setup_choice=st_ach_setup_next(st_main_setup_choices,st_main_setup_choice,(uint8_t)(key & J_RIGHT));
+                draw();return;
+            }
+            if(st_main_setup_choice!=ST_SETUP_HARD_PLUS && st_main_setup_choice!=ST_SETUP_IMP_PLUS && st_main_setup_selection==4u){
+                if((key & J_LEFT) && st_main_setup_difficulty>0u)st_main_setup_difficulty--;
+                if((key & J_RIGHT) && st_main_setup_difficulty<st_main_setup_max_difficulty)st_main_setup_difficulty++;
+            }
 #else
+            if((key & J_LEFT) && st_main_setup_difficulty>0u)st_main_setup_difficulty--;
             if((key & J_RIGHT) && st_main_setup_difficulty<4u)st_main_setup_difficulty++;
 #endif
         }

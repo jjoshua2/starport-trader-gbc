@@ -15,6 +15,7 @@ static void line(uint8_t row,const char *text){uint8_t tiles[20]={0},i;for(i=0u;
 void st_ach_draw_ng_rankings(void) ST_ACH_BANKED {
     static const char *const results[]={"SHIP LOST","RETIRED","MOON VICTORY"};
     static const char *const levels[]={"Beginner","Easy","Normal","Hard","Impossible"};
+    static const char *const modifiers[]={"","Warzone","Embargo","","Police","","","","Network"};
     STNGScores scores;uint8_t i,row;
     (void)st_sram_load_ng_scores(&scores);
     st_ui_colors_clear();st_ui_clear_screen();set_bkg_palette(0u,1u,ink);st_ui_colors_begin(1u);
@@ -26,8 +27,10 @@ void st_ach_draw_ng_rankings(void) ST_ACH_BANKED {
         st_ui_color_row(row,e->score.ending==ST_SCORE_MOON?ST_UI_CAUTION:ST_UI_INFO);
         line(row+1u,e->score.name);
         gotoxy(0u,row+2u);printf("Score: ");st_draw_score_percent(st_career_entry_points(&e->score));
-        gotoxy(0u,row+3u);printf("%s / %u pts",levels[e->score.difficulty],(unsigned)e->budget);
-        gotoxy(0u,row+4u);printf("Day %u",(unsigned)e->score.days);
+        gotoxy(0u,row+3u);printf("%s / %u pts",e->mode==2u?"Hard+":e->mode==3u?"Impossible+":levels[e->score.difficulty],(unsigned)e->budget);
+        gotoxy(0u,row+4u);
+        if(e->scenario && e->scenario<=8u)printf("%s / Day %u",modifiers[e->scenario],(unsigned)e->score.days);
+        else printf("Day %u",(unsigned)e->score.days);
     }
     line(17u,"B: BACK");st_ui_color_row(17u,ST_UI_INFO);
 }

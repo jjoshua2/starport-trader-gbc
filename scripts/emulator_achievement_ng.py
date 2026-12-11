@@ -121,5 +121,63 @@ def main(source, fixture):
             p.stop(save=False)
 
 
+def challenge(source, fixture):
+    initial=fixture.read_bytes()
+    with TemporaryDirectory(prefix='ng-challenge-') as tmp:
+        rom=Path(tmp)/'challenge.gbc'
+        shutil.copyfile(source,rom)
+        Path(f'{rom}.ram').write_bytes(initial)
+        p=boot(rom)
+        try:
+            setup(p)
+            expect(p,'RULE: Classic','NG+ 21 points max')
+            untouched=cartridge(p)
+            # Set ordinary Impossible, then select Hard+. Its effective
+            # level must be Hard and the Purist hint must not appear.
+            press(p,'up');press(p,'right');press(p,'right')
+            expect(p,'>LEVEL: IMPOSSIBLE')
+            press(p,'up');press(p,'right')
+            expect(p,'>RULE: Hard+','LEVEL: HARD')
+            expect_footer(p,'Review','Back')
+            snap(p,'challenge-setup')
+            press(p,'down');press(p,'right')
+            expect(p,'>LEVEL: HARD','Fixed by challenge')
+            press(p,'a');rows=expect(p,'CHALLENGE BRIEF','Hard+ / Discovery','Level: HARD','Rules last all run.')
+            offered=rows[6];assert offered in ('WARZONE','TRADE EMBARGO','POLICE STATE'),rows
+            expect_footer(p,'Continue','Edit');snap(p,'challenge-brief')
+            p.button_press('start');p.tick(120);p.button_release('start');p.tick(30)
+            expect(p,'CHALLENGE BRIEF',offered)
+            press(p,'b');expect(p,'NEW COMMANDER','>LEVEL: HARD')
+            press(p,'a');expect(p,'CHALLENGE BRIEF',offered)
+            press(p,'a');rows=expect(p,'UNUSED SKILL POINTS','Bonus points stay');assert 'THE PURIST' not in rows
+            press(p,'a');expect(p,'START A NEW CAREER')
+            press(p,'b');expect(p,'NEW COMMANDER','>LEVEL: HARD')
+            assert cartridge(p)==untouched,'cancelled challenge changed SRAM'
+            press(p,'a');expect(p,'CHALLENGE BRIEF',offered)
+            press(p,'a');expect(p,'UNUSED SKILL POINTS')
+            press(p,'a');expect(p,'START A NEW CAREER')
+            press(p,'a',settle=6000);expect(p,'Credits: 1000','SELECT: PORT INFO')
+            assert cartridge(p)[BANK:]==initial[BANK:],'challenge modified another family profile'
+            p.stop();p=boot(rom)
+            press(p,'a',settle=1200);expect(p,'Credits: 1000','SELECT: PORT INFO')
+            open_hub_option(p,'CAREER');press(p,'a');expect(p,'CONFIRM RETIREMENT')
+            press(p,'a',settle=1200);expect(p,'CAREER COMPLETE')
+            press(p,'b',settle=300);rankings(p)
+            rank_label={'WARZONE':'Warzone','TRADE EMBARGO':'Embargo','POLICE STATE':'Police'}[offered]
+            rows=expect(p,'1. RETIRED','Hard+ / 20 pts')
+            assert any(row.startswith(rank_label+' / Day ') for row in rows),rows
+            snap(p,'challenge-ranking')
+            press(p,'b');press(p,'b');setup(p)
+            press(p,'up');press(p,'up');press(p,'right');expect(p,'>RULE: Hard+')
+            press(p,'right');expect(p,'>RULE: '+{'WARZONE':'Warzone','TRADE EMBARGO':'Trade Embargo','POLICE STATE':'Police State'}[offered])
+            press(p,'a');expect(p,'CHALLENGE BRIEF',offered);press(p,'b');press(p,'left')
+            press(p,'a');rows=expect(p,'CHALLENGE BRIEF','Hard+ / Discovery')
+            assert rows[6]!=offered,rows
+            print('PASS: actual Hard+ briefing, held START/cancel safety, immutable offer, saved scenario ranking, discovered choice and nonrepeating offer after cold reboot')
+        finally:
+            p.stop(save=False)
+
+
 if __name__=='__main__':
     main(Path(sys.argv[1]),Path(sys.argv[2]))
+    challenge(Path(sys.argv[1]),Path(sys.argv[2]))

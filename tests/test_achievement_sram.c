@@ -352,19 +352,41 @@ static void test_port_only_exports(void){
 }
 static void test_live_scenarios(void){
     static const uint8_t skills[4]={5u,5u,5u,5u};
-    STGame control;STNGScores ranks;STAchView view;uint8_t seen=0u,r,prev,origin,bits[ST_MAP_REACHABLE_BYTES],world,good;unsigned i,d;
+    STGame control;STNGScores ranks;STAchView view;uint8_t seen=0u,r,prev,origin,bits[ST_MAP_REACHABLE_BYTES],world,good,choices,level,offer;unsigned i,d;
     STOpponentParams params={0};
     memset(ram,0,sizeof(ram));select_player(0u);st_scores_clear(&scores);
     assert(st_game_new(&game,98500u,3u));control=game;
+    memcpy(before,ram,sizeof(ram));
+    assert(st_ach_live_setup_options(&level,&choices)==20u && level==3u && choices==1u);
+    for(i=1u;i<ST_SETUP_CHOICE_COUNT;i++){
+        offer=255u;assert(!st_ach_live_setup_preview(i,98501u,&offer) && offer==255u);
+    }
+    assert(!memcmp(before,ram,sizeof(ram)));
     assert(!st_ach_live_create_mode(&game,98501u,3u,skills,"LOCKED",2u,0u));
     assert(!memcmp(&game,&control,sizeof(game)));
     assert(st_ach_live_create(&game,98501u,3u,skills,"CLASSIC"));assert(st_ach_live_save(&game,&scores));scenario_win();
     assert(!st_ach_live_create_mode(&game,98502u,4u,skills,"PLUS LOCKED",3u,0u));
     assert(!st_ach_live_create_mode(&game,98502u,3u,skills,"NETWORK LOCKED",1u,ST_RULE_NETWORK));
+    assert(st_ach_live_setup_options(&level,&choices)==21u && level==4u && choices==3u);
+    assert(st_ach_setup_next(choices,ST_SETUP_CLASSIC,1u)==ST_SETUP_HARD_PLUS);
+    assert(st_ach_setup_next(choices,ST_SETUP_HARD_PLUS,1u)==ST_SETUP_CLASSIC);
+    assert(st_ach_setup_next(choices,ST_SETUP_CLASSIC,0u)==ST_SETUP_HARD_PLUS);
+    assert(st_ach_setup_level(ST_SETUP_HARD_PLUS,4u)==3u && st_ach_setup_level(ST_SETUP_IMP_PLUS,0u)==4u);
+    assert(st_ach_setup_level(ST_SETUP_EMBARGO,2u)==2u);
+    assert(st_ach_setup_mode(ST_SETUP_CLASSIC)==0u && st_ach_setup_mode(ST_SETUP_HARD_PLUS)==2u &&
+           st_ach_setup_mode(ST_SETUP_IMP_PLUS)==3u && st_ach_setup_mode(ST_SETUP_NETWORK)==1u);
     /* Three confirmed starts discover all core modes without repeats.
      * Retiring each run must still permit a fourth Hard+ attempt. */
     for(i=0u;i<4u;i++){
-        assert(st_ach_live_create_mode(&game,98510u+i,3u,skills,"HARD PLUS",2u,0u));r=game.galaxy.scenario;
+        memcpy(before,ram,sizeof(ram));control=game;
+        assert(st_ach_live_setup_options(&level,&choices)==21u && choices==(3u|(seen<<3)));
+        assert(st_ach_live_setup_preview(ST_SETUP_HARD_PLUS,98510u+i,&offer));
+        assert(st_ach_live_setup_preview(ST_SETUP_HARD_PLUS,98510u+i,&r) && r==offer);
+        assert(!memcmp(before,ram,sizeof(ram)) && !memcmp(&control,&game,sizeof(game)));
+        assert(!st_ach_live_create_mode(&game,98510u+i,3u,skills,"WRONG OFFER",2u,offer==1u?2u:1u));
+        assert(!memcmp(before,ram,sizeof(ram)) && !memcmp(&control,&game,sizeof(game)));
+        assert(st_ach_live_create_mode(&game,98510u+i,3u,skills,"HARD PLUS",2u,offer));r=game.galaxy.scenario;
+        assert(r==offer);
         assert(r && r<=ST_RULE_POLICE && !(r&(r-1u)));
         if(i<3u)assert(!(seen&r));
         seen|=r;
@@ -401,6 +423,10 @@ static void test_live_scenarios(void){
     assert(st_ach_live_save(&game,&scores));scenario_win();
     assert(live_has(&game,ST_ACH_TRADE_EMBARGO));assert(!live_has(&game,ST_ACH_PURIST));
     assert(st_sram_load_ng_scores(&ranks) && ranks.entries[0].mode==1u && ranks.entries[0].scenario==ST_RULE_EMBARGO);
+    assert(st_ach_live_setup_options(&level,&choices)==22u && choices==63u);
+    assert(st_ach_live_setup_preview(ST_SETUP_IMP_PLUS,98521u,&offer) && !offer);
+    assert(st_ach_setup_next(choices,ST_SETUP_HARD_PLUS,1u)==ST_SETUP_IMP_PLUS);
+    assert(st_ach_live_setup_preview(ST_SETUP_EMBARGO,98521u,&offer) && offer==ST_RULE_EMBARGO);
     assert(st_ach_live_create_mode(&game,98521u,4u,skills,"ULTIMATE",3u,0u));
     assert(game.galaxy.scenario==ST_RULE_IMPOSSIBLE_PLUS && st_ach_live_save(&game,&scores));
     assert(st_ach_live_load(&loaded)==ST_RESTORE_OK && loaded.galaxy.scenario==ST_RULE_IMPOSSIBLE_PLUS);
@@ -409,6 +435,9 @@ static void test_live_scenarios(void){
      * the presence of a wormhole. This fixture isolates the earned flag. */
     assert(st_sram_read_achievements(&state));st_ach_record(&state,ST_ACH_EXPERIMENT);
     assert(st_sram_save_achievement_profile(0u,&game,&scores,&state));
+    assert(st_ach_live_setup_options(&level,&choices)==23u && choices==127u);
+    assert(st_ach_live_setup_preview(ST_SETUP_NETWORK,98522u,&offer) && offer==ST_RULE_NETWORK);
+    assert(st_ach_setup_next(choices,ST_SETUP_CLASSIC,0u)==ST_SETUP_NETWORK);
     assert(st_ach_live_create_mode(&game,98522u,3u,skills,"NETWORK",1u,ST_RULE_NETWORK));
     origin=game.galaxy.wormholes[0];prev=game.galaxy.wormholes[ST_WORMHOLES-1u];game.current=origin;game.fuel=0u;
     control=game;control.galaxy.scenario=0u;
@@ -430,7 +459,9 @@ static void test_live_scenarios(void){
         assert(st_scenario_pirates(ST_RULE_POLICE,d)==d/2u);
         assert(st_scenario_police(ST_RULE_POLICE,d)==(d?(d>=5u?7u:d+2u):0u));
     }
-    select_player(1u);assert(st_ach_live_create(&control,98522u,3u,skills,"OTHER"));
+    select_player(1u);assert(st_ach_live_setup_options(&level,&choices)==20u && choices==1u);
+    assert(!st_ach_live_setup_preview(ST_SETUP_NETWORK,98522u,&offer));
+    assert(st_ach_live_create(&control,98522u,3u,skills,"OTHER"));
     assert(!control.galaxy.scenario);assert(!st_ach_live_create_mode(&control,98523u,3u,skills,"LOCKED",2u,0u));
     select_player(0u);assert(st_ach_live_load(&loaded)==ST_RESTORE_OK && loaded.galaxy.scenario==ST_RULE_IMPOSSIBLE_PLUS);
     st_ach_live_view(&view,&loaded);assert(view.mode==3u || !view.active);

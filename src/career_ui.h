@@ -12,6 +12,7 @@ void st_draw_score_percent(int32_t points) __banked;
  * trade-panel controls land on main. No caller-bank string pointers. */
 enum { ST_SETUP_FOOTER_BLOCKED,ST_SETUP_FOOTER_REVIEW,ST_SETUP_FOOTER_CONFIRM,ST_SETUP_FOOTER_UNUSED };
 void st_draw_setup_action_footer(uint8_t prompt) __banked;
+void st_draw_challenge_brief(void) __banked;
 #endif
 void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selection,uint8_t remaining,const char *name) __banked;
 void st_update_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t previous,uint8_t selection,uint8_t remaining,uint8_t old_remaining) __banked;

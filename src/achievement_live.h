@@ -8,6 +8,19 @@ uint8_t st_ach_live_load(STGame *g) ST_ACH_BANKED;
 void st_ach_live_start(const STGame *g) ST_ACH_BANKED;
 /* Limits read only from the selected player's committed profile. */
 uint8_t st_ach_live_budget(uint8_t *max_difficulty) ST_ACH_BANKED;
+/* Transient setup choices: bit positions 3..6 map to scenario bits 0..3.
+ * Preview reads the selected committed profile but never writes a discovery. */
+enum { ST_SETUP_CLASSIC,ST_SETUP_HARD_PLUS,ST_SETUP_IMP_PLUS,ST_SETUP_WARZONE,
+       ST_SETUP_EMBARGO,ST_SETUP_POLICE,ST_SETUP_NETWORK,ST_SETUP_CHOICE_COUNT };
+uint8_t st_ach_live_setup_options(uint8_t *max_difficulty,uint8_t *choices) ST_ACH_BANKED;
+uint8_t st_ach_setup_next(uint8_t choices,uint8_t current,uint8_t right) ST_ACH_BANKED;
+uint8_t st_ach_live_setup_preview(uint8_t choice,uint32_t seed,uint8_t *scenario) ST_ACH_BANKED;
+static inline uint8_t st_ach_setup_mode(uint8_t choice){
+    return choice==ST_SETUP_HARD_PLUS?2u:choice==ST_SETUP_IMP_PLUS?3u:choice?1u:0u;
+}
+static inline uint8_t st_ach_setup_level(uint8_t choice,uint8_t level){
+    return choice==ST_SETUP_HARD_PLUS?3u:choice==ST_SETUP_IMP_PLUS?4u:level;
+}
 uint8_t st_ach_live_create(STGame *g,uint32_t seed,uint8_t difficulty,
     const uint8_t skills[4],const char *name) ST_ACH_BANKED;
 uint8_t st_ach_live_create_mode(STGame *g,uint32_t seed,uint8_t difficulty,
