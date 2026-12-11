@@ -47,6 +47,20 @@ def run(rom, planner, out, expected, candidate):
         if name=="title":
             # All six menu lines use ordinary bank-0 ASCII tiles.
             assert all(tile<95 for row in planes[12:18] for tile in row)
+        if candidate and name=="news":
+            # A newspaper intentionally uses medium masthead and headline
+            # glyphs, not the bank-1 editorial cut. Normalize only verified
+            # medium glyph bytes, retaining actual article/ornament cells.
+            heading=font_preview_data()[1]
+            for y in (3,4,7,8,9,10,11):
+                tiles=bytearray(planes[y])
+                for x,t in enumerate(tiles):
+                    if not planes[18+y][x]&8 and EMPHASIS_BASE<=t<EMPHASIS_BASE+len(EMPHASIS_CHARS):
+                        addr=glyph_address(p,t)
+                        k=t-EMPHASIS_BASE
+                        assert bytes(p.memory[0,addr:addr+16])==heading[k*16:(k+1)*16]
+                        tiles[x]=ord(EMPHASIS_CHARS[k])-32
+                planes[y]=bytes(tiles)
         if candidate and spans:
             heading=font_preview_data()[1]
             address=glyph_address(p,EMPHASIS_BASE)

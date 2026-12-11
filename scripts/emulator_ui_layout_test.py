@@ -287,13 +287,13 @@ def check(p, out):
     press(p, "select")
     for _ in range(120):
         rows = screen_lines(p)
-        if " ".join(row for row in rows[9:14] if row) == HEADLINE:
+        if " ".join(row for row in rows[7:12] if row) == HEADLINE:
             break
-        assert "DOWN: NEXT" in rows, rows
+        assert rows[17]=="A: Next B: Back",rows
         press(p, "down")
     else:
         raise AssertionError("Long headline was missing")
-    assert rows[17] == "B: PORT REPORT", rows
+    assert rows[17] in ("A: Next B: Back","A: Close B: Back"),rows
     p.screen.image.save(out / "layout-long-headline.png")
     assert [bank(p, i) for i in range(4)] == before, "UI-only browsing changed SRAM"
     print(f"PASS: max-width fixture, 4 full slots, full cargo, gear, stats, long headline; "

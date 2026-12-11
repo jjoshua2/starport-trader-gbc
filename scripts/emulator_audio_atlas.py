@@ -54,9 +54,9 @@ def buttons(p, *keys):
 def music_off(p):
     open_title_menu(p)
     press(p, "right")
-    require(p, "SEL: MUSIC ON")
+    require(p, "Select: Music ON")
     press(p, "select")
-    require(p, "SEL: MUSIC OFF")
+    require(p, "Select: Music OFF")
     press(p, "b")
 
 
@@ -513,8 +513,9 @@ def capture_effects(atlas):
         music_off(p)
         press(p, "a", settle=1200)
         buttons(p, "select", "select")
-        require(p, "PORT NEWSPAPER")
-        require(p, "A: BUY")
+        require(p, "LOCAL EDITION")
+        require(p, "THE GALAXY IN PRINT")
+        require(p, "A: Buy B: Cancel")
         atlas.effect(p, "newspaper", "a", "Actual manual newspaper purchase", polynomial=0x12)
         require(p, "HEADLINE 1")
     with atlas.session("--market-unquoted-good") as p:
@@ -559,7 +560,7 @@ def capture_effects(atlas):
     with atlas.session() as p:
         music_off(p)
         press(p, "right")
-        require(p, "SEL: MUSIC OFF")
+        require(p, "Select: Music OFF")
         before = cartridge(p)
         press(p, "down")
         atlas.effect(p, "navigation-click", "left", "Flight Academy menu navigation", envelope=0x31)
