@@ -4,6 +4,7 @@
  * size, CRC, and key state fields before the planner uses the snapshot.
  */
 #include "career.h"
+#include "bank_rules.h"
 #include "campaign.h"
 #include "boss_quests.h"
 #include "experiment.h"
@@ -246,8 +247,9 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.shield[0]=2;game.shield[1]=1;
         game.shield_strength[0]=275u;game.shield_strength[1]=100u;
         game.gadget[0]=0;game.gadget[1]=1;game.gadget[2]=5;
-    } else if (!strcmp(type, "--named-crew")) {
-        game.current=game.mercenaries.home[0];
+    } else if (!strcmp(type, "--named-crew") || !strcmp(type,"--named-crew-sosumi")) {
+        /* Sosumi uses the maximum 12-tile individual identity overlay. */
+        game.current=game.mercenaries.home[!strcmp(type,"--named-crew")?0u:24u];
         game.credits=200000UL;
         game.galaxy.systems[game.current].market.tech=7u;
         st_game_quotes(&game);
@@ -342,7 +344,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         s->player.hull=s->player.max_hull=game.hull;s->player.ship_type=game.ship_type;
         if(kind==ST_ENC_MARIE)s->opponent.cargo[ST_GOOD_CRYSTALS]=5u;
     } else if (!strcmp(type, "--campaign-experiment") || !strcmp(type, "--campaign-experiment-reward") ||
-               !strcmp(type,"--campaign-experiment-failed")) {
+               !strcmp(type,"--campaign-experiment-failed") || !strcmp(type,"--voyage-jump")) {
         uint32_t seed;
         for(seed=1u;seed<=128u;seed++){
             if(st_game_new(&game,seed,0u) && game.experiment_offer<ST_SYSTEMS)break;
@@ -355,6 +357,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             game.current=ST_EX_DALED;game.fuel=0u;
             if(st_campaign_event(&game)!=(!strcmp(type,"--campaign-experiment-failed")?
                     ST_EVENT_EXPERIMENT_FAILED:ST_EVENT_EXPERIMENT_STOP))return 1;
+            if(!strcmp(type,"--voyage-jump") && st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
         }
         st_game_quotes(&game);
     } else if (!strcmp(type, "--campaign-scarab-reward") || !strcmp(type,"--campaign-hull-upgrade")) {
@@ -443,7 +446,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             game.current=ST_EVENT_DEVIDIA;
             st_game_quotes(&game);
         }
-    } else if (!strcmp(type, "--campaign-wild") || !strcmp(type, "--campaign-wild-delivery") || !strcmp(type, "--campaign-wild-unarmed")) {
+    } else if (!strcmp(type, "--campaign-wild") || !strcmp(type, "--campaign-wild-delivery") || !strcmp(type, "--campaign-wild-unarmed") || !strcmp(type,"--voyage-wild")) {
         if(!st_game_new_commander(&game,83837UL,2u,2u,3u,8u,7u))return 1;
         game.current=game.wild.location;
         if(game.current>=ST_SYSTEMS)return 1;
@@ -458,6 +461,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
             game.current=ST_EVENT_KRAVAT;
             st_game_quotes(&game);
+        }else if(!strcmp(type,"--voyage-wild")){
+            /* Accept the passenger legally, then sell the qualifying
+             * laser using the actual shop rule before taking the snapshot. */
+            if(st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+            if(st_game_sell_equipment(&game,ST_EQUIP_WEAPON,0u)!=ST_TRADE_OK ||
+               st_campaign_wild_armed(&game))return 1;
         }
     } else if (!strcmp(type,"--campaign-medicine-delivery") ||
                !strcmp(type,"--campaign-artifact-delivery")) {
@@ -1121,10 +1130,13 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         }
         st_game_mark_visited(&game,game.current);st_game_quotes(&game);
     } else if (!strcmp(type, "--voyage-fee-preview") ||
-               !strcmp(type, "--voyage-fee-blocked") || !strcmp(type, "--voyage-debt-blocked")) {
+               !strcmp(type, "--voyage-fee-blocked") || !strcmp(type, "--voyage-debt-blocked") ||
+               !strcmp(type,"--voyage-large-balance")) {
         game.current=game.galaxy.wormholes[0];game.fuel=0u;
-        game.credits=!strcmp(type,"--voyage-fee-blocked")?49u:56u;
-        game.debt=!strcmp(type,"--voyage-debt-blocked")?100001u:100u;
+        game.credits=!strcmp(type,"--voyage-large-balance")?ST_MAX_CREDITS:
+            !strcmp(type,"--voyage-fee-blocked")?49u:56u;
+        game.debt=!strcmp(type,"--voyage-large-balance")?ST_BANK_MAX_DEBT_FOR_TRAVEL:
+            !strcmp(type,"--voyage-debt-blocked")?100001u:100u;
         st_game_mark_visited(&game,game.current);st_game_quotes(&game);
     } else if (!strcmp(type, "--average-resource")) {
         /* All target systems have already been visited in this UI fixture.

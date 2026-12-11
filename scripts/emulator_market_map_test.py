@@ -259,9 +259,12 @@ def check_map(emulator, out, planner):
     press(emulator, "a")
     assert f"Fuel cost: {cost}" in screen_lines(emulator), "Navigator differs from warp fuel cost"
     warp_attrs=map_attributes(emulator)
-    assert warp_attrs[3]==bytes([1])*20 and warp_attrs[10]==warp_attrs[11]==bytes([2])*20
-    assert all(not any(warp_attrs[y]) for y in (2,5,6,7,9,12,14,15,16)),warp_attrs
-    assert all(212<=t<=216 for t in region(emulator,12,10,8,1)[0]),"Fuel gauge missing"
+    assert warp_attrs[0]==warp_attrs[3]==warp_attrs[10]==bytes([1])*20
+    assert warp_attrs[2]==warp_attrs[11]==bytes([2])*20
+    assert warp_attrs[8]==bytes([2])*15+bytes([6])*5
+    assert warp_attrs[17]==bytes([7])*20
+    assert all(212<=t<=220 for t in region(emulator,15,8,5,1)[0]),"Fuel gauge missing"
+    assert screen_lines(emulator)[17]=="A: Warp B: Back"
     emulator.screen.image.save(out / "navigator-voyage-instrument.png")
     press(emulator, "select")
     rows = screen_lines(emulator)
@@ -374,7 +377,7 @@ def check_quest_navigation(build_rom,planner,directory):
         assert region(emulator,0,0,20,18)==partial
         assert map_attributes(emulator)==colors and emulator.screen.image.convert("RGB").tobytes()==pixels
         press(emulator,"a")
-        assert screen_lines(emulator)[4]=="KNOWN QUEST TARGET"
+        assert screen_lines(emulator)[6]=="KNOWN QUEST TARGET"
         press(emulator,"b")
         press(emulator,"b")
         assert bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])==snapshot
@@ -396,10 +399,11 @@ def check_voyage_fees(build_rom,planner,directory):
         assert screen_lines(emulator)[15]=="Wormhole: 50 cr"
         press(emulator,"a")
         rows=screen_lines(emulator)
-        assert rows[8]=="Cash charge: 56" and rows[11]=="Wormhole: 50 cr",rows
-        assert rows[13]=="Interest: 10" and rows[17]=="Debt added: 4",rows
-        assert map_attributes(emulator)[13]==map_attributes(emulator)[17]==bytes([4])*20
-        assert region(emulator,12,10,8,1)==[[212]*8]
+        assert rows[11]=="Cash charge: 56" and rows[9]=="Wormhole: 50 cr",rows
+        assert rows[13]=="Interest: 10" and rows[14]=="Debt added: 4",rows
+        assert map_attributes(emulator)[13]==map_attributes(emulator)[14]==bytes([4])*20
+        assert region(emulator,15,8,5,1)==[[212]*5]
+        assert rows[17]=="A: Warp B: Back"
         emulator.screen.image.save("build/smoke/navigator-wormhole-fees.png")
         press(emulator,"select")
         press(emulator,"b")
@@ -425,7 +429,8 @@ def check_blocked_voyage(build_rom,planner,directory,fixture,warning):
         open_hub_option(p,"GALAXY MAP")
         press(p,"a")
         rows=screen_lines(p)
-        assert rows[13]==warning,rows
+        assert rows[13]==warning and rows[17]=="B: Back",rows
+        assert rows[11]=="Need cash: 50" and not rows[14],rows
         assert map_attributes(p)[13]==bytes([5])*20
         p.screen.image.save("build/smoke/"+fixture[2:]+".png")
         press(p,"a",settle=1200)

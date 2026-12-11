@@ -156,6 +156,16 @@ def main():
             print(f"PROFILE_PARITY {kind} {fixture}: {old_frames} -> {new_frames}f",flush=True)
     for kind,pairs in totals.items():
         print(f"FRAME_MEAN {kind} n={len(pairs)} old={statistics.mean(a for a,b in pairs):.3f}f new={statistics.mean(b for a,b in pairs):.3f}f max={max(a for a,b in pairs)}->{max(b for a,b in pairs)}f",flush=True)
+    if "--voyage-budget" in sys.argv:
+        # The terminal now publishes batched numeric rows in both modes.
+        # Compare instrumented and uninstrumented *identical layouts*.
+        # The historical shipping warp ceiling remains in force; the
+        # separate native voyage workflow compares against the actual old ROM.
+        warp=totals["warp"]
+        assert max(a for a,b in warp)<=6,("shipping warp budget",warp)
+        assert max(b for a,b in warp)<=6+(1 if marked else 0),("diagnostic warp budget",warp)
+        if not marked:assert all(a==b for a,b in warp),("unmarked parity",warp)
+        print("PASS: retained shipping warp frame ceiling and exact pixel/SRAM parity",flush=True)
     if not marked:
         if "--require-warp-gain" in sys.argv:
             warp=totals["warp"]
