@@ -10,33 +10,49 @@ on:
   workflow_call:
 permissions:
   contents: read
+# A reusable invocation must not cancel the ordinary PR invocation.
+concurrency:
+  group: starport-stress-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   careers:
+    name: Careers / group ${{ matrix.group }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        seed: [91000, 91050, 91100, 91150, 91200, 91250, 91300, 91350, 91400, 91450]
+        include:
+          - { group: 1, seeds: '91000 91050 91100 91150 91200' }
+          - { group: 2, seeds: '91250 91300 91350 91400 91450' }
     steps:
       - uses: actions/checkout@v4
-      - name: Compile actual production engine
+      - name: Compile actual production engine once per group
         run: make -j4 build/test_playthrough CC=gcc
-      - name: Run 1000 fresh careers per partition
+      - name: Run and validate 1000 fresh careers per partition
         shell: bash
+        env:
+          SEEDS: ${{ matrix.seeds }}
         run: |
-          set -o pipefail
-          mkdir -p build/playthrough
-          git rev-parse HEAD > build/playthrough/commit.txt
-          time build/test_playthrough --seed ${{ matrix.seed }} --seeds 50 --max-voyages 300 --max-days 500 --retire-at-budget --coverage > build/playthrough/careers.jsonl 2> >(tee build/playthrough/run.log >&2)
-      - name: Summarize actual coverage
-        if: always()
-        run: python3 scripts/summarize_playthrough.py build/playthrough/careers.jsonl --expect-matrix ${{ matrix.seed }} 50 all all --expect-mode coverage
+          set -euo pipefail
+          status=0
+          for seed in $SEEDS; do
+            dir="build/playthrough/$seed"
+            mkdir -p "$dir"
+            git rev-parse HEAD > "$dir/commit.txt"
+            echo "::group::Coverage seed $seed"
+            time build/test_playthrough --seed "$seed" --seeds 50 --max-voyages 300 --max-days 500 --retire-at-budget --coverage > "$dir/careers.jsonl" 2> >(tee "$dir/run.log" >&2) || status=1
+            python3 scripts/summarize_playthrough.py "$dir/careers.jsonl" --expect-matrix "$seed" 50 all all --expect-mode coverage | tee "$dir/summary.txt" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: playthrough-${{ matrix.seed }}
+          name: playthrough-group-${{ matrix.group }}
           path: build/playthrough/
+          if-no-files-found: error
+
   sanitized-replay:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -79,58 +95,85 @@ jobs:
           path: build/route-audit/
 
   win-oriented:
+    name: Win-oriented / group ${{ matrix.group }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        seed: [92000, 92100, 92200, 92300, 92400]
+        include:
+          - { group: 1, seeds: '92000 92100 92200' }
+          - { group: 2, seeds: '92300 92400' }
     steps:
       - uses: actions/checkout@v4
-      - name: Compile production engine
+      - name: Compile production engine once per group
         run: make -j4 build/test_playthrough CC=gcc
       - name: Paired non-coverage difficulty benchmark (4000 careers per partition)
         shell: bash
+        env:
+          SEEDS: ${{ matrix.seeds }}
         run: |
-          set -o pipefail
-          mkdir -p build/balance
-          git rev-parse HEAD > build/balance/commit.txt
-          args=(--seed ${{ matrix.seed }} --seeds 100 --max-voyages 600 --max-days 1000 --max-commands 60000 --save-every 0 --corrupt-every 0)
-          time build/test_playthrough "${args[@]}" > build/balance/baseline.jsonl
-          time build/test_playthrough "${args[@]}" --competitive > build/balance/competitive.jsonl
-          python3 scripts/summarize_playthrough.py build/balance/competitive.jsonl --balance-compare build/balance/baseline.jsonl --expect-matrix ${{ matrix.seed }} 100 all all --expect-mode competitive | tee build/balance/summary.txt
+          set -euo pipefail
+          status=0
+          for seed in $SEEDS; do
+            dir="build/balance/$seed"
+            mkdir -p "$dir"
+            git rev-parse HEAD > "$dir/commit.txt"
+            echo "::group::Win-oriented seed $seed"
+            args=(--seed "$seed" --seeds 100 --max-voyages 600 --max-days 1000 --max-commands 60000 --save-every 0 --corrupt-every 0)
+            time build/test_playthrough "${args[@]}" > "$dir/baseline.jsonl" || status=1
+            time build/test_playthrough "${args[@]}" --competitive > "$dir/competitive.jsonl" || status=1
+            python3 scripts/summarize_playthrough.py "$dir/competitive.jsonl" --balance-compare "$dir/baseline.jsonl" --expect-matrix "$seed" 100 all all --expect-mode competitive | tee "$dir/summary.txt" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: win-oriented-${{ matrix.seed }}
+          name: win-oriented-group-${{ matrix.group }}
           path: build/balance/
+          if-no-files-found: error
 
   hard-mode-skill-search:
+    name: Hard-mode skills / difficulty ${{ matrix.difficulty }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         difficulty: [3, 4]
-        build:
-          - { name: pilot, skills: '10,1,5,4', flea: '' }
-          - { name: engineer, skills: '8,1,3,8', flea: '' }
-          - { name: trader, skills: '8,1,10,1', flea: '' }
-          - { name: flea, skills: '9,1,5,5', flea: '--flea-start' }
     steps:
       - uses: actions/checkout@v4
-      - name: Compile production engine
+      - name: Compile production engine once per difficulty
         run: make -j4 build/test_playthrough CC=gcc
-      - name: Explore legal 20-point merchant starts (200 careers)
+      - name: Explore every legal 20-point merchant start (200 careers each)
         shell: bash
+        env:
+          DIFFICULTY: ${{ matrix.difficulty }}
         run: |
-          set -o pipefail
-          mkdir -p build/skill-search
-          git rev-parse HEAD > build/skill-search/commit.txt
-          build/test_playthrough --competitive --policy merchant --difficulty ${{ matrix.difficulty }} --skills "${{ matrix.build.skills }}" ${{ matrix.build.flea }} --seed 93000 --seeds 200 --max-voyages 1000 --max-days 1500 --max-commands 100000 --save-every 0 --corrupt-every 0 > build/skill-search/careers.jsonl
-          python3 scripts/summarize_playthrough.py build/skill-search/careers.jsonl --expect-matrix 93000 200 merchant ${{ matrix.difficulty }} --expect-mode competitive | tee build/skill-search/summary.txt
+          set -euo pipefail
+          status=0
+          for build in pilot engineer trader flea; do
+            extra=()
+            case "$build" in
+              pilot) skills='10,1,5,4' ;;
+              engineer) skills='8,1,3,8' ;;
+              trader) skills='8,1,10,1' ;;
+              flea) skills='9,1,5,5'; extra=(--flea-start) ;;
+              *) exit 1 ;;
+            esac
+            dir="build/skill-search/$build"
+            mkdir -p "$dir"
+            git rev-parse HEAD > "$dir/commit.txt"
+            echo "::group::Difficulty $DIFFICULTY / $build"
+            build/test_playthrough --competitive --policy merchant --difficulty "$DIFFICULTY" --skills "$skills" "${extra[@]}" --seed 93000 --seeds 200 --max-voyages 1000 --max-days 1500 --max-commands 100000 --save-every 0 --corrupt-every 0 > "$dir/careers.jsonl" || status=1
+            python3 scripts/summarize_playthrough.py "$dir/careers.jsonl" --expect-matrix 93000 200 merchant "$DIFFICULTY" --expect-mode competitive | tee "$dir/summary.txt" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: hard-skill-${{ matrix.difficulty }}-${{ matrix.build.name }}
+          name: hard-skill-difficulty-${{ matrix.difficulty }}
           path: build/skill-search/
+          if-no-files-found: error
