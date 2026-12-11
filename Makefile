@@ -200,7 +200,7 @@ $(ROM).build-config: FORCE_ROM_CONFIG
 	@if cmp -s "$@.tmp" "$@"; then rm "$@.tmp"; else mv -f "$@.tmp" "$@"; fi
 $(ROM): $(ROM).build-config scripts/build_gbc.py Makefile
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
-$(ROM): src/audio.c src/audio.h src/main_screen.h src/main_render.c
+$(ROM): src/audio.c src/audio.h src/audio_score.h src/main_screen.h src/main_render.c
 $(ROM): src/encounter_ui.c src/encounter_ui.h src/wram_copy.h
 ifneq (,$(findstring -DST_WIDE_DIRECT_DMA,$(GBC_CPPFLAGS)))
 # The data-only bank-17 module precedes the renderer in link order.

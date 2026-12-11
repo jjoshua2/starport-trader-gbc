@@ -2,8 +2,26 @@
 
 Presentation only: preserve original gameplay, RNG, checkpoint boundaries, save layout and separate music/master sound options. Never emit sound from controller-neutral rules or speculative auto-combat preparation.
 
-## Existing base
-Original title motif, dock/encounter loops, menu move/confirm/cancel, warp and shared attack/flee. Pulse 1 + wave 3 for music; pulse 2 for effects, with channel 4 noise accents in the APU pass. PR #390 expands scene coverage; its exact green head is included as a second parent here so the combined audio and bank budget are tested.
+## Four-channel score
+
+All eight scenes have new, original music. The boot interval D–A–E is a radio call that returns in the title, chart and dock music. The moon ending answers it in D major. The shared pulse and noise voices yield to effects on the first frame, including any rests in the effect. The melody and bass stay independent. Both outputs carry the complete mix.
+
+| Scene | Piece | Bars | Frames per sixteenth | Loop at 59.73 Hz |
+| --- | --- | ---: | ---: | ---: |
+| Title | Beacon Rising | 16 | 7 | 30.0 s |
+| Dock | Blue Hour on Pier Nine | 24 | 9 | 57.9 s |
+| Chart | Parallax | 16 | 10 | 42.9 s |
+| Encounter | Closing Speed | 16 | 6 | 25.7 s |
+| Quest | Cipher | 16 | 8 | 34.3 s |
+| Moon | First Light | 8 | 7 | 15.0 s |
+| Retirement | Last Ferry | 8 | 11 | 23.6 s |
+| Defeat | Last Known Position | 8 | 12 | 25.7 s |
+
+Edit the bars directly in `src/audio_score.h`. Each bar shares one clock across the melody, wave bass, answering pulse and noise pattern. The chart and dock remember the next bar when you leave. Returning to the title resets both bookmarks. Music uses elapsed VBlanks in the foreground and skips stale rows after a long render or save. Long blocking work can still cause gaps in the backing music.
+
+Effects use a separate clock. The foreground stages a single cue in a 40-byte buffer and plays the first step immediately. The fixed-ROM VBlank callback advances the rest without reading switchable ROM, touching a game object or requesting a bank change. Noise tails use hardware length limits. A new cue replaces the previous pulse sequence. Master mute cancels the packet. Music off leaves effects available.
+
+The current listening atlas records 45 scenarios, covering all 23 cue types. The five additions capture confirm, cancel, quiet landing, first contact and hull damage. Arrival clips include the preceding warp. The verifier expects all four voices in each new theme and preserves the original two-voice checks on archived captures. Use `--minimum-clips 45` with this score. Headphones and speaker listening on the target hardware remain open.
 
 ## Added action effects
 
@@ -24,7 +42,11 @@ Original title motif, dock/encounter loops, menu move/confirm/cancel, warp and s
 
 Result cues replace generic button beeps; one effects voice is intentional. Reduced-motion travel uses the warp cue without a second arrival cue. Idle autosaves and automatic service/news remain quiet. No audio for unpublished combat rounds or redraws.
 
-## Remaining work / listening acceptance
+## Historical development notes
+
+The following sections describe earlier revisions, including the prior two-voice score and foreground-only effects. The current arrangement and capture requirements are above.
+
+### Listening acceptance at the time
 - Flight Academy now uses the same navigation, transaction, warp, service, equipment, combat and simulated-save cues, with no writes to gameplay or SRAM.
 - Achievement jingle when the achievement branch lands (not on base main at audit time).
 - Channel 4 now adds short original noise bursts for lasers, shield/hull impacts, explosions, warp/retreat, landing, service, equipment, cargo ejection and newspaper. The 256-Hz length counter stops noise even if the foreground stalls.

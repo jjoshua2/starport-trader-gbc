@@ -156,6 +156,19 @@ class AtlasVerifierTests(unittest.TestCase):
         (self.atlas / "extra.wav").write_bytes(b"extra")
         self.reject("Extra or missing WAV")
 
+    def test_four_voice_score(self):
+        self.manifest["music_channels"] = 4
+        for entry in self.manifest["clips"]:
+            if entry["category"] == "music":
+                entry["active_channel_ticks"] = [1, 1, 1, 1]
+        self.assertTrue(self.check()["verified"])
+        for channel in range(4):
+            with self.subTest(channel=channel):
+                ticks = self.manifest["clips"][0]["active_channel_ticks"]
+                ticks[channel] = 0
+                self.reject("wrong music channels")
+                ticks[channel] = 1
+
     def test_music_effect_leak(self):
         self.manifest["clips"][0]["active_channel_ticks"][1] = 1
         self.reject("wrong music channels")

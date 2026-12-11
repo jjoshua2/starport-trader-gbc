@@ -984,10 +984,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             }
         }
         if(!found)return 1;
-    } else if (!strcmp(type,"--autosave-quiet-voyage") || !strcmp(type,"--autosave-battle")) {
+    } else if (!strcmp(type,"--autosave-quiet-voyage") || !strcmp(type,"--autosave-battle") ||
+               !strcmp(type,"--audio-first-contact")) {
         /* Choose an actual seeded legal route. Validate its outcome in a
          * host twin, then save either the starting port or pending battle. */
         uint8_t battle=!strcmp(type,"--autosave-battle"),found=0u;
+        uint8_t contact=!strcmp(type,"--audio-first-contact");
         uint32_t seed;
         STGame trial;
         for(seed=1u;seed<=128u && !found;seed++){
@@ -1000,7 +1002,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                 if(st_game_travel(&trial,target)!=ST_TRADE_OK || trial.game_over)continue;
                 if(!battle){
                     /* First reachable destination only; controller presses A. */
-                    if(!trial.encounter.active){found=1u;break;}
+                    if((trial.encounter.active!=0u)==contact)found=1u;
                     break;
                 }
                 if(trial.encounter.active && trial.encounter.kind==ST_ENC_PIRATE &&

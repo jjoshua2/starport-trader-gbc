@@ -5,502 +5,192 @@
 #include "audio.h"
 #include "campaign.h" /* UI result codes only. */
 
+/* Keep the two fixed-ROM routines before all banked constants. SDCC
+ * places preceding file-scope initializers with the next function. */
+/* Stage only the current effect in WRAM so even a full-screen redraw
+ * cannot eat the second note. No ROM banking or game access in VBlank.
+ * The foreground disarms the countdown before replacing the packet. */
+typedef struct { uint8_t gate, envelope, low, high; } STStep;
+static volatile STStep packet[10]; /* longest cue + zero terminator */
+static volatile uint8_t remaining, index_fx;
+
+static void fire_step(void) NONBANKED {
+    volatile STStep *step = &packet[index_fx++];
+    if (!step->gate || !(step->low | step->high)) {
+        NR22_REG = 0u;
+    } else {
+        if (step->envelope) {
+            NR21_REG = step->gate & 0xc0u;
+            NR22_REG = step->envelope;
+        }
+        NR23_REG = step->low;
+        NR24_REG = step->high;
+    }
+    remaining = step->gate & 63u;
+}
+
+static void tick_effect(void) NONBANKED {
+    if (remaining && !--remaining) fire_step();
+}
+
+#include "audio_score.h"
+
+/* Pulse 2 patches. Duration in VBlanks, duty in the upper two bits.
+ * A glide changes pitch without restarting the phase/envelope. */
+typedef struct { uint8_t pitch, gate, envelope; } STFx;
+#define BELL(n,t,e) {n, (t) | AUDLEN_DUTY_25, e}
+#define BODY(n,t,e) {n, (t) | AUDLEN_DUTY_50, e}
+#define PIN(n,t,e)  {n, (t) | AUDLEN_DUTY_12_5, e}
+#define GLIDE(n,t)  {n, t, 0}
+#define GAP(t)      {R, t, 0}
+
+static const STFx title_call[] = {
+    BELL(D4,6,0x62), BELL(A4,6,0x52), PIN(E5,8,0x53), BELL(D5,13,0x54),
+    GAP(2), PIN(A4,8,0x22)
+};
+static const STFx move[] = { BELL(D5,3,0x31) };
+static const STFx confirm[] = { BELL(A4,3,0x42), BELL(D5,6,0x52) };
+static const STFx cancel[] = { BODY(A4,3,0x31), BODY(D4,5,0x32) };
+/* Engine spin-up, octave jump and a fading transponder. */
+static const STFx warp[] = {
+    BODY(D3,3,0x64), GLIDE(F3,2), GLIDE(A3,2), GLIDE(D4,2), GLIDE(F4,2),
+    GLIDE(A4,2), GLIDE(D5,2), BELL(A5,5,0x32), PIN(E5,9,0x23)
+};
+static const STFx combat[] = {
+    PIN(A5,1,0x72), GLIDE(E5,1), GLIDE(B4,1), GLIDE(Fs4,1),
+    GLIDE(D4,1), GLIDE(A3,2), GLIDE(E3,3)
+};
+static const STFx trade[] = {
+    BELL(A4,3,0x53), BELL(D5,3,0x42), BELL(E5,7,0x43), PIN(A4,4,0x21)
+};
+static const STFx denied[] = { PIN(E3,4,0x61), GAP(2), BODY(Eb3,6,0x32) };
+static const STFx service[] = {
+    BODY(D3,3,0x43), GLIDE(A3,2), GAP(2), BELL(D4,4,0x43), BELL(A4,7,0x42)
+};
+static const STFx equip[] = {
+    BODY(A3,3,0x52), GAP(2), BODY(D4,3,0x42), GAP(2), PIN(A4,3,0x42), BELL(D5,8,0x43)
+};
+static const STFx quest_call[] = {
+    BELL(D4,5,0x63), PIN(A4,4,0x52), BELL(E5,6,0x52), BELL(F5,8,0x43),
+    GAP(2), PIN(E5,5,0x22), PIN(D5,8,0x23)
+};
+static const STFx alert[] = {
+    PIN(B4,4,0x74), GLIDE(F4,3), GAP(3), PIN(B4,4,0x53), GLIDE(F4,5)
+};
+static const STFx evade[] = {
+    BODY(A3,2,0x53), GLIDE(D4,2), GLIDE(A4,2), GLIDE(D5,1), GLIDE(A4,1),
+    GLIDE(E4,2), GLIDE(B3,2), GLIDE(Fs3,3)
+};
+static const STFx win[] = {
+    BODY(D3,3,0x63), GLIDE(A2,3), GAP(2), BELL(A4,4,0x52), BELL(D5,4,0x52),
+    PIN(Fs5,5,0x43), BELL(E5,4,0x32), BELL(D5,10,0x43)
+};
+static const STFx loss[] = {
+    BODY(A3,4,0x65), GLIDE(F3,3), GLIDE(D3,3), GLIDE(A2,4),
+    GLIDE(F2,5), GLIDE(D2,7), GAP(3), PIN(D3,9,0x23)
+};
+static const STFx rescue[] = {
+    BELL(A4,5,0x56), GAP(3), BELL(A4,5,0x43), GAP(3),
+    BELL(D5,7,0x53), PIN(E5,4,0x32), BELL(D5,9,0x43)
+};
+static const STFx land[] = {
+    BODY(A3,3,0x44), GLIDE(F3,2), GLIDE(D3,4), GAP(2),
+    BELL(A4,3,0x31), BELL(D4,7,0x42)
+};
+static const STFx contact[] = { PIN(E5,4,0x43), GAP(4), PIN(E5,3,0x32), BELL(B4,6,0x42) };
+static const STFx saved[] = { BELL(D4,4,0x46), BELL(A4,4,0x43), PIN(D5,8,0x33) };
+static const STFx discard[] = {
+    PIN(E4,2,0x43), GLIDE(B3,2), GLIDE(G3,2), GLIDE(E3,2), GLIDE(B2,4)
+};
+static const STFx hit[] = {
+    BODY(E3,2,0x72), GLIDE(A2,3), BODY(D3,2,0x41), GLIDE(D2,4)
+};
+static const STFx shield[] = {
+    PIN(D5,2,0x53), GLIDE(Ab5,1), GLIDE(D5,1), GLIDE(Ab5,1),
+    GLIDE(D5,2), PIN(A4,4,0x21)
+};
+static const STFx paper[] = { BELL(A3,2,0x31), GAP(2), BELL(D4,3,0x21) };
+
 typedef struct {
-    uint16_t period;
-    uint8_t frames;
-    uint8_t envelope;
-} STNote;
+    const STFx *notes;
+    uint8_t count, length, envelope, polynomial;
+} STCue;
 
-/* Square-wave periods and VBlank durations. A zero period is a rest. */
-static const STNote title[] = {
-    {1547u,7u,0x62u}, {0u,2u,0u}, {1714u,7u,0x62u}, {0u,2u,0u},
-    {1650u,8u,0x62u}, {1798u,16u,0x64u}, {0u,0u,0u}
-};
-static const STNote move[] = {{1881u,3u,0x31u}, {0u,0u,0u}};
-static const STNote confirm[] = {
-    {1798u,3u,0x51u}, {1849u,5u,0x52u}, {0u,0u,0u}
-};
-static const STNote cancel[] = {
-    {1714u,3u,0x41u}, {1547u,5u,0x42u}, {0u,0u,0u}
-};
-static const STNote warp[] = {
-    {1452u,4u,0x62u}, {1602u,4u,0x62u}, {1750u,4u,0x62u}, {1923u,13u,0x64u}, {0u,0u,0u}
-};
-static const STNote combat[] = {
-    {1650u,3u,0x82u}, {1452u,4u,0x72u}, {1379u,7u,0x62u}, {0u,0u,0u}
-};
-/* Short native melodic effects on channel 2, with optional noise accents. */
-static const STNote trade[] = {
-    {1849u,3u,0x53u}, {1923u,5u,0x52u}, {1990u,5u,0x42u}, {0u,0u,0u}
-};
-static const STNote denied[] = {
-    {1517u,5u,0x61u}, {1452u,8u,0x42u}, {0u,0u,0u}
-};
-static const STNote service[] = {
-    {1452u,3u,0x44u}, {1650u,3u,0x44u}, {1798u,8u,0x43u}, {0u,0u,0u}
-};
-static const STNote equip[] = {
-    {1602u,3u,0x55u}, {0u,2u,0x00u}, {1798u,3u,0x55u}, {1881u,7u,0x53u}, {0u,0u,0u}
-};
-static const STNote quest[] = {
-    {1547u,6u,0x63u}, {1714u,6u,0x53u}, {1798u,6u,0x53u}, {1849u,11u,0x54u}, {0u,0u,0u}
-};
-static const STNote alert[] = {
-    {1714u,5u,0x74u}, {0u,3u,0x00u}, {1547u,5u,0x64u}, {0u,3u,0x00u}, {1452u,8u,0x53u}, {0u,0u,0u}
-};
-static const STNote evade[] = {
-    {1379u,3u,0x65u}, {1547u,3u,0x54u}, {1714u,3u,0x53u}, {1849u,5u,0x42u}, {0u,0u,0u}
-};
-static const STNote win[] = {
-    {1650u,4u,0x64u}, {1750u,4u,0x64u}, {1849u,4u,0x64u}, {1923u,10u,0x54u}, {0u,0u,0u}
-};
-static const STNote loss[] = {
-    {1714u,5u,0x75u}, {1452u,5u,0x65u}, {1176u,14u,0x54u}, {0u,0u,0u}
-};
-static const STNote rescue[] = {
-    {1452u,6u,0x56u}, {0u,3u,0x00u}, {1798u,6u,0x56u}, {0u,3u,0x00u}, {1881u,8u,0x54u}, {0u,0u,0u}
-};
-static const STNote land[] = {
-    {1798u,5u,0x45u}, {1650u,5u,0x44u}, {1547u,8u,0x43u}, {0u,0u,0u}
-};
-static const STNote contact[] = {
-    {1750u,4u,0x66u}, {0u,3u,0x00u}, {1750u,6u,0x56u}, {0u,0u,0u}
-};
-static const STNote saved[] = {
-    {1714u,4u,0x46u}, {1849u,7u,0x45u}, {0u,0u,0u}
-};
-static const STNote discard[] = {
-    {1798u,3u,0x47u}, {1602u,3u,0x46u}, {1379u,6u,0x43u}, {0u,0u,0u}
-};
-static const STNote hit[] = {
-    {1379u,3u,0x76u}, {1176u,6u,0x55u}, {0u,0u,0u}
-};
-static const STNote shield[] = {
-    {1923u,3u,0x67u}, {1750u,4u,0x46u}, {0u,0u,0u}
-};
-static const STNote paper[] = {
-    {1881u,2u,0x37u}, {1650u,2u,0x36u}, {1849u,4u,0x35u}, {0u,0u,0u}
-};
-static const STNote *const cues[ST_AUDIO_CUE_COUNT] = {
-    title, move, confirm, cancel, warp, combat,
-    trade, denied, service, equip, quest, alert, evade, win, loss, rescue, land, contact, saved, discard, hit, shield, paper
+/* Hardware-length noise layers in 256 Hz ticks. */
+#define CUE(n,l,e,p) {n, sizeof(n)/sizeof(STFx), l, e, p}
+static const STCue cues[ST_AUDIO_CUE_COUNT] = {
+    CUE(title_call,0,0,0), CUE(move,0,0,0), CUE(confirm,0,0,0), CUE(cancel,0,0,0),
+    CUE(warp,60,0x53,0x55), CUE(combat,14,0x51,0x2b),
+    CUE(trade,0,0,0), CUE(denied,0,0,0),
+    CUE(service,19,0x32,0x3b), CUE(equip,10,0x42,0x2a),
+    CUE(quest_call,0,0,0), CUE(alert,0,0,0),
+    CUE(evade,40,0x43,0x65), CUE(win,48,0x63,0x66),
+    CUE(loss,64,0x74,0x75), CUE(rescue,0,0,0),
+    CUE(land,32,0x42,0x64), CUE(contact,0,0,0), CUE(saved,0,0,0),
+    CUE(discard,28,0x33,0x54), CUE(hit,28,0x62,0x45),
+    CUE(shield,16,0x42,0x19), CUE(paper,18,0x22,0x12)
 };
 
-typedef struct {
-    uint8_t length;     /* hardware 256-Hz length ticks, 1..64 */
-    uint8_t envelope;
-    uint8_t polynomial;
-} STNoise;
+static uint8_t sound_on, music_on, music_scene;
+static uint16_t music_clock;
+static uint8_t bar, step, until_step;
+static uint8_t dock_bar, chart_bar;
 
-/* Channel 4 adds mechanical texture while the pulse and wave voices keep
- * their own envelopes. No noise on ordinary cursor/confirmation clicks. */
-static const STNoise noise_cues[ST_AUDIO_CUE_COUNT] = {
-    {0u, 0u, 0u}, /* ST_AUDIO_TITLE */
-    {0u, 0u, 0u}, /* ST_AUDIO_MOVE */
-    {0u, 0u, 0u}, /* ST_AUDIO_CONFIRM */
-    {0u, 0u, 0u}, /* ST_AUDIO_CANCEL */
-    {48u, 0x43u, 0x55u}, /* ST_AUDIO_WARP */
-    {16u, 0x53u, 0x2bu}, /* ST_AUDIO_COMBAT */
-    {0u, 0u, 0u}, /* ST_AUDIO_TRADE */
-    {0u, 0u, 0u}, /* ST_AUDIO_DENIED */
-    {16u, 0x32u, 0x3bu}, /* ST_AUDIO_SERVICE */
-    {8u, 0x32u, 0x2au}, /* ST_AUDIO_EQUIP */
-    {0u, 0u, 0u}, /* ST_AUDIO_QUEST */
-    {0u, 0u, 0u}, /* ST_AUDIO_ALERT */
-    {32u, 0x43u, 0x65u}, /* ST_AUDIO_EVADE */
-    {40u, 0x53u, 0x66u}, /* ST_AUDIO_WIN */
-    {56u, 0x73u, 0x75u}, /* ST_AUDIO_LOSS */
-    {0u, 0u, 0u}, /* ST_AUDIO_RESCUE */
-    {28u, 0x32u, 0x64u}, /* ST_AUDIO_LAND */
-    {0u, 0u, 0u}, /* ST_AUDIO_CONTACT */
-    {0u, 0u, 0u}, /* ST_AUDIO_SAVE */
-    {24u, 0x32u, 0x54u}, /* ST_AUDIO_DISCARD */
-    {25u, 0x63u, 0x45u}, /* ST_AUDIO_HIT */
-    {12u, 0x42u, 0x19u}, /* ST_AUDIO_SHIELD */
-    {12u, 0x21u, 0x12u}, /* ST_AUDIO_PAPER */
-};
+static uint16_t audio_now(void) {
+    uint16_t a, b;
+    do {
+        a = sys_time;
+        b = sys_time;
+    } while (a != b);
+    return a;
+}
 
-static void noise_for_cue(uint8_t cue) {
-    const STNoise *n = &noise_cues[cue];
-    if (!n->length) return;
-    NR41_REG = (uint8_t)(64u - n->length);
-    NR42_REG = n->envelope;
-    NR43_REG = n->polynomial;
+static void noise(uint8_t length, uint8_t envelope, uint8_t polynomial) {
+    NR41_REG = (uint8_t)(64u - length);
+    NR42_REG = envelope;
+    NR43_REG = polynomial;
     NR44_REG = AUDHIGH_RESTART | AUDHIGH_LENGTH_ON;
 }
 
-typedef struct {
-    uint16_t period;
-    uint8_t frames;
-} STMusicNote;
-
-typedef struct {
-    const STMusicNote *loop;
-    const STMusicNote *next;
-    uint8_t frames;
-} STTrack;
-
-typedef struct {
-    const STMusicNote *melody;
-    const STMusicNote *bass;
-    uint8_t pulse_envelope;
-    uint16_t loop_frames;
-} STTheme;
-
-/* APU register periods for a 440 Hz A4. The bass pitches use the wave channel. */
-#define PULSE_CS4 1575u
-#define PULSE_D4  1602u
-#define PULSE_E4  1650u
-#define PULSE_F4  1673u
-#define PULSE_G4  1714u
-#define PULSE_A4  1750u
-#define PULSE_BB4 1767u
-#define PULSE_B4  1783u
-#define PULSE_C5  1798u
-#define PULSE_D5  1825u
-#define PULSE_EB5 1837u
-#define PULSE_E5  1849u
-#define PULSE_F5  1860u
-#define PULSE_G5  1881u
-#define PULSE_A5  1899u
-
-#define WAVE_A2  1452u
-#define WAVE_BB2 1486u
-#define WAVE_B2  1517u
-#define WAVE_C3  1547u
-#define WAVE_D3  1602u
-#define WAVE_E3  1650u
-#define WAVE_F3  1673u
-#define WAVE_G3  1714u
-
-/* Sixteen bars of dock music, four 30-frame beats per bar; A/B phrases. */
-static const STMusicNote dock_melody[] = {
-    {PULSE_D4,30u}, {PULSE_F4,15u}, {PULSE_A4,15u}, {PULSE_E5,45u}, {0u,15u},
-    {PULSE_D5,30u}, {PULSE_C5,30u}, {PULSE_A4,30u}, {0u,30u},
-    {PULSE_BB4,30u}, {PULSE_D5,30u}, {PULSE_G4,45u}, {0u,15u},
-    {PULSE_E4,30u}, {PULSE_G4,15u}, {PULSE_C5,15u}, {PULSE_B4,30u}, {0u,30u},
-    {PULSE_F4,30u}, {PULSE_A4,30u}, {PULSE_D5,45u}, {0u,15u},
-    {PULSE_E5,30u}, {PULSE_D5,15u}, {PULSE_A4,15u}, {PULSE_C5,45u}, {0u,15u},
-    {PULSE_BB4,30u}, {PULSE_A4,30u}, {PULSE_G4,30u}, {PULSE_E4,30u},
-    {PULSE_CS4,30u}, {PULSE_E4,30u}, {PULSE_A4,30u}, {0u,30u},
-    /* B section: original contrasting phrase, then return to A. */
-    {PULSE_F4,15u}, {PULSE_A4,15u}, {PULSE_C5,30u}, {PULSE_D5,30u}, {PULSE_F5,30u},
-    {PULSE_E5,30u}, {PULSE_D5,15u}, {PULSE_C5,15u}, {PULSE_A4,45u}, {0u,15u},
-    {PULSE_G4,30u}, {PULSE_BB4,15u}, {PULSE_D5,15u}, {PULSE_G5,30u}, {PULSE_F5,30u},
-    {PULSE_E5,30u}, {PULSE_C5,30u}, {PULSE_G4,30u}, {0u,30u},
-    {PULSE_A4,15u}, {PULSE_C5,15u}, {PULSE_D5,30u}, {PULSE_F5,30u}, {PULSE_E5,30u},
-    {PULSE_D5,30u}, {PULSE_BB4,30u}, {PULSE_G4,45u}, {0u,15u},
-    {PULSE_CS4,30u}, {PULSE_E4,30u}, {PULSE_A4,30u}, {PULSE_BB4,15u}, {PULSE_A4,15u},
-    {PULSE_F4,30u}, {PULSE_E4,15u}, {PULSE_D4,15u}, {PULSE_A4,30u}, {0u,30u},
-    {0u,0u}
-};
-static const STMusicNote dock_bass[] = {
-    {WAVE_D3,60u}, {WAVE_A2,30u}, {WAVE_D3,30u},
-    {WAVE_F3,60u}, {WAVE_C3,30u}, {WAVE_F3,30u},
-    {WAVE_BB2,60u}, {WAVE_F3,30u}, {WAVE_BB2,30u},
-    {WAVE_C3,60u}, {WAVE_G3,30u}, {WAVE_E3,30u},
-    {WAVE_D3,60u}, {WAVE_A2,30u}, {WAVE_D3,30u},
-    {WAVE_F3,60u}, {WAVE_C3,30u}, {WAVE_F3,30u},
-    {WAVE_BB2,60u}, {WAVE_G3,30u}, {WAVE_E3,30u},
-    {WAVE_A2,60u}, {WAVE_E3,30u}, {WAVE_A2,30u},
-    /* B section: original contrasting phrase, then return to A. */
-    {WAVE_D3,60u}, {WAVE_F3,30u}, {WAVE_A2,30u},
-    {WAVE_F3,60u}, {WAVE_C3,30u}, {WAVE_E3,30u},
-    {WAVE_G3,60u}, {WAVE_D3,30u}, {WAVE_BB2,30u},
-    {WAVE_C3,60u}, {WAVE_G3,30u}, {WAVE_E3,30u},
-    {WAVE_D3,60u}, {WAVE_A2,30u}, {WAVE_F3,30u},
-    {WAVE_G3,60u}, {WAVE_BB2,30u}, {WAVE_D3,30u},
-    {WAVE_A2,60u}, {WAVE_E3,30u}, {WAVE_A2,30u},
-    {WAVE_D3,60u}, {WAVE_A2,30u}, {WAVE_A2,30u},
-    {0u,0u}
-};
-
-/* Eight bars of encounter music, four 20-frame beats per bar. */
-static const STMusicNote encounter_melody[] = {
-    {PULSE_E4,20u}, {0u,10u}, {PULSE_BB4,10u}, {PULSE_A4,20u}, {0u,20u},
-    {PULSE_E4,20u}, {0u,20u}, {PULSE_D5,10u}, {PULSE_B4,10u}, {0u,20u},
-    {PULSE_G4,20u}, {0u,10u}, {PULSE_C5,10u}, {PULSE_EB5,20u}, {0u,20u},
-    {PULSE_E4,20u}, {0u,20u}, {PULSE_F4,10u}, {PULSE_B4,10u}, {0u,20u},
-    /* B section: original contrasting phrase, then return to A. */
-    {PULSE_E4,10u}, {0u,10u}, {PULSE_E4,10u}, {PULSE_B4,10u}, {PULSE_C5,20u}, {PULSE_BB4,10u}, {0u,10u},
-    {PULSE_G4,20u}, {PULSE_D5,10u}, {PULSE_EB5,10u}, {PULSE_D5,20u}, {0u,20u},
-    {PULSE_F4,10u}, {0u,10u}, {PULSE_C5,20u}, {PULSE_B4,10u}, {PULSE_BB4,10u}, {PULSE_A4,20u},
-    {PULSE_B4,20u}, {PULSE_F4,10u}, {PULSE_B4,10u}, {PULSE_E4,20u}, {0u,20u},
-    {0u,0u}
-};
-static const STMusicNote encounter_bass[] = {
-    {WAVE_E3,40u}, {WAVE_E3,20u}, {WAVE_F3,20u},
-    {WAVE_E3,40u}, {WAVE_B2,20u}, {WAVE_D3,20u},
-    {WAVE_G3,40u}, {WAVE_F3,20u}, {WAVE_G3,20u},
-    {WAVE_E3,40u}, {WAVE_F3,20u}, {WAVE_B2,20u},
-    /* B section: original contrasting phrase, then return to A. */
-    {WAVE_E3,20u}, {WAVE_B2,20u}, {WAVE_C3,20u}, {WAVE_E3,20u},
-    {WAVE_G3,40u}, {WAVE_D3,20u}, {WAVE_F3,20u},
-    {WAVE_F3,40u}, {WAVE_C3,20u}, {WAVE_B2,20u},
-    {WAVE_E3,40u}, {WAVE_B2,20u}, {WAVE_F3,20u},
-    {0u,0u}
-};
-/* Original scene themes; both voices have exactly equal loop lengths.
- * Title, navigation and quest have contrasting A/B sections (eight bars).
- * Ending themes retain their short, intentional four-bar resolution. */
-static const STMusicNote title_melody[] = {
-    {PULSE_D4,25u}, {PULSE_A4,25u}, {PULSE_D5,25u}, {PULSE_E5,25u},
-    {PULSE_F4,25u}, {PULSE_A4,25u}, {PULSE_C5,25u}, {PULSE_A4,25u},
-    {PULSE_G4,25u}, {PULSE_BB4,25u}, {PULSE_D5,25u}, {PULSE_C5,25u},
-    {PULSE_E4,25u}, {PULSE_CS4,25u}, {PULSE_D4,35u}, {0u,15u},
-    /* B section: original contrasting phrase, then return to A. */
-    {PULSE_A4,25u}, {PULSE_D5,12u}, {PULSE_F5,13u}, {PULSE_E5,25u}, {PULSE_D5,25u},
-    {PULSE_C5,25u}, {PULSE_A4,25u}, {PULSE_G4,25u}, {PULSE_F4,25u},
-    {PULSE_BB4,25u}, {PULSE_D5,25u}, {PULSE_G5,25u}, {PULSE_F5,25u},
-    {PULSE_E5,25u}, {PULSE_CS4,25u}, {PULSE_D4,35u}, {0u,15u},
-    {0u,0u}
-};
-static const STMusicNote title_bass[] = {
-    {WAVE_D3,50u}, {WAVE_A2,50u},
-    {WAVE_F3,50u}, {WAVE_C3,50u},
-    {WAVE_G3,50u}, {WAVE_BB2,50u},
-    {WAVE_A2,50u}, {WAVE_D3,50u},
-    /* B section: original contrasting phrase, then return to A. */
-    {WAVE_D3,50u}, {WAVE_F3,50u},
-    {WAVE_C3,50u}, {WAVE_F3,50u},
-    {WAVE_G3,50u}, {WAVE_BB2,50u},
-    {WAVE_A2,50u}, {WAVE_D3,50u},
-    {0u,0u}
-};
-static const STMusicNote navigation_melody[] = {
-    {PULSE_A4,36u}, {0u,12u}, {PULSE_D5,24u}, {PULSE_E5,24u},
-    {PULSE_C5,24u}, {PULSE_A4,24u}, {0u,24u}, {PULSE_G4,24u},
-    {PULSE_F4,36u}, {0u,12u}, {PULSE_A4,24u}, {PULSE_D5,24u},
-    {PULSE_E5,24u}, {PULSE_B4,24u}, {PULSE_A4,36u}, {0u,12u},
-    /* B section: original contrasting phrase, then return to A. */
-    {PULSE_D5,24u}, {PULSE_A4,12u}, {PULSE_C5,12u}, {PULSE_E5,24u}, {0u,24u},
-    {PULSE_F5,36u}, {PULSE_E5,12u}, {PULSE_D5,24u}, {PULSE_C5,24u},
-    {PULSE_BB4,24u}, {PULSE_G4,24u}, {PULSE_D5,36u}, {0u,12u},
-    {PULSE_E5,24u}, {PULSE_B4,24u}, {PULSE_A4,36u}, {0u,12u},
-    {0u,0u}
-};
-static const STMusicNote navigation_bass[] = {
-    {WAVE_D3,48u}, {WAVE_A2,48u},
-    {WAVE_C3,48u}, {WAVE_G3,48u},
-    {WAVE_BB2,48u}, {WAVE_F3,48u},
-    {WAVE_A2,48u}, {WAVE_E3,48u},
-    /* B section: original contrasting phrase, then return to A. */
-    {WAVE_D3,48u}, {WAVE_A2,48u},
-    {WAVE_F3,48u}, {WAVE_C3,48u},
-    {WAVE_G3,48u}, {WAVE_BB2,48u},
-    {WAVE_A2,48u}, {WAVE_E3,48u},
-    {0u,0u}
-};
-static const STMusicNote quest_melody[] = {
-    {PULSE_E4,28u}, {0u,14u}, {PULSE_B4,14u}, {PULSE_BB4,28u}, {0u,28u},
-    {PULSE_G4,28u}, {PULSE_D5,28u}, {PULSE_C5,28u}, {0u,28u},
-    {PULSE_F4,28u}, {PULSE_A4,28u}, {PULSE_EB5,28u}, {0u,28u},
-    {PULSE_B4,28u}, {PULSE_F4,28u}, {PULSE_E4,42u}, {0u,14u},
-    /* B section: original contrasting phrase, then return to A. */
-    {PULSE_B4,28u}, {PULSE_E5,14u}, {PULSE_G5,14u}, {PULSE_F5,28u}, {0u,28u},
-    {PULSE_EB5,28u}, {PULSE_D5,28u}, {PULSE_C5,28u}, {0u,28u},
-    {PULSE_G4,28u}, {PULSE_BB4,14u}, {PULSE_C5,14u}, {PULSE_F5,28u}, {PULSE_E5,28u},
-    {PULSE_B4,28u}, {PULSE_F4,28u}, {PULSE_E4,42u}, {0u,14u},
-    {0u,0u}
-};
-static const STMusicNote quest_bass[] = {
-    {WAVE_E3,56u}, {WAVE_B2,56u},
-    {WAVE_C3,56u}, {WAVE_G3,56u},
-    {WAVE_F3,56u}, {WAVE_C3,56u},
-    {WAVE_B2,56u}, {WAVE_E3,56u},
-    /* B section: original contrasting phrase, then return to A. */
-    {WAVE_E3,56u}, {WAVE_B2,56u},
-    {WAVE_C3,56u}, {WAVE_G3,56u},
-    {WAVE_BB2,56u}, {WAVE_F3,56u},
-    {WAVE_B2,56u}, {WAVE_E3,56u},
-    {0u,0u}
-};
-static const STMusicNote victory_melody[] = {
-    {PULSE_D4,18u}, {PULSE_G4,18u}, {PULSE_B4,18u}, {PULSE_D5,18u}, {PULSE_E5,24u},
-    {PULSE_E5,24u}, {PULSE_D5,24u}, {PULSE_B4,24u}, {PULSE_G4,24u},
-    {PULSE_A4,24u}, {PULSE_C5,24u}, {PULSE_E5,24u}, {PULSE_D5,24u},
-    {PULSE_B4,24u}, {PULSE_A4,12u}, {PULSE_G4,48u}, {0u,12u},
-    {0u,0u}
-};
-static const STMusicNote victory_bass[] = {
-    {WAVE_G3,48u}, {WAVE_D3,48u},
-    {WAVE_C3,48u}, {WAVE_G3,48u},
-    {WAVE_A2,48u}, {WAVE_D3,48u},
-    {WAVE_G3,48u}, {WAVE_G3,48u},
-    {0u,0u}
-};
-static const STMusicNote retirement_melody[] = {
-    {PULSE_G4,32u}, {PULSE_E4,32u}, {PULSE_D4,32u}, {0u,32u},
-    {PULSE_E4,32u}, {PULSE_G4,32u}, {PULSE_C5,48u}, {0u,16u},
-    {PULSE_A4,32u}, {PULSE_F4,32u}, {PULSE_D4,48u}, {0u,16u},
-    {PULSE_E4,32u}, {PULSE_D4,32u}, {PULSE_C5,48u}, {0u,16u},
-    {0u,0u}
-};
-static const STMusicNote retirement_bass[] = {
-    {WAVE_C3,64u}, {WAVE_G3,64u},
-    {WAVE_C3,64u}, {WAVE_E3,64u},
-    {WAVE_F3,64u}, {WAVE_D3,64u},
-    {WAVE_G3,64u}, {WAVE_C3,64u},
-    {0u,0u}
-};
-static const STMusicNote defeat_melody[] = {
-    {PULSE_A4,32u}, {PULSE_F4,32u}, {PULSE_E4,32u}, {0u,32u},
-    {PULSE_G4,32u}, {PULSE_EB5,32u}, {PULSE_D5,32u}, {0u,32u},
-    {PULSE_BB4,32u}, {PULSE_F4,32u}, {PULSE_E4,32u}, {0u,32u},
-    {PULSE_F4,32u}, {PULSE_E4,32u}, {PULSE_D4,48u}, {0u,16u},
-    {0u,0u}
-};
-static const STMusicNote defeat_bass[] = {
-    {WAVE_D3,64u}, {WAVE_A2,64u},
-    {WAVE_C3,64u}, {WAVE_G3,64u},
-    {WAVE_BB2,64u}, {WAVE_F3,64u},
-    {WAVE_A2,64u}, {WAVE_D3,64u},
-    {0u,0u}
-};
-static const STTheme themes[ST_MUSIC_SCENE_COUNT] = {
-    {0, 0, 0u, 0u},
-    {dock_melody, dock_bass, 0x35u, 1920u},
-    {encounter_melody, encounter_bass, 0x23u, 640u},
-    {title_melody, title_bass, 0x34u, 800u},
-    {navigation_melody, navigation_bass, 0x24u, 768u},
-    {quest_melody, quest_bass, 0x33u, 896u},
-    {victory_melody, victory_bass, 0x45u, 384u},
-    {retirement_melody, retirement_bass, 0x36u, 512u},
-    {defeat_melody, defeat_bass, 0x32u, 512u}
-};
+/* Rounded bass with a shoulder on each half cycle so its harmonics
+ * survive small speakers. Half level, eight sample units peak to peak. */
 static const uint8_t bass_wave[16] = {
-    0x89u, 0xabu, 0xcdu, 0xeeu, 0xfeu, 0xedu, 0xcau, 0x98u,
-    0x76u, 0x54u, 0x32u, 0x11u, 0x01u, 0x12u, 0x34u, 0x56u
+    0x8au,0xbcu,0xccu,0xbbu,0xaau,0xaau,0x99u,0x98u,
+    0x86u,0x54u,0x44u,0x55u,0x66u,0x66u,0x77u,0x78u
 };
-
-static const STNote *note;
-static uint8_t frames_left;
-static uint8_t sound_on;
-static uint8_t music_on;
-static uint8_t music_scene;
-static STTrack lead;
-static STTrack bass;
-static uint16_t effects_clock, music_clock;
-
-/* sys_time counts delivered VBlanks at either CPU speed. A double read
- * avoids a torn 16-bit value across a VBlank without masking interrupts.
- * Audio remains foreground-only: never bank-switch from the input ISR. */
-static uint16_t audio_now(void) {
-    uint16_t first, second;
-    do {
-        first = sys_time;
-        second = sys_time;
-    } while (first != second);
-    return first;
-}
-
-/* A pulse length is at most 64 hardware ticks (~16 frames). Longer
- * melody notes keep the original envelope; short notes/rests cannot
- * remain active indefinitely if a renderer temporarily blocks. */
-static uint8_t pulse_length(uint8_t frames) {
-    return frames <= 16u ? (uint8_t)(64u - (uint8_t)(frames * 4u)) : 0u;
-}
-
-static void sound_effect_note(void) {
-    if (!frames_left || note->period == 0u) {
-        NR22_REG = 0u;
-        return;
-    }
-    NR21_REG = AUDLEN_DUTY_25 | pulse_length(frames_left);
-    NR22_REG = note->envelope;
-    NR23_REG = (uint8_t)note->period;
-    NR24_REG = (uint8_t)(AUDHIGH_RESTART | (frames_left <= 16u ? AUDHIGH_LENGTH_ON : 0u) |
-                         (note->period >> 8));
-}
-
-static void start_note(void) {
-    frames_left = note->frames;
-    sound_effect_note();
-}
-
-/* Skip expired notes rather than play a burst of late sounds. Only
- * retrigger the note that is current at the next foreground tick. */
-static void advance_effect(uint16_t elapsed) {
-    if (!frames_left || !elapsed) return;
-    if (elapsed < frames_left) {
-        frames_left -= (uint8_t)elapsed;
-        return;
-    }
-    do {
-        elapsed -= frames_left;
-        ++note;
-        frames_left = note->frames;
-    } while (frames_left && elapsed >= frames_left);
-    if (frames_left) frames_left -= (uint8_t)elapsed;
-    sound_effect_note();
-}
 
 static void enable_apu(void) {
     uint8_t i;
     NR52_REG = AUDENA_OFF;
     NR52_REG = AUDENA_ON;
     NR50_REG = AUDVOL_VOL_LEFT(4u) | AUDVOL_VOL_RIGHT(4u);
-    NR51_REG = AUDTERM_1_LEFT | AUDTERM_1_RIGHT | AUDTERM_2_LEFT | AUDTERM_2_RIGHT |
-               AUDTERM_3_LEFT | AUDTERM_3_RIGHT | AUDTERM_4_LEFT | AUDTERM_4_RIGHT;
+    NR51_REG = 0xffu; /* full mix to both ears and mono speaker */
     NR10_REG = 0u;
-    NR11_REG = AUDLEN_DUTY_25;
-    NR21_REG = AUDLEN_DUTY_25;
     NR30_REG = 0u;
     for (i = 0u; i < sizeof(bass_wave); ++i) AUD3WAVE[i] = bass_wave[i];
 }
 
 static void restart_music(void) {
     music_clock = audio_now();
-    lead.frames = 0u;
-    bass.frames = 0u;
+    step = 0u;
+    bar = music_scene == ST_MUSIC_DOCK ? dock_bar :
+          music_scene == ST_MUSIC_NAVIGATION ? chart_bar : 0u;
+    until_step = 1u;
     NR12_REG = 0u;
     NR30_REG = 0u;
-    if (sound_on && music_on && music_scene != ST_MUSIC_NONE) {
-        const STTheme *theme = &themes[music_scene];
-        lead.next = lead.loop = theme->melody;
-        bass.next = bass.loop = theme->bass;
-        /* Leave the short boot motif room before the title loop enters. */
-        lead.frames = bass.frames = (music_scene == ST_MUSIC_TITLE ? 44u : 1u);
+    if (!remaining) {
+        NR22_REG = 0u;
+        NR42_REG = 0u;
     }
-}
-
-static uint16_t next_music_note(STTrack *track) {
-    const STMusicNote *next = track->next;
-    if (next->frames == 0u) next = track->loop;
-    track->frames = next->frames;
-    track->next = next + 1;
-    return next->period;
-}
-
-/* Advance past whole loops in constant time, then at most one loop of
- * note records. Both voices share exactly the same loop frame count.
- * Return 1 only if the current hardware note needs changing. */
-static uint8_t advance_track(STTrack *track, uint16_t elapsed,
-                             uint16_t loop_frames, uint16_t *period) {
-    if (!track->frames || !elapsed) return 0u;
-    if (elapsed < track->frames) {
-        track->frames -= (uint8_t)elapsed;
-        return 0u;
-    }
-    elapsed -= track->frames;
-    if (elapsed >= loop_frames) elapsed %= loop_frames;
-    do {
-        *period = next_music_note(track);
-        if (elapsed < track->frames) break;
-        elapsed -= track->frames;
-    } while (1);
-    track->frames -= (uint8_t)elapsed;
-    return 1u;
 }
 
 void st_audio_init(void) ST_AUDIO_BANKED {
-    effects_clock = audio_now();
-    frames_left = 0u;
+    remaining = dock_bar = chart_bar = 0u;
     music_scene = ST_MUSIC_NONE;
-    music_on = 1u;
-    sound_on = 1u;
+    music_on = sound_on = 1u;
     enable_apu();
     restart_music();
+    __critical { add_VBL(tick_effect); }
 }
 
 uint8_t st_audio_enabled(void) ST_AUDIO_BANKED {
@@ -511,8 +201,7 @@ void st_audio_set_enabled(uint8_t enabled) ST_AUDIO_BANKED {
     enabled = (enabled != 0u);
     if (sound_on == enabled) return;
     sound_on = enabled;
-    effects_clock = audio_now();
-    frames_left = 0u;
+    remaining = 0u;
     if (sound_on) enable_apu();
     else NR52_REG = AUDENA_OFF;
     restart_music();
@@ -536,20 +225,41 @@ void st_audio_set_music(uint8_t enabled) ST_AUDIO_BANKED {
 
 void st_audio_set_scene(uint8_t scene) ST_AUDIO_BANKED {
     if (scene >= ST_MUSIC_SCENE_COUNT || scene == music_scene) return;
+    /* A quick look at the map shouldn't keep replaying bar one. */
+    if (music_scene == ST_MUSIC_DOCK || music_scene == ST_MUSIC_NAVIGATION) {
+        uint8_t resume = bar;
+        if (step && ++resume == themes[music_scene].bars) resume = 0u;
+        if (music_scene == ST_MUSIC_DOCK) dock_bar = resume;
+        else chart_bar = resume;
+    }
+    if (scene == ST_MUSIC_TITLE) dock_bar = chart_bar = 0u;
     music_scene = scene;
     restart_music();
 }
 
 void st_audio_play(uint8_t cue) ST_AUDIO_BANKED {
+    const STCue *fx;
+    const STFx *n;
+    uint8_t i;
     if (!sound_on || cue >= ST_AUDIO_CUE_COUNT) return;
-    effects_clock = audio_now();
-    if (cue == ST_AUDIO_TITLE && music_scene == ST_MUSIC_TITLE && music_on) {
-        music_clock = effects_clock;
-        lead.frames = bass.frames = 44u;
+    fx = &cues[cue];
+    if (fx->count >= sizeof(packet) / sizeof(packet[0])) return;
+    remaining = 0u;
+    for (i = 0u, n = fx->notes; i < fx->count; ++i, ++n) {
+        uint16_t pitch = periods[n->pitch];
+        packet[i].gate = n->gate;
+        packet[i].envelope = n->envelope;
+        packet[i].low = (uint8_t)pitch;
+        packet[i].high = (uint8_t)((pitch >> 8) | (n->envelope ? AUDHIGH_RESTART : 0u));
     }
-    note = cues[cue];
-    start_note();
-    noise_for_cue(cue);
+    packet[i].gate = 0u;
+    index_fx = 0u;
+    fire_step();
+    if (fx->length) noise(fx->length, fx->envelope, fx->polynomial);
+    if (cue == ST_AUDIO_TITLE && music_scene == ST_MUSIC_TITLE && music_on) {
+        music_clock = audio_now();
+        until_step = 44u;
+    }
 }
 
 void st_audio_result(uint8_t cue, uint8_t succeeded) ST_AUDIO_BANKED {
@@ -594,40 +304,88 @@ void st_audio_quest(uint8_t event, uint8_t result) ST_AUDIO_BANKED {
     else st_audio_play(ST_AUDIO_QUEST);
 }
 
+/* Length-limited drum patches, quieter than the effects on the same voice. */
+static const uint8_t kit[][3] = {
+    {0,0,0}, {24,0x41,0x67}, {16,0x31,0x35}, {5,0x11,0x15},
+    {14,0x21,0x24}, {21,0x32,0x5c}
+};
+
+static void play_row(const STTheme *song, uint8_t row) {
+    const STBar *measure = &song->score[bar];
+    uint8_t key = measure->lead[row];
+    uint16_t pitch;
+    if (key != H) {
+        if (key == R) NR12_REG = 0u;
+        else {
+            pitch = periods[key & 63u];
+            NR11_REG = song->duty;
+            NR12_REG = key & 64u ? 0x22u : song->envelope;
+            NR13_REG = (uint8_t)pitch;
+            NR14_REG = AUDHIGH_RESTART | (uint8_t)(pitch >> 8);
+        }
+    }
+    if (!(row & 1u)) {
+        key = measure->bass[row >> 1];
+        if (key != H) {
+            if (key == R) NR30_REG = 0u;
+            else {
+                pitch = periods[key + 12u];
+                NR30_REG = 0x80u;
+                NR31_REG = 0u; /* hard limit of one second during a stall */
+                NR32_REG = 0x40u;
+                NR33_REG = (uint8_t)pitch;
+                NR34_REG = AUDHIGH_RESTART | AUDHIGH_LENGTH_ON | (uint8_t)(pitch >> 8);
+            }
+        }
+    }
+    /* Effects own both auxiliary voices through their last frame,
+     * including interior rests. Rejoin only at the next written attack. */
+    if (remaining) return;
+    if (row & 1u) {
+        key = measure->reply[row >> 1];
+        if (key != R) {
+            pitch = periods[key];
+            NR21_REG = AUDLEN_DUTY_25 | 32u;
+            NR22_REG = 0x23u;
+            NR23_REG = (uint8_t)pitch;
+            NR24_REG = AUDHIGH_RESTART | AUDHIGH_LENGTH_ON | (uint8_t)(pitch >> 8);
+        }
+    }
+    key = drums[measure->rhythm][row];
+    if (key) noise(kit[key][0], kit[key][1], kit[key][2]);
+}
+
 void st_audio_tick(void) ST_AUDIO_BANKED {
-    uint16_t now = audio_now(), elapsed, period;
-    elapsed = (uint16_t)(now - effects_clock);
-    effects_clock = now;
-    advance_effect(elapsed);
-    elapsed = (uint16_t)(now - music_clock);
+    const STTheme *song;
+    uint16_t now, elapsed;
+    if (!sound_on || !music_on || music_scene == ST_MUSIC_NONE) return;
+    now = audio_now();
+    elapsed = now - music_clock;
     music_clock = now;
-    if (!elapsed || !sound_on || !music_on || music_scene == ST_MUSIC_NONE) return;
-    /* Most frames are inside the current note in both voices. Keep
-     * that hot path compact; call the catch-up walker only at a boundary. */
-    if (elapsed < lead.frames && elapsed < bass.frames) {
-        lead.frames -= (uint8_t)elapsed;
-        bass.frames -= (uint8_t)elapsed;
+    if (elapsed < until_step) {
+        until_step -= (uint8_t)elapsed;
         return;
     }
-    if (advance_track(&lead, elapsed, themes[music_scene].loop_frames, &period)) {
-        NR12_REG = 0u;
-        if (period != 0u) {
-            NR11_REG = AUDLEN_DUTY_25 | pulse_length(lead.frames);
-            NR12_REG = themes[music_scene].pulse_envelope;
-            NR13_REG = (uint8_t)period;
-            NR14_REG = (uint8_t)(AUDHIGH_RESTART | (lead.frames <= 16u ? AUDHIGH_LENGTH_ON : 0u) |
-                                 (period >> 8));
+    song = &themes[music_scene];
+    elapsed -= until_step;
+    /* A long load can span whole bars. Skip their rows in one go,
+     * never playing a burst of stale percussion after a blocking draw. */
+    if (elapsed >= (uint16_t)song->step_frames * 16u) {
+        uint16_t span = (uint16_t)song->step_frames * 16u;
+        bar = (uint8_t)((bar + elapsed / span) % song->bars);
+        elapsed %= span;
+    }
+    while (elapsed >= song->step_frames) {
+        elapsed -= song->step_frames;
+        if (++step == 16u) {
+            step = 0u;
+            if (++bar == song->bars) bar = 0u;
         }
     }
-    if (advance_track(&bass, elapsed, themes[music_scene].loop_frames, &period)) {
-        NR30_REG = 0u;
-        if (period != 0u) {
-            NR30_REG = 0x80u;
-            /* 64 video frames fit the wave channel's 256 length ticks. */
-            NR31_REG = (uint8_t)(256u - (uint16_t)bass.frames * 4u);
-            NR32_REG = 0x60u;
-            NR33_REG = (uint8_t)period;
-            NR34_REG = (uint8_t)(AUDHIGH_RESTART | AUDHIGH_LENGTH_ON | (period >> 8));
-        }
+    until_step = song->step_frames - (uint8_t)elapsed;
+    play_row(song, step);
+    if (++step == 16u) {
+        step = 0u;
+        if (++bar == song->bars) bar = 0u;
     }
 }

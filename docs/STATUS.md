@@ -2,6 +2,10 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## Four-channel soundtrack candidate
+
+The [audio coverage notes](AUDIO_COVERAGE.md) describe the eight new arrangements and 23 effects. The new fixed-ROM VBlank routine advances just the active cue through redraws. Local emulator checks cover music, muting, preferences, combat cancellation, endings and arrival sounds. The physical speaker and headphone listening checks remain open.
+
 ## Pending visual candidate: quest log (#408)
 
 The owner selected the shadowed chamfer with twin highlights (G) and the continuous divider with faded ends. All 13 illustrations reuse the original twelve tiles per scene. The divider changes shade in the open space after the distance and dims beneath TRACKED. The emulator checks the exact rule pixels and glyph descenders as well as the controller, tracking and save contracts. The packed quest renderer remains in bank 24 and the voyage renderer in bank 21. Review the new ROM captures, bank budget and latency before acceptance. Physical Chromatic review is still outstanding.

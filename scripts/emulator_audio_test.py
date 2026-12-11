@@ -28,39 +28,44 @@ COMBAT_NOISE = 0x2B
 CHANNEL_2_ACTIVE = 0x02
 MUSIC_ACTIVE = 0x05
 MASTER_ENABLE = 0x80
-DOCK_ENVELOPE = 0x35
-ENCOUNTER_ENVELOPE = 0x23
-TITLE_ENVELOPE = 0x34
-NAVIGATION_ENVELOPE = 0x24
+# Independent expected envelope and loop length in delivered VBlanks.
+THEMES = {
+    "dock": (0x36, 3456), "encounter": (0x43, 1536),
+    "title": (0x45, 1792), "navigation": (0x37, 2560),
+    "quest": (0x35, 2048), "victory": (0x55, 896),
+    "retirement": (0x46, 1408), "defeat": (0x34, 1536),
+}
 
 
 def check_score_lengths():
-    """Each scene has a bounded, phase-aligned lead/bass loop."""
-    source = (Path(__file__).resolve().parents[1] / "src/audio.c").read_text()
-    themes = re.findall(r"\{(\w+)_melody,\s*\1_bass,\s*0x[0-9a-f]+u,\s*(\d+)u\}", source)
-    assert len(themes) == 8, themes
-    extended = {"dock": 960, "encounter": 320, "title": 400, "navigation": 384, "quest": 448}
-    for name, total in themes:
-        for voice in ("melody", "bass"):
-            score = re.search(r"static const STMusicNote " + name + "_" + voice +
-                              r"\[\] = \{([\s\S]*?)\};", source)
-            assert score is not None, (name, voice)
-            notes = re.findall(r"\{([^,]+),\s*(\d+)u\}", score[1])
-            assert notes[-1] == ("0u", "0"), (name, voice, notes[-1])
-            durations = [int(duration) for _, duration in notes[:-1]]
-            assert all(1 <= n <= 64 for n in durations), (name, voice, durations)
-            assert sum(durations) == int(total), (name, voice, sum(durations), total)
-            if name in extended:
-                boundary = extended[name]
-                assert int(total) == 2 * boundary, (name, total)
-                elapsed, split = 0, None
-                for i, duration in enumerate(durations):
-                    elapsed += duration
-                    if elapsed == boundary:
-                        split = i + 1
-                        break
-                assert split is not None, (name, voice, "missing A/B boundary")
-                assert notes[:split] != notes[split:-1], (name, voice, "B is just a repeated A")
+    """No implicit zero-fill notes, invalid pitches, drift or repeated halves."""
+    src = Path(__file__).resolve().parents[1] / "src"
+    source = (src / "audio_score.h").read_text()
+    songs = re.findall(r"SONG\((\w+),\s*(\d+),\s*(0x[\da-f]+),", source)
+    assert [name for name, _, _ in songs] == list(THEMES)
+    for name, speed, envelope in songs:
+        body = source.split("static const STBar " + name + "[] = {")[1].split("};")[0]
+        bars = re.findall(r"\{\{([^}]+)\},\s*\{([^}]+)\},\s*\{([^}]+)\}, (\w+)\}", body)
+        assert len(bars) == body.count("{{"), name
+        assert (int(envelope, 16), len(bars) * 16 * int(speed)) == THEMES[name], name
+        for i, (lead, bass, reply, rhythm) in enumerate(bars):
+            for voice, length, pattern in [
+                    (lead, 16, r"[HR]|[A-G][sb]?[3-5]|P\([A-G][sb]?[3-5]\)"),
+                    (bass, 8, r"[HR]|[A-G][sb]?[2-4]"),
+                    (reply, 8, r"R|[A-G][sb]?[3-5]")]:
+                notes = [note.strip() for note in voice.split(",")]
+                assert len(notes) == length and notes[0] != "H", (name, i, notes)
+                assert all(re.fullmatch(pattern, note) for note in notes), (name, i, notes)
+        for voice in zip(*bars):
+            assert voice[:len(bars)//2] != voice[len(bars)//2:], (name, "repeated part", voice)
+    effects = (src / "audio.c").read_text()
+    capacity = int(re.search(r"STStep packet\[(\d+)\]", effects)[1])
+    cues = re.findall(r"static const STFx (\w+)\[\] = \{([^}]+)\}", effects)
+    assert len(cues) == 23
+    for name, body in cues:
+        gates = re.findall(r"(?:PIN|BELL|BODY|GAP|GLIDE)\((?:\w+,)?(\d+)(?:,0x\w+)?\)", body)
+        assert 0 < len(gates) == body.count("(") < capacity, name
+        assert all(0 < int(t) < 64 for t in gates), name
 
 
 def tick_for_audio(emu, frames):
@@ -82,16 +87,23 @@ def tap(emu, button):
 def expect_effect(emu, button, envelope):
     """Observe a particular result envelope while the action redraws."""
     seen = False
+    patches = []
     audible = False
     emu.button_press(button)
     for i in range(180):
         emu.tick(render=False)
         if i == 2:
             emu.button_release(button)
-        if emu.memory[NR22] == envelope:
+        patch = emu.memory[NR22]
+        if emu.memory[NR52] & CHANNEL_2_ACTIVE and (not patches or patch != patches[-1]):
+            patches.append(patch)
+        if patch == envelope:
             seen = True
             audible |= bool(emu.sound.ndarray.any())
     assert seen and audible, (button, hex(envelope), screen_lines(emu))
+    if envelope == TRADE_ENVELOPE:
+        # A foreground-only player can lose the middle notes during redraw.
+        assert patches[-4:] == [0x53, 0x42, 0x43, 0x21], (button, patches)
 
 
 def start(rom):
@@ -101,7 +113,7 @@ def start(rom):
 
 
 def check_music(emu, envelope):
-    for _ in range(120):
+    for _ in range(240):
         emu.tick(render=False)
         if emu.memory[NR12] == envelope and (emu.memory[NR52] & MUSIC_ACTIVE) == MUSIC_ACTIVE:
             assert tick_for_audio(emu, 12), "Music channels did not produce samples"
@@ -129,10 +141,10 @@ def check_dock_and_encounter(rom):
 
         assert tick_for_audio(emu, 24), "Title motif produced no audio samples"
         emu.tick(45, render=False)
-        assert not (emu.memory[NR52] & CHANNEL_2_ACTIVE), "Title motif did not finish"
-        check_music(emu, TITLE_ENVELOPE)
-        emu.tick(810, render=False)  # Complete extended 800-frame title loop.
-        check_music(emu, TITLE_ENVELOPE)
+        assert emu.memory[NR22] in (0, 0x23), "Title motif did not yield to the score"
+        check_music(emu, THEMES["title"][0])
+        emu.tick(THEMES["title"][1] + 10, render=False)
+        check_music(emu, THEMES["title"][0])
         open_title_menu(emu)
         tap(emu, "b")
         assert not (emu.memory[NR52] & MASTER_ENABLE), "Title B did not mute audio"
@@ -148,21 +160,21 @@ def check_dock_and_encounter(rom):
         assert any("IMPOSSIBLE" in line for line in screen_lines(emu))
         press(emu, "a", settle=6000)
         assert "Credits: 1000" in screen_lines(emu)
-        check_music(emu, DOCK_ENVELOPE)
-        emu.tick(1930, render=False)  # One complete extended 1920-frame dock loop.
-        check_music(emu, DOCK_ENVELOPE)
+        check_music(emu, THEMES["dock"][0])
+        emu.tick(THEMES["dock"][1] + 10, render=False)
+        check_music(emu, THEMES["dock"][0])
 
         open_hub_option(emu, "MARKET")
-        check_music(emu, DOCK_ENVELOPE)
+        check_music(emu, THEMES["dock"][0])
         press(emu, "b")
         for _ in range(12):
             open_hub_option(emu, "GALAXY MAP")
-            check_music(emu, NAVIGATION_ENVELOPE)
+            check_music(emu, THEMES["navigation"][0])
             press(emu, "a")
-            check_music(emu, NAVIGATION_ENVELOPE)
+            check_music(emu, THEMES["navigation"][0])
             press(emu, "a", settle=900)
             if "SPACE ENCOUNTER" in screen_lines(emu):
-                check_music(emu, ENCOUNTER_ENVELOPE)
+                check_music(emu, THEMES["encounter"][0])
                 break
             open_hub_option(emu, "SHIPYARD")
             press(emu, "a")

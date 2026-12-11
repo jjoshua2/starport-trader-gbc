@@ -24,17 +24,10 @@ from emulator_defeat_test import open_title_menu, open_hub_option, press, screen
 from emulator_interrupted_save import cartridge
 from emulator_quest_offers_review import configure as configure_production_story
 from emulator_encounter_actions import encounter_options, hub_state, open_orbital_quantity
-from emulator_audio_test import check_score_lengths
+from emulator_audio_test import THEMES, check_score_lengths
 
 NR12, NR22, NR43, NR51, NR52 = 0xFF12, 0xFF17, 0xFF22, 0xFF25, 0xFF26
 MUSIC, EFFECT, NOISE, MASTER = 0x05, 0x02, 0x08, 0x80
-# Full loop lengths in delivered VBlanks, plus a little boundary padding.
-THEMES = {
-    "title": (0x34, 800), "dock": (0x35, 1920),
-    "navigation": (0x24, 768), "encounter": (0x23, 640),
-    "quest": (0x33, 896), "victory": (0x45, 384),
-    "retirement": (0x36, 512), "defeat": (0x32, 512),
-}
 
 
 def sha(path):
@@ -135,6 +128,11 @@ class Atlas:
                 state = p.memory[NR52]
                 for ch in range(4):
                     active[ch] += bool(state & (1 << ch))
+                if category == "music":
+                    if state & EFFECT:
+                        assert p.memory[NR22] == 0x23, (name, "unexpected pulse patch")
+                    if state & NOISE:
+                        assert p.memory[NR43] in (0x67, 0x35, 0x15, 0x24, 0x5C), (name, "unexpected drum")
                 if music is not None:
                     music_seen |= bool((state & MUSIC) == MUSIC and p.memory[NR12] == music)
                 if effect is not None:
@@ -152,7 +150,7 @@ class Atlas:
         assert effect is None or effect_seen, (name, "expected pulse effect not observed", screen_lines(p))
         assert noise is None or noise_seen, (name, "expected noise effect not observed", screen_lines(p))
         if category == "music":
-            assert not active[1] and not active[3], (name, "effect leaked into isolated theme", active)
+            assert all(active), (name, "missing music voice", active)
         if category == "effect":
             assert not active[0] and not active[2], (name, "music leaked into isolated effect", active)
             assert not (p.memory[NR52] & (EFFECT | NOISE)), (name, "effect stuck on")
@@ -222,6 +220,7 @@ class Atlas:
         expected_music = {"music-" + name for name in THEMES}
         expected = expected_music | {"title-motif-and-entrance", "mix-continuous-combat", "mute-warp"} | {
             "sfx-" + name for name in (
+                "confirm", "cancel", "landing", "contact", "hull-impact",
                 "bank-borrow", "bank-repay", "denied", "save",
                 "real-market-buy", "real-market-sell", "real-service", "quest-reward",
                 "navigation-click", "buy", "warp", "sell", "service",
@@ -249,6 +248,7 @@ class Atlas:
             "source_commit": self.commit, "rom_sha256": sha(self.rom),
             "emulator": "PyBoy " + importlib.metadata.version("pyboy"),
             "audio_format": "stereo 16-bit PCM WAV, unnormalized signed 8-bit emulator samples scaled by 256",
+            "music_channels": 4,
             "physical_hardware_verified": False, "human_listening_accepted": False,
             "clips": self.entries,
         }
@@ -469,6 +469,30 @@ def capture_reactor_outcomes(atlas):
                 require(p, "SHIP DESTROYED")
 
 
+def capture_arrivals(atlas):
+    for name, fixture in (("landing", "--autosave-quiet-voyage"), ("contact", "--audio-first-contact")):
+        with atlas.session(fixture) as p:
+            music_off(p)
+            press(p, "a", settle=1200)
+            open_hub_option(p, "GALAXY MAP")
+            if name == "landing":
+                atlas.effect(p, "confirm", "a", "Open warp confirmation", envelope=0x52)
+                assert any(row.startswith("Target:") for row in screen_lines(p))
+                atlas.effect(p, "cancel", "b", "Return to galaxy chart", envelope=0x32)
+                require(p, "GALAXY MAP SEL:VIEW")
+            press(p, "a")
+            # The approach itself is 48 ticks. Record through the checkpoint
+            # and the destination cue, which has a distinct patch from warp.
+            atlas.record(p, "sfx-" + name, 240, category="effect",
+                         scenario="Real warp through " + name, button="a",
+                         effect=0x44 if name == "landing" else 0x43,
+                         noise=0x64 if name == "landing" else None)
+            if name == "landing":
+                assert hub_state(p) is not None, screen_lines(p)
+            else:
+                require(p, "SPACE ENCOUNTER")
+
+
 def capture_effects(atlas):
     with atlas.session() as p:
         music_off(p)
@@ -580,6 +604,7 @@ def capture_effects(atlas):
         require(p, "AUTO PAUSED")
         assert cartridge(p) == before, "Practice recording changed a career"
     for name, fixture, polynomial, label in (
+        ("hull-impact", "--continuous-style-wear", 0x45, "Battle round: 1"),
         ("shield-impact", "--continuous-shield-only", 0x19, "Battle round: 1"),
         ("opponent-destruction", "--continuous-wreck", 0x66, "Opponent defeated"),
     ):
@@ -615,15 +640,10 @@ def main():
     # from an arbitrary map or disable the actual tile/art assertions.
     configure_production_story(10, True)
     check_score_lengths()
-    # Ensure capture lengths stay synchronized with the exact source score.
-    import re
-    score = (Path(__file__).resolve().parents[1] / "src/audio.c").read_text()
-    declared = {name: (int(envelope, 16), int(length)) for name, envelope, length in
-                re.findall(r"\{(\w+)_melody,\s*\1_bass,\s*(0x[0-9a-f]+)u,\s*(\d+)u\}", score)}
-    assert THEMES == declared, ("stale atlas loop metadata", THEMES, declared)
     atlas = Atlas(args.rom, args.planner, args.output, args.commit)
     try:
         capture_music(atlas)
+        capture_arrivals(atlas)
         capture_effects(atlas)
         capture_reactor_outcomes(atlas)
     except Exception as exc:
