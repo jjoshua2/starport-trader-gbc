@@ -1,5 +1,6 @@
 /* Newspaper cost, original visibility gates, RNG isolation and save persistence. */
 #include "news.h"
+#include "news_picture.h"
 #include "campaign.h"
 #include "cargo_quests.h"
 #include "save_codec.h"
@@ -14,6 +15,22 @@ static uint8_t has_story(const STGame *game,uint8_t prefix){
     for(i=0u;i<240u && st_news_story(game,i,&story);i++)
         if(story.kind==ST_NEWS_EVENT && story.prefix==prefix)return 1u;
     return 0u;
+}
+static void test_picture_catalog(void){
+    uint8_t seen[ST_NEWS_PICTURE_COUNT]={0},id,k,p,gov,i;
+    static const uint8_t counts[]={1,4,3,1,1,1,5,2,3,4,6,10};
+    for(k=1u;k<=7u;++k){
+        id=st_news_picture_id(k,0u,0u,1u);assert(id<158u && !seen[id]++);
+        for(p=0u;p<6u;++p){id=st_news_picture_id(k,p,0u,0u);assert(id<158u && !seen[id]++);}
+    }
+    for(k=8u;k<=19u;++k)for(p=0u;p<counts[k-8u];++p){
+        id=st_news_picture_id(k,p,0u,1u);assert(id<158u && !seen[id]++);
+    }
+    for(gov=0u;gov<17u;++gov)for(p=0u;p<4u;++p){
+        id=st_news_picture_id(ST_NEWS_CANNED,p,gov,1u);assert(id<158u && !seen[id]++);
+    }
+    for(i=0u;i<158u;++i)assert(seen[i]==1u);
+    puts("PASS: all 158 original headline templates map to unique picture IDs");
 }
 static void test_scripted(void){
     uint8_t world,i;
@@ -152,6 +169,7 @@ int main(void){
     assert(world<ST_SYSTEMS && st_game_travel(&g,world)==ST_TRADE_OK && !g.news_paid);
     test_scripted();
     test_detail_text();
+    test_picture_catalog();
     puts("PASS: original paid newspaper, hero threshold, peaceful-world quest ads, deterministic headlines and save persistence");
     return 0;
 }

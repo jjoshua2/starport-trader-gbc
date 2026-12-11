@@ -30,7 +30,7 @@ def editors(rom):
         press(p, "right")
         press(p, "start")
         capture(p, "release-credits.png", "CREDITS & LICENSE", "Pieter Spronck",
-                "GPL-2.0-or-later", "B / LEFT: BACK")
+                "GPL-2.0-or-later", "Left: Back", "B: Back")
         press(p, "b")
         press(p, "b")
         press(p, "select")

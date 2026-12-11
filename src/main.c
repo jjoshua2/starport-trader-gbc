@@ -724,16 +724,13 @@ static void press(uint8_t key){
             }
         }
     }else if(st_main_page==PAGE_NEWS){
-        if(key & J_B)st_main_page=PAGE_PORT_REPORT;
-        else if(!st_main_game.news_paid && (key & J_A)){
-            st_main_news_feedback=st_news_buy(&st_main_game);
-            st_audio_result(ST_AUDIO_PAPER,st_main_news_feedback==ST_TRADE_OK);
-            if(st_main_news_feedback==ST_TRADE_OK)mark_dirty();
-        }else if(st_main_game.news_paid){
-            STNewsStory story;
-            if((key & J_UP) && st_main_news_index)--st_main_news_index;
-            else if((key & J_DOWN) && st_news_story(&st_main_game,(uint8_t)(st_main_news_index+1u),&story))++st_main_news_index;
-        }
+        uint8_t action=st_news_input(&st_main_game,key,&st_main_news_index,&st_main_news_feedback);
+        if(action==ST_NEWS_INPUT_EXIT)st_main_page=PAGE_PORT_REPORT;
+        else if(action==ST_NEWS_INPUT_BOUGHT){
+            st_audio_result(ST_AUDIO_PAPER,1u);
+            mark_dirty();st_news_turn();
+        }else if(action==ST_NEWS_INPUT_REFUSED)st_audio_result(ST_AUDIO_PAPER,0u);
+        else if(action==ST_NEWS_INPUT_TURN){st_audio_play(ST_AUDIO_PAPER);st_news_turn();}
     }else if(st_main_page==PAGE_QUEST_LOG){
         if(key & J_B)st_main_page=quest_return;
         else if(key & J_SELECT){st_main_track_cursor=0u;st_main_page=PAGE_TRACK;}

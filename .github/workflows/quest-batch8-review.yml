@@ -2,6 +2,8 @@ name: Art-first quest batch 8 native review
 on:
   pull_request:
     paths:
+      - 'src/news_art_compact.c'
+      - 'src/news_art_tiles.h'
       - 'src/monster_reward_offer*'
       - 'src/dragonfly_reward_offer*'
       - 'src/scarab_destroyed_offer*'

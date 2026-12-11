@@ -2,6 +2,8 @@ name: Art-first quest batch 10 native review
 on:
   pull_request:
     paths:
+      - 'src/news_art_compact.c'
+      - 'src/news_art_tiles.h'
       - 'src/experiment_stopped_offer*'
       - 'src/experiment_failed_offer*'
       - 'src/moon_claim_offer*'

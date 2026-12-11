@@ -1,13 +1,91 @@
 #!/usr/bin/env python3
 """Verify controller navigation, live port data, and reduced motion in the GBC ROM."""
 from pathlib import Path
+from functools import lru_cache
+import re
 import shutil
 import sys
 from tempfile import TemporaryDirectory
 
 from emulator_defeat_test import open_title_menu, return_to_splash, title_state
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS, glyph_address, read_console_span
 from emulator_autosave_test import raw
+
+
+GOVERNMENT_NAMES=("Anarchy","Capitalist State","Communist State","Confederacy",
+                  "Corporate State","Cybernetic State","Democracy","Dictatorship",
+                  "Fascist State","Feudal State","Military State","Monarchy",
+                  "Pacifist State","Socialist State","State of Satori","Technocracy","Theocracy")
+
+
+@lru_cache(maxsize=1)
+def report_art_data():
+    src=(Path(__file__).resolve().parents[1]/"src/port_report_tiles.h").read_text()
+    def data(name):
+        match=re.search(name+r"\[.*?\]=\{(.*?)\};",src,re.S)
+        assert match,name
+        return bytes(int(v,16) for v in re.findall(r"0x[0-9a-fA-F]+",match[1]))
+    crests=data("port_report_crests")
+    meters=data("port_report_meters")
+    icons=data("port_report_icons")
+    assert len(crests)==17*64 and len({crests[i:i+64] for i in range(0,len(crests),64)})==17
+    maps=re.search(r"port_report_meter_maps\[8\]\[6\]=\{(.*?)\};",src,re.S)[1]
+    maps=bytes(map(int,re.findall(r"\d+",maps)))
+    assert len(maps)==48 and len(icons)==48 and len(meters)%16==0
+    return crests,meters,maps,icons
+
+
+def assert_port_instruments(p,expected_government=None):
+    rows=screen_lines(p)
+    assert rows[0] in ("PORT REPORT","PORT REPORT REACTOR!"),rows
+    assert rows[2] in GOVERNMENT_NAMES and rows[4]=="WORLD DATA",rows
+    if expected_government is not None:
+        assert rows[2]==expected_government,rows
+    government=GOVERNMENT_NAMES.index(rows[2])
+    crests,meters,maps,icons=report_art_data()
+    def attrs(y):
+        return bytes(p.memory[1,0x9800+32*y:0x9800+32*y+20])
+    def pattern(tile):
+        address=glyph_address(p,tile)
+        return bytes(p.memory[0,address:address+16])
+    for i in range(4):
+        off=0x9800+32*(1+i//2)+i%2
+        tile=192+i
+        assert p.memory[0,off]==tile and p.memory[1,off]==7
+        at=government*64+i*16
+        assert pattern(tile)==crests[at:at+16]
+    police,pirates=(int(rows[y].split()[1].rstrip(":")) for y in (12,13))
+    role=5 if pirates>=5 else 4 if pirates else 3
+    for x,value,palette in ((0,police,2),(10,pirates,role)):
+        off=0x9800+32*10+x
+        expected=maps[value*6:value*6+6]
+        assert bytes(p.memory[0,off:off+6])==expected,(rows,x,value)
+        assert bytes(p.memory[1,off:off+6])==bytes([palette])*6
+        for tile in expected:
+            i=(tile-196)*16
+            assert pattern(tile)==meters[i:i+16]
+        # Verify the rendered seven pips, not just the generated lookup.
+        for j in range(7):
+            pix=6*j
+            b=pattern(expected[pix//8])
+            mask=1<<(7-pix%8)
+            assert (bool(b[4]&mask),bool(b[5]&mask))==(True,j<value)
+    first=196+len(meters)//16
+    for i,(x,y) in enumerate(((0,8),(10,8),(19,3))):
+        assert p.memory[0,0x9800+32*y+x]==first+i
+        assert p.memory[1,0x9800+32*y+x]==1
+        assert pattern(first+i)==icons[16*i:16*i+16]
+    assert read_console_span(p,3,0,10)=="WORLD DATA"
+    assert read_console_span(p,8,1,6)=="POLICE"
+    assert read_console_span(p,8,11,7)=="PIRATES"
+    assert attrs(8)==bytes([1])*9+bytes([0])+bytes([1])*10
+    assert attrs(9)==bytes([2])*10+bytes([role])*10
+    assert attrs(4)==bytes([2])*5+bytes([0])*7+bytes([2])*6+bytes([0])*2
+    assert all(v<95 for v in p.memory[0,0x9800+32*4:0x9800+32*4+20]),"Size/Stock must use ordinary font"
+    for y,i in ((11,14),(12,15)):
+        assert attrs(y)==bytes([0])*17+bytes([3 if rows[i].startswith("OK:") else 5])*3
+    assert p.memory[0xff4f]&1==0
+    assert all(not(v&8) for y in range(18) for v in attrs(y))
 
 
 def check_port_report(emulator):
@@ -15,8 +93,9 @@ def check_port_report(emulator):
     press(emulator, "select")
     report = screen_lines(emulator)
     assert report[1]==hub[1] and report[0]=="PORT REPORT" and "STARPORT TRADER" not in report, report
-    assert report[3]=="L CREW  UP OPTIONS" and not report[7],report
-    assert report[4] and report[5] in {f"Size:{size} Stock:{count}" for size in ("Tiny", "Small", "Medium", "Large", "Huge") for count in range(11)}, report
+    assert report[3]=="L CREW  UP OPTIONS" and report[7]=="POLICE PIRATES",report
+    assert_port_instruments(emulator)
+    assert report[2] and report[5] in {f"Size:{size} Stock:{count}" for size in ("Tiny", "Small", "Medium", "Large", "Huge") for count in range(11)}, report
     tech=("Pre-agri.","Agricultural","Medieval","Renaissance","Early ind.","Industrial","Post-ind.","Hi-tech")
     activity=("Absent","Minimal","Few","Some","Moderate","Many","Abundant","Swarms")
     assert report[6] in {f"Tech {i}: {label}" for i,label in enumerate(tech)},report
@@ -32,18 +111,16 @@ def check_port_report(emulator):
     def attrs(row):
         return bytes(emulator.memory[1,0x9800+32*row:0x9800+32*row+20])
     assert attrs(0)==bytes([1])*20
-    # The report owns palette 6 exclusively for the graphical Back footer.
-    # Verify that no option-state palette survives in its other rows.
+    # Report owns palette 6 only for the footer and 7 only for the crest.
     assert attrs(17)==bytes([6])*20
-    assert all(6 not in attrs(y) and 7 not in attrs(y) for y in range(17))
+    for y in range(17):
+        assert 6 not in attrs(y)
+        assert [x for x,v in enumerate(attrs(y)) if v==7]==([0,1] if y in (1,2) else [])
     assert bytes(emulator.memory[0,0x9800+32*17+14:0x9800+32*17+20])==bytes([96,0,34,65,67,75])
     report_attrs=tuple(attrs(y) for y in range(18))
     report_pixels=emulator.screen.image.convert("RGB").tobytes()
-    assert attrs(6)==attrs(12)==bytes([2])*20
-    pirates=int(report[13].split()[1].rstrip(":"))
-    assert attrs(13)==bytes([5 if pirates>=5 else 4 if pirates else 3])*20
-    for row in (14,15):
-        assert attrs(row)==bytes([3 if report[row].startswith("OK:") else 5])*20
+    assert attrs(5)==bytes([2])*20
+    assert attrs(15)==attrs(16)==bytes([2])*20
     assert emulator.screen.image.getpixel((159,0))!=emulator.screen.image.getpixel((159,8))
     emulator.screen.image.save("build/smoke/port-report.png")
     press(emulator, "up")
@@ -181,22 +258,47 @@ def check_port_report(emulator):
     press(emulator, "select")
     press(emulator, "select")
     rows = screen_lines(emulator)
-    assert "PORT NEWSPAPER" in rows and "Price: 3 cr" in rows, rows
+    assert rows[17]=="A: Buy B: Cancel" and "Price: 3 cr" in rows and rows[6]=="THE GALAXY IN PRINT", rows
     def news_attrs(row):
         return bytes(emulator.memory[1,0x9800+32*row:0x9800+32*row+20])
+    def check_news_footer():
+        assert all(news_attrs(y)==bytes([7])*20 for y in (16,17))
+        assert news_attrs(2)==news_attrs(15)==bytes([6])*20
+        for y in (2,15):
+            assert bytes(emulator.memory[0,0x9800+32*y:0x9800+32*y+20])==bytes([239])*20
+        pixels=emulator.screen.image.convert("RGB")
+        from emulator_trade_panel_review import luminance
+        from emulator_defeat_test import graphical_footer
+        assert graphical_footer(emulator)==screen_lines(emulator)[17]
+        footer=bytes(emulator.memory[0,0x9800+32*17:0x9800+32*17+20])
+        assert footer[0]==95 and footer[1]==0
+        right=12 if screen_lines(emulator)[17].endswith("Cancel") else 14
+        assert footer[right]==96 and footer[right+1]==0
+        a_colors={color for _,color in pixels.crop((0,136,80,144)).getcolors()}
+        b_colors={color for _,color in pixels.crop((80,136,160,144)).getcolors()}
+        assert len(a_colors)==2 and a_colors==b_colors,(a_colors,b_colors)
+        dark,light=sorted(luminance(v) for v in a_colors)
+        assert (light+.05)/(dark+.05)>=12.0
+        assert screen_lines(emulator)[0]=="LOCAL EDITION" and "Day " in screen_lines(emulator)[1],screen_lines(emulator)
     assert news_attrs(3)==news_attrs(4)==bytes([1])*20
-    assert news_attrs(5)==bytes([6])*20 and news_attrs(8)==bytes([2])*20
+    for y in range(8,11):
+        assert news_attrs(y)[5:15]==bytes([11])*10
+    assert len(emulator.screen.image.convert("RGB").crop((40,64,120,88)).getcolors())==4
+    check_news_footer()
     emulator.screen.image.save("build/smoke/port-newspaper-purchase.png")
-    press(emulator, "a", settle=1200)
-    first = screen_lines(emulator)
-    assert "HEADLINE 1" in first, first
+    press(emulator,"a",settle=1200)
+    first=screen_lines(emulator)
+    assert first[5]=="HEADLINE 1",first
+    assert first[17] in ("A: Next B: Back","A: Close B: Back"),first
     assert news_attrs(3)==news_attrs(4)==bytes([1])*20
-    assert news_attrs(5)==news_attrs(7)==bytes([2])*20
-    assert news_attrs(6)==bytes([6])*20
-    assert bytes(emulator.memory[0,0x9800+6*32:0x9800+6*32+20])==bytes([236]+[237]*18+[238])
+    assert news_attrs(5)==news_attrs(6)==bytes([2])*20
+    for y in range(12,15):
+        assert news_attrs(y)[5:15]==bytes([11])*10
     pixels=emulator.screen.image.convert("RGB")
-    assert pixels.getpixel((159,31))!=pixels.getpixel((159,71))
-    assert len(pixels.crop((0,48,160,56)).getcolors())>=3
+    assert pixels.getpixel((159,31))==pixels.getpixel((159,71)),"Masthead must be ink on paper"
+    assert pixels.getpixel((159,143))!=pixels.getpixel((159,71)),"Game footer must be dark"
+    assert len(pixels.crop((40,96,120,120)).getcolors())==4
+    check_news_footer()
     first_pixels=pixels.tobytes()
     first_attrs=tuple(news_attrs(y) for y in range(18))
     emulator.screen.image.save("build/smoke/port-newspaper.png")
@@ -242,7 +344,8 @@ def main(build_rom):
             press(emulator, "right")
             rows = screen_lines(emulator)
             assert "FLIGHT CONTROLS" in rows and "Reduced motion: OFF" in rows, rows
-            assert "RIGHT: FLIGHT GUIDE" in rows
+            assert "Right: Flight guide" in rows
+            assert rows[17]=="A: Toggle B: Back",rows
             # Each lesson is accessible without starting a career. A
             # advances, Left revisits, B exits without changing settings.
             before_guide=[raw(emulator,i) for i in range(4)]
@@ -250,6 +353,7 @@ def main(build_rom):
             for n,heading in enumerate(("1. FIRST VOYAGE","2. TRADE & EQUIP","3. COMBAT BASICS","4. AUTO COMBAT","5. SAVE & EXPLORE"),1):
                 lesson=screen_lines(emulator)
                 assert f"FLIGHT ACADEMY {n}/5" in lesson and heading in lesson,lesson
+                assert lesson[17]==("A: Done B: Back" if n==5 else "A: Next B: Back"),lesson
                 emulator.screen.image.save(f"build/smoke/guide-{n}.png")
                 if n<5:press(emulator,"a")
             press(emulator,"left")

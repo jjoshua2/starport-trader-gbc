@@ -15,7 +15,8 @@ static const palette_color_t control_footer[4]={
 };
 static const char *const actions[ST_CTL_COUNT]={
     "","Buy","Sell","Dump","Jettison","Take","Cancel","Back","Select","Dismiss",
-    "Hire","Confirm","No","Toggle","Trade","Accept","OK","Next","Close","Title","Done"
+    "Hire","Confirm","No","Toggle","Trade","Accept","OK","Next","Close","Title","Done",
+    "Warp","Jump","Leave","Exit","Market","Quantity","Map","Route","Service","Attack","Retreat","Stop"
 };
 void st_ui_action_footer(uint8_t a,uint8_t b,uint8_t slot) ST_GAME_BANKED {
     uint8_t row[20]={0},n=0u,i,x;

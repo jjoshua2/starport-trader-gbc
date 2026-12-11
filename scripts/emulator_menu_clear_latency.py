@@ -39,7 +39,15 @@ def check_page(p,label):
         assert rows[17]==f"A: {verb} B: Cancel",rows
     elif label=="navigator":assert rows[2]=="GALAXY MAP SEL:VIEW",rows
     elif label=="technology":assert rows[2]=="TECH LEVEL SEL:VIEW",rows
-    elif label=="warp":assert rows[3].startswith("Target: ") and rows[16]=="A: WARP B: BACK",rows
+    elif label=="warp":
+        assert rows[0].startswith("NAVIGATOR") and rows[3].startswith("Target: "),rows
+        assert rows[16]=="SELECT: AVG PRICES",rows
+        if rows[15]=="Voyage blocked":
+            assert rows[13] in ("DEBT LIMIT: NO WARP","CANT PAY TRIP COSTS","TRAVEL UNAVAILABLE","WILD NEEDS BEAM"),rows
+            assert rows[17]=="B: Back",rows
+        else:
+            action={"Confirm voyage?":"Warp","Use singularity?":"Jump","Leave Wild behind?":"Leave"}[rows[15]]
+            assert rows[17]==f"A: {action} B: Back",rows
     elif label=="shipyard":assert "SHIPYARD" in rows[2],rows
     elif label=="service":assert rows[3]=="SERVICE SHIP",rows
     elif label=="bank":assert rows[0].endswith(" Bank") and rows[16]=="B:BACK START:SAVE",rows
