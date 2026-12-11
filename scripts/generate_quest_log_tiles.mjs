@@ -1,46 +1,67 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 import {writeFileSync} from 'node:fs';
-function generateQuestBadges(){
- const icons=[
- ["MOON",["...####...","..######..",".########.",".##.#####.","####..####","##########",".#####.##.",".########.","..######..","...####..."]],
- ["MEDICINE",["..######..",".########.","##......##","##..##..##","##.####.##","##.####.##","##..##..##","##......##",".########.","..######.."]],
- ["SEARCH",["..#####...",".#######..","##.....##.","##.....##.","##.....##.","##.....##.",".#######..","..######..","......###.",".......###"]],
- ["PASSENGER",["..##..##..",".####.###.",".####.###.","..##..##..","..........","..##..##..",".####.###.","##########","##########","###....###"]],
- ["ALERT",["....##....","...####...","...#..#...","..##..##..","..##..##..",".###..###.",".########.","####..####","##########","##########"]],
- ["REWARD",["....##....","....##....","...####...","##########",".########.","..######..","..######..",".###..###.",".##....##.",".........."]],
- ["REACTOR",["..######..",".########.","##......##","##.####.##","##.#..#.##","##.#..#.##","##.####.##","##......##",".########.","..######.."]],
- ["TRIBBLE",["...####...",".########.","##.####.##","##########","##.####.##","##########",".########.","..##..##..",".###..###.",".........."]],
- ["COMBAT",["##......##","###....###",".###..###.","..######..","...####...","...####...","..######..",".###..###.","###....###","##......##"]],
- ["PURSUIT",["....##....","...####...","...####...","..######..",".########.","####..####","##.#..#.##","...####...","...#..#...","..#....#.."]],
- ["WORMHOLE",["...####...","..##..##..",".##.##.##.","##.####.##","##.#..#.##","##.#..#.##","##.####.##",".##.##.##.","..##..##..","...####..."]],
- ["SCIENCE",["..######..","...####...","....##....","....##....","...####...","..##..##..",".##....##.","##..##..##","##########",".########."]],
- ["INSTABILITY",["........##","......###.",".....###..","....###...","..#####...","..####....","...#####..","...###....",".###......","##........"]]
- ];
- const patterns=[],maps=[];
- const encode=px=>px.flatMap(row=>{let l=0,h=0;for(const v of row){l=(l<<1)|(v&1);h=(h<<1)|(v>>1)}return [l,h]});
- const add=bytes=>{let k=patterns.findIndex(p=>p.join(",")===bytes.join(","));if(k<0){k=patterns.length;patterns.push(bytes)}return 192+k};
- for(const [name,mask] of icons){
-   if(mask.length!==10||mask.some(x=>x.length!==10))throw Error("bad badge "+name);
-   const px=Array.from({length:16},()=>Array(16).fill(0));
-   for(let y=1;y<15;y++)for(let x=1;x<15;x++){
-     if((x===1||x===14)&&(y===1||y===14))continue;
-     if(x===1||y===1||x===14||y===14)px[y][x]=(x===1||y===1)?2:1;
-   }
-   for(let y=0;y<10;y++)for(let x=0;x<10;x++)if(mask[y][x]==="#"){
-     px[y+3][x+3]=3;
-     if(y<9&&mask[y+1][x]===".")px[y+4][x+3]=1;
-   }
-   const map=[];
-   for(let ty=0;ty<2;ty++)for(let tx=0;tx<2;tx++)map.push(add(encode(px.slice(ty*8,ty*8+8).map(row=>row.slice(tx*8,tx*8+8)))));
-   maps.push(map);
+function generateQuestScenes(){
+ const names=["MOON","MEDICINE","SEARCH","PASSENGER","ALERT","REWARD","REACTOR","TRIBBLE","COMBAT","PURSUIT","WORMHOLE","SCIENCE","INSTABILITY"];
+ const scenes=[];
+ for(let kind=0;kind<names.length;kind++){
+  const p=Array.from({length:16},()=>Array(24).fill(0));
+  const dot=(x,y,c)=>{if(x>=1&&x<=22&&y>=1&&y<=14)p[y][x]=c};
+  const box=(x,y,w,h,c)=>{for(let j=0;j<h;j++)for(let i=0;i<w;i++)dot(x+i,y+j,c)};
+  const line=(x0,y0,x1,y1,c)=>{let dx=Math.abs(x1-x0),sx=x0<x1?1:-1,dy=-Math.abs(y1-y0),sy=y0<y1?1:-1,e=dx+dy;while(true){dot(x0,y0,c);if(x0===x1&&y0===y1)break;const a=2*e;if(a>=dy){e+=dy;x0+=sx}if(a<=dx){e+=dx;y0+=sy}}};
+  const oval=(cx,cy,rx,ry,c)=>{for(let y=cy-ry;y<=cy+ry;y++)for(let x=cx-rx;x<=cx+rx;x++)if((x-cx)**2*ry**2+(y-cy)**2*rx**2<=rx**2*ry**2)dot(x,y,c)};
+  // Coherent blue-black sky, subtle silhouettes; meaningful art is only
+  // based on the displayed mission type, never an undisclosed world.
+  dot(3,3,2);dot(20,4,1);dot(6,7,1);dot(17,2,2);
+  box(1,13,22,2,1);
+  if(kind===0){ // cratered moon and horizon
+    oval(14,9,8,7,2);oval(12,8,6,6,3);oval(10,6,2,1,1);oval(16,11,2,2,1);dot(12,12,1);line(2,12,5,9,1);line(5,9,9,13,1);
+  }else if(kind===1){ // medical case, skyline
+    box(2,8,4,5,1);box(19,7,3,6,1);box(6,5,12,9,2);box(7,6,10,7,3);box(10,3,4,2,2);box(11,8,2,4,1);box(10,9,4,2,1);line(6,13,17,13,1);
+  }else if(kind===2){ // professor, instrument terminal
+    oval(8,6,4,4,2);box(6,3,5,2,1);box(5,6,3,1,3);box(9,6,3,1,3);box(7,8,4,2,3);box(3,11,11,4,2);box(15,4,7,9,1);box(16,5,5,5,2);line(17,6,20,6,3);line(17,8,19,8,3);
+  }else if(kind===3){ // passenger silhouettes
+    oval(8,5,3,3,3);oval(16,5,3,3,2);oval(8,13,5,5,2);oval(16,13,5,5,1);box(7,9,2,4,3);box(15,9,2,4,2);
+  }else if(kind===4){ // warning beacon
+    for(let y=3;y<=13;y++){let w=Math.floor((y-3)*.8);box(12-w,y,2*w+1,1,3)}
+    box(11,6,2,4,0);box(11,11,2,1,0);line(2,6,5,6,2);line(19,6,22,6,2);
+  }else if(kind===5){ // reward case and seal
+    box(4,5,16,9,2);box(5,6,14,7,1);box(10,3,4,2,2);line(5,8,18,8,3);box(10,7,4,4,3);box(11,8,2,2,1);
+  }else if(kind===6){ // reactor core
+    box(4,3,16,11,1);box(5,4,14,9,2);box(7,5,10,7,0);oval(12,8,4,4,3);oval(12,8,2,2,2);line(2,8,6,8,2);line(17,8,22,8,2);
+  }else if(kind===7){ // fluffy tribbles
+    for(const [x,y] of [[7,9],[15,8],[12,12]]){oval(x,y,5,4,2);oval(x-1,y-1,3,2,3);dot(x+2,y,0);dot(x-2,y,0)}
+  }else if(kind===8){ // opposed combat craft
+    line(2,4,9,7,2);line(2,10,9,7,2);box(4,6,5,3,3);line(15,7,22,4,2);line(15,7,22,10,2);box(15,6,5,3,2);dot(11,7,3);dot(13,7,3);
+  }else if(kind===9){ // pursuit ship
+    line(3,12,18,3,1);line(7,13,19,5,2);line(10,4,19,3,3);line(19,3,17,11,3);line(17,11,14,8,2);line(14,8,10,4,2);box(15,4,2,2,3);
+  }else if(kind===10||kind===12){ // known wormhole / spacetime anomaly
+    for(let y=2;y<=13;y++)for(let x=3;x<=20;x++){
+      const dx=x-12,dy=(y-8)*1.3,r=Math.hypot(dx,dy),a=Math.atan2(dy,dx);
+      if(r<9&&r>1&&Math.cos(a*2+r*.95)>.25)dot(x,y,r<4?3:2);
+      else if(r<9&&r>1&&Math.cos(a*2+r*.95)>-.4)dot(x,y,1);
+    }
+    if(kind===12){line(17,11,21,4,3);line(20,10,22,10,3);dot(19,13,3)}
+  }else if(kind===11){ // scientific flask and console
+    box(9,2,6,2,2);box(10,4,4,4,2);line(10,7,6,12,2);line(13,7,17,12,2);box(7,11,10,3,2);box(9,11,6,2,3);dot(11,9,3);box(19,6,3,7,1);
+  }
+  // Thin bevel, not a large card border; no opaque full-width title band.
+  for(let x=1;x<=22;x++){p[0][x]=2;p[15][x]=1}
+  for(let y=1;y<=14;y++){p[y][0]=2;p[y][23]=1}
+  const bytes=[];
+  for(let ty=0;ty<2;ty++)for(let tx=0;tx<3;tx++)for(let y=0;y<8;y++){
+    let lo=0,hi=0;for(let x=0;x<8;x++){const v=p[ty*8+y][tx*8+x];lo=(lo<<1)|(v&1);hi=(hi<<1)|(v>>1)}bytes.push(lo,hi);
+  }
+  scenes.push(bytes);
  }
- if(new Set(maps.map(x=>x.join(","))).size!==13)throw Error("duplicate badge");
- const left=add(encode(["........","...2....","..222...","...2..2.","......2.",".....222","......2.","........"].map(r=>[...r].map(v=>v==="."?0:Number(v)))));
- const right=add(encode(["......22",".....22.","....22..","...22..2","..22..22",".22..22.","22..22..","........"].map(r=>[...r].map(v=>v==="."?0:Number(v)))));
- if(patterns.length>64)throw Error("BG0 tile range");
- const fmt=a=>a.map(n=>"0x"+n.toString(16).padStart(2,"0")).join(",");
- return {header:["/* Generated by scripts/generate_quest_log_tiles.mjs; original native quest badges. */","#ifndef ST_QUEST_LOG_TILES_H","#define ST_QUEST_LOG_TILES_H","#define ST_QUEST_ICON_BASE 192u",`#define ST_QUEST_PATTERN_COUNT ${patterns.length}u`,`#define ST_QUEST_HEADER_STAR ${left}u`,`#define ST_QUEST_HEADER_WING ${right}u`,"enum { "+icons.map(([n])=>"ST_QUEST_ICON_"+n).join(", ")+" };",`static const uint8_t quest_log_tiles[${patterns.length*16}]={`,patterns.map(p=>"    "+fmt(p)).join(",\n"),"};","static const uint8_t quest_badge_maps[13][4]={",maps.map(p=>"    {"+p.join(",")+"}").join(",\n"),"};","#endif",""].join("\n"),patterns,maps,left,right};
+ if(scenes.length!==13||scenes.some(a=>a.length!==96)||new Set(scenes.map(a=>a.join(","))).size!==13)throw Error("scene generation");
+ const ornaments=[
+ ["........","...2....","..222...","...2..2.","......2.",".....222","......2.","........"],
+ ["......22",".....22.","....22..","...22..2","..22..22",".22..22.","22..22..","........"]
+ ].flatMap(mask=>mask.flatMap(row=>{let lo=0,hi=0;for(const ch of row){const v=ch==="."?0:Number(ch);lo=(lo<<1)|(v&1);hi=(hi<<1)|(v>>1)}return [lo,hi]}));
+ const fmt=a=>a.map(v=>"0x"+v.toString(16).padStart(2,"0")).join(",");
+ const header=["/* Generated by scripts/generate_quest_log_tiles.mjs; original native quest vignettes. */","#ifndef ST_QUEST_LOG_TILES_H","#define ST_QUEST_LOG_TILES_H","#define ST_QUEST_SCENE_COUNT 13u","#define ST_QUEST_SCENE_BASE 192u","#define ST_QUEST_HEADER_STAR 216u","#define ST_QUEST_HEADER_WING 217u","enum { "+names.map(n=>"ST_QUEST_ICON_"+n).join(", ")+" };","static const uint8_t quest_log_tiles[13][96]={",scenes.map(a=>"    {"+fmt(a)+"}").join(",\n"),"};","static const uint8_t quest_log_header[32]={"+fmt(ornaments)+"};","#endif",""].join("\n");
+ return {header,scenes,ornaments};
 }
-const result=generateQuestBadges();
+const result=generateQuestScenes();
 writeFileSync(new URL('../src/quest_log_tiles.h',import.meta.url),result.header);
-console.log('PASS: 13 distinct 16x16 quest badges, '+result.patterns.length+' shared patterns');
+console.log('PASS: 13 distinct 24x16 native quest vignettes');

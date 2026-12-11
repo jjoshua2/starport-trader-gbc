@@ -470,19 +470,20 @@ def screen_lines(emulator):
     footer=graphical_footer(emulator,preview)
     if footer is not None:rows[17]=footer
     if (read_console_span(emulator,0,5,9,preview=preview)=="QUEST LOG"
-        and rows[3]=="MISSIONS  SEL: Track"
-        and bytes(emulator.memory[0,0x9800:0x9802])==bytes([244])*2
-        and bytes(emulator.memory[0,0x9811:0x9814])==bytes([245])*3):
-        rows[0]=read_console_span(emulator,0,5,9,preview=preview).strip()
-        for y in range(5,17,2):
-            off=0x9800+32*y
-            # Read the actual two-by-two badge's adjacent text. Never
-            # reconstruct a quest or a distance that is not displayed.
-            if all(bytes(emulator.memory[1,off+delta:off+delta+2])==bytes([7])*2
-                   and all(192<=v<244 for v in emulator.memory[0,off+delta:off+delta+2])
-                   for delta in (0,32)):
-                rows[y]=read_console_span(emulator,y,2,18,preview=preview).strip()
-                rows[y+1]=read_console_span(emulator,y+1,2,18,preview=preview).strip()
+        and rows[3]=="U/D: Move SEL: Track"
+        and bytes(emulator.memory[0,0x9800:0x9802])==bytes([216])*2
+        and bytes(emulator.memory[0,0x9811:0x9814])==bytes([217])*3):
+        rows[0]=read_console_span(emulator,0,5,9,preview=preview)
+        for y in range(4,16,3):
+            base=192+6*((y-4)//3)
+            # Only mask the six real vignette cells with their exact page-local
+            # tile IDs and attributes. Cursor, title and all data are real.
+            if all(bytes(emulator.memory[0,0x9800+32*(y+1+j):0x9803+32*(y+1+j)])
+                   ==bytes(range(base+3*j,base+3*j+3)) and
+                   bytes(emulator.memory[1,0x9800+32*(y+1+j):0x9803+32*(y+1+j)])==bytes([7])*3
+                   for j in (0,1)):
+                for detail in (y+1,y+2):
+                    rows[detail]=read_console_span(emulator,detail,4,16,preview=preview).strip()
     if (footer is not None and rows[0].endswith("Quantity") and
         rows[3].startswith(("Buy: ","Sell: ","Dump: ","Jettison: ","Take: ")) and
         all(bytes(emulator.memory[0,0x9800+32*y:0x9804+32*y]) ==

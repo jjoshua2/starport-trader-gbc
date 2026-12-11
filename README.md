@@ -89,4 +89,4 @@ On the warp confirmation screen, SELECT opens destination standard-price estimat
 
 See also the [source parity and acceptance evidence](docs/V1_PARITY_AUDIT.md).
 
-The quest log shows six missions per page, preserving their details, deadlines and pending rewards. UP/DOWN change pages, B returns to the previous menu, and reopening starts at page one.
+The illustrated quest log shows four missions per page, preserving full titles, details, deadlines and pending rewards. UP/DOWN move the selection (crossing page boundaries automatically); A tracks or untracks a revealed destination, B returns, and SELECT opens the existing destination picker. Nav:All shows the usual known-quest markers without a directional bearing; Nav:One adds the existing single tracked destination/bearing. Moving the cursor alone never changes the tracked destination. Missions without a revealed target cannot be tracked. Reopening starts at the first mission, without clearing active tracking.

@@ -266,7 +266,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
     if(st_main_page==PAGE_PORT_REPORT){st_draw_port_report(&st_main_game);return;}
     if(st_main_page==PAGE_FLIGHT_OPTIONS){st_draw_flight_options(&st_main_game,st_main_flight_option);return;}
     if(st_main_page==PAGE_SPECIAL){st_draw_campaign_event(&st_main_game,st_main_campaign_feedback);return;}
-    if(st_main_page==PAGE_QUEST_LOG){st_main_quest_pages=st_draw_campaign_log(&st_main_game,st_main_quest_page);return;}
+    if(st_main_page==PAGE_QUEST_LOG){st_main_quest_count=st_draw_campaign_log(&st_main_game,st_main_quest_cursor,st_main_tracked_world,&st_main_quest_world);return;}
     if(st_main_page==PAGE_TRACK){st_draw_tracking(&st_main_game,st_main_track_cursor,st_main_tracked_world);return;}
     if(st_main_page==PAGE_NEWS){st_draw_news(&st_main_game,st_main_news_index,st_main_news_feedback);return;}
     if(st_main_page==PAGE_ROSTER){st_draw_mercenary_roster(&st_main_game,st_main_roster_selected,st_main_roster_confirm,st_main_roster_feedback);return;}

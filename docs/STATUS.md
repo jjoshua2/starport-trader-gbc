@@ -4,7 +4,7 @@
 
 ## Pending visual candidate: quest log (#408)
 
-The draft quest-log revision adds framed 16×16 mission badges, right-aligned distance panels, an ornamented title and a consolidated page footer, while retaining six two-row entries and the original route, deadline and reservation values. Compact wording accommodates the artwork. Source/layout checks are not native acceptance: the updated ROM, bank fit, emulator captures and owner visual/physical review are still required. Main is unchanged.
+The draft quest-log revision follows the owner-preferred N/O direction: full-width titles, thirteen original 24×16 four-color mission vignettes, four three-row entries, a real cursor and direct Track/Untrack action. Original full objective titles, deadline/reservation/distance values and separate direct-route markers are retained. The existing single-world map tracker and cache invalidation are reused; SELECT still opens its destination picker. Nav:All retains normal known-quest markers; Nav:One adds only one focused bearing. The renderer is isolated in ROM bank 20, with only 24 vignette patterns and two header ornaments uploaded at a time. Source/layout checks are not native acceptance: the updated ROM, bank fit, emulator captures and owner visual/physical review are still required. Main is unchanged.
 
 ## Latest verified software baseline
 
