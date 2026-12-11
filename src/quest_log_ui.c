@@ -1,5 +1,4 @@
-/* Native four-entry quest log, approved A+B composition.
- * GPL-2.0-or-later. Bank 24 had >10 KiB free in the previous linker map.
+/* Native four-entry quest log. GPL-2.0-or-later.
  * BG0 192..239: four 32x24 illustrations; 240: header stripe.
  * BG1 0..179: twelve 15-tile text lines; 180..239: three 20-tile
  * header/summary lines. Console/keycaps/emphasis in BG0 stay intact.
@@ -40,8 +39,9 @@ typedef struct {
  * Compose one eight-pixel-high line in RAM, then publish its native
  * 2bpp patterns and attributes. No live VRAM reads or LCD blanking.
  * The second span starts on a tile boundary, so semantic colors cannot
- * bleed into neighboring text. A divider uses ink 2 on the bottom scan
- * line, preserving any descenders (ink 3). */
+ * bleed into neighboring text. Only distance rows have a rule. Its
+ * dim ends use ink 1 and the middle uses ink 2, so ORing the rule
+ * into the last scanline leaves ink 3 descenders intact. */
 static void pack_span(uint8_t *tiles,uint8_t end,uint8_t px,const char *s){
     uint8_t ch,r,b;
     const uint8_t *glyph;
@@ -82,7 +82,14 @@ static void pack_line(uint8_t x,uint8_t y,uint8_t width,uint8_t base,
     if(tail)pack_span(tiles,(uint8_t)(width*8u),(uint8_t)(split*8u),tail);
     for(i=0u;i<width;i++){
         for(r=8u;r;--r){dst[1]=dst[0];dst+=2u;}
-        if(divider)dst[-1]=0xffu;
+        if(divider){
+            /* Text starts at x=40. Brighten x=88..155, stopping at
+             * x=107 when TRACKED starts at x=112 in the art palette. */
+            uint8_t end=tail?8u:14u;
+            if(i<6u || i>end)dst[-2]=0xffu;
+            else if(i<end)dst[-1]=0xffu;
+            else {dst[-1]|=0xf0u;dst[-2]|=0x0fu;}
+        }
         map[i]=base+i;
         attrs[i]=(uint8_t)(8u|((tail && i>=split)?tail_role:role));
     }
@@ -129,12 +136,13 @@ static void tribble_title(char *s,uint32_t n){
 /* The palette slots have explicit page-local ownership:
  * 0 cream text, 1 blue focus, 2 blue detail, 3 green direct/HERE,
  * 4 caution, 5 danger, 6 shared footer, 7 four-color illustration/gold.
- * Divider ink 2 is the same muted cyan in body palettes. */
+ * Distance palettes 2/3 share both rule inks. Palette 7 already
+ * has the same dim ink under the tracked label. */
 static const palette_color_t quest_palette[6][4]={
     {RGB(1,4,9),RGB(3,7,13),RGB(14,24,29),RGB(31,29,22)},
     {RGB(4,11,17),RGB(6,14,21),RGB(14,24,29),RGB(31,29,22)},
-    {RGB(1,4,9),RGB(3,7,13),RGB(14,24,29),RGB(14,24,29)},
-    {RGB(1,4,9),RGB(6,15,10),RGB(14,24,29),RGB(17,31,21)},
+    {RGB(1,4,9),RGB(3,7,13),RGB(6,12,18),RGB(14,24,29)},
+    {RGB(1,4,9),RGB(3,7,13),RGB(6,12,18),RGB(17,31,21)},
     {RGB(1,4,9),RGB(15,9,4),RGB(14,24,29),RGB(31,26,12)},
     {RGB(1,4,9),RGB(16,6,8),RGB(14,24,29),RGB(31,18,19)}
 };

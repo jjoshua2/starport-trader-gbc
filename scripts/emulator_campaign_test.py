@@ -660,6 +660,7 @@ def assert_quest_panel(p,rows):
         if label.startswith(("Experiment at Daled","Singularity ready")):return 11
         if label.startswith("Space-time unstable"):return 12
         raise AssertionError(("unknown mission",label))
+    pixels=p.screen.image.convert('RGB')
     count=int(rows[15].split()[-2])
     visible=min(4,count-(int(rows[15].split()[1].split("/")[0])-1)*4)
     selected=[]
@@ -680,7 +681,8 @@ def assert_quest_panel(p,rows):
             for t in range(text_base+15*j,text_base+15*j+15):
                 b=pattern(t,1)
                 for scan in range(8):
-                    assert b[2*scan+1]==(255 if j==2 and scan==7 and i+1<visible else b[2*scan]),(y,j,t,scan)
+                    if j!=2 or scan!=7 or i+1==visible:
+                        assert b[2*scan+1]==b[2*scan],(y,j,t,scan)
         focused=attrs[y][4]==1
         assert attrs[y][5:]==bytes([9 if focused else 8])*15
         assert p.memory[0,0x9800+32*y+4]==(ord("|")-32 if focused else 0)
@@ -696,6 +698,29 @@ def assert_quest_panel(p,rows):
         assert tail in ("","TRACKED"),rows
         assert attrs[y+2][14:]==bytes([15 if tail else role])*6
         if tail:assert rows[1].endswith("Nav:One")
+        # Check both bitplanes and the actual display, including the
+        # descender of "pc" and the dim continuation beneath TRACKED.
+        bottom=(y+3)*8-1
+        for x in range(40,160):
+            if dist.endswith(" pc") and x==41+6*dist.index("p"):
+                ink,rgb=3,((136,248,168) if role==11 else (112,192,232))
+            elif i+1==visible:
+                ink,rgb=0,(8,32,72)
+            elif 88<=x<(108 if tail else 156):
+                ink,rgb=2,(48,96,144)
+            else:
+                ink,rgb=1,(24,56,104)
+            if x%8==0:
+                lo,hi=pattern(text_base+30+(x-40)//8,1)[-2:]
+            bit=7-x%8
+            assert ((lo>>bit)&1)+2*((hi>>bit)&1)==ink,(label,x,ink)
+            assert pixels.getpixel((x,bottom))==rgb,(label,x,rgb)
+        # Independent of the generator, verify the twin highlights and foot.
+        for x,dy in ((8,1),(7,2),(11,1),(10,2),(28,22)):
+            assert pixels.getpixel((x,y*8+dy))==(104,176,224),(label,x,dy)
+        for x in range(32):
+            expected=(8,32,72) if x<12 or x>=28 else (24,56,104) if x<20 else (104,176,224)
+            assert pixels.getpixel((x,bottom))==expected,(label,x)
     assert len(selected)==int(count!=0),rows
     assert p.memory[0xff4f]&1==0
     return selected[0] if selected else None
@@ -829,6 +854,7 @@ def check_quest_route_cues(build_rom, planner, out):
                     focus=screen_lines(p)
                     assert focus[8].endswith("TRACKED") and not focus[5].endswith("TRACKED"),focus
                     assert focus[17]=="A: Untrack B: Back"
+                    assert assert_quest_panel(p,focus)==6
                     # Existing galaxy map gets exactly the newly chosen world.
                     press(p,"b");press(p,"b")
                     open_hub_option(p,"GALAXY MAP")

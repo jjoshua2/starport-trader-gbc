@@ -70,6 +70,36 @@ const approved={
   "5": "AAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAIAAAABwAGAP4AAAAAAAIAAAAAAfkAGAAfAAAAAAAIQEhASPDwQEBA4AABAAMADwAfFw8TDBMMEwwA/wD/AP8H///+/wb/Bv8GAP8A/wD/+P//H/8Y/xj/GADwAPgA/AD+8vzyDPIM8gwTDRMMMwwQDx8AHwAAAAAA/wf/AP8AAP//AP8AAAAAAP/4/wD/AAD//wD/AAAAAADyLPIM8gwC/P4A/gAAAAAA",
   "11": "AAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAfAB8AHwAHBAcAAAAAAAIA+AD4APgD4ALhAAAAAAAAAAAAACAA/AAE+AAAAAAAAAAAAAACAAAAAAAABwAHAAcADwAPAR8PMB8gAuEC4ULhAvEC+QL5+wT5BgT49PgE+AT4BPgE+PwA/AAAAAAAIAEAAQADAAEAAQAAH29/33/f/78//z/AAP8AAPz//v/+//////z8AwD/AAD8cHzwfIA8wBzgPMAAwAAA"
 };
+// Bake the open chamfer, two slashes and detached foot into the twelve
+// existing tiles. Ink 1 is the shadow, ink 2 the reflection. No extra
+// patterns or runtime overlays, even on a full four-mission page.
+function frameScene(bytes,kind){
+ const dot=(x,y,ink)=>{
+  const at=((y>>3)*4+(x>>3))*16+(y&7)*2,bit=128>>(x&7);
+  bytes[at]=(bytes[at]&~bit)|(ink&1?bit:0);
+  bytes[at+1]=(bytes[at+1]&~bit)|(ink&2?bit:0);
+ };
+ const bar=(x,end,y,ink)=>{for(;x<=end;x++)dot(x,y,ink)};
+ function chamfer(x,y,r,w,h,ink){
+  bar(x+r,x+w-1,y,ink);
+  for(let i=r;i<h;i++)dot(x,y+i,ink);
+  for(let i=1;i<r;i++)dot(x+i,y+r-i,ink);
+ }
+ chamfer(0,1,4,17,16,1);
+ chamfer(1,2,3,14,8,1);
+ chamfer(0,1,4,6,7,2);
+ for(const x of [8,11]){dot(x,1,2);dot(x-1,2,2)}
+ // Recess only the bottom edge on art that touches the rail. Keep
+ // the passenger's gold tie between the two shoulder shadows.
+ switch(kind){
+ case "MOON":bar(15,21,22,1);break;
+ case "SEARCH":bar(4,18,22,1);break;
+ case "PASSENGER":bar(2,10,22,1);bar(12,31,22,1);break;
+ case "TRIBBLE":bar(11,22,22,1);break;
+ case "SCIENCE":bar(7,25,22,1);break;
+ }
+ bar(0,31,23,0);bar(12,19,23,1);bar(20,27,23,2);dot(28,22,2);
+}
 function expandArt(small,approved,fontSource){
  const names=["MOON","MEDICINE","SEARCH","PASSENGER","ALERT","REWARD","REACTOR","TRIBBLE","COMBAT","PURSUIT","WORMHOLE","SCIENCE","INSTABILITY"];
  const old=small.scenes;
@@ -89,6 +119,7 @@ function expandArt(small,approved,fontSource){
   }
   return bytes;
  });
+ scenes.forEach((bytes,i)=>frameScene(bytes,names[i]));
  if(scenes.some(a=>a.length!==192)||new Set(scenes.map(a=>a.join(","))).size!==13)throw Error("wide scene size/uniqueness "+scenes.map(a=>a.length));
  const m=fontSource.match(/ui_font_tiles\[1520u\]=\{([\s\S]*?)\};/),raw=m[1].match(/\b\d+\b/g).map(Number);
  if(raw.length!==1520||raw.some((v,i)=>i%2===0&&(v!==raw[i+1]||v&3)))throw Error("six-pixel font invariant");

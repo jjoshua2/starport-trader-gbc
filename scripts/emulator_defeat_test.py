@@ -473,7 +473,7 @@ def packed_quest_glyphs():
 
 def packed_quest_span(p,row,x,width,base):
     """Read six-pixel glyphs from actual BG1 2bpp patterns, not WRAM.
-    The low plane contains glyph ink; the high-only divider is not text."""
+    Glyph ink sets both planes. Each shade of the divider sets only one."""
     off=0x9800+32*row+x
     assert bytes(p.memory[0,off:off+width])==bytes(range(base,base+width)),(row,x,base)
     assert all(v&8 for v in p.memory[1,off:off+width]),(row,x)
@@ -482,7 +482,7 @@ def packed_quest_span(p,row,x,width,base):
         address=glyph_address(p,tile)
         pattern=bytes(p.memory[1,address:address+16])
         for r in range(8):
-            scan[r]=(scan[r]<<8)|pattern[2*r]
+            scan[r]=(scan[r]<<8)|(pattern[2*r] & pattern[2*r+1])
     total=width*8
     out=[]
     for col in range(0,total-5,6):
