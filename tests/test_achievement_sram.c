@@ -14,6 +14,7 @@
 #include "map_projection.h"
 #include "achievement_explore.h"
 #include "opponent.h"
+#include "rare_encounters.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -562,6 +563,109 @@ static void test_explore_completion(void){
     select_player(1u);assert(!live_has(0,ST_ACH_CARTOGRAPHER));
     printf("PASS: funded actual travel/encounter/maintenance fixture visited 120/120 in %u voyages, durable Cartographer and profile isolation\n",count);
 }
+/* Exercise the original rare rolls in an equipment-eligible funded career.
+ * Never write RNG, days, encounter kind, rare_seen, skills, or gear to
+ * manufacture a contact. Purchases, warp, encounter and save commands are
+ * the live review wrappers; the uninstrumented engine is the oracle. */
+static unsigned gift_count(const STGame *g,uint8_t kind){
+    unsigned n=0u,i;
+    for(i=0u;i<ST_SLOTS;i++)n+=kind==ST_ENC_AHAB?g->shield[i]==1:g->weapon[i]==2;
+    return n;
+}
+static uint8_t captain_skill(const STGame *g,uint8_t kind){
+    return kind==ST_ENC_AHAB?g->commander_pilot:kind==ST_ENC_CONRAD?g->commander_engineer:g->commander_trader;
+}
+static unsigned skill_sum(const STGame *g){
+    return (unsigned)g->commander_pilot+g->commander_fighter+g->commander_trader+g->commander_engineer;
+}
+static void test_rare_rewards(void){
+    STGame control;
+    uint32_t seed;
+    unsigned voyages=0u,turns=0u,training=0u,tonics=0u,first[5]={0};
+    uint8_t target,world,i,n,selected,actions[4],action,kind,result,need,distance,max;
+    memset(ram,0,sizeof(ram));select_player(0u);st_scores_clear(&scores);
+    /* Find a real reachable T7 port without modifying the generated map. */
+    for(seed=98900UL;seed<98964UL;seed++){
+        assert(st_game_new(&game,seed,0u));
+        for(target=0u;target<ST_SYSTEMS;target++)if(game.galaxy.systems[target].market.tech==7u && st_map_is_reachable(&game,target))break;
+        if(target<ST_SYSTEMS)break;
+    }
+    assert(seed<98964UL && target<ST_SYSTEMS);
+    game.credits=500000UL; /* funded fixture, not a natural trading claim */
+    game.preferences|=ST_PREF_IGNORE_POLICE|ST_PREF_IGNORE_PIRATES|ST_PREF_IGNORE_TRADERS|ST_PREF_IGNORE_ORBIT;
+    st_ach_live_start(&game);
+    assert(travel_legacy(target,1u));
+    assert(st_ach_live_ship(&game,6u,0u)==ST_TRADE_OK); /* Hornet: three weapon, two shield slots */
+    assert(st_ach_live_equip(&game,ST_EQUIP_WEAPON,2u)==ST_TRADE_OK);
+    assert(st_ach_live_equip(&game,ST_EQUIP_WEAPON,2u)==ST_TRADE_OK);
+    assert(st_ach_live_equip(&game,ST_EQUIP_SHIELD,1u)==ST_TRADE_OK);
+    assert(st_rare_eligible(&game,ST_ENC_AHAB) && st_rare_eligible(&game,ST_ENC_CONRAD) && st_rare_eligible(&game,ST_ENC_HUIE));
+    assert(st_ach_live_save(&game,&scores));
+    memcpy(before,ram,sizeof(ram));
+    while((training!=7u || tonics!=3u) && voyages<1500u){
+        need=st_game_fuel_tanks(&game)-game.fuel;if(need)assert(st_game_refuel(&game,need)==ST_TRADE_OK);
+        if(game.hull<st_game_hull_max(&game))assert(st_game_repair(&game,st_game_hull_max(&game)-game.hull)==ST_TRADE_OK);
+        target=ST_SYSTEMS;max=0u;
+        /* Seek long ordinary flights, not special RNG or forced contacts. */
+        for(world=0u;world<ST_SYSTEMS;world++)if(st_map_is_reachable(&game,world) && !st_is_wormhole_route(&game.galaxy,game.current,world)){
+            distance=st_travel_distance(&game.galaxy.systems[game.current],&game.galaxy.systems[world]);
+            if(distance>max){target=world;max=distance;}
+        }
+        assert(target<ST_SYSTEMS && st_ach_live_travel(&game,target,0u,0u)==ST_TRADE_OK);voyages++;
+        for(turns=0u;turns<200u && game.encounter.active && !game.game_over;turns++){
+            kind=game.encounter.kind;action=255u;
+            n=st_game_encounter_options(&game,actions,&selected);
+            if(kind>=ST_ENC_AHAB && kind<=ST_ENC_HUIE){
+                assert(game.police_score> -10 && captain_skill(&game,kind)<10u && gift_count(&game,kind));
+                action=ST_ENC_ACTION_MEET;
+            }else if(kind==ST_ENC_BOTTLE_OLD || kind==ST_ENC_BOTTLE_GOOD)action=ST_ENC_ACTION_DRINK;
+            else{
+                for(i=0u;i<n;i++)if(actions[i]==ST_ENC_ACTION_IGNORE || actions[i]==ST_ENC_ACTION_INSPECT){action=actions[i];break;}
+                if(action==255u)for(i=0u;i<n;i++)if(actions[i]==ST_ENC_ACTION_FLEE){action=actions[i];break;}
+            }
+            for(i=0u;i<n;i++)if(actions[i]==action)break;
+            assert(i<n);
+            if(action==ST_ENC_ACTION_MEET || action==ST_ENC_ACTION_DRINK){
+                unsigned sum=skill_sum(&game),gifts=gift_count(&game,kind);uint8_t skill=captain_skill(&game,kind);
+                assert(st_ach_live_save(&game,&scores));
+                assert(st_ach_live_load(&loaded)==ST_RESTORE_OK && !memcmp(&game,&loaded,sizeof(game)));
+                game=loaded;control=game;
+                assert(live_has(&game,ST_ACH_CAPTAIN_TRAINING)==(training!=0u));
+                assert(live_has(&game,ST_ACH_OLD_TONIC)==((tonics&1u)!=0u));
+                assert(live_has(&game,ST_ACH_GOOD_TONIC)==((tonics&2u)!=0u));
+                assert(st_ach_live_encounter(&game,action==ST_ENC_ACTION_MEET?ST_ENC_ACTION_DRINK:ST_ENC_ACTION_MEET)==ST_ENC_OUTCOME_INVALID);
+                assert(!memcmp(&control,&game,sizeof(game)));
+                assert(live_has(&game,ST_ACH_CAPTAIN_TRAINING)==(training!=0u));
+                assert(live_has(&game,ST_ACH_OLD_TONIC)==((tonics&1u)!=0u));
+                assert(live_has(&game,ST_ACH_GOOD_TONIC)==((tonics&2u)!=0u));
+                result=st_game_encounter_action(&control,action);
+                assert(st_ach_live_encounter(&game,action)==result && !memcmp(&game,&control,sizeof(game)));
+                if(action==ST_ENC_ACTION_MEET){
+                    assert(result==ST_ENC_OUTCOME_TRAINED && !(training&(1u<<(kind-ST_ENC_AHAB))));
+                    assert(gift_count(&game,kind)+1u==gifts && captain_skill(&game,kind)==(skill>=8u?10u:skill+2u));
+                    training|=1u<<(kind-ST_ENC_AHAB);first[kind-ST_ENC_AHAB]=voyages;
+                    assert(live_has(&game,ST_ACH_CAPTAIN_TRAINING));
+                }else{
+                    uint8_t good=kind==ST_ENC_BOTTLE_GOOD;
+                    assert(result==(good?ST_ENC_OUTCOME_TONIC_GOOD:ST_ENC_OUTCOME_TONIC_OLD));
+                    assert(!(tonics&(1u<<good)) && skill_sum(&game)==sum+(good?2u:0u));
+                    tonics|=1u<<good;first[3u+good]=voyages;
+                    assert(live_has(&game,good?ST_ACH_GOOD_TONIC:ST_ACH_OLD_TONIC));
+                }
+                assert(!st_rare_eligible(&game,kind));
+            }else assert(st_ach_live_encounter(&game,action)!=ST_ENC_OUTCOME_INVALID);
+        }
+        assert(!game.game_over && !game.encounter.active && !game.encounter.arrival_pending && game.current==target);
+        assert(st_ach_live_save(&game,&scores));
+    }
+    printf("rare seed %lu: voyages %u credits %lu, training %u tonic %u, first %u/%u/%u/%u/%u\n",(unsigned long)seed,voyages,(unsigned long)game.credits,training,tonics,first[0],first[1],first[2],first[3],first[4]);
+    assert(training==7u && tonics==3u);
+    assert(st_ach_live_load(&loaded)==ST_RESTORE_OK && live_has(&loaded,ST_ACH_CAPTAIN_TRAINING) && live_has(&loaded,ST_ACH_GOOD_TONIC) && live_has(&loaded,ST_ACH_OLD_TONIC));
+    assert(!memcmp(ram[1],before[1],3u*ST_SAVE_RAM_BANK_BYTES));
+    select_player(1u);assert(!live_has(0,ST_ACH_CAPTAIN_TRAINING) && !live_has(0,ST_ACH_GOOD_TONIC) && !live_has(0,ST_ACH_OLD_TONIC));
+    puts("PASS: three naturally rolled captain meetings and both bottle rewards, real purchases and accepted commands, exact uninstrumented parity, active-contact cold restore and durable profile isolation");
+}
+
 int main(void){
     unsigned slot,good;STAchAction action;
     st_sram_restore_selected_slot();assert(st_sram_selected_slot()==0u && !enabled);
@@ -686,6 +790,6 @@ int main(void){
     puts("PASS: real selected-player SRAM adapter; four profiles, CRC-valid semantic fallback, torn commits, rejection and restore");
     puts("PASS: actual review runtime training, real trade, durable title view, live view and career replacement");
     puts("PASS: live notice waits for committed awards, cancel/profile guard, timed acknowledgment, durable reload");
-    test_live_actions();test_live_legacy();test_live_ng();test_port_only_exports();test_live_scenarios();test_explore_chart();test_explore_completion();
+    test_live_actions();test_live_legacy();test_live_ng();test_port_only_exports();test_live_scenarios();test_explore_chart();test_explore_completion();test_rare_rewards();
     return 0;
 }
