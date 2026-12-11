@@ -287,6 +287,69 @@ static void scenario_win(void){
     assert(st_ach_live_finish(&game,&scores,ST_CAREER_CHARTERED));
     assert(st_ach_live_save(&game,&scores));
 }
+/* The embargo is a port export policy, not an orbital restriction. */
+static void test_port_only_exports(void){
+    STGame restricted,classic,trial,before_trade;
+    uint8_t rule,world,good,seen,side,i;
+    uint16_t quote,stock;
+    uint32_t rng,credits;
+    for(i=0u;i<2u;i++){
+        rule=i?ST_RULE_IMPOSSIBLE_PLUS:ST_RULE_EMBARGO;
+        assert(st_game_new_commander_scenario(&restricted,98520u,4u,5u,5u,5u,5u,20u,rule));
+        assert(st_game_new(&classic,98520u,4u));
+        assert(!memcmp(restricted.galaxy.systems,classic.galaxy.systems,sizeof(classic.galaxy.systems)));
+        seen=0u;
+        for(world=0u;world<ST_SYSTEMS;world++){
+            restricted.current=classic.current=world;
+            st_game_quotes(&restricted);st_game_quotes(&classic);
+            assert(restricted.galaxy.rng_state==classic.galaxy.rng_state);
+            for(good=0u;good<ST_GOODS;good++){
+                assert(restricted.buy_price[good]==classic.buy_price[good]);
+                assert(restricted.sell_price[good]==classic.sell_price[good]);
+                assert(st_game_port_buy_price(&restricted,good)==
+                    (st_scenario_export(rule,restricted.galaxy.systems[world].x,good)?classic.buy_price[good]:0u));
+            }
+            side=restricted.galaxy.systems[world].x<ST_GALAXY_WIDTH/2u?0u:1u;
+            good=side?ST_GOOD_MACHINES:ST_GOOD_ROBOTS;
+            if((seen&(1u<<side)) || !restricted.buy_price[good])continue;
+            seen|=(uint8_t)(1u<<side);
+            trial=restricted;trial.credits=100000UL;trial.galaxy.systems[world].stock[good]=3u;
+            before_trade=trial;
+            assert(st_trade_screen_status(&trial,good,0u)==ST_MARKET_NO_QUOTE);
+            assert(!st_trade_screen_max_quantity(&trial,good,0u));
+            assert(st_game_buy(&trial,good,1u)==ST_TRADE_NONE && !memcmp(&trial,&before_trade,sizeof(trial)));
+            /* The same ordinary quote remains available after criminal spread changes. */
+            before_trade.galaxy.scenario=ST_RULE_CLASSIC;
+            st_game_set_police_score(&trial,-6);st_game_set_police_score(&before_trade,-6);
+            assert(trial.buy_price[good]==before_trade.buy_price[good] && trial.buy_price[good]);
+            assert(!st_game_port_buy_price(&trial,good));
+            st_game_set_police_score(&trial,0);st_game_set_police_score(&before_trade,0);
+            assert(trial.buy_price[good]==before_trade.buy_price[good]);
+            /* One peaceful trader has exactly two units of the blocked export. */
+            memset(&trial.encounter,0,sizeof(trial.encounter));
+            trial.encounter.active=1u;trial.encounter.kind=ST_ENC_TRADER;
+            trial.encounter.session.opponent.kind=ST_ENC_TRADER;
+            trial.encounter.session.opponent.ship.ship_type=ST_SHIP_GNAT;
+            memset(trial.encounter.session.opponent.gadget,-1,sizeof(trial.encounter.session.opponent.gadget));
+            trial.encounter.session.opponent.cargo[good]=2u;
+            before_trade=trial;before_trade.galaxy.scenario=ST_RULE_CLASSIC;
+            assert(st_game_choose_orbit_offer(&trial,0u)==ST_ENC_ACTION_BUY);
+            assert(st_game_choose_orbit_offer(&before_trade,0u)==ST_ENC_ACTION_BUY);
+            trial.encounter.orbit_offer=before_trade.encounter.orbit_offer=ST_ENC_ACTION_BUY;
+            quote=st_game_encounter_quote(&trial,ST_ENC_ACTION_BUY,good);
+            assert(quote && quote==st_game_encounter_quote(&before_trade,ST_ENC_ACTION_BUY,good));
+            assert(st_game_encounter_trade_limit(&trial,ST_ENC_ACTION_BUY,good)==2u);
+            credits=trial.credits;rng=trial.galaxy.rng_state;stock=trial.galaxy.systems[world].stock[good];
+            assert(st_game_encounter_trade_amount(&trial,ST_ENC_ACTION_BUY,good,2u)==ST_ENC_OUTCOME_TRADED);
+            assert(trial.cargo[good]==2u && trial.cost_basis[good]==2UL*quote);
+            assert(trial.credits==credits-2UL*quote && trial.galaxy.rng_state==rng);
+            assert(!trial.encounter.active && trial.galaxy.systems[world].stock[good]==stock);
+            assert(!st_game_port_buy_price(&trial,good));
+        }
+        assert(seen==3u); /* both western Robots and eastern Machines */
+    }
+    puts("PASS: both embargo modes preserve exact raw quotes and RNG across 120 worlds, block port exports and allow actual orbital purchases in both regions");
+}
 static void test_live_scenarios(void){
     static const uint8_t skills[4]={5u,5u,5u,5u};
     STGame control;STNGScores ranks;STAchView view;uint8_t seen=0u,r,prev,origin,bits[ST_MAP_REACHABLE_BYTES],world,good;unsigned i,d;
@@ -326,7 +389,8 @@ static void test_live_scenarios(void){
         assert(game.galaxy.rng_state==control.galaxy.rng_state);
         for(good=0u;good<ST_GOODS;good++){
             assert(game.sell_price[good]==control.sell_price[good]);
-            assert(game.buy_price[good]==(st_scenario_export(ST_RULE_EMBARGO,game.galaxy.systems[world].x,good)?control.buy_price[good]:0u));
+            assert(game.buy_price[good]==control.buy_price[good]);
+            assert(st_game_port_buy_price(&game,good)==(st_scenario_export(ST_RULE_EMBARGO,game.galaxy.systems[world].x,good)?control.buy_price[good]:0u));
         }
     }
     /* An attempted blocked export remains blocked even with a stale quote. */
@@ -496,6 +560,6 @@ int main(void){
     puts("PASS: real selected-player SRAM adapter; four profiles, CRC-valid semantic fallback, torn commits, rejection and restore");
     puts("PASS: actual review runtime training, real trade, durable title view, live view and career replacement");
     puts("PASS: live notice waits for committed awards, cancel/profile guard, timed acknowledgment, durable reload");
-    test_live_actions();test_live_legacy();test_live_ng();test_live_scenarios();
+    test_live_actions();test_live_legacy();test_live_ng();test_port_only_exports();test_live_scenarios();
     return 0;
 }

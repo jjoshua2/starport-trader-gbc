@@ -55,7 +55,7 @@ void st_draw_port_report(const STGame *game) __banked {
     uint8_t urgent=(uint8_t)(reactor>=16u && reactor<=ST_REACTOR_MELTDOWN);
 
     for (good = 0; good < ST_GOODS; ++good) {
-        if (game->buy_price[good] && system->stock[good]) ++stocked;
+        if (st_game_port_buy_price(game,good) && system->stock[good]) ++stocked;
     }
 
     gotoxy(0, 0); printf("PORT REPORT");

@@ -623,20 +623,28 @@ void st_draw_average_prices(const STGame *g,uint8_t target,uint8_t difference) S
     else {gotoxy(0,3);printf("Resources unknown");}
     gotoxy(0,4);printf(difference?"Vs local buy (est.)":"Average price (est.)");
     for(good=0u;good<ST_GOODS;good++){
+#ifdef ST_ACHIEVEMENT_REVIEW
+        uint16_t port_price=st_game_port_buy_price(g,good);
+#else
+#define port_price (g->buy_price[good])
+#endif
         price=st_game_average_price(g,target,good);
         gotoxy(0,(uint8_t)(5u+good));
-        putchar(price>g->buy_price[good] && g->buy_price[good] &&
+        putchar(price>port_price && port_price &&
             g->galaxy.systems[g->current].stock[good] ? '*' : ' ');
         printf("%s",good==ST_GOOD_CRYSTALS?"Crystals":st_goods[good].name);
         gotoxy(12,(uint8_t)(5u+good));
-        if(!price || (difference && !g->buy_price[good]))printf("---");
+        if(!price || (difference && !port_price))printf("---");
         else {
-            value=(int32_t)price-(difference?g->buy_price[good]:0u);
+            value=(int32_t)price-(difference?port_price:0u);
             if(value<0){putchar('-');value=-value;}
             else if(difference && value)putchar('+');
             amount((uint32_t)value);
         }
     }
+#ifndef ST_ACHIEVEMENT_REVIEW
+#undef port_price
+#endif
     gotoxy(0,15);printf("* Buy below average");
     gotoxy(0,16);printf("A: PRICE / DIFF");
     gotoxy(0,17);printf("B: BACK  FREE: %u",(unsigned)(st_game_cargo_bays(g)-st_game_hold(g)));
