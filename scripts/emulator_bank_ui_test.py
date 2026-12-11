@@ -11,6 +11,24 @@ def bank_rows(p):
     rows = screen_lines(p)
     return int(rows[8].split(":")[1]), int(rows[9].split(":")[1])
 
+def check_projection(p,credits,debt,amount,repay):
+    rows=screen_lines(p)
+    expected=(credits-amount,debt-amount) if repay else (credits+amount,debt+amount)
+    assert rows[4]=="CURRENT BALANCE" and rows[7]=="AFTER CONFIRM",rows
+    for y,label,value in ((5,"Credits:",credits),(6,"Debt:",debt),
+                          (8,"Credits:",expected[0]),(9,"Debt:",expected[1])):
+        assert rows[y]==f"{label}{value:>{20-len(label)}}",(y,rows)
+    expect_color(p,7,1)
+    expect_color(p,9,5 if expected[1]>=75000 else 4 if expected[1] else 3)
+    if expected[1]>100000:
+        assert rows[13]=="BUY/WARP BLOCKED",rows
+        expect_color(p,13,5)
+    else:
+        interest=max(1,expected[1]//10) if expected[1] else 0
+        assert rows[13]==f"Int./warp:{interest:>10}",rows
+        expect_color(p,13,4 if expected[1] else 2)
+    return expected
+
 def snapshot(p):
     return bytes(p.memory[0, 0xA000:0xBFFF]) + bytes([p.memory[0, 0xBFFF]])
 
@@ -112,16 +130,20 @@ def check(p):
     before = snapshot(p)
     press(p, "up")
     rows = screen_lines(p)
-    assert rows[3] == "BORROW CREDITS" and rows[8] == f"Maximum: {limit}", rows
+    assert rows[3] == "BORROW CREDITS" and rows[11] == f"Maximum: {limit}", rows
     check_bank_heading(p,world,True)
     expect_color(p,3,1);expect_color(p,10,2);expect_color(p,12,2)
+    check_projection(p,credits,debt,min(500,limit),False)
+    p.screen.image.save("build/smoke/bank-projected-loan.png")
     initial=tilemap(p)
     press(p, "select")
     assert screen_lines(p)[10] == f"Amount: {limit}"
+    check_projection(p,credits,debt,limit,False)
     maximum=tilemap(p)
-    assert all(initial[y]==maximum[y] for y in range(18) if y!=10)
+    assert all(initial[y]==maximum[y] for y in range(18) if y not in (8,9,10,13))
     press(p, "select")
     assert screen_lines(p)[10] == "Amount: 0"
+    check_projection(p,credits,debt,0,False)
     zero=tilemap(p)
     max_frames=measure(p,"select",maximum)
     zero_frames=measure(p,"select",zero)
@@ -143,8 +165,9 @@ def check(p):
     press(p, "left")  # step 1
     press(p, "down")  # 389
     assert screen_lines(p)[10] == "Amount: 389", screen_lines(p)
+    expected=check_projection(p,credits,debt,389,False)
     press(p, "a")
-    assert bank_rows(p) == (credits + 389, 389)
+    assert bank_rows(p) == expected == (credits + 389, 389)
     expect_hall_color(p,9,4);expect_hall_color(p,17,3)
     press(p, "down")
     assert screen_lines(p)[3] == "REPAY DEBT"
@@ -159,10 +182,13 @@ def check(p):
     for _ in range(3):
         press(p, "up")
     assert screen_lines(p)[10] == "Amount: 123"
+    expected=check_projection(p,credits+389,389,123,True)
+    p.screen.image.save("build/smoke/bank-projected-repayment.png")
     press(p, "a")
-    assert bank_rows(p) == (credits + 266, 266)
+    assert bank_rows(p) == expected == (credits + 266, 266)
     press(p, "down")
     assert screen_lines(p)[10] == "Amount: 266"
+    check_projection(p,credits+266,266,266,True)
     press(p, "a")
     assert bank_rows(p) == (credits, 0)
     # Retain legacy quick steps and coverage.

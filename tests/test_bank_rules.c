@@ -1,5 +1,6 @@
 /* Original 1.2.2 loan, interest and insurance regression fixtures. */
 #include "bank_rules.h"
+#include "bank_amount_preview.h"
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -10,7 +11,28 @@ static STBank newbank(uint32_t credits,uint32_t debt){
     b.credits=credits;b.debt=debt;
     return b;
 }
+static void editor_preview(void){
+    const uint32_t amounts[]={0,1,9,10,123,500,999,25000,99999999UL,UINT32_MAX};
+    const uint32_t balances[]={0,1,9,100,75000,100000,100001,99999999UL};
+    unsigned i,j,k,repay;
+    for(i=0;i<sizeof(balances)/sizeof(balances[0]);i++)
+    for(j=0;j<sizeof(balances)/sizeof(balances[0]);j++)
+    for(k=0;k<sizeof(amounts)/sizeof(amounts[0]);k++)
+    for(repay=0;repay<2;repay++){
+        uint32_t credits=balances[i],debt=balances[j],limit,amount=amounts[k],changed;
+        STBank b=newbank(credits,debt);
+        STBankAmountPreview p;
+        const int32_t worth=250000L;
+        limit=repay?(credits<debt?credits:debt):st_bank_available_loan(&b,worth);
+        if(!repay && limit>99999999UL-credits)limit=99999999UL-credits;
+        p=st_bank_amount_preview(credits,debt,amount,limit,(uint8_t)repay);
+        if(amount>limit)amount=limit;
+        changed=repay?st_bank_repay(&b,amount):st_bank_borrow(&b,worth,amount);
+        assert(changed==amount && p.credits==b.credits && p.debt==b.debt);
+    }
+}
 int main(void){
+    editor_preview();
     STBank b;
     uint32_t worth,checks=0,loan;
     int16_t record;

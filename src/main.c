@@ -782,7 +782,7 @@ static void press(uint8_t key){
             st_audio_result(ST_AUDIO_TRADE,st_main_bank_feedback!=0u);
             if(st_main_bank_feedback)mark_dirty();
             st_main_page=PAGE_BANK;
-        }else {st_bank_edit_key(&st_main_bank_edit,key);return;}
+        }else {st_bank_edit_key(&st_main_game,&st_main_bank_edit,key);return;}
     }else if(st_main_page==PAGE_COVERAGE){
         if(key & J_B)st_main_page=PAGE_BANK;
         else if(key & J_A){
