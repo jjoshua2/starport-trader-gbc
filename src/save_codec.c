@@ -1044,6 +1044,45 @@ static void archive_captain(volatile uint8_t *dst,const STGame *g,uint8_t ending
     history[28]=legacy_achievements(g);
     if(dst[6]<ST_LEGACY_ENTRIES)dst[6]++;
 }
+uint8_t st_save_result_best(const volatile uint8_t *ram) ST_SAVE_BANKED {
+    uint8_t index=newest_slot(ram,0);
+    return index==ST_SAVE_NO_SLOT?ST_BEST_NONE:ram[ST_SAVE_BEST_OFFSET(index)];
+}
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+/* A discovered Hard+ rule and its replay have identical gameplay. Use
+ * the actual modifier and points spent, never the profile's unlock cap. */
+static uint8_t best_rule(const STAchievementState *state){
+    uint8_t rule=0u,mask=state->modifier_mask;
+    if(state->mode==3u)rule=5u;
+    else while(mask){rule++;mask>>=1;}
+    return (uint8_t)(2u*rule+(state->starting_budget>20u));
+}
+#endif
+static void write_best(volatile uint8_t *ram,uint8_t next,uint8_t previous,const STGame *g,uint8_t rule){
+    volatile uint8_t *dst=ram+ST_SAVE_BEST_OFFSET(next);
+    uint16_t i,offset;
+    uint32_t score,best;
+    if(previous!=ST_SAVE_NO_SLOT){
+        copy_bytes(dst,ram+ST_SAVE_BEST_OFFSET(previous),ST_SAVE_BEST_BYTES);
+        if(completed_ending(g->game_over) && completed_ending(ram[ST_SAVE_FIELD_OFFSET(previous,game_over)]))
+            return; /* A second save of this result must not turn a new best into a tie. */
+    }else{
+        for(i=0u;i<ST_SAVE_BEST_BYTES;i++)dst[i]=0u;
+    }
+    dst[0]=ST_BEST_NONE;
+    if(g->difficulty>=ST_DIFFICULTIES || rule>=ST_BEST_RULES)return;
+    if(g->game_over!=ST_CAREER_RETIRED && !(g->game_over==ST_CAREER_CHARTERED &&
+        g->campaign.moon_bought && g->current==ST_EVENT_UTOPIA))return;
+    offset=1u+4u*(rule*ST_DIFFICULTIES+g->difficulty);
+    /* Bias signed points into unsigned order. Zero means unseen because
+     * even the largest legal debt cannot produce INT32_MIN points. */
+    score=(uint32_t)st_career_points(g)^0x80000000UL;
+    best=read32(dst,offset);
+    if(score>best){
+        dst[0]=best?ST_BEST_NEW:ST_BEST_FIRST;
+        write32(dst,offset,score);
+    }else if(score==best)dst[0]=ST_BEST_TIED;
+}
 static void write_progress(volatile uint8_t *ram,uint8_t next,uint8_t previous,const STGame *g){
     volatile uint8_t *dst=ram+ST_SAVE_PROGRESS_OFFSET(next);
     uint16_t i;
@@ -1163,7 +1202,10 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
         for(i=0;i<ST_SAVE_SCORE_BYTES;i++)trailer[i]=0;
     }
     write_progress(ram,next,previous,g);
-#ifdef ST_ACHIEVEMENT_SAVE_LAB
+#ifndef ST_ACHIEVEMENT_SAVE_LAB
+    write_best(ram,next,previous,g,0u);
+#else
+    write_best(ram,next,previous,g,best_rule(achievement));
     /* Derive the lifetime award from the same progress bytes being sealed,
      * not from a moon purchase, repeated observation, or archive length. */
     staged=*achievement;

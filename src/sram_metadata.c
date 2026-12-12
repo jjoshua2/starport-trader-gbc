@@ -26,6 +26,13 @@ void st_sram_save_settings(uint8_t flags) __banked {
 /* Menu-only queries and future legacy readers belong in switchable ROM.
  * The career load/save wrappers are now in bank 4; only the selected-slot
  * accessor remains fixed so these routines can use it without a switch. */
+uint8_t st_sram_result_best(void) __banked {
+    uint8_t result;
+    ENABLE_RAM; SWITCH_RAM(st_sram_selected_slot());
+    result=st_save_result_best(ST_SRAM_BASE);
+    DISABLE_RAM;
+    return result;
+}
 uint8_t st_sram_slot_summary(uint8_t slot,char name[ST_SCORE_MAX_NAME+1u],uint16_t *days) __banked {
     uint8_t status;
     if(slot>=ST_SAVE_CAREERS){name[0]=0;*days=0;return ST_SAVE_EMPTY;}
