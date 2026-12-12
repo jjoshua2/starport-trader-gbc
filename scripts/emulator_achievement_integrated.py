@@ -103,11 +103,11 @@ def exploration(p, seen, visited_name=None):
     # Settle unrelated arrival saves and any durable notification acknowledgment.
     p.tick(1200)
     open_hub_option(p, "GALAXY MAP")
-    assert screen_lines(p)[2] == "GALAXY MAP SEL:VIEW"
+    assert screen_lines(p)[2] == "GALAXY MAP SEL: View"
     route_target = screen_lines(p)[14]
     before = cartridge(p)
     press(p, "select")
-    assert screen_lines(p)[2] == "TECH LEVEL SEL:VIEW"
+    assert screen_lines(p)[2] == "TECH LEVEL SEL: View"
     press(p, "select")
     expect(p, "EXPLORE SEL:VIEW", f"Seen:{seen}/120 Left:{120-seen}", "A: Warp B: Back")
     assert screen_lines(p)[14].startswith(route_target + " ")
@@ -155,7 +155,7 @@ def exploration(p, seen, visited_name=None):
     snapshot=visible_map(p,0,18)
     press(p,"start");assert p.memory[0xff40]&2
     press(p,"start");assert not p.memory[0xff40]&2 and visible_map(p,0,18)==snapshot
-    press(p,"select");assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
+    press(p,"select");assert screen_lines(p)[2]=="GALAXY MAP SEL: View"
     press(p,"b");expect(p,"SELECT: PORT INFO")
     assert cartridge(p)==before,"exploration changed SRAM"
     print(f"PASS: native exploration chart, {seen}/120 count, reachable unvisited cycling, scale/view return and no writes")

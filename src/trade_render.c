@@ -339,6 +339,7 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
     }
 #ifdef ST_MARKET_PACKET_FAST
     set_bkg_tiles(0u,2u,ST_TEXT_COLUMNS,ST_GOODS+2u,packet);
+#ifdef ST_MARKET_TAB_UPDATE
     /* Encode the final color ownership directly instead of painting
      * icon/event/selection spans in separate VRAM operations. */
     row_tiles=packet;
@@ -353,6 +354,22 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_tiles(0u,MARKET_FIRST_ROW,ST_TEXT_COLUMNS,ST_GOODS,packet);
     VBK_REG=VBK_TILES;
+#else
+    /* The full-erase path already has a neutral attribute plane. Publish
+     * the icon column in one pass and color only the exceptional spans. */
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_tiles(1u,MARKET_FIRST_ROW,1u,ST_GOODS,palette_for_good);
+    VBK_REG=VBK_TILES;
+    if(event_mask){
+        uint16_t bits=event_mask;
+        for(i=MARKET_FIRST_ROW;bits;++i,bits>>=1u){
+            if(bits&1u){
+                set_bkg_attribute_xy(0u,i,7u);
+                fill_bkg_rect_attributes(10u,i,5u,1u,7u);
+            }
+        }
+    }
+#endif
 #endif
     icons_active=ICONS_MARKET;
     market_selected=selected;
@@ -360,7 +377,7 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
     fill_bkg_rect_attributes(0u,0u,20u,1u,1u);
     fill_bkg_rect_attributes(0u,2u,20u,2u,1u);
     fill_bkg_rect_attributes(0u,14u,20u,1u,1u);
-#ifndef ST_MARKET_PACKET_FAST
+#ifndef ST_MARKET_TAB_UPDATE
     market_focus(selected,1u);
 #endif
     if(event_mask)status_palette(3u);

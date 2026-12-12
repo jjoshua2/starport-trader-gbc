@@ -101,7 +101,11 @@ void st_draw_rankings(const STHighScores *scores) __banked{
     set_bkg_palette(ST_UI_INFO,1u,retired);
     set_bkg_palette(ST_UI_CAUTION,1u,victory);
     set_bkg_palette(ST_UI_DANGER,1u,lost);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    gotoxy(1u,0u);printf("SEL: ACHIEVEMENTS");
+#else
     st_console_rule(0u,0u);
+#endif
     st_console_heading(1u,ST_HEAD_RANK);
     st_ui_color_row(1u,ST_UI_HEADING);
     for(i=0;i<ST_SCORE_HIGHSCORES;i++){
@@ -124,7 +128,6 @@ void st_draw_rankings(const STHighScores *scores) __banked{
         }
     }
 #ifdef ST_ACHIEVEMENT_REVIEW
-    gotoxy(0,0);printf("SEL: ACHIEVEMENTS");
     gotoxy(0,17);printf("R: NG+  B: Back");
 #else
     st_ui_action_footer(ST_CTL_DONE,ST_CTL_TITLE,7u);

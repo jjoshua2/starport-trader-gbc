@@ -325,7 +325,10 @@ void st_main_draw(void) ST_MAIN_BANKED {
     if(st_main_page==PAGE_FLIGHT_HELP){st_draw_flight_help(&st_main_game);return;}
     if(st_main_page==PAGE_SETUP){
         st_draw_setup(st_main_setup_skills,st_main_setup_difficulty,st_main_setup_selection,st_main_setup_points_remaining(),st_main_setup_name);
+#ifndef ST_ACHIEVEMENT_REVIEW
+        /* Only the illustrated editor has a visor for the glint. */
         st_cinematic_detail(ST_DETAIL_PILOT);
+#endif
         return;
     }
     if(st_main_page==PAGE_NAME){st_draw_name_editor();return;}
