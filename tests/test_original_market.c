@@ -4,6 +4,45 @@
 #include <stdio.h>
 #include <string.h>
 
+/* Independent 32-bit reference, retaining the original order of truncation. */
+static int32_t standard_reference(uint8_t good,STWorldMarket w){
+    const STGood *g=&st_goods[good];
+    const STPolitics *p=&st_politics[w.politics];
+    int32_t price=g->low_tech_price+(int32_t)w.tech*g->price_inc;
+    assert(price>0 && price<=5000 && p->traders<=7);
+    if((good==ST_GOOD_CRYSTALS && !p->crystals_ok) ||
+       (good==ST_GOOD_BLASTERS && !p->blasters_ok))return 0;
+    if(p->wanted_good==good)price=price*4/3;
+    price=price*(100-2*p->traders)/100;
+    price=price*(100-w.size)/100;
+    if(w.resource>0){
+        if(w.resource==g->cheap_resource)price=price*3/4;
+        if(w.resource==g->expensive_resource)price=price*4/3;
+    }
+    return w.tech<g->tech_usage || price<0 ? 0 : price;
+}
+
+static void test_standard_prices(void){
+    uint8_t good;
+    STWorldMarket w={0};
+    unsigned long checked=0;
+    for(good=0;good<ST_GOODS;good++)
+        for(w.politics=0;w.politics<ST_POLITICS;w.politics++)
+            for(w.tech=0;w.tech<ST_TECH_LEVELS;w.tech++)
+                for(w.resource=0;w.resource<13;w.resource++)
+                    for(w.size=0;w.size<5;w.size++){
+                        assert(st_standard_price(good,w)==standard_reference(good,w));
+                        checked++;
+                    }
+    assert(checked==88400UL);
+    assert(st_standard_price(ST_GOODS,(STWorldMarket){0})==0);
+    assert(st_standard_price(ST_GOOD_WATER,(STWorldMarket){.politics=ST_POLITICS})==0);
+    assert(st_standard_price(ST_GOOD_WATER,(STWorldMarket){.tech=ST_TECH_LEVELS})==0);
+    assert(st_standard_price(ST_GOOD_WATER,(STWorldMarket){.resource=13})==0);
+    assert(st_standard_price(ST_GOOD_WATER,(STWorldMarket){.size=5})==0);
+    printf("PASS: %lu exact standard price reference comparisons\n",checked);
+}
+
 /* Independent 32-bit stock reference: exact pre-optimization formula. */
 static int16_t stock_reference(uint8_t good,STWorldMarket w,uint8_t difficulty,uint8_t size,uint8_t roll,uint8_t plus,uint8_t minus){
     const STGood *g=&st_goods[good];
@@ -24,6 +63,7 @@ int main(void) {
     uint8_t tech,gov,good,size,status,resource;
     unsigned long cases=0;
     STWorldMarket w={4,1,0,0,0};
+    test_standard_prices();
     assert(st_standard_price(ST_GOOD_WATER,w)==36);
     assert(st_standard_price(ST_GOOD_ORE,w)==492);
     assert(st_standard_price(ST_GOOD_FOOD,w)==103);

@@ -42,22 +42,26 @@ const STPolitics st_politics[ST_POLITICS] = {
 int32_t st_standard_price(uint8_t good, STWorldMarket w) {
     const STGood *g;
     const STPolitics *p;
-    int32_t price;
+    uint16_t price;
     if(good >= ST_GOODS || w.politics >= ST_POLITICS ||
        w.tech >= ST_TECH_LEVELS || w.size >= 5 || w.resource >= 13)
         return 0;
     g = &st_goods[good]; p = &st_politics[w.politics];
-    if((good == ST_GOOD_CRYSTALS && !p->crystals_ok) ||
+    if(w.tech < g->tech_usage ||
+       (good == ST_GOOD_CRYSTALS && !p->crystals_ok) ||
        (good == ST_GOOD_BLASTERS && !p->blasters_ok)) return 0;
-    price = (int32_t)g->low_tech_price + (int32_t)w.tech * g->price_inc;
-    if(p->wanted_good == good) price = price * 4 / 3;
-    price = price * (100 - (2 * p->traders)) / 100;
-    price = price * (100 - w.size) / 100;
+    /* The original tables give positive base prices <= 5000 and at
+     * most 6666 after demand. Subtract each rounded-up discount to
+     * preserve both truncations without a 32-bit product or divide.
+     * The largest numerator is bounded by 6666 * 7 + 49 = 46711. */
+    price = (uint16_t)(g->low_tech_price + (int16_t)w.tech * g->price_inc);
+    if(p->wanted_good == good) price += price / 3u;
+    price -= (price * p->traders + 49u) / 50u;
+    if(w.size) price -= (price * w.size + 99u) / 100u;
     if(w.resource > 0) {
-        if(g->cheap_resource >= 0 && w.resource == g->cheap_resource) price = price * 3 / 4;
-        if(g->expensive_resource >= 0 && w.resource == g->expensive_resource) price = price * 4 / 3;
+        if(g->cheap_resource >= 0 && w.resource == g->cheap_resource) price = price * 3u / 4u;
+        if(g->expensive_resource >= 0 && w.resource == g->expensive_resource) price += price / 3u;
     }
-    if(w.tech < g->tech_usage || price < 0) return 0;
     return price;
 }
 /* Reuse the already calculated standard quote when a caller has it.
