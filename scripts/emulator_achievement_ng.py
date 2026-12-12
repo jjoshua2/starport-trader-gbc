@@ -5,7 +5,8 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from emulator_defeat_test import boot, press, screen_lines, open_title_menu, open_hub_option, title_state, glyph_address, read_console_span
-from emulator_interrupted_save import select_bank, BANK, cartridge
+from emulator_interrupted_save import select_bank, BANK, bank, capture, cartridge, stride
+from achievement_screen import achievement_rows
 from build_briefings import encode
 
 OUT = Path('build/achievement-ui')
@@ -311,8 +312,115 @@ def impossible_plus(source, fixture):
             p.stop(save=False)
 
 
+def moon_prompt(p):
+    press(p,'a',settle=1200)
+    expect(p,'Utopia')
+    press(p,'select');press(p,'a')
+    expect(p,'Settle at Utopia','and end your career.')
+
+
+def check_fifth_moon(p, won):
+    """Read the NG+ board, Living Legend details and setup from one cold boot."""
+    assert title_state(p)==('result' if won else 'active'),screen_lines(p)
+    rankings(p)
+    if won:
+        expect(p,'1. MOON VICTORY','ORBITAL E','Beginner / 24 pts','2. EMPTY')
+    else:
+        expect(p,'1. EMPTY')
+    press(p,'b')
+    classic=expect(p,'CAREER RANKINGS')
+    press(p,'select')
+    for _ in range(4):
+        press(p,'down')
+    # Victories wraps from the first entry to Starport Legend, then Living Legend.
+    press(p,'a');press(p,'up');press(p,'up');press(p,'a')
+    rows=achievement_rows(p)
+    assert 'Living Legend' in rows,rows
+    assert ('EARNED' if won else 'NOT YET EARNED') in rows,rows
+    assert ('Completed' if won else '4/5') in rows,rows
+    for _ in range(4):
+        press(p,'b')
+    setup(p)
+    cap=25 if won else 24
+    expect(p,f'NG+ {cap} points max',f'Used: 20/{cap}')
+    press(p,'b')
+    return classic
+
+
+def full_budget(rom, raw, classic):
+    """Spend the fifth point, cold resume, retire and verify both NG+ rows."""
+    Path(f'{rom}.ram').write_bytes(raw)
+    p=boot(rom)
+    try:
+        setup(p)
+        press(p,'a');expect(p,'UNUSED SKILL POINTS','5 points unused')
+        press(p,'b');expect(p,'NEW COMMANDER','Used: 20/25')
+        for i in range(5):
+            press(p,'right')
+            expect(p,f'Used: {21+i}/25',f'>PILOT: {6+i}')
+        # Free a point so the skill ceiling and total ceiling are tested separately.
+        press(p,'down');press(p,'left');press(p,'up');press(p,'right')
+        expect(p,'Used: 24/25','>PILOT: 10','FIGHTER: 4')
+        press(p,'down');press(p,'down');press(p,'right');press(p,'right')
+        expect(p,'Used: 25/25','PILOT: 10','FIGHTER: 4','>TRADER: 6')
+        press(p,'a');expect(p,'START A NEW CAREER','career in slot 4?')
+        assert cartridge(p)==raw,'setup changed the victory before confirmation'
+        press(p,'a',settle=6000);expect(p,'Credits: 1000','SELECT: PORT INFO')
+        p.stop();p=boot(rom)
+        press(p,'a',settle=1200);expect(p,'Credits: 1000','SELECT: PORT INFO')
+        open_hub_option(p,'CAREER');press(p,'a');expect(p,'CONFIRM RETIREMENT')
+        press(p,'a',settle=1200);expect(p,'CAREER COMPLETE')
+        p.stop();p=boot(rom);rankings(p)
+        expect(p,'1. MOON VICTORY','Beginner / 24 pts','2. RETIRED','Normal / 25 pts','3. EMPTY')
+        press(p,'b')
+        assert screen_lines(p)==classic,'retirement changed Classic rankings'
+        assert cartridge(p)[:3*BANK]==raw[:3*BANK],'25-point career changed another profile'
+        print('PASS: 10 per skill, 25 total, redistribution, saved start, cold resume and separate retirement score')
+    finally:
+        p.stop(save=False)
+
+
+def fifth_moon(source, fixture):
+    """Four seeded victories. Claim the fifth and reboot at real save boundaries."""
+    with TemporaryDirectory(prefix='ng-fifth-') as tmp:
+        rom=Path(tmp)/'fifth.gbc'
+        shutil.copyfile(source,rom)
+        ram=Path(f'{rom}.ram')
+        shutil.copyfile(fixture,ram)
+        p=boot(rom)
+        try:
+            select_bank(p,0,3)
+            moon_prompt(p)
+            cuts,_,count=capture(p,'a',stride(bank(p,3)),'Fifth moon',career=3,all_cuts=True)
+            assert len(cuts)==count+2  # all interruptions plus the two complete states
+            expect(p,'MOON CLAIMED')
+        finally:
+            p.stop(save=False)
+        classic=None
+        for name,raw in cuts.items():
+            ram.write_bytes(raw)
+            p=boot(rom)
+            try:
+                board=check_fifth_moon(p,name=='committed')
+                if name=='before':
+                    classic=board
+                assert board==classic,(name,'bonus-point victory changed Classic rankings')
+                assert cartridge(p)==raw,(name,'read-only checks changed SRAM')
+                if name!='committed':
+                    open_title_menu(p)
+                    moon_prompt(p)
+                    press(p,'a',settle=1200)
+                    expect(p,'MOON CLAIMED')
+                    assert cartridge(p)==cuts['committed'],(name,'retry diverged from uninterrupted victory')
+            finally:
+                p.stop(save=False)
+        full_budget(rom,cuts['committed'],classic)
+        print(f'PASS: fifth moon, Living Legend, NG+ score and 25-point unlock across {len(cuts)} cold boots and retry')
+
+
 if __name__=='__main__':
     gallery(Path(sys.argv[1]),Path(sys.argv[2]))
     main(Path(sys.argv[1]),Path(sys.argv[2]))
     challenge(Path(sys.argv[1]),Path(sys.argv[2]))
     impossible_plus(Path(sys.argv[1]),Path(sys.argv[2]))
+    fifth_moon(Path(sys.argv[1]),Path(sys.argv[2]))

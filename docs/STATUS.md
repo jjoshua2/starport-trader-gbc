@@ -2,6 +2,10 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## Fifth moon victory (achievement review only)
+
+The NG+ controller test now starts the fourth player at Utopia with four prior wins and a 24-point captain. At both clock settings, PyBoy restored that career from every distinct interrupted save observed at frame boundaries. Retrying each claim produced the same 32 KiB of cartridge data as the uninterrupted win. The completed save unlocked Living Legend and 25 starting points together, with one NG+ score. A new 25-point career resumed and retired without changing the Classic board or the other three players' data. The earlier wins and arrival at Utopia are seeded. Hardware checks remain open.
+
 ## Awards and captain history (achievement review only)
 
 A reactor meltdown ends a wormhole trip without earning Through the Gate. A captain who survives in an escape pod earns Second Chance. A legacy report now counts toward wealth achievements as soon as the player collects the reward, even if the next purchase takes them below the threshold. The name picker reserves all three NG+ ranking names for the selected player. The save format is unchanged.
