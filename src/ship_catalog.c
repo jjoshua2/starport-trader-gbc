@@ -36,5 +36,8 @@ const STGadgetType st_gadgets[ST_GADGETS] = {
     { "Navigating system", 15000, 6, 20 },
     { "Targeting system", 25000, 6, 20 },
     { "Cloaking device", 100000, 7, 5 },
-    { "Fuel compactor", 30000, 8, 0 }
+    { "Fuel compactor", 30000, 8, 0 },
+#ifdef ST_ACHIEVEMENT_REVIEW
+    { "Smuggler's hold", 20000, 5, 0 },
+#endif
 };

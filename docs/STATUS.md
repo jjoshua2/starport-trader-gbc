@@ -6,6 +6,27 @@
 
 Classic surveys now grant badges without credits. Bonus-point and scenario careers retain a single 600-credit payment. The nearest reachable survey can require refueling. Port Report activity uses the encounter modifiers, including level 8 pirates on a full gauge.
 
+## Smuggler's hold (#64, integrated NG+ only)
+
+After a completed Utopia victory on the selected profile, start with
+21 or more points or select a challenge. Open Shipyard → Buy Equipment →
+Gadget at a tech-5 Anarchy world. This is the highest tech Anarchy can
+generate. A hold costs 20,000 credits before the trader discount, occupies
+one gadget slot and adds two bays. Only one fits per ship. Sell it for
+the normal refund once the remaining bays can carry everything.
+
+At ordinary inspections, one or two units of Blasters or Alien Crystals
+combined get a single 95% chance to pass. Three or more expose the whole
+shipment. Detection costs the usual cargo and fine. The hold stays fitted.
+Wild's arrest includes a full search. An installed reactor is always seized.
+The separate Marie Celeste customs event keeps its own rules.
+
+The integrated review uses gadget ID 6 and reserved career byte 1.
+Start a fresh review save with schema 0xAA18. Older review records
+are rejected even though the record size is unchanged. Classic retains
+the original catalog and schema 17. Its 20-point rules remain available
+after winning.
+
 ## Achievement feedback (#159, achievement review only)
 
 The selected player's Career Menu shows the path to Achievements through Records. Long names retain their locked or earned label. When a career ends, the game waits for the interlude and held input to finish, then shows up to two awards at a time over the top of the artwork. Scores and controls stay visible.
