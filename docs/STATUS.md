@@ -1,6 +1,29 @@
-# Starport Trader development status — December 1, 2026
+# Starport Trader development status — December 11, 2026
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
+
+## Menu and travel performance
+
+Compared the full-size double-speed ROM with `1016522` in PyBoy. Each frame is about 16.7 ms. Timings include the final background tiles, color attributes and native pixels. The nine warp routes used reduced motion and included one quiet landing and eight encounters.
+
+| Controller action | Before (frames) | After (frames) |
+| --- | ---: | ---: |
+| Open a four-card Quest Log | 17 | 14 |
+| Move within a four-card page | 17 | 2 |
+| Track or untrack on a full page | 17 | 2–3 |
+| Turn to a full page | 17 | 9–10 |
+| Turn to the one-card last page | 9 | 4 |
+| Open average prices | 8–9 | 5 |
+| Switch between average and difference | 8–9 | 2 |
+| Return from fitted, buy or sell equipment | 12–13 | 9 |
+| Return from the showroom or ship details | 12–13 | 11 |
+| Confirm a warp through the next screen | 18–22 | 14–19 |
+
+In the nine-quest replay, eight Down taps at six frames pressed and six released advanced four places before the change and all eight afterward. Both directions also passed at five frames pressed and five released across six starting offsets. At four and four, a tap can still be missed during a page turn. Blocked quest and newspaper steps leave the page intact. Fresh Shipyard entry still costs 12–13 frames.
+
+The log keeps the current page's revealed targets, the price screen keeps ten quotes until exit, and the Shipyard reuses only intact graphics. These use 27 additional bytes of working RAM in total. The cartridge save format is unchanged. The standard-price calculation uses bounded 16-bit discounts and preserves each original rounding step. All 88,400 valid combinations matched the 32-bit reference. The 32 new-career records and nine post-warp cartridges matched the baseline byte for byte. Mean new-career time fell from 1.206 to 1.158 seconds.
+
+The campaign, market/map and layout tests exercise repeated inputs and returns. To compare complete price screens, saved mode and timings, run `ST_TEST_ALWAYS_DOUBLE_SPEED=1 python scripts/emulator_average_prices.py build/starport-trader-preview.gbc BASELINE.gbc build/career-replay-planner` with the full-size baseline above. Physical Chromatic testing remains open.
 
 ## Four-channel soundtrack candidate
 
