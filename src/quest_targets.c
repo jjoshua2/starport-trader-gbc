@@ -1,6 +1,6 @@
 /* Saved quest identities and public map targets. GPL-2.0-or-later */
 #ifdef __SDCC
-#pragma bank 7
+#pragma bank 31
 #endif
 #include "map_projection.h"
 #include "campaign.h"
