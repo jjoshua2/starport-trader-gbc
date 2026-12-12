@@ -2,6 +2,12 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## Awards and captain history (achievement review only)
+
+A reactor meltdown ends a wormhole trip without earning Through the Gate. A captain who survives in an escape pod earns Second Chance. A legacy report now counts toward wealth achievements as soon as the player collects the reward, even if the next purchase takes them below the threshold. The name picker reserves all three NG+ ranking names for the selected player. The save format is unchanged.
+
+Host tests cover eight combinations of contact, pod and reactor state, including a reload during the encounter. They also cover reaching 1,000,000 net worth, buying a newspaper and reloading. In PyBoy, a retired captain's name stayed reserved after a Classic replacement and reboot. Rejecting the duplicate left cartridge data unchanged. Chromatic verification remains open.
+
 ## Illustrated commander briefings (achievement review only)
 
 On the Level row, Select opens a read-only guide to all five Classic difficulties. Left and Right browse, A advances and B restores setup. A locked Impossible card explains the moon requirement. Elsewhere in setup, Select still edits the commander name.

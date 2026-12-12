@@ -165,6 +165,9 @@ def main(source, fixture):
             press(p,'b');expect(p,'NEW COMMANDER','Used: 20/21','>LEVEL: IMPOSSIBLE')
             assert cartridge(p)==untouched, 'cancelled allocations changed SRAM'
             press(p,'down');press(p,'right');expect(p,'Used: 21/21')
+            # A known name lets us test reuse after the next Classic start.
+            press(p,'select');press(p,'select');expect(p,'COMMANDER NAME','COMMANDER')
+            press(p,'a',settle=1200);expect(p,'NEW COMMANDER','COMMANDER')
             press(p,'up');expect(p,'>LEVEL: IMPOSSIBLE')
             expect_footer(p,'Confirm','Back')
             snap(p,'bonus')
@@ -177,6 +180,19 @@ def main(source, fixture):
             snap(p,'rank')
             p.stop();p=boot(rom);rankings(p)
             expect(p,'1. RETIRED','Impossible / 21 pts','2. EMPTY')
+            # Replace this result. Only the NG+ ranking now remembers COMMANDER.
+            press(p,'b');press(p,'b');setup(p)
+            press(p,'a');expect(p,'UNUSED SKILL POINTS')
+            press(p,'a');expect(p,'START A NEW CAREER')
+            press(p,'a',settle=6000);expect(p,'Credits: 1000','SELECT: PORT INFO')
+            open_hub_option(p,'CAREER')
+            assert 'COMMANDER' not in screen_lines(p),screen_lines(p)
+            p.stop();p=boot(rom);setup(p)
+            untouched=cartridge(p)
+            press(p,'select');press(p,'select');expect(p,'COMMANDER NAME','COMMANDER')
+            press(p,'a',settle=1200);expect(p,'COMMANDER NAME','NAME ALREADY USED')
+            assert cartridge(p)==untouched,'rejected NG+ name changed saved data'
+            print('PASS: NG+ ranking alone reserves a retired captain name after replacement and reboot')
             # Slot selector is global; all other career banks are untouched.
             assert cartridge(p)[BANK:]==initial[BANK:]
             print('PASS: NG+ minimum/optional allocation confirmation, Purist hint, 21-point Impossible creation, real retirement, separate rank and cold reboot')

@@ -1154,6 +1154,11 @@ uint8_t st_save_name_used_slots(const volatile uint8_t *ram,const char *name) ST
     if(same_saved_name(ram+ST_SAVE_FIELD_OFFSET(index,commander_name),name))return 1u;
     for(i=0u;i<ST_SCORE_HIGHSCORES;i++)
         if(same_saved_name(ram+ST_SAVE_SCORE_OFFSET(index)+(uint16_t)i*ST_SAVE_SCORE_ENTRY_BYTES,name))return 1u;
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+    /* Retired captains can remain on the NG+ board without a legacy entry. */
+    for(i=0u;i<ST_SAVE_NG_ROWS;i++)
+        if(same_saved_name(ram+ST_SAVE_NG_OFFSET(index)+(uint16_t)i*ST_SAVE_NG_ENTRY_BYTES,name))return 1u;
+#endif
     count=ram[ST_SAVE_PROGRESS_OFFSET(index)+6u];
     if(count>ST_LEGACY_ENTRIES)count=ST_LEGACY_ENTRIES;
     for(i=0u;i<count;i++)

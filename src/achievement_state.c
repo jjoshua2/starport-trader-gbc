@@ -308,6 +308,13 @@ void st_ach_observe(STAchievementState *s,const STGame *g) ST_ACH_BANKED {
     if(g->wild.status==2u)st_ach_record(s,ST_ACH_WILD);
     if(g->experiment_status==ST_EX_READY || g->experiment_status==ST_EX_USED)
         st_ach_record(s,ST_ACH_EXPERIMENT);
+    /* A meltdown resolves at arrival, possibly after an ordinary contact.
+     * Only a pod leaves the captain alive. Neither outcome finishes a gate
+     * voyage, even though the fatal result preserves the old hull value. */
+    if(g->cargo_quests.notice==ST_CARGO_NOTICE_MELTDOWN){
+        s->pending_wormhole=0u;s->cargo_proof=0u;
+        if(living_port(g))st_ach_record(s,ST_ACH_SECOND_CHANCE);
+    }
     if(g->cargo_quests.notice==ST_CARGO_NOTICE_OG)st_ach_record(s,ST_ACH_OG);
     if(g->hull && !g->encounter.active && !g->encounter.arrival_pending &&
        (g->game_over==0u || g->game_over==ST_CAREER_CHARTERED || g->game_over==ST_CAREER_RETIRED)){

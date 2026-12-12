@@ -185,9 +185,9 @@ void st_name_picker_prepare(char *name,uint32_t seed,uint8_t has_save) __banked 
      * save recovery; a stale selection must not reuse a retained name. */
     if(name[0] && (!has_save || !used(name)))return;
     st_captain_options(&state,f);st_captain_options(&state,l);
-    /* At most nine names are remembered (current + three rankings + five
-     * legacy entries). Ten distinct candidates suffice even in worst case. */
-    for(i=0u;i<10u;i++){
+    /* Try one more distinct candidate than the current captain, every
+     * enabled ranking row and all retained legacy entries combined. */
+    for(i=0u;i<2u+ST_SCORE_HIGHSCORES+ST_SAVE_NG_ROWS+ST_LEGACY_ENTRIES;i++){
         st_captain_full_name(name,(uint8_t)((f[0]+i)&127u),l[0]);
         if(!has_save || !used(name))return;
     }
