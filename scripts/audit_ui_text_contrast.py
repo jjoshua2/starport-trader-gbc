@@ -43,6 +43,8 @@ def main():
         ("news_ui.c", "masthead_ink", 1, 0, 12.0),
         ("news_ui.c", "news_footer", 1, 0, 12.0),
         ("ui_controls.c", "control_footer", 1, 0, 12.0),
+        ("ui_colors.c", "classic", 5, 3, 7.0),
+        ("ui_colors.c", "classic", 5, 4, 7.0),
         ("career_ui.c", "retired", 1, 0, 7.0),
         ("career_ui.c", "victory", 1, 0, 7.0),
         ("career_ui.c", "lost", 1, 0, 7.0),

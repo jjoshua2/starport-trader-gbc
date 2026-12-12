@@ -37,5 +37,5 @@ and the chart header with `node scripts/generate_navigator_plate.mjs`. Regenerat
 the hull art with `node scripts/generate_showcase_tiles.mjs` and
 the event maps from the shared footer layout via the quest offer generator.
 
-`make test` checks ten RGB555 text pairs and the eight local tech legend pairs.
+`make test` checks twelve RGB555 text pairs and the eight local tech legend pairs.
 Native focus contrast and manual review of art and hardware remain independent.
