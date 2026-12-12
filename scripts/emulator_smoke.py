@@ -96,8 +96,16 @@ print("PASS: controller skill allocation opens, edits and cancels",flush=True)
 p.button_press("start")
 p.tick(1)
 p.button_release("start")
-p.tick(4)
+# Capture after the complete scene and caption reach the LCD.
+for _ in range(32):
+    p.tick(1)
+    if screen_lines(p)[15]=="Creating galaxy...":
+        break
+else:
+    raise AssertionError("Missing galaxy creation scene")
+p.tick(2)
 generating=img(p,"02-generating.png")
+assert len(generating.crop((0,0,160,112)).getcolors())>=10
 assert changed(title,generating), "START did not initiate new-game generation"
 # Do not mistake a 'Creating galaxy' progress screen for the finished hub.
 # Every 2500 frames is ~42 seconds of emulated GBC time.

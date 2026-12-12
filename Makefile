@@ -244,6 +244,8 @@ $(ROM): src/hub_regional_renderer.h src/hub_port_1_data.c src/hub_port_1.c src/p
 endif
 $(ROM): src/ship_showcase.c src/ship_showcase.h src/showcase_art_0.c src/showcase_art_1.c src/showcase_tiles_0.h src/showcase_tiles_1.h src/showcase_unpack.h
 $(ROM): src/crew.c src/crew.h
+$(ROM): src/station.c src/panels.c src/panel_draw.h src/station_tiles.h src/drill_tiles.h src/switch_tiles.h
+$(ROM): src/genesis.c src/genesis_tiles.h src/approach.h src/approach.c src/sunset_tiles.h
 $(ROM): src/flight_help.c src/flight_practice.c src/flight_practice.h src/story_frame.c src/story_frame.h
 $(ROM): src/dry_dock.c src/dry_dock_tiles.h src/dry_dock_font.h
 $(ROM): src/terminal_details.c src/terminal_trim.h src/port_ui.c src/port_ui.h src/port_report_tiles.h src/bank_ui.c src/bank_ui.h src/finance_art.c src/bank_hall_tiles.h src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h src/service_tip_ui.c src/ui_font.h

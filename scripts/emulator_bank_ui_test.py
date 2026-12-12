@@ -32,7 +32,11 @@ def check_bank_heading(p,world,detail=False):
     assert tiles[:17]==expected.ljust(17,b"\0"),(world,screen_lines(p))
     assert tiles[17:]==(bytes([0,1,2]) if detail else bytes(3))
     assert attributes(p,0)==bytes([1])*17+bytes([14 if detail else 1])*3
-    if detail:assert screen_lines(p)[1]=="",screen_lines(p)
+    if detail:
+        for y in (1,2):
+            assert set(attributes(p,y))=={10,12}
+            assert all(10<=v<96 for v in p.memory[0,0x9800+y*32:0x9814+y*32])
+        assert len(p.screen.image.crop((0,8,160,24)).getcolors())>=6
 
 def check_hall(p,world):
     # Compare the entire resting background after the transient overlay.

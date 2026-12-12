@@ -57,8 +57,7 @@ static void finance_heading(const char *world){
 #endif
     VBK_REG=VBK_TILES;
     set_bkg_tiles(0u,0u,20u,1u,tiles);
-    /* draw() has already cleared the map; row 1 is blank on detail
-     * screens and overwritten by the ceiling on the hall. */
+    /* The illustration starts below the bank sign. */
     st_ui_color_row(0u,ST_UI_HEADING);
 #ifdef ST_BANK_MEDIUM_HEADINGS
     fill_bkg_rect_attributes(0u,0u,n,1u,ST_UI_HEADING|8u);

@@ -68,16 +68,17 @@ def check_guide_art(p, lesson):
         check_story_frame(p,4,15,16)
         assert all(attrs(p,y)[1:19]==bytes(18) for y in range(4,16))
     else:
-        assert attrs(p,4)==bytes([2])*6+bytes(14), "Story frame leaked onto settings"
+        assert attrs(p,4)==bytes([2])*6+bytes([12])*2+bytes(12), "Story frame leaked onto settings"
     return emblems
 
 
 def check_panel(p, row):
     p.tick(1, render=True)
-    assert attrs(p,row)[7:13]==attrs(p,row+1)[7:13]==bytes([14])*6
-    assert attrs(p,row)[:7]==attrs(p,row)[13:]==bytes(7)
-    art=p.screen.image.convert("RGB").crop((56,row*8,104,(row+2)*8))
-    assert len(art.getcolors())==4, (row,art.getcolors())
+    assert set(attrs(p,row))==set(attrs(p,row+1))=={10,12}
+    art=p.screen.image.convert("RGB").crop((0,row*8,160,(row+2)*8))
+    for x in (0,112):
+        assert len(art.crop((x,0,x+48,16)).getcolors())>=3
+    assert len(art.getcolors())>=6, (row,art.getcolors())
     return art.tobytes()
 
 
@@ -114,6 +115,7 @@ def check(p, before):
     expect(p, "Quantity: 1/5")
     press(p, "select")
     expect(p, "Quantity: 5/5")
+    check_panel(p,15)
     snap(p, "02-buy")
     press(p, "a")
     expect(p, "Credits: 2900", "Water: 5/5 bays")
@@ -152,10 +154,12 @@ def check(p, before):
     press(p, "a")
     press(p, "select")
     expect(p, "Quantity: 4/4", "Profit: +60 cr")
+    check_panel(p,15)
     snap(p, "04-sale")
     press(p, "a")
     expect(p, "SERVICE SHIP", "Credits: 3075", "Fuel: 4/14", "Hull: 80/100", "Total: 40 cr")
     check_action_footer(p,"A: Service B: Exit")
+    check_panel(p,13)
     snap(p, "05-service")
     press(p, "a")
     expect(p, "Credits: 3035", "Fuel: 14/14", "Hull: 100/100", "Service complete.")

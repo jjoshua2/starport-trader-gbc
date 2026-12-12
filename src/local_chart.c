@@ -10,6 +10,7 @@
 #include "local_chart.h"
 #include "map_projection.h"
 #include "ui_colors.h"
+#include "approach.h"
 #include "ui_controls.h"
 #include "console_art.h"
 #include "local_chart_font_data.h"
@@ -592,6 +593,7 @@ void st_draw_tracking(const STGame *g,uint8_t cursor,uint8_t tracked) ST_GAME_BA
     set_bkg_palette(0u,1u,text_ink);
     st_ui_colors_begin(1u);
     st_console_heading(0u,ST_HEAD_TRACK);
+    st_panel(ST_TRACKER,n>5u?5u+n:10u);
     st_ui_color_row(0u,ST_UI_HEADING);
     st_console_rule(2u,ST_UI_INFO);
     gotoxy(0u,3u);printf("KNOWN OBJECTIVES");

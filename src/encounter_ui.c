@@ -13,6 +13,7 @@
 #include "cinematic.h"
 #include "rare_ui.h"
 #include "ui_colors.h"
+#include "approach.h"
 #include "ui_controls.h"
 #include "console_art.h"
 
@@ -336,7 +337,7 @@ void st_draw_combat_options(const STGame *g) ST_GAME_BANKED {
     gotoxy(0,1);printf("Manual: A one round");
     gotoxy(0,2);printf("U/D Pick  L/R Change");
     st_ui_color_row(2u,ST_UI_INFO);
-    st_console_rule(3u,ST_UI_INFO);
+    st_panel(ST_INTERCEPT,3u);
     for(i=0u;i<6u;i++){
         gotoxy(0,4u+i);putchar(i==combat_cursor?'>':' ');
         switch(i){
@@ -348,8 +349,14 @@ void st_draw_combat_options(const STGame *g) ST_GAME_BANKED {
             case 5:printf("Auto combat: %s",g->preferences&ST_PREF_CONTINUOUS?"ON":"OFF");break;
         }
         if(i==combat_cursor)st_ui_color_row(4u+i,ST_UI_HEADING);
+        else if(i>=3u){
+            uint8_t x=i==4u?12u:14u;
+            fill_bkg_rect_attributes(x,4u+i,3u,1u,ST_UI_INFO);
+        }
+        VBK_REG=VBK_TILES;
     }
-    st_console_rule(10u,ST_UI_INFO);
+    st_hull_mark(st_game_auto_hull_percent(g));
+    st_console_rule(10u,ST_UI_CAUTION);
     st_ui_color_row(12u,ST_UI_CAUTION);
     gotoxy(0,11);printf("Heavy hit: 25%% max");
     gotoxy(0,12);printf("A hit can kill you.");

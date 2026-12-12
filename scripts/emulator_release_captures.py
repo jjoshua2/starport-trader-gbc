@@ -26,7 +26,8 @@ def editors(rom):
     p = boot(rom)
     try:
         initial = cartridge(p)
-        open_title_menu(p)
+        if open_title_menu(p):
+            capture(p, "release-career-menu.png", "CAREER MENU", "START: NEW GAME")
         press(p, "right")
         press(p, "start")
         capture(p, "release-credits.png", "CREDITS & LICENSE", "Pieter Spronck",
@@ -82,6 +83,27 @@ def service_and_bank(rom):
         p.stop(save=False)
 
 
+def tracking(rom):
+    p = boot(rom)
+    try:
+        press(p, "a", settle=1200)
+        initial = cartridge(p)
+        for button in ("select", "right", "select"):
+            press(p, button)
+        capture(p, "release-tracking.png", "TRACK DESTINATION", "KNOWN OBJECTIVES",
+                "> Utopia", "Japori", "Daled")
+        scene = p.screen.image.crop((0, 80, 160, 120)).tobytes()
+        for button in ("down", "down"):
+            press(p, button)
+        assert "> Daled" in screen_lines(p)
+        assert p.screen.image.crop((0, 80, 160, 120)).tobytes() == scene
+        for button in ("b", "b", "b"):
+            press(p, button)
+        assert cartridge(p) == initial
+    finally:
+        p.stop(save=False)
+
+
 def blocked_market(rom):
     p = boot(rom)
     try:
@@ -114,8 +136,9 @@ def main(rom, planner):
         shutil.copyfile(rom, local)
         editors(local)
         service_and_bank(fixture(rom, planner, root, "quick-service"))
+        tracking(fixture(rom, planner, root, "quest-navigator"))
         blocked_market(fixture(rom, planner, root, "market-restrictions"))
-    print("PASS: ten supplemental native captures; ordinary editor and decision controls")
+    print("PASS: supplemental native captures; ordinary editor and decision controls")
 
 
 if __name__ == "__main__":

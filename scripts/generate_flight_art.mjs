@@ -218,3 +218,249 @@ function panorama(g,name,ink){
  c.line(83,8,90,8,1);c.line(60,8,72,8,2);c.dot(97,4,3);
  save('terminal_trim',a.pack('planet',210,0)+b.pack('stock',220,0)+c.pack('skyline',224,0));
 }
+
+// The spiral is projected onto an inclined plane. Bake it once at build
+// time so the loading screen doesn't consume any galaxy randomness.
+{
+ const g=canvas(160,112),{dot,line,box,disk,star,stars,attr,random,pack}=g;
+ for(let y=0;y<14;y++)for(let x=0;x<20;x++)
+  attr[y][x]=y>=10?6:((x-9.5)**2+2*(y-5)**2<19?7:(x+y)%6<3?3:4);
+ stars(108);
+ for(let i=0;i<7200;i++){
+  const r=random(760)/10, theta=r*.065+Math.PI*random(2)+(random(101)-50)*.005;
+  const a=r*Math.cos(theta),b=r*.4*Math.sin(theta);
+  const x=80+a+b*.32,y=44+b-a*.32;
+  const spread=(random(19)+random(19)-18)*(r/65+.32);
+  const v=r+Math.abs(spread)*6+random(30);
+  if(v<104)dot(x+random(9)-4,y+spread,v<31?3:v<62?2:1);
+ }
+ for(let x=-27;x<=27;x++){
+  const r=Math.round(6*Math.sqrt(1-(x/27)**2));
+  line(80+x,44-x*.32-r,80+x,44-x*.32+r,2);
+  if(Math.abs(x)<17)line(80+x,45-x*.32-r/2,80+x,43-x*.32+r/2,3);
+ }
+ for(const [x,y] of [[26,24],[115,9],[133,50],[49,62],[94,70],[12,72],[60,9],[89,38]]) star(x,y);
+ for(let x=0;x<160;x++){
+  let y=78+Math.floor(7*Math.sin(x*.059)+4*Math.cos(x*.137)+random(3));
+  line(x,y,x,111,1);dot(x,y,2);
+  y=94+Math.floor(4*Math.cos(x*.12))+random(4);
+  line(x,y,x,111,0);
+ }
+ for(let x=0;x<160;x+=5+random(7)){
+  let y=89+random(16);
+  box(x,y,x+5,111,0);line(x,y,x+4,y,2);
+  for(let j=y+3;j<110;j+=3)if(random(3))line(x,j,x+random(4),j,1+random(3));
+ }
+ // Near-side observatory, with an open receiving dish and signal light.
+ polygon(g,1,9,63,43,83,22,85);
+ line(9,63,43,83,3);line(9,64,43,84,2);line(10,66,22,84,2);line(22,84,39,83,2);
+ line(26,73,35,61,2);line(15,67,35,61,1);line(35,61,40,81,1);star(35,61);
+ for(let j=0;j<4;j++)line(22+j,82,17+j,103,0);
+ box(6,99,47,111,0);line(7,99,47,99,2);box(12,103,35,104,2);
+ for(let j=15;j<=35;j+=4)line(j,103,j,104,0);
+ line(137,56,137,94,2);dot(137,54,3);box(134,72,140,100,0);
+ line(134,72,140,72,3);line(131,79,143,79,2);
+ save('genesis_tiles',pack('spiral'));
+}
+function sunset(){
+ const g=canvas(160,32),{dot,line,box,disk,star,attr,stars,random}=g;
+ for(let y=0;y<4;y++)for(let x=0;x<20;x++)attr[y][x]=x>6&&x<13?6:2;
+ stars(48);disk(79,23,22,2);disk(79,23,20,3);
+ for(let y=12;y<30;y+=4)line(58,y,100,y,2);
+ for(let j=0;j<40;j++){
+  let x=random(155),y=8+random(14);line(x,y,x+random(12),y,1);
+ }
+ for(let x=0;x<160;x+=4){
+  let y=15+random(11);
+  box(x,y,x+4,31,1);line(x,y,x+2,y,2);
+  box(x,25+random(6),x+4,31,0);
+  for(let j=y+2;j<31;j+=3)if(random(2))line(x,j,x+2,j,2+random(2));
+ }
+ for(let x of [12,31,112,141]){
+  let y=5+random(10);
+  box(x,y,x+6,31,0);line(x+3,y-5,x+3,y,2);dot(x+3,y-5,3);
+  for(let j=y;j<28;j+=4)line(x+1,j,x+5,j,2);
+  line(x,y,x,31,1);line(x+5,y,x+5,31,1);
+ }
+ polygon(g,0,57,15,69,12,78,5,82,5,91,12,103,15,84,16,80,19,76,16);
+ line(74,15,78,15,3);line(82,15,86,15,3);star(47,5);star(124,9);
+ return g;
+}
+save('sunset_tiles',sunset().pack('sunset',10));
+
+// Two-tile-high panoramic vignettes. All coordinates are native pixels.
+function strip(h=16,w=160){
+ const g=canvas(w,h);
+ for(const r of g.attr)r.fill(2);
+ return g;
+}
+function gold(g,l,r,ink=4){for(const a of g.attr)a.fill(ink,l,r)}
+function cutter(g,x,y){
+ const {box,line,dot}=g;
+ polygon(g,1,x-16,y-5,x-8,y-4,x-4,y-6,x+3,y-6,x+9,y-2,x+18,y+1,x+12,y+4,x-13,y+4);
+ polygon(g,2,x-13,y-3,x-4,y-3,x+4,y-5,x+9,y-1,x+18,y+1,x-13,y+2);
+ line(x-12,y,x+11,y,3);line(x-14,y-4,x-8,y-3,3);box(x-5,y-4,x+2,y-2,0);
+ line(x-3,y-4,x+2,y-4,3);dot(x-3,y-3,2);line(x-29,y,x-15,y,2);line(x-23,y,x-16,y,3);
+}
+function world(g,x,y,r){
+ const {disk,dot,line}=g;
+ disk(x,y,r,3);disk(x+1,y+1,r-1,2);disk(x+2,y+2,r-2,1);
+ line(x-r+1,y,x-1,y,2);line(x-1,y+1,x+3,y+1,2);dot(x-2,y+2,2);
+}
+const drill=[];
+{
+ const g=strip(),{stars,line,box}=g;stars(40);gold(g,7,13);cutter(g,80,8);
+ for(let x of [1,24,41,116,132,154]){
+  box(x,4,x+4,15,1);box(x+1,5,x+3,12,0);line(x-4,3,x+8,3,2);line(x,5,x+4,5,3);line(x+2,0,x+2,3,2);
+ }
+ line(0,13,159,13,2);for(let x=1;x<160;x+=7)line(x,15,x+2,15,1);
+ drill.push(g);
+}
+{
+ const g=strip(),{box,line,disk}=g;gold(g,8,12);
+ for(let x=0;x<160;x+=16){
+  box(x+1,3,x+14,13,1);box(x+2,4,x+13,12,0);
+  line(x+1,2,x+14,2,2);line(x+3,5,x+12,11,1);line(x+3,11,x+12,5,1);
+  line(x+3,4,x+6,4,3);line(x,15,x+12,15,2);
+ }
+ box(64,0,95,15,0);disk(80,9,6,2);polygon(g,2,74,9,80,0,86,9);
+ line(76,9,77,6,3);line(77,11,79,13,3);line(83,11,84,9,1);drill.push(g);
+}
+{
+ const g=strip(),{stars,star,line}=g;stars(46);gold(g,13,17);world(g,37,8,7);world(g,120,7,6);
+ for(let x=48;x<=109;x+=6){const y=9-6*Math.sin((x-48)*.05);line(x,y,x+2,y,3)}
+ line(104,4,110,9,2);line(110,9,104,12,2);star(13,4);star(146,9);drill.push(g);
+}
+{
+ const g=strip(),{line,box}=g;gold(g,8,12);
+ for(let x=0;x<160;x+=8){line(x,3,x+4,3,1);line(x,12,x+4,12,1)}
+ for(let x of [15,39,103,127]){
+  box(x,5,x+16,10,1);box(x+1,6,x+15,9,0);
+  for(let i=x+2;i<x+14;i+=4)line(i,9,i+2,6,2);
+ }
+ box(64,4,84,11,2);box(67,5,80,10,1);box(84,6,94,9,2);line(64,4,83,4,3);
+ for(let i=69;i<80;i+=3)line(i,6,i,9,3);
+ for(let i=92;i<96;i+=3)line(i,5,i,10,3);
+ drill.push(g);
+}
+{
+ const g=strip(),{stars,star,line,disk}=g;stars(64);cutter(g,42,8);star(81,9);star(150,4);
+ gold(g,13,17);disk(119,8,6,2);disk(119,8,5,1);disk(119,8,2,3);
+ for(let x of [107,131]){line(x,1,x,14,2);line(x+1,1,x+1,14,3);line(x,6,119,8,2)}
+ drill.push(g);
+}
+{
+ const g=strip(),{box,line,disk}=g;gold(g,9,11);
+ for(let i=0;i<4;i++)for(let s of [1,-1]){
+  let x=80+s*(15+i*11),y=1+i*4;
+  line(x,y,80+79*s,y,1);line(x,y,x-s*6,7,2);disk(x,y,1,3);
+ }
+ box(73,1,86,14,2);box(74,2,85,13,1);box(76,2,82,5,3);box(76,8,83,13,0);
+ line(78,9,78,11,3);line(81,9,81,11,3);drill.push(g);
+}
+function collection(name,items,base){
+ const content=items.map((g,i)=>g.pack(name+i,base)).join('');
+ const table=items.map((g,i)=>{
+  const n=name+i;
+  return '{'+n+'_tiles,'+n+'_map,'+n+'_attr,sizeof('+n+'_tiles)/16u,'+g.attr[0].length+','+g.attr.length+'}';
+ });
+ save(name+'_tiles',content+'static const Strip '+name+'[]={\n'+table.join(',\n')+'\n};\n');
+}
+collection('drill',drill,0);
+const consoleStrips=[];
+{
+ const g=strip(),{box,line,disk,dot}=g;
+ gold(g,8,12);gold(g,1,4);gold(g,16,19);
+ for(let x=0;x<160;x+=8){
+  box(x,0,x+6,15,1);box(x+1,1,x+5,13,0);line(x+1,1,x+5,1,2);dot(x+3,4,3);
+  line(x,8,x+6,8,1);dot(x+3,10,3);
+ }
+ for(let x of [9,129]){
+  for(let j=0;j<3;j++)for(let k=0;k<3-j;k++){
+   let a=x+8*k+4*j,b=13-j*4;
+   box(a,b-1,a+6,b,2);line(a+1,b-2,a+5,b-2,3);
+  }
+ }
+ disk(79,7,11,0);disk(79,7,9,2);disk(79,7,8,1);disk(79,7,6,3);disk(79,7,5,0);
+ for(let i=0;i<6;i++)line(79,7,79+5*Math.cos(i*1.047),7+5*Math.sin(i*1.047),2);
+ disk(79,7,2,3);
+ consoleStrips.push(g);
+}
+{
+ const g=strip(),{disk,box,line,star,stars,dot}=g;
+ stars(41);star(26,4);star(116,6);gold(g,8,12);
+ for(let x=0;x<160;x++){
+  if(x>=64&&x<96)continue;
+  const y=9+Math.round(Math.sin(x*.03)*5);
+  line(x,y,x,15,1);dot(x,y,3);dot(x,y+1,2);
+ }
+ line(48,9,72,9,2);line(57,11,72,11,3);box(70,3,80,12,2);disk(81,8,6,2);
+ box(73,3,76,12,1);line(71,3,83,3,3);disk(81,7,4,0);disk(81,7,3,1);
+ line(81,5,79,7,3);line(82,5,79,8,2);line(71,5,71,10,3);
+ consoleStrips.push(g);
+}
+{
+ const g=strip(40),{stars,star,line,box,disk,dot,random}=g;
+ stars(72);gold(g,2,7);world(g,35,20,14);
+ for(let x=10;x<60;x++){
+  let y=27-(x-10)*.3;dot(x,y,3);dot(x,y+1,2);
+ }
+ for(let i=0;i<4;i++)star(70+i*8,5+i*3);
+ // Radio telescope on the ridge.
+ for(let x=0;x<160;x++){
+  const y=36+Math.round(2*Math.cos(x*.13))-random(3);
+  line(x,y,x,39,1);dot(x,y,2);
+ }
+ polygon(g,1,99,20,137,3,128,21,115,26);
+ line(99,20,137,3,3);line(99,21,137,4,2);
+ line(118,12,113,3,2);line(100,19,113,3,1);line(113,3,133,5,1);star(113,3);
+ line(115,25,110,36,2);line(123,23,128,36,2);box(106,33,131,39,1);
+ for(let x=109;x<129;x+=4)line(x,35,x+1,35,3);
+ consoleStrips.push(g);
+}
+{
+ const g=strip(8,80),{line,box,dot}=g;
+ for(let x=0;x<80;x+=8){
+  line(x,1,x,6,1);line(x+2,1,x+5,1,1);line(x+2,6,x+5,6,1);
+  let y=[2,4,3,1,2][x/8%5];box(x+2,y,x+5,y+1,2);line(x+2,y,x+4,y,3);
+ }
+ gold(g,2,3);gold(g,7,8);consoleStrips.push(g);
+}
+{
+ const g=strip(8),{line,stars,star}=g;stars(31);
+ for(let i=0;i<3;i++){
+  line(0,2+i*2,30-i*6,2+i*2,1);line(159,2+i*2,129+i*6,2+i*2,1);
+ }
+ for(let x of [50,109]){
+  let d=x<80?1:-1;
+  polygon(g,2,x-8*d,0,x+10*d,4,x-8*d,8,x-5*d,4);line(x-16*d,4,x+7*d,4,3);
+ }
+ gold(g,12,16);gold(g,9,11);star(79,3);consoleStrips.push(g);
+}
+{
+ const g=strip(40,16),{line,box,disk,dot}=g;
+ box(6,0,8,6,2);box(4,2,10,4,2);dot(7,3,3);
+ for(let i of [11,19]){
+  let d=i==11?1:-1;
+  line(4,i,10,i,3);
+  for(let j=0;j<4;j++)line(7+d*j,i-3+j,7+d*j,i+3-j,2);
+ }
+ box(4,24,10,30,2);box(5,24,8,25,0);box(5,27,9,30,0);line(6,28,6,29,3);
+ for(let i=33;i<39;i+=2){line(4,i,10,i,2);dot(4,i,3)}
+ g.attr[1].fill(3);g.attr[2].fill(4);consoleStrips.push(g);
+}
+collection('station',consoleStrips,10);
+// Compact switches have distinct silhouettes and legible labels without color.
+{
+ const g=canvas(24,16),{dot,box,line}=g;
+ const letters={O:[14,17,17,17,14],F:[31,16,30,16,16],N:[17,25,21,19,17]};
+ for(let i=0;i<2;i++){
+  const y=i*8;
+  box(1,y+1,22,y+5,1);line(2,y,21,y,1);line(2,y+6,21,y+6,1);
+  [...(i?'ON':'OFF')].forEach((c,j)=>letters[c].forEach((bits,v)=>{
+   for(let k=0;k<5;k++)if(bits&(16>>k))dot(3+j*6+k,y+1+v,3);
+  }));
+  if(i)box(17,y+2,19,y+4,2);
+ }
+ save('switch_tiles',g.pack('switches',32));
+}

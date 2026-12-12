@@ -10,6 +10,9 @@
 #include <stdio.h>
 #include "cinematic.h"
 #include "ui_colors.h"
+#include "approach.h"
+#include "ui_controls.h"
+#include "console_art.h"
 #include "save_codec.h"
 #include "title_art_tiles.h"
 #define SPACE RGB(2,4,10)
@@ -116,17 +119,25 @@ void st_title_art_paint(uint8_t prompt) __banked {
  * never replaced without the original explicit confirmation. */
 void st_draw_title_menu(uint8_t status,uint8_t failed,uint8_t slot,uint8_t sound) __banked {
     st_ui_colors_begin(1u);
-    gotoxy(4u,1u);printf("CAREER MENU");
+    st_console_heading(1u,ST_HEAD_MENU);
     st_ui_color_row(1u,ST_UI_HEADING);
     gotoxy(1u,3u);printf("Active slot: %u",(unsigned)slot);
     gotoxy(1u,5u);printf("START: NEW GAME");
-    gotoxy(1u,7u);printf(failed?"SAVE UNREADABLE":status==ST_SAVE_RESULT?"A: LAST RESULT":status?"A: CONTINUE":"No saved career");
-    gotoxy(1u,9u);printf("SELECT: COMMANDER");
-    gotoxy(1u,10u);printf("UP: CAREER SLOTS");
-    gotoxy(1u,11u);printf("DOWN: RANKINGS");
-    gotoxy(1u,12u);printf("RIGHT: GUIDE");
-    gotoxy(1u,14u);printf(sound?"B: SOUND ON":"B: SOUND OFF");
+    gotoxy(1u,7u);printf(failed?"SAVE UNREADABLE":status==ST_SAVE_RESULT?"  LAST RESULT":status?"  CONTINUE":"No saved career");
+    gotoxy(1u,8u);printf("SELECT: COMMANDER");
+    gotoxy(1u,9u);printf("UP: CAREER SLOTS");
+    gotoxy(1u,10u);printf("DOWN: RANKINGS");
+    gotoxy(1u,11u);printf("RIGHT: GUIDE");
+    gotoxy(1u,12u);printf(sound?"  SOUND ON":"  SOUND OFF");
     gotoxy(1u,17u);printf("LEFT: TITLE");
+    st_ui_load_caps();
+    if(status && !failed)set_bkg_tile_xy(1u,7u,ST_CTL_A_TILE);
+    set_bkg_tile_xy(1u,12u,ST_CTL_B_TILE);
+    st_ui_color_row(3u,ST_UI_INFO);
+    st_ui_color_row(5u,ST_UI_HEADING);
+    st_ui_color_row(7u,failed?ST_UI_DANGER:status?ST_UI_GOOD:ST_UI_INFO);
+    st_ui_color_row(12u,ST_UI_CAUTION);
+    st_sunset(13u);
     st_ui_color_row(17u,ST_UI_INFO);
 }
 #endif

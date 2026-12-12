@@ -11,6 +11,7 @@
 #include "bank_ui.h"
 #include "bank_rules.h"
 #include "ui_colors.h"
+#include "approach.h"
 #include "recovery.h"
 #include "ui_input.h"
 #ifndef ST_BANK_LEDGER_REFERENCE
@@ -92,7 +93,7 @@ uint8_t st_bank_edit_commit(STGame *g,const STBankAmount *edit) ST_GAME_BANKED {
     return changed?(edit->repay?2u:1u):0u;
 }
 /* The main bank is an illustrated location, not a second menu step.
- * Only the existing amount/coverage pages retain their dense layout. */
+ * The detail pages keep the ledger field positions. */
 static void hall_color(uint8_t row,uint8_t role){
     fill_bkg_rect_attributes(1u,row,18u,1u,role);
     VBK_REG=VBK_TILES;
@@ -197,7 +198,7 @@ void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
 #endif
 void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKED {
     st_finance_begin(st_system_names[g->current]);
-    st_console_rule(2u,ST_UI_INFO);
+    st_panel(ST_VAULT,1u);
 #ifdef ST_BANK_MEDIUM_HEADINGS
     st_finance_medium_heading(edit->repay?"REPAY DEBT":"BORROW CREDITS");
 #else
@@ -221,7 +222,7 @@ void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKE
 /* Keep insurance display with the other infrequent bank screens. */
 void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     st_finance_begin(st_system_names[g->current]);
-    st_console_rule(2u,ST_UI_INFO);
+    st_panel(ST_CAPSULE,1u);
 #ifdef ST_BANK_MEDIUM_HEADINGS
     st_finance_medium_heading("SHIP COVERAGE");
 #else

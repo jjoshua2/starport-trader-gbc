@@ -23,7 +23,7 @@ void st_console_heading(uint8_t row,uint8_t heading) ST_GAME_BANKED {
         "PERSONNEL ROSTER","COMBAT OPTIONS","PRICE COMPARISON","TRACK DESTINATION",
         "NEW COMMANDER","SPACE ENCOUNTER",
         "CAPTAIN SETTINGS","FLIGHT CONTROLS","CREDITS & LICENSE",
-        "CAREER COMPLETE","SHIP DESTROYED"
+        "CAREER COMPLETE","SHIP DESTROYED","CAREER MENU"
     };
     const char *title;
     uint8_t x;
