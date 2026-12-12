@@ -42,6 +42,22 @@ Early chart entry averaged 19.57 → 16.14 frames. On the trade chart, backgroun
 
 Warps averaged 16.33 → 14.44 frames, down from 19.44 at `1016522`. The daily market pass uses the existing bounded random draws in the same order. Each uninterrupted travel scan reads the engineer skill once. Ordinary purchase premiums use a 16-bit product with a wide fallback. All 786,420 positive price and skill pairs matched the previous formula. The nine routes matched the original displays and complete cartridges. All 32 new careers matched the original save records, with mean startup of 1.144 seconds. The 512 KiB build also passed nine warps and fourteen chart entries at the normal gameplay clock. Chromatic tests remain open.
 
+### Market response and cartridge checks
+
+Compared with `534241f` in PyBoy on the full-size double-speed ROM. Results are mean frames from input through the last display change. The 192 actions in eight saves matched the full background maps, attributes, pixels and saved cartridges, including a crop failure with a quote on only one tab.
+
+| Action | Samples | Before | After |
+| --- | ---: | ---: | ---: |
+| Open the market | 8 | 5.25 | 4.00 |
+| Switch Buy/Sell | 75 | 5.00 | 2.07 |
+| Open quantity | 35 | 5.66 | 4.23 |
+| Cancel to prices | 24 | 5.17 | 4.00 |
+| Buy, sell or dump and return | 9 | 6.00 | 4.22 |
+
+The market keeps its icon and name columns on a tab switch. It updates event markers and colors even when only one side has a quote. Eight Right taps at two frames down and two released changed tabs eight times, up from four. All 11 refused actions kept the screen intact and still played the denial cue. Run `python scripts/emulator_market_response.py CANDIDATE.gbc BASELINE.gbc build/career-replay-planner`. With `--normal`, the compact 512 KiB build keeps its row renderer and averaged 9.72 → 8.68 frames per switch.
+
+The CRC loop reads the same table in alternating order for pairs of bytes. Nine manual saves averaged 7.00 → 6.67 frames and five of nine warps gained one frame, reducing the nine-route mean to 13.89 frames. The order of SRAM writes and the save format are unchanged. The power-cut test samples every frame and uses the matching ROM symbols to capture the instant after the target record is invalidated. Across 23 cold boots it checked 13 distinct interrupted snapshots. Both normal-speed partial chart tests reached every required six-tile publication boundary by varying the Continue hold when adjacent input samples skipped a boundary. Physical cartridge checks remain open.
+
 ## Four-channel soundtrack candidate
 
 The wave channel refreshes its length counter on ties. The emulator checks the sounding bass frames in one complete loop of every theme against the notes and rests in the score.
