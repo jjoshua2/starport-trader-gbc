@@ -9,6 +9,20 @@ The December 3, 2026 software-accepted playtest checkpoint is merged main `5874e
 
 Use the package's **tested merge SHA**, not the different but tree-identical main commit, when matching the acceptance record. See issue #1 for later candidates. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Neither the experimental permanent-double-speed branch nor the opt-in moon finale is in this checkpoint; later runtime changes require exact combined acceptance again. No physical acceptance or public v1 release is implied.
 
+## Awards and captain history (achievement review only)
+
+- Check both clock settings on the same revision. Review the integrated
+  ROM bank report, two CRC records per player, and fifth-moon power cuts.
+  Verify the packaged double-speed ROM hash against the tested image.
+
+- [ ] On a Chromatic, confirm the fifth moon victory survives a reboot with Living Legend, one new ranking and 25 starting points. Resume a 25-point career and check the other three players' saves.
+- [ ] On a Chromatic, verify that a reactor rescue earns Second Chance and leaves Through the Gate locked. Check that Millionaire survives spending after a qualifying legacy payout and a reboot.
+- [ ] Retire a bonus-point captain, start a Classic career and reboot. Check that the NG+ name is reserved in that player slot and available in an unused slot.
+
+## Illustrated briefings (achievement review only)
+
+- [ ] Review the ten native screens on a Chromatic. Check the Level hint, locked Impossible, first and repeat Hard+ offers, and the A/B labels. Confirm that browsing leaves skills and difficulty intact and cancellation preserves the offer and all four saves.
+
 ## Encounter and ending regression coverage
 
 - Check manual coasting through a complete idle cycle, the scanline limit, engine pulse, single action and unchanged save in `emulator_continuous_combat.py`.
@@ -16,6 +30,9 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 - Compare the entire restored port after traffic exits in `emulator_smoke.py`. Check the report inset, supply display and return from options in `emulator_port_test.py`.
 
 ## Software evidence
+
+The [merchant](MERCHANT_OPENING.md), [bounty hunter](BOUNTY_HUNTER.md) and [pirate and explorer](SPECIALIST_STRATEGIES.md) benchmarks measure automated play only. Family observations remain a separate release check under #257.
+
 - [x] Original GPL source/attribution and two approved commodity display renames.
 - [x] Original 120-system galaxy, 17 governments, 10 commodities, six directional wormholes and five difficulty levels.
 - [x] Source market/ship/equipment data comparison; host arithmetic, travel, bank, stock, cargo and crew regression tests.
@@ -43,7 +60,8 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 - [ ] On Chromatic, press B as soon as the port appears after Continue, tap B again on a dense chart, and check music and controls through a quiet arrival and an encounter.
 - [x] [Market response and cartridge checks](STATUS.md#market-response-and-cartridge-checks) against `534241f`. Compare rapid tab presses, refused actions, purchases, sales, dumps, interrupted commits and cold recovery.
 - [ ] Repeat rapid Buy/Sell and quantity taps on Chromatic, check a disrupted price after switching sides, and reload after a manual save.
-- [ ] Final source/quest exception audit. No speculative NG+ content in v1.
+- [ ] Achievement/NG+ review (#174): pass the integrated native controller suite at both loading-only and production double-speed clocks; verify the separate review cartridge package and its actual CRC-record/bank budgets. Do not confuse this experimental package with v1 acceptance or reuse ordinary preview SRAM. Keep physical inspection and final owner approval outstanding.
+- [ ] Final source/quest exception audit. Keep Classic parity and explicit challenge-only rule changes.
 - [ ] Run the [V1 software acceptance workflow](../.github/workflows/release-acceptance.yml) on the chosen exact final revision (Actions → V1 software acceptance → Run workflow). It invokes all eight standard and extended checks at one SHA, validates the full expected career matrices and exact ROM/source bundle, and emits a commit-bound software-only acceptance record. The record is not a physical pass or release tag.
 - [ ] Run `python scripts/verify_generated_art.py` to verify the generated headers, quest C sources and Make fragment. Review [source and asset provenance](ASSET_PROVENANCE.md) for the exact final revision, verify accessible in-game credits, original artwork exclusion, license, source archive and SHA-256. Public publication follows the hardware gate; upstream courtesy notification is not recorded.
 - [ ] Before programming, use the read-only [candidate preflight](CHROMATIC_TEST.md#before-programming-match-the-software-accepted-candidate) to match the downloaded ROM/source package to its exact aggregate software acceptance record. Preserve the verified package and result with the tester's notes.

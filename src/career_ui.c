@@ -101,7 +101,11 @@ void st_draw_rankings(const STHighScores *scores) __banked{
     set_bkg_palette(ST_UI_INFO,1u,retired);
     set_bkg_palette(ST_UI_CAUTION,1u,victory);
     set_bkg_palette(ST_UI_DANGER,1u,lost);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    gotoxy(1u,0u);printf("SEL: ACHIEVEMENTS");
+#else
     st_console_rule(0u,0u);
+#endif
     st_console_heading(1u,ST_HEAD_RANK);
     st_ui_color_row(1u,ST_UI_HEADING);
     for(i=0;i<ST_SCORE_HIGHSCORES;i++){
@@ -123,7 +127,11 @@ void st_draw_rankings(const STHighScores *scores) __banked{
             st_console_rule(row+2u,0u);
         }
     }
+#ifdef ST_ACHIEVEMENT_REVIEW
+    gotoxy(0,17);printf("R: NG+  B: Back");
+#else
     st_ui_action_footer(ST_CTL_DONE,ST_CTL_TITLE,7u);
+#endif
 }
 
 
@@ -211,6 +219,10 @@ void st_draw_career(const STGame *game,uint8_t retire) __banked {
             st_ui_color_row(15u,ST_UI_DANGER);
             st_ui_action_footer(ST_CTL_CONFIRM,ST_CTL_CANCEL,7u);
         }else{
+#ifdef ST_ACHIEVEMENT_REVIEW
+            gotoxy(1,13);printf("Left: Achievements");
+            st_ui_color_row(13u,ST_UI_INFO);
+#endif
             gotoxy(1,14);printf("Right:  Stats");
             gotoxy(1,15);printf("Select: Quest log");
             st_ui_color_row(14u,ST_UI_INFO);

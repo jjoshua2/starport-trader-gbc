@@ -2,6 +2,31 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## New Game Plus cartridge review (#79)
+
+Build with `make ACHIEVEMENT_REVIEW=1 ROM=build/achievement-integrated-review.gbc`.
+Keep a separate save for this cartridge. The ordinary build still uses the
+Classic format. The review build puts banking and trade quantity rules in
+ROM bank 94 and keeps the expanded allocation controls in bank 30. Its
+fifth-moon test samples the instant the old copy becomes invalid as well
+as each distinct frame during the save.
+
+## Fifth moon victory (achievement review only)
+
+The NG+ controller test now starts the fourth player at Utopia with four prior wins and a 24-point captain. At both clock settings, PyBoy restored that career from every distinct interrupted save observed at frame boundaries. Retrying each claim produced the same 32 KiB of cartridge data as the uninterrupted win. The completed save unlocked Living Legend and 25 starting points together, with one NG+ score. A new 25-point career resumed and retired without changing the Classic board or the other three players' data. The earlier wins and arrival at Utopia are seeded. Hardware checks remain open.
+
+## Awards and captain history (achievement review only)
+
+A reactor meltdown ends a wormhole trip without earning Through the Gate. A captain who survives in an escape pod earns Second Chance. A legacy report now counts toward wealth achievements as soon as the player collects the reward, even if the next purchase takes them below the threshold. The name picker reserves all three NG+ ranking names for the selected player. The save format is unchanged.
+
+Host tests cover eight combinations of contact, pod and reactor state, including a reload during the encounter. They also cover reaching 1,000,000 net worth, buying a newspaper and reloading. In PyBoy, a retired captain's name stayed reserved after a Classic replacement and reboot. Rejecting the duplicate left cartridge data unchanged. Chromatic verification remains open.
+
+## Illustrated commander briefings (achievement review only)
+
+On the Level row, Select opens a read-only guide to all five Classic difficulties. Left and Right browse, A advances and B restores setup. A locked Impossible card explains the moon requirement. Elsewhere in setup, Select still edits the commander name.
+
+The preflight review shows the selected scenario, its effects and the level used for NG+ rankings. Hard+ labels the draw as new or previously discovered. The ten original 160×48 scenes are generated from `scripts/build_briefings.py` in banks 91 and 92. The renderer uses bank 93. Rules, save format and unlocks are unchanged.
+
 ## Manual encounters and career scenes
 
 Manual encounters place the two catalog ships on separate flight paths over
@@ -195,6 +220,18 @@ remote, local and wormhole routes, switching and clearing a target,
 cursor boundaries and unchanged SRAM. The cold starting-port search
 now runs in bank 2. The December 12 production build has 476 bytes of
 contiguous tail space in bank 0 and 1,238 bytes in bank 2.
+
+## Pirate and explorer benchmarks (#137)
+
+On 500 matched Impossible starts, the [raider, smuggler and quest runner](SPECIALIST_STRATEGIES.md) won 486, 482 and 469 times respectively within 1,000 voyages. The comparison also measures role outcomes, shorter budgets and 20–25 points on Impossible+ v2. The competitive simulator now searches for the artifact buyer and the Scarab using clues. Production rules and saves are unchanged.
+
+## Navy benchmark (#137)
+
+The [optional bounty hunter](BOUNTY_HUNTER.md) won 484 of 500 Impossible careers within 1,000 voyages. Of those winners, 479 collected a pirate bounty. The comparison uses 20 points and the same seeds for the Navy and merchant controls. The change is confined to the host simulator.
+
+## Merchant benchmark (#137)
+
+The [optional merchant strategy](MERCHANT_OPENING.md) won 407 of 500 Classic Impossible careers within 300 voyages and 487 within 1,000. The previous strategy won 53 and 254 on the same seeds. This host benchmark used the default 20-point build.
 
 ## Latest verified software baseline
 

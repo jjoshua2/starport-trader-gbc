@@ -1,0 +1,60 @@
+name: Experimental informed merchant strategy
+on:
+  pull_request:
+    paths:
+      - 'tests/test_playthrough.c'
+      - 'scripts/summarize_recovery_policy.py'
+      - '.github/workflows/informed-growth.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -j4 CC=${{ matrix.compiler }} build/test_playthrough
+      - run: build/test_playthrough --recovery-self-test
+      - run: build/test_playthrough --competitive --informed-growth --seed 103400 --seeds 5 --max-voyages 200 --max-days 350 --save-every 53 --corrupt-every 3 > /tmp/informed.jsonl
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: merchant20, skills: '10,1,5,4', budget: 20, seed: 103000}
+          - {name: merchant22, skills: '10,1,7,4', budget: 22, seed: 103000}
+          - {name: trader25, skills: '10,1,10,4', budget: 25, seed: 103000}
+          - {name: engineer25, skills: '10,1,5,9', budget: 25, seed: 103000}
+          - {name: balanced25, skills: '10,1,7,7', budget: 25, seed: 103000}
+          - {name: pilot9_25, skills: '9,1,7,8', budget: 25, seed: 103000}
+          - {name: trader25-validation, skills: '10,1,10,4', budget: 25, seed: 104000}
+          - {name: engineer25-validation, skills: '10,1,5,9', budget: 25, seed: 104000}
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -j4 build/test_playthrough-lab
+      - name: Compare adaptive and informed merchants on matched fresh galaxies
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/informed
+          args=(--competitive --diagnose-stalls --policy merchant --skills "${{ matrix.skills }}" --skill-budget ${{ matrix.budget }} --seed ${{ matrix.seed }} --seeds 150 --max-voyages 1000 --max-days 1500 --max-commands 100000 --save-every 0 --corrupt-every 0)
+          for mode in impossible impossible-plus-v2; do
+            case "$mode" in
+              impossible) challenge=(--difficulty 4);;
+              *) challenge=(--challenge "$mode");;
+            esac
+            build/test_playthrough-lab "${args[@]}" "${challenge[@]}" --adaptive-growth > "build/informed/$mode-v5.jsonl"
+            build/test_playthrough-lab "${args[@]}" "${challenge[@]}" --informed-growth > "build/informed/$mode-v6.jsonl"
+            echo "MODE $mode" | tee -a build/informed/summary.txt
+            python3 scripts/summarize_recovery_policy.py "build/informed/$mode-v5.jsonl" "build/informed/$mode-v6.jsonl" --revisions 5 6 | tee -a build/informed/summary.txt
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: informed-${{ matrix.name }}
+          path: build/informed/

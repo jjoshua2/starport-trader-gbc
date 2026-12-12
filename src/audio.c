@@ -10,7 +10,7 @@ enum {
     C2, Cs2, D2, Eb2, E2, F2, Fs2, G2, Ab2, A2, Bb2, B2,
     C3, Cs3, D3, Eb3, E3, F3, Fs3, G3, Ab3, A3, Bb3, B3,
     C4, Cs4, D4, Eb4, E4, F4, Fs4, G4, Ab4, A4, Bb4, B4,
-    C5, Cs5, D5, Eb5, E5, F5, Fs5, G5, Ab5, A5, Bb5, B5
+    C5, Cs5, D5, Eb5, E5, F5, Fs5, G5, Ab5, A5, Bb5, B5, C6
 };
 
 /* Round 2048 - 131072 / f once, with A4 = 440 Hz. Wave indexes
@@ -20,7 +20,7 @@ static const uint16_t periods[] = {
     44, 157, 263, 363, 457, 547, 631, 711, 786, 856, 923, 986,
     1046, 1102, 1155, 1205, 1253, 1297, 1339, 1379, 1417, 1452, 1486, 1517,
     1547, 1575, 1602, 1627, 1650, 1673, 1694, 1714, 1732, 1750, 1767, 1783,
-    1798, 1812, 1825, 1837, 1849, 1860, 1871, 1881, 1890, 1899, 1907, 1915
+    1798, 1812, 1825, 1837, 1849, 1860, 1871, 1881, 1890, 1899, 1907, 1915, 1923
 };
 
 /* Pulse 2 patches. Duration in VBlanks, duty in the upper two bits.
@@ -236,6 +236,13 @@ static void tick_effect(void) NONBANKED {
     if (remaining && !--remaining) fire_step();
 }
 
+#if defined(ST_ACHIEVEMENT_REVIEW) || defined(ST_ACHIEVEMENT_UI_FIXTURE)
+/* Original rising achievement fanfare, on the separate effects channel. */
+static const STFx achievement[] = {
+    BELL(C5,5,0x62), BELL(E5,5,0x62), BELL(G5,5,0x62), BELL(C6,14,0x64)
+};
+#endif
+
 /* Hardware-length noise layers in 256 Hz ticks. */
 #define CUE(n,l,e,p) {n, sizeof(n)/sizeof(STFx), l, e, p}
 static const STCue cues[ST_AUDIO_CUE_COUNT] = {
@@ -260,6 +267,9 @@ static const STCue cues[ST_AUDIO_CUE_COUNT] = {
     CUE(jackpot,0,0,0), CUE(failed,0,0,0), CUE(singularity,53,0x43,0x58),
     CUE(pod,13,0x43,0x4b), CUE(switch_on,0,0,0), CUE(switch_off,0,0,0),
     CUE(retire,0,0,0), CUE(moon,0,0,0)
+#if defined(ST_ACHIEVEMENT_REVIEW) || defined(ST_ACHIEVEMENT_UI_FIXTURE)
+    , CUE(achievement,0,0,0)
+#endif
 };
 
 #include "audio_score.h"

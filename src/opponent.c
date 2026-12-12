@@ -6,6 +6,13 @@
 #pragma bank 4
 #endif
 #include "opponent.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "scenario_rules.h"
+static uint8_t scenario_combat(const STOpponentParams *p){
+    if(p->scenario==ST_RULE_WARZONE)return p->kind==ST_ENC_PIRATE && st_politics[p->politics].pirates>=4u;
+    return p->scenario==ST_RULE_IMPOSSIBLE_PLUS && (p->kind==ST_ENC_PIRATE || p->kind==ST_ENC_POLICE);
+}
+#endif
 #include <string.h>
 #ifdef ST_CHALLENGE_LAB
 #include "challenge_lab.h"
@@ -89,6 +96,8 @@ uint16_t st_enc_ship_trials(const STOpponentParams *p) ST_OPP_BANKED {
     if(p->kind==ST_ENC_MANTIS)tries=1+p->difficulty;
 #ifdef ST_CHALLENGE_LAB
     if(st_lab_applies(p))tries+=st_lab_profile->ship_trials;
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+    if(scenario_combat(p))++tries;
 #endif
     if(tries<1)tries=1;
     if(tries>2000)tries=2000;
@@ -108,11 +117,18 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
     int32_t gear_tries;
     uint16_t choose_tries,t,rejections=0;
     uint8_t type=0,i,j,count,bonus;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    uint8_t tougher,fill;
+#endif
     const STShipType *type_def;
     uint16_t bays,stock_total;
     if(!out || !p || !roll || p->difficulty>4u || p->politics>=ST_POLITICS ||
        p->kind<ST_ENC_PIRATE || p->kind>ST_ENC_MANTIS)return 0;
 
+#ifdef ST_ACHIEVEMENT_REVIEW
+    tougher=scenario_combat(p);
+    fill=tougher && p->scenario==ST_RULE_WARZONE && p->difficulty<4u;
+#endif
     memset(out,0,sizeof(*out));
     for(i=0;i<ST_SLOTS;i++){
         out->ship.weapon[i]=-1;out->ship.shield[i]=-1;
@@ -131,6 +147,11 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
             if(st_lab_applies(p) && st_lab_profile->exact_ship_weights)
                 selected=st_lab_ship_roll((uint8_t)rnd(roll,rng,100u));
             else
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+            if(tougher){
+                uint8_t die=(uint8_t)rnd(roll,rng,100u);
+                selected=die==99u?ST_BUYABLE_SHIPS-1u:st_enc_catalog_roll(ST_OPP_ROLL_SHIP,die+1u);
+            }else
 #endif
                 selected=select_ship(roll,rng);
             if(p->kind==ST_ENC_MANTIS || permitted_ship(selected,p,bonus))found=1;
@@ -146,6 +167,8 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
     if(p->kind==ST_ENC_MANTIS)gear_tries=1+p->difficulty;
 #ifdef ST_CHALLENGE_LAB
     if(st_lab_applies(p))gear_tries+=st_lab_profile->gear_trials;
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+    if(tougher)++gear_tries;
 #endif
     if(gear_tries<1)gear_tries=1;
     if(gear_tries>2000)gear_tries=2000;
@@ -162,6 +185,8 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
 #ifdef ST_CHALLENGE_LAB
     if(st_lab_applies(p) && st_lab_profile->fill_percent && count<type_def->gadget_slots &&
        rnd(roll,rng,100u)<st_lab_profile->fill_percent)++count;
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+    if(fill && count<type_def->gadget_slots && rnd(roll,rng,100u)<25u)++count;
 #endif
     if(count>ST_SLOTS)return 0;
     for(i=0;i<count;i++){
@@ -214,6 +239,8 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
 #ifdef ST_CHALLENGE_LAB
     if(st_lab_applies(p) && st_lab_profile->fill_percent && count<type_def->weapon_slots &&
        rnd(roll,rng,100u)<st_lab_profile->fill_percent)++count;
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+    if(fill && count<type_def->weapon_slots && rnd(roll,rng,100u)<25u)++count;
 #endif
     if(count>ST_SLOTS)return 0;
     for(i=0;i<count;i++){
@@ -236,6 +263,8 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
 #ifdef ST_CHALLENGE_LAB
     if(st_lab_applies(p) && st_lab_profile->fill_percent && count<type_def->shield_slots &&
        rnd(roll,rng,100u)<st_lab_profile->fill_percent)++count;
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+    if(fill && count<type_def->shield_slots && rnd(roll,rng,100u)<25u)++count;
 #endif
     if(count>ST_SLOTS)return 0;
     for(i=0;i<count;i++){
@@ -303,6 +332,10 @@ uint8_t st_enc_generate_opponent(STOpponent *out,const STOpponentParams *p,
         out->ship.pilot+=st_lab_profile->crew_bonus;
         out->ship.fighter+=st_lab_profile->crew_bonus;
         out->ship.engineer+=st_lab_profile->crew_bonus;
+    }
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+    if(tougher && p->scenario==ST_RULE_IMPOSSIBLE_PLUS){
+        ++out->ship.pilot;++out->ship.fighter;++out->ship.engineer;
     }
 #endif
     return 1;

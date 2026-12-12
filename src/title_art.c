@@ -123,7 +123,11 @@ void st_draw_title_menu(uint8_t status,uint8_t failed,uint8_t slot,uint8_t sound
     gotoxy(1u,7u);printf(failed?"SAVE UNREADABLE":status==ST_SAVE_RESULT?"A: LAST RESULT":status?"A: CONTINUE":"No saved career");
     gotoxy(1u,9u);printf("SELECT: COMMANDER");
     gotoxy(1u,10u);printf("UP: CAREER SLOTS");
+#ifdef ST_ACHIEVEMENT_REVIEW
+    gotoxy(1u,11u);printf("DOWN: RECORDS");
+#else
     gotoxy(1u,11u);printf("DOWN: RANKINGS");
+#endif
     gotoxy(1u,12u);printf("RIGHT: GUIDE");
     gotoxy(1u,14u);printf(sound?"B: SOUND ON":"B: SOUND OFF");
     gotoxy(1u,17u);printf("LEFT: TITLE");

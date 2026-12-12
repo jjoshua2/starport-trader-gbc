@@ -26,7 +26,7 @@ uint8_t st_map_reachable_set(const STGame *game,uint8_t bits[ST_MAP_REACHABLE_BY
 /* Public galactic-chart metadata: the Palm original displays technology
  * even for unvisited/out-of-range systems (WarpFormEvent.c DrawGalaxy).
  * No resource, current market event, stock, prices or quest data is read. */
-enum { ST_MAP_VIEW_ROUTE, ST_MAP_VIEW_TECH };
+enum { ST_MAP_VIEW_ROUTE, ST_MAP_VIEW_TECH, ST_MAP_VIEW_EXPLORE };
 #define ST_MAP_TECH_MIXED 9u
 static inline uint8_t st_map_tech_code(const STGame *g,uint8_t world){
     return g && world<ST_SYSTEMS && g->galaxy.systems[world].market.tech<ST_TECH_LEVELS?

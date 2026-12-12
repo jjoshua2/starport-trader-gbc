@@ -6,6 +6,9 @@
  * Port diverges until full ship/skill/quest/pirate systems have been added.
  */
 #include "game.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "scenario_rules.h"
+#endif
 #ifdef ST_CHALLENGE_LAB
 #include "challenge_lab.h"
 #endif
@@ -36,6 +39,13 @@ static uint16_t clean_quote(const STGame *g,uint8_t good){
                       ((g->criminal_quote_bits>>good)&1u));
 }
 static uint16_t buy_quote(const STGame *g,int32_t base,int32_t sell){
+#ifdef ST_CHALLENGE_LAB
+    int32_t buy=(base*(int32_t)(113u-g->trader_skill
+#ifdef ST_CHALLENGE_LAB
+        +((st_lab_mask()&ST_LAB_TRADE_WAR)?3u:0u)
+#endif
+        ))/100L;
+#else
     int32_t buy;
     /* floor(base*(100+premium)/100) = base + floor(base*premium/100).
      * A legal trader has a 1..12 percent premium. Use a word product
@@ -43,6 +53,7 @@ static uint16_t buy_quote(const STGame *g,int32_t base,int32_t sell){
     if((uint32_t)base<=UINT16_MAX/12u && g->trader_skill>=1u && g->trader_skill<=12u)
         buy=base+((uint16_t)base*(13u-g->trader_skill))/100u;
     else buy=(base*(int32_t)(113u-g->trader_skill))/100L;
+#endif
     if(buy<=sell)buy=sell+1L;
     return (uint16_t)buy;
 }
@@ -106,6 +117,9 @@ void st_game_quotes(STGame *g) ST_GAME_BANKED {
             g->sell_price[i]=(uint16_t)sell;
             if(g->police_score < -5)record_rounding(g,i,(uint16_t)price);
             if(market.tech<st_goods[i].tech_production ||
+#ifdef ST_CHALLENGE_LAB
+               !st_lab_export_allowed(g->galaxy.systems[g->current].x,i) ||
+#endif
                (i==ST_GOOD_CRYSTALS && !st_politics[market.politics].crystals_ok) ||
                (i==ST_GOOD_BLASTERS && !st_politics[market.politics].blasters_ok)){
                 g->buy_price[i]=0;
@@ -147,6 +161,17 @@ uint8_t st_game_new(STGame *g,uint32_t seed,uint8_t difficulty) ST_GAME_BANKED {
 }
 uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
                               uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer) ST_GAME_BANKED {
+#ifdef ST_ACHIEVEMENT_REVIEW
+    return st_game_new_commander_budget(g,seed,difficulty,pilot,fighter,trader,engineer,20u);
+}
+uint8_t st_game_new_commander_budget(STGame *g,uint32_t seed,uint8_t difficulty,
+    uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer,uint8_t budget) ST_GAME_BANKED {
+    return st_game_new_commander_scenario(g,seed,difficulty,pilot,fighter,trader,engineer,budget,ST_RULE_CLASSIC);
+}
+uint8_t st_game_new_commander_scenario(STGame *g,uint32_t seed,uint8_t difficulty,
+    uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer,uint8_t budget,uint8_t rule) ST_GAME_BANKED {
+    if(budget<20u || budget>25u || !st_scenario_valid(rule) || (rule==ST_RULE_IMPOSSIBLE_PLUS && difficulty!=4u))return 0u;
+#endif
     uint8_t start;
     if(!g || difficulty>=ST_DIFFICULTIES)return 0;
     if(pilot<1u || pilot>10u || fighter<1u || fighter>10u ||
@@ -154,6 +179,8 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
        (uint16_t)pilot+fighter+trader+engineer!=
 #ifdef ST_CHALLENGE_LAB
            st_lab_skill_budget
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+           budget
 #else
            20u
 #endif
@@ -162,6 +189,9 @@ uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
     strcpy(g->commander_name,"COMMANDER");
     g->preferences=ST_PREF_DEFAULT;
     if(!st_generate_galaxy(&g->galaxy,seed,difficulty))return 0;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    g->galaxy.scenario=rule;
+#endif
     start=st_find_start(&g->galaxy);
     if(start>=ST_SYSTEMS)return 0;
     g->current=start;g->credits=1000UL;st_game_mark_visited(g,start);
@@ -205,6 +235,10 @@ uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     /* Palm Cargo.c: only debt strictly above the ceiling bars a port purchase. */
     if(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL)return ST_TRADE_DEBT;
     sys=&g->galaxy.systems[g->current];price=g->buy_price[good];
+#ifdef ST_ACHIEVEMENT_REVIEW
+    /* Enforce even if a stale or externally constructed quote says otherwise. */
+    if(!st_scenario_export(g->galaxy.scenario,sys->x,good))return ST_TRADE_NONE;
+#endif
     if(!price || !sys->stock[good])return ST_TRADE_NONE;
     space=st_game_market_buy_space(g);
     if(!space)return ST_TRADE_NO_SPACE;

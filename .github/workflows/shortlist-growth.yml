@@ -1,0 +1,50 @@
+name: Experimental shortlisted merchant validation
+on:
+  pull_request:
+    paths:
+      - 'scripts/validate_focus_growth.py'
+      - '.github/workflows/shortlist-growth.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: engineer20, skills: '10,1,5,4', budget: 20, seed: 106000, mode: impossible-plus-v2}
+          - {name: engineer22, skills: '10,1,5,6', budget: 22, seed: 106000, mode: impossible-plus-v2}
+          - {name: engineer23, skills: '10,1,5,7', budget: 23, seed: 106000, mode: impossible-plus-v2}
+          - {name: engineer24, skills: '10,1,5,8', budget: 24, seed: 106000, mode: impossible-plus-v2}
+          - {name: engineer25, skills: '10,1,5,9', budget: 25, seed: 106000, mode: impossible-plus-v2}
+          - {name: trader25, skills: '10,1,10,4', budget: 25, seed: 106000, mode: impossible-plus-v2}
+          - {name: balanced25, skills: '10,1,7,7', budget: 25, seed: 106000, mode: impossible-plus-v2}
+          - {name: engineer25-replication, skills: '10,1,5,9', budget: 25, seed: 107000, mode: impossible-plus-v2}
+          - {name: trader25-replication, skills: '10,1,10,4', budget: 25, seed: 107000, mode: impossible-plus-v2}
+          - {name: engineer25-classic, skills: '10,1,5,9', budget: 25, seed: 106000, mode: classic}
+          - {name: trader25-classic, skills: '10,1,10,4', budget: 25, seed: 106000, mode: classic}
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -j4 build/test_playthrough-lab
+      - name: Validate news and financing without Beetle or artifact changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/shortlist
+          args=(--competitive --diagnose-stalls --policy merchant --skills "${{ matrix.skills }}" --skill-budget ${{ matrix.budget }} --seed ${{ matrix.seed }} --seeds 200 --max-voyages 1000 --max-days 1500 --max-commands 100000 --save-every 0 --corrupt-every 0)
+          case "${{ matrix.mode }}" in
+            classic) challenge=(--difficulty 4);;
+            *) challenge=(--challenge "${{ matrix.mode }}");;
+          esac
+          build/test_playthrough-lab "${args[@]}" "${challenge[@]}" --adaptive-growth > build/shortlist/v5.jsonl
+          build/test_playthrough-lab "${args[@]}" "${challenge[@]}" --focus-growth 2 > build/shortlist/news.jsonl
+          build/test_playthrough-lab "${args[@]}" "${challenge[@]}" --focus-growth 3 > build/shortlist/news-finance.jsonl
+          python3 scripts/validate_focus_growth.py build/shortlist/v5.jsonl build/shortlist/news.jsonl build/shortlist/news-finance.jsonl --seed ${{ matrix.seed }} --seeds 200 --skills "${{ matrix.skills }}" --profile "${{ matrix.mode }}" | tee build/shortlist/summary.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shortlist-${{ matrix.name }}
+          path: build/shortlist/

@@ -20,6 +20,9 @@
 #include "ui_text_row.h"
 #include "map_projection.h"
 #include "quest_log_tiles.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "achievement_live.h"
+#endif
 
 #define ST_QUESTS_PER_PAGE 4u
 #define QUEST_FIRST_ROW 3u
@@ -367,6 +370,10 @@ static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t tracked,uint8_t 
     }else{
         sprintf(count,"%u quests",(unsigned)v.count);
         pack_line(0u,15u,20u,220u,page,count,13u,ST_UI_HEADING,ST_UI_HEADING,0u);
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(st_ach_live_legacy_available(g,0u))console_text(0u,16u,"L:Legacy SEL: Track");
+        else
+#endif
         console_text(0u,16u,"U/D Move SEL: Track");
         st_ui_color_row(16u,ST_UI_INFO);
     }

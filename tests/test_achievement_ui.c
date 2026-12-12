@@ -1,0 +1,110 @@
+/* Tests the same row renderer/controller that the GBC renderer calls. */
+#include "achievement_ui.h"
+#include "achievement_skin.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+static void set(uint8_t *mask,unsigned id){mask[id>>3]|=(uint8_t)(1u<<(id&7u));}
+static void expect(const STAchUI *u,const STAchView *v,uint8_t row,const char *text){char buf[21];st_ach_ui_row(u,v,row,buf);assert(!strcmp(buf,text));}
+static void detail(STAchUI *u,const STAchView *v,uint8_t cat,uint8_t cursor){st_ach_ui_open(u);u->category=cat;assert(st_ach_ui_key(u,v,ST_ACH_UI_A)==ST_ACH_UI_REDRAW);u->cursor=cursor;assert(st_ach_ui_key(u,v,ST_ACH_UI_A)==ST_ACH_UI_REDRAW);}
+/* The exact tile packet used by the GBC renderer. Check every row and
+ * every detail, independent of font rendering or screenshot sampling. */
+static void skin_tests(void){
+    STAchView v={0};STAchUI u={0};uint8_t t[22],a[22],art[16];unsigned cat,row,col,pass,n=0;
+    v.earned[0]=10u;v.active=1u;v.visited=74u;v.budget=20u;v.difficulty=4u;
+    st_ach_skin_row(&u,&v,0u,t+1,a+1);assert(t[1]==ACH_TROPHY);
+    st_ach_skin_row(&u,&v,2u,t+1,a+1);assert(t[2]==ACH_BAR_LEFT && t[3]==ACH_BAR_0+4u && t[4]==ACH_BAR_0 && t[19]==ACH_BAR_RIGHT);
+    st_ach_skin_row(&u,&v,4u,t+1,a+1);assert(t[1]==ACH_CURSOR && t[2]==ACH_ROCKET && a[1]==ACH_SELECTED);
+    st_ach_skin_row(&u,&v,17u,t+1,a+1);assert(t[2]==ACH_A && t[13]==ACH_B);
+    detail(&u,&v,2u,1u);assert(st_ach_skin_badge(&u,&v)==ST_ACH_CARTOGRAPHER);
+    st_ach_skin_row(&u,&v,12u,t+1,a+1);assert(t[2]==ACH_BAR_LEFT && t[3]==ACH_BAR_8 && t[12]==ACH_BAR_0+6u && t[13]==ACH_BAR_0);
+    for(pass=0;pass<2;pass++){
+        if(pass)memset(v.earned,255,sizeof(v.earned));
+        for(cat=0;cat<ST_ACH_UI_CATEGORIES;cat++){
+            st_ach_ui_open(&u);u.category=(uint8_t)cat;st_ach_ui_key(&u,&v,ST_ACH_UI_A);
+            do{
+                for(row=0;row<18;row++){
+                    t[0]=t[21]=a[0]=a[21]=0x5au;st_ach_skin_row(&u,&v,(uint8_t)row,t+1,a+1);
+                    assert(t[0]==0x5au && t[21]==0x5au && a[0]==0x5au && a[21]==0x5au);
+                    for(col=1;col<=20;col++)assert(a[col]<8u);
+                }
+                st_ach_ui_key(&u,&v,ST_ACH_UI_A);assert(u.screen==2u);++n;
+                if(cat==6u && !pass)assert(st_ach_skin_badge(&u,&v)==ST_ACH_COUNT);
+                for(row=0;row<18;row++){
+                    t[0]=t[21]=a[0]=a[21]=0x5au;st_ach_skin_row(&u,&v,(uint8_t)row,t+1,a+1);
+                    assert(t[0]==0x5au && t[21]==0x5au && a[0]==0x5au && a[21]==0x5au);
+                    for(col=1;col<=20;col++)assert(a[col]<8u);
+                    if(row>=2u && row<=4u)assert(t[1]==ACH_BADGE_FIRST+(row-2u)*3u);
+                }
+                st_ach_ui_key(&u,&v,ST_ACH_UI_B);st_ach_ui_key(&u,&v,ST_ACH_UI_DOWN);
+            }while(u.cursor);
+        }
+    }
+    assert(n==128u);
+    /* Every actual catalog badge has distinct art. Unknown secrets all use
+     * the same sentinel before unlock; no artwork or save-state side channel. */
+    {uint8_t pictures[ST_ACH_COUNT+1u][144];unsigned i,j,k;
+     for(i=0u;i<=ST_ACH_COUNT;i++){
+         for(k=0u;k<9u;k++)st_ach_skin_tile((uint8_t)(ACH_BADGE_FIRST+k),(uint8_t)i,pictures[i]+16u*k);
+         for(j=0u;j<i;j++)assert(memcmp(pictures[i],pictures[j],144u)!=0);
+     }
+     memset(v.earned,0,sizeof(v.earned));
+     detail(&u,&v,6u,0u);assert(st_ach_skin_badge(&u,&v)==ST_ACH_COUNT);
+     set(v.earned,ST_ACH_OG);assert(st_ach_skin_badge(&u,&v)==ST_ACH_OG);
+    }
+    /* Exact shared action keycaps from the native trade-panel design. */
+    {static const uint8_t caps[32]={60,60,102,102,219,219,219,219,195,195,219,219,90,90,60,60,
+        60,60,70,70,219,219,199,199,219,219,219,219,70,70,60,60};
+     st_ach_skin_tile(ACH_A,0u,art);assert(!memcmp(art,caps,16u));
+     st_ach_skin_tile(ACH_B,0u,art);assert(!memcmp(art,caps+16u,16u));}
+}
+int main(void){
+    STAchView v={0};STAchUI u;STAchToast t={0};unsigned i,j,cat,seen=0;char row[21];
+    st_ach_ui_open(&u);expect(&u,&v,1u,"Earned: 0/64");expect(&u,&v,4u,">Getting Started 0/9");
+    assert(st_ach_ui_key(&u,&v,ST_ACH_UI_UP)==ST_ACH_UI_REDRAW && u.category==6u);
+    assert(st_ach_ui_key(&u,&v,ST_ACH_UI_A|ST_ACH_UI_DOWN)==ST_ACH_UI_STAY);
+    for(cat=0u;cat<7u;cat++){
+        st_ach_ui_open(&u);u.category=(uint8_t)cat;st_ach_ui_key(&u,&v,ST_ACH_UI_A);
+        do{
+            st_ach_ui_key(&u,&v,ST_ACH_UI_A);assert(u.screen==2u);
+            for(j=0u;j<18u;j++){st_ach_ui_row(&u,&v,(uint8_t)j,row);assert(strlen(row)<=20u);}
+            if(cat==6u){expect(&u,&v,2u,"???");expect(&u,&v,5u,"Hidden achievement");expect(&u,&v,10u,"");}
+            ++seen;st_ach_ui_key(&u,&v,ST_ACH_UI_B);st_ach_ui_key(&u,&v,ST_ACH_UI_DOWN);
+        }while(u.cursor);
+        st_ach_ui_key(&u,&v,ST_ACH_UI_SELECT);st_ach_ui_key(&u,&v,ST_ACH_UI_SELECT);expect(&u,&v,3u,"No matching goals");
+        assert(st_ach_ui_key(&u,&v,ST_ACH_UI_A)==ST_ACH_UI_STAY);
+    }
+    assert(seen==64u);
+    v.active=1u;v.budget=20u;v.difficulty=4u;v.visited=74u;v.days=132u;
+    detail(&u,&v,2u,1u);expect(&u,&v,2u,"Star Cartographer");expect(&u,&v,11u,"74/120");
+    detail(&u,&v,5u,5u);expect(&u,&v,2u,"Peaceful Prosperity");expect(&u,&v,10u,"Still eligible");
+    v.destroyed=1u;expect(&u,&v,10u,"Try a new career");
+    detail(&u,&v,5u,6u);expect(&u,&v,2u,"The Purist");expect(&u,&v,10u,"Still eligible");
+    v.budget=25u;expect(&u,&v,10u,"Try a new career");
+    detail(&u,&v,5u,9u);expect(&u,&v,2u,"Moonshot");expect(&u,&v,11u,"Day 132/200");
+    v.days=201u;expect(&u,&v,10u,"Try a new career");
+    detail(&u,&v,5u,10u);expect(&u,&v,2u,"Small Ship Big Dream");
+    set(v.earned,ST_ACH_FIRST_FLIGHT);set(v.earned,ST_ACH_PROFIT);set(v.earned,ST_ACH_LOTTERY);
+    assert(!st_ach_ui_toast_start(&t,&v,0u));assert(st_ach_ui_toast_start(&t,&v,1u)==2u);
+    st_ach_ui_toast_row(&t,&v,1u,row);assert(!strcmp(row,"First Flight"));
+    st_ach_ui_toast_row(&t,&v,2u,row);assert(!strcmp(row,"Turning a Profit"));
+    assert(!st_ach_ui_toast_ack(&t,0u,v.earned,v.acknowledged));
+    for(i=0u;i<179u;i++)assert(!st_ach_ui_toast_tick(&t,1u));
+    assert(!st_ach_ui_toast_tick(&t,0u));assert(!st_ach_ui_toast_ack(&t,0u,v.earned,v.acknowledged));
+    assert(st_ach_ui_toast_start(&t,&v,1u)==2u);
+    for(i=0u;i<180u;i++)assert(st_ach_ui_toast_tick(&t,1u)==(i==179u));
+    assert(!st_ach_ui_toast_ack(&t,1u,v.earned,v.acknowledged)); /* different family profile */
+    assert(st_ach_ui_toast_start(&t,&v,1u)==2u);
+    set(v.earned,ST_ACH_UPGRADE); /* unlock after the visible batch was selected */
+    for(i=0u;i<180u;i++)assert(st_ach_ui_toast_tick(&t,1u)==(i==179u));
+    assert(st_ach_ui_toast_ack(&t,0u,v.earned,v.acknowledged)==2u);
+    assert(v.acknowledged[0]==10u && !v.acknowledged[7]);
+    assert(st_ach_ui_toast_start(&t,&v,1u)==2u && t.ids[0]==ST_ACH_UPGRADE && t.ids[1]==ST_ACH_LOTTERY);
+    for(i=0u;i<180u;i++)st_ach_ui_toast_tick(&t,1u);
+    assert(st_ach_ui_toast_ack(&t,0u,v.earned,v.acknowledged)==2u);
+    assert(!st_ach_ui_toast_start(&t,&v,1u));
+    memset(v.earned,255,sizeof(v.earned));st_ach_ui_open(&u);expect(&u,&v,1u,"Earned: 64/64");
+    skin_tests();
+    puts("PASS: tile packets, 128 detail states, graphical footer, category icons and pixel progress");
+    puts("PASS: all 64 controller details, filters, challenge eligibility and profile-scoped timed notification batches");return 0;
+}

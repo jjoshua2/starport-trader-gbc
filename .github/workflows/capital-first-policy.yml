@@ -1,0 +1,61 @@
+name: Experimental capital-first strategy
+on:
+  pull_request:
+    paths:
+      - 'tests/test_playthrough.c'
+      - 'scripts/summarize_recovery_policy.py'
+      - '.github/workflows/capital-first-policy.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -j4 CC=${{ matrix.compiler }} build/test_playthrough
+      - run: build/test_playthrough --recovery-self-test
+      - name: Short legal play and rollback smoke test
+        run: build/test_playthrough --competitive --capital-first --seed 101200 --seeds 5 --max-voyages 100 --max-days 250 --save-every 53 --corrupt-every 3 > /tmp/resilient.jsonl
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: merchant20, policy: merchant, skills: '10,1,5,4', budget: 20, flea: ''}
+          - {name: merchant22, policy: merchant, skills: '10,1,7,4', budget: 22, flea: ''}
+          - {name: merchant25, policy: merchant, skills: '10,1,10,4', budget: 25, flea: ''}
+          - {name: flea20, policy: merchant, skills: '10,1,5,4', budget: 20, flea: '--flea-start'}
+          - {name: flea25, policy: merchant, skills: '10,1,10,4', budget: 25, flea: '--flea-start'}
+          - {name: engineer25, policy: merchant, skills: '10,1,5,9', budget: 25, flea: ''}
+          - {name: navy25, policy: navy, skills: '9,8,3,5', budget: 25, flea: ''}
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -j4 build/test_playthrough-lab
+      - name: Compare resilient and capital-first strategies on fresh matched seeds
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/recovery
+          args=(--competitive --diagnose-stalls --policy ${{ matrix.policy }} --skills "${{ matrix.skills }}" --skill-budget ${{ matrix.budget }} ${{ matrix.flea }} --seed 101000 --seeds 150 --max-voyages 1000 --max-days 1500 --max-commands 100000 --save-every 0 --corrupt-every 0)
+          for mode in hard impossible impossible-plus-v2 impossible-plus-v3; do
+            case "$mode" in
+              hard) challenge=(--difficulty 3);;
+              impossible) challenge=(--difficulty 4);;
+              *) challenge=(--challenge "$mode");;
+            esac
+            build/test_playthrough-lab "${args[@]}" "${challenge[@]}" --resilient > "build/recovery/$mode-v3.jsonl"
+            build/test_playthrough-lab "${args[@]}" "${challenge[@]}" --capital-first > "build/recovery/$mode-v4.jsonl"
+            echo "MODE $mode" | tee -a build/recovery/summary.txt
+            python3 scripts/summarize_recovery_policy.py "build/recovery/$mode-v3.jsonl" "build/recovery/$mode-v4.jsonl" --revisions 3 4 | tee -a build/recovery/summary.txt
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capital-first-${{ matrix.name }}
+          path: build/recovery/

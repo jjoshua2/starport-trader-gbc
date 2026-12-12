@@ -9,6 +9,19 @@
 
 enum { PAGE_TITLE, PAGE_HUB, PAGE_MARKET, PAGE_TRADE, PAGE_MAP, PAGE_WARP, PAGE_SHIP, PAGE_SHIP_LIST, PAGE_SHIP_CONFIRM, PAGE_GEAR_LIST, PAGE_GEAR_CONFIRM, PAGE_GEAR_SELL, PAGE_GEAR_SELL_CONFIRM, PAGE_SETUP, PAGE_ENCOUNTER, PAGE_ENDING, PAGE_BANK, PAGE_CAREER, PAGE_RETIRE, PAGE_RANKINGS, PAGE_RESTART, PAGE_COVERAGE };
 enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QUEST_LOG, PAGE_NEWS, PAGE_ROSTER, PAGE_AVERAGE, PAGE_FLIGHT_OPTIONS, PAGE_NAME, PAGE_STATS, PAGE_SLOT_SELECT, PAGE_EQUIPMENT_OVERVIEW, PAGE_BANK_AMOUNT, PAGE_SERVICE, PAGE_SERVICE_TIP, PAGE_TRACK };
+#ifdef ST_ACHIEVEMENT_REVIEW
+#define PAGE_LEGACY 48u
+#define PAGE_NG_RANKINGS 49u
+#define PAGE_BONUS_CONFIRM 50u
+#define PAGE_CHALLENGE_CONFIRM 51u
+#define PAGE_LEVEL_GUIDE 52u
+extern uint8_t st_main_guide_level;
+void st_refresh_setup_limits(void) ST_MAIN_BANKED;
+uint8_t st_setup_valid(void) ST_MAIN_BANKED;
+uint8_t st_edit_setup(uint8_t key,uint8_t previous) ST_MAIN_BANKED;
+extern uint8_t st_main_setup_budget,st_main_setup_max_difficulty;
+extern uint8_t st_main_setup_choices,st_main_setup_choice,st_main_setup_scenario;
+#endif
 extern STGame st_main_game;
 extern STHighScores st_main_scores;
 extern uint8_t st_main_page;
