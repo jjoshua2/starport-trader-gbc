@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include "console_art.h"
 #include "cinematic.h"
+#include "campaign.h"
 #include "ui_colors.h"
 #include "ui_controls.h"
 #include "registry_tiles.h"
@@ -20,7 +21,9 @@ void st_console_heading(uint8_t row,uint8_t heading) ST_GAME_BANKED {
         "CAREER RANKINGS","COMMANDER CAREER","CONFIRM RETIREMENT","COMMANDER STATS",
         "SHIP DETAILS","CONFIRM TRADE","MAINTENANCE BAY",
         "PERSONNEL ROSTER","COMBAT OPTIONS","PRICE COMPARISON","TRACK DESTINATION",
-        "NEW COMMANDER"
+        "NEW COMMANDER","SPACE ENCOUNTER",
+        "CAPTAIN SETTINGS","FLIGHT CONTROLS","CREDITS & LICENSE",
+        "CAREER COMPLETE","SHIP DESTROYED"
     };
     const char *title;
     uint8_t x;
@@ -84,18 +87,47 @@ void st_draw_replacement(uint8_t slot) ST_GAME_BANKED {
 static const palette_color_t accent_ink[4]={
     RGB(2,4,10),RGB(1,4,9),RGB(12,23,29),RGB(31,30,23)
 };
-static const uint8_t accents[5][16]={
+static const uint8_t accents[9][16]={
     {0,0,0,0,0,0,0,0x10,0,0,0,0,0,0,0,0},
     {0,0,0,0,0,0x10,0x10,0x38,0,0x10,0,0,0,0,0,0},
     {0,0x10,0,0x10,0x10,0x10,0x38,0xfe,0x10,0x10,0,0x10,0,0x10,0,0},
     {0,0,0,0,0,0,0x30,0x7e,0,0,0,0,0,0,0,0},
     /* Closed eyelid masks just the two amber columns of the teller. */
-    {0xc0,0,0xc0,0,0xc0,0,0,0,0xc0,0,0xc0,0,0,0,0,0}
+    {0xc0,0,0xc0,0,0xc0,0,0,0,0xc0,0,0xc0,0,0,0,0,0},
+    /* A two-cell courier and its lit drive. */
+    {0,0,0,0,0x0c,0x0c,0x07,0x0f,0x78,0x7f,0x06,0x07,0x0c,0,0,0},
+    {0,0,0,0,0,0,0xc0,0xe0,0,0xfe,0xf8,0,0,0,0,0},
+    /* A short amber arc and two falling sparks. */
+    {0,0,0x10,0x10,0x54,0x10,0x38,0x7c,0x10,0x38,0x28,0,0,0,0,0},
+    {0,0,0x10,0,0,0,0,0,0x04,0,0,0,0x20,0x20,0,0}
 };
 static void glint(uint8_t id,uint8_t x,uint8_t y,uint8_t tile){
     set_sprite_tile(id,tile);
     set_sprite_prop(id,S_BANK|7u);
     move_sprite(id,x+8u,y+16u);
+}
+/* Authored focal points in the illuminated part of each quest panel.
+ * Use only the displayed event ID, never reward or success information. */
+static void quest_light(uint8_t event,uint8_t step,uint8_t tile){
+    static const uint8_t anchor[][2]={
+        {0,0},{44,31},{104,20},{78,40},{80,37},{73,51},
+        {77,58},{89,32},{76,38},{37,35},{123,31},{33,36},
+        {56,23},{74,27},{79,26},{78,26},{115,34},{114,34},
+        {115,34},{76,44},{47,44},{80,32},{68,58},{45,72},
+        {65,43},{29,41},{39,27},{27,45},{29,46},{22,53},
+        {78,46},{57,30},{39,39},{120,38},{73,39},{74,39},{72,36}
+    };
+    if(!event || event>=sizeof(anchor)/sizeof(anchor[0]))return;
+    uint8_t x=anchor[event][0],y=anchor[event][1];
+    if(event==ST_EVENT_REACTOR_PICKUP || event==ST_EVENT_REACTOR_DELIVER){
+        glint(1u,x-9u+step*4u,y+8u,3u);
+    }else if(event==ST_EVENT_DRAGONFLY_OFFER || event==ST_EVENT_DRAGONFLY_CLUE){
+        x-=step*2u;tile=3u;
+    }else if(event==ST_EVENT_WILD_PICKUP || event==ST_EVENT_WILD_DELIVERY ||
+             event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_ARTIFACT_DELIVERY){
+        x+=step*2u;y-=step;
+    }else if(event==ST_EVENT_TRIBBLE_SELL)y-=tile;
+    glint(0u,x,y,tile);
 }
 void st_draw_menu_detail(uint8_t scene,uint8_t frame,uint8_t phase) __banked {
     uint8_t i;
@@ -103,13 +135,27 @@ void st_draw_menu_detail(uint8_t scene,uint8_t frame,uint8_t phase) __banked {
         for(i=0u;i!=40u;i++)hide_sprite(i);
         SPRITES_8x8;
         VBK_REG=VBK_ATTRIBUTES;
-        set_sprite_data(0u,5u,accents[0]);
+        set_sprite_data(0u,sizeof(accents)/16u,accents[0]);
         VBK_REG=VBK_TILES;
         set_sprite_palette(7u,1u,accent_ink);
+    }
+    if(scene==ST_DETAIL_TRAFFIC){
+        /* Enter at the left edge and sail fully off the right. */
+        i=(frame-96u)*3u;
+        glint(0u,i-16u,32u-(i>>5u),5u);
+        glint(1u,i-8u,32u-(i>>5u),6u);
+        SHOW_SPRITES;
+        return;
     }
     i=(phase-80u)>>2u;
     if(i>2u)i=4u-i;
     switch(scene){
+    case ST_DETAIL_HARBOR:
+        glint(0u,137u,24u,i);glint(1u,91u,69u,i);
+        break;
+    case ST_DETAIL_DEBRIS:
+        glint(0u,75u,34u,i);glint(1u,116u,68u,i);
+        break;
     case ST_DETAIL_PILOT:
         if(frame&128u)glint(0u,6u,18u,i);
         else glint(0u,102u+(phase-80u)/2u,27u-(phase-80u)/4u,i);
@@ -121,7 +167,10 @@ void st_draw_menu_detail(uint8_t scene,uint8_t frame,uint8_t phase) __banked {
         if(frame&128u){
             if(phase!=88u){HIDE_SPRITES;return;}
             glint(0u,75u,28u,4u);glint(1u,83u,28u,4u);
-        }else glint(0u,17u,18u,i);
+        }else{
+            glint(0u,17u,18u,i);
+            glint(1u,132u,36u-(phase-80u)/2u,3u);
+        }
         break;
     case ST_DETAIL_SHOWROOM:
         /* A pair of running lights along the top rail of the drydock. */
@@ -130,12 +179,18 @@ void st_draw_menu_detail(uint8_t scene,uint8_t frame,uint8_t phase) __banked {
         glint(1u,76u+i,17u,3u);
         break;
     case ST_DETAIL_BAY:
-        glint(0u,(frame&128u)?109u:140u,(frame&128u)?31u:25u,i);
+        if(frame&128u)glint(0u,109u,31u,i);
+        else{
+            glint(0u,116u,71u,i==2u?7u:i);
+            glint(1u,115u+(phase-80u)/4u,74u+(phase-80u)/2u,8u);
+        }
         break;
     case ST_DETAIL_CREST:
         glint(0u,(frame&128u)?89u:70u,(frame&128u)?10u:3u,i);
         break;
-    default:return;
+    default:
+        quest_light(scene-ST_DETAIL_QUEST,(phase-80u)>>2u,i);
+        break;
     }
     SHOW_SPRITES;
 }

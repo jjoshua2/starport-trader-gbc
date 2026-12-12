@@ -5,6 +5,7 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "campaign_ui.h"
+#include "cinematic.h"
 #include "ui_controls.h"
 #include "cargo_quests.h"
 #include "boss_quests.h"
@@ -92,6 +93,7 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
          * row 16 for a refusal. Never draw a warning over art or text. */
         /* Precomposed offers reference the same BG0 cap tiles as the
          * ordinary footer. Their scene art lives entirely in BG1. */
+        st_cinematic_detail(ST_DETAIL_QUEST+event);
         st_ui_load_caps();
         line(0,st_system_names[g->current]);
         switch(event){

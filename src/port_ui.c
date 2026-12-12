@@ -4,6 +4,7 @@
 #pragma bank 22 /* Dedicated port report/settings; keep preview font out of bank 9. */
 
 #include "ui_controls.h"
+#include "console_art.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -178,6 +179,7 @@ void st_draw_port_report(const STGame *game) __banked {
     st_ui_emphasize_text(11u,8u,"PIRATES");
 #endif
     port_report_art(market->politics,government->police,government->pirates);
+    st_terminal_details(stocked,urgent,notice_color|debt_color|urgent);
 }
 
 void st_restore_cartridge_options(void) __banked {
@@ -260,8 +262,8 @@ void st_draw_flight_options(const STGame *game,uint8_t selected) __banked {
     st_ui_colors_begin(1u);
     set_bkg_palette(6u,2u,option_states[0]);
     fill_bkg_rect(0u,0u,20u,1u,0u);
-    gotoxy(0,0);printf("CAPTAIN SETTINGS");
-    gotoxy(0,2);printf("Saved per career");
+    st_console_heading(0u,ST_HEAD_SETTINGS);
+    gotoxy(2,2);printf("Saved per career");
     gotoxy(0,3);printf("FLIGHT OPTIONS");
     st_ui_color_row(0u,ST_UI_HEADING);
     st_ui_color_row(3u,ST_UI_HEADING);

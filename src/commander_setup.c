@@ -30,13 +30,18 @@ static const palette_color_t inks[7][4]={
 };
 /* Two independent half-cell segments. Five tiles show all ten steps. */
 #define BAR 236u
-static const uint8_t setup_glyphs[5*16]={
+static const uint8_t setup_glyphs[9*16]={
     0,0, 0,0, 0xee,0, 0xee,0,    0xee,0,    0xee,0, 0xee,0,    0,0,
     0,0, 0,0, 0xee,0xe0, 0x0e,0xe0, 0x0e,0xe0, 0x0e,0xe0, 0xee,0,    0,0,
     0,0, 0,0, 0xee,0xee, 0,0xee,   0,0xee,   0,0xee,   0xee,0,    0,0,
     /* Direction legends. */
     0,0, 0,0, 0,0x28, 0,0x44, 0,0xfe, 0,0x44, 0,0x28, 0,0,
-    0,0, 0,0x10, 0,0x38, 0,0x54, 0,0x10, 0,0x54, 0,0x38, 0,0x10
+    0,0, 0,0x10, 0,0x38, 0,0x54, 0,0x10, 0,0x54, 0,0x38, 0,0x10,
+    /* Pilot wings, targeting reticle, trading crate and wrench. */
+    0,0, 0x10,0x10, 0x10,0x10, 0x38,0xfe, 0x10,0x7c, 0x38,0x10, 0x28,0, 0,0,
+    0,0x10, 0x38,0x28, 0x44,0x44, 0x10,0xd6, 0x44,0x44, 0x38,0x28, 0,0x10, 0,0,
+    0x38,0x38, 0x7c,0x44, 0x92,0xee, 0x10,0xfe, 0x10,0xfe, 0x92,0xee, 0xfe,0xfe, 0,0,
+    0,0x08, 0x10,0x12, 0x10,0x1e, 0x08,0x1c, 0x10,0x30, 0x20,0x60, 0xc0,0x40, 0,0
 };
 
 static uint8_t append(uint8_t *row,uint8_t x,const char *s){
@@ -66,7 +71,8 @@ static void setup_summary(uint8_t remaining){
 static void setup_label(const uint8_t skills[4],uint8_t difficulty,uint8_t index,uint8_t selected){
     uint8_t row[20]={0},i,v,y=8u+index;
     if(index==selected)row[0]='>'-' ';
-    append(row,1u,skill_names[index]);
+    if(index<4u)row[1]=BAR+5u+index;
+    append(row,2u,skill_names[index]);
     if(index<4u){
         v=skills[index];
         if(v==10u)row[10]='1'-' ';
@@ -84,7 +90,7 @@ void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selected,u
     uint8_t i;
     st_ui_colors_claim();
     set_bkg_palette(0u,7u,inks[0]);
-    set_bkg_data(BAR,5u,setup_glyphs);
+    set_bkg_data(BAR,9u,setup_glyphs);
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(0u,sizeof(deck_tiles)/16u,deck_tiles);
     set_bkg_tiles(0u,1u,20u,6u,deck_attrs);

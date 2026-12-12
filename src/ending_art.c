@@ -26,6 +26,8 @@ void st_draw_ending_art(uint8_t kind) __banked {
      * Shared attribute cleanup restores later title/menu rendering. */
     st_ui_colors_claim();
     set_bkg_palette(0u,1u,text_palette[kind]);
+    if(kind==ST_ENDING_ART_RETIRE){st_homecoming(0u);return;}
+    if(kind==ST_ENDING_ART_DEFEAT){st_fallout(0u);return;}
     set_bkg_palette(6u,1u,art_palette[kind]);
     VBK_REG=VBK_ATTRIBUTES;
 #ifdef ST_ENDING_RAW_ART

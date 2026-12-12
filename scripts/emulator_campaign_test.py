@@ -14,6 +14,36 @@ from emulator_menu_clear_latency import planes, pixels
 from generate_encounter_tiles import SPECIALS
 
 
+def check_final_flight(rom, planner, out):
+    for retire, fixture, title in (
+            (True, "--market-local-event", "CAREER COMPLETE"),
+            (False, "--continuous-audio-defeat", "SHIP DESTROYED")):
+        with TemporaryDirectory() as tmp:
+            local = Path(tmp) / "career.gbc"
+            shutil.copyfile(rom, local)
+            local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output([planner, fixture]))
+            p = boot(local)
+            try:
+                press(p, "a", 1200)
+                if retire:
+                    open_hub_option(p, "CAREER")
+                    press(p, "a")
+                press(p, "a", 35)
+                saved = cartridge(p)
+                for row in range(18):
+                    base = 0x9800 + 32*row
+                    assert all(9 <= a <= 13 for a in p.memory[1,base:base+20]), row
+                p.screen.image.save(out / ("retirement-sunset.png" if retire else "defeat-orbit.png"))
+                if retire:
+                    press(p, "a", 25)  # Skip stops at scores, even with A.
+                else:
+                    p.tick(125, render=True)
+                assert title in screen_lines(p), screen_lines(p)
+                assert cartridge(p) == saved
+            finally:
+                p.stop(save=False)
+
+
 def verify_contact_art(emulator, name):
     # Independently project the original authored special silhouette to
     # the new 32x24 enemy art; verify all twelve native tile payloads.
@@ -33,7 +63,7 @@ def verify_contact_art(emulator, name):
     assert bytes(emulator.memory[1, start:start + len(expected)]) == expected, name
     for row in range(3):
         for col in range(4):
-            addr = 0xFE00 + 4*(15+row*4+col)
+            addr = 0xFE00 + 4*(18+row*4+col)
             y, x, tile, attr = emulator.memory[addr:addr+4]
             assert (x, y)==(128+8*col, 40+8*row), (name,row,col,x,y)
             assert tile==207+row*4+3-col and attr & 0x28==0x28, (name,tile,attr)
@@ -1042,6 +1072,7 @@ def main(build_rom, planner):
         press(emulator, "a")
         assert screen_lines(emulator) == rankings
         emulator.stop()
+    check_final_flight(build_rom, planner, out)
     check_passenger_and_invasion(build_rom, planner, out)
     check_cargo_quests(build_rom, planner, out)
     check_wild(build_rom, planner, out)

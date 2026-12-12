@@ -711,6 +711,7 @@ def capture_details(atlas):
         press(p, "a")
         require(p, "CONFIRM RETIREMENT")
         atlas.effect(p, "retire", "a", "Retirement sign-off", envelope=0x45)
+        p.tick(120, render=False)  # Let the skippable harbor settle.
         require(p, "CAREER COMPLETE")
 
 

@@ -2,6 +2,21 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## Manual encounters and career scenes
+
+Manual encounters place the two catalog ships on separate flight paths over
+a ringed planet. The player ship coasts two pixels while waiting for a
+decision. A drive pulse and a star glint stop for input. Warnings use a
+dedicated strip above the action list. The four skills have distinct icons,
+and captain selection and custom names share one evening skyline.
+
+A passing ship visits undamaged ports. Damaged hulls keep their existing
+warning effect. Quest scenes have individual light or motion cues. Port
+Report gives warnings priority over the skyline and orbital inset.
+A newly saved retirement or defeat opens on a full-screen scene for
+105 ticks. A, B or Start goes straight to the score. Reduced Motion and
+Last Result skip the scene. The scenes never write a second save.
+
 ## First flight and retreat
 
 New Commander opens on a dawn launch with a helmeted pilot, four split
@@ -22,7 +37,7 @@ intact. Evidence comes from the emulator.
 The wide view has a violet nebula and a curved, illuminated horizon.
 This is fixed scenery. It conveys no destination or opponent information.
 The ten catalog silhouettes have new cockpit, drive and panel details.
-The compact encounter menu, rare contacts and salvage remain unchanged.
+Rare contacts retain their individual silhouettes and salvage keeps its debris sequence.
 
 The 78 background tiles and two map planes load once on entry. No extra
 sprites, turn delays, RNG calls or saves are involved. In the production

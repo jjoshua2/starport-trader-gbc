@@ -37,6 +37,9 @@ Native CGB background tiles have 2bpp pixels and one of eight four-entry BG pale
 | Market | BG 0 base, 1 mode/selection, 2–6 commodity icon art, 7 status/local event/profit; preserve icon palette and exact partial updates |
 | Navigation | BG 0 base, 1–7 chart and legend; TECH uses four hues × two shades and gray mixed cells, plus distinct quest/wormhole priority |
 | Cinematic | BG mural and contact HUD ownership as in cinematic.c; OBJ ship/faction/effect palettes; do not overwrite active art or gauge slots |
+| Manual encounters | Bank 1 uses BG 0–8 for bars and 9–75 for the orbit. Two 48×24 catalog ships use separate scanlines and OBJ slots 0–35. Reserve 36–39 for feedback and idle effects. |
+| Port Report | Bank 0 tiles 210–219 hold the globe, 220–223 the supply meter and 224–250 the skyline. Alerts reclaim the illustrated space. Keep the bank 1 port intact. |
+| Retirement and defeat | Bank 1 holds a full-screen scene and the first eight rows double as the results banner. Use palettes 1–5 and keep scores on the second screen. |
 | Wide automatic combat | BG 0 contact, 3 sky, 4 HUD, 5 nebula, 6 limb, 7 night lights. Bank 1 tiles 9–86 hold the static backdrop. Hulls and effects keep OBJ 128–215. Leave the central volley path clear. |
 | Shipyard/dock | Consult hangar/service UI ownership; keep ship silhouette and condition colors coherent with combat |
 

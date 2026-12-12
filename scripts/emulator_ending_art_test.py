@@ -11,6 +11,13 @@ def check_ending_art(p, kind):
         assert not p.memory[0xff40] & 2, "Descent sprites on the career result"
         check_background(p, "moon_summary", 8)
         return p.screen.image.convert("RGB").crop((0,0,160,64)).tobytes()
+    if kind in ("defeat","retire"):
+        assert all(9<=a<=13 for row in attrs[:8] for a in row)
+        scene=p.screen.image.convert("RGB").crop((0,0,160,64))
+        assert len(scene.getcolors())>=7
+        assert len({scene.crop((x,y,x+8,y+8)).tobytes()
+                    for y in range(0,64,8) for x in range(0,160,8)})>=80
+        return scene.tobytes()
     assert all(attrs[y] == bytes([0])+bytes([14])*18+bytes([0]) for y in range(2,8)),attrs
     pixels = p.screen.image.convert("RGB").crop((8,16,152,64))
     colors = pixels.getcolors()

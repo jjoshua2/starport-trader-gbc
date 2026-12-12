@@ -35,7 +35,7 @@ extern uint8_t st_main_saved_game_status;
 extern uint8_t st_main_resume_failed;
 extern uint8_t st_main_slot_cursor;
 extern uint8_t st_main_restart_origin;
-extern uint8_t st_main_arrival_frames;
+extern uint8_t st_main_arrival_frames,st_main_final_frames;
 extern uint8_t st_main_terminal_report_roundtrip;
 extern uint16_t st_main_drawn_encounter_round;
 extern uint8_t st_main_enc_feedback;

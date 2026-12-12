@@ -72,6 +72,7 @@ def check_setup_art(p, out):
     assert b"".join(attrs[1:7])==art("deck_attrs")
     assert len(p.screen.image.convert("RGB").crop((0,8,160,56)).getcolors())>=10
     for row in range(8,12):
+        assert original[row][1]==241+row-8
         assert original[row][13:18]==bytes((238,238,237,236,236))
         assert attrs[row]==bytes([int(row==8)])*20
     p.screen.image.save(out/"commander-skill-gauges.png")

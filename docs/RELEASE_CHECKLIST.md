@@ -9,6 +9,12 @@ The December 3, 2026 software-accepted playtest checkpoint is merged main `5874e
 
 Use the package's **tested merge SHA**, not the different but tree-identical main commit, when matching the acceptance record. See issue #1 for later candidates. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Neither the experimental permanent-double-speed branch nor the opt-in moon finale is in this checkpoint; later runtime changes require exact combined acceptance again. No physical acceptance or public v1 release is implied.
 
+## Encounter and ending regression coverage
+
+- Check manual coasting through a complete idle cycle, the scanline limit, engine pulse, single action and unchanged save in `emulator_continuous_combat.py`.
+- Check the full-screen retirement and defeat scenes, skip to score, automatic advance and unchanged cartridge in `emulator_campaign_test.py`.
+- Compare the entire restored port after traffic exits in `emulator_smoke.py`. Check the report inset, supply display and return from options in `emulator_port_test.py`.
+
 ## Software evidence
 - [x] Original GPL source/attribution and two approved commodity display renames.
 - [x] Original 120-system galaxy, 17 governments, 10 commodities, six directional wormholes and five difficulty levels.

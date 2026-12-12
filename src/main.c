@@ -91,7 +91,7 @@ static uint16_t pending_save;
 uint8_t st_main_resume_failed;
 uint8_t st_main_slot_cursor;
 uint8_t st_main_restart_origin;
-uint8_t st_main_arrival_frames;
+uint8_t st_main_arrival_frames,st_main_final_frames;
 /* Explicit VRAM ownership, not a saved/cache identity. The same landed
  * visit may retain hub bank-1 scenery/hull and bank-0 medium glyphs
  * across an audited allowlist of text-only/bank-0 pages. All other pages
@@ -233,6 +233,10 @@ static void save_active(void){
 static void save_result(void){
     st_sram_save_profile(&st_main_game,&st_main_scores);
     st_main_saved_game_status=ST_SAVE_RESULT;
+    /* Only a newly recorded ending gets an interlude. Last Result,
+     * restart cancellation and Utopia keep their own entry paths. */
+    if(st_main_game.game_over!=ST_CAREER_CHARTERED && !st_cinematic_reduced_motion())
+        st_main_final_frames=105u;
     pending_save=0u;
 }
 static void mark_dirty(void){
@@ -1256,6 +1260,12 @@ void st_main_loop(void) ST_MAIN_BANKED {
                     save_active(); /* no unnecessary redraw */
                     st_audio_play(ST_AUDIO_SAVE);
                 }else press(J_START); /* preserve the original context action */
+                st_ui_disarm(&ui_input);
+            }
+        }else if(st_main_page==PAGE_ENDING && st_main_final_frames){
+            if(!--st_main_final_frames || (hit&(J_A|J_B|J_START))){
+                st_main_final_frames=0u;
+                draw();
                 st_ui_disarm(&ui_input);
             }
         }else if(st_main_arrival_frames){

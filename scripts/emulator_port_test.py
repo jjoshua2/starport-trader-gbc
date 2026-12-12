@@ -110,18 +110,20 @@ def check_port_report(emulator):
     assert report[15] in {"OK: Alien Crystals", "Ban: Alien Crystals"}, report
     def attrs(row):
         return bytes(emulator.memory[1,0x9800+32*row:0x9800+32*row+20])
-    assert attrs(0)==bytes([1])*20
-    # Report owns palette 6 only for the footer and 7 only for the crest.
+    assert attrs(0)==bytes([1])*15+bytes([7])*5
+    # The crest and the orbital inset share the seventh palette.
     assert attrs(17)==bytes([6])*20
     for y in range(17):
         assert 6 not in attrs(y)
-        assert [x for x,v in enumerate(attrs(y)) if v==7]==([0,1] if y in (1,2) else [])
+        assert [x for x,v in enumerate(attrs(y)) if v==7]==([0,1] if y in (1,2) else [])+([15,16,17,18,19] if y<2 else [])
     assert bytes(emulator.memory[0,0x9800+32*17+14:0x9800+32*17+20])==bytes([96,0,34,65,67,75])
     report_attrs=tuple(attrs(y) for y in range(18))
     report_pixels=emulator.screen.image.convert("RGB").tobytes()
     assert attrs(5)==bytes([2])*20
     assert attrs(15)==attrs(16)==bytes([2])*20
-    assert emulator.screen.image.getpixel((159,0))!=emulator.screen.image.getpixel((159,8))
+    assert attrs(0)[15:]==attrs(1)[15:]==bytes([7])*5
+    assert len(emulator.screen.image.convert("RGB").crop((120,0,160,16)).getcolors())==4
+    assert all(224<=v<=255 for y in (13,14) for v in emulator.memory[0,0x9800+32*y:0x9814+32*y])
     emulator.screen.image.save("build/smoke/port-report.png")
     press(emulator, "up")
     options = screen_lines(emulator)
@@ -311,7 +313,7 @@ def check_port_report(emulator):
     assert tuple(news_attrs(y) for y in range(18))==first_attrs
     assert emulator.screen.image.convert("RGB").tobytes()==first_pixels
     press(emulator, "b")
-    assert news_attrs(0)==bytes([1])*20 and 6 not in news_attrs(6),"News rule colors leaked into port report"
+    assert news_attrs(0)==bytes([1])*15+bytes([7])*5 and 6 not in news_attrs(6),"News rule colors leaked into port report"
     press(emulator, "b")
     assert f"Credits: {credits-3}" in screen_lines(emulator), screen_lines(emulator)
 

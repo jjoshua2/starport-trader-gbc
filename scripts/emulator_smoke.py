@@ -23,6 +23,15 @@ def img(emu,name):
     screenshot.save(out/name)
     return screenshot
 
+def clear_sky(p):
+    # Wait for the passing liner to exit before comparing every hub pixel.
+    for _ in range(68):
+        if not p.memory[0xff40]&2:
+            p.tick(1,render=True)
+            return
+        p.tick(1,render=True)
+    raise AssertionError("Port traffic never left the screen")
+
 def changed(x,y):
     return ImageChops.difference(x,y).getbbox() is not None
 
@@ -294,6 +303,7 @@ press(p,"b",settle=120)
 # Return to the same hub selection so image comparison after restart is fair.
 press(p,"up",settle=100)
 press(p,"up",settle=100)
+clear_sky(p)
 back=img(p,"05f-hub-after-shipyard.png")
 print("PASS: ten catalog portraits, confirmation, and equipment menus use A/B and D-pad",flush=True)
 press(p,"start",settle=SAVE_SETTLE)
@@ -311,6 +321,7 @@ assert len(set(reboot.get_flattened_data()))>1, "Still at blank boot frame"
 assert changed(back,reboot), "Reboot should show title, not already be at hub"
 press(p,"a",settle=240)
 p.tick(240)
+clear_sky(p)
 resumed=img(p,"07-resumed.png")
 assert changed(reboot,resumed), "A did not move away from title"
 assert not changed(back,resumed), "Continue did not restore identical saved hub screen"
@@ -392,7 +403,7 @@ for _ in range(1600):
         confirmed=True
         p.tick(30)
         press(p,"a",settle=0)
-    shot=bytes(p.memory[0xfe00+28*4:0xfe00+29*4])
+    shot=bytes(p.memory[0xfe00+37*4:0xfe00+38*4])
     if 0<shot[0]<160 and 0<shot[1]<168 and shot[2] in (221,250,222,223):
         img(p,"11a-laser-strike.png")
         beam_seen=True

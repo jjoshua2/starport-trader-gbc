@@ -191,19 +191,19 @@ def check_art(rom,planner,mode,button,label):
         try:
             press(p,"a",1200)
             assert "Termite" in screen_lines(p),screen_lines(p)
-            patterns=Path("src/battle_tiles.h").read_text().split("battle_enemy",1)[1].split("battle_special",1)[0]
+            patterns=Path("src/battle_tiles.h").read_text().split("battle_fleet",1)[1].split("battle_special",1)[0]
             tiles=bytes(int(x,16) for x in re.findall(r"0x([0-9a-fA-F]{2})",patterns))
-            expected=tiles[8*192:9*192] # fixture's native 32x24 Termite
-            start=0x8000+207*16
-            assert len(expected)==192 and bytes(p.memory[1,start:start+192])==expected,"Incorrect opponent hull artwork"
+            expected=tiles[8*288:9*288] # fixture's native 48x24 Termite
+            start=0x8000+192*16
+            assert len(expected)==288 and bytes(p.memory[1,start:start+288])==expected,"Incorrect opponent hull artwork"
             sprite=lambda n: tuple(p.memory[0xfe00+4*n:0xfe00+4*n+4])
-            assert all(sprite(n)[0] for n in range(27))
+            assert all(sprite(n)[0] for n in range(36))
             for y in range(144):
-                assert sum(0<=y-(sprite(n)[0]-16)<8 for n in range(27))<=9
+                assert sum(0<=y-(sprite(n)[0]-16)<8 for n in range(40))<=10
             p.tick(1,render=True)
             im=p.screen.image.convert("RGB")
-            assert len(im.crop((8,32,48,56)).getcolors())>=3
-            assert len(im.crop((120,24,152,48)).getcolors())>=3
+            assert len(im.crop((8,48,56,72)).getcolors())>=3
+            assert len(im.crop((108,24,156,48)).getcolors())>=3
             im.save("build/smoke/combat-asymmetric-staging.png")
             p.button_press(button);p.tick(2,render=False);p.button_release(button)
             entry=2+wait_for(p,lambda: label in screen_lines(p) and "Other keys: Stop" in screen_lines(p))
@@ -256,7 +256,7 @@ def check_art(rom,planner,mode,button,label):
             print(f"{mode}: actual 56x32 Termite silhouette, 8x16 OAM, compact live HUD and distinct motion",flush=True)
             press(p,"a",120)
             assert not(p.memory[0xff40]&4) and "Other keys: Stop" not in screen_lines(p)
-            assert "SPACE ENCOUNTER" in screen_lines(p) and not any(sprite(n)[0] for n in range(31,40)), "Wide sprite or menu state leaked"
+            assert "SPACE ENCOUNTER" in screen_lines(p) and all(sprite(n)[0] and sprite(n)[2]<210 for n in range(31,36)), "Wide sprite or menu state leaked"
         finally:p.stop(save=False)
 
 def check_one_round(rom,planner):
@@ -269,6 +269,17 @@ def check_one_round(rom,planner):
             press(p,"a",1200)
             assert "> ATTACK" in screen_lines(p),screen_lines(p)
             initial=raw(p)
+            offsets=set()
+            plume=False
+            for _ in range(136):
+                p.tick(1,render=True)
+                oam=bytes(p.memory[0xfe00:0xfea0])
+                offsets.add(oam[1])
+                plume |= oam[144]!=0 and oam[146] in (248,249)
+                for y in range(16,160):
+                    assert sum(top<=y<top+8 for top in oam[::4])<=10, (y,oam)
+            assert offsets=={16,17,18} and plume, (offsets,plume)
+            assert raw(p)==initial
             press(p,"a",180)
             assert "Battle round: 1" in screen_lines(p)
             assert "Other keys: Stop" not in screen_lines(p)
@@ -326,8 +337,8 @@ def check_manual_retreat(rom,planner):
             rows=screen_lines(p)
             assert rows[9]=="Battle round: 1" and "> FLEE" in rows,rows
             assert "Other keys: Stop" not in rows
-            assert all(p.memory[0xfe03+4*i]&0x20 for i in range(15)), "Manual retreat reversed"
-            assert not p.memory[0xfe00+4*27], "Exhaust stayed on after coasting"
+            assert all(p.memory[0xfe03+4*i]&0x20 for i in range(18)), "Manual retreat reversed"
+            assert not p.memory[0xfe00+4*36], "Exhaust stayed on after coasting"
             press(p,"up")
             assert "> ATTACK" in screen_lines(p) and screen_lines(p)[10]==rows[10]
             press(p,"down")
@@ -361,8 +372,8 @@ def check_safety_while_boosting(rom,planner,kind,reason):
             p.tick(1,render=True)
             rows=screen_lines(p)
             assert rows[9]=="Battle round: 2" and reason in rows and "Other keys: Stop" not in rows,rows
-            assert not(p.memory[0xff40]&4) and not any(sprite(n)[0] for n in range(31,40))
-            impact=tuple(p.memory[0xfe00+4*29:0xfe00+4*30])
+            assert not(p.memory[0xff40]&4) and all(sprite(n)[0] and sprite(n)[2]<210 for n in range(31,36))
+            impact=tuple(p.memory[0xfe00+4*38:0xfe00+4*39])
             loss=int(rows[10].rsplit("H-",1)[1])
             assert impact[0] and impact[2]==(220 if loss else 255),(kind,rows,impact)
             p.screen.image.save(f"build/smoke/combat-{kind}-revealed-impact.png")
@@ -399,7 +410,7 @@ def check_shield_only(rom,planner,reduced):
             initial=raw(p)
             assert "Battle round: 0" in screen_lines(p)
             sprite=lambda n:tuple(p.memory[0xfe00+4*n:0xfe00+4*n+4])
-            assert not sprite(29)[0] and not sprite(30)[0]
+            assert not sprite(38)[0] and not sprite(39)[0]
             p.button_press("a");p.tick(2,render=False);p.button_release("a")
             wait_for(p,lambda: "Battle round: 1" in screen_lines(p) and
                 screen_lines(p)[10].endswith("H-0") and "> ATTACK" in screen_lines(p))
@@ -407,13 +418,13 @@ def check_shield_only(rom,planner,reduced):
             rows=screen_lines(p)
             shield=int(rows[10].split()[1].split("/")[0])
             assert 0<shield<100 and "Your hull: 100/100" in rows and "Enemy hull: 200" in rows,rows
-            assert sprite(29)[:3]==(64,24,219) and sprite(30)[:3]==(48,120,219),(sprite(29),sprite(30))
+            assert sprite(38)[:3]==(72,24,219) and sprite(39)[:3]==(48,120,219),(sprite(38),sprite(39))
             for y in range(144):
-                assert sum(bool(sprite(n)[0]) and 0<=y-(sprite(n)[0]-16)<8 for n in range(31))<=10
+                assert sum(bool(sprite(n)[0]) and 0<=y-(sprite(n)[0]-16)<8 for n in range(40))<=10
             if reduced:
-                assert not sprite(27)[0] and not sprite(28)[0]
+                assert not sprite(36)[0] and not sprite(37)[0]
                 p.tick(32,render=True)
-                assert sprite(29)[0] and sprite(30)[0],"Reduced motion lost static impact"
+                assert sprite(38)[0] and sprite(39)[0],"Reduced motion lost static impact"
             p.screen.image.save("build/smoke/combat-shield-only-"+("static" if reduced else "motion")+".png")
             assert raw(p)==initial,"Visual effect wrote SRAM"
             print(f"PASS: mutual shield-only impact; {'static reduced motion' if reduced else 'normal motion'}",flush=True)
@@ -478,7 +489,7 @@ def check_wide_aura_motion(rom,planner,mode,tile,reduced=False):
             assert enemy_arc,"Actual absorbed enemy hit did not show the temporary arc"
             assert raw(p)==initial
             press(p,"a",120)
-            assert not(p.memory[0xff40]&4) and not any(sprite(n)[0] for n in range(31,40))
+            assert not(p.memory[0xff40]&4) and all(sprite(n)[0] and sprite(n)[2]<210 for n in range(31,36))
             assert "Battle round: 1" in screen_lines(p) and raw(p)==initial
             print(f"PASS: {mode} native wide shield corners, class-dependent motion, scanline budget and immediate stop",flush=True)
         finally:p.stop(save=False)
@@ -493,17 +504,17 @@ def check_equipment_style(rom,planner,mode,shot_tile,ring_tile):
             press(p,"a",1200)
             before=raw(p)
             sprite=lambda n:tuple(p.memory[0xfe00+4*n:0xfe00+4*n+4])
-            assert not sprite(28)[0] and not sprite(29)[0] and not sprite(30)[0]
+            assert not sprite(37)[0] and not sprite(38)[0] and not sprite(39)[0]
             p.button_press("a");p.tick(2,render=False);p.button_release("a")
             wait_for(p,lambda: "Battle round: 1" in screen_lines(p) and
-                sprite(28)[0] and sprite(28)[2]==shot_tile and not sprite(28)[3]&0x20)
-            assert sprite(29)[2]==ring_tile and sprite(29)[0] and sprite(30)[2]==219
+                sprite(37)[0] and sprite(37)[2]==shot_tile and not sprite(37)[3]&0x20)
+            assert sprite(38)[2]==ring_tile and sprite(38)[0] and sprite(39)[2]==219
             p.tick(1,render=True)
             p.screen.image.save("build/smoke/combat-style-"+mode+".png")
-            wait_for(p,lambda: sprite(28)[0] and sprite(28)[3]&0x20,12)
-            assert sprite(28)[2]==221,"Observed opponent pulse volley must differ from our weapon"
+            wait_for(p,lambda: sprite(37)[0] and sprite(37)[3]&0x20,12)
+            assert sprite(37)[2]==221,"Observed opponent pulse volley must differ from our weapon"
             p.tick(20,render=True)
-            assert not sprite(28)[0] and raw(p)==before
+            assert not sprite(37)[0] and raw(p)==before
             print(f"PASS: actual {mode} volley and shield style, observed enemy pulse",flush=True)
         finally:p.stop(save=False)
 
@@ -517,7 +528,7 @@ def check_wear(rom,planner):
             press(p,"a",1200);p.tick(1,render=True)
             initial=raw(p)
             assert "Your hull: 51/100" in screen_lines(p) and "Enemy hull: 101" in screen_lines(p)
-            boxes=((8,32,48,56),(120,24,152,48))
+            boxes=((8,48,56,72),(108,24,156,48))
             pixels=lambda:[p.screen.image.convert("RGB").crop(b).tobytes() for b in boxes]
             healthy=pixels()
             p.screen.image.save("build/smoke/combat-wear-before.png")
@@ -558,22 +569,22 @@ def check_wreck(rom,planner,mode):
             p.tick(1,render=True)
             rows=screen_lines(p)
             assert "Enemy hull: 0" in rows and "Battle round: "+("2" if mode=="auto" else "1") in rows,rows
-            assert not any(sprite(n)[0] for n in range(27,31))
+            assert not any(sprite(n)[0] for n in range(36,40))
             assert raw(p)==initial,"Wreck animation must not change SRAM"
             if mode!="reduced":
-                assert sprite(15)[2]==207,(mode,sprite(15))
+                assert sprite(18)[2]==207,(mode,sprite(18))
                 p.screen.image.save("build/smoke/combat-wreck-"+mode+"-burst.png")
-                wait_for(p,lambda:sprite(15)[2]==219,12)
+                wait_for(p,lambda:sprite(18)[2]==219,12)
                 p.tick(1,render=True)
                 p.screen.image.save("build/smoke/combat-wreck-"+mode+"-scatter.png")
-                wait_for(p,lambda:sprite(15)[2]==231,12)
+                wait_for(p,lambda:sprite(18)[2]==231,12)
             else:
-                assert sprite(15)[2]==231
+                assert sprite(18)[2]==231
             p.tick(20,render=True)
             final=p.screen.image.convert("RGB").crop((120,24,152,48)).tobytes()
             for y in range(3):
                 for x in range(4):
-                    assert sprite(15+y*4+x)==(40+y*8,128+x*8,231+y*4+x,15)
+                    assert sprite(18+y*4+x)==(40+y*8,128+x*8,231+y*4+x,15)
             assert screen_lines(p)==rows and raw(p)==initial
             p.screen.image.save("build/smoke/combat-wreck-"+mode+"-settled.png")
             # Manual checkpoint and cold resume retain the actual wreck,
@@ -581,7 +592,7 @@ def check_wreck(rom,planner,mode):
             press(p,"start",120);committed=raw(p)
             assert committed!=initial and [raw(p,i) for i in range(1,4)]==foreign
             p.stop();p=boot(local);press(p,"a",1200)
-            assert sprite(15)[2]==231 and "Enemy hull: 0" in screen_lines(p)
+            assert sprite(18)[2]==231 and "Enemy hull: 0" in screen_lines(p)
             assert p.screen.image.convert("RGB").crop((120,24,152,48)).tobytes()==final
             assert raw(p)==committed
             press(p,"down")
@@ -605,7 +616,7 @@ def check_skip_wreck(rom,planner):
             press(p,"a",1200)
             p.button_press("a");p.tick(2,render=False);p.button_release("a")
             wait_for(p,lambda: "Opponent defeated" in screen_lines(p) and "> PASS" in screen_lines(p))
-            assert p.memory[0xfe00+4*15+2]==207
+            assert p.memory[0xfe00+4*18+2]==207
             press(p,"b",1200)
             assert "SPACE ENCOUNTER" not in screen_lines(p),"Pass was swallowed by explosion"
         finally:p.stop(save=False)

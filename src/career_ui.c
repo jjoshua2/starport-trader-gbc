@@ -374,14 +374,14 @@ void st_draw_career_ending(const STGame *g) __banked {
         g->game_over==ST_CAREER_RETIRED?ST_ENDING_ART_RETIRE:ST_ENDING_ART_DEFEAT);
     gotoxy(0,8);
     if(g->game_over==ST_CAREER_CHARTERED)printf("%s",g->campaign.moon_bought ? "MOON CLAIMED" : "SETTLEMENT FOUNDED");
-    else if(g->game_over==ST_CAREER_RETIRED)printf("CAREER COMPLETE");
-    else printf("SHIP DESTROYED");
+    else st_console_heading(8u,g->game_over==ST_CAREER_RETIRED?ST_HEAD_COMPLETE:ST_HEAD_DESTROYED);
     gotoxy(0,9);printf("Day %u",(unsigned)g->days);
     gotoxy(0,10);printf("Score: ");st_draw_score_percent(st_career_points(g));
     gotoxy(0,11);printf("Worth: ");print_balance(st_career_worth(g));
     if(g->game_over==ST_CAREER_CHARTERED){
         gotoxy(0,13);printf("Credits: ");print_credits(g->credits);
     }
+    else{gotoxy(0,13);printf("%s",st_system_names[g->current]);}
     gotoxy(0,12);printf("%s",g->commander_name);
     gotoxy(0,14);printf("Level: %s",level_names[g->difficulty]);
     st_console_rule(15u,0u);
