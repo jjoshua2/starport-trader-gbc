@@ -229,7 +229,7 @@ $(ROM): src/achievement_state.c src/achievement_state.h src/achievement_catalog.
 endif
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
 $(ROM): src/audio.c src/audio.h src/audio_score.h src/main_screen.h src/main_render.c
-$(ROM): src/encounter_ui.c src/encounter_ui.h src/wram_copy.h
+$(ROM): src/encounter_ui.c src/combat_options_ui.c src/encounter_ui.h src/wram_copy.h
 ifneq (,$(findstring -DST_WIDE_DIRECT_DMA,$(GBC_CPPFLAGS)))
 # The data-only bank-17 module precedes the renderer in link order.
 $(ROM): src/battle_wide_data.c

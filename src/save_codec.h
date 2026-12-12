@@ -17,13 +17,16 @@
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
 /* Achievement review format; incompatible with the ordinary pre-release format. */
 #include "achievement_state.h"
-#define ST_SAVE_VERSION 0xaa18u
+#define ST_SAVE_VERSION 0xaa19u
+/* Classic, four scenario modifiers and Impossible+, each with and without bonus points. */
+#define ST_BEST_RULES 12u
 #define ST_SAVE_ACH_BYTES (ST_ACH_STATE_BYTES+ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES)
 #define ST_SAVE_NG_ROWS ST_SCORE_HIGHSCORES
 #define ST_SAVE_NG_ENTRY_BYTES (ST_SAVE_SCORE_ENTRY_BYTES+3u)
 #define ST_SAVE_NG_BYTES (ST_SAVE_NG_ROWS*ST_SAVE_NG_ENTRY_BYTES)
 #else
-#define ST_SAVE_VERSION 17u /* Independent per-career combat options. */
+#define ST_SAVE_VERSION 18u /* Personal bests per player and difficulty. */
+#define ST_BEST_RULES 1u
 #define ST_SAVE_ACH_BYTES 0u
 #define ST_SAVE_NG_ROWS 0u
 #define ST_SAVE_NG_BYTES 0u
@@ -92,7 +95,13 @@ typedef struct {
     uint8_t ending,world,difficulty,ship,standing,achievements;
     uint16_t reputation,days,career_sequence;
 } STLegacyEntry;
-#define ST_SAVE_PAYLOAD_BYTES (ST_SAVE_GAME_BYTES+ST_SAVE_SCORE_BYTES+ST_SAVE_PROGRESS_BYTES+ST_SAVE_LEGACY_BYTES+ST_SAVE_ACH_BYTES+ST_SAVE_NG_BYTES)
+/* Persist the announcement alongside the table so a replay can show the
+ * original comparison even after the best itself has been replaced. */
+enum { ST_BEST_NONE, ST_BEST_FIRST, ST_BEST_NEW, ST_BEST_TIED };
+#define ST_SAVE_BEST_BYTES (1u+4u*ST_DIFFICULTIES*ST_BEST_RULES)
+#define ST_SAVE_BEST_OFFSET(index) (ST_SAVE_LEGACY_OFFSET(index)+ST_SAVE_LEGACY_BYTES+ST_SAVE_ACH_BYTES+ST_SAVE_NG_BYTES)
+uint8_t st_save_result_best(const volatile uint8_t *ram) ST_SAVE_BANKED;
+#define ST_SAVE_PAYLOAD_BYTES (ST_SAVE_GAME_BYTES+ST_SAVE_SCORE_BYTES+ST_SAVE_PROGRESS_BYTES+ST_SAVE_LEGACY_BYTES+ST_SAVE_ACH_BYTES+ST_SAVE_NG_BYTES+ST_SAVE_BEST_BYTES)
 #define ST_SAVE_SLOT_BYTES (ST_SAVE_HEADER_BYTES+ST_SAVE_PAYLOAD_BYTES)
 #define ST_SAVE_RAM_BANK_BYTES 8192u
 #define ST_SAVE_RAM_BANKS 4u

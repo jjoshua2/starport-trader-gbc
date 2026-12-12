@@ -53,7 +53,7 @@ def save_budget(raw, expected_schema):
     # Only report metadata and CRC validity; never package the SRAM itself.
     require(len(raw) == 4 * BANK and raw[:4] == b"STG1", "Expected real saved career")
     schema = int.from_bytes(raw[4:6], "little")
-    require(schema == expected_schema and schema != 17, "Unexpected review save schema")
+    require(schema == expected_schema and schema >= 0xaa00, "Unexpected review save schema")
     stride = HEADER + int.from_bytes(raw[6:8], "little")
     report = inspect_dump(raw, schema, stride)
     require(all(r["status"] == "valid" for r in report["banks"][0]["records"]),

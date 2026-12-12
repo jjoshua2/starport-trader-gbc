@@ -945,6 +945,7 @@ def main(build_rom):
         ending = screen_lines(emulator)
         assert ending[11].startswith("Worth: ") and ending[14]=="Level: IMPOSSIBLE",ending
         art=check_ending_art(emulator,"defeat")
+        assert "SCORE" not in ending[15], ending
         emulator.screen.image.save(out / "defeat-ending.png")
         press(emulator, "a")
         rankings = screen_lines(emulator)

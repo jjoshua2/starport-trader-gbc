@@ -13,6 +13,7 @@ uint8_t st_sram_selected_slot(void) __nonbanked;
 #define ST_SRAM_SETTINGS_OFFSET (ST_SAVE_RAM_BANK_BYTES-2u)
 uint8_t st_sram_load_settings(void) __banked;
 void st_sram_save_settings(uint8_t flags) __banked;
+uint8_t st_sram_result_best(void) __banked;
 uint8_t st_sram_slot_summary(uint8_t slot,char name[ST_SCORE_MAX_NAME+1u],uint16_t *days) __banked;
 void st_sram_load_all_scores(STHighScores *scores) __banked;
 uint8_t st_sram_load_legacy_entry(STLegacyEntry *entry,uint8_t position) __banked;

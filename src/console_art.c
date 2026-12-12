@@ -5,6 +5,7 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "console_art.h"
+#include "sram_gb.h"
 #include "cinematic.h"
 #include "campaign.h"
 #include "ui_colors.h"
@@ -62,6 +63,14 @@ void st_console_rule(uint8_t row,uint8_t palette) ST_GAME_BANKED {
     set_bkg_tiles(0u,row,20u,1u,wing_map);
     fill_bkg_rect_attributes(0u,row,20u,1u,palette);
     VBK_REG=VBK_TILES;
+}
+
+void st_console_result_rule(void) ST_GAME_BANKED {
+    uint8_t result=st_sram_result_best();
+    st_console_rule(15u,0u);
+    if(result==ST_BEST_FIRST){gotoxy(3u,15u);printf(" FIRST SCORE  ");}
+    else if(result==ST_BEST_NEW){gotoxy(2u,15u);printf(" NEW BEST SCORE ");}
+    else if(result==ST_BEST_TIED){gotoxy(1u,15u);printf("  TIED BEST SCORE ");}
 }
 
 void st_draw_replacement(uint8_t slot) ST_GAME_BANKED {

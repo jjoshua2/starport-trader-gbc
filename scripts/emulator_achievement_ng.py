@@ -179,6 +179,8 @@ def main(source, fixture):
             expect(p,'Credits: 1000','SELECT: PORT INFO')
             open_hub_option(p,'CAREER');press(p,'a');expect(p,'CONFIRM RETIREMENT')
             press(p,'a',settle=1200);expect(p,'CAREER COMPLETE')
+            assert 'FIRST SCORE' in screen_lines(p)[15],screen_lines(p)
+            snap(p,'personal-best')
             press(p,'b',settle=300);assert title_state(p)=='result',screen_lines(p)
             rankings(p);expect(p,'1. RETIRED','Impossible / 21 pts','2. EMPTY')
             snap(p,'rank')
@@ -293,7 +295,7 @@ def smuggler(source, fixture):
     raw=bytearray(fixture.read_bytes())
     size=stride(raw)
     for start in (0,size):
-        raw[start+4:start+6]=(0xaa17).to_bytes(2,'little')
+        raw[start+4:start+6]=(0xaa18).to_bytes(2,'little')
         crc=crc_hqx(raw[start+4:start+12]+raw[start+14:start+size],0xffff)
         raw[start+12:start+14]=crc.to_bytes(2,'little')
     with TemporaryDirectory(prefix='ng-old-save-') as tmp:

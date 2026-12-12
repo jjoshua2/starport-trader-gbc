@@ -338,6 +338,7 @@ static void test_live_ng(void){
     assert(st_ach_live_save(&game,&scores));game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;game.days=200u;
     assert(st_ach_live_finish(&game,&scores,ST_CAREER_CHARTERED));assert(st_ach_live_save(&game,&scores));
     assert(live_has(&game,ST_ACH_PURIST));classic_scores=scores;
+    assert(st_save_result_best(ram[0])==ST_BEST_FIRST);
     /* More points are optional and do not contaminate the classic board. */
     for(wins=2u;wins<=5u;wins++){
         assert(st_ach_live_budget(&difficulty)==20u+wins);
@@ -349,6 +350,9 @@ static void test_live_ng(void){
         game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;game.days=(uint16_t)(250u-wins);
         assert(st_ach_live_finish(&game,&scores,ST_CAREER_CHARTERED));assert(!memcmp(&scores,&classic_scores,sizeof(scores)));
         assert(st_ach_live_save(&game,&scores));assert(st_sram_load_ng_scores(&ranks));
+        /* First assisted Impossible win is slower than the Classic win. */
+        assert(st_save_result_best(ram[0])==(wins==2u?ST_BEST_FIRST:ST_BEST_NEW));
+        assert(st_save_result_best(ram[1])==ST_BEST_NONE);
         assert(!strcmp(ranks.entries[0].score.name,"NG CAPTAIN") && ranks.entries[0].budget==21u && !ranks.entries[0].mode);
         old_ranks=ranks;assert(st_ach_live_save(&game,&scores));assert(st_sram_load_ng_scores(&ranks) && !memcmp(&old_ranks,&ranks,sizeof(ranks)));
         assert((wins>=3u)==!!ranks.entries[1].score.name[0]);
@@ -415,7 +419,7 @@ static void test_smuggler(void){
     memcpy(before,ram,sizeof(ram));
     for(i=0u;i<2u;i++){
         uint8_t *slot=ram[0]+i*ST_SAVE_SLOT_BYTES;
-        slot[4]=0x17u;slot[5]=0xaau;seal(slot);
+        slot[4]=0x18u;slot[5]=0xaau;seal(slot);
         assert(!st_save_slot_valid(slot,0));
     }
     assert(!st_save_has_slots(ram[0]) && st_ach_live_load(&loaded)==ST_RESTORE_FAILED);
@@ -657,6 +661,7 @@ static void test_live_scenarios(void){
         control=game;control.galaxy.scenario=0u;memcpy(before,ram,sizeof(ram));
         assert(!st_sram_save_achievement_profile(0u,&control,&scores,&state));assert(!memcmp(before,ram,sizeof(ram)));
         assert(st_ach_live_finish(&game,&scores,ST_CAREER_RETIRED));assert(st_ach_live_save(&game,&scores));
+        assert(st_save_result_best(ram[0])==(i<3u?ST_BEST_FIRST:ST_BEST_TIED));
     }
     assert(seen==7u);
     assert(st_ach_live_create_mode(&game,98520u,3u,skills,"EMBARGO",1u,ST_RULE_EMBARGO));

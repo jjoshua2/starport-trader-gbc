@@ -330,6 +330,7 @@ class Playthrough:
         self.press("a", settle=450)
         ending = self.rows()
         assert "CAREER COMPLETE" in ending and f"Day {voyage}" in ending, ending
+        assert "FIRST SCORE" in ending[15], ending
         self.emulator.tick(1, render=True)
         assert ending[11].startswith("Worth: ") and ending[14].startswith("Level: "),ending
         check_ending_art(self.emulator,"retire")
