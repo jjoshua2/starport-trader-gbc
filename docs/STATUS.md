@@ -2,6 +2,15 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## New Game Plus cartridge review (#79)
+
+Build with `make ACHIEVEMENT_REVIEW=1 ROM=build/achievement-integrated-review.gbc`.
+Keep a separate save for this cartridge. The ordinary build still uses the
+Classic format. The review build puts banking and trade quantity rules in
+ROM bank 94 and keeps the expanded allocation controls in bank 30. Its
+fifth-moon test samples the instant the old copy becomes invalid as well
+as each distinct frame during the save.
+
 ## Fifth moon victory (achievement review only)
 
 The NG+ controller test now starts the fourth player at Utopia with four prior wins and a 24-point captain. At both clock settings, PyBoy restored that career from every distinct interrupted save observed at frame boundaries. Retrying each claim produced the same 32 KiB of cartridge data as the uninterrupted win. The completed save unlocked Living Legend and 25 starting points together, with one NG+ score. A new 25-point career resumed and retired without changing the Classic board or the other three players' data. The earlier wins and arrival at Utopia are seeded. Hardware checks remain open.

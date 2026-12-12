@@ -11,13 +11,53 @@
 #include <stdio.h>
 #include "career_ui.h"
 #include "ui_colors.h"
-#ifdef ST_ACHIEVEMENT_REVIEW
 #include "main_screen.h"
 #include "achievement_skin.h"
 #include "achievement_live.h"
 #include "scenario_rules.h"
 #include <string.h>
-#endif
+void st_refresh_setup_limits(void) ST_MAIN_BANKED {
+    uint8_t i,total=0u;
+    st_main_setup_budget=st_ach_live_setup_options(&st_main_setup_max_difficulty,&st_main_setup_choices);
+    if(!(st_main_setup_choices&(1u<<st_main_setup_choice)))st_main_setup_choice=0u;
+    if(st_main_setup_choices==1u && st_main_setup_selection==5u)st_main_setup_selection=4u;
+    if(st_main_setup_difficulty>st_main_setup_max_difficulty)st_main_setup_difficulty=st_main_setup_max_difficulty;
+    for(i=0u;i<4u;i++)total+=st_main_setup_skills[i];
+    if(total>st_main_setup_budget)memset(st_main_setup_skills,5,sizeof(st_main_setup_skills));
+}
+uint8_t st_setup_valid(void) ST_MAIN_BANKED {
+    uint8_t i,total=0u;
+    for(i=0u;i<4u;i++)total+=st_main_setup_skills[i];
+    return total>=20u && total<=st_main_setup_budget && st_main_setup_difficulty<=st_main_setup_max_difficulty;
+}
+/* Keep the sixth row and fixed levels in the editor bank. Changing
+ * a rule can change both rows, so request a full redraw in that case. */
+uint8_t st_edit_setup(uint8_t key,uint8_t previous) ST_MAIN_BANKED {
+    if(st_main_setup_choices!=1u){
+        /* Preserve the quick UP-from-Pilot route to Level. Rules is
+         * inserted between Engineer and Level, not after Level. */
+        if(key & J_UP)st_main_setup_selection=previous==4u?5u:previous==5u?3u:previous?previous-1u:4u;
+        if(key & J_DOWN)st_main_setup_selection=previous==3u?5u:previous==5u?4u:previous==4u?0u:previous+1u;
+    }else{
+        if(key & J_UP)st_main_setup_selection=st_main_setup_selection?st_main_setup_selection-1u:4u;
+        if(key & J_DOWN)st_main_setup_selection=(uint8_t)((st_main_setup_selection+1u)%5u);
+    }
+    if(st_main_setup_selection<4u){
+        if((key & J_LEFT) && st_main_setup_skills[st_main_setup_selection]>1u)st_main_setup_skills[st_main_setup_selection]--;
+        if((key & J_RIGHT) && st_main_setup_skills[st_main_setup_selection]<10u &&
+            st_main_setup_points_remaining()>0u)st_main_setup_skills[st_main_setup_selection]++;
+    }else{
+        if(st_main_setup_selection==5u && (key & (J_LEFT|J_RIGHT))){
+            st_main_setup_choice=st_ach_setup_next(st_main_setup_choices,st_main_setup_choice,(uint8_t)(key & J_RIGHT));
+            return 1u;
+        }
+        if(st_main_setup_choice!=ST_SETUP_HARD_PLUS && st_main_setup_choice!=ST_SETUP_IMP_PLUS && st_main_setup_selection==4u){
+            if((key & J_LEFT) && st_main_setup_difficulty>0u)st_main_setup_difficulty--;
+            if((key & J_RIGHT) && st_main_setup_difficulty<st_main_setup_max_difficulty)st_main_setup_difficulty++;
+        }
+    }
+    return 0u;
+}
 #define CAREER_PAPER RGB(31,30,25)
 static const char *const skill_names[5]={"PILOT","FIGHTER","TRADER","ENGINEER","LEVEL"};
 static const char *const level_names[5]={"BEGINNER","EASY","NORMAL","HARD","IMPOSSIBLE"};
@@ -54,7 +94,6 @@ static void setup_text_row(uint8_t y,const char *s){
     VBK_REG=VBK_TILES;
     set_bkg_tiles(0u,y,20u,1u,tiles);
 }
-#ifdef ST_ACHIEVEMENT_REVIEW
 /* Same native 8x8 caps, dark ink, spacing, and BG0 95/96 reservation
  * as the shared action footer in PR #393. This text-only page owns
  * palette 7 and the two tiles; its skill gauges use palette 6. */
@@ -79,10 +118,8 @@ void st_draw_setup_action_footer(uint8_t prompt) __banked {
 static const char *const rule_names[ST_SETUP_CHOICE_COUNT]={
     "Classic","Hard+","Impossible+","Warzone","Trade Embargo","Police State","Wormhole Net"
 };
-#endif
 static void setup_summary(uint8_t remaining){
     fill_bkg_rect(0u,3u,20u,2u,0u);
-#ifdef ST_ACHIEVEMENT_REVIEW
     if(st_main_setup_budget>20u){
         uint8_t valid=remaining<=st_main_setup_budget-20u;
         gotoxy(0u,3u);printf("Used: %u/%u",(unsigned)(st_main_setup_budget-remaining),(unsigned)st_main_setup_budget);
@@ -93,21 +130,14 @@ static void setup_summary(uint8_t remaining){
         st_draw_setup_action_footer(!valid?ST_SETUP_FOOTER_BLOCKED:(remaining||st_main_setup_choice)?ST_SETUP_FOOTER_REVIEW:ST_SETUP_FOOTER_CONFIRM);
         return;
     }
-#endif
     gotoxy(0u,3u);printf("Left: %u",(unsigned)remaining);
     st_ui_color_row(3u,remaining?ST_UI_CAUTION:ST_UI_GOOD);
     gotoxy(0u,4u);printf("%s",remaining?"Spend remaining pts":"All points assigned");
     st_ui_color_row(4u,remaining?ST_UI_CAUTION:ST_UI_INFO);
-#ifdef ST_ACHIEVEMENT_REVIEW
     setup_text_row(15u,remaining?"SELECT: PICK NAME":"SEL: Name Start: OK");
     st_draw_setup_action_footer(remaining?ST_SETUP_FOOTER_BLOCKED:ST_SETUP_FOOTER_CONFIRM);
-#else
-    setup_text_row(15u,remaining?"Select: Name":"SEL: Name Start: OK");
-    st_ui_action_footer(remaining?ST_CTL_NONE:ST_CTL_CONFIRM,ST_CTL_BACK,7u);
-#endif
 }
 static void setup_help(uint8_t selected){
-#ifdef ST_ACHIEVEMENT_REVIEW
     if(st_main_setup_choices!=1u){
         setup_text_row(16u,selected==4u?"SELECT: Level guide":"UD/LR  Select: Name");
         setup_text_row(15u,selected==5u?"Review before start":
@@ -115,37 +145,28 @@ static void setup_help(uint8_t selected){
             "Fixed by challenge":skill_help[selected]);
         st_ui_color_row(15u,ST_UI_INFO);return;
     }
-#endif
     fill_bkg_rect(0u,14u,20u,1u,0u);
     gotoxy(0u,14u);
-#ifdef ST_ACHIEVEMENT_REVIEW
     setup_text_row(15u,selected==4u?"SELECT: Level guide":
         st_main_setup_points_remaining()?"SELECT: PICK NAME":"SEL: Name Start: OK");
     if(selected==4u && st_main_setup_max_difficulty==3u)printf("Moon unlocks IMP.");
     else
-#endif
     printf("%s",skill_help[selected]);
     st_ui_color_row(14u,ST_UI_INFO);
 }
 static void setup_label(const uint8_t skills[4],uint8_t difficulty,uint8_t row,uint8_t selected){
     uint8_t y=(uint8_t)(5u+row*2u);
-#ifdef ST_ACHIEVEMENT_REVIEW
     if(row==5u)y=13u;
     else if(row==4u && st_main_setup_choices!=1u)y=14u;
-#endif
     fill_bkg_rect(0u,y,20u,1u,0u);
     gotoxy(0u,y);
-#ifdef ST_ACHIEVEMENT_REVIEW
     if(row==5u)printf("%cRULE: %s",row==selected?'>':' ',rule_names[st_main_setup_choice]);
     else
-#endif
     {
         printf("%c%s: ",row==selected?'>':' ',skill_names[row]);
         if(row<4u)printf("%u",(unsigned)skills[row]);
         else{
-#ifdef ST_ACHIEVEMENT_REVIEW
             difficulty=st_ach_setup_level(st_main_setup_choice,difficulty);
-#endif
             printf("%s",level_names[difficulty]);
         }
     }
@@ -161,23 +182,17 @@ void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selected,u
     st_ui_color_row(0u,ST_UI_HEADING);
     setup_text_row(1u,name[0]?name:"AUTO NAME");
     gotoxy(0u,2u);
-#ifdef ST_ACHIEVEMENT_REVIEW
     if(st_main_setup_budget>20u)printf("NG+ %u points max",(unsigned)st_main_setup_budget);
     else
-#endif
     printf("Allocate 20 points");
     for(i=0u;i<5u;i++){
         setup_label(skills,difficulty,i,selected);
         if(i<4u)skill_gauge(6u+i*2u,skills[i]);
     }
-#ifdef ST_ACHIEVEMENT_REVIEW
     if(st_main_setup_choices!=1u)setup_label(skills,difficulty,5u,selected);
-#endif
     setup_summary(remaining);
     setup_help(selected);
-#ifdef ST_ACHIEVEMENT_REVIEW
     if(st_main_setup_choices==1u)
-#endif
     setup_text_row(16u,"LR CHANGE  UD SELECT");
 }
 /* Only selection or allocation changes; no console reset, asset load,

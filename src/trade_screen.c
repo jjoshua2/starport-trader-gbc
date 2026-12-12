@@ -2,7 +2,12 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 #ifdef __SDCC
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* Share the review cartridge's economy bank with bank_rules. */
+#pragma bank 94
+#else
 #pragma bank 6
+#endif
 #endif
 #include "trade_screen.h"
 #include "bank_rules.h"

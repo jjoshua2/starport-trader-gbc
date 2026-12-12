@@ -11,6 +11,10 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 
 ## Awards and captain history (achievement review only)
 
+- Check both clock settings on the same revision. Review the integrated
+  ROM bank report, two CRC records per player, and fifth-moon power cuts.
+  Verify the packaged double-speed ROM hash against the tested image.
+
 - [ ] On a Chromatic, confirm the fifth moon victory survives a reboot with Living Legend, one new ranking and 25 starting points. Resume a 25-point career and check the other three players' saves.
 - [ ] On a Chromatic, verify that a reactor rescue earns Second Chance and leaves Through the Gate locked. Check that Millionaire survives spending after a qualifying legacy payout and a reboot.
 - [ ] Retire a bonus-point captain, start a Classic career and reboot. Check that the NG+ name is reserved in that player slot and available in an unused slot.

@@ -8,6 +8,7 @@ from emulator_defeat_test import boot, press, screen_lines, open_title_menu, ope
 from emulator_interrupted_save import select_bank, BANK, bank, capture, cartridge, stride
 from achievement_screen import achievement_rows
 from build_briefings import encode
+from profile_startup import symbols
 
 OUT = Path('build/achievement-ui')
 OUT.mkdir(parents=True, exist_ok=True)
@@ -391,7 +392,8 @@ def fifth_moon(source, fixture):
         try:
             select_bank(p,0,3)
             moon_prompt(p)
-            cuts,_,count=capture(p,'a',stride(bank(p,3)),'Fifth moon',career=3,all_cuts=True)
+            cuts,_,count=capture(p,'a',stride(bank(p,3)),'Fifth moon',career=3,all_cuts=True,
+                                 invalidated=symbols(source.with_suffix('.noi'))['st_save_invalidated'])
             assert len(cuts)==count+2  # all interruptions plus the two complete states
             expect(p,'MOON CLAIMED')
         finally:

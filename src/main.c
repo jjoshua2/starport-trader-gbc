@@ -104,20 +104,6 @@ uint8_t st_main_setup_choices=1u,st_main_setup_choice,st_main_setup_scenario;
 uint8_t st_main_guide_level;
 static uint32_t setup_scenario_seed;
 static uint8_t setup_scenario_seed_valid;
-static void refresh_setup_limits(void){
-    uint8_t i,total=0u;
-    st_main_setup_budget=st_ach_live_setup_options(&st_main_setup_max_difficulty,&st_main_setup_choices);
-    if(!(st_main_setup_choices&(1u<<st_main_setup_choice)))st_main_setup_choice=0u;
-    if(st_main_setup_choices==1u && st_main_setup_selection==5u)st_main_setup_selection=4u;
-    if(st_main_setup_difficulty>st_main_setup_max_difficulty)st_main_setup_difficulty=st_main_setup_max_difficulty;
-    for(i=0u;i<4u;i++)total+=st_main_setup_skills[i];
-    if(total>st_main_setup_budget)memset(st_main_setup_skills,5,sizeof(st_main_setup_skills));
-}
-static uint8_t setup_valid(void){
-    uint8_t i,total=0u;
-    for(i=0u;i<4u;i++)total+=st_main_setup_skills[i];
-    return total>=20u && total<=st_main_setup_budget && st_main_setup_difficulty<=st_main_setup_max_difficulty;
-}
 #endif
 uint8_t st_main_setup_points_remaining(void) ST_MAIN_BANKED {
     uint8_t i,sum=0;
@@ -329,8 +315,8 @@ static void start_new(void){
     uint8_t leave_empty=0u,combat_options=0u,service_tips=0u;
 #ifdef ST_ACHIEVEMENT_REVIEW
     uint8_t choice=st_main_setup_choice;
-    refresh_setup_limits();
-    if(!setup_valid() || choice!=st_main_setup_choice){st_main_page=PAGE_SETUP;draw();return;}
+    st_refresh_setup_limits();
+    if(!st_setup_valid() || choice!=st_main_setup_choice){st_main_page=PAGE_SETUP;draw();return;}
 #endif
     pending_save=0u;
 #ifndef ST_HUB_RESIDENT_REFERENCE
@@ -406,8 +392,8 @@ static void request_new_reviewed(void){
 static void request_new(void){
 #ifdef ST_ACHIEVEMENT_REVIEW
     uint8_t choice=st_main_setup_choice;
-    refresh_setup_limits();
-    if(!setup_valid() || choice!=st_main_setup_choice){st_main_page=PAGE_SETUP;draw();return;}
+    st_refresh_setup_limits();
+    if(!st_setup_valid() || choice!=st_main_setup_choice){st_main_page=PAGE_SETUP;draw();return;}
     if(choice){
         /* Freeze the seed across both subsequent confirmations. A cancelled
          * brief never enters the constructor or publishes a discovery. */
@@ -578,7 +564,7 @@ static void press(uint8_t key){
         if(key & J_START)request_new();
         else if(key & J_SELECT){
 #ifdef ST_ACHIEVEMENT_REVIEW
-            refresh_setup_limits();
+            st_refresh_setup_limits();
 #endif
             st_main_page=PAGE_SETUP;draw();}
         else if(key & J_UP){st_main_slot_cursor=st_sram_selected_slot();st_main_page=PAGE_SLOT_SELECT;draw();}
@@ -645,7 +631,7 @@ static void press(uint8_t key){
                 st_main_setup_name[0]=0;
 #ifdef ST_ACHIEVEMENT_REVIEW
                 st_main_setup_choice=st_main_setup_scenario=setup_scenario_seed_valid=0u;
-                refresh_setup_limits();
+                st_refresh_setup_limits();
 #endif
             }
             st_main_page=PAGE_TITLE;
@@ -677,7 +663,7 @@ static void press(uint8_t key){
         if(key & J_B){st_main_page=PAGE_SETUP;draw();}
         else if(key==J_A){
             st_main_page=PAGE_SETUP;
-            if(!setup_valid()){draw();return;}
+            if(!st_setup_valid()){draw();return;}
             request_new_reviewed();
         }
         return;
@@ -688,7 +674,7 @@ static void press(uint8_t key){
         if(key & J_B){st_main_page=PAGE_SETUP;draw();}
         else if(key==J_A){
             st_main_page=PAGE_SETUP;
-            if(!setup_valid()){draw();return;}
+            if(!st_setup_valid()){draw();return;}
             request_new_confirmed();
         }
         return;
@@ -711,13 +697,8 @@ static void press(uint8_t key){
         if(key & J_SELECT){st_name_editor_begin(ticks);st_main_page=PAGE_NAME;draw();return;}
         if(key & J_B){st_main_page=PAGE_TITLE;draw();return;}
 #ifdef ST_ACHIEVEMENT_REVIEW
-        if(st_main_setup_choices!=1u){
-            /* Preserve the quick UP-from-Pilot route to Level. Rules is
-             * inserted between Engineer and Level, not after Level. */
-            if(key & J_UP)st_main_setup_selection=previous==4u?5u:previous==5u?3u:previous?previous-1u:4u;
-            if(key & J_DOWN)st_main_setup_selection=previous==3u?5u:previous==5u?4u:previous==4u?0u:previous+1u;
-        }else
-#endif
+        if(st_edit_setup(key,previous)){draw();return;}
+#else
         {
             if(key & J_UP)st_main_setup_selection=st_main_setup_selection?st_main_setup_selection-1u:4u;
             if(key & J_DOWN)st_main_setup_selection=(uint8_t)((st_main_setup_selection+1u)%5u);
@@ -727,26 +708,16 @@ static void press(uint8_t key){
             if((key & J_RIGHT) && st_main_setup_skills[st_main_setup_selection]<10u &&
                 st_main_setup_points_remaining()>0u)st_main_setup_skills[st_main_setup_selection]++;
         }else{
-#ifdef ST_ACHIEVEMENT_REVIEW
-            if(st_main_setup_selection==5u && (key & (J_LEFT|J_RIGHT))){
-                st_main_setup_choice=st_ach_setup_next(st_main_setup_choices,st_main_setup_choice,(uint8_t)(key & J_RIGHT));
-                draw();return;
-            }
-            if(st_main_setup_choice!=ST_SETUP_HARD_PLUS && st_main_setup_choice!=ST_SETUP_IMP_PLUS && st_main_setup_selection==4u){
-                if((key & J_LEFT) && st_main_setup_difficulty>0u)st_main_setup_difficulty--;
-                if((key & J_RIGHT) && st_main_setup_difficulty<st_main_setup_max_difficulty)st_main_setup_difficulty++;
-            }
-#else
             if((key & J_LEFT) && st_main_setup_difficulty>0u)st_main_setup_difficulty--;
             if((key & J_RIGHT) && st_main_setup_difficulty<4u)st_main_setup_difficulty++;
-#endif
         }
+#endif
         remaining=st_main_setup_points_remaining();
         if(remaining!=old_remaining)st_audio_play(!remaining?ST_AUDIO_READY:
             remaining<old_remaining?ST_AUDIO_POINT_UP:ST_AUDIO_POINT_DOWN);
         if(key & (J_A|J_START)){
 #ifdef ST_ACHIEVEMENT_REVIEW
-            if(setup_valid()){request_new();return;}
+            if(st_setup_valid()){request_new();return;}
 #else
             if(!remaining){request_new();return;}
 #endif
