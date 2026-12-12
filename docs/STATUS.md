@@ -36,6 +36,16 @@ frames (previously 6–7). Cursor moves stayed at 3 frames.
 The host tests and regeneration of 149 generated files also passed. Review
 on physical Chromatic hardware is still open.
 
+## Bank counter prototype (#280)
+
+The 160×56 bank scene now shows a brass teller at the counter, backed by
+a vault and two windows. It uses 78 tiles, down from 96. The existing
+palettes and 18-column account panel stay in place. There is no extra
+entrance step. In paired double-speed PyBoy runs, both versions reached
+the complete bank screen in six frames. Small and maximum-balance fixtures
+matched outside the artwork and produced identical cartridge saves.
+Owner review and physical Chromatic checks remain open.
+
 ## Menu and travel performance
 
 Compared the full-size double-speed ROM with `1016522` in PyBoy. Each frame is about 16.7 ms. Timings include the final background tiles, color attributes and native pixels. The nine warp routes used reduced motion and included one quiet landing and eight encounters.
