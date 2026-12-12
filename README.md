@@ -56,6 +56,7 @@ Engineer repairs occur during flight and at arrival, with surplus in-flight repa
 
 Open **CAREER** in the spaceport to see net worth, reputation and police record. Press A to review retirement. Retirement, defeat and moon victory each show a final score and can enter the top three. The displayed top three combine all four slots' local rankings without duplicating entries. Replacing one career preserves that slot's local rankings and permanent profile; the other slots remain untouched.
 
+After you claim your moon at Utopia, the game saves your victory before your ship lands. Press **A**, **B** or **START** to skip the descent. With Reduced Motion on, or when you return to a completed career, you go straight to the illustrated result.
 
 ## Galactic Bank
 

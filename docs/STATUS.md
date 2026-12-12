@@ -2,6 +2,18 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## Utopia landing (#190)
+
+The production story cartridge now shows the 160×112 Utopia landscape
+and descending lander after a committed victory. The 160×64 result
+retains the score and controls. The paired ROM review verified the 6,448
+art bytes in bank 59, identical committed saves and rankings, skipping,
+held input, a cold restart during descent, Reduced Motion and unchanged
+retirement and defeat screens. See [Utopia landing](MOON_FINALE.md).
+
+The owner will report any physical display problems separately. The
+checklist retains hardware checks for reference. No hardware pass is claimed.
+
 ## Warning colors and port selection (#384, #385)
 
 Classic pages use amber for unspent points and dark crimson for an
@@ -11,7 +23,7 @@ moon victory, retirement, ship loss and negative worth on the same page.
 The contrast suite checks warning ink separation in linear RGB and a
 deuteranopia simulation. The six port signs measure 12.10:1 against their
 outlines. The original eight service, tip and option captures still have a
-separate paired-ROM comparison. Physical Chromatic review remains open.
+separate paired-ROM comparison. Chromatic contrast is unverified.
 
 ## Showroom and local navigation (#430)
 
@@ -47,7 +59,7 @@ frames (previously 6–7). Cursor moves stayed at 3 frames.
 The host tests and regeneration of 149 generated files also passed. Review
 on physical Chromatic hardware is still open.
 
-## Bank counter prototype (#280)
+## Bank counter (#280, #432)
 
 The 160×56 bank scene now shows a brass teller at the counter, backed by
 a vault and two windows. It uses 78 tiles, down from 96. The existing
@@ -55,7 +67,7 @@ palettes and 18-column account panel stay in place. There is no extra
 entrance step. In paired double-speed PyBoy runs, both versions reached
 the complete bank screen in six frames. Small and maximum-balance fixtures
 matched outside the artwork and produced identical cartridge saves.
-Owner review and physical Chromatic checks remain open.
+The counter shipped in #432. Hardware contrast is unverified.
 
 ## Menu and travel performance
 

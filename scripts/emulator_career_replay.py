@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fund retirement or a moon victory from a fresh career using controller input."""
 from pathlib import Path
+import os
 import re
 import shutil
 import subprocess
@@ -271,12 +272,15 @@ class Playthrough:
                 self.press("select")
                 self.press("a")
                 assert "YOUR MOON" in self.rows(), self.rows()
+                finale = os.environ.get("ST_TEST_MOON_FINALE") == "1"
+                # This replay selects Reduced Motion at startup. The
+                # paired finale test covers the animated path and skips.
                 self.press("a", settle=1200)
                 ending = self.rows()
                 assert "MOON CLAIMED" in ending, ending
                 self.emulator.tick(1, render=True)
                 assert ending[11].startswith("Worth: ") and ending[14].startswith("Level: "),ending
-                check_ending_art(self.emulator,"moon")
+                check_ending_art(self.emulator,"utopia" if finale else "moon")
                 self.emulator.screen.image.save(out / "career-full-moon-ending.png")
                 ranking = self.rankings()
                 assert "1. MOON VICTORY" in ranking and "2. EMPTY" in ranking, ranking
