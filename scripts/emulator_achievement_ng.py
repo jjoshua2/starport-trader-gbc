@@ -266,6 +266,28 @@ def challenge(source, fixture):
 def smuggler(source, fixture):
     """Buy on a generated Anarchy world and verify the fitted hold after a cold boot."""
     from emulator_crew_test import select_shipyard
+    # Make both slots valid old-format records, including their CRCs.
+    # An obsolete preview cannot resume or lend its unlocks to a new start.
+    from binascii import crc_hqx
+    raw=bytearray(fixture.read_bytes())
+    size=stride(raw)
+    for start in (0,size):
+        raw[start+4:start+6]=(0xaa17).to_bytes(2,'little')
+        crc=crc_hqx(raw[start+4:start+12]+raw[start+14:start+size],0xffff)
+        raw[start+12:start+14]=crc.to_bytes(2,'little')
+    with TemporaryDirectory(prefix='ng-old-save-') as tmp:
+        rom=Path(tmp)/'old.gbc'
+        shutil.copyfile(source,rom)
+        Path(f'{rom}.ram').write_bytes(raw)
+        p=boot(rom)
+        try:
+            before=cartridge(p)
+            setup(p)
+            expect(p,'Allocate 20 points','Left: 0')
+            assert cartridge(p)==before
+        finally:
+            p.stop(save=False)
+
     # Simulate a torn commit to resume the preceding patrol encounter.
     # Both records were written by the real GBDK codec.
     raw=bytearray(fixture.read_bytes())

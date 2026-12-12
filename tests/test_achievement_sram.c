@@ -364,9 +364,20 @@ static void test_smuggler(void){
     assert(st_ach_live_save(&game,&scores));
     assert(st_save_slot_valid(ram[0],&a) && st_save_slot_valid(ram[0]+ST_SAVE_SLOT_BYTES,&b));
     index=b>a;
-    /* Old NG+ record with an unused zero career byte. */
+    /* Both obsolete records have correct CRCs and the same byte length. */
+    memcpy(before,ram,sizeof(ram));
+    for(i=0u;i<2u;i++){
+        uint8_t *slot=ram[0]+i*ST_SAVE_SLOT_BYTES;
+        slot[4]=0x17u;slot[5]=0xaau;seal(slot);
+        assert(!st_save_slot_valid(slot,0));
+    }
+    assert(!st_save_has_slots(ram[0]) && st_ach_live_load(&loaded)==ST_RESTORE_FAILED);
+    memcpy(ram,before,sizeof(ram));
+    /* A missing eligibility flag in the current format is invalid, too. */
     ram[0][ST_SAVE_FIELD_OFFSET(index,career_extension)+ST_NG_CAREER_BYTE]=0u;
     seal(ram[0]+index*ST_SAVE_SLOT_BYTES);
+    assert(st_ach_live_load(&loaded)==ST_RESTORE_RECOVERED && !loaded.career_extension[ST_NG_CAREER_BYTE]);
+    memcpy(ram,before,sizeof(ram));
     assert(st_ach_live_load(&loaded)==ST_RESTORE_OK && !memcmp(&game,&loaded,sizeof(game)));
     assert(ST_SHOP_ITEM(ST_EQUIP_GADGET,5u)==ST_GADGET_SMUGGLER);
     for(i=0u;i<100u;i++)assert(st_enc_catalog_roll(ST_OPP_ROLL_GADGET,i)<ST_BUYABLE_GADGETS);

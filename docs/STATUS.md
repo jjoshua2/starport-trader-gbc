@@ -18,10 +18,10 @@ Wild's arrest includes a full search. An installed reactor is always seized.
 The separate Marie Celeste customs event keeps its own rules.
 
 The integrated review uses gadget ID 6 and reserved career byte 1.
-Earlier review records without a hold recover NG+ eligibility from the
-saved starting allocation, challenge and moon history. Classic retains
-the original catalog and its separate save format. The original 20-point
-rules remain available after winning.
+Start a fresh review save with schema 0xAA18. Older review records
+are rejected even though the record size is unchanged. Classic retains
+the original catalog and schema 17. Its 20-point rules remain available
+after winning.
 
 ## Achievement feedback (#159, achievement review only)
 
