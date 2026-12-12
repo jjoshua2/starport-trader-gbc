@@ -18,12 +18,42 @@ On the Level row, Select opens a read-only guide to all five Classic difficultie
 
 The preflight review shows the selected scenario, its effects and the level used for NG+ rankings. Hard+ labels the draw as new or previously discovered. The ten original 160×48 scenes are generated from `scripts/build_briefings.py` in banks 91 and 92. The renderer uses bank 93. Rules, save format and unlocks are unchanged.
 
+## Manual encounters and career scenes
+
+Manual encounters place the two catalog ships on separate flight paths over
+a ringed planet. The player ship coasts two pixels while waiting for a
+decision. A drive pulse and a star glint stop for input. Warnings use a
+dedicated strip above the action list. The four skills have distinct icons,
+and captain selection and custom names share one evening skyline.
+
+A passing ship visits undamaged ports. Damaged hulls keep their existing
+warning effect. Quest scenes have individual light or motion cues. Port
+Report gives warnings priority over the skyline and orbital inset.
+A newly saved retirement or defeat opens on a full-screen scene for
+105 ticks. A, B or Start goes straight to the score. Reduced Motion and
+Last Result skip the scene. The scenes never write a second save.
+
+## First flight and retreat
+
+New Commander opens on a dawn launch with a helmeted pilot, four split
+gauges and a live point balance. The setup and registry illustrations
+glint on entry. The showroom lights sweep apart. Short idle details
+also run in the bank, shipyard and career screens. They use up to two
+objects, stop for Reduced Motion and leave the controls available.
+
+In both combat views a retreat keeps the ship facing away between
+attempts. The short exhaust pulse ends independently of the turn.
+The emulator checks the coast through repeated rounds and a long
+manual pause. Four interruptible menu sounds bring the listening
+atlas to 80 clips. These changes leave save formats and combat rules
+intact. Evidence comes from the emulator.
+
 ## Automatic combat and visual review (#156, #171, #192, #244)
 
 The wide view has a violet nebula and a curved, illuminated horizon.
 This is fixed scenery. It conveys no destination or opponent information.
 The ten catalog silhouettes have new cockpit, drive and panel details.
-The compact encounter menu, rare contacts and salvage remain unchanged.
+Rare contacts retain their individual silhouettes and salvage keeps its debris sequence.
 
 The 78 background tiles and two map planes load once on entry. No extra
 sprites, turn delays, RNG calls or saves are involved. In the production

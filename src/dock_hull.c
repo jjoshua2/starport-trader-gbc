@@ -5,6 +5,7 @@
 #include <gb/cgb.h>
 #include "ship_catalog.h"
 #include "dock_hull.h"
+#include "cinematic.h"
 #define HANGAR_HULLS ST_BUYABLE_SHIPS
 #include "dock_hull_tiles.h"
 #include "dock_nameplate_tiles.h"
@@ -64,7 +65,12 @@ void st_dock_fire_clear(void) __banked {
 void st_dock_fire_begin(uint8_t ship,uint16_t hull,uint16_t maximum,uint8_t reduced) __banked {
     const uint8_t *anchor;
     uint8_t i;
-    if(ship>=ST_BUYABLE_SHIPS || !maximum || hull>maximum/2u)return;
+    if(ship>=ST_BUYABLE_SHIPS || !maximum)return;
+    /* Damage indicators retain exclusive control of the object plane. */
+    if(hull>maximum/2u){
+        if(!reduced)st_cinematic_detail(ST_DETAIL_TRAFFIC);
+        return;
+    }
     /* A prior cinematic may have hidden the entire OBJ plane without
      * clearing every sprite. Hide all stale slots before enabling it. */
     HIDE_SPRITES;

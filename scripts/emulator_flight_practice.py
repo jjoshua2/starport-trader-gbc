@@ -68,7 +68,7 @@ def check_guide_art(p, lesson):
         check_story_frame(p,4,15,16)
         assert all(attrs(p,y)[1:19]==bytes(18) for y in range(4,16))
     else:
-        assert attrs(p,4)==bytes(20), "Story frame leaked onto settings"
+        assert attrs(p,4)==bytes([2])*6+bytes(14), "Story frame leaked onto settings"
     return emblems
 
 

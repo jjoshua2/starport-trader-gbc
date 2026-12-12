@@ -73,7 +73,9 @@ def check_score_lengths():
     cues = re.findall(r"static const STFx (\w+)\[\] = \{([^}]+)\}", effects)
     table = effects.split("static const STCue cues")[1].split("};")[0]
     entries = re.findall(r"CUE\((\w+),", table)
-    assert len(entries) == 53 and sorted(entries) == sorted(name for name, _ in cues)
+    # The source includes the review-only cue after the 57 cartridge cues.
+    assert len(entries) == 58 and entries[-1] == "achievement"
+    assert sorted(entries) == sorted(name for name, _ in cues)
     # Reject a reordered directory even if the cue count still matches.
     ids = re.findall(r"^    ST_AUDIO_(\w+),", (src / "audio.h").read_text(), re.M)
     aliases = {"TITLE": "title_call", "QUEST": "quest_call", "SAVE": "saved"}
@@ -168,6 +170,8 @@ def check_dock_and_encounter(rom):
         tap(emu, "b")
         assert not (emu.memory[NR52] & MASTER_ENABLE), "Title B did not mute audio"
         assert not tap(emu, "select"), "Muted commander setup played a cue"
+        assert not tap(emu, "left"), "Muted point removal played a cue"
+        assert not tap(emu, "right"), "Muted completion played a cue"
         assert not tap(emu, "b"), "Returning to the title played a muted cue"
         assert tap(emu, "b"), "Unmuting did not play the confirmation cue"
         assert emu.memory[NR52] & MASTER_ENABLE, "APU stayed off after unmuting"

@@ -39,10 +39,14 @@ def run(rom, planner, out, expected, candidate):
             "port-report": ((0,0,11),(1,3,10),(3,0,10),(8,1,6),(8,11,7)),
             "service": ((0,2,15),),
             "career": ((3,2,16),),
+            "combat": ((0,2,15),),
         }.get(name,())
         if name=="port-report":
             assert rows[0]=="PORT REPORT" and rows[3]=="L: Crew  Up: Options",rows
-            assert planes[18]==bytes([1])*20
+            # The orbital inset occupies the last five cells of both rows.
+            assert planes[18]==bytes([1])*15+bytes([7])*5
+            assert planes[19][15:]==bytes([7])*5
+            assert all(210<=tile<220 for row in planes[:2] for tile in row[15:])
         if name in ("spaceport","spaceport-map-focus","max-hud"):
             states=[terminal_label(p,i) for i in range(8)]
             assert None not in states and states.count(True)==1,states
@@ -66,7 +70,7 @@ def run(rom, planner, out, expected, candidate):
         if candidate and spans:
             heading=font_preview_data()[1]
             address=glyph_address(p,EMPHASIS_BASE)
-            required=heading[:26*16] if name in ("service","career") else heading
+            required=heading[:26*16] if name in ("service","career","combat") else heading
             assert bytes(p.memory[0,address:address+len(required)])==required,"Wrong medium glyphs"
             converted=0
             for y,x,w in spans:

@@ -201,7 +201,7 @@ def run(rom,planner,out,*,production=False):
                 open_title_menu(p)
                 press(p,"select")
                 press(p,"left")
-                caution = warning(p,out,records,"classic-caution",4,4,"Spend remaining pts")
+                caution = warning(p,out,records,"classic-caution",13,4,"Spend 1 more point")
             finally:
                 p.stop(save=False)
             p = boot(fixture(root,"news-refusal"))

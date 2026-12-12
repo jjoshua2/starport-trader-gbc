@@ -1,6 +1,8 @@
 /* Native GBC rare encounter captions and action warnings. GPL-2.0-or-later. */
 #pragma bank 9
 #include <gb/gb.h>
+#include <gb/cgb.h>
+#include "ui_controls.h"
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "rare_ui.h"
@@ -86,4 +88,10 @@ void st_draw_encounter_confirmation(const STGame *g,uint8_t action) ST_GAME_BANK
     }
     gotoxy(0,12);printf("%s",prompt);
     gotoxy(0,17);printf("%s",footer);
+    set_bkg_tile_xy(0u,12u,ST_CTL_A_TILE);
+    set_bkg_tile_xy(action==ST_ENC_ACTION_FLEE?8u:action==ST_ENC_ACTION_BRIBE?9u:10u,12u,ST_CTL_B_TILE);
+    fill_bkg_rect_attributes(0u,10u,20u,2u,7u);
+    fill_bkg_rect_attributes(0u,12u,20u,1u,0u);
+    fill_bkg_rect_attributes(0u,17u,20u,1u,7u);
+    VBK_REG=VBK_TILES;
 }

@@ -9,17 +9,18 @@
 
 #define SPACE RGB(2,4,10)
 
-/* Native backdrop uses only blank areas between text. Tile bank 1
- * patterns 9..11 do not overlap the existing gauges at 0..8. */
-static const uint8_t battle_stars[48]={
-    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-    0,0,0x20,0,0,0,0,0,0,0,0,0,0,0,0,0,
-    0,0,0,0,0x08,0,0x1c,0x08,0x08,0,0,0,0,0,0,0
+#include "contact_sky.h"
+#include "ui_controls.h"
+static const uint8_t twinkle[32]={
+    0,0,0,0,0,0,0,16,0,0,0,0,0,0,0,0,
+    0,0,0,16,0,16,16,124,0,16,0,16,0,0,0,0
 };
-static const palette_color_t battle_panels[3][4]={
-    {SPACE,RGB(7,13,20),RGB(14,22,26),RGB(28,31,29)},
-    {RGB(4,9,14),RGB(9,16,22),RGB(18,24,26),RGB(31,29,22)},
-    {RGB(4,14,17),RGB(10,20,23),RGB(19,27,27),RGB(31,31,26)}
+static const palette_color_t battle_panels[5][4]={
+    {SPACE,RGB(5,8,18),RGB(11,18,26),RGB(26,31,31)},
+    {RGB(2,6,12),RGB(7,12,19),RGB(11,23,27),RGB(24,30,31)},
+    {RGB(3,12,17),RGB(10,20,23),RGB(19,27,27),RGB(31,31,26)},
+    {SPACE,RGB(10,8,19),RGB(23,12,20),RGB(31,25,15)},
+    {RGB(11,4,9),RGB(19,7,12),RGB(29,16,14),RGB(31,28,18)}
 };
 static const uint8_t impact_tiles[32]={
     0x18,0x00,0x24,0x18,0x42,0x24,0x81,0x42,0x81,0x42,0x42,0x24,0x24,0x18,0x18,0x00,
@@ -126,17 +127,23 @@ static const uint8_t smaller_wrecks[2][192]={
     },
 };
 void st_battle_load_scene(uint8_t wreck,uint8_t animate,uint8_t enemy_ship) __banked {
-    uint8_t x,y;
-    set_bkg_palette(3u,3u,battle_panels[0]);
-    VBK_REG=VBK_ATTRIBUTES;
-    set_bkg_data(9u,3u,battle_stars);
+    st_ui_load_caps();
+    set_bkg_palette(3u,5u,battle_panels[0]);
     VBK_REG=VBK_TILES;
-    for(y=4u;y<=5u;y++)for(x=0u;x<20u;x++)
-        set_bkg_tile_xy(x,y,((x*3u+y*7u)%13u)==0u?11u:((x+y)%5u)==0u?10u:9u);
-    fill_bkg_rect_attributes(0u,4u,20u,2u,0x0bu);
-    /* Rows 3 and 6 retain real blank font tiles beside their labels. */
-    VBK_REG=VBK_TILES;
+    set_bkg_tiles(0u,3u,20u,6u,orbit_map);
+    fill_bkg_rect(0u,3u,15u,1u,0u);
+    fill_bkg_rect(0u,4u,11u,1u,0u);
+    fill_bkg_rect(9u,8u,11u,1u,0u);
     VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_data(9u,sizeof(orbit_tiles)/16u,orbit_tiles);
+    set_bkg_tiles(0u,3u,20u,6u,orbit_attr);
+    set_sprite_data(170u,2u,twinkle);
+    fill_bkg_rect(0u,0u,20u,1u,5u);
+    fill_bkg_rect(0u,1u,20u,1u,4u);
+    fill_bkg_rect(0u,3u,15u,1u,0u);
+    fill_bkg_rect(0u,4u,11u,1u,3u);
+    fill_bkg_rect(9u,8u,11u,1u,3u);
+    fill_bkg_rect(0u,9u,20u,1u,5u);
     if(wreck){
         uint8_t size=enemy_ship<ST_SHIPS?st_shiptypes[enemy_ship].size:4u;
         if(animate)set_sprite_data(BATTLE_ENEMY_TILE,24u,wreck_patterns[0]);

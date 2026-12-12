@@ -15,6 +15,7 @@
 #include "recovery.h"
 #include "career.h"
 #include "career_ui.h"
+#include "ending_art.h"
 #include "crew.h"
 #include "main_game.h"
 #include "audio.h"
@@ -219,6 +220,22 @@ void st_main_draw(void) ST_MAIN_BANKED {
     direct_market=!st_main_arrival_frames && st_main_page==PAGE_MARKET &&
         !SCX_REG && !SCY_REG && !(LCDC_REG&0x28u) && !(VBK_REG&1u);
 #endif
+    /* The two panoramas replace every map and attribute cell in the
+     * upper eight rows. Keep the old clear for framed charter artwork. */
+    if(!st_main_arrival_frames && st_main_page==PAGE_ENDING &&
+       st_main_game.game_over!=ST_CAREER_CHARTERED){
+        if(st_main_final_frames){
+            uint8_t retired=st_main_game.game_over==ST_CAREER_RETIRED;
+            if(retired)st_homecoming(1u);else st_fallout(1u);
+            st_cinematic_detail(retired?ST_DETAIL_HARBOR:ST_DETAIL_DEBRIS);
+        }else{
+            fill_bkg_rect_attributes(0u,8u,20u,10u,0u);
+            VBK_REG=VBK_TILES;
+            fill_bkg_rect(0u,8u,20u,10u,0u);
+            st_draw_career_ending(&st_main_game);
+        }
+        return;
+    }
     st_ui_colors_clear(direct_market && !st_main_market_profit);
 #if defined(ST_MARKET_TERMINAL_PREVIEW) && !defined(ST_UI_CLEAR_REFERENCE)
     /* Terminal publishes every visible cell itself: avoid generic
@@ -239,7 +256,10 @@ void st_main_draw(void) ST_MAIN_BANKED {
      * Keep the common art/attribute cleanup and full console clear. */
     if(!st_main_arrival_frames && (st_main_page==PAGE_BANK || st_main_page==PAGE_BANK_AMOUNT || st_main_page==PAGE_COVERAGE)){
         st_ui_clear_screen();
-        if(st_main_page==PAGE_BANK)st_draw_bank(&st_main_game,st_main_bank_feedback);
+        if(st_main_page==PAGE_BANK){
+            st_draw_bank(&st_main_game,st_main_bank_feedback);
+            st_cinematic_detail(ST_DETAIL_TELLER);
+        }
         else if(st_main_page==PAGE_BANK_AMOUNT)st_draw_bank_amount(&st_main_game,&st_main_bank_edit);
         else st_draw_coverage(&st_main_game,st_main_coverage_feedback);
         return;
@@ -303,7 +323,11 @@ void st_main_draw(void) ST_MAIN_BANKED {
         return;
     }
     if(st_main_page==PAGE_FLIGHT_HELP){st_draw_flight_help(&st_main_game);return;}
-    if(st_main_page==PAGE_SETUP){st_draw_setup(st_main_setup_skills,st_main_setup_difficulty,st_main_setup_selection,st_main_setup_points_remaining(),st_main_setup_name);return;}
+    if(st_main_page==PAGE_SETUP){
+        st_draw_setup(st_main_setup_skills,st_main_setup_difficulty,st_main_setup_selection,st_main_setup_points_remaining(),st_main_setup_name);
+        st_cinematic_detail(ST_DETAIL_PILOT);
+        return;
+    }
     if(st_main_page==PAGE_NAME){st_draw_name_editor();return;}
     if(st_main_page==PAGE_SLOT_SELECT){st_draw_save_slots(st_main_slot_cursor);return;}
     if(st_main_page==PAGE_RANKINGS){st_sram_load_all_scores(&st_main_scores);st_draw_rankings(&st_main_scores);return;}
@@ -339,6 +363,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
     if(st_main_page==PAGE_SHIP_LIST || st_main_page==PAGE_SHIP_CONFIRM){
         st_draw_ship_offer(&st_main_game,st_main_chosen_ship,
             st_main_page==PAGE_SHIP_CONFIRM?ST_OFFER_CONFIRM:st_main_ship_details,st_main_ship_keep,1u);
+        st_cinematic_detail(ST_DETAIL_SHOWROOM);
         return;
     }
     if(st_main_page!=PAGE_SHIP)header();
@@ -369,8 +394,16 @@ void st_main_draw(void) ST_MAIN_BANKED {
     if(st_main_page==PAGE_MOON_FINALE){st_moon_finale_begin();return;}
 #endif
     if(st_main_page==PAGE_ENDING){st_draw_career_ending(&st_main_game);return;}
-    if(st_main_page==PAGE_CAREER || st_main_page==PAGE_RETIRE){st_draw_career(&st_main_game,st_main_page==PAGE_RETIRE);return;}
-    if(st_main_page==PAGE_STATS){st_draw_commander_stats(&st_main_game);return;}
+    if(st_main_page==PAGE_CAREER || st_main_page==PAGE_RETIRE){
+        st_draw_career(&st_main_game,st_main_page==PAGE_RETIRE);
+        st_cinematic_detail(ST_DETAIL_CREST);
+        return;
+    }
+    if(st_main_page==PAGE_STATS){
+        st_draw_commander_stats(&st_main_game);
+        st_cinematic_detail(ST_DETAIL_CREST);
+        return;
+    }
     if(st_main_page==PAGE_HUB){
         st_draw_hub(&st_main_game,st_main_menu_item,st_main_enc_feedback,0u);
     }else if(st_main_page==PAGE_MARKET){
@@ -407,6 +440,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
         uint8_t item_total=st_main_ship_item_count();
         if(st_main_ship_menu>=item_total)st_main_ship_menu=0u;
         st_draw_shipyard_menu(&st_main_game,st_main_ship_menu,st_main_ship_feedback,item_total,yard_resident);
+        st_cinematic_detail(ST_DETAIL_BAY);
         yard_resident=ST_YARD_RETAIN_LOW|ST_YARD_RETAIN_HIGH;
     }else if(st_main_page==PAGE_EQUIPMENT_OVERVIEW){
         st_draw_installed_gear(&st_main_game);

@@ -201,7 +201,7 @@ def main(source, budget_save=None):
             press(p, "b", settle=40)
             check_trade_notice(p)
             open_hub_option(p, "CAREER")
-            expect(p, "LEFT: ACHIEVEMENTS")
+            expect(p, "Left: Achievements")
             press(p, "left")
             expect(p, "ACHIEVEMENTS", "Earned: 2/64")
             snap(p, "live-career")

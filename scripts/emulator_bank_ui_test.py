@@ -35,6 +35,11 @@ def check_bank_heading(p,world,detail=False):
     if detail:assert screen_lines(p)[1]=="",screen_lines(p)
 
 def check_hall(p,world):
+    # Compare the entire resting background after the transient overlay.
+    for _ in range(25):
+        p.tick(1,render=True)
+        if not p.memory[0xff40]&2:break
+    else:raise AssertionError("Bank detail never settled")
     p.tick(1,render=True)
     rows=screen_lines(p)
     check_bank_heading(p,world)
@@ -106,6 +111,14 @@ def check(p):
     credits, debt = bank_rows(p)
     expect_hall_color(p,8,2);expect_hall_color(p,9,3)
     hall=check_hall(p,world)
+    overlays=set()
+    for _ in range(135):
+        p.tick(2,render=True)
+        if p.memory[0xff40]&2:
+            overlays.add((p.memory[0xfe00],p.memory[0xfe01],p.memory[0xfe02]))
+            assert all(not p.memory[0xfe00+4*i] for i in range(2,40))
+    assert overlays=={(34,25,i) for i in range(3)}|{(44,83,4)},overlays
+    assert check_hall(p,world)==hall
     p.screen.image.save("build/smoke/bank-color.png")
     limit = int(screen_lines(p)[10].split(":")[1])
     assert limit >= 500 and not debt

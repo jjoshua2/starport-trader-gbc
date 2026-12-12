@@ -59,26 +59,26 @@ static const palette_color_t registry_ink[4]={
 };
 static void choice_mark(uint8_t side,uint8_t row,uint8_t chosen){
     uint8_t role=chosen?(side==column?ST_UI_HEADING:ST_UI_INFO):0u;
-    gotoxy(side*10u,5u+row);
+    gotoxy(side*10u,7u+row);
     putchar(chosen?(side==column?'>':'*'):' ');
-    fill_bkg_rect_attributes(side*10u,5u+row,10u,1u,role);
+    fill_bkg_rect_attributes(side*10u,7u+row,10u,1u,role);
     VBK_REG=VBK_TILES;
 }
 static void draw_column(uint8_t side){
     uint8_t i;
     char part[ST_SCORE_MAX_NAME+1u];
-    fill_bkg_rect(side*10u,5u,10u,ST_CAPTAIN_NAME_CHOICES,0u);
+    fill_bkg_rect(side*10u,7u,10u,ST_CAPTAIN_NAME_CHOICES,0u);
     for(i=0u;i<ST_CAPTAIN_NAME_CHOICES;i++){
         st_captain_part(part,side,options[side][i]);
-        gotoxy(side*10u+1u,5u+i);printf("%s",part);
+        gotoxy(side*10u+1u,7u+i);printf("%s",part);
         choice_mark(side,i,i==selected[side]);
     }
 }
 static void draw_preview(void){
     char part[ST_SCORE_MAX_NAME+1u];
     st_captain_full_name(part,options[0][selected[0]],options[1][selected[1]]);
-    fill_bkg_rect(0u,2u,20u,1u,0u);
-    gotoxy((20u-(uint8_t)strlen(part))/2u,2u);printf("%s",part);
+    fill_bkg_rect(0u,5u,20u,1u,0u);
+    gotoxy((20u-(uint8_t)strlen(part))/2u,5u);printf("%s",part);
 }
 static void draw_duplicate(uint8_t row){
     fill_bkg_rect(0u,row,20u,1u,0u);
@@ -122,7 +122,7 @@ uint8_t st_name_editor_key(char *name,uint8_t key) __banked {
     if(key & J_A){
         st_captain_full_name(candidate,options[0][selected[0]],options[1][selected[1]]);
         if(accept(name,candidate))return ST_NAME_EXIT;
-        if(duplicate!=old_duplicate)draw_duplicate(15u);
+        if(duplicate!=old_duplicate)draw_duplicate(16u);
         return ST_NAME_STAY;
     }
     duplicate=0u;
@@ -145,7 +145,7 @@ uint8_t st_name_editor_key(char *name,uint8_t key) __banked {
         choice_mark(old,selected[old],1u);
         choice_mark(column,selected[column],1u);
     }
-    if(old_duplicate)draw_duplicate(15u);
+    if(old_duplicate)draw_duplicate(16u);
     return ST_NAME_STAY;
 }
 void st_draw_name_editor(void) __banked {
@@ -153,9 +153,9 @@ void st_draw_name_editor(void) __banked {
     st_ui_colors_begin(1u);
     st_ui_color_row(0u,ST_UI_HEADING);
     st_ui_color_row(17u,ST_UI_INFO);
+    st_registry_vista(1u);
     if(custom){
         st_console_heading(0u,ST_HEAD_CUSTOM);
-        st_registry_vista(1u);
         gotoxy(2,5);printf("20 characters max");
         gotoxy(0,7);printf("%s",draft);
         st_ui_color_row(7u,ST_UI_INFO);
@@ -169,18 +169,17 @@ void st_draw_name_editor(void) __banked {
     }
     st_console_heading(0u,ST_HEAD_PICK);
     draw_preview();
-    st_ui_color_row(2u,ST_UI_INFO);
-    gotoxy(1,4);printf("FIRST     SURNAME");
-    st_ui_color_row(4u,ST_UI_HEADING);
+    st_ui_color_row(5u,ST_UI_INFO);
+    gotoxy(1,6);printf("FIRST     SURNAME");
+    st_ui_color_row(6u,ST_UI_HEADING);
     draw_column(0u);draw_column(1u);
-    st_console_rule(10u,ST_UI_INFO);
-    gotoxy(1,11);printf("L/R: Pick column");
-    gotoxy(1,12);printf("U/D: Pick name");
-    gotoxy(1,13);printf("Start: Refresh");
-    gotoxy(1,14);printf("Select: Custom");
-    st_ui_color_row(13u,ST_UI_INFO);
+    gotoxy(1,12);printf("L/R: Pick column");
+    gotoxy(1,13);printf("U/D: Pick name");
+    gotoxy(1,14);printf("Start: Refresh");
+    gotoxy(1,15);printf("Select: Custom");
     st_ui_color_row(14u,ST_UI_INFO);
-    draw_duplicate(15u);
+    st_ui_color_row(15u,ST_UI_INFO);
+    draw_duplicate(16u);
     st_ui_action_footer(ST_CTL_ACCEPT,ST_CTL_BACK,7u);
 }
 void st_name_picker_prepare(char *name,uint32_t seed,uint8_t has_save) __banked {

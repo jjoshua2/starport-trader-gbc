@@ -248,6 +248,7 @@ class Atlas:
         expected_music = {"music-" + name for name in THEMES}
         expected = expected_music | {"title-motif-and-entrance", "mix-continuous-combat", "mute-warp"} | {
             "sfx-" + name for name in (
+                "point-down", "point-up", "ready", "compare",
                 "beam", "burst", "morgan", "clearance", "fine", "bribe", "ransom",
                 "skill", "strange", "training", "assignment", "clue", "failed", "jackpot",
                 "pod", "switch-on", "switch-off", "moon", "retire", "singularity",
@@ -544,6 +545,9 @@ def capture_context(atlas):
         press(p, "a", settle=1200)
         open_hub_option(p, "SHIPYARD")
         select_shipyard(p, "BUY SHIP")
+        atlas.effect(p, "compare", "select", "Compare ships in the showroom", envelope=0x23)
+        require(p, "Select: Showroom")
+        press(p,"select")
         for _ in range(7):
             if screen_lines(p)[1] == "Termite":
                 break
@@ -598,6 +602,19 @@ def capture_context(atlas):
 
 
 def capture_details(atlas):
+    with atlas.session() as p:
+        music_off(p)
+        press(p,"select")
+        require(p,"NEW COMMANDER")
+        before=cartridge(p)
+        atlas.effect(p,"point-down","left","Free a Pilot point",envelope=0x32)
+        require(p,"Spend 1 more point")
+        buttons(p,"left","down")
+        atlas.effect(p,"point-up","right","Assign a Fighter point",envelope=0x32)
+        require(p,"Spend 1 more point")
+        atlas.effect(p,"ready","right","All 20 points assigned",envelope=0x43)
+        require(p,"20/20 points ready")
+        assert before==cartridge(p)
     # Record actual decisions. The open bottle must not give away the outcome.
     initial = None
     for variant, name, result in (("good", "skill", "Skill tonic taken"),
@@ -694,6 +711,7 @@ def capture_details(atlas):
         press(p, "a")
         require(p, "CONFIRM RETIREMENT")
         atlas.effect(p, "retire", "a", "Retirement sign-off", envelope=0x45)
+        p.tick(120, render=False)  # Let the skippable harbor settle.
         require(p, "CAREER COMPLETE")
 
 

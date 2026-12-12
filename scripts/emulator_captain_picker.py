@@ -12,7 +12,7 @@ from emulator_defeat_test import boot, press, screen_lines, open_hub_option, sav
 def options(p):
     rows = screen_lines(p)
     assert rows[0] == "CHOOSE CAPTAIN", rows
-    parts = [row.replace(">", "").replace("*", "").split() for row in rows[5:10]]
+    parts = [row.replace(">", "").replace("*", "").split() for row in rows[7:12]]
     assert all(len(row) == 2 for row in parts), rows
     first, last = map(list, zip(*parts))
     assert len(set(first)) == len(set(last)) == 5, rows
@@ -36,12 +36,12 @@ def registry_pixels(p):
 
 def assert_focus(p, first, last, active):
     attrs=tiles(p,1)
-    assert attrs[0]==attrs[4]==bytes([1])*20
-    assert attrs[2]==bytes([2])*20 and attrs[17]==bytes([7])*20
+    assert attrs[0]==attrs[6]==bytes([1])*20
+    assert attrs[5]==bytes([2])*20 and attrs[17]==bytes([7])*20
     for row in range(5):
-        assert attrs[5+row][:10]==bytes([1 if active==0 else 2] if row==first else [0])*10
-        assert attrs[5+row][10:]==bytes([1 if active==1 else 2] if row==last else [0])*10
-    assert attrs[15]==bytes([5])*20
+        assert attrs[7+row][:10]==bytes([1 if active==0 else 2] if row==first else [0])*10
+        assert attrs[7+row][10:]==bytes([1 if active==1 else 2] if row==last else [0])*10
+    assert attrs[16]==bytes([5])*20
 
 def measure(p,key,expected):
     p.button_press(key)
@@ -67,6 +67,7 @@ def main(build_rom):
         assert "AUTO NAME" in screen_lines(p)
         press(p, "select")
         f, l = options(p)
+        chosen_sky=registry_pixels(p)
         assert_focus(p,0,0,0)
         initial=screen(p)
         press(p,"down")
@@ -80,12 +81,12 @@ def main(build_rom):
         assert_focus(p,1,0,1)
         press(p, "down")
         assert_focus(p,1,1,1)
-        assert screen_lines(p)[2] == f"{f[1]} {l[1]}"
+        assert screen_lines(p)[5] == f"{f[1]} {l[1]}"
         press(p, "start")
         assert_focus(p,1,0,1)
         f2, l2 = options(p)
         assert f2 == f and l2 != l
-        assert screen_lines(p)[2] == f"{f[1]} {l2[0]}"
+        assert screen_lines(p)[5] == f"{f[1]} {l2[0]}"
         press(p, "left")
         press(p, "start")
         f3, l3 = options(p)
@@ -97,6 +98,7 @@ def main(build_rom):
         press(p, "select")
         assert screen_lines(p)[0]=="COMMANDER NAME"
         panorama = registry_pixels(p)
+        assert panorama==chosen_sky
         assert tiles(p,1)[7]==bytes([1])+bytes([2])*19
         initial=screen(p)
         press(p,"right")
@@ -143,7 +145,7 @@ def main(build_rom):
         press(p, "select")
         press(p, "select")
         options(p)
-        chosen = screen_lines(p)[2]
+        chosen = screen_lines(p)[5]
         press(p, "a", settle=1200)
         assert chosen in screen_lines(p)
         press(p, "a")

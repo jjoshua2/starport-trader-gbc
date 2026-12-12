@@ -1123,10 +1123,11 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     /* Publish the entire game, rankings and permanent progress with one commit marker. */
     for(i=0;i<4u;i++)slot[i]=0;
 #ifdef __SDCC
-    /* Zero-byte symbol for observing a real power cut before payload writes. */
+    /* Observe power cuts before payload writes. An equate keeps SDAS
+     * local branch labels in scope across validation and early returns. */
     __asm
         .globl _st_save_invalidated
-_st_save_invalidated::
+        _st_save_invalidated = .
     __endasm;
 #endif
     if(!write_game(slot+ST_SAVE_HEADER_BYTES,g)){

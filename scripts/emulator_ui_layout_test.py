@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 from emulator_clock_policy import assert_speed
-from emulator_defeat_test import open_title_menu
+from emulator_defeat_test import open_title_menu, story_tile_bytes
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, terminal_hud, read_hub_fuel
 from emulator_crew_test import select_shipyard
 from emulator_menu_clear_latency import capture, transition
@@ -57,24 +57,32 @@ def check_setup_art(p, out):
     saved=tuple(bank(p,i) for i in range(4))
     press(p,"select")
     rows=screen_lines(p)
-    assert rows[0]=="NEW COMMANDER" and rows[3]=="Left: 0",rows
+    assert rows[0]=="NEW COMMANDER" and rows[13]=="20/20 points ready",rows
     attrs=attributes(p)
-    assert attrs[0]==bytes([1])*20 and attrs[3]==bytes([3])*20
-    assert attrs[5]==bytes([1])*20
-    assert rows[4]=="All points assigned" and rows[14]=="Dodge and escape"
-    assert rows[17]=="A: Confirm B: Back",rows
+    assert attrs[0]==bytes([1])*20 and attrs[13]==bytes([3])*20
+    assert rows[14]=="Dodge and escape" and rows[17]=="A: Confirm B: Back",rows
     original=tilemap(p)
-    for row in (6,8,10,12):
-        assert original[row][1:11]==bytes([237])*5+bytes([236])*5
-        assert attrs[row]==bytes([0])+bytes([6])*10+bytes(9)
+    header=(Path(__file__).resolve().parents[1]/"src/commander_tiles.h").read_text()
+    def art(name):
+        body=header.split(name+"[",1)[1].split("={",1)[1].split("};",1)[0]
+        return bytes(map(int,re.findall(r"\d+",body)))
+    native=art("deck_tiles")
+    assert len(native)<=120*16 and story_tile_bytes(p,1,0,len(native)//16)==native
+    assert b"".join(original[1:7])==art("deck_map")
+    assert b"".join(attrs[1:7])==art("deck_attrs")
+    assert len(p.screen.image.convert("RGB").crop((0,8,160,56)).getcolors())>=10
+    for row in range(8,12):
+        assert original[row][1]==241+row-8
+        assert original[row][13:18]==bytes((238,238,237,236,236))
+        assert attrs[row]==bytes([int(row==8)])*20
     p.screen.image.save(out/"commander-skill-gauges.png")
     initial=setup_screen(p)
     press(p,"left")
     rows=screen_lines(p)
-    assert rows[3]=="Left: 1" and rows[5]==">PILOT: 4"
-    assert rows[4]=="Spend remaining pts" and rows[17]=="B: Back",rows
-    assert attributes(p)[3]==attributes(p)[4]==bytes([4])*20 and attributes(p)[17]==bytes([7])*20
-    assert tilemap(p)[6][1:11]==bytes([237])*4+bytes([236])*6
+    assert rows[13]=="Spend 1 more point" and rows[8].split()[:2]==[">PILOT","4"]
+    assert rows[15]=="Select: Name" and rows[17]=="B: Back",rows
+    assert attributes(p)[13]==bytes([4])*20 and attributes(p)[17]==bytes([7])*20
+    assert tilemap(p)[8][13:18]==bytes((238,238,236,236,236))
     pending=setup_screen(p)
     p.screen.image.save(out/"commander-unspent-points.png")
     press(p,"a")
@@ -96,7 +104,7 @@ def check_setup_art(p, out):
         press(p,"down")
         assert screen_lines(p)[14]==help_text,screen_lines(p)
     press(p,"right")
-    assert screen_lines(p)[13]==">LEVEL: HARD"
+    assert screen_lines(p)[12].split()==[">LEVEL","HARD"]
     partial=setup_screen(p)
     press(p,"b")
     press(p,"select")

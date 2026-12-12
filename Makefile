@@ -234,7 +234,7 @@ ifneq (,$(findstring -DST_WIDE_DIRECT_DMA,$(GBC_CPPFLAGS)))
 # The data-only bank-17 module precedes the renderer in link order.
 $(ROM): src/battle_wide_data.c
 endif
-$(ROM): src/cinematic.c src/cinematic.h src/condition_gauge.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c src/battle_style.c src/battle_wide.c src/wide_battle_tiles.h src/wide_mask_decode.h src/tile_codec.h
+$(ROM): src/cinematic.c src/cinematic.h src/condition_gauge.h src/cinematic_tiles.h src/encounter_tiles.h src/battle_tiles.h src/battle_scene_art.c src/contact_sky.h src/battle_style.c src/battle_wide.c src/wide_battle_tiles.h src/wide_mask_decode.h src/tile_codec.h
 ifneq (,$(findstring -DST_TITLE_ART_PREVIEW,$(GBC_CPPFLAGS)))
 ifeq ($(filter $(ROM_BANKS),128 256),)
 $(error Title art preview requires ROM_BANKS >= 128)
@@ -262,7 +262,7 @@ $(ROM): src/ship_showcase.c src/ship_showcase.h src/showcase_art_0.c src/showcas
 $(ROM): src/crew.c src/crew.h
 $(ROM): src/flight_help.c src/flight_practice.c src/flight_practice.h src/story_frame.c src/story_frame.h
 $(ROM): src/dry_dock.c src/dry_dock_tiles.h src/dry_dock_font.h
-$(ROM): src/port_ui.c src/port_ui.h src/port_report_tiles.h src/bank_ui.c src/bank_ui.h src/finance_art.c src/bank_hall_tiles.h src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h src/service_tip_ui.c src/ui_font.h
+$(ROM): src/terminal_details.c src/terminal_trim.h src/port_ui.c src/port_ui.h src/port_report_tiles.h src/bank_ui.c src/bank_ui.h src/finance_art.c src/bank_hall_tiles.h src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h src/service_tip_ui.c src/ui_font.h
 ifneq (,$(findstring -DST_UI_FONT_PREVIEW,$(GBC_CPPFLAGS)))
 $(ROM): src/ui_font.c src/ui_font_tiles.h
 endif
@@ -273,7 +273,7 @@ $(ROM): src/voyage_ui.c
 $(ROM): src/market_profit_ui.c src/market_profit_ui.h src/market_profit_math.h src/market_profit_tiles.h
 $(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h src/trade_dialog_ui.c src/trade_dialog_ui.h src/ui_text_row.h
 $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
-$(ROM): src/ending_art.c src/ending_art.h src/ending_tiles.h
+$(ROM): src/ending_art.c src/ending_art.h src/ending_tiles.h src/homecoming.c src/fallout.c src/final_canvas.h src/homecoming_tiles.h src/fallout_tiles.h
 $(ROM): src/captain_names.c src/captain_names.h src/captain_name_ui.c
 $(ROM): src/recovery.c src/recovery.h
 $(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h src/quest_log_ui.c src/quest_log_tiles.h
@@ -553,7 +553,7 @@ test-preview-career: $(ROM) $(CAREER_REPLAY_PLANNER)
 clean:
 	rm -rf build
 
-$(ROM): src/career_ui.c src/commander_setup.c src/career_ui.h src/ui_input.h src/shipyard_ui.c src/shipyard_ui.h src/equipment_ui.c src/equipment_ui.h
+$(ROM): src/career_ui.c src/commander_setup.c src/commander_tiles.h src/career_ui.h src/ui_input.h src/shipyard_ui.c src/shipyard_ui.h src/equipment_ui.c src/equipment_ui.h
 ifneq (,$(findstring -DST_MOON_FINALE_PREVIEW,$(GBC_CPPFLAGS)))
 ifeq ($(ROM_BANKS),32)
 $(error Moon finale requires ROM_BANKS >= 64)

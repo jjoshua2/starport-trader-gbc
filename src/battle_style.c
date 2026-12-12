@@ -80,16 +80,35 @@ void st_battle_effects(uint8_t frame,uint8_t action,uint8_t flags,uint8_t reduce
      * Highest fitted class represents an aggregate volley, not a claim
      * about which individual weapon hit. */
     if(!reduced && action && frame==4u && (flags&3u)){
-        set_sprite_tile(28u,enemy_shot);
-        set_sprite_prop(28u,S_BANK|4u|S_FLIPX);
-        move_sprite(28u,96u,56u);
+        set_sprite_tile(37u,enemy_shot);
+        set_sprite_prop(37u,S_BANK|4u|S_FLIPX);
+        move_sprite(37u,96u,64u);
     }else if(!reduced && action==ST_ENC_ACTION_ATTACK && frame<8u){
-        set_sprite_tile(28u,own_shot);
-        set_sprite_prop(28u,S_BANK|4u);
-        move_sprite(28u,64u+frame*12u,56u);
-    }else hide_sprite(28u);
+        set_sprite_tile(37u,own_shot);
+        set_sprite_prop(37u,S_BANK|4u);
+        move_sprite(37u,64u+frame*12u,72u-frame*4u);
+    }else hide_sprite(37u);
     if(action && (frame<8u || reduced)){
-        hit_sprite(29u,flags&3u,own_ring,16u,48u);
-        hit_sprite(30u,(flags>>2)&3u,219u,112u,32u);
-    }else {hide_sprite(29u);hide_sprite(30u);}
+        hit_sprite(38u,flags&3u,own_ring,16u,56u);
+        hit_sprite(39u,(flags>>2)&3u,219u,112u,32u);
+    }else {hide_sprite(38u);hide_sprite(39u);}
+}
+
+/* Both 48x24 hulls use separate scanlines. One drive pulse and a glint
+ * occupy two of the four free objects after the last volley resolves. */
+void st_contact_idle(uint8_t tick,uint8_t hull) __banked {
+    static const uint8_t ports[10]={9u,10u,12u,9u,5u,3u,9u,3u,2u,5u};
+    uint8_t i,n=tick&127u,dx=n>=72u && n<104u?2u:n>=64u && n<112u?1u:0u;
+    if(n<56u && n)return;
+    for(i=0u;i<18u;i++)move_sprite(i,16u+dx+(i%6u)*8u,64u+(i/6u)*8u);
+    if(dx){
+        set_sprite_tile(36u,248u+((n>>3u)&1u));
+        set_sprite_prop(36u,S_BANK|4u);
+        move_sprite(36u,9u+ports[hull]+dx,72u);
+    }else hide_sprite(36u);
+    if(n>=64u && n<88u){
+        set_sprite_tile(37u,n==72u?171u:170u);
+        set_sprite_prop(37u,S_BANK|2u);
+        move_sprite(37u,(tick&128u)?69u:106u,(tick&128u)?60u:69u);
+    }else hide_sprite(37u);
 }
