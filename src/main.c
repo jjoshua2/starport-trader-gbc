@@ -303,6 +303,13 @@ static void start_new(void){
     draw();
 }
 static void request_new(void){
+    /* B preserves the draft. START from the title or an ending must not
+     * offer to replace a career until all 20 points are assigned. */
+    if(st_main_setup_points_remaining()){
+        st_audio_play(ST_AUDIO_DENIED);
+        st_main_page=PAGE_SETUP;
+        draw();return;
+    }
     if(!st_main_saved_game_status){start_new();return;}
     st_main_restart_origin=st_main_page;
     st_main_page=PAGE_RESTART;
