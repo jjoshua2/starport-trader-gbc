@@ -146,8 +146,6 @@ static void draw_contact(void){
         move_sprite(BATTLE_THRUST,56u,64u);
     }else{
         hide_sprite(BATTLE_THRUST);
-        if(contact_action==ST_ENC_ACTION_FLEE && frame==16u)
-            battle_ship(0u,BATTLE_PLAYER_TILE,5u,PAL_PLAYER,8u,32u,0u);
     }
     st_battle_effects(frame,contact_action,impact_flags,reduced_motion,0u);
 }
@@ -155,6 +153,7 @@ static void draw_contact(void){
 void st_cinematic_clear(void) __banked {
     if (scene == CINE_NONE) return;
     HIDE_SPRITES;
+    if(scene>=ST_DETAIL_PILOT){hide_sprite(0u);hide_sprite(1u);}
     if(contact_wide){
         uint8_t i;
         for(i=31u;i<40u;i++)hide_sprite(i);
@@ -243,7 +242,7 @@ void st_cinematic_contact(const STGame *g,uint8_t action,uint8_t wreck) __banked
     set_sprite_data(BATTLE_PLAYER_TILE,15u,battle_player[player_ship<10u?player_ship:1u]);
     if(!wreck)set_sprite_data(BATTLE_ENEMY_TILE,12u,art<7u?battle_special[art]:battle_enemy[enemy_ship<10u?enemy_ship:1u]);
     VBK_REG=VBK_TILES;
-    battle_ship(0u,BATTLE_PLAYER_TILE,5u,PAL_PLAYER,8u,32u,!wreck && frame<16u && action==ST_ENC_ACTION_FLEE);
+    battle_ship(0u,BATTLE_PLAYER_TILE,5u,PAL_PLAYER,8u,32u,!wreck && !reduced_motion && action==ST_ENC_ACTION_FLEE);
     if(!wreck){
         /* OBJ 3 owns the contact hull; its ink follows the faction.
          * Keep the blue shield FX palette independent of police wear. */
@@ -267,17 +266,107 @@ uint8_t st_cinematic_auto(const STGame *g,uint8_t action) __banked {
 /* The automatic reveal never reuploads hulls or redraws the backdrop. */
 void st_cinematic_round(uint8_t action) __banked {
     if(scene!=CINE_CONTACT || contact_wreck)return;
-    if(!contact_wide && (action!=contact_action || action==ST_ENC_ACTION_FLEE))
+    /* Facing belongs to the revealed action. Only the exhaust expires. */
+    if(!contact_wide && action!=contact_action)
         battle_ship(0u,BATTLE_PLAYER_TILE,5u,PAL_PLAYER,8u,32u,!reduced_motion && action==ST_ENC_ACTION_FLEE);
     frame=reduced_motion?16u:0u;
     contact_action=action;
     draw_contact();
 }
 
-void st_cinematic_tick(void) __banked {
+/* A two-object overlay for illustrated menus. The patterns live in OBJ
+ * bank 1 below tile 128, separate from the signed BG pattern range.
+ * Never animate text, meters, a pending choice or an undisclosed result. */
+static const palette_color_t accent_ink[4]={
+    SPACE,RGB(1,4,9),RGB(12,23,29),RGB(31,30,23)
+};
+static const uint8_t accents[5][16]={
+    {0,0,0,0,0,0,0,0x10,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0x10,0x10,0x38,0,0x10,0,0,0,0,0,0},
+    {0,0x10,0,0x10,0x10,0x10,0x38,0xfe,0x10,0x10,0,0x10,0,0x10,0,0},
+    {0,0,0,0,0,0,0x30,0x7e,0,0,0,0,0,0,0,0},
+    /* Closed eyelid masks just the two amber columns of the teller. */
+    {0xc0,0,0xc0,0,0xc0,0,0,0,0xc0,0,0xc0,0,0,0,0,0}
+};
+void st_cinematic_detail(uint8_t type) __banked {
+    if(reduced_motion)return;
+    scene=type;
+    frame=0u;
+}
+static void glint(uint8_t id,uint8_t x,uint8_t y,uint8_t tile){
+    set_sprite_tile(id,tile);
+    set_sprite_prop(id,S_BANK|7u);
+    move_sprite(id,x+8u,y+16u);
+}
+static void detail_tick(void){
+    uint8_t i,phase=frame&127u;
+    if(phase==100u || frame==16u){
+        HIDE_SPRITES;
+        hide_sprite(0u);hide_sprite(1u);
+        return;
+    }
+    /* On entry the rail lights open outward, the visor and sky glint.
+     * All other details wait for idle time. */
+    if(frame<16u && (scene==ST_DETAIL_PILOT || scene==ST_DETAIL_SKY ||
+                     scene==ST_DETAIL_SHOWROOM))phase=frame+80u;
+    if(phase<80u || phase>=100u)return;
+    if(phase==80u || frame==4u){
+        for(i=0u;i!=40u;i++)hide_sprite(i);
+        SPRITES_8x8;
+        VBK_REG=VBK_ATTRIBUTES;
+        set_sprite_data(0u,5u,accents[0]);
+        VBK_REG=VBK_TILES;
+        set_sprite_palette(7u,1u,accent_ink);
+    }
+    i=(phase-80u)>>2u;
+    if(i>2u)i=4u-i;
+    switch(scene){
+    case ST_DETAIL_PILOT:
+        if(frame&128u)glint(0u,6u,18u,i);
+        else glint(0u,102u+(phase-80u)/2u,27u-(phase-80u)/4u,i);
+        break;
+    case ST_DETAIL_SKY:
+        glint(0u,(frame&128u)?20u:113u,(frame&128u)?18u:17u,i);
+        break;
+    case ST_DETAIL_TELLER:
+        if(frame&128u){
+            if(phase!=88u){HIDE_SPRITES;return;}
+            glint(0u,75u,28u,4u);glint(1u,83u,28u,4u);
+        }else glint(0u,17u,18u,i);
+        break;
+    case ST_DETAIL_SHOWROOM:
+        /* A pair of running lights along the top rail of the drydock. */
+        i=frame<16u?(frame-3u)*5u:(100u-phase)*3u;
+        glint(0u,76u-i,17u,3u);
+        glint(1u,76u+i,17u,3u);
+        break;
+    case ST_DETAIL_BAY:
+        glint(0u,(frame&128u)?109u:140u,(frame&128u)?31u:25u,i);
+        break;
+    case ST_DETAIL_CREST:
+        glint(0u,(frame&128u)?89u:70u,(frame&128u)?10u:3u,i);
+        break;
+    default:return;
+    }
+    SHOW_SPRITES;
+}
+
+void st_cinematic_tick(uint8_t keys) __banked {
     uint8_t drift;
     if (reduced_motion || scene == CINE_NONE || (scene == CINE_CONTACT && frame >= 16u))
         return;
+    if(scene>=ST_DETAIL_PILOT){
+        if(keys && frame>=16u){
+            HIDE_SPRITES;
+            frame=16u;
+            return;
+        }
+        /* Keep the entry glint a one-shot, including after long idles. */
+        if(++frame==0u)frame=16u;
+        if(!(frame&3u) || (scene==ST_DETAIL_SHOWROOM && frame>=4u &&
+            (frame<16u || ((frame&127u)>=80u && (frame&127u)<100u))))detail_tick();
+        return;
+    }
     ++frame;
     if ((frame & 3u) != 0u) return;
     if (scene == CINE_TITLE) {

@@ -5,6 +5,7 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "console_art.h"
+#include "cinematic.h"
 #include "ui_colors.h"
 #include "ui_controls.h"
 #include "registry_tiles.h"
@@ -18,7 +19,8 @@ void st_console_heading(uint8_t row,uint8_t heading) ST_GAME_BANKED {
         "CHOOSE CAPTAIN","COMMANDER NAME","START A NEW CAREER","SELECT CAREER SLOT",
         "CAREER RANKINGS","COMMANDER CAREER","CONFIRM RETIREMENT","COMMANDER STATS",
         "SHIP DETAILS","CONFIRM TRADE","MAINTENANCE BAY",
-        "PERSONNEL ROSTER","COMBAT OPTIONS","PRICE COMPARISON","TRACK DESTINATION"
+        "PERSONNEL ROSTER","COMBAT OPTIONS","PRICE COMPARISON","TRACK DESTINATION",
+        "NEW COMMANDER"
     };
     const char *title;
     uint8_t x;
@@ -48,6 +50,7 @@ void st_registry_vista(uint8_t row) ST_GAME_BANKED {
     for(i=0u;i<4u;i++)set_bkg_tiles(0u,row+i,20u,1u,vista_attributes);
     VBK_REG=VBK_TILES;
     set_bkg_tiles(0u,row,20u,4u,vista_map);
+    st_cinematic_detail(ST_DETAIL_SKY);
 }
 
 void st_console_rule(uint8_t row,uint8_t palette) ST_GAME_BANKED {

@@ -1,99 +1,111 @@
-/* Commander creation, original game skill allocation. GPL-2.0-or-later.
- * Keep setup data/art in an independent switchable ROM bank; bank 9
- * contains the dossier, rankings, equipment and career result screens. */
+/* Commander creation, original game skill allocation. GPL-2.0-or-later. */
 #pragma bank 30
 #include "ui_controls.h"
 #include <gb/gb.h>
+#include <string.h>
 #include <gb/cgb.h>
-#include <gbdk/console.h>
-#include <stdio.h>
 #include "career_ui.h"
+#include "console_art.h"
 #include "ui_colors.h"
-#define CAREER_PAPER RGB(31,30,25)
+#include "commander_tiles.h"
+
 static const char *const skill_names[5]={"PILOT","FIGHTER","TRADER","ENGINEER","LEVEL"};
 static const char *const level_names[5]={"BEGINNER","EASY","NORMAL","HARD","IMPOSSIBLE"};
-/* Actual original rule effects, not recommendations or promised odds. */
 static const char *const skill_help[5]={
     "Dodge and escape","Laser hit chance","Better trade prices",
     "Damage and repairs","Sets game challenge"
 };
-/* Native 8x8 instrument segments; tiles 236/237 are page-local, outside
- * the console font (other pages, including news, reload their own art). */
-#define SKILL_SEGMENT_TILE 236u
-static const uint8_t skill_segments[32]={
-    0,0,0,0,0,0x7e,0,0x42,0,0x42,0,0x7e,0,0,0,0,
-    0,0,0,0,0x7e,0x7e,0x7e,0x42,0x42,0x7e,0x7e,0x7e,0,0,0,0
+#define NIGHT RGB(1,4,9)
+#define PAPER RGB(31,30,25)
+/* The visor, dial highlights and far skyline share the same blue ramp.
+ * Keep the Classic amber-on-paper warning for an unfinished draft. */
+static const palette_color_t inks[7][4]={
+    {NIGHT,RGB(5,10,16),RGB(13,22,26),PAPER},
+    {RGB(3,11,16),RGB(7,16,20),RGB(12,25,27),RGB(30,31,29)},
+    {NIGHT,RGB(6,11,19),RGB(11,22,27),RGB(24,31,31)},
+    {NIGHT,RGB(4,11,16),RGB(8,22,20),RGB(17,31,23)},
+    {PAPER,RGB(30,24,12),RGB(23,14,1),RGB(15,8,0)},
+    {NIGHT,RGB(11,10,21),RGB(26,13,17),RGB(31,26,16)},
+    {NIGHT,RGB(13,10,13),RGB(26,16,9),RGB(31,28,18)}
 };
-static const palette_color_t skill_ink[4]={
-    CAREER_PAPER,RGB(15,29,26),RGB(4,16,17),RGB(2,7,12)
+/* Two independent half-cell segments. Five tiles show all ten steps. */
+#define BAR 236u
+static const uint8_t setup_glyphs[5*16]={
+    0,0, 0,0, 0xee,0, 0xee,0,    0xee,0,    0xee,0, 0xee,0,    0,0,
+    0,0, 0,0, 0xee,0xe0, 0x0e,0xe0, 0x0e,0xe0, 0x0e,0xe0, 0xee,0,    0,0,
+    0,0, 0,0, 0xee,0xee, 0,0xee,   0,0xee,   0,0xee,   0xee,0,    0,0,
+    /* Direction legends. */
+    0,0, 0,0, 0,0x28, 0,0x44, 0,0xfe, 0,0x44, 0,0x28, 0,0,
+    0,0, 0,0x10, 0,0x38, 0,0x54, 0,0x10, 0,0x54, 0,0x38, 0,0x10
 };
-static void skill_gauge(uint8_t row,uint8_t value){
-    if(value>10u)value=10u;
-    if(value)fill_bkg_rect(1u,row,value,1u,SKILL_SEGMENT_TILE+1u);
-    if(value<10u)fill_bkg_rect((uint8_t)(1u+value),row,(uint8_t)(10u-value),1u,SKILL_SEGMENT_TILE);
-    fill_bkg_rect_attributes(1u,row,10u,1u,6u);
-    VBK_REG=VBK_TILES;
-}
 
-/* Direct ASCII-to-tile rows preserve the full 20 columns without
- * advancing the console cursor. printf on row 17 with a 20th character
- * scrolls the text and native instrument tiles up by one row. */
-static void setup_text_row(uint8_t y,const char *s){
-    uint8_t tiles[20],i=0u;
-    while(i<20u && *s)tiles[i++]=(uint8_t)(*s++-' ');
-    while(i<20u)tiles[i++]=0u;
+static uint8_t append(uint8_t *row,uint8_t x,const char *s){
+    while(x<20u && *s)row[x++]=(uint8_t)(*s++-' ');
+    return x;
+}
+static void text(uint8_t y,const char *s,uint8_t ink){
+    uint8_t row[20]={0},len=0u;
+    while(len<20u && s[len])len++;
+    append(row,(20u-len)>>1u,s);
+    set_bkg_tiles(0u,y,20u,1u,row);
+    fill_bkg_rect_attributes(0u,y,20u,1u,ink);
     VBK_REG=VBK_TILES;
-    set_bkg_tiles(0u,y,20u,1u,tiles);
 }
 static void setup_summary(uint8_t remaining){
-    fill_bkg_rect(0u,3u,20u,2u,0u);
-    gotoxy(0u,3u);printf("Left: %u",(unsigned)remaining);
-    st_ui_color_row(3u,remaining?ST_UI_CAUTION:ST_UI_GOOD);
-    gotoxy(0u,4u);printf("%s",remaining?"Spend remaining pts":"All points assigned");
-    st_ui_color_row(4u,remaining?ST_UI_CAUTION:ST_UI_INFO);
-    setup_text_row(15u,remaining?"Select: Name":"SEL: Name Start: OK");
+    if(remaining){
+        char message[21]="Spend ";
+        uint8_t x=6u;
+        if(remaining>=10u)message[x++]='1';
+        message[x++]=(char)('0'+remaining%10u);
+        strcpy(message+x,remaining==1u?" more point":" more points");
+        text(13u,message,ST_UI_CAUTION);
+    }else text(13u,"20/20 points ready",ST_UI_GOOD);
+    text(15u,remaining?"Select: Name":"SEL: Name Start: OK",0u);
     st_ui_action_footer(remaining?ST_CTL_NONE:ST_CTL_CONFIRM,ST_CTL_BACK,7u);
 }
-static void setup_help(uint8_t selected){
-    fill_bkg_rect(0u,14u,20u,1u,0u);
-    gotoxy(0u,14u);printf("%s",skill_help[selected]);
-    st_ui_color_row(14u,ST_UI_INFO);
-}
-static void setup_label(const uint8_t skills[4],uint8_t difficulty,uint8_t row,uint8_t selected){
-    uint8_t y=(uint8_t)(5u+row*2u);
-    fill_bkg_rect(0u,y,20u,1u,0u);
-    gotoxy(0u,y);printf("%c%s: ",row==selected?'>':' ',skill_names[row]);
-    if(row<4u)printf("%u",(unsigned)skills[row]);
-    else printf("%s",level_names[difficulty]);
-    fill_bkg_rect_attributes(0u,y,20u,1u,row==selected?ST_UI_HEADING:0u);
+static void setup_label(const uint8_t skills[4],uint8_t difficulty,uint8_t index,uint8_t selected){
+    uint8_t row[20]={0},i,v,y=8u+index;
+    if(index==selected)row[0]='>'-' ';
+    append(row,1u,skill_names[index]);
+    if(index<4u){
+        v=skills[index];
+        if(v==10u)row[10]='1'-' ';
+        row[11]=(uint8_t)('0'-' '+v%10u);
+        for(i=13u;i<18u;i++){
+            row[i]=BAR+(v>1u?2u:v);
+            v=v>1u?v-2u:0u;
+        }
+    }else append(row,9u,level_names[difficulty]);
+    set_bkg_tiles(0u,y,20u,1u,row);
+    fill_bkg_rect_attributes(0u,y,20u,1u,index==selected?ST_UI_HEADING:0u);
     VBK_REG=VBK_TILES;
 }
 void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selected,uint8_t remaining,const char *name) __banked {
     uint8_t i;
-    st_ui_colors_begin(0u);
-    set_bkg_palette(6u,1u,skill_ink);
-    set_bkg_data(SKILL_SEGMENT_TILE,2u,skill_segments);
-    gotoxy(0u,0u);printf("NEW COMMANDER");
+    st_ui_colors_claim();
+    set_bkg_palette(0u,7u,inks[0]);
+    set_bkg_data(BAR,5u,setup_glyphs);
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_data(0u,sizeof(deck_tiles)/16u,deck_tiles);
+    set_bkg_tiles(0u,1u,20u,6u,deck_attrs);
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(0u,1u,20u,6u,deck_map);
+    st_console_heading(0u,ST_HEAD_SETUP);
     st_ui_color_row(0u,ST_UI_HEADING);
-    setup_text_row(1u,name[0]?name:"AUTO NAME");
-    gotoxy(0u,2u);printf("Allocate 20 points");
-    for(i=0u;i<5u;i++){
-        setup_label(skills,difficulty,i,selected);
-        if(i<4u)skill_gauge(6u+i*2u,skills[i]);
-    }
+    text(7u,name[0]?name:"AUTO NAME",6u);
+    for(i=0u;i<5u;i++)setup_label(skills,difficulty,i,selected);
     setup_summary(remaining);
-    setup_help(selected);
-    setup_text_row(16u,"LR CHANGE  UD SELECT");
+    text(14u,skill_help[selected],ST_UI_INFO);
+    text(16u,"  Change    Select",ST_UI_INFO);
+    set_bkg_tile_xy(1u,16u,BAR+3u);
+    set_bkg_tile_xy(11u,16u,BAR+4u);
 }
-/* Only selection or allocation changes; no console reset, asset load,
- * audio reset, extra persistent state or palette rewrite. */
 void st_update_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t previous,
                      uint8_t selected,uint8_t remaining,uint8_t old_remaining) __banked {
     if(previous!=selected){
         setup_label(skills,difficulty,previous,selected);
-        setup_help(selected);
+        text(14u,skill_help[selected],ST_UI_INFO);
     }
     setup_label(skills,difficulty,selected,selected);
-    if(selected<4u && remaining!=old_remaining)skill_gauge(6u+selected*2u,skills[selected]);
     if(remaining!=old_remaining)setup_summary(remaining);
 }

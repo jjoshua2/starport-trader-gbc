@@ -39,6 +39,11 @@ static const STFx title_call[] = {
 static const STFx move[] = { BELL(D5,3,0x31) };
 static const STFx confirm[] = { BELL(A4,3,0x42), BELL(D5,6,0x52) };
 static const STFx cancel[] = { BODY(A4,3,0x31), BODY(D4,5,0x32) };
+/* Brief, interruptible menu gestures, kept below the outcome cues. */
+static const STFx point_down[] = { BODY(A4,2,0x32), GLIDE(E4,3) };
+static const STFx point_up[] = { BELL(A4,2,0x32), GLIDE(E5,3) };
+static const STFx ready[] = { BELL(D4,3,0x43), BELL(A4,3,0x32), PIN(D5,7,0x33) };
+static const STFx compare[] = { PIN(Fs4,2,0x32), GAP(1), PIN(B4,4,0x23) };
 /* Engine spin-up, octave jump and a fading transponder. */
 static const STFx warp[] = {
     BODY(D3,3,0x64), GLIDE(F3,2), GLIDE(A3,2), GLIDE(D4,2), GLIDE(F4,2),
@@ -235,6 +240,7 @@ static void tick_effect(void) NONBANKED {
 #define CUE(n,l,e,p) {n, sizeof(n)/sizeof(STFx), l, e, p}
 static const STCue cues[ST_AUDIO_CUE_COUNT] = {
     CUE(title_call,0,0,0), CUE(move,0,0,0), CUE(confirm,0,0,0), CUE(cancel,0,0,0),
+    CUE(point_down,0,0,0), CUE(point_up,0,0,0), CUE(ready,0,0,0), CUE(compare,0,0,0),
     CUE(warp,60,0x53,0x55), CUE(combat,14,0x51,0x2b),
     CUE(trade,0,0,0), CUE(denied,0,0,0),
     CUE(service,19,0x32,0x3b), CUE(equip,10,0x42,0x2a),
@@ -359,7 +365,7 @@ void st_audio_set_scene(uint8_t scene) ST_AUDIO_BANKED {
 }
 
 static void cue_start(uint8_t cue, uint8_t hit_cue, uint8_t paused) {
-    uint8_t menu = cue >= ST_AUDIO_MOVE && cue <= ST_AUDIO_CANCEL;
+    uint8_t menu = cue >= ST_AUDIO_MOVE && cue < ST_AUDIO_WARP;
     if (!sound_on || cue >= ST_AUDIO_CUE_COUNT) return;
     if (menu && remaining && active_cue >= ST_AUDIO_WARP) return;
     if (cue == ST_AUDIO_MOVE) {

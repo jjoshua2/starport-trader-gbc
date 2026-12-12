@@ -243,6 +243,16 @@ def check_art(rom,planner,mode,button,label):
             assert len(im.crop((8,80,64,112)).getcolors())>=3 and len(im.crop((96,24,152,56)).getcolors())>=3
             Path("build/smoke").mkdir(parents=True,exist_ok=True)
             p.screen.image.save(f"build/smoke/combat-{mode}-motion.png")
+            if mode=="flee":
+                plume=set()
+                for elapsed in range(48):
+                    assert all(sprite(n)[3]&0x20 for n in range(14)),("Retreat reversed",elapsed)
+                    plume.add(sprite(28)[2] if sprite(28)[0] else 0)
+                    if elapsed==20:
+                        p.screen.image.save("build/smoke/combat-retreat-coast.png")
+                    p.tick(1,render=True)
+                assert plume=={0,204,206},plume
+                assert "Battle round: 3" in screen_lines(p)
             print(f"{mode}: actual 56x32 Termite silhouette, 8x16 OAM, compact live HUD and distinct motion",flush=True)
             press(p,"a",120)
             assert not(p.memory[0xff40]&4) and "Other keys: Stop" not in screen_lines(p)
@@ -316,6 +326,8 @@ def check_manual_retreat(rom,planner):
             rows=screen_lines(p)
             assert rows[9]=="Battle round: 1" and "> FLEE" in rows,rows
             assert "Other keys: Stop" not in rows
+            assert all(p.memory[0xfe03+4*i]&0x20 for i in range(15)), "Manual retreat reversed"
+            assert not p.memory[0xfe00+4*27], "Exhaust stayed on after coasting"
             press(p,"up")
             assert "> ATTACK" in screen_lines(p) and screen_lines(p)[10]==rows[10]
             press(p,"down")

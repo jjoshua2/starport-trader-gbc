@@ -2,6 +2,21 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## First flight and retreat
+
+New Commander opens on a dawn launch with a helmeted pilot, four split
+gauges and a live point balance. The setup and registry illustrations
+glint on entry. The showroom lights sweep apart. Short idle details
+also run in the bank, shipyard and career screens. They use up to two
+objects, stop for Reduced Motion and leave the controls available.
+
+In both combat views a retreat keeps the ship facing away between
+attempts. The short exhaust pulse ends independently of the turn.
+The emulator checks the coast through repeated rounds and a long
+manual pause. Four interruptible menu sounds bring the listening
+atlas to 80 clips. These changes leave save formats and combat rules
+intact. Evidence comes from the emulator.
+
 ## Automatic combat and visual review (#156, #171, #192, #244)
 
 The wide view has a violet nebula and a curved, illuminated horizon.
