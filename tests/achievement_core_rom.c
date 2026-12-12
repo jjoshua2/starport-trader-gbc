@@ -36,7 +36,10 @@ static void prepare_legacy(void){
         check(st_game_new(&game,seed,0u),25u);
         memcpy(name,"ORION VALE",11u);check(st_career_copy_name(game.commander_name,name),26u);
         st_ach_begin(&ach);
-        if(st_sram_offer_legacy(0u,&ach,&game))break;
+        /* This button script flies both legs without buying fuel. */
+        if(st_sram_offer_legacy(0u,&ach,&game) &&
+            st_travel_distance(&game.galaxy.systems[game.current],
+                               &game.galaxy.systems[ach.assignment.target])<=game.fuel/2u)break;
     }
     check(seed<97022UL && ach.assignment.phase==ST_LEGACY_OFFER && !ach.assignment.read,27u);
     check(st_ach_capture_start(&ach,&game,20u),28u);

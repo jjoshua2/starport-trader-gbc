@@ -230,6 +230,9 @@ uint8_t st_ach_live_legacy_view(const STGame *g,STLegacyAssignment *out) ST_ACH_
     if(!legacy_safe(g) || !live.assignment.read)return 0u;
     *out=live.assignment;return out->phase;
 }
+uint8_t st_ach_live_legacy_paid(void) ST_ACH_BANKED {
+    return st_legacy_paid(&live);
+}
 uint8_t st_ach_live_legacy_action(STGame *g) ST_ACH_BANKED {
     if(!legacy_safe(g))return 0u;
     if(live.assignment.phase==ST_LEGACY_OFFER)return st_legacy_accept(&live,g);

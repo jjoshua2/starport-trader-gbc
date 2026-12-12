@@ -22,8 +22,8 @@ uint8_t st_legacy_offer(STAchievementState *s,const STGame *g,const volatile uin
         !st_is_wormhole_route(&g->galaxy,g->current,(uint8_t)i) &&
         !st_is_wormhole_route(&g->galaxy,(uint8_t)i,g->current)){
         unsigned dist=st_travel_distance(&g->galaxy.systems[g->current],&g->galaxy.systems[i]);
-        /* Prefer a nearby target with enough fuel for BOTH directions. */
-        if(dist && 2u*dist<=g->fuel && dist<best_distance){target=(uint8_t)i;best_distance=dist;}
+        /* Nearest first preserves short round trips. Refuel at longer stops. */
+        if(dist && dist<=g->fuel && dist<best_distance){target=(uint8_t)i;best_distance=dist;}
     }
     if(target>=ST_SYSTEMS)return 0u;
     memcpy(s->assignment.name,best.name,sizeof(best.name));
@@ -57,7 +57,7 @@ uint8_t st_legacy_advance(STAchievementState *s,STGame *g) ST_ACH_BANKED {
     if(!port(g))return 0u;
     if(q->phase==ST_LEGACY_ACCEPTED && g->current==q->target){q->phase=ST_LEGACY_REPORT;return 1u;}
     if(q->phase==ST_LEGACY_REPORT && g->current==q->origin){
-        uint32_t reward=ST_LEGACY_REWARD;
+        uint32_t reward=st_legacy_paid(s)?ST_LEGACY_REWARD:0u;
         if(reward>ST_MAX_CREDITS-g->credits)reward=ST_MAX_CREDITS-g->credits;
         g->credits+=reward;q->phase=ST_LEGACY_DONE;
         st_ach_record(s,ST_ACH_LEGACY_QUEST);return 1u;

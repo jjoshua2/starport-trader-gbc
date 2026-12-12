@@ -2,6 +2,10 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## Legacy surveys and scenario reports (achievement review only)
+
+Classic surveys now grant badges without credits. Bonus-point and scenario careers retain a single 600-credit payment. The nearest reachable survey can require refueling. Port Report activity uses the encounter modifiers, including level 8 pirates on a full gauge.
+
 ## Achievement feedback (#159, achievement review only)
 
 The selected player's Career Menu shows the path to Achievements through Records. Long names retain their locked or earned label. When a career ends, the game waits for the interlude and held input to finish, then shows up to two awards at a time over the top of the artwork. Scores and controls stay visible.

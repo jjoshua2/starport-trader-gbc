@@ -83,7 +83,7 @@ def main(rom, fixture):
             press(p, 'a', settle=1200)
             expect(p, 'SEL: LEGACY STORY')
             press(p, 'select')
-            rows = expect(p, 'LEGACY DISPATCH', 'MIRA VOSS', 'A: ACCEPT SURVEY')
+            rows = expect(p, 'LEGACY DISPATCH', 'MIRA VOSS', 'Classic: no payout', 'A: ACCEPT SURVEY')
             target, origin = rows[10], rows[12]
             assert target and origin and target != origin
             snap(p, 'newspaper')
@@ -95,14 +95,14 @@ def main(rom, fixture):
             open_log(p);expect(p, 'SURVEY IN PROGRESS', target, origin);close_log(p)
             warp(p, target);exploration(p,2,origin);open_log(p);expect(p, 'REPORT READY', 'Return to origin');snap(p, 'report');close_log(p)
             warp(p, origin);cash, _ = wait_hub(p)
-            open_log(p);expect(p, 'REPORT READY', 'A: CLAIM 600 CR')
-            press(p, 'a');expect(p, 'ASSIGNMENT COMPLETE', 'Reward received');snap(p, 'claimed')
+            open_log(p);expect(p, 'REPORT READY', 'A: FILE REPORT')
+            press(p, 'a');expect(p, 'ASSIGNMENT COMPLETE', 'Report filed');snap(p, 'claimed')
             press(p, 'a');expect(p, 'ASSIGNMENT COMPLETE')
-            close_log(p);assert wait_hub(p)[0] == cash + 600
+            close_log(p);assert wait_hub(p)[0] == cash
             save_and_exit_port(p);p.stop();p=boot(local)
             press(p, 'a', settle=1200);open_log(p);expect(p, 'ASSIGNMENT COMPLETE')
             assert cartridge(p)[BANK:] == initial[BANK:], 'legacy quest modified another player'
-            print('PASS: actual newspaper, legacy acceptance, real survey/return voyages, one claim and cold resume')
+            print('PASS: actual newspaper, legacy acceptance, real survey/return voyages, unpaid Classic filing and cold resume')
         finally:
             p.stop(save=False)
 

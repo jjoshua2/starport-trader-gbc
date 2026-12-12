@@ -23,6 +23,7 @@
 #include "cargo_quests.h"
 #include "experiment.h"
 #include "bank_rules.h"
+#include "scenario_rules.h"
 
 /* Render in this ROM bank; never return a bank-local string pointer to
  * a caller in the Navigator bank. Longest label plus prefix is 20 cells. */
@@ -81,12 +82,17 @@ void st_draw_port_report(const STGame *game) __banked {
     /* Palm Global.c TechLevel and Activity tables. Keep numeric indices
      * as well as the original meaning; shorten only to fit 20 columns. */
     static const char *const tech[]={"Pre-agri.","Agricultural","Medieval","Renaissance","Early ind.","Industrial","Post-ind.","Hi-tech"};
-    static const char *const activity[]={"Absent","Minimal","Few","Some","Moderate","Many","Abundant","Swarms"};
+    static const char *const activity[]={"Absent","Minimal","Few","Some","Moderate","Many","Abundant","Swarms","Extreme"};
     uint8_t good;
     uint8_t stocked = 0u,notice_color=0u,debt_color=0u;
     uint8_t reactor=game->cargo_quests.reactor;
     uint8_t urgent=(uint8_t)(reactor>=16u && reactor<=ST_REACTOR_MELTDOWN);
 
+    uint8_t police=government->police,pirates=government->pirates;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    police=st_scenario_police(game->galaxy.scenario,police);
+    pirates=st_scenario_pirates(game->galaxy.scenario,pirates);
+#endif
     for (good = 0; good < ST_GOODS; ++good) {
         if (st_game_port_buy_price(game,good) && system->stock[good]) ++stocked;
     }
@@ -107,8 +113,8 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(1u,8u);printf("POLICE");
     gotoxy(11u,8u);printf("PIRATES");
     /* The full ten-character activity descriptions fit each half. */
-    gotoxy(0u,9u);printf("%u %s",(unsigned)government->police,activity[government->police]);
-    gotoxy(10u,9u);printf("%u %s",(unsigned)government->pirates,activity[government->pirates]);
+    gotoxy(0u,9u);printf("%u %s",(unsigned)police,activity[police]);
+    gotoxy(10u,9u);printf("%u %s",(unsigned)pirates,activity[pirates]);
     gotoxy(0u,11u);printf("Blasters");
     gotoxy(government->blasters_ok?18u:17u,11u);printf("%s",government->blasters_ok?"OK":"Ban");
     gotoxy(0u,12u);printf("Alien Crystals");
@@ -162,7 +168,7 @@ void st_draw_port_report(const STGame *game) __banked {
     fill_bkg_rect_attributes(10u,8u,10u,1u,ST_UI_HEADING);
     fill_bkg_rect_attributes(0u,9u,10u,1u,ST_UI_INFO);
     fill_bkg_rect_attributes(10u,9u,10u,1u,
-        government->pirates>=5u?ST_UI_DANGER:government->pirates?ST_UI_CAUTION:ST_UI_GOOD);
+        pirates>=5u?ST_UI_DANGER:pirates?ST_UI_CAUTION:ST_UI_GOOD);
     fill_bkg_rect_attributes(17u,11u,3u,1u,government->blasters_ok?ST_UI_GOOD:ST_UI_DANGER);
     fill_bkg_rect_attributes(17u,12u,3u,1u,government->crystals_ok?ST_UI_GOOD:ST_UI_DANGER);
     VBK_REG=VBK_TILES;
@@ -178,7 +184,7 @@ void st_draw_port_report(const STGame *game) __banked {
     st_ui_emphasize_text(1u,8u,"POLICE");
     st_ui_emphasize_text(11u,8u,"PIRATES");
 #endif
-    port_report_art(market->politics,government->police,government->pirates);
+    port_report_art(market->politics,police,pirates);
     st_terminal_details(stocked,urgent,notice_color|debt_color|urgent);
 }
 
