@@ -938,7 +938,11 @@ static void press_trade_and_travel(uint8_t key){
         }
     }else if(st_main_page==PAGE_AVERAGE){
         if(key & J_B)st_main_page=PAGE_WARP;
-        else if(key & (J_A|J_LEFT|J_RIGHT)){st_main_average_difference^=1u;st_main_game.preferences^=ST_PREF_PRICE_DIFF;mark_dirty();}
+        else if(key & (J_A|J_LEFT|J_RIGHT)){
+            st_main_average_difference^=1u;st_main_game.preferences^=ST_PREF_PRICE_DIFF;mark_dirty();
+            st_update_average_prices(&st_main_game,st_main_average_difference);
+            return;
+        }else return;
     }else if(st_main_page==PAGE_WARP){
         if(key & J_B)st_main_page=PAGE_MAP;
         else if(key & J_SELECT){st_main_average_difference=(uint8_t)((st_main_game.preferences&ST_PREF_PRICE_DIFF)!=0u);st_main_page=PAGE_AVERAGE;}

@@ -18,4 +18,6 @@ void st_draw_galaxy_map_mode(const STGame *game,uint8_t destination,uint8_t jump
 void st_move_galaxy_target(const STGame *game,uint8_t destination,uint8_t jump,uint8_t tracked) ST_RENDER_BANKED;
 void st_draw_warp_confirm(const STGame *game,uint8_t destination,uint8_t jump,uint8_t error) ST_RENDER_BANKED;
 void st_draw_average_prices(const STGame *game,uint8_t target,uint8_t difference) ST_RENDER_BANKED;
+/* Only for a mode toggle on the currently displayed average-price page. */
+void st_update_average_prices(const STGame *game,uint8_t difference) ST_RENDER_BANKED;
 #endif

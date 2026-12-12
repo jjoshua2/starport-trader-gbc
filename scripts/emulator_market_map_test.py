@@ -457,10 +457,15 @@ def check_known_resource(build_rom, planner, directory):
         rows=screen_lines(emulator)
         assert rows[3]=="R: Sweetwater oceans" and rows[4]=="Average price (est.)",rows
         assert rows[17]=="B: BACK  FREE: 12",rows
+        average=rows
         press(emulator,"a")
         rows=screen_lines(emulator)
         assert rows[3]=="R: Sweetwater oceans" and rows[4]=="Vs local buy (est.)",rows
         assert rows[17]=="B: BACK  FREE: 12",rows
+        # Rapid toggles must erase old signs and digits in every row.
+        for key,expected in (("left",average),("right",rows),("a",average)):
+            press(emulator,key,settle=3)
+            assert screen_lines(emulator)==expected,("price toggle",key,screen_lines(emulator))
     finally:
         emulator.stop(save=False)
     print("PASS: explored resources named in both price modes and port report; unknown targets covered separately")
