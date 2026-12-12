@@ -653,7 +653,8 @@ uint8_t st_game_encounter_options(const STGame *g,uint8_t actions[4],uint8_t *se
     if(e->session.phase==ST_ENC_BOARDING){
         uint8_t n=1u;
         actions[0]=ST_ENC_ACTION_IGNORE;
-        if(st_game_encounter_select_good(g,ST_ENC_ACTION_PLUNDER,1u,0u,selected))actions[n++]=ST_ENC_ACTION_PLUNDER;
+        /* Checking the other hold must not move the jettison cursor. */
+        if(st_game_encounter_boarding_yield(g))actions[n++]=ST_ENC_ACTION_PLUNDER;
         if(st_game_encounter_can_jettison(g))actions[n++]=ST_ENC_ACTION_JETTISON;
         return n;
     }

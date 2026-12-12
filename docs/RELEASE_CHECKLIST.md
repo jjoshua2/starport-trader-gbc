@@ -33,8 +33,9 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 - [ ] Review the [76-clip audio atlas](AUDIO_COVERAGE.md) for the candidate. On Chromatic, scroll rapidly, trade, alternate the chart and dock, and run Fast combat. Compare buy and sell, borrow and repay, hire and dismiss, fuel and repair. Compare all four laser classes, patrol outcomes and both tonic results. Check that attacks, impacts and safety warnings stay distinct, the accompaniment returns and the opening bar does not repeat on every visit.
 - [ ] Listen to each original audio theme and transition on the exact candidate (title, dock, navigation, quest, encounter including orbital dialogs, retirement, defeat and moon victory); verify music off, master mute and reduced motion do not produce stuck notes. Check handheld speaker and headphones for harshness or clipping. In retirement, listen for a continuous bass line. In defeat, check that its pauses follow the score.
 - [ ] Physical Chromatic flash-cartridge verification, including mid-flight and completed-career power cycles: [CHROMATIC_TEST.md](CHROMATIC_TEST.md).
-- [ ] Record actual family playtesting and difficulty observations (#257), including any reproducible blockers. Keep the [host benchmark](PLAYTHROUGH_TESTING.md#classic-holdout-for-revision-2-137) and emulator results separate from human observations.
 - [ ] Freeze first released save ABI and tag v1.0.0 only after acceptance.
+
+Family feedback is informal. Report reproducible problems directly. Keep [automated benchmark results](PLAYTHROUGH_TESTING.md#classic-holdout-for-revision-2-137) separate from player observations.
 
 Pre-v1 saves remain deliberately disposable: no migration branches, one current format, four independent career banks with two redundant CRC copies each. Historical preview versions are incompatible. The final compatibility baseline starts at actual v1. Exact Palm random-number sequences are not a release gate. Document deliberate behavior corrections in [ORIGINAL_BUG_FIXES.md](ORIGINAL_BUG_FIXES.md); keep original constants and defer post-v1 content.
 

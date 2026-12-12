@@ -2,6 +2,10 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## Gameplay audit
+
+Boarding preserves the selected cargo when checking for plunder. Pod insurance values a Scarab-upgraded ship before replacing it. The recorded day count stops at 65,535 while quest timers continue. See [regression cases](ORIGINAL_BUG_FIXES.md#boarding-insurance-and-long-careers). No save layout change.
+
 ## Four-channel soundtrack candidate
 
 The wave channel refreshes its length counter on ties. The emulator checks the sounding bass frames in one complete loop of every theme against the notes and rests in the score.

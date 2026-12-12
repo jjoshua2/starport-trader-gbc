@@ -370,7 +370,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(!strcmp(type,"--voyage-jump") && st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
         }
         st_game_quotes(&game);
-    } else if (!strcmp(type, "--campaign-scarab-reward") || !strcmp(type,"--campaign-hull-upgrade")) {
+    } else if (!strcmp(type, "--campaign-scarab-reward") || !strcmp(type,"--campaign-hull-upgrade") ||
+               !strcmp(type,"--campaign-scarab-meltdown")) {
         uint32_t seed;
         for(seed=1u;seed<=128u;seed++){
             if(st_game_new(&game,seed,2u) && game.scarab_exit<ST_SYSTEMS)break;
@@ -381,6 +382,21 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         st_game_quotes(&game);
         if(!strcmp(type,"--campaign-hull-upgrade") &&
            (st_campaign_accept(&game)!=ST_TRADE_OK || st_campaign_event(&game)!=ST_EVENT_HULL_UPGRADE))return 1;
+        if(!strcmp(type,"--campaign-scarab-meltdown")){
+            STEncounterSession *s=&game.encounter.session;
+            if(st_campaign_accept(&game)!=ST_TRADE_OK || st_campaign_accept(&game)!=ST_TRADE_OK ||
+               game.hull!=150u)return 1;
+            game.services.escape_pod=game.services.insurance=1u;
+            game.cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
+            game.cargo_quests.reactor=ST_REACTOR_MELTDOWN;
+            game.cargo_quests.arrival_pending=game.encounter.arrival_pending=1u;
+            game.encounter.active=1u;
+            game.encounter.kind=s->opponent.kind=ST_ENC_TRADER;
+            s->difficulty=game.difficulty;
+            s->opponent.ship.ship_type=ST_SHIP_GNAT;
+            s->opponent.ship.hull=s->opponent.ship.max_hull=100u;
+            s->player.hull=s->player.max_hull=game.hull;
+        }
     } else if (!strcmp(type, "--campaign-lottery")) {
         uint32_t seed;
         for(seed=1;seed<=128u;seed++){
@@ -892,7 +908,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
            st_game_encounter_action(&game,act)!=ST_ENC_OUTCOME_STILL_FIGHTING)return 1;
     } else if (!strcmp(type, "--boarding-full")) {
         STEncounterSession *s=&game.encounter.session;
-        game.cargo[ST_GOOD_FURS]=15u;game.cost_basis[ST_GOOD_FURS]=1500u;
+        game.cargo[ST_GOOD_FURS]=14u;game.cost_basis[ST_GOOD_FURS]=1400u;
+        game.cargo[ST_GOOD_FOOD]=1u;game.cost_basis[ST_GOOD_FOOD]=50u;
         game.encounter.active=1u;game.encounter.kind=ST_ENC_PIRATE;
         s->opponent.kind=ST_ENC_PIRATE;s->opponent.ship.ship_type=ST_SHIP_GNAT;
         s->opponent.ship.max_hull=100u;s->opponent.ship.hull=30u;

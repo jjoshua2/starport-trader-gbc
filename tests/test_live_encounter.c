@@ -438,6 +438,16 @@ static void test_boarding(void){
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_BOARDED);
     assert(g.encounter.active && g.encounter.session.phase==ST_ENC_BOARDING);
     assert(g.police_score==-1 && st_game_encounter_plunder_limit(&g,ST_GOOD_BLASTERS)==2u);
+    /* Redrawing the action list while choosing our own cargo must not
+     * snap the cursor to the other ship's next available good. */
+    {
+        uint8_t actions[4],selected=ST_GOOD_FURS;
+        assert(st_game_encounter_options(&g,actions,&selected)==3u);
+        assert(actions[1]==ST_ENC_ACTION_PLUNDER && actions[2]==ST_ENC_ACTION_JETTISON);
+        assert(selected==ST_GOOD_FURS);
+        assert(st_game_encounter_select_good(&g,actions[1],1u,0u,&selected));
+        assert(selected==ST_GOOD_BLASTERS);
+    }
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_BOARD)==ST_ENC_OUTCOME_INVALID);
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_INVALID);
     assert(st_game_encounter_plunder(&g,ST_GOOD_BLASTERS,1u)==ST_ENC_OUTCOME_SALVAGED);

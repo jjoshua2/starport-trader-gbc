@@ -1,5 +1,7 @@
 /* Portable core trading/travel regression tests for the current alpha. */
 #include "game.h"
+#include "campaign.h"
+#include "experiment.h"
 #include "bank_rules.h"
 #include "trade_screen.h"
 #include "service_quote.h"
@@ -71,6 +73,20 @@ static void test_average_prices(void){
     game.current=game.galaxy.wormholes[0];game.credits=1000u;
     assert(st_game_travel(&game,dest)==ST_TRADE_OK && st_game_visited(&game,game.current));
 }
+static void test_last_day(void){
+    uint8_t offset;
+    for(offset=0u;offset<=1u;offset++){
+        assert(st_game_new(&game,384109UL,2u));
+        game.current=game.galaxy.wormholes[0];
+        game.days=UINT16_MAX-offset;
+        game.experiment_status=ST_EX_FAILED-1u;
+        game.experiment_offer=ST_EVENT_NO_LOCATION;
+        /* Capping the recorded age must not freeze a live deadline. */
+        assert(st_game_travel(&game,game.galaxy.wormholes[1])==ST_TRADE_OK);
+        assert(game.days==UINT16_MAX && game.experiment_status==ST_EX_FAILED);
+    }
+}
+
 static void test_warp_effects(void){
     uint8_t difficulty,day,exit;
     for(difficulty=0u;difficulty<ST_DIFFICULTIES;difficulty++){
@@ -542,6 +558,7 @@ int main(void){
     oldcargo=(uint16_t)st_game_hold(&game);
     assert(oldcargo==0);
     test_warp_effects();
+    test_last_day();
     test_arrival_repairs_and_og();
     test_average_prices();
     test_market_quantity_limits();

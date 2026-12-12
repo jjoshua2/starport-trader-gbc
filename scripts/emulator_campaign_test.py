@@ -475,6 +475,25 @@ def check_scarab(build_rom, planner, out):
         emulator.screen.image.save(out / "campaign-scarab-hull.png")
         emulator.stop()
 
+        # The last contact ends in a reactor loss, even with 150/150 hull.
+        # 1,000 cash + 75% of the Gnat and pulse laser - 500 for a Flea.
+        rom = fixture(build_rom, planner, temp, "scarab-meltdown")
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        rows = screen_lines(emulator)
+        assert "Your hull: 150/150" in rows and "> PASS" in rows, rows
+        press(emulator, "b", settle=1200)
+        rows = screen_lines(emulator)
+        assert "Flea 0/10 bays" in rows and "Credits: 9500" in rows, rows
+        emulator.stop(save=True)
+        emulator = boot(rom)
+        press(emulator, "a", settle=1200)
+        rows = screen_lines(emulator)
+        assert "Day 3" in rows and "Credits: 9500" in rows, rows
+        emulator.stop(save=False)
+        print("PASS: Scarab hull insurance after meltdown and cold resume")
+
+
 def check_experiment(build_rom, planner, out):
     with TemporaryDirectory(prefix="starport-experiment-") as temp:
         rom = fixture(build_rom, planner, temp, "experiment")
