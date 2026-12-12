@@ -270,6 +270,7 @@ void st_draw_commander_stats(const STGame *g) __banked {
     gotoxy(0,13);printf("Record: %s",record_label(g->police_score));
     if(g->police_score< -5)st_ui_color_row(13u,ST_UI_CAUTION);
     gotoxy(0,14);printf("Rep: %s",reputation_label(g->reputation));
+    gotoxy(0,16);printf("Right: Lifetime");st_ui_color_row(16u,ST_UI_INFO);
     st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,7u);
 }
 
@@ -410,7 +411,7 @@ void st_draw_career_ending(const STGame *g) __banked {
     set_bkg_tiles(0u,13u,n,1u,line);
     n=st_text_append(line,st_text_append(line,0u,"Level: "),level_names[g->difficulty]);
     set_bkg_tiles(0u,14u,n,1u,line);
-    st_console_rule(15u,0u);
+    st_draw_record(g);
     n=st_text_append(line,0u,"Start: New game");
     set_bkg_tiles(2u,16u,n,1u,line);
     st_ui_action_footer(ST_CTL_RANKINGS,ST_CTL_TITLE,5u);

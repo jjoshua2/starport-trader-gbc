@@ -115,12 +115,18 @@ def main(build_rom):
         assert "COMMANDER STATS" in rows and "BOMMANDER" in rows
         assert "Kills: 0" in rows and "Record: Clean" in rows and "Rep: Harmless" in rows
         assert any("PILOT" in row and "5 / 5" in row for row in rows)
+        press(emulator,"right")
+        lifetime=screen_lines(emulator)
+        assert any("LIFETIME" in row for row in lifetime),lifetime
+        assert "Voyages: 0" in lifetime and "Ships bought: 0" in lifetime and "Profit: 0" in lifetime,lifetime
+        press(emulator,"left")
+        assert screen_lines(emulator)==rows
         press(emulator,"b")
         press(emulator,"a")
         assert "CONFIRM RETIREMENT" in screen_lines(emulator)
         press(emulator,"a")
         ending=screen_lines(emulator)
-        assert "BOMMANDER" in ending
+        assert "BOMMANDER" in ending and "Classic debut" in ending,ending
         press(emulator,"a")
         rankings=screen_lines(emulator)
         assert "1. RETIRED" in rankings and "BOMMANDER" in rankings

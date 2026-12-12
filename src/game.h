@@ -150,7 +150,8 @@ typedef struct {
     uint8_t experiment_offer,experiment_status,rip_probability,experiment_news;
     uint8_t rare_seen,marie_pending,rare_news;
     uint8_t visited[(ST_SYSTEMS+7u)/8u];
-    /* Byte 0 is contextual service onboarding; bytes 1..15 are reserved.
+    /* Service onboarding at 0, NG+ at 1 in review builds. See lifetime.h
+     * for per-player counters at 3..12 and the run result at 13.
      * Reuse existing offsets without changing the save ABI. */
     uint8_t career_extension[16];
     uint16_t preferences; /* User-selected flight options. */

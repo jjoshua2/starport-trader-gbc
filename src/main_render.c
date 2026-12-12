@@ -402,6 +402,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
         st_cinematic_detail(ST_DETAIL_CREST);
         return;
     }
+    if(st_main_page==PAGE_LIFETIME){st_draw_lifetime(&st_main_game);return;}
     if(st_main_page==PAGE_STATS){
         st_draw_commander_stats(&st_main_game);
         st_cinematic_detail(ST_DETAIL_CREST);

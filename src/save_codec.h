@@ -54,7 +54,7 @@ typedef char st_save_stock_savings_check[(ST_SAVE_STOCK_SAVINGS==1123u)?1:-1];
 #define ST_SAVE_SCORE_ENTRY_BYTES (ST_SCORE_MAX_NAME + 1u + 1u + 1u + 2u + 4u)
 #define ST_SAVE_SCORE_BYTES (ST_SCORE_HIGHSCORES * ST_SAVE_SCORE_ENTRY_BYTES)
 /* Stable little-endian profile: original completion statistics, reserved
- * unlock flags, moon-victory count, history count and 5 reserved bytes.
+ * unlock flags, moon-victory count, history count and 5 difficulty win counters.
  * Unlike STGame, this block survives starting another career.
  * Only moon victories qualify for future NG+; ordinary rankings are separate. */
 #define ST_SAVE_PROGRESS_BYTES 12u
@@ -65,7 +65,7 @@ typedef struct {
     uint16_t completed;
     uint8_t endings,unlock_flags;
     uint16_t moon_victories;
-    uint8_t legacy_count,reserved[5];
+    uint8_t legacy_count,wins_by_level[5];
 } STProfileProgress;
 /* Five latest victorious/lost captains, newest first. Never store retirement.
  * A 20-byte name, ending/world, packed standing/difficulty/ship, then

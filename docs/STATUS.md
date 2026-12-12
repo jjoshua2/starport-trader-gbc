@@ -6,6 +6,12 @@
 
 Classic surveys now grant badges without credits. Bonus-point and scenario careers retain a single 600-credit payment. The nearest reachable survey can require refueling. Port Report activity uses the encounter modifiers, including level 8 pirates on a full gauge.
 
+## Lifetime totals and personal records (#445, #447)
+
+From Career, press Right twice to see Lifetime. Each player keeps accepted voyages, ship purchases and realized trading profit across captains, including saved portions of lost or replaced careers. Profit is the actual credits received from port and orbital sales less the sold units' cost basis. Ship trade-ins, jettisoning and expenses do not enter it. Values saturate at unsigned 32, unsigned 16 and signed 32 bits respectively. Only these ten counter bytes follow a new captain alongside the existing preferences.
+
+The five former progress padding bytes count first-committed moon victories by level up to 255+ each. Old saves retain all-time victories and completed careers. New counters start at zero without backfilling history. The result screen compares difficulty-adjusted points against the previous top score in this player's Classic or NG+ table. Debut, tie or improvement is saved in career byte 13, so reopening a result never recomputes it. The save layout and score ordering are unchanged.
+
 ## Smuggler's hold (#64, integrated NG+ only)
 
 After a completed Utopia victory on the selected profile, start with

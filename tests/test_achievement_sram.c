@@ -1,5 +1,6 @@
 /* Selected-profile SRAM integration using the actual mapper adapter and codec.
  * SPDX-License-Identifier: GPL-2.0-or-later */
+#include "lifetime.h"
 #include <gb/gb.h>
 #include "sram_gb.h"
 #include "career.h"
@@ -348,6 +349,7 @@ static void test_live_ng(void){
         st_ach_live_view(&v,&loaded);assert(v.budget==21u);
         game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;game.days=(uint16_t)(250u-wins);
         assert(st_ach_live_finish(&game,&scores,ST_CAREER_CHARTERED));assert(!memcmp(&scores,&classic_scores,sizeof(scores)));
+        assert(game.career_extension[ST_RESULT_RECORD]==(wins==2u?ST_RECORD_FIRST:ST_RECORD_BEST));
         assert(st_ach_live_save(&game,&scores));assert(st_sram_load_ng_scores(&ranks));
         assert(!strcmp(ranks.entries[0].score.name,"NG CAPTAIN") && ranks.entries[0].budget==21u && !ranks.entries[0].mode);
         old_ranks=ranks;assert(st_ach_live_save(&game,&scores));assert(st_sram_load_ng_scores(&ranks) && !memcmp(&old_ranks,&ranks,sizeof(ranks)));

@@ -5,6 +5,7 @@
  * Space Trader original: Pieter Spronck (C) 2000-2005, GPL-2.0-or-later.
  * Port diverges until full ship/skill/quest/pirate systems have been added.
  */
+#include "lifetime.h"
 #include "game.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
 #include "scenario_rules.h"
@@ -259,15 +260,18 @@ uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
 }
 uint8_t st_game_sell(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     uint16_t qty,price,old;
+    uint32_t credits,basis;
     if(good>=ST_GOODS || !amount)return ST_TRADE_NONE;
     price=g->sell_price[good];old=g->cargo[good];
     if(!price || !old)return ST_TRADE_NONE;
     qty=amount;
     if(qty>old)qty=old;
+    credits=g->credits;basis=g->cost_basis[good];
     g->cost_basis[good]=(g->cost_basis[good]*(old-qty))/old;
     g->cargo[good]-=qty;
     g->credits+=(uint32_t)qty*price;
     if(g->credits>ST_MAX_CREDITS)g->credits=ST_MAX_CREDITS;
+    st_lifetime_sale(g,g->credits-credits,basis-g->cost_basis[good]);
     /* Original SellCargo does not immediately return goods to local stock. */
     return ST_TRADE_OK;
 }
@@ -391,6 +395,7 @@ static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump,uint8_t dismiss
         g->shield_strength[slot]=shield>=0 && (uint8_t)shield<ST_SHIELDS
             ? st_shields[(uint8_t)shield].power : 0u;
     }
+    st_lifetime_increment(g,ST_VOYAGES);
     g->current=destination;st_game_mark_visited(g,destination);
     st_advance_worlds(&g->galaxy,g->difficulty);
     st_game_quotes(g);

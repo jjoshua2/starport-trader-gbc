@@ -18,6 +18,8 @@ void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selection,
 void st_update_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t previous,uint8_t selection,uint8_t remaining,uint8_t old_remaining) __banked;
 void st_draw_career(const STGame *game,uint8_t retire) __banked;
 void st_draw_career_ending(const STGame *g) __banked;
+void st_draw_lifetime(const STGame *g) __banked;
+void st_draw_record(const STGame *g) __banked;
 void st_draw_commander_stats(const STGame *game) __banked;
 void st_draw_installed_gear(const STGame *game) __banked;
 void st_name_editor_begin(uint32_t seed) __banked;
