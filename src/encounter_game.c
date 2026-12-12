@@ -371,7 +371,7 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
     const STPolitics *p;
     STOpponentParams params={0};
     STEncounterShip player;
-    uint8_t die,kind;
+    uint8_t die,kind,engineer;
     if(!g || g->game_over)return 0u;
     e=&g->encounter;
     e->active=0u;
@@ -384,9 +384,13 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
      params.zeethibal_skills[0]=zeethibal[0];params.zeethibal_skills[1]=zeethibal[1];}
     params.jarek_bonus=(uint8_t)(g->campaign_extra.jarek==2u);
     params.wild_at_kravat=(uint8_t)(g->wild.status==1u && g->current==ST_EVENT_KRAVAT);
+    /* Empty ticks and suppressed contacts can repair hull and shields,
+     * but cannot change the crew, skills or gadgets. Sample the skill
+     * again after each player interaction, still rolling once per tick. */
+    engineer=e->arrival_pending && e->ticks_left ? st_game_effective_skill(g,ST_SKILL_ENGINEER) : 0u;
     while(e->ticks_left){
         --e->ticks_left;
-        if(e->arrival_pending)st_game_repair_tick(g,(uint8_t)st_random(&g->galaxy,st_game_effective_skill(g,ST_SKILL_ENGINEER)));
+        if(e->arrival_pending)st_game_repair_tick(g,(uint8_t)st_random(&g->galaxy,engineer));
         if(!e->ticks_left && st_boss_due(g)){
             player=player_ship(g);
             st_boss_start(g,&player,st_boss_due(g));
