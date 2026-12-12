@@ -1,6 +1,6 @@
 /* Console vignettes. BG1 10..92 leaves the academy badges,
  * finance insignia and medium headings resident. GPL-2.0-or-later. */
-#pragma bank 12
+#pragma bank 31 /* Shared renderer bank. Leave room for the compact newspaper in bank 12. */
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include "approach.h"
