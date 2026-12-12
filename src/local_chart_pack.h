@@ -15,17 +15,19 @@ static const uint8_t st_local_pack_bottom[16]={0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,
  * Only compare plain borders on their respective boundary rows. */
 static uint8_t st_local_pack_tiles(uint8_t *pixels,uint8_t *used,uint8_t n,
                                   uint8_t row,uint8_t first){
-    uint8_t i,packed=0u;
+    uint8_t packed=0u,*src=pixels,*dst=pixels;
     const uint8_t *border=row==0u?st_local_pack_top:row==12u?st_local_pack_bottom:0;
-    for(i=0u;i<n;i++){
-        uint8_t *p=pixels+((uint16_t)i<<4u);
-        if(!used[i]){used[i]=ST_LOCAL_PACK_BLANK;continue;}
-        if(border && !memcmp(p,border,16u)){
-            used[i]=row==0u?ST_LOCAL_PACK_TOP:ST_LOCAL_PACK_BOTTOM;
+    /* Walk the two tile streams directly. The output never passes the
+     * input, so each 16-byte move is either an exact alias or disjoint. */
+    for(;n;n--,src+=16u,++used){
+        if(!*used){*used=ST_LOCAL_PACK_BLANK;continue;}
+        if(border && !memcmp(src,border,16u)){
+            *used=row==0u?ST_LOCAL_PACK_TOP:ST_LOCAL_PACK_BOTTOM;
             continue;
         }
-        used[i]=first+packed;
-        if(i!=packed)memcpy(pixels+((uint16_t)packed<<4u),p,16u);
+        *used=first+packed;
+        if(src!=dst)memcpy(dst,src,16u);
+        dst+=16u;
         ++packed;
     }
     return packed;

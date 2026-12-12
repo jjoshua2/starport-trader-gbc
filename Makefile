@@ -290,6 +290,7 @@ TEST_BINARIES := \
 	build/test_commander \
 	build/test_captain_names \
 	build/test_map_projection \
+	build/test_local_raster \
 	build/test_live_encounter \
 	build/test_bank_integration \
 	build/test_encounter_save \
@@ -384,6 +385,9 @@ build/test_captain_names: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/captain_names.o $(TE
 
 build/test_map_projection: $(GAME_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/tests/test_map_projection.o
 	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_local_raster: tests/test_local_raster.c src/local_chart_raster.c $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/original_market.o $(TEST_HEADERS)
+	$(CC) $(CFLAGS) -Wno-unknown-pragmas -DST_LOCAL_PRECACHE_PREVIEW $(filter %.c %.o,$^) -o $@
 
 build/test_live_encounter: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_live_encounter.o
 	$(CC) $(CFLAGS) $^ -o $@
