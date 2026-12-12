@@ -440,16 +440,16 @@ def trade_panel_data():
     return arr("trade_panel_tiles"),arr("control_cap_tiles")
 
 
-def graphical_footer(p,preview=None):
+def graphical_footer(p,preview=None,row=17):
     """Read actual keycap patterns in bank 0 and their neighboring text.
     The semantic colon is a test decoder representation, not a rendered
     colon. Keep the precise cell positions for dedicated footer checks."""
-    off=0x9800+32*17
+    off=0x9800+32*row
     tiles=p.memory[0,off:off+20]
     if 95 not in tiles and 96 not in tiles:return None
     attrs=p.memory[1,off:off+20]
     _,caps=trade_panel_data()
-    raw=read_console_span(p,17,preview=preview)
+    raw=read_console_span(p,row,preview=preview)
     parts=[];found=False
     for x,(tile,attr) in enumerate(zip(tiles,attrs)):
         if tile in (95,96) and not attr&8:
@@ -558,6 +558,10 @@ def screen_lines(emulator):
     rows=[read_console_span(emulator,row,preview=preview).strip() for row in range(18)]
     footer=graphical_footer(emulator,preview)
     if footer is not None:rows[17]=footer
+    if rows[0].endswith(" Bank"):
+        for y in (14,16):
+            keys=graphical_footer(emulator,preview,y)
+            if keys is not None:rows[y]=keys
     if (footer=="A: Select B: Back" and
         bytes(emulator.memory[0,0x9800:0x980b])==bytes(range(189,200)) and
         bytes(emulator.memory[0,0x9a00:0x9a14])==bytes(range(169,189))):

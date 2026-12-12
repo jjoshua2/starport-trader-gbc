@@ -4,6 +4,7 @@
 void st_load_ui_font(void) __banked;
 #define ST_UI_EMPHASIS_BASE 128u
 void st_ui_emphasis_load(void) __banked;
+void st_ui_load_uppercase(void) __banked;
 #ifdef ST_UI_FONT_PREVIEW
 #include <gb/gb.h>
 #include <gb/cgb.h>

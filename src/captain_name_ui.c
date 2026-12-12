@@ -1,6 +1,7 @@
 /* Banked name picker and retained custom editor. GPL-2.0-or-later */
 #pragma bank 13
 #include "ui_controls.h"
+#include "console_art.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -77,7 +78,7 @@ static void draw_preview(void){
     char part[ST_SCORE_MAX_NAME+1u];
     st_captain_full_name(part,options[0][selected[0]],options[1][selected[1]]);
     fill_bkg_rect(0u,2u,20u,1u,0u);
-    gotoxy(0u,2u);printf("%s",part);
+    gotoxy((20u-(uint8_t)strlen(part))/2u,2u);printf("%s",part);
 }
 static void draw_duplicate(uint8_t row){
     fill_bkg_rect(0u,row,20u,1u,0u);
@@ -153,28 +154,32 @@ void st_draw_name_editor(void) __banked {
     st_ui_color_row(0u,ST_UI_HEADING);
     st_ui_color_row(17u,ST_UI_INFO);
     if(custom){
-        gotoxy(0,0);printf("COMMANDER NAME");
-        gotoxy(0,3);printf("Choose up to 20");
-        gotoxy(0,4);printf("characters.");
+        st_console_heading(0u,ST_HEAD_CUSTOM);
+        st_registry_vista(1u);
+        gotoxy(2,5);printf("20 characters max");
         gotoxy(0,7);printf("%s",draft);
         st_ui_color_row(7u,ST_UI_INFO);
         mark_caret(cursor,1u);
-        gotoxy(0,11);printf("L/R: MOVE");
-        gotoxy(0,12);printf("U/D: CHANGE LETTER");
+        st_console_rule(9u,ST_UI_INFO);
+        gotoxy(1,11);printf("L/R: Move cursor");
+        gotoxy(1,12);printf("U/D: Change letter");
         draw_duplicate(14u);
-        gotoxy(0,15);printf("A: ACCEPT NAME");
-        st_ui_action_footer(ST_CTL_NONE,ST_CTL_CANCEL,7u);
+        st_ui_action_footer(ST_CTL_ACCEPT,ST_CTL_CANCEL,7u);
         return;
     }
-    gotoxy(0,0);printf("CHOOSE CAPTAIN");
+    st_console_heading(0u,ST_HEAD_PICK);
     draw_preview();
     st_ui_color_row(2u,ST_UI_INFO);
-    gotoxy(0,4);printf("FIRST     SURNAME");
+    gotoxy(1,4);printf("FIRST     SURNAME");
     st_ui_color_row(4u,ST_UI_HEADING);
     draw_column(0u);draw_column(1u);
-    gotoxy(0,11);printf("L/R COLUMN U/D NAME");
-    gotoxy(0,12);printf("START: REFRESH");
-    gotoxy(0,13);printf("SELECT: CUSTOM");
+    st_console_rule(10u,ST_UI_INFO);
+    gotoxy(1,11);printf("L/R: Pick column");
+    gotoxy(1,12);printf("U/D: Pick name");
+    gotoxy(1,13);printf("Start: Refresh");
+    gotoxy(1,14);printf("Select: Custom");
+    st_ui_color_row(13u,ST_UI_INFO);
+    st_ui_color_row(14u,ST_UI_INFO);
     draw_duplicate(15u);
     st_ui_action_footer(ST_CTL_ACCEPT,ST_CTL_BACK,7u);
 }

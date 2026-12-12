@@ -19,6 +19,10 @@
 #include "port_ui.h"
 #include "ui_colors.h"
 #include "ui_text_row.h"
+#include "ui_controls.h"
+#include "console_art.h"
+#include "trade_render.h"
+#include "navigator_plate.h"
 #define TILE_TECH_SHADE 204u /* low/high far, low/high reachable */
 #define TILE_STAR_FAR 208u
 #define TILE_STAR_REACHABLE 209u
@@ -321,6 +325,12 @@ static uint8_t quest_overlay(const STGame *g,uint8_t *chart,const uint8_t *world
     }
     return near;
 }
+static void map_hint(uint8_t y,const char *hint){
+    uint8_t row[ST_TEXT_COLUMNS]={0};
+    st_text_append(row,0u,hint);
+    set_bkg_tiles(0u,y,ST_TEXT_COLUMNS,1u,row);
+}
+
 static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
                             uint8_t tracked,uint8_t *chart,uint8_t partial){
     const STSystem *home=&g->galaxy.systems[g->current];
@@ -335,7 +345,7 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
         if(known)near=quest_overlay(g,chart,worlds,known,selected,tracked,&selected_quest);
         mark(chart,dest,overlap ? TILE_STAR_BOTH : (wormhole ? TILE_STAR_WORMHOLE : TILE_STAR_TARGET));
         publish_chart(g,chart);
-        if(partial)fill_bkg_rect(0,14,20,known?4u:2u,0u);
+        if(partial)fill_bkg_rect(0,14,20,2u,0u);
         gotoxy(0,14);printf("%s",st_system_names[selected]);
         if(map_view==ST_MAP_VIEW_TECH)printf(" T%u",(unsigned)dest->market.tech);
         fill_bkg_rect_attributes(0u,14u,20u,1u,selected_quest?7u:wormhole?6u:
@@ -348,10 +358,16 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
             uint8_t fuel_cost=st_travel_distance(home,dest);
             printf("Fuel:%u  Left:%u",(unsigned)fuel_cost,(unsigned)(g->fuel-fuel_cost));
         }
-        if(!partial || known){
-            gotoxy(0,16);printf(jump?(selected_quest?"A JUMP B BACK QUEST":"A: JUMP  B: BACK"):
-                                     (selected_quest?"A WARP B BACK QUEST":"A: WARP  B: BACK"));
-            gotoxy(0,17);printf(jump?"U/D:1  L/R:10":known?(near?"U/D ALL L/R QUEST":"U/D ALL Q: FAR"):"UP/DN: NEXT PLANET");
+        /* Destination moves never change the shortcut set or the caps.
+         * The five-cell gap between actions carries the live quest flag. */
+        if(!partial){
+            map_hint(16u,jump?"U/D: 1    L/R: 10":known?(near?"U/D All  L/R Quest":"U/D All    Q: Far"):"Up/Dn: Next planet");
+            st_ui_action_footer(jump?ST_CTL_JUMP:ST_CTL_WARP,ST_CTL_BACK,0x80u);
+            if(known)fill_bkg_rect_attributes(7u,17u,5u,1u,7u);
+            VBK_REG=VBK_TILES;
+        }
+        if(known){
+            gotoxy(7,17);printf(selected_quest?"Quest":"     ");
         }
     }else{
         if(known)(void)quest_overlay(g,chart,worlds,known,selected,tracked,&selected_quest);
@@ -359,8 +375,8 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
         if(partial)fill_bkg_rect(0,14,20,4,0u);
         fill_bkg_rect_attributes(0u,14u,20u,2u,0u);
         gotoxy(0,14);printf("NO ROUTES IN RANGE");
-        if(known){gotoxy(0,16);printf("Q: QUEST DEST.");}
-        gotoxy(0,17);printf("B: BACK");
+        if(known){gotoxy(0,16);printf("Q: Quest dest.");}
+        st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x80u);
     }
 }
 
@@ -370,6 +386,14 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8
     const STSystem *system=g->galaxy.systems;
     memset(chart,0,sizeof(chart));
     st_ui_colors_claim();
+    {
+        static const palette_color_t console[4]={CHART_SPACE,RGB(3,9,16),RGB(8,17,23),RGB(28,31,29)};
+        static const uint8_t plate[20]={181,182,183,184,185,186,187,188,189,190,
+            191,192,193,194,195,196,197,198,199,200};
+        set_bkg_palette(0u,1u,console);
+        set_bkg_data(181u,20u,nav_plate[jump?1u:0u]);
+        set_bkg_tiles(0u,0u,20u,1u,plate);
+    }
     set_bkg_palette(1u,7u,map_palettes[0]);
     set_bkg_data(TILE_STAR_FAR,4u,map_tiles);
     set_bkg_data(TILE_ROUTE_HORIZONTAL,9u,chart_tiles);
@@ -380,7 +404,7 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8
             fill_bkg_rect_attributes(11u,1u,9u,1u,7u);VBK_REG=VBK_TILES;break;
         }
     }
-    gotoxy(0,2);printf("%s",map_view==ST_MAP_VIEW_TECH?"TECH LEVEL SEL:VIEW":"GALAXY MAP SEL:VIEW");
+    map_hint(2u,map_view==ST_MAP_VIEW_TECH?"TECH LEVEL SEL: View":"GALAXY MAP SEL: View");
     if(map_view==ST_MAP_VIEW_ROUTE){
         set_bkg_tile_xy(0,3,TILE_STAR_HOME);
         gotoxy(1,3);printf("Here");
@@ -402,8 +426,9 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8
     }
     fill_bkg_rect(0,ST_MAP_Y0,1,ST_MAP_ROWS,TILE_CHART_LEFT);
     fill_bkg_rect(19,ST_MAP_Y0,1,ST_MAP_ROWS,TILE_CHART_RIGHT);
+    fill_bkg_rect_attributes(0u,2u,20u,1u,map_view==ST_MAP_VIEW_ROUTE?2u:3u);
+    fill_bkg_rect_attributes(0u,13u,20u,1u,map_view==ST_MAP_VIEW_ROUTE?5u:3u);
     if(map_view==ST_MAP_VIEW_ROUTE){
-        fill_bkg_rect_attributes(0u,2u,20u,1u,2u);
         set_bkg_attribute_xy(0u,3u,4u);
         set_bkg_attribute_xy(6u,3u,2u);
         set_bkg_attribute_xy(13u,3u,3u);
@@ -470,8 +495,8 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8
     }
 #endif
     gotoxy(0,13);
-    if(jump)printf("SEL: TECH VIEW");
-    else if(g->experiment_status==ST_EX_READY && map_view==ST_MAP_VIEW_ROUTE)printf("SEL: SINGULARITY");
+    if(jump)printf("SEL: Tech view");
+    else if(g->experiment_status==ST_EX_READY && map_view==ST_MAP_VIEW_ROUTE)printf("SEL: Singularity");
     else printf("Routes:%u  F:%u/%u",(unsigned)routes,
                         (unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
     draw_map_target(g,selected,jump,tracked,chart,0u);
@@ -502,10 +527,10 @@ static void average_fields(const STGame *g,uint8_t difference){
     set_bkg_tiles(0u,4u,ST_TEXT_COLUMNS,1u,row);
     for(good=0u;good<ST_GOODS;good++){
         /* Replace the whole field so shorter values also erase old signs/digits. */
-        memset(row,0,8u);
+        uint8_t field[8]={0};
         price=average_prices[good];
         buy=difference?g->buy_price[good]:0u;
-        if(!price || (difference && !buy))st_text_append(row,0u,"---");
+        if(!price || (difference && !buy))pos=st_text_append(row,0u,"---");
         else {
             pos=0u;
             if(price<buy){
@@ -515,9 +540,11 @@ static void average_fields(const STGame *g,uint8_t difference){
                 price-=buy;
                 if(difference && price)row[pos++]='+'-' ';
             }
-            st_text_u16(row,pos,price);
+            pos=st_text_u16(row,pos,price);
         }
-        set_bkg_tiles(12u,(uint8_t)(5u+good),8u,1u,row);
+        /* Sign plus a uint16_t always fits. One cell of right padding. */
+        memcpy(field+7u-pos,row,pos);
+        set_bkg_tiles(12u,(uint8_t)(5u+good),8u,1u,field);
     }
 }
 
@@ -528,7 +555,9 @@ void st_update_average_prices(const STGame *g,uint8_t difference) ST_RENDER_BANK
 void st_draw_average_prices(const STGame *g,uint8_t target,uint8_t difference) ST_RENDER_BANKED {
     uint8_t good;
     uint16_t price;
-    st_ui_colors_begin(0u);
+    st_ui_colors_begin(1u);
+    st_console_heading(0u,ST_HEAD_PRICES);
+    st_ui_color_row(0u,ST_UI_HEADING);
     st_ui_color_row(2u,ST_UI_HEADING);
     st_ui_color_row(4u,ST_UI_INFO);
     st_ui_color_row(15u,ST_UI_INFO);
@@ -539,13 +568,14 @@ void st_draw_average_prices(const STGame *g,uint8_t target,uint8_t difference) S
     for(good=0u;good<ST_GOODS;good++){
         price=st_game_average_price(g,target,good);
         average_prices[good]=price;
-        gotoxy(0,(uint8_t)(5u+good));
+        gotoxy(1,(uint8_t)(5u+good));
         putchar(price>g->buy_price[good] && g->buy_price[good] &&
             g->galaxy.systems[g->current].stock[good] ? '*' : ' ');
         printf("%s",good==ST_GOOD_CRYSTALS?"Crystals":st_goods[good].name);
     }
     average_fields(g,difference);
     gotoxy(0,15);printf("* Buy below average");
-    gotoxy(0,16);printf("A: PRICE / DIFF");
-    gotoxy(0,17);printf("B: BACK  FREE: %u",(unsigned)(st_game_cargo_bays(g)-st_game_hold(g)));
+    gotoxy(0,16);printf("Free bays: %u",(unsigned)(st_game_cargo_bays(g)-st_game_hold(g)));
+    st_draw_goods_icons(5u,0u);
+    st_ui_action_footer(ST_CTL_PRICES,ST_CTL_BACK,7u);
 }

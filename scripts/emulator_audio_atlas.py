@@ -512,7 +512,7 @@ def capture_arrivals(atlas):
                 atlas.effect(p, "confirm", "a", "Open warp confirmation", envelope=0x52)
                 assert any(row.startswith("Target:") for row in screen_lines(p))
                 atlas.effect(p, "cancel", "b", "Return to galaxy chart", envelope=0x32)
-                require(p, "GALAXY MAP SEL:VIEW")
+                require(p, "GALAXY MAP SEL: View")
             press(p, "a")
             # The approach itself is 48 ticks. Record through the checkpoint
             # and the destination cue, which has a distinct patch from warp.
@@ -549,7 +549,7 @@ def capture_context(atlas):
                 break
             press(p, "down")
         press(p, "a")
-        require(p, "A: CONFIRM TRADE")
+        require(p, "A: Confirm B: Cancel")
         atlas.effect(p, "ship", "a", "Trade Gnat for Termite", polynomial=0x63)
         require(p, "Termite SHIPYARD")
     with atlas.session("--quest-navigator") as p:

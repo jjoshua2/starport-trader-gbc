@@ -76,7 +76,7 @@ def native_port(rom,planner,path,tech,out):
         assert complete_map(p)==first
         press(p,"left");assert screen_lines(p)[17]=="B: Back"
         press(p,"b")
-        press(p,"right");assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
+        press(p,"right");assert screen_lines(p)[2]=="GALAXY MAP SEL: View"
         press(p,"b");assert dock_art(p,7)==art
         press(p,"up");assert complete_map(p)==first
         assert screen_lines(p)[8]=="B:LOCAL MAP" and screen_lines(p)[16]=="HOLD START:TITLE"

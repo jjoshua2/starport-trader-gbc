@@ -19,11 +19,14 @@ function packQuestScene(scene,a,frame,rail){
  }
  if(frame.length!==80||rail.length!==20||rail.some(v=>v<242||v>244))throw Error("Unexpected divider");
  const railFirst=patterns.length/16;patterns.push(...frame.slice(32,80));
- const dialogue=[...scene.rows.map(r=>r[1]),"","A: ACCEPT  B: BACK"];
+ // BG0 95/96 are the shared button patterns. The DMA map installs
+ // the same left/right alignment as the ordinary Accept / Back footer.
+ const dialogue=[...scene.rows.map(r=>r[1]),"","  Accept        Back"];
  for(let y=0;y<dialogue.length;y++)for(let x=0;x<20;x++){
+  if(y===dialogue.length-1 && (x===0||x===14)){map.push(x===0?95:96);attrs.push(0);continue;}
   if(y===dialogue.length-2){map.push(railFirst+rail[x]-242);attrs.push(x===19?40:8);continue;}
   const c=(dialogue[y][x]||" ").charCodeAt(0),medium=y===0&&c>=65&&c<=90;
-  map.push(medium?200+c-65:c-32);attrs.push(y===0?(medium?9:1):y===dialogue.length-1?2:0);
+  map.push(medium?200+c-65:c-32);attrs.push(y===0?(medium?9:1):0);
  }
  const count=patterns.length/16;if(count<=64||count>192||map.length!==360)throw Error(scene.id+" art budget "+count);
  const stride=a=>Array.from({length:18},(_,y)=>[...a.slice(y*20,y*20+20),...Array(12).fill(0)]).flat();

@@ -117,12 +117,12 @@ def measure_interaction(p):
     check_record(p,0xA000+check_record(p,0xA000))
     wait_screen(p,"b",lambda rows:rows[7]=="> MARKET" and rows[17] in HUB_FOOTERS)
     wait_screen(p,"down",lambda rows:rows[9]=="> GALAXY MAP")
-    map_open=wait_screen(p,"a",lambda rows:rows[2]=="GALAXY MAP SEL:VIEW" and rows[17]=="UP/DN: NEXT PLANET")
+    map_open=wait_screen(p,"a",lambda rows:rows[2]=="GALAXY MAP SEL: View" and rows[16:]==["Up/Dn: Next planet","A: Warp B: Back"])
     # Establish both fully drawn maps, then measure every visible tile.
     # The partial renderer keeps the footer, so a changed label alone is
     # not proof that the destination's fuel telemetry has finished.
     old_map=screen_lines(p)
-    wait_screen(p,"down",lambda rows:rows[2]=="GALAXY MAP SEL:VIEW" and rows[17]=="UP/DN: NEXT PLANET" and rows[14] and rows[14]!=old_map[14])
+    wait_screen(p,"down",lambda rows:rows[2]=="GALAXY MAP SEL: View" and rows[16:]==["Up/Dn: Next planet","A: Warp B: Back"] and rows[14] and rows[14]!=old_map[14])
     p.tick(30,render=False)
     next_map=screen_lines(p)
     wait_screen(p,"up",lambda rows:rows==old_map)

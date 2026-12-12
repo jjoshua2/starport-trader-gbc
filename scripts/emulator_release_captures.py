@@ -36,10 +36,10 @@ def editors(rom):
         press(p, "select")
         press(p, "select")
         capture(p, "release-captain-picker.png", "CHOOSE CAPTAIN",
-                "FIRST     SURNAME", "SELECT: CUSTOM")
+                "FIRST     SURNAME", "Select: Custom")
         press(p, "select")
-        capture(p, "release-custom-name.png", "COMMANDER NAME", "U/D: CHANGE LETTER",
-                "A: ACCEPT NAME")
+        capture(p, "release-custom-name.png", "COMMANDER NAME", "U/D: Change letter",
+                "A: Accept B: Cancel")
         press(p, "down")
         press(p, "b")
         press(p, "b")
@@ -64,7 +64,7 @@ def service_and_bank(rom):
         initial = cartridge(p)
         open_hub_option(p, "SERVICE SHIP")
         capture(p, "release-manual-service.png", "SERVICE SHIP", "Fuel +5: 10 cr",
-                "Hull +15: 15 cr", "Total: 25 cr", "A: CONFIRM SERVICE")
+                "Hull +15: 15 cr", "Total: 25 cr", "A: Confirm B: Back")
         press(p, "b")
         open_hub_option(p, "BANK")
         press(p, "up")

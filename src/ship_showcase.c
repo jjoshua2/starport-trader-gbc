@@ -40,7 +40,7 @@ void st_draw_ship_showcase(const STGame *g,uint8_t hull) ST_GAME_BANKED {
     if(hull<4u)st_showcase_art_0(hull);
     else st_showcase_art_1(hull);
     gotoxy(0,0);printf(pests?"TRIBBLE CUT":"SHOWROOM");
-    gotoxy(14u,0u);printf("%u/10",(unsigned)(hull+1u));
+    gotoxy(hull==9u?15u:16u,0u);printf("%u/10",(unsigned)(hull+1u));
     gotoxy(0,1);printf("%s",s->name);
     if(pests){gotoxy(12u,1u);printf("Base 25");putchar('%');}
     st_ui_color_row(0u,pests?ST_UI_CAUTION:ST_UI_HEADING);st_ui_color_row(1u,ST_UI_HEADING);
@@ -72,6 +72,7 @@ void st_draw_ship_showcase(const STGame *g,uint8_t hull) ST_GAME_BANKED {
     st_ui_color_row(13u,role);
     gotoxy(0,14);printf("Cr: ");amount(g->credits);
     if(warning){gotoxy(0,15);printf("%s",warning);st_ui_color_row(15u,ST_UI_CAUTION);}
-    gotoxy(0,16);printf("UP/DN  SEL: DETAILS");
+    gotoxy(0,16);printf("Up/Dn  SEL: Details");
+    st_ui_color_row(16u,ST_UI_INFO);
     st_ui_action_footer(hull==g->ship_type?ST_CTL_NONE:ST_CTL_TRADE,ST_CTL_BACK,0x80u);
 }

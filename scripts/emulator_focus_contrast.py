@@ -44,13 +44,11 @@ def run(rom,planner,out):
         ratio=text_contrast(image,box,minimum,name)
         label=graphical_footer(p)
         assert label is not None,(name,screen_lines(p))
-        # The pre-existing service footer reuses the dock heading
-        # palette 1 (all eight palette slots are allocated). On the exact
-        # accepted trade parent it measures 6.796:1. It is not a neutral
-        # footer; require its own measured floor and exact A/B pixels
-        # below. Tips and Options DO use the 12:1 neutral-footer standard.
-        footer_slot=1 if name.startswith("service-") else 4 if name.startswith("tip-") else 3
-        footer_minimum=6.79 if footer_slot==1 else 12.0
+        # Service reuses the dark dock body palette. All three controls
+        # now meet the same high-contrast footer requirement.
+        footer_slot=0 if name.startswith("service-") else 4 if name.startswith("tip-") else 3
+        footer_minimum=12.0
+        if name.startswith("service-"):assert label=="A: Confirm B: Back",label
         assert bytes(p.memory[1,0x9800+32*17:0x9800+32*17+20])==bytes([footer_slot])*20,(name,footer_slot)
         footer_ratio=text_contrast(image,(0,136,160,144),footer_minimum,name+" footer")
         image.save(out/(name+".png"))

@@ -68,7 +68,7 @@ def exercise(rom, fixture, delay, cache_bytes):
             press(p,"b")
             route_entry=measure(p,"a",route)
             press(p,"select")
-            assert screen_lines(p)[2]=="TECH LEVEL SEL:VIEW",screen_lines(p)
+            assert screen_lines(p)[2]=="TECH LEVEL SEL: View",screen_lines(p)
             first=snapshot(p)
             press(p,"down")
             second=snapshot(p)

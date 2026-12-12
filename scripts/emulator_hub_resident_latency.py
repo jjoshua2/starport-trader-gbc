@@ -36,7 +36,7 @@ def exercise(rom,initial,fixture,expected=None):
                 # Actual quiet voyage with reduced motion: no arrival
                 # scene to invalidate the old port for us.
                 press(p,"right")
-                assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
+                assert screen_lines(p)[2]=="GALAXY MAP SEL: View"
                 dest=screen_lines(p)[14]
                 assert dest and dest!=home
                 press(p,"a")

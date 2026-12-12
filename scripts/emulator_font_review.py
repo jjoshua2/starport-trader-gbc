@@ -39,7 +39,7 @@ def run(rom, planner, out, expected, candidate):
             "port-report": ((0,0,11),),
         }.get(name,())
         if name=="port-report":
-            assert rows[0]=="PORT REPORT" and rows[3]=="L CREW  UP OPTIONS",rows
+            assert rows[0]=="PORT REPORT" and rows[3]=="L: Crew  Up: Options",rows
             assert planes[18]==bytes([1])*20
         if name in ("spaceport","spaceport-map-focus","max-hud"):
             states=[terminal_label(p,i) for i in range(8)]

@@ -56,7 +56,7 @@ def scene_ready(p):
 
 def result_ready(p):
     rows=screen_lines(p)
-    return rows[8]=="MOON CLAIMED" and rows[17]=="B: TITLE"
+    return rows[8]=="MOON CLAIMED" and rows[17]=="A: Rankings B: Title"
 
 def check_background(p,prefix,rows):
     n=32*rows
