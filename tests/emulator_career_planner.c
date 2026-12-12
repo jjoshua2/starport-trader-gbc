@@ -214,6 +214,16 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(st_news_buy(&game)!=ST_TRADE_OK || !st_news_story(&game,2u,&story))return 1;
         }
         if(!st_news_story(&game,0u,&story))return 1;
+    } else if (!strcmp(type, "--ranking-colors")) {
+        /* One leaderboard with all three outcomes and a negative balance. */
+        const STHighScore results[]={
+            {"Ari",ST_SCORE_MOON,3u,128u,620000L},
+            {"Vega",ST_SCORE_RETIRED,2u,313u,170000L},
+            {"Cass",ST_SCORE_KILLED,1u,45u,-12500L}
+        };
+        unsigned index;
+        for(index=0;index<3u;index++)
+            if(st_scores_insert(&scores,&results[index])!=(int8_t)index)return 1;
     } else if (!strcmp(type, "--ui-layout-extremes")) {
         STHighScore result={"ABCDEFGHIJKLMNOPQRST",ST_SCORE_RETIRED,2u,65535u,99999999L};
         /* Synthetic, current-format layout fixture. Not a claim of a

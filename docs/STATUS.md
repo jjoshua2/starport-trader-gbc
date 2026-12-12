@@ -2,6 +2,17 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## Warning colors and port selection (#384, #385)
+
+Classic pages use amber for unspent points and dark crimson for an
+unaffordable newspaper. Their text measures 7.22:1 and 12.55:1 against the
+rendered paper. Rankings use their own dark palette. One fixture now checks
+moon victory, retirement, ship loss and negative worth on the same page.
+The contrast suite checks warning ink separation in linear RGB and a
+deuteranopia simulation. The six port signs measure 12.10:1 against their
+outlines. The original eight service, tip and option captures still have a
+separate paired-ROM comparison. Physical Chromatic review remains open.
+
 ## Showroom and local navigation (#430)
 
 All ten hulls stay in the same 160×64 drydock while the lower panel changes.

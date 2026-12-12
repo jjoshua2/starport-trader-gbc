@@ -57,6 +57,7 @@ CI's `starport-gbc-linker-debug` artifact includes `rom-bank-budget.json`, with 
 ### #393 trade and graphical action review (pending)
 - [ ] Exact candidate builds without bank overlap and passes the unchanged gameplay/controller acceptance suite.
 - [ ] Native screenshots for all ten buy and sell panels, checking distinct art, full labels and numeric alignment; quantity-only updates preserve static art and footer; Cancel changes neither market data nor SRAM.
+- [ ] Check all six port signs, service choices and both answers to each service tip on Chromatic (#385). Compare the unspent-points warning with an unaffordable newspaper and review all three outcomes together in Rankings (#384).
 - [ ] Review #430 on Chromatic. Check the skyline, full-width names, slot number, red replacement warning, ranking bands and the contrast of each circular A/B button.
 - [ ] Browse all ten ships on Chromatic. Switch between showroom, comparison and confirmation without losing the illustration. Check a refund, a blocked trade, a rare item without a slot and cancellation from both panels.
 - [ ] Open Local with A on Navigator and B at port. Right from port should open Galaxy. Tap Start to switch scales and B to return. Check that distant dots stand out against the spiral and that technology mode has no dust.
