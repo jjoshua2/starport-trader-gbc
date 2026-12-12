@@ -15,6 +15,7 @@ from emulator_clock_policy import assert_speed
 from emulator_defeat_test import open_title_menu
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, terminal_hud, read_hub_fuel
 from emulator_crew_test import select_shipyard
+from emulator_menu_clear_latency import capture, transition
 
 NAME = "ABCDEFGHIJKLMNOPQRST"
 HEADLINE = "Invasion Imminent! Plans in Place to Repel Hostile Invaders."
@@ -124,6 +125,19 @@ def measure_move(p, key, expected, budget):
     raise AssertionError(f"Completed {key} redraw exceeded {budget} frames: {screen_lines(p)}")
 
 
+def check_shipyard_return(p, source, reopen="a"):
+    # The hub replaces the dry dock. Re-enter there to compare a full
+    # upload with both the original return and a repeated round trip.
+    press(p, "b", settle=40)
+    expected = capture(p)
+    press(p, "b", settle=40)
+    cold = transition(p, "a", "shipyard", expected)
+    press(p, reopen, settle=40)
+    warm = transition(p, "b", "shipyard", expected)
+    assert warm < cold, (source, warm, cold)
+    print(f"Shipyard from {source} {warm}f, full redraw {cold}f", flush=True)
+
+
 def check(p, out):
     open_title_menu(p)
     before = [bank(p, i) for i in range(4)]
@@ -222,7 +236,7 @@ def check(p, out):
     assert rows[8:11] == ["1 Energy 100/100", "2 Reflective 200/200", "3 Lightning 350/350"], rows
     assert rows[12:15] == ["1 5 extra cargo bays", "2 5 extra cargo bays", "3 (not available)"], rows
     p.screen.image.save(out / "layout-fitted-full.png")
-    press(p, "b")
+    check_shipyard_return(p, "installed equipment", "select")
     select_shipyard(p, "BUY EQUIPMENT")
     press(p, "down")
     assert "Beam laser" in screen_lines(p), screen_lines(p)
@@ -458,7 +472,7 @@ def check_equipment_sale(p,out):
         assert bytes(p.memory[0,off:off+4])==bytes(range(192+4*(y-5),196+4*(y-5)))
         assert bytes(p.memory[1,off:off+4])==bytes([6])*4
     image.save(out/"equipment-buy-comparison.png")
-    press(p,"b")
+    check_shipyard_return(p, "buy equipment")
     select_shipyard(p,"SELL EQUIPMENT")
     rows=screen_lines(p)
     assert rows[4]=="Beam laser" and rows[11:13]==["Refund: 9375","After: 10375"],rows
@@ -483,6 +497,11 @@ def check_equipment_sale(p,out):
     rows=screen_lines(p)
     assert rows[4]=="(empty slot)" and rows[10]=="Credits: 10375" and rows[14]=="DONE",rows
     assert bank(p)!=initial
+    press(p,"b")
+    rows=screen_lines(p)
+    assert rows[3]=="Credits: 10375" and rows[15]=="DONE",rows
+    press(p,"a")
+    check_shipyard_return(p, "sell equipment")
     print("PASS: catalog power/slots, fitted inspection return, exact sale preview, blocked cargo bay sale, confirmed proceeds",flush=True)
 
 def check_ship_quote(p, out, fixture):
@@ -520,6 +539,7 @@ def check_ship_quote(p, out, fixture):
     assert screen_lines(p)==rows
     press(p,"up")
     assert screen_lines(p)[0].startswith("SHOWROOM") and screen_lines(p)[1]=="Gnat"
+    check_shipyard_return(p, "showroom")
     assert tuple(bank(p,i) for i in range(4))==original
     return int(quote.split()[1])
 

@@ -18,6 +18,7 @@
 #include "trade_screen.h"
 #include "port_ui.h"
 #include "ui_colors.h"
+#include "ui_text_row.h"
 #define TILE_TECH_SHADE 204u /* low/high far, low/high reachable */
 #define TILE_STAR_FAR 208u
 #define TILE_STAR_REACHABLE 209u
@@ -488,28 +489,45 @@ void st_move_galaxy_target(const STGame *g,uint8_t selected,uint8_t jump,uint8_t
 void st_draw_galaxy_map(const STGame *g,uint8_t selected) ST_RENDER_BANKED {
     st_draw_galaxy_map_mode(g,selected,0u,ST_SYSTEMS);
 }
-#if defined(ST_ALWAYS_DOUBLE_SPEED) && !defined(ST_VOYAGE_AMOUNT_REFERENCE)
-/* Bank 3 is nearly full. Share the already-proven division-free
- * console formatter in service bank 30 instead of emitting another
- * decimal tile-packet implementation here. The banked call receives
- * only a scalar, uses the existing console position, and restores
- * the caller's ROM bank. All labels, coordinates, colors and wrapping
- * retain the original renderer. Enable on the measured permanent
- * double-speed profile; loading-only and explicit A/B controls keep
- * their original formatter. */
-extern void st_service_print_amount(uint32_t value) ST_RENDER_BANKED;
-#define amount st_service_print_amount
-#else
-static void amount(uint32_t n){
-    uint32_t div=100000000UL;
-    while(div>1UL && n<div)div/=10UL;
-    while(div){putchar((char)('0'+n/div));n%=div;div/=10UL;}
+
+/* Rebuilt on every entry using the normal visited-world visibility rules.
+ * Neither the destination nor the market can change while this page is open. */
+static uint16_t average_prices[ST_GOODS];
+
+static void average_fields(const STGame *g,uint8_t difference){
+    uint8_t good,pos,row[ST_TEXT_COLUMNS]={0};
+    uint16_t price,buy;
+    VBK_REG=VBK_TILES;
+    st_text_append(row,0u,difference?"Vs local buy (est.)":"Average price (est.)");
+    set_bkg_tiles(0u,4u,ST_TEXT_COLUMNS,1u,row);
+    for(good=0u;good<ST_GOODS;good++){
+        /* Replace the whole field so shorter values also erase old signs/digits. */
+        memset(row,0,8u);
+        price=average_prices[good];
+        buy=difference?g->buy_price[good]:0u;
+        if(!price || (difference && !buy))st_text_append(row,0u,"---");
+        else {
+            pos=0u;
+            if(price<buy){
+                row[pos++]='-'-' ';
+                price=buy-price;
+            }else {
+                price-=buy;
+                if(difference && price)row[pos++]='+'-' ';
+            }
+            st_text_u16(row,pos,price);
+        }
+        set_bkg_tiles(12u,(uint8_t)(5u+good),8u,1u,row);
+    }
 }
-#endif
+
+void st_update_average_prices(const STGame *g,uint8_t difference) ST_RENDER_BANKED {
+    average_fields(g,difference);
+}
+
 void st_draw_average_prices(const STGame *g,uint8_t target,uint8_t difference) ST_RENDER_BANKED {
     uint8_t good;
     uint16_t price;
-    int32_t value;
     st_ui_colors_begin(0u);
     st_ui_color_row(2u,ST_UI_HEADING);
     st_ui_color_row(4u,ST_UI_INFO);
@@ -518,22 +536,15 @@ void st_draw_average_prices(const STGame *g,uint8_t target,uint8_t difference) S
     if(st_game_visited(g,target))
         st_draw_resource_line(3u,g->galaxy.systems[target].market.resource);
     else {gotoxy(0,3);printf("Resources unknown");}
-    gotoxy(0,4);printf(difference?"Vs local buy (est.)":"Average price (est.)");
     for(good=0u;good<ST_GOODS;good++){
         price=st_game_average_price(g,target,good);
+        average_prices[good]=price;
         gotoxy(0,(uint8_t)(5u+good));
         putchar(price>g->buy_price[good] && g->buy_price[good] &&
             g->galaxy.systems[g->current].stock[good] ? '*' : ' ');
         printf("%s",good==ST_GOOD_CRYSTALS?"Crystals":st_goods[good].name);
-        gotoxy(12,(uint8_t)(5u+good));
-        if(!price || (difference && !g->buy_price[good]))printf("---");
-        else {
-            value=(int32_t)price-(difference?g->buy_price[good]:0u);
-            if(value<0){putchar('-');value=-value;}
-            else if(difference && value)putchar('+');
-            amount((uint32_t)value);
-        }
     }
+    average_fields(g,difference);
     gotoxy(0,15);printf("* Buy below average");
     gotoxy(0,16);printf("A: PRICE / DIFF");
     gotoxy(0,17);printf("B: BACK  FREE: %u",(unsigned)(st_game_cargo_bays(g)-st_game_hold(g)));

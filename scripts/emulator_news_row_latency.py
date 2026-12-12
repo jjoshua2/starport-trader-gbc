@@ -100,6 +100,16 @@ def exercise(rom,initial,fixture,expected=None):
         finally:p.stop(save=False)
 
 
+def check_blocked_step(p,key):
+    # A redraw can erase an article for a few frames and then restore it.
+    before=capture(p)
+    p.button_press(key)
+    for frame in range(1,13):
+        p.tick(1)
+        if frame==6:p.button_release(key)
+        assert capture(p)==before,("blocked news step redrew the page",key,frame)
+
+
 def check_cover_and_purchase(rom,planner):
     """Two different reports have distinct editorial pictures, not free text.
 
@@ -139,7 +149,7 @@ def check_cover_and_purchase(rom,planner):
                     assert photo!=cover_photo and photo not in issue_photos,"Reused picture in this edition"
                     issue_photos.add(photo)
                 for key in ("up","down"):
-                    press(p,key);assert capture(p)==covers[-1]
+                    check_blocked_step(p,key)
                 press(p,"b");assert screen_lines(p)[0]=="PORT REPORT"
                 press(p,"b");assert screen_lines(p)==hub
                 assert cartridge(p)==before,"Declining changed cartridge state"
@@ -151,6 +161,7 @@ def check_cover_and_purchase(rom,planner):
                     ["Investigators spot","strange craft."]),first
                 articles.append(first[7:9])
                 verify_photo()
+                check_blocked_step(p,"up")
                 count=1
                 while screen_lines(p)[17]=="A: Next B: Back":
                     press(p,"a",settle=120)
@@ -158,6 +169,7 @@ def check_cover_and_purchase(rom,planner):
                     assert screen_lines(p)[5]==f"HEADLINE {count}"
                     verify_photo()
                 assert screen_lines(p)[17]=="A: Close B: Back"
+                check_blocked_step(p,"down")
                 press(p,"a");assert screen_lines(p)[0]=="PORT REPORT"
                 press(p,"b");assert f"Credits: {credits-3}" in screen_lines(p)
                 # Reopen without charging even if A is pressed to turn pages.

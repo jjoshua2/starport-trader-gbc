@@ -10,5 +10,5 @@ void st_ui_clear_screen(void) __banked;
 void st_ui_colors_claim(void) __banked;
 void st_ui_colors_begin(uint8_t dark) __banked;
 void st_ui_color_row(uint8_t row,uint8_t role) __banked;
-void st_ui_colors_clear(void) __banked;
+void st_ui_colors_clear(uint8_t market_packet) __banked;
 #endif

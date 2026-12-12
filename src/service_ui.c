@@ -197,9 +197,9 @@ void st_move_shipyard(uint8_t old,uint8_t selected) ST_GAME_BANKED {
     }
 }
 
-void st_draw_shipyard_menu(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t item_total) ST_GAME_BANKED {
+void st_draw_shipyard_menu(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t item_total,uint8_t retained) ST_GAME_BANKED {
     uint8_t text[ST_TEXT_COLUMNS],n,i;
-    st_draw_dry_dock(g->ship_type);
+    st_draw_dry_dock(g->ship_type,retained);
     n=st_text_append(text,0u,st_system_names[g->current]);
     yard_text(192u,9u,text,n,YARD_WORLD);
     n=st_text_append(text,0u,st_shiptypes[g->ship_type].name);

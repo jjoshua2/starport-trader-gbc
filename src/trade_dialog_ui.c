@@ -3,7 +3,7 @@
 #ifdef ST_TRADE_DIALOG_BANK63
 #pragma bank 63 /* 64+ bank builds: keep room for gameplay A/B references. */
 #else
-#pragma bank 14
+#pragma bank 31 /* Compact build shares the renderer bank. Bank 14 is full. */
 #endif
 #endif
 #include <gb/gb.h>
@@ -90,7 +90,13 @@ void st_draw_trade_dialog(const STGame *g,uint8_t selected,uint8_t dumping,uint8
     /* Location from the shared header stays on row 1; no title branding.
      * A full-width heading accommodates every commodity/action name. */
 #ifdef ST_UI_FONT_PREVIEW
+#ifdef ST_MARKET_TERMINAL_PREVIEW
     st_ui_emphasis_load();
+#else
+    /* The landed market loads BG0 128..180. Profit, the controls and
+     * the quantity illustration all leave those glyphs intact. */
+    if(dumping>=2u)st_ui_emphasis_load();
+#endif
     st_ui_emphasize_text(0u,0u,dumping>=2u?"Orbit trade":"Market");
     st_ui_emphasize_text(0u,3u,verb);
     st_ui_emphasize_text((uint8_t)(strlen(verb)+2u),3u,name);
@@ -125,8 +131,12 @@ void st_draw_trade_dialog(const STGame *g,uint8_t selected,uint8_t dumping,uint8
     }
     st_draw_trade_values(g,selected,selling,quantity,maxq,0u,price);
     if(!selling)st_trade_panel_rule(13u);
-    gotoxy(0u,14u);printf("U/D:+/-1 L/R:+/-5");
-    gotoxy(0u,15u);printf("Select: Max / 1");
+    {
+        uint8_t help[2u*ST_TEXT_COLUMNS]={0};
+        st_text_append(help,0u,"U/D:+/-1 L/R:+/-5");
+        st_text_append(help+ST_TEXT_COLUMNS,0u,"Select: Max / 1");
+        set_bkg_tiles(0u,14u,ST_TEXT_COLUMNS,2u,help);
+    }
     st_trade_panel_rule(16u);
     st_ui_action_footer(maxq && quantity?action:ST_CTL_NONE,ST_CTL_CANCEL,4u);
 }

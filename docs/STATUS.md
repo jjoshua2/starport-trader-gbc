@@ -1,6 +1,62 @@
-# Starport Trader development status — December 1, 2026
+# Starport Trader development status — December 11, 2026
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
+
+## Menu and travel performance
+
+Compared the full-size double-speed ROM with `1016522` in PyBoy. Each frame is about 16.7 ms. Timings include the final background tiles, color attributes and native pixels. The nine warp routes used reduced motion and included one quiet landing and eight encounters.
+
+| Controller action | Before (frames) | After (frames) |
+| --- | ---: | ---: |
+| Open a four-card Quest Log | 17 | 14 |
+| Move within a four-card page | 17 | 2 |
+| Track or untrack on a full page | 17 | 2–3 |
+| Turn to a full page | 17 | 9–10 |
+| Turn to the one-card last page | 9 | 4 |
+| Open average prices | 8–9 | 5 |
+| Switch between average and difference | 8–9 | 2 |
+| Return from fitted, buy or sell equipment | 12–13 | 9 |
+| Return from the showroom or ship details | 12–13 | 11 |
+| Confirm a warp through the next screen | 18–22 | 14–19 |
+
+In the nine-quest replay, eight Down taps at six frames pressed and six released advanced four places before the change and all eight afterward. Both directions also passed at five frames pressed and five released across six starting offsets. At four and four, a tap can still be missed during a page turn. Blocked quest and newspaper steps leave the page intact. Fresh Shipyard entry still costs 12–13 frames.
+
+The log keeps the current page's revealed targets, the price screen keeps ten quotes until exit, and the Shipyard reuses only intact graphics. These use 27 additional bytes of working RAM in total. The cartridge save format is unchanged. The standard-price calculation uses bounded 16-bit discounts and preserves each original rounding step. All 88,400 valid combinations matched the 32-bit reference. The 32 new-career records and nine post-warp cartridges matched the baseline byte for byte. Mean new-career time fell from 1.206 to 1.158 seconds.
+
+The campaign, market/map and layout tests exercise repeated inputs and returns. To compare complete price screens, saved mode and timings, run `ST_TEST_ALWAYS_DOUBLE_SPEED=1 python scripts/emulator_average_prices.py build/starport-trader-preview.gbc BASELINE.gbc build/career-replay-planner` with the full-size baseline above. For two `CLOCK_POLICY=loading-only` builds, set `ST_TEST_ALWAYS_DOUBLE_SPEED=0`. Price toggles in that diagnostic configuration fell from 21–41 frames to 2–3. Physical Chromatic testing remains open.
+
+For the 512 KiB development build, the six unchanged bank 14 modules from `1016522` totaled 16,610 bytes against a 16,384-byte limit. Placing the quantity dialog in bank 31 leaves 2,918 bytes free in bank 14 and 8,442 in bank 31. The resulting compact ROM passed bank and header checks, all ten buy and sell panels, quest navigation and the emulator smoke test. The full-size ROM stayed byte-identical across this placement change.
+
+### Local chart and warp follow-up
+
+Measured from the button press through the final displayed frame in PyBoy, using the full-size double-speed ROM at `56bf5a1` as the baseline. Each chart case ran with both motion settings. Pressing B 12 or 20 frames after Continue gave the same results at both offsets.
+
+| Action | Before (frames) | After (frames) |
+| --- | ---: | ---: |
+| Open the local chart early, five ordinary saves | 16–18 | 13–15 |
+| Open the local chart early, two dense saves | 24 and 27 | 20 and 22 |
+| Open after 240 frames | 6–7 | 6–7 |
+| Confirm warp, nine reduced-motion routes | 14–19 | 13–17 |
+
+Early chart entry averaged 19.57 → 16.14 frames. On the trade chart, background preparation finished in 82 frames instead of 97. The renderer builds each strip base once, packs occupied tiles in place and skips marks outside the strip. The busiest measured background step took 56,968 of the 60,000 CPU clocks allowed. A short second B returned to the hub sooner. Run `python scripts/emulator_local_cold.py CANDIDATE.gbc BASELINE.gbc build/career-replay-planner` for all 84 paired comparisons, including partially prepared charts, exact display data, protected WRAM and unchanged SRAM.
+
+Warps averaged 16.33 → 14.44 frames, down from 19.44 at `1016522`. The daily market pass uses the existing bounded random draws in the same order. Each uninterrupted travel scan reads the engineer skill once. Ordinary purchase premiums use a 16-bit product with a wide fallback. All 786,420 positive price and skill pairs matched the previous formula. The nine routes matched the original displays and complete cartridges. All 32 new careers matched the original save records, with mean startup of 1.144 seconds. The 512 KiB build also passed nine warps and fourteen chart entries at the normal gameplay clock. Chromatic tests remain open.
+
+### Market response and cartridge checks
+
+Compared with `534241f` in PyBoy on the full-size double-speed ROM. Results are mean frames from input through the last display change. The 192 actions in eight saves matched the full background maps, attributes, pixels and saved cartridges, including a crop failure with a quote on only one tab.
+
+| Action | Samples | Before | After |
+| --- | ---: | ---: | ---: |
+| Open the market | 8 | 5.25 | 4.00 |
+| Switch Buy/Sell | 75 | 5.00 | 2.07 |
+| Open quantity | 35 | 5.66 | 4.23 |
+| Cancel to prices | 24 | 5.17 | 4.00 |
+| Buy, sell or dump and return | 9 | 6.00 | 4.22 |
+
+The market keeps its icon and name columns on a tab switch. It updates event markers and colors even when only one side has a quote. Eight Right taps at two frames down and two released changed tabs eight times, up from four. All 11 refused actions kept the screen intact and still played the denial cue. Run `python scripts/emulator_market_response.py CANDIDATE.gbc BASELINE.gbc build/career-replay-planner`. With `--normal`, the compact 512 KiB build keeps its row renderer and averaged 9.72 → 8.68 frames per switch.
+
+The CRC loop reads the same table in alternating order for pairs of bytes. Nine manual saves averaged 7.00 → 6.67 frames and five of nine warps gained one frame, reducing the nine-route mean to 13.89 frames. The order of SRAM writes and the save format are unchanged. The power-cut test samples every frame and uses the matching ROM symbols to capture the instant after the target record is invalidated. Across 23 cold boots it checked 13 distinct interrupted snapshots. Both normal-speed partial chart tests reached every required six-tile publication boundary by varying the Continue hold when adjacent input samples skipped a boundary. Physical cartridge checks remain open.
 
 ## Four-channel soundtrack candidate
 

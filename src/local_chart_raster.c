@@ -57,12 +57,14 @@ static void stamp_quest(Strip *strip,uint8_t row,const Point *p){
     uint8_t y=(uint8_t)(row<<3u),local,tracked=p->kind&POINT_TRACKED;
     for(local=0u;local<8u;local++,y++){
         uint8_t d=y>=p->y?y-p->y:p->y-y;
-        uint8_t i,c=col;
+        uint8_t i,c=col,columns;
         const uint8_t *mask;
         if(d>5u || (d==5u && !tracked))continue;
+        /* Only the center line extends into a third tile. */
+        columns=d?2u:3u;
         if(!d && tracked)d=6u;
         mask=masks[d];
-        for(i=0u;i<3u;i++,c=(uint8_t)((c+1u)&31u)){
+        for(i=0u;i<columns;i++,c=(uint8_t)((c+1u)&31u)){
             uint8_t bits=mask[i];
             if(bits && c<COLS){
                 uint8_t *dst=strip->pixels+((uint16_t)c<<4u)+(local<<1u);
@@ -104,6 +106,22 @@ uint8_t st_local_raster_arrow(const STSystem *home,const STSystem *w,Point *arro
     }
     return n;
 }
+/* Test the padded box expanded by five pixels first. Only distant,
+ * non-quest dots can use the smaller two-pixel margin. Negative
+ * offsets wrap past the expanded box since even the padded chart
+ * fits within a byte on both axes. */
+static uint8_t marker_overlap(const Point *p,uint8_t n,uint8_t x0,uint8_t y0,uint8_t width){
+    uint8_t left=x0-5u,top=y0-5u;
+    for(;n;--n,++p){
+        uint8_t dx,dy=(uint8_t)(p->y-top);
+        if(dy>=LABEL_HEIGHT+12u)continue;
+        dx=(uint8_t)(p->x-left);
+        if(dx>=width+12u)continue;
+        if((p->kind&(POINT_QUEST|3u))!=1u)return 1u;
+        if((uint8_t)(dx-3u)<width+6u && (uint8_t)(dy-3u)<LABEL_HEIGHT+6u)return 1u;
+    }
+    return 0u;
+}
 /* Keep the exact old rectangle overlap rules. Once a candidate is
  * within the chart, its padded bounds and all marker extents fit in
  * unsigned bytes. Compare expanded point centers, avoiding eight
@@ -114,16 +132,11 @@ static uint8_t fit_label(const Point *points,uint8_t n,const Point *arrow,uint8_
     if(x<2 || y<2 || x+width>WIDTH-2 || y+LABEL_HEIGHT>HEIGHT-2)return 0u;
     x0=(uint8_t)(x-1);x1=(uint8_t)(x+width+1u);
     y0=(uint8_t)(y-1);y1=(uint8_t)(y+LABEL_HEIGHT+1u);
-    for(i=0u;i<n;i++){
-        const Point *p=&points[i];
-        uint8_t margin=(p->kind&3u)==1u && !(p->kind&POINT_QUEST)?2u:5u;
-        if((uint8_t)(p->x+margin)>=x0 && p->x<(uint8_t)(x1+margin) &&
-           (uint8_t)(p->y+margin)>=y0 && p->y<(uint8_t)(y1+margin))return 0u;
-    }
-    for(i=0u;i<arrows;i++)if(arrow[i].x>=x0 && arrow[i].x<x1 &&
-        arrow[i].y>=y0 && arrow[i].y<y1)return 0u;
-    for(i=0u;i<count;i++){
-        const Label *l=&labels[i];
+    if(marker_overlap(points,n,x0,y0,width))return 0u;
+    for(i=0u;i<arrows;i++,++arrow)if(arrow->x>=x0 && arrow->x<x1 &&
+        arrow->y>=y0 && arrow->y<y1)return 0u;
+    for(i=0u;i<count;i++,++labels){
+        const Label *l=labels;
         if(x0<(uint8_t)(l->x+l->width) && l->x<x1 &&
            y0<(uint8_t)(l->y+LABEL_HEIGHT) && l->y<y1)return 0u;
     }
@@ -184,6 +197,10 @@ uint8_t st_local_raster_label_next(const Point *points,uint8_t n,const Point *ar
     return *pass==4u || *count==LABEL_MAX;
 }
 #endif
+static void label_ink(uint8_t *dst,uint8_t mask,uint8_t odd){
+    if(odd)dst[0]|=mask;else dst[0]&=(uint8_t)~mask;
+    dst[1]|=mask;
+}
 /* Every catalog name is now one packed one-bit mask, including
  * inter-letter spacing and descenders. Shift whole name rows into the
  * tile-aligned strip; each destination byte is touched at most once.
@@ -193,7 +210,8 @@ static void draw_label_rows(Strip *strip,uint8_t row,const Label *label,uint8_t 
     uint8_t r,start=0u,stop=LABEL_HEIGHT,top=row<<3u;
     uint8_t col=label->x>>3u,shift=label->x&7u,stride=(label->width+7u)>>3u;
     const uint8_t *src;
-    uint8_t offset;
+    uint8_t offset,odd=label->ink&1u;
+    uint8_t *base=strip->pixels+((uint16_t)col<<4u);
     if(label->y+LABEL_HEIGHT<=top+first || label->y>=top+end)return;
     if(label->y<top+first)start=top+first-label->y;
     if(label->y+stop>top+end)stop=top+end-label->y;
@@ -201,21 +219,22 @@ static void draw_label_rows(Strip *strip,uint8_t row,const Label *label,uint8_t 
     offset=(uint8_t)((label->y+start-top)*2u);
     for(r=start;r<stop;r++,offset+=2u){
         uint8_t c=col,n=stride,carry=0u;
-        uint8_t *dst=strip->pixels+((uint16_t)col<<4u)+offset;
+        uint8_t *tile=base;
         do{
-            uint8_t bits=*src++,mask=(uint8_t)(carry|(bits>>shift));
-            carry=shift?(uint8_t)(bits<<(8u-shift)):0u;
+            /* A single word shift yields the current byte and the
+             * carry into the next tile, in the same scanline. */
+            uint16_t pair=(uint16_t)*src++<<(8u-shift);
+            uint8_t mask=carry|(uint8_t)(pair>>8u);
+            carry=(uint8_t)pair;
             if(mask){
                 strip->used[c]=1u;
-                if(label->ink&1u)dst[0]|=mask;else dst[0]&=(uint8_t)~mask;
-                dst[1]|=mask;
+                label_ink(tile+offset,mask,odd);
             }
-            ++c;dst+=16u;
+            ++c;tile+=16u;
         }while(--n);
         if(carry){
             strip->used[c]=1u;
-            if(label->ink&1u)dst[0]|=carry;else dst[0]&=(uint8_t)~carry;
-            dst[1]|=carry;
+            label_ink(tile+offset,carry,odd);
         }
     }
 }
@@ -260,8 +279,10 @@ uint8_t st_local_raster_project(const STGame *g,Point *points,uint8_t start,uint
 }
 static uint8_t ring_slice(uint8_t *ring,uint8_t radius,uint8_t rx,uint8_t first,uint8_t end){
     uint8_t dy;
+    uint16_t limit=square[radius];
     for(dy=first;dy<end;dy++){
-        while(rx && square[rx]+square[dy]>square[radius])--rx;
+        uint16_t remaining=limit-square[dy];
+        while(rx && square[rx]>remaining)--rx;
         *ring++=rx;
     }
     return rx;
@@ -269,23 +290,30 @@ static uint8_t ring_slice(uint8_t *ring,uint8_t radius,uint8_t rx,uint8_t first,
 void st_local_raster_ring(uint8_t *ring,uint8_t radius) ST_GAME_BANKED {
     (void)ring_slice(ring,radius,radius,0u,radius+1u);
 }
-/* Keep a single set of pixel operations for both paths. The idle
- * worker can apply the layers in bounded batches without publishing
- * a partially rendered strip. */
+/* The strip has just been zeroed. A ring pixel can only set the low
+ * plane. The maximum radius of 42 keeps both endpoints in columns
+ * 3..14, within the first 240 bytes. */
+static void ring_pixel(Strip *strip,uint8_t x,uint8_t offset){
+    uint8_t col=x>>3u;
+    strip->used[col]=1u;
+    strip->pixels[(uint8_t)(((x&0xf8u)<<1u)+offset)]|=pixel_mask[x&7u];
+}
 static void strip_base(Strip *strip,uint8_t row,uint8_t radius,const uint8_t *ring){
-    uint8_t i,y,dy;
-        memset(strip,0,sizeof(*strip));
-        if(!row || row==ROWS-1u)for(i=0u;i<COLS;i++){
-            strip->pixels[((uint16_t)i<<4u)+(row?14u:0u)]=255u;
-            strip->used[i]=1u;
+    uint8_t i,y;
+    memset(strip,0,sizeof(*strip));
+    if(!row || row==ROWS-1u){
+        uint8_t *p=strip->pixels,offset=row?14u:0u;
+        for(i=0u;i<COLS;i++,p+=16u)p[offset]=255u;
+        memset(strip->used,1,COLS);
+    }
+    if(radius)for(i=0u,y=row<<3u;i<8u;++i,++y){
+        uint8_t dy=y>=CY?y-CY:CY-y;
+        if(dy<=radius){
+            uint8_t rx=ring[dy];
+            ring_pixel(strip,CX-rx,i<<1u);
+            ring_pixel(strip,CX+rx,i<<1u);
         }
-        if(radius)for(y=row*8u;y<row*8u+8u;y++){
-            dy=(uint8_t)(y>=CY?y-CY:CY-y);
-            if(dy<=radius){
-                plot(strip,row,CX-ring[dy],y,1u);
-                plot(strip,row,CX+ring[dy],y,1u);
-            }
-        }
+    }
 }
 static void strip_arrows(Strip *strip,uint8_t row,const Point *arrow,uint8_t arrows){
     uint8_t i;
@@ -313,6 +341,8 @@ static void strip_points(Strip *strip,uint8_t row,const Point *points,uint8_t n)
             if((int16_t)p->y<(int16_t)row*8-5 || p->y>=row*8u+13u)continue;
 #else
         for(i=0u,p=points;i<n;i++,++p){
+            /* Reject even the largest tracked star outside this strip. */
+            if((uint8_t)(p->y+5u-top)>=18u)continue;
             uint8_t kind=p->kind&3u;
             uint8_t reach=(p->kind&POINT_QUEST)?((p->kind&POINT_TRACKED)?5u:4u):kind>1u?1u:0u;
             if((uint8_t)(p->y+reach)<top || p->y>=(uint8_t)(end+reach))continue;
@@ -356,8 +386,12 @@ static void strip_points(Strip *strip,uint8_t row,const Point *points,uint8_t n)
         }
 }
 static void strip_labels(Strip *strip,uint8_t row,const Label *labels,uint8_t label_count){
-    uint8_t i;
-    for(i=0u;i<label_count;i++)draw_label_rows(strip,row,&labels[i],0u,8u);
+    uint8_t top=row<<3u;
+    /* A seven-pixel label touches this strip only for y in [top-6,top+7].
+     * Reject the others before setting up the font mask and shift. */
+    for(;label_count;--label_count,++labels)
+        if((uint8_t)(labels->y+LABEL_HEIGHT-1u-top)<8u+LABEL_HEIGHT-1u)
+            draw_label_rows(strip,row,labels,0u,8u);
 }
 void st_local_raster_strip(Strip *strip,uint8_t row,uint8_t radius,const uint8_t *ring,
     const Point *points,uint8_t n,const Point *arrow,uint8_t arrows,const Label *labels,uint8_t label_count) ST_GAME_BANKED {

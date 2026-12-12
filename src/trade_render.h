@@ -13,6 +13,10 @@
 #if defined(ST_TRADE_DIALOG_BANK63) && !defined(ST_MARKET_PACKET_REFERENCE)
 #define ST_MARKET_PACKET_FAST 1
 #endif
+#if defined(ST_MARKET_PACKET_FAST) && defined(ST_MARKET_DIRECT_PREVIEW) && \
+    !defined(ST_MARKET_TERMINAL_PREVIEW) && !defined(ST_UI_CLEAR_REFERENCE)
+#define ST_MARKET_TAB_UPDATE 1
+#endif
 void st_draw_market_prices(const STGame *game,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED;
 void st_move_market_cursor(const STGame *game,uint8_t previous,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED;
 void st_draw_trade_icon(uint8_t commodity) ST_TRADE_RENDER_BANKED;

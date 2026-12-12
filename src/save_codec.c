@@ -43,11 +43,12 @@ static uint16_t crc_step(uint16_t crc,uint8_t byte){
 }
 #ifdef __SDCC
 extern const uint8_t st_crc16_lookup[512];
-/* 16-byte groups amortize loop-counter loads. HL is input, BC is CRC,
+/* 32-byte groups amortize loop-counter loads. HL is input, BC is CRC,
  * DE is the table pointer. All accesses remain volatile reads. Oldcall
  * ABI passes stack arguments at +2 and returns the 16-bit CRC in DE.
  * No WRAM allocation or interrupt masking; table is ROM, not SRAM.
  */
+typedef char st_crc_group_limit[(ST_SAVE_PAYLOAD_BYTES/32u<=255u)?1:-1];
 static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t crc) __sdcccall(0) __naked {
     __asm
         ldhl sp,#2
@@ -71,12 +72,11 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         ld b,d
         ld c,e
         ld de,#_st_crc16_lookup
-        ld a,e
-        or a
-        jp nz,010$
-        ; Fast path: D stays on the low-byte page between lookups.
-        ; Alternate CRC register roles; after every even byte B is high.
+        ; Fast path: use the low page first on odd bytes, high page
+        ; first on even bytes. One page switch per byte. After each
+        ; pair B is high again, C low and D back on the low page.
 030$:
+        .rept 16
         ld a,(hl+)
         xor b
         ld e,a
@@ -86,420 +86,23 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
         ld a,(de)
         xor c
         ld c,a
-        dec d
         ld a,(hl+)
         xor c
         ld e,a
         ld a,(de)
-        ld c,a
-        inc d
-        ld a,(de)
         xor b
         ld b,a
         dec d
-        ld a,(hl+)
-        xor b
-        ld e,a
-        ld a,(de)
-        ld b,a
-        inc d
-        ld a,(de)
-        xor c
-        ld c,a
-        dec d
-        ld a,(hl+)
-        xor c
-        ld e,a
         ld a,(de)
         ld c,a
-        inc d
-        ld a,(de)
-        xor b
-        ld b,a
-        dec d
-        ld a,(hl+)
-        xor b
-        ld e,a
-        ld a,(de)
-        ld b,a
-        inc d
-        ld a,(de)
-        xor c
-        ld c,a
-        dec d
-        ld a,(hl+)
-        xor c
-        ld e,a
-        ld a,(de)
-        ld c,a
-        inc d
-        ld a,(de)
-        xor b
-        ld b,a
-        dec d
-        ld a,(hl+)
-        xor b
-        ld e,a
-        ld a,(de)
-        ld b,a
-        inc d
-        ld a,(de)
-        xor c
-        ld c,a
-        dec d
-        ld a,(hl+)
-        xor c
-        ld e,a
-        ld a,(de)
-        ld c,a
-        inc d
-        ld a,(de)
-        xor b
-        ld b,a
-        dec d
-        ld a,(hl+)
-        xor b
-        ld e,a
-        ld a,(de)
-        ld b,a
-        inc d
-        ld a,(de)
-        xor c
-        ld c,a
-        dec d
-        ld a,(hl+)
-        xor c
-        ld e,a
-        ld a,(de)
-        ld c,a
-        inc d
-        ld a,(de)
-        xor b
-        ld b,a
-        dec d
-        ld a,(hl+)
-        xor b
-        ld e,a
-        ld a,(de)
-        ld b,a
-        inc d
-        ld a,(de)
-        xor c
-        ld c,a
-        dec d
-        ld a,(hl+)
-        xor c
-        ld e,a
-        ld a,(de)
-        ld c,a
-        inc d
-        ld a,(de)
-        xor b
-        ld b,a
-        dec d
-        ld a,(hl+)
-        xor b
-        ld e,a
-        ld a,(de)
-        ld b,a
-        inc d
-        ld a,(de)
-        xor c
-        ld c,a
-        dec d
-        ld a,(hl+)
-        xor c
-        ld e,a
-        ld a,(de)
-        ld c,a
-        inc d
-        ld a,(de)
-        xor b
-        ld b,a
-        dec d
-        ld a,(hl+)
-        xor b
-        ld e,a
-        ld a,(de)
-        ld b,a
-        inc d
-        ld a,(de)
-        xor c
-        ld c,a
-        dec d
-        ld a,(hl+)
-        xor c
-        ld e,a
-        ld a,(de)
-        ld c,a
-        inc d
-        ld a,(de)
-        xor b
-        ld b,a
-        dec d
-        ; Decrement the group counter on stack, preserving input and CRC.
+        .endm
+        ; A complete record fits in half a bank, so the checksummed
+        ; payload fits in fewer than 128 groups. Count down the low byte.
         push hl
         ldhl sp,#2
-        ld a,(hl)
-        sub #1
-        ld (hl+),a
-        ld a,(hl)
-        sbc #0
-        ld (hl),a
-        or a
-        jr nz,040$
-        dec hl
-        or (hl)
-040$:
+        dec (hl)
         pop hl
         jp nz,030$
-        pop de
-        ld d,b
-        ld e,c
-        ret
-
-        ; Portable fallback if a future linker changes table alignment.
-010$:
-        ld a,(hl+)
-        xor b
-        ld de,#_st_crc16_lookup
-        add a,e
-        ld e,a
-        jr nc,101$
-        inc d
-101$:
-        ld a,(de)
-        ld b,a
-        inc d
-        ld a,(de)
-        xor c
-        ld c,a
-        ld a,(hl+)
-        xor c
-        ld de,#_st_crc16_lookup
-        add a,e
-        ld e,a
-        jr nc,102$
-        inc d
-102$:
-        ld a,(de)
-        ld c,a
-        inc d
-        ld a,(de)
-        xor b
-        ld b,a
-        ld a,(hl+)
-        xor b
-        ld de,#_st_crc16_lookup
-        add a,e
-        ld e,a
-        jr nc,103$
-        inc d
-103$:
-        ld a,(de)
-        ld b,a
-        inc d
-        ld a,(de)
-        xor c
-        ld c,a
-        ld a,(hl+)
-        xor c
-        ld de,#_st_crc16_lookup
-        add a,e
-        ld e,a
-        jr nc,104$
-        inc d
-104$:
-        ld a,(de)
-        ld c,a
-        inc d
-        ld a,(de)
-        xor b
-        ld b,a
-        ld a,(hl+)
-        xor b
-        ld de,#_st_crc16_lookup
-        add a,e
-        ld e,a
-        jr nc,105$
-        inc d
-105$:
-        ld a,(de)
-        ld b,a
-        inc d
-        ld a,(de)
-        xor c
-        ld c,a
-        ld a,(hl+)
-        xor c
-        ld de,#_st_crc16_lookup
-        add a,e
-        ld e,a
-        jr nc,106$
-        inc d
-106$:
-        ld a,(de)
-        ld c,a
-        inc d
-        ld a,(de)
-        xor b
-        ld b,a
-        ld a,(hl+)
-        xor b
-        ld de,#_st_crc16_lookup
-        add a,e
-        ld e,a
-        jr nc,107$
-        inc d
-107$:
-        ld a,(de)
-        ld b,a
-        inc d
-        ld a,(de)
-        xor c
-        ld c,a
-        ld a,(hl+)
-        xor c
-        ld de,#_st_crc16_lookup
-        add a,e
-        ld e,a
-        jr nc,108$
-        inc d
-108$:
-        ld a,(de)
-        ld c,a
-        inc d
-        ld a,(de)
-        xor b
-        ld b,a
-        ld a,(hl+)
-        xor b
-        ld de,#_st_crc16_lookup
-        add a,e
-        ld e,a
-        jr nc,109$
-        inc d
-109$:
-        ld a,(de)
-        ld b,a
-        inc d
-        ld a,(de)
-        xor c
-        ld c,a
-        ld a,(hl+)
-        xor c
-        ld de,#_st_crc16_lookup
-        add a,e
-        ld e,a
-        jr nc,110$
-        inc d
-110$:
-        ld a,(de)
-        ld c,a
-        inc d
-        ld a,(de)
-        xor b
-        ld b,a
-        ld a,(hl+)
-        xor b
-        ld de,#_st_crc16_lookup
-        add a,e
-        ld e,a
-        jr nc,111$
-        inc d
-111$:
-        ld a,(de)
-        ld b,a
-        inc d
-        ld a,(de)
-        xor c
-        ld c,a
-        ld a,(hl+)
-        xor c
-        ld de,#_st_crc16_lookup
-        add a,e
-        ld e,a
-        jr nc,112$
-        inc d
-112$:
-        ld a,(de)
-        ld c,a
-        inc d
-        ld a,(de)
-        xor b
-        ld b,a
-        ld a,(hl+)
-        xor b
-        ld de,#_st_crc16_lookup
-        add a,e
-        ld e,a
-        jr nc,113$
-        inc d
-113$:
-        ld a,(de)
-        ld b,a
-        inc d
-        ld a,(de)
-        xor c
-        ld c,a
-        ld a,(hl+)
-        xor c
-        ld de,#_st_crc16_lookup
-        add a,e
-        ld e,a
-        jr nc,114$
-        inc d
-114$:
-        ld a,(de)
-        ld c,a
-        inc d
-        ld a,(de)
-        xor b
-        ld b,a
-        ld a,(hl+)
-        xor b
-        ld de,#_st_crc16_lookup
-        add a,e
-        ld e,a
-        jr nc,115$
-        inc d
-115$:
-        ld a,(de)
-        ld b,a
-        inc d
-        ld a,(de)
-        xor c
-        ld c,a
-        ld a,(hl+)
-        xor c
-        ld de,#_st_crc16_lookup
-        add a,e
-        ld e,a
-        jr nc,116$
-        inc d
-116$:
-        ld a,(de)
-        ld c,a
-        inc d
-        ld a,(de)
-        xor b
-        ld b,a
-        ; Decrement the group counter on stack, preserving input and CRC.
-        push hl
-        ldhl sp,#2
-        ld a,(hl)
-        sub #1
-        ld (hl+),a
-        ld a,(hl)
-        sbc #0
-        ld (hl),a
-        or a
-        jr nz,020$
-        dec hl
-        or (hl)
-020$:
-        pop hl
-        jp nz,010$
         pop de
         ld d,b
         ld e,c
@@ -507,11 +110,13 @@ static uint16_t crc_groups(const volatile uint8_t *src,uint16_t groups,uint16_t 
     __endasm;
 }
 static uint16_t crc_block(const volatile uint8_t *src,uint16_t length,uint16_t crc){
-    uint16_t groups=length>>4;
-    if(groups){
+    uint16_t groups=length>>5;
+    /* A future unaligned lookup table still has the portable polynomial
+     * implementation below. Only the page-aligned path needs assembly. */
+    if(groups && !(uint8_t)(uintptr_t)st_crc16_lookup){
         crc=crc_groups(src,groups,crc);
-        src+=groups<<4;
-        length&=15u;
+        src+=groups<<5;
+        length&=31u;
     }
     while(length--)crc=crc_step(crc,*src++);
     return crc;
@@ -1419,6 +1024,13 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     ST_PROFILE_MARK(save_validated);
     /* Publish the entire game, rankings and permanent progress with one commit marker. */
     for(i=0;i<4u;i++)slot[i]=0;
+#ifdef __SDCC
+    /* Zero-byte symbol for observing a real power cut before payload writes. */
+    __asm
+        .globl _st_save_invalidated
+_st_save_invalidated::
+    __endasm;
+#endif
     if(!write_game(slot+ST_SAVE_HEADER_BYTES,g))return;
     ST_PROFILE_MARK(save_encoded);
     if(scores)write_scores(trailer,scores);

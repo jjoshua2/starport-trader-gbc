@@ -115,11 +115,26 @@ static void apply_palette(void) {
  * Any other draw (including quantity, title, or arrival) invalidates. */
 static uint8_t market_terminal_resident;
 #endif
+static uint8_t yard_resident;
 void st_main_draw(void) ST_MAIN_BANKED {
+    uint8_t direct_market=0u;
 #ifdef ST_MARKET_TERMINAL_PREVIEW
     uint8_t terminal_resident=market_terminal_resident;
     market_terminal_resident=0u;
 #endif
+    /* Gear pages and installed equipment write patterns only to BG0.
+     * Showroom art (generator limit <128) and portraits replace low BG1
+     * tiles. Reload those even on a successful trade to show the new hull.
+     * Revoke ownership before any other renderer can return early. */
+    if(yard_resident){
+        if(st_main_arrival_frames)yard_resident=0u;
+        else if(st_main_page==PAGE_SHIP_LIST || st_main_page==PAGE_SHIP_CONFIRM)
+            yard_resident&=ST_YARD_RETAIN_HIGH;
+        else if(st_main_page!=PAGE_SHIP && st_main_page!=PAGE_EQUIPMENT_OVERVIEW &&
+                st_main_page!=PAGE_GEAR_LIST && st_main_page!=PAGE_GEAR_CONFIRM &&
+                st_main_page!=PAGE_GEAR_SELL && st_main_page!=PAGE_GEAR_SELL_CONFIRM)
+            yard_resident=0u;
+    }
     if(st_main_page!=PAGE_MARKET && st_main_page!=PAGE_TRADE)st_main_market_profit=0u;
 #ifdef ST_LOCAL_CACHE_ENABLED
 #ifdef ST_LOCAL_PRECACHE_PREVIEW
@@ -195,7 +210,11 @@ void st_main_draw(void) ST_MAIN_BANKED {
         return;
     }
 #endif
-    st_ui_colors_clear();
+#ifdef ST_MARKET_TAB_UPDATE
+    direct_market=!st_main_arrival_frames && st_main_page==PAGE_MARKET &&
+        !SCX_REG && !SCY_REG && !(LCDC_REG&0x28u) && !(VBK_REG&1u);
+#endif
+    st_ui_colors_clear(direct_market && !st_main_market_profit);
 #if defined(ST_MARKET_TERMINAL_PREVIEW) && !defined(ST_UI_CLEAR_REFERENCE)
     /* Terminal publishes every visible cell itself: avoid generic
      * header/blank rows. All common art, audio, cache and attribute
@@ -221,16 +240,24 @@ void st_main_draw(void) ST_MAIN_BANKED {
         return;
     }
 #if defined(ST_MARKET_DIRECT_PREVIEW) && defined(ST_MARKET_PACKET_FAST) && !defined(ST_UI_CLEAR_REFERENCE)
-    /* Market packet replaces row 0 and rows 2..13; its live footer
-     * replaces rows 14 and 16. Clear only the three remaining text
-     * rows before the existing header/controls publish. Palette 0 is
-     * established by the market renderer itself. The common ownership,
-     * attribute, audio and sprite cleanup above is unchanged. */
-    if(!st_main_arrival_frames && st_main_page==PAGE_MARKET &&
-       !SCX_REG && !SCY_REG && !(LCDC_REG&0x28u) && !(VBK_REG&1u)){
+    /* Prices, instructions and controls replace every tile except the
+     * location row. The dialog leaves partial text only on the title,
+     * name, action/warning, policy and optional basis rows. */
+    if(direct_market){
+        if(st_main_market_profit){
+            st_draw_market_profit(&st_main_game,st_main_good,0u);
+            return;
+        }
         fill_bkg_rect(0u,1u,20u,1u,0u);
-        fill_bkg_rect(0u,15u,20u,1u,0u);
+    }else if(!st_main_arrival_frames && st_main_page==PAGE_TRADE &&
+       !SCX_REG && !SCY_REG && !(LCDC_REG&0x28u) && !(VBK_REG&1u)){
+        /* Retire the old Back action before painting the new form.
+         * The new keycaps appear only after the total is complete. */
         fill_bkg_rect(0u,17u,20u,1u,0u);
+        fill_bkg_rect(0u,0u,20u,2u,0u);
+        fill_bkg_rect(0u,3u,20u,2u,0u);
+        fill_bkg_rect(0u,9u,20u,1u,0u);
+        fill_bkg_rect(0u,12u,20u,1u,0u);
     }else
 #endif
     {
@@ -317,7 +344,9 @@ void st_main_draw(void) ST_MAIN_BANKED {
         gotoxy(0,2);printf("%s  Cr:",st_main_tab_sell?"SELL":"BUY");print_credits(st_main_game.credits);
 #endif
         st_draw_market_prices(&st_main_game,st_main_good,st_main_tab_sell);
+#ifndef ST_MARKET_PACKET_FAST
         gotoxy(0,15);printf("%s",st_main_tab_sell ? "SEL:Dump Hold:Profit" : "LEFT/RIGHT Buy/Sell");
+#endif
         st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x80u);
 #ifdef ST_UI_FONT_PREVIEW
 #ifndef ST_HUB_RESIDENT_REFERENCE
@@ -339,7 +368,8 @@ void st_main_draw(void) ST_MAIN_BANKED {
     }else if(st_main_page==PAGE_SHIP){
         uint8_t item_total=st_main_ship_item_count();
         if(st_main_ship_menu>=item_total)st_main_ship_menu=0u;
-        st_draw_shipyard_menu(&st_main_game,st_main_ship_menu,st_main_ship_feedback,item_total);
+        st_draw_shipyard_menu(&st_main_game,st_main_ship_menu,st_main_ship_feedback,item_total,yard_resident);
+        yard_resident=ST_YARD_RETAIN_LOW|ST_YARD_RETAIN_HIGH;
     }else if(st_main_page==PAGE_EQUIPMENT_OVERVIEW){
         st_draw_installed_gear(&st_main_game);
     }else if(st_main_page==PAGE_CREW){

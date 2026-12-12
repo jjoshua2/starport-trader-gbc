@@ -2,7 +2,8 @@
 """Cold boot from actual MBC5 SRAM snapshots during ROM-driven commits.
 
 The test uses ordinary button input to create and change careers. It observes
-SRAM through PyBoy's banked read interface at each frame, writes captured bytes
+SRAM through PyBoy's banked read interface at each frame and just after
+invalidation, writes captured bytes
 to a separate cartridge image, and boots a fresh emulator. No fabricated torn
 payloads, live game-state edits, or SDCC struct offsets. Frame cuts are not
 electrical power-failure tests or exhaustive instruction-level interruption.
@@ -15,6 +16,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from emulator_clock_policy import assert_speed
+from profile_startup import symbols
 from emulator_defeat_test import open_title_menu, assert_title_slot, title_state
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, save_and_exit_port
 
@@ -78,7 +80,7 @@ def select_bank(p, current, target):
     assert_title_slot(p,target)
 
 
-def capture(p, action, size, label, manual_if_deferred=False, loading=False, career=0):
+def capture(p, action, size, label, manual_if_deferred=False, loading=False, career=0, invalidated=None):
     """Observe every emulated frame of one transaction, including CRC publication.
 
     Some builds defer routine saves. If nothing commits after the action,
@@ -100,6 +102,17 @@ def capture(p, action, size, label, manual_if_deferred=False, loading=False, car
     frame = 0
     action_frame = 0
     manual = False
+    # At double speed the entire payload can be written between two
+    # frame boundaries. Also sample the real four-byte invalidation.
+    def observe_invalidation(_):
+        snap = cartridge(p)
+        assert snap[start+begin:start+end] == bytes(4)+old_target[4:], label
+        assert snap[start+previous*size:start+(previous+1)*size] == previous_bytes, label
+        if snap != original:
+            changed_cuts.append((frame, snap))
+
+    if invalidated:
+        p.hook_register(*invalidated, observe_invalidation, None)
     p.button_press(action)
     for frame in range(1, 7201 if loading else 901):
         p.tick(1, render=False)
@@ -132,6 +145,8 @@ def capture(p, action, size, label, manual_if_deferred=False, loading=False, car
             action_frame = frame
     else:
         raise AssertionError(f"{label}: save did not publish: {screen_lines(p)}")
+    if invalidated:
+        p.hook_deregister(*invalidated)
     p.button_release(action)
     if manual:
         p.button_release("start")
@@ -145,8 +160,8 @@ def capture(p, action, size, label, manual_if_deferred=False, loading=False, car
         label, f"fewer than {minimum} distinct intermediate SRAM snapshots"
     )
     if len(changed_cuts) >= 2:
-        cuts["first-invalid"] = first_cut[1]
-        assert first_cut[1] != last_cut[1], label
+        cuts["first-invalid"] = changed_cuts[0][1]
+        assert changed_cuts[0][1] != last_cut[1], label
     if len(changed_cuts) >= 3:
         cuts["middle-invalid"] = changed_cuts[len(changed_cuts) // 2][1]
     cuts["last-invalid"] = last_cut[1]
@@ -162,7 +177,7 @@ def capture(p, action, size, label, manual_if_deferred=False, loading=False, car
     assert cartridge(p) == cuts["committed"], f"{label}: unexpected additional commit"
     assert_speed(p)
     print(f"{label}: slot {previous}->{target}, sequence {seq}->{(seq + 1) % (1 << 32)}, "
-          f"{len(changed_cuts)} distinct interrupted frames, commit at frame {frame}"
+          f"{len(changed_cuts)} distinct interrupted snapshots, commit at frame {frame}"
           f"{' (manual START)' if manual else ''}", flush=True)
     return cuts, target, len(changed_cuts)
 
@@ -210,7 +225,7 @@ def profile(planner, raw, career):
                                    input=raw[start:start + BANK]).decode().splitlines()
 
 
-def check_moon_cut(rom, planner):
+def check_moon_cut(rom, planner, invalidated=None):
     """Put a production-codec pre-claim fixture in player 4, not player 1.
 
     The final victory is performed by the real ROM; the initial funds and
@@ -241,7 +256,7 @@ def check_moon_cut(rom, planner):
             press(p, "select")
             press(p, "a")
             assert "YOUR MOON" in screen_lines(p), screen_lines(p)
-            cuts, _, count = capture(p, "a", size, "player 4 moon victory", career=3)
+            cuts, _, count = capture(p, "a", size, "player 4 moon victory", career=3, invalidated=invalidated)
             ending = screen_lines(p)
             assert "MOON CLAIMED" in ending, ending
             score = next(row for row in ending if row.startswith("Score: "))
@@ -300,6 +315,8 @@ def check_moon_cut(rom, planner):
 
 def main(rom, planner=None):
     rom = rom.resolve()
+    sidecar = rom.with_suffix(".noi")
+    invalidated = symbols(sidecar).get("st_save_invalidated") if sidecar.exists() else None
     scenarios = []
     with TemporaryDirectory(prefix="starport-rom-power-cut-") as temp:
         local = Path(temp) / "power-cut.gbc"
@@ -322,22 +339,22 @@ def main(rom, planner=None):
             assert sequence(bank(p)[:size], size) is not None
             assert sequence(bank(p)[size:2 * size], size) is not None
             open_hub_option(p, "BANK")
-            cuts, target, count = capture(p, "a", size, "borrow 500", manual_if_deferred=True)
+            cuts, target, count = capture(p, "a", size, "borrow 500", manual_if_deferred=True, invalidated=invalidated)
             scenarios.append(("borrow 500", cuts, (1000, 0, False, False), (1500, 500, False, False), target, count))
             if not on_bank(p):
                 open_hub_option(p, "BANK")
-            cuts, target, count = capture(p, "select", size, "repay 500", manual_if_deferred=True)
+            cuts, target, count = capture(p, "select", size, "repay 500", manual_if_deferred=True, invalidated=invalidated)
             scenarios.append(("repay 500", cuts, (1500, 500, False, False), (1000, 0, False, False), target, count))
             if on_bank(p):
                 press(p, "b")
             open_hub_option(p, "CAREER")
             press(p, "a")
             assert "CONFIRM RETIREMENT" in screen_lines(p), screen_lines(p)
-            cuts, target, count = capture(p, "a", size, "retire")
+            cuts, target, count = capture(p, "a", size, "retire", invalidated=invalidated)
             scenarios.append(("retire", cuts, (1000, 0, False, False), (None, None, True, True), target, count))
             press(p, "start", settle=1100)
             assert "START A NEW CAREER" in screen_lines(p), screen_lines(p)
-            cuts, target, count = capture(p, "a", size, "replace retired career", loading=True)
+            cuts, target, count = capture(p, "a", size, "replace retired career", loading=True, invalidated=invalidated)
             scenarios.append(("replace retired career", cuts, (None, None, True, True), (1000, 0, False, True), target, count))
         finally:
             p.stop(save=False)
@@ -350,7 +367,7 @@ def main(rom, planner=None):
 
 
     if planner is not None:
-        check_moon_cut(rom, planner.resolve())
+        check_moon_cut(rom, planner.resolve(), invalidated)
 
 
 if __name__ == "__main__":

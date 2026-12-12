@@ -36,7 +36,13 @@ static uint16_t clean_quote(const STGame *g,uint8_t good){
                       ((g->criminal_quote_bits>>good)&1u));
 }
 static uint16_t buy_quote(const STGame *g,int32_t base,int32_t sell){
-    int32_t buy=(base*(int32_t)(113u-g->trader_skill))/100L;
+    int32_t buy;
+    /* floor(base*(100+premium)/100) = base + floor(base*premium/100).
+     * A legal trader has a 1..12 percent premium. Use a word product
+     * for ordinary quotes, retaining wide arithmetic for larger ones. */
+    if((uint32_t)base<=UINT16_MAX/12u && g->trader_skill>=1u && g->trader_skill<=12u)
+        buy=base+((uint16_t)base*(13u-g->trader_skill))/100u;
+    else buy=(base*(int32_t)(113u-g->trader_skill))/100L;
     if(buy<=sell)buy=sell+1L;
     return (uint16_t)buy;
 }

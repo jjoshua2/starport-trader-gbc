@@ -7,8 +7,10 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from emulator_clock_policy import assert_speed
+from emulator_clock_policy import EXPECT_FAST, assert_speed
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, read_console_span, HUB_FOOTERS, read_hub_fuel, check_story_frame, check_story_heading, check_wide_moon, check_wide_jarek, check_wide_experiment, check_quest_offer, active_quest_scene, quest_art_rows, quest_scene_details
+from emulator_interrupted_save import BANK, cartridge
+from emulator_menu_clear_latency import planes, pixels
 from generate_encounter_tiles import SPECIALS
 
 
@@ -758,16 +760,32 @@ def assert_quest_panel(p,rows):
     return selected[0] if selected else None
 
 
+def quest_tap(p,key,blocked=False):
+    # About five taps a second on the shipping clock. A blocked step
+    # must leave the display intact even between taps.
+    if blocked:before=planes(p),pixels(p)
+    p.button_press(key)
+    for frame in range(1,13):
+        p.tick(1)
+        if frame==6:p.button_release(key)
+        if blocked:
+            assert (planes(p),pixels(p))==before,("blocked quest step redrew",key,frame)
+    if not EXPECT_FAST:p.tick(60)
+
+
 def check_quest_pagination(build_rom, planner, out):
     with TemporaryDirectory(prefix="starport-quest-pages-") as temp:
         rom=fixture(build_rom,planner,temp,"quest-overflow")
         p=boot(rom)
         press(p,"a",settle=1200)
-        press(p,"select");press(p,"right")
+        snapshot=cartridge(p)
+        press(p,"select")
+        report=screen_lines(p)
+        press(p,"right")
+        assert_speed(p)
         from math import isqrt
-        snapshot=bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])
         coordinates={}
-        for item in subprocess.check_output([str(Path(planner).resolve()),"--quest-coordinates"],input=snapshot).decode().splitlines():
+        for item in subprocess.check_output([str(Path(planner).resolve()),"--quest-coordinates"],input=snapshot[:BANK]).decode().splitlines():
             name,x,y=item.split()
             coordinates[name]=(int(x),int(y))
         def check_distance(rows,label,target):
@@ -787,7 +805,14 @@ def check_quest_pagination(build_rom, planner, out):
             check_distance(first,label,target)
         assert "10 bays reserved" in first and "1 berth reserved" in first
         p.screen.image.save(out/"campaign-quest-page-1.png")
-        press(p,"up");assert screen_lines(p)==first
+        # Short Back taps used to get lost during both blocked and ordinary moves.
+        for key,y in (("up",3),("down",6)):
+            quest_tap(p,key,blocked=key=="up")
+            assert assert_quest_panel(p,screen_lines(p))==y
+            press(p,"b")
+            assert screen_lines(p)==report,("missed Back after",key)
+            press(p,"right")
+            assert screen_lines(p)==first
         # Down moves individual entries, crossing the page boundary only
         # after the fourth. Moving the cursor does not track anything.
         for y in (6,9,12):
@@ -805,24 +830,53 @@ def check_quest_pagination(build_rom, planner, out):
         assert "Tribbles: 100000" in second
         p.screen.image.save(out/"campaign-quest-page-2.png")
         # A on the non-trackable Tribbles must not change navigation.
-        press(p,"down")
+        quest_tap(p,"down")
         no_target=screen_lines(p)
         assert no_target[17]=="B: Back" and assert_quest_panel(p,no_target)==6
-        press(p,"a")
+        quest_tap(p,"a",blocked=True)
         assert screen_lines(p)==no_target
-        for _ in range(3):press(p,"down")
+        # Leave the non-trackable row, select Acamar, then exercise both
+        # footer changes without changing the tracked world on movement.
+        quest_tap(p,"down")
+        acamar=screen_lines(p)
+        assert assert_quest_panel(p,acamar)==9 and acamar[9]=="Acamar: get reward"
+        assert acamar[17]=="A: Track B: Back",acamar
+        press(p,"a")
+        tracked=screen_lines(p)
+        assert tracked[11].endswith("TRACKED") and tracked[17]=="A: Untrack B: Back",tracked
+        quest_tap(p,"up")
+        focus=screen_lines(p)
+        assert assert_quest_panel(p,focus)==6 and focus[17]=="B: Back",focus
+        assert focus[11]==tracked[11],focus
+        quest_tap(p,"down")
+        assert screen_lines(p)==tracked and assert_quest_panel(p,tracked)==9
+        press(p,"a")
+        assert screen_lines(p)==acamar
+        for _ in range(2):press(p,"down")
         third=screen_lines(p)
         assert assert_quest_panel(p,third)==3
         assert third[15]=="Page 3/3  9 quests" and "Singularity ready" in third
+        # The short page must clear all three unused cards and their colors.
+        for plane in planes(p):
+            for y in range(6,15):
+                assert plane[32*y:32*y+20]==bytes(20),("stale quest card",y)
         p.screen.image.save(out/"campaign-quest-page-3.png")
-        press(p,"down");assert screen_lines(p)==third
+        quest_tap(p,"down",blocked=True)
+        assert screen_lines(p)==third
         press(p,"up");assert assert_quest_panel(p,screen_lines(p))==12
         assert screen_lines(p)[15]=="Page 2/3  9 quests"
         press(p,"b");press(p,"right")
         assert screen_lines(p)==first
-        assert bytes(p.memory[0,0xA000:0xBFFF])+bytes([p.memory[0,0xBFFF]])==snapshot
+        # Traverse all nine quests in both directions without pausing on page turns.
+        for key,expected in (("down",third),("up",first)):
+            for _ in range(8):quest_tap(p,key)
+            p.tick(60)
+            rows=screen_lines(p)
+            y=assert_quest_panel(p,rows)
+            assert rows==expected and y==3,("missed tap",key,rows[15],rows[y])
+        assert cartridge(p)==snapshot,"Quest navigation changed SRAM"
         p.stop(save=False)
-    print("PASS: all nine quests, four per page, exact distances, cursor bounds, non-trackable A and no mutation")
+    print("PASS: all nine quests, exact distances, cursor bounds, tracking and unchanged SRAM")
 
 
 def check_quest_route_cues(build_rom, planner, out):

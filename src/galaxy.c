@@ -357,9 +357,9 @@ uint8_t st_within_travel_range(const STSystem *a,const STSystem *b,uint8_t fuel)
      * Fuel=255 retains the existing saturated synthetic-map behavior. */
     return fuel==UINT8_MAX || st_squared_distance(a,b)<=(uint16_t)fuel*(fuel+1u);
 }
-/* All generation draws have nonzero state and a bound in 1..256.
+/* Generation and daily market draws have nonzero state and a bound in 1..256.
  * Bypass the public 16-bit dispatch and repeated zero-state validation.
- * The initial seed and public advance-worlds draw establish that invariant. */
+ * Generation and st_advance_worlds each establish that invariant at entry. */
 #if defined(__SDCC) && !defined(ST_RNG_LEGACY) && !defined(ST_RNG_C_REFERENCE) && !defined(ST_STARTUP_REFERENCE)
 #define GENERATION_ROLL(state,galaxy,bound) st_rng_bounded8_fast((state),(uint8_t)((bound)-1u))
 #else
@@ -907,17 +907,20 @@ uint8_t st_generate_galaxy(STGalaxy *g, uint32_t seed, uint8_t difficulty){
  * Only worlds with nonzero countdown gradually change their stock.
  */
 void st_advance_worlds(STGalaxy *g, uint8_t difficulty){
+    STSystem *s;
     uint8_t i,j;
-    for(i=0;i<ST_SYSTEMS;i++){
-        STSystem *s=&g->systems[i];
-        if(s->market.status){
-            if(st_random(g,100)<15u)s->market.status=0;
-        } else if(st_random(g,100)<15u) {
-            s->market.status=(uint8_t)(1u+st_random(g,7));
-        }
+#if defined(__SDCC) && !defined(ST_RNG_LEGACY) && !defined(ST_RNG_C_REFERENCE) && !defined(ST_STARTUP_REFERENCE)
+    uint8_t *rng=(uint8_t *)&g->rng_state;
+#endif
+    /* Match st_random's default seed once. Keep both passes in world
+     * order, including the extra draw only when a new status starts. */
+    if(!g->rng_state)g->rng_state=0x6d2b79f5UL;
+    for(s=g->systems,i=ST_SYSTEMS;i;--i,++s){
+        if(GENERATION_ROLL(rng,g,100u)>=15u)continue;
+        if(s->market.status)s->market.status=0u;
+        else s->market.status=(uint8_t)(1u+GENERATION_ROLL(rng,g,7u));
     }
-    for(i=0;i<ST_SYSTEMS;i++){
-        STSystem *s=&g->systems[i];
+    for(s=g->systems,i=ST_SYSTEMS;i;--i,++s){
         if(!s->countdown)continue;
         --s->countdown;
         if(s->countdown>(uint8_t)(3u+difficulty))
@@ -928,8 +931,8 @@ void st_advance_worlds(STGalaxy *g, uint8_t difficulty){
             for(j=0;j<ST_GOODS;j++){
                 int16_t newqty,plus,minus;
                 if(!allowed(&s->market,j)){s->stock[j]=0;continue;}
-                plus=(int16_t)st_random(g,5);
-                minus=(int16_t)st_random(g,5);
+                plus=(int16_t)GENERATION_ROLL(rng,g,5u);
+                minus=(int16_t)GENERATION_ROLL(rng,g,5u);
                 newqty=(int16_t)s->stock[j]+plus-minus;
                 s->stock[j]=(uint16_t)(newqty<0?0:newqty);
             }
