@@ -6,6 +6,11 @@
 #include <gb/cgb.h>
 #include <string.h>
 #include "achievement_live.h"
+#include "career.h"
+#include "ending_art.h"
+#ifdef ST_MOON_FINALE_PREVIEW
+#include "moon_finale.h"
+#endif
 #include "achievement_skin.h"
 #include "hub_landscape.h"
 #include "service_ui.h"
@@ -21,18 +26,15 @@ static const palette_color_t gold[]={RGB(9,6,2),RGB(18,12,4),RGB(26,20,7),RGB(31
 /* Result art lives in VRAM bank 1. Keep the action footer's B cap (96)
  * and its palette (5) intact. Use the result text ink and spare BG0 tiles. */
 #define RESULT_TROPHY 123u
-static uint8_t backdrop[2][60];
-static void result_header(uint8_t restore){
-    uint8_t bank,x,y;
-    for(bank=0u;bank<2u;bank++){
-        VBK_REG=bank;
-        if(restore)set_bkg_tiles(0u,0u,20u,3u,backdrop[bank]);
-        else{
-            uint8_t *dst=backdrop[bank];
-            for(y=0u;y<3u;y++)for(x=0u;x<20u;x++)*dst++=get_bkg_tile_xy(x,y);
-        }
-    }
-    VBK_REG=VBK_TILES;
+/* Read the original map from its ROM bank. Live VRAM reads during
+ * scanout can return invalid cells, especially at double speed. */
+static void restore_result(const STGame *g){
+    if(g->game_over==ST_CAREER_RETIRED)st_homecoming_header();
+    else if(g->game_over==ST_CAREER_DEFEAT)st_fallout_header();
+#ifdef ST_MOON_FINALE_PREVIEW
+    else if(g->campaign.moon_bought)st_moon_summary_header();
+#endif
+    else st_charter_header();
 }
 static void show(uint8_t ending){
     uint8_t trophy=ending?RESULT_TROPHY:ACH_TROPHY;
@@ -67,7 +69,6 @@ static uint8_t tick(const STGame *g,uint8_t safe,uint8_t ending){
     uint8_t result;
     result=st_ach_live_notice_step(&notice,&view,safe);
     if(result==ST_ACH_NOTICE_SHOW){
-        if(ending)result_header(0u);
         reduced=st_cinematic_reduced_motion();
         show(ending);
         /* Interrupted copies of the same batch need not replay the cue. */
@@ -76,7 +77,7 @@ static uint8_t tick(const STGame *g,uint8_t safe,uint8_t ending){
             st_audio_play(ST_AUDIO_ACHIEVEMENT);sounded=notice.toast;
         }
     }else if(result==ST_ACH_NOTICE_RESTORE || result==ST_ACH_NOTICE_ACK){
-        if(ending)result_header(1u);
+        if(ending)restore_result(g);
         else st_restore_hub_header(g);
         if(result==ST_ACH_NOTICE_ACK)sounded.count=0u;
     }else if(notice.toast.count && !reduced){

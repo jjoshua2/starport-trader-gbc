@@ -54,7 +54,7 @@ try:
     expect("???", "Hidden achievement", "Discover in play.")
     snap("05-secret")
     press(p, "b");press(p, "b");press(p, "select")
-    expect("Earned: 64/64", "First Steps 9/9", "> Discoveries 10/10")
+    expect("Earned: 64/64", "First Steps 9/9", "Exploration 12/12", "> Discoveries 10/10")
     snap("09-complete")
     press(p, "a");press(p, "a")
     expect("A Strange Gift", "EARNED")

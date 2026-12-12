@@ -231,7 +231,7 @@ void st_ach_skin_row(const STAchUI *u,const STAchView *v,uint8_t row,uint8_t til
             if(selected){memset(attrs,ACH_SELECTED,20u);tiles[0]=ACH_CURSOR;}
             tiles[1]=category_icons[cat];if(!selected)attrs[1]=ACH_GOLD;
             skin_text(tiles,3u,cat==0u?"First Steps":categories[cat],selected);
-            text[0]=0;fraction(text,e,n);skin_text(tiles,(uint8_t)(19u-strlen(text)),text,0u);
+            text[0]=0;fraction(text,e,n);skin_text(tiles,(uint8_t)(20u-strlen(text)),text,0u);
         }
         return;
     }

@@ -20,6 +20,13 @@ static void skin_tests(void){
     st_ach_skin_row(&u,&v,12u,t+1,a+1);assert(t[2]==ACH_BAR_LEFT && t[3]==ACH_BAR_8 && t[12]==ACH_BAR_0+6u && t[13]==ACH_BAR_0);
     for(pass=0;pass<2;pass++){
         if(pass)memset(v.earned,255,sizeof(v.earned));
+        if(pass){
+            st_ach_ui_open(&u);
+            for(row=4u;row<=16u;row+=2u){
+                st_ach_skin_row(&u,&v,(uint8_t)row,t,a);
+                assert(t[19] && !t[14]); /* space before even the widest count */
+            }
+        }
         for(cat=0;cat<ST_ACH_UI_CATEGORIES;cat++){
             st_ach_ui_open(&u);u.category=(uint8_t)cat;st_ach_ui_key(&u,&v,ST_ACH_UI_A);
             do{

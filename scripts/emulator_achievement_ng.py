@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from emulator_defeat_test import boot, press, screen_lines, open_title_menu, open_hub_option, title_state, glyph_address, read_console_span
 from emulator_interrupted_save import select_bank, BANK, bank, capture, cartridge, stride, newest
-from emulator_achievement_integrated import visible_map
+from emulator_achievement_integrated import port_notice, visible_map
 from achievement_screen import achievement_rows
 from build_briefings import encode
 from profile_startup import symbols
@@ -382,6 +382,58 @@ def full_budget(rom, raw, classic):
         p.stop(save=False)
 
 
+def combat_notices(source, fixture):
+    """Resume a seeded pirate encounter and actually escape at low hull."""
+    with TemporaryDirectory(prefix='award-flight-') as tmp:
+        rom=Path(tmp)/'flight.gbc'
+        shutil.copyfile(source,rom)
+        shutil.copyfile(fixture,Path(f'{rom}.ram'))
+        p=boot(rom)
+        try:
+            select_bank(p,0,1)
+            before=cartridge(p)
+            size=stride(bank(p,1))
+            prev,seq=newest(bank(p,1),size)
+            press(p,'a',settle=600)
+            expect(p,'SPACE ENCOUNTER','PIRATE SHIP','Hostile contact')
+            snap(p,'combat-deferred')
+            for _ in range(60):
+                p.tick(4)
+                assert not port_notice(p), 'pending award covered combat'
+            assert cartridge(p)==before
+            p.button_press('b')
+            p.tick(360)
+            assert not port_notice(p)
+            assert read_console_span(p,6).strip()=='Escaped',screen_lines(p)
+            assert newest(bank(p,1),size)==(1-prev,seq+1)
+            lower=visible_map(p,3,18)
+            p.button_release('b')
+            for _ in range(100):
+                p.tick(1)
+                if port_notice(p):break
+            assert port_notice(p),screen_lines(p)
+            p.tick(8)
+            assert read_console_span(p,1).strip()=='Flight School'
+            assert read_console_span(p,2).strip()=='Close Call',screen_lines(p)
+            assert visible_map(p,3,18)==lower
+            snap(p,'combat-grouped')
+            p.tick(720)
+            assert not port_notice(p)
+            saved=cartridge(p)
+            assert newest(bank(p,1),size)==(prev,seq+2)
+            assert saved[:BANK]==before[:BANK] and saved[2*BANK:]==before[2*BANK:]
+            p.stop();p=boot(rom)
+            press(p,'a',settle=5)
+            for _ in range(180):
+                p.tick(4)
+                assert not port_notice(p), 'grouped award replayed'
+            expect(p,'SELECT: PORT INFO')
+            assert cartridge(p)==saved
+            print('PASS: deferred pending award during combat, real Close Call, held B, one grouped notice and cold acknowledgment')
+        finally:
+            p.stop(save=False)
+
+
 def result_notices(rom, raw, classic):
     """Only Living Legend is new after four identical earlier moon wins."""
     Path(f'{rom}.ram').write_bytes(raw)
@@ -420,7 +472,8 @@ def result_notices(rom, raw, classic):
         p.tick(155)
         assert showing(), 'result banner ended early'
         p.tick(50)
-        assert visible_map(p,0,18)==original, 'result tile or attribute not restored'
+        restored=visible_map(p,0,18)
+        assert restored==original, [(i,a,b) for i,(a,b) in enumerate(zip(original,restored)) if a!=b]
         snap(p,'result-restored')
         assert cartridge(p)==raw, 'idle result wrote SRAM'
         press(p,'a',settle=600)
@@ -486,6 +539,7 @@ def fifth_moon(source, fixture):
 
 
 if __name__=='__main__':
+    combat_notices(Path(sys.argv[1]),Path(sys.argv[2]))
     gallery(Path(sys.argv[1]),Path(sys.argv[2]))
     main(Path(sys.argv[1]),Path(sys.argv[2]))
     challenge(Path(sys.argv[1]),Path(sys.argv[2]))
