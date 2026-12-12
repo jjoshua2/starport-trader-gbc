@@ -300,7 +300,7 @@ Extra-point and challenge results go to the selected profile's separate
 top-three NG+ board (Records, Right). It displays the original score,
 starting budget and difficulty or preset. The ranking trailer uses 96 bytes
 per CRC record (192 per physical player bank) in addition to 165 bytes of
-achievement data. The review format is 0xAA17. Ordinary schema 17 remains unchanged.
+achievement data. The review format is 0xAA18. Ordinary schema 17 remains unchanged.
 The result is inserted only on first final publication, copied cheaply on
 ordinary saves, and rolls back atomically with the career.
 

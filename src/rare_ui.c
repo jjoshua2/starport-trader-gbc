@@ -74,6 +74,13 @@ static const char *show_consequences(const STGame *g,uint8_t action){
         printf("Lose the artifact");
         gotoxy(0,11);printf("Delivery canceled");
     }else if(action==ST_ENC_ACTION_INSPECT && !wild){
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(st_game_can_conceal(g)){
+            printf("95%% hide cargo");
+            show_fine(inspection);
+            return reactor?"Reactor always lost":"Fine if caught";
+        }
+#endif
         if(reactor)printf(inspection?"Goods + reactor lost":"Reactor confiscated");
         else if(blasters && g->cargo[ST_GOOD_CRYSTALS])printf("Lose both goods");
         else printf(blasters?"Lose Blasters":"Lose Alien Crystals");

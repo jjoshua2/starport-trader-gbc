@@ -263,6 +263,100 @@ def challenge(source, fixture):
             p.stop(save=False)
 
 
+def smuggler(source, fixture):
+    """Buy on a generated Anarchy world and verify the fitted hold after a cold boot."""
+    from emulator_crew_test import select_shipyard
+    # Make both slots valid old-format records, including their CRCs.
+    # An obsolete preview cannot resume or lend its unlocks to a new start.
+    from binascii import crc_hqx
+    raw=bytearray(fixture.read_bytes())
+    size=stride(raw)
+    for start in (0,size):
+        raw[start+4:start+6]=(0xaa17).to_bytes(2,'little')
+        crc=crc_hqx(raw[start+4:start+12]+raw[start+14:start+size],0xffff)
+        raw[start+12:start+14]=crc.to_bytes(2,'little')
+    with TemporaryDirectory(prefix='ng-old-save-') as tmp:
+        rom=Path(tmp)/'old.gbc'
+        shutil.copyfile(source,rom)
+        Path(f'{rom}.ram').write_bytes(raw)
+        p=boot(rom)
+        try:
+            before=cartridge(p)
+            setup(p)
+            expect(p,'Allocate 20 points','Left: 0')
+            assert cartridge(p)==before
+        finally:
+            p.stop(save=False)
+
+    # Simulate a torn commit to resume the preceding patrol encounter.
+    # Both records were written by the real GBDK codec.
+    raw=bytearray(fixture.read_bytes())
+    offset=2*BANK
+    size=stride(raw[offset:])
+    index,_=newest(raw[offset:],size)
+    raw[offset+index*size]=0
+    with TemporaryDirectory(prefix='ng-patrol-') as tmp:
+        rom=Path(tmp)/'patrol.gbc'
+        shutil.copyfile(source,rom)
+        Path(f'{rom}.ram').write_bytes(raw)
+        p=boot(rom)
+        try:
+            select_bank(p,0,2)
+            press(p,'a',settle=1200)
+            expect(p,'POLICE PATROL','Inspection requested')
+            before=cartridge(p)
+            press(p,'a')
+            rows=expect(p,'95% hide cargo','Fine if caught')
+            assert rows[11].startswith('Fine '),rows
+            snap(p,'hold-inspect')
+            press(p,'b')
+            expect(p,'Inspection requested')
+            assert cartridge(p)==before
+            press(p,'a');press(p,'a',settle=600)
+            assert read_console_span(p,6).strip()=='Inspection cleared',screen_lines(p)
+            assert cartridge(p)!=before
+        finally:
+            p.stop(save=False)
+
+    with TemporaryDirectory(prefix='ng-hold-') as tmp:
+        rom=Path(tmp)/'hold.gbc'
+        shutil.copyfile(source,rom)
+        Path(f'{rom}.ram').write_bytes(fixture.read_bytes())
+        p=boot(rom)
+        try:
+            select_bank(p,0,2)
+            press(p,'a',settle=1200)
+            open_hub_option(p,'SHIPYARD')
+            select_shipyard(p,'BUY EQUIPMENT')
+            before=cartridge(p)
+            press(p,'left')
+            expect(p,'5 extra cargo bays')
+            press(p,'up')
+            rows=expect(p,"Smuggler's hold",'Hide 1-2 units: 95%','Review purchase')
+            assert rows[3].endswith('6/6') and rows[6].endswith('19000'),rows
+            snap(p,'hold')
+            press(p,'a');expect(p,'Confirm purchase?')
+            press(p,'b');expect(p,'Review purchase')
+            assert cartridge(p)==before
+            press(p,'a');press(p,'a',settle=600)
+            rows=expect(p,'ALREADY INSTALLED')
+            assert rows[10].endswith('31000'),rows
+            after=cartridge(p)
+            assert after!=before and after[:2*BANK]==before[:2*BANK] and after[3*BANK:]==before[3*BANK:]
+            p.stop()
+            p=boot(rom)
+            press(p,'a',settle=1200)
+            open_hub_option(p,'SHIPYARD')
+            select_shipyard(p,'SELL EQUIPMENT')
+            press(p,'left')
+            rows=expect(p,"Smuggler's hold",'Review sale')
+            assert rows[11].endswith('15000'),rows
+            snap(p,'hold-reload')
+            print('PASS: NG+ hold shop, cancellation, price, single purchase and cold reload')
+        finally:
+            p.stop(save=False)
+
+
 def impossible_plus(source, fixture):
     """Two seeded wins; all new selection, retirement and reload use controls."""
     initial=fixture.read_bytes()
@@ -539,6 +633,7 @@ def fifth_moon(source, fixture):
 
 
 if __name__=='__main__':
+    smuggler(Path(sys.argv[1]),Path(sys.argv[2]))
     combat_notices(Path(sys.argv[1]),Path(sys.argv[2]))
     gallery(Path(sys.argv[1]),Path(sys.argv[2]))
     main(Path(sys.argv[1]),Path(sys.argv[2]))

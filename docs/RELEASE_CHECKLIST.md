@@ -9,6 +9,10 @@ The December 3, 2026 software-accepted playtest checkpoint is merged main `5874e
 
 Use the package's **tested merge SHA**, not the different but tree-identical main commit, when matching the acceptance record. See issue #1 for later candidates. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Neither the experimental permanent-double-speed branch nor the opt-in moon finale is in this checkpoint; later runtime changes require exact combined acceptance again. No physical acceptance or public v1 release is implied.
 
+## Smuggler's hold (integrated NG+ only)
+
+- [ ] On hardware, compare a 20-point Classic run and a bonus-point career on the same winning profile. Check the sixth gadget at a tech-5 Anarchy shop, the receipt after power cycling, the inspection warning for two controlled units and the ordinary warning for three. Verify the other profiles stay untouched.
+
 ## Encounter decisions and reactor warning (#440–442)
 
 - [ ] Check the surrender, training and last-warp prompts on Chromatic. Cancel, reopen and confirm. Verify the quoted equipment, credits, debt and passenger effects and a warning-free singularity jump.

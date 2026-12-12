@@ -14,7 +14,14 @@
 #define ST_BUYABLE_WEAPONS 3u
 #define ST_SHIELDS 3u
 #define ST_BUYABLE_SHIELDS 2u
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* Append only. ID 5 is still the quest reward in every save. */
+#define ST_GADGET_SMUGGLER 6u
+#define ST_HIDDEN_BAYS 2u
+#define ST_GADGETS 7u
+#else
 #define ST_GADGETS 6u
+#endif
 #define ST_BUYABLE_GADGETS 5u
 #define ST_SLOTS 3u
 #define ST_GADGET_EXTRA_BAYS 0u
