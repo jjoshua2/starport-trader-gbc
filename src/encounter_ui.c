@@ -80,7 +80,7 @@ static const char *encounter_notice(uint8_t feedback){
     switch(feedback){
     case ST_ENC_OUTCOME_INVALID:return "Action unavailable";
     case ST_ENC_OUTCOME_CLEARED:return "Inspection cleared";
-    case ST_ENC_OUTCOME_SEIZED:return "Cargo seized / fine";
+    case ST_ENC_OUTCOME_SEIZED:return "Cargo confiscated";
     case ST_ENC_OUTCOME_BRIBED:return "Patrol let you pass";
     case ST_ENC_OUTCOME_SURRENDERED:return "Cargo surrendered";
     case ST_ENC_OUTCOME_BLACKMAIL:return "Ransom paid/owed";
@@ -146,16 +146,15 @@ void st_draw_encounter_menu(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *
                         "Inspection requested" : "Contact is neutral")));
     }
     if(g->encounter.kind>=ST_ENC_MARIE)st_draw_rare_contact(g,action);
-    if(confirm){gotoxy(0,12);printf("%s",confirm==ST_ENC_ACTION_ATTACK+1u ?
-        "A ATTACK? B CANCEL" : confirm==ST_ENC_ACTION_FLEE+1u ?
-        "A FLEE? B CANCEL" : "A BRIBE? B CANCEL");}
-    else if(notice){gotoxy(0,12);printf("%s",notice);}
+    if(!confirm && notice){gotoxy(0,12);printf("%s",notice);}
     for(i=0;i<count;i++){
         gotoxy(0,(uint8_t)(13u+i));printf("%c %s",i==(*choice)?'>':' ',
             actions[i]==ST_ENC_ACTION_SURRENDER && !st_game_hold(g)?"PAY RANSOM":enc_action_names[actions[i]]);
     }
     fill_bkg_rect_attributes(0u,13u+*choice,20u,1u,5u);
     VBK_REG=VBK_TILES;
+    /* While a decision is pending B cancels. Never label it FLEE or AUTO. */
+    if(confirm){st_draw_encounter_confirmation(g,confirm-1u);return;}
     action=st_game_encounter_back_action(actions,count);
     gotoxy(0,17);
     if((g->preferences&ST_PREF_CONTINUOUS) && enc->hostile && enc->phase==ST_ENC_ACTIVE &&

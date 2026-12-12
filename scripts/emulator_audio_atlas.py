@@ -621,7 +621,7 @@ def capture_details(atlas):
         assert hub_state(p) is not None, screen_lines(p)
     for fixture, name, menu, result, patch in (
         ("inspect", "clearance", "ALLOW INSPECTION", "Inspection cleared", 0x45),
-        ("bribe-poor", "fine", "ALLOW INSPECTION", "Cargo seized / fine", 0x55),
+        ("bribe-poor", "fine", "ALLOW INSPECTION", "Cargo confiscated", 0x55),
         ("bribe", "bribe", "OFFER BRIBE", "Patrol let you pass", 0x35),
         ("blackmail", "ransom", "PAY RANSOM", "Ransom paid/owed", 0x55),
     ):
@@ -629,7 +629,12 @@ def capture_details(atlas):
             music_off(p)
             press(p, "a", settle=1200)
             focus_encounter_option(p, menu)
-            if name == "bribe":
+            # Isolate the outcome cue from the initial confirmation sound.
+            if name == "fine":
+                press(p, "a")
+                rows = screen_lines(p)
+                assert rows[11:13] == ["Fine 250 cr", "A ACCEPT? B CANCEL"], rows
+            elif name == "bribe":
                 press(p, "a")
                 assert screen_lines(p)[12].endswith("B CANCEL")
             atlas.effect(p, name, "a", result, envelope=patch)

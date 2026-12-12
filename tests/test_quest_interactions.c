@@ -236,30 +236,81 @@ static void test_profile_boundaries(void){
     memcpy(ram,saved_ram,sizeof(ram));ram[legacy+21u]|=0xc0u;reseal(ram+ST_SAVE_SLOT_BYTES);
     assert(!st_save_load_legacy_entry(&e,ram,0u) && !e.name[0]);
 }
+static void expect_confirmation(uint8_t action,uint8_t expected){
+    old=g;
+    assert((st_game_encounter_needs_confirmation(&g,action)!=0u)==expected);
+    assert(!memcmp(&g,&old,sizeof(g)));
+}
 static void test_confirmation(void){
     STEncounterSession *s;
+    static const uint8_t patrols[]={ST_ENC_POLICE,ST_ENC_CUSTOMS};
+    uint8_t i;
     init(90101u,2u);
-    assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_ATTACK));
+    expect_confirmation(ST_ENC_ACTION_ATTACK,0u);
     g.encounter.active=1u;g.encounter.kind=ST_ENC_POLICE;s=&g.encounter.session;
-    s->phase=ST_ENC_ACTIVE;old=g;
-    assert(st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_ATTACK));
-    assert(st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_FLEE));
-    assert(!memcmp(&g,&old,sizeof(g)));
+    s->phase=ST_ENC_ACTIVE;
+    expect_confirmation(ST_ENC_ACTION_ATTACK,1u);
+    expect_confirmation(ST_ENC_ACTION_FLEE,1u);
+    expect_confirmation(ST_ENC_ACTION_INSPECT,0u);
     g.cargo[ST_GOOD_BLASTERS]=1u;
-    assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_FLEE));
-    g.cargo[ST_GOOD_BLASTERS]=0u;
-    g.wild.status=1u;assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_FLEE));
+    expect_confirmation(ST_ENC_ACTION_INSPECT,1u);
+    expect_confirmation(ST_ENC_ACTION_FLEE,0u);
+    g.cargo[ST_GOOD_BLASTERS]=0u;g.cargo[ST_GOOD_CRYSTALS]=1u;
+    expect_confirmation(ST_ENC_ACTION_INSPECT,1u);
+    s->police_pass=1u;
+    expect_confirmation(ST_ENC_ACTION_INSPECT,0u);
+    expect_confirmation(ST_ENC_ACTION_IGNORE,0u);
+    s->police_pass=0u;g.cargo[ST_GOOD_CRYSTALS]=0u;
+    g.wild.status=1u;
+    expect_confirmation(ST_ENC_ACTION_INSPECT,1u);
+    expect_confirmation(ST_ENC_ACTION_FLEE,0u);
+    g.wild.status=2u;
+    expect_confirmation(ST_ENC_ACTION_INSPECT,0u);
     g.wild.status=0u;g.cargo_quests.reactor=1u;
-    assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_FLEE));
+    expect_confirmation(ST_ENC_ACTION_INSPECT,1u);
+    expect_confirmation(ST_ENC_ACTION_FLEE,0u);
+    g.cargo_quests.reactor=ST_REACTOR_MELTDOWN;
+    expect_confirmation(ST_ENC_ACTION_INSPECT,1u);
+    g.cargo_quests.reactor=ST_REACTOR_REWARD;
+    expect_confirmation(ST_ENC_ACTION_INSPECT,0u);
     g.cargo_quests.reactor=0u;s->police_pass=1u;
-    assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_FLEE));
+    expect_confirmation(ST_ENC_ACTION_FLEE,0u);
+
+    /* Neutral customs always take the crystals. Wild or the reactor also
+     * triggers arrest, even at a police score that precludes combat yield. */
     g.encounter.kind=ST_ENC_CUSTOMS;s->police_pass=0u;
-    assert(st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_FLEE));
-    s->hostile=1u;assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_FLEE));
+    g.cargo[ST_GOOD_CRYSTALS]=1u;
+    expect_confirmation(ST_ENC_ACTION_FLEE,1u);
+    expect_confirmation(ST_ENC_ACTION_YIELD,1u);
+    g.police_score=-70;g.wild.status=1u;
+    expect_confirmation(ST_ENC_ACTION_YIELD,1u);
+    g.wild.status=0u;g.cargo_quests.reactor=1u;
+    expect_confirmation(ST_ENC_ACTION_YIELD,1u);
+    g.cargo_quests.reactor=0u;g.cargo[ST_GOOD_CRYSTALS]=0u;
+    s->hostile=1u;
+    expect_confirmation(ST_ENC_ACTION_FLEE,0u);
+    for(i=0u;i<2u;i++){
+        g.encounter.kind=patrols[i];
+        g.police_score=-70;
+        expect_confirmation(ST_ENC_ACTION_YIELD,0u);
+        g.police_score=-69;
+        expect_confirmation(ST_ENC_ACTION_YIELD,1u);
+        s->opponent_fleeing=1u;
+        expect_confirmation(ST_ENC_ACTION_YIELD,0u);
+        s->opponent_fleeing=0u;
+    }
+    g.police_score=0;g.encounter.kind=ST_ENC_MANTIS;
+    expect_confirmation(ST_ENC_ACTION_GIVE_ARTIFACT,0u);
+    g.campaign.artifact=1u;
+    expect_confirmation(ST_ENC_ACTION_GIVE_ARTIFACT,1u);
+    g.campaign.artifact=0u;g.encounter.kind=ST_ENC_PIRATE;
+    expect_confirmation(ST_ENC_ACTION_SURRENDER,0u);
+    g.cargo[ST_GOOD_WATER]=1u;
+    expect_confirmation(ST_ENC_ACTION_SURRENDER,0u);
     g.encounter.kind=ST_ENC_AHAB;s->hostile=0u;
-    assert(st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_ATTACK));
-    s->hostile=1u;assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_ATTACK));
-    s->phase=ST_ENC_WON;assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_ATTACK));
+    expect_confirmation(ST_ENC_ACTION_ATTACK,1u);
+    s->hostile=1u;expect_confirmation(ST_ENC_ACTION_ATTACK,0u);
+    s->phase=ST_ENC_WON;expect_confirmation(ST_ENC_ACTION_ATTACK,0u);
     assert(st_game_effective_skill(&g,255u)==1u);
 }
 #ifndef ST_QUEST_SCAN_REFERENCE

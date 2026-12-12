@@ -30,6 +30,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from pyboy import PyBoy
+from emulator_interrupted_save import cartridge
 from emulator_defeat_test import screen_lines, read_hub_fuel
 
 SAVE_SETTLE = 520
@@ -142,7 +143,7 @@ def notice_in(rows):
     for row in rows:
         for notice in (
             "Inspection cleared",
-            "Cargo seized / fine",
+            "Cargo confiscated",
             "Patrol let you pass",
             "Cargo surrendered",
             "Cargo transferred",
@@ -532,7 +533,8 @@ def safe_handle(emulator, kind):
 
 def do_inspect(emulator):
     """Police inspect on a clean ship: the notice confirms it cleared."""
-    select_option(emulator, "ALLOW INSPECTION", notice="Inspection cleared")
+    rows = select_option(emulator, "ALLOW INSPECTION")
+    assert "Inspection cleared" in rows, rows
     shot(emulator, "enc-inspect.png")
     print("PASS: police inspection cleared", flush=True)
 
@@ -835,6 +837,54 @@ def decline_orbital_trade(emulator, case, mode):
     return expected, after
 
 
+# Actual on-cartridge choices, warning lines, result notice and saved hub state.
+WARNINGS = {
+    "inspect-reactor": ("ALLOW INSPECTION", "Reactor confiscated", "No fine or arrest",
+                        "START SAVE", "Cargo confiscated", (1000, 0)),
+    "customs-reactor": ("SURRENDER TO LAW", "Jail 30 days", "Fine 500 cr",
+                        "Reactor lost", "Arrested by police", (500, 0)),
+    # 10,000 inspection + 67,000 arrest + 3,350 Wild surcharge.
+    "inspect-wild": ("ALLOW INSPECTION", "Jail 30 days", "Fine 80350 cr",
+                     "Wild arrested too", "Arrested by police", (919650, 0)),
+    "yield": ("SURRENDER TO LAW", "Jail 42 days", "Fine 4500 cr",
+              "Ship will be sold", "Arrested by police", (5500, 0)),
+    "artifact": ("GIVE ARTIFACT", "Lose the artifact", "Delivery canceled",
+                 "START SAVE", "Artifact lost", (1000, 0)),
+    "bribe-poor": ("ALLOW INSPECTION", "Lose Blasters", "Fine 250 cr",
+                   "START SAVE", "Cargo confiscated", (0, 0)),
+}
+
+
+def confirm_warning(emulator, case):
+    action, first, second, footer, result, expected = WARNINGS[case]
+    before = cartridge(emulator)
+    contact = screen_lines(emulator)[:10]
+    rows = select_option(emulator, action)
+    assert rows[10:13] == [first, second, "A ACCEPT? B CANCEL"] and rows[17] == footer, (case, rows)
+    assert cartridge(emulator) == before
+    shot(emulator, f"enc-warning-{case}.png")
+    press(emulator, "b", 180)
+    canceled = screen_lines(emulator)
+    assert canceled[:10] == contact and "B CANCEL" not in canceled[12], (case, canceled)
+    assert (action, True) in encounter_options(emulator) and cartridge(emulator) == before
+    press(emulator, "a", 180)
+    assert screen_lines(emulator) == rows and cartridge(emulator) == before
+    press(emulator, "a", SAVE_SETTLE)
+    rows = screen_lines(emulator)
+    assert result in rows, (case, rows)
+    return expected
+
+
+def check_arrest_state(emulator, case):
+    # Days include the eleven days already elapsed at customs. Insolvency
+    # costs the original Gnat, even after the next cold boot.
+    if case in ("yield", "customs-reactor", "inspect-wild"):
+        day, ship = {"yield": (42, "Flea"), "customs-reactor": (41, "Gnat"),
+                     "inspect-wild": (30, "Grasshopper")}[case]
+        rows = screen_lines(emulator)
+        assert rows[4] == f"Day {day}" and rows[5].startswith(ship + " "), (case, rows)
+
+
 def fixture_matrix(build_rom, planner):
     """Controller-level transaction checks, isolated from random route length.
 
@@ -843,7 +893,7 @@ def fixture_matrix(build_rom, planner):
     """
     OUT.mkdir(parents=True, exist_ok=True)
     cases = [(case, "confirm") for case in
-             ("inspect", "bribe", "bribe-poor", "surrender", "blackmail", "blackmail-poor", "buy", "sell")]
+             ("inspect", "bribe", *WARNINGS, "surrender", "blackmail", "blackmail-poor", "buy", "sell")]
     cases += [(case, mode) for case in ("buy", "sell")
               for mode in ("pass", "cancel", "chord")]
     pass_records = {}
@@ -883,13 +933,22 @@ def fixture_matrix(build_rom, planner):
                 elif case == "bribe":
                     assert do_bribe(emulator) == 600
                     expected = (400, 1)
-                elif case == "bribe-poor":
-                    rows = select_option(emulator, "OFFER BRIBE", notice="Action unavailable")
-                    assert "Action unavailable" in rows and "Cost: 500 cr" in rows, rows
-                    # An unaffordable bribe must leave the contraband intact.
-                    rows = select_option(emulator, "ALLOW INSPECTION", notice="Cargo seized / fine")
-                    assert "Cargo seized / fine" in rows, rows
-                    expected = (0, 0)
+                elif case in WARNINGS:
+                    if case == "bribe-poor":
+                        # Denial must leave the contraband intact.
+                        rows = select_option(emulator, "OFFER BRIBE", notice="Action unavailable")
+                        assert "Action unavailable" in rows and "Cost: 500 cr" in rows, rows
+                    if case == "yield":
+                        # Saving the warning persists the unresolved contact.
+                        rows = select_option(emulator, "SURRENDER TO LAW")
+                        assert "Ship will be sold" in rows, rows
+                        press(emulator, "start", SAVE_SETTLE)
+                        emulator.stop(save=True)
+                        emulator = boot(rom)
+                        press(emulator, "a", 1200)
+                        rows = screen_lines(emulator)
+                        assert "SPACE ENCOUNTER" in rows and "B CANCEL" not in rows[12], rows
+                    expected = confirm_warning(emulator, case)
                 elif case == "surrender":
                     do_surrender(emulator)
                     expected = (1000, 0)
@@ -902,6 +961,7 @@ def fixture_matrix(build_rom, planner):
                     assert (direction.lower(), price, good) == (case, 30, "Water")
                     expected = (970, 1) if case == "buy" else (1030, 1)
                 assert wait_hub(emulator) == expected, (case, screen_lines(emulator))
+                check_arrest_state(emulator, case)
                 if mode == "confirm" and case in ("bribe", "buy", "sell"):
                     open_hub_option(emulator, "MARKET")
                     set_market_tab(emulator, sell=True)
@@ -913,6 +973,7 @@ def fixture_matrix(build_rom, planner):
                 emulator = boot(rom)
                 press(emulator, "a", 1200)
                 assert wait_hub(emulator) == expected, (case, screen_lines(emulator))
+                check_arrest_state(emulator, case)
                 if mode != "confirm":
                     assert active_bank_bytes(emulator) == pass_records[case], (case, mode, "cold resume changed save")
                 print(f"PASS: {case} {mode} exact credits/cargo and cold resume {expected}", flush=True)

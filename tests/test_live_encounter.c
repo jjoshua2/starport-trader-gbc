@@ -159,6 +159,7 @@ static void test_confirmations(void){
 }
 static void test_patrol(void){
     STGame before;
+    STArrestQuote arrest;
     uint16_t bribe,sell;
     uint32_t fine,credits,debt;
     int32_t net;
@@ -183,6 +184,8 @@ static void test_patrol(void){
         }else assert(!st_game_encounter_bribe(&g));
         net-=2500L;fine=(uint32_t)net/((6UL-d)*10UL);
         fine=((fine+49UL)/50UL)*50UL;if(fine<100UL)fine=100UL;
+        before=g;
+        assert(st_game_inspection_fine(&g)==fine && !memcmp(&before,&g,sizeof(g)));
         assert(st_game_encounter_action(&g,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_SEIZED);
         assert(!g.encounter.active && g.credits==0u && g.debt==debt+fine-credits);
         assert(g.police_score==-6 && g.sell_price[ST_GOOD_WATER]==(uint32_t)sell*90u/100u);
@@ -212,8 +215,36 @@ static void test_patrol(void){
     st_game_set_police_score(&g,-10);
     net=st_game_ship_tradein(&g)+(int32_t)g.credits;
     fine=(1UL+((uint32_t)net/10UL)/500UL)*500UL;
+    before=g;
+    st_campaign_arrest_quote(&g,0u,&arrest);
+    assert(arrest.fine==fine && arrest.days==30u && !memcmp(&before,&g,sizeof(g)));
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_YIELD)==ST_ENC_OUTCOME_ARRESTED);
     assert(g.days==30u && g.police_score==-5 && !g.encounter.active && g.credits==100000UL-fine);
+}
+static void test_arrest_preview(void){
+    STGame before;
+    STArrestQuote arrest;
+    /* A trafficking fine precedes Wild's arrest. The second charge uses
+     * the new record and net worth. The combined fine can exceed 16 bits. */
+    prepare_contact(ST_ENC_POLICE,12u);
+    g.ship_type=ST_SHIP_GRASSHOPPER;
+    g.hull=st_shiptypes[g.ship_type].hull_strength;
+    g.fuel=st_shiptypes[g.ship_type].fuel_tanks;
+    g.wild.status=1u;g.wild.location=ST_EVENT_NO_LOCATION;
+    st_game_set_police_score(&g,-32);
+    g.credits=1000000UL;
+    g.cargo[ST_GOOD_BLASTERS]=1u;g.cost_basis[ST_GOOD_BLASTERS]=675u;
+    before=g;
+    assert(st_game_inspection_fine(&g)==10000u);
+    st_campaign_arrest_quote(&g,st_game_inspection_fine(&g),&arrest);
+    assert(!memcmp(&before,&g,sizeof(g)) && arrest.fine>65535UL && arrest.days==33u);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_ARRESTED);
+    assert(g.days==arrest.days && g.credits==before.credits-arrest.fine && g.ship_type==before.ship_type);
+    g=before;g.credits=0u;
+    st_campaign_arrest_quote(&g,st_game_inspection_fine(&g),&arrest);
+    assert(arrest.fine>g.credits);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_ARRESTED);
+    assert(g.ship_type==0u && g.days==arrest.days);
 }
 static void test_pirate_surrender(void){
     prepare_contact(ST_ENC_PIRATE,0u);
@@ -671,6 +702,7 @@ int main(void){
     test_observed_safety();
     test_unarmed_attack();
     test_patrol();
+    test_arrest_preview();
     test_pirate_surrender();
     test_blackmail_and_limited_plunder();
     test_orbital_price();
