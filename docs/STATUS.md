@@ -45,6 +45,10 @@ The selected player's Career Menu shows the path to Achievements through Records
 
 Leaving the result saves all fully displayed batches in one transaction. Exiting early or powering off before that write can replay an award in Last Result. The existing save layout, scoring rules and Classic build are unchanged. Physical checks remain open.
 
+## Remember tracked quests (#443)
+
+Tracking from a Quest Log card or the Track list records a stable quest ID in career extension byte 2 at the next checkpoint. Earlier saves contain zero there. No extra writes happen while browsing or switching pins. The map follows Dragonfly and accepted legacy survey stages and drops completed objectives.
+
 ## New Game Plus cartridge review (#79)
 
 Build with `make ACHIEVEMENT_REVIEW=1 ROM=build/achievement-integrated-review.gbc`.

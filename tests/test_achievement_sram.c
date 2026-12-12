@@ -274,6 +274,9 @@ static void test_live_legacy(void){
     assert(st_ach_live_save(&game,&scores));assert(st_ach_live_load(&game)==ST_RESTORE_OK);
     assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_ACCEPTED);
     check_survey_map(target);
+    st_map_pin(&game,target,1u);
+    assert(st_map_pinned_world(&game)==target);
+    assert(st_ach_live_save(&game,&scores));
     {
         uint8_t worlds[ST_MAP_QUEST_MAX];
         game.campaign.moon_bought=1u;
@@ -286,9 +289,9 @@ static void test_live_legacy(void){
     assert(travel_legacy(target,1u));assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_REPORT);
     assert(!st_ach_live_legacy_action(&game));
     assert(st_ach_live_save(&game,&scores));assert(st_ach_live_load(&game)==ST_RESTORE_OK);
-    check_survey_map(origin);
+    check_survey_map(origin);assert(st_map_pinned_world(&game)==origin);
     assert(travel_legacy(origin,1u));
-    check_survey_map(origin);
+    check_survey_map(origin);assert(st_map_pinned_world(&game)==origin);
     /* A report can cross the wealth threshold only until the next purchase. */
     game.credits+=1000000L-ST_LEGACY_REWARD-st_career_worth(&game);
     cash=game.credits;
@@ -303,7 +306,7 @@ static void test_live_legacy(void){
     assert(live_has(&game,ST_ACH_MILLIONAIRE));
     assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_DONE && live_has(&game,ST_ACH_LEGACY_QUEST));
     assert(!st_ach_live_legacy_action(&game) && game.credits==cash);
-    check_survey_map(ST_SYSTEMS);
+    check_survey_map(ST_SYSTEMS);assert(st_map_pinned_world(&game)==ST_SYSTEMS);
     puts("PASS: real live legacy story, paid read, accept, actual round-trip, explicit single claim, slot guard and reload");
 }
 /* The victory location/purchase are fixtures. The actual completion API,

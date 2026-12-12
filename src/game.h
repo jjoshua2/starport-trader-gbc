@@ -46,6 +46,7 @@
 enum { ST_AUTO_PAUSE_NONE,ST_AUTO_PAUSE_HULL,ST_AUTO_PAUSE_SHIELD,ST_AUTO_PAUSE_HEAVY };
 #define ST_PREF_DEFAULT (ST_PREF_IGNORE_POLICE|ST_PREF_LOAN_REMIND)
 #define ST_SERVICE_TIP_BYTE 0u
+#define ST_QUEST_PIN_BYTE 2u /* stable objective ID, zero in earlier saves */
 #ifdef ST_ACHIEVEMENT_REVIEW
 /* Cached from the immutable, profile-authorized starting allocation.
  * The shop cursor skips the quest-only fuel compactor. */

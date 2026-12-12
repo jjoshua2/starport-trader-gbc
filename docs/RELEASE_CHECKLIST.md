@@ -21,6 +21,10 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 
 - [ ] Check the surrender, training and last-warp prompts on Chromatic. Cancel, reopen and confirm. Verify the quoted equipment, credits, debt and passenger effects and a warning-free singularity jump.
 
+## Remember tracked quests (#443)
+
+- [ ] Track a quest, save and power-cycle. Check the same pin on both maps, change quest stages, clear tracking and save again. Check that a new captain and the other three player slots have independent pins.
+
 ## Awards and captain history (achievement review only)
 
 - [ ] On Chromatic, open Records then Select on an empty slot. Verify long names retain their status. Check that a result banner waits for button release, leaves the score and controls readable, restores the artwork and honors mute. Interrupt it, reopen Last Result, let it finish and exit. Check that the award stays earned without another banner or score after a power cycle.
