@@ -46,6 +46,16 @@
 enum { ST_AUTO_PAUSE_NONE,ST_AUTO_PAUSE_HULL,ST_AUTO_PAUSE_SHIELD,ST_AUTO_PAUSE_HEAVY };
 #define ST_PREF_DEFAULT (ST_PREF_IGNORE_POLICE|ST_PREF_LOAN_REMIND)
 #define ST_SERVICE_TIP_BYTE 0u
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* Cached from the immutable, profile-authorized starting allocation.
+ * The shop cursor skips the quest-only fuel compactor. */
+#define ST_NG_CAREER_BYTE 1u
+#define ST_GADGET_OFFERS(g) (ST_BUYABLE_GADGETS+(g)->career_extension[ST_NG_CAREER_BYTE])
+#define ST_SHOP_ITEM(cat,index) (((cat)==ST_EQUIP_GADGET && (index)==ST_BUYABLE_GADGETS)?ST_GADGET_SMUGGLER:(index))
+#else
+#define ST_GADGET_OFFERS(g) ST_BUYABLE_GADGETS
+#define ST_SHOP_ITEM(cat,index) (index)
+#endif
 /* Two 3-bit counters: 0..2 uses, 3 offer pending, 4 answered/known. */
 #define ST_SERVICE_TIP_PENDING 3u
 #define ST_SERVICE_TIP_KNOWN 4u
@@ -188,7 +198,10 @@ void st_game_combat_preset(STGame *g,uint8_t preset) ST_ENC_GAME_BANKED;
 #define ST_AUTO_FAST_FRAMES 14u
 uint8_t st_game_auto_period(const STGame *g) ST_ENC_GAME_BANKED;
 void st_game_cycle_auto_speed(STGame *g,uint8_t forward) ST_ENC_GAME_BANKED;
-/* Fine for controlled cargo at an ordinary inspection, before any arrest. */
+#ifdef ST_ACHIEVEMENT_REVIEW
+uint8_t st_game_can_conceal(const STGame *g) ST_ENC_GAME_BANKED;
+#endif
+/* Fine if detected at an ordinary inspection, before any arrest. */
 uint16_t st_game_inspection_fine(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_boarding_yield(const STGame *g) ST_ENC_GAME_BANKED;

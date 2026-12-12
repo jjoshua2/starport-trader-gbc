@@ -113,8 +113,21 @@ uint16_t st_game_inspection_fine(const STGame *g) ST_ENC_GAME_BANKED {
     if(fine<100UL)return 100u;
     return fine>10000UL?10000u:(uint16_t)fine;
 }
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* One shared compartment. Overflow exposes the shipment. Wild's arrest
+ * includes a full search. The separate Marie Celeste customs event never
+ * calls inspect(). A reactor is seized even on a successful cargo roll. */
+uint8_t st_game_can_conceal(const STGame *g) ST_ENC_GAME_BANKED {
+    uint16_t units=g->cargo[ST_GOOD_BLASTERS]+g->cargo[ST_GOOD_CRYSTALS];
+    return units && units<=ST_HIDDEN_BAYS && g->wild.status!=1u &&
+           g->career_extension[ST_NG_CAREER_BYTE] && st_game_has_gadget(g,ST_GADGET_SMUGGLER);
+}
+#endif
 static uint8_t inspect(STGame *g){
     uint16_t fine=st_game_inspection_fine(g);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(fine && st_game_can_conceal(g) && st_random(&g->galaxy,100u)<95u)fine=0u;
+#endif
     if(fine){
         g->cargo[ST_GOOD_BLASTERS]=g->cargo[ST_GOOD_CRYSTALS]=0u;
         g->cost_basis[ST_GOOD_BLASTERS]=g->cost_basis[ST_GOOD_CRYSTALS]=0u;

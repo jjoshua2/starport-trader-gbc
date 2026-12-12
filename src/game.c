@@ -191,6 +191,7 @@ uint8_t st_game_new_commander_scenario(STGame *g,uint32_t seed,uint8_t difficult
     if(!st_generate_galaxy(&g->galaxy,seed,difficulty))return 0;
 #ifdef ST_ACHIEVEMENT_REVIEW
     g->galaxy.scenario=rule;
+    g->career_extension[ST_NG_CAREER_BYTE]=(budget>20u || rule!=ST_RULE_CLASSIC);
 #endif
     start=st_find_start(&g->galaxy);
     if(start>=ST_SYSTEMS)return 0;

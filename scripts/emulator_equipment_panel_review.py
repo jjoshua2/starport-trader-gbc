@@ -22,7 +22,7 @@ def artwork():
     src = (Path(__file__).resolve().parents[1]/"src/equipment_panel_tiles.h").read_text()
     panels = [bytes(map(int,re.findall(r"\d+", body)))
               for body in re.findall(r"\{ /\* [^*]+ \*/(.*?)\},",src,re.S)]
-    assert len(panels)==15 and len(set(panels))==15
+    assert len(panels)==16 and len(set(panels))==16
     assert all(len(panel)==256 for panel in panels)
     return panels
 

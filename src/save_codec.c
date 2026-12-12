@@ -779,6 +779,22 @@ uint8_t st_save_name_used_slots(const volatile uint8_t *ram,const char *name) ST
 #define ST_LOAD_ACH_ARG
 #define ST_LOAD_ACH(out)
 #endif
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* Older review saves have zero in the reserved career byte. Recover
+ * eligibility from the original start evidence, never from current skills.
+ * Reject mismatched records before changing either redundant copy. */
+static uint8_t valid_hold(const STGame *g,const STAchievementState *a,uint16_t wins,uint8_t loading){
+    uint8_t i,found=0u,ng=(a->mode || a->starting_budget>20u);
+    if(g->ship_type>=ST_BUYABLE_SHIPS)return 0u;
+    if(ng && (!wins || a->starting_budget>st_ach_max_budget(wins)))return 0u;
+    for(i=0u;i<ST_SLOTS;i++)if(g->gadget[i]==ST_GADGET_SMUGGLER){
+        if(found || !ng || i>=st_shiptypes[g->ship_type].gadget_slots)return 0u;
+        found=1u;
+    }
+    return g->career_extension[ST_NG_CAREER_BYTE]==ng ||
+           (loading && !found && !g->career_extension[ST_NG_CAREER_BYTE]);
+}
+#endif
 static uint8_t load_record(STGame *g,const volatile uint8_t *slot ST_LOAD_ACH_ARG){
     uint8_t tanks;
     if(!read_game(g,slot+ST_SAVE_HEADER_BYTES))return 0;
@@ -852,6 +868,8 @@ static uint8_t load_record(STGame *g,const volatile uint8_t *slot ST_LOAD_ACH_AR
      if(!st_ach_decode(decoded,&slot[(uint16_t)ST_SAVE_ACH_OFFSET(0u)]) ||
          (decoded->mode && decoded->mode_difficulty!=g->difficulty))return 0u;
 #ifdef ST_ACHIEVEMENT_REVIEW
+     if(!valid_hold(g,decoded,read16(slot,(uint16_t)ST_SAVE_PROGRESS_OFFSET(0u)+4u),1u))return 0u;
+     g->career_extension[ST_NG_CAREER_BYTE]=(decoded->mode || decoded->starting_budget>20u);
      if(decoded->mode>3u || !st_scenario_valid(g->galaxy.scenario) ||
         g->galaxy.scenario!=st_scenario_engine_rule(decoded->mode,decoded->modifier_mask))return 0u;
 #endif
@@ -1115,6 +1133,8 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     if(!g || !achievement || !st_ach_state_valid(achievement) ||
        (achievement->mode && achievement->mode_difficulty!=g->difficulty))return 0u;
 #ifdef ST_ACHIEVEMENT_REVIEW
+    if(!valid_hold(g,achievement,previous==ST_SAVE_NO_SLOT?0u:
+        read16(ram,(uint16_t)ST_SAVE_PROGRESS_OFFSET(previous)+4u),0u))return 0u;
     if(achievement->mode>3u || !st_scenario_valid(g->galaxy.scenario) ||
        g->galaxy.scenario!=st_scenario_engine_rule(achievement->mode,achievement->modifier_mask))return 0u;
 #endif

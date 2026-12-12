@@ -263,6 +263,48 @@ def challenge(source, fixture):
             p.stop(save=False)
 
 
+def smuggler(source, fixture):
+    """Buy on a generated Anarchy world and verify the fitted hold after a cold boot."""
+    from emulator_crew_test import select_shipyard
+    with TemporaryDirectory(prefix='ng-hold-') as tmp:
+        rom=Path(tmp)/'hold.gbc'
+        shutil.copyfile(source,rom)
+        Path(f'{rom}.ram').write_bytes(fixture.read_bytes())
+        p=boot(rom)
+        try:
+            select_bank(p,0,2)
+            press(p,'a',settle=1200)
+            open_hub_option(p,'SHIPYARD')
+            select_shipyard(p,'BUY EQUIPMENT')
+            before=cartridge(p)
+            press(p,'left')
+            expect(p,'5 extra cargo bays')
+            press(p,'up')
+            rows=expect(p,"Smuggler's hold",'Hide 1-2 goods: 95%','Review purchase')
+            assert rows[3].endswith('6/6') and rows[6].endswith('19000'),rows
+            snap(p,'hold')
+            press(p,'a');expect(p,'Confirm purchase?')
+            press(p,'b');expect(p,'Review purchase')
+            assert cartridge(p)==before
+            press(p,'a');press(p,'a',settle=600)
+            rows=expect(p,'ALREADY INSTALLED')
+            assert rows[10].endswith('31000'),rows
+            after=cartridge(p)
+            assert after!=before and after[:2*BANK]==before[:2*BANK] and after[3*BANK:]==before[3*BANK:]
+            p.stop()
+            p=boot(rom)
+            press(p,'a',settle=1200)
+            open_hub_option(p,'SHIPYARD')
+            select_shipyard(p,'SELL EQUIPMENT')
+            press(p,'left')
+            rows=expect(p,"Smuggler's hold",'Review sale')
+            assert rows[11].endswith('15000'),rows
+            snap(p,'hold-reload')
+            print('PASS: NG+ hold shop, cancellation, price, single purchase and cold reload')
+        finally:
+            p.stop(save=False)
+
+
 def impossible_plus(source, fixture):
     """Two seeded wins; all new selection, retirement and reload use controls."""
     initial=fixture.read_bytes()
@@ -539,6 +581,7 @@ def fifth_moon(source, fixture):
 
 
 if __name__=='__main__':
+    smuggler(Path(sys.argv[1]),Path(sys.argv[2]))
     combat_notices(Path(sys.argv[1]),Path(sys.argv[2]))
     gallery(Path(sys.argv[1]),Path(sys.argv[2]))
     main(Path(sys.argv[1]),Path(sys.argv[2]))

@@ -44,6 +44,33 @@ static void prepare_legacy(void){
     check(st_sram_save_achievement_profile(0u,&game,&scores,&ach),29u);
     check(st_sram_load_achievement_profile(&game,&ach)==ST_RESTORE_OK && ach.assignment.phase==ST_LEGACY_OFFER,30u);
 }
+/* Use the same generated shop as the host fixture. Leave the actual
+ * purchase to the integrated controller test, with the hold unfitted. */
+static void check_hold(void){
+    uint8_t i,bought;
+    uint32_t credits;
+    uint16_t fine;
+    check(!game.galaxy.systems[14].market.politics && game.galaxy.systems[14].market.tech==5u,47u);
+    game.current=14u;st_game_mark_visited(&game,14u);st_game_quotes(&game);
+    game.credits=50000UL;
+    check(st_sram_save_achievement_profile(2u,&game,&scores,&ach),48u);
+    bought=st_game_buy_equipment(&game,ST_EQUIP_GADGET,ST_GADGET_SMUGGLER);
+    check(bought==ST_TRADE_OK && st_game_cargo_bays(&game)==17u,49u);
+    credits=game.credits;
+    game.cargo[ST_GOOD_BLASTERS]=game.cargo[ST_GOOD_CRYSTALS]=1u;
+    for(i=0u;i<2u;i++){
+        /* Fixed host-checked 94 and 95 rolls straddle the threshold. */
+        game.galaxy.rng_state=i?2802362286UL:191089423UL;
+        game.encounter.kind=ST_ENC_POLICE;game.encounter.active=1u;
+        game.encounter.session.phase=ST_ENC_ACTIVE;
+        fine=st_game_inspection_fine(&game);
+        check(fine && st_game_can_conceal(&game),50u);
+        check(st_game_encounter_action(&game,ST_ENC_ACTION_INSPECT)==
+            (i?ST_ENC_OUTCOME_SEIZED:ST_ENC_OUTCOME_CLEARED),51u+i);
+        check(game.credits==credits-(i?fine:0u) && st_game_hold(&game)==(i?0u:2u),53u+i);
+    }
+    check(st_sram_load_achievement_profile(&game,&ach)==ST_RESTORE_OK && game.gadget[0]<0,55u);
+}
 /* Seed two Classic wins for Impossible+ and four for the final skill
  * point. Save each active career before its ending. In the latter profile
  * leave a 24-point captain at Utopia for a real button-driven fifth claim. */
@@ -56,17 +83,21 @@ static void prepare_history(uint8_t slot,uint8_t wins){
     st_scores_clear(&scores);
     memcpy(name,"ORBITAL A",sizeof(name));
     for(run=0u;run<=wins;run++){
-        check(st_game_new(&game,97100UL+run,0u),33u);
+        if(run==wins && wins==2u)
+            check(st_game_new_commander_budget(&game,98014UL,2u,6u,5u,5u,5u,21u),33u);
+        else check(st_game_new(&game,97100UL+run,0u),33u);
         name[8]=(char)('A'+run);
         check(st_career_copy_name(game.commander_name,name),34u);
         st_ach_begin(&ach);
         budget=20u;
         if(run==wins && wins==2u){
             /* Allow the controller to inspect each scenario briefing. */
+            budget=21u;
             ach.discovered_core=ST_ACH_CORE_SCENARIOS;
             st_ach_record(&ach,ST_ACH_EXPERIMENT);
         }else if(run==wins){game.commander_pilot=9u;budget=24u;}
         check(st_ach_capture_start(&ach,&game,budget),35u);
+        game.career_extension[ST_NG_CAREER_BYTE]=(budget>20u);
         if(run<wins || wins==4u){
             game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;
             game.days=200u;
@@ -84,6 +115,7 @@ static void prepare_history(uint8_t slot,uint8_t wins){
     DISABLE_RAM;
     check(st_sram_load_achievement_profile(&game,&ach)==ST_RESTORE_OK && !game.game_over,40u);
     check(!st_ach_has(ach.profile,ST_ACH_LEGEND) && ach.starting_budget==budget,42u);
+    if(wins==2u)check_hold();
     check(st_sram_select_slot(0u),41u);
 }
 /* Slot two has a pending training award. Start at the last hostile
@@ -122,6 +154,8 @@ void st_ach_core_fixture(void) __banked {
         check(!st_sram_read_achievements(&ach) && st_ach_state_valid(&ach),2u);
         check(st_game_new(&game,93490u+slot,0u),3u);
         check(st_ach_capture_start(&ach,&game,20u),4u);
+        check(ST_GADGET_OFFERS(&game)==5u &&
+              st_game_equipment_buy_status(&game,ST_EQUIP_GADGET,ST_GADGET_SMUGGLER)==ST_TRADE_UNAVAILABLE,56u);
         /* The banked name helper cannot read a literal in bank 68.
          * Stage it in caller WRAM, then verify the actual copied bytes. */
         {

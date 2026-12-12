@@ -98,7 +98,7 @@ void st_trade_panel_rule(uint8_t y) ST_GAME_BANKED {
 
 /* Equipment pages exclusively reserve BG0 192..207, palette 6,
  * cols 0..3 / rows 5..8. The shop text begins in col 5.
- * All 13 catalog items (including rare fitted gear) plus empty and
+ * All Classic and NG+ catalog items (including rare fitted gear) plus empty and
  * unavailable slots have deterministic original 32x32 portraits. */
 static const palette_color_t equipment_ink[4][4]={
     {RGB(1,4,9),RGB(7,13,19),RGB(17,22,26),RGB(31,30,25)},
@@ -111,6 +111,9 @@ void st_ui_equipment_panel(uint8_t cat,uint8_t item,uint8_t init) ST_GAME_BANKED
     if(item==255u || item==254u){index=item==255u?13u:14u;palette=3u;}
     else if(cat==0u && item<ST_WEAPONS)index=item;
     else if(cat==1u && item<ST_SHIELDS)index=4u+item;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    else if(cat==2u && item==ST_GADGET_SMUGGLER)index=15u;
+#endif
     else if(cat==2u && item<ST_GADGETS)index=7u+item;
     else return;
     VBK_REG=VBK_TILES;

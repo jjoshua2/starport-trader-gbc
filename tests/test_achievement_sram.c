@@ -331,6 +331,128 @@ static void scenario_win(void){
     assert(st_ach_live_finish(&game,&scores,ST_CAREER_CHARTERED));
     assert(st_ach_live_save(&game,&scores));
 }
+static void test_smuggler(void){
+    static const uint8_t classic[4]={5,5,5,5},bonus[4]={6,5,5,5};
+    STGame shop,trial;
+    uint8_t i,index,world=0u,seen[100]={0};
+    unsigned seed,count=0u;
+    uint16_t fine;
+    uint32_t a,b,refund;
+    memset(ram,0,sizeof(ram));select_player(0u);st_scores_clear(&scores);
+    assert(st_ach_live_create(&game,98010u,2u,classic,"PIONEER"));
+    game.campaign.moon_bought=1u;
+    assert(st_ach_live_save(&game,&scores));
+    assert(!st_ach_live_create(&game,98011u,2u,bonus,"TOO EARLY"));
+    scenario_win();
+    assert(st_ach_live_create(&game,98012u,2u,classic,"CLASSIC"));
+    game.credits=50000u;
+    game.galaxy.systems[game.current].market.politics=0u;
+    game.galaxy.systems[game.current].market.tech=5u;
+    assert(ST_GADGET_OFFERS(&game)==5u);
+    assert(st_game_buy_equipment(&game,ST_EQUIP_GADGET,ST_GADGET_SMUGGLER)==ST_TRADE_UNAVAILABLE);
+    assert(st_ach_live_create_mode(&game,98013u,3u,classic,"BORDER",2u,0u));
+    assert(ST_GADGET_OFFERS(&game)==6u);
+    assert(st_ach_live_create(&game,98014u,2u,bonus,"CARGO"));
+    assert(ST_GADGET_OFFERS(&game)==6u && game.gadget[0]<0);
+    for(i=0u;i<ST_SYSTEMS;i++){
+        STWorldMarket w=game.galaxy.systems[i].market;
+        if(!w.politics && w.tech==5u){world=i;break;}
+    }
+    assert(i<ST_SYSTEMS);
+    game.current=world;st_game_mark_visited(&game,world);st_game_quotes(&game);
+    game.credits=50000u;
+    assert(st_ach_live_save(&game,&scores));
+    assert(st_save_slot_valid(ram[0],&a) && st_save_slot_valid(ram[0]+ST_SAVE_SLOT_BYTES,&b));
+    index=b>a;
+    /* Old NG+ record with an unused zero career byte. */
+    ram[0][ST_SAVE_FIELD_OFFSET(index,career_extension)+ST_NG_CAREER_BYTE]=0u;
+    seal(ram[0]+index*ST_SAVE_SLOT_BYTES);
+    assert(st_ach_live_load(&loaded)==ST_RESTORE_OK && !memcmp(&game,&loaded,sizeof(game)));
+    assert(ST_SHOP_ITEM(ST_EQUIP_GADGET,5u)==ST_GADGET_SMUGGLER);
+    for(i=0u;i<100u;i++)assert(st_enc_catalog_roll(ST_OPP_ROLL_GADGET,i)<ST_BUYABLE_GADGETS);
+    assert(st_game_buy_equipment(&game,ST_EQUIP_GADGET,ST_GADGET_FUEL_COMPACTOR)==ST_TRADE_UNAVAILABLE);
+    for(i=0u;i<ST_POLITICS;i++){
+        trial=game;
+        trial.galaxy.systems[world].market.politics=i;
+        trial.galaxy.systems[world].market.tech=i?7u:4u;
+        shop=trial;
+        assert(st_game_equipment_buy_status(&trial,ST_EQUIP_GADGET,ST_GADGET_SMUGGLER)==ST_TRADE_UNAVAILABLE);
+        assert(st_game_buy_equipment(&trial,ST_EQUIP_GADGET,ST_GADGET_SMUGGLER)==ST_TRADE_UNAVAILABLE);
+        assert(!memcmp(&trial,&shop,sizeof(trial)));
+    }
+    shop=game;trial=game;trial.gadget[0]=ST_GADGET_EXTRA_BAYS;
+    assert(st_game_buy_equipment(&trial,ST_EQUIP_GADGET,ST_GADGET_SMUGGLER)==ST_TRADE_NO_SLOT);
+    assert(st_ach_live_equip(&game,ST_EQUIP_GADGET,ST_GADGET_SMUGGLER)==ST_TRADE_OK);
+    assert(game.credits==50000UL-200UL*(100u-game.trader_skill));
+    assert(st_game_cargo_bays(&game)==17u && game.gadget[0]==ST_GADGET_SMUGGLER);
+    assert(!st_game_ship_transfer_mask(&game,ST_SHIP_GRASSHOPPER));
+    trial=game;trial.ship_type=ST_SHIP_GRASSHOPPER;
+    assert(st_game_buy_equipment(&trial,ST_EQUIP_GADGET,ST_GADGET_SMUGGLER)==ST_TRADE_UNAVAILABLE);
+    trial.gadget[1]=ST_GADGET_FUEL_COMPACTOR;
+    assert(st_game_ship_transfer_mask(&trial,ST_SHIP_GNAT)==(1u<<ST_EQUIP_GADGET));
+    trial=game;trial.cargo[0]=16u;
+    assert(st_game_sell_equipment(&trial,ST_EQUIP_GADGET,0u)==ST_TRADE_NO_SPACE);
+    trial.cargo[0]=15u;
+    assert(st_game_equipment_sell_quote(&trial,ST_EQUIP_GADGET,0u,&refund)==ST_TRADE_OK && refund==15000u);
+    assert(st_game_sell_equipment(&trial,ST_EQUIP_GADGET,0u)==ST_TRADE_OK && st_game_cargo_bays(&trial)==15u);
+    assert(st_ach_live_save(&game,&scores) && st_ach_live_load(&loaded)==ST_RESTORE_OK);
+    assert(!memcmp(&game,&loaded,sizeof(game)));
+    memcpy(before,ram,sizeof(ram));
+    trial=game;trial.gadget[1]=ST_GADGET_SMUGGLER;
+    assert(!st_ach_live_save(&trial,&scores) && !memcmp(before,ram,sizeof(ram)));
+    trial=game;trial.career_extension[ST_NG_CAREER_BYTE]=0u;
+    assert(!st_ach_live_save(&trial,&scores) && !memcmp(before,ram,sizeof(ram)));
+    index^=1u;
+    ram[0][ST_SAVE_PROGRESS_OFFSET(index)+4u]=0u;
+    seal(ram[0]+index*ST_SAVE_SLOT_BYTES);
+    assert(st_ach_live_load(&loaded)==ST_RESTORE_RECOVERED && !memcmp(&shop,&loaded,sizeof(shop)));
+    select_player(1u);assert(!st_ach_live_create(&trial,98014u,2u,bonus,"LOCKED"));
+    /* No route ticks or arrival repairs. Verify the exact draw count for
+     * every die result, including rejected samples in the bounded RNG. */
+    game.encounter.kind=ST_ENC_POLICE;game.encounter.active=1u;
+    game.encounter.session.phase=ST_ENC_ACTIVE;
+    trial=game;
+    assert(st_game_encounter_action(&trial,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_CLEARED);
+    assert(trial.galaxy.rng_state==game.galaxy.rng_state);
+    game.cargo[ST_GOOD_BLASTERS]=game.cargo[ST_GOOD_CRYSTALS]=1u;
+    game.cost_basis[ST_GOOD_BLASTERS]=123u;game.cost_basis[ST_GOOD_CRYSTALS]=456u;
+    for(seed=1u;seed<20000u && count<100u;seed++){
+        uint16_t die;
+        game.galaxy.rng_state=seed*2654435761UL;
+        trial=game;die=st_random(&trial.galaxy,100u);
+        if(seen[die])continue;
+        ++count;seen[die]=1u;a=trial.galaxy.rng_state;
+        trial=game;
+        assert(st_game_encounter_needs_confirmation(&trial,ST_ENC_ACTION_INSPECT));
+        fine=st_game_inspection_fine(&trial);
+        assert(fine && st_game_can_conceal(&trial) && !memcmp(&game,&trial,sizeof(game)));
+        assert(st_game_encounter_action(&trial,ST_ENC_ACTION_INSPECT)==
+               (die<95u?ST_ENC_OUTCOME_CLEARED:ST_ENC_OUTCOME_SEIZED));
+        assert(trial.galaxy.rng_state==a && trial.gadget[0]==ST_GADGET_SMUGGLER);
+        assert(trial.credits==game.credits-(die<95u?0u:fine));
+        assert(trial.police_score==game.police_score+(die<95u?1:-1));
+        assert(st_game_hold(&trial)==(die<95u?2u:0u));
+        assert(trial.cost_basis[ST_GOOD_BLASTERS]==(die<95u?123u:0u));
+        assert(trial.cost_basis[ST_GOOD_CRYSTALS]==(die<95u?456u:0u));
+        if(die==94u){
+            trial=game;trial.cargo_quests.reactor=1u;
+            assert(st_game_encounter_action(&trial,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_SEIZED);
+            assert(!trial.cargo_quests.reactor && st_game_hold(&trial)==2u);
+        }
+    }
+    assert(count==100u);
+    trial=game;trial.wild.status=1u;
+    assert(!st_game_can_conceal(&trial));
+    assert(st_game_encounter_action(&trial,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_ARRESTED && !trial.wild.status);
+    for(i=0u;i<2u;i++){
+        trial=game;
+        if(i)trial.gadget[0]=-1;
+        else trial.cargo[ST_GOOD_CRYSTALS]++;
+        assert(st_game_encounter_action(&trial,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_SEIZED);
+        assert(!st_game_hold(&trial) && trial.galaxy.rng_state==game.galaxy.rng_state);
+    }
+    puts("PASS: NG+ hold in a generated Anarchy shop, selected profile recovery, all 100 inspection rolls, overflow, Wild and reactor");
+}
 static void test_ng_names(void){
     static const uint8_t classic[4]={5,5,5,5},bonus[4]={6,5,5,5};
     static const char *const names[]={"ALICE VALE","BEN VALE","CASEY VALE"};
@@ -861,6 +983,6 @@ int main(void){
     puts("PASS: real selected-player SRAM adapter; four profiles, CRC-valid semantic fallback, torn commits, rejection and restore");
     puts("PASS: actual review runtime training, real trade, durable title view, live view and career replacement");
     puts("PASS: live notice waits for committed awards, cancel/profile guard, timed acknowledgment, durable reload");
-    test_live_actions();test_meltdown_awards();test_live_legacy();test_live_ng();test_ng_names();test_port_only_exports();test_live_scenarios();test_explore_chart();test_explore_completion();test_rare_rewards();
+    test_live_actions();test_meltdown_awards();test_live_legacy();test_live_ng();test_smuggler();test_ng_names();test_port_only_exports();test_live_scenarios();test_explore_chart();test_explore_completion();test_rare_rewards();
     return 0;
 }
