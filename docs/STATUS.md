@@ -2,6 +2,25 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## Automatic combat and visual review (#156, #171, #192, #244)
+
+The wide view has a violet nebula and a curved, illuminated horizon.
+This is fixed scenery. It conveys no destination or opponent information.
+The ten catalog silhouettes have new cockpit, drive and panel details.
+The compact encounter menu, rare contacts and salvage remain unchanged.
+
+The 78 background tiles and two map planes load once on entry. No extra
+sprites, turn delays, RNG calls or saves are involved. In the production
+emulator, attack and retreat opened in 8 frames (previously 7), and the
+shield fixture took 9 (previously 7). Fast, medium and slow rounds held
+at 14, 30 and 45 frames. The direct transfer option remains diagnostic.
+
+The visual review covers both warnings and ordinary states, including
+port focus, bank debt, market profit and loss, out-of-range destinations,
+low charge, blocked ship offers, full-width names and all three endings.
+See the [palette assignments](ART_DIRECTION.md) and the release checklist.
+Hardware observations can be reported separately.
+
 ## Utopia landing (#190)
 
 The production story cartridge now shows the 160×112 Utopia landscape
@@ -56,8 +75,7 @@ production combat renderer is unchanged.
 Local GBDK and PyBoy verification covered 28 emulator suites, all 35 planetary
 events, all eight focus states and the four title prompts. Galaxy opened in 7
 frames (previously 6–7). Cursor moves stayed at 3 frames.
-The host tests and regeneration of 149 generated files also passed. Review
-on physical Chromatic hardware is still open.
+The host tests and regeneration of 149 generated files also passed.
 
 ## Bank counter (#280, #432)
 
@@ -137,11 +155,16 @@ The shipyard checks Reserve Fees against the ship and gear leaving the dock. The
 
 Host regressions and a PyBoy shipyard check cover these cases. The controller test compares all four SRAM banks after refused purchases and checks the 46 credits left by an exactly funded Firefly purchase. Physical cartridge verification remains open.
 
-## Pending visual candidate: quest log (#408)
+## Illustrated quest log (#408)
 
-The owner selected the shadowed chamfer with twin highlights (G) and the continuous divider with faded ends. All 13 illustrations reuse the original twelve tiles per scene. The divider changes shade in the open space after the distance and dims beneath TRACKED. The emulator checks the exact rule pixels and glyph descenders as well as the controller, tracking and save contracts. The packed quest renderer remains in bank 24 and the voyage renderer in bank 21. Review the new ROM captures, bank budget and latency before acceptance. Physical Chromatic review is still outstanding.
-
-The integrated `15984d3` candidate subsequently passed 28 relevant hosted workflows. Its exact tested linker budget had 17 B left in fixed bank 0, 5,964 B in bank 2, 5,595 B in bank 21 and 2,640 B in bank 24. The next revision extracts the cold starting-port search into bank 2 without changing selection, RNG, geometry, saves or the quest renderer. Shared scratch-grid layout and helpers remain identical across native and reference configurations. Host before/after comparisons matched 32,000 starting-world/RNG results; full GCC tests passed. New native bank savings, startup latency, exact visual captures and owner acceptance remain pending.
+Merged at `cce4d5d`. Thirteen illustrations use twelve tiles each.
+The selected twin highlights and shadowed corners frame the list. The
+divider fades beneath the tracking label. Controller tests cover nine
+active quests over three pages, full titles, exact distances, direct,
+remote, local and wormhole routes, switching and clearing a target,
+cursor boundaries and unchanged SRAM. The cold starting-port search
+now runs in bank 2. The December 12 production build has 476 bytes of
+contiguous tail space in bank 0 and 1,238 bytes in bank 2.
 
 ## Latest verified software baseline
 
@@ -227,7 +250,14 @@ Current saves preserve both active bottle encounter kinds, once-per-career occur
 
 The complete release still requires the hardware results documented in CHROMATIC_TEST.md, final software acceptance and a frozen v1 schema. Do not call any earlier preview save compatible.
 
-### Draft visual candidate #393 (December 10)
+### Historical visual review notes (December 10)
+
+The following candidate notes predate the integrated trade and equipment
+screens (#396), newspaper and Academy (#403), personnel (#404), quest log
+(#408), and the follow-up visual pass (#430–432). The release checklist
+records the current status.
+
+#### Trade candidate #393
 Ten distinct 32×32 native trade portraits and a common live quantity layout; shared circular A/B action footer on ordinary menus and confirmations; original #385 tip/service/options contrast corrections preserved. Start/Select retain readable text and title/art-dependent exceptions remain intact. Native compilation, bank budget, controller tests and before/after screenshots are pending; this is not a verified or merged release. Coordinate with overlapping draft #388.
 
 - #393 native review at `64dcf538`: compiled candidate and original baseline; all twenty candidate 160x144 panels passed exact portrait/keycap, quantity redraw and Cancel/no-SRAM checks ([capture artifact](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/48573012544/artifacts/16418736697)). Old-ROM price decoder failed because the legacy 8x8 icon occupied its last cell. Combined-font build also exposed the conditional control-renderer dependency. Both identified defects corrected; full candidate and matched baseline review must rerun. No merge or hardware acceptance claimed.

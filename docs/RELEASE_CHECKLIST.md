@@ -25,11 +25,11 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 - [x] Controller-only fresh-career retirement, defeat and moon victory, and cold-boot result/ranking restoration (#73).
 - [x] Four independent 8 KiB career banks on 32 KiB MBC5 SRAM; two CRC records per career, schema 17, semantic rollback, interrupted writes, power-cycle, rankings and permanent profile/NG+ reserves (no NG+ enabled). Physical readback remains unchecked.
 - [x] Sub-two-second startup across measured seeds; #377: 32/32 starts below 2 s, mean 1.476 s, p95/max 1.524 s; resume 12f (200.9 ms), save 10f (167.4 ms). Normal gameplay is normal speed. 10,000-career stress evidence and directed generation audits are recorded in #126/#138.
-- [ ] Complete visual-polish issues #184–#192 with actual-ROM native and nearest-neighbor atlas evidence; review readable hierarchy, palette/art consistency, animation and physical Chromatic contrast against [ART_DIRECTION.md](ART_DIRECTION.md).
-- [ ] Quest log draft #408: compare the twin-stripe chamfer and faded dividers against the approved G preview and previous actual-ROM captures; capture full/second/third/empty pages and deadline/direct/wormhole/HERE states at native resolution; verify exact packed glyphs, 32×24 art, distance-last order, four-entry capacity, redraw latency, cursor and paging boundaries, single-target Track/Untrack and switching, no-target no-op, original SELECT picker, navigation/cache consistency, bank fit, no save writes, shared A/B controls and owner visual review before merge.
-- [ ] Recover fixed ROM headroom on #408: previous integrated ROM had 17 B free in bank 0. Confirm cold starting-port search links in bank 2, inspect actual bank 0/2 tails, verify all supported cartridge sizes and reference builds, and retain startup timing, exact save/RNG parity and ordinary controller regression gates.
+- [x] Visual software review (#171, #192). The 340 native captures match their 1× and 3× atlas cells across 14 required groups. Representative pages were also inspected at native size and enlarged. Rebuild the evidence against the release candidate.
+- [x] Wide combat (#156, #244). Verify the native tile bytes and both map planes outside the contact label, attack and retreat, shield and hull effects, 14/30/45-frame cadence, reduced motion, sprite limits and rollback.
+- [x] Illustrated quest log (#408). Controller coverage includes the third page, direct, remote, HERE and wormhole targets, switching and clearing, exact distances and unchanged SRAM. The starting-port search moved to bank 2. See [current bank space](STATUS.md#illustrated-quest-log-408).
 - [x] Six-part isolated Flight Academy practice and all low-friction convenience improvements (#197, #183, #158); controller tests verify exact live career and four-bank isolation.
-- [x] Contextual guidance (#157 closed, #203): rescue, insurance, debt and controlled cargo; separate art review remains #191.
+- [x] Contextual guidance (#157 closed, #203): rescue, insurance, debt and controlled cargo; Academy and guide controls shipped in #403.
 - [x] [Menu and travel emulator comparison](STATUS.md#menu-and-travel-performance) against `1016522`. Check rapid quest movement and tracking, newspaper boundaries, price modes after reboot, Shipyard returns and exact price and save parity.
 - [ ] On Chromatic, repeat quick Up/Down and Back across Quest Log page turns, alternate price modes, and return to the Shipyard after buying a ship and changing equipment. Check responsiveness, hull art, quotes and sound. Four-frame presses with four-frame gaps can still outpace full quest page turns in PyBoy.
 - [x] [Local chart and warp comparison](STATUS.md#local-chart-and-warp-follow-up) against `56bf5a1`. All 84 early, partial and prepared chart comparisons matched the baseline display and saves. All nine reduced-motion warp routes reached the same result sooner.
@@ -55,32 +55,22 @@ A green emulator build is software evidence, not a physical cartridge pass. Neve
 
 CI's `starport-gbc-linker-debug` artifact includes `rom-bank-budget.json`, with the exact linked code length and contiguous tail space for every 16 KiB ROM bank, tied to the tested ROM hash and source commit. Use those per-bank limits when integrating art; the fixed-bank tail excludes unused header/vector gaps and is not total free ROM. Linker warnings remain fatal.
 
-### Bank counter (#280)
+### Integrated visual checks
 
-- [ ] Compare the teller and vault scenes at native size and enlarged. Check the loan ceiling, large debt warning, repayment, canceled edits and returning from coverage on Chromatic.
+- [x] #396 and #430. All ten buy and sell panels, equipment, installed gear, showroom comparison, trade confirmation, declined purchases and returning to the same hull.
+- [x] #403 and #404. Newspaper purchase and reread, Academy controls and practice, Port Report and personnel. The practice route leaves live career data intact.
+- [x] #431 and #432. Fourteen focus states, mixed ranking outcomes, two Classic warning inks, teller counter, loans and coverage. The service footer retains its heading palette.
 
-### #393 trade and graphical action review (pending)
-- [ ] Exact candidate builds without bank overlap and passes the unchanged gameplay/controller acceptance suite.
-- [ ] Native screenshots for all ten buy and sell panels, checking distinct art, full labels and numeric alignment; quantity-only updates preserve static art and footer; Cancel changes neither market data nor SRAM.
+### Physical display observations
+
+These checks remain unverified. Report any defects separately. They do not require pending visual issues or pull requests.
+
+- [ ] Check the teller, loan ceiling, large debt warning, repayment, canceled edits and returning from coverage.
+- [ ] Check the wide scene at normal speed and with Reduced Motion. Check that projectiles and shield arcs read clearly against the horizon.
 - [ ] Check all six port signs, service choices and both answers to each service tip on Chromatic (#385). Compare the unspent-points warning with an unaffordable newspaper and review all three outcomes together in Rankings (#384).
 - [ ] Review #430 on Chromatic. Check the skyline, full-width names, slot number, red replacement warning, ranking bands and the contrast of each circular A/B button.
 - [ ] Browse all ten ships on Chromatic. Switch between showroom, comparison and confirmation without losing the illustration. Check a refund, a blocked trade, a rare item without a slot and cancellation from both panels.
 - [ ] Open Local with A on Navigator and B at port. Right from port should open Galaxy. Tap Start to switch scales and B to return. Check that distant dots stand out against the spiral and that technology mode has no dust.
 - [ ] Toggle route and tech views, select a quest, compare prices and return to the chart. Check the labels, price alignment and fuel figures.
 - [ ] Confirm the 18-cell bank interior, partial service redraw, ship quote and story/ending controls leave the surrounding art intact.
-
-- #393 evidence at `64dcf538`: all 20 candidate panels captured and controller checks passed. The baseline decoder and ordinary-font linker dependency were fixed subsequently; require a successful fresh comparison and combined-font build before acceptance. See [native capture run](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/48573012544).
-
-- Native comparison at `63f531a`: passed, and full ordinary build/controller suite passed; remaining market benchmark failures traced to stale Dump footer expectation. Main subsequently split the renderer into bank 31 and merged audio. Reapply both UI call sites in `main_render.c` and move shared control art to bank 28; the integrated candidate must be compiled and revalidated.
-
-- [ ] Stacked newspaper candidate: verify original #385 focus contrast, twenty pixel-identical trade panels, actual newspaper cover/article keycaps and paired original semantics, one-charge/reboot route, font variants, page/scan latency and bank budget. Reconcile remaining #388-wide label changes and stacked equipment PRs explicitly before final acceptance.
-
-- #399 verified at `1736566`: 20 native newspaper comparisons and 20 unchanged trade panels; page/scan gains and one-payment rereads. Latest candidate also requires independent original-traversal and guard-byte checks plus native per-row newspaper contrast and all eight original #385 focus-state pixel comparisons. Do not substitute a prior green run for the new head or claim physical-display verification.
-
-- #399 focus test correction: preserve the inherited service heading footer (palette 1, measured 6.796:1) exactly; tips and Options must meet the stronger shared neutral-footer 12:1 standard. Do not lower the original selected-row thresholds or relax pixel parity. Fresh native result pending; eventual neutral service footer is a separate review.
-
-- [ ] Flight Academy action-footer follow-up: fresh native ROM and full controller practice route; verify exact graphical glyphs, per-stage labels, palette/contrast, no-op/Cancel semantics, original guide/art, simulated timing and live four-bank SRAM isolation. Inspect actual screenshot atlas before merging; no hardware approval inferred.
-
-- #403 `1bfc80fe`: both complete native practice routes passed, with 14/30-frame fast/medium cadence, four-bank SRAM isolation, pending-save preservation and cold resume. The combined UI and all-port reviews and GCC/Clang jobs also passed. Release capture failed only at its old credits footer label; updated the assertion to the actual Left: Back and graphical B: Back prompts. Integrated the parent's exact focus-test correction without changing runtime code. Fresh full CI remains required.
-
-- [ ] Shipyard (#188) — review `05b-shipyard.png`, `shipyard-full-cargo.png` and `shipyard-crew.png` at native size. On Chromatic check the long meters, cursor, partial service prices and return from the catalog and local map.
+- [ ] Check the Shipyard meters, cursor, service prices and return from the catalog and local map.
