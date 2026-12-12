@@ -1,5 +1,5 @@
 /* Native GBC rare encounter captions and action warnings. GPL-2.0-or-later. */
-#pragma bank 9
+#pragma bank 23 /* Share the terminal details bank. Bank 9 is full. */
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include "ui_controls.h"
