@@ -6,6 +6,8 @@
 #include "career_route.h"
 #include "career.h"
 #include "save_codec.h"
+#include "map_projection.h"
+#include "campaign.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -71,7 +73,21 @@ static void commit(unsigned bank,int corrupt){
     check_other_banks(bank);
     ram[offset]^=0x80u;
 }
+static void test_pin_rollback(void){
+    uint8_t *ram=bank_at(0u);
+    assert(st_game_new(&prior,9876u,2u));
+    prior.campaign.moon_bought=1u;
+    st_map_pin(&prior,ST_EVENT_UTOPIA,0u);
+    st_save_store_slots(ram,&prior);
+    st_map_pin(&prior,ST_SYSTEMS,0u);
+    st_save_store_slots(ram,&prior);
+    assert(st_save_load_slots(&loaded,ram) && st_map_pinned_world(&loaded)==ST_SYSTEMS);
+    ram[ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES]^=1u;
+    assert(st_save_load_slots(&loaded,ram) && st_map_pinned_world(&loaded)==ST_EVENT_UTOPIA);
+    memset(cartridge,0,sizeof(cartridge));
+}
 int main(void){
+    test_pin_rollback();
     unsigned round,step,bank;
     for(bank=0;bank<ST_SAVE_CAREERS;bank++){
         char name[]="CAPTAIN A";

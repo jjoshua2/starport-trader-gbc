@@ -126,6 +126,14 @@ void st_main_draw(void) ST_MAIN_BANKED {
     uint8_t terminal_resident=market_terminal_resident;
     market_terminal_resident=0u;
 #endif
+    /* Resolve after Continue and mission transitions. During an encounter
+     * the destination can be temporarily unavailable, so retain its ID. */
+    if(st_main_page==PAGE_HUB || st_main_page==PAGE_QUEST_LOG || st_main_page==PAGE_MAP){
+        if(st_main_game.career_extension[ST_QUEST_PIN_BYTE]){
+            st_main_tracked_world=st_map_pinned_world(&st_main_game);
+            if(st_main_tracked_world==ST_SYSTEMS)st_main_game.career_extension[ST_QUEST_PIN_BYTE]=0u;
+        }else st_main_tracked_world=ST_SYSTEMS;
+    }
     /* Gear pages and installed equipment write patterns only to BG0.
      * Showroom art (generator limit <128) replaces low BG1
      * tiles. Reload those even on a successful trade to show the new hull.

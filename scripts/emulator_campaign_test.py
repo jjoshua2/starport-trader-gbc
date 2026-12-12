@@ -1014,6 +1014,28 @@ def check_quest_route_cues(build_rom, planner, out):
                     assert {first,screen_lines(p)[14]}=={"Utopia","Japori"}
                     press(p,"b")
                 assert all_banks(p)==before,"Read-only quest navigation changed SRAM"
+                if flag=="--quest-navigator":
+                    # A pin rides the next normal checkpoint. Verify both
+                    # controls and a cold reload of tracking and clearing.
+                    for pin in (True,False):
+                        press(p,"select");press(p,"right")
+                        if pin:
+                            press(p,"down");press(p,"a")
+                            assert screen_lines(p)[8].endswith("TRACKED")
+                        else:
+                            press(p,"select");press(p,"select")
+                            assert screen_lines(p)[1].endswith("Nav:All")
+                        press(p,"b");press(p,"b")
+                        assert all_banks(p)==before
+                        press(p,"start",settle=1200)
+                        assert all_banks(p)[1:]==before[1:]
+                        p.stop()
+                        p=boot(rom)
+                        press(p,"a",settle=1200)
+                        before=all_banks(p)
+                        open_hub_option(p,"GALAXY MAP")
+                        assert screen_lines(p)[1].endswith("T:Japori")==pin,screen_lines(p)
+                        press(p,"b")
             finally:
                 p.stop(save=False)
     print("PASS: direct/remote/HERE/wormhole routes, one-world tracking, switching and clearing without SRAM mutation",flush=True)

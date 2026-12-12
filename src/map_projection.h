@@ -38,6 +38,9 @@ static inline uint8_t st_map_tech_code(const STGame *g,uint8_t world){
 #else
 #define ST_MAP_QUEST_MAX 9u
 #endif
+/* Changes live in the career and are flushed by the next normal checkpoint. */
+void st_map_pin(STGame *g,uint8_t world,uint8_t prefer_legacy) ST_MAP_BANKED;
+uint8_t st_map_pinned_world(const STGame *g) ST_MAP_BANKED;
 uint8_t st_map_quest_targets(const STGame *g,uint8_t worlds[ST_MAP_QUEST_MAX]) ST_MAP_BANKED;
 uint8_t st_map_next_quest(const STGame *g,uint8_t previous,uint8_t forward) ST_MAP_BANKED;
 /* Known pre-contact charges only: no RNG, repairs or encounter prediction. */

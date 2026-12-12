@@ -951,6 +951,8 @@ static void press_flight(uint8_t key){
         else if((key & J_DOWN) && st_main_quest_cursor+1u<st_main_quest_count)st_main_quest_cursor++;
         else if((key & J_A) && st_main_quest_world<ST_SYSTEMS){
             st_main_tracked_world=st_main_tracked_world==st_main_quest_world?ST_SYSTEMS:st_main_quest_world;
+            /* The survey card, when present, is always appended last. */
+            st_map_pin(&st_main_game,st_main_tracked_world,st_main_quest_cursor+1u==st_main_quest_count);
             st_audio_play(st_main_tracked_world==ST_SYSTEMS?ST_AUDIO_UNTRACK:ST_AUDIO_TRACK);
             ST_PRECACHE_VALIDATE();
         }else return;
@@ -961,8 +963,10 @@ static void press_flight(uint8_t key){
     }else if(st_main_page==PAGE_TRACK){
         uint8_t prior=st_main_tracked_world;
         if(st_tracking_key(&st_main_game,key,&st_main_track_cursor,&st_main_tracked_world)){
-            if(prior!=st_main_tracked_world)
+            if(prior!=st_main_tracked_world){
+                st_map_pin(&st_main_game,st_main_tracked_world,0u);
                 st_audio_play(st_main_tracked_world==ST_SYSTEMS?ST_AUDIO_UNTRACK:ST_AUDIO_TRACK);
+            }
             ST_PRECACHE_VALIDATE();st_main_page=PAGE_QUEST_LOG;
         }
     }else if(st_main_page==PAGE_SPECIAL){
