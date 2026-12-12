@@ -323,7 +323,7 @@ void st_draw_combat_options(const STGame *g) ST_GAME_BANKED {
     uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;
     uint8_t i;
     gotoxy(0,0);printf("COMBAT OPTIONS");
-    gotoxy(0,2);printf("D-PAD / A: CHANGE");
+    gotoxy(0,2);printf("D-pad / A: Change");
     for(i=0u;i<6u;i++){
         gotoxy(0,4u+i);putchar(i==combat_cursor?'>':' ');
         switch(i){
@@ -342,7 +342,7 @@ void st_draw_combat_options(const STGame *g) ST_GAME_BANKED {
     gotoxy(0,13);printf("Hold RIGHT: Fast");
     gotoxy(0,14);printf("Release: set speed");
     gotoxy(0,15);printf("Other keys: stop");
-    gotoxy(0,16);printf("A: ONE ROUND");
+    gotoxy(0,16);printf("A: One round");
     gotoxy(0,17);printf("SEL GUIDE  B BACK");
 }
 uint8_t st_combat_options_key(STGame *g,uint8_t key) ST_GAME_BANKED {
@@ -377,8 +377,8 @@ void st_draw_auto_controls(const STGame *g,uint8_t action) ST_GAME_BANKED {
     if(auto_wide){
         prepare_auto_hud(g);publish_auto_hud(g);
         gotoxy(0u,0u);printf(action==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
-        gotoxy(0u,16u);printf("HOLD RIGHT: FAST");
-        gotoxy(0u,17u);printf("OTHER KEYS: STOP");
+        gotoxy(0u,16u);printf("Hold Right: Fast");
+        gotoxy(0u,17u);printf("Other keys: Stop");
         return;
     }
     fill_bkg_rect(0,12,20,1,0u);
@@ -389,8 +389,8 @@ void st_draw_auto_controls(const STGame *g,uint8_t action) ST_GAME_BANKED {
     fill_bkg_rect(0,13,20,4,0u);
     fill_bkg_rect_attributes(0u,13u,20u,4u,4u);
     VBK_REG=VBK_TILES;
-    gotoxy(0,15);printf("HOLD RIGHT: FAST");
+    gotoxy(0,15);printf("Hold Right: Fast");
     gotoxy(0,16);printf("RELEASE: SET SPEED");
     fill_bkg_rect(0,17,20,1,0u);
-    gotoxy(0,17);printf("OTHER KEYS: STOP");
+    gotoxy(0,17);printf("Other keys: Stop");
 }

@@ -139,6 +139,9 @@ def main(build_rom):
         assert chosen in screen_lines(p)
         press(p, "a")
         assert "START A NEW CAREER" in screen_lines(p)
+        assert screen_lines(p)[17] == "A: Confirm B: Cancel", screen_lines(p)
+        assert tiles(p, 0)[17][0] == 95 and tiles(p, 0)[17][12] == 96
+        assert tiles(p, 1)[17] == bytes([7]) * 20
         press(p, "a", settle=6000)
         assert "Credits: 1000" in screen_lines(p)
         open_hub_option(p, "CAREER")

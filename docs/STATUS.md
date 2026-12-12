@@ -2,6 +2,15 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## Residual UI consistency
+
+Reconciled surviving #388 control hints against current graphical controls and
+performance work. Normalized remaining labels on 14 UI renderers, including
+reference and optimized bank/service paths, and applied the shared graphical
+Confirm/Cancel footer to career replacement. Added source contrast floors to
+the host test target. No artwork, game rules, save format, or input mappings
+change. Fresh candidate ROM and physical verification remain required.
+
 ## Menu and travel performance
 
 Compared the full-size double-speed ROM with `1016522` in PyBoy. Each frame is about 16.7 ms. Timings include the final background tiles, color attributes and native pixels. The nine warp routes used reduced motion and included one quiet landing and eight encounters.

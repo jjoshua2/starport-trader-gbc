@@ -477,7 +477,7 @@ def check_equipment_sale(p,out):
     rows=screen_lines(p)
     assert rows[4]=="Beam laser" and rows[11:13]==["Refund: 9375","After: 10375"],rows
     press(p,"a")
-    assert screen_lines(p)[16]=="A: CONFIRM SELL"
+    assert screen_lines(p)[16]=="A: Confirm sell"
     press(p,"b")
     assert screen_lines(p)==rows
     press(p,"right")
@@ -532,7 +532,7 @@ def check_ship_quote(p, out, fixture):
     assert details[5].startswith("Hull base25%")==infested,details
     press(p,"a")
     confirm=screen_lines(p)
-    assert confirm[11]==quote and confirm[16]=="A: CONFIRM TRADE",confirm
+    assert confirm[11]==quote and confirm[16]=="A: Confirm trade",confirm
     assert confirm[5].startswith("Hull base25%")==infested,confirm
     press(p,"b")
     press(p,"select")

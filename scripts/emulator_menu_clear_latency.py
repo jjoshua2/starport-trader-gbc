@@ -50,7 +50,7 @@ def check_page(p,label):
             assert rows[17]==f"A: {action} B: Back",rows
     elif label=="shipyard":assert "SHIPYARD" in rows[2],rows
     elif label=="service":assert rows[3]=="SERVICE SHIP",rows
-    elif label=="bank":assert rows[0].endswith(" Bank") and rows[16]=="B:BACK START:SAVE",rows
+    elif label=="bank":assert rows[0].endswith(" Bank") and rows[16]=="B:Back Start: Save",rows
     elif label=="coverage":assert rows[17]=="B: Back",rows
     elif label=="report":assert rows[0]=="PORT REPORT",rows
     else:raise AssertionError(label)

@@ -78,7 +78,7 @@ void st_draw_mercenary_roster(const STGame *g,uint8_t selected,uint8_t confirm,u
         fill_bkg_rect_attributes(0u,15u,20u,1u,0x0eu);
         VBK_REG=VBK_TILES;
     }
-    line(16u,"UP/DN: SELECT");
+    line(16u,"Up/Dn: Select");
     st_ui_color_row(16u,ST_UI_INFO);
     if(confirm){
         line(15,"Confirm dismissal?");st_ui_color_row(15u,ST_UI_CAUTION);

@@ -307,8 +307,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
         gotoxy(0,6);printf("Replace the saved");
         gotoxy(0,7);printf("career in slot %u?",(unsigned)(st_sram_selected_slot()+1u));
         gotoxy(0,10);printf("Rankings are kept.");
-        gotoxy(0,15);printf("A: START NEW CAREER");
-        gotoxy(0,17);printf("B: CANCEL");
+        st_ui_action_footer(ST_CTL_CONFIRM,ST_CTL_CANCEL,7u);
         return;
     }
     if(st_main_page==PAGE_SHIP_LIST && !st_main_ship_details){st_draw_ship_showcase(&st_main_game,st_main_chosen_ship);return;}

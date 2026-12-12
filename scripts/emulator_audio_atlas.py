@@ -549,7 +549,7 @@ def capture_context(atlas):
                 break
             press(p, "down")
         press(p, "a")
-        require(p, "A: CONFIRM TRADE")
+        require(p, "A: Confirm trade")
         atlas.effect(p, "ship", "a", "Trade Gnat for Termite", polynomial=0x63)
         require(p, "Termite SHIPYARD")
     with atlas.session("--quest-navigator") as p:

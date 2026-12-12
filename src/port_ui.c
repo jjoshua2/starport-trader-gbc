@@ -141,8 +141,8 @@ void st_draw_port_report(const STGame *game) __banked {
         printf("Loan due: ");debt_color=ST_UI_CAUTION;
     }
     if(debt_color){port_debt_amount(game->debt);printf(" cr");}
-    gotoxy(0u,15u);printf("L CREW  UP OPTIONS");
-    gotoxy(0, 16); printf("%s",st_campaign_event(game) ? "A SPECIAL R QUESTS" : "RIGHT: QUEST LOG");
+    gotoxy(0u,15u);printf("L: Crew  Up: Options");
+    gotoxy(0, 16); printf("%s",st_campaign_event(game) ? "A: Special R: Quests" : "Right: Quest log");
     /* The SELECT shortcut is a literal name, B uses the common keycap. */
     st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,6u);
     gotoxy(0,17);printf("Select: News");

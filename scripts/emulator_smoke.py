@@ -261,13 +261,13 @@ print(f"Showroom full tile/attribute/pattern redraw: {frames} frames",flush=True
 # the original explicit trade confirmation.
 press(p,"select",settle=160)
 details=img(p,"05d-ship-details.png")
-assert "Needs tech" in " ".join(screen_lines(p)) and "SEL: SHOWROOM" in screen_lines(p)
+assert "Needs tech" in " ".join(screen_lines(p)) and "SEL: Showroom" in screen_lines(p)
 press(p,"select",settle=160)
 assert not changed(next_ship,p.screen.image.convert("RGB"))
 press(p,"a",settle=160)
 confirmation=img(p,"05dd-confirm-ship.png")
 assert changed(next_ship,confirmation),"A did not open ship purchase confirmation"
-assert "A: CONFIRM TRADE" in screen_lines(p)
+assert "A: Confirm trade" in screen_lines(p)
 press(p,"b",settle=120)
 press(p,"b",settle=120)
 assert not changed(shipyard.crop((96,16,160,112)),

@@ -336,6 +336,7 @@ TEST_OBJDIR := build/obj
 test: $(TEST_BINARIES)
 	@set -e; for t in $(TEST_BINARIES); do ./$$t; done
 	$(PYTHON) scripts/test_verify_generated_art.py
+	$(PYTHON) scripts/audit_ui_text_contrast.py
 
 $(TEST_OBJDIR)/%.o: src/%.c $(TEST_HEADERS)
 	mkdir -p $(TEST_OBJDIR)

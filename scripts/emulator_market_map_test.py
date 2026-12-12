@@ -351,10 +351,10 @@ def check_quest_navigation(build_rom,planner,directory):
         layout=read_map_layout(emulator,planner)
         snapshot=bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])
         open_hub_option(emulator,"GALAXY MAP")
-        assert screen_lines(emulator)[17]=="U/D ALL L/R QUEST"
+        assert screen_lines(emulator)[17]=="U/D All L/R Quest"
         press(emulator,"right")
         first=screen_lines(emulator)
-        assert first[14] in ("Japori","Utopia") and first[16]=="A WARP B BACK QUEST",first
+        assert first[14] in ("Japori","Utopia") and first[16]=="A Warp B Back Quest",first
         chart=region(emulator,1,4,18,9)
         dx,dy,reachable,_=layout["Daled"]
         assert not reachable and chart[dy][dx]==ord("Q")-32,chart
@@ -456,12 +456,12 @@ def check_known_resource(build_rom, planner, directory):
         press(emulator,"select")
         rows=screen_lines(emulator)
         assert rows[3]=="R: Sweetwater oceans" and rows[4]=="Average price (est.)",rows
-        assert rows[17]=="B: BACK  FREE: 12",rows
+        assert rows[17]=="B: Back  Free: 12",rows
         average=rows
         press(emulator,"a")
         rows=screen_lines(emulator)
         assert rows[3]=="R: Sweetwater oceans" and rows[4]=="Vs local buy (est.)",rows
-        assert rows[17]=="B: BACK  FREE: 12",rows
+        assert rows[17]=="B: Back  Free: 12",rows
         # Rapid toggles must erase old signs and digits in every row.
         for key,expected in (("left",average),("right",rows),("a",average)):
             press(emulator,key,settle=3)

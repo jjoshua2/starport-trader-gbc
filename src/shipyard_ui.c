@@ -70,8 +70,8 @@ void st_draw_ship_offer(const STGame *g,uint8_t chosen_ship,uint8_t confirm,uint
         else if(status==ST_TRADE_DEBT)printf("REPAY DEBT FIRST");
         else if(!choosing && !st_game_ship_gear_fits(g,chosen_ship))printf("Some gear sold");
         gotoxy(0,16);
-        if(confirm)printf("A: CONFIRM TRADE");
-        else printf("SEL: SHOWROOM");
+        if(confirm)printf("A: Confirm trade");
+        else printf("SEL: Showroom");
         st_ui_action_footer(confirm?ST_CTL_CONFIRM:ST_CTL_SELECT,confirm?ST_CTL_CANCEL:ST_CTL_BACK,6u);
         if(!choosing)st_draw_ship_portrait(chosen_ship);
 }

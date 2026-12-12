@@ -19,3 +19,18 @@ The #90 debt message and partial cursor update are reconciled by merged #130.
 The normal/Impossible maximum-width career fixtures and #131 bank, shipyard,
 reserve and skill controls are additional ROM acceptance coverage. Physical
 cartridge checks and remaining exact-screen cases are not waived.
+
+## Residual control-label reconciliation (#388, #192)
+
+The original newspaper art and focus-contrast fixes are already integrated.
+Preserve the shared circular keycaps rather than restore old text-only footer
+packets. Normalize surviving control hints to sentence case in their existing
+rows. The bank's rails leave 18 usable cells, not 20. The ordinary replace-career
+confirmation uses the shared A Confirm / B Cancel footer in palette 7.
+Existing emulator predicates require the new text and actual keycaps without
+relaxing controller, SRAM, palette, or timing assertions.
+
+Run `python scripts/audit_ui_text_contrast.py` (also in `make test`) for the
+six explicit RGB555 contrast floors and local technology legend's two text
+inks. The native contrast audit remains independent. Baked-art labels and
+physical readability require separate review.

@@ -381,7 +381,7 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
         else printf("Service complete");
     }else if(choice==2u)printf("Fuel, then repairs");
     gotoxy(0,16);
-    if(q.fuel||q.hull)printf("A: CONFIRM SERVICE");
+    if(q.fuel||q.hull)printf("A: Confirm service");
     else if(g->fuel>=st_game_fuel_tanks(g)&&g->hull>=st_game_hull_max(g))printf("Ship fully serviced");
     else printf("No selected service");
     st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x81u);
@@ -431,7 +431,7 @@ static void service_quotes(const STGame *g,uint8_t choice,uint8_t serviced){
         else message="Service complete";
     }else if(choice==2u)message="Fuel, then repairs";
     st_text_append(rows+60u,0u,message);
-    st_text_append(rows+80u,0u,q.fuel||q.hull?"A: CONFIRM SERVICE":
+    st_text_append(rows+80u,0u,q.fuel||q.hull?"A: Confirm service":
         g->fuel>=st_game_fuel_tanks(g)&&g->hull>=st_game_hull_max(g)?"Ship fully serviced":"No selected service");
     set_bkg_tiles(0u,12u,20u,5u,rows);
     /* Explicitly remove the former success accent when the player

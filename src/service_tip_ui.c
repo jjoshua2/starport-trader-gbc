@@ -44,7 +44,7 @@ void st_draw_service_tip(const STGame *g,uint8_t yes) ST_GAME_BANKED {
     fill_bkg_rect_attributes(0u,yes?11u:12u,20u,1u,7u);
     fill_bkg_rect_attributes(0u,yes?12u:11u,20u,1u,0u);
     gotoxy(0,13);printf("Change in Options.");
-    gotoxy(0,16);printf("D-PAD: SELECT");
+    gotoxy(0,16);printf("D-pad: Select");
     st_ui_action_footer(ST_CTL_CONFIRM,ST_CTL_NO,4u); /* 5..7 own the tip artwork and selection. */
     VBK_REG=VBK_TILES;
 }

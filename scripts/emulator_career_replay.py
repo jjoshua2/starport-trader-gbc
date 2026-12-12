@@ -69,7 +69,7 @@ class Playthrough:
         self.press(key)
         # A global top-three scan validates three independent banks before
         # drawing. Wait for the complete screen, not an arbitrary frame delay.
-        return self.wait_until(lambda rows: rows[1] == "CAREER RANKINGS" and rows[17] == "A/B: TITLE")
+        return self.wait_until(lambda rows: rows[1] == "CAREER RANKINGS" and rows[17] == "A/B: Title")
 
     def progress(self):
         return tuple(map(int, self.planner_output("--profile-progress")[0].split()))
@@ -315,7 +315,7 @@ class Playthrough:
     def retire_and_resume(self, voyage, out):
         self.hub_option("CAREER")
         career = self.rows()
-        assert "A: RETIRE" in career, career
+        assert "A: Retire" in career, career
         self.press("select", 40)
         assert "QUEST LOG" in self.rows() and "No open quests" in self.rows(), self.rows()
         self.press("b", 40)

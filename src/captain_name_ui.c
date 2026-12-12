@@ -159,10 +159,10 @@ void st_draw_name_editor(void) __banked {
         gotoxy(0,7);printf("%s",draft);
         st_ui_color_row(7u,ST_UI_INFO);
         mark_caret(cursor,1u);
-        gotoxy(0,11);printf("L/R: MOVE");
-        gotoxy(0,12);printf("U/D: CHANGE LETTER");
+        gotoxy(0,11);printf("L/R: Move");
+        gotoxy(0,12);printf("U/D: Change letter");
         draw_duplicate(14u);
-        gotoxy(0,15);printf("A: ACCEPT NAME");
+        gotoxy(0,15);printf("A: Accept name");
         st_ui_action_footer(ST_CTL_NONE,ST_CTL_CANCEL,7u);
         return;
     }
@@ -172,9 +172,9 @@ void st_draw_name_editor(void) __banked {
     gotoxy(0,4);printf("FIRST     SURNAME");
     st_ui_color_row(4u,ST_UI_HEADING);
     draw_column(0u);draw_column(1u);
-    gotoxy(0,11);printf("L/R COLUMN U/D NAME");
-    gotoxy(0,12);printf("START: REFRESH");
-    gotoxy(0,13);printf("SELECT: CUSTOM");
+    gotoxy(0,11);printf("L/R: Col U/D: Name");
+    gotoxy(0,12);printf("Start: Refresh");
+    gotoxy(0,13);printf("Select: Custom");
     draw_duplicate(15u);
     st_ui_action_footer(ST_CTL_ACCEPT,ST_CTL_BACK,7u);
 }
