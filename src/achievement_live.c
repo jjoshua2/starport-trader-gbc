@@ -233,7 +233,11 @@ uint8_t st_ach_live_legacy_view(const STGame *g,STLegacyAssignment *out) ST_ACH_
 uint8_t st_ach_live_legacy_action(STGame *g) ST_ACH_BANKED {
     if(!legacy_safe(g))return 0u;
     if(live.assignment.phase==ST_LEGACY_OFFER)return st_legacy_accept(&live,g);
-    if(live.assignment.phase==ST_LEGACY_REPORT)return st_legacy_advance(&live,g);
+    if(live.assignment.phase==ST_LEGACY_REPORT && st_legacy_advance(&live,g)){
+        /* The player can spend the reward before the next checkpoint. */
+        st_ach_observe(&live,g);
+        return 1u;
+    }
     return 0u;
 }
 uint8_t st_ach_live_training(void) ST_ACH_BANKED {

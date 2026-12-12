@@ -7,7 +7,6 @@
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
 #include "career.h"
 #include <string.h>
-#define NG_ROW_BYTES (ST_SAVE_SCORE_ENTRY_BYTES+3u)
 #define NG_ENDING (ST_SCORE_MAX_NAME+1u)
 #define NG_BUDGET ST_SAVE_SCORE_ENTRY_BYTES
 static uint8_t eligible(uint8_t mode,uint8_t scenario,uint8_t budget,uint8_t difficulty){
@@ -42,7 +41,7 @@ uint8_t st_ng_read_scores(STNGScores *out,const volatile uint8_t *ram,uint8_t in
     uint8_t i;const volatile uint8_t *p;
     memset(out,0,sizeof(*out));if(index>=2u)return 0u;
     p=&ram[(uint16_t)ST_SAVE_NG_OFFSET(index)];
-    for(i=0u;i<ST_SCORE_HIGHSCORES;i++,p+=NG_ROW_BYTES)
+    for(i=0u;i<ST_SCORE_HIGHSCORES;i++,p+=ST_SAVE_NG_ENTRY_BYTES)
         if(!read_row(&out->entries[i],p)){memset(out,0,sizeof(*out));return 0u;}
     return 1u;
 }
@@ -72,6 +71,6 @@ void st_ng_write_scores(volatile uint8_t *ram,uint8_t next,uint8_t previous,cons
             }
         }
     }
-    for(i=0u;i<ST_SCORE_HIGHSCORES;i++,dst+=NG_ROW_BYTES)write_row(dst,&table.entries[i]);
+    for(i=0u;i<ST_SCORE_HIGHSCORES;i++,dst+=ST_SAVE_NG_ENTRY_BYTES)write_row(dst,&table.entries[i]);
 }
 #endif

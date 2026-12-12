@@ -9,6 +9,11 @@ The December 3, 2026 software-accepted playtest checkpoint is merged main `5874e
 
 Use the package's **tested merge SHA**, not the different but tree-identical main commit, when matching the acceptance record. See issue #1 for later candidates. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Neither the experimental permanent-double-speed branch nor the opt-in moon finale is in this checkpoint; later runtime changes require exact combined acceptance again. No physical acceptance or public v1 release is implied.
 
+## Awards and captain history (achievement review only)
+
+- [ ] On a Chromatic, verify that a reactor rescue earns Second Chance and leaves Through the Gate locked. Check that Millionaire survives spending after a qualifying legacy payout and a reboot.
+- [ ] Retire a bonus-point captain, start a Classic career and reboot. Check that the NG+ name is reserved in that player slot and available in an unused slot.
+
 ## Illustrated briefings (achievement review only)
 
 - [ ] Review the ten native screens on a Chromatic. Check the Level hint, locked Impossible, first and repeat Hard+ offers, and the A/B labels. Confirm that browsing leaves skills and difficulty intact and cancellation preserves the offer and all four saves.

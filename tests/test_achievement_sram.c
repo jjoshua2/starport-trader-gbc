@@ -7,6 +7,7 @@
 #include "achievement_legacy.h"
 #include "audio.h"
 #include "campaign.h"
+#include "cargo_quests.h"
 #include "news.h"
 #include "recovery.h"
 #include "trade_screen.h"
@@ -163,6 +164,39 @@ static uint8_t travel_legacy(uint8_t dest,uint8_t live_run){
     }
     return !game.game_over && !game.encounter.active && !game.encounter.arrival_pending && game.current==dest;
 }
+/* Seed 105 has a peaceful trader on the first wormhole link. Exercise
+ * both automatic arrival and finishing the trip after a mid-flight load. */
+static void test_meltdown_awards(void){
+    uint8_t skip,pod,meltdown,target;
+    for(skip=0u;skip<2u;skip++)for(pod=0u;pod<2u;pod++)for(meltdown=0u;meltdown<2u;meltdown++){
+        memset(ram,0,sizeof(ram));select_player(0u);st_scores_clear(&scores);
+        assert(st_game_new(&game,105u,0u));st_ach_live_start(&game);
+        game.current=game.galaxy.wormholes[0];target=game.galaxy.wormholes[1];
+        game.services.escape_pod=pod;
+        if(meltdown){
+            game.cargo_quests.reactor=ST_REACTOR_MELTDOWN-1u;
+            game.cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
+        }
+        if(skip)game.preferences|=ST_PREF_IGNORE_TRADERS|ST_PREF_IGNORE_ORBIT;
+        assert(st_ach_live_travel(&game,target,0u,0u)==ST_TRADE_OK);
+        assert(game.encounter.active==!skip);
+        if(!skip){
+            assert(game.encounter.kind==ST_ENC_TRADER);
+            assert(st_ach_live_save(&game,&scores) && st_ach_live_load(&game)==ST_RESTORE_OK);
+            assert(!live_has(&game,ST_ACH_WORMHOLE) && !live_has(&game,ST_ACH_SECOND_CHANCE));
+            assert(st_ach_live_encounter(&game,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_ADVANCED);
+        }
+        assert(!game.encounter.active && game.current==target);
+        assert((game.cargo_quests.notice==ST_CARGO_NOTICE_MELTDOWN)==meltdown);
+        assert(game.game_over==(meltdown && !pod?ST_CAREER_PENDING_DEFEAT:0u));
+        assert(game.services.escape_pod==(pod && !meltdown));
+        assert(st_ach_live_save(&game,&scores) && st_ach_live_load(&loaded)==ST_RESTORE_OK);
+        assert(st_sram_read_achievements(&state) && !state.pending_wormhole);
+        assert(live_has(&loaded,ST_ACH_SECOND_CHANCE)==(pod && meltdown));
+        assert(live_has(&loaded,ST_ACH_WORMHOLE)==!meltdown);
+    }
+    puts("PASS: pod rescue, fatal meltdown and ordinary wormhole awards across contact and reload");
+}
 static void test_live_legacy(void){
     unsigned seed;
     STLegacyAssignment q;
@@ -208,13 +242,21 @@ static void test_live_legacy(void){
     assert(travel_legacy(target,1u));assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_REPORT);
     assert(!st_ach_live_legacy_action(&game));
     assert(st_ach_live_save(&game,&scores));assert(st_ach_live_load(&game)==ST_RESTORE_OK);
-    assert(travel_legacy(origin,1u));cash=game.credits;
+    assert(travel_legacy(origin,1u));
+    /* A report can cross the wealth threshold only until the next purchase. */
+    game.credits+=1000000L-ST_LEGACY_REWARD-st_career_worth(&game);
+    cash=game.credits;
+    assert(st_ach_live_save(&game,&scores) && !live_has(&game,ST_ACH_MILLIONAIRE));
     assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_REPORT && !live_has(&game,ST_ACH_LEGACY_QUEST));
     assert(st_ach_live_legacy_action(&game) && game.credits==cash+ST_LEGACY_REWARD);
     assert(!st_ach_live_legacy_action(&game) && game.credits==cash+ST_LEGACY_REWARD);
+    assert(st_career_worth(&game)==1000000L && live_has(&game,ST_ACH_MILLIONAIRE));
+    assert(st_ach_live_news(&game)==ST_TRADE_OK && st_career_worth(&game)<1000000L);
+    cash=game.credits;
     assert(st_ach_live_save(&game,&scores));assert(st_ach_live_load(&game)==ST_RESTORE_OK);
+    assert(live_has(&game,ST_ACH_MILLIONAIRE));
     assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_DONE && live_has(&game,ST_ACH_LEGACY_QUEST));
-    assert(!st_ach_live_legacy_action(&game) && game.credits==cash+ST_LEGACY_REWARD);
+    assert(!st_ach_live_legacy_action(&game) && game.credits==cash);
     puts("PASS: real live legacy story, paid read, accept, actual round-trip, explicit single claim, slot guard and reload");
 }
 /* The victory location/purchase are fixtures. The actual completion API,
@@ -288,6 +330,35 @@ static void scenario_win(void){
     game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;game.days=200u;
     assert(st_ach_live_finish(&game,&scores,ST_CAREER_CHARTERED));
     assert(st_ach_live_save(&game,&scores));
+}
+static void test_ng_names(void){
+    static const uint8_t classic[4]={5,5,5,5},bonus[4]={6,5,5,5};
+    static const char *const names[]={"ALICE VALE","BEN VALE","CASEY VALE"};
+    STNGScores ranks;
+    uint8_t i;
+    memset(ram,0,sizeof(ram));select_player(0u);st_scores_clear(&scores);
+    assert(st_ach_live_create(&game,98201u,3u,classic,"FIRST"));
+    assert(st_ach_live_save(&game,&scores));scenario_win();
+    /* Retirements leave no legacy entry. After replacement the NG+ board
+     * is the only place that retains these three commanders. */
+    for(i=0u;i<ST_SCORE_HIGHSCORES;i++){
+        assert(st_ach_live_create(&game,98202u+i,4u,bonus,names[i]));
+        assert(st_ach_live_save(&game,&scores));
+        assert(st_ach_live_finish(&game,&scores,ST_CAREER_RETIRED));
+        assert(st_ach_live_save(&game,&scores));
+    }
+    assert(st_ach_live_create(&game,98206u,3u,classic,"NEXT"));
+    for(i=0u;i<2u;i++){
+        assert(st_ach_live_save(&game,&scores) && st_ach_live_load(&game)==ST_RESTORE_OK);
+        assert(st_sram_load_ng_scores(&ranks) && ranks.entries[2].score.name[0]);
+        memcpy(before,ram,sizeof(ram));
+        assert(st_save_name_used_slots(ram[0],"alice vale"));
+        assert(st_save_name_used_slots(ram[0],"Ben Vale"));
+        assert(st_save_name_used_slots(ram[0],"CASEY VALE"));
+        assert(!st_save_name_used_slots(ram[0],"BEN") && !st_save_name_used_slots(ram[1],"BEN VALE"));
+        assert(!memcmp(before,ram,sizeof(ram)));
+    }
+    puts("PASS: NG+ names stay reserved in both copies of the selected profile after replacement");
 }
 /* The embargo is a port export policy, not an orbital restriction. */
 static void test_port_only_exports(void){
@@ -790,6 +861,6 @@ int main(void){
     puts("PASS: real selected-player SRAM adapter; four profiles, CRC-valid semantic fallback, torn commits, rejection and restore");
     puts("PASS: actual review runtime training, real trade, durable title view, live view and career replacement");
     puts("PASS: live notice waits for committed awards, cancel/profile guard, timed acknowledgment, durable reload");
-    test_live_actions();test_live_legacy();test_live_ng();test_port_only_exports();test_live_scenarios();test_explore_chart();test_explore_completion();test_rare_rewards();
+    test_live_actions();test_meltdown_awards();test_live_legacy();test_live_ng();test_ng_names();test_port_only_exports();test_live_scenarios();test_explore_chart();test_explore_completion();test_rare_rewards();
     return 0;
 }
