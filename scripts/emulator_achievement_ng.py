@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from emulator_defeat_test import boot, press, screen_lines, open_title_menu, open_hub_option, title_state, glyph_address, read_console_span
 from emulator_interrupted_save import select_bank, BANK, cartridge
-from generate_briefings import encode
+from build_briefings import encode
 
 OUT = Path('build/achievement-ui')
 OUT.mkdir(parents=True, exist_ok=True)

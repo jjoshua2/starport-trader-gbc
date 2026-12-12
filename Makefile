@@ -207,7 +207,8 @@ $(error ACHIEVEMENT_REVIEW requires ROM_BANKS=256)
 endif
 override GBC_CPPFLAGS += -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW
 # Separate data banks for the two sets of five 160x48 panoramas.
-build/brief_%.c: scripts/generate_briefings.py
+# These temporary C sources are compiled directly into the review ROM.
+build/brief_%.c: scripts/build_briefings.py
 	@mkdir -p build
 	$(PYTHON) $< $* $@
 $(ROM): src/achievement_brief.c build/brief_classic.c build/brief_challenge.c

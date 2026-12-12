@@ -12,7 +12,7 @@
 void st_brief_classic(uint8_t id) __banked;
 void st_brief_challenge(uint8_t id) __banked;
 
-/* The order within each group matches scripts/generate_briefings.py.
+/* The order within each group matches scripts/build_briefings.py.
  * Six text rows fit below the illustration, with one cell of inset. */
 typedef struct {
     const char *title;
