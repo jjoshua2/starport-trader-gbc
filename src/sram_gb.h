@@ -31,8 +31,8 @@ uint8_t st_sram_load_ng_scores(STNGScores *scores) __banked;
 uint8_t st_sram_offer_legacy(uint8_t expected_slot,STAchievementState *achievement,const STGame *g) __banked;
 #else
 uint8_t st_sram_load(STGame *g) __banked;
-void st_sram_save(const STGame *g) __banked;
-void st_sram_save_profile(const STGame *g, const STHighScores *scores) __banked;
+uint8_t st_sram_save(const STGame *g) __banked;
+uint8_t st_sram_save_profile(const STGame *g, const STHighScores *scores) __banked;
 #endif
 uint8_t st_sram_load_scores(STHighScores *scores) __banked;
 uint8_t st_sram_load_progress(STProfileProgress *progress) __banked;

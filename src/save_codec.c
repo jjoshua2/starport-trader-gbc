@@ -1115,7 +1115,7 @@ uint8_t st_save_find_achievement_story(STAchievementStory *out,const volatile ui
 uint8_t st_save_store_achievement_slots(volatile uint8_t *ram,const STGame *g,
                                     const STHighScores *scores,STAchievementState *achievement) ST_SAVE_BANKED {
 #else
-void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
+uint8_t st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
                                  const STHighScores *scores) ST_SAVE_BANKED {
 #endif
     uint32_t last=0;
@@ -1123,11 +1123,12 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     uint8_t next=previous==0u?1u:0u;
     volatile uint8_t *slot=ram+next*ST_SAVE_SLOT_BYTES;
     volatile uint8_t *trailer=ram+ST_SAVE_SCORE_OFFSET(next);
-    uint16_t i;
+    uint16_t i,checksum;
+    if(!g)return 0u;
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
     STAchievementState staged;
     /* Refuse bad evidence before invalidating even the older copy. */
-    if(!g || !achievement || !st_ach_state_valid(achievement) ||
+    if(!achievement || !st_ach_state_valid(achievement) ||
        (achievement->mode && achievement->mode_difficulty!=g->difficulty))return 0u;
 #ifdef ST_ACHIEVEMENT_REVIEW
     if(!valid_hold(g,achievement,previous==ST_SAVE_NO_SLOT?0u:
@@ -1147,13 +1148,7 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
         _st_save_invalidated = .
     __endasm;
 #endif
-    if(!write_game(slot+ST_SAVE_HEADER_BYTES,g)){
-#ifdef ST_ACHIEVEMENT_SAVE_LAB
-        return 0u;
-#else
-        return;
-#endif
-    }
+    if(!write_game(slot+ST_SAVE_HEADER_BYTES,g))return 0u;
     ST_PROFILE_MARK(save_encoded);
     if(scores)write_scores(trailer,scores);
     else if(previous!=ST_SAVE_NO_SLOT){
@@ -1177,17 +1172,31 @@ void st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     write16(slot,6u,(uint16_t)ST_SAVE_PAYLOAD_BYTES);
     write32(slot,8u,last+1u);
     ST_PROFILE_MARK(save_metadata);
-    write16(slot,12u,slot_checksum(slot));
+    checksum=slot_checksum(slot);
+    write16(slot,12u,checksum);
     ST_PROFILE_MARK(save_crc_done);
     slot[0]='S';slot[1]='T';slot[2]='G';slot[3]='1';
+#ifdef __SDCC
+    /* Instruction boundary used to test a dropped commit marker in PyBoy. */
+    __asm
+        .globl _st_save_verify
+        _st_save_verify = .
+    __endasm;
+#endif
+    /* The CRC already read the payload from SRAM. Confirm the final header
+     * and sequence reached the cartridge before reporting success. */
+    if(!slot_header(slot) || read32(slot,8u)!=last+1u || read16(slot,12u)!=checksum){
+        slot[0]=0u;
+        return 0u;
+    }
     ST_PROFILE_MARK(save_published);
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
     *achievement=staged;
-    return 1u;
 #endif
+    return 1u;
 }
 #ifndef ST_ACHIEVEMENT_SAVE_LAB
-void st_save_store_slots(volatile uint8_t *ram,const STGame *g) ST_SAVE_BANKED {
-    st_save_store_profile_slots(ram,g,0);
+uint8_t st_save_store_slots(volatile uint8_t *ram,const STGame *g) ST_SAVE_BANKED {
+    return st_save_store_profile_slots(ram,g,0);
 }
 #endif

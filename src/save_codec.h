@@ -153,8 +153,8 @@ uint8_t st_save_find_achievement_story(STAchievementStory *out,const volatile ui
 uint8_t st_save_store_achievement_slots(volatile uint8_t *ram,const STGame *g,
                                     const STHighScores *scores,STAchievementState *achievement) ST_SAVE_BANKED;
 #else
-void st_save_store_profile_slots(volatile uint8_t *ram, const STGame *g,
+uint8_t st_save_store_profile_slots(volatile uint8_t *ram, const STGame *g,
                                  const STHighScores *scores) ST_SAVE_BANKED;
-void st_save_store_slots(volatile uint8_t *ram, const STGame *g) ST_SAVE_BANKED;
+uint8_t st_save_store_slots(volatile uint8_t *ram, const STGame *g) ST_SAVE_BANKED;
 #endif
 #endif

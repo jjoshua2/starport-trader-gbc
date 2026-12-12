@@ -395,3 +395,7 @@ The approved B layout pairs a 64×96 dry dock with the owned hull, exact readout
 ## Legacy survey navigation (#444, achievement review only)
 
 Accepted legacy surveys appear in the Quest Log, track list and route charts. Reaching the survey port switches the objective to the report origin. The marker clears on filing. The objective comes from the saved assignment and requires no additional SRAM.
+
+## Save failure feedback (#446)
+
+Both builds propagate encoding and commit header errors to the controller. A retries the same checkpoint. B dismisses the error without leaving the current screen. Save-and-exit reaches the title and plays the save cue only on success. The writer checks the marker, version, size, sequence and stored CRC value after publishing. This does not test long-term battery retention.

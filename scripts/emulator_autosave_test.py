@@ -296,10 +296,86 @@ def check_battle(rom,planner):
     assert raw(p)==committed and [raw(p,i) for i in range(1,4)]==other
     p.stop(save=False)
 
+def check_failed_save(rom,verify):
+    """Drop just the new commit marker, then retry through real controls."""
+    from emulator_interrupted_save import newest, stride
+    from emulator_defeat_test import read_console_span
+    p=boot(rom)
+    try:
+        press(p,"start",settle=6000)
+        initial=raw(p)
+        other=[raw(p,i) for i in range(1,4)]
+        size=stride(initial)
+        index,seq=newest(initial,size)
+        good=slice(index*size,(index+1)*size)
+        attempts=[]
+        def drop_marker(_):
+            attempts.append(1)
+            p.memory[0,0xA000+(1-index)*size]=0
+        def warning():
+            assert read_console_span(p,16).strip()=="SAVE FAILED",screen_lines(p)
+            assert read_console_span(p,17).strip()=="A: Retry   B: Back",screen_lines(p)
+            assert raw(p)[good]==initial[good] and newest(raw(p),size)==(index,seq)
+            assert [raw(p,i) for i in range(1,4)]==other
+        p.hook_register(*verify,drop_marker,None)
+        open_hub_option(p,"MARKET")
+        credits=buy_available(p)
+        press(p,"b",settle=40)
+        p.tick(500)
+        warning()
+        press(p,"b")
+        assert screen_lines(p)[17] in HUB_FOOTERS and f"Credits: {credits}" in screen_lines(p)
+        p.button_press("start")
+        p.tick(180)
+        p.button_release("start")
+        p.tick(60)
+        warning()
+        assert len(attempts)==2
+        p.hook_deregister(*verify)
+        press(p,"a",settle=1200)
+        assert title_state(p)=="active" and newest(raw(p),size)==(1-index,seq+1)
+        assert raw(p)[good]==initial[good] and [raw(p,i) for i in range(1,4)]==other
+        p.stop()
+        p=boot(rom)
+        press(p,"a",settle=1200)
+        assert f"Credits: {credits}" in screen_lines(p)
+        # Cancel a failed retirement, then Continue without rebooting.
+        # The provisional ranking must not leak into the second attempt.
+        initial=raw(p)
+        index,seq=newest(initial,size)
+        good=slice(index*size,(index+1)*size)
+        open_hub_option(p,"CAREER")
+        press(p,"a")
+        p.hook_register(*verify,drop_marker,None)
+        press(p,"a",settle=1200)
+        warning()
+        p.hook_deregister(*verify)
+        press(p,"b",settle=1200)
+        assert "CAREER COMPLETE" in screen_lines(p),screen_lines(p)
+        press(p,"b")
+        assert title_state(p)=="active",screen_lines(p)
+        press(p,"a",settle=1200)
+        open_hub_option(p,"CAREER")
+        press(p,"a")
+        press(p,"a",settle=1200)
+        press(p,"a",settle=1200)
+        rows=screen_lines(p)
+        assert "1. RETIRED" in rows and "2. EMPTY" in rows,rows
+    finally:
+        p.stop(save=False)
+    print("PASS: failed idle and save-and-exit writes, cancel, retry, cold resume and slot isolation")
+
+
 def main(build,planner):
     with TemporaryDirectory(prefix="starport-idle-save-") as tmp:
         rom=Path(tmp)/"port.gbc"
         shutil.copyfile(build,rom)
+        sidecar=build.with_suffix(".noi")
+        if sidecar.exists():
+            from profile_startup import symbols
+            fault=Path(tmp)/"fault.gbc"
+            shutil.copyfile(build,fault)
+            check_failed_save(fault,symbols(sidecar)["st_save_verify"])
         check_port(rom)
         check_landed_exit(rom,planner)
         check_arrival(rom,planner)

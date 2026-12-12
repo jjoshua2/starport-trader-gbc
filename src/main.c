@@ -269,27 +269,25 @@ static void loading_speed(uint8_t fast){
 }
 /* Every explicit checkpoint also flushes the pending port changes.
  * Do not alter the CRC writer, record sequence or family-bank selection. */
-static void save_active(void){
-#ifdef ST_ACHIEVEMENT_REVIEW
-    if(!st_ach_live_save(&st_main_game,0))return;
-#else
-    st_sram_save(&st_main_game);
-#endif
-    st_main_saved_game_status=ST_SAVE_ACTIVE;
+static uint8_t save_active(void){
     pending_save=0u;
+    if(!st_checkpoint(0u))return 0u;
+    st_main_saved_game_status=ST_SAVE_ACTIVE;
+    return 1u;
+}
+static uint8_t manual_save(void){
+    if(!save_active())return 0u;
+    st_audio_play(ST_AUDIO_SAVE);
+    return 1u;
 }
 static void save_result(void){
-#ifdef ST_ACHIEVEMENT_REVIEW
-    if(!st_ach_live_save(&st_main_game,&st_main_scores))return;
-#else
-    st_sram_save_profile(&st_main_game,&st_main_scores);
-#endif
+    pending_save=0u;
+    if(!st_checkpoint(1u))return;
     st_main_saved_game_status=ST_SAVE_RESULT;
     /* Only a newly recorded ending gets an interlude. Last Result,
      * restart cancellation and Utopia keep their own entry paths. */
     if(st_main_game.game_over!=ST_CAREER_CHARTERED && !st_cinematic_reduced_motion())
         st_main_final_frames=105u;
-    pending_save=0u;
 }
 static void mark_dirty(void){
     pending_save=ST_PORT_SAVE_IDLE_FRAMES;
@@ -763,7 +761,7 @@ static void press_flight(uint8_t key){
     if(st_main_page==PAGE_ENCOUNTER){
         uint8_t actions[4],count,act,i;
         if(key & J_START){
-            save_active();st_audio_play(ST_AUDIO_SAVE);
+            manual_save();
             draw();return;
         }
         if(st_main_enc_confirm && (key & J_B)){st_main_enc_confirm=0u;draw();return;}
@@ -828,7 +826,8 @@ static void press_flight(uint8_t key){
     }
     /* Normal map START switches scale; the global save shortcut
      * otherwise keeps its original behavior (including singularity). */
-    if((key & J_START) && !(st_main_page==PAGE_MAP && !st_main_jump_mode)){save_active();st_audio_play(ST_AUDIO_SAVE);
+    if((key & J_START) && !(st_main_page==PAGE_MAP && !st_main_jump_mode)){
+        if(!manual_save())return;
         st_main_page=st_main_game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;st_main_dumping=0u;draw();return;
     }
     if(st_main_page==PAGE_HUB){
@@ -1458,16 +1457,15 @@ void st_main_loop(void) ST_MAIN_BANKED {
             /* Consume the entire gesture before dispatch, including a
              * START held through the title transition. No duplicate save. */
             if(port_start==ST_PORT_START_EXIT){
-                if(st_main_page==PAGE_MAP && st_main_map_local)st_hide_local_chart();
-                /* Unconfirmed quantities, purchases, travel and retirement
-                 * are menu proposals only; save the actual career. */
-                save_active();st_audio_play(ST_AUDIO_SAVE);
-                st_main_page=PAGE_TITLE;draw();
+                /* Keep the exact page and its unconfirmed selections on failure. */
+                if(manual_save()){
+                    if(st_main_page==PAGE_MAP && st_main_map_local)st_hide_local_chart();
+                    st_main_page=PAGE_TITLE;draw();
+                }
                 st_ui_disarm(&ui_input);
             }else if(port_start==ST_PORT_START_TAP){
                 if(st_main_page==PAGE_HUB){
-                    save_active(); /* no unnecessary redraw */
-                    st_audio_play(ST_AUDIO_SAVE);
+                    manual_save(); /* no unnecessary redraw */
                 }else press(J_START); /* preserve the original context action */
                 st_ui_disarm(&ui_input);
             }

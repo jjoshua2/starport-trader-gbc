@@ -115,15 +115,17 @@ uint8_t st_sram_load(STGame *g) __banked {
     DISABLE_RAM;
     return success;
 }
-static void save_profile(const STGame *g,const STHighScores *scores){
+static uint8_t save_profile(const STGame *g,const STHighScores *scores){
+    uint8_t ok;
     ENABLE_RAM;SWITCH_RAM(selected_slot);
-    st_save_store_profile_slots(ST_SRAM_BASE,g,scores);
+    ok=st_save_store_profile_slots(ST_SRAM_BASE,g,scores);
     DISABLE_RAM;
+    return ok;
 }
-void st_sram_save_profile(const STGame *g,const STHighScores *scores) __banked {
-    save_profile(g,scores);
+uint8_t st_sram_save_profile(const STGame *g,const STHighScores *scores) __banked {
+    return save_profile(g,scores);
 }
-void st_sram_save(const STGame *g) __banked {
-    save_profile(g,0);
+uint8_t st_sram_save(const STGame *g) __banked {
+    return save_profile(g,0);
 }
 #endif
