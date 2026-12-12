@@ -115,7 +115,10 @@ int main(void){
      * reactor explosion, but still ends the career without a pod. */
     for(i=0u;i<2u;i++){
         STHighScores scores={0};
-        start();pickup_reactor();g.cargo_quests.reactor=19u;
+        start();pickup_reactor();g.cargo_quests.reactor=18u;
+        assert(!st_reactor_warp_warning(&g,0u));
+        ++g.cargo_quests.reactor;
+        assert(st_reactor_warp_warning(&g,0u) && !st_reactor_warp_warning(&g,1u));
         if(i)g.hull/=2u;
         old=g;worth=st_career_worth(&g);
         st_cargo_quests_depart(&g);assert(g.cargo_quests.reactor==20u && g.hull);

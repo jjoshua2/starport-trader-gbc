@@ -38,6 +38,7 @@ static void pirate(uint8_t ship){
 static void test_surrender(void){
     take_wild();pirate(ST_SHIP_GNAT);
     assert(st_shiptypes[ST_SHIP_GNAT].crew_quarters<=1u);
+    assert(!st_game_surrender_loses_wild(&g));
     backup=g;
     assert(st_game_encounter_can_surrender(&g));
     assert(st_game_encounter_blackmail(&g)==25000u);
@@ -51,6 +52,7 @@ static void test_surrender(void){
     assert(!st_game_hold(&g) && !g.cost_basis[ST_GOOD_WATER] && g.wild.status==1u);
     take_wild();pirate(4u);
     assert(st_shiptypes[4u].crew_quarters>1u);
+    assert(st_game_surrender_loses_wild(&g));
     g.encounter.session.opponent_fleeing=1u;
     assert(!st_game_encounter_can_surrender(&g));
     g.encounter.session.opponent_fleeing=0u;

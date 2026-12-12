@@ -153,3 +153,17 @@ Verified actionable gameplay regressions tracked separately: #227 (rounded trave
 - Palm `Encounter.c:589–635` clears the Scarab bonus before the pod insurance payout. `ShipPrice.c:81` then computes damage from the smaller hull limit. Value the original hull first, as for premiums and trade-in. At 150/150 hull the old subtraction treated the 50 extra points as negative damage on the host. On GBC the unsigned difference wrapped and the payout vanished. In the insured Gnat test, 1,000 starting credits plus 9,000 insurance less the 500-credit Flea leaves 9,500 after a cold boot. The old ROM left 500. The replacement Flea still loses the upgrade. `test_scarab` checks intact and damaged reactor losses, combat destruction and the saved replacement. `emulator_campaign_test.py` verifies the payout on the ROM.
 - The GBC boarding menu used the player's cargo cursor to check if the other ship had anything to take. That could make an item impossible to select for disposal. `test_live_encounter` and `emulator_market_map_test.py` cover a mixed hold with spare room, cancellation, plunder and a cold boot.
 - Ordinary travel now caps career days at 65,535 like imprisonment and rescue. Wrapping to zero could incorrectly restore the early moon score bonus. The saved field stays 16-bit. `test_game` checks the last two day values and an experiment that expires on that voyage.
+
+## Encounter confirmations and last-warp warning (#440–442)
+
+The handheld menu used one press to commit surrender or trade equipment.
+It also advertised two skill points at skill 9 despite the cap of 10.
+The controller now confirms these actions and quotes the capped gain.
+The departure screen flags the same final ordinary warp that the quest
+log counts as zero safe warps remaining. A singularity jump takes no time.
+The underlying surrender, training, and reactor outcomes are unchanged.
+
+Host tests cover the confirmation policy, both Wild outcomes, capped
+training for every captain and difficulty, and the reactor threshold.
+The encounter and campaign emulator scripts check cancellation and
+the actual displayed costs and warnings.

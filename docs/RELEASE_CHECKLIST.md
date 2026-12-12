@@ -17,6 +17,10 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 
 - [ ] On hardware, compare a 20-point Classic run and a bonus-point career on the same winning profile. Check the sixth gadget at a tech-5 Anarchy shop, the receipt after power cycling, the inspection warning for two controlled units and the ordinary warning for three. Verify the other profiles stay untouched.
 
+## Encounter decisions and reactor warning (#440–442)
+
+- [ ] Check the surrender, training and last-warp prompts on Chromatic. Cancel, reopen and confirm. Verify the quoted equipment, credits, debt and passenger effects and a warning-free singularity jump.
+
 ## Awards and captain history (achievement review only)
 
 - [ ] On Chromatic, open Records then Select on an empty slot. Verify long names retain their status. Check that a result banner waits for button release, leaves the score and controls readable, restores the artwork and honors mute. Interrupt it, reopen Last Result, let it finish and exit. Check that the award stays earned without another banner or score after a power cycle.

@@ -209,6 +209,7 @@ uint16_t st_game_encounter_plunder_limit(const STGame *g,uint8_t good) ST_ENC_GA
 uint8_t st_game_encounter_plunder(STGame *g,uint8_t good,uint16_t amount) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_wreck_good(const STGame *g) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_can_surrender(const STGame *g) ST_ENC_GAME_BANKED;
+uint8_t st_game_surrender_loses_wild(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_blackmail(const STGame *g) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_can_jettison(const STGame *g) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_options(const STGame *g,uint8_t actions[4],uint8_t *selected) ST_ENC_GAME_BANKED;

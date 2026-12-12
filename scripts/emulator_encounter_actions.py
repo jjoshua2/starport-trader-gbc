@@ -839,6 +839,12 @@ def decline_orbital_trade(emulator, case, mode):
 
 # Actual on-cartridge choices, warning lines, result notice and saved hub state.
 WARNINGS = {
+    "surrender": ("SURRENDER CARGO", "Cargo at risk", "Allow plunder?",
+                  "START SAVE", "Cargo surrendered", (1000, 0)),
+    "blackmail": ("PAY RANSOM", "Ransom: 500 cr", "Paid from credits",
+                  "START SAVE", "Ransom paid/owed", (500, 0)),
+    "blackmail-poor": ("PAY RANSOM", "Ransom: 500 cr", "Debt: +400 cr",
+                       "START SAVE", "Ransom paid/owed", (0, 0)),
     "inspect-reactor": ("ALLOW INSPECTION", "Reactor confiscated", "No fine or arrest",
                         "START SAVE", "Cargo confiscated", (1000, 0)),
     "customs-reactor": ("SURRENDER TO LAW", "Jail 30 days", "Fine 500 cr",
@@ -893,7 +899,7 @@ def fixture_matrix(build_rom, planner):
     """
     OUT.mkdir(parents=True, exist_ok=True)
     cases = [(case, "confirm") for case in
-             ("inspect", "bribe", *WARNINGS, "surrender", "blackmail", "blackmail-poor", "buy", "sell")]
+             ("inspect", "bribe", *WARNINGS, "buy", "sell")]
     cases += [(case, mode) for case in ("buy", "sell")
               for mode in ("pass", "cancel", "chord")]
     pass_records = {}
@@ -949,13 +955,6 @@ def fixture_matrix(build_rom, planner):
                         rows = screen_lines(emulator)
                         assert "SPACE ENCOUNTER" in rows and "B CANCEL" not in rows[12], rows
                     expected = confirm_warning(emulator, case)
-                elif case == "surrender":
-                    do_surrender(emulator)
-                    expected = (1000, 0)
-                elif case in ("blackmail", "blackmail-poor"):
-                    rows = select_option(emulator, "PAY RANSOM", notice="Ransom paid/owed")
-                    assert "Ransom paid/owed" in rows, rows
-                    expected = (500, 0) if case == "blackmail" else (0, 0)
                 else:
                     direction, price, good = do_trade(emulator)
                     assert (direction.lower(), price, good) == (case, 30, "Water")
