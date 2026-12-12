@@ -141,7 +141,7 @@ void st_draw_menu_detail(uint8_t scene,uint8_t frame,uint8_t phase) __banked {
     }
     if(scene==ST_DETAIL_TRAFFIC){
         /* Enter at the left edge and sail fully off the right. */
-        i=(frame-96u)*3u;
+        i=(phase-80u)*3u;
         glint(0u,i-16u,32u-(i>>5u),5u);
         glint(1u,i-8u,32u-(i>>5u),6u);
         SHOW_SPRITES;

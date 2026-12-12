@@ -93,7 +93,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
          * row 16 for a refusal. Never draw a warning over art or text. */
         /* Precomposed offers reference the same BG0 cap tiles as the
          * ordinary footer. Their scene art lives entirely in BG1. */
-        st_cinematic_detail(ST_DETAIL_QUEST+event);
         st_ui_load_caps();
         line(0,st_system_names[g->current]);
         switch(event){
@@ -109,6 +108,9 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
                 line(16,st_reactor_active(g)?"Reactor aboard":"Needs beam laser");
             else line(16,"Unavailable");
             st_ui_color_row(16u,ST_UI_DANGER);
+        }else{
+            /* Keep a refused offer still while the player reads the reason. */
+            st_cinematic_detail(ST_DETAIL_QUEST+event);
         }
         return;
     }

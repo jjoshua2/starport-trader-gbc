@@ -290,9 +290,9 @@ static void detail_tick(void){
     uint8_t phase;
     if(++frame==0u)frame=16u; /* Don't replay the entrance on wrap. */
     if(scene==ST_DETAIL_TRAFFIC){
-        /* One pass across the sky. No uploads or bank hops between passes. */
-        if(frame>=96u && frame<160u)st_draw_menu_detail(scene,frame,80u+frame-96u);
-        else if(frame==160u){HIDE_SPRITES;hide_sprite(0u);hide_sprite(1u);}
+        /* Leave the first 2.5 seconds clear for quick port and map visits. */
+        if(frame>=152u && frame<216u)st_draw_menu_detail(scene,frame,frame-72u);
+        else if(frame==216u){HIDE_SPRITES;hide_sprite(0u);hide_sprite(1u);}
         return;
     }
     phase=frame&127u;
