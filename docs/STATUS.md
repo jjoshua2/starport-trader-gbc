@@ -2,10 +2,6 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
-## Gameplay audit
-
-Boarding preserves the selected cargo when checking for plunder. Pod insurance values a Scarab-upgraded ship before replacing it. The recorded day count stops at 65,535 while quest timers continue. See [regression cases](ORIGINAL_BUG_FIXES.md#boarding-insurance-and-long-careers). No save layout change.
-
 ## Four-channel soundtrack candidate
 
 The wave channel refreshes its length counter on ties. The emulator checks the sounding bass frames in one complete loop of every theme against the notes and rests in the score.
@@ -48,6 +44,10 @@ The verified merged revision `38de7463ca38cc334010669fb9683a0a7d1e35ac` (the ide
 - Normal-speed partial redraws retain market/quantity art; the Navigator uses a 41-byte packed base chart in WRAM, not SRAM or VRAM reads. #121 reduces map opening to 11–12 frames. #130 shares a single market availability check across full/partial rendering and quantity preview; #131 extends partial redraw to shipyard, bank amounts and flight preferences.
 - Latest verified #235 budget: hub/market cursor 2 frames, quantity change 3, market open 10, quantity open 7–8, map open 13–15, map cursor 5–6, warp confirm 10, purchase/redraw 11 (with independent deferred port commits). Map entry remains an optimization target (up to 251 ms), not a sub-200 ms claim. One display frame is approximately 16.74 ms. These are emulator results, not physical measurements.
 - [UI layout audit](UI_LAYOUT_AUDIT.md) includes current-schema synthetic boundary fixtures and exact tilemaps. Physical Chromatic verification remains outstanding. See the save risk policy for the final checkpoint behavior; the control improvements do not change combat or economy formulas.
+
+## Gameplay audit
+
+Boarding preserves the selected cargo when checking for plunder. Pod insurance values a Scarab-upgraded ship before replacing it. The recorded day count stops at 65,535 while quest timers continue. See [regression cases](ORIGINAL_BUG_FIXES.md#boarding-insurance-and-long-careers). No save layout change.
 
 ## Original campaign implementation
 - Original lottery: #235 guarantees a non-quest starting port and the one-time fixed 1,000-credit Beginner/Easy prize. Starting eligibility checks three direct neighboring systems within the original squared Gnat radius (not wormholes); movement uses nearest-integer distance as in Palm Math.c. No paid wager or market RNG draw.
