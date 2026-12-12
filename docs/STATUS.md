@@ -23,7 +23,7 @@ In the nine-quest replay, eight Down taps at six frames pressed and six released
 
 The log keeps the current page's revealed targets, the price screen keeps ten quotes until exit, and the Shipyard reuses only intact graphics. These use 27 additional bytes of working RAM in total. The cartridge save format is unchanged. The standard-price calculation uses bounded 16-bit discounts and preserves each original rounding step. All 88,400 valid combinations matched the 32-bit reference. The 32 new-career records and nine post-warp cartridges matched the baseline byte for byte. Mean new-career time fell from 1.206 to 1.158 seconds.
 
-The campaign, market/map and layout tests exercise repeated inputs and returns. To compare complete price screens, saved mode and timings, run `ST_TEST_ALWAYS_DOUBLE_SPEED=1 python scripts/emulator_average_prices.py build/starport-trader-preview.gbc BASELINE.gbc build/career-replay-planner` with the full-size baseline above. Physical Chromatic testing remains open.
+The campaign, market/map and layout tests exercise repeated inputs and returns. To compare complete price screens, saved mode and timings, run `ST_TEST_ALWAYS_DOUBLE_SPEED=1 python scripts/emulator_average_prices.py build/starport-trader-preview.gbc BASELINE.gbc build/career-replay-planner` with the full-size baseline above. For two `CLOCK_POLICY=loading-only` builds, set `ST_TEST_ALWAYS_DOUBLE_SPEED=0`. Price toggles in that diagnostic configuration fell from 21–41 frames to 2–3. Physical Chromatic testing remains open.
 
 ## Four-channel soundtrack candidate
 

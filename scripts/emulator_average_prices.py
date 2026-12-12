@@ -10,16 +10,19 @@ import subprocess
 import sys
 
 from emulator_defeat_test import boot, press, screen_lines, HUB_FOOTERS
+from emulator_clock_policy import EXPECT_FAST
 from emulator_interrupted_save import cartridge
 from emulator_menu_clear_latency import capture, planes, pixels
 
 
 def measure(p, key):
     # Count through the last mismatching native frame, including any late
-    # writes after the first appearance of the expected text.
+    # writes after the first appearance of the expected text. The legacy
+    # normal-speed decimal writer can take 41 frames on the baseline.
+    limit = 30 if EXPECT_FAST else 60
     frames = [(planes(p), pixels(p))]
     p.button_press(key)
-    for frame in range(1, 31):
+    for frame in range(1, limit + 1):
         p.tick(1)
         if frame == 2:
             p.button_release(key)
@@ -27,7 +30,7 @@ def measure(p, key):
     final = capture(p)
     assert frames[0] != final
     settled = max(i + 1 for i, image in enumerate(frames) if image != final)
-    assert settled < 30, (key, screen_lines(p))
+    assert settled < limit, (key, screen_lines(p))
     return final, settled
 
 
