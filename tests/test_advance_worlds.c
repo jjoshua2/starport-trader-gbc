@@ -202,6 +202,19 @@ static void test_generated_sweep(void){
            clears,appearances,checks);
 }
 
+static void test_zero_state(void){
+    uint8_t i;
+    synthetic(&g,0u);
+    for(i=0u;i<ST_SYSTEMS;i++)g.systems[i].market.status=i%8u;
+    g.systems[0].countdown=2u;
+    g.systems[ST_SYSTEMS-1u].countdown=1u;
+    g2=g;
+    g2.rng_state=0x6d2b79f5UL;
+    st_advance_worlds(&g,2u);
+    st_advance_worlds(&g2,2u);
+    assert(g.rng_state && memcmp(&g,&g2,sizeof(g))==0);
+}
+
 static void test_local_market_size(void){
     uint8_t i;
     synthetic(&g,0x12345678UL);
@@ -269,6 +282,7 @@ static void test_stock_overflow_bound(void){
 }
 
 int main(void){
+    test_zero_state();
     test_local_market_size();
     test_synthetic(2u);
     test_clamp_all_difficulties();

@@ -188,6 +188,8 @@ void st_game_combat_preset(STGame *g,uint8_t preset) ST_ENC_GAME_BANKED;
 #define ST_AUTO_FAST_FRAMES 14u
 uint8_t st_game_auto_period(const STGame *g) ST_ENC_GAME_BANKED;
 void st_game_cycle_auto_speed(STGame *g,uint8_t forward) ST_ENC_GAME_BANKED;
+/* Fine for controlled cargo at an ordinary inspection, before any arrest. */
+uint16_t st_game_inspection_fine(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_boarding_yield(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_plunder_limit(const STGame *g,uint8_t good) ST_ENC_GAME_BANKED;
@@ -244,6 +246,8 @@ int32_t st_game_ship_tradein(const STGame *g) ST_GAME_BANKED;
 int32_t st_game_ship_without_cargo(const STGame *g,uint8_t insured) ST_GAME_BANKED;
 /* One bit per ST_EQUIP category; default wrappers retain compatible gear. */
 uint8_t st_game_ship_transfer_mask(const STGame *g,uint8_t ship_type) ST_GAME_BANKED;
+/* Price is also available for offers blocked by debt or insufficient cash. */
+uint8_t st_game_ship_offer(const STGame *g,uint8_t next,uint8_t keep,int32_t *delta) ST_GAME_BANKED;
 int32_t st_game_ship_delta_selected(const STGame *g,uint8_t ship_type,uint8_t keep) ST_GAME_BANKED;
 uint8_t st_game_purchase_ship_selected(STGame *g,uint8_t ship_type,uint8_t keep) ST_GAME_BANKED;
 int32_t st_game_ship_delta(const STGame *g, uint8_t ship_type) ST_GAME_BANKED;

@@ -38,7 +38,7 @@ def dbfs(energy, count):
     return round(10 * math.log10(energy / count / (128 ** 2)), 2) if energy else None
 
 
-def metrics(raw, clip):
+def metrics(raw, clip, music_channels=2):
     name = clip["name"]
     with wave.open(io.BytesIO(raw), "rb") as wav:
         frames = wav.getnframes()
@@ -70,7 +70,8 @@ def metrics(raw, clip):
             name + ": invalid channel tick counts")
     category = clip["category"]
     if category == "music":
-        require(ticks[0] > 0 and ticks[2] > 0 and not ticks[1] and not ticks[3], name + ": wrong music channels")
+        expected = [True, music_channels == 4, True, music_channels == 4]
+        require(list(map(bool, ticks)) == expected, name + ": wrong music channels")
     elif category == "effect":
         require(not ticks[0] and not ticks[2] and (ticks[1] or ticks[3]), name + ": wrong effect channels")
     elif category == "control":
@@ -105,6 +106,9 @@ def verify(path, *, rom=None, commit=None, minimum=1):
             require(commit == manifest["source_commit"], "Wrong source commit")
         if rom is not None:
             require(hashlib.sha256(rom.read_bytes()).hexdigest() == manifest["rom_sha256"], "Wrong ROM digest")
+        # Archives predating the four-voice score reserve 2 and 4 for effects.
+        music_channels = manifest.get("music_channels", 2)
+        require(music_channels in (2, 4), "Unknown music channel count")
         clips = manifest["clips"]
         require(len(clips) == manifest["expected_clip_count"] and len(clips) >= minimum, "Wrong clip count")
         seen, themes, theme_hashes = set(), set(), set()
@@ -118,7 +122,7 @@ def verify(path, *, rom=None, commit=None, minimum=1):
             raw = read(clip["file"])
             digest = hashlib.sha256(raw).hexdigest()
             require(digest == clip["sha256"], name + ": WAV checksum mismatch")
-            measured = metrics(raw, clip)
+            measured = metrics(raw, clip, music_channels)
             for key, value in measured.items():
                 require(clip[key] == value, f"{name}: {key} reported {clip[key]!r}, measured {value!r}")
             if clip["category"] == "music":

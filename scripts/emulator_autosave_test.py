@@ -163,7 +163,7 @@ def check_landed_exit(rom,planner):
             assert local_title(),screen_lines(p)
         def open_galaxy():
             press(p,"right")
-            assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
+            assert screen_lines(p)[2]=="GALAXY MAP SEL: View"
         def open_warp():
             open_galaxy()
             press(p,"a")
@@ -181,12 +181,12 @@ def check_landed_exit(rom,planner):
         open_galaxy()
         before=raw(p)
         p.button_press("start");p.tick(30)
-        assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
+        assert screen_lines(p)[2]=="GALAXY MAP SEL: View"
         assert raw(p)==before
         p.button_release("start");p.tick(80)
         assert local_title() and raw(p)==before
         press(p,"start",settle=80)
-        assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW" and raw(p)==before
+        assert screen_lines(p)[2]=="GALAXY MAP SEL: View" and raw(p)==before
         press(p,"b")
         for label,opener in (
             ("local map",open_local),("galaxy map",open_galaxy),
@@ -266,7 +266,7 @@ def check_battle(rom,planner):
         press(p,"a",settle=40)
     rows=screen_lines(p)
     assert "Battle round: 1" in rows,rows
-    hulls=[rows[i] for i in (14,1,2)] if "OTHER KEYS: STOP" in rows and rows[0].startswith("AUTO ") else rows[7:10]
+    hulls=[rows[i] for i in (14,1,2)] if "Other keys: Stop" in rows and rows[0].startswith("AUTO ") else rows[7:10]
     assert raw(p)==before,"Ordinary round should stay in WRAM"
     p.tick(600,render=False)
     assert raw(p)==before,"Idle combat rewrote SRAM"

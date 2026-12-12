@@ -26,7 +26,7 @@ static void heading(uint8_t row,const char *s){
 }
 void st_ach_draw_legacy(const STGame *g) ST_ACH_BANKED {
     STLegacyAssignment q;char title[21];uint8_t phase=st_ach_live_legacy_view(g,&q);
-    st_ui_colors_clear();st_ui_clear_screen();set_bkg_palette(0u,1u,ink);st_ui_colors_begin(1u);
+    st_ui_colors_clear(0u);st_ui_clear_screen();set_bkg_palette(0u,1u,ink);st_ui_colors_begin(1u);
     heading(0u,"LEGACY DISPATCH");
     if(!phase){line(5u,"No dispatch here.");line(17u,"B: BACK");return;}
     line(2u,q.ending==ST_CAREER_DEFEAT?"REMEMBERING":"HONORING");

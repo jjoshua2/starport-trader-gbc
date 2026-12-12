@@ -44,7 +44,7 @@ def check_hall(p,world):
     assert rows[11]=="Debt: 10% / warp"
     debt=int(rows[9][5:])
     assert rows[12]==("BUY/WARP BLOCKED" if debt>100000 else "Buy/warp max: 100k" if debt else ""),rows
-    assert rows[13:17]==["UP:LOAN DN:REPAY","A:+500 SEL:-500","RIGHT: COVERAGE","B:BACK START:SAVE"],rows
+    assert rows[13:17]==["Up: Loan Dn: Repay","A: +500 SEL: -500","Right: Coverage","B: Back Start: Save"],rows
     image=p.screen.image.convert("RGB")
     scene=image.crop((0,8,160,64))
     assert len(scene.getcolors())>=6
@@ -77,7 +77,7 @@ def check(p):
     press(p, "start", 6000)
     press(p, "right")
     rows = screen_lines(p)
-    assert rows[2] == "GALAXY MAP SEL:VIEW", rows
+    assert rows[2] == "GALAXY MAP SEL: View", rows
     dest = rows[14]
     press(p, "b")
     press(p, "left")
@@ -98,7 +98,7 @@ def check(p):
         p.tick(1,render=False)
         if frames==2:p.button_release("a")
         assert_speed(p)
-        if screen_lines(p)[16]=="B:BACK START:SAVE" and attributes(p,16)[1:19]==bytes([2])*18:
+        if screen_lines(p)[16]=="B: Back Start: Save" and attributes(p,16)[1:19]==bytes([2])*18:
             p.button_release("a");p.tick(2,render=True);break
     else:
         p.button_release("a");raise AssertionError(("Bank entry >12f",screen_lines(p)))

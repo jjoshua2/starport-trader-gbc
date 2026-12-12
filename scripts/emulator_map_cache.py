@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Compare bank-3 chart caches with packed-base or original scan controls."""
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS
-from emulator_market_map_test import region, map_attributes
+from emulator_market_map_test import region, map_attributes, read_map_layout
 
 CELLS = 18 * 9
 
@@ -36,7 +37,26 @@ def measure(p, key, expected, limit=40):
     p.button_release(key)
     raise AssertionError((key,screen_lines(p)))
 
-def exercise(rom, fixture, delay, cache_bytes):
+def expected_base(p, planner):
+    # Reconstruct all 162 cache bytes independently from the saved systems,
+    # before the dynamic route, quest and cursor overlays are painted.
+    source=(Path(__file__).resolve().parents[1]/"src/navigator_plate.h").read_text()
+    dust=bytes(map(int,re.findall(r"\d+",source.split("dust_map[162]={")[1].split("}")[0])))
+    assert len(dust)==CELLS and all(97<=v<=125 and v%2 for v in dust)
+    base=bytearray(dust)
+    layout=read_map_layout(p,planner)
+    for x,y,reachable,_ in layout.values():
+        i=18*y+x
+        if reachable:
+            base[i]=209
+        elif base[i]!=209:
+            base[i]=dust[i]+1
+    x,y=layout[screen_lines(p)[1]][:2]
+    base[18*y+x]=211
+    return bytes(base)
+
+
+def exercise(rom, fixture, delay, cache_bytes, planner):
     with TemporaryDirectory(prefix="starport-map-cache-") as temp:
         local=Path(temp)/"map.gbc"
         shutil.copyfile(rom,local)
@@ -57,6 +77,7 @@ def exercise(rom, fixture, delay, cache_bytes):
                 p.memory[b,0xdfff]=raw[-1]
             open_hub_option(p,"GALAXY MAP")
             route=snapshot(p)
+            base_expected=expected_base(p,planner)
             press(p,"down")
             route_next=snapshot(p)
             assert route_next!=route,"fixture requires multiple routes"
@@ -66,9 +87,9 @@ def exercise(rom, fixture, delay, cache_bytes):
             press(p,"up")
             assert snapshot(p)==route
             press(p,"b")
-            route_entry=measure(p,"a",route)
+            route_entry=measure(p,"right",route)  # A on Navigator opens Local.
             press(p,"select")
-            assert screen_lines(p)[2]=="TECH LEVEL SEL:VIEW",screen_lines(p)
+            assert screen_lines(p)[2]=="TECH LEVEL SEL: View",screen_lines(p)
             first=snapshot(p)
             press(p,"down")
             second=snapshot(p)
@@ -94,7 +115,7 @@ def exercise(rom, fixture, delay, cache_bytes):
                     assert current[:CELLS]!=raw[:CELLS], "tech cache never populated"
                     if cache_bytes==2*CELLS:
                         base=current[CELLS:2*CELLS]
-                        assert base!=raw[CELLS:2*CELLS] and set(base)<={0,208,209,211}, "raw base invalid"
+                        assert base==base_expected, "raw base invalid"
                     assert current[cache_bytes:]==raw[cache_bytes:], "bank 3 cache overflow"
                 else:
                     assert current==raw, f"unexpected WRAM bank {b} write"
@@ -120,8 +141,8 @@ def main():
     results=[]
     for name,fixture,delay in [("fresh-0",None,0),("fresh-59",None,59),
                                ("quest",quest,0)]:
-        a,move_a,open_a,route_a,route_open_a=exercise(candidate,fixture,delay,2*CELLS)
-        b,move_b,open_b,route_b,route_open_b=exercise(reference,fixture,delay,2*CELLS if same else CELLS if packed else 0)
+        a,move_a,open_a,route_a,route_open_a=exercise(candidate,fixture,delay,2*CELLS,planner)
+        b,move_b,open_b,route_b,route_open_b=exercise(reference,fixture,delay,2*CELLS if same else CELLS if packed else 0,planner)
         assert a==b, f"pixel or tile/attribute mismatch: {name}"
         results.append((move_a,move_b,open_a,open_b,route_a,route_b,route_open_a,route_open_b))
         print(f"MAP_CACHE {name}: tech cursor {move_a}/{move_b}f; tech entry {open_a}/{open_b}f; route cursor {route_a}/{route_b}f; route entry {route_open_a}/{route_open_b}f (candidate/reference)",flush=True)

@@ -101,20 +101,24 @@ uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED {
     if(quote>10000UL)quote=10000UL;
     return (uint16_t)quote;
 }
-static uint8_t inspect(STGame *g){
-    uint8_t seized=contraband(g);
+uint16_t st_game_inspection_fine(const STGame *g) ST_ENC_GAME_BANKED {
     uint32_t fine;
     int32_t net;
-    if(seized){
+    if(!contraband(g))return 0u;
+    /* Encounter.c calculates worth after impounding both controlled lots.
+     * Exclude their cost basis without touching cargo during the warning. */
+    net=net_worth(g)-(int32_t)g->cost_basis[ST_GOOD_BLASTERS]-(int32_t)g->cost_basis[ST_GOOD_CRYSTALS];
+    fine=net>0 ? (uint32_t)net/((6UL-g->difficulty)*10UL) : 0UL;
+    fine=((fine+49UL)/50UL)*50UL;
+    if(fine<100UL)return 100u;
+    return fine>10000UL?10000u:(uint16_t)fine;
+}
+static uint8_t inspect(STGame *g){
+    uint16_t fine=st_game_inspection_fine(g);
+    if(fine){
         g->cargo[ST_GOOD_BLASTERS]=g->cargo[ST_GOOD_CRYSTALS]=0u;
         g->cost_basis[ST_GOOD_BLASTERS]=g->cost_basis[ST_GOOD_CRYSTALS]=0u;
-        if(!g->cargo[ST_GOOD_CRYSTALS])g->marie_pending=0u;
-        /* Encounter.c computes worth after impounding the goods. */
-        net=net_worth(g);
-        fine=net>0 ? (uint32_t)net/((6UL-g->difficulty)*10UL) : 0UL;
-        fine=((fine+49UL)/50UL)*50UL;
-        if(fine<100UL)fine=100UL;
-        if(fine>10000UL)fine=10000UL;
+        g->marie_pending=0u;
         charge_or_debt(g,fine);
         if(g->police_score>INT16_MIN)st_game_set_police_score(g,(int16_t)(g->police_score-1));
     }else if(g->wild.status!=1u && g->police_score<INT16_MAX)
@@ -126,7 +130,7 @@ static uint8_t inspect(STGame *g){
         g->cargo_quests.reactor=0u;
         return ST_ENC_OUTCOME_SEIZED;
     }
-    return seized?ST_ENC_OUTCOME_SEIZED:ST_ENC_OUTCOME_CLEARED;
+    return fine?ST_ENC_OUTCOME_SEIZED:ST_ENC_OUTCOME_CLEARED;
 }
 static uint16_t opponent_free_bays(const STOpponent *ship){
     uint16_t used=0u,bays=st_shiptypes[ship->ship.ship_type].cargo_bays;
@@ -376,7 +380,7 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
     const STPolitics *p;
     STOpponentParams params={0};
     STEncounterShip player;
-    uint8_t die,kind;
+    uint8_t die,kind,engineer;
     if(!g || g->game_over)return 0u;
     e=&g->encounter;
     e->active=0u;
@@ -389,9 +393,13 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
      params.zeethibal_skills[0]=zeethibal[0];params.zeethibal_skills[1]=zeethibal[1];}
     params.jarek_bonus=(uint8_t)(g->campaign_extra.jarek==2u);
     params.wild_at_kravat=(uint8_t)(g->wild.status==1u && g->current==ST_EVENT_KRAVAT);
+    /* Empty ticks and suppressed contacts can repair hull and shields,
+     * but cannot change the crew, skills or gadgets. Sample the skill
+     * again after each player interaction, still rolling once per tick. */
+    engineer=e->arrival_pending && e->ticks_left ? st_game_effective_skill(g,ST_SKILL_ENGINEER) : 0u;
     while(e->ticks_left){
         --e->ticks_left;
-        if(e->arrival_pending)st_game_repair_tick(g,(uint8_t)st_random(&g->galaxy,st_game_effective_skill(g,ST_SKILL_ENGINEER)));
+        if(e->arrival_pending)st_game_repair_tick(g,(uint8_t)st_random(&g->galaxy,engineer));
         if(!e->ticks_left && st_boss_due(g)){
             player=player_ship(g);
             st_boss_start(g,&player,st_boss_due(g));
@@ -704,7 +712,8 @@ uint8_t st_game_encounter_options(const STGame *g,uint8_t actions[4],uint8_t *se
     if(e->session.phase==ST_ENC_BOARDING){
         uint8_t n=1u;
         actions[0]=ST_ENC_ACTION_IGNORE;
-        if(st_game_encounter_select_good(g,ST_ENC_ACTION_PLUNDER,1u,0u,selected))actions[n++]=ST_ENC_ACTION_PLUNDER;
+        /* Checking the other hold must not move the jettison cursor. */
+        if(st_game_encounter_boarding_yield(g))actions[n++]=ST_ENC_ACTION_PLUNDER;
         if(st_game_encounter_can_jettison(g))actions[n++]=ST_ENC_ACTION_JETTISON;
         return n;
     }

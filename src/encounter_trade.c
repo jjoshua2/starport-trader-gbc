@@ -18,6 +18,8 @@ uint8_t st_game_encounter_trade_amount(STGame *g,uint8_t action,uint8_t good,uin
         g->cost_basis[good]+=total;g->credits-=total;
     }else{
         trader->cargo[good]+=amount;old=g->cargo[good];g->cargo[good]-=amount;
+        /* Clear Marie's customs flag before another contact can restock crystals. */
+        if(!g->cargo[ST_GOOD_CRYSTALS])g->marie_pending=0u;
         g->cost_basis[good]=(g->cost_basis[good]*g->cargo[good])/old;
         g->credits+=total;
         if(g->credits>ST_MAX_CREDITS)g->credits=ST_MAX_CREDITS;

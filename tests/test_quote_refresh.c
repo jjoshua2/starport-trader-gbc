@@ -6,10 +6,29 @@
  * before any travel (travel recomputes quotes and would mask the bug).
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #include "game.h"
+#include "crew.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 static STGame g;
+
+/* Compare the word-sized premium and its wide fallback with the original
+ * expression, including the minimum spread and all stored quote values. */
+static void test_buy_quotes(void){
+    uint32_t price;
+    uint8_t skill;
+    memset(&g,0,sizeof(g));
+    for(skill=1u;skill<=12u;skill++){
+        g.trader_skill=skill;
+        for(price=1u;price<=UINT16_MAX;price++){
+            uint32_t buy=price*(113u-skill)/100u;
+            g.sell_price[0]=(uint16_t)price;
+            g.buy_price[0]=1u;
+            st_game_refresh_buy_quotes(&g);
+            assert(g.buy_price[0]==(uint16_t)(buy>price?buy:price+1u));
+        }
+    }
+}
 
 static uint8_t pick_good(void){
     uint8_t i;
@@ -52,6 +71,7 @@ int main(void){
     uint8_t good;
     uint16_t clean, discounted;
     uint32_t credits;
+    test_buy_quotes();
     assert(st_game_new(&g,7654321u,2u));
     assert(g.police_score==0);
     good=pick_good();

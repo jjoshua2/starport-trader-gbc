@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fund retirement or a moon victory from a fresh career using controller input."""
 from pathlib import Path
+import os
 import re
 import shutil
 import subprocess
@@ -69,7 +70,7 @@ class Playthrough:
         self.press(key)
         # A global top-three scan validates three independent banks before
         # drawing. Wait for the complete screen, not an arbitrary frame delay.
-        return self.wait_until(lambda rows: rows[1] == "CAREER RANKINGS" and rows[17] == "A/B: TITLE")
+        return self.wait_until(lambda rows: rows[1] == "CAREER RANKINGS" and rows[17] == "A: Done B: Title")
 
     def progress(self):
         return tuple(map(int, self.planner_output("--profile-progress")[0].split()))
@@ -144,8 +145,9 @@ class Playthrough:
         self.press("b")
 
     def warp(self, world, index, count):
-        self.hub_option("GALAXY MAP", settle=64)
-        self.wait_until(lambda rows: rows[2] == "GALAXY MAP SEL:VIEW" and rows[14])
+        self.wait_until(self.is_hub)
+        self.press("right", 64)
+        self.wait_until(lambda rows: rows[2] == "GALAXY MAP SEL: View" and rows[14])
         # The planner index is relative to the first reachable world. A
         # same-port reopened map can instead begin at a remembered target.
         self.choose(count, 0, index, settle=64)
@@ -270,12 +272,15 @@ class Playthrough:
                 self.press("select")
                 self.press("a")
                 assert "YOUR MOON" in self.rows(), self.rows()
+                finale = os.environ.get("ST_TEST_MOON_FINALE") == "1"
+                # This replay selects Reduced Motion at startup. The
+                # paired finale test covers the animated path and skips.
                 self.press("a", settle=1200)
                 ending = self.rows()
                 assert "MOON CLAIMED" in ending, ending
                 self.emulator.tick(1, render=True)
                 assert ending[11].startswith("Worth: ") and ending[14].startswith("Level: "),ending
-                check_ending_art(self.emulator,"moon")
+                check_ending_art(self.emulator,"utopia" if finale else "moon")
                 self.emulator.screen.image.save(out / "career-full-moon-ending.png")
                 ranking = self.rankings()
                 assert "1. MOON VICTORY" in ranking and "2. EMPTY" in ranking, ranking
@@ -315,7 +320,7 @@ class Playthrough:
     def retire_and_resume(self, voyage, out):
         self.hub_option("CAREER")
         career = self.rows()
-        assert "A: RETIRE" in career, career
+        assert career[17] == "A: Retire B: Back", career
         self.press("select", 40)
         assert "QUEST LOG" in self.rows() and "No open quests" in self.rows(), self.rows()
         self.press("b", 40)

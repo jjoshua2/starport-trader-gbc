@@ -39,11 +39,21 @@ static uint16_t clean_quote(const STGame *g,uint8_t good){
                       ((g->criminal_quote_bits>>good)&1u));
 }
 static uint16_t buy_quote(const STGame *g,int32_t base,int32_t sell){
+#ifdef ST_CHALLENGE_LAB
     int32_t buy=(base*(int32_t)(113u-g->trader_skill
 #ifdef ST_CHALLENGE_LAB
         +((st_lab_mask()&ST_LAB_TRADE_WAR)?3u:0u)
 #endif
         ))/100L;
+#else
+    int32_t buy;
+    /* floor(base*(100+premium)/100) = base + floor(base*premium/100).
+     * A legal trader has a 1..12 percent premium. Use a word product
+     * for ordinary quotes, retaining wide arithmetic for larger ones. */
+    if((uint32_t)base<=UINT16_MAX/12u && g->trader_skill>=1u && g->trader_skill<=12u)
+        buy=base+((uint16_t)base*(13u-g->trader_skill))/100u;
+    else buy=(base*(int32_t)(113u-g->trader_skill))/100L;
+#endif
     if(buy<=sell)buy=sell+1L;
     return (uint16_t)buy;
 }
@@ -290,7 +300,9 @@ static int32_t bank_net_worth(const STGame *g){
 }
 uint32_t st_game_available_loan(const STGame *g) ST_GAME_BANKED {
     STBank bank=bank_snapshot(g);
-    return st_bank_available_loan(&bank,bank_net_worth(g));
+    uint32_t limit=st_bank_available_loan(&bank,bank_net_worth(g));
+    uint32_t room=ST_MAX_CREDITS-g->credits;
+    return limit<room?limit:room;
 }
 uint32_t st_game_borrow(STGame *g,uint32_t requested) ST_GAME_BANKED {
     STBank bank=bank_snapshot(g);
@@ -353,7 +365,9 @@ static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump,uint8_t dismiss
         if(services>UINT32_MAX-g->services.fees_paid)g->services.fees_paid=UINT32_MAX;
         else g->services.fees_paid+=services;
         if(!wormhole)g->fuel-=dist;
-        ++g->days;
+        /* Match arrest and rescue at the save format's day limit.
+         * The voyage and all active deadlines still advance. */
+        if(g->days<UINT16_MAX)++g->days;
         st_campaign_advance(g);
         st_experiment_advance(g,1u);
     }else{

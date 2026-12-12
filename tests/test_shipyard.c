@@ -58,11 +58,97 @@ static void check_sale_quote(void){
         }
     }
 }
+static void expect_ship_offer(uint8_t next,uint8_t keep,uint8_t status,int32_t expected){
+    STGame before=g;
+    int32_t delta=INT32_MIN;
+    assert(st_game_ship_offer(&g,next,keep,&delta)==status);
+    assert(delta==expected && !memcmp(&before,&g,sizeof(g)));
+}
+static void check_ship_reserve(void){
+    STGame before;
+    uint8_t keep;
+    for(keep=0u;keep<=1u;keep++){
+        /* A full Firefly is worth 18,750 for insurance. Keeping Morgan's
+         * laser adds 37,500. Apply the 25% no-claim discount in that case. */
+        uint32_t fee=keep?105u:46u,cost=keep?16750UL:15250UL;
+        fresh();
+        g.services.escape_pod=g.services.insurance=1u;
+        g.preferences|=ST_PREF_RESERVE;
+        if(keep){g.weapon[0]=ST_BUYABLE_WEAPONS;g.services.no_claim=25u;}
+        g.credits=cost+fee-1u;
+        assert(st_game_next_service_cost(&g)<fee);
+        before=g;
+        expect_ship_offer(2u,keep,ST_TRADE_NO_FUNDS,(int32_t)cost);
+        assert(st_game_purchase_ship_selected(&g,2u,keep)==ST_TRADE_NO_FUNDS);
+        assert(!memcmp(&before,&g,sizeof(g)));
+        ++g.credits;
+        expect_ship_offer(2u,keep,ST_TRADE_OK,(int32_t)cost);
+        assert(st_game_purchase_ship_selected(&g,2u,keep)==ST_TRADE_OK);
+        assert(g.credits==fee && st_game_next_service_cost(&g)==fee);
+        g=before;
+        g.preferences&=~ST_PREF_RESERVE;
+        g.credits=cost;
+        expect_ship_offer(2u,keep,ST_TRADE_OK,(int32_t)cost);
+        assert(st_game_purchase_ship(&g,2u)==ST_TRADE_OK && !g.credits);
+    }
+}
+static void check_equipment_reserve(void){
+    STGame before;
+    const uint8_t item=ST_GADGET_CLOAKING;
+    /* Trader 3 pays 97,000. Insured value rises from 9,000 to 84,000. */
+    fresh();
+    g.services.escape_pod=g.services.insurance=1u;
+    g.preferences|=ST_PREF_RESERVE;
+    g.credits=97000UL+209u;
+    assert(st_game_next_service_cost(&g)==22u);
+    before=g;
+    assert(st_game_equipment_buy_status(&g,ST_EQUIP_GADGET,item)==ST_TRADE_NO_FUNDS);
+    assert(!memcmp(&before,&g,sizeof(g)));
+    assert(st_game_buy_equipment(&g,ST_EQUIP_GADGET,item)==ST_TRADE_NO_FUNDS);
+    assert(!memcmp(&before,&g,sizeof(g)));
+    ++g.credits;
+    assert(st_game_equipment_buy_status(&g,ST_EQUIP_GADGET,item)==ST_TRADE_OK);
+    assert(st_game_buy_equipment(&g,ST_EQUIP_GADGET,item)==ST_TRADE_OK);
+    assert(g.credits==210u && g.credits==st_game_next_service_cost(&g));
+    g=before;
+    g.preferences&=~ST_PREF_RESERVE;
+    g.credits=97000UL;
+    assert(st_game_equipment_buy_status(&g,ST_EQUIP_GADGET,item)==ST_TRADE_OK);
+    assert(st_game_buy_equipment(&g,ST_EQUIP_GADGET,item)==ST_TRADE_OK && !g.credits);
+}
+static void check_ship_refund(void){
+    STGame before;
+    uint8_t room;
+    for(room=0u;room<=1u;room++){
+        fresh();
+        g.credits=ST_MAX_CREDITS-room;
+        before=g;
+        expect_ship_offer(0u,0u,ST_TRADE_OK,-(int32_t)room);
+        assert(st_game_ship_delta(&g,0u)==-(int32_t)room);
+        assert(!memcmp(&before,&g,sizeof(g)));
+        assert(st_game_purchase_ship(&g,0u)==ST_TRADE_OK);
+        assert(g.ship_type==0u && g.credits==ST_MAX_CREDITS);
+        /* Apply the cap after computing the selected transfer. Selling the
+         * compactor refunds 5,750, keeping both still costs 16,750. */
+        g=before;
+        g.weapon[0]=ST_BUYABLE_WEAPONS;
+        g.gadget[0]=ST_GADGET_FUEL_COMPACTOR;
+        g.fuel=st_game_fuel_tanks(&g);
+        assert(st_game_ship_delta(&g,2u)==16750L);
+        expect_ship_offer(2u,1u,ST_TRADE_OK,-(int32_t)room);
+        assert(st_game_ship_delta_selected(&g,2u,1u)==-(int32_t)room);
+        assert(st_game_purchase_ship_selected(&g,2u,1u)==ST_TRADE_OK);
+        assert(g.credits==ST_MAX_CREDITS && g.weapon[0]==ST_BUYABLE_WEAPONS && g.gadget[0]==-1);
+    }
+}
 int main(void){
     uint8_t i;
     int32_t delta;
     check_preview();
     check_sale_quote();
+    check_ship_reserve();
+    check_equipment_reserve();
+    check_ship_refund();
     fresh();
     assert(g.ship_type==ST_SHIP_GNAT);
     assert(g.trader_skill==3);
@@ -177,6 +263,7 @@ int main(void){
     /* A base-price credit from selling rare gear must not disguise a paid
      * upgrade when that gear is retained. Reject without mutation. */
     fresh();g.weapon[0]=ST_BUYABLE_WEAPONS;g.debt=1u;
+    expect_ship_offer(2u,1u,ST_TRADE_DEBT,16750L);
     assert(st_game_ship_delta_selected(&g,2u,0u)==-20750L);
     assert(st_game_ship_delta_selected(&g,2u,1u)==16750L);
     {STGame before=g;

@@ -26,7 +26,7 @@ class CheckpointDrift(Exception):
 
 
 def exercise_once(rom, initial, target, checkpoint, expected=None, candidate=False,
-                  poison=False, *, batch=0, request_batch=0):
+                  poison=False, *, batch=0, request_batch=0, hold=2):
     with TemporaryDirectory(prefix="starport-partial-map-") as tmp:
         local=Path(tmp)/"chart.gbc"
         shutil.copyfile(rom,local)
@@ -64,7 +64,15 @@ def exercise_once(rom, initial, target, checkpoint, expected=None, candidate=Fal
                 ("st_map_reachable_set","range"),("st_local_raster_project","project"),
                 ("st_local_raster_labels","labels"),("st_local_raster_ring","ring")):
                 hook(name,count(key))
-            press(p,"a",settle=16 if checkpoint<0 else 30)
+            if hold==2:
+                press(p,"a",settle=16 if checkpoint<0 else 30)
+            else:
+                # Holding Continue through the return to port delays idle
+                # work without changing the career, selection or chart.
+                p.button_press("a")
+                p.tick(hold)
+                p.button_release("a")
+                p.tick()
             for _ in range(80):
                 try:page(p,"hub");break
                 except AssertionError:p.tick(1)
@@ -144,19 +152,20 @@ def exercise_once(rom, initial, target, checkpoint, expected=None, candidate=Fal
 
 
 def exercise(rom, initial, target, checkpoint, expected=None, candidate=False, poison=False, *, batch=0):
-    # For a mid-row case only, replay the same genuine controller
-    # sequence from a fresh identical save if the first request was
-    # sampled a frame late. Neither output parity nor the exact entry
-    # checkpoint is relaxed; other assertions are never retried.
+    # A frame boundary can fall between the joypad poll and idle work.
+    # If adjacent B requests straddle the requested batch, shift the
+    # first idle tick by holding Continue through resume. Still require
+    # the exact renderer-entry checkpoint. Never retry a failed assertion.
     requests=(batch,batch-1) if batch else (0,)
     drift=[]
-    for request in requests:
-        try:
-            return exercise_once(rom,initial,target,checkpoint,expected,candidate,poison,
-                                 batch=batch,request_batch=request)
-        except CheckpointDrift as e:
-            drift.append(e.args)
-            print(f"PARTIAL checkpoint replay: {e}",flush=True)
+    for hold in ((2,32,33,34) if batch else (2,)):
+        for request in requests:
+            try:
+                return exercise_once(rom,initial,target,checkpoint,expected,candidate,poison,
+                                     batch=batch,request_batch=request,hold=hold)
+            except CheckpointDrift as e:
+                drift.append((hold,e.args))
+                print(f"PARTIAL checkpoint replay (Continue held {hold}f) {e}",flush=True)
     raise AssertionError(("could not reach exact mid-publication entry",checkpoint,batch,drift))
 
 

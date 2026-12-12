@@ -109,7 +109,7 @@ static void begin(const STGame *g,uint8_t selling,uint8_t confirm){
     st_text_append(row,0u,st_system_names[g->current]);
     st_text_append(row,selling?11u:12u,selling?"SELL GEAR":"BUY GEAR");
     publish(0u,0u,row);color(0u,0u,20u,1u);
-    label(1u,0u,confirm?"Confirm transaction":"Select: Fitted gear");
+    label(1u,0u,confirm?(selling?"SALE QUOTE":"PURCHASE QUOTE"):"Select: Fitted gear");
     label(2u,0u,"Laser  Shield Gadget");
     color(0u,4u,20u,1u);
     divider(9u);divider(13u);
@@ -171,18 +171,20 @@ static void shield_condition(uint16_t value,uint16_t cap){
  * controls. Only the item portrait data and changed text are published. */
 void st_draw_equipment_buy(const STGame *g,uint8_t cat,uint8_t item,uint8_t confirm,uint8_t feedback,uint8_t partial) ST_GAME_BANKED {
     uint8_t status=st_game_equipment_buy_status(g,cat,item);
+    uint32_t cost=price(cat,item)*(uint32_t)(100u-g->trader_skill)/100u;
     if(!partial)begin(g,0u,confirm);
     if(partial!=1u){tabs(cat);buy_slots(g,cat);}
     index_row(0u,item,cat==ST_EQUIP_WEAPON?ST_BUYABLE_WEAPONS:cat==ST_EQUIP_SHIELD?ST_BUYABLE_SHIELDS:ST_BUYABLE_GADGETS);
     label(4u,0u,name(cat,item));
     effect(cat,item);
-    number(6u,5u,"Cost:",price(cat,item)*(uint32_t)(100u-g->trader_skill)/100u);
+    number(6u,5u,"Cost:",cost);
     number(7u,5u,"Needs tech:",tech(cat,item));
     if(!partial)number(8u,5u,"Local tech:",g->galaxy.systems[g->current].market.tech);
     label(14u,0u,feedback==ST_TRADE_OK?"DONE":confirm?"Confirm purchase?":status==ST_TRADE_OK?"Review purchase":"");
     color(0u,14u,20u,feedback==ST_TRADE_OK?3u:0u);
-    status_line(status,cat==ST_EQUIP_GADGET && item!=ST_GADGET_EXTRA_BAYS && st_game_has_gadget(g,item)?"ALREADY INSTALLED":0);
-    if(!partial)label(16u,0u,confirm?"A: CONFIRM BUY":"L/R Type  U/D Item");
+    if(status==ST_TRADE_NO_FUNDS && g->credits>=cost)status_line(status,"FEES RESERVED");
+    else status_line(status,cat==ST_EQUIP_GADGET && item!=ST_GADGET_EXTRA_BAYS && st_game_has_gadget(g,item)?"ALREADY INSTALLED":0);
+    if(!partial && !confirm)label(16u,0u,"L/R Type  U/D Item");
     st_ui_equipment_panel(cat,item,(uint8_t)!partial);
     st_ui_action_footer(status==ST_TRADE_OK?(confirm?ST_CTL_CONFIRM:ST_CTL_SELECT):ST_CTL_NONE,confirm?ST_CTL_CANCEL:ST_CTL_BACK,7u);
 }
@@ -214,10 +216,10 @@ void st_draw_equipment_sell(const STGame *g,uint8_t cat,uint8_t slot,uint8_t con
     else if(status==ST_TRADE_OK && cat==ST_EQUIP_GADGET && owned==ST_GADGET_FUEL_COMPACTOR){
         number(15u,0u,"Fuel cap becomes",st_shiptypes[g->ship_type].fuel_tanks);color(0u,15u,20u,4u);
     }else{
-        label(15u,0u,status==ST_TRADE_OK && !confirm?"Confirm before sale":"");
+        label(15u,0u,"");
         color(0u,15u,20u,0u);
     }
-    if(!partial)label(16u,0u,confirm?"A: CONFIRM SELL":"L/R Type  U/D Slot");
+    if(!partial && !confirm)label(16u,0u,"L/R Type  U/D Slot");
     st_ui_equipment_panel(cat,slot>=cap?254u:owned<0?255u:(uint8_t)owned,(uint8_t)!partial);
     st_ui_action_footer(status==ST_TRADE_OK?(confirm?ST_CTL_CONFIRM:ST_CTL_SELECT):ST_CTL_NONE,confirm?ST_CTL_CANCEL:ST_CTL_BACK,7u);
 }

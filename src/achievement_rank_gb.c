@@ -18,7 +18,7 @@ void st_ach_draw_ng_rankings(void) ST_ACH_BANKED {
     static const char *const modifiers[]={"","Warzone","Embargo","","Police","","","","Network"};
     STNGScores scores;uint8_t i,row;
     (void)st_sram_load_ng_scores(&scores);
-    st_ui_colors_clear();st_ui_clear_screen();set_bkg_palette(0u,1u,ink);st_ui_colors_begin(1u);
+    st_ui_colors_clear(0u);st_ui_clear_screen();set_bkg_palette(0u,1u,ink);st_ui_colors_begin(1u);
     line(0u,"NG+ RANKINGS");st_ui_color_row(0u,ST_UI_HEADING);line(1u,"Selected player");
     for(i=0u;i<ST_SCORE_HIGHSCORES;i++){
         const STNGScore *e=&scores.entries[i];row=(uint8_t)(2u+5u*i);

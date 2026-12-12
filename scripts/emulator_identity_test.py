@@ -4,11 +4,45 @@ from pathlib import Path
 import shutil
 import sys
 from tempfile import TemporaryDirectory
+from emulator_interrupted_save import cartridge
 from emulator_defeat_test import open_title_menu
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines
 
+def check_unfinished_setup(rom):
+    # B keeps the draft. The title shortcut must route back to it before
+    # starting a galaxy or asking to replace the selected career.
+    for occupied in (False,True):
+        p=boot(rom)
+        try:
+            open_title_menu(p)
+            before=cartridge(p)
+            press(p,"select")
+            press(p,"left")
+            draft=screen_lines(p)
+            assert draft[3]=="Left: 1" and draft[5]==">PILOT: 4",draft
+            press(p,"b")
+            press(p,"start")
+            assert screen_lines(p)==draft,screen_lines(p)
+            assert cartridge(p)==before
+            press(p,"right")
+            assert screen_lines(p)[3]=="Left: 0"
+            press(p,"a",settle=1200 if occupied else 6000)
+            if occupied:
+                assert "Replace the saved" in screen_lines(p),screen_lines(p)
+                press(p,"b")
+                assert "NEW COMMANDER" in screen_lines(p)
+                assert cartridge(p)==before
+            else:
+                assert "Credits: 1000" in screen_lines(p),screen_lines(p)
+                assert cartridge(p)!=before
+        finally:p.stop(save=not occupied)
+    print("PASS: unfinished skills restored before new game or replacement, saved career intact")
+
 def main(build_rom):
     with TemporaryDirectory(prefix="starport-identity-") as temp:
+        draft_rom=Path(temp)/"draft.gbc"
+        shutil.copyfile(build_rom,draft_rom)
+        check_unfinished_setup(draft_rom)
         rom=Path(temp)/"identity.gbc"
         shutil.copyfile(build_rom,rom)
         emulator=boot(rom)

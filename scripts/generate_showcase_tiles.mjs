@@ -11,7 +11,7 @@ function buildShowcase(source){
   const block=source.slice(start,end);
   const hulls=block.split(/\bHull\(/).slice(1).map(x=>JSON.parse("["+x.slice(0,x.lastIndexOf("),")).trim().replace(/\(/g,"[").replace(/\)/g,"]").replace(/,\s*([}\]])/g,"$1")+"]"));
   if(hulls.length!==10)throw Error("Catalog shape list changed");
-  const bg=[1,4,9],roomColors=[bg,[4,9,15],[8,16,22],[15,24,27]];
+  const bg=[1,4,9],roomColors=[bg,[4,8,16],[9,17,24],[20,29,31]];
   const art=hulls.map(([name,colors,outline,panels,glass,drives])=>{
     let room=new Uint8Array(W*H),ship=new Uint8Array(W*H),mask=new Uint8Array(W*H);
     function put(a,x,y,v){if(x>=0&&x<W&&y>=0&&y<H)a[y*W+x]=v;}
@@ -27,6 +27,30 @@ function buildShowcase(source){
     rect(room,0,56,143,63,1);line(room,0,56,143,56,2);line(room,0,62,143,62,2);
     for(let x=16;x<140;x+=16){line(room,x,57,x-5,61,2);put(room,x-2,60,3)}
     line(room,48,58,95,58,3);line(room,52,61,91,61,2);
+    // Seen through the hangar glass. Keep the ship's outline clear
+    // by publishing the entire foreground tile with the hull palette.
+    for(const [x,y,c] of [[10,23,3],[22,9,2],[35,16,3],[51,11,2],[60,18,1],
+        [81,10,3],[96,13,2],[119,18,2],[128,10,3],[133,28,2],[20,35,1],
+        [10,38,2],[64,47,1],[115,39,1],[95,48,3],[112,43,2],[47,42,2]]){
+      put(room,x,y,c);
+    }
+    for(const [x,y] of [[17,15],[122,24],[99,9]]){
+      line(room,x-1,y,x+1,y,2);line(room,x,y-2,x,y+2,1);put(room,x,y,3);
+    }
+    // Parallax skyline, lit windows, radio beacons, recessed deck lights.
+    for(let x=7;x<137;x+=5){
+      const top=51-((x*13)%7);
+      rect(room,x,top,x+3,55,1);
+      for(let j=top+1;j<54;j+=3)put(room,x+1,j,2+(x+j)%2);
+      if(x%4===0){line(room,x+1,top-5,x+1,top,1);put(room,x+1,top-5,3)}
+    }
+    for(const x of [1,138]){
+      line(room,x+2,12,x+2,47,0);
+      for(let y=13;y<=45;y+=8)rect(room,x+2,y,x+3,y+3,3);
+    }
+    for(const x of [12,29,101,118]){
+      rect(room,x,58,x+10,60,0);line(room,x+1,59,x+9,59,3);
+    }
     // Draw directly at native showroom resolution, not enlarged sprites.
     let minx=Math.min(...outline.map(p=>p[0])),maxx=Math.max(...outline.map(p=>p[0])),miny=Math.min(...outline.map(p=>p[1])),maxy=Math.max(...outline.map(p=>p[1]));
     let sx=Math.min(2.35,112/(maxx-minx)),sy=Math.min(1.48,42/(maxy-miny));
@@ -51,6 +75,15 @@ function buildShowcase(source){
     for(let d of drives){let [x,y]=project(d);line(ship,x,y-2,x,y+2,3);line(ship,x+1,y-1,x+1,y+1,1)}
     const [cx,cy]=project([(minx+maxx)/2,(miny+maxy)/2]);
     for(let x=cx-9;x<=cx+5;x+=4)if(mask[(cy+2)*W+x])put(ship,x,cy+2,3);
+    // A few service seams and rivets break up the broad midtone.
+    // The two-pixel inset keeps them away from silhouettes and glass.
+    for(let x=18;x<125;x++)for(let y=13;y<51;y++){
+      const i=y*W+x;
+      if(ship[i]!==2 || ship[i-2]!==2 || ship[i+2]!==2 ||
+         ship[i-2*W]!==2 || ship[i+2*W]!==2)continue;
+      if((x+(y>>1))%24===0 && y%16<10)ship[i]=1;
+      else if(y%11===0 && x%12<4)ship[i]=3;
+    }
     let tiles=[],map=[],attrs=[],seen=new Map();
     for(let ty=0;ty<TH;ty++)for(let tx=0;tx<TW;tx++){
       let hasShip=false;
@@ -115,7 +148,7 @@ function buildShowcase(source){
   out+="static const uint8_t *const showroom_attrs[]={"+models.map((_,i)=>"attrs_"+i).join(",")+"};\n";
   return out;
 }
-  const groups=[art.slice(0,4),art.slice(4)];
+  const groups=[art.slice(0,6),art.slice(6)];
   return {headers:groups.map(header),counts:art.map(h=>({name:h.name,tiles:h.unique,bytes:packTiles(h.tiles).length+h.map.length+packAttrs(h.attrs).length})),sizes:groups.map(group=>group.reduce((s,h)=>s+packTiles(h.tiles).length+h.map.length+packAttrs(h.attrs).length,0))};
 }
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");

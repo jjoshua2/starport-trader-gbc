@@ -1,4 +1,4 @@
-# Starport Trader development status — December 1, 2026
+# Starport Trader development status — December 12, 2026
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
@@ -18,11 +18,169 @@ On the Level row, Select opens a read-only guide to all five Classic difficultie
 
 The preflight review shows the selected scenario, its effects and the level used for NG+ rankings. Hard+ labels the draw as new or previously discovered. The ten original 160×48 scenes are generated from `scripts/build_briefings.py` in banks 91 and 92. The renderer uses bank 93. Rules, save format and unlocks are unchanged.
 
-## Pending visual candidate: quest log (#408)
+## Automatic combat and visual review (#156, #171, #192, #244)
 
-The owner selected the shadowed chamfer with twin highlights (G) and the continuous divider with faded ends. All 13 illustrations reuse the original twelve tiles per scene. The divider changes shade in the open space after the distance and dims beneath TRACKED. The emulator checks the exact rule pixels and glyph descenders as well as the controller, tracking and save contracts. The packed quest renderer remains in bank 24 and the voyage renderer in bank 21. Review the new ROM captures, bank budget and latency before acceptance. Physical Chromatic review is still outstanding.
+The wide view has a violet nebula and a curved, illuminated horizon.
+This is fixed scenery. It conveys no destination or opponent information.
+The ten catalog silhouettes have new cockpit, drive and panel details.
+The compact encounter menu, rare contacts and salvage remain unchanged.
 
-The integrated `15984d3` candidate subsequently passed 28 relevant hosted workflows. Its exact tested linker budget had 17 B left in fixed bank 0, 5,964 B in bank 2, 5,595 B in bank 21 and 2,640 B in bank 24. The next revision extracts the cold starting-port search into bank 2 without changing selection, RNG, geometry, saves or the quest renderer. Shared scratch-grid layout and helpers remain identical across native and reference configurations. Host before/after comparisons matched 32,000 starting-world/RNG results; full GCC tests passed. New native bank savings, startup latency, exact visual captures and owner acceptance remain pending.
+The 78 background tiles and two map planes load once on entry. No extra
+sprites, turn delays, RNG calls or saves are involved. In the production
+emulator, attack and retreat opened in 8 frames (previously 7), and the
+shield fixture took 9 (previously 7). Fast, medium and slow rounds held
+at 14, 30 and 45 frames. The direct transfer option remains diagnostic.
+
+The visual review covers both warnings and ordinary states, including
+port focus, bank debt, market profit and loss, out-of-range destinations,
+low charge, blocked ship offers, full-width names and all three endings.
+See the [palette assignments](ART_DIRECTION.md) and the release checklist.
+Hardware observations can be reported separately.
+
+## Utopia landing (#190)
+
+The production story cartridge now shows the 160×112 Utopia landscape
+and descending lander after a committed victory. The 160×64 result
+retains the score and controls. The paired ROM review verified the 6,448
+art bytes in bank 59, identical committed saves and rankings, skipping,
+held input, a cold restart during descent, Reduced Motion and unchanged
+retirement and defeat screens. See [Utopia landing](MOON_FINALE.md).
+
+The owner will report any physical display problems separately. The
+checklist retains hardware checks for reference. No hardware pass is claimed.
+
+## Warning colors and port selection (#384, #385)
+
+Classic pages use amber for unspent points and dark crimson for an
+unaffordable newspaper. Their text measures 7.22:1 and 12.55:1 against the
+rendered paper. Rankings use their own dark palette. One fixture now checks
+moon victory, retirement, ship loss and negative worth on the same page.
+The contrast suite checks warning ink separation in linear RGB and a
+deuteranopia simulation. The six port signs measure 12.10:1 against their
+outlines. The original eight service, tip and option captures still have a
+separate paired-ROM comparison. Chromatic contrast is unverified.
+
+## Showroom and local navigation (#430)
+
+All ten hulls stay in the same 160×64 drydock while the lower panel changes.
+SELECT compares base cargo bays, tank capacity and hull strength against the
+current ship. A reviews the offer. The review shows the balance after a valid
+trade, identifies blocked purchases and distinguishes optional transfers
+from gear that cannot fit. B returns to the previous panel and hull.
+
+At port, A on Navigator now opens Local, as does the existing B shortcut.
+Right still opens Galaxy directly. Tap Start to change scale. The route
+view uses faint spiral arms behind the actual systems. Technology mode
+keeps the neutral field. Cached chart tiles keep the decoration out of
+the cursor update path. Ship prices, eligibility and save data are unchanged.
+
+## Career, navigation and dock screens (#430)
+
+The name editor and save replacement prompt share a new 160×32 starport
+panorama. The selected slot and irreversible action stay separate from the
+retained rankings notice. Career records use centered names and a band for
+each outcome. Navigator now groups the selected destination, fuel and
+controls below the chart. Average prices use commodity icons and a fixed
+right edge for amounts. Ship offers reserve the last line for available actions.
+
+The shared circular buttons also appear on the bank, service, combat options,
+story and ending screens. The bank keeps both side rails. The optional direct DMA
+combat comparison aligns its transfer with the start of VBlank. The
+production combat renderer is unchanged.
+
+Local GBDK and PyBoy verification covered 28 emulator suites, all 35 planetary
+events, all eight focus states and the four title prompts. Galaxy opened in 7
+frames (previously 6–7). Cursor moves stayed at 3 frames.
+The host tests and regeneration of 149 generated files also passed.
+
+## Bank counter (#280, #432)
+
+The 160×56 bank scene now shows a brass teller at the counter, backed by
+a vault and two windows. It uses 78 tiles, down from 96. The existing
+palettes and 18-column account panel stay in place. There is no extra
+entrance step. In paired double-speed PyBoy runs, both versions reached
+the complete bank screen in six frames. Small and maximum-balance fixtures
+matched outside the artwork and produced identical cartridge saves.
+The counter shipped in #432. Hardware contrast is unverified.
+
+## Menu and travel performance
+
+Compared the full-size double-speed ROM with `1016522` in PyBoy. Each frame is about 16.7 ms. Timings include the final background tiles, color attributes and native pixels. The nine warp routes used reduced motion and included one quiet landing and eight encounters.
+
+| Controller action | Before (frames) | After (frames) |
+| --- | ---: | ---: |
+| Open a four-card Quest Log | 17 | 14 |
+| Move within a four-card page | 17 | 2 |
+| Track or untrack on a full page | 17 | 2–3 |
+| Turn to a full page | 17 | 9–10 |
+| Turn to the one-card last page | 9 | 4 |
+| Open average prices | 8–9 | 5 |
+| Switch between average and difference | 8–9 | 2 |
+| Return from fitted, buy or sell equipment | 12–13 | 9 |
+| Return from the showroom or ship details | 12–13 | 11 |
+| Confirm a warp through the next screen | 18–22 | 14–19 |
+
+In the nine-quest replay, eight Down taps at six frames pressed and six released advanced four places before the change and all eight afterward. Both directions also passed at five frames pressed and five released across six starting offsets. At four and four, a tap can still be missed during a page turn. Blocked quest and newspaper steps leave the page intact. Fresh Shipyard entry still costs 12–13 frames.
+
+The log keeps the current page's revealed targets, the price screen keeps ten quotes until exit, and the Shipyard reuses only intact graphics. These use 27 additional bytes of working RAM in total. The cartridge save format is unchanged. The standard-price calculation uses bounded 16-bit discounts and preserves each original rounding step. All 88,400 valid combinations matched the 32-bit reference. The 32 new-career records and nine post-warp cartridges matched the baseline byte for byte. Mean new-career time fell from 1.206 to 1.158 seconds.
+
+The campaign, market/map and layout tests exercise repeated inputs and returns. To compare complete price screens, saved mode and timings, run `ST_TEST_ALWAYS_DOUBLE_SPEED=1 python scripts/emulator_average_prices.py build/starport-trader-preview.gbc BASELINE.gbc build/career-replay-planner` with the full-size baseline above. For two `CLOCK_POLICY=loading-only` builds, set `ST_TEST_ALWAYS_DOUBLE_SPEED=0`. Price toggles in that diagnostic configuration fell from 21–41 frames to 2–3. Physical Chromatic testing remains open.
+
+For the 512 KiB development build, the six unchanged bank 14 modules from `1016522` totaled 16,610 bytes against a 16,384-byte limit. Placing the quantity dialog in bank 31 leaves 2,918 bytes free in bank 14 and 8,442 in bank 31. The resulting compact ROM passed bank and header checks, all ten buy and sell panels, quest navigation and the emulator smoke test. The full-size ROM stayed byte-identical across this placement change.
+
+### Local chart and warp follow-up
+
+Measured from the button press through the final displayed frame in PyBoy, using the full-size double-speed ROM at `56bf5a1` as the baseline. Each chart case ran with both motion settings. Pressing B 12 or 20 frames after Continue gave the same results at both offsets.
+
+| Action | Before (frames) | After (frames) |
+| --- | ---: | ---: |
+| Open the local chart early, five ordinary saves | 16–18 | 13–15 |
+| Open the local chart early, two dense saves | 24 and 27 | 20 and 22 |
+| Open after 240 frames | 6–7 | 6–7 |
+| Confirm warp, nine reduced-motion routes | 14–19 | 13–17 |
+
+Early chart entry averaged 19.57 → 16.14 frames. On the trade chart, background preparation finished in 82 frames instead of 97. The renderer builds each strip base once, packs occupied tiles in place and skips marks outside the strip. The busiest measured background step took 56,968 of the 60,000 CPU clocks allowed. A short second B returned to the hub sooner. Run `python scripts/emulator_local_cold.py CANDIDATE.gbc BASELINE.gbc build/career-replay-planner` for all 84 paired comparisons, including partially prepared charts, exact display data, protected WRAM and unchanged SRAM.
+
+Warps averaged 16.33 → 14.44 frames, down from 19.44 at `1016522`. The daily market pass uses the existing bounded random draws in the same order. Each uninterrupted travel scan reads the engineer skill once. Ordinary purchase premiums use a 16-bit product with a wide fallback. All 786,420 positive price and skill pairs matched the previous formula. The nine routes matched the original displays and complete cartridges. All 32 new careers matched the original save records, with mean startup of 1.144 seconds. The 512 KiB build also passed nine warps and fourteen chart entries at the normal gameplay clock. Chromatic tests remain open.
+
+### Market response and cartridge checks
+
+Compared with `534241f` in PyBoy on the full-size double-speed ROM. Results are mean frames from input through the last display change. The 192 actions in eight saves matched the full background maps, attributes, pixels and saved cartridges, including a crop failure with a quote on only one tab.
+
+| Action | Samples | Before | After |
+| --- | ---: | ---: | ---: |
+| Open the market | 8 | 5.25 | 4.00 |
+| Switch Buy/Sell | 75 | 5.00 | 2.07 |
+| Open quantity | 35 | 5.66 | 4.23 |
+| Cancel to prices | 24 | 5.17 | 4.00 |
+| Buy, sell or dump and return | 9 | 6.00 | 4.22 |
+
+The market keeps its icon and name columns on a tab switch. It updates event markers and colors even when only one side has a quote. Eight Right taps at two frames down and two released changed tabs eight times, up from four. All 11 refused actions kept the screen intact and still played the denial cue. Run `python scripts/emulator_market_response.py CANDIDATE.gbc BASELINE.gbc build/career-replay-planner`. With `--normal`, the compact 512 KiB build keeps its row renderer and averaged 9.72 → 8.68 frames per switch.
+
+The CRC loop reads the same table in alternating order for pairs of bytes. Nine manual saves averaged 7.00 → 6.67 frames and five of nine warps gained one frame, reducing the nine-route mean to 13.89 frames. The order of SRAM writes and the save format are unchanged. The power-cut test samples every frame and uses the matching ROM symbols to capture the instant after the target record is invalidated. Across 23 cold boots it checked 13 distinct interrupted snapshots. Both normal-speed partial chart tests reached every required six-tile publication boundary by varying the Continue hold when adjacent input samples skipped a boundary. Physical cartridge checks remain open.
+
+## Four-channel soundtrack candidate
+
+The wave channel refreshes its length counter on ties. The emulator checks the sounding bass frames in one complete loop of every theme against the notes and rests in the score.
+
+The [audio coverage notes](AUDIO_COVERAGE.md) describe the eight new arrangements and 53 effects. Menu feedback waits for the action result. A temporary fixed-ROM VBlank routine carries longer cues through redraws. Normal-speed tests measured 12 frames for direct resume and 9 for the Moon offer. Local emulator checks cover music, muting, preferences, combat cancellation, endings, transactions, crew, navigation, held scrolling, safety alerts, arrival sounds, patrols, rare contacts, quest outcomes and equipment-specific attacks. The physical speaker and headphone listening checks remain open.
+
+## Shipyard and orbital trading
+
+The shipyard checks Reserve Fees against the ship and gear leaving the dock. The showroom, confirmation and equipment screens identify when fees block a purchase. The bank and shipyard quote only credits that fit in the account. Selling the last Marie Celeste crystals in flight cancels the pending customs stop, even if the commander buys more later that flight.
+
+Host regressions and a PyBoy shipyard check cover these cases. The controller test compares all four SRAM banks after refused purchases and checks the 46 credits left by an exactly funded Firefly purchase. Physical cartridge verification remains open.
+
+## Illustrated quest log (#408)
+
+Merged at `cce4d5d`. Thirteen illustrations use twelve tiles each.
+The selected twin highlights and shadowed corners frame the list. The
+divider fades beneath the tracking label. Controller tests cover nine
+active quests over three pages, full titles, exact distances, direct,
+remote, local and wormhole routes, switching and clearing a target,
+cursor boundaries and unchanged SRAM. The cold starting-port search
+now runs in bank 2. The December 12 production build has 476 bytes of
+contiguous tail space in bank 0 and 1,238 bytes in bank 2.
 
 ## Pirate and explorer benchmarks (#137)
 
@@ -42,6 +200,7 @@ The verified merged revision `38de7463ca38cc334010669fb9683a0a7d1e35ac` (the ide
 
 ## Verified and implemented
 - Checkout portability (#383) was verified on Linux with LF and Git-generated CRLF checkouts. All 30 generators reproduced 145 files, including the quest Make fragment and 56 C sources. No cartridge assets changed.
+- Starting a new career with an unfinished commander returns to the saved draft in memory. The player must assign all 20 skill points before galaxy creation or a replacement prompt.
 - 120 named procedurally generated worlds, original-style prices/stocks, five difficulty levels, four allocated commander skills, six one-way wormholes and fuel-limited travel.
 - 10 commodities (two approved player-facing renames), 17 governments, original 15 ships (10 purchasable), weapons/shields/gadgets, shipyard repairs, upgrades and trade-in pricing.
 - Native GBC 2bpp chart with route instruments, dark markets with redrawn commodity icons and actual hold usage (#214), shipyard gauges and hull portraits, animated title and planetary approach, and encounter sprites. Original dock, encounter, title, navigation, quest and three ending themes play through the GBC APU; orbital cargo/trade dialogs retain encounter music. The title motif remains separate from the music setting. The original eight themes and 28-clip actual-ROM audio atlas passed emulator verification (#395). The expanded arrangements and 32-clip atlas passed both workflows and were merged in #398. The reactor-arrival audio fix and combat audio regression passed integrated native CI (#401, #402); the verified atlas contains 40 clips, and a separate WAV-integrity verifier is used for repeatable artifact checks. Physical listening remains outstanding. Controller help includes reduced motion and a music toggle.
@@ -50,11 +209,14 @@ The verified merged revision `38de7463ca38cc334010669fb9683a0a7d1e35ac` (the ide
 - Retirement and ship loss have playable results and top-three rankings. Moon victory is also playable and recorded. Replacing a saved career preserves rankings and requires confirmation.
 - Four independent career banks, each containing two redundant CRC-16 records, in 32 KiB of MBC5 battery-backed RAM. All four banks are used, with the same per-bank save format. Each record stores the complete game, local rankings, and the personal completion/legacy profile. Schema 17 adds one per-career combat options byte and retains the lossless encoding introduced in schema 15: stock low bytes for all worlds and seven sparse high-byte rows, saving exactly 1,123 bytes per record (2,246 per player) without changing the in-memory 16-bit stock representation. The shared top three are computed from the four local rankings at display time. Pre-v1 saves are disposable; unsupported schemas are rejected. No NG+ gameplay is enabled. Multi-career controller and cross-bank persistence tests passed on the verified baseline; the exact final revision must pass again. Physical cartridge verification remains outstanding.
 - Defect fixes cover police-record recovery, shield recharge, original nearest-integer map/warp/quest distance and starting lottery (#235), a starting-port fallback, equipment modifiers and purchase constraints, over-capacity fuel recovery, unarmed attacks, raided encounter selection, finished-save navigation and checkout for goods without a local quote.
+- The [classic holdout](PLAYTHROUGH_TESTING.md#classic-holdout-for-revision-2-137) for #137 compared 10,000 paired careers and replayed 1,000 merchant pairs with a longer budget. Early port stalls remain a limitation of the competitive policy.
 - GCC and Clang tests cover economy and ship tables, galaxy generation, encounters, service compatibility, recovery, boarding and scoring. The ordinary stress test replays seeded careers and corrupts game, ranking and service records to check rollback; the extended #126 run covers 10,000 careers.
 - GBDK-2020 v4.6.0 uses a 16-bank ROM with dedicated banks for UI, game/shipyard, SRAM codec and cinematic assets. CI checks exact per-bank linked code/tail space, overlap, the GBC header and 32 KiB cartridge SRAM configuration. At the verified baseline the contiguous tail is only 82 bytes in fixed bank 0 and 195 bytes in bank 8; banks 10/11 have 6,059/6,976 bytes respectively. Budget locally by bank rather than total capacity. The separate #224 512 KiB probe exercised upper banks 16/31 and six spare WRAM banks in PyBoy, but physical cartridge capability is unverified; the game remains 256 KiB.
 - PyBoy exercises controller setup, markets, warps, combat, rescue, named crew, all endings, SRAM restart, sound and reduced motion. Full replays start with 1,000 credits and reach retirement, defeat and moon victory; the moon replay uses ordinary trading, buys the moon, claims Utopia and checks the permanent profile and rankings across career replacement and cold boots (#73).
 
 ## Controller usability
+
+- The encounter menu previews confiscation, fines, jail time and forced sale before accepting a risky inspection or surrender to law enforcement. It also confirms the Mantis artifact handoff. A second A accepts. B cancels without spending a turn or writing to any career. A clean patrol inspection still takes one press.
 - Service Ship offers fuel, repair or both from the hub and Shipyard. After three successful manual refuels/repairs, one-time default-Yes tips introduce paid, cash-protected automatic arrival services. Settings remain available immediately. One existing extension byte records progress/response per family slot; no change to payload size. Automatic maintenance deliberately protects working capital; manual service and underlying prices are unchanged.
 - Context-aware directional repeat starts after 18 sampled display frames, repeats every six, then every three after 60 sampled frames. Confirmations and market tab toggles remain edge-triggered. Hold directions in commander allocation, quantities, the bank editor and the numeric cargo reserve; action keys never auto-repeat.
 - Session market tab/commodity, same-port reachable destination and equipment browsing selections are remembered; career load resets transient selection. The hub has direct Left/Right market/map shortcuts. Fitted equipment overview, current-hull catalog start, purchase eligibility reasons, and six-entry quest pages are implemented. Singularity L/R skips ten eligible worlds.
@@ -62,9 +224,13 @@ The verified merged revision `38de7463ca38cc334010669fb9683a0a7d1e35ac` (the ide
 - Combat Options adds observable hull/shield/heavy-hit safety pauses, three presets and one-round A control; native hull/shield gauges and last-hit readout. Preview schema 17, no migration or NG+ gameplay.
 - Flight Academy guide (optional, five read-only lessons) is accessible from title controls and directly from Flight Options via SELECT; contextual combat controls explain temporary Right boost, release and cancellation. DOWN from help opens six-part isolated practice (#197); exact serialized career/RNG and four-bank SRAM isolation, reduced motion and pending autosave pause/resume are tested. #157 and #158 are closed after #203's non-modal decision guidance and #183's quest distances. #225 added native lesson emblems and original practice illustrations; #211 added personnel portraits and numeric skill meters. #240 (merged 469656c, all four combined workflows passed) styles all 12 career preference rows and their explicit ON/OFF or numeric state, with partial redraw and full SRAM/palette isolation.
 - Original optional Continuous combat (#123, default off) repeats only the player's chosen attack or retreat and pauses for interruptions, low hull, changing enemy posture and resolved contacts. #113 restores one orbital offer with bulk quantity selection. The bank supports exact loan/repayment amounts and maximum/zero shortcuts (#124); cargo reservations (#111) are saved per career.
-- Normal-speed partial redraws retain market/quantity art; the Navigator uses a 41-byte packed base chart in WRAM, not SRAM or VRAM reads. #121 reduces map opening to 11–12 frames. #130 shares a single market availability check across full/partial rendering and quantity preview; #131 extends partial redraw to shipyard, bank amounts and flight preferences.
+- Normal-speed partial redraws retain market/quantity art; the Navigator caches the base chart in WRAM (162 tiles, or 41 packed bytes in the reference profile). #121 reduces map opening to 11–12 frames. #130 shares a single market availability check across full/partial rendering and quantity preview; #131 extends partial redraw to shipyard, bank amounts and flight preferences.
 - Latest verified #235 budget: hub/market cursor 2 frames, quantity change 3, market open 10, quantity open 7–8, map open 13–15, map cursor 5–6, warp confirm 10, purchase/redraw 11 (with independent deferred port commits). Map entry remains an optimization target (up to 251 ms), not a sub-200 ms claim. One display frame is approximately 16.74 ms. These are emulator results, not physical measurements.
 - [UI layout audit](UI_LAYOUT_AUDIT.md) includes current-schema synthetic boundary fixtures and exact tilemaps. Physical Chromatic verification remains outstanding. See the save risk policy for the final checkpoint behavior; the control improvements do not change combat or economy formulas.
+
+## Gameplay audit
+
+Boarding preserves the selected cargo when checking for plunder. Pod insurance values a Scarab-upgraded ship before replacing it. The recorded day count stops at 65,535 while quest timers continue. See [regression cases](ORIGINAL_BUG_FIXES.md#boarding-insurance-and-long-careers). No save layout change.
 
 ## Original campaign implementation
 - Original lottery: #235 guarantees a non-quest starting port and the one-time fixed 1,000-credit Beginner/Easy prize. Starting eligibility checks three direct neighboring systems within the original squared Gnat radius (not wormholes); movement uses nearest-integer distance as in Palm Math.c. No paid wager or market RNG draw.
@@ -98,7 +264,7 @@ Current saves preserve both active bottle encounter kinds, once-per-career occur
 
 - Post-combat recovery follows Palm `Scoop`: one canister, guaranteed on Beginner/Easy, 1/difficulty on Normal/Hard/Impossible; the first five commodities are each three times as likely as the last five. Ordinary pirate/trader kills only; illegal goods remain possible. The saved offer never rerolls, older pending multi-unit wrecks are honored, and full holds can jettison cargo before accepting.
 
-- Ordinary inspections now follow Palm Encounter.c: both controlled commodities are impounded regardless of local market legality, fines use post-confiscation net worth, rounded up to 50 credits and clamped to 100–10,000; unpaid fines increase debt, and clean inspections add one police-record point. Bribes use the original net-worth/difficulty/government formula and special-passenger multipliers. Hostile police permit surrender except at the psychopath threshold and permit bribes when the government does. Initial patrol dispositions, once-per-route inspection, pirate/trader dispositions, retreat and surrender and original attack penalties are merged (#68–70, #72).
+- Ordinary inspections now follow Palm Encounter.c: both controlled commodities are impounded regardless of local market legality, fines use post-confiscation net worth, rounded up to 50 credits and clamped to 100–10,000; unpaid fines increase debt, and clean inspections add one police-record point. Bribes use the original net-worth/difficulty/government formula and special-passenger multipliers. Hostile police permit surrender above the psychopath threshold. Only a neutral inspection permits a bribe, subject to the local government. Initial patrol dispositions, once-per-route inspection, pirate/trader dispositions, retreat and surrender and original attack penalties are merged (#68–70, #72).
 
 - Police attack initiation sets the criminal threshold before the attack penalty. Ordinary reactor inspection confiscates it; hostile surrender imposes imprisonment. Original attack/flee/bribe confirmation prompts are merged (#75).
 
@@ -112,7 +278,14 @@ Current saves preserve both active bottle encounter kinds, once-per-career occur
 
 The complete release still requires the hardware results documented in CHROMATIC_TEST.md, final software acceptance and a frozen v1 schema. Do not call any earlier preview save compatible.
 
-### Draft visual candidate #393 (December 10)
+### Historical visual review notes (December 10)
+
+The following candidate notes predate the integrated trade and equipment
+screens (#396), newspaper and Academy (#403), personnel (#404), quest log
+(#408), and the follow-up visual pass (#430–432). The release checklist
+records the current status.
+
+#### Trade candidate #393
 Ten distinct 32×32 native trade portraits and a common live quantity layout; shared circular A/B action footer on ordinary menus and confirmations; original #385 tip/service/options contrast corrections preserved. Start/Select retain readable text and title/art-dependent exceptions remain intact. Native compilation, bank budget, controller tests and before/after screenshots are pending; this is not a verified or merged release. Coordinate with overlapping draft #388.
 
 - #393 native review at `64dcf538`: compiled candidate and original baseline; all twenty candidate 160x144 panels passed exact portrait/keycap, quantity redraw and Cancel/no-SRAM checks ([capture artifact](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/48573012544/artifacts/16418736697)). Old-ROM price decoder failed because the legacy 8x8 icon occupied its last cell. Combined-font build also exposed the conditional control-renderer dependency. Both identified defects corrected; full candidate and matched baseline review must rerun. No merge or hardware acceptance claimed.

@@ -22,17 +22,19 @@ static const palette_color_t meter_inks[]={
     RGB(1,4,9),RGB(3,10,14),RGB(6,18,18),RGB(15,30,23)
 };
 
-void st_draw_dry_dock(uint8_t ship) ST_GAME_BANKED {
+void st_draw_dry_dock(uint8_t ship,uint8_t retained) ST_GAME_BANKED {
     if(ship>=ST_BUYABLE_SHIPS)ship=ST_SHIP_GNAT;
     set_bkg_palette(0u,5u,yard_inks);
     set_bkg_palette(5u,1u,bay_colors+4u*ship);
     set_bkg_palette(6u,1u,meter_inks);
     VBK_REG=VBK_ATTRIBUTES;
-    set_bkg_data(0u,72u,bay_shared);
-    set_bkg_data(72u,24u,bay_hulls+384u*ship);
     /* Split at tile 128 for signed tile addressing. */
-    set_bkg_data(96u,32u,bay_controls);
-    set_bkg_data(128u,105u,bay_controls+512u);
+    if(!(retained&ST_YARD_RETAIN_LOW)){
+        set_bkg_data(0u,72u,bay_shared);
+        set_bkg_data(72u,24u,bay_hulls+384u*ship);
+        set_bkg_data(96u,32u,bay_controls);
+    }
+    if(!(retained&ST_YARD_RETAIN_HIGH))set_bkg_data(128u,105u,bay_controls+512u);
     set_bkg_tiles(12u,2u,8u,12u,bay_attrs);
     VBK_REG=VBK_TILES;
     set_bkg_tiles(12u,2u,8u,12u,bay_map);

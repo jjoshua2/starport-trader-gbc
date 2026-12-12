@@ -157,22 +157,39 @@ static void unlock_zeethibal(STGame *g){
 /* Wild's original arrest formula: fine in 500-credit bands, +5% for Wild,
  * minimum 30 days, confiscation, forced ship sale when unable to pay.
  * The existing port's ship valuation and capped debt are used. */
+void st_campaign_arrest_quote(const STGame *g,uint16_t inspection,STArrestQuote *quote) ST_GAME_BANKED {
+    uint32_t w,share,fine;
+    int32_t record=g->police_score;
+    int32_t net=st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt+
+                (g->campaign.moon_bought?500000L:0L);
+    /* Wild can be arrested immediately after a trafficking fine. Preview
+     * the impoundment, capped debt and record loss in the same order. */
+    if(inspection){
+        uint32_t room=g->credits+(ST_MAX_CREDITS-g->debt);
+        net-=(int32_t)g->cost_basis[ST_GOOD_BLASTERS]+(int32_t)g->cost_basis[ST_GOOD_CRYSTALS];
+        net-=(int32_t)(room<inspection?room:inspection);
+        if(record>INT16_MIN)--record;
+    }
+    w=net>0 ? (uint32_t)net : 0UL;
+    share=record<0 ? (uint32_t)(-record) : 0UL;
+    if(share>80u)share=80u;
+    fine=(1UL+(((w/100UL)*share+(w%100UL)*share/100UL)/500UL))*500UL;
+    if(g->wild.status==1u)fine+=fine/20UL;
+    quote->fine=fine+inspection;
+    quote->days=record< -30 ? (uint16_t)(-record) : 30u;
+}
 void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
     STBank bank={0};
-    uint32_t fine,w,share,prison,days;
-    int32_t net=(st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt+(g->campaign.moon_bought?500000L:0L)),record=g->police_score;
+    STArrestQuote quote;
+    uint32_t w,days;
     uint8_t i,refresh_market=0u;
     /* Also used when an ordinary criminal surrenders to an attacking patrol. */
     if(g->current==ST_EVENT_GEMULON && g->campaign_extra.invasion>=1u &&
        g->campaign_extra.invasion<ST_INVASION_FAILED &&
        (g->galaxy.systems[g->current].market.tech || g->galaxy.systems[g->current].market.politics))
         refresh_market=1u;
-    w=net>0 ? (uint32_t)net : 0UL;
-    share=record<0 ? (uint32_t)(-record) : 0UL;
-    if(share>80u)share=80u;
-    fine=(1UL+(((w/100UL)*share+(w%100UL)*share/100UL)/500UL))*500UL;
-    if(g->wild.status==1u)fine+=fine/20UL;
-    prison=record<-30 ? (uint32_t)(-record) : 30UL;
+    /* Any inspection has already been charged by inspect(). */
+    st_campaign_arrest_quote(g,0u,&quote);
     g->cargo[ST_GOOD_BLASTERS]=g->cargo[ST_GOOD_CRYSTALS]=0u;
     g->cost_basis[ST_GOOD_BLASTERS]=g->cost_basis[ST_GOOD_CRYSTALS]=0u;
     g->services.insurance=0u;g->services.no_claim=0u;
@@ -191,7 +208,7 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
      * already updated the destination market when the voyage began. */
     g->cargo_quests.arrival_pending=0u;
     g->marie_pending=0u;
-    if(g->credits<fine){
+    if(g->credits<quote.fine){
         /* Encounter.c: CurrentShipPrice(true), including legal cargo.
          * Forced sale uses the insured hull value even with tribbles. */
         int32_t value=st_game_ship_without_cargo(g,1u);
@@ -210,18 +227,18 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED {
         }
         g->services.escape_pod=0u;
     }
-    g->credits=g->credits>=fine ? g->credits-fine : 0UL;
+    g->credits=g->credits>=quote.fine ? g->credits-quote.fine : 0UL;
     st_game_set_police_score(g,-5);
     st_crew_refresh(g);
-    days=(uint32_t)g->days+prison;g->days=(uint16_t)(days>65535UL?65535UL:days);
+    days=(uint32_t)g->days+quote.days;g->days=(uint16_t)(days>65535UL?65535UL:days);
     /* Other original timed quests advance while imprisoned. */
     for(i=0u;i<7u;i++)st_campaign_advance(g);
     g->experiment_news=0u;g->marie_pending=0u;
-    st_experiment_advance(g,(uint16_t)(prison>65535UL?65535UL:prison));
+    st_experiment_advance(g,quote.days);
     if(refresh_market && g->campaign_extra.invasion==ST_INVASION_FAILED)st_game_quotes(g);
     bank.credits=g->credits;bank.debt=g->debt;
     (void)st_bank_repay(&bank,bank.credits);
-    for(days=0u;days<prison && bank.debt;days++){
+    for(days=quote.days;days && bank.debt;days--){
         (void)st_bank_interest(&bank);
         if(bank.debt>=ST_MAX_CREDITS){bank.debt=ST_MAX_CREDITS;break;}
     }

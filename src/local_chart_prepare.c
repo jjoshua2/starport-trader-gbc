@@ -191,14 +191,14 @@ void st_local_precache_work(const STGame *g,uint8_t tracked){
                     sizeof(STLocalLabel),0u);
             break;
         case PREP_BASE:
-            /* Regenerate the deterministic base, storing only six
-             * tiles per controller interval to reserve loop time. */
+            /* The base is contiguous in private RAM. Generate it once and
+             * let prep_copy split the transfer at its usual 128-byte limit.
+             * The visible cache still receives completed six-tile batches. */
             LOAD(ring,ring,m.radius+1u);
             st_local_raster_base(&strip,m.row,m.radius,ring);
-            stop=m.index+6u;
-            prep_span(&strip,m.index,stop,0u);
-            m.index=stop;
-            if(stop==ST_RASTER_COLS){m.index=0u;phase=m.arrows?PREP_ARROWS:PREP_POINTS;}
+            STORE(strip,&strip,sizeof(strip));
+            m.index=0u;
+            phase=m.arrows?PREP_ARROWS:PREP_POINTS;
             break;
         case PREP_ARROWS:
             n=batch(m.index,m.arrows,8u);

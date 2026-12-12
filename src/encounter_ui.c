@@ -22,6 +22,8 @@
 #ifdef ST_ACHIEVEMENT_REVIEW
 #include "achievement_live.h"
 #endif
+#include "ui_controls.h"
+#include "console_art.h"
 
 /* Last revealed values and private preparation baseline. Canceling an
  * unpublished turn leaves last_loss/last_pause untouched. */
@@ -39,21 +41,31 @@ void st_auto_note_before(const STGame *g) ST_GAME_BANKED {
     before_enemy_hull=g->encounter.session.opponent.ship.hull;
     before_enemy_shields=enemy_shields(g);
 }
+/* Match the strongest fitted class used by the visible volley. */
+static uint8_t round_cue(const STGame *g,uint8_t action){
+    static const uint8_t volley[]={ST_AUDIO_COMBAT,ST_AUDIO_BEAM,ST_AUDIO_BURST,ST_AUDIO_MORGAN};
+    uint8_t i,best=0u;
+    if(action==ST_ENC_ACTION_FLEE)return ST_AUDIO_EVADE;
+    if(action!=ST_ENC_ACTION_ATTACK)return ST_AUDIO_CUE_COUNT;
+    for(i=0u;i<ST_SLOTS;i++){
+        uint8_t kind=(uint8_t)g->weapon[i];
+        if(kind<sizeof(volley) && kind>best)best=kind;
+    }
+    return volley[best];
+}
 uint8_t st_auto_after_round(const STGame *g,uint8_t action,uint8_t one_round) ST_GAME_BANKED {
     uint8_t impacts=(uint8_t)((before_shields>st_game_shield_total(g,0u)?1u:0u)|
         (before_hull>g->hull?2u:0u)|(before_enemy_shields>enemy_shields(g)?4u:0u)|
         (before_enemy_hull>g->encounter.session.opponent.ship.hull?8u:0u));
     st_cinematic_impact(impacts);
-    /* Only audible at the revealed round; hull damage takes precedence. */
-    if(impacts&2u)st_audio_play(ST_AUDIO_HIT);
-    else if(impacts&1u)st_audio_play(ST_AUDIO_SHIELD);
     /* The result has been accepted, never style the private next turn. */
     st_battle_style(g,255u);
     last_loss=before_hull>g->hull?before_hull-g->hull:0u;
     last_pause=0u;
+    if(!one_round && (g->preferences&ST_PREF_CONTINUOUS))
+        last_pause=st_game_auto_pause(g,before_hull,before_shields);
+    st_audio_round(round_cue(g,action),impacts,last_pause);
     if(one_round || !(g->preferences&ST_PREF_CONTINUOUS))return 0u;
-    last_pause=st_game_auto_pause(g,before_hull,before_shields);
-    if(last_pause)st_audio_play(ST_AUDIO_ALERT);
     return !last_pause && st_game_encounter_can_repeat(g,action);
 }
 static const char *pause_text(uint8_t reason){
@@ -79,7 +91,7 @@ static const char *encounter_notice(uint8_t feedback){
     switch(feedback){
     case ST_ENC_OUTCOME_INVALID:return "Action unavailable";
     case ST_ENC_OUTCOME_CLEARED:return "Inspection cleared";
-    case ST_ENC_OUTCOME_SEIZED:return "Cargo seized / fine";
+    case ST_ENC_OUTCOME_SEIZED:return "Cargo confiscated";
     case ST_ENC_OUTCOME_BRIBED:return "Patrol let you pass";
     case ST_ENC_OUTCOME_SURRENDERED:return "Cargo surrendered";
     case ST_ENC_OUTCOME_BLACKMAIL:return "Ransom paid/owed";
@@ -145,16 +157,15 @@ void st_draw_encounter_menu(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *
                         "Inspection requested" : "Contact is neutral")));
     }
     if(g->encounter.kind>=ST_ENC_MARIE)st_draw_rare_contact(g,action);
-    if(confirm){gotoxy(0,12);printf("%s",confirm==ST_ENC_ACTION_ATTACK+1u ?
-        "A ATTACK? B CANCEL" : confirm==ST_ENC_ACTION_FLEE+1u ?
-        "A FLEE? B CANCEL" : "A BRIBE? B CANCEL");}
-    else if(notice){gotoxy(0,12);printf("%s",notice);}
+    if(!confirm && notice){gotoxy(0,12);printf("%s",notice);}
     for(i=0;i<count;i++){
         gotoxy(0,(uint8_t)(13u+i));printf("%c %s",i==(*choice)?'>':' ',
             actions[i]==ST_ENC_ACTION_SURRENDER && !st_game_hold(g)?"PAY RANSOM":enc_action_names[actions[i]]);
     }
     fill_bkg_rect_attributes(0u,13u+*choice,20u,1u,5u);
     VBK_REG=VBK_TILES;
+    /* While a decision is pending B cancels. Never label it FLEE or AUTO. */
+    if(confirm){st_draw_encounter_confirmation(g,confirm-1u);return;}
     action=st_game_encounter_back_action(actions,count);
     gotoxy(0,17);
     if((g->preferences&ST_PREF_CONTINUOUS) && enc->hostile && enc->phase==ST_ENC_ACTIVE &&
@@ -332,8 +343,11 @@ void st_draw_combat_options(const STGame *g) ST_GAME_BANKED {
     static const char *const presets[]={"Cautious","Balanced","Aggressive","Custom"};
     uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;
     uint8_t i;
-    gotoxy(0,0);printf("COMBAT OPTIONS");
-    gotoxy(0,2);printf("D-PAD / A: CHANGE");
+    st_console_heading(0u,ST_HEAD_COMBAT);
+    gotoxy(0,1);printf("Manual: A one round");
+    gotoxy(0,2);printf("U/D Pick  L/R Change");
+    st_ui_color_row(2u,ST_UI_INFO);
+    st_console_rule(3u,ST_UI_INFO);
     for(i=0u;i<6u;i++){
         gotoxy(0,4u+i);putchar(i==combat_cursor?'>':' ');
         switch(i){
@@ -346,14 +360,16 @@ void st_draw_combat_options(const STGame *g) ST_GAME_BANKED {
         }
         if(i==combat_cursor)st_ui_color_row(4u+i,ST_UI_HEADING);
     }
+    st_console_rule(10u,ST_UI_INFO);
     st_ui_color_row(12u,ST_UI_CAUTION);
     gotoxy(0,11);printf("Heavy hit: 25%% max");
     gotoxy(0,12);printf("A hit can kill you.");
-    gotoxy(0,13);printf("Hold RIGHT: Fast");
-    gotoxy(0,14);printf("Release: set speed");
-    gotoxy(0,15);printf("Other keys: stop");
-    gotoxy(0,16);printf("A: ONE ROUND");
-    gotoxy(0,17);printf("SEL GUIDE  B BACK");
+    gotoxy(0,13);printf("Hold Right: Fast");
+    gotoxy(0,14);printf("Release: Set speed");
+    gotoxy(0,15);printf("Other keys: Stop");
+    gotoxy(0,16);printf("Select: Guide");
+    st_ui_color_row(16u,ST_UI_INFO);
+    st_ui_action_footer(ST_CTL_CHANGE,ST_CTL_BACK,7u);
 }
 uint8_t st_combat_options_key(STGame *g,uint8_t key) ST_GAME_BANKED {
     uint8_t forward=(uint8_t)!(key&J_LEFT);
@@ -371,9 +387,14 @@ uint8_t st_combat_options_key(STGame *g,uint8_t key) ST_GAME_BANKED {
             /* 15,25,35,50 in display order. */
             static const uint8_t next[]={3u,2u,0u,1u},prev[]={2u,3u,1u,0u};
             g->combat_options=(uint8_t)((g->combat_options&~ST_COMBAT_HULL_MASK)|(forward?next[v]:prev[v]));
-        }else if(combat_cursor==3u)g->combat_options^=ST_COMBAT_NO_SHIELD_STOP;
-        else if(combat_cursor==4u)g->combat_options^=ST_COMBAT_NO_HEAVY_STOP;
-        else g->preferences^=ST_PREF_CONTINUOUS;
+        }else if(combat_cursor==3u || combat_cursor==4u){
+            uint8_t mask=combat_cursor==3u?ST_COMBAT_NO_SHIELD_STOP:ST_COMBAT_NO_HEAVY_STOP;
+            g->combat_options^=mask;
+            st_audio_play((g->combat_options&mask)?ST_AUDIO_SWITCH_OFF:ST_AUDIO_SWITCH_ON);
+        }else{
+            g->preferences^=ST_PREF_CONTINUOUS;
+            st_audio_play((g->preferences&ST_PREF_CONTINUOUS)?ST_AUDIO_SWITCH_ON:ST_AUDIO_SWITCH_OFF);
+        }
         return 2u;
     }
     return 0u;
@@ -382,8 +403,8 @@ void st_draw_auto_controls(const STGame *g,uint8_t action) ST_GAME_BANKED {
     if(auto_wide){
         prepare_auto_hud(g);publish_auto_hud(g);
         gotoxy(0u,0u);printf(action==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
-        gotoxy(0u,16u);printf("HOLD RIGHT: FAST");
-        gotoxy(0u,17u);printf("OTHER KEYS: STOP");
+        gotoxy(2u,16u);printf("Hold Right: Fast");
+        gotoxy(2u,17u);printf("Other keys: Stop");
         return;
     }
     fill_bkg_rect(0,12,20,1,0u);
@@ -394,8 +415,8 @@ void st_draw_auto_controls(const STGame *g,uint8_t action) ST_GAME_BANKED {
     fill_bkg_rect(0,13,20,4,0u);
     fill_bkg_rect_attributes(0u,13u,20u,4u,4u);
     VBK_REG=VBK_TILES;
-    gotoxy(0,15);printf("HOLD RIGHT: FAST");
-    gotoxy(0,16);printf("RELEASE: SET SPEED");
+    gotoxy(0,15);printf("Hold Right: Fast");
+    gotoxy(0,16);printf("Release: Set speed");
     fill_bkg_rect(0,17,20,1,0u);
-    gotoxy(0,17);printf("OTHER KEYS: STOP");
+    gotoxy(0,17);printf("Other keys: Stop");
 }

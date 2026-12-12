@@ -176,6 +176,17 @@ def assert_route_overlay(emulator, layout):
             base[y][x] = 209
     base[home[1]][home[0]] = 211
     base[ty][tx] = 224 if home == target else 223 if wormhole else 210
+    # Only empty and far cells receive dust. In each pair the second
+    # tile carries the actual world. No decorative ink may use index 3.
+    source=(Path(__file__).resolve().parents[1]/"src/navigator_plate.h").read_text()
+    dust=list(map(int,source.split("dust_map[162]={")[1].split("}")[0].split(",")))
+    for y,row in enumerate(base):
+        for x,tile in enumerate(row):
+            if tile in (0,208):row[x]=dust[18*y+x]+(tile==208)
+    for tile in range(97,127):
+        addr=(0x8000 if emulator.memory[0xff40]&0x10 else 0x9000)+16*tile
+        raw=emulator.memory[0,addr:addr+16]
+        assert [a&b for a,b in zip(raw[::2],raw[1::2])]==([0,0,0,24,24,0,0,0] if tile%2==0 else [0]*8)
     assert actual == base, (rows[14], home, target,
         [(x, y, actual[y][x], base[y][x]) for y in range(9) for x in range(18)
          if actual[y][x] != base[y][x]])
@@ -189,6 +200,7 @@ def assert_chart_colors(p):
     palette={208:1,209:2,210:3,211:4,217:5,218:5,219:5,220:5,
              223:6,224:3,225:7,ord("Q")-32:7,0:0}
     chart=region(p,1,4,18,9)
+    palette.update(dict.fromkeys(range(97,127),1))
     expected=tuple(bytes(palette[tile] for tile in row) for row in chart)
     assert map_attributes(p,1,4,18,9)==expected
     assert [map_attributes(p)[3][x] for x in (0,6,13)]==[4,2,3]
@@ -213,9 +225,11 @@ def check_map(emulator, out, planner):
     layout = read_map_layout(emulator, planner)
     open_hub_option(emulator, "GALAXY MAP")
     rows = screen_lines(emulator)
-    assert rows[2] == "GALAXY MAP SEL:VIEW" and all(
+    assert rows[2] == "GALAXY MAP SEL: View" and all(
         label in rows[3] for label in ("Here", "Range", "Target")
     ), rows
+    assert bytes(emulator.memory[0,0x9800:0x9814]) == bytes(range(181,201))
+    assert map_attributes(emulator)[17] == bytes(20)
     metrics = re.fullmatch(r"Routes:(\d+)  F:(\d+)/(\d+)", rows[13])
     assert metrics is not None, rows
     routes, fuel, tank = map(int, metrics.groups())
@@ -272,7 +286,10 @@ def check_map(emulator, out, planner):
     assert "Water" in rows[5] and "Robots" in rows[14], rows
     average_attrs=map_attributes(emulator)
     assert average_attrs[2]==bytes([1])*20 and average_attrs[4]==average_attrs[15]==bytes([2])*20
-    assert all(not any(average_attrs[y]) for y in range(5,15)),"Estimates must stay neutral"
+    assert all(not any(average_attrs[y][1:]) for y in range(5,15)),"Estimates must stay neutral"
+    assert [a[0] for a in average_attrs[5:15]]==[2,3,3,3,2,4,5,4,6,4]
+    assert [r[0] for r in region(emulator,0,5,1,10)]==list(range(226,236))
+    assert rows[17]=="A: Compare B: Back" and average_attrs[17]==bytes([7])*20
     emulator.screen.image.save(out / "destination-average-prices.png")
     press(emulator, "a")
     assert "Vs local buy (est.)" in screen_lines(emulator)
@@ -294,9 +311,9 @@ def check_tech_view(rom,planner,directory):
             layout.append((name,int(x)-1,int(y)-4,int(near),int(tech)))
         open_hub_option(p,"GALAXY MAP")
         original=screen_lines(p)
-        assert original[2]=="GALAXY MAP SEL:VIEW"
+        assert original[2]=="GALAXY MAP SEL: View"
         press(p,"select")
-        assert screen_lines(p)[2]=="TECH LEVEL SEL:VIEW"
+        assert screen_lines(p)[2]=="TECH LEVEL SEL: View"
         legend=region(p,0,3,18,1)[0]
         assert [legend[2*i+1] for i in range(8)]==[ord(str(i))-32 for i in range(8)]
         assert [legend[2*i] for i in range(8)]==[206+i%2 for i in range(8)]
@@ -351,16 +368,17 @@ def check_quest_navigation(build_rom,planner,directory):
         layout=read_map_layout(emulator,planner)
         snapshot=bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])
         open_hub_option(emulator,"GALAXY MAP")
-        assert screen_lines(emulator)[17]=="U/D ALL L/R QUEST"
+        assert screen_lines(emulator)[16]=="U/D All  L/R Quest"
         press(emulator,"right")
         first=screen_lines(emulator)
-        assert first[14] in ("Japori","Utopia") and first[16]=="A WARP B BACK QUEST",first
+        assert first[14] in ("Japori","Utopia") and first[17]=="A: Warp Quest B: Back",first
         chart=region(emulator,1,4,18,9)
         dx,dy,reachable,_=layout["Daled"]
         assert not reachable and chart[dy][dx]==ord("Q")-32,chart
         assert_chart_colors(emulator)
         assert map_attributes(emulator,1,4,18,9)[dy][dx]==7
         assert map_attributes(emulator)[14]==bytes([7])*20
+        assert map_attributes(emulator)[17] == bytes(7)+bytes([7])*5+bytes(8)
         emulator.screen.image.save("build/smoke/navigator-quest-colors.png")
         marks={(x,y) for y,row in enumerate(chart) for x,tile in enumerate(row) if tile==ord("Q")-32}
         assert marks <= {layout[name][:2] for name in ("Japori","Utopia","Daled")},marks
@@ -456,11 +474,16 @@ def check_known_resource(build_rom, planner, directory):
         press(emulator,"select")
         rows=screen_lines(emulator)
         assert rows[3]=="R: Sweetwater oceans" and rows[4]=="Average price (est.)",rows
-        assert rows[17]=="B: BACK  FREE: 12",rows
+        assert rows[16:]==["Free bays: 12","A: Compare B: Back"],rows
+        average=rows
         press(emulator,"a")
         rows=screen_lines(emulator)
         assert rows[3]=="R: Sweetwater oceans" and rows[4]=="Vs local buy (est.)",rows
-        assert rows[17]=="B: BACK  FREE: 12",rows
+        assert rows[16:]==["Free bays: 12","A: Compare B: Back"],rows
+        # Rapid toggles must erase old signs and digits in every row.
+        for key,expected in (("left",average),("right",rows),("a",average)):
+            press(emulator,key,settle=3)
+            assert screen_lines(emulator)==expected,("price toggle",key,screen_lines(emulator))
     finally:
         emulator.stop(save=False)
     print("PASS: explored resources named in both price modes and port report; unknown targets covered separately")
@@ -576,6 +599,14 @@ def check_boarding(build_rom, planner, directory):
         # When the hold gains room, the plunder action appears above jettison.
         rows = screen_lines(emulator)
         assert "> TAKE CARGO" in rows, rows
+        # The pirate has Water and Blasters. With space available, we
+        # must still be able to select either of our own goods to dump.
+        press(emulator, "down")
+        press(emulator, "right")
+        press(emulator, "a")
+        assert "Jettison: Food" in screen_lines(emulator), screen_lines(emulator)
+        press(emulator, "b")
+        press(emulator, "up")
         press(emulator, "a")
         assert "Take: Blasters" in screen_lines(emulator), screen_lines(emulator)
         press(emulator, "right")
@@ -591,7 +622,7 @@ def check_boarding(build_rom, planner, directory):
         open_hub_option(emulator, "MARKET")
         press(emulator, "right")
         rows = screen_lines(emulator)
-        assert int(rows[9].split()[-1]) == 2 and int(rows[5].split()[-1]) == 13, rows
+        assert [int(rows[i].split()[-1]) for i in (5, 6, 9)] == [12, 1, 2], rows
     finally:
         emulator.stop(save=False)
     print("PASS: full-hold boarding, jettison, selected plunder, and cold resume")
@@ -617,7 +648,7 @@ def check_singularity_skip(build_rom, planner, directory):
         press(emulator, "select")
         first = screen_lines(emulator)
         layout = read_map_layout(emulator, planner)
-        assert first[17] == "U/D:1  L/R:10", first
+        assert first[16] == "U/D: 1    L/R: 10" and first[17] == "A: Jump B: Back", first
         assert_route_overlay(emulator, layout)
         press(emulator, "right")
         tenth = screen_lines(emulator)
@@ -684,7 +715,7 @@ def check_map_header_width(build_rom,planner,directory):
         assert "QUEST LOG" in screen_lines(p)
         press(p,"b");press(p,"b")
         open_hub_option(p,"GALAXY MAP")
-        for mode,view in (("route","GALAXY MAP SEL:VIEW"),("tech","TECH LEVEL SEL:VIEW")):
+        for mode,view in (("route","GALAXY MAP SEL: View"),("tech","TECH LEVEL SEL: View")):
             if mode=="tech":press(p,"select")
             galaxy_header(view)
             p.screen.image.save(f"build/smoke/navigator-header-width-{mode}.png")
@@ -776,7 +807,7 @@ def check_local_chart(build_rom,planner,directory):
         assert "QUEST LOG" in screen_lines(p)
         press(p,"b");press(p,"b")
         open_hub_option(p,"GALAXY MAP")
-        assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW",screen_lines(p)
+        assert screen_lines(p)[2]=="GALAXY MAP SEL: View",screen_lines(p)
         assert screen_lines(p)[1].endswith("T:Daled"),screen_lines(p)
         layout=read_map_layout(p,planner)
         dx,dy,_,_=layout["Daled"]

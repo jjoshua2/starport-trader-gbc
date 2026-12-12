@@ -15,6 +15,7 @@ from emulator_clock_policy import assert_speed
 from emulator_defeat_test import open_title_menu
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, terminal_hud, read_hub_fuel
 from emulator_crew_test import select_shipyard
+from emulator_menu_clear_latency import capture, transition
 
 NAME = "ABCDEFGHIJKLMNOPQRST"
 HEADLINE = "Invasion Imminent! Plans in Place to Repel Hostile Invaders."
@@ -124,6 +125,19 @@ def measure_move(p, key, expected, budget):
     raise AssertionError(f"Completed {key} redraw exceeded {budget} frames: {screen_lines(p)}")
 
 
+def check_shipyard_return(p, source, reopen="a"):
+    # The hub replaces the dry dock. Re-enter there to compare a full
+    # upload with both the original return and a repeated round trip.
+    press(p, "b", settle=40)
+    expected = capture(p)
+    press(p, "b", settle=40)
+    cold = transition(p, "a", "shipyard", expected)
+    press(p, reopen, settle=40)
+    warm = transition(p, "b", "shipyard", expected)
+    assert warm < cold, (source, warm, cold)
+    print(f"Shipyard from {source} {warm}f, full redraw {cold}f", flush=True)
+
+
 def check(p, out):
     open_title_menu(p)
     before = [bank(p, i) for i in range(4)]
@@ -222,7 +236,7 @@ def check(p, out):
     assert rows[8:11] == ["1 Energy 100/100", "2 Reflective 200/200", "3 Lightning 350/350"], rows
     assert rows[12:15] == ["1 5 extra cargo bays", "2 5 extra cargo bays", "3 (not available)"], rows
     p.screen.image.save(out / "layout-fitted-full.png")
-    press(p, "b")
+    check_shipyard_return(p, "installed equipment", "select")
     select_shipyard(p, "BUY EQUIPMENT")
     press(p, "down")
     assert "Beam laser" in screen_lines(p), screen_lines(p)
@@ -248,7 +262,7 @@ def check(p, out):
     assert attributes(p)[7]==attributes(p)[15]==bytes([1])*20 and attributes(p)[17]==bytes([7])*20
     assert attributes(p)[0]==bytes([1])*17+bytes([14])*3
     assert len(p.screen.image.convert("RGB").crop((136,0,160,8)).getcolors())==4
-    assert rows[17] == "B: Back", rows
+    assert rows[17] == "A: Install pod B: Back", rows
     p.screen.image.save(out / "layout-max-fees.png")
     press(p, "b")
     assert check_hall(p,world)==hall
@@ -458,12 +472,12 @@ def check_equipment_sale(p,out):
         assert bytes(p.memory[0,off:off+4])==bytes(range(192+4*(y-5),196+4*(y-5)))
         assert bytes(p.memory[1,off:off+4])==bytes([6])*4
     image.save(out/"equipment-buy-comparison.png")
-    press(p,"b")
+    check_shipyard_return(p, "buy equipment")
     select_shipyard(p,"SELL EQUIPMENT")
     rows=screen_lines(p)
     assert rows[4]=="Beam laser" and rows[11:13]==["Refund: 9375","After: 10375"],rows
     press(p,"a")
-    assert screen_lines(p)[16]=="A: CONFIRM SELL"
+    assert screen_lines(p)[14:]==["Confirm sale?","","","A: Confirm B: Cancel"]
     press(p,"b")
     assert screen_lines(p)==rows
     press(p,"right")
@@ -483,7 +497,40 @@ def check_equipment_sale(p,out):
     rows=screen_lines(p)
     assert rows[4]=="(empty slot)" and rows[10]=="Credits: 10375" and rows[14]=="DONE",rows
     assert bank(p)!=initial
+    press(p,"b")
+    rows=screen_lines(p)
+    assert rows[3]=="Credits: 10375" and rows[15]=="DONE",rows
+    press(p,"a")
+    check_shipyard_return(p, "sell equipment")
     print("PASS: catalog power/slots, fitted inspection return, exact sale preview, blocked cargo bay sale, confirmed proceeds",flush=True)
+
+def check_rare_transfers(p, out):
+    press(p, "a", settle=1200)
+    original = tuple(bank(p, i) for i in range(4))
+    open_hub_option(p, "SHIPYARD")
+    select_shipyard(p, "BUY SHIP")
+    assert screen_lines(p)[1] == "Termite"
+    press(p, "down")
+    press(p, "a")
+    rows = screen_lines(p)
+    assert rows[1] == "Wasp" and rows[16] == "L/R: Keep or sell", rows
+    assert [row.split() for row in rows[10:12]] == [["Laser","KEEP"],["Shield","KEEP"]], rows
+    p.screen.image.save(out/"ship-rare-keep.png")
+    press(p, "right")
+    sell = screen_lines(p)
+    assert all(row.endswith("SELL") for row in sell[10:12]) and sell[13] != rows[13], sell
+    press(p, "left")
+    assert screen_lines(p) == rows
+    press(p, "b")
+    press(p, "down")
+    press(p, "a")
+    forced = screen_lines(p)
+    assert forced[1] == "Flea" and forced[16] == "No slot = sold", forced
+    assert all(row.endswith("NO SLOT") for row in forced[10:12]), forced
+    p.screen.image.save(out/"ship-rare-no-slot.png")
+    press(p, "b")
+    assert tuple(bank(p, i) for i in range(4)) == original
+
 
 def check_ship_quote(p, out, fixture):
     press(p,"a",settle=1200)
@@ -505,21 +552,38 @@ def check_ship_quote(p, out, fixture):
         assert rows[15]=="REPAY DEBT FIRST",rows
     if infested:
         p.screen.image.save(out/f"ship-quote-{fixture}.png")
+    def picture():
+        return p.screen.image.convert("RGB").crop((0,16,160,80)).tobytes()
+    art=picture()
+    p.screen.image.save(out/f"ship-{fixture}-showroom.png")
     press(p,"select")
     details=screen_lines(p)
-    assert details[11]==quote,details
-    assert details[3].endswith("TRIBBLES")==infested,details
-    # Only the first twelve cells are text; the rest are portrait art.
-    assert details[5].startswith("Hull base25%")==infested,details
+    assert details[0].startswith("COMPARE SHIPS") and details[13]==quote,details
+    assert details[1]==rows[1] and picture()==art
+    assert details[11].split()==["+5","+3","0"] and "Need T5" in details[12] and "At T7" in details[15],details
+    p.screen.image.save(out/f"ship-{fixture}-details.png")
     press(p,"a")
     confirm=screen_lines(p)
-    assert confirm[11]==quote and confirm[16]=="A: CONFIRM TRADE",confirm
-    assert confirm[5].startswith("Hull base25%")==infested,confirm
+    assert confirm[13]==quote and confirm[0].startswith("CONFIRM TRADE"),confirm
+    assert confirm[1]==rows[1] and picture()==art
+    assert confirm[12].split()==["Cash:","100000"],confirm
+    if fixture=="debt":
+        assert confirm[15:]==["REPAY DEBT FIRST","Trade unavailable","B: Cancel"],confirm
+    else:
+        assert confirm[14].split()==["After:",str(100000-int(quote.split()[1]))],confirm
+        assert confirm[16:]==["Complete trade?","A: Confirm B: Cancel"],confirm
+    p.screen.image.save(out/f"ship-{fixture}-confirm.png")
     press(p,"b")
+    assert screen_lines(p)==details
     press(p,"select")
+    assert screen_lines(p)==rows
+    press(p,"a")
+    assert screen_lines(p)==confirm and picture()==art
+    press(p,"b")
     assert screen_lines(p)==rows
     press(p,"up")
     assert screen_lines(p)[0].startswith("SHOWROOM") and screen_lines(p)[1]=="Gnat"
+    check_shipyard_return(p, "showroom")
     assert tuple(bank(p,i) for i in range(4))==original
     return int(quote.split()[1])
 
@@ -596,6 +660,14 @@ def main(rom, planner):
         p=boot(equipment)
         try:check_equipment_sale(p,out)
         finally:p.stop(save=False)
+        local = Path(temp) / "ship-rare.gbc"
+        shutil.copyfile(rom, local)
+        local.with_suffix(".gbc.ram").write_bytes(raw)
+        p = boot(local)
+        try:
+            check_rare_transfers(p, out)
+        finally:
+            p.stop(save=False)
         quotes={}
         for name in ("clean","tribbles","debt"):
             local=Path(temp)/f"ship-quote-{name}.gbc"

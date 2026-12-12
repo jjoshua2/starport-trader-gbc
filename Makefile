@@ -39,8 +39,8 @@ ifeq (,$(findstring -DST_LEGACY_PORTS,$(GBC_CPPFLAGS))$(findstring -DST_FRONTIER
 override GBC_CPPFLAGS += -DST_ALL_PORTS_PREVIEW
 endif
 endif
-# The quantity renderer is independently banked. Move it out of the
-# crowded gameplay bank in extended builds, keeping the compact build.
+# The quantity dialog shares render bank 31 in the compact build.
+# Extended builds keep it in its own bank.
 ifneq ($(ROM_BANKS),32)
 override GBC_CPPFLAGS += -DST_TRADE_DIALOG_BANK63
 endif
@@ -54,6 +54,15 @@ export QUEST_ART
 # reviews keep the legacy title unless explicitly opting in.
 TITLE_ART ?= $(QUEST_ART)
 export TITLE_ART
+# Include the Utopia descent on full-size story cartridges. Preserve the
+# independent old/new ROMs and compact builds used for comparisons.
+MOON_FINALE ?= $(QUEST_ART)
+export MOON_FINALE
+ifeq ($(ROM_BANKS):$(MOON_FINALE),256:1)
+ifeq (,$(findstring -DST_MOON_FINALE_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_MOON_FINALE_PREVIEW
+endif
+endif
 # Enable verified planet-wide idle preparation on the full production
 # profile. Historical review builds retain their old feature selection;
 # LOCAL_PRECACHE=0 supplies a synchronous diagnostic/control cartridge.
@@ -164,6 +173,9 @@ override GBC_CPPFLAGS += -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WI
 # A/B scripts set their own per-variant environment as before.
 QUEST_TEST_ENV = STORY_FONT_REVIEW=1 STORY_WIDE_REVIEW=1 STORY_JAREK_REVIEW=1 STORY_EXPERIMENT_REVIEW=1 STORY_QUEST_OFFERS_REVIEW=1 $(foreach n,2 3 4 5 6 7 8 9 10,STORY_QUEST_BATCH$(n)_REVIEW=1)
 endif
+ifneq (,$(findstring -DST_MOON_FINALE_PREVIEW,$(GBC_CPPFLAGS)))
+QUEST_TEST_ENV += ST_TEST_MOON_FINALE=1
+endif
 # Explicit font-layout expectation for gameplay tests.
 ifneq (,$(findstring -DST_LOCAL_RESIDENT_FONT_PREVIEW,$(GBC_CPPFLAGS)))
 ifneq (,$(findstring -DST_UI_FONT_PREVIEW,$(GBC_CPPFLAGS)))
@@ -216,7 +228,7 @@ $(ROM): src/achievement_explore.c src/achievement_explore.h src/achievement_expl
 $(ROM): src/achievement_state.c src/achievement_state.h src/achievement_catalog.h src/achievement_catalog.def src/achievement_save.c src/achievement_save.h src/achievement_ui.c src/achievement_ui.h src/achievement_skin.c src/achievement_skin.h src/achievement_badges.c src/achievement_ui_gb.c src/achievement_ui_gb.h src/achievement_live.c src/achievement_live.h src/achievement_browser_gb.c src/achievement_notice_gb.c src/achievement_controller.c src/achievement_controller.h src/achievement_legacy.c src/achievement_legacy.h src/achievement_legacy_gb.c src/achievement_rank.c src/achievement_rank.h src/achievement_rank_gb.c
 endif
 $(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
-$(ROM): src/audio.c src/audio.h src/main_screen.h src/main_render.c
+$(ROM): src/audio.c src/audio.h src/audio_score.h src/main_screen.h src/main_render.c
 $(ROM): src/encounter_ui.c src/encounter_ui.h src/wram_copy.h
 ifneq (,$(findstring -DST_WIDE_DIRECT_DMA,$(GBC_CPPFLAGS)))
 # The data-only bank-17 module precedes the renderer in link order.
@@ -256,6 +268,7 @@ $(ROM): src/ui_font.c src/ui_font_tiles.h
 endif
 # Graphical action prompts and trade panels are used by both fonts.
 $(ROM): src/ui_controls.c src/ui_controls.h src/trade_panels.h src/trade_panel_tiles.h src/equipment_panel_tiles.h
+$(ROM): src/console_art.c src/console_art.h src/registry_tiles.h src/navigator_plate.h
 $(ROM): src/voyage_ui.c
 $(ROM): src/market_profit_ui.c src/market_profit_ui.h src/market_profit_math.h src/market_profit_tiles.h
 $(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h src/trade_dialog_ui.c src/trade_dialog_ui.h src/ui_text_row.h
@@ -295,6 +308,7 @@ $(ROM): src/mercenary.c src/mercenary.h src/mercenary_ui.c src/mercenary_ui.h sr
 $(ROM): src/cargo_quests.c src/cargo_quests.h
 $(ROM): src/boss_quests.c src/boss_quests.h src/experiment.c src/experiment.h src/rare_encounters.c src/rare_encounters.h src/rare_ui.c src/rare_ui.h
 TEST_BINARIES := \
+	build/test_audio_score \
 	build/test_original_market \
 	build/test_galaxy \
 	build/test_game \
@@ -308,6 +322,7 @@ TEST_BINARIES := \
 	build/test_achievement_save \
 	build/test_achievement_experience \
 	build/test_map_projection \
+	build/test_local_raster \
 	build/test_live_encounter \
 	build/test_bank_integration \
 	build/test_encounter_save \
@@ -353,6 +368,7 @@ TEST_OBJDIR := build/obj
 test: $(TEST_BINARIES)
 	@set -e; for t in $(TEST_BINARIES); do ./$$t; done
 	$(PYTHON) scripts/test_verify_generated_art.py
+	$(PYTHON) scripts/audit_ui_text_contrast.py
 
 $(TEST_OBJDIR)/%.o: src/%.c $(TEST_HEADERS)
 	mkdir -p $(TEST_OBJDIR)
@@ -364,6 +380,11 @@ $(TEST_OBJDIR)/tests/%.o: tests/%.c $(TEST_HEADERS)
 
 GAME_OBJECTS := $(GAME_SOURCES:src/%.c=$(TEST_OBJDIR)/%.o)
 PROFILE_OBJECTS := $(PROFILE_SOURCES:src/%.c=$(TEST_OBJDIR)/%.o)
+
+# Real music sequencer, host register shim; no GBDK dependency.
+build/test_audio_score: tests/test_audio_score.c tests/audio_host/gb/gb.h src/audio.c src/audio.h src/audio_score.h $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -Wno-unknown-pragmas -Itests/audio_host $< -o $@
 
 build/test_original_market: $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/tests/test_original_market.o
 	$(CC) $(CFLAGS) $^ -o $@
@@ -397,6 +418,9 @@ build/test_captain_names: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/captain_names.o $(TE
 
 build/test_map_projection: $(GAME_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/tests/test_map_projection.o
 	$(CC) $(CFLAGS) $^ -o $@
+
+build/test_local_raster: tests/test_local_raster.c src/local_chart_raster.c $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/original_market.o $(TEST_HEADERS)
+	$(CC) $(CFLAGS) -Wno-unknown-pragmas -DST_LOCAL_PRECACHE_PREVIEW $(filter %.c %.o,$^) -o $@
 
 build/test_live_encounter: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_live_encounter.o
 	$(CC) $(CFLAGS) $^ -o $@
@@ -566,7 +590,7 @@ build/test_achievement_ui: $(ACHIEVEMENT_UI_FILES) tests/test_achievement_ui.c
 # Real GBDK renderer with a disposable fixture, not a shipping ROM.
 build/achievement-ui-review.gbc: $(ACHIEVEMENT_UI_FILES) src/achievement_ui_gb.c src/achievement_ui_gb.h src/ui_colors.c src/ui_colors.h src/ui_font.c src/ui_font.h src/ui_font_tiles.h src/audio.c src/audio.h src/ui_input.h tests/achievement_ui_rom.c
 	mkdir -p build
-	$(LCC) -Isrc -Wm-yC -Wm-yt0x19 -Wm-yo128 -o $@ $(filter %.c,$^)
+	$(LCC) -Isrc -DST_ACHIEVEMENT_UI_FIXTURE -Wm-yC -Wm-yt0x19 -Wm-yo128 -o $@ $(filter %.c,$^)
 
 # Banked rules and CRC codec exercised on actual emulated MBC5 SRAM.
 build/achievement-core-review.gbc: src/save_crc_table.c $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_LEGACY_FILES) src/sram_gb.c src/sram_gb.h tests/achievement_core_rom.c $(TEST_HEADERS)
@@ -776,6 +800,6 @@ MOON_FINALE_UPLOAD_FLAGS ?=
 # Both sides of this comparison must use the actual current production profile.
 MOON_FINALE_PROFILE = ROM_BANKS=256 QUEST_ART=1 TITLE_ART=1 LOCAL_PRECACHE=1 LOCAL_CHART_FAST=1 GALAXY_VISIT_CACHE=1 MARKET_DIRECT=1 NEWS_ROW=1 NEWS_SCAN=1
 test-moon-finale-review: $(CAREER_REPLAY_PLANNER)
-	$(MAKE) ROM=build/moon-finale-old.gbc $(MOON_FINALE_PROFILE) GBC_CPPFLAGS="$(GBC_CPPFLAGS)"
-	$(MAKE) ROM=build/moon-finale-$(MOON_FINALE_VARIANT).gbc $(MOON_FINALE_PROFILE) GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_MOON_FINALE_PREVIEW $(MOON_FINALE_UPLOAD_FLAGS)"
+	$(MAKE) ROM=build/moon-finale-old.gbc $(MOON_FINALE_PROFILE) MOON_FINALE=0 GBC_CPPFLAGS="$(filter-out -DST_MOON_FINALE_PREVIEW,$(GBC_CPPFLAGS))"
+	$(MAKE) ROM=build/moon-finale-$(MOON_FINALE_VARIANT).gbc $(MOON_FINALE_PROFILE) MOON_FINALE=1 GBC_CPPFLAGS="$(GBC_CPPFLAGS) $(MOON_FINALE_UPLOAD_FLAGS)"
 	$(PYTHON) scripts/emulator_moon_finale_review.py build/moon-finale-old.gbc build/moon-finale-$(MOON_FINALE_VARIANT).gbc $(CAREER_REPLAY_PLANNER)

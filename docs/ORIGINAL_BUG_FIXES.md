@@ -67,7 +67,13 @@ Palm `BuyShipEvent.c` charges 33,333/30,000/20,000 credits to retain Morgan's la
 
 - Dragonfly/Scarab headlines are hidden when the quest offer is ineligible (GameState.java:7553–7555); test_boss_quests and test_scarab cover the gates.
 - Palm AppHandleEvent.c sets and Merchant.c saves AttackFleeing, but Encounter.c:1175–1181 tests AutoAttack instead of the option. Android GameState.java:5957 explicitly identifies this defect. Keep the owner-approved GBC auto-combat posture stop (#147/#154/#160): fleeing or surrendering ends repetition even with Right held. Manual attack remains available when offered. The original broken checkbox is not exposed; restoring an opt-in pursuit override would require an explicit change to the approved safety policy, not an automatic parity fix. test_live_encounter covers the default posture stop.
-- Marie Celeste follow-up customs are scheduled only after actual loot and canceled when no crystals remain; implemented and tested in test_rare_encounters (see below).
+- Marie Celeste customs are canceled when the last salvaged crystals leave the hold. Orbital sales had left the flag set, so a later purchase in the same flight could trigger customs for unrelated cargo. `test_marie_orbit_sale` in `test_rare_encounters.c` plays both a partial and a complete sale followed by a fresh purchase.
+
+## Shipyard and bank quotes
+
+Palm `BuyShipEvent.c` checks the quote against `ToSpend()` before the swap. In `Traveler.c`, that function uses the current ship's insurance, but the next departure charges the new premium. With Reserve Fees enabled, an insured Trader 5 Gnat could spend 14,750 of 14,772 credits on a Firefly and leave 22 credits against a 46-credit bill. Paid hull and equipment offers now use the resulting insured value, including retained gear, existing no-claim discount and crew wages. Keep the original prices, insurance rounding, trade-down rules and option to disable the reserve.
+
+The GBC credit ceiling also limited what the bank and shipyard could actually pay. Apply that limit to the displayed loan and final trade-in refund, after deciding which equipment to keep. `test_shipyard.c`, `test_bank_integration.c` and `emulator_service_test.py` exercise these boundaries and verify that a rejected purchase leaves the career untouched.
 
 ## Intentional unchanged mechanics
 
@@ -95,6 +101,12 @@ Palm `Encounter.c:585–655` calls `Arrival()` before `IncDays(3)` in `EscapeWit
 ## Arrest safeguards
 
 Palm `Encounter.c:666` calculates the fine from signed net worth and police record. Either negative net worth or a positive record (for example, a clean commander arrested with Wild) can yield a negative fine, creating credits. Preserve the existing port's nonnegative inputs, 500-credit minimum, and Wild's original 5% surcharge. `test_wild` covers both cases. For an unaffordable fine, Palm `Encounter.c:746` uses `CurrentShipPrice(true)`; retain the insured hull value despite tribbles and include remaining legal cargo. This is a port parity repair. Palm `Arrival()` only updates the destination market (`Traveler.c:2434`); do not add `Travel()`'s separate normal-arrival maintenance or tribble growth to arrests. Regression coverage distinguishes these paths.
+
+## Patrol and artifact decisions
+
+Palm `Encounter.c:1814–1837,1849–1890,2042–2131` asks before losing the artifact, surrendering to police or admitting a risky inspection. The port could commit these decisions on the first press. Use one warning with the actual fine and jail term when applicable. Include the first active reactor day because Palm's inspection prompt checks for a status above one while the confiscation code starts at one. Also confirm a routine Marie Celeste surrender because it removes both controlled lots and can lower the police record. An ordinary patrol takes the reactor without an arrest. Giving it up at customs leads to jail.
+
+`test_quest_interactions` checks when confirmation is required. `test_live_encounter` compares previews with the charges, including an inspection followed by Wild's arrest. `emulator_encounter_actions.py` and `emulator_campaign_test.py` exercise the controls, compare all four SRAM banks on cancellation and check the accepted outcomes after a restart.
 
 ## Experiment/singularity safeguards
 
@@ -135,3 +147,9 @@ Original Palm `Traveler.c` automatic fuel and repair can spend the last credits 
 - Keep shared rankings non-destructive and retain the per-profile history for post-v1 NG+ (#79/#159). Do not introduce a global clear-rankings command or make full legacy browsing a v1 gate. Result feedback can be improved in #190. The slot preview deliberately performs fast CRC/record-header checks; the full semantic validation and backup recovery occur on Continue. Do not decode every complete career merely to display its title summary, or add new SRAM flags for this edge case.
 
 Verified actionable gameplay regressions tracked separately: #227 (rounded travel distance and timed quest range), #228 (starting port/lottery), #229 (meltdown valuation), #230 (provoked customs transition). The issues and their regression evidence, not this documentation-only disposition, determine completion.
+
+## Boarding, insurance and long careers
+
+- Palm `Encounter.c:589–635` clears the Scarab bonus before the pod insurance payout. `ShipPrice.c:81` then computes damage from the smaller hull limit. Value the original hull first, as for premiums and trade-in. At 150/150 hull the old subtraction treated the 50 extra points as negative damage on the host. On GBC the unsigned difference wrapped and the payout vanished. In the insured Gnat test, 1,000 starting credits plus 9,000 insurance less the 500-credit Flea leaves 9,500 after a cold boot. The old ROM left 500. The replacement Flea still loses the upgrade. `test_scarab` checks intact and damaged reactor losses, combat destruction and the saved replacement. `emulator_campaign_test.py` verifies the payout on the ROM.
+- The GBC boarding menu used the player's cargo cursor to check if the other ship had anything to take. That could make an item impossible to select for disposal. `test_live_encounter` and `emulator_market_map_test.py` cover a mixed hold with spare room, cancellation, plunder and a cold boot.
+- Ordinary travel now caps career days at 65,535 like imprisonment and rescue. Wrapping to zero could incorrectly restore the early moon score bonus. The saved field stays 16-bit. `test_game` checks the last two day values and an experiment that expires on that voyage.

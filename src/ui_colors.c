@@ -14,8 +14,8 @@ static const palette_color_t classic[5][4]={
     {RGB(3,8,15),RGB(12,18,22),RGB(24,27,27),PAPER},
     {PAPER,RGB(19,24,26),RGB(8,15,21),RGB(2,6,15)},
     {PAPER,RGB(19,25,19),RGB(5,15,9),RGB(1,9,4)},
-    {PAPER,RGB(29,23,13),RGB(18,10,2),RGB(12,5,0)},
-    {PAPER,RGB(29,20,18),RGB(20,7,8),RGB(14,2,3)}
+    {PAPER,RGB(30,24,12),RGB(23,14,1),RGB(15,8,0)},
+    {PAPER,RGB(29,19,20),RGB(20,6,10),RGB(11,0,6)}
 };
 static const palette_color_t navigator[5][4]={
     {RGB(4,11,17),RGB(10,18,24),RGB(21,27,28),RGB(29,31,30)},
@@ -53,9 +53,14 @@ void st_ui_color_row(uint8_t row,uint8_t role) __banked {
         fill_bkg_rect_attributes(0u,row,20u,1u,role);
     VBK_REG=VBK_TILES;
 }
-void st_ui_colors_clear(void) __banked {
+void st_ui_colors_clear(uint8_t market_packet) __banked {
     if(active){
-        fill_bkg_rect_attributes(0u,0u,20u,18u,0u);
+        /* The market publishes all other attributes, including the
+         * Back keycap. Keep the location and instructions neutral. */
+        if(market_packet){
+            fill_bkg_rect_attributes(0u,1u,20u,1u,0u);
+            fill_bkg_rect_attributes(0u,15u,20u,1u,0u);
+        }else fill_bkg_rect_attributes(0u,0u,20u,18u,0u);
         VBK_REG=VBK_TILES;
         active=0u;
     }

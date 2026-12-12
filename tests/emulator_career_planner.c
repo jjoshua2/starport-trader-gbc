@@ -131,6 +131,15 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.hull=25u;
         st_game_mark_visited(&game,world);
         st_game_quotes(&game);
+    } else if (!strcmp(type,"--reserve-ship") || !strcmp(type,"--reserve-gear") ||
+               !strcmp(type,"--reserve-exact")) {
+        /* Trader 5. The current premium is 22, Firefly 46, Cloaking 210. */
+        game.galaxy.systems[game.current].market.tech=7u;
+        game.services.escape_pod=game.services.insurance=1u;
+        game.preferences|=ST_PREF_RESERVE;
+        game.credits=!strcmp(type,"--reserve-gear")?95209UL:
+                     !strcmp(type,"--reserve-exact")?14796UL:14795UL;
+        st_game_quotes(&game);
     } else if (!strcmp(type,"--dock-upgrade")) {
         game.galaxy.systems[game.current].market.tech=7u;
         game.credits=500000UL;
@@ -205,6 +214,16 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(st_news_buy(&game)!=ST_TRADE_OK || !st_news_story(&game,2u,&story))return 1;
         }
         if(!st_news_story(&game,0u,&story))return 1;
+    } else if (!strcmp(type, "--ranking-colors")) {
+        /* One leaderboard with all three outcomes and a negative balance. */
+        const STHighScore results[]={
+            {"Ari",ST_SCORE_MOON,3u,128u,620000L},
+            {"Vega",ST_SCORE_RETIRED,2u,313u,170000L},
+            {"Cass",ST_SCORE_KILLED,1u,45u,-12500L}
+        };
+        unsigned index;
+        for(index=0;index<3u;index++)
+            if(st_scores_insert(&scores,&results[index])!=(int8_t)index)return 1;
     } else if (!strcmp(type, "--ui-layout-extremes")) {
         STHighScore result={"ABCDEFGHIJKLMNOPQRST",ST_SCORE_RETIRED,2u,65535u,99999999L};
         /* Synthetic, current-format layout fixture. Not a claim of a
@@ -370,7 +389,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(!strcmp(type,"--voyage-jump") && st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
         }
         st_game_quotes(&game);
-    } else if (!strcmp(type, "--campaign-scarab-reward") || !strcmp(type,"--campaign-hull-upgrade")) {
+    } else if (!strcmp(type, "--campaign-scarab-reward") || !strcmp(type,"--campaign-hull-upgrade") ||
+               !strcmp(type,"--campaign-scarab-meltdown")) {
         uint32_t seed;
         for(seed=1u;seed<=128u;seed++){
             if(st_game_new(&game,seed,2u) && game.scarab_exit<ST_SYSTEMS)break;
@@ -381,6 +401,21 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         st_game_quotes(&game);
         if(!strcmp(type,"--campaign-hull-upgrade") &&
            (st_campaign_accept(&game)!=ST_TRADE_OK || st_campaign_event(&game)!=ST_EVENT_HULL_UPGRADE))return 1;
+        if(!strcmp(type,"--campaign-scarab-meltdown")){
+            STEncounterSession *s=&game.encounter.session;
+            if(st_campaign_accept(&game)!=ST_TRADE_OK || st_campaign_accept(&game)!=ST_TRADE_OK ||
+               game.hull!=150u)return 1;
+            game.services.escape_pod=game.services.insurance=1u;
+            game.cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
+            game.cargo_quests.reactor=ST_REACTOR_MELTDOWN;
+            game.cargo_quests.arrival_pending=game.encounter.arrival_pending=1u;
+            game.encounter.active=1u;
+            game.encounter.kind=s->opponent.kind=ST_ENC_TRADER;
+            s->difficulty=game.difficulty;
+            s->opponent.ship.ship_type=ST_SHIP_GNAT;
+            s->opponent.ship.hull=s->opponent.ship.max_hull=100u;
+            s->player.hull=s->player.max_hull=game.hull;
+        }
     } else if (!strcmp(type, "--campaign-lottery")) {
         uint32_t seed;
         for(seed=1;seed<=128u;seed++){
@@ -685,7 +720,6 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         uint8_t meltdown=(uint8_t)(!strncmp(action,"meltdown-",9u));
         uint8_t pod=(uint8_t)(meltdown && strstr(action,"-pod")!=NULL);
         game.galaxy.systems[game.current].market.politics=12u; /* Blasters illegal, bribe permitted. */
-        game.encounter.active=1u;
         if(!strcmp(action,"inspect") || !strcmp(action,"bribe") || !strcmp(action,"bribe-poor")){
             kind=ST_ENC_POLICE;
             if(strcmp(action,"inspect")){
@@ -693,6 +727,41 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                 game.cost_basis[ST_GOOD_BLASTERS]=675u;
                 if(!strcmp(action,"bribe-poor"))game.credits=99u;
             }
+        }else if(!strcmp(action,"inspect-reactor") || !strcmp(action,"customs-reactor")){
+            kind=ST_ENC_POLICE;
+            game.cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
+            game.cargo_quests.reactor=5u;
+            if(!strcmp(action,"customs-reactor")){
+                game.rare_seen=1u;game.days=11u;
+                game.cargo[ST_GOOD_CRYSTALS]=1u;
+            }
+        }else if(!strcmp(action,"inspect-wild")){
+            /* Dubious is still eligible for inspection. Impounding the
+             * Blasters shifts the subsequent arrest to a 6% assessment. */
+            kind=ST_ENC_POLICE;
+            game.ship_type=ST_SHIP_GRASSHOPPER;
+            game.hull=st_shiptypes[game.ship_type].hull_strength;
+            game.fuel=st_shiptypes[game.ship_type].fuel_tanks;
+            game.weapon[0]=1;
+            game.wild.location=ST_EVENT_NO_LOCATION;game.wild.status=1u;
+            game.credits=1000000UL;
+            game.cargo[ST_GOOD_BLASTERS]=1u;
+            game.cost_basis[ST_GOOD_BLASTERS]=675u;
+            st_game_set_police_score(&game,-5);
+            s->police_record=game.police_score;
+        }else if(!strcmp(action,"yield")){
+            kind=ST_ENC_POLICE;
+            st_game_set_police_score(&game,-42);
+            s->police_record=game.police_score;
+        }else if(!strcmp(action,"artifact")){
+            uint8_t world;
+            kind=ST_ENC_MANTIS;
+            for(world=0u;world<ST_SYSTEMS;world++){
+                game.current=world;
+                if(st_campaign_event(&game)==ST_EVENT_ARTIFACT_PICKUP)break;
+            }
+            if(world==ST_SYSTEMS || st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+            st_game_mark_visited(&game,world);st_game_quotes(&game);
         }else if(!strcmp(action,"surrender") || !strcmp(action,"blackmail") || !strcmp(action,"blackmail-poor")){
             kind=ST_ENC_PIRATE;
             if(!strcmp(action,"surrender")){
@@ -712,10 +781,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(direction==ST_ENC_ACTION_BUY)s->opponent.cargo[ST_GOOD_WATER]=2u;
             else {game.cargo[ST_GOOD_WATER]=2u;game.cost_basis[ST_GOOD_WATER]=50u;}
         }else return 1;
+        game.encounter.active=1u;
         game.encounter.kind=s->opponent.kind=kind;
-        s->hostile=kind==ST_ENC_PIRATE;
+        if(!strcmp(action,"customs-reactor"))game.encounter.kind=ST_ENC_CUSTOMS;
+        s->hostile=kind==ST_ENC_PIRATE || kind==ST_ENC_MANTIS || !strcmp(action,"yield");
         s->difficulty=game.difficulty;
-        s->opponent.ship.ship_type=ST_SHIP_GNAT;
+        s->opponent.ship.ship_type=kind==ST_ENC_MANTIS?ST_SHIP_MANTIS:ST_SHIP_GNAT;
         s->opponent.ship.hull=s->opponent.ship.max_hull=100u;
         s->player.hull=s->player.max_hull=game.hull;
         memset(s->opponent.gadget,-1,sizeof(s->opponent.gadget));
@@ -892,7 +963,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
            st_game_encounter_action(&game,act)!=ST_ENC_OUTCOME_STILL_FIGHTING)return 1;
     } else if (!strcmp(type, "--boarding-full")) {
         STEncounterSession *s=&game.encounter.session;
-        game.cargo[ST_GOOD_FURS]=15u;game.cost_basis[ST_GOOD_FURS]=1500u;
+        game.cargo[ST_GOOD_FURS]=14u;game.cost_basis[ST_GOOD_FURS]=1400u;
+        game.cargo[ST_GOOD_FOOD]=1u;game.cost_basis[ST_GOOD_FOOD]=50u;
         game.encounter.active=1u;game.encounter.kind=ST_ENC_PIRATE;
         s->opponent.kind=ST_ENC_PIRATE;s->opponent.ship.ship_type=ST_SHIP_GNAT;
         s->opponent.ship.max_hull=100u;s->opponent.ship.hull=30u;
@@ -984,10 +1056,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             }
         }
         if(!found)return 1;
-    } else if (!strcmp(type,"--autosave-quiet-voyage") || !strcmp(type,"--autosave-battle")) {
+    } else if (!strcmp(type,"--autosave-quiet-voyage") || !strcmp(type,"--autosave-battle") ||
+               !strcmp(type,"--audio-first-contact")) {
         /* Choose an actual seeded legal route. Validate its outcome in a
          * host twin, then save either the starting port or pending battle. */
         uint8_t battle=!strcmp(type,"--autosave-battle"),found=0u;
+        uint8_t contact=!strcmp(type,"--audio-first-contact");
         uint32_t seed;
         STGame trial;
         for(seed=1u;seed<=128u && !found;seed++){
@@ -1000,7 +1074,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                 if(st_game_travel(&trial,target)!=ST_TRADE_OK || trial.game_over)continue;
                 if(!battle){
                     /* First reachable destination only; controller presses A. */
-                    if(!trial.encounter.active){found=1u;break;}
+                    if((trial.encounter.active!=0u)==contact)found=1u;
                     break;
                 }
                 if(trial.encounter.active && trial.encounter.kind==ST_ENC_PIRATE &&
@@ -1060,14 +1134,15 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.sell_price[ST_GOOD_WATER]=65535u;
         game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=65535u;
         game.galaxy.systems[game.current].stock[ST_GOOD_FURS]=9999u;
-    } else if (!strcmp(type, "--market-local-event")) {
-        /* UI-only fixture: current, visible crop failure and two valid
-         * quotes; very cheap unaffected Water and expensive Food. */
+    } else if (!strcmp(type, "--market-local-event") || !strcmp(type, "--market-sell-event")) {
+        /* A crop failure, with either two Food quotes or only a sale
+         * quote to exercise the event marker changing with the tab. */
         game.galaxy.systems[game.current].market.status=ST_STATUS_CROP_FAILURE;
         game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=20u;
         game.galaxy.systems[game.current].stock[ST_GOOD_FOOD]=3u;
         game.buy_price[ST_GOOD_WATER]=2u;game.sell_price[ST_GOOD_WATER]=1u;
         game.buy_price[ST_GOOD_FOOD]=301u;game.sell_price[ST_GOOD_FOOD]=300u;
+        if(!strcmp(type,"--market-sell-event"))game.buy_price[ST_GOOD_FOOD]=0u;
     } else if (!strcmp(type, "--sale-preview")) {
         game.credits=1000u;
         game.cargo[ST_GOOD_WATER]=7u;game.cost_basis[ST_GOOD_WATER]=103u;

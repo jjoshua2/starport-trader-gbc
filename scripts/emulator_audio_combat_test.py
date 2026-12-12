@@ -130,7 +130,7 @@ def check_cancelled_wreck(rom, planner, names):
                     p.button_release("select")
                 rows = screen_lines(p)
                 if ("AUTO ATTACK" in rows and "Battle round: 1" in rows and
-                        "OTHER KEYS: STOP" in rows and trace.ended):
+                        "Other keys: Stop" in rows and trace.ended):
                     break
             else:
                 raise AssertionError(("private terminal round not prepared", trace.ended, screen_lines(p)))
@@ -147,7 +147,7 @@ def check_cancelled_wreck(rom, planner, names):
         trace.check()
         rows = screen_lines(p)
         assert "Battle round: 1" in rows and "Enemy hull: 1" in rows, rows
-        assert "OTHER KEYS: STOP" not in rows and "Opponent defeated" not in rows
+        assert "Other keys: Stop" not in rows and "Opponent defeated" not in rows
         assert WIN_NOISE not in cancel.noise, "Cancelled round leaked explosion"
         assert trace.played == calls_before, "Consumed stop emitted a new result cue"
         assert not (p.memory[NR52] & (PULSE | NOISE))

@@ -23,7 +23,7 @@ static void publish(uint8_t row,const uint8_t *tiles,const uint8_t *attrs){
     VBK_REG=VBK_ATTRIBUTES;set_bkg_tiles(0u,row,20u,1u,attrs);VBK_REG=VBK_TILES;
 }
 void st_ach_gb_begin(const STAchUI *ui,const STAchView *view) ST_ACH_UI_BANKED {
-    st_ui_colors_clear();st_ui_clear_screen();st_ui_colors_claim();
+    st_ui_colors_clear(0u);st_ui_clear_screen();st_ui_colors_claim();
     st_load_ui_font();st_ui_emphasis_load();
     set_bkg_palette(0u,8u,st_ach_skin_palettes[0]);
     loaded_badge=255u;upload_icons();st_ach_gb_draw(ui,view);

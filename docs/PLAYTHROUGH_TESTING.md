@@ -222,7 +222,7 @@ make -j4 build/test_playthrough CC=gcc
 build/test_playthrough --seed 92000 --seeds 100 --max-voyages 600 --max-days 1000 --max-commands 60000 --save-every 0 --corrupt-every 0 > baseline.jsonl
 build/test_playthrough --seed 92000 --seeds 100 --max-voyages 600 --max-days 1000 --max-commands 60000 --save-every 0 --corrupt-every 0 --competitive > competitive.jsonl
 python3 scripts/summarize_playthrough.py competitive.jsonl --balance-compare baseline.jsonl
-````
+```
 
 The stress workflow runs five such partitions, 500 careers per role/difficulty
 per variant (20,000 careers total). The comparison reports Wilson intervals,
@@ -267,6 +267,73 @@ purchase at the initial port, not injected cash or a new starting rule).
 summing to 20. `--flea-start` is only allowed with competitive merchant mode.
 Record those flags and the policy revision in replay/results. No new
 production difficulty, NG+ skills or game-state modifications are introduced.
+
+### Classic holdout for revision 2 (#137)
+
+On `cce4d5d`, the two fixed policies played the same 500 seeds (13,700,000–13,700,499)
+per role and difficulty. This block is separate from the earlier exploratory
+runs. Treat these seeds as used for any future tuning. No coverage forcing,
+retirement, skill overrides, Flea start or NG+ modifiers were active. Each
+cell shows **baseline / competitive** moon victories out of 500 at 600 voyages.
+
+| Role | Beginner | Easy | Normal | Hard | Impossible |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Merchant | 485 / 459 | 479 / 383 | 346 / 171 | 1 / 49 | 0 / 6 |
+| Navy | 379 / 457 | 349 / 366 | 185 / 110 | 13 / 20 | 0 / 3 |
+| Explorer | 150 / 397 | 85 / 302 | 25 / 121 | 0 / 24 | 0 / 3 |
+| Pirate | 492 / 491 | 374 / 441 | 38 / 140 | 0 / 3 | 0 / 0 |
+
+Merchant results depend on the horizon. We replayed the same Hard and
+Impossible seeds with 1,000 voyages, 1,667 days and 100,000 commands.
+All budget stops in these four competitive cells reached the voyage limit.
+The intervals are 95% Wilson intervals for a win within the stated limit.
+
+| Competitive merchant | Wins | Win rate (95% CI) | Defeats | Port stalls | Budget stops |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Hard, 600 | 49 | 9.8% (7.5–12.7%) | 1 | 313 | 137 |
+| Hard, 1,000 | 126 | 25.2% (21.6–29.2%) | 1 | 314 | 59 |
+| Impossible, 600 | 6 | 1.2% (0.6–2.6%) | 1 | 420 | 73 |
+| Impossible, 1,000 | 36 | 7.2% (5.2–9.8%) | 1 | 421 | 42 |
+
+Of the 137 Hard careers cut short at 600 voyages, 77 won with the larger
+budget. On Impossible, 30 of 73 did. In each group one more career stalled
+at port. Baseline wins stayed at 1 and 0 respectively. The median cash
+among competitive port stalls at 600 voyages was zero on both difficulties.
+The median stall day was 24 on Hard and 19 on Impossible. Investigate early
+financing and trade reserves before adjusting difficulty. A port stall means
+the policy stopped progressing. It does not establish that the game offered
+no legal way out. These estimates apply only to the tested bots and budgets.
+
+Reproduce in Bash with a fresh output directory. The original run used
+ten 50-seed partitions per variant. The summary validates every pair and
+reports individual stop reasons. In the totals, `budget` is the command
+limit and `contact_budget` is the encounter step limit. Both count as
+censored runs along with day and voyage limits. A forced retirement in
+either input invalidates the paired comparison.
+
+```bash
+set -e
+make -j4 build/test_playthrough CC=gcc
+out=$(mktemp -d)
+compare_block() {
+    local role=$1 level=$2 voyages=$3 days=$4 commands=$5 seed
+    local dir="$out/$role-$level-$voyages"
+    mkdir "$dir"
+    for ((seed=13700000; seed<13700500; seed+=50)); do
+        local args=(--policy "$role" --difficulty "$level" --seed "$seed" --seeds 50
+                    --max-voyages "$voyages" --max-days "$days" --max-commands "$commands"
+                    --save-every 0 --corrupt-every 0)
+        build/test_playthrough "${args[@]}" > "$dir/base-$seed.jsonl"
+        build/test_playthrough "${args[@]}" --competitive > "$dir/competitive-$seed.jsonl"
+    done
+    python3 scripts/summarize_playthrough.py "$dir"/competitive-*.jsonl \
+        --balance-compare "$dir"/base-*.jsonl --expect-mode competitive \
+        --expect-matrix 13700000 500 "$role" "$level"
+}
+compare_block all all 600 1000 60000
+compare_block merchant 3 1000 1667 100000
+compare_block merchant 4 1000 1667 100000
+```
 
 ### Challenge lab (experimental, #135)
 

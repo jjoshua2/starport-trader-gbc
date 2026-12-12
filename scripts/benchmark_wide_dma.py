@@ -47,7 +47,7 @@ def measure(rom,snapshot,button,delay,hook=None):
                 if frame==2:p.button_release(button)
                 assert not p.memory[0xff4d]&0x80
                 rows=screen_lines(p)
-                if "OTHER KEYS: STOP" in rows and rows[2]=="Battle round: 1":
+                if "Other keys: Stop" in rows and rows[2]=="Battle round: 1":
                     break
             else:raise AssertionError(("scene never completed",rows))
             # Sample the settled visual after the initial 16f motion, but
@@ -64,7 +64,7 @@ def measure(rom,snapshot,button,delay,hook=None):
             # pending private turn leaked through the new copy method.
             press(p,"a",100)
             assert "Battle round: 1" in screen_lines(p)
-            assert "OTHER KEYS: STOP" not in screen_lines(p)
+            assert "Other keys: Stop" not in screen_lines(p)
             press(p,"start",120)
             checkpoint=[raw(p,i) for i in range(4)]
             assert checkpoint[1:]==initial[1:]

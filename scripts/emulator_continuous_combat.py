@@ -6,7 +6,7 @@ import shutil
 import re
 import subprocess
 import sys
-from emulator_defeat_test import open_title_menu
+from emulator_defeat_test import open_title_menu, story_tile_bytes
 from emulator_encounter_actions import boot, press, screen_lines
 from emulator_autosave_test import raw
 from emulator_interrupted_save import newest
@@ -48,14 +48,14 @@ def check(rom,planner,mode,button,label,target):
             p.button_press(button);p.tick(2,render=False);p.button_release(button)
             if mode=="low-hull":
                 p.tick(300,render=False)
-                assert "Battle round: 1" in screen_lines(p) and "OTHER KEYS: STOP" not in screen_lines(p)
+                assert "Battle round: 1" in screen_lines(p) and "Other keys: Stop" not in screen_lines(p)
                 assert "PAUSED: LOW HULL" in screen_lines(p),screen_lines(p)
                 p.tick(1,render=True)
                 gauge_colors(p,32,"red")
                 p.screen.image.save("build/smoke/combat-low-hull-color.png")
                 assert raw(p)==initial
                 return
-            wait_for(p,lambda: label in screen_lines(p) and "HOLD RIGHT: FAST" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+            wait_for(p,lambda: label in screen_lines(p) and "Hold Right: Fast" in screen_lines(p) and "Other keys: Stop" in screen_lines(p))
             assert "Battle round: 1" in screen_lines(p)
             assert raw(p)==initial
             periods=[]
@@ -74,7 +74,7 @@ def check(rom,planner,mode,button,label,target):
             p.tick(max(0,target-4),render=False)
             p.button_press("a");p.tick(100,render=False);p.button_release("a")
             p.tick(100,render=False)
-            assert "Battle round: 3" in screen_lines(p) and "OTHER KEYS: STOP" not in screen_lines(p),screen_lines(p)
+            assert "Battle round: 3" in screen_lines(p) and "Other keys: Stop" not in screen_lines(p),screen_lines(p)
             assert raw(p)==initial
             hulls=screen_lines(p)[7:10]
             press(p,"start",120)
@@ -85,7 +85,7 @@ def check(rom,planner,mode,button,label,target):
             assert screen_lines(p)[7:10]==hulls
             assert raw(p)==committed
             p.tick(180,render=False)
-            assert "Battle round: 3" in screen_lines(p) and "OTHER KEYS: STOP" not in screen_lines(p)
+            assert "Battle round: 3" in screen_lines(p) and "Other keys: Stop" not in screen_lines(p)
         finally:p.stop(save=False)
 
 def check_boost(rom,planner,mode,button,label,base_period):
@@ -99,9 +99,9 @@ def check_boost(rom,planner,mode,button,label,base_period):
             press(p,"a",1200)
             initial=raw(p)
             p.button_press(button);p.tick(2,render=False);p.button_release(button)
-            wait_for(p,lambda: label in screen_lines(p) and "HOLD RIGHT: FAST" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+            wait_for(p,lambda: label in screen_lines(p) and "Hold Right: Fast" in screen_lines(p) and "Other keys: Stop" in screen_lines(p))
             assert "Battle round: 1" in screen_lines(p)
-            assert "HOLD RIGHT: FAST" in screen_lines(p)
+            assert "Hold Right: Fast" in screen_lines(p)
             p.button_press("right")
             fast=[]
             for n in (2,3):
@@ -120,7 +120,7 @@ def check_boost(rom,planner,mode,button,label,base_period):
             p.tick(2,render=False);p.button_release("a")
             p.tick(100,render=False);p.button_release("right")
             p.tick(100,render=False)
-            assert "Battle round: 4" in screen_lines(p) and "OTHER KEYS: STOP" not in screen_lines(p),screen_lines(p)
+            assert "Battle round: 4" in screen_lines(p) and "Other keys: Stop" not in screen_lines(p),screen_lines(p)
             assert raw(p)==initial
             print(f"{mode}: hold Right {fast}f, release {normal}f, chord stops with no extra turn",flush=True)
         finally:p.stop(save=False)
@@ -141,12 +141,12 @@ def check_cancel(rom,planner,when):
             initial=raw(p)
             size=14+int.from_bytes(initial[6:8],"little")
             p.button_press("select");p.tick(2,render=False);p.button_release("select")
-            wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "HOLD RIGHT: FAST" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+            wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "Hold Right: Fast" in screen_lines(p) and "Other keys: Stop" in screen_lines(p))
             assert "Battle round: 1" in screen_lines(p)
             p.tick(when,render=False)
             p.button_press("b");p.tick(2,render=False);p.button_release("b")
             p.tick(150,render=False)
-            assert "Battle round: 1" in screen_lines(p) and "OTHER KEYS: STOP" not in screen_lines(p),screen_lines(p)
+            assert "Battle round: 1" in screen_lines(p) and "Other keys: Stop" not in screen_lines(p),screen_lines(p)
             assert raw(p)==initial
             press(p,"start",120)
             bank=raw(p);idx,seq=newest(bank,size)
@@ -154,6 +154,30 @@ def check_cancel(rom,planner,when):
             assert bank[idx*size+14:(idx+1)*size]==expected[14:size],(when,"rollback did not restore full game")
             print(f"cancel frame {when}: exact full host state restored, no intermediate SRAM write",flush=True)
         finally:p.stop(save=False)
+
+def check_orbit(p,header):
+    def asset(name):
+        section=header.split(name+"[",1)[1].split("};",1)[0]
+        return bytes(int(x,16) for x in re.findall(r"0x([0-9a-fA-F]{2})",section))
+
+    tiles=asset("orbit_tiles")
+    count=len(tiles)//16
+    assert 9+count<=128 and story_tile_bytes(p,1,9,count)==tiles
+    for bank,name in enumerate(("orbit_map","orbit_attrs")):
+        expected=asset(name)
+        assert len(expected)==220
+        for row in range(11):
+            # First twelve cells of the first row hold the contact name.
+            skip=12 if row==0 else 0
+            addr=0x9800+32*(row+3)
+            actual=bytes(p.memory[bank,addr+skip:addr+20])
+            assert actual==expected[row*20+skip:row*20+20],(name,row)
+    assert not p.memory[0xff4f]&1, "Wide scene left VBK on attributes"
+    # Sample both corners outside the moving hulls and shield arcs.
+    image=p.screen.image.convert("RGB")
+    for box in ((0,32,56,56),(112,80,160,112)):
+        assert len(image.crop(box).getcolors())>=4,("Missing orbital art",box)
+
 
 def check_art(rom,planner,mode,button,label):
     # Native VRAM artwork and OAM demonstrate different motions on actual
@@ -182,7 +206,7 @@ def check_art(rom,planner,mode,button,label):
             assert len(im.crop((120,24,152,48)).getcolors())>=3
             im.save("build/smoke/combat-asymmetric-staging.png")
             p.button_press(button);p.tick(2,render=False);p.button_release(button)
-            entry=2+wait_for(p,lambda: label in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+            entry=2+wait_for(p,lambda: label in screen_lines(p) and "Other keys: Stop" in screen_lines(p))
             assert entry<=24,(mode,entry,"wide scene entry exceeded 24 frames")
             print(f"{mode}: wide scene entry {entry}f",flush=True)
             wait_for(p,lambda: "Battle round: 2" in screen_lines(p))
@@ -190,6 +214,7 @@ def check_art(rom,planner,mode,button,label):
             sprite=lambda n: tuple(p.memory[0xfe00+4*n:0xfe00+4*n+4])
             assert p.memory[0xff40]&4, "Wide scene must use 8x16 sprites"
             header=Path("src/wide_battle_tiles.h").read_text()
+            check_orbit(p,header)
             expected=header.split("wide_hulls[10][448u]={",1)[1].split("};",1)[0]
             payload=bytes(int(x,16) for x in re.findall(r"0x([0-9a-fA-F]{2})",expected))
             assert len(payload)==4480
@@ -213,14 +238,14 @@ def check_art(rom,planner,mode,button,label):
             rows=screen_lines(p)
             assert rows[0]==label and rows[1].startswith("Enemy hull:") and rows[2]=="Battle round: 2"
             assert rows[3].startswith("Termite") and rows[14].startswith("Your hull:") and rows[15].startswith("S ")
-            assert rows[16:18]==["HOLD RIGHT: FAST","OTHER KEYS: STOP"]
+            assert rows[16:18]==["Hold Right: Fast","Other keys: Stop"]
             im=p.screen.image.convert("RGB")
             assert len(im.crop((8,80,64,112)).getcolors())>=3 and len(im.crop((96,24,152,56)).getcolors())>=3
             Path("build/smoke").mkdir(parents=True,exist_ok=True)
             p.screen.image.save(f"build/smoke/combat-{mode}-motion.png")
             print(f"{mode}: actual 56x32 Termite silhouette, 8x16 OAM, compact live HUD and distinct motion",flush=True)
             press(p,"a",120)
-            assert not(p.memory[0xff40]&4) and "OTHER KEYS: STOP" not in screen_lines(p)
+            assert not(p.memory[0xff40]&4) and "Other keys: Stop" not in screen_lines(p)
             assert "SPACE ENCOUNTER" in screen_lines(p) and not any(sprite(n)[0] for n in range(31,40)), "Wide sprite or menu state leaked"
         finally:p.stop(save=False)
 
@@ -236,7 +261,7 @@ def check_one_round(rom,planner):
             initial=raw(p)
             press(p,"a",180)
             assert "Battle round: 1" in screen_lines(p)
-            assert "OTHER KEYS: STOP" not in screen_lines(p)
+            assert "Other keys: Stop" not in screen_lines(p)
             assert "S 0/0 H-0" in screen_lines(p),screen_lines(p)
             assert raw(p)==initial
             # Own hull & shield bars are native CGB tiles, not characters.
@@ -290,7 +315,7 @@ def check_manual_retreat(rom,planner):
             press(p,"a",180)
             rows=screen_lines(p)
             assert rows[9]=="Battle round: 1" and "> FLEE" in rows,rows
-            assert "OTHER KEYS: STOP" not in rows
+            assert "Other keys: Stop" not in rows
             press(p,"up")
             assert "> ATTACK" in screen_lines(p) and screen_lines(p)[10]==rows[10]
             press(p,"down")
@@ -312,7 +337,7 @@ def check_safety_while_boosting(rom,planner,kind,reason):
             press(p,"a",1200)
             initial=raw(p)
             p.button_press("select");p.tick(2,render=False);p.button_release("select")
-            wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+            wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "Other keys: Stop" in screen_lines(p))
             assert "Battle round: 1" in screen_lines(p),screen_lines(p)
             sprite=lambda n:tuple(p.memory[0xfe00+4*n:0xfe00+4*n+4])
             if kind=="shield":
@@ -323,7 +348,7 @@ def check_safety_while_boosting(rom,planner,kind,reason):
             wait_for(p,lambda: "Battle round: 2" in screen_lines(p) and reason in screen_lines(p))
             p.tick(1,render=True)
             rows=screen_lines(p)
-            assert rows[9]=="Battle round: 2" and reason in rows and "OTHER KEYS: STOP" not in rows,rows
+            assert rows[9]=="Battle round: 2" and reason in rows and "Other keys: Stop" not in rows,rows
             assert not(p.memory[0xff40]&4) and not any(sprite(n)[0] for n in range(31,40))
             impact=tuple(p.memory[0xfe00+4*29:0xfe00+4*30])
             loss=int(rows[10].rsplit("H-",1)[1])
@@ -395,7 +420,7 @@ def check_wide_aura_motion(rom,planner,mode,tile,reduced=False):
             press(p,"a",1200)
             initial=raw(p)
             p.button_press("select");p.tick(2,render=False);p.button_release("select")
-            wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+            wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "Other keys: Stop" in screen_lines(p))
             sprite=lambda n:tuple(p.memory[0xfe00+4*n:0xfe00+4*n+4])
             assert all(sprite(n)[0] and sprite(n)[2]==tile for n in range(32,36)),(mode,[sprite(n) for n in range(32,36)])
             assert [sprite(n)[3] for n in range(32,36)]==[0x0a,0x2a,0x4a,0x6a]
@@ -514,7 +539,7 @@ def check_wreck(rom,planner,mode):
             button="select" if mode=="auto" else "a"
             p.button_press(button);p.tick(2,render=False);p.button_release(button)
             if mode=="auto":
-                wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "Battle round: 1" in screen_lines(p) and "OTHER KEYS: STOP" in screen_lines(p))
+                wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "Battle round: 1" in screen_lines(p) and "Other keys: Stop" in screen_lines(p))
                 assert p.memory[0xff40]&4 and sprite(14)[2]==168 and raw(p)==initial
             wait_for(p,lambda: "Opponent defeated" in screen_lines(p) and
                 "> PASS" in screen_lines(p) and "SALVAGE HOLD" in screen_lines(p))

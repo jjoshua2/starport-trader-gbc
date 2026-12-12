@@ -4,6 +4,7 @@
 #include "campaign.h"
 #include "news.h"
 #include "recovery.h"
+#include "cargo_quests.h"
 #include "save_codec.h"
 #include <assert.h>
 #include <stdio.h>
@@ -190,7 +191,28 @@ int main(void){
     assert(st_game_hull_max(&g)==st_shiptypes[2].hull_strength && g.hull==st_game_hull_max(&g));
     st_save_store_slots(ram,&g);ram[ST_SAVE_FIELD_OFFSET(1u,scarab_offer)]^=1u;
     assert(st_save_load_slots(&g,ram) && g.scarab_status==ST_SCARAB_UPGRADED);
-    g.hull=0u;g.services.escape_pod=1u;
+    /* Insurance values the actual lost ship, including its hull cap.
+     * A reactor can destroy it while still above the base maximum. */
+    old=g;
+    for(i=0u;i<3u;i++){
+        g=old;
+        g.services.escape_pod=g.services.insurance=1u;
+        g.hull=i==0u?150u:i==1u?80u:0u;
+        tradein=st_recovery_ship_value(&g);
+        credits=g.credits;
+        if(i<2u){
+            g.cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
+            g.cargo_quests.reactor=ST_REACTOR_MELTDOWN;
+            assert(st_recovery_on_meltdown(&g));
+        }else assert(st_recovery_on_loss(&g));
+        assert(g.credits==credits+(uint32_t)tradein-500u);
+        assert(g.ship_type==0u && g.scarab_status==ST_SCARAB_SPENT);
+        assert(g.hull==st_shiptypes[0].hull_strength && !g.services.escape_pod);
+        memset(ram,0,sizeof(ram));st_save_store_slots(ram,&g);
+        assert(st_save_load_slots(&loaded,ram) && loaded.credits==g.credits);
+        assert(loaded.scarab_status==ST_SCARAB_SPENT);
+    }
+    g=old;g.hull=0u;g.services.escape_pod=1u;
     assert(st_recovery_on_loss(&g) && g.scarab_status==ST_SCARAB_SPENT);
     assert(g.hull==st_game_hull_max(&g));
     puts("PASS: Scarab collision-safe placement, wormhole encounter, laser vulnerability, permanent-on-current-hull upgrade, repair, replacement and SRAM");
