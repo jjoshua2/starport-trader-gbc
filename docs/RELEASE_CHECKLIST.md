@@ -113,3 +113,7 @@ These checks remain unverified. Report any defects separately. They do not requi
 - [ ] Toggle route and tech views, select a quest, compare prices and return to the chart. Check the labels, price alignment and fuel figures.
 - [ ] Confirm the 18-cell bank interior, partial service redraw, ship quote and story/ending controls leave the surrounding art intact.
 - [ ] Check the Shipyard meters, cursor, service prices and return from the catalog and local map.
+
+## Legacy survey navigation (#444, achievement review only)
+
+- [ ] On the integrated cartridge, accept a survey, restart and cycle to it with Right on the galaxy map. Check the return marker, file the report and confirm the log no longer lists it. Check overlapping destinations with a campaign quest.

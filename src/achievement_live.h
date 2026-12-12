@@ -51,6 +51,8 @@ void st_ach_live_view(STAchView *view,const STGame *g) ST_ACH_BANKED;
 void st_ach_live_browse(const STGame *g) ST_ACH_BANKED;
 /* News entry requires a paid edition at the original offer port; the
  * quest log remains available after reading, even away from that port. */
+/* The published offer stays off the map until the player accepts it. */
+uint8_t st_ach_live_legacy_target(const STGame *g,uint8_t *report) ST_ACH_BANKED;
 uint8_t st_ach_live_legacy_available(const STGame *g,uint8_t from_news) ST_ACH_BANKED;
 uint8_t st_ach_live_legacy_open(const STGame *g,uint8_t from_news) ST_ACH_BANKED;
 uint8_t st_ach_live_legacy_view(const STGame *g,STLegacyAssignment *out) ST_ACH_BANKED;

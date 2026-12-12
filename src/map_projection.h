@@ -33,7 +33,11 @@ static inline uint8_t st_map_tech_code(const STGame *g,uint8_t world){
         (uint8_t)(1u+g->galaxy.systems[world].market.tech):ST_MAP_TECH_MIXED;
 }
 /* Destinations explicitly revealed by the existing quest log. */
+#ifdef ST_ACHIEVEMENT_REVIEW
+#define ST_MAP_QUEST_MAX 10u /* nine campaign destinations plus one survey */
+#else
 #define ST_MAP_QUEST_MAX 9u
+#endif
 uint8_t st_map_quest_targets(const STGame *g,uint8_t worlds[ST_MAP_QUEST_MAX]) ST_MAP_BANKED;
 uint8_t st_map_next_quest(const STGame *g,uint8_t previous,uint8_t forward) ST_MAP_BANKED;
 /* Known pre-contact charges only: no RNG, repairs or encounter prediction. */

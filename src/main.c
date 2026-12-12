@@ -931,7 +931,12 @@ static void press_flight(uint8_t key){
 #ifdef ST_ACHIEVEMENT_REVIEW
     }else if(st_main_page==PAGE_LEGACY){
         if(key & J_B)st_main_page=legacy_return;
-        else if(key==J_A && st_ach_live_legacy_action(&st_main_game)){mark_dirty();st_audio_play(ST_AUDIO_QUEST);}
+        else if(key==J_A && st_ach_live_legacy_action(&st_main_game)){
+            /* Filing may have removed the last card on the current page. */
+            st_main_quest_cursor=0u;
+            ST_PRECACHE_VALIDATE();
+            mark_dirty();st_audio_play(ST_AUDIO_QUEST);
+        }
 #endif
     }else if(st_main_page==PAGE_QUEST_LOG){
         uint8_t previous=st_main_quest_cursor;

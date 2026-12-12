@@ -217,6 +217,10 @@ uint8_t st_ach_live_plunder(STGame *g,uint8_t good,uint16_t quantity) ST_ACH_BAN
 static uint8_t legacy_safe(const STGame *g){
     return g && live_slot==st_sram_selected_slot() && !prepared && g->hull && !g->game_over && !g->encounter.active && !g->encounter.arrival_pending;
 }
+uint8_t st_ach_live_legacy_target(const STGame *g,uint8_t *report) ST_ACH_BANKED {
+    if(!legacy_safe(g) || !live.assignment.read)return ST_SYSTEMS;
+    return st_legacy_target(&live.assignment,report);
+}
 uint8_t st_ach_live_legacy_available(const STGame *g,uint8_t from_news) ST_ACH_BANKED {
     if(!legacy_safe(g) || !live.assignment.phase)return 0u;
     return from_news?(uint8_t)(g->news_paid && g->current==live.assignment.origin):live.assignment.read;

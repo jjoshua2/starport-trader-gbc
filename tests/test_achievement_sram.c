@@ -197,6 +197,17 @@ static void test_meltdown_awards(void){
     }
     puts("PASS: pod rescue, fatal meltdown and ordinary wormhole awards across contact and reload");
 }
+static void check_survey_map(uint8_t expected){
+    uint8_t worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(&game,worlds);
+    assert(n==(expected<ST_SYSTEMS?1u:0u));
+    if(n){
+        assert(worlds[0]==expected);
+        if(st_map_is_reachable(&game,expected)){
+            assert(st_map_next_quest(&game,game.current,1u)==expected);
+            assert(st_map_next_quest(&game,game.current,0u)==expected);
+        }
+    }
+}
 static void test_live_legacy(void){
     unsigned seed;
     STLegacyAssignment q;
@@ -256,17 +267,28 @@ static void test_live_legacy(void){
     assert(st_ach_live_legacy_open(&game,1u) && !st_ach_live_legacy_open(&game,1u));
     assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_OFFER && !strcmp(q.name,"MIRA VOSS"));
     assert(q.origin==origin && q.target==target);
+    check_survey_map(ST_SYSTEMS);
     st_ach_ui_fact_title(q.fact,title);assert(*title && !strcmp(title,st_ach_title(state.profile,q.fact)));
     assert(live_has(&game,ST_ACH_LEGACY_NEWS) && !live_has(&game,ST_ACH_LEGACY_QUEST));
     assert(st_ach_live_legacy_action(&game) && !st_ach_live_legacy_action(&game));
     assert(st_ach_live_save(&game,&scores));assert(st_ach_live_load(&game)==ST_RESTORE_OK);
     assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_ACCEPTED);
-    select_player(1u);assert(!st_ach_live_legacy_available(&game,0u) && !st_ach_live_legacy_action(&game));
+    check_survey_map(target);
+    {
+        uint8_t worlds[ST_MAP_QUEST_MAX];
+        game.campaign.moon_bought=1u;
+        assert(st_map_quest_targets(&game,worlds)==(target==ST_EVENT_UTOPIA?1u:2u));
+        assert(worlds[0]==ST_EVENT_UTOPIA);
+        game.campaign.moon_bought=0u;
+    }
+    select_player(1u);check_survey_map(ST_SYSTEMS);assert(!st_ach_live_legacy_available(&game,0u) && !st_ach_live_legacy_action(&game));
     select_player(0u);assert(st_ach_live_load(&game)==ST_RESTORE_OK);
     assert(travel_legacy(target,1u));assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_REPORT);
     assert(!st_ach_live_legacy_action(&game));
     assert(st_ach_live_save(&game,&scores));assert(st_ach_live_load(&game)==ST_RESTORE_OK);
+    check_survey_map(origin);
     assert(travel_legacy(origin,1u));
+    check_survey_map(origin);
     /* A report can cross the wealth threshold only until the next purchase. */
     game.credits+=1000000L-ST_LEGACY_REWARD-st_career_worth(&game);
     cash=game.credits;
@@ -281,6 +303,7 @@ static void test_live_legacy(void){
     assert(live_has(&game,ST_ACH_MILLIONAIRE));
     assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_DONE && live_has(&game,ST_ACH_LEGACY_QUEST));
     assert(!st_ach_live_legacy_action(&game) && game.credits==cash);
+    check_survey_map(ST_SYSTEMS);
     puts("PASS: real live legacy story, paid read, accept, actual round-trip, explicit single claim, slot guard and reload");
 }
 /* The victory location/purchase are fixtures. The actual completion API,
