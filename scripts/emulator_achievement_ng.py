@@ -266,6 +266,36 @@ def challenge(source, fixture):
 def smuggler(source, fixture):
     """Buy on a generated Anarchy world and verify the fitted hold after a cold boot."""
     from emulator_crew_test import select_shipyard
+    # Simulate a torn commit to resume the preceding patrol encounter.
+    # Both records were written by the real GBDK codec.
+    raw=bytearray(fixture.read_bytes())
+    offset=2*BANK
+    size=stride(raw[offset:])
+    index,_=newest(raw[offset:],size)
+    raw[offset+index*size]=0
+    with TemporaryDirectory(prefix='ng-patrol-') as tmp:
+        rom=Path(tmp)/'patrol.gbc'
+        shutil.copyfile(source,rom)
+        Path(f'{rom}.ram').write_bytes(raw)
+        p=boot(rom)
+        try:
+            select_bank(p,0,2)
+            press(p,'a',settle=1200)
+            expect(p,'POLICE PATROL','Inspection requested')
+            before=cartridge(p)
+            press(p,'a')
+            rows=expect(p,'95% hide cargo','Fine if caught')
+            assert rows[11].startswith('Fine '),rows
+            snap(p,'hold-inspect')
+            press(p,'b')
+            expect(p,'Inspection requested')
+            assert cartridge(p)==before
+            press(p,'a');press(p,'a',settle=600)
+            assert read_console_span(p,6).strip()=='Inspection cleared',screen_lines(p)
+            assert cartridge(p)!=before
+        finally:
+            p.stop(save=False)
+
     with TemporaryDirectory(prefix='ng-hold-') as tmp:
         rom=Path(tmp)/'hold.gbc'
         shutil.copyfile(source,rom)
@@ -280,7 +310,7 @@ def smuggler(source, fixture):
             press(p,'left')
             expect(p,'5 extra cargo bays')
             press(p,'up')
-            rows=expect(p,"Smuggler's hold",'Hide 1-2 goods: 95%','Review purchase')
+            rows=expect(p,"Smuggler's hold",'Hide 1-2 units: 95%','Review purchase')
             assert rows[3].endswith('6/6') and rows[6].endswith('19000'),rows
             snap(p,'hold')
             press(p,'a');expect(p,'Confirm purchase?')

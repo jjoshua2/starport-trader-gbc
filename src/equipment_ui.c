@@ -181,7 +181,7 @@ void st_draw_equipment_buy(const STGame *g,uint8_t cat,uint8_t cursor,uint8_t co
     index_row(0u,cursor,cat==ST_EQUIP_WEAPON?ST_BUYABLE_WEAPONS:cat==ST_EQUIP_SHIELD?ST_BUYABLE_SHIELDS:ST_GADGET_OFFERS(g));
 #ifdef ST_ACHIEVEMENT_REVIEW
     if(cat==ST_EQUIP_GADGET && g->career_extension[ST_NG_CAREER_BYTE])
-        label(12u,0u,item==ST_GADGET_SMUGGLER?"Hide 1-2 goods: 95%":"");
+        label(12u,0u,item==ST_GADGET_SMUGGLER?"Hide 1-2 units: 95%":"");
 #endif
     label(4u,0u,name(cat,item));
     effect(cat,item);

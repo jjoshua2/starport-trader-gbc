@@ -53,7 +53,7 @@ static void check_hold(void){
     check(!game.galaxy.systems[14].market.politics && game.galaxy.systems[14].market.tech==5u,47u);
     game.current=14u;st_game_mark_visited(&game,14u);st_game_quotes(&game);
     game.credits=50000UL;
-    check(st_sram_save_achievement_profile(2u,&game,&scores,&ach),48u);
+    /* Save the fitted patrol encounter first and the shop second. */
     bought=st_game_buy_equipment(&game,ST_EQUIP_GADGET,ST_GADGET_SMUGGLER);
     check(bought==ST_TRADE_OK && st_game_cargo_bays(&game)==17u,49u);
     credits=game.credits;
@@ -63,12 +63,28 @@ static void check_hold(void){
         game.galaxy.rng_state=i?2802362286UL:191089423UL;
         game.encounter.kind=ST_ENC_POLICE;game.encounter.active=1u;
         game.encounter.session.phase=ST_ENC_ACTIVE;
+        if(!i){
+            STEncounterSession *s=&game.encounter.session;
+            s->opponent.kind=ST_ENC_POLICE;s->difficulty=game.difficulty;
+            s->player.ship_type=game.ship_type;s->player.hull=s->player.max_hull=game.hull;
+            memcpy(s->player.weapon,game.weapon,sizeof(s->player.weapon));
+            memcpy(s->player.shield,game.shield,sizeof(s->player.shield));
+            s->opponent.ship=s->player;
+            game.encounter.arrival_pending=1u;
+            check(st_sram_save_achievement_profile(2u,&game,&scores,&ach),48u);
+            check(st_sram_load_achievement_profile(&game,&ach)==ST_RESTORE_OK && game.gadget[0]==ST_GADGET_SMUGGLER,57u);
+            game.encounter.arrival_pending=0u;
+        }
         fine=st_game_inspection_fine(&game);
         check(fine && st_game_can_conceal(&game),50u);
         check(st_game_encounter_action(&game,ST_ENC_ACTION_INSPECT)==
             (i?ST_ENC_OUTCOME_SEIZED:ST_ENC_OUTCOME_CLEARED),51u+i);
         check(game.credits==credits-(i?fine:0u) && st_game_hold(&game)==(i?0u:2u),53u+i);
     }
+    memset(&game.encounter,0,sizeof(game.encounter));
+    check(st_game_sell_equipment(&game,ST_EQUIP_GADGET,0u)==ST_TRADE_OK,58u);
+    game.credits=50000UL;
+    check(st_sram_save_achievement_profile(2u,&game,&scores,&ach),59u);
     check(st_sram_load_achievement_profile(&game,&ach)==ST_RESTORE_OK && game.gadget[0]<0,55u);
 }
 /* Seed two Classic wins for Impossible+ and four for the final skill
@@ -85,6 +101,8 @@ static void prepare_history(uint8_t slot,uint8_t wins){
     for(run=0u;run<=wins;run++){
         if(run==wins && wins==2u)
             check(st_game_new_commander_budget(&game,98014UL,2u,6u,5u,5u,5u,21u),33u);
+        else if(run==wins)
+            check(st_game_new_commander_budget(&game,97100UL+run,0u,9u,5u,5u,5u,24u),33u);
         else check(st_game_new(&game,97100UL+run,0u),33u);
         name[8]=(char)('A'+run);
         check(st_career_copy_name(game.commander_name,name),34u);
@@ -95,9 +113,8 @@ static void prepare_history(uint8_t slot,uint8_t wins){
             budget=21u;
             ach.discovered_core=ST_ACH_CORE_SCENARIOS;
             st_ach_record(&ach,ST_ACH_EXPERIMENT);
-        }else if(run==wins){game.commander_pilot=9u;budget=24u;}
+        }else if(run==wins)budget=24u;
         check(st_ach_capture_start(&ach,&game,budget),35u);
-        game.career_extension[ST_NG_CAREER_BYTE]=(budget>20u);
         if(run<wins || wins==4u){
             game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;
             game.days=200u;

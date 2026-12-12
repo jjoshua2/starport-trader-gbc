@@ -141,6 +141,10 @@ static uint8_t inspect(STGame *g){
     }
     if(st_reactor_active(g)){
         g->cargo_quests.reactor=0u;
+#ifdef ST_ACHIEVEMENT_REVIEW
+        /* Keep Silent Cargo evidence when the shipment is still aboard. */
+        if(!fine && contraband(g))return ST_ENC_OUTCOME_REACTOR_ONLY;
+#endif
         return ST_ENC_OUTCOME_SEIZED;
     }
     return fine?ST_ENC_OUTCOME_SEIZED:ST_ENC_OUTCOME_CLEARED;

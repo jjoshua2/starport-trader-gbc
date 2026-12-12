@@ -435,9 +435,16 @@ static void test_smuggler(void){
         assert(trial.cost_basis[ST_GOOD_BLASTERS]==(die<95u?123u:0u));
         assert(trial.cost_basis[ST_GOOD_CRYSTALS]==(die<95u?456u:0u));
         if(die==94u){
+            STAchAction action;
             trial=game;trial.cargo_quests.reactor=1u;
-            assert(st_game_encounter_action(&trial,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_SEIZED);
-            assert(!trial.cargo_quests.reactor && st_game_hold(&trial)==2u);
+            memset(&state,0,sizeof(state));state.cargo_proof=3u;
+            st_ach_action_capture(&action,&trial,ST_ACH_ACT_ENCOUNTER,0u);
+            assert(st_game_encounter_action(&trial,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_REACTOR_ONLY);
+            st_ach_action_commit(&state,&action,&trial,1u,ST_ENC_OUTCOME_REACTOR_ONLY,0);
+            assert(!trial.cargo_quests.reactor && st_game_hold(&trial)==2u && state.cargo_proof==3u);
+            trial=game;trial.cargo[ST_GOOD_BLASTERS]=trial.cost_basis[ST_GOOD_BLASTERS]=0u;
+            assert(st_game_encounter_action(&trial,ST_ENC_ACTION_INSPECT)==ST_ENC_OUTCOME_CLEARED);
+            assert(st_game_hold(&trial)==1u && trial.galaxy.rng_state==a);
         }
     }
     assert(count==100u);
