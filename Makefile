@@ -54,6 +54,15 @@ export QUEST_ART
 # reviews keep the legacy title unless explicitly opting in.
 TITLE_ART ?= $(QUEST_ART)
 export TITLE_ART
+# Include the Utopia descent on full-size story cartridges. Preserve the
+# independent old/new ROMs and compact builds used for comparisons.
+MOON_FINALE ?= $(QUEST_ART)
+export MOON_FINALE
+ifeq ($(ROM_BANKS):$(MOON_FINALE),256:1)
+ifeq (,$(findstring -DST_MOON_FINALE_PREVIEW,$(GBC_CPPFLAGS)))
+override GBC_CPPFLAGS += -DST_MOON_FINALE_PREVIEW
+endif
+endif
 # Enable verified planet-wide idle preparation on the full production
 # profile. Historical review builds retain their old feature selection;
 # LOCAL_PRECACHE=0 supplies a synchronous diagnostic/control cartridge.
@@ -163,6 +172,9 @@ override GBC_CPPFLAGS += -DST_UI_FONT_PREVIEW -DST_STORY_MEDIUM_HEADINGS -DST_WI
 # Explicit expectations, not inferred from the pixels under test. Dedicated
 # A/B scripts set their own per-variant environment as before.
 QUEST_TEST_ENV = STORY_FONT_REVIEW=1 STORY_WIDE_REVIEW=1 STORY_JAREK_REVIEW=1 STORY_EXPERIMENT_REVIEW=1 STORY_QUEST_OFFERS_REVIEW=1 $(foreach n,2 3 4 5 6 7 8 9 10,STORY_QUEST_BATCH$(n)_REVIEW=1)
+endif
+ifneq (,$(findstring -DST_MOON_FINALE_PREVIEW,$(GBC_CPPFLAGS)))
+QUEST_TEST_ENV += ST_TEST_MOON_FINALE=1
 endif
 # Explicit font-layout expectation for gameplay tests.
 ifneq (,$(findstring -DST_LOCAL_RESIDENT_FONT_PREVIEW,$(GBC_CPPFLAGS)))
@@ -718,6 +730,6 @@ MOON_FINALE_UPLOAD_FLAGS ?=
 # Both sides of this comparison must use the actual current production profile.
 MOON_FINALE_PROFILE = ROM_BANKS=256 QUEST_ART=1 TITLE_ART=1 LOCAL_PRECACHE=1 LOCAL_CHART_FAST=1 GALAXY_VISIT_CACHE=1 MARKET_DIRECT=1 NEWS_ROW=1 NEWS_SCAN=1
 test-moon-finale-review: $(CAREER_REPLAY_PLANNER)
-	$(MAKE) ROM=build/moon-finale-old.gbc $(MOON_FINALE_PROFILE) GBC_CPPFLAGS="$(GBC_CPPFLAGS)"
-	$(MAKE) ROM=build/moon-finale-$(MOON_FINALE_VARIANT).gbc $(MOON_FINALE_PROFILE) GBC_CPPFLAGS="$(GBC_CPPFLAGS) -DST_MOON_FINALE_PREVIEW $(MOON_FINALE_UPLOAD_FLAGS)"
+	$(MAKE) ROM=build/moon-finale-old.gbc $(MOON_FINALE_PROFILE) MOON_FINALE=0 GBC_CPPFLAGS="$(filter-out -DST_MOON_FINALE_PREVIEW,$(GBC_CPPFLAGS))"
+	$(MAKE) ROM=build/moon-finale-$(MOON_FINALE_VARIANT).gbc $(MOON_FINALE_PROFILE) MOON_FINALE=1 GBC_CPPFLAGS="$(GBC_CPPFLAGS) $(MOON_FINALE_UPLOAD_FLAGS)"
 	$(PYTHON) scripts/emulator_moon_finale_review.py build/moon-finale-old.gbc build/moon-finale-$(MOON_FINALE_VARIANT).gbc $(CAREER_REPLAY_PLANNER)

@@ -683,6 +683,9 @@ def capture_details(atlas):
         buttons(p, "select", "a")
         require(p, "YOUR MOON")
         atlas.effect(p, "moon", "a", "Claim a moon at Utopia", envelope=0x56)
+        # The fixed two-second audio capture can end during descent.
+        # Let the victory screen settle without recording more sound.
+        p.tick(120, render=False)
         require(p, "MOON CLAIMED")
     with atlas.session("--market-local-event") as p:
         music_off(p)
