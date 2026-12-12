@@ -59,6 +59,12 @@ static void prepare_impossible_plus(void){
         check(st_game_new(&game,97100UL+run,0u),33u);
         check(st_career_copy_name(game.commander_name,name),34u);
         st_ach_begin(&ach);
+        /* Slot 2 alone also seeds all four direct scenario choices so the
+         * controller test can inspect each card without writing a career. */
+        if(run==2u){
+            ach.discovered_core=ST_ACH_CORE_SCENARIOS;
+            st_ach_record(&ach,ST_ACH_EXPERIMENT);
+        }
         check(st_ach_capture_start(&ach,&game,20u),35u);
         memcpy(ach.acknowledged,ach.profile,ST_ACH_MASK_BYTES);
         check(st_sram_save_achievement_profile(2u,&game,&scores,&ach),36u);

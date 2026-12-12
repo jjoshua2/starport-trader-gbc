@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from emulator_defeat_test import boot, press, screen_lines, open_title_menu, open_hub_option, title_state, glyph_address, read_console_span
 from emulator_interrupted_save import select_bank, BANK, cartridge
+from build_briefings import encode
 
 OUT = Path('build/achievement-ui')
 OUT.mkdir(parents=True, exist_ok=True)
@@ -54,6 +55,63 @@ def rankings(p):
     expect(p, 'NG+ RANKINGS', 'Selected player')
 
 
+def mural(p, index):
+    data, attrs = encode(index)
+    start = glyph_address(p, 0)
+    assert bytes(p.memory[1, start:start+1920]) == data, index
+    for y in range(6):
+        offset = 0x9820 + y*32
+        assert bytes(p.memory[0, offset:offset+20]) == bytes(range(y*20, y*20+20)), (index,y)
+        assert bytes(p.memory[1, offset:offset+20]) == attrs[y*20:y*20+20], (index,y)
+    assert p.memory[0xff4f] & 1 == 0, "VBK not restored"
+
+
+def gallery(source, fixture):
+    """Inspect every illustration via real input with a disposable unlocked history."""
+    with TemporaryDirectory(prefix='ng-art-') as tmp:
+        rom=Path(tmp)/'brief.gbc'
+        shutil.copyfile(source,rom)
+        shutil.copyfile(fixture,Path(f'{rom}.ram'))
+        p=boot(rom)
+        try:
+            select_bank(p,0,2)
+            setup(p)
+            untouched=cartridge(p)
+            press(p,'up')
+            before=expect(p,'>LEVEL: NORMAL','SELECT: Level guide')
+            press(p,'select')
+            for i,title in enumerate(('NORMAL','HARD','IMPOSSIBLE','BEGINNER','EASY')):
+                scene=(i+2)%5
+                expect(p,title,'CLASSIC')
+                expect_footer(p,'Next','Back')
+                mural(p,scene)
+                snap(p,'guide-'+title.lower())
+                press(p,'a')
+            press(p,'left');expect(p,'EASY')
+            press(p,'right');expect(p,'NORMAL')
+            press(p,'b')
+            assert screen_lines(p)==before
+            press(p,'up');press(p,'right');press(p,'a')
+            expect(p,'HARD+ / REPLAY')
+            snap(p,'replay')
+            press(p,'b');press(p,'right')
+            for i,(rule,title) in enumerate((('Warzone','WARZONE'),('Trade Embargo','TRADE EMBARGO'),
+                                             ('Police State','POLICE STATE'),('Wormhole Net','WORMHOLE NETWORK'))):
+                press(p,'right')
+                before=expect(p,'>RULE: '+rule,'LEVEL: NORMAL')
+                press(p,'a')
+                expect(p,title,'CHALLENGE BRIEF')
+                mural(p,5+i)
+                expect_footer(p,'Continue','Edit')
+                snap(p,'rule-'+rule.lower().replace(' ','-'))
+                press(p,'b')
+                assert screen_lines(p)==before
+            assert cartridge(p)==untouched,'viewing guide or rule cards changed SRAM'
+            print('PASS: all Classic and unlocked scenario cards, exact native art, navigation and SRAM')
+        finally:
+            p.stop(save=False)
+
+
 def main(source, fixture):
     initial=fixture.read_bytes()
     assert len(initial)==4*BANK
@@ -76,6 +134,11 @@ def main(source, fixture):
             press(p,'up');press(p,'right');press(p,'right')
             expect(p,'>LEVEL: HARD','Moon unlocks IMP.')
             snap(p,'locked')
+            press(p,'select');press(p,'right')
+            expect(p,'IMPOSSIBLE','WIN A MOON TO UNLOCK')
+            press(p,'start');expect(p,'IMPOSSIBLE')
+            press(p,'b');press(p,'right');expect(p,'>LEVEL: HARD')
+            assert cartridge(p)==untouched, 'locked preview changed SRAM'
             press(p,'b');rankings(p);expect(p,'1. EMPTY');press(p,'b');press(p,'b')
             select_bank(p,1,0)
             setup(p)
@@ -145,18 +208,18 @@ def challenge(source, fixture):
             snap(p,'challenge-setup')
             press(p,'down');press(p,'right')
             expect(p,'>LEVEL: HARD','Fixed by challenge')
-            press(p,'a');rows=expect(p,'CHALLENGE BRIEF','Hard+ / Discovery','Level: HARD','Rules last all run.')
-            offered=rows[6];assert offered in ('WARZONE','TRADE EMBARGO','POLICE STATE'),rows
+            press(p,'a');rows=expect(p,'HARD+ / NEW SCENARIO','HARD / NG+ RANKS')
+            offered=rows[0];assert offered in ('WARZONE','TRADE EMBARGO','POLICE STATE'),rows
             expect_footer(p,'Continue','Edit');snap(p,'challenge-brief')
             p.button_press('start');p.tick(120);p.button_release('start');p.tick(30)
-            expect(p,'CHALLENGE BRIEF',offered)
+            expect(p,'HARD+ / NEW SCENARIO',offered)
             press(p,'b');expect(p,'NEW COMMANDER','>LEVEL: HARD')
-            press(p,'a');expect(p,'CHALLENGE BRIEF',offered)
+            press(p,'a');expect(p,'HARD+ / NEW SCENARIO',offered)
             press(p,'a');rows=expect(p,'UNUSED SKILL POINTS','Bonus points stay');assert 'THE PURIST' not in rows
             press(p,'a');expect(p,'START A NEW CAREER')
             press(p,'b');expect(p,'NEW COMMANDER','>LEVEL: HARD')
             assert cartridge(p)==untouched,'cancelled challenge changed SRAM'
-            press(p,'a');expect(p,'CHALLENGE BRIEF',offered)
+            press(p,'a');expect(p,'HARD+ / NEW SCENARIO',offered)
             press(p,'a');expect(p,'UNUSED SKILL POINTS')
             press(p,'a');expect(p,'START A NEW CAREER')
             press(p,'a',settle=6000);expect(p,'Credits: 1000','SELECT: PORT INFO')
@@ -174,8 +237,8 @@ def challenge(source, fixture):
             press(p,'up');press(p,'up');press(p,'right');expect(p,'>RULE: Hard+')
             press(p,'right');expect(p,'>RULE: '+{'WARZONE':'Warzone','TRADE EMBARGO':'Trade Embargo','POLICE STATE':'Police State'}[offered])
             press(p,'a');expect(p,'CHALLENGE BRIEF',offered);press(p,'b');press(p,'left')
-            press(p,'a');rows=expect(p,'CHALLENGE BRIEF','Hard+ / Discovery')
-            assert rows[6]!=offered,rows
+            press(p,'a');rows=expect(p,'HARD+ / NEW SCENARIO')
+            assert rows[0]!=offered,rows
             print('PASS: actual Hard+ briefing, held START/cancel safety, immutable offer, saved scenario ranking, discovered choice and nonrepeating offer after cold reboot')
         finally:
             p.stop(save=False)
@@ -201,8 +264,8 @@ def impossible_plus(source, fixture):
             expect_footer(p,'Review','Back');snap(p,'impossible-plus-setup')
             press(p,'down');press(p,'left')
             expect(p,'>LEVEL: IMPOSSIBLE','Fixed by challenge')
-            press(p,'a');expect(p,'CHALLENGE BRIEF','Impossible+','IMPOSSIBLE+',
-                                'Level: IMPOSSIBLE','Rules last all run.')
+            press(p,'a');expect(p,'CHALLENGE BRIEF','IMPOSSIBLE+','IMPOSSIBLE NG+ RANKS')
+            mural(p,9)
             expect_footer(p,'Continue','Edit');snap(p,'impossible-plus-brief')
             press(p,'a');rows=expect(p,'UNUSED SKILL POINTS','Used: 20/22','2 points unused','Bonus points stay')
             assert 'THE PURIST' not in rows,rows
@@ -233,6 +296,7 @@ def impossible_plus(source, fixture):
 
 
 if __name__=='__main__':
+    gallery(Path(sys.argv[1]),Path(sys.argv[2]))
     main(Path(sys.argv[1]),Path(sys.argv[2]))
     challenge(Path(sys.argv[1]),Path(sys.argv[2]))
     impossible_plus(Path(sys.argv[1]),Path(sys.argv[2]))

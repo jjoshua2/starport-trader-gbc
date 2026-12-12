@@ -102,6 +102,7 @@ char st_main_setup_name[ST_SCORE_MAX_NAME+1u];
 #ifdef ST_ACHIEVEMENT_REVIEW
 uint8_t st_main_setup_budget=20u,st_main_setup_max_difficulty=3u;
 uint8_t st_main_setup_choices=1u,st_main_setup_choice,st_main_setup_scenario;
+uint8_t st_main_guide_level;
 static uint32_t setup_scenario_seed;
 static uint8_t setup_scenario_seed_valid;
 static void refresh_setup_limits(void){
@@ -478,8 +479,14 @@ static void enter_port_map(uint8_t local){
     st_main_page=PAGE_MAP;st_main_jump_mode=0u;st_main_map_local=local;st_map_view_reset();
     if(!route_target(st_main_game.current,st_main_target)){st_main_target=st_main_game.current;choose_target(1);}
 }
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* Keep the expanded setup and flight handlers within SDCC's optimizer budget. */
+static void press_flight(uint8_t key);
+#endif
 static void press(uint8_t key){
+#ifndef ST_ACHIEVEMENT_REVIEW
     uint8_t limit;
+#endif
 #ifdef ST_ACHIEVEMENT_REVIEW
     if(st_main_page==PAGE_NG_RANKINGS){if(key&J_B){st_main_page=PAGE_RANKINGS;draw();}return;}
     if(st_main_page==PAGE_RANKINGS && key==J_RIGHT){st_main_page=PAGE_NG_RANKINGS;draw();return;}
@@ -642,6 +649,20 @@ static void press(uint8_t key){
         draw();return;
     }
 #ifdef ST_ACHIEVEMENT_REVIEW
+    /* Preview even locked levels without changing the actual allocation. */
+    if(st_main_page==PAGE_SETUP && (key&J_SELECT) && st_main_setup_selection==4u){
+        st_main_guide_level=st_ach_setup_level(st_main_setup_choice,st_main_setup_difficulty);
+        st_main_page=PAGE_LEVEL_GUIDE;
+        draw();return;
+    }
+    if(st_main_page==PAGE_LEVEL_GUIDE){
+        if(key&J_B)st_main_page=PAGE_SETUP;
+        else if(key==J_LEFT)st_main_guide_level=st_main_guide_level?st_main_guide_level-1u:4u;
+        else if(key==J_A || key==J_RIGHT){
+            if(++st_main_guide_level>=5u)st_main_guide_level=0u;
+        }else return;
+        draw();return;
+    }
     if(st_main_page==PAGE_CHALLENGE_CONFIRM){
         if(key & J_B){st_main_page=PAGE_SETUP;draw();}
         else if(key==J_A){
@@ -749,6 +770,12 @@ static void press(uint8_t key){
         draw();
         return;
     }
+#ifdef ST_ACHIEVEMENT_REVIEW
+    press_flight(key);
+}
+static void press_flight(uint8_t key){
+    uint8_t limit;
+#endif
     if(st_main_page==PAGE_ENCOUNTER){
         uint8_t actions[4],count,act,i;
         if(key & J_START){

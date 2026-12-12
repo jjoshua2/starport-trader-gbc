@@ -10,7 +10,7 @@ void st_draw_score_percent(int32_t points) __banked;
 #ifdef ST_ACHIEVEMENT_REVIEW
 /* Bridge to the standard circular action footer until the shared
  * trade-panel controls land on main. No caller-bank string pointers. */
-enum { ST_SETUP_FOOTER_BLOCKED,ST_SETUP_FOOTER_REVIEW,ST_SETUP_FOOTER_CONFIRM,ST_SETUP_FOOTER_UNUSED };
+enum { ST_SETUP_FOOTER_BLOCKED,ST_SETUP_FOOTER_REVIEW,ST_SETUP_FOOTER_CONFIRM,ST_SETUP_FOOTER_UNUSED,ST_SETUP_FOOTER_GUIDE };
 void st_draw_setup_action_footer(uint8_t prompt) __banked;
 void st_draw_challenge_brief(void) __banked;
 #endif
