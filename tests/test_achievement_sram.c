@@ -214,6 +214,26 @@ static void test_live_legacy(void){
     assert(st_sram_save_achievement_profile(0u,&game,&scores,&state));
     assert(st_save_find_achievement_story(&story,ram[0],"ORION VALE",&fact) && !strcmp(story.name,"MIRA VOSS"));
     assert(!st_save_find_achievement_story(&story,ram[0],"MIRA VOSS",&fact));
+    {
+        const uint8_t classic[4]={5,5,5,5},extra[4]={6,5,5,5};
+        unsigned distance;
+        assert(st_ach_live_create(&game,100000u,2u,extra,"ORION VALE"));
+        assert(st_ach_live_news(&game)==ST_TRADE_OK && st_ach_live_legacy_open(&game,1u));
+        assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_OFFER && st_ach_live_legacy_paid());
+        distance=st_travel_distance(&game.galaxy.systems[q.origin],&game.galaxy.systems[q.target]);
+        assert(distance==8u && distance<=game.fuel && 2u*distance>game.fuel);
+        assert(st_ach_live_legacy_action(&game) && travel_legacy(q.target,1u));
+        assert(game.fuel<distance && st_game_refuel(&game,(uint8_t)distance)==ST_TRADE_OK);
+        assert(travel_legacy(q.origin,1u));
+        assert(st_ach_live_create(&game,100006u,2u,classic,"ORION VALE"));
+        assert(st_ach_live_news(&game)==ST_TRADE_OK && st_ach_live_legacy_open(&game,1u));
+        assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_OFFER && !st_ach_live_legacy_paid());
+        assert(st_ach_live_legacy_action(&game));
+        assert(travel_legacy(q.target,1u) && travel_legacy(q.origin,1u));
+        cash=game.credits;
+        assert(st_ach_live_legacy_action(&game) && game.credits==cash);
+        assert(live_has(&game,ST_ACH_LEGACY_QUEST) && !st_ach_live_legacy_action(&game));
+    }
     /* Find a naturally generated route that the ordinary engine survives.
      * The real command wrapper then executes the same route. */
     for(seed=97002u;seed<97102u;seed++){
@@ -223,7 +243,11 @@ static void test_live_legacy(void){
         origin=state.assignment.origin;target=state.assignment.target;loaded=game;
         if(travel_legacy(target,0u) && travel_legacy(origin,0u)){game=loaded;break;}
     }
-    assert(seed<97102u);st_ach_live_start(&game);
+    {
+        const uint8_t extra[4]={6,5,5,5};
+        assert(seed<97102u && st_ach_live_create(&game,seed,0u,extra,"ORION VALE"));
+        assert(st_ach_live_legacy_paid());
+    }
     assert(!st_ach_live_legacy_available(&game,1u) && !st_ach_live_legacy_available(&game,0u));
     assert(!st_ach_live_legacy_open(&game,1u) && !st_ach_live_legacy_action(&game));
     assert(st_ach_live_save(&game,&scores));

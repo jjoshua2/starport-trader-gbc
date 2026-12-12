@@ -9,6 +9,10 @@ The December 3, 2026 software-accepted playtest checkpoint is merged main `5874e
 
 Use the package's **tested merge SHA**, not the different but tree-identical main commit, when matching the acceptance record. See issue #1 for later candidates. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Neither the experimental permanent-double-speed branch nor the opt-in moon finale is in this checkpoint; later runtime changes require exact combined acceptance again. No physical acceptance or public v1 release is implied.
 
+## Legacy surveys and scenario reports (achievement review only)
+
+- [ ] On Chromatic, file a Classic report without a cash award, refuel on a longer NG+ survey and verify a single payment across restart. Compare Police State and Warzone activity text, colors and meters with encounter rules.
+
 ## Smuggler's hold (integrated NG+ only)
 
 - [ ] On hardware, compare a 20-point Classic run and a bonus-point career on the same winning profile. Check the sixth gadget at a tech-5 Anarchy shop, the receipt after power cycling, the inspection warning for two controlled units and the ordinary warning for three. Verify the other profiles stay untouched.

@@ -54,6 +54,7 @@ void st_ach_live_browse(const STGame *g) ST_ACH_BANKED;
 uint8_t st_ach_live_legacy_available(const STGame *g,uint8_t from_news) ST_ACH_BANKED;
 uint8_t st_ach_live_legacy_open(const STGame *g,uint8_t from_news) ST_ACH_BANKED;
 uint8_t st_ach_live_legacy_view(const STGame *g,STLegacyAssignment *out) ST_ACH_BANKED;
+uint8_t st_ach_live_legacy_paid(void) ST_ACH_BANKED;
 uint8_t st_ach_live_legacy_action(STGame *g) ST_ACH_BANKED;
 void st_ach_draw_legacy(const STGame *g) ST_ACH_BANKED;
 /* Quiet-time notification controller. No SRAM or game mutation per frame.

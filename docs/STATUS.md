@@ -2,6 +2,10 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## Legacy surveys and scenario reports (achievement review only)
+
+Classic surveys now grant badges without credits. Bonus-point and scenario careers retain a single 600-credit payment. The nearest reachable survey can require refueling. Port Report activity uses the encounter modifiers, including level 8 pirates on a full gauge.
+
 ## Smuggler's hold (#64, integrated NG+ only)
 
 After a completed Utopia victory on the selected profile, start with

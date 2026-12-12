@@ -10,6 +10,7 @@ from emulator_achievement_integrated import port_notice, visible_map
 from achievement_screen import achievement_rows
 from build_briefings import encode
 from profile_startup import symbols
+from emulator_port_test import GOVERNMENT_NAMES, assert_port_instruments
 
 OUT = Path('build/achievement-ui')
 OUT.mkdir(parents=True, exist_ok=True)
@@ -203,6 +204,25 @@ def main(source, fixture):
             p.stop(save=False)
 
 
+def scenario_report(p, rule):
+    # Baseline government activity in original_market.c order.
+    base = ((0,7),(3,2),(6,4),(4,3),(6,2),(7,7),(3,2),(4,5),(7,7),
+            (1,6),(7,0),(4,3),(2,1),(2,5),(1,1),(6,3),(6,1))
+    labels = ("Absent","Minimal","Few","Some","Moderate","Many","Abundant","Swarms","Extreme")
+    press(p,'select')
+    rows=expect(p,'PORT REPORT')
+    police,pirates=base[GOVERNMENT_NAMES.index(rows[2])]
+    if rule=='POLICE STATE':
+        police=min(7,police+2) if police else 0
+        pirates//=2
+    elif rule in ('WARZONE','IMPOSSIBLE+') and pirates>=4:
+        pirates+=1
+    expect(p,f'Police {police}: {labels[police]}',f'Pirates {pirates}: {labels[pirates]}')
+    assert_port_instruments(p)
+    press(p,'b')
+    expect(p,'SELECT: PORT INFO')
+
+
 def challenge(source, fixture):
     initial=fixture.read_bytes()
     with TemporaryDirectory(prefix='ng-challenge-') as tmp:
@@ -245,6 +265,7 @@ def challenge(source, fixture):
             assert cartridge(p)[BANK:]==initial[BANK:],'challenge modified another family profile'
             p.stop();p=boot(rom)
             press(p,'a',settle=1200);expect(p,'Credits: 1000','SELECT: PORT INFO')
+            scenario_report(p,offered)
             open_hub_option(p,'CAREER');press(p,'a');expect(p,'CONFIRM RETIREMENT')
             press(p,'a',settle=1200);expect(p,'CAREER COMPLETE')
             press(p,'b',settle=300);rankings(p)
@@ -393,6 +414,7 @@ def impossible_plus(source, fixture):
             press(p,'a',settle=6000);expect(p,'Credits: 1000','SELECT: PORT INFO')
             p.stop();p=boot(rom)
             press(p,'a',settle=1200);expect(p,'Credits: 1000','SELECT: PORT INFO')
+            scenario_report(p,'IMPOSSIBLE+')
             open_hub_option(p,'CAREER');press(p,'a');expect(p,'CONFIRM RETIREMENT')
             press(p,'a',settle=1200);expect(p,'CAREER COMPLETE')
             press(p,'b',settle=300);rankings(p)

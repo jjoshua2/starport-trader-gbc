@@ -69,6 +69,8 @@ int main(void){
         s=base;
         assert(st_game_new(&g,seed,0u));
         assert(st_career_copy_name(g.commander_name,"ORION VALE"));
+        ++g.commander_pilot;
+        assert(st_ach_capture_start(&s,&g,21u));
         if(!st_legacy_offer(&s,&g,ram))continue;
         origin=s.assignment.origin;target=s.assignment.target;
         prior=g;
