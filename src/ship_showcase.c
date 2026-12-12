@@ -24,7 +24,8 @@ static void amount(uint32_t value){
 }
 void st_draw_ship_showcase(const STGame *g,uint8_t hull) ST_GAME_BANKED {
     const STShipType *s=&st_shiptypes[hull];
-    int32_t delta=st_game_ship_delta(g,hull);
+    int32_t delta;
+    uint8_t status=st_game_ship_offer(g,hull,st_game_ship_transfer_mask(g,hull),&delta);
     uint8_t role=ST_UI_INFO;
     /* Tribbles reduce only the old base hull valuation (75% to 25%),
      * not the equipment, cargo or final transaction amount. */
@@ -63,8 +64,8 @@ void st_draw_ship_showcase(const STGame *g,uint8_t hull) ST_GAME_BANKED {
         if(delta<0){printf("Refund: ");amount((uint32_t)(-delta));role=ST_UI_GOOD;}
         else{
             printf("Cost: ");amount((uint32_t)delta);
-            if(delta>0 && g->debt)warning="REPAY DEBT FIRST";
-            else if(delta>0 && st_game_spendable(g)<(uint32_t)delta)warning="NOT ENOUGH CREDITS";
+            if(status==ST_TRADE_DEBT)warning="REPAY DEBT FIRST";
+            else if(status==ST_TRADE_NO_FUNDS)warning=g->credits>=(uint32_t)delta?"FEES RESERVED":"NOT ENOUGH CREDITS";
         }
         if(!warning && !st_game_ship_gear_fits(g,hull))warning="Some gear sold";
     }

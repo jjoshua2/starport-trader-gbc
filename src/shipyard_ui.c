@@ -32,7 +32,9 @@ void st_draw_ship_offer(const STGame *g,uint8_t chosen_ship,uint8_t confirm,uint
         uint8_t owned=st_game_ship_transfer_mask(g,g->ship_type);
         uint8_t choosing=(uint8_t)(confirm && owned);
         uint8_t pests=(uint8_t)(chosen_ship!=g->ship_type && st_tribbles(g)!=0u);
-        int32_t delta=choosing ? st_game_ship_delta_selected(g,chosen_ship,ship_keep) : st_game_ship_delta(g,chosen_ship);
+        uint8_t keep=choosing?ship_keep:st_game_ship_transfer_mask(g,chosen_ship);
+        int32_t delta;
+        uint8_t status=st_game_ship_offer(g,chosen_ship,keep,&delta);
         gotoxy(0,3);printf("SHIP %u / 10",(unsigned)(chosen_ship+1u));
         gotoxy(0,4);printf("%s",ship->name);
         /* Row 5 has twelve text cells before the optional hull art. */
@@ -63,7 +65,10 @@ void st_draw_ship_offer(const STGame *g,uint8_t chosen_ship,uint8_t confirm,uint
         gotoxy(0,12);printf("Needs tech %u",(unsigned)ship->min_tech);
         gotoxy(0,13);printf("Crew berths: %u",(unsigned)st_crew_capacity(chosen_ship));
         gotoxy(0,14);printf("Cr: ");print_credits(g->credits);
-        if(!choosing && !st_game_ship_gear_fits(g,chosen_ship)){gotoxy(0,15);printf("Some gear sold");}
+        gotoxy(0,15);
+        if(status==ST_TRADE_NO_FUNDS)printf(g->credits>=(uint32_t)delta?"FEES RESERVED":"NOT ENOUGH CREDITS");
+        else if(status==ST_TRADE_DEBT)printf("REPAY DEBT FIRST");
+        else if(!choosing && !st_game_ship_gear_fits(g,chosen_ship))printf("Some gear sold");
         gotoxy(0,16);
         if(confirm)printf("A: CONFIRM TRADE");
         else printf("SEL: SHOWROOM");

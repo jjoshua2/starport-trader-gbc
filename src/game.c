@@ -260,7 +260,9 @@ static int32_t bank_net_worth(const STGame *g){
 }
 uint32_t st_game_available_loan(const STGame *g) ST_GAME_BANKED {
     STBank bank=bank_snapshot(g);
-    return st_bank_available_loan(&bank,bank_net_worth(g));
+    uint32_t limit=st_bank_available_loan(&bank,bank_net_worth(g));
+    uint32_t room=ST_MAX_CREDITS-g->credits;
+    return limit<room?limit:room;
 }
 uint32_t st_game_borrow(STGame *g,uint32_t requested) ST_GAME_BANKED {
     STBank bank=bank_snapshot(g);

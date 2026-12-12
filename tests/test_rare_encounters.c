@@ -139,6 +139,32 @@ static void test_marie(void){
     assert(st_game_encounter_action(&g,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_ADVANCED && !g.encounter.active);
     assert(!st_rare_eligible(&g,ST_ENC_MARIE));
 }
+static void test_marie_orbit_sale(void){
+    uint8_t sold,i;
+    /* This route has Marie, a buyer, two passing traders and a seller. */
+    fresh(2u);st_game_set_police_score(&g,-6);
+    g.current=5u;st_game_quotes(&g);g.galaxy.rng_state=0xe918ace4UL;
+    st_game_begin_encounter_route(&g);
+    assert(g.encounter.kind==ST_ENC_MARIE);
+    for(i=0u;i<2u;i++)assert(st_game_encounter_action(&g,ST_ENC_ACTION_LOOT)==ST_ENC_OUTCOME_SALVAGED);
+    assert(st_game_encounter_action(&g,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_ADVANCED);
+    assert(g.marie_pending && st_game_encounter_trade_limit(&g,ST_ENC_ACTION_SELL,ST_GOOD_CRYSTALS)==2u);
+    old=g;
+    for(sold=1u;sold<=2u;sold++){
+        g=old;
+        assert(st_game_encounter_trade_amount(&g,ST_ENC_ACTION_SELL,ST_GOOD_CRYSTALS,sold)==ST_ENC_OUTCOME_TRADED);
+        assert(g.cargo[ST_GOOD_CRYSTALS]==2u-sold && g.marie_pending==(sold==1u));
+        for(i=0u;i<2u;i++){
+            assert(g.encounter.kind==ST_ENC_TRADER);
+            assert(st_game_encounter_action(&g,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_ADVANCED);
+        }
+        /* A new purchase cannot revive customs after all the loot was sold. */
+        assert(st_game_encounter_trade(&g,ST_ENC_ACTION_BUY,ST_GOOD_CRYSTALS)==ST_ENC_OUTCOME_TRADED);
+        assert(g.cargo[ST_GOOD_CRYSTALS]==3u-sold);
+        if(sold==1u)assert(g.encounter.active && g.encounter.kind==ST_ENC_CUSTOMS);
+        else assert(!g.encounter.active && !g.encounter.arrival_pending);
+    }
+}
 static void start_customs(uint8_t difficulty){
     fresh(difficulty);
     g.weapon[0]=2;
@@ -219,7 +245,8 @@ static void test_selection(void){
     for(i=0u;i<10000u;i++)assert(st_rare_pick(&g)==ST_ENC_NONE);
 }
 int main(void){
-    test_active_tonic_save();test_visited_save();test_captains();test_tonic();test_marie();test_customs_hostile();test_selection();
+    test_active_tonic_save();test_visited_save();test_captains();test_tonic();
+    test_marie();test_marie_orbit_sale();test_customs_hostile();test_selection();
     puts("PASS: six rare encounters, one-time offers, equipment exchange, skill tonic limits, Marie loot/customs and SRAM");
     return 0;
 }

@@ -131,6 +131,15 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.hull=25u;
         st_game_mark_visited(&game,world);
         st_game_quotes(&game);
+    } else if (!strcmp(type,"--reserve-ship") || !strcmp(type,"--reserve-gear") ||
+               !strcmp(type,"--reserve-exact")) {
+        /* Trader 5. The current premium is 22, Firefly 46, Cloaking 210. */
+        game.galaxy.systems[game.current].market.tech=7u;
+        game.services.escape_pod=game.services.insurance=1u;
+        game.preferences|=ST_PREF_RESERVE;
+        game.credits=!strcmp(type,"--reserve-gear")?95209UL:
+                     !strcmp(type,"--reserve-exact")?14796UL:14795UL;
+        st_game_quotes(&game);
     } else if (!strcmp(type,"--dock-upgrade")) {
         game.galaxy.systems[game.current].market.tech=7u;
         game.credits=500000UL;

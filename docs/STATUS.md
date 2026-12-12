@@ -8,6 +8,12 @@ The wave channel refreshes its length counter on ties. The emulator checks the s
 
 The [audio coverage notes](AUDIO_COVERAGE.md) describe the eight new arrangements and 53 effects. Menu feedback waits for the action result. A temporary fixed-ROM VBlank routine carries longer cues through redraws. Normal-speed tests measured 12 frames for direct resume and 9 for the Moon offer. Local emulator checks cover music, muting, preferences, combat cancellation, endings, transactions, crew, navigation, held scrolling, safety alerts, arrival sounds, patrols, rare contacts, quest outcomes and equipment-specific attacks. The physical speaker and headphone listening checks remain open.
 
+## Shipyard and orbital trading
+
+The shipyard checks Reserve Fees against the ship and gear leaving the dock. The showroom, confirmation and equipment screens identify when fees block a purchase. The bank and shipyard quote only credits that fit in the account. Selling the last Marie Celeste crystals in flight cancels the pending customs stop, even if the commander buys more later that flight.
+
+Host regressions and a PyBoy shipyard check cover these cases. The controller test compares all four SRAM banks after refused purchases and checks the 46 credits left by an exactly funded Firefly purchase. Physical cartridge verification remains open.
+
 ## Pending visual candidate: quest log (#408)
 
 The owner selected the shadowed chamfer with twin highlights (G) and the continuous divider with faded ends. All 13 illustrations reuse the original twelve tiles per scene. The divider changes shade in the open space after the distance and dims beneath TRACKED. The emulator checks the exact rule pixels and glyph descenders as well as the controller, tracking and save contracts. The packed quest renderer remains in bank 24 and the voyage renderer in bank 21. Review the new ROM captures, bank budget and latency before acceptance. Physical Chromatic review is still outstanding.

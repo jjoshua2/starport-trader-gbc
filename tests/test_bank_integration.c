@@ -18,6 +18,14 @@ static uint8_t near_world(void){
 int main(void){
     uint32_t prev_cash;
     uint8_t dest;
+    /* A loan quote must fit in the same wallet as its disbursement. */
+    assert(st_game_new(&g,313177u,2u));
+    g.credits=ST_MAX_CREDITS-1u;
+    assert(st_game_available_loan(&g)==1u);
+    assert(st_game_borrow(&g,500u)==1u && g.debt==1u);
+    assert(g.credits==ST_MAX_CREDITS && st_game_available_loan(&g)==0u);
+    assert(st_game_borrow(&g,500u)==0u && g.debt==1u);
+    assert(st_game_repay(&g,1u)==1u && st_game_available_loan(&g)==1u);
     assert(st_game_new(&g,313177u,2u));
     assert(g.debt==0u);
     assert(st_game_available_loan(&g)>=1000u);
