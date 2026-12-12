@@ -595,7 +595,20 @@ def check_rare(build_rom, planner, out):
                 assert any("Alien Crystals: 4" in row for row in screen_lines(emulator))
                 press(emulator, "a", settle=1200)  # PASS (selection resets after loot)
                 assert "CUSTOMS POLICE" in screen_lines(emulator)
-                press(emulator, "a", settle=1200)  # surrender
+                from emulator_interrupted_save import cartridge
+                before = cartridge(emulator)
+                contact = screen_lines(emulator)
+                press(emulator, "a")
+                rows = screen_lines(emulator)
+                assert rows[10:13] == ["Lose Alien Crystals", "No fine", "A ACCEPT? B CANCEL"], rows
+                assert rows[17] == "Record to Dubious" and cartridge(emulator) == before, rows
+                emulator.screen.image.save(out / "campaign-customs.png")
+                press(emulator, "b")
+                assert screen_lines(emulator) == contact and cartridge(emulator) == before
+                press(emulator, "a")
+                assert screen_lines(emulator) == rows
+                press(emulator, "a", settle=1200)
+                assert "Cargo confiscated" in screen_lines(emulator), screen_lines(emulator)
             assert "SPACE ENCOUNTER" not in screen_lines(emulator), screen_lines(emulator)
             emulator.stop()
             emulator = boot(rom)

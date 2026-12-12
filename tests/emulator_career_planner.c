@@ -710,7 +710,6 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         uint8_t meltdown=(uint8_t)(!strncmp(action,"meltdown-",9u));
         uint8_t pod=(uint8_t)(meltdown && strstr(action,"-pod")!=NULL);
         game.galaxy.systems[game.current].market.politics=12u; /* Blasters illegal, bribe permitted. */
-        game.encounter.active=1u;
         if(!strcmp(action,"inspect") || !strcmp(action,"bribe") || !strcmp(action,"bribe-poor")){
             kind=ST_ENC_POLICE;
             if(strcmp(action,"inspect")){
@@ -718,6 +717,41 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                 game.cost_basis[ST_GOOD_BLASTERS]=675u;
                 if(!strcmp(action,"bribe-poor"))game.credits=99u;
             }
+        }else if(!strcmp(action,"inspect-reactor") || !strcmp(action,"customs-reactor")){
+            kind=ST_ENC_POLICE;
+            game.cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
+            game.cargo_quests.reactor=5u;
+            if(!strcmp(action,"customs-reactor")){
+                game.rare_seen=1u;game.days=11u;
+                game.cargo[ST_GOOD_CRYSTALS]=1u;
+            }
+        }else if(!strcmp(action,"inspect-wild")){
+            /* Dubious is still eligible for inspection. Impounding the
+             * Blasters shifts the subsequent arrest to a 6% assessment. */
+            kind=ST_ENC_POLICE;
+            game.ship_type=ST_SHIP_GRASSHOPPER;
+            game.hull=st_shiptypes[game.ship_type].hull_strength;
+            game.fuel=st_shiptypes[game.ship_type].fuel_tanks;
+            game.weapon[0]=1;
+            game.wild.location=ST_EVENT_NO_LOCATION;game.wild.status=1u;
+            game.credits=1000000UL;
+            game.cargo[ST_GOOD_BLASTERS]=1u;
+            game.cost_basis[ST_GOOD_BLASTERS]=675u;
+            st_game_set_police_score(&game,-5);
+            s->police_record=game.police_score;
+        }else if(!strcmp(action,"yield")){
+            kind=ST_ENC_POLICE;
+            st_game_set_police_score(&game,-42);
+            s->police_record=game.police_score;
+        }else if(!strcmp(action,"artifact")){
+            uint8_t world;
+            kind=ST_ENC_MANTIS;
+            for(world=0u;world<ST_SYSTEMS;world++){
+                game.current=world;
+                if(st_campaign_event(&game)==ST_EVENT_ARTIFACT_PICKUP)break;
+            }
+            if(world==ST_SYSTEMS || st_campaign_accept(&game)!=ST_TRADE_OK)return 1;
+            st_game_mark_visited(&game,world);st_game_quotes(&game);
         }else if(!strcmp(action,"surrender") || !strcmp(action,"blackmail") || !strcmp(action,"blackmail-poor")){
             kind=ST_ENC_PIRATE;
             if(!strcmp(action,"surrender")){
@@ -737,10 +771,12 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
             if(direction==ST_ENC_ACTION_BUY)s->opponent.cargo[ST_GOOD_WATER]=2u;
             else {game.cargo[ST_GOOD_WATER]=2u;game.cost_basis[ST_GOOD_WATER]=50u;}
         }else return 1;
+        game.encounter.active=1u;
         game.encounter.kind=s->opponent.kind=kind;
-        s->hostile=kind==ST_ENC_PIRATE;
+        if(!strcmp(action,"customs-reactor"))game.encounter.kind=ST_ENC_CUSTOMS;
+        s->hostile=kind==ST_ENC_PIRATE || kind==ST_ENC_MANTIS || !strcmp(action,"yield");
         s->difficulty=game.difficulty;
-        s->opponent.ship.ship_type=ST_SHIP_GNAT;
+        s->opponent.ship.ship_type=kind==ST_ENC_MANTIS?ST_SHIP_MANTIS:ST_SHIP_GNAT;
         s->opponent.ship.hull=s->opponent.ship.max_hull=100u;
         s->player.hull=s->player.max_hull=game.hull;
         memset(s->opponent.gadget,-1,sizeof(s->opponent.gadget));

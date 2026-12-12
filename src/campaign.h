@@ -71,6 +71,9 @@ void st_campaign_advance(STGame *g) ST_GAME_BANKED;
 void st_campaign_wild_init(STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_wild_valid(const STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_wild_armed(const STGame *g) ST_GAME_BANKED;
+/* Include any pending inspection fine in the total charge. */
+typedef struct { uint32_t fine; uint16_t days; } STArrestQuote;
+void st_campaign_arrest_quote(const STGame *g,uint16_t inspection,STArrestQuote *quote) ST_GAME_BANKED;
 void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_valid(const STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED;

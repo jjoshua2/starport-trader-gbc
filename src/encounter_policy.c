@@ -31,13 +31,23 @@ uint8_t st_game_encounter_round_focus(const STGame *g,uint8_t action) ST_ENC_GAM
     return index==ST_ENC_ACTION_NO_SHORTCUT?0u:index;
 }
 
-/* Original Encounter.c attack/flee/bribe warnings. A single confirmation
+/* Original Encounter.c action warnings. A single confirmation
  * replaces multiple consecutive Palm dialogs; never mutate state to ask. */
 uint8_t st_game_encounter_needs_confirmation(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     const STEncounterSession *s=&g->encounter.session;
     uint8_t kind=g->encounter.kind,inspection;
     if(!g->encounter.active || s->phase!=ST_ENC_ACTIVE)return 0u;
     inspection=(uint8_t)(kind==ST_ENC_POLICE && !s->hostile && !s->opponent_fleeing && !s->police_pass);
+    if(action==ST_ENC_ACTION_INSPECT)
+        return inspection && (g->cargo[ST_GOOD_BLASTERS] || g->cargo[ST_GOOD_CRYSTALS] ||
+                              g->wild.status==1u || st_reactor_active(g));
+    if(action==ST_ENC_ACTION_YIELD){
+        if(kind==ST_ENC_CUSTOMS && !s->hostile)return 1u;
+        return (kind==ST_ENC_POLICE || kind==ST_ENC_CUSTOMS) && s->hostile &&
+               !s->opponent_fleeing && g->police_score> -70;
+    }
+    if(action==ST_ENC_ACTION_GIVE_ARTIFACT)
+        return kind==ST_ENC_MANTIS && s->hostile && !s->opponent_fleeing && g->campaign.artifact;
     if(action==ST_ENC_ACTION_BRIBE)return st_game_encounter_bribe(g)!=0u;
     if(action==ST_ENC_ACTION_ATTACK){
         if((kind==ST_ENC_POLICE || kind==ST_ENC_CUSTOMS) && g->police_score> -10)return 1u;

@@ -17,6 +17,7 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 - [x] Original quest chains and rare contacts: moon/Utopia, skill and police-record events, sealed cargo, Japori medicine, artifact, Jarek, Gemulon, Wild/Zeethibal, tribbles, reactor, Monster, Dragonfly, Scarab, experiment, Marie Celeste, captains and tonics; original secret Og reward.
 - [x] Scripted/local newspaper history, government-specific headlines and mastheads, current-edition persistence and original average-price estimates.
 - [x] Patrol, trader and pirate selection, inspections, combat, retreat/surrender, boarding/plunder, bribes, salvage and jettison, confirmations; opponent roster and worth scaling; rescue and arrival repair restoration.
+- [ ] On Chromatic, compare a clean inspection with a confiscation and an arrest. Check the fine, jail term and ship sale against the outcome. Cancel with B, then save at the warning and power-cycle. The contact must resume without accepting. Listen for the seizure alert only after accepting.
 - [x] GBC-native Hybrid presentation, original-to-this-port assets, controller navigation, sound/music, reduced motion and ship/quest encounter art.
 - [x] GCC, Clang, GBDK compile, bank-overlap and cartridge-header validation, headless PyBoy.
 - [x] Back out with one commander point left and press START. Verify that both empty and occupied slots restore the draft, and that canceling replacement leaves all four SRAM banks unchanged.

@@ -175,6 +175,8 @@ void st_game_combat_preset(STGame *g,uint8_t preset) ST_ENC_GAME_BANKED;
 #define ST_AUTO_FAST_FRAMES 14u
 uint8_t st_game_auto_period(const STGame *g) ST_ENC_GAME_BANKED;
 void st_game_cycle_auto_speed(STGame *g,uint8_t forward) ST_ENC_GAME_BANKED;
+/* Fine for controlled cargo at an ordinary inspection, before any arrest. */
+uint16_t st_game_inspection_fine(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_boarding_yield(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_plunder_limit(const STGame *g,uint8_t good) ST_ENC_GAME_BANKED;
