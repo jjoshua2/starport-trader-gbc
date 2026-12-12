@@ -6,12 +6,6 @@
 
 Classic surveys now grant badges without credits. Bonus-point and scenario careers retain a single 600-credit payment. The nearest reachable survey can require refueling. Port Report activity uses the encounter modifiers, including level 8 pirates on a full gauge.
 
-## Lifetime totals and personal records (#445, #447)
-
-From Career, press Right twice to see Lifetime. Each player keeps accepted voyages, ship purchases and realized trading profit across captains, including saved portions of lost or replaced careers. Profit is the actual credits received from port and orbital sales less the sold units' cost basis. Ship trade-ins, jettisoning and expenses do not enter it. Values saturate at unsigned 32, unsigned 16 and signed 32 bits respectively. Only these ten counter bytes follow a new captain alongside the existing preferences.
-
-The five former progress padding bytes count first-committed moon victories by level up to 255+ each. Old saves retain all-time victories and completed careers. New counters start at zero without backfilling history. The result screen compares difficulty-adjusted points against the previous top score in this player's Classic or NG+ table. Debut, tie or improvement is saved in career byte 13, so reopening a result never recomputes it. The save layout and score ordering are unchanged.
-
 ## Smuggler's hold (#64, integrated NG+ only)
 
 After a completed Utopia victory on the selected profile, start with
@@ -67,6 +61,12 @@ Host tests cover eight combinations of contact, pod and reactor state, including
 On the Level row, Select opens a read-only guide to all five Classic difficulties. Left and Right browse, A advances and B restores setup. A locked Impossible card explains the moon requirement. Elsewhere in setup, Select still edits the commander name.
 
 The preflight review shows the selected scenario, its effects and the level used for NG+ rankings. Hard+ labels the draw as new or previously discovered. The ten original 160×48 scenes are generated from `scripts/build_briefings.py` in banks 91 and 92. The renderer uses bank 93. Rules, save format and unlocks are unchanged.
+
+## Lifetime totals (#445)
+
+From Career, press Right twice to see Lifetime. Each player keeps accepted voyages, ship purchases and realized trading profit across captains, including saved portions of lost or replaced careers. Profit is the actual credits received from port and orbital sales less the sold units' cost basis. Ship trade-ins, jettisoning and expenses do not enter it. Values saturate at unsigned 32, unsigned 16 and signed 32 bits respectively. Only these ten counter bytes follow a new captain alongside the existing preferences.
+
+The five former progress padding bytes count first-committed moon victories by level up to 255+ each. Old saves retain all-time victories and completed careers. New counters start at zero without backfilling history.
 
 ## Manual encounters and career scenes
 

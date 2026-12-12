@@ -126,7 +126,7 @@ def main(build_rom):
         assert "CONFIRM RETIREMENT" in screen_lines(emulator)
         press(emulator,"a")
         ending=screen_lines(emulator)
-        assert "BOMMANDER" in ending and "Classic debut" in ending,ending
+        assert "BOMMANDER" in ending
         press(emulator,"a")
         rankings=screen_lines(emulator)
         assert "1. RETIRED" in rankings and "BOMMANDER" in rankings

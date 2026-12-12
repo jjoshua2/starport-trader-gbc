@@ -151,7 +151,7 @@ typedef struct {
     uint8_t rare_seen,marie_pending,rare_news;
     uint8_t visited[(ST_SYSTEMS+7u)/8u];
     /* Service onboarding at 0, NG+ at 1 in review builds. See lifetime.h
-     * for per-player counters at 3..12 and the run result at 13.
+     * for per-player counters at 3..12.
      * Reuse existing offsets without changing the save ABI. */
     uint8_t career_extension[16];
     uint16_t preferences; /* User-selected flight options. */

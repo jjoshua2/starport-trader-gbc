@@ -1,8 +1,8 @@
 /* Selected-profile SRAM integration using the actual mapper adapter and codec.
  * SPDX-License-Identifier: GPL-2.0-or-later */
-#include "lifetime.h"
 #include <gb/gb.h>
 #include "sram_gb.h"
+#include "profile_carry.h"
 #include "career.h"
 #include "achievement_live.h"
 #include "achievement_legacy.h"
@@ -349,7 +349,6 @@ static void test_live_ng(void){
         st_ach_live_view(&v,&loaded);assert(v.budget==21u);
         game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;game.days=(uint16_t)(250u-wins);
         assert(st_ach_live_finish(&game,&scores,ST_CAREER_CHARTERED));assert(!memcmp(&scores,&classic_scores,sizeof(scores)));
-        assert(game.career_extension[ST_RESULT_RECORD]==(wins==2u?ST_RECORD_FIRST:ST_RECORD_BEST));
         assert(st_ach_live_save(&game,&scores));assert(st_sram_load_ng_scores(&ranks));
         assert(!strcmp(ranks.entries[0].score.name,"NG CAPTAIN") && ranks.entries[0].budget==21u && !ranks.entries[0].mode);
         old_ranks=ranks;assert(st_ach_live_save(&game,&scores));assert(st_sram_load_ng_scores(&ranks) && !memcmp(&old_ranks,&ranks,sizeof(ranks)));
@@ -926,6 +925,41 @@ static void test_rare_rewards(void){
     puts("PASS: three naturally rolled captain meetings and both bottle rewards, real purchases and accepted commands, exact uninstrumented parity, active-contact cold restore and durable profile isolation");
 }
 
+STGame st_main_game;
+STHighScores st_main_scores;
+uint8_t st_main_saved_game_status;
+uint8_t st_sram_load_scores(STHighScores *out){
+    return st_save_load_scores_slots(out,ram[st_sram_selected_slot()]);
+}
+static void test_lifetime_replacement(void){
+    static const uint8_t skills[]={5,5,5,5};
+    STProfileCarry profile;
+    memset(ram,0,sizeof(ram));
+    select_player(0u);
+    st_scores_clear(&st_main_scores);
+    assert(st_ach_live_create(&st_main_game,98201u,2u,skills,"FIRST"));
+    st_lifetime_increment(&st_main_game,ST_VOYAGES);
+    st_lifetime_increment(&st_main_game,ST_SHIPS_BOUGHT);
+    st_lifetime_sale(&st_main_game,105u,25u);
+    st_main_game.career_extension[15]=42u;
+    assert(st_ach_live_save(&st_main_game,&st_main_scores));
+    st_lifetime_increment(&st_main_game,ST_VOYAGES); /* abandoned, unsaved */
+    st_main_saved_game_status=ST_SAVE_ACTIVE;
+    st_profile_capture(&profile);
+    assert(st_ach_live_create(&st_main_game,98202u,2u,skills,"SECOND"));
+    st_profile_apply(&profile);
+    assert(st_ach_live_save(&st_main_game,&st_main_scores));
+    assert(st_ach_live_load(&loaded)==ST_RESTORE_OK);
+    assert(st_lifetime_read(&loaded,ST_VOYAGES)==1u && st_lifetime_read(&loaded,ST_SHIPS_BOUGHT)==1u);
+    assert(st_lifetime_read(&loaded,ST_MARGIN)==80u && !loaded.career_extension[15]);
+    select_player(1u);
+    st_main_saved_game_status=ST_SAVE_EMPTY;
+    st_profile_capture(&profile);
+    assert(st_ach_live_create(&st_main_game,98203u,2u,skills,"THIRD"));
+    st_profile_apply(&profile);
+    assert(!st_lifetime_read(&st_main_game,ST_VOYAGES) && !st_lifetime_read(&st_main_game,ST_MARGIN));
+    puts("PASS: lifetime totals follow the last checkpoint of the selected player only");
+}
 int main(void){
     unsigned slot,good;STAchAction action;
     st_sram_restore_selected_slot();assert(st_sram_selected_slot()==0u && !enabled);
@@ -1050,6 +1084,6 @@ int main(void){
     puts("PASS: real selected-player SRAM adapter; four profiles, CRC-valid semantic fallback, torn commits, rejection and restore");
     puts("PASS: actual review runtime training, real trade, durable title view, live view and career replacement");
     puts("PASS: live notice waits for committed awards, cancel/profile guard, timed acknowledgment, durable reload");
-    test_live_actions();test_meltdown_awards();test_live_legacy();test_live_ng();test_smuggler();test_ng_names();test_port_only_exports();test_live_scenarios();test_explore_chart();test_explore_completion();test_rare_rewards();
+    test_live_actions();test_meltdown_awards();test_live_legacy();test_live_ng();test_smuggler();test_ng_names();test_port_only_exports();test_live_scenarios();test_explore_chart();test_explore_completion();test_rare_rewards();test_lifetime_replacement();
     return 0;
 }

@@ -13,10 +13,9 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 
 - [ ] On Chromatic, file a Classic report without a cash award, refuel on a longer NG+ survey and verify a single payment across restart. Compare Police State and Warzone activity text, colors and meters with encounter rules.
 
-## Lifetime totals and personal records (#445, #447)
+## Lifetime totals (#445)
 
 - [ ] Check Career → Stats → Lifetime on hardware after trading at a profit and a loss. Save and replace a captain, then switch players and check that totals stay with the correct player.
-- [ ] Check debut, tie and new best on the result screen and after a cold boot. In the integrated build, compare Classic and NG+ separately.
 
 ## Smuggler's hold (integrated NG+ only)
 

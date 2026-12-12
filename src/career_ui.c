@@ -411,7 +411,7 @@ void st_draw_career_ending(const STGame *g) __banked {
     set_bkg_tiles(0u,13u,n,1u,line);
     n=st_text_append(line,st_text_append(line,0u,"Level: "),level_names[g->difficulty]);
     set_bkg_tiles(0u,14u,n,1u,line);
-    st_draw_record(g);
+    st_console_rule(15u,0u);
     n=st_text_append(line,0u,"Start: New game");
     set_bkg_tiles(2u,16u,n,1u,line);
     st_ui_action_footer(ST_CTL_RANKINGS,ST_CTL_TITLE,5u);

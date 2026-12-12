@@ -169,29 +169,6 @@ static void test_lifetime(void){
     assert(progress.wins_by_level[2]==255u && progress.moon_victories==256u);
     assert(!progress.wins_by_level[1] && !progress.wins_by_level[3]);
 }
-static void test_records(void){
-    memset(ram,0,sizeof(ram));
-    st_scores_clear(&scores);
-    assert(st_game_new(&game,789u,2u));
-    assert(st_career_finish(&game,&scores,ST_CAREER_RETIRED));
-    assert(game.career_extension[ST_RESULT_RECORD]==ST_RECORD_FIRST);
-    assert(st_game_new(&game,789u,2u));
-    assert(st_career_finish(&game,&scores,ST_CAREER_RETIRED));
-    assert(game.career_extension[ST_RESULT_RECORD]==ST_RECORD_TIE);
-    assert(st_game_new(&game,789u,2u));
-    game.credits+=100000u;
-    assert(st_career_finish(&game,&scores,ST_CAREER_RETIRED));
-    assert(game.career_extension[ST_RESULT_RECORD]==ST_RECORD_BEST);
-    st_save_store_profile_slots(ram,&game,&scores);
-    assert(st_save_load_slots(&restored,ram));
-    assert(!st_career_finish(&restored,&scores,ST_CAREER_RETIRED));
-    assert(restored.career_extension[ST_RESULT_RECORD]==ST_RECORD_BEST);
-    assert(st_game_new(&game,789u,2u));
-    game.hull=0u;
-    game.game_over=ST_CAREER_PENDING_DEFEAT;
-    assert(st_career_finish(&game,&scores,ST_CAREER_DEFEAT));
-    assert(game.career_extension[ST_RESULT_RECORD]==ST_RECORD_NONE);
-}
 static void test_names(void){
     char name[ST_SCORE_MAX_NAME+1u]="COMMANDER";
     assert(st_career_copy_name(name,"  ALPHA-1  ") && !strcmp(name,"ALPHA-1"));
@@ -372,7 +349,6 @@ int main(void){
     test_trade_and_retire();
     test_permanent_progress();
     test_lifetime();
-    test_records();
     test_names();
     test_captain_legacy();
     puts("PASS: retire and record defeats once, preserve results, permanent progression, recover interrupted saves");

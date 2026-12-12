@@ -4,7 +4,6 @@
 #ifdef __SDCC
 #pragma bank 4
 #endif
-#include "lifetime.h"
 #include "career.h"
 #include "campaign.h"
 #include <string.h>
@@ -71,15 +70,6 @@ uint8_t st_career_finish(STGame *g,STHighScores *scores,uint8_t ending) ST_SCORE
     result.difficulty=g->difficulty;
     result.days=g->days;
     result.worth=st_career_worth(g);
-    /* Personal best uses the player's own board before insertion. A
-     * score tie stays a tie even when worth changes the ranking order. */
-    if(!scores->entries[0].name[0])g->career_extension[ST_RESULT_RECORD]=ST_RECORD_FIRST;
-    else{
-        int32_t previous=st_career_entry_points(&scores->entries[0]);
-        int32_t points=st_career_entry_points(&result);
-        g->career_extension[ST_RESULT_RECORD]=points>previous?ST_RECORD_BEST:
-            points==previous?ST_RECORD_TIE:ST_RECORD_NONE;
-    }
     (void)st_scores_insert(scores,&result);
     return 1;
 }

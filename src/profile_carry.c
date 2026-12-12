@@ -1,5 +1,7 @@
 /* Read only the selected player's last valid checkpoint. GPL-2.0-or-later */
+#ifdef __SDCC
 #pragma bank 31
+#endif
 #include <gb/gb.h>
 #include <string.h>
 #include "main_screen.h"

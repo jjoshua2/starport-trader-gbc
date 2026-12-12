@@ -48,13 +48,3 @@ void st_draw_lifetime(const STGame *g) __banked {
     }else{gotoxy(0,9);printf("No saved results");}
     st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,7u);
 }
-void st_draw_record(const STGame *g) __banked {
-    uint8_t record=g->career_extension[ST_RESULT_RECORD];
-    const char *board="Classic";
-#ifdef ST_ACHIEVEMENT_REVIEW
-    if(g->career_extension[ST_NG_CAREER_BYTE])board="NG+";
-#endif
-    if(!record || record>ST_RECORD_TIE){st_console_rule(15u,0u);return;}
-    gotoxy(0,15);printf("%s %s",board,record==ST_RECORD_FIRST?"debut":record==ST_RECORD_TIE?"best tied":"new best!");
-    st_ui_color_row(15u,ST_UI_GOOD);
-}

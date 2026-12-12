@@ -118,10 +118,8 @@ uint8_t st_ach_live_finish(STGame *g,STHighScores *scores,uint8_t ending) ST_ACH
     /* Assisted and scenario careers must never displace classic scores.
      * The CRC writer independently publishes the NG+ result on first save. */
     if(live.mode || live.starting_budget!=20u){
-        STNGScores ng;
         STHighScores ignored;
         st_scores_clear(&ignored);
-        if(st_sram_load_ng_scores(&ng))ignored.entries[0]=ng.entries[0].score;
         return st_career_finish(g,&ignored,ending);
     }
     return st_career_finish(g,scores,ending);
