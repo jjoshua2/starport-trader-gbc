@@ -332,6 +332,14 @@ static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t tracked,uint8_t 
     else if(g->experiment_status==ST_EX_READY)quest_add(&v,ST_QUEST_ICON_SCIENCE,ST_SYSTEMS,"Singularity ready","");
     else if(g->rip_probability)quest_add(&v,ST_QUEST_ICON_INSTABILITY,ST_SYSTEMS,"Space-time unstable","");
 
+#ifdef ST_ACHIEVEMENT_REVIEW
+    {
+        uint8_t report=0u,world=st_ach_live_legacy_target(g,&report);
+        if(world<ST_SYSTEMS)
+            quest_add(&v,report?ST_QUEST_ICON_REWARD:ST_QUEST_ICON_SEARCH,world,
+                      report?"File report":"Legacy survey",st_system_names[world]);
+    }
+#endif
     if(!turn){
         set_bkg_palette(0u,6u,quest_palette[0]);set_bkg_palette(7u,1u,quest_art_ink);
         st_ui_colors_claim();

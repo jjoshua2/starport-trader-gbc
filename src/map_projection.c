@@ -4,6 +4,7 @@
 #include "map_projection.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
 #include "scenario_rules.h"
+#include "achievement_live.h"
 #endif
 #include "bank_rules.h"
 #include "campaign.h"
@@ -229,6 +230,16 @@ uint8_t st_map_quest_targets(const STGame *g,uint8_t worlds[ST_MAP_QUEST_MAX]) S
     if(g->dragonfly_status>=1u && g->dragonfly_status<=6u)
         worlds[n++]=st_boss_dragonfly_target(g->dragonfly_status);
     if(g->experiment_status && st_experiment_open(g))worlds[n++]=ST_EX_DALED;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    {
+        uint8_t i,legacy=st_ach_live_legacy_target(g,0);
+        if(legacy<ST_SYSTEMS){
+            /* Two cards can share a port. Cycle and draw it only once. */
+            for(i=0u;i<n;i++)if(worlds[i]==legacy)return n;
+            worlds[n++]=legacy;
+        }
+    }
+#endif
     return n;
 }
 uint8_t st_map_next_quest(const STGame *g,uint8_t previous,uint8_t forward) ST_MAP_BANKED {

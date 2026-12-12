@@ -30,10 +30,17 @@ def snap(p, label):
     p.screen.image.save(OUT / f'legacy-{label}.png')
 
 
-def open_log(p):
+def open_log(p, objective=None, world=None):
     press(p, 'select')  # port report
     press(p, 'right')  # quest log
     expect(p, 'QUEST LOG', 'L:Legacy SEL: Track')
+    if objective:
+        expect(p, objective, world)
+        press(p, 'select')
+        expect(p, 'KNOWN OBJECTIVES', '> ' + world)
+        press(p, 'b')
+    elif objective is False:
+        expect(p, 'No open quests')
     snap(p, 'quest-log')
     press(p, 'left')
     expect(p, 'LEGACY DISPATCH', 'MIRA VOSS')
@@ -48,14 +55,10 @@ def close_log(p):
 
 def warp(p, name):
     open_hub_option(p, 'GALAXY MAP')
-    for _ in range(120):
-        if screen_lines(p)[14] == name:
-            break
-        press(p, 'down', settle=80)
-    else:
-        raise AssertionError((name, screen_lines(p)))
+    press(p, 'right', settle=80)  # Next reachable quest
+    assert screen_lines(p)[14] == name, screen_lines(p)
     press(p, 'a')
-    expect(p, f'Target: {name}', 'Confirm voyage?')
+    expect(p, f'Target: {name}', 'KNOWN QUEST TARGET', 'Confirm voyage?')
     press(p, 'a', settle=100)
     for _ in range(200):
         kind, detail = wait_encounter_or_hub(p)
@@ -92,15 +95,15 @@ def main(rom, fixture):
             press(p, 'b'); press(p, 'b'); press(p, 'b')
             save_and_exit_port(p);p.stop();p = boot(local)
             press(p, 'a', settle=1200)
-            open_log(p);expect(p, 'SURVEY IN PROGRESS', target, origin);close_log(p)
-            warp(p, target);exploration(p,2,origin);open_log(p);expect(p, 'REPORT READY', 'Return to origin');snap(p, 'report');close_log(p)
+            open_log(p, 'Legacy survey', target);expect(p, 'SURVEY IN PROGRESS', target, origin);close_log(p)
+            warp(p, target);exploration(p,2,origin);open_log(p, 'File report', origin);expect(p, 'REPORT READY', 'Return to origin');snap(p, 'report');close_log(p)
             warp(p, origin);cash, _ = wait_hub(p)
             open_log(p);expect(p, 'REPORT READY', 'A: CLAIM 600 CR')
             press(p, 'a');expect(p, 'ASSIGNMENT COMPLETE', 'Reward received');snap(p, 'claimed')
             press(p, 'a');expect(p, 'ASSIGNMENT COMPLETE')
             close_log(p);assert wait_hub(p)[0] == cash + 600
             save_and_exit_port(p);p.stop();p=boot(local)
-            press(p, 'a', settle=1200);open_log(p);expect(p, 'ASSIGNMENT COMPLETE')
+            press(p, 'a', settle=1200);open_log(p, False);expect(p, 'ASSIGNMENT COMPLETE')
             assert cartridge(p)[BANK:] == initial[BANK:], 'legacy quest modified another player'
             print('PASS: actual newspaper, legacy acceptance, real survey/return voyages, one claim and cold resume')
         finally:

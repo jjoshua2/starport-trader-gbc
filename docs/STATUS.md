@@ -383,3 +383,7 @@ Market integration follow-up: the optional profit renderer shares bank 25 with t
 ## Orbital shipyard (#188)
 
 The approved B layout pairs a 64×96 dry dock with the owned hull, exact readouts and three 86-pixel meters. The optional sixth action still requires an active crew contract. Both service quotes are resident for cursor moves and refreshed together after a payment. No transaction, save or control changes. Native capture review and physical Chromatic checks remain open.
+
+## Legacy survey navigation (#444, achievement review only)
+
+Accepted legacy surveys appear in the Quest Log, track list and route charts. Reaching the survey port switches the objective to the report origin. The marker clears on filing. The objective comes from the saved assignment and requires no additional SRAM.

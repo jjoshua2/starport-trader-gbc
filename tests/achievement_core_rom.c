@@ -10,8 +10,14 @@
 #include "career.h"
 #include "campaign.h"
 #include "achievement_legacy.h"
+#include "achievement_live.h"
 static STGame game;
 static STAchievementState ach;
+/* This standalone cartridge owns its fixture directly and does not link
+ * the live menu controller. Supply its assignment to the shared map. */
+uint8_t st_ach_live_legacy_target(const STGame *g,uint8_t *report) ST_ACH_BANKED {
+    return g==&game && ach.assignment.read?st_legacy_target(&ach.assignment,report):ST_SYSTEMS;
+}
 static STAchAction action;
 static STHighScores scores;
 #define RAM ((volatile uint8_t *)0xA000u)
