@@ -13,6 +13,7 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 - [x] Original GPL source/attribution and two approved commodity display renames.
 - [x] Original 120-system galaxy, 17 governments, 10 commodities, six directional wormholes and five difficulty levels.
 - [x] Source market/ship/equipment data comparison; host arithmetic, travel, bank, stock, cargo and crew regression tests.
+- [x] Check shipyard insurance reserves at and one credit below the purchase threshold, capped refunds and loans, and partial versus complete Marie Celeste crystal sales followed by repurchase. Verify refused ship and gear purchases preserve all four SRAM banks in PyBoy.
 - [x] Original quest chains and rare contacts: moon/Utopia, skill and police-record events, sealed cargo, Japori medicine, artifact, Jarek, Gemulon, Wild/Zeethibal, tribbles, reactor, Monster, Dragonfly, Scarab, experiment, Marie Celeste, captains and tonics; original secret Og reward.
 - [x] Scripted/local newspaper history, government-specific headlines and mastheads, current-edition persistence and original average-price estimates.
 - [x] Patrol, trader and pirate selection, inspections, combat, retreat/surrender, boarding/plunder, bribes, salvage and jettison, confirmations; opponent roster and worth scaling; rescue and arrival repair restoration.

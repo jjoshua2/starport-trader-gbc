@@ -8,6 +8,7 @@
  */
 #include "game.h"
 #include "crew.h"
+#include "bank_rules.h"
 #include "campaign.h"
 #include "cargo_quests.h"
 #include "boss_quests.h"
@@ -147,18 +148,51 @@ uint8_t st_game_ship_gear_fits(const STGame *g,uint8_t ship_type) ST_GAME_BANKED
     return ship_type<ST_BUYABLE_SHIPS && st_game_ship_transfer_mask(g,g->ship_type)==st_game_ship_transfer_mask(g,ship_type);
 }
 
-static int32_t ship_delta(const STGame *g,uint8_t ship_type,int32_t retained){
-    uint32_t base=(st_shiptypes[ship_type].price*(uint32_t)(100u-g->trader_skill))/100u;
-    int32_t delta=(int32_t)base-st_game_ship_tradein(g);
-    return (delta ? delta : 1L)+retained;
+/* The next premium covers what leaves the yard. A replacement hull is
+ * fully repaired and fuelled. Adding equipment keeps current damage and
+ * fuel deductions. Neither case requires speculatively changing the ship. */
+static uint8_t can_pay(const STGame *g,uint32_t price,uint8_t hull,int32_t gear_value){
+    STBank bank={0};
+    int32_t value=0;
+    if(!(g->preferences&ST_PREF_RESERVE))return price<=g->credits;
+    bank.credits=g->credits;
+    bank.insurance=g->services.insurance;
+    bank.no_claim=g->services.no_claim;
+    if(bank.insurance){
+        value=hull==g->ship_type ? st_game_ship_without_cargo(g,1u) :
+            (int32_t)(st_shiptypes[hull].price*3UL/4UL);
+        value+=gear_value;
+    }
+    return price<=st_bank_to_spend(&bank,1u,st_crew_wages(g),value);
 }
 
-int32_t st_game_ship_delta_selected(const STGame *g,uint8_t ship_type,uint8_t keep) ST_GAME_BANKED {
+static uint8_t ship_offer(const STGame *g,uint8_t next,uint8_t keep,int32_t *delta,STGearTransfer *transfer){
+    int32_t cost;
+    *delta=0;
+    if(next>=ST_BUYABLE_SHIPS || next==g->ship_type || st_reactor_active(g))return ST_TRADE_UNAVAILABLE;
+    if(st_shiptypes[next].min_tech>g->galaxy.systems[g->current].market.tech)
+        return ST_TRADE_UNAVAILABLE;
+    if(st_crew_occupied_berths(g)>st_crew_capacity(next))return ST_TRADE_NO_SLOT;
+    if((keep&~st_game_ship_transfer_mask(g,next)) || !plan_gear_transfer(g,next,keep,transfer))return ST_TRADE_NO_SLOT;
+    cost=(int32_t)(st_shiptypes[next].price*(uint32_t)(100u-g->trader_skill)/100u)-st_game_ship_tradein(g);
+    /* The original one-credit minimum applies to the base quote. Cap a
+     * refund only after subtracting the gear the player elected to keep. */
+    cost=(cost ? cost : 1L)+transfer->value;
+    if(cost<0 && (uint32_t)(-cost)>ST_MAX_CREDITS-g->credits)
+        cost=-(int32_t)(ST_MAX_CREDITS-g->credits);
+    *delta=cost;
+    if(cost<=0)return ST_TRADE_OK;
+    if(g->debt)return ST_TRADE_DEBT;
+    return can_pay(g,(uint32_t)cost,next,transfer->value)?ST_TRADE_OK:ST_TRADE_NO_FUNDS;
+}
+uint8_t st_game_ship_offer(const STGame *g,uint8_t next,uint8_t keep,int32_t *delta) ST_GAME_BANKED {
     STGearTransfer transfer;
-    if(ship_type>=ST_BUYABLE_SHIPS || ship_type==g->ship_type)return 0;
-    if(st_shiptypes[ship_type].min_tech>g->galaxy.systems[g->current].market.tech)return 0;
-    if((keep&~st_game_ship_transfer_mask(g,ship_type)) || !plan_gear_transfer(g,ship_type,keep,&transfer))return 0;
-    return ship_delta(g,ship_type,transfer.value);
+    return ship_offer(g,next,keep,delta,&transfer);
+}
+int32_t st_game_ship_delta_selected(const STGame *g,uint8_t ship_type,uint8_t keep) ST_GAME_BANKED {
+    int32_t delta;
+    st_game_ship_offer(g,ship_type,keep,&delta);
+    return delta;
 }
 int32_t st_game_ship_delta(const STGame *g,uint8_t ship_type) ST_GAME_BANKED {
     return st_game_ship_delta_selected(g,ship_type,st_game_ship_transfer_mask(g,ship_type));
@@ -166,19 +200,10 @@ int32_t st_game_ship_delta(const STGame *g,uint8_t ship_type) ST_GAME_BANKED {
 uint8_t st_game_purchase_ship_selected(STGame *g,uint8_t next,uint8_t keep) ST_GAME_BANKED {
     int32_t delta;
     STGearTransfer transfer;
-    if(next>=ST_BUYABLE_SHIPS || next==g->ship_type || st_reactor_active(g))return ST_TRADE_UNAVAILABLE;
-    if(st_shiptypes[next].min_tech>g->galaxy.systems[g->current].market.tech)
-        return ST_TRADE_UNAVAILABLE;
-    if(st_crew_occupied_berths(g)>st_crew_capacity(next))return ST_TRADE_NO_SLOT;
-    if((keep&~st_game_ship_transfer_mask(g,next)) || !plan_gear_transfer(g,next,keep,&transfer))return ST_TRADE_NO_SLOT;
-    delta=ship_delta(g,next,transfer.value);
-    if(delta>0 && g->debt)return ST_TRADE_DEBT;
-    if(delta>0 && st_game_spendable(g)<(uint32_t)delta)return ST_TRADE_NO_FUNDS;
+    uint8_t status=ship_offer(g,next,keep,&delta,&transfer);
+    if(status!=ST_TRADE_OK)return status;
     if(delta>0)g->credits-=(uint32_t)delta;
-    else {
-        g->credits+=(uint32_t)(-delta);
-        if(g->credits>ST_MAX_CREDITS)g->credits=ST_MAX_CREDITS;
-    }
+    else g->credits+=(uint32_t)(-delta);
     st_tribbles_set(g,0u);
     st_scarab_ship_replaced(g);
     g->ship_type=next;
@@ -196,7 +221,7 @@ uint8_t st_game_purchase_ship_selected(STGame *g,uint8_t next,uint8_t keep) ST_G
 static uint8_t equipment_offer(const STGame *g,uint8_t cat,uint8_t item,
                                uint8_t *slot,uint32_t *cost){
     uint8_t i,limit;
-    uint32_t price;
+    uint32_t price,list;
     const int8_t *slots;
     if((cat==ST_EQUIP_WEAPON && item>=ST_BUYABLE_WEAPONS) ||
        (cat==ST_EQUIP_SHIELD && item>=ST_BUYABLE_SHIELDS) ||
@@ -210,9 +235,10 @@ static uint8_t equipment_offer(const STGame *g,uint8_t cat,uint8_t item,
     limit=slot_capacity(g->ship_type,cat);
     for(i=0;i<limit;i++)if(slots[i]<0)break;
     if(i>=limit)return ST_TRADE_NO_SLOT;
-    price=gear_price(cat,item)*(uint32_t)(100u-g->trader_skill)/100u;
     if(g->debt)return ST_TRADE_DEBT;
-    if(st_game_spendable(g)<price)return ST_TRADE_NO_FUNDS;
+    list=gear_price(cat,item);
+    price=list*(uint32_t)(100u-g->trader_skill)/100u;
+    if(!can_pay(g,price,g->ship_type,(int32_t)(list*3UL/4UL)))return ST_TRADE_NO_FUNDS;
     *slot=i;*cost=price;
     return ST_TRADE_OK;
 }

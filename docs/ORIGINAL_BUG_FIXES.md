@@ -67,7 +67,13 @@ Palm `BuyShipEvent.c` charges 33,333/30,000/20,000 credits to retain Morgan's la
 
 - Dragonfly/Scarab headlines are hidden when the quest offer is ineligible (GameState.java:7553–7555); test_boss_quests and test_scarab cover the gates.
 - Palm AppHandleEvent.c sets and Merchant.c saves AttackFleeing, but Encounter.c:1175–1181 tests AutoAttack instead of the option. Android GameState.java:5957 explicitly identifies this defect. Keep the owner-approved GBC auto-combat posture stop (#147/#154/#160): fleeing or surrendering ends repetition even with Right held. Manual attack remains available when offered. The original broken checkbox is not exposed; restoring an opt-in pursuit override would require an explicit change to the approved safety policy, not an automatic parity fix. test_live_encounter covers the default posture stop.
-- Marie Celeste follow-up customs are scheduled only after actual loot and canceled when no crystals remain; implemented and tested in test_rare_encounters (see below).
+- Marie Celeste customs are canceled when the last salvaged crystals leave the hold. Orbital sales had left the flag set, so a later purchase in the same flight could trigger customs for unrelated cargo. `test_marie_orbit_sale` in `test_rare_encounters.c` plays both a partial and a complete sale followed by a fresh purchase.
+
+## Shipyard and bank quotes
+
+Palm `BuyShipEvent.c` checks the quote against `ToSpend()` before the swap. In `Traveler.c`, that function uses the current ship's insurance, but the next departure charges the new premium. With Reserve Fees enabled, an insured Trader 5 Gnat could spend 14,750 of 14,772 credits on a Firefly and leave 22 credits against a 46-credit bill. Paid hull and equipment offers now use the resulting insured value, including retained gear, existing no-claim discount and crew wages. Keep the original prices, insurance rounding, trade-down rules and option to disable the reserve.
+
+The GBC credit ceiling also limited what the bank and shipyard could actually pay. Apply that limit to the displayed loan and final trade-in refund, after deciding which equipment to keep. `test_shipyard.c`, `test_bank_integration.c` and `emulator_service_test.py` exercise these boundaries and verify that a rejected purchase leaves the career untouched.
 
 ## Intentional unchanged mechanics
 

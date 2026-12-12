@@ -69,10 +69,9 @@ static void balances(const STGame *g){
     st_ui_color_row(6u,g->debt>=ST_BANK_DEBT_WARNING?ST_UI_DANGER:g->debt?ST_UI_CAUTION:ST_UI_GOOD);
 }
 uint8_t st_bank_edit_open(const STGame *g,STBankAmount *edit,uint8_t repay) ST_GAME_BANKED {
-    uint32_t cash=repay?g->credits:ST_MAX_CREDITS-g->credits;
     edit->repay=repay;
     edit->limit=repay?g->debt:st_game_available_loan(g);
-    if(edit->limit>cash)edit->limit=cash;
+    if(repay && edit->limit>g->credits)edit->limit=g->credits;
     edit->amount=edit->limit<500UL?edit->limit:500UL;
     edit->step=100UL;
     return edit->limit!=0UL;
