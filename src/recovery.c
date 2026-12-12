@@ -59,7 +59,7 @@ static uint8_t recover_ship(STGame *game){
         (game->galaxy.systems[game->current].market.tech || game->galaxy.systems[game->current].market.politics));
     /* Encounter.c EscapeWithPod: lose the old hull, receive its insurance
      * valuation without cargo, pay 500 for a new Flea, and lose three days. */
-    st_scarab_ship_replaced(game);
+    /* Value the lost hull against its own maximum, including Scarab. */
     if(game->services.insurance){
         payout=st_recovery_ship_value(game);
         if(payout>0)game->credits=(uint32_t)payout>ST_MAX_CREDITS-game->credits ?
@@ -74,6 +74,7 @@ static uint8_t recover_ship(STGame *game){
     game->days=game->days>65532u?65535u:(uint16_t)(game->days+3u);
     for(i=0u;i<3u;i++)st_campaign_advance(game);
     st_experiment_advance(game,3u);
+    st_scarab_ship_replaced(game);
     game->ship_type=0u;
     game->hull=st_shiptypes[game->ship_type].hull_strength;
     game->fuel=st_shiptypes[game->ship_type].fuel_tanks;

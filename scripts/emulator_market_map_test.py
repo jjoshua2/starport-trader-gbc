@@ -576,6 +576,14 @@ def check_boarding(build_rom, planner, directory):
         # When the hold gains room, the plunder action appears above jettison.
         rows = screen_lines(emulator)
         assert "> TAKE CARGO" in rows, rows
+        # The pirate has Water and Blasters. With space available, we
+        # must still be able to select either of our own goods to dump.
+        press(emulator, "down")
+        press(emulator, "right")
+        press(emulator, "a")
+        assert "Jettison: Food" in screen_lines(emulator), screen_lines(emulator)
+        press(emulator, "b")
+        press(emulator, "up")
         press(emulator, "a")
         assert "Take: Blasters" in screen_lines(emulator), screen_lines(emulator)
         press(emulator, "right")
@@ -591,7 +599,7 @@ def check_boarding(build_rom, planner, directory):
         open_hub_option(emulator, "MARKET")
         press(emulator, "right")
         rows = screen_lines(emulator)
-        assert int(rows[9].split()[-1]) == 2 and int(rows[5].split()[-1]) == 13, rows
+        assert [int(rows[i].split()[-1]) for i in (5, 6, 9)] == [12, 1, 2], rows
     finally:
         emulator.stop(save=False)
     print("PASS: full-hold boarding, jettison, selected plunder, and cold resume")

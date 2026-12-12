@@ -325,7 +325,9 @@ static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump,uint8_t dismiss
         if(services>UINT32_MAX-g->services.fees_paid)g->services.fees_paid=UINT32_MAX;
         else g->services.fees_paid+=services;
         if(!wormhole)g->fuel-=dist;
-        ++g->days;
+        /* Match arrest and rescue at the save format's day limit.
+         * The voyage and all active deadlines still advance. */
+        if(g->days<UINT16_MAX)++g->days;
         st_campaign_advance(g);
         st_experiment_advance(g,1u);
     }else{
