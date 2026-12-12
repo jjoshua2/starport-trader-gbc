@@ -5,6 +5,7 @@
 #define ST_RARE_CONTINUE 255u
 #define ST_RARE_ALL 63u
 #define ST_RARE_OLD_SEEN 16u
+uint8_t st_rare_training_gain(const STGame *g,uint8_t kind) ST_GAME_BANKED;
 uint8_t st_rare_valid(const STGame *g) ST_GAME_BANKED;
 uint8_t st_rare_pick(STGame *g) ST_GAME_BANKED;
 uint8_t st_rare_eligible(const STGame *g,uint8_t kind) ST_GAME_BANKED;

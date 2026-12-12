@@ -507,8 +507,8 @@ void st_game_begin_encounter_route_via(STGame *g,uint8_t wormhole) ST_ENC_GAME_B
 void st_game_begin_encounter_route(STGame *g) ST_ENC_GAME_BANKED {
     st_game_begin_encounter_route_via(g,0u);
 }
-/* Original Encounter.c: empty holds incur a net-worth-based ransom. */
-static uint8_t can_transfer_wild(const STGame *g){
+/* A ship with a spare crew berth can take Wild after either kind of surrender. */
+uint8_t st_game_surrender_loses_wild(const STGame *g) ST_ENC_GAME_BANKED {
     uint8_t ship=g->encounter.session.opponent.ship.ship_type;
     return g->wild.status==1u && ship<ST_SHIPS && st_shiptypes[ship].crew_quarters>1u;
 }
@@ -548,7 +548,7 @@ static uint8_t surrender_to_pirate(STGame *g){
         if(!g->cargo[ST_GOOD_CRYSTALS])g->marie_pending=0u;
     }
     /* Original Encounter.c: Wild can leave after ransom or plunder. */
-    if(can_transfer_wild(g))g->wild.status=0u;
+    if(st_game_surrender_loses_wild(g))g->wild.status=0u;
     g->encounter.raided=1u;
     (void)st_game_encounter_next(g);
     return outcome;

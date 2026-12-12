@@ -147,9 +147,14 @@ static void tonic(STGame *g,uint8_t kind){
     g->commander_pilot=s[0];g->commander_fighter=s[1];g->commander_trader=s[2];g->commander_engineer=s[3];
     st_crew_refresh(g);
 }
+uint8_t st_rare_training_gain(const STGame *g,uint8_t kind) ST_GAME_BANKED {
+    uint8_t current=skill(g,kind);
+    if(!captain(kind) || current>=10u)return 0u;
+    return g->difficulty<3u && current<9u?2u:1u;
+}
 static uint8_t train(STGame *g,uint8_t kind){
-    uint8_t i=gift_slot(g,kind),*value;
-    if(i>=ST_SLOTS || skill(g,kind)>=10u)return 0u;
+    uint8_t i=gift_slot(g,kind),gain=st_rare_training_gain(g,kind),*value;
+    if(i>=ST_SLOTS || !gain)return 0u;
     value=skill_at(g,kind==ST_ENC_AHAB?0u:kind==ST_ENC_CONRAD?3u:2u);
     if(kind==ST_ENC_AHAB){
         for(;i+1u<ST_SLOTS;i++){g->shield[i]=g->shield[i+1u];g->shield_strength[i]=g->shield_strength[i+1u];}
@@ -158,8 +163,7 @@ static uint8_t train(STGame *g,uint8_t kind){
         for(;i+1u<ST_SLOTS;i++)g->weapon[i]=g->weapon[i+1u];
         g->weapon[ST_SLOTS-1u]=-1;
     }
-    *value+=(uint8_t)(g->difficulty<3u?2u:1u);
-    if(*value>10u)*value=10u;
+    *value+=gain;
     st_crew_refresh(g);return 1u;
 }
 uint8_t st_rare_options(const STGame *g,uint8_t actions[4]) ST_GAME_BANKED {

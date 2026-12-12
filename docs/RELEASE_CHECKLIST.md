@@ -9,6 +9,10 @@ The December 3, 2026 software-accepted playtest checkpoint is merged main `5874e
 
 Use the package's **tested merge SHA**, not the different but tree-identical main commit, when matching the acceptance record. See issue #1 for later candidates. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Neither the experimental permanent-double-speed branch nor the opt-in moon finale is in this checkpoint; later runtime changes require exact combined acceptance again. No physical acceptance or public v1 release is implied.
 
+## Encounter decisions and reactor warning (#440–442)
+
+- [ ] Check the surrender, training and last-warp prompts on Chromatic. Cancel, reopen and confirm. Verify the quoted equipment, credits, debt and passenger effects and a warning-free singularity jump.
+
 ## Awards and captain history (achievement review only)
 
 - [ ] On Chromatic, open Records then Select on an empty slot. Verify long names retain their status. Check that a result banner waits for button release, leaves the score and controls readable, restores the artwork and honors mute. Interrupt it, reopen Last Result, let it finish and exit. Check that the award stays earned without another banner or score after a power cycle.

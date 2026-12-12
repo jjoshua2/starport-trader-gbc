@@ -621,7 +621,18 @@ def check_rare(build_rom, planner, out):
             verify_contact_art(emulator, "captain" if name == "ahab" else "marie")
             press(emulator, "down")
             if name == "ahab":
+                from emulator_interrupted_save import cartridge
+                before = cartridge(emulator)
+                offer = screen_lines(emulator)
+                assert offer[10:12] == ["Reflective shield", "For Pilot +1"], offer
+                press(emulator, "a")
+                rows = screen_lines(emulator)
+                assert rows[10:13] == offer[10:12] + ["A ACCEPT? B CANCEL"], rows
+                assert rows[17] == "Give up equipment" and cartridge(emulator) == before
                 emulator.screen.image.save(out / "campaign-ahab.png")
+                press(emulator, "b")
+                assert screen_lines(emulator) == offer and cartridge(emulator) == before
+                press(emulator, "a")
             press(emulator, "a", settle=1200)
             if name == "marie":
                 assert any("Alien Crystals: 4" in row for row in screen_lines(emulator))
@@ -680,6 +691,14 @@ def check_port_alerts(build_rom, planner):
                 assert event_attributes(emulator)[y+1][5:] in (bytes([10])*15,bytes([11])*15)
                 press(emulator,"b")
                 assert screen_lines(emulator)[10:12]==[notice,debt],screen_lines(emulator)
+                if name=="port-last-warp":
+                    press(emulator,"b")
+                    open_hub_option(emulator,"GALAXY MAP")
+                    press(emulator,"a")
+                    rows=screen_lines(emulator)
+                    assert rows[15]=="MELTDOWN THIS WARP!" and event_attributes(emulator)[15]==bytes([5])*20,rows
+                    press(emulator,"b")
+                    assert "MELTDOWN THIS WARP!" not in screen_lines(emulator)
                 assert bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])==before
             finally:
                 emulator.stop(save=False)

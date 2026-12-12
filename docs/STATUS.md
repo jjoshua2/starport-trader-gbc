@@ -17,6 +17,10 @@ ROM bank 94 and keeps the expanded allocation controls in bank 30. Its
 fifth-moon test samples the instant the old copy becomes invalid as well
 as each distinct frame during the save.
 
+## Encounter decisions and reactor warning (#440–442)
+
+Surrender and captain training ask for a second A press. B cancels. Ransom quotes show debt added and whether Wild leaves. Training quotes respect the skill cap. A final ordinary warp warns about reactor meltdown, including when the player must also dismiss Wild.
+
 ## Fifth moon victory (achievement review only)
 
 The NG+ controller test now starts the fourth player at Utopia with four prior wins and a 24-point captain. At both clock settings, PyBoy restored that career from every distinct interrupted save observed at frame boundaries. Retrying each claim produced the same 32 KiB of cartridge data as the uninterrupted win. The completed save unlocked Living Legend and 25 starting points together, with one NG+ score. A new 25-point career resumed and retired without changing the Classic board or the other three players' data. The earlier wins and arrival at Utopia are seeded. Hardware checks remain open.
