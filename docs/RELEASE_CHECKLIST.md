@@ -117,3 +117,7 @@ These checks remain unverified. Report any defects separately. They do not requi
 ## Legacy survey navigation (#444, achievement review only)
 
 - [ ] On the integrated cartridge, accept a survey, restart and cycle to it with Right on the galaxy map. Check the return marker, file the report and confirm the log no longer lists it. Check overlapping destinations with a campaign quest.
+
+## Save failure feedback (#446)
+
+- [ ] Confirm normal START saves and held START exits on the Chromatic. On a fault-capable test cartridge, verify a failed idle or exit checkpoint shows Retry and Back, keeps the previous copy and allows a successful retry. Use disposable test data.
