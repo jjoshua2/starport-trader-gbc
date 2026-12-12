@@ -27,6 +27,21 @@ The campaign, market/map and layout tests exercise repeated inputs and returns. 
 
 For the 512 KiB development build, the six unchanged bank 14 modules from `1016522` totaled 16,610 bytes against a 16,384-byte limit. Placing the quantity dialog in bank 31 leaves 2,918 bytes free in bank 14 and 8,442 in bank 31. The resulting compact ROM passed bank and header checks, all ten buy and sell panels, quest navigation and the emulator smoke test. The full-size ROM stayed byte-identical across this placement change.
 
+### Local chart and warp follow-up
+
+Measured from the button press through the final displayed frame in PyBoy, using the full-size double-speed ROM at `56bf5a1` as the baseline. Each chart case ran with both motion settings. Pressing B 12 or 20 frames after Continue gave the same results at both offsets.
+
+| Action | Before (frames) | After (frames) |
+| --- | ---: | ---: |
+| Open the local chart early, five ordinary saves | 16–18 | 13–15 |
+| Open the local chart early, two dense saves | 24 and 27 | 20 and 22 |
+| Open after 240 frames | 6–7 | 6–7 |
+| Confirm warp, nine reduced-motion routes | 14–19 | 13–17 |
+
+Early chart entry averaged 19.57 → 16.14 frames. On the trade chart, background preparation finished in 82 frames instead of 97. The renderer builds each strip base once, packs occupied tiles in place and skips marks outside the strip. The busiest measured background step took 56,968 of the 60,000 CPU clocks allowed. A short second B returned to the hub sooner. Run `python scripts/emulator_local_cold.py CANDIDATE.gbc BASELINE.gbc build/career-replay-planner` for all 84 paired comparisons, including partially prepared charts, exact display data, protected WRAM and unchanged SRAM.
+
+Warps averaged 16.33 → 14.44 frames, down from 19.44 at `1016522`. The daily market pass uses the existing bounded random draws in the same order. Each uninterrupted travel scan reads the engineer skill once. Ordinary purchase premiums use a 16-bit product with a wide fallback. All 786,420 positive price and skill pairs matched the previous formula. The nine routes matched the original displays and complete cartridges. All 32 new careers matched the original save records, with mean startup of 1.144 seconds. The 512 KiB build also passed nine warps and fourteen chart entries at the normal gameplay clock. Chromatic tests remain open.
+
 ## Four-channel soundtrack candidate
 
 The wave channel refreshes its length counter on ties. The emulator checks the sounding bass frames in one complete loop of every theme against the notes and rests in the score.
