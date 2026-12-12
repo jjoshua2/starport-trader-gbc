@@ -521,7 +521,7 @@ def check_scarab(build_rom, planner, out):
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
         rows = screen_lines(emulator)
-        assert "Day 3" in rows and "Credits: 9500" in rows, rows
+        assert rows[4] in ("Day 3", "Day 3 Fuel 20/20") and "Credits: 9500" in rows, rows
         emulator.stop(save=False)
         print("PASS: Scarab hull insurance after meltdown and cold resume")
 
