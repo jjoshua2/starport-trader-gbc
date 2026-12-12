@@ -14,6 +14,8 @@ enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QU
 #define PAGE_NG_RANKINGS 49u
 #define PAGE_BONUS_CONFIRM 50u
 #define PAGE_CHALLENGE_CONFIRM 51u
+#define PAGE_LEVEL_GUIDE 52u
+extern uint8_t st_main_guide_level;
 extern uint8_t st_main_setup_budget,st_main_setup_max_difficulty;
 extern uint8_t st_main_setup_choices,st_main_setup_choice,st_main_setup_scenario;
 #endif

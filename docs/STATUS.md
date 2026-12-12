@@ -2,6 +2,12 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## Illustrated commander briefings (achievement review only)
+
+On the Level row, Select opens a read-only guide to all five Classic difficulties. Left and Right browse, A advances and B restores setup. A locked Impossible card explains the moon requirement. Elsewhere in setup, Select still edits the commander name.
+
+The preflight review shows the selected scenario, its effects and the level used for NG+ rankings. Hard+ labels the draw as new or previously discovered. The ten original 160×48 scenes are generated from `scripts/generate_briefings.py` in banks 91 and 92. The renderer uses bank 93. Rules, save format and unlocks are unchanged.
+
 ## Pending visual candidate: quest log (#408)
 
 The owner selected the shadowed chamfer with twin highlights (G) and the continuous divider with faded ends. All 13 illustrations reuse the original twelve tiles per scene. The divider changes shade in the open space after the distance and dims beneath TRACKED. The emulator checks the exact rule pixels and glyph descenders as well as the controller, tracking and save contracts. The packed quest renderer remains in bank 24 and the voyage renderer in bank 21. Review the new ROM captures, bank budget and latency before acceptance. Physical Chromatic review is still outstanding.

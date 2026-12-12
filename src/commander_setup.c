@@ -58,10 +58,10 @@ static void setup_text_row(uint8_t y,const char *s){
  * palette 7 and the two tiles; its skill gauges use palette 6. */
 void st_draw_setup_action_footer(uint8_t prompt) __banked {
     static const palette_color_t footer_ink[4]={RGB(2,4,10),RGB(8,12,19),RGB(19,22,24),RGB(31,30,25)};
-    static const char *const left[]={"","Review","Confirm","Continue"};
+    static const char *const left[]={"","Review","Confirm","Continue","Next"};
     uint8_t row[20]={0},caps[32],n=2u,x;
     const char *label,*right;
-    if(prompt>ST_SETUP_FOOTER_UNUSED)return;
+    if(prompt>ST_SETUP_FOOTER_GUIDE)return;
     right=prompt==ST_SETUP_FOOTER_UNUSED?"Edit":"Back";
     label=left[prompt];
     if(*label){row[0]=95u;while(*label)row[n++]=(uint8_t)(*label++-' ');}
@@ -77,43 +77,6 @@ void st_draw_setup_action_footer(uint8_t prompt) __banked {
 static const char *const rule_names[ST_SETUP_CHOICE_COUNT]={
     "Classic","Hard+","Impossible+","Warzone","Trade Embargo","Police State","Wormhole Net"
 };
-/* A native console briefing: specific public rule effects, never a
- * hidden price, encounter result, or promised balance estimate. */
-void st_draw_challenge_brief(void) __banked {
-    static const palette_color_t ink[]={RGB(1,4,9),RGB(5,14,21),RGB(13,23,29),CAREER_PAPER};
-    uint8_t choice=st_main_setup_choice,rule=st_main_setup_scenario;
-    if(choice==ST_SETUP_IMP_PLUS)rule=ST_RULE_IMPOSSIBLE_PLUS;
-    set_bkg_palette(0u,1u,ink);st_ui_colors_begin(1u);
-    setup_text_row(0u,"CHALLENGE BRIEF");st_ui_color_row(0u,ST_UI_HEADING);
-    setup_text_row(2u,choice==ST_SETUP_HARD_PLUS?"Hard+ / Discovery":rule_names[choice]);
-    st_ui_color_row(2u,ST_UI_CAUTION);
-    gotoxy(0u,4u);printf("Level: %s",level_names[st_ach_setup_level(choice,st_main_setup_difficulty)]);
-    if(rule==ST_RULE_WARZONE){
-        setup_text_row(6u,"WARZONE");
-        setup_text_row(8u,"More pirates in");setup_text_row(9u,"dangerous systems.");
-        setup_text_row(10u,"Stronger pirate");setup_text_row(11u,"ships and gear.");
-    }else if(rule==ST_RULE_EMBARGO){
-        setup_text_row(6u,"TRADE EMBARGO");
-        setup_text_row(8u,"West: no robot");setup_text_row(9u,"exports from ports.");
-        setup_text_row(10u,"East: no machine");setup_text_row(11u,"exports from ports.");
-    }else if(rule==ST_RULE_POLICE){
-        setup_text_row(6u,"POLICE STATE");
-        setup_text_row(8u,"Fewer pirates.");setup_text_row(9u,"More patrols where");
-        setup_text_row(10u,"police exist; more");setup_text_row(11u,"cargo inspections.");
-    }else if(rule==ST_RULE_NETWORK){
-        setup_text_row(6u,"WORMHOLE NETWORK");
-        setup_text_row(8u,"All six wormholes");setup_text_row(9u,"work both ways.");
-        setup_text_row(10u,"Normal fuel tax");setup_text_row(11u,"and encounters.");
-    }else{
-        setup_text_row(6u,"IMPOSSIBLE+");
-        setup_text_row(8u,"Tougher foes; more");setup_text_row(9u,"danger-zone pirates.");
-        setup_text_row(10u,"West: no robot sales");setup_text_row(11u,"East: no machines");
-        setup_text_row(12u,"from ports.");
-    }
-    st_ui_color_row(6u,ST_UI_INFO);
-    setup_text_row(14u,"Rules last all run.");setup_text_row(15u,"Separate rankings.");
-    st_draw_setup_action_footer(ST_SETUP_FOOTER_UNUSED);
-}
 #endif
 static void setup_summary(uint8_t remaining){
     fill_bkg_rect(0u,3u,20u,2u,0u);
@@ -144,6 +107,7 @@ static void setup_summary(uint8_t remaining){
 static void setup_help(uint8_t selected){
 #ifdef ST_ACHIEVEMENT_REVIEW
     if(st_main_setup_choices!=1u){
+        setup_text_row(16u,selected==4u?"SELECT: Level guide":"UD/LR  Select: Name");
         setup_text_row(15u,selected==5u?"Review before start":
             selected==4u && (st_main_setup_choice==ST_SETUP_HARD_PLUS || st_main_setup_choice==ST_SETUP_IMP_PLUS)?
             "Fixed by challenge":skill_help[selected]);
@@ -153,6 +117,8 @@ static void setup_help(uint8_t selected){
     fill_bkg_rect(0u,14u,20u,1u,0u);
     gotoxy(0u,14u);
 #ifdef ST_ACHIEVEMENT_REVIEW
+    setup_text_row(15u,selected==4u?"SELECT: Level guide":
+        st_main_setup_points_remaining()?"SELECT: PICK NAME":"SEL: Name Start: OK");
     if(selected==4u && st_main_setup_max_difficulty==3u)printf("Moon unlocks IMP.");
     else
 #endif
@@ -208,8 +174,7 @@ void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selected,u
     setup_summary(remaining);
     setup_help(selected);
 #ifdef ST_ACHIEVEMENT_REVIEW
-    if(st_main_setup_choices!=1u)setup_text_row(16u,"UD/LR  Select: Name");
-    else
+    if(st_main_setup_choices==1u)
 #endif
     setup_text_row(16u,"LR CHANGE  UD SELECT");
 }

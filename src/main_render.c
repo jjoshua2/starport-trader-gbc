@@ -146,7 +146,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
                         st_main_game.game_over==ST_CAREER_RETIRED ? ST_MUSIC_RETIREMENT : ST_MUSIC_DEFEAT);
     else if(st_main_page==PAGE_TITLE || st_main_page==PAGE_SETUP || st_main_page==PAGE_NAME ||
 #ifdef ST_ACHIEVEMENT_REVIEW
-            st_main_page==PAGE_NG_RANKINGS || st_main_page==PAGE_BONUS_CONFIRM || st_main_page==PAGE_CHALLENGE_CONFIRM ||
+            st_main_page==PAGE_NG_RANKINGS || st_main_page==PAGE_BONUS_CONFIRM || st_main_page==PAGE_CHALLENGE_CONFIRM || st_main_page==PAGE_LEVEL_GUIDE ||
 #endif
             st_main_page==PAGE_RANKINGS || st_main_page==PAGE_SLOT_SELECT ||
             (st_main_page==PAGE_RESTART && (st_main_restart_origin==PAGE_TITLE || st_main_restart_origin==PAGE_SETUP)))
@@ -283,7 +283,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
     if(st_main_page==PAGE_RANKINGS){st_sram_load_all_scores(&st_main_scores);st_draw_rankings(&st_main_scores);return;}
 #ifdef ST_ACHIEVEMENT_REVIEW
     if(st_main_page==PAGE_NG_RANKINGS){st_ach_draw_ng_rankings();return;}
-    if(st_main_page==PAGE_CHALLENGE_CONFIRM){st_draw_challenge_brief();return;}
+    if(st_main_page==PAGE_CHALLENGE_CONFIRM || st_main_page==PAGE_LEVEL_GUIDE){st_draw_challenge_brief();return;}
     if(st_main_page==PAGE_BONUS_CONFIRM){
         uint8_t remaining=st_main_setup_points_remaining();
         uint8_t used=(uint8_t)(st_main_setup_budget-remaining);
