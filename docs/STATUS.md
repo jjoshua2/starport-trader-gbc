@@ -8,6 +8,10 @@ The owner selected the shadowed chamfer with twin highlights (G) and the continu
 
 The integrated `15984d3` candidate subsequently passed 28 relevant hosted workflows. Its exact tested linker budget had 17 B left in fixed bank 0, 5,964 B in bank 2, 5,595 B in bank 21 and 2,640 B in bank 24. The next revision extracts the cold starting-port search into bank 2 without changing selection, RNG, geometry, saves or the quest renderer. Shared scratch-grid layout and helpers remain identical across native and reference configurations. Host before/after comparisons matched 32,000 starting-world/RNG results; full GCC tests passed. New native bank savings, startup latency, exact visual captures and owner acceptance remain pending.
 
+## Pirate and explorer benchmarks (#137)
+
+On 500 matched Impossible starts, the [raider, smuggler and quest runner](SPECIALIST_STRATEGIES.md) won 486, 482 and 469 times respectively within 1,000 voyages. The comparison also measures role outcomes, shorter budgets and 20–25 points on Impossible+ v2. The competitive simulator now searches for the artifact buyer and the Scarab using clues. Production rules and saves are unchanged.
+
 ## Navy benchmark (#137)
 
 The [optional bounty hunter](BOUNTY_HUNTER.md) won 484 of 500 Impossible careers within 1,000 voyages. Of those winners, 479 collected a pirate bounty. The comparison uses 20 points and the same seeds for the Navy and merchant controls. The change is confined to the host simulator.
