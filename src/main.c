@@ -729,7 +729,9 @@ static void press(uint8_t key){
             }
         }
     }else if(st_main_page==PAGE_NEWS){
+        uint8_t previous=st_main_news_index;
         uint8_t action=st_news_input(&st_main_game,key,&st_main_news_index,&st_main_news_feedback);
+        if(action==ST_NEWS_INPUT_STAY && previous==st_main_news_index)return;
         if(action==ST_NEWS_INPUT_EXIT)st_main_page=PAGE_PORT_REPORT;
         else if(action==ST_NEWS_INPUT_BOUGHT){
             st_audio_result(ST_AUDIO_PAPER,1u);
@@ -737,6 +739,7 @@ static void press(uint8_t key){
         }else if(action==ST_NEWS_INPUT_REFUSED)st_audio_result(ST_AUDIO_PAPER,0u);
         else if(action==ST_NEWS_INPUT_TURN){st_audio_play(ST_AUDIO_PAPER);st_news_turn();}
     }else if(st_main_page==PAGE_QUEST_LOG){
+        uint8_t previous=st_main_quest_cursor;
         if(key & J_B)st_main_page=quest_return;
         else if(key & J_SELECT){st_main_track_cursor=0u;st_main_page=PAGE_TRACK;}
         else if((key & J_UP) && st_main_quest_cursor)st_main_quest_cursor--;
@@ -745,6 +748,10 @@ static void press(uint8_t key){
             st_main_tracked_world=st_main_tracked_world==st_main_quest_world?ST_SYSTEMS:st_main_quest_world;
             st_audio_play(st_main_tracked_world==ST_SYSTEMS?ST_AUDIO_UNTRACK:ST_AUDIO_TRACK);
             ST_PRECACHE_VALIDATE();
+        }else return;
+        if(st_main_page==PAGE_QUEST_LOG){
+            st_main_quest_world=st_update_campaign_log(&st_main_game,previous,st_main_quest_cursor,st_main_tracked_world);
+            return;
         }
     }else if(st_main_page==PAGE_TRACK){
         uint8_t prior=st_main_tracked_world;
