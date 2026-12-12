@@ -33,6 +33,7 @@
 #include "market_profit_ui.h"
 #include "trade_dialog_ui.h"
 #include "ui_controls.h"
+#include "console_art.h"
 #include "trade_screen.h"
 #include "map_projection.h"
 #include "port_ui.h"
@@ -87,7 +88,6 @@ static void print_credits(uint32_t value) {
 /* Keep useful location context. Each screen owns its actual heading;
  * branding belongs to the title art and credits, not ordinary play. */
 static void header(void){
-    if(st_main_page==PAGE_MAP && !st_main_jump_mode){gotoxy(0,0);printf("MAP START: LOCAL");}
     /* The report owns its full left-crest identity block. */
     if(st_main_page!=PAGE_PORT_REPORT){gotoxy(0,1);printf("%s",st_system_names[st_main_game.current]);}
 }
@@ -104,7 +104,8 @@ static const palette_color_t palette_cinematic[4] = {
 static void apply_palette(void) {
     if(st_main_arrival_frames || st_main_page==PAGE_TITLE || st_main_page==PAGE_WARP || st_main_page==PAGE_ENCOUNTER || st_main_page==PAGE_ENDING)
         set_bkg_palette(0,1,palette_cinematic);
-    else if(st_main_page==PAGE_HUB || st_main_page==PAGE_MAP || st_main_page==PAGE_PORT_REPORT || st_main_page==PAGE_CREW || st_main_page==PAGE_SERVICE || st_main_page==PAGE_SERVICE_TIP ||
+    else if(st_main_page==PAGE_SLOT_SELECT || st_main_page==PAGE_RANKINGS || st_main_page==PAGE_AVERAGE ||
+            st_main_page==PAGE_HUB || st_main_page==PAGE_MAP || st_main_page==PAGE_PORT_REPORT || st_main_page==PAGE_CREW || st_main_page==PAGE_SERVICE || st_main_page==PAGE_SERVICE_TIP ||
             (st_main_page>=PAGE_SHIP && st_main_page<=PAGE_GEAR_SELL_CONFIRM) || st_main_page==PAGE_EQUIPMENT_OVERVIEW)
         set_bkg_palette(0,1,palette_navigator);
     else set_bkg_palette(0,1,palette_classic);
@@ -303,11 +304,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
     if(st_main_page==PAGE_SLOT_SELECT){st_draw_save_slots(st_main_slot_cursor);return;}
     if(st_main_page==PAGE_RANKINGS){st_sram_load_all_scores(&st_main_scores);st_draw_rankings(&st_main_scores);return;}
     if(st_main_page==PAGE_RESTART){
-        gotoxy(0,2);printf("START A NEW CAREER");
-        gotoxy(0,6);printf("Replace the saved");
-        gotoxy(0,7);printf("career in slot %u?",(unsigned)(st_sram_selected_slot()+1u));
-        gotoxy(0,10);printf("Rankings are kept.");
-        st_ui_action_footer(ST_CTL_CONFIRM,ST_CTL_CANCEL,7u);
+        st_draw_replacement(st_sram_selected_slot()+1u);
         return;
     }
     if(st_main_page==PAGE_SHIP_LIST && !st_main_ship_details){st_draw_ship_showcase(&st_main_game,st_main_chosen_ship);return;}

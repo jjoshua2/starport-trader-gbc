@@ -175,7 +175,7 @@ void st_draw_market_profit(const STGame *g,uint8_t selected,uint8_t resident) ST
     uint8_t i;
     terminal_header(g,1u,1u,resident);
     for(i=0u;i<ST_GOODS;i++)paint_good(g,i);
-    st_draw_profit_icons(resident);
+    st_draw_goods_icons(4u,resident);
     paint_name(selected,1u);
     detail(g,selected);
 }
@@ -260,7 +260,7 @@ void st_draw_market_terminal(const STGame *g,uint8_t selected,uint8_t selling,ui
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_tiles(0u,4u,20u,ST_GOODS,packet);
     VBK_REG=VBK_TILES;
-    st_draw_profit_icons(resident);
+    st_draw_goods_icons(4u,resident);
     normal_detail(g,selected,selling);
 }
 void st_move_market_terminal(const STGame *g,uint8_t old,uint8_t selected,uint8_t selling) ST_GAME_BANKED {

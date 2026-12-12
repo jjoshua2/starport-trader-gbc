@@ -10,6 +10,8 @@
 #include "local_chart.h"
 #include "map_projection.h"
 #include "ui_colors.h"
+#include "ui_controls.h"
+#include "console_art.h"
 #include "local_chart_font_data.h"
 #include "local_chart_raster.h"
 #include "local_chart_markers.h"
@@ -589,7 +591,10 @@ void st_draw_tracking(const STGame *g,uint8_t cursor,uint8_t tracked) ST_GAME_BA
     uint8_t worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(g,worlds),i;
     set_bkg_palette(0u,1u,text_ink);
     st_ui_colors_begin(1u);
-    gotoxy(0u,3u);printf("TRACK DESTINATION");
+    st_console_heading(0u,ST_HEAD_TRACK);
+    st_ui_color_row(0u,ST_UI_HEADING);
+    st_console_rule(2u,ST_UI_INFO);
+    gotoxy(0u,3u);printf("KNOWN OBJECTIVES");
     st_ui_color_row(3u,ST_UI_HEADING);
     if(!n){gotoxy(0u,5u);printf("No revealed targets");}
     for(i=0u;i<n;i++){
@@ -599,7 +604,8 @@ void st_draw_tracking(const STGame *g,uint8_t cursor,uint8_t tracked) ST_GAME_BA
     }
     gotoxy(0u,15u);printf("Start on map: local");
     gotoxy(0u,16u);printf("Select: Clear");
-    gotoxy(0u,17u);printf("A: Track  B: Back");
+    st_ui_color_row(16u,ST_UI_INFO);
+    st_ui_action_footer(n?ST_CTL_TRACK:ST_CTL_NONE,ST_CTL_BACK,7u);
 }
 uint8_t st_tracking_key(const STGame *g,uint8_t key,uint8_t *cursor,uint8_t *tracked) ST_GAME_BANKED {
     uint8_t worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(g,worlds);

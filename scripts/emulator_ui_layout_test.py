@@ -262,7 +262,7 @@ def check(p, out):
     assert attributes(p)[7]==attributes(p)[15]==bytes([1])*20 and attributes(p)[17]==bytes([7])*20
     assert attributes(p)[0]==bytes([1])*17+bytes([14])*3
     assert len(p.screen.image.convert("RGB").crop((136,0,160,8)).getcolors())==4
-    assert rows[17] == "B: Back", rows
+    assert rows[17] == "A: Install pod B: Back", rows
     p.screen.image.save(out / "layout-max-fees.png")
     press(p, "b")
     assert check_hall(p,world)==hall
@@ -477,7 +477,7 @@ def check_equipment_sale(p,out):
     rows=screen_lines(p)
     assert rows[4]=="Beam laser" and rows[11:13]==["Refund: 9375","After: 10375"],rows
     press(p,"a")
-    assert screen_lines(p)[16]=="A: Confirm sell"
+    assert screen_lines(p)[14:]==["Confirm sale?","","","A: Confirm B: Cancel"]
     press(p,"b")
     assert screen_lines(p)==rows
     press(p,"right")
@@ -532,7 +532,7 @@ def check_ship_quote(p, out, fixture):
     assert details[5].startswith("Hull base25%")==infested,details
     press(p,"a")
     confirm=screen_lines(p)
-    assert confirm[11]==quote and confirm[16]=="A: Confirm trade",confirm
+    assert confirm[11]==quote and confirm[0]=="CONFIRM TRADE" and confirm[16:]==["","A: Confirm B: Cancel"],confirm
     assert confirm[5].startswith("Hull base25%")==infested,confirm
     press(p,"b")
     press(p,"select")

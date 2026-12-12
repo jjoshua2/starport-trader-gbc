@@ -37,8 +37,8 @@ def check_page(p,label):
         verb=rows[3].split(": ",1)[0]
         assert verb in ("Buy","Sell","Dump"),rows
         assert rows[17]==f"A: {verb} B: Cancel",rows
-    elif label=="navigator":assert rows[2]=="GALAXY MAP SEL:VIEW",rows
-    elif label=="technology":assert rows[2]=="TECH LEVEL SEL:VIEW",rows
+    elif label=="navigator":assert rows[2]=="GALAXY MAP SEL: View",rows
+    elif label=="technology":assert rows[2]=="TECH LEVEL SEL: View",rows
     elif label=="warp":
         assert rows[0].startswith("NAVIGATOR") and rows[3].startswith("Target: "),rows
         assert rows[16]=="SELECT: AVG PRICES",rows
@@ -50,8 +50,8 @@ def check_page(p,label):
             assert rows[17]==f"A: {action} B: Back",rows
     elif label=="shipyard":assert "SHIPYARD" in rows[2],rows
     elif label=="service":assert rows[3]=="SERVICE SHIP",rows
-    elif label=="bank":assert rows[0].endswith(" Bank") and rows[16]=="B:Back Start: Save",rows
-    elif label=="coverage":assert rows[17]=="B: Back",rows
+    elif label=="bank":assert rows[0].endswith(" Bank") and rows[16]=="B: Back Start: Save",rows
+    elif label=="coverage":assert rows[17]=="A: Install pod B: Back",rows
     elif label=="report":assert rows[0]=="PORT REPORT",rows
     else:raise AssertionError(label)
 

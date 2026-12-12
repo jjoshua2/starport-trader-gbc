@@ -91,9 +91,9 @@ def open_event(emulator, title, dynamic=None):
         rows=screen_lines(emulator)
         if immersive:
             details=quest_scene_details(scene,dynamic)
-            complete=(rows[title_row:16]==details and rows[16]=="" and rows[17]=="A: ACCEPT  B: BACK" and rows[0].isalpha())
+            complete=(rows[title_row:16]==details and rows[16]=="" and rows[17]=="A: Accept B: Back" and rows[0].isalpha())
         else:
-            complete=rows[15]=="A: Accept" and rows[17]=="B: Port report"
+            complete=rows[15]=="" and rows[17]=="A: Accept B: Back"
         if rows[title_row]==title and complete:
             emulator.button_release("a")
             emulator.tick(2,render=True)
@@ -406,7 +406,7 @@ def check_boss_quests(build_rom, planner, out):
         press(emulator, "a", settle=1200)
         assert "Credits: 16000" in screen_lines(emulator)
         press(emulator, "select")
-        assert "Right: Quest log" in screen_lines(emulator)
+        assert "R: Quests  SEL: News" in screen_lines(emulator)
         emulator.stop()
 
         rom = fixture(build_rom, planner, temp, "dragonfly-clue")
@@ -450,7 +450,7 @@ def check_boss_quests(build_rom, planner, out):
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
         press(emulator, "select")
-        assert "Right: Quest log" in screen_lines(emulator)
+        assert "R: Quests  SEL: News" in screen_lines(emulator)
         press(emulator, "right")
         assert "No open quests" in screen_lines(emulator)
         emulator.stop()
@@ -958,7 +958,7 @@ def check_quest_route_cues(build_rom, planner, out):
                 if flag=="--quest-navigator":
                     press(p,"b")
                     open_hub_option(p,"GALAXY MAP")
-                    assert screen_lines(p)[17]=="U/D All L/R Quest"
+                    assert screen_lines(p)[16]=="U/D All  L/R Quest"
                     press(p,"right")
                     first=screen_lines(p)[14]
                     press(p,"right")

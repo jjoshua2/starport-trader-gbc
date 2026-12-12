@@ -4,6 +4,7 @@
  * Rare service tips remain in their separate bank-4 module. */
 #pragma bank 30
 #include "ui_controls.h"
+#include "console_art.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -317,8 +318,10 @@ static void dock_status(const STGame *g,uint8_t row){
 static void dock_screen_begin(void){
     st_ui_colors_begin(1u);
     set_bkg_palette(6u,1u,dock_selected);
+    st_console_heading(0u,ST_HEAD_SERVICE);
     st_ui_color_row(0u,ST_UI_HEADING);
-    st_ui_color_row(17u,ST_UI_HEADING);
+    st_ui_color_row(1u,ST_UI_INFO);
+    st_console_rule(2u,ST_UI_INFO);
 }
 static void dock_focus(uint8_t row,uint8_t selected,uint8_t width){
     fill_bkg_rect_attributes(0u,row,width,1u,selected?6u:0u);
@@ -381,14 +384,14 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
         else printf("Service complete");
     }else if(choice==2u)printf("Fuel, then repairs");
     gotoxy(0,16);
-    if(q.fuel||q.hull)printf("A: Confirm service");
+    if(q.fuel||q.hull)printf("Up/Dn: Choose");
     else if(g->fuel>=st_game_fuel_tanks(g)&&g->hull>=st_game_hull_max(g))printf("Ship fully serviced");
     else printf("No selected service");
-    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x81u);
+    st_ui_action_footer(q.fuel||q.hull?ST_CTL_CONFIRM:ST_CTL_NONE,ST_CTL_BACK,0x80u);
     st_ui_color_row(4u,ST_UI_INFO);
     st_ui_color_row(14u,ST_UI_INFO);
     if(serviced)st_ui_color_row(15u,ST_UI_GOOD);
-    st_ui_color_row(16u,q.fuel||q.hull?ST_UI_GOOD:ST_UI_CAUTION);
+    st_ui_color_row(16u,q.fuel||q.hull?ST_UI_INFO:ST_UI_CAUTION);
     dock_status(g,7u);
     st_draw_dock_view(g,5u);
     dock_focus(8u+choice,1u,15u);
@@ -416,7 +419,7 @@ static void service_quote_row(uint8_t *row,const char *prefix,uint16_t units,uin
     pos=st_text_u32(row,pos,cost);
     st_text_append(row,pos," cr");
 }
-static void service_quotes(const STGame *g,uint8_t choice,uint8_t serviced){
+static uint8_t service_quotes(const STGame *g,uint8_t choice,uint8_t serviced){
     STServiceQuote q;
     uint8_t rows[5u*ST_TEXT_COLUMNS]={0},pos;
     const char *message="";
@@ -431,17 +434,25 @@ static void service_quotes(const STGame *g,uint8_t choice,uint8_t serviced){
         else message="Service complete";
     }else if(choice==2u)message="Fuel, then repairs";
     st_text_append(rows+60u,0u,message);
-    st_text_append(rows+80u,0u,q.fuel||q.hull?"A: Confirm service":
+    st_text_append(rows+80u,0u,q.fuel||q.hull?"Up/Dn: Choose":
         g->fuel>=st_game_fuel_tanks(g)&&g->hull>=st_game_hull_max(g)?"Ship fully serviced":"No selected service");
     set_bkg_tiles(0u,12u,20u,5u,rows);
     /* Explicitly remove the former success accent when the player
      * changes the selection. st_ui_color_row intentionally rejects 0. */
     fill_bkg_rect_attributes(0u,15u,20u,1u,serviced?ST_UI_GOOD:0u);
     VBK_REG=VBK_TILES;
-    st_ui_color_row(16u,q.fuel||q.hull?ST_UI_GOOD:ST_UI_CAUTION);
+    st_ui_color_row(16u,q.fuel||q.hull?ST_UI_INFO:ST_UI_CAUTION);
+    return q.fuel||q.hull;
 }
 void st_refresh_service(const STGame *g,uint8_t choice,uint8_t serviced,uint8_t changed) ST_GAME_BANKED {
-    service_quotes(g,choice,serviced);
+    /* The action cap is resident. Replace its label only, leaving
+     * the Back key and the dock mural untouched on cursor moves. */
+    uint8_t action[ST_TEXT_COLUMNS]={0};
+    if(service_quotes(g,choice,serviced)){
+        action[0]=ST_CTL_A_TILE;
+        st_text_append(action,2u,"Confirm");
+    }
+    set_bkg_tiles(0u,17u,9u,1u,action);
     service_focus(choice);
     if(changed){
         service_status(g);
@@ -472,8 +483,7 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
     if(g->preferences&(ST_PREF_AUTO_FUEL|ST_PREF_AUTO_REPAIR)){
         gotoxy(0,11);printf("Auto uses surplus");
     }
-    service_quotes(g,choice,serviced);
-    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x81u);
+    st_ui_action_footer(service_quotes(g,choice,serviced)?ST_CTL_CONFIRM:ST_CTL_NONE,ST_CTL_BACK,0x80u);
     st_ui_color_row(4u,ST_UI_INFO);
     st_ui_color_row(14u,ST_UI_INFO);
     dock_status(g,7u);

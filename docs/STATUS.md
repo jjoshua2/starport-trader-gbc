@@ -1,15 +1,26 @@
-# Starport Trader development status — December 11, 2026
+# Starport Trader development status — December 12, 2026
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
-## Residual UI consistency
+## Career, navigation and dock screens (#430)
 
-Reconciled surviving #388 control hints against current graphical controls and
-performance work. Normalized remaining labels on 14 UI renderers, including
-reference and optimized bank/service paths, and applied the shared graphical
-Confirm/Cancel footer to career replacement. Added source contrast floors to
-the host test target. No artwork, game rules, save format, or input mappings
-change. Fresh candidate ROM and physical verification remain required.
+The name editor and save replacement prompt share a new 160×32 starport
+panorama. The selected slot and irreversible action stay separate from the
+retained rankings notice. Career records use centered names and a band for
+each outcome. Navigator now groups the selected destination, fuel and
+controls below the chart. Average prices use commodity icons and a fixed
+right edge for amounts. Ship offers place the figures beside the hull and
+leave the last line for the available actions.
+
+The shared circular buttons also appear on the bank, service, combat options,
+story and ending screens. The bank keeps both side rails. These are visual
+changes only. Game rules, controls and saves are unchanged.
+
+Local GBDK and PyBoy verification covered 28 emulator suites, all 35 planetary
+events, all eight focus states and the four title prompts. The map opened in
+6–7 frames and cursor moves took 3 frames in both builds against `b00d3f1`.
+The host tests and regeneration of 149 generated files also passed. Review
+on physical Chromatic hardware is still open.
 
 ## Menu and travel performance
 

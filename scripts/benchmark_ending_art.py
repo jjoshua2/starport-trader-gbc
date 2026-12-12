@@ -30,7 +30,7 @@ def complete(p,key,title,limit,normal):
             if normal:
                 assert not turbo,"Ordinary ending redraw entered turbo"
             rows=screen_lines(p)
-            if not turbo and rows[8]==title and rows[15:18]==["A: Rankings","Start: New game","B: Title"]:
+            if not turbo and rows[8]==title and rows[16:18]==["Start: New game","A: Rankings B: Title"]:
                 p.button_release(key)
                 p.tick(2,render=True)
                 return frame

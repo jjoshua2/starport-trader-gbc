@@ -17,8 +17,14 @@ static const char *const actions[ST_CTL_COUNT]={
     "","Buy","Sell","Dump","Jettison","Take","Cancel","Back","Select","Dismiss",
     "Hire","Confirm","No","Toggle","Trade","Accept","OK","Next","Close","Title","Done",
     "Warp","Jump","Leave","Exit","Market","Quantity","Map","Route","Service","Attack","Retreat","Stop",
-    "Track","Untrack"
+    "Track","Untrack","Retire","Rankings","Install pod",
+    "Insure","End policy","Compare","Change","Special"
 };
+static void load_caps(void){
+    VBK_REG=VBK_TILES;
+    set_bkg_data(ST_CTL_A_TILE,2u,control_cap_tiles);
+}
+void st_ui_load_caps(void) ST_GAME_BANKED {load_caps();}
 void st_ui_action_footer(uint8_t a,uint8_t b,uint8_t slot) ST_GAME_BANKED {
     uint8_t row[20]={0},n=0u,i,x;
     const char *label;
@@ -37,8 +43,7 @@ void st_ui_action_footer(uint8_t a,uint8_t b,uint8_t slot) ST_GAME_BANKED {
         x+=2u;
         while(*label)row[x++]=(uint8_t)(*label++-' ');
     }
-    VBK_REG=VBK_TILES;
-    set_bkg_data(ST_CTL_A_TILE,2u,control_cap_tiles);
+    load_caps();
     if(!preserve)set_bkg_palette(slot,1u,control_footer);
     set_bkg_tiles(0u,17u,20u,1u,row);
     fill_bkg_rect_attributes(0u,17u,20u,1u,slot);

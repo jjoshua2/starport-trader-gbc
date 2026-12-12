@@ -90,6 +90,9 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     if(st_draw_event_art(event,feedback)){
         /* Every precomposed scene reserves the live world label and
          * row 16 for a refusal. Never draw a warning over art or text. */
+        /* Precomposed offers reference the same BG0 cap tiles as the
+         * ordinary footer. Their scene art lives entirely in BG1. */
+        st_ui_load_caps();
         line(0,st_system_names[g->current]);
         switch(event){
 #include "quest_scene_dynamic.h"
@@ -111,7 +114,7 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     if(feedback==ST_TRADE_OK){
         line(6,"Event completed");
         line(8,"See your quest log.");
-        line(17,"B: Port report");
+        st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x80u);
         return;
     }
     switch(event){
@@ -125,7 +128,7 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             line(10,"Price: 500000 cr");
 #endif
             break;
-        default:line(6,"No event available");line(17,"B: Port report");return;
+        default:line(6,"No event available");st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x80u);return;
     }
     if(feedback==ST_TRADE_NO_FUNDS)line(WARNING_ROW,"Not enough credits");
     else if(feedback==ST_TRADE_NO_SPACE)line(WARNING_ROW,"Not enough free bays");
@@ -134,8 +137,7 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     if(feedback==ST_TRADE_NO_FUNDS || feedback==ST_TRADE_NO_SPACE ||
        feedback==ST_TRADE_NO_SLOT || feedback==ST_TRADE_UNAVAILABLE)
         st_ui_color_row(WARNING_ROW,ST_UI_DANGER);
-    line(15,"A: Accept");
-    line(17,"B: Port report");
+    st_ui_action_footer(ST_CTL_ACCEPT,ST_CTL_BACK,0x80u);
 }
 #undef EVENT_TITLE
 #undef EVENT_TITLE_AT

@@ -4,6 +4,7 @@
  */
 #pragma bank 13
 #include "ui_controls.h"
+#include "console_art.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -43,7 +44,8 @@ void st_draw_mercenary_roster(const STGame *g,uint8_t selected,uint8_t confirm,u
     set_bkg_palette(0u,1u,personnel_text);
     st_ui_colors_begin(1u);
     set_bkg_palette(ST_UI_GOOD,1u,personnel_focus);
-    line(0,"PERSONNEL ROSTER");
+    st_console_heading(0u,ST_HEAD_ROSTER);
+    st_console_rule(2u,ST_UI_INFO);
     st_ui_color_row(0u,ST_UI_HEADING);
     st_ui_color_row(1u,ST_UI_INFO);
     gotoxy(0,3);printf("Berths: %u/%u",(unsigned)st_crew_occupied_berths(g),(unsigned)st_crew_capacity(g->ship_type));
@@ -78,7 +80,7 @@ void st_draw_mercenary_roster(const STGame *g,uint8_t selected,uint8_t confirm,u
         fill_bkg_rect_attributes(0u,15u,20u,1u,0x0eu);
         VBK_REG=VBK_TILES;
     }
-    line(16u,"Up/Dn: Select");
+    if(!confirm)line(16u,"Up/Dn: Select");
     st_ui_color_row(16u,ST_UI_INFO);
     if(confirm){
         line(15,"Confirm dismissal?");st_ui_color_row(15u,ST_UI_CAUTION);

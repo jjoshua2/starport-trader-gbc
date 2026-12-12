@@ -26,6 +26,14 @@ def screen(p):
     p.tick(1)
     return (tiles(p,0),tiles(p,1),p.screen.image.convert("RGB").tobytes())
 
+def registry_pixels(p):
+    assert b"".join(tiles(p,0)[1:5]) == bytes(range(80))
+    assert tiles(p,1)[1:5] == (bytes([11]*5+[12]*2+[14]*6+[12]*2+[11]*5),)*4
+    vista = p.screen.image.convert("RGB").crop((0,8,160,40))
+    assert len(vista.getcolors()) >= 8
+    return vista.tobytes()
+
+
 def assert_focus(p, first, last, active):
     attrs=tiles(p,1)
     assert attrs[0]==attrs[4]==bytes([1])*20
@@ -88,6 +96,7 @@ def main(build_rom):
         press(p, "select")
         press(p, "select")
         assert screen_lines(p)[0]=="COMMANDER NAME"
+        panorama = registry_pixels(p)
         assert tiles(p,1)[7]==bytes([1])+bytes([2])*19
         initial=screen(p)
         press(p,"right")
@@ -139,6 +148,7 @@ def main(build_rom):
         assert chosen in screen_lines(p)
         press(p, "a")
         assert "START A NEW CAREER" in screen_lines(p)
+        assert registry_pixels(p) == panorama
         assert screen_lines(p)[17] == "A: Confirm B: Cancel", screen_lines(p)
         assert tiles(p, 0)[17][0] == 95 and tiles(p, 0)[17][12] == 96
         assert tiles(p, 1)[17] == bytes([7]) * 20

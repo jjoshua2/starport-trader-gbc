@@ -43,6 +43,10 @@ def main():
         ("news_ui.c", "masthead_ink", 1, 0, 12.0),
         ("news_ui.c", "news_footer", 1, 0, 12.0),
         ("ui_controls.c", "control_footer", 1, 0, 12.0),
+        ("career_ui.c", "retired", 1, 0, 7.0),
+        ("career_ui.c", "victory", 1, 0, 7.0),
+        ("career_ui.c", "lost", 1, 0, 7.0),
+        ("galaxy_render.c", "console", 1, 0, 12.0),
     ):
         colors = palette(filename, name, count)[index]
         check(f"{filename}:{name}[{index}]", colors[0], colors[3], minimum)

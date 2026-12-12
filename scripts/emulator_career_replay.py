@@ -69,7 +69,7 @@ class Playthrough:
         self.press(key)
         # A global top-three scan validates three independent banks before
         # drawing. Wait for the complete screen, not an arbitrary frame delay.
-        return self.wait_until(lambda rows: rows[1] == "CAREER RANKINGS" and rows[17] == "A/B: Title")
+        return self.wait_until(lambda rows: rows[1] == "CAREER RANKINGS" and rows[17] == "A: Done B: Title")
 
     def progress(self):
         return tuple(map(int, self.planner_output("--profile-progress")[0].split()))
@@ -145,7 +145,7 @@ class Playthrough:
 
     def warp(self, world, index, count):
         self.hub_option("GALAXY MAP", settle=64)
-        self.wait_until(lambda rows: rows[2] == "GALAXY MAP SEL:VIEW" and rows[14])
+        self.wait_until(lambda rows: rows[2] == "GALAXY MAP SEL: View" and rows[14])
         # The planner index is relative to the first reachable world. A
         # same-port reopened map can instead begin at a remembered target.
         self.choose(count, 0, index, settle=64)
@@ -315,7 +315,7 @@ class Playthrough:
     def retire_and_resume(self, voyage, out):
         self.hub_option("CAREER")
         career = self.rows()
-        assert "A: Retire" in career, career
+        assert career[17] == "A: Retire B: Back", career
         self.press("select", 40)
         assert "QUEST LOG" in self.rows() and "No open quests" in self.rows(), self.rows()
         self.press("b", 40)

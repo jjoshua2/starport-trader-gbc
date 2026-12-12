@@ -163,7 +163,7 @@ def check_landed_exit(rom,planner):
             assert local_title(),screen_lines(p)
         def open_galaxy():
             press(p,"right")
-            assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
+            assert screen_lines(p)[2]=="GALAXY MAP SEL: View"
         def open_warp():
             open_galaxy()
             press(p,"a")
@@ -181,12 +181,12 @@ def check_landed_exit(rom,planner):
         open_galaxy()
         before=raw(p)
         p.button_press("start");p.tick(30)
-        assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
+        assert screen_lines(p)[2]=="GALAXY MAP SEL: View"
         assert raw(p)==before
         p.button_release("start");p.tick(80)
         assert local_title() and raw(p)==before
         press(p,"start",settle=80)
-        assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW" and raw(p)==before
+        assert screen_lines(p)[2]=="GALAXY MAP SEL: View" and raw(p)==before
         press(p,"b")
         for label,opener in (
             ("local map",open_local),("galaxy map",open_galaxy),

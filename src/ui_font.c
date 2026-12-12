@@ -29,6 +29,10 @@ void st_load_ui_font(void) __banked {
  * screens own and upload their own artwork. The ordinary ASCII font,
  * palette attributes, and all numeric cells stay unchanged.
  */
+void st_ui_load_uppercase(void) __banked {
+    VBK_REG=VBK_TILES;
+    set_bkg_data(ST_UI_EMPHASIS_BASE,26u,ui_heading_tiles);
+}
 void st_ui_emphasis_load(void) __banked {
     VBK_REG=VBK_TILES;
     set_bkg_data(ST_UI_EMPHASIS_BASE,53u,ui_heading_tiles);

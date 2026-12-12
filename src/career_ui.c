@@ -1,6 +1,7 @@
 /* Banked commander screens. SPDX-License-Identifier: GPL-2.0-or-later */
 #pragma bank 9
 #include "ui_controls.h"
+#include "console_art.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -63,7 +64,8 @@ void st_draw_save_slots(uint8_t selected) __banked{
     char name[ST_SCORE_MAX_NAME+1u];
     st_ui_colors_claim();
     set_bkg_palette(1u,5u,family_ink[0]);
-    gotoxy(0,1);printf("SELECT CAREER SLOT");
+    st_console_heading(1u,ST_HEAD_SLOTS);
+    st_console_rule(16u,0u);
     st_ui_color_row(1u,5u);
     for(i=0u;i<ST_SAVE_CAREERS;i++){
         row=(uint8_t)(3u+i*3u); /* Four three-row entries fit above the footer. */
@@ -88,26 +90,39 @@ void st_draw_score_percent(int32_t points) __banked{
 }
 void st_draw_rankings(const STHighScores *scores) __banked{
     static const char *const results[]={"SHIP LOST","RETIRED","MOON VICTORY"};
+    /* Each result opens a five-line record. Keep the result color
+     * independent from the sign of the commander's net worth. */
+    static const palette_color_t retired[4]={RGB(3,9,15),RGB(7,13,19),RGB(14,23,27),RGB(23,31,31)};
+    static const palette_color_t victory[4]={RGB(10,7,9),RGB(15,9,4),RGB(24,17,5),RGB(31,27,13)};
+    static const palette_color_t lost[4]={RGB(9,4,9),RGB(16,6,8),RGB(25,12,13),RGB(31,21,21)};
     uint8_t i;
-    st_ui_colors_begin(0u);
-    gotoxy(0,1);printf("CAREER RANKINGS");
+    st_ui_colors_begin(1u);
+    set_bkg_palette(ST_UI_INFO,1u,retired);
+    set_bkg_palette(ST_UI_CAUTION,1u,victory);
+    set_bkg_palette(ST_UI_DANGER,1u,lost);
+    st_console_rule(0u,0u);
+    st_console_heading(1u,ST_HEAD_RANK);
     st_ui_color_row(1u,ST_UI_HEADING);
     for(i=0;i<ST_SCORE_HIGHSCORES;i++){
         const STHighScore *entry=&scores->entries[i];
         uint8_t row=(uint8_t)(2u+i*5u); /* Three five-row entries, footer at 17. */
-        gotoxy(0,row);printf("%u. ",(unsigned)(i+1u));
+        gotoxy(1,row);printf("%u. ",(unsigned)(i+1u));
         if(entry->name[0]){
             printf("%s",results[entry->ending]);
             st_ui_color_row(row,entry->ending==ST_SCORE_MOON?ST_UI_CAUTION:
                 entry->ending==ST_SCORE_KILLED?ST_UI_DANGER:ST_UI_INFO);
-            gotoxy(0,(uint8_t)(row+1u));printf("%s",entry->name);
-            gotoxy(0,(uint8_t)(row+2u));printf("Score: ");st_draw_score_percent(st_career_entry_points(entry));
-            gotoxy(0,(uint8_t)(row+3u));printf("Worth: ");print_balance(entry->worth);
+            gotoxy((20u-(uint8_t)strlen(entry->name))/2u,row+1u);printf("%s",entry->name);
+            gotoxy(1,(uint8_t)(row+2u));printf("Score: ");st_draw_score_percent(st_career_entry_points(entry));
+            gotoxy(1,(uint8_t)(row+3u));printf("Worth: ");print_balance(entry->worth);
             if(entry->worth<0)st_ui_color_row((uint8_t)(row+3u),ST_UI_DANGER);
             gotoxy(0,(uint8_t)(row+4u));printf("Day %u %s",(unsigned)entry->days,level_names[entry->difficulty]);
-        }else printf("EMPTY");
+        }else{
+            printf("EMPTY");
+            st_ui_color_row(row,ST_UI_INFO);
+            st_console_rule(row+2u,0u);
+        }
     }
-    gotoxy(0,17);printf("A/B: Title");
+    st_ui_action_footer(ST_CTL_DONE,ST_CTL_TITLE,7u);
 }
 
 
@@ -175,8 +190,8 @@ static void dossier_begin(uint8_t retire){
 void st_draw_career(const STGame *game,uint8_t retire) __banked {
         int32_t worth=st_career_worth(game);
         dossier_begin(retire);
-        gotoxy(0,3);printf("%s",retire ? "CONFIRM RETIREMENT" : "COMMANDER CAREER");
-        gotoxy(0,4);printf("%s",game->commander_name);
+        st_console_heading(3u,retire?ST_HEAD_RETIRE:ST_HEAD_CAREER);
+        gotoxy((20u-(uint8_t)strlen(game->commander_name))/2u,4);printf("%s",game->commander_name);
         gotoxy(0,5);printf("Day %u %s",(unsigned)game->days,level_names[game->difficulty]);
         gotoxy(0,6);printf("At: %s",st_system_names[game->current]);
         gotoxy(0,7);printf("Credits: ");print_credits(game->credits);
@@ -187,17 +202,20 @@ void st_draw_career(const STGame *game,uint8_t retire) __banked {
         if(game->police_score< -5)st_ui_color_row(10u,ST_UI_CAUTION);
         gotoxy(0,10);printf("Police: ");print_balance(game->police_score);
         gotoxy(0,11);printf("Reputation: %u",(unsigned)game->reputation);
+        st_console_rule(12u,ST_UI_INFO);
         if(retire){
-            gotoxy(0,13);printf("End this career?");
-            gotoxy(0,14);printf("Cannot be undone.");
-            st_ui_color_row(13u,ST_UI_CAUTION);
+            gotoxy(2,14);printf("End this career?");
+            gotoxy(1,15);printf("Cannot be undone.");
             st_ui_color_row(14u,ST_UI_CAUTION);
             st_ui_color_row(15u,ST_UI_DANGER);
+            st_ui_action_footer(ST_CTL_CONFIRM,ST_CTL_CANCEL,7u);
+        }else{
+            gotoxy(1,14);printf("Right:  Stats");
+            gotoxy(1,15);printf("Select: Quest log");
+            st_ui_color_row(14u,ST_UI_INFO);
+            st_ui_color_row(15u,ST_UI_INFO);
+            st_ui_action_footer(ST_CTL_RETIRE,ST_CTL_BACK,7u);
         }
-        else {gotoxy(0,13);printf("Right: Stats");}
-        gotoxy(0,15);printf("%s",retire ? "A: End career" : "A: Retire");
-        if(!retire){gotoxy(0,16);printf("SEL: Quest log");}
-        st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,7u);
 }
 
 static const char *record_label(int16_t score){
@@ -218,8 +236,8 @@ void st_draw_commander_stats(const STGame *g) __banked {
     uint8_t i;
     const uint8_t skills[4]={g->commander_pilot,g->commander_fighter,g->commander_trader,g->commander_engineer};
     dossier_begin(0u);
-    gotoxy(0,3);printf("COMMANDER STATS");
-    gotoxy(0,4);printf("%s",g->commander_name);
+    st_console_heading(3u,ST_HEAD_STATS);
+    gotoxy((20u-(uint8_t)strlen(g->commander_name))/2u,4);printf("%s",g->commander_name);
     gotoxy(0,5);printf("At: %s",st_system_names[g->current]);
     gotoxy(0,6);printf("SKILL     BASE/SHIP");
     st_ui_color_row(6u,ST_UI_HEADING);
@@ -234,6 +252,7 @@ void st_draw_commander_stats(const STGame *g) __banked {
             VBK_REG=VBK_TILES;
         }
     }
+    st_console_rule(11u,ST_UI_INFO);
     gotoxy(0,12);printf("Kills: ");print_credits(g->kills);
     gotoxy(0,13);printf("Record: %s",record_label(g->police_score));
     if(g->police_score< -5)st_ui_color_row(13u,ST_UI_CAUTION);
@@ -365,7 +384,7 @@ void st_draw_career_ending(const STGame *g) __banked {
     }
     gotoxy(0,12);printf("%s",g->commander_name);
     gotoxy(0,14);printf("Level: %s",level_names[g->difficulty]);
-    gotoxy(0,15);printf("A: Rankings");
-    gotoxy(0,16);printf("Start: New game");
-    gotoxy(0,17);printf("B: Title");
+    st_console_rule(15u,0u);
+    gotoxy(2,16);printf("Start: New game");
+    st_ui_action_footer(ST_CTL_RANKINGS,ST_CTL_TITLE,5u);
 }
