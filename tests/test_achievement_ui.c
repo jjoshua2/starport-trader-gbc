@@ -28,6 +28,15 @@ static void skin_tests(void){
                     assert(t[0]==0x5au && t[21]==0x5au && a[0]==0x5au && a[21]==0x5au);
                     for(col=1;col<=20;col++)assert(a[col]<8u);
                 }
+                /* The wrapped final word, status and new marker must all
+                 * survive in the same 20 cells, including the longest suffix. */
+                if(cat==5u && u.cursor==5u){
+                    const char *status=pass?"Earned":"Locked";
+                    st_ach_skin_row(&u,&v,14u,t,a);
+                    assert(t[2]==128u+'P'-'A' && t[11]==154u+'y'-'a');
+                    assert(!t[12] && t[13]==(pass?ACH_NEW:0u));
+                    for(col=0;col<6u;col++)assert(t[14+col]==status[col]-' ');
+                }
                 st_ach_ui_key(&u,&v,ST_ACH_UI_A);assert(u.screen==2u);++n;
                 if(cat==6u && !pass)assert(st_ach_skin_badge(&u,&v)==ST_ACH_COUNT);
                 for(row=0;row<18;row++){

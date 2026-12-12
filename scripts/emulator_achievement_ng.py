@@ -5,7 +5,8 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from emulator_defeat_test import boot, press, screen_lines, open_title_menu, open_hub_option, title_state, glyph_address, read_console_span
-from emulator_interrupted_save import select_bank, BANK, bank, capture, cartridge, stride
+from emulator_interrupted_save import select_bank, BANK, bank, capture, cartridge, stride, newest
+from emulator_achievement_integrated import visible_map
 from achievement_screen import achievement_rows
 from build_briefings import encode
 from profile_startup import symbols
@@ -381,6 +382,69 @@ def full_budget(rom, raw, classic):
         p.stop(save=False)
 
 
+def result_notices(rom, raw, classic):
+    """Only Living Legend is new after four identical earlier moon wins."""
+    Path(f'{rom}.ram').write_bytes(raw)
+    p=boot(rom)
+
+    def showing():
+        return p.memory[0,0x9800]==123 and p.memory[1,0x9800]==0
+
+    def wait_award():
+        for frame in range(120):
+            p.tick(1)
+            if showing():
+                assert frame>=28, 'missing quiet period'
+                p.tick(6)
+                expect(p,'Living Legend','MOON CLAIMED','A: Rankings B: Title')
+                assert visible_map(p,3,18)==below, 'overlay changed stats, footer or scene'
+                return
+        raise AssertionError(('missing result award',screen_lines(p)))
+
+    try:
+        p.button_press('a')
+        p.tick(600)
+        expect(p,'MOON CLAIMED','A: Rankings B: Title')
+        assert not showing(), 'held input showed a banner'
+        original=visible_map(p,0,18)
+        below=visible_map(p,3,18)
+        p.button_release('a')
+        wait_award()
+        snap(p,'result-unlock')
+        # B must still go straight to the title without acknowledging.
+        press(p,'b',settle=360)
+        assert title_state(p)=='result' and cartridge(p)==raw,screen_lines(p)
+        p.stop();p=boot(rom)
+        p.button_press('a');p.tick(600);p.button_release('a')
+        wait_award()
+        p.tick(155)
+        assert showing(), 'result banner ended early'
+        p.tick(50)
+        assert visible_map(p,0,18)==original, 'result tile or attribute not restored'
+        snap(p,'result-restored')
+        assert cartridge(p)==raw, 'idle result wrote SRAM'
+        press(p,'a',settle=600)
+        assert expect(p,'CAREER RANKINGS')==classic
+        saved=cartridge(p)
+        assert saved[:3*BANK]==raw[:3*BANK]
+        size=stride(raw[3*BANK:])
+        prev,seq=newest(raw[3*BANK:],size)
+        assert newest(saved[3*BANK:],size)==(1-prev,seq+1)
+        p.stop();p=boot(rom)
+        assert check_fifth_moon(p,True)==classic
+        open_title_menu(p)
+        press(p,'a',settle=5)
+        for _ in range(180):
+            p.tick(4)
+            assert not showing(), 'acknowledged result replayed'
+        expect(p,'MOON CLAIMED')
+        press(p,'b',settle=360)
+        assert cartridge(p)==saved, 'repeat result wrote another record'
+        print('PASS: held input, interrupted Living Legend, cold replay, exact restoration, one isolated acknowledgment and no repeat')
+    finally:
+        p.stop(save=False)
+
+
 def fifth_moon(source, fixture):
     """Four seeded victories. Claim the fifth and reboot at real save boundaries."""
     with TemporaryDirectory(prefix='ng-fifth-') as tmp:
@@ -416,6 +480,7 @@ def fifth_moon(source, fixture):
                     assert cartridge(p)==cuts['committed'],(name,'retry diverged from uninterrupted victory')
             finally:
                 p.stop(save=False)
+        result_notices(rom,cuts['committed'],classic)
         full_budget(rom,cuts['committed'],classic)
         print(f'PASS: fifth moon, Living Legend, NG+ score and 25-point unlock across {len(cuts)} cold boots and retry')
 

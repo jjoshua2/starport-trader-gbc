@@ -1,5 +1,6 @@
 /* Standalone renderer fixture, never the shipping cartridge. GPL-2.0-or-later */
 #include <gb/gb.h>
+#include <string.h>
 #include "achievement_ui_gb.h"
 #include "audio.h"
 #include "ui_input.h"
@@ -22,7 +23,14 @@ void main(void){
             }
         }
         if(!toast.count){
-            if(hit==J_START && !ui.screen){
+            /* Renderer-only edge cases without forging a cartridge save. */
+            if(hit==J_SELECT && !ui.screen){
+                memset(view.earned,0xff,sizeof(view.earned));
+                st_ach_gb_draw(&ui,&view);
+            }else if(hit==J_START && ui.screen==2u){
+                view.destroyed=1u;
+                st_ach_gb_draw(&ui,&view);
+            }else if(hit==J_START && !ui.screen){
                 if(st_ach_ui_toast_start(&toast,&view,1u) && st_ach_gb_toast(&toast,&view,12u))st_audio_play(ST_AUDIO_ACHIEVEMENT);
             }else if(st_ach_ui_key(&ui,&view,hit)==ST_ACH_UI_REDRAW){st_ach_gb_draw(&ui,&view);}
         }

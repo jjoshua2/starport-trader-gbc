@@ -1,5 +1,4 @@
-/* Nonmodal full-terminal unlock banner. Only the three status rows and
- * palette 5 are borrowed; the scenery, menu signs and controls stay live.
+/* Nonmodal unlock banner for the landed terminal and career results.
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #ifdef ST_ACHIEVEMENT_REVIEW
 #pragma bank 87
@@ -19,42 +18,66 @@ static STAchToast sounded;
 /* Bank-0 96 and 122 are outside the terminal's ASCII, emphasis (128..180)
  * and gauge (204..213) ranges. Bank-1 scene data is never touched. */
 static const palette_color_t gold[]={RGB(9,6,2),RGB(18,12,4),RGB(26,20,7),RGB(31,29,17)};
-static void show(void){
+/* Result art lives in VRAM bank 1. Keep the action footer's B cap (96)
+ * and its palette (5) intact. Use the result text ink and spare BG0 tiles. */
+#define RESULT_TROPHY 123u
+static uint8_t backdrop[2][60];
+static void result_header(uint8_t restore){
+    uint8_t bank,x,y;
+    for(bank=0u;bank<2u;bank++){
+        VBK_REG=bank;
+        if(restore)set_bkg_tiles(0u,0u,20u,3u,backdrop[bank]);
+        else{
+            uint8_t *dst=backdrop[bank];
+            for(y=0u;y<3u;y++)for(x=0u;x<20u;x++)*dst++=get_bkg_tile_xy(x,y);
+        }
+    }
+    VBK_REG=VBK_TILES;
+}
+static void show(uint8_t ending){
+    uint8_t trophy=ending?RESULT_TROPHY:ACH_TROPHY;
+    uint8_t palette=ending?0u:5u;
     uint8_t row,tiles[20],attrs[20],pattern[16];
     VBK_REG=VBK_TILES;
-    st_ach_skin_tile(ACH_TROPHY,0u,pattern);set_bkg_data(ACH_TROPHY,1u,pattern);
+    st_ach_skin_tile(ACH_TROPHY,0u,pattern);set_bkg_data(trophy,1u,pattern);
     st_ach_skin_tile(ACH_NEW,0u,pattern);set_bkg_data(ACH_NEW,1u,pattern);
-    set_bkg_palette(5u,1u,gold);
-    memset(attrs,5u,sizeof(attrs));
+    if(!ending)set_bkg_palette(5u,1u,gold);
     for(row=0u;row<3u;row++){
         uint8_t source=row==2u && notice.toast.count==1u?3u:row;
         st_ach_skin_toast(&notice.toast,&view,source,tiles,attrs);
-        /* Skin supplies its own palette role; use the one borrowed role. */
-        memset(attrs,5u,sizeof(attrs));
-#ifndef ST_UI_FONT_PREVIEW
-        /* A diagnostic build without emphasis still has the ASCII font. */
-        {uint8_t i,t;for(i=0u;i<20u;i++){t=tiles[i];if(t>=128u && t<154u)tiles[i]=t-128u+'A'-' ';else if(t>=154u && t<180u)tiles[i]=t-154u+'a'-' ';else if(t==180u)tiles[i]=':'-' ';}}
+        memset(attrs,palette,sizeof(attrs));
+        if(!row){
+            /* The summary does not guarantee a resident emphasis font. */
+#ifdef ST_UI_FONT_PREVIEW
+            if(ending)
 #endif
-        if(!row)tiles[19]=ACH_NEW;
+            {
+                uint8_t i;
+                for(i=0u;i<20u;i++)
+                    if(tiles[i]>=128u && tiles[i]<154u)tiles[i]=tiles[i]-128u+'A'-' ';
+            }
+            tiles[0]=trophy;
+            tiles[19]=ACH_NEW;
+        }
         VBK_REG=VBK_TILES;set_bkg_tiles(0u,row,20u,1u,tiles);
         VBK_REG=VBK_ATTRIBUTES;set_bkg_tiles(0u,row,20u,1u,attrs);VBK_REG=VBK_TILES;
     }
 }
-uint8_t st_ach_live_notice_gb(const STGame *g,uint8_t safe) ST_ACH_BANKED {
+static uint8_t tick(const STGame *g,uint8_t safe,uint8_t ending){
     uint8_t result;
-    safe=(uint8_t)(safe && g->hull && !g->game_over && !g->encounter.active &&
-        !g->encounter.arrival_pending && g->current<ST_SYSTEMS && ST_HUB_FULL_SCENE(g->galaxy.systems[g->current].market.tech));
     result=st_ach_live_notice_step(&notice,&view,safe);
     if(result==ST_ACH_NOTICE_SHOW){
-        reduced=st_cinematic_reduced_motion();show();
+        if(ending)result_header(0u);
+        reduced=st_cinematic_reduced_motion();
+        show(ending);
         /* Interrupted copies of the same batch need not replay the cue. */
         if(sounded.count!=notice.toast.count || sounded.slot!=notice.toast.slot ||
            memcmp(sounded.ids,notice.toast.ids,notice.toast.count)!=0){
             st_audio_play(ST_AUDIO_ACHIEVEMENT);sounded=notice.toast;
         }
     }else if(result==ST_ACH_NOTICE_RESTORE || result==ST_ACH_NOTICE_ACK){
-        /* Caller is still on the landed hub and has not dispatched input. */
-        st_restore_hub_header(g);
+        if(ending)result_header(1u);
+        else st_restore_hub_header(g);
         if(result==ST_ACH_NOTICE_ACK)sounded.count=0u;
     }else if(notice.toast.count && !reduced){
         /* A single quiet twinkle; no palette flashing or full-page redraw. */
@@ -62,5 +85,21 @@ uint8_t st_ach_live_notice_gb(const STGame *g,uint8_t safe) ST_ACH_BANKED {
         else if(notice.toast.frames==60u || notice.toast.frames==120u)set_bkg_tile_xy(19u,0u,ACH_NEW);
     }
     return result==ST_ACH_NOTICE_ACK;
+}
+uint8_t st_ach_live_notice_gb(const STGame *g,uint8_t safe) ST_ACH_BANKED {
+    safe=(uint8_t)(safe && g->hull && !g->game_over && !g->encounter.active &&
+        !g->encounter.arrival_pending && g->current<ST_SYSTEMS && ST_HUB_FULL_SCENE(g->galaxy.systems[g->current].market.tech));
+    return tick(g,safe,0u);
+}
+void st_ach_result_notice_gb(const STGame *g,uint8_t keys) ST_ACH_BANKED {
+    static uint8_t dirty;
+    if(tick(g,!keys,1u))dirty=1u;
+    /* Batch completed notices into one CRC transaction on exit. No writes
+     * while viewing. An interrupted batch stays new, even after a reboot.
+     * A null score table preserves the player's own stored rankings. */
+    if(dirty && (keys&(J_A|J_B|J_START))){
+        st_ach_live_save(g,0);
+        dirty=0u;
+    }
 }
 #endif

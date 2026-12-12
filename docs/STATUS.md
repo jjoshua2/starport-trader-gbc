@@ -2,6 +2,12 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## Achievement feedback (#159, achievement review only)
+
+The selected player's Career Menu shows the path to Achievements through Records. Long names retain their locked or earned label. When a career ends, the game waits for the interlude and held input to finish, then shows up to two awards at a time over the top of the artwork. Scores and controls stay visible.
+
+Leaving the result saves all fully displayed batches in one transaction. Exiting early or powering off before that write can replay an award in Last Result. The existing save layout, scoring rules and Classic build are unchanged. Physical checks remain open.
+
 ## New Game Plus cartridge review (#79)
 
 Build with `make ACHIEVEMENT_REVIEW=1 ROM=build/achievement-integrated-review.gbc`.

@@ -1435,6 +1435,8 @@ void st_main_loop(void) ST_MAIN_BANKED {
 #ifdef ST_ACHIEVEMENT_REVIEW
         /* Restore the HUD before input changes pages; use normal dirty-save timer. */
         if(st_main_page==PAGE_HUB && st_ach_live_notice_gb(&st_main_game,(uint8_t)(!keys && !st_main_arrival_frames && !pending_save && st_main_saved_game_status==ST_SAVE_ACTIVE)))mark_dirty();
+        if(st_main_page==PAGE_ENDING && !st_main_final_frames && st_main_saved_game_status==ST_SAVE_RESULT)
+            st_ach_result_notice_gb(&st_main_game,keys);
 #endif
         hit=st_ui_input(&ui_input,keys,repeat_mask());
         port_start=ST_PORT_START_PASS;
