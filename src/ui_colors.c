@@ -53,9 +53,14 @@ void st_ui_color_row(uint8_t row,uint8_t role) __banked {
         fill_bkg_rect_attributes(0u,row,20u,1u,role);
     VBK_REG=VBK_TILES;
 }
-void st_ui_colors_clear(void) __banked {
+void st_ui_colors_clear(uint8_t market_packet) __banked {
     if(active){
-        fill_bkg_rect_attributes(0u,0u,20u,18u,0u);
+        /* The market publishes all other attributes, including the
+         * Back keycap. Keep the location and instructions neutral. */
+        if(market_packet){
+            fill_bkg_rect_attributes(0u,1u,20u,1u,0u);
+            fill_bkg_rect_attributes(0u,15u,20u,1u,0u);
+        }else fill_bkg_rect_attributes(0u,0u,20u,18u,0u);
         VBK_REG=VBK_TILES;
         active=0u;
     }

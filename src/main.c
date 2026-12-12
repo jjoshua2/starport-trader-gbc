@@ -833,18 +833,29 @@ static void press_trade_and_travel(uint8_t key){
             if(st_main_coverage_feedback==ST_TRADE_OK){save_active();}
         }
     }else if(st_main_page==PAGE_MARKET){
+#ifdef ST_MARKET_TAB_UPDATE
+        /* A lone tab key preserves the cursor, inventory and screen.
+         * Profit, chorded input and nonstandard displays use full draws. */
+        if(!st_main_market_profit && (key==J_LEFT || key==J_RIGHT ||
+           (key==J_SELECT && !st_main_tab_sell)) &&
+           !SCX_REG && !SCY_REG && !(LCDC_REG&0x28u) && !(VBK_REG&1u)){
+            st_main_tab_sell^=1u;
+            st_draw_market_prices(&st_main_game,st_main_good,st_main_tab_sell);
+            return;
+        }
+#endif
         if(key & J_UP)st_main_good=st_main_good?st_main_good-1:ST_GOODS-1;
         if(key & J_DOWN)st_main_good=(uint8_t)((st_main_good+1u)%ST_GOODS);
         if(key & (J_LEFT|J_RIGHT)){st_main_tab_sell^=1u;st_main_market_profit=0u;}
         if(key & J_B){if(st_main_market_profit)st_main_market_profit=0u;else st_main_page=PAGE_HUB;}
         else if((key & J_SELECT) && st_main_tab_sell){
             if(st_game_dump_limit(&st_main_game,st_main_good)){st_main_dumping=1u;st_main_quantity=1u;st_main_page=PAGE_TRADE;}
-            else st_audio_play(ST_AUDIO_DENIED);
+            else{st_audio_play(ST_AUDIO_DENIED);if(key==J_SELECT)return;}
         }else if(key & J_SELECT)st_main_tab_sell=1u;
         else if(key & J_A){
            st_main_dumping=0u;
            if(st_main_max_trade_quantity()>0){st_main_quantity=1;st_main_page=PAGE_TRADE;}
-           else st_audio_play(ST_AUDIO_DENIED);
+           else{st_audio_play(ST_AUDIO_DENIED);if(key==J_A)return;}
         }
     }else if(st_main_page==PAGE_TRADE){
         uint8_t previous=st_main_quantity;

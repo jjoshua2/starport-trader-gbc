@@ -128,18 +128,33 @@ void st_trade_profit_accent(int8_t sign,uint8_t init) ST_TRADE_RENDER_BANKED {
 /* GBDK's initialized console font maps ASCII 32..127 to tiles 0..95.
  * Format the whole row before touching VRAM: no repeated printf/putchar
  * calls or software decimal division for the market columns. */
-static const uint16_t powers10[5]={1u,10u,100u,1000u,10000u};
-static void decimal_tiles(uint8_t *field,uint16_t value,uint8_t width){
-    uint8_t started=0u;
-    while(width){
-        uint16_t place=powers10[--width];
-        uint8_t digit=0u;
-        while(value>=place){value-=place;++digit;}
-        if(digit || started || !width){
-            *field++=(uint8_t)('0'-' '+digit);
-            started=1u;
-        }else *field++=0u;
-    }
+static void decimal_tiles(uint8_t *ones,uint16_t value){
+    /* The packet is already blank. Skip leading zeroes and give SDCC
+     * constant subtractions and offsets for the remaining digits. */
+    uint8_t started=0u,digit;
+#define PLACE(power,offset) do { \
+        if(value>=power || started){ \
+            digit='0'-' '; \
+            while(value>=power){value-=power;++digit;} \
+            ones[-offset]=digit; \
+            started=1u; \
+        } \
+    } while(0)
+    PLACE(10000u,4);
+    PLACE(1000u,3);
+    PLACE(100u,2);
+    PLACE(10u,1);
+#undef PLACE
+    *ones=(uint8_t)('0'-' '+value);
+}
+/* Columns 10..19 are the only per-good text that changes on a tab. */
+static void market_columns(uint8_t *field,uint16_t price,uint16_t count){
+    if(price)decimal_tiles(field+4u,price);
+    else field[3]=field[4]='-'-' ';
+    if(count>=10000u){
+        decimal_tiles(field+8u,(uint16_t)(count/1000u));
+        field[9]='K'-' ';
+    }else decimal_tiles(field+9u,count);
 }
 
 void st_trade_render_clear(void) ST_TRADE_RENDER_BANKED {
@@ -172,6 +187,19 @@ static void market_footer(const STGame *g,uint8_t selected,uint8_t selling){
         "Repay debt first","Cargo hold full","Cargo bays reserved","Not enough credits"
     };
     uint8_t status=st_trade_screen_status(g,selected,selling);
+#ifdef ST_MARKET_PACKET_FAST
+    uint8_t row[ST_TEXT_COLUMNS]={0},n;
+    if(event_mask & (1u<<selected)){
+        uint8_t event=g->galaxy.systems[g->current].market.status;
+        n=st_text_append(row,0u,selected==ST_GOOD_CRYSTALS?"Crystals":st_goods[selected].name);
+        n=st_text_append(row,n,"!");
+        st_text_append(row,n,event_names[event]);
+    }else st_text_append(row,0u,st_goods[selected].name);
+    set_bkg_tiles(0u,14u,ST_TEXT_COLUMNS,1u,row);
+    memset(row,0,sizeof(row));
+    st_text_append(row,0u,labels[status]);
+    set_bkg_tiles(0u,16u,ST_TEXT_COLUMNS,1u,row);
+#else
     fill_bkg_rect(0,14,20,1,0u);
     gotoxy(0,14);
     if(event_mask & (1u<<selected)){
@@ -180,12 +208,57 @@ static void market_footer(const STGame *g,uint8_t selected,uint8_t selling){
     }else printf("%s",st_goods[selected].name);
     fill_bkg_rect(0,16,20,1,0u);
     gotoxy(0,16);printf("%s",labels[status]);
+#endif
     /* On a disrupted market, palette 7 remains the event red. A normal
      * available action is neutral; refusal still carries explicit text. */
     if(event_mask)fill_bkg_rect_attributes(0u,16u,20u,1u,status==ST_MARKET_READY?0u:7u);
     else status_palette(status==ST_MARKET_READY?0u:
         status==ST_MARKET_DEBT || status==ST_MARKET_NO_FUNDS?3u:2u);
 }
+#ifdef ST_MARKET_PACKET_FAST
+static void market_heading(uint8_t *packet,uint8_t selling,uint32_t credits){
+    uint8_t pos=st_text_append(packet,0u,selling?"SELL  Cr:":"BUY  Cr:");
+    st_text_u32(packet,pos,credits);
+    st_text_append(packet+ST_TEXT_COLUMNS,2u,"GOODS");
+    st_text_append(packet+ST_TEXT_COLUMNS,9u,"PRICE");
+    st_text_append(packet+ST_TEXT_COLUMNS,15u,selling?"OWNED":"STOCK");
+}
+static void market_hint(uint8_t selling){
+    uint8_t row[ST_TEXT_COLUMNS]={0};
+    st_text_append(row,0u,selling?"SEL:Dump Hold:Profit":"LEFT/RIGHT Buy/Sell");
+    set_bkg_tiles(0u,15u,ST_TEXT_COLUMNS,1u,row);
+}
+#endif
+#ifdef ST_MARKET_TAB_UPDATE
+static void update_tab(const STGame *g,uint8_t selected,uint8_t selling,
+                       const uint16_t *prices,const uint16_t *counts,uint8_t *packet){
+    uint16_t previous=event_mask,bit=1u;
+    uint8_t i,*field=packet+2u*ST_TEXT_COLUMNS;
+    memset(packet,0,2u*ST_TEXT_COLUMNS+10u*ST_GOODS);
+    market_heading(packet,selling,g->credits);
+    event_mask=0u;
+    for(i=0u;i<ST_GOODS;++i,field+=10u,bit<<=1u){
+        market_columns(field,*prices++,*counts++);
+        if(st_trade_local_event(g,i,selling))event_mask|=bit;
+        /* A missing quote can hide an event on just one side. Restore
+         * the focused color as well as the marker when that happens. */
+        if((previous^event_mask)&bit){
+            uint8_t row=MARKET_FIRST_ROW+i;
+            uint8_t color=(event_mask&bit)?7u:(i==selected);
+            if(i!=selected)set_bkg_tile_xy(0u,row,color?'!'-' ':0u);
+            set_bkg_attribute_xy(0u,row,color);
+            fill_bkg_rect_attributes(10u,row,5u,1u,color);
+        }
+    }
+    set_bkg_tiles(0u,2u,ST_TEXT_COLUMNS,2u,packet);
+    set_bkg_tiles(10u,MARKET_FIRST_ROW,10u,ST_GOODS,packet+2u*ST_TEXT_COLUMNS);
+    set_bkg_palette(1u,1u,trade_headers[selling]);
+    if(event_mask)status_palette(3u);
+    else if(previous)fill_bkg_rect_attributes(0u,16u,ST_TEXT_COLUMNS,1u,7u);
+    market_hint(selling);
+    market_footer(g,selected,selling);
+}
+#endif
 void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED {
     const uint16_t *prices=selling ? g->sell_price : g->buy_price;
     const uint16_t *counts=selling ? g->cargo : g->galaxy.systems[g->current].stock;
@@ -196,6 +269,14 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
      * Preserve row 1's system name and never touch offscreen cells. */
     uint8_t packet[(ST_GOODS+2u)*ST_TEXT_COLUMNS],*row_tiles=packet;
     uint8_t pos;
+#ifdef ST_MARKET_TAB_UPDATE
+    /* Every full page draw calls st_trade_render_clear first. Only a
+     * direct tab key can arrive with the price screen still intact. */
+    if(icons_active==ICONS_MARKET){
+        update_tab(g,selected,selling,prices,counts,packet);
+        return;
+    }
+#endif
 #endif
     event_mask=0u;
     set_bkg_palette(0u,1u,inventory_text);
@@ -206,11 +287,7 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
     st_text_u16(packet,pos,st_game_cargo_bays(g));
     set_bkg_tiles(0u,0u,ST_TEXT_COLUMNS,1u,packet);
     memset(packet,0,ST_TEXT_COLUMNS);
-    pos=st_text_append(packet,0u,selling?"SELL  Cr:":"BUY  Cr:");
-    st_text_u32(packet,pos,g->credits);
-    st_text_append(packet+ST_TEXT_COLUMNS,2u,"GOODS");
-    st_text_append(packet+ST_TEXT_COLUMNS,9u,"PRICE");
-    st_text_append(packet+ST_TEXT_COLUMNS,15u,selling?"OWNED":"STOCK");
+    market_heading(packet,selling,g->credits);
     row_tiles=packet+2u*ST_TEXT_COLUMNS;
 #else
     fill_bkg_rect(0u,0u,20u,1u,0u);
@@ -234,12 +311,7 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
         tiles[0]=i==selected ? '>'-' ' : event?'!'-' ':0u;
         tiles[1]=(uint8_t)(TILE_COMMODITY+i);
         while(*name && j<10u)tiles[j++]=(uint8_t)(*name++-' ');
-        if(prices[i])decimal_tiles(tiles+10u,prices[i],5u);
-        else tiles[13]=tiles[14]='-'-' ';
-        if(counts[i]>=10000u){
-            decimal_tiles(tiles+16u,(uint16_t)(counts[i]/1000u),3u);
-            tiles[19]='K'-' ';
-        }else decimal_tiles(tiles+16u,counts[i],4u);
+        market_columns(tiles+10u,prices[i],counts[i]);
 #ifdef ST_MARKET_PACKET_FAST
         row_tiles+=ST_TEXT_COLUMNS;
 #else
@@ -280,6 +352,9 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
     if(event_mask)status_palette(3u);
     fill_bkg_rect_attributes(0u,16u,20u,1u,7u);
     market_footer(g,selected,selling);
+#ifdef ST_MARKET_PACKET_FAST
+    market_hint(selling);
+#endif
 }
 
 /* Arrow-only input does not change quotes, stock, art or the market tab.

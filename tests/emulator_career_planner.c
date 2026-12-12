@@ -1062,14 +1062,15 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.sell_price[ST_GOOD_WATER]=65535u;
         game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=65535u;
         game.galaxy.systems[game.current].stock[ST_GOOD_FURS]=9999u;
-    } else if (!strcmp(type, "--market-local-event")) {
-        /* UI-only fixture: current, visible crop failure and two valid
-         * quotes; very cheap unaffected Water and expensive Food. */
+    } else if (!strcmp(type, "--market-local-event") || !strcmp(type, "--market-sell-event")) {
+        /* A crop failure, with either two Food quotes or only a sale
+         * quote to exercise the event marker changing with the tab. */
         game.galaxy.systems[game.current].market.status=ST_STATUS_CROP_FAILURE;
         game.galaxy.systems[game.current].stock[ST_GOOD_WATER]=20u;
         game.galaxy.systems[game.current].stock[ST_GOOD_FOOD]=3u;
         game.buy_price[ST_GOOD_WATER]=2u;game.sell_price[ST_GOOD_WATER]=1u;
         game.buy_price[ST_GOOD_FOOD]=301u;game.sell_price[ST_GOOD_FOOD]=300u;
+        if(!strcmp(type,"--market-sell-event"))game.buy_price[ST_GOOD_FOOD]=0u;
     } else if (!strcmp(type, "--sale-preview")) {
         game.credits=1000u;
         game.cargo[ST_GOOD_WATER]=7u;game.cost_basis[ST_GOOD_WATER]=103u;
