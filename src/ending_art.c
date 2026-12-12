@@ -57,3 +57,14 @@ void st_draw_ending_art(uint8_t kind) __banked {
     fill_bkg_rect_attributes(1u,2u,18u,6u,14u);
     VBK_REG=VBK_TILES;
 }
+
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* The framed charter illustration begins on row two. */
+void st_charter_header(void) __banked {
+    fill_bkg_rect_attributes(0u,0u,20u,3u,0u);
+    fill_bkg_rect_attributes(1u,2u,18u,1u,14u);
+    VBK_REG=VBK_TILES;
+    fill_bkg_rect(0u,0u,20u,3u,0u);
+    set_bkg_tiles(1u,2u,18u,1u,ending_maps[ST_ENDING_ART_MOON]);
+}
+#endif

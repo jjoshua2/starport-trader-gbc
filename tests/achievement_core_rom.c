@@ -86,6 +86,27 @@ static void prepare_history(uint8_t slot,uint8_t wins){
     check(!st_ach_has(ach.profile,ST_ACH_LEGEND) && ach.starting_budget==budget,42u);
     check(st_sram_select_slot(0u),41u);
 }
+/* Slot two has a pending training award. Start at the last hostile
+ * contact of a Beginner route. Only the player can earn Close Call. */
+static void prepare_escape(void){
+    STEncounterSession *s=&game.encounter.session;
+    check(st_sram_select_slot(1u),43u);
+    check(st_sram_load_achievement_profile(&game,&ach)==ST_RESTORE_OK,44u);
+    check(!st_ach_has(ach.profile,ST_ACH_CLOSE_CALL),45u);
+    game.hull=10u;
+    game.encounter.active=game.encounter.arrival_pending=1u;
+    game.encounter.kind=s->opponent.kind=ST_ENC_PIRATE;
+    s->hostile=1u;s->phase=ST_ENC_ACTIVE;s->police_record=game.police_score;
+    s->player.ship_type=game.ship_type;s->player.ship_size=1u;
+    s->player.hull=game.hull;s->player.max_hull=st_game_hull_max(&game);
+    s->player.pilot=s->player.fighter=s->player.engineer=5u;
+    memcpy(s->player.weapon,game.weapon,sizeof(s->player.weapon));
+    memcpy(s->player.shield,game.shield,sizeof(s->player.shield));
+    s->opponent.ship=s->player;
+    s->opponent.ship.hull=s->opponent.ship.max_hull;
+    memset(s->opponent.ship.weapon,-1,sizeof(s->opponent.ship.weapon));
+    check(st_sram_save_achievement_profile(1u,&game,&scores,&ach),46u);
+}
 void st_ach_core_fixture(void) __banked {
     uint8_t slot,good,marker;uint32_t first,second;
     DISPLAY_ON;
@@ -140,6 +161,7 @@ void st_ach_core_fixture(void) __banked {
         check(st_ach_has(ach.profile,ST_ACH_FLIGHT_SCHOOL)==(slot&1u) &&
               st_ach_has(ach.profile,ST_ACH_OPEN_BUSINESS)==!(slot&1u),17u);
     }
+    prepare_escape();
     prepare_legacy();
     prepare_history(2u,2u);
     prepare_history(3u,4u);

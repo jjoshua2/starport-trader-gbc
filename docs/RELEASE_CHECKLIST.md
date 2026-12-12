@@ -11,6 +11,8 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 
 ## Awards and captain history (achievement review only)
 
+- [ ] On Chromatic, open Records then Select on an empty slot. Verify long names retain their status. Check that a result banner waits for button release, leaves the score and controls readable, restores the artwork and honors mute. Interrupt it, reopen Last Result, let it finish and exit. Check that the award stays earned without another banner or score after a power cycle.
+
 - Check both clock settings on the same revision. Review the integrated
   ROM bank report, two CRC records per player, and fifth-moon power cuts.
   Verify the packaged double-speed ROM hash against the tested image.

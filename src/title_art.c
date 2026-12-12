@@ -125,11 +125,16 @@ void st_draw_title_menu(uint8_t status,uint8_t failed,uint8_t slot,uint8_t sound
     gotoxy(1u,10u);printf("UP: CAREER SLOTS");
 #ifdef ST_ACHIEVEMENT_REVIEW
     gotoxy(1u,11u);printf("DOWN: RECORDS");
+    gotoxy(1u,12u);printf("  Then SELECT for");
+    gotoxy(3u,13u);printf("Achievements");
+    st_ui_color_row(13u,ST_UI_INFO);
+    gotoxy(1u,14u);printf("RIGHT: GUIDE");
+    gotoxy(1u,16u);printf(sound?"B: SOUND ON":"B: SOUND OFF");
 #else
     gotoxy(1u,11u);printf("DOWN: RANKINGS");
-#endif
     gotoxy(1u,12u);printf("RIGHT: GUIDE");
     gotoxy(1u,14u);printf(sound?"B: SOUND ON":"B: SOUND OFF");
+#endif
     gotoxy(1u,17u);printf("LEFT: TITLE");
     st_ui_color_row(17u,ST_UI_INFO);
 }

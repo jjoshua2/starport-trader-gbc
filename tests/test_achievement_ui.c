@@ -20,6 +20,13 @@ static void skin_tests(void){
     st_ach_skin_row(&u,&v,12u,t+1,a+1);assert(t[2]==ACH_BAR_LEFT && t[3]==ACH_BAR_8 && t[12]==ACH_BAR_0+6u && t[13]==ACH_BAR_0);
     for(pass=0;pass<2;pass++){
         if(pass)memset(v.earned,255,sizeof(v.earned));
+        if(pass){
+            st_ach_ui_open(&u);
+            for(row=4u;row<=16u;row+=2u){
+                st_ach_skin_row(&u,&v,(uint8_t)row,t,a);
+                assert(t[19] && !t[14]); /* space before even the widest count */
+            }
+        }
         for(cat=0;cat<ST_ACH_UI_CATEGORIES;cat++){
             st_ach_ui_open(&u);u.category=(uint8_t)cat;st_ach_ui_key(&u,&v,ST_ACH_UI_A);
             do{
@@ -27,6 +34,15 @@ static void skin_tests(void){
                     t[0]=t[21]=a[0]=a[21]=0x5au;st_ach_skin_row(&u,&v,(uint8_t)row,t+1,a+1);
                     assert(t[0]==0x5au && t[21]==0x5au && a[0]==0x5au && a[21]==0x5au);
                     for(col=1;col<=20;col++)assert(a[col]<8u);
+                }
+                /* The wrapped final word, status and new marker must all
+                 * survive in the same 20 cells, including the longest suffix. */
+                if(cat==5u && u.cursor==5u){
+                    const char *status=pass?"Earned":"Locked";
+                    st_ach_skin_row(&u,&v,14u,t,a);
+                    assert(t[2]==128u+'P'-'A' && t[11]==154u+'y'-'a');
+                    assert(!t[12] && t[13]==(pass?ACH_NEW:0u));
+                    for(col=0;col<6u;col++)assert(t[14+col]==status[col]-' ');
                 }
                 st_ach_ui_key(&u,&v,ST_ACH_UI_A);assert(u.screen==2u);++n;
                 if(cat==6u && !pass)assert(st_ach_skin_badge(&u,&v)==ST_ACH_COUNT);

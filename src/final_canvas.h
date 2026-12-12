@@ -23,3 +23,16 @@ void st_fallout(uint8_t full) __banked {
     VBK_REG=VBK_TILES;
     set_bkg_tiles(0u,0u,20u,height,scene_map);
 }
+
+#ifdef ST_ACHIEVEMENT_REVIEW
+#ifdef ST_HOMECOMING
+void st_homecoming_header(void) __banked {
+#else
+void st_fallout_header(void) __banked {
+#endif
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_tiles(0u,0u,20u,3u,scene_attr);
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(0u,0u,20u,3u,scene_map);
+}
+#endif

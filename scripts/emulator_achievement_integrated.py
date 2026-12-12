@@ -28,9 +28,13 @@ def snap(p, name):
 
 def browser(p, count):
     open_title_menu(p)
-    expect(p, "DOWN: RECORDS")
+    expect(p, "DOWN: RECORDS", "Then SELECT for", "Achievements")
+    if not count:
+        snap(p, "menu")
     press(p, "down")
     expect(p, "CAREER RANKINGS", "SEL: ACHIEVEMENTS")
+    if not count:
+        snap(p, "records")
     press(p, "select")
     expect(p, "ACHIEVEMENTS", f"Earned: {count}/64")
 
@@ -202,6 +206,7 @@ def main(source, budget_save=None):
             check_trade_notice(p)
             open_hub_option(p, "CAREER")
             expect(p, "Left: Achievements")
+            career = visible_map(p, 0, 18)
             press(p, "left")
             expect(p, "ACHIEVEMENTS", "Earned: 2/64")
             snap(p, "live-career")
@@ -210,6 +215,8 @@ def main(source, budget_save=None):
             snap(p, "real-trade")
             press(p, "b"); press(p, "b"); press(p, "b")
             expect(p, "COMMANDER CAREER")
+            assert visible_map(p, 0, 18) == career
+            snap(p, "career-return")
             press(p, "start", settle=1000)
             p.stop()
             p = boot(rom)

@@ -231,7 +231,7 @@ void st_ach_skin_row(const STAchUI *u,const STAchView *v,uint8_t row,uint8_t til
             if(selected){memset(attrs,ACH_SELECTED,20u);tiles[0]=ACH_CURSOR;}
             tiles[1]=category_icons[cat];if(!selected)attrs[1]=ACH_GOLD;
             skin_text(tiles,3u,cat==0u?"First Steps":categories[cat],selected);
-            text[0]=0;fraction(text,e,n);skin_text(tiles,(uint8_t)(19u-strlen(text)),text,0u);
+            text[0]=0;fraction(text,e,n);skin_text(tiles,(uint8_t)(20u-strlen(text)),text,0u);
         }
         return;
     }
@@ -251,8 +251,14 @@ void st_ach_skin_row(const STAchUI *u,const STAchView *v,uint8_t row,uint8_t til
             tiles[1]=e?ACH_CHECK:ACH_BOX;if(!selected)attrs[1]=e?ACH_EARNED:ACH_MUTED;
             skin_wrap_title(tiles,2u,title,0u,selected);
         }else{
-            if(strlen(title)>18u)skin_wrap_title(tiles,2u,title,1u,selected);
-            else{skin_text(tiles,2u,e?(bit(v->acknowledged,id)?"Earned":"Earned / NEW"):"Locked",0u);if(!selected)memset(attrs, e?ACH_EARNED:ACH_MUTED,20u);}
+            /* Even two-line names need an explicit status. The longest
+             * wrapped suffix in the catalog is ten cells ("Prosperity"). */
+            if(strlen(title)>18u){
+                skin_wrap_title(tiles,2u,title,1u,selected);
+                skin_text(tiles,14u,e?"Earned":"Locked",0u);
+                if(e && !bit(v->acknowledged,id))tiles[13]=ACH_NEW;
+            }else skin_text(tiles,2u,e?(bit(v->acknowledged,id)?"Earned":"Earned / NEW"):"Locked",0u);
+            if(!selected)memset(attrs,e?ACH_EARNED:ACH_MUTED,20u);
         }
         return;
     }
