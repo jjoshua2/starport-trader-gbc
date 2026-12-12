@@ -44,42 +44,46 @@ static void prepare_legacy(void){
     check(st_sram_save_achievement_profile(0u,&game,&scores,&ach),29u);
     check(st_sram_load_achievement_profile(&game,&ach)==ST_RESTORE_OK && ach.assignment.phase==ST_LEGACY_OFFER,30u);
 }
-/* Independent two-victory history in family slot 2. Prior victories are
- * fixture evidence, not claimed controller-driven wins. Publish each new
- * active career before its real ending so the CRC codec counts it once. */
-static void prepare_impossible_plus(void){
+/* Seed two Classic wins for Impossible+ and four for the final skill
+ * point. Save each active career before its ending. In the latter profile
+ * leave a 24-point captain at Utopia for a real button-driven fifth claim. */
+static void prepare_history(uint8_t slot,uint8_t wins){
     STProfileProgress progress;
-    uint8_t run;
+    uint8_t run,budget;
     char name[10];
-    check(st_sram_select_slot(2u),31u);
+    check(st_sram_select_slot(slot),31u);
     check(st_sram_load_achievement_profile(&game,&ach)==ST_RESTORE_OK,32u);
     st_scores_clear(&scores);
-    memcpy(name,"PLUS TEST",sizeof(name));
-    for(run=0u;run<3u;run++){
+    memcpy(name,"ORBITAL A",sizeof(name));
+    for(run=0u;run<=wins;run++){
         check(st_game_new(&game,97100UL+run,0u),33u);
+        name[8]=(char)('A'+run);
         check(st_career_copy_name(game.commander_name,name),34u);
         st_ach_begin(&ach);
-        /* Slot 2 alone also seeds all four direct scenario choices so the
-         * controller test can inspect each card without writing a career. */
-        if(run==2u){
+        budget=20u;
+        if(run==wins && wins==2u){
+            /* Allow the controller to inspect each scenario briefing. */
             ach.discovered_core=ST_ACH_CORE_SCENARIOS;
             st_ach_record(&ach,ST_ACH_EXPERIMENT);
-        }
-        check(st_ach_capture_start(&ach,&game,20u),35u);
-        memcpy(ach.acknowledged,ach.profile,ST_ACH_MASK_BYTES);
-        check(st_sram_save_achievement_profile(2u,&game,&scores,&ach),36u);
-        if(run<2u){
+        }else if(run==wins){game.commander_pilot=9u;budget=24u;}
+        check(st_ach_capture_start(&ach,&game,budget),35u);
+        if(run<wins || wins==4u){
             game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;
             game.days=200u;
+        }
+        memcpy(ach.acknowledged,ach.profile,ST_ACH_MASK_BYTES);
+        check(st_sram_save_achievement_profile(slot,&game,&scores,&ach),36u);
+        if(run<wins){
             check(st_career_finish(&game,&scores,ST_CAREER_CHARTERED),37u);
             st_ach_observe(&ach,&game);
-            check(st_sram_save_achievement_profile(2u,&game,&scores,&ach),38u);
+            check(st_sram_save_achievement_profile(slot,&game,&scores,&ach),38u);
         }
     }
-    ENABLE_RAM;SWITCH_RAM(2u);
-    check(st_save_load_progress_slots(&progress,RAM) && progress.moon_victories==2u,39u);
+    ENABLE_RAM;SWITCH_RAM(slot);
+    check(st_save_load_progress_slots(&progress,RAM) && progress.moon_victories==wins,39u);
     DISABLE_RAM;
     check(st_sram_load_achievement_profile(&game,&ach)==ST_RESTORE_OK && !game.game_over,40u);
+    check(!st_ach_has(ach.profile,ST_ACH_LEGEND) && ach.starting_budget==budget,42u);
     check(st_sram_select_slot(0u),41u);
 }
 void st_ach_core_fixture(void) __banked {
@@ -137,7 +141,8 @@ void st_ach_core_fixture(void) __banked {
               st_ach_has(ach.profile,ST_ACH_OPEN_BUSINESS)==!(slot&1u),17u);
     }
     prepare_legacy();
-    prepare_impossible_plus();
+    prepare_history(2u,2u);
+    prepare_history(3u,4u);
     DISABLE_RAM;gotoxy(0,1);printf("ACH CORE PASS");
     gotoxy(0,3);printf("4 SLOTS / 2 COPIES");gotoxy(0,5);printf("165 BYTE EXTENSION");
     gotoxy(0,7);printf("LEGACY READY        "); /* erase galaxy progress suffix */

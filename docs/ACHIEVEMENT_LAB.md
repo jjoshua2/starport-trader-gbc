@@ -296,14 +296,11 @@ budget, and uses the genuine constructor with its ordinary initial ship and
 credits. A canceled replacement does not update progress or unlock anything.
 
 Original 20-point unmodified results continue to use the existing rankings.
-An extra-point result is not inserted into the original table. Instead the
-selected profile has a separate top-three NG+ board (Records, Right), with
-the original score calculation, starting budget and difficulty visible. The
-wire format also reserves explicit mode/scenario metadata for real future
-scenario rows; those modes are not selectable yet. The ranking trailer uses
-96 additional bytes per CRC record (192 per physical player bank), not the
-165-byte achievement history allocation. Review format 0xA917 replaces the
-unreleased 0xA817, with no migration. Ordinary schema 17 remains unchanged.
+Extra-point and challenge results go to the selected profile's separate
+top-three NG+ board (Records, Right). It displays the original score,
+starting budget and difficulty or preset. The ranking trailer uses 96 bytes
+per CRC record (192 per physical player bank) in addition to 165 bytes of
+achievement data. The review format is 0xAA17. Ordinary schema 17 remains unchanged.
 The result is inserted only on first final publication, copied cheaply on
 ordinary saves, and rolls back atomically with the career.
 
@@ -314,9 +311,17 @@ order and no duplicate results, cold reload and family isolation. The native
 controller test uses the existing codec-generated prior-victory fixture,
 checks the locked and unlocked setup, creates a 21-point Impossible career,
 retires it through the real career page and checks the separate board after
-cold reboot. Native verification remains pending. Hard+/Impossible+ and
-scenario mechanics are not enabled by this slice; never grant scenario
-achievements merely for a label.
+cold reboot. Further controller tests cover Hard+ and the two-win Impossible+ unlock.
+
+In slot four, the test cartridge seeds four moon victories and a fifth
+captain ready to settle at Utopia. The integrated game receives the claim
+through the controller. The test boots each distinct partial save captured
+at frame boundaries, plus the states before and after the transaction.
+It reads the rankings, Living Legend detail and skill budget through the
+menus. Retrying the claim must reproduce the entire uninterrupted save.
+The test then spends all five bonus points, checks the separate 10-point
+skill limit, reboots and retires the new captain. This tests emulator frame
+boundaries only. Physical cartridge persistence remains unverified.
 
 ### Confirming optional NG+ points
 
