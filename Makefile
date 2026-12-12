@@ -593,9 +593,9 @@ build/achievement-ui-review.gbc: $(ACHIEVEMENT_UI_FILES) src/achievement_ui_gb.c
 	$(LCC) -Isrc -DST_ACHIEVEMENT_UI_FIXTURE -Wm-yC -Wm-yt0x19 -Wm-yo128 -o $@ $(filter %.c,$^)
 
 # Banked rules and CRC codec exercised on actual emulated MBC5 SRAM.
-build/achievement-core-review.gbc: src/save_crc_table.c $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_LEGACY_FILES) src/sram_gb.c src/sram_gb.h tests/achievement_core_rom.c $(TEST_HEADERS)
+build/achievement-core-review.gbc: src/save_crc_table.c src/achievement_controller.c src/achievement_controller.h src/map_projection.c $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_LEGACY_FILES) src/sram_gb.c src/sram_gb.h tests/achievement_core_rom.c $(TEST_HEADERS)
 	mkdir -p build
-	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" -Isrc -DST_ACHIEVEMENT_SAVE_LAB -Wl-m -Wm-yC -Wm-yt0x1B -Wm-yo128 -Wm-ya4 -o $@ $(filter %.c,$^)
+	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" -Isrc -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW -Wl-m -Wm-yC -Wm-yt0x1B -Wm-yo128 -Wm-ya4 -o $@ $(filter %.c,$^)
 
 build/test_achievement_sram: $(PROFILE_SOURCES) src/map_projection.c src/achievement_explore.c src/achievement_explore.h $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_UI_FILES) $(ACHIEVEMENT_LEGACY_FILES) src/sram_gb.c src/sram_gb.h src/achievement_live.c src/achievement_live.h src/achievement_controller.c src/achievement_controller.h tests/test_achievement_sram.c tests/achievement_sram_host/gb/gb.h $(TEST_HEADERS)
 	mkdir -p build

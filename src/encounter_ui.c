@@ -92,6 +92,9 @@ static const char *encounter_notice(uint8_t feedback){
     case ST_ENC_OUTCOME_INVALID:return "Action unavailable";
     case ST_ENC_OUTCOME_CLEARED:return "Inspection cleared";
     case ST_ENC_OUTCOME_SEIZED:return "Cargo confiscated";
+#ifdef ST_ACHIEVEMENT_REVIEW
+    case ST_ENC_OUTCOME_REACTOR_ONLY:return "Reactor seized only";
+#endif
     case ST_ENC_OUTCOME_BRIBED:return "Patrol let you pass";
     case ST_ENC_OUTCOME_SURRENDERED:return "Cargo surrendered";
     case ST_ENC_OUTCOME_BLACKMAIL:return "Ransom paid/owed";

@@ -181,7 +181,7 @@ uint8_t st_main_ship_item_count(void) ST_MAIN_BANKED {
 static uint8_t item_count(void){
     if(st_main_gear_category==ST_EQUIP_WEAPON)return ST_BUYABLE_WEAPONS;
     if(st_main_gear_category==ST_EQUIP_SHIELD)return ST_BUYABLE_SHIELDS;
-    return ST_BUYABLE_GADGETS;
+    return ST_GADGET_OFFERS(&st_main_game);
 }
 
 
@@ -1320,7 +1320,7 @@ static void press_trade_and_travel(uint8_t key){
         if(key & J_B)st_main_page=PAGE_SHIP;
         else if(key & J_SELECT){gear_return=st_main_page;st_main_page=PAGE_EQUIPMENT_OVERVIEW;}
         else if(key & J_A){
-            if(st_game_equipment_buy_status(&st_main_game,st_main_gear_category,st_main_gear_item)==ST_TRADE_OK)st_main_page=PAGE_GEAR_CONFIRM;
+            if(st_game_equipment_buy_status(&st_main_game,st_main_gear_category,ST_SHOP_ITEM(st_main_gear_category,st_main_gear_item))==ST_TRADE_OK)st_main_page=PAGE_GEAR_CONFIRM;
             else st_audio_play(ST_AUDIO_DENIED);
         }
         else if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT)){
@@ -1330,7 +1330,7 @@ static void press_trade_and_travel(uint8_t key){
     }else if(st_main_page==PAGE_GEAR_CONFIRM){
         if(key & J_B)st_main_page=PAGE_GEAR_LIST;
         else if(key & J_A){
-            st_main_ship_feedback=st_game_buy_equipment(&st_main_game,st_main_gear_category,st_main_gear_item);
+            st_main_ship_feedback=st_game_buy_equipment(&st_main_game,st_main_gear_category,ST_SHOP_ITEM(st_main_gear_category,st_main_gear_item));
             st_audio_result(ST_AUDIO_EQUIP,st_main_ship_feedback==ST_TRADE_OK);
             if(st_main_ship_feedback==ST_TRADE_OK){ST_PRECACHE_VALIDATE();save_active();}
             st_main_page=PAGE_GEAR_LIST;

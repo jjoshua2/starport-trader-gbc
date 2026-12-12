@@ -173,7 +173,7 @@ contains a distinctly named 4 MiB ROM, exact tracked GPL source and license,
 SHA-256 manifest, tested commit, ROM bank budget, CRC-validated review SRAM
 layout summary and rebuild instructions. It does not contain any test SRAM.
 Use a separate emulator save or a backed-up disposable compatible cartridge;
-review schema 0xaa17 is incompatible with the ordinary pre-release format.
+review schema 0xaa18 is incompatible with the ordinary pre-release format.
 The package is an experimental review build, not v1 software or physical
 acceptance. Actual double-speed native results, visual polish and hardware
 inspection remain required.

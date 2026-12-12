@@ -438,6 +438,9 @@ void st_audio_encounter(uint8_t outcome, uint8_t action) ST_AUDIO_BANKED {
         case ST_ENC_OUTCOME_DESTROYED: cue=ST_AUDIO_LOSS; break;
         case ST_ENC_OUTCOME_RESCUED: cue=ST_AUDIO_RESCUE; break;
         case ST_ENC_OUTCOME_ESCAPED: cue=ST_AUDIO_EVADE; break;
+#ifdef ST_ACHIEVEMENT_REVIEW
+        case ST_ENC_OUTCOME_REACTOR_ONLY:
+#endif
         case ST_ENC_OUTCOME_SEIZED: cue=ST_AUDIO_FINE; break;
         case ST_ENC_OUTCOME_SURRENDERED:
         case ST_ENC_OUTCOME_ARRESTED:
