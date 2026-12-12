@@ -40,27 +40,12 @@ static const uint8_t aura_patterns[128u]={
     0x01,0x00,0x02,0x00,0x00,0x00,0x10,0x00,0x20,0x00,0x00,0x00,0x00,0x00,0x40,0x00,
     0x80,0x00,0x00,0x00,0x00,0x00,0x80,0x00,0x00,0x00,0x00,0x00,0x80,0x00,0x80,0x00,
 };
-static const uint8_t star_map[220u]={
-    11u,9u,9u,9u,9u,9u,9u,9u,9u,10u,9u,9u,9u,9u,9u,9u,9u,11u,10u,9u,
-    9u,10u,9u,9u,9u,9u,9u,9u,9u,11u,10u,9u,9u,9u,9u,9u,9u,9u,9u,10u,
-    9u,11u,10u,9u,9u,9u,9u,9u,9u,9u,9u,10u,9u,9u,9u,9u,9u,9u,11u,9u,
-    9u,9u,9u,10u,9u,9u,9u,9u,9u,9u,11u,9u,10u,9u,9u,9u,9u,9u,9u,9u,
-    9u,9u,11u,9u,10u,9u,9u,9u,9u,9u,9u,9u,9u,10u,9u,9u,9u,9u,9u,11u,
-    9u,9u,9u,9u,9u,10u,9u,9u,9u,9u,9u,11u,9u,9u,10u,9u,9u,9u,9u,9u,
-    9u,9u,9u,11u,9u,9u,10u,9u,9u,9u,9u,9u,9u,9u,9u,10u,9u,9u,9u,9u,
-    9u,9u,9u,9u,9u,9u,9u,10u,9u,9u,9u,9u,11u,9u,9u,9u,10u,9u,9u,9u,
-    9u,9u,9u,9u,11u,9u,9u,9u,10u,9u,9u,9u,9u,9u,9u,9u,9u,10u,9u,9u,
-    10u,9u,9u,9u,9u,9u,9u,9u,9u,10u,9u,9u,9u,11u,9u,9u,9u,9u,10u,9u,
-    9u,10u,9u,9u,9u,11u,9u,9u,9u,9u,10u,9u,9u,9u,9u,9u,9u,9u,9u,10u,
-};
-static const uint8_t stars[48u]={
-    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-    0,0,0x20,0,0,0,0,0,0,0,0,0,0,0,0,0,
-    0,0,0,0,0x08,0,0x1c,0x08,0x08,0,0,0,0,0,0,0
-};
-static const palette_color_t panels[2][4]={
+static const palette_color_t panels[5][4]={
     {RGB(2,4,10),RGB(7,13,20),RGB(14,22,26),RGB(28,31,29)},
-    {RGB(4,9,14),RGB(9,16,22),RGB(18,24,26),RGB(31,29,22)}
+    {RGB(4,9,14),RGB(9,16,22),RGB(18,24,26),RGB(31,29,22)},
+    {RGB(2,4,10),RGB(5,6,14),RGB(9,8,18),RGB(24,19,28)},
+    {RGB(2,4,10),RGB(4,9,16),RGB(6,14,20),RGB(14,24,26)},
+    {RGB(2,5,11),RGB(4,9,16),RGB(6,14,20),RGB(26,20,12)}
 };
 static void wide_ship(uint8_t first,uint8_t tile,uint8_t palette,uint8_t x,uint8_t y,uint8_t flip){
     uint8_t row,col,id;
@@ -167,7 +152,7 @@ void st_battle_wide_open(const STGame *g) __banked {
     SPRITES_8x16;
     st_battle_base_palettes();
     st_battle_style(g,kind==ST_ENC_PIRATE?1u:kind==ST_ENC_POLICE?2u:3u);
-    set_bkg_palette(3u,2u,panels[0]);
+    set_bkg_palette(3u,5u,panels[0]);
     VBK_REG=VBK_ATTRIBUTES;
 #ifdef ST_WIDE_DIRECT_DMA
     if(!try_wide_dma(g->ship_type,enemy))
@@ -180,10 +165,10 @@ void st_battle_wide_open(const STGame *g) __banked {
     /* Always load the neutral energy arc for observed enemy absorption.
      * Other styles are needed only if our ship has an installed shield. */
     set_sprite_data(WIDE_AURA,st_game_shield_total(g,1u)?8u:2u,aura_patterns);
-    set_bkg_data(9u,3u,stars);
+    set_bkg_data(9u,sizeof(orbit_tiles)/16u,orbit_tiles);
+    set_bkg_tiles(0u,3u,20u,11u,orbit_attrs);
     VBK_REG=VBK_TILES;
-    set_bkg_tiles(0u,3u,20u,11u,star_map);
-    fill_bkg_rect_attributes(0u,3u,20u,11u,0x0bu);
+    set_bkg_tiles(0u,3u,20u,11u,orbit_map);
     fill_bkg_rect(0u,0u,20u,3u,0u);
     fill_bkg_rect(0u,14u,20u,4u,0u);
     fill_bkg_rect_attributes(0u,0u,20u,3u,4u);

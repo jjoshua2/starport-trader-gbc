@@ -37,6 +37,7 @@ Native CGB background tiles have 2bpp pixels and one of eight four-entry BG pale
 | Market | BG 0 base, 1 mode/selection, 2–6 commodity icon art, 7 status/local event/profit; preserve icon palette and exact partial updates |
 | Navigation | BG 0 base, 1–7 chart and legend; TECH uses four hues × two shades and gray mixed cells, plus distinct quest/wormhole priority |
 | Cinematic | BG mural and contact HUD ownership as in cinematic.c; OBJ ship/faction/effect palettes; do not overwrite active art or gauge slots |
+| Wide automatic combat | BG 0 contact, 3 sky, 4 HUD, 5 nebula, 6 limb, 7 night lights. Bank 1 tiles 9–86 hold the static backdrop. Hulls and effects keep OBJ 128–215. Leave the central volley path clear. |
 | Shipyard/dock | Consult hangar/service UI ownership; keep ship silhouette and condition colors coherent with combat |
 
 Do not introduce unaccounted VRAM tile ranges, persistent WRAM buffers or large fixed-ROM helpers. Verify actual linker capacity, VBK restoration, sprite scanline limits, and palette attribute cleanup between pages. Combat rollback WRAM bank 2 remains reserved. Keep cursor and quantity edits on partial paths. Aim for ordinary interactions within 12 frames (~200 ms); keep existing stricter gates where present and report regressions even if a broad test still passes. Keep fast/medium/slow combat cadence and save policies unchanged. No new RNG draws, fees, difficulty changes or save fields for art alone.

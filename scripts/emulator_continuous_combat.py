@@ -6,7 +6,7 @@ import shutil
 import re
 import subprocess
 import sys
-from emulator_defeat_test import open_title_menu
+from emulator_defeat_test import open_title_menu, story_tile_bytes
 from emulator_encounter_actions import boot, press, screen_lines
 from emulator_autosave_test import raw
 from emulator_interrupted_save import newest
@@ -155,6 +155,30 @@ def check_cancel(rom,planner,when):
             print(f"cancel frame {when}: exact full host state restored, no intermediate SRAM write",flush=True)
         finally:p.stop(save=False)
 
+def check_orbit(p,header):
+    def asset(name):
+        section=header.split(name+"[",1)[1].split("};",1)[0]
+        return bytes(int(x,16) for x in re.findall(r"0x([0-9a-fA-F]{2})",section))
+
+    tiles=asset("orbit_tiles")
+    count=len(tiles)//16
+    assert 9+count<=128 and story_tile_bytes(p,1,9,count)==tiles
+    for bank,name in enumerate(("orbit_map","orbit_attrs")):
+        expected=asset(name)
+        assert len(expected)==220
+        for row in range(11):
+            # First twelve cells of the first row hold the contact name.
+            skip=12 if row==0 else 0
+            addr=0x9800+32*(row+3)
+            actual=bytes(p.memory[bank,addr+skip:addr+20])
+            assert actual==expected[row*20+skip:row*20+20],(name,row)
+    assert not p.memory[0xff4f]&1, "Wide scene left VBK on attributes"
+    # Sample both corners outside the moving hulls and shield arcs.
+    image=p.screen.image.convert("RGB")
+    for box in ((0,32,56,56),(112,80,160,112)):
+        assert len(image.crop(box).getcolors())>=4,("Missing orbital art",box)
+
+
 def check_art(rom,planner,mode,button,label):
     # Native VRAM artwork and OAM demonstrate different motions on actual
     # controller rounds, not an external mockup or a speculative outcome.
@@ -190,6 +214,7 @@ def check_art(rom,planner,mode,button,label):
             sprite=lambda n: tuple(p.memory[0xfe00+4*n:0xfe00+4*n+4])
             assert p.memory[0xff40]&4, "Wide scene must use 8x16 sprites"
             header=Path("src/wide_battle_tiles.h").read_text()
+            check_orbit(p,header)
             expected=header.split("wide_hulls[10][448u]={",1)[1].split("};",1)[0]
             payload=bytes(int(x,16) for x in re.findall(r"0x([0-9a-fA-F]{2})",expected))
             assert len(payload)==4480
