@@ -77,3 +77,65 @@ void st_draw_replacement(uint8_t slot) ST_GAME_BANKED {
     gotoxy(1,14);printf("Rankings are kept.");
     st_ui_action_footer(ST_CTL_CONFIRM,ST_CTL_CANCEL,7u);
 }
+
+/* A two-object overlay for illustrated menus. The patterns live in OBJ
+ * bank 1 below tile 128, separate from the signed BG pattern range.
+ * Never animate text, meters, a pending choice or an undisclosed result. */
+static const palette_color_t accent_ink[4]={
+    RGB(2,4,10),RGB(1,4,9),RGB(12,23,29),RGB(31,30,23)
+};
+static const uint8_t accents[5][16]={
+    {0,0,0,0,0,0,0,0x10,0,0,0,0,0,0,0,0},
+    {0,0,0,0,0,0x10,0x10,0x38,0,0x10,0,0,0,0,0,0},
+    {0,0x10,0,0x10,0x10,0x10,0x38,0xfe,0x10,0x10,0,0x10,0,0x10,0,0},
+    {0,0,0,0,0,0,0x30,0x7e,0,0,0,0,0,0,0,0},
+    /* Closed eyelid masks just the two amber columns of the teller. */
+    {0xc0,0,0xc0,0,0xc0,0,0,0,0xc0,0,0xc0,0,0,0,0,0}
+};
+static void glint(uint8_t id,uint8_t x,uint8_t y,uint8_t tile){
+    set_sprite_tile(id,tile);
+    set_sprite_prop(id,S_BANK|7u);
+    move_sprite(id,x+8u,y+16u);
+}
+void st_draw_menu_detail(uint8_t scene,uint8_t frame,uint8_t phase) __banked {
+    uint8_t i;
+    if(phase==80u || frame==4u){
+        for(i=0u;i!=40u;i++)hide_sprite(i);
+        SPRITES_8x8;
+        VBK_REG=VBK_ATTRIBUTES;
+        set_sprite_data(0u,5u,accents[0]);
+        VBK_REG=VBK_TILES;
+        set_sprite_palette(7u,1u,accent_ink);
+    }
+    i=(phase-80u)>>2u;
+    if(i>2u)i=4u-i;
+    switch(scene){
+    case ST_DETAIL_PILOT:
+        if(frame&128u)glint(0u,6u,18u,i);
+        else glint(0u,102u+(phase-80u)/2u,27u-(phase-80u)/4u,i);
+        break;
+    case ST_DETAIL_SKY:
+        glint(0u,(frame&128u)?20u:113u,(frame&128u)?18u:17u,i);
+        break;
+    case ST_DETAIL_TELLER:
+        if(frame&128u){
+            if(phase!=88u){HIDE_SPRITES;return;}
+            glint(0u,75u,28u,4u);glint(1u,83u,28u,4u);
+        }else glint(0u,17u,18u,i);
+        break;
+    case ST_DETAIL_SHOWROOM:
+        /* A pair of running lights along the top rail of the drydock. */
+        i=frame<16u?(frame-3u)*5u:(100u-phase)*3u;
+        glint(0u,76u-i,17u,3u);
+        glint(1u,76u+i,17u,3u);
+        break;
+    case ST_DETAIL_BAY:
+        glint(0u,(frame&128u)?109u:140u,(frame&128u)?31u:25u,i);
+        break;
+    case ST_DETAIL_CREST:
+        glint(0u,(frame&128u)?89u:70u,(frame&128u)?10u:3u,i);
+        break;
+    default:return;
+    }
+    SHOW_SPRITES;
+}
