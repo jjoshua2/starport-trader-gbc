@@ -339,6 +339,28 @@ def check_failed_save(rom,verify):
         p=boot(rom)
         press(p,"a",settle=1200)
         assert f"Credits: {credits}" in screen_lines(p)
+        # Cancel a failed retirement, then Continue without rebooting.
+        # The provisional ranking must not leak into the second attempt.
+        initial=raw(p)
+        index,seq=newest(initial,size)
+        good=slice(index*size,(index+1)*size)
+        open_hub_option(p,"CAREER")
+        press(p,"a")
+        p.hook_register(*verify,drop_marker,None)
+        press(p,"a",settle=1200)
+        warning()
+        p.hook_deregister(*verify)
+        press(p,"b",settle=1200)
+        assert "CAREER COMPLETE" in screen_lines(p),screen_lines(p)
+        press(p,"b")
+        assert title_state(p)=="active",screen_lines(p)
+        press(p,"a",settle=1200)
+        open_hub_option(p,"CAREER")
+        press(p,"a")
+        press(p,"a",settle=1200)
+        press(p,"a",settle=1200)
+        rows=screen_lines(p)
+        assert "1. RETIRED" in rows and "2. EMPTY" in rows,rows
     finally:
         p.stop(save=False)
     print("PASS: failed idle and save-and-exit writes, cancel, retry, cold resume and slot isolation")

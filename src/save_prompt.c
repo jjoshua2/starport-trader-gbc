@@ -51,5 +51,8 @@ uint8_t st_checkpoint(uint8_t result) ST_MAIN_BANKED {
         if(result?st_sram_save_profile(&st_main_game,&st_main_scores):st_sram_save(&st_main_game))return 1u;
 #endif
     }while(retry_prompt());
+    /* Finishing already inserted the score in RAM. If the player backs
+     * out of a failed result, Continue must see only committed scores. */
+    if(result)st_main_saved_game_status=st_sram_load_status_scores(&st_main_scores);
     return 0u;
 }
