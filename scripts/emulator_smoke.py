@@ -127,7 +127,13 @@ back=img(p,"05-hub.png")
 print("PASS: controller bank borrows credits and updates debt",flush=True)
 # Navigate to the second spaceport option: pixel-art 120-world galaxy.
 press(p,"down",settle=80)
+assert "> NAVIGATOR" in screen_lines(p)
 press(p,"a",settle=240)
+from emulator_local_chart_latency import page as check_chart_page
+check_chart_page(p,"local")
+img(p,"05a-navigator-default.png")
+press(p,"start",settle=120)
+check_chart_page(p,"galaxy")
 star_map=img(p,"05a-star-chart.png")
 assert changed(back,star_map), "Galaxy chart did not open"
 plot=star_map.crop((8,32,152,104))
@@ -141,7 +147,7 @@ print("PASS: GBC-native 120-system star chart renders and destination cursor mov
 # Compare the actual post-purchase, post-loan hub values across the transition.
 dock=screen_lines(p)
 assert dock[1] and re.fullmatch(r"Credits: [0-9]+",dock[3]),dock
-# Open shipyard from the third hub option (current selection is Galaxy Map).
+# Open shipyard from the third hub option (current selection is Navigator).
 press(p,"down",settle=80)
 press(p,"a",settle=160)
 shipyard=img(p,"05b-shipyard.png")
@@ -187,7 +193,7 @@ def check_showroom(p):
     # Decode the exact regenerated reference bytes independently of the
     # cartridge's C decoder and compare every published tile/attribute.
     hull=int(screen_lines(p)[0].split()[-1].split("/")[0])-1
-    group,index=(0,hull) if hull<4 else (1,hull-4)
+    group,index=(0,hull) if hull<6 else (1,hull-6)
     data=(Path(__file__).resolve().parents[1]/"src"/f"showcase_tiles_{group}.h").read_text()
     def arr(label, indexed=True):
         name=f"{label}_{index}" if indexed else label
@@ -261,14 +267,17 @@ print(f"Showroom full tile/attribute/pattern redraw: {frames} frames",flush=True
 # the original explicit trade confirmation.
 press(p,"select",settle=160)
 details=img(p,"05d-ship-details.png")
-assert "Needs tech" in " ".join(screen_lines(p)) and "Select: Showroom" in screen_lines(p)
+assert "cr/fuel" in screen_lines(p)[12] and "Select: Showroom" in screen_lines(p)
+assert details.crop((0,16,160,80)).tobytes()==next_ship.crop((0,16,160,80)).tobytes()
 press(p,"select",settle=160)
 assert not changed(next_ship,p.screen.image.convert("RGB"))
 press(p,"a",settle=160)
 confirmation=img(p,"05dd-confirm-ship.png")
 assert changed(next_ship,confirmation),"A did not open ship purchase confirmation"
-assert "A: Confirm B: Cancel" in screen_lines(p)
+assert confirmation.crop((0,16,160,80)).tobytes()==next_ship.crop((0,16,160,80)).tobytes()
+assert screen_lines(p)[17]=="B: Cancel" and screen_lines(p)[16]=="Trade unavailable",screen_lines(p)
 press(p,"b",settle=120)
+assert not changed(next_ship,p.screen.image.convert("RGB"))
 press(p,"b",settle=120)
 assert not changed(shipyard.crop((96,16,160,112)),
                    p.screen.image.convert("RGB").crop((96,16,160,112))), (
@@ -321,7 +330,7 @@ press(p,"down",settle=100)
 press(p,"down",settle=100)  # Back to Market before mapping
 # The actual route-confirm flow must also remain interactive, not just build.
 press(p,"down",settle=80)
-press(p,"a",settle=240)
+press(p,"right",settle=240)
 map_before=img(p,"08-map-before-warp.png")
 assert changed(resumed,map_before), "Galaxy Map did not open"
 press(p,"a",settle=100)

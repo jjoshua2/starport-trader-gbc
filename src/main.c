@@ -23,7 +23,6 @@
 #include "hub_landscape.h"
 #include "dock_hull.h"
 #include "shipyard_ui.h"
-#include "ship_showcase.h"
 #include "sram_gb.h"
 #include "galaxy_render.h"
 #include "local_chart.h"
@@ -418,10 +417,10 @@ static void press(uint8_t key){
 #endif
             return;
         }
-        if(st_main_page==PAGE_SHIP_LIST && !st_main_ship_details){
+        if(st_main_page==PAGE_SHIP_LIST){
             st_main_chosen_ship=key==J_UP?(st_main_chosen_ship?st_main_chosen_ship-1u:ST_BUYABLE_SHIPS-1u):
                 (uint8_t)((st_main_chosen_ship+1u)%ST_BUYABLE_SHIPS);
-            st_draw_ship_showcase(&st_main_game,st_main_chosen_ship);return;
+            st_draw_ship_offer(&st_main_game,st_main_chosen_ship,st_main_ship_details,0u,1u);return;
         }
         if(st_main_page==PAGE_SHIP){
             old=st_main_ship_menu;
@@ -666,7 +665,9 @@ static void press(uint8_t key){
             if(key & J_LEFT)st_main_menu_item=0u;
             else if(key & J_RIGHT)st_main_menu_item=1u;
             st_main_page=menu_pages[st_main_menu_item];
-            if(st_main_page==PAGE_MAP)enter_port_map(0u);
+            /* Navigator opens nearby destinations. RIGHT still gives
+             * direct access to the full galaxy, including technology. */
+            if(st_main_page==PAGE_MAP)enter_port_map(!(key&J_RIGHT));
             if(st_main_page==PAGE_BANK)st_main_bank_feedback=0u;
             if(st_main_page==PAGE_SERVICE){st_main_service_choice=2u;service_return=PAGE_HUB;st_main_service_done=0u;}
         }else if(key & J_SELECT){
@@ -1079,6 +1080,13 @@ static void press_trade_and_travel(uint8_t key){
         else if(key & J_A && st_main_chosen_ship!=st_main_game.ship_type){
             st_main_ship_keep=st_game_ship_transfer_mask(&st_main_game,st_main_chosen_ship);st_main_page=PAGE_SHIP_CONFIRM;
         }
+        /* Details and trade review share the resident hangar. Combined
+         * inputs that also change hull still take the full draw path. */
+        if(!(key&(J_UP|J_DOWN|J_B))){
+            st_draw_ship_offer(&st_main_game,st_main_chosen_ship,
+                st_main_page==PAGE_SHIP_CONFIRM?ST_OFFER_CONFIRM:st_main_ship_details,st_main_ship_keep,0u);
+            return;
+        }
     }else if(st_main_page==PAGE_SHIP_CONFIRM){
         if(key & J_B)st_main_page=PAGE_SHIP_LIST;
         else if(key & (J_LEFT|J_RIGHT)){
@@ -1093,6 +1101,11 @@ static void press_trade_and_travel(uint8_t key){
                 /* Map entry revalidates the remembered destination. */
                 st_main_page=PAGE_SHIP;
             }else st_main_page=PAGE_SHIP_LIST;
+        }
+        if(st_main_page!=PAGE_SHIP){
+            st_draw_ship_offer(&st_main_game,st_main_chosen_ship,
+                st_main_page==PAGE_SHIP_CONFIRM?ST_OFFER_CONFIRM:st_main_ship_details,st_main_ship_keep,0u);
+            return;
         }
     }else if(st_main_page==PAGE_GEAR_LIST){
         if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT))st_main_ship_feedback=255u;

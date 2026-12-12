@@ -144,7 +144,8 @@ class Playthrough:
         self.press("b")
 
     def warp(self, world, index, count):
-        self.hub_option("GALAXY MAP", settle=64)
+        self.wait_until(self.is_hub)
+        self.press("right", 64)
         self.wait_until(lambda rows: rows[2] == "GALAXY MAP SEL: View" and rows[14])
         # The planner index is relative to the first reachable world. A
         # same-port reopened map can instead begin at a remembered target.

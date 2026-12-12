@@ -2,6 +2,20 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## Showroom and local navigation (#430)
+
+All ten hulls stay in the same 160×64 drydock while the lower panel changes.
+SELECT compares base cargo bays, tank capacity and hull strength against the
+current ship. A reviews the offer. The review shows the balance after a valid
+trade, identifies blocked purchases and distinguishes optional transfers
+from gear that cannot fit. B returns to the previous panel and hull.
+
+At port, A on Navigator now opens Local, as does the existing B shortcut.
+Right still opens Galaxy directly. Tap Start to change scale. The route
+view uses faint spiral arms behind the actual systems. Technology mode
+keeps the neutral field. Cached chart tiles keep the decoration out of
+the cursor update path. Ship prices, eligibility and save data are unchanged.
+
 ## Career, navigation and dock screens (#430)
 
 The name editor and save replacement prompt share a new 160×32 starport
@@ -9,16 +23,16 @@ panorama. The selected slot and irreversible action stay separate from the
 retained rankings notice. Career records use centered names and a band for
 each outcome. Navigator now groups the selected destination, fuel and
 controls below the chart. Average prices use commodity icons and a fixed
-right edge for amounts. Ship offers place the figures beside the hull and
-leave the last line for the available actions.
+right edge for amounts. Ship offers reserve the last line for available actions.
 
 The shared circular buttons also appear on the bank, service, combat options,
-story and ending screens. The bank keeps both side rails. These are visual
-changes only. Game rules, controls and saves are unchanged.
+story and ending screens. The bank keeps both side rails. The optional direct DMA
+combat comparison aligns its transfer with the start of VBlank. The
+production combat renderer is unchanged.
 
 Local GBDK and PyBoy verification covered 28 emulator suites, all 35 planetary
-events, all eight focus states and the four title prompts. The map opened in
-6–7 frames and cursor moves took 3 frames in both builds against `b00d3f1`.
+events, all eight focus states and the four title prompts. Galaxy opened in 7
+frames (previously 6–7). Cursor moves stayed at 3 frames.
 The host tests and regeneration of 149 generated files also passed. Review
 on physical Chromatic hardware is still open.
 
@@ -126,7 +140,7 @@ The verified merged revision `38de7463ca38cc334010669fb9683a0a7d1e35ac` (the ide
 - Combat Options adds observable hull/shield/heavy-hit safety pauses, three presets and one-round A control; native hull/shield gauges and last-hit readout. Preview schema 17, no migration or NG+ gameplay.
 - Flight Academy guide (optional, five read-only lessons) is accessible from title controls and directly from Flight Options via SELECT; contextual combat controls explain temporary Right boost, release and cancellation. DOWN from help opens six-part isolated practice (#197); exact serialized career/RNG and four-bank SRAM isolation, reduced motion and pending autosave pause/resume are tested. #157 and #158 are closed after #203's non-modal decision guidance and #183's quest distances. #225 added native lesson emblems and original practice illustrations; #211 added personnel portraits and numeric skill meters. #240 (merged 469656c, all four combined workflows passed) styles all 12 career preference rows and their explicit ON/OFF or numeric state, with partial redraw and full SRAM/palette isolation.
 - Original optional Continuous combat (#123, default off) repeats only the player's chosen attack or retreat and pauses for interruptions, low hull, changing enemy posture and resolved contacts. #113 restores one orbital offer with bulk quantity selection. The bank supports exact loan/repayment amounts and maximum/zero shortcuts (#124); cargo reservations (#111) are saved per career.
-- Normal-speed partial redraws retain market/quantity art; the Navigator uses a 41-byte packed base chart in WRAM, not SRAM or VRAM reads. #121 reduces map opening to 11–12 frames. #130 shares a single market availability check across full/partial rendering and quantity preview; #131 extends partial redraw to shipyard, bank amounts and flight preferences.
+- Normal-speed partial redraws retain market/quantity art; the Navigator caches the base chart in WRAM (162 tiles, or 41 packed bytes in the reference profile). #121 reduces map opening to 11–12 frames. #130 shares a single market availability check across full/partial rendering and quantity preview; #131 extends partial redraw to shipyard, bank amounts and flight preferences.
 - Latest verified #235 budget: hub/market cursor 2 frames, quantity change 3, market open 10, quantity open 7–8, map open 13–15, map cursor 5–6, warp confirm 10, purchase/redraw 11 (with independent deferred port commits). Map entry remains an optimization target (up to 251 ms), not a sub-200 ms claim. One display frame is approximately 16.74 ms. These are emulator results, not physical measurements.
 - [UI layout audit](UI_LAYOUT_AUDIT.md) includes current-schema synthetic boundary fixtures and exact tilemaps. Physical Chromatic verification remains outstanding. See the save risk policy for the final checkpoint behavior; the control improvements do not change combat or economy formulas.
 

@@ -120,22 +120,31 @@ void st_wide_dma_transfer(const uint8_t *p,uint8_t tile,uint8_t count){
     HDMA4_REG=tile<<4u;
     HDMA5_REG=count-1u;
 }
-static uint8_t early_vblank(void){
+/* A full sound callback can return on LY 148, too late for two
+ * hulls. Use the local chart's last-visible-line rendezvous instead.
+ * Keep IRQs enabled until line 143 and abandon a missed window. */
+static uint8_t approach_vblank(void){
     uint8_t line=LY_REG;
-    return line>=144u && line<=146u;
+    while(line>146u){
+        if(!(LCDC_REG&0x80u))return 0u;
+        line=LY_REG;
+    }
+    while(line<143u){
+        if(!(LCDC_REG&0x80u))return 0u;
+        line=LY_REG;
+    }
+    return line<=146u;
 }
 static uint8_t try_wide_dma(uint8_t player,uint8_t enemy){
     const uint8_t *p=wide_hulls[player],*e=wide_hulls[enemy];
     uint8_t fx_done=0u,ships_done=0u;
     if(!dma_source_ok(p,448u) || !dma_source_ok(e,448u) ||
        !dma_source_ok(wide_fx,384u) || !(HDMA5_REG&0x80u))return 0u;
-    /* No wait with interrupts disabled. At most one extra VBlank wait;
-     * recheck immediately with interrupts disabled before touching DMA.
-     * 56 blocks ~= 4.2 scanlines, at LY<=146 enough margin remains.
-     */
-    if(!early_vblank())wait_vbl_done();
+    if(!approach_vblank())return 0u;
     disable_interrupts();
-    if(early_vblank()){
+    while(LY_REG==143u && (LCDC_REG&0x80u)){}
+    /* Recheck with the same conservative two-hull deadline. */
+    if((LCDC_REG&0x80u) && (HDMA5_REG&0x80u) && LY_REG>=144u && LY_REG<=146u){
         st_wide_dma_transfer(p,WIDE_PLAYER,28u);
         st_wide_dma_transfer(e,WIDE_ENEMY,28u);
         ships_done=1u;

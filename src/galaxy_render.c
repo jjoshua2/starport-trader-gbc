@@ -71,7 +71,7 @@ static const uint8_t base_tiles[4]={0u,TILE_STAR_FAR,TILE_STAR_REACHABLE,TILE_ST
  * Unchanged 2bpp shapes remain legible without color perception. */
 #define CHART_SPACE RGB(1,4,9)
 static const palette_color_t map_palettes[7][4]={
-    {CHART_SPACE,RGB(11,14,20),RGB(17,20,25),RGB(23,25,28)}, /* distant/rails */
+    {CHART_SPACE,RGB(3,6,14),RGB(6,10,20),RGB(15,19,25)}, /* dust, distant worlds */
     {CHART_SPACE,RGB(4,14,17),RGB(8,25,28),RGB(19,31,31)},   /* reachable */
     {CHART_SPACE,RGB(12,16,19),RGB(22,26,28),RGB(31,31,29)}, /* selected */
     {CHART_SPACE,RGB(6,14,9),RGB(11,23,13),RGB(15,31,17)},   /* home */
@@ -147,8 +147,10 @@ static void encode_tech_chart(uint8_t *chart){
     uint8_t i;
     for(i=0u;i<MAP_CELLS;i++){
         uint8_t tile=chart[i];
-        chart[i]=tile==TILE_STAR_FAR?0x80u:tile==TILE_STAR_REACHABLE?0xc0u:
-            tile==0u?0u:tile==TILE_QUEST?1u:(uint8_t)(tile-TILE_STAR_FAR+2u);
+        /* The two variants of a dust tile encode empty (odd) and
+         * distant (even). Strip the texture for the public tech key. */
+        chart[i]=tile==TILE_QUEST?1u:tile<TILE_STAR_FAR?((tile&1u)?0u:0x80u):
+            tile==TILE_STAR_REACHABLE?0xc0u:(uint8_t)(tile-TILE_STAR_FAR+2u);
     }
 }
 static void publish_tech_chart(const STGame *g,uint8_t *chart){
@@ -201,7 +203,7 @@ static void publish_chart(const STGame *g,uint8_t *chart){
         for(i=0u;i<MAP_CELLS;i++){
             uint8_t tile=chart[i];
             chart[i]=tile>=TILE_STAR_FAR?chart_palette[tile-TILE_STAR_FAR]:
-                tile==TILE_QUEST?7u:0u;
+                tile==TILE_QUEST?7u:1u;
         }
     }
     VBK_REG=VBK_ATTRIBUTES;
@@ -215,7 +217,7 @@ static void cache_chart(uint8_t *chart){
         uint8_t packed=0u;
         for(j=0u;j<4u;++j){
             uint8_t tile=index<MAP_CELLS?chart[index++]:0u;
-            uint8_t code=tile==TILE_STAR_HOME?3u:tile==TILE_STAR_REACHABLE?2u:tile==TILE_STAR_FAR?1u:0u;
+            uint8_t code=tile==TILE_STAR_HOME?3u:tile==TILE_STAR_REACHABLE?2u:!(tile&1u)?1u:0u;
             packed=(uint8_t)((packed>>2)|(code<<6));
         }
         map_base[i]=packed;
@@ -230,7 +232,8 @@ static void restore_chart(uint8_t *chart){
     for(i=0u;i<sizeof(map_base);++i){
         uint8_t packed=map_base[i];
         for(j=0u;j<4u && index<MAP_CELLS;++j){
-            chart[index++]=base_tiles[packed&3u];
+            chart[index]=(packed&2u)?base_tiles[packed&3u]:dust_map[index]+(packed&1u);
+            ++index;
             packed>>=2;
         }
     }
@@ -246,9 +249,9 @@ static const uint8_t map_tiles[64]={
     /* Selected target: hollow navigation ring (palette index 3) */
     0x18,0x18, 0x24,0x24, 0x42,0x42, 0x81,0x81,
     0x81,0x81, 0x42,0x42, 0x24,0x24, 0x18,0x18,
-    /* Home ship: filled diamond (palette index 3) */
-    0,0, 0x18,0x18, 0x3c,0x3c, 0x7e,0x7e,
-    0x7e,0x7e, 0x3c,0x3c, 0x18,0x18, 0,0
+    /* Ship nose and two separated nacelles, pointed north. */
+    0x18,0x18, 0x18,0x18, 0x3c,0x3c, 0x24,0x3c,
+    0x66,0x7e, 0xc3,0xff, 0xe7,0xc3, 0x66,0
 };
 static const uint8_t chart_tiles[9u*16u]={
     /* Dashes for a 2bpp tile-map route overlay. */
@@ -384,7 +387,7 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8
     uint8_t i,routes,mask=1u,chart[ST_MAP_ROWS*ST_MAP_COLUMNS];
     uint8_t bits[ST_MAP_REACHABLE_BYTES],*byte=bits;
     const STSystem *system=g->galaxy.systems;
-    memset(chart,0,sizeof(chart));
+
     st_ui_colors_claim();
     {
         static const palette_color_t console[4]={CHART_SPACE,RGB(3,9,16),RGB(8,17,23),RGB(28,31,29)};
@@ -406,6 +409,7 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8
     }
     map_hint(2u,map_view==ST_MAP_VIEW_TECH?"TECH LEVEL SEL: View":"GALAXY MAP SEL: View");
     if(map_view==ST_MAP_VIEW_ROUTE){
+        set_bkg_data(97u,30u,dust_tiles);
         set_bkg_tile_xy(0,3,TILE_STAR_HOME);
         gotoxy(1,3);printf("Here");
         set_bkg_tile_xy(6,3,TILE_STAR_REACHABLE);
@@ -452,6 +456,7 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8
         /* Build the base color codes in the same projection pass. A
          * reachable star always displaces a distant one; equal-priority
          * disagreements become MIXED. Dynamic overlays come later. */
+        memset(chart,0,sizeof(chart));
         for(i=0u;i<ST_SYSTEMS;i++,system++){
             if(i!=g->current){
                 uint8_t cell=MAP_CELL(system);
@@ -471,16 +476,18 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8
         for(i=0u;i<MAP_CELLS;i++){
             uint8_t code=chart[i];
             chart[i]=(code&0x40u)?TILE_STAR_REACHABLE:
-                (code&0x80u)?TILE_STAR_FAR:0u;
+                dust_map[i]+(code>>7);
         }
     }else
 #endif
     {
+        /* Cache the final base tiles. No texture pass on cursor moves. */
+        memcpy(chart,dust_map,MAP_CELLS);
         for(i=0;i<ST_SYSTEMS;i++,system++){
             if(i!=g->current){
                 uint8_t cell=MAP_CELL(system);
                 if(*byte&mask)chart[cell]=TILE_STAR_REACHABLE;
-                else if(!chart[cell])chart[cell]=TILE_STAR_FAR;
+                else if(chart[cell]!=TILE_STAR_REACHABLE)chart[cell]=dust_map[cell]+1u;
             }
             mask<<=1;
             if(!mask){mask=1u;++byte;}

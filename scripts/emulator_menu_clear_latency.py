@@ -99,7 +99,7 @@ def exercise(rom,initial,expected=None):
             step("b","market-cancel")
             step("b","hub-market")
             press(p,"down",settle=40)
-            step("a","navigator")
+            step("right","navigator")
             step("select","technology")
             step("select","navigator")
             step("a","warp")

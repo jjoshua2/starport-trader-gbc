@@ -558,7 +558,9 @@ def screen_lines(emulator):
     rows=[read_console_span(emulator,row,preview=preview).strip() for row in range(18)]
     footer=graphical_footer(emulator,preview)
     if footer is not None:rows[17]=footer
-    if rows[0].endswith(" Bank"):
+    # The vault signs can use a bank-1 medium heading. Identify the
+    # two inset controls by their own tile positions in either font.
+    if emulator.memory[0,0x9800+14*32+1]==95 and emulator.memory[0,0x9800+16*32+1]==96:
         for y in (14,16):
             keys=graphical_footer(emulator,preview,y)
             if keys is not None:rows[y]=keys
@@ -771,7 +773,7 @@ def screen_lines(emulator):
             attrs=emulator.memory[1,off:off+20]
             rows[row]="".join(" " if at&8 else chr(v+0x20)
                               for v,at in zip(cells,attrs)).strip()
-        labels=("MARKET","GALAXY MAP","SHIPYARD","SERVICE","BANK","CAREER","B:LOCAL MAP","HOLD START:TITLE")
+        labels=("MARKET","NAVIGATOR","SHIPYARD","SERVICE","BANK","CAREER","B:LOCAL MAP","HOLD START:TITLE")
         for item,(_,y,_) in enumerate(terminal_scene_data(emulator)[2]):
             state=terminal_label(emulator,item)
             if state is not None:
@@ -855,6 +857,11 @@ def read_hub_fuel(p):
     raise AssertionError("Fuel inspection could not restore the original hub cursor")
 
 def open_hub_option(emulator, label):
+    if label=="GALAXY MAP":
+        # Dedicated galaxy shortcut. Navigator itself opens Local.
+        assert screen_lines(emulator)[17] in HUB_FOOTERS, screen_lines(emulator)
+        press(emulator, "right")
+        return
     # The hub's short SERVICE label opens the same full SERVICE SHIP page.
     displayed="SERVICE" if label=="SERVICE SHIP" else label
     for _ in range(6):
@@ -879,7 +886,7 @@ def fight_until_defeat(emulator):
         press(emulator, "a")  # Refill fuel. Leave damage from previous fights.
         while screen_lines(emulator)[3]=="FLIGHT TIP":press(emulator,"b")
         press(emulator, "b")
-        open_hub_option(emulator, "GALAXY MAP")
+        open_hub_option(emulator, "NAVIGATOR")
         press(emulator, "a")
         press(emulator, "a", settle=900)
         for _ in range(100):

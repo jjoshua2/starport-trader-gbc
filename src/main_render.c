@@ -23,7 +23,6 @@
 #include "hub_landscape.h"
 #include "dock_hull.h"
 #include "shipyard_ui.h"
-#include "ship_showcase.h"
 #include "sram_gb.h"
 #include "galaxy_render.h"
 #include "local_chart.h"
@@ -124,7 +123,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
     market_terminal_resident=0u;
 #endif
     /* Gear pages and installed equipment write patterns only to BG0.
-     * Showroom art (generator limit <128) and portraits replace low BG1
+     * Showroom art (generator limit <128) replaces low BG1
      * tiles. Reload those even on a successful trade to show the new hull.
      * Revoke ownership before any other renderer can return early. */
     if(yard_resident){
@@ -170,7 +169,6 @@ void st_main_draw(void) ST_MAIN_BANKED {
     st_dock_fire_clear();
     st_cinematic_clear();
     st_trade_render_clear();
-    st_clear_ship_portrait();
     /* The full T7 renderer overwrites all visible map/attribute cells,
      * including blank HUD/footer cells. Do not erase them twice before
      * uploading the scene. Other pages keep their existing clear paths.
@@ -307,7 +305,11 @@ void st_main_draw(void) ST_MAIN_BANKED {
         st_draw_replacement(st_sram_selected_slot()+1u);
         return;
     }
-    if(st_main_page==PAGE_SHIP_LIST && !st_main_ship_details){st_draw_ship_showcase(&st_main_game,st_main_chosen_ship);return;}
+    if(st_main_page==PAGE_SHIP_LIST || st_main_page==PAGE_SHIP_CONFIRM){
+        st_draw_ship_offer(&st_main_game,st_main_chosen_ship,
+            st_main_page==PAGE_SHIP_CONFIRM?ST_OFFER_CONFIRM:st_main_ship_details,st_main_ship_keep,1u);
+        return;
+    }
     if(st_main_page!=PAGE_SHIP)header();
     if(st_main_page==PAGE_SERVICE_TIP){st_draw_service_tip(&st_main_game,st_main_tip_yes);return;}
     if(st_main_page==PAGE_SERVICE){st_draw_service(&st_main_game,st_main_service_choice,st_main_service_done);return;}
@@ -370,8 +372,6 @@ void st_main_draw(void) ST_MAIN_BANKED {
         st_draw_installed_gear(&st_main_game);
     }else if(st_main_page==PAGE_CREW){
         st_draw_crew_contracts(&st_main_game,st_main_crew_role,st_main_ship_feedback);
-    }else if(st_main_page==PAGE_SHIP_LIST || st_main_page==PAGE_SHIP_CONFIRM){
-        st_draw_ship_offer(&st_main_game,st_main_chosen_ship,st_main_page==PAGE_SHIP_CONFIRM,st_main_ship_keep);
     }else if(st_main_page==PAGE_GEAR_LIST || st_main_page==PAGE_GEAR_CONFIRM){
         st_draw_equipment_buy(&st_main_game,st_main_gear_category,st_main_gear_item,st_main_page==PAGE_GEAR_CONFIRM,st_main_ship_feedback,0u);
     }else if(st_main_page==PAGE_GEAR_SELL || st_main_page==PAGE_GEAR_SELL_CONFIRM){

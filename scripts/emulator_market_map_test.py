@@ -176,6 +176,17 @@ def assert_route_overlay(emulator, layout):
             base[y][x] = 209
     base[home[1]][home[0]] = 211
     base[ty][tx] = 224 if home == target else 223 if wormhole else 210
+    # Only empty and far cells receive dust. In each pair the second
+    # tile carries the actual world. No decorative ink may use index 3.
+    source=(Path(__file__).resolve().parents[1]/"src/navigator_plate.h").read_text()
+    dust=list(map(int,source.split("dust_map[162]={")[1].split("}")[0].split(",")))
+    for y,row in enumerate(base):
+        for x,tile in enumerate(row):
+            if tile in (0,208):row[x]=dust[18*y+x]+(tile==208)
+    for tile in range(97,127):
+        addr=(0x8000 if emulator.memory[0xff40]&0x10 else 0x9000)+16*tile
+        raw=emulator.memory[0,addr:addr+16]
+        assert [a&b for a,b in zip(raw[::2],raw[1::2])]==([0,0,0,24,24,0,0,0] if tile%2==0 else [0]*8)
     assert actual == base, (rows[14], home, target,
         [(x, y, actual[y][x], base[y][x]) for y in range(9) for x in range(18)
          if actual[y][x] != base[y][x]])
@@ -189,6 +200,7 @@ def assert_chart_colors(p):
     palette={208:1,209:2,210:3,211:4,217:5,218:5,219:5,220:5,
              223:6,224:3,225:7,ord("Q")-32:7,0:0}
     chart=region(p,1,4,18,9)
+    palette.update(dict.fromkeys(range(97,127),1))
     expected=tuple(bytes(palette[tile] for tile in row) for row in chart)
     assert map_attributes(p,1,4,18,9)==expected
     assert [map_attributes(p)[3][x] for x in (0,6,13)]==[4,2,3]

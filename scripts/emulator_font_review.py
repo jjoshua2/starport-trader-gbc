@@ -36,7 +36,9 @@ def run(rom, planner, out, expected, candidate):
             "spaceport-map-focus": ((0,0,10),(17,1,17)),
             "max-hud": ((0,0,10),(17,1,17)),
             "market": ((0,0,6),(1,0,10)),
-            "port-report": ((0,0,11),),
+            "port-report": ((0,0,11),(1,3,10),(3,0,10),(8,1,6),(8,11,7)),
+            "service": ((0,2,15),),
+            "career": ((3,2,16),),
         }.get(name,())
         if name=="port-report":
             assert rows[0]=="PORT REPORT" and rows[3]=="L: Crew  Up: Options",rows
@@ -64,7 +66,8 @@ def run(rom, planner, out, expected, candidate):
         if candidate and spans:
             heading=font_preview_data()[1]
             address=glyph_address(p,EMPHASIS_BASE)
-            assert bytes(p.memory[0,address:address+len(heading)])==heading,"Wrong medium glyphs"
+            required=heading[:26*16] if name in ("service","career") else heading
+            assert bytes(p.memory[0,address:address+len(required)])==required,"Wrong medium glyphs"
             converted=0
             for y,x,w in spans:
                 tiles=bytearray(planes[y])
@@ -111,7 +114,7 @@ def run(rom, planner, out, expected, candidate):
                 else:
                     capture(p,"spaceport","SELECT: PORT INFO","> MARKET")
                     press(p,"down")
-                    capture(p,"spaceport-map-focus","> GALAXY MAP")
+                    capture(p,"spaceport-map-focus","> NAVIGATOR")
                     press(p,"up")
                     for label,name in (("MARKET","market"),("GALAXY MAP","map"),("SHIPYARD","shipyard"),
                                        ("SERVICE SHIP","service"),("BANK","bank"),("CAREER","career")):
@@ -149,7 +152,7 @@ def main(baseline,preview,planner,out):
     manifest={"baseline_sha256":hashlib.sha256(baseline.read_bytes()).hexdigest(),
               "candidate_sha256":hashlib.sha256(preview.read_bytes()).hexdigest(),
               "screens":names,"original_font_overwritten":old_failures,"candidate_font_overwritten":new_failures,
-              "intentional_tile_difference":"Top headings/location and complete spaceport footer only; normalized after exact glyph verification; title menu and all scene signs retain thin weight",
+              "intentional_tile_difference":"Page headings, Port Report sections/location and spaceport footer; normalized after exact glyph verification; title menu and all scene signs retain thin weight",
               "map_differences":differing}
     (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     assert not (old_failures or new_failures or differing),manifest

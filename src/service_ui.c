@@ -541,7 +541,7 @@ static void terminal_hud(const STGame *g,uint8_t retained){
 }
 /* Bank the hub renderer separately to leave room for new controller paths. */
 void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retained) ST_GAME_BANKED {
-    static const char *const names[]={"MARKET","GALAXY MAP","SHIPYARD","SERVICE","BANK","CAREER"};
+    static const char *const names[]={"MARKET","NAVIGATOR","SHIPYARD","SERVICE","BANK","CAREER"};
     uint8_t i;
     terminal_active=ST_HUB_FULL_SCENE(g->galaxy.systems[g->current].market.tech);
 #ifdef ST_FRONTIER_PREVIEW

@@ -324,11 +324,11 @@ def check_tech_docks(rom,planner):
                     assert screen_lines(p)[8]=="B:LOCAL MAP"
                     assert screen_lines(p)[16]=="HOLD START:TITLE"
                     assert tuple(terminal_scene_data(p)[2][6:])==((0,13,8),(9,13,11))
-                    assert screen_lines(p)[9]=="GALAXY MAP"
+                    assert screen_lines(p)[9]=="NAVIGATOR"
                     first=complete_map(p)
                     press(p,"down")
                     second=complete_map(p)
-                    assert screen_lines(p)[9]=="> GALAXY MAP"
+                    assert screen_lines(p)[9]=="> NAVIGATOR"
                     assert dock_art(p,7)==art
                     press(p,"up")
                     assert complete_map(p)==first
@@ -343,7 +343,7 @@ def check_tech_docks(rom,planner):
                     assert complete_map(p)==second
                     press(p,"up")
                     assert complete_map(p)==first
-                    for label in ("MARKET","GALAXY MAP","SHIPYARD","SERVICE SHIP","BANK","CAREER"):
+                    for label in ("MARKET","NAVIGATOR","SHIPYARD","SERVICE SHIP","BANK","CAREER"):
                         open_hub_option(p,label)
                         check_ui_font(p,font_at_title)
                         press(p,"b")
@@ -621,11 +621,11 @@ def check_yard_reserve(rom,planner):
                 select_shipyard(p,"BUY SHIP")
                 press(p,"down")
                 rows=screen_lines(p)
-                assert rows[1]=="Firefly" and rows[13]=="Cost: 14750",rows
+                assert rows[1]=="Firefly" and rows[13].split()==["Cost:","14750"],rows
                 assert rows[15]==("FEES RESERVED" if case=="ship" else ""),rows
                 press(p,"a")
                 confirm=screen_lines(p)
-                assert confirm[11]==rows[13] and confirm[15]==rows[15],confirm
+                assert confirm[13]==rows[13] and confirm[15]==rows[15],confirm
                 assert cartridge(p)==before
                 press(p,"a",settle=800)
                 if case=="ship":

@@ -76,7 +76,7 @@ def wait_screen(p,button,condition,limit=180):
 
 def measure_interaction(p):
     # Controller-only menu moves; validate the actual tile-map output.
-    down=wait_screen(p,"down",lambda rows:rows[9]=="> GALAXY MAP" and not rows[7].startswith(">"))
+    down=wait_screen(p,"down",lambda rows:rows[9]=="> NAVIGATOR" and not rows[7].startswith(">"))
     up=wait_screen(p,"up",lambda rows:rows[7]=="> MARKET" and not rows[9].startswith(">"))
     open_market=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[14].split("!")[0]=="Water" and rows[4].startswith(">"))
     market_move=wait_screen(p,"down",lambda rows:rows[14].split("!")[0]=="Furs" and rows[5].startswith(">") and not rows[4].startswith(">"))
@@ -116,8 +116,8 @@ def measure_interaction(p):
     check_record(p,0xA000)
     check_record(p,0xA000+check_record(p,0xA000))
     wait_screen(p,"b",lambda rows:rows[7]=="> MARKET" and rows[17] in HUB_FOOTERS)
-    wait_screen(p,"down",lambda rows:rows[9]=="> GALAXY MAP")
-    map_open=wait_screen(p,"a",lambda rows:rows[2]=="GALAXY MAP SEL: View" and rows[16:]==["Up/Dn: Next planet","A: Warp B: Back"])
+    wait_screen(p,"down",lambda rows:rows[9]=="> NAVIGATOR")
+    map_open=wait_screen(p,"right",lambda rows:rows[2]=="GALAXY MAP SEL: View" and rows[16:]==["Up/Dn: Next planet","A: Warp B: Back"])
     # Establish both fully drawn maps, then measure every visible tile.
     # The partial renderer keeps the footer, so a changed label alone is
     # not proof that the destination's fuel telemetry has finished.

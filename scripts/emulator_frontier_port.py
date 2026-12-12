@@ -59,13 +59,13 @@ def native_port(rom,planner,path,tech,out):
         p.screen.image.save(out/f"tech-{tech}.png")
         press(p,"down")
         second=complete_map(p)
-        assert "> GALAXY MAP" in screen_lines(p)
+        assert "> NAVIGATOR" in screen_lines(p)
         press(p,"up")
         assert complete_map(p)==first
         cursor=measure(p,"down",second,4)
         press(p,"up")
         assert complete_map(p)==first
-        for label in ("MARKET","GALAXY MAP","SHIPYARD","SERVICE SHIP","BANK","CAREER"):
+        for label in ("MARKET","NAVIGATOR","SHIPYARD","SERVICE SHIP","BANK","CAREER"):
             open_hub_option(p,label)
             check_ui_font(p,font)
             press(p,"b")
