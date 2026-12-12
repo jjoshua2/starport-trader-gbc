@@ -217,7 +217,7 @@ static const palette_color_t option_text[4]={
     RGB(1,4,9),RGB(7,13,19),RGB(20,23,25),RGB(31,29,22)
 };
 static const palette_color_t option_states[2][4]={
-    {RGB(1,4,9),RGB(2,12,15),RGB(17,31,18),RGB(25,31,29)},
+    {RGB(1,4,9),RGB(1,9,12),RGB(17,31,18),RGB(25,31,29)},
     {RGB(1,4,9),RGB(4,8,13),RGB(16,21,24),RGB(24,26,27)}
 };
 static void option_focus(uint8_t selected,uint8_t active){
