@@ -214,6 +214,22 @@ void st_main_draw(void) ST_MAIN_BANKED {
     direct_market=!st_main_arrival_frames && st_main_page==PAGE_MARKET &&
         !SCX_REG && !SCY_REG && !(LCDC_REG&0x28u) && !(VBK_REG&1u);
 #endif
+    /* The two panoramas replace every map and attribute cell in the
+     * upper eight rows. Keep the old clear for framed charter artwork. */
+    if(!st_main_arrival_frames && st_main_page==PAGE_ENDING &&
+       st_main_game.game_over!=ST_CAREER_CHARTERED){
+        if(st_main_final_frames){
+            uint8_t retired=st_main_game.game_over==ST_CAREER_RETIRED;
+            if(retired)st_homecoming(1u);else st_fallout(1u);
+            st_cinematic_detail(retired?ST_DETAIL_HARBOR:ST_DETAIL_DEBRIS);
+        }else{
+            fill_bkg_rect_attributes(0u,8u,20u,10u,0u);
+            VBK_REG=VBK_TILES;
+            fill_bkg_rect(0u,8u,20u,10u,0u);
+            st_draw_career_ending(&st_main_game);
+        }
+        return;
+    }
     st_ui_colors_clear(direct_market && !st_main_market_profit);
 #if defined(ST_MARKET_TERMINAL_PREVIEW) && !defined(ST_UI_CLEAR_REFERENCE)
     /* Terminal publishes every visible cell itself: avoid generic
@@ -337,14 +353,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
 #ifdef ST_MOON_FINALE_PREVIEW
     if(st_main_page==PAGE_MOON_FINALE){st_moon_finale_begin();return;}
 #endif
-    if(st_main_page==PAGE_ENDING){
-        if(st_main_final_frames){
-            uint8_t retired=st_main_game.game_over==ST_CAREER_RETIRED;
-            if(retired)st_homecoming(1u);else st_fallout(1u);
-            st_cinematic_detail(retired?ST_DETAIL_HARBOR:ST_DETAIL_DEBRIS);
-        }else st_draw_career_ending(&st_main_game);
-        return;
-    }
+    if(st_main_page==PAGE_ENDING){st_draw_career_ending(&st_main_game);return;}
     if(st_main_page==PAGE_CAREER || st_main_page==PAGE_RETIRE){
         st_draw_career(&st_main_game,st_main_page==PAGE_RETIRE);
         st_cinematic_detail(ST_DETAIL_CREST);

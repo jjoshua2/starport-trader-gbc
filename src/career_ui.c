@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "career_ui.h"
+#include "ui_text_row.h"
 #include "sram_gb.h"
 #include "ui_colors.h"
 #include "ending_art.h"
@@ -366,6 +367,8 @@ void st_draw_installed_gear(const STGame *g) __banked{
 
 /* Result rendering belongs with career statistics, not the controller bank. */
 void st_draw_career_ending(const STGame *g) __banked {
+    /* Score and balance share one ship appraisal. */
+    int32_t worth=st_career_worth(g);
 #ifdef ST_MOON_FINALE_PREVIEW
     if(g->game_over==ST_CAREER_CHARTERED && g->campaign.moon_bought)st_moon_finale_summary();
     else
@@ -375,16 +378,28 @@ void st_draw_career_ending(const STGame *g) __banked {
     gotoxy(0,8);
     if(g->game_over==ST_CAREER_CHARTERED)printf("%s",g->campaign.moon_bought ? "MOON CLAIMED" : "SETTLEMENT FOUNDED");
     else st_console_heading(8u,g->game_over==ST_CAREER_RETIRED?ST_HEAD_COMPLETE:ST_HEAD_DESTROYED);
-    gotoxy(0,9);printf("Day %u",(unsigned)g->days);
-    gotoxy(0,10);printf("Score: ");st_draw_score_percent(st_career_points(g));
-    gotoxy(0,11);printf("Worth: ");print_balance(st_career_worth(g));
-    if(g->game_over==ST_CAREER_CHARTERED){
-        gotoxy(0,13);printf("Credits: ");print_credits(g->credits);
-    }
-    else{gotoxy(0,13);printf("%s",st_system_names[g->current]);}
-    gotoxy(0,12);printf("%s",g->commander_name);
-    gotoxy(0,14);printf("Level: %s",level_names[g->difficulty]);
+    /* Publish only the used spans. The console already cleared the rest. */
+    uint8_t line[20],n;
+    n=st_text_u16(line,st_text_append(line,0u,"Day "),g->days);
+    set_bkg_tiles(0u,9u,n,1u,line);
+    n=st_text_append(line,0u,"Score: ");
+    set_bkg_tiles(0u,10u,n,1u,line);
+    gotoxy(n,10u);
+    st_draw_score_percent(st_career_points_for_worth(g,worth));
+    n=st_text_append(line,0u,"Worth: ");
+    if(worth<0)line[n++]='-'-' ';
+    n=st_text_u32(line,n,worth<0?0UL-(uint32_t)worth:(uint32_t)worth);
+    set_bkg_tiles(0u,11u,n,1u,line);
+    n=st_text_append(line,0u,g->commander_name);
+    if(n)set_bkg_tiles(0u,12u,n,1u,line);
+    if(g->game_over==ST_CAREER_CHARTERED)
+        n=st_text_u32(line,st_text_append(line,0u,"Credits: "),g->credits);
+    else n=st_text_append(line,0u,st_system_names[g->current]);
+    set_bkg_tiles(0u,13u,n,1u,line);
+    n=st_text_append(line,st_text_append(line,0u,"Level: "),level_names[g->difficulty]);
+    set_bkg_tiles(0u,14u,n,1u,line);
     st_console_rule(15u,0u);
-    gotoxy(2,16);printf("Start: New game");
+    n=st_text_append(line,0u,"Start: New game");
+    set_bkg_tiles(2u,16u,n,1u,line);
     st_ui_action_footer(ST_CTL_RANKINGS,ST_CTL_TITLE,5u);
 }

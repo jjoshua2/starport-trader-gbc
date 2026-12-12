@@ -43,8 +43,11 @@ int32_t st_career_worth(const STGame *g) ST_SCORE_BANKED {
     return st_score_current_worth(st_game_ship_tradein(g),g->credits,g->debt,
                                   g->campaign.moon_bought || g->game_over==ST_CAREER_CHARTERED);
 }
+int32_t st_career_points_for_worth(const STGame *g,int32_t worth) ST_SCORE_BANKED {
+    return st_score_points(score_ending(g->game_over),g->days,worth,g->difficulty);
+}
 int32_t st_career_points(const STGame *g) ST_SCORE_BANKED {
-    return st_score_points(score_ending(g->game_over),g->days,st_career_worth(g),g->difficulty);
+    return st_career_points_for_worth(g,st_career_worth(g));
 }
 int32_t st_career_entry_points(const STHighScore *entry) ST_SCORE_BANKED {
     return st_score_points(entry->ending,entry->days,entry->worth,entry->difficulty);

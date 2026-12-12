@@ -32,6 +32,18 @@ def clear_sky(p):
         p.tick(1,render=True)
     raise AssertionError("Port traffic never left the screen")
 
+def resting_ship(p):
+    # Reboot and manual save can land at different points in the coast.
+    # Wait for two consecutive neutral frames so the LCD and OAM agree.
+    neutral=0
+    for _ in range(132):
+        p.tick(1,render=True)
+        if p.memory[0xfe01]==16 and not p.memory[0xfe90] and not p.memory[0xfe94]:
+            neutral+=1
+            if neutral==2:return
+        else:neutral=0
+    raise AssertionError("Ship never returned to the neutral position")
+
 def changed(x,y):
     return ImageChops.difference(x,y).getbbox() is not None
 
@@ -418,6 +430,7 @@ print("PASS: Game Boy input executes a committed live ship-combat round and show
 
 # START explicitly saves an encounter while it remains unresolved.
 press(p,"start",settle=SAVE_SETTLE)
+resting_ship(p)
 battle_saved=img(p,"12-mid-battle-save.png")
 battle_rows=screen_lines(p)
 p.stop()
@@ -428,6 +441,7 @@ p.tick(420)
 restart=img(p,"13-combat-reboot.png")
 assert changed(restart,battle_saved), "Expected title screen after battle power cycle"
 press(p,"a",settle=380)
+resting_ship(p)
 battle_resumed=img(p,"14-combat-resume.png")
 resumed_rows=screen_lines(p)
 # Last-hit damage is transient UI feedback, not part of the saved career.
