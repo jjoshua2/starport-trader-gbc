@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #include <gb/gb.h>
 #include "sram_gb.h"
+#include "profile_carry.h"
 #include "career.h"
 #include "achievement_live.h"
 #include "achievement_legacy.h"
@@ -309,6 +310,98 @@ static void test_live_legacy(void){
     check_survey_map(ST_SYSTEMS);assert(st_map_pinned_world(&game)==ST_SYSTEMS);
     puts("PASS: real live legacy story, paid read, accept, actual round-trip, explicit single claim, slot guard and reload");
 }
+/* Compare the same funded round trip without opening the dispatch, after
+ * backing out, and after accepting. Comparing the entire game includes RNG,
+ * prices, inventory, deadlines, score inputs and the lifetime ledger. */
+static void test_courier(void){
+    const uint8_t extra[4]={6,5,5,5};
+    STLegacyAssignment q;
+    STGame start,control;
+    uint32_t seed,a,b,cash=0u;
+    uint8_t matches=0u,fuel;
+    memset(ram,0,sizeof(ram));select_player(0u);st_scores_clear(&scores);
+    memset(&state,0,sizeof(state));
+    assert(st_game_new(&game,97001u,0u) && st_career_copy_name(game.commander_name,"MIRA VOSS"));
+    st_ach_record(&state,ST_ACH_MERCHANT);
+    assert(st_sram_save_achievement_profile(0u,&game,&scores,&state));
+    game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;
+    assert(st_career_finish(&game,&scores,ST_CAREER_CHARTERED));
+    st_ach_observe(&state,&game);
+    assert(st_sram_save_achievement_profile(0u,&game,&scores,&state));
+    for(seed=97002u;seed<97202u && matches<20u;seed++){
+        assert(st_ach_live_create(&game,seed,0u,extra,"ORION VALE"));
+        assert(st_game_new_commander_budget(&control,seed,0u,6u,5u,5u,5u,21u));
+        assert(st_career_copy_name(control.commander_name,"ORION VALE"));
+        assert(!memcmp(&control,&game,sizeof(game)));
+        assert(st_ach_live_news(&game)==ST_TRADE_OK);
+        if(!st_ach_live_legacy_available(&game,1u))continue;
+        start=game;
+        assert(st_ach_live_legacy_open(&game,1u));
+        assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_OFFER && q.fact==ST_ACH_MERCHANT);
+        assert(!memcmp(&start,&game,sizeof(game)));
+        if(st_travel_distance(&game.galaxy.systems[q.origin],&game.galaxy.systems[q.target])>game.fuel/2u)continue;
+        if(!travel_legacy(q.target,0u) || !travel_legacy(q.origin,0u))continue;
+        control=game;game=start;
+        assert(travel_legacy(q.target,1u) && travel_legacy(q.origin,1u));
+        assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_OFFER && !q.jumps);
+        assert(!memcmp(&control,&game,sizeof(game)));
+        game=start;
+        /* Reopen the same starting state before taking the contract. */
+        assert(st_ach_live_create(&game,seed,0u,extra,"ORION VALE"));
+        assert(st_ach_live_news(&game)==ST_TRADE_OK && st_ach_live_legacy_open(&game,1u));
+        game.campaign_extra.invasion=1u;
+        assert(st_ach_live_legacy_blocked(&game) && !st_ach_live_legacy_action(&game));
+        game.campaign_extra.invasion=0u;
+        fuel=game.fuel;game.fuel=0u;assert(!st_ach_live_legacy_action(&game));game.fuel=fuel;
+        assert(st_ach_live_legacy_action(&game));
+        assert(st_ach_live_travel(&game,q.origin,0u,0u)!=ST_TRADE_OK);
+        assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_ACCEPTED && !q.jumps);
+        assert(travel_legacy(q.target,1u));
+        assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_ACCEPTED && q.jumps==1u);
+        assert(st_ach_live_legacy_action(&game) && !st_ach_live_legacy_action(&game));
+        assert(travel_legacy(q.origin,1u));
+        assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_REPORT && q.jumps==2u);
+        assert(!memcmp(&game,&control,sizeof(game)));
+        cash=game.credits;
+        assert(st_ach_live_save(&game,&scores));
+        assert(st_ach_live_legacy_action(&game) && !st_ach_live_legacy_action(&game));
+        control.credits+=ST_LEGACY_REWARD;
+        assert(!memcmp(&control,&game,sizeof(game)));
+        ++matches;
+    }
+    assert(matches==20u);
+    /* Tear the final publication. Both money and unclaimed receipt roll
+     * back together. Retrying produces exactly the uninterrupted result. */
+    assert(st_ach_live_save(&game,&scores));
+    assert(st_save_slot_valid(ram[0],&a) && st_save_slot_valid(ram[0]+ST_SAVE_SLOT_BYTES,&b));
+    ram[0][(b>a?ST_SAVE_SLOT_BYTES:0u)+3u]=0u;
+    assert(st_ach_live_load(&game)==ST_RESTORE_OK && game.credits==cash);
+    assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_REPORT && q.jumps==2u);
+    memcpy(before,ram,sizeof(ram));
+    assert(st_ach_live_legacy_action(&game) && st_ach_live_save(&game,&scores));
+    assert(st_ach_live_load(&game)==ST_RESTORE_OK && !st_ach_live_legacy_action(&game));
+    assert(game.credits==cash+ST_LEGACY_REWARD && st_lifetime_read(&game,ST_MARGIN)==0u);
+    assert(st_ach_live_budget(&fuel)==21u);
+    /* Fly away instead of filing. A third jump ending elsewhere expires
+     * the job, including after reset. No badge, cash or trackable target. */
+    memcpy(ram,before,sizeof(ram));assert(st_ach_live_load(&game)==ST_RESTORE_OK);
+    assert(st_game_refuel(&game,st_game_fuel_tanks(&game))==ST_TRADE_OK);
+    assert(travel_legacy(q.target,1u));
+    assert(st_ach_live_save(&game,&scores) && st_ach_live_load(&game)==ST_RESTORE_OK);
+    assert(st_ach_live_legacy_view(&game,&q)==ST_LEGACY_EXPIRED && q.jumps==3u);
+    assert(!st_ach_live_legacy_action(&game) && !live_has(&game,ST_ACH_LEGACY_QUEST));
+    check_survey_map(ST_SYSTEMS);
+    assert(st_sram_read_achievements(&state));
+    state.assignment.jumps=4u;assert(!st_ach_state_valid(&state));
+    /* A contact on the final return delays filing but costs no extra jump. */
+    memcpy(ram,before,sizeof(ram));assert(st_ach_live_load(&game)==ST_RESTORE_OK);
+    assert(st_sram_read_achievements(&state));
+    game.encounter.arrival_pending=1u;st_legacy_progress(&state,&game,1u);
+    assert(state.assignment.jumps==3u && !st_legacy_advance(&state,&game));
+    game.encounter.arrival_pending=0u;st_legacy_progress(&state,&game,0u);
+    assert(st_legacy_advance(&state,&game) && game.credits==cash+ST_LEGACY_REWARD);
+    puts("PASS: 20 matched NG+ routes, only 600 cr on filing, torn claim, expiry and last-jump contact");
+}
 /* The victory location/purchase are fixtures. The actual completion API,
  * save writer, selected-player limits and career constructor do the rest. */
 static void test_live_ng(void){
@@ -422,7 +515,7 @@ static void test_smuggler(void){
     memcpy(before,ram,sizeof(ram));
     for(i=0u;i<2u;i++){
         uint8_t *slot=ram[0]+i*ST_SAVE_SLOT_BYTES;
-        slot[4]=0x18u;slot[5]=0xaau;seal(slot);
+        slot[4]=0x19u;slot[5]=0xaau;seal(slot);
         assert(!st_save_slot_valid(slot,0));
     }
     assert(!st_save_has_slots(ram[0]) && st_ach_live_load(&loaded)==ST_RESTORE_FAILED);
@@ -932,6 +1025,41 @@ static void test_rare_rewards(void){
     puts("PASS: three naturally rolled captain meetings and both bottle rewards, real purchases and accepted commands, exact uninstrumented parity, active-contact cold restore and durable profile isolation");
 }
 
+STGame st_main_game;
+STHighScores st_main_scores;
+uint8_t st_main_saved_game_status;
+uint8_t st_sram_load_scores(STHighScores *out){
+    return st_save_load_scores_slots(out,ram[st_sram_selected_slot()]);
+}
+static void test_lifetime_replacement(void){
+    static const uint8_t skills[]={5,5,5,5};
+    STProfileCarry profile;
+    memset(ram,0,sizeof(ram));
+    select_player(0u);
+    st_scores_clear(&st_main_scores);
+    assert(st_ach_live_create(&st_main_game,98201u,2u,skills,"FIRST"));
+    st_lifetime_increment(&st_main_game,ST_VOYAGES);
+    st_lifetime_increment(&st_main_game,ST_SHIPS_BOUGHT);
+    st_lifetime_sale(&st_main_game,105u,25u);
+    st_main_game.career_extension[15]=42u;
+    assert(st_ach_live_save(&st_main_game,&st_main_scores));
+    st_lifetime_increment(&st_main_game,ST_VOYAGES); /* abandoned, unsaved */
+    st_main_saved_game_status=ST_SAVE_ACTIVE;
+    st_profile_capture(&profile);
+    assert(st_ach_live_create(&st_main_game,98202u,2u,skills,"SECOND"));
+    st_profile_apply(&profile);
+    assert(st_ach_live_save(&st_main_game,&st_main_scores));
+    assert(st_ach_live_load(&loaded)==ST_RESTORE_OK);
+    assert(st_lifetime_read(&loaded,ST_VOYAGES)==1u && st_lifetime_read(&loaded,ST_SHIPS_BOUGHT)==1u);
+    assert(st_lifetime_read(&loaded,ST_MARGIN)==80u && !loaded.career_extension[15]);
+    select_player(1u);
+    st_main_saved_game_status=ST_SAVE_EMPTY;
+    st_profile_capture(&profile);
+    assert(st_ach_live_create(&st_main_game,98203u,2u,skills,"THIRD"));
+    st_profile_apply(&profile);
+    assert(!st_lifetime_read(&st_main_game,ST_VOYAGES) && !st_lifetime_read(&st_main_game,ST_MARGIN));
+    puts("PASS: lifetime totals follow the last checkpoint of the selected player only");
+}
 int main(void){
     unsigned slot,good;STAchAction action;
     st_sram_restore_selected_slot();assert(st_sram_selected_slot()==0u && !enabled);
@@ -1056,6 +1184,6 @@ int main(void){
     puts("PASS: real selected-player SRAM adapter; four profiles, CRC-valid semantic fallback, torn commits, rejection and restore");
     puts("PASS: actual review runtime training, real trade, durable title view, live view and career replacement");
     puts("PASS: live notice waits for committed awards, cancel/profile guard, timed acknowledgment, durable reload");
-    test_live_actions();test_meltdown_awards();test_live_legacy();test_live_ng();test_smuggler();test_ng_names();test_port_only_exports();test_live_scenarios();test_explore_chart();test_explore_completion();test_rare_rewards();
+    test_live_actions();test_meltdown_awards();test_live_legacy();test_courier();test_live_ng();test_smuggler();test_ng_names();test_port_only_exports();test_live_scenarios();test_explore_chart();test_explore_completion();test_rare_rewards();test_lifetime_replacement();
     return 0;
 }

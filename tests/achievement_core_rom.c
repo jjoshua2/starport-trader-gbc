@@ -26,12 +26,14 @@ static void check(uint8_t condition,uint8_t stage){if(!condition)fail(stage);}
 /* A separate, disposable history fixture for the actual game's legacy
  * menu test. Prior accomplishment is seeded; the new career must read,
  * accept, fly and claim through real controls. */
+static uint32_t legacy_seed;
 static void prepare_legacy(void){
     uint32_t seed;char name[21];
     check(st_sram_select_slot(0u),20u);
     check(st_sram_load_achievement_profile(&game,&ach)==ST_RESTORE_OK,21u);
     memcpy(name,"MIRA VOSS",10u);check(st_career_copy_name(game.commander_name,name),22u);
     st_ach_record(&ach,ST_ACH_CARTOGRAPHER);
+    st_ach_record(&ach,ST_ACH_MERCHANT);
     game.campaign.moon_bought=1u;game.current=ST_EVENT_UTOPIA;
     check(st_career_finish(&game,&scores,ST_CAREER_CHARTERED),23u);
     st_ach_observe(&ach,&game);
@@ -48,6 +50,7 @@ static void prepare_legacy(void){
                                &game.galaxy.systems[ach.assignment.target])<=game.fuel/2u)break;
     }
     check(seed<97022UL && ach.assignment.phase==ST_LEGACY_OFFER && !ach.assignment.read,27u);
+    legacy_seed=seed;
     check(st_ach_capture_start(&ach,&game,20u),28u);
     game.preferences|=ST_PREF_IGNORE_POLICE|ST_PREF_IGNORE_PIRATES|ST_PREF_IGNORE_TRADERS|ST_PREF_IGNORE_ORBIT;
     check(st_sram_save_achievement_profile(0u,&game,&scores,&ach),29u);
@@ -229,6 +232,18 @@ void st_ach_core_fixture(void) __banked {
     gotoxy(0,3);printf("4 SLOTS / 2 COPIES");gotoxy(0,5);printf("165 BYTE EXTENSION");
     gotoxy(0,7);printf("LEGACY READY        "); /* erase galaxy progress suffix */
     gotoxy(0,9);printf("IMP+ READY          ");
+    /* Emit a second, assisted start for the dispatch controller test.
+     * Keep the same map and the original Classic fixture available. */
+    while(!(joypad()&J_A))wait_vbl_done();
+    check(st_sram_load_achievement_profile(&game,&ach)==ST_RESTORE_OK,60u);
+    st_ach_begin(&ach);
+    check(st_game_new_commander_budget(&game,legacy_seed,0u,6u,5u,5u,5u,21u),64u);
+    strcpy(game.commander_name,"ORION VALE");
+    game.preferences|=ST_PREF_IGNORE_POLICE|ST_PREF_IGNORE_PIRATES|ST_PREF_IGNORE_TRADERS|ST_PREF_IGNORE_ORBIT;
+    check(st_ach_capture_start(&ach,&game,21u),61u);
+    check(st_sram_offer_legacy(0u,&ach,&game) && st_legacy_delivery(&ach.assignment),62u);
+    check(st_sram_save_achievement_profile(0u,&game,&scores,&ach),63u);
+    gotoxy(0,11);printf("COURIER READY");
     for(;;)wait_vbl_done();
 }
 

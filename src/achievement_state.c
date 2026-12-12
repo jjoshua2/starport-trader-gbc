@@ -383,6 +383,8 @@ uint8_t st_ach_state_valid(const STAchievementState *s) ST_ACH_BANKED {
     unsigned i,goal,earned;
     earned=st_ach_completion_progress(s,&goal);
     if(st_ach_has(s->profile,ST_ACH_COMPLETIONIST)!=(earned==goal))return 0u;
+    if(!s->mode && s->starting_budget<=20u &&
+       (s->assignment.jumps || s->assignment.phase==ST_LEGACY_EXPIRED))return 0u;
     if(!valid_mode(s->mode,s->modifier_mask,s->mode_difficulty) || !st_legacy_assignment_valid(&s->assignment) || s->pending_wormhole>1u || s->cargo_proof>3u ||
        (s->starting_budget && (s->starting_budget<20u || s->starting_budget>25u)) || s->opponent_destroyed>1u ||
        (s->purchased_models & ~((1u<<ST_BUYABLE_SHIPS)-1u)) ||
@@ -431,7 +433,10 @@ void st_ach_encode(volatile uint8_t *dst,const STAchievementState *s) ST_ACH_BAN
     dst+=ST_SCORE_MAX_NAME+1u;
     dst[0]=s->assignment.fact;dst[1]=s->assignment.ending;
     dst[2]=s->assignment.origin;dst[3]=s->assignment.target;
-    dst[4]=s->assignment.phase;dst[5]=s->assignment.read;
+    /* Keep the dispatch in its original six bytes. Bit 0 means read.
+     * Bits 1..2 count successful departures, including singularities. */
+    dst[4]=s->assignment.phase;
+    dst[5]=(uint8_t)(s->assignment.read|(s->assignment.jumps<<1));
     dst[6]=s->mode;dst[7]=s->modifier_mask;dst[8]=s->mode_difficulty;
     dst[9]=s->discovered_core;for(i=0u;i<4u;i++)dst[10u+i]=s->scenario_best[i];
     dst[14]=s->cargo_proof;dst[15]=s->starting_budget;dst[16]=s->opponent_destroyed;
@@ -455,7 +460,7 @@ uint8_t st_ach_decode(STAchievementState *s,const volatile uint8_t *src) ST_ACH_
     src+=ST_SCORE_MAX_NAME+1u;
     s->assignment.fact=src[0];s->assignment.ending=src[1];
     s->assignment.origin=src[2];s->assignment.target=src[3];
-    s->assignment.phase=src[4];s->assignment.read=src[5];
+    s->assignment.phase=src[4];s->assignment.read=src[5]&1u;s->assignment.jumps=src[5]>>1;
     s->mode=src[6];s->modifier_mask=src[7];s->mode_difficulty=src[8];
     s->discovered_core=src[9];for(i=0u;i<4u;i++)s->scenario_best[i]=src[10u+i];
     s->cargo_proof=src[14];s->starting_budget=src[15];s->opponent_destroyed=src[16];
@@ -477,11 +482,12 @@ uint8_t st_ach_story_valid(const STAchievementStory *story) ST_ACH_BANKED {
 
 uint8_t st_legacy_assignment_valid(const STLegacyAssignment *q) ST_ACH_BANKED {
     unsigned i;
+    if(q->jumps>ST_LEGACY_JUMPS || (q->phase<=ST_LEGACY_OFFER && q->jumps))return 0u;
     if(q->phase==ST_LEGACY_NONE){
         for(i=0u;i<=ST_SCORE_MAX_NAME;i++)if(q->name[i])return 0u;
         return !q->fact && !q->ending && !q->origin && !q->target && !q->read;
     }
-    return q->phase<=ST_LEGACY_DONE && q->read<=1u &&
+    return q->phase<=ST_LEGACY_EXPIRED && q->read<=1u &&
         (q->phase==ST_LEGACY_OFFER || q->read) &&
         st_career_name_valid(q->name) &&
         q->fact<ST_ACH_COUNT &&

@@ -2,6 +2,14 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## Returning captains (#439, achievement review only)
+
+After a moon win, a bonus-point or scenario captain can accept one three-jump job from the paid newspaper at the starting port. A merchant or medical courier leaves a manifest to deliver. Other captains leave a survey. The Quest Log shows the destination and remaining jumps. Return and file for the existing 600-credit reward. Classic retains its untimed, unpaid survey.
+
+Review saves now use 0xAA1A. Two spare bits in the dispatch byte store the jump count. The native record remains 3,461 bytes, leaving 1,267 bytes after two copies and three metadata bytes in each 8 KiB player bank. Ordinary saves stay at version 18.
+
+Twenty matched host routes preserved the entire game state before filing. Only credits changed on payment. Tests also cover a torn payment, expiry, delayed arrival, reload and slot isolation. PyBoy exercised the newspaper, Quest Log, handoff, cold resume, payout, lifetime totals and retirement at 160×144. Physical Chromatic testing remains open.
+
 ## Legacy surveys and scenario reports (achievement review only)
 
 Classic surveys now grant badges without credits. Bonus-point and scenario careers retain a single 600-credit payment. The nearest reachable survey can require refueling. Port Report activity uses the encounter modifiers, including level 8 pirates on a full gauge.
@@ -16,7 +24,7 @@ replay of the same modifier use the same rules. The best survives career
 replacement and ranking changes. The first result save commits both the
 comparison and the score in the same CRC record. Viewing it grants nothing.
 
-Start fresh with ordinary schema 18 or review schema 0xAA19. The table
+Start fresh with ordinary schema 18 or review schema 0xAA1A. The table
 and result label add 21 and 241 bytes per copy respectively. Both copies
 remain in the player's bank. Physical verification is outstanding.
 
@@ -77,6 +85,12 @@ Host tests cover eight combinations of contact, pod and reactor state, including
 On the Level row, Select opens a read-only guide to all five Classic difficulties. Left and Right browse, A advances and B restores setup. A locked Impossible card explains the moon requirement. Elsewhere in setup, Select still edits the commander name.
 
 The preflight review shows the selected scenario, its effects and the level used for NG+ rankings. Hard+ labels the draw as new or previously discovered. The ten original 160×48 scenes are generated from `scripts/build_briefings.py` in banks 91 and 92. The renderer uses bank 93. Rules, save format and unlocks are unchanged.
+
+## Lifetime totals (#445)
+
+From Career, press Right twice to see Lifetime. Each player keeps accepted voyages, ship purchases and realized trading profit across captains, including saved portions of lost or replaced careers. Profit is the actual credits received from port and orbital sales less the sold units' cost basis. Ship trade-ins, jettisoning and expenses do not enter it. Values saturate at unsigned 32, unsigned 16 and signed 32 bits respectively. Only these ten counter bytes follow a new captain alongside the existing preferences.
+
+The five former progress padding bytes count first-committed moon victories by level up to 255+ each. Ordinary version 18 saves retain all-time victories and completed careers. New counters start at zero without backfilling history. The review cartridge requires a fresh save.
 
 ## Manual encounters and career scenes
 

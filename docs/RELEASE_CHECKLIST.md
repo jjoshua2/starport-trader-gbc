@@ -13,6 +13,14 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 
 - [ ] On Chromatic, file a Classic report without a cash award, refuel on a longer NG+ survey and verify a single payment across restart. Compare Police State and Warzone activity text, colors and meters with encounter rules.
 
+## Returning captain contract (#439, achievement review only)
+
+- [ ] On Chromatic with a fresh 0xAA1A profile, try the newspaper after a moon victory. Back out, then accept. Check the route and deadline, deliver a manifest from the Quest Log and power-cycle before filing. Confirm a single payment, the newspaper outcome and the retirement summary. On another run miss the deadline and check for zero payment.
+
+## Lifetime totals (#445)
+
+- [ ] Check Career → Stats → Lifetime on hardware after trading at a profit and a loss. Save and replace a captain, then switch players and check that totals stay with the correct player.
+
 ## Smuggler's hold (integrated NG+ only)
 
 - [ ] On hardware, compare a 20-point Classic run and a bonus-point career on the same winning profile. Check the sixth gadget at a tech-5 Anarchy shop, the receipt after power cycling, the inspection warning for two controlled units and the ordinary warning for three. Verify the other profiles stay untouched.

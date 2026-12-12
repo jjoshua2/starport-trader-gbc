@@ -8,6 +8,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "career_ui.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "achievement_live.h"
+#endif
 #include "ui_text_row.h"
 #include "sram_gb.h"
 #include "ui_colors.h"
@@ -270,6 +273,7 @@ void st_draw_commander_stats(const STGame *g) __banked {
     gotoxy(0,13);printf("Record: %s",record_label(g->police_score));
     if(g->police_score< -5)st_ui_color_row(13u,ST_UI_CAUTION);
     gotoxy(0,14);printf("Rep: %s",reputation_label(g->reputation));
+    gotoxy(0,16);printf("Right: Lifetime");st_ui_color_row(16u,ST_UI_INFO);
     st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,7u);
 }
 
@@ -393,6 +397,13 @@ void st_draw_career_ending(const STGame *g) __banked {
     /* Publish only the used spans. The console already cleared the rest. */
     uint8_t line[20],n;
     n=st_text_u16(line,st_text_append(line,0u,"Day "),g->days);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    {
+        uint8_t phase=st_ach_live_legacy_result();
+        if(phase==ST_LEGACY_DONE || phase==ST_LEGACY_EXPIRED)
+            n=st_text_append(line,n,phase==ST_LEGACY_DONE?"  Job done":"  Job lost");
+    }
+#endif
     set_bkg_tiles(0u,9u,n,1u,line);
     n=st_text_append(line,0u,"Score: ");
     set_bkg_tiles(0u,10u,n,1u,line);

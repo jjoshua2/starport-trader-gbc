@@ -110,5 +110,70 @@ def main(rom, fixture):
             p.stop(save=False)
 
 
+def courier(rom, fixture):
+    from emulator_achievement_ng import expect_footer
+    initial = fixture.with_suffix('.courier.ram').read_bytes()
+    with TemporaryDirectory(prefix='legacy-courier-') as tmp:
+        local = Path(tmp) / 'contract.gbc'
+        shutil.copyfile(rom, local)
+        Path(f'{local}.ram').write_bytes(initial)
+        p = boot(local)
+        try:
+            press(p, 'a', settle=1200)
+            press(p, 'select'); press(p, 'select'); press(p, 'a', settle=1200)
+            expect(p, 'SEL: LEGACY STORY')
+            press(p, 'select')
+            rows = expect(p, 'MIRA VOSS', 'Merchant', 'Deliver manifest to',
+                          'Return receipt to', 'Limit: 3 jumps', 'Reward: 600 cr')
+            target, origin = rows[7], rows[10]
+            expect_footer(p, 'Accept', 'Back')
+            snap(p, 'contract-offer')
+            press(p, 'b'); press(p, 'select')
+            expect(p, 'Limit: 3 jumps')
+            press(p, 'a'); expect(p, 'Awaiting delivery', 'Jumps left: 3')
+            press(p, 'b'); press(p, 'b'); press(p, 'b')
+            warp(p, target)
+            open_log(p, 'Deliver (2 left)', target)
+            expect(p, 'Hand over manifest', 'Jumps left: 2')
+            expect_footer(p, 'Confirm', 'Back')
+            snap(p, 'contract-delivery')
+            press(p, 'a'); expect(p, 'Receipt ready')
+            close_log(p)
+            save_and_exit_port(p); p.stop(); p = boot(local)
+            press(p, 'a', settle=1200)
+            open_log(p, 'File (2 left)', origin)
+            expect(p, 'Jumps left: 2', 'Receipt ready')
+            close_log(p)
+            warp(p, origin)
+            cash, _ = wait_hub(p)
+            open_log(p)
+            expect(p, 'File for payment', 'Jumps left: 1')
+            press(p, 'a'); press(p, 'a')
+            expect(p, 'MIRA VOSS', 'Last job finished!')
+            snap(p, 'contract-paid')
+            close_log(p)
+            assert wait_hub(p)[0] == cash + 600
+            press(p, 'select'); press(p, 'select'); press(p, 'a', settle=1200)
+            expect(p, 'SEL: JOB COMPLETE')
+            snap(p, 'contract-news')
+            press(p, 'select'); expect(p, 'MIRA VOSS', 'Last job finished!')
+            press(p, 'b'); press(p, 'b'); press(p, 'b')
+            open_hub_option(p, 'CAREER')
+            press(p, 'right'); press(p, 'right', settle=180)
+            totals = [' '.join(row.split()) for row in screen_lines(p)]
+            assert {'Voyages: 2', 'Profit: 0', 'All wins: 1'} <= set(totals), totals
+            snap(p, 'lifetime')
+            press(p, 'b'); press(p, 'b')
+            press(p, 'a'); press(p, 'a', settle=1200)
+            rows = expect(p, 'CAREER COMPLETE')
+            assert 'Job done' in rows[9], rows
+            snap(p, 'contract-ending')
+            assert cartridge(p)[BANK:] == initial[BANK:]
+            print('PASS: NG+ dispatch, manifest, receipt after cold resume, one payment, lifetime and ending')
+        finally:
+            p.stop(save=False)
+
+
 if __name__ == '__main__':
     main(Path(sys.argv[1]), Path(sys.argv[2]))
+    courier(Path(sys.argv[1]), Path(sys.argv[2]))

@@ -22,6 +22,7 @@
 #include "quest_log_tiles.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
 #include "achievement_live.h"
+#include "achievement_legacy.h"
 #endif
 
 #define ST_QUESTS_PER_PAGE 4u
@@ -335,9 +336,17 @@ static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t tracked,uint8_t 
 #ifdef ST_ACHIEVEMENT_REVIEW
     {
         uint8_t report=0u,world=st_ach_live_legacy_target(g,&report);
-        if(world<ST_SYSTEMS)
-            quest_add(&v,report?ST_QUEST_ICON_REWARD:ST_QUEST_ICON_SEARCH,world,
-                      report?"File report":"Legacy survey",st_system_names[world]);
+        if(world<ST_SYSTEMS){
+            c=quest_add(&v,report?ST_QUEST_ICON_REWARD:ST_QUEST_ICON_SEARCH,world,
+                        report?"File report":"Legacy survey",st_system_names[world]);
+            if(c && st_ach_live_legacy_paid()){
+                STLegacyAssignment q;
+                st_ach_live_legacy_view(g,&q);
+                strcpy(c->title,report?"File":st_legacy_delivery(&q)?"Deliver":"Survey");
+                if(report && g->current==world)strcat(c->title," here");
+                else sprintf(c->title+strlen(c->title)," (%u left)",(unsigned)(ST_LEGACY_JUMPS-q.jumps));
+            }
+        }
     }
 #endif
     if(!turn){
@@ -376,7 +385,7 @@ static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t tracked,uint8_t 
         /* Page n/m takes six tiles. The count is constant while browsing. */
         pack_line(0u,15u,6u,220u,page,0,6u,ST_UI_HEADING,0u,0u);
     }else{
-        sprintf(count,"%u quests",(unsigned)v.count);
+        sprintf(count,"%u quest%s",(unsigned)v.count,v.count==1u?"":"s");
         pack_line(0u,15u,20u,220u,page,count,13u,ST_UI_HEADING,ST_UI_HEADING,0u);
 #ifdef ST_ACHIEVEMENT_REVIEW
         if(st_ach_live_legacy_available(g,0u))console_text(0u,16u,"L:Legacy SEL: Track");

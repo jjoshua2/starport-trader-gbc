@@ -295,7 +295,7 @@ def smuggler(source, fixture):
     raw=bytearray(fixture.read_bytes())
     size=stride(raw)
     for start in (0,size):
-        raw[start+4:start+6]=(0xaa18).to_bytes(2,'little')
+        raw[start+4:start+6]=(0xaa19).to_bytes(2,'little')
         crc=crc_hqx(raw[start+4:start+12]+raw[start+14:start+size],0xffff)
         raw[start+12:start+14]=crc.to_bytes(2,'little')
     with TemporaryDirectory(prefix='ng-old-save-') as tmp:

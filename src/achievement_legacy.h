@@ -7,6 +7,12 @@
 static inline uint8_t st_legacy_paid(const STAchievementState *s){
     return s->mode || s->starting_budget>20u;
 }
+/* Merchants and supply runners have an unfinished delivery. A sealed
+ * manifest uses no hold space and cannot be traded or displace quest cargo. */
+static inline uint8_t st_legacy_delivery(const STLegacyAssignment *q){
+    return q->fact==ST_ACH_MERCHANT || q->fact==ST_ACH_MEDICINE;
+}
+void st_legacy_progress(STAchievementState *s,STGame *g,uint8_t departure) ST_ACH_BANKED;
 uint8_t st_legacy_offer(STAchievementState *s,const STGame *g,const volatile uint8_t *ram) ST_ACH_BANKED;
 static inline uint8_t st_legacy_target(const STLegacyAssignment *q,uint8_t *report){
     if(report)*report=(q->phase==ST_LEGACY_REPORT);

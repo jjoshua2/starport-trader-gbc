@@ -16,6 +16,9 @@
 #include "recovery.h"
 #include "trade_screen.h"
 #include "achievement_legacy.h"
+#include "map_projection.h"
+#include "cargo_quests.h"
+#include "experiment.h"
 #include "scenario_rules.h"
 static STAchievementState live;
 /* The last successfully published record (plus the independent training
@@ -28,7 +31,9 @@ static uint8_t prepared_slot,prepared_result,prepared;
 static void commit(const STAchAction *a,STGame *g,uint8_t accepted,uint8_t outcome,const STEncounterEvidence *ev){
     if(live_slot==st_sram_selected_slot()){
         st_ach_action_commit(&live,a,g,accepted,outcome,ev);
-        if(accepted && live.assignment.phase==ST_LEGACY_ACCEPTED)(void)st_legacy_advance(&live,g);
+        if(accepted && (a->action==ST_ACH_ACT_WARP || a->action==ST_ACH_ACT_JUMP ||
+                        a->action==ST_ACH_ACT_ENCOUNTER))
+            st_legacy_progress(&live,g,a->action!=ST_ACH_ACT_ENCOUNTER);
     }
 }
 uint8_t st_ach_live_load(STGame *g) ST_ACH_BANKED {
@@ -120,7 +125,10 @@ uint8_t st_ach_live_finish(STGame *g,STHighScores *scores,uint8_t ending) ST_ACH
     if(live.mode || live.starting_budget!=20u){
         STHighScores ignored;
         st_scores_clear(&ignored);
-        return st_career_finish(g,&ignored,ending);
+        if(!st_career_finish(g,&ignored,ending))return 0u;
+        if(live.assignment.phase==ST_LEGACY_ACCEPTED || live.assignment.phase==ST_LEGACY_REPORT)
+            live.assignment.phase=ST_LEGACY_EXPIRED;
+        return 1u;
     }
     return st_career_finish(g,scores,ending);
 }
@@ -223,7 +231,11 @@ uint8_t st_ach_live_legacy_target(const STGame *g,uint8_t *report) ST_ACH_BANKED
 }
 uint8_t st_ach_live_legacy_available(const STGame *g,uint8_t from_news) ST_ACH_BANKED {
     if(!legacy_safe(g) || !live.assignment.phase)return 0u;
-    return from_news?(uint8_t)(g->news_paid && g->current==live.assignment.origin):live.assignment.read;
+    if(!from_news)return live.assignment.read;
+    if(!g->news_paid)return 0u;
+    if(st_legacy_paid(&live) && (live.assignment.phase==ST_LEGACY_DONE ||
+       live.assignment.phase==ST_LEGACY_EXPIRED))return 1u;
+    return g->current==live.assignment.origin;
 }
 uint8_t st_ach_live_legacy_open(const STGame *g,uint8_t from_news) ST_ACH_BANKED {
     if(!st_ach_live_legacy_available(g,from_news))return 0u;
@@ -237,9 +249,32 @@ uint8_t st_ach_live_legacy_view(const STGame *g,STLegacyAssignment *out) ST_ACH_
 uint8_t st_ach_live_legacy_paid(void) ST_ACH_BANKED {
     return st_legacy_paid(&live);
 }
+uint8_t st_ach_live_legacy_blocked(const STGame *g) ST_ACH_BANKED {
+    uint8_t worlds[ST_MAP_QUEST_MAX],n;
+    if(!st_legacy_paid(&live) || live.assignment.phase!=ST_LEGACY_OFFER)return 0u;
+    /* The offer may be read long after creation. Recheck both endpoints
+     * against current Palm objectives before starting the clock. */
+    if((g->campaign_extra.invasion && g->campaign_extra.invasion<ST_INVASION_FAILED) ||
+       st_reactor_active(g) || st_experiment_open(g))return 1u;
+    n=st_map_quest_targets(g,worlds);
+    while(n){
+        uint8_t world=worlds[--n];
+        if(world==live.assignment.target || world==live.assignment.origin)return 1u;
+    }
+    return 0u;
+}
+uint8_t st_ach_live_legacy_result(void) ST_ACH_BANKED {
+    if(live_slot!=st_sram_selected_slot() || !st_legacy_paid(&live))return 0u;
+    return live.assignment.phase;
+}
 uint8_t st_ach_live_legacy_action(STGame *g) ST_ACH_BANKED {
     if(!legacy_safe(g))return 0u;
-    if(live.assignment.phase==ST_LEGACY_OFFER)return st_legacy_accept(&live,g);
+    if(live.assignment.phase==ST_LEGACY_OFFER){
+        if(st_ach_live_legacy_blocked(g))return 0u;
+        return st_legacy_accept(&live,g);
+    }
+    if(live.assignment.phase==ST_LEGACY_ACCEPTED && st_legacy_paid(&live) &&
+       st_legacy_delivery(&live.assignment))return st_legacy_advance(&live,g);
     if(live.assignment.phase==ST_LEGACY_REPORT && st_legacy_advance(&live,g)){
         /* The player can spend the reward before the next checkpoint. */
         st_ach_observe(&live,g);

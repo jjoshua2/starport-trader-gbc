@@ -961,7 +961,7 @@ uint8_t st_save_load_progress_slots(STProfileProgress *progress,const volatile u
     if(progress->legacy_count>ST_LEGACY_ENTRIES || progress->moon_victories>progress->completed){
         memset(progress,0,sizeof(*progress));return 0;
     }
-    for(i=0u;i<sizeof(progress->reserved);i++)progress->reserved[i]=src[7u+i];
+    for(i=0u;i<sizeof(progress->wins_by_level);i++)progress->wins_by_level[i]=src[7u+i];
     return 1;
 }
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
@@ -1110,6 +1110,7 @@ static void write_progress(volatile uint8_t *ram,uint8_t next,uint8_t previous,c
         if(ending==ST_PROFILE_MOON && g->campaign.moon_bought && g->current==ST_EVENT_UTOPIA){
             uint16_t wins=read16(dst,4u);
             if(wins!=UINT16_MAX)write16(dst,4u,(uint16_t)(wins+1u));
+            if(g->difficulty<ST_DIFFICULTIES && dst[7u+g->difficulty]<255u)dst[7u+g->difficulty]++;
             archive_captain(dst,g,ST_SCORE_MOON);
         }else if(ending==ST_PROFILE_DEFEAT){
             archive_captain(dst,g,ST_SCORE_KILLED);
