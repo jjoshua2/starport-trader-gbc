@@ -91,7 +91,7 @@ static uint16_t pending_save;
 uint8_t st_main_resume_failed;
 uint8_t st_main_slot_cursor;
 uint8_t st_main_restart_origin;
-uint8_t st_main_arrival_frames;
+uint8_t st_main_arrival_frames,st_main_final_frames;
 /* Explicit VRAM ownership, not a saved/cache identity. The same landed
  * visit may retain hub bank-1 scenery/hull and bank-0 medium glyphs
  * across an audited allowlist of text-only/bank-0 pages. All other pages
@@ -233,6 +233,10 @@ static void save_active(void){
 static void save_result(void){
     st_sram_save_profile(&st_main_game,&st_main_scores);
     st_main_saved_game_status=ST_SAVE_RESULT;
+    /* Only a newly recorded ending gets an interlude. Last Result,
+     * restart cancellation and Utopia keep their own entry paths. */
+    if(st_main_game.game_over!=ST_CAREER_CHARTERED && !st_cinematic_reduced_motion())
+        st_main_final_frames=105u;
     pending_save=0u;
 }
 static void mark_dirty(void){
@@ -394,8 +398,11 @@ static void press(uint8_t key){
         draw();return;
     }
     if(key & J_B)st_audio_play(ST_AUDIO_CANCEL);
+    else if(st_main_page==PAGE_SHIP_LIST && (key & J_SELECT))st_audio_play(ST_AUDIO_COMPARE);
     else if(key & (J_A|J_START|J_SELECT))st_audio_play(ST_AUDIO_CONFIRM);
-    else if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT))st_audio_play(ST_AUDIO_MOVE);
+    else if((key & (J_UP|J_DOWN|J_LEFT|J_RIGHT)) &&
+        !(st_main_page==PAGE_SETUP && st_main_setup_selection<4u && (key==J_LEFT || key==J_RIGHT)))
+        st_audio_play(ST_AUDIO_MOVE);
     /* Pure cursor moves cannot change game state. Do not clear/redraw
      * static screens or checksum every bank just to move an arrow. */
     if(key==J_UP || key==J_DOWN){
@@ -549,6 +556,8 @@ static void press(uint8_t key){
             if((key & J_RIGHT) && st_main_setup_difficulty<4u)st_main_setup_difficulty++;
         }
         remaining=st_main_setup_points_remaining();
+        if(remaining!=old_remaining)st_audio_play(!remaining?ST_AUDIO_READY:
+            remaining<old_remaining?ST_AUDIO_POINT_UP:ST_AUDIO_POINT_DOWN);
         if(key & (J_A|J_START)){
             if(!remaining){request_new();return;}
             st_audio_play(ST_AUDIO_DENIED);
@@ -1253,6 +1262,12 @@ void st_main_loop(void) ST_MAIN_BANKED {
                 }else press(J_START); /* preserve the original context action */
                 st_ui_disarm(&ui_input);
             }
+        }else if(st_main_page==PAGE_ENDING && st_main_final_frames){
+            if(!--st_main_final_frames || (hit&(J_A|J_B|J_START))){
+                st_main_final_frames=0u;
+                draw();
+                st_ui_disarm(&ui_input);
+            }
         }else if(st_main_arrival_frames){
             --st_main_arrival_frames;
             if(!st_main_arrival_frames || (hit & (J_A|J_B))){
@@ -1295,7 +1310,7 @@ void st_main_loop(void) ST_MAIN_BANKED {
         save_due=(uint8_t)(pending_save==1u);
 #endif
         if(!st_main_enc_auto && !training)idle_autosave(keys);
-        st_cinematic_tick();
+        st_cinematic_tick(keys);
         if(st_main_page==PAGE_HUB && !st_main_arrival_frames)st_dock_fire_tick();
 #if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
         /* Input, music, actual save publication and combat win priority.

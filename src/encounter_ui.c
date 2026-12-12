@@ -153,6 +153,7 @@ void st_draw_encounter_menu(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *
         gotoxy(0,(uint8_t)(13u+i));printf("%c %s",i==(*choice)?'>':' ',
             actions[i]==ST_ENC_ACTION_SURRENDER && !st_game_hold(g)?"PAY RANSOM":enc_action_names[actions[i]]);
     }
+    fill_bkg_rect_attributes(0u,11u,20u,1u,0u);
     fill_bkg_rect_attributes(0u,13u+*choice,20u,1u,5u);
     VBK_REG=VBK_TILES;
     /* While a decision is pending B cancels. Never label it FLEE or AUTO. */
@@ -164,6 +165,10 @@ void st_draw_encounter_menu(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *
         printf("%s",action==ST_ENC_ACTION_FLEE?"A ONCE SEL/B AUTO":"A ONCE SEL AUTO");
     else printf("%s",action==ST_ENC_ACTION_IGNORE ? "A OK B PASS ST SAVE" :
         action==ST_ENC_ACTION_FLEE ? "A OK B FLEE ST SAVE" : "A OK ST SAVE");
+    set_bkg_tile_xy(0u,17u,ST_CTL_A_TILE);
+    if(action!=ST_ENC_ACTION_IGNORE && action!=ST_ENC_ACTION_FLEE)return;
+    if(!((g->preferences&ST_PREF_CONTINUOUS) && enc->hostile && enc->phase==ST_ENC_ACTIVE &&
+       !enc->opponent_fleeing && !enc->opponent_surrendered))set_bkg_tile_xy(5u,17u,ST_CTL_B_TILE);
 }
 
 void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
@@ -182,7 +187,7 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
     (*drawn_round)=enc->rounds;
     /* Replace the generic title without obscuring the current world. */
     fill_bkg_rect(0u,0u,20u,1u,0u);
-    gotoxy(0,0);printf("SPACE ENCOUNTER");
+    st_console_heading(0u,ST_HEAD_CONTACT);
     gotoxy(0,3);
     if(g->encounter.kind==ST_ENC_PIRATE)printf("PIRATE SHIP");
     else if(g->encounter.kind==ST_ENC_POLICE)printf("POLICE PATROL");
@@ -190,13 +195,13 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
     else if(g->encounter.kind>=ST_ENC_MONSTER && g->encounter.kind<ST_ENC_MARIE)printf("QUEST ENCOUNTER");
     else if(g->encounter.kind>=ST_ENC_MARIE){}
     else printf("TRADING VESSEL");
-    gotoxy(9u,6u);
+    gotoxy(0u,4u);
     for(i=0;i<11u && st_shiptypes[enc->opponent.ship.ship_type].name[i];++i)
         putchar(st_shiptypes[enc->opponent.ship.ship_type].name[i]);
-    gotoxy(0,7);printf("Your hull: %u/%u",(unsigned)g->hull,(unsigned)st_game_hull_max(g));
-    gotoxy(0,8);printf("Enemy hull: %u",(unsigned)enc->opponent.ship.hull);
-    gotoxy(0,9);printf("Battle round: %u",(unsigned)enc->rounds);
-    if(enc->hostile && enc->phase==ST_ENC_ACTIVE){
+    gotoxy(0,9);printf("Your hull: %u/%u",(unsigned)g->hull,(unsigned)st_game_hull_max(g));
+    gotoxy(9,8);printf("Hull %u",(unsigned)enc->opponent.ship.hull);
+    gotoxy(13,1);printf("R %u",(unsigned)enc->rounds);
+    {
         gotoxy(0,2);printf("HULL");gotoxy(10,2);printf("SHLD");
         st_cinematic_gauges(g->hull,st_game_hull_max(g),
             st_game_shield_total(g,0u),st_game_shield_total(g,1u),1u);
@@ -233,7 +238,10 @@ static void publish_auto_hud(const STGame *g){
         set_bkg_tiles(0u,15u,20u,1u,auto_hud+60u);
         return;
     }
-    set_bkg_tiles(0u,7u,20u,4u,auto_hud);
+    set_bkg_tiles(0u,9u,20u,1u,auto_hud);
+    set_bkg_tiles(14u,8u,5u,1u,auto_hud+32u);
+    set_bkg_tiles(15u,1u,5u,1u,auto_hud+54u);
+    set_bkg_tiles(0u,10u,20u,1u,auto_hud+60u);
     st_cinematic_gauges(g->hull,st_game_hull_max(g),st_game_shield_total(g,0u),st_game_shield_total(g,1u),0u);
 }
 

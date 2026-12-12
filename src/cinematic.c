@@ -14,6 +14,7 @@ enum { ART_MANTIS, ART_MONSTER, ART_DRAGONFLY, ART_SCARAB, ART_MARIE, ART_CAPTAI
 #include "encounter_rules.h"
 #include "encounter_session.h"
 #include "hangar.h"
+#include "main_screen.h"
 #include "condition_gauge.h"
 
 #define SHIP_TILES ST_FLIGHT_SHIP_TILES
@@ -30,17 +31,16 @@ enum { ART_MANTIS, ART_MONSTER, ART_DRAGONFLY, ART_SCARAB, ART_MARIE, ART_CAPTAI
 #define EXHAUST_SPRITE 12u
 #define BEAM_SPRITE 13u
 
-/* 5x3 and 4x3 sprite rectangles. At most nine hull sprites on an
- * overlapping scanline. Shot and enemy impact use different eight-line
- * bands; the player impact sits below the enemy. Title/arrival unchanged. */
-#define BATTLE_PLAYER_TILE 192u
-#define BATTLE_ENEMY_FIRST 15u
+/* Separate 48x24 bands leave four transient effect objects. */
+#define BATTLE_PLAYER_TILE 174u
+#define LIVE_CONTACT_TILE 192u
+#define BATTLE_ENEMY_FIRST 18u
 /* Wreck-only scene repurposes the enemy/effect tiles; 207..242 are
- * disjoint from the live player (192..206). No live shot/impact sprites. */
-#define BATTLE_THRUST 27u
-#define BATTLE_BEAM 28u
-#define BATTLE_PLAYER_HIT 29u
-#define BATTLE_ENEMY_HIT 30u
+ * disjoint from the live player (174..191). No live shot/impact sprites. */
+#define BATTLE_THRUST 36u
+#define BATTLE_BEAM 37u
+#define BATTLE_PLAYER_HIT 38u
+#define BATTLE_ENEMY_HIT 39u
 
 #define SPACE RGB(2,4,10)
 
@@ -53,7 +53,7 @@ static uint8_t mural_rows;
 static uint8_t contact_action;
 static uint8_t reduced_motion;
 static uint8_t impact_flags;
-static uint8_t contact_wreck,contact_wide;
+static uint8_t contact_wreck,contact_wide,coast,drive;
 
 #ifndef ST_TITLE_ART_PREVIEW
 static const palette_color_t mural_palettes[6][4] = {
@@ -143,11 +143,9 @@ static void draw_contact(void){
     if(retreat){
         set_sprite_tile(BATTLE_THRUST,EXHAUST_TILE+((frame>>2)&1u));
         set_sprite_prop(BATTLE_THRUST,S_BANK|PAL_PLASMA|S_FLIPX);
-        move_sprite(BATTLE_THRUST,56u,64u);
+        move_sprite(BATTLE_THRUST,62u,72u);
     }else{
         hide_sprite(BATTLE_THRUST);
-        if(contact_action==ST_ENC_ACTION_FLEE && frame==16u)
-            battle_ship(0u,BATTLE_PLAYER_TILE,5u,PAL_PLAYER,8u,32u,0u);
     }
     st_battle_effects(frame,contact_action,impact_flags,reduced_motion,0u);
 }
@@ -155,7 +153,8 @@ static void draw_contact(void){
 void st_cinematic_clear(void) __banked {
     if (scene == CINE_NONE) return;
     HIDE_SPRITES;
-    if(contact_wide){
+    if(scene>=ST_DETAIL_PILOT){hide_sprite(0u);hide_sprite(1u);}
+    if(scene==CINE_CONTACT){
         uint8_t i;
         for(i=31u;i<40u;i++)hide_sprite(i);
         SPRITES_8x8;contact_wide=0u;
@@ -236,18 +235,25 @@ void st_cinematic_contact(const STGame *g,uint8_t action,uint8_t wreck) __banked
         case ST_ENC_PIRATE:palette=PAL_RAIDER;break;
         case ST_ENC_POLICE:case ST_ENC_CUSTOMS:palette=PAL_PATROL;break;
     }
+    /* Only a settled, live manual contact may idle. */
+    drive=player_ship<10u?player_ship:1u;
+    coast=0u;
     prepare_objects();
     st_battle_load_scene(wreck,frame==0u,enemy_ship);
     mural_rows=18u;
     VBK_REG=VBK_ATTRIBUTES;
-    set_sprite_data(BATTLE_PLAYER_TILE,15u,battle_player[player_ship<10u?player_ship:1u]);
-    if(!wreck)set_sprite_data(BATTLE_ENEMY_TILE,12u,art<7u?battle_special[art]:battle_enemy[enemy_ship<10u?enemy_ship:1u]);
+    set_sprite_data(BATTLE_PLAYER_TILE,18u,battle_fleet[player_ship<10u?player_ship:1u]);
+    if(!wreck){
+        if(art<7u)set_sprite_data(BATTLE_ENEMY_TILE,12u,battle_special[art]);
+        else set_sprite_data(LIVE_CONTACT_TILE,18u,battle_fleet[enemy_ship<10u?enemy_ship:1u]);
+    }
     VBK_REG=VBK_TILES;
-    battle_ship(0u,BATTLE_PLAYER_TILE,5u,PAL_PLAYER,8u,32u,!wreck && frame<16u && action==ST_ENC_ACTION_FLEE);
+    battle_ship(0u,BATTLE_PLAYER_TILE,6u,PAL_PLAYER,8u,48u,!wreck && !reduced_motion && action==ST_ENC_ACTION_FLEE);
     if(!wreck){
         /* OBJ 3 owns the contact hull; its ink follows the faction.
          * Keep the blue shield FX palette independent of police wear. */
-        battle_ship(BATTLE_ENEMY_FIRST,BATTLE_ENEMY_TILE,4u,PAL_HAULER,120u,24u,1u);
+        if(art<7u)battle_ship(BATTLE_ENEMY_FIRST,BATTLE_ENEMY_TILE,4u,PAL_HAULER,120u,24u,1u);
+        else battle_ship(BATTLE_ENEMY_FIRST,LIVE_CONTACT_TILE,6u,PAL_HAULER,108u,24u,1u);
     }
     st_battle_style(g,palette);
     draw_contact();
@@ -267,17 +273,67 @@ uint8_t st_cinematic_auto(const STGame *g,uint8_t action) __banked {
 /* The automatic reveal never reuploads hulls or redraws the backdrop. */
 void st_cinematic_round(uint8_t action) __banked {
     if(scene!=CINE_CONTACT || contact_wreck)return;
-    if(!contact_wide && (action!=contact_action || action==ST_ENC_ACTION_FLEE))
-        battle_ship(0u,BATTLE_PLAYER_TILE,5u,PAL_PLAYER,8u,32u,!reduced_motion && action==ST_ENC_ACTION_FLEE);
+    /* Facing belongs to the revealed action. Only the exhaust expires. */
+    if(!contact_wide && action!=contact_action)
+        battle_ship(0u,BATTLE_PLAYER_TILE,6u,PAL_PLAYER,8u,48u,!reduced_motion && action==ST_ENC_ACTION_FLEE);
     frame=reduced_motion?16u:0u;
     contact_action=action;
     draw_contact();
 }
 
-void st_cinematic_tick(void) __banked {
-    uint8_t drift;
-    if (reduced_motion || scene == CINE_NONE || (scene == CINE_CONTACT && frame >= 16u))
+void st_cinematic_detail(uint8_t type) __banked {
+    if(reduced_motion)return;
+    scene=type;
+    frame=0u;
+}
+static void detail_tick(void){
+    uint8_t phase;
+    if(++frame==0u)frame=16u; /* Don't replay the entrance on wrap. */
+    if(scene==ST_DETAIL_TRAFFIC){
+        /* Leave the first 2.5 seconds clear for quick port and map visits. */
+        if(frame>=152u && frame<216u)st_draw_menu_detail(scene,frame,frame-72u);
+        else if(frame==216u){HIDE_SPRITES;hide_sprite(0u);hide_sprite(1u);}
         return;
+    }
+    phase=frame&127u;
+    if(phase==100u || frame==16u){
+        HIDE_SPRITES;
+        hide_sprite(0u);hide_sprite(1u);
+        return;
+    }
+    /* Open the showroom lights, glint on the visor or registry skyline.
+     * All other details wait for idle time. */
+    if(frame>=4u && frame<16u && (scene==ST_DETAIL_PILOT || scene==ST_DETAIL_SKY ||
+                                  scene==ST_DETAIL_SHOWROOM))phase=frame+80u;
+    if(scene==ST_DETAIL_HARBOR || scene==ST_DETAIL_DEBRIS){
+        if(frame>=36u && frame<56u)phase=frame+44u;
+        else if(frame==56u){HIDE_SPRITES;return;}
+    }
+    if(phase<80u || phase>=100u)return;
+    if(scene==ST_DETAIL_SHOWROOM || !(frame&3u))st_draw_menu_detail(scene,frame,phase);
+}
+
+void st_cinematic_tick(uint8_t keys) __banked {
+    uint8_t drift;
+    if (reduced_motion || scene == CINE_NONE)return;
+    if(scene==CINE_CONTACT && frame>=16u){
+        if(!contact_wide && !contact_wreck && contact_action!=ST_ENC_ACTION_FLEE){
+            if(keys || st_main_enc_auto){
+                if(coast)st_contact_idle(0u,drive);
+                coast=0u;
+            }else if(!(++coast&7u))st_contact_idle(coast,drive);
+        }
+        return;
+    }
+    if(scene>=ST_DETAIL_PILOT){
+        if(keys && frame>=16u){
+            HIDE_SPRITES;
+            frame=16u;
+            return;
+        }
+        detail_tick();
+        return;
+    }
     ++frame;
     if ((frame & 3u) != 0u) return;
     if (scene == CINE_TITLE) {

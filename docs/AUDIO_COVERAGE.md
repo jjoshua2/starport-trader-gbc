@@ -21,16 +21,18 @@ Some bass notes last 96 frames. The wave channel’s length timer expires in abo
 
 Edit the bars directly in `src/audio_score.h`. Each bar shares one clock across the melody, wave bass, answering pulse and noise pattern. The chart and dock remember the next bar when you leave. Returning to the title resets both bookmarks. Music uses elapsed VBlanks in the foreground and skips stale rows after a long render or save. Long blocking work can still cause gaps in the backing music.
 
-The cursor, confirm and cancel sounds wait until the next foreground tick so an actual result can replace the generic click. Held scrolling is limited to one tick every ten frames. Routine input leaves screen drawing the full VBlank budget. A result takes priority over navigation while it plays.
+The cursor, confirm, cancel, skill allocation and comparison sounds wait until the next foreground tick so an actual result can replace the generic click. Held scrolling is limited to one tick every ten frames. Routine input leaves screen drawing the full VBlank budget. A result takes priority over navigation while it plays.
 
 Longer effects start immediately. The foreground copies up to three six-byte cue descriptors from bank 2 before arming the interrupt. A temporary VBlank callback reads their notes and pitches directly from fixed ROM through redraws and saves. It never switches banks or accesses gameplay. The foreground removes the callback when idle. Hardware length limits bound noise tails. Master mute cancels playback. Music off leaves effects available.
 
-The listening atlas records 76 scenarios covering all 53 cue types. It includes a two-second held scroll, real loans and payments, crew and ship changes, setting and clearing a route, salvage, separate fuel and repair work, and two automatic combat stops. Arrival clips include the preceding warp. The verifier expects all four voices in each new theme and preserves the original two-voice checks on archived captures. Use `--minimum-clips 76` with this score. Speaker and headphone listening on the target hardware remain open.
+The listening atlas records 80 scenarios covering all 57 cue types. It includes a two-second held scroll, real loans and payments, crew and ship changes, setting and clearing a route, salvage, separate fuel and repair work, and two automatic combat stops. Arrival clips include the preceding warp. The verifier expects all four voices in each new theme and preserves the original two-voice checks on archived captures. Use `--minimum-clips 76` with this score. Speaker and headphone listening on the target hardware remain open.
 
 ## Added action effects
 
 | Event | Cue |
 | --- | --- |
+| Free a skill point, assign one, finish all 20 | Descending fourth, rising fifth, three-note ready signal |
+| Switch between showroom and comparison | Paired chimes |
 | Market and orbital purchases | Trade |
 | Market and orbital sales, equipment sale | Sell |
 | Loan, payment | Borrow, repay |

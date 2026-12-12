@@ -13,6 +13,7 @@
 #include "flight_practice.h"
 #include "ui_colors.h"
 #include "ui_controls.h"
+#include "console_art.h"
 #include "story_frame.h"
 #ifdef ST_STORY_MEDIUM_HEADINGS
 #include "ui_font.h"
@@ -118,7 +119,7 @@ void st_draw_flight_help(const STGame *g) __banked {
     st_ui_color_row(17u,ST_UI_INFO);
     if(help_page==6u){st_draw_combat_options(g);return;}
     if(help_page==ST_HELP_CREDITS){
-        gotoxy(0,0);printf("CREDITS & LICENSE");
+        st_console_heading(0u,ST_HEAD_CREDITS);
         gotoxy(0,2);printf("STARPORT TRADER");
         st_ui_color_row(2u,ST_UI_HEADING);
         gotoxy(0,4);printf("Based on Space");
@@ -160,7 +161,7 @@ void st_draw_flight_help(const STGame *g) __banked {
         st_ui_action_footer(help_page==ST_GUIDE_LAST?ST_CTL_DONE:ST_CTL_NEXT,ST_CTL_BACK,3u);
         return;
     }
-    gotoxy(0, 0); printf("FLIGHT CONTROLS");
+    st_console_heading(0u,ST_HEAD_CONTROLS);
     lesson_strip(0u);
     gotoxy(0, 2); printf("D-PAD   MOVE / EDIT");
     gotoxy(0, 3); printf("A       OPEN / ACT");
@@ -179,6 +180,11 @@ void st_draw_flight_help(const STGame *g) __banked {
     gotoxy(0, 15); printf("A toggles motion");
     gotoxy(0, 16); printf("Down: Practice");
     st_ui_action_footer(ST_CTL_TOGGLE,ST_CTL_BACK,3u);
+    set_bkg_tile_xy(0u,3u,ST_CTL_A_TILE);
+    set_bkg_tile_xy(0u,4u,ST_CTL_B_TILE);
+    fill_bkg_rect_attributes(0u,2u,6u,5u,ST_UI_INFO);
+    fill_bkg_rect_attributes(0u,7u,20u,4u,ST_UI_INFO);
+    VBK_REG=VBK_TILES;
     st_ui_color_row(11u,ST_UI_HEADING);
     st_ui_color_row(13u,ST_UI_INFO);
     st_ui_color_row(14u,ST_UI_INFO);

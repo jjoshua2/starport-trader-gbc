@@ -11,6 +11,7 @@
 #define BATTLE_SPARK_TILE 219u
 #define BATTLE_WRECK_TILE 231u
 void st_battle_load_scene(uint8_t wreck,uint8_t animate,uint8_t enemy_ship) __banked;
+void st_contact_idle(uint8_t tick,uint8_t hull) __banked;
 void st_battle_base_palettes(void) __banked;
 /* Full scene: faction ink 0..7; continuing revealed round: 255. */
 void st_battle_style(const STGame *g,uint8_t ink) __banked;
@@ -36,7 +37,15 @@ void st_cinematic_round(uint8_t action) __banked;
 /* Two bits per ship: shield loss=1, hull loss=2; publish only on reveal. */
 void st_cinematic_impact(uint8_t flags) __banked;
 void st_cinematic_gauges(uint16_t hull,uint16_t maximum,uint16_t shield,uint16_t capacity,uint8_t init) __banked;
-void st_cinematic_tick(void) __banked;
+enum {
+    ST_DETAIL_PILOT=8, ST_DETAIL_SKY, ST_DETAIL_TELLER,
+    ST_DETAIL_SHOWROOM, ST_DETAIL_BAY, ST_DETAIL_CREST, ST_DETAIL_HARBOR, ST_DETAIL_DEBRIS,
+    ST_DETAIL_TRAFFIC, ST_DETAIL_QUEST
+};
+void st_cinematic_detail(uint8_t type) __banked;
+/* Menu art lives in bank 18 so the compact title fits in bank 8. */
+void st_draw_menu_detail(uint8_t scene,uint8_t frame,uint8_t phase) __banked;
+void st_cinematic_tick(uint8_t keys) __banked;
 uint8_t st_cinematic_reduced_motion(void) __banked;
 void st_cinematic_toggle_motion(void) __banked;
 

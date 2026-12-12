@@ -5,6 +5,7 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "campaign_ui.h"
+#include "cinematic.h"
 #include "ui_controls.h"
 #include "cargo_quests.h"
 #include "boss_quests.h"
@@ -107,6 +108,9 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
                 line(16,st_reactor_active(g)?"Reactor aboard":"Needs beam laser");
             else line(16,"Unavailable");
             st_ui_color_row(16u,ST_UI_DANGER);
+        }else{
+            /* Keep a refused offer still while the player reads the reason. */
+            st_cinematic_detail(ST_DETAIL_QUEST+event);
         }
         return;
     }

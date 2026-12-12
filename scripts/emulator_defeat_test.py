@@ -558,6 +558,31 @@ def screen_lines(emulator):
     rows=[read_console_span(emulator,row,preview=preview).strip() for row in range(18)]
     footer=graphical_footer(emulator,preview)
     if footer is not None:rows[17]=footer
+    if rows[0]=="FLIGHT CONTROLS":
+        for y in (3,4):
+            keys=graphical_footer(emulator,preview,y)
+            if keys:rows[y]=keys[0]+"       "+keys[3:]
+    if rows[0]=="NEW COMMANDER":
+        for i in range(4):
+            if emulator.memory[0,0x9800+32*(8+i)+1]==241+i:
+                rows[8+i]=read_console_span(emulator,8+i,0,1,preview).strip()+read_console_span(emulator,8+i,2,10,preview).strip()
+        rows[12]=rows[12].replace("> LEVEL",">LEVEL")
+    # The orbital encounter moved the hull plate and round counter.
+    # Read the visible cells only, checking the actual keycap patterns.
+    if rows[0]=="SPACE ENCOUNTER":
+        span=lambda y,x,n:read_console_span(emulator,y,x,n,preview).strip()
+        turns=span(1,13,7)
+        hull=span(8,9,11)
+        rows[1]=span(1,0,13)
+        rows[3]=span(3,0,15)
+        rows[4:7]=["","",span(4,0,11)]
+        rows[7]=rows[9]
+        rows[8]="Enemy hull: "+hull[5:] if re.fullmatch(r"Hull [0-9]+",hull) else hull
+        rows[9]="Battle round: "+turns[2:] if re.fullmatch(r"R [0-9]+",turns) else turns
+        for y in (12,17):
+            keys=graphical_footer(emulator,preview,y)
+            if keys:rows[y]=keys.replace("A: ","A ").replace("B: ","B ")
+        return rows
     # The vault signs can use a bank-1 medium heading. Identify the
     # two inset controls by their own tile positions in either font.
     if emulator.memory[0,0x9800+14*32+1]==95 and emulator.memory[0,0x9800+16*32+1]==96:
@@ -594,6 +619,9 @@ def screen_lines(emulator):
                 if tail:rows[y+2]+=" "+tail
         if rows[15].endswith("  0 quests"):
             rows[4]=packed_quest_span(emulator,4,5,15,15)
+    if rows[0].startswith("PORT REPORT") and emulator.memory[0,0x980f]==210 and emulator.memory[1,0x980f]==7:
+        rows[0]=read_console_span(emulator,0,0,15,preview).strip()
+        rows[1]=read_console_span(emulator,1,0,15,preview).strip()
     if rows[0] in ("PORT REPORT","PORT REPORT REACTOR!"):
         # Read the actual native dashboard spans, then expose the established
         # logical report fields to existing navigation and parity tests.
@@ -608,7 +636,7 @@ def screen_lines(emulator):
             and read_console_span(emulator,8,11,7,preview=preview)=="PIRATES"):
             span=lambda y,x,w:read_console_span(emulator,y,x,w,preview=preview).strip()
             logical=rows[:]
-            logical[1]=span(1,3,17)
+            logical[1]=span(1,3,12)
             logical[2]=span(2,3,17)
             logical[3]=rows[15]
             logical[4]=span(3,0,10)
@@ -619,6 +647,8 @@ def screen_lines(emulator):
             logical[8]=rows[6]
             logical[9]=rows[7]
             logical[10],logical[11]=rows[13],rows[14]
+            if all(224<=v<=255 for y in (13,14) for v in emulator.memory[0,0x9800+32*y:0x9814+32*y]):
+                logical[10]=logical[11]=""
             for i,(x,label) in enumerate(((0,"Police"),(10,"Pirates"))):
                 value=span(9,x,10)
                 parts=value.split(" ",1)

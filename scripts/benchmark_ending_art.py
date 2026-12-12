@@ -19,7 +19,14 @@ FIXTURES=(
 )
 
 
-def complete(p,key,title,limit,normal):
+def interactive_clock(rom):
+    # Historical comparison ROMs only boost during loads. Shipping builds
+    # stay in double speed. Check KEY1 against the actual compiler policy.
+    flags = rom.with_suffix(".gbc.build-config").read_text().splitlines()
+    return "-DST_ALWAYS_DOUBLE_SPEED" in flags
+
+
+def complete(p,key,title,limit,redraw,fast):
     p.button_press(key)
     try:
         for frame in range(1,limit+1):
@@ -27,10 +34,10 @@ def complete(p,key,title,limit,normal):
             if frame==2:
                 p.button_release(key)
             turbo=bool(p.memory[0xFF4D]&0x80)
-            if normal:
-                assert not turbo,"Ordinary ending redraw entered turbo"
+            if redraw:
+                assert turbo==fast, "Ending redraw changed clock mode"
             rows=screen_lines(p)
-            if not turbo and rows[8]==title and rows[16:18]==["Start: New game","A: Rankings B: Title"]:
+            if turbo==fast and rows[8]==title and rows[16:18]==["Start: New game","A: Rankings B: Title"]:
                 p.button_release(key)
                 p.tick(2,render=True)
                 return frame
@@ -48,15 +55,16 @@ def measure(rom,raw,kind,title,delay):
         try:
             assert title_state(p)=="result"
             p.tick(delay,render=False)
-            cold=complete(p,"a",title,120,False)
+            fast=interactive_clock(rom)
+            cold=complete(p,"a",title,120,False,fast)
             art=check_ending_art(p,kind)
             pixels=p.screen.image.convert("RGB").tobytes()
             rows=screen_lines(p)
-            # Cancel replacement: isolates ordinary normal-speed drawing,
+            # Cancel replacement: isolates interactive drawing,
             # without flash writes, scoring, RNG or the cold-load path.
             press(p,"start")
             assert "START A NEW CAREER" in screen_lines(p)
-            redraw=complete(p,"b",title,30,True)
+            redraw=complete(p,"b",title,30,True,fast)
             assert check_ending_art(p,kind)==art
             assert p.screen.image.convert("RGB").tobytes()==pixels
             assert cartridge(p)==raw,"Viewing an ending changed SRAM"
@@ -71,6 +79,7 @@ def main():
     parser.add_argument("raw",type=Path)
     parser.add_argument("planner",type=Path)
     args=parser.parse_args()
+    assert interactive_clock(args.packed)==interactive_clock(args.raw), "Mismatched clock policies"
     packed_bank=bank_budget(args.packed.with_suffix(".map").read_text(), args.packed.stat().st_size//BANK_SIZE)[4]["code_bytes"]
     raw_bank=bank_budget(args.raw.with_suffix(".map").read_text(), args.raw.stat().st_size//BANK_SIZE)[4]["code_bytes"]
     saving=raw_bank-packed_bank

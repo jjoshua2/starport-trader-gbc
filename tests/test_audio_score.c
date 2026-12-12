@@ -70,7 +70,7 @@ static void check_effects(void) {
     for (id=0; id<ST_AUDIO_CUE_COUNT; ++id) {
         st_audio_play(id);
         for (frames=0; remaining && frames<90; ++frames) {
-            if (id>=ST_AUDIO_MOVE && id<=ST_AUDIO_CANCEL) assert(!vblank);
+            if (id>=ST_AUDIO_MOVE && id<ST_AUDIO_WARP) assert(!vblank);
             else assert(vblank);
             if (vblank) vblank();
             ++sys_time;

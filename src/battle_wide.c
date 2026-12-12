@@ -23,7 +23,9 @@
  * hit/thrust cell. Y bands remain fixed, so horizontal motion cannot
  * cause a scanline overflow. Enemy shield state is not persistent. */
 static uint8_t wide_flip,player_x,enemy_x,player_step,enemy_step;
-static uint8_t aura_ring,aura_x;
+static uint8_t aura_ring,aura_x,drive_x;
+/* Right edge of each reversed hull at its engine, in catalog order. */
+static const uint8_t nozzle[10]={46u,44u,41u,45u,50u,53u,46u,53u,54u,50u};
 #define WIDE_AURA 208u
 /* Native 8x16 corner motifs; use OBJ X/Y flips for the other edges. */
 static const uint8_t aura_patterns[128u]={
@@ -178,6 +180,7 @@ void st_battle_wide_open(const STGame *g) __banked {
     VBK_REG=VBK_TILES;
     gotoxy(0u,3u);printf("%s",st_shiptypes[enemy].name);
     wide_flip=0u;player_x=8u;enemy_x=96u;
+    drive_x=nozzle[g->ship_type];
     player_step=ship_step(g->ship_type);enemy_step=ship_step(enemy);
     aura_ring=255u;aura_x=player_x;
     wide_ship(0u,WIDE_PLAYER,0u,player_x,80u,0u);
@@ -214,7 +217,9 @@ static void update_aura(uint8_t ring){
 }
 void st_battle_wide_effects(uint8_t frame,uint8_t action,uint8_t flags,uint8_t reduced,
                             uint8_t own_shot,uint8_t enemy_shot,uint8_t own_ring) __banked {
-    uint8_t flip=(uint8_t)(action==ST_ENC_ACTION_FLEE && frame<16u && !reduced);
+    /* Keep the ship pointing away through the entire coast between
+     * rounds. Thrust pulses have a lifetime, the heading does not. */
+    uint8_t flip=(uint8_t)(action==ST_ENC_ACTION_FLEE && !reduced);
     uint8_t beat=(uint8_t)(action && !reduced && (frame==4u || frame==8u || frame==12u));
     uint8_t px=8u,ex=96u;
     if(beat){
@@ -230,8 +235,10 @@ void st_battle_wide_effects(uint8_t frame,uint8_t action,uint8_t flags,uint8_t r
     if(ex!=enemy_x)move_wide_ship(14u,ex,24u);
     player_x=px;enemy_x=ex;
     update_aura(own_ring);
-    /* Avoid drawing thrust and shield corner on the same pixels. */
-    if(flip)fx(28u,204u+2u*((frame>>2u)&1u),4u|S_FLIPX,player_x+48u,96u);
+    /* Center the plume on the drive. Yield the tenth scanline slot
+     * to the impact sprite on a revealed return hit. */
+    if(flip && frame<16u && (frame<8u || !(flags&3u)))
+        fx(28u,204u+2u*((frame>>2u)&1u),4u|S_FLIPX,player_x+drive_x,92u);
     else hide_sprite(28u);
     /* The wide battle is a committed-round visualization: a launch
      * and crossing beat followed by an impact beat. Keep both projectiles

@@ -8,6 +8,35 @@ from emulator_interrupted_save import cartridge
 from emulator_defeat_test import open_title_menu
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines
 
+def check_setup_motion(rom):
+    for reduced in (False,True):
+        p=boot(rom)
+        try:
+            open_title_menu(p)
+            if reduced:
+                press(p,"right")
+                press(p,"a")
+                assert "Reduced motion: ON" in screen_lines(p)
+                press(p,"b")
+            before=cartridge(p)
+            press(p,"select",settle=28)
+            assert screen_lines(p)[0]=="NEW COMMANDER"
+            base=p.screen.image.convert("RGB")
+            changed=set()
+            for _ in range(270):
+                p.tick(1,render=True)
+                frame=p.screen.image.convert("RGB")
+                if reduced:
+                    assert not p.memory[0xff40]&2 and base==frame
+                elif base!=frame:
+                    assert base.crop((0,0,160,8))==frame.crop((0,0,160,8))
+                    assert base.crop((0,56,160,144))==frame.crop((0,56,160,144))
+                    changed.add(frame.tobytes())
+            assert len(changed)==(0 if reduced else 8),len(changed)
+            assert cartridge(p)==before
+        finally:p.stop(save=False)
+    print("PASS: visor and beacon stay inside art, Reduced Motion stays still")
+
 def check_unfinished_setup(rom):
     # B keeps the draft. The title shortcut must route back to it before
     # starting a galaxy or asking to replace the selected career.
@@ -19,13 +48,13 @@ def check_unfinished_setup(rom):
             press(p,"select")
             press(p,"left")
             draft=screen_lines(p)
-            assert draft[3]=="Left: 1" and draft[5]==">PILOT: 4",draft
+            assert draft[13]=="Spend 1 more point" and draft[8].split()[:2]==[">PILOT","4"],draft
             press(p,"b")
             press(p,"start")
             assert screen_lines(p)==draft,screen_lines(p)
             assert cartridge(p)==before
             press(p,"right")
-            assert screen_lines(p)[3]=="Left: 0"
+            assert screen_lines(p)[13]=="20/20 points ready"
             press(p,"a",settle=1200 if occupied else 6000)
             if occupied:
                 assert "Replace the saved" in screen_lines(p),screen_lines(p)
@@ -42,6 +71,7 @@ def main(build_rom):
     with TemporaryDirectory(prefix="starport-identity-") as temp:
         draft_rom=Path(temp)/"draft.gbc"
         shutil.copyfile(build_rom,draft_rom)
+        check_setup_motion(draft_rom)
         check_unfinished_setup(draft_rom)
         rom=Path(temp)/"identity.gbc"
         shutil.copyfile(build_rom,rom)
@@ -54,13 +84,13 @@ def main(build_rom):
         emulator.tick(180,render=False)
         emulator.button_release("left")
         emulator.tick(30,render=False)
-        assert screen_lines(emulator)[5] == ">PILOT: 1", screen_lines(emulator)
-        assert screen_lines(emulator)[3] == "Left: 4"
+        assert screen_lines(emulator)[8].split()[:2] == [">PILOT","1"], screen_lines(emulator)
+        assert screen_lines(emulator)[13] == "Spend 4 more points"
         emulator.button_press("right")
         emulator.tick(180,render=False)
         emulator.button_release("right")
         emulator.tick(30,render=False)
-        assert screen_lines(emulator)[5] == ">PILOT: 5" and screen_lines(emulator)[3] == "Left: 0"
+        assert screen_lines(emulator)[8].split()[:2] == [">PILOT","5"] and screen_lines(emulator)[13] == "20/20 points ready"
         press(emulator,"select")
         assert "CHOOSE CAPTAIN" in screen_lines(emulator)
         press(emulator,"select")

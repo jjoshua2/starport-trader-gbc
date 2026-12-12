@@ -15,6 +15,7 @@ uint8_t st_career_copy_name(char *dest,const char *src) ST_SCORE_BANKED;
 /* Returns 1 on completion, even if the result did not rank. */
 uint8_t st_career_finish(STGame *game, STHighScores *scores, uint8_t ending) ST_SCORE_BANKED;
 int32_t st_career_worth(const STGame *game) ST_SCORE_BANKED;
+int32_t st_career_points_for_worth(const STGame *game,int32_t worth) ST_SCORE_BANKED;
 int32_t st_career_points(const STGame *game) ST_SCORE_BANKED;
 int32_t st_career_entry_points(const STHighScore *entry) ST_SCORE_BANKED;
 #endif
