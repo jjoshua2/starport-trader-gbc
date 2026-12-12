@@ -170,7 +170,7 @@ def check(rom,planner):
             p.tick(60,render=False)
             rows=screen_lines(p)
             assert rows[4:7]==["Credits: 0","Fuel: 14/14","Hull: 95/100"],rows
-            assert rows[15]=="Partial service" and "A: CONFIRM SERVICE" not in rows,rows
+            assert rows[15]=="Partial service" and rows[17]=="B: Back" and rows[16]=="No selected service",rows
             assert raw(p)==before,"Service committed before idle port checkpoint"
             p.tick(520,render=False)
             assert raw(p)!=before,"Confirmed service did not autosave"
@@ -324,11 +324,11 @@ def check_tech_docks(rom,planner):
                     assert screen_lines(p)[8]=="B:LOCAL MAP"
                     assert screen_lines(p)[16]=="HOLD START:TITLE"
                     assert tuple(terminal_scene_data(p)[2][6:])==((0,13,8),(9,13,11))
-                    assert screen_lines(p)[9]=="GALAXY MAP"
+                    assert screen_lines(p)[9]=="NAVIGATOR"
                     first=complete_map(p)
                     press(p,"down")
                     second=complete_map(p)
-                    assert screen_lines(p)[9]=="> GALAXY MAP"
+                    assert screen_lines(p)[9]=="> NAVIGATOR"
                     assert dock_art(p,7)==art
                     press(p,"up")
                     assert complete_map(p)==first
@@ -343,7 +343,7 @@ def check_tech_docks(rom,planner):
                     assert complete_map(p)==second
                     press(p,"up")
                     assert complete_map(p)==first
-                    for label in ("MARKET","GALAXY MAP","SHIPYARD","SERVICE SHIP","BANK","CAREER"):
+                    for label in ("MARKET","NAVIGATOR","SHIPYARD","SERVICE SHIP","BANK","CAREER"):
                         open_hub_option(p,label)
                         check_ui_font(p,font_at_title)
                         press(p,"b")
@@ -354,7 +354,7 @@ def check_tech_docks(rom,planner):
                     # Existing direct shortcuts must work with the spatial signs.
                     press(p,"left");assert screen_lines(p)[17]=="B: Back"
                     press(p,"b")
-                    press(p,"right");assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
+                    press(p,"right");assert screen_lines(p)[2]=="GALAXY MAP SEL: View"
                     press(p,"b")
                     assert dock_art(p,7)==art
                     p.tick(1,render=True)
@@ -581,7 +581,7 @@ def check_dock_upgrade(rom,planner):
             p.screen.image.save(out/"dock-upgrade-showroom.png")
             assert cartridge(p)==before
             press(p,"a")
-            assert "A: CONFIRM TRADE" in screen_lines(p)
+            assert "A: Confirm B: Cancel" in screen_lines(p)
             press(p,"a",settle=1200)
             assert "Termite SHIPYARD" in screen_lines(p),screen_lines(p)
             press(p,"b")
@@ -621,11 +621,11 @@ def check_yard_reserve(rom,planner):
                 select_shipyard(p,"BUY SHIP")
                 press(p,"down")
                 rows=screen_lines(p)
-                assert rows[1]=="Firefly" and rows[13]=="Cost: 14750",rows
+                assert rows[1]=="Firefly" and rows[13].split()==["Cost:","14750"],rows
                 assert rows[15]==("FEES RESERVED" if case=="ship" else ""),rows
                 press(p,"a")
                 confirm=screen_lines(p)
-                assert confirm[11]==rows[13] and confirm[15]==rows[15],confirm
+                assert confirm[13]==rows[13] and confirm[15]==rows[15],confirm
                 assert cartridge(p)==before
                 press(p,"a",settle=800)
                 if case=="ship":

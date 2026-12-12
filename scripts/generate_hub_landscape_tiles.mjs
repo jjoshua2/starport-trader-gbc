@@ -230,7 +230,7 @@ function terminalLandscape(tech=7){
  // Leave all other pixels of the architecture visible, even inside
  // the label cells. No opaque black rectangle or padding tiles.
  const font=UI_GLYPHS;
- const labels=[[1,1,"MARKET"],[7,3,"GALAXY MAP"],[0,5,"SHIPYARD"],[12,6,"SERVICE"],[15,7,"BANK"],[1,9,"CAREER"],[0,10,"B:LOCAL MAP"],[9,10,"HOLD START:TITLE"]];
+ const labels=[[1,1,"MARKET"],[7,3,"NAVIGATOR"],[0,5,"SHIPYARD"],[12,6,"SERVICE"],[15,7,"BANK"],[1,9,"CAREER"],[0,10,"B:LOCAL MAP"],[9,10,"HOLD START:TITLE"]];
  const signs=[];
  for(let k=0;k<labels.length;k++){
   const [x,y,label]=labels[k],pixels=[];let px=x*8+(k<6?6:1);

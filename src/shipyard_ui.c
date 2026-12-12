@@ -1,77 +1,125 @@
-/* Banked ship selection and transfer confirmation UI. GPL-2.0-or-later. */
-#ifdef __SDCC
+/* Ship offers use the same model, art and quote on all three panels.
+ * GPL-2.0-or-later. */
 #pragma bank 15
-#endif
-#include "ui_controls.h"
+#include <gb/gb.h>
+#include <gb/cgb.h>
 #include <gbdk/console.h>
 #include <stdio.h>
+#include <string.h>
+#include "ship_showcase.h"
 #include "shipyard_ui.h"
 #include "crew.h"
 #include "cargo_quests.h"
-#include "hangar.h"
-static void print_credits(uint32_t value) {
-    char digits[11];
-    uint8_t n=0,i;
-    do {
-        digits[n++]=(char)('0'+(uint8_t)(value%10UL));
-        value/=10UL;
-    }while(value && n<10);
-    for(i=0;i<n/2u;i++){
-        char swap=digits[i];
-        digits[i]=digits[n-1u-i];
-        digits[n-1u-i]=swap;
-    }
-    digits[n]='\0';
-    printf("%s",digits);
+#include "ui_colors.h"
+#include "ui_controls.h"
+#include "ui_text_row.h"
+
+static void ledger(uint8_t y,const char *label,uint32_t amount,uint8_t role){
+    uint8_t row[20]={0},digits[20],n=st_text_u32(digits,0u,amount);
+    st_text_append(row,1u,label);
+    memcpy(row+19u-n,digits,n);
+    set_bkg_tiles(0u,y,20u,1u,row);
+    if(role)st_ui_color_row(y,role);
 }
 
+static void metric(uint8_t x,uint16_t value,uint16_t base,uint8_t compare){
+    uint8_t role=0u;
+    if(compare){
+        role=value>base?ST_UI_GOOD:value<base?ST_UI_CAUTION:ST_UI_INFO;
+        value=value>=base?value-base:base-value;
+        fill_bkg_rect_attributes(x,11u,6u,1u,role);
+        VBK_REG=VBK_TILES;
+    }
+    gotoxy(x+(value>=100u?1u:2u),11u);
+    if(compare && value)putchar(role==ST_UI_GOOD?'+':'-');
+    printf("%u",(unsigned)value);
+}
 
-void st_draw_ship_offer(const STGame *g,uint8_t chosen_ship,uint8_t confirm,uint8_t ship_keep) ST_GAME_BANKED {
-    uint8_t i;
-        const STShipType *ship=&st_shiptypes[chosen_ship];
-        uint8_t owned=st_game_ship_transfer_mask(g,g->ship_type);
-        uint8_t choosing=(uint8_t)(confirm && owned);
-        uint8_t pests=(uint8_t)(chosen_ship!=g->ship_type && st_tribbles(g)!=0u);
-        uint8_t keep=choosing?ship_keep:st_game_ship_transfer_mask(g,chosen_ship);
-        int32_t delta;
-        uint8_t status=st_game_ship_offer(g,chosen_ship,keep,&delta);
-        gotoxy(0,3);printf("SHIP %u / 10",(unsigned)(chosen_ship+1u));
-        gotoxy(0,4);printf("%s",ship->name);
-        /* Row 5 has twelve text cells before the optional hull art. */
-        if(pests){gotoxy(12u,3u);printf("TRIBBLES");gotoxy(0,5);printf("Hull base25");putchar('%');}
-        if(choosing){
-            static const char *const rare[]={"Laser","Shield","Compactor"};
-            for(i=0u;i<3u;i++)if(owned&(1u<<i)){
-                gotoxy(0,(uint8_t)(6u+i));printf("%s: %s",rare[i],ship_keep&(1u<<i)?"KEEP":"SELL");
-            }
-            gotoxy(0,9);printf("L/R: change gear");
-            if(!st_game_ship_gear_fits(g,chosen_ship)){gotoxy(0,10);printf("No slot = sold");}
-        }else{
-            gotoxy(0,6);printf("Cargo %u",(unsigned)ship->cargo_bays);
-            gotoxy(0,7);printf("Fuel %u",(unsigned)ship->fuel_tanks);
-            gotoxy(0,8);printf("Hull %u",(unsigned)ship->hull_strength);
-            gotoxy(0,9);printf("Cr/fuel %u",(unsigned)ship->fuel_cost);
-            gotoxy(0,10);printf("W:%u S:%u G:%u",(unsigned)ship->weapon_slots,
-              (unsigned)ship->shield_slots,(unsigned)ship->gadget_slots);
+static void specs(const STGame *g,const STShipType *s,uint8_t hull,uint8_t compare){
+    const STShipType *base=&st_shiptypes[g->ship_type];
+    gotoxy(1u,10u);printf("CARGO");gotoxy(8u,10u);printf("FUEL");gotoxy(15u,10u);printf("HULL");
+    metric(0u,s->cargo_bays,base->cargo_bays,compare);
+    metric(7u,s->fuel_tanks,base->fuel_tanks,compare);
+    metric(14u,s->hull_strength,base->hull_strength,compare);
+    gotoxy(0u,12u);
+    if(compare){
+        printf("%u cr/fuel  Need T%u",(unsigned)s->fuel_cost,(unsigned)s->min_tech);
+    }else{
+        printf("W:%u S:%u G:%u Crew:%u",(unsigned)s->weapon_slots,
+            (unsigned)s->shield_slots,(unsigned)s->gadget_slots,(unsigned)st_crew_capacity(hull));
+    }
+    st_ui_color_row(12u,ST_UI_INFO);
+}
+
+/* The player may keep only the rare items that fit the next hull.
+ * Mark forced sales separately from deliberate choices. */
+static void transfers(uint8_t owned,uint8_t available,uint8_t keep){
+    static const char *const names[]={"Laser","Shield","Compactor"};
+    uint8_t i,bit=1u,y=10u;
+    for(i=0u;i<3u;i++,bit<<=1u)if(owned&bit){
+        gotoxy(1u,y);printf("%s",names[i]);
+        gotoxy(12u,y);printf(!(available&bit)?"NO SLOT":keep&bit?"   KEEP":"   SELL");
+        st_ui_color_row(y++,keep&bit?ST_UI_GOOD:ST_UI_CAUTION);
+    }
+    gotoxy(0u,16u);printf(available?"L/R: Keep or sell":"No slot = sold");
+    st_ui_color_row(16u,ST_UI_INFO);
+}
+
+void st_draw_ship_offer(const STGame *g,uint8_t hull,uint8_t page,uint8_t keep,uint8_t load_art) ST_GAME_BANKED {
+    const STShipType *s=&st_shiptypes[hull];
+    uint8_t confirm=page==ST_OFFER_CONFIRM,owned=st_game_ship_transfer_mask(g,g->ship_type);
+    uint8_t available=st_game_ship_transfer_mask(g,hull);
+    uint8_t pests=hull!=g->ship_type && st_tribbles(g);
+    uint8_t status;
+    int32_t delta;
+    const char *warning=0,*blocked=0;
+    if(!confirm)keep=available;
+    status=st_game_ship_offer(g,hull,keep,&delta);
+    st_showcase_frame(hull,page,pests,load_art);
+    if(hull==g->ship_type)blocked="CURRENT SHIP";
+    else if(g->galaxy.systems[g->current].market.tech<s->min_tech)blocked="NOT SOLD HERE";
+    else if(st_reactor_active(g))blocked="REACTOR ABOARD";
+    else if(st_crew_occupied_berths(g)>st_crew_capacity(hull))blocked="TOO FEW CREW BERTHS";
+    else if(status==ST_TRADE_DEBT)warning="REPAY DEBT FIRST";
+    else if(status==ST_TRADE_NO_FUNDS)warning=g->credits>=(uint32_t)delta?"FEES RESERVED":"NOT ENOUGH CREDITS";
+    else if(owned!=available)warning="Some gear sold";
+
+    if(!confirm){
+        specs(g,s,hull,page==ST_OFFER_DETAILS);
+        gotoxy(0u,16u);printf(page?"Select: Showroom":"Up/Dn  SEL: Compare");
+        st_ui_color_row(16u,ST_UI_INFO);
+    }else if(owned)transfers(owned,available,keep);
+    else{
+        gotoxy(1u,10u);printf("From");
+        gotoxy(19u-(uint8_t)strlen(st_shiptypes[g->ship_type].name),10u);
+        printf("%s",st_shiptypes[g->ship_type].name);
+        st_ui_color_row(10u,ST_UI_INFO);
+        gotoxy(1u,11u);printf(st_game_hold(g)?"Incl. cargo & gear":"Incl. fitted gear");
+        st_ui_color_row(11u,ST_UI_CAUTION);
+        if(!blocked){
+            ledger(12u,"Cash:",g->credits,0u);
+            if(status==ST_TRADE_OK)ledger(14u,"After:",g->credits-delta,ST_UI_GOOD);
+            else if(delta>0 && g->credits<(uint32_t)delta)
+                ledger(14u,"Short:",(uint32_t)delta-g->credits,ST_UI_CAUTION);
         }
-        gotoxy(0,11);
-        if(chosen_ship==g->ship_type)printf("CURRENT SHIP");
-        else if(g->galaxy.systems[g->current].market.tech<ship->min_tech)
-             printf("NOT SOLD HERE");
-        else if(st_reactor_active(g))printf("REACTOR ABOARD");
-        else if(st_crew_occupied_berths(g)>st_crew_capacity(chosen_ship))printf("TOO FEW CREW BERTHS");
-        else if(delta<0){printf("Refund: ");print_credits((uint32_t)(-delta));}
-        else {printf("Cost: ");print_credits((uint32_t)delta);}
-        gotoxy(0,12);printf("Needs tech %u",(unsigned)ship->min_tech);
-        gotoxy(0,13);printf("Crew berths: %u",(unsigned)st_crew_capacity(chosen_ship));
-        gotoxy(0,14);printf("Cr: ");print_credits(g->credits);
-        gotoxy(0,15);
-        if(status==ST_TRADE_NO_FUNDS)printf(g->credits>=(uint32_t)delta?"FEES RESERVED":"NOT ENOUGH CREDITS");
-        else if(status==ST_TRADE_DEBT)printf("REPAY DEBT FIRST");
-        else if(!choosing && !st_game_ship_gear_fits(g,chosen_ship))printf("Some gear sold");
-        gotoxy(0,16);
-        if(confirm)printf("A: CONFIRM TRADE");
-        else printf("SEL: SHOWROOM");
-        st_ui_action_footer(confirm?ST_CTL_CONFIRM:ST_CTL_SELECT,confirm?ST_CTL_CANCEL:ST_CTL_BACK,6u);
-        if(!choosing)st_draw_ship_portrait(chosen_ship);
+        gotoxy(1u,16u);printf(status==ST_TRADE_OK?"Complete trade?":"Trade unavailable");
+        st_ui_color_row(16u,ST_UI_INFO);
+    }
+    if(blocked){
+        gotoxy(0,13);printf("%s",blocked);
+        st_ui_color_row(13u,hull==g->ship_type?ST_UI_GOOD:ST_UI_CAUTION);
+    }else if(delta<0)ledger(13u,"Refund:",(uint32_t)-delta,ST_UI_GOOD);
+    else ledger(13u,"Cost:",(uint32_t)delta,ST_UI_HEADING);
+    if(!confirm || owned || blocked)ledger(14u,"Cash:",g->credits,0u);
+    if(page==ST_OFFER_DETAILS){
+        gotoxy(0,15);printf("Vs %s",st_shiptypes[g->ship_type].name);
+        gotoxy(15,15);printf("At T%u",(unsigned)g->galaxy.systems[g->current].market.tech);
+        st_ui_color_row(15u,ST_UI_INFO);
+    }else if(warning){
+        gotoxy(0,15);printf("%s",warning);st_ui_color_row(15u,ST_UI_CAUTION);
+    }else if(confirm && owned && status==ST_TRADE_OK){
+        ledger(15u,"After:",g->credits-delta,ST_UI_GOOD);
+    }
+    st_ui_action_footer(confirm?(status==ST_TRADE_OK?ST_CTL_CONFIRM:ST_CTL_NONE):
+        hull==g->ship_type?ST_CTL_NONE:ST_CTL_TRADE,confirm?ST_CTL_CANCEL:ST_CTL_BACK,0x80u);
 }

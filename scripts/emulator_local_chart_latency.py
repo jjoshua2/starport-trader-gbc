@@ -36,7 +36,7 @@ def page(p,label):
             if not record[0]:
                 assert record==bytes(4),(label,slot,record)
     elif label=="galaxy":
-        assert screen_lines(p)[2]=="GALAXY MAP SEL:VIEW"
+        assert screen_lines(p)[2]=="GALAXY MAP SEL: View"
         assert not p.memory[0xff40]&2
     elif label=="hub":
         assert screen_lines(p)[17] in HUB_FOOTERS

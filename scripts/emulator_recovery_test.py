@@ -133,7 +133,7 @@ def main(build_rom):
         assert attrs(7)==attrs(15)==bytes([1])*20
         assert attrs(17)==bytes([7])*20
         assert bytes(emulator.memory[0,0x9800+32*17+14:0x9800+32*17+20])==bytes([96,0,34,65,67,75])
-        assert screen_lines(emulator)[17]=="B: Back",rows
+        assert screen_lines(emulator)[17]=="A: Install pod B: Back",rows
         assert max(emulator.screen.image.convert("RGB").getpixel((159,23)))<100
         emulator.screen.image.save(out / "coverage-pod-guidance.png")
         press(emulator, "a")
@@ -146,8 +146,10 @@ def main(build_rom):
         rows = screen_lines(emulator)
         assert "Escape pod: READY" in rows and "Pod saves captain" in rows, rows
         assert "Policy: OFF" in rows and "No cargo insurance" in rows, rows
+        assert rows[17]=="A: Insure B: Back",rows
         press(emulator, "a")
         coverage = screen_lines(emulator)
+        assert coverage[17]=="A: End policy B: Back",coverage
         assert "Policy: ACTIVE" in coverage and "Premium: 22 cr" in coverage
         assert "Cover: ship value" in coverage and "New Flea; cargo lost" in coverage
         assert "Rescue: 500cr +3d" in coverage

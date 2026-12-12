@@ -240,6 +240,7 @@ $(ROM): src/ui_font.c src/ui_font_tiles.h
 endif
 # Graphical action prompts and trade panels are used by both fonts.
 $(ROM): src/ui_controls.c src/ui_controls.h src/trade_panels.h src/trade_panel_tiles.h src/equipment_panel_tiles.h
+$(ROM): src/console_art.c src/console_art.h src/registry_tiles.h src/navigator_plate.h
 $(ROM): src/voyage_ui.c
 $(ROM): src/market_profit_ui.c src/market_profit_ui.h src/market_profit_math.h src/market_profit_tiles.h
 $(ROM): src/trade_render.c src/trade_render.h src/trade_screen.c src/trade_screen.h src/trade_dialog_ui.c src/trade_dialog_ui.h src/ui_text_row.h
@@ -336,6 +337,7 @@ TEST_OBJDIR := build/obj
 test: $(TEST_BINARIES)
 	@set -e; for t in $(TEST_BINARIES); do ./$$t; done
 	$(PYTHON) scripts/test_verify_generated_art.py
+	$(PYTHON) scripts/audit_ui_text_contrast.py
 
 $(TEST_OBJDIR)/%.o: src/%.c $(TEST_HEADERS)
 	mkdir -p $(TEST_OBJDIR)

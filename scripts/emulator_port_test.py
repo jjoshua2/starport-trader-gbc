@@ -93,7 +93,7 @@ def check_port_report(emulator):
     press(emulator, "select")
     report = screen_lines(emulator)
     assert report[1]==hub[1] and report[0]=="PORT REPORT" and "STARPORT TRADER" not in report, report
-    assert report[3]=="L CREW  UP OPTIONS" and report[7]=="POLICE PIRATES",report
+    assert report[3]=="L: Crew  Up: Options" and report[7]=="POLICE PIRATES",report
     assert_port_instruments(emulator)
     assert report[2] and report[5] in {f"Size:{size} Stock:{count}" for size in ("Tiny", "Small", "Medium", "Large", "Huge") for count in range(11)}, report
     tech=("Pre-agri.","Agricultural","Medieval","Renaissance","Early ind.","Industrial","Post-ind.","Hi-tech")

@@ -33,7 +33,7 @@ def on_bank(p):
     return (rows[0].endswith(" Bank")
             and bytes(p.memory[1,0x9820:0x9834])==bytes([15])*6+bytes([14])*8+bytes([15])*6
             and rows[8].startswith("Credits: ") and rows[9].startswith("Debt: ")
-            and rows[16] == "B:BACK START:SAVE")
+            and rows[16] == "B: Back Start: Save")
 
 
 def bank(p, n=0):
