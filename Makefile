@@ -39,8 +39,8 @@ ifeq (,$(findstring -DST_LEGACY_PORTS,$(GBC_CPPFLAGS))$(findstring -DST_FRONTIER
 override GBC_CPPFLAGS += -DST_ALL_PORTS_PREVIEW
 endif
 endif
-# The quantity renderer is independently banked. Move it out of the
-# crowded gameplay bank in extended builds, keeping the compact build.
+# The quantity dialog shares render bank 31 in the compact build.
+# Extended builds keep it in its own bank.
 ifneq ($(ROM_BANKS),32)
 override GBC_CPPFLAGS += -DST_TRADE_DIALOG_BANK63
 endif

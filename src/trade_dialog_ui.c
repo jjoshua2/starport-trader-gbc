@@ -3,7 +3,7 @@
 #ifdef ST_TRADE_DIALOG_BANK63
 #pragma bank 63 /* 64+ bank builds: keep room for gameplay A/B references. */
 #else
-#pragma bank 14
+#pragma bank 31 /* Compact build shares the renderer bank. Bank 14 is full. */
 #endif
 #endif
 #include <gb/gb.h>

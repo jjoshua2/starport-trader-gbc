@@ -25,6 +25,8 @@ The log keeps the current page's revealed targets, the price screen keeps ten qu
 
 The campaign, market/map and layout tests exercise repeated inputs and returns. To compare complete price screens, saved mode and timings, run `ST_TEST_ALWAYS_DOUBLE_SPEED=1 python scripts/emulator_average_prices.py build/starport-trader-preview.gbc BASELINE.gbc build/career-replay-planner` with the full-size baseline above. For two `CLOCK_POLICY=loading-only` builds, set `ST_TEST_ALWAYS_DOUBLE_SPEED=0`. Price toggles in that diagnostic configuration fell from 21–41 frames to 2–3. Physical Chromatic testing remains open.
 
+For the 512 KiB development build, the six unchanged bank 14 modules from `1016522` totaled 16,610 bytes against a 16,384-byte limit. Placing the quantity dialog in bank 31 leaves 2,918 bytes free in bank 14 and 8,442 in bank 31. The resulting compact ROM passed bank and header checks, all ten buy and sell panels, quest navigation and the emulator smoke test. The full-size ROM stayed byte-identical across this placement change.
+
 ## Four-channel soundtrack candidate
 
 The wave channel refreshes its length counter on ties. The emulator checks the sounding bass frames in one complete loop of every theme against the notes and rests in the score.
