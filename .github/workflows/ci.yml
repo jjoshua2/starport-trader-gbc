@@ -101,6 +101,12 @@ jobs:
       - name: Run emulator tests in parallel (4 workers)
         timeout-minutes: 8
         run: make test-emulator-parallel
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-showroom-response
+          path: build/showroom-response/
+          if-no-files-found: ignore
       # Reuse the production ROM and planner; no historical ROM rebuild.
       - name: Verify native focus and action-footer contrast (#385)
         timeout-minutes: 3

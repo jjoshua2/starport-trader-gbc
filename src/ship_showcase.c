@@ -22,14 +22,16 @@ static const palette_color_t metal[4]={RGB(1,4,9),RGB(9,12,19),RGB(30,15,7),RGB(
 static const palette_color_t panel[4]={RGB(3,8,15),RGB(8,15,22),RGB(17,23,28),RGB(30,30,25)};
 static const palette_color_t trade[4]={RGB(6,9,17),RGB(12,15,21),RGB(24,18,10),RGB(31,27,14)};
 
-void st_showcase_frame(uint8_t hull,uint8_t page,uint8_t pests,uint8_t load_art) ST_GAME_BANKED {
+void st_showcase_frame(uint8_t hull,uint8_t page,uint8_t pests,uint8_t mode) ST_GAME_BANKED {
     static const char *const labels[]={"SHOWROOM","COMPARE SHIPS","CONFIRM TRADE"};
     const char *title=pests && !page?"TRIBBLE CUT":labels[page];
     uint8_t i;
     VBK_REG=VBK_TILES;
-    if(load_art){
+    if(mode!=ST_SHOWCASE_PANEL){
         if(hull<6u)st_showcase_art_0(hull);
         else st_showcase_art_1(hull);
+    }
+    if(mode==ST_SHOWCASE_ENTER){
         set_bkg_data(97u,5u,gantry[0]);
         for(i=0u;i<20u;i+=19u){
             set_bkg_tiles(i,2u,1u,8u,rail);

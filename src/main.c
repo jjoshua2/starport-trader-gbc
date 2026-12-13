@@ -525,7 +525,7 @@ static void press(uint8_t key){
         if(st_main_page==PAGE_SHIP_LIST){
             st_main_chosen_ship=key==J_UP?(st_main_chosen_ship?st_main_chosen_ship-1u:ST_BUYABLE_SHIPS-1u):
                 (uint8_t)((st_main_chosen_ship+1u)%ST_BUYABLE_SHIPS);
-            st_draw_ship_offer(&st_main_game,st_main_chosen_ship,st_main_ship_details,0u,1u);return;
+            st_draw_ship_offer(&st_main_game,st_main_chosen_ship,st_main_ship_details,0u,ST_SHOWCASE_HULL);return;
         }
         if(st_main_page==PAGE_SHIP){
             old=st_main_ship_menu;
@@ -1293,7 +1293,7 @@ static void press_trade_and_travel(uint8_t key){
          * inputs that also change hull still take the full draw path. */
         if(!(key&(J_UP|J_DOWN|J_B))){
             st_draw_ship_offer(&st_main_game,st_main_chosen_ship,
-                st_main_page==PAGE_SHIP_CONFIRM?ST_OFFER_CONFIRM:st_main_ship_details,st_main_ship_keep,0u);
+                st_main_page==PAGE_SHIP_CONFIRM?ST_OFFER_CONFIRM:st_main_ship_details,st_main_ship_keep,ST_SHOWCASE_PANEL);
             return;
         }
     }else if(st_main_page==PAGE_SHIP_CONFIRM){
@@ -1313,7 +1313,7 @@ static void press_trade_and_travel(uint8_t key){
         }
         if(st_main_page!=PAGE_SHIP){
             st_draw_ship_offer(&st_main_game,st_main_chosen_ship,
-                st_main_page==PAGE_SHIP_CONFIRM?ST_OFFER_CONFIRM:st_main_ship_details,st_main_ship_keep,0u);
+                st_main_page==PAGE_SHIP_CONFIRM?ST_OFFER_CONFIRM:st_main_ship_details,st_main_ship_keep,ST_SHOWCASE_PANEL);
             return;
         }
     }else if(st_main_page==PAGE_GEAR_LIST){

@@ -17,6 +17,7 @@
 #include "save_codec.h"
 #include "news.h"
 #include "quest_log_fixture.h"
+#include "showroom_fixture.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -252,9 +253,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                !strcmp(type,"--ship-quote-debt")){
         /* Same generated Gnat, cash, condition, equipment and public
          * market in each fixture. Only infestation/debt differ. */
-        game.credits=100000UL;
-        game.galaxy.systems[game.current].market.tech=7u;
-        st_game_quotes(&game);
+        if(!st_test_showroom_fixture(&game,0u))return 1;
         if(strcmp(type,"--ship-quote-clean")){
             game.cargo_quests.locations[ST_TRIBBLE_OFFER]=ST_EVENT_NO_LOCATION;
             st_tribbles_set(&game,100u);
@@ -270,13 +269,7 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         game.cargo[ST_GOOD_WATER]=23u;game.cost_basis[ST_GOOD_WATER]=230u;
     } else if (!strcmp(type, "--equipment-overview")) {
         /* UI fixture: a legal hull with special gear and partially depleted shields. */
-        game.credits=500000UL;
-        game.galaxy.systems[game.current].market.tech=7u;
-        if(st_game_purchase_ship(&game,7u)!=ST_TRADE_OK)return 1;
-        game.weapon[0]=3;game.weapon[1]=2;
-        game.shield[0]=2;game.shield[1]=1;
-        game.shield_strength[0]=275u;game.shield_strength[1]=100u;
-        game.gadget[0]=0;game.gadget[1]=1;game.gadget[2]=5;
+        if(!st_test_showroom_fixture(&game,1u))return 1;
     } else if (!strcmp(type, "--named-crew") || !strcmp(type,"--named-crew-sosumi")) {
         /* Sosumi uses the maximum 12-tile individual identity overlay. */
         game.current=game.mercenaries.home[!strcmp(type,"--named-crew")?0u:24u];
