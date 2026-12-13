@@ -6,6 +6,54 @@
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
 
+## Responsive settings and Back priority (#470, #471)
+
+Pure Up/Down moves in Combat Options now retain the screen and update only
+the cursor arrows and selection attributes. Inactive ON/OFF values regain
+their existing informational tint, and the five-cell hull meter keeps its
+bank-1 artwork and colors even while its row is selected. Entry, guide
+return, value/preset edits and combined-button paths retain full drawing.
+Holding a direction still moves once on this screen; cursor browsing does
+not change settings, game state or saving.
+
+Against main `29a6b5c`, all 48 complete cursor transitions across Balanced,
+Cautious, Aggressive and Custom settings improved from 6 to 2 frames in
+each shipping double-speed build. The integrated loading-only control
+improved from 10 to 2 frames. Every measured cursor display matched the old ROM's
+complete background maps and native RGB pixels. The regression enforces
+a 3-frame shipping limit and rejects the old 6-frame renderer. It also
+checks each 4f/4f and 6f/6f input edge at six phases on the shipping builds
+(8f/8f and 12f/12f for loading-only), wrapping, held/released input, guide
+return, cancellation, reentry, value changes and unchanged
+32 KiB SRAM during browsing. Candidate meter and value-accent captures
+were inspected separately from the old-ROM reference captures.
+
+Back now wins over Right on Commander Career and over Select on Captain
+Settings. Standalone shortcuts keep their destinations. The cancellation
+matrix now covers 24 routes; ordinary, integrated double-speed and
+integrated loading-only ROMs passed every route, including another button
+held after B releases, delayed-save waits, explicit-save payload equality
+and cold resume. Both original shortcut defects fail on the baseline ROMs.
+
+The same Back-first rule now applies to Commander Setup before either
+the captain picker or integrated level guide, and to settled career results
+before New Career or Rankings. A separate 12-route native regression passed
+on all three cartridges. It checks unfinished setup draft retention,
+standalone shortcuts, simultaneous and held-secondary chords, unchanged
+32 KiB SRAM after deferred-save time, and four cold resumes per cartridge.
+Results are produced by a real retirement through the current save codec.
+All eight isolated baseline controls (four cases on each shipping ROM)
+fail at the intended wrong destination. Ending animations and award-notice
+handling retain their existing paths.
+
+The full host suite, three ROM header/bank checks and the existing Flight
+Academy practice regression passed locally. CI runs the new response test
+with each matching codec and publishes `production-combat-options-response`
+and `build/achievement-combat-options/` in the integrated native artifacts.
+The setup/results regression publishes `production-setup-results-back` and
+`build/achievement-setup-results-back/` through the same workflows.
+Physical controller and appearance checks remain in the release checklist.
+
 ## Reliable host builds (#460)
 
 Host tests and tools now rebuild when the requested `CC`, `CFLAGS` or

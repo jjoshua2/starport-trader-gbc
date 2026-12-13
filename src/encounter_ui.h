@@ -13,6 +13,8 @@ void st_auto_begin(const STGame *g) ST_GAME_BANKED;
 void st_auto_note_before(const STGame *g) ST_GAME_BANKED;
 uint8_t st_auto_after_round(const STGame *g,uint8_t action,uint8_t one_round) ST_GAME_BANKED;
 void st_draw_auto_controls(const STGame *g,uint8_t action) ST_GAME_BANKED;
+enum { ST_COMBAT_OPTIONS_REDRAW,ST_COMBAT_OPTIONS_BACK,ST_COMBAT_OPTIONS_CHANGED,
+       ST_COMBAT_OPTIONS_GUIDE,ST_COMBAT_OPTIONS_RENDERED };
 void st_combat_options_begin(void) ST_GAME_BANKED;
 void st_draw_combat_options(const STGame *g) ST_GAME_BANKED;
 uint8_t st_combat_options_key(STGame *g,uint8_t key) ST_GAME_BANKED;

@@ -15,6 +15,22 @@
 
 /* Dedicated combat settings screen; independent of career content. */
 static uint8_t combat_cursor;
+static void combat_focus(uint8_t cursor,uint8_t selected){
+    /* The hull marker owns the last five cells of row 6, even when its
+     * label is selected. Keep that bank-1 artwork and its attributes. */
+    fill_bkg_rect_attributes(0u,4u+cursor,cursor==2u?15u:20u,1u,
+        selected?ST_UI_HEADING:0u);
+    if(!selected && cursor>=3u)
+        fill_bkg_rect_attributes(cursor==4u?12u:14u,4u+cursor,3u,1u,ST_UI_INFO);
+    VBK_REG=VBK_TILES;
+}
+static void move_combat_cursor(uint8_t previous){
+    VBK_REG=VBK_TILES;
+    set_bkg_tile_xy(0u,4u+previous,0u);
+    set_bkg_tile_xy(0u,4u+combat_cursor,'>'-' ');
+    combat_focus(previous,0u);
+    combat_focus(combat_cursor,1u);
+}
 static uint8_t preset_index(const STGame *g){
     uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;
     if(!g->combat_options && !speed)return 1u;
@@ -63,9 +79,9 @@ void st_draw_combat_options(const STGame *g) ST_GAME_BANKED {
     st_ui_action_footer(ST_CTL_CHANGE,ST_CTL_BACK,7u);
 }
 uint8_t st_combat_options_key(STGame *g,uint8_t key) ST_GAME_BANKED {
-    uint8_t forward=(uint8_t)!(key&J_LEFT);
-    if(key&J_B)return 1u;
-    if(key&J_SELECT)return 3u;
+    uint8_t previous=combat_cursor,forward=(uint8_t)!(key&J_LEFT);
+    if(key&J_B)return ST_COMBAT_OPTIONS_BACK;
+    if(key&J_SELECT)return ST_COMBAT_OPTIONS_GUIDE;
     if(key&J_UP)combat_cursor=combat_cursor?combat_cursor-1u:5u;
     else if(key&J_DOWN)combat_cursor=(uint8_t)((combat_cursor+1u)%6u);
     else if(key&(J_A|J_LEFT|J_RIGHT)){
@@ -86,7 +102,11 @@ uint8_t st_combat_options_key(STGame *g,uint8_t key) ST_GAME_BANKED {
             g->preferences^=ST_PREF_CONTINUOUS;
             st_audio_play((g->preferences&ST_PREF_CONTINUOUS)?ST_AUDIO_SWITCH_ON:ST_AUDIO_SWITCH_OFF);
         }
-        return 2u;
+        return ST_COMBAT_OPTIONS_CHANGED;
     }
-    return 0u;
+    if(key==J_UP || key==J_DOWN){
+        move_combat_cursor(previous);
+        return ST_COMBAT_OPTIONS_RENDERED;
+    }
+    return ST_COMBAT_OPTIONS_REDRAW;
 }
