@@ -810,14 +810,14 @@ def assert_quest_panel(p,rows):
     return selected[0] if selected else None
 
 
-def quest_tap(p,key,blocked=False):
-    # About five taps a second on the shipping clock. A blocked step
+def quest_tap(p,key,blocked=False,hold=6,gap=6):
+    # Default: five taps a second on the shipping clock. A blocked step
     # must leave the display intact even between taps.
     if blocked:before=planes(p),pixels(p)
     p.button_press(key)
-    for frame in range(1,13):
+    for frame in range(1,hold+gap+1):
         p.tick(1)
-        if frame==6:p.button_release(key)
+        if frame==hold:p.button_release(key)
         if blocked:
             assert (planes(p),pixels(p))==before,("blocked quest step redrew",key,frame)
     if not EXPECT_FAST:p.tick(60)
@@ -904,6 +904,7 @@ def check_quest_pagination(build_rom, planner, out):
         assert screen_lines(p)==acamar
         for _ in range(2):press(p,"down")
         third=screen_lines(p)
+        third_display=planes(p),pixels(p)
         assert assert_quest_panel(p,third)==3
         assert third[15]=="Page 3/3  9 quests" and "Singularity ready" in third
         # The short page must clear all three unused cards and their colors.
@@ -917,6 +918,7 @@ def check_quest_pagination(build_rom, planner, out):
         assert screen_lines(p)[15]=="Page 2/3  9 quests"
         press(p,"b");press(p,"right")
         assert screen_lines(p)==first
+        first_display=planes(p),pixels(p)
         # Traverse all nine quests in both directions without pausing on page turns.
         for key,expected in (("down",third),("up",first)):
             for _ in range(8):quest_tap(p,key)
@@ -924,6 +926,25 @@ def check_quest_pagination(build_rom, planner, out):
             rows=screen_lines(p)
             y=assert_quest_panel(p,rows)
             assert rows==expected and y==3,("missed tap",key,rows[15],rows[y])
+        # Shipping-clock regression for #457: eight distinct edges at
+        # 4f down / 4f released, with no waits at either page boundary.
+        # Six phase offsets, both directions; match both complete map
+        # planes, native pixels, focus and every SRAM byte after settling.
+        if EXPECT_FAST:
+            for offset in range(6):
+                for key,expected,display in (("down",third,third_display),("up",first,first_display)):
+                    if offset:p.tick(offset)
+                    for _ in range(8):quest_tap(p,key,hold=4,gap=4)
+                    p.tick(60)
+                    rows=screen_lines(p)
+                    y=assert_quest_panel(p,rows)
+                    assert rows==expected and y==3,("rapid quest tap lost",offset,key,rows[15],y)
+                    assert (planes(p),pixels(p))==display,("rapid quest display",offset,key)
+                    assert cartridge(p)==snapshot,("rapid quest navigation changed SRAM",offset,key)
+            # Returning to the report must not replay any navigation or
+            # leave stale focus/track state when the log opens again.
+            press(p,"b");assert screen_lines(p)==report
+            press(p,"right");assert (planes(p),pixels(p))==first_display
         assert cartridge(p)==snapshot,"Quest navigation changed SRAM"
         p.stop(save=False)
     print("PASS: all nine quests, exact distances, cursor bounds, tracking and unchanged SRAM")
