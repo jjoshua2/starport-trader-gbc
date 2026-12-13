@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from summarize_playthrough import balance_compare, expected_matrix, load, stop_counts
 from write_acceptance_record import record, digest
@@ -76,7 +77,10 @@ class EvidenceTest(unittest.TestCase):
                 balance_compare({key: candidate}, {key: row})
             retired["ending"] = 0
 
-    def test_commit_and_rom_atlas_identity(self):
+    @patch("write_acceptance_record.review_identity")
+    def test_commit_and_rom_atlas_identity(self, review):
+        review.return_value = {"rom_sha256": "b"*64, "source_zip_sha256": "c"*64,
+                               "native_screenshots": 12}
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)
             (p/"starport-trader.gbc").write_bytes(b"test ROM")
@@ -85,14 +89,20 @@ class EvidenceTest(unittest.TestCase):
             manifest = {"source_commit": "exact", "rom_sha256": digest(p/"starport-trader.gbc"),
                         "screens": [{"file": "screen.png"}]}
             (p/"manifest.json").write_text(json.dumps(manifest))
-            record(p, p, p/"out", "exact", "https://example.test/run")
-            self.assertFalse(json.loads((p/"out/software-acceptance.json").read_text())["hardware_verified"])
+            record(p, p, p/"out", "exact", "https://example.test/run", p, p)
+            accepted = json.loads((p/"out/software-acceptance.json").read_text())
+            self.assertFalse(accepted["hardware_verified"])
+            self.assertEqual(accepted["achievement_review"], review.return_value)
+            self.assertIn("achievements", accepted["passed_workflows"])
+            review.return_value["rom_sha256"] = manifest["rom_sha256"]
+            with self.assertRaisesRegex(ValueError, "distinct"):
+                record(p, p, p/"bad", "exact", "https://example.test/run", p, p)
             manifest["rom_sha256"] = "wrong"
             (p/"manifest.json").write_text(json.dumps(manifest))
             with self.assertRaises(ValueError):
-                record(p, p, p/"bad", "exact", "https://example.test/run")
+                record(p, p, p/"bad", "exact", "https://example.test/run", p, p)
             with self.assertRaises(ValueError):
-                record(p, p, p/"bad", "wrong", "https://example.test/run")
+                record(p, p, p/"bad", "wrong", "https://example.test/run", p, p)
 
 
     def test_generated_art_must_reproduce_not_merely_exist(self):
@@ -179,6 +189,7 @@ class EvidenceTest(unittest.TestCase):
             for value in rom[0x134:0x14d]:
                 check = (check-value-1)&255
             rom[0x14d] = check
+            rom[0x14e:0x150] = (sum(rom) % 65536).to_bytes(2, "big")
             source = b"source fixture"
             (p/"starport-trader.gbc").write_bytes(rom)
             (p/"source.zip").write_bytes(source)
@@ -214,6 +225,35 @@ class EvidenceTest(unittest.TestCase):
             record_path.write_text(json.dumps(evidence))
             for bad in (cmd+["--schema","17"], cmd[:-2], cmd[:3]):
                 self.assertNotEqual(subprocess.run(bad,capture_output=True).returncode, 0)
+            # Both downloads use the same record, but distinct ROM and metadata identities.
+            from verify_release_package import REVIEW_ROM
+            review = p / "review"
+            review.mkdir()
+            (review/REVIEW_ROM).write_bytes(rom)
+            (review/"source.zip").write_bytes(source)
+            (review/"source-commit.txt").write_text("a"*40)
+            (review/"SHA256SUMS").write_text(f"{sha(rom)}  {REVIEW_ROM}\n{sha(source)}  source.zip\n")
+            (review/"review-build.json").write_text(json.dumps(identity))
+            integrated = verify_package(review)
+            with self.assertRaisesRegex(ValueError, "Missing integrated"):
+                verify_acceptance_record(integrated, record_path)
+            pair = {**evidence, "achievement_review": {**integrated, "native_screenshots": 17}}
+            record_path.write_text(json.dumps(pair))
+            with self.assertRaisesRegex(ValueError, "workflows"):
+                verify_acceptance_record(integrated, record_path)
+            pair["passed_workflows"] = evidence["passed_workflows"] + ["achievements"]
+            record_path.write_text(json.dumps(pair))
+            self.assertEqual(verify_acceptance_record(integrated, record_path)["native_screenshots"], 17)
+            self.assertEqual(verify_acceptance_record(identity, record_path)["native_screenshots"], 231)
+            (review/"review-build.json").write_text(json.dumps(identity, indent=2))
+            with self.assertRaisesRegex(ValueError, "review_build_sha256"):
+                verify_acceptance_record(verify_package(review), record_path)
+            # Even a recomputed file digest must not hide a corrupt ROM body.
+            rom[-1] ^= 1
+            (p/"starport-trader.gbc").write_bytes(rom)
+            (p/"SHA256SUMS").write_text(f"{sha(rom)}  starport-trader.gbc\n{sha(source)}  source.zip\n")
+            with self.assertRaisesRegex(ValueError, "global checksum"):
+                verify_package(p)
             # A matching record cannot bypass package integrity or header checks.
             (p/"SHA256SUMS").write_text("bad")
             self.assertNotEqual(subprocess.run(cmd,capture_output=True).returncode, 0)
@@ -238,6 +278,7 @@ class EvidenceTest(unittest.TestCase):
             for b in rom[0x134:0x14d]:
                 check=(check-b-1)&255
             rom[0x14d]=check
+            rom[0x14e:0x150]=(sum(rom) % 65536).to_bytes(2, "big")
             rom=bytes(rom)
             (p/"starport-trader.gbc").write_bytes(rom)
             (p/"source.zip").write_bytes(b"source fixture")

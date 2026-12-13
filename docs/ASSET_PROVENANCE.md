@@ -23,13 +23,16 @@
 | Larger asymmetric battle ships and revealed impact cues | scripts/generate_battle_tiles.mjs, src/battle_tiles.h, src/cinematic.c, src/encounter_ui.c (original catalog-derived and special silhouettes) |
 | Native 56×32 automatic combat hulls, projectiles and shield arcs | scripts/generate_wide_battle_tiles.mjs, src/wide_battle_tiles.h, src/battle_wide.c, src/battle_style.c (same original-to-this-port catalog silhouettes) |
 | Shared lossless native-art packers and SM83 unpackers | scripts/tile_codec.mjs, src/tile_codec.h, src/wide_mask_decode.h, src/showcase_unpack.h; editable in-house code, not a bundled third-party decoder |
-| Academy lesson emblems, practice illustrations and native interface panels | src/flight_help.c, src/flight_practice.c (inline editable original 2bpp art) |
+| Academy emblems, practice scenes, galaxy creation, sunsets, tracking and station panels | Inline emblems in src/flight_help.c and original tile data from scripts/generate_flight_art.mjs, drawn by src/panels.c, src/genesis.c, src/approach.c and src/station.c |
+| Commander, registry, trading, navigation and shipyard | scripts/generate_commander_tiles.mjs, scripts/generate_registry_tiles.py, scripts/generate_trade_panels.mjs, scripts/generate_market_profit_tiles.mjs, scripts/generate_navigator_plate.mjs, scripts/generate_equipment_panels.mjs and scripts/generate_dry_dock.py |
+| Quest journal, port reports, newspaper and personnel details | scripts/generate_quest_log_tiles.mjs, scripts/generate_port_report_tiles.mjs, scripts/generate_news_art.mjs, scripts/generate_news_catalog.mjs and scripts/generate_personnel_identities.mjs |
+| Integrated achievements and scenario briefings | Editable badge and interface tiles in src/achievement_badges.c and src/achievement_skin.c. scripts/build_briefings.py generates both panorama banks at build time. |
 | Career ending vignettes | scripts/generate_ending_tiles.mjs, src/ending_tiles.h, src/ending_art.c |
-| Optional animated Utopia moon finale (#335, off in the ordinary ROM) | scripts/generate_moon_finale_tiles.mjs, scripts/quest_scene_moon.mjs, src/moon_finale_tiles.h, src/moon_finale_data.c, src/moon_finale.c; extends the port-authored moon purchase landscape |
+| Animated Utopia moon finale (#335, enabled in the full ordinary ROM) | scripts/generate_moon_finale_tiles.mjs, scripts/quest_scene_moon.mjs, src/moon_finale_tiles.h, src/moon_finale_data.c, src/moon_finale.c; extends the port-authored moon purchase landscape |
 | Original illustrated bank vault hall and integrated account-panel rails | scripts/generate_bank_hall_tiles.mjs, src/bank_hall_tiles.h, src/finance_art.c (no external artwork) |
 | Market icons, star chart, UI tiles/gauges and palette roles | src/trade_render.c, src/galaxy_render.c, src/ui_colors.c, src/service_ui.c and related screen C files |
 | Personnel portraits and skill meters | scripts/generate_personnel_tiles.mjs, src/personnel_tiles.h, src/personnel_art.c and src/mercenary_ui.c (original portrait silhouettes and fixed cosmetic inks; no original Palm art) |
-| Square/wave-channel title/menu cues and dock/encounter themes | src/audio.c (original note periods, frame durations, synthesis data) |
+| Square/wave-channel title/menu cues and dock/encounter themes | src/audio.c and src/audio_score.h (original notes, timing and synthesis data) |
 
 Current baseline's tracked repository tree consists of C/Python/JavaScript/shell/YAML/Markdown/text source, not imported image or audio binaries. The generated header sources and inline native 2bpp art are in the GPL source archive. The Oracle of Ages/Seasons target is inspiration for craftsmanship only. Do not introduce Nintendo art, characters, sound, music, or copied layouts. Revisit this inventory if the chosen final release introduces new generators or hand-authored graphics. A source inventory is not a legal opinion or proof of independent creation.
 
