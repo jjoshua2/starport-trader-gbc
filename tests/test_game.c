@@ -1,4 +1,5 @@
 /* Portable core trading/travel regression tests for the current alpha. */
+#include "lifetime.h"
 #include "game.h"
 #include "campaign.h"
 #include "experiment.h"
@@ -18,6 +19,7 @@ static void test_arrival_repairs_and_og(void){
     assert(st_game_new(&game,384109UL,2u));
     game.credits=200000UL;game.galaxy.systems[game.current].market.tech=7u;
     assert(st_game_purchase_ship(&game,4u)==ST_TRADE_OK);
+    assert(st_lifetime_read(&game,ST_SHIPS_BOUGHT)==1u);
     assert(st_game_buy_equipment(&game,ST_EQUIP_SHIELD,0u)==ST_TRADE_OK);
     assert(st_game_buy_equipment(&game,ST_EQUIP_SHIELD,1u)==ST_TRADE_OK);
     max=st_game_hull_max(&game);first=st_shields[0].power;second=st_shields[1].power;
@@ -72,6 +74,7 @@ static void test_average_prices(void){
     dest=game.galaxy.wormholes[1];
     game.current=game.galaxy.wormholes[0];game.credits=1000u;
     assert(st_game_travel(&game,dest)==ST_TRADE_OK && st_game_visited(&game,game.current));
+    assert(st_lifetime_read(&game,ST_VOYAGES)==1u);
 }
 static void test_last_day(void){
     uint8_t offset;

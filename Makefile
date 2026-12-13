@@ -188,7 +188,7 @@ ifneq (,$(filter $(ROM_BANKS),128 256))
 override GBC_CPPFLAGS += -DST_NEWS_FULL_ART
 endif
 ROM = build/starport-trader-preview.gbc
-GAME_SOURCES = src/original_market.c src/galaxy.c src/galaxy_start.c src/quest_seed.c src/quest_scan.c src/game.c src/bank_rules.c \
+GAME_SOURCES = src/lifetime.c src/original_market.c src/galaxy.c src/galaxy_start.c src/quest_seed.c src/quest_scan.c src/game.c src/bank_rules.c \
     src/encounter_game.c src/encounter_trade.c src/encounter_policy.c src/encounter_rules.c src/opponent.c src/encounter_session.c src/arrival.c \
     src/ship_catalog.c src/shipyard.c src/service_quote.c src/crew.c src/recovery.c src/campaign.c src/news.c src/news_personal.c src/mercenary.c src/cargo_quests.c src/trade_screen.c src/boss_quests.c src/experiment.c src/rare_encounters.c
 PROFILE_SOURCES = $(GAME_SOURCES) src/save_codec.c src/score_rules.c src/career.c
@@ -227,7 +227,7 @@ $(ROM): src/achievement_brief.c build/brief_classic.c build/brief_challenge.c
 $(ROM): src/achievement_explore.c src/achievement_explore.h src/achievement_explore_gb.c
 $(ROM): src/achievement_state.c src/achievement_state.h src/achievement_catalog.h src/achievement_catalog.def src/achievement_save.c src/achievement_save.h src/achievement_ui.c src/achievement_ui.h src/achievement_skin.c src/achievement_skin.h src/achievement_badges.c src/achievement_ui_gb.c src/achievement_ui_gb.h src/achievement_live.c src/achievement_live.h src/achievement_browser_gb.c src/achievement_notice_gb.c src/achievement_controller.c src/achievement_controller.h src/achievement_legacy.c src/achievement_legacy.h src/achievement_legacy_gb.c src/achievement_rank.c src/achievement_rank.h src/achievement_rank_gb.c
 endif
-$(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
+$(ROM): src/lifetime.c src/lifetime.h src/lifetime_ui.c src/profile_carry.c src/profile_carry.h src/arrival.c src/encounter_policy.c src/encounter_trade.c
 $(ROM): src/audio.c src/audio.h src/audio_score.h src/main_screen.h src/main_render.c
 $(ROM): src/encounter_ui.c src/combat_options_ui.c src/encounter_ui.h src/wram_copy.h
 ifneq (,$(findstring -DST_WIDE_DIRECT_DMA,$(GBC_CPPFLAGS)))
@@ -600,6 +600,7 @@ build/achievement-core-review.gbc: src/save_crc_table.c src/achievement_controll
 build/test_achievement_sram: $(PROFILE_SOURCES) src/map_projection.c src/quest_targets.c src/achievement_explore.c src/achievement_explore.h $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_UI_FILES) $(ACHIEVEMENT_LEGACY_FILES) src/sram_gb.c src/sram_gb.h src/achievement_live.c src/achievement_live.h src/achievement_controller.c src/achievement_controller.h tests/test_achievement_sram.c tests/achievement_sram_host/gb/gb.h $(TEST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW -Itests/achievement_sram_host $(filter %.c,$^) -o $@
+build/test_achievement_sram: src/profile_carry.c src/profile_carry.h
 
 build/test_achievement_experience: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_EXPERIENCE_FILES) tests/test_achievement_experience.c $(TEST_HEADERS)
 	mkdir -p build

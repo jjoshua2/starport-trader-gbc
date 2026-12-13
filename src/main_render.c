@@ -377,6 +377,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
         st_cinematic_detail(ST_DETAIL_SHOWROOM);
         return;
     }
+    if(st_main_page==PAGE_LIFETIME){st_draw_lifetime(&st_main_game);return;}
     if(st_main_page!=PAGE_SHIP)header();
     if(st_main_page==PAGE_SERVICE_TIP){st_draw_service_tip(&st_main_game,st_main_tip_yes);return;}
     if(st_main_page==PAGE_SERVICE){st_draw_service(&st_main_game,st_main_service_choice,st_main_service_done);return;}
@@ -388,7 +389,12 @@ void st_main_draw(void) ST_MAIN_BANKED {
     if(st_main_page==PAGE_NEWS){
         st_draw_news(&st_main_game,st_main_news_index,st_main_news_feedback);
 #ifdef ST_ACHIEVEMENT_REVIEW
-        if(st_ach_live_legacy_available(&st_main_game,1u)){gotoxy(0u,16u);printf("SEL: LEGACY STORY");}
+        if(st_ach_live_legacy_available(&st_main_game,1u)){
+            uint8_t phase=st_ach_live_legacy_result();
+            gotoxy(0u,16u);
+            printf("%s",phase==ST_LEGACY_DONE?"SEL: JOB COMPLETE":
+                        phase==ST_LEGACY_EXPIRED?"SEL: JOB EXPIRED":"SEL: LEGACY STORY");
+        }
 #endif
         return;
     }

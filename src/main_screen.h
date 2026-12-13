@@ -22,6 +22,7 @@ uint8_t st_edit_setup(uint8_t key,uint8_t previous) ST_MAIN_BANKED;
 extern uint8_t st_main_setup_budget,st_main_setup_max_difficulty;
 extern uint8_t st_main_setup_choices,st_main_setup_choice,st_main_setup_scenario;
 #endif
+#define PAGE_LIFETIME 53u
 extern STGame st_main_game;
 extern STHighScores st_main_scores;
 extern uint8_t st_main_page;

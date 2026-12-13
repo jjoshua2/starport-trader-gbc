@@ -17,7 +17,7 @@
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
 /* Achievement review format; incompatible with the ordinary pre-release format. */
 #include "achievement_state.h"
-#define ST_SAVE_VERSION 0xaa19u
+#define ST_SAVE_VERSION 0xaa1bu
 /* Classic, four scenario modifiers and Impossible+, each with and without bonus points. */
 #define ST_BEST_RULES 12u
 #define ST_SAVE_ACH_BYTES (ST_ACH_STATE_BYTES+ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES)
@@ -25,7 +25,7 @@
 #define ST_SAVE_NG_ENTRY_BYTES (ST_SAVE_SCORE_ENTRY_BYTES+3u)
 #define ST_SAVE_NG_BYTES (ST_SAVE_NG_ROWS*ST_SAVE_NG_ENTRY_BYTES)
 #else
-#define ST_SAVE_VERSION 18u /* Personal bests per player and difficulty. */
+#define ST_SAVE_VERSION 19u /* Dedicated lifetime counters outside the career extension. */
 #define ST_BEST_RULES 1u
 #define ST_SAVE_ACH_BYTES 0u
 #define ST_SAVE_NG_ROWS 0u
@@ -57,7 +57,7 @@ typedef char st_save_stock_savings_check[(ST_SAVE_STOCK_SAVINGS==1123u)?1:-1];
 #define ST_SAVE_SCORE_ENTRY_BYTES (ST_SCORE_MAX_NAME + 1u + 1u + 1u + 2u + 4u)
 #define ST_SAVE_SCORE_BYTES (ST_SCORE_HIGHSCORES * ST_SAVE_SCORE_ENTRY_BYTES)
 /* Stable little-endian profile: original completion statistics, reserved
- * unlock flags, moon-victory count, history count and 5 reserved bytes.
+ * unlock flags, moon-victory count, history count and 5 difficulty win counters.
  * Unlike STGame, this block survives starting another career.
  * Only moon victories qualify for future NG+; ordinary rankings are separate. */
 #define ST_SAVE_PROGRESS_BYTES 12u
@@ -68,7 +68,7 @@ typedef struct {
     uint16_t completed;
     uint8_t endings,unlock_flags;
     uint16_t moon_victories;
-    uint8_t legacy_count,reserved[5];
+    uint8_t legacy_count,wins_by_level[5];
 } STProfileProgress;
 /* Five latest victorious/lost captains, newest first. Never store retirement.
  * A 20-byte name, ending/world, packed standing/difficulty/ship, then

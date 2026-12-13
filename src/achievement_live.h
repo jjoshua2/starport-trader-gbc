@@ -49,7 +49,7 @@ void st_ach_live_cancel_encounter(void) ST_ACH_BANKED;
 uint8_t st_ach_live_training(void) ST_ACH_BANKED;
 void st_ach_live_view(STAchView *view,const STGame *g) ST_ACH_BANKED;
 void st_ach_live_browse(const STGame *g) ST_ACH_BANKED;
-/* News entry requires a paid edition at the original offer port; the
+/* Paid news carries the offer at home and the NG+ outcome anywhere. The
  * quest log remains available after reading, even away from that port. */
 /* The published offer stays off the map until the player accepts it. */
 uint8_t st_ach_live_legacy_target(const STGame *g,uint8_t *report) ST_ACH_BANKED;
@@ -57,6 +57,8 @@ uint8_t st_ach_live_legacy_available(const STGame *g,uint8_t from_news) ST_ACH_B
 uint8_t st_ach_live_legacy_open(const STGame *g,uint8_t from_news) ST_ACH_BANKED;
 uint8_t st_ach_live_legacy_view(const STGame *g,STLegacyAssignment *out) ST_ACH_BANKED;
 uint8_t st_ach_live_legacy_paid(void) ST_ACH_BANKED;
+uint8_t st_ach_live_legacy_blocked(const STGame *g) ST_ACH_BANKED;
+uint8_t st_ach_live_legacy_result(void) ST_ACH_BANKED;
 uint8_t st_ach_live_legacy_action(STGame *g) ST_ACH_BANKED;
 void st_ach_draw_legacy(const STGame *g) ST_ACH_BANKED;
 /* Quiet-time notification controller. No SRAM or game mutation per frame.

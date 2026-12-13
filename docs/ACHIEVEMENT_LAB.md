@@ -187,30 +187,37 @@ mask is CRC-covered. The caller must acknowledge only after displaying
 the batch; rollback may naturally replay an uncommitted notification.
 No notices interrupt an unresolved encounter.
 
-The shared legacy implementation offers one story/assignment per career in the achievement-enabled review build.
-Require a prior committed moon victory, a fresh named captain in port,
-and a verified named archive entry different from the new captain.
-Prefer newly earned story facts over repeated facts, then newer entries,
-and choose the nearest non-wormhole destination within current fuel range.
-The dispatch warns when the return leg needs refueling. The newspaper must actually
-be purchased and read at the offer port. Accept, travel to the target
-for a report, return to the origin, and file once. Only scenario and
-bonus-point captains receive 600 credits. Classic earns the story badges
-without a ranking advantage. All steps check living port state and real location.
-The offer copies the source full name, achievement and ending into the
-current state, so archive changes cannot rewrite its story. No inherited
-stats/gear, automatic payments or extra captain identifier. The shared code resides in bank 89 and the native dispatch page in bank 90.
-The new career reads the selected CRC snapshot once when choosing its story,
-not once per archived captain. The paid newspaper offers `SEL: LEGACY STORY`
-at the original port; after reading, the quest log exposes `L:LEGACY` at any
-landed port. Real accepted voyage/encounter resolution at the survey target
-marks the report ready; a separate A-confirmed action at the origin files the
-report and pays any eligible reward. No new
-persistent fields or changes to the ordinary build. Tests drive the same
-live wrappers, profile selection and save/reload; the prior accomplishment
-is a labeled fixture. The native emulator regression uses an SRAM snapshot
-written by the actual GBDK fixture and drives paid newspaper, acceptance,
-real voyages, unpaid Classic filing and cold resume. Native verification remains pending.
+After a committed moon victory, the selected player's CRC-checked archive
+can supply one assignment per career. It needs a different named captain.
+New facts take priority, then recent entries. The dispatch copies the name,
+ending and achievement at creation. It selects the nearest reachable
+non-wormhole route without consuming gameplay RNG.
+
+Buy the newspaper at the starting port and press Select. B leaves the job
+unaccepted and the clock stopped. Left in the Quest Log reopens the story.
+Classic keeps its untimed survey and earns badges without a cash reward.
+
+In a bonus-point or scenario career, a Merchant or Emergency Delivery
+achievement prompts a sealed manifest job. The document occupies no cargo
+space. Travel to the named port and confirm the handoff in the dispatch.
+For a survey, landing automatically prepares the report. The offer checks
+fuel, conflicting destinations and active invasion, reactor or experiment
+deadlines. Both jobs require filing at the starting port within three jumps.
+Successful departures count once, including singularities. Contacts and
+rejected travel attempts consume no extra jumps. Arriving home on the third
+jump still allows filing. Leaving again forfeits the payment.
+
+The existing 600-credit reward is capped by available credit headroom.
+No skill points are awarded. The result appears in the newspaper and at
+career end. The review format 0xAA1B packs jumps into bits 1 and 2 of the
+read flag byte. Payment and status share the career's redundant CRC record.
+The ordinary game keeps its own version 19 format.
+
+The selected-player host test compares 20 matched round trips, exercises
+a torn claim and checks expiry. The GBDK core fixture supplies Classic and
+assisted starts for the controller test. The latter flies both legs, reloads
+with the receipt, verifies a single payment and checks the lifetime page
+and retirement result.
 
 ## Challenge mastery
 
@@ -301,8 +308,8 @@ Extra-point and challenge results go to the selected profile's separate
 top-three NG+ board (Records, Right). It displays the original score,
 starting budget and difficulty or preset. The ranking trailer uses 96 bytes
 per CRC record (192 per physical player bank) in addition to 165 bytes of
-achievement data. The review format is 0xAA19 with a further 241 bytes for
-personal bests. Ordinary schema 18 uses 21 bytes for personal bests.
+achievement data. The review format is 0xAA1B with a further 241 bytes for
+personal bests. Ordinary schema 19 uses 21 bytes for personal bests.
 The result is inserted only on first final publication, copied cheaply on
 ordinary saves, and rolls back atomically with the career.
 

@@ -27,6 +27,7 @@
 #define ST_PREF_CONTINUOUS      (1u<<10)
 #define ST_PREF_COUNT 11u
 #define ST_LEAVE_EMPTY_MAX 99u
+#define ST_LIFETIME_BYTES 10u
 /* Additive flags: all existing schema-16 preferences decode as Medium.
  * Only the three legal values below are accepted; no layout change. */
 #define ST_PREF_SPEED_MASK (3u<<11)
@@ -151,12 +152,12 @@ typedef struct {
     uint8_t experiment_offer,experiment_status,rip_probability,experiment_news;
     uint8_t rare_seen,marie_pending,rare_news;
     uint8_t visited[(ST_SYSTEMS+7u)/8u];
-    /* Byte 0 is contextual service onboarding; bytes 1..15 are reserved.
-     * Reuse existing offsets without changing the save ABI. */
+    /* Service tips at 0, NG+ at 1, quest pin at 2. Reserve 3..15. */
     uint8_t career_extension[16];
     uint16_t preferences; /* User-selected flight options. */
     uint8_t leave_empty; /* Palm LeaveEmpty: ordinary market buys only. */
     uint8_t combat_options; /* Independent observable safety preferences. */
+    uint8_t lifetime[ST_LIFETIME_BYTES]; /* Per-player counters, see lifetime.h. */
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u

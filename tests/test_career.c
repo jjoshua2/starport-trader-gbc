@@ -1,4 +1,5 @@
 /* Career endings, ranking persistence and interrupted writes. */
+#include "lifetime.h"
 #include "career.h"
 #include "campaign.h"
 #include "boss_quests.h"
@@ -165,13 +166,63 @@ static void test_permanent_progress(void){
     assert(st_save_load_progress_slots(&progress,ram) && progress.completed==6u &&
            progress.endings==(ST_PROFILE_RETIRED|ST_PROFILE_DEFEAT|ST_PROFILE_MOON));
     assert(!progress.unlock_flags);
-    for(i=0u;i<sizeof(progress.reserved);i++)assert(!progress.reserved[i]);
+    for(i=0u;i<sizeof(progress.wins_by_level);i++)assert(!progress.wins_by_level[i]);
     assert(st_game_new(&game,156UL,2u));
     for(i=0u;i<sizeof(game.career_extension);i++)assert(!game.career_extension[i]);
     game.career_extension[15]=0x42u;
     st_save_store_slots(ram,&game);
     assert(st_save_load_slots(&restored,ram) && restored.career_extension[15]==0x42u);
     assert(st_save_load_progress_slots(&progress,ram) && progress.completed==6u);
+}
+static void test_lifetime(void){
+    STProfileProgress progress;
+    uint16_t i;
+    memset(ram,0,sizeof(ram));
+    st_scores_clear(&scores);
+    assert(st_game_new(&game,155UL,2u));
+    memset(game.career_extension+3,0x5a,13u);
+    game.cargo[ST_GOOD_WATER]=4u;
+    game.cost_basis[ST_GOOD_WATER]=80u;
+    game.sell_price[ST_GOOD_WATER]=40u;
+    assert(st_game_sell(&game,ST_GOOD_WATER,0u)==ST_TRADE_NONE);
+    assert(!st_lifetime_read(&game,ST_MARGIN));
+    assert(st_game_sell(&game,ST_GOOD_WATER,2u)==ST_TRADE_OK);
+    assert(st_lifetime_read(&game,ST_MARGIN)==40u);
+    game.credits=ST_MAX_CREDITS-5u;
+    assert(st_game_sell(&game,ST_GOOD_WATER,2u)==ST_TRADE_OK);
+    assert(st_lifetime_read(&game,ST_MARGIN)==5u);
+    st_lifetime_sale(&game,0u,80u);
+    st_save_store_slots(ram,&game);
+    assert(st_save_load_slots(&restored,ram));
+    assert(st_lifetime_read(&restored,ST_MARGIN)==(uint32_t)-75);
+    st_lifetime_sale(&game,0u,UINT32_MAX);
+    assert(st_lifetime_read(&game,ST_MARGIN)==0x80000000UL);
+    st_lifetime_sale(&game,UINT32_MAX,0u);
+    st_lifetime_sale(&game,1u,0u);
+    assert(st_lifetime_read(&game,ST_MARGIN)==INT32_MAX);
+    memset(game.lifetime+ST_VOYAGES,255,6u);
+    st_lifetime_increment(&game,ST_VOYAGES);
+    st_lifetime_increment(&game,ST_SHIPS_BOUGHT);
+    assert(st_lifetime_read(&game,ST_VOYAGES)==UINT32_MAX);
+    assert(st_lifetime_read(&game,ST_SHIPS_BOUGHT)==UINT16_MAX);
+    assert(st_lifetime_read(&game,ST_MARGIN)==INT32_MAX);
+
+    for(i=3u;i<sizeof(game.career_extension);i++){
+        assert(game.career_extension[i]==0x5a && restored.career_extension[i]==0x5a);
+    }
+
+    for(i=0u;i<256u;i++){
+        game.game_over=0u;
+        st_save_store_slots(ram,&game);
+        game.campaign.moon_bought=1u;
+        game.current=ST_EVENT_UTOPIA;
+        assert(st_career_finish(&game,&scores,ST_CAREER_CHARTERED));
+        st_save_store_profile_slots(ram,&game,&scores);
+        st_save_store_profile_slots(ram,&game,&scores);
+    }
+    assert(st_save_load_progress_slots(&progress,ram));
+    assert(progress.wins_by_level[2]==255u && progress.moon_victories==256u);
+    assert(!progress.wins_by_level[1] && !progress.wins_by_level[3]);
 }
 static void test_names(void){
     char name[ST_SCORE_MAX_NAME+1u]="COMMANDER";
@@ -353,6 +404,7 @@ int main(void){
     test_preview_charter();
     test_trade_and_retire();
     test_permanent_progress();
+    test_lifetime();
     test_names();
     test_captain_legacy();
     puts("PASS: retire and record defeats once, preserve results, permanent progression, recover interrupted saves");

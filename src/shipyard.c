@@ -6,6 +6,7 @@
  * Src/Shipyard.c. (C) Pieter Spronck 2000-2005; GPL-2.0-or-later.
  * Ship purchases settle cargo and ordinary equipment in the trade-in.
  */
+#include "lifetime.h"
 #include "game.h"
 #ifdef ST_CHALLENGE_LAB
 #include "challenge_lab.h"
@@ -217,6 +218,7 @@ uint8_t st_game_purchase_ship_selected(STGame *g,uint8_t next,uint8_t keep) ST_G
     else g->credits+=(uint32_t)(-delta);
     st_tribbles_set(g,0u);
     st_scarab_ship_replaced(g);
+    st_lifetime_increment(g,ST_SHIPS_BOUGHT);
     g->ship_type=next;
     g->hull=st_shiptypes[next].hull_strength;
     memset(g->cargo,0,sizeof(g->cargo));

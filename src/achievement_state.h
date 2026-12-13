@@ -12,10 +12,11 @@ typedef struct { const char *title,*requirement; uint8_t hidden,story; } STAchie
 #ifndef __SDCC
 extern const STAchievementInfo st_ach_catalog[ST_ACH_COUNT];
 #endif
-enum { ST_LEGACY_NONE, ST_LEGACY_OFFER, ST_LEGACY_ACCEPTED, ST_LEGACY_REPORT, ST_LEGACY_DONE };
+enum { ST_LEGACY_NONE, ST_LEGACY_OFFER, ST_LEGACY_ACCEPTED, ST_LEGACY_REPORT, ST_LEGACY_DONE, ST_LEGACY_EXPIRED };
+#define ST_LEGACY_JUMPS 3u
 typedef struct {
     char name[ST_SCORE_MAX_NAME+1u];
-    uint8_t fact,ending,origin,target,phase,read;
+    uint8_t fact,ending,origin,target,phase,read,jumps;
 } STLegacyAssignment;
 typedef struct {
     uint8_t profile[ST_ACH_MASK_BYTES],career[ST_ACH_MASK_BYTES],new_this_career[ST_ACH_MASK_BYTES];

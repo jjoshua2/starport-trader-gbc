@@ -721,7 +721,8 @@ def assert_quest_panel(p,rows):
     assert attrs[2]==bytes([10])*20 and attrs[15]==bytes([9])*20
     assert attrs[17]==bytes([6])*20
     assert p.memory[0,0x9800+32*17+14]==96
-    assert re.fullmatch(r"Page \d+/\d+  \d+ quests",rows[15]),rows
+    count=re.fullmatch(r"Page \d+/\d+  (\d+) (quests?)",rows[15])
+    assert count and count[2]==("quest" if count[1]=="1" else "quests"),rows
     assert rows[17] in ("A: Track B: Back","A: Untrack B: Back","B: Back"),rows
     def pattern(tile,bank=0):
         address=glyph_address(p,tile)

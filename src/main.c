@@ -11,6 +11,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "profile_carry.h"
 #include "game.h"
 #include "recovery.h"
 #include "career.h"
@@ -309,8 +310,7 @@ static void maybe_service_tip(void){
     }
 }
 static void start_new(void){
-    uint16_t preferences=ST_PREF_DEFAULT;
-    uint8_t leave_empty=0u,combat_options=0u,service_tips=0u;
+    STProfileCarry profile;
 #ifdef ST_ACHIEVEMENT_REVIEW
     uint8_t choice=st_main_setup_choice;
     st_refresh_setup_limits();
@@ -330,14 +330,7 @@ static void start_new(void){
     cls();
     gotoxy(0,5);printf("Creating galaxy...");
     loading_speed(1u);
-    if(st_main_saved_game_status){
-        uint8_t restored=st_sram_load(&st_main_game);
-        if(restored){
-            preferences=st_main_game.preferences;leave_empty=st_main_game.leave_empty;combat_options=st_main_game.combat_options;
-            service_tips=st_main_game.career_extension[ST_SERVICE_TIP_BYTE];
-            if(restored==ST_RESTORE_RECOVERED)st_sram_load_scores(&st_main_scores);
-        }
-    }
+    st_profile_capture(&profile);
     st_name_picker_prepare(st_main_setup_name,ticks,st_main_saved_game_status);
 #ifdef ST_ACHIEVEMENT_REVIEW
     if(st_ach_live_create_mode(&st_main_game,choice?setup_scenario_seed:ticks ^ 0xBEEF1234UL,
@@ -347,8 +340,7 @@ static void start_new(void){
     if(st_game_new_commander(&st_main_game,ticks ^ 0xBEEF1234UL,st_main_setup_difficulty,
           st_main_setup_skills[0],st_main_setup_skills[1],st_main_setup_skills[2],st_main_setup_skills[3])){
 #endif
-        st_main_game.preferences=preferences;st_main_game.leave_empty=leave_empty;st_main_game.combat_options=combat_options;
-        st_main_game.career_extension[ST_SERVICE_TIP_BYTE]=service_tips;st_main_resume_failed=0u;
+        st_profile_apply(&profile);st_main_resume_failed=0u;
 #ifndef ST_ACHIEVEMENT_REVIEW
         (void)st_career_copy_name(st_main_game.commander_name,st_main_setup_name);
 #endif
@@ -737,7 +729,11 @@ static void press(uint8_t key){
         }
         return;
     }
-    if(st_main_page==PAGE_STATS){if(key & J_B){st_main_page=PAGE_CAREER;draw();}return;}
+    if(st_main_page==PAGE_LIFETIME){if(key&(J_B|J_LEFT)){st_main_page=PAGE_STATS;draw();}return;}
+    if(st_main_page==PAGE_STATS){
+        if(key&(J_B|J_RIGHT)){st_main_page=key&J_B?PAGE_CAREER:PAGE_LIFETIME;draw();}
+        return;
+    }
     if(st_main_page==PAGE_CAREER || st_main_page==PAGE_RETIRE){
         if(st_main_page==PAGE_CAREER && (key & J_RIGHT)){st_main_page=PAGE_STATS;draw();return;}
         if(key & J_B)st_main_page=st_main_page==PAGE_CAREER ? PAGE_HUB : PAGE_CAREER;
@@ -1400,7 +1396,7 @@ static uint8_t port_exit_allowed(void){
     case PAGE_SHIP:case PAGE_SHIP_LIST:case PAGE_SHIP_CONFIRM:
     case PAGE_GEAR_LIST:case PAGE_GEAR_CONFIRM:case PAGE_GEAR_SELL:case PAGE_GEAR_SELL_CONFIRM:
     case PAGE_BANK:case PAGE_BANK_AMOUNT:case PAGE_COVERAGE:
-    case PAGE_CAREER:case PAGE_RETIRE:case PAGE_STATS:
+    case PAGE_CAREER:case PAGE_RETIRE:case PAGE_STATS:case PAGE_LIFETIME:
     case PAGE_PORT_REPORT:case PAGE_CREW:case PAGE_SPECIAL:
     case PAGE_QUEST_LOG:case PAGE_NEWS:case PAGE_ROSTER:case PAGE_TRACK:
     case PAGE_FLIGHT_OPTIONS:case PAGE_EQUIPMENT_OVERVIEW:
