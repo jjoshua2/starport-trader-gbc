@@ -366,6 +366,10 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
                      !strcmp(type,"--campaign-ahab")?ST_ENC_AHAB:ST_ENC_MARIE;
         game.days=11u;game.ship_type=9u;game.hull=200u;game.fuel=14u;
         game.shield[0]=1;game.shield_strength[0]=200u;
+        if(kind==ST_ENC_AHAB){
+            game.commander_pilot=9u;game.commander_fighter=1u;
+            st_crew_refresh(&game);
+        }
         game.rare_seen=(uint8_t)(1u<<(kind-ST_ENC_MARIE));
         game.encounter.active=1u;game.encounter.kind=kind;
         s->opponent.kind=kind;s->opponent.ship.ship_type=kind==ST_ENC_BOTTLE_GOOD?14u:9u;

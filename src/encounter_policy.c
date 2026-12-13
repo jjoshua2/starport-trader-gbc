@@ -38,6 +38,8 @@ uint8_t st_game_encounter_needs_confirmation(const STGame *g,uint8_t action) ST_
     uint8_t kind=g->encounter.kind,inspection;
     if(!g->encounter.active || s->phase!=ST_ENC_ACTIVE)return 0u;
     inspection=(uint8_t)(kind==ST_ENC_POLICE && !s->hostile && !s->opponent_fleeing && !s->police_pass);
+    if(action==ST_ENC_ACTION_SURRENDER)return st_game_encounter_can_surrender(g);
+    if(action==ST_ENC_ACTION_MEET)return kind>=ST_ENC_AHAB && kind<=ST_ENC_HUIE && !s->hostile;
     if(action==ST_ENC_ACTION_INSPECT)
         return inspection && (g->cargo[ST_GOOD_BLASTERS] || g->cargo[ST_GOOD_CRYSTALS] ||
                               g->wild.status==1u || st_reactor_active(g));

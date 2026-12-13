@@ -481,6 +481,7 @@ def capture_reactor_outcomes(atlas):
             if action == "warp":
                 open_hub_option(p, "GALAXY MAP")
                 press(p, "a")
+                require(p, "MELTDOWN THIS WARP!")
             elif action == "pass":
                 require(p, "SPACE ENCOUNTER")
                 focus_encounter_option(p, "PASS")
@@ -634,6 +635,8 @@ def capture_details(atlas):
         press(p, "a", settle=1200)
         press(p, "down")
         require(p, "> MEET CAPTAIN")
+        press(p, "a")
+        require(p, "A ACCEPT? B CANCEL")
         atlas.effect(p, "training", "a", "Captain Ahab teaches a skill", envelope=0x44)
         assert hub_state(p) is not None, screen_lines(p)
     for fixture, name, menu, result, patch in (
@@ -651,7 +654,7 @@ def capture_details(atlas):
                 press(p, "a")
                 rows = screen_lines(p)
                 assert rows[11:13] == ["Fine 250 cr", "A ACCEPT? B CANCEL"], rows
-            elif name == "bribe":
+            elif name in ("bribe", "ransom"):
                 press(p, "a")
                 assert screen_lines(p)[12].endswith("B CANCEL")
             atlas.effect(p, name, "a", result, envelope=patch)
@@ -790,6 +793,8 @@ def capture_effects(atlas):
         press(p, "a", settle=1200)
         require(p, "PIRATE SHIP")
         focus_encounter_option(p, "SURRENDER CARGO")
+        press(p, "a")
+        require(p, "A ACCEPT? B CANCEL")
         atlas.effect(p, "pirate-surrender", "a", "Actual cargo surrender to a pirate", envelope=0x54)
         require(p, "Cargo surrendered")
         assert hub_state(p) == (1000, 0), screen_lines(p)

@@ -8,6 +8,15 @@
 #pragma bank 3
 #endif
 #include "encounter_session.h"
+#ifdef ST_CHALLENGE_LAB
+#include "challenge_lab.h"
+#define ST_PATROL_RANGE(n) st_lab_patrol_range(n)
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+#include "scenario_rules.h"
+#define ST_PATROL_RANGE(n) (scenario==ST_RULE_POLICE?(n)/2u:(n))
+#else
+#define ST_PATROL_RANGE(n) (n)
+#endif
 #include <string.h>
 
 static STAttackRules attack_rule(uint8_t difficulty,uint8_t is_player,
@@ -61,6 +70,12 @@ uint8_t st_enc_session_civilian(STEncounterSession *s,uint16_t reputation,
 }
 uint8_t st_enc_session_patrol(STEncounterSession *s,uint16_t reputation,
     uint8_t player_cloak,uint8_t *inspected,STEncounterRoll roll,void *rng) ST_SESSION_BANKED {
+#ifdef ST_ACHIEVEMENT_REVIEW
+    return st_enc_session_patrol_rule(s,reputation,player_cloak,inspected,roll,rng,ST_RULE_CLASSIC);
+}
+uint8_t st_enc_session_patrol_rule(STEncounterSession *s,uint16_t reputation,
+    uint8_t player_cloak,uint8_t *inspected,STEncounterRoll roll,void *rng,uint8_t scenario) ST_SESSION_BANKED {
+#endif
     uint8_t enemy_cloak=opponent_cloaked(s);
     /* Traveler.c: a cloak works only against a weaker engineer.
      * An unarmed patrol's tentative disposition in Palm is overwritten by
@@ -75,8 +90,8 @@ uint8_t st_enc_session_patrol(STEncounterSession *s,uint16_t reputation,
                 else s->opponent_fleeing=1u;
             }
         }else if((s->police_record<0 && !*inspected) ||
-                 (s->police_record<5 && roll(rng,(uint16_t)(12u-s->difficulty))==0u && !*inspected) ||
-                 (s->police_record>=5 && roll(rng,40u)==1u && !*inspected)){
+                 (s->police_record<5 && roll(rng,ST_PATROL_RANGE((uint16_t)(12u-s->difficulty)))==0u && !*inspected) ||
+                 (s->police_record>=5 && roll(rng,ST_PATROL_RANGE(40u))==1u && !*inspected)){
             s->police_pass=0u;*inspected=1u;
         }
     }

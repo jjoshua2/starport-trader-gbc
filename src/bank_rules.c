@@ -5,7 +5,12 @@
  * This is pure backend logic, not yet connected to game state/UI.
  */
 #ifdef __SDCC
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* Share the review cartridge's economy bank with trade_screen. */
+#pragma bank 94
+#else
 #pragma bank 1
+#endif
 #endif
 #include "bank_rules.h"
 #include <stdint.h>

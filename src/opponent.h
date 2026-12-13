@@ -15,6 +15,9 @@
 
 typedef struct {
     uint8_t kind, difficulty, politics;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    uint8_t scenario;
+#endif
     uint32_t player_worth;
     int16_t police_record;
     uint8_t wild_aboard;

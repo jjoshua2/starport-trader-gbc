@@ -188,16 +188,16 @@ ifneq (,$(filter $(ROM_BANKS),128 256))
 override GBC_CPPFLAGS += -DST_NEWS_FULL_ART
 endif
 ROM = build/starport-trader-preview.gbc
-GAME_SOURCES = src/original_market.c src/galaxy.c src/galaxy_start.c src/quest_seed.c src/quest_scan.c src/game.c src/bank_rules.c \
+GAME_SOURCES = src/lifetime.c src/original_market.c src/galaxy.c src/galaxy_start.c src/quest_seed.c src/quest_scan.c src/game.c src/bank_rules.c \
     src/encounter_game.c src/encounter_trade.c src/encounter_policy.c src/encounter_rules.c src/opponent.c src/encounter_session.c src/arrival.c \
     src/ship_catalog.c src/shipyard.c src/service_quote.c src/crew.c src/recovery.c src/campaign.c src/news.c src/news_personal.c src/mercenary.c src/cargo_quests.c src/trade_screen.c src/boss_quests.c src/experiment.c src/rare_encounters.c
 PROFILE_SOURCES = $(GAME_SOURCES) src/save_codec.c src/score_rules.c src/career.c
-CAREER_ROUTE_SOURCES = src/map_projection.c tests/career_route.c
+CAREER_ROUTE_SOURCES = src/map_projection.c src/quest_targets.c tests/career_route.c
 CAREER_REPLAY_PLANNER = build/career-replay-planner
 PYTHON ?= python3
 .PHONY: all test test-emulator-parallel profile-startup test-quest-hash-parity test-rng-register-latency test-start-grid-latency test-quest-distance-latency test-rng-latency test-career-replay test-preview-career clean reference-check
 all: $(ROM)
-$(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy_start.c src/galaxy.h src/galaxy_grid.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/local_chart_font_data.c src/local_chart_font_data.h src/local_chart.c src/local_chart.h src/local_chart_pack.h src/local_chart_raster.c src/local_chart_raster.h src/local_chart_prepare.c src/local_chart_prepare.h src/local_chart_cache.c src/local_chart_cache.h src/local_chart_markers.c src/local_chart_markers.h src/local_chart_font.h src/ui_font_tiles.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
+$(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy_start.c src/galaxy.h src/galaxy_grid.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/quest_targets.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/local_chart_font_data.c src/local_chart_font_data.h src/local_chart.c src/local_chart.h src/local_chart_pack.h src/local_chart_raster.c src/local_chart_raster.h src/local_chart_prepare.c src/local_chart_prepare.h src/local_chart_cache.c src/local_chart_cache.h src/local_chart_markers.c src/local_chart_markers.h src/local_chart_font.h src/ui_font_tiles.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
 	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" $(GBC_CPPFLAGS) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo$(ROM_BANKS) -Wm-ya4 -o $(ROM) $(filter %.c,$^)
 # Reusing one output across ordinary and historical test targets must not
@@ -211,9 +211,25 @@ $(ROM).build-config: FORCE_ROM_CONFIG
 	@printf '%s\n' "$(LCC)" $(GBC_CPPFLAGS) -Wm-yo$(ROM_BANKS) > "$@.tmp"
 	@if cmp -s "$@.tmp" "$@"; then rm "$@.tmp"; else mv -f "$@.tmp" "$@"; fi
 $(ROM): $(ROM).build-config scripts/build_gbc.py Makefile
-$(ROM): src/arrival.c src/encounter_policy.c src/encounter_trade.c
+# Actual title/career/menu and SRAM integration review build. Never silently
+# enable the incomplete achievement event wiring in the ordinary game.
+ifeq ($(ACHIEVEMENT_REVIEW),1)
+ifneq ($(ROM_BANKS),256)
+$(error ACHIEVEMENT_REVIEW requires ROM_BANKS=256)
+endif
+override GBC_CPPFLAGS += -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW
+# Separate data banks for the two sets of five 160x48 panoramas.
+# These temporary C sources are compiled directly into the review ROM.
+build/brief_%.c: scripts/build_briefings.py
+	@mkdir -p build
+	$(PYTHON) $< $* $@
+$(ROM): src/achievement_brief.c build/brief_classic.c build/brief_challenge.c
+$(ROM): src/achievement_explore.c src/achievement_explore.h src/achievement_explore_gb.c
+$(ROM): src/achievement_state.c src/achievement_state.h src/achievement_catalog.h src/achievement_catalog.def src/achievement_save.c src/achievement_save.h src/achievement_ui.c src/achievement_ui.h src/achievement_skin.c src/achievement_skin.h src/achievement_badges.c src/achievement_ui_gb.c src/achievement_ui_gb.h src/achievement_live.c src/achievement_live.h src/achievement_browser_gb.c src/achievement_notice_gb.c src/achievement_controller.c src/achievement_controller.h src/achievement_legacy.c src/achievement_legacy.h src/achievement_legacy_gb.c src/achievement_rank.c src/achievement_rank.h src/achievement_rank_gb.c
+endif
+$(ROM): src/lifetime.c src/lifetime.h src/lifetime_ui.c src/profile_carry.c src/profile_carry.h src/arrival.c src/encounter_policy.c src/encounter_trade.c
 $(ROM): src/audio.c src/audio.h src/audio_score.h src/main_screen.h src/main_render.c
-$(ROM): src/encounter_ui.c src/encounter_ui.h src/wram_copy.h
+$(ROM): src/encounter_ui.c src/combat_options_ui.c src/encounter_ui.h src/wram_copy.h
 ifneq (,$(findstring -DST_WIDE_DIRECT_DMA,$(GBC_CPPFLAGS)))
 # The data-only bank-17 module precedes the renderer in link order.
 $(ROM): src/battle_wide_data.c
@@ -248,7 +264,7 @@ $(ROM): src/station.c src/panels.c src/panel_draw.h src/station_tiles.h src/dril
 $(ROM): src/genesis.c src/genesis_tiles.h src/approach.h src/approach.c src/sunset_tiles.h
 $(ROM): src/flight_help.c src/flight_practice.c src/flight_practice.h src/story_frame.c src/story_frame.h
 $(ROM): src/dry_dock.c src/dry_dock_tiles.h src/dry_dock_font.h
-$(ROM): src/terminal_details.c src/terminal_trim.h src/port_ui.c src/port_ui.h src/port_report_tiles.h src/bank_ui.c src/bank_ui.h src/finance_art.c src/bank_hall_tiles.h src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h src/service_tip_ui.c src/ui_font.h
+$(ROM): src/save_prompt.c src/terminal_details.c src/terminal_trim.h src/port_ui.c src/port_ui.h src/port_report_tiles.h src/bank_ui.c src/bank_ui.h src/finance_art.c src/bank_hall_tiles.h src/ui_colors.c src/ui_colors.h src/service_quote.c src/service_quote.h src/service_ui.c src/service_ui.h src/service_tip_ui.c src/ui_font.h
 ifneq (,$(findstring -DST_UI_FONT_PREVIEW,$(GBC_CPPFLAGS)))
 $(ROM): src/ui_font.c src/ui_font_tiles.h
 endif
@@ -304,6 +320,9 @@ TEST_BINARIES := \
 	build/test_trader_spread \
 	build/test_commander \
 	build/test_captain_names \
+	build/test_achievement_lab \
+	build/test_achievement_save \
+	build/test_achievement_experience \
 	build/test_map_projection \
 	build/test_local_raster \
 	build/test_live_encounter \
@@ -399,7 +418,7 @@ build/test_commander: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_commander.o
 build/test_captain_names: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/captain_names.o $(TEST_OBJDIR)/tests/test_captain_names.o
 	$(CC) $(CFLAGS) $^ -o $@
 
-build/test_map_projection: $(GAME_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/tests/test_map_projection.o
+build/test_map_projection: $(GAME_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/quest_targets.o $(TEST_OBJDIR)/tests/test_map_projection.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_local_raster: tests/test_local_raster.c src/local_chart_raster.c $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/original_market.o $(TEST_HEADERS)
@@ -420,7 +439,7 @@ build/test_gadget_integration: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_gadg
 build/test_score_rules: $(TEST_OBJDIR)/score_rules.o $(TEST_OBJDIR)/tests/test_score_rules.o
 	$(CC) $(CFLAGS) $^ -o $@
 
-build/test_career: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/tests/career_route.o $(TEST_OBJDIR)/tests/test_career.o
+build/test_career: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/quest_targets.o $(TEST_OBJDIR)/tests/career_route.o $(TEST_OBJDIR)/tests/test_career.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 build/test_recovery: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_recovery.o
@@ -549,6 +568,58 @@ endif
 PLAYTHROUGH_ARGS ?= --seeds 50 --max-voyages 300 --max-days 500
 build/test_playthrough: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_playthrough.o
 	$(CC) $(CFLAGS) $^ -o $@
+ACHIEVEMENT_LAB_FILES = src/achievement_state.c src/achievement_state.h src/achievement_save.c src/achievement_save.h src/achievement_rank.c src/achievement_rank.h tests/achievement_lab.h src/achievement_catalog.h src/achievement_catalog.def
+build/test_achievement_lab: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_achievement_lab.c tests/achievement_practice.c tests/practice_host/gb/gb.h tests/practice_host/gb/cgb.h tests/practice_host/gbdk/console.h src/flight_practice.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_LAB -Wno-unknown-pragmas -Itests/practice_host $(filter-out src/flight_practice.c,$(filter %.c,$^)) -o $@
+
+build/test_playthrough-achievements: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_playthrough.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_LAB $(filter %.c,$^) -o $@
+# Isolated host-only lab; never share objects with the ordinary test or ROM.
+# Private expanded codec; neither target can be linked into the ROM.
+build/test_achievement_save: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_achievement_save.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
+
+ACHIEVEMENT_UI_FILES = src/achievement_ui.c src/achievement_ui.h src/achievement_skin.c src/achievement_skin.h src/achievement_badges.c src/achievement_catalog.h src/achievement_catalog.def
+ACHIEVEMENT_LEGACY_FILES = src/achievement_legacy.c src/achievement_legacy.h
+ACHIEVEMENT_EXPERIENCE_FILES = $(ACHIEVEMENT_LEGACY_FILES) tests/achievement_experience.c tests/achievement_experience.h $(ACHIEVEMENT_UI_FILES)
+build/test_achievement_ui: $(ACHIEVEMENT_UI_FILES) tests/test_achievement_ui.c
+	mkdir -p build
+	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@
+
+# Real GBDK renderer with a disposable fixture, not a shipping ROM.
+build/achievement-ui-review.gbc: $(ACHIEVEMENT_UI_FILES) src/achievement_ui_gb.c src/achievement_ui_gb.h src/ui_colors.c src/ui_colors.h src/ui_font.c src/ui_font.h src/ui_font_tiles.h src/audio.c src/audio.h src/ui_input.h tests/achievement_ui_rom.c
+	mkdir -p build
+	$(LCC) -Isrc -DST_ACHIEVEMENT_UI_FIXTURE -Wm-yC -Wm-yt0x19 -Wm-yo128 -o $@ $(filter %.c,$^)
+
+# Banked rules and CRC codec exercised on actual emulated MBC5 SRAM.
+build/achievement-core-review.gbc: src/save_crc_table.c src/achievement_controller.c src/achievement_controller.h src/map_projection.c src/quest_targets.c $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_LEGACY_FILES) src/sram_gb.c src/sram_gb.h tests/achievement_core_rom.c $(TEST_HEADERS)
+	mkdir -p build
+	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" -Isrc -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW -Wl-m -Wm-yC -Wm-yt0x1B -Wm-yo128 -Wm-ya4 -o $@ $(filter %.c,$^)
+
+build/test_achievement_sram: $(PROFILE_SOURCES) src/map_projection.c src/quest_targets.c src/achievement_explore.c src/achievement_explore.h $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_UI_FILES) $(ACHIEVEMENT_LEGACY_FILES) src/sram_gb.c src/sram_gb.h src/achievement_live.c src/achievement_live.h src/achievement_controller.c src/achievement_controller.h tests/test_achievement_sram.c tests/achievement_sram_host/gb/gb.h $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW -Itests/achievement_sram_host $(filter %.c,$^) -o $@
+build/test_achievement_sram: src/profile_carry.c src/profile_carry.h
+
+build/test_achievement_experience: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_EXPERIENCE_FILES) tests/test_achievement_experience.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
+
+build/achievement-browser: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_EXPERIENCE_FILES) tests/achievement_browser.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
+
+build/test_playthrough-achievements-persist: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_playthrough.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_LAB -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
+
+build/test_playthrough-challenge-achievements: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_playthrough.c tests/challenge_lab.c $(TEST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_CHALLENGE_LAB -DST_ACHIEVEMENT_LAB -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
+
 # Isolated host-only lab; never share objects with the ordinary test or ROM.
 build/test_playthrough-lab: $(PROFILE_SOURCES) tests/test_playthrough.c tests/challenge_lab.c $(TEST_HEADERS)
 	mkdir -p build
@@ -573,7 +644,7 @@ build/test_playthrough-sanitize: $(PROFILE_SOURCES) tests/test_playthrough.c $(T
 test-playthrough-sanitize: build/test_playthrough-sanitize
 	./build/test_playthrough-sanitize $(PLAYTHROUGH_ARGS)
 
-build/test_live_profiles: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/tests/career_route.o $(TEST_OBJDIR)/tests/test_live_profiles.o
+build/test_live_profiles: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/quest_targets.o $(TEST_OBJDIR)/tests/career_route.o $(TEST_OBJDIR)/tests/test_live_profiles.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 # Directed geometry and timed-quest feasibility, independent of play policies.

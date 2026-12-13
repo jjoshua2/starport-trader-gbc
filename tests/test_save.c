@@ -53,9 +53,13 @@ static void test_compact_stock(void){
     /* An eighth overflowing world is outside the proven gameplay bound.
      * Never publish a truncated save or destroy the newest valid record. */
     g.galaxy.systems[1].stock[0]=256u;
-    st_save_store_slots(save_ram,&g);
+    assert(!st_save_store_slots(save_ram,&g));
     assert(!st_save_slot_valid(save_ram+ST_SAVE_SLOT_BYTES,0));
     assert(st_save_load_slots(&restored,save_ram) && restored.galaxy.systems[0].stock[0]==UINT16_MAX);
+    g.galaxy.systems[1].stock[0]=0u;
+    assert(st_save_store_slots(save_ram,&g));
+    assert(st_save_load_slots(&restored,save_ram) && !memcmp(&g,&restored,sizeof(g)));
+    save_ram[ST_SAVE_SLOT_BYTES]=0u;
     /* Even a structurally malformed row with a recalculated CRC must not
      * index beyond the galaxy array. */
     save_ram[offset]=ST_SYSTEMS+1u;

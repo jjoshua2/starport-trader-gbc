@@ -25,6 +25,9 @@
 #include "dock_hull.h"
 #include "shipyard_ui.h"
 #include "sram_gb.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "achievement_live.h"
+#endif
 #include "galaxy_render.h"
 #include "local_chart.h"
 #include "local_chart_cache.h"
@@ -123,6 +126,14 @@ void st_main_draw(void) ST_MAIN_BANKED {
     uint8_t terminal_resident=market_terminal_resident;
     market_terminal_resident=0u;
 #endif
+    /* Resolve after Continue and mission transitions. During an encounter
+     * the destination can be temporarily unavailable, so retain its ID. */
+    if(st_main_page==PAGE_HUB || st_main_page==PAGE_QUEST_LOG || st_main_page==PAGE_MAP){
+        if(st_main_game.career_extension[ST_QUEST_PIN_BYTE]){
+            st_main_tracked_world=st_map_pinned_world(&st_main_game);
+            if(st_main_tracked_world==ST_SYSTEMS)st_main_game.career_extension[ST_QUEST_PIN_BYTE]=0u;
+        }else st_main_tracked_world=ST_SYSTEMS;
+    }
     /* Gear pages and installed equipment write patterns only to BG0.
      * Showroom art (generator limit <128) replaces low BG1
      * tiles. Reload those even on a successful trade to show the new hull.
@@ -158,6 +169,9 @@ void st_main_draw(void) ST_MAIN_BANKED {
     )st_audio_set_scene(st_main_game.game_over==ST_CAREER_CHARTERED ? ST_MUSIC_VICTORY :
                         st_main_game.game_over==ST_CAREER_RETIRED ? ST_MUSIC_RETIREMENT : ST_MUSIC_DEFEAT);
     else if(st_main_page==PAGE_TITLE || st_main_page==PAGE_SETUP || st_main_page==PAGE_NAME ||
+#ifdef ST_ACHIEVEMENT_REVIEW
+            st_main_page==PAGE_NG_RANKINGS || st_main_page==PAGE_BONUS_CONFIRM || st_main_page==PAGE_CHALLENGE_CONFIRM || st_main_page==PAGE_LEVEL_GUIDE ||
+#endif
             st_main_page==PAGE_RANKINGS || st_main_page==PAGE_SLOT_SELECT ||
             (st_main_page==PAGE_RESTART && (st_main_restart_origin==PAGE_TITLE || st_main_restart_origin==PAGE_SETUP)))
         st_audio_set_scene(ST_MUSIC_TITLE);
@@ -319,12 +333,40 @@ void st_main_draw(void) ST_MAIN_BANKED {
     if(st_main_page==PAGE_FLIGHT_HELP){st_draw_flight_help(&st_main_game);return;}
     if(st_main_page==PAGE_SETUP){
         st_draw_setup(st_main_setup_skills,st_main_setup_difficulty,st_main_setup_selection,st_main_setup_points_remaining(),st_main_setup_name);
+#ifndef ST_ACHIEVEMENT_REVIEW
+        /* Only the illustrated editor has a visor for the glint. */
         st_cinematic_detail(ST_DETAIL_PILOT);
+#endif
         return;
     }
     if(st_main_page==PAGE_NAME){st_draw_name_editor();return;}
     if(st_main_page==PAGE_SLOT_SELECT){st_draw_save_slots(st_main_slot_cursor);return;}
     if(st_main_page==PAGE_RANKINGS){st_sram_load_all_scores(&st_main_scores);st_draw_rankings(&st_main_scores);return;}
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_main_page==PAGE_NG_RANKINGS){st_ach_draw_ng_rankings();return;}
+    if(st_main_page==PAGE_CHALLENGE_CONFIRM || st_main_page==PAGE_LEVEL_GUIDE){st_draw_challenge_brief();return;}
+    if(st_main_page==PAGE_BONUS_CONFIRM){
+        uint8_t remaining=st_main_setup_points_remaining();
+        uint8_t used=(uint8_t)(st_main_setup_budget-remaining);
+        st_ui_colors_begin(0u);
+        gotoxy(0u,0u);printf("UNUSED SKILL POINTS");st_ui_color_row(0u,ST_UI_HEADING);
+        gotoxy(0u,3u);printf("Used: %u/%u",(unsigned)used,(unsigned)st_main_setup_budget);
+        gotoxy(0u,4u);printf("%u point%s unused",(unsigned)remaining,remaining==1u?"":"s");
+        st_ui_color_row(4u,ST_UI_CAUTION);
+        gotoxy(0u,6u);printf("Start without them?");
+        if(used==20u && st_main_setup_difficulty==4u && st_main_setup_choice==ST_SETUP_CLASSIC){
+            gotoxy(0u,8u);printf("THE PURIST");st_ui_color_row(8u,ST_UI_GOOD);
+            gotoxy(0u,9u);printf("Eligible: win on");
+            gotoxy(0u,10u);printf("Impossible with 20");
+            gotoxy(0u,11u);printf("starting points.");
+        }else{
+            gotoxy(0u,8u);printf("Bonus points stay");
+            gotoxy(0u,9u);printf("available next run.");
+        }
+        st_draw_setup_action_footer(ST_SETUP_FOOTER_UNUSED);
+        return;
+    }
+#endif
     if(st_main_page==PAGE_RESTART){
         st_draw_replacement(st_sram_selected_slot()+1u);
         return;
@@ -335,6 +377,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
         st_cinematic_detail(ST_DETAIL_SHOWROOM);
         return;
     }
+    if(st_main_page==PAGE_LIFETIME){st_draw_lifetime(&st_main_game);return;}
     if(st_main_page!=PAGE_SHIP)header();
     if(st_main_page==PAGE_SERVICE_TIP){st_draw_service_tip(&st_main_game,st_main_tip_yes);return;}
     if(st_main_page==PAGE_SERVICE){st_draw_service(&st_main_game,st_main_service_choice,st_main_service_done);return;}
@@ -343,7 +386,21 @@ void st_main_draw(void) ST_MAIN_BANKED {
     if(st_main_page==PAGE_SPECIAL){st_draw_campaign_event(&st_main_game,st_main_campaign_feedback);return;}
     if(st_main_page==PAGE_QUEST_LOG){st_main_quest_count=st_draw_campaign_log(&st_main_game,st_main_quest_cursor,st_main_tracked_world,&st_main_quest_world);return;}
     if(st_main_page==PAGE_TRACK){st_draw_tracking(&st_main_game,st_main_track_cursor,st_main_tracked_world);return;}
-    if(st_main_page==PAGE_NEWS){st_draw_news(&st_main_game,st_main_news_index,st_main_news_feedback);return;}
+    if(st_main_page==PAGE_NEWS){
+        st_draw_news(&st_main_game,st_main_news_index,st_main_news_feedback);
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(st_ach_live_legacy_available(&st_main_game,1u)){
+            uint8_t phase=st_ach_live_legacy_result();
+            gotoxy(0u,16u);
+            printf("%s",phase==ST_LEGACY_DONE?"SEL: JOB COMPLETE":
+                        phase==ST_LEGACY_EXPIRED?"SEL: JOB EXPIRED":"SEL: LEGACY STORY");
+        }
+#endif
+        return;
+    }
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_main_page==PAGE_LEGACY){st_ach_draw_legacy(&st_main_game);return;}
+#endif
     if(st_main_page==PAGE_ROSTER){st_draw_mercenary_roster(&st_main_game,st_main_roster_selected,st_main_roster_confirm,st_main_roster_feedback);return;}
     if(st_main_page==PAGE_ENCOUNTER){
         st_draw_encounter(&st_main_game,st_main_enc_feedback,&st_main_enc_choice,&st_main_enc_good,&st_main_drawn_encounter_round,st_main_enc_confirm,st_main_enc_last_action,st_main_enc_auto);

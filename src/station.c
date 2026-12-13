@@ -9,7 +9,7 @@
 void st_panel(uint8_t kind,uint8_t row) __banked {
     const Strip *s=station+kind;
     uint8_t x=kind==ST_BUTTONS?6u:kind==ST_SWITCHES?10u:0u;
-    /* The longest possible list ends at row 13. Clip scenery only. */
+    /* Ten objectives in the review game fill the last scenery row. */
     uint8_t rows=kind==ST_TRACKER?15u-row:s->height;
-    publish(s,x,row,10u,rows);
+    if(rows)publish(s,x,row,10u,rows);
 }

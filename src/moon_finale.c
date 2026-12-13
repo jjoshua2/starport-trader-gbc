@@ -117,3 +117,13 @@ void st_moon_finale_summary(void) __banked {
     HIDE_SPRITES;
     upload(moon_summary_tiles,ST_MOON_SUMMARY_TILES,moon_summary_map,moon_summary_attrs,8u);
 }
+
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* Summary patterns remain resident. Each map has a 32-cell stride. */
+void st_moon_summary_header(void) __banked {
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_tiles(0u,0u,32u,3u,moon_summary_attrs);
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(0u,0u,32u,3u,moon_summary_map);
+}
+#endif

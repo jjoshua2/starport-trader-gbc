@@ -30,7 +30,7 @@ SCENARIOS = (
     ('service', '--quick-service', 'Resume; SERVICE SHIP; A.', 'Fuel/repair cue.'),
     ('paper', '--news-browse', 'Resume; SELECT, SELECT, A buys newspaper.', 'Paper cue only on purchase.'),
     ('disposal', '--market-unquoted-good', 'Resume; MARKET, RIGHT, UP, SELECT, A.', 'Cargo disposal cue.'),
-    ('surrender', '--enc-action-surrender', 'Resume; choose SURRENDER CARGO; A.', 'Alert, not victory.'),
+    ('surrender', '--enc-action-surrender', 'Resume; choose SURRENDER CARGO; A twice.', 'Alert, not victory.'),
     ('police', '--enc-action-bribe-poor',
      'Resume and select OFFER BRIBE. Press A for "A BRIBE? B CANCEL", then A again. '
      'After "Action unavailable", select ALLOW INSPECTION and press A. '

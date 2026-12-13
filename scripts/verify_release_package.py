@@ -9,6 +9,7 @@ import zipfile
 
 PREFIX = "starport-trader-source/"
 PAYLOADS = ("starport-trader.gbc", "source.zip")
+REVIEW_ROM = "starport-trader-achievement-review.gbc"
 
 
 def git(*args):
@@ -20,18 +21,20 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def verify(directory, rom, commit):
+def verify(directory, rom, commit, rom_name=PAYLOADS[0]):
+    require(rom_name in (PAYLOADS[0], REVIEW_ROM), "unsupported package ROM name")
+    payloads = (rom_name, PAYLOADS[1])
     commit = git("rev-parse", "--verify", commit + "^{commit}").decode().strip()
     require((directory / "source-commit.txt").read_text().strip() == commit,
             "source-commit.txt does not identify the tested commit")
-    for name in PAYLOADS:
+    for name in payloads:
         require((directory / name).is_file(), f"missing {name}")
     expected = "".join(
         f"{hashlib.sha256((directory / name).read_bytes()).hexdigest()}  {name}\n"
-        for name in PAYLOADS
+        for name in payloads
     )
     require((directory / "SHA256SUMS").read_text() == expected, "SHA256SUMS mismatch")
-    require((directory / PAYLOADS[0]).read_bytes() == rom.read_bytes(),
+    require((directory / rom_name).read_bytes() == rom.read_bytes(),
             "packaged ROM differs from emulator-tested ROM")
 
     objects = {}
@@ -69,8 +72,9 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("--rom", required=True, type=Path)
     parser.add_argument("--commit", default="HEAD")
+    parser.add_argument("--rom-name", choices=(PAYLOADS[0], REVIEW_ROM), default=PAYLOADS[0])
     args = parser.parse_args()
-    verify(args.directory, args.rom, args.commit)
+    verify(args.directory, args.rom, args.commit, args.rom_name)
 
 
 if __name__ == "__main__":

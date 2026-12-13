@@ -13,6 +13,7 @@ enum {
 };
 void st_console_heading(uint8_t row,uint8_t heading) ST_GAME_BANKED;
 /* Only on cleared console pages. BG0 97..108, existing palette. */
+void st_console_result_rule(void) ST_GAME_BANKED;
 void st_console_rule(uint8_t row,uint8_t palette) ST_GAME_BANKED;
 /* Title-family pages only. BG1 0..79, palettes 3, 4, 6. */
 void st_registry_vista(uint8_t row) ST_GAME_BANKED;

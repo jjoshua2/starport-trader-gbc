@@ -233,12 +233,19 @@ static void market_hint(uint8_t selling){
 static void update_tab(const STGame *g,uint8_t selected,uint8_t selling,
                        const uint16_t *prices,const uint16_t *counts,uint8_t *packet){
     uint16_t previous=event_mask,bit=1u;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    (void)prices;
+#endif
     uint8_t i,*field=packet+2u*ST_TEXT_COLUMNS;
     memset(packet,0,2u*ST_TEXT_COLUMNS+10u*ST_GOODS);
     market_heading(packet,selling,g->credits);
     event_mask=0u;
     for(i=0u;i<ST_GOODS;++i,field+=10u,bit<<=1u){
+#ifdef ST_ACHIEVEMENT_REVIEW
+        market_columns(field,selling?g->sell_price[i]:st_game_port_buy_price(g,i),*counts++);
+#else
         market_columns(field,*prices++,*counts++);
+#endif
         if(st_trade_local_event(g,i,selling))event_mask|=bit;
         /* A missing quote can hide an event on just one side. Restore
          * the focused color as well as the marker when that happens. */
@@ -306,12 +313,19 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
         uint8_t row=(uint8_t)(MARKET_FIRST_ROW+i);
         uint8_t tiles[20]={0},j=2u;
 #endif
+#ifdef ST_ACHIEVEMENT_REVIEW
+        uint16_t port_price=selling?g->sell_price[i]:st_game_port_buy_price(g,i);
+#endif
         uint8_t event=st_trade_local_event(g,i,selling);
         if(event)event_mask|=(uint16_t)(1u<<i);
         tiles[0]=i==selected ? '>'-' ' : event?'!'-' ':0u;
         tiles[1]=(uint8_t)(TILE_COMMODITY+i);
         while(*name && j<10u)tiles[j++]=(uint8_t)(*name++-' ');
+#ifdef ST_ACHIEVEMENT_REVIEW
+        market_columns(tiles+10u,port_price,counts[i]);
+#else
         market_columns(tiles+10u,prices[i],counts[i]);
+#endif
 #ifdef ST_MARKET_PACKET_FAST
         row_tiles+=ST_TEXT_COLUMNS;
 #else
@@ -325,6 +339,7 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
     }
 #ifdef ST_MARKET_PACKET_FAST
     set_bkg_tiles(0u,2u,ST_TEXT_COLUMNS,ST_GOODS+2u,packet);
+#ifdef ST_MARKET_TAB_UPDATE
     /* Encode the final color ownership directly instead of painting
      * icon/event/selection spans in separate VRAM operations. */
     row_tiles=packet;
@@ -339,6 +354,22 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_tiles(0u,MARKET_FIRST_ROW,ST_TEXT_COLUMNS,ST_GOODS,packet);
     VBK_REG=VBK_TILES;
+#else
+    /* The full-erase path already has a neutral attribute plane. Publish
+     * the icon column in one pass and color only the exceptional spans. */
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_tiles(1u,MARKET_FIRST_ROW,1u,ST_GOODS,palette_for_good);
+    VBK_REG=VBK_TILES;
+    if(event_mask){
+        uint16_t bits=event_mask;
+        for(i=MARKET_FIRST_ROW;bits;++i,bits>>=1u){
+            if(bits&1u){
+                set_bkg_attribute_xy(0u,i,7u);
+                fill_bkg_rect_attributes(10u,i,5u,1u,7u);
+            }
+        }
+    }
+#endif
 #endif
     icons_active=ICONS_MARKET;
     market_selected=selected;
@@ -346,7 +377,7 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
     fill_bkg_rect_attributes(0u,0u,20u,1u,1u);
     fill_bkg_rect_attributes(0u,2u,20u,2u,1u);
     fill_bkg_rect_attributes(0u,14u,20u,1u,1u);
-#ifndef ST_MARKET_PACKET_FAST
+#ifndef ST_MARKET_TAB_UPDATE
     market_focus(selected,1u);
 #endif
     if(event_mask)status_palette(3u);

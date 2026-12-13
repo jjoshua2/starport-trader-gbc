@@ -304,10 +304,13 @@ static void test_confirmation(void){
     g.campaign.artifact=1u;
     expect_confirmation(ST_ENC_ACTION_GIVE_ARTIFACT,1u);
     g.campaign.artifact=0u;g.encounter.kind=ST_ENC_PIRATE;
-    expect_confirmation(ST_ENC_ACTION_SURRENDER,0u);
+    expect_confirmation(ST_ENC_ACTION_SURRENDER,1u);
     g.cargo[ST_GOOD_WATER]=1u;
-    expect_confirmation(ST_ENC_ACTION_SURRENDER,0u);
+    expect_confirmation(ST_ENC_ACTION_SURRENDER,1u);
+    s->opponent_fleeing=1u;expect_confirmation(ST_ENC_ACTION_SURRENDER,0u);
+    s->opponent_fleeing=0u;
     g.encounter.kind=ST_ENC_AHAB;s->hostile=0u;
+    expect_confirmation(ST_ENC_ACTION_MEET,1u);
     expect_confirmation(ST_ENC_ACTION_ATTACK,1u);
     s->hostile=1u;expect_confirmation(ST_ENC_ACTION_ATTACK,0u);
     s->phase=ST_ENC_WON;expect_confirmation(ST_ENC_ACTION_ATTACK,0u);

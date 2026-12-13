@@ -17,6 +17,46 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 - Check the two bank detail illustrations, practice panels, title keycaps, credits and destination list in the emulator. Confirm that viewing and canceling leave SRAM intact.
 - The emulator checks cover software behavior. Physical Chromatic appearance and sound remain unverified.
 
+## Legacy surveys and scenario reports (achievement review only)
+
+- [ ] On Chromatic, file a Classic report without a cash award, refuel on a longer NG+ survey and verify a single payment across restart. Compare Police State and Warzone activity text, colors and meters with encounter rules.
+
+## Returning captain contract (#439, achievement review only)
+
+- [ ] On Chromatic with a fresh 0xAA1A profile, try the newspaper after a moon victory. Back out, then accept. Check the route and deadline, deliver a manifest from the Quest Log and power-cycle before filing. Confirm a single payment, the newspaper outcome and the retirement summary. On another run miss the deadline and check for zero payment.
+
+## Lifetime totals (#445)
+
+- [ ] Check Career → Stats → Lifetime on hardware after trading at a profit and a loss. Save and replace a captain, then switch players and check that totals stay with the correct player.
+
+## Smuggler's hold (integrated NG+ only)
+
+- [ ] On hardware, compare a 20-point Classic run and a bonus-point career on the same winning profile. Check the sixth gadget at a tech-5 Anarchy shop, the receipt after power cycling, the inspection warning for two controlled units and the ordinary warning for three. Verify the other profiles stay untouched.
+
+## Encounter decisions and reactor warning (#440–442)
+
+- [ ] Check the surrender, training and last-warp prompts on Chromatic. Cancel, reopen and confirm. Verify the quoted equipment, credits, debt and passenger effects and a warning-free singularity jump.
+
+## Remember tracked quests (#443)
+
+- [ ] Track a quest, save and power-cycle. Check the same pin on both maps, change quest stages, clear tracking and save again. Check that a new captain and the other three player slots have independent pins.
+
+## Awards and captain history (achievement review only)
+
+- [ ] On Chromatic, open Records then Select on an empty slot. Verify long names retain their status. Check that a result banner waits for button release, leaves the score and controls readable, restores the artwork and honors mute. Interrupt it, reopen Last Result, let it finish and exit. Check that the award stays earned without another banner or score after a power cycle.
+
+- Check both clock settings on the same revision. Review the integrated
+  ROM bank report, two CRC records per player, and fifth-moon power cuts.
+  Verify the packaged double-speed ROM hash against the tested image.
+
+- [ ] On a Chromatic, confirm the fifth moon victory survives a reboot with Living Legend, one new ranking and 25 starting points. Resume a 25-point career and check the other three players' saves.
+- [ ] On a Chromatic, verify that a reactor rescue earns Second Chance and leaves Through the Gate locked. Check that Millionaire survives spending after a qualifying legacy payout and a reboot.
+- [ ] Retire a bonus-point captain, start a Classic career and reboot. Check that the NG+ name is reserved in that player slot and available in an unused slot.
+
+## Illustrated briefings (achievement review only)
+
+- [ ] Review the ten native screens on a Chromatic. Check the Level hint, locked Impossible, first and repeat Hard+ offers, and the A/B labels. Confirm that browsing leaves skills and difficulty intact and cancellation preserves the offer and all four saves.
+
 ## Encounter and ending regression coverage
 
 - Check manual coasting through a complete idle cycle, the scanline limit, engine pulse, single action and unchanged save in `emulator_continuous_combat.py`.
@@ -24,6 +64,9 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 - Compare the entire restored port after traffic exits in `emulator_smoke.py`. Check the report inset, supply display and return from options in `emulator_port_test.py`.
 
 ## Software evidence
+
+The [merchant](MERCHANT_OPENING.md), [bounty hunter](BOUNTY_HUNTER.md) and [pirate and explorer](SPECIALIST_STRATEGIES.md) benchmarks measure automated play only. Family observations remain a separate release check under #257.
+
 - [x] Original GPL source/attribution and two approved commodity display renames.
 - [x] Original 120-system galaxy, 17 governments, 10 commodities, six directional wormholes and five difficulty levels.
 - [x] Source market/ship/equipment data comparison; host arithmetic, travel, bank, stock, cargo and crew regression tests.
@@ -37,8 +80,9 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 - [x] Compare setup while idle and with Reduced Motion. Check the resting bank art after a blink and both combat views after the retreat exhaust clears. Confirm the player keeps facing away through repeated retreat rounds in the emulator.
 - [x] Back out with one commander point left and press START. Verify that both empty and occupied slots restore the draft, and that canceling replacement leaves all four SRAM banks unchanged.
 - [x] #190 production Utopia finale and illustrated result. Paired ROMs verified the committed outcome, held input, A/B/Start skips, interrupted descent, Reduced Motion and unaffected retirement and defeat. Hardware remains unverified. Physical observations can be filed separately without holding visual work open.
+- [ ] On Chromatic, retire twice on the same difficulty and check first score and tie. Improve the score, reboot and reopen the result. Check another player starts fresh and a defeat shows no record (#447).
 - [x] Controller-only fresh-career retirement, defeat and moon victory, and cold-boot result/ranking restoration (#73).
-- [x] Four independent 8 KiB career banks on 32 KiB MBC5 SRAM; two CRC records per career, schema 17, semantic rollback, interrupted writes, power-cycle, rankings and permanent profile/NG+ reserves (no NG+ enabled). Physical readback remains unchecked.
+- [x] Four independent 8 KiB career banks on 32 KiB MBC5 SRAM; two CRC records per career, schema 18, semantic rollback, interrupted writes, power-cycle, rankings and permanent profile/NG+ reserves (no NG+ enabled). Physical readback remains unchecked.
 - [x] Sub-two-second startup across measured seeds; #377: 32/32 starts below 2 s, mean 1.476 s, p95/max 1.524 s; resume 12f (200.9 ms), save 10f (167.4 ms). Normal gameplay is normal speed. 10,000-career stress evidence and directed generation audits are recorded in #126/#138.
 - [x] Visual software review (#171, #192). The 340 native captures match their 1× and 3× atlas cells across 14 required groups. Representative pages were also inspected at native size and enlarged. Rebuild the evidence against the release candidate.
 - [x] Wide combat (#156, #244). Verify the native tile bytes and both map planes outside the contact label, attack and retreat, shield and hull effects, 14/30/45-frame cadence, reduced motion, sprite limits and rollback.
@@ -51,7 +95,8 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 - [ ] On Chromatic, press B as soon as the port appears after Continue, tap B again on a dense chart, and check music and controls through a quiet arrival and an encounter.
 - [x] [Market response and cartridge checks](STATUS.md#market-response-and-cartridge-checks) against `534241f`. Compare rapid tab presses, refused actions, purchases, sales, dumps, interrupted commits and cold recovery.
 - [ ] Repeat rapid Buy/Sell and quantity taps on Chromatic, check a disrupted price after switching sides, and reload after a manual save.
-- [ ] Final source/quest exception audit. No speculative NG+ content in v1.
+- [ ] Achievement/NG+ review (#174): pass the integrated native controller suite at both loading-only and production double-speed clocks; verify the separate review cartridge package and its actual CRC-record/bank budgets. Do not confuse this experimental package with v1 acceptance or reuse ordinary preview SRAM. Keep physical inspection and final owner approval outstanding.
+- [ ] Final source/quest exception audit. Keep Classic parity and explicit challenge-only rule changes.
 - [ ] Run the [V1 software acceptance workflow](../.github/workflows/release-acceptance.yml) on the chosen exact final revision (Actions → V1 software acceptance → Run workflow). It invokes all eight standard and extended checks at one SHA, validates the full expected career matrices and exact ROM/source bundle, and emits a commit-bound software-only acceptance record. The record is not a physical pass or release tag.
 - [ ] Run `python scripts/verify_generated_art.py` to verify the generated headers, quest C sources and Make fragment. Review [source and asset provenance](ASSET_PROVENANCE.md) for the exact final revision, verify accessible in-game credits, original artwork exclusion, license, source archive and SHA-256. Public publication follows the hardware gate; upstream courtesy notification is not recorded.
 - [ ] Before programming, use the read-only [candidate preflight](CHROMATIC_TEST.md#before-programming-match-the-software-accepted-candidate) to match the downloaded ROM/source package to its exact aggregate software acceptance record. Preserve the verified package and result with the tester's notes.
@@ -89,3 +134,11 @@ These checks remain unverified. Report any defects separately. They do not requi
 - [ ] Toggle route and tech views, select a quest, compare prices and return to the chart. Check the labels, price alignment and fuel figures.
 - [ ] Confirm the 18-cell bank interior, partial service redraw, ship quote and story/ending controls leave the surrounding art intact.
 - [ ] Check the Shipyard meters, cursor, service prices and return from the catalog and local map.
+
+## Legacy survey navigation (#444, achievement review only)
+
+- [ ] On the integrated cartridge, accept a survey, restart and cycle to it with Right on the galaxy map. Check the return marker, file the report and confirm the log no longer lists it. Check overlapping destinations with a campaign quest.
+
+## Save failure feedback (#446)
+
+- [ ] Confirm normal START saves and held START exits on the Chromatic. On a fault-capable test cartridge, verify a failed idle or exit checkpoint shows Retry and Back, keeps the previous copy and allows a successful retry. Use disposable test data.

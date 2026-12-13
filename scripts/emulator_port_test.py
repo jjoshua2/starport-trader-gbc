@@ -58,6 +58,7 @@ def assert_port_instruments(p,expected_government=None):
     role=5 if pirates>=5 else 4 if pirates else 3
     for x,value,palette in ((0,police,2),(10,pirates,role)):
         off=0x9800+32*10+x
+        value=min(value,7)  # NG+ can display 8 on a seven-pip gauge.
         expected=maps[value*6:value*6+6]
         assert bytes(p.memory[0,off:off+6])==expected,(rows,x,value)
         assert bytes(p.memory[1,off:off+6])==bytes([palette])*6

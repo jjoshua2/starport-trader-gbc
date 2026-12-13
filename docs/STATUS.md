@@ -12,6 +12,96 @@ switches, a hull threshold gauge and six full-width practice illustrations.
 The meter shows the configured stop percentage. All artwork is static
 during input. No save field, gameplay rule or new wait was added.
 
+## Returning captains (#439, achievement review only)
+
+After a moon win, a bonus-point or scenario captain can accept one three-jump job from the paid newspaper at the starting port. A merchant or medical courier leaves a manifest to deliver. Other captains leave a survey. The Quest Log shows the destination and remaining jumps. Return and file for the existing 600-credit reward. Classic retains its untimed, unpaid survey.
+
+Review saves now use 0xAA1A. Two spare bits in the dispatch byte store the jump count. The native record remains 3,461 bytes, leaving 1,267 bytes after two copies and three metadata bytes in each 8 KiB player bank. Ordinary saves stay at version 18.
+
+Twenty matched host routes preserved the entire game state before filing. Only credits changed on payment. Tests also cover a torn payment, expiry, delayed arrival, reload and slot isolation. PyBoy exercised the newspaper, Quest Log, handoff, cold resume, payout, lifetime totals and retirement at 160×144. Physical Chromatic testing remains open.
+
+## Legacy surveys and scenario reports (achievement review only)
+
+Classic surveys now grant badges without credits. Bonus-point and scenario careers retain a single 600-credit payment. The nearest reachable survey can require refueling. Port Report activity uses the encounter modifiers, including level 8 pirates on a full gauge.
+
+## Personal bests (#447)
+
+The final screen marks a first score, a new best or a tie. Retirements and
+Utopia wins compare raw score points within the same player and difficulty.
+Defeats leave the best alone. The review cartridge separates each scenario
+and keeps runs using bonus points apart from 20-point runs. Hard+ and a
+replay of the same modifier use the same rules. The best survives career
+replacement and ranking changes. The first result save commits both the
+comparison and the score in the same CRC record. Viewing it grants nothing.
+
+Start fresh with ordinary schema 18 or review schema 0xAA1A. The table
+and result label add 21 and 241 bytes per copy respectively. Both copies
+remain in the player's bank. Physical verification is outstanding.
+
+## Smuggler's hold (#64, integrated NG+ only)
+
+After a completed Utopia victory on the selected profile, start with
+21 or more points or select a challenge. Open Shipyard → Buy Equipment →
+Gadget at a tech-5 Anarchy world. This is the highest tech Anarchy can
+generate. A hold costs 20,000 credits before the trader discount, occupies
+one gadget slot and adds two bays. Only one fits per ship. Sell it for
+the normal refund once the remaining bays can carry everything.
+
+At ordinary inspections, one or two units of Blasters or Alien Crystals
+combined get a single 95% chance to pass. Three or more expose the whole
+shipment. Detection costs the usual cargo and fine. The hold stays fitted.
+Wild's arrest includes a full search. An installed reactor is always seized.
+The separate Marie Celeste customs event keeps its own rules.
+
+The integrated review uses gadget ID 6 and reserved career byte 1.
+Classic retains the original catalog. Its 20-point rules remain available
+after winning.
+
+## Achievement feedback (#159, achievement review only)
+
+The selected player's Career Menu shows the path to Achievements through Records. Long names retain their locked or earned label. When a career ends, the game waits for the interlude and held input to finish, then shows up to two awards at a time over the top of the artwork. Scores and controls stay visible.
+
+Leaving the result saves all fully displayed batches in one transaction. Exiting early or powering off before that write can replay an award in Last Result. The existing save layout, scoring rules and Classic build are unchanged. Physical checks remain open.
+
+## Remember tracked quests (#443)
+
+Tracking from a Quest Log card or the Track list records a stable quest ID in career extension byte 2 at the next checkpoint. Earlier saves contain zero there. No extra writes happen while browsing or switching pins. The map follows Dragonfly and accepted legacy survey stages and drops completed objectives.
+
+## New Game Plus cartridge review (#79)
+
+Build with `make ACHIEVEMENT_REVIEW=1 ROM=build/achievement-integrated-review.gbc`.
+Keep a separate save for this cartridge. The ordinary build still uses the
+Classic format. The review build puts banking and trade quantity rules in
+ROM bank 94 and keeps the expanded allocation controls in bank 30. Its
+fifth-moon test samples the instant the old copy becomes invalid as well
+as each distinct frame during the save.
+
+## Encounter decisions and reactor warning (#440–442)
+
+Surrender and captain training ask for a second A press. B cancels. Ransom quotes show debt added and whether Wild leaves. Training quotes respect the skill cap. A final ordinary warp warns about reactor meltdown, including when the player must also dismiss Wild.
+
+## Fifth moon victory (achievement review only)
+
+The NG+ controller test now starts the fourth player at Utopia with four prior wins and a 24-point captain. At both clock settings, PyBoy restored that career from every distinct interrupted save observed at frame boundaries. Retrying each claim produced the same 32 KiB of cartridge data as the uninterrupted win. The completed save unlocked Living Legend and 25 starting points together, with one NG+ score. A new 25-point career resumed and retired without changing the Classic board or the other three players' data. The earlier wins and arrival at Utopia are seeded. Hardware checks remain open.
+
+## Awards and captain history (achievement review only)
+
+A reactor meltdown ends a wormhole trip without earning Through the Gate. A captain who survives in an escape pod earns Second Chance. A legacy report now counts toward wealth achievements as soon as the player collects the reward, even if the next purchase takes them below the threshold. The name picker reserves all three NG+ ranking names for the selected player. The save format is unchanged.
+
+Host tests cover eight combinations of contact, pod and reactor state, including a reload during the encounter. They also cover reaching 1,000,000 net worth, buying a newspaper and reloading. In PyBoy, a retired captain's name stayed reserved after a Classic replacement and reboot. Rejecting the duplicate left cartridge data unchanged. Chromatic verification remains open.
+
+## Illustrated commander briefings (achievement review only)
+
+On the Level row, Select opens a read-only guide to all five Classic difficulties. Left and Right browse, A advances and B restores setup. A locked Impossible card explains the moon requirement. Elsewhere in setup, Select still edits the commander name.
+
+The preflight review shows the selected scenario, its effects and the level used for NG+ rankings. Hard+ labels the draw as new or previously discovered. The ten original 160×48 scenes are generated from `scripts/build_briefings.py` in banks 91 and 92. The renderer uses bank 93. Rules, save format and unlocks are unchanged.
+
+## Lifetime totals (#445)
+
+From Career, press Right twice to see Lifetime. Each player keeps accepted voyages, ship purchases and realized trading profit across captains, including saved portions of lost or replaced careers. Profit is the actual credits received from port and orbital sales less the sold units' cost basis. Ship trade-ins, jettisoning and expenses do not enter it. Values saturate at unsigned 32, unsigned 16 and signed 32 bits respectively. Only these ten counter bytes follow a new captain alongside the existing preferences.
+
+The five former progress padding bytes count first-committed moon victories by level up to 255+ each. Ordinary version 18 saves retain all-time victories and completed careers. New counters start at zero without backfilling history. The review cartridge requires a fresh save.
+
 ## Manual encounters and career scenes
 
 Manual encounters place the two catalog ships on separate flight paths over
@@ -206,6 +296,18 @@ cursor boundaries and unchanged SRAM. The cold starting-port search
 now runs in bank 2. The December 12 production build has 476 bytes of
 contiguous tail space in bank 0 and 1,238 bytes in bank 2.
 
+## Pirate and explorer benchmarks (#137)
+
+On 500 matched Impossible starts, the [raider, smuggler and quest runner](SPECIALIST_STRATEGIES.md) won 486, 482 and 469 times respectively within 1,000 voyages. The comparison also measures role outcomes, shorter budgets and 20–25 points on Impossible+ v2. The competitive simulator now searches for the artifact buyer and the Scarab using clues. Production rules and saves are unchanged.
+
+## Navy benchmark (#137)
+
+The [optional bounty hunter](BOUNTY_HUNTER.md) won 484 of 500 Impossible careers within 1,000 voyages. Of those winners, 479 collected a pirate bounty. The comparison uses 20 points and the same seeds for the Navy and merchant controls. The change is confined to the host simulator.
+
+## Merchant benchmark (#137)
+
+The [optional merchant strategy](MERCHANT_OPENING.md) won 407 of 500 Classic Impossible careers within 300 voyages and 487 within 1,000. The previous strategy won 53 and 254 on the same seeds. This host benchmark used the default 20-point build.
+
 ## Latest verified software baseline
 
 The verified merged revision `38de7463ca38cc334010669fb9683a0a7d1e35ac` (the identical tested #235 merge tree `79e7914a`; [full build and ROM/source/atlas](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46590451286)) passed all nine workflows, including GCC/Clang, full GBDK/real-ROM controller suite, extended stress, generation, coverage, startup snapshot parity/quest-scan comparison and the separate memory-capability diagnostic. All 32 sampled new careers were below 2 seconds (mean 1.581 s, min 1.507 s, p95/max 1.691 s); both optimized/reference comparisons reproduced each complete 2,958-byte save. Resume 11 frames (184 ms), durable save 10 frames (167 ms). [Startup evidence](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/46590451257). This is a verified pre-v1 baseline, not release acceptance. Schema 17 and production 256 KiB ROM/32 KiB SRAM remain unchanged. #216/#217/#220/#222/#223/#224/#226/#236 are integrated through #235. Final combined candidate needs another complete acceptance run after the visual work. See issue #1 for live status and #184–#192 for art; #157 and #158 are closed. [ASSET_PROVENANCE.md](ASSET_PROVENANCE.md) covers final distribution review.
@@ -219,7 +321,7 @@ The verified merged revision `38de7463ca38cc334010669fb9683a0a7d1e35ac` (the ide
 - Source-derived encounter probabilities, combat formulas and orbital price adjustments. A contact's offer direction and price rolls are stable across reloads. Playable contact actions include inspections, bribes, cargo surrender, orbital trade, salvage and boarding.
 - The Bank sells escape pods and hull coverage. A pod can keep a career alive after ship loss. Warps charge operating costs and loan interest. Specialty equipment can transfer to a compatible hull. Named mercenary recruitment and dismissal are implemented.
 - Retirement and ship loss have playable results and top-three rankings. Moon victory is also playable and recorded. Replacing a saved career preserves rankings and requires confirmation.
-- Four independent career banks, each containing two redundant CRC-16 records, in 32 KiB of MBC5 battery-backed RAM. All four banks are used, with the same per-bank save format. Each record stores the complete game, local rankings, and the personal completion/legacy profile. Schema 17 adds one per-career combat options byte and retains the lossless encoding introduced in schema 15: stock low bytes for all worlds and seven sparse high-byte rows, saving exactly 1,123 bytes per record (2,246 per player) without changing the in-memory 16-bit stock representation. The shared top three are computed from the four local rankings at display time. Pre-v1 saves are disposable; unsupported schemas are rejected. No NG+ gameplay is enabled. Multi-career controller and cross-bank persistence tests passed on the verified baseline; the exact final revision must pass again. Physical cartridge verification remains outstanding.
+- Four independent career banks, each containing two redundant CRC-16 records, in 32 KiB of MBC5 battery-backed RAM. All four banks are used, with the same per-bank save format. Each record stores the complete game, local rankings, and the personal completion/legacy profile. Schema 18 includes personal bests and per-career combat options and retains the lossless encoding introduced in schema 15: stock low bytes for all worlds and seven sparse high-byte rows, saving exactly 1,123 bytes per record (2,246 per player) without changing the in-memory 16-bit stock representation. The shared top three are computed from the four local rankings at display time. Pre-v1 saves are disposable; unsupported schemas are rejected. No NG+ gameplay is enabled. Multi-career controller and cross-bank persistence tests passed on the verified baseline; the exact final revision must pass again. Physical cartridge verification remains outstanding.
 - Defect fixes cover police-record recovery, shield recharge, original nearest-integer map/warp/quest distance and starting lottery (#235), a starting-port fallback, equipment modifiers and purchase constraints, over-capacity fuel recovery, unarmed attacks, raided encounter selection, finished-save navigation and checkout for goods without a local quote.
 - The [classic holdout](PLAYTHROUGH_TESTING.md#classic-holdout-for-revision-2-137) for #137 compared 10,000 paired careers and replayed 1,000 merchant pairs with a longer budget. Early port stalls remain a limitation of the competitive policy.
 - GCC and Clang tests cover economy and ship tables, galaxy generation, encounters, service compatibility, recovery, boarding and scoring. The ordinary stress test replays seeded careers and corrupts game, ranking and service records to check rollback; the extended #126 run covers 10,000 careers.
@@ -233,7 +335,7 @@ The verified merged revision `38de7463ca38cc334010669fb9683a0a7d1e35ac` (the ide
 - Context-aware directional repeat starts after 18 sampled display frames, repeats every six, then every three after 60 sampled frames. Confirmations and market tab toggles remain edge-triggered. Hold directions in commander allocation, quantities, the bank editor and the numeric cargo reserve; action keys never auto-repeat.
 - Session market tab/commodity, same-port reachable destination and equipment browsing selections are remembered; career load resets transient selection. The hub has direct Left/Right market/map shortcuts. Fitted equipment overview, current-hull catalog start, purchase eligibility reasons, and six-entry quest pages are implemented. Singularity L/R skips ten eligible worlds.
 - Combat art uses the larger original catalog silhouettes (40×24 player, 32×24 opponent) and distinct special contacts. #238 adds asymmetric staging, focused action panel and real revealed shield/hull impact cues. Reduced motion suppresses moving effects and retains static revealed feedback. No changes to reveal timing or durability; terminal wreck art and final visual approval remain separate (#186/#192).
-- Combat Options adds observable hull/shield/heavy-hit safety pauses, three presets and one-round A control; native hull/shield gauges and last-hit readout. Preview schema 17, no migration or NG+ gameplay.
+- Combat Options adds observable hull/shield/heavy-hit safety pauses, three presets and one-round A control; native hull/shield gauges and last-hit readout. Preview schema 18, no migration or NG+ gameplay.
 - Flight Academy guide (optional, five read-only lessons) is accessible from title controls and directly from Flight Options via SELECT; contextual combat controls explain temporary Right boost, release and cancellation. DOWN from help opens six-part isolated practice (#197); exact serialized career/RNG and four-bank SRAM isolation, reduced motion and pending autosave pause/resume are tested. #157 and #158 are closed after #203's non-modal decision guidance and #183's quest distances. #225 added native lesson emblems and original practice illustrations; #211 added personnel portraits and numeric skill meters. #240 (merged 469656c, all four combined workflows passed) styles all 12 career preference rows and their explicit ON/OFF or numeric state, with partial redraw and full SRAM/palette isolation.
 - Original optional Continuous combat (#123, default off) repeats only the player's chosen attack or retreat and pauses for interruptions, low hull, changing enemy posture and resolved contacts. #113 restores one orbital offer with bulk quantity selection. The bank supports exact loan/repayment amounts and maximum/zero shortcuts (#124); cargo reservations (#111) are saved per career.
 - Normal-speed partial redraws retain market/quantity art; the Navigator caches the base chart in WRAM (162 tiles, or 41 packed bytes in the reference profile). #121 reduces map opening to 11–12 frames. #130 shares a single market availability check across full/partial rendering and quantity preview; #131 extends partial redraw to shipyard, bank amounts and flight preferences.
@@ -329,3 +431,11 @@ Market integration follow-up: the optional profit renderer shares bank 25 with t
 ## Orbital shipyard (#188)
 
 The approved B layout pairs a 64×96 dry dock with the owned hull, exact readouts and three 86-pixel meters. The optional sixth action still requires an active crew contract. Both service quotes are resident for cursor moves and refreshed together after a payment. No transaction, save or control changes. Native capture review and physical Chromatic checks remain open.
+
+## Legacy survey navigation (#444, achievement review only)
+
+Accepted legacy surveys appear in the Quest Log, track list and route charts. Reaching the survey port switches the objective to the report origin. The marker clears on filing. The objective comes from the saved assignment and requires no additional SRAM.
+
+## Save failure feedback (#446)
+
+Both builds propagate encoding and commit header errors to the controller. A retries the same checkpoint. B dismisses the error without leaving the current screen. Save-and-exit reaches the title and plays the save cue only on success. The writer checks the marker, version, size, sequence and stored CRC value after publishing. This does not test long-term battery retention.

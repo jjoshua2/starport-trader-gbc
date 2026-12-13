@@ -10,6 +10,11 @@
 #pragma bank 1
 #endif
 #include "game.h"
+#ifdef ST_CHALLENGE_LAB
+#include "challenge_lab.h"
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+#include "scenario_rules.h"
+#endif
 #include "news.h"
 #include "recovery.h"
 #include "cargo_quests.h"
@@ -108,8 +113,21 @@ uint16_t st_game_inspection_fine(const STGame *g) ST_ENC_GAME_BANKED {
     if(fine<100UL)return 100u;
     return fine>10000UL?10000u:(uint16_t)fine;
 }
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* One shared compartment. Overflow exposes the shipment. Wild's arrest
+ * includes a full search. The separate Marie Celeste customs event never
+ * calls inspect(). A reactor is seized even on a successful cargo roll. */
+uint8_t st_game_can_conceal(const STGame *g) ST_ENC_GAME_BANKED {
+    uint16_t units=g->cargo[ST_GOOD_BLASTERS]+g->cargo[ST_GOOD_CRYSTALS];
+    return units && units<=ST_HIDDEN_BAYS && g->wild.status!=1u &&
+           g->career_extension[ST_NG_CAREER_BYTE] && st_game_has_gadget(g,ST_GADGET_SMUGGLER);
+}
+#endif
 static uint8_t inspect(STGame *g){
     uint16_t fine=st_game_inspection_fine(g);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(fine && st_game_can_conceal(g) && st_random(&g->galaxy,100u)<95u)fine=0u;
+#endif
     if(fine){
         g->cargo[ST_GOOD_BLASTERS]=g->cargo[ST_GOOD_CRYSTALS]=0u;
         g->cost_basis[ST_GOOD_BLASTERS]=g->cost_basis[ST_GOOD_CRYSTALS]=0u;
@@ -123,6 +141,10 @@ static uint8_t inspect(STGame *g){
     }
     if(st_reactor_active(g)){
         g->cargo_quests.reactor=0u;
+#ifdef ST_ACHIEVEMENT_REVIEW
+        /* Keep Silent Cargo evidence when the shipment is still aboard. */
+        if(!fine && contraband(g))return ST_ENC_OUTCOME_REACTOR_ONLY;
+#endif
         return ST_ENC_OUTCOME_SEIZED;
     }
     return fine?ST_ENC_OUTCOME_SEIZED:ST_ENC_OUTCOME_CLEARED;
@@ -409,7 +431,22 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
         }else{
             die=(uint8_t)st_random(&g->galaxy,(uint16_t)(44u-2u*g->difficulty));
             kind=st_enc_roll_kind(die,g->difficulty,g->ship_type==0u,
-                                  e->raided,p->pirates,p->police,p->traders,g->police_score);
+                                  e->raided,
+#ifdef ST_CHALLENGE_LAB
+                                  st_lab_pirates(p->pirates),
+#elif defined(ST_ACHIEVEMENT_REVIEW)
+                                  st_scenario_pirates(g->galaxy.scenario,p->pirates),
+#else
+                                  p->pirates,
+#endif
+ #ifdef ST_CHALLENGE_LAB
+                                  st_lab_police(p->police),
+ #elif defined(ST_ACHIEVEMENT_REVIEW)
+                                  st_scenario_police(g->galaxy.scenario,p->police),
+ #else
+                                  p->police,
+ #endif
+                                  p->traders,g->police_score);
             if(kind==ST_ENC_NONE && g->wild.status==1u && g->current==ST_EVENT_KRAVAT &&
                st_random(&g->galaxy,100u)<(g->difficulty<=1u ? 25u : (g->difficulty==2u ? 33u : 50u)))
                 kind=ST_ENC_POLICE;
@@ -419,6 +456,9 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
         if(kind==ST_ENC_NONE)kind=st_rare_pick(g);
         if(kind==ST_ENC_NONE)continue;
         params.kind=kind;
+#ifdef ST_ACHIEVEMENT_REVIEW
+        params.scenario=g->galaxy.scenario;
+#endif
         params.difficulty=g->difficulty;
         params.politics=g->galaxy.systems[g->current].market.politics;
         params.player_worth=worth(g);
@@ -430,8 +470,13 @@ uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED {
             continue;
         }
         if(st_enc_session_start(&e->session,&player,&params,groll,g)){
+#ifdef ST_ACHIEVEMENT_REVIEW
+            if(kind==ST_ENC_POLICE && !st_enc_session_patrol_rule(&e->session,g->reputation,
+               st_game_has_gadget(g,ST_GADGET_CLOAKING),&e->inspected,groll,g,g->galaxy.scenario))continue;
+#else
             if(kind==ST_ENC_POLICE && !st_enc_session_patrol(&e->session,g->reputation,
                st_game_has_gadget(g,ST_GADGET_CLOAKING),&e->inspected,groll,g))continue;
+#endif
             if((kind==ST_ENC_PIRATE || kind==ST_ENC_TRADER || kind==ST_ENC_MANTIS) &&
                !st_enc_session_civilian(&e->session,g->reputation,
                    st_game_has_gadget(g,ST_GADGET_CLOAKING),groll,g))continue;
@@ -479,8 +524,8 @@ void st_game_begin_encounter_route_via(STGame *g,uint8_t wormhole) ST_ENC_GAME_B
 void st_game_begin_encounter_route(STGame *g) ST_ENC_GAME_BANKED {
     st_game_begin_encounter_route_via(g,0u);
 }
-/* Original Encounter.c: empty holds incur a net-worth-based ransom. */
-static uint8_t can_transfer_wild(const STGame *g){
+/* A ship with a spare crew berth can take Wild after either kind of surrender. */
+uint8_t st_game_surrender_loses_wild(const STGame *g) ST_ENC_GAME_BANKED {
     uint8_t ship=g->encounter.session.opponent.ship.ship_type;
     return g->wild.status==1u && ship<ST_SHIPS && st_shiptypes[ship].crew_quarters>1u;
 }
@@ -520,16 +565,23 @@ static uint8_t surrender_to_pirate(STGame *g){
         if(!g->cargo[ST_GOOD_CRYSTALS])g->marie_pending=0u;
     }
     /* Original Encounter.c: Wild can leave after ransom or plunder. */
-    if(can_transfer_wild(g))g->wild.status=0u;
+    if(st_game_surrender_loses_wild(g))g->wild.status=0u;
     g->encounter.raided=1u;
     (void)st_game_encounter_next(g);
     return outcome;
 }
+#if defined(ST_ACHIEVEMENT_LAB) || defined(ST_ACHIEVEMENT_REVIEW)
+uint8_t st_game_encounter_action_evidence(STGame *g,uint8_t action,STEncounterEvidence *evidence) ST_ENC_GAME_BANKED {
+#else
 uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
+#endif
     uint16_t quote;
     STEncounterState *e;
     STEncounterTurn t;
     uint8_t phase,result;
+#if defined(ST_ACHIEVEMENT_LAB) || defined(ST_ACHIEVEMENT_REVIEW)
+    if(evidence)memset(evidence,0,sizeof(*evidence));
+#endif
     if(!g || !g->encounter.active || g->game_over)return ST_ENC_OUTCOME_INVALID;
     e=&g->encounter;
     /* Palm Attack refuses a weaponless commander before provocation,
@@ -607,6 +659,9 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     if(!t.accepted)return ST_ENC_OUTCOME_INVALID;
     sync_player(g);
     phase=t.phase;
+#if defined(ST_ACHIEVEMENT_LAB) || defined(ST_ACHIEVEMENT_REVIEW)
+    if(evidence)evidence->opponent_destroyed=(uint8_t)(phase==ST_ENC_WON || phase==ST_ENC_BOTH_LOST);
+#endif
     if(phase==ST_ENC_ACTIVE)return ST_ENC_OUTCOME_STILL_FIGHTING;
     if(phase==ST_ENC_LOST || phase==ST_ENC_BOTH_LOST){
         if(st_recovery_on_loss(g))return ST_ENC_OUTCOME_RESCUED;
@@ -629,6 +684,13 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     }
     if(phase==ST_ENC_IGNORED || phase==ST_ENC_ESCAPED ||
        phase==ST_ENC_OPPONENT_ESCAPED){
+#if defined(ST_ACHIEVEMENT_LAB) || defined(ST_ACHIEVEMENT_REVIEW)
+        if(evidence && phase==ST_ENC_ESCAPED){
+            evidence->escape_hull=g->hull;
+            evidence->escape_max_hull=st_game_hull_max(g);
+            evidence->hostile_escape=(uint8_t)(e->session.hostile && !e->session.opponent_fleeing);
+        }
+#endif
         if(phase==ST_ENC_ESCAPED && e->kind==ST_ENC_MONSTER)
             st_boss_set_monster_hull(g,e->session.opponent.ship.hull);
         (void)st_game_encounter_next(g);
@@ -636,6 +698,12 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     }
     return ST_ENC_OUTCOME_INVALID;
 }
+
+#if defined(ST_ACHIEVEMENT_LAB) || defined(ST_ACHIEVEMENT_REVIEW)
+uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
+    return st_game_encounter_action_evidence(g,action,0);
+}
+#endif
 
 /* Shared host-testable encounter menu; keep this out of the nearly full UI bank. */
 uint8_t st_game_encounter_select_good(const STGame *game,uint8_t action,uint8_t direction,uint8_t next,uint8_t *selected) ST_ENC_GAME_BANKED {

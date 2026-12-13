@@ -6,6 +6,7 @@
 #else
 #define ST_MAIN_BANKED
 #endif
+uint8_t st_checkpoint(uint8_t result) ST_MAIN_BANKED;
 void st_main_loop(void) ST_MAIN_BANKED;
 void st_auto_capture_begin(void);
 uint8_t st_auto_capture_end(void);

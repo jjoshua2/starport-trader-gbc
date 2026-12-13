@@ -621,7 +621,18 @@ def check_rare(build_rom, planner, out):
             verify_contact_art(emulator, "captain" if name == "ahab" else "marie")
             press(emulator, "down")
             if name == "ahab":
+                from emulator_interrupted_save import cartridge
+                before = cartridge(emulator)
+                offer = screen_lines(emulator)
+                assert offer[10:12] == ["Reflective shield", "For Pilot +1"], offer
+                press(emulator, "a")
+                rows = screen_lines(emulator)
+                assert rows[10:13] == offer[10:12] + ["A ACCEPT? B CANCEL"], rows
+                assert rows[17] == "Give up equipment" and cartridge(emulator) == before
                 emulator.screen.image.save(out / "campaign-ahab.png")
+                press(emulator, "b")
+                assert screen_lines(emulator) == offer and cartridge(emulator) == before
+                press(emulator, "a")
             press(emulator, "a", settle=1200)
             if name == "marie":
                 assert any("Alien Crystals: 4" in row for row in screen_lines(emulator))
@@ -680,6 +691,14 @@ def check_port_alerts(build_rom, planner):
                 assert event_attributes(emulator)[y+1][5:] in (bytes([10])*15,bytes([11])*15)
                 press(emulator,"b")
                 assert screen_lines(emulator)[10:12]==[notice,debt],screen_lines(emulator)
+                if name=="port-last-warp":
+                    press(emulator,"b")
+                    open_hub_option(emulator,"GALAXY MAP")
+                    press(emulator,"a")
+                    rows=screen_lines(emulator)
+                    assert rows[15]=="MELTDOWN THIS WARP!" and event_attributes(emulator)[15]==bytes([5])*20,rows
+                    press(emulator,"b")
+                    assert "MELTDOWN THIS WARP!" not in screen_lines(emulator)
                 assert bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])==before
             finally:
                 emulator.stop(save=False)
@@ -702,7 +721,8 @@ def assert_quest_panel(p,rows):
     assert attrs[2]==bytes([10])*20 and attrs[15]==bytes([9])*20
     assert attrs[17]==bytes([6])*20
     assert p.memory[0,0x9800+32*17+14]==96
-    assert re.fullmatch(r"Page \d+/\d+  \d+ quests",rows[15]),rows
+    count=re.fullmatch(r"Page \d+/\d+  (\d+) (quests?)",rows[15])
+    assert count and count[2]==("quest" if count[1]=="1" else "quests"),rows
     assert rows[17] in ("A: Track B: Back","A: Untrack B: Back","B: Back"),rows
     def pattern(tile,bank=0):
         address=glyph_address(p,tile)
@@ -995,6 +1015,28 @@ def check_quest_route_cues(build_rom, planner, out):
                     assert {first,screen_lines(p)[14]}=={"Utopia","Japori"}
                     press(p,"b")
                 assert all_banks(p)==before,"Read-only quest navigation changed SRAM"
+                if flag=="--quest-navigator":
+                    # A pin rides the next normal checkpoint. Verify both
+                    # controls and a cold reload of tracking and clearing.
+                    for pin in (True,False):
+                        press(p,"select");press(p,"right")
+                        if pin:
+                            press(p,"down");press(p,"a")
+                            assert screen_lines(p)[8].endswith("TRACKED")
+                        else:
+                            press(p,"select");press(p,"select")
+                            assert screen_lines(p)[1].endswith("Nav:All")
+                        press(p,"b");press(p,"b")
+                        assert all_banks(p)==before
+                        press(p,"start",settle=1200)
+                        assert all_banks(p)[1:]==before[1:]
+                        p.stop()
+                        p=boot(rom)
+                        press(p,"a",settle=1200)
+                        before=all_banks(p)
+                        open_hub_option(p,"GALAXY MAP")
+                        assert screen_lines(p)[1].endswith("T:Japori")==pin,screen_lines(p)
+                        press(p,"b")
             finally:
                 p.stop(save=False)
     print("PASS: direct/remote/HERE/wormhole routes, one-world tracking, switching and clearing without SRAM mutation",flush=True)

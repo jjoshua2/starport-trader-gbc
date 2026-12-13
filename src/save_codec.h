@@ -14,7 +14,23 @@
 /* Only the current ABI-specific layout is supported. No preview migrations.
  * Keep one format marker; change it on incompatible layout changes, including
  * same-size changes. The final v1 release is the first compatibility baseline. */
-#define ST_SAVE_VERSION 17u /* Independent per-career combat options. */
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+/* Achievement review format; incompatible with the ordinary pre-release format. */
+#include "achievement_state.h"
+#define ST_SAVE_VERSION 0xaa1au
+/* Classic, four scenario modifiers and Impossible+, each with and without bonus points. */
+#define ST_BEST_RULES 12u
+#define ST_SAVE_ACH_BYTES (ST_ACH_STATE_BYTES+ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES)
+#define ST_SAVE_NG_ROWS ST_SCORE_HIGHSCORES
+#define ST_SAVE_NG_ENTRY_BYTES (ST_SAVE_SCORE_ENTRY_BYTES+3u)
+#define ST_SAVE_NG_BYTES (ST_SAVE_NG_ROWS*ST_SAVE_NG_ENTRY_BYTES)
+#else
+#define ST_SAVE_VERSION 18u /* Personal bests per player and difficulty. */
+#define ST_BEST_RULES 1u
+#define ST_SAVE_ACH_BYTES 0u
+#define ST_SAVE_NG_ROWS 0u
+#define ST_SAVE_NG_BYTES 0u
+#endif
 #define ST_SAVE_HEADER_BYTES 14u
 /* Full world snapshots: preserve all non-stock fields and all 16-bit
  * quantities. Every world has ten low bytes. A sparse, fixed high-byte
@@ -41,7 +57,7 @@ typedef char st_save_stock_savings_check[(ST_SAVE_STOCK_SAVINGS==1123u)?1:-1];
 #define ST_SAVE_SCORE_ENTRY_BYTES (ST_SCORE_MAX_NAME + 1u + 1u + 1u + 2u + 4u)
 #define ST_SAVE_SCORE_BYTES (ST_SCORE_HIGHSCORES * ST_SAVE_SCORE_ENTRY_BYTES)
 /* Stable little-endian profile: original completion statistics, reserved
- * unlock flags, moon-victory count, history count and 5 reserved bytes.
+ * unlock flags, moon-victory count, history count and 5 difficulty win counters.
  * Unlike STGame, this block survives starting another career.
  * Only moon victories qualify for future NG+; ordinary rankings are separate. */
 #define ST_SAVE_PROGRESS_BYTES 12u
@@ -52,7 +68,7 @@ typedef struct {
     uint16_t completed;
     uint8_t endings,unlock_flags;
     uint16_t moon_victories;
-    uint8_t legacy_count,reserved[5];
+    uint8_t legacy_count,wins_by_level[5];
 } STProfileProgress;
 /* Five latest victorious/lost captains, newest first. Never store retirement.
  * A 20-byte name, ending/world, packed standing/difficulty/ship, then
@@ -79,7 +95,13 @@ typedef struct {
     uint8_t ending,world,difficulty,ship,standing,achievements;
     uint16_t reputation,days,career_sequence;
 } STLegacyEntry;
-#define ST_SAVE_PAYLOAD_BYTES (ST_SAVE_GAME_BYTES+ST_SAVE_SCORE_BYTES+ST_SAVE_PROGRESS_BYTES+ST_SAVE_LEGACY_BYTES)
+/* Persist the announcement alongside the table so a replay can show the
+ * original comparison even after the best itself has been replaced. */
+enum { ST_BEST_NONE, ST_BEST_FIRST, ST_BEST_NEW, ST_BEST_TIED };
+#define ST_SAVE_BEST_BYTES (1u+4u*ST_DIFFICULTIES*ST_BEST_RULES)
+#define ST_SAVE_BEST_OFFSET(index) (ST_SAVE_LEGACY_OFFSET(index)+ST_SAVE_LEGACY_BYTES+ST_SAVE_ACH_BYTES+ST_SAVE_NG_BYTES)
+uint8_t st_save_result_best(const volatile uint8_t *ram) ST_SAVE_BANKED;
+#define ST_SAVE_PAYLOAD_BYTES (ST_SAVE_GAME_BYTES+ST_SAVE_SCORE_BYTES+ST_SAVE_PROGRESS_BYTES+ST_SAVE_LEGACY_BYTES+ST_SAVE_ACH_BYTES+ST_SAVE_NG_BYTES+ST_SAVE_BEST_BYTES)
 #define ST_SAVE_SLOT_BYTES (ST_SAVE_HEADER_BYTES+ST_SAVE_PAYLOAD_BYTES)
 #define ST_SAVE_RAM_BANK_BYTES 8192u
 #define ST_SAVE_RAM_BANKS 4u
@@ -91,6 +113,10 @@ typedef struct {
 #define ST_SAVE_SCORE_OFFSET(index) ((index)*ST_SAVE_SLOT_BYTES+ST_SAVE_HEADER_BYTES+ST_SAVE_GAME_BYTES)
 #define ST_SAVE_PROGRESS_OFFSET(index) (ST_SAVE_SCORE_OFFSET(index)+ST_SAVE_SCORE_BYTES)
 #define ST_SAVE_LEGACY_OFFSET(index) (ST_SAVE_PROGRESS_OFFSET(index)+ST_SAVE_PROGRESS_BYTES)
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+#define ST_SAVE_ACH_OFFSET(index) (ST_SAVE_LEGACY_OFFSET(index)+ST_SAVE_LEGACY_BYTES)
+#define ST_SAVE_NG_OFFSET(index) (ST_SAVE_ACH_OFFSET(index)+ST_SAVE_ACH_BYTES)
+#endif
 typedef char st_save_two_slots_fit[(2u*ST_SAVE_SLOT_BYTES <= ST_SAVE_RAM_BANK_BYTES) ? 1 : -1];
 enum { ST_SAVE_EMPTY, ST_SAVE_ACTIVE, ST_SAVE_RESULT };
 /* Lightweight title-menu summary; no full STGame allocation or restore. */
@@ -119,7 +145,25 @@ uint8_t st_save_load_progress_slots(STProfileProgress *progress,const volatile u
 uint8_t st_save_load_legacy_entry(STLegacyEntry *entry,const volatile uint8_t *ram,uint8_t position) ST_SAVE_BANKED;
 /* With no scores argument, retain the latest committed rankings.
  * Progress always carries forward and is committed atomically with the result. */
-void st_save_store_profile_slots(volatile uint8_t *ram, const STGame *g,
+#ifdef ST_ACHIEVEMENT_SAVE_LAB
+/* Explicit achievement snapshot, written inside the same CRC transaction.
+ * The private writer updates the supplied state only after publication,
+ * including any profile award derived from the committed moon count.
+ * Read after successful game load/recovery, not before semantic fallback. */
+uint8_t st_save_load_achievements(STAchievementState *out,const volatile uint8_t *ram) ST_SAVE_BANKED;
+typedef struct { STHighScore score; uint8_t budget,mode,scenario; } STNGScore;
+typedef struct { STNGScore entries[ST_SCORE_HIGHSCORES]; } STNGScores;
+uint8_t st_save_load_ng_scores(STNGScores *out,const volatile uint8_t *ram) ST_SAVE_BANKED;
+/* Selected career and achievements recover together; clears out on failure. */
+uint8_t st_save_recover_achievements(STGame *g,STAchievementState *out,volatile uint8_t *ram) ST_SAVE_BANKED;
+uint8_t st_save_load_achievement_story(STAchievementStory *out,const volatile uint8_t *ram,uint8_t position) ST_SAVE_BANKED;
+/* Choose a verified prior story from one CRC-selected record, new facts first. */
+uint8_t st_save_find_achievement_story(STAchievementStory *out,const volatile uint8_t *ram,const char *name,uint8_t *fact) ST_SAVE_BANKED;
+uint8_t st_save_store_achievement_slots(volatile uint8_t *ram,const STGame *g,
+                                    const STHighScores *scores,STAchievementState *achievement) ST_SAVE_BANKED;
+#else
+uint8_t st_save_store_profile_slots(volatile uint8_t *ram, const STGame *g,
                                  const STHighScores *scores) ST_SAVE_BANKED;
-void st_save_store_slots(volatile uint8_t *ram, const STGame *g) ST_SAVE_BANKED;
+uint8_t st_save_store_slots(volatile uint8_t *ram, const STGame *g) ST_SAVE_BANKED;
+#endif
 #endif

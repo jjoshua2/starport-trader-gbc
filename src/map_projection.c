@@ -2,6 +2,9 @@
 #pragma bank 3
 #endif
 #include "map_projection.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "scenario_rules.h"
+#endif
 #include "bank_rules.h"
 #include "campaign.h"
 #include "cargo_quests.h"
@@ -95,6 +98,9 @@ uint8_t st_map_is_reachable(const STGame *g,uint8_t next) ST_MAP_BANKED {
  * Resolve the directed wormhole once; no persistent cache or mutation. */
 uint8_t st_map_next_target(const STGame *g,uint8_t previous,uint8_t forward) ST_MAP_BANKED {
     uint8_t idx=previous,n,exit=ST_SYSTEMS;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    uint8_t reverse=ST_SYSTEMS;
+#endif
     const STSystem *world,*home;
     if(g->current>=ST_SYSTEMS || previous>=ST_SYSTEMS)return previous;
     home=&g->galaxy.systems[g->current];
@@ -102,6 +108,9 @@ uint8_t st_map_next_target(const STGame *g,uint8_t previous,uint8_t forward) ST_
     for(n=0u;n<ST_WORMHOLES;n++){
         if(g->galaxy.wormholes[n]==g->current){
             exit=g->galaxy.wormholes[n+1u==ST_WORMHOLES?0u:n+1u];
+#ifdef ST_ACHIEVEMENT_REVIEW
+            if(g->galaxy.scenario==ST_RULE_NETWORK)reverse=g->galaxy.wormholes[n?n-1u:ST_WORMHOLES-1u];
+#endif
             break;
         }
     }
@@ -113,7 +122,11 @@ uint8_t st_map_next_target(const STGame *g,uint8_t previous,uint8_t forward) ST_
             if(!idx){idx=ST_SYSTEMS-1u;world=&g->galaxy.systems[idx];}
             else {--idx;--world;}
         }
-        if(idx!=g->current && (idx==exit || direct_range(home,world,g->fuel)))return idx;
+        if(idx!=g->current && (idx==exit ||
+#ifdef ST_ACHIEVEMENT_REVIEW
+            idx==reverse ||
+#endif
+            direct_range(home,world,g->fuel)))return idx;
     }
     return previous;
 }
@@ -125,6 +138,9 @@ uint8_t st_map_next_target(const STGame *g,uint8_t previous,uint8_t forward) ST_
 uint8_t st_map_reachable_set(const STGame *g,uint8_t bits[ST_MAP_REACHABLE_BYTES]) ST_MAP_BANKED {
     const STSystem *home,*system;
     uint8_t i,count=0u,exit=ST_SYSTEMS,mask=1u;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    uint8_t reverse=ST_SYSTEMS;
+#endif
     uint8_t *byte=bits;
 #ifndef ST_MAP_BOUNDS_REFERENCE
     uint8_t fuel,xlo,xhi,ylo,yhi;
@@ -147,12 +163,18 @@ uint8_t st_map_reachable_set(const STGame *g,uint8_t bits[ST_MAP_REACHABLE_BYTES
     for(i=0u;i<ST_WORMHOLES;++i){
         if(g->galaxy.wormholes[i]==g->current){
             exit=g->galaxy.wormholes[i+1u==ST_WORMHOLES?0u:i+1u];
+#ifdef ST_ACHIEVEMENT_REVIEW
+            if(g->galaxy.scenario==ST_RULE_NETWORK)reverse=g->galaxy.wormholes[i?i-1u:ST_WORMHOLES-1u];
+#endif
             break;
         }
     }
     system=g->galaxy.systems;
     for(i=0u;i<ST_SYSTEMS;++i,++system){
         if(i!=g->current && (i==exit ||
+#ifdef ST_ACHIEVEMENT_REVIEW
+            i==reverse ||
+#endif
 #ifdef ST_MAP_BOUNDS_REFERENCE
             direct_range(home,system,g->fuel)
 #else
@@ -191,24 +213,6 @@ void st_map_voyage_preview(const STGame *g,uint8_t target,uint8_t jump,STVoyageP
     q->debt_added=bank.debt-g->debt;
 }
 
-/* Only worlds already named by st_draw_campaign_log. Never disclose
- * procedurally placed offers, the artifact buyer or future boss clues. */
-uint8_t st_map_quest_targets(const STGame *g,uint8_t worlds[ST_MAP_QUEST_MAX]) ST_MAP_BANKED {
-    uint8_t n=0u;
-    if(g->campaign.moon_bought)worlds[n++]=ST_EVENT_UTOPIA;
-    if(g->campaign.medicine==1u)worlds[n++]=ST_EVENT_JAPORI;
-    if(g->campaign_extra.jarek==1u)worlds[n++]=ST_EVENT_DEVIDIA;
-    if((g->campaign_extra.invasion && g->campaign_extra.invasion<ST_INVASION_FAILED) ||
-       g->campaign_extra.invasion==ST_INVASION_REWARD)worlds[n++]=ST_EVENT_GEMULON;
-    if(g->wild.status==1u)worlds[n++]=ST_EVENT_KRAVAT;
-    if((g->cargo_quests.reactor && st_reactor_active(g)) ||
-       g->cargo_quests.reactor==ST_REACTOR_REWARD)worlds[n++]=ST_REACTOR_NIX;
-    if(g->monster_status==1u || g->monster_status==2u)worlds[n++]=ST_BOSS_ACAMAR;
-    if(g->dragonfly_status>=1u && g->dragonfly_status<=6u)
-        worlds[n++]=st_boss_dragonfly_target(g->dragonfly_status);
-    if(g->experiment_status && st_experiment_open(g))worlds[n++]=ST_EX_DALED;
-    return n;
-}
 uint8_t st_map_next_quest(const STGame *g,uint8_t previous,uint8_t forward) ST_MAP_BANKED {
     uint8_t worlds[ST_MAP_QUEST_MAX],n,i,world,best=previous,best_distance=ST_SYSTEMS+1u;
     if(previous>=ST_SYSTEMS)previous=g->current;

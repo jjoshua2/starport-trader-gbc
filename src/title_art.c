@@ -124,9 +124,19 @@ void st_draw_title_menu(uint8_t status,uint8_t failed,uint8_t slot,uint8_t sound
     gotoxy(1u,3u);printf("Active slot: %u",(unsigned)slot);
     gotoxy(1u,5u);printf("START: NEW GAME");
     gotoxy(1u,7u);printf(failed?"SAVE UNREADABLE":status==ST_SAVE_RESULT?"  LAST RESULT":status?"  CONTINUE":"No saved career");
+#ifdef ST_ACHIEVEMENT_REVIEW
+    gotoxy(1u,4u);printf("SELECT: COMMANDER");
+    gotoxy(1u,6u);printf("UP: CAREER SLOTS");
+    gotoxy(1u,8u);printf("DOWN: RECORDS");
+    gotoxy(3u,9u);printf("Then SELECT for");
+    gotoxy(3u,10u);printf("Achievements");
+    st_ui_color_row(9u,ST_UI_INFO);
+    st_ui_color_row(10u,ST_UI_INFO);
+#else
     gotoxy(1u,8u);printf("SELECT: COMMANDER");
     gotoxy(1u,9u);printf("UP: CAREER SLOTS");
     gotoxy(1u,10u);printf("DOWN: RANKINGS");
+#endif
     gotoxy(1u,11u);printf("RIGHT: GUIDE");
     gotoxy(1u,12u);printf(sound?"  SOUND ON":"  SOUND OFF");
     gotoxy(1u,17u);printf("LEFT: TITLE");

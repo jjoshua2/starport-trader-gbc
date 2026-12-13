@@ -80,11 +80,12 @@ def select_bank(p, current, target):
     assert_title_slot(p,target)
 
 
-def capture(p, action, size, label, manual_if_deferred=False, loading=False, career=0, invalidated=None):
+def capture(p, action, size, label, manual_if_deferred=False, loading=False, career=0, all_cuts=False, invalidated=None):
     """Observe every emulated frame of one transaction, including CRC publication.
 
     Some builds defer routine saves. If nothing commits after the action,
     explicitly use START. This checks atomicity, not autosave scheduling.
+    Set all_cuts to return every distinct in-progress snapshot for cold boot.
     """
     original = cartridge(p)
     start = career * BANK
@@ -159,11 +160,15 @@ def capture(p, action, size, label, manual_if_deferred=False, loading=False, car
     assert len(changed_cuts) >= minimum, (
         label, f"fewer than {minimum} distinct intermediate SRAM snapshots"
     )
-    if len(changed_cuts) >= 2:
-        cuts["first-invalid"] = changed_cuts[0][1]
-        assert changed_cuts[0][1] != last_cut[1], label
-    if len(changed_cuts) >= 3:
-        cuts["middle-invalid"] = changed_cuts[len(changed_cuts) // 2][1]
+    if all_cuts:
+        for index, (frame, snap) in enumerate(changed_cuts[:-1]):
+            cuts[f"invalid-frame-{frame}-{index}"] = snap
+    else:
+        if len(changed_cuts) >= 2:
+            cuts["first-invalid"] = changed_cuts[0][1]
+            assert changed_cuts[0][1] != last_cut[1], label
+        if len(changed_cuts) >= 3:
+            cuts["middle-invalid"] = changed_cuts[len(changed_cuts) // 2][1]
     cuts["last-invalid"] = last_cut[1]
     for name, raw in cuts.items():
         assert len(raw) == BANKS * BANK, (label, name)

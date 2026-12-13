@@ -8,6 +8,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "career_ui.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "achievement_live.h"
+#endif
 #include "ui_text_row.h"
 #include "sram_gb.h"
 #include "ui_colors.h"
@@ -101,7 +104,11 @@ void st_draw_rankings(const STHighScores *scores) __banked{
     set_bkg_palette(ST_UI_INFO,1u,retired);
     set_bkg_palette(ST_UI_CAUTION,1u,victory);
     set_bkg_palette(ST_UI_DANGER,1u,lost);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    gotoxy(1u,0u);printf("SEL: ACHIEVEMENTS");
+#else
     st_console_rule(0u,0u);
+#endif
     st_console_heading(1u,ST_HEAD_RANK);
     st_ui_color_row(1u,ST_UI_HEADING);
     for(i=0;i<ST_SCORE_HIGHSCORES;i++){
@@ -123,7 +130,11 @@ void st_draw_rankings(const STHighScores *scores) __banked{
             st_console_rule(row+2u,0u);
         }
     }
+#ifdef ST_ACHIEVEMENT_REVIEW
+    gotoxy(0,17);printf("R: NG+  B: Back");
+#else
     st_ui_action_footer(ST_CTL_DONE,ST_CTL_TITLE,7u);
+#endif
 }
 
 
@@ -211,6 +222,10 @@ void st_draw_career(const STGame *game,uint8_t retire) __banked {
             st_ui_color_row(15u,ST_UI_DANGER);
             st_ui_action_footer(ST_CTL_CONFIRM,ST_CTL_CANCEL,7u);
         }else{
+#ifdef ST_ACHIEVEMENT_REVIEW
+            gotoxy(1,13);printf("Left: Achievements");
+            st_ui_color_row(13u,ST_UI_INFO);
+#endif
             gotoxy(1,14);printf("Right:  Stats");
             gotoxy(1,15);printf("Select: Quest log");
             st_ui_color_row(14u,ST_UI_INFO);
@@ -258,6 +273,7 @@ void st_draw_commander_stats(const STGame *g) __banked {
     gotoxy(0,13);printf("Record: %s",record_label(g->police_score));
     if(g->police_score< -5)st_ui_color_row(13u,ST_UI_CAUTION);
     gotoxy(0,14);printf("Rep: %s",reputation_label(g->reputation));
+    gotoxy(0,16);printf("Right: Lifetime");st_ui_color_row(16u,ST_UI_INFO);
     st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,7u);
 }
 
@@ -381,6 +397,13 @@ void st_draw_career_ending(const STGame *g) __banked {
     /* Publish only the used spans. The console already cleared the rest. */
     uint8_t line[20],n;
     n=st_text_u16(line,st_text_append(line,0u,"Day "),g->days);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    {
+        uint8_t phase=st_ach_live_legacy_result();
+        if(phase==ST_LEGACY_DONE || phase==ST_LEGACY_EXPIRED)
+            n=st_text_append(line,n,phase==ST_LEGACY_DONE?"  Job done":"  Job lost");
+    }
+#endif
     set_bkg_tiles(0u,9u,n,1u,line);
     n=st_text_append(line,0u,"Score: ");
     set_bkg_tiles(0u,10u,n,1u,line);
@@ -398,7 +421,7 @@ void st_draw_career_ending(const STGame *g) __banked {
     set_bkg_tiles(0u,13u,n,1u,line);
     n=st_text_append(line,st_text_append(line,0u,"Level: "),level_names[g->difficulty]);
     set_bkg_tiles(0u,14u,n,1u,line);
-    st_console_rule(15u,0u);
+    st_console_result_rule();
     n=st_text_append(line,0u,"Start: New game");
     set_bkg_tiles(2u,16u,n,1u,line);
     st_ui_action_footer(ST_CTL_RANKINGS,ST_CTL_TITLE,5u);

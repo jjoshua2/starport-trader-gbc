@@ -10,6 +10,24 @@
 #include <assert.h>
 #include <stdio.h>
 static STGame game,before;
+static void test_pin(void){
+    assert(st_game_new(&game,12345u,2u));
+    assert(st_map_pinned_world(&game)==ST_SYSTEMS);
+    game.campaign.medicine=1u;game.dragonfly_status=1u;
+    st_map_pin(&game,ST_BOSS_BARATAS,0u);
+    assert(st_map_pinned_world(&game)==ST_BOSS_BARATAS);
+    game.campaign.medicine=2u;game.dragonfly_status=2u;
+    assert(st_map_pinned_world(&game)==ST_BOSS_MELINA);
+    game.dragonfly_status=7u;
+    assert(st_map_pinned_world(&game)==ST_SYSTEMS);
+    game.career_extension[ST_QUEST_PIN_BYTE]=255u;
+    assert(st_map_pinned_world(&game)==ST_SYSTEMS);
+    st_map_pin(&game,ST_EVENT_JAPORI,0u);
+    assert(!game.career_extension[ST_QUEST_PIN_BYTE]);
+    game.campaign.moon_bought=1u;
+    st_map_pin(&game,ST_EVENT_UTOPIA,0u);
+    assert(st_game_new(&game,12346u,2u) && !game.career_extension[ST_QUEST_PIN_BYTE]);
+}
 static void test_known_quests(void){
     uint8_t worlds[ST_MAP_QUEST_MAX],n,i;
     assert(st_game_new(&game,0xCAFE1234UL,2));
@@ -170,7 +188,7 @@ static void test_dense_pack(void){
     puts("PASS: 9477 six-tile packing cases, exact decoded patterns and dense-ID bounds");
 }
 int main(void){
-    test_dense_pack();
+    test_dense_pack();test_pin();
     uint8_t i,old,neighbor=ST_SYSTEMS;
     /* Compare every possible input byte, including defensive clamps. */
     {

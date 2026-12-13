@@ -74,6 +74,23 @@ static void test_captains(void){
         st_game_set_police_score(&g,-10);
         assert(!st_rare_eligible(&g,kind));st_game_set_police_score(&g,-9);
         assert(st_rare_eligible(&g,kind));st_game_set_police_score(&g,0);
+        {
+            uint8_t level;
+            for(level=8u;level<=10u;level++){
+                STGame original=g;
+                g.commander_pilot=g.commander_engineer=g.commander_trader=level;
+                assert(st_rare_training_gain(&g,kind)==(level==10u?0u:level==8u && d<3u?2u:1u));
+                if(level==10u)assert(!st_rare_eligible(&g,kind));
+                else{
+                    uint8_t gain=st_rare_training_gain(&g,kind);
+                    oldskill=sum(&g);encounter(kind);
+                    assert(st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_MEET));
+                    assert(st_game_encounter_action(&g,ST_ENC_ACTION_MEET)==ST_ENC_OUTCOME_TRAINED);
+                    assert(sum(&g)==oldskill+gain);
+                }
+                g=original;
+            }
+        }
         oldskill=sum(&g);encounter(kind);
         assert(g.encounter.session.opponent.ship.weapon[2]==2 && g.encounter.session.opponent.ship.shield[2]==1);
         assert(st_game_encounter_options(&g,actions,&selected)==3u && actions[1]==ST_ENC_ACTION_MEET);

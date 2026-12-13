@@ -8,6 +8,7 @@
 #include <string.h>
 #include "galaxy_render.h"
 #include "map_projection.h"
+#include "cargo_quests.h"
 #include "ui_colors.h"
 #include "ui_controls.h"
 #include "ui_text_row.h"
@@ -123,8 +124,14 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
     }else if(shown_error!=preview.status){
         label(14u,warning(preview.status));st_ui_color_row(14u,ST_UI_DANGER);
     }
-    label(15u,action==ST_CTL_LEAVE?"Leave Wild behind?":action==ST_CTL_NONE?"Voyage blocked":jump?"Use singularity?":"Confirm voyage?");
-    label(16u,"SELECT: AVG PRICES");
+    if(action==ST_CTL_WARP && st_reactor_warp_warning(g,jump)){
+        label(15u,"MELTDOWN THIS WARP!");
+        st_ui_color_row(15u,ST_UI_DANGER);
+    }else label(15u,action==ST_CTL_LEAVE?"Leave Wild behind?":action==ST_CTL_NONE?"Voyage blocked":jump?"Use singularity?":"Confirm voyage?");
+    if(action==ST_CTL_LEAVE && st_reactor_warp_warning(g,jump)){
+        label(16u,"MELTDOWN THIS WARP!");
+        st_ui_color_row(16u,ST_UI_DANGER);
+    }else label(16u,"SELECT: AVG PRICES");
     st_ui_action_footer(action,ST_CTL_BACK,7u);
     ST_PROFILE_MARK(warp_done);
 }

@@ -1,4 +1,5 @@
 /* Career endings, ranking persistence and interrupted writes. */
+#include "lifetime.h"
 #include "career.h"
 #include "campaign.h"
 #include "boss_quests.h"
@@ -15,6 +16,56 @@ static STHighScores scores, rankings;
 static uint8_t ram[ST_SAVE_RAM_BANK_BYTES];
 
 
+static void check_result(uint8_t level,uint32_t credits,uint8_t ending,uint8_t expected){
+    static uint8_t snapshot[ST_SAVE_RAM_BANK_BYTES];
+    STProfileProgress progress;
+    assert(st_game_new(&game,117UL,level));
+    game.credits=credits;
+    if(ending==ST_CAREER_DEFEAT){game.hull=0u;game.game_over=ST_CAREER_PENDING_DEFEAT;}
+    st_save_store_slots(ram,&game);
+    assert(st_save_result_best(ram)==ST_BEST_NONE);
+    assert(st_save_load_progress_slots(&progress,ram));
+    uint16_t count=progress.completed;
+    assert(st_career_finish(&game,&scores,ending));
+    st_save_store_profile_slots(ram,&game,&scores);
+    memcpy(snapshot,ram,sizeof(ram));
+    assert(st_save_result_best(ram)==expected);
+    assert(st_save_load_slots(&restored,ram));
+    assert(st_save_result_best(ram)==expected && !memcmp(snapshot,ram,sizeof(ram)));
+    st_save_store_slots(ram,&restored);
+    assert(st_save_result_best(ram)==expected);
+    assert(st_save_load_progress_slots(&progress,ram) && progress.completed==count+1u);
+}
+static void test_personal_bests(void){
+    memset(ram,0,sizeof(ram));st_scores_clear(&scores);
+    assert(st_save_result_best(ram)==ST_BEST_NONE);
+    check_result(2u,500000u,ST_CAREER_DEFEAT,ST_BEST_NONE);
+    check_result(2u,10000u,ST_CAREER_RETIRED,ST_BEST_FIRST);
+    check_result(2u,10000u,ST_CAREER_RETIRED,ST_BEST_TIED);
+    check_result(2u,5000u,ST_CAREER_RETIRED,ST_BEST_NONE);
+    check_result(2u,20000u,ST_CAREER_RETIRED,ST_BEST_NEW);
+    check_result(2u,500000u,ST_CAREER_DEFEAT,ST_BEST_NONE);
+    check_result(3u,600000u,ST_CAREER_RETIRED,ST_BEST_FIRST);
+    check_result(3u,700000u,ST_CAREER_RETIRED,ST_BEST_NEW);
+    check_result(3u,800000u,ST_CAREER_RETIRED,ST_BEST_NEW);
+    /* All three ranking positions now belong to Hard. */
+    assert(scores.entries[2].difficulty==3u);
+    check_result(2u,20000u,ST_CAREER_RETIRED,ST_BEST_TIED);
+    /* Tear the new best. Retry from the older active copy and compare again. */
+    assert(st_game_new(&game,117UL,2u));game.credits=30000u;
+    st_save_store_slots(ram,&game);
+    assert(st_career_finish(&game,&scores,ST_CAREER_RETIRED));
+    st_save_store_profile_slots(ram,&game,&scores);
+    assert(st_save_result_best(ram)==ST_BEST_NEW);
+    uint32_t a,b;
+    assert(st_save_slot_valid(ram,&a) && st_save_slot_valid(ram+ST_SAVE_SLOT_BYTES,&b));
+    ram[ST_SAVE_BEST_OFFSET((b>a))]^=1u;
+    assert(st_save_result_best(ram)==ST_BEST_NONE);
+    assert(st_save_load_slots(&restored,ram) && !restored.game_over);
+    st_save_store_profile_slots(ram,&game,&scores);
+    assert(st_save_result_best(ram)==ST_BEST_NEW);
+    puts("PASS: per-level personal scores, ties, defeats, replacement, rollback and read-only results");
+}
 static void test_preview_charter(void){
     int32_t worth;
     STHighScore entry={"COMMANDER",ST_SCORE_MOON,2u,173u,0};
@@ -115,13 +166,58 @@ static void test_permanent_progress(void){
     assert(st_save_load_progress_slots(&progress,ram) && progress.completed==6u &&
            progress.endings==(ST_PROFILE_RETIRED|ST_PROFILE_DEFEAT|ST_PROFILE_MOON));
     assert(!progress.unlock_flags);
-    for(i=0u;i<sizeof(progress.reserved);i++)assert(!progress.reserved[i]);
+    for(i=0u;i<sizeof(progress.wins_by_level);i++)assert(!progress.wins_by_level[i]);
     assert(st_game_new(&game,156UL,2u));
     for(i=0u;i<sizeof(game.career_extension);i++)assert(!game.career_extension[i]);
     game.career_extension[15]=0x42u;
     st_save_store_slots(ram,&game);
     assert(st_save_load_slots(&restored,ram) && restored.career_extension[15]==0x42u);
     assert(st_save_load_progress_slots(&progress,ram) && progress.completed==6u);
+}
+static void test_lifetime(void){
+    STProfileProgress progress;
+    uint16_t i;
+    memset(ram,0,sizeof(ram));
+    st_scores_clear(&scores);
+    assert(st_game_new(&game,155UL,2u));
+    game.cargo[ST_GOOD_WATER]=4u;
+    game.cost_basis[ST_GOOD_WATER]=80u;
+    game.sell_price[ST_GOOD_WATER]=40u;
+    assert(st_game_sell(&game,ST_GOOD_WATER,0u)==ST_TRADE_NONE);
+    assert(!st_lifetime_read(&game,ST_MARGIN));
+    assert(st_game_sell(&game,ST_GOOD_WATER,2u)==ST_TRADE_OK);
+    assert(st_lifetime_read(&game,ST_MARGIN)==40u);
+    game.credits=ST_MAX_CREDITS-5u;
+    assert(st_game_sell(&game,ST_GOOD_WATER,2u)==ST_TRADE_OK);
+    assert(st_lifetime_read(&game,ST_MARGIN)==5u);
+    st_lifetime_sale(&game,0u,80u);
+    st_save_store_slots(ram,&game);
+    assert(st_save_load_slots(&restored,ram));
+    assert(st_lifetime_read(&restored,ST_MARGIN)==(uint32_t)-75);
+    st_lifetime_sale(&game,0u,UINT32_MAX);
+    assert(st_lifetime_read(&game,ST_MARGIN)==0x80000000UL);
+    st_lifetime_sale(&game,UINT32_MAX,0u);
+    st_lifetime_sale(&game,1u,0u);
+    assert(st_lifetime_read(&game,ST_MARGIN)==INT32_MAX);
+    memset(game.career_extension+ST_VOYAGES,255,6u);
+    st_lifetime_increment(&game,ST_VOYAGES);
+    st_lifetime_increment(&game,ST_SHIPS_BOUGHT);
+    assert(st_lifetime_read(&game,ST_VOYAGES)==UINT32_MAX);
+    assert(st_lifetime_read(&game,ST_SHIPS_BOUGHT)==UINT16_MAX);
+    assert(st_lifetime_read(&game,ST_MARGIN)==INT32_MAX);
+
+    for(i=0u;i<256u;i++){
+        game.game_over=0u;
+        st_save_store_slots(ram,&game);
+        game.campaign.moon_bought=1u;
+        game.current=ST_EVENT_UTOPIA;
+        assert(st_career_finish(&game,&scores,ST_CAREER_CHARTERED));
+        st_save_store_profile_slots(ram,&game,&scores);
+        st_save_store_profile_slots(ram,&game,&scores);
+    }
+    assert(st_save_load_progress_slots(&progress,ram));
+    assert(progress.wins_by_level[2]==255u && progress.moon_victories==256u);
+    assert(!progress.wins_by_level[1] && !progress.wins_by_level[3]);
 }
 static void test_names(void){
     char name[ST_SCORE_MAX_NAME+1u]="COMMANDER";
@@ -299,9 +395,11 @@ int main(void){
     st_save_store_profile_slots(ram,&game,&rankings);
     assert(st_save_load_scores_slots(&scores,ram));
     assert(!scores.entries[0].name[0] && !scores.entries[1].name[0]);
+    test_personal_bests();
     test_preview_charter();
     test_trade_and_retire();
     test_permanent_progress();
+    test_lifetime();
     test_names();
     test_captain_legacy();
     puts("PASS: retire and record defeats once, preserve results, permanent progression, recover interrupted saves");

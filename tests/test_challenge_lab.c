@@ -55,6 +55,38 @@ int main(void){
     assert(!st_game_new_commander(&g,93000u,3u,10u,1u,5u,4u));
     assert(st_game_new_commander(&g,93000u,3u,10u,1u,10u,4u));
     assert(g.credits==1000u && g.ship_type==ST_SHIP_GNAT && g.weapon[0]==0);
-    puts("PASS: classic isolation, exact alternative ship weights, challenge trial counts and skill budgets");
+    {uint8_t seen=0u,m;static STGame control;
+     st_lab_skill_budget=20u;
+     assert(st_lab_select("hard-plus"));
+     for(seed=0u;seed<256u;seed++){
+         st_lab_begin(seed);m=st_lab_scenario();
+         assert(m && !(m&(m-1u)) && st_lab_mode()==ST_LAB_HARD_PLUS);
+         seen|=m;st_lab_begin(seed);assert(st_lab_scenario()==m);
+     }
+     assert(seen==ST_SCENARIO_CORE);
+     assert(st_lab_select("classic"));
+     assert(st_game_new_commander(&control,93000u,3u,10u,1u,5u,4u));
+     assert(st_lab_select("trade-war"));st_lab_begin(93000u);
+     assert(st_game_new_commander(&g,93000u,3u,10u,1u,5u,4u));
+     assert(!memcmp(&g.galaxy,&control.galaxy,sizeof(g.galaxy)));
+     assert(!memcmp(g.sell_price,control.sell_price,sizeof(g.sell_price)));
+     for(i=0u;i<ST_GOODS;i++)assert(g.buy_price[i]>=control.buy_price[i]);
+     assert(st_lab_custom(3u,ST_LAB_SCARCE|ST_LAB_HIGH_STAKES|ST_LAB_POLICE_STATE|ST_LAB_FRONTIER));
+     st_lab_begin(1u);
+     assert(st_lab_cost(20u)==25u && st_lab_cost(2u)==3u);
+     assert(st_lab_patrol_range(40u)==20u && st_lab_pirates(0u)==0u && st_lab_pirates(4u)==6u);
+     assert(st_lab_recovery_fee()==1500u && st_lab_mode()==ST_LAB_DIAGNOSTIC);
+     assert(!st_lab_custom(2u,1u) && !st_lab_custom(3u,64u));
+     assert(st_lab_scenario_select(1u,ST_SCENARIO_POLICE,ST_LAB_CUSTOM));
+     assert(st_lab_pirates(6u)==3u && st_lab_police(3u)==5u && st_lab_police(0u)==0u);
+     assert(st_lab_scenario_select(2u,ST_SCENARIO_EMBARGO,ST_LAB_CUSTOM));
+     assert(!st_lab_export_allowed(0u,ST_GOOD_ROBOTS) && st_lab_export_allowed(0u,ST_GOOD_MACHINES));
+     assert(!st_lab_export_allowed(100u,ST_GOOD_MACHINES) && st_lab_export_allowed(100u,ST_GOOD_ROBOTS));
+     assert(st_lab_export_allowed(100u,ST_GOOD_MEDICINE));
+     assert(st_lab_scenario_select(0u,ST_SCENARIO_NETWORK,ST_LAB_CUSTOM));
+     assert(st_is_wormhole_route(&g.galaxy,g.galaxy.wormholes[1],g.galaxy.wormholes[0]));
+     assert(!st_lab_scenario_select(3u,ST_SCENARIO_NETWORK,ST_LAB_HARD_PLUS));
+    }
+    puts("PASS: classic isolation, exact ship weights, six distinct modifiers, random Hard+, custom masks and skill budgets");
     return 0;
 }

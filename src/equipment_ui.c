@@ -85,6 +85,9 @@ static void fraction(uint8_t *row,uint16_t value,uint16_t cap){
 static void effect(uint8_t cat,uint8_t item){
     if(cat==ST_EQUIP_WEAPON)number(5u,5u,"Laser power:",st_weapons[item].power);
     else if(cat==ST_EQUIP_SHIELD)number(5u,5u,"Shield max:",st_shields[item].power);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    else if(item==ST_GADGET_SMUGGLER)label(5u,5u,"+2 hidden bays");
+#endif
     else label(5u,5u,item==ST_GADGET_FUEL_COMPACTOR?"Fuel cap: 18":effects[item]);
 }
 static void tabs(uint8_t cat){
@@ -169,12 +172,17 @@ static void shield_condition(uint16_t value,uint16_t cap){
 }
 /* Partial browsing never reloads the frame, gauges, credits or fixed
  * controls. Only the item portrait data and changed text are published. */
-void st_draw_equipment_buy(const STGame *g,uint8_t cat,uint8_t item,uint8_t confirm,uint8_t feedback,uint8_t partial) ST_GAME_BANKED {
+void st_draw_equipment_buy(const STGame *g,uint8_t cat,uint8_t cursor,uint8_t confirm,uint8_t feedback,uint8_t partial) ST_GAME_BANKED {
+    uint8_t item=ST_SHOP_ITEM(cat,cursor);
     uint8_t status=st_game_equipment_buy_status(g,cat,item);
     uint32_t cost=price(cat,item)*(uint32_t)(100u-g->trader_skill)/100u;
     if(!partial)begin(g,0u,confirm);
     if(partial!=1u){tabs(cat);buy_slots(g,cat);}
-    index_row(0u,item,cat==ST_EQUIP_WEAPON?ST_BUYABLE_WEAPONS:cat==ST_EQUIP_SHIELD?ST_BUYABLE_SHIELDS:ST_BUYABLE_GADGETS);
+    index_row(0u,cursor,cat==ST_EQUIP_WEAPON?ST_BUYABLE_WEAPONS:cat==ST_EQUIP_SHIELD?ST_BUYABLE_SHIELDS:ST_GADGET_OFFERS(g));
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(cat==ST_EQUIP_GADGET && g->career_extension[ST_NG_CAREER_BYTE])
+        label(12u,0u,item==ST_GADGET_SMUGGLER?"Hide 1-2 units: 95%":"");
+#endif
     label(4u,0u,name(cat,item));
     effect(cat,item);
     number(6u,5u,"Cost:",cost);
@@ -182,6 +190,11 @@ void st_draw_equipment_buy(const STGame *g,uint8_t cat,uint8_t item,uint8_t conf
     if(!partial)number(8u,5u,"Local tech:",g->galaxy.systems[g->current].market.tech);
     label(14u,0u,feedback==ST_TRADE_OK?"DONE":confirm?"Confirm purchase?":status==ST_TRADE_OK?"Review purchase":"");
     color(0u,14u,20u,feedback==ST_TRADE_OK?3u:0u);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(cat==ST_EQUIP_GADGET && item==ST_GADGET_SMUGGLER && status==ST_TRADE_UNAVAILABLE &&
+       !st_game_has_gadget(g,item))status_line(status,"ANARCHY TECH 5");
+    else
+#endif
     if(status==ST_TRADE_NO_FUNDS && g->credits>=cost)status_line(status,"FEES RESERVED");
     else status_line(status,cat==ST_EQUIP_GADGET && item!=ST_GADGET_EXTRA_BAYS && st_game_has_gadget(g,item)?"ALREADY INSTALLED":0);
     if(!partial && !confirm)label(16u,0u,"L/R Type  U/D Item");

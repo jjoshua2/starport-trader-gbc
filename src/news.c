@@ -8,6 +8,9 @@
 #pragma bank 12
 #endif
 #include "news.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "scenario_rules.h"
+#endif
 #include "cargo_quests.h"
 #include "boss_quests.h"
 #include "campaign.h"
@@ -160,6 +163,9 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
     const STSystem *home=&g->galaxy.systems[g->current];
     const STSystem *world=g->galaxy.systems;
     uint8_t fuel=st_shiptypes[g->ship_type].fuel_tanks,exit=ST_SYSTEMS;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    uint8_t reverse=ST_SYSTEMS;
+#endif
     uint8_t xlo=home->x>=fuel?(uint8_t)(home->x-fuel):0u;
     uint8_t ylo=home->y>=fuel?(uint8_t)(home->y-fuel):0u;
     uint16_t limit=(uint16_t)home->x+fuel;
@@ -168,11 +174,18 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
     yhi=limit>255u?255u:(uint8_t)limit;
     for(i=0u;i<ST_WORMHOLES;i++)if(g->galaxy.wormholes[i]==g->current){
         exit=g->galaxy.wormholes[i+1u==ST_WORMHOLES?0u:i+1u];
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(g->galaxy.scenario==ST_RULE_NETWORK)reverse=g->galaxy.wormholes[i?i-1u:ST_WORMHOLES-1u];
+#endif
         break;
     }
     for(i=0u;i<ST_SYSTEMS;i++,world++){
         if(i==g->current)continue;
-        if(i!=exit && (world->x<xlo || world->x>xhi ||
+        if(i!=exit &&
+#ifdef ST_ACHIEVEMENT_REVIEW
+           i!=reverse &&
+#endif
+           (world->x<xlo || world->x>xhi ||
            world->y<ylo || world->y>yhi ||
            !st_within_travel_range(home,world,fuel)))continue;
         kind=world->market.status;

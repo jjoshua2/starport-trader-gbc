@@ -46,6 +46,17 @@
 enum { ST_AUTO_PAUSE_NONE,ST_AUTO_PAUSE_HULL,ST_AUTO_PAUSE_SHIELD,ST_AUTO_PAUSE_HEAVY };
 #define ST_PREF_DEFAULT (ST_PREF_IGNORE_POLICE|ST_PREF_LOAN_REMIND)
 #define ST_SERVICE_TIP_BYTE 0u
+#define ST_QUEST_PIN_BYTE 2u /* stable objective ID, zero in earlier saves */
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* Cached from the immutable, profile-authorized starting allocation.
+ * The shop cursor skips the quest-only fuel compactor. */
+#define ST_NG_CAREER_BYTE 1u
+#define ST_GADGET_OFFERS(g) (ST_BUYABLE_GADGETS+(g)->career_extension[ST_NG_CAREER_BYTE])
+#define ST_SHOP_ITEM(cat,index) (((cat)==ST_EQUIP_GADGET && (index)==ST_BUYABLE_GADGETS)?ST_GADGET_SMUGGLER:(index))
+#else
+#define ST_GADGET_OFFERS(g) ST_BUYABLE_GADGETS
+#define ST_SHOP_ITEM(cat,index) (index)
+#endif
 /* Two 3-bit counters: 0..2 uses, 3 offer pending, 4 answered/known. */
 #define ST_SERVICE_TIP_PENDING 3u
 #define ST_SERVICE_TIP_KNOWN 4u
@@ -140,7 +151,8 @@ typedef struct {
     uint8_t experiment_offer,experiment_status,rip_probability,experiment_news;
     uint8_t rare_seen,marie_pending,rare_news;
     uint8_t visited[(ST_SYSTEMS+7u)/8u];
-    /* Byte 0 is contextual service onboarding; bytes 1..15 are reserved.
+    /* Service tips at 0, NG+ at 1, quest pin at 2. See lifetime.h
+     * for per-player counters at 3..12.
      * Reuse existing offsets without changing the save ABI. */
     uint8_t career_extension[16];
     uint16_t preferences; /* User-selected flight options. */
@@ -155,6 +167,14 @@ uint8_t st_game_effective_skill(const STGame *g,uint8_t skill) ST_GAME_BANKED;
 uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
                               uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer) ST_GAME_BANKED;
 uint8_t st_game_new(STGame *g, uint32_t seed, uint8_t difficulty) ST_GAME_BANKED;
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* Caller must authorize the budget against the selected profile first. */
+uint8_t st_game_new_commander_budget(STGame *g,uint32_t seed,uint8_t difficulty,
+    uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer,uint8_t budget) ST_GAME_BANKED;
+/* Internal constructor; selected-profile authorization is in achievement_live. */
+uint8_t st_game_new_commander_scenario(STGame *g,uint32_t seed,uint8_t difficulty,
+    uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer,uint8_t budget,uint8_t rule) ST_GAME_BANKED;
+#endif
 void st_game_repair_tick(STGame *g,uint8_t engineer_roll) ST_GAME_BANKED;
 uint8_t st_game_og_reward(STGame *g) ST_GAME_BANKED;
 void st_game_finish_arrival(STGame *g) ST_GAME_BANKED;
@@ -162,6 +182,11 @@ void st_game_begin_encounter_route(STGame *g) ST_ENC_GAME_BANKED;
 void st_game_begin_encounter_route_via(STGame *g,uint8_t wormhole) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
+/* Accepted encounter events are captured before advancing the route. */
+typedef struct { uint16_t escape_hull,escape_max_hull; uint8_t hostile_escape,opponent_destroyed; } STEncounterEvidence;
+#if defined(ST_ACHIEVEMENT_LAB) || defined(ST_ACHIEVEMENT_REVIEW)
+uint8_t st_game_encounter_action_evidence(STGame *g,uint8_t action,STEncounterEvidence *evidence) ST_ENC_GAME_BANKED;
+#endif
 uint8_t st_game_encounter_needs_confirmation(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_back_action(const uint8_t actions[4],uint8_t count) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_action_index(const uint8_t actions[4],uint8_t count,uint8_t action) ST_ENC_GAME_BANKED;
@@ -175,7 +200,10 @@ void st_game_combat_preset(STGame *g,uint8_t preset) ST_ENC_GAME_BANKED;
 #define ST_AUTO_FAST_FRAMES 14u
 uint8_t st_game_auto_period(const STGame *g) ST_ENC_GAME_BANKED;
 void st_game_cycle_auto_speed(STGame *g,uint8_t forward) ST_ENC_GAME_BANKED;
-/* Fine for controlled cargo at an ordinary inspection, before any arrest. */
+#ifdef ST_ACHIEVEMENT_REVIEW
+uint8_t st_game_can_conceal(const STGame *g) ST_ENC_GAME_BANKED;
+#endif
+/* Fine if detected at an ordinary inspection, before any arrest. */
 uint16_t st_game_inspection_fine(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_bribe(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_boarding_yield(const STGame *g) ST_ENC_GAME_BANKED;
@@ -183,6 +211,7 @@ uint16_t st_game_encounter_plunder_limit(const STGame *g,uint8_t good) ST_ENC_GA
 uint8_t st_game_encounter_plunder(STGame *g,uint8_t good,uint16_t amount) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_wreck_good(const STGame *g) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_can_surrender(const STGame *g) ST_ENC_GAME_BANKED;
+uint8_t st_game_surrender_loses_wild(const STGame *g) ST_ENC_GAME_BANKED;
 uint16_t st_game_encounter_blackmail(const STGame *g) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_can_jettison(const STGame *g) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_options(const STGame *g,uint8_t actions[4],uint8_t *selected) ST_ENC_GAME_BANKED;
@@ -195,6 +224,14 @@ uint16_t st_game_encounter_trade_limit(const STGame *g,uint8_t action,uint8_t go
 uint8_t st_game_encounter_trade_amount(STGame *g,uint8_t action,uint8_t good,uint16_t amount) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_trade(STGame *g,uint8_t action,uint8_t good) ST_ENC_GAME_BANKED;
 void st_game_quotes(STGame *g) ST_GAME_BANKED;
+/* Regional export restrictions apply at ports only. Orbital offers and
+ * quote refreshes use the unmasked cached price. Classic builds retain
+ * their original direct access with no extra banked call. */
+#ifdef ST_ACHIEVEMENT_REVIEW
+uint16_t st_game_port_buy_price(const STGame *g,uint8_t good) ST_GAME_BANKED;
+#else
+#define st_game_port_buy_price(g,good) ((g)->buy_price[(good)])
+#endif
 uint8_t st_game_visited(const STGame *g,uint8_t world) ST_GAME_BANKED;
 void st_game_mark_visited(STGame *g,uint8_t world) ST_GAME_BANKED;
 /* Set the police record and update current quotes when its price band changes. */

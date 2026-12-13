@@ -1,6 +1,12 @@
 /* Controller encounter rendering, original GBC interface. GPL-2.0-or-later. */
 #ifdef __SDCC
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* The expanded achievement codec shares bank 7 with the CRC table.
+ * Keep it intact; relocate only the independently banked encounter UI. */
+#pragma bank 85
+#else
 #pragma bank 7
+#endif
 #endif
 #include <gb/gb.h>
 #include <gb/cgb.h>
@@ -13,7 +19,9 @@
 #include "cinematic.h"
 #include "rare_ui.h"
 #include "ui_colors.h"
-#include "approach.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "achievement_live.h"
+#endif
 #include "ui_controls.h"
 #include "console_art.h"
 
@@ -84,6 +92,9 @@ static const char *encounter_notice(uint8_t feedback){
     case ST_ENC_OUTCOME_INVALID:return "Action unavailable";
     case ST_ENC_OUTCOME_CLEARED:return "Inspection cleared";
     case ST_ENC_OUTCOME_SEIZED:return "Cargo confiscated";
+#ifdef ST_ACHIEVEMENT_REVIEW
+    case ST_ENC_OUTCOME_REACTOR_ONLY:return "Reactor seized only";
+#endif
     case ST_ENC_OUTCOME_BRIBED:return "Patrol let you pass";
     case ST_ENC_OUTCOME_SURRENDERED:return "Cargo surrendered";
     case ST_ENC_OUTCOME_BLACKMAIL:return "Ransom paid/owed";
@@ -278,6 +289,9 @@ void st_auto_begin(const STGame *g) ST_GAME_BANKED {
 static uint8_t stop_auto(STGame *g){
     if(auto_pending)copy_auto_game(g,1u);
     auto_pending=0u;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    st_ach_live_cancel_encounter();
+#endif
     return ST_AUTO_STOP;
 }
 uint8_t st_auto_poll(STGame *g,uint8_t act,uint8_t keys,uint8_t hit,
@@ -291,7 +305,11 @@ uint8_t st_auto_poll(STGame *g,uint8_t act,uint8_t keys,uint8_t hit,
         st_auto_capture_begin();
         copy_auto_game(g,0u);
         auto_pending=1u;
+#ifdef ST_ACHIEVEMENT_REVIEW
+        auto_feedback=st_ach_live_prepare_encounter(g,act);
+#else
         auto_feedback=st_game_encounter_action(g,act);
+#endif
         if(auto_feedback==ST_ENC_OUTCOME_STILL_FIGHTING)prepare_auto_hud(g);
         if(st_auto_capture_end() & (uint8_t)~J_RIGHT)return stop_auto(g);
         /* Always take a fresh input sample after potentially lengthy work. */
@@ -307,6 +325,9 @@ uint8_t st_auto_poll(STGame *g,uint8_t act,uint8_t keys,uint8_t hit,
        ((keys&J_RIGHT)?ST_AUTO_FAST_FRAMES:auto_period))return ST_AUTO_WAIT;
     auto_pending=0u;
     *feedback=auto_feedback;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    st_ach_live_commit_encounter(g);
+#endif
     /* This is the authorization/reveal boundary. Continuing results
      * are already formatted. For terminal actions visibly close the stop
      * window before the durable arrival/defeat write and full redraw. */
@@ -318,83 +339,6 @@ uint8_t st_auto_poll(STGame *g,uint8_t act,uint8_t keys,uint8_t hit,
     return ST_AUTO_REVEAL;
 }
 
-/* Dedicated combat settings screen; independent of career content. */
-static uint8_t combat_cursor;
-static uint8_t preset_index(const STGame *g){
-    uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;
-    if(!g->combat_options && !speed)return 1u;
-    if(g->combat_options==ST_COMBAT_HULL_50 && speed==ST_PREF_SPEED_SLOW)return 0u;
-    if(g->combat_options==(ST_COMBAT_HULL_15|ST_COMBAT_NO_SHIELD_STOP|ST_COMBAT_NO_HEAVY_STOP) &&
-       speed==ST_PREF_SPEED_FAST)return 2u;
-    return 3u;
-}
-void st_combat_options_begin(void) ST_GAME_BANKED {combat_cursor=0u;}
-void st_draw_combat_options(const STGame *g) ST_GAME_BANKED {
-    static const char *const presets[]={"Cautious","Balanced","Aggressive","Custom"};
-    uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;
-    uint8_t i;
-    st_console_heading(0u,ST_HEAD_COMBAT);
-    gotoxy(0,1);printf("Manual: A one round");
-    gotoxy(0,2);printf("U/D Pick  L/R Change");
-    st_ui_color_row(2u,ST_UI_INFO);
-    st_panel(ST_INTERCEPT,3u);
-    for(i=0u;i<6u;i++){
-        gotoxy(0,4u+i);putchar(i==combat_cursor?'>':' ');
-        switch(i){
-            case 0:printf("Preset: %s",presets[preset_index(g)]);break;
-            case 1:printf("Speed: %s",speed==ST_PREF_SPEED_FAST?"Fast":speed==ST_PREF_SPEED_SLOW?"Slow":"Medium");break;
-            case 2:printf("Hull stop: %u%%",(unsigned)st_game_auto_hull_percent(g));break;
-            case 3:printf("Shield down: %s",g->combat_options&ST_COMBAT_NO_SHIELD_STOP?"OFF":"ON");break;
-            case 4:printf("Heavy hit: %s",g->combat_options&ST_COMBAT_NO_HEAVY_STOP?"OFF":"ON");break;
-            case 5:printf("Auto combat: %s",g->preferences&ST_PREF_CONTINUOUS?"ON":"OFF");break;
-        }
-        if(i==combat_cursor)st_ui_color_row(4u+i,ST_UI_HEADING);
-        else if(i>=3u){
-            uint8_t x=i==4u?12u:14u;
-            fill_bkg_rect_attributes(x,4u+i,3u,1u,ST_UI_INFO);
-        }
-        VBK_REG=VBK_TILES;
-    }
-    st_hull_mark(st_game_auto_hull_percent(g));
-    st_console_rule(10u,ST_UI_CAUTION);
-    st_ui_color_row(12u,ST_UI_CAUTION);
-    gotoxy(0,11);printf("Heavy hit: 25%% max");
-    gotoxy(0,12);printf("A hit can kill you.");
-    gotoxy(0,13);printf("Hold Right: Fast");
-    gotoxy(0,14);printf("Release: Set speed");
-    gotoxy(0,15);printf("Other keys: Stop");
-    gotoxy(0,16);printf("Select: Guide");
-    st_ui_color_row(16u,ST_UI_INFO);
-    st_ui_action_footer(ST_CTL_CHANGE,ST_CTL_BACK,7u);
-}
-uint8_t st_combat_options_key(STGame *g,uint8_t key) ST_GAME_BANKED {
-    uint8_t forward=(uint8_t)!(key&J_LEFT);
-    if(key&J_B)return 1u;
-    if(key&J_SELECT)return 3u;
-    if(key&J_UP)combat_cursor=combat_cursor?combat_cursor-1u:5u;
-    else if(key&J_DOWN)combat_cursor=(uint8_t)((combat_cursor+1u)%6u);
-    else if(key&(J_A|J_LEFT|J_RIGHT)){
-        if(combat_cursor==0u){
-            uint8_t p=preset_index(g);
-            st_game_combat_preset(g,p==3u?1u:forward?(uint8_t)((p+1u)%3u):(p?p-1u:2u));
-        }else if(combat_cursor==1u)st_game_cycle_auto_speed(g,forward);
-        else if(combat_cursor==2u){
-            uint8_t v=g->combat_options&ST_COMBAT_HULL_MASK;
-            /* 15,25,35,50 in display order. */
-            static const uint8_t next[]={3u,2u,0u,1u},prev[]={2u,3u,1u,0u};
-            g->combat_options=(uint8_t)((g->combat_options&~ST_COMBAT_HULL_MASK)|(forward?next[v]:prev[v]));
-        }else if(combat_cursor==3u || combat_cursor==4u){
-            uint8_t mask=combat_cursor==3u?ST_COMBAT_NO_SHIELD_STOP:ST_COMBAT_NO_HEAVY_STOP;
-            g->combat_options^=mask;
-            st_audio_play((g->combat_options&mask)?ST_AUDIO_SWITCH_OFF:ST_AUDIO_SWITCH_ON);
-        }else{
-            g->preferences^=ST_PREF_CONTINUOUS;
-            st_audio_play((g->preferences&ST_PREF_CONTINUOUS)?ST_AUDIO_SWITCH_ON:ST_AUDIO_SWITCH_OFF);
-        }
-        return 2u;
-    }
-    return 0u;
-}
 void st_draw_auto_controls(const STGame *g,uint8_t action) ST_GAME_BANKED {
     if(auto_wide){
         prepare_auto_hud(g);publish_auto_hud(g);
