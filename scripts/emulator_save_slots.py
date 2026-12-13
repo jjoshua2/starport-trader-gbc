@@ -35,6 +35,11 @@ def assert_combat_options(p, profile):
         f"Shield down: {shield}",f"Heavy hit: {heavy}",f"Auto combat: {auto}"
     ],rows
 
+    # The twenty segments encode the very same threshold in all four slots.
+    pos=0x9800+32*6+15
+    assert bytes(p.memory[1,pos:pos+5])==bytes([12])*5
+    assert list(p.memory[0,pos:pos+5])==[32+min(4,max(0,hull//5-4*i)) for i in range(5)]
+
 def leave_combat_options(p):
     for _ in range(3):
         press(p,"b")

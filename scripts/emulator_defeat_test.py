@@ -558,10 +558,26 @@ def screen_lines(emulator):
     rows=[read_console_span(emulator,row,preview=preview).strip() for row in range(18)]
     footer=graphical_footer(emulator,preview)
     if footer is not None:rows[17]=footer
-    if rows[0]=="FLIGHT CONTROLS":
-        for y in (3,4):
+    if rows[1]=="CAREER MENU":
+        for y in (7,12):
             keys=graphical_footer(emulator,preview,y)
-            if keys:rows[y]=keys[0]+"       "+keys[3:]
+            if keys:rows[y]=keys
+    if rows[0]=="CAPTAIN SETTINGS":
+        rows[1]=read_console_span(emulator,1,0,10,preview).strip()
+        for y in range(4,15):
+            off=0x9800+32*y+17
+            badge=tuple(emulator.memory[0,off:off+3])
+            if emulator.memory[1,off]&8 and badge in ((32,33,34),(32,35,36)):
+                label=read_console_span(emulator,y,0,17,preview)
+                rows[y]=(label+("ON" if badge[1]==35 else "OFF")).strip()
+    if rows[0]=="COMBAT OPTIONS" and emulator.memory[1,0x9800+32*6+15]&8:
+        rows[6]=read_console_span(emulator,6,0,15,preview).strip()
+    if rows[0]=="FLIGHT CONTROLS":
+        for y in range(2,7):
+            # Cells 6 and 7 now contain a pictogram in bank 1.
+            keys=graphical_footer(emulator,preview,y)
+            label=keys[0] if keys else read_console_span(emulator,y,0,6,preview).strip()
+            rows[y]=label.ljust(8)+read_console_span(emulator,y,8,12,preview).strip()
     if rows[0]=="NEW COMMANDER":
         for i in range(4):
             if emulator.memory[0,0x9800+32*(8+i)+1]==241+i:

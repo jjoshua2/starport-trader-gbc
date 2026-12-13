@@ -20,6 +20,7 @@
 #include "main_game.h"
 #include "audio.h"
 #include "cinematic.h"
+#include "approach.h"
 #include "hangar.h"
 #include "hub_landscape.h"
 #include "dock_hull.h"
@@ -328,8 +329,8 @@ static void start_new(void){
 #endif
     st_cinematic_clear();
     cls();
-    gotoxy(0,5);printf("Creating galaxy...");
     loading_speed(1u);
+    st_genesis();
     st_profile_capture(&profile);
     st_name_picker_prepare(st_main_setup_name,ticks,st_main_saved_game_status);
 #ifdef ST_ACHIEVEMENT_REVIEW

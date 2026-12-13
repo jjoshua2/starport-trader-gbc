@@ -14,6 +14,8 @@
 #include "port_ui.h"
 #include "port_report_tiles.h"
 #include "ui_colors.h"
+#include "approach.h"
+#include "switch_tiles.h"
 #ifdef ST_UI_FONT_PREVIEW
 #include "ui_font.h"
 #endif
@@ -221,8 +223,8 @@ static const palette_color_t option_text[4]={
     RGB(1,4,9),RGB(7,13,19),RGB(20,23,25),RGB(31,29,22)
 };
 static const palette_color_t option_states[2][4]={
-    {RGB(4,11,14),RGB(8,21,23),RGB(17,26,27),RGB(25,31,29)},
-    {RGB(3,7,12),RGB(9,14,19),RGB(16,21,24),RGB(24,26,27)}
+    {RGB(1,4,9),RGB(1,9,12),RGB(17,31,18),RGB(25,31,29)},
+    {RGB(1,4,9),RGB(4,8,13),RGB(16,21,24),RGB(24,26,27)}
 };
 static void option_focus(uint8_t selected,uint8_t active){
     fill_bkg_rect_attributes(0u,4u+selected,17u,1u,active?ST_UI_HEADING:0u);
@@ -249,8 +251,8 @@ void st_update_flight_option(const STGame *g,uint8_t selected) __banked {
         fill_bkg_rect_attributes(17u,4u+selected,3u,1u,ST_UI_INFO);
     }else{
         uint8_t enabled=(g->preferences&(1u<<selected))!=0u;
-        gotoxy(17,4u+selected);printf("%s",enabled?"ON":"OFF");
-        fill_bkg_rect_attributes(17u,4u+selected,3u,1u,enabled?6u:7u);
+        set_bkg_tiles(17u,4u+selected,3u,1u,switches_map+(enabled?3u:0u));
+        fill_bkg_rect_attributes(17u,4u+selected,3u,1u,enabled?14u:15u);
     }
     VBK_REG=VBK_TILES;
     if(selected==ST_PREF_COUNT-1u)option_footer(g,selected);
@@ -269,6 +271,10 @@ void st_draw_flight_options(const STGame *game,uint8_t selected) __banked {
     set_bkg_palette(6u,2u,option_states[0]);
     fill_bkg_rect(0u,0u,20u,1u,0u);
     st_console_heading(0u,ST_HEAD_SETTINGS);
+    st_panel(ST_SWITCHES,1u);
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_data(32u,sizeof(switches_tiles)/16u,switches_tiles);
+    VBK_REG=VBK_TILES;
     gotoxy(2,2);printf("Saved per career");
     gotoxy(0,3);printf("FLIGHT OPTIONS");
     st_ui_color_row(0u,ST_UI_HEADING);

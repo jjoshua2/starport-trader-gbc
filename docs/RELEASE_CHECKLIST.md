@@ -9,6 +9,14 @@ The December 3, 2026 software-accepted playtest checkpoint is merged main `5874e
 
 Use the package's **tested merge SHA**, not the different but tree-identical main commit, when matching the acceptance record. See issue #1 for later candidates. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Neither the experimental permanent-double-speed branch nor the opt-in moon finale is in this checkpoint; later runtime changes require exact combined acceptance again. No physical acceptance or public v1 release is implied.
 
+## Final screen pass
+
+- Check the [53-family inventory](SCREEN_COVERAGE.md) against the shipping configuration.
+- Capture the loading caption after the scene is complete and run the existing startup budget.
+- Exercise the saved hull threshold in all four profiles, check the badge values after toggling and return from help with the same selection.
+- Check the two bank detail illustrations, practice panels, title keycaps, credits and destination list in the emulator. Confirm that viewing and canceling leave SRAM intact.
+- The emulator checks cover software behavior. Physical Chromatic appearance and sound remain unverified.
+
 ## Legacy surveys and scenario reports (achievement review only)
 
 - [ ] On Chromatic, file a Classic report without a cash award, refuel on a longer NG+ survey and verify a single payment across restart. Compare Police State and Warzone activity text, colors and meters with encounter rules.

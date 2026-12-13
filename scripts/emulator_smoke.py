@@ -94,10 +94,18 @@ else:
     assert not changed(title.crop((0,96,160,144)),returned_title.crop((0,96,160,144))), "B did not restore the title controls"
 print("PASS: controller skill allocation opens, edits and cancels",flush=True)
 p.button_press("start")
-p.tick(1)
+p.tick(2)
 p.button_release("start")
-p.tick(4)
+# Capture after the complete scene and caption reach the LCD.
+for _ in range(32):
+    p.tick(1)
+    if screen_lines(p)[15]=="Creating galaxy...":
+        break
+else:
+    raise AssertionError("Missing galaxy creation scene")
+p.tick(2)
 generating=img(p,"02-generating.png")
+assert len(generating.crop((0,0,160,112)).getcolors())>=10
 assert changed(title,generating), "START did not initiate new-game generation"
 # Do not mistake a 'Creating galaxy' progress screen for the finished hub.
 # Every 2500 frames is ~42 seconds of emulated GBC time.
@@ -387,7 +395,7 @@ print("PASS: animated planet approach and arrival at a different system",flush=T
 # Flight rolls can legitimately produce no contact. Use the shipyard and
 # another reachable route when necessary, just as a player would.
 for _ in range(6):
-    if p.memory[0xFF40] & 0x02:  # Encounter ships use the sprite layer.
+    if screen_lines(p)[0]=="SPACE ENCOUNTER":
         break
     press(p,"down",settle=100)  # Galaxy Map -> Shipyard
     press(p,"a",settle=140)
@@ -398,12 +406,13 @@ for _ in range(6):
     press(p,"a",settle=120)  # Route confirmation
     press(p,"a",settle=800)
     arrival=img(p,"10-post-warp-or-contact.png")
-assert p.memory[0xFF40] & 0x02, "No encounter after traveling seven reachable routes"
+assert screen_lines(p)[0]=="SPACE ENCOUNTER", "No encounter after traveling seven reachable routes"
 
 # SELECT may first request confirmation against a neutral contact.
 # Observe the actual projectile OAM slot, not an arbitrary colorful crop:
 # a different seed can put an ordinary enemy hull in that same crop.
-before_round=next(line for line in screen_lines(p) if line.startswith("Battle round: "))
+contact=screen_lines(p)
+before_round=next(line for line in contact if line.startswith("Battle round: "))
 before_round=int(before_round.split()[-1])
 press(p,"select",settle=0)
 confirmed=False
@@ -415,6 +424,19 @@ for _ in range(1600):
         confirmed=True
         p.tick(30)
         press(p,"a",settle=0)
+    # A neutral trader can leave immediately after confirmation. Only
+    # follow a visibly different, hostile ship that offers a fresh round.
+    # Never repeat SELECT against the original ship or a partial redraw.
+    if (confirmed and rows[0]=="SPACE ENCOUNTER" and rows[3]!=contact[3]
+            and rows[9]=="Battle round: 0" and rows[11]=="Hostile contact"
+            and rows[13]=="> ATTACK" and rows[17].startswith("A OK")):
+        p.tick(30)
+        assert screen_lines(p)==rows
+        print("Confirmed contact gave way to",rows[3],flush=True)
+        arrival=img(p,"10-post-warp-or-contact.png")
+        before_round=0
+        confirmed=False
+        press(p,"select",settle=0)
     shot=bytes(p.memory[0xfe00+37*4:0xfe00+38*4])
     if 0<shot[0]<160 and 0<shot[1]<168 and shot[2] in (221,250,222,223):
         img(p,"11a-laser-strike.png")

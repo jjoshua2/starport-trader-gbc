@@ -39,7 +39,6 @@ def main():
     for filename, name, count, index, minimum in (
         ("service_tip_ui.c", "tip_colors", 3, 2, 7.0),
         ("service_ui.c", "dock_selected", 1, 0, 7.0),
-        ("port_ui.c", "option_states", 2, 0, 6.5),
         ("news_ui.c", "masthead_ink", 1, 0, 12.0),
         ("news_ui.c", "news_footer", 1, 0, 12.0),
         ("ui_controls.c", "control_footer", 1, 0, 12.0),
@@ -52,6 +51,9 @@ def main():
     ):
         colors = palette(filename, name, count)[index]
         check(f"{filename}:{name}[{index}]", colors[0], colors[3], minimum)
+    # Rounded badges use color 1 behind the letters. Color 0 is the page.
+    for i, colors in enumerate(palette("port_ui.c", "option_states", 2)):
+        check(f"Option badge {i}", colors[1], colors[3], 6.5)
     # st_local_tech_key uses space as background and single-plane digits
     # in inks 1/2. Index 3 is an intentionally dim far-world dot.
     for i, colors in enumerate(palette("local_chart_markers.c", "tech_ink", 4)):

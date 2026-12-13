@@ -133,12 +133,14 @@ def check_port_report(emulator):
     def check_option_attrs(selected):
         current=screen_lines(emulator)
         assert attrs(0)==attrs(3)==bytes([1])*20 and attrs(17)==bytes([3])*20
-        assert attrs(1)==attrs(2)==bytes(20)
+        assert attrs(1)[:10]==bytes(10) and attrs(2)==bytes(20)
+        assert set(attrs(1)[10:])=={10,12}
+        assert len(emulator.screen.image.crop((80,8,160,16)).getcolors())>=6
         assert attrs(16)==bytes([2])*20
         for i,row in enumerate(current[4:16]):
             y=i+4
             assert attrs(y)[:17]==bytes([1 if i==selected else 0])*17,(i,row,attrs(y))
-            expected=2 if i==11 else 6 if row.endswith("ON") else 7
+            expected=2 if i==11 else 14 if row.endswith("ON") else 15
             assert attrs(y)[17:]==bytes([expected])*3,(i,row,attrs(y))
         assert emulator.memory[0xff4f]&1==0
     check_option_attrs(0)

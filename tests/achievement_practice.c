@@ -10,6 +10,7 @@ static int mock_putchar(int c){return c;}
 #include "../src/flight_practice.c"
 #undef printf
 #undef putchar
+void st_practice_panel(uint8_t art,uint8_t row){assert(art<=ART_SAVE && row<=15u);}
 void st_audio_play(uint8_t cue){(void)cue;}
 void st_ui_colors_begin(uint8_t dark){(void)dark;}
 void st_ui_color_row(uint8_t row,uint8_t role){(void)row;(void)role;}

@@ -12,6 +12,7 @@
 #include "encounter_ui.h"
 #include "flight_practice.h"
 #include "ui_colors.h"
+#include "approach.h"
 #include "ui_controls.h"
 #include "console_art.h"
 #include "story_frame.h"
@@ -120,19 +121,24 @@ void st_draw_flight_help(const STGame *g) __banked {
     if(help_page==6u){st_draw_combat_options(g);return;}
     if(help_page==ST_HELP_CREDITS){
         st_console_heading(0u,ST_HEAD_CREDITS);
-        gotoxy(0,2);printf("STARPORT TRADER");
-        st_ui_color_row(2u,ST_UI_HEADING);
-        gotoxy(0,4);printf("Based on Space");
-        gotoxy(0,5);printf("Trader, Palm 1.2.2");
-        gotoxy(0,6);printf("(C) 2000-2005");
-        gotoxy(0,7);printf("Pieter Spronck");
-        gotoxy(0,9);printf("GBC art and music:");
-        gotoxy(0,10);printf("port contributors");
-        gotoxy(0,12);printf("GPL-2.0-or-later");
-        gotoxy(0,13);printf("No warranty.");
-        gotoxy(0,14);printf("Source with ROM.");
-        gotoxy(0,15);printf("Built with GBDK");
-        gotoxy(0,16);printf("Left: Back");
+        st_sunset(1u);
+        gotoxy(2,5);printf("STARPORT TRADER");
+        gotoxy(3,6);printf("Based on Space");
+        gotoxy(1,7);printf("Trader, Palm 1.2.2");
+        gotoxy(3,8);printf("(C) 2000-2005");
+        gotoxy(3,9);printf("Pieter Spronck");
+        gotoxy(1,10);printf("GBC art and music:");
+        gotoxy(1,11);printf("port contributors");
+        gotoxy(2,12);printf("GPL-2.0-or-later");
+        gotoxy(4,13);printf("No warranty.");
+        gotoxy(2,14);printf("Source with ROM.");
+        gotoxy(2,15);printf("Built with GBDK");
+        gotoxy(5,16);printf("Left: Back");
+        st_ui_color_row(5u,ST_UI_HEADING);
+        st_ui_color_row(9u,ST_UI_INFO);
+        st_ui_color_row(11u,ST_UI_INFO);
+        st_ui_color_row(12u,ST_UI_CAUTION);
+        st_ui_color_row(16u,ST_UI_INFO);
         st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,3u);
         return;
     }
@@ -183,11 +189,15 @@ void st_draw_flight_help(const STGame *g) __banked {
     set_bkg_tile_xy(0u,3u,ST_CTL_A_TILE);
     set_bkg_tile_xy(0u,4u,ST_CTL_B_TILE);
     fill_bkg_rect_attributes(0u,2u,6u,5u,ST_UI_INFO);
+    st_panel(ST_BUTTONS,2u);
     fill_bkg_rect_attributes(0u,7u,20u,4u,ST_UI_INFO);
     VBK_REG=VBK_TILES;
     st_ui_color_row(11u,ST_UI_HEADING);
     st_ui_color_row(13u,ST_UI_INFO);
     st_ui_color_row(14u,ST_UI_INFO);
+    fill_bkg_rect_attributes(16u,13u,3u,1u,st_cinematic_reduced_motion()?ST_UI_GOOD:ST_UI_CAUTION);
+    fill_bkg_rect_attributes(14u,14u,3u,1u,st_audio_music_enabled()?ST_UI_GOOD:ST_UI_CAUTION);
+    VBK_REG=VBK_TILES;
     st_ui_color_row(16u,ST_UI_HEADING);
 }
 

@@ -2,6 +2,16 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. Remaining release acceptance and physical hardware verification are tracked by issue #1.
 
+## Native screen inventory
+
+The [screen audit](SCREEN_COVERAGE.md) groups the shipping UI into 53
+families. After #435, 43 had a dedicated treatment. The final ten add a
+galaxy creation scene, a launch skyline for the career menu and credits,
+a tracking panorama, two bank illustrations, control icons, settings
+switches, a hull threshold gauge and six full-width practice illustrations.
+The meter shows the configured stop percentage. All artwork is static
+during input. No save field, gameplay rule or new wait was added.
+
 ## Returning captains (#439, achievement review only)
 
 After a moon win, a bonus-point or scenario captain can accept one three-jump job from the paid newspaper at the starting port. A merchant or medical courier leaves a manifest to deliver. Other captains leave a survey. The Quest Log shows the destination and remaining jumps. Return and file for the existing 600-credit reward. Classic retains its untimed, unpaid survey.

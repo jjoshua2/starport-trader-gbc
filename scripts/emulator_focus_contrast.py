@@ -114,7 +114,7 @@ def warning(p, out, records, name, row, role, label):
 def run(rom,planner,out,*,production=False):
     out.mkdir(parents=True,exist_ok=True)
     records={}
-    def save(p,name,box,minimum,expected_attrs):
+    def save(p,name,box,minimum,expected_attrs,ink_box=None):
         p.tick(1,render=True)
         image=p.screen.image.convert("RGB")
         assert image.size==(160,144)
@@ -122,7 +122,7 @@ def run(rom,planner,out,*,production=False):
         assert h-y==8
         attrs=bytes(p.memory[1,0x9800+32*(y//8)+x//8:0x9800+32*(y//8)+w//8])
         assert attrs==bytes([expected_attrs])*((w-x)//8),(name,attrs)
-        ratio=text_contrast(image,box,minimum,name)
+        ratio=text_contrast(image,ink_box or box,minimum,name)
         label=graphical_footer(p)
         assert label is not None,(name,screen_lines(p))
         # Service reuses the dark dock body palette. All three controls
@@ -135,7 +135,7 @@ def run(rom,planner,out,*,production=False):
         image.save(out/(name+".png"))
         records[name]={"contrast":ratio,"footer_contrast":footer_ratio,
                        "minimum":minimum,"footer_minimum":footer_minimum,"footer_slot":footer_slot,
-                       "box":box,"footer":label}
+                       "box":ink_box or box,"footer":label}
         print(f"FOCUS {name}: {ratio:.2f}:1; footer {footer_ratio:.2f}:1")
     def fixture(root,name):
         local=root/(name+".gbc")
@@ -162,7 +162,14 @@ def run(rom,planner,out,*,production=False):
             assert screen_lines(p)[3]=="FLIGHT OPTIONS"
             if screen_lines(p)[4].endswith("OFF"):press(p,"a",settle=1200)
             assert screen_lines(p)[4].endswith("ON")
-            save(p,"options-auto-fuel-on",(136,32,160,40),6.5,6)
+            # All three tiles use BG1. Measure the actual ON letters on
+            # their inset backing, excluding the LED and rounded corners.
+            save(p,"options-auto-fuel-on",(136,32,160,40),6.5,14,(139,33,150,38))
+            press(p,"a",settle=1200)
+            assert screen_lines(p)[4].endswith("OFF")
+            p.tick(1,render=True)
+            assert bytes(p.memory[1,0x9891:0x9894])==bytes([15])*3
+            text_contrast(p.screen.image.convert("RGB"),(139,33,156,38),6.5,"OFF")
         finally:p.stop(save=False)
         local=fixture(root,"service-tips")
         p=boot(local)
