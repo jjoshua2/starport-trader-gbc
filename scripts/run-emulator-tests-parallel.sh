@@ -39,6 +39,7 @@ printf '%s\n' \
   "service-ui:$PYTHON scripts/emulator_service_test.py $ROM $PLANNER" \
   "ui-layout:$PYTHON scripts/emulator_ui_layout_test.py $ROM $PLANNER" \
   "showroom-response:$PYTHON scripts/emulator_showroom_response.py $ROM $PLANNER --output build/showroom-response" \
+  "cancel-matrix:$PYTHON scripts/emulator_cancel_matrix.py $ROM $PLANNER" \
   "campaign:$PYTHON scripts/emulator_campaign_test.py $ROM $PLANNER" \
   "arrival-vistas:$PYTHON scripts/emulator_arrival_vistas.py $ROM $PLANNER" \
   "encounter-actions:$PYTHON scripts/emulator_encounter_actions.py $ROM $PLANNER" \
