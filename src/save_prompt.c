@@ -2,12 +2,23 @@
 #pragma bank 23
 #include <gb/gb.h>
 #include <gb/cgb.h>
+#include <string.h>
 #include "main_screen.h"
 #include "audio.h"
+#include "career.h"
+#include "cinematic.h"
 #include "sram_gb.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
 #include "achievement_live.h"
 #endif
+#ifdef ST_MOON_FINALE_PREVIEW
+#define PAGE_MOON_FINALE 47u
+#endif
+
+/* Result retry must survive reloading the committed rankings after a
+ * failed write. The finished game stays live; never finish it twice. */
+static STHighScores pending_result_scores;
+static uint8_t pending_result_cue;
 
 /* Use GBDK's STAT-safe byte reader. Linking the full rectangle reader
  * exceeds the fixed ROM budget of the integrated cartridge. */
@@ -50,9 +61,60 @@ uint8_t st_checkpoint(uint8_t result) ST_MAIN_BANKED {
 #else
         if(result?st_sram_save_profile(&st_main_game,&st_main_scores):st_sram_save(&st_main_game))return 1u;
 #endif
+        /* Terminal failures get their own unsaved-result page. Ordinary
+         * active checkpoints keep the existing retry/back footer. */
+        if(result)break;
     }while(retry_prompt());
-    /* Finishing already inserted the score in RAM. If the player backs
-     * out of a failed result, Continue must see only committed scores. */
+    /* Finishing already inserted the score in RAM. Keep the public table
+     * committed-only; the separate pending snapshot survives for Retry. */
     if(result)st_main_saved_game_status=st_sram_load_status_scores(&st_main_scores);
     return 0u;
+}
+
+static void commit_result(void){
+    st_main_final_frames=0u;
+    if(!st_checkpoint(1u)){
+        st_main_page=PAGE_RESULT_UNSAVED;
+        st_audio_play(ST_AUDIO_DENIED);
+        return;
+    }
+    st_main_saved_game_status=ST_SAVE_RESULT;
+    st_main_page=PAGE_ENDING;
+    /* No ending art, interlude, cue or durable achievement notice may
+     * be published until the same atomic result has committed. */
+    if(!st_cinematic_reduced_motion()){
+        if(st_main_game.game_over!=ST_CAREER_CHARTERED)st_main_final_frames=105u;
+#ifdef ST_MOON_FINALE_PREVIEW
+        else if(st_main_game.campaign.moon_bought)st_main_page=PAGE_MOON_FINALE;
+#endif
+    }
+    if(pending_result_cue!=ST_AUDIO_CUE_COUNT)st_audio_play(pending_result_cue);
+}
+
+void st_result_checkpoint(uint8_t cue) ST_MAIN_BANKED {
+    memcpy(&pending_result_scores,&st_main_scores,sizeof(pending_result_scores));
+    pending_result_cue=cue;
+    commit_result();
+}
+
+uint8_t st_result_key(uint8_t key) ST_MAIN_BANKED {
+    if(st_main_page!=PAGE_RESULT_UNSAVED && st_main_page!=PAGE_RESULT_DISCARD)return 0u;
+    /* Back wins every chord, and changing pages retains the controller's
+     * edge barrier so a held secondary button cannot accept the next page. */
+    if(key&J_B){
+        st_main_page=st_main_page==PAGE_RESULT_UNSAVED?PAGE_RESULT_DISCARD:PAGE_RESULT_UNSAVED;
+        st_audio_play(ST_AUDIO_CANCEL);
+    }else if(key&J_A){
+        if(st_main_page==PAGE_RESULT_DISCARD){
+            /* Continue, if available, reloads the last committed career.
+             * Neither this discard nor returning to Title writes SRAM. */
+            st_main_page=PAGE_TITLE;
+            st_audio_play(ST_AUDIO_CANCEL);
+        }else{
+            memcpy(&st_main_scores,&pending_result_scores,sizeof(st_main_scores));
+            commit_result();
+        }
+    }else return 1u;
+    st_main_draw();
+    return 1u;
 }

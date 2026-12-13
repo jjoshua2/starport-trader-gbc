@@ -174,3 +174,9 @@ These checks remain unverified. Report any defects separately. They do not requi
 ## Save failure feedback (#446)
 
 - [ ] Confirm normal START saves and held START exits on the Chromatic. On a fault-capable test cartridge, verify a failed idle or exit checkpoint shows Retry and Back, keeps the previous copy and allows a successful retry. Use disposable test data.
+
+## Unsaved terminal results (#477)
+
+- [x] Actual-ROM commit-marker failures cover retirement, moon claim and defeat in both codecs, plus a genuine 21-point Normal moon career following a Beginner victory. Ordinary double-speed and both integrated clocks passed 22 fault routes, with 66 failed writes, 11 successful retries and 11 confirmed discards. Every route checks cold recovery and isolation of the other three player banks. Seven baseline controls reproduce the old ambiguous failure page.
+- [x] Manually inspect native `RESULT NOT SAVED`, `DISCARD RESULT?` and committed moon-result captures in both cartridges. No ending art, cue, music, best banner or award appears before commitment. Exact-once rankings, completion/win counts, eligible moon awards and later acknowledgement are checked alongside the existing active-save and save-and-exit regression.
+- [ ] On the selected physical cartridge, review A Retry / B Leave and A Discard / B Back, including B+A with A held after B releases. With disposable data and a fault-capable cartridge, repeat failure, clear the fault and retry the same ending; separately confirm discard and power-cycle to the previous checkpoint. Check retirement, moon victory and defeat, and compare `production-terminal-save` or `build/achievement-terminal-save/` captures with the physical display. Do not interrupt a real player's save for this check.

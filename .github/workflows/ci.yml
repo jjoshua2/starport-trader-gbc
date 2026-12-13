@@ -131,6 +131,12 @@ jobs:
           name: production-setup-results-back
           path: build/setup-results-back/
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-terminal-save
+          path: build/terminal-save/
+          if-no-files-found: ignore
       # Reuse the production ROM and planner; no historical ROM rebuild.
       - name: Verify native focus and action-footer contrast (#385)
         timeout-minutes: 3

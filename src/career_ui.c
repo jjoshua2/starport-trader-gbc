@@ -12,6 +12,7 @@
 #include "achievement_live.h"
 #endif
 #include "ui_text_row.h"
+#include "ui_font.h"
 #include "sram_gb.h"
 #include "ui_colors.h"
 #include "ending_art.h"
@@ -380,6 +381,46 @@ void st_draw_installed_gear(const STGame *g) __banked{
         st_ui_color_row(16u,gear_condition(g->fuel,max));
     }
     st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,7u);
+}
+
+/* A failed terminal checkpoint owns a neutral page, never an ending
+ * panorama, score badge or award. The controller keeps the same pending
+ * result until a retry commits it or the player confirms discarding it. */
+static void result_warning_line(uint8_t row,const char *text){
+    uint8_t line[20]={0};
+    st_text_append(line,1u,text);
+    set_bkg_tiles(0u,row,20u,1u,line);
+}
+void st_draw_unsaved_result(uint8_t discard,uint8_t has_checkpoint) __banked {
+    const char *title=discard?"DISCARD RESULT?":"RESULT NOT SAVED";
+    dossier_begin(1u);
+#ifdef ST_UI_FONT_PREVIEW
+    st_ui_load_uppercase();
+    st_ui_emphasize_text(2u,3u,title);
+#else
+    gotoxy(2u,3u);printf("%s",title);
+#endif
+    if(discard){
+        st_ui_color_row(3u,ST_UI_DANGER);
+        result_warning_line(5u,"This ending will");
+        result_warning_line(6u,"be lost.");
+        result_warning_line(8u,has_checkpoint?"Continue loads the":"No checkpoint");
+        result_warning_line(9u,has_checkpoint?"last save.":"can be restored.");
+        result_warning_line(11u,"Back keeps the");
+        result_warning_line(12u,"ending for Retry.");
+        result_warning_line(15u,"Discard to Title.");
+    }else{
+        result_warning_line(5u,"This ending is not");
+        result_warning_line(6u,"saved.");
+        result_warning_line(8u,"Retry saves this");
+        result_warning_line(9u,"same ending.");
+        result_warning_line(11u,has_checkpoint?"After leaving,":"No checkpoint");
+        result_warning_line(12u,has_checkpoint?"Continue loads the":"can be restored.");
+        if(has_checkpoint)result_warning_line(13u,"last save.");
+        result_warning_line(15u,"Leave asks first.");
+    }
+    st_ui_color_row(15u,ST_UI_INFO);
+    st_ui_action_footer(discard?ST_CTL_DISCARD:ST_CTL_RETRY,discard?ST_CTL_BACK:ST_CTL_LEAVE,7u);
 }
 
 /* Result rendering belongs with career statistics, not the controller bank. */

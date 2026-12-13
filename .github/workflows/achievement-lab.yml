@@ -22,6 +22,8 @@ on:
       - 'scripts/emulator_ship_transfer.py'
       - 'scripts/emulator_cancel_matrix.py'
       - 'scripts/emulator_setup_results_back.py'
+      - 'scripts/emulator_terminal_save.py'
+      - 'scripts/emulator_autosave_test.py'
       - 'scripts/emulator_tracking_response.py'
       - 'scripts/emulator_combat_options_response.py'
       - 'src/combat_options_ui.c'
@@ -36,6 +38,8 @@ on:
       - 'src/showcase_art_*.c'
       - 'src/showcase_tiles_*.h'
       - 'tests/emulator_quest_planner.c'
+      - 'tests/emulator_career_planner.c'
+      - 'tests/terminal_save_fixture.h'
       - 'tests/quest_log_fixture.h'
       - 'tests/showroom_fixture.h'
       - 'src/quest_log_ui.c'
@@ -59,7 +63,12 @@ on:
       - 'src/main_render.c'
       - 'src/main_screen.h'
       - 'src/main.c'
+      - 'src/main_game.h'
+      - 'src/save_prompt.c'
       - 'src/career_ui.c'
+      - 'src/career_ui.h'
+      - 'src/ui_controls.c'
+      - 'src/ui_controls.h'
       - 'src/title_art.c'
       - 'src/audio.c'
       - 'src/audio.h'
@@ -181,6 +190,10 @@ jobs:
         run: python scripts/emulator_cancel_matrix.py build/achievement-integrated-review.gbc build/achievement-quest-planner
       - name: Verify Back priority on setup and settled results
         run: python scripts/emulator_setup_results_back.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-setup-results-back
+      - name: Verify failed terminal saves, exact retries and checkpoint recovery
+        run: python scripts/emulator_terminal_save.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-terminal-save
+      - name: Preserve active-save and save-and-exit failure handling
+        run: python scripts/emulator_autosave_test.py build/achievement-integrated-review.gbc build/achievement-quest-planner --failure-only
       - name: Verify integrated quest tracking cursor response
         run: python scripts/emulator_tracking_response.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-tracking
       - name: Verify Combat Options cursor response and retained display
@@ -213,6 +226,7 @@ jobs:
             build/achievement-tracking/
             build/achievement-combat-options/
             build/achievement-setup-results-back/
+            build/achievement-terminal-save/
             build/achievement-integrated-review.map
             build/achievement-integrated-review.noi
             build/achievement-integrated-review.gbc.build-config

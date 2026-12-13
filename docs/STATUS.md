@@ -6,6 +6,43 @@
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
 
+## Retryable unsaved career endings (#477)
+
+A failed retirement, moon claim or defeat now opens `RESULT NOT SAVED`
+instead of a normal result or moon finale. A Retry writes the same finished
+career again; B Leave opens `DISCARD RESULT?`, where A Discard returns to
+Title and B Back keeps the ending available for retry. The warning explains
+that Continue restores the last committed checkpoint. Both screens use the
+existing neutral flight crest and circular A/B controls. Ending artwork,
+music, cues, personal-best banners and award notices wait for a verified
+commit. Ordinary active-save and save-and-exit failure handling is unchanged.
+
+The retry path retains the provisional score table before the failed writer
+reloads the durable table, and never finishes the career a second time. It
+uses the existing two-copy writer and current codecs without a schema change.
+The native regression drops the new commit marker at `st_save_verify` on
+genuine preterminal fixtures, then checks repeated failure, successful retry
+and confirmed discard. The integrated fixture also earns a real Beginner
+moon victory before starting a strict 21-point Normal career.
+
+Local ordinary double-speed, integrated double-speed and integrated
+loading-only runs passed 22 fault routes: 66 failed writes, 11 successful
+retries and 11 explicit discards, each followed by cold resume. Checks cover
+exact completed state, one finish call, completion/win/legacy accounting,
+Classic and NG+ rankings, personal bests, positive moon achievement awards,
+later award acknowledgement, held-button Back priority, unchanged prior
+valid record and all three other player banks. All seven shipping-baseline
+controls pass their no-fault result, then fail at the old generic save-error
+footer. Native warning, confirmation and successful-result captures were
+manually inspected in both cartridges.
+
+The full host suite, all three ROM header/bank checks, full ordinary autosave
+suite and integrated active-save/save-and-exit failure controls passed.
+CI runs `emulator_terminal_save.py` with each matching planner and retains
+`production-terminal-save` and `build/achievement-terminal-save/` in the
+integrated native-screen artifacts. Physical fault-injection and controller
+checks remain in the release checklist.
+
 ## Responsive settings and Back priority (#470, #471)
 
 Pure Up/Down moves in Combat Options now retain the screen and update only

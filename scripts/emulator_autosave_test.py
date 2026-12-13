@@ -339,8 +339,9 @@ def check_failed_save(rom,verify):
         p=boot(rom)
         press(p,"a",settle=1200)
         assert f"Credits: {credits}" in screen_lines(p)
-        # Cancel a failed retirement, then Continue without rebooting.
-        # The provisional ranking must not leak into the second attempt.
+        # Explicitly discard a failed retirement, then Continue without
+        # rebooting. It must never look like a completed saved career, and
+        # its provisional ranking must not leak into the second attempt.
         initial=raw(p)
         index,seq=newest(initial,size)
         good=slice(index*size,(index+1)*size)
@@ -348,11 +349,14 @@ def check_failed_save(rom,verify):
         press(p,"a")
         p.hook_register(*verify,drop_marker,None)
         press(p,"a",settle=1200)
-        warning()
+        assert "RESULT NOT SAVED" in screen_lines(p),screen_lines(p)
+        assert "CAREER COMPLETE" not in screen_lines(p),screen_lines(p)
+        assert raw(p)[good]==initial[good] and newest(raw(p),size)==(index,seq)
+        assert [raw(p,i) for i in range(1,4)]==other
         p.hook_deregister(*verify)
         press(p,"b",settle=1200)
-        assert "CAREER COMPLETE" in screen_lines(p),screen_lines(p)
-        press(p,"b")
+        assert "DISCARD RESULT?" in screen_lines(p),screen_lines(p)
+        press(p,"a")
         assert title_state(p)=="active",screen_lines(p)
         press(p,"a",settle=1200)
         open_hub_option(p,"CAREER")
@@ -366,16 +370,18 @@ def check_failed_save(rom,verify):
     print("PASS: failed idle and save-and-exit writes, cancel, retry, cold resume and slot isolation")
 
 
-def main(build,planner):
+def main(build,planner,failure_only=False):
     with TemporaryDirectory(prefix="starport-idle-save-") as tmp:
         rom=Path(tmp)/"port.gbc"
         shutil.copyfile(build,rom)
         sidecar=build.with_suffix(".noi")
+        assert not failure_only or sidecar.exists(),"Fault regression requires the matching .noi symbols"
         if sidecar.exists():
             from profile_startup import symbols
             fault=Path(tmp)/"fault.gbc"
             shutil.copyfile(build,fault)
             check_failed_save(fault,symbols(sidecar)["st_save_verify"])
+        if failure_only:return
         check_port(rom)
         check_landed_exit(rom,planner)
         check_arrival(rom,planner)
@@ -383,4 +389,11 @@ def main(build,planner):
     print("PASS: coalesced idle save, held-input reset, clean idle, four-bank isolation, manual/exit flush, immediate landing, RAM-only combat, explicit mid-battle save and checkpoint reboot")
 
 if __name__=="__main__":
-    main(Path(sys.argv[1]),Path(sys.argv[2]))
+    import argparse
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("rom",type=Path)
+    parser.add_argument("planner",type=Path)
+    parser.add_argument("--failure-only",action="store_true",
+                        help="run only real write-failure controls (either production codec)")
+    args=parser.parse_args()
+    main(args.rom,args.planner,args.failure_only)
