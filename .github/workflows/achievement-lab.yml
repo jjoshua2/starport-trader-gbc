@@ -51,6 +51,7 @@ on:
       - '.github/workflows/achievement-lab.yml'
       - 'Makefile'
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -151,7 +152,7 @@ jobs:
           set -euo pipefail
           python3 scripts/package_achievement_review.py build/achievement-integrated-review.gbc \
             --tested-sha "$(cut -d' ' -f1 build/achievement-review-tested.sha256)" \
-            --ram build/private-achievement-budget.ram --output build/achievement-distribution
+            --ram build/private-achievement-budget.ram --captures build/achievement-ui --output build/achievement-distribution
       - uses: actions/upload-artifact@v4
         if: success() && matrix.clock == 'double'
         with:
@@ -166,6 +167,7 @@ jobs:
             build/achievement-ui/
             build/achievement-integrated-review.map
             build/achievement-integrated-review.noi
+            build/achievement-integrated-review.gbc.build-config
   moonshot:
     runs-on: ubuntu-latest
     timeout-minutes: 10

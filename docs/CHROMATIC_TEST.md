@@ -13,8 +13,12 @@ Use a cartridge and programmer that support the build’s MBC5 mapper, the exact
 
 ### Before programming: match the software-accepted candidate
 
-Download and extract `starport-trader-tested-gbc` and `v1-software-acceptance`
-from the **same successful aggregate acceptance run**. From the repository,
+Download `v1-software-acceptance` and the appropriate package
+(`starport-trader-tested-gbc` for ordinary play or
+`starport-trader-achievement-review-tested-gbc` for achievements and NG+)
+from the **same successful aggregate acceptance run**. Extract each cartridge
+into its own directory. Each needs a separate disposable save. Substitute
+the desired package directory for `distribution` below. From the repository,
 run the read-only preflight (no programmer or SRAM dumps required):
 
 ```sh
@@ -24,8 +28,10 @@ python3 scripts/verify_chromatic_readback.py distribution \
 
 This checks the package SHA-256 manifest, declared mapper/size/header
 checksum, source commit, ROM and source ZIP hashes against the downloaded
-software acceptance record, all eight required workflows, and a nonempty
-capture count. A mismatch means stop and retrieve the matching artifacts.
+software acceptance record, all nine required workflows, and the selected
+cartridge's native capture count. The integrated check also matches
+`review-build.json` with the record. Older eight-workflow records apply only
+to their original ordinary cartridges. A mismatch means stop and retrieve the matching artifacts.
 The result includes the record hash and run URL; keep it with the tester's
 log. It is a local consistency check, not authentication of the CI record,
 physical readback, or visual approval. Retrieve evidence directly from the

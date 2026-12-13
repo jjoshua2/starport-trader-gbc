@@ -26,4 +26,6 @@ See the [source and asset provenance inventory](ASSET_PROVENANCE.md) for upstrea
 
 ## Acceptance
 
-See [release checklist](RELEASE_CHECKLIST.md). The V1 software acceptance workflow runs all eight standard and extended workflows together at one SHA and checks the tested bundle; it is deliberately not a hardware or visual-quality verdict. The hardware record remains blank until a tester actually flashes and exercises the candidate on a ModRetro Chromatic. Do not publish a hardware-verified v1, freeze the save schema or close issue #1 based on CI alone. New Game Plus is deferred to issues #64, #79, #135 and #159.
+See [release checklist](RELEASE_CHECKLIST.md). The V1 software acceptance workflow runs nine workflows at one commit. The ordinary build exercises the original rules and endings. The integrated achievement review exercises Classic and NG+ separately, including both clock settings, isolated rankings and interrupted saves. The aggregate job verifies each source archive, the ordinary atlas, and the production-clock review cartridge's linked banks, native captures and build profile. Each ROM has its own digest and save layout. See [preflight](CHROMATIC_TEST.md) before programming either cartridge.
+
+The physical checklist remains open until a tester flashes and exercises a candidate on a ModRetro Chromatic. Keep release selection, save compatibility and the public tag separate from the software result.

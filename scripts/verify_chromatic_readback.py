@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 import re
 
+from verify_release_package import REVIEW_ROM
 from inspect_sram import BANK, CAREERS, HEADER, inspect_dump, compare_dumps
 
 
@@ -28,9 +29,12 @@ def sha(data):
 def verify_package(package):
     commit = (package / "source-commit.txt").read_text().strip()
     require(re.fullmatch(r"[0-9a-f]{40}", commit), "Invalid package source commit")
-    rom = (package / "starport-trader.gbc").read_bytes()
+    candidates = [name for name in ("starport-trader.gbc", REVIEW_ROM) if (package / name).is_file()]
+    require(len(candidates) == 1, "Expected exactly one candidate ROM")
+    name = candidates[0]
+    rom = (package / name).read_bytes()
     source = (package / "source.zip").read_bytes()
-    expected = f"{sha(rom)}  starport-trader.gbc\n{sha(source)}  source.zip\n"
+    expected = f"{sha(rom)}  {name}\n{sha(source)}  source.zip\n"
     require((package / "SHA256SUMS").read_text() == expected, "Package checksum mismatch")
     require(len(rom) in (256*1024,512*1024,1024*1024,2048*1024,4096*1024),
             "Unsupported candidate ROM size")
@@ -42,13 +46,23 @@ def verify_package(package):
     for value in rom[0x134:0x14d]:
         check = (check - value - 1) & 255
     require(rom[0x14d] == check, "Invalid cartridge header checksum")
-    return {"source_commit": commit, "rom_sha256": sha(rom),
-            "source_zip_sha256": sha(source), "rom_bytes": len(rom)}
+    checksum = (sum(rom) - rom[0x14e] - rom[0x14f]) % 65536
+    require(checksum == int.from_bytes(rom[0x14e:0x150], "big"), "Invalid cartridge global checksum")
+    identity = {"source_commit": commit, "rom_name": name, "rom_sha256": sha(rom),
+                "source_zip_sha256": sha(source), "rom_bytes": len(rom)}
+    if name == REVIEW_ROM:
+        raw = (package / "review-build.json").read_bytes()
+        metadata = json.loads(raw)
+        require(isinstance(metadata, dict) and metadata.get("source_commit") == commit
+                and metadata.get("rom_sha256") == identity["rom_sha256"],
+                "Review metadata does not identify this cartridge")
+        identity["review_build_sha256"] = sha(raw)
+    return identity
 
 
 def verify_rom(package, readback):
     identity = verify_package(package)
-    require(readback.read_bytes() == (package / "starport-trader.gbc").read_bytes(),
+    require(readback.read_bytes() == (package / identity["rom_name"]).read_bytes(),
             "Programmed ROM readback differs from candidate")
     return identity
 
@@ -58,15 +72,25 @@ def verify_acceptance_record(identity, path):
     raw = path.read_bytes()
     evidence = json.loads(raw)
     require(isinstance(evidence, dict), "Expected a software acceptance object")
-    for key in ("source_commit", "rom_sha256", "source_zip_sha256"):
-        require(evidence.get(key) == identity[key], f"Acceptance record {key} mismatch")
+    require(evidence.get("source_commit") == identity["source_commit"], "Acceptance record source_commit mismatch")
+    review = identity["rom_name"] == REVIEW_ROM
+    selected = evidence.get("achievement_review") if review else evidence
+    require(isinstance(selected, dict), "Missing integrated review evidence")
+    keys = ["rom_sha256", "source_zip_sha256"]
+    if review:
+        keys.append("review_build_sha256")
+    for key in keys:
+        require(selected.get(key) == identity[key], f"Acceptance record {key} mismatch")
     required = {"build", "bank", "encounter", "score", "stress",
                 "generation", "coverage", "startup"}
+    # Historical ordinary-only checkpoints have eight workflows.
+    if "achievement_review" in evidence:
+        required.add("achievements")
     workflows = evidence.get("passed_workflows")
     require(isinstance(workflows, list) and len(workflows) == len(required)
             and all(isinstance(name, str) for name in workflows)
             and set(workflows) == required, "Incomplete software acceptance workflows")
-    count = evidence.get("native_screenshots")
+    count = selected.get("native_screenshots")
     require(type(count) is int and count > 0, "Invalid acceptance screenshot count")
     require(evidence.get("hardware_verified") is False
             and evidence.get("visual_quality_accepted") is False,

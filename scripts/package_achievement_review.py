@@ -64,7 +64,17 @@ def save_budget(raw, expected_schema):
             "unallocated_bytes_per_bank_excluding_three_reserved": BANK - 3 - 2 * stride}
 
 
-def package(rom, tested_sha, ram, output, commit="HEAD"):
+def capture_hashes(captures):
+    # Only native controller runs belong here. The core fixture has no gallery.
+    required = {"integrated-menu.png", "integrated-trade-unlock.png", "legacy-contract-offer.png",
+                "legacy-contract-paid.png", "legacy-lifetime.png", "ng-challenge-ranking.png",
+                "ng-impossible-plus-ranking.png", "ng-result-restored.png"}
+    hashes = {p.name: sha(p.read_bytes()) for p in sorted(captures.glob("*.png"))}
+    require(required <= hashes.keys(), f"Missing native review captures: {sorted(required - hashes.keys())}")
+    return hashes
+
+
+def package(rom, tested_sha, ram, output, captures, commit="HEAD"):
     # Do not overwrite a previous package on failure or accidentally publish
     # a stale package. Create and verify in a sibling temporary directory.
     require(not output.exists(), "Output already exists; use a fresh package directory")
@@ -104,6 +114,7 @@ def package(rom, tested_sha, ram, output, commit="HEAD"):
         (stage / "review-build.json").write_text(json.dumps({
             "source_commit": source_commit, "rom_sha256": tested_sha,
             "clock_policy": "double", "profile": "achievement-review", "hardware_verified": False,
+            "capture_sha256": capture_hashes(captures),
             "visual_quality_accepted": False, "review_symbols": symbols, "save_budget": budget,
         }, indent=2) + "\n")
         subprocess.run(["python3", str(script_dir / "report_rom_banks.py"),
@@ -124,9 +135,10 @@ def main():
     parser.add_argument("rom", type=Path)
     parser.add_argument("--tested-sha", required=True)
     parser.add_argument("--ram", type=Path, required=True, help="private native-controller test save, metadata only")
+    parser.add_argument("--captures", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    package(args.rom, args.tested_sha, args.ram, args.output)
+    package(args.rom, args.tested_sha, args.ram, args.output, args.captures)
 
 
 if __name__ == "__main__":

@@ -116,24 +116,45 @@ class PackageTest(unittest.TestCase):
                 ram = root / "private.ram"
                 ram.write_bytes(self.sram())
                 output = root / "output"
+                from PIL import Image
+                from write_acceptance_record import review_identity
+                captures = root / "achievement-ui"
+                captures.mkdir()
+                for name in ("integrated-menu", "integrated-trade-unlock", "legacy-contract-offer",
+                             "legacy-contract-paid", "legacy-lifetime", "ng-challenge-ranking",
+                             "ng-impossible-plus-ranking", "ng-result-restored"):
+                    Image.new("RGB", (160, 144)).save(captures / (name + ".png"))
                 # Wrong tested digest must leave no output at all.
                 with self.assertRaisesRegex(ValueError, "changed"):
-                    package(rom, "0"*64, ram, output)
+                    package(rom, "0"*64, ram, output, captures)
                 self.assertFalse(output.exists())
-                package(rom, sha(data), ram, output)
+                package(rom, sha(data), ram, output, captures)
                 self.assertEqual({p.name for p in output.iterdir()}, {
                     REVIEW_ROM, "source.zip", "LICENSE", "source-commit.txt", "SHA256SUMS",
                     "STATUS.txt", "review-build.json", "rom-bank-budget.json"})
                 self.assertEqual((output / REVIEW_ROM).read_bytes(), data)
                 manifest = json.loads((output / "review-build.json").read_text())
                 self.assertEqual(manifest["source_commit"], commit)
+                for suffix in (".map", ".noi", ".gbc.build-config"):
+                    (root / ("achievement-integrated-review" + suffix)).write_bytes(
+                        (root / ("review" + suffix)).read_bytes())
+                self.assertEqual(review_identity(output, root, commit)["native_screenshots"], 8)
+                with self.assertRaisesRegex(ValueError, "commit mismatch"):
+                    review_identity(output, root, "b"*40)
+                shot = captures / "legacy-lifetime.png"
+                shot.write_bytes(b"corrupted")
+                with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                    review_identity(output, root, commit)
+                shot.unlink()
+                with self.assertRaisesRegex(ValueError, "Missing native"):
+                    review_identity(output, root, commit)
                 self.assertFalse(manifest["hardware_verified"])
                 self.assertEqual(manifest["save_budget"]["schema"], 0xaa1b)
                 with zipfile.ZipFile(output / "source.zip") as archive:
                     self.assertEqual(archive.comment.decode(), commit)
                     self.assertFalse(any(name.endswith(".ram") for name in archive.namelist()))
                 with self.assertRaisesRegex(ValueError, "already exists"):
-                    package(rom, sha(data), ram, output)
+                    package(rom, sha(data), ram, output, captures)
             finally:
                 os.chdir(old)
 

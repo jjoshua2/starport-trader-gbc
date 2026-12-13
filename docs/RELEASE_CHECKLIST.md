@@ -9,6 +9,12 @@ The December 3, 2026 software-accepted playtest checkpoint is merged main `5874e
 
 Use the package's **tested merge SHA**, not the different but tree-identical main commit, when matching the acceptance record. See issue #1 for later candidates. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Neither the experimental permanent-double-speed branch nor the opt-in moon finale is in this checkpoint; later runtime changes require exact combined acceptance again. No physical acceptance or public v1 release is implied.
 
+## Candidate evidence for both cartridges (#1)
+
+- Run **V1 software acceptance** on the selected revision. Check both package directories separately against its single `software-acceptance.json` using [the preflight instructions](CHROMATIC_TEST.md).
+- Match the ordinary ROM to its atlas. For NG+, review the production-clock screenshots in `integrated-achievement-native-screens-double` alongside the integrated package's `review-build.json`. The loading-only run is a separate control.
+- Use fresh, separate saves for the two builds. Neither the software record nor the review package selects the final public cartridge or freezes the save format.
+
 ## Final screen pass
 
 - Check the [53-family inventory](SCREEN_COVERAGE.md) against the shipping configuration.
