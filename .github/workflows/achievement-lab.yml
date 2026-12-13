@@ -19,6 +19,7 @@ on:
       - 'scripts/emulator_campaign_test.py'
       - 'scripts/emulator_encounter_actions.py'
       - 'scripts/emulator_quest_pagination.py'
+      - 'scripts/emulator_quest_identity.py'
       - 'scripts/emulator_showroom_response.py'
       - 'scripts/emulator_ship_transfer.py'
       - 'scripts/emulator_cancel_matrix.py'
@@ -47,6 +48,7 @@ on:
       - 'tests/training_save_fixture.h'
       - 'tests/orbital_confirm_fixture.h'
       - 'tests/quest_log_fixture.h'
+      - 'tests/quest_identity_fixture.h'
       - 'tests/showroom_fixture.h'
       - 'src/quest_log_ui.c'
       - 'src/quest_log_tiles.h'
@@ -190,6 +192,8 @@ jobs:
           python scripts/emulator_quest_pagination.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-quest-pages
       - name: Verify integrated showroom controller response and retained artwork
         run: python scripts/emulator_showroom_response.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-showroom
+      - name: Keep shared-world quests independently tracked through completion
+        run: python scripts/emulator_quest_identity.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-quest-identity
       - name: Verify partial rare equipment transfers and cold resume
         run: python scripts/emulator_ship_transfer.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-ship-transfer
       - name: Keep disabled orbital confirmation from declining or advancing
@@ -233,6 +237,7 @@ jobs:
           path: |
             build/achievement-ui/
             build/achievement-quest-pages/
+            build/achievement-quest-identity/
             build/achievement-showroom/
             build/achievement-ship-transfer/
             build/achievement-orbital-confirm/

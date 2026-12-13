@@ -596,7 +596,7 @@ PLAYTHROUGH_ARGS ?= --seeds 50 --max-voyages 300 --max-days 500
 build/test_playthrough: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_playthrough.o
 	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 ACHIEVEMENT_LAB_FILES = src/achievement_state.c src/achievement_state.h src/achievement_save.c src/achievement_save.h src/achievement_rank.c src/achievement_rank.h tests/achievement_lab.h src/achievement_catalog.h src/achievement_catalog.def
-build/achievement-quest-planner: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/map_projection.c src/quest_targets.c src/achievement_controller.c tests/emulator_quest_planner.c tests/quest_log_fixture.h $(TEST_HEADERS) $(HOST_HEADERS)
+build/achievement-quest-planner: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/map_projection.c src/quest_targets.c src/achievement_controller.c src/achievement_legacy.c tests/emulator_quest_planner.c tests/quest_log_fixture.h $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -fpack-struct=1 -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW $(filter %.c,$^) -o $@
 

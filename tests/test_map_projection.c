@@ -11,13 +11,20 @@
 #include <stdio.h>
 static STGame game,before;
 static void test_pin(void){
+    uint8_t id;
     assert(st_game_new(&game,12345u,2u));
     assert(st_map_pinned_world(&game)==ST_SYSTEMS);
+    /* A saved identity cannot disclose an unaccepted offer. ID 10 is
+     * reserved for the integrated legacy quest and is inert in Classic. */
+    for(id=1u;id<=10u;id++){
+        game.career_extension[ST_QUEST_PIN_BYTE]=id;
+        assert(st_map_pinned_world(&game)==ST_SYSTEMS);
+    }
     game.campaign.medicine=1u;game.dragonfly_status=1u;
     st_map_pin(&game,ST_BOSS_BARATAS,0u);
-    assert(st_map_pinned_world(&game)==ST_BOSS_BARATAS);
+    assert(game.career_extension[ST_QUEST_PIN_BYTE]==8u && st_map_pinned_world(&game)==ST_BOSS_BARATAS);
     game.campaign.medicine=2u;game.dragonfly_status=2u;
-    assert(st_map_pinned_world(&game)==ST_BOSS_MELINA);
+    assert(game.career_extension[ST_QUEST_PIN_BYTE]==8u && st_map_pinned_world(&game)==ST_BOSS_MELINA);
     game.dragonfly_status=7u;
     assert(st_map_pinned_world(&game)==ST_SYSTEMS);
     game.career_extension[ST_QUEST_PIN_BYTE]=255u;
@@ -98,6 +105,13 @@ static void test_navigator_name_widths(void){
             for(i=0u;i<n;i++){
                 size_t length;
                 assert(worlds[i]<ST_SYSTEMS);
+                /* These literal bytes are the existing save ABI, not
+                 * card positions. Exercise both decoding a saved ID and
+                 * selecting its current world throughout quest phases. */
+                game.career_extension[ST_QUEST_PIN_BYTE]=(uint8_t)(i+1u);
+                assert(st_map_pinned_world(&game)==worlds[i]);
+                st_map_pin(&game,worlds[i],0u);
+                assert(game.career_extension[ST_QUEST_PIN_BYTE]==i+1u);
                 length=strlen(st_system_names[worlds[i]]);
                 /* Galaxy: T: + name fits nine cells. Local header:
                  * Goal: + name + gap fits 14 before up to "187 pc".
