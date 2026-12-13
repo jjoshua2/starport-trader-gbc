@@ -20,6 +20,8 @@ on:
       - 'scripts/emulator_quest_pagination.py'
       - 'scripts/emulator_showroom_response.py'
       - 'scripts/emulator_cancel_matrix.py'
+      - 'scripts/emulator_tracking_response.py'
+      - 'src/local_chart.*'
       - 'src/shipyard_ui.*'
       - 'src/ship_showcase.*'
       - 'src/showcase_art_*.c'
@@ -166,6 +168,8 @@ jobs:
         run: python scripts/emulator_showroom_response.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-showroom
       - name: Stress landed transaction cancellation on the integrated ROM
         run: python scripts/emulator_cancel_matrix.py build/achievement-integrated-review.gbc build/achievement-quest-planner
+      - name: Verify integrated quest tracking cursor response
+        run: python scripts/emulator_tracking_response.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-tracking
       - name: Verify the emulator-tested ROM did not change
         run: sha256sum -c build/achievement-review-tested.sha256
       - name: Package tested production-clock review cartridge and matching GPL source
@@ -190,6 +194,7 @@ jobs:
             build/achievement-ui/
             build/achievement-quest-pages/
             build/achievement-showroom/
+            build/achievement-tracking/
             build/achievement-integrated-review.map
             build/achievement-integrated-review.noi
             build/achievement-integrated-review.gbc.build-config

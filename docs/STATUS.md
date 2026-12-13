@@ -50,6 +50,37 @@ Reproduce the production-clock comparison with
 This software evidence does not replace the exact-candidate release or
 physical acceptance checks in `RELEASE_CHECKLIST.md`.
 
+## Faster quest destination selection
+
+Moving through Track Destination now updates only the old and new cursor
+rows. The objective names, tracked star, panorama and controls stay resident.
+Entry, tracking changes, cancellation and combined-button input retain their
+existing full draw paths.
+
+For both ordinary and integrated production-clock cartridges, all 56 measured
+cursor changes fell from 6 to 2 frames (about 100 to 33 ms). These comparisons
+cover both directions, wraparound and selected/unselected tracked stars on
+the nine- and ten-quest fixtures. Complete background tile/attribute maps
+and native RGB pixels match the full-redraw baseline. The integrated
+loading-only control improved from 11 to 2 frames.
+
+The native regression checks each 4f/4f and 6f/6f input edge at six phase
+offsets, held/released directions, A selection, B cancellation, Select clear,
+reentry and an empty target list. All 32 KiB of SRAM remain unchanged.
+Both clock modes pass a 3-frame complete-display ceiling; the old ordinary
+ROM fails it at 6 frames. Ordinary emulator CI and the integrated achievement
+workflow run the test and retain captures and timing JSON. Without a baseline
+ROM, a direction plus unused Right exercises the retained full redraw as the
+display reference.
+
+Host tests, the existing campaign, quest-pagination and market/map emulator
+regressions, cartridge headers and ROM-bank capacity checks passed locally.
+Native captures with the tracked star selected, unselected and no targets
+were inspected. Reproduce a production-clock comparison with
+`ST_TEST_ALWAYS_DOUBLE_SPEED=1 python scripts/emulator_tracking_response.py CANDIDATE PLANNER --baseline BASELINE --output build/tracking-response`.
+Use each cartridge's matching current-format planner. Physical controller
+verification remains in the release checklist.
+
 ## Native screen inventory
 
 The [screen audit](SCREEN_COVERAGE.md) groups the shipping UI into 53

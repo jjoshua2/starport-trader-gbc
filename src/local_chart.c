@@ -609,6 +609,17 @@ void st_draw_tracking(const STGame *g,uint8_t cursor,uint8_t tracked) ST_GAME_BA
     st_ui_color_row(16u,ST_UI_INFO);
     st_ui_action_footer(n?ST_CTL_TRACK:ST_CTL_NONE,ST_CTL_BACK,7u);
 }
+void st_move_tracking_cursor(uint8_t previous,uint8_t cursor) ST_GAME_BANKED {
+    if(previous==cursor)return;
+    VBK_REG=VBK_TILES;
+    set_bkg_tile_xy(0u,5u+previous,0u);
+    set_bkg_tile_xy(0u,5u+cursor,'>'-' ');
+    /* Full entry leaves unselected objective rows in palette zero.
+     * Recolor the complete rows, including the existing tracked star. */
+    fill_bkg_rect_attributes(0u,5u+previous,20u,1u,0u);
+    fill_bkg_rect_attributes(0u,5u+cursor,20u,1u,ST_UI_HEADING);
+    VBK_REG=VBK_TILES;
+}
 uint8_t st_tracking_key(const STGame *g,uint8_t key,uint8_t *cursor,uint8_t *tracked) ST_GAME_BANKED {
     uint8_t worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(g,worlds);
     if(key&J_B)return 1u;
