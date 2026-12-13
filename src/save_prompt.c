@@ -32,9 +32,11 @@ static void read_footer(uint8_t *dst){
 
 /* Borrow two console rows only on failure. Restore both tile and attribute
  * data so cancelling from an open menu leaves its selection intact. */
-static uint8_t retry_prompt(void){
+static uint8_t retry_prompt(uint8_t initial){
     uint8_t saved[80],prompt[40],i,keys;
-    const char *message="    SAVE FAILED     " " A: Retry   B: Back ";
+    const char *message=initial?
+        "  NEW SAVE FAILED   " " A:Retry B:Title    ":
+        "    SAVE FAILED     " " A: Retry   B: Back ";
     st_audio_play(ST_AUDIO_DENIED);
     for(i=0;i<40u;i++)prompt[i]=(uint8_t)(message[i]-' ');
     VBK_REG=VBK_ATTRIBUTES;
@@ -54,7 +56,7 @@ static uint8_t retry_prompt(void){
     return !(keys&J_B);
 }
 
-uint8_t st_checkpoint(uint8_t result) ST_MAIN_BANKED {
+static uint8_t checkpoint(uint8_t result,uint8_t initial){
     do{
 #ifdef ST_ACHIEVEMENT_REVIEW
         if(st_ach_live_save(&st_main_game,result?&st_main_scores:0))return 1u;
@@ -64,11 +66,24 @@ uint8_t st_checkpoint(uint8_t result) ST_MAIN_BANKED {
         /* Terminal failures get their own unsaved-result page. Ordinary
          * active checkpoints keep the existing retry/back footer. */
         if(result)break;
-    }while(retry_prompt());
+    }while(retry_prompt(initial));
     /* Finishing already inserted the score in RAM. Keep the public table
-     * committed-only; the separate pending snapshot survives for Retry. */
-    if(result)st_main_saved_game_status=st_sram_load_status_scores(&st_main_scores);
+     * committed-only; the separate pending snapshot survives for Retry.
+     * Cancelling creation also refreshes any recovered prior slot status. */
+    if(result || initial)st_main_saved_game_status=st_sram_load_status_scores(&st_main_scores);
     return 0u;
+}
+
+uint8_t st_checkpoint(uint8_t result) ST_MAIN_BANKED {
+    return checkpoint(result,0u);
+}
+
+uint8_t st_initial_checkpoint(void) ST_MAIN_BANKED {
+    /* The constructor has run once. Retry only the writer, preserving
+     * the generated galaxy, captain, setup and live achievement evidence. */
+    if(!checkpoint(0u,1u))return 0u;
+    st_main_saved_game_status=ST_SAVE_ACTIVE;
+    return 1u;
 }
 
 static void commit_result(void){

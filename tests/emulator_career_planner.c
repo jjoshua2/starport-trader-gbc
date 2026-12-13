@@ -19,6 +19,7 @@
 #include "quest_log_fixture.h"
 #include "showroom_fixture.h"
 #include "terminal_save_fixture.h"
+#include "initial_save_fixture.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -1341,6 +1342,7 @@ int main(int argc, char *argv[]) {
         return 1;
     }
     { int result=st_test_terminal_command(argc,argv);if(result>=0)return result; }
+    { int result=st_test_initial_command(argc,argv);if(result>=0)return result; }
     uint8_t earn_moon=(uint8_t)(argc==2 && !strcmp(argv[1],"--earn-moon"));
     uint8_t navigate_moon=(uint8_t)(argc==2 && !strcmp(argv[1],"--moon-route"));
     uint8_t read_progress=(uint8_t)(argc==2 && !strcmp(argv[1],"--profile-progress"));

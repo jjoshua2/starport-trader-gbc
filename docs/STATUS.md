@@ -6,6 +6,48 @@
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
 
+## Durable first checkpoints (#480)
+
+A new captain now reaches the port only after the first active checkpoint
+verifies. A failed first write shows `NEW SAVE FAILED`: A Retry preserves
+the same generated galaxy, name, skills and mode; B Title cancels creation
+and restores the previous slot's committed status and rankings. The service
+recommendation also waits for that first save. Both outcomes restore the
+normal clock policy through the existing initialization tail.
+
+This closes the case where a failed replacement save was cancelled, yet the
+new captain became playable over a completed record. Immediately retiring
+that captain could add a second ranking while leaving completed careers at
+one. Both previous shipping ROMs reproduced that consequence. The fix keeps
+the existing result-idempotence rules and save ABI intact by requiring the
+active record that normally separates successive captains.
+
+The actual-ROM matrix passed 33 routes across ordinary double-speed,
+integrated double-speed and integrated loading-only builds: 11 successful
+controls, 11 retries after repeated failure and 11 cancellations, with 66
+injected failed writes. Fixtures cover empty, active and completed slots,
+plus a real prior Beginner moon victory before a 21-point Normal career.
+Every attempted first record is byte-identical across retries, construction
+runs once, no port or service tip appears before commitment, and the prior
+valid record and three neighboring player banks remain intact. Cold Continue
+checks the full live game in WRAM against the matching codec's decoded hash.
+
+Immediate retirement verifies one completion and ranking, exact best-table
+updates and the intended archive/award exclusions. Each integrated profile
+also derives one moon-ready fixture from its published bonus captain through
+the existing campaign/save APIs, then claims the moon in the ROM to verify
+one NG+ ranking, archive entry and newly earned Normal victory award.
+The native creation warning and cancellation/title captures were inspected.
+
+Four successful-start comparisons per profile preserve every initial record
+byte and the exact frame timing: 1.222 s ordinary, 1.272 s integrated at the
+production clock, and 1.540-1.574 s for the loading-only control. All three
+ROM header/bank checks, the existing terminal-failure matrices, full ordinary
+autosave suite and both integrated active-save/save-and-exit controls passed.
+CI retains `production-initial-save` and `build/achievement-initial-save/`
+with the integrated native-screen artifacts. Physical checks remain in the
+release checklist.
+
 ## Retryable unsaved career endings (#477)
 
 A failed retirement, moon claim or defeat now opens `RESULT NOT SAVED`

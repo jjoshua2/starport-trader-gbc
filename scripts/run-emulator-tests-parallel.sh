@@ -43,6 +43,7 @@ printf '%s\n' \
   "cancel-matrix:$PYTHON scripts/emulator_cancel_matrix.py $ROM $PLANNER" \
   "setup-results-back:$PYTHON scripts/emulator_setup_results_back.py $ROM $PLANNER --output build/setup-results-back" \
   "terminal-save:$PYTHON scripts/emulator_terminal_save.py $ROM $PLANNER --output build/terminal-save" \
+  "initial-save:$PYTHON scripts/emulator_initial_save.py $ROM $PLANNER --output build/initial-save" \
   "tracking-response:$PYTHON scripts/emulator_tracking_response.py $ROM $PLANNER --output build/tracking-response" \
   "combat-options-response:$PYTHON scripts/emulator_combat_options_response.py $ROM $PLANNER --output build/combat-options-response" \
   "campaign:$PYTHON scripts/emulator_campaign_test.py $ROM $PLANNER" \

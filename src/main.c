@@ -349,8 +349,12 @@ static void start_new(void){
         st_main_enc_auto=0u;
         st_main_enc_confirm=0u;st_main_enc_choice=0u;st_main_enc_good=0u;st_main_enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         st_main_jump_mode=st_main_map_local=0u;st_main_tracked_world=ST_SYSTEMS;st_main_target=st_main_game.current;
-        st_main_page=PAGE_HUB;
-        save_active();maybe_service_tip();
+        /* Publish an active record between captains before any gameplay
+         * or ending can use the previous career's result checkpoint. */
+        if(st_initial_checkpoint()){
+            st_main_page=PAGE_HUB;
+            maybe_service_tip();
+        }else st_main_page=PAGE_TITLE;
     }else{
         st_main_page=PAGE_TITLE;
     }
