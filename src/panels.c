@@ -1,5 +1,5 @@
 /* BG1 console and practice panels. GPL-2.0-or-later. */
-#pragma bank 23
+#pragma bank 21 /* Share chart space. The terminal and save prompt fill bank 23. */
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include "approach.h"
