@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Seeded controller cancellation across real landed transaction screens.
+"""Seeded cancellation and Back priority across real landed screens.
 
 Both production codecs use the shared clean showroom fixture. Only ordinary
 button input is used after loading it. No edits to live RAM or save records.
@@ -36,17 +36,18 @@ def payload(raw):
     return seq, raw[slot * size + 14:(slot + 1) * size]
 
 
-def cancel(p, rng, mode):
-    # All requested edges start in one sampled frame. Hold A after B
-    # releases in one variant to ensure the canceled edge isn't replayed.
-    keys = ("b",) if mode == 0 else ("a", "b")
+def cancel(p, rng, mode, other):
+    # All requested edges start in one sampled frame. Keep the other
+    # button held after B releases in one variant, so a canceled action
+    # or navigation shortcut must not be replayed on the parent screen.
+    keys = ("b",) if mode == 0 else (other, "b")
     for key in keys:
         p.button_press(key)
     p.tick(rng.randint(4, 12) * SCALE)
     if mode == 2:
         p.button_release("b")
         p.tick(rng.randint(12, 24) * SCALE)
-        p.button_release("a")
+        p.button_release(other)
     else:
         for key in keys:
             p.button_release(key)
@@ -126,6 +127,42 @@ def after_retirement(p):
     tap(p, "b")
 
 
+def career_shortcut(p):
+    open_hub_option(p, "CAREER")
+    before = screen_lines(p)
+    assert "COMMANDER CAREER" in before, before
+    # Right alone must remain a working shortcut after fixing B+Right.
+    tap(p, "right")
+    assert "COMMANDER STATS" in screen_lines(p), screen_lines(p)
+    tap(p, "b")
+    assert screen_lines(p) == before, screen_lines(p)
+
+
+def after_career_shortcut(p):
+    rows = screen_lines(p)
+    assert rows[17] in HUB_FOOTERS, ("Career Back lost to Right", rows)
+
+
+def settings_shortcut(p):
+    tap(p, "select")
+    assert screen_lines(p)[0] == "PORT REPORT", screen_lines(p)
+    tap(p, "up")
+    before = screen_lines(p)
+    assert before[0] == "CAPTAIN SETTINGS", before
+    # Select alone must still open Combat Options, and Back must restore
+    # the unchanged settings screen before the overlapping-edge test.
+    tap(p, "select")
+    assert screen_lines(p)[0] == "COMBAT OPTIONS", screen_lines(p)
+    tap(p, "b")
+    assert screen_lines(p) == before, screen_lines(p)
+
+
+def after_settings_shortcut(p):
+    rows = screen_lines(p)
+    assert rows[0] == "PORT REPORT", ("Settings Back lost to Select", rows)
+    tap(p, "b")
+
+
 def ship_dialog(p):
     open_hub_option(p, "SHIPYARD")
     for _ in range(6):
@@ -149,12 +186,14 @@ def after_ship(p):
 
 
 CASES = (
-    ("purchase", buy_dialog, after_buy),
-    ("borrow", borrow_dialog, after_bank),
-    ("coverage", coverage_dialog, after_bank),
-    ("warp", warp_dialog, after_warp),
-    ("retirement", retirement_dialog, after_retirement),
-    ("ship purchase", ship_dialog, after_ship),
+    ("purchase", buy_dialog, after_buy, "a"),
+    ("borrow", borrow_dialog, after_bank, "a"),
+    ("coverage", coverage_dialog, after_bank, "a"),
+    ("warp", warp_dialog, after_warp, "a"),
+    ("retirement", retirement_dialog, after_retirement, "a"),
+    ("ship purchase", ship_dialog, after_ship, "a"),
+    ("Career shortcut", career_shortcut, after_career_shortcut, "right"),
+    ("Captain Settings shortcut", settings_shortcut, after_settings_shortcut, "select"),
 )
 
 
@@ -179,10 +218,10 @@ def check(rom, planner):
             seq, game = payload(baseline)
             routes = [(case, mode) for case in CASES for mode in range(3)]
             rng.shuffle(routes)
-            for (label, enter, leave), mode in routes:
+            for (label, enter, leave, other), mode in routes:
                 p.tick(rng.randrange(8))
                 enter(p)
-                cancel(p, rng, mode)
+                cancel(p, rng, mode, other)
                 leave(p)
                 assert hub(p) == expected_hub, (label, mode, screen_lines(p))
                 # Allow any erroneous deferred save to commit. Compare

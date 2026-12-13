@@ -10,7 +10,10 @@ void st_draw_resource_line(uint8_t row,uint8_t resource) __banked;
 void st_terminal_details(uint8_t stocked,uint8_t urgent,uint8_t notices) __banked;
 void st_draw_port_report(const STGame *game) __banked;
 void st_flight_help_begin(uint8_t combat) __banked;
-/* Key result: 0 stay, 1 return to origin, 2 career settings changed. */
+/* RENDERED keeps the current page's tiles/palettes resident; other results
+ * retain full drawing, including after a settings change or guide return. */
+enum { ST_FLIGHT_HELP_REDRAW,ST_FLIGHT_HELP_BACK,ST_FLIGHT_HELP_CHANGED,
+       ST_FLIGHT_HELP_RENDERED };
 uint8_t st_flight_help_key(STGame *g,uint8_t key) __banked;
 void st_draw_flight_help(const STGame *g) __banked;
 void st_restore_cartridge_options(void) __banked;

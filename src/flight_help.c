@@ -87,18 +87,19 @@ void st_flight_help_begin(uint8_t combat) __banked {
 uint8_t st_flight_help_key(STGame *g,uint8_t key) __banked {
     if(help_page==ST_HELP_CREDITS){
         if(key & (J_B|J_LEFT))help_page=0u;
-        return 0u;
+        return ST_FLIGHT_HELP_REDRAW;
     }
     if(help_page==6u){
         uint8_t result=st_combat_options_key(g,key);
-        if(result==3u){help_page=4u;return 0u;}
+        if(result==ST_COMBAT_OPTIONS_GUIDE){help_page=4u;return ST_FLIGHT_HELP_REDRAW;}
+        if(result==ST_COMBAT_OPTIONS_RENDERED)return ST_FLIGHT_HELP_RENDERED;
         return result;
     }
-    if((key&J_DOWN) && !(key&J_B)){st_practice_begin();return 0u;}
-    if(key&J_B){if(help_combat){help_page=6u;return 0u;}return 1u;}
+    if((key&J_DOWN) && !(key&J_B)){st_practice_begin();return ST_FLIGHT_HELP_REDRAW;}
+    if(key&J_B){if(help_combat){help_page=6u;return ST_FLIGHT_HELP_REDRAW;}return ST_FLIGHT_HELP_BACK;}
     if(key&J_LEFT){if(help_page)--help_page;}
     else if((key&J_RIGHT) || (help_page && (key&J_A))){
-        if(help_page==ST_GUIDE_LAST){if(help_combat){help_page=6u;return 0u;}return 1u;}
+        if(help_page==ST_GUIDE_LAST){if(help_combat){help_page=6u;return ST_FLIGHT_HELP_REDRAW;}return ST_FLIGHT_HELP_BACK;}
         ++help_page;
     }else if(!help_page && (key&J_START)){
         help_page=ST_HELP_CREDITS;
@@ -109,7 +110,7 @@ uint8_t st_flight_help_key(STGame *g,uint8_t key) __banked {
         st_audio_set_music(!st_audio_music_enabled());st_save_cartridge_options();
         st_audio_play(st_audio_music_enabled()?ST_AUDIO_SWITCH_ON:ST_AUDIO_SWITCH_OFF);
     }
-    return 0u;
+    return ST_FLIGHT_HELP_REDRAW;
 }
 void st_draw_flight_help(const STGame *g) __banked {
     uint8_t i;

@@ -631,9 +631,14 @@ static void press(uint8_t key){
     }
     if(st_main_page==PAGE_FLIGHT_HELP){
         uint8_t result=st_flight_help_key(&st_main_game,key);
-        if(result==1u)st_main_page=help_return;
-        else if(result==2u)mark_dirty();
+        if(result==ST_FLIGHT_HELP_RENDERED)return;
+        if(result==ST_FLIGHT_HELP_BACK)st_main_page=help_return;
+        else if(result==ST_FLIGHT_HELP_CHANGED)mark_dirty();
         draw();return;
+    }
+    /* Back wins before either setup shortcut, including the level guide. */
+    if(st_main_page==PAGE_SETUP && (key & J_B)){
+        st_main_page=PAGE_TITLE;draw();return;
     }
 #ifdef ST_ACHIEVEMENT_REVIEW
     /* Preview even locked levels without changing the actual allocation. */
@@ -686,7 +691,6 @@ static void press(uint8_t key){
         uint8_t previous=st_main_setup_selection,old_remaining=st_main_setup_points_remaining(),
                 old_difficulty=st_main_setup_difficulty,remaining;
         if(key & J_SELECT){st_name_editor_begin(ticks);st_main_page=PAGE_NAME;draw();return;}
-        if(key & J_B){st_main_page=PAGE_TITLE;draw();return;}
 #ifdef ST_ACHIEVEMENT_REVIEW
         if(st_edit_setup(key,previous)){draw();return;}
 #else
@@ -719,6 +723,9 @@ static void press(uint8_t key){
         return;
     }
     if(st_main_page==PAGE_ENDING || st_main_page==PAGE_RANKINGS){
+        if(st_main_page==PAGE_ENDING && (key & J_B)){
+            st_main_page=PAGE_TITLE;draw();return;
+        }
         if(st_main_page==PAGE_ENDING && (key & J_START)){
             request_new();
             return;
@@ -736,8 +743,8 @@ static void press(uint8_t key){
         return;
     }
     if(st_main_page==PAGE_CAREER || st_main_page==PAGE_RETIRE){
-        if(st_main_page==PAGE_CAREER && (key & J_RIGHT)){st_main_page=PAGE_STATS;draw();return;}
         if(key & J_B)st_main_page=st_main_page==PAGE_CAREER ? PAGE_HUB : PAGE_CAREER;
+        else if(st_main_page==PAGE_CAREER && (key & J_RIGHT))st_main_page=PAGE_STATS;
         else if(st_main_page==PAGE_CAREER && (key & J_SELECT)){quest_return=st_main_page;st_main_quest_cursor=0u;st_main_page=PAGE_QUEST_LOG;}
         else if(key & J_A){
             if(st_main_page==PAGE_CAREER)st_main_page=PAGE_RETIRE;
@@ -863,10 +870,10 @@ static void press_flight(uint8_t key){
             st_main_campaign_feedback=255u;st_main_page=PAGE_SPECIAL;
         }
     }else if(st_main_page==PAGE_FLIGHT_OPTIONS){
-        if(key & J_SELECT){
+        if(key & J_B)st_main_page=PAGE_PORT_REPORT;
+        else if(key & J_SELECT){
             help_return=PAGE_FLIGHT_OPTIONS;st_flight_help_begin(1u);st_main_page=PAGE_FLIGHT_HELP;
-        }else if(key & J_B)st_main_page=PAGE_PORT_REPORT;
-        else if(key & J_UP)st_main_flight_option=st_main_flight_option?st_main_flight_option-1u:ST_PREF_COUNT;
+        }else if(key & J_UP)st_main_flight_option=st_main_flight_option?st_main_flight_option-1u:ST_PREF_COUNT;
         else if(key & J_DOWN)st_main_flight_option=(uint8_t)((st_main_flight_option+1u)%(ST_PREF_COUNT+1u));
         else if(st_main_flight_option==ST_PREF_COUNT){
             uint8_t previous=st_main_game.leave_empty;

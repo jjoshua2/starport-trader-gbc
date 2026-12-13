@@ -21,7 +21,13 @@ on:
       - 'scripts/emulator_showroom_response.py'
       - 'scripts/emulator_ship_transfer.py'
       - 'scripts/emulator_cancel_matrix.py'
+      - 'scripts/emulator_setup_results_back.py'
       - 'scripts/emulator_tracking_response.py'
+      - 'scripts/emulator_combat_options_response.py'
+      - 'src/combat_options_ui.c'
+      - 'src/flight_help.c'
+      - 'src/encounter_ui.h'
+      - 'src/port_ui.h'
       - 'src/local_chart.*'
       - 'src/shipyard_ui.*'
       - 'src/shipyard.c'
@@ -173,8 +179,12 @@ jobs:
         run: python scripts/emulator_ship_transfer.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-ship-transfer
       - name: Stress landed transaction cancellation on the integrated ROM
         run: python scripts/emulator_cancel_matrix.py build/achievement-integrated-review.gbc build/achievement-quest-planner
+      - name: Verify Back priority on setup and settled results
+        run: python scripts/emulator_setup_results_back.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-setup-results-back
       - name: Verify integrated quest tracking cursor response
         run: python scripts/emulator_tracking_response.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-tracking
+      - name: Verify Combat Options cursor response and retained display
+        run: python scripts/emulator_combat_options_response.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-combat-options
       - name: Verify the emulator-tested ROM did not change
         run: sha256sum -c build/achievement-review-tested.sha256
       - name: Package tested production-clock review cartridge and matching GPL source
@@ -201,6 +211,8 @@ jobs:
             build/achievement-showroom/
             build/achievement-ship-transfer/
             build/achievement-tracking/
+            build/achievement-combat-options/
+            build/achievement-setup-results-back/
             build/achievement-integrated-review.map
             build/achievement-integrated-review.noi
             build/achievement-integrated-review.gbc.build-config

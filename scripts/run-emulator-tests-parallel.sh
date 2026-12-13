@@ -41,7 +41,9 @@ printf '%s\n' \
   "showroom-response:$PYTHON scripts/emulator_showroom_response.py $ROM $PLANNER --output build/showroom-response" \
   "ship-transfer:$PYTHON scripts/emulator_ship_transfer.py $ROM $PLANNER --output build/ship-transfer" \
   "cancel-matrix:$PYTHON scripts/emulator_cancel_matrix.py $ROM $PLANNER" \
+  "setup-results-back:$PYTHON scripts/emulator_setup_results_back.py $ROM $PLANNER --output build/setup-results-back" \
   "tracking-response:$PYTHON scripts/emulator_tracking_response.py $ROM $PLANNER --output build/tracking-response" \
+  "combat-options-response:$PYTHON scripts/emulator_combat_options_response.py $ROM $PLANNER --output build/combat-options-response" \
   "campaign:$PYTHON scripts/emulator_campaign_test.py $ROM $PLANNER" \
   "arrival-vistas:$PYTHON scripts/emulator_arrival_vistas.py $ROM $PLANNER" \
   "encounter-actions:$PYTHON scripts/emulator_encounter_actions.py $ROM $PLANNER" \
