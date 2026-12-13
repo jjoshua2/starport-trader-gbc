@@ -65,7 +65,7 @@ static void transfers(uint8_t owned,uint8_t available,uint8_t keep){
     st_ui_color_row(16u,ST_UI_INFO);
 }
 
-void st_draw_ship_offer(const STGame *g,uint8_t hull,uint8_t page,uint8_t keep,uint8_t load_art) ST_GAME_BANKED {
+void st_draw_ship_offer(const STGame *g,uint8_t hull,uint8_t page,uint8_t keep,uint8_t mode) ST_GAME_BANKED {
     const STShipType *s=&st_shiptypes[hull];
     uint8_t confirm=page==ST_OFFER_CONFIRM,owned=st_game_ship_transfer_mask(g,g->ship_type);
     uint8_t available=st_game_ship_transfer_mask(g,hull);
@@ -75,7 +75,7 @@ void st_draw_ship_offer(const STGame *g,uint8_t hull,uint8_t page,uint8_t keep,u
     const char *warning=0,*blocked=0;
     if(!confirm)keep=available;
     status=st_game_ship_offer(g,hull,keep,&delta);
-    st_showcase_frame(hull,page,pests,load_art);
+    st_showcase_frame(hull,page,pests,mode);
     if(hull==g->ship_type)blocked="CURRENT SHIP";
     else if(g->galaxy.systems[g->current].market.tech<s->min_tech)blocked="NOT SOLD HERE";
     else if(st_reactor_active(g))blocked="REACTOR ABOARD";

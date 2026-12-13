@@ -6,6 +6,7 @@
 #include "career.h"
 #include "map_projection.h"
 #include "quest_log_fixture.h"
+#include "showroom_fixture.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -24,10 +25,13 @@ int main(int argc,char **argv){
     uint16_t endian=1u;
     unsigned i;
     if(*(const uint8_t *)&endian!=1u || argc!=2)return 1;
-    if(!strcmp(argv[1],"--campaign-quest-overflow") || !strcmp(argv[1],"--campaign-quest-overflow10")){
+    if(!strcmp(argv[1],"--campaign-quest-overflow") || !strcmp(argv[1],"--campaign-quest-overflow10") ||
+       !strcmp(argv[1],"--ship-quote-clean") || !strcmp(argv[1],"--equipment-overview")){
         if(!st_game_new(&game,83837UL,2u) ||
-           !st_ach_capture_start(&achievement,&game,20u) ||
-           !st_test_quest_overflow(&game,(uint8_t)!strcmp(argv[1],"--campaign-quest-overflow10")))return 1;
+           !st_ach_capture_start(&achievement,&game,20u))return 1;
+        if(!strcmp(argv[1],"--ship-quote-clean") || !strcmp(argv[1],"--equipment-overview")){
+            if(!st_test_showroom_fixture(&game,(uint8_t)!strcmp(argv[1],"--equipment-overview")))return 1;
+        }else if(!st_test_quest_overflow(&game,(uint8_t)!strcmp(argv[1],"--campaign-quest-overflow10")))return 1;
         st_ach_observe(&achievement,&game);
         /* Fixture accomplishments have already been acknowledged. This
          * navigation test must never acknowledge or save a new award. */

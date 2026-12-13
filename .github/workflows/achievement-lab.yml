@@ -18,8 +18,14 @@ on:
       - 'scripts/emulator_achievement_ng.py'
       - 'scripts/emulator_campaign_test.py'
       - 'scripts/emulator_quest_pagination.py'
+      - 'scripts/emulator_showroom_response.py'
+      - 'src/shipyard_ui.*'
+      - 'src/ship_showcase.*'
+      - 'src/showcase_art_*.c'
+      - 'src/showcase_tiles_*.h'
       - 'tests/emulator_quest_planner.c'
       - 'tests/quest_log_fixture.h'
+      - 'tests/showroom_fixture.h'
       - 'src/quest_log_ui.c'
       - 'src/quest_log_tiles.h'
       - 'src/quest_targets.c'
@@ -155,6 +161,8 @@ jobs:
         run: |
           make build/achievement-quest-planner
           python scripts/emulator_quest_pagination.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-quest-pages
+      - name: Verify integrated showroom controller response and retained artwork
+        run: python scripts/emulator_showroom_response.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-showroom
       - name: Verify the emulator-tested ROM did not change
         run: sha256sum -c build/achievement-review-tested.sha256
       - name: Package tested production-clock review cartridge and matching GPL source
@@ -178,6 +186,7 @@ jobs:
           path: |
             build/achievement-ui/
             build/achievement-quest-pages/
+            build/achievement-showroom/
             build/achievement-integrated-review.map
             build/achievement-integrated-review.noi
             build/achievement-integrated-review.gbc.build-config

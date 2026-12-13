@@ -38,6 +38,7 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 - Capture the loading caption after the scene is complete and run the existing startup budget.
 - Exercise the saved hull threshold in all four profiles, check the badge values after toggling and return from help with the same selection.
 - Check the two bank detail illustrations, practice panels, title keycaps, credits and destination list in the emulator. Confirm that viewing and canceling leave SRAM intact.
+- Exercise rapid Up/Down showroom browsing through all ten hulls, including wraparound, Compare, trade review and Back. Review `production-showroom-response` and `build/achievement-showroom/` in the integrated native-screen artifact. The local production-clock regression accepts every 4-frame press/release edge and matches the baseline artwork and all SRAM bytes; physical controller response remains to be checked on the selected cartridge.
 - In the integrated cartridge, review `ng-classic-rank.png`, `ng-challenge-ranking.png`, `legacy-newspaper.png`, `legacy-accepted.png`, `legacy-report.png`, `legacy-filing.png` and `legacy-claimed.png` from the existing NG+/legacy emulator scripts. Verify circular A/B footers, the `Right: NG+` shortcut and that unavailable survey actions have no A prompt. The footer follow-up passed local production-clock tests; the aggregate checkpoint above predates it.
 - The emulator checks cover software behavior. Physical Chromatic appearance and sound remain unverified.
 

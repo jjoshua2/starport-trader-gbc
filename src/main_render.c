@@ -373,7 +373,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
     }
     if(st_main_page==PAGE_SHIP_LIST || st_main_page==PAGE_SHIP_CONFIRM){
         st_draw_ship_offer(&st_main_game,st_main_chosen_ship,
-            st_main_page==PAGE_SHIP_CONFIRM?ST_OFFER_CONFIRM:st_main_ship_details,st_main_ship_keep,1u);
+            st_main_page==PAGE_SHIP_CONFIRM?ST_OFFER_CONFIRM:st_main_ship_details,st_main_ship_keep,ST_SHOWCASE_ENTER);
         st_cinematic_detail(ST_DETAIL_SHOWROOM);
         return;
     }

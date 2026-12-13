@@ -22,6 +22,34 @@ unchanged `make -j4` runs. The regression and full host suite passed locally
 with GCC; both GCC and Clang CI jobs run the new regression. The ordinary ROM
 build command matches baseline `573fc71` byte for byte.
 
+## Responsive ship browsing
+
+Rapid showroom taps could be lost while each hull change reloaded the
+unchanged emphasis font and gantry tiles. Resident hull changes now retain
+those assets, while replacing the entire selected hull illustration, map
+and attributes. Prices, trade eligibility and warnings are recomputed on
+every draw. Entry and combined-button transitions still use a full draw.
+
+Against main `5c215c0`, 160 complete hull changes improved from a mean of
+8.30 to 7.30 frames at the production clock: 8–9 frames became 7–8. All
+184 baseline states matched both complete background maps and native RGB
+pixels. Ordinary and integrated production-clock regressions passed
+4-frame press/release and 6-frame press/release sequences in both directions,
+with six phase offsets, both panels, all ten hulls and both motion settings.
+Held input, confirmation cancellation and showroom re-entry also passed;
+all four SRAM banks stayed unchanged. The same rapid-input test fails on
+the baseline. Host tests, existing market/map and UI-layout regressions,
+ROM header checks and bank-capacity checks passed locally. Native showroom,
+comparison and confirmation captures were inspected.
+
+The ordinary emulator suite and integrated achievement workflow run this
+regression. The diagnostic loading-only build also passed locally with
+doubled input intervals.
+Reproduce the production-clock comparison with
+`ST_TEST_ALWAYS_DOUBLE_SPEED=1 python scripts/emulator_showroom_latency.py CANDIDATE BASELINE PLANNER`.
+This software evidence does not replace the exact-candidate release or
+physical acceptance checks in `RELEASE_CHECKLIST.md`.
+
 ## Native screen inventory
 
 The [screen audit](SCREEN_COVERAGE.md) groups the shipping UI into 53
