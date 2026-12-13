@@ -16,7 +16,7 @@
 #include "game.h" /* share actual fast-cadence constant only */
 #ifdef ST_ACHIEVEMENT_REVIEW
 #include "achievement_live.h"
-static uint8_t new_award;
+static uint8_t award_status;
 #endif
 
 enum { OFF, PORT_A, BUY, BUY_QTY, DEPART, MAP, WARP, PORT_B, SELL,
@@ -45,7 +45,7 @@ void st_practice_begin(void) __banked {
     completed=0u;
 #endif
 #ifdef ST_ACHIEVEMENT_REVIEW
-    new_award=0u;
+    award_status=ST_ACH_TRAINING_FAILED;
 #endif
     stage=PORT_A;choice=0u;quantity=1u;cargo=0u;fuel=10u;hull=100u;
     credits=3000u;rounds=flags=started=0u;
@@ -57,7 +57,7 @@ static uint8_t move_to(uint8_t next){
     if(stage==SAVE && next==DONE){
         completed=1u;
 #ifdef ST_ACHIEVEMENT_REVIEW
-        new_award=st_ach_live_training();completed=0u;
+        award_status=st_ach_live_training();completed=0u;
 #endif
     }
 #endif
@@ -275,14 +275,26 @@ uint8_t st_practice_draw(void) __banked {
         line(6u,"No career changed.");
         line(8u,"Trade, travel and");
         line(9u,"combat controls.");
+        a=ST_CTL_DONE;b=ST_CTL_BACK;
 #ifdef ST_ACHIEVEMENT_REVIEW
-        if(new_award){line(11u,"* FLIGHT SCHOOL! *");line(12u,"Achievement earned");st_ui_color_row(11u,ST_UI_CAUTION);}
+        if(award_status==ST_ACH_TRAINING_FAILED){
+            line(11u,"Flight School award");
+            line(12u,"Not saved. Retry?");
+            st_ui_color_row(11u,ST_UI_CAUTION);
+            st_ui_color_row(12u,ST_UI_CAUTION);
+            a=ST_CTL_RETRY;
+        }else if(award_status==ST_ACH_TRAINING_NEW){
+            line(11u,"* FLIGHT SCHOOL! *");line(12u,"Achievement earned");st_ui_color_row(11u,ST_UI_CAUTION);
+        }
         else
 #endif
         line(11u,"Replay any time.");
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(award_status==ST_ACH_TRAINING_FAILED)line(15u,"Back opens guide.");
+        else
+#endif
         line(15u,"Return to guide");
         st_ui_color_row(2u,ST_UI_GOOD);
-        a=ST_CTL_DONE;b=ST_CTL_BACK;
         break;
     default: break;
     }
@@ -386,7 +398,18 @@ uint8_t st_practice_poll(uint8_t keys,uint8_t hit) __banked {
         if(hit&J_SELECT){started=(uint8_t)sys_time;return move_to(AUTO_RUN);}
         if(hit&J_A){if(rounds<99u){++rounds;st_audio_play(ST_AUDIO_COMBAT);}auto_round();}break;
     case SAVE:if(hit&J_START){st_audio_play(ST_AUDIO_SAVE);return move_to(DONE);}break;
-    case DONE:if(hit&J_A)return move_to(OFF);break;
+    case DONE:
+        if(hit&J_A){
+#ifdef ST_ACHIEVEMENT_REVIEW
+            if(award_status==ST_ACH_TRAINING_FAILED){
+                award_status=st_ach_live_training();
+                /* Redraw and retain held-button history in the main input loop. */
+                return 2u;
+            }
+#endif
+            return move_to(OFF);
+        }
+        break;
     default:break;
     }
     return 1u;

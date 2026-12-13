@@ -24,6 +24,7 @@ on:
       - 'scripts/emulator_setup_results_back.py'
       - 'scripts/emulator_terminal_save.py'
       - 'scripts/emulator_initial_save.py'
+      - 'scripts/emulator_training_save.py'
       - 'scripts/emulator_autosave_test.py'
       - 'scripts/emulator_tracking_response.py'
       - 'scripts/emulator_combat_options_response.py'
@@ -42,6 +43,7 @@ on:
       - 'tests/emulator_career_planner.c'
       - 'tests/terminal_save_fixture.h'
       - 'tests/initial_save_fixture.h'
+      - 'tests/training_save_fixture.h'
       - 'tests/quest_log_fixture.h'
       - 'tests/showroom_fixture.h'
       - 'src/quest_log_ui.c'
@@ -196,6 +198,8 @@ jobs:
         run: python scripts/emulator_terminal_save.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-terminal-save
       - name: Require a durable first checkpoint before new-career gameplay
         run: python scripts/emulator_initial_save.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-initial-save
+      - name: Verify Flight School token writes, retries and cold persistence
+        run: python scripts/emulator_training_save.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-training-save
       - name: Preserve active-save and save-and-exit failure handling
         run: python scripts/emulator_autosave_test.py build/achievement-integrated-review.gbc build/achievement-quest-planner --failure-only
       - name: Verify integrated quest tracking cursor response
@@ -232,6 +236,7 @@ jobs:
             build/achievement-setup-results-back/
             build/achievement-terminal-save/
             build/achievement-initial-save/
+            build/achievement-training-save/
             build/achievement-integrated-review.map
             build/achievement-integrated-review.noi
             build/achievement-integrated-review.gbc.build-config

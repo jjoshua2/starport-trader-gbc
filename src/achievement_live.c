@@ -288,10 +288,13 @@ uint8_t st_ach_live_training(void) ST_ACH_BANKED {
     uint8_t fresh;
     st_sram_read_achievements(&saved);
     fresh=!st_ach_has(saved.profile,ST_ACH_FLIGHT_SCHOOL);
-    if(!st_sram_training_complete(slot))return 0u;
+    /* A valid career record is sufficient proof even if its optional token
+     * is absent. Do not turn an already durable award into a repair failure. */
+    if(fresh && !st_sram_training_complete(slot))return ST_ACH_TRAINING_FAILED;
     if(live_slot==slot){st_ach_training_complete(&live);durable[0]|=1u;}
-    if(fresh)st_audio_play(ST_AUDIO_ACHIEVEMENT);
-    return fresh;
+    if(!fresh)return ST_ACH_TRAINING_ALREADY;
+    st_audio_play(ST_AUDIO_ACHIEVEMENT);
+    return ST_ACH_TRAINING_NEW;
 }
 void st_ach_live_view(STAchView *v,const STGame *g) ST_ACH_BANKED {
     STProfileProgress progress;

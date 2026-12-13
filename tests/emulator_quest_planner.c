@@ -9,6 +9,7 @@
 #include "showroom_fixture.h"
 #include "terminal_save_fixture.h"
 #include "initial_save_fixture.h"
+#include "training_save_fixture.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -29,6 +30,7 @@ int main(int argc,char **argv){
     if(*(const uint8_t *)&endian!=1u || argc!=2)return 1;
     { int result=st_test_terminal_command(argc,argv);if(result>=0)return result; }
     { int result=st_test_initial_command(argc,argv);if(result>=0)return result; }
+    { int result=st_test_training_command(argc,argv);if(result>=0)return result; }
     if(!strcmp(argv[1],"--campaign-quest-overflow") || !strcmp(argv[1],"--campaign-quest-overflow10") ||
        !strcmp(argv[1],"--ship-quote-clean") || !strcmp(argv[1],"--equipment-overview") ||
        !strcmp(argv[1],"--ship-transfer-two") || !strcmp(argv[1],"--ship-transfer-three")){

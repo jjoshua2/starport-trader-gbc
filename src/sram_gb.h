@@ -23,7 +23,8 @@ uint8_t st_sram_load_legacy_entry(STLegacyEntry *entry,uint8_t position) __banke
 uint8_t st_sram_load_achievement_profile(STGame *g,STAchievementState *achievement) __banked;
 uint8_t st_sram_save_achievement_profile(uint8_t expected_slot,const STGame *g,const STHighScores *scores,STAchievementState *achievement) __banked;
 /* Atomic, profile-local Flight School journal outside both career records.
- * This sandbox completion is independent of any current career. */
+ * This sandbox completion is independent of any current career. Success
+ * requires reading the token back from the selected cartridge RAM bank. */
 #define ST_SRAM_TRAINING_OFFSET (ST_SAVE_RAM_BANK_BYTES-3u)
 uint8_t st_sram_training_complete(uint8_t expected_slot) __banked;
 /* Passive title/profile read; not a substitute for semantic resume recovery. */
