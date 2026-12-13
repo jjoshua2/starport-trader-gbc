@@ -141,6 +141,124 @@ static void check_ship_refund(void){
         assert(g.credits==ST_MAX_CREDITS && g.weapon[0]==ST_BUYABLE_WEAPONS && g.gadget[0]==-1);
     }
 }
+/* Og's original reward is repeatable while a shield slot remains free.
+ * Obtain every rare shield through that helper, rather than inventing
+ * a duplicate equipment state. Distinct remaining charges expose any
+ * accidental reordering during the later transfer. */
+static void rare_shields(uint8_t count,uint8_t ordinary_first){
+    uint8_t home,i,reward;
+    fresh();home=g.current;
+    assert(st_game_purchase_ship(&g,count+ordinary_first>2u?8u:4u)==ST_TRADE_OK);
+    if(ordinary_first)assert(st_game_buy_equipment(&g,ST_EQUIP_SHIELD,0u)==ST_TRADE_OK);
+    g.current=70u;st_game_mark_visited(&g,g.current);st_game_quotes(&g);
+    for(reward=0u;reward<count;reward++){
+        /* One salvaged unit of every good is legal cargo for the reward. */
+        for(i=0u;i<ST_GOODS;i++)g.cargo[i]=1u;
+        assert(st_game_og_reward(&g));
+        assert(!st_game_hold(&g));
+    }
+    for(i=0u;i<count;i++){
+        assert(g.shield[ordinary_first+i]==ST_BUYABLE_SHIELDS);
+        g.shield_strength[ordinary_first+i]=(uint16_t)(111u*(i+1u));
+    }
+    g.current=home;st_game_quotes(&g);
+}
+static void check_rare_shield_transfers(void){
+    static const uint8_t destinations[]={0u,2u,6u,8u};
+    STGame before;
+    uint8_t count,capacity,keep,i,next,retained,status;
+    int32_t sold,delta;
+    for(count=1u;count<=3u;count++){
+        rare_shields(count,0u);before=g;
+        for(capacity=0u;capacity<=3u;capacity++){
+            next=destinations[capacity];retained=count<capacity?count:capacity;
+            assert(st_shiptypes[next].shield_slots==capacity);
+            assert(st_game_ship_transfer_count(&g,next,ST_EQUIP_SHIELD)==retained);
+            assert(st_game_ship_transfer_mask(&g,next)==(retained?2u:0u));
+            /* A partial transfer is available, but does not fit ALL gear. */
+            assert(st_game_ship_gear_fits(&g,next)==(count<=capacity));
+            for(keep=0u;keep<=2u;keep+=2u){
+                if(next==g.ship_type || (keep && !retained)){
+                    status=next==g.ship_type?ST_TRADE_UNAVAILABLE:ST_TRADE_NO_SLOT;
+                    expect_ship_offer(next,keep,status,0L);
+                    assert(st_game_purchase_ship_selected(&g,next,keep)==status);
+                    assert(!memcmp(&g,&before,sizeof(g)));
+                    continue;
+                }
+                assert(st_game_ship_offer(&g,next,0u,&sold)==ST_TRADE_OK);
+                assert(!memcmp(&g,&before,sizeof(g)));
+                /* The excess copies retain their ordinary sale value;
+                 * each kept copy cancels exactly its 33,750-credit refund. */
+                delta=sold+(keep?(int32_t)retained*33750L:0L);
+                expect_ship_offer(next,keep,ST_TRADE_OK,delta);
+                assert(st_game_purchase_ship_selected(&g,next,keep)==ST_TRADE_OK);
+                assert(g.ship_type==next && (int32_t)g.credits==(int32_t)before.credits-delta);
+                for(i=0u;i<ST_SLOTS;i++){
+                    assert(g.shield[i]==(keep && i<retained?(int8_t)ST_BUYABLE_SHIELDS:-1));
+                    assert(g.shield_strength[i]==(keep && i<retained?before.shield_strength[i]:0u));
+                }
+                g=before;
+            }
+        }
+        assert(!st_game_ship_transfer_count(&g,ST_BUYABLE_SHIPS,ST_EQUIP_SHIELD));
+        assert(!st_game_ship_transfer_count(&g,g.ship_type,ST_EQUIP_GADGET+1u));
+        assert(!st_game_ship_gear_fits(&g,ST_BUYABLE_SHIPS));
+    }
+    /* Ordinary equipment before the two rares must be sold, while the
+     * first rare and its remaining charge move into the sole new slot. */
+    rare_shields(2u,1u);
+    assert(st_game_ship_transfer_count(&g,2u,ST_EQUIP_SHIELD)==1u);
+    assert(st_game_purchase_ship(&g,2u)==ST_TRADE_OK);
+    assert(g.shield[0]==ST_BUYABLE_SHIELDS && g.shield_strength[0]==111u);
+    assert(g.shield[1]==-1 && !g.shield_strength[1]);
+}
+static void check_partial_shield_value(void){
+    STGame before,direct;
+    uint32_t credits;
+    uint8_t room;
+    /* A default partial transfer must equal explicitly selling only the
+     * excess shield first. Neither path duplicates gear or sale proceeds. */
+    rare_shields(2u,0u);before=g;
+    assert(st_game_purchase_ship(&g,2u)==ST_TRADE_OK);direct=g;
+    g=before;
+    assert(st_game_sell_equipment(&g,ST_EQUIP_SHIELD,1u)==ST_TRADE_OK);
+    assert(st_game_purchase_ship(&g,2u)==ST_TRADE_OK);
+    assert(!memcmp(&g,&direct,sizeof(g)));
+    for(room=0u;room<=1u;room++){
+        g=before;g.credits=ST_MAX_CREDITS-room;
+        expect_ship_offer(2u,2u,ST_TRADE_OK,-(int32_t)room);
+        assert(st_game_purchase_ship_selected(&g,2u,2u)==ST_TRADE_OK);
+        assert(g.credits==ST_MAX_CREDITS && g.shield[0]==ST_BUYABLE_SHIELDS);
+        assert(g.shield_strength[0]==111u && g.shield[1]==-1);
+    }
+    /* A three-to-two transfer still obeys debt, cash and post-purchase
+     * insurance reserves. Trader 3 pays 88,500; 25% no-claim reduces the
+     * new Wasp + two Lightning Shields premium from 731 to 548. */
+    rare_shields(3u,0u);g.debt=1u;before=g;
+    expect_ship_offer(9u,2u,ST_TRADE_DEBT,88500L);
+    assert(st_game_purchase_ship_selected(&g,9u,2u)==ST_TRADE_DEBT);
+    assert(!memcmp(&g,&before,sizeof(g)));
+    g.debt=0u;g.credits=88499UL;before=g;
+    expect_ship_offer(9u,2u,ST_TRADE_NO_FUNDS,88500L);
+    assert(st_game_purchase_ship_selected(&g,9u,2u)==ST_TRADE_NO_FUNDS);
+    assert(!memcmp(&g,&before,sizeof(g)));
+    g.services.escape_pod=g.services.insurance=1u;g.services.no_claim=25u;
+    g.preferences|=ST_PREF_RESERVE;g.credits=88500UL+547u;before=g;
+    expect_ship_offer(9u,2u,ST_TRADE_NO_FUNDS,88500L);
+    assert(st_game_purchase_ship_selected(&g,9u,2u)==ST_TRADE_NO_FUNDS);
+    assert(!memcmp(&g,&before,sizeof(g)));
+    ++g.credits;
+    expect_ship_offer(9u,2u,ST_TRADE_OK,88500L);
+    assert(st_game_purchase_ship_selected(&g,9u,2u)==ST_TRADE_OK);
+    assert(g.credits==548u && st_game_next_service_cost(&g)==548u);
+    assert(g.shield_strength[0]==111u && g.shield_strength[1]==222u && !g.shield_strength[2]);
+    /* Keeping both copies through a complete hull cycle still costs the
+     * original 22% spread on the 60,000 + 225,000-credit hulls. */
+    rare_shields(2u,0u);credits=g.credits;
+    assert(st_game_purchase_ship(&g,8u)==ST_TRADE_OK);
+    assert(st_game_purchase_ship(&g,4u)==ST_TRADE_OK);
+    assert(g.credits==credits-62700UL && g.shield[0]==ST_BUYABLE_SHIELDS && g.shield[1]==ST_BUYABLE_SHIELDS);
+}
 int main(void){
     uint8_t i;
     int32_t delta;
@@ -149,6 +267,8 @@ int main(void){
     check_ship_reserve();
     check_equipment_reserve();
     check_ship_refund();
+    check_rare_shield_transfers();
+    check_partial_shield_value();
     fresh();
     assert(g.ship_type==ST_SHIP_GNAT);
     assert(g.trader_skill==3);

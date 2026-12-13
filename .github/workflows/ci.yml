@@ -110,6 +110,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          name: production-ship-transfer
+          path: build/ship-transfer/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
           name: production-tracking-response
           path: build/tracking-response/
           if-no-files-found: ignore

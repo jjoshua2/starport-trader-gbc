@@ -121,7 +121,14 @@ static uint8_t transferable(uint8_t category,int8_t item){
     if(category==ST_EQUIP_GADGET)return item==ST_GADGET_FUEL_COMPACTOR;
     return item>=(int8_t)(category==ST_EQUIP_WEAPON?ST_BUYABLE_WEAPONS:ST_BUYABLE_SHIELDS);
 }
-static uint8_t plan_gear_transfer(const STGame *g,uint8_t next,uint8_t keep,STGearTransfer *transfer){
+static uint8_t rare_count(const STGame *g,uint8_t category){
+    const int8_t *items=category==ST_EQUIP_WEAPON?g->weapon:
+        category==ST_EQUIP_SHIELD?g->shield:g->gadget;
+    uint8_t i,count=0u;
+    for(i=0u;i<ST_SLOTS;i++)if(transferable(category,items[i]))++count;
+    return count;
+}
+static void plan_gear_transfer(const STGame *g,uint8_t next,uint8_t keep,STGearTransfer *transfer){
     const int8_t *const current[]={g->weapon,g->shield,g->gadget};
     uint8_t category,i;
     memset(transfer->gear,-1,sizeof(transfer->gear));
@@ -133,7 +140,9 @@ static uint8_t plan_gear_transfer(const STGame *g,uint8_t next,uint8_t keep,STGe
         for(i=0;i<ST_SLOTS;i++){
             int8_t item=current[category][i];
             if(!transferable(category,item))continue;
-            if(slot>=capacity)return 0;
+            /* Keep the copies that fit, in existing slot order. The
+             * remaining copies stay included in the ship's trade-in. */
+            if(slot>=capacity)break;
             transfer->gear[category][slot]=item;
             /* Retention cancels the corresponding trade-in credit. Palm's
              * lower transfer fees allowed profitable repeated hull swaps. */
@@ -142,22 +151,29 @@ static uint8_t plan_gear_transfer(const STGame *g,uint8_t next,uint8_t keep,STGe
             ++slot;
         }
     }
-    return 1;
 }
 
+uint8_t st_game_ship_transfer_count(const STGame *g,uint8_t ship_type,uint8_t category) ST_GAME_BANKED {
+    uint8_t count,capacity;
+    if(ship_type>=ST_BUYABLE_SHIPS || category>ST_EQUIP_GADGET)return 0u;
+    count=rare_count(g,category);
+    capacity=slot_capacity(ship_type,category);
+    return count<capacity?count:capacity;
+}
 uint8_t st_game_ship_transfer_mask(const STGame *g,uint8_t ship_type) ST_GAME_BANKED {
-    const int8_t *const current[]={g->weapon,g->shield,g->gadget};
-    uint8_t category,i,count,mask=0u;
+    uint8_t category,mask=0u;
     if(ship_type>=ST_BUYABLE_SHIPS)return 0u;
     for(category=0u;category<3u;category++){
-        count=0u;
-        for(i=0u;i<ST_SLOTS;i++)if(transferable(category,current[category][i]))++count;
-        if(count && count<=slot_capacity(ship_type,category))mask|=(uint8_t)(1u<<category);
+        if(slot_capacity(ship_type,category) && rare_count(g,category))mask|=(uint8_t)(1u<<category);
     }
     return mask;
 }
 uint8_t st_game_ship_gear_fits(const STGame *g,uint8_t ship_type) ST_GAME_BANKED {
-    return ship_type<ST_BUYABLE_SHIPS && st_game_ship_transfer_mask(g,g->ship_type)==st_game_ship_transfer_mask(g,ship_type);
+    uint8_t category;
+    if(ship_type>=ST_BUYABLE_SHIPS)return 0u;
+    for(category=0u;category<3u;category++)
+        if(rare_count(g,category)>slot_capacity(ship_type,category))return 0u;
+    return 1u;
 }
 
 /* The next premium covers what leaves the yard. A replacement hull is
@@ -185,7 +201,8 @@ static uint8_t ship_offer(const STGame *g,uint8_t next,uint8_t keep,int32_t *del
     if(st_shiptypes[next].min_tech>g->galaxy.systems[g->current].market.tech)
         return ST_TRADE_UNAVAILABLE;
     if(st_crew_occupied_berths(g)>st_crew_capacity(next))return ST_TRADE_NO_SLOT;
-    if((keep&~st_game_ship_transfer_mask(g,next)) || !plan_gear_transfer(g,next,keep,transfer))return ST_TRADE_NO_SLOT;
+    if(keep&~st_game_ship_transfer_mask(g,next))return ST_TRADE_NO_SLOT;
+    plan_gear_transfer(g,next,keep,transfer);
     cost=(int32_t)(st_shiptypes[next].price*(uint32_t)(100u-g->trader_skill)/100u)-st_game_ship_tradein(g);
     /* The original one-credit minimum applies to the base quote. Cap a
      * refund only after subtracting the gear the player elected to keep. */
