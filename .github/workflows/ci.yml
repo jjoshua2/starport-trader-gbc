@@ -25,6 +25,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Compile market logic and run regression tests
         run: make -j4 test CC=${{ matrix.compiler }}
+      - name: Verify incremental host-build cache invalidation
+        run: python3 scripts/test_host_build_cache.py --cc ${{ matrix.compiler }}
       - name: Test release evidence validators
         run: python3 scripts/test_release_evidence.py
       - name: Retrieve original Palm C source for parity checking

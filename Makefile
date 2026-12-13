@@ -358,8 +358,22 @@ TEST_BINARIES := \
 	build/test_quest_routes \
 	build/test_quest_interactions
 
-TEST_HEADERS := $(wildcard src/*.h)
+TEST_HEADERS := $(wildcard src/*.h tests/*.h)
 TEST_OBJDIR := build/obj
+HOST_BUILD_CONFIG := build/host-build.config
+# Shell-quote the complete command and flag strings, including embedded quotes.
+host_config_quote = '$(subst ','"'"',$(1))'
+
+# Keep a single shared configuration for the host objects and executable
+# targets. Check on every invocation, but only change the timestamp if the
+# effective compiler/flags changed. The temporary file is private to this
+# recipe invocation; make -j shares one prerequisite across all targets.
+.PHONY: FORCE_HOST_BUILD_CONFIG
+$(HOST_BUILD_CONFIG): FORCE_HOST_BUILD_CONFIG
+	@mkdir -p "$(@D)"
+	@set -e; tmp="$@.$$$$.tmp"; trap 'rm -f "$$tmp"' 0; \
+		printf '%s\n' $(call host_config_quote,$(CC)) $(call host_config_quote,$(CFLAGS)) > "$$tmp"; \
+		if ! cmp -s "$$tmp" "$@"; then mv -f "$$tmp" "$@"; fi
 
 # Each test binary is its own target, so `make -j4 test` builds in parallel.
 # Sources are compiled once to shared objects: the old single-recipe target
@@ -372,11 +386,11 @@ test: $(TEST_BINARIES)
 	$(PYTHON) scripts/test_verify_generated_art.py
 	$(PYTHON) scripts/audit_ui_text_contrast.py
 
-$(TEST_OBJDIR)/%.o: src/%.c $(TEST_HEADERS)
+$(TEST_OBJDIR)/%.o: src/%.c $(TEST_HEADERS) $(HOST_BUILD_CONFIG) Makefile
 	mkdir -p $(TEST_OBJDIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(TEST_OBJDIR)/tests/%.o: tests/%.c $(TEST_HEADERS)
+$(TEST_OBJDIR)/tests/%.o: tests/%.c $(TEST_HEADERS) $(HOST_BUILD_CONFIG) Makefile
 	mkdir -p $(TEST_OBJDIR)/tests
 	$(CC) $(CFLAGS) -c $< -o $@
 
@@ -389,118 +403,118 @@ build/test_audio_score: tests/test_audio_score.c tests/audio_host/gb/gb.h src/au
 	$(CC) $(CFLAGS) -Wno-unknown-pragmas -Itests/audio_host $< -o $@
 
 build/test_original_market: $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/tests/test_original_market.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_galaxy: $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/galaxy_start.o $(TEST_OBJDIR)/quest_seed.o $(TEST_OBJDIR)/tests/test_galaxy.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_advance_worlds: $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/original_market.o $(TEST_OBJDIR)/tests/test_advance_worlds.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_game: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_game.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_save: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_save.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_ship_catalog: $(TEST_OBJDIR)/ship_catalog.o $(TEST_OBJDIR)/tests/test_ship_catalog.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_shipyard: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_shipyard.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_trader_spread: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_trader_spread.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_commander: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_commander.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_captain_names: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/captain_names.o $(TEST_OBJDIR)/tests/test_captain_names.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_map_projection: $(GAME_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/quest_targets.o $(TEST_OBJDIR)/tests/test_map_projection.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_local_raster: tests/test_local_raster.c src/local_chart_raster.c $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/original_market.o $(TEST_HEADERS)
 	$(CC) $(CFLAGS) -Wno-unknown-pragmas -DST_LOCAL_PRECACHE_PREVIEW $(filter %.c %.o,$^) -o $@
 
 build/test_live_encounter: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_live_encounter.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_bank_integration: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_bank_integration.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_encounter_save: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_encounter_save.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_gadget_integration: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_gadget_integration.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_score_rules: $(TEST_OBJDIR)/score_rules.o $(TEST_OBJDIR)/tests/test_score_rules.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_career: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/quest_targets.o $(TEST_OBJDIR)/tests/career_route.o $(TEST_OBJDIR)/tests/test_career.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_recovery: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_recovery.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_crew: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_crew.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_state_stress: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_state_stress.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_service_save: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_service_save.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 # These four suites existed in tests/ with their own mains but were never
 # wired into `make test`, so CI never ran them (found by audit 2026-11-28).
 build/test_bank_rules: $(TEST_OBJDIR)/bank_rules.o $(TEST_OBJDIR)/tests/test_bank_rules.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_encounter_rules: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_encounter_rules.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_encounter_session: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_encounter_session.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_opponent: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_opponent.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 build/test_campaign: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_campaign.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 build/test_news: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_news.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 build/test_mercenary: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_mercenary.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 build/test_wild: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_wild.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 build/test_cargo_quests: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_cargo_quests.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 # Compile the same source's untouched regional traversal as an independent
 # reference inside this host test; rebuild it on either implementation change.
 $(TEST_OBJDIR)/tests/test_news_scan.o: src/news.c
 build/test_news_scan: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_news_scan.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_boss_quests: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_boss_quests.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 build/test_scarab: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_scarab.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 build/test_experiment: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_experiment.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 build/test_rare_encounters: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_rare_encounters.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_ui_input: $(TEST_OBJDIR)/tests/test_ui_input.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_ui_text_row: $(TEST_OBJDIR)/tests/test_ui_text_row.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_quote_refresh: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quote_refresh.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 # PyBoy emulator tests, 4 at a time. The scripts write distinct screenshot
 # names into build/smoke/, so parallel runs do not clobber each other.
@@ -567,7 +581,7 @@ endif
 .PHONY: test-playthrough-smoke test-playthrough-stress test-playthrough-sanitize
 PLAYTHROUGH_ARGS ?= --seeds 50 --max-voyages 300 --max-days 500
 build/test_playthrough: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_playthrough.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 ACHIEVEMENT_LAB_FILES = src/achievement_state.c src/achievement_state.h src/achievement_save.c src/achievement_save.h src/achievement_rank.c src/achievement_rank.h tests/achievement_lab.h src/achievement_catalog.h src/achievement_catalog.def
 build/achievement-quest-planner: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/map_projection.c src/quest_targets.c src/achievement_controller.c tests/emulator_quest_planner.c tests/quest_log_fixture.h $(TEST_HEADERS)
 	mkdir -p build
@@ -649,13 +663,13 @@ test-playthrough-sanitize: build/test_playthrough-sanitize
 	./build/test_playthrough-sanitize $(PLAYTHROUGH_ARGS)
 
 build/test_live_profiles: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/quest_targets.o $(TEST_OBJDIR)/tests/career_route.o $(TEST_OBJDIR)/tests/test_live_profiles.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 # Directed geometry and timed-quest feasibility, independent of play policies.
 .PHONY: test-quest-routes test-generation-balance test-generation-latency test-startup-kernel-latency test-sub2-latency test-startup-headroom
 ROUTE_AUDIT_ARGS ?= 90000 500
 build/test_quest_routes: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_quest_routes.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 test-quest-routes: build/test_quest_routes
 	./build/test_quest_routes $(ROUTE_AUDIT_ARGS)
 
@@ -685,7 +699,7 @@ test-generation-latency: $(ROM)
 	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-reference-generation.gbc --baseline-fast
 
 build/test_quest_interactions: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_quest_interactions.o
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 # Optional comparison only. Never replace the ordinary release ROM or use
 # preview flags in its build directory; fixed saved-career fixtures for A/B.
@@ -810,3 +824,14 @@ test-moon-finale-review: $(CAREER_REPLAY_PLANNER)
 	$(MAKE) ROM=build/moon-finale-old.gbc $(MOON_FINALE_PROFILE) MOON_FINALE=0 GBC_CPPFLAGS="$(filter-out -DST_MOON_FINALE_PREVIEW,$(GBC_CPPFLAGS))"
 	$(MAKE) ROM=build/moon-finale-$(MOON_FINALE_VARIANT).gbc $(MOON_FINALE_PROFILE) MOON_FINALE=1 GBC_CPPFLAGS="$(GBC_CPPFLAGS) $(MOON_FINALE_UPLOAD_FLAGS)"
 	$(PYTHON) scripts/emulator_moon_finale_review.py build/moon-finale-old.gbc build/moon-finale-$(MOON_FINALE_VARIANT).gbc $(CAREER_REPLAY_PLANNER)
+
+# These additional host tools compile directly with their own per-target flags.
+# A normal prerequisite (not order-only) ensures a changed configuration
+# relinks both object-based and direct-compile executables. Do not pass the
+# stamp or Makefile to the compiler; recipes select C sources/objects above.
+HOST_EXTRA_BINARIES := $(CAREER_REPLAY_PLANNER) build/achievement-quest-planner \
+	build/test_achievement_ui build/test_achievement_sram build/achievement-browser \
+	build/test_playthrough-achievements build/test_playthrough-achievements-persist \
+	build/test_playthrough-challenge-achievements build/test_playthrough-lab \
+	build/test_challenge_lab build/test_playthrough-sanitize build/test_quest_routes-reference
+$(TEST_BINARIES) $(HOST_EXTRA_BINARIES): $(HOST_BUILD_CONFIG) Makefile
