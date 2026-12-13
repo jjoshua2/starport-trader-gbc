@@ -180,6 +180,7 @@ static void test_lifetime(void){
     memset(ram,0,sizeof(ram));
     st_scores_clear(&scores);
     assert(st_game_new(&game,155UL,2u));
+    memset(game.career_extension+3,0x5a,13u);
     game.cargo[ST_GOOD_WATER]=4u;
     game.cost_basis[ST_GOOD_WATER]=80u;
     game.sell_price[ST_GOOD_WATER]=40u;
@@ -199,12 +200,16 @@ static void test_lifetime(void){
     st_lifetime_sale(&game,UINT32_MAX,0u);
     st_lifetime_sale(&game,1u,0u);
     assert(st_lifetime_read(&game,ST_MARGIN)==INT32_MAX);
-    memset(game.career_extension+ST_VOYAGES,255,6u);
+    memset(game.lifetime+ST_VOYAGES,255,6u);
     st_lifetime_increment(&game,ST_VOYAGES);
     st_lifetime_increment(&game,ST_SHIPS_BOUGHT);
     assert(st_lifetime_read(&game,ST_VOYAGES)==UINT32_MAX);
     assert(st_lifetime_read(&game,ST_SHIPS_BOUGHT)==UINT16_MAX);
     assert(st_lifetime_read(&game,ST_MARGIN)==INT32_MAX);
+
+    for(i=3u;i<sizeof(game.career_extension);i++){
+        assert(game.career_extension[i]==0x5a && restored.career_extension[i]==0x5a);
+    }
 
     for(i=0u;i<256u;i++){
         game.game_over=0u;

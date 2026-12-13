@@ -209,9 +209,9 @@ jump still allows filing. Leaving again forfeits the payment.
 
 The existing 600-credit reward is capped by available credit headroom.
 No skill points are awarded. The result appears in the newspaper and at
-career end. The review format 0xAA1A packs jumps into bits 1 and 2 of the
+career end. The review format 0xAA1B packs jumps into bits 1 and 2 of the
 read flag byte. Payment and status share the career's redundant CRC record.
-The ordinary game keeps its own version 18 format.
+The ordinary game keeps its own version 19 format.
 
 The selected-player host test compares 20 matched round trips, exercises
 a torn claim and checks expiry. The GBDK core fixture supplies Classic and
@@ -308,8 +308,8 @@ Extra-point and challenge results go to the selected profile's separate
 top-three NG+ board (Records, Right). It displays the original score,
 starting budget and difficulty or preset. The ranking trailer uses 96 bytes
 per CRC record (192 per physical player bank) in addition to 165 bytes of
-achievement data. The review format is 0xAA1A with a further 241 bytes for
-personal bests. Ordinary schema 18 uses 21 bytes for personal bests.
+achievement data. The review format is 0xAA1B with a further 241 bytes for
+personal bests. Ordinary schema 19 uses 21 bytes for personal bests.
 The result is inserted only on first final publication, copied cheaply on
 ordinary saves, and rolls back atomically with the career.
 

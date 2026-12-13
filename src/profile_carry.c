@@ -27,12 +27,12 @@ void st_profile_capture(STProfileCarry *p) ST_GAME_BANKED {
     p->leave_empty=st_main_game.leave_empty;
     p->combat_options=st_main_game.combat_options;
     p->service_tips=st_main_game.career_extension[ST_SERVICE_TIP_BYTE];
-    memcpy(p->lifetime,st_main_game.career_extension+ST_LIFETIME_START,sizeof(p->lifetime));
+    memcpy(p->lifetime,st_main_game.lifetime,sizeof(p->lifetime));
 }
 void st_profile_apply(const STProfileCarry *p) ST_GAME_BANKED {
     st_main_game.preferences=p->preferences;
     st_main_game.leave_empty=p->leave_empty;
     st_main_game.combat_options=p->combat_options;
     st_main_game.career_extension[ST_SERVICE_TIP_BYTE]=p->service_tips;
-    memcpy(st_main_game.career_extension+ST_LIFETIME_START,p->lifetime,sizeof(p->lifetime));
+    memcpy(st_main_game.lifetime,p->lifetime,sizeof(p->lifetime));
 }
