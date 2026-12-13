@@ -371,9 +371,9 @@ host_config_quote = '$(subst ','"'"',$(1))'
 .PHONY: FORCE_HOST_BUILD_CONFIG
 $(HOST_BUILD_CONFIG): FORCE_HOST_BUILD_CONFIG
 	@mkdir -p "$(@D)"
-	@set -e; tmp="$@.$$.tmp"; trap 'rm -f "$tmp"' 0; \
-		printf '%s\n' $(call host_config_quote,$(CC)) $(call host_config_quote,$(CFLAGS)) > "$tmp"; \
-		if ! cmp -s "$tmp" "$@"; then mv -f "$tmp" "$@"; fi
+	@set -e; tmp="$@.$$$$.tmp"; trap 'rm -f "$$tmp"' 0; \
+		printf '%s\n' $(call host_config_quote,$(CC)) $(call host_config_quote,$(CFLAGS)) > "$$tmp"; \
+		if ! cmp -s "$$tmp" "$@"; then mv -f "$$tmp" "$@"; fi
 
 # Each test binary is its own target, so `make -j4 test` builds in parallel.
 # Sources are compiled once to shared objects: the old single-recipe target
