@@ -10,18 +10,27 @@ import re
 BANK_SIZE = 0x4000
 BANK_COUNT = 16
 FIXED = ("_CODE", "_HOME", "_INITIALIZER", "_GSINIT", "_GSFINAL")
-AREA = re.compile(r"^(_[A-Za-z0-9_]+)\s+([0-9A-Fa-f]{8})\s+"
-                  r"([0-9A-Fa-f]{8})\s+=\s+(\d+)\. bytes \(REL,CON\)",
-                  re.MULTILINE)
+AREA = re.compile(r"(_[A-Za-z0-9_]+)\s+([0-9A-Fa-f]{8})\s+"
+                  r"([0-9A-Fa-f]{8})\s+=\s+(\d+)\. bytes \(REL,CON\)")
 
 
 def bank_budget(map_text, bank_count=BANK_COUNT):
     if bank_count not in (16, 32, 64, 128, 256):
         raise ValueError("Unsupported ROM bank count")
     areas = {}
-    for name, addr, size, decimal in AREA.findall(map_text):
-        if name not in FIXED and not re.fullmatch(r"_CODE_\d+", name):
+    for line in map_text.splitlines():
+        fields = line.split(maxsplit=1)
+        if not fields:
             continue
+        name = fields[0]
+        # Identify ROM area records before parsing their fields. A malformed
+        # extra record must not disappear before overlap/capacity validation.
+        if name not in FIXED and not name.startswith("_CODE_"):
+            continue
+        match = AREA.fullmatch(line.strip())
+        if match is None:
+            raise ValueError(f"Malformed ROM area: {line.strip()}")
+        name, addr, size, decimal = match.groups()
         start, length = int(addr, 16), int(size, 16)
         if length != int(decimal) or name in areas:
             raise ValueError(f"Invalid or duplicate area: {name}")

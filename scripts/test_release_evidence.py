@@ -175,6 +175,31 @@ class EvidenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             bank_budget(render(fixed[:-1]+[("_GSFINAL",0x171F,1)]+switch))
 
+        # Recognize area names independently of their fields. The old
+        # findall parser silently discarded every malformed extra below.
+        for malformed in (
+                "_CODE_15 000F4000 00004001 = invalid. bytes (REL,CON)",
+                "_CODE_15 000F4000 00004001 = 16385. bytes (REL,OVR)",
+                "_CODE_16 00104000 00000001 = 1. bytes (REL,OVR)",
+                "_CODE_16 0010400Z 00000001 = 1. bytes (REL,CON)",
+                "_CODE_16 00104000 BADSIZE = 1. bytes (REL,CON)",
+                "_CODE_16 00104000 00000001 = 1. bytes (REL,CON) trailing",
+                "_CODE_16",
+                "_CODE_foo 00104000 00000001 = 1. bytes (REL,CON)",
+                "_HOME 00001200 00000001 = invalid. bytes (REL,CON)"):
+            with self.subTest(malformed=malformed):
+                corrupt = expanded_map + "\n" + malformed
+                with self.assertRaises(ValueError):
+                    bank_budget(corrupt, 256)
+                with self.assertRaises(ValueError):
+                    verify_bank_report(report, corrupt, "commit", "a"*64, 256*0x4000)
+
+        # Real linker maps include form feeds, indentation, non-ROM areas,
+        # and address-first symbol records; none are extra ROM area rows.
+        surrounding = ("\f\n  _DATA 0000C000 00000001 = 1. bytes (REL,CON)\n"
+                       "  00014000  s__CODE_1\n")
+        self.assertEqual(bank_budget(surrounding + expanded_map + "\n", 256), expanded)
+
 
     def test_chromatic_acceptance_preflight(self):
         import subprocess
