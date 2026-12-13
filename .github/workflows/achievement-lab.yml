@@ -19,6 +19,7 @@ on:
       - 'scripts/emulator_campaign_test.py'
       - 'scripts/emulator_quest_pagination.py'
       - 'scripts/emulator_showroom_response.py'
+      - 'scripts/emulator_cancel_matrix.py'
       - 'src/shipyard_ui.*'
       - 'src/ship_showcase.*'
       - 'src/showcase_art_*.c'
@@ -163,6 +164,8 @@ jobs:
           python scripts/emulator_quest_pagination.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-quest-pages
       - name: Verify integrated showroom controller response and retained artwork
         run: python scripts/emulator_showroom_response.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-showroom
+      - name: Stress landed transaction cancellation on the integrated ROM
+        run: python scripts/emulator_cancel_matrix.py build/achievement-integrated-review.gbc build/achievement-quest-planner
       - name: Verify the emulator-tested ROM did not change
         run: sha256sum -c build/achievement-review-tested.sha256
       - name: Package tested production-clock review cartridge and matching GPL source
