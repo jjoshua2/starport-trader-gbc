@@ -122,6 +122,8 @@ static uint8_t market_terminal_resident;
 static uint8_t yard_resident;
 void st_main_draw(void) ST_MAIN_BANKED {
     uint8_t direct_market=0u;
+    uint8_t pending_result=(uint8_t)(st_main_page==PAGE_RESULT_UNSAVED ||
+                                    st_main_page==PAGE_RESULT_DISCARD);
 #ifdef ST_MARKET_TERMINAL_PREVIEW
     uint8_t terminal_resident=market_terminal_resident;
     market_terminal_resident=0u;
@@ -152,7 +154,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
 #ifdef ST_LOCAL_PRECACHE_PREVIEW
     /* All landed views share the plan. Title/ending/encounter are
      * lifecycle boundaries; successful travel resets before arrival. */
-    if(st_main_page==PAGE_TITLE || st_main_page==PAGE_ENDING || st_main_page==PAGE_ENCOUNTER ||
+    if(pending_result || st_main_page==PAGE_TITLE || st_main_page==PAGE_ENDING || st_main_page==PAGE_ENCOUNTER ||
        (st_main_page==PAGE_TRADE && st_main_dumping>=2u))st_local_cache_reset();
 #else
     if(st_main_arrival_frames || (st_main_page!=PAGE_MAP && st_main_page!=PAGE_HUB &&
@@ -160,7 +162,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
 #endif
 #endif
     /* Route music by location and narrative state, not every redraw. */
-    if(st_main_arrival_frames || st_main_page==PAGE_FLIGHT_HELP)
+    if(pending_result || st_main_arrival_frames || st_main_page==PAGE_FLIGHT_HELP)
         st_audio_set_scene(ST_MUSIC_NONE);
     else if(st_main_page==PAGE_ENDING || (st_main_page==PAGE_RESTART && st_main_restart_origin==PAGE_ENDING)
 #ifdef ST_MOON_FINALE_PREVIEW
@@ -245,6 +247,15 @@ void st_main_draw(void) ST_MAIN_BANKED {
         return;
     }
     st_ui_colors_clear(direct_market && !st_main_market_profit);
+    /* A failed terminal checkpoint owns a neutral decision screen. Never
+     * draw a victory panorama, personal-best divider or ordinary result
+     * controls until the same pending ending is successfully committed. */
+    if(pending_result){
+        st_ui_clear_screen();
+        st_draw_unsaved_result(st_main_page==PAGE_RESULT_DISCARD,
+            st_main_saved_game_status!=ST_SAVE_EMPTY);
+        return;
+    }
 #if defined(ST_MARKET_TERMINAL_PREVIEW) && !defined(ST_UI_CLEAR_REFERENCE)
     /* Terminal publishes every visible cell itself: avoid generic
      * header/blank rows. All common art, audio, cache and attribute

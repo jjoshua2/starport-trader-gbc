@@ -17,6 +17,9 @@ void st_draw_challenge_brief(void) __banked;
 void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selection,uint8_t remaining,const char *name) __banked;
 void st_update_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t previous,uint8_t selection,uint8_t remaining,uint8_t old_remaining) __banked;
 void st_draw_career(const STGame *game,uint8_t retire) __banked;
+/* Neutral failed-result view; discard selects the explicit leave prompt.
+ * The saved checkpoint is loaded only by Continue after returning to Title. */
+void st_draw_unsaved_result(uint8_t discard,uint8_t has_checkpoint) __banked;
 void st_draw_career_ending(const STGame *g) __banked;
 void st_draw_lifetime(const STGame *g) __banked;
 void st_draw_commander_stats(const STGame *game) __banked;
