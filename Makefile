@@ -358,11 +358,17 @@ TEST_BINARIES := \
 	build/test_quest_routes \
 	build/test_quest_interactions
 
-TEST_HEADERS := $(wildcard src/*.h tests/*.h)
+TEST_HEADERS := $(wildcard src/*.h)
 TEST_OBJDIR := build/obj
 HOST_BUILD_CONFIG := build/host-build.config
 # Shell-quote the complete command and flag strings, including embedded quotes.
 host_config_quote = '$(subst ','"'"',$(1))'
+
+# One-shot multi-source builds cannot share a compiler-generated .d file:
+# later translation units overwrite earlier dependencies. Track all local
+# headers for these targets, including nested host shims and definitions.
+host_headers = $(wildcard $(1)/*.h $(1)/*.def) $(foreach d,$(patsubst %/,%,$(wildcard $(1)/*/)),$(call host_headers,$(d)))
+HOST_HEADERS := $(sort $(call host_headers,src) $(call host_headers,tests))
 
 # Keep a single shared configuration for the host objects and executable
 # targets. Check on every invocation, but only change the timestamp if the
@@ -386,19 +392,26 @@ test: $(TEST_BINARIES)
 	$(PYTHON) scripts/test_verify_generated_art.py
 	$(PYTHON) scripts/audit_ui_text_contrast.py
 
-$(TEST_OBJDIR)/%.o: src/%.c $(TEST_HEADERS) $(HOST_BUILD_CONFIG) Makefile
-	mkdir -p $(TEST_OBJDIR)
-	$(CC) $(CFLAGS) -c $< -o $@
+.PHONY: test-host-build-dependencies
+test-host-build-dependencies:
+	$(PYTHON) scripts/test_host_build_dependencies.py --cc $(call host_config_quote,$(CC))
 
-$(TEST_OBJDIR)/tests/%.o: tests/%.c $(TEST_HEADERS) $(HOST_BUILD_CONFIG) Makefile
+$(TEST_OBJDIR)/%.o: src/%.c $(HOST_BUILD_CONFIG) Makefile
+	mkdir -p $(TEST_OBJDIR)
+	$(CC) $(CFLAGS) -MMD -MP -MF $(@:.o=.d) -MQ $@ -c $< -o $@
+
+$(TEST_OBJDIR)/tests/%.o: tests/%.c $(HOST_BUILD_CONFIG) Makefile
 	mkdir -p $(TEST_OBJDIR)/tests
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -MMD -MP -MF $(@:.o=.d) -MQ $@ -c $< -o $@
+
+# Shared objects follow their actual includes, including test-only headers.
+-include $(wildcard $(TEST_OBJDIR)/*.d $(TEST_OBJDIR)/tests/*.d)
 
 GAME_OBJECTS := $(GAME_SOURCES:src/%.c=$(TEST_OBJDIR)/%.o)
 PROFILE_OBJECTS := $(PROFILE_SOURCES:src/%.c=$(TEST_OBJDIR)/%.o)
 
 # Real music sequencer, host register shim; no GBDK dependency.
-build/test_audio_score: tests/test_audio_score.c tests/audio_host/gb/gb.h src/audio.c src/audio.h src/audio_score.h $(TEST_HEADERS)
+build/test_audio_score: tests/test_audio_score.c tests/audio_host/gb/gb.h src/audio.c src/audio.h src/audio_score.h $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -Wno-unknown-pragmas -Itests/audio_host $< -o $@
 
@@ -435,7 +448,7 @@ build/test_captain_names: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/captain_names.o $(TE
 build/test_map_projection: $(GAME_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/quest_targets.o $(TEST_OBJDIR)/tests/test_map_projection.o
 	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
-build/test_local_raster: tests/test_local_raster.c src/local_chart_raster.c $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/original_market.o $(TEST_HEADERS)
+build/test_local_raster: tests/test_local_raster.c src/local_chart_raster.c $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/original_market.o $(TEST_HEADERS) $(HOST_HEADERS)
 	$(CC) $(CFLAGS) -Wno-unknown-pragmas -DST_LOCAL_PRECACHE_PREVIEW $(filter %.c %.o,$^) -o $@
 
 build/test_live_encounter: $(GAME_OBJECTS) $(TEST_OBJDIR)/tests/test_live_encounter.o
@@ -559,7 +572,7 @@ test-map-bounds-latency: $(ROM)
 	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-reference-map-bounds.gbc --baseline-fast
 reference-check:
 	python3 scripts/verify_upstream_tables.py original/spacetrader
-$(CAREER_REPLAY_PLANNER): $(PROFILE_SOURCES) $(CAREER_ROUTE_SOURCES) tests/emulator_career_planner.c tests/career_route.h tests/quest_log_fixture.h $(wildcard src/*.h)
+$(CAREER_REPLAY_PLANNER): $(PROFILE_SOURCES) $(CAREER_ROUTE_SOURCES) tests/emulator_career_planner.c tests/career_route.h tests/quest_log_fixture.h $(wildcard src/*.h) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -fpack-struct=1 $(filter %.c,$^) -o $@
 test-career-replay: $(ROM) $(CAREER_REPLAY_PLANNER)
@@ -583,27 +596,27 @@ PLAYTHROUGH_ARGS ?= --seeds 50 --max-voyages 300 --max-days 500
 build/test_playthrough: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_playthrough.o
 	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 ACHIEVEMENT_LAB_FILES = src/achievement_state.c src/achievement_state.h src/achievement_save.c src/achievement_save.h src/achievement_rank.c src/achievement_rank.h tests/achievement_lab.h src/achievement_catalog.h src/achievement_catalog.def
-build/achievement-quest-planner: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/map_projection.c src/quest_targets.c src/achievement_controller.c tests/emulator_quest_planner.c tests/quest_log_fixture.h $(TEST_HEADERS)
+build/achievement-quest-planner: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/map_projection.c src/quest_targets.c src/achievement_controller.c tests/emulator_quest_planner.c tests/quest_log_fixture.h $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -fpack-struct=1 -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW $(filter %.c,$^) -o $@
 
-build/test_achievement_lab: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_achievement_lab.c tests/achievement_practice.c tests/practice_host/gb/gb.h tests/practice_host/gb/cgb.h tests/practice_host/gbdk/console.h src/flight_practice.c $(TEST_HEADERS)
+build/test_achievement_lab: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_achievement_lab.c tests/achievement_practice.c tests/practice_host/gb/gb.h tests/practice_host/gb/cgb.h tests/practice_host/gbdk/console.h src/flight_practice.c $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_LAB -Wno-unknown-pragmas -Itests/practice_host $(filter-out src/flight_practice.c,$(filter %.c,$^)) -o $@
 
-build/test_playthrough-achievements: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_playthrough.c $(TEST_HEADERS)
+build/test_playthrough-achievements: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_playthrough.c $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_LAB $(filter %.c,$^) -o $@
 # Isolated host-only lab; never share objects with the ordinary test or ROM.
 # Private expanded codec; neither target can be linked into the ROM.
-build/test_achievement_save: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_achievement_save.c $(TEST_HEADERS)
+build/test_achievement_save: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_achievement_save.c $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
 
 ACHIEVEMENT_UI_FILES = src/achievement_ui.c src/achievement_ui.h src/achievement_skin.c src/achievement_skin.h src/achievement_badges.c src/achievement_catalog.h src/achievement_catalog.def
 ACHIEVEMENT_LEGACY_FILES = src/achievement_legacy.c src/achievement_legacy.h
 ACHIEVEMENT_EXPERIENCE_FILES = $(ACHIEVEMENT_LEGACY_FILES) tests/achievement_experience.c tests/achievement_experience.h $(ACHIEVEMENT_UI_FILES)
-build/test_achievement_ui: $(ACHIEVEMENT_UI_FILES) tests/test_achievement_ui.c
+build/test_achievement_ui: $(ACHIEVEMENT_UI_FILES) tests/test_achievement_ui.c $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@
 
@@ -617,33 +630,33 @@ build/achievement-core-review.gbc: src/save_crc_table.c src/achievement_controll
 	mkdir -p build
 	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" -Isrc -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW -Wl-m -Wm-yC -Wm-yt0x1B -Wm-yo128 -Wm-ya4 -o $@ $(filter %.c,$^)
 
-build/test_achievement_sram: $(PROFILE_SOURCES) src/map_projection.c src/quest_targets.c src/achievement_explore.c src/achievement_explore.h $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_UI_FILES) $(ACHIEVEMENT_LEGACY_FILES) src/sram_gb.c src/sram_gb.h src/achievement_live.c src/achievement_live.h src/achievement_controller.c src/achievement_controller.h tests/test_achievement_sram.c tests/achievement_sram_host/gb/gb.h $(TEST_HEADERS)
+build/test_achievement_sram: $(PROFILE_SOURCES) src/map_projection.c src/quest_targets.c src/achievement_explore.c src/achievement_explore.h $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_UI_FILES) $(ACHIEVEMENT_LEGACY_FILES) src/sram_gb.c src/sram_gb.h src/achievement_live.c src/achievement_live.h src/achievement_controller.c src/achievement_controller.h tests/test_achievement_sram.c tests/achievement_sram_host/gb/gb.h $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW -Itests/achievement_sram_host $(filter %.c,$^) -o $@
 build/test_achievement_sram: src/profile_carry.c src/profile_carry.h
 
-build/test_achievement_experience: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_EXPERIENCE_FILES) tests/test_achievement_experience.c $(TEST_HEADERS)
+build/test_achievement_experience: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_EXPERIENCE_FILES) tests/test_achievement_experience.c $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
 
-build/achievement-browser: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_EXPERIENCE_FILES) tests/achievement_browser.c $(TEST_HEADERS)
+build/achievement-browser: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) $(ACHIEVEMENT_EXPERIENCE_FILES) tests/achievement_browser.c $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
 
-build/test_playthrough-achievements-persist: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_playthrough.c $(TEST_HEADERS)
+build/test_playthrough-achievements-persist: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_playthrough.c $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_LAB -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
 
-build/test_playthrough-challenge-achievements: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_playthrough.c tests/challenge_lab.c $(TEST_HEADERS)
+build/test_playthrough-challenge-achievements: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_playthrough.c tests/challenge_lab.c $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_CHALLENGE_LAB -DST_ACHIEVEMENT_LAB -DST_ACHIEVEMENT_SAVE_LAB $(filter %.c,$^) -o $@
 
 # Isolated host-only lab; never share objects with the ordinary test or ROM.
-build/test_playthrough-lab: $(PROFILE_SOURCES) tests/test_playthrough.c tests/challenge_lab.c $(TEST_HEADERS)
+build/test_playthrough-lab: $(PROFILE_SOURCES) tests/test_playthrough.c tests/challenge_lab.c $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_CHALLENGE_LAB $(filter %.c,$^) -o $@
 
-build/test_challenge_lab: $(PROFILE_SOURCES) tests/test_challenge_lab.c tests/challenge_lab.c $(TEST_HEADERS)
+build/test_challenge_lab: $(PROFILE_SOURCES) tests/test_challenge_lab.c tests/challenge_lab.c $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_CHALLENGE_LAB $(filter %.c,$^) -o $@
 
@@ -656,7 +669,7 @@ test-playthrough-smoke: build/test_playthrough
 test-playthrough-stress: build/test_playthrough
 	./build/test_playthrough $(PLAYTHROUGH_ARGS)
 # Compile directly into a separate executable, avoiding reuse of release objects.
-build/test_playthrough-sanitize: $(PROFILE_SOURCES) tests/test_playthrough.c $(TEST_HEADERS)
+build/test_playthrough-sanitize: $(PROFILE_SOURCES) tests/test_playthrough.c $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer $(filter %.c,$^) -o $@
 test-playthrough-sanitize: build/test_playthrough-sanitize
@@ -674,7 +687,7 @@ test-quest-routes: build/test_quest_routes
 	./build/test_quest_routes $(ROUTE_AUDIT_ARGS)
 
 # Separate baseline executable: do not mix objects compiled with different flags.
-build/test_quest_routes-reference: $(GAME_SOURCES) tests/test_quest_routes.c $(TEST_HEADERS)
+build/test_quest_routes-reference: $(GAME_SOURCES) tests/test_quest_routes.c $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_GENERATION_REFERENCE $(filter %.c,$^) -o $@
 test-generation-balance: build/test_quest_routes build/test_quest_routes-reference

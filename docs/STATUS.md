@@ -1,10 +1,26 @@
-# Starport Trader development status — December 12, 2026
+# Starport Trader development status — December 13, 2026
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Final cartridge selection, physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
 
 ## Candidate verification (#456; historical tracker #1)
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
+
+## Reliable host builds (#460)
+
+Host tests and tools now rebuild when the requested `CC`, `CFLAGS` or
+Makefile changes. Shared objects record their actual compiler include
+dependencies; direct builds also track local headers and catalog definitions,
+including nested host shims. The configuration check preserves its timestamp
+when unchanged, so repeated parallel builds remain incremental.
+
+`make test-host-build-dependencies CC=gcc` exercises the real Makefile with
+small executable fixtures. It checks invalid compilers, optimization changes,
+sanitizer instrumentation in every translation unit, switching configurations
+back, test-only and nested headers, catalog definitions, Makefile edits and
+unchanged `make -j4` runs. The regression and full host suite passed locally
+with GCC; both GCC and Clang CI jobs run the new regression. The ordinary ROM
+build command matches baseline `573fc71` byte for byte.
 
 ## Native screen inventory
 
