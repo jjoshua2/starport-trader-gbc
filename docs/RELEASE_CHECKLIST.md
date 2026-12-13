@@ -1,5 +1,22 @@
 # V1 release acceptance
 
+## Current software checkpoint — December 12, 2026 (#456)
+
+The original implementation tracker [#1](https://github.com/jjoshua2/starport-trader-gbc/issues/1) is historical. Track new reproducible defects individually. Closing implementation tracking does **not** mean a physical hardware pass, a frozen save ABI, a selected final distribution or a public release.
+
+The [aggregate acceptance run](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/49062009537) tested merge `677020b969065e4745a0bd06bdfd6cee8e249a5a`, with Git tree `a95ba52c4e676b9e15f706e1af73af696812ffb3` identical to merged main `5e6cee170f3f57c8cb13842ddfa4f9c71d712f4b`. Both production-clock packages and their GPL source archives passed preflight with the same nine-workflow [software record](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/49062009537/artifacts/16654114069).
+
+| Package | Save schema | Record bytes | ROM SHA-256 |
+| --- | --- | --- | --- |
+| [Ordinary Classic](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/49062009537/artifacts/16653758542) | 19 | 2,989 | `c762585b1a8e11c448d30dd77ce01c3f38ec6434c88ef89f6d93859ae537448f` |
+| [Integrated achievements and NG+](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/49062009537/artifacts/16654178469) | 0xAA1B | 3,471 | `f4e777c57ffc8bb25433724b0eac48fcddf1fa05285c72828877f90cc2407cf9` |
+
+Reviewed [347 ordinary captures](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/49062009537/artifacts/16653409510) and [54 integrated captures](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/49062009537/artifacts/16654247494); verified both archives against all 814 tracked files and reproduced 159 generated files from 35 generators. See #456 and historical #1 for audit details. This evidence applies to the exact tested tree, not later changes.
+
+**Remaining owner/release actions (not open implementation issues):** choose the final cartridge configuration, run exact-revision acceptance again if the candidate changes, record physical Chromatic and SRAM results, consult the original author before distribution (no outreach recorded), freeze the first released save ABI and publish the matching v1.0.0 ROM/source/license/checksums. File new hardware defects only when observed. Do not tag or claim hardware acceptance prematurely.
+
+## Historical December 3 software checkpoint
+
 The December 3, 2026 software-accepted playtest checkpoint is merged main `5874ead3d61c23d4dbee6fe155678a531f7eb8b8` (#377), with the exact same Git tree as the tested PR merge `83dd179c4de0f13b9fb6891fdd887b9e2691ac77`. All 17 workflows and all 46 aggregate acceptance jobs passed. The ROM is 4 MiB, MBC5, 32 KiB SRAM; SHA-256 `d03c4fc7294514c4f43c49afaff43d4b6f100056508390f00d7d84faf7642aa3`.
 
 - [46-job aggregate acceptance](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/47215895209)
@@ -7,9 +24,9 @@ The December 3, 2026 software-accepted playtest checkpoint is merged main `5874e
 - [Software-only acceptance record](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/47215895209/artifacts/15780576728)
 - [281-capture atlas with supplementary quest gallery](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/47215895209/artifacts/15779038701)
 
-Use the package's **tested merge SHA**, not the different but tree-identical main commit, when matching the acceptance record. See issue #1 for later candidates. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Neither the experimental permanent-double-speed branch nor the opt-in moon finale is in this checkpoint; later runtime changes require exact combined acceptance again. No physical acceptance or public v1 release is implied.
+Use the package's **tested merge SHA**, not the different but tree-identical main commit, when matching the acceptance record. The newer December 12 checkpoint above supersedes this package for current candidate review. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Neither the experimental permanent-double-speed branch nor the opt-in moon finale is in this checkpoint; later runtime changes require exact combined acceptance again. No physical acceptance or public v1 release is implied.
 
-## Candidate evidence for both cartridges (#1)
+## Candidate evidence for both cartridges
 
 - Run **V1 software acceptance** on the selected revision. Check both package directories separately against its single `software-acceptance.json` using [the preflight instructions](CHROMATIC_TEST.md).
 - Match the ordinary ROM to its atlas. For NG+, review the production-clock screenshots in `integrated-achievement-native-screens-double` alongside the integrated package's `review-build.json`. The loading-only run is a separate control.
@@ -96,14 +113,14 @@ The [merchant](MERCHANT_OPENING.md), [bounty hunter](BOUNTY_HUNTER.md) and [pira
 - [x] Six-part isolated Flight Academy practice and all low-friction convenience improvements (#197, #183, #158); controller tests verify exact live career and four-bank isolation.
 - [x] Contextual guidance (#157 closed, #203): rescue, insurance, debt and controlled cargo; Academy and guide controls shipped in #403.
 - [x] [Menu and travel emulator comparison](STATUS.md#menu-and-travel-performance) against `1016522`. Check rapid quest movement and tracking, newspaper boundaries, price modes after reboot, Shipyard returns and exact price and save parity.
-- [ ] On Chromatic, repeat quick Up/Down and Back across Quest Log page turns, alternate price modes, and return to the Shipyard after buying a ship and changing equipment. Check responsiveness, hull art, quotes and sound. Four-frame presses with four-frame gaps can still outpace full quest page turns in PyBoy.
+- [ ] On Chromatic, repeat quick Up/Down and Back across Quest Log page turns, alternate price modes, and return to the Shipyard after buying a ship and changing equipment. Check responsiveness, hull art, quotes and sound. Four-frame presses with four-frame gaps can still outpace full quest page turns in PyBoy (separate software follow-up #457).
 - [x] [Local chart and warp comparison](STATUS.md#local-chart-and-warp-follow-up) against `56bf5a1`. All 84 early, partial and prepared chart comparisons matched the baseline display and saves. All nine reduced-motion warp routes reached the same result sooner.
 - [ ] On Chromatic, press B as soon as the port appears after Continue, tap B again on a dense chart, and check music and controls through a quiet arrival and an encounter.
 - [x] [Market response and cartridge checks](STATUS.md#market-response-and-cartridge-checks) against `534241f`. Compare rapid tab presses, refused actions, purchases, sales, dumps, interrupted commits and cold recovery.
 - [ ] Repeat rapid Buy/Sell and quantity taps on Chromatic, check a disrupted price after switching sides, and reload after a manual save.
-- [ ] Achievement/NG+ review (#174): pass the integrated native controller suite at both loading-only and production double-speed clocks; verify the separate review cartridge package and its actual CRC-record/bank budgets. Do not confuse this experimental package with v1 acceptance or reuse ordinary preview SRAM. Keep physical inspection and final owner approval outstanding.
-- [ ] Final source/quest exception audit. Keep Classic parity and explicit challenge-only rule changes.
-- [ ] Run the [V1 software acceptance workflow](../.github/workflows/release-acceptance.yml) on the chosen exact final revision (Actions → V1 software acceptance → Run workflow). It invokes all eight standard and extended checks at one SHA, validates the full expected career matrices and exact ROM/source bundle, and emits a commit-bound software-only acceptance record. The record is not a physical pass or release tag.
+- [x] Achievement/NG+ software review (#174, #456): integrated native controller suite at both loading-only and production double-speed clocks; separate production-clock review package and CRC-record/bank budgets verified for the December 12 checkpoint. Use separate fresh SRAM. Repeat on the chosen final revision; physical inspection and final owner approval remain outstanding.
+- [x] Source/quest exception audit for the #456 checkpoint. Keep Classic parity and explicit challenge-only rule changes; repeat on the exact final revision. The audit is not a claim of exhaustive equivalence.
+- [ ] Run the [V1 software acceptance workflow](../.github/workflows/release-acceptance.yml) on the chosen exact final revision (Actions → V1 software acceptance → Run workflow). It invokes all required standard and extended checks (including the integrated achievement lab) at one SHA, validates the full expected career matrices and exact ROM/source bundle, and emits a commit-bound software-only acceptance record. The record is not a physical pass or release tag.
 - [ ] Run `python scripts/verify_generated_art.py` to verify the generated headers, quest C sources and Make fragment. Review [source and asset provenance](ASSET_PROVENANCE.md) for the exact final revision, verify accessible in-game credits, original artwork exclusion, license, source archive and SHA-256. Public publication follows the hardware gate; upstream courtesy notification is not recorded.
 - [ ] Before programming, use the read-only [candidate preflight](CHROMATIC_TEST.md#before-programming-match-the-software-accepted-candidate) to match the downloaded ROM/source package to its exact aggregate software acceptance record. Preserve the verified package and result with the tester's notes.
 - [ ] Review the [80-clip audio atlas](AUDIO_COVERAGE.md) for the candidate. On Chromatic, scroll rapidly, trade, alternate the chart and dock, and run Fast combat. Compare buy and sell, borrow and repay, hire and dismiss, fuel and repair. Compare all four laser classes, patrol outcomes and both tonic results. Check that attacks, impacts and safety warnings stay distinct, the accompaniment returns and the opening bar does not repeat on every visit.
@@ -113,7 +130,7 @@ The [merchant](MERCHANT_OPENING.md), [bounty hunter](BOUNTY_HUNTER.md) and [pira
 
 Family feedback is informal. Report reproducible problems directly. Keep [automated benchmark results](PLAYTHROUGH_TESTING.md#classic-holdout-for-revision-2-137) separate from player observations.
 
-Pre-v1 saves remain deliberately disposable: no migration branches, one current format, four independent career banks with two redundant CRC copies each. Historical preview versions are incompatible. The final compatibility baseline starts at actual v1. Exact Palm random-number sequences are not a release gate. Document deliberate behavior corrections in [ORIGINAL_BUG_FIXES.md](ORIGINAL_BUG_FIXES.md); keep original constants and defer post-v1 content.
+Pre-v1 saves remain deliberately disposable: no migration branches, one current format, four independent career banks with two redundant CRC copies each. Historical preview versions are incompatible. The final compatibility baseline starts at actual v1. Exact Palm random-number sequences are not a release gate. Document deliberate behavior corrections in [ORIGINAL_BUG_FIXES.md](ORIGINAL_BUG_FIXES.md); keep original constants and keep new content separate from Classic. The already-implemented NG+ additions remain integrated-build-only until cartridge selection.
 
 A green emulator build is software evidence, not a physical cartridge pass. Never mark that item complete without a recorded tester, hardware, ROM commit and checksum.
 
