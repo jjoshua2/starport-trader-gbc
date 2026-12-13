@@ -48,12 +48,47 @@ typedef struct {
  * writing both bitplanes directly. A final partial group contains only
  * complete glyphs, padded with the blank glyph, so neither span bleeds
  * across the split. The generated glyphs have zero low two bits. */
-static const uint8_t *next_glyph(const char **s){
-    uint8_t ch=(uint8_t)**s;
-    if(!ch)return quest_compact_glyphs;
-    (*s)++;
-    if(ch<32u || ch>126u)ch='?';
-    return quest_compact_glyphs+((uint16_t)(ch-32u)<<3u);
+/* The generated C repeatedly spills this pointer-to-pointer and its
+ * three-bit offset. Keep the same NUL/ASCII rules in registers instead.
+ * SDCC call(1): DE=&text, BC=returned glyph; no stack arguments. */
+static const uint8_t *next_glyph(const char **s) __naked {
+    s;
+    __asm
+        ld a,(de)
+        ld l,a
+        inc de
+        ld a,(de)
+        ld h,a
+        ld a,(hl)
+        or a
+        jr z,001$
+        ld c,a
+        inc hl
+        ld a,h
+        ld (de),a
+        dec de
+        ld a,l
+        ld (de),a
+        ld a,c
+        sub #32
+        cp #95
+        jr c,002$
+        ld a,#31
+002$:
+        ld l,a
+        ld h,#0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld bc,#_quest_compact_glyphs
+        add hl,bc
+        ld c,l
+        ld b,h
+        ret
+001$:
+        ld bc,#_quest_compact_glyphs
+        ret
+    __endasm;
 }
 /* SDCC spills the three pointers on every scanline. Here HL advances
  * through a 16-byte RAM tile, BC and DE through the two eight-byte
@@ -154,6 +189,67 @@ static void pack_span(uint8_t *dst,uint8_t width,const char *s){
 }
 static const uint8_t sequential[20]={0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19};
 
+/* Bank-local pattern transfer with the same signed-tile wrap as GBDK.
+ * Check STAT before every pair: from a mode-0/1 sample to the second
+ * write is 56 CPU clocks, less than the 80-dot mode-2 window even at
+ * normal speed. VBlank interrupts and the caller's VRAM bank remain
+ * unchanged. The default GBDK interrupt dispatcher also resumes in
+ * mode 0/1; neither installed VBlank callback changes the VRAM bank.
+ * Unrolling one tile avoids a branch for every byte.
+ * Oldcall stack: first +2, count +3 (1..20), source +4. */
+static void quest_tile_data(uint8_t first,uint8_t count,const uint8_t *src) __sdcccall(0) __naked {
+    first;count;src;
+    __asm
+        push bc
+        ldhl sp,#4
+        ld e,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld a,(hl+)
+        ld h,(hl)
+        ld l,a
+        ld d,#0x90
+        ldh a,(#0x40)
+        and #0x10
+        jr z,001$
+        ld d,#0x80
+001$:
+        swap e
+        ld a,e
+        and #0x0f
+        add d
+        ld d,a
+        ld a,e
+        and #0xf0
+        ld e,a
+002$:
+        bit 3,d
+        jr z,003$
+        res 4,d
+003$:
+        .macro quest_pair ?ready
+ready:
+            ldh a,(#0x41)
+            and #0x02
+            jr nz,ready
+            ld a,(hl+)
+            ld (de),a
+            inc de
+            ld a,(hl+)
+            ld (de),a
+            inc de
+        .endm
+        .rept 8
+            quest_pair
+        .endm
+        dec c
+        jp nz,002$
+        pop bc
+        ret
+    __endasm;
+}
+
 static void draw_rule(uint8_t *dst,uint8_t end){
     /* Text starts at x=40. Brighten x=88..155, stopping at
      * x=107 when TRACKED starts at x=112 in the art palette. */
@@ -167,18 +263,18 @@ static void draw_rule(uint8_t *dst,uint8_t end){
 
 static void pack_line(uint8_t x,uint8_t y,uint8_t width,uint8_t base,
                       const char *text,const char *tail,uint8_t split,
-                      uint8_t role,uint8_t tail_role,uint8_t divider){
+                      uint8_t role,uint8_t tail_role,uint8_t divider,uint8_t remap){
     uint8_t tiles[20u*16u];
     if(!tail)split=width;
     pack_span(tiles,split,text);
     if(tail)pack_span(tiles+((uint16_t)split<<4u),width-split,tail);
     if(divider)draw_rule(tiles,tail?8u:14u);
     VBK_REG=VBK_ATTRIBUTES;
-    set_bkg_data(base,width,tiles);
+    quest_tile_data(base,width,tiles);
     fill_bkg_rect(x,y,split,1u,8u|role);
     if(tail)fill_bkg_rect(x+split,y,width-split,1u,8u|tail_role);
     VBK_REG=VBK_TILES;
-    set_bkg_based_tiles(x,y,width,1u,sequential,base);
+    if(remap)set_bkg_based_tiles(x,y,width,1u,sequential,base);
 }
 static void console_text(uint8_t x,uint8_t y,const char *s){
     uint8_t tiles[20],n=0u;
@@ -237,9 +333,9 @@ static uint8_t action(uint8_t goal){
 }
 static void draw_nav(const STGame *g){
     pack_line(0u,1u,20u,180u,st_system_names[g->current],
-              active<ST_SYSTEMS?"Nav:One":"Nav:All",14u,ST_UI_INFO,0u,0u);
+              active<ST_SYSTEMS?"Nav:One":"Nav:All",14u,ST_UI_INFO,0u,0u,1u);
 }
-static void draw_distance(const STGame *g,uint8_t i,uint8_t world){
+static void draw_distance(const STGame *g,uint8_t i,uint8_t world,uint8_t remap){
     uint8_t y=QUEST_FIRST_ROW+3u*i,tilebase=45u*i;
     uint8_t here=0u,route=0u,role=ST_UI_INFO;
     const char *tracked=0;
@@ -260,27 +356,29 @@ static void draw_distance(const STGame *g,uint8_t i,uint8_t world){
     /* A's information order: mission title, details, then left-aligned
      * distance. The gold active-tracking label is a separate right span. */
     pack_line(QUEST_TEXT_X,y+2u,QUEST_TEXT_WIDTH,tilebase+30u,dist,tracked,9u,role,7u,
-              (uint8_t)(i+1u<visible));
+              (uint8_t)(i+1u<visible),remap);
 }
 
-static void draw_card(const STGame *g,const QuestView *v,uint8_t i){
+static void draw_card(const STGame *g,const QuestView *v,uint8_t i,uint8_t remap){
     const QuestCard *c=&v->cards[i];
     uint8_t y=QUEST_FIRST_ROW+3u*i,base=ST_QUEST_SCENE_BASE+12u*i;
     uint8_t tilebase=45u*i,selected=(i==(v->cursor&3u));
     VBK_REG=VBK_TILES;
-    set_bkg_data(base,12u,quest_log_tiles[c->kind]);
-    set_bkg_based_tiles(0u,y,4u,3u,sequential,base);
-    fill_bkg_rect_attributes(0u,y,4u,3u,7u);
-    VBK_REG=VBK_TILES;
+    quest_tile_data(base,12u,quest_log_tiles[c->kind]);
+    if(remap){
+        set_bkg_based_tiles(0u,y,4u,3u,sequential,base);
+        fill_bkg_rect_attributes(0u,y,4u,3u,7u);
+        VBK_REG=VBK_TILES;
+    }
     if(selected){
         set_bkg_tile_xy(4u,y,(uint8_t)('|' - ' '));
         fill_bkg_rect_attributes(4u,y,1u,1u,ST_UI_HEADING);
         VBK_REG=VBK_TILES;
     }
     pack_line(QUEST_TEXT_X,y,QUEST_TEXT_WIDTH,tilebase,c->title,0,15u,
-              selected?ST_UI_HEADING:0u,0u,0u);
-    pack_line(QUEST_TEXT_X,y+1u,QUEST_TEXT_WIDTH,tilebase+15u,c->detail,0,15u,c->detail_role,0u,0u);
-    draw_distance(g,i,c->world);
+              selected?ST_UI_HEADING:0u,0u,0u,remap);
+    pack_line(QUEST_TEXT_X,y+1u,QUEST_TEXT_WIDTH,tilebase+15u,c->detail,0,15u,c->detail_role,0u,0u,remap);
+    draw_distance(g,i,c->world,remap);
 }
 
 static void focus(uint8_t i,uint8_t role){
@@ -296,7 +394,8 @@ static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t tracked,uint8_t 
     QuestView v;
     QuestCard *c;
     uint8_t pages,i,j,worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(g,worlds);
-    char page[16],count[12];
+    char page[]="Page 1/1",count[12];
+    uint8_t resident=turn?visible:0u;
     v.cursor=cursor;v.count=0u;v.visible=0u;active=ST_SYSTEMS;
     for(i=0u;i<n;i++)if(worlds[i]==tracked){active=tracked;break;}
     if(g->campaign.moon_bought)quest_add(&v,ST_QUEST_ICON_MOON,ST_EVENT_UTOPIA,"Claim moon at Utopia","Moon purchased");
@@ -363,7 +462,7 @@ static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t tracked,uint8_t 
         st_ui_emphasize_text(5u,0u,"QUEST LOG");
 #endif
         draw_nav(g);
-        pack_line(0u,2u,20u,200u,"*: Direct map route",0,20u,ST_UI_INFO,0u,0u);
+        pack_line(0u,2u,20u,200u,"*: Direct map route",0,20u,ST_UI_INFO,0u,0u,1u);
     }else if(v.visible<visible){
         /* A shorter last page must not inherit the previous cards. */
         uint8_t y=QUEST_FIRST_ROW+3u*v.visible,rows=3u*(visible-v.visible);
@@ -376,17 +475,22 @@ static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t tracked,uint8_t 
     for(i=0u;i<visible;i++){
         uint8_t world=v.cards[i].world;
         for(j=0u;j<n;j++)if(worlds[j]==world){goals[i]=world;break;}
-        draw_card(g,&v,i);
+        /* A resident row already maps the same text and art tile IDs.
+         * Redraw their patterns and variable attributes, but map only
+         * newly visible rows (including a return from a short page). */
+        draw_card(g,&v,i,(uint8_t)(i>=resident));
     }
-    if(!v.count)pack_line(QUEST_TEXT_X,4u,15u,15u,"No open quests",0,15u,0u,0u,0u);
+    if(!v.count)pack_line(QUEST_TEXT_X,4u,15u,15u,"No open quests",0,15u,0u,0u,0u,1u);
     pages=v.count?(uint8_t)((v.count+ST_QUESTS_PER_PAGE-1u)/ST_QUESTS_PER_PAGE):1u;
-    sprintf(page,"Page %u/%u",(unsigned)((cursor>>2u)+1u),(unsigned)pages);
+    /* At most thirteen cards (four pages) fit the quest catalog. */
+    page[5]=(char)('1'+(cursor>>2u));
+    page[7]=(char)('0'+pages);
     if(turn){
         /* Page n/m takes six tiles. The count is constant while browsing. */
-        pack_line(0u,15u,6u,220u,page,0,6u,ST_UI_HEADING,0u,0u);
+        pack_line(0u,15u,6u,220u,page,0,6u,ST_UI_HEADING,0u,0u,0u);
     }else{
         sprintf(count,"%u quest%s",(unsigned)v.count,v.count==1u?"":"s");
-        pack_line(0u,15u,20u,220u,page,count,13u,ST_UI_HEADING,ST_UI_HEADING,0u);
+        pack_line(0u,15u,20u,220u,page,count,13u,ST_UI_HEADING,ST_UI_HEADING,0u,1u);
 #ifdef ST_ACHIEVEMENT_REVIEW
         if(st_ach_live_legacy_available(g,0u))console_text(0u,16u,"L:Legacy SEL: Track");
         else
@@ -420,7 +524,7 @@ uint8_t st_update_campaign_log(const STGame *g,uint8_t previous,uint8_t cursor,u
         if(before==ST_SYSTEMS || active==ST_SYSTEMS)draw_nav(g);
         for(i=0u;i<visible;i++)
             if(goals[i]<ST_SYSTEMS && (goals[i]==before || goals[i]==active))
-                draw_distance(g,i,goals[i]);
+                draw_distance(g,i,goals[i],0u);
     }
     if(prior!=action(goals[next]))st_ui_action_footer(action(goals[next]),ST_CTL_BACK,6u);
     return goals[next];

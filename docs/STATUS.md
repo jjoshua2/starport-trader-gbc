@@ -238,13 +238,48 @@ Compared the full-size double-speed ROM with `1016522` in PyBoy. Each frame is a
 | Return from the showroom or ship details | 12–13 | 11 |
 | Confirm a warp through the next screen | 18–22 | 14–19 |
 
-In the nine-quest replay, eight Down taps at six frames pressed and six released advanced four places before the change and all eight afterward. Both directions also passed at five frames pressed and five released across six starting offsets. At four and four, a tap can still be missed during a page turn. Blocked quest and newspaper steps leave the page intact. Fresh Shipyard entry still costs 12–13 frames.
+In that nine-quest replay, eight Down taps at six frames pressed and six released advanced four places before the change and all eight afterward. Both directions also passed at five frames pressed and five released across six starting offsets. Four-frame presses with four-frame gaps could still miss a page-turn input; the follow-up below resolves that measured limitation. Blocked quest and newspaper steps leave the page intact. Fresh Shipyard entry still costs 12–13 frames.
 
 The log keeps the current page's revealed targets, the price screen keeps ten quotes until exit, and the Shipyard reuses only intact graphics. These use 27 additional bytes of working RAM in total. The cartridge save format is unchanged. The standard-price calculation uses bounded 16-bit discounts and preserves each original rounding step. All 88,400 valid combinations matched the 32-bit reference. The 32 new-career records and nine post-warp cartridges matched the baseline byte for byte. Mean new-career time fell from 1.206 to 1.158 seconds.
 
 The campaign, market/map and layout tests exercise repeated inputs and returns. To compare complete price screens, saved mode and timings, run `ST_TEST_ALWAYS_DOUBLE_SPEED=1 python scripts/emulator_average_prices.py build/starport-trader-preview.gbc BASELINE.gbc build/career-replay-planner` with the full-size baseline above. For two `CLOCK_POLICY=loading-only` builds, set `ST_TEST_ALWAYS_DOUBLE_SPEED=0`. Price toggles in that diagnostic configuration fell from 21–41 frames to 2–3. Physical Chromatic testing remains open.
 
 For the 512 KiB development build, the six unchanged bank 14 modules from `1016522` totaled 16,610 bytes against a 16,384-byte limit. Placing the quantity dialog in bank 31 leaves 2,918 bytes free in bank 14 and 8,442 in bank 31. The resulting compact ROM passed bank and header checks, all ten buy and sell panels, quest navigation and the emulator smoke test. The full-size ROM stayed byte-identical across this placement change.
+
+### Quest Log rapid navigation (#457, #459)
+
+Compared the ordinary production-clock cartridge against main `d055af5` in
+PyBoy 2.9.0. Complete native pixels, both full background map planes and all
+32 KiB of SRAM matched after every measured transition, including tracking
+and returns from the short final page.
+
+| Action | Before (frames) | After (frames) |
+| --- | ---: | ---: |
+| Open the four-card log | 14 | 11 |
+| Turn to a full page, either direction | 9–10 | 7 |
+| Turn to the one-card final page | 4 | 3 |
+| Move within a page | 2 | 2 |
+| Track or untrack | 3 | 3 |
+
+The renderer reuses unchanged row maps, keeps compact-glyph addressing in
+registers and uploads pairs of tile bytes within the existing LCD-safe
+window. It preserves the signed tile-data wrap and default GBDK interrupt
+handling. There is no input queue, persistent cache or save-layout change.
+
+Both ordinary and integrated achievement/NG+ cartridges pass nine- and
+ten-quest fixtures: 4-frame presses/4-frame gaps in both directions at six
+offsets, tracked and untracked traversal, each individual cursor step,
+held-direction clamping/release and Back four frames into full/short-page
+turns. The existing six-frame tap regression is retained. The integrated
+fixture uses its actual save codec and is now part of achievement CI.
+Host tests, ROM headers and per-bank capacity checks passed locally.
+
+Reproduce the comparison with `ST_TEST_ALWAYS_DOUBLE_SPEED=1 python
+scripts/emulator_quest_page_latency.py CANDIDATE.gbc BASELINE.gbc
+build/career-replay-planner`. The focused controller command is
+`scripts/emulator_quest_pagination.py ROM.gbc PLANNER`; use
+`build/achievement-quest-planner` for an integrated ROM. These are software
+measurements; physical controls remain on the cartridge checklist.
 
 ### Local chart and warp follow-up
 
