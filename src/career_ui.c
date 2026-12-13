@@ -131,7 +131,8 @@ void st_draw_rankings(const STHighScores *scores) __banked{
         }
     }
 #ifdef ST_ACHIEVEMENT_REVIEW
-    gotoxy(0,17);printf("R: NG+  B: Back");
+    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,7u);
+    gotoxy(0u,17u);printf("Right: NG+");
 #else
     st_ui_action_footer(ST_CTL_DONE,ST_CTL_TITLE,7u);
 #endif

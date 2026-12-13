@@ -23,18 +23,23 @@ def expect(p, *labels):
     return rows
 
 
-def expect_footer(p, left, right):
+def expect_footer(p, left, right, secondary=''):
     """Check exact BG0 cap art, both label spans and the full dark footer."""
     caps=bytes([60,60,102,102,219,219,219,219,195,195,219,219,90,90,60,60,
                 60,60,70,70,219,219,199,199,219,219,219,219,70,70,60,60])
     row=bytes(p.memory[0,0x9a20:0x9a34])
     attrs=bytes(p.memory[1,0x9a20:0x9a34])
     assert attrs==bytes([7])*20,attrs
-    assert row[0]==(95 if left else 0),row
+    if secondary:
+        assert not left and read_console_span(p,17,0,len(secondary))==secondary,row
+    else:
+        assert row[0]==(95 if left else 0),row
     x=18-len(right)
     assert row[x]==96,row
     assert read_console_span(p,17,2,len(left))==left if left else 95 not in row
     assert read_console_span(p,17,x+2,len(right))==right,row
+    end=max(len(secondary),len(left)+2 if left else 0)
+    assert end<=x and row[end:x]==bytes(x-end),row
     for tile in (95,96):
         at=glyph_address(p,tile);i=(tile-95)*16
         assert bytes(p.memory[0,at:at+16])==caps[i:i+16],tile
@@ -55,8 +60,11 @@ def rankings(p):
     open_title_menu(p)
     press(p, 'down')
     expect(p, 'CAREER RANKINGS')
+    expect_footer(p, '', 'Back', secondary='Right: NG+')
+    snap(p, 'classic-rank')
     press(p, 'right')
     expect(p, 'NG+ RANKINGS', 'Selected player')
+    expect_footer(p, '', 'Back')
 
 
 def mural(p, index):

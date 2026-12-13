@@ -63,11 +63,11 @@ static void contract(const STGame *g,const STLegacyAssignment *q){
     st_ui_action_footer(action,ST_CTL_BACK,7u);
 }
 void st_ach_draw_legacy(const STGame *g) ST_ACH_BANKED {
-    uint8_t paid=st_ach_live_legacy_paid();
+    uint8_t paid=st_ach_live_legacy_paid(),action=ST_CTL_NONE;
     STLegacyAssignment q;char title[21];uint8_t phase=st_ach_live_legacy_view(g,&q);
     st_ui_colors_clear(0u);st_ui_clear_screen();set_bkg_palette(0u,1u,ink);st_ui_colors_begin(1u);
     heading(0u,"LEGACY DISPATCH");
-    if(!phase){line(5u,"No dispatch here.");line(17u,"B: BACK");return;}
+    if(!phase){line(5u,"No dispatch here.");st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,7u);return;}
     line(2u,q.ending==ST_CAREER_DEFEAT?"REMEMBERING":"HONORING");
     line(3u,q.name);st_ui_color_row(3u,ST_UI_CAUTION);
     st_ach_ui_fact_title(q.fact,title);line(4u,title);
@@ -82,18 +82,19 @@ void st_ach_draw_legacy(const STGame *g) ST_ACH_BANKED {
         }
         if(phase==ST_LEGACY_OFFER){
             line(14u,"Classic: no payout");
-            line(16u,g->current==q.origin?"A: ACCEPT SURVEY":"Return to accept");
+            if(g->current==q.origin){line(16u,"Accept survey");action=ST_CTL_ACCEPT;}
+            else line(16u,"Return to accept");
         }else{
             line(14u,"SURVEY IN PROGRESS");line(16u,"Visit destination");
         }
     }else if(phase==ST_LEGACY_REPORT){
         line(14u,"REPORT READY");st_ui_color_row(14u,ST_UI_GOOD);
-        if(g->current==q.origin)line(16u,"A: FILE REPORT");
+        if(g->current==q.origin){line(16u,"File report");action=ST_CTL_CONFIRM;}
         else line(16u,"Return to origin");
     }else{
         line(14u,"ASSIGNMENT COMPLETE");line(16u,"Report filed");
         st_ui_color_row(14u,ST_UI_GOOD);
     }
-    line(17u,"B: BACK");
+    st_ui_action_footer(action,ST_CTL_BACK,7u);
 }
 #endif
