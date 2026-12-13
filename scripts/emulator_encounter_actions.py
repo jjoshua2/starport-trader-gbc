@@ -22,6 +22,10 @@ every action on the route and asserted against the hub state when the
 route settles, so a wrong price, a seized cargo, or a stray fine fails
 the run instead of passing silently.
 """
+import argparse
+from collections import Counter
+import hashlib
+import json
 from pathlib import Path
 import re
 import shutil
@@ -547,7 +551,7 @@ def do_surrender(emulator):
     print("PASS: pirate surrender (cargo surrendered)", flush=True)
 
 
-def open_orbital_quantity(emulator):
+def open_orbital_quantity(emulator, quantity=1):
     """Open the actual quoted buy/sell dialog, without accepting it."""
     options = encounter_options(emulator)
     names = [option[0] for option in options]
@@ -573,7 +577,7 @@ def open_orbital_quantity(emulator):
     direction = "BUY" if trade == "BUY CARGO" else "SELL"
     press(emulator, "a", 240)
     rows = screen_lines(emulator)
-    assert rows[10].startswith("Quantity: 1 / "), rows
+    assert rows[10].startswith(f"Quantity: {quantity} / "), rows
     return direction, price, good
 
 
@@ -981,8 +985,179 @@ def fixture_matrix(build_rom, planner):
     print("PASS: deterministic ROM encounter action matrix")
 
 
+def orbital_confirmation_matrix(build_rom, planner, output):
+    """A disabled confirm cannot silently turn into an orbital decline.
+
+    Fixtures and expected full-game bytes use each cartridge's actual codec
+    and game actions. Controller input is the only way the ROM changes state;
+    symbol hooks are read-only action counters, with no fault injection.
+    """
+    from emulator_clock_policy import EXPECT_FAST, assert_speed
+    from emulator_defeat_test import graphical_footer
+    from emulator_quest_offers_review import configure
+    from profile_startup import symbols
+
+    configure(10, True)
+    scale = 1 if EXPECT_FAST else 2
+    settle = 90 * scale
+    build_rom, planner = build_rom.resolve(), planner.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    names = symbols(build_rom.with_suffix(".noi"))
+    address = names["st_main_game"][1]
+    results = []
+    cases = [(case, mode) for case in ("buy-zero", "buy-below", "meltdown-zero")
+             for mode in ("back", "chord")]
+    cases += [(case, "confirm") for case in
+              ("buy-exact", "buy-normal", "sell-normal", "meltdown-exact")]
+
+    def command(name, raw):
+        return subprocess.check_output([str(planner), "--orbital-" + name], input=raw[:8192])
+
+    for case, mode in cases:
+        payload = subprocess.check_output([str(planner), "--orbital-" + case])
+        assert len(payload) == 32768
+        saved = json.loads(command("state", payload))
+        before_game = command("game", payload)
+        assert len(before_game) == saved["game_bytes"]
+        assert 0xC000 <= address < address + len(before_game) <= 0xD000
+        expected = command("expect-" + ("decline" if mode != "confirm" else
+                           "sell" if case == "sell-normal" else "buy"), payload)
+        disabled = mode != "confirm"
+        terminal = case.startswith("meltdown-")
+        prefix = case + "-" + mode
+        with TemporaryDirectory(prefix="starport-orbital-confirm-") as temp:
+            rom = Path(temp) / "orbital.gbc"
+            shutil.copyfile(build_rom, rom)
+            rom.with_suffix(".gbc.ram").write_bytes(payload)
+            p = boot(rom)
+            calls = Counter()
+            callbacks = []
+
+            def capture(label):
+                p.tick(1, render=True)
+                p.screen.image.save(output / f"{prefix}-{label}.png")
+
+            def game():
+                return bytes(p.memory[address:address + len(before_game)])
+
+            try:
+                press(p, "a", 1200 * scale)
+                assert "SPACE ENCOUNTER" in screen_lines(p), (case, screen_lines(p))
+                assert game() == before_game, (case, "loaded fixture differs")
+                for symbol in ("st_game_encounter_action", "st_game_encounter_trade_amount"):
+                    def called(_, name=symbol):
+                        calls[name] += 1
+                    callbacks.append(called)
+                    # Integrated achievements call the evidence entry point
+                    # directly; count the same logical decline in both ROMs.
+                    target = "st_game_encounter_action_evidence" if (
+                        symbol == "st_game_encounter_action" and
+                        "st_game_encounter_action_evidence" in names) else symbol
+                    p.hook_register(*names[target], called, None)
+                assert open_orbital_quantity(p, 0 if disabled else 1) == (
+                    "SELL" if case == "sell-normal" else "BUY", 30, "Water")
+                before = cartridge(p)
+                assert before == payload and game() == before_game
+                page = p.memory[names["st_main_page"][1]]
+                capture("quantity")
+                pixels = p.screen.image.convert("RGB").tobytes()
+
+                def unchanged():
+                    assert p.memory[names["st_main_page"][1]] == page, (case, "disabled A changed page")
+                    assert screen_lines(p)[10] == "Quantity: 0 / 0", screen_lines(p)
+                    assert graphical_footer(p) == "B: Cancel", screen_lines(p)
+                    assert game() == before_game, (case, "disabled A changed game/RNG/encounter")
+                    assert cartridge(p) == before, (case, "disabled A wrote SRAM")
+                    assert not any(calls.values()), (case, calls)
+                    p.tick(1, render=True)
+                    assert p.screen.image.convert("RGB").tobytes() == pixels, (case, "disabled A changed display")
+                    assert_speed(p)
+
+                if disabled:
+                    unchanged()
+                    press(p, "a", settle)
+                    unchanged()
+                    p.button_press("a")
+                    p.tick(3 * settle)
+                    unchanged()
+                    p.button_release("a")
+                    p.tick(settle)
+                    unchanged()
+                    press(p, "a", 600 * scale)
+                    unchanged()
+                    capture("refused")
+                else:
+                    assert "A: " in graphical_footer(p), screen_lines(p)
+
+                if mode == "chord":
+                    p.button_press("a")
+                    p.button_press("b")
+                    p.tick(2)
+                    p.button_release("b")
+                    p.tick(600 * scale)
+                elif mode == "confirm":
+                    # Holding confirm through the transition cannot transfer
+                    # a second unit or replay A on the destination screen.
+                    p.button_press("a")
+                    p.tick(600 * scale)
+                else:
+                    press(p, "b", 600 * scale)
+                assert game() == expected, (case, mode, "wrong game/action result")
+                assert calls["st_game_encounter_action"] == int(disabled), (case, mode, calls)
+                assert calls["st_game_encounter_trade_amount"] == int(not disabled), (case, mode, calls)
+                assert ("SHIP DESTROYED" in screen_lines(p)) if terminal else hub_state(p) is not None, screen_lines(p)
+                after = cartridge(p)
+                assert after != before and after[8192:] == before[8192:], (case, mode, "wrong player save")
+                assert command("game", after) == expected, (case, mode, "wrong saved game")
+                result = json.loads(command("state", after))
+                assert result["status"] == (2 if terminal else 1), (case, mode, result)
+                assert result["state"]["completed"] == int(terminal), (case, mode, result)
+                capture("resolved")
+                if mode != "back":
+                    p.button_release("a")
+                    p.tick(settle)
+                    assert game() == expected and cartridge(p) == after
+                    assert sum(calls.values()) == 1, (case, mode, calls)
+                    assert ("SHIP DESTROYED" in screen_lines(p)) if terminal else hub_state(p) is not None, screen_lines(p)
+                assert_speed(p)
+                output.joinpath(prefix + ".ram").write_bytes(after)
+                # Restore through an actual cold boot. Do not inject any
+                # WRAM/SRAM bytes into a running emulator.
+                p.stop(save=True)
+                p = boot(rom)
+                press(p, "a", 1200 * scale)
+                assert ("SHIP DESTROYED" in screen_lines(p)) if terminal else hub_state(p) is not None, screen_lines(p)
+                assert game() == expected and cartridge(p) == after, (case, mode, "cold state differs")
+                capture("cold")
+                results.append({"case": case, "mode": mode, "disabled_checks": 5 if disabled else 0,
+                    "action_calls": dict(calls), "state": result})
+                print(f"PASS: orbital {case} {mode}, exact game/action, all-bank isolation and cold state", flush=True)
+            except Exception:
+                capture("failure")
+                output.joinpath(prefix + "-failure.txt").write_text("\n".join(screen_lines(p)) + "\n")
+                raise
+            finally:
+                p.stop(save=False)
+    output.joinpath("summary.json").write_text(json.dumps({
+        "rom_sha256": hashlib.sha256(build_rom.read_bytes()).hexdigest(),
+        "double_speed": EXPECT_FAST, "routes": results,
+    }, indent=2) + "\n")
+    print("PASS: unavailable orbital A stays put; explicit declines and valid trades resolve once", flush=True)
+
+
 if __name__ == "__main__":
-    if len(sys.argv) > 2 and sys.argv[2] == "--route-stress":
-        route_stress(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("rom", type=Path)
+    parser.add_argument("planner", type=Path, nargs="?", default=Path("build/career-replay-planner"))
+    parser.add_argument("--route-stress", action="store_true")
+    parser.add_argument("--orbital-only", action="store_true")
+    parser.add_argument("--output", type=Path, default=Path("build/orbital-confirm"))
+    args = parser.parse_args()
+    if args.route_stress:
+        route_stress(args.rom)
     else:
-        fixture_matrix(Path(sys.argv[1]), Path(sys.argv[2]) if len(sys.argv) > 2 else Path("build/career-replay-planner"))
+        from emulator_quest_offers_review import configure
+        configure(10, True)
+        if not args.orbital_only:
+            fixture_matrix(args.rom, args.planner)
+        orbital_confirmation_matrix(args.rom, args.planner, args.output)
