@@ -1072,7 +1072,9 @@ static void press_trade_and_travel(uint8_t key){
         if(key & (J_B|J_A)){
            if(st_main_dumping>=4u){
                uint8_t act=ST_ENC_ACTION_IGNORE;
-               if((key & J_A) && !(key & J_B) && limit && st_main_quantity){
+               if(!(key & J_B)){
+                   /* Disabled confirmation must not become an implicit decline. */
+                   if(!limit || !st_main_quantity){st_audio_play(ST_AUDIO_DENIED);return;}
                    act=st_main_dumping==4u?ST_ENC_ACTION_BUY:ST_ENC_ACTION_SELL;
                    st_main_enc_feedback=st_game_encounter_trade_amount(&st_main_game,act,st_main_enc_good,st_main_quantity);
                }

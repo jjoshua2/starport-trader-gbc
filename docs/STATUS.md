@@ -6,6 +6,25 @@
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
 
+## Disabled orbital trade confirmation (#484)
+
+An orbital quantity dialog with no executable purchase or sale keeps the
+offer open when A is pressed. It plays the existing refusal cue and leaves
+the encounter, voyage and game state unchanged. B remains an explicit
+decline, including B+A; valid A transactions still execute once at the
+displayed quantity and price. The existing B-only footer now agrees with
+the controller. No new screen, artwork, economy rule or save field is needed.
+
+The focused orbital matrix in `emulator_encounter_actions.py` checks the
+ordinary cartridge and both integrated clock policies through actual
+controls and each cartridge's current codec. It covers zero cash, one
+credit below the price, exact affordability, valid purchases and sales,
+held input, deliberate cancellation and an already-pending reactor arrival.
+Refused A must preserve the full live game, RNG and all four player banks;
+deliberate decline and valid trade retain their normal arrival outcomes.
+CI keeps the captures and decoded results in `production-orbital-confirm`
+and `build/achievement-orbital-confirm/` within the integrated artifacts.
+
 ## Flight School award publication (#483)
 
 The integrated cartridge reads back the selected player's independent

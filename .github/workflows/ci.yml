@@ -104,6 +104,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          name: production-orbital-confirm
+          path: build/orbital-confirm/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
           name: production-showroom-response
           path: build/showroom-response/
           if-no-files-found: ignore

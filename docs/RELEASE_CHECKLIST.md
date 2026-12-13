@@ -89,6 +89,7 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 
 ## Encounter and ending regression coverage
 
+- Check an unaffordable orbital offer's B-only footer: pressing or holding A must leave the offer open. B and B+A still deliberately decline; an affordable purchase or sale executes once. Review `production-orbital-confirm` and `build/achievement-orbital-confirm/` for the native quantity-boundary and pending-arrival regression (#484), and include this ordinary controller interaction in the physical playthrough.
 - Check manual coasting through a complete idle cycle, the scanline limit, engine pulse, single action and unchanged save in `emulator_continuous_combat.py`.
 - Check the full-screen retirement and defeat scenes, skip to score, automatic advance and unchanged cartridge in `emulator_campaign_test.py`.
 - Compare the entire restored port after traffic exits in `emulator_smoke.py`. Check the report inset, supply display and return from options in `emulator_port_test.py`.
