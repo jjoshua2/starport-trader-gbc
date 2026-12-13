@@ -15,6 +15,7 @@ on:
       - 'scripts/write_acceptance_record.py'
       - 'scripts/verify_release_package.py'
       - 'scripts/verify_visual_evidence.py'
+      - 'scripts/report_rom_banks.py'
       - 'scripts/test_release_evidence.py'
 permissions:
   contents: read
