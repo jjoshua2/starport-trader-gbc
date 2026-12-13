@@ -48,12 +48,47 @@ typedef struct {
  * writing both bitplanes directly. A final partial group contains only
  * complete glyphs, padded with the blank glyph, so neither span bleeds
  * across the split. The generated glyphs have zero low two bits. */
-static const uint8_t *next_glyph(const char **s){
-    uint8_t ch=(uint8_t)**s;
-    if(!ch)return quest_compact_glyphs;
-    (*s)++;
-    if(ch<32u || ch>126u)ch='?';
-    return quest_compact_glyphs+((uint16_t)(ch-32u)<<3u);
+/* The generated C repeatedly spills this pointer-to-pointer and its
+ * three-bit offset. Keep the same NUL/ASCII rules in registers instead.
+ * SDCC call(1): DE=&text, BC=returned glyph; no stack arguments. */
+static const uint8_t *next_glyph(const char **s) __naked {
+    s;
+    __asm
+        ld a,(de)
+        ld l,a
+        inc de
+        ld a,(de)
+        ld h,a
+        ld a,(hl)
+        or a
+        jr z,001$
+        ld c,a
+        inc hl
+        ld a,h
+        ld (de),a
+        dec de
+        ld a,l
+        ld (de),a
+        ld a,c
+        sub #32
+        cp #95
+        jr c,002$
+        ld a,#31
+002$:
+        ld l,a
+        ld h,#0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld bc,#_quest_compact_glyphs
+        add hl,bc
+        ld c,l
+        ld b,h
+        ret
+001$:
+        ld bc,#_quest_compact_glyphs
+        ret
+    __endasm;
 }
 /* SDCC spills the three pointers on every scanline. Here HL advances
  * through a 16-byte RAM tile, BC and DE through the two eight-byte
@@ -154,6 +189,67 @@ static void pack_span(uint8_t *dst,uint8_t width,const char *s){
 }
 static const uint8_t sequential[20]={0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19};
 
+/* Bank-local pattern transfer with the same signed-tile wrap as GBDK.
+ * Check STAT before every pair: from a mode-0/1 sample to the second
+ * write is 56 CPU clocks, less than the 80-dot mode-2 window even at
+ * normal speed. VBlank interrupts and the caller's VRAM bank remain
+ * unchanged. The default GBDK interrupt dispatcher also resumes in
+ * mode 0/1; neither installed VBlank callback changes the VRAM bank.
+ * Unrolling one tile avoids a branch for every byte.
+ * Oldcall stack: first +2, count +3 (1..20), source +4. */
+static void quest_tile_data(uint8_t first,uint8_t count,const uint8_t *src) __sdcccall(0) __naked {
+    first;count;src;
+    __asm
+        push bc
+        ldhl sp,#4
+        ld e,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld a,(hl+)
+        ld h,(hl)
+        ld l,a
+        ld d,#0x90
+        ldh a,(#0x40)
+        and #0x10
+        jr z,001$
+        ld d,#0x80
+001$:
+        swap e
+        ld a,e
+        and #0x0f
+        add d
+        ld d,a
+        ld a,e
+        and #0xf0
+        ld e,a
+002$:
+        bit 3,d
+        jr z,003$
+        res 4,d
+003$:
+        .macro quest_pair ?ready
+ready:
+            ldh a,(#0x41)
+            and #0x02
+            jr nz,ready
+            ld a,(hl+)
+            ld (de),a
+            inc de
+            ld a,(hl+)
+            ld (de),a
+            inc de
+        .endm
+        .rept 8
+            quest_pair
+        .endm
+        dec c
+        jp nz,002$
+        pop bc
+        ret
+    __endasm;
+}
+
 static void draw_rule(uint8_t *dst,uint8_t end){
     /* Text starts at x=40. Brighten x=88..155, stopping at
      * x=107 when TRACKED starts at x=112 in the art palette. */
@@ -174,7 +270,7 @@ static void pack_line(uint8_t x,uint8_t y,uint8_t width,uint8_t base,
     if(tail)pack_span(tiles+((uint16_t)split<<4u),width-split,tail);
     if(divider)draw_rule(tiles,tail?8u:14u);
     VBK_REG=VBK_ATTRIBUTES;
-    set_bkg_data(base,width,tiles);
+    quest_tile_data(base,width,tiles);
     fill_bkg_rect(x,y,split,1u,8u|role);
     if(tail)fill_bkg_rect(x+split,y,width-split,1u,8u|tail_role);
     VBK_REG=VBK_TILES;
@@ -268,7 +364,7 @@ static void draw_card(const STGame *g,const QuestView *v,uint8_t i,uint8_t remap
     uint8_t y=QUEST_FIRST_ROW+3u*i,base=ST_QUEST_SCENE_BASE+12u*i;
     uint8_t tilebase=45u*i,selected=(i==(v->cursor&3u));
     VBK_REG=VBK_TILES;
-    set_bkg_data(base,12u,quest_log_tiles[c->kind]);
+    quest_tile_data(base,12u,quest_log_tiles[c->kind]);
     if(remap){
         set_bkg_based_tiles(0u,y,4u,3u,sequential,base);
         fill_bkg_rect_attributes(0u,y,4u,3u,7u);

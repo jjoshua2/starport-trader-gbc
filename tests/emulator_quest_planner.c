@@ -1,0 +1,56 @@
+/* Packed host fixture for the integrated cartridge's actual save schema.
+ * No header rewriting or runtime game-memory injection. The ordinary
+ * career planner shares the identical nine-quest fixture initializer.
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+#include "achievement_legacy.h"
+#include "career.h"
+#include "map_projection.h"
+#include "quest_log_fixture.h"
+#include <stdio.h>
+#include <string.h>
+
+static STAchievementState achievement;
+/* This standalone fixture owns its decoded profile, rather than linking
+ * the live cartridge controller. Use the same public legacy predicate. */
+uint8_t st_ach_live_legacy_target(const STGame *g,uint8_t *report){
+    (void)g;
+    return achievement.assignment.read?st_legacy_target(&achievement.assignment,report):ST_SYSTEMS;
+}
+
+int main(int argc,char **argv){
+    uint8_t ram[ST_SAVE_RAM_BANK_BYTES]={0};
+    STGame game,restored;
+    STHighScores scores;
+    uint16_t endian=1u;
+    unsigned i;
+    if(*(const uint8_t *)&endian!=1u || argc!=2)return 1;
+    if(!strcmp(argv[1],"--campaign-quest-overflow") || !strcmp(argv[1],"--campaign-quest-overflow10")){
+        if(!st_game_new(&game,83837UL,2u) ||
+           !st_ach_capture_start(&achievement,&game,20u) ||
+           !st_test_quest_overflow(&game,(uint8_t)!strcmp(argv[1],"--campaign-quest-overflow10")))return 1;
+        st_ach_observe(&achievement,&game);
+        /* Fixture accomplishments have already been acknowledged. This
+         * navigation test must never acknowledge or save a new award. */
+        memcpy(achievement.acknowledged,achievement.profile,ST_ACH_MASK_BYTES);
+        st_scores_clear(&scores);
+        if(!st_save_store_achievement_slots(ram,&game,&scores,&achievement) ||
+           !st_save_load_slots(&restored,ram) || memcmp(&game,&restored,sizeof(game)))return 1;
+        if(fwrite(ram,1,sizeof(ram),stdout)!=sizeof(ram))return 1;
+        memset(ram,0,sizeof(ram));
+        for(i=1u;i<ST_SAVE_RAM_BANKS;i++)if(fwrite(ram,1,sizeof(ram),stdout)!=sizeof(ram))return 1;
+        return 0;
+    }
+    if(strcmp(argv[1],"--quest-coordinates") ||
+       fread(ram,1,sizeof(ram),stdin)!=sizeof(ram) ||
+       !st_save_recover_achievements(&game,&achievement,ram))return 1;
+    {
+        uint8_t worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(&game,worlds);
+        printf("HOME %u %u\n",(unsigned)game.galaxy.systems[game.current].x,
+               (unsigned)game.galaxy.systems[game.current].y);
+        for(i=0u;i<n;i++){
+            const STSystem *s=&game.galaxy.systems[worlds[i]];
+            printf("%s %u %u\n",st_system_names[worlds[i]],(unsigned)s->x,(unsigned)s->y);
+        }
+    }
+    return 0;
+}

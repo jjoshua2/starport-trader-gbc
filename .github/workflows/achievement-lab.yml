@@ -16,6 +16,14 @@ on:
       - 'scripts/emulator_achievement_audio.py'
       - 'scripts/emulator_achievement_legacy.py'
       - 'scripts/emulator_achievement_ng.py'
+      - 'scripts/emulator_campaign_test.py'
+      - 'scripts/emulator_quest_pagination.py'
+      - 'tests/emulator_quest_planner.c'
+      - 'tests/quest_log_fixture.h'
+      - 'src/quest_log_ui.c'
+      - 'src/quest_log_tiles.h'
+      - 'src/quest_targets.c'
+      - 'src/ui_input.h'
       - 'scripts/package_achievement_review.py'
       - 'scripts/test_achievement_review_package.py'
       - 'scripts/verify_release_package.py'
@@ -143,6 +151,10 @@ jobs:
       - run: python scripts/emulator_achievement_core.py build/achievement-core-review.gbc build/legacy-fixture.ram
       - run: python scripts/emulator_achievement_legacy.py build/achievement-integrated-review.gbc build/legacy-fixture.ram
       - run: python scripts/emulator_achievement_ng.py build/achievement-integrated-review.gbc build/legacy-fixture.ram
+      - name: Verify integrated quest pagination and rapid controller input
+        run: |
+          make build/achievement-quest-planner
+          python scripts/emulator_quest_pagination.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-quest-pages
       - name: Verify the emulator-tested ROM did not change
         run: sha256sum -c build/achievement-review-tested.sha256
       - name: Package tested production-clock review cartridge and matching GPL source
@@ -165,6 +177,7 @@ jobs:
           name: integrated-achievement-native-screens-${{ matrix.clock }}
           path: |
             build/achievement-ui/
+            build/achievement-quest-pages/
             build/achievement-integrated-review.map
             build/achievement-integrated-review.noi
             build/achievement-integrated-review.gbc.build-config

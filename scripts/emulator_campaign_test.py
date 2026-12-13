@@ -11,6 +11,7 @@ from emulator_clock_policy import EXPECT_FAST, assert_speed
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, read_console_span, HUB_FOOTERS, read_hub_fuel, check_story_frame, check_story_heading, check_wide_moon, check_wide_jarek, check_wide_experiment, check_quest_offer, active_quest_scene, quest_art_rows, quest_scene_details
 from emulator_interrupted_save import BANK, cartridge
 from emulator_menu_clear_latency import planes, pixels
+from profile_startup import symbols
 from generate_encounter_tiles import SPECIALS
 
 
@@ -823,7 +824,84 @@ def quest_tap(p,key,blocked=False,hold=6,gap=6):
     if not EXPECT_FAST:p.tick(60)
 
 
+def quest_burst(p,key,start,steps,cursor_address):
+    # Inspect each accepted direction, without advancing any extra frames.
+    # Endpoint-only checks can hide a double move behind the list clamp.
+    for step in range(1,steps+1):
+        quest_tap(p,key,hold=4,gap=4)
+        expected=start+(step if key=="down" else -step)
+        assert p.memory[1,cursor_address]==expected,("quest edge",key,step,expected,p.memory[1,cursor_address])
+
+
+def check_quest_input_stress(p,first,third,report,snapshot,cursor_address,count=9):
+    """Real input edges across two full pages and a shorter last page."""
+    last_y=3+3*((count-1)%4)
+    first_display=planes(p),pixels(p)
+    # Track the first mission, then leave and return to its page at the
+    # same 4f/4f rate. Cursor movement must never track the newly focused
+    # mission or lose a marker that is temporarily off-screen.
+    press(p,"a")
+    tracked_first=screen_lines(p)
+    assert tracked_first[1].endswith("Nav:One") and tracked_first[5].endswith("TRACKED")
+    assert tracked_first[17]=="A: Untrack B: Back"
+    tracked_first_display=planes(p),pixels(p)
+    for _ in range(count-1):press(p,"down")
+    tracked_third=screen_lines(p)
+    tracked_third_display=planes(p),pixels(p)
+    assert tracked_third[1].endswith("Nav:One") and tracked_third[15]==third[15]
+    assert assert_quest_panel(p,tracked_third)==last_y
+    for offset in range(6):
+        for key,expected,display in (("up",tracked_first,tracked_first_display),
+                                     ("down",tracked_third,tracked_third_display)):
+            if offset:p.tick(offset)
+            quest_burst(p,key,count-1 if key=="up" else 0,count-1,cursor_address)
+            p.tick(60)
+            rows=screen_lines(p)
+            assert rows==expected and assert_quest_panel(p,rows)==(3 if key=="up" else last_y),("tracked rapid quest tap",offset,key,rows)
+            assert (planes(p),pixels(p))==display,("tracked rapid quest display",offset,key)
+            assert cartridge(p)==snapshot,("tracked quest navigation changed SRAM",offset,key)
+    for _ in range(count-1):press(p,"up")
+    press(p,"a")
+    assert screen_lines(p)==first and (planes(p),pixels(p))==first_display
+
+    # A sustained direction must cross both boundaries, clamp, and stop
+    # without replaying deferred repeats after the physical release.
+    for key,expected in (("down",third),("up",first)):
+        p.button_press(key)
+        p.tick(180)
+        rows=screen_lines(p)
+        assert rows==expected and assert_quest_panel(p,rows)==(3 if key=="up" else last_y),("held quest direction",key,rows)
+        display=planes(p),pixels(p)
+        p.tick(60)
+        assert (planes(p),pixels(p))==display,("held quest boundary redrew",key)
+        p.button_release(key)
+        p.tick(60)
+        assert screen_lines(p)==expected and (planes(p),pixels(p))==display
+        assert cartridge(p)==snapshot
+
+    # B starts four frames after the direction that turns a page. It must
+    # win even while the direction remains physically held. Exercise both
+    # full-page transitions and both directions across the short last page.
+    for steps,key in ((3,"down"),(7,"down"),(8,"up"),(4,"up")):
+        for _ in range(steps):press(p,"down")
+        p.button_press(key)
+        p.tick(4)
+        p.button_press("b")
+        p.tick(4)
+        p.button_release("b")
+        p.tick(36)
+        assert screen_lines(p)==report,("Back lost at quest page boundary",steps,key,screen_lines(p))
+        p.button_release(key)
+        p.tick(60)
+        assert screen_lines(p)==report,("held navigation leaked after Back",steps,key)
+        press(p,"right")
+        assert screen_lines(p)==first and (planes(p),pixels(p))==first_display
+        assert cartridge(p)==snapshot
+    print("PASS: tracked rapid pages, held directions, full/short-page Back priority and unchanged SRAM")
+
+
 def check_quest_pagination(build_rom, planner, out):
+    cursor_address=symbols(Path(build_rom).with_suffix(".noi"))["st_main_quest_cursor"][1]
     with TemporaryDirectory(prefix="starport-quest-pages-") as temp:
         rom=fixture(build_rom,planner,temp,"quest-overflow")
         p=boot(rom)
@@ -934,7 +1012,7 @@ def check_quest_pagination(build_rom, planner, out):
             for offset in range(6):
                 for key,expected,display in (("down",third,third_display),("up",first,first_display)):
                     if offset:p.tick(offset)
-                    for _ in range(8):quest_tap(p,key,hold=4,gap=4)
+                    quest_burst(p,key,0 if key=="down" else 8,8,cursor_address)
                     p.tick(60)
                     rows=screen_lines(p)
                     y=assert_quest_panel(p,rows)
@@ -945,9 +1023,55 @@ def check_quest_pagination(build_rom, planner, out):
             # leave stale focus/track state when the log opens again.
             press(p,"b");assert screen_lines(p)==report
             press(p,"right");assert (planes(p),pixels(p))==first_display
+            check_quest_input_stress(p,first,third,report,snapshot,cursor_address)
         assert cartridge(p)==snapshot,"Quest navigation changed SRAM"
         p.stop(save=False)
     print("PASS: all nine quests, exact distances, cursor bounds, tracking and unchanged SRAM")
+
+
+def check_quest_pagination_extra(build_rom,planner,out):
+    """A second count shifts every later card and fills two rows on page 3."""
+    cursor_address=symbols(Path(build_rom).with_suffix(".noi"))["st_main_quest_cursor"][1]
+    with TemporaryDirectory(prefix="starport-quest-ten-") as temp:
+        p=boot(fixture(build_rom,planner,temp,"quest-overflow10"))
+        try:
+            press(p,"a",settle=1200)
+            snapshot=cartridge(p)
+            press(p,"select");report=screen_lines(p)
+            press(p,"right")
+            first=screen_lines(p);first_display=planes(p),pixels(p)
+            assert first[15]=="Page 1/3  10 quests" and first[9]=="Find Prof. Berger",first
+            selected=[]
+            for cursor in range(10):
+                if cursor:press(p,"down")
+                rows=screen_lines(p)
+                y=assert_quest_panel(p,rows)
+                assert y==3+3*(cursor%4) and rows[15]==f"Page {1+cursor//4}/3  10 quests"
+                selected.append(rows[y])
+            assert len(set(selected))==10,selected
+            third=screen_lines(p);third_display=planes(p),pixels(p)
+            assert third[3]=="Zalkon: get reward" and third[6]=="Singularity ready",third
+            for plane in planes(p):
+                for y in range(9,15):
+                    assert plane[32*y:32*y+20]==bytes(20),("ten-quest stale card",y)
+            p.screen.image.save(out/"campaign-quest-ten-page-3.png")
+            if EXPECT_FAST:
+                for offset in range(6):
+                    for key,expected,display,focus in (("up",first,first_display,3),("down",third,third_display,6)):
+                        if offset:p.tick(offset)
+                        quest_burst(p,key,9 if key=="up" else 0,9,cursor_address)
+                        p.tick(60)
+                        rows=screen_lines(p)
+                        assert rows==expected and assert_quest_panel(p,rows)==focus,("ten-quest rapid tap",offset,key,rows)
+                        assert (planes(p),pixels(p))==display,("ten-quest rapid display",offset,key)
+                        assert cartridge(p)==snapshot
+                press(p,"b");assert screen_lines(p)==report
+                press(p,"right");assert (planes(p),pixels(p))==first_display
+                check_quest_input_stress(p,first,third,report,snapshot,cursor_address,count=10)
+            assert cartridge(p)==snapshot
+        finally:
+            p.stop(save=False)
+    print("PASS: ten distinct quests, two-card final page, rapid boundaries and unchanged SRAM")
 
 
 def check_quest_route_cues(build_rom, planner, out):
@@ -1147,6 +1271,7 @@ def main(build_rom, planner):
     check_boss_quests(build_rom, planner, out)
     check_port_alerts(build_rom, planner)
     check_quest_pagination(build_rom, planner, out)
+    check_quest_pagination_extra(build_rom, planner, out)
     check_quest_route_cues(build_rom, planner, out)
     check_additional_event_art(build_rom,planner)
     assert DISTINCT_SCENES==observed_scenes.keys(),observed_scenes.keys()
