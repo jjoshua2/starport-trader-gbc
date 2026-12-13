@@ -27,6 +27,8 @@ jobs:
         run: make -j4 test CC=${{ matrix.compiler }}
       - name: Verify incremental host-build cache invalidation
         run: python3 scripts/test_host_build_cache.py --cc ${{ matrix.compiler }}
+      - name: Verify transitive headers and compiled host settings
+        run: make test-host-build-dependencies CC=${{ matrix.compiler }}
       - name: Test release evidence validators
         run: python3 scripts/test_release_evidence.py
       - name: Retrieve original Palm C source for parity checking
