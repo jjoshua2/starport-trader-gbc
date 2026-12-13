@@ -60,16 +60,16 @@ Link the recorded result from the release issue. Include the failing step, obser
 
 ## Read-only SRAM evidence for the physical gate
 
-After the four-career test, save each career at least twice and power-cycle the device. Use the cartridge programmer to read all 32,768 raw SRAM bytes to a new file. Keep the original backup separately. Obtain the exact candidate's schema and record size from the `SRAM BUDGET` line in its successful GBC emulator log. For example, for a candidate whose log reports schema 18 and record 2979:
+After the four-career test, save each career at least twice and power-cycle the device. Use the cartridge programmer to read all 32,768 raw SRAM bytes to a new file. Keep the original backup separately. Obtain the exact candidate's schema and record size from the `SRAM BUDGET` line in its successful GBC emulator log. For example, for a candidate whose log reports schema 19 and record 2989:
 
 ```sh
-python3 scripts/inspect_sram.py before.sav --schema 18 --record-bytes 2979 --require-redundant > before.json
+python3 scripts/inspect_sram.py before.sav --schema 19 --record-bytes 2989 --require-redundant > before.json
 ```
 
 The JSON lists header/CRC status and the wrap-safe newest record for each career, the dump SHA-256, and decoded global settings. Then make a distinct, visible change to career 2, save it, power-cycle and read a second dump. With the same candidate schema and size:
 
 ```sh
-python3 scripts/inspect_sram.py after.sav --schema 18 --record-bytes 2979 --require-redundant --before before.sav --only-career 2 > after.json
+python3 scripts/inspect_sram.py after.sav --schema 19 --record-bytes 2989 --require-redundant --before before.sav --only-career 2 > after.json
 ```
 
 The second command fails if another career's bytes change (only the two documented global metadata bytes are excluded and reported separately), if career 2 did not change, or if a record fails its header/CRC check. Repeat for the other banks as needed. Attach the reports and record the visible captain names and balances; a CRC-valid record can still be semantically invalid, so verify cold Continue as well. The utility never writes to the dump or cartridge; it is not a programmer and cannot establish physical results without actual hardware readbacks. Use the exact candidate values, not these example numbers.
@@ -92,14 +92,14 @@ just to produce it. On a backed-up disposable cartridge:
    visible observations in the checklist.
 
 For an extracted tested package directory `distribution` and a candidate
-reporting schema 18 and record size 2979 (substitute actual candidate values):
+reporting schema 19 and record size 2989 (substitute actual candidate values):
 
 ```sh
 python3 scripts/verify_chromatic_readback.py distribution \
   --rom-readback flashed.gbc --baseline baseline.sav \
   --step 1 after-1.sav --step 2 after-2.sav \
   --step 3 after-3.sav --step 4 after-4.sav \
-  --cold cold.sav --schema 18 --record-bytes 2979 > readback-evidence.json
+  --cold cold.sav --schema 19 --record-bytes 2989 > readback-evidence.json
 ```
 
 Each `--step` describes exactly one changed career in the actual capture

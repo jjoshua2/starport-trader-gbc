@@ -1041,7 +1041,7 @@ static void test_lifetime_replacement(void){
     st_lifetime_increment(&st_main_game,ST_VOYAGES);
     st_lifetime_increment(&st_main_game,ST_SHIPS_BOUGHT);
     st_lifetime_sale(&st_main_game,105u,25u);
-    st_main_game.career_extension[15]=42u;
+    memset(st_main_game.career_extension+3,42,13u);
     assert(st_ach_live_save(&st_main_game,&st_main_scores));
     st_lifetime_increment(&st_main_game,ST_VOYAGES); /* abandoned, unsaved */
     st_main_saved_game_status=ST_SAVE_ACTIVE;
@@ -1051,7 +1051,8 @@ static void test_lifetime_replacement(void){
     assert(st_ach_live_save(&st_main_game,&st_main_scores));
     assert(st_ach_live_load(&loaded)==ST_RESTORE_OK);
     assert(st_lifetime_read(&loaded,ST_VOYAGES)==1u && st_lifetime_read(&loaded,ST_SHIPS_BOUGHT)==1u);
-    assert(st_lifetime_read(&loaded,ST_MARGIN)==80u && !loaded.career_extension[15]);
+    assert(st_lifetime_read(&loaded,ST_MARGIN)==80u);
+    for(uint8_t i=3u;i<sizeof(loaded.career_extension);i++)assert(!loaded.career_extension[i]);
     select_player(1u);
     st_main_saved_game_status=ST_SAVE_EMPTY;
     st_profile_capture(&profile);

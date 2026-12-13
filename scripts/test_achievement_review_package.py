@@ -55,27 +55,27 @@ class PackageTest(unittest.TestCase):
         header = b"STG1" + schema.to_bytes(2, "little") + len(payload).to_bytes(2, "little") + sequence.to_bytes(4, "little")
         return header + crc_hqx(header[4:]+payload, 0xffff).to_bytes(2, "little") + payload
 
-    def sram(self, schema=0xaa1a, stride=3200):
+    def sram(self, schema=0xaa1b, stride=3200):
         raw = bytearray(4 * BANK)
         raw[:2*stride] = self.record(schema, stride, 1) + self.record(schema, stride, 2)
         return raw
 
     def test_budget_from_two_crc_records(self):
-        result = save_budget(self.sram(), 0xaa1a)
+        result = save_budget(self.sram(), 0xaa1b)
         self.assertEqual(result["record_bytes"], 3200)
         self.assertEqual(result["unallocated_bytes_per_bank_excluding_three_reserved"], BANK-3-6400)
 
     def test_reject_incompatible_or_torn_save(self):
         with self.assertRaisesRegex(ValueError, "schema"):
-            save_budget(self.sram(18), 0xaa1a)
+            save_budget(self.sram(19), 0xaa1b)
         with self.assertRaisesRegex(ValueError, "schema"):
-            save_budget(self.sram(0xaa19), 0xaa1a)
+            save_budget(self.sram(0xaa1a), 0xaa1b)
         raw = self.sram()
         raw[3200+HEADER] ^= 1
         with self.assertRaisesRegex(ValueError, "CRC-valid"):
-            save_budget(raw, 0xaa1a)
+            save_budget(raw, 0xaa1b)
         with self.assertRaisesRegex(ValueError, "real saved career"):
-            save_budget(bytes(4*BANK), 0xaa1a)
+            save_budget(bytes(4*BANK), 0xaa1b)
 
 
     def test_package_contents_and_atomic_failure(self):
@@ -92,7 +92,7 @@ class PackageTest(unittest.TestCase):
                 git("config", "user.name", "Fixture")
                 git("config", "user.email", "fixture@example.invalid")
                 (root / "src").mkdir()
-                (root / "src/save_codec.h").write_text("#define ST_SAVE_VERSION 0xaa1au\n")
+                (root / "src/save_codec.h").write_text("#define ST_SAVE_VERSION 0xaa1bu\n")
                 (root / "LICENSE").write_text("Fixture license text\n")
                 git("add", "src", "LICENSE")
                 git("commit", "-qm", "synthetic source fixture")
@@ -128,7 +128,7 @@ class PackageTest(unittest.TestCase):
                 manifest = json.loads((output / "review-build.json").read_text())
                 self.assertEqual(manifest["source_commit"], commit)
                 self.assertFalse(manifest["hardware_verified"])
-                self.assertEqual(manifest["save_budget"]["schema"], 0xaa1a)
+                self.assertEqual(manifest["save_budget"]["schema"], 0xaa1b)
                 with zipfile.ZipFile(output / "source.zip") as archive:
                     self.assertEqual(archive.comment.decode(), commit)
                     self.assertFalse(any(name.endswith(".ram") for name in archive.namelist()))

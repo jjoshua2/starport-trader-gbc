@@ -17,7 +17,7 @@
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
 /* Achievement review format; incompatible with the ordinary pre-release format. */
 #include "achievement_state.h"
-#define ST_SAVE_VERSION 0xaa1au
+#define ST_SAVE_VERSION 0xaa1bu
 /* Classic, four scenario modifiers and Impossible+, each with and without bonus points. */
 #define ST_BEST_RULES 12u
 #define ST_SAVE_ACH_BYTES (ST_ACH_STATE_BYTES+ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES)
@@ -25,7 +25,7 @@
 #define ST_SAVE_NG_ENTRY_BYTES (ST_SAVE_SCORE_ENTRY_BYTES+3u)
 #define ST_SAVE_NG_BYTES (ST_SAVE_NG_ROWS*ST_SAVE_NG_ENTRY_BYTES)
 #else
-#define ST_SAVE_VERSION 18u /* Personal bests per player and difficulty. */
+#define ST_SAVE_VERSION 19u /* Dedicated lifetime counters outside the career extension. */
 #define ST_BEST_RULES 1u
 #define ST_SAVE_ACH_BYTES 0u
 #define ST_SAVE_NG_ROWS 0u

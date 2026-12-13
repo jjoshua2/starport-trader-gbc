@@ -23,7 +23,7 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 
 ## Returning captain contract (#439, achievement review only)
 
-- [ ] On Chromatic with a fresh 0xAA1A profile, try the newspaper after a moon victory. Back out, then accept. Check the route and deadline, deliver a manifest from the Quest Log and power-cycle before filing. Confirm a single payment, the newspaper outcome and the retirement summary. On another run miss the deadline and check for zero payment.
+- [ ] On Chromatic with a fresh 0xAA1B profile, try the newspaper after a moon victory. Back out, then accept. Check the route and deadline, deliver a manifest from the Quest Log and power-cycle before filing. Confirm a single payment, the newspaper outcome and the retirement summary. On another run miss the deadline and check for zero payment.
 
 ## Lifetime totals (#445)
 
@@ -82,7 +82,7 @@ The [merchant](MERCHANT_OPENING.md), [bounty hunter](BOUNTY_HUNTER.md) and [pira
 - [x] #190 production Utopia finale and illustrated result. Paired ROMs verified the committed outcome, held input, A/B/Start skips, interrupted descent, Reduced Motion and unaffected retirement and defeat. Hardware remains unverified. Physical observations can be filed separately without holding visual work open.
 - [ ] On Chromatic, retire twice on the same difficulty and check first score and tie. Improve the score, reboot and reopen the result. Check another player starts fresh and a defeat shows no record (#447).
 - [x] Controller-only fresh-career retirement, defeat and moon victory, and cold-boot result/ranking restoration (#73).
-- [x] Four independent 8 KiB career banks on 32 KiB MBC5 SRAM; two CRC records per career, schema 18, semantic rollback, interrupted writes, power-cycle, rankings and permanent profile/NG+ reserves (no NG+ enabled). Physical readback remains unchecked.
+- [x] Four independent 8 KiB career banks on 32 KiB MBC5 SRAM; two CRC records per career, schema 19, semantic rollback, interrupted writes, power-cycle, rankings and permanent profile/NG+ reserves (no NG+ enabled). Physical readback remains unchecked.
 - [x] Sub-two-second startup across measured seeds; #377: 32/32 starts below 2 s, mean 1.476 s, p95/max 1.524 s; resume 12f (200.9 ms), save 10f (167.4 ms). Normal gameplay is normal speed. 10,000-career stress evidence and directed generation audits are recorded in #126/#138.
 - [x] Visual software review (#171, #192). The 340 native captures match their 1× and 3× atlas cells across 14 required groups. Representative pages were also inspected at native size and enlarged. Rebuild the evidence against the release candidate.
 - [x] Wide combat (#156, #244). Verify the native tile bytes and both map planes outside the contact label, attack and retreat, shield and hull effects, 14/30/45-frame cadence, reduced motion, sprite limits and rollback.
