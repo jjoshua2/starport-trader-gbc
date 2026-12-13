@@ -16,8 +16,12 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from emulator_clock_policy import EXPECT_FAST, assert_speed
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines, title_state
+from emulator_defeat_test import (
+    QUEST_SCENES, boot, check_story_heading, open_hub_option, press,
+    quest_art_rows, screen_lines, title_state,
+)
 from emulator_interrupted_save import BANK, cartridge, newest, stride
+from emulator_quest_offers_review import configure
 from profile_startup import symbols
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -138,6 +142,7 @@ class Run:
             tap(self.p, "select")
             tap(self.p, "a")
             assert "YOUR MOON" in screen_lines(self.p), screen_lines(self.p)
+            check_story_heading(self.p, quest_art_rows(QUEST_SCENES["YOUR MOON"]), "YOUR MOON")
             assert screen_lines(self.p)[17] == "A: Accept B: Back", screen_lines(self.p)
         else:
             assert self.resume_page == 14 and any("ATTACK" in row for row in self.resume_rows), self.resume_rows
@@ -333,6 +338,12 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--case", choices=tuple(ENDINGS), help="isolate a baseline negative control")
     args = parser.parse_args()
+    # These are production cartridges with medium story headings and all
+    # ten quest-art batches. Declare that presentation contract explicitly,
+    # as the production quest/finale suites do; direct CI calls do not
+    # inherit Makefile's QUEST_TEST_ENV. Decoding still checks actual maps,
+    # attributes and glyph patterns, including the moon heading above.
+    configure(10, True)
     args.rom, args.planner = args.rom.resolve(), args.planner.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
     names = symbols(args.rom.with_suffix(".noi"))
