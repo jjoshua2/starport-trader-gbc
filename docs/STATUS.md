@@ -45,6 +45,12 @@ comparison and confirmation captures were inspected.
 The ordinary emulator suite and integrated achievement workflow run this
 regression. The diagnostic loading-only build also passed locally with
 doubled input intervals.
+Held-release checks keep their fixed hold duration and observe the first
+fresh controller poll after release. At most one previously sampled move
+may finish before that poll; every later frame and poll must retain the
+same cursor for a full 40-frame quiet window. This distinguishes an action
+already in progress from an incorrectly replayed repeat, without changing
+the rapid-tap intervals, display comparisons or SRAM assertions.
 Reproduce the production-clock comparison with
 `ST_TEST_ALWAYS_DOUBLE_SPEED=1 python scripts/emulator_showroom_latency.py CANDIDATE BASELINE PLANNER`.
 This software evidence does not replace the exact-candidate release or

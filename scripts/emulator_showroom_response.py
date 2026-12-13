@@ -35,6 +35,58 @@ def slow(p, key):
     press(p, key, settle=SETTLE)
 
 
+def release_direction(p, names, key, prior, delta, context):
+    """Check release after any repeat sampled before the fixed hold ended.
+
+    The main loop reads joypad before audio and cursor work. Its next joypad
+    call is the released-input boundary on this screen. Observe every later
+    frame and poll without allowing another cursor move after that boundary.
+    """
+    polls, errors = [], []
+    label = (context, key, prior)
+
+    def sample(_):
+        # PyBoy may swallow callback exceptions; assert collected data outside
+        # the callback, as the native profiling helpers do.
+        try:
+            polls.append(value(p, names, "chosen_ship"))
+        except Exception as error:
+            errors.append(repr(error))
+
+    address = names["joypad"]
+    p.hook_register(*address, sample, None)
+    try:
+        p.button_release(key)
+        current = prior
+        for _ in range(SETTLE):
+            p.tick(1)
+            assert not errors, (label, errors)
+            seen = value(p, names, "chosen_ship")
+            if seen != current:
+                assert current == prior and seen == (prior + delta) % HULLS, (
+                    label, "more than one in-flight move", current, seen)
+                current = seen
+            if polls:
+                assert polls[0] in (prior, (prior + delta) % HULLS), (label, polls)
+                assert current == polls[0], (label, "move after released sample", current, polls)
+                break
+        else:
+            raise AssertionError((label, "no released input sample"))
+        settled = polls[0]
+        # Keep a full quiet observation window after released input is read.
+        # These extra observations belong only to the held-release probe.
+        for _ in range(SETTLE):
+            p.tick(1)
+            assert not errors, (label, errors)
+            assert value(p, names, "chosen_ship") == settled, (
+                label, "deferred move after released sample", settled)
+        assert len(polls) >= 2, (label, "input polling did not continue", polls)
+        assert all(cursor == settled for cursor in polls), (label, "cursor changed at input sample", polls)
+        return settled
+    finally:
+        p.hook_deregister(*address)
+
+
 def enter_showroom(p):
     for _ in range(6):
         if ">BUY SHIP" in screen_lines(p):
@@ -138,9 +190,9 @@ def check(rom, planner, fixture, reduced, output):
                         moves += 1
                         prior = current
                 assert moves >= 4, ("held direction stopped", key, moves)
-                p.button_release(key)
-                p.tick(SETTLE)
-                assert value(p, names, "chosen_ship") == prior, "deferred move after release"
+                prior = release_direction(p, names, key, prior, delta, (fixture, reduced, panel))
+                assert value(p, names, "page") == page
+                assert value(p, names, "ship_details") == panel
                 assert display(p) == expected[panel, prior]
                 assert cartridge(p) == saved
                 while value(p, names, "chosen_ship") != start:
