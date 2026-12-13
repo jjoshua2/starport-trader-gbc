@@ -16,6 +16,23 @@ switches, a hull threshold gauge and six full-width practice illustrations.
 The meter shows the configured stop percentage. All artwork is static
 during input. No save field, gameplay rule or new wait was added.
 
+### Integrated ranking and dispatch controls
+
+The integrated cartridge now uses the shared circular B Back footer on NG+
+rankings and Classic rankings, with `Right: NG+` kept on the latter. Classic
+legacy surveys use A Accept or A Confirm only where the action is available;
+the survey and filing descriptions remain above the footer. Accepted,
+away-from-origin and completed surveys show only B Back. The existing paid
+contract controls and all controller bindings are unchanged.
+
+The production-clock integrated ROM and native core fixture built locally
+with passing header and bank checks. The host suite and the existing legacy
+and NG+ emulator suites passed, including exact keycap art, footer palettes,
+label spacing, survey return/filing, cold resumes and separate rankings.
+Browsing and canceling were checked against all SRAM bytes. Native 160×144
+captures of both ranking pages and the survey states were reviewed. These
+local checks do not replace exact-candidate acceptance or physical testing.
+
 ## Returning captains (#439, achievement review only)
 
 After a moon win, a bonus-point or scenario captain can accept one three-jump job from the paid newspaper at the starting port. A merchant or medical courier leaves a manifest to deliver. Other captains leave a survey. The Quest Log shows the destination and remaining jumps. Return and file for the existing 600-credit reward. Classic retains its untimed, unpaid survey.

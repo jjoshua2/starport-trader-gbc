@@ -13,6 +13,7 @@ from emulator_defeat_test import boot, press, screen_lines, title_state, open_hu
 from emulator_encounter_actions import wait_encounter_or_hub, safe_handle, wait_hub
 from emulator_interrupted_save import cartridge, BANK
 from emulator_achievement_integrated import exploration
+from emulator_achievement_ng import expect_footer
 
 OUT = Path('build/achievement-ui')
 OUT.mkdir(parents=True, exist_ok=True)
@@ -86,20 +87,33 @@ def main(rom, fixture):
             press(p, 'a', settle=1200)
             expect(p, 'SEL: LEGACY STORY')
             press(p, 'select')
-            rows = expect(p, 'LEGACY DISPATCH', 'MIRA VOSS', 'Classic: no payout', 'A: ACCEPT SURVEY')
+            rows = expect(p, 'LEGACY DISPATCH', 'MIRA VOSS', 'Classic: no payout', 'Accept survey')
+            expect_footer(p, 'Accept', 'Back')
             target, origin = rows[10], rows[12]
             assert target and origin and target != origin
             snap(p, 'newspaper')
+            # The first deliberate read records its existing badge. Let
+            # that deferred save finish before checking a plain round trip.
+            p.tick(360)
+            unchanged=cartridge(p)
+            press(p, 'b');expect(p, 'SEL: LEGACY STORY')
+            press(p, 'select');expect(p, 'Accept survey')
+            expect_footer(p, 'Accept', 'Back')
+            assert cartridge(p)==unchanged, 'browsing an unaccepted survey changed SRAM'
             press(p, 'a'); expect(p, 'SURVEY IN PROGRESS')
+            expect_footer(p, '', 'Back')
             snap(p, 'accepted')
             press(p, 'b'); press(p, 'b'); press(p, 'b')
             save_and_exit_port(p);p.stop();p = boot(local)
             press(p, 'a', settle=1200)
             open_log(p, 'Legacy survey', target);expect(p, 'SURVEY IN PROGRESS', target, origin);close_log(p)
-            warp(p, target);exploration(p,2,origin);open_log(p, 'File report', origin);expect(p, 'REPORT READY', 'Return to origin');snap(p, 'report');close_log(p)
+            warp(p, target);exploration(p,2,origin);open_log(p, 'File report', origin);expect(p, 'REPORT READY', 'Return to origin')
+            expect_footer(p, '', 'Back');snap(p, 'report');close_log(p)
             warp(p, origin);cash, _ = wait_hub(p)
-            open_log(p);expect(p, 'REPORT READY', 'A: FILE REPORT')
+            open_log(p);expect(p, 'REPORT READY', 'File report')
+            expect_footer(p, 'Confirm', 'Back');snap(p, 'filing')
             press(p, 'a');expect(p, 'ASSIGNMENT COMPLETE', 'Report filed');snap(p, 'claimed')
+            expect_footer(p, '', 'Back')
             press(p, 'a');expect(p, 'ASSIGNMENT COMPLETE')
             close_log(p);assert wait_hub(p)[0] == cash
             save_and_exit_port(p);p.stop();p=boot(local)
@@ -111,7 +125,6 @@ def main(rom, fixture):
 
 
 def courier(rom, fixture):
-    from emulator_achievement_ng import expect_footer
     initial = fixture.with_suffix('.courier.ram').read_bytes()
     with TemporaryDirectory(prefix='legacy-courier-') as tmp:
         local = Path(tmp) / 'contract.gbc'

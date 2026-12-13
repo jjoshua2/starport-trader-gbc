@@ -10,6 +10,7 @@
 #include "career_ui.h"
 #include "career.h"
 #include "ui_colors.h"
+#include "ui_controls.h"
 static const palette_color_t ink[]={RGB(1,4,9),RGB(5,14,21),RGB(13,23,29),RGB(29,31,30)};
 static void line(uint8_t row,const char *text){uint8_t tiles[20]={0},i;for(i=0u;i<20u && text[i];i++)tiles[i]=(uint8_t)(text[i]-' ');VBK_REG=VBK_TILES;set_bkg_tiles(0u,row,20u,1u,tiles);}
 void st_ach_draw_ng_rankings(void) ST_ACH_BANKED {
@@ -32,6 +33,6 @@ void st_ach_draw_ng_rankings(void) ST_ACH_BANKED {
         if(e->scenario && e->scenario<=8u)printf("%s / Day %u",modifiers[e->scenario],(unsigned)e->score.days);
         else printf("Day %u",(unsigned)e->score.days);
     }
-    line(17u,"B: BACK");st_ui_color_row(17u,ST_UI_INFO);
+    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,7u);
 }
 #endif
