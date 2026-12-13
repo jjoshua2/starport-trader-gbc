@@ -14,6 +14,15 @@ Goal: ship a **complete, playable** Game Boy Color / ModRetro Chromatic game cal
 9. Test the ROM in an emulator and on a Chromatic with a compatible writable cartridge. State clearly when hardware verification remains outstanding.
 10. Update `docs/STATUS.md` and `docs/RELEASE_CHECKLIST.md` honestly as work progresses, and prefer commits with checked results.
 
+
+## Pull request review and merge discipline
+
+- Start Codex review early: open a reviewable PR or explicitly comment `@codex review` on a draft once its candidate implementation is ready for review, while CI is running. Draft PRs do not necessarily trigger automatic review.
+- Before merging, verify applicable CI completed successfully and the Codex code review completed on the current PR head SHA, with no unresolved actionable findings. A review of an earlier head, a reaction on an older comment, or a pending review is not sufficient. Recheck both after changes and use the expected head SHA when merging.
+- Address actionable review findings with targeted tests; document why any inapplicable or superseded finding needs no change. If the owner explicitly authorizes an exception, record the reason and the outstanding verification. Do not invent a passing review or silently bypass a blocked review.
+- For stacked PRs, prefer one reviewed integration candidate covering the actual merged changes rather than repeatedly reviewing/merging identical ancestor work. Record the integration PR and the exact commits it covers. Check the combined CI results; a review of only an earlier component is not proof of the final integration.
+- If a late review identifies a defect in an already-merged PR, verify it against current main and open a focused fix or issue only if it still applies. Do not reopen the historical v1 tracker or change unrelated code.
+
 ## Visual craftsmanship
 
 Follow [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md) for all v1 graphics/UI work. The owner selected Oracle of Ages / Oracle of Seasons (2001) as a late-GBC quality benchmark, not an asset source. Keep original art, the established gameplay/visibility rules, native pixel clarity and responsive controls. Use the actual-ROM screenshot atlas and manual review gate (#192); do not claim visual acceptance from green CI alone.
