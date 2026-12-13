@@ -46,6 +46,9 @@ uint8_t st_ach_live_plunder(STGame *g,uint8_t good,uint16_t quantity) ST_ACH_BAN
 uint8_t st_ach_live_prepare_encounter(STGame *g,uint8_t action) ST_ACH_BANKED;
 void st_ach_live_commit_encounter(STGame *g) ST_ACH_BANKED;
 void st_ach_live_cancel_encounter(void) ST_ACH_BANKED;
+/* Only NEW announces an award; FAILED remains retryable and publishes no flags.
+ * ALREADY also covers an award in a valid CRC record without a journal token. */
+enum { ST_ACH_TRAINING_FAILED=0,ST_ACH_TRAINING_NEW=1,ST_ACH_TRAINING_ALREADY=2 };
 uint8_t st_ach_live_training(void) ST_ACH_BANKED;
 void st_ach_live_view(STAchView *view,const STGame *g) ST_ACH_BANKED;
 void st_ach_live_browse(const STGame *g) ST_ACH_BANKED;

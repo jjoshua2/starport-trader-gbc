@@ -1136,13 +1136,26 @@ int main(void){
         select_player((uint8_t)slot);assert(st_sram_read_achievements(&state) && !enabled);
         assert(st_ach_has(state.profile,ST_ACH_FLIGHT_SCHOOL)==(slot&1u));
         assert(st_ach_has(state.profile,ST_ACH_OPEN_BUSINESS)==!(slot&1u));
+        if(slot&1u){
+            unsigned prior_chimes=chimes;
+            /* A CRC-protected award needs no token repair and stays silent.
+             * In particular, replay cannot fail because a repair was rejected. */
+            assert(!ram[slot][ST_SRAM_TRAINING_OFFSET]);
+            memcpy(before,ram,sizeof(ram));
+            assert(st_ach_live_load(&loaded)==ST_RESTORE_OK);
+            assert(st_ach_live_training()==ST_ACH_TRAINING_ALREADY);
+            assert(!enabled && chimes==prior_chimes && !memcmp(before,ram,sizeof(ram)));
+            assert(live_has(&loaded,ST_ACH_FLIGHT_SCHOOL));
+        }
     }
     /* Test the actual game-facing review runtime, not the isolated observer. */
     memset(ram,0,sizeof(ram));select_player(0u);
     {STAchView view,notice_view;STAchNotice notice={0};unsigned tick;
      st_ach_live_view(&view,0);assert(!view.active && !view.earned[0]);
-     assert(st_ach_live_training() && chimes==1u);
-     assert(!st_ach_live_training() && chimes==1u);
+     assert(st_ach_live_training()==ST_ACH_TRAINING_NEW && chimes==1u);
+     memcpy(before,ram,sizeof(ram));
+     assert(st_ach_live_training()==ST_ACH_TRAINING_ALREADY && chimes==1u);
+     assert(!memcmp(before,ram,sizeof(ram)));
      st_ach_live_view(&view,0);assert(view.earned[0]==1u && !view.active);
      assert(!st_save_has_slots(ram[0]));
      assert(st_game_new(&game,95600u,0u));st_ach_live_start(&game);

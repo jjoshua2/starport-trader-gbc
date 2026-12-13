@@ -6,6 +6,38 @@
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
 
+## Flight School award publication (#483)
+
+The integrated cartridge reads back the selected player's independent
+Flight School token before publishing a new award. Its live API distinguishes
+newly saved, already earned and failed publication. Only a verified new
+award updates the matching live profile and requests the achievement cue.
+An award already present in a valid CRC career record remains earned without
+requiring a repair of its optional token.
+
+If the token write fails, the completed drill shows `Flight School award` /
+`Not saved. Retry?` with circular A Retry / B Back controls. Retry repeats
+only publication; Back returns to the guide. The ordinary cartridge's
+practice and the integrated cartridge's silent completed replay retain their
+existing behavior. The token, per-player layout and save schemas are unchanged.
+
+`emulator_training_save.py` exercises the actual six-step drill, then rejects
+the real token store by disabling MBC5 RAM at its exported instruction boundary.
+It checks repeated failure, held buttons, plain Back and B+A, successful retry,
+silent replay, live and cold achievement views, and later incorporation into
+the raw CRC career record. Empty and active selected slots have populated
+neighbors; a separate CRC-only award covers a missing token. Full 32 KiB SRAM
+and live game comparisons guard unrelated state. The matching host decoder
+does not overlay the token, so it can prove later CRC adoption independently.
+
+CI runs this regression at both integrated clock policies and retains
+`build/achievement-training-save/` with each native-screen artifact. Existing
+host SRAM tests also cover silent CRC-only replay and unchanged player banks.
+A negative control on the preceding main tree reproduced the old false
+announcement in both an empty slot and an active career, followed by a locked
+Flight School entry after cold boot. Physical display and cartridge checks
+remain in the release checklist.
+
 ## Durable first checkpoints (#480)
 
 A new captain now reaches the port only after the first active checkpoint
