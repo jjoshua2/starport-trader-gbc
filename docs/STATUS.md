@@ -50,6 +50,27 @@ Reproduce the production-clock comparison with
 This software evidence does not replace the exact-candidate release or
 physical acceptance checks in `RELEASE_CHECKLIST.md`.
 
+## Partial rare-equipment transfers
+
+A smaller replacement hull can now keep the rare equipment copies that fit.
+Previously, having two Lightning Shields and buying a one-shield hull disabled
+KEEP and sold both. The confirmation now shows counts such as `KEEP 1/2` and
+warns when some gear must be sold. Retained shields preserve their existing
+slot order and remaining charge; only the excess copies receive trade-in
+credit. Choosing SELL still sells every copy in that category.
+
+The host regression obtains one, two and three shields through real Og
+rewards and checks destination capacities, quote/commit equality, charge
+order, refund caps, debt, cash and insurance limits, atomic refusal and the
+existing nonprofitable hull-swap rule. Both native fixture planners validate
+their actual current save formats. `emulator_ship_transfer.py` exercises
+partial KEEP and explicit SELL, confirmation cancellation, exact proceeds,
+autosave, cold resume and isolation of the other three player banks.
+Ordinary CI retains `production-ship-transfer`; both integrated clock runs
+include `build/achievement-ship-transfer/` in their native-screen artifacts.
+See [the source-policy explanation](ORIGINAL_BUG_FIXES.md#partial-rare-equipment-transfers)
+and the release checklist for physical follow-up.
+
 ## Faster quest destination selection
 
 Moving through Track Destination now updates only the old and new cursor

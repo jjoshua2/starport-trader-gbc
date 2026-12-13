@@ -19,10 +19,13 @@ on:
       - 'scripts/emulator_campaign_test.py'
       - 'scripts/emulator_quest_pagination.py'
       - 'scripts/emulator_showroom_response.py'
+      - 'scripts/emulator_ship_transfer.py'
       - 'scripts/emulator_cancel_matrix.py'
       - 'scripts/emulator_tracking_response.py'
       - 'src/local_chart.*'
       - 'src/shipyard_ui.*'
+      - 'src/shipyard.c'
+      - 'tests/test_shipyard.c'
       - 'src/ship_showcase.*'
       - 'src/showcase_art_*.c'
       - 'src/showcase_tiles_*.h'
@@ -166,6 +169,8 @@ jobs:
           python scripts/emulator_quest_pagination.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-quest-pages
       - name: Verify integrated showroom controller response and retained artwork
         run: python scripts/emulator_showroom_response.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-showroom
+      - name: Verify partial rare equipment transfers and cold resume
+        run: python scripts/emulator_ship_transfer.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-ship-transfer
       - name: Stress landed transaction cancellation on the integrated ROM
         run: python scripts/emulator_cancel_matrix.py build/achievement-integrated-review.gbc build/achievement-quest-planner
       - name: Verify integrated quest tracking cursor response
@@ -194,6 +199,7 @@ jobs:
             build/achievement-ui/
             build/achievement-quest-pages/
             build/achievement-showroom/
+            build/achievement-ship-transfer/
             build/achievement-tracking/
             build/achievement-integrated-review.map
             build/achievement-integrated-review.noi

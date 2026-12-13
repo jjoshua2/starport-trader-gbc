@@ -53,12 +53,17 @@ static void specs(const STGame *g,const STShipType *s,uint8_t hull,uint8_t compa
 
 /* The player may keep only the rare items that fit the next hull.
  * Mark forced sales separately from deliberate choices. */
-static void transfers(uint8_t owned,uint8_t available,uint8_t keep){
+static void transfers(const STGame *g,uint8_t hull,uint8_t owned,uint8_t available,uint8_t keep){
     static const char *const names[]={"Laser","Shield","Compactor"};
     uint8_t i,bit=1u,y=10u;
     for(i=0u;i<3u;i++,bit<<=1u)if(owned&bit){
+        uint8_t count=st_game_ship_transfer_count(g,g->ship_type,i);
         gotoxy(1u,y);printf("%s",names[i]);
-        gotoxy(12u,y);printf(!(available&bit)?"NO SLOT":keep&bit?"   KEEP":"   SELL");
+        gotoxy(12u,y);
+        if(!(available&bit))printf("NO SLOT");
+        else if(!(keep&bit))printf("   SELL");
+        else if(count>1u)printf("KEEP %u/%u",(unsigned)st_game_ship_transfer_count(g,hull,i),(unsigned)count);
+        else printf("   KEEP");
         st_ui_color_row(y++,keep&bit?ST_UI_GOOD:ST_UI_CAUTION);
     }
     gotoxy(0u,16u);printf(available?"L/R: Keep or sell":"No slot = sold");
@@ -82,13 +87,13 @@ void st_draw_ship_offer(const STGame *g,uint8_t hull,uint8_t page,uint8_t keep,u
     else if(st_crew_occupied_berths(g)>st_crew_capacity(hull))blocked="TOO FEW CREW BERTHS";
     else if(status==ST_TRADE_DEBT)warning="REPAY DEBT FIRST";
     else if(status==ST_TRADE_NO_FUNDS)warning=g->credits>=(uint32_t)delta?"FEES RESERVED":"NOT ENOUGH CREDITS";
-    else if(owned!=available)warning="Some gear sold";
+    else if(!st_game_ship_gear_fits(g,hull))warning="Some gear sold";
 
     if(!confirm){
         specs(g,s,hull,page==ST_OFFER_DETAILS);
         gotoxy(0u,16u);printf(page?"Select: Showroom":"Up/Dn  SEL: Compare");
         st_ui_color_row(16u,ST_UI_INFO);
-    }else if(owned)transfers(owned,available,keep);
+    }else if(owned)transfers(g,hull,owned,available,keep);
     else{
         gotoxy(1u,10u);printf("From");
         gotoxy(19u-(uint8_t)strlen(st_shiptypes[g->ship_type].name),10u);

@@ -40,6 +40,27 @@ and its neighboring classes.
 
 Palm `BuyShipEvent.c` charges 33,333/30,000/20,000 credits to retain Morgan's laser, Lightning Shield, and Fuel Compactor, while crediting 37,500/33,750/22,500 respectively in `ShipPrice.c`. For example, a Trader-3 Gnat carrying Morgan's laser and a compactor pays 10,083 credits to switch to a Firefly, then receives 15,717 to switch back: 5,634 credits created per cycle without trading or travel. Keep the port's existing retention fee equal to the ordinary 3/4 trade-in credit, making the same cycle cost 7,700. Restore the Palm choice to transfer or sell each compatible item, and allow purchases that sell incompatible gear. `test_shipyard` covers the cycle, optional sale, incompatible requests and exact-zero base ship price. No equipment list price, reward, or ship stat is changed.
 
+## Partial rare-equipment transfers
+
+Repeated Og rewards can legitimately fill more than one shield slot with
+Lightning Shields. The port incorrectly disabled KEEP for the whole category
+when the destination had fewer slots, forcing every copy to be sold. Palm
+[`BuyShipEvent.c`](https://github.com/videogamepreservation/spacetrader/blob/64aec5d376679c0a9d1ca50f19af2951d33ea87c/Src/BuyShipEvent.c)
+offers a Lightning Shield transfer whenever the destination has a shield slot;
+its confirmation installs one copy. Preserve the port's existing retention of
+multiple copies when they fit, and retain only the fitting copies when they do
+not. Copies retain their slot order and remaining charge. Excess copies stay
+in the trade-in, and the existing anti-arbitrage fee cancels the sale value of
+each retained copy (33,750 credits per Lightning Shield).
+
+The confirmation shows `KEEP 1/2` or `KEEP 2/3` and warns that some gear is
+sold. SELL still sells the category. The all-gear-fits predicate remains
+separate from the availability of a partial transfer. Host regressions cover
+repeatable rewards, slot limits, exact quotes, refund caps, debt, insurance,
+atomic refusals and nonprofitable hull cycles. Native tests use both actual
+save codecs, verify KEEP/SELL and cancellation, and cold-resume the purchased
+hull with the expected shield charges and credits.
+
 ## Review #2: preserve intended mechanics
 
 - `Encounter.c:134–157,171–182` permits bribes during inspections, not after a patrol attacks. Restore that distinction in both the options and action paths; test_live_encounter covers an atomic rejection, ordinary inspections and surrender. This is a port regression repair.

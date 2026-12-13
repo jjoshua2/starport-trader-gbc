@@ -26,10 +26,17 @@ int main(int argc,char **argv){
     unsigned i;
     if(*(const uint8_t *)&endian!=1u || argc!=2)return 1;
     if(!strcmp(argv[1],"--campaign-quest-overflow") || !strcmp(argv[1],"--campaign-quest-overflow10") ||
-       !strcmp(argv[1],"--ship-quote-clean") || !strcmp(argv[1],"--equipment-overview")){
+       !strcmp(argv[1],"--ship-quote-clean") || !strcmp(argv[1],"--equipment-overview") ||
+       !strcmp(argv[1],"--ship-transfer-two") || !strcmp(argv[1],"--ship-transfer-three")){
         if(!st_game_new(&game,83837UL,2u) ||
            !st_ach_capture_start(&achievement,&game,20u))return 1;
-        if(!strcmp(argv[1],"--ship-quote-clean") || !strcmp(argv[1],"--equipment-overview")){
+        if(!strcmp(argv[1],"--ship-transfer-two") || !strcmp(argv[1],"--ship-transfer-three")){
+            if(!st_test_ship_transfer_fixture(&game,!strcmp(argv[1],"--ship-transfer-two")?2u:3u))return 1;
+            /* The helper really purchased this hull before earning Og's
+             * rewards. Record that accepted ship event through the same
+             * observer used by ST_ACH_ACT_SHIP, then acknowledge it below. */
+            st_ach_ship(&achievement,game.ship_type);
+        }else if(!strcmp(argv[1],"--ship-quote-clean") || !strcmp(argv[1],"--equipment-overview")){
             if(!st_test_showroom_fixture(&game,(uint8_t)!strcmp(argv[1],"--equipment-overview")))return 1;
         }else if(!st_test_quest_overflow(&game,(uint8_t)!strcmp(argv[1],"--campaign-quest-overflow10")))return 1;
         st_ach_observe(&achievement,&game);
@@ -44,9 +51,10 @@ int main(int argc,char **argv){
         for(i=1u;i<ST_SAVE_RAM_BANKS;i++)if(fwrite(ram,1,sizeof(ram),stdout)!=sizeof(ram))return 1;
         return 0;
     }
-    if(strcmp(argv[1],"--quest-coordinates") ||
+    if((strcmp(argv[1],"--quest-coordinates") && strcmp(argv[1],"--ship-transfer-state")) ||
        fread(ram,1,sizeof(ram),stdin)!=sizeof(ram) ||
        !st_save_recover_achievements(&game,&achievement,ram))return 1;
+    if(!strcmp(argv[1],"--ship-transfer-state")){st_test_ship_transfer_state(&game);return 0;}
     {
         uint8_t worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(&game,worlds);
         printf("HOME %u %u\n",(unsigned)game.galaxy.systems[game.current].x,

@@ -270,6 +270,8 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
     } else if (!strcmp(type, "--equipment-overview")) {
         /* UI fixture: a legal hull with special gear and partially depleted shields. */
         if(!st_test_showroom_fixture(&game,1u))return 1;
+    } else if (!strcmp(type,"--ship-transfer-two") || !strcmp(type,"--ship-transfer-three")) {
+        if(!st_test_ship_transfer_fixture(&game,!strcmp(type,"--ship-transfer-two")?2u:3u))return 1;
     } else if (!strcmp(type, "--named-crew") || !strcmp(type,"--named-crew-sosumi")) {
         /* Sosumi uses the maximum 12-tile individual identity overlay. */
         game.current=game.mercenaries.home[!strcmp(type,"--named-crew")?0u:24u];
@@ -1264,9 +1266,11 @@ static int write_fixture(const char *type, uint8_t sram[ST_SAVE_RAM_BANK_BYTES])
         if(!st_save_slot_valid(sram+ST_SAVE_SLOT_BYTES,0) ||
            st_save_load_slots(&game,sram))return 1;
     }
-    if(!strncmp(type,"--continuous-",13u) || !strncmp(type,"--local-dense-",14u)){
+    if(!strncmp(type,"--continuous-",13u) || !strncmp(type,"--local-dense-",14u) ||
+       !strncmp(type,"--ship-transfer-",16u)){
         STGame restored;
-        if(!st_save_load_slots(&restored,sram)){
+        if(!st_save_load_slots(&restored,sram) ||
+           (!strncmp(type,"--ship-transfer-",16u) && memcmp(&game,&restored,sizeof(game)))){
             fputs("Fixture failed production decoder\n",stderr);return 1;
         }
     }
@@ -1347,13 +1351,15 @@ int main(int argc, char *argv[]) {
     uint8_t quest_purchase=(uint8_t)(argc==2 && !strcmp(argv[1],"--quest-purchase-state"));
     uint8_t quest_accept=(uint8_t)(argc==2 && !strcmp(argv[1],"--quest-expected-accept"));
     uint8_t quest_save=(uint8_t)(argc==2 && !strcmp(argv[1],"--quest-expected-save"));
-    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout && !map_tech && !quest_coordinates && !arrival_layout && !local_coordinates && !quest_purchase && !quest_accept && !quest_save)
+    uint8_t ship_transfer=(uint8_t)(argc==2 && !strcmp(argv[1],"--ship-transfer-state"));
+    if (argc == 2 && !earn_moon && !navigate_moon && !read_progress && !read_stock && !map_layout && !map_tech && !quest_coordinates && !arrival_layout && !local_coordinates && !quest_purchase && !quest_accept && !quest_save && !ship_transfer)
         return write_fixture(argv[1], sram);
     if ((argc != 1 && argc != 2) || fread(sram, 1, sizeof(sram), stdin) != sizeof(sram) ||
         !st_save_load_slots(&game, sram)) {
         fputs("Could not load the cartridge snapshot with the packed Game Boy layout\n", stderr);
         return 1;
     }
+    if(ship_transfer){st_test_ship_transfer_state(&game);return 0;}
     if(quest_save){
         if(st_campaign_event(&game)==ST_EVENT_MOON_CLAIM){
             STHighScores scores;
