@@ -5,7 +5,7 @@ from PIL import ImageChops
 from emulator_clock_policy import assert_speed
 from pyboy import PyBoy
 from emulator_defeat_test import open_title_menu, return_to_splash, splash_state, title_state
-from emulator_defeat_test import screen_lines
+from emulator_defeat_test import screen_lines, graphical_footer, encounter_confirmation
 import shutil
 import re
 import sys
@@ -420,7 +420,7 @@ beam_seen=False
 for _ in range(1600):
     p.tick(1)
     rows=screen_lines(p)
-    if not confirmed and "A ATTACK? B CANCEL" in rows:
+    if not confirmed and encounter_confirmation(p, "Attack"):
         confirmed=True
         p.tick(30)
         press(p,"a",settle=0)
@@ -429,7 +429,7 @@ for _ in range(1600):
     # Never repeat SELECT against the original ship or a partial redraw.
     if (confirmed and rows[0]=="SPACE ENCOUNTER" and rows[3]!=contact[3]
             and rows[9]=="Battle round: 0" and rows[11]=="Hostile contact"
-            and rows[13]=="> ATTACK" and rows[17].startswith("A OK")):
+            and rows[13]=="> ATTACK" and graphical_footer(p)=="A: Attack B: Retreat"):
         p.tick(30)
         assert screen_lines(p)==rows
         print("Confirmed contact gave way to",rows[3],flush=True)
@@ -446,7 +446,7 @@ assert beam_seen, f"The Game Boy did not publish a real combat projectile: {scre
 p.tick(520)
 combat=img(p,"11-first-combat-round.png")
 assert f"Battle round: {before_round+1}" in screen_lines(p),screen_lines(p)
-assert "A ATTACK? B CANCEL" not in screen_lines(p),screen_lines(p)
+assert not encounter_confirmation(p, "Attack"),screen_lines(p)
 assert changed(arrival,combat), "SELECT did not perform an encounter combat action"
 print("PASS: Game Boy input executes a committed live ship-combat round and shows its beam",flush=True)
 

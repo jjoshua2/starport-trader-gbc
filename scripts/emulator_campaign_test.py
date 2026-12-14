@@ -13,7 +13,7 @@ from emulator_interrupted_save import BANK, cartridge
 from emulator_menu_clear_latency import planes, pixels
 from profile_startup import symbols
 from generate_encounter_tiles import SPECIALS
-from emulator_defeat_test import quest_page_summary
+from emulator_defeat_test import quest_page_summary, graphical_footer
 
 
 def check_final_flight(rom, planner, out):
@@ -630,8 +630,8 @@ def check_rare(build_rom, planner, out):
                 assert offer[10:12] == ["Reflective shield", "For Pilot +1"], offer
                 press(emulator, "a")
                 rows = screen_lines(emulator)
-                assert rows[10:13] == offer[10:12] + ["A ACCEPT? B CANCEL"], rows
-                assert rows[17] == "Give up equipment" and cartridge(emulator) == before
+                assert rows[10:13] == offer[10:12] + ["Give up equipment"], rows
+                assert graphical_footer(emulator) == "A: Meet B: Cancel" and cartridge(emulator) == before
                 emulator.screen.image.save(out / "campaign-ahab.png")
                 press(emulator, "b")
                 assert screen_lines(emulator) == offer and cartridge(emulator) == before
@@ -646,8 +646,8 @@ def check_rare(build_rom, planner, out):
                 contact = screen_lines(emulator)
                 press(emulator, "a")
                 rows = screen_lines(emulator)
-                assert rows[10:13] == ["Lose Alien Crystals", "No fine", "A ACCEPT? B CANCEL"], rows
-                assert rows[17] == "Record to Dubious" and cartridge(emulator) == before, rows
+                assert rows[10:13] == ["Lose Alien Crystals", "No fine", "Record to Dubious"], rows
+                assert graphical_footer(emulator) == "A: Surrender B: Cancel" and cartridge(emulator) == before, rows
                 emulator.screen.image.save(out / "campaign-customs.png")
                 press(emulator, "b")
                 assert screen_lines(emulator) == contact and cartridge(emulator) == before

@@ -188,6 +188,10 @@ typedef struct { uint16_t escape_hull,escape_max_hull; uint8_t hostile_escape,op
 uint8_t st_game_encounter_action_evidence(STGame *g,uint8_t action,STEncounterEvidence *evidence) ST_ENC_GAME_BANKED;
 #endif
 uint8_t st_game_encounter_needs_confirmation(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
+enum { ST_ENC_READY,ST_ENC_UNAVAILABLE,ST_ENC_NO_WEAPONS,ST_ENC_NO_CREDITS };
+/* Read-only preflight for visible weapon/cash restrictions. Contact-specific
+ * action rules are still validated by the transaction, without menu filtering. */
+uint8_t st_game_encounter_action_status(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_back_action(const uint8_t actions[4],uint8_t count) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_action_index(const uint8_t actions[4],uint8_t count,uint8_t action) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_round_focus(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED;

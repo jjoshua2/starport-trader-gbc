@@ -20,7 +20,7 @@ import wave
 
 import numpy as np
 from pyboy import PyBoy
-from emulator_defeat_test import open_title_menu, open_hub_option, press, screen_lines, title_state
+from emulator_defeat_test import graphical_footer, open_title_menu, open_hub_option, press, screen_lines, title_state
 from emulator_interrupted_save import cartridge
 from emulator_quest_offers_review import configure as configure_production_story
 from emulator_encounter_actions import encounter_options, hub_state, open_orbital_quantity
@@ -636,7 +636,7 @@ def capture_details(atlas):
         press(p, "down")
         require(p, "> MEET CAPTAIN")
         press(p, "a")
-        require(p, "A ACCEPT? B CANCEL")
+        assert graphical_footer(p) == "A: Meet B: Cancel", screen_lines(p)
         atlas.effect(p, "training", "a", "Captain Ahab teaches a skill", envelope=0x44)
         assert hub_state(p) is not None, screen_lines(p)
     for fixture, name, menu, result, patch in (
@@ -653,10 +653,12 @@ def capture_details(atlas):
             if name == "fine":
                 press(p, "a")
                 rows = screen_lines(p)
-                assert rows[11:13] == ["Fine 250 cr", "A ACCEPT? B CANCEL"], rows
+                assert rows[11] == "Fine 250 cr", rows
+                assert graphical_footer(p) == "A: Inspect B: Cancel", rows
             elif name in ("bribe", "ransom"):
                 press(p, "a")
-                assert screen_lines(p)[12].endswith("B CANCEL")
+                action = "Bribe" if name == "bribe" else "Pay"
+                assert graphical_footer(p) == f"A: {action} B: Cancel", screen_lines(p)
             atlas.effect(p, name, "a", result, envelope=patch)
             require(p, result)
     for variant, name, noise in (("beam", "beam", 0x39), ("military", "burst", 0x3B),
@@ -794,7 +796,7 @@ def capture_effects(atlas):
         require(p, "PIRATE SHIP")
         focus_encounter_option(p, "SURRENDER CARGO")
         press(p, "a")
-        require(p, "A ACCEPT? B CANCEL")
+        assert graphical_footer(p) == "A: Surrender B: Cancel", screen_lines(p)
         atlas.effect(p, "pirate-surrender", "a", "Actual cargo surrender to a pirate", envelope=0x54)
         require(p, "Cargo surrendered")
         assert hub_state(p) == (1000, 0), screen_lines(p)

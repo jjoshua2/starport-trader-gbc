@@ -32,10 +32,10 @@ SCENARIOS = (
     ('disposal', '--market-unquoted-good', 'Resume; MARKET, RIGHT, UP, SELECT, A.', 'Cargo disposal cue.'),
     ('surrender', '--enc-action-surrender', 'Resume; choose SURRENDER CARGO; A twice.', 'Alert, not victory.'),
     ('police', '--enc-action-bribe-poor',
-     'Resume and select OFFER BRIBE. Press A for "A BRIBE? B CANCEL", then A again. '
-     'After "Action unavailable", select ALLOW INSPECTION and press A. '
-     'At "Fine 250 cr" and "A ACCEPT? B CANCEL", press A again to accept. '
-     'Older builds may go straight to "Cargo seized / fine".',
+     'Resume and select OFFER BRIBE. The quote shows "Not enough credits"; '
+     'press A once to hear the denial cue without opening a confirmation. '
+     'Select ALLOW INSPECTION and press A. Review the confiscation/fine warning, '
+     'then press A: Inspect to accept or B: Cancel to back out.',
      'Bribe denial, then the seizure alert when the inspection is accepted.'),
     ('reward', '--campaign-lottery', 'Resume; SELECT, A opens LOTTERY WINNER; A claims.', 'Quest theme and reward.'),
     ('victory', '--powercut-moon', 'Resume; SELECT, A opens moon claim; A accepts.', 'Quest-to-victory music.'),

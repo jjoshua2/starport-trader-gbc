@@ -14,6 +14,8 @@
 #include "ui_controls.h"
 #include "ui_text_row.h"
 #include "condition_gauge.h"
+#include "scenario_rules.h"
+#include "public_activity.h"
 #include "interaction_profile.h"
 ST_PROFILE_POINT(warp_rules)
 ST_PROFILE_POINT(warp_target)
@@ -51,12 +53,20 @@ static const char *warning(uint8_t status){
 }
 void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t error) ST_RENDER_BANKED {
     const STSystem *world=&g->galaxy.systems[target];
+    const STPolitics *government=&st_politics[world->market.politics];
     uint32_t services=st_game_next_service_cost(g);
     STVoyagePreview preview;
     uint8_t row[20]={0},n,i,worlds[ST_MAP_QUEST_MAX],known=0u;
     uint8_t wormhole=st_is_wormhole_route(&g->galaxy,g->current,target);
     uint8_t dist=st_travel_distance(&g->galaxy.systems[g->current],world);
     uint8_t capacity=st_game_fuel_tanks(g),shown_error,action;
+    uint8_t police=government->police,pirates=government->pirates;
+    uint8_t blasters=g->cargo[ST_GOOD_BLASTERS] && !government->blasters_ok;
+    uint8_t crystals=g->cargo[ST_GOOD_CRYSTALS] && !government->crystals_ok;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    police=st_scenario_police(g->galaxy.scenario,police);
+    pirates=st_scenario_pirates(g->galaxy.scenario,pirates);
+#endif
     st_map_voyage_preview(g,target,jump,&preview);
     shown_error=error!=ST_TRADE_OK?error:preview.status;
     /* A can still perform the explicitly requested passenger dismissal.
@@ -73,20 +83,34 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
     n=st_text_u16(row,target>=99u?13u:target>=9u?14u:15u,(uint16_t)target+1u);
     st_text_append(row,n,"/120");publish(0u,row);
     st_ui_color_row(0u,ST_UI_HEADING);
-    memset(row,0,sizeof(row));n=st_text_append(row,0u,"From: ");
-    st_text_append(row,n,st_system_names[g->current]);publish(1u,row);
-    divider(2u);
+    /* Market restrictions are not exemptions from orbital inspections.
+     * Only a banned good actually aboard replaces the redundant origin. */
+    if(blasters || crystals){
+        label(1u,blasters && crystals?"Market ban: Blasters":"Cargo market ban:");
+        label(2u,blasters && crystals?"Also: Alien Crystals":blasters?"Blasters":"Alien Crystals");
+        st_ui_color_row(1u,ST_UI_DANGER);st_ui_color_row(2u,ST_UI_DANGER);
+    }else{
+        memset(row,0,sizeof(row));n=st_text_append(row,0u,"From: ");
+        st_text_append(row,n,st_system_names[g->current]);publish(1u,row);
+        divider(2u);
+    }
     memset(row,0,sizeof(row));n=st_text_append(row,0u,"Target: ");
     st_text_append(row,n,st_system_names[target]);publish(3u,row);st_ui_color_row(3u,ST_UI_HEADING);
-    label(4u,st_politics[world->market.politics].name);
-    memset(row,0,sizeof(row));n=st_text_append(row,0u,"Tech ");
+    /* The longest public government name plus T# fits 19 cells. Use the
+     * redundant origin/ID space for two baseline descriptions; do not
+     * expose remote market status, stock, resources or contact rolls. */
+    memset(row,0,sizeof(row));n=st_text_append(row,0u,"T");
     n=st_text_u16(row,n,world->market.tech);
-    n=st_text_append(row,n,"  Govt ");st_text_u16(row,n,world->market.politics);
-    publish(5u,row);
+    n=st_text_append(row,n," ");st_text_append(row,n,government->name);publish(4u,row);
+    label(5u,"Police/Pirates base");st_ui_color_row(5u,ST_UI_HEADING);
+    memset(row,0,sizeof(row));st_text_u16(row,0u,police);
+    st_text_append(row,2u,st_public_activity[police]);
+    st_text_u16(row,10u,pirates);st_text_append(row,12u,st_public_activity[pirates]);publish(6u,row);
+    fill_bkg_rect_attributes(0u,6u,10u,1u,ST_UI_INFO);
+    fill_bkg_rect_attributes(10u,6u,10u,1u,pirates>=5u?ST_UI_DANGER:pirates?ST_UI_CAUTION:ST_UI_GOOD);
+    VBK_REG=VBK_TILES;
     n=st_map_quest_targets(g,worlds);
     for(i=0u;i<n;i++)if(worlds[i]==target){known=1u;break;}
-    if(known){label(6u,"KNOWN QUEST TARGET");st_ui_color_row(6u,ST_UI_CAUTION);}
-    else divider(6u);
     ST_PROFILE_MARK(warp_target);
     number(7u,"Distance:",dist);
     memset(row,0,sizeof(row));n=st_text_append(row,0u,"Fuel: ");
@@ -103,7 +127,8 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
         st_text_append(row,17u," cr");publish(9u,row);
     }else number(9u,"Fuel cost:",dist);
     ST_PROFILE_MARK(warp_gauge);
-    label(10u,"VOYAGE COSTS");st_ui_color_row(10u,ST_UI_HEADING);
+    label(10u,known?"KNOWN QUEST TARGET":"VOYAGE COSTS");
+    st_ui_color_row(10u,known?ST_UI_CAUTION:ST_UI_HEADING);
     /* A rejected preflight has no actual charge yet. Display its exact
      * minimum cash requirement instead of a misleading zero charge.
      * The debt warning remains independent of whether cash is sufficient. */

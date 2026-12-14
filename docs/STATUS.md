@@ -6,6 +6,46 @@
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
 
+## Decision guidance (#479, #489, #494)
+
+Encounter menus keep their action order while explaining weaponless Attack
+and unaffordable Bribe choices before confirmation. The UI and transaction
+share a read-only preflight; bribes still compare raw credits under the
+existing rule. A pending confirmation retains its action identity. The manual
+footer names the selected action and the actually offered Pass/Retreat
+shortcut; running automatic combat shows Stop on both A and B.
+The four-choice menu uses the compact secondary hint `SEL:Atk  Start:Save`
+only when Attack is available and no reason occupies that row. Short footer
+verbs such as Give and Meet accompany the full selected menu label. The
+shared circular caps retain cinematic palette 4 because the encounter art
+owns all eight slots; the existing manual and wide HUD contrast is preserved.
+
+Voyage review shows the destination's public police and pirate baseline
+activity, using the Port Report descriptions and integrated scenario
+modifiers. These are not encounter probabilities: difficulty, ship, record
+and special contacts retain their existing effects. A market-ban notice
+appears only for the corresponding controlled good aboard; market permission
+does not imply immunity from orbital inspection. The existing review keeps
+fuel, fees, debt, known objectives, reactor warnings and price shortcuts.
+
+Ship-trade confirmation names the specific rare equipment and explains that
+cargo and other fitted gear are sold. The rare-choice L/R hint uses the
+confirmation header's former hull-counter cells, leaving a full disclosure
+row. KEEP counts and NO SLOT still describe partial/forced sales; successful
+partial transfers retain the resulting cash balance. No extra confirmation
+page is introduced.
+
+The focused native scripts are `emulator_encounter_guidance.py`,
+`emulator_voyage_risk.py` and `emulator_ship_trade_disclosure.py`. They use the
+matching ordinary or integrated production codec and real controller input.
+CI retains ordinary evidence in `production-gameplay-guidance` and integrated
+evidence in `build/achievement-encounter-guidance/`,
+`build/achievement-voyage-risk/` and
+`build/achievement-ship-trade-disclosure/` for both clock profiles.
+The existing encounter, automatic-combat, voyage and partial-transfer
+regressions remain part of acceptance. Physical verification remains on the
+release checklist.
+
 ## Available action prompts (#472, #474, #478, #486)
 
 The achievement browser uses the shared circular-cap shapes, thin sentence-case

@@ -12,6 +12,7 @@ from emulator_interrupted_save import cartridge
 from emulator_menu_clear_latency import capture as frame_state, planes, pixels
 from emulator_clock_policy import assert_speed
 from emulator_latency_test import FPS
+from emulator_port_test import GOVERNMENT_NAMES
 
 FIXTURES=("compact-stock","voyage-fee-preview","voyage-fee-blocked","voyage-debt-blocked","voyage-jump","voyage-wild","voyage-large-balance")
 # The planner's fixed maximum-balance/debt-ceiling wormhole fixture.
@@ -64,12 +65,15 @@ def capture(rom,planner,out,candidate):
                 assert image.size==(160,144)
                 image.save(out/(fixture+".png"))
                 if candidate:
+                    public_base=r[5]=="Police/Pirates base"
                     assert r[0].startswith("NAVIGATOR") and r[3].startswith("Target: "),r
-                    assert r[10]=="VOYAGE COSTS" and r[16]=="SELECT: AVG PRICES",r
-                    for y in (0,3,10):
+                    assert r[10] in ("VOYAGE COSTS","KNOWN QUEST TARGET") and r[16]=="SELECT: AVG PRICES",r
+                    for y in ((0,3,5) if public_base else (0,3,10)):
                         off=0x9800+32*y
                         assert bytes(p.memory[1,off:off+20])==bytes([1])*20
-                    for y in (2,6):
+                    if public_base:
+                        assert bytes(p.memory[1,0x9800+32*10:0x9800+32*10+20])==bytes([4 if r[10]=="KNOWN QUEST TARGET" else 1])*20
+                    for y in ((2,) if public_base else (2,6)):
                         off=0x9800+32*y
                         if y==2 or not r[6]:
                             assert bytes(p.memory[0,off:off+20])==bytes([208])*20,(fixture,y,r)
@@ -104,7 +108,16 @@ def capture(rom,planner,out,candidate):
                     assert bytes(p.memory[1,0x9800+32*17:0x9800+32*17+20])==bytes([7])*20
                     # The new exact recovery hint occupies the previously
                     # empty blocked row; compare economic fields separately.
-                    results[fixture]=(r[1].removeprefix("From: "),r[3],r[4],r[5],r[6],r[7],fuel,r[9],r[11],r[12],r[13],"" if blocked else r[14])
+                    government,tech,known=r[4],r[5],r[6]
+                    if public_base:
+                        # The numeric ID was redundant with its exact public
+                        # name. Reconstruct it only in this comparison oracle
+                        # to retain the historical field-by-field gate.
+                        level,government=r[4].split(" ",1)
+                        assert re.fullmatch(r"T[0-7]",level),r
+                        tech=f"Tech {level[1]} Govt {GOVERNMENT_NAMES.index(government)}"
+                        known=r[10] if r[10]=="KNOWN QUEST TARGET" else ""
+                    results[fixture]=(r[1].removeprefix("From: "),r[3],government,tech,known,r[7],fuel,r[9],r[11],r[12],r[13],"" if blocked else r[14])
                 elif fixture=="voyage-large-balance":
                     legacy_large_scroll(r)
                     # The old renderer is already demonstrably broken.

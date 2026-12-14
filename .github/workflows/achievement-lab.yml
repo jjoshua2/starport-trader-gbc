@@ -28,6 +28,17 @@ on:
       - 'tests/service_availability_fixture.h'
       - 'scripts/emulator_campaign_availability.py'
       - 'tests/campaign_availability_fixture.h'
+      - 'scripts/emulator_encounter_guidance.py'
+      - 'tests/encounter_guidance_fixture.h'
+      - 'scripts/emulator_voyage_risk.py'
+      - 'tests/voyage_risk_fixture.h'
+      - 'scripts/emulator_ship_trade_disclosure.py'
+      - 'tests/ship_disclosure_fixture.h'
+      - 'src/encounter_game.*'
+      - 'src/encounter_policy.c'
+      - 'src/encounter_ui.c'
+      - 'src/rare_ui.*'
+      - 'src/public_activity.h'
       - 'scripts/emulator_port_test.py'
       - 'src/port_ui.c'
       - 'src/bank_ui.c'
@@ -239,6 +250,12 @@ jobs:
         run: python scripts/emulator_service_availability.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-service-availability
       - name: Explain blocked campaign pickup and reward prerequisites
         run: python scripts/emulator_campaign_availability.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-campaign-availability
+      - name: Explain encounter action restrictions before confirmation
+        run: python scripts/emulator_encounter_guidance.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-encounter-guidance
+      - name: Show public destination activity and carried cargo trade bans
+        run: python scripts/emulator_voyage_risk.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-voyage-risk --integrated
+      - name: Disclose ship-trade cargo and equipment consequences
+        run: python scripts/emulator_ship_trade_disclosure.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-ship-trade-disclosure
       - name: Verify Flight Options controls and incremental redraws
         run: python scripts/emulator_port_test.py build/achievement-integrated-review.gbc
       - name: Explain blocked service and demonstrate departure recovery
@@ -291,6 +308,9 @@ jobs:
             build/achievement-equipment-manage/
             build/achievement-service-availability/
             build/achievement-campaign-availability/
+            build/achievement-encounter-guidance/
+            build/achievement-voyage-risk/
+            build/achievement-ship-trade-disclosure/
             build/achievement-average-browse/
             build/achievement-title-slots/
             build/achievement-departure-guidance/

@@ -484,6 +484,12 @@ def graphical_footer(p,preview=None,row=17):
     return " ".join("".join(parts).split()) if found else None
 
 
+def encounter_confirmation(p, action=None):
+    """The pending action uses actual row-17 caps, not a generic OK label."""
+    text = graphical_footer(p)
+    return text == f"A: {action} B: Cancel" if action else bool(text and text.endswith(" B: Cancel"))
+
+
 @lru_cache(maxsize=1)
 def packed_quest_glyphs():
     body,_=font_preview_data()
@@ -805,13 +811,34 @@ def screen_lines(emulator):
             return bytes(emulator.memory[1,off:off+20])
         gauge_off=0x9800+32*8+15
         rule_off=0x9800+32*2
-        if (rows[10]!="VOYAGE COSTS" or rows[16]!="SELECT: AVG PRICES" or
-            any(voyage_attrs(y)!=bytes([1])*20 for y in (0,3,10)) or
-            voyage_attrs(2)!=bytes([2])*20 or voyage_attrs(17)!=bytes([7])*20 or
+        public_base=rows[5]=="Police/Pirates base"
+        market_ban=public_base and rows[1] in ("Cargo market ban:","Market ban: Blasters")
+        quest_heading=public_base and rows[10]=="KNOWN QUEST TARGET"
+        if (rows[10]!=("KNOWN QUEST TARGET" if quest_heading else "VOYAGE COSTS") or
+            rows[16] not in ("SELECT: AVG PRICES","MELTDOWN THIS WARP!") or
+            (rows[16]=="MELTDOWN THIS WARP!" and rows[15]!="Leave Wild behind?") or
+            any(voyage_attrs(y)!=bytes([1])*20 for y in (0,3)) or
+            voyage_attrs(10)!=bytes([4 if quest_heading else 1])*20 or
+            voyage_attrs(2)!=bytes([5 if market_ban else 2])*20 or voyage_attrs(17)!=bytes([7])*20 or
             voyage_attrs(8)!=bytes([2])*15+bytes([6])*5 or
-            bytes(emulator.memory[0,rule_off:rule_off+20])!=bytes([208])*20 or
+            (not market_ban and bytes(emulator.memory[0,rule_off:rule_off+20])!=bytes([208])*20) or
             not all(212<=v<=220 for v in emulator.memory[0,gauge_off:gauge_off+5])):
             return rows
+        if public_base:
+            # The new baseline panel is two complete ten-cell columns.
+            # Keep old terminal recognition for paired historical ROMs.
+            activity=("Absent","Minimal","Few","Some","Moderate","Many","Abundant","Swarms","Extreme")
+            counts=[emulator.memory[0,0x9800+32*6+x]-16 for x in (0,10)]
+            if (any(not 0<=v<len(activity) for v in counts) or voyage_attrs(5)!=bytes([1])*20):
+                return rows
+            police,pirates=counts
+            if (read_console_span(emulator,6,0,10,preview=preview).rstrip()!=f"{police} {activity[police]}" or
+                read_console_span(emulator,6,10,10,preview=preview).rstrip()!=f"{pirates} {activity[pirates]}" or
+                voyage_attrs(6)!=bytes([2])*10+bytes([5 if pirates>=5 else 4 if pirates else 3])*10):
+                return rows
+            if market_ban and (voyage_attrs(1)!=bytes([5])*20 or rows[2] not in
+                    ("Blasters","Alien Crystals","Also: Alien Crystals")):
+                return rows
         if bytes(emulator.memory[0,0x9800+32*6:0x9800+32*6+20])==bytes([208])*20 and voyage_attrs(6)!=bytes([2])*20:
             return rows
         for y in (2,6):
@@ -823,7 +850,7 @@ def screen_lines(emulator):
         assert all(212<=v<=220 for v in emulator.memory[0,off+15:off+20]),rows
         assert bytes(emulator.memory[1,off+15:off+20])==bytes([6])*5
         rows[8]=read_console_span(emulator,8,0,15,preview=preview).strip()
-        for y in (0,5,7,8,9,11,12,13,14):rows[y]=" ".join(rows[y].split())
+        for y in (0,5,6,7,8,9,11,12,13,14):rows[y]=" ".join(rows[y].split())
         return rows
     if rows[0]=="LOCAL EDITION" and rows[17] in (
             "A: Buy B: Cancel","B: Cancel","A: Next B: Back","A: Close B: Back"):
@@ -975,10 +1002,10 @@ def fight_until_defeat(emulator):
                 return voyage
             if "SPACE ENCOUNTER" not in rows:
                 break
-            if rows[12].endswith("B CANCEL"):
+            if encounter_confirmation(emulator):
                 press(emulator, "a")
             else:
-                press(emulator, "b" if "A OK B PASS ST SAVE" in rows else "select")
+                press(emulator, "b" if (graphical_footer(emulator) or "").endswith("B: Pass") else "select")
         else:
             raise AssertionError(f"Encounter never resolved on voyage {voyage}: {rows}")
     raise AssertionError("Fighting through twenty voyages never destroyed the ship")

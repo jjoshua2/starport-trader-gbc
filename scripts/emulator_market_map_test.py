@@ -395,7 +395,8 @@ def check_quest_navigation(build_rom,planner,directory):
         assert region(emulator,0,0,20,18)==partial
         assert map_attributes(emulator)==colors and emulator.screen.image.convert("RGB").tobytes()==pixels
         press(emulator,"a")
-        assert screen_lines(emulator)[6]=="KNOWN QUEST TARGET"
+        rows=screen_lines(emulator)
+        assert rows[10 if rows[5]=="Police/Pirates base" else 6]=="KNOWN QUEST TARGET"
         press(emulator,"b")
         press(emulator,"b")
         assert bytes(emulator.memory[0,0xA000:0xBFFF])+bytes([emulator.memory[0,0xBFFF]])==snapshot
