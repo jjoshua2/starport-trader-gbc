@@ -1,0 +1,197 @@
+/* A single modal controller owns Frontier. Nothing beneath this page can
+ * execute a home-port action while the ship is across the gate.
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+#pragma bank 97
+#include <gb/gb.h>
+#include <string.h>
+#include "frontier_ui.h"
+#include "achievement_live.h"
+#include "audio.h"
+#include "map_projection.h"
+#include "sram_gb.h"
+#include "cargo_quests.h"
+#include "local_chart_prepare.h"
+#define g st_main_game
+#define f st_main_game.frontier
+#define ui st_desk
+STFrontDesk st_desk;
+
+static void tab(uint8_t page){
+    uint8_t i;
+    ui.tab=page;ui.confirm=ui.message=ui.cursor=ui.sell=0u;
+    if(page==FD_MAP){
+        for(i=0;i<F_PORTS;i++)if(!st_front_route(&g,i)){ui.cursor=i;break;}
+        if(!i && f.here!=F_HAVEN)ui.cursor=F_HAVEN;
+    }
+}
+void st_front_resume(void) ST_GAME_BANKED {
+    ui.return_page=PAGE_HUB;tab(FD_STORY);st_main_page=PAGE_FRONTIER;
+}
+uint8_t st_front_launch(void) ST_GAME_BANKED {
+    STProfileProgress p;
+    uint8_t selected=ui.chosen;
+    ui.chosen=0u;
+    if(!selected)return 1u;
+    return !st_main_setup_choice && st_sram_load_progress(&p) &&
+           st_front_begin(&g,selected,p.moon_victories)==F_OK;
+}
+static void choose(void){
+    uint8_t i;
+    if(!st_ach_live_load(&g))return;
+    tab(FD_STORY);
+    for(i=1;i<=4u;i++)if(st_front_allowed(&f.record,i) && !(f.record.clears&F_BIT(i))){
+        ui.cursor=i-1u;break;
+    }
+    st_main_page=PAGE_CHARTERS;
+}
+/* Choice, preview and confirm all use the same action ID. */
+uint8_t st_front_choices(uint8_t i) ST_GAME_BANKED {
+    if(!f.here){
+        if(f.stage==F_LEAD && g.current==f.origin && !i)return F_INVESTIGATE;
+        if(f.stage==F_SCAN && g.current==f.gate && i<2u)return i?F_RESERVE:F_PUBLISH;
+        if(f.stage>=F_GATE && g.current==f.gate && !i)return FC_FLY;
+        return 255u;
+    }
+    if(f.foe)return i>1u?255u:i?F_RETREAT:F_FIGHT;
+    if(f.here==F_HAVEN && f.stage==F_WARNING && !i)return F_COMMIT;
+    if(f.here==F_EMBER){
+        if(!i)return F_SITE;
+        if(i==1u)return F_SPECIAL;
+        if(i==2u && f.charter!=F_LIFE)return F_ALT;
+    }
+    if(f.here==F_VALE){
+        if(f.stage==F_CUT && !f.proof && !f.manifest){
+            if(!i)return F_SITE;
+            if(i==1u && f.charter==F_PATH)return F_SPECIAL;
+        }
+        if(f.stage==F_COUNCIL && f.charter==F_PATH && !f.compact && !i)return F_TREATY;
+    }
+    if(f.here==F_CAIRN){
+        if(!i && (f.stage==F_CUT || f.stage==F_RELAY || (f.stage==F_FAILED && !f.relay)))return F_SITE;
+        if(f.stage==F_RELAY && i<3u)return i==1u?F_ALT:F_SPECIAL;
+    }
+    if(f.here==F_SPIRE && f.stage==F_COUNCIL && !(f.known&F_BIT(F_DAWN))){
+        if(!i)return f.charter==F_SHIELD?F_FIGHT:F_TREATY;
+        if(i==1u && f.charter!=F_SHIELD)return F_ALT;
+    }
+    if(f.here==F_DAWN && f.stage==F_COUNCIL && i<2u)return i?F_GRANT:F_DECIDE;
+    if(f.stage==F_WON && !f.finish && i<2u)return i?FC_FINISH:FC_CONTINUE;
+    return 255u;
+}
+static uint8_t action(void){
+    switch(ui.tab){
+    case FD_MAP:return FC_FLY;
+    case FD_MARKET:return ui.sell?FC_SELL:FC_BUY;
+    case FD_BOARD:return FC_JOB;
+    case FD_SHOP:return ui.cursor==3u?FC_REPAIR:FC_INSTALL;
+    case FD_NEWS:return f.stage>=F_CUT && f.stage<=F_COUNCIL?F_ABORT:255u;
+    default:return st_front_choices(ui.cursor);
+    }
+}
+static void cycle(uint8_t down){
+    uint8_t n=1u;
+    if(st_main_page==PAGE_CHARTERS)n=4u;
+    else if(ui.tab==FD_STORY){
+        while(n<3u && st_front_choices(n)!=255u)++n;
+    }else if(ui.tab==FD_MAP)n=F_PORTS;
+    else if(ui.tab==FD_MARKET)n=ST_GOODS;
+    else if(ui.tab==FD_BOARD)n=2u;
+    else if(ui.tab==FD_SHOP)n=4u;
+    do{
+        ui.cursor=down?(ui.cursor+1u)%n:ui.cursor?ui.cursor-1u:n-1u;
+    }while(ui.tab==FD_MAP && ((ui.cursor && !(f.known&F_BIT(ui.cursor))) || ui.cursor==f.here));
+}
+static uint8_t execute(uint8_t a){
+    uint8_t rc=F_OK;
+    if(a==FC_FLY){
+        uint8_t to=ui.tab==FD_MAP?ui.cursor:F_HAVEN;
+        if(!f.here && st_front_legacy_busy())return F_BUSY;
+        rc=st_front_fly(&g,to);
+        if(!rc || rc==F_SEIZED){
+            tab(FD_STORY);
+#ifdef ST_LOCAL_PRECACHE_PREVIEW
+            st_local_precache_validate(&g,st_main_tracked_world);
+#endif
+        }
+    }else if(a==FC_BUY || a==FC_SELL)rc=st_front_trade(&g,ui.cursor,ui.sell);
+    else if(a==FC_INSTALL)rc=st_front_fit(&g,ui.cursor+F_SURVEY,1u);
+    else if(a==FC_REPAIR){
+        if(f.here!=F_SPIRE || g.hull==st_game_hull_max(&g))return F_ROUTE;
+        if(f.standing[F_WARDENS]<2u){
+            if(st_game_spendable(&g)<80u)return F_FUNDS;
+            g.credits-=80u;
+        }
+        g.hull=st_game_hull_max(&g);
+    }else if(a==FC_JOB){
+        rc=st_front_job(&g,f.job?(ui.cursor?0u:f.job):ui.cursor+1u);
+        if(!rc)ui.cursor=0u;
+    }else if(a==FC_CONTINUE)f.finish=1u;
+    else{
+        rc=st_front_act(&g,a);
+        if(!rc){
+            if(a==F_INVESTIGATE){
+                g.career_extension[ST_QUEST_PIN_BYTE]=ST_QUEST_PIN_FRONTIER;
+                st_main_target=f.gate;
+            }
+            tab(FD_STORY);
+        }
+    }
+    return rc;
+}
+static uint8_t charter_key(uint8_t key){
+    if(key==J_B){st_main_page=PAGE_SETUP;return FD_DRAW;}
+    if(key&(J_UP|J_DOWN|J_LEFT|J_RIGHT))cycle(key&(J_DOWN|J_RIGHT));
+    else if(key==J_A && st_front_allowed(&f.record,ui.cursor+1u) && st_setup_valid()){
+        ui.chosen=ui.cursor+1u;st_main_page=PAGE_SETUP;return FD_START;
+    }
+    return FD_DRAW;
+}
+uint8_t st_front_key(uint8_t key) ST_GAME_BANKED {
+    uint8_t a,rc;
+    if(st_main_page==PAGE_CHARTERS)return charter_key(key);
+    if(st_main_page!=PAGE_FRONTIER){
+        if(st_main_page==PAGE_SETUP || st_main_page==PAGE_TITLE ||
+           ((st_main_page==PAGE_RESTART || st_main_page==PAGE_BONUS_CONFIRM) && (key&J_B)))ui.chosen=0u;
+        if(st_main_page==PAGE_SETUP && st_main_setup_selection==5u && !st_main_setup_choice &&
+           st_main_setup_choices!=1u && key==J_SELECT){
+            if(st_setup_valid())choose();else st_audio_play(ST_AUDIO_DENIED);
+            return FD_DRAW;
+        }
+        if(f.charter && ((st_main_page==PAGE_PORT_REPORT && key==J_DOWN) ||
+           (st_main_page==PAGE_QUEST_LOG && key==J_START))){
+            ui.return_page=st_main_page;st_main_page=PAGE_FRONTIER;tab(FD_STORY);return FD_DRAW;
+        }
+        return FD_PASS;
+    }
+    ui.message=0u;
+    if(key==J_B){
+        if(ui.confirm)ui.confirm=0u;
+        else if(ui.tab!=FD_STORY)tab(FD_STORY);
+        else if(!f.here)st_main_page=ui.return_page;
+        else if(!f.foe)tab(FD_MAP);
+        return FD_DRAW;
+    }
+    if(!ui.confirm){
+        if(f.here && !f.foe && (key&(J_LEFT|J_RIGHT))){
+            tab((ui.tab+(key==J_RIGHT?1u:FD_COUNT-1u))%FD_COUNT);
+        }else if(key&(J_UP|J_DOWN))cycle(key==J_DOWN);
+        else if(key==J_SELECT && ui.tab==FD_MARKET)ui.sell^=1u;
+        else if(key==J_A){
+            a=action();
+            if(a==255u){if(f.here)tab(FD_MAP);else st_main_page=ui.return_page;}
+            else if(a==FC_FLY || a==FC_BUY || a==FC_SELL || f.foe){
+                if((a==FC_FLY && !f.here) || a==F_RETREAT)ui.confirm=1u;
+                else goto commit;
+            }else ui.confirm=1u;
+        }
+        return FD_DRAW;
+    }
+    if(key!=J_A)return FD_DRAW;
+    a=action();ui.confirm=0u;
+commit:
+    if(a==FC_FINISH){f.finish=2u;return FD_FINISH;}
+    rc=execute(a);ui.message=rc;
+    if(rc && rc!=F_SEIZED){st_audio_play(ST_AUDIO_DENIED);return FD_DRAW;}
+    st_audio_play(a==FC_FLY?ST_AUDIO_READY:ST_AUDIO_QUEST);
+    return FD_SAVE;
+}

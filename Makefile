@@ -223,6 +223,10 @@ override GBC_CPPFLAGS += -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW
 build/brief_%.c: scripts/build_briefings.py
 	@mkdir -p build
 	$(PYTHON) $< $* $@
+build/frontier_tiles.h: scripts/frontier_tiles.py
+	@mkdir -p build
+	$(PYTHON) $<
+$(ROM): src/frontier.c src/frontier.h src/frontier_state.h src/frontier_ui.c src/frontier_draw.c src/frontier_ui.h src/frontier_art.c build/frontier_tiles.h
 $(ROM): src/achievement_brief.c build/brief_classic.c build/brief_challenge.c
 $(ROM): src/achievement_explore.c src/achievement_explore.h src/achievement_explore_gb.c
 $(ROM): src/achievement_state.c src/achievement_state.h src/achievement_catalog.h src/achievement_catalog.def src/achievement_save.c src/achievement_save.h src/achievement_ui.c src/achievement_ui.h src/achievement_skin.c src/achievement_skin.h src/achievement_badges.c src/achievement_ui_gb.c src/achievement_ui_gb.h src/achievement_live.c src/achievement_live.h src/achievement_browser_gb.c src/achievement_notice_gb.c src/achievement_controller.c src/achievement_controller.h src/achievement_legacy.c src/achievement_legacy.h src/achievement_legacy_gb.c src/achievement_rank.c src/achievement_rank.h src/achievement_rank_gb.c
@@ -320,6 +324,7 @@ TEST_BINARIES := \
 	build/test_achievement_experience \
 	build/test_map_projection \
 	build/test_departure_guidance \
+	build/test_frontier \
 	build/test_departure_guidance-integrated \
 	build/test_local_raster \
 	build/test_live_encounter \
@@ -596,10 +601,15 @@ endif
 PLAYTHROUGH_ARGS ?= --seeds 50 --max-voyages 300 --max-days 500
 build/test_playthrough: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_playthrough.o
 	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
+build/achievement-quest-planner build/test_departure_guidance-integrated build/test_achievement_sram build/achievement-core-review.gbc: src/frontier.c src/frontier.h src/frontier_state.h
 ACHIEVEMENT_LAB_FILES = src/achievement_state.c src/achievement_state.h src/achievement_save.c src/achievement_save.h src/achievement_rank.c src/achievement_rank.h tests/achievement_lab.h src/achievement_catalog.h src/achievement_catalog.def
 build/achievement-quest-planner: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/map_projection.c src/quest_targets.c src/departure_guidance.c src/achievement_controller.c src/achievement_legacy.c tests/emulator_quest_planner.c tests/quest_log_fixture.h tests/quest_navigator_fixture.h tests/equipment_manage_fixture.h tests/service_availability_fixture.h tests/campaign_availability_fixture.h tests/encounter_guidance_fixture.h tests/voyage_risk_fixture.h tests/ship_disclosure_fixture.h tests/mercenary_preview_fixture.h tests/bounty_feedback_fixture.h tests/tracked_names_fixture.h tests/commerce_objectives_fixture.h tests/career_interface_fixture.h $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -fpack-struct=1 -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW $(filter %.c,$^) -o $@
+
+build/test_frontier: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/map_projection.c src/quest_targets.c src/achievement_controller.c src/achievement_legacy.c src/frontier.c src/frontier.h src/frontier_state.h tests/test_frontier.c $(TEST_HEADERS) $(HOST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW $(filter %.c,$^) -o $@
 
 build/test_departure_guidance-integrated: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/map_projection.c src/quest_targets.c src/achievement_controller.c src/achievement_legacy.c src/departure_guidance.c tests/test_departure_guidance.c $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build

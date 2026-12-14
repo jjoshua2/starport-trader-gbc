@@ -34,6 +34,10 @@ static uint8_t objective(const STGame *g,uint8_t id){
         break;
     case ST_QUEST_PIN_EXPERIMENT:if(g->experiment_status && st_experiment_open(g))return ST_EX_DALED;break;
 #ifdef ST_ACHIEVEMENT_REVIEW
+    case ST_QUEST_PIN_FRONTIER:
+        if(g->frontier.charter && !g->frontier.here)
+            return g->frontier.stage==F_LEAD?g->frontier.origin:g->frontier.gate;
+        break;
     case ST_QUEST_PIN_SURVEY:return st_ach_live_legacy_target(g,0);
 #endif
     }
@@ -65,9 +69,10 @@ uint8_t st_map_quest_targets(const STGame *g,uint8_t worlds[ST_MAP_QUEST_MAX]) S
         /* Read-only availability query for contextual controls. */
         if(!worlds)return 1u;
 #ifdef ST_ACHIEVEMENT_REVIEW
-        if(id==ST_QUEST_PIN_SURVEY){
+        if(id>=ST_QUEST_PIN_SURVEY){
             uint8_t i;
-            for(i=0u;i<n;i++)if(worlds[i]==world)return n;
+            for(i=0u;i<n;i++)if(worlds[i]==world)break;
+            if(i<n)continue;
         }
 #endif
         worlds[n++]=world;

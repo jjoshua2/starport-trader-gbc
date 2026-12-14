@@ -17,7 +17,7 @@
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
 /* Achievement review format; incompatible with the ordinary pre-release format. */
 #include "achievement_state.h"
-#define ST_SAVE_VERSION 0xaa1bu
+#define ST_SAVE_VERSION 0xaa1cu
 /* Classic, four scenario modifiers and Impossible+, each with and without bonus points. */
 #define ST_BEST_RULES 12u
 #define ST_SAVE_ACH_BYTES (ST_ACH_STATE_BYTES+ST_LEGACY_ENTRIES*2u*ST_ACH_MASK_BYTES)

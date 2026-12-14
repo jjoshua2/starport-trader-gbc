@@ -39,5 +39,8 @@ const STGadgetType st_gadgets[ST_GADGETS] = {
     { "Fuel compactor", 30000, 8, 0 },
 #ifdef ST_ACHIEVEMENT_REVIEW
     { "Smuggler's hold", 20000, 5, 0 },
+    { "Survey array", 800, 0, 0 },
+    { "Rescue cradle", 900, 0, 0 },
+    { "Salvage rig", 1200, 0, 0 },
 #endif
 };

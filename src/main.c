@@ -27,6 +27,7 @@
 #include "shipyard_ui.h"
 #include "sram_gb.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
+#include "frontier_ui.h"
 #include "achievement_live.h"
 #define st_sram_load(g) st_ach_live_load(g)
 #endif
@@ -353,8 +354,15 @@ static void start_new(void){
         st_main_jump_mode=st_main_map_local=0u;st_main_tracked_world=ST_SYSTEMS;st_main_target=st_main_game.current;
         /* Publish an active record between captains before any gameplay
          * or ending can use the previous career's result checkpoint. */
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(st_front_launch() && st_initial_checkpoint()){
+#else
         if(st_initial_checkpoint()){
+#endif
             st_main_page=PAGE_HUB;
+#ifdef ST_ACHIEVEMENT_REVIEW
+            if(st_main_game.frontier.charter)st_front_resume();else
+#endif
             maybe_service_tip();
         }else st_main_page=PAGE_TITLE;
     }else{
@@ -474,6 +482,16 @@ static void press_flight(uint8_t key);
 static void press(uint8_t key){
     if(st_result_key(key))return;
 #ifdef ST_ACHIEVEMENT_REVIEW
+    {
+        uint8_t event=st_front_key(key);
+        if(event){
+            if(event==FD_START){request_new_reviewed();return;}
+            if(event==FD_SAVE)save_active();
+            if(event==FD_FINISH && st_career_finish(&st_main_game,&st_main_scores,ST_CAREER_RETIRED))
+                save_result(ST_AUDIO_RETIRE);
+            draw();return;
+        }
+    }
     if(st_main_page==PAGE_NG_RANKINGS){if(key&J_B){st_main_page=PAGE_RANKINGS;draw();}return;}
     if(st_main_page==PAGE_RANKINGS && key==J_RIGHT){st_main_page=PAGE_NG_RANKINGS;draw();return;}
     if((st_main_page==PAGE_RANKINGS && key==J_SELECT) || (st_main_page==PAGE_CAREER && key==J_LEFT)){
@@ -592,6 +610,9 @@ static void press(uint8_t key){
             st_main_enc_choice=0u;st_main_enc_good=0u;st_main_enc_feedback=ST_ENC_OUTCOME_ADVANCED;
             st_main_jump_mode=st_main_map_local=0u;st_main_tracked_world=ST_SYSTEMS;
             if(!st_main_game.game_over)st_main_target=st_main_game.current;
+#ifdef ST_ACHIEVEMENT_REVIEW
+            if(st_main_page==PAGE_HUB && st_main_game.frontier.here)st_front_resume();
+#endif
             if(st_main_page==PAGE_HUB)maybe_service_tip();
 #ifdef ST_UI_FONT_PREVIEW
             if(st_main_page==PAGE_HUB)st_main_terminal_report_roundtrip=ST_HUB_RETAIN_EMPHASIS;
@@ -1421,7 +1442,7 @@ static uint8_t port_exit_allowed(void){
     case PAGE_FLIGHT_OPTIONS:case PAGE_EQUIPMENT_OVERVIEW:
     case PAGE_SERVICE:case PAGE_SERVICE_TIP:
 #ifdef ST_ACHIEVEMENT_REVIEW
-    case PAGE_LEGACY:
+    case PAGE_FRONTIER:case PAGE_LEGACY:
 #endif
         return 1u;
     case PAGE_FLIGHT_HELP:

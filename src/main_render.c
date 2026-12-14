@@ -26,6 +26,7 @@
 #include "shipyard_ui.h"
 #include "sram_gb.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
+#include "frontier_ui.h"
 #include "achievement_live.h"
 #endif
 #include "galaxy_render.h"
@@ -242,6 +243,12 @@ void st_main_draw(void) ST_MAIN_BANKED {
     direct_market=!st_main_arrival_frames && st_main_page==PAGE_MARKET &&
         !SCX_REG && !SCY_REG && !(LCDC_REG&0x28u) && !(VBK_REG&1u);
 #endif
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_main_page==PAGE_FRONTIER || st_main_page==PAGE_CHARTERS ||
+       (st_main_page==PAGE_ENDING && st_main_game.frontier.charter && !st_main_final_frames)){
+        st_front_draw();return;
+    }
+#endif
     /* The two panoramas replace every map and attribute cell in the
      * upper eight rows. Keep the old clear for framed charter artwork. */
     if(!st_main_arrival_frames && st_main_page==PAGE_ENDING &&
@@ -384,7 +391,13 @@ void st_main_draw(void) ST_MAIN_BANKED {
     if(st_main_page!=PAGE_SHIP)header();
     if(st_main_page==PAGE_SERVICE_TIP){st_draw_service_tip(&st_main_game,st_main_tip_yes);return;}
     if(st_main_page==PAGE_SERVICE){st_draw_service(&st_main_game,st_main_service_choice,st_main_service_done);return;}
-    if(st_main_page==PAGE_PORT_REPORT){st_draw_port_report(&st_main_game);return;}
+    if(st_main_page==PAGE_PORT_REPORT){
+        st_draw_port_report(&st_main_game);
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(st_main_game.frontier.charter)st_front_hint();
+#endif
+        return;
+    }
     if(st_main_page==PAGE_FLIGHT_OPTIONS){st_draw_flight_options(&st_main_game,st_main_flight_option);return;}
     if(st_main_page==PAGE_SPECIAL){st_draw_campaign_event(&st_main_game,st_main_campaign_feedback);return;}
     if(st_main_page==PAGE_QUEST_LOG){st_main_quest_count=st_draw_campaign_log(&st_main_game,st_main_quest_cursor,&st_main_quest_id);return;}

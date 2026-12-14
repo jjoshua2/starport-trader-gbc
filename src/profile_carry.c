@@ -23,6 +23,9 @@ void st_profile_capture(STProfileCarry *p) ST_GAME_BANKED {
 #endif
     if(!restored)return;
     if(restored==ST_RESTORE_RECOVERED)st_sram_load_scores(&st_main_scores);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    p->frontier=st_main_game.frontier.record;
+#endif
     p->preferences=st_main_game.preferences;
     p->leave_empty=st_main_game.leave_empty;
     p->combat_options=st_main_game.combat_options;
@@ -30,6 +33,9 @@ void st_profile_capture(STProfileCarry *p) ST_GAME_BANKED {
     memcpy(p->lifetime,st_main_game.lifetime,sizeof(p->lifetime));
 }
 void st_profile_apply(const STProfileCarry *p) ST_GAME_BANKED {
+#ifdef ST_ACHIEVEMENT_REVIEW
+    st_main_game.frontier.record=p->frontier;
+#endif
     st_main_game.preferences=p->preferences;
     st_main_game.leave_empty=p->leave_empty;
     st_main_game.combat_options=p->combat_options;

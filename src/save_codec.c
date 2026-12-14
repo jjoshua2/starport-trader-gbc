@@ -10,6 +10,7 @@
 #include "achievement_save.h"
 #include "achievement_rank.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
+#include "frontier.h"
 #include "scenario_rules.h"
 #endif
 #endif
@@ -785,6 +786,8 @@ uint8_t st_save_name_used_slots(const volatile uint8_t *ram,const char *name) ST
 static uint8_t valid_hold(const STGame *g,const STAchievementState *a,uint16_t wins){
     uint8_t i,found=0u,ng=(a->mode || a->starting_budget>20u);
     if(g->ship_type>=ST_BUYABLE_SHIPS)return 0u;
+    if(!st_front_valid(g,wins) || (g->frontier.charter && a->mode))return 0u;
+    if(g->frontier.charter==F_SILENT)ng=1u;
     if(ng && (!wins || a->starting_budget>st_ach_max_budget(wins)))return 0u;
     for(i=0u;i<ST_SLOTS;i++)if(g->gadget[i]==ST_GADGET_SMUGGLER){
         if(found || !ng || i>=st_shiptypes[g->ship_type].gadget_slots)return 0u;
@@ -868,7 +871,7 @@ static uint8_t load_record(STGame *g,const volatile uint8_t *slot ST_LOAD_ACH_AR
 #ifdef ST_ACHIEVEMENT_REVIEW
      if(!valid_hold(g,decoded,read16(slot,(uint16_t)ST_SAVE_PROGRESS_OFFSET(0u)+4u)))return 0u;
      if(decoded->mode>3u || !st_scenario_valid(g->galaxy.scenario) ||
-        g->galaxy.scenario!=st_scenario_engine_rule(decoded->mode,decoded->modifier_mask))return 0u;
+        g->galaxy.scenario!=(g->frontier.charter==F_SILENT?ST_RULE_POLICE:st_scenario_engine_rule(decoded->mode,decoded->modifier_mask)))return 0u;
 #endif
     }
 #endif
@@ -1070,6 +1073,9 @@ static void write_best(volatile uint8_t *ram,uint8_t next,uint8_t previous,const
         for(i=0u;i<ST_SAVE_BEST_BYTES;i++)dst[i]=0u;
     }
     dst[0]=ST_BEST_NONE;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(g->frontier.charter)return;
+#endif
     if(g->difficulty>=ST_DIFFICULTIES || rule>=ST_BEST_RULES)return;
     if(g->game_over!=ST_CAREER_RETIRED && !(g->game_over==ST_CAREER_CHARTERED &&
         g->campaign.moon_bought && g->current==ST_EVENT_UTOPIA))return;
@@ -1174,7 +1180,7 @@ uint8_t st_save_store_profile_slots(volatile uint8_t *ram,const STGame *g,
     if(!valid_hold(g,achievement,previous==ST_SAVE_NO_SLOT?0u:
         read16(ram,(uint16_t)ST_SAVE_PROGRESS_OFFSET(previous)+4u)))return 0u;
     if(achievement->mode>3u || !st_scenario_valid(g->galaxy.scenario) ||
-       g->galaxy.scenario!=st_scenario_engine_rule(achievement->mode,achievement->modifier_mask))return 0u;
+       g->galaxy.scenario!=(g->frontier.charter==F_SILENT?ST_RULE_POLICE:st_scenario_engine_rule(achievement->mode,achievement->modifier_mask)))return 0u;
 #endif
 #endif
     ST_PROFILE_MARK(save_validated);

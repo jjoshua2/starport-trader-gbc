@@ -38,6 +38,17 @@ static void metric(uint8_t x,uint16_t value,uint16_t base,uint8_t compare){
 static void specs(const STGame *g,const STShipType *s,uint8_t hull,uint8_t compare){
     const STShipType *base=&st_shiptypes[g->ship_type];
     gotoxy(1u,10u);printf("CARGO");gotoxy(8u,10u);printf("FUEL");gotoxy(15u,10u);printf("HULL");
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_game_has_gadget(g,F_CRADLE)){
+        uint8_t slot,kept=0u,bays=s->cargo_bays;
+        for(slot=0u;slot<ST_SLOTS && kept<s->gadget_slots;slot++){
+            int8_t id=g->gadget[slot];
+            if(id==F_CRADLE){bays-=2u;break;}
+            if(id==ST_GADGET_FUEL_COMPACTOR || id>=F_SURVEY)++kept;
+        }
+        metric(0u,bays,base->cargo_bays-2u,compare);
+    }else
+#endif
     metric(0u,s->cargo_bays,base->cargo_bays,compare);
     metric(7u,s->fuel_tanks,base->fuel_tanks,compare);
     metric(14u,s->hull_strength,base->hull_strength,compare);
@@ -73,6 +84,14 @@ static void transfers(const STGame *g,uint8_t hull,uint8_t owned,uint8_t availab
          * Lightning is the unique shield name; compact only to preserve
          * that gap beside KEEP/SELL, retained counts or NO SLOT. */
         if(strlen(name)>=x)name=compact[i];
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(i==ST_EQUIP_GADGET && g->frontier.charter){
+            if(count>1u)name="Rare gear";
+            else if(st_game_has_gadget(g,F_SURVEY))name="Survey";
+            else if(st_game_has_gadget(g,F_CRADLE))name="Cradle -2";
+            else if(st_game_has_gadget(g,F_RIG))name="Salvage rig";
+        }
+#endif
         if(i==ST_EQUIP_WEAPON && x==12u)name="Morgan";
         st_text_append(row,0u,name);memcpy(row+x,choice,n);
         set_bkg_tiles(0u,y,20u,1u,row);

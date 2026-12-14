@@ -122,10 +122,17 @@ uint8_t st_ach_live_finish(STGame *g,STHighScores *scores,uint8_t ending) ST_ACH
     if(live_slot!=st_sram_selected_slot() || prepared)return 0u;
     /* Assisted and scenario careers must never displace classic scores.
      * The CRC writer independently publishes the NG+ result on first save. */
-    if(live.mode || live.starting_budget!=20u){
+    if(g->frontier.charter || live.mode || live.starting_budget!=20u){
         STHighScores ignored;
         st_scores_clear(&ignored);
         if(!st_career_finish(g,&ignored,ending))return 0u;
+        if(g->frontier.charter){
+            STFrontierRecord *r=&g->frontier.record;
+            uint8_t i=g->frontier.charter-1u;
+            int32_t points=st_career_points(g);
+            if(!(r->results&(1u<<i)) || points>r->best[i])r->best[i]=points;
+            r->results|=1u<<i;
+        }
         if(live.assignment.phase==ST_LEGACY_ACCEPTED || live.assignment.phase==ST_LEGACY_REPORT)
             live.assignment.phase=ST_LEGACY_EXPIRED;
         return 1u;
@@ -224,6 +231,9 @@ uint8_t st_ach_live_plunder(STGame *g,uint8_t good,uint16_t quantity) ST_ACH_BAN
 }
 static uint8_t legacy_safe(const STGame *g){
     return g && live_slot==st_sram_selected_slot() && !prepared && g->hull && !g->game_over && !g->encounter.active && !g->encounter.arrival_pending;
+}
+uint8_t st_front_legacy_busy(void) ST_ACH_BANKED {
+    return live.assignment.phase==ST_LEGACY_ACCEPTED || live.assignment.phase==ST_LEGACY_REPORT;
 }
 uint8_t st_ach_live_legacy_target(const STGame *g,uint8_t *report) ST_ACH_BANKED {
     if(!legacy_safe(g) || !live.assignment.read)return ST_SYSTEMS;

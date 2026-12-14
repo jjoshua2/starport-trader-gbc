@@ -49,7 +49,14 @@ int32_t st_price_from_standard(uint8_t good,uint8_t status,int32_t standard_pric
                               uint16_t first_roll,uint16_t second_roll);
 int32_t st_price_after_event(uint8_t good, STWorldMarket w,
                              uint16_t first_roll, uint16_t second_roll);
+#if defined(__SDCC) && defined(ST_ACHIEVEMENT_REVIEW) && defined(ST_PORT_PRICE_LOCAL)
+static inline int32_t st_sell_price(int32_t price, uint8_t criminal_below_dubious) {
+    if(price <= 0) return 0;
+    return criminal_below_dubious ? price * 90 / 100 : price;
+}
+#else
 int32_t st_sell_price(int32_t raw_price, uint8_t criminal_below_dubious);
+#endif
 #ifndef ST_STOCK_KERNEL_REFERENCE
 /* Preconditions: valid market/difficulty/roll and legal commodity. */
 uint8_t st_stock_for_allowed(const STGood *good,const STWorldMarket *world,

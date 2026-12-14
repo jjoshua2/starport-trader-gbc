@@ -329,6 +329,10 @@ void st_ach_observe(STAchievementState *s,const STGame *g) ST_ACH_BANKED {
         if(worth>=1000000L)st_ach_record(s,ST_ACH_MILLIONAIRE);
         if(fully_equipped(g))st_ach_record(s,ST_ACH_WELL_EQUIPPED);
     }
+#ifdef ST_ACHIEVEMENT_REVIEW
+    /* Discovery and event badges remain live, original clear badges do not. */
+    if(g->frontier.charter)return;
+#endif
     if(g->game_over==ST_CAREER_CHARTERED && g->campaign.moon_bought &&
        g->current==ST_EVENT_UTOPIA && g->difficulty<ST_DIFFICULTIES){
         if(s->starting_budget && !(s->career_models & ~3u))st_ach_record(s,ST_ACH_LOW_COST_MOON);

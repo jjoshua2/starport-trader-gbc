@@ -18,7 +18,7 @@
 /* Append only. ID 5 is still the quest reward in every save. */
 #define ST_GADGET_SMUGGLER 6u
 #define ST_HIDDEN_BAYS 2u
-#define ST_GADGETS 7u
+#define ST_GADGETS 10u
 #else
 #define ST_GADGETS 6u
 #endif

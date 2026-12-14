@@ -37,10 +37,10 @@ static inline uint8_t st_map_tech_code(const STGame *g,uint8_t world){
 enum { ST_QUEST_PIN_NONE=0, ST_QUEST_PIN_MOON=1, ST_QUEST_PIN_MEDICINE=2,
        ST_QUEST_PIN_JAREK=3, ST_QUEST_PIN_INVASION=4, ST_QUEST_PIN_WILD=5,
        ST_QUEST_PIN_REACTOR=6, ST_QUEST_PIN_MONSTER=7, ST_QUEST_PIN_DRAGONFLY=8,
-       ST_QUEST_PIN_EXPERIMENT=9, ST_QUEST_PIN_SURVEY=10 };
+       ST_QUEST_PIN_EXPERIMENT=9, ST_QUEST_PIN_SURVEY=10, ST_QUEST_PIN_FRONTIER=11 };
 /* Destinations explicitly revealed by the existing quest log. */
 #ifdef ST_ACHIEVEMENT_REVIEW
-#define ST_MAP_QUEST_MAX 10u /* nine campaign destinations plus one survey */
+#define ST_MAP_QUEST_MAX 11u /* original campaign, survey and Frontier */
 #else
 #define ST_MAP_QUEST_MAX 9u
 #endif
