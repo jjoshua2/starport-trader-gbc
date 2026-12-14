@@ -6,6 +6,40 @@
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
 
+## Rewards, hiring and tracked destinations (#511, #497, #495)
+
+Paid pirate victories show `Bounty +N cr` in the existing encounter or landed
+result row. The amount is the actual capped payment at the credit-write point,
+before any subsequent route or arrival expenses. It is transient presentation
+data: automatic combat publishes it only when the result is revealed, and
+cancelling a prepared round cannot announce or retain an uncommitted reward.
+Zero or ineligible payouts retain the ordinary victory notice. No extra
+confirmation, delay, reward rule or save field is introduced.
+
+An available hire's Personnel panel shows the ship's effective skills now
+and after hiring. It shares the actual calculation for the commander, other
+crew, equipment, difficulty and earned bonuses. Aboard crew and blocked offers
+retain explicitly labeled individual skills. Candidate pay includes its
+per-warp unit; the current total wage, identity, portrait, immediate Hire
+action and existing berth restrictions remain on the same screen. Hiring
+still has no upfront payment.
+
+Galaxy, Tech and Local use a dedicated tracked-target row with the complete
+world name and right-aligned distance, separated by a blank cell even at the
+catalog's maximum width. The selected route remains in its existing footer.
+An untracked or invalid goal restores the ordinary origin or Local legend;
+markers, fuel, fees and the existing cursor/cache paths are preserved.
+
+The focused native scripts are `emulator_bounty_feedback.py`,
+`emulator_mercenary_preview.py` and `emulator_tracked_names.py`. They exercise
+real controller actions with current-codec fixtures and compare accepted
+transactions, the complete game/RNG state and all four SRAM banks. The two
+long-name survey cases come from real generated and accepted legacy offers.
+CI keeps ordinary captures in `production-gameplay-feedback` and integrated
+captures in `build/achievement-bounty-feedback/`,
+`build/achievement-mercenary-preview/` and `build/achievement-tracked-names/`
+for both clock profiles. Physical acceptance remains on the release checklist.
+
 ## Decision guidance (#479, #489, #494)
 
 Encounter menus keep their action order while explaining weaponless Attack

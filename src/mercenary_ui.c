@@ -40,7 +40,7 @@ static void skill_meter(uint8_t row,uint8_t value){
     VBK_REG=VBK_TILES;
 }
 void st_draw_mercenary_roster(const STGame *g,uint8_t selected,uint8_t confirm,uint8_t feedback) ST_GAME_BANKED {
-    uint8_t id,offer=st_mercenary_offer(g),i,value;
+    uint8_t id,offer=st_mercenary_offer(g),i,value,after,preview;
     uint8_t hire_status=st_mercenary_hire_status(g,offer);
     if(!confirm && !selected && offer && hire_status!=ST_TRADE_OK)feedback=hire_status;
     set_bkg_palette(0u,1u,personnel_text);
@@ -64,13 +64,26 @@ void st_draw_mercenary_roster(const STGame *g,uint8_t selected,uint8_t confirm,u
     st_personnel_draw_portrait(id);
     st_personnel_draw_berths(3u,st_crew_occupied_berths(g),st_crew_capacity(g->ship_type),6u);
     if(id){
+        preview=(uint8_t)(!selected && hire_status==ST_TRADE_OK);
+        gotoxy(6u,9u);printf("%s",preview?"Ship now>hire":selected?"Crew skills":"Hire skills");
+        fill_bkg_rect_attributes(6u,9u,14u,1u,ST_UI_INFO);
+        VBK_REG=VBK_TILES;
         for(i=0u;i<4u;i++){
-            value=st_mercenary_skill(g,id,i);
             gotoxy(6u,10u+i);printf("%s",skill_labels[i]);
-            gotoxy(value<10u?14u:13u,10u+i);printf("%u",(unsigned)value);
-            skill_meter(10u+i,value);
+            if(preview){
+                value=st_game_effective_skill(g,i);after=st_game_skill_after_hire(g,id,i);
+                gotoxy(value<10u?15u:14u,10u+i);printf("%u",(unsigned)value);
+                gotoxy(16u,10u+i);putchar('>');
+                gotoxy(after<10u?18u:17u,10u+i);printf("%u",(unsigned)after);
+                if(after>value)fill_bkg_rect_attributes(17u,10u+i,2u,1u,ST_UI_GOOD);
+                VBK_REG=VBK_TILES;
+            }else{
+                value=st_mercenary_skill(g,id,i);
+                gotoxy(value<10u?14u:13u,10u+i);printf("%u",(unsigned)value);
+                skill_meter(10u+i,value);
+            }
         }
-        gotoxy(6u,14);printf("Pay: %u cr",(unsigned)st_mercenary_wage(g,id));
+        gotoxy(6u,14);printf("Pay %ucr/warp",(unsigned)st_mercenary_wage(g,id));
         fill_bkg_rect_attributes(6u,14u,14u,1u,ST_UI_CAUTION);
         VBK_REG=VBK_TILES;
     }else{

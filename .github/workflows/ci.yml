@@ -201,6 +201,21 @@ jobs:
         run: python scripts/emulator_voyage_risk.py build/starport-trader-preview.gbc build/career-replay-planner --output build/voyage-risk
       - name: Disclose ship-trade cargo and equipment consequences
         run: python scripts/emulator_ship_trade_disclosure.py build/starport-trader-preview.gbc build/career-replay-planner --output build/ship-trade-disclosure
+      - name: Show the actual pirate bounty at the committed result
+        run: python scripts/emulator_bounty_feedback.py --rom build/starport-trader-preview.gbc --planner build/career-replay-planner --output build/bounty-feedback
+      - name: Preview a mercenary hire's effective skills and recurring pay
+        run: python scripts/emulator_mercenary_preview.py build/starport-trader-preview.gbc build/career-replay-planner --output build/mercenary-preview
+      - name: Keep complete tracked world names separate from the selected route
+        run: python scripts/emulator_tracked_names.py build/starport-trader-preview.gbc build/career-replay-planner --output build/tracked-names
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-gameplay-feedback
+          path: |
+            build/bounty-feedback/
+            build/mercenary-preview/
+            build/tracked-names/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

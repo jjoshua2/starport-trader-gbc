@@ -148,6 +148,7 @@ def check_cancelled_wreck(rom, planner, names):
         rows = screen_lines(p)
         assert "Battle round: 1" in rows and "Enemy hull: 1" in rows, rows
         assert graphical_footer(p) != "A: Stop B: Stop" and "Opponent defeated" not in rows
+        assert not any("Bounty" in row for row in rows), "Cancelled round leaked its bounty"
         assert WIN_NOISE not in cancel.noise, "Cancelled round leaked explosion"
         assert trace.played == calls_before, "Consumed stop emitted a new result cue"
         assert not (p.memory[NR52] & (PULSE | NOISE))
@@ -159,7 +160,7 @@ def check_cancelled_wreck(rom, planner, names):
         revealed.action("a", 180)
         rows = screen_lines(p)
         assert "Battle round: 2" in rows and "Enemy hull: 0" in rows, rows
-        assert "Opponent defeated" in rows and "SALVAGE HOLD" in rows
+        assert "Bounty +450 cr" in rows and "SALVAGE HOLD" in rows
         assert revealed.win_audible, ("missing authorized explosion", revealed.noise)
         assert trace.played > calls_before
         trace.check()
@@ -177,7 +178,7 @@ def check_cancelled_wreck(rom, planner, names):
         assert trace.ended == 1, trace.ended
         rows = screen_lines(p)
         assert "Battle round: 2" in rows and "Enemy hull: 0" in rows, rows
-        assert "Opponent defeated" in rows and probe.win_audible, (rows, probe.noise)
+        assert "Bounty +450 cr" in rows and probe.win_audible, (rows, probe.noise)
         assert cartridge(p) == initial
         print("PASS: automatic authorized terminal round emits explosion; no intermediate SRAM write", flush=True)
 

@@ -564,7 +564,8 @@ def check_wreck(rom,planner,mode):
             if mode=="auto":
                 wait_for(p,lambda: "AUTO ATTACK" in screen_lines(p) and "Battle round: 1" in screen_lines(p) and "A: Stop B: Stop" in screen_lines(p))
                 assert p.memory[0xff40]&4 and sprite(14)[2]==168 and raw(p)==initial
-            wait_for(p,lambda: "Opponent defeated" in screen_lines(p) and
+            bounty="Bounty +%u cr" % ({"small":25,"medium":150}.get(mode,450))
+            wait_for(p,lambda: bounty in screen_lines(p) and
                 "> PASS" in screen_lines(p) and "SALVAGE HOLD" in screen_lines(p))
             p.tick(1,render=True)
             rows=screen_lines(p)
@@ -615,7 +616,7 @@ def check_skip_wreck(rom,planner):
         try:
             press(p,"a",1200)
             p.button_press("a");p.tick(2,render=False);p.button_release("a")
-            wait_for(p,lambda: "Opponent defeated" in screen_lines(p) and "> PASS" in screen_lines(p))
+            wait_for(p,lambda: "Bounty +450 cr" in screen_lines(p) and "> PASS" in screen_lines(p))
             assert p.memory[0xfe00+4*18+2]==207
             press(p,"b",1200)
             assert "SPACE ENCOUNTER" not in screen_lines(p),"Pass was swallowed by explosion"

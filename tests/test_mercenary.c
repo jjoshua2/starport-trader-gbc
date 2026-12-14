@@ -1,6 +1,7 @@
 /* Original named roster, skills, wages and persistence. */
 #include "mercenary.h"
 #include "crew.h"
+#include "campaign.h"
 #include "save_codec.h"
 #include "recovery.h"
 #include <assert.h>
@@ -8,6 +9,75 @@
 #include <string.h>
 static STGame g,old,loaded;
 static uint8_t ram[ST_SAVE_RAM_BANK_BYTES];
+static void preview_setup(uint8_t difficulty){
+    assert(st_game_new(&g,83837UL,difficulty));
+    g.credits=2000000UL;g.galaxy.systems[g.current].market.tech=7u;
+    assert(st_game_purchase_ship(&g,7u)==ST_TRADE_OK);
+    g.current=g.mercenaries.home[0];
+    /* Legal raw values from the named Alyssa example, held constant while
+     * independently exercising each difficulty and equipment combination. */
+    g.mercenaries.skills[0][0]=0x57u;g.mercenaries.skills[0][1]=0xa3u;
+}
+static void assert_preview(const uint8_t before[4],const uint8_t after[4]){
+    uint8_t i,id=st_mercenary_offer(&g);
+    uint32_t credits=g.credits,rng=g.galaxy.rng_state;
+    uint16_t wages=st_crew_wages(&g)+st_mercenary_wage(&g,id);
+    assert(id && st_mercenary_hire_status(&g,id)==ST_TRADE_OK);
+    old=g;
+    for(i=0u;i<4u;i++){
+        assert(st_game_effective_skill(&g,i)==before[i]);
+        assert(st_game_skill_after_hire(&g,id,i)==after[i]);
+    }
+    assert(!memcmp(&g,&old,sizeof(g)));
+    assert(st_mercenary_hire(&g,id)==ST_TRADE_OK);
+    for(i=0u;i<4u;i++)assert(st_game_effective_skill(&g,i)==after[i]);
+    assert(g.credits==credits && g.galaxy.rng_state==rng && st_crew_wages(&g)==wages);
+}
+static void test_skill_preview(void){
+    static const uint8_t before[5][4]={{6,6,6,6},{6,6,6,6},{5,5,5,5},{5,5,5,5},{4,4,4,4}};
+    static const uint8_t after[5][4]={{8,6,6,11},{8,6,6,11},{7,5,5,10},{7,5,5,10},{6,4,4,9}};
+    static const uint8_t hard_before[4]={8,8,5,8},hard_after[4]={10,8,5,13};
+    static const uint8_t impossible_before[4]={9,7,4,4},impossible_after[4]={11,7,4,9};
+    static const uint8_t strong[4]={15,10,10,13};
+    static const uint8_t capped_before[4]={11,6,9,9},capped_after[4]={16,11,12,14};
+    uint8_t i,id;
+    for(i=0u;i<5u;i++){
+        preview_setup(i);assert_preview(before[i],after[i]);
+    }
+    preview_setup(3u);
+    g.gadget[0]=ST_GADGET_NAVIGATING;g.gadget[1]=ST_GADGET_TARGETING;g.gadget[2]=ST_GADGET_AUTO_REPAIR;
+    assert_preview(hard_before,hard_after);
+    preview_setup(4u);
+    g.gadget[0]=ST_GADGET_NAVIGATING;g.gadget[1]=ST_GADGET_CLOAKING;g.gadget[2]=ST_GADGET_TARGETING;
+    assert_preview(impossible_before,impossible_after);
+    preview_setup(2u);
+    g.mercenaries.skills[1][0]=g.mercenaries.skills[1][1]=0xaau;
+    g.current=g.mercenaries.home[1];assert(st_mercenary_hire(&g,2u)==ST_TRADE_OK);
+    g.current=g.mercenaries.home[0];
+    g.gadget[0]=ST_GADGET_NAVIGATING;g.gadget[1]=ST_GADGET_CLOAKING;g.gadget[2]=ST_GADGET_AUTO_REPAIR;
+    assert_preview(strong,strong);
+    preview_setup(0u);
+    g.mercenaries.skills[0][0]=g.mercenaries.skills[0][1]=0xaau;
+    g.campaign_extra.jarek=2u;g.campaign_extra.jarek_location=ST_EVENT_NO_LOCATION;
+    g.services.crew_roles=1u<<ST_SKILL_TRADER;
+    g.gadget[0]=ST_GADGET_NAVIGATING;g.gadget[1]=ST_GADGET_CLOAKING;g.gadget[2]=ST_GADGET_AUTO_REPAIR;
+    assert(st_mercenary_wage(&g,1u)==120u);
+    assert_preview(capped_before,capped_after);
+    /* Blocked/invalid proposals never fabricate a usable crew slot. */
+    preview_setup(2u);g.credits=0u;g.debt=200000UL;
+    assert_preview(before[2],after[2]);
+    g.current=g.mercenaries.home[1];assert(st_mercenary_hire(&g,2u)==ST_TRADE_OK);
+    g.current=g.mercenaries.home[2];id=st_mercenary_offer(&g);old=g;
+    assert(st_mercenary_hire_status(&g,id)==ST_TRADE_NO_SLOT);
+    for(i=0u;i<4u;i++){
+        assert(st_game_skill_after_hire(&g,id,i)==st_game_effective_skill(&g,i));
+        assert(st_game_skill_after_hire(&g,0u,i)==st_game_effective_skill(&g,i));
+        assert(st_game_skill_after_hire(&g,ST_MERC_ZEETHIBAL+1u,i)==st_game_effective_skill(&g,i));
+    }
+    assert(st_game_skill_after_hire(&g,id,4u)==1u && st_game_skill_after_hire(0,id,0u)==1u);
+    assert(!memcmp(&g,&old,sizeof(g)));
+    puts("PASS: read-only hire skills equal actual hires across difficulties, gear, stronger crew, bonuses and caps");
+}
 static void test_hire_eligibility(void){
     uint8_t passenger,id=1u;
     for(passenger=0u;passenger<4u;passenger++){
@@ -67,6 +137,7 @@ int main(void){
     uint16_t wage;
     uint32_t rng,credits;
     test_hire_eligibility();
+    test_skill_preview();
     test_distribution();
     for(i=1;i<=16u;i++){
         assert(st_game_new(&g,(uint32_t)i*123457UL,2u));

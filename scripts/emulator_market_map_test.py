@@ -691,8 +691,8 @@ def check_map_header_width(build_rom,planner,directory):
 
     def galaxy_header(view):
         rows=screen_lines(p)
-        assert rows[1]=="Tarchannen T:Gemulon" and rows[2]==view,rows
-        assert map_attributes(p)[1][11:]==bytes([7])*9
+        assert rows[1]=="T: Gemulon".ljust(14)+f"{distance} pc" and rows[2]==view,rows
+        assert map_attributes(p)[1]==bytes([7])*20
 
     try:
         press(p,"a",settle=1200)
@@ -725,13 +725,13 @@ def check_map_header_width(build_rom,planner,directory):
             before=(region(p,0,0,20,18),map_attributes(p),p.screen.image.convert("RGB").tobytes())
             press(p,"start")
             # The full goal and independent distance use the thin font.
-            # Column 13 is the normal blank tile from the row clear,
-            # not the thin-font space used within the two text runs.
-            expected=f"Goal: Gemulon {distance} pc"
-            assert len(expected)==20 and expected[13]==" "
+            # Columns 10..13 are normal blank tiles from the row clear,
+            # not thin-font spaces within either text run.
+            expected="T: Gemulon".ljust(14)+f"{distance} pc"
+            assert len(expected)==20 and expected[10:14]=="    "
             thin_base=0 if os.environ.get("ST_LOCAL_RESIDENT_FONT_TEST")=="1" else 96
             tiles=[thin_base+ord(c)-32 for c in expected]
-            tiles[13]=0
+            tiles[10:14]=[0]*4
             actual=region(p,0,1,20,1)
             assert actual==[tiles],(expected,tiles,actual)
             assert map_attributes(p)[1]==bytes([4])*20
@@ -809,14 +809,14 @@ def check_local_chart(build_rom,planner,directory):
         press(p,"b");press(p,"b")
         open_hub_option(p,"GALAXY MAP")
         assert screen_lines(p)[2]=="GALAXY MAP SEL: View",screen_lines(p)
-        assert screen_lines(p)[1].endswith("T:Daled"),screen_lines(p)
+        assert screen_lines(p)[1]=="T: Daled".ljust(15)+"97 pc",screen_lines(p)
         layout=read_map_layout(p,planner)
         dx,dy,_,_=layout["Daled"]
         assert region(p,1,4,18,9)[dy][dx]==225
         assert map_attributes(p,1,4,18,9)[dy][dx]==7
         original=snapshot()
         frames=local_entry()
-        assert local_rows()[1].startswith("Goal: Daled") and local_rows()[1].endswith("97 pc"),local_rows()
+        assert local_rows()[1]=="T: Daled".ljust(15)+"97 pc",local_rows()
         attrs=map_attributes(p,1,2,18,13)
         assert all(row==bytes([14])*18 for row in attrs),attrs
         img=p.screen.image.convert("RGB")
@@ -1057,7 +1057,7 @@ def check_local_chart(build_rom,planner,directory):
         else:raise AssertionError(screen_lines(p))
         press(p,"a");press(p,"b");press(p,"b")
         open_hub_option(p,"GALAXY MAP");local_entry()
-        assert local_rows()[1].startswith("Goal: Utopia") and local_rows()[1].endswith("pc")
+        assert local_rows()[1].startswith("T: Utopia ") and local_rows()[1].endswith("pc")
         x,y,_=points["Utopia"]
         assert all(pixel_index(x+dx,y+dy)==3 for dx,dy in ((-5,0),(5,0),(0,-5),(0,5)))
         verify_markers()

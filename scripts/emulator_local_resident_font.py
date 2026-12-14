@@ -139,7 +139,7 @@ def run(rom,initial,fixture,target,expected=None,resident=False):
                 raw=p.memory[0,0x9804]
                 assert raw==(ord("/")-32)+(0 if resident else 96),(fixture,source,raw)
                 if resident:audit_font(p,fixture,"local",thin)
-                if target:assert local_rows(p)[1].startswith("Goal: "+target),local_rows(p)
+                if target:assert local_rows(p)[1].startswith("T: "+target+" "),local_rows(p)
                 actual=snapshot(p)
                 if expected is not None:assert actual==expected[index],(fixture,source)
                 assert len(hits)==prior+1,(fixture,source,"prepared raster was not used")

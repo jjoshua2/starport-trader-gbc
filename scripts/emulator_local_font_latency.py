@@ -72,7 +72,7 @@ def exercise(rom,initial,target,expected=None,candidate=False):
                     assert (p.memory[0xff70]&7)<=1,(label,"stack bank not restored")
                     assert p.memory[0xff55]&0x80,(label,"DMA left active")
                 if local and target:
-                    assert local_rows(p)[1].startswith("Goal: "+target),local_rows(p)
+                    assert local_rows(p)[1].startswith("T: "+target+" "),local_rows(p)
                 if expected is not None:
                     assert glyphs==expected[index][2],(label,"font pattern changed")
                 assert protected_wram(p,marker_tail)==guards,(label,"unrelated WRAM changed")

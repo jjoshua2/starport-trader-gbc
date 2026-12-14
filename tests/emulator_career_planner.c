@@ -31,6 +31,9 @@
 #include "encounter_guidance_fixture.h"
 #include "voyage_risk_fixture.h"
 #include "ship_disclosure_fixture.h"
+#include "mercenary_preview_fixture.h"
+#include "bounty_feedback_fixture.h"
+#include "tracked_names_fixture.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -1365,6 +1368,9 @@ int main(int argc, char *argv[]) {
     { int result=st_test_encounter_guidance_command(argc,argv);if(result>=0)return result; }
     { int result=st_test_voyage_risk_command(argc,argv);if(result>=0)return result; }
     { int result=st_test_ship_disclosure_command(argc,argv);if(result>=0)return result; }
+    { int result=st_test_mercenary_preview_command(argc,argv);if(result>=0)return result; }
+    { int result=st_test_bounty_command(argc,argv);if(result>=0)return result; }
+    { int result=st_test_tracked_names_command(argc,argv);if(result>=0)return result; }
     uint8_t earn_moon=(uint8_t)(argc==2 && !strcmp(argv[1],"--earn-moon"));
     uint8_t navigate_moon=(uint8_t)(argc==2 && !strcmp(argv[1],"--moon-route"));
     uint8_t read_progress=(uint8_t)(argc==2 && !strcmp(argv[1],"--profile-progress"));
