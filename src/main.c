@@ -1169,6 +1169,14 @@ static void press_trade_and_travel(uint8_t key){
         }
     }else if(st_main_page==PAGE_AVERAGE){
         if(key & J_B)st_main_page=PAGE_WARP;
+        else if(key & (J_UP|J_DOWN)){
+            uint8_t previous=st_main_target;
+            choose_target((key & J_UP)?0u:1u);
+            if(st_main_target==previous)return;
+            /* The new destination needs fresh quotes and a fresh voyage
+             * review; keep the comparison and navigation modes intact. */
+            st_main_warp_error=ST_TRADE_OK;
+        }
         else if(key & (J_A|J_LEFT|J_RIGHT)){
             st_main_average_difference^=1u;st_main_game.preferences^=ST_PREF_PRICE_DIFF;mark_dirty();
             st_update_average_prices(&st_main_game,st_main_average_difference);
@@ -1383,7 +1391,7 @@ static uint8_t repeat_mask(void){
        (st_main_page==PAGE_FLIGHT_OPTIONS && st_main_flight_option==ST_PREF_COUNT) ||
        st_main_page==PAGE_MAP)
         return J_UP|J_DOWN|J_LEFT|J_RIGHT;
-    if(st_main_page==PAGE_HUB || st_main_page==PAGE_MARKET ||
+    if(st_main_page==PAGE_HUB || st_main_page==PAGE_MARKET || st_main_page==PAGE_AVERAGE ||
        st_main_page==PAGE_SERVICE || st_main_page==PAGE_SHIP || st_main_page==PAGE_SHIP_LIST || st_main_page==PAGE_SLOT_SELECT ||
        st_main_page==PAGE_CREW || st_main_page==PAGE_FLIGHT_OPTIONS || st_main_page==PAGE_QUEST_LOG || st_main_page==PAGE_TRACK ||
        (st_main_page==PAGE_ROSTER && !st_main_roster_confirm) || (st_main_page==PAGE_NEWS && st_main_game.news_paid))

@@ -6,6 +6,31 @@
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
 
+## Average-price destination browsing (#490)
+
+Average Prices accepts Up/Down and held directions to browse the same
+destinations, in the same order, as the map. Current fuel, directed wormholes
+and the selected singularity mode determine eligibility. The `U/D:World`
+hint fits beside the current port name. A or Left/Right retains the existing
+estimate/difference toggle, and browsing keeps the selected price mode.
+B opens warp confirmation for the destination currently displayed.
+
+Only a real destination change clears the previous target's warning and
+rebuilds the ten cached estimates, resource label and comparison markers.
+An unchanged target or price-mode toggle preserves the warning. The existing
+visited-world rules still hide undiscovered resources; browsing does not
+travel, trade or alter the career. No new save state or pricing model is used.
+
+Run `python scripts/emulator_average_browse.py ROM PLANNER --output DIR` for
+controller coverage of ordinary and wormhole destinations, wrap in both
+directions, held input, singularity mode, all ten estimates, unknown resources,
+warning retention/reset and the correct Back/confirm destination. The
+regression also compares the direct controls with the previous map route,
+counts presses and checks unchanged game data and SRAM. CI runs it on the
+ordinary cartridge and both integrated clock configurations.
+Captures use `build/average-browse/` in `production-average-browse` and
+`build/achievement-average-browse/` within the integrated artifacts.
+
 ## Distinct quest identities at shared destinations (#481)
 
 The Quest Log tracks each objective independently, including a campaign
@@ -545,7 +570,7 @@ The counter shipped in #432. Hardware contrast is unverified.
 
 ## Menu and travel performance
 
-Compared the full-size double-speed ROM with `1016522` in PyBoy. Each frame is about 16.7 ms. Timings include the final background tiles, color attributes and native pixels. The nine warp routes used reduced motion and included one quiet landing and eight encounters.
+Historical comparison of the full-size double-speed ROM with `1016522` in PyBoy. Each frame is about 16.7 ms. Timings include the final background tiles, color attributes and native pixels. The nine warp routes used reduced motion and included one quiet landing and eight encounters.
 
 | Controller action | Before (frames) | After (frames) |
 | --- | ---: | ---: |
@@ -562,9 +587,9 @@ Compared the full-size double-speed ROM with `1016522` in PyBoy. Each frame is a
 
 In that nine-quest replay, eight Down taps at six frames pressed and six released advanced four places before the change and all eight afterward. Both directions also passed at five frames pressed and five released across six starting offsets. Four-frame presses with four-frame gaps could still miss a page-turn input; the follow-up below resolves that measured limitation. Blocked quest and newspaper steps leave the page intact. Fresh Shipyard entry still costs 12–13 frames.
 
-The log keeps the current page's revealed targets, the price screen keeps ten quotes until exit, and the Shipyard reuses only intact graphics. These use 27 additional bytes of working RAM in total. The cartridge save format is unchanged. The standard-price calculation uses bounded 16-bit discounts and preserves each original rounding step. All 88,400 valid combinations matched the 32-bit reference. The 32 new-career records and nine post-warp cartridges matched the baseline byte for byte. Mean new-career time fell from 1.206 to 1.158 seconds.
+The log keeps the current page's revealed targets, the price screen caches ten quotes for the selected destination and now rebuilds them on destination changes (#490), and the Shipyard reuses only intact graphics. At this historical checkpoint, these optimizations used 27 additional bytes of working RAM in total. The cartridge save format is unchanged. The standard-price calculation uses bounded 16-bit discounts and preserves each original rounding step. All 88,400 valid combinations matched the 32-bit reference. The 32 new-career records and nine post-warp cartridges matched the baseline byte for byte. Mean new-career time fell from 1.206 to 1.158 seconds.
 
-The campaign, market/map and layout tests exercise repeated inputs and returns. To compare complete price screens, saved mode and timings, run `ST_TEST_ALWAYS_DOUBLE_SPEED=1 python scripts/emulator_average_prices.py build/starport-trader-preview.gbc BASELINE.gbc build/career-replay-planner` with the full-size baseline above. For two `CLOCK_POLICY=loading-only` builds, set `ST_TEST_ALWAYS_DOUBLE_SPEED=0`. Price toggles in that diagnostic configuration fell from 21–41 frames to 2–3. Physical Chromatic testing remains open.
+The campaign, market/map and layout tests exercise repeated inputs and returns. The `emulator_average_prices.py` whole-display comparison against `1016522` is historical: #490 adds the `U/D:World` hint, so the current display intentionally differs. For matching historical layouts, the comparison command is `ST_TEST_ALWAYS_DOUBLE_SPEED=1 python scripts/emulator_average_prices.py CANDIDATE.gbc BASELINE.gbc build/career-replay-planner`. For two `CLOCK_POLICY=loading-only` builds, set `ST_TEST_ALWAYS_DOUBLE_SPEED=0`. Price toggles in that diagnostic configuration fell from 21–41 frames to 2–3. Use `emulator_average_browse.py` above for current destination-browsing coverage. Physical Chromatic testing remains open.
 
 For the 512 KiB development build, the six unchanged bank 14 modules from `1016522` totaled 16,610 bytes against a 16,384-byte limit. Placing the quantity dialog in bank 31 leaves 2,918 bytes free in bank 14 and 8,442 in bank 31. The resulting compact ROM passed bank and header checks, all ten buy and sell panels, quest navigation and the emulator smoke test. The full-size ROM stayed byte-identical across this placement change.
 
