@@ -20,7 +20,7 @@ The audition kit is now part of the same tooling change as the offline/CI audio 
 
 ### Police audition
 
-In `scenarios/13-police`, the commander has 99 credits and one unit of Blasters. Select **OFFER BRIBE** and press A twice. Listen for the denial when the 500-credit bribe fails. Select **ALLOW INSPECTION** and press A. The screen shows `Fine 250 cr` and `A ACCEPT? B CANCEL`. Press B to cancel, then A to reopen the warning. The seizure alert should sound only when you press A again to accept. The audio atlas records that final press for the fine clip. A clean inspection still takes one press.
+In `scenarios/13-police`, the commander has 99 credits and one unit of Blasters. Select **OFFER BRIBE**. The 500-credit quote immediately shows `Not enough credits`; press A once to hear the denial without opening a confirmation. Select **ALLOW INSPECTION** and press A. The screen shows `Fine 250 cr` with `A: Inspect` and `B: Cancel`. Press B to cancel, then A to reopen the warning. The seizure alert should sound only when you press A again to accept. The audio atlas records that final press for the fine clip. A clean inspection still takes one press.
 
 ### Earlier bribe confirmation check (#402)
 

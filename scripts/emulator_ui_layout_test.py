@@ -521,8 +521,9 @@ def check_rare_transfers(p, out):
     press(p, "down")
     press(p, "a")
     rows = screen_lines(p)
-    assert rows[1] == "Wasp" and rows[16] == "L/R: Keep or sell", rows
-    assert [row.split() for row in rows[10:12]] == [["Laser","KEEP"],["Shield","KEEP"]], rows
+    assert rows[1] == "Wasp" and rows[0] == "CONFIRM TRADE   L/R", rows
+    assert rows[10:12] == ["Morgan's laser  KEEP","Lightning       KEEP"], rows
+    assert rows[16] == "Cargo/rest gear sold", rows
     p.screen.image.save(out/"ship-rare-keep.png")
     press(p, "right")
     sell = screen_lines(p)
@@ -533,7 +534,8 @@ def check_rare_transfers(p, out):
     press(p, "down")
     press(p, "a")
     forced = screen_lines(p)
-    assert forced[1] == "Flea" and forced[16] == "No slot = sold", forced
+    assert forced[1] == "Flea" and forced[0] == "CONFIRM TRADE", forced
+    assert forced[16] == "Cargo/rest gear sold", forced
     assert all(row.endswith("NO SLOT") for row in forced[10:12]), forced
     p.screen.image.save(out/"ship-rare-no-slot.png")
     press(p, "b")

@@ -26,6 +26,7 @@
 #include "experiment.h"
 #include "bank_rules.h"
 #include "scenario_rules.h"
+#include "public_activity.h"
 
 /* Render in this ROM bank; never return a bank-local string pointer to
  * a caller in the Navigator bank. Longest label plus prefix is 20 cells. */
@@ -84,7 +85,6 @@ void st_draw_port_report(const STGame *game) __banked {
     /* Palm Global.c TechLevel and Activity tables. Keep numeric indices
      * as well as the original meaning; shorten only to fit 20 columns. */
     static const char *const tech[]={"Pre-agri.","Agricultural","Medieval","Renaissance","Early ind.","Industrial","Post-ind.","Hi-tech"};
-    static const char *const activity[]={"Absent","Minimal","Few","Some","Moderate","Many","Abundant","Swarms","Extreme"};
     uint8_t good;
     uint8_t stocked = 0u,notice_color=0u,debt_color=0u;
     uint8_t reactor=game->cargo_quests.reactor;
@@ -115,8 +115,8 @@ void st_draw_port_report(const STGame *game) __banked {
     gotoxy(1u,8u);printf("POLICE");
     gotoxy(11u,8u);printf("PIRATES");
     /* The full ten-character activity descriptions fit each half. */
-    gotoxy(0u,9u);printf("%u %s",(unsigned)police,activity[police]);
-    gotoxy(10u,9u);printf("%u %s",(unsigned)pirates,activity[pirates]);
+    gotoxy(0u,9u);printf("%u %s",(unsigned)police,st_public_activity[police]);
+    gotoxy(10u,9u);printf("%u %s",(unsigned)pirates,st_public_activity[pirates]);
     gotoxy(0u,11u);printf("Blasters");
     gotoxy(government->blasters_ok?18u:17u,11u);printf("%s",government->blasters_ok?"OK":"Ban");
     gotoxy(0u,12u);printf("Alien Crystals");

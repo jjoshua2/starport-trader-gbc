@@ -195,6 +195,21 @@ jobs:
         run: python scripts/emulator_service_availability.py build/starport-trader-preview.gbc build/career-replay-planner --output build/service-availability
       - name: Explain blocked campaign pickup and reward prerequisites
         run: python scripts/emulator_campaign_availability.py build/starport-trader-preview.gbc build/career-replay-planner --output build/campaign-availability
+      - name: Explain encounter action restrictions before confirmation
+        run: python scripts/emulator_encounter_guidance.py build/starport-trader-preview.gbc build/career-replay-planner --output build/encounter-guidance
+      - name: Show public destination activity and carried cargo trade bans
+        run: python scripts/emulator_voyage_risk.py build/starport-trader-preview.gbc build/career-replay-planner --output build/voyage-risk
+      - name: Disclose ship-trade cargo and equipment consequences
+        run: python scripts/emulator_ship_trade_disclosure.py build/starport-trader-preview.gbc build/career-replay-planner --output build/ship-trade-disclosure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-gameplay-guidance
+          path: |
+            build/encounter-guidance/
+            build/voyage-risk/
+            build/ship-trade-disclosure/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

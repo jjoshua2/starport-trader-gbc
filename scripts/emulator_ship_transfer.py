@@ -69,15 +69,13 @@ def check_review(p, name, count, capacity, keep, cash, output):
     rows = screen_lines(p)
     p.screen.image.save(output)
     assert rows[0].startswith("CONFIRM TRADE") and rows[1] == name, rows
-    want = ["Shield", "KEEP", f"{capacity}/{count}"] if keep else ["Shield", "SELL"]
-    assert rows[10].split() == want, ("Wrong rare-shield transfer", want, rows)
+    want = f"Lightning   KEEP {capacity}/{count}" if keep else "Lightning       SELL"
+    assert rows[10] == want, ("Wrong rare-shield transfer", want, rows)
     assert not rows[11] and not rows[12], "Transfer label overflowed into another row"
     assert field(rows[14], "Cash:") == cash
-    if capacity < count:
-        assert rows[15] == "Some gear sold", rows
-    else:
-        assert field(rows[15], "After:") == cash - quote(rows)
-    assert rows[16:] == ["L/R: Keep or sell", "A: Confirm B: Cancel"], rows
+    assert field(rows[15], "After:") == cash - quote(rows)
+    assert rows[0] == "CONFIRM TRADE   L/R", rows
+    assert rows[16:] == ["Other gear sold", "A: Confirm B: Cancel"], rows
     assert_speed(p)
     return quote(rows)
 

@@ -8,6 +8,7 @@ import subprocess
 import sys
 from emulator_defeat_test import boot, press, screen_lines, open_hub_option
 from emulator_interrupted_save import cartridge
+from emulator_port_test import GOVERNMENT_NAMES
 
 GROUPS=(0,1,0,0,1,4,0,3,3,2,3,2,0,0,0,4,2)
 # Retain the nine reviewed native captures and cover every remaining
@@ -59,15 +60,17 @@ def capture(rom,planner,tech,accent,out,*,finish="b"):
             else:raise AssertionError("reachable variant missing")
             press(p,"a")
             rows=screen_lines(p)
-            # The native terminal moved tech/government to row 5;
-            # legacy cartridges still use row 6. Identify the layout
+            # Public baseline review combines T# and government at row4;
+            # earlier terminals use row5 or6. Identify the layout
             # from its real header, then require the exact destination
             # and public technology index in its declared cells.
-            new_layout=rows[0].startswith("NAVIGATOR") and rows[10]=="VOYAGE COSTS"
-            tech_row=5 if new_layout else 6
-            fields=rows[tech_row].split()
-            assert rows[3]==f"Target: {target}" and fields==[
-                "Tech",str(tech),"Govt",str(layout[target][1])],rows
+            new_layout=rows[0].startswith("NAVIGATOR") and rows[10] in ("VOYAGE COSTS","KNOWN QUEST TARGET")
+            assert rows[3]==f"Target: {target}",rows
+            if rows[5]=="Police/Pirates base":
+                assert rows[4]==f"T{tech} {GOVERNMENT_NAMES[layout[target][1]]}",rows
+            else:
+                fields=rows[5 if new_layout else 6].split()
+                assert fields==["Tech",str(tech),"Govt",str(layout[target][1])],rows
             p.button_press("a")
             for frames in range(1,121):
                 p.tick(1,render=False)

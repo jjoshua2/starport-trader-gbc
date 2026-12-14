@@ -18,7 +18,8 @@ static const char *const actions[ST_CTL_COUNT]={
     "Hire","Confirm","No","Toggle","Trade","Accept","OK","Next","Close","Title","Done",
     "Warp","Jump","Leave","Exit","Market","Quantity","Map","Route","Service","Attack","Retreat","Stop",
     "Track","Untrack","Retire","Rankings","Install pod",
-    "Insure","End policy","Compare","Change","Special","Retry","Discard","Manage","Reset"
+    "Insure","End policy","Compare","Change","Special","Retry","Discard","Manage","Reset",
+    "Pass","Inspect","Bribe","Surrender","Pay","Salvage","Board","Give","Meet","Drink"
 };
 static void load_caps(void){
     VBK_REG=VBK_TILES;

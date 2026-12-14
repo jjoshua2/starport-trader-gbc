@@ -795,11 +795,22 @@ static void press_flight(uint8_t key){
                     if(i==ST_ENC_ACTION_NO_SHORTCUT){st_audio_play(ST_AUDIO_DENIED);return;}
                     act=ST_ENC_ACTION_ATTACK;
                 }
-                if(st_game_encounter_needs_confirmation(&st_main_game,act)){
-                    st_main_enc_confirm=act+1u;
-                    for(i=0u;i<count;i++)if(actions[i]==act){st_main_enc_choice=i;break;}
-                    draw();return;
-                }
+            }
+            /* Recheck the actual action, including a pending confirmation.
+             * Disabled choices retain their position; never dispatch a new
+             * action merely because a contact's posture changed. */
+            i=st_game_encounter_action_index(actions,count,act);
+            if(i==ST_ENC_ACTION_NO_SHORTCUT){st_main_enc_confirm=0u;draw();return;}
+            if(st_game_encounter_action_status(&st_main_game,act)!=ST_ENC_READY){
+                st_main_enc_choice=i;st_main_enc_confirm=0u;
+                st_main_enc_feedback=ST_ENC_OUTCOME_INVALID;
+                st_audio_play(ST_AUDIO_DENIED);
+                st_draw_encounter_menu(&st_main_game,st_main_enc_feedback,&st_main_enc_choice,&st_main_enc_good,0u,1u);
+                return;
+            }
+            if(!st_main_enc_confirm && st_game_encounter_needs_confirmation(&st_main_game,act)){
+                st_main_enc_confirm=act+1u;st_main_enc_choice=i;
+                draw();return;
             }
             st_main_enc_confirm=0u;
             if((act==ST_ENC_ACTION_JETTISON || act==ST_ENC_ACTION_PLUNDER) && st_game_encounter_select_good(&st_main_game,act,1u,0u,&st_main_enc_good)){

@@ -35,7 +35,7 @@ from tempfile import TemporaryDirectory
 
 from pyboy import PyBoy
 from emulator_interrupted_save import cartridge
-from emulator_defeat_test import screen_lines, read_hub_fuel
+from emulator_defeat_test import screen_lines, read_hub_fuel, graphical_footer, encounter_confirmation
 
 SAVE_SETTLE = 520
 OUT = Path("build/smoke")
@@ -171,7 +171,7 @@ def press_a_confirm(emulator, notice=None, tries=3):
         press(emulator, "a", 180)
         for _ in range(10):
             rows = screen_lines(emulator)
-            if rows[12].endswith("B CANCEL"):
+            if encounter_confirmation(emulator):
                 # The original bribe flow asks before spending credits.
                 break
             if notice and any(notice in row for row in rows):
@@ -844,13 +844,13 @@ def decline_orbital_trade(emulator, case, mode):
 # Actual on-cartridge choices, warning lines, result notice and saved hub state.
 WARNINGS = {
     "surrender": ("SURRENDER CARGO", "Cargo at risk", "Allow plunder?",
-                  "START SAVE", "Cargo surrendered", (1000, 0)),
+                  "Start: Save", "Cargo surrendered", (1000, 0)),
     "blackmail": ("PAY RANSOM", "Ransom: 500 cr", "Paid from credits",
-                  "START SAVE", "Ransom paid/owed", (500, 0)),
+                  "Start: Save", "Ransom paid/owed", (500, 0)),
     "blackmail-poor": ("PAY RANSOM", "Ransom: 500 cr", "Debt: +400 cr",
-                       "START SAVE", "Ransom paid/owed", (0, 0)),
+                       "Start: Save", "Ransom paid/owed", (0, 0)),
     "inspect-reactor": ("ALLOW INSPECTION", "Reactor confiscated", "No fine or arrest",
-                        "START SAVE", "Cargo confiscated", (1000, 0)),
+                        "Start: Save", "Cargo confiscated", (1000, 0)),
     "customs-reactor": ("SURRENDER TO LAW", "Jail 30 days", "Fine 500 cr",
                         "Reactor lost", "Arrested by police", (500, 0)),
     # 10,000 inspection + 67,000 arrest + 3,350 Wild surcharge.
@@ -859,9 +859,9 @@ WARNINGS = {
     "yield": ("SURRENDER TO LAW", "Jail 42 days", "Fine 4500 cr",
               "Ship will be sold", "Arrested by police", (5500, 0)),
     "artifact": ("GIVE ARTIFACT", "Lose the artifact", "Delivery canceled",
-                 "START SAVE", "Artifact lost", (1000, 0)),
+                 "Start: Save", "Artifact lost", (1000, 0)),
     "bribe-poor": ("ALLOW INSPECTION", "Lose Blasters", "Fine 250 cr",
-                   "START SAVE", "Cargo confiscated", (0, 0)),
+                   "Start: Save", "Cargo confiscated", (0, 0)),
 }
 
 
@@ -870,12 +870,15 @@ def confirm_warning(emulator, case):
     before = cartridge(emulator)
     contact = screen_lines(emulator)[:10]
     rows = select_option(emulator, action)
-    assert rows[10:13] == [first, second, "A ACCEPT? B CANCEL"] and rows[17] == footer, (case, rows)
+    label = {"ALLOW INSPECTION": "Inspect", "SURRENDER CARGO": "Surrender", "PAY RANSOM": "Pay",
+             "SURRENDER TO LAW": "Surrender", "GIVE ARTIFACT": "Give"}[action]
+    assert rows[10:13] == [first, second, footer], (case, rows)
+    assert graphical_footer(emulator) == f"A: {label} B: Cancel", (case, rows)
     assert cartridge(emulator) == before
     shot(emulator, f"enc-warning-{case}.png")
     press(emulator, "b", 180)
     canceled = screen_lines(emulator)
-    assert canceled[:10] == contact and "B CANCEL" not in canceled[12], (case, canceled)
+    assert canceled[:10] == contact and not encounter_confirmation(emulator), (case, canceled)
     assert (action, True) in encounter_options(emulator) and cartridge(emulator) == before
     press(emulator, "a", 180)
     assert screen_lines(emulator) == rows and cartridge(emulator) == before
@@ -929,13 +932,13 @@ def fixture_matrix(build_rom, planner):
                     # SELECT opens the dangerous-action warning, not combat.
                     before = bytes(emulator.memory[0, 0xA000:0xBFFF])
                     press(emulator, "select", 180)
-                    assert "A ATTACK? B CANCEL" in screen_lines(emulator)
+                    assert encounter_confirmation(emulator, "Attack")
                     press(emulator, "b", 180)
-                    assert "A ATTACK? B CANCEL" not in screen_lines(emulator)
+                    assert not encounter_confirmation(emulator, "Attack")
                     assert before == bytes(emulator.memory[0, 0xA000:0xBFFF])
                     assert "Battle round: 0" in screen_lines(emulator)
                     press(emulator, "b", 180)
-                    assert "A FLEE? B CANCEL" in screen_lines(emulator)
+                    assert encounter_confirmation(emulator, "Retreat")
                     press(emulator, "b", 180)
                     assert before == bytes(emulator.memory[0, 0xA000:0xBFFF])
                     do_inspect(emulator)
@@ -946,8 +949,9 @@ def fixture_matrix(build_rom, planner):
                 elif case in WARNINGS:
                     if case == "bribe-poor":
                         # Denial must leave the contraband intact.
-                        rows = select_option(emulator, "OFFER BRIBE", notice="Action unavailable")
-                        assert "Action unavailable" in rows and "Cost: 500 cr" in rows, rows
+                        rows = select_option(emulator, "OFFER BRIBE", notice="Not enough credits")
+                        assert "Not enough credits" in rows and "Cost: 500 cr" in rows, rows
+                        assert graphical_footer(emulator)=="B: Retreat" and not encounter_confirmation(emulator)
                     if case == "yield":
                         # Saving the warning persists the unresolved contact.
                         rows = select_option(emulator, "SURRENDER TO LAW")
@@ -957,7 +961,7 @@ def fixture_matrix(build_rom, planner):
                         emulator = boot(rom)
                         press(emulator, "a", 1200)
                         rows = screen_lines(emulator)
-                        assert "SPACE ENCOUNTER" in rows and "B CANCEL" not in rows[12], rows
+                        assert "SPACE ENCOUNTER" in rows and not encounter_confirmation(emulator), rows
                     expected = confirm_warning(emulator, case)
                 else:
                     direction, price, good = do_trade(emulator)

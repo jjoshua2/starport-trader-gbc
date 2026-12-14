@@ -126,13 +126,17 @@ void st_draw_encounter_menu(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *
     uint8_t i;
     const STEncounterSession *enc=&g->encounter.session;
     const char *notice=encounter_notice(feedback);
-    uint8_t actions[4],count=st_game_encounter_options(g,actions,good),action;
+    uint8_t actions[4],count=st_game_encounter_options(g,actions,good),action,status,attack;
     if(partial)fill_bkg_rect(0,10,20,8,0u);
     fill_bkg_rect_attributes(0u,10u,20u,8u,4u);
     VBK_REG=VBK_TILES;
     if(feedback==ST_ENC_OUTCOME_STILL_FIGHTING && last_pause)notice=pause_text(last_pause);
     if(*choice>=count)*choice=0u;
     action=actions[*choice];
+    status=st_game_encounter_action_status(g,action);
+    attack=(uint8_t)(st_game_encounter_action_status(g,ST_ENC_ACTION_ATTACK)==ST_ENC_READY);
+    if(status==ST_ENC_NO_WEAPONS)notice="No weapons installed";
+    else if(status==ST_ENC_NO_CREDITS)notice="Not enough credits";
     if(enc->hostile && enc->phase==ST_ENC_ACTIVE && g->encounter.kind<ST_ENC_MARIE)
         shield_line(g,feedback==ST_ENC_OUTCOME_STILL_FIGHTING?last_loss:UINT16_MAX);
     gotoxy(0,11);
@@ -163,24 +167,24 @@ void st_draw_encounter_menu(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *
     if(!confirm && notice){gotoxy(0,12);printf("%s",notice);}
     for(i=0;i<count;i++){
         gotoxy(0,(uint8_t)(13u+i));printf("%c %s",i==(*choice)?'>':' ',
+            actions[i]==ST_ENC_ACTION_ATTACK && !attack?"ATTACK (unarmed)":
             actions[i]==ST_ENC_ACTION_SURRENDER && !st_game_hold(g)?"PAY RANSOM":enc_action_names[actions[i]]);
     }
     fill_bkg_rect_attributes(0u,11u,20u,1u,0u);
-    fill_bkg_rect_attributes(0u,13u+*choice,20u,1u,5u);
+    fill_bkg_rect_attributes(0u,13u+*choice,20u,1u,status==ST_ENC_READY?5u:7u);
     VBK_REG=VBK_TILES;
     /* While a decision is pending B cancels. Never label it FLEE or AUTO. */
     if(confirm){st_draw_encounter_confirmation(g,confirm-1u);return;}
-    action=st_game_encounter_back_action(actions,count);
-    gotoxy(0,17);
-    if((g->preferences&ST_PREF_CONTINUOUS) && enc->hostile && enc->phase==ST_ENC_ACTIVE &&
-       !enc->opponent_fleeing && !enc->opponent_surrendered)
-        printf("%s",action==ST_ENC_ACTION_FLEE?"A ONCE SEL/B AUTO":"A ONCE SEL AUTO");
-    else printf("%s",action==ST_ENC_ACTION_IGNORE ? "A OK B PASS ST SAVE" :
-        action==ST_ENC_ACTION_FLEE ? "A OK B FLEE ST SAVE" : "A OK ST SAVE");
-    set_bkg_tile_xy(0u,17u,ST_CTL_A_TILE);
-    if(action!=ST_ENC_ACTION_IGNORE && action!=ST_ENC_ACTION_FLEE)return;
-    if(!((g->preferences&ST_PREF_CONTINUOUS) && enc->hostile && enc->phase==ST_ENC_ACTIVE &&
-       !enc->opponent_fleeing && !enc->opponent_surrendered))set_bkg_tile_xy(5u,17u,ST_CTL_B_TILE);
+    if(!notice){
+        gotoxy(0u,12u);
+        /* The four-choice menu leaves one secondary row. SEL/Atk are
+         * compact here; the selected action and A prompt spell Attack.
+         * Never promise repetition: safety/posture may stop the next round. */
+        printf(attack && st_game_encounter_action_index(actions,count,ST_ENC_ACTION_ATTACK)!=ST_ENC_ACTION_NO_SHORTCUT?
+            "SEL:Atk  Start:Save":"Start: Save");
+    }
+    st_ui_action_footer(status==ST_ENC_READY?st_encounter_action_control(g,action):ST_CTL_NONE,
+        st_encounter_action_control(g,st_game_encounter_back_action(actions,count)),0x84u);
 }
 
 void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
@@ -334,7 +338,7 @@ uint8_t st_auto_poll(STGame *g,uint8_t act,uint8_t keys,uint8_t hit,
     if(auto_feedback==ST_ENC_OUTCOME_STILL_FIGHTING)publish_auto_hud(g);
     else{
         fill_bkg_rect(0,17,20,1,0u);
-        gotoxy(0,17);printf("RESOLVING ROUND");
+        gotoxy(0,17);printf("Resolving round");
     }
     return ST_AUTO_REVEAL;
 }
@@ -344,7 +348,7 @@ void st_draw_auto_controls(const STGame *g,uint8_t action) ST_GAME_BANKED {
         prepare_auto_hud(g);publish_auto_hud(g);
         gotoxy(0u,0u);printf(action==ST_ENC_ACTION_ATTACK?"AUTO ATTACK":"AUTO RETREAT");
         gotoxy(2u,16u);printf("Hold Right: Fast");
-        gotoxy(2u,17u);printf("Other keys: Stop");
+        st_ui_action_footer(ST_CTL_STOP,ST_CTL_STOP,0x84u);
         return;
     }
     fill_bkg_rect(0,12,20,1,0u);
@@ -357,6 +361,5 @@ void st_draw_auto_controls(const STGame *g,uint8_t action) ST_GAME_BANKED {
     VBK_REG=VBK_TILES;
     gotoxy(0,15);printf("Hold Right: Fast");
     gotoxy(0,16);printf("Release: Set speed");
-    fill_bkg_rect(0,17,20,1,0u);
-    gotoxy(0,17);printf("Other keys: Stop");
+    st_ui_action_footer(ST_CTL_STOP,ST_CTL_STOP,0x84u);
 }

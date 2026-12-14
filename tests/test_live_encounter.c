@@ -121,15 +121,71 @@ static void test_observed_safety(void){
     assert(g.preferences&ST_PREF_CONTINUOUS);
 }
 static void test_unarmed_attack(void){
-    STGame before;uint8_t i;
-    const uint8_t kinds[]={ST_ENC_PIRATE,ST_ENC_POLICE,ST_ENC_TRADER,ST_ENC_AHAB,ST_ENC_SCARAB};
-    for(i=0u;i<sizeof(kinds);i++){
-        prepare_contact(kinds[i],5u);
-        memset(g.weapon,-1,sizeof(g.weapon));
-        memset(g.encounter.session.player.weapon,-1,sizeof(g.encounter.session.player.weapon));
-        before=g;
-        assert(st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_INVALID);
-        assert(!memcmp(&g,&before,sizeof(g)));
+    STGame before;uint8_t i,posture,armed,count,good,actions[4],offered[4],n;
+    const uint8_t kinds[]={ST_ENC_PIRATE,ST_ENC_POLICE,ST_ENC_TRADER,ST_ENC_CUSTOMS,
+        ST_ENC_AHAB,ST_ENC_CONRAD,ST_ENC_HUIE,ST_ENC_MANTIS,ST_ENC_SCARAB};
+    for(i=0u;i<sizeof(kinds);i++)for(posture=0u;posture<4u;posture++){
+        prepare_contact(kinds[i],12u);
+        g.encounter.session.hostile=(uint8_t)(posture!=0u);
+        g.encounter.session.opponent_fleeing=(uint8_t)(posture>=2u);
+        g.encounter.session.opponent_surrendered=(uint8_t)(posture==3u);
+        g.encounter.session.opponent.ship.hull=50u;
+        g.encounter.session.opponent.ship.max_hull=100u;
+        g.encounter.session.opponent.cargo[ST_GOOD_WATER]=2u;
+        g.preferences|=ST_PREF_CONTINUOUS;
+        good=0u;n=st_game_encounter_options(&g,offered,&good);
+        for(armed=0u;armed<2u;armed++){
+            memset(g.weapon,-1,sizeof(g.weapon));
+            if(armed)g.weapon[0]=0;
+            memcpy(g.encounter.session.player.weapon,g.weapon,sizeof(g.weapon));
+            before=g;
+            count=st_game_encounter_options(&g,actions,&good);
+            assert(count==n && !memcmp(actions,offered,n)); /* Never shift another action. */
+            assert(st_game_encounter_action_index(actions,count,ST_ENC_ACTION_ATTACK)!=ST_ENC_ACTION_NO_SHORTCUT);
+            assert(st_game_encounter_action_status(&g,ST_ENC_ACTION_ATTACK)==
+                (armed?ST_ENC_READY:ST_ENC_NO_WEAPONS));
+            if(!armed){
+                assert(!st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_ATTACK));
+                assert(!st_game_encounter_can_repeat(&g,ST_ENC_ACTION_ATTACK));
+                assert(st_game_encounter_action(&g,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_INVALID);
+            }
+            assert(!memcmp(&g,&before,sizeof(g))); /* RNG, round, record, rare news, all game bytes. */
+            assert(st_game_encounter_back_action(actions,count)==
+                (posture==3u && (kinds[i]==ST_ENC_PIRATE || kinds[i]==ST_ENC_TRADER)?ST_ENC_ACTION_NO_SHORTCUT:
+                 posture>=2u || (!posture && kinds[i]!=ST_ENC_POLICE && kinds[i]!=ST_ENC_CUSTOMS)?ST_ENC_ACTION_IGNORE:
+                 ST_ENC_ACTION_FLEE));
+        }
+    }
+}
+static void test_bribe_availability(void){
+    STGame before;
+    uint8_t reserve,i,boundary;
+    uint16_t quote;
+    for(reserve=0u;reserve<2u;reserve++){
+        prepare_contact(ST_ENC_POLICE,12u);
+        if(reserve){g.preferences|=ST_PREF_RESERVE;g.services.crew_roles=1u<<ST_SKILL_PILOT;}
+        /* Bribe depends on net worth. Find the exact affordable boundary
+         * using the actual quote, then test its neighboring credit values. */
+        for(i=0u;i<10u;i++)g.credits=st_game_encounter_bribe(&g);
+        quote=st_game_encounter_bribe(&g);
+        assert(quote && g.credits==quote);
+        for(boundary=0u;boundary<3u;boundary++){
+            g.credits=quote-1u+boundary;
+            before=g;
+            assert(st_game_encounter_bribe(&g)==quote);
+            assert(st_game_encounter_action_status(&g,ST_ENC_ACTION_BRIBE)==
+                (boundary?ST_ENC_READY:ST_ENC_NO_CREDITS));
+            assert(st_game_encounter_needs_confirmation(&g,ST_ENC_ACTION_BRIBE)==(boundary!=0u));
+            assert(!memcmp(&g,&before,sizeof(g)));
+            if(!boundary){
+                assert(st_game_encounter_action(&g,ST_ENC_ACTION_BRIBE)==ST_ENC_OUTCOME_INVALID);
+                assert(!memcmp(&g,&before,sizeof(g)));
+            }
+        }
+        g.credits=quote;
+        if(reserve)assert(st_game_spendable(&g)<quote);
+        assert(st_game_encounter_action(&g,ST_ENC_ACTION_BRIBE)==ST_ENC_OUTCOME_BRIBED);
+        assert(!g.credits && !g.encounter.active);
     }
 }
 static void test_confirmations(void){
@@ -703,6 +759,7 @@ int main(void){
     test_round_focus();
     test_observed_safety();
     test_unarmed_attack();
+    test_bribe_availability();
     test_patrol();
     test_arrest_preview();
     test_pirate_surrender();

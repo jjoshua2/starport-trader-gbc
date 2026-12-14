@@ -161,7 +161,7 @@ class Playthrough:
         # legacy confirmation has its prompt at 14; the new layout has
         # an explicit cost section and graphical action row.
         self.wait_until(lambda rows: rows[3] == f"Target: {world}" and (
-            (rows[0].startswith("NAVIGATOR") and rows[10]=="VOYAGE COSTS"
+            (rows[0].startswith("NAVIGATOR") and rows[10] in ("VOYAGE COSTS","KNOWN QUEST TARGET")
              and rows[15]=="Confirm voyage?" and rows[17]=="A: Warp B: Back")
             or (rows[14]=="Confirm voyage?" and rows[16]=="A: WARP B: BACK")))
         self.press("a", settle=100)
@@ -171,7 +171,7 @@ class Playthrough:
                 # destination header as well as the page's action controls.
                 lambda rows: rows[1] == world and (
                     self.is_hub(rows)
-                    or (rows[0] == "SPACE ENCOUNTER" and rows[17].startswith("A OK B ")))
+                    or (rows[0] == "SPACE ENCOUNTER" and rows[17].startswith("A ") and " B " in rows[17]))
             )
             assert lines[1] == world, lines
             if self.is_hub(lines):

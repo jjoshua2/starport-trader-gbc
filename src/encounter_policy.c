@@ -36,7 +36,7 @@ uint8_t st_game_encounter_round_focus(const STGame *g,uint8_t action) ST_ENC_GAM
 uint8_t st_game_encounter_needs_confirmation(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     const STEncounterSession *s=&g->encounter.session;
     uint8_t kind=g->encounter.kind,inspection;
-    if(!g->encounter.active || s->phase!=ST_ENC_ACTIVE)return 0u;
+    if(s->phase!=ST_ENC_ACTIVE || st_game_encounter_action_status(g,action)!=ST_ENC_READY)return 0u;
     inspection=(uint8_t)(kind==ST_ENC_POLICE && !s->hostile && !s->opponent_fleeing && !s->police_pass);
     if(action==ST_ENC_ACTION_SURRENDER)return st_game_encounter_can_surrender(g);
     if(action==ST_ENC_ACTION_MEET)return kind>=ST_ENC_AHAB && kind<=ST_ENC_HUIE && !s->hostile;
@@ -115,8 +115,7 @@ uint8_t st_game_encounter_can_repeat(const STGame *g,uint8_t action) ST_ENC_GAME
        s->opponent_surrendered || !s->opponent.ship.hull ||
        low_hull(g))return 0u;
     if(action!=ST_ENC_ACTION_ATTACK && action!=ST_ENC_ACTION_FLEE)return 0u;
-    if(action==ST_ENC_ACTION_ATTACK &&
-       !st_enc_total_weapons(s->player.weapon,-1,-1))return 0u;
+    if(st_game_encounter_action_status(g,action)!=ST_ENC_READY)return 0u;
     return !st_game_encounter_needs_confirmation(g,action);
 }
 

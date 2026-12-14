@@ -6,7 +6,7 @@ from binascii import crc_hqx
 import shutil
 import subprocess
 import sys
-from emulator_defeat_test import boot, press, screen_lines, open_hub_option, HUB_FOOTERS, title_state, open_title_menu
+from emulator_defeat_test import boot, press, screen_lines, open_hub_option, HUB_FOOTERS, title_state, open_title_menu, encounter_confirmation
 
 BANK=8192
 
@@ -262,11 +262,11 @@ def check_battle(rom,planner):
     before=raw(p)
     assert "Battle round: 0" in screen_lines(p),screen_lines(p)
     press(p,"select",settle=40)
-    if "A ATTACK? B CANCEL" in screen_lines(p):
+    if encounter_confirmation(p, "Attack"):
         press(p,"a",settle=40)
     rows=screen_lines(p)
     assert "Battle round: 1" in rows,rows
-    hulls=[rows[i] for i in (14,1,2)] if "Other keys: Stop" in rows and rows[0].startswith("AUTO ") else rows[7:10]
+    hulls=[rows[i] for i in (14,1,2)] if "A: Stop B: Stop" in rows and rows[0].startswith("AUTO ") else rows[7:10]
     assert raw(p)==before,"Ordinary round should stay in WRAM"
     p.tick(600,render=False)
     assert raw(p)==before,"Idle combat rewrote SRAM"
@@ -279,7 +279,7 @@ def check_battle(rom,planner):
     assert raw(p)==before
     # Repeating the same round from the checkpoint has the same RNG result.
     press(p,"select",settle=40)
-    if "A ATTACK? B CANCEL" in screen_lines(p):
+    if encounter_confirmation(p, "Attack"):
         press(p,"a",settle=40)
     rows=screen_lines(p)
     assert ([rows[i] for i in (14,1,2)] if rows[0].startswith("AUTO ") else rows[7:10])==hulls,rows

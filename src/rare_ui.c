@@ -11,6 +11,17 @@
 #include "cargo_quests.h"
 #include "ui_text_row.h"
 
+uint8_t st_encounter_action_control(const STGame *g,uint8_t action) ST_GAME_BANKED {
+    static const uint8_t labels[]={
+        ST_CTL_PASS,ST_CTL_RETREAT,ST_CTL_ATTACK,ST_CTL_INSPECT,ST_CTL_BRIBE,
+        ST_CTL_SURRENDER,ST_CTL_BUY,ST_CTL_SELL,ST_CTL_SALVAGE,ST_CTL_BOARD,
+        ST_CTL_SURRENDER,ST_CTL_GIVE,ST_CTL_JETTISON,ST_CTL_MEET,ST_CTL_DRINK,
+        ST_CTL_TAKE,ST_CTL_TAKE
+    };
+    if(action==ST_ENC_ACTION_SURRENDER && !st_game_hold(g))return ST_CTL_PAY;
+    return action<sizeof(labels)?labels[action]:ST_CTL_NONE;
+}
+
 void st_draw_rare_contact(const STGame *g,uint8_t action) ST_GAME_BANKED {
     uint8_t kind=g->encounter.kind;
     gotoxy(0,3);
@@ -99,28 +110,23 @@ static const char *show_consequences(const STGame *g,uint8_t action){
         if(wild)return "Wild arrested too";
         if(reactor)return "Reactor lost";
     }
-    return "START SAVE";
+    return "Start: Save";
 }
 
 void st_draw_encounter_confirmation(const STGame *g,uint8_t action) ST_GAME_BANKED {
-    const char *prompt,*footer="START SAVE";
+    const char *notice;
     if(action==ST_ENC_ACTION_MEET){
         /* The contact rows already show the item and capped skill gain. */
-        prompt="A ACCEPT? B CANCEL";
-        footer="Give up equipment";
-    }else if(action==ST_ENC_ACTION_ATTACK)prompt="A ATTACK? B CANCEL";
-    else if(action==ST_ENC_ACTION_FLEE)prompt="A FLEE? B CANCEL";
-    else if(action==ST_ENC_ACTION_BRIBE)prompt="A BRIBE? B CANCEL";
-    else{
-        footer=show_consequences(g,action);
-        prompt="A ACCEPT? B CANCEL";
-    }
-    gotoxy(0,12);printf("%s",prompt);
-    gotoxy(0,17);printf("%s",footer);
-    set_bkg_tile_xy(0u,12u,ST_CTL_A_TILE);
-    set_bkg_tile_xy(action==ST_ENC_ACTION_FLEE?8u:action==ST_ENC_ACTION_BRIBE?9u:10u,12u,ST_CTL_B_TILE);
+        notice="Give up equipment";
+    }else if(action==ST_ENC_ACTION_ATTACK)notice="Attack this ship?";
+    else if(action==ST_ENC_ACTION_FLEE)notice="Attempt retreat?";
+    else if(action==ST_ENC_ACTION_BRIBE)notice="Pay patrol bribe?";
+    else notice=show_consequences(g,action);
+    gotoxy(0,12);printf("%s",notice);
     fill_bkg_rect_attributes(0u,10u,20u,2u,7u);
-    fill_bkg_rect_attributes(0u,12u,20u,1u,0u);
-    fill_bkg_rect_attributes(0u,17u,20u,1u,7u);
+    fill_bkg_rect_attributes(0u,12u,20u,1u,7u);
     VBK_REG=VBK_TILES;
+    /* All eight cinematic palettes are owned; preserve the readable HUD
+     * palette while using the common circular caps and exact alignment. */
+    st_ui_action_footer(st_encounter_action_control(g,action),ST_CTL_CANCEL,0x84u);
 }

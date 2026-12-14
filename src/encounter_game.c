@@ -570,6 +570,20 @@ static uint8_t surrender_to_pirate(STGame *g){
     (void)st_game_encounter_next(g);
     return outcome;
 }
+uint8_t st_game_encounter_action_status(const STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
+    uint16_t quote;
+    if(!g || !g->encounter.active || g->game_over)return ST_ENC_UNAVAILABLE;
+    if(action==ST_ENC_ACTION_ATTACK &&
+       !st_enc_total_weapons(g->encounter.session.player.weapon,-1,-1))return ST_ENC_NO_WEAPONS;
+    if(action==ST_ENC_ACTION_BRIBE){
+        quote=st_game_encounter_bribe(g);
+        if(!quote)return ST_ENC_UNAVAILABLE;
+        /* Palm bribes use raw credits, including cash reserved for fees.
+         * Do not substitute the ordinary purchase/spendable-cash rule. */
+        if(g->credits<quote)return ST_ENC_NO_CREDITS;
+    }
+    return ST_ENC_READY;
+}
 #if defined(ST_ACHIEVEMENT_LAB) || defined(ST_ACHIEVEMENT_REVIEW)
 uint8_t st_game_encounter_action_evidence(STGame *g,uint8_t action,STEncounterEvidence *evidence) ST_ENC_GAME_BANKED {
 #else
@@ -582,12 +596,10 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
 #if defined(ST_ACHIEVEMENT_LAB) || defined(ST_ACHIEVEMENT_REVIEW)
     if(evidence)memset(evidence,0,sizeof(*evidence));
 #endif
-    if(!g || !g->encounter.active || g->game_over)return ST_ENC_OUTCOME_INVALID;
-    e=&g->encounter;
     /* Palm Attack refuses a weaponless commander before provocation,
      * rare-contact side effects, or any combat RNG draw. */
-    if(action==ST_ENC_ACTION_ATTACK &&
-       !st_enc_total_weapons(e->session.player.weapon,-1,-1))return ST_ENC_OUTCOME_INVALID;
+    if(st_game_encounter_action_status(g,action)!=ST_ENC_READY)return ST_ENC_OUTCOME_INVALID;
+    e=&g->encounter;
     if(e->kind>=ST_ENC_MARIE){
         result=st_rare_action(g,action);
         if(result!=ST_RARE_CONTINUE)return result;
@@ -618,7 +630,6 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     if(e->kind==ST_ENC_POLICE){
         if(action==ST_ENC_ACTION_BRIBE){
             quote=st_game_encounter_bribe(g);
-            if(!quote || g->credits<quote)return ST_ENC_OUTCOME_INVALID;
             g->credits-=quote;
             (void)st_game_encounter_next(g);
             return ST_ENC_OUTCOME_BRIBED;
