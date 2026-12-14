@@ -8,7 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from emulator_clock_policy import EXPECT_FAST, assert_speed
-from emulator_defeat_test import boot, open_hub_option, press, screen_lines, read_console_span, HUB_FOOTERS, read_hub_fuel, check_story_frame, check_story_heading, check_wide_moon, check_wide_jarek, check_wide_experiment, check_quest_offer, active_quest_scene, quest_art_rows, quest_scene_details
+from emulator_defeat_test import boot, open_hub_option, press, screen_lines, read_console_span, HUB_FOOTERS, read_hub_fuel, check_story_frame, check_story_heading, check_wide_jarek, check_wide_experiment, check_quest_offer, active_quest_scene, quest_art_rows, quest_scene_details
 from emulator_interrupted_save import BANK, cartridge
 from emulator_menu_clear_latency import planes, pixels
 from profile_startup import symbols
@@ -106,11 +106,10 @@ observed_scenes = {}
 
 
 def open_event(emulator, title, dynamic=None, warning=None, accept=True):
-    moon=title=="MOON FOR SALE" and os.environ.get("STORY_WIDE_REVIEW")=="1"
     scene=active_quest_scene(title)
     immersive=scene is not None
-    wide=moon or immersive
-    title_row=quest_art_rows(scene) if immersive else 10 if moon else 6
+    wide=immersive
+    title_row=quest_art_rows(scene) if immersive else 6
     footer="A: Accept B: Back" if accept else "B: Back"
     press(emulator, "select")
     # Measure full dialogue tilemap publication, not the first drawn
@@ -135,7 +134,7 @@ def open_event(emulator, title, dynamic=None, warning=None, accept=True):
         emulator.button_release("a")
         # Preserve late actual-ROM visual evidence, but never waive the
         # original 12-frame gate or publish it as a passing screenshot.
-        key={"jarek":"JAREK_LATE_CAPTURE","experiment":"EXPERIMENT_LATE_CAPTURE"}.get(scene["id"],"QUEST_OFFER_LATE_CAPTURE") if immersive else "MOON_LATE_CAPTURE"
+        key={"moon":"MOON_LATE_CAPTURE","jarek":"JAREK_LATE_CAPTURE","experiment":"EXPERIMENT_LATE_CAPTURE"}.get(scene["id"],"QUEST_OFFER_LATE_CAPTURE") if immersive else "QUEST_OFFER_LATE_CAPTURE"
         diagnostic=os.environ.get(key)
         if wide and diagnostic:
             emulator.tick(120,render=True)
@@ -145,16 +144,14 @@ def open_event(emulator, title, dynamic=None, warning=None, accept=True):
     assert title in screen_lines(emulator), screen_lines(emulator)
     assert screen_lines(emulator)[title_row]==title,screen_lines(emulator)
     check_story_heading(emulator,title_row,title)
-    if moon:
-        check_wide_moon(emulator)
-    elif immersive:
+    if immersive:
         check_quest_offer(emulator,title,warning=warning,dynamic=dynamic,accept=accept)
     else:
         check_event_art(emulator)
     if title in DISTINCT_SCENES:
         # Compare actual displayed tile patterns, independent of palette and
         # tile numbering. A recolored copy alone must not pass this check.
-        cells=bytes(v for y in (range(1,title_row) if immersive else range(2,10) if moon else range(2,6))
+        cells=bytes(v for y in (range(1,title_row) if immersive else range(2,6))
                     for v in emulator.memory[0,0x9800+32*y+(0 if wide else 1):0x9800+32*y+(20 if wide else 19)])
         # GBDK background writes follow LCDC.4; sprite memory's unsigned
         # base is not necessarily the background tile data address.
@@ -717,7 +714,7 @@ def assert_quest_panel(p,rows):
     head=re.search(r"quest_log_header\[16\]=\{([\s\S]*?)\};",header)
     stripe=bytes(int(v,16) for v in re.findall(r"0x[0-9a-fA-F]+",head[1]))
     assert len(patterns)==13*192 and len({patterns[i:i+192] for i in range(0,len(patterns),192)})==13
-    assert rows[0]=="QUEST LOG" and rows[16]=="U/D Move SEL: Track",rows
+    assert rows[0]=="QUEST LOG" and rows[16] in ("U/D Move SEL: Track","Select: Track"),rows
     assert rows[1].endswith(("Nav:All","Nav:One")),rows
     attrs=event_attributes(p)
     assert attrs[0]==bytes([1])*20 and attrs[16]==bytes([2])*20

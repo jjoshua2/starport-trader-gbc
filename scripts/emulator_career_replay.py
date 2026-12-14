@@ -123,7 +123,7 @@ class Playthrough:
         self.choose(goods, current, good)
         lines = self.rows()
         assert lines[2].startswith(mode) and lines[first + good].startswith(">"), lines
-        assert lines[16] == "A: Quantity", lines
+        assert not lines[16] and lines[17] == "A: Quantity B: Back", lines
         prior_cash = int(lines[2].split(":")[-1])
         price, available = map(int, lines[first + good].split()[-2:])
         self.press("a")

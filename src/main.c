@@ -999,13 +999,14 @@ static void press_trade_and_travel(uint8_t key){
         else if(key & J_RIGHT){st_main_coverage_feedback=ST_TRADE_NONE;st_main_page=PAGE_COVERAGE;}
         else if(key & (J_UP|J_DOWN)){
             if(st_bank_edit_open(&st_main_game,&st_main_bank_edit,(uint8_t)((key & J_DOWN)!=0u)))st_main_page=PAGE_BANK_AMOUNT;
-            else {st_main_bank_feedback=3u;st_audio_play(ST_AUDIO_DENIED);}
+            else {st_main_bank_feedback=(key&J_DOWN)?ST_BANK_FEEDBACK_NO_REPAY:ST_BANK_FEEDBACK_NO_LOAN;st_audio_play(ST_AUDIO_DENIED);}
         }
         else if(key & (J_A|J_SELECT)){
             uint32_t amount=0;
             if(key & J_A)amount=st_game_borrow(&st_main_game,500u);
             else amount=st_game_repay(&st_main_game,500u);
-            st_main_bank_feedback=amount ? (key & J_A ? 1u : 2u) : 3u;
+            st_main_bank_feedback=amount ? (key & J_A ? ST_BANK_FEEDBACK_LOAN : ST_BANK_FEEDBACK_REPAID) :
+                (key & J_A ? ST_BANK_FEEDBACK_NO_LOAN : ST_BANK_FEEDBACK_NO_REPAY);
             st_audio_result(st_main_bank_feedback==1u?ST_AUDIO_BORROW:ST_AUDIO_REPAY,amount!=0u);
             if(amount)mark_dirty();
         }

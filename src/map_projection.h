@@ -47,6 +47,8 @@ enum { ST_QUEST_PIN_NONE=0, ST_QUEST_PIN_MOON=1, ST_QUEST_PIN_MEDICINE=2,
 /* Changes live in the career and are flushed by the next normal checkpoint. */
 void st_map_pin(STGame *g,uint8_t world,uint8_t prefer_legacy) ST_MAP_BANKED;
 uint8_t st_map_pinned_world(const STGame *g) ST_MAP_BANKED;
+/* Pass a world array to list/deduplicate known targets; NULL only asks
+ * whether any public target exists, without allocating a list. */
 uint8_t st_map_quest_targets(const STGame *g,uint8_t worlds[ST_MAP_QUEST_MAX]) ST_MAP_BANKED;
 uint8_t st_map_next_quest(const STGame *g,uint8_t previous,uint8_t forward) ST_MAP_BANKED;
 /* Known pre-contact charges only: no RNG, repairs or encounter prediction. */

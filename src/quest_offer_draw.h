@@ -27,6 +27,10 @@ static uint8_t transfer(const uint8_t *src,uint16_t dst,uint8_t blocks){
 }
 #endif
 void ST_SCENE_DRAW(void) __banked {
+    /* Font patterns occupy 200..225, outside the scene's <=192 tiles.
+     * Load them before the map references them, using the time before
+     * the first bounded art transfer rather than delaying live dialogue. */
+    st_ui_load_story_medium_caps();
     set_bkg_palette(6u,2u,ST_SCENE_PALETTE);
     VBK_REG=VBK_ATTRIBUTES;
 #ifdef ST_MOON_CPU_UPLOAD
@@ -58,6 +62,5 @@ void ST_SCENE_DRAW(void) __banked {
     if(!transfer(ST_SCENE_MAP,(LCDC_REG&0x08u)?0x9c00u:0x9800u,36u))
         set_bkg_tiles(0u,0u,32u,18u,ST_SCENE_MAP);
 #endif
-    st_ui_load_story_medium_caps();
     VBK_REG=VBK_TILES;
 }

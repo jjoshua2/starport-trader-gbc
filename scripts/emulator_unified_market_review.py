@@ -58,8 +58,9 @@ def decode(p,fixture,selling,selected,new):
         m=re.fullmatch(r"(BUY|SELL)  Cr:(\d+)",rows[2])
         assert m and m[1]==("SELL" if selling else "BUY"),rows
         credits=int(m[2])
-        assert rows[17]=="B: Back",rows
-        ready=rows[16]=="A: Quantity"
+        assert rows[17] in ("A: Quantity B: Back","B: Back"),rows
+        ready=rows[17]=="A: Quantity B: Back" or rows[16]=="A: Quantity"
+        if rows[17]=="A: Quantity B: Back":assert not rows[16],rows
         status="" if ready else rows[16]
     result=[];art=[]
     for i,name in enumerate(NAMES):

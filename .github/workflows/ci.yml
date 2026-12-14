@@ -104,6 +104,20 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          name: production-cinematic-transitions
+          path: build/cinematic-transitions/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-interface-quality
+          path: |
+            build/commerce-objectives/
+            build/career-interface/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
           name: production-orbital-confirm
           path: build/orbital-confirm/
           if-no-files-found: ignore

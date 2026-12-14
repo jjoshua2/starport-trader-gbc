@@ -22,6 +22,8 @@ void st_scarab_ship_replaced(STGame *g) ST_GAME_BANKED;
 void st_boss_init(STGame *g) ST_GAME_BANKED;
 uint8_t st_boss_valid(const STGame *g) ST_GAME_BANKED;
 uint8_t st_boss_event(const STGame *g) ST_GAME_BANKED;
+/* First free slot usable by the Lightning reward, or ST_SLOTS. */
+uint8_t st_lightning_shield_slot(const STGame *g) ST_GAME_BANKED;
 uint8_t st_boss_accept(STGame *g,uint8_t event) ST_GAME_BANKED;
 uint8_t st_boss_open_quests(const STGame *g) ST_GAME_BANKED;
 uint8_t st_boss_dragonfly_target(uint8_t status) ST_GAME_BANKED;

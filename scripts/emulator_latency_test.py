@@ -75,11 +75,28 @@ def wait_screen(p,button,condition,limit=180):
     p.button_release(button)
     raise AssertionError((button,rows))
 
-def measure_interaction(p, navigation_action="Route"):
+def market_ready(rows, legacy=False):
+    """Require a complete Market heading and a coherent action/status pair.
+
+    An unavailable good still opens the Market. Its restriction must be
+    present before the B-only footer is a completion signal. Old diagnostic
+    references may retain the literal row16 action, only when requested.
+    """
+    if not rows[0].startswith("MARKET") or rows[3] not in (
+            "GOODS  PRICE STOCK", "GOODS  PRICE OWNED"):
+        return False
+    status,footer=rows[16:18]
+    if footer=="A: Quantity B: Back":return not status
+    if footer!="B: Back":return False
+    return status in ("No local quote","None aboard","Out of stock",
+        "Repay debt first","Cargo hold full","Cargo bays reserved",
+        "Not enough credits") or (legacy and status=="A: Quantity")
+
+def measure_interaction(p, navigation_action="Route", legacy_market=False):
     # Controller-only menu moves; validate the actual tile-map output.
     down=wait_screen(p,"down",lambda rows:rows[9]=="> NAVIGATOR" and not rows[7].startswith(">"))
     up=wait_screen(p,"up",lambda rows:rows[7]=="> MARKET" and not rows[9].startswith(">"))
-    open_market=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[14].split("!")[0]=="Water" and rows[4].startswith(">"))
+    open_market=wait_screen(p,"a",lambda rows:market_ready(rows,legacy_market) and rows[14].split("!")[0]=="Water" and rows[4].startswith(">"))
     market_move=wait_screen(p,"down",lambda rows:rows[14].split("!")[0]=="Furs" and rows[5].startswith(">") and not rows[4].startswith(">"))
     market_back=wait_screen(p,"up",lambda rows:rows[14].split("!")[0]=="Water" and rows[4].startswith(">") and not rows[5].startswith(">"))
     # Fresh galaxy seeds can legitimately have droughts or no Water.
@@ -112,7 +129,7 @@ def measure_interaction(p, navigation_action="Route"):
         increase=wait_screen(p,"up",lambda rows:rows[10]==f"Quantity: 2 / {maximum}" and rows[11]==f"Total: {2*price}")
         decrease=wait_screen(p,"down",lambda rows:rows[10]==f"Quantity: 1 / {maximum}" and rows[11]==f"Total: {price}")
         quantity_change=max(increase,decrease)
-    buy=wait_screen(p,"a",lambda rows:rows[17]=="B: Back" and rows[2]==f"BUY  Cr:{credits-price}" and rows[4+index].split()[-1:]==[str(stock-1)])
+    buy=wait_screen(p,"a",lambda rows:market_ready(rows,legacy_market) and rows[2]==f"BUY  Cr:{credits-price}" and rows[4+index].split()[-1:]==[str(stock-1)])
     # Market redraw latency is independent of the deferred save commit.
     check_record(p,0xA000)
     check_record(p,0xA000+check_record(p,0xA000))
@@ -160,7 +177,7 @@ def measure(rom, require_fast, baseline=False):
             clock.assert_speed(p)
             load,load_turbo=wait_hub(p,"a",1200,expect_turbo=require_fast)
             p.tick(3,render=False)
-            hub_cursor,market_open,market_cursor,quantity_open,buy,map_open,map_cursor,map_warp,quantity_change=measure_interaction(p,navigation_action)
+            hub_cursor,market_open,market_cursor,quantity_open,buy,map_open,map_cursor,map_warp,quantity_change=measure_interaction(p,navigation_action,baseline)
             p.stop()
             results.append((new,load,save,hub_cursor,market_open,market_cursor,quantity_open,buy,map_open,map_cursor,map_warp,quantity_change))
             print(f"  hub cursor {hub_cursor}f, market open {market_open}f, market cursor {market_cursor}f, quantity open {quantity_open}f, quantity change {quantity_change or 'n/a'}f, buy+redraw {buy}f, map open {map_open}f, map cursor {map_cursor}f, warp confirm {map_warp}f",flush=True)

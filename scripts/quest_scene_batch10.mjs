@@ -6,10 +6,15 @@ export function drawBatch10(scene,drawExperiment,drawMoon){
  const line=(x,y,X,Y,c)=>{let dx=Math.abs(X-x),sx=x<X?1:-1,dy=-Math.abs(Y-y),sy=y<Y?1:-1,e=dx+dy;for(;;){p(x,y,c);if(x===X&&y===Y)break;let z=2*e;if(z>=dy){e+=dy;x+=sx;}if(z<=dx){e+=dx;y+=sy;}}};
  const poly=(q,c)=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++){let inside=false;for(let i=0,j=q.length-1;i<q.length;j=i++){let [xi,yi]=q[i],[xj,yj]=q[j];if((yi>y)!=(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside;}if(inside)p(x,y,c);}};
  const disk=(x,y,rx,ry,c)=>{for(let j=-ry;j<=ry;j++)for(let i=-rx;i<=rx;i++)if(i*i/(rx*rx)+j*j/(ry*ry)<=1)p(x+i,y+j,c);};
- if(scene.id==="moon_claim"){
+ if(scene.id==="moon_claim" || scene.id==="moon"){
    // Same gas giant, ridge silhouettes, habitat and landing ship as the
    // purchase offer, now with a larger foreground terrace.
    const old=drawMoon();for(let y=0;y<64;y++)for(let x=0;x<160;x++)p(x,y+16,old[y*160+x]);
+   if(scene.id==="moon"){
+     // Match the current story header without changing the claim scene.
+     rect(104,2,56,3,1);for(let x=108;x<156;x+=8)rect(x,3,3,1,3);
+     rect(0,8,160,6,1);line(0,14,159,14,2);
+   }
    for(const [x,y] of [[8,11],[31,13],[68,12],[121,10],[145,5],[155,13]])p(x,y,2);
    rect(0,80,160,H-80,1);
    poly([[0,80],[25,83],[47,79],[69,87],[98,82],[126,84],[159,79],[160,H],[0,H]],2);

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Check disclosed campaign pickup prerequisites using real ROM controls.
+"""Check disclosed campaign offer prerequisites using real ROM controls.
 
-The existing four offer recipes are encoded by each production save codec.
+The existing twelve offer recipes are encoded by each production save codec.
 The host transaction is the expected state; no live memory writes or injected
 failures are used. A blocked offer remains inspectable and refuses without
 spending, consuming a reward, changing RNG, or saving any family career.
@@ -20,13 +20,13 @@ from emulator_clock_policy import EXPECT_FAST, assert_speed
 from emulator_crew_test import select_shipyard
 from emulator_defeat_test import (boot, press, screen_lines, open_hub_option,
     check_quest_offer, glyph_address, trade_panel_data, QUEST_SCENES)
-from emulator_interrupted_save import BANK, cartridge
+from emulator_interrupted_save import BANK, cartridge, newest, stride
 from emulator_menu_clear_latency import planes, pixels
 from emulator_quest_offers_review import configure, REVIEWS
 from profile_startup import symbols
 
 ROOT = Path(__file__).resolve().parents[1]
-HUB, SHIP, SELL, SELL_CONFIRM, REPORT, SPECIAL = 1, 6, 11, 12, 30, 33
+HUB, MARKET, TRADE, SHIP, SELL, SELL_CONFIRM, REPORT, SPECIAL = 1, 2, 3, 6, 11, 12, 30, 33
 CASES = (
     ("jarek", "AMBASSADOR JAREK", None),
     ("jarek-no-berth", "AMBASSADOR JAREK", "No free berth"),
@@ -39,6 +39,23 @@ CASES = (
     ("medicine-no-space", "JAPORI DISEASE", "Not enough free bays"),
     ("morgan-laser", "MORGAN'S LASER", None),
     ("morgan-laser-no-slot", "MORGAN'S LASER", "No free weapon slot"),
+    ("moon", "MOON FOR SALE", None),
+    ("moon-poor", "MOON FOR SALE", "Not enough credits"),
+    ("moon-reserved", "MOON FOR SALE", "Not enough credits"),
+    ("skill-offer", "SKILL INCREASE", None),
+    ("skill-poor", "SKILL INCREASE", "Not enough credits"),
+    ("record-offer", "ERASE RECORD", None),
+    ("record-poor", "ERASE RECORD", "Not enough credits"),
+    ("sealed-cargo", "SEALED CARGO", None),
+    ("sealed-cargo-poor", "SEALED CARGO", "Not enough credits"),
+    ("tribbles", "MERCHANT PRINCE", None),
+    ("tribbles-poor", "MERCHANT PRINCE", "Not enough credits"),
+    ("reactor", "MORGAN'S REACTOR", None),
+    ("reactor-no-space", "MORGAN'S REACTOR", "Not enough free bays"),
+    ("compactor", "FUEL COMPACTOR", None),
+    ("compactor-no-slot", "FUEL COMPACTOR", "No free gadget slot"),
+    ("lightning-shield", "LIGHTNING SHIELD", None),
+    ("lightning-shield-no-slot", "LIGHTNING SHIELD", "No free shield slot"),
 )
 
 
@@ -141,13 +158,15 @@ class Offer:
             assert bytes(self.p.memory[1, off:off+20]) == bytes([5]) * 20
         if not self.args.fallback:
             assert rows[0] == self.state()["world"]
-            check_quest_offer(self.p, title, warning=shown, accept=available)
+            dynamic={"wild_leaves": ""} if title=="MORGAN'S REACTOR" else None
+            check_quest_offer(self.p, title, warning=shown, accept=available, dynamic=dynamic)
         else:
             for row in QUEST_SCENES[title]["rows"]:
                 assert rows[row[0]] == row[1], rows
 
     def accept(self):
         expected = self.api("accept", self.game)
+        before = self.saved
         self.p.button_press("a")
         self.p.tick(100)
         self.p.button_release("a")
@@ -155,7 +174,8 @@ class Offer:
         assert self.live() == expected, "Acceptance differs from the existing transaction"
         self.game = expected
         self.saved = cartridge(self.p)
-        assert self.saved != self.original
+        assert newest(self.saved[:BANK],stride(self.saved[:BANK]))[1] == \
+            (newest(before[:BANK],stride(before[:BANK]))[1]+1) % (1 << 32), "Acceptance must publish once"
         assert self.saved[BANK:] == self.original[BANK:], "Acceptance changed another family career"
         assert self.api("game", self.saved[:BANK]) == self.game
         assert "Event completed" in screen_lines(self.p)
@@ -164,6 +184,16 @@ class Offer:
         self.tap("a"); self.unchanged()  # One reward even after another A.
         self.record["checkpoints"].append({"state": self.state(), "game_sha256": digest(self.game),
             "cartridge_sha256": digest(self.saved), "other_banks_sha256": digest(self.saved[BANK:])})
+        # Integrated trade/profit notices wait for Hub. Compare that real
+        # acknowledgement to the exact production codec, independently of
+        # the one-checkpoint transaction and unchanged completed page above.
+        settled=self.api("settled",self.saved[:BANK])+self.saved[BANK:]
+        self.tap("b"); assert self.value("page")==REPORT
+        self.tap("b",settle=1200); assert self.value("page")==HUB
+        assert self.live()==self.game
+        assert cartridge(self.p)==settled,"Unexpected state write while acknowledging an earned award"
+        self.record["notice_checkpoint"]=settled!=self.saved
+        self.saved=settled
         self.p.stop(save=False)
         self.local.with_suffix(".gbc.ram").write_bytes(self.saved)
         self.p = boot(self.local)
@@ -172,24 +202,37 @@ class Offer:
         self.unchanged()
         self.capture("cold-resume")
 
-    def free_morgan_slot(self):
-        # Return to port, deliberately sell the fitted Pulse laser, then
-        # revisit the very same reward. No fixture patch changes eligibility.
+    def resolve_offer(self, kind, title):
+        # Return to port and make an actual sale. This either releases the
+        # occupied slot/bay or supplies cash; no memory patch changes the offer.
         self.tap("b"); assert self.value("page") == REPORT
         self.tap("b"); assert self.value("page") == HUB
-        open_hub_option(self.p, "SHIPYARD")
-        select_shipyard(self.p, "SELL EQUIPMENT")
-        assert self.value("page") == SELL
-        self.tap("a"); assert self.value("page") == SELL_CONFIRM
-        expected = self.api("sell-laser", self.game)
+        if kind=="reactor-no-space":
+            open_hub_option(self.p, "MARKET")
+            assert self.value("page")==MARKET and self.value("good")==0
+            assert self.value("tab_sell")==0
+            self.tap("right"); self.tap("a")
+            assert self.value("page")==TRADE and self.value("quantity")==1
+            expected=self.api("sell-water",self.game)
+        else:
+            category=1 if kind=="lightning-shield-no-slot" else 2 if kind=="compactor-no-slot" else 0
+            command=("sell-laser","sell-shield","sell-gadget")[category]
+            open_hub_option(self.p, "SHIPYARD")
+            select_shipyard(self.p, "SELL EQUIPMENT")
+            assert self.value("page") == SELL
+            for _ in range(category):self.tap("right")
+            self.tap("a"); assert self.value("page") == SELL_CONFIRM
+            expected = self.api(command, self.game)
         self.tap("a", settle=1200)
-        assert self.live() == expected
+        assert self.live() == expected, "Unblocking sale differs from the existing transaction"
         self.game = expected; self.saved = cartridge(self.p)
         assert self.saved[BANK:] == self.original[BANK:]
-        self.tap("b"); assert self.value("page") == SHIP
+        assert self.api("game",self.saved[:BANK])==self.game
+        if kind!="reactor-no-space":
+            self.tap("b"); assert self.value("page") == SHIP
         self.tap("b"); assert self.value("page") == HUB
         self.tap("select"); self.tap("a")
-        self.offer("MORGAN'S LASER", None)
+        self.offer(title, None)
         self.unchanged(); self.capture("eligible-after-sale")
         self.accept()
 
@@ -223,8 +266,16 @@ def run_case(args, kind, title, warning):
                 test.tap("b"); test.tap("a")
                 test.offer(title, warning); test.unchanged()
                 test.p.tick(360); test.unchanged()
-                if kind == "morgan-laser-no-slot": test.free_morgan_slot()
+                if kind in ("morgan-laser-no-slot", "moon-poor", "moon-reserved", "skill-poor",
+                            "record-poor", "sealed-cargo-poor", "tribbles-poor", "reactor-no-space",
+                            "compactor-no-slot", "lightning-shield-no-slot"):
+                    test.resolve_offer(kind,title)
             else:
+                if kind=="moon":
+                    for _ in range(160):
+                        test.p.tick(1,render=True)
+                        assert test.display()==original_display,"Moon offer gained an idle effect"
+                    test.unchanged()
                 test.accept()
             test.record["result"] = "pass"
             (out / "failure.png").unlink(missing_ok=True)
@@ -242,6 +293,8 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("build/campaign-availability"))
     parser.add_argument("--fallback", action="store_true")
     parser.add_argument("--expect-baseline", action="store_true")
+    parser.add_argument("--case", action="append", choices=[case[0] for case in CASES],
+                        help="Run only this fixture (repeatable); default is every offer")
     args = parser.parse_args()
     args.rom = args.rom.resolve(); args.planner = args.planner.resolve()
     if args.fallback:
@@ -249,6 +302,7 @@ def main():
             os.environ[key] = "0"
     else: configure(10, True)
     files = ("src/campaign.c", "src/campaign.h", "src/cargo_quests.c", "src/cargo_quests.h",
+             "src/boss_quests.c", "src/boss_quests.h", "src/moon_offer_art.c", "src/moon_offer_tiles.h",
              "src/campaign_ui.c", "src/main.c", "src/ui_controls.c", "src/ui_controls.h",
              "scripts/emulator_campaign_availability.py", "scripts/emulator_defeat_test.py",
              "tests/campaign_availability_fixture.h")
@@ -259,6 +313,7 @@ def main():
         "clock": "double" if EXPECT_FAST else "loading-only", "fallback": args.fallback,
         "baseline": args.expect_baseline, "cases": {}}
     for kind, title, warning in CASES:
+        if args.case and kind not in args.case:continue
         summary["cases"][kind] = run_case(args, kind, title, warning)
         print("PASS campaign availability:", kind, flush=True)
     summary["result"] = "pass"

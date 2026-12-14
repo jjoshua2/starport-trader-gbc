@@ -153,6 +153,11 @@ uint8_t st_boss_event(const STGame *g) ST_GAME_BANKED {
     if(g->current==g->dragonfly_offer && !d && g->police_score>=-5 && st_campaign_open_quests(g)<=3u)return ST_EVENT_DRAGONFLY_OFFER;
     return ST_EVENT_NONE;
 }
+uint8_t st_lightning_shield_slot(const STGame *g) ST_GAME_BANKED {
+    uint8_t i;
+    for(i=0u;i<st_shiptypes[g->ship_type].shield_slots;i++)if(g->shield[i]<0)return i;
+    return ST_SLOTS;
+}
 uint8_t st_boss_accept(STGame *g,uint8_t event) ST_GAME_BANKED {
     uint8_t i;
     if(st_boss_event(g)!=event)return ST_TRADE_UNAVAILABLE;
@@ -169,8 +174,8 @@ uint8_t st_boss_accept(STGame *g,uint8_t event) ST_GAME_BANKED {
         case ST_EVENT_DRAGONFLY_CLUE:++g->dragonfly_status;break;
         case ST_EVENT_DRAGONFLY_REWARD:g->dragonfly_status=6u;break;
         case ST_EVENT_LIGHTNING_SHIELD:
-            for(i=0u;i<st_shiptypes[g->ship_type].shield_slots;i++)if(g->shield[i]<0)break;
-            if(i>=st_shiptypes[g->ship_type].shield_slots)return ST_TRADE_NO_SLOT;
+            i=st_lightning_shield_slot(g);
+            if(i==ST_SLOTS)return ST_TRADE_NO_SLOT;
             g->shield[i]=2;g->shield_strength[i]=st_shields[2].power;g->dragonfly_status=7u;break;
         default:return ST_TRADE_UNAVAILABLE;
     }

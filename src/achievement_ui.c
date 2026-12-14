@@ -95,7 +95,7 @@ static uint8_t detail(uint8_t id,const STAchView *v,uint8_t row,char out[21]){
     if(goal){
         uint8_t lifetime=(uint8_t)(id==ST_ACH_FLEET || id==ST_ACH_ALL_DIFFICULTIES || id==ST_ACH_ALL_MODIFIERS || id==ST_ACH_LEGEND || id==ST_ACH_COMPLETIONIST);
         if(row==10u){add(out,lifetime?"Lifetime progress":"Current career");return 2u;}
-        if(row==11u){if(e)add(out,"Completed");else if(!lifetime&&!v->active)add(out,"No active career");else fraction(out,n>goal?goal:n,goal);return e?3u:0u;}
+        if(row==11u){if(e)add(out,"Completed");else if(!lifetime&&!v->active)add(out,v->profile_only?"View from Career":"No active career");else fraction(out,n>goal?goal:n,goal);return e?3u:0u;}
     }
     if(e || row<10u || row>13u)return 0u;
     if(id==ST_ACH_PEACEFUL || id==ST_ACH_PURIST || id==ST_ACH_QUICK_MOON || id==ST_ACH_LOW_COST_MOON){
@@ -104,7 +104,7 @@ static uint8_t detail(uint8_t id,const STAchView *v,uint8_t row,char out[21]){
         if(id==ST_ACH_PURIST)eligible&=(v->difficulty==4u && !v->mode && v->budget==20u);
         if(id==ST_ACH_QUICK_MOON)eligible&=v->days<=ST_ACH_MOONSHOT_DAYS;
         if(id==ST_ACH_LOW_COST_MOON)eligible&=!v->large_ship;
-        if(row==10u){add(out,!v->active?"No active career":!v->budget?"Tracking pending":eligible?"Still eligible":"Try a new career");return eligible?3u:4u;}
+        if(row==10u){add(out,!v->active?(v->profile_only?"View from Career":"No active career"):!v->budget?"Tracking pending":eligible?"Still eligible":"Try a new career");return eligible?3u:4u;}
         if(v->active && !v->budget)return 0u;
         if(row==11u && v->active){
             if(id==ST_ACH_QUICK_MOON){add(out,"Day ");fraction(out,v->days,ST_ACH_MOONSHOT_DAYS);}

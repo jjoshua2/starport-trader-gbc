@@ -1,5 +1,6 @@
 /* Original special-event prices, gates, cargo, skills, and save persistence. */
 #include "campaign.h"
+#include "cargo_quests.h"
 #include "career.h"
 #include "crew.h"
 #include "save_codec.h"
@@ -62,12 +63,57 @@ static void test_lottery(void){
         assert(offered==(d<2u));
     }
 }
+static void test_offer_money(void){
+    static const uint8_t events[]={ST_EVENT_MOON_SALE,ST_EVENT_SKILL,
+        ST_EVENT_ERASE_RECORD,ST_EVENT_CARGO,ST_EVENT_TRIBBLE_BUY};
+    static const uint8_t locations[]={0u,4u,7u,10u};
+    static const uint32_t prices[]={500000UL,3000UL,5000UL,1000UL,1000UL};
+    uint8_t n;
+    uint32_t fees;
+    for(n=0u;n<5u;n++){
+        reset();
+        if(n<4u)go(locations[n]);
+        else g.current=g.cargo_quests.locations[ST_TRIBBLE_OFFER];
+        if(events[n]==ST_EVENT_ERASE_RECORD)st_game_set_police_score(&g,-6);
+        g.preferences&=(uint8_t)~ST_PREF_RESERVE;
+        g.credits=prices[n]-1u;backup=g;
+        assert(st_campaign_event(&g)==events[n]);
+        assert(st_campaign_accept_status(&g,events[n])==ST_TRADE_NO_FUNDS);
+        assert(!memcmp(&g,&backup,sizeof(g)));
+        assert(st_campaign_accept(&g)==ST_TRADE_NO_FUNDS && !memcmp(&g,&backup,sizeof(g)));
+        g.credits=prices[n];backup=g;
+        assert(st_campaign_accept_status(&g,events[n])==ST_TRADE_OK);
+        assert(!memcmp(&g,&backup,sizeof(g)));
+        assert(st_campaign_accept(&g)==ST_TRADE_OK && !g.credits);
+        /* Price alone is insufficient when the existing reserve preference
+         * protects wages and insurance. Test both sides of that boundary. */
+        g=backup;g.credits=1000000UL;
+        g.galaxy.systems[g.current].market.tech=7u;
+        assert(st_game_purchase_ship(&g,4u)==ST_TRADE_OK);
+        g.services.crew_roles=1u<<ST_SKILL_PILOT; /* Retained legal contract. */
+        g.services.escape_pod=1u;g.services.insurance=1u;
+        g.preferences|=ST_PREF_RESERVE;
+        fees=st_game_next_service_cost(&g);
+        assert(fees>st_crew_wages(&g) && st_crew_wages(&g)>0u);
+        g.credits=prices[n]+fees-1u;backup=g;
+        assert(st_game_spendable(&g)==prices[n]-1u);
+        assert(st_campaign_event(&g)==events[n]);
+        assert(st_campaign_accept_status(&g,events[n])==ST_TRADE_NO_FUNDS);
+        assert(!memcmp(&g,&backup,sizeof(g)));
+        assert(st_campaign_accept(&g)==ST_TRADE_NO_FUNDS && !memcmp(&g,&backup,sizeof(g)));
+        ++g.credits;backup=g;
+        assert(st_campaign_accept_status(&g,events[n])==ST_TRADE_OK);
+        assert(!memcmp(&g,&backup,sizeof(g)));
+        assert(st_campaign_accept(&g)==ST_TRADE_OK && g.credits==fees);
+    }
+}
 int main(void){
     uint32_t seed,old_credits;
     int32_t worth;
     unsigned i;
     STHighScores scores,loaded;
     test_lottery();
+    test_offer_money();
     memset(ram,0,sizeof(ram));
     for(seed=1;seed<=32;seed++){
         assert(st_game_new(&g,seed,2u));
@@ -141,12 +187,12 @@ int main(void){
     g.cargo[0]=6u;
     assert(st_campaign_event(&g)==ST_EVENT_MEDICINE_PICKUP);
     backup=g;
-    assert(st_campaign_pickup_status(&g,ST_EVENT_MEDICINE_PICKUP)==ST_TRADE_NO_SPACE);
+    assert(st_campaign_accept_status(&g,ST_EVENT_MEDICINE_PICKUP)==ST_TRADE_NO_SPACE);
     assert(!memcmp(&g,&backup,sizeof(g)));
     assert(st_campaign_accept(&g)==ST_TRADE_NO_SPACE && memcmp(&g,&backup,sizeof(g))==0);
     g.cargo[0]=5u;
     backup=g;
-    assert(st_campaign_pickup_status(&g,ST_EVENT_MEDICINE_PICKUP)==ST_TRADE_OK);
+    assert(st_campaign_accept_status(&g,ST_EVENT_MEDICINE_PICKUP)==ST_TRADE_OK);
     assert(!memcmp(&g,&backup,sizeof(g)));
     assert(st_campaign_accept(&g)==ST_TRADE_OK && st_game_cargo_bays(&g)==5u);
     g.current=ST_EVENT_JAPORI;
@@ -206,20 +252,20 @@ int main(void){
     g.police_score=0;
     assert(st_campaign_event(&g)==ST_EVENT_JAREK_PICKUP);
     backup=g;
-    assert(st_campaign_pickup_status(&g,ST_EVENT_JAREK_PICKUP)==ST_TRADE_NO_SLOT);
+    assert(st_campaign_accept_status(&g,ST_EVENT_JAREK_PICKUP)==ST_TRADE_NO_SLOT);
     assert(!memcmp(&g,&backup,sizeof(g)));
     assert(st_campaign_accept(&g)==ST_TRADE_NO_SLOT && !memcmp(&g,&backup,sizeof(g)));
     g.galaxy.systems[g.current].market.tech=7u;
     assert(st_game_purchase_ship(&g,4u)==ST_TRADE_OK);
     g.services.crew_roles=1u<<ST_SKILL_PILOT;
-    assert(st_campaign_pickup_status(&g,ST_EVENT_JAREK_PICKUP)==ST_TRADE_NO_SLOT);
+    assert(st_campaign_accept_status(&g,ST_EVENT_JAREK_PICKUP)==ST_TRADE_NO_SLOT);
     assert(st_campaign_accept(&g)==ST_TRADE_NO_SLOT);
     g.services.crew_roles=0u;
     g.wild.status=1u;backup=g;
-    assert(st_campaign_pickup_status(&g,ST_EVENT_JAREK_PICKUP)==ST_TRADE_NO_SLOT);
+    assert(st_campaign_accept_status(&g,ST_EVENT_JAREK_PICKUP)==ST_TRADE_NO_SLOT);
     assert(st_campaign_accept(&g)==ST_TRADE_NO_SLOT && !memcmp(&g,&backup,sizeof(g)));
     g.wild.status=0u;backup=g;
-    assert(st_campaign_pickup_status(&g,ST_EVENT_JAREK_PICKUP)==ST_TRADE_OK);
+    assert(st_campaign_accept_status(&g,ST_EVENT_JAREK_PICKUP)==ST_TRADE_OK);
     assert(!memcmp(&g,&backup,sizeof(g)));
     assert(st_campaign_accept(&g)==ST_TRADE_OK && g.campaign_extra.jarek==1u);
     assert(st_crew_count(&g)==0u && st_crew_wages(&g)==0u && st_crew_occupied_berths(&g)==1u);
@@ -255,8 +301,13 @@ int main(void){
     assert(st_campaign_accept(&g)==ST_TRADE_OK && g.campaign_extra.invasion==ST_INVASION_REWARD);
     assert(st_campaign_event(&g)==ST_EVENT_COMPACTOR);
     g.gadget[0]=ST_GADGET_EXTRA_BAYS;
-    assert(st_campaign_accept(&g)==ST_TRADE_NO_SLOT && g.campaign_extra.invasion==ST_INVASION_REWARD);
+    restored=g;
+    assert(st_shiptypes[g.ship_type].gadget_slots==1u && g.gadget[1]<0);
+    assert(st_campaign_accept_status(&g,ST_EVENT_COMPACTOR)==ST_TRADE_NO_SLOT);
+    assert(!memcmp(&g,&restored,sizeof(g)));
+    assert(st_campaign_accept(&g)==ST_TRADE_NO_SLOT && !memcmp(&g,&restored,sizeof(g)));
     g.gadget[0]=-1;
+    assert(st_campaign_accept_status(&g,ST_EVENT_COMPACTOR)==ST_TRADE_OK);
     assert(st_campaign_accept(&g)==ST_TRADE_OK && g.campaign_extra.invasion==ST_INVASION_COMPLETE);
     assert(g.gadget[0]==ST_GADGET_FUEL_COMPACTOR && g.fuel==18u);
     assert(st_campaign_event(&g)==ST_EVENT_NONE);

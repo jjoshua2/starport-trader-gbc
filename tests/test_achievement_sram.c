@@ -1151,12 +1151,12 @@ int main(void){
     /* Test the actual game-facing review runtime, not the isolated observer. */
     memset(ram,0,sizeof(ram));select_player(0u);
     {STAchView view,notice_view;STAchNotice notice={0};unsigned tick;
-     st_ach_live_view(&view,0);assert(!view.active && !view.earned[0]);
+     st_ach_live_view(&view,0);assert(view.profile_only && !view.active && !view.earned[0]);
      assert(st_ach_live_training()==ST_ACH_TRAINING_NEW && chimes==1u);
      memcpy(before,ram,sizeof(ram));
      assert(st_ach_live_training()==ST_ACH_TRAINING_ALREADY && chimes==1u);
      assert(!memcmp(before,ram,sizeof(ram)));
-     st_ach_live_view(&view,0);assert(view.earned[0]==1u && !view.active);
+     st_ach_live_view(&view,0);assert(view.earned[0]==1u && view.profile_only && !view.active);
      assert(!st_save_has_slots(ram[0]));
      assert(st_game_new(&game,95600u,0u));st_ach_live_start(&game);
      assert(st_ach_live_save(&game,&scores));
@@ -1164,7 +1164,10 @@ int main(void){
      notice_wait(&notice,&notice_view);assert(notice.toast.count==1u && notice.toast.ids[0]==ST_ACH_FLIGHT_SCHOOL);
      notice_finish(&notice,&notice_view);assert(st_ach_live_save(&game,&scores));
      assert(st_ach_live_trade(&game,ST_GOODS,1u,0u)!=ST_TRADE_OK);
-     st_ach_live_view(&view,&game);assert(view.earned[0]==1u && view.active);
+     memcpy(before,ram,sizeof(ram));
+     st_ach_live_view(&view,0);assert(view.profile_only && !view.active);
+     st_ach_live_view(&view,&game);assert(view.earned[0]==1u && view.active && !view.profile_only);
+     assert(!memcmp(before,ram,sizeof(ram))); /* Context never loads/publishes a career. */
      for(good=0u;good<ST_GOODS;good++)if(st_ach_live_trade(&game,(uint8_t)good,1u,0u)==ST_TRADE_OK)break;
      assert(good<ST_GOODS);
      st_ach_live_view(&view,&game);assert(view.earned[0]==5u);

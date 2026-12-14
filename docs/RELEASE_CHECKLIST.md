@@ -6,6 +6,40 @@ including its ROM hashes, matching source and native captures. The screen and
 state inventory is a coverage map; it does not select a public release or
 replace the physical checks below.
 
+## Interface audit follow-ups (#524–534)
+
+Use the exact candidate's `production-interface-quality`,
+`production-campaign-availability` and `production-quest-native-scenes`
+artifacts, plus both `integrated-achievement-native-screens-*` archives.
+The latter include `achievement-commerce-objectives/` and
+`achievement-career-interface/`. Check the native captures and state reports,
+not only the job conclusion:
+
+- Blocked and newly eligible offers, complete Moon text/art and B return.
+- Exact Bank refusal reasons, pod Spendable/Reserved values, Market Quantity
+  caps and unchanged Profit/Dump actions.
+- Empty and undisclosed Quest Log guidance, revealed tracking and Legacy entry.
+- Empty/full-width names, Records versus Career achievement context, locked
+  and unlocked setup, all rule labels and unused-points/Purist review.
+- Legacy offer/delivery/report/payment/expiry and three full-width NG ranking
+  records, including red ship loss and exact large numeric fields.
+
+Retain the existing response, cancellation, four-player save and cold-resume
+gates. During the selected-cartridge session, compare these same native views
+for font clarity, control legibility and palette readability on the physical
+display. This checklist does not select a public release or freeze a save ABI.
+
+## Cinematic transition follow-up (#523)
+
+Review consecutive native frames from `production-cinematic-transitions` and
+both integrated `build/achievement-cinematic-transitions/` directories. A
+continuing manual attack must retain the orbit and hulls while updating the
+accepted values and effects; wreck and scene handoffs must never reinterpret
+artwork as console glyphs. Check normal and reduced motion, shield impacts,
+rescue/defeat, actual arrival handoff, automatic cadence and Stop behavior.
+The software tests and native inspection do not establish physical Chromatic
+appearance; include these actions in the selected-cartridge session.
+
 ## Historical December 12 software checkpoint (#456)
 
 The original implementation tracker [#1](https://github.com/jjoshua2/starport-trader-gbc/issues/1) is historical. Track new reproducible defects individually. Closing implementation tracking does **not** mean a physical hardware pass, a frozen save ABI, a selected final distribution or a public release.

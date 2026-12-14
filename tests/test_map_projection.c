@@ -39,11 +39,20 @@ static void test_known_quests(void){
     uint8_t worlds[ST_MAP_QUEST_MAX],n,i;
     assert(st_game_new(&game,0xCAFE1234UL,2));
     assert(!st_map_quest_targets(&game,worlds)); /* Hidden offers don't count. */
+    before=game;
+    assert(!st_map_quest_targets(&game,0));
+    game.campaign.artifact=1u; /* An undisclosed destination is still hidden. */
+    assert(!st_map_quest_targets(&game,0));
+    game.campaign.artifact=0u;
+    assert(!memcmp(&game,&before,sizeof(game)));
     game.campaign.moon_bought=1u;game.campaign.medicine=1u;
     game.campaign.artifact=1u; /* No specific named destination. */
     game.experiment_status=1u;game.experiment_offer=ST_EVENT_NO_LOCATION;
     game.dragonfly_status=2u;
     n=st_map_quest_targets(&game,worlds);
+    before=game;
+    assert(st_map_quest_targets(&game,0)==1u);
+    assert(!memcmp(&game,&before,sizeof(game)));
     assert(n==4u && worlds[0]==ST_EVENT_UTOPIA && worlds[1]==ST_EVENT_JAPORI &&
            worlds[2]==ST_BOSS_MELINA && worlds[3]==ST_EX_DALED);
     game.current=3u;game.fuel=14u;

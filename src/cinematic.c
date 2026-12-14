@@ -16,6 +16,7 @@ enum { ART_MANTIS, ART_MONSTER, ART_DRAGONFLY, ART_SCARAB, ART_MARIE, ART_CAPTAI
 #include "hangar.h"
 #include "main_screen.h"
 #include "condition_gauge.h"
+#include "ui_colors.h"
 
 #define SHIP_TILES ST_FLIGHT_SHIP_TILES
 #define OBJECT_TILE 224u
@@ -151,6 +152,7 @@ static void draw_contact(void){
 }
 
 void st_cinematic_clear(void) __banked {
+    static const uint8_t blank[16]={0u};
     if (scene == CINE_NONE) return;
     HIDE_SPRITES;
     if(scene>=ST_DETAIL_PILOT){hide_sprite(0u);hide_sprite(1u);}
@@ -160,10 +162,22 @@ void st_cinematic_clear(void) __banked {
         SPRITES_8x8;contact_wide=0u;
     }
     if (mural_rows) {
-        fill_bkg_rect_attributes(0, 0, 20, mural_rows, 0);
+        /* Both banks must show a blank tile before retiring the mural's
+         * bank selection. Changing attributes first reinterprets the old
+         * picture IDs as ASCII, visibly flashing rows of font glyphs.
+         * The next screen clears or replaces its attributes once; a
+         * second clear here would delay full-scene Continue by a frame. */
+        VBK_REG=VBK_ATTRIBUTES;
+        set_bkg_data(0u,1u,blank);
+        VBK_REG=VBK_TILES;
+        fill_bkg_rect(0u,0u,20u,mural_rows,0u);
+        st_ui_colors_claim();
         mural_rows = 0;
     }
     scene = CINE_NONE;
+}
+uint8_t st_cinematic_manual_resident(void) __banked {
+    return scene==CINE_CONTACT && !contact_wreck && !contact_wide;
 }
 
 #ifdef ST_TITLE_ART_PREVIEW
@@ -273,6 +287,7 @@ uint8_t st_cinematic_auto(const STGame *g,uint8_t action) __banked {
 /* The automatic reveal never reuploads hulls or redraws the backdrop. */
 void st_cinematic_round(uint8_t action) __banked {
     if(scene!=CINE_CONTACT || contact_wreck)return;
+    if(!contact_wide && coast){st_contact_idle(0u,drive);coast=0u;}
     /* Facing belongs to the revealed action. Only the exhaust expires. */
     if(!contact_wide && action!=contact_action)
         battle_ship(0u,BATTLE_PLAYER_TILE,6u,PAL_PLAYER,8u,48u,!reduced_motion && action==ST_ENC_ACTION_FLEE);

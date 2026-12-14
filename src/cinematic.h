@@ -22,6 +22,7 @@ void st_battle_wide_effects(uint8_t frame,uint8_t action,uint8_t flags,uint8_t r
 uint8_t st_cinematic_auto(const STGame *g,uint8_t action) __banked;
 
 void st_cinematic_clear(void) __banked;
+uint8_t st_cinematic_manual_resident(void) __banked;
 #ifdef ST_TITLE_ART_PREVIEW
 void st_cinematic_title_prompt(uint8_t prompt) __banked;
 void st_title_art_paint(uint8_t prompt) __banked;

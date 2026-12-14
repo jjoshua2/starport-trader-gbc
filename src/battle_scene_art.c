@@ -127,14 +127,14 @@ static const uint8_t smaller_wrecks[2][192]={
     },
 };
 void st_battle_load_scene(uint8_t wreck,uint8_t animate,uint8_t enemy_ship) __banked {
+    uint8_t row,col,tiles[20];
     st_ui_load_caps();
     set_bkg_palette(3u,5u,battle_panels[0]);
-    VBK_REG=VBK_TILES;
-    set_bkg_tiles(0u,3u,20u,6u,orbit_map);
-    fill_bkg_rect(0u,3u,15u,1u,0u);
-    fill_bkg_rect(0u,4u,11u,1u,0u);
-    fill_bkg_rect(9u,8u,11u,1u,0u);
     VBK_REG=VBK_ATTRIBUTES;
+    /* Entry has blank BG0 map cells. Keep BG1 tile zero blank while
+     * installing the attributes, then publish only the final art IDs.
+     * The numeric gauges claim tile zero after this handoff completes. */
+    set_bkg_data(0u,1u,orbit_tiles);
     set_bkg_data(9u,sizeof(orbit_tiles)/16u,orbit_tiles);
     set_bkg_tiles(0u,3u,20u,6u,orbit_attr);
     set_sprite_data(170u,2u,twinkle);
@@ -154,5 +154,11 @@ void st_battle_load_scene(uint8_t wreck,uint8_t animate,uint8_t enemy_ship) __ba
         set_sprite_data(252u,4u,shield_tiles);
     }
     VBK_REG=VBK_TILES;
+    for(row=0u;row<6u;row++){
+        for(col=0u;col<20u;col++)
+            tiles[col]=((row==0u && col<15u) || (row==1u && col<11u) ||
+                        (row==5u && col>=9u))?0u:orbit_map[row*20u+col];
+        set_bkg_tiles(0u,row+3u,20u,1u,tiles);
+    }
 }
 

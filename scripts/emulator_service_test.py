@@ -6,6 +6,7 @@ import shutil, subprocess, sys
 from emulator_clock_policy import assert_speed, speed_matches
 from emulator_defeat_test import boot, press, screen_lines, open_hub_option, terminal_data, terminal_label, terminal_hud, read_hub_fuel, terminal_ship_name, dock_nameplate_data, terminal_scene_data, title_state, open_title_menu
 from emulator_autosave_test import raw
+from emulator_latency_test import market_ready
 
 def complete_map(p):
     return tuple(bytes(p.memory[bank,0x9800+32*y:0x9800+32*y+20])
@@ -356,7 +357,7 @@ def check_tech_docks(rom,planner):
                     press(p,"down") # Career wraps to Market.
                     assert complete_map(p)==first
                     # Existing direct shortcuts must work with the spatial signs.
-                    press(p,"left");assert screen_lines(p)[17]=="B: Back"
+                    press(p,"left");assert market_ready(screen_lines(p)),screen_lines(p)
                     press(p,"b")
                     press(p,"right");assert screen_lines(p)[2]=="GALAXY MAP SEL: View"
                     press(p,"b")

@@ -34,7 +34,8 @@ def snap(p, label):
 def open_log(p, objective=None, world=None):
     press(p, 'select')  # port report
     press(p, 'right')  # quest log
-    expect(p, 'QUEST LOG', 'L:Legacy SEL: Track')
+    rows = expect(p, 'QUEST LOG')
+    assert rows[16] == ('Left: Legacy' if 'No open quests' in rows else 'L:Legacy SEL: Track'), rows
     if objective:
         expect(p, objective, world)
         press(p, 'select')
@@ -49,7 +50,8 @@ def open_log(p, objective=None, world=None):
 
 def close_log(p):
     press(p, 'b')
-    expect(p, 'QUEST LOG', 'L:Legacy SEL: Track')
+    rows = expect(p, 'QUEST LOG')
+    assert rows[16] == ('Left: Legacy' if 'No open quests' in rows else 'L:Legacy SEL: Track'), rows
     press(p, 'b'); press(p, 'b')
     expect(p, 'SELECT: PORT INFO')
 
@@ -87,9 +89,9 @@ def main(rom, fixture):
             press(p, 'a', settle=1200)
             expect(p, 'SEL: LEGACY STORY')
             press(p, 'select')
-            rows = expect(p, 'LEGACY DISPATCH', 'MIRA VOSS', 'Classic: no payout', 'Accept survey')
+            rows = expect(p, 'LEGACY DISPATCH', 'MIRA VOSS', 'Classic: no payout', 'Accept survey', 'Return report to:')
             expect_footer(p, 'Accept', 'Back')
-            target, origin = rows[10], rows[12]
+            target, origin = rows[8], rows[10]
             assert target and origin and target != origin
             snap(p, 'newspaper')
             # The first deliberate read records its existing badge. Let
@@ -110,14 +112,14 @@ def main(rom, fixture):
             warp(p, target);exploration(p,2,origin);open_log(p, 'File report', origin);expect(p, 'REPORT READY', 'Return to origin')
             expect_footer(p, '', 'Back');snap(p, 'report');close_log(p)
             warp(p, origin);cash, _ = wait_hub(p)
-            open_log(p);expect(p, 'REPORT READY', 'File report')
+            open_log(p);expect(p, 'REPORT READY', 'File report', 'Return report to:')
             expect_footer(p, 'Confirm', 'Back');snap(p, 'filing')
-            press(p, 'a');expect(p, 'ASSIGNMENT COMPLETE', 'Report filed');snap(p, 'claimed')
+            press(p, 'a');expect(p, 'ASSIGNMENT COMPLETE', 'Report filed', 'Report station:');snap(p, 'claimed')
             expect_footer(p, '', 'Back')
             press(p, 'a');expect(p, 'ASSIGNMENT COMPLETE')
             close_log(p);assert wait_hub(p)[0] == cash
             save_and_exit_port(p);p.stop();p=boot(local)
-            press(p, 'a', settle=1200);open_log(p, False);expect(p, 'ASSIGNMENT COMPLETE')
+            press(p, 'a', settle=1200);open_log(p, False);expect(p, 'ASSIGNMENT COMPLETE', 'Report station:')
             assert cartridge(p)[BANK:] == initial[BANK:], 'legacy quest modified another player'
             print('PASS: actual newspaper, legacy acceptance, real survey/return voyages, unpaid Classic filing and cold resume')
         finally:
@@ -138,7 +140,7 @@ def courier(rom, fixture):
             press(p, 'select')
             rows = expect(p, 'MIRA VOSS', 'Merchant', 'Deliver manifest to',
                           'Return receipt to', 'Limit: 3 jumps', 'Reward: 600 cr')
-            target, origin = rows[7], rows[10]
+            target, origin = rows[8], rows[10]
             expect_footer(p, 'Accept', 'Back')
             snap(p, 'contract-offer')
             press(p, 'b'); press(p, 'select')
@@ -162,14 +164,14 @@ def courier(rom, fixture):
             open_log(p)
             expect(p, 'File for payment', 'Jumps left: 1')
             press(p, 'a'); press(p, 'a')
-            expect(p, 'MIRA VOSS', 'Last job finished!')
+            expect(p, 'MIRA VOSS', 'Last job finished!', 'Receipt station:')
             snap(p, 'contract-paid')
             close_log(p)
             assert wait_hub(p)[0] == cash + 600
             press(p, 'select'); press(p, 'select'); press(p, 'a', settle=1200)
             expect(p, 'SEL: JOB COMPLETE')
             snap(p, 'contract-news')
-            press(p, 'select'); expect(p, 'MIRA VOSS', 'Last job finished!')
+            press(p, 'select'); expect(p, 'MIRA VOSS', 'Last job finished!', 'Receipt station:')
             press(p, 'b'); press(p, 'b'); press(p, 'b')
             open_hub_option(p, 'CAREER')
             press(p, 'right'); press(p, 'right', settle=180)

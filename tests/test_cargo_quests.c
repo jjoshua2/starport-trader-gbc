@@ -59,8 +59,13 @@ int main(void){
     g.current=g.cargo_quests.locations[ST_TRIBBLE_OFFER];
     worth=st_game_ship_tradein(&g);
     g.credits=999u;old=g;
+    assert(st_campaign_accept_status(&g,ST_EVENT_TRIBBLE_BUY)==ST_TRADE_NO_FUNDS);
+    assert(st_cargo_quest_accept_status(&g,ST_EVENT_TRIBBLE_BUY)==ST_TRADE_NO_FUNDS);
+    assert(!memcmp(&g,&old,sizeof(g)));
+    assert(st_cargo_quest_accept(&g,ST_EVENT_TRIBBLE_BUY)==ST_TRADE_NO_FUNDS && !memcmp(&g,&old,sizeof(g)));
     assert(st_campaign_accept(&g)==ST_TRADE_NO_FUNDS && !memcmp(&g,&old,sizeof(g)));
     g.credits=1000u;
+    assert(st_campaign_accept_status(&g,ST_EVENT_TRIBBLE_BUY)==ST_TRADE_OK);
     assert(st_campaign_event(&g)==ST_EVENT_TRIBBLE_BUY);
     assert(st_campaign_accept(&g)==ST_TRADE_OK && g.credits==0u && st_tribbles(&g)==1u);
     assert(st_game_ship_tradein(&g)==worth-(int32_t)st_shiptypes[g.ship_type].price/2);
@@ -86,8 +91,13 @@ int main(void){
     start();g.current=g.cargo_quests.locations[ST_REACTOR_OFFER];
     g.police_score=-6;g.reputation=39u;assert(st_campaign_event(&g)==ST_EVENT_NONE);
     g.reputation=40u;g.cargo[0]=1u;old=g;
+    assert(st_campaign_accept_status(&g,ST_EVENT_REACTOR_PICKUP)==ST_TRADE_NO_SPACE);
+    assert(st_cargo_quest_accept_status(&g,ST_EVENT_REACTOR_PICKUP)==ST_TRADE_NO_SPACE);
+    assert(!memcmp(&g,&old,sizeof(g)));
+    assert(st_cargo_quest_accept(&g,ST_EVENT_REACTOR_PICKUP)==ST_TRADE_NO_SPACE && !memcmp(&g,&old,sizeof(g)));
     assert(st_campaign_accept(&g)==ST_TRADE_NO_SPACE && !memcmp(&g,&old,sizeof(g)));
     g.cargo[0]=0u;
+    assert(st_campaign_accept_status(&g,ST_EVENT_REACTOR_PICKUP)==ST_TRADE_OK);
     assert(st_campaign_accept(&g)==ST_TRADE_OK && st_game_cargo_bays(&g)==0u);
     assert(st_game_purchase_ship(&g,4u)==ST_TRADE_UNAVAILABLE);
     st_cargo_quests_depart(&g);st_cargo_quests_arrive(&g);
@@ -105,6 +115,7 @@ int main(void){
     assert(st_campaign_event(&g)==ST_EVENT_MORGAN_LASER);
     old=g;
     assert(st_morgan_laser_slot(&g)==ST_SLOTS && !memcmp(&g,&old,sizeof(g)));
+    assert(st_campaign_accept_status(&g,ST_EVENT_MORGAN_LASER)==ST_TRADE_NO_SLOT);
     assert(st_campaign_accept(&g)==ST_TRADE_NO_SLOT && !memcmp(&g,&old,sizeof(g)));
     /* Empty backing-array entries beyond this hull's capacity do not fit. */
     assert(st_shiptypes[g.ship_type].weapon_slots==1u && g.weapon[1]<0);

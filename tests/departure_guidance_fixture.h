@@ -133,7 +133,9 @@ static int st_test_departure_command(int argc,char **argv){
         if(!strcmp(kind,"both")){if(!st_game_service_apply(&g,ST_SERVICE_BOTH))return 1;}
         else if(!strcmp(kind,"repair")){if(!st_game_service_apply(&g,ST_SERVICE_REPAIR))return 1;}
         else if(!strcmp(kind,"borrow")){if(st_game_borrow(&g,500u)!=500u)return 1;}
-        else if(!strcmp(kind,"repay")){if(st_game_repay(&g,500u)!=500u)return 1;}
+        /* The actual shortcut repays up to500, including a final payment
+         * or the last available credits. Keep the entire backend result. */
+        else if(!strcmp(kind,"repay")){if(!st_game_repay(&g,500u))return 1;}
         else if(!strcmp(kind,"sell")){if(st_game_sell(&g,ST_GOOD_WATER,1u)!=ST_TRADE_OK)return 1;}
         else if(!strcmp(kind,"flea")){if(st_game_purchase_ship_selected(&g,0u,0u)!=ST_TRADE_OK)return 1;}
         else return 1;

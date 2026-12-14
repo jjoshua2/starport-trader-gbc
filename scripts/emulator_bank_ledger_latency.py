@@ -71,7 +71,7 @@ def exercise(rom,initial,large,expected=None):
                 assert screen_lines(p)[12]=="BUY/WARP BLOCKED"
                 step("a","hall-refuse")
                 assert balances(p)==(cash,debt)
-                assert screen_lines(p)[17]=="NO FUNDS / LIMIT"
+                assert screen_lines(p)[17]=="Credit cap reached"
                 step("select","hall-quick")
                 assert balances(p)==(cash-500,debt-500)
                 assert screen_lines(p)[12]=="Buy/warp max: 100k"
@@ -89,7 +89,7 @@ def exercise(rom,initial,large,expected=None):
                 assert balances(p)==(cash,0)
                 assert not screen_lines(p)[12]
                 step("select","hall-refuse")
-                assert screen_lines(p)[17]=="NO FUNDS / LIMIT"
+                assert screen_lines(p)[17]=="No debt to repay"
             assert p.screen.image.convert("RGB").crop((0,0,160,64)).tobytes()==scene
             step("up","edit-entry")
             step("select","edit-max")
