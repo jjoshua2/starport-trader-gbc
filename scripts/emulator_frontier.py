@@ -218,6 +218,7 @@ class Expedition:
         self.go("Cairn")
         self.press("a", "a", "a", "a")
         self.go("Spire")
+        self.press("left", "left", "up", "a", "a", "b")
         self.press("a", "a")
         self.expect("Fire volley")
         self.capture("duel")
@@ -226,6 +227,9 @@ class Expedition:
         for _ in range(6):
             if any("Set policy" in x for x in self.rows()):
                 break
+            if any("Broadside!" in line for line in self.rows()):
+                self.capture("broadside")
+                self.press("down")
             self.press("a")
         self.expect("Set policy")
         self.finish("Frontier Shield")

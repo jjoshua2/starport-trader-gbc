@@ -17,6 +17,7 @@ uint8_t st_front_fly(STGame *g,uint8_t to) ST_GAME_BANKED;
 void st_front_clock(STGame *g) ST_GAME_BANKED;
 uint8_t st_front_act(STGame *g,uint8_t act) ST_GAME_BANKED;
 uint8_t st_front_job(STGame *g,uint8_t job) ST_GAME_BANKED;
+uint8_t st_front_embargo(const STFrontier *f,uint8_t port) ST_GAME_BANKED;
 uint16_t st_front_quote(const STGame *g,uint8_t good,uint8_t sell) ST_GAME_BANKED;
 uint8_t st_front_trade(STGame *g,uint8_t good,uint8_t sell) ST_GAME_BANKED;
 uint8_t st_front_fit(STGame *g,uint8_t item,uint8_t buy) ST_GAME_BANKED;

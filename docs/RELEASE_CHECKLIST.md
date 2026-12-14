@@ -6,6 +6,18 @@ including its ROM hashes, matching source and native captures. The screen and
 state inventory is a coverage map; it does not select a public release or
 replace the physical checks below.
 
+## Frontier on the integrated candidate (#496)
+
+- [ ] Check the host Frontier and selected-player SRAM tests. Inspect the
+  `frontier/` captures in both integrated clock archives. Match the tested
+  cartridge and corresponding source to the same commit.
+- [ ] On hardware, use a fresh 0xAA1C profile and check a voluntary 20-point
+  charter start, the Quest Log shortcut, hidden gate, rescue deadline,
+  closed routes, duel contrast, Dawn choice and both forms of continuation.
+- [ ] Power cycle with an active job and after a clear. Replace the captain,
+  buy a licensed fitting and verify another family slot remains independent.
+  Check text readability, input response and prices on the physical display.
+
 ## Interface audit follow-ups (#524–534)
 
 Use the exact candidate's `production-interface-quality`,
@@ -108,7 +120,7 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 
 ## Returning captain contract (#439, achievement review only)
 
-- [ ] On Chromatic with a fresh 0xAA1B profile, try the newspaper after a moon victory. Back out, then accept. Check the route and deadline, deliver a manifest from the Quest Log and power-cycle before filing. Confirm a single payment, the newspaper outcome and the retirement summary. On another run miss the deadline and check for zero payment.
+- [ ] On Chromatic with a fresh 0xAA1C profile, try the newspaper after a moon victory. Back out, then accept. Check the route and deadline, deliver a manifest from the Quest Log and power-cycle before filing. Confirm a single payment, the newspaper outcome and the retirement summary. On another run miss the deadline and check for zero payment.
 
 ## Lifetime totals (#445)
 

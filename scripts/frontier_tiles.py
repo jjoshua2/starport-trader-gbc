@@ -56,12 +56,44 @@ def scene(kind):
             box(x,23-h,5,h,2);box(x+3,24-h,2,h,1)
             for y in range(24-h,21,3):dot(x+1,y,3)
         box(108,2,1,21,3);box(104,8,9,3,2);box(105,7,7,1,3)
-    for t in range(60):
+    yield from tiles(p)
+
+
+def tiles(p):
+    for t in range(len(p)//8*20):
         for row in range(8):
             for plane in range(2):
                 yield sum(((p[t//20*8+row][t%20*8+x]>>plane)&1)<<(7-x) for x in range(8))
 
-if __name__=='__main__':
-    data=bytes(value for kind in range(6) for value in scene(kind))
-    Path('build/frontier_tiles.h').write_text('static const uint8_t strips[]={\n'+
-        ''.join(','.join(map(str,data[i:i+24]))+',\n' for i in range(0,len(data),24))+'};\n')
+
+def chart(known, closed):
+    # Match the terminal's 20-column, four-row port positions.
+    nodes = [(2,2), (6,1), (9,3), (12,1), (14,3), (17,1)]
+    lanes = [(0,1), (0,2), (1,2), (1,3), (2,3), (2,4), (4,5)]
+    p = [[0]*160 for _ in range(32)]
+    rng = random.Random(504)
+    for _ in range(46):
+        p[rng.randrange(32)][rng.randrange(160)] = 1
+    for a, b in lanes:
+        if b >= known or (closed and 3 in (a,b)):
+            continue
+        x, y = nodes[a]
+        dx, dy = nodes[b][0]-x, nodes[b][1]-y
+        for i in range(dx*8+1):
+            px, py = x*8 + 4 + i, y*8 + 4 + round(i*dy/dx)
+            p[py][px] = 2 if i%4 else 3
+    yield from tiles(p)
+
+
+def write_array(name, data):
+    rows = [','.join(map(str, data[i:i+24])) for i in range(0,len(data),24)]
+    return 'static const uint8_t ' + name + '[]={\n' + ',\n'.join(rows) + '};\n'
+
+
+if __name__ == '__main__':
+    data = bytes(value for kind in range(6) for value in scene(kind))
+    routes = bytes(value for count in (1,4,5,6)
+                   for closed in range(1 if count == 1 else 2)
+                   for value in chart(count, closed))
+    Path('build/frontier_tiles.h').write_text(write_array('strips', data) +
+                                              write_array('routes', routes))

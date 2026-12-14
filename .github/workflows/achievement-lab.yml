@@ -4,6 +4,10 @@ on:
     paths:
       - 'tests/achievement*'
       - 'src/achievement*'
+      - 'src/frontier*'
+      - 'scripts/frontier_tiles.py'
+      - 'scripts/emulator_frontier.py'
+      - 'tests/test_frontier.c'
       - 'tests/test_achievement_ui.c'
       - 'tests/test_achievement_sram.c'
       - 'tests/achievement_sram_host/**'
@@ -168,7 +172,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build tests and isolated observer
-        run: make -j4 CC=${{ matrix.compiler }} build/test_achievement_lab build/test_achievement_save build/test_achievement_experience build/test_achievement_ui build/test_achievement_sram build/achievement-browser build/test_playthrough build/test_playthrough-achievements build/test_playthrough-achievements-persist
+        run: make -j4 CC=${{ matrix.compiler }} build/test_achievement_lab build/test_achievement_save build/test_achievement_experience build/test_achievement_ui build/test_achievement_sram build/test_frontier build/achievement-browser build/test_playthrough build/test_playthrough-achievements build/test_playthrough-achievements-persist
       - name: Verify achievement conditions
         run: |
           build/test_achievement_lab
@@ -176,6 +180,7 @@ jobs:
           build/test_achievement_experience
           build/test_achievement_ui
           build/test_achievement_sram
+          build/test_frontier
       - name: Compare actual classic careers with and without observer
         shell: bash
         run: |
@@ -246,6 +251,8 @@ jobs:
       - run: python scripts/emulator_achievement_core.py build/achievement-core-review.gbc build/legacy-fixture.ram
       - run: python scripts/emulator_achievement_legacy.py build/achievement-integrated-review.gbc build/legacy-fixture.ram
       - run: python scripts/emulator_achievement_ng.py build/achievement-integrated-review.gbc build/legacy-fixture.ram
+      - name: Fly all four Frontier charters and verify cold resumes
+        run: python scripts/emulator_frontier.py build/achievement-integrated-review.gbc build/legacy-fixture.ram
       - name: Verify integrated quest pagination and rapid controller input
         run: |
           make build/achievement-quest-planner
@@ -336,6 +343,7 @@ jobs:
           name: integrated-achievement-native-screens-${{ matrix.clock }}
           path: |
             build/achievement-ui/
+            build/frontier/
             build/achievement-quest-pages/
             build/achievement-quest-identity/
             build/achievement-quest-navigator/

@@ -18,5 +18,6 @@ uint8_t st_front_launch(void) ST_GAME_BANKED;
 void st_front_resume(void) ST_GAME_BANKED;
 uint8_t st_front_choices(uint8_t index) ST_GAME_BANKED;
 void st_front_banner(uint8_t style,uint8_t rival) ST_GAME_BANKED;
+void st_front_lanes(uint8_t known,uint8_t closed) ST_GAME_BANKED;
 void st_front_hint(void) ST_GAME_BANKED;
 #endif

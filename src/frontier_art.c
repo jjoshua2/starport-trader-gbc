@@ -18,3 +18,16 @@ void st_front_banner(uint8_t style,uint8_t rival) ST_GAME_BANKED {
     fill_bkg_rect_attributes(0u,1u,20u,3u,14u);
     VBK_REG=VBK_TILES;set_bkg_tiles(0u,1u,20u,3u,tiles);
 }
+
+/* Art is page-local. The first sixty BG1 tiles hold the header. */
+void st_front_lanes(uint8_t known,uint8_t closed) ST_GAME_BANKED {
+    uint8_t i,tiles[80];
+    uint8_t panel=known&F_BIT(F_DAWN)?5u:known&F_BIT(F_SPIRE)?3u:known&F_BIT(F_VALE)?1u:0u;
+    if(panel && closed)++panel;
+    for(i=0;i<80u;i++)tiles[i]=60u+i;
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_data(60u,80u,routes+1280u*panel);
+    fill_bkg_rect_attributes(0u,4u,20u,4u,14u);
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(0u,4u,20u,4u,tiles);
+}

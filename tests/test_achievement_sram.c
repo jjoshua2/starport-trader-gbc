@@ -3,6 +3,7 @@
 #include <gb/gb.h>
 #include "sram_gb.h"
 #include "profile_carry.h"
+#include "frontier.h"
 #include "career.h"
 #include "achievement_live.h"
 #include "achievement_legacy.h"
@@ -1061,6 +1062,72 @@ static void test_lifetime_replacement(void){
     assert(!st_lifetime_read(&st_main_game,ST_VOYAGES) && !st_lifetime_read(&st_main_game,ST_MARGIN));
     puts("PASS: lifetime totals follow the last checkpoint of the selected player only");
 }
+static void test_frontier_profile(void){
+    static const uint8_t skills[]={5,5,5,5};
+    STGame *g=&st_main_game;
+    STProfileCarry profile;
+    STProfileProgress progress;
+    STHighScores old;
+    STNGScores ranks;
+    uint8_t i;
+    memset(ram,0,sizeof(ram));
+    select_player(0u);
+    st_scores_clear(&scores);
+    assert(st_ach_live_create(g,98201u,2u,skills,"FIRST"));
+    assert(st_ach_live_save(g,&scores));
+    g->campaign.moon_bought=1u;g->current=ST_EVENT_UTOPIA;g->days=130u;
+    assert(st_ach_live_finish(g,&scores,ST_CAREER_CHARTERED));
+    assert(st_ach_live_save(g,&scores));
+    old=scores;
+    assert(st_ach_live_create(g,98202u,4u,skills,"SURVEY"));
+    assert(!st_front_begin(g,F_PATH,1u));
+    assert(st_ach_live_save(g,&scores));
+    assert(!st_front_act(g,F_INVESTIGATE));g->current=g->frontier.gate;
+    assert(!st_front_act(g,F_PUBLISH));assert(!st_front_fly(g,F_HAVEN));
+    assert(!st_front_act(g,F_COMMIT));assert(!st_front_fly(g,F_VALE));
+    assert(!st_front_act(g,F_SITE));assert(!st_front_fly(g,F_CAIRN));
+    assert(!st_front_act(g,F_SITE));assert(!st_front_act(g,F_SITE));
+    assert(!st_front_fly(g,F_SPIRE));assert(!st_front_act(g,F_TREATY));
+    assert(!st_front_fly(g,F_DAWN));assert(!st_front_act(g,F_DECIDE));
+    assert(st_ach_live_save(g,&scores));
+    assert(st_ach_live_load(g)==ST_RESTORE_OK && g->frontier.record.clears==1u);
+    assert(st_sram_load_progress(&progress) && progress.completed==1u && progress.moon_victories==1u);
+    assert(st_ach_live_budget(&i)==21u);
+    /* A later actual Utopia win is still a moon, without Purist or leaderboard credit. */
+    assert(!st_front_fly(g,F_SPIRE));assert(!st_front_fly(g,F_CAIRN));
+    assert(!st_front_fly(g,F_HAVEN));assert(!st_front_fly(g,F_CORE));
+    g->campaign.moon_bought=1u;g->current=ST_EVENT_UTOPIA;g->days=148u;
+    assert(st_ach_live_finish(g,&scores,ST_CAREER_CHARTERED));
+    assert(st_ach_live_save(g,&scores) && st_ach_live_save(g,&scores));
+    assert(st_sram_load_progress(&progress) && progress.completed==2u && progress.moon_victories==2u);
+    assert(!live_has(g,ST_ACH_PURIST));
+    assert(!memcmp(&scores,&old,sizeof(old)));
+    assert(st_sram_load_ng_scores(&ranks) && !ranks.entries[0].score.name[0]);
+    st_main_saved_game_status=ST_SAVE_RESULT;
+    st_profile_capture(&profile);
+    assert(st_ach_live_create(g,98203u,0u,skills,"RELIEF"));
+    st_profile_apply(&profile);
+    assert(!g->frontier.charter && g->frontier.record.results==1u);
+    assert(st_ach_live_save(g,&scores));
+    st_main_saved_game_status=ST_SAVE_ACTIVE;
+    st_profile_capture(&profile);
+    assert(st_ach_live_create(g,98204u,0u,skills,"SECOND"));
+    st_profile_apply(&profile);
+    assert(!st_front_begin(g,F_LIFE,2u));
+    assert(!st_front_act(g,F_INVESTIGATE));g->current=g->frontier.gate;
+    assert(!st_front_act(g,F_PUBLISH));assert(!st_front_fly(g,F_HAVEN));
+    assert(!st_front_fit(g,F_SURVEY,1u) && g->credits==200u);
+    assert(st_ach_live_save(g,&scores));
+    assert(st_ach_live_load(g)==ST_RESTORE_OK && st_game_has_gadget(g,F_SURVEY));
+    assert(st_front_fit(g,F_CRADLE,1u)==F_LOCKED);
+    for(i=1u;i<ST_SAVE_CAREERS;i++){
+        select_player(i);st_main_saved_game_status=ST_SAVE_EMPTY;
+        st_profile_capture(&profile);
+        assert(!st_front_license(&profile.frontier,F_SURVEY));
+        assert(!st_save_has_slots(ram[i]));
+    }
+    puts("PASS: Frontier persists across Classic, protects ranks, buys licensed gear and counts only real moons");
+}
 int main(void){
     unsigned slot,good;STAchAction action;
     st_sram_restore_selected_slot();assert(st_sram_selected_slot()==0u && !enabled);
@@ -1201,6 +1268,6 @@ int main(void){
     puts("PASS: real selected-player SRAM adapter; four profiles, CRC-valid semantic fallback, torn commits, rejection and restore");
     puts("PASS: actual review runtime training, real trade, durable title view, live view and career replacement");
     puts("PASS: live notice waits for committed awards, cancel/profile guard, timed acknowledgment, durable reload");
-    test_live_actions();test_meltdown_awards();test_live_legacy();test_courier();test_live_ng();test_smuggler();test_ng_names();test_port_only_exports();test_live_scenarios();test_explore_chart();test_explore_completion();test_rare_rewards();test_lifetime_replacement();
+    test_live_actions();test_meltdown_awards();test_live_legacy();test_courier();test_live_ng();test_smuggler();test_ng_names();test_port_only_exports();test_live_scenarios();test_explore_chart();test_explore_completion();test_rare_rewards();test_lifetime_replacement();test_frontier_profile();
     return 0;
 }

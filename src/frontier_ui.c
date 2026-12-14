@@ -52,7 +52,7 @@ uint8_t st_front_choices(uint8_t i) ST_GAME_BANKED {
         if(f.stage>=F_GATE && g.current==f.gate && !i)return FC_FLY;
         return 255u;
     }
-    if(f.foe)return i>1u?255u:i?F_RETREAT:F_FIGHT;
+    if(f.foe)return i>2u?255u:i==2u?F_RETREAT:i?F_SPECIAL:F_FIGHT;
     if(f.here==F_HAVEN && f.stage==F_WARNING && !i)return F_COMMIT;
     if(f.here==F_EMBER){
         if(!i)return F_SITE;

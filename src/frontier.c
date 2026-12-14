@@ -57,7 +57,7 @@ uint8_t st_front_valid(const STGame *g,uint16_t wins) ST_GAME_BANKED {
     if((f->record.clears&~f->record.attempted) || f->record.attempted>15u ||
        (f->record.attempted && !wins))return 0u;
     if(!f->charter)return !f->here && !f->passengers && !f->stage;
-    if(!wins || !st_front_allowed(&f->record,f->charter) ||
+    if(!wins || f->charter>F_SHIELD || !st_front_allowed(&f->record,f->charter) ||
        !(f->record.attempted&F_BIT(f->charter)) || f->origin>=ST_SYSTEMS ||
        f->gate>=ST_SYSTEMS || f->gate==f->origin || f->stage>F_FAILED ||
        f->here>=F_PORTS || f->job>2u || f->issuer>2u || f->receipt>3u ||
@@ -206,19 +206,22 @@ uint8_t st_front_job(STGame *g,uint8_t job) ST_GAME_BANKED {
         if(!f->scan && f->here==F_VALE){f->scan=1u;return F_OK;}
         if(!f->scan || f->here!=F_CAIRN)return F_ROUTE;
     }
+    /* A paid League delivery creates a local relief corridor. This opens
+     * Cairn's exports while the other ports still need the relay. */
     pay(g,job==F_SUPPLY?240u:180u);
     support(f,f->issuer);f->receipt=f->job;f->job=0u;
     return F_OK;
 }
-static uint8_t disrupted(const STFrontier *f){
-    return isolated(f) && f->here>=F_VALE && f->here<=F_SPIRE;
+uint8_t st_front_embargo(const STFrontier *f,uint8_t port) ST_GAME_BANKED {
+    return isolated(f) && port>=F_VALE && port<=F_SPIRE &&
+        !(port==F_CAIRN && f->standing[F_LEAGUE]>(f->patron==F_LEAGUE));
 }
 uint16_t st_front_quote(const STGame *g,uint8_t k,uint8_t sell) ST_GAME_BANKED {
     static const uint16_t base[]={32,245,92,325,265,1120,645,810,3000,5100};
     const STFrontier *f=&g->frontier;
     uint16_t price;
     if(!f->here || k>=ST_GOODS || (f->here==F_EMBER && f->ember))return 0u;
-    if(!sell && disrupted(f) && k==(f->charter==F_SHIELD?3u:6u))return 0u;
+    if(!sell && st_front_embargo(f,f->here) && k==(f->charter==F_SHIELD?3u:6u))return 0u;
     price=base[k];
     if(st_front_ports[f->here].export_good==k)price-=price/4u;
     if(f->here==F_CAIRN && (k==0u || k==2u))price+=price/3u;
@@ -270,9 +273,12 @@ static uint8_t duel(STGame *g,uint8_t act){
     if(act==F_RETREAT && f->foe){
         f->foe=0u;f->relation=F_FLED;fail(f,F_WITHDRAW);return F_OK;
     }
-    if(act!=F_FIGHT)return F_ROUTE;
+    if(act!=F_FIGHT && !(act==F_SPECIAL && f->foe))return F_ROUTE;
+    /* The mid-fight broadside is announced before choosing a response. */
+    if(f->foe==45u)damage=28u;
     for(i=0u;i<ST_SLOTS;i++)if(g->weapon[i]>=0)strike+=st_weapons[(uint8_t)g->weapon[i]].power;
     if(!strike)return F_WEAPON;
+    if(act==F_SPECIAL){strike=(strike+1u)/2u;damage=7u;}
     if(!f->foe){
         f->foe=f->relation==F_BEATEN?90u:75u;f->relation=F_HOSTILE;
     }
@@ -311,7 +317,7 @@ static uint8_t at_vale(STGame *g,uint8_t act){
     if(f->proof || f->manifest || (act!=F_SITE && act!=F_SPECIAL))return F_ROUTE;
     if(act==F_SPECIAL && (f->charter!=F_PATH || !st_game_has_gadget(g,F_SURVEY)))return F_SLOT;
     if(f->charter==F_SILENT){
-        if(!st_game_market_buy_space(g))return F_SPACE;
+        if(st_game_hold(g)>=st_game_cargo_bays(g))return F_SPACE;
         ++g->cargo[ST_GOOD_CRYSTALS];f->manifest=1u;
     }else if(f->charter==F_LIFE){
         if(g->cargo[ST_GOOD_FOOD]<3u)return F_NEED;
@@ -380,10 +386,8 @@ uint8_t st_front_act(STGame *g,uint8_t act) ST_GAME_BANKED {
     if(f->here==F_CAIRN)return at_cairn(g,act);
     if(f->stage!=F_COUNCIL)return F_ROUTE;
     if(f->here==F_SPIRE && !(f->known&D)){
-        if(f->charter==F_SHIELD){
-            uint8_t result=duel(g,act);
-            if(result || f->relation!=F_DEAD)return result;
-        }else{
+        if(f->charter==F_SHIELD)return duel(g,act);
+        {
             if(act!=F_TREATY && act!=F_ALT)return F_ROUTE;
             if(act==F_ALT && f->standing[F_FREE]<2u && f->relation!=F_ALLY && f->proof!=2u)return F_LOCKED;
             if(f->patron==F_LEAGUE && f->charter==F_PATH && !f->compact)return F_NEED;

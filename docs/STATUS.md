@@ -2,6 +2,46 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Final cartridge selection, physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
 
+## Frontier (#496, #498–507)
+
+[The Broken Relay](FRONTIER.md) adds an optional four-charter campaign
+to the integrated NG+ build. See the guide for controls, unlocks, failure
+recovery, equipment and test commands. Use a fresh integrated preview
+save (0xAA1C). The standalone Classic cartridge remains on schema 19.
+
+Measured against integrated main at `9ac347f9` with the production clock.
+ROM figures sum the link map's `_CODE*` and `_HOME` sections. Both images
+are 4 MiB MBC5 cartridges with 32 KiB SRAM.
+
+| Measurement | Before | Frontier |
+| --- | ---: | ---: |
+| Linked code and ROM data | 902,058 B | 942,533 B |
+| Static WRAM (`_DATA`) | 4,618 B | 4,738 B |
+| Heap start | 0xD2D4 | 0xD34C |
+| One CRC record | 3,471 B | 3,584 B |
+| Remaining per 8 KiB bank after two copies and three reserved bytes | 1,247 B | 1,021 B |
+
+Banks 96–99 hold rules, controller, presentation and native art. All
+four independent player banks retain two records. The permanent charter
+record is part of the protected save tail and follows the player across
+career replacement. No additional career-extension bytes are allocated.
+
+The host tests cover charter evidence, loss, distinct progression,
+equipment transfers, actual moon credit, score exclusion and isolated
+profile replacement. The controller test played all four charters on
+both clock policies from an earned-moon fixture. It checked a mid-duel
+restart, passenger reload, both job types, closing Ember, returning
+home, resuming the same sector, three terminal results and mastery.
+
+| PyBoy input to last visible map or attribute change | Production double speed | Loading-only double speed |
+| --- | ---: | ---: |
+| Mission to sector chart, 26 samples | 6–7 frames | 10–12 frames |
+| Flight including checkpoint, 26 samples | 12–13 frames | 21–25 frames |
+
+These are frame counts for the scripted routes. They do not measure
+physical input latency or peak stack depth. Cartridge play, pacing and
+balance still need hands-on evaluation.
+
 ## Candidate verification (#456; historical tracker #1)
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
@@ -744,7 +784,7 @@ local checks do not replace exact-candidate acceptance or physical testing.
 
 After a moon win, a bonus-point or scenario captain can accept one three-jump job from the paid newspaper at the starting port. A merchant or medical courier leaves a manifest to deliver. Other captains leave a survey. The Quest Log shows the destination and remaining jumps. Return and file for the existing 600-credit reward. Classic retains its untimed, unpaid survey.
 
-Review saves now use 0xAA1B. Two spare bits in the dispatch byte store the jump count. The native record is 3,471 bytes, leaving 1,247 bytes after two copies and three metadata bytes in each 8 KiB player bank. Ordinary version 19 records use 2,989 bytes, leaving 2,211 bytes per bank.
+The #439 build used 0xAA1B. Two spare bits in the dispatch byte store the jump count. The native record is 3,471 bytes, leaving 1,247 bytes after two copies and three metadata bytes in each 8 KiB player bank. Ordinary version 19 records use 2,989 bytes, leaving 2,211 bytes per bank.
 
 Twenty matched host routes preserved the entire game state before filing. Only credits changed on payment. Tests also cover a torn payment, expiry, delayed arrival, reload and slot isolation. PyBoy exercised the newspaper, Quest Log, handoff, cold resume, payout, lifetime totals and retirement at 160×144. Physical Chromatic testing remains open.
 
@@ -762,7 +802,7 @@ replay of the same modifier use the same rules. The best survives career
 replacement and ranking changes. The first result save commits both the
 comparison and the score in the same CRC record. Viewing it grants nothing.
 
-Start fresh with ordinary schema 19 or review schema 0xAA1B. The table
+The #447 build used ordinary schema 19 and review schema 0xAA1B. The table
 and result label add 21 and 241 bytes per copy respectively. Both copies
 remain in the player's bank. Physical verification is outstanding.
 
