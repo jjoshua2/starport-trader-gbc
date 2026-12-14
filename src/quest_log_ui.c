@@ -31,7 +31,7 @@
 #define QUEST_TEXT_WIDTH 15u
 
 typedef struct {
-    uint8_t kind,world,detail_role;
+    uint8_t kind,world,pin,detail_role;
     char title[21],detail[21];
 } QuestCard;
 typedef struct {
@@ -286,12 +286,12 @@ static void copy_text(char *dst,const char *src){
     while(n<20u && *src)dst[n++]=*src++;
     dst[n]=0;
 }
-static QuestCard *quest_add(QuestView *v,uint8_t kind,uint8_t world,const char *title,const char *detail){
+static QuestCard *quest_add(QuestView *v,uint8_t kind,uint8_t world,uint8_t pin,const char *title,const char *detail){
     uint8_t i=v->count++;
     QuestCard *c;
     if((i>>2u)!=(v->cursor>>2u))return 0;
     c=&v->cards[v->visible++];
-    c->kind=kind;c->world=world;c->detail_role=ST_UI_INFO;
+    c->kind=kind;c->world=world;c->pin=pin;c->detail_role=ST_UI_INFO;
     copy_text(c->title,title);copy_text(c->detail,detail);
     return c;
 }
@@ -325,15 +325,16 @@ static const palette_color_t quest_palette[6][4]={
 static const palette_color_t quest_art_ink[4]={RGB(1,4,9),RGB(3,7,13),RGB(13,22,28),RGB(31,28,18)};
 
 /* The list and revealed targets cannot change while browsing. Rebuild
- * these six bytes on each entry (also from the picker) and page turn. */
-static uint8_t goals[ST_QUESTS_PER_PAGE],visible,active;
+ * these ten bytes on each entry (also from the picker) and page turn.
+ * Worlds supply distances; identities distinguish cards sharing a port. */
+static uint8_t goals[ST_QUESTS_PER_PAGE],pins[ST_QUESTS_PER_PAGE],visible,active;
 
-static uint8_t action(uint8_t goal){
-    return goal>=ST_SYSTEMS?ST_CTL_NONE:goal==active?ST_CTL_UNTRACK:ST_CTL_TRACK;
+static uint8_t action(uint8_t pin){
+    return !pin?ST_CTL_NONE:pin==active?ST_CTL_UNTRACK:ST_CTL_TRACK;
 }
 static void draw_nav(const STGame *g){
     pack_line(0u,1u,20u,180u,st_system_names[g->current],
-              active<ST_SYSTEMS?"Nav:One":"Nav:All",14u,ST_UI_INFO,0u,0u,1u);
+              active?"Nav:One":"Nav:All",14u,ST_UI_INFO,0u,0u,1u);
 }
 static void draw_distance(const STGame *g,uint8_t i,uint8_t world,uint8_t remap){
     uint8_t y=QUEST_FIRST_ROW+3u*i,tilebase=45u*i;
@@ -351,7 +352,7 @@ static void draw_distance(const STGame *g,uint8_t i,uint8_t world,uint8_t remap)
             strcpy(dist+number(dist,route?1u:0u,pc)," pc");
         }
         if(here||route)role=ST_UI_GOOD;
-        if(world==active)tracked="TRACKED";
+        if(pins[i] && pins[i]==active)tracked="TRACKED";
     }
     /* A's information order: mission title, details, then left-aligned
      * distance. The gold active-tracking label is a separate right span. */
@@ -390,53 +391,53 @@ static void focus(uint8_t i,uint8_t role){
     VBK_REG=VBK_TILES;
 }
 
-static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t tracked,uint8_t turn){
+static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t turn){
     QuestView v;
     QuestCard *c;
-    uint8_t pages,i,j,worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(g,worlds);
+    uint8_t pages,i;
     char page[]="Page 1/1",count[12];
     uint8_t resident=turn?visible:0u;
-    v.cursor=cursor;v.count=0u;v.visible=0u;active=ST_SYSTEMS;
-    for(i=0u;i<n;i++)if(worlds[i]==tracked){active=tracked;break;}
-    if(g->campaign.moon_bought)quest_add(&v,ST_QUEST_ICON_MOON,ST_EVENT_UTOPIA,"Claim moon at Utopia","Moon purchased");
-    if(g->campaign.medicine==1u)quest_add(&v,ST_QUEST_ICON_MEDICINE,ST_EVENT_JAPORI,"Antidote to Japori","10 bays reserved");
-    if(g->campaign.artifact)quest_add(&v,ST_QUEST_ICON_SEARCH,ST_SYSTEMS,"Find Prof. Berger","Hi-tech world");
-    if(g->campaign_extra.jarek==1u)quest_add(&v,ST_QUEST_ICON_PASSENGER,ST_EVENT_DEVIDIA,"Jarek to Devidia","1 berth reserved");
+    v.cursor=cursor;v.count=0u;v.visible=0u;
+    active=st_map_pinned_world(g)<ST_SYSTEMS?g->career_extension[ST_QUEST_PIN_BYTE]:ST_QUEST_PIN_NONE;
+    if(g->campaign.moon_bought)quest_add(&v,ST_QUEST_ICON_MOON,ST_EVENT_UTOPIA,ST_QUEST_PIN_MOON,"Claim moon at Utopia","Moon purchased");
+    if(g->campaign.medicine==1u)quest_add(&v,ST_QUEST_ICON_MEDICINE,ST_EVENT_JAPORI,ST_QUEST_PIN_MEDICINE,"Antidote to Japori","10 bays reserved");
+    if(g->campaign.artifact)quest_add(&v,ST_QUEST_ICON_SEARCH,ST_SYSTEMS,ST_QUEST_PIN_NONE,"Find Prof. Berger","Hi-tech world");
+    if(g->campaign_extra.jarek==1u)quest_add(&v,ST_QUEST_ICON_PASSENGER,ST_EVENT_DEVIDIA,ST_QUEST_PIN_JAREK,"Jarek to Devidia","1 berth reserved");
     if(g->campaign_extra.invasion>=1u&&g->campaign_extra.invasion<ST_INVASION_FAILED)
-        deadline(quest_add(&v,ST_QUEST_ICON_ALERT,ST_EVENT_GEMULON,"Warn Gemulon",""),
+        deadline(quest_add(&v,ST_QUEST_ICON_ALERT,ST_EVENT_GEMULON,ST_QUEST_PIN_INVASION,"Warn Gemulon",""),
                  (uint8_t)(7u-g->campaign_extra.invasion),g->campaign_extra.invasion>=5u,1u);
-    else if(g->campaign_extra.invasion==ST_INVASION_REWARD)quest_add(&v,ST_QUEST_ICON_REWARD,ST_EVENT_GEMULON,"Gemulon: get reward","Reward pending");
-    else if(g->campaign_extra.invasion==ST_INVASION_FAILED)quest_add(&v,ST_QUEST_ICON_ALERT,ST_SYSTEMS,"Gemulon invaded","");
-    if(g->wild.status==1u)quest_add(&v,ST_QUEST_ICON_PASSENGER,ST_EVENT_KRAVAT,"Wild to Kravat","1 berth reserved");
+    else if(g->campaign_extra.invasion==ST_INVASION_REWARD)quest_add(&v,ST_QUEST_ICON_REWARD,ST_EVENT_GEMULON,ST_QUEST_PIN_INVASION,"Gemulon: get reward","Reward pending");
+    else if(g->campaign_extra.invasion==ST_INVASION_FAILED)quest_add(&v,ST_QUEST_ICON_ALERT,ST_SYSTEMS,ST_QUEST_PIN_NONE,"Gemulon invaded","");
+    if(g->wild.status==1u)quest_add(&v,ST_QUEST_ICON_PASSENGER,ST_EVENT_KRAVAT,ST_QUEST_PIN_WILD,"Wild to Kravat","1 berth reserved");
     if(st_reactor_active(g))
-        deadline(quest_add(&v,ST_QUEST_ICON_REACTOR,ST_REACTOR_NIX,"Reactor to Nix",""),
+        deadline(quest_add(&v,ST_QUEST_ICON_REACTOR,ST_REACTOR_NIX,ST_QUEST_PIN_REACTOR,"Reactor to Nix",""),
                  g->cargo_quests.reactor<19u?(uint8_t)(19u-g->cargo_quests.reactor):0u,g->cargo_quests.reactor>=17u,1u);
-    else if(g->cargo_quests.reactor==ST_REACTOR_REWARD)quest_add(&v,ST_QUEST_ICON_REWARD,ST_REACTOR_NIX,"Nix: claim laser","Reward pending");
+    else if(g->cargo_quests.reactor==ST_REACTOR_REWARD)quest_add(&v,ST_QUEST_ICON_REWARD,ST_REACTOR_NIX,ST_QUEST_PIN_REACTOR,"Nix: claim laser","Reward pending");
     if(st_tribbles(g)){
-        c=quest_add(&v,ST_QUEST_ICON_TRIBBLE,ST_SYSTEMS,"Tribbles: ","");
+        c=quest_add(&v,ST_QUEST_ICON_TRIBBLE,ST_SYSTEMS,ST_QUEST_PIN_NONE,"Tribbles: ","");
         if(c)number(c->title,10u,st_tribbles(g));
     }
-    if(g->monster_status==1u)quest_add(&v,ST_QUEST_ICON_COMBAT,ST_BOSS_ACAMAR,"Monster at Acamar","Known target");
-    if(g->monster_status==2u)quest_add(&v,ST_QUEST_ICON_REWARD,ST_BOSS_ACAMAR,"Acamar: get reward","Reward pending");
+    if(g->monster_status==1u)quest_add(&v,ST_QUEST_ICON_COMBAT,ST_BOSS_ACAMAR,ST_QUEST_PIN_MONSTER,"Monster at Acamar","Known target");
+    if(g->monster_status==2u)quest_add(&v,ST_QUEST_ICON_REWARD,ST_BOSS_ACAMAR,ST_QUEST_PIN_MONSTER,"Acamar: get reward","Reward pending");
     if(g->dragonfly_status>=1u&&g->dragonfly_status<=4u){
         uint8_t world=st_boss_dragonfly_target(g->dragonfly_status);
-        c=quest_add(&v,ST_QUEST_ICON_PURSUIT,world,"","");
+        c=quest_add(&v,ST_QUEST_ICON_PURSUIT,world,ST_QUEST_PIN_DRAGONFLY,"","");
         if(c)sprintf(c->title,"Fly: %s",st_system_names[world]);
-    }else if(g->dragonfly_status==5u)quest_add(&v,ST_QUEST_ICON_REWARD,st_boss_dragonfly_target(5u),"Zalkon: get reward","Reward pending");
-    else if(g->dragonfly_status==6u)quest_add(&v,ST_QUEST_ICON_REWARD,st_boss_dragonfly_target(6u),"Zalkon: get shield","Reward pending");
-    if(g->scarab_status==ST_SCARAB_HUNT)quest_add(&v,ST_QUEST_ICON_WORMHOLE,ST_SYSTEMS,"Scarab: wormholes","");
-    else if(g->scarab_status==ST_SCARAB_KILLED||g->scarab_status==ST_SCARAB_REWARD)quest_add(&v,ST_QUEST_ICON_REWARD,ST_SYSTEMS,"Scarab: claim hull","");
+    }else if(g->dragonfly_status==5u)quest_add(&v,ST_QUEST_ICON_REWARD,st_boss_dragonfly_target(5u),ST_QUEST_PIN_DRAGONFLY,"Zalkon: get reward","Reward pending");
+    else if(g->dragonfly_status==6u)quest_add(&v,ST_QUEST_ICON_REWARD,st_boss_dragonfly_target(6u),ST_QUEST_PIN_DRAGONFLY,"Zalkon: get shield","Reward pending");
+    if(g->scarab_status==ST_SCARAB_HUNT)quest_add(&v,ST_QUEST_ICON_WORMHOLE,ST_SYSTEMS,ST_QUEST_PIN_NONE,"Scarab: wormholes","");
+    else if(g->scarab_status==ST_SCARAB_KILLED||g->scarab_status==ST_SCARAB_REWARD)quest_add(&v,ST_QUEST_ICON_REWARD,ST_SYSTEMS,ST_QUEST_PIN_NONE,"Scarab: claim hull","");
     if(st_experiment_open(g))
-        deadline(quest_add(&v,ST_QUEST_ICON_SCIENCE,ST_EX_DALED,"Experiment at Daled",""),
+        deadline(quest_add(&v,ST_QUEST_ICON_SCIENCE,ST_EX_DALED,ST_QUEST_PIN_EXPERIMENT,"Experiment at Daled",""),
                  (uint8_t)(11u-g->experiment_status),g->experiment_status>=9u,0u);
-    else if(g->experiment_status==ST_EX_READY)quest_add(&v,ST_QUEST_ICON_SCIENCE,ST_SYSTEMS,"Singularity ready","");
-    else if(g->rip_probability)quest_add(&v,ST_QUEST_ICON_INSTABILITY,ST_SYSTEMS,"Space-time unstable","");
+    else if(g->experiment_status==ST_EX_READY)quest_add(&v,ST_QUEST_ICON_SCIENCE,ST_SYSTEMS,ST_QUEST_PIN_NONE,"Singularity ready","");
+    else if(g->rip_probability)quest_add(&v,ST_QUEST_ICON_INSTABILITY,ST_SYSTEMS,ST_QUEST_PIN_NONE,"Space-time unstable","");
 
 #ifdef ST_ACHIEVEMENT_REVIEW
     {
         uint8_t report=0u,world=st_ach_live_legacy_target(g,&report);
         if(world<ST_SYSTEMS){
-            c=quest_add(&v,report?ST_QUEST_ICON_REWARD:ST_QUEST_ICON_SEARCH,world,
+            c=quest_add(&v,report?ST_QUEST_ICON_REWARD:ST_QUEST_ICON_SEARCH,world,ST_QUEST_PIN_SURVEY,
                         report?"File report":"Legacy survey",st_system_names[world]);
             if(c && st_ach_live_legacy_paid()){
                 STLegacyAssignment q;
@@ -472,9 +473,10 @@ static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t tracked,uint8_t 
     }
     visible=v.visible;
     memset(goals,ST_SYSTEMS,sizeof(goals));
+    memset(pins,ST_QUEST_PIN_NONE,sizeof(pins));
     for(i=0u;i<visible;i++){
-        uint8_t world=v.cards[i].world;
-        for(j=0u;j<n;j++)if(worlds[j]==world){goals[i]=world;break;}
+        goals[i]=v.cards[i].world;
+        pins[i]=v.cards[i].pin;
         /* A resident row already maps the same text and art tile IDs.
          * Redraw their patterns and variable attributes, but map only
          * newly visible rows (including a return from a short page). */
@@ -498,34 +500,34 @@ static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t tracked,uint8_t 
         console_text(0u,16u,"U/D Move SEL: Track");
         st_ui_color_row(16u,ST_UI_INFO);
     }
-    st_ui_action_footer(action(goals[cursor&3u]),ST_CTL_BACK,6u);
+    st_ui_action_footer(action(pins[cursor&3u]),ST_CTL_BACK,6u);
     return v.count;
 }
 
-uint8_t st_draw_campaign_log(const STGame *g,uint8_t cursor,uint8_t tracked,uint8_t *selected_world) ST_GAME_BANKED {
-    uint8_t count=draw_page(g,cursor,tracked,0u);
-    *selected_world=goals[cursor&3u];
+uint8_t st_draw_campaign_log(const STGame *g,uint8_t cursor,uint8_t *selected_id) ST_GAME_BANKED {
+    uint8_t count=draw_page(g,cursor,0u);
+    *selected_id=pins[cursor&3u];
     return count;
 }
 
 /* Only called for a real cursor move or a successful tracking change. */
-uint8_t st_update_campaign_log(const STGame *g,uint8_t previous,uint8_t cursor,uint8_t tracked) ST_GAME_BANKED {
-    uint8_t i,old=previous&3u,next=cursor&3u,prior=action(goals[old]);
+uint8_t st_update_campaign_log(const STGame *g,uint8_t previous,uint8_t cursor) ST_GAME_BANKED {
+    uint8_t i,old=previous&3u,next=cursor&3u,prior=action(pins[old]);
     if(previous!=cursor){
         focus(old,0u);
         if((previous>>2u)!=(cursor>>2u)){
-            draw_page(g,cursor,tracked,1u);
-            return goals[next];
+            draw_page(g,cursor,1u);
+            return pins[next];
         }
         focus(next,ST_UI_HEADING);
     }else{
         uint8_t before=active;
-        active=tracked;
-        if(before==ST_SYSTEMS || active==ST_SYSTEMS)draw_nav(g);
+        active=g->career_extension[ST_QUEST_PIN_BYTE];
+        if(!before || !active)draw_nav(g);
         for(i=0u;i<visible;i++)
-            if(goals[i]<ST_SYSTEMS && (goals[i]==before || goals[i]==active))
+            if(pins[i] && (pins[i]==before || pins[i]==active))
                 draw_distance(g,i,goals[i],0u);
     }
-    if(prior!=action(goals[next]))st_ui_action_footer(action(goals[next]),ST_CTL_BACK,6u);
-    return goals[next];
+    if(prior!=action(pins[next]))st_ui_action_footer(action(pins[next]),ST_CTL_BACK,6u);
+    return pins[next];
 }

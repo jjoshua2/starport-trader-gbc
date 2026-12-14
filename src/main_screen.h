@@ -80,7 +80,7 @@ extern uint8_t st_main_crew_role;
 extern uint8_t st_main_campaign_feedback;
 extern uint8_t st_main_quest_cursor;
 extern uint8_t st_main_quest_count;
-extern uint8_t st_main_quest_world;
+extern uint8_t st_main_quest_id;
 extern uint8_t st_main_news_index;
 extern uint8_t st_main_news_feedback;
 extern uint8_t st_main_flight_option;

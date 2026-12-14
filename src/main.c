@@ -166,7 +166,7 @@ static uint8_t legacy_return;
 #endif
 uint8_t st_main_quest_cursor;
 uint8_t st_main_quest_count;
-uint8_t st_main_quest_world;
+uint8_t st_main_quest_id;
 uint8_t st_main_news_index;
 uint8_t st_main_news_feedback;
 uint8_t st_main_flight_option;
@@ -949,15 +949,17 @@ static void press_flight(uint8_t key){
         else if(key & J_SELECT){st_main_track_cursor=0u;st_main_page=PAGE_TRACK;}
         else if((key & J_UP) && st_main_quest_cursor)st_main_quest_cursor--;
         else if((key & J_DOWN) && st_main_quest_cursor+1u<st_main_quest_count)st_main_quest_cursor++;
-        else if((key & J_A) && st_main_quest_world<ST_SYSTEMS){
-            st_main_tracked_world=st_main_tracked_world==st_main_quest_world?ST_SYSTEMS:st_main_quest_world;
-            /* The survey card, when present, is always appended last. */
-            st_map_pin(&st_main_game,st_main_tracked_world,st_main_quest_cursor+1u==st_main_quest_count);
+        else if((key & J_A) && st_main_quest_id){
+            /* Different objectives can name the same world. Only A on the
+             * saved objective clears tracking; another card replaces it. */
+            st_main_game.career_extension[ST_QUEST_PIN_BYTE]=
+                st_main_game.career_extension[ST_QUEST_PIN_BYTE]==st_main_quest_id?ST_QUEST_PIN_NONE:st_main_quest_id;
+            st_main_tracked_world=st_map_pinned_world(&st_main_game);
             st_audio_play(st_main_tracked_world==ST_SYSTEMS?ST_AUDIO_UNTRACK:ST_AUDIO_TRACK);
             ST_PRECACHE_VALIDATE();
         }else return;
         if(st_main_page==PAGE_QUEST_LOG){
-            st_main_quest_world=st_update_campaign_log(&st_main_game,previous,st_main_quest_cursor,st_main_tracked_world);
+            st_main_quest_id=st_update_campaign_log(&st_main_game,previous,st_main_quest_cursor);
             return;
         }
     }else if(st_main_page==PAGE_TRACK){

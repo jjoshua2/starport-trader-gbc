@@ -70,6 +70,7 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 ## Remember tracked quests (#443)
 
 - [ ] Track a quest, save and power-cycle. Check the same pin on both maps, change quest stages, clear tracking and save again. Check that a new captain and the other three player slots have independent pins.
+- For shared destinations (#481), review `build/achievement-quest-identity/` in both integrated native artifacts: only the selected objective is TRACKED, A switches directly between cards, and the picker keeps one destination row. Check that the survey follows its return report and collecting the Monster reward clears only that objective's pin. Keep the existing page/cursor response checks.
 
 ## Awards and captain history (achievement review only)
 

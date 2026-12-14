@@ -6,6 +6,31 @@
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
 
+## Distinct quest identities at shared destinations (#481)
+
+The Quest Log tracks each objective independently, including a campaign
+mission and a legacy survey that name the same planet. Only the pinned
+objective shows TRACKED and A Untrack. Pressing A on another card switches
+directly to that objective; pressing it again clears tracking. Cards without
+a revealed destination remain untrackable. The log retains its existing
+cursor and affected-row updates.
+
+The destination picker still lists a shared world once. Choosing a different
+world uses the existing campaign-first objective order, falling back to a
+legacy survey when no campaign objective names that world. Reselecting the
+current destination preserves its saved objective identity. Tracking follows
+the selected mission as its target changes, and clears when that objective
+ends without affecting other quests.
+
+The focused `emulator_quest_identity.py` regression uses the current integrated
+codec and an actual Vandor-to-Acamar legacy offer, alongside the Monster
+reward at Acamar and the moon objective at Utopia. Both clock policies check
+selection in each order, deliberate clearing, cold resume, the deduplicated
+picker, the survey's return report, and the original 15,000-credit Monster
+reward. Native captures and decoded results are retained in
+`build/achievement-quest-identity/` within the integrated artifacts. Existing
+ordinary and integrated pagination/tracking response gates remain in place.
+
 ## Disabled orbital trade confirmation (#484)
 
 An orbital quantity dialog with no executable purchase or sale keeps the
