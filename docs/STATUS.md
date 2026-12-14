@@ -6,6 +6,24 @@
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
 
+## Cinematic transition integrity (#523)
+
+Continuing manual combat rounds now retain the orbit and ship artwork while
+publishing the accepted HUD, menu and impact effect. Departing cinematic
+scenes erase their tile map before releasing the artwork bank; manual contact
+entry prepares patterns/attributes before publishing the finished map. This
+removes the visible ASCII flashes from the old picture IDs. The change adds
+no gameplay state, RNG draws, save writes or automatic-combat timing rules.
+
+The new consecutive-frame regression fails on the audited baseline at manual
+attack frame 2. The ordinary patched ROM passes eight normal/reduced-motion,
+shield/weapon, wreck, rescue and defeat cases; the continuous-combat suite and
+interaction budgets also pass, including the existing 14/30/45-frame cadence.
+An actual arrival-to-contact sequence passes 81 consecutive frames with
+unchanged four-bank SRAM. CI repeats the focused regression on the ordinary
+cartridge and both integrated clocks, retaining native sequences and ROM hashes.
+Physical display acceptance remains in the release checklist.
+
 ## Navigation, teaching and the screen inventory (#473, #475, #476, #521)
 
 Navigator selection says **Route**, matching the review it opens. The actual

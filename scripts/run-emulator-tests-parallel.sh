@@ -51,6 +51,7 @@ printf '%s\n' \
   "arrival-vistas:$PYTHON scripts/emulator_arrival_vistas.py $ROM $PLANNER" \
   "encounter-actions:$PYTHON scripts/emulator_encounter_actions.py $ROM $PLANNER --output build/orbital-confirm" \
   "continuous-combat:$PYTHON scripts/emulator_continuous_combat.py $ROM $PLANNER" \
+  "cinematic-transitions:$PYTHON scripts/emulator_cinematic_transitions.py $ROM $PLANNER" \
 | xargs -P "$JOBS" -I{} bash -c '
     name="${1%%:*}"; cmd="${1#*:}"
     if eval "$cmd" > "build/emu-logs/$name.log" 2>&1; then

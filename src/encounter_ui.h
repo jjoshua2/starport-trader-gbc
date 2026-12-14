@@ -6,6 +6,9 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
 void st_draw_encounter_menu(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
     uint8_t confirm,uint8_t partial) ST_GAME_BANKED;
 void st_draw_encounter_notice(uint8_t feedback,uint8_t row) ST_GAME_BANKED;
+/* Publish only an accepted continuing manual round over its resident art. */
+uint8_t st_draw_manual_round(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
+    uint16_t *drawn_round,uint8_t last_action) ST_GAME_BANKED;
 /* Synchronous manual action and its revealed, UI-only reward receipt. */
 uint8_t st_ui_encounter_action(STGame *g,uint8_t action) ST_GAME_BANKED;
 /* UI-only transaction. STGame is private while the next turn is pending;

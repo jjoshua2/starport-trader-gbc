@@ -282,6 +282,22 @@ static void publish_auto_hud(const STGame *g){
     st_cinematic_gauges(g->hull,st_game_hull_max(g),st_game_shield_total(g,0u),st_game_shield_total(g,1u),0u);
 }
 
+uint8_t st_draw_manual_round(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
+    uint16_t *drawn_round,uint8_t last_action) ST_GAME_BANKED {
+    if(feedback!=ST_ENC_OUTCOME_STILL_FIGHTING ||
+       g->encounter.session.rounds<=*drawn_round || !st_cinematic_manual_resident())return 0u;
+    /* The synchronous action has already committed. Reuse the same
+     * bounded HUD publication as automatic combat; do not clear the
+     * orbit, reload hulls or expose a privately prepared future turn. */
+    auto_wide=0u;
+    prepare_auto_hud(g);
+    publish_auto_hud(g);
+    st_draw_encounter_menu(g,feedback,choice,good,0u,1u);
+    *drawn_round=g->encounter.session.rounds;
+    st_cinematic_round(last_action);
+    return 1u;
+}
+
 /* WRAM bank 2 is reserved exclusively for the unpublished turn's rollback
  * image. The linker and normal stack use fixed C000-CFFF and bank 1 at
  * D000-DFFF. A complete STGame fits one spare bank, even if its live

@@ -261,6 +261,8 @@ jobs:
         run: python scripts/emulator_campaign_availability.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-campaign-availability
       - name: Explain encounter action restrictions before confirmation
         run: python scripts/emulator_encounter_guidance.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-encounter-guidance
+      - name: Keep artwork intact through manual combat transitions
+        run: python scripts/emulator_cinematic_transitions.py build/achievement-integrated-review.gbc build/achievement-quest-planner --integrated --output build/achievement-cinematic-transitions
       - name: Show public destination activity and carried cargo trade bans
         run: python scripts/emulator_voyage_risk.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-voyage-risk --integrated
       - name: Disclose ship-trade cargo and equipment consequences
@@ -330,6 +332,7 @@ jobs:
             build/achievement-service-availability/
             build/achievement-campaign-availability/
             build/achievement-encounter-guidance/
+            build/achievement-cinematic-transitions/
             build/achievement-voyage-risk/
             build/achievement-ship-trade-disclosure/
             build/achievement-bounty-feedback/

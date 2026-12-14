@@ -6,6 +6,17 @@ including its ROM hashes, matching source and native captures. The screen and
 state inventory is a coverage map; it does not select a public release or
 replace the physical checks below.
 
+## Cinematic transition follow-up (#523)
+
+Review consecutive native frames from `production-cinematic-transitions` and
+both integrated `build/achievement-cinematic-transitions/` directories. A
+continuing manual attack must retain the orbit and hulls while updating the
+accepted values and effects; wreck and scene handoffs must never reinterpret
+artwork as console glyphs. Check normal and reduced motion, shield impacts,
+rescue/defeat, actual arrival handoff, automatic cadence and Stop behavior.
+The software tests and native inspection do not establish physical Chromatic
+appearance; include these actions in the selected-cartridge session.
+
 ## Historical December 12 software checkpoint (#456)
 
 The original implementation tracker [#1](https://github.com/jjoshua2/starport-trader-gbc/issues/1) is historical. Track new reproducible defects individually. Closing implementation tracking does **not** mean a physical hardware pass, a frozen save ABI, a selected final distribution or a public release.

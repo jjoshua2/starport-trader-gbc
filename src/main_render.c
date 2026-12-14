@@ -192,6 +192,9 @@ void st_main_draw(void) ST_MAIN_BANKED {
         st_audio_set_scene(ST_MUSIC_NAVIGATION);
     else if(st_main_page==PAGE_SPECIAL)st_audio_set_scene(ST_MUSIC_QUEST);
     else st_audio_set_scene(ST_MUSIC_DOCK);
+    if(!st_main_arrival_frames && st_main_page==PAGE_ENCOUNTER && !st_main_enc_auto &&
+       st_draw_manual_round(&st_main_game,st_main_enc_feedback,&st_main_enc_choice,
+           &st_main_enc_good,&st_main_drawn_encounter_round,st_main_enc_last_action))return;
     st_dock_fire_clear();
     st_cinematic_clear();
     st_trade_render_clear();
