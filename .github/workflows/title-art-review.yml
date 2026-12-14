@@ -12,6 +12,9 @@ on:
       - 'scripts/generate_cinematic_tiles.py'
       - 'scripts/emulator_title_art_review.py'
       - 'scripts/emulator_title_slots.py'
+      - 'tests/title_captain_fixture.h'
+      - 'tests/emulator_career_planner.c'
+      - 'tests/emulator_quest_planner.c'
       - 'scripts/emulator_defeat_test.py'
       - 'scripts/emulator_latency_test.py'
       - 'scripts/emulator_autosave_test.py'
@@ -50,6 +53,12 @@ jobs:
           python scripts/verify_generated_art.py
       - name: Native before/after, actual motion and unchanged title controls
         run: python scripts/emulator_title_art_review.py build/title-before.gbc build/title-after.gbc build/career-replay-planner build/title-review
+      - name: Preserve the title mural with the diagnostic default font
+        run: |
+          set -euo pipefail
+          make ROM=build/title-default-font.gbc QUEST_ART=0 TITLE_ART=1 2>&1 | tee build/title-review/default-font-link.log
+          if grep -E 'Write from one bank spans|Multiple write of|Possible overflow from Bank' build/title-review/default-font-link.log; then exit 1; fi
+          python scripts/emulator_title_art_review.py --default-font build/title-default-font.gbc build/title-review/default-font
       - name: Four-family-slot title routing and unreadable-save safety
         run: python scripts/emulator_title_slots.py build/title-after.gbc build/career-replay-planner build/title-review/title-slots
       - name: Full production controller regression suite on title-on ROM

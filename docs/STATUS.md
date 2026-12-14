@@ -6,6 +6,37 @@
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
 
+## Selected captain before resume (#493)
+
+The illustrated title identifies the selected career with a static
+`SLOT 1`–`SLOT 4` cue in six cells at the top. The existing empty, Resume,
+Last Result and unreadable prompts retain their meaning, and A or Start
+still performs the selected action in one press. The Career Menu shows
+the selected saved captain's full name, including a completed career's
+name before opening Last Result. Empty slots and failed resumes clear
+the name row, and all 20 legal name characters fit without wrapping.
+
+The title reads only the existing selected-slot value. The menu reads
+the selected record's existing summary into a local buffer when it draws;
+it does not load a career or retain another copy of the captain name.
+No stored fields, save format, resume policy or replacement controls change.
+
+Run `python scripts/emulator_title_slots.py ROM PLANNER OUTPUT_DIR` to
+review two distinct active captains, a full-length name, an empty slot,
+a named completed result, actual slot selection and cold A/Start resumes.
+Check that passive browsing preserves all career records and that only
+explicit slot selection updates the existing selector byte. Keep the
+12-frame direct-resume gate and compare menu-entry timing. The newly covered
+integrated loading-only diagnostic uses `--integrated-loading` to retain its
+measured 14-frame pre-change bound; the production-clock integrated build
+keeps the 12-frame gate. The flag rejects ordinary or double-speed ROMs.
+Review ordinary
+captures in `build/production-title/` within `production-title-native-scenes`, and
+`build/achievement-title-slots/` from both integrated clock configurations.
+The six cue cells require their exact font tiles and attributes; all other
+title artwork, moon rotation, lamp flicker, glint and Reduced Motion checks
+remain part of the native review.
+
 ## Average-price destination browsing (#490)
 
 Average Prices accepts Up/Down and held directions to browse the same
