@@ -29,8 +29,10 @@ def footer(p, label):
     off=0x9800+32*17
     tiles=bytes(p.memory[0,off:off+20])
     attrs=bytes(p.memory[1,off:off+20])
-    right=12 if label==COVER else 14
-    assert tiles[0:2]==bytes([95,0]) and tiles[right:right+2]==bytes([96,0])
+    right=18-len(label.rsplit("B: ",1)[1])
+    if label.startswith("A: "):assert tiles[0:2]==bytes([95,0])
+    else:assert 95 not in tiles
+    assert tiles[right:right+2]==bytes([96,0])
     assert attrs==bytes([7])*20
     img=p.screen.image.convert("RGB")
     return text_contrast(img,(0,136,160,144),12.0,label)
@@ -81,12 +83,13 @@ def run(rom, planner, out, old):
                     records[case+"-"+name]={"file":file,"rows":rows,"contrast":ratio,"text_contrast":text_rows}
                     return rows
                 if case not in ("news-auto","news-paid-long"):
-                    rows=capture("cover",COVER)
-                    assert (rows[15]=="A: BUY" if old else rows[17]==COVER),rows
+                    cover="B: Cancel" if case=="news-refusal" else COVER
+                    rows=capture("cover",cover)
+                    assert (rows[15]=="A: BUY" if old else rows[17]==cover),rows
                     press(p,"a",settle=1200)
                     if case=="news-refusal":
                         assert "Not enough credits" in screen_lines(p)
-                        capture("refused",COVER)
+                        capture("refused",cover)
                     else:paid=True
                 if paid:
                     count=1

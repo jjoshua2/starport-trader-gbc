@@ -231,18 +231,22 @@ static void option_focus(uint8_t selected,uint8_t active){
     VBK_REG=VBK_TILES;
 }
 static void option_footer(const STGame *g,uint8_t selected){
+    uint8_t action=ST_CTL_TOGGLE;
     fill_bkg_rect(0,16,20u,2u,0u);
+    gotoxy(0,16);
     if(selected==ST_PREF_COUNT-1u){
         uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;
-        gotoxy(0,16);printf("Speed: %s",speed==ST_PREF_SPEED_FAST?"Fast":speed==ST_PREF_SPEED_SLOW?"Slow":"Medium");
-        gotoxy(0,17);printf("A: Tog L/R SEL: Opt");
-        /* Dense three-action row: keep literal keys and the same palette. */
-        fill_bkg_rect_attributes(0u,17u,20u,1u,3u);
-        VBK_REG=VBK_TILES;return;
+        /* Keep direction/speed and Select in one 19-cell secondary row,
+         * leaving the ordinary A/B controls on their shared footer. */
+        printf("L/R:%s",speed==ST_PREF_SPEED_FAST?"Fast":speed==ST_PREF_SPEED_SLOW?"Slow":"Medium");
+        gotoxy(11,16);printf("SEL:Opts");
+    }else if(selected==ST_PREF_COUNT){
+        printf("L/R: Change reserve");
+        action=g->leave_empty?ST_CTL_RESET:ST_CTL_NONE;
+    }else{
+        printf("%s",option_help[selected]);
     }
-    gotoxy(0,16);
-    printf("%s",selected==ST_PREF_COUNT?"L/R CHANGE  A RESET":option_help[selected]);
-    st_ui_action_footer(selected==ST_PREF_COUNT?ST_CTL_NONE:ST_CTL_TOGGLE,ST_CTL_BACK,3u);
+    st_ui_action_footer(action,ST_CTL_BACK,3u);
 }
 void st_update_flight_option(const STGame *g,uint8_t selected) __banked {
     fill_bkg_rect(17,4u+selected,3u,1u,0u);
@@ -255,7 +259,7 @@ void st_update_flight_option(const STGame *g,uint8_t selected) __banked {
         fill_bkg_rect_attributes(17u,4u+selected,3u,1u,enabled?14u:15u);
     }
     VBK_REG=VBK_TILES;
-    if(selected==ST_PREF_COUNT-1u)option_footer(g,selected);
+    if(selected>=ST_PREF_COUNT-1u)option_footer(g,selected);
 }
 void st_move_flight_option(const STGame *g,uint8_t previous,uint8_t selected) __banked {
     gotoxy(0,4u+previous);putchar(' ');

@@ -78,6 +78,9 @@ void st_campaign_wild_arrest(STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_valid(const STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_event(const STGame *g) ST_GAME_BANKED;
 uint8_t st_campaign_open_quests(const STGame *g) ST_GAME_BANKED;
+/* Read-only prerequisites for medicine, Jarek and Wild pickups. Other
+ * events keep their existing transaction checks and return ST_TRADE_OK. */
+uint8_t st_campaign_pickup_status(const STGame *g,uint8_t event) ST_GAME_BANKED;
 uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED;
 void st_campaign_lost_cargo(STGame *g) ST_GAME_BANKED;
 #endif

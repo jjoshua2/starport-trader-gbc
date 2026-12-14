@@ -50,12 +50,13 @@ def exercise(rom,initial,fixture,expected=None):
                 out.append((label,measured,result))
                 return screen_lines(p)
             rows=step("select","entry")
-            assert rows[17] in ("A: Buy B: Cancel","A: Next B: Back","A: Close B: Back"),rows
+            assert rows[17] in ("A: Buy B: Cancel","B: Cancel","A: Next B: Back","A: Close B: Back"),rows
             if fixture in ("--news-browse","--news-refusal"):
-                assert rows[6]=="THE GALAXY IN PRINT" and rows[17]=="A: Buy B: Cancel",rows
+                assert rows[6]=="THE GALAXY IN PRINT" and rows[17]==(
+                    "B: Cancel" if fixture=="--news-refusal" else "A: Buy B: Cancel"),rows
                 rows=step("a","purchase")
             if fixture=="--news-refusal":
-                assert rows[13]=="Not enough credits" and rows[17]=="A: Buy B: Cancel",rows
+                assert rows[13]=="Not enough credits" and rows[17]=="B: Cancel",rows
                 assert cartridge(p)==before
             else:
                 assert rows[5]=="HEADLINE 1",rows

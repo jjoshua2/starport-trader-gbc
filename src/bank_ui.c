@@ -225,6 +225,8 @@ void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKE
 
 /* Keep insurance display with the other infrequent bank screens. */
 void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
+    uint8_t pod_status=st_recovery_pod_status(g);
+    if(!g->services.escape_pod && pod_status!=ST_TRADE_OK)feedback=pod_status;
     st_finance_begin(st_system_names[g->current]);
     st_panel(ST_CAPSULE,1u);
 #ifdef ST_BANK_MEDIUM_HEADINGS
@@ -258,7 +260,7 @@ void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     else if(feedback==ST_TRADE_UNAVAILABLE){gotoxy(0,13);printf("NOT SOLD HERE");}
     bank_field(14u,"Fees paid ",g->services.fees_paid,0u);
     gotoxy(0,15);printf("Rescue: 500cr +3d");
-    st_ui_action_footer(!g->services.escape_pod?ST_CTL_INSTALL_POD:
+    st_ui_action_footer(!g->services.escape_pod?(pod_status==ST_TRADE_OK?ST_CTL_INSTALL_POD:ST_CTL_NONE):
         g->services.insurance?ST_CTL_CANCEL_POLICY:ST_CTL_ENABLE_POLICY,ST_CTL_BACK,7u);
     st_ui_color_row(4u,g->services.escape_pod?ST_UI_INFO:ST_UI_CAUTION);
     st_ui_color_row(7u,ST_UI_HEADING);

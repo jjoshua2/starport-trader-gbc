@@ -7,6 +7,57 @@
 static void set(uint8_t *mask,unsigned id){mask[id>>3]|=(uint8_t)(1u<<(id&7u));}
 static void expect(const STAchUI *u,const STAchView *v,uint8_t row,const char *text){char buf[21];st_ach_ui_row(u,v,row,buf);assert(!strcmp(buf,text));}
 static void detail(STAchUI *u,const STAchView *v,uint8_t cat,uint8_t cursor){st_ach_ui_open(u);u->category=cat;assert(st_ach_ui_key(u,v,ST_ACH_UI_A)==ST_ACH_UI_REDRAW);u->cursor=cursor;assert(st_ach_ui_key(u,v,ST_ACH_UI_A)==ST_ACH_UI_REDRAW);}
+static void footer(const STAchUI *u,const STAchView *v,uint8_t action){
+    static const uint8_t left[3][6]={
+        {0,0,0,0,0,0},
+        {ACH_A,0,'O'-32,'p'-32,'e'-32,'n'-32},
+        {ACH_A,0,'I'-32,'n'-32,'f'-32,'o'-32}
+    };
+    static const uint8_t right[6]={ACH_B,0,'B'-32,'a'-32,'c'-32,'k'-32};
+    uint8_t tiles[20],attrs[20];unsigned i;
+    expect(u,v,17u,action==1u?"A: Open  B: Back":action==2u?"A: Info  B: Back":"B: Back");
+    st_ach_skin_row(u,v,17u,tiles,attrs);
+    assert(!memcmp(tiles,left[action],6u) && !memcmp(tiles+14u,right,6u));
+    for(i=6u;i<14u;i++)assert(!tiles[i]);
+    for(i=0u;i<20u;i++)assert(attrs[i]==ACH_HEADER);
+}
+static void filter_actions(void){
+    STAchView view={0},saved;STAchUI ui;unsigned profile,cat,filter;
+    for(profile=0u;profile<3u;profile++){
+        /* Empty, complete-but-new, and complete-and-acknowledged profiles.
+         * All is always populated: every category has catalog entries. */
+        memset(view.earned,profile?255:0,sizeof(view.earned));
+        memset(view.acknowledged,profile==2u?255:0,sizeof(view.acknowledged));
+        saved=view;
+        for(cat=0u;cat<ST_ACH_UI_CATEGORIES;cat++){
+            st_ach_ui_open(&ui);ui.category=(uint8_t)cat;footer(&ui,&view,1u);
+            assert(st_ach_ui_key(&ui,&view,ST_ACH_UI_A)==ST_ACH_UI_REDRAW);
+            for(filter=0u;filter<4u;filter++){
+                uint8_t populated=(uint8_t)(filter==ST_ACH_UI_ALL ||
+                    (filter==ST_ACH_UI_UNFINISHED?!profile:
+                     filter==ST_ACH_UI_EARNED?profile!=0u:profile==1u));
+                assert(ui.filter==filter && ui.cursor==0u);
+                footer(&ui,&view,populated?2u:0u);
+                expect(&ui,&view,16u,"Select: Filter");
+                if(populated){
+                    assert(st_ach_ui_key(&ui,&view,ST_ACH_UI_A)==ST_ACH_UI_REDRAW && ui.screen==2u);
+                    footer(&ui,&view,0u);
+                    assert(st_ach_ui_key(&ui,&view,ST_ACH_UI_B)==ST_ACH_UI_REDRAW && ui.screen==1u);
+                }else{
+                    expect(&ui,&view,3u,"No matching goals");
+                    assert(st_ach_ui_key(&ui,&view,ST_ACH_UI_A)==ST_ACH_UI_STAY && ui.screen==1u);
+                    footer(&ui,&view,0u);
+                }
+                assert(st_ach_ui_key(&ui,&view,ST_ACH_UI_SELECT)==ST_ACH_UI_REDRAW);
+            }
+            /* Returning from an empty New list restores Info on All. */
+            footer(&ui,&view,2u);
+            assert(st_ach_ui_key(&ui,&view,ST_ACH_UI_A|ST_ACH_UI_B)==ST_ACH_UI_REDRAW && !ui.screen);
+            footer(&ui,&view,1u);
+        }
+        assert(!memcmp(&view,&saved,sizeof(view)));
+    }
+}
 /* The exact tile packet used by the GBC renderer. Check every row and
  * every detail, independent of font rendering or screenshot sampling. */
 static void skin_tests(void){
@@ -15,7 +66,7 @@ static void skin_tests(void){
     st_ach_skin_row(&u,&v,0u,t+1,a+1);assert(t[1]==ACH_TROPHY);
     st_ach_skin_row(&u,&v,2u,t+1,a+1);assert(t[2]==ACH_BAR_LEFT && t[3]==ACH_BAR_0+4u && t[4]==ACH_BAR_0 && t[19]==ACH_BAR_RIGHT);
     st_ach_skin_row(&u,&v,4u,t+1,a+1);assert(t[1]==ACH_CURSOR && t[2]==ACH_ROCKET && a[1]==ACH_SELECTED);
-    st_ach_skin_row(&u,&v,17u,t+1,a+1);assert(t[2]==ACH_A && t[13]==ACH_B);
+    st_ach_skin_row(&u,&v,17u,t+1,a+1);assert(t[1]==ACH_A && t[15]==ACH_B);
     detail(&u,&v,2u,1u);assert(st_ach_skin_badge(&u,&v)==ST_ACH_CARTOGRAPHER);
     st_ach_skin_row(&u,&v,12u,t+1,a+1);assert(t[2]==ACH_BAR_LEFT && t[3]==ACH_BAR_8 && t[12]==ACH_BAR_0+6u && t[13]==ACH_BAR_0);
     for(pass=0;pass<2;pass++){
@@ -120,7 +171,8 @@ int main(void){
     assert(st_ach_ui_toast_ack(&t,0u,v.earned,v.acknowledged)==2u);
     assert(!st_ach_ui_toast_start(&t,&v,1u));
     memset(v.earned,255,sizeof(v.earned));st_ach_ui_open(&u);expect(&u,&v,1u,"Earned: 64/64");
-    skin_tests();
+    skin_tests();filter_actions();
+    puts("PASS: truthful actions in every category/filter, thin aligned labels and read-only navigation");
     puts("PASS: tile packets, 128 detail states, graphical footer, category icons and pixel progress");
     puts("PASS: all 64 controller details, filters, challenge eligibility and profile-scoped timed notification batches");return 0;
 }

@@ -333,12 +333,14 @@ def jarek_divider_matches(p):
     return (bytes(p.memory[0,offset:offset+20])==jarek_offer_data("jarek_offer_map")[16*32:16*32+20]
             and bytes(p.memory[1,offset:offset+20])==jarek_offer_data("jarek_offer_attrs")[16*32:16*32+20])
 
-def check_wide_jarek(p):
+def check_wide_jarek(p,accept=True):
     assert wide_jarek_matches(p)
     tiles=jarek_offer_data("jarek_offer_tiles")
     assert story_tile_bytes(p,1,0,len(tiles)//16)==tiles
     assert bytes(p.memory[0,0x9800+12:0x9800+16*32])==jarek_offer_data("jarek_offer_map")[12:16*32]
-    assert bytes(p.memory[0,0x9800+17*32:0x9800+18*32])==jarek_offer_data("jarek_offer_map")[17*32:]
+    footer=bytearray(jarek_offer_data("jarek_offer_map")[17*32:])
+    if not accept:footer[:14]=bytes(14)
+    assert bytes(p.memory[0,0x9800+17*32:0x9800+18*32])==footer
     image=p.screen.image.convert("RGB")
     offset=0x9800+16*32
     if jarek_divider_matches(p):
@@ -425,7 +427,7 @@ def quest_offer_match(p):
                 return title,name
     return None
 
-def check_quest_offer(p,title,warning=None,dynamic=None):
+def check_quest_offer(p,title,warning=None,dynamic=None,accept=True):
     scene=QUEST_SCENES[title]
     name=scene["id"]
     assert quest_offer_match(p)==(title,name)
@@ -441,6 +443,7 @@ def check_quest_offer(p,title,warning=None,dynamic=None):
     if warning:
         expected[512:532]=bytes(ord(c)-32 for c in warning.ljust(20))
         expected_attrs[512:532]=bytes([5])*20
+    if not accept:expected[544:558]=bytes(14)
     assert bytes(p.memory[0,0x9800+12:0x9800+576])==bytes(expected[12:])
     assert bytes(p.memory[1,0x9800:0x9800+576])==bytes(expected_attrs)
     image=p.screen.image.convert("RGB")
@@ -823,7 +826,7 @@ def screen_lines(emulator):
         for y in (0,5,7,8,9,11,12,13,14):rows[y]=" ".join(rows[y].split())
         return rows
     if rows[0]=="LOCAL EDITION" and rows[17] in (
-            "A: Buy B: Cancel","A: Next B: Back","A: Close B: Back"):
+            "A: Buy B: Cancel","B: Cancel","A: Next B: Back","A: Close B: Back"):
         # Ignore only the known picture/rule cells, with exact native
         # bank and tile sequence. Do not mask ordinary headline glyphs.
         for y in (2,15):

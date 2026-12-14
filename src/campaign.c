@@ -381,8 +381,17 @@ static void increase_skill(STGame *g){
     ++*skills[choice];
     st_crew_refresh(g);
 }
+uint8_t st_campaign_pickup_status(const STGame *g,uint8_t event) ST_GAME_BANKED {
+    if(event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_WILD_PICKUP){
+        if(st_crew_occupied_berths(g)>=st_crew_capacity(g->ship_type))return ST_TRADE_NO_SLOT;
+        if(event==ST_EVENT_WILD_PICKUP &&
+           (!st_campaign_wild_armed(g) || st_reactor_active(g)))return ST_TRADE_UNAVAILABLE;
+    }else if(event==ST_EVENT_MEDICINE_PICKUP &&
+             st_game_cargo_bays(g)<st_game_hold(g)+ST_EVENT_MEDICINE_BAYS)return ST_TRADE_NO_SPACE;
+    return ST_TRADE_OK;
+}
 uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
-    uint8_t event=st_campaign_event(g),i,good,slot=ST_SLOTS;
+    uint8_t event=st_campaign_event(g),i,good,slot=ST_SLOTS,status;
     uint32_t price=0u;
     if(event==ST_EVENT_LOTTERY){
         /* Global.c: LOTTERYWINNER has a price of -1000. No wager or RNG. */
@@ -394,10 +403,10 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
     if(event>=ST_EVENT_EXPERIMENT_OFFER)return st_experiment_accept(g,event);
     if(event>=ST_EVENT_MONSTER_OFFER)return st_boss_accept(g,event);
     if(event>=ST_EVENT_REACTOR_PICKUP)return st_cargo_quest_accept(g,event);
+    status=st_campaign_pickup_status(g,event);
+    if(status!=ST_TRADE_OK)return status;
     switch(event){
         case ST_EVENT_WILD_PICKUP:
-            if(st_crew_occupied_berths(g)>=st_crew_capacity(g->ship_type))return ST_TRADE_NO_SLOT;
-            if(!st_campaign_wild_armed(g) || st_reactor_active(g))return ST_TRADE_UNAVAILABLE;
             g->wild.location=ST_EVENT_NO_LOCATION;g->wild.status=1u;
             return ST_TRADE_OK;
         case ST_EVENT_WILD_DELIVERY:
@@ -410,10 +419,7 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
         case ST_EVENT_ERASE_RECORD:price=ST_EVENT_RECORD_PRICE;break;
         case ST_EVENT_CARGO:price=ST_EVENT_CARGO_PRICE;break;
         case ST_EVENT_MEDICINE_PICKUP:
-            if(st_game_cargo_bays(g)<st_game_hold(g)+ST_EVENT_MEDICINE_BAYS)return ST_TRADE_NO_SPACE;
-            break;
         case ST_EVENT_JAREK_PICKUP:
-            if(st_crew_occupied_berths(g)>=st_crew_capacity(g->ship_type))return ST_TRADE_NO_SLOT;
             break;
         case ST_EVENT_COMPACTOR:
             for(slot=0u;slot<st_shiptypes[g->ship_type].gadget_slots;slot++)if(g->gadget[slot]<0)break;

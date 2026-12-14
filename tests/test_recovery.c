@@ -1,6 +1,7 @@
 /* Escape pod purchase, insurance charges, and combat recovery across saves. */
 #include "recovery.h"
 #include "campaign.h"
+#include "crew.h"
 #include "save_codec.h"
 #include <assert.h>
 #include <stdio.h>
@@ -8,6 +9,35 @@
 
 static STGame game,restored;
 static uint8_t ram[ST_SAVE_RAM_BANK_BYTES];
+
+static void test_pod_eligibility(void){
+    uint8_t reserve,shortfall,status;
+    uint32_t fees;
+    for(reserve=0u;reserve<2u;reserve++)for(shortfall=0u;shortfall<2u;shortfall++){
+        assert(st_game_new(&game,313177u,2u));
+        game.credits=200000UL;game.galaxy.systems[game.current].market.tech=7u;
+        assert(st_game_purchase_ship(&game,4u)==ST_TRADE_OK);
+        game.services.crew_roles=1u<<ST_SKILL_PILOT;
+        game.preferences=reserve?ST_PREF_RESERVE:0u;
+        fees=st_game_next_service_cost(&game);assert(fees>0u);
+        game.credits=ST_ESCAPE_POD_COST+(reserve?fees:0u)-shortfall;
+        assert(st_game_spendable(&game)==ST_ESCAPE_POD_COST-shortfall);
+        restored=game;status=shortfall?ST_TRADE_NO_FUNDS:ST_TRADE_OK;
+        assert(st_recovery_pod_status(&game)==status && !memcmp(&game,&restored,sizeof(game)));
+        assert(st_recovery_buy_pod(&game)==status);
+        if(shortfall)assert(!memcmp(&game,&restored,sizeof(game)));
+        else assert(game.services.escape_pod && game.credits==restored.credits-ST_ESCAPE_POD_COST);
+    }
+    game=restored;game.credits=100000UL;
+    game.galaxy.systems[game.current].market.tech=st_shiptypes[0].min_tech-1u;
+    restored=game;
+    assert(st_recovery_pod_status(&game)==ST_TRADE_UNAVAILABLE);
+    assert(st_recovery_buy_pod(&game)==ST_TRADE_UNAVAILABLE && !memcmp(&game,&restored,sizeof(game)));
+    game.galaxy.systems[game.current].market.tech=7u;
+    game.encounter.active=1u;assert(st_recovery_pod_status(&game)==ST_TRADE_UNAVAILABLE);
+    game.encounter.active=0u;game.game_over=1u;assert(st_recovery_pod_status(&game)==ST_TRADE_UNAVAILABLE);
+    game.game_over=0u;game.services.escape_pod=1u;assert(st_recovery_pod_status(&game)==ST_TRADE_UNAVAILABLE);
+}
 
 static uint8_t adjacent_world(void){
     uint8_t i;
@@ -199,6 +229,7 @@ static void test_rescue_during_invasion(void){
 }
 
 int main(void){
+    test_pod_eligibility();
     test_coverage_and_warp();
     test_replacement_hulls();
     test_live_recovery();

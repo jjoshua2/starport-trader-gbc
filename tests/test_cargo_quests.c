@@ -103,8 +103,14 @@ int main(void){
     assert(st_campaign_event(&g)==ST_EVENT_REACTOR_DELIVER);
     assert(st_campaign_accept(&g)==ST_TRADE_OK && st_game_cargo_bays(&g)==15u);
     assert(st_campaign_event(&g)==ST_EVENT_MORGAN_LASER);
-    assert(st_campaign_accept(&g)==ST_TRADE_NO_SLOT);
+    old=g;
+    assert(st_morgan_laser_slot(&g)==ST_SLOTS && !memcmp(&g,&old,sizeof(g)));
+    assert(st_campaign_accept(&g)==ST_TRADE_NO_SLOT && !memcmp(&g,&old,sizeof(g)));
+    /* Empty backing-array entries beyond this hull's capacity do not fit. */
+    assert(st_shiptypes[g.ship_type].weapon_slots==1u && g.weapon[1]<0);
     g.weapon[0]=-1;
+    old=g;
+    assert(st_morgan_laser_slot(&g)==0u && !memcmp(&g,&old,sizeof(g)));
     assert(st_campaign_accept(&g)==ST_TRADE_OK && g.weapon[0]==3);
     assert(st_campaign_event(&g)==ST_EVENT_NONE);
     st_save_store_slots(ram,&g);

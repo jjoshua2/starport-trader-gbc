@@ -1,10 +1,49 @@
-# Starport Trader development status — December 13, 2026
+# Starport Trader development status — December 14, 2026
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Final cartridge selection, physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
 
 ## Candidate verification (#456; historical tracker #1)
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
+
+## Available action prompts (#472, #474, #478, #486)
+
+The achievement browser uses the shared circular-cap shapes, thin sentence-case
+action labels and edge alignment. Empty filters show only Back; Info returns
+when a selected achievement can be inspected. The logical and native layouts
+share the same read-only action selector.
+
+Flight Options keeps Toggle and Back visible on Auto combat, with the current
+speed and Select shortcut on the other hint row. Leave bays empty uses Reset
+only for a nonzero reserve. These are the existing actions and incremental
+redraw paths; ordinary full cursor updates still settle in two frames.
+
+Coverage, Personnel and unpaid newspapers show known restrictions on entry
+and omit unavailable A prompts. Their displays and transactions share the
+same read-only eligibility checks, including reserved fees, passengers and
+retained crew contracts. Hiring still has no up-front payment or cash gate.
+The four blocked campaign offers likewise explain their current weapon,
+berth or cargo restriction before an attempted acceptance, in both the
+illustrated and fallback layouts.
+
+`scripts/emulator_service_availability.py` exercises 19 boundary cases with
+both production codecs: exact cost and one credit below, Reserve fees on/off,
+low technology, full/passenger/contract berths, no local candidate, free
+Zeethibal service, and paid/automatic newspaper behavior. It compares the
+complete live game with actual production transactions, all four SRAM banks
+on browsing/refusal/cancellation, held A, B+A priority and cold resume.
+Ordinary CI retains `production-service-availability`; both integrated clock
+jobs retain `build/achievement-service-availability/`. Achievement and Flight
+Options captures remain in their existing native regression artifacts.
+`scripts/emulator_campaign_availability.py` covers four eligible offers and
+seven blocked states, including a passenger-filled berth and an active reactor.
+It verifies unchanged game/RNG/SRAM on refusal, one actual pickup or reward,
+cold resume, and freeing a Morgan laser slot by selling a weapon through the
+ordinary controller. CI retains `production-campaign-availability` and both
+integrated `build/achievement-campaign-availability/` directories.
+The existing combined-UI job also checks its fallback text ROM and retains
+`build/all-ui-review/campaign-fallback/` in `combined-native-visual-review`.
+Hardware appearance and controller verification remain on the release checklist.
 
 ## Manage equipment from a full-slot purchase (#509)
 

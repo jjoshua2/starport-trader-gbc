@@ -105,12 +105,13 @@ DISTINCT_SCENES = {
 observed_scenes = {}
 
 
-def open_event(emulator, title, dynamic=None):
+def open_event(emulator, title, dynamic=None, warning=None, accept=True):
     moon=title=="MOON FOR SALE" and os.environ.get("STORY_WIDE_REVIEW")=="1"
     scene=active_quest_scene(title)
     immersive=scene is not None
     wide=moon or immersive
     title_row=quest_art_rows(scene) if immersive else 10 if moon else 6
+    footer="A: Accept B: Back" if accept else "B: Back"
     press(emulator, "select")
     # Measure full dialogue tilemap publication, not the first drawn
     # pixel. Art and attributes are published before the final footer.
@@ -123,9 +124,9 @@ def open_event(emulator, title, dynamic=None):
         rows=screen_lines(emulator)
         if immersive:
             details=quest_scene_details(scene,dynamic)
-            complete=(rows[title_row:16]==details and rows[16]=="" and rows[17]=="A: Accept B: Back" and rows[0].isalpha())
+            complete=(rows[title_row:16]==details and rows[16]==(warning or "") and rows[17]==footer and rows[0].isalpha())
         else:
-            complete=rows[15]=="" and rows[17]=="A: Accept B: Back"
+            complete=rows[15]=="" and rows[17]==footer and (not warning or rows[13]==warning)
         if rows[title_row]==title and complete:
             emulator.button_release("a")
             emulator.tick(2,render=True)
@@ -147,7 +148,7 @@ def open_event(emulator, title, dynamic=None):
     if moon:
         check_wide_moon(emulator)
     elif immersive:
-        check_quest_offer(emulator,title,dynamic=dynamic)
+        check_quest_offer(emulator,title,warning=warning,dynamic=dynamic,accept=accept)
     else:
         check_event_art(emulator)
     if title in DISTINCT_SCENES:

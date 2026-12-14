@@ -82,7 +82,13 @@ static void event_title(uint8_t row,const char *src){
 #define EVENT_TITLE_AT(y,s) line(y,s)
 #endif
 void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
-    uint8_t event=st_campaign_event(g);
+    uint8_t event=st_campaign_event(g),available=ST_TRADE_OK;
+    if(feedback!=ST_TRADE_OK){
+        available=st_campaign_pickup_status(g,event);
+        if(event==ST_EVENT_MORGAN_LASER && st_morgan_laser_slot(g)==ST_SLOTS)
+            available=ST_TRADE_NO_SLOT;
+        if(available!=ST_TRADE_OK)feedback=available;
+    }
 #ifdef ST_WIDE_MOON_OFFER
 #define WARNING_ROW (event==ST_EVENT_MOON_SALE?14u:13u)
 #else
@@ -93,7 +99,8 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
          * row 16 for a refusal. Never draw a warning over art or text. */
         /* Precomposed offers reference the same BG0 cap tiles as the
          * ordinary footer. Their scene art lives entirely in BG1. */
-        st_ui_load_caps();
+        if(available!=ST_TRADE_OK)st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x80u);
+        else st_ui_load_caps();
         line(0,st_system_names[g->current]);
         switch(event){
 #include "quest_scene_dynamic.h"
@@ -141,7 +148,7 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     if(feedback==ST_TRADE_NO_FUNDS || feedback==ST_TRADE_NO_SPACE ||
        feedback==ST_TRADE_NO_SLOT || feedback==ST_TRADE_UNAVAILABLE)
         st_ui_color_row(WARNING_ROW,ST_UI_DANGER);
-    st_ui_action_footer(ST_CTL_ACCEPT,ST_CTL_BACK,0x80u);
+    st_ui_action_footer(available==ST_TRADE_OK?ST_CTL_ACCEPT:ST_CTL_NONE,ST_CTL_BACK,0x80u);
 }
 #undef EVENT_TITLE
 #undef EVENT_TITLE_AT

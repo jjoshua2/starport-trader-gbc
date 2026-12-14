@@ -34,6 +34,11 @@ static uint8_t matches(const STAchUI *u,const STAchView *v,uint8_t id){
 }
 static uint8_t count(const STAchUI *u,const STAchView *v){uint8_t i,n=0;for(i=0;i<ST_ACH_COUNT;i++)n+=matches(u,v,i);return n;}
 static uint8_t nth(const STAchUI *u,const STAchView *v,uint8_t n){uint8_t i;for(i=0;i<ST_ACH_COUNT;i++)if(matches(u,v,i)){if(!n)return i;--n;}return ST_ACH_COUNT;}
+/* Both presentations advertise only actions with an inspectable target. */
+static const char *primary_action(const STAchUI *u,const STAchView *v){
+    if(!u->screen)return "Open";
+    return u->screen==1u && nth(u,v,u->cursor)<ST_ACH_COUNT?"Info":0;
+}
 /* Row strings are bounded even when a future catalog string is too long. */
 static void add(char *out,const char *s){uint8_t n=(uint8_t)strlen(out);while(n<20u && *s)out[n++]=*s++;out[n]=0;}
 static void number(char *out,uint16_t n){char rev[6];uint8_t i=0,len=(uint8_t)strlen(out);do{rev[i++]=(char)('0'+n%10u);n/=10u;}while(n);while(i && len<20u)out[len++]=rev[--i];out[len]=0;}
@@ -73,7 +78,6 @@ static uint8_t detail(uint8_t id,const STAchView *v,uint8_t row,char out[21]){
     if(row==0u){add(out,"ACHIEVEMENT DETAILS");return 1u;}
     if(row==2u){add(out,entries[id].hidden&&!e?"???":entries[id].title);return 2u;}
     if(row==3u){add(out,e?"EARNED":"NOT YET EARNED");return e?3u:4u;}
-    if(row==17u){add(out,"B: BACK");return 2u;}
     if(entries[id].hidden&&!e){if(row==5u)add(out,"Hidden achievement");if(row==6u)add(out,"Discover in play.");return 0u;}
     if(row>=5u && row<=8u){wrap(out,entries[id].description,row-5u);return 0u;}
     switch(id){
@@ -115,13 +119,17 @@ static uint8_t detail(uint8_t id,const STAchView *v,uint8_t row,char out[21]){
 uint8_t st_ach_ui_row(const STAchUI *u,const STAchView *v,uint8_t row,char out[21]) ST_ACH_UI_BANKED {
     uint8_t i,n=0,e=0,id,k,cat;out[0]=0;
     if(row>=ST_ACH_UI_ROWS)return 0u;
+    if(row==17u){
+        const char *action=primary_action(u,v);
+        if(action){add(out,"A: ");add(out,action);add(out,"  ");}
+        add(out,"B: Back");return 2u;
+    }
     if(u->screen==2u){id=nth(u,v,u->cursor);if(id<ST_ACH_COUNT)return detail(id,v,row,out);}
     if(row==0u){add(out,"ACHIEVEMENTS");return 1u;}
     if(!u->screen){
         if(row==1u){add(out,"Earned: ");fraction(out,earned_count(v),ST_ACH_COUNT);return 2u;}
         if(row==2u){n=earned_count(v);for(i=0;i<16u;i++)out[i]=(i<n/4u)?'#':'-';out[16]=0;return 3u;}
         if(row>=4u && row<11u){cat=row-4u;for(i=0;i<ST_ACH_COUNT;i++)if(category(i)==cat){++n;e+=bit(v->earned,i);}add(out,cat==u->category?">":" ");add(out,categories[cat]);add(out," ");fraction(out,e,n);return cat==u->category?2u:0u;}
-        if(row==17u){add(out,"A: OPEN  B: BACK");return 2u;}
         return 0u;
     }
     if(row==1u){add(out,categories[u->category]);return 1u;}
@@ -133,8 +141,7 @@ uint8_t st_ach_ui_row(const STAchUI *u,const STAchView *v,uint8_t row,char out[2
         if((row-3u)%2u==0u){add(out,entries[id].hidden&&!e?"???":entries[id].title);return k==u->cursor?2u:0u;}
         add(out,k==u->cursor?"> ":"  ");add(out,e?"* Earned":"- Locked");if(e&&!bit(v->acknowledged,id))add(out," NEW");return e?3u:0u;
     }
-    if(row==16u){add(out,"SELECT: FILTER");return 2u;}
-    if(row==17u){add(out,"A: INFO  B: BACK");return 2u;}
+    if(row==16u){add(out,"Select: Filter");return 2u;}
     return 0u;
 }
 uint8_t st_ach_ui_toast_start(STAchToast *t,const STAchView *v,uint8_t safe) ST_ACH_UI_BANKED {
@@ -182,8 +189,10 @@ static void skin_header(uint8_t *tiles,uint8_t *attrs,const char *title){
 }
 static void skin_footer(uint8_t *tiles,uint8_t *attrs,const char *action){
     skin_init(tiles,attrs,ACH_HEADER);
-    if(action){tiles[1]=ACH_A;skin_text(tiles,3u,action,1u);}
-    tiles[12]=ACH_B;skin_text(tiles,14u,"BACK",1u);
+    /* Match the common footer's edge alignment and thin labels while
+     * retaining the browser's own icon tiles and palette ownership. */
+    if(action){tiles[0]=ACH_A;skin_text(tiles,2u,action,0u);}
+    tiles[14]=ACH_B;skin_text(tiles,16u,"Back",0u);
 }
 static void skin_bar(uint8_t *tiles,uint8_t *attrs,uint16_t n,uint16_t goal){
     uint8_t i,px,fill;
@@ -219,7 +228,7 @@ void st_ach_skin_row(const STAchUI *u,const STAchView *v,uint8_t row,uint8_t til
     skin_init(tiles,attrs,ACH_BODY);
     if(row>=18u)return;
     if(!row){skin_header(tiles,attrs,u->screen==2u?"ACHIEVEMENT":"ACHIEVEMENTS");return;}
-    if(row==17u){skin_footer(tiles,attrs,u->screen==2u?0:u->screen?"INFO":"OPEN");return;}
+    if(row==17u){skin_footer(tiles,attrs,primary_action(u,v));return;}
     if(!u->screen){
         if(row==1u){st_ach_ui_row(u,v,1u,text);skin_text(tiles,1u,text,1u);return;}
         if(row==2u){skin_bar(tiles,attrs,earned_count(v),ST_ACH_COUNT);return;}
@@ -239,7 +248,7 @@ void st_ach_skin_row(const STAchUI *u,const STAchView *v,uint8_t row,uint8_t til
         if(row==1u){skin_init(tiles,attrs,ACH_SELECTED);tiles[0]=category_icons[u->category];skin_text(tiles,2u,categories[u->category],1u);return;}
         if(row==2u){st_ach_ui_row(u,v,2u,text);skin_text(tiles,1u,text,0u);return;}
         if(row==15u){skin_rule(tiles,attrs);return;}
-        if(row==16u){skin_text(tiles,1u,"SELECT: FILTER",0u);return;}
+        if(row==16u){skin_text(tiles,1u,"Select: Filter",0u);return;}
         if(row<3u || row>14u)return;
         k=(uint8_t)((u->cursor/ST_ACH_UI_PAGE)*ST_ACH_UI_PAGE+(row-3u)/2u);id=nth(u,v,k);
         if(id>=ST_ACH_COUNT){if(row==3u)skin_text(tiles,1u,"No matching goals",0u);return;}

@@ -7,11 +7,13 @@
 #define st_news_story st_news_story_reference
 #define st_news_note_local st_news_note_local_reference
 #define st_news_buy st_news_buy_reference
+#define st_news_buy_status st_news_buy_status_reference
 #include "../src/news.c"
 #undef st_news_story
 #undef ST_NEWS_PAIR_REFERENCE
 #undef st_news_note_local
 #undef st_news_buy
+#undef st_news_buy_status
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>

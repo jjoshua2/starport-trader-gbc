@@ -51,5 +51,7 @@ uint8_t st_news_story(const STGame *g,uint8_t index,STNewsStory *out) ST_GAME_BA
 /* Read the current story and, when present, its immediate successor in
  * one deterministic traversal. Return the initialized entry count. */
 uint8_t st_news_story_pair(const STGame *g,uint8_t index,STNewsStory out[2]) ST_GAME_BANKED;
+/* Check the existing paid edition and spendable balance without buying. */
+uint8_t st_news_buy_status(const STGame *g) ST_GAME_BANKED;
 uint8_t st_news_buy(STGame *g) ST_GAME_BANKED;
 #endif

@@ -133,7 +133,7 @@ def main(build_rom):
         assert attrs(7)==attrs(15)==bytes([1])*20
         assert attrs(17)==bytes([7])*20
         assert bytes(emulator.memory[0,0x9800+32*17+14:0x9800+32*17+20])==bytes([96,0,34,65,67,75])
-        assert screen_lines(emulator)[17]=="A: Install pod B: Back",rows
+        assert rows[17]=="B: Back" and rows[13]=="NOT ENOUGH CREDITS",rows
         # The planet now reaches the lower right of the illustration.
         # Verify the dark paper in the empty final cell of the warning.
         image=emulator.screen.image.convert("RGB")
