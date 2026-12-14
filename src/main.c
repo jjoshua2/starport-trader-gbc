@@ -148,6 +148,7 @@ uint8_t st_main_chosen_ship=2;
 uint8_t st_main_gear_category=0;
 uint8_t st_main_gear_item=0;
 uint8_t st_main_gear_slot=0;
+uint8_t st_main_gear_manage_return;
 uint8_t st_main_ship_feedback=255;
 uint8_t st_main_ship_keep;
 static uint8_t gear_return;
@@ -1221,7 +1222,7 @@ static void press_trade_and_travel(uint8_t key){
             else if(st_main_ship_menu==1u)st_main_ship_feedback=st_game_repair(&st_main_game,65535u);
             else if(st_main_ship_menu==2u){st_main_chosen_ship=st_main_game.ship_type<ST_BUYABLE_SHIPS?st_main_game.ship_type:ST_SHIP_GNAT;st_main_ship_details=0u;st_main_page=PAGE_SHIP_LIST;}
             else if(st_main_ship_menu==3u)st_main_page=PAGE_GEAR_LIST;
-            else if(st_main_ship_menu==4u){st_main_sell_category=0u;st_main_gear_slot=0u;st_main_page=PAGE_GEAR_SELL;}
+            else if(st_main_ship_menu==4u){st_main_gear_manage_return=0u;st_main_sell_category=0u;st_main_gear_slot=0u;st_main_page=PAGE_GEAR_SELL;}
             else{
                 for(st_main_crew_role=0u;st_main_crew_role<ST_CREW_ROLES;st_main_crew_role++)
                     if(st_crew_has_role(&st_main_game,st_main_crew_role))break;
@@ -1320,8 +1321,15 @@ static void press_trade_and_travel(uint8_t key){
         if(key & J_B)st_main_page=PAGE_SHIP;
         else if(key & J_SELECT){gear_return=st_main_page;st_main_page=PAGE_EQUIPMENT_OVERVIEW;}
         else if(key & J_A){
-            if(st_game_equipment_buy_status(&st_main_game,st_main_gear_category,ST_SHOP_ITEM(st_main_gear_category,st_main_gear_item))==ST_TRADE_OK)st_main_page=PAGE_GEAR_CONFIRM;
-            else st_audio_play(ST_AUDIO_DENIED);
+            uint8_t status=st_game_equipment_buy_status(&st_main_game,st_main_gear_category,ST_SHOP_ITEM(st_main_gear_category,st_main_gear_item));
+            if(status==ST_TRADE_OK)st_main_page=PAGE_GEAR_CONFIRM;
+            else{
+                uint8_t slot=st_equipment_manage_slot(&st_main_game,st_main_gear_category,status);
+                if(slot<ST_SLOTS){
+                    st_main_sell_category=st_main_gear_category;st_main_gear_slot=slot;
+                    st_main_gear_manage_return=1u;st_main_ship_feedback=255u;st_main_page=PAGE_GEAR_SELL;
+                }else st_audio_play(ST_AUDIO_DENIED);
+            }
         }
         else if(key & (J_UP|J_DOWN|J_LEFT|J_RIGHT)){
             st_draw_equipment_buy(&st_main_game,st_main_gear_category,st_main_gear_item,0u,st_main_ship_feedback,
@@ -1341,7 +1349,10 @@ static void press_trade_and_travel(uint8_t key){
         if(key & J_RIGHT)st_main_sell_category=(uint8_t)((st_main_sell_category+1u)%3u),st_main_gear_slot=0u;
         if(key & J_UP)st_main_gear_slot=st_main_gear_slot?st_main_gear_slot-1u:ST_SLOTS-1u;
         if(key & J_DOWN)st_main_gear_slot=(uint8_t)((st_main_gear_slot+1u)%ST_SLOTS);
-        if(key & J_B)st_main_page=PAGE_SHIP;
+        if(key & J_B){
+            st_main_page=st_main_gear_manage_return?PAGE_GEAR_LIST:PAGE_SHIP;
+            if(st_main_gear_manage_return)st_main_ship_feedback=255u;
+        }
         else if(key & J_SELECT){gear_return=st_main_page;st_main_page=PAGE_EQUIPMENT_OVERVIEW;}
         else if(key & J_A){
             uint32_t refund;

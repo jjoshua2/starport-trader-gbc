@@ -69,6 +69,8 @@ extern uint8_t st_main_chosen_ship;
 extern uint8_t st_main_gear_category;
 extern uint8_t st_main_gear_item;
 extern uint8_t st_main_gear_slot;
+/* Separate from the fitted-overview caller: Sell may return to Buy. */
+extern uint8_t st_main_gear_manage_return;
 extern uint8_t st_main_ship_feedback;
 extern uint8_t st_main_ship_keep;
 extern uint8_t st_main_ship_details;

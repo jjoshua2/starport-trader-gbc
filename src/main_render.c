@@ -133,6 +133,10 @@ void st_main_draw(void) ST_MAIN_BANKED {
      * This precedes all renderer early returns, including arrival art. */
     if(st_main_page!=PAGE_MAP && st_main_page!=PAGE_WARP && st_main_page!=PAGE_AVERAGE)
         st_main_quest_map_return=0u;
+    /* The management visit may nest the fitted overview and sale quote.
+     * Every other exit, including returning to Buy, ends its provenance. */
+    if(st_main_page!=PAGE_GEAR_SELL && st_main_page!=PAGE_GEAR_SELL_CONFIRM &&
+       st_main_page!=PAGE_EQUIPMENT_OVERVIEW)st_main_gear_manage_return=0u;
     /* Resolve after Continue and mission transitions. During an encounter
      * the destination can be temporarily unavailable, so retain its ID. */
     if(st_main_page==PAGE_HUB || st_main_page==PAGE_QUEST_LOG || st_main_page==PAGE_MAP){
