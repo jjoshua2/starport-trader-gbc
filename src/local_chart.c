@@ -9,6 +9,7 @@
 #include <string.h>
 #include "local_chart.h"
 #include "map_projection.h"
+#include "departure_guidance.h"
 #include "ui_colors.h"
 #include "approach.h"
 #include "ui_controls.h"
@@ -261,7 +262,10 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
         FOOT_TEXT(0u,16u,buf);
         FOOT_TEXT(0u,17u,"U/D Pick A:Go B:Port");
     }else{
-        FOOT_TEXT(0u,FOOTER_ROW,"NO ROUTES IN RANGE");
+        STDepartureGuidance guidance;
+        st_departure_map_guidance(g,&guidance);
+        FOOT_TEXT(0u,FOOTER_ROW,guidance.reason);
+        FOOT_TEXT(0u,16u,guidance.hint);
         FOOT_TEXT(0u,17u,"B: PORT");
     }
 #ifndef ST_LOCAL_PACKET_REFERENCE

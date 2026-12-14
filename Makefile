@@ -278,6 +278,7 @@ $(ROM): src/career.c src/career.h src/score_rules.c src/score_rules.h
 $(ROM): src/ending_art.c src/ending_art.h src/ending_tiles.h src/homecoming.c src/fallout.c src/final_canvas.h src/homecoming_tiles.h src/fallout_tiles.h
 $(ROM): src/captain_names.c src/captain_names.h src/captain_name_ui.c
 $(ROM): src/recovery.c src/recovery.h
+$(ROM): src/departure_guidance.c src/departure_guidance.h
 $(ROM): src/campaign.c src/campaign.h src/campaign_ui.c src/campaign_ui.h src/quest_log_ui.c src/quest_log_tiles.h
 $(ROM): src/event_art.c src/event_art.h src/event_tiles.h src/quest_scene_routes.h src/quest_scene_legacy_text.h src/quest_scene_dynamic.h
 ifneq (,$(findstring -DST_WIDE_MOON_OFFER,$(GBC_CPPFLAGS)))
@@ -324,6 +325,8 @@ TEST_BINARIES := \
 	build/test_achievement_save \
 	build/test_achievement_experience \
 	build/test_map_projection \
+	build/test_departure_guidance \
+	build/test_departure_guidance-integrated \
 	build/test_local_raster \
 	build/test_live_encounter \
 	build/test_bank_integration \
@@ -446,6 +449,9 @@ build/test_captain_names: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/captain_names.o $(TE
 	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_map_projection: $(GAME_OBJECTS) $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/quest_targets.o $(TEST_OBJDIR)/tests/test_map_projection.o
+	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
+
+build/test_departure_guidance: $(GAME_OBJECTS) $(TEST_OBJDIR)/departure_guidance.o $(TEST_OBJDIR)/map_projection.o $(TEST_OBJDIR)/quest_targets.o $(TEST_OBJDIR)/tests/test_departure_guidance.o
 	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 
 build/test_local_raster: tests/test_local_raster.c src/local_chart_raster.c $(TEST_OBJDIR)/galaxy.o $(TEST_OBJDIR)/original_market.o $(TEST_HEADERS) $(HOST_HEADERS)
@@ -599,6 +605,10 @@ ACHIEVEMENT_LAB_FILES = src/achievement_state.c src/achievement_state.h src/achi
 build/achievement-quest-planner: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/map_projection.c src/quest_targets.c src/achievement_controller.c src/achievement_legacy.c tests/emulator_quest_planner.c tests/quest_log_fixture.h $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -fpack-struct=1 -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW $(filter %.c,$^) -o $@
+
+build/test_departure_guidance-integrated: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/map_projection.c src/quest_targets.c src/achievement_controller.c src/achievement_legacy.c src/departure_guidance.c tests/test_departure_guidance.c $(TEST_HEADERS) $(HOST_HEADERS)
+	mkdir -p build
+	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW $(filter %.c,$^) -o $@
 
 build/test_achievement_lab: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) tests/test_achievement_lab.c tests/achievement_practice.c tests/practice_host/gb/gb.h tests/practice_host/gb/cgb.h tests/practice_host/gbdk/console.h src/flight_practice.c $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build

@@ -16,6 +16,7 @@ ST_PROFILE_POINT(hub_hud)
 ST_PROFILE_POINT(hub_done)
 
 #include "service_ui.h"
+#include "departure_guidance.h"
 #include "crew.h"
 #include "personnel_art.h"
 #include "galaxy_render.h"
@@ -356,12 +357,24 @@ void st_move_hub_cursor(uint8_t previous,uint8_t selected) ST_GAME_BANKED {
     dock_focus(st_hub_rows[previous],0u,12u);
     dock_focus(st_hub_rows[selected],1u,12u);
 }
+/* A blocked quote can explain the next port action in the optional note
+ * row. Always replace the whole row so cursor moves restore its old role. */
+static void service_note(const STGame *g,const char *hint){
+    uint8_t row[ST_TEXT_COLUMNS]={0};
+    st_text_append(row,0u,*hint?hint:
+        g->preferences&(ST_PREF_AUTO_FUEL|ST_PREF_AUTO_REPAIR)?"Auto uses surplus":"");
+    set_bkg_tiles(0u,11u,ST_TEXT_COLUMNS,1u,row);
+    fill_bkg_rect_attributes(0u,11u,ST_TEXT_COLUMNS,1u,*hint?ST_UI_INFO:0u);
+    VBK_REG=VBK_TILES;
+}
 #ifdef ST_SERVICE_REDRAW_REFERENCE
 void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BANKED {
     static const char *const names[]={"REFUEL","REPAIR HULL","FUEL + REPAIR"};
     STServiceQuote q;
+    STDepartureGuidance guidance;
     uint8_t i;
     st_game_service_quote(g,choice+1u,&q);
+    st_departure_service_guidance(g,choice+1u,&q,&guidance);
     dock_screen_begin();
     gotoxy(0,3);printf("SERVICE SHIP");
     st_ui_color_row(3u,ST_UI_HEADING);
@@ -371,9 +384,7 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
     for(i=0u;i<3u;i++){
         gotoxy(0,8u+i);printf("%c %s",choice==i?'>':' ',names[i]);
     }
-    if(g->preferences&(ST_PREF_AUTO_FUEL|ST_PREF_AUTO_REPAIR)){
-        gotoxy(0,11);printf("Auto uses surplus");
-    }
+    service_note(g,guidance.hint);
     gotoxy(0,12);printf("Fuel +%u: ",(unsigned)q.fuel);amount(q.fuel_cost);printf(" cr");
     gotoxy(0,13);printf("Hull +%u: ",(unsigned)q.hull);amount(q.repair_cost);printf(" cr");
     gotoxy(0,14);printf("Total: ");amount(q.fuel_cost+q.repair_cost);printf(" cr");
@@ -384,9 +395,7 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
         else printf("Service complete");
     }else if(choice==2u)printf("Fuel, then repairs");
     gotoxy(0,16);
-    if(q.fuel||q.hull)printf("Up/Dn: Choose");
-    else if(g->fuel>=st_game_fuel_tanks(g)&&g->hull>=st_game_hull_max(g))printf("Ship fully serviced");
-    else printf("No selected service");
+    printf("%s",guidance.reason);
     st_ui_action_footer(q.fuel||q.hull?ST_CTL_CONFIRM:ST_CTL_NONE,ST_CTL_BACK,0x80u);
     st_ui_color_row(4u,ST_UI_INFO);
     st_ui_color_row(14u,ST_UI_INFO);
@@ -421,9 +430,12 @@ static void service_quote_row(uint8_t *row,const char *prefix,uint16_t units,uin
 }
 static uint8_t service_quotes(const STGame *g,uint8_t choice,uint8_t serviced){
     STServiceQuote q;
+    STDepartureGuidance guidance;
     uint8_t rows[5u*ST_TEXT_COLUMNS]={0},pos;
     const char *message="";
     st_game_service_quote(g,choice+1u,&q);
+    st_departure_service_guidance(g,choice+1u,&q,&guidance);
+    service_note(g,guidance.hint);
     service_quote_row(rows,"Fuel +",q.fuel,q.fuel_cost);
     service_quote_row(rows+20u,"Hull +",q.hull,q.repair_cost);
     pos=st_text_u32(rows+40u,st_text_append(rows+40u,0u,"Total: "),q.fuel_cost+q.repair_cost);
@@ -434,8 +446,7 @@ static uint8_t service_quotes(const STGame *g,uint8_t choice,uint8_t serviced){
         else message="Service complete";
     }else if(choice==2u)message="Fuel, then repairs";
     st_text_append(rows+60u,0u,message);
-    st_text_append(rows+80u,0u,q.fuel||q.hull?"Up/Dn: Choose":
-        g->fuel>=st_game_fuel_tanks(g)&&g->hull>=st_game_hull_max(g)?"Ship fully serviced":"No selected service");
+    st_text_append(rows+80u,0u,guidance.reason);
     set_bkg_tiles(0u,12u,20u,5u,rows);
     /* Explicitly remove the former success accent when the player
      * changes the selection. st_ui_color_row intentionally rejects 0. */
@@ -479,9 +490,6 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
         uint8_t row[ST_TEXT_COLUMNS]={0};
         st_text_append(row,2u,names[i]);
         set_bkg_tiles(0u,8u+i,15u,1u,row);
-    }
-    if(g->preferences&(ST_PREF_AUTO_FUEL|ST_PREF_AUTO_REPAIR)){
-        gotoxy(0,11);printf("Auto uses surplus");
     }
     st_ui_action_footer(service_quotes(g,choice,serviced)?ST_CTL_CONFIRM:ST_CTL_NONE,ST_CTL_BACK,0x80u);
     st_ui_color_row(4u,ST_UI_INFO);

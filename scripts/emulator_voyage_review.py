@@ -83,7 +83,8 @@ def capture(rom,planner,out,candidate):
                     if fixture=="voyage-jump":assert r[9]=="No fuel or time cost" and r[15]=="Use singularity?",r
                     if fixture=="voyage-wild":assert r[13]=="WILD NEEDS BEAM" and r[15]=="Leave Wild behind?",r
                     if blocked:
-                        assert r[11]=="Need cash: 50" and not r[14],r
+                        assert r[11]=="Need cash: 50",r
+                        assert r[14]==("Bank: Repay debt" if fixture=="voyage-debt-blocked" else "Bank: Borrow"),r
                     if fixture=="voyage-large-balance":
                         assert r[11]=="Cash charge: 10050" and r[13]=="Interest: 10000",r
                         assert r[14]=="After fees: 99989949",r
@@ -101,7 +102,9 @@ def capture(rom,planner,out,candidate):
                     assert bytes(p.memory[0,off:off+5])==bytes(212+max(0,min(8,fill-i*8)) for i in range(5))
                     assert bytes(p.memory[1,off:off+5])==bytes([6])*5
                     assert bytes(p.memory[1,0x9800+32*17:0x9800+32*17+20])==bytes([7])*20
-                    results[fixture]=(r[1].removeprefix("From: "),r[3],r[4],r[5],r[6],r[7],fuel,r[9],r[11],r[12],r[13],r[14])
+                    # The new exact recovery hint occupies the previously
+                    # empty blocked row; compare economic fields separately.
+                    results[fixture]=(r[1].removeprefix("From: "),r[3],r[4],r[5],r[6],r[7],fuel,r[9],r[11],r[12],r[13],"" if blocked else r[14])
                 elif fixture=="voyage-large-balance":
                     legacy_large_scroll(r)
                     # The old renderer is already demonstrably broken.

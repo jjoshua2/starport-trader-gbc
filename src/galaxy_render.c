@@ -14,6 +14,7 @@
 
 #include "galaxy_render.h"
 #include "map_projection.h"
+#include "departure_guidance.h"
 #include "experiment.h"
 #include "trade_screen.h"
 #include "port_ui.h"
@@ -381,11 +382,14 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
             gotoxy(7,17);printf(selected_quest?"Quest":"     ");
         }
     }else{
+        STDepartureGuidance guidance;
         if(known)(void)quest_overlay(g,chart,worlds,known,selected,tracked,&selected_quest);
         publish_chart(g,chart);
         if(partial)fill_bkg_rect(0,14,20,4,0u);
         fill_bkg_rect_attributes(0u,14u,20u,2u,0u);
-        gotoxy(0,14);printf("NO ROUTES IN RANGE");
+        st_departure_map_guidance(g,&guidance);
+        gotoxy(0,14);printf("%s",guidance.reason);
+        map_hint(15u,guidance.hint);
         if(known){gotoxy(0,16);printf("Q: Quest dest.");}
         st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x80u);
     }

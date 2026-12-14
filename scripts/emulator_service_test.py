@@ -170,7 +170,8 @@ def check(rom,planner):
             p.tick(60,render=False)
             rows=screen_lines(p)
             assert rows[4:7]==["Credits: 0","Fuel: 14/14","Hull: 95/100"],rows
-            assert rows[15]=="Partial service" and rows[17]=="B: Back" and rows[16]=="No selected service",rows
+            assert rows[15]=="Partial service" and rows[17]=="B: Back" and rows[16]=="Cannot afford repair",rows
+            assert rows[11]=="Bank: Borrow",rows
             assert raw(p)==before,"Service committed before idle port checkpoint"
             p.tick(520,render=False)
             assert raw(p)!=before,"Confirmed service did not autosave"

@@ -173,6 +173,14 @@ jobs:
           name: production-title-native-scenes
           path: build/production-title/
           if-no-files-found: error
+      - name: Explain blocked service and demonstrate departure recovery
+        run: python scripts/emulator_departure_guidance.py build/starport-trader-preview.gbc build/career-replay-planner build/departure-guidance
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-departure-guidance
+          path: build/departure-guidance/
+          if-no-files-found: error
       - name: Exercise every planetary scene in the ordinary production ROM
         timeout-minutes: 8
         run: python scripts/emulator_production_quests.py build/starport-trader-preview.gbc build/career-replay-planner build/production-quests

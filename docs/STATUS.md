@@ -6,6 +6,48 @@
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
 
+## Blocked service and departure guidance (#491)
+
+Service Ship distinguishes an unaffordable selected service from an already
+full tank, sound hull or fully serviced ship. A partial fuel-first purchase
+keeps its feedback and explains any repair still unaffordable. Its optional
+note row names a current funding action; changing the selection restores
+the normal note. Manual service continues to use actual credits, even when
+the reserve preference is enabled.
+
+Both charts explain depleted fuel when no destination is selectable.
+They suggest Service Ship only when the actual maximum affordable fill
+leaves enough fuel and money for departure, including any increased
+insurance premium. Blocked voyage confirmation retains its fee/debt warning
+and adds recovery guidance in the available detail row. A secondary warning
+still takes priority. Market sales, Bank borrowing or repayment, and equipment
+sales are suggested only when their existing eligibility and quoted amounts
+cover the relevant shortage. There is no new automatic transaction, route
+selection, persistent state or change to prices, loan limits or voyage rules.
+
+The proposed full-tank/no-route reproduction was corrected during investigation:
+the six initial worlds are directed wormhole endpoints, and each subsequently
+placed world has an earlier neighbour less than 13 parsecs away. Coordinate
+shuffling preserves those endpoint identities. Every purchasable ship holds
+at least 13 fuel, so a generated world always has a full-tank route. The host
+regression checks all ten hulls across four galaxies and, in the integrated
+build, both Classic and Network rules. Synthetic range-edge cases remain
+explicitly host-only defensive tests.
+
+Run `python scripts/emulator_departure_guidance.py ROM PLANNER OUTPUT_DIR`
+for six controller cases: the original 25-credit partial service, separate
+Market and Bank fuel recoveries, wormhole/crew/insurance fee shortage, excess
+debt repayment, and a depleted Flea with no currently sufficient funding
+action. Fixtures use generated geometry, real purchase/quote APIs and the
+current four-career codec. The regression checks exact text,
+passive state/SRAM preservation, real transactions and successful recovery
+voyages, and records native service captures for visual review alongside the
+existing service-art regression. `--baseline ROM` compares blocked-screen entry with the previous
+same-profile cartridge; `--expect-baseline` verifies that cartridge separately.
+CI retains ordinary captures in `production-departure-guidance`
+(`build/departure-guidance/`) and both integrated clock profiles in
+`build/achievement-departure-guidance/` within their native artifacts.
+
 ## Selected captain before resume (#493)
 
 The illustrated title identifies the selected career with a static
