@@ -204,7 +204,10 @@ def naming(args):
 
 def explorer(c, from_title=True):
     if from_title:
-        open_title_menu(c.p);c.tap('down');c.tap('select')
+        open_title_menu(c.p);c.tap('down')
+        # With three records the last row can still be printing at normal speed.
+        c.wait_ready('CAREER RANKINGS','Right: NG+ B: Back')
+        c.tap('select')
     # Initial font/icon publication takes 42 normal-clock frames in both
     # the baseline and candidate. Wait for the actual complete category
     # page before sending navigation; measured editor budgets stay strict.
