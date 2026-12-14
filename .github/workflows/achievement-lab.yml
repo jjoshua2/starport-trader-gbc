@@ -22,6 +22,11 @@ on:
       - 'scripts/emulator_quest_identity.py'
       - 'scripts/emulator_quest_navigator.py'
       - 'tests/quest_navigator_fixture.h'
+      - 'scripts/emulator_equipment_manage.py'
+      - 'tests/equipment_manage_fixture.h'
+      - 'scripts/emulator_crew_test.py'
+      - 'src/equipment_ui.*'
+      - 'src/equipment_navigation.c'
       - 'scripts/emulator_average_browse.py'
       - 'scripts/emulator_title_slots.py'
       - 'scripts/emulator_departure_guidance.py'
@@ -215,6 +220,8 @@ jobs:
         run: python scripts/emulator_quest_navigator.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-quest-navigator --rom-source-revision "$(git rev-parse HEAD)"
       - name: Identify the selected captain before direct resume
         run: python scripts/emulator_title_slots.py build/achievement-integrated-review.gbc build/achievement-quest-planner build/achievement-title-slots ${{ matrix.clock == 'loading-only' && '--integrated-loading' || '' }}
+      - name: Manage fitted equipment directly from a full-slot purchase
+        run: python scripts/emulator_equipment_manage.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-equipment-manage --rom-source-revision "$(git rev-parse HEAD)"
       - name: Explain blocked service and demonstrate departure recovery
         run: python scripts/emulator_departure_guidance.py build/achievement-integrated-review.gbc build/achievement-quest-planner build/achievement-departure-guidance
       - name: Verify partial rare equipment transfers and cold resume
@@ -262,6 +269,7 @@ jobs:
             build/achievement-quest-pages/
             build/achievement-quest-identity/
             build/achievement-quest-navigator/
+            build/achievement-equipment-manage/
             build/achievement-average-browse/
             build/achievement-title-slots/
             build/achievement-departure-guidance/

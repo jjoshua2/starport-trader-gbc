@@ -199,7 +199,9 @@ void st_draw_equipment_buy(const STGame *g,uint8_t cat,uint8_t cursor,uint8_t co
     else status_line(status,cat==ST_EQUIP_GADGET && item!=ST_GADGET_EXTRA_BAYS && st_game_has_gadget(g,item)?"ALREADY INSTALLED":0);
     if(!partial && !confirm)label(16u,0u,"L/R Type  U/D Item");
     st_ui_equipment_panel(cat,item,(uint8_t)!partial);
-    st_ui_action_footer(status==ST_TRADE_OK?(confirm?ST_CTL_CONFIRM:ST_CTL_SELECT):ST_CTL_NONE,confirm?ST_CTL_CANCEL:ST_CTL_BACK,7u);
+    st_ui_action_footer(status==ST_TRADE_OK?(confirm?ST_CTL_CONFIRM:ST_CTL_SELECT):
+        !confirm && st_equipment_manage_slot(g,cat,status)<ST_SLOTS?ST_CTL_MANAGE:ST_CTL_NONE,
+        confirm?ST_CTL_CANCEL:ST_CTL_BACK,7u);
 }
 void st_draw_equipment_sell(const STGame *g,uint8_t cat,uint8_t slot,uint8_t confirm,uint8_t feedback,uint8_t partial) ST_GAME_BANKED {
     uint8_t cap=capacity(g,cat);

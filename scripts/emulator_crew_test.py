@@ -393,9 +393,13 @@ def check_equipment_overview(build_rom, planner, out):
         assert before == after, "Viewing equipment wrote SRAM"
         select_shipyard(emulator, "BUY EQUIPMENT")
         full_lasers = screen_lines(emulator)
-        assert "NO EQUIPMENT SLOTS" in full_lasers and full_lasers[17] == "B: Back", full_lasers
+        assert "NO EQUIPMENT SLOTS" in full_lasers and full_lasers[17] == "A: Manage B: Back", full_lasers
         press(emulator, "a")
-        assert screen_lines(emulator) == full_lasers, "Impossible purchase opened confirmation"
+        managed = screen_lines(emulator)
+        assert managed[0].endswith("SELL GEAR") and managed[3] == "Slot 1/3", managed
+        assert managed[4] == "Morgan's laser" and managed[14] == "Review sale", managed
+        press(emulator, "b")
+        assert screen_lines(emulator) == full_lasers, "Manage return changed the buy selection"
         press(emulator, "right")
         assert "NO EQUIPMENT SLOTS" in screen_lines(emulator)
         press(emulator, "right")

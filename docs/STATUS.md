@@ -6,6 +6,43 @@
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
 
+## Manage equipment from a full-slot purchase (#509)
+
+Buy Equipment offers `A: Manage` when the selected purchase has no free slots
+and at least one fitted item in that category has a valid sale quote. The
+shortcut opens the existing Sell screen in the matching category at its first
+sellable slot. B returns to the same Buy category and desired item, including
+after visiting the fitted-equipment overview or canceling a sale quote.
+The ordinary Shipyard-to-Sell route retains its own Back destination.
+
+Both the sale and replacement purchase retain their separate quotes and
+explicit confirmations. The returned purchase uses the normal technology,
+debt and affordability checks. Zero-capacity categories and categories with
+no permitted sale do not advertise Manage; a valid capped refund of zero
+still permits it. The shortcut uses the existing sale-eligibility API and
+transient screen context, with no stored fields or changes to prices,
+capacity restrictions, equipment compaction or saving policy.
+
+Run `python scripts/emulator_equipment_manage.py ROM PLANNER --output DIR`
+for the focused native regression. Use `--baseline ROM` for a same-profile
+comparison, or `--expect-baseline` to check the historical route independently.
+CI retains ordinary captures in `production-equipment-manage` and integrated
+captures in `build/achievement-equipment-manage/` for both clock profiles.
+The fixtures use actual purchase and sale APIs and all four current-codec
+career banks. Check navigation, explicit confirmations and cancellation,
+eligibility, held input, unchanged passive game/SRAM state, actual transactions
+and cold resume. Exact button counts and timing belong to the generated
+summary for the tested ROM hash; physical controls remain on the release
+checklist.
+
+The same-profile ordinary comparison against #516 measured twelve presses
+before and seven after for replacing Auto-repair with Navigating system.
+Both transactions still require confirmation, and credits remain exactly
+366,500 → 372,125 → 357,875 with the same final fitted gadgets. Manage entry
+and contextual Back each settle in five frames on the ordinary production
+cartridge. The native regression retains the 12-frame production interaction
+limit; existing equipment item redraws remain two frames on all three builds.
+
 ## Selected quest to Navigator (#510)
 
 Right on a selected quest with a revealed, noncurrent, reachable destination

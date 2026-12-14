@@ -578,7 +578,7 @@ test-map-bounds-latency: $(ROM)
 	$(PYTHON) scripts/emulator_latency_test.py $(ROM) build/starport-trader-reference-map-bounds.gbc --baseline-fast
 reference-check:
 	python3 scripts/verify_upstream_tables.py original/spacetrader
-$(CAREER_REPLAY_PLANNER): $(PROFILE_SOURCES) $(CAREER_ROUTE_SOURCES) tests/emulator_career_planner.c tests/career_route.h tests/quest_log_fixture.h tests/quest_navigator_fixture.h $(wildcard src/*.h) $(HOST_HEADERS)
+$(CAREER_REPLAY_PLANNER): $(PROFILE_SOURCES) $(CAREER_ROUTE_SOURCES) tests/emulator_career_planner.c tests/career_route.h tests/quest_log_fixture.h tests/quest_navigator_fixture.h tests/equipment_manage_fixture.h $(wildcard src/*.h) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -fpack-struct=1 $(filter %.c,$^) -o $@
 test-career-replay: $(ROM) $(CAREER_REPLAY_PLANNER)
@@ -588,7 +588,7 @@ test-preview-career: $(ROM) $(CAREER_REPLAY_PLANNER)
 clean:
 	rm -rf build
 
-$(ROM): src/career_ui.c src/commander_setup.c src/commander_tiles.h src/career_ui.h src/ui_input.h src/shipyard_ui.c src/shipyard_ui.h src/equipment_ui.c src/equipment_ui.h
+$(ROM): src/career_ui.c src/commander_setup.c src/commander_tiles.h src/career_ui.h src/ui_input.h src/shipyard_ui.c src/shipyard_ui.h src/equipment_ui.c src/equipment_ui.h src/equipment_navigation.c
 ifneq (,$(findstring -DST_MOON_FINALE_PREVIEW,$(GBC_CPPFLAGS)))
 ifeq ($(ROM_BANKS),32)
 $(error Moon finale requires ROM_BANKS >= 64)
@@ -602,7 +602,7 @@ PLAYTHROUGH_ARGS ?= --seeds 50 --max-voyages 300 --max-days 500
 build/test_playthrough: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_playthrough.o
 	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 ACHIEVEMENT_LAB_FILES = src/achievement_state.c src/achievement_state.h src/achievement_save.c src/achievement_save.h src/achievement_rank.c src/achievement_rank.h tests/achievement_lab.h src/achievement_catalog.h src/achievement_catalog.def
-build/achievement-quest-planner: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/map_projection.c src/quest_targets.c src/achievement_controller.c src/achievement_legacy.c tests/emulator_quest_planner.c tests/quest_log_fixture.h tests/quest_navigator_fixture.h $(TEST_HEADERS) $(HOST_HEADERS)
+build/achievement-quest-planner: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/map_projection.c src/quest_targets.c src/achievement_controller.c src/achievement_legacy.c tests/emulator_quest_planner.c tests/quest_log_fixture.h tests/quest_navigator_fixture.h tests/equipment_manage_fixture.h $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -fpack-struct=1 -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW $(filter %.c,$^) -o $@
 

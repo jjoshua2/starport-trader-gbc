@@ -189,6 +189,14 @@ jobs:
           name: production-quest-navigator
           path: build/quest-navigator/
           if-no-files-found: error
+      - name: Manage fitted equipment directly from a full-slot purchase
+        run: python scripts/emulator_equipment_manage.py build/starport-trader-preview.gbc build/career-replay-planner --output build/equipment-manage --rom-source-revision "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-equipment-manage
+          path: build/equipment-manage/
+          if-no-files-found: error
       - name: Exercise every planetary scene in the ordinary production ROM
         timeout-minutes: 8
         run: python scripts/emulator_production_quests.py build/starport-trader-preview.gbc build/career-replay-planner build/production-quests
