@@ -23,7 +23,8 @@ def preview(rom,planner,wide,out):
             try:
                 press(p,"a",settle=1200)
                 before=cartridge(p)
-                open_event(p,"MOON FOR SALE")
+                warning="Not enough credits" if case=="moon-poor" else None
+                open_event(p,"MOON FOR SALE",warning=warning,accept=not warning)
                 assert "Buy a private moon" in screen_lines(p)
                 assert "near Utopia." in screen_lines(p)
                 assert "Price: 500000 cr" in screen_lines(p)
@@ -42,11 +43,11 @@ def preview(rom,planner,wide,out):
                 else:
                     press(p,"a",settle=1200)
                     rows=screen_lines(p)
-                    warning=14 if wide else 13
+                    warning=16 if wide else 13
                     assert rows[warning]=="Not enough credits",rows
                     assert "Price: 500000 cr" in rows
                     assert bytes(p.memory[1,0x9800+32*warning:0x9800+32*warning+20])==bytes([5])*20
-                    if wide: check_wide_moon(p)
+                    if wide: check_wide_moon(p,warning="Not enough credits",accept=False)
                     p.screen.image.save(out/"refusal.png")
                     press(p,"b")
                     assert cartridge(p)==before

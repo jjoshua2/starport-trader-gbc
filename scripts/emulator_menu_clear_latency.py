@@ -30,7 +30,12 @@ def capture(p):
 def check_page(p,label):
     rows=screen_lines(p)
     if label.startswith("hub"):assert rows[17] in HUB_FOOTERS,rows
-    elif label.startswith("market"):assert rows[0].startswith("MARKET  HOLD") and rows[17]=="B: Back",rows
+    elif label.startswith("market"):
+        assert rows[0].startswith("MARKET  HOLD"), rows
+        if rows[17]=="A: Quantity B: Back":
+            assert not rows[16], rows
+        else:
+            assert rows[17]=="B: Back" and rows[16], rows
     elif label=="quantity":
         # Match the actual transaction type, including Select-to-dump.
         # Retain the exact graphical footer/verb and complete-state parity.

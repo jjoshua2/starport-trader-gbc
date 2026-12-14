@@ -363,14 +363,14 @@ def check_market_restrictions(p):
     press(p, "up")
     press(p, "up")
     press(p, "up")
-    assert screen_lines(p)[16] == "A: Quantity"
+    assert not screen_lines(p)[16] and screen_lines(p)[17] == "A: Quantity B: Back"
     press(p, "a")
     press(p, "select")
     assert screen_lines(p)[10] == "Quantity: 14 / 14"
     press(p, "a", settle=520)
     assert screen_lines(p)[16] == "Cargo hold full", screen_lines(p)
     press(p, "right")
-    assert screen_lines(p)[16] == "A: Quantity", screen_lines(p)
+    assert not screen_lines(p)[16] and screen_lines(p)[17] == "A: Quantity B: Back", screen_lines(p)
     print("PASS: market footer restrictions, reserve reset, no-op actions and full hold", flush=True)
 
 

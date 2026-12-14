@@ -276,6 +276,21 @@ def main():
     for fixture, count in FIXTURES:
         output = args.output / fixture[2:]
         output.mkdir(parents=True, exist_ok=True)
+        if not count:
+            # Current empty logs do not offer a destination-picker detour.
+            # Exercise those real unavailable inputs, preserving the full
+            # live game/RNG and all SRAM banks, instead of forcing a page.
+            from emulator_commerce_objectives import session, LOG
+            with session(args, "empty-log", fixture) as t:
+                t.log()
+                assert "No open quests" in t.rows() and not t.rows()[16], t.rows()
+                before = display(t.p)
+                for key in ("up", "down", "a", "select", "right"):
+                    t.tap(key)
+                    assert t.value("page") == LOG and display(t.p) == before
+                t.capture("empty-log")
+            print("PASS: empty log has no unavailable movement or tracking detour; game/RNG/SRAM unchanged")
+            continue
         reference = collect(args.baseline or args.rom, args.planner, fixture, count, output)
         after = benchmark(args.rom, args.planner, fixture, count, reference, budget)
         if args.baseline:

@@ -51,6 +51,7 @@ static int st_test_service_setup(STGame *g,const char *kind){
     st_crew_refresh(g);
     cost=pod?ST_ESCAPE_POD_COST:(uint32_t)g->difficulty+1u;
     g->credits=cost+(reserve?st_game_next_service_cost(g):0u)-below;
+    if(!strcmp(kind,"pod-reserve-zero"))g->credits=st_game_next_service_cost(g);
     if(!strcmp(kind,"pod-low-tech")){
         g->galaxy.systems[g->current].market.tech=st_shiptypes[0].min_tech-1u;
         g->credits=100000UL;

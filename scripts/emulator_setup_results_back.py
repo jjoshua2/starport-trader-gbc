@@ -111,7 +111,8 @@ def check_setup(run, level):
     # or open replacement confirmation on either cancellation path.
     tap(p, "left")
     assert run.read("setup_skills", 4) == bytes((4, 5, 5, 5)), draft(run)
-    remaining = "Left: 1" if "st_main_setup_choice" in run.names else "Spend 1 more point"
+    remaining = ("Used: 19/20 Left: 1" if "st_draw_unused_points" in run.names else
+                 "Left: 1" if "st_main_setup_choice" in run.names else "Spend 1 more point")
     assert remaining in screen_lines(p), screen_lines(p)
     if level:
         tap(p, "up")

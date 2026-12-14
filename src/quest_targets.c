@@ -62,6 +62,8 @@ uint8_t st_map_quest_targets(const STGame *g,uint8_t worlds[ST_MAP_QUEST_MAX]) S
     for(id=1u;id<=ST_MAP_QUEST_MAX;id++){
         uint8_t world=objective(g,id);
         if(world>=ST_SYSTEMS)continue;
+        /* Read-only availability query for contextual controls. */
+        if(!worlds)return 1u;
 #ifdef ST_ACHIEVEMENT_REVIEW
         if(id==ST_QUEST_PIN_SURVEY){
             uint8_t i;

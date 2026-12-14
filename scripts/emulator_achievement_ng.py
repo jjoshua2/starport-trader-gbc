@@ -2,6 +2,7 @@
 """NG+ actual setup/retirement/rankings; prior moon wins are fixture evidence."""
 import shutil
 import sys
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from emulator_defeat_test import boot, press, screen_lines, open_title_menu, open_hub_option, title_state, glyph_address, read_console_span
@@ -19,6 +20,11 @@ OUT.mkdir(parents=True, exist_ok=True)
 def expect(p, *labels):
     rows = screen_lines(p)
     for label in labels:
+        # The expanded editor now keeps the exact used/max and remaining
+        # values together. Derive both from each test's expected allocation.
+        if rows[0]=='NEW COMMANDER' and re.fullmatch(r'Used: \d+/\d+',label):
+            used,cap=map(int,re.findall(r'\d+',label))
+            label+=f' Left: {cap-used}'
         assert label in rows, (label, rows)
     return rows
 
@@ -63,7 +69,8 @@ def rankings(p):
     expect_footer(p, '', 'Back', secondary='Right: NG+')
     snap(p, 'classic-rank')
     press(p, 'right')
-    expect(p, 'NG+ RANKINGS', 'Selected player')
+    rows=expect(p, 'NG+ RANKINGS')
+    assert re.fullmatch(r'Selected player [1-4]',rows[1]),rows
     expect_footer(p, '', 'Back')
 
 
@@ -90,7 +97,7 @@ def gallery(source, fixture):
             setup(p)
             untouched=cartridge(p)
             press(p,'up')
-            before=expect(p,'>LEVEL: NORMAL','SELECT: Level guide')
+            before=expect(p,'>LEVEL: NORMAL','Select: Level guide')
             press(p,'select')
             for i,title in enumerate(('NORMAL','HARD','IMPOSSIBLE','BEGINNER','EASY')):
                 scene=(i+2)%5
@@ -135,14 +142,14 @@ def main(source, fixture):
         try:
             select_bank(p,0,1)
             setup(p)
-            expect(p,'Allocate 20 points','Left: 0')
+            expect(p,'Allocate 20 points','Used: 20/20')
             expect_footer(p,'Confirm','Back')
             untouched=cartridge(p)
-            press(p,'left');expect(p,'Left: 1','Spend remaining pts')
+            press(p,'left');expect(p,'Used: 19/20','Assign at least 20')
             expect_footer(p,'','Back')
-            press(p,'a');expect(p,'NEW COMMANDER','Left: 1')
+            press(p,'a');expect(p,'NEW COMMANDER','Used: 19/20')
             assert cartridge(p)==untouched, 'under-20 allocation changed SRAM'
-            press(p,'right');expect(p,'Left: 0')
+            press(p,'right');expect(p,'Used: 20/20')
             press(p,'up');press(p,'right');press(p,'right')
             expect(p,'>LEVEL: HARD','Moon unlocks IMP.')
             snap(p,'locked')

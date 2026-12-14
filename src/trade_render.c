@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include "trade_render.h"
 #include "trade_screen.h"
+#include "ui_controls.h"
 #ifdef ST_MARKET_PACKET_FAST
 #include <string.h>
 #include "ui_text_row.h"
@@ -57,7 +58,7 @@ static const palette_color_t icon_palettes[5][4]={
 };
 static const uint8_t palette_for_good[ST_GOODS]={2,3,3,3,2,4,5,4,6,4};
 enum { ICONS_CLEAR, ICONS_MARKET, ICONS_CONFIRM };
-static uint8_t icons_active,market_selected;
+static uint8_t icons_active,market_selected,market_action;
 static uint16_t event_mask;
 static const char *const event_names[8]={"","War","Plague","Drought","Boredom","Cold spell","Crop failure","Labor short"};
 /* Palette 0 is the dark inventory/font; 2–6 remain exclusively commodity art.
@@ -183,10 +184,11 @@ void st_trade_render_clear(void) ST_TRADE_RENDER_BANKED {
 /* Full render and arrow-only render always use the same footer policy. */
 static void market_footer(const STGame *g,uint8_t selected,uint8_t selling){
     static const char *const labels[]={
-        "A: Quantity","No local quote","None aboard","Out of stock",
+        "","No local quote","None aboard","Out of stock",
         "Repay debt first","Cargo hold full","Cargo bays reserved","Not enough credits"
     };
     uint8_t status=st_trade_screen_status(g,selected,selling);
+    uint8_t action=(uint8_t)(status==ST_MARKET_READY);
 #ifdef ST_MARKET_PACKET_FAST
     uint8_t row[ST_TEXT_COLUMNS]={0},n;
     if(event_mask & (1u<<selected)){
@@ -214,6 +216,19 @@ static void market_footer(const STGame *g,uint8_t selected,uint8_t selling){
     if(event_mask)fill_bkg_rect_attributes(0u,16u,20u,1u,status==ST_MARKET_READY?0u:7u);
     else status_palette(status==ST_MARKET_READY?0u:
         status==ST_MARKET_DEBT || status==ST_MARKET_NO_FUNDS?3u:2u);
+    if(market_action!=action){
+        if(market_action==255u)st_ui_action_footer(action?ST_CTL_QUANTITY:ST_CTL_NONE,ST_CTL_BACK,0x80u);
+        else{
+            static const uint8_t quantity[10]={ST_CTL_A_TILE,0u,
+                'Q'-' ','u'-' ','a'-' ','n'-' ','t'-' ','i'-' ','t'-' ','y'-' '};
+            uint8_t row[10],i;
+            for(i=0u;i<10u;i++)row[i]=action?quantity[i]:0u;
+            /* Same-page updates retain both cap patterns and Back.
+             * Only the ten-cell A span changes with availability. */
+            set_bkg_tiles(0u,17u,10u,1u,row);
+        }
+        market_action=action;
+    }
 }
 #ifdef ST_MARKET_PACKET_FAST
 static void market_heading(uint8_t *packet,uint8_t selling,uint32_t credits){
@@ -286,6 +301,7 @@ void st_draw_market_prices(const STGame *g,uint8_t selected,uint8_t selling) ST_
 #endif
 #endif
     event_mask=0u;
+    market_action=255u;
     set_bkg_palette(0u,1u,inventory_text);
 #ifdef ST_MARKET_PACKET_FAST
     memset(packet,0,sizeof(packet));

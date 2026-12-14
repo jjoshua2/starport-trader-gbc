@@ -622,8 +622,8 @@ void st_draw_tracking(const STGame *g,uint8_t cursor,uint8_t tracked) ST_GAME_BA
         if(worlds[i]==tracked){gotoxy(18u,5u+i);putchar('*');}
         if(i==cursor)st_ui_color_row(5u+i,ST_UI_HEADING);
     }
-    gotoxy(0u,15u);printf("Start on map: local");
-    gotoxy(0u,16u);printf("Select: Clear");
+    if(n>1u){gotoxy(0u,15u);printf("Up/Down: Move");}
+    if(tracked<ST_SYSTEMS){gotoxy(0u,16u);printf("Select: Clear");}
     st_ui_color_row(16u,ST_UI_INFO);
     st_ui_action_footer(n?ST_CTL_TRACK:ST_CTL_NONE,ST_CTL_BACK,7u);
 }
@@ -641,7 +641,10 @@ void st_move_tracking_cursor(uint8_t previous,uint8_t cursor) ST_GAME_BANKED {
 uint8_t st_tracking_key(const STGame *g,uint8_t key,uint8_t *cursor,uint8_t *tracked) ST_GAME_BANKED {
     uint8_t worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(g,worlds);
     if(key&J_B)return 1u;
-    if(key&J_SELECT){*tracked=ST_SYSTEMS;return 1u;}
+    if(key&J_SELECT){
+        if(*tracked>=ST_SYSTEMS)return 0u;
+        *tracked=ST_SYSTEMS;return 1u;
+    }
     if(!n)return 0u;
     if(key&J_UP)*cursor=*cursor?*cursor-1u:n-1u;
     else if(key&J_DOWN)*cursor=(uint8_t)((*cursor+1u)%n);

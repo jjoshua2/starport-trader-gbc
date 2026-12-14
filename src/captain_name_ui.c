@@ -13,6 +13,7 @@
 #include "ui_colors.h"
 
 static uint16_t name_rng;
+/* 0: clear, 1: retained name, 2: empty custom draft. Transient only. */
 static uint8_t options[2][ST_CAPTAIN_NAME_CHOICES],selected[2],column,custom,cursor,duplicate;
 static const char alphabet[]=" ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-'";
 static char draft[ST_SCORE_MAX_NAME+1u];
@@ -83,7 +84,7 @@ static void draw_preview(void){
 static void draw_duplicate(uint8_t row){
     fill_bkg_rect(0u,row,20u,1u,0u);
     st_ui_color_row(row,ST_UI_DANGER);
-    if(duplicate){gotoxy(0u,row);printf("NAME ALREADY USED");}
+    if(duplicate){gotoxy(0u,row);printf(duplicate==2u?"NAME REQUIRED":"NAME ALREADY USED");}
 }
 static void mark_caret(uint8_t pos,uint8_t active){
     gotoxy(pos,8u);putchar(active?'^':' ');
@@ -97,7 +98,8 @@ uint8_t st_name_editor_key(char *name,uint8_t key) __banked {
     if(custom){
         if(key & J_B){custom=0u;duplicate=0u;return ST_NAME_REBUILD;}
         if(key & J_A){
-            if(st_career_copy_name(candidate,draft) && accept(name,candidate))return ST_NAME_EXIT;
+            if(!st_career_copy_name(candidate,draft))duplicate=2u;
+            else if(accept(name,candidate))return ST_NAME_EXIT;
             if(duplicate!=old_duplicate)draw_duplicate(14u);
             return ST_NAME_STAY;
         }

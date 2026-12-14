@@ -7,6 +7,7 @@
 #define ST_TRIBBLE_OFFER 1u
 #define ST_TRIBBLE_FIRST_BUYER 2u
 #define ST_TRIBBLE_MAX 100000UL
+#define ST_TRIBBLE_PRICE 1000UL
 #define ST_REACTOR_MELTDOWN 20u
 #define ST_REACTOR_REWARD 21u
 #define ST_REACTOR_COMPLETE 22u
@@ -23,6 +24,7 @@ uint8_t st_cargo_quests_valid(const STGame *g) ST_GAME_BANKED;
 uint8_t st_cargo_quest_event(const STGame *g) ST_GAME_BANKED;
 /* First free slot usable by Morgan's reward, or ST_SLOTS when none fits. */
 uint8_t st_morgan_laser_slot(const STGame *g) ST_GAME_BANKED;
+uint8_t st_cargo_quest_accept_status(const STGame *g,uint8_t event) ST_GAME_BANKED;
 uint8_t st_cargo_quest_accept(STGame *g,uint8_t event) ST_GAME_BANKED;
 static inline uint8_t st_reactor_warp_warning(const STGame *g,uint8_t jump){
     return !jump && g->cargo_quests.reactor==ST_REACTOR_MELTDOWN-1u;

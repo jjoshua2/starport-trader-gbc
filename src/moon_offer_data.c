@@ -1,4 +1,4 @@
-/* First, data-only object in ROM bank 32 for 16-byte alignment. */
+/* Aligned scene data; link first in its dedicated ROM bank. */
 #pragma bank 60
 #include <stdint.h>
 #define ST_MOON_OFFER_DEFINE

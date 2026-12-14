@@ -21,7 +21,7 @@ from profile_startup import symbols
 
 CASES = {
     "pod-below": 2, "pod-exact": 0,
-    "pod-reserve-below": 2, "pod-reserve-exact": 0, "pod-low-tech": 8,
+    "pod-reserve-below": 2, "pod-reserve-exact": 0, "pod-reserve-zero": 2, "pod-low-tech": 8,
     "hire-free": 0, "hire-full": 9, "hire-jarek": 9, "hire-wild": 9,
     "hire-contract": 9, "hire-none": 8, "hire-zeethibal": 0,
     "news-below": 2, "news-exact": 0,
@@ -51,6 +51,8 @@ def run(args, kind, expected_status):
         assert initial["spendable"] == (1999 if group == "pod" else 2), initial
     elif kind.endswith("exact"):
         assert initial["spendable"] == (2000 if group == "pod" else 3), initial
+    elif kind == "pod-reserve-zero":
+        assert initial["credits"] == initial["fees"] == 24 and initial["spendable"] == 0, initial
     if group == "hire":
         assert initial["credits"] == 0, "Hiring must not acquire an up-front cash gate"
         if kind == "hire-zeethibal":
@@ -111,6 +113,11 @@ def run(args, kind, expected_status):
             rows = screen_lines(p)
             if group == "pod":
                 assert "Pod cost: 2000 cr" in rows
+                if "reserve" in kind:
+                    assert rows[12] == f"Spendable: {initial['spendable']}", rows
+                    assert rows[16] == f"Reserved: {initial['credits']-initial['spendable']}", rows
+                else:
+                    assert rows[12] == f"Cash: {initial['credits']}" and not rows[16], rows
                 if expected_status:
                     assert rows[13] == ("NOT SOLD HERE" if expected_status == 8 else "NOT ENOUGH CREDITS"), rows
                 footer = "B: Back" if expected_status else "A: Install pod B: Back"

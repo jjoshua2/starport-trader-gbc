@@ -381,18 +381,40 @@ static void increase_skill(STGame *g){
     ++*skills[choice];
     st_crew_refresh(g);
 }
-uint8_t st_campaign_pickup_status(const STGame *g,uint8_t event) ST_GAME_BANKED {
+static uint32_t offer_price(uint8_t event){
+    switch(event){
+        case ST_EVENT_MOON_SALE:return ST_EVENT_MOON_PRICE;
+        case ST_EVENT_SKILL:return ST_EVENT_SKILL_PRICE;
+        case ST_EVENT_ERASE_RECORD:return ST_EVENT_RECORD_PRICE;
+        case ST_EVENT_CARGO:return ST_EVENT_CARGO_PRICE;
+        default:return 0u;
+    }
+}
+static uint8_t compactor_slot(const STGame *g){
+    uint8_t i;
+    for(i=0u;i<st_shiptypes[g->ship_type].gadget_slots;i++)if(g->gadget[i]<0)return i;
+    return ST_SLOTS;
+}
+uint8_t st_campaign_accept_status(const STGame *g,uint8_t event) ST_GAME_BANKED {
+    uint32_t price;
+    if(event>=ST_EVENT_REACTOR_PICKUP && event<=ST_EVENT_TRIBBLE_SELL)
+        return st_cargo_quest_accept_status(g,event);
+    if(event==ST_EVENT_LIGHTNING_SHIELD && st_lightning_shield_slot(g)==ST_SLOTS)
+        return ST_TRADE_NO_SLOT;
     if(event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_WILD_PICKUP){
         if(st_crew_occupied_berths(g)>=st_crew_capacity(g->ship_type))return ST_TRADE_NO_SLOT;
         if(event==ST_EVENT_WILD_PICKUP &&
            (!st_campaign_wild_armed(g) || st_reactor_active(g)))return ST_TRADE_UNAVAILABLE;
     }else if(event==ST_EVENT_MEDICINE_PICKUP &&
              st_game_cargo_bays(g)<st_game_hold(g)+ST_EVENT_MEDICINE_BAYS)return ST_TRADE_NO_SPACE;
+    if(event==ST_EVENT_COMPACTOR && compactor_slot(g)==ST_SLOTS)return ST_TRADE_NO_SLOT;
+    price=offer_price(event);
+    if(price && st_game_spendable(g)<price)return ST_TRADE_NO_FUNDS;
     return ST_TRADE_OK;
 }
 uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
     uint8_t event=st_campaign_event(g),i,good,slot=ST_SLOTS,status;
-    uint32_t price=0u;
+    uint32_t price;
     if(event==ST_EVENT_LOTTERY){
         /* Global.c: LOTTERYWINNER has a price of -1000. No wager or RNG. */
         if(g->credits>ST_MAX_CREDITS-ST_EVENT_LOTTERY_REWARD)g->credits=ST_MAX_CREDITS;
@@ -403,7 +425,7 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
     if(event>=ST_EVENT_EXPERIMENT_OFFER)return st_experiment_accept(g,event);
     if(event>=ST_EVENT_MONSTER_OFFER)return st_boss_accept(g,event);
     if(event>=ST_EVENT_REACTOR_PICKUP)return st_cargo_quest_accept(g,event);
-    status=st_campaign_pickup_status(g,event);
+    status=st_campaign_accept_status(g,event);
     if(status!=ST_TRADE_OK)return status;
     switch(event){
         case ST_EVENT_WILD_PICKUP:
@@ -414,16 +436,13 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
             g->wild.status=2u;unlock_zeethibal(g);
             if(g->police_score<0)st_game_set_police_score(g,0);
             return ST_TRADE_OK;
-        case ST_EVENT_MOON_SALE:price=ST_EVENT_MOON_PRICE;break;
-        case ST_EVENT_SKILL:price=ST_EVENT_SKILL_PRICE;break;
-        case ST_EVENT_ERASE_RECORD:price=ST_EVENT_RECORD_PRICE;break;
-        case ST_EVENT_CARGO:price=ST_EVENT_CARGO_PRICE;break;
+        case ST_EVENT_MOON_SALE:case ST_EVENT_SKILL:
+        case ST_EVENT_ERASE_RECORD:case ST_EVENT_CARGO:
         case ST_EVENT_MEDICINE_PICKUP:
         case ST_EVENT_JAREK_PICKUP:
             break;
         case ST_EVENT_COMPACTOR:
-            for(slot=0u;slot<st_shiptypes[g->ship_type].gadget_slots;slot++)if(g->gadget[slot]<0)break;
-            if(slot>=st_shiptypes[g->ship_type].gadget_slots)return ST_TRADE_NO_SLOT;
+            slot=compactor_slot(g);
             break;
         case ST_EVENT_MEDICINE_DELIVERY:case ST_EVENT_ARTIFACT_PICKUP:
         case ST_EVENT_ARTIFACT_DELIVERY:case ST_EVENT_JAREK_DELIVERY:
@@ -431,7 +450,7 @@ uint8_t st_campaign_accept(STGame *g) ST_GAME_BANKED {
         case ST_EVENT_INVASION_FAILED:break;
         default:return ST_TRADE_UNAVAILABLE; /* Moon claim is a ranked ending. */
     }
-    if(price && st_game_spendable(g)<price)return ST_TRADE_NO_FUNDS;
+    price=offer_price(event);
     g->credits-=price;
     st_news_note_local(g,event);
     switch(event){

@@ -52,6 +52,8 @@ printf '%s\n' \
   "encounter-actions:$PYTHON scripts/emulator_encounter_actions.py $ROM $PLANNER --output build/orbital-confirm" \
   "continuous-combat:$PYTHON scripts/emulator_continuous_combat.py $ROM $PLANNER" \
   "cinematic-transitions:$PYTHON scripts/emulator_cinematic_transitions.py $ROM $PLANNER" \
+  "commerce-objectives:$PYTHON scripts/emulator_commerce_objectives.py $ROM $PLANNER --output build/commerce-objectives" \
+  "career-interface:$PYTHON scripts/emulator_career_interface.py $ROM $PLANNER --output build/career-interface" \
 | xargs -P "$JOBS" -I{} bash -c '
     name="${1%%:*}"; cmd="${1#*:}"
     if eval "$cmd" > "build/emu-logs/$name.log" 2>&1; then

@@ -294,29 +294,8 @@ def check_story_heading(p,row,title):
         assert story_tile_bytes(p,0,0,95)==story_font_data("ui_font_tiles")
         assert story_tile_bytes(p,1,200,26)==story_font_data("ui_heading_tiles")[:26*16]
 
-def moon_offer_data(name):
-    source=(Path(__file__).resolve().parents[1]/"src/moon_offer_tiles.h").read_text()
-    match=re.search(r"\b"+name+r"\[\d+u\]=\{([^}]+)\}",source)
-    assert match,name
-    return bytes(map(int,re.findall(r"\d+",match.group(1))))
-
-def wide_moon_matches(p):
-    for y in range(2,10):
-        off=0x9800+32*y
-        if bytes(p.memory[1,off:off+20])!=bytes([14 if y<7 else 15])*20:
-            return False
-    return True
-
-def check_wide_moon(p):
-    assert wide_moon_matches(p)
-    tiles=moon_offer_data("moon_offer_tiles")
-    assert story_tile_bytes(p,1,0,len(tiles)//16)==tiles
-    assert bytes(v for y in range(2,10) for v in p.memory[0,0x9800+32*y:0x9800+32*y+20])==moon_offer_data("moon_offer_map")
-    assert bytes(v for y in range(2,10) for v in p.memory[1,0x9800+32*y:0x9800+32*y+20])==moon_offer_data("moon_offer_attrs")
-    image=p.screen.image.convert("RGB")
-    assert len(image.crop((0,16,160,56)).getcolors())==4
-    assert len(image.crop((0,56,160,80)).getcolors())==4
-    return image.crop((0,16,160,80)).tobytes()
+def check_wide_moon(p,warning=None,accept=True):
+    return check_quest_offer(p,"MOON FOR SALE",warning=warning,accept=accept)
 
 @lru_cache(maxsize=None)
 def jarek_offer_data(name):
@@ -615,6 +594,16 @@ def screen_lines(emulator):
             label=keys[0] if keys else read_console_span(emulator,y,0,6,preview).strip()
             rows[y]=label.ljust(8)+read_console_span(emulator,y,8,12,preview).strip()
     if rows[0]=="NEW COMMANDER":
+        # Integrated commissioning deck: numbers and ten gauge segments
+        # share four rows. Decode visible text spans, not meter tile IDs.
+        for i in range(4):
+            off=0x9800+32*(7+i)+14
+            if (all(emulator.memory[0,off+x] in (236,237,238) for x in range(5))
+                and all(not emulator.memory[1,off+x]&8 for x in range(5))):
+                tail=read_console_span(emulator,7+i,19,1,preview).strip()
+                rows[7+i]=(read_console_span(emulator,7+i,0,11,preview).strip()+" "+
+                           read_console_span(emulator,7+i,11,3,preview).strip()+
+                           (" "+tail if tail else ""))
         for i in range(4):
             if emulator.memory[0,0x9800+32*(8+i)+1]==241+i:
                 rows[8+i]=read_console_span(emulator,8+i,0,1,preview).strip()+read_console_span(emulator,8+i,2,10,preview).strip()
@@ -645,11 +634,25 @@ def screen_lines(emulator):
         bytes(emulator.memory[0,0x9800:0x980b])==bytes(range(189,200)) and
         bytes(emulator.memory[0,0x9a00:0x9a14])==bytes(range(169,189))):
         return dry_dock_rows(emulator,rows)
-    if (read_console_span(emulator,0,5,9,preview=preview)=="QUEST LOG"
+    quest_heading=(read_console_span(emulator,0,5,9,preview=preview)=="QUEST LOG"
         and bytes(emulator.memory[0,0x9800:0x9803])==bytes([240])*3
-        and bytes(emulator.memory[0,0x9811:0x9814])==bytes([240])*3
+        and bytes(emulator.memory[0,0x9811:0x9814])==bytes([240])*3)
+    if (quest_heading and read_console_span(emulator,7,3,14,preview=preview)=="No open quests"
+        and rows[17]=="B: Back"):
+        rows[0]="QUEST LOG"
+        rows[1]=packed_quest_span(emulator,1,0,14,180)+" "+packed_quest_span(emulator,1,14,6,194)
+        # The centered search emblem is art, not console characters.
+        # Require its actual declared map and palette before masking it.
+        for j in range(3):
+            off=0x9800+32*(3+j)+8
+            if (bytes(emulator.memory[0,off:off+4])==bytes(range(192+4*j,196+4*j))
+                and bytes(emulator.memory[1,off:off+4])==bytes([7])*4):
+                rows[3+j]=(read_console_span(emulator,3+j,0,8,preview)+"    "+
+                           read_console_span(emulator,3+j,12,8,preview)).strip()
+    if (quest_heading
         and packed_quest_header_ready(emulator)
-        and rows[16] in ("U/D Move SEL: Track","L:Legacy SEL: Track")
+        and rows[16] in ("U/D Move SEL: Track","L:Legacy SEL: Track","Select: Track",
+                         "Up/Down: Move","Explore for clues","Left: Legacy")
         and rows[17] in ("A: Track B: Back","A: Untrack B: Back","B: Back")):
         rows[0]=read_console_span(emulator,0,5,9,preview=preview)
         rows[1]=packed_quest_span(emulator,1,0,14,180)+" "+packed_quest_span(emulator,1,14,6,194)
@@ -917,14 +920,6 @@ def screen_lines(emulator):
         heading_row=2 if first==4 else 6
         offset=0x9800+32*heading_row
         rows[heading_row]="".join(
-            chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
-            for v,a in zip(emulator.memory[0,offset:offset+20],
-                           emulator.memory[1,offset:offset+20])).strip()
-    if rows[0]=="SPECIAL EVENT" and wide_moon_matches(emulator):
-        for y in range(2,10):
-            rows[y]=""
-        offset=0x9800+32*10
-        rows[10]="".join(
             chr(v-200+65) if a==9 and 200<=v<=225 else chr(v+32)
             for v,a in zip(emulator.memory[0,offset:offset+20],
                            emulator.memory[1,offset:offset+20])).strip()

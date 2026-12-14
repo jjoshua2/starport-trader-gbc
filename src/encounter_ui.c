@@ -291,10 +291,13 @@ uint8_t st_draw_manual_round(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t 
      * orbit, reload hulls or expose a privately prepared future turn. */
     auto_wide=0u;
     prepare_auto_hud(g);
-    publish_auto_hud(g);
-    st_draw_encounter_menu(g,feedback,choice,good,0u,1u);
-    *drawn_round=g->encounter.session.rounds;
+    /* Publish the accepted impact and refresh the lower action area
+     * before the new numeric rows. The menu clears its old shield row;
+     * publishing the new round first would expose an incomplete result. */
     st_cinematic_round(last_action);
+    st_draw_encounter_menu(g,feedback,choice,good,0u,1u);
+    publish_auto_hud(g);
+    *drawn_round=g->encounter.session.rounds;
     return 1u;
 }
 

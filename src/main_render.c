@@ -368,27 +368,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
 #ifdef ST_ACHIEVEMENT_REVIEW
     if(st_main_page==PAGE_NG_RANKINGS){st_ach_draw_ng_rankings();return;}
     if(st_main_page==PAGE_CHALLENGE_CONFIRM || st_main_page==PAGE_LEVEL_GUIDE){st_draw_challenge_brief();return;}
-    if(st_main_page==PAGE_BONUS_CONFIRM){
-        uint8_t remaining=st_main_setup_points_remaining();
-        uint8_t used=(uint8_t)(st_main_setup_budget-remaining);
-        st_ui_colors_begin(0u);
-        gotoxy(0u,0u);printf("UNUSED SKILL POINTS");st_ui_color_row(0u,ST_UI_HEADING);
-        gotoxy(0u,3u);printf("Used: %u/%u",(unsigned)used,(unsigned)st_main_setup_budget);
-        gotoxy(0u,4u);printf("%u point%s unused",(unsigned)remaining,remaining==1u?"":"s");
-        st_ui_color_row(4u,ST_UI_CAUTION);
-        gotoxy(0u,6u);printf("Start without them?");
-        if(used==20u && st_main_setup_difficulty==4u && st_main_setup_choice==ST_SETUP_CLASSIC){
-            gotoxy(0u,8u);printf("THE PURIST");st_ui_color_row(8u,ST_UI_GOOD);
-            gotoxy(0u,9u);printf("Eligible: win on");
-            gotoxy(0u,10u);printf("Impossible with 20");
-            gotoxy(0u,11u);printf("starting points.");
-        }else{
-            gotoxy(0u,8u);printf("Bonus points stay");
-            gotoxy(0u,9u);printf("available next run.");
-        }
-        st_draw_setup_action_footer(ST_SETUP_FOOTER_UNUSED);
-        return;
-    }
+    if(st_main_page==PAGE_BONUS_CONFIRM){st_draw_unused_points();return;}
 #endif
     if(st_main_page==PAGE_RESTART){
         st_draw_replacement(st_sram_selected_slot()+1u);
@@ -458,7 +438,6 @@ void st_main_draw(void) ST_MAIN_BANKED {
 #ifndef ST_MARKET_PACKET_FAST
         gotoxy(0,15);printf("%s",st_main_tab_sell ? "SEL:Dump Hold:Profit" : "LEFT/RIGHT Buy/Sell");
 #endif
-        st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x80u);
 #ifdef ST_UI_FONT_PREVIEW
 #ifndef ST_HUB_RESIDENT_REFERENCE
         if(!(st_main_terminal_report_roundtrip&ST_HUB_RETAIN_EMPHASIS))

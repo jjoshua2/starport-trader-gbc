@@ -32,7 +32,7 @@ def main(rom, planner, out):
         review.preview(rom, planner, True, dest)
     cases = [scene for scene in QUEST_SCENES.values()
              if scene["review"] in REVIEWS.values()]
-    assert len(cases) == 32 and len(QUEST_SCENES) == 34
+    assert len(cases) == 32 and len(QUEST_SCENES) == 35
     dest = out / "catalog"
     dest.mkdir(exist_ok=True)
     committed = preview(rom, planner, True, dest, cases, 10)

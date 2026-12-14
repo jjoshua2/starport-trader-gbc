@@ -58,6 +58,29 @@ static void filter_actions(void){
         assert(!memcmp(&view,&saved,sizeof(view)));
     }
 }
+static void profile_context(void){
+    STAchView v={0},before;STAchUI u;
+    /* A title/records caller deliberately has no live-game snapshot.
+     * This is the same context for empty, active and completed profiles;
+     * it must not infer that their saved career is absent. */
+    v.profile_only=1u;v.ships=3u;
+    before=v;
+    detail(&u,&v,2u,0u);expect(&u,&v,10u,"Current career");
+    expect(&u,&v,11u,"View from Career");
+    detail(&u,&v,5u,6u);expect(&u,&v,10u,"View from Career");
+    detail(&u,&v,1u,4u);expect(&u,&v,10u,"Lifetime progress");
+    expect(&u,&v,11u,"3/10");
+    assert(!memcmp(&before,&v,sizeof(v)));
+    set(v.earned,ST_ACH_EXPLORER);
+    detail(&u,&v,2u,0u);expect(&u,&v,11u,"Completed");
+    memset(v.earned,0,sizeof(v.earned));
+    v.profile_only=0u;
+    expect(&u,&v,11u,"No active career");
+    detail(&u,&v,5u,6u);expect(&u,&v,10u,"No active career");
+    v.active=1u;v.budget=20u;v.difficulty=4u;v.visited=1u;
+    expect(&u,&v,10u,"Still eligible");
+    detail(&u,&v,2u,0u);expect(&u,&v,11u,"1/30");
+}
 /* The exact tile packet used by the GBC renderer. Check every row and
  * every detail, independent of font rendering or screenshot sampling. */
 static void skin_tests(void){
@@ -171,7 +194,7 @@ int main(void){
     assert(st_ach_ui_toast_ack(&t,0u,v.earned,v.acknowledged)==2u);
     assert(!st_ach_ui_toast_start(&t,&v,1u));
     memset(v.earned,255,sizeof(v.earned));st_ach_ui_open(&u);expect(&u,&v,1u,"Earned: 64/64");
-    skin_tests();filter_actions();
+    skin_tests();filter_actions();profile_context();
     puts("PASS: truthful actions in every category/filter, thin aligned labels and read-only navigation");
     puts("PASS: tile packets, 128 detail states, graphical footer, category icons and pixel progress");
     puts("PASS: all 64 controller details, filters, challenge eligibility and profile-scoped timed notification batches");return 0;

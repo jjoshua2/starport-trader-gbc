@@ -138,13 +138,23 @@ uint8_t st_morgan_laser_slot(const STGame *g) ST_GAME_BANKED {
     for(i=0u;i<st_shiptypes[g->ship_type].weapon_slots;i++)if(g->weapon[i]<0)return i;
     return ST_SLOTS;
 }
+uint8_t st_cargo_quest_accept_status(const STGame *g,uint8_t event) ST_GAME_BANKED {
+    if(event==ST_EVENT_REACTOR_PICKUP && st_game_cargo_bays(g)<st_game_hold(g)+15u)
+        return ST_TRADE_NO_SPACE;
+    if(event==ST_EVENT_MORGAN_LASER && st_morgan_laser_slot(g)==ST_SLOTS)
+        return ST_TRADE_NO_SLOT;
+    if(event==ST_EVENT_TRIBBLE_BUY && st_game_spendable(g)<ST_TRIBBLE_PRICE)
+        return ST_TRADE_NO_FUNDS;
+    return ST_TRADE_OK;
+}
 uint8_t st_cargo_quest_accept(STGame *g,uint8_t event) ST_GAME_BANKED {
-    uint8_t i;
+    uint8_t i,status;
     uint32_t reward;
     if(st_cargo_quest_event(g)!=event)return ST_TRADE_UNAVAILABLE;
+    status=st_cargo_quest_accept_status(g,event);
+    if(status!=ST_TRADE_OK)return status;
     switch(event){
         case ST_EVENT_REACTOR_PICKUP:
-            if(st_game_cargo_bays(g)<st_game_hold(g)+15u)return ST_TRADE_NO_SPACE;
             /* The offer screen explicitly warns that Wild will disembark. */
             if(g->wild.status==1u)g->wild.status=0u;
             g->cargo_quests.reactor=1u;
@@ -156,13 +166,11 @@ uint8_t st_cargo_quest_accept(STGame *g,uint8_t event) ST_GAME_BANKED {
             return ST_TRADE_OK;
         case ST_EVENT_MORGAN_LASER:
             i=st_morgan_laser_slot(g);
-            if(i==ST_SLOTS)return ST_TRADE_NO_SLOT;
             g->weapon[i]=3;
             g->cargo_quests.reactor=ST_REACTOR_COMPLETE;
             return ST_TRADE_OK;
         case ST_EVENT_TRIBBLE_BUY:
-            if(st_game_spendable(g)<1000UL)return ST_TRADE_NO_FUNDS;
-            g->credits-=1000UL;
+            g->credits-=ST_TRIBBLE_PRICE;
             st_tribbles_set(g,1u);
             g->cargo_quests.locations[ST_TRIBBLE_OFFER]=ST_EVENT_NO_LOCATION;
             return ST_TRADE_OK;

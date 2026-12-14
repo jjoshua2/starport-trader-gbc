@@ -6,6 +6,49 @@
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
 
+## Interface audit follow-ups (#524–534)
+
+The remaining audit findings now use the same native font, action and message
+contracts as the newer screens. The page inventory in `SCREEN_COVERAGE.md` has
+been reconciled with these layouts; its 43 ordinary / 48 integrated page counts
+are unchanged.
+
+- **Offers and Moon (#524, #534):** the displayed Accept state shares the real
+  transaction's spendable-credit, cargo-bay and equipment-slot requirements.
+  This covers the eight additional blocked offers while retaining the earlier
+  Jarek, Wild, medicine and Morgan checks. The Moon sale joins the shared
+  authored scene catalog, with full landscape, medium title, complete price
+  disclosure and reserved warning/control rows. Original prices, rewards,
+  eligibility, static Moon behavior and ending commits remain unchanged.
+- **Finance and Market (#525, #526, #529):** loan and repayment refusals retain
+  the attempted action and identify its actual boundary. Coverage shows the
+  cash available after reserved fees and the amount withheld. Buy/Sell tabs
+  now share the circular A Quantity / B Back footer; blocked reasons retain
+  their own row and cursor updates preserve resident artwork and cap tiles.
+- **Empty objectives (#530):** the Quest Log has a native search emblem and
+  useful news/exploration guidance. Move, Track and Clear hints depend on
+  available actions; a dead empty picker no longer opens. Disclosed targets,
+  individual quest identity and the integrated Legacy route remain available.
+- **Career screens (#527, #528, #531–533):** an empty custom name explains
+  NAME REQUIRED. Profile-only achievement details direct the player to Career
+  instead of asserting that a resumable save is inactive. Integrated setup
+  and unused-points review share a commissioning deck, canonical headings,
+  full-width name and compact gauges. Legacy dispatch separates its seal,
+  captain, route, deadline, reward, status and next action. NG rankings use
+  medium headings and the same explicit loss/retirement/victory color roles
+  as Classic while retaining all three records and exact values.
+
+Focused native gates cover the ordinary and integrated cartridges, including
+full game/RNG and four-bank SRAM invariants, refusal-to-success recovery,
+cancel/reentry/cold resume, full-width names, rule choices and maximum ranking
+fields. The campaign gate checks 28 prerequisite states and the full production
+story review checks all 35 scenes. CI retains the new commerce/objective and
+career captures alongside existing latency, persistence and gameplay gates.
+Generated career panels have editable sources and participate in the same
+isolated regeneration check as other native art. These changes do not alter a
+career/save layout, Classic rules or the existing unlock and reward system.
+Physical display and cartridge acceptance remain in the release checklist.
+
 ## Cinematic transition integrity (#523)
 
 Continuing manual combat rounds now retain the orbit and ship artwork while

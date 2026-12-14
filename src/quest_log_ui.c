@@ -405,11 +405,12 @@ static void focus(uint8_t i,uint8_t role){
 static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t turn){
     QuestView v;
     QuestCard *c;
-    uint8_t pages,i;
+    uint8_t pages,i,tracking;
     char page[]="Page 1/1",count[12];
     uint8_t resident=turn?visible:0u;
     v.cursor=cursor;v.count=0u;v.visible=0u;
     active=st_map_pinned_world(g)<ST_SYSTEMS?g->career_extension[ST_QUEST_PIN_BYTE]:ST_QUEST_PIN_NONE;
+    tracking=(uint8_t)(active || st_map_quest_targets(g,0));
     if(g->campaign.moon_bought)quest_add(&v,ST_QUEST_ICON_MOON,ST_EVENT_UTOPIA,ST_QUEST_PIN_MOON,"Claim moon at Utopia","Moon purchased");
     if(g->campaign.medicine==1u)quest_add(&v,ST_QUEST_ICON_MEDICINE,ST_EVENT_JAPORI,ST_QUEST_PIN_MEDICINE,"Antidote to Japori","10 bays reserved");
     if(g->campaign.artifact)quest_add(&v,ST_QUEST_ICON_SEARCH,ST_SYSTEMS,ST_QUEST_PIN_NONE,"Find Prof. Berger","Hi-tech world");
@@ -474,7 +475,7 @@ static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t turn){
         st_ui_emphasize_text(5u,0u,"QUEST LOG");
 #endif
         draw_nav(g);
-        pack_line(0u,2u,20u,200u,"*: Direct map route",0,20u,ST_UI_INFO,0u,0u,1u);
+        if(v.count)pack_line(0u,2u,20u,200u,"*: Direct map route",0,20u,ST_UI_INFO,0u,0u,1u);
     }else if(v.visible<visible){
         /* A shorter last page must not inherit the previous cards. */
         uint8_t y=QUEST_FIRST_ROW+3u*v.visible,rows=3u*(visible-v.visible);
@@ -485,6 +486,16 @@ static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t turn){
     visible=v.visible;
     memset(goals,ST_SYSTEMS,sizeof(goals));
     memset(pins,ST_QUEST_PIN_NONE,sizeof(pins));
+    if(!v.count){
+        /* The log's own search emblem and canonical console font form a
+         * useful empty page, without a fake card, page count or new step. */
+        quest_tile_data(ST_QUEST_SCENE_BASE,12u,quest_log_tiles[ST_QUEST_ICON_SEARCH]);
+        set_bkg_based_tiles(8u,3u,4u,3u,sequential,ST_QUEST_SCENE_BASE);
+        fill_bkg_rect_attributes(8u,3u,4u,3u,7u);
+        VBK_REG=VBK_TILES;
+        st_draw_quest_discovery(g,tracking);
+        return 0u;
+    }
     for(i=0u;i<visible;i++){
         goals[i]=v.cards[i].world;
         pins[i]=v.cards[i].pin;
@@ -493,7 +504,6 @@ static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t turn){
          * newly visible rows (including a return from a short page). */
         draw_card(g,&v,i,(uint8_t)(i>=resident));
     }
-    if(!v.count)pack_line(QUEST_TEXT_X,4u,15u,15u,"No open quests",0,15u,0u,0u,0u,1u);
     pages=v.count?(uint8_t)((v.count+ST_QUESTS_PER_PAGE-1u)/ST_QUESTS_PER_PAGE):1u;
     /* At most thirteen cards (four pages) fit the quest catalog. */
     page[5]=(char)('1'+(cursor>>2u));
@@ -505,10 +515,11 @@ static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t turn){
         sprintf(count,"%u quest%s",(unsigned)v.count,v.count==1u?"":"s");
         pack_line(0u,15u,20u,220u,page,count,13u,ST_UI_HEADING,ST_UI_HEADING,0u,1u);
 #ifdef ST_ACHIEVEMENT_REVIEW
-        if(st_ach_live_legacy_available(g,0u))console_text(0u,16u,"L:Legacy SEL: Track");
+        if(st_ach_live_legacy_available(g,0u))console_text(0u,16u,tracking?"L:Legacy SEL: Track":"Left: Legacy");
         else
 #endif
-        console_text(0u,16u,"U/D Move SEL: Track");
+        console_text(0u,16u,tracking?(v.count>1u?"U/D Move SEL: Track":"Select: Track"):
+                     v.count>1u?"Up/Down: Move":"Explore for clues");
         st_ui_color_row(16u,ST_UI_INFO);
     }
     draw_shortcut(st_campaign_log_map_target(g,cursor));

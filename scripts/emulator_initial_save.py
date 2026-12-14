@@ -135,7 +135,8 @@ class Run:
         if self.case == "bonus":
             assert "NG+ 21 points max" in screen_lines(p), screen_lines(p)
             tap(p, "right")
-            assert "Used: 21/21" in screen_lines(p), screen_lines(p)
+            expected = "Used: 21/21 Left: 0" if "st_draw_unused_points" in self.names else "Used: 21/21"
+            assert expected in screen_lines(p), screen_lines(p)
         tap(p, "select"); tap(p, "select")
         assert "COMMANDER NAME" in screen_lines(p), screen_lines(p)
         tap(p, "a")

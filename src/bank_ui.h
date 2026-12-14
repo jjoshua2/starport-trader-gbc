@@ -6,6 +6,11 @@ typedef struct {
     uint32_t amount,limit,step;
     uint8_t repay;
 } STBankAmount;
+/* UI-only receipt identity; never stored in the career or save format. */
+enum {
+    ST_BANK_FEEDBACK_NONE,ST_BANK_FEEDBACK_LOAN,ST_BANK_FEEDBACK_REPAID,
+    ST_BANK_FEEDBACK_NO_LOAN,ST_BANK_FEEDBACK_NO_REPAY
+};
 uint8_t st_bank_edit_open(const STGame *g,STBankAmount *edit,uint8_t repay) ST_GAME_BANKED;
 void st_bank_edit_key(STBankAmount *edit,uint8_t key) ST_GAME_BANKED;
 uint8_t st_bank_edit_commit(STGame *g,const STBankAmount *edit) ST_GAME_BANKED;

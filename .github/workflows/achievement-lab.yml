@@ -43,6 +43,13 @@ on:
       - 'scripts/emulator_navigator_controls.py'
       - 'scripts/emulator_academy_controls.py'
       - 'scripts/emulator_save_overlay.py'
+      - 'scripts/emulator_commerce_objectives.py'
+      - 'tests/commerce_objectives_fixture.h'
+      - 'scripts/emulator_career_interface.py'
+      - 'tests/career_interface_fixture.h'
+      - 'scripts/generate_career_panels.py'
+      - 'src/commission_tiles.h'
+      - 'src/legacy_dispatch_tiles.h'
       - 'src/encounter_game.*'
       - 'src/encounter_policy.c'
       - 'src/encounter_ui.c'
@@ -279,6 +286,10 @@ jobs:
         run: python scripts/emulator_academy_controls.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-academy-controls --integrated
       - name: Verify save-overlay controls on chart and portrait backgrounds
         run: python scripts/emulator_save_overlay.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-save-overlay
+      - name: Verify bank reasons, reserved cash, Market controls and contextual objectives
+        run: python scripts/emulator_commerce_objectives.py build/achievement-integrated-review.gbc build/achievement-quest-planner --integrated --legacy-fixture build/legacy-fixture.ram --output build/achievement-commerce-objectives
+      - name: Verify names, achievement context, setup, dispatch and NG rankings
+        run: python scripts/emulator_career_interface.py build/achievement-integrated-review.gbc build/achievement-quest-planner --integrated --output build/achievement-career-interface
       - name: Verify Flight Options controls and incremental redraws
         run: python scripts/emulator_port_test.py build/achievement-integrated-review.gbc
       - name: Explain blocked service and demonstrate departure recovery
@@ -341,6 +352,8 @@ jobs:
             build/achievement-navigator-controls/
             build/achievement-academy-controls/
             build/achievement-save-overlay/
+            build/achievement-commerce-objectives/
+            build/achievement-career-interface/
             build/achievement-average-browse/
             build/achievement-title-slots/
             build/achievement-departure-guidance/

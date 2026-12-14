@@ -304,7 +304,7 @@ void st_ach_live_view(STAchView *v,const STGame *g) ST_ACH_BANKED {
     memset(v,0,sizeof(*v));v->slot=slot;
     st_sram_load_progress(&progress);v->moon_wins=progress.moon_victories;
     if(g && live_slot==slot)s=&live;
-    else{st_sram_read_achievements(&saved);g=0;}
+    else{st_sram_read_achievements(&saved);g=0;v->profile_only=1u;}
     memcpy(v->earned,s->profile,ST_ACH_MASK_BYTES);memcpy(v->acknowledged,s->acknowledged,ST_ACH_MASK_BYTES);
     for(i=0u;i<ST_BUYABLE_SHIPS;i++)v->ships+=(s->purchased_models>>i)&1u;
     for(i=0u;i<ST_DIFFICULTIES;i++)v->classic_clears+=st_ach_has(s->profile,ST_ACH_MOON_BEGINNER+i);

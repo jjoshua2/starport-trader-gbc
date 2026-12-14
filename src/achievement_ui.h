@@ -20,7 +20,8 @@ typedef struct {
     uint8_t earned[ST_ACH_MASK_BYTES],acknowledged[ST_ACH_MASK_BYTES];
     uint16_t visited,pirates,margin,days,moon_wins;
     uint8_t ships,classic_clears,core_clears;
-    uint8_t slot,active,difficulty,mode,budget,destroyed,large_ship;
+    /* profile_only describes the caller, not the selected save's status. */
+    uint8_t slot,active,profile_only,difficulty,mode,budget,destroyed,large_ship;
 } STAchView;
 typedef struct { uint8_t screen,category,filter,cursor; } STAchUI;
 typedef struct { uint8_t count,ids[2],frames,slot; } STAchToast;

@@ -128,6 +128,22 @@ static void hall_controls(void){
     hall_color(15u,ST_UI_HEADING);
     hall_color(16u,ST_UI_INFO);
 }
+/* A refused loan and a refused repayment can share the same balances.
+ * Retain the attempted action, then explain its actual live boundary. */
+static const char *hall_feedback(const STGame *g,uint8_t feedback){
+    if(feedback==ST_BANK_FEEDBACK_LOAN)return "Loan received";
+    if(feedback==ST_BANK_FEEDBACK_REPAID)return "Debt repaid";
+    if(feedback==ST_BANK_FEEDBACK_NO_LOAN)
+        return g->credits>=ST_MAX_CREDITS?"Credit cap reached":"Loan limit reached";
+    if(feedback==ST_BANK_FEEDBACK_NO_REPAY)
+        return g->debt?"No cash to repay":"No debt to repay";
+    return "";
+}
+static uint8_t hall_feedback_color(const STGame *g,uint8_t feedback){
+    if(!feedback)return 0u;
+    if(feedback==ST_BANK_FEEDBACK_NO_REPAY && !g->debt)return ST_UI_INFO;
+    return feedback>=ST_BANK_FEEDBACK_NO_LOAN?ST_UI_DANGER:ST_UI_GOOD;
+}
 #ifdef ST_BANK_LEDGER_REFERENCE
 static void hall_amount(uint8_t row,const char *label,uint32_t value){
     uint8_t tiles[18]={0},digits[10],n,i,x;
@@ -150,14 +166,12 @@ void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
      * line to separate the ledger from controls; retain every warning. */
     if(g->debt)hall_text(12u,g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?"BUY/WARP BLOCKED":"Buy/warp max: 100k");
     hall_controls();
-    if(feedback==1u)hall_text(17u,"Loan received");
-    if(feedback==2u)hall_text(17u,"Debt repaid");
-    if(feedback==3u)hall_text(17u,"NO FUNDS / LIMIT");
+    if(feedback)hall_text(17u,hall_feedback(g,feedback));
     hall_color(8u,ST_UI_INFO);
     hall_color(9u,g->debt>=ST_BANK_DEBT_WARNING?ST_UI_DANGER:g->debt?ST_UI_CAUTION:ST_UI_GOOD);
     hall_color(10u,ST_UI_INFO);
     if(g->debt)hall_color(12u,g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?ST_UI_DANGER:ST_UI_INFO);
-    if(feedback)hall_color(17u,feedback==3u?ST_UI_DANGER:ST_UI_GOOD);
+    if(feedback)hall_color(17u,hall_feedback_color(g,feedback));
 }
 #else
 /* Right-aligned account fields use the same bounded formatter as trades.
@@ -186,12 +200,12 @@ void st_refresh_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     VBK_REG=VBK_TILES;
     set_bkg_tiles(1u,8u,18u,3u,ledger);
     hall_replace_text(12u,g->debt?(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?"BUY/WARP BLOCKED":"Buy/warp max: 100k"):"");
-    hall_replace_text(17u,feedback==1u?"Loan received":feedback==2u?"Debt repaid":feedback==3u?"NO FUNDS / LIMIT":"");
+    hall_replace_text(17u,hall_feedback(g,feedback));
     hall_color(8u,ST_UI_INFO);
     hall_color(9u,g->debt>=ST_BANK_DEBT_WARNING?ST_UI_DANGER:g->debt?ST_UI_CAUTION:ST_UI_GOOD);
     hall_color(10u,ST_UI_INFO);
     hall_color(12u,g->debt?(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL?ST_UI_DANGER:ST_UI_INFO):0u);
-    hall_color(17u,feedback?(feedback==3u?ST_UI_DANGER:ST_UI_GOOD):0u);
+    hall_color(17u,hall_feedback_color(g,feedback));
 }
 void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     st_finance_hall(st_system_names[g->current]);
@@ -226,6 +240,8 @@ void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKE
 /* Keep insurance display with the other infrequent bank screens. */
 void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     uint8_t pod_status=st_recovery_pod_status(g);
+    uint8_t reserved=(uint8_t)(!g->services.escape_pod && (g->preferences&ST_PREF_RESERVE));
+    uint32_t spendable=reserved?st_game_spendable(g):g->credits;
     if(!g->services.escape_pod && pod_status!=ST_TRADE_OK)feedback=pod_status;
     st_finance_begin(st_system_names[g->current]);
     st_panel(ST_CAPSULE,1u);
@@ -255,11 +271,17 @@ void st_draw_coverage(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         gotoxy(0,10);printf("Policy requires pod");
     }
     gotoxy(0,11);printf("New Flea; cargo lost");
-    bank_field(12u,"Cash: ",g->credits,0u);
+    bank_field(12u,reserved?"Spendable: ":"Cash: ",spendable,0u);
     if(feedback==ST_TRADE_NO_FUNDS){gotoxy(0,13);printf("NOT ENOUGH CREDITS");}
     else if(feedback==ST_TRADE_UNAVAILABLE){gotoxy(0,13);printf("NOT SOLD HERE");}
     bank_field(14u,"Fees paid ",g->services.fees_paid,0u);
     gotoxy(0,15);printf("Rescue: 500cr +3d");
+    if(reserved){
+        /* Report the cash actually withheld, including a balance below
+         * the next fee bill; never imply that more cash exists. */
+        bank_field(16u,"Reserved: ",g->credits-spendable,0u);
+        st_ui_color_row(16u,ST_UI_CAUTION);
+    }
     st_ui_action_footer(!g->services.escape_pod?(pod_status==ST_TRADE_OK?ST_CTL_INSTALL_POD:ST_CTL_NONE):
         g->services.insurance?ST_CTL_CANCEL_POLICY:ST_CTL_ENABLE_POLICY,ST_CTL_BACK,7u);
     st_ui_color_row(4u,g->services.escape_pod?ST_UI_INFO:ST_UI_CAUTION);

@@ -83,7 +83,7 @@ def preview(rom,planner,wide,out,cases,batch):
             for case in fixture_cases(scene):
                 name=case["fixture"]
                 dynamic=case["dynamic"]
-                blocked=bool(case["refusal"] and scene["id"] in ("wild","medicine","morgan_laser"))
+                blocked=bool(case["refusal"])
                 entry_warning=case["refusal"] if blocked else None
                 os.environ["QUEST_OFFER_LATE_CAPTURE"]=str(out/(name+"-late.png"))
                 fixture_rom=fixture(rom,planner,tmp,name)

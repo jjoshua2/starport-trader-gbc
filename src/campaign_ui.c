@@ -76,24 +76,16 @@ static void event_title(uint8_t row,const char *src){
     st_ui_story_heading_ram(row,title,ST_UI_HEADING);
 }
 #define EVENT_TITLE(s) event_title(6u,s)
-#define EVENT_TITLE_AT(y,s) event_title(y,s)
 #else
 #define EVENT_TITLE(s) line(6,s)
-#define EVENT_TITLE_AT(y,s) line(y,s)
 #endif
 void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     uint8_t event=st_campaign_event(g),available=ST_TRADE_OK;
     if(feedback!=ST_TRADE_OK){
-        available=st_campaign_pickup_status(g,event);
-        if(event==ST_EVENT_MORGAN_LASER && st_morgan_laser_slot(g)==ST_SLOTS)
-            available=ST_TRADE_NO_SLOT;
+        available=st_campaign_accept_status(g,event);
         if(available!=ST_TRADE_OK)feedback=available;
     }
-#ifdef ST_WIDE_MOON_OFFER
-#define WARNING_ROW (event==ST_EVENT_MOON_SALE?14u:13u)
-#else
 #define WARNING_ROW 13u
-#endif
     if(st_draw_event_art(event,feedback)){
         /* Every precomposed scene reserves the live world label and
          * row 16 for a refusal. Never draw a warning over art or text. */
@@ -117,7 +109,8 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
             st_ui_color_row(16u,ST_UI_DANGER);
         }else{
             /* Keep a refused offer still while the player reads the reason. */
-            st_cinematic_detail(ST_DETAIL_QUEST+event);
+            /* The Moon landscape remains the existing static offer. */
+            if(event!=ST_EVENT_MOON_SALE)st_cinematic_detail(ST_DETAIL_QUEST+event);
         }
         return;
     }
@@ -130,15 +123,6 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     }
     switch(event){
 #include "quest_scene_legacy_text.h"
-        case ST_EVENT_MOON_SALE:
-#ifdef ST_WIDE_MOON_OFFER
-            EVENT_TITLE_AT(10u,"MOON FOR SALE");line(11,"Buy a private moon");line(12,"near Utopia.");
-            line(13,"Price: 500000 cr");
-#else
-            EVENT_TITLE("MOON FOR SALE");line(7,"Buy a private moon");line(8,"near Utopia.");
-            line(10,"Price: 500000 cr");
-#endif
-            break;
         default:line(6,"No event available");st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x80u);return;
     }
     if(feedback==ST_TRADE_NO_FUNDS)line(WARNING_ROW,"Not enough credits");
@@ -151,5 +135,4 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     st_ui_action_footer(available==ST_TRADE_OK?ST_CTL_ACCEPT:ST_CTL_NONE,ST_CTL_BACK,0x80u);
 }
 #undef EVENT_TITLE
-#undef EVENT_TITLE_AT
 #undef WARNING_ROW
