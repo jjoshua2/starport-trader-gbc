@@ -52,6 +52,31 @@ class Case:
             assert label in rows, (label, rows)
         return rows
 
+    def wait_ready(self, *labels):
+        """Wait for a complete return page before sending the next key."""
+        for _ in range(60):
+            rows = screen_lines(self.p)
+            if all(label in rows for label in labels):
+                self.p.tick(2)
+                return rows
+            self.p.tick(1)
+        raise AssertionError(("Return page did not settle", labels, rows))
+
+    def achievement_ready(self, *labels):
+        """Wait for the expected static page and completed row publication."""
+        previous = None
+        stable = 0
+        for _ in range(60):
+            try:rows = achievement_rows(self.p)
+            except AssertionError:rows = []
+            current = planes(self.p)
+            stable = stable+1 if current == previous and all(label in rows for label in labels) else 0
+            if stable == 3:
+                return rows
+            previous = current
+            self.p.tick(1)
+        raise AssertionError(("Achievement page did not settle", labels, rows))
+
     def passive(self, raw=None):
         assert cartridge(self.p) == (self.raw if raw is None else raw), "Passive UI wrote SRAM"
         assert_speed(self.p)
@@ -180,9 +205,14 @@ def naming(args):
 def explorer(c, from_title=True):
     if from_title:
         open_title_menu(c.p);c.tap('down');c.tap('select')
-    for _ in range(2):c.tap('down')
-    c.tap('a');c.tap('a')
-    rows=achievement_rows(c.p)
+    # Initial font/icon publication takes 42 normal-clock frames in both
+    # the baseline and candidate. Wait for the actual complete category
+    # page before sending navigation; measured editor budgets stay strict.
+    rows=c.achievement_ready('ACHIEVEMENTS','A Open B Back')
+    assert any(row.startswith('> First Steps ') for row in rows),rows
+    for _ in range(2):c.tap('down');c.achievement_ready('A Open B Back')
+    c.tap('a');c.achievement_ready('A Info B Back')
+    c.tap('a');rows=c.achievement_ready('ACHIEVEMENT','B Back')
     assert 'Explorer' in rows and 'Current career' in rows,rows
     return rows
 
@@ -203,14 +233,17 @@ def profile_context(args, kind, flag):
         rows=explorer(c)
         assert 'View from Career' in rows and 'No active career' not in rows,rows
         c.snap('profile-explorer');c.passive()
-        c.tap('b');c.tap('b')
-        for _ in range(3):c.tap('down')
-        c.tap('a')
-        for _ in range(6):c.tap('down')
-        c.tap('a');rows=achievement_rows(c.p)
+        c.tap('b');c.achievement_ready('A Info B Back')
+        c.tap('b');c.achievement_ready('A Open B Back')
+        for _ in range(3):c.tap('down');c.achievement_ready('A Open B Back')
+        c.tap('a');c.achievement_ready('A Info B Back')
+        for _ in range(6):c.tap('down');c.achievement_ready('A Info B Back')
+        c.tap('a');rows=c.achievement_ready('ACHIEVEMENT','B Back')
         assert 'The Purist' in rows and 'View from Career' in rows,rows
         c.snap('profile-purist');c.passive()
-        for _ in range(4):c.tap('b')
+        c.tap('b');c.achievement_ready('A Info B Back')
+        c.tap('b');c.achievement_ready('A Open B Back');c.tap('b')
+        c.wait_ready('CAREER RANKINGS','Right: NG+ B: Back');c.tap('b')
         c.expect('CAREER MENU');c.passive()
         if kind=='active':
             c.tap('a',1200);open_hub_option(c.p,'CAREER');c.tap('left')
@@ -218,7 +251,8 @@ def profile_context(args, kind, flag):
             assert any(re.fullmatch(r'\d+/30',row) for row in rows),rows
             assert 'View from Career' not in rows and 'No active career' not in rows
             c.snap('live-explorer');c.passive()
-            for _ in range(3):c.tap('b')
+            c.tap('b');c.achievement_ready('A Info B Back')
+            c.tap('b');c.achievement_ready('A Open B Back');c.tap('b')
             c.expect('COMMANDER CAREER');c.passive()
 
 
@@ -280,7 +314,8 @@ def rankings(args, kind):
     flag='--career-interface-'+kind
     with session(args,'rank-'+kind,flag) as c:
         state=json.loads(subprocess.check_output([str(args.planner),'--career-interface-state'],input=c.raw[:BANK]))
-        open_title_menu(c.p);c.tap('down');classic=c.picture();c.measure('right','rank-entry',24)
+        open_title_menu(c.p);c.tap('down');c.wait_ready('CAREER RANKINGS','Right: NG+ B: Back')
+        classic=c.picture();c.measure('right','rank-entry',24)
         c.expect('NG+ RANKINGS','Selected player 1');c.heading(0,4,'NG+ RANKINGS')
         expect_footer(c.p,'','Back')
         for i,entry in enumerate(state['ng_scores']):
@@ -295,7 +330,8 @@ def rankings(args, kind):
             c.expect(f'{level} / {entry["budget"]} pts')
             scenario={0:'',1:'Warzone',2:'Embargo',4:'Police',8:'Network'}[entry['scenario']]
             c.expect((scenario+' / ' if scenario else '')+f'Day {entry["days"]}')
-        c.snap('records');c.passive();c.tap('b');assert c.picture()==classic
+        c.snap('records');c.passive();c.tap('b');c.wait_ready('CAREER RANKINGS','Right: NG+ B: Back')
+        assert c.picture()==classic
         c.passive();c.report['records']=state['ng_scores']
 
 

@@ -43,6 +43,16 @@ static void line(uint8_t y,const char *s){
         set_bkg_tiles(0u,y,n,1u,tiles);
     }
 }
+/* Replace the complete precomposed warning rail with one text packet.
+ * Clearing the row and then overwriting its text publishes it twice. */
+static void warning_line(const char *s){
+    uint8_t tiles[20],n=0u;
+    while(n<20u && *s)tiles[n++]=(uint8_t)(*s++-' ');
+    while(n<20u)tiles[n++]=0u;
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(0u,16u,20u,1u,tiles);
+    st_ui_color_row(16u,ST_UI_DANGER);
+}
 /* Shared typed slots, resolved only from the event's disclosed state.
  * The precomposed map reserves a blank row for each dynamic value. */
 enum { ST_QUEST_SLOT_WILD_LEAVES, ST_QUEST_SLOT_DRAGONFLY_TARGET,
@@ -91,22 +101,25 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
          * row 16 for a refusal. Never draw a warning over art or text. */
         /* Precomposed offers reference the same BG0 cap tiles as the
          * ordinary footer. Their scene art lives entirely in BG1. */
-        if(available!=ST_TRADE_OK)st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x80u);
-        else st_ui_load_caps();
+        st_ui_load_caps();
+        /* The scene already owns the complete footer and its attributes.
+         * A blocked offer only removes the precomposed A + Accept span;
+         * keep Back and the blank gutter without republishing the row. */
+        if(available!=ST_TRADE_OK)fill_bkg_rect(0u,17u,8u,1u,0u);
         line(0,st_system_names[g->current]);
         switch(event){
 #include "quest_scene_dynamic.h"
             default:break;
         }
         if(feedback!=255u && feedback!=ST_TRADE_NONE){
-            fill_bkg_rect(0u,16u,20u,1u,0u);
-            if(feedback==ST_TRADE_NO_FUNDS)line(16,"Not enough credits");
-            else if(feedback==ST_TRADE_NO_SPACE)line(16,"Not enough free bays");
-            else if(feedback==ST_TRADE_NO_SLOT)line(16,(event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_WILD_PICKUP) ? "No free berth" : event==ST_EVENT_MORGAN_LASER ? "No free weapon slot" : event==ST_EVENT_LIGHTNING_SHIELD ? "No free shield slot" : "No free gadget slot");
+            const char *warning;
+            if(feedback==ST_TRADE_NO_FUNDS)warning="Not enough credits";
+            else if(feedback==ST_TRADE_NO_SPACE)warning="Not enough free bays";
+            else if(feedback==ST_TRADE_NO_SLOT)warning=(event==ST_EVENT_JAREK_PICKUP || event==ST_EVENT_WILD_PICKUP) ? "No free berth" : event==ST_EVENT_MORGAN_LASER ? "No free weapon slot" : event==ST_EVENT_LIGHTNING_SHIELD ? "No free shield slot" : "No free gadget slot";
             else if(feedback==ST_TRADE_UNAVAILABLE && event==ST_EVENT_WILD_PICKUP)
-                line(16,st_reactor_active(g)?"Reactor aboard":"Needs beam laser");
-            else line(16,"Unavailable");
-            st_ui_color_row(16u,ST_UI_DANGER);
+                warning=st_reactor_active(g)?"Reactor aboard":"Needs beam laser";
+            else warning="Unavailable";
+            warning_line(warning);
         }else{
             /* Keep a refused offer still while the player reads the reason. */
             /* The Moon landscape remains the existing static offer. */

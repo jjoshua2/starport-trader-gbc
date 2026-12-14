@@ -47,6 +47,11 @@ career captures alongside existing latency, persistence and gameplay gates.
 Generated career panels have editable sources and participate in the same
 isolated regeneration check as other native art. These changes do not alter a
 career/save layout, Classic rules or the existing unlock and reward system.
+Normal-speed Moon entry retains its 12-frame limit for both eligible and
+blocked offers. Shared scenes prepare heading patterns before publishing
+their map; blocked offers replace only the Accept span and publish the padded
+warning once. The final pixels, control semantics and guarded transfer policy
+are unchanged.
 Physical display and cartridge acceptance remain in the release checklist.
 
 ## Cinematic transition integrity (#523)

@@ -20,11 +20,6 @@ OUT.mkdir(parents=True, exist_ok=True)
 def expect(p, *labels):
     rows = screen_lines(p)
     for label in labels:
-        # The expanded editor now keeps the exact used/max and remaining
-        # values together. Derive both from each test's expected allocation.
-        if rows[0]=='NEW COMMANDER' and re.fullmatch(r'Used: \d+/\d+',label):
-            used,cap=map(int,re.findall(r'\d+',label))
-            label+=f' Left: {cap-used}'
         assert label in rows, (label, rows)
     return rows
 
@@ -142,14 +137,14 @@ def main(source, fixture):
         try:
             select_bank(p,0,1)
             setup(p)
-            expect(p,'Allocate 20 points','Used: 20/20')
+            expect(p,'Allocate 20 points','Used: 20/20 Left: 0')
             expect_footer(p,'Confirm','Back')
             untouched=cartridge(p)
-            press(p,'left');expect(p,'Used: 19/20','Assign at least 20')
+            press(p,'left');expect(p,'Used: 19/20 Left: 1','Assign at least 20')
             expect_footer(p,'','Back')
-            press(p,'a');expect(p,'NEW COMMANDER','Used: 19/20')
+            press(p,'a');expect(p,'NEW COMMANDER','Used: 19/20 Left: 1')
             assert cartridge(p)==untouched, 'under-20 allocation changed SRAM'
-            press(p,'right');expect(p,'Used: 20/20')
+            press(p,'right');expect(p,'Used: 20/20 Left: 0')
             press(p,'up');press(p,'right');press(p,'right')
             expect(p,'>LEVEL: HARD','Moon unlocks IMP.')
             snap(p,'locked')
@@ -161,7 +156,7 @@ def main(source, fixture):
             press(p,'b');rankings(p);expect(p,'1. EMPTY');press(p,'b');press(p,'b')
             select_bank(p,1,0)
             setup(p)
-            expect(p,'NG+ 21 points max','Used: 20/21','Bonus pts optional')
+            expect(p,'NG+ 21 points max','Used: 20/21 Left: 1','Bonus pts optional')
             expect_footer(p,'Review','Back')
             snap(p,'optional')
             untouched=cartridge(p)
@@ -169,21 +164,21 @@ def main(source, fixture):
             rows=expect(p,'UNUSED SKILL POINTS','Used: 20/21','1 point unused','Bonus points stay')
             expect_footer(p,'Continue','Edit')
             assert 'THE PURIST' not in rows
-            press(p,'b');expect(p,'NEW COMMANDER','Used: 20/21')
+            press(p,'b');expect(p,'NEW COMMANDER','Used: 20/21 Left: 1')
             press(p,'up');press(p,'right');press(p,'right');expect(p,'>LEVEL: IMPOSSIBLE')
             # Holding START must never accept the confirmation implicitly.
             p.button_press('start');p.tick(120);p.button_release('start');p.tick(30)
             expect(p,'UNUSED SKILL POINTS','THE PURIST','Eligible: win on','Impossible with 20')
             expect_footer(p,'Continue','Edit')
             snap(p,'purist-confirm')
-            press(p,'b');expect(p,'NEW COMMANDER','Used: 20/21','>LEVEL: IMPOSSIBLE')
+            press(p,'b');expect(p,'NEW COMMANDER','Used: 20/21 Left: 1','>LEVEL: IMPOSSIBLE')
             # Title shortcut must not bypass the same unused-points prompt.
             press(p,'b');open_title_menu(p);press(p,'start')
             expect(p,'UNUSED SKILL POINTS','THE PURIST')
             press(p,'a');expect(p,'START A NEW CAREER')
-            press(p,'b');expect(p,'NEW COMMANDER','Used: 20/21','>LEVEL: IMPOSSIBLE')
+            press(p,'b');expect(p,'NEW COMMANDER','Used: 20/21 Left: 1','>LEVEL: IMPOSSIBLE')
             assert cartridge(p)==untouched, 'cancelled allocations changed SRAM'
-            press(p,'down');press(p,'right');expect(p,'Used: 21/21')
+            press(p,'down');press(p,'right');expect(p,'Used: 21/21 Left: 0')
             # A known name lets us test reuse after the next Classic start.
             press(p,'select');press(p,'select');expect(p,'COMMANDER NAME','COMMANDER')
             press(p,'a',settle=1200);expect(p,'NEW COMMANDER','COMMANDER')
@@ -321,7 +316,7 @@ def smuggler(source, fixture):
         try:
             before=cartridge(p)
             setup(p)
-            expect(p,'Allocate 20 points','Left: 0')
+            expect(p,'Allocate 20 points','Used: 20/20 Left: 0')
             assert cartridge(p)==before
         finally:
             p.stop(save=False)
@@ -408,7 +403,7 @@ def impossible_plus(source, fixture):
             press(p,'down');classic_board=expect(p,'CAREER RANKINGS')
             press(p,'right');expect(p,'NG+ RANKINGS','1. EMPTY')
             press(p,'b');press(p,'b');setup(p)
-            expect(p,'NG+ 22 points max','Used: 20/22','RULE: Classic')
+            expect(p,'NG+ 22 points max','Used: 20/22 Left: 2','RULE: Classic')
             untouched=cartridge(p)
             press(p,'up');press(p,'up');press(p,'right');expect(p,'>RULE: Hard+')
             press(p,'right');expect(p,'>RULE: Impossible+','LEVEL: IMPOSSIBLE')
@@ -420,11 +415,11 @@ def impossible_plus(source, fixture):
             expect_footer(p,'Continue','Edit');snap(p,'impossible-plus-brief')
             press(p,'a');rows=expect(p,'UNUSED SKILL POINTS','Used: 20/22','2 points unused','Bonus points stay')
             assert 'THE PURIST' not in rows,rows
-            press(p,'b');expect(p,'NEW COMMANDER','Used: 20/22')
+            press(p,'b');expect(p,'NEW COMMANDER','Used: 20/22 Left: 2')
             assert cartridge(p)==untouched,'cancelled Impossible+ changed SRAM'
             # Spend both optional points; no unused-points dialog should follow.
             press(p,'down');press(p,'right');press(p,'right')
-            expect(p,'Used: 22/22','All points assigned')
+            expect(p,'Used: 22/22 Left: 0','All points assigned')
             expect_footer(p,'Review','Back');snap(p,'impossible-plus-full')
             press(p,'a');expect(p,'CHALLENGE BRIEF','IMPOSSIBLE+')
             press(p,'a');expect(p,'START A NEW CAREER','career in slot 3?')
@@ -477,7 +472,7 @@ def check_fifth_moon(p, won):
         press(p,'b')
     setup(p)
     cap=25 if won else 24
-    expect(p,f'NG+ {cap} points max',f'Used: 20/{cap}')
+    expect(p,f'NG+ {cap} points max',f'Used: 20/{cap} Left: {cap-20}')
     press(p,'b')
     return classic
 
@@ -489,15 +484,15 @@ def full_budget(rom, raw, classic):
     try:
         setup(p)
         press(p,'a');expect(p,'UNUSED SKILL POINTS','5 points unused')
-        press(p,'b');expect(p,'NEW COMMANDER','Used: 20/25')
+        press(p,'b');expect(p,'NEW COMMANDER','Used: 20/25 Left: 5')
         for i in range(5):
             press(p,'right')
-            expect(p,f'Used: {21+i}/25',f'>PILOT: {6+i}')
+            expect(p,f'Used: {21+i}/25 Left: {4-i}',f'>PILOT: {6+i}')
         # Free a point so the skill ceiling and total ceiling are tested separately.
         press(p,'down');press(p,'left');press(p,'up');press(p,'right')
-        expect(p,'Used: 24/25','>PILOT: 10','FIGHTER: 4')
+        expect(p,'Used: 24/25 Left: 1','>PILOT: 10','FIGHTER: 4')
         press(p,'down');press(p,'down');press(p,'right');press(p,'right')
-        expect(p,'Used: 25/25','PILOT: 10','FIGHTER: 4','>TRADER: 6')
+        expect(p,'Used: 25/25 Left: 0','PILOT: 10','FIGHTER: 4','>TRADER: 6')
         press(p,'a');expect(p,'START A NEW CAREER','career in slot 4?')
         assert cartridge(p)==raw,'setup changed the victory before confirmation'
         press(p,'a',settle=6000);expect(p,'Credits: 1000','SELECT: PORT INFO')
