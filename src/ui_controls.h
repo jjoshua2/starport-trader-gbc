@@ -20,6 +20,9 @@ enum {
 #define ST_CTL_B_TILE 96u
 /* Inline bank keys and precomposed quest maps own the same two tiles. */
 void st_ui_load_caps(void) ST_GAME_BANKED;
+/* A private renderer owns two consecutive BG0 slots and publishes its own
+ * footer packet. This loads only the canonical A/B patterns, not a row. */
+void st_ui_load_caps_at(uint8_t first) ST_GAME_BANKED;
 /* Only call on console pages which own BG0 95/96 and have a free
  * palette. Bit 7 requests the existing slot without recoloring it;
  * this is useful on the market whose eight palette slots are occupied.

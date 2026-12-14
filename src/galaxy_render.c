@@ -371,15 +371,15 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
             printf("Fuel:%u  Left:%u",(unsigned)fuel_cost,(unsigned)(g->fuel-fuel_cost));
         }
         /* Destination moves never change the shortcut set or the caps.
-         * The five-cell gap between actions carries the live quest flag. */
+         * The five-cell quest flag retains a blank cell on each side. */
         if(!partial){
             map_hint(16u,jump?"U/D: 1    L/R: 10":known?(near?"U/D All  L/R Quest":"U/D All    Q: Far"):"Up/Dn: Next planet");
-            st_ui_action_footer(jump?ST_CTL_JUMP:ST_CTL_WARP,ST_CTL_BACK,0x80u);
-            if(known)fill_bkg_rect_attributes(7u,17u,5u,1u,7u);
+            st_ui_action_footer(ST_CTL_ROUTE,ST_CTL_BACK,0x80u);
+            if(known)fill_bkg_rect_attributes(8u,17u,5u,1u,7u);
             VBK_REG=VBK_TILES;
         }
         if(known){
-            gotoxy(7,17);printf(selected_quest?"Quest":"     ");
+            gotoxy(8,17);printf(selected_quest?"Quest":"     ");
         }
     }else{
         STDepartureGuidance guidance;

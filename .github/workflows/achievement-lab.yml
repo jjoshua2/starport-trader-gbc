@@ -40,6 +40,9 @@ on:
       - 'tests/mercenary_preview_fixture.h'
       - 'scripts/emulator_tracked_names.py'
       - 'tests/tracked_names_fixture.h'
+      - 'scripts/emulator_navigator_controls.py'
+      - 'scripts/emulator_academy_controls.py'
+      - 'scripts/emulator_save_overlay.py'
       - 'src/encounter_game.*'
       - 'src/encounter_policy.c'
       - 'src/encounter_ui.c'
@@ -268,6 +271,12 @@ jobs:
         run: python scripts/emulator_mercenary_preview.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-mercenary-preview
       - name: Keep complete tracked world names separate from the selected route
         run: python scripts/emulator_tracked_names.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-tracked-names --integrated
+      - name: Match Navigator prompts to route review and actual return paths
+        run: python scripts/emulator_navigator_controls.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-navigator-controls --integrated
+      - name: Verify Academy instructions, practice and actual control semantics
+        run: python scripts/emulator_academy_controls.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-academy-controls --integrated
+      - name: Verify save-overlay controls on chart and portrait backgrounds
+        run: python scripts/emulator_save_overlay.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-save-overlay
       - name: Verify Flight Options controls and incremental redraws
         run: python scripts/emulator_port_test.py build/achievement-integrated-review.gbc
       - name: Explain blocked service and demonstrate departure recovery
@@ -326,6 +335,9 @@ jobs:
             build/achievement-bounty-feedback/
             build/achievement-mercenary-preview/
             build/achievement-tracked-names/
+            build/achievement-navigator-controls/
+            build/achievement-academy-controls/
+            build/achievement-save-overlay/
             build/achievement-average-browse/
             build/achievement-title-slots/
             build/achievement-departure-guidance/

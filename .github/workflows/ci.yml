@@ -207,6 +207,21 @@ jobs:
         run: python scripts/emulator_mercenary_preview.py build/starport-trader-preview.gbc build/career-replay-planner --output build/mercenary-preview
       - name: Keep complete tracked world names separate from the selected route
         run: python scripts/emulator_tracked_names.py build/starport-trader-preview.gbc build/career-replay-planner --output build/tracked-names
+      - name: Match Navigator prompts to route review and actual return paths
+        run: python scripts/emulator_navigator_controls.py build/starport-trader-preview.gbc build/career-replay-planner --output build/navigator-controls
+      - name: Verify Academy instructions, practice and actual control semantics
+        run: python scripts/emulator_academy_controls.py build/starport-trader-preview.gbc build/career-replay-planner --output build/academy-controls
+      - name: Verify save-overlay controls on chart and portrait backgrounds
+        run: python scripts/emulator_save_overlay.py build/starport-trader-preview.gbc build/career-replay-planner --output build/save-overlay
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-control-teaching
+          path: |
+            build/navigator-controls/
+            build/academy-controls/
+            build/save-overlay/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

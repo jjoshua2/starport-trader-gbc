@@ -68,15 +68,15 @@ static void lesson_strip(uint8_t page){
     }
 }
 static const char *const guide_title[ST_GUIDE_LAST]={
-    "1. FIRST VOYAGE","2. TRADE & EQUIP","3. COMBAT BASICS","4. AUTO COMBAT","5. SAVE & EXPLORE"
+    "1. PLAN A TRADE","2. TRADE & TRAVEL","3. COMBAT BASICS","4. AUTO COMBAT","5. SAVE & EXIT"
 };
 /* Twelve lines within the 18-cell narrative panel, same guide rules. */
 static const char *const guide_text[ST_GUIDE_LAST][12]={
-    {"Start at a port.","Use D-pad and A.","LEFT opens market.","RIGHT opens map.","SEL: port report","Pick a near world","within fuel range.","A: inspect route","A again to warp.","Keep fuel and cash","for the next trip.",""},
-    {"Buy low; sell high","L/R: buy or sell","A: choose quantity","SELECT: max or one","Check cash & bays.","Profit=sale-cost","Shipyard fuel/gear","Bank: escape pod","Debt has interest.","Keep cash for fees","Law takes Blasters","and Alien Crystals"},
-    {"UP/DN: pick action","A: confirm action","SELECT: attack","B: pass or flee","if offered.","Check hull & gear.","Dangerous choices","may need confirm.","A hit can destroy","weak ships at once","Retreat can fail.",""},
-    {"Port: SELECT, UP","Auto combat option","A: toggle ON / OFF","SEL: safety opts","Fast 0.25s/round","Medium 0.50s/round","Slow 0.75s/round","Hold RIGHT: Fast","Release: set speed","B/other key: stop","A: one round only","No undo on reveal"},
-    {"Port START: save","Docked: hold 2 sec","START to exit","Arrival auto-save","Idle trades save.","Power off in space","may lose progress.","Death is permanent","unless a pod saves","Quest log / map Q","Aim to buy a moon","then reach Utopia."}
+    {"Port B: Navigator","Pick in fuel range","A: Route review","Read govt & risks.","Select: open","Average Prices.","* local Buy below","target's average.","Only an estimate;","no arrival quote.","B: Route; B: Map.","Port Left: Market"},
+    {"Buy legal cargo","you can afford.","Keep cash for fuel","and voyage costs.","A: Quantity, then","A: Buy. B: Cancel","A: Route on map;","A again: Warp.","Market Right: Sell","Shipyard: Refuel","Debt interest: 10%","per ordinary warp."},
+    {"Up/Down: Action","A: One action","Some actions ask","A again; B cancels","Select: Attack","Requires a weapon.","B: Pass or Retreat","when shown.","One hit may kill.","Pass or Retreat is","often safer.","Retreat can fail."},
+    {"Port Select, Up:","Flight Options.","Enable Auto combat","Select/B repeat","Attack/Retreat.","Fast/Medium/Slow",".25/.50/.75s/round","Hold Right: Fast","Release restores","the chosen speed.","New other key:","Stop; no action."},
+    {"Port: Tap Start","to save.","Landed: Hold Start","2s: Save & Title","Arrival saves too.","Port edits save","after 5s idle.","Down: Practice","pauses port saves.","Unsaved space","progress is lost","at power-off."}
 };
 void st_flight_help_begin(uint8_t combat) __banked {
     st_practice_end();
@@ -159,7 +159,7 @@ void st_draw_flight_help(const STGame *g) __banked {
 #else
         gotoxy(0,2);printf("%s",guide_title[help_page-1u]);
 #endif
-        gotoxy(0,3);printf("L: Prev Dn: Practice");
+        gotoxy(0,3);printf("Left/Right: Pages");
         st_ui_color_row(3u,ST_UI_INFO);
         st_story_frame(4u,15u,16u);
         for(i=0u;i<12u;i++){
@@ -170,21 +170,21 @@ void st_draw_flight_help(const STGame *g) __banked {
     }
     st_console_heading(0u,ST_HEAD_CONTROLS);
     lesson_strip(0u);
-    gotoxy(0, 2); printf("D-PAD   MOVE / EDIT");
-    gotoxy(0, 3); printf("A       OPEN / ACT");
-    gotoxy(0, 4); printf("B       BACK / FLEE");
-    gotoxy(0, 5); printf("START   SAVE");
-    gotoxy(0, 6); printf("SELECT  CONTEXT");
-    gotoxy(0, 7); printf("Port L/R: market/map");
-    gotoxy(0, 8); printf("Port SELECT: report");
-    gotoxy(0, 9); printf("Market L/R: buy/sell");
-    gotoxy(0, 10); printf("Port B: local map");
-    gotoxy(0, 11); printf("Right: Flight guide");
+    gotoxy(0, 2); printf("D-pad   Move / Edit");
+    gotoxy(0, 3); printf("A       Open / Act");
+    gotoxy(0, 4); printf("B       Back/Cancel");
+    gotoxy(0, 5); printf("Start   Port save");
+    gotoxy(0, 6); printf("Select  See screen");
+    gotoxy(0, 7); printf("Port Left: Market");
+    gotoxy(0, 8); printf("Port Right: Galaxy");
+    gotoxy(0, 9); printf("Port B: Navigator");
+    gotoxy(0, 10); printf("Port Select: Report");
+    gotoxy(0, 11); printf("Right: Lessons");
     gotoxy(0, 12); printf("Start: Credits");
     gotoxy(0, 13); printf("Reduced motion: %s",
                           st_cinematic_reduced_motion() ? "ON" : "OFF");
     gotoxy(0, 14); printf("Select: Music %s", st_audio_music_enabled() ? "ON" : "OFF");
-    gotoxy(0, 15); printf("A toggles motion");
+    gotoxy(0, 15); printf("A: Toggle motion");
     gotoxy(0, 16); printf("Down: Practice");
     st_ui_action_footer(ST_CTL_TOGGLE,ST_CTL_BACK,3u);
     set_bkg_tile_xy(0u,3u,ST_CTL_A_TILE);

@@ -7,12 +7,15 @@ import statistics
 import subprocess
 import sys
 
-from emulator_defeat_test import boot, press, screen_lines, HUB_FOOTERS
+from emulator_defeat_test import (boot, press, screen_lines, HUB_FOOTERS,
+                                 glyph_address, trade_panel_data)
 from emulator_interrupted_save import cartridge
 from emulator_latency_test import FPS
 from emulator_clock_policy import assert_speed
 from emulator_menu_clear_latency import planes, pixels
 from profile_startup import symbols
+
+LOCAL_ROUTE_FOOTER = "A: Route Up/Dn B: Back"
 
 def local_rows(p):
     def decode(tile):
@@ -20,14 +23,33 @@ def local_rows(p):
         if 96<=tile<191:return chr(32+tile-96)
         if 217<=tile<225:return str(tile-217)
         return chr(tile+32)
-    return ["".join(decode(tile) for tile in p.memory[0,0x9800+row*32:0x9800+row*32+20]).strip()
-            for row in range(18)]
+    rows=["".join(decode(tile) for tile in p.memory[0,0x9800+row*32:0x9800+row*32+20]).strip()
+          for row in range(18)]
+    # Local owns signed BG0 cap slots 225/226, separate from both fonts and
+    # the shared 95/96 console allocation. Decode only actual cap patterns;
+    # keep historical text-only references usable for paired timing tests.
+    off=0x9800+17*32
+    tiles=p.memory[0,off:off+20]
+    attrs=p.memory[1,off:off+20]
+    _,caps=trade_panel_data()
+    parts=[];found=False
+    for tile,attr in zip(tiles,attrs):
+        if tile in (225,226) and not attr&8:
+            address=glyph_address(p,tile)
+            start=16*(tile-225)
+            if bytes(p.memory[0,address:address+16])==caps[start:start+16]:
+                parts.append("A:" if tile==225 else "B:")
+                found=True
+                continue
+        parts.append(decode(tile))
+    if found:rows[17]=" ".join("".join(parts).split())
+    return rows
 
 def page(p,label):
     if label.startswith("local"):
         rows=local_rows(p)
         assert rows[0].startswith("NAV / LOCAL"),rows
-        assert rows[17] in ("U/D Pick A:Go B:Port","B: PORT"),rows
+        assert rows[17] in (LOCAL_ROUTE_FOOTER,"B: Back","U/D Pick A:Go B:Port","B: PORT"),rows
         assert p.memory[0xff40]&2,rows
         # Chart-owned unused slots must not carry animation-dependent
         # X/tile/attribute bytes from the preceding title or arrival.

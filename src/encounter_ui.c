@@ -385,6 +385,6 @@ void st_draw_auto_controls(const STGame *g,uint8_t action) ST_GAME_BANKED {
     fill_bkg_rect_attributes(0u,13u,20u,4u,4u);
     VBK_REG=VBK_TILES;
     gotoxy(0,15);printf("Hold Right: Fast");
-    gotoxy(0,16);printf("Release: Set speed");
+    gotoxy(0,16);printf("Release: Your speed");
     st_ui_action_footer(ST_CTL_STOP,ST_CTL_STOP,0x84u);
 }

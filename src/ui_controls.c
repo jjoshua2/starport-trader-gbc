@@ -26,6 +26,10 @@ static void load_caps(void){
     set_bkg_data(ST_CTL_A_TILE,2u,control_cap_tiles);
 }
 void st_ui_load_caps(void) ST_GAME_BANKED {load_caps();}
+void st_ui_load_caps_at(uint8_t first) ST_GAME_BANKED {
+    VBK_REG=VBK_TILES;
+    set_bkg_data(first,2u,control_cap_tiles);
+}
 void st_ui_action_footer(uint8_t a,uint8_t b,uint8_t slot) ST_GAME_BANKED {
     uint8_t row[20]={0},n=0u,i,x;
     const char *label;

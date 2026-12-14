@@ -8,6 +8,7 @@ import statistics
 from binascii import crc_hqx
 import sys
 from emulator_defeat_test import boot, screen_lines, HUB_FOOTERS, title_state, open_title_menu
+from profile_startup import symbols
 
 import emulator_clock_policy as clock
 
@@ -74,7 +75,7 @@ def wait_screen(p,button,condition,limit=180):
     p.button_release(button)
     raise AssertionError((button,rows))
 
-def measure_interaction(p):
+def measure_interaction(p, navigation_action="Route"):
     # Controller-only menu moves; validate the actual tile-map output.
     down=wait_screen(p,"down",lambda rows:rows[9]=="> NAVIGATOR" and not rows[7].startswith(">"))
     up=wait_screen(p,"up",lambda rows:rows[7]=="> MARKET" and not rows[9].startswith(">"))
@@ -117,12 +118,13 @@ def measure_interaction(p):
     check_record(p,0xA000+check_record(p,0xA000))
     wait_screen(p,"b",lambda rows:rows[7]=="> MARKET" and rows[17] in HUB_FOOTERS)
     wait_screen(p,"down",lambda rows:rows[9]=="> NAVIGATOR")
-    map_open=wait_screen(p,"right",lambda rows:rows[2]=="GALAXY MAP SEL: View" and rows[16:]==["Up/Dn: Next planet","A: Warp B: Back"])
+    map_footer=f"A: {navigation_action} B: Back"
+    map_open=wait_screen(p,"right",lambda rows:rows[2]=="GALAXY MAP SEL: View" and rows[16:]==["Up/Dn: Next planet",map_footer])
     # Establish both fully drawn maps, then measure every visible tile.
     # The partial renderer keeps the footer, so a changed label alone is
     # not proof that the destination's fuel telemetry has finished.
     old_map=screen_lines(p)
-    wait_screen(p,"down",lambda rows:rows[2]=="GALAXY MAP SEL: View" and rows[16:]==["Up/Dn: Next planet","A: Warp B: Back"] and rows[14] and rows[14]!=old_map[14])
+    wait_screen(p,"down",lambda rows:rows[2]=="GALAXY MAP SEL: View" and rows[16:]==["Up/Dn: Next planet",map_footer] and rows[14] and rows[14]!=old_map[14])
     p.tick(30,render=False)
     next_map=screen_lines(p)
     wait_screen(p,"up",lambda rows:rows==old_map)
@@ -134,7 +136,10 @@ def measure_interaction(p):
 CORE_DELAYS=(0,17,59,103)
 STARTUP_DELAYS=CORE_DELAYS+tuple(113+i*29 for i in range(28))
 
-def measure(rom, require_fast):
+def measure(rom, require_fast, baseline=False):
+    # Historical same-clock references retain their old preview label. The
+    # shipping candidate remains strict; do not infer acceptance from pixels.
+    navigation_action="Warp" if baseline and "st_ui_load_caps_at" not in symbols(rom.with_suffix(".noi")) else "Route"
     results=[]
     for delay in CORE_DELAYS:
         with TemporaryDirectory(prefix="starport-latency-") as temp:
@@ -155,7 +160,7 @@ def measure(rom, require_fast):
             clock.assert_speed(p)
             load,load_turbo=wait_hub(p,"a",1200,expect_turbo=require_fast)
             p.tick(3,render=False)
-            hub_cursor,market_open,market_cursor,quantity_open,buy,map_open,map_cursor,map_warp,quantity_change=measure_interaction(p)
+            hub_cursor,market_open,market_cursor,quantity_open,buy,map_open,map_cursor,map_warp,quantity_change=measure_interaction(p,navigation_action)
             p.stop()
             results.append((new,load,save,hub_cursor,market_open,market_cursor,quantity_open,buy,map_open,map_cursor,map_warp,quantity_change))
             print(f"  hub cursor {hub_cursor}f, market open {market_open}f, market cursor {market_cursor}f, quantity open {quantity_open}f, quantity change {quantity_change or 'n/a'}f, buy+redraw {buy}f, map open {map_open}f, map cursor {map_cursor}f, warp confirm {map_warp}f",flush=True)
@@ -232,7 +237,7 @@ if __name__=="__main__":
     print(f"PASS: independent CRC table at ROM offset {offset:#x}",flush=True)
     candidate=measure(rom,True)
     if len(sys.argv)>2:
-        baseline=measure(Path(sys.argv[2]),"--baseline-fast" in sys.argv[3:])
+        baseline=measure(Path(sys.argv[2]),"--baseline-fast" in sys.argv[3:],True)
         print(f"Mean new-game speedup (approximate; title timing may affect seeds): {sum(x[0] for x in baseline)/sum(x[0] for x in candidate):.2f}x",flush=True)
     enforce_interactive_budgets(candidate)
     # Diagnostic A/B runs still compare their four matched title delays.

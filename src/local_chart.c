@@ -47,6 +47,11 @@
 #define LOCAL_THIN_BASE 96u
 #endif
 #define LOCAL_HEADING_BASE 191u
+/* Signed BG0 slots after the heading (191..216) and tech digits (217..224).
+ * They also avoid the legacy thin font (96..190) and OBJ patterns (240..244).
+ * Load once on entry; target moves publish these IDs in the existing packet. */
+#define LOCAL_A_TILE 225u
+#define LOCAL_B_TILE 226u
 /* Bank 1 owns the chart raster. Other pages retain their normal fonts. */
 /* BG bank 1: sparse 234-tile raster, shared blank and rail.
  * Separate bounded OBJ technology overlays; no persistent scratch. */
@@ -236,8 +241,10 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
 #ifndef ST_LOCAL_PACKET_REFERENCE
     memset(rows,0,sizeof(rows));
 #define FOOT_TEXT(x,y,v) local_text_tiles(rows+(uint8_t)((y)-FOOTER_ROW)*20u,x,v,0u)
+#define FOOT_CAP(x,t) (rows[2u*20u+(x)]=(t))
 #else
 #define FOOT_TEXT(x,y,v) local_text(x,y,v,0u)
+#define FOOT_CAP(x,t) set_bkg_tile_xy((x),17u,(t))
     fill_bkg_rect(0u,FOOTER_ROW,20u,3u,0u);
 #endif
     if(valid){
@@ -260,19 +267,23 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
          * The longest canonical government name fits in 19 cells. */
         sprintf(buf,"T%u %s",(unsigned)dest->market.tech,st_politics[dest->market.politics].name);
         FOOT_TEXT(0u,16u,buf);
-        FOOT_TEXT(0u,17u,"U/D Pick A:Go B:Port");
+        FOOT_CAP(0u,LOCAL_A_TILE);
+        FOOT_TEXT(2u,17u,"Route");
+        FOOT_TEXT(8u,17u,"Up/Dn");
     }else{
         STDepartureGuidance guidance;
         st_departure_map_guidance(g,&guidance);
         FOOT_TEXT(0u,FOOTER_ROW,guidance.reason);
         FOOT_TEXT(0u,16u,guidance.hint);
-        FOOT_TEXT(0u,17u,"B: PORT");
     }
+    FOOT_CAP(14u,LOCAL_B_TILE);
+    FOOT_TEXT(16u,17u,"Back");
 #ifndef ST_LOCAL_PACKET_REFERENCE
     VBK_REG=VBK_TILES;
     set_bkg_tiles(0u,FOOTER_ROW,20u,3u,rows);
 #endif
 #undef FOOT_TEXT
+#undef FOOT_CAP
     st_ui_color_row(FOOTER_ROW,valid?ST_UI_HEADING:ST_UI_INFO);
     st_ui_color_row(16u,ST_UI_INFO);
     st_ui_color_row(17u,ST_UI_INFO);
@@ -418,6 +429,7 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     set_bkg_palette(0u,1u,text_ink);
     set_bkg_palette(6u,1u,plot_ink);
     load_local_font();
+    st_ui_load_caps_at(LOCAL_A_TILE);
 #ifndef ST_LOCAL_PACKET_REFERENCE
     /* Reuse the strip scratch until raster generation begins. */
     memset(strip.pixels,0,40u);

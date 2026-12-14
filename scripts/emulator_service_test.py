@@ -183,7 +183,7 @@ def check(rom,planner):
             assert screen_lines(p)[2].endswith("SHIPYARD")
             print("PASS: exact and affordable service quotes, cancellation, one confirmed payment, idle save, shipyard shortcut")
         finally:p.stop(save=False)
-def check_tips(rom,planner):
+def check_tips(rom,planner,output=Path("build/smoke")):
     with TemporaryDirectory(prefix="starport-service-tips-") as tmp:
         local=Path(tmp)/"tips.gbc";shutil.copyfile(rom,local)
         local.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(
@@ -200,11 +200,12 @@ def check_tips(rom,planner):
             p.tick(30,render=False)
             rows=screen_lines(p)
             assert rows[3]=="FLIGHT TIP" and "3 manual fills" in rows[5] and rows[11]=="> YES",rows
+            assert rows[14:16]==["Change later in", "Flight Options."],rows
             assert p.memory[1,0x9800+3*32]==5 and p.memory[1,0x9800+11*32]==7
             assert p.memory[0,0x9800+5*32+1]==200
             p.tick(1,render=True)
-            Path("build/smoke").mkdir(parents=True,exist_ok=True)
-            p.screen.image.save("build/smoke/service-tip-fuel.png")
+            output.mkdir(parents=True,exist_ok=True)
+            p.screen.image.save(output/"service-tip-fuel.png")
             assert raw(p)==before,"Unexpected immediate service save"
             p.tick(520,render=False)
             assert raw(p)!=before
@@ -215,12 +216,13 @@ def check_tips(rom,planner):
             press(p,"b")
             rows=screen_lines(p)
             assert "3 hull repairs" in rows[5] and rows[11]=="> YES",rows
+            assert rows[14:16]==["Change later in", "Flight Options."],rows
             press(p,"down")
             assert screen_lines(p)[12]=="> NO"
             press(p,"up")
             assert screen_lines(p)[11]=="> YES"
             p.tick(1,render=True)
-            p.screen.image.save("build/smoke/service-tip-repair.png")
+            p.screen.image.save(output/"service-tip-repair.png")
             press(p,"a")
             rows=screen_lines(p)
             assert rows[3]=="Credits: 970" and read_hub_fuel(p)=="14/14",rows
@@ -268,7 +270,7 @@ def check_smart_service(rom,planner):
             press(p,"b")
             press(p,"right")
             rows=screen_lines(p)
-            assert rows[17]=="A: Warp B: Back" and rows[15].startswith(("Fuel:","Wormhole:")),rows
+            assert rows[17]=="A: Route B: Back" and rows[15].startswith(("Fuel:","Wormhole:")),rows
             print("PASS: auto arrival buys minimum departure fuel and preserves eight cargo units of trading cash")
         finally:p.stop(save=False)
 

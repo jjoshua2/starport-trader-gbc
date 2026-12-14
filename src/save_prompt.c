@@ -8,6 +8,7 @@
 #include "career.h"
 #include "cinematic.h"
 #include "sram_gb.h"
+#include "ui_colors.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
 #include "achievement_live.h"
 #endif
@@ -25,8 +26,12 @@ static uint8_t pending_result_cue;
 static void read_footer(uint8_t *dst){
     uint8_t i,*row=(uint8_t *)((LCDC_REG&0x08u)?0x9e00u:0x9a00u);
     for(i=0u;i<20u;i++){
-        dst[i]=get_vram_byte(row+i);
-        dst[20u+i]=get_vram_byte(row+32u+i);
+        /* Keep an audio VBlank interrupt from separating the library's
+         * STAT check from its VRAM read. Release interrupts each column. */
+        __critical {
+            dst[i]=get_vram_byte(row+i);
+            dst[20u+i]=get_vram_byte(row+32u+i);
+        }
     }
 }
 
@@ -34,6 +39,9 @@ static void read_footer(uint8_t *dst){
  * data so cancelling from an open menu leaves its selection intact. */
 static uint8_t retry_prompt(uint8_t initial){
     uint8_t saved[80],prompt[40],i,keys;
+    /* Local owns palette zero for its technology key. Its ordinary
+     * information palette stays readable without recoloring the map. */
+    uint8_t palette=st_main_page==PAGE_MAP && st_main_map_local?ST_UI_INFO:0u;
     const char *message=initial?
         "  NEW SAVE FAILED   " " A:Retry B:Title    ":
         "    SAVE FAILED     " " A: Retry   B: Back ";
@@ -41,7 +49,7 @@ static uint8_t retry_prompt(uint8_t initial){
     for(i=0;i<40u;i++)prompt[i]=(uint8_t)(message[i]-' ');
     VBK_REG=VBK_ATTRIBUTES;
     read_footer(saved+40u);
-    fill_bkg_rect(0u,16u,20u,2u,0u);
+    fill_bkg_rect(0u,16u,20u,2u,palette);
     VBK_REG=VBK_TILES;
     read_footer(saved);
     set_bkg_tiles(0u,16u,20u,2u,prompt);

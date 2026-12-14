@@ -1,6 +1,12 @@
 # V1 release acceptance
 
-## Current software checkpoint — December 12, 2026 (#456)
+The checkpoint records below describe exact historical builds. For the current
+candidate, use the successful aggregate acceptance artifacts for that revision,
+including its ROM hashes, matching source and native captures. The screen and
+state inventory is a coverage map; it does not select a public release or
+replace the physical checks below.
+
+## Historical December 12 software checkpoint (#456)
 
 The original implementation tracker [#1](https://github.com/jjoshua2/starport-trader-gbc/issues/1) is historical. Track new reproducible defects individually. Closing implementation tracking does **not** mean a physical hardware pass, a frozen save ABI, a selected final distribution or a public release.
 
@@ -24,7 +30,7 @@ The December 3, 2026 software-accepted playtest checkpoint is merged main `5874e
 - [Software-only acceptance record](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/47215895209/artifacts/15780576728)
 - [281-capture atlas with supplementary quest gallery](https://github.com/jjoshua2/starport-trader-gbc/actions/runs/47215895209/artifacts/15779038701)
 
-Use the package's **tested merge SHA**, not the different but tree-identical main commit, when matching the acceptance record. The newer December 12 checkpoint above supersedes this package for current candidate review. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Neither the experimental permanent-double-speed branch nor the opt-in moon finale is in this checkpoint; later runtime changes require exact combined acceptance again. No physical acceptance or public v1 release is implied.
+Use the package's **tested merge SHA**, not the different but tree-identical main commit, when matching the acceptance record. The December 12 record above is a later historical snapshot; current candidate selection uses the exact-revision evidence below. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Neither the experimental permanent-double-speed branch nor the opt-in moon finale is in this checkpoint; later runtime changes require exact combined acceptance again. No physical acceptance or public v1 release is implied.
 
 ## Candidate evidence for both cartridges
 
@@ -34,7 +40,10 @@ Use the package's **tested merge SHA**, not the different but tree-identical mai
 
 ## Final screen pass
 
-- Check the [53-family inventory](SCREEN_COVERAGE.md) against the shipping configuration.
+- Check the [complete screen and state inventory](SCREEN_COVERAGE.md) against the selected ordinary or integrated configuration. Match its evidence keys to the same source revision and ROM hashes; keep nested layouts and unavailable/empty/confirmation states within their owning family.
+- For #473, inspect the Navigator's Route/Back prompts in ordinary, wormhole, singularity, quest and integrated Network contexts. Local's chart-owned circular caps and compact direction legend must leave the complete target, fuel/fee, government, markers and tracked header intact. Check both Port and Quest Log returns, no-route states, confirmation Back, prepared/early entry and cursor response using `production-control-teaching` and both integrated `build/achievement-navigator-controls/` directories.
+- For #475, read all five Academy lessons and Flight Controls, then exercise every practice stage. Check the first trading loop, Average Prices estimates and marker, actual confirmation labels, interest, automatic-combat stopping, and tap/hold Start. Preserve 18-cell lesson and 20-cell console limits, artwork and browsing/cancel isolation. Ordinary practice is transient; integrated completion may publish only the selected player's existing Flight School token, with retry and repeat-completion behavior preserved. Review `build/academy-controls/` in the same ordinary artifact and both integrated `build/achievement-academy-controls/` directories, alongside the existing training-save tests.
+- For #521, inspect the active-save failure overlay over Local and the Personnel portrait. Verify readable native glyphs, unchanged upper artwork, exact restoration after Back, the recoverable prior checkpoint, one successful Retry and neighboring-player isolation. Use `build/save-overlay/` in the same ordinary artifact and both integrated `build/achievement-save-overlay/` directories. Repeat these controls and the revised Academy directions during physical acceptance.
 - For #511, inspect paid pirate victories with a recoverable wreck, a next contact and arrival, plus ineligible and credit-cap cases. The existing result row must show the actual positive bounty without another dismissal; no prepared automatic reward may appear after Stop. Preserve combat cadence, actual credits, route expenses, saves and cold resume. Use `production-gameplay-feedback` and both integrated `build/achievement-bounty-feedback/` directories.
 - For #497, inspect available hires' current/resulting effective skills and explicit per-warp pay, including a non-improving role, stronger crew, equipment/bonuses, zero cash and Zeethibal. Preserve portraits, immediate Hire and blocked-berth controls; verify actual hires match the preview and browsing leaves all career banks unchanged. Use the same ordinary artifact and both integrated `build/achievement-mercenary-preview/` directories.
 - For #495, inspect the naturally generated Omphalos and Courteney surveys and a short Classic objective in Galaxy, Tech and Local. Keep full tracked names and separated distances distinct from the selected route on entry, cursor movement and view/scale changes; untracking must restore the ordinary header without stale letters. Retain markers, fees/fuel, response budgets and four-bank SRAM isolation. Use the same ordinary artifact and both integrated `build/achievement-tracked-names/` directories. Repeat these three sets of controls on the selected physical cartridge.

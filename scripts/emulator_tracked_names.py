@@ -22,7 +22,7 @@ from emulator_clock_policy import EXPECT_FAST, assert_speed
 from emulator_defeat_test import (boot, font_preview_data, glyph_address,
                                  press, screen_lines, title_state)
 from emulator_interrupted_save import BANK, cartridge
-from emulator_local_chart_latency import local_rows
+from emulator_local_chart_latency import local_rows, LOCAL_ROUTE_FOOTER
 from emulator_menu_clear_latency import planes, pixels
 from profile_startup import symbols
 
@@ -175,7 +175,7 @@ class Names:
             left = ("*" if selected in self.state["known"] else "") + world["name"]
             right = f"WH {world['fee']}cr" if world["wormhole"] else f"{world['distance']}pc {self.state['fuel'] - world['distance']}L"
             assert rows[15] == left.ljust(11) + right, (selected, rows)
-            assert rows[17] == "U/D Pick A:Go B:Port", rows
+            assert rows[17] == ("U/D Pick A:Go B:Port" if self.baseline else LOCAL_ROUTE_FOOTER), rows
         else:
             assert rows[2] == ("TECH LEVEL SEL: View" if mode == "tech" else "GALAXY MAP SEL: View"), rows
             assert rows[14] == world["name"] + (f" T{world['tech']}" if mode == "tech" else ""), rows
