@@ -5,7 +5,8 @@ from tempfile import TemporaryDirectory
 import hashlib, json, re, shutil, subprocess, sys
 from PIL import Image
 from emulator_clock_policy import assert_speed
-from emulator_defeat_test import boot, press, screen_lines, glyph_address, HUB_FOOTERS
+from emulator_defeat_test import (boot, press, screen_lines, glyph_address, HUB_FOOTERS,
+                                 splash_slot, font_preview_data, preview_font_active)
 from emulator_interrupted_save import cartridge
 from emulator_startup_parity import run_matched_title
 from emulator_latency_test import FPS
@@ -22,11 +23,26 @@ def arrays(path,preview):
     lamps=set(get("title_lamp_cols")) if preview else set()
     return (get("title_patterns"),get("title_tiles"),get("title_attrs"),get("title_prompt_tiles") if preview else b"",get("title_prompt_attrs") if preview else b"",first,count,moon,lamps)
 
-def verify_art(p,expected,prompt=0,animated=True):
+def verify_art(p,expected,prompt=0,animated=True,slot=None,legacy_cue=False):
     patterns,tiles,attrs,pt,pa,first,count,moon,lamps=expected
     if pt:
         tiles=tiles[:320]+pt[20*prompt:20*(prompt+1)]+tiles[340:]
         attrs=attrs[:320]+pa[20*prompt:20*(prompt+1)]+attrs[340:]
+    art_tiles=tiles
+    if pt:
+        actual_slot=splash_slot(p)
+        if legacy_cue:assert actual_slot is None,"Baseline unexpectedly has a slot cue"
+        elif slot is not None:assert actual_slot==slot,("slot cue",actual_slot,slot)
+        if actual_slot is not None:
+            cue=bytes(ord(c)-32 for c in f"SLOT {actual_slot+1}")
+            tiles=tiles[:7]+cue+tiles[13:]
+            attrs=attrs[:7]+bytes([1])*6+attrs[13:]
+            if slot is not None:assert preview_font_active(p),"Slot cue lost the canonical thin font"
+            if preview_font_active(p):
+                body,_=font_preview_data()
+                for tile in set(cue):
+                    addr=glyph_address(p,tile)
+                    assert bytes(p.memory[0,addr:addr+16])==body[16*tile:16*(tile+1)],("cue glyph",tile)
     columns=set()
     lamp_dim=set()
     prompt_glints={16:set(),17:set()}
@@ -56,12 +72,35 @@ def verify_art(p,expected,prompt=0,animated=True):
         assert matches, "moon surface differs from generated frames"
         if not animated:assert 0 in matches
         phase=matches[0]
-    for tile in set(tiles):
+    for tile in set(art_tiles):
         if first<=tile<first+count:continue
         addr=glyph_address(p,tile)
         assert bytes(p.memory[1,addr:addr+16])==patterns[tile*16:(tile+1)*16]
     assert_speed(p)
     return columns,phase,lamp_dim
+
+def motion_frames(p,expected,preview=True,prompt=0,slot=None,legacy_cue=False):
+    """Share the existing complete artwork/motion gate with family titles."""
+    rows=screen_lines(p)[12:]
+    frames=[];glints=set();phases=set();lamp_states=set();flames=set();positions=[]
+    for _ in range(160 if preview else 64):
+        p.tick(4,render=True)
+        cols,phase,dim=verify_art(p,expected,prompt,slot=slot,legacy_cue=legacy_cue)
+        glints.update(cols);phases.add(phase);lamp_states.add(frozenset(dim))
+        if not preview:assert screen_lines(p)[12:]==rows
+        flames.add((p.memory[0xfe00+12*4],p.memory[0xfe00+12*4+2]))
+        positions.append(p.memory[0xfe01]);frames.append(p.screen.image.convert("RGB"))
+    assert len({im.tobytes() for im in frames})>2,"Title shuttle no longer animates"
+    if preview:
+        assert len(glints)==20,("logo sweep did not cover width",glints)
+        assert len(phases)>=12,("moon did not rotate",phases)
+        assert len(lamp_states)>=5 and len(set().union(*lamp_states))==len(expected[-1]),("missing independent lamp flicker",lamp_states)
+        assert len({tile for y,tile in flames if y})>=2 and any(y==0 for y,tile in flames),("missing engine sputter",flames)
+        visible=[x for x in positions if 8<=x<168]
+        assert len(visible)>30 and any(x>=168 or x<8 for x in positions)
+        assert all(b>=a or (a>=164 and b<=10) for a,b in zip(visible,visible[1:])),positions
+    return frames,{"glint_columns":sorted(glints),"moon_phases":sorted(phases),
+                   "lamp_states":len(lamp_states),"shuttle_frames":len(frames)}
 
 def capture(rom,planner,out,label,expected,preview):
     with TemporaryDirectory(prefix="title-review-") as d:
@@ -72,31 +111,7 @@ def capture(rom,planner,out,label,expected,preview):
             verify_art(p,expected)
             if not preview:assert "START: NEW GAME" in screen_lines(p)
             initial=cartridge(p)
-            rows=screen_lines(p)[12:]
-            frames=[]
-            glints=set()
-            phases=set()
-            lamp_states=set()
-            flames=set()
-            positions=[]
-            for i in range(160 if preview else 64):
-                p.tick(4,render=True)
-                cols,phase,dim=verify_art(p,expected)
-                glints.update(cols);phases.add(phase);lamp_states.add(frozenset(dim))
-                if not preview:assert screen_lines(p)[12:]==rows
-                flames.add((p.memory[0xfe00+12*4],p.memory[0xfe00+12*4+2]))
-                positions.append(p.memory[0xfe01])
-                frames.append(p.screen.image.convert("RGB"))
-            assert len({im.tobytes() for im in frames})>2,"Title shuttle no longer animates"
-            if preview:
-                assert len(glints)==20,("logo sweep did not cover width",glints)
-                assert len(phases)>=12,("moon did not rotate",phases)
-                assert len(lamp_states)>=5 and len(set().union(*lamp_states))==len(expected[-1]), ("missing independent lamp flicker",lamp_states)
-                assert len({tile for y,tile in flames if y})>=2 and any(y==0 for y,tile in flames),("missing engine sputter",flames)
-                # No reversed motion while visible, and a fully offscreen interval.
-                visible=[x for x in positions if 8<=x<168]
-                assert len(visible)>30 and any(x>=168 or x<8 for x in positions)
-                assert all(b>=a or (a>=164 and b<=10) for a,b in zip(visible,visible[1:])),positions
+            frames,_=motion_frames(p,expected,preview)
             frames[0].save(out/(label+"-native.png"))
             frames[0].resize((480,432),Image.Resampling.NEAREST).save(out/(label+"-3x.png"))
             frames[0].save(out/(label+"-motion.gif"),save_all=True,append_images=frames[1:],duration=67,loop=0)
@@ -169,5 +184,30 @@ def main(before,after,planner,out):
     (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     print("PASS: exact title art, motion, menu transitions, save parity and startup",manifest)
 
+def default_font(rom,out):
+    """Cold-boot title art before the diagnostic console has ever loaded."""
+    out.mkdir(parents=True,exist_ok=True)
+    expected=arrays(ROOT/"src/title_art_tiles.h",True)
+    with TemporaryDirectory(prefix="title-default-font-") as tmp:
+        local=Path(tmp)/"title.gbc";shutil.copyfile(rom,local)
+        p=boot(local)
+        try:
+            assert not preview_font_active(p),"Diagnostic unexpectedly uses the preview font"
+            assert splash_slot(p)==0,"Default-font title lost its selected-slot cue"
+            verify_art(p,expected)
+            initial=cartridge(p)
+            frames,motion=motion_frames(p,expected)
+            assert splash_slot(p)==0 and cartridge(p)==initial
+            image_path=out/"default-font-native.png"
+            frames[0].save(image_path)
+            frames[0].save(out/"default-font-motion.gif",save_all=True,append_images=frames[1:],duration=67,loop=0)
+        finally:p.stop(save=False)
+    manifest={"rom_sha256":hashlib.sha256(rom.read_bytes()).hexdigest(),"font":"default",
+              "motion":motion,"capture_sha256":hashlib.sha256(image_path.read_bytes()).hexdigest(),"result":"pass"}
+    (out/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+    print("PASS: cold default-font title cue, exact artwork, full animation and unchanged SRAM",manifest)
+
 if __name__=="__main__":
-    main(*(Path(v).resolve() for v in sys.argv[1:5]))
+    if len(sys.argv)==4 and sys.argv[1]=="--default-font":
+        default_font(*(Path(v).resolve() for v in sys.argv[2:4]))
+    else:main(*(Path(v).resolve() for v in sys.argv[1:5]))

@@ -14,6 +14,7 @@
 #include "ui_controls.h"
 #include "console_art.h"
 #include "save_codec.h"
+#include "sram_gb.h"
 #include "title_art_tiles.h"
 #define SPACE RGB(2,4,10)
 static const palette_color_t mural_palettes[6][4] = {
@@ -96,6 +97,13 @@ void st_title_art_glint(uint8_t frame) __banked {
     }
 }
 void st_title_art_paint(uint8_t prompt) __banked {
+#ifndef ST_UI_FONT_PREVIEW
+    /* Lazy console font initialization clears the map. Do it before
+     * painting the mural, so the later slot cue cannot erase the art. */
+    VBK_REG=VBK_TILES;
+    setchar(' ');
+    VBK_REG=VBK_TILES;
+#endif
     set_bkg_palette(1u,6u,mural_palettes[0]);
     set_bkg_tiles(0u,0u,20u,18u,title_tiles);
     VBK_REG=VBK_ATTRIBUTES;
@@ -114,6 +122,28 @@ void st_title_art_paint(uint8_t prompt) __banked {
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_tiles(0u,16u,20u,1u,title_prompt_attrs+(uint8_t)(20u*prompt));
     VBK_REG=VBK_TILES;
+    /* The top-row center is clear of scenery and all animation updates.
+     * Use the bank-0 font with the existing blue-white sky palette. */
+    gotoxy(7u,0u);printf("SLOT %u",(unsigned)(st_sram_selected_slot()+1u));
+    fill_bkg_rect_attributes(7u,0u,6u,1u,1u);
+    VBK_REG=VBK_TILES;
+}
+/* Read only the selected record while drawing the menu, never during
+ * splash animation or resume. A full-width name cannot wrap the console,
+ * and an empty/failed slot always erases the previous captain's row. */
+static void title_captain(uint8_t status,uint8_t failed,uint8_t slot){
+    char name[ST_SCORE_MAX_NAME+1u];
+    uint16_t days;
+    uint8_t row[20]={0},i;
+    if(status && !failed && st_sram_slot_summary(slot-1u,name,&days)!=ST_SAVE_EMPTY){
+        for(i=0u;i<20u && name[i];i++){
+            uint8_t c=(uint8_t)name[i];
+            row[i]=(uint8_t)((c>=' ' && c<='~'?c:'?')-' ');
+        }
+    }
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(0u,2u,20u,1u,row);
+    st_ui_color_row(2u,ST_UI_INFO);
 }
 /* Secondary navigation uses familiar shortcuts; the active career is
  * never replaced without the original explicit confirmation. */
@@ -121,6 +151,7 @@ void st_draw_title_menu(uint8_t status,uint8_t failed,uint8_t slot,uint8_t sound
     st_ui_colors_begin(1u);
     st_console_heading(1u,ST_HEAD_MENU);
     st_ui_color_row(1u,ST_UI_HEADING);
+    title_captain(status,failed,slot);
     gotoxy(1u,3u);printf("Active slot: %u",(unsigned)slot);
     gotoxy(1u,5u);printf("START: NEW GAME");
     gotoxy(1u,7u);printf(failed?"SAVE UNREADABLE":status==ST_SAVE_RESULT?"  LAST RESULT":status?"  CONTINUE":"No saved career");

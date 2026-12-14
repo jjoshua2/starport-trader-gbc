@@ -39,6 +39,20 @@ def splash_data():
         return bytes(int(v,16) for v in re.findall(r"0x[0-9a-f]+",m.group(1)))
     return tuple(read(n) for n in ("title_patterns","title_tiles","title_attrs","title_prompt_tiles","title_prompt_attrs"))
 
+def splash_slot(p):
+    """Read only the exact six-cell slot cue, never infer it from SRAM."""
+    tiles=bytes(p.memory[0,0x9807:0x980d])
+    if tiles[:5]!=bytes(ord(c)-32 for c in "SLOT ") or tiles[5] not in range(17,21):return None
+    if bytes(p.memory[1,0x9807:0x980d])!=bytes([1])*6:return None
+    # Production uses the canonical thin glyphs. Keep the generic title
+    # recognizer compatible with the separate default-font diagnostic.
+    if preview_font_active(p):
+        body,_=font_preview_data()
+        for tile in set(tiles):
+            addr=glyph_address(p,tile)
+            if bytes(p.memory[0,addr:addr+16])!=body[16*tile:16*(tile+1)]:return None
+    return tiles[5]-17
+
 def splash_state(p):
     """Recognize actual published splash, including save-dependent prompt.
     Never infer status from SRAM or change controller state."""
@@ -47,15 +61,19 @@ def splash_state(p):
     patterns,tiles,attrs,prompts,prompt_attrs=data
     # First reject any other screen cheaply; then compare all visible
     # map cells, and immutable prompt glyphs in their actual VRAM bank.
-    if bytes(p.memory[0,0x9800:0x9814])!=tiles[:20]:return None
+    top=bytes(p.memory[0,0x9800:0x9814])
+    cue=top!=tiles[:20]
+    if cue and (top[:7]!=tiles[:7] or top[13:]!=tiles[13:20] or splash_slot(p) is None):return None
     prompt=bytes(p.memory[0,0x9a00:0x9a14])
     for index,state in enumerate(("empty","active","result","unreadable")):
         if prompt!=prompts[20*index:20*(index+1)]:continue
         expected=tiles[:320]+prompt+tiles[340:]
+        if cue:expected=expected[:7]+top[7:13]+expected[13:]
         for row in range(18):
             address=0x9800+32*row
             if bytes(p.memory[0,address:address+20])!=expected[20*row:20*(row+1)]:break
             baseline=prompt_attrs[20*index:20*(index+1)] if row==16 else attrs[20*row:20*(row+1)]
+            if cue and not row:baseline=baseline[:7]+bytes([1])*6+baseline[13:]
             actual=bytes(p.memory[1,address:address+20])
             if any(a!=b and not ((a&0xf8)==(b&0xf8) and
                    (((1<=row<6 or row in (16,17)) and a&7==6) or
