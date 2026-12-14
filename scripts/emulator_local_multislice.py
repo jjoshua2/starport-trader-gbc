@@ -103,7 +103,7 @@ def trial(rom, initial, delay, expected=None, candidate=False):
                 p.tick(2)
                 if errors:raise RuntimeError('native worker hook failed') from errors[0]
                 assert not active and gaps and seals
-            page(p,"hub")
+            page(p,"hub",allow_traffic=initial[8190]!=0x87)
             before=cartridge(p);wram=protected(p)
             was_ready=bool(seals);prior=len(transfers)
             auditing=False  # Ordinary synchronous chart rendering may take several frames.
