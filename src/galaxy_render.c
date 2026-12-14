@@ -554,8 +554,8 @@ void st_draw_galaxy_map(const STGame *g,uint8_t selected) ST_RENDER_BANKED {
     st_draw_galaxy_map_mode(g,selected,0u,ST_SYSTEMS);
 }
 
-/* Rebuilt on every entry using the normal visited-world visibility rules.
- * Neither the destination nor the market can change while this page is open. */
+/* Rebuilt on entry and destination changes using the normal visited-world
+ * visibility rules. Price-mode toggles reuse the current destination's quotes. */
 static uint16_t average_prices[ST_GOODS];
 
 static void average_fields(const STGame *g,uint8_t difference){
@@ -600,6 +600,8 @@ void st_draw_average_prices(const STGame *g,uint8_t target,uint8_t difference) S
     st_ui_color_row(2u,ST_UI_HEADING);
     st_ui_color_row(4u,ST_UI_INFO);
     st_ui_color_row(15u,ST_UI_INFO);
+    /* Current-port names use at most ten cells; leave a one-cell gap. */
+    gotoxy(11,1);printf("U/D:World");
     gotoxy(0,2);printf("AVG: %s",st_system_names[target]);
     if(st_game_visited(g,target))
         st_draw_resource_line(3u,g->galaxy.systems[target].market.resource);
