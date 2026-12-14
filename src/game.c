@@ -1,3 +1,4 @@
+#define ST_PORT_PRICE_LOCAL
 #ifdef __SDCC
 #pragma bank 6
 #endif
@@ -8,6 +9,7 @@
 #include "lifetime.h"
 #include "game.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
+#include "frontier.h"
 #include "scenario_rules.h"
 #endif
 #ifdef ST_CHALLENGE_LAB
@@ -206,6 +208,9 @@ uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     STSystem *sys;
     uint16_t space,avail,qty,price;
     uint32_t spendable=st_game_spendable(g);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(g->frontier.here)return ST_TRADE_NONE;
+#endif
     if(good>=ST_GOODS || !amount)return ST_TRADE_NONE;
     /* Palm Cargo.c: only debt strictly above the ceiling bars a port purchase. */
     if(g->debt>ST_BANK_MAX_DEBT_FOR_TRAVEL)return ST_TRADE_DEBT;
@@ -234,6 +239,9 @@ uint8_t st_game_buy(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
 uint8_t st_game_sell(STGame *g,uint8_t good,uint16_t amount) ST_GAME_BANKED {
     uint16_t qty,price,old;
     uint32_t credits,basis;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(g->frontier.here)return ST_TRADE_NONE;
+#endif
     if(good>=ST_GOODS || !amount)return ST_TRADE_NONE;
     price=g->sell_price[good];old=g->cargo[good];
     if(!price || !old)return ST_TRADE_NONE;
@@ -314,6 +322,9 @@ static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump,uint8_t dismiss
     uint32_t fee,services;
     uint16_t wages;
     int32_t ship_value;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(g->frontier.here)return ST_TRAVEL_INVALID;
+#endif
     if(g->game_over || destination>=ST_SYSTEMS || destination==g->current)return ST_TRAVEL_INVALID;
     if(jump && (g->experiment_status!=ST_EX_READY || g->encounter.active))return ST_TRAVEL_INVALID;
     if(g->wild.status==1u && !st_campaign_wild_armed(g) && !dismiss_wild)return ST_TRAVEL_WILD_UNARMED;
@@ -369,6 +380,9 @@ static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump,uint8_t dismiss
             ? st_shields[(uint8_t)shield].power : 0u;
     }
     st_lifetime_increment(g,ST_VOYAGES);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(g->frontier.charter)st_front_clock(g);
+#endif
     g->current=destination;st_game_mark_visited(g,destination);
     st_advance_worlds(&g->galaxy,g->difficulty);
     st_game_quotes(g);

@@ -188,10 +188,15 @@ def run_save(fast, normal, planner):
 def run_startup(fast, normal, planner):
     # Synchronize the actual title-loop sample instead of comparing
     # boot-frame delays: faster title rendering may change random seeds.
-    from emulator_startup_parity import run_matched_title
+    from emulator_startup_parity import run_matched_title, run_matched_title_pair
+
+    def run_at_clock(rom, delay):
+        return call(rom == fast, run_matched_title, rom, delay)
+
     for delay in (0,17,59,103,113,142,171,200):
-        old,expected,old_input=call(False,run_matched_title,normal,delay)
-        new,actual,new_input=call(True,run_matched_title,fast,delay)
+        candidate,reference=run_matched_title_pair(fast,normal,delay,runner=run_at_clock)
+        old,expected,old_input=reference
+        new,actual,new_input=candidate
         assert old_input==new_input,("title input sample mismatch",delay,old_input,new_input)
         assert actual==expected,("fresh career bytes changed",delay,len(expected))
         sample("startup/new-career",old,new,f"title-sample-{old_input}")

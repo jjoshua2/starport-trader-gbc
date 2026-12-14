@@ -7,6 +7,7 @@ failures are used. A blocked offer remains inspectable and refuses without
 spending, consuming a reward, changing RNG, or saving any family career.
 """
 # SPDX-License-Identifier: GPL-2.0-or-later
+from emulator_wram import game_bytes
 import argparse
 import hashlib
 import json
@@ -85,8 +86,7 @@ class Offer:
 
     def live(self):
         address = self.names["st_main_game"][1]
-        assert 0xc000 <= address < address + len(self.game) <= 0xd000
-        return bytes(self.p.memory[address:address + len(self.game)])
+        return game_bytes(self.p, address, len(self.game))
 
     def unchanged(self):
         assert self.live() == self.game, "Offer controls changed game, cargo, equipment or RNG"

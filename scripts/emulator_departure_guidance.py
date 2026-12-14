@@ -8,6 +8,7 @@ diagnostic measurements do not replace existing ordinary hot-path budgets.
 No live memory writes, artificial galaxy geometry or predicted trade routes.
 """
 # SPDX-License-Identifier: GPL-2.0-or-later
+from emulator_wram import game_bytes
 import argparse
 from contextlib import contextmanager
 import hashlib
@@ -55,8 +56,7 @@ class Departure:
 
     def live(self):
         address = self.names["st_main_game"][1]
-        assert 0xc000 <= address < address + len(self.game) <= 0xd000
-        return bytes(self.p.memory[address:address + len(self.game)])
+        return game_bytes(self.p, address, len(self.game))
 
     def tap(self, key, settle=40):
         press(self.p, key, settle=settle)

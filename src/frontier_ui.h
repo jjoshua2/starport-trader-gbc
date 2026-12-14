@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+#ifndef ST_FRONTIER_UI_H
+#define ST_FRONTIER_UI_H
+#include "frontier.h"
+#include "main_screen.h"
+#define PAGE_FRONTIER 56u
+#define PAGE_CHARTERS 57u
+enum { FD_STORY, FD_MAP, FD_MARKET, FD_BOARD, FD_SHOP, FD_NEWS, FD_COUNT };
+enum { FD_PASS, FD_DRAW, FD_START, FD_SAVE, FD_FINISH };
+enum { FC_FLY=32, FC_JOB, FC_BUY, FC_SELL, FC_INSTALL, FC_FINISH, FC_CONTINUE, FC_REPAIR };
+typedef struct {
+    uint8_t tab,cursor,confirm,message,chosen,return_page,sell;
+} STFrontDesk;
+extern STFrontDesk st_desk;
+uint8_t st_front_key(uint8_t key) ST_GAME_BANKED;
+void st_front_draw(void) ST_GAME_BANKED;
+uint8_t st_front_launch(void) ST_GAME_BANKED;
+void st_front_resume(void) ST_GAME_BANKED;
+uint8_t st_front_choices(uint8_t index) ST_GAME_BANKED;
+void st_front_banner(uint8_t style,uint8_t rival) ST_GAME_BANKED;
+void st_front_lanes(uint8_t known,uint8_t closed) ST_GAME_BANKED;
+void st_front_hint(void) ST_GAME_BANKED;
+#endif

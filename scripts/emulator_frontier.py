@@ -1,0 +1,292 @@
+"""Play The Broken Relay with controller input on the integrated cartridge.
+The only initial setup is the existing core ROM's earned-moon fixture.
+"""
+import shutil
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from emulator_defeat_test import boot, press, screen_lines, open_title_menu
+from emulator_interrupted_save import select_bank, bank, stride, newest
+
+OUT = Path("build/frontier")
+OUT.mkdir(parents=True, exist_ok=True)
+
+
+class Expedition:
+    def __init__(self, rom):
+        self.rom = rom
+        self.p = boot(rom)
+        select_bank(self.p, 0, 2)
+        self.others = self.neighbors()
+        self.timings = {"Map": [], "Flight": []}
+
+    def neighbors(self):
+        return [bank(self.p, i) for i in (0, 1, 3)]
+
+    def rows(self):
+        return screen_lines(self.p)
+
+    def expect(self, *labels):
+        lines = self.rows()
+        for label in labels:
+            assert any(label in line for line in lines), (label, lines)
+
+    def press(self, *keys, wait=90):
+        for key in keys:
+            press(self.p, key, wait)
+            self.p.tick(1, True)
+
+    def timed(self, key, action):
+        # Measure through the last change to the visible map and attributes.
+        frames = []
+        self.p.button_press(key)
+        for i in range(92):
+            if i == 2:
+                self.p.button_release(key)
+            self.p.tick(1, i == 91)
+            frames.append(tuple(bytes(self.p.memory[b, 0x9800:0x9a40]) for b in (0, 1)))
+        last = max(i for i, state in enumerate(frames) if state != frames[-1]) + 2
+        assert last < 90, (action, last)
+        self.timings[action].append(last)
+
+    def capture(self, name):
+        self.p.screen.image.save(OUT / (name + ".png"))
+
+    def reboot(self):
+        assert self.others == self.neighbors()
+        self.p.stop()
+        self.p = boot(self.rom)
+        self.press("a", wait=900)
+        assert self.others == self.neighbors()
+
+    def start(self, charter):
+        open_title_menu(self.p)
+        self.press("select", "up", "left", "left", "up", "select")
+        self.expect(charter)
+        self.capture(charter.split()[0])
+        self.press("a", "a")
+        self.expect("START A NEW CAREER")
+        self.press("a", wait=1200)
+        self.expect(charter, "Trace signal")
+        self.press("a", "a")
+        self.expect("Signal located")
+        target = self.rows()[6]
+        self.press("b", "b", "a")
+        self.expect("Target: " + target)
+        self.press("a", wait=450)
+        for _ in range(30):
+            rows = " ".join(self.rows())
+            if "PORT INFO" in rows:
+                break
+            assert "ENCOUNTER" in rows, rows
+            self.press("a" if "ALLOW INSPECTION" in rows or "> PASS" in rows else "b", wait=350)
+        self.expect("PORT INFO")
+        self.press("select")
+        self.capture("report")
+        assert bytes(self.p.memory[0, 0x9940:0x994e]) == bytes(ord(c) - 32 for c in "Down: Frontier")
+        self.press("right", "start")
+        self.expect("Signal located")
+        self.press("b", "b")
+        self.expect("PORT REPORT")
+        self.press("down", "a", "a", "a", "a")
+        self.expect("Haven / Mission", "Commit cuts gate")
+        self.capture("haven")
+        self.press("a", "a")
+        self.expect("Gate severed")
+
+    def go(self, where):
+        self.timed("b", "Map")
+        self.expect("/ Map")
+        for _ in range(7):
+            if self.rows()[9] == where:
+                break
+            self.press("down")
+        self.expect(where, "Open / fuel covered")
+        self.timed("a", "Flight")
+        if where != "Home gate":
+            self.expect(where + " / Mission")
+
+    def path(self):
+        self.start("Pathfinder")
+        self.reboot()
+        self.expect("Gate severed", "Ember lost in 8")
+        self.press("right", "right", "a", "a")
+        self.expect("Aboard 2", "952 cr")
+        self.capture("market")
+        self.press("right", "a", "a", "b")
+        self.go("Cairn")
+        self.press("right", "right", "right", "a", "a")
+        self.expect("Paid / standing up")
+        self.press("b")
+        self.go("Haven")
+        self.press("right", "right", "right", "down", "a", "a", "b")
+        self.go("Vale")
+        self.press("right", "right", "right", "a", "a")
+        self.expect("Next: Cairn")
+        self.press("b", "a", "a")
+        self.go("Cairn")
+        self.press("right", "right", "right", "a", "a")
+        self.expect("Paid / standing up")
+        self.capture("jobs")
+        self.press("b", "a", "a", "a", "a")
+        self.go("Spire")
+        self.press("down", "a", "a")
+        self.go("Dawn")
+        self.press("a", "a")
+        self.expect("Free Ports Accord", "Ally")
+        self.capture("accord")
+        self.press("a", "a")
+        self.go("Spire")
+        self.go("Cairn")
+        self.expect("Free Ports Accord")
+        self.press("left")
+        self.expect("Port lost")
+        self.capture("aftermath")
+        self.press("b")
+        self.go("Haven")
+        self.go("Home gate")
+        self.expect("Gate site")
+        self.press("b")
+        self.expect("PORT INFO")
+        self.reboot()
+        self.expect("PORT INFO")
+        self.press("select", "down", "a", "a")
+        self.expect("Haven / Mission", "Free Ports Accord")
+        self.press("right")
+        self.capture("sector")
+        self.press("b")
+        self.go("Home gate")
+        self.press("b")
+        self.p.button_press("start")
+        self.p.tick(300)
+        self.p.button_release("start")
+        self.p.tick(300)
+        print("PASS Pathfinder, both board jobs, permanent loss, return, continue and cold reload")
+
+    def finish(self, title):
+        self.go("Dawn")
+        self.press("down", "a", "a")
+        self.expect(title)
+        self.press("down", "a", "a", wait=260)
+        self.expect("Charter ending", title, "Score ")
+        assert "Score ld" not in self.rows()
+        self.capture(title.split()[0])
+        data = bank(self.p, 2)
+        newest(data, stride(data))
+        self.reboot()
+        self.expect("Charter ending", title)
+        assert bank(self.p, 2) == data
+        self.press("b")
+        print("PASS", title, "terminal result and cold reload", stride(data), "bytes per record")
+
+    def life(self):
+        self.start("Lifeline")
+        self.go("Vale")
+        self.press("right", "right", "down", "down", "a", "a", "a")
+        self.expect("Aboard 3")
+        self.press("b", "a", "a")
+        self.go("Ember")
+        self.capture("evacuation")
+        self.press("a", "a")
+        self.expect("Cairn / Mission", "To Haven")
+        self.reboot()
+        self.expect("To Haven")
+        self.go("Haven")
+        self.go("Cairn")
+        self.press("a", "a", "a", "a")
+        self.go("Spire")
+        self.press("a", "a")
+        self.finish("Trade Commonwealth")
+
+    def silent(self):
+        self.start("Silent Cargo")
+        self.go("Vale")
+        self.press("a", "a")
+        self.expect("Via Ember")
+        self.go("Ember")
+        self.go("Cairn")
+        self.press("a", "a", "down", "a", "a")
+        self.go("Spire")
+        self.press("a", "a")
+        self.finish("Shadow Exchange")
+
+    def shield(self):
+        self.start("Frontier Shield")
+        self.go("Vale")
+        self.press("a", "a")
+        self.go("Cairn")
+        self.press("a", "a", "a", "a")
+        self.go("Spire")
+        self.press("left", "left", "up", "a", "a", "b")
+        self.press("a", "a")
+        self.expect("Fire volley")
+        self.capture("duel")
+        self.reboot()
+        self.expect("Fire volley")
+        for _ in range(6):
+            if any("Set policy" in x for x in self.rows()):
+                break
+            if any("Broadside!" in line for line in self.rows()):
+                self.capture("broadside")
+                self.press("down")
+            self.press("a")
+        self.expect("Set policy")
+        self.finish("Frontier Shield")
+
+
+def first_career(rom):
+    p = boot(rom)
+    try:
+        open_title_menu(p)
+        press(p, "select")
+        rows = screen_lines(p)
+        assert "RULE: Classic" in rows and "Allocate 20 points" in rows, rows
+        assert not any("Frontier" in row for row in rows), rows
+        p.screen.image.save(OUT / "first-classic.png")
+        press(p, "up")
+        press(p, "up")
+        rows = screen_lines(p)
+        assert any(">ENGINEER:" in row for row in rows), rows
+        press(p, "a", 1400)
+        assert "Credits: 1000" in screen_lines(p), screen_lines(p)
+        print("PASS fresh profile starts Classic with 20 points and no selectable charter")
+    finally:
+        p.stop(save=False)
+
+
+def main(source, fixture):
+    with TemporaryDirectory() as tmp:
+        rom = Path(tmp) / "frontier.gbc"
+        shutil.copyfile(source, rom)
+        first_career(rom)
+        shutil.copyfile(fixture, str(rom) + ".ram")
+        run = Expedition(rom)
+        try:
+            run.path()
+            run.life()
+            run.silent()
+            run.shield()
+            open_title_menu(run.p)
+            run.press("select", "up", "left", "left", "up", "select", "up")
+            run.expect("Master of four", "Cleared / replay", "Best ")
+            run.capture("mastery")
+            run.press("b")
+            run.expect(">RULE: Classic", "Used: 20/22", "Frontier: Rule + SEL")
+            run.capture("classic-return")
+            run.press("a", "a")
+            run.expect("START A NEW CAREER")
+            run.press("a", wait=1400)
+            run.expect("Credits: 1000", "SELECT: PORT INFO")
+            run.reboot()
+            run.expect("Credits: 1000", "SELECT: PORT INFO")
+            print("PASS voluntary 20-point Classic after all four charters, same cartridge and slot")
+            assert run.others == run.neighbors()
+            for label, values in run.timings.items():
+                print(label, len(values), "samples, frames", min(values), "to", max(values))
+        finally:
+            run.p.stop(save=False)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

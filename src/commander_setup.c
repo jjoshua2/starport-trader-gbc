@@ -13,6 +13,7 @@
 #include "ui_colors.h"
 #include "main_screen.h"
 #include "achievement_skin.h"
+#include "frontier_ui.h"
 #include "achievement_live.h"
 #include "scenario_rules.h"
 #include "console_art.h"
@@ -27,6 +28,12 @@ void st_refresh_setup_limits(void) ST_MAIN_BANKED {
     if(st_main_setup_difficulty>st_main_setup_max_difficulty)st_main_setup_difficulty=st_main_setup_max_difficulty;
     for(i=0u;i<4u;i++)total+=st_main_setup_skills[i];
     if(total>st_main_setup_budget)memset(st_main_setup_skills,5,sizeof(st_main_setup_skills));
+}
+/* Commit resets the next editor, never a canceled edit or the live game.
+ * Extra points and challenge rules require an explicit choice each career. */
+void st_setup_next_captain(void) ST_MAIN_BANKED {
+    st_main_setup_choice=st_main_setup_scenario=st_main_setup_selection=0u;
+    memset(st_main_setup_skills,5,sizeof(st_main_setup_skills));
 }
 uint8_t st_setup_valid(void) ST_MAIN_BANKED {
     uint8_t i,total=0u;
@@ -121,7 +128,7 @@ void st_draw_setup_action_footer(uint8_t prompt) __banked {
 }
 static void shortcut(uint8_t selected,uint8_t remaining){
     uint8_t valid=remaining<=st_main_setup_budget-20u;
-    text_row(15u,selected==4u?"Select: Level guide":
+    text_row(15u,selected==5u && !st_main_setup_choice?"Select: Frontier":selected==4u?"Select: Level guide":
         valid?"SEL: Name Start: OK":"Select: Name",ST_UI_INFO,1u);
 }
 static void setup_summary(uint8_t remaining){
@@ -136,7 +143,7 @@ static void setup_summary(uint8_t remaining){
         (remaining||st_main_setup_choice)?ST_SETUP_FOOTER_REVIEW:ST_SETUP_FOOTER_CONFIRM);
 }
 static void setup_help(uint8_t selected){
-    const char *help=selected==5u?"Review before start":
+    const char *help=selected==5u?(!st_main_setup_choice?"NG+ expedition":"Review before start"):
         selected==4u && (st_main_setup_choice==ST_SETUP_HARD_PLUS || st_main_setup_choice==ST_SETUP_IMP_PLUS)?
         "Fixed by challenge":selected==4u && st_main_setup_max_difficulty==3u?
         "Moon unlocks IMP.":skill_help[selected];
@@ -168,7 +175,7 @@ void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selected,u
     text_row(5u,text,0u,1u);
     for(i=0u;i<6u;i++)setup_label(skills,difficulty,i,selected);
     setup_summary(remaining);setup_help(selected);
-    text_row(16u,"Up/Dn Pick L/R Edit",ST_UI_INFO,1u);
+    text_row(16u,st_main_setup_choices==1u?"Up/Dn Pick L/R Edit":"Frontier: Rule + SEL",ST_UI_INFO,1u);
 }
 /* Same-page edits touch only labels, gauges, summary and help. No art/font
  * upload, animation, full clear, new persistent RAM or save change. */
@@ -191,7 +198,7 @@ void st_draw_unused_points(void) __banked {
     sprintf(text,"%u point%s unused",(unsigned)remaining,remaining==1u?"":"s");
     text_row(7u,text,ST_UI_CAUTION,1u);
     text_row(9u,"Start without them?",0u,1u);
-    if(used==20u && st_main_setup_difficulty==4u && st_main_setup_choice==ST_SETUP_CLASSIC){
+    if(!st_desk.chosen && used==20u && st_main_setup_difficulty==4u && st_main_setup_choice==ST_SETUP_CLASSIC){
         text_row(11u,"THE PURIST",ST_UI_GOOD,1u);
 #ifdef ST_UI_FONT_PREVIEW
         st_ui_emphasize_text(5u,11u,"THE PURIST");

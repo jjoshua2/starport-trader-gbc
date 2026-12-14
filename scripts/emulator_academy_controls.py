@@ -8,6 +8,7 @@ practice stage, real cadence and cancellations. Whole STGame/RNG and all four
 SRAM banks remain unchanged, except the explicitly expected integrated Flight
 School token. Fixtures use the matching current codec, never live RAM edits.
 """
+from emulator_wram import game_bytes
 import argparse
 from contextlib import contextmanager
 import hashlib
@@ -89,7 +90,6 @@ class Check:
         self.fixture = self.command("--ship-quote-clean")
         self.game_size = json.loads(self.command("--initial-state", self.fixture[:BANK]))["game_bytes"]
         assert len(self.fixture) == 4 * BANK
-        assert 0xc000 <= self.address < self.address + self.game_size <= 0xd000
         self.results, self.timings = [], []
         self.scale = 1 if EXPECT_FAST else 2
 
@@ -97,7 +97,7 @@ class Check:
         return subprocess.check_output([str(self.planner), arg], input=data)
 
     def game(self, p):
-        return bytes(p.memory[self.address:self.address + self.game_size])
+        return game_bytes(p, self.address, self.game_size)
 
     @contextmanager
     def session(self, fixture):

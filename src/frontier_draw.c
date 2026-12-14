@@ -1,0 +1,356 @@
+/* The Broken Relay | 20 x 18 native terminal.
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+#pragma bank 98
+#include <gb/gb.h>
+#include <gb/cgb.h>
+#include <stdio.h>
+#include <string.h>
+#include "frontier_ui.h"
+#include "career.h"
+#include "ui_colors.h"
+#include "ui_controls.h"
+#include "ui_text_row.h"
+#include "cargo_quests.h"
+#define g st_main_game
+#define f st_main_game.frontier
+#define ui st_desk
+#define gold ST_UI_CAUTION
+#define blue ST_UI_INFO
+#define green ST_UI_GOOD
+#define red ST_UI_DANGER
+static const char *const names[]={"Home gate","Haven","Vale","Cairn","Ember","Spire","Dawn"};
+static const char *const charters[]={"","Pathfinder","Lifeline","Silent Cargo","Frontier Shield"};
+static const char *const outcomes[]={"","Free Ports Accord","Trade Commonwealth","Shadow Exchange","Frontier Shield"};
+static const char *const gifts[]={"","Survey array","Rescue cradle","Salvage rig","Shield pennant"};
+static const char *const offices[]={"League","Wardens","Free Captains"};
+static const char *const reports[]={"Claim race","Ally","Won the race","Spared","Hostile","Escaped","Destroyed"};
+static const char *const losses[]={"Evacuation open","People saved","Kit recovered","Port lost"};
+static const char *const errors[]={"","License or pact due","No route here","Need free bays","Need funds","Need more cargo","Closed","No laser fitted","Local export ban","Sold out","Check gadget slot","Clear ship first","Shipment seized","Evacuation missed","Withdrew","Hull disabled"};
+static const char *rival(void){return f.rival?"Nia / Kestrel":"Ivo / Shrike";}
+static void row(uint8_t y,const char *text,uint8_t color){
+    uint8_t tiles[20]={0},x=0;
+    while(x<20u && text[x]){tiles[x]=text[x]-32u;++x;}
+    VBK_REG=VBK_TILES;set_bkg_tiles(0u,y,20u,1u,tiles);
+    st_ui_color_row(y,color);
+}
+static void line(uint8_t y,const char *text){row(y,text,blue);}
+static void count(uint8_t y,const char *label,uint16_t value,uint8_t color){
+    char buf[32];sprintf(buf,"%s %u",label,(unsigned)value);row(y,buf,color);
+}
+static void funds(uint8_t y){
+    uint8_t tiles[20]={0};
+    uint8_t x=st_text_u32(tiles,0u,g.credits);
+    x=st_text_append(tiles,x," cr ");
+    x=st_text_u16(tiles,x,st_game_cargo_bays(&g)-st_game_hold(&g));
+    st_text_append(tiles,x," free");
+    set_bkg_tiles(0u,y,20u,1u,tiles);st_ui_color_row(y,blue);
+}
+static void score(const char *label,int32_t points){
+    uint8_t tiles[20]={0};
+    uint8_t x=st_text_append(tiles,0u,label);
+    if(points<0)tiles[x++]='-'-32;
+    st_text_u32(tiles,x,points<0?0UL-(uint32_t)points:(uint32_t)points);
+    set_bkg_tiles(0u,14u,20u,1u,tiles);st_ui_color_row(14u,green);
+}
+void st_front_hint(void) ST_GAME_BANKED {
+    row(10u,"Down: Frontier",blue);
+}
+static void setup(void){
+    static const char *const purpose[]={"Survey + diplomacy","Ship 3 food, 4 free","Smuggle 1 crystal","Named duel required"};
+    static const char *const rules[]={"Find two signatures","Rescue by jump 7","Avoid confiscation","Laser, 85+ hull"};
+    uint8_t c=ui.cursor+1u,bit=F_BIT(c),can=st_front_allowed(&f.record,c);
+    char buf[32];
+    row(0u,"FRONTIER   /   NG+",ST_UI_HEADING);
+    st_front_banner(c==4u?3u:c==2u?2u:0u,0u);
+    sprintf(buf,"%u/4  %s",(unsigned)c,charters[c]);row(4u,buf,gold);
+    row(5u,!can?(c==3u?"Clear 1 charter":"Clear 2 different"):
+        f.record.clears&bit?"Cleared / replay":f.record.attempted&bit?"Attempted / retry":"Available",can?green:red);
+    line(6u,purpose[ui.cursor]);line(7u,rules[ui.cursor]);
+    row(8u,c==3u?"Police State only":"Base difficulty",gold);
+    line(9u,"Commit cuts gate.");
+    line(10u,"All jumps count.");
+    line(11u,"Fail: no clear.");
+    line(12u,f.record.clears&bit?"Already earned":"First clear earns");
+    row(13u,gifts[c],green);
+    if(f.record.results&bit)score("Best ",f.record.best[ui.cursor]);
+    else line(14u,"No moon points");
+    row(15u,f.record.clears==15u?"Master of four":"1: Cargo  2: Shield",gold);
+    line(16u,"Up/down: Charter");
+    st_ui_action_footer(can?ST_CTL_ACCEPT:ST_CTL_NONE,ST_CTL_BACK,7u);
+}
+static void ending(void){
+    row(0u,"FRONTIER  /  RECORD",ST_UI_HEADING);
+    st_front_banner(f.stage==F_WON?5u:1u,f.rival);
+    row(4u,g.commander_name,gold);line(5u,charters[f.charter]);
+    row(7u,g.game_over==ST_CAREER_CHARTERED?"Utopia victory":
+        g.game_over==ST_CAREER_DEFEAT?"Captain lost":f.finish==2u?"Charter ending":"Retired",green);
+    row(8u,f.stage==F_WON?outcomes[f.charter]:"Charter incomplete",gold);
+    if(f.stage==F_WON)line(9u,f.control==1u?"Dawn relief depot":"Dawn trade hub");
+    if(f.stage>=F_CUT){line(10u,f.ember?losses[f.ember]:"Ember unresolved");line(11u,rival());line(12u,reports[f.relation]);}
+    score("Score ",st_career_points(&g));
+    count(15u,"Days",g.days,blue);line(17u,"A: Records  B: Title");
+}
+static void news(void){
+    uint8_t i;
+    char buf[32];
+    row(4u,rival(),gold);line(5u,reports[f.relation]);
+    if(f.race)count(6u,"Claim lost in",f.race,blue);
+    if(f.stage>=F_CUT){
+        line(6u,f.relay?"Exports restored":f.charter==F_SHIELD?"Blockade: ore ban":"Outage: medicine ban");
+        row(7u,f.ember?losses[f.ember]:"Ember calls for aid",f.ember==F_LOST?red:blue);
+        if(!f.ember)count(8u,"Loss in jumps",f.turns,gold);
+        else line(8u,"Ember closed");
+        if(!f.relay && f.standing[F_LEAGUE]>(f.patron==F_LEAGUE))line(6u,"Cairn exempt / ban");
+    }
+    for(i=0u;i<3u;i++){
+        sprintf(buf,"%s %u/3",offices[i],(unsigned)f.standing[i]);line(9u+i,buf);
+    }
+    row(12u,"Free 2: Pact option",green);
+    line(13u,"League 2: Low rates");
+    line(14u,"Wardens 2: Repairs");
+    if(f.stage>=F_CUT && f.stage<=F_COUNCIL)row(15u,"Abandon / no clear",red);
+}
+static void chart(void){
+    static const char *const rule[]={"","Guild / Shipyard","Commune / Farms","Council / Mines","Republic / Lab","Wardens / Repair","Free traders"};
+    uint8_t i,t=ui.cursor,rc=st_front_route(&g,t);
+    STFrontierPort p;
+    char buf[32];
+    st_front_lanes(f.known,f.ember);
+    for(i=1u;i<F_PORTS;i++)if(f.known&F_BIT(i)){
+        uint8_t mark;
+        st_front_info(i,&p);
+        mark=i==f.here?'@':i==t?'>':i==F_EMBER && f.ember?'X':
+            st_front_embargo(&f,i)?'!':f.visited&F_BIT(i)?'*':'o';
+        mark-=32u;set_bkg_tiles(p.x,p.y+4u,1u,1u,&mark);
+        fill_bkg_rect_attributes(p.x,p.y+4u,1u,1u,i==F_EMBER && f.ember?red:i==t?gold:i==f.here?green:blue);
+    }
+    line(8u,t?"@ Here  > Target":"@ Here  Gate: Haven");
+    row(9u,names[t],gold);
+    if(t){
+        st_front_info(t,&p);
+        sprintf(buf,"T%u  %s",(unsigned)p.tech,rule[t]);line(10u,buf);
+        if(t==F_EMBER && f.ember)row(11u,"Lost / no services",red);
+        else if(t==F_CAIRN && f.manifest==1u && !st_game_has_gadget(&g,ST_GADGET_SMUGGLER))row(11u,"Police: seizure!",red);
+        else if(!f.relay && t==F_CAIRN && f.standing[F_LEAGUE]>(f.patron==F_LEAGUE))line(11u,"Relief corridor");
+        else if(st_front_embargo(&f,t))row(11u,f.charter==F_SHIELD?"! Ore embargo":"! Medicine embargo",red);
+        else line(11u,f.visited&F_BIT(t)?"Visited":"Unvisited");
+    }else{
+        line(10u,st_system_names[f.gate]);
+        line(11u,f.job?"Close job to leave":f.passengers?"Land at Haven":"Home connection");
+    }
+    row(12u,rc?(rc==F_CLOSED?"Closed":"No direct edge"):"Open / fuel covered",rc?red:green);
+    if(!f.ember && f.turns)count(13u,"Ember lost in",f.turns,gold);
+    line(14u,"Up/down: Cycle");
+    line(15u,"A: Fly   B: Mission");
+}
+static void market(void){
+    uint8_t k=ui.cursor;
+    uint16_t q=st_front_quote(&g,k,ui.sell);
+    row(4u,ui.sell?"SELL / ONE UNIT":"BUY / ONE UNIT",gold);
+    line(5u,st_goods[k].name);count(6u,"Stock",f.stock[f.here-1u][k],blue);
+    count(7u,"Aboard",g.cargo[k],blue);
+    if(q)count(8u,"Unit cost",q,green);else row(8u,"Exports suspended",red);
+    funds(10u);count(11u,"Reserved",g.leave_empty,blue);
+    if(f.manifest && k==ST_GOOD_CRYSTALS)row(12u,"Last unit sealed",red);
+    line(14u,"Select: Buy / sell");line(15u,"Up/down: Goods");
+}
+static void board(void){
+    uint8_t job=f.job?f.job:ui.cursor+1u;
+    row(4u,offices[f.job?f.issuer:job==1u?F_LEAGUE:f.rotation?F_WARDENS:F_FREE],gold);
+    if(job==1u){
+        line(5u,"Take 2 water");line(6u,"to Cairn / 2 bays");line(7u,"240 cr +1 League");
+    }else{
+        line(5u,"Scan Vale, then");line(6u,"report at Cairn");line(7u,"180 cr +1 standing");
+    }
+    if(job==F_SUPPLY && !f.relay)line(8u,"Lift ban at Cairn");
+    if(f.job){
+        count(9u,"Jumps left",f.hops,gold);
+        line(10u,job==2u && !f.scan?"Next: Vale":"Next: Cairn");
+        row(12u,ui.cursor?"Cancel / no pay":"File milestone",ui.cursor?red:green);
+        line(13u,"Up/down: Change");
+    }else{
+        line(9u,"5 jumps / legal");
+        line(10u,"No pay on expiry");
+        row(12u,f.stage==F_WARNING?"Commit first":f.here==F_HAVEN?"A: Take at Haven":"Sign at Haven",green);
+        line(13u,"Up/down: Offers");
+        if(f.receipt)row(14u,f.receipt==3u?"Closed / no payout":"Paid / standing up",gold);
+    }
+    line(15u,"Exit needs clear");
+}
+static void shop(void){
+    static const char *const role[]={"Vale deep scan","Rescue with 1 free","Relay: 150 for 650"};
+    uint8_t item=ui.cursor+F_SURVEY;
+    if(ui.cursor==3u){
+        row(4u,"Spire / Hull works",gold);line(6u,"Restore full hull");
+        line(7u,f.standing[F_WARDENS]>=2u?"Wardens: free":"Service: 80 cr");
+        count(9u,"Hull now",g.hull,blue);
+    }else{
+        uint8_t rc=st_front_fit(&g,item,0u);
+        row(4u,st_gadgets[item].name,gold);line(5u,role[ui.cursor]);
+        line(6u,item==F_CRADLE?"1 gadget + 2 bays":"1 gadget slot");
+        count(7u,"Price",st_gadgets[item].price,blue);
+        line(8u,"Install at Haven");
+        row(9u,st_game_has_gadget(&g,item)?"Already fitted":
+            !st_front_license(&f.record,item)?"License required":f.here!=F_HAVEN?"Only at Haven":
+            rc==F_SPACE?"Need 2 free bays":rc==F_SLOT?"Need gadget slot":rc?"Funds or debt":"Available",rc?gold:green);
+        line(10u,"Sell at home yard");
+    }
+    funds(12u);line(14u,"Up/down: Services");
+}
+static void objective(void){
+    if(f.stage==F_FAILED){
+        row(5u,"Charter failed",red);line(6u,errors[f.loss]);
+        line(7u,!f.relay?"Cairn: patch gate":"Exit via Haven");
+        line(8u,"Retry: new career");return;
+    }
+    if(f.stage==F_WON){
+        row(5u,outcomes[f.charter],green);
+        line(6u,f.control==1u?"Dawn: relief depot":"Dawn: trade hub");
+        line(7u,f.control==1u?"Half price medicine":"Half price machines");
+        line(8u,gifts[f.charter]);line(9u,reports[f.relation]);
+        if(f.finish)line(10u,"Return via Haven");
+        return;
+    }
+    if(f.stage==F_WARNING){
+        row(5u,"Ember sends an SOS",gold);
+        line(6u,"Commit cuts gate.");
+        line(7u,"Ember lost: jump 8");
+        line(8u,"All voyages count.");
+        line(9u,f.charter==F_SHIELD?"Ore ban / Raiders":"Medicine export ban");
+        line(10u,"Back out via map.");
+        return;
+    }
+    if(!f.ember && f.turns)count(5u,"Ember lost in",f.turns,gold);
+    else row(5u,losses[f.ember],gold);
+    if(f.here==F_EMBER){
+        line(6u,"Wreck: last ferry");
+        line(7u,"Leave for Cairn.");
+        line(8u,"Port lost either way");
+        line(9u,"To Haven with crew");
+        return;
+    }
+    if(f.stage==F_CUT){
+        row(6u,"Gate severed",red);
+        if(f.charter==F_LIFE){
+            line(7u,!f.proof?"Buy 3 food at Vale":f.passengers?"To Haven: evacuees":
+                !f.ember?"Ember: rescue crew":"Cairn: give 3 food");
+            line(8u,"Buy via Market tab");funds(9u);
+        }else if(f.charter==F_SILENT){
+            line(7u,!f.manifest?"Vale: take crystal":f.manifest==1u?"Via Ember to evade":"Cairn: hand over");
+            line(8u,"Direct: confiscate");
+            line(9u,"Hidden hold bypass");
+        }else{
+            line(7u,f.proof?"Cairn: find core":f.charter==F_PATH?"Survey Vale":"Vale: identify foe");
+            line(8u,f.charter==F_PATH?"Array: pact access":rival());
+        }
+    }else if(f.stage==F_RELAY){
+        line(6u,"Cairn: broken relay");
+        line(7u,"Repair: +1 Wardens");
+        line(8u,"Salvage: +1 League");
+        line(9u,"Both open a route.");
+    }else if(f.known&F_BIT(F_DAWN)){
+        line(6u,"Set policy at Dawn");line(7u,"Depot: cheap meds");
+        line(8u,"Hub: cheap machines");
+    }else if(f.charter==F_SHIELD){
+        row(6u,rival(),red);
+        count(7u,"Cutter hull",f.foe?f.foe:f.relation==F_BEATEN?90u:75u,gold);
+        count(8u,"Your hull",g.hull,green);
+        row(9u,f.foe==45u?"Broadside! 28 dmg":"Spire: 14 per hit",f.foe==45u?red:blue);
+        line(10u,f.foe?"Guard: half power":"Retreat fails job");
+    }else{
+        line(6u,f.charter==F_PATH && !f.compact?"Vale: get consent":"Sign at Spire");
+        line(7u,"Pact: ally, array");
+        line(8u,"or Free standing 2");
+        line(9u,"Ally: Dawn 10% off");
+    }
+}
+static void home(void){
+    uint8_t lead=f.stage==F_LEAD;
+    row(5u,lead?"Warden beacon":f.stage==F_SCAN?"Signal located":"Gate site",gold);
+    line(6u,st_system_names[lead?f.origin:f.gate]);
+    if(lead){
+        line(7u,"Trace a lost crew.");
+        line(8u,rival());line(9u,"Races for the claim");
+        line(10u,"Win race in 2 jumps");
+    }else if(f.stage==F_SCAN){
+        count(7u,"Claim lost in",f.race,gold);
+        line(8u,f.charter==F_SHIELD?"Rival wants control":"Share: Free pact");
+        line(9u,"Reserve: League");
+        line(10u,f.charter==F_SHIELD?"Late: 90 vs 75 HP":f.charter==F_PATH?"Later Vale consent":"Pact if on time");
+    }else{
+        line(7u,"Fuel paid / 1 jump");
+        line(8u,"Quest clocks run.");
+        line(9u,"Return until cut.");
+        line(10u,"Clear Wild, pests,");
+        line(11u,"reactor, legacy job");
+    }
+    if(f.record.clears&8u)row(14u,"* Shield pennant *",gold);
+    line(15u,"Report Down to open");
+    line(16u,"Quest log: Start");
+}
+static const char *option(uint8_t a){
+    switch(a){
+    case F_INVESTIGATE:return "Trace signal";
+    case F_PUBLISH:return "Publish +1 Free";
+    case F_RESERVE:return "Reserve +1 League";
+    case FC_FLY:return "Cross to Haven";
+    case F_COMMIT:return "Commit to rescue";
+    case F_SITE:
+        if(f.here==F_EMBER)return "Rescue / 4 bays";
+        if(f.here==F_VALE)return f.charter==F_SILENT?"Take 1 crystal":f.charter==F_LIFE?"Seal 3 food":
+            f.charter==F_SHIELD?"Identify cutter":"Survey ridge";
+        return f.stage==F_FAILED?"Patch exit":f.stage==F_RELAY?"Repair relay":f.charter==F_PATH?"Recover gyro":
+            f.charter==F_LIFE?"Deliver food":f.charter==F_SHIELD?"Trace raiders":"Give crystal";
+    case F_ALT:return f.here==F_EMBER?"Kit / 450 cr":f.here==F_CAIRN?"Salvage / 300":"Forge alliance";
+    case F_SPECIAL:return f.foe?"Guard / take 7":f.here==F_VALE?"Use survey array":f.here==F_EMBER?"Cradle / 1 bay":"Rig: pay 150 +650";
+    case F_TREATY:return f.here==F_VALE?"Secure agreement":"Sign truce";
+    case F_FIGHT:return f.foe?"Fire volley":"Engage cutter";
+    case F_RETREAT:return "Flee / fail";
+    case F_DECIDE:return "Relief depot";
+    case F_GRANT:return "Trade hub";
+    case FC_FINISH:return "End career now";
+    case FC_CONTINUE:return "Keep sailing";
+    }
+    return "";
+}
+static void mission(void){
+    uint8_t i,a;
+    char buf[24];
+    row(4u,charters[f.charter],green);
+    if(f.here)objective();else home();
+    for(i=0u;i<3u;i++){
+        a=st_front_choices(i);
+        if(a==255u)break;
+        sprintf(buf,"%c %s",i==ui.cursor?'>':' ',option(a));row(12u+i,buf,i==ui.cursor?gold:blue);
+    }
+    if(!i)line(13u,f.here?"A: Sector map":"B: Back to port");
+}
+void st_front_draw(void) ST_GAME_BANKED {
+    static const palette_color_t ink[]={RGB(1,4,9),RGB(5,14,21),RGB(13,23,29),RGB(31,30,25)};
+    static const char *const tabs[]={"Mission","Map","Market","Jobs","Yard","News"};
+    char buf[28];
+    uint8_t style=0u;
+    st_ui_colors_clear(0u);st_ui_clear_screen();set_bkg_palette(0u,1u,ink);st_ui_colors_begin(1u);
+    if(st_main_page==PAGE_CHARTERS){setup();return;}
+    if(st_main_page==PAGE_ENDING){ending();return;}
+    if(f.here){
+        sprintf(buf,"%s / %s",names[f.here],tabs[ui.tab]);
+        row(0u,buf,ST_UI_HEADING);
+        style=f.here==F_EMBER?2u:(ui.tab==FD_NEWS || f.here==F_SPIRE) && f.relation!=F_DEAD?3u:
+              f.here==F_CAIRN && !f.relay?1u:f.stage==F_WON?5u:0u;
+    }else row(0u,"THE BROKEN RELAY",ST_UI_HEADING);
+    st_front_banner(style,f.rival);
+    switch(ui.tab){
+    case FD_MAP:chart();break;
+    case FD_MARKET:market();break;
+    case FD_BOARD:board();break;
+    case FD_SHOP:shop();break;
+    case FD_NEWS:news();break;
+    default:mission();break;
+    }
+    if(f.here && !f.foe)row(16u,"Left/right: Tabs",blue);
+    if(ui.message)row(15u,ui.message==F_SPACE?"Hold full / reserve":ui.message==F_FUNDS?"Need more credits":
+        ui.message==F_CLOSED?"Route closed":ui.message==F_NEED?"Objective missing":errors[ui.message],red);
+    if(ui.confirm)row(16u,"Confirm this choice?",gold);
+    st_ui_action_footer(ui.confirm?ST_CTL_CONFIRM:ST_CTL_ACCEPT,ST_CTL_BACK,7u);
+}

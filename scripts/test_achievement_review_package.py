@@ -10,7 +10,7 @@ import unittest
 import zipfile
 
 from package_achievement_review import REQUIRED, check_profile, package, save_budget, sha
-from verify_release_package import REVIEW_ROM
+from verify_release_package import GAME_ROM
 from inspect_sram import BANK, HEADER
 
 
@@ -120,7 +120,7 @@ class PackageTest(unittest.TestCase):
                 from write_acceptance_record import review_identity
                 captures = root / "achievement-ui"
                 captures.mkdir()
-                for name in ("integrated-menu", "integrated-trade-unlock", "legacy-contract-offer",
+                for name in ("mastery", "sector", "accord", "broadside", "integrated-menu", "integrated-trade-unlock", "legacy-contract-offer",
                              "legacy-contract-paid", "legacy-lifetime", "ng-challenge-ranking",
                              "ng-impossible-plus-ranking", "ng-result-restored"):
                     Image.new("RGB", (160, 144)).save(captures / (name + ".png"))
@@ -130,15 +130,15 @@ class PackageTest(unittest.TestCase):
                 self.assertFalse(output.exists())
                 package(rom, sha(data), ram, output, captures)
                 self.assertEqual({p.name for p in output.iterdir()}, {
-                    REVIEW_ROM, "source.zip", "LICENSE", "source-commit.txt", "SHA256SUMS",
+                    GAME_ROM, "source.zip", "LICENSE", "source-commit.txt", "SHA256SUMS",
                     "STATUS.txt", "review-build.json", "rom-bank-budget.json"})
-                self.assertEqual((output / REVIEW_ROM).read_bytes(), data)
+                self.assertEqual((output / GAME_ROM).read_bytes(), data)
                 manifest = json.loads((output / "review-build.json").read_text())
                 self.assertEqual(manifest["source_commit"], commit)
                 for suffix in (".map", ".noi", ".gbc.build-config"):
-                    (root / ("achievement-integrated-review" + suffix)).write_bytes(
+                    (root / ("starport-trader-preview" + suffix)).write_bytes(
                         (root / ("review" + suffix)).read_bytes())
-                self.assertEqual(review_identity(output, root, commit)["native_screenshots"], 8)
+                self.assertEqual(review_identity(output, root, commit)["native_screenshots"], 12)
                 with self.assertRaisesRegex(ValueError, "commit mismatch"):
                     review_identity(output, root, "b"*40)
                 shot = captures / "legacy-lifetime.png"

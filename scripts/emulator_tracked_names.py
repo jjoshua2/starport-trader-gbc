@@ -9,6 +9,7 @@ saves. Optional --baseline compares the exact previous ROM outside row 1 and
 measures identical transitions without changing existing response budgets.
 """
 # SPDX-License-Identifier: GPL-2.0-or-later
+from emulator_wram import game_bytes
 import argparse
 import hashlib
 import json
@@ -86,8 +87,7 @@ class Names:
 
     def unchanged(self):
         address = self.names["st_main_game"][1]
-        assert 0xc000 <= address < address + len(self.game) <= 0xd000
-        assert bytes(self.p.memory[address:address + len(self.game)]) == self.game, "Game/RNG changed"
+        assert game_bytes(self.p, address, len(self.game)) == self.game, "Game/RNG changed"
         assert cartridge(self.p) == self.raw, "Navigation changed one of the four SRAM banks"
         assert_speed(self.p)
         assert (self.p.memory[0xff70] & 7) <= 1

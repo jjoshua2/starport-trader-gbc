@@ -1,158 +1,5 @@
-name: Experimental achievement lab
+name: Player cartridge and progression tests
 on:
-  pull_request:
-    paths:
-      - 'tests/achievement*'
-      - 'src/achievement*'
-      - 'tests/test_achievement_ui.c'
-      - 'tests/test_achievement_sram.c'
-      - 'tests/achievement_sram_host/**'
-      - 'src/sram_gb.c'
-      - 'src/sram_gb.h'
-      - 'scripts/emulator_achievement_ui.py'
-      - 'scripts/achievement_screen.py'
-      - 'scripts/emulator_achievement_core.py'
-      - 'scripts/emulator_achievement_integrated.py'
-      - 'scripts/emulator_achievement_audio.py'
-      - 'scripts/emulator_achievement_legacy.py'
-      - 'scripts/emulator_achievement_ng.py'
-      - 'scripts/emulator_campaign_test.py'
-      - 'scripts/emulator_encounter_actions.py'
-      - 'scripts/emulator_quest_pagination.py'
-      - 'scripts/emulator_quest_identity.py'
-      - 'scripts/emulator_quest_navigator.py'
-      - 'tests/quest_navigator_fixture.h'
-      - 'scripts/emulator_equipment_manage.py'
-      - 'tests/equipment_manage_fixture.h'
-      - 'scripts/emulator_service_availability.py'
-      - 'tests/service_availability_fixture.h'
-      - 'scripts/emulator_campaign_availability.py'
-      - 'tests/campaign_availability_fixture.h'
-      - 'scripts/emulator_encounter_guidance.py'
-      - 'tests/encounter_guidance_fixture.h'
-      - 'scripts/emulator_voyage_risk.py'
-      - 'tests/voyage_risk_fixture.h'
-      - 'scripts/emulator_ship_trade_disclosure.py'
-      - 'tests/ship_disclosure_fixture.h'
-      - 'scripts/emulator_bounty_feedback.py'
-      - 'tests/bounty_feedback_fixture.h'
-      - 'scripts/emulator_mercenary_preview.py'
-      - 'tests/mercenary_preview_fixture.h'
-      - 'scripts/emulator_tracked_names.py'
-      - 'tests/tracked_names_fixture.h'
-      - 'scripts/emulator_navigator_controls.py'
-      - 'scripts/emulator_academy_controls.py'
-      - 'scripts/emulator_save_overlay.py'
-      - 'scripts/emulator_commerce_objectives.py'
-      - 'tests/commerce_objectives_fixture.h'
-      - 'scripts/emulator_career_interface.py'
-      - 'tests/career_interface_fixture.h'
-      - 'scripts/generate_career_panels.py'
-      - 'src/commission_tiles.h'
-      - 'src/legacy_dispatch_tiles.h'
-      - 'src/encounter_game.*'
-      - 'src/encounter_policy.c'
-      - 'src/encounter_ui.c'
-      - 'src/rare_ui.*'
-      - 'src/public_activity.h'
-      - 'scripts/emulator_port_test.py'
-      - 'src/port_ui.c'
-      - 'src/bank_ui.c'
-      - 'src/recovery.*'
-      - 'src/mercenary*'
-      - 'src/news*'
-      - 'src/campaign.*'
-      - 'src/campaign_ui.c'
-      - 'src/cargo_quests.*'
-      - 'scripts/emulator_crew_test.py'
-      - 'src/equipment_ui.*'
-      - 'src/equipment_navigation.c'
-      - 'scripts/emulator_average_browse.py'
-      - 'scripts/emulator_title_slots.py'
-      - 'scripts/emulator_departure_guidance.py'
-      - 'tests/departure_guidance_fixture.h'
-      - 'scripts/emulator_title_art_review.py'
-      - 'scripts/emulator_defeat_test.py'
-      - 'scripts/emulator_showroom_response.py'
-      - 'scripts/emulator_ship_transfer.py'
-      - 'scripts/emulator_cancel_matrix.py'
-      - 'scripts/emulator_setup_results_back.py'
-      - 'scripts/emulator_terminal_save.py'
-      - 'scripts/emulator_initial_save.py'
-      - 'scripts/emulator_training_save.py'
-      - 'scripts/emulator_autosave_test.py'
-      - 'scripts/emulator_tracking_response.py'
-      - 'scripts/emulator_combat_options_response.py'
-      - 'src/combat_options_ui.c'
-      - 'src/flight_help.c'
-      - 'src/encounter_ui.h'
-      - 'src/port_ui.h'
-      - 'src/local_chart.*'
-      - 'src/shipyard_ui.*'
-      - 'src/shipyard.c'
-      - 'tests/test_shipyard.c'
-      - 'src/ship_showcase.*'
-      - 'src/showcase_art_*.c'
-      - 'src/showcase_tiles_*.h'
-      - 'tests/emulator_quest_planner.c'
-      - 'tests/emulator_career_planner.c'
-      - 'tests/terminal_save_fixture.h'
-      - 'tests/initial_save_fixture.h'
-      - 'tests/training_save_fixture.h'
-      - 'tests/orbital_confirm_fixture.h'
-      - 'tests/quest_log_fixture.h'
-      - 'tests/quest_identity_fixture.h'
-      - 'tests/average_prices_fixture.h'
-      - 'tests/title_captain_fixture.h'
-      - 'tests/showroom_fixture.h'
-      - 'src/quest_log_ui.c'
-      - 'src/quest_navigation.c'
-      - 'src/campaign_ui.h'
-      - 'src/quest_log_tiles.h'
-      - 'src/quest_targets.c'
-      - 'src/ui_input.h'
-      - 'scripts/package_achievement_review.py'
-      - 'scripts/test_achievement_review_package.py'
-      - 'scripts/verify_release_package.py'
-      - 'scripts/report_rom_banks.py'
-      - 'scripts/validate_gbc_header.py'
-      - 'scripts/emulator_clock_policy.py'
-      - 'scripts/inspect_sram.py'
-      - 'src/map_projection.*'
-      - 'src/galaxy_render.*'
-      - 'src/service_ui.*'
-      - 'src/departure_guidance.*'
-      - 'src/voyage_ui.c'
-      - 'tests/test_departure_guidance.c'
-      - 'src/dry_dock*'
-      - 'src/commander_setup.c'
-      - 'src/game.c'
-      - 'src/game.h'
-      - 'src/main_render.c'
-      - 'src/main_screen.h'
-      - 'src/main.c'
-      - 'src/main_game.h'
-      - 'src/save_prompt.c'
-      - 'src/career_ui.c'
-      - 'src/career_ui.h'
-      - 'src/ui_controls.c'
-      - 'src/ui_controls.h'
-      - 'src/title_art.c'
-      - 'src/audio.c'
-      - 'src/audio.h'
-      - 'tests/practice_host/**'
-      - 'src/flight_practice.c'
-      - 'src/flight_practice.h'
-      - 'tests/test_achievement_lab.c'
-      - 'tests/test_achievement_save.c'
-      - 'tests/test_achievement_experience.c'
-      - 'src/save_codec.c'
-      - 'src/save_codec.h'
-      - 'tests/test_playthrough.c'
-      - 'scripts/summarize_achievements.py'
-      - 'scripts/summarize_modifier_achievements.py'
-      - '.github/workflows/achievement-lab.yml'
-      - 'Makefile'
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -168,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build tests and isolated observer
-        run: make -j4 CC=${{ matrix.compiler }} build/test_achievement_lab build/test_achievement_save build/test_achievement_experience build/test_achievement_ui build/test_achievement_sram build/achievement-browser build/test_playthrough build/test_playthrough-achievements build/test_playthrough-achievements-persist
+        run: make -j4 CC=${{ matrix.compiler }} build/test_achievement_lab build/test_achievement_save build/test_achievement_experience build/test_achievement_ui build/test_achievement_sram build/test_frontier build/achievement-browser build/test_playthrough build/test_playthrough-achievements build/test_playthrough-achievements-persist
       - name: Verify achievement conditions
         run: |
           build/test_achievement_lab
@@ -176,6 +23,7 @@ jobs:
           build/test_achievement_experience
           build/test_achievement_ui
           build/test_achievement_sram
+          build/test_frontier
       - name: Compare actual classic careers with and without observer
         shell: bash
         run: |
@@ -220,7 +68,7 @@ jobs:
   integrated-achievement-review:
     name: integrated-achievement-review (${{ matrix.clock }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 24
     strategy:
       fail-fast: false
       matrix:
@@ -232,102 +80,106 @@ jobs:
       - uses: ./.github/actions/setup-gbdk
         with:
           clock-policy: build-default
+          cartridge: game
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
       - run: python3 scripts/test_achievement_review_package.py
-      - run: make ACHIEVEMENT_REVIEW=1 CLOCK_POLICY=${{ matrix.clock }} ROM=build/achievement-integrated-review.gbc
+      - run: make CLOCK_POLICY=${{ matrix.clock }}
       - name: Bind subsequent controller tests to the compiled ROM
-        run: sha256sum build/achievement-integrated-review.gbc > build/achievement-review-tested.sha256
-      - run: python scripts/emulator_achievement_integrated.py build/achievement-integrated-review.gbc build/private-achievement-budget.ram
-      - run: python scripts/emulator_achievement_audio.py build/achievement-integrated-review.gbc
+        run: sha256sum build/starport-trader-preview.gbc > build/achievement-review-tested.sha256
+      - run: python scripts/emulator_achievement_integrated.py build/starport-trader-preview.gbc build/private-achievement-budget.ram
+      - run: python scripts/emulator_achievement_audio.py build/starport-trader-preview.gbc
       - run: make build/achievement-core-review.gbc
       - run: python scripts/emulator_achievement_core.py build/achievement-core-review.gbc build/legacy-fixture.ram
-      - run: python scripts/emulator_achievement_legacy.py build/achievement-integrated-review.gbc build/legacy-fixture.ram
-      - run: python scripts/emulator_achievement_ng.py build/achievement-integrated-review.gbc build/legacy-fixture.ram
+      - run: python scripts/emulator_achievement_legacy.py build/starport-trader-preview.gbc build/legacy-fixture.ram
+      - run: python scripts/emulator_achievement_ng.py build/starport-trader-preview.gbc build/legacy-fixture.ram
+      - name: Fly all four Frontier charters and verify cold resumes
+        run: python scripts/emulator_frontier.py build/starport-trader-preview.gbc build/legacy-fixture.ram
       - name: Verify integrated quest pagination and rapid controller input
         run: |
           make build/achievement-quest-planner
-          python scripts/emulator_quest_pagination.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-quest-pages
+          python scripts/emulator_quest_pagination.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-quest-pages
       - name: Verify integrated showroom controller response and retained artwork
-        run: python scripts/emulator_showroom_response.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-showroom
+        run: python scripts/emulator_showroom_response.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-showroom
       - name: Keep shared-world quests independently tracked through completion
-        run: python scripts/emulator_quest_identity.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-quest-identity
+        run: python scripts/emulator_quest_identity.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-quest-identity
       - name: Compare reachable destinations directly from Average Prices
-        run: python scripts/emulator_average_browse.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-average-browse
+        run: python scripts/emulator_average_browse.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-average-browse
       - name: Open the selected reachable quest directly in Navigator
-        run: python scripts/emulator_quest_navigator.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-quest-navigator --rom-source-revision "$(git rev-parse HEAD)"
+        run: python scripts/emulator_quest_navigator.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-quest-navigator --rom-source-revision "$(git rev-parse HEAD)"
       - name: Identify the selected captain before direct resume
-        run: python scripts/emulator_title_slots.py build/achievement-integrated-review.gbc build/achievement-quest-planner build/achievement-title-slots ${{ matrix.clock == 'loading-only' && '--integrated-loading' || '' }}
+        run: python scripts/emulator_title_slots.py build/starport-trader-preview.gbc build/achievement-quest-planner build/achievement-title-slots ${{ matrix.clock == 'loading-only' && '--integrated-loading' || '' }}
       - name: Manage fitted equipment directly from a full-slot purchase
-        run: python scripts/emulator_equipment_manage.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-equipment-manage --rom-source-revision "$(git rev-parse HEAD)"
+        run: python scripts/emulator_equipment_manage.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-equipment-manage --rom-source-revision "$(git rev-parse HEAD)"
       - name: Explain service restrictions before attempting the transaction
-        run: python scripts/emulator_service_availability.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-service-availability
+        run: python scripts/emulator_service_availability.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-service-availability
       - name: Explain blocked campaign pickup and reward prerequisites
-        run: python scripts/emulator_campaign_availability.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-campaign-availability
+        run: python scripts/emulator_campaign_availability.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-campaign-availability
       - name: Explain encounter action restrictions before confirmation
-        run: python scripts/emulator_encounter_guidance.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-encounter-guidance
+        run: python scripts/emulator_encounter_guidance.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-encounter-guidance
       - name: Keep artwork intact through manual combat transitions
-        run: python scripts/emulator_cinematic_transitions.py build/achievement-integrated-review.gbc build/achievement-quest-planner --integrated --output build/achievement-cinematic-transitions
+        run: python scripts/emulator_cinematic_transitions.py build/starport-trader-preview.gbc build/achievement-quest-planner --integrated --output build/achievement-cinematic-transitions
       - name: Show public destination activity and carried cargo trade bans
-        run: python scripts/emulator_voyage_risk.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-voyage-risk --integrated
+        run: python scripts/emulator_voyage_risk.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-voyage-risk --integrated
       - name: Disclose ship-trade cargo and equipment consequences
-        run: python scripts/emulator_ship_trade_disclosure.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-ship-trade-disclosure
+        run: python scripts/emulator_ship_trade_disclosure.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-ship-trade-disclosure
       - name: Show the actual pirate bounty at the committed result
-        run: python scripts/emulator_bounty_feedback.py --rom build/achievement-integrated-review.gbc --planner build/achievement-quest-planner --output build/achievement-bounty-feedback
+        run: python scripts/emulator_bounty_feedback.py --rom build/starport-trader-preview.gbc --planner build/achievement-quest-planner --output build/achievement-bounty-feedback
       - name: Preview a mercenary hire's effective skills and recurring pay
-        run: python scripts/emulator_mercenary_preview.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-mercenary-preview
+        run: python scripts/emulator_mercenary_preview.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-mercenary-preview
       - name: Keep complete tracked world names separate from the selected route
-        run: python scripts/emulator_tracked_names.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-tracked-names --integrated
+        run: python scripts/emulator_tracked_names.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-tracked-names --integrated
       - name: Match Navigator prompts to route review and actual return paths
-        run: python scripts/emulator_navigator_controls.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-navigator-controls --integrated
+        run: python scripts/emulator_navigator_controls.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-navigator-controls --integrated
       - name: Verify Academy instructions, practice and actual control semantics
-        run: python scripts/emulator_academy_controls.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-academy-controls --integrated
+        run: python scripts/emulator_academy_controls.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-academy-controls --integrated
       - name: Verify save-overlay controls on chart and portrait backgrounds
-        run: python scripts/emulator_save_overlay.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-save-overlay
+        run: python scripts/emulator_save_overlay.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-save-overlay
       - name: Verify bank reasons, reserved cash, Market controls and contextual objectives
-        run: python scripts/emulator_commerce_objectives.py build/achievement-integrated-review.gbc build/achievement-quest-planner --integrated --legacy-fixture build/legacy-fixture.ram --output build/achievement-commerce-objectives
+        run: python scripts/emulator_commerce_objectives.py build/starport-trader-preview.gbc build/achievement-quest-planner --integrated --legacy-fixture build/legacy-fixture.ram --output build/achievement-commerce-objectives
       - name: Verify names, achievement context, setup, dispatch and NG rankings
-        run: python scripts/emulator_career_interface.py build/achievement-integrated-review.gbc build/achievement-quest-planner --integrated --output build/achievement-career-interface
+        run: python scripts/emulator_career_interface.py build/starport-trader-preview.gbc build/achievement-quest-planner --integrated --output build/achievement-career-interface
       - name: Verify Flight Options controls and incremental redraws
-        run: python scripts/emulator_port_test.py build/achievement-integrated-review.gbc
+        run: python scripts/emulator_port_test.py build/starport-trader-preview.gbc
       - name: Explain blocked service and demonstrate departure recovery
-        run: python scripts/emulator_departure_guidance.py build/achievement-integrated-review.gbc build/achievement-quest-planner build/achievement-departure-guidance
+        run: python scripts/emulator_departure_guidance.py build/starport-trader-preview.gbc build/achievement-quest-planner build/achievement-departure-guidance
       - name: Verify partial rare equipment transfers and cold resume
-        run: python scripts/emulator_ship_transfer.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-ship-transfer
+        run: python scripts/emulator_ship_transfer.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-ship-transfer
       - name: Keep disabled orbital confirmation from declining or advancing
-        run: python scripts/emulator_encounter_actions.py build/achievement-integrated-review.gbc build/achievement-quest-planner --orbital-only --output build/achievement-orbital-confirm
+        run: python scripts/emulator_encounter_actions.py build/starport-trader-preview.gbc build/achievement-quest-planner --orbital-only --output build/achievement-orbital-confirm
       - name: Stress landed transaction cancellation on the integrated ROM
-        run: python scripts/emulator_cancel_matrix.py build/achievement-integrated-review.gbc build/achievement-quest-planner
+        run: python scripts/emulator_cancel_matrix.py build/starport-trader-preview.gbc build/achievement-quest-planner
       - name: Verify Back priority on setup and settled results
-        run: python scripts/emulator_setup_results_back.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-setup-results-back
+        run: python scripts/emulator_setup_results_back.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-setup-results-back
       - name: Verify failed terminal saves, exact retries and checkpoint recovery
-        run: python scripts/emulator_terminal_save.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-terminal-save
+        run: python scripts/emulator_terminal_save.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-terminal-save
       - name: Require a durable first checkpoint before new-career gameplay
-        run: python scripts/emulator_initial_save.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-initial-save
+        run: python scripts/emulator_initial_save.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-initial-save
       - name: Verify Flight School token writes, retries and cold persistence
-        run: python scripts/emulator_training_save.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-training-save
+        run: python scripts/emulator_training_save.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-training-save
       - name: Preserve active-save and save-and-exit failure handling
-        run: python scripts/emulator_autosave_test.py build/achievement-integrated-review.gbc build/achievement-quest-planner --failure-only
+        run: python scripts/emulator_autosave_test.py build/starport-trader-preview.gbc build/achievement-quest-planner --failure-only
       - name: Verify integrated quest tracking cursor response
-        run: python scripts/emulator_tracking_response.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-tracking
+        run: python scripts/emulator_tracking_response.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-tracking
       - name: Verify Combat Options cursor response and retained display
-        run: python scripts/emulator_combat_options_response.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-combat-options
+        run: python scripts/emulator_combat_options_response.py build/starport-trader-preview.gbc build/achievement-quest-planner --output build/achievement-combat-options
       - name: Verify the emulator-tested ROM did not change
         run: sha256sum -c build/achievement-review-tested.sha256
-      - name: Package tested production-clock review cartridge and matching GPL source
+      - name: Package one tested Classic and Frontier cartridge and matching GPL source
         if: matrix.clock == 'double'
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/package_achievement_review.py build/achievement-integrated-review.gbc \
+          cp build/frontier/*.png build/achievement-ui/
+          python3 scripts/package_achievement_review.py build/starport-trader-preview.gbc \
             --tested-sha "$(cut -d' ' -f1 build/achievement-review-tested.sha256)" \
             --ram build/private-achievement-budget.ram --captures build/achievement-ui --output build/achievement-distribution
       - uses: actions/upload-artifact@v4
         if: success() && matrix.clock == 'double'
         with:
-          name: starport-trader-achievement-review-tested-gbc
+          name: starport-trader-tested-gbc
           path: build/achievement-distribution/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
@@ -336,6 +188,7 @@ jobs:
           name: integrated-achievement-native-screens-${{ matrix.clock }}
           path: |
             build/achievement-ui/
+            build/frontier/
             build/achievement-quest-pages/
             build/achievement-quest-identity/
             build/achievement-quest-navigator/
@@ -366,9 +219,9 @@ jobs:
             build/achievement-terminal-save/
             build/achievement-initial-save/
             build/achievement-training-save/
-            build/achievement-integrated-review.map
-            build/achievement-integrated-review.noi
-            build/achievement-integrated-review.gbc.build-config
+            build/starport-trader-preview.map
+            build/starport-trader-preview.noi
+            build/starport-trader-preview.gbc.build-config
   moonshot:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -423,7 +276,7 @@ jobs:
           path: build/victory-styles/
   modifiers:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 24
     strategy:
       fail-fast: false
       matrix:

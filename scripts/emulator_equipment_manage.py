@@ -7,6 +7,7 @@ The shared showroom fixture and production buy/sale APIs supply the oracle.
 No live memory writes, automatic trades or failure injection.
 """
 # SPDX-License-Identifier: GPL-2.0-or-later
+from emulator_wram import game_bytes
 import argparse
 from contextlib import contextmanager
 import hashlib
@@ -64,8 +65,7 @@ class Equipment:
 
     def live(self):
         address = self.names["st_main_game"][1]
-        assert 0xc000 <= address < address + len(self.game) <= 0xd000
-        return bytes(self.p.memory[address:address + len(self.game)])
+        return game_bytes(self.p, address, len(self.game))
 
     def unchanged(self):
         assert self.live() == self.game, "Passive equipment controls changed the game"

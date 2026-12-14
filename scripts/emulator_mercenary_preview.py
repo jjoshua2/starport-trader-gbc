@@ -5,6 +5,7 @@ Fixtures use the production save codecs. The native game is only read; all
 browsing, hiring, dismissal cancellation and cold resumes use normal controls.
 """
 # SPDX-License-Identifier: GPL-2.0-or-later
+from emulator_wram import game_bytes
 import argparse
 import hashlib
 import json
@@ -64,7 +65,6 @@ def run(args, case):
               "captures": [], "metrics": {}}
     names = symbols(args.rom.with_suffix(".noi"))
     address = names["st_main_game"][1]
-    assert 0xc000 <= address < address + len(game) <= 0xd000
     saved, calls = original, []
 
     with TemporaryDirectory(prefix="starport-personnel-") as temp:
@@ -78,7 +78,7 @@ def run(args, case):
             return p.memory[1, pos] if pos >= 0xd000 else p.memory[pos]
 
         def live():
-            return bytes(p.memory[address:address + len(game)])
+            return game_bytes(p, address, len(game))
 
         def tap(key, settle=90):
             press(p, key, settle=settle)

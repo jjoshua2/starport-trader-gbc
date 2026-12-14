@@ -79,31 +79,34 @@ class EvidenceTest(unittest.TestCase):
 
     @patch("write_acceptance_record.review_identity")
     def test_commit_and_rom_atlas_identity(self, review):
-        review.return_value = {"rom_sha256": "b"*64, "source_zip_sha256": "c"*64,
-                               "native_screenshots": 12}
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)
-            (p/"starport-trader.gbc").write_bytes(b"test ROM")
+            (p/"starport-trader.gbc").write_bytes(b"one game")
             (p/"source.zip").write_bytes(b"test source")
-            (p/"source-commit.txt").write_text("exact\n")
-            manifest = {"source_commit": "exact", "rom_sha256": digest(p/"starport-trader.gbc"),
+            review.return_value = {"rom_sha256": digest(p/"starport-trader.gbc"),
+                                   "source_zip_sha256": digest(p/"source.zip"),
+                                   "native_screenshots": 12}
+            manifest = {"source_commit": "exact", "rom_sha256": "a"*64,
                         "screens": [{"file": "screen.png"}]}
             (p/"manifest.json").write_text(json.dumps(manifest))
-            record(p, p, p/"out", "exact", "https://example.test/run", p, p)
+            (p/"verified-evidence.json").write_text(json.dumps({
+                "source_commit": "exact", "rom_sha256": "a"*64,
+                "manifest_sha256": digest(p/"manifest.json"), "verified_native_captures": 1}))
+            record(p, p, p/"out", "exact", "https://example.test/run", p)
             accepted = json.loads((p/"out/software-acceptance.json").read_text())
             self.assertFalse(accepted["hardware_verified"])
-            self.assertEqual(accepted["achievement_review"], review.return_value)
+            self.assertEqual(accepted["rom_sha256"], digest(p/"starport-trader.gbc"))
+            self.assertEqual(accepted["native_screenshots"], 12)
             self.assertIn("achievements", accepted["passed_workflows"])
-            review.return_value["rom_sha256"] = manifest["rom_sha256"]
-            with self.assertRaisesRegex(ValueError, "distinct"):
-                record(p, p, p/"bad", "exact", "https://example.test/run", p, p)
+            with self.assertRaises(ValueError):
+                record(p, p, p/"bad", "wrong", "url", p)
             manifest["rom_sha256"] = "wrong"
             (p/"manifest.json").write_text(json.dumps(manifest))
-            with self.assertRaises(ValueError):
-                record(p, p, p/"bad", "exact", "https://example.test/run", p, p)
-            with self.assertRaises(ValueError):
-                record(p, p, p/"bad", "wrong", "https://example.test/run", p, p)
-
+            with self.assertRaisesRegex(ValueError, "atlas"):
+                record(p, p, p/"bad", "exact", "url", p)
+            (p/"starport-trader.gbc").write_bytes(b"other")
+            with self.assertRaisesRegex(ValueError, "cartridge"):
+                record(p, p, p/"bad", "exact", "url", p)
 
     def test_generated_art_must_reproduce_not_merely_exist(self):
         with tempfile.TemporaryDirectory() as tmp:

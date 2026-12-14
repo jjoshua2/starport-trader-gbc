@@ -117,6 +117,7 @@ void st_ui_equipment_panel(uint8_t cat,uint8_t item,uint8_t init) ST_GAME_BANKED
     else if(cat==0u && item<ST_WEAPONS)index=item;
     else if(cat==1u && item<ST_SHIELDS)index=4u+item;
 #ifdef ST_ACHIEVEMENT_REVIEW
+    else if(cat==2u && item>=F_SURVEY)index=item==F_SURVEY?9u:item==F_CRADLE?7u:8u;
     else if(cat==2u && item==ST_GADGET_SMUGGLER)index=15u;
 #endif
     else if(cat==2u && item<ST_GADGETS)index=7u+item;

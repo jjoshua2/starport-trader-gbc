@@ -53,6 +53,8 @@ uint8_t st_game_cargo_bays(const STGame *g) ST_GAME_BANKED {
         if(g->gadget[i]==ST_GADGET_EXTRA_BAYS)bays+=5u;
 #ifdef ST_ACHIEVEMENT_REVIEW
         else if(g->gadget[i]==ST_GADGET_SMUGGLER)bays+=ST_HIDDEN_BAYS;
+    if(st_game_has_gadget(g,F_CRADLE))bays-=2u;
+    if(g->frontier.passengers)bays=bays>=g->frontier.passengers?(uint8_t)(bays-g->frontier.passengers):0u;
 #endif
     if(g->campaign.medicine==1u)
         bays=(uint8_t)(bays>=ST_EVENT_MEDICINE_BAYS ? bays-ST_EVENT_MEDICINE_BAYS : 0u);
@@ -118,6 +120,9 @@ typedef struct {
 } STGearTransfer;
 
 static uint8_t transferable(uint8_t category,int8_t item){
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(category==ST_EQUIP_GADGET && item>=F_SURVEY)return 1u;
+#endif
     if(category==ST_EQUIP_GADGET)return item==ST_GADGET_FUEL_COMPACTOR;
     return item>=(int8_t)(category==ST_EQUIP_WEAPON?ST_BUYABLE_WEAPONS:ST_BUYABLE_SHIELDS);
 }

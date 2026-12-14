@@ -86,6 +86,7 @@ static void effect(uint8_t cat,uint8_t item){
     if(cat==ST_EQUIP_WEAPON)number(5u,5u,"Laser power:",st_weapons[item].power);
     else if(cat==ST_EQUIP_SHIELD)number(5u,5u,"Shield max:",st_shields[item].power);
 #ifdef ST_ACHIEVEMENT_REVIEW
+    else if(item>=F_SURVEY)label(5u,5u,item==F_SURVEY?"Deep scan":item==F_CRADLE?"Rescue / -2 bay":"Relay salvage");
     else if(item==ST_GADGET_SMUGGLER)label(5u,5u,"+2 hidden bays");
 #endif
     else label(5u,5u,item==ST_GADGET_FUEL_COMPACTOR?"Fuel cap: 18":effects[item]);
@@ -228,6 +229,11 @@ void st_draw_equipment_sell(const STGame *g,uint8_t cat,uint8_t slot,uint8_t con
     label(14u,0u,feedback==ST_TRADE_OK?"DONE":confirm?"Confirm sale?":status==ST_TRADE_OK?"Review sale":"");
     color(0u,14u,20u,feedback==ST_TRADE_OK?3u:0u);
     if(status==ST_TRADE_NO_SPACE)status_line(status,0);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    else if(status==ST_TRADE_OK && cat==ST_EQUIP_GADGET && owned==F_CRADLE){
+        number(15u,0u,"Bays after sale",st_game_cargo_bays(g)+2u);color(0u,15u,20u,3u);
+    }
+#endif
     else if(status==ST_TRADE_OK && cat==ST_EQUIP_GADGET && owned==ST_GADGET_FUEL_COMPACTOR){
         number(15u,0u,"Fuel cap becomes",st_shiptypes[g->ship_type].fuel_tanks);color(0u,15u,20u,4u);
     }else{

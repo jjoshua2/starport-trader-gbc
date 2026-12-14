@@ -4,6 +4,9 @@
  */
 #ifndef STARPORT_GAME_H
 #define STARPORT_GAME_H
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "frontier_state.h"
+#endif
 #include "galaxy.h"
 #include "ship_catalog.h"
 #include "score_rules.h"
@@ -158,6 +161,9 @@ typedef struct {
     uint8_t leave_empty; /* Palm LeaveEmpty: ordinary market buys only. */
     uint8_t combat_options; /* Independent observable safety preferences. */
     uint8_t lifetime[ST_LIFETIME_BYTES]; /* Per-player counters, see lifetime.h. */
+#ifdef ST_ACHIEVEMENT_REVIEW
+    STFrontier frontier;
+#endif
 } STGame;
 #define ST_SKILL_PILOT 0u
 #define ST_SKILL_FIGHTER 1u

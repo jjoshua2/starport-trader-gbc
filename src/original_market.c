@@ -84,10 +84,12 @@ int32_t st_price_after_event(uint8_t good, STWorldMarket w,
     return st_price_from_standard(good,w.status,st_standard_price(good,w),first_roll,second_roll);
 }
 #endif
+#if !defined(__SDCC) || !defined(ST_ACHIEVEMENT_REVIEW)
 int32_t st_sell_price(int32_t price, uint8_t criminal_below_dubious) {
     if(price <= 0) return 0;
     return criminal_below_dubious ? price * 90 / 100 : price;
 }
+#endif
 /* Generated stocks have already passed the world/commodity eligibility
  * check. All intermediates before drift fit in a byte (base <=65, rare
  * adjustment <=66, resource bonus <=88); signed result fits in int16.

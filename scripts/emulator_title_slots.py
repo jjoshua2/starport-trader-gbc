@@ -9,6 +9,7 @@ comparison; it does not substitute baseline screens for candidate assertions.
 baseline; the existing ordinary and integrated-double gate remains 12 frames.
 """
 # SPDX-License-Identifier: GPL-2.0-or-later
+from emulator_wram import game_bytes
 import argparse
 from binascii import crc_hqx
 from contextlib import contextmanager
@@ -167,8 +168,7 @@ class TitleCheck:
         expected = subprocess.check_output([str(self.args.planner), "--title-captain-game"],
                                            input=raw[slot * BANK:(slot + 1) * BANK])
         address = self.names["st_main_game"][1]
-        assert 0xc000 <= address < address + len(expected) <= 0xd000
-        assert bytes(p.memory[address:address + len(expected)]) == expected, "Wrong captain or changed resumed game"
+        assert game_bytes(p, address, len(expected)) == expected, "Wrong captain or changed resumed game"
 
     def family(self, initial):
         selected = {0: bytes(initial)}

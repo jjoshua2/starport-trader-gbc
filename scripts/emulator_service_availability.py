@@ -5,6 +5,7 @@ No live memory writes. The packed production backend predicts the full accepted
 game state; independent boundary cases also assert exact prices and outcomes.
 """
 # SPDX-License-Identifier: GPL-2.0-or-later
+from emulator_wram import game_bytes
 import argparse
 import hashlib
 import json
@@ -67,8 +68,7 @@ def run(args, kind, expected_status):
 
         def live():
             address = names["st_main_game"][1]
-            assert 0xc000 <= address < address + len(game) <= 0xd000
-            return bytes(p.memory[address:address + len(game)])
+            return game_bytes(p, address, len(game))
 
         def page():
             address = names["st_main_page"][1]

@@ -119,11 +119,19 @@ def verify_bank_report(report, map_text, commit, rom_hash, rom_size):
         raise ValueError("Bank report does not match candidate and linker map")
 
 
-def verify(rom, atlas, captures, linker, commit, output):
+def verify(rom, atlas, captures, linker, commit, output, reference_identity=None):
     # Keep the manifest and bank validation importable by standard-library
     # host tests. Actual pixel verification uses the pinned Pillow runtime.
     from PIL import Image
-    rom_hash = digest(rom)
+    if reference_identity is None:
+        rom_hash, rom_size = digest(rom), rom.stat().st_size
+    else:
+        # Recheck the diagnostic atlas against the fingerprint already
+        # obtained from the local ROM. Only the game is distributed.
+        prior = json.loads(reference_identity.read_text())
+        rom_hash, rom_size = prior["rom_sha256"], prior["rom_bytes"]
+        if prior["source_commit"] != commit or not HEX.fullmatch(rom_hash):
+            raise ValueError("Wrong Classic reference identity")
     manifest_path = atlas / "manifest.json"
     entries = verify_manifest(json.loads(manifest_path.read_text()), commit, rom_hash)
     actual = {p.name for p in captures.glob("*.png")}
@@ -132,7 +140,7 @@ def verify(rom, atlas, captures, linker, commit, output):
     report_path = linker / "rom-bank-budget.json"
     report = json.loads(report_path.read_text())
     verify_bank_report(report, (linker / "starport-trader-preview.map").read_text(),
-                       commit, rom_hash, rom.stat().st_size)
+                       commit, rom_hash, rom_size)
     pages = (len(entries) + 11) // 12
     expected_sheets = {f"atlas-{scale}x-{page:02d}.png"
                        for scale in (1, 3) for page in range(1, pages + 1)}
@@ -162,6 +170,7 @@ def verify(rom, atlas, captures, linker, commit, output):
     output.write_text(json.dumps({
         "source_commit": commit,
         "rom_sha256": rom_hash,
+        "rom_bytes": rom_size,
         "manifest_sha256": digest(manifest_path),
         "bank_budget_sha256": digest(report_path),
         "required_capture_groups": REQUIRED,
@@ -178,11 +187,13 @@ def verify(rom, atlas, captures, linker, commit, output):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--rom", type=Path, required=True)
+    identity = p.add_mutually_exclusive_group(required=True)
+    identity.add_argument("--rom", type=Path)
+    identity.add_argument("--reference-identity", type=Path)
     p.add_argument("--atlas", type=Path, required=True)
     p.add_argument("--captures", type=Path, required=True)
     p.add_argument("--linker", type=Path, required=True)
     p.add_argument("--commit", required=True)
     p.add_argument("--output", type=Path, required=True)
     args = p.parse_args()
-    verify(args.rom, args.atlas, args.captures, args.linker, args.commit, args.output)
+    verify(args.rom, args.atlas, args.captures, args.linker, args.commit, args.output, args.reference_identity)

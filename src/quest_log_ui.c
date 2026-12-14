@@ -448,6 +448,11 @@ static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t turn){
 #ifdef ST_ACHIEVEMENT_REVIEW
     {
         uint8_t report=0u,world=st_ach_live_legacy_target(g,&report);
+        if(g->frontier.charter){
+            uint8_t to=g->frontier.stage==F_LEAD?g->frontier.origin:g->frontier.gate;
+            quest_add(&v,ST_QUEST_ICON_WORMHOLE,to,ST_QUEST_PIN_FRONTIER,
+                      "Start: Frontier",st_system_names[to]);
+        }
         if(world<ST_SYSTEMS){
             c=quest_add(&v,report?ST_QUEST_ICON_REWARD:ST_QUEST_ICON_SEARCH,world,ST_QUEST_PIN_SURVEY,
                         report?"File report":"Legacy survey",st_system_names[world]);

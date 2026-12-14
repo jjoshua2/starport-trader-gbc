@@ -49,6 +49,9 @@ void st_ng_write_scores(volatile uint8_t *ram,uint8_t next,uint8_t previous,cons
     const STAchievementState *achievement,uint8_t prior_ending) ST_SAVE_BANKED {
     STNGScores table;STNGScore entry;uint8_t i,j;int32_t points,old_points;
     volatile uint8_t *dst=&ram[(uint16_t)ST_SAVE_NG_OFFSET(next)];
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(g->frontier.charter)prior_ending=1u;
+#endif
     if(prior_ending || !eligible(achievement->mode,achievement->modifier_mask,achievement->starting_budget,g->difficulty) ||
         (g->game_over!=ST_CAREER_DEFEAT && g->game_over!=ST_CAREER_RETIRED && g->game_over!=ST_CAREER_CHARTERED)){
         if(previous<2u){const volatile uint8_t *src=&ram[(uint16_t)ST_SAVE_NG_OFFSET(previous)];for(i=0u;i<ST_SAVE_NG_BYTES;i++)dst[i]=src[i];}

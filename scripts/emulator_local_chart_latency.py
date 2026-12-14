@@ -45,7 +45,7 @@ def local_rows(p):
     if found:rows[17]=" ".join("".join(parts).split())
     return rows
 
-def page(p,label):
+def page(p,label,*,allow_traffic=False):
     if label.startswith("local"):
         rows=local_rows(p)
         assert rows[0].startswith("NAV / LOCAL"),rows
@@ -62,7 +62,15 @@ def page(p,label):
         assert not p.memory[0xff40]&2
     elif label=="hub":
         assert screen_lines(p)[17] in HUB_FOOTERS
-        assert not p.memory[0xff40]&2
+        if p.memory[0xff40]&2:
+            # Idle preparation can finish during the port flyby. Advancing
+            # to clear skies would distort the interrupted-entry benchmark.
+            assert allow_traffic and not p.memory[0xff40]&4
+            pair=tuple(p.memory[0xfe00:0xfe08])
+            x=pair[5]
+            y=48-(x>>5)
+            assert x<=189 and x%3==0 and pair==(y,(x-8)&255,5,15,y,x,6,15),pair
+            assert not any(p.memory[0xfe00+4*i] for i in range(2,40))
     elif label=="report":
         assert any(row.startswith("PORT REPORT") for row in (screen_lines(p)[0],screen_lines(p)[3])),screen_lines(p)
         assert not p.memory[0xff40]&2
