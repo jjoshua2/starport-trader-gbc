@@ -83,15 +83,17 @@ def preview(rom,planner,wide,out,cases,batch):
             for case in fixture_cases(scene):
                 name=case["fixture"]
                 dynamic=case["dynamic"]
+                blocked=bool(case["refusal"] and scene["id"] in ("wild","medicine","morgan_laser"))
+                entry_warning=case["refusal"] if blocked else None
                 os.environ["QUEST_OFFER_LATE_CAPTURE"]=str(out/(name+"-late.png"))
                 fixture_rom=fixture(rom,planner,tmp,name)
                 p=boot(fixture_rom)
                 try:
                     press(p,"a",settle=1200)
                     before=cartridge(p)
-                    open_event(p,title,dynamic=dynamic)
+                    open_event(p,title,dynamic=dynamic,warning=entry_warning,accept=not blocked)
                     assert_dialogue(p,scene,dynamic,wide)
-                    if wide:check_quest_offer(p,title,dynamic=dynamic)
+                    if wide:check_quest_offer(p,title,warning=entry_warning,dynamic=dynamic,accept=not blocked)
                     if not case["refusal"]:
                         p.screen.image.save(out/(screenshot_name(scene,case)+".png"))
                     pixels=p.screen.image.convert("RGB").tobytes()
@@ -104,13 +106,13 @@ def preview(rom,planner,wide,out,cases,batch):
                         rows=screen_lines(p)
                         assert rows[16 if wide else 13]==case["refusal"],rows
                         assert_dialogue(p,scene,dynamic,wide)
-                        if wide:check_quest_offer(p,title,case["refusal"],dynamic)
+                        if wide:check_quest_offer(p,title,case["refusal"],dynamic,accept=not blocked)
                         p.screen.image.save(out/(screenshot_name(scene,case)+".png"))
                         press(p,"b")
                         assert cartridge(p)==before,"Refusal changed SRAM"
                         press(p,"a")
                         assert p.screen.image.convert("RGB").tobytes()==pixels
-                        if wide:check_quest_offer(p,title,dynamic=dynamic)
+                        if wide:check_quest_offer(p,title,warning=entry_warning,dynamic=dynamic,accept=not blocked)
                     elif case["verifyEnding"]:
                         press(p,"a",settle=1200)
                         ending=screen_lines(p)

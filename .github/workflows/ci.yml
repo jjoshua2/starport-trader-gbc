@@ -191,6 +191,22 @@ jobs:
           if-no-files-found: error
       - name: Manage fitted equipment directly from a full-slot purchase
         run: python scripts/emulator_equipment_manage.py build/starport-trader-preview.gbc build/career-replay-planner --output build/equipment-manage --rom-source-revision "$(git rev-parse HEAD)"
+      - name: Explain service restrictions before attempting the transaction
+        run: python scripts/emulator_service_availability.py build/starport-trader-preview.gbc build/career-replay-planner --output build/service-availability
+      - name: Explain blocked campaign pickup and reward prerequisites
+        run: python scripts/emulator_campaign_availability.py build/starport-trader-preview.gbc build/career-replay-planner --output build/campaign-availability
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-campaign-availability
+          path: build/campaign-availability/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-service-availability
+          path: build/service-availability/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -24,6 +24,19 @@ on:
       - 'tests/quest_navigator_fixture.h'
       - 'scripts/emulator_equipment_manage.py'
       - 'tests/equipment_manage_fixture.h'
+      - 'scripts/emulator_service_availability.py'
+      - 'tests/service_availability_fixture.h'
+      - 'scripts/emulator_campaign_availability.py'
+      - 'tests/campaign_availability_fixture.h'
+      - 'scripts/emulator_port_test.py'
+      - 'src/port_ui.c'
+      - 'src/bank_ui.c'
+      - 'src/recovery.*'
+      - 'src/mercenary*'
+      - 'src/news*'
+      - 'src/campaign.*'
+      - 'src/campaign_ui.c'
+      - 'src/cargo_quests.*'
       - 'scripts/emulator_crew_test.py'
       - 'src/equipment_ui.*'
       - 'src/equipment_navigation.c'
@@ -222,6 +235,12 @@ jobs:
         run: python scripts/emulator_title_slots.py build/achievement-integrated-review.gbc build/achievement-quest-planner build/achievement-title-slots ${{ matrix.clock == 'loading-only' && '--integrated-loading' || '' }}
       - name: Manage fitted equipment directly from a full-slot purchase
         run: python scripts/emulator_equipment_manage.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-equipment-manage --rom-source-revision "$(git rev-parse HEAD)"
+      - name: Explain service restrictions before attempting the transaction
+        run: python scripts/emulator_service_availability.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-service-availability
+      - name: Explain blocked campaign pickup and reward prerequisites
+        run: python scripts/emulator_campaign_availability.py build/achievement-integrated-review.gbc build/achievement-quest-planner --output build/achievement-campaign-availability
+      - name: Verify Flight Options controls and incremental redraws
+        run: python scripts/emulator_port_test.py build/achievement-integrated-review.gbc
       - name: Explain blocked service and demonstrate departure recovery
         run: python scripts/emulator_departure_guidance.py build/achievement-integrated-review.gbc build/achievement-quest-planner build/achievement-departure-guidance
       - name: Verify partial rare equipment transfers and cold resume
@@ -270,6 +289,8 @@ jobs:
             build/achievement-quest-identity/
             build/achievement-quest-navigator/
             build/achievement-equipment-manage/
+            build/achievement-service-availability/
+            build/achievement-campaign-availability/
             build/achievement-average-browse/
             build/achievement-title-slots/
             build/achievement-departure-guidance/

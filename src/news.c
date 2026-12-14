@@ -239,13 +239,18 @@ uint8_t st_news_story_pair(const STGame *g,uint8_t index,STNewsStory out[2]) ST_
 #undef NEWS_EMIT
 #undef NEWS_DONE
 #undef ST_NEWS_PAIR_ENABLED
-uint8_t st_news_buy(STGame *g) ST_GAME_BANKED {
+uint8_t st_news_buy_status(const STGame *g) ST_GAME_BANKED {
     uint32_t cost=(uint32_t)g->difficulty+1u;
     if(g->game_over || g->encounter.active)return ST_TRADE_UNAVAILABLE;
     if(g->news_paid)return ST_TRADE_OK;
     if(st_game_spendable(g)<cost)
         return ST_TRADE_NO_FUNDS;
+    return ST_TRADE_OK;
+}
+uint8_t st_news_buy(STGame *g) ST_GAME_BANKED {
+    uint8_t status=st_news_buy_status(g);
+    if(status!=ST_TRADE_OK || g->news_paid)return status;
     st_news_note_local(g,st_campaign_event(g));
-    g->credits-=cost;g->news_paid=1u;
+    g->credits-=(uint32_t)g->difficulty+1u;g->news_paid=1u;
     return ST_TRADE_OK;
 }

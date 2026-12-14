@@ -10,6 +10,8 @@ from tempfile import TemporaryDirectory
 from emulator_defeat_test import open_title_menu, return_to_splash, title_state
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS, glyph_address, read_console_span
 from emulator_autosave_test import raw
+from emulator_flight_practice import check_action_footer
+from emulator_menu_clear_latency import planes, pixels as native_pixels
 
 
 GOVERNMENT_NAMES=("Anarchy","Capitalist State","Communist State","Confederacy",
@@ -130,7 +132,7 @@ def check_port_report(emulator):
     options = screen_lines(emulator)
     assert "FLIGHT OPTIONS" in options and options[4].endswith("OFF"), options
     assert options[0]=="CAPTAIN SETTINGS" and options[2]=="Saved per career",options
-    def check_option_attrs(selected):
+    def check_option_attrs(selected, speed="Medium"):
         current=screen_lines(emulator)
         assert attrs(0)==attrs(3)==bytes([1])*20 and attrs(17)==bytes([3])*20
         assert attrs(1)[:10]==bytes(10) and attrs(2)==bytes(20)
@@ -143,14 +145,62 @@ def check_port_report(emulator):
             expected=2 if i==11 else 14 if row.endswith("ON") else 15
             assert attrs(y)[17:]==bytes([expected])*3,(i,row,attrs(y))
         assert emulator.memory[0xff4f]&1==0
+        if selected==10:
+            hint=f"L/R:{speed:<6} SEL:Opts"
+        elif selected==11:
+            hint="L/R: Change reserve"
+        else:
+            hint=("Refuel if affordable","Repair if affordable","Pass safe patrols",
+                  "Pass safe pirates","Pass safe traders","Pass trade offers",
+                  "Keep voyage fees","Buy when opened","Compare avg. prices",
+                  "Remind every 5 days")[selected]
+        assert read_console_span(emulator,16)==hint.ljust(20),current
+        if selected==11:
+            action="Reset" if int(current[15].split()[-1]) else None
+        else:
+            action="Toggle"
+        check_action_footer(emulator,f"A: {action} B: Back" if action else "B: Back",3)
+    def option_display():
+        return planes(emulator),native_pixels(emulator)
+    def check_option_return(selected,speed="Medium"):
+        # Select/Back exercises the full renderer at the retained focus;
+        # compare its complete map planes and RGB with the partial move.
+        partial=option_display()
+        saved=[raw(emulator,i) for i in range(4)]
+        press(emulator,"select")
+        assert screen_lines(emulator)[0]=="COMBAT OPTIONS",screen_lines(emulator)
+        press(emulator,"b")
+        check_option_attrs(selected,speed)
+        assert option_display()==partial,("Flight Options full/partial mismatch",selected)
+        assert [raw(emulator,i) for i in range(4)]==saved,"Combat Options round trip saved"
     check_option_attrs(0)
     before_options=[raw(emulator,i) for i in range(4)]
     original_pixels=emulator.screen.image.convert("RGB").tobytes()
     original_attrs=tuple(attrs(y) for y in range(18))
     # Selection is only visual; the actual ON/OFF state cells stay fixed.
+    references={0:option_display()}
     for i in range(1,13):
         press(emulator,"down")
         check_option_attrs(i%12)
+        check_option_return(i%12)
+        references[i%12]=option_display()
+        emulator.screen.image.save(f"build/smoke/flight-option-{i%12:02d}.png")
+    timings=[]
+    for i in range(1,13):
+        complete=None
+        emulator.button_press("down")
+        try:
+            for frame in range(1,25):
+                emulator.tick(1)
+                if frame==2:emulator.button_release("down")
+                if complete is None and option_display()==references[i%12]:complete=frame
+                if complete is not None and frame>=2:break
+        finally:emulator.button_release("down")
+        assert complete is not None and complete<=12,("Flight Options cursor budget",i%12,complete)
+        emulator.tick(40)
+        assert option_display()==references[i%12],("Flight Options changed after settling",i%12)
+        timings.append(complete)
+    print(f"Flight Options complete cursor updates: {min(timings)}-{max(timings)} frames")
     assert tuple(attrs(y) for y in range(18))==original_attrs
     assert emulator.screen.image.convert("RGB").tobytes()==original_pixels
     assert [raw(emulator,i) for i in range(4)]==before_options
@@ -174,13 +224,26 @@ def check_port_report(emulator):
     press(emulator, "up")
     assert screen_lines(emulator)[15].startswith(">Leave bays empty"), screen_lines(emulator)
     assert screen_lines(emulator)[15].endswith("0")
+    check_option_attrs(11)
+    empty_reserve=option_display()
+    empty_saved=[raw(emulator,i) for i in range(4)]
+    press(emulator,"a",settle=1200)
+    assert option_display()==empty_reserve,"Reset at zero changed the display"
+    assert [raw(emulator,i) for i in range(4)]==empty_saved,"Reset at zero saved"
     press(emulator, "right", settle=1200)
+    check_option_attrs(11)
     press(emulator, "right", settle=1200)
     assert screen_lines(emulator)[15].endswith("2"), screen_lines(emulator)
+    check_option_attrs(11)
+    check_option_return(11)
+    emulator.screen.image.save("build/smoke/flight-option-reserve-2.png")
     press(emulator, "left", settle=1200)
     assert screen_lines(emulator)[15].endswith("1")
+    check_option_attrs(11)
     press(emulator, "a", settle=1200)
     assert screen_lines(emulator)[15].endswith("0")
+    check_option_attrs(11)
+    assert option_display()==empty_reserve,"Reset did not restore the empty-reserve footer"
     # Held L/R can reach large reserves without dozens of separate taps.
     emulator.button_press("right")
     emulator.tick(180,render=False)
@@ -195,18 +258,18 @@ def check_port_report(emulator):
     emulator.button_release("left")
     emulator.tick(30,render=False)
     assert screen_lines(emulator)[15].endswith("0")
+    check_option_attrs(11)
     assert screen_lines(emulator)[4].endswith("OFF")
     # Restore the Palm Continuous preference, default off. Editing it
     # must leave the separate cargo-reserve control unchanged.
     press(emulator, "up")
     assert screen_lines(emulator)[14].startswith(">Auto combat"), screen_lines(emulator)
     assert screen_lines(emulator)[14].endswith("OFF")
-    assert screen_lines(emulator)[16] == "Speed: Medium"
     options=screen_lines(emulator)
     check_option_attrs(10)
     option_pixels=emulator.screen.image.convert("RGB").tobytes()
     option_attributes=tuple(attrs(y) for y in range(18))
-    assert "A: Tog L/R SEL: Opt" in options
+    assert options[17]=="A: Toggle B: Back",options
     before_help=[raw(emulator,i) for i in range(4)]
     press(emulator,"select")
     settings=screen_lines(emulator)
@@ -242,13 +305,19 @@ def check_port_report(emulator):
     assert emulator.screen.image.convert("RGB").tobytes()==option_pixels
     check_option_attrs(10)
     press(emulator,"right",settle=1200)
-    assert screen_lines(emulator)[16]=="Speed: Fast"
+    check_option_attrs(10,"Fast")
+    check_option_return(10,"Fast")
+    emulator.screen.image.save("build/smoke/flight-option-combat-fast.png")
     press(emulator,"right",settle=1200)
-    assert screen_lines(emulator)[16]=="Speed: Slow"
+    check_option_attrs(10,"Slow")
+    check_option_return(10,"Slow")
+    emulator.screen.image.save("build/smoke/flight-option-combat-slow.png")
     press(emulator,"right",settle=1200)
-    assert screen_lines(emulator)[16]=="Speed: Medium"
+    check_option_attrs(10)
+    emulator.screen.image.save("build/smoke/flight-option-combat-medium.png")
     press(emulator, "a", settle=1200)
     assert screen_lines(emulator)[14].endswith("ON")
+    check_option_attrs(10)
     assert screen_lines(emulator)[15].endswith("0")
     press(emulator, "a", settle=1200)
     assert screen_lines(emulator)[14].endswith("OFF")

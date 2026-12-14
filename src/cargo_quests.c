@@ -133,6 +133,11 @@ uint8_t st_cargo_quest_event(const STGame *g) ST_GAME_BANKED {
     if(st_tribbles(g) && st_tribble_buyer_at(g,g->current))return ST_EVENT_TRIBBLE_SELL;
     return ST_EVENT_NONE;
 }
+uint8_t st_morgan_laser_slot(const STGame *g) ST_GAME_BANKED {
+    uint8_t i;
+    for(i=0u;i<st_shiptypes[g->ship_type].weapon_slots;i++)if(g->weapon[i]<0)return i;
+    return ST_SLOTS;
+}
 uint8_t st_cargo_quest_accept(STGame *g,uint8_t event) ST_GAME_BANKED {
     uint8_t i;
     uint32_t reward;
@@ -150,8 +155,8 @@ uint8_t st_cargo_quest_accept(STGame *g,uint8_t event) ST_GAME_BANKED {
             g->cargo_quests.notice=ST_CARGO_NOTICE_NONE;
             return ST_TRADE_OK;
         case ST_EVENT_MORGAN_LASER:
-            for(i=0u;i<st_shiptypes[g->ship_type].weapon_slots;i++)if(g->weapon[i]<0)break;
-            if(i>=st_shiptypes[g->ship_type].weapon_slots)return ST_TRADE_NO_SLOT;
+            i=st_morgan_laser_slot(g);
+            if(i==ST_SLOTS)return ST_TRADE_NO_SLOT;
             g->weapon[i]=3;
             g->cargo_quests.reactor=ST_REACTOR_COMPLETE;
             return ST_TRADE_OK;

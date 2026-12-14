@@ -137,6 +137,7 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
     paper_header(g);
     draw_masthead(g);
     if(!g->news_paid){
+        uint8_t status=st_news_buy_status(g);
         /* Fixed promotional text and a headline-specific editorial
          * illustration. Actual story wording and world remain paid. */
         news_span(6u,"THE GALAXY IN PRINT",19u,1u);
@@ -146,10 +147,10 @@ void st_draw_news(const STGame *g,uint8_t index,uint8_t feedback) ST_GAME_BANKED
         /* Ordinary body text here must not use paid headline weight. */
         news_span(11u,"Free to reread until",20u,0u);
         news_span(12u,"your next voyage.",17u,0u);
-        if(feedback==ST_TRADE_NO_FUNDS){
+        if(status==ST_TRADE_NO_FUNDS || feedback==ST_TRADE_NO_FUNDS){
             news_span(13u,"Not enough credits",18u,0u);st_ui_color_row(13u,ST_UI_DANGER);
         }
-        st_ui_action_footer(ST_CTL_BUY,ST_CTL_CANCEL,7u);return;
+        st_ui_action_footer(status==ST_TRADE_OK?ST_CTL_BUY:ST_CTL_NONE,ST_CTL_CANCEL,7u);return;
     }
 #ifdef ST_NEWS_ROW_PREVIEW
     /* Retrieve the next-page indicator with the article, avoiding a

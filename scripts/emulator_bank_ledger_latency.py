@@ -17,7 +17,10 @@ def check_page(p,label):
         assert rows[0].endswith(" Bank") and rows[16]=="B: Back Start: Save",rows
     elif label.startswith("edit"):
         assert rows[3] in ("BORROW CREDITS","REPAY DEBT") and rows[17]=="A: Confirm B: Cancel",rows
-    elif label=="coverage":assert rows[17]=="A: Install pod B: Back",rows
+    elif label=="coverage":
+        cash=int(rows[12].split(":")[1])
+        assert rows[17]==("B: Back" if cash<2000 else "A: Install pod B: Back"),rows
+        if cash<2000:assert rows[13]=="NOT ENOUGH CREDITS",rows
     elif label=="hub":assert rows[17] in HUB_FOOTERS,rows
     else:raise AssertionError(label)
 

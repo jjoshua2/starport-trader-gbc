@@ -34,6 +34,8 @@ jobs:
         run: python scripts/emulator_all_ui_review.py build/ui-ordinary.gbc build/ui-thin.gbc build/ui-all.gbc build/career-replay-planner build/all-ui-review
       - name: Verify all eight ports in the same all-on ROM
         run: python scripts/emulator_frontier_port.py build/ui-all.gbc build/career-replay-planner build/all-ui-review/eight-ports
+      - name: Verify campaign prerequisites in the fallback text layout
+        run: python scripts/emulator_campaign_availability.py build/ui-ordinary.gbc build/career-replay-planner --fallback --output build/all-ui-review/campaign-fallback
       - uses: actions/upload-artifact@v4
         if: always()
         with:

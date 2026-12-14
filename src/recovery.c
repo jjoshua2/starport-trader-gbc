@@ -28,12 +28,18 @@ uint32_t st_recovery_premium(const STGame *game) ST_GAME_BANKED {
     return st_bank_insurance_daily(&bank,st_recovery_ship_value(game));
 }
 
-uint8_t st_recovery_buy_pod(STGame *game) ST_GAME_BANKED {
+uint8_t st_recovery_pod_status(const STGame *game) ST_GAME_BANKED {
     if(game->encounter.active || game->game_over || game->services.escape_pod)
         return ST_TRADE_UNAVAILABLE;
     if(game->galaxy.systems[game->current].market.tech<st_shiptypes[0].min_tech)
         return ST_TRADE_UNAVAILABLE;
     if(st_game_spendable(game)<ST_ESCAPE_POD_COST)return ST_TRADE_NO_FUNDS;
+    return ST_TRADE_OK;
+}
+
+uint8_t st_recovery_buy_pod(STGame *game) ST_GAME_BANKED {
+    uint8_t status=st_recovery_pod_status(game);
+    if(status!=ST_TRADE_OK)return status;
     game->credits-=ST_ESCAPE_POD_COST;
     game->services.escape_pod=1u;
     return ST_TRADE_OK;

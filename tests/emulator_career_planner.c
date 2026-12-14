@@ -26,6 +26,8 @@
 #include "departure_guidance_fixture.h"
 #include "quest_navigator_fixture.h"
 #include "equipment_manage_fixture.h"
+#include "service_availability_fixture.h"
+#include "campaign_availability_fixture.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -1355,6 +1357,8 @@ int main(int argc, char *argv[]) {
     { int result=st_test_departure_command(argc,argv);if(result>=0)return result; }
     { int result=st_test_quest_navigator_command(argc,argv);if(result>=0)return result; }
     { int result=st_test_equipment_manage_command(argc,argv);if(result>=0)return result; }
+    { int result=st_test_service_command(argc,argv);if(result>=0)return result; }
+    { int result=st_test_campaign_availability_command(argc,argv);if(result>=0)return result; }
     uint8_t earn_moon=(uint8_t)(argc==2 && !strcmp(argv[1],"--earn-moon"));
     uint8_t navigate_moon=(uint8_t)(argc==2 && !strcmp(argv[1],"--moon-route"));
     uint8_t read_progress=(uint8_t)(argc==2 && !strcmp(argv[1],"--profile-progress"));

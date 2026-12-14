@@ -115,11 +115,17 @@ uint8_t st_mercenary_wage(const STGame *g,uint8_t id) ST_GAME_BANKED {
     for(k=0;k<4u;k++)sum+=st_mercenary_skill(g,id,k);
     return (uint8_t)(3u*sum);
 }
-uint8_t st_mercenary_hire(STGame *g,uint8_t id) ST_GAME_BANKED {
+uint8_t st_mercenary_hire_status(const STGame *g,uint8_t id) ST_GAME_BANKED {
     uint8_t i;
     if(g->game_over || g->encounter.active || !id || st_mercenary_offer(g)!=id)
         return ST_TRADE_UNAVAILABLE;
     if(st_crew_occupied_berths(g)>=st_crew_capacity(g->ship_type))return ST_TRADE_NO_SLOT;
+    for(i=0;i<ST_MERC_SLOTS;i++)if(!g->mercenaries.aboard[i])return ST_TRADE_OK;
+    return ST_TRADE_NO_SLOT;
+}
+uint8_t st_mercenary_hire(STGame *g,uint8_t id) ST_GAME_BANKED {
+    uint8_t i,status=st_mercenary_hire_status(g,id);
+    if(status!=ST_TRADE_OK)return status;
     for(i=0;i<ST_MERC_SLOTS;i++)if(!g->mercenaries.aboard[i]){
         g->mercenaries.aboard[i]=id;
         st_crew_refresh(g);

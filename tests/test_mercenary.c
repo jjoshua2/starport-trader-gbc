@@ -8,6 +8,35 @@
 #include <string.h>
 static STGame g,old,loaded;
 static uint8_t ram[ST_SAVE_RAM_BANK_BYTES];
+static void test_hire_eligibility(void){
+    uint8_t passenger,id=1u;
+    for(passenger=0u;passenger<4u;passenger++){
+        assert(st_game_new(&g,44199UL,2u));
+        g.credits=200000UL;g.galaxy.systems[g.current].market.tech=7u;
+        assert(st_game_purchase_ship(&g,4u)==ST_TRADE_OK);
+        g.current=g.mercenaries.home[id-1u];g.credits=0u;g.debt=200000UL;
+        if(passenger==1u)g.campaign_extra.jarek=1u;
+        if(passenger==2u)g.wild.status=1u;
+        if(passenger==3u)g.services.crew_roles=1u<<ST_SKILL_PILOT;
+        old=g;
+        assert(st_mercenary_hire_status(&g,id)==(passenger?ST_TRADE_NO_SLOT:ST_TRADE_OK));
+        assert(!memcmp(&g,&old,sizeof(g)));
+        assert(st_mercenary_hire(&g,id)==(passenger?ST_TRADE_NO_SLOT:ST_TRADE_OK));
+        if(passenger)assert(!memcmp(&g,&old,sizeof(g)));
+        else assert(g.mercenaries.aboard[0]==id && !g.credits && g.debt==old.debt);
+    }
+    g=old;g.services.crew_roles=0u;g.current=50u;
+    old=g;
+    assert(!st_mercenary_offer(&g) && st_mercenary_hire_status(&g,0u)==ST_TRADE_UNAVAILABLE);
+    assert(st_mercenary_hire_status(&g,id)==ST_TRADE_UNAVAILABLE && !memcmp(&g,&old,sizeof(g)));
+    g.wild.status=2u;old=g;
+    assert(st_mercenary_offer(&g)==ST_MERC_ZEETHIBAL);
+    assert(st_mercenary_hire_status(&g,ST_MERC_ZEETHIBAL)==ST_TRADE_OK && !memcmp(&g,&old,sizeof(g)));
+    assert(!st_mercenary_wage(&g,ST_MERC_ZEETHIBAL));
+    assert(st_mercenary_hire(&g,ST_MERC_ZEETHIBAL)==ST_TRADE_OK && !g.credits);
+    g=old;g.encounter.active=1u;assert(st_mercenary_hire_status(&g,ST_MERC_ZEETHIBAL)==ST_TRADE_UNAVAILABLE);
+    g.encounter.active=0u;g.game_over=1u;assert(st_mercenary_hire_status(&g,ST_MERC_ZEETHIBAL)==ST_TRADE_UNAVAILABLE);
+}
 static void test_distribution(void){
     static const unsigned skill_weight[]={0u,1u,2u,3u,4u,5u,5u,4u,3u,2u,1u};
     unsigned homes[ST_SYSTEMS]={0},skills[4][11]={{0}},n,i,j;
@@ -37,6 +66,7 @@ int main(void){
     uint8_t i,j,k,id=1u,id2=2u,destination,skill,max;
     uint16_t wage;
     uint32_t rng,credits;
+    test_hire_eligibility();
     test_distribution();
     for(i=1;i<=16u;i++){
         assert(st_game_new(&g,(uint32_t)i*123457UL,2u));

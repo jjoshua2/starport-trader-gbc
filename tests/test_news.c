@@ -1,6 +1,7 @@
 /* Newspaper cost, original visibility gates, RNG isolation and save persistence. */
 #include "news.h"
 #include "news_picture.h"
+#include "crew.h"
 #include "campaign.h"
 #include "cargo_quests.h"
 #include "save_codec.h"
@@ -102,10 +103,37 @@ static void check_canned(uint8_t start){
     }
     assert(seen && i<=start+4u);
 }
+static void test_buy_eligibility(void){
+    uint8_t reserve,shortfall,status,d;
+    uint32_t fees,cost;
+    for(d=0u;d<ST_DIFFICULTIES;d++)for(reserve=0u;reserve<2u;reserve++)for(shortfall=0u;shortfall<2u;shortfall++){
+        assert(st_game_new(&g,44199UL,d));
+        g.credits=200000UL;g.galaxy.systems[g.current].market.tech=7u;
+        assert(st_game_purchase_ship(&g,4u)==ST_TRADE_OK);
+        g.services.crew_roles=1u<<ST_SKILL_PILOT;
+        g.services.escape_pod=1u;g.services.insurance=1u;
+        g.preferences=reserve?ST_PREF_RESERVE:0u;
+        fees=st_game_next_service_cost(&g);assert(fees>st_crew_wages(&g));
+        cost=(uint32_t)d+1u;g.credits=cost+(reserve?fees:0u)-shortfall;
+        backup=g;status=shortfall?ST_TRADE_NO_FUNDS:ST_TRADE_OK;
+        assert(st_news_buy_status(&g)==status && !memcmp(&g,&backup,sizeof(g)));
+        assert(st_news_buy(&g)==status);
+        if(shortfall)assert(!memcmp(&g,&backup,sizeof(g)));
+        else{
+            assert(g.news_paid && g.credits==backup.credits-cost);
+            backup=g;
+            assert(st_news_buy_status(&g)==ST_TRADE_OK && st_news_buy(&g)==ST_TRADE_OK);
+            assert(!memcmp(&g,&backup,sizeof(g)));
+        }
+    }
+    g=backup;g.encounter.active=1u;assert(st_news_buy_status(&g)==ST_TRADE_UNAVAILABLE);
+    g.encounter.active=0u;g.game_over=1u;assert(st_news_buy_status(&g)==ST_TRADE_UNAVAILABLE);
+}
 int main(void){
     uint8_t d,i,moon,buyer,world;
     uint32_t rng;
     STNewsStory story,again;
+    test_buy_eligibility();
     for(d=0;d<ST_DIFFICULTIES;d++){
         assert(st_game_new(&g,44199UL,d));
         g.credits=d;

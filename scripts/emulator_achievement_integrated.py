@@ -5,7 +5,9 @@ from tempfile import TemporaryDirectory
 import shutil
 import sys
 from emulator_defeat_test import boot, press, screen_lines, open_title_menu, open_hub_option, title_state
-from achievement_screen import achievement_active, achievement_rows, tile_row
+from achievement_screen import (
+    achievement_active, achievement_rows, tile_row, check_achievement_footer,
+)
 from emulator_defeat_test import read_console_span, glyph_address
 from emulator_interrupted_save import cartridge, select_bank, BANK
 from emulator_autosave_test import buy_available
@@ -44,6 +46,38 @@ def leave_browser(p):
     expect(p, "CAREER RANKINGS")
     press(p, "b")
     assert title_state(p) in ("empty", "active")
+
+
+def filter_actions(p, name, earned):
+    """Exercise actual blank and genuinely trained profiles using controls."""
+    before = cartridge(p)
+    check_achievement_footer(p, "Open")
+    press(p, "a")
+    expect(p, "Getting Started")
+    for label, count in (("All",9), ("Unfinished",9-earned), ("Earned",earned), ("New",earned)):
+        expect(p, f"{label} {1 if count else 0}/{count}", "Select: Filter")
+        check_achievement_footer(p, "Info" if count else None)
+        snap(p, f"{name}-{label.lower()}")
+        pixels, maps = p.screen.image.tobytes(), visible_map(p,0,18)
+        press(p, "a")
+        if count:
+            check_achievement_footer(p, None)
+            expect(p, "ACHIEVEMENT")
+            snap(p, f"{name}-{label.lower()}-detail")
+            press(p, "b")
+        else:
+            expect(p, "No matching goals", "B Back")
+            for key in ("up", "down", "left", "right"):
+                press(p, key)
+        assert visible_map(p,0,18) == maps and p.screen.image.tobytes() == pixels
+        assert cartridge(p) == before, (name,label,"browser wrote SRAM")
+        press(p, "select")
+    # Select returns an empty New list to All and restores its usable action.
+    check_achievement_footer(p, "Info")
+    press(p, "b")
+    check_achievement_footer(p, "Open")
+    assert cartridge(p) == before, "browser changed a family profile"
+    print(f"PASS: {name} All/Unfinished/Earned/New, exact native footer pixels, empty A no-op, detail return and all-four-bank isolation")
 
 
 def practice(p):
@@ -174,6 +208,7 @@ def main(source, budget_save=None):
             assert_speed(p)
             browser(p, 0)
             snap(p, "empty-profile")
+            filter_actions(p, "empty-profile", 0)
             leave_browser(p)
             blank = cartridge(p)
             practice(p)
@@ -184,6 +219,7 @@ def main(source, budget_save=None):
             press(p, "a"); press(p, "b")
             assert title_state(p) == "empty"
             browser(p, 1)
+            filter_actions(p, "trained-profile", 1)
             press(p, "a"); press(p, "a")
             expect(p, "Flight School", "EARNED")
             snap(p, "earned-detail")

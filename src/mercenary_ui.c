@@ -41,6 +41,8 @@ static void skill_meter(uint8_t row,uint8_t value){
 }
 void st_draw_mercenary_roster(const STGame *g,uint8_t selected,uint8_t confirm,uint8_t feedback) ST_GAME_BANKED {
     uint8_t id,offer=st_mercenary_offer(g),i,value;
+    uint8_t hire_status=st_mercenary_hire_status(g,offer);
+    if(!confirm && !selected && offer && hire_status!=ST_TRADE_OK)feedback=hire_status;
     set_bkg_palette(0u,1u,personnel_text);
     st_ui_colors_begin(1u);
     set_bkg_palette(ST_UI_GOOD,1u,personnel_focus);
@@ -89,7 +91,8 @@ void st_draw_mercenary_roster(const STGame *g,uint8_t selected,uint8_t confirm,u
         if(feedback==ST_TRADE_NO_SLOT){line(15,"No free berth");st_ui_color_row(15u,ST_UI_DANGER);}
         else if(feedback==ST_TRADE_OK){line(15,"Roster updated");st_ui_color_row(15u,ST_UI_GOOD);}
         else if(feedback==ST_TRADE_UNAVAILABLE){line(15,"Unavailable");st_ui_color_row(15u,ST_UI_CAUTION);}
-        st_ui_action_footer(id?(selected==0u?ST_CTL_HIRE:ST_CTL_DISMISS):ST_CTL_NONE,ST_CTL_BACK,0x80u);
+        st_ui_action_footer(id?(selected?ST_CTL_DISMISS:
+            hire_status==ST_TRADE_OK?ST_CTL_HIRE:ST_CTL_NONE):ST_CTL_NONE,ST_CTL_BACK,0x80u);
     }
     VBK_REG=VBK_TILES;
 }
