@@ -130,33 +130,6 @@ void st_game_quotes(STGame *g) ST_GAME_BANKED {
         }
     }
 }
-uint8_t st_game_effective_skill(const STGame *g,uint8_t skill) ST_GAME_BANKED {
-    uint8_t base,bonus=0u;
-    if(!g)return 1u;
-    if(skill==ST_SKILL_PILOT){
-        base=g->commander_pilot;
-        if(st_game_has_gadget(g,ST_GADGET_NAVIGATING))bonus+=ST_GADGET_SKILL_BONUS;
-        if(st_game_has_gadget(g,ST_GADGET_CLOAKING))bonus+=ST_GADGET_CLOAK_PILOT_BONUS;
-    }else if(skill==ST_SKILL_FIGHTER){
-        base=g->commander_fighter;
-        if(st_game_has_gadget(g,ST_GADGET_TARGETING))bonus=ST_GADGET_SKILL_BONUS;
-    }else if(skill==ST_SKILL_TRADER)base=g->commander_trader;
-    else if(skill==ST_SKILL_ENGINEER){
-        base=g->commander_engineer;
-        if(st_game_has_gadget(g,ST_GADGET_AUTO_REPAIR))bonus=ST_GADGET_SKILL_BONUS;
-    }else return 1u;
-    base=st_mercenary_best(g,skill,base);
-    if(skill==ST_SKILL_TRADER && g->campaign_extra.jarek==2u)++base;
-    base+=bonus;
-    /* Space Trader 1.2.2 Skill.c AdaptDifficulty: +1 on Beginner/Easy,
-     * -1 (but minimum 1) on Impossible, unchanged on Normal/Hard.
-     */
-    if(g->difficulty<=1u)++base;
-    else if(g->difficulty==4u && base>1u)--base;
-    /* Carry forward the effect of a contract saved by the expanded v7 preview. */
-    if(st_crew_has_role(g,skill))base+=ST_CREW_SKILL_BONUS;
-    return base>12u+bonus ? 12u+bonus : base;
-}
 uint8_t st_game_new(STGame *g,uint32_t seed,uint8_t difficulty) ST_GAME_BANKED {
     return st_game_new_commander(g,seed,difficulty,5u,5u,5u,5u);
 }

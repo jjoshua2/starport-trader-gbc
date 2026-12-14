@@ -45,6 +45,54 @@ static void test_round_focus(void){
     count=st_game_encounter_options(&g,actions,&good);
     assert(st_game_encounter_action_index(actions,count,ST_ENC_ACTION_ATTACK)==ST_ENC_ACTION_NO_SHORTCUT);
 }
+static void test_paid_bounty_receipt(void){
+    static const uint8_t kinds[]={ST_ENC_PIRATE,ST_ENC_POLICE,ST_ENC_TRADER,ST_ENC_MANTIS,
+        ST_ENC_MONSTER,ST_ENC_DRAGONFLY,ST_ENC_SCARAB};
+    static const int16_t records[]={0,-5,-6};
+    static const uint32_t credits[]={1000u,ST_MAX_CREDITS-7u,ST_MAX_CREDITS};
+    STGame before,trial;
+    uint8_t k,r,c;
+    uint32_t seed;
+    for(k=0u;k<sizeof(kinds);k++)for(r=0u;r<3u;r++)for(c=0u;c<3u;c++){
+        STEncounterSession *s;
+        uint16_t expected;
+        prepare_contact(kinds[k],0u);s=&g.encounter.session;
+        g.credits=credits[c];g.police_score=records[r];
+        s->police_record=records[r];s->difficulty=g.difficulty;s->hostile=1u;
+        s->opponent.ship.hull=1u;s->opponent.ship.max_hull=100u;
+        s->opponent.ship.ship_size=1u;s->opponent.ship.pilot=10u;
+        s->opponent.ship.fighter=s->opponent.ship.engineer=1u;
+        memset(s->opponent.ship.weapon,-1,sizeof(s->opponent.ship.weapon));
+        memset(s->opponent.ship.shield,-1,sizeof(s->opponent.ship.shield));
+        s->player.ship_type=g.ship_type;s->player.ship_size=1u;
+        s->player.hull=g.hull;s->player.max_hull=st_game_hull_max(&g);
+        s->player.pilot=1u;s->player.fighter=5u;s->player.engineer=1u;
+        memcpy(s->player.weapon,g.weapon,sizeof(g.weapon));
+        memcpy(s->player.shield,g.shield,sizeof(g.shield));
+        expected=kinds[k]==ST_ENC_PIRATE && records[r]>=-5?st_enc_opponent_bounty(&s->opponent):0u;
+        if(expected>ST_MAX_CREDITS-g.credits)expected=(uint16_t)(ST_MAX_CREDITS-g.credits);
+        for(seed=1u;seed<1000u;seed++){
+            g.galaxy.rng_state=seed;trial=g;
+            if(st_game_encounter_action(&trial,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_WON)break;
+        }
+        assert(seed<1000u && st_game_encounter_paid_bounty()==expected);
+        assert(trial.credits==credits[c]+expected);
+        before=trial;
+        /* Reading the receipt cannot spend credits, draw RNG or mutate a save. */
+        assert(st_game_encounter_paid_bounty()==expected && !memcmp(&trial,&before,sizeof(trial)));
+        /* A refused action retires the receipt, including null/inactive games. */
+        assert(st_game_encounter_action(0,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_INVALID);
+        assert(!st_game_encounter_paid_bounty());
+        before=trial;trial.encounter.active=0u;g=trial;
+        assert(st_game_encounter_action(&trial,ST_ENC_ACTION_ATTACK)==ST_ENC_OUTCOME_INVALID);
+        assert(!st_game_encounter_paid_bounty() && !memcmp(&trial,&g,sizeof(g)));
+        trial=before;
+        if(trial.encounter.active){
+            assert(st_game_encounter_action(&trial,ST_ENC_ACTION_IGNORE)==ST_ENC_OUTCOME_ADVANCED);
+            assert(!st_game_encounter_paid_bounty());
+        }
+    }
+}
 static void test_continuous_policy(void){
     STGame before;
     STEncounterSession *s;
@@ -754,6 +802,7 @@ int main(void){
         assert(g.credits>prior && g.reputation>0u && g.police_score>0);
     }
     test_mantis();
+    test_paid_bounty_receipt();
     test_confirmations();
     test_continuous_policy();
     test_round_focus();

@@ -235,7 +235,7 @@ def exercise(rom,initial,target=None,expected=None,dma_candidate=False,marker_ca
                 if guards is not None:
                     assert protected_wram(p,marker_tail)==guards,(label,"unrelated WRAM or reserved tail changed")
                 if label.startswith("local") and target:
-                    assert local_rows(p)[1].startswith("Goal: "+target),local_rows(p)
+                    assert local_rows(p)[1].startswith("T: "+target+" "),local_rows(p)
             step("b","local-direct")
             step("start","galaxy")
             step("start","local-scale")

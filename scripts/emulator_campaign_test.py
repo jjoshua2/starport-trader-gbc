@@ -292,13 +292,14 @@ def check_wild(build_rom, planner, out):
         press(emulator, "b")
         press(emulator, "left")
         rows = screen_lines(emulator)
-        assert ">Hire: Zeethibal" in rows and rows[14][:15].strip()=="Pay: 0 cr", rows
+        preview=rows[9]=="Ship now>hire"
+        assert ">Hire: Zeethibal" in rows and rows[14]==("Pay 0cr/warp" if preview else "Pay: 0 cr"), rows
         # Verify the actual label and right-aligned numeric cells separately.
         # A two-digit skill has two spaces after Pilot in the new roster.
         assert read_console_span(emulator,10,6,7).strip()=="Pilot", rows
-        assert read_console_span(emulator,10,13,2)=="10", rows
+        assert read_console_span(emulator,10,17 if preview else 13,2)=="10", rows
         assert read_console_span(emulator,11,6,7).strip()=="Fighter", rows
-        assert read_console_span(emulator,11,13,2).strip()=="8", rows
+        assert read_console_span(emulator,11,17 if preview else 13,2).strip()=="8", rows
         emulator.screen.image.save(out / "campaign-zeethibal.png")
         press(emulator, "a", settle=1200)
         assert "Crew: Zeethibal" in screen_lines(emulator)
@@ -1141,7 +1142,7 @@ def check_quest_route_cues(build_rom, planner, out):
                     # Existing galaxy map gets exactly the newly chosen world.
                     press(p,"b");press(p,"b")
                     open_hub_option(p,"GALAXY MAP")
-                    assert screen_lines(p)[1].endswith("T:Japori"),screen_lines(p)
+                    assert screen_lines(p)[1].startswith("T: Japori "),screen_lines(p)
                     p.screen.image.save(out/"campaign-quest-direct-tracking-map.png")
                     press(p,"b");press(p,"select");press(p,"right")
                     press(p,"down")
@@ -1182,7 +1183,7 @@ def check_quest_route_cues(build_rom, planner, out):
                         press(p,"a",settle=1200)
                         before=all_banks(p)
                         open_hub_option(p,"GALAXY MAP")
-                        assert screen_lines(p)[1].endswith("T:Japori")==pin,screen_lines(p)
+                        assert screen_lines(p)[1].startswith("T: Japori ")==pin,screen_lines(p)
                         press(p,"b")
             finally:
                 p.stop(save=False)

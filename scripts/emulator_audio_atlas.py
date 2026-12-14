@@ -835,7 +835,7 @@ def capture_effects(atlas):
     for name, fixture, polynomial, label in (
         ("hull-impact", "--continuous-style-wear", 0x45, "Battle round: 1"),
         ("shield-impact", "--continuous-shield-only", 0x19, "Battle round: 1"),
-        ("opponent-destruction", "--continuous-wreck", 0x66, "Opponent defeated"),
+        ("opponent-destruction", "--continuous-wreck", 0x66, "Bounty +450 cr"),
     ):
         with atlas.session(fixture) as p:
             music_off(p)

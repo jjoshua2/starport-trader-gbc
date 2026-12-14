@@ -35,6 +35,19 @@ static uint16_t enemy_shields(const STGame *g){
     return n;
 }
 static uint8_t last_pause,last_wreck,auto_wide;
+/* Never display the engine's private receipt directly. Only synchronous
+ * manual completion or the auto reveal boundary can publish this copy. */
+static uint16_t last_bounty,auto_bounty;
+uint8_t st_ui_encounter_action(STGame *g,uint8_t action) ST_GAME_BANKED {
+    uint8_t result;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    result=st_ach_live_encounter(g,action);
+#else
+    result=st_game_encounter_action(g,action);
+#endif
+    last_bounty=result==ST_ENC_OUTCOME_WON?st_game_encounter_paid_bounty():0u;
+    return result;
+}
 void st_auto_note_before(const STGame *g) ST_GAME_BANKED {
     before_hull=g->hull;
     before_shields=st_game_shield_total(g,0u);
@@ -115,9 +128,15 @@ static const char *encounter_notice(uint8_t feedback){
     }
 }
 
+static void draw_notice(const char *notice,uint8_t feedback,uint8_t row){
+    if(!notice)return;
+    gotoxy(0,row);
+    if(feedback==ST_ENC_OUTCOME_WON && last_bounty)
+        printf("Bounty +%u cr",(unsigned)last_bounty);
+    else printf("%s",notice);
+}
 void st_draw_encounter_notice(uint8_t feedback,uint8_t row) ST_GAME_BANKED {
-    const char *notice=encounter_notice(feedback);
-    if(notice){gotoxy(0,row);printf("%s",notice);}
+    draw_notice(encounter_notice(feedback),feedback,row);
 }
 /* Full and cursor-only draws share the lower action area. No state
  * transition, sprite/palette reload or RNG draw when browsing. */
@@ -164,7 +183,9 @@ void st_draw_encounter_menu(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *
                         "Inspection requested" : "Contact is neutral")));
     }
     if(g->encounter.kind>=ST_ENC_MARIE)st_draw_rare_contact(g,action);
-    if(!confirm && notice){gotoxy(0,12);printf("%s",notice);}
+    /* A blocked selected action keeps its actionable explanation even if
+     * the preceding victory advanced directly into this contact. */
+    if(!confirm)draw_notice(notice,status==ST_ENC_READY?feedback:ST_ENC_OUTCOME_INVALID,12u);
     for(i=0;i<count;i++){
         gotoxy(0,(uint8_t)(13u+i));printf("%c %s",i==(*choice)?'>':' ',
             actions[i]==ST_ENC_ACTION_ATTACK && !attack?"ATTACK (unarmed)":
@@ -286,6 +307,7 @@ static void copy_auto_game(STGame *g,uint8_t restore){
 static uint8_t auto_pending,auto_feedback,auto_started,auto_period;
 void st_auto_begin(const STGame *g) ST_GAME_BANKED {
     auto_pending=0u;
+    auto_bounty=0u;
     st_auto_note_before(g);
     auto_period=st_game_auto_period(g);
     auto_started=(uint8_t)sys_time;
@@ -293,6 +315,7 @@ void st_auto_begin(const STGame *g) ST_GAME_BANKED {
 static uint8_t stop_auto(STGame *g){
     if(auto_pending)copy_auto_game(g,1u);
     auto_pending=0u;
+    auto_bounty=0u;
 #ifdef ST_ACHIEVEMENT_REVIEW
     st_ach_live_cancel_encounter();
 #endif
@@ -314,6 +337,7 @@ uint8_t st_auto_poll(STGame *g,uint8_t act,uint8_t keys,uint8_t hit,
 #else
         auto_feedback=st_game_encounter_action(g,act);
 #endif
+        auto_bounty=auto_feedback==ST_ENC_OUTCOME_WON?st_game_encounter_paid_bounty():0u;
         if(auto_feedback==ST_ENC_OUTCOME_STILL_FIGHTING)prepare_auto_hud(g);
         if(st_auto_capture_end() & (uint8_t)~J_RIGHT)return stop_auto(g);
         /* Always take a fresh input sample after potentially lengthy work. */
@@ -329,6 +353,7 @@ uint8_t st_auto_poll(STGame *g,uint8_t act,uint8_t keys,uint8_t hit,
        ((keys&J_RIGHT)?ST_AUTO_FAST_FRAMES:auto_period))return ST_AUTO_WAIT;
     auto_pending=0u;
     *feedback=auto_feedback;
+    last_bounty=auto_bounty;
 #ifdef ST_ACHIEVEMENT_REVIEW
     st_ach_live_commit_encounter(g);
 #endif

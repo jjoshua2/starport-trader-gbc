@@ -431,10 +431,12 @@ void st_draw_local_chart(const STGame *g,uint8_t selected,uint8_t tracked) ST_GA
     HEAD_TEXT(12u,0u,buf,0u);
     if(has_track){
         const STSystem *goal=&g->galaxy.systems[tracked];
-        sprintf(buf,"Goal: %s",st_system_names[tracked]);
+        sprintf(buf,"T: %s",st_system_names[tracked]);
         HEAD_TEXT(0u,1u,buf,0u);
         sprintf(buf,"%u pc",(unsigned)st_travel_distance(home,goal));
-        HEAD_TEXT(14u,1u,buf,0u);
+        /* Share the galaxy header's full-name row and right-aligned distance.
+         * The longest catalog name still has a real blank cell between them. */
+        HEAD_TEXT(20u-(uint8_t)strlen(buf),1u,buf,0u);
 #ifndef ST_LOCAL_MARKER_CACHE_ENABLED
         arrows=st_local_raster_arrow(home,goal,arrow,scale,radius);
 #endif

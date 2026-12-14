@@ -31,6 +31,10 @@ static uint16_t groll(void *ctx,uint16_t max) ST_ENC_CALLBACK_HOME {
     STGame *g=(STGame *)ctx;
     return st_random(&g->galaxy,max);
 }
+static uint16_t paid_bounty;
+uint16_t st_game_encounter_paid_bounty(void) ST_ENC_GAME_BANKED {
+    return paid_bounty;
+}
 static uint32_t worth(const STGame *g){
     /* Original CurrentWorth includes debt and a purchased moon. */
     int32_t value=st_game_ship_tradein(g)+(int32_t)g->credits-(int32_t)g->debt+
@@ -593,6 +597,7 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
     STEncounterState *e;
     STEncounterTurn t;
     uint8_t phase,result;
+    paid_bounty=0u;
 #if defined(ST_ACHIEVEMENT_LAB) || defined(ST_ACHIEVEMENT_REVIEW)
     if(evidence)memset(evidence,0,sizeof(*evidence));
 #endif
@@ -685,8 +690,15 @@ uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED {
         if(e->kind>=ST_ENC_PIRATE && e->kind<=ST_ENC_SCARAB && g->kills<UINT32_MAX)++g->kills;
         st_boss_won(g,e->kind);
         st_rare_victory(g);
-        if(t.reward_credits>ST_MAX_CREDITS-g->credits)g->credits=ST_MAX_CREDITS;
-        else g->credits+=(uint32_t)t.reward_credits;
+        /* Capture this payment before advancing the route can charge
+         * wages/service or apply another arrival effect. */
+        if(t.reward_credits>ST_MAX_CREDITS-g->credits){
+            paid_bounty=(uint16_t)(ST_MAX_CREDITS-g->credits);
+            g->credits=ST_MAX_CREDITS;
+        }else{
+            paid_bounty=t.reward_credits;
+            g->credits+=(uint32_t)t.reward_credits;
+        }
         g->reputation=(uint32_t)g->reputation+e->session.reputation_gain>UINT16_MAX ? UINT16_MAX :
             (uint16_t)(g->reputation+e->session.reputation_gain);
         roll_wreck(g);

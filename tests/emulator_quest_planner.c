@@ -22,6 +22,9 @@
 #include "encounter_guidance_fixture.h"
 #include "voyage_risk_fixture.h"
 #include "ship_disclosure_fixture.h"
+#include "mercenary_preview_fixture.h"
+#include "bounty_feedback_fixture.h"
+#include "tracked_names_fixture.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -55,6 +58,9 @@ int main(int argc,char **argv){
     { int result=st_test_encounter_guidance_command(argc,argv);if(result>=0)return result; }
     { int result=st_test_voyage_risk_command(argc,argv);if(result>=0)return result; }
     { int result=st_test_ship_disclosure_command(argc,argv);if(result>=0)return result; }
+    { int result=st_test_mercenary_preview_command(argc,argv);if(result>=0)return result; }
+    { int result=st_test_bounty_command(argc,argv);if(result>=0)return result; }
+    { int result=st_test_tracked_names_command(argc,argv,&achievement);if(result>=0)return result; }
     if(!strcmp(argv[1],"--campaign-quest-overflow") || !strcmp(argv[1],"--campaign-quest-overflow10") ||
        !strcmp(argv[1],"--ship-quote-clean") || !strcmp(argv[1],"--equipment-overview") ||
        !strcmp(argv[1],"--ship-transfer-two") || !strcmp(argv[1],"--ship-transfer-three")){

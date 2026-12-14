@@ -182,6 +182,10 @@ void st_game_begin_encounter_route(STGame *g) ST_ENC_GAME_BANKED;
 void st_game_begin_encounter_route_via(STGame *g,uint8_t wormhole) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_next(STGame *g) ST_ENC_GAME_BANKED;
 uint8_t st_game_encounter_action(STGame *g,uint8_t action) ST_ENC_GAME_BANKED;
+/* Transient receipt for the last action call, cleared even on refusal.
+ * Actual capped pirate bounty before route/arrival costs; not save state.
+ * A prepared auto action is private: UI must publish only on reveal. */
+uint16_t st_game_encounter_paid_bounty(void) ST_ENC_GAME_BANKED;
 /* Accepted encounter events are captured before advancing the route. */
 typedef struct { uint16_t escape_hull,escape_max_hull; uint8_t hostile_escape,opponent_destroyed; } STEncounterEvidence;
 #if defined(ST_ACHIEVEMENT_LAB) || defined(ST_ACHIEVEMENT_REVIEW)

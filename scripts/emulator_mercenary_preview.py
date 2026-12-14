@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Check the Personnel skill preview against real hires and Commander Stats.
+
+Fixtures use the production save codecs. The native game is only read; all
+browsing, hiring, dismissal cancellation and cold resumes use normal controls.
+"""
+# SPDX-License-Identifier: GPL-2.0-or-later
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+
+from emulator_clock_policy import EXPECT_FAST, assert_speed
+from emulator_crew_test import (assert_berth_icons, measure_recruit_return,
+    panel_state, portrait_pixels, verify_personnel_panel)
+from emulator_defeat_test import boot, open_hub_option, press, read_console_span, screen_lines
+from emulator_flight_practice import check_action_footer
+from emulator_interrupted_save import BANK, cartridge, newest, stride
+from profile_startup import symbols
+
+ROOT = Path(__file__).resolve().parents[1]
+CASES = {
+    "named": ([5, 5, 5, 5], [7, 5, 5, 10]),
+    "zero-cash": ([5, 5, 5, 5], [7, 5, 5, 10]),
+    "strong-crew": ([15, 10, 10, 13], [15, 10, 10, 13]),
+    "equipment-hard": ([8, 8, 5, 8], [10, 8, 5, 13]),
+    "impossible": ([9, 7, 4, 4], [11, 7, 4, 9]),
+    "bonus-cap": ([11, 6, 9, 9], [16, 11, 12, 14]),
+    "blocked": ([7, 5, 5, 5], [7, 5, 5, 5]),
+    "zeethibal": ([5, 5, 5, 5], [10, 8, 5, 5]),
+}
+
+
+def digest(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def run(args, case):
+    output = args.output / case
+    output.mkdir(parents=True, exist_ok=True)
+
+    def api(command, data=None):
+        return subprocess.check_output([str(args.planner), "--mercenary-preview-" + command], input=data)
+
+    original = api(case)
+    assert len(original) == 4 * BANK
+    game = api("game", original[:BANK])
+    initial = json.loads(api("state", game))
+    expected_before, expected_after = CASES[case]
+    assert (initial["skills"], initial["preview"]) == (expected_before, expected_after), initial
+    assert initial["status"] == (9 if case == "blocked" else 0), initial
+    if case == "named":
+        assert initial["raw"] == [7, 5, 3, 10] and initial["wage"] == 75
+    if case == "zero-cash":
+        assert initial["credits"] == 0 and initial["debt"] == 200000
+    if case == "bonus-cap":
+        assert initial["jarek"] == 2 and initial["contracts"] == 4 and initial["wage"] == 120
+    if case == "zeethibal":
+        assert initial["offer"] == 30 and initial["wage"] == 0
+    record = {"case": case, "fixture_sha256": digest(original), "initial": initial,
+              "captures": [], "metrics": {}}
+    names = symbols(args.rom.with_suffix(".noi"))
+    address = names["st_main_game"][1]
+    assert 0xc000 <= address < address + len(game) <= 0xd000
+    saved, calls = original, []
+
+    with TemporaryDirectory(prefix="starport-personnel-") as temp:
+        local = Path(temp) / "personnel.gbc"
+        shutil.copyfile(args.rom, local)
+        local.with_suffix(".gbc.ram").write_bytes(original)
+        p = boot(local)
+
+        def value(name):
+            pos = names["st_main_" + name][1]
+            return p.memory[1, pos] if pos >= 0xd000 else p.memory[pos]
+
+        def live():
+            return bytes(p.memory[address:address + len(game)])
+
+        def tap(key, settle=90):
+            press(p, key, settle=settle)
+            assert_speed(p)
+
+        def unchanged():
+            assert live() == game, (case, "Browsing changed full game/RNG/quotes")
+            assert cartridge(p) == saved, (case, "Browsing wrote SRAM")
+
+        def capture(label):
+            p.tick(1, render=True)
+            path = output / (label + ".png")
+            p.screen.image.save(path)
+            record["captures"].append({"file": str(path.relative_to(args.output)),
+                                       "sha256": digest(path.read_bytes()), "screen": screen_lines(p)})
+
+        def stats(label, expected):
+            assert value("page") == 1
+            open_hub_option(p, "CAREER"); tap("right")
+            rows = screen_lines(p)
+            assert "COMMANDER STATS" in rows, rows
+            actual = [int(read_console_span(p, 7 + i, 10, 10).split("/")[1]) for i in range(4)]
+            assert actual == expected, (case, actual, expected)
+            capture(label); unchanged()
+            tap("b"); tap("b"); assert value("page") == 1
+            unchanged()
+
+        def roster():
+            assert value("page") == 1
+            tap("select"); tap("left")
+            assert value("page") == 36 and value("roster_selected") == 0
+
+        def leave():
+            tap("b"); tap("b"); assert value("page") == 1
+
+        try:
+            tap("a", 1200); unchanged()
+            p.hook_register(*names["st_mercenary_hire"], lambda _: calls.append(1), None)
+            stats("stats-before", expected_before)
+            roster(); unchanged()
+            rows = screen_lines(p)
+            assert rows[9] == ("Hire skills" if initial["status"] else "Ship now>hire"), rows
+            assert rows[14] == f"Pay {initial['wage']}cr/warp", rows
+            assert rows[4] == f"Wages: {initial['wages']} cr/warp", rows
+            assert_berth_icons(p, 3, initial["berths"], initial["capacity"], 6)
+            verify_personnel_panel(p, initial["raw"],
+                None if initial["status"] else expected_before,
+                None if initial["status"] else expected_after)
+            footer = "B: Back" if initial["status"] else "A: Hire B: Back"
+            check_action_footer(p, footer, 0)
+            if initial["status"]: assert rows[15] == "No free berth", rows
+            portrait, panel = portrait_pixels(p), panel_state(p)
+            capture("hire-preview")
+
+            tap("down"); unchanged()
+            if initial["aboard"][0]:
+                assert screen_lines(p)[9] == "Crew skills"
+                aboard = panel_state(p)
+                tap("a"); assert value("roster_confirm")
+                check_action_footer(p, "A: Confirm B: Cancel", 0)
+                tap("b"); assert not value("roster_confirm") and panel_state(p) == aboard
+                unchanged()
+            else:
+                assert "Empty berth" in screen_lines(p)
+                assert portrait_pixels(p) != portrait
+            elapsed = measure_recruit_return(p, panel)
+            if EXPECT_FAST: assert elapsed <= 12, (case, elapsed)
+            record["metrics"]["candidate-return"] = elapsed
+            assert portrait_pixels(p) == portrait
+            unchanged(); assert not calls
+            leave(); unchanged(); roster(); unchanged()
+            assert panel_state(p) == panel
+            capture("reopened")
+
+            if initial["status"]:
+                p.button_press("a"); p.tick(120); p.button_release("a"); p.tick(180)
+                assert len(calls) == 1 and not value("roster_confirm")
+                unchanged(); check_action_footer(p, "B: Back", 0)
+                assert screen_lines(p)[15] == "No free berth"
+                capture("refused")
+                p.button_press("a"); p.button_press("b"); p.tick(2)
+                p.button_release("a"); p.button_release("b"); p.tick(180)
+                assert value("page") == 30 and len(calls) == 1
+                unchanged(); tap("b"); unchanged()
+            else:
+                expected = api("hire", game)
+                after = json.loads(api("state", expected))
+                assert after["skills"] == initial["preview"]
+                assert after["credits"] == initial["credits"] and after["debt"] == initial["debt"]
+                assert after["rng"] == initial["rng"] and after["berths"] == initial["berths"] + 1
+                assert after["wages"] == initial["wages"] + initial["wage"]
+                p.button_press("a"); p.tick(120); p.button_release("a"); p.tick(1200)
+                assert len(calls) == 1 and not value("roster_confirm")
+                assert live() == expected, (case, "Actual immediate hire differs from transaction oracle")
+                game = expected; saved = cartridge(p)
+                assert saved[BANK:] == original[BANK:]
+                assert api("game", saved[:BANK]) == game
+                assert newest(saved[:BANK], stride(saved[:BANK]))[1] == \
+                    (newest(original[:BANK], stride(original[:BANK]))[1] + 1) % (1 << 32)
+                assert screen_lines(p)[4] == f"Wages: {after['wages']} cr/warp"
+                capture("hired")
+                # The same person retains the same portrait and raw ratings
+                # when selected aboard; preview-only comparisons disappear.
+                index = after["aboard"].index(initial["offer"]) + 1
+                for _ in range(index): tap("down")
+                assert screen_lines(p)[9] == "Crew skills"
+                assert portrait_pixels(p) == portrait
+                for i, raw in enumerate(initial["raw"]):
+                    assert int(read_console_span(p, 10 + i, 13, 2)) == raw
+                capture("aboard"); unchanged()
+                tap("a"); assert value("roster_confirm")
+                tap("b"); assert not value("roster_confirm")
+                unchanged(); leave()
+                stats("stats-after", expected_after)
+                p.tick(1200); unchanged()
+                record["after"] = after
+                record["saved_sha256"] = digest(saved)
+                p.stop(save=False)
+                local.with_suffix(".gbc.ram").write_bytes(saved)
+                p = boot(local); tap("a", 1200); unchanged()
+                stats("stats-cold-resume", expected_after)
+            record["result"] = "pass"
+            (output / "failure.png").unlink(missing_ok=True)
+        except BaseException:
+            p.screen.image.save(output / "failure.png")
+            raise
+        finally:
+            p.stop(save=False)
+    print("PASS mercenary preview:", case, flush=True)
+    return record
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("rom", type=Path)
+    parser.add_argument("planner", type=Path)
+    parser.add_argument("--output", type=Path, default=Path("build/mercenary-preview"))
+    parser.add_argument("--case", choices=CASES)
+    args = parser.parse_args()
+    args.rom = args.rom.resolve(); args.planner = args.planner.resolve()
+    cases = [args.case] if args.case else CASES
+    results = [run(args, case) for case in cases]
+    report = {"rom_sha256": digest(args.rom.read_bytes()),
+              "planner_sha256": digest(args.planner.read_bytes()),
+              "clock": "double" if EXPECT_FAST else "loading-only",
+              "source_sha256": {name: digest((ROOT / name).read_bytes()) for name in (
+                  "src/game.c", "src/mercenary.c", "src/mercenary_ui.c", "tests/mercenary_preview_fixture.h",
+                  "scripts/emulator_mercenary_preview.py")}, "cases": results, "result": "pass"}
+    (args.output / "summary.json").write_text(json.dumps(report, indent=2) + "\n")
+    print(f"PASS: {len(results)} native crew previews, actual resulting skills/wages and four-bank isolation")
+
+
+if __name__ == "__main__":
+    main()

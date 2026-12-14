@@ -125,17 +125,23 @@ def assert_contract_panel(p,selected,skills,occupied):
     assert p.memory[0xff4f]&1==0
 
 
-def verify_personnel_panel(p, skills):
+def verify_personnel_panel(p, skills, before=None, after=None):
     """Actual background tiles, numeric meter values, and native pixels."""
     assert screen_lines(p)[0]=="PERSONNEL ROSTER"
     assert p.memory[1,0x9800+32*6]==3
     for i, value in enumerate(skills):
-        start = 0x9800 + 32 * (10+i) + 15
-        expected = bytes(25+min(2,max(0,value-2*j)) for j in range(5))
-        assert bytes(p.memory[start:start+5]) == expected
-        assert bytes(p.memory[1,start:start+5]) == bytes([0x0e])*5
         assert read_console_span(p,10+i,6,7).strip()==("Pilot","Fighter","Trade","Repair")[i]
-        assert int(read_console_span(p,10+i,13,2))==value
+        if after is not None:
+            assert screen_lines(p)[9]=="Ship now>hire"
+            assert read_console_span(p,10+i,14,5)==f"{before[i]:2d}>{after[i]:2d}"
+            start=0x9800+32*(10+i)+17
+            assert bytes(p.memory[1,start:start+2])==bytes([3 if after[i]>before[i] else 0])*2
+        else:
+            start = 0x9800 + 32 * (10+i) + 15
+            expected = bytes(25+min(2,max(0,value-2*j)) for j in range(5))
+            assert bytes(p.memory[start:start+5]) == expected
+            assert bytes(p.memory[1,start:start+5]) == bytes([0x0e])*5
+            assert int(read_console_span(p,10+i,13,2))==value
     for y in range(10,15):
         start=0x9800+32*y
         assert bytes(p.memory[1,start:start+5]) == bytes([0x0f])*5
@@ -194,11 +200,12 @@ def verify_named_crew(build_rom, planner, out):
         open_roster(emulator)
         rows = screen_lines(emulator)
         assert ">Hire: Alyssa" in rows and "Berths: 0/1" in rows, rows
-        skills = [int(read_console_span(emulator,y,13,2)) for y in range(10,14)]
+        preview=rows[9]=="Ship now>hire"
+        skills = [7,5,3,10] if preview else [int(read_console_span(emulator,y,13,2)) for y in range(10,14)]
         assert len(skills) == 4 and all(1 <= s <= 10 for s in skills), rows
         wage = 3 * sum(skills)
-        assert rows[14] == f"Pay: {wage} cr", rows
-        verify_personnel_panel(emulator, skills)
+        assert rows[14] == (f"Pay {wage}cr/warp" if preview else f"Pay: {wage} cr"), rows
+        verify_personnel_panel(emulator, skills,[5,5,5,5] if preview else None,[7,5,5,10] if preview else None)
         assert_berth_icons(emulator,3,0,1,6)
         emulator.screen.image.save(out / "mercenary-hire.png")
         portrait=portrait_pixels(emulator)

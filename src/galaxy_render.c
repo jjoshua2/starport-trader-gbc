@@ -419,8 +419,18 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8
     if(tracked<ST_SYSTEMS){
         uint8_t worlds[ST_MAP_QUEST_MAX],n=st_map_quest_targets(g,worlds);
         for(i=0u;i<n;i++)if(worlds[i]==tracked){
-            gotoxy(11u,1u);printf("T:%s",st_system_names[tracked]);
-            fill_bkg_rect_attributes(11u,1u,9u,1u,7u);VBK_REG=VBK_TILES;break;
+            uint8_t distance=st_travel_distance(&g->galaxy.systems[g->current],
+                                               &g->galaxy.systems[tracked]),pos;
+            /* A full row keeps every catalog name distinct from the selected
+             * route below. Even a ten-letter name leaves a blank cell before
+             * a three-digit distance. Reuse chart scratch before building it. */
+            memset(chart,0,ST_TEXT_COLUMNS);
+            st_text_append(chart,0u,"T: ");
+            st_text_append(chart,3u,st_system_names[tracked]);
+            pos=st_text_u16(chart,distance>=100u?14u:distance>=10u?15u:16u,distance);
+            st_text_append(chart,pos," pc");
+            set_bkg_tiles(0u,1u,ST_TEXT_COLUMNS,1u,chart);
+            fill_bkg_rect_attributes(0u,1u,ST_TEXT_COLUMNS,1u,7u);VBK_REG=VBK_TILES;break;
         }
     }
     map_hint(2u,map_view==ST_MAP_VIEW_TECH?"TECH LEVEL SEL: View":"GALAXY MAP SEL: View");

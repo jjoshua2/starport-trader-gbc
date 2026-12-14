@@ -6,6 +6,8 @@ void st_draw_encounter(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
 void st_draw_encounter_menu(STGame *g,uint8_t feedback,uint8_t *choice,uint8_t *good,
     uint8_t confirm,uint8_t partial) ST_GAME_BANKED;
 void st_draw_encounter_notice(uint8_t feedback,uint8_t row) ST_GAME_BANKED;
+/* Synchronous manual action and its revealed, UI-only reward receipt. */
+uint8_t st_ui_encounter_action(STGame *g,uint8_t action) ST_GAME_BANKED;
 /* UI-only transaction. STGame is private while the next turn is pending;
  * do not read it for a visible UI or autosave until poll returns STOP/REVEAL. */
 enum { ST_AUTO_WAIT,ST_AUTO_STOP,ST_AUTO_REVEAL };

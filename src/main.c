@@ -456,7 +456,7 @@ static void accept_encounter_action(uint8_t act){
 }
 static void resolve_encounter_action(uint8_t act){
     st_auto_note_before(&st_main_game);
-    st_main_enc_feedback=st_game_encounter_action(&st_main_game,act);
+    st_main_enc_feedback=st_ui_encounter_action(&st_main_game,act);
     accept_encounter_action(act);
 }
 /* Both port map shortcuts preserve the current hub selection and
