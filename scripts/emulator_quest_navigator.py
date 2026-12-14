@@ -13,13 +13,15 @@ from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
 from emulator_clock_policy import EXPECT_FAST, assert_speed
 from emulator_defeat_test import (boot, press, screen_lines, packed_quest_span,
-                                 quest_page_summary, title_state, open_hub_option)
+                                 quest_page_summary, title_state, open_hub_option,
+                                 glyph_address, graphical_footer)
 from emulator_encounter_actions import wait_encounter_or_hub, safe_handle
 from emulator_interrupted_save import BANK, cartridge
 from emulator_local_chart_latency import local_rows
@@ -117,11 +119,43 @@ class Navigator:
         identity = self.value("quest_id")
         return next((g for g in self.state["goals"] if g["id"] == identity), {"world": 120})
 
+    def empty_log(self, rows):
+        assert self.value("quest_cursor") == self.value("quest_id") == 0
+        assert rows[1] == self.state["world"] + " Nav:All", rows
+        expected = {7: "No open quests", 9: "Check port reports",
+                    10: "and read the news.", 12: "Explore new worlds.", 17: "B: Back"}
+        for y in range(2, 18):
+            assert rows[y] == expected.get(y, ""), (y, rows)
+        # Verify the declared search emblem independently of the decoder's
+        # art-cell mask, including its actual patterns and BG0 palette.
+        header = (ROOT / "src/quest_log_tiles.h").read_text()
+        match = re.search(r"quest_log_tiles\[13\]\[192\]=\{(.*?)\};", header, re.S)
+        patterns = bytes(int(v, 16) for v in re.findall(r"0x[0-9a-fA-F]+", match[1]))
+        assert len(patterns) == 13 * 192
+        for y in range(3):
+            off = 0x9800 + 32 * (3 + y)
+            assert bytes(self.p.memory[0, off:off + 20]) == bytes(8) + bytes(range(192 + 4 * y, 196 + 4 * y)) + bytes(8)
+            assert bytes(self.p.memory[1, off:off + 20]) == bytes(8) + bytes([7]) * 4 + bytes(8)
+        for tile in range(12):
+            address = glyph_address(self.p, 192 + tile)
+            assert bytes(self.p.memory[0, address:address + 16]) == patterns[2 * 192 + tile * 16:2 * 192 + (tile + 1) * 16]
+        # Empty logs have no pager, route legend/cue or unavailable action.
+        for y in (2, 15, 16):
+            off = 0x9800 + 32 * y
+            assert bytes(self.p.memory[0, off:off + 20]) == bytes(20)
+            assert bytes(self.p.memory[1, off:off + 20]) == bytes([2 if y == 16 else 0]) * 20
+        assert graphical_footer(self.p) == "B: Back"
+        assert bytes(self.p.memory[1, 0x9a20:0x9a34]) == bytes([6]) * 20
+
     def log(self):
         assert self.value("page") == LOG, screen_lines(self.p)
         rows = screen_lines(self.p)
         count, cursor = self.value("quest_count"), self.value("quest_cursor")
         assert rows[0] == "QUEST LOG"
+        if not count and not self.baseline:
+            self.empty_log(rows)
+            self.flag(0)
+            return False
         assert quest_page_summary(rows) == f"Page {1 + cursor // 4}/{max(1, (count + 3) // 4)}  {count} " + ("quest" if count == 1 else "quests")
         goal = self.goal()
         eligible = bool(self.value("quest_id") and goal.get("reachable") and goal["world"] != self.state["current"])
@@ -131,6 +165,19 @@ class Navigator:
         assert attrs == (bytes([9]) * 20 if self.baseline else bytes([9]) * 7 + bytes([10]) * 5 + bytes([9]) * 8)
         self.flag(0)
         return eligible
+
+    def empty_controls(self):
+        assert not self.baseline and self.value("quest_count") == 0
+        before = self.display()
+        for key in ("up", "down", "left", "right", "a", "select"):
+            self.tap(key)
+            assert self.display() == before, (key, screen_lines(self.p))
+            self.log(); self.unchanged()
+        self.tap("b"); assert self.value("page") == REPORT
+        self.unchanged()
+        self.tap("right"); self.log(); self.unchanged()
+        assert self.display() == before, "Empty log Back/reopen changed its composition"
+        self.record["checks"].append("Composed empty log has exact search art and discovery text, only Back, no pager/map cue or inactive controls; all passive inputs and Back/reopen preserve game/RNG/SRAM")
 
     def select(self, cursor):
         assert cursor < self.value("quest_count")
@@ -300,7 +347,7 @@ def lifecycle(test):
     assert test.state["days"] == 0 and test.state["pin"] == 0
     test.ordinary_map(); test.open_log()
     assert test.value("quest_count") == 0
-    test.shortcut("new-empty"); test.capture("new-career-empty-log")
+    test.shortcut("new-empty"); test.empty_controls(); test.capture("new-career-empty-log")
     test.record["checks"].append("Actual voyage, held-START title exit, cold resume and confirmed replacement clear context; ordinary map Back returns to hub")
 
 
@@ -466,7 +513,10 @@ def run_case(args, rom, kind, output, baseline):
         elif kind == "legacy": legacy(test)
         else:
             test.open_log(); assert test.value("quest_count") == 0
-            test.shortcut("empty"); test.capture("empty-log")
+            test.shortcut("empty")
+            if not baseline:
+                test.empty_controls()
+            test.capture("empty-log")
             test.record["checks"].append("Empty log exposes no map hint and ignores Right")
         test.unchanged()
         test.record["result"] = "pass"
@@ -491,7 +541,7 @@ def main():
              "tests/emulator_career_planner.c", "tests/emulator_quest_planner.c",
              "scripts/emulator_defeat_test.py", "scripts/emulator_campaign_test.py",
              "scripts/emulator_quest_identity.py", "src/main.c", "src/main_screen.h",
-             "src/main_render.c", "src/quest_navigation.c", "src/quest_log_ui.c", "src/campaign_ui.h")
+             "src/main_render.c", "src/quest_navigation.c", "src/quest_log_ui.c", "src/quest_log_tiles.h", "src/campaign_ui.h")
     summary = {"rom_sha256": sha256(args.rom), "symbols_sha256": sha256(args.rom.with_suffix(".noi")),
         "planner_sha256": sha256(args.planner), "rom_source_revision": args.rom_source_revision,
         "test_checkout_head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
