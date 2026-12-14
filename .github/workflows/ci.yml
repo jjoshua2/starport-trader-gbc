@@ -181,6 +181,14 @@ jobs:
           name: production-departure-guidance
           path: build/departure-guidance/
           if-no-files-found: error
+      - name: Open the selected reachable quest directly in Navigator
+        run: python scripts/emulator_quest_navigator.py build/starport-trader-preview.gbc build/career-replay-planner --output build/quest-navigator --rom-source-revision "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-quest-navigator
+          path: build/quest-navigator/
+          if-no-files-found: error
       - name: Exercise every planetary scene in the ordinary production ROM
         timeout-minutes: 8
         run: python scripts/emulator_production_quests.py build/starport-trader-preview.gbc build/career-replay-planner build/production-quests

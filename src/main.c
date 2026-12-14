@@ -160,13 +160,14 @@ uint8_t st_main_tip_yes;
 uint8_t st_main_sell_category;
 uint8_t st_main_crew_role;
 uint8_t st_main_campaign_feedback=255u;
-static uint8_t quest_return;
+uint8_t st_main_quest_return;
 #ifdef ST_ACHIEVEMENT_REVIEW
-static uint8_t legacy_return;
+uint8_t st_main_legacy_return;
 #endif
 uint8_t st_main_quest_cursor;
 uint8_t st_main_quest_count;
 uint8_t st_main_quest_id;
+uint8_t st_main_quest_map_return;
 uint8_t st_main_news_index;
 uint8_t st_main_news_feedback;
 uint8_t st_main_flight_option;
@@ -460,6 +461,7 @@ static void resolve_encounter_action(uint8_t act){
 /* Both port map shortcuts preserve the current hub selection and
  * revalidate the remembered normal destination against current fuel. */
 static void enter_port_map(uint8_t local){
+    st_main_quest_map_return=0u;
     st_main_page=PAGE_MAP;st_main_jump_mode=0u;st_main_map_local=local;st_map_view_reset();
     if(!route_target(st_main_game.current,st_main_target)){st_main_target=st_main_game.current;choose_target(1);}
 }
@@ -744,7 +746,7 @@ static void press(uint8_t key){
     if(st_main_page==PAGE_CAREER || st_main_page==PAGE_RETIRE){
         if(key & J_B)st_main_page=st_main_page==PAGE_CAREER ? PAGE_HUB : PAGE_CAREER;
         else if(st_main_page==PAGE_CAREER && (key & J_RIGHT))st_main_page=PAGE_STATS;
-        else if(st_main_page==PAGE_CAREER && (key & J_SELECT)){quest_return=st_main_page;st_main_quest_cursor=0u;st_main_page=PAGE_QUEST_LOG;}
+        else if(st_main_page==PAGE_CAREER && (key & J_SELECT)){st_main_quest_return=st_main_page;st_main_quest_cursor=0u;st_main_page=PAGE_QUEST_LOG;}
         else if(key & J_A){
             if(st_main_page==PAGE_CAREER)st_main_page=PAGE_RETIRE;
             else if(st_career_finish(&st_main_game,&st_main_scores,ST_CAREER_RETIRED)){
@@ -853,7 +855,7 @@ static void press_flight(uint8_t key){
         }
     }else if(st_main_page==PAGE_PORT_REPORT){
         if(key & J_B)st_main_page=PAGE_HUB;
-        else if(key & J_RIGHT){quest_return=st_main_page;st_main_quest_cursor=0u;st_main_page=PAGE_QUEST_LOG;}
+        else if(key & J_RIGHT){st_main_quest_return=st_main_page;st_main_quest_cursor=0u;st_main_page=PAGE_QUEST_LOG;}
         else if(key & J_UP){st_main_flight_option=0u;st_main_page=PAGE_FLIGHT_OPTIONS;}
         else if(key & J_SELECT){
             st_main_news_index=0u;st_main_news_feedback=ST_TRADE_NONE;st_main_page=PAGE_NEWS;
@@ -917,7 +919,7 @@ static void press_flight(uint8_t key){
 #ifdef ST_ACHIEVEMENT_REVIEW
         if(key==J_SELECT && st_main_game.news_paid && st_ach_live_legacy_available(&st_main_game,1u)){
             if(st_ach_live_legacy_open(&st_main_game,1u))mark_dirty();
-            legacy_return=PAGE_NEWS;st_main_page=PAGE_LEGACY;draw();return;
+            st_main_legacy_return=PAGE_NEWS;st_main_page=PAGE_LEGACY;draw();return;
         }
 #endif
         action=st_news_input(&st_main_game,key,&st_main_news_index,&st_main_news_feedback);
@@ -930,7 +932,7 @@ static void press_flight(uint8_t key){
         else if(action==ST_NEWS_INPUT_TURN){st_audio_play(ST_AUDIO_PAPER);st_news_turn();}
 #ifdef ST_ACHIEVEMENT_REVIEW
     }else if(st_main_page==PAGE_LEGACY){
-        if(key & J_B)st_main_page=legacy_return;
+        if(key & J_B)st_main_page=st_main_legacy_return;
         else if(key==J_A && st_ach_live_legacy_action(&st_main_game)){
             /* Filing may have removed the last card on the current page. */
             st_main_quest_cursor=0u;
@@ -939,29 +941,7 @@ static void press_flight(uint8_t key){
         }
 #endif
     }else if(st_main_page==PAGE_QUEST_LOG){
-        uint8_t previous=st_main_quest_cursor;
-#ifdef ST_ACHIEVEMENT_REVIEW
-        if(key==J_LEFT && st_ach_live_legacy_available(&st_main_game,0u)){
-            legacy_return=PAGE_QUEST_LOG;st_main_page=PAGE_LEGACY;draw();return;
-        }
-#endif
-        if(key & J_B)st_main_page=quest_return;
-        else if(key & J_SELECT){st_main_track_cursor=0u;st_main_page=PAGE_TRACK;}
-        else if((key & J_UP) && st_main_quest_cursor)st_main_quest_cursor--;
-        else if((key & J_DOWN) && st_main_quest_cursor+1u<st_main_quest_count)st_main_quest_cursor++;
-        else if((key & J_A) && st_main_quest_id){
-            /* Different objectives can name the same world. Only A on the
-             * saved objective clears tracking; another card replaces it. */
-            st_main_game.career_extension[ST_QUEST_PIN_BYTE]=
-                st_main_game.career_extension[ST_QUEST_PIN_BYTE]==st_main_quest_id?ST_QUEST_PIN_NONE:st_main_quest_id;
-            st_main_tracked_world=st_map_pinned_world(&st_main_game);
-            st_audio_play(st_main_tracked_world==ST_SYSTEMS?ST_AUDIO_UNTRACK:ST_AUDIO_TRACK);
-            ST_PRECACHE_VALIDATE();
-        }else return;
-        if(st_main_page==PAGE_QUEST_LOG){
-            st_main_quest_id=st_update_campaign_log(&st_main_game,previous,st_main_quest_cursor);
-            return;
-        }
+        st_main_quest_key(key);return;
     }else if(st_main_page==PAGE_TRACK){
         uint8_t prior=st_main_tracked_world,previous=st_main_track_cursor;
         if(st_tracking_key(&st_main_game,key,&st_main_track_cursor,&st_main_tracked_world)){
@@ -1132,7 +1112,8 @@ static void press_trade_and_travel(uint8_t key){
         uint8_t previous_target=st_main_target,previous_mode=st_main_jump_mode;
         if(key & J_B){
             if(st_main_map_local)st_hide_local_chart();
-            st_main_page=PAGE_HUB;st_main_jump_mode=st_main_map_local=0u;
+            st_main_page=st_main_quest_map_return?PAGE_QUEST_LOG:PAGE_HUB;
+            st_main_jump_mode=st_main_map_local=0u;
         }
         else if((key & J_START) && !st_main_jump_mode){
             if(st_main_map_local)st_hide_local_chart();

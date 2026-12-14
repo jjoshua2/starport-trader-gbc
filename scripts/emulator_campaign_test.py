@@ -13,6 +13,7 @@ from emulator_interrupted_save import BANK, cartridge
 from emulator_menu_clear_latency import planes, pixels
 from profile_startup import symbols
 from generate_encounter_tiles import SPECIALS
+from emulator_defeat_test import quest_page_summary
 
 
 def check_final_flight(rom, planner, out):
@@ -719,10 +720,10 @@ def assert_quest_panel(p,rows):
     attrs=event_attributes(p)
     assert attrs[0]==bytes([1])*20 and attrs[16]==bytes([2])*20
     assert attrs[1]==bytes([10])*14+bytes([8])*6
-    assert attrs[2]==bytes([10])*20 and attrs[15]==bytes([9])*20
+    assert attrs[2]==bytes([10])*20 and attrs[15]==bytes([9])*7+bytes([10])*5+bytes([9])*8
     assert attrs[17]==bytes([6])*20
     assert p.memory[0,0x9800+32*17+14]==96
-    count=re.fullmatch(r"Page \d+/\d+  (\d+) (quests?)",rows[15])
+    count=re.fullmatch(r"Page \d+/\d+  (\d+) (quests?)",quest_page_summary(rows))
     assert count and count[2]==("quest" if count[1]=="1" else "quests"),rows
     assert rows[17] in ("A: Track B: Back","A: Untrack B: Back","B: Back"),rows
     def pattern(tile,bank=0):
@@ -927,7 +928,7 @@ def check_quest_pagination(build_rom, planner, out):
             assert rows[row].endswith(expected),(label,expected,rows[row])
         first=screen_lines(p)
         assert assert_quest_panel(p,first)==3
-        assert first[15]=="Page 1/3  9 quests",first
+        assert quest_page_summary(first)=="Page 1/3  9 quests",first
         for label,target in (("Claim moon at Utopia","Utopia"),("Antidote to Japori","Japori"),
                              ("Jarek to Devidia","Devidia"),("Gemulon: get reward","Gemulon")):
             check_distance(first,label,target)
@@ -947,11 +948,11 @@ def check_quest_pagination(build_rom, planner, out):
             press(p,"down")
             rows=screen_lines(p)
             assert assert_quest_panel(p,rows)==y
-            assert rows[1].endswith("Nav:All") and rows[15]==first[15],rows
+            assert rows[1].endswith("Nav:All") and quest_page_summary(rows)==quest_page_summary(first),rows
         press(p,"down")
         second=screen_lines(p)
         assert assert_quest_panel(p,second)==3
-        assert second[15]=="Page 2/3  9 quests",second
+        assert quest_page_summary(second)=="Page 2/3  9 quests",second
         for label,target in (("Nix: claim laser","Nix"),("Acamar: get reward","Acamar"),
                              ("Zalkon: get reward","Zalkon")):
             check_distance(second,label,target)
@@ -984,7 +985,7 @@ def check_quest_pagination(build_rom, planner, out):
         third=screen_lines(p)
         third_display=planes(p),pixels(p)
         assert assert_quest_panel(p,third)==3
-        assert third[15]=="Page 3/3  9 quests" and "Singularity ready" in third
+        assert quest_page_summary(third)=="Page 3/3  9 quests" and "Singularity ready" in third
         # The short page must clear all three unused cards and their colors.
         for plane in planes(p):
             for y in range(6,15):
@@ -993,7 +994,7 @@ def check_quest_pagination(build_rom, planner, out):
         quest_tap(p,"down",blocked=True)
         assert screen_lines(p)==third
         press(p,"up");assert assert_quest_panel(p,screen_lines(p))==12
-        assert screen_lines(p)[15]=="Page 2/3  9 quests"
+        assert quest_page_summary(screen_lines(p))=="Page 2/3  9 quests"
         press(p,"b");press(p,"right")
         assert screen_lines(p)==first
         first_display=planes(p),pixels(p)
@@ -1040,13 +1041,13 @@ def check_quest_pagination_extra(build_rom,planner,out):
             press(p,"select");report=screen_lines(p)
             press(p,"right")
             first=screen_lines(p);first_display=planes(p),pixels(p)
-            assert first[15]=="Page 1/3  10 quests" and first[9]=="Find Prof. Berger",first
+            assert quest_page_summary(first)=="Page 1/3  10 quests" and first[9]=="Find Prof. Berger",first
             selected=[]
             for cursor in range(10):
                 if cursor:press(p,"down")
                 rows=screen_lines(p)
                 y=assert_quest_panel(p,rows)
-                assert y==3+3*(cursor%4) and rows[15]==f"Page {1+cursor//4}/3  10 quests"
+                assert y==3+3*(cursor%4) and quest_page_summary(rows)==f"Page {1+cursor//4}/3  10 quests"
                 selected.append(rows[y])
             assert len(set(selected))==10,selected
             third=screen_lines(p);third_display=planes(p),pixels(p)

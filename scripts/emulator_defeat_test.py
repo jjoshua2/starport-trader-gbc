@@ -519,10 +519,19 @@ def packed_quest_header_ready(p):
                            (2,200,bytes([10])*20),
                            (15,220,bytes([9])*20)):
         off=0x9800+32*row
+        actual=bytes(p.memory[1,off:off+20])
+        allowed=(attrs,bytes([9])*7+bytes([10])*5+bytes([9])*8) if row==15 else (attrs,)
         if (bytes(p.memory[0,off:off+20])!=bytes(range(base,base+20)) or
-                bytes(p.memory[1,off:off+20])!=attrs):
+                actual not in allowed):
             return False
     return True
+
+
+def quest_page_summary(rows):
+    """Keep page/count assertions separate from the exact optional map cue."""
+    match=re.fullmatch(r"(Page \d+/\d+)(?: R:Map)?  (\d+ quests?)",rows[15])
+    assert match,rows
+    return match[1]+"  "+match[2]
 
 
 def dry_dock_rows(p, rows):
@@ -636,7 +645,11 @@ def screen_lines(emulator):
         rows[0]=read_console_span(emulator,0,5,9,preview=preview)
         rows[1]=packed_quest_span(emulator,1,0,14,180)+" "+packed_quest_span(emulator,1,14,6,194)
         rows[2]=packed_quest_span(emulator,2,0,20,200)
-        rows[15]=packed_quest_span(emulator,15,0,13,220)+"  "+packed_quest_span(emulator,15,13,7,233)
+        # The cue owns its own six-pixel glyph alignment at tile column 7.
+        # Decode all three physical spans; old ROMs have an empty cue span.
+        page=packed_quest_span(emulator,15,0,7,220)
+        cue=packed_quest_span(emulator,15,7,5,227)
+        rows[15]=page+(" "+cue if cue else "")+"  "+packed_quest_span(emulator,15,13,7,233)
         for y in range(3,15,3):
             base=192+12*((y-3)//3)
             text_base=15*(y-3)

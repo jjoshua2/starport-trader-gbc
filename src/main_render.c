@@ -128,6 +128,11 @@ void st_main_draw(void) ST_MAIN_BANKED {
     uint8_t terminal_resident=market_terminal_resident;
     market_terminal_resident=0u;
 #endif
+    /* Keep the originating quest card only while reviewing its map and
+     * voyage. Travel, title, load/new career and every other exit end it.
+     * This precedes all renderer early returns, including arrival art. */
+    if(st_main_page!=PAGE_MAP && st_main_page!=PAGE_WARP && st_main_page!=PAGE_AVERAGE)
+        st_main_quest_map_return=0u;
     /* Resolve after Continue and mission transitions. During an encounter
      * the destination can be temporarily unavailable, so retain its ID. */
     if(st_main_page==PAGE_HUB || st_main_page==PAGE_QUEST_LOG || st_main_page==PAGE_MAP){
