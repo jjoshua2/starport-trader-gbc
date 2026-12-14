@@ -27,8 +27,9 @@ for before_type,before_name,after_type,after_name,count in (
  ("GADGET","Gadgettype","STGadgetType","st_gadgets",6)):
  a=table(source,before_type,before_name);b=table(adapted if before_type in ("TRADEITEM","POLITICS") else ship_data,after_type,after_name)
  if before_type=="GADGET":
-  # The review-only addition follows all six original, save-stable IDs.
-  assert b[count:]==[("Smuggler's hold",[20000,5,0])]
+  # NG+ equipment follows all six original, save-stable IDs.
+  assert b[count:]==[("Smuggler's hold",[20000,5,0]),("Survey array",[800,0,0]),
+                      ("Rescue cradle",[900,0,0]),("Salvage rig",[1200,0,0])]
   b=b[:count]
  assert len(a)==len(b)==count
  for (name,original),(new_name,new) in zip(a,b):

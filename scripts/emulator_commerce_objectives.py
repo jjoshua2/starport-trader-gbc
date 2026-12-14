@@ -6,6 +6,7 @@ current save codec and real controls. No live game, ROM or SRAM patching.
 The optional integrated Legacy input is the existing core-review fixture.
 """
 # SPDX-License-Identifier: GPL-2.0-or-later
+from emulator_wram import game_bytes
 import argparse
 from contextlib import contextmanager
 import hashlib
@@ -40,7 +41,6 @@ class Session:
         self.sram = fixture
         self.game = self.api("--departure-game", fixture[:BANK])
         self.address = self.names["st_main_game"][1]
-        assert 0xc000 <= self.address < self.address + len(self.game) <= 0xd000
         self.p = boot(local)
         self.record = {"fixture_sha256": digest(fixture), "captures": [], "metrics": {}, "checks": []}
         self.calls = []
@@ -62,7 +62,7 @@ class Session:
         return self.p.memory[1, address] if address >= 0xd000 else self.p.memory[address]
 
     def live(self):
-        return bytes(self.p.memory[self.address:self.address + len(self.game)])
+        return game_bytes(self.p, self.address, len(self.game))
 
     def check(self):
         assert self.live() == self.game, "Passive input changed complete game/RNG"

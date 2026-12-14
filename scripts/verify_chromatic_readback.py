@@ -50,7 +50,7 @@ def verify_package(package):
     require(checksum == int.from_bytes(rom[0x14e:0x150], "big"), "Invalid cartridge global checksum")
     identity = {"source_commit": commit, "rom_name": name, "rom_sha256": sha(rom),
                 "source_zip_sha256": sha(source), "rom_bytes": len(rom)}
-    if name == REVIEW_ROM:
+    if name == REVIEW_ROM or (package / "review-build.json").is_file():
         raw = (package / "review-build.json").read_bytes()
         metadata = json.loads(raw)
         require(isinstance(metadata, dict) and metadata.get("source_commit") == commit
@@ -77,14 +77,16 @@ def verify_acceptance_record(identity, path):
     selected = evidence.get("achievement_review") if review else evidence
     require(isinstance(selected, dict), "Missing integrated review evidence")
     keys = ["rom_sha256", "source_zip_sha256"]
-    if review:
+    unified = evidence.get("profile") == "unified"
+    if unified or review or "review_build_sha256" in identity:
+        require("review_build_sha256" in identity, "Missing cartridge metadata")
         keys.append("review_build_sha256")
     for key in keys:
         require(selected.get(key) == identity[key], f"Acceptance record {key} mismatch")
     required = {"build", "bank", "encounter", "score", "stress",
                 "generation", "coverage", "startup"}
     # Historical ordinary-only checkpoints have eight workflows.
-    if "achievement_review" in evidence:
+    if unified or "achievement_review" in evidence or "review_build_sha256" in identity:
         required.add("achievements")
     workflows = evidence.get("passed_workflows")
     require(isinstance(workflows, list) and len(workflows) == len(required)

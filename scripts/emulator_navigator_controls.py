@@ -8,6 +8,7 @@ only row 17 and the chart's two new, independently verified BG0 cap patterns.
 All other map cells, attributes, tile patterns, native pixels and OAM match.
 """
 # SPDX-License-Identifier: GPL-2.0-or-later
+from emulator_wram import game_bytes
 import argparse
 from contextlib import contextmanager
 import hashlib
@@ -68,8 +69,7 @@ class Controls:
 
     def unchanged(self):
         address = self.names["st_main_game"][1]
-        assert 0xc000 <= address < address + len(self.game) <= 0xd000
-        assert bytes(self.p.memory[address:address + len(self.game)]) == self.game, "Game/RNG changed"
+        assert game_bytes(self.p, address, len(self.game)) == self.game, "Game/RNG changed"
         assert cartridge(self.p) == self.raw, "Navigation wrote one of the four SRAM banks"
         assert_speed(self.p)
         assert (self.p.memory[0xff70] & 7) <= 1 and not self.p.memory[0xff4f] & 1

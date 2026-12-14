@@ -8,7 +8,8 @@ import subprocess
 import zipfile
 
 PREFIX = "starport-trader-source/"
-PAYLOADS = ("starport-trader.gbc", "source.zip")
+GAME_ROM = "starport-trader.gbc"
+PAYLOADS = (GAME_ROM, "source.zip")
 REVIEW_ROM = "starport-trader-achievement-review.gbc"
 
 

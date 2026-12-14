@@ -5,6 +5,7 @@ The fixtures use each cartridge's production codec. Input is controller-only;
 symbols provide read-only full-game/call observations, never memory injection.
 """
 # SPDX-License-Identifier: GPL-2.0-or-later
+from emulator_wram import game_bytes
 import argparse
 from collections import Counter
 import hashlib
@@ -113,7 +114,6 @@ class Check:
         saved = self.command("game", payload[:8192])
         meta = self.state(saved)
         assert len(saved) == meta["game_bytes"]
-        assert 0xc000 <= self.address < self.address + len(saved) <= 0xd000
         with TemporaryDirectory(prefix="starport-enc-guidance-") as temp:
             local = Path(temp) / "contact.gbc"
             shutil.copyfile(self.rom, local)
@@ -126,7 +126,7 @@ class Check:
                 calls["action"] += 1
 
             def game():
-                return bytes(p.memory[self.address:self.address + len(saved)])
+                return game_bytes(p, self.address, len(saved))
 
             def value(symbol):
                 return p.memory[self.names[symbol][1]]
@@ -363,7 +363,7 @@ class Check:
                 expected = saved
                 for _ in range(rounds):
                     expected = self.command("apply-2", expected)
-                assert bytes(p.memory[self.address:self.address + len(saved)]) == expected, (mode, "Stop failed full-game rollback")
+                assert game_bytes(p, self.address, len(saved)) == expected, (mode, "Stop failed full-game rollback")
                 p.screen.image.save(self.output / f"auto-{mode}-stopped.png")
                 self.results.append({"cadence": mode, "frames": intervals})
                 print("PASS:", mode, "manual one round, automatic intervals", intervals, "B stops without saving", flush=True)

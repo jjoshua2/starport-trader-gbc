@@ -39,10 +39,8 @@ jobs:
     uses: ./.github/workflows/host-coverage.yml
   startup:
     uses: ./.github/workflows/startup-parity.yml
-  achievements:
-    uses: ./.github/workflows/achievement-lab.yml
   acceptance:
-    needs: [build, bank, encounter, score, stress, generation, coverage, startup, achievements]
+    needs: [build, bank, encounter, score, stress, generation, coverage, startup]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -64,10 +62,6 @@ jobs:
           path: build/accepted-linker
       - uses: actions/download-artifact@v4
         with:
-          name: starport-trader-achievement-review-tested-gbc
-          path: build/accepted-review
-      - uses: actions/download-artifact@v4
-        with:
           name: integrated-achievement-native-screens-double
           path: build/accepted-review-evidence
       - uses: actions/setup-python@v5
@@ -82,17 +76,12 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           python3 scripts/verify_release_package.py build/accepted-package --rom build/accepted-package/starport-trader.gbc --commit "$GITHUB_SHA"
           python3 scripts/validate_gbc_header.py build/accepted-package/starport-trader.gbc
-          python3 scripts/verify_release_package.py build/accepted-review --rom build/accepted-review/starport-trader-achievement-review.gbc --rom-name starport-trader-achievement-review.gbc --commit "$GITHUB_SHA"
-          python3 scripts/validate_gbc_header.py build/accepted-review/starport-trader-achievement-review.gbc
           mkdir -p build/acceptance
-          python3 scripts/verify_visual_evidence.py --rom build/accepted-package/starport-trader.gbc --atlas build/accepted-atlas --captures build/accepted-captures --linker build/accepted-linker --commit "$GITHUB_SHA" --output build/acceptance/visual-evidence.json
+          python3 scripts/verify_visual_evidence.py --reference-identity build/accepted-atlas/verified-evidence.json --atlas build/accepted-atlas --captures build/accepted-captures --linker build/accepted-linker --commit "$GITHUB_SHA" --output build/acceptance/visual-evidence.json
           cmp build/accepted-atlas/verified-evidence.json build/acceptance/visual-evidence.json
-          cp build/accepted-linker/rom-bank-budget.json build/acceptance/
-          python3 scripts/write_acceptance_record.py build/accepted-package build/accepted-atlas build/acceptance "$GITHUB_SHA" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            build/accepted-review build/accepted-review-evidence
-          for package in build/accepted-package build/accepted-review; do
-            python3 scripts/verify_chromatic_readback.py "$package" --preflight --acceptance-record build/acceptance/software-acceptance.json
-          done
+          cp build/accepted-package/rom-bank-budget.json build/acceptance/
+          python3 scripts/write_acceptance_record.py build/accepted-package build/accepted-atlas build/acceptance "$GITHUB_SHA" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" build/accepted-review-evidence
+          python3 scripts/verify_chromatic_readback.py build/accepted-package --preflight --acceptance-record build/acceptance/software-acceptance.json
           cat build/acceptance/software-acceptance.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:

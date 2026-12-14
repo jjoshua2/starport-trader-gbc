@@ -29,6 +29,12 @@ void st_refresh_setup_limits(void) ST_MAIN_BANKED {
     for(i=0u;i<4u;i++)total+=st_main_setup_skills[i];
     if(total>st_main_setup_budget)memset(st_main_setup_skills,5,sizeof(st_main_setup_skills));
 }
+/* Commit resets the next editor, never a canceled edit or the live game.
+ * Extra points and challenge rules require an explicit choice each career. */
+void st_setup_next_captain(void) ST_MAIN_BANKED {
+    st_main_setup_choice=st_main_setup_scenario=st_main_setup_selection=0u;
+    memset(st_main_setup_skills,5,sizeof(st_main_setup_skills));
+}
 uint8_t st_setup_valid(void) ST_MAIN_BANKED {
     uint8_t i,total=0u;
     for(i=0u;i<4u;i++)total+=st_main_setup_skills[i];
@@ -169,7 +175,7 @@ void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selected,u
     text_row(5u,text,0u,1u);
     for(i=0u;i<6u;i++)setup_label(skills,difficulty,i,selected);
     setup_summary(remaining);setup_help(selected);
-    text_row(16u,"Up/Dn Pick L/R Edit",ST_UI_INFO,1u);
+    text_row(16u,st_main_setup_choices==1u?"Up/Dn Pick L/R Edit":"Frontier: Rule + SEL",ST_UI_INFO,1u);
 }
 /* Same-page edits touch only labels, gauges, summary and help. No art/font
  * upload, animation, full clear, new persistent RAM or save change. */

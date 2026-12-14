@@ -211,12 +211,11 @@ $(ROM).build-config: FORCE_ROM_CONFIG
 	@printf '%s\n' "$(LCC)" $(GBC_CPPFLAGS) -Wm-yo$(ROM_BANKS) > "$@.tmp"
 	@if cmp -s "$@.tmp" "$@"; then rm "$@.tmp"; else mv -f "$@.tmp" "$@"; fi
 $(ROM): $(ROM).build-config scripts/build_gbc.py Makefile
-# Actual title/career/menu and SRAM integration review build. Never silently
-# enable the incomplete achievement event wiring in the ordinary game.
-ifeq ($(ACHIEVEMENT_REVIEW),1)
-ifneq ($(ROM_BANKS),256)
-$(error ACHIEVEMENT_REVIEW requires ROM_BANKS=256)
-endif
+# One player cartridge. Classic, NG+ and Frontier share the profile and ROM.
+# Pre-expansion planners and A/B benchmarks use the old layout as an oracle
+# only. Smaller probe cartridges cannot contain the complete bank set.
+CLASSIC_REFERENCE ?= $(if $(filter test-% profile-%,$(MAKECMDGOALS)),1,0)
+ifeq ($(ROM_BANKS):$(CLASSIC_REFERENCE),256:0)
 override GBC_CPPFLAGS += -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW
 # Separate data banks for the two sets of five 160x48 panoramas.
 # These temporary C sources are compiled directly into the review ROM.

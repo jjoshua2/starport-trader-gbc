@@ -8,6 +8,7 @@ old-copy cold recovery and a successful retry are checked independently.
 These injected failures are not physical-cartridge power-failure evidence.
 """
 # SPDX-License-Identifier: GPL-2.0-or-later
+from emulator_wram import game_bytes
 import argparse
 import hashlib
 import json
@@ -86,7 +87,6 @@ def run(args, case):
     game = api("game", original[:BANK])
     names = symbols(args.rom.with_suffix(".noi"))
     address = names["st_main_game"][1]
-    assert 0xc000 <= address < address + len(game) <= 0xd000
     size = stride(original[:BANK])
     index, seq = newest(original[:BANK], size)
     good = slice(index * size, (index + 1) * size)
@@ -101,7 +101,7 @@ def run(args, case):
         p = boot(local)
 
         def live(emulator=p):
-            return bytes(emulator.memory[address:address + len(game)])
+            return game_bytes(emulator, address, len(game))
 
         def value(name):
             pos = names["st_main_" + name][1]

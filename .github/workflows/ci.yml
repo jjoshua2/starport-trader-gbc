@@ -12,6 +12,8 @@ concurrency:
   group: starport-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  cartridge:
+    uses: ./.github/workflows/achievement-lab.yml
   combined-ui-native-review:
     uses: ./.github/workflows/all-ui-review.yml
   host-unit-tests:
@@ -36,7 +38,7 @@ jobs:
       - name: Verify original economic data values
         run: make reference-check
   gbc-build:
-    name: GBDK-2020 v4.6.0 ROM build
+    name: Classic regression and comparison atlas
     runs-on: ubuntu-latest
     env:
       ST_TEST_ALWAYS_DOUBLE_SPEED: '1'
@@ -83,7 +85,7 @@ jobs:
           python-version: '3.12'
       - name: Install headless Game Boy Color emulator
         run: python -m pip install 'pyboy==2.9.0' 'pillow==13.0.0'
-      - name: Require the integrated chart renderer in the ordinary production ROM
+      - name: Require the integrated chart renderer in the Classic reference
         run: |
           PYTHONPATH=scripts python - <<'PY'
           from pathlib import Path
@@ -291,24 +293,6 @@ jobs:
         with:
           name: starport-trader-visual-atlas
           path: build/visual-atlas/
-          if-no-files-found: error
-      - name: Package tested ROM and matching GPL source
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p build/distribution
-          cp build/starport-trader-preview.gbc build/distribution/starport-trader.gbc
-          git archive --format=zip --prefix=starport-trader-source/ --output=build/distribution/source.zip HEAD
-          cp LICENSE build/distribution/LICENSE
-          git rev-parse HEAD > build/distribution/source-commit.txt
-          printf '%s\n' 'Pre-v1 tested build; physical Chromatic verification and v1 acceptance pending.' > build/distribution/STATUS.txt
-          (cd build/distribution && sha256sum starport-trader.gbc source.zip > SHA256SUMS)
-      - name: Independently verify tested release bundle
-        run: python3 scripts/verify_release_package.py build/distribution --rom build/starport-trader-preview.gbc --commit HEAD
-      - uses: actions/upload-artifact@v4
-        with:
-          name: starport-trader-tested-gbc
-          path: build/distribution/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: failure()

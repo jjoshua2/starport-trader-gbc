@@ -9,6 +9,7 @@ All drill, retry, cancel, browser and later career-save actions use controls.
 Other hooks only observe calls, arguments and achievement cues. PCM/audio
 rendering and physical cartridge power failures are outside this regression.
 """
+from emulator_wram import game_bytes
 import argparse
 from collections import Counter
 import json
@@ -187,8 +188,7 @@ class Run:
     def game(self):
         address = self.names["st_main_game"][1]
         length = self.record["game_bytes"]
-        assert 0xC000 <= address < address + length <= 0xD000
-        return bytes(self.p.memory[address:address + length])
+        return game_bytes(self.p, address, length)
 
     def capture(self, name, p=None):
         p = p or self.p

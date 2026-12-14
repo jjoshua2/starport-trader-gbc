@@ -14,10 +14,10 @@ import subprocess
 import tempfile
 
 from inspect_sram import BANK, HEADER, inspect_dump
-from verify_release_package import REVIEW_ROM, git, require, verify
+from verify_release_package import GAME_ROM, git, require, verify
 
 REQUIRED = {
-    "st_ach_live_browse", "st_ach_live_create_mode", "st_draw_challenge_brief",
+    "st_front_begin", "st_front_act", "st_front_draw", "st_ach_live_browse", "st_ach_live_create_mode", "st_draw_challenge_brief",
     "st_draw_explore", "st_sram_save_achievement_profile",
 }
 
@@ -66,7 +66,7 @@ def save_budget(raw, expected_schema):
 
 def capture_hashes(captures):
     # Only native controller runs belong here. The core fixture has no gallery.
-    required = {"integrated-menu.png", "integrated-trade-unlock.png", "legacy-contract-offer.png",
+    required = {"mastery.png", "sector.png", "accord.png", "broadside.png", "integrated-menu.png", "integrated-trade-unlock.png", "legacy-contract-offer.png",
                 "legacy-contract-paid.png", "legacy-lifetime.png", "ng-challenge-ranking.png",
                 "ng-impossible-plus-ranking.png", "ng-result-restored.png"}
     hashes = {p.name: sha(p.read_bytes()) for p in sorted(captures.glob("*.png"))}
@@ -94,26 +94,26 @@ def package(rom, tested_sha, ram, output, captures, commit="HEAD"):
     with tempfile.TemporaryDirectory(prefix=".achievement-review-", dir=output.parent) as tmp:
         stage = Path(tmp) / "package"
         stage.mkdir()
-        shutil.copyfile(rom, stage / REVIEW_ROM)
+        shutil.copyfile(rom, stage / GAME_ROM)
         subprocess.run(["git", "archive", "--format=zip", "--prefix=starport-trader-source/",
                         "--output=" + str(stage / "source.zip"), source_commit], check=True)
         (stage / "LICENSE").write_bytes(git("show", source_commit + ":LICENSE"))
         (stage / "source-commit.txt").write_text(source_commit + "\n")
         (stage / "SHA256SUMS").write_text("".join(
             f"{sha((stage / name).read_bytes())}  {name}\n"
-            for name in (REVIEW_ROM, "source.zip")))
+            for name in (GAME_ROM, "source.zip")))
         (stage / "STATUS.txt").write_text(
-            "Experimental achievement/NG+ review cartridge; not an accepted v1 release.\n"
+            "Starport Trader pre-v1. Start in Classic. After winning a moon, use Rule + Select for Frontier.\n"
             "Native integrated controller tests passed on this ROM at production CGB double speed.\n"
             "Physical Chromatic testing, visual approval and balance acceptance remain pending.\n"
             "Use a new emulator save or backed-up disposable compatible cartridge.\n"
-            f"Review save schema {budget['schema']:#06x} is incompatible with ordinary preview saves.\n"
+            f"Save schema {budget['schema']:#06x} is incompatible with ordinary preview saves.\n"
             "No fixture SRAM is included. Do not replace or reuse an existing save.\n"
-            "Rebuild from source with GBDK 4.6.0: make ACHIEVEMENT_REVIEW=1 CLOCK_POLICY=double "
-            "ROM=build/achievement-integrated-review.gbc\n")
+            "Rebuild from source with GBDK 4.6.0: make CLOCK_POLICY=double "
+            "ROM=build/starport-trader-preview.gbc\n")
         (stage / "review-build.json").write_text(json.dumps({
             "source_commit": source_commit, "rom_sha256": tested_sha,
-            "clock_policy": "double", "profile": "achievement-review", "hardware_verified": False,
+            "clock_policy": "double", "profile": "unified", "hardware_verified": False,
             "capture_sha256": capture_hashes(captures),
             "visual_quality_accepted": False, "review_symbols": symbols, "save_budget": budget,
         }, indent=2) + "\n")
@@ -124,7 +124,7 @@ def package(rom, tested_sha, ram, output, captures, commit="HEAD"):
         for name, symbol in symbols.items():
             require(symbol["address"] < 0x4000 + rows[symbol["bank"]]["code_bytes"],
                     f"Review symbol outside linked code: {name}")
-        verify(stage, rom, source_commit, REVIEW_ROM)
+        verify(stage, rom, source_commit, GAME_ROM)
         stage.rename(output)
     print(f"PASS: exact native review cartridge package; schema {budget['schema']:#06x}, "
           f"record {budget['record_bytes']} B, no SRAM distributed")

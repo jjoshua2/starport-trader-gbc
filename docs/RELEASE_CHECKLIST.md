@@ -2,7 +2,7 @@
 
 The checkpoint records below describe exact historical builds. For the current
 candidate, use the successful aggregate acceptance artifacts for that revision,
-including its ROM hashes, matching source and native captures. The screen and
+including its ROM hash, matching source and native captures. The screen and
 state inventory is a coverage map; it does not select a public release or
 replace the physical checks below.
 
@@ -78,11 +78,15 @@ The December 3, 2026 software-accepted playtest checkpoint is merged main `5874e
 
 Use the package's **tested merge SHA**, not the different but tree-identical main commit, when matching the acceptance record. The December 12 record above is a later historical snapshot; current candidate selection uses the exact-revision evidence below. This is a faithful corrected edition, not a Palm emulator or bit-identical RNG clone. Neither the experimental permanent-double-speed branch nor the opt-in moon finale is in this checkpoint; later runtime changes require exact combined acceptance again. No physical acceptance or public v1 release is implied.
 
-## Candidate evidence for both cartridges
+## Candidate evidence for the game cartridge
 
-- Run **V1 software acceptance** on the selected revision. Check both package directories separately against its single `software-acceptance.json` using [the preflight instructions](CHROMATIC_TEST.md).
-- Match the ordinary ROM to its atlas. For NG+, review the production-clock screenshots in `integrated-achievement-native-screens-double` alongside the integrated package's `review-build.json`. The loading-only run is a separate control.
-- Use fresh, separate saves for the two builds. Neither the software record nor the review package selects the final public cartridge or freezes the save format.
+- Match `starport-trader-tested-gbc` to the software acceptance record from
+  the same run using the [preflight instructions](CHROMATIC_TEST.md).
+- Review the native screenshots in `integrated-achievement-native-screens-double`
+  against `review-build.json`. The historical Classic comparison atlas and
+  loading-only clock tests are diagnostics.
+- Confirm a new player gets Classic and a returning player can start another
+  20-point Classic career or choose Frontier in the same slot and ROM.
 
 ## Final screen pass
 
@@ -182,7 +186,7 @@ The [merchant](MERCHANT_OPENING.md), [bounty hunter](BOUNTY_HUNTER.md) and [pira
 - [x] #190 production Utopia finale and illustrated result. Paired ROMs verified the committed outcome, held input, A/B/Start skips, interrupted descent, Reduced Motion and unaffected retirement and defeat. Hardware remains unverified. Physical observations can be filed separately without holding visual work open.
 - [ ] On Chromatic, retire twice on the same difficulty and check first score and tie. Improve the score, reboot and reopen the result. Check another player starts fresh and a defeat shows no record (#447).
 - [x] Controller-only fresh-career retirement, defeat and moon victory, and cold-boot result/ranking restoration (#73).
-- [x] Four independent 8 KiB career banks on 32 KiB MBC5 SRAM; two CRC records per career, schema 19, semantic rollback, interrupted writes, power-cycle, rankings and permanent profile/NG+ reserves (no NG+ enabled). Physical readback remains unchecked.
+- [x] Four independent 8 KiB career banks on 32 KiB MBC5 SRAM; two CRC records per career, schema 0xAA1C, semantic rollback, interrupted writes, power-cycle, rankings and permanent profile/NG+ reserves (no NG+ enabled). Physical readback remains unchecked.
 - [x] Sub-two-second startup across measured seeds; #377: 32/32 starts below 2 s, mean 1.476 s, p95/max 1.524 s; resume 12f (200.9 ms), save 10f (167.4 ms). Normal gameplay is normal speed. 10,000-career stress evidence and directed generation audits are recorded in #126/#138.
 - [x] Visual software review (#171, #192). The 340 native captures match their 1× and 3× atlas cells across 14 required groups. Representative pages were also inspected at native size and enlarged. Rebuild the evidence against the release candidate.
 - [x] Wide combat (#156, #244). Verify the native tile bytes and both map planes outside the contact label, attack and retreat, shield and hull effects, 14/30/45-frame cadence, reduced motion, sprite limits and rollback.

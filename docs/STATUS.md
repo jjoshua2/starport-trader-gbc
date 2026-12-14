@@ -1,13 +1,14 @@
 # Starport Trader development status — December 14, 2026
 
-**Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Final cartridge selection, physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
+**Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
 
 ## Frontier (#496, #498–507)
 
 [The Broken Relay](FRONTIER.md) adds an optional four-charter campaign
-to the integrated NG+ build. See the guide for controls, unlocks, failure
-recovery, equipment and test commands. Use a fresh integrated preview
-save (0xAA1C). The standalone Classic cartridge remains on schema 19.
+to the same cartridge as Classic. Start in Classic with 20 points.
+A Utopia victory opens optional rules, bonus points and Frontier in that
+player slot. The next captain defaults to a 20-point Classic career.
+All modes share schema 0xAA1C. Schema 19 remains a regression fixture only.
 
 Measured against integrated main at `9ac347f9` with the production clock.
 ROM figures sum the link map's `_CODE*` and `_HOME` sections. Both images
@@ -15,7 +16,7 @@ are 4 MiB MBC5 cartridges with 32 KiB SRAM.
 
 | Measurement | Before | Frontier |
 | --- | ---: | ---: |
-| Linked code and ROM data | 902,058 B | 942,765 B |
+| Linked code and ROM data | 902,058 B | 942,830 B |
 | Static WRAM (`_DATA`) | 4,618 B | 4,738 B |
 | Heap start | 0xD2D4 | 0xD34C |
 | One CRC record | 3,471 B | 3,584 B |
@@ -44,7 +45,10 @@ balance still need hands-on evaluation.
 
 ## Candidate verification (#456; historical tracker #1)
 
-The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
+The default game build and the one distributed ROM cover all three modes.
+The acceptance record binds the tested cartridge, GPL source, native
+screens and bank report to the same revision. The Classic comparison
+atlas and benchmark images are regression evidence only.
 
 ## Interface audit follow-ups (#524–534)
 

@@ -235,10 +235,31 @@ class Expedition:
         self.finish("Frontier Shield")
 
 
+def first_career(rom):
+    p = boot(rom)
+    try:
+        open_title_menu(p)
+        press(p, "select")
+        rows = screen_lines(p)
+        assert "RULE: Classic" in rows and "Allocate 20 points" in rows, rows
+        assert not any("Frontier" in row for row in rows), rows
+        p.screen.image.save(OUT / "first-classic.png")
+        press(p, "up")
+        press(p, "up")
+        rows = screen_lines(p)
+        assert any(">ENGINEER:" in row for row in rows), rows
+        press(p, "a", 1400)
+        assert "Credits: 1000" in screen_lines(p), screen_lines(p)
+        print("PASS fresh profile starts Classic with 20 points and no selectable charter")
+    finally:
+        p.stop(save=False)
+
+
 def main(source, fixture):
     with TemporaryDirectory() as tmp:
         rom = Path(tmp) / "frontier.gbc"
         shutil.copyfile(source, rom)
+        first_career(rom)
         shutil.copyfile(fixture, str(rom) + ".ram")
         run = Expedition(rom)
         try:
@@ -250,6 +271,16 @@ def main(source, fixture):
             run.press("select", "up", "left", "left", "up", "select", "up")
             run.expect("Master of four", "Cleared / replay", "Best ")
             run.capture("mastery")
+            run.press("b")
+            run.expect(">RULE: Classic", "Used: 20/22", "Frontier: Rule + SEL")
+            run.capture("classic-return")
+            run.press("a", "a")
+            run.expect("START A NEW CAREER")
+            run.press("a", wait=1400)
+            run.expect("Credits: 1000", "SELECT: PORT INFO")
+            run.reboot()
+            run.expect("Credits: 1000", "SELECT: PORT INFO")
+            print("PASS voluntary 20-point Classic after all four charters, same cartridge and slot")
             assert run.others == run.neighbors()
             for label, values in run.timings.items():
                 print(label, len(values), "samples, frames", min(values), "to", max(values))

@@ -7,6 +7,7 @@ Candidate acceptance compares that route with five actual controller presses,
 then checks complete prices, navigation modes, eligibility and warning scope.
 No live game, controller, WRAM or SRAM state is patched.
 """
+from emulator_wram import game_bytes
 import argparse
 from contextlib import contextmanager
 import hashlib
@@ -65,8 +66,7 @@ class Browse:
         preference = (self.oracle["preferences"] & ~256) | (256 if self.mode else 0)
         expected[at:at + 2] = preference.to_bytes(2, "little")
         address = self.names["st_main_game"][1]
-        assert 0xc000 <= address < address + len(expected) <= 0xd000
-        assert bytes(self.p.memory[address:address + len(expected)]) == expected, "Browsing changed game/RNG"
+        assert game_bytes(self.p, address, len(expected)) == expected, "Browsing changed game/RNG"
         assert cartridge(self.p) == self.initial, "Browsing wrote SRAM"
 
     def save_capture(self, label):

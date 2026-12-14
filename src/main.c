@@ -361,6 +361,7 @@ static void start_new(void){
 #endif
             st_main_page=PAGE_HUB;
 #ifdef ST_ACHIEVEMENT_REVIEW
+            st_setup_next_captain();
             if(st_main_game.frontier.charter)st_front_resume();else
 #endif
             maybe_service_tip();

@@ -2,7 +2,7 @@
 
 ## Starting a charter
 
-Use the integrated NG+ build and a fresh save for the current preview.
+Use the default game cartridge. Each new player starts in Classic.
 Earn one Utopia victory on the selected player slot. In New Commander,
 allocate at least 20 points, highlight **Rule** with **Classic** selected,
 and press **Select**. Use Up and Down to compare charters. A chooses the
@@ -120,6 +120,6 @@ build/test_frontier
 build/test_achievement_sram
 make build/achievement-core-review.gbc
 python scripts/emulator_achievement_core.py build/achievement-core-review.gbc build/legacy-fixture.ram
-make ACHIEVEMENT_REVIEW=1 ROM=build/achievement-integrated-review.gbc
-python scripts/emulator_frontier.py build/achievement-integrated-review.gbc build/legacy-fixture.ram
+make
+python scripts/emulator_frontier.py build/starport-trader-preview.gbc build/legacy-fixture.ram
 ```

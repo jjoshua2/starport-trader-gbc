@@ -22,6 +22,7 @@ every action on the route and asserted against the hub state when the
 route settles, so a wrong price, a seized cargo, or a stray fine fails
 the run instead of passing silently.
 """
+from emulator_wram import game_bytes
 import argparse
 from collections import Counter
 import hashlib
@@ -1023,7 +1024,6 @@ def orbital_confirmation_matrix(build_rom, planner, output):
         saved = json.loads(command("state", payload))
         before_game = command("game", payload)
         assert len(before_game) == saved["game_bytes"]
-        assert 0xC000 <= address < address + len(before_game) <= 0xD000
         expected = command("expect-" + ("decline" if mode != "confirm" else
                            "sell" if case == "sell-normal" else "buy"), payload)
         disabled = mode != "confirm"
@@ -1042,7 +1042,7 @@ def orbital_confirmation_matrix(build_rom, planner, output):
                 p.screen.image.save(output / f"{prefix}-{label}.png")
 
             def game():
-                return bytes(p.memory[address:address + len(before_game)])
+                return game_bytes(p, address, len(before_game))
 
             try:
                 press(p, "a", 1200 * scale)
