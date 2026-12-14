@@ -24,7 +24,7 @@ from tempfile import TemporaryDirectory
 
 from emulator_clock_policy import EXPECT_FAST, assert_speed
 from emulator_defeat_test import (QUEST_SCENES, boot, check_quest_offer, open_hub_option,
-                                 press, screen_lines, title_state)
+                                 press, screen_lines, title_state, quest_page_summary)
 from emulator_encounter_actions import safe_handle, wait_encounter_or_hub, wait_hub
 from emulator_interrupted_save import BANK, cartridge
 from profile_startup import symbols
@@ -100,7 +100,7 @@ def assert_log(p, names, pin, selected=MOON, report=False, completed=False, bug=
     rows = screen_lines(p)
     expected = cards(report, completed)
     assert rows[0] == "QUEST LOG", rows
-    assert rows[15] == f"Page 1/1  {len(expected)} quests", rows
+    assert quest_page_summary(rows) == f"Page 1/1  {len(expected)} quests", rows
     assert rows[16] == "L:Legacy SEL: Track", rows
     assert rows[1].endswith("Nav:One" if pin else "Nav:All"), rows
     assert rows[1].startswith("Acamar" if report else "Vandor"), rows

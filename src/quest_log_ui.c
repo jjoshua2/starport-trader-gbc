@@ -329,8 +329,19 @@ static const palette_color_t quest_art_ink[4]={RGB(1,4,9),RGB(3,7,13),RGB(13,22,
  * Worlds supply distances; identities distinguish cards sharing a port. */
 static uint8_t goals[ST_QUESTS_PER_PAGE],pins[ST_QUESTS_PER_PAGE],visible,active;
 
+uint8_t st_campaign_log_map_target(const STGame *g,uint8_t cursor) ST_GAME_BANKED {
+    uint8_t i=cursor&3u,world=goals[i];
+    if(i>=visible || !pins[i] || !st_map_is_reachable(g,world))return ST_SYSTEMS;
+    return world;
+}
+
 static uint8_t action(uint8_t pin){
     return !pin?ST_CTL_NONE:pin==active?ST_CTL_UNTRACK:ST_CTL_TRACK;
+}
+/* Reuse the five blank summary tiles between Page n/m and quest count.
+ * Every page already maps these BG1 patterns; no new font/tile range. */
+static void draw_shortcut(uint8_t world){
+    pack_line(7u,15u,5u,227u,world<ST_SYSTEMS?"R:Map":"",0,5u,ST_UI_INFO,0u,0u,0u);
 }
 static void draw_nav(const STGame *g){
     pack_line(0u,1u,20u,180u,st_system_names[g->current],
@@ -500,6 +511,7 @@ static uint8_t draw_page(const STGame *g,uint8_t cursor,uint8_t turn){
         console_text(0u,16u,"U/D Move SEL: Track");
         st_ui_color_row(16u,ST_UI_INFO);
     }
+    draw_shortcut(st_campaign_log_map_target(g,cursor));
     st_ui_action_footer(action(pins[cursor&3u]),ST_CTL_BACK,6u);
     return v.count;
 }
@@ -520,6 +532,10 @@ uint8_t st_update_campaign_log(const STGame *g,uint8_t previous,uint8_t cursor) 
             return pins[next];
         }
         focus(next,ST_UI_HEADING);
+        {
+            uint8_t before=st_campaign_log_map_target(g,previous),after=st_campaign_log_map_target(g,cursor);
+            if((before<ST_SYSTEMS)!=(after<ST_SYSTEMS))draw_shortcut(after);
+        }
     }else{
         uint8_t before=active;
         active=g->career_extension[ST_QUEST_PIN_BYTE];

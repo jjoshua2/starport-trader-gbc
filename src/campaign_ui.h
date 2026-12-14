@@ -6,4 +6,7 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED;
  * destination is undisclosed. Distances stay local to the log's world cache. */
 uint8_t st_draw_campaign_log(const STGame *g,uint8_t cursor,uint8_t *selected_id) ST_GAME_BANKED;
 uint8_t st_update_campaign_log(const STGame *g,uint8_t previous,uint8_t cursor) ST_GAME_BANKED;
+/* The visible selected card's ordinary direct route, or ST_SYSTEMS.
+ * Shared by its shortcut hint and action; never changes saved tracking. */
+uint8_t st_campaign_log_map_target(const STGame *g,uint8_t cursor) ST_GAME_BANKED;
 #endif

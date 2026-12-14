@@ -6,6 +6,48 @@
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
 
+## Selected quest to Navigator (#510)
+
+Right on a selected quest with a revealed, noncurrent, reachable destination
+opens Galaxy with that exact world selected in normal travel mode. The
+`R:Map` hint appears only while that shortcut is available. It uses the
+existing fuel and directed-wormhole reachability rules, including Network
+in the integrated cartridge; available singularity travel does not expose a
+shortcut to otherwise distant objectives. A still independently tracks or
+untracks the selected objective, Select opens Track Destination, and the
+integrated Left shortcut still opens Legacy.
+
+B from the shortcut's map returns to the same quest card and page, including
+after changing map scale or visiting voyage confirmation and Average Prices.
+Maps opened from the port retain their ordinary B-to-port behavior. The
+return context is transient and ends when leaving the map/voyage flow;
+actual travel still requires its existing confirmation and fee/debt checks.
+The shortcut neither saves nor changes a quest pin or any gameplay field.
+
+Run `python scripts/emulator_quest_navigator.py ROM PLANNER --output DIR`
+for the focused native controller regression. Use `--baseline ROM` for a
+same-profile comparison, or `--expect-baseline` to check the historical
+route independently. CI retains ordinary captures in
+`production-quest-navigator` and integrated captures in
+`build/achievement-quest-navigator/` for both clock profiles. The regression
+checks current-codec family fixtures, selected destination and return,
+eligibility, held input, tracking independence, lifecycle reset and passive
+game/SRAM preservation. Exact measurements are recorded with the tested ROM
+hash in the generated summary; physical controls remain on the release
+checklist.
+
+The local comparison against the same-profile #515 cartridges confirmed four
+ordinary presses from selected Japori to its map selection versus one Right.
+The alternative three-press route explicitly saves with Start; the new
+shortcut writes no SRAM. The 16 candidate cases across ordinary and both
+integrated clocks passed with 84 native captures. Shortcut entry settled in
+6–7 frames on both production-clock ROMs and 10–13 frames on the integrated
+loading-only diagnostic; CI enforces a 12-frame production limit. Existing
+four-frame hold/release quest cursor and page-turn gates also passed unchanged.
+The pagination case reuses the existing simultaneous quest-progress fixture
+on generated geometry, while the integrated legacy case uses the actual
+prior-captain offer and acceptance APIs.
+
 ## Blocked service and departure guidance (#491)
 
 Service Ship distinguishes an unaffordable selected service from an already
