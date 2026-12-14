@@ -1,5 +1,7 @@
 /* Deterministic, optional first-flight drills. No STGame instance or
- * pointer, no RNG, no SRAM, no profile flags, no hidden market hints.
+ * pointer, no RNG or hidden market hints. Only integrated Flight School
+ * completion publishes its existing per-player achievement token; the
+ * simulated career and ordinary practice never enter real storage.
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 #pragma bank 13
@@ -107,7 +109,11 @@ uint8_t st_practice_draw(void) __banked {
     title=stage<=BUY_QTY?1u:stage<=WARP?2u:stage<=SELL_QTY?3u:
           stage<=FIT?4u:stage<=AUTO_RUN?5u:6u;
     gotoxy(0,0);printf("FLIGHT DRILL %u/6",(unsigned)title);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    line(1u,"SIMULATED CAREER");
+#else
     line(1u,"SIMULATION - NO SAVE");
+#endif
     st_ui_color_row(0u,ST_UI_HEADING);
     st_ui_color_row(1u,ST_UI_INFO);
     st_ui_color_row(2u,ST_UI_HEADING);
@@ -120,6 +126,10 @@ uint8_t st_practice_draw(void) __banked {
         line(8u,"purchase of Water.");
         st_practice_panel(ART_DOCK,9u);
         line(11u,"Keep cash and space.");
+#ifdef ST_ACHIEVEMENT_REVIEW
+        line(12u,"Only Flight School");
+        line(13u,"uses real storage.");
+#endif
         line(14u,"Left: Market");a=ST_CTL_MARKET;
         break;
     case BUY:
@@ -185,7 +195,8 @@ uint8_t st_practice_draw(void) __banked {
         line(8u,choice?"> Water       35 cr":"  Water       40 cr");
         st_practice_panel(ART_WATER,6u);
         line(10u,"Paid: 20 cr/unit");
-        line(12u,"R: Sell   L: Buy");
+        line(12u,"Left: Buy");
+        line(13u,"Right: Sell");
         if(choice)a=ST_CTL_QUANTITY;
         else line(14u,"Right: Sell first");
         b=ST_CTL_BACK;
@@ -246,25 +257,28 @@ uint8_t st_practice_draw(void) __banked {
         line(4u,"Round: 00");auto_round();auto_status();
         line(6u,"Hold Right: Fast");
         line(7u,"Release: Medium");
-        line(8u,"Other keys: Stop");
-        if(stage==AUTO_RUN)b=ST_CTL_STOP;
+        if(stage==AUTO_RUN){
+            line(8u,"New other key: Stop");
+            line(9u,"No action on stop.");
+            b=ST_CTL_STOP;
+        }
         else{
             line(13u,"Select: Auto attack");
-            line(14u,"One round only");
+            line(14u,"A: One round only");
             a=ST_CTL_ATTACK;b=ST_CTL_RETREAT;
         }
         st_ui_color_row(2u,stage==AUTO_RUN?ST_UI_INFO:ST_UI_CAUTION);
         break;
     case SAVE:
         line(2u,"SAFE AT PORT");cash_line();
-        line(7u,"START saves a real");
-        line(8u,"career at the port.");
+        line(7u,"Port: Tap Start to");
+        line(8u,"save a real career.");
 #ifdef ST_ACHIEVEMENT_REVIEW
         line(10u,"Only Flight School");
         line(11u,"uses real storage.");
 #else
         line(10u,"Practice never");
-        line(11u,"writes the cartridge.");
+        line(11u,"writes cartridge.");
 #endif
         st_practice_panel(ART_SAVE,12u);
         line(15u,"Start: Save (sim)");

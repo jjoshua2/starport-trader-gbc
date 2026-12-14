@@ -71,5 +71,5 @@ void st_draw_explore(const STGame *g,uint8_t target,uint8_t initial) ST_MAP_BANK
     gotoxy(0u,16u);
     if(chart.reachable_new)printf("U/D All  L/R New");
     else printf("U/D All  No new");
-    if(initial)st_ui_action_footer(chart.selected_valid?ST_CTL_WARP:ST_CTL_NONE,ST_CTL_BACK,7u);
+    if(initial)st_ui_action_footer(chart.selected_valid?ST_CTL_ROUTE:ST_CTL_NONE,ST_CTL_BACK,7u);
 }

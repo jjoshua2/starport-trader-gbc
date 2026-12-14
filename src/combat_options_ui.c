@@ -45,8 +45,8 @@ void st_draw_combat_options(const STGame *g) ST_GAME_BANKED {
     uint16_t speed=g->preferences&ST_PREF_SPEED_MASK;
     uint8_t i;
     st_console_heading(0u,ST_HEAD_COMBAT);
-    gotoxy(0,1);printf("Manual: A one round");
-    gotoxy(0,2);printf("U/D Pick  L/R Change");
+    gotoxy(0,1);printf("Up/Down: Pick");
+    gotoxy(0,2);printf("Left/Right: Change");
     st_ui_color_row(2u,ST_UI_INFO);
     st_panel(ST_INTERCEPT,3u);
     for(i=0u;i<6u;i++){
@@ -69,11 +69,11 @@ void st_draw_combat_options(const STGame *g) ST_GAME_BANKED {
     st_hull_mark(st_game_auto_hull_percent(g));
     st_console_rule(10u,ST_UI_CAUTION);
     st_ui_color_row(12u,ST_UI_CAUTION);
-    gotoxy(0,11);printf("Heavy hit: 25%% max");
+    gotoxy(0,11);printf("Heavy: 25%% max hull");
     gotoxy(0,12);printf("A hit can kill you.");
     gotoxy(0,13);printf("Hold Right: Fast");
-    gotoxy(0,14);printf("Release: Set speed");
-    gotoxy(0,15);printf("Other keys: Stop");
+    gotoxy(0,14);printf("Release: Your speed");
+    gotoxy(0,15);printf("New other key: Stop");
     gotoxy(0,16);printf("Select: Guide");
     st_ui_color_row(16u,ST_UI_INFO);
     st_ui_action_footer(ST_CTL_CHANGE,ST_CTL_BACK,7u);

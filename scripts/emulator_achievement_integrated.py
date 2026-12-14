@@ -147,7 +147,7 @@ def exploration(p, seen, visited_name=None):
     press(p, "select")
     assert screen_lines(p)[2] == "TECH LEVEL SEL: View"
     press(p, "select")
-    expect(p, "EXPLORE SEL:VIEW", f"Seen:{seen}/120 Left:{120-seen}", "A: Warp B: Back")
+    expect(p, "EXPLORE SEL:VIEW", f"Seen:{seen}/120 Left:{120-seen}", "A: Route B: Back")
     assert screen_lines(p)[14].startswith(route_target + " ")
     # Native shape distinctions and independently assigned range palettes.
     patterns = (

@@ -6,6 +6,48 @@
 
 The aggregate acceptance workflow now includes the integrated achievement lab. It matches the ordinary package and production-clock NG+ review package to one commit, verifies separate ROMs, source archives and native captures, and runs each package through the preflight tool. See [release checklist](RELEASE_CHECKLIST.md) for the artifacts. Physical verification remains open.
 
+## Navigation, teaching and the screen inventory (#473, #475, #476, #521)
+
+Navigator selection says **Route**, matching the review it opens. The actual
+voyage confirmation retains Warp or Jump. Local uses the shared circular A/B
+caps in its own unused font slots, with Route and Back at the same edges as
+other Navigator views. Its compact Up/Dn hint leaves the target, government,
+fuel and fee rows intact. Empty-route states retain only Back. The return
+label also works when navigation was opened from the Quest Log.
+
+The five optional Academy lessons teach a practical first trading loop:
+check a reachable destination and its public risk, inspect Average Prices as
+estimates, keep cash for fuel and voyage costs, then buy legal affordable
+cargo, travel, sell and refuel. They explain the existing ten-percent
+interest per ordinary warp, one-action combat, automatic-combat stopping and
+selected speed, tap Start to save, and landed hold Start to save and exit.
+The title menu advertises How to Play. Ordinary practice remains entirely
+transient; integrated practice explains that only first Flight School
+completion can write the selected player's existing token. The real career,
+other players, failed-award retry and repeat-completion behavior are preserved.
+
+A native save-failure check found that Local's technology-key palette made
+the retry overlay almost unreadable. The overlay now uses Local's existing
+information palette, without changing the chart or other screens' palettes.
+Short interrupt guards protect each pair of video-memory reads while the
+footer is preserved. Back restores the exact borrowed tiles and attributes;
+save/retry behavior is unchanged. The focused overlay check also exercises the Personnel portrait,
+prior-checkpoint recovery, accepted Retry, cold resume and other-player banks.
+
+`SCREEN_COVERAGE.md` is the controller-page and nested-state inventory for the
+ordinary and integrated configurations. It records renderer ownership,
+intended typography and controls, restricted/empty/confirmation states and
+named native evidence. Historical visual-family totals are not current page
+counts or a substitute for checking the selected cartridge build.
+
+The focused native scripts are `emulator_navigator_controls.py`,
+`emulator_academy_controls.py` and `emulator_save_overlay.py`. Ordinary CI
+retains their captures and reports in `production-control-teaching`; both
+integrated clock profiles retain `build/achievement-navigator-controls/`,
+`build/achievement-academy-controls/` and `build/achievement-save-overlay/`.
+Exact candidate hashes and completed checks belong to the PR and acceptance
+artifacts. Physical verification remains on the release checklist.
+
 ## Rewards, hiring and tracked destinations (#511, #497, #495)
 
 Paid pirate victories show `Bounty +N cr` in the existing encounter or landed

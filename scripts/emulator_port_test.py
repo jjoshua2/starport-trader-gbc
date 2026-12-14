@@ -418,13 +418,13 @@ def main(build_rom):
             press(emulator, "right")
             rows = screen_lines(emulator)
             assert "FLIGHT CONTROLS" in rows and "Reduced motion: OFF" in rows, rows
-            assert "Right: Flight guide" in rows
+            assert "Right: Lessons" in rows
             assert rows[17]=="A: Toggle B: Back",rows
             # Each lesson is accessible without starting a career. A
             # advances, Left revisits, B exits without changing settings.
             before_guide=[raw(emulator,i) for i in range(4)]
             press(emulator,"right")
-            for n,heading in enumerate(("1. FIRST VOYAGE","2. TRADE & EQUIP","3. COMBAT BASICS","4. AUTO COMBAT","5. SAVE & EXPLORE"),1):
+            for n,heading in enumerate(("1. PLAN A TRADE","2. TRADE & TRAVEL","3. COMBAT BASICS","4. AUTO COMBAT","5. SAVE & EXIT"),1):
                 lesson=screen_lines(emulator)
                 assert f"FLIGHT ACADEMY {n}/5" in lesson and heading in lesson,lesson
                 assert lesson[17]==("A: Done B: Back" if n==5 else "A: Next B: Back"),lesson

@@ -141,7 +141,7 @@ class Departure:
             row = 15 if local else 14
             assert rows[row] == ("NO ROUTES IN RANGE" if self.baseline else "Fuel below range"), rows
             assert rows[row + 1] == ("" if self.baseline else hint), rows
-            assert rows[17] == ("B: PORT" if local else "B: Back"), rows
+            assert rows[17] == ("B: PORT" if local and self.baseline else "B: Back"), rows
             self.capture(label + "-blocked")
             for key in ("up", "down", "a"):
                 self.tap(key)

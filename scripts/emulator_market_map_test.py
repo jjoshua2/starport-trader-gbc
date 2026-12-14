@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 
 from emulator_clock_policy import assert_speed
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS
+from emulator_local_chart_latency import local_rows as read_local_rows, LOCAL_ROUTE_FOOTER
 
 
 def market_attributes(p):
@@ -371,14 +372,14 @@ def check_quest_navigation(build_rom,planner,directory):
         assert screen_lines(emulator)[16]=="U/D All  L/R Quest"
         press(emulator,"right")
         first=screen_lines(emulator)
-        assert first[14] in ("Japori","Utopia") and first[17]=="A: Warp Quest B: Back",first
+        assert first[14] in ("Japori","Utopia") and first[17]=="A: Route Quest B: Back",first
         chart=region(emulator,1,4,18,9)
         dx,dy,reachable,_=layout["Daled"]
         assert not reachable and chart[dy][dx]==ord("Q")-32,chart
         assert_chart_colors(emulator)
         assert map_attributes(emulator,1,4,18,9)[dy][dx]==7
         assert map_attributes(emulator)[14]==bytes([7])*20
-        assert map_attributes(emulator)[17] == bytes(7)+bytes([7])*5+bytes(8)
+        assert map_attributes(emulator)[17] == bytes(8)+bytes([7])*5+bytes(7)
         emulator.screen.image.save("build/smoke/navigator-quest-colors.png")
         marks={(x,y) for y,row in enumerate(chart) for x,tile in enumerate(row) if tile==ord("Q")-32}
         assert marks <= {layout[name][:2] for name in ("Japori","Utopia","Daled")},marks
@@ -649,7 +650,7 @@ def check_singularity_skip(build_rom, planner, directory):
         press(emulator, "select")
         first = screen_lines(emulator)
         layout = read_map_layout(emulator, planner)
-        assert first[16] == "U/D: 1    L/R: 10" and first[17] == "A: Jump B: Back", first
+        assert first[16] == "U/D: 1    L/R: 10" and first[17] == "A: Route B: Back", first
         assert_route_overlay(emulator, layout)
         press(emulator, "right")
         tenth = screen_lines(emulator)
@@ -759,13 +760,7 @@ def check_local_chart(build_rom,planner,directory):
         p.tick(1)
         return (region(p,0,0,20,18),map_attributes(p),p.screen.image.convert("RGB").tobytes())
     def local_rows():
-        def decode(tile):
-            if 191<=tile<217:return chr(ord("A")+tile-191)
-            if 96<=tile<191:return chr(32+tile-96)
-            if 217<=tile<225:return str(tile-217)
-            return chr(tile+32)
-        return ["".join(decode(tile) for tile in row).strip()
-                for row in region(p,0,0,20,18)]
+        return read_local_rows(p)
     def local_entry():
         p.button_press("start")
         for frames in range(1,61):
@@ -773,7 +768,7 @@ def check_local_chart(build_rom,planner,directory):
             if frames==2:p.button_release("start")
             assert_speed(p)
             rows=local_rows()
-            if rows[0].startswith("NAV / LOCAL") and rows[17] in ("U/D Pick A:Go B:Port","B: PORT"):
+            if rows[0].startswith("NAV / LOCAL") and rows[17] in (LOCAL_ROUTE_FOOTER,"B: Back"):
                 p.button_release("start");p.tick(4)
                 return frames
         p.button_release("start")
@@ -1139,7 +1134,7 @@ def check_local_chart(build_rom,planner,directory):
         open_hub_option(p,"GALAXY MAP")
         ordinaryframes=local_entry()
         assert local_rows()[1]=="Tech 01234567 + Warp"
-        assert local_rows()[17]=="U/D Pick A:Go B:Port"
+        assert local_rows()[17]==LOCAL_ROUTE_FOOTER
         verify_tech_key(False)
         # No hidden or artificially activated quest art anywhere in the
         # background. Every actual star still uses the true range color.
