@@ -15,7 +15,7 @@ are 4 MiB MBC5 cartridges with 32 KiB SRAM.
 
 | Measurement | Before | Frontier |
 | --- | ---: | ---: |
-| Linked code and ROM data | 902,058 B | 942,533 B |
+| Linked code and ROM data | 902,058 B | 942,765 B |
 | Static WRAM (`_DATA`) | 4,618 B | 4,738 B |
 | Heap start | 0xD2D4 | 0xD34C |
 | One CRC record | 3,471 B | 3,584 B |

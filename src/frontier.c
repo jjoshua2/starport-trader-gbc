@@ -237,9 +237,11 @@ uint8_t st_front_trade(STGame *g,uint8_t k,uint8_t sell) ST_GAME_BANKED {
     if(!landed(g) || f->foe || !q)return F_BLOCKED;
     stock=&f->stock[f->here-1u][k];
     if(sell){
+        uint32_t balance=g->credits,basis=g->cost_basis[k];
         if(!g->cargo[k])return F_NEED;
         if(k==ST_GOOD_CRYSTALS && g->cargo[k]==1u && f->manifest)return F_LOCKED;
         remove_goods(g,k,1u);pay(g,q);
+        st_lifetime_sale(g,g->credits-balance,basis-g->cost_basis[k]);
     }else{
         if(!*stock)return F_SOLD;
         if(!st_game_market_buy_space(g))return F_SPACE;

@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "frontier.h"
+#include "lifetime.h"
 #include "scenario_rules.h"
 
 uint8_t st_ach_live_legacy_target(const STGame *game,uint8_t *report){
@@ -131,6 +132,30 @@ static void duel(void){
         finish(F_DECIDE);
     }
 }
+static void trade_and_relief(void){
+    uint16_t buy,sell;
+    uint32_t total;
+    start(F_PATH,1u);
+    buy=st_front_quote(&g,0u,0u);
+    for(uint8_t i=0u;i<4u;i++)assert(st_front_trade(&g,0u,0u)==F_OK);
+    assert(!st_lifetime_read(&g,ST_MARGIN));
+    assert(!st_front_job(&g,F_SUPPLY));
+    fly(F_CAIRN);
+    assert(!st_front_quote(&g,6u,0u));
+    assert(!st_front_job(&g,F_SUPPLY));
+    assert(st_front_quote(&g,6u,0u) && st_front_embargo(&f,F_VALE));
+    assert(!st_lifetime_read(&g,ST_MARGIN) && g.cost_basis[0]==2u*buy);
+    sell=st_front_quote(&g,0u,1u);
+    assert(sell>buy && st_front_trade(&g,0u,1u)==F_OK);
+    total=(uint32_t)sell-buy;
+    assert(st_lifetime_read(&g,ST_MARGIN)==total && g.cost_basis[0]==buy);
+    g.credits=ST_MAX_CREDITS-3u;
+    assert(st_front_trade(&g,0u,1u)==F_OK);
+    total+=3u;total-=buy;
+    assert(g.credits==ST_MAX_CREDITS && !g.cost_basis[0]);
+    assert(st_lifetime_read(&g,ST_MARGIN)==total);
+    assert(st_front_trade(&g,0u,1u)==F_NEED && st_lifetime_read(&g,ST_MARGIN)==total);
+}
 static void yard(void){
     uint8_t bays;
     start(F_PATH,0u);g.credits=100000u;g.debt=0;
@@ -157,7 +182,7 @@ int main(void){
     assert(history.clears==1u && history.stories==3u);
     relief();assert(st_front_allowed(&history,F_SHIELD));
     shipment();duel();assert(history.clears==15u);
-    yard();
+    trade_and_relief();yard();
     puts("Frontier routes, distinct clears, loss, seizure, duel and yard passed");
     return 0;
 }
