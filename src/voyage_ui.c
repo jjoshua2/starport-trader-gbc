@@ -8,6 +8,7 @@
 #include <string.h>
 #include "galaxy_render.h"
 #include "map_projection.h"
+#include "departure_guidance.h"
 #include "cargo_quests.h"
 #include "ui_colors.h"
 #include "ui_controls.h"
@@ -123,6 +124,10 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
         else {number(14u,"After fees:",g->credits-preview.cash_paid);st_ui_color_row(14u,ST_UI_INFO);}
     }else if(shown_error!=preview.status){
         label(14u,warning(preview.status));st_ui_color_row(14u,ST_UI_DANGER);
+    }else{
+        char hint[ST_GUIDANCE_COLUMNS+1u];
+        st_departure_voyage_hint(g,preview.status,preview.required_cash,hint);
+        label(14u,hint);st_ui_color_row(14u,ST_UI_INFO);
     }
     if(action==ST_CTL_WARP && st_reactor_warp_warning(g,jump)){
         label(15u,"MELTDOWN THIS WARP!");

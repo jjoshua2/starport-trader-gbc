@@ -435,7 +435,7 @@ def check_voyage_fees(build_rom,planner,directory):
     print("PASS: known wormhole fee, cash charge, interest, debt growth and read-only navigation")
 
 
-def check_blocked_voyage(build_rom,planner,directory,fixture,warning):
+def check_blocked_voyage(build_rom,planner,directory,fixture,warning,hint):
     rom=directory/(fixture[2:]+".gbc")
     shutil.copyfile(build_rom,rom)
     rom.with_suffix(".gbc.ram").write_bytes(subprocess.check_output([planner.resolve(),fixture]))
@@ -448,7 +448,7 @@ def check_blocked_voyage(build_rom,planner,directory,fixture,warning):
         press(p,"a")
         rows=screen_lines(p)
         assert rows[13]==warning and rows[17]=="B: Back",rows
-        assert rows[11]=="Need cash: 50" and not rows[14],rows
+        assert rows[11]=="Need cash: 50" and rows[14]==hint,rows
         assert map_attributes(p)[13]==bytes([5])*20
         p.screen.image.save("build/smoke/"+fixture[2:]+".png")
         press(p,"a",settle=1200)
@@ -1302,8 +1302,8 @@ def main(build_rom, planner=None):
             check_tech_view(build_rom,planner,Path(temp))
             check_known_resource(build_rom, planner, Path(temp))
             check_voyage_fees(build_rom, planner, Path(temp))
-            check_blocked_voyage(build_rom,planner,Path(temp),"--voyage-fee-blocked","CANT PAY TRIP COSTS")
-            check_blocked_voyage(build_rom,planner,Path(temp),"--voyage-debt-blocked","DEBT LIMIT: NO WARP")
+            check_blocked_voyage(build_rom,planner,Path(temp),"--voyage-fee-blocked","CANT PAY TRIP COSTS","Bank: Borrow")
+            check_blocked_voyage(build_rom,planner,Path(temp),"--voyage-debt-blocked","DEBT LIMIT: NO WARP","Bank: Repay debt")
             check_quest_navigation(build_rom, planner, Path(temp))
             check_local_chart(build_rom, planner, Path(temp))
             check_map_header_width(build_rom, planner, Path(temp))
